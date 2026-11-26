@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { pullFolder, pushSave } from "./cloud-saves.ts";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
@@ -208,7 +209,10 @@ export class BFRoom {
       f.difficulty = action.difficulty;
     } else if (t === "LOAD_CAMPAIGN") {
       const code = String(action.code ?? "").trim().toUpperCase();
-      const saved = this.loadCampaign?.(code) ?? fail("BF_NO_CAMPAIGN");
+      // 服务器上找不到时，用玩家浏览器里保存的备份（同一个存档码）恢复
+      const backup = action.backup as Campaign | undefined;
+      const backupOk = !!backup && /^[A-Z0-9]{6}$/.test(code) && Array.isArray(backup.heroes) && backup.heroes.length >= 1 && backup.heroes.length <= 4;
+      const saved = this.loadCampaign?.(code) ?? (backupOk ? structuredClone(backup!) : fail("BF_NO_CAMPAIGN"));
       // 按存档里的英雄重排座位：已在房间的真人依次接手，空位由机器人补上
       const humans = f.seats.filter((x) => !x.bot);
       if (humans.length > saved.heroes.length) fail("BF_CAMPAIGN_SIZE");
@@ -354,10 +358,25 @@ export class BFRoomStore {
   rooms = new Map<string, BFRoom>();
   touched = new Map<string, number>();
   campaignDir: string;
+  cloudReady: Promise<void>;
   constructor(private dir: string) {
     mkdirSync(dir, { recursive: true });
     this.campaignDir = join(dir, "..", "bf-campaigns");
     mkdirSync(this.campaignDir, { recursive: true });
+    // 云端长期存档：启动时把 GitHub 上的冒险团存档拉回本地（本地已有的不覆盖）
+    this.cloudReady = pullFolder("bf-campaigns")
+      .then((files) => {
+        let n = 0;
+        for (const [name, text] of files) {
+          if (!/^[A-Z0-9]{6}\.json$/.test(name)) continue;
+          const p = join(this.campaignDir, name);
+          if (existsSync(p)) continue;
+          writeFileSync(p, text);
+          n++;
+        }
+        if (files.length) console.log(`已从云端恢复 ${n} 个魔王试炼冒险团存档`);
+      })
+      .catch((e) => console.warn("云端冒险团存档拉取失败", e instanceof Error ? e.message : e));
     for (const f of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
       try {
         const room = this.wire(new BFRoom(JSON.parse(readFileSync(join(dir, f), "utf8"))));
@@ -401,8 +420,10 @@ export class BFRoomStore {
     const code = room.file.campaignCode;
     if (c && code) {
       const cp = join(this.campaignDir, code + ".json");
-      writeFileSync(cp + ".tmp", JSON.stringify(c));
+      const text = JSON.stringify(c);
+      writeFileSync(cp + ".tmp", text);
       renameSync(cp + ".tmp", cp);
+      pushSave(`bf-campaigns/${code}.json`, text);
     }
     const target = join(this.dir, room.code + ".json");
     writeFileSync(target + ".tmp", JSON.stringify(room.file));

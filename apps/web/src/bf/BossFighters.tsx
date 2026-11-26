@@ -304,6 +304,10 @@ function Lobby({ net, snap, seated }: { net: Net; snap: BFRoomSnapshot; seated: 
   };
   const camp = snap.campaign;
   const locked = !!camp;
+  // 本机备份冒险团：服务器存档万一丢了，凭同一个存档码还能用这份恢复
+  useEffect(() => {
+    if (camp && snap.campaignCode) saveLocalCampaign(snap.campaignCode, camp);
+  }, [camp, snap.campaignCode]);
   const progress = camp?.progress ?? -1;
   const ready = snap.seats.length >= 2 && snap.seats.every((s) => s.race && s.cls);
   const [rules, setRules] = useState(false);
@@ -401,10 +405,10 @@ function Lobby({ net, snap, seated }: { net: Net; snap: BFRoomSnapshot; seated: 
         {snap.mode === "campaign" && snap.campaignCode && (
           <p className="bf-savecode" data-testid="bf-savecode">
             冒险团存档码 <b>{snap.campaignCode}</b>
-            <small>记下这 6 个字母，换房间或隔天也能用它继续战役。</small>
+            <small>记下这 6 个字母（最好截图），换房间或隔天也能用它继续战役。这台设备也会自动记住。</small>
           </p>
         )}
-        {snap.mode === "campaign" && !camp && host && <LoadCampaign onLoad={(code) => act({ type: "LOAD_CAMPAIGN", code })} />}
+        {snap.mode === "campaign" && !camp && host && <LoadCampaign onLoad={(code) => act({ type: "LOAD_CAMPAIGN", code, backup: localCampaigns()[code]?.campaign })} />}
         {snap.mode === "campaign" && camp && (
           <p className="bf-note">
             已通关 {progress + 1} 关 · 英雄 {unlocks(progress).raceLevel} 级 · 职业 {unlocks(progress).clsLevel} 级
@@ -701,12 +705,38 @@ function CardZoom() {
   );
 }
 
+const LOCAL_CAMPAIGNS = "bf-campaign-backup";
+type LocalCampaigns = Record<string, { campaign: unknown; at: number; progress: number }>;
+function localCampaigns(): LocalCampaigns {
+  try { return JSON.parse(localStorage.getItem(LOCAL_CAMPAIGNS) || "{}") as LocalCampaigns; } catch { return {}; }
+}
+function saveLocalCampaign(code: string, campaign: { progress?: number }) {
+  try {
+    const all = localCampaigns();
+    all[code] = { campaign, at: Date.now(), progress: campaign.progress ?? -1 };
+    // 只留最近 8 个
+    const keep = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 8);
+    localStorage.setItem(LOCAL_CAMPAIGNS, JSON.stringify(Object.fromEntries(keep)));
+  } catch {}
+}
+
 function LoadCampaign({ onLoad }: { onLoad: (code: string) => void }) {
   const [code, setCode] = useState("");
+  const mine = Object.entries(localCampaigns()).sort((a, b) => b[1].at - a[1].at);
   return (
     <div className="bf-loadcamp">
       <input value={code} maxLength={6} placeholder="已有存档码？" onChange={(e) => setCode(e.target.value.toUpperCase())} data-testid="bf-loadcode" />
       <button className="bf-btn bf-mini" disabled={code.length !== 6} onClick={() => onLoad(code)} data-testid="bf-loadcamp">继续冒险</button>
+      {mine.length > 0 && (
+        <p className="bf-mycodes" data-testid="bf-mycodes">
+          这台设备玩过：
+          {mine.map(([c, v]) => (
+            <button key={c} type="button" className="bf-btn bf-mini" onClick={() => onLoad(c)}>
+              {c}（已通关 {v.progress + 1} 关）
+            </button>
+          ))}
+        </p>
+      )}
     </div>
   );
 }
