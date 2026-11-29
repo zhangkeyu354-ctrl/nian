@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-11-29-cs-expert",date:"2026-11-29",game:"犯罪现场",title:"可以指定鉴证专家；身份卡不再叠字",text:"房主在房间里的「鉴证专家」下拉框选人后会正常保存，座位列表里会标出谁是鉴证专家。修复部分 iPhone / 微信里身份卡翻开后，背面的字透出来和正面叠在一起的问题。"},
   {id:"2026-11-28-ws-compress-dev",date:"2026-11-28",game:"全站",title:"联机数据压缩（Claude）",text:"Render 本月流量 5.8GB 中 WebSocket 占 4.07GB、HTTP 1.73GB。Socket.IO 默认不压缩，现开启 perMessageDeflate 与轮询 httpCompression（阈值 512 字节），浏览器自动支持，客户端不用改。",dev:true},
   {id:"2026-11-28-ba-bot",date:"2026-11-28",game:"双黑A五十K",title:"双黑A五十K：人机更会打、倒计时更准",text:"人机不再一上来就打出 10、2 这类牌，也不会拿炸弹去压别人的小单张，会把黑A、五十K和炸弹留到关键时候用。出牌超时自动出牌时，改为出最小的一张非分牌。倒计时以服务器时间为准，手机时间不准也不会提前显示 0 秒。"},
   {id:"2026-11-28-ba-bot-dev",date:"2026-11-28",game:"双黑A五十K",title:"BA 人机与超时出牌（Claude）",text:"新增 packages/black-a-510k/src/bot.ts：chooseBotAction 按牌型强弱选牌（原来取 enumerateLegalPlays 第一项，按牌面字符串排序，导致先出 10/2）；timeoutLeadCard 替换原 hand.sort()[0]。快照加 serverNow，客户端用时差校正倒计时。新增 bot.test.ts。",dev:true},
