@@ -268,3 +268,8 @@ button.cs-evidence { cursor:pointer; }
   }
   .cs-room-pill { padding: 4px 5px; letter-spacing: .02em; }
 }
+/* iOS/微信：子元素有自己的层时 backface-visibility 会失效，背面字会镜像透出来。翻到一半时直接隐藏另一面。 */
+.cs-role-back,.cs-role-front { -webkit-backface-visibility:hidden; }
+.cs-role .cs-role-back,.cs-role .cs-role-front { transition:visibility 0s linear .18s; }
+.cs-role.open .cs-role-back,.cs-role:not(.open) .cs-role-front { visibility:hidden; }
+.cs-seat-tag.forensic { color:#8fd0c4; border-color:#8fd0c466; margin-left:4px; }

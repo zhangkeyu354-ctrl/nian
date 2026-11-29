@@ -34,7 +34,7 @@ type View = {
 type Snapshot = {
   code: string; stage: "lobby" | "game"; mySeat: number; hostSeat: number;
   players: { seat: number; name: string; connected: boolean }[];
-  cardsPerKind: 3 | 4 | 5; eventsEnabled: boolean; mode: "local" | "online";
+  cardsPerKind: 3 | 4 | 5; eventsEnabled: boolean; mode: "local" | "online"; forensicSeat?: number;
   chat: { seat: number; text: string; at: number }[]; paused: boolean; version: number; view: View | null;
 };
 type Ack = { ok: boolean; error?: string; code?: string; token?: string; snapshot?: Snapshot; privateMessage?: string };
@@ -190,11 +190,11 @@ export default function CrimeScene() {
       {snapshot.stage === "lobby" ? <section className="cs-lobby">
         <div className="cs-lobby-code"><small>房间号</small><b>{snapshot.code}</b><button onClick={() => void navigator.clipboard?.writeText(location.href)}>复制邀请链接</button></div>
         <h2>玩家席位 <small>{snapshot.players.length}/12</small></h2>
-        <ol className="cs-seats">{snapshot.players.map((player) => <li key={player.seat} className={player.connected ? "" : "offline"}><span className="cs-seat-no">{player.seat + 1}</span><span className="cs-seat-name">{player.name}{player.seat === snapshot.mySeat && <em>你</em>}</span>{player.seat === snapshot.hostSeat && <span className="cs-seat-tag">房主</span>}<small>{player.connected ? "在线" : "离线"}</small></li>)}{Array.from({ length: Math.max(0, 4 - snapshot.players.length) }, (_, index) => <li key={`empty-${index}`} className="cs-seat-empty"><span className="cs-seat-no">{snapshot.players.length + index + 1}</span><span className="cs-seat-name">等待加入…</span></li>)}</ol>
+        <ol className="cs-seats">{snapshot.players.map((player) => <li key={player.seat} className={player.connected ? "" : "offline"}><span className="cs-seat-no">{player.seat + 1}</span><span className="cs-seat-name">{player.name}{player.seat === snapshot.mySeat && <em>你</em>}</span>{player.seat === snapshot.hostSeat && <span className="cs-seat-tag">房主</span>}{player.seat === (snapshot.forensicSeat ?? 0) && <span className="cs-seat-tag forensic">鉴证专家</span>}<small>{player.connected ? "在线" : "离线"}</small></li>)}{Array.from({ length: Math.max(0, 4 - snapshot.players.length) }, (_, index) => <li key={`empty-${index}`} className="cs-seat-empty"><span className="cs-seat-no">{snapshot.players.length + index + 1}</span><span className="cs-seat-name">等待加入…</span></li>)}</ol>
         {snapshot.mySeat === snapshot.hostSeat && <div className="cs-settings">
           <label>发牌数量 <select value={snapshot.cardsPerKind} onChange={(event) => lobby({ type: "configure", cardsPerKind: Number(event.target.value) })}><option value={3}>简单 · 3+3</option><option value={4}>标准 · 4+4</option><option value={5}>困难 · 5+5</option></select></label>
           <label>游玩方式 <select value={snapshot.mode} onChange={(event) => lobby({ type: "configure", mode: event.target.value })}><option value="local">同桌聚会</option><option value="online">线上文字讨论</option></select></label>
-          <label>鉴证专家 <select value={snapshot.view?.forensicSeat ?? 0} onChange={(event) => lobby({ type: "configure", forensicSeat: Number(event.target.value) })}>{snapshot.players.map((player) => <option value={player.seat} key={player.seat}>{player.name}</option>)}</select></label>
+          <label>鉴证专家 <select value={snapshot.forensicSeat ?? snapshot.view?.forensicSeat ?? 0} onChange={(event) => lobby({ type: "configure", forensicSeat: Number(event.target.value) })}>{snapshot.players.map((player) => <option value={player.seat} key={player.seat}>{player.name}</option>)}</select></label>
           <label className="cs-event-setting"><input type="checkbox" role="switch" checked={snapshot.eventsEnabled} onChange={(event) => lobby({ type: "configure", eventsEnabled: event.target.checked })} /><span>启用特殊事件 <small>第 2 轮起，六种事件洗入橙色牌堆</small></span></label>
           <HostKickList players={snapshot.players.map((p: any) => ({ id: String(p.seat), name: p.name }))} me={String(snapshot.mySeat)} onKick={(id) => lobby({ type: "kick", seat: Number(id) })} />
           <button className="cs-primary" disabled={snapshot.players.length < 4} onClick={() => lobby({ type: "start" })}>{snapshot.players.length < 4 ? `还差 ${4 - snapshot.players.length} 人开局` : "开始游戏"}</button>

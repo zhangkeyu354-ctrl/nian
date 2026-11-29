@@ -159,7 +159,7 @@ export class CrimeSceneRoom {
     return {
       code: this.file.code, stage: this.file.stage, mySeat: seat, hostSeat: this.file.players.findIndex((p) => p.id === this.file.hostId),
       players: this.file.players.map((p, i) => ({ seat: i, name: p.name, connected: (this.connections.get(p.id) ?? 0) > 0 })),
-      cardsPerKind: this.file.cardsPerKind, eventsEnabled: this.file.eventsEnabled, mode: this.file.mode ?? "local", chat: [...(this.file.chatLog ?? [])], paused: this.file.pausedAt !== null, version: this.file.version,
+      cardsPerKind: this.file.cardsPerKind, eventsEnabled: this.file.eventsEnabled, forensicSeat: this.file.forensicSeat, mode: this.file.mode ?? "local", chat: [...(this.file.chatLog ?? [])], paused: this.file.pausedAt !== null, version: this.file.version,
       view: this.file.state ? gameView(this.file.state, seat) : null,
     };
   }

@@ -67,6 +67,7 @@ try {
   for (let i = 1; i < playerPages.length; i++) {
     const role = playerPages[i].locator(".cs-role");
     await role.dispatchEvent("pointerdown");
+    await playerPages[i].waitForTimeout(300); // 卡片翻到一半才显示正面
     if (i === 1) { await playerPages[i].waitForTimeout(400); await playerPages[i].screenshot({ path: join(out, "identity-mobile.png") }); }
     const label = await role.innerText();
     await role.dispatchEvent("pointerup");
