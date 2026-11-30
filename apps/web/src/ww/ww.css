@@ -176,7 +176,8 @@ html:has(.ww-app), body:has(.ww-app) { background: #f3b52a; }
 @keyframes ww-drop { from { transform: translateY(-10px) scale(1.2); opacity: 0; } }
 .ww-slot.win button { background: #fff; box-shadow: 0 0 0 3px var(--ww-mustard), 0 0 22px 4px rgba(243, 181, 42, .8); animation: ww-win 1.2s ease-in-out 2; }
 @keyframes ww-win { 50% { transform: scale(1.03); } }
-.ww-slot.lose button { opacity: .55; }
+.ww-app .ww-slot button:disabled { opacity: 1; cursor: default; }
+.ww-app .ww-slot.lose button { opacity: .5; }
 
 /* 我的两个标记 */
 .ww-mybets { margin-top: 14px; display: grid; gap: 8px; }
@@ -256,4 +257,51 @@ html:has(.ww-app), body:has(.ww-app) { background: #f3b52a; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ww-app *, .ww-app *::before, .ww-app *::after { animation: none !important; transition: none !important; }
+}
+
+/* ===== app 质感升级 ===== */
+/* 卡片顶部高光，按下有回弹 */
+.ww-card, .ww-question, .ww-answer-card, .ww-mybet, .ww-gains li, .ww-titles li { background-image: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 38%); }
+.ww-slot button { background-image: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 45%); }
+.ww-primary { background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%); }
+.ww-secondary { background-image: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 55%); }
+.ww-ghost:active, .ww-mybet:active, .ww-seats button:active { transform: scale(.97); }
+
+/* 答案输入：自带数字键盘 */
+.ww-answer-card.has { box-shadow: 0 0 0 3px var(--ww-navy), 0 6px 0 var(--ww-navy), 0 0 0 7px rgba(217, 71, 58, .25); }
+.ww-entry { flex: 1; min-width: 0; font-family: "Georgia", "Times New Roman", serif; font-weight: 900; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .5px; }
+.ww-entry .ph { color: #c9bda4; }
+.ww-caret { display: inline-block; width: 3px; height: .9em; margin-left: 3px; vertical-align: -0.08em; background: var(--ww-red); border-radius: 2px; animation: ww-caret 1s steps(1) infinite; }
+@keyframes ww-caret { 50% { opacity: 0; } }
+.ww-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ww-keypad button { height: 54px; border: 0; border-radius: 14px; font-size: 24px; font-weight: 800; font-family: "Georgia", serif; color: var(--ww-navy);
+  background: var(--ww-cream) linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 50%); box-shadow: 0 4px 0 #c9b48a, 0 6px 12px rgba(27, 39, 88, .12); transition: transform .06s, box-shadow .06s; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.ww-keypad button:active { transform: translateY(3px); box-shadow: 0 1px 0 #c9b48a; }
+.ww-keypad button.fn { background: var(--ww-navy) linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 50%); color: var(--ww-cream); box-shadow: 0 4px 0 var(--ww-navy-d); font-family: inherit; }
+.ww-keypad button.fn:active { box-shadow: 0 1px 0 var(--ww-navy-d); }
+
+/* 等待：答案卡翻过来 + 名单 */
+.ww-answer-card.flipped { flex-direction: column; align-items: center; gap: 0; padding: 14px 26px; transform-origin: center; animation: ww-flip .5s cubic-bezier(.2, .8, .3, 1.2); }
+.ww-answer-card.flipped span { font-size: 12px; color: var(--ww-soft); font-weight: 700; }
+.ww-answer-card.flipped b { font-family: "Georgia", "Times New Roman", serif; line-height: 1.1; max-width: 72vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ww-answer-card.flipped small { font-size: 12px; color: var(--ww-soft); font-weight: 700; }
+@keyframes ww-flip { from { transform: perspective(600px) rotateY(90deg); } }
+.ww-waitlist { list-style: none; padding: 0; margin: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.ww-waitlist li { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 250, 240, .6); font-weight: 800; font-size: 14px; min-width: 0; }
+.ww-waitlist li em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--ww-soft); white-space: nowrap; }
+.ww-waitlist li.on { background: var(--ww-cream); }
+.ww-waitlist li.on em { color: var(--ww-green); }
+
+/* 下注版：答案卡一张张摆上来 */
+.ww-bet .ww-slot { animation: ww-deal .35s cubic-bezier(.2, .8, .3, 1.15) both; animation-delay: var(--d, 0ms); }
+@keyframes ww-deal { from { transform: translateY(-14px) scale(.96); opacity: 0; } }
+.ww-bet .ww-mybets { position: sticky; bottom: 0; padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(247, 194, 74, 0), #f6bf43 18%); z-index: 2; }
+
+/* 记分条：自己的那格更醒目 */
+.ww-scores li { transition: background .3s; }
+.ww-scores b { font-variant-numeric: tabular-nums; }
+
+@media (max-height: 700px) {
+  .ww-keypad button { height: 46px; font-size: 21px; }
+  .ww-question p { font-size: 17px; }
 }

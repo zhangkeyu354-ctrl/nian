@@ -160,14 +160,14 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
       <header className="ww-top">
         <a className="ww-back inline" href="/">‹</a>
         <div className="ww-qno">第 <b>{v.qn + 1}</b> / {v.total} 题</div>
-        <div className="ww-mine"><i className="ww-chip-ico" />{v.chips[me]}</div>
+        <div className="ww-mine"><i className="ww-chip-ico" /><Rolling value={v.chips[me]} /></div>
       </header>
       <ol className="ww-scores">
         {v.players.map((_, i) => (
           <li key={i} className={i === me ? "me" : ""}>
             <span className="ww-chip-dot" style={{ background: COLORS[i] }} />
             <span className="ww-score-name">{name(i)}</span>
-            <b>{v.chips[i]}</b>
+            <b><Rolling value={v.chips[i]} /></b>
             {v.phase === "ANSWER" && v.answered[i] && <em>✓</em>}
             {v.phase === "BET" && v.done[i] && <em>✓</em>}
           </li>
@@ -186,30 +186,79 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
   );
 }
 
+/** 数字滚动：从上一个值滚到新值。 */
+function useCount(target: number, ms = 700) {
+  const [v, setV] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const start = performance.now(), a = from.current;
+    if (a === target) return;
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      setV(a + (target - a) * e);
+      if (k < 1) raf = requestAnimationFrame(step);
+      else from.current = target;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return v;
+}
+function Rolling({ value, digits = 0 }: { value: number; digits?: number }) {
+  const v = useCount(value);
+  return <>{v.toLocaleString("zh-CN", { maximumFractionDigits: digits, minimumFractionDigits: 0 })}</>;
+}
+const sizeFor = (text: string, base: number) => (text.length <= 7 ? base : Math.max(18, Math.round(base * 7 / text.length)));
+
+function Keypad({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const press = (k: string) => {
+    feel("tap");
+    if (k === "⌫") return onChange(value.slice(0, -1));
+    if (k === "C") return onChange("");
+    if (k === "." && (value.includes(".") || !value)) return;
+    if (value.replace(".", "").length >= 12) return;
+    if (k !== "." && value === "0") return onChange(k);
+    onChange(value + k);
+  };
+  return (
+    <div className="ww-keypad" role="group" aria-label="数字键盘">
+      {["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"].map((k) => (
+        <button key={k} type="button" className={k === "⌫" ? "fn" : k === "." ? "fn" : ""} onClick={() => press(k)} onContextMenu={(e) => { e.preventDefault(); if (k === "⌫") onChange(""); }} aria-label={k === "⌫" ? "删除" : k === "." ? "小数点" : k}>{k}</button>
+      ))}
+    </div>
+  );
+}
+
 function Answer({ room, v, me, name, deadline, offset }: { room: Room; v: View; me: number; name: (i: number) => string; deadline: number | null; offset: number }) {
   const [text, setText] = useState("");
   const waiting = v.players.map((_, i) => i).filter((i) => !v.answered[i]);
+  const shown = text ? Number(text.endsWith(".") ? text.slice(0, -1) : text).toLocaleString("zh-CN", { maximumFractionDigits: 3 }) + (text.endsWith(".") ? "." : "") : "";
   const send = async () => {
-    const value = Number(text.replace(/[,，\s]/g, ""));
-    if (!text.trim() || !Number.isFinite(value) || value < 0) { room.setError("请填一个不小于 0 的数字"); return; }
+    const value = Number(text);
+    if (!text || !Number.isFinite(value)) return;
     if (await room.act({ type: "ANSWER", value })) { feel("submit"); setText(""); }
   };
   if (v.myAnswer !== null)
     return (
       <section className="ww-wait">
-        <div className="ww-answer-card small"><span>你的答案</span><b>{fmt(v.myAnswer)}</b></div>
-        <p>等 {waiting.map(name).join("、")} 写答案… <Countdown deadline={deadline} offset={offset} /></p>
+        <div className="ww-answer-card flipped"><span>你的答案</span><b style={{ fontSize: sizeFor(fmt(v.myAnswer), 38) }}>{fmt(v.myAnswer)}</b>{v.question.u && <small>{v.question.u}</small>}</div>
+        <ul className="ww-waitlist">
+          {v.players.map((_, i) => <li key={i} className={v.answered[i] ? "on" : ""}><span className="ww-chip-dot" style={{ background: COLORS[i] }} />{name(i)}<em>{v.answered[i] ? "写好了" : "思考中…"}</em></li>)}
+        </ul>
+        <p>还差 {waiting.length} 人 <Countdown deadline={deadline} offset={offset} /></p>
       </section>
     );
   return (
     <section className="ww-act">
       <div className="ww-act-head"><b>写下你的答案</b><Countdown deadline={deadline} offset={offset} /></div>
-      <div className="ww-answer-card">
-        <input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value.replace(/[^\d.,，]/g, ""))} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="0" autoFocus aria-label="答案" />
+      <div className={"ww-answer-card" + (text ? " has" : "")} aria-live="polite">
+        <b className="ww-entry" style={{ fontSize: sizeFor(shown || "0", 40) }}>{shown || <span className="ph">0</span>}<i className="ww-caret" /></b>
         {v.question.u && <span className="ww-unit">{v.question.u}</span>}
       </div>
-      <button className="ww-primary wide" disabled={room.pending || !text.trim()} onClick={send}>亮出答案</button>
-      <p className="ww-hint">尽量接近，但别超过正确答案。答案收齐后会摆上下注版。</p>
+      <Keypad value={text} onChange={setText} />
+      <button className="ww-primary wide" disabled={room.pending || !text || text === "."} onClick={send}>亮出答案</button>
     </section>
   );
 }
@@ -223,11 +272,11 @@ function Mat({ v, me, name, onPick, highlight }: { v: View; me: number; name: (i
         if (empty) return null;
         const markers = v.bets.flatMap((bs, p) => bs.map((b, k) => (b && b.slot === i ? { p, k, extra: b.extra } : null))).filter((x): x is { p: number; k: number; extra: number } => !!x);
         return (
-          <li key={i} className={"ww-slot odds-" + ODDS[i] + (i === 0 ? " too-high" : "") + (highlight === i ? " win" : "") + (highlight !== undefined && highlight !== null && highlight !== i ? " lose" : "") + (onPick ? " pickable" : "")}>
+          <li key={i} style={{ ["--d" as string]: i * 60 + "ms" }} className={"ww-slot odds-" + ODDS[i] + (i === 0 ? " too-high" : "") + (highlight === i ? " win" : "") + (highlight !== undefined && highlight !== null && highlight !== i ? " lose" : "") + (onPick ? " pickable" : "")}>
             <button disabled={!onPick} onClick={() => onPick?.(i)}>
               <span className="ww-odds"><b>{ODDS[i]}</b><small>赔 1</small></span>
               <span className="ww-slot-main">
-                {i === 0 ? <b className="ww-slot-value th">全部太大</b> : <b className="ww-slot-value">{fmt(sl.value)}</b>}
+                {i === 0 ? <b className="ww-slot-value th">全部太大</b> : <b className="ww-slot-value" style={{ fontSize: sizeFor(fmt(sl.value), 24) }}>{fmt(sl.value)}</b>}
                 <small>{i === 0 ? "正确答案比所有答案都小" : sl.seats.map((s) => name(s) + (s === me ? "（我）" : "")).join("、")}</small>
               </span>
               <span className="ww-markers">
@@ -306,7 +355,7 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
     <section className="ww-reveal">
       <div className="ww-truth">
         <span>正确答案</span>
-        <b>{fmt(v.question.a)}<small>{v.question.u}</small></b>
+        <b style={{ fontSize: sizeFor(fmt(v.question.a), 46) }}><Rolling value={v.question.a ?? 0} digits={3} /><small>{v.question.u}</small></b>
         <em>{win === 0 ? "所有答案都太大了！「全部太大」赔 6" : `最接近的是 ${fmt(v.slots[win].value)} · ${ODDS[win]} 赔 1`}</em>
       </div>
       <Mat v={v} me={me} name={name} highlight={win} />
@@ -315,7 +364,7 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
           <li key={i} className={(i === me ? "me " : "") + (v.gains[i] > 0 ? "up" : v.gains[i] < 0 ? "down" : "")}>
             <span className="ww-chip-dot" style={{ background: COLORS[i] }} />
             <span>{name(i)}{authors.includes(i) && <small> 答案最接近 +{BONUS}</small>}</span>
-            <b>{v.gains[i] > 0 ? "+" : ""}{v.gains[i]}</b>
+            <b>{v.gains[i] > 0 ? "+" : ""}<Rolling value={v.gains[i]} /></b>
           </li>
         ))}
       </ul>

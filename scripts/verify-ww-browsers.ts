@@ -17,7 +17,7 @@ const audit = async (i: number, name: string) => {
     if (document.documentElement.scrollWidth > W + 1) out.push("页面横向溢出 " + document.documentElement.scrollWidth);
     for (const el of Array.from(document.querySelectorAll(".ww-app *")) as HTMLElement[]) {
       const r = el.getBoundingClientRect();
-      if (!r.width || el.closest(".ww-rays") || el.closest("svg")) continue;
+      if (!r.width || el.closest(".ww-rays") || (el.closest("details:not([open])") && !el.closest("summary")) || el.closest("svg")) continue;
       if (r.right > W + 1 || r.left < -1) out.push("出屏 " + el.className + " " + (el.textContent ?? "").slice(0, 12));
       const cs = getComputedStyle(el);
       if (el.matches("button,b,span,td,small,p,q,em") && cs.overflow !== "hidden" && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0)
@@ -62,9 +62,10 @@ while (loops++ < 300) {
   for (let i = 0; i < N; i++) {
     const p = pages[i];
     try {
-      if (await p.locator('input[aria-label="答案"]').count()) {
-        await shot(i, "02-answer");
-        await p.fill('input[aria-label="答案"]', String([1500, 1900, 2100, 300, 80][(i + q) % 5]));
+      if (await p.locator(".ww-keypad").count()) {
+        const num = i === 2 && q === 1 ? "123456789012" : String([1500, 1900, 2100, 300, 80.5][(i + q) % 5]);
+        for (const ch of num) await p.click(`.ww-keypad button[aria-label="${ch === "." ? "小数点" : ch}"]`);
+        await shot(i, "02-answer" + (num.length > 8 ? "-long" : ""));
         await p.click(".ww-act .ww-primary");
         if (i === 0) await shot(1, "03-wait-answers");
       } else if (await p.locator(".ww-slot.pickable").count() && await p.locator(".ww-mybets .ww-primary").count()) {
@@ -75,11 +76,11 @@ while (loops++ < 300) {
         await p.waitForTimeout(150);
         const plus = p.locator('.ww-extra button[aria-label="增加筹码"]:not([disabled])');
         if (await plus.count()) { await plus.first().click(); await p.waitForTimeout(150); }
-        await shot(i, "04-bet" + (q > 0 ? "-extra" : ""));
+        await shot(i, "04-bet" + (q === 1 ? "-long" : q > 0 ? "-extra" : ""));
         await p.click(".ww-mybets .ww-primary");
       } else if (await p.locator(".ww-reveal .ww-primary:not([disabled])").count()) {
         await p.waitForTimeout(500);
-        await shot(i, "05-reveal");
+        await shot(i, "05-reveal" + (q === 1 ? "-long" : ""));
         for (const x of pages) if (await x.locator(".ww-reveal .ww-primary:not([disabled])").count()) await x.locator(".ww-reveal .ww-primary").click();
         q++;
       }
