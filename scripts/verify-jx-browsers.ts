@@ -6,10 +6,27 @@ const browser = await chromium.launch({ executablePath: process.env.PW_EXEC || u
 const N = 4;
 const pages: import("playwright").Page[] = [];
 for (let i = 0; i < N; i++) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: { width: Number(process.env.W ?? 390), height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   pages.push(await ctx.newPage());
 }
-const shot = (i: number, name: string) => pages[i].screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+const audit = async (i: number, name: string) => {
+  const bad = await pages[i].evaluate(() => {
+    const out: string[] = [];
+    const W = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > W + 1) out.push("页面横向溢出 " + document.documentElement.scrollWidth);
+    for (const el of Array.from(document.querySelectorAll(".jx-app *")) as HTMLElement[]) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || getComputedStyle(el).visibility === "hidden") continue;
+      if (r.right > W + 1 || r.left < -1) out.push("出屏 " + el.className + " " + (el.textContent ?? "").slice(0, 12));
+      const cs = getComputedStyle(el);
+      if ((el.tagName === "BUTTON" || el.tagName === "LABEL" || el.matches("h2,b,span,td,small,p")) && cs.overflow !== "hidden" && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && !el.closest(".jx-board.compact"))
+        out.push("文字溢出 " + el.tagName + "." + el.className + " 「" + (el.textContent ?? "").slice(0, 14) + "」");
+    }
+    return [...new Set(out)];
+  });
+  if (bad.length) console.log("AUDIT", name, JSON.stringify(bad));
+};
+const shot = async (i: number, name: string) => { await audit(i, name); await pages[i].screenshot({ path: `${OUT}/${name}.png`, fullPage: true }); };
 const p0 = pages[0];
 await p0.goto(URL + "/?game=jx");
 await p0.fill("input", "小红");

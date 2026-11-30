@@ -100,16 +100,16 @@ function Lobby({ room, s }: { room: ReturnType<typeof useJXRoom>; s: JXSnapshot 
       <a className="jx-back" href="/">‹ 大厅</a>
       <header className="jx-brand small">
         <Logo small />
-        <button className="jx-code" onClick={share}>房间 <b>{s.code}</b><small>{copied ? "已复制链接" : "点击复制邀请链接"}</small></button>
+        <button className="jx-code" onClick={share}><span>房间号</span><b>{s.code}</b><small>{copied ? "已复制链接" : "点击复制邀请链接"}</small></button>
       </header>
       <section className="jx-card">
         <div className="jx-row-head">
           <h2>座位 {s.players.length}/{s.settings.count}</h2>
           {host && (
             <div className="jx-stepper">
-              <button disabled={s.settings.count <= Math.max(4, s.players.length)} onClick={() => room.act({ type: "SET_SETTINGS", count: s.settings.count - 1 })}>−</button>
+              <button disabled={s.settings.count <= Math.max(4, s.players.length)} onClick={() => room.act({ type: "SET_SETTINGS", count: s.settings.count - 1 })} aria-label="减少人数"><i className="jx-ico minus" /></button>
               <span>{s.settings.count} 人</span>
-              <button disabled={s.settings.count >= 8} onClick={() => room.act({ type: "SET_SETTINGS", count: s.settings.count + 1 })}>＋</button>
+              <button disabled={s.settings.count >= 8} onClick={() => room.act({ type: "SET_SETTINGS", count: s.settings.count + 1 })} aria-label="增加人数"><i className="jx-ico plus" /></button>
             </div>
           )}
         </div>
@@ -140,7 +140,7 @@ function Lobby({ room, s }: { room: ReturnType<typeof useJXRoom>; s: JXSnapshot 
 }
 
 const phaseTitle: Record<View["phase"], string> = {
-  CHOOSE: "选话题", WRITE: "写答案", CALL: "轮流喊答案", MATCH: "对一对", VOTE: "算不算？", ROUND_END: "本轮结算", FINISHED: "最终结算",
+  CHOOSE: "选话题", WRITE: "写答案", CALL: "轮流喊", MATCH: "对一对", VOTE: "算不算？", ROUND_END: "本轮结算", FINISHED: "最终结算",
 };
 
 function Game({ room, s, v }: { room: ReturnType<typeof useJXRoom>; s: JXSnapshot; v: View }) {
@@ -243,7 +243,7 @@ function Board({ cells, select, picked, highlight, compact, label }: {
           return (
             <button key={i} className={cls} disabled={!select} onClick={() => select?.(i)}>
               {c?.star && <i className="jx-star" aria-label="JinxO 星" />}
-              <span className={"jx-cell-text" + (c && !hidden ? (c.text.length > 7 ? " xs" : c.text.length > 4 ? " sm" : "") : "")}>{c ? (hidden ? "" : c.text) : ""}</span>
+              <span className={"jx-cell-text" + (c && !hidden ? ([...c.text].length > 6 ? " xs" : [...c.text].length > 3 ? " sm" : "") : "")}>{c ? (hidden ? "" : c.text) : ""}</span>
               {c?.mark === "circle" && <i className="jx-ring" />}
               {c?.mark === "cross" && <i className="jx-x" />}
             </button>
