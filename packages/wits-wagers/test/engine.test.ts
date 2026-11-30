@@ -65,3 +65,26 @@ describe("一智千金引擎", () => {
     expect(new Set(s.order).size).toBe(7);
   });
 });
+
+describe("玩过了，换一题", () => {
+  it("写答案阶段任何人都能换，换后答案清空；每人限 2 次；换掉的题不会再出", () => {
+    let s = createWW(["甲", "乙", "丙"], { seed: 11 });
+    const old = s.round.qi;
+    s = act(s, 1, { type: "ANSWER", value: 5 });
+    s = act(s, 0, { type: "SKIP" });
+    expect(s.round.qi).not.toBe(old);
+    expect(s.round.answers).toEqual([null, null, null]);
+    expect(viewForWW(s, 2).swappedBy).toEqual([0]);
+    expect(s.burned).toContain(QUESTIONS[old].q);
+    s = act(s, 0, { type: "SKIP" });
+    expect(() => act(s, 0, { type: "SKIP" })).toThrow(/2 次/);
+    expect(viewForWW(s, 0).swapsLeft).toEqual([0, 2, 2]);
+    s = answerAll(s, [1, 2, 3]);
+    expect(() => act(s, 1, { type: "SKIP" })).toThrow(/写答案阶段/);
+  });
+  it("开局避开大家玩过的题（按题面文字记）", () => {
+    const avoid = QUESTIONS.slice(0, QUESTIONS.length - 7).map((q) => q.q);
+    const s = createWW(["甲", "乙", "丙"], { seed: 3, avoid });
+    expect(s.order.every((i) => i >= QUESTIONS.length - 7)).toBe(true);
+  });
+});

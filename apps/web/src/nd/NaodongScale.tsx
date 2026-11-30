@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import type {
   NDAction,
@@ -141,6 +142,7 @@ export function NaodongScale() {
     s = net.snapshot,
     v = s?.view,
     me = s?.mySeat ?? null;
+  useSeenSync("nd", { code: s?.code, seated: me !== null, inGame: !!v && v.phase !== "FINISHED" }, [...(v?.choices.map((q) => q.id) ?? []), v?.topic?.id], (ids) => net.act({ type: "SEEN", ids }));
   const [name, setName] = useState(""),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
@@ -833,6 +835,13 @@ export function NaodongScale() {
                               />
                             </button>
                           ))}
+                          <button
+                            className="nd-swap"
+                            disabled={net.pending || v.swapsLeft[me!] <= 0}
+                            onClick={() => { setTopic(null); void send({ type: "SWAP_TOPICS" }); }}
+                          >
+                            {v.swapsLeft[me!] > 0 ? `两题都玩过，换一张（还剩 ${v.swapsLeft[me!]} 次）` : "本局换题次数用完了"}
+                          </button>
                         </div>
                       ) : (
                         <div className="nd-wait-art">

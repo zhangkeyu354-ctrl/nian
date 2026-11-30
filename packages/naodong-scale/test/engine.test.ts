@@ -452,3 +452,21 @@ describe("Top Ten rules and deterministic reducer", () => {
     expect(() => assertInvariantsND(lost)).toThrow();
   });
 });
+
+describe("两题都玩过，换一张", () => {
+  it("只有队长在选题时能换，换来两道新题；每人限 2 次", () => {
+    let s = make();
+    const before = s.topicCards[0].questions.map((q) => q.id);
+    const other = (s.captain + 1) % 4;
+    expect(() => send(s, "SWAP_TOPICS", {}, other)).toThrow();
+    s = send(s, "SWAP_TOPICS");
+    const after = s.topicCards[0].questions.map((q) => q.id);
+    expect(after.some((id) => before.includes(id))).toBe(false);
+    expect(viewForND(s, s.captain).choices.map((q) => q.id)).toEqual(after);
+    s = send(s, "SWAP_TOPICS");
+    expect(() => send(s, "SWAP_TOPICS")).toThrow(/2 次/);
+    assertInvariantsND(s);
+    s = send(s, "CHOOSE_TOPIC", { topicId: s.topicCards[0].questions[0].id });
+    expect(() => send(s, "SWAP_TOPICS")).toThrow();
+  });
+});

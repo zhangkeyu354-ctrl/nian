@@ -3273,3 +3273,8 @@
 @media (min-width: 700px) {
   .nd-world .nd-seat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* 两题都玩过：换一张 */
+.nd-world .nd-choices > button.nd-swap { grid-column: 1 / -1; justify-self: center; border: 1.5px dashed currentColor; background: transparent; color: inherit; opacity: .75; font: inherit; font-size: 14px; font-weight: 700; padding: 9px 16px; border-radius: 999px; min-height: 0; box-shadow: none; }
+.nd-world .nd-choices > button.nd-swap:active:not(:disabled) { transform: scale(.97); }
+.nd-world .nd-choices > button.nd-swap:disabled { opacity: .35; }

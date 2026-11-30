@@ -418,3 +418,9 @@
   .jx-bonus.cols { left: 12px; right: 46px; height: 30px; }
   .jx-total small { display: none; }
 }
+
+/* 话题卡都玩过：换一张 */
+.jx-swap { display: block; margin: 10px auto 0; border: 1.5px dashed currentColor; background: transparent; color: inherit; opacity: .8; font: inherit; font-size: 14px; font-weight: 700; padding: 9px 16px; border-radius: 999px; cursor: pointer; }
+.jx-swap:active:not(:disabled) { transform: scale(.97); }
+.jx-swap:disabled { opacity: .35; cursor: default; }
+.jx-app .jx-swap, .jx-app .jx-swap:hover { background: transparent; color: inherit; border: 1.5px dashed currentColor; min-height: 0; }

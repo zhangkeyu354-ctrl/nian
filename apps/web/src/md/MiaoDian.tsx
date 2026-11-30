@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
 import type { MDSnapshot } from "../../../../packages/shared/src/md-protocol.ts";
@@ -58,6 +59,8 @@ function Rules() {
 export function MiaoDian() {
   const room = useMDRoom();
   const s = room.snapshot;
+  const sv = s?.view;
+  useSeenSync("md", { code: s?.code, seated: s?.mySeat != null, inGame: !!sv && sv.phase !== "FINISHED" }, [...(sv?.options.map((o) => o.word) ?? []), sv?.word, ...(sv?.log.map((l) => l.word) ?? [])], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => storage.get("md:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("md:name", n); };
@@ -313,6 +316,9 @@ function Stage({ room, v, me, isD, name, deadline, offset }: { room: Room; v: Vi
             </button>
           ))}
         </div>
+        <button className="md-swap" disabled={room.pending || v.swapsLeft[me] <= 0} onClick={() => { feel("tap"); room.act({ type: "REDRAW" }); }}>
+          {v.swapsLeft[me] > 0 ? `两个都玩过，换一张（还剩 ${v.swapsLeft[me]} 次）` : "本局换词次数用完了"}
+        </button>
         <p className="md-hint">提示太明显，别人会提前猜中、你一分没有；太模糊，可能谁都猜不到。</p>
       </section>
     );

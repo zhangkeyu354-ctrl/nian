@@ -1,4 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
+import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
@@ -7,6 +8,7 @@ import { MD_EVENTS, type MDAction, type MDSettings, type MDSnapshot, type MDAck 
 
 interface MDSeat { id: string; token: string; name: string; ready: boolean }
 export interface MDFile {
+  seen?: Record<string, string[]>;
   schema: 1;
   game: "miao-dian";
   code: string;
@@ -42,10 +44,11 @@ const gameFields: Record<string, string[]> = {
   CALL_VOTE: ["kind"],
   VOTE: ["ok"],
   NEXT: [],
+  REDRAW: [],
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SET_SETTINGS: ["count", "mode"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "mode"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -113,7 +116,9 @@ export class MDRoom {
     const hostId = this.file.hostId ?? this.file.players[0]?.id;
     if (["SET_SETTINGS", "START", "REMATCH", "KICK"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
     return this.transaction(now, () => {
-      if (c.type === "REMATCH") {
+      if (c.type === "SEEN") {
+        storeSeen(this.file, me.id, (c as { ids: unknown }).ids);
+      } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
         this.file.players.forEach((p) => (p.ready = false));
@@ -143,7 +148,7 @@ export class MDRoom {
           case "START": {
             ensure(this.file.players.length === this.file.settings.count && this.file.players.every((p) => p.ready), "人数未满或有人尚未准备");
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定种子");
-            this.file.state = createMD(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), mode: this.file.settings.mode, avoid: this.file.usedWords ?? [] });
+            this.file.state = createMD(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), mode: this.file.settings.mode, avoid: [...(this.file.usedWords ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
             this.remember();
             break;
           }
@@ -151,12 +156,14 @@ export class MDRoom {
             const t = c.target;
             ensure(Number.isInteger(t) && this.file.players[t] && this.file.players[t].id !== me.id, "不能移出这个座位");
             const gone = this.file.players.splice(t, 1)[0];
+            forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
             this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "LEAVE": {
             this.file.players.splice(seat, 1);
+            forgetSeen(this.file, me.id);
             if (this.file.hostId === me.id) this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
             this.file.players.forEach((p) => (p.ready = false));
@@ -173,7 +180,7 @@ export class MDRoom {
   }
   private resetDeadline(now: number) {
     const st = this.file.state;
-    const key = st && MD_PHASE_MS[st.phase] ? `${st.turnsDone}:${st.log.length}:${st.clues.length}:${st.phase}` : "";
+    const key = st && MD_PHASE_MS[st.phase] ? `${st.turnsDone}:${st.log.length}:${st.clues.length}:${st.phase}:${st.options.map((o) => o.word).join(",")}` : "";
     if (key !== (this.file.deadlineKey ?? "")) {
       this.file.deadlineKey = key;
       this.file.deadline = key ? now + MD_PHASE_MS[st!.phase] : null;

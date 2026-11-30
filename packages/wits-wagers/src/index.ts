@@ -9,6 +9,9 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 7; // 官方下注版最多 7 个答案格
 export const QUESTIONS_PER_GAME = 7;
 export const BONUS = 3; // 写出获胜答案的人奖励 3 分
+export const SWAPS_PER_PLAYER = 2; // 每人每局可以说「玩过了」换题的次数
+/** 题目的稳定编号（用题面文字，题库增删不会错位）。 */
+export const qid = (i: number) => QUESTIONS[i].q;
 /** 下注版：0 号格为「全部太大」赔 6；1–7 号为答案格，从小到大，中间 2 赔 1。 */
 export const ODDS = [6, 5, 4, 3, 2, 3, 4, 5];
 
@@ -21,6 +24,7 @@ export interface WWRound {
   done: boolean[]; // 下注完毕
   winSlot: number | null;
   gains: number[]; // 本题每人净得
+  swappedBy?: number[]; // 本题被谁换过（按顺序）
 }
 export type WWPhase = "ANSWER" | "BET" | "REVEAL" | "FINISHED";
 export interface WWState {
@@ -35,12 +39,16 @@ export interface WWState {
   history: WWRound[];
   ready: number[];
   seq: number[];
+  avoid: string[]; // 开局时要避开的题（房间出过的 + 在场所有人玩过的）
+  burned: string[]; // 本局被换掉的题
+  swaps: number[]; // 每人已换题次数
 }
 export type WWCommand =
   | { type: "ANSWER"; seat: number; seq: number; value: number }
   | { type: "BET"; seat: number; seq: number; bets: (WWBet | null)[] }
   | { type: "DONE_BET"; seat: number; seq: number }
-  | { type: "NEXT"; seat: number; seq: number };
+  | { type: "NEXT"; seat: number; seq: number }
+  | { type: "SKIP"; seat: number; seq: number };
 
 function ensure(v: unknown, m: string): asserts v {
   if (!v) throw Error(m);
@@ -58,11 +66,11 @@ function newRound(s: WWState): WWRound {
   return { qi: s.order[s.qn], answers: Array(n).fill(null), slots: emptySlots(), bets: Array.from({ length: n }, () => [null, null]), done: Array(n).fill(false), winSlot: null, gains: Array(n).fill(0) };
 }
 
-export function createWW(names: string[], opts: { seed: number; avoid?: number[] }): WWState {
+export function createWW(names: string[], opts: { seed: number; avoid?: (string | number)[] }): WWState {
   ensure(names.length >= MIN_PLAYERS && names.length <= MAX_PLAYERS, `人数必须为 ${MIN_PLAYERS}–${MAX_PLAYERS} 人`);
-  const s: WWState = { seed: opts.seed, rng: opts.seed >>> 0, players: names.map((name) => ({ name })), phase: "ANSWER", order: [], qn: 0, round: null as unknown as WWRound, chips: names.map(() => 0), history: [], ready: [], seq: names.map(() => 0) };
-  const avoid = new Set(opts.avoid ?? []);
-  let pool = QUESTIONS.map((_, i) => i).filter((i) => !avoid.has(i));
+  const s: WWState = { seed: opts.seed, rng: opts.seed >>> 0, players: names.map((name) => ({ name })), phase: "ANSWER", order: [], qn: 0, round: null as unknown as WWRound, chips: names.map(() => 0), history: [], ready: [], seq: names.map(() => 0), avoid: (opts.avoid ?? []).filter((x): x is string => typeof x === "string"), burned: [], swaps: names.map(() => 0) };
+  const avoid = new Set(s.avoid);
+  let pool = QUESTIONS.map((_, i) => i).filter((i) => !avoid.has(qid(i)));
   if (pool.length < QUESTIONS_PER_GAME) pool = QUESTIONS.map((_, i) => i);
   for (let k = 0; k < QUESTIONS_PER_GAME; k++) s.order.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
   s.round = newRound(s);
@@ -86,6 +94,15 @@ export function winningSlot(slots: WWRound["slots"], answer: number) {
   let best = 0;
   for (let i = 1; i < slots.length; i++) if (slots[i].seats.length && (slots[i].value ?? Infinity) <= answer) best = i;
   return best;
+}
+/** 换题：优先没人玩过、本局没出过的题；实在没有就放宽到「本局没出过」。 */
+function pickReplacement(s: WWState) {
+  const taken = new Set(s.order);
+  const banned = new Set([...(s.avoid ?? []), ...(s.burned ?? []), ...s.history.map((h) => qid(h.qi))]);
+  let pool = QUESTIONS.map((_, i) => i).filter((i) => !taken.has(i) && !banned.has(qid(i)));
+  if (!pool.length) pool = QUESTIONS.map((_, i) => i).filter((i) => !taken.has(i) && !(s.burned ?? []).includes(qid(i)));
+  if (!pool.length) return null;
+  return pool[Math.floor(rand(s) * pool.length)];
 }
 const usable = (s: WWState, i: number) => i === 0 || s.round.slots[i].seats.length > 0;
 const staked = (bets: (WWBet | null)[]) => bets.reduce((t, b) => t + (b?.extra ?? 0), 0);
@@ -156,6 +173,21 @@ export function reduceWW(prev: WWState, c: WWCommand): WWState {
       if (r.done.every(Boolean)) settle(s);
       break;
     }
+    case "SKIP": {
+      ensure(s.phase === "ANSWER", "只有写答案阶段能换题");
+      ensure((s.swaps?.[c.seat] ?? 0) < SWAPS_PER_PLAYER, `每人每局只能换 ${SWAPS_PER_PLAYER} 次题`);
+      const fresh = pickReplacement(s);
+      ensure(fresh !== null, "题库里没有可以换的题了");
+      s.swaps ??= s.players.map(() => 0);
+      s.burned ??= [];
+      s.swaps[c.seat]++;
+      s.burned.push(qid(r.qi));
+      const by = [...(r.swappedBy ?? []), c.seat];
+      s.order[s.qn] = fresh;
+      s.round = newRound(s);
+      s.round.swappedBy = by;
+      break;
+    }
     case "NEXT": {
       ensure(s.phase === "REVEAL", "现在不能继续");
       if (!s.ready.includes(c.seat)) s.ready.push(c.seat);
@@ -199,7 +231,10 @@ export function viewForWW(s: WWState, seat: number) {
     players: s.players,
     qn: s.qn,
     total: QUESTIONS_PER_GAME,
-    question: { q: q.q, u: q.u, a: shown ? q.a : null },
+    question: { id: q.q, q: q.q, u: q.u, a: shown ? q.a : null },
+    swappedBy: r.swappedBy ?? [],
+    swapsLeft: s.players.map((_, i) => SWAPS_PER_PLAYER - (s.swaps?.[i] ?? 0)),
+    burned: s.burned ?? [],
     answered: r.answers.map((a) => a !== null),
     myAnswer: r.answers[seat],
     answers: open ? r.answers : r.answers.map((a, i) => (i === seat ? a : null)),

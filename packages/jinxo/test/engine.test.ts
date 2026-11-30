@@ -143,3 +143,18 @@ describe("JinxO 结算", () => {
     expect(last[s.firstPlayer]).toBe(Math.min(...last));
   });
 });
+
+describe("话题卡都玩过，换一张", () => {
+  it("只有选话题的人能换；每人限 2 次；换掉的卡本局不再出现", () => {
+    let s = createJX(["甲", "乙", "丙", "丁"], { seed: 5 });
+    const ch = (s.firstPlayer + s.topicIndex) % 4;
+    const first = s.card!.id;
+    expect(() => act(s, (ch + 1) % 4, { type: "REDRAW_TOPIC" })).toThrow();
+    s = act(s, ch, { type: "REDRAW_TOPIC" });
+    expect(s.card!.id).not.toBe(first);
+    expect(s.usedCards).toContain(first);
+    s = act(s, ch, { type: "REDRAW_TOPIC" });
+    expect(() => act(s, ch, { type: "REDRAW_TOPIC" })).toThrow(/2 次/);
+    expect(viewForJX(s, ch).swapsLeft[ch]).toBe(0);
+  });
+});

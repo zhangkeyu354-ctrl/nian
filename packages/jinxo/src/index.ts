@@ -68,6 +68,8 @@ export interface JXState {
   scores: JXRoundScore[][]; // [round-1][seat]
   doneBy: number | null; // 谁先写完（触发本轮结束）
   nextReady?: number[]; // 看完本轮结算、准备下一轮的玩家
+  avoid?: string[]; // 开局时要避开的话题卡（房间出过的 + 在场所有人玩过的）
+  swaps?: number[]; // 每人已换话题卡次数
   lastCall?: JXCall | null; // 本轮最后一次喊答案（结算页回顾）
   seq: number[];
 }
@@ -80,7 +82,8 @@ export type JXCommand =
   | { type: "CHALLENGE"; seat: number; seq: number; target: number }
   | { type: "VOTE"; seat: number; seq: number; target: number; ok: boolean }
   | { type: "CONFIRM"; seat: number; seq: number }
-  | { type: "NEXT_ROUND"; seat: number; seq: number };
+  | { type: "NEXT_ROUND"; seat: number; seq: number }
+  | { type: "REDRAW_TOPIC"; seat: number; seq: number };
 
 function ensure(v: unknown, m: string): asserts v {
   if (!v) throw Error(m);
@@ -108,6 +111,8 @@ function drawCard(s: JXState, avoid: Set<string>) {
   s.card = card;
 }
 const avoidMap = new WeakMap<JXState, Set<string>>();
+const avoidOf = (s: JXState) => avoidMap.get(s) ?? new Set(s.avoid ?? []);
+export const SWAPS_PER_PLAYER = 2;
 
 export function createJX(names: string[], opts: { seed: number; avoid?: string[] }): JXState {
   ensure(names.length >= 4 && names.length <= 8, "人数必须为 4–8 人");
@@ -135,9 +140,11 @@ export function createJX(names: string[], opts: { seed: number; avoid?: string[]
     scores: [],
     doneBy: null,
     seq: names.map(() => 0),
+    avoid: opts.avoid ?? [],
+    swaps: names.map(() => 0),
   };
   avoidMap.set(s, new Set(opts.avoid ?? []));
-  drawCard(s, avoidMap.get(s)!);
+  drawCard(s, avoidOf(s));
   return s;
 }
 
@@ -240,7 +247,7 @@ export function totals(s: JXState) {
 
 export function reduceJX(prev: JXState, c: JXCommand): JXState {
   const s = structuredClone(prev);
-  avoidMap.set(s, avoidMap.get(prev) ?? new Set());
+  avoidMap.set(s, avoidOf(prev));
   ensure(Number.isInteger(c.seat) && c.seat >= 0 && c.seat < s.players.length, "座位无效");
   ensure(c.seq === s.seq[c.seat] + 1, "操作序号不连续");
   s.seq[c.seat] = c.seq;
@@ -253,6 +260,15 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
       s.card = null;
       s.pending = {};
       s.phase = "WRITE";
+      break;
+    }
+    case "REDRAW_TOPIC": {
+      ensure(s.phase === "CHOOSE" && s.card, "只有选话题时能换");
+      ensure(c.seat === chooser(s), "这次轮到别人选话题");
+      s.swaps ??= s.players.map(() => 0);
+      ensure(s.swaps[c.seat] < SWAPS_PER_PLAYER, `每人每局只能换 ${SWAPS_PER_PLAYER} 次`);
+      s.swaps[c.seat]++;
+      drawCard(s, avoidOf(s));
       break;
     }
     case "SUBMIT": {
@@ -281,7 +297,7 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
         if (s.topicIndex >= TOPICS_PER_ROUND) startCalls(s);
         else {
           s.phase = "CHOOSE";
-          drawCard(s, avoidMap.get(s)!);
+          drawCard(s, avoidOf(s));
         }
       }
       break;
@@ -395,7 +411,7 @@ function startNextRound(s: JXState) {
       s.nextReady = [];
       s.lastCall = null;
       s.phase = "CHOOSE";
-      drawCard(s, avoidMap.get(s)!);
+      drawCard(s, avoidOf(s));
     }
   }
 }
@@ -403,7 +419,7 @@ function startNextRound(s: JXState) {
 /** 对一对/投票超时：没表态的当作「没有」，没投的票不算，等确认的直接结算。 */
 export function timeoutJX(prev: JXState): JXState {
   const s = structuredClone(prev);
-  avoidMap.set(s, avoidMap.get(prev) ?? new Set());
+  avoidMap.set(s, avoidOf(prev));
   if (s.phase === "MATCH" && s.call) {
     for (let i = 0; i < s.players.length; i++) if (i !== s.call.seat && !s.call.done.includes(i)) s.call.done.push(i);
     if (s.call.awaitConfirm) resolveCall(s);
@@ -448,6 +464,7 @@ export function viewForJX(s: JXState, seat: number) {
     chooser: chooser(s),
     topicIndex: s.topicIndex,
     card: s.card,
+    swapsLeft: s.players.map((_, i) => SWAPS_PER_PLAYER - (s.swaps?.[i] ?? 0)),
     topics: s.topics,
     boards,
     submitted: Object.keys(s.pending).map(Number),

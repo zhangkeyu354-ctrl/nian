@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import {
   XB_EVENTS as E,
@@ -61,6 +62,7 @@ export function Xiabaiwang() {
     snap = net.snapshot,
     view = snap?.view,
     me = snap?.me;
+  useSeenSync("xb", { code: snap?.code, seated: !!me, inGame: !!view && view.phase !== "over" }, [view?.question], (ids) => net.run(E.command, { command: { type: "SEEN", ids } }));
   const [active, setActive] = useState(
     () => document.visibilityState !== "hidden",
   );

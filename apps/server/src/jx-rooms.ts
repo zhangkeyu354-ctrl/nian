@@ -1,4 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
+import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
@@ -7,6 +8,7 @@ import { JX_EVENTS, type JXAction, type JXSettings, type JXSnapshot, type JXAck 
 
 interface JXSeat { id: string; token: string; name: string; ready: boolean }
 export interface JXFile {
+  seen?: Record<string, string[]>;
   schema: 1;
   game: "jinxo";
   code: string;
@@ -39,10 +41,11 @@ const gameFields: Record<string, string[]> = {
   CHALLENGE: ["target"],
   VOTE: ["target", "ok"],
   NEXT_ROUND: [],
+  REDRAW_TOPIC: [],
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -110,7 +113,9 @@ export class JXRoom {
     const hostId = this.file.hostId ?? this.file.players[0]?.id;
     if (["SET_SETTINGS", "START", "REMATCH", "KICK"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
     return this.transaction(now, () => {
-      if (c.type === "REMATCH") {
+      if (c.type === "SEEN") {
+        storeSeen(this.file, me.id, (c as { ids: unknown }).ids);
+      } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
         this.file.players.forEach((p) => (p.ready = false));
@@ -143,7 +148,7 @@ export class JXRoom {
           case "START": {
             ensure(this.file.players.length === this.file.settings.count && this.file.players.every((p) => p.ready), "人数未满或有人尚未准备");
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定种子");
-            this.file.state = createJX(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), avoid: this.file.usedCards ?? [] });
+            this.file.state = createJX(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), avoid: [...(this.file.usedCards ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
             this.remember();
             break;
           }
@@ -151,12 +156,14 @@ export class JXRoom {
             const t = c.target;
             ensure(Number.isInteger(t) && this.file.players[t] && this.file.players[t].id !== me.id, "不能移出这个座位");
             const gone = this.file.players.splice(t, 1)[0];
+            forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
             this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "LEAVE": {
             this.file.players.splice(seat, 1);
+            forgetSeen(this.file, me.id);
             if (this.file.hostId === me.id) this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
             this.file.players.forEach((p) => (p.ready = false));

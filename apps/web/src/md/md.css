@@ -313,3 +313,8 @@ html:has(.md-app), body:has(.md-app) { background: var(--md-night, #160d26); bac
 .md-titles b { font-family: "Songti SC", "Noto Serif SC", serif; font-size: 16px; color: var(--md-rose-d); }
 .md-titles span { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-titles small { font-size: 11px; color: var(--md-paper-soft); }
+
+/* 两个都玩过：换一张 */
+.md-swap { display: block; margin: 12px auto 0; border: 1.5px dashed rgba(233, 180, 76, .55); background: rgba(10, 5, 20, .3); color: var(--md-gold); font-size: 14px; font-weight: 700; padding: 9px 16px; border-radius: 999px; }
+.md-swap:active:not(:disabled) { transform: scale(.97); }
+.md-swap:disabled { opacity: .4; }

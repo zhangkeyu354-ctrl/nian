@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
 import type { WWSnapshot } from "../../../../packages/shared/src/ww-protocol.ts";
@@ -44,6 +45,8 @@ function Rules() {
 export function WitsWagers() {
   const room = useWWRoom();
   const s = room.snapshot;
+  const sv = s?.view;
+  useSeenSync("ww", { code: s?.code, seated: s?.mySeat != null, inGame: !!sv && sv.phase !== "FINISHED" }, [sv?.question.id, ...(sv?.burned ?? [])], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => storage.get("ww:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("ww:name", n); };
@@ -179,6 +182,7 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
         <p>{v.question.q}</p>
         {v.question.u && <small>单位：{v.question.u}</small>}
       </section>
+      {v.phase === "ANSWER" && v.swappedBy.length > 0 && <p className="ww-swapped" key={v.question.id}>🔄 {name(v.swappedBy[v.swappedBy.length - 1])} 说这题玩过了，已换成新题</p>}
       {v.phase === "ANSWER" && <Answer room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
       {v.phase === "BET" && <Bet room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
       {v.phase === "REVEAL" && <Reveal room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
@@ -231,6 +235,15 @@ function Keypad({ value, onChange }: { value: string; onChange: (v: string) => v
   );
 }
 
+function SwapButton({ room, v, me }: { room: Room; v: View; me: number }) {
+  const left = v.swapsLeft[me];
+  return (
+    <button className="ww-swap" disabled={room.pending || left <= 0} onClick={() => { feel("tap"); room.act({ type: "SKIP" }); }}>
+      {left > 0 ? `这题玩过了，换一题（还剩 ${left} 次）` : "本局换题次数用完了"}
+    </button>
+  );
+}
+
 function Answer({ room, v, me, name, deadline, offset }: { room: Room; v: View; me: number; name: (i: number) => string; deadline: number | null; offset: number }) {
   const [text, setText] = useState("");
   const waiting = v.players.map((_, i) => i).filter((i) => !v.answered[i]);
@@ -248,6 +261,7 @@ function Answer({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
           {v.players.map((_, i) => <li key={i} className={v.answered[i] ? "on" : ""}><span className="ww-chip-dot" style={{ background: COLORS[i] }} />{name(i)}<em>{v.answered[i] ? "写好了" : "思考中…"}</em></li>)}
         </ul>
         <p>还差 {waiting.length} 人 <Countdown deadline={deadline} offset={offset} /></p>
+        <SwapButton room={room} v={v} me={me} />
       </section>
     );
   return (
@@ -259,6 +273,7 @@ function Answer({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
       </div>
       <Keypad value={text} onChange={setText} />
       <button className="ww-primary wide" disabled={room.pending || !text || text === "."} onClick={send}>亮出答案</button>
+      <SwapButton room={room} v={v} me={me} />
     </section>
   );
 }

@@ -11,6 +11,7 @@ export const MAX_GUESS_LEN = 10;
 /** 5 人及以上：每条提示最多 3 人猜 */
 export const guessLimit = (n: number) => (n >= 5 ? 3 : n - 1);
 export const CURSE_PENALTY = 4;
+export const SWAPS_PER_PLAYER = 2; // 出题人说「两个都玩过」换词的次数（每人每局）
 
 export type MDMode = "text" | "voice";
 export interface MDOption {
@@ -70,6 +71,8 @@ export interface MDState {
   pendingReplay: boolean;
   ready: number[]; // REVEAL 阶段已点继续
   seq: number[];
+  avoid?: string[]; // 开局时要避开的词（房间出过的 + 在场所有人玩过的）
+  swaps?: number[];
 }
 export type MDCommand =
   | { type: "PICK"; seat: number; seq: number; index: number }
@@ -80,7 +83,8 @@ export type MDCommand =
   | { type: "GIVE_BAD_LUCK"; seat: number; seq: number; target: number }
   | { type: "CALL_VOTE"; seat: number; seq: number; kind: "curse" | "slow" }
   | { type: "VOTE"; seat: number; seq: number; ok: boolean }
-  | { type: "NEXT"; seat: number; seq: number };
+  | { type: "NEXT"; seat: number; seq: number }
+  | { type: "REDRAW"; seat: number; seq: number };
 
 function ensure(v: unknown, m: string): asserts v {
   if (!v) throw Error(m);
@@ -114,6 +118,7 @@ function drawOptions(s: MDState, avoid: Set<string>) {
   s.options = out;
 }
 const avoidMap = new WeakMap<MDState, Set<string>>();
+const avoidOf = (s: MDState) => avoidMap.get(s) ?? new Set(s.avoid ?? []);
 
 export function createMD(names: string[], opts: { seed: number; mode?: MDMode; avoid?: string[] }): MDState {
   ensure(names.length >= MIN_PLAYERS && names.length <= MAX_PLAYERS, `人数必须为 ${MIN_PLAYERS}–${MAX_PLAYERS} 人`);
@@ -139,10 +144,12 @@ export function createMD(names: string[], opts: { seed: number; mode?: MDMode; a
     pendingReplay: false,
     ready: [],
     seq: names.map(() => 0),
+    avoid: opts.avoid ?? [],
+    swaps: names.map(() => 0),
   };
   s.first = s.describer = Math.floor(rand(s) * names.length);
   avoidMap.set(s, new Set(opts.avoid ?? []));
-  drawOptions(s, avoidMap.get(s)!);
+  drawOptions(s, avoidOf(s));
   return s;
 }
 
@@ -205,7 +212,7 @@ function nextTurn(s: MDState) {
   s.vote = null;
   s.ready = [];
   s.phase = "PICK";
-  drawOptions(s, avoidMap.get(s)!);
+  drawOptions(s, avoidOf(s));
 }
 function giveCurse(s: MDState, seat: number) {
   if (s.curse === seat) {
@@ -227,7 +234,7 @@ const canVote = (s: MDState) => ["CLUE", "GUESS", "JUDGE"].includes(s.phase) || 
 
 export function reduceMD(prev: MDState, c: MDCommand): MDState {
   const s = structuredClone(prev);
-  avoidMap.set(s, avoidMap.get(prev) ?? new Set());
+  avoidMap.set(s, avoidOf(prev));
   ensure(Number.isInteger(c.seat) && c.seat >= 0 && c.seat < s.players.length, "座位无效");
   ensure(c.seq === s.seq[c.seat] + 1, "操作序号不连续");
   s.seq[c.seat] = c.seq;
@@ -242,6 +249,16 @@ export function reduceMD(prev: MDState, c: MDCommand): MDState {
       s.options = [];
       s.clues = [];
       s.phase = "CLUE";
+      break;
+    }
+    case "REDRAW": {
+      ensure(s.phase === "PICK", "只有挑词时能换");
+      ensure(isDescriber, "只有出题人能换词");
+      s.swaps ??= s.players.map(() => 0);
+      ensure(s.swaps[c.seat] < SWAPS_PER_PLAYER, `每人每局只能换 ${SWAPS_PER_PLAYER} 次`);
+      s.swaps[c.seat]++;
+      s.usedWords.push(...s.options.map((o) => o.word));
+      drawOptions(s, avoidOf(s));
       break;
     }
     case "CLUE": {
@@ -338,7 +355,7 @@ export function reduceMD(prev: MDState, c: MDCommand): MDState {
 /** 超时：没猜的当作不猜；没判断的当作没人猜中；霉运卡随机发；结算页直接进下一位；投票按已投结算。 */
 export function timeoutMD(prev: MDState, what: "phase" | "vote" = "phase"): MDState {
   const s = structuredClone(prev);
-  avoidMap.set(s, avoidMap.get(prev) ?? new Set());
+  avoidMap.set(s, avoidOf(prev));
   if (what === "vote") {
     if (s.vote) resolveVote(s);
   } else if (s.phase === "PICK") {
@@ -413,6 +430,7 @@ export function viewForMD(s: MDState, seat: number) {
     turn: s.turnsDone + 1,
     totalTurns: totalTurns(s),
     options: me ? s.options : [],
+    swapsLeft: s.players.map((_, i) => SWAPS_PER_PLAYER - (s.swaps?.[i] ?? 0)),
     word: showWord && s.chosen ? s.chosen.word : null,
     // 原版：选的是哪个词、要几条提示，都藏在盒子里，只有出题人知道，揭晓时才公开
     target: showWord ? (s.chosen?.target ?? null) : null,

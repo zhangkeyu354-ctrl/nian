@@ -14,6 +14,7 @@ type Payload<T> = T extends unknown ? Omit<T, "seat" | "seq"> : never;
 export type MDAction =
   | Payload<MDCommand>
   | { type: "READY" }
+  | { type: "SEEN"; ids: string[] }
   | { type: "SET_SETTINGS"; count: number; mode: MDMode }
   | { type: "START"; seed?: number }
   | { type: "SWAP_SEAT"; target: number }

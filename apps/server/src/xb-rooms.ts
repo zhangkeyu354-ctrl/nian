@@ -1,4 +1,5 @@
 import { TOPICS } from "../../../packages/xiabaiwang/src/topics.ts";
+import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import {
   freshAids,
   beginRead,
@@ -44,6 +45,7 @@ interface File {
   discussionAt?: number;
   topicThemes?: string[];
   usedTopics?: string[];
+  seen?: Record<string, string[]>;
   cycles?: Cycles;
   aids?: XBAids;
   /** 房主 id；换座后房主不一定坐 1 号位。旧存档没有时视为 1 号位。 */
@@ -88,6 +90,8 @@ export class XBRoom {
     if (!p) throw Error("请先加入房间");
     if (c && applyAid(this.file, p.id, c)) {
       // Auxiliary metadata is deliberately separate from engine state.
+    } else if (c?.type === "SEEN") {
+      storeSeen(this.file, p.id, c.ids);
     } else if (c?.type === "SWAP_SEAT") {
       if (this.file.state) throw Error("开局后不能换座位");
       const seat = this.file.players.findIndex((x) => x.id === p.id);
@@ -105,6 +109,7 @@ export class XBRoom {
       if (c.playerId === p.id) throw Error("不能移出自己");
       this.file.hostId ??= this.file.players[0].id;
       this.file.players = this.file.players.filter((x) => x.id !== c.playerId);
+      forgetSeen(this.file, c.playerId);
     } else if (c?.type === "SET_CYCLES") {
       if (p.id !== this.hostId()) throw Error("仅房主可以设置圈数");
       if (this.file.state) throw Error("开局后不能更换圈数");
@@ -191,6 +196,12 @@ export class XBRoom {
       ...(this.file.usedTopics ?? []),
       ...(this.file.state?.history.map((h) => h.question) ?? []),
     ]);
+    // 先避开在场所有人在别的房间玩过的词；避开后不够用时只按本房间记录。
+    const seen = new Set(seenBy(this.file, this.file.players.map((p) => p.id)));
+    const fresh = this.topicsExcept(used).filter((t) => !seen.has(t.id) && !seen.has(t.question));
+    return fresh.length >= 10 ? fresh : this.topicsExcept(used);
+  }
+  topicsExcept(used: Set<string>) {
     return TOPICS.filter(
       (t) =>
         !used.has(t.id) &&

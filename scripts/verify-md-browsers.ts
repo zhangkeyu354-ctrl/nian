@@ -57,6 +57,7 @@ async function playGame(label: string, maxTurns: number) {
   await shot(0, label + "-01-lobby");
   await p0.click(".md-dock >> text=开始");
   let clueNo = 0, turns = 0, loops = 0;
+  let redrawn = false;
   while (loops++ < 400) {
     await Promise.all(pages.map((p) => p.waitForTimeout(120)));
     if (await p0.locator(".md-final").count()) break;
@@ -66,6 +67,13 @@ async function playGame(label: string, maxTurns: number) {
       try {
       if (await p.locator(".md-word-card").count()) {
         await shot(i, label + "-02-pick");
+        if (turns === 0 && label === "text" && !redrawn) {
+          redrawn = true;
+          const before = await p.locator(".md-word-card b").allTextContents();
+          await p.click(".md-swap");
+          await p.waitForFunction((b) => [...document.querySelectorAll(".md-word-card b")].map((e) => e.textContent).join() !== b.join(), before);
+          await shot(i, label + "-02c-after-redraw");
+        }
         const other = pages[(i + 1) % N];
         await shot((i + 1) % N, label + "-02b-waiting-pick");
         await p.locator(".md-word-card").nth(turns % 2).click();

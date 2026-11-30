@@ -305,3 +305,9 @@ html:has(.ww-app), body:has(.ww-app) { background: #f3b52a; }
   .ww-keypad button { height: 46px; font-size: 21px; }
   .ww-question p { font-size: 17px; }
 }
+
+/* 这题玩过了：换一题 */
+.ww-swap { justify-self: center; border: 2px dashed var(--ww-navy); background: rgba(255, 250, 240, .45); color: var(--ww-navy); font-size: 14px; font-weight: 800; padding: 9px 16px; border-radius: 999px; }
+.ww-swap:active:not(:disabled) { transform: scale(.97); }
+.ww-app .ww-swap:disabled { opacity: .4; }
+.ww-swapped { margin: -4px 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--ww-navy); color: var(--ww-cream); font-size: 13px; font-weight: 700; text-align: center; animation: ww-pop .35s ease; }

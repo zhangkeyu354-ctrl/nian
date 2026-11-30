@@ -141,3 +141,22 @@ describe("掉线兜底", () => {
     expect(s.score).toEqual([0, 0, 0]);
   });
 });
+
+describe("两个都玩过，换一张", () => {
+  it("只有出题人在挑词时能换，换来两个新词；每人限 2 次", () => {
+    let s = createMD(["甲", "乙", "丙"], { seed: 4 });
+    const d = s.describer, o = d === 0 ? 1 : 0;
+    const before = s.options.map((x) => x.word);
+    expect(() => act(s, o, { type: "REDRAW" })).toThrow(/出题人/);
+    s = act(s, d, { type: "REDRAW" });
+    expect(s.options.map((x) => x.word).some((w) => before.includes(w))).toBe(false);
+    s = act(s, d, { type: "REDRAW" });
+    expect(() => act(s, d, { type: "REDRAW" })).toThrow(/2 次/);
+    expect(viewForMD(s, d).swapsLeft[d]).toBe(0);
+  });
+  it("开局避开大家玩过的词", () => {
+    const avoid = WORDS.slice(0, WORDS.length - 2);
+    const s = createMD(["甲", "乙", "丙"], { seed: 8, avoid });
+    expect(s.options.every((o) => !avoid.includes(o.word))).toBe(true);
+  });
+});

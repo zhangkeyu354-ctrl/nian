@@ -55,7 +55,7 @@ for (const p of pages) await p.click(".ww-dock >> text=准备");
 await p0.waitForSelector(".ww-dock >> text=开始");
 await shot(0, "01-lobby");
 await p0.click(".ww-dock >> text=开始");
-let q = 0, loops = 0;
+let q = 0, loops = 0, swapped = false;
 while (loops++ < 300) {
   await Promise.all(pages.map((p) => p.waitForTimeout(120)));
   if (await p0.locator(".ww-final").count()) break;
@@ -63,6 +63,16 @@ while (loops++ < 300) {
     const p = pages[i];
     try {
       if (await p.locator(".ww-keypad").count()) {
+        if (q === 2 && i === 0 && !swapped) {
+          swapped = true;
+          const before = await p.textContent(".ww-question p");
+          await p.click(".ww-swap");
+          await p.waitForFunction((b) => document.querySelector(".ww-question p")?.textContent !== b, before);
+          await pages[1].waitForSelector(".ww-swapped");
+          await shot(1, "07-swapped-banner");
+          await shot(0, "07-swap-button");
+          continue;
+        }
         const num = i === 2 && q === 1 ? "123456789012" : String([1500, 1900, 2100, 300, 80.5][(i + q) % 5]);
         for (const ch of num) await p.click(`.ww-keypad button[aria-label="${ch === "." ? "小数点" : ch}"]`);
         await shot(i, "02-answer" + (num.length > 8 ? "-long" : ""));

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
 import type { JXSnapshot } from "../../../../packages/shared/src/jx-protocol.ts";
@@ -16,6 +17,7 @@ const storage = {
 export function JinxO() {
   const room = useJXRoom();
   const s = room.snapshot;
+  useSeenSync("jx", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, [s?.view?.card?.id], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => storage.get("jx:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("jx:name", n); };
@@ -272,6 +274,11 @@ function Choose({ room, v, me, name }: { room: ReturnType<typeof useJXRoom>; v: 
           </button>
         ))}
       </div>
+      {mine && (
+        <button className="jx-swap" disabled={room.pending || v.swapsLeft[me] <= 0} onClick={() => { feel("tap"); room.act({ type: "REDRAW_TOPIC" }); }}>
+          {v.swapsLeft[me] > 0 ? `这几个都玩过，换一张（还剩 ${v.swapsLeft[me]} 次）` : "本局换卡次数用完了"}
+        </button>
+      )}
       <Board cells={v.boards[me]} label="我的答题板" />
     </section>
   );

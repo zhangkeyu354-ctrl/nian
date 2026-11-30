@@ -66,6 +66,9 @@ export interface NDState {
   random: number;
   topicCards: { id: string; questions: [NDQuestion, NDQuestion] }[];
   topic: NDQuestion | null;
+  /** 队长说「两题都玩过」时补上的备用题 */
+  spare?: NDQuestion[];
+  swaps?: number[];
   numbers: (number | null)[];
   unusedNumbers: number[];
   ready: number[];
@@ -101,6 +104,7 @@ export type NDCommand = Envelope &
     | { type: "GUESS_EXACT"; target: number; guess: number }
     | { type: "GUESS_CAPTAIN"; guess: number }
     | { type: "NEXT_ROUND" }
+    | { type: "SWAP_TOPICS" }
   );
 export class NDGameError extends Error {
   constructor(
@@ -118,6 +122,7 @@ function requireND(
 ): asserts condition {
   if (!condition) throw new NDGameError(code, message);
 }
+export const ND_SWAPS_PER_PLAYER = 2;
 const ten = () => Array.from({ length: 10 }, (_, i) => i + 1);
 const commandFields: Record<NDCommand["type"], readonly string[]> = {
   CHOOSE_TOPIC: ["topicId"],
@@ -128,6 +133,7 @@ const commandFields: Record<NDCommand["type"], readonly string[]> = {
   REVEAL_NEXT: [],
   GUESS_EXACT: ["target", "guess"],
   GUESS_CAPTAIN: ["guess"],
+  SWAP_TOPICS: [],
   NEXT_ROUND: [],
 };
 const validSeat = (s: NDState, seat: unknown): seat is number =>
@@ -278,7 +284,9 @@ export function createND(
   const selected = [
     ...shuffled.filter((q) => !avoid.has(q.id)),
     ...shuffled.filter((q) => avoid.has(q.id)),
-  ].slice(0, 10);
+  ];
+  const spare = selected.slice(10, 40);
+  selected.length = Math.min(selected.length, 10);
   const total = Math.min(players.length, 8);
   const s: NDState = {
     phase: "CHOOSE_TOPIC",
@@ -294,6 +302,8 @@ export function createND(
       questions: [selected[i * 2], selected[i * 2 + 1]],
     })),
     topic: null,
+    spare,
+    swaps: players.map(() => 0),
     numbers: players.map(() => null),
     unusedNumbers: ten(),
     ready: [],
@@ -437,6 +447,17 @@ export function reduceND(state: NDState, cmd: NDCommand): NDState {
       drawNumbers(s);
       s.phase = "ANSWER";
       emit(s, { type: "TOPIC_SELECTED", topicId: q.id });
+      break;
+    }
+    case "SWAP_TOPICS": {
+      requirePhase(s, "CHOOSE_TOPIC");
+      requireCaptain(s, cmd.seat);
+      s.swaps ??= s.players.map(() => 0);
+      requireND(s.swaps[cmd.seat] < ND_SWAPS_PER_PLAYER, "SWAP", `每人每局只能换 ${ND_SWAPS_PER_PLAYER} 次题`);
+      requireND((s.spare?.length ?? 0) >= 2, "SWAP", "没有可以换的题了");
+      s.swaps[cmd.seat]++;
+      const a = s.spare!.shift()!, b = s.spare!.shift()!;
+      s.topicCards[s.round - 1] = { ...s.topicCards[s.round - 1], questions: [a, b] };
       break;
     }
     case "SUBMIT_ANSWER": {
@@ -584,6 +605,7 @@ export interface NDView {
   tokenTotal: number;
   topic: NDQuestion | null;
   choices: NDQuestion[];
+  swapsLeft: number[];
   answers: (string | null)[];
   myNumber: number | null;
   mySeq: number | null;
@@ -615,6 +637,7 @@ export function viewForND(s: NDState, seat: number | null): NDView {
       s.phase === "CHOOSE_TOPIC" && seat === s.captain
         ? s.topicCards[s.round - 1].questions
         : [],
+    swapsLeft: s.players.map((_, i) => ND_SWAPS_PER_PLAYER - (s.swaps?.[i] ?? 0)),
     answers: s.answers.map((text, i) =>
       (s.phase !== "ANSWER" && s.phase !== "CHOOSE_TOPIC") || i === seat
         ? text

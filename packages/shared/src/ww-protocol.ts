@@ -13,6 +13,7 @@ type Payload<T> = T extends unknown ? Omit<T, "seat" | "seq"> : never;
 export type WWAction =
   | Payload<WWCommand>
   | { type: "READY" }
+  | { type: "SEEN"; ids: string[] }
   | { type: "SET_SETTINGS"; count: number }
   | { type: "START"; seed?: number }
   | { type: "SWAP_SEAT"; target: number }
