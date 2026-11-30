@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-11-30-ww-md-covers-dev",dev:true,date:"2026-11-30",game:"一智千金 / 喵电感应",title:"大厅新封面（Claude）",text:"用户提供的新封面接入大厅：apps/web/public/assets/hall/ww-card.webp、ww-wide.webp、md-card.webp、md-wide.webp（card 1200×900、wide 1600×900，WebP，75–113KB）。代码不用改，GameHall 自动优先用 hall/<id>-*.webp。"},
   {id:"2026-11-30-swap",date:"2026-11-30",game:"出题类游戏",title:"玩过的题不再反复出现，还能一键换题",text:"一智千金、喵电感应、JinxO、脑洞量表、瞎掰王：网站会记住你们玩过的题，换了房间也会尽量避开在场所有人见过的题。万一还是碰到玩过的，可以点「玩过了，换一题」（每人每局 2 次）：一智千金写答案时谁都能换；喵电感应由出题人换；JinxO 由选话题的人换；脑洞量表由队长换；瞎掰王照旧「申请换词」。另外，大厅的「新」标签现在会在新游戏上线后保留至少一周。"},
   {id:"2026-11-30-swap-dev",dev:true,date:"2026-11-30",game:"出题类游戏",title:"跨房间避题 + 换题 + 「新」标签规则（Claude）",text:"apps/web/src/seen.ts（手机 localStorage 记最多 1500 个题号，大厅阶段用 SEEN 报给房间）、apps/server/src/seen.ts（storeSeen/seenBy/forgetSeen，开局 avoid = 房间出过的 + 在场玩家见过的）。换题命令：ww SKIP、md REDRAW、jx REDRAW_TOPIC、nd SWAP_TOPICS（备用题 spare 30 道），每人每局 2 次。一智千金题号改为题面文字。喵电感应/一智千金的按钮不再吃 style.css 全站按钮样式。「新」标签改为 GameHall 里的 added 日期自动判断，规则见 docs/新游戏标签规则.md 和 AGENTS.md。"},
   {id:"2026-11-30-ww",date:"2026-11-30",game:"一智千金",title:"新游戏：一智千金",text:"3–7 人冷知识派对游戏（来自玩家反馈）。每题答案都是一个数字，人人写一个答案摆上下注版，再拿两个标记押你觉得最接近的答案——不知道答案也能靠眼光赢。越冷门的答案赔率越高，还能押「全部太大」。一共 7 题，分数最高的人获胜。"},
