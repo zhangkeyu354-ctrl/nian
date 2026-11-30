@@ -24,23 +24,36 @@ interface Game {
   online: string;
   join: (code: string) => string;
   extra?: React.ReactNode;
-  isNew?: boolean;
+  /**
+   * 上线日期（东京时间，YYYY-MM-DD）。决定「新」标签，规则见 docs/新游戏标签规则.md：
+   * 上线 7 天内一定显示；超过 7 天后，只要之后还没有更新的游戏上线，也继续显示。
+   */
+  added?: string;
   isBeta?: boolean;
   time?: string;
+}
+
+const DAY = 86_400_000;
+const addedAt = (d: string) => Date.parse(d + "T00:00:00+09:00");
+/** 「新」标签：上线 7 天内显示；或者它属于最近一批上线的游戏（之后还没有别的新游戏）。 */
+export function isNewGame(g: Pick<Game, "added">, all: Pick<Game, "added">[] = GAMES, now = Date.now()) {
+  if (!g.added) return false;
+  const latest = Math.max(...all.map((x) => (x.added ? addedAt(x.added) : 0)));
+  return now - addedAt(g.added) < 7 * DAY || addedAt(g.added) === latest;
 }
 
 const img = (src: string, fit: "cover" | "contain" = "cover") => <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: fit }} />;
 const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src="/assets/hall/crime-scene-cover.webp" alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
 
 export const GAMES: Game[] = [
-  { id: "ww", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", isNew: true, blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: img("/assets/wits-wagers/cover.webp"), bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
-  { id: "md", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", isNew: true, blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: img("/assets/miao-dian/cover.webp"), bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
-  { id: "jx", title: "JinxO", en: "JinxO", min: 4, max: 8, tag: "派对 · 文字联想", time: "30 分钟", blurb: "同一个话题，每人写三个答案填进 3×3 答题板。和别人想到一块就得分，正好只和一个人撞上就是 JinxO！", art: img("/assets/jinxo/cover.webp"), bg: "#e8407a", fill: true, online: "/?game=jx", join: (c) => "/?game=jx&room=" + c.toUpperCase() },
-  { id: "ba", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", isBeta: true, blurb: "Beta 测试版，目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{fontSize:54,color:"#f8edce",letterSpacing:-12}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
-  { id: "crime-scene", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },
+  { id: "ww", added: "2026-11-30", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: img("/assets/wits-wagers/cover.webp"), bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
+  { id: "md", added: "2026-11-30", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: img("/assets/miao-dian/cover.webp"), bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
+  { id: "jx", added: "2026-11-30", title: "JinxO", en: "JinxO", min: 4, max: 8, tag: "派对 · 文字联想", time: "30 分钟", blurb: "同一个话题，每人写三个答案填进 3×3 答题板。和别人想到一块就得分，正好只和一个人撞上就是 JinxO！", art: img("/assets/jinxo/cover.webp"), bg: "#e8407a", fill: true, online: "/?game=jx", join: (c) => "/?game=jx&room=" + c.toUpperCase() },
+  { id: "ba", added: "2026-11-24", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", isBeta: true, blurb: "Beta 测试版，目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{fontSize:54,color:"#f8edce",letterSpacing:-12}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
+  { id: "crime-scene", added: "2026-11-21", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },
   { id: "ma", title: "魔法运动员", en: "Magical Athlete", min: 2, max: 8, tag: "赛跑 · 选秀", blurb: "选秀怪咖选手，每场派上场比赛。香蕉让人滑倒、巨婴挡住整条跑道。", art: img("/assets/magical-athlete/lobby/cover.webp"), bg: "#2c6a3a", fill: true, online: "/?game=ma", join: (c) => `/?game=ma&room=${c}` },
-  { id: "sk", title: "骷髅王", en: "Skull King", min: 2, max: 8, tag: "猜墩 · 卡牌", time: "30 分钟", blurb: "每轮先猜自己能赢几墩，正好猜中才得分。海盗压数字、骷髅王压海盗、美人鱼诱捕骷髅王。", art: img("/assets/skullking/board/cover.webp"), bg: "#2a1a10", fill: true, online: "/?game=sk", join: (c) => "/?game=sk&room=" + c.toUpperCase() },
-  { id: "du", title: "反转王牌", en: "Dnup", min: 2, max: 6, tag: "爬梯出牌", time: "15 分钟", blurb: "每张牌上下两个数字，牌一回到手里就反转。压过别人、塞牌、拿牌或整手翻转——最先出完的人得分。", art: img("/assets/dnup/cover.webp"), bg: "#111713", fill: true, online: "/?game=du", join: (c) => "/?game=du&room=" + c.toUpperCase() },
+  { id: "sk", added: "2026-11-19", title: "骷髅王", en: "Skull King", min: 2, max: 8, tag: "猜墩 · 卡牌", time: "30 分钟", blurb: "每轮先猜自己能赢几墩，正好猜中才得分。海盗压数字、骷髅王压海盗、美人鱼诱捕骷髅王。", art: img("/assets/skullking/board/cover.webp"), bg: "#2a1a10", fill: true, online: "/?game=sk", join: (c) => "/?game=sk&room=" + c.toUpperCase() },
+  { id: "du", added: "2026-11-19", title: "反转王牌", en: "Dnup", min: 2, max: 6, tag: "爬梯出牌", time: "15 分钟", blurb: "每张牌上下两个数字，牌一回到手里就反转。压过别人、塞牌、拿牌或整手翻转——最先出完的人得分。", art: img("/assets/dnup/cover.webp"), bg: "#111713", fill: true, online: "/?game=du", join: (c) => "/?game=du&room=" + c.toUpperCase() },
   { id: "bf", title: "魔王试炼", en: "Boss Fighters QR", min: 2, max: 4, tag: "合作 · 卡牌", blurb: "组队讨伐魔王！先看清魔王要打谁，再出牌打破护盾、保护队友。可加机器人队友。", art: img("/assets/bf/bg/menu.webp"), bg: "#2b2140", fill: true, online: "/?game=bf", join: (c) => "/?game=bf&room=" + c.toUpperCase() },
   { id: "ta", title: "我们之中的威胁", en: "The Menace Among Us", min: 4, max: 8, tag: "隐藏身份", blurb: "飞船失去动力，氧气一格格流失。大家暗中出牌修船，内鬼却在其中破坏。", art: img("/assets/menace/box.webp"), bg: "#1d1410", fill: true, online: "/?game=ta", join: (c) => "/?game=ta&room=" + c.toUpperCase() },
   { id: "kb", title: "卡里巴湖", en: "Kariba", min: 2, max: 8, tag: "卡牌 · 可组队", blurb: "凑满三只同种动物，就能把水塘边较小的动物赶跑收走。只有老鼠吓得跑大象。", art: img("/assets/kariba/box.webp", "contain"), bg: "#1b5b63", online: "/?game=kb", join: (c) => "/?game=kb&room=" + c.toUpperCase() },
@@ -116,7 +129,7 @@ function Cart({ g, onOpen, small, i = 0 }: { g: Game; onOpen: () => void; small?
     <button type="button" className={`cart${small ? " small" : ""}`} style={{ "--i": i } as React.CSSProperties} onClick={onOpen} data-testid={"cart-" + g.id}>
       <span className={`cart-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
         <Cover g={g} kind="card" />
-        {g.isNew && <span className="cart-new">新</span>}
+        {isNewGame(g) && <span className="cart-new">新</span>}
         {g.isBeta && <span className="cart-beta">Beta</span>}
       </span>
       <span className="cart-label">
