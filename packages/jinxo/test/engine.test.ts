@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createJX, reduceJX, scoreBoard, viewForJX, type JXState, type JXCommand } from "../src/index.ts";
+import { createJX, reduceJX, timeoutJX, scoreBoard, viewForJX, type JXState, type JXCommand } from "../src/index.ts";
 
 type Payload = JXCommand extends infer T ? (T extends unknown ? Omit<T, "seat" | "seq"> : never) : never;
 const act = (s: JXState, seat: number, c: Payload) => reduceJX(s, { ...c, seat, seq: s.seq[seat] + 1 } as JXCommand);
@@ -60,6 +60,9 @@ describe("JinxO 引擎", () => {
     s = act(s, 0, { type: "CALL", cell: 3 });
     s = act(s, 3, { type: "CLAIM", cell: 3 });
     passAll([]);
+    expect(s.call!.awaitConfirm).toBe(true);
+    expect(() => act(s, 2, { type: "CONFIRM" })).toThrow();
+    s = act(s, 0, { type: "CONFIRM" });
     expect(s.boards[3][3]).toMatchObject({ mark: "circle", star: true });
     for (const p of [1, 2, 3]) { s = act(s, p, { type: "CALL", cell: 6 }); passAll([]); }
     // 座位 0 喊铅笔：座位 2 认领钢笔，座位 1 质疑 → 投票，1 和 3 投不算，0 投算 → 不算
@@ -96,5 +99,25 @@ describe("JinxO 引擎", () => {
     const b = [c("circle", true), c("circle"), c("circle"), c("circle"), c("cross"), c("open"), c("circle"), c("open"), c("open")];
     // 圈 5，星 1，第一行 +3，第一列 +1
     expect(scoreBoard(b)).toEqual({ circles: 5, stars: 1, bonus: 4, total: 5 + 2 + 4 });
+  });
+  it("掉线不卡：对一对超时当作没有，等确认超时直接结算，投票超时按已投的算", () => {
+    let s = createJX(names, { seed: 5 });
+    s.firstPlayer = 0; s.active = 0;
+    const words = [0, 1, 2, 3].map((p) => [0, 1, 2].map((t) => [0, 1, 2].map((k) => `p${p}t${t}k${k}`)));
+    words[0][0][0] = "土豆"; words[1][0][0] = "马铃薯";
+    s = fillRound(s, words);
+    s = act(s, 0, { type: "CALL", cell: 0 });
+    s = act(s, 1, { type: "CLAIM", cell: 0 });
+    s = timeoutJX(s); // 2、3 没表态
+    expect(s.phase).toBe("CALL");
+    expect(s.boards[1][0]).toMatchObject({ mark: "circle", star: true });
+    s = act(s, 1, { type: "CALL", cell: 8 });
+    s = act(s, 2, { type: "CLAIM", cell: 8 });
+    s = act(s, 3, { type: "CHALLENGE", target: 2 });
+    s = act(s, 0, { type: "CLAIM", cell: null });
+    s = act(s, 3, { type: "CLAIM", cell: null });
+    expect(s.phase).toBe("VOTE");
+    s = timeoutJX(s); // 只有质疑人的「不算」
+    expect(s.boards[1][8]!.mark).toBe("cross");
   });
 });

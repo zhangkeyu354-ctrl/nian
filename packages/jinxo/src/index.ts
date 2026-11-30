@@ -36,6 +36,8 @@ export interface JXCall {
   text: string;
   claims: JXClaim[];
   done: number[]; // 已表态（认领或没有）的玩家
+  /** 有人认领了叫法不同的答案、全员已表态：等喊的人确认，期间其他人还可以质疑 */
+  awaitConfirm?: boolean;
   outcome?: "none" | "jinx" | "many";
 }
 export interface JXRoundScore {
@@ -74,6 +76,7 @@ export type JXCommand =
   | { type: "CLAIM"; seat: number; seq: number; cell: number | null }
   | { type: "CHALLENGE"; seat: number; seq: number; target: number }
   | { type: "VOTE"; seat: number; seq: number; target: number; ok: boolean }
+  | { type: "CONFIRM"; seat: number; seq: number }
   | { type: "NEXT_ROUND"; seat: number; seq: number };
 
 function ensure(v: unknown, m: string): asserts v {
@@ -163,6 +166,12 @@ function claimValid(s: JXState, k: JXClaim) {
   const yes = Object.values(k.votes).filter(Boolean).length;
   const no = Object.values(k.votes).filter((v) => !v).length;
   return yes >= no; // 平票算撞
+}
+function afterAllDone(s: JXState) {
+  const c = s.call!;
+  if (needsVote(c)) s.phase = "VOTE";
+  else if (c.claims.some((k) => !k.auto)) c.awaitConfirm = true;
+  else resolveCall(s);
 }
 function resolveCall(s: JXState) {
   const c = s.call!;
@@ -307,10 +316,8 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
         call.claims.push({ seat: c.seat, cell: c.cell, auto: false, challengedBy: [], votes: {} });
       }
       if (!call.done.includes(c.seat)) call.done.push(c.seat);
-      if (call.done.length === s.players.length - 1) {
-        if (needsVote(call)) s.phase = "VOTE";
-        else resolveCall(s);
-      }
+      call.awaitConfirm = false;
+      if (call.done.length === s.players.length - 1) afterAllDone(s);
       break;
     }
     case "CHALLENGE": {
@@ -320,7 +327,10 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
       ensure(c.seat !== c.target, "不能质疑自己");
       if (!k.challengedBy.includes(c.seat)) k.challengedBy.push(c.seat);
       k.votes[c.seat] = false;
-      if (s.phase === "MATCH" && s.call.done.length === s.players.length - 1) s.phase = "VOTE";
+      if (s.phase === "MATCH" && s.call.done.length === s.players.length - 1) {
+        s.call.awaitConfirm = false;
+        s.phase = "VOTE";
+      }
       break;
     }
     case "VOTE": {
@@ -331,6 +341,12 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
       k.votes[c.seat] = !!c.ok;
       const open = s.call.claims.filter((x) => x.challengedBy.length > 0);
       if (open.every((x) => voters(s, x).every((v) => v in x.votes))) resolveCall(s);
+      break;
+    }
+    case "CONFIRM": {
+      ensure(s.phase === "MATCH" && s.call?.awaitConfirm, "现在不需要确认");
+      ensure(c.seat === s.call.seat, "由喊答案的人确认");
+      resolveCall(s);
       break;
     }
     case "NEXT_ROUND": {
@@ -362,6 +378,20 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
     default:
       throw Error("未知操作");
   }
+  assertInvariantsJX(s);
+  return s;
+}
+
+/** 对一对/投票超时：没表态的当作「没有」，没投的票不算，等确认的直接结算。 */
+export function timeoutJX(prev: JXState): JXState {
+  const s = structuredClone(prev);
+  avoidMap.set(s, avoidMap.get(prev) ?? new Set());
+  if (s.phase === "MATCH" && s.call) {
+    for (let i = 0; i < s.players.length; i++) if (i !== s.call.seat && !s.call.done.includes(i)) s.call.done.push(i);
+    if (s.call.awaitConfirm) resolveCall(s);
+    else afterAllDone(s);
+    if (s.phase === "MATCH" && s.call?.awaitConfirm) resolveCall(s);
+  } else if (s.phase === "VOTE" && s.call) resolveCall(s);
   assertInvariantsJX(s);
   return s;
 }
@@ -407,6 +437,7 @@ export function viewForJX(s: JXState, seat: number) {
     call: s.call,
     calledTexts: s.calledTexts,
     history: s.history.slice(-12),
+    live: s.boards.map(scoreBoard),
     scores: s.scores,
     totals: totals(s),
     doneBy: s.doneBy,

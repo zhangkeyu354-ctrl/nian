@@ -51,7 +51,7 @@ await shot(0, "04-reveal-start");
 for (let step = 0; step < 6; step++) {
   for (const p of pages) {
     const hot = p.locator(".jx-cell.hot");
-    if (await hot.count()) { await hot.first().click(); await p.locator(".jx-actions .jx-primary").click(); break; }
+    if (await hot.count()) { await hot.first().click(); try { await p.locator(".jx-actions .jx-primary").click({ timeout: 5000 }); } catch (e) { await p.screenshot({ path: OUT + "/fail.png" }); console.log("FAIL", await p.textContent(".jx-stage")); throw e; } break; }
   }
   await p0.waitForTimeout(250);
   if (step === 0) await shot(0, "05-match-wait");
@@ -60,11 +60,12 @@ for (let step = 0; step < 6; step++) {
     const own = p.locator("text=我有叫法不同的");
     if (await own.count()) {
       const callText = await p.textContent(".jx-call h2");
-      if (callText === "番茄" && i === 1) { await own.click(); await p.waitForTimeout(200); await p.locator(".jx-cell.tap", { hasText: "西红柿" }).click(); await shot(1, "06-claim"); await p.locator(".jx-actions .jx-primary").click(); }
+      if (callText === "番茄" && i === 1) { await own.click(); await p.waitForTimeout(200); const tomato = p.locator(".jx-cell.hot", { hasText: "西红柿" }); if (await tomato.count()) { await tomato.click(); await shot(1, "06-claim"); await p.locator(".jx-actions .jx-primary").click(); } else { await p.click("text=返回"); await p.click("text=我没有"); } }
       else await p.click("text=我没有");
     }
   }
   await p0.waitForTimeout(250);
+  for (let i = 0; i < N; i++) { const c = pages[i].locator("text=都算，结算"); if (await c.count()) { await shot(i, "06b-confirm"); await c.click(); await pages[i].waitForTimeout(300); await shot(i, "06c-burst"); } }
 }
 await shot(0, "07-midgame");
 await shot(2, "08-other-view");

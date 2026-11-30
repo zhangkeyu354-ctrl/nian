@@ -329,3 +329,24 @@
 .jx-error { background: #fff; border: 2px solid var(--jx-pink); }
 .jx-hall-art { font-style: italic; color: #ffe03a; text-shadow: 3px 4px 0 #6a2c84; -webkit-text-stroke: 1.5px #6a2c84; }
 .jx-hall-art i { color: #e6197f; background: #fff; border-radius: 50%; padding: 0 8px; -webkit-text-stroke: 0; text-shadow: none; margin-left: 4px; }
+.jx-total b { font-size: 16px; }
+.jx-total small { opacity: .85; font-weight: 600; }
+.jx-cell-text.sm { font-size: .86em; }
+.jx-cell-text.xs { font-size: .7em; }
+.jx-timer { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, .15); color: #fff; font-variant-numeric: tabular-nums; }
+.jx-timer.low { background: var(--jx-pink); }
+.jx-burst { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(36, 18, 43, .35); animation: jx-fade 1.9s ease forwards; pointer-events: auto; }
+.jx-burst-star { width: min(86vw, 360px); aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 4px; background: #fff; border: 0; text-align: center; clip-path: polygon(50% 0, 61% 14%, 79% 6%, 80% 24%, 98% 26%, 88% 42%, 100% 56%, 84% 64%, 90% 84%, 70% 82%, 62% 100%, 50% 88%, 38% 100%, 30% 82%, 10% 84%, 16% 64%, 0 56%, 12% 42%, 2% 26%, 20% 24%, 21% 6%, 39% 14%); animation: jx-slam .45s cubic-bezier(.2, 1.6, .4, 1); filter: drop-shadow(0 6px 0 var(--jx-ink)); }
+.jx-burst.mine .jx-burst-star { background: var(--jx-yellow); }
+.jx-burst b { font-size: 52px; font-style: italic; font-weight: 900; color: var(--jx-pink); -webkit-text-stroke: 2px var(--jx-ink); text-shadow: 3px 4px 0 var(--jx-ink); line-height: 1; }
+.jx-burst b i { font-style: normal; color: var(--jx-yellow); }
+.jx-burst.mine b i { color: #fff; }
+.jx-burst span { font-size: 22px; font-weight: 900; color: var(--jx-ink); }
+.jx-burst small { font-size: 14px; font-weight: 700; color: var(--jx-purple); }
+@keyframes jx-slam { 0% { transform: scale(.2) rotate(-20deg); } 100% { transform: scale(1) rotate(-4deg); } }
+@keyframes jx-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .jx-burst, .jx-burst-star, .jx-ring, .jx-x, .jx-star { animation: none; } }
+.jx-cell.tap:active { transform: scale(.96); }
+.jx-cell { transition: transform .1s ease, box-shadow .12s ease; }
+.jx-app .jx-claims .jx-ghost { background: var(--jx-yellow); color: var(--jx-ink); border: 2px solid var(--jx-ink); font-weight: 800; padding: 5px 12px; }
+.jx-burst { pointer-events: none; }

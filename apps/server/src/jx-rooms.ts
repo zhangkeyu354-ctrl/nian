@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { createJX, reduceJX, viewForJX, assertInvariantsJX, type JXState, type JXCommand } from "../../../packages/jinxo/src/index.ts";
+import { createJX, reduceJX, timeoutJX, viewForJX, assertInvariantsJX, type JXState, type JXCommand } from "../../../packages/jinxo/src/index.ts";
 import { JX_EVENTS, type JXAction, type JXSettings, type JXSnapshot, type JXAck } from "../../../packages/shared/src/jx-protocol.ts";
 
 interface JXSeat { id: string; token: string; name: string; ready: boolean }
@@ -17,6 +17,9 @@ export interface JXFile {
   usedCards?: string[];
   state: JXState | null;
   seq: Record<string, number>;
+  /** 对一对、投票阶段的截止时间（有人掉线也不会卡住） */
+  deadline?: number | null;
+  deadlineKey?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -24,6 +27,7 @@ export interface JXRoomOptions { allowFixedSeed?: boolean; clock?: () => number 
 function ensure(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
+export const JX_MATCH_MS = 45_000, JX_CONFIRM_MS = 20_000, JX_VOTE_MS = 30_000;
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {
   CHOOSE_TOPIC: ["index"],
@@ -31,6 +35,7 @@ const gameFields: Record<string, string[]> = {
   CALL: ["cell"],
   PASS_CALL: [],
   CLAIM: ["cell"],
+  CONFIRM: [],
   CHALLENGE: ["target"],
   VOTE: ["target", "ok"],
   NEXT_ROUND: [],
@@ -161,8 +166,26 @@ export class JXRoom {
             throw Error("请先开始对局");
         }
       if (this.file.seq[me.id] !== undefined) this.file.seq[me.id] = seq;
+      this.resetDeadline(now);
       this.file.version++;
       return { changed: true };
+    });
+  }
+  private resetDeadline(now: number) {
+    const st = this.file.state;
+    const key = st && (st.phase === "MATCH" || st.phase === "VOTE") ? `${st.round}:${st.history.length}:${st.phase}:${st.call?.awaitConfirm ? 1 : 0}` : "";
+    if (key === (this.file.deadlineKey ?? "")) return;
+    this.file.deadlineKey = key;
+    this.file.deadline = key ? now + (st!.phase === "VOTE" ? JX_VOTE_MS : st!.call?.awaitConfirm ? JX_CONFIRM_MS : JX_MATCH_MS) : null;
+  }
+  tick(now = this.options.clock?.() ?? Date.now()) {
+    if (!this.file.deadline || now < this.file.deadline || !this.file.state) return false;
+    return this.transaction(now, () => {
+      this.file.state = timeoutJX(this.file.state!);
+      this.file.deadlineKey = "";
+      this.resetDeadline(now);
+      this.file.version++;
+      return true;
     });
   }
   /** 记下这个房间已经用过的话题卡；整套用完一遍后重新开始记。 */
@@ -184,6 +207,7 @@ export class JXRoom {
       view: seat !== null && this.file.state ? viewForJX(this.file.state, seat) : null,
       ...(me ? { nextSeq: this.file.seq[me.id] + 1 } : {}),
       serverNow: now,
+      deadline: this.file.deadline ?? null,
     });
   }
 }
@@ -220,6 +244,7 @@ export function attachJinxO(
     const now = clock();
     for (const [code, r] of rooms) {
       try {
+        if (r.tick(now)) broadcast(r);
         if (
           now - r.file.updatedAt > opts.idleMs &&
           !io.sockets.adapter.rooms.get(channel(code))?.size
@@ -232,7 +257,7 @@ export function attachJinxO(
       }
     }
   };
-  const timer = setInterval(tick, opts.tickMs ?? 30000);
+  const timer = setInterval(tick, opts.tickMs ?? 1000);
   timer.unref();
   const close = () => clearInterval(timer);
   io.engine.on("close", close);

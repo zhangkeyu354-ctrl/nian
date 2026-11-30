@@ -29,6 +29,7 @@ export interface JXSnapshot {
   view: JXView | null;
   nextSeq?: number;
   serverNow: number;
+  deadline: number | null;
 }
 export interface JXAck {
   ok: boolean;

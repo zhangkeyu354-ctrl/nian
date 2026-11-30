@@ -164,16 +164,53 @@ function Game({ room, s, v }: { room: ReturnType<typeof useJXRoom>; s: JXSnapsho
       <header className="jx-top">
         <a className="jx-back inline" href="/">‹</a>
         <div className="jx-round">第 {v.round}/3 轮 · {phaseTitle[v.phase]}</div>
-        <div className="jx-total">我 {v.totals[me]} 分</div>
+        <div className="jx-total">{v.phase === "ROUND_END" || v.phase === "FINISHED" ? <>总 <b>{v.totals[me]}</b></> : <>本轮 <b>{v.live[me].total}</b><small> · 总 {v.totals[me] + v.live[me].total}</small></>}</div>
       </header>
       <TopicStrip v={v} />
       {room.error && <p className="jx-error" onClick={() => room.setError("")}>{room.error}</p>}
+      <Burst v={v} name={name} me={me} />
       {v.phase === "CHOOSE" && <Choose room={room} v={v} me={me} name={name} />}
       {v.phase === "WRITE" && <Write room={room} v={v} me={me} name={name} />}
-      {(v.phase === "CALL" || v.phase === "MATCH" || v.phase === "VOTE") && <Reveal room={room} v={v} me={me} name={name} />}
+      {(v.phase === "CALL" || v.phase === "MATCH" || v.phase === "VOTE") && <Reveal room={room} v={v} me={me} name={name} deadline={s.deadline} />}
       {(v.phase === "ROUND_END" || v.phase === "FINISHED") && <RoundEnd room={room} v={v} me={me} name={name} host={host} />}
     </main>
   );
+}
+
+function Burst({ v, name, me }: { v: View; name: (i: number) => string; me: number }) {
+  const [show, setShow] = useState<null | { a: string; b: string; text: string; mine: boolean }>(null);
+  const seen = useRef(v.history.length);
+  useEffect(() => {
+    if (v.history.length > seen.current) {
+      const c = v.history[v.history.length - 1];
+      if (c?.outcome === "jinx") {
+        const other = c.claims[0]?.seat ?? c.seat;
+        setShow({ a: name(c.seat), b: name(other), text: c.text, mine: c.seat === me || other === me });
+        const t = setTimeout(() => setShow(null), 1900);
+        seen.current = v.history.length;
+        return () => clearTimeout(t);
+      }
+    }
+    seen.current = v.history.length;
+  }, [v.history.length]);
+  if (!show) return null;
+  return (
+    <div className={"jx-burst" + (show.mine ? " mine" : "")} role="status">
+      <div className="jx-burst-star">
+        <b>JINX<i>O</i>!</b>
+        <span>「{show.text}」</span>
+        <small>{show.a} × {show.b} · 各 +3</small>
+      </div>
+    </div>
+  );
+}
+
+function Countdown({ deadline, offset }: { deadline: number | null; offset: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+  if (!deadline) return null;
+  const left = Math.max(0, Math.ceil((deadline - (now + offset)) / 1000));
+  return <span className={"jx-timer" + (left <= 5 ? " low" : "")}>{left}s</span>;
 }
 
 function TopicStrip({ v }: { v: View }) {
@@ -206,7 +243,7 @@ function Board({ cells, select, picked, highlight, compact, label }: {
           return (
             <button key={i} className={cls} disabled={!select} onClick={() => select?.(i)}>
               {c?.star && <i className="jx-star" aria-label="JinxO 星" />}
-              <span className="jx-cell-text">{c ? (hidden ? "" : c.text) : ""}</span>
+              <span className={"jx-cell-text" + (c && !hidden ? (c.text.length > 7 ? " xs" : c.text.length > 4 ? " sm" : "") : "")}>{c ? (hidden ? "" : c.text) : ""}</span>
               {c?.mark === "circle" && <i className="jx-ring" />}
               {c?.mark === "cross" && <i className="jx-x" />}
             </button>
@@ -262,6 +299,8 @@ function Write({ room, v, me, name }: { room: ReturnType<typeof useJXRoom>; v: V
     setTimeout(() => inputs.current[slots.length]?.focus(), 30);
   };
   const ready = slots.length === 3 && slots.every((s) => s.text.trim());
+  const dup = (() => { const seen = new Set(v.boards[me].filter(Boolean).map((c) => c!.text.trim())); for (const x of slots) { const t = x.text.trim(); if (t && seen.has(t)) return t; seen.add(t); } return ""; })();
+  const submit = () => { if (!ready || dup || room.pending) return; feel("submit"); room.act({ type: "SUBMIT", answers: slots.map((s) => ({ cell: s.cell, text: s.text.trim() })) }); };
   const waiting = v.players.map((_, i) => i).filter((i) => !v.submitted.includes(i));
   return (
     <section className="jx-stage">
@@ -287,14 +326,15 @@ function Write({ room, v, me, name }: { room: ReturnType<typeof useJXRoom>; v: V
                   placeholder={s ? "写一个答案" : ""}
                   onFocus={() => setFocus(k)}
                   onChange={(e) => setSlots(slots.map((x, j) => (j === k ? { ...x, text: e.target.value } : x)))}
-                  onKeyDown={(e) => { if (e.key === "Enter") inputs.current[k + 1]?.focus(); }}
+                  enterKeyHint={k === 2 ? "done" : "next"}
+                  onKeyDown={(e) => { if (e.key !== "Enter") return; if (k < 2 && slots[k + 1]) inputs.current[k + 1]?.focus(); else if (ready) submit(); }}
                 />
                 {s && <button className="jx-ghost" onClick={() => { setSlots(slots.filter((_, j) => j !== k)); setFocus(null); }}>移走</button>}
               </label>
             );
           })}
-          <button className="jx-primary wide" disabled={!ready || room.pending} onClick={() => { feel("submit"); room.act({ type: "SUBMIT", answers: slots.map((s) => ({ cell: s.cell, text: s.text.trim() })) }); }}>
-            {ready ? "交卷" : "写满 3 个再交"}
+          <button className="jx-primary wide" disabled={!ready || !!dup || room.pending} onClick={submit}>
+            {dup ? `「${dup}」板上已经有了` : ready ? "交卷" : `还差 ${3 - slots.filter((x) => x.text.trim()).length} 个`}
           </button>
         </div>
       )}
@@ -313,11 +353,11 @@ function Progress({ v, name }: { v: View; name: (i: number) => string }) {
   );
 }
 
-function Reveal({ room, v, me, name }: { room: ReturnType<typeof useJXRoom>; v: View; me: number; name: (i: number) => string }) {
+function Reveal({ room, v, me, name, deadline }: { room: ReturnType<typeof useJXRoom>; v: View; me: number; name: (i: number) => string; deadline: number | null }) {
   const [pick, setPick] = useState<number | null>(null);
   const [claimMode, setClaimMode] = useState(false);
   const call = v.call;
-  useEffect(() => { setPick(null); setClaimMode(false); }, [v.phase, v.active, call?.text, call?.claims.length]);
+  useEffect(() => { setPick(null); setClaimMode(false); }, [v.active, call?.text, v.history.length]);
   const myTurn = v.phase === "CALL" && v.active === me;
   const callable = new Set(v.callable);
   const myClaim = call?.claims.find((k) => k.seat === me);
@@ -335,7 +375,7 @@ function Reveal({ room, v, me, name }: { room: ReturnType<typeof useJXRoom>; v: 
     <section className="jx-stage">
       {call ? (
         <div className={"jx-call" + (call.seat === me ? " mine" : "")}>
-          <small>{name(call.seat)} 喊出</small>
+          <small>{name(call.seat)} 喊出 <Countdown deadline={deadline} offset={room.offset.current} /></small>
           <h2>{call.text}</h2>
           <ul className="jx-claims">
             {call.claims.map((k) => {
@@ -361,7 +401,9 @@ function Reveal({ room, v, me, name }: { room: ReturnType<typeof useJXRoom>; v: 
             {!call.claims.length && <li className="none">还没人认领</li>}
           </ul>
           <p className="jx-wait">
-            {v.phase === "VOTE"
+            {call.awaitConfirm
+              ? call.seat === me ? "有人认领了叫法不同的答案，你看算不算？觉得不算可以点「质疑」" : `等 ${name(call.seat)} 确认；觉得不算可以点「质疑」`
+              : v.phase === "VOTE"
               ? "有认领被质疑，大家投票：叫法不同但指同一个东西算；大类小类不算"
               : `等 ${v.players.map((_, i) => i).filter((i) => i !== call.seat && !call.done.includes(i)).map(name).join("、") || "结算"}`}
           </p>
@@ -383,6 +425,9 @@ function Reveal({ room, v, me, name }: { room: ReturnType<typeof useJXRoom>; v: 
             <button className="jx-primary wide" onClick={() => room.act({ type: "PASS_CALL" })}>没有能喊的了，跳过</button>
           )}
         </div>
+      )}
+      {v.phase === "MATCH" && call?.awaitConfirm && call.seat === me && (
+        <div className="jx-actions"><button className="jx-primary wide" disabled={room.pending} onClick={() => { feel("stamp"); room.act({ type: "CONFIRM" }); }}>都算，结算</button></div>
       )}
       {canClaim && !responded && (
         <div className="jx-actions">
@@ -459,7 +504,7 @@ function RoundEnd({ room, v, me, name, host }: { room: ReturnType<typeof useJXRo
         {finished ? (
           host ? <button className="jx-primary wide" onClick={() => room.act({ type: "REMATCH" })}>再来一局</button> : <p className="jx-hint">等房主开下一局</p>
         ) : (
-          <button className="jx-primary wide" disabled={room.pending} onClick={() => room.act({ type: "NEXT_ROUND" })}>开始第 {v.round + 1} 轮</button>
+          <button className="jx-primary wide" disabled={room.pending} onClick={async () => { const ok = await room.act({ type: "NEXT_ROUND" }); if (!ok) room.setError(""); }}>开始第 {v.round + 1} 轮</button>
         )}
       </div>
     </section>
