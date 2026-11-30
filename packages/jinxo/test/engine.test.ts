@@ -90,7 +90,7 @@ describe("JinxO 引擎", () => {
         for (let p = 0; p < 4; p++) if (s.phase === "MATCH" && p !== s.call!.seat && !s.call!.done.includes(p)) s = act(s, p, { type: "CLAIM", cell: null });
       }
       expect(s.scores.length).toBe(r + 1);
-      if (r < 2) s = act(s, 0, { type: "NEXT_ROUND" });
+      if (r < 2) { s = act(s, 0, { type: "NEXT_ROUND" }); expect(s.phase).toBe("ROUND_END"); for (const p of [1, 2, 3]) s = act(s, p, { type: "NEXT_ROUND" }); expect(s.phase).toBe("CHOOSE"); }
     }
     expect(s.phase).toBe("FINISHED");
   });
@@ -98,7 +98,7 @@ describe("JinxO 引擎", () => {
     const c = (mark: "circle" | "cross" | "open", star = false) => ({ text: "x", topic: 0, mark, star });
     const b = [c("circle", true), c("circle"), c("circle"), c("circle"), c("cross"), c("open"), c("circle"), c("open"), c("open")];
     // 圈 5，星 1，第一行 +3，第一列 +1
-    expect(scoreBoard(b)).toEqual({ circles: 5, stars: 1, bonus: 4, total: 5 + 2 + 4 });
+    expect(scoreBoard(b)).toEqual({ circles: 5, crosses: 1, stars: 1, bonus: 4, total: 5 + 2 + 4 });
   });
   it("掉线不卡：对一对超时当作没有，等确认超时直接结算，投票超时按已投的算", () => {
     let s = createJX(names, { seed: 5 });
@@ -119,5 +119,27 @@ describe("JinxO 引擎", () => {
     expect(s.phase).toBe("VOTE");
     s = timeoutJX(s); // 只有质疑人的「不算」
     expect(s.boards[1][8]!.mark).toBe("cross");
+  });
+});
+
+describe("JinxO 结算", () => {
+  it("下一轮要等所有人确认；超时直接开始；最低分先手", () => {
+    let s = createJX(["甲", "乙", "丙", "丁"], { seed: 11 });
+    const words = [0, 1, 2, 3].map((p) => [0, 1, 2].map((t) => [0, 1, 2].map((k) => `p${p}t${t}k${k}`)));
+    words[2][0][0] = "同"; words[3][0][0] = "同";
+    s = fillRound(s, words);
+    let g = 0;
+    while (s.phase !== "ROUND_END" && g++ < 200) {
+      if (s.phase === "CALL") s = act(s, s.active, { type: "CALL", cell: viewForJX(s, s.active).callable[0] });
+      else for (let p = 0; p < 4; p++) if (s.phase === "MATCH" && p !== s.call!.seat && !s.call!.done.includes(p)) s = act(s, p, { type: "CLAIM", cell: null });
+    }
+    expect(s.lastCall).toBeTruthy();
+    expect(s.scores[0].every((x) => typeof x.crosses === "number")).toBe(true);
+    s = act(s, 0, { type: "NEXT_ROUND" });
+    expect(viewForJX(s, 1).nextReady).toEqual([0]);
+    s = timeoutJX(s);
+    expect(s.phase).toBe("CHOOSE");
+    const last = s.scores[0].map((x) => x.total);
+    expect(last[s.firstPlayer]).toBe(Math.min(...last));
   });
 });

@@ -27,7 +27,7 @@ export interface JXRoomOptions { allowFixedSeed?: boolean; clock?: () => number 
 function ensure(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-export const JX_MATCH_MS = 45_000, JX_CONFIRM_MS = 20_000, JX_VOTE_MS = 30_000;
+export const JX_MATCH_MS = 45_000, JX_CONFIRM_MS = 20_000, JX_VOTE_MS = 30_000, JX_NEXT_MS = 60_000;
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {
   CHOOSE_TOPIC: ["index"],
@@ -173,10 +173,10 @@ export class JXRoom {
   }
   private resetDeadline(now: number) {
     const st = this.file.state;
-    const key = st && (st.phase === "MATCH" || st.phase === "VOTE") ? `${st.round}:${st.history.length}:${st.phase}:${st.call?.awaitConfirm ? 1 : 0}` : "";
+    const key = st && (st.phase === "MATCH" || st.phase === "VOTE" || (st.phase === "ROUND_END" && (st.nextReady?.length ?? 0) > 0)) ? `${st.round}:${st.history.length}:${st.phase}:${st.call?.awaitConfirm ? 1 : 0}` : "";
     if (key === (this.file.deadlineKey ?? "")) return;
     this.file.deadlineKey = key;
-    this.file.deadline = key ? now + (st!.phase === "VOTE" ? JX_VOTE_MS : st!.call?.awaitConfirm ? JX_CONFIRM_MS : JX_MATCH_MS) : null;
+    this.file.deadline = key ? now + (st!.phase === "ROUND_END" ? JX_NEXT_MS : st!.phase === "VOTE" ? JX_VOTE_MS : st!.call?.awaitConfirm ? JX_CONFIRM_MS : JX_MATCH_MS) : null;
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
     if (!this.file.deadline || now < this.file.deadline || !this.file.state) return false;

@@ -172,7 +172,7 @@ function Game({ room, s, v }: { room: ReturnType<typeof useJXRoom>; s: JXSnapsho
       {v.phase === "CHOOSE" && <Choose room={room} v={v} me={me} name={name} />}
       {v.phase === "WRITE" && <Write room={room} v={v} me={me} name={name} />}
       {(v.phase === "CALL" || v.phase === "MATCH" || v.phase === "VOTE") && <Reveal room={room} v={v} me={me} name={name} deadline={s.deadline} />}
-      {(v.phase === "ROUND_END" || v.phase === "FINISHED") && <RoundEnd room={room} v={v} me={me} name={name} host={host} />}
+      {(v.phase === "ROUND_END" || v.phase === "FINISHED") && <RoundEnd room={room} v={v} me={me} name={name} host={host} deadline={s.deadline} />}
     </main>
   );
 }
@@ -469,42 +469,128 @@ function Others({ v, me, name }: { v: View; me: number; name: (i: number) => str
   );
 }
 
-function RoundEnd({ room, v, me, name, host }: { room: ReturnType<typeof useJXRoom>; v: View; me: number; name: (i: number) => string; host: boolean }) {
-  const round = v.scores[v.scores.length - 1];
+function CountUp({ to, delay = 0 }: { to: number; delay?: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now() + delay;
+    const step = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - start) / 900));
+      setN(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{n}</>;
+}
+
+function RoundEnd({ room, v, me, name, host, deadline }: { room: ReturnType<typeof useJXRoom>; v: View; me: number; name: (i: number) => string; host: boolean; deadline: number | null }) {
   const finished = v.phase === "FINISHED";
-  const order = v.players.map((_, i) => i).sort((a, b) => (finished ? v.totals[b] - v.totals[a] : round[b].total - round[a].total));
-  const best = Math.max(...v.totals);
+  const round = v.scores[v.scores.length - 1];
+  const seats = v.players.map((_, i) => i);
   const [look, setLook] = useState(me);
-  useEffect(() => { if (finished && v.totals[me] === best) feel("win"); }, [finished]);
-  return (
-    <section className="jx-stage">
-      {finished && (
-        <div className="jx-winner">
+  const best = Math.max(...v.totals);
+  useEffect(() => { feel(finished ? (v.totals[me] === best ? "win" : "page") : "page"); }, [finished, v.round]);
+  const last = v.lastCall;
+  const reason = v.doneBy !== null ? `${name(v.doneBy)} 的答题板全部标完` : "大家都喊不出新答案了";
+  const iReady = v.nextReady.includes(me);
+  const waiting = seats.filter((i) => !v.nextReady.includes(i));
+
+  if (finished) {
+    const rank = [...seats].sort((a, b) => v.totals[b] - v.totals[a]);
+    const place = (i: number) => 1 + seats.filter((j) => v.totals[j] > v.totals[i]).length;
+    const sum = (i: number, k: "circles" | "stars" | "bonus" | "crosses") => v.scores.reduce((a, r) => a + (r[i][k] ?? 0), 0);
+    const award = (title: string, desc: string, k: "circles" | "stars" | "bonus" | "crosses") => {
+      const top = Math.max(...seats.map((i) => sum(i, k)));
+      if (top <= 0) return null;
+      return { title, desc: desc.replace("N", String(top)), who: seats.filter((i) => sum(i, k) === top).map(name).join("、") };
+    };
+    const awards = [
+      award("心有灵犀王", "三轮共 N 次 JinxO", "stars"),
+      award("大众嘴替", "三轮共被圈 N 次", "circles"),
+      award("连线大师", "整行整列加分共 N 分", "bonus"),
+      award("脑回路清奇", "三轮共 N 个答案没人一样", "crosses"),
+    ].filter(Boolean) as { title: string; desc: string; who: string }[];
+    const podium = [rank[1], rank[0], rank[2]].filter((i) => i !== undefined);
+    return (
+      <section className="jx-stage jx-final">
+        <div className="jx-final-head">
           <small>三轮结束</small>
-          <h2>{v.players.map((_, i) => i).filter((i) => v.totals[i] === best).map(name).join("、")} 获胜</h2>
-          <p>{best} 分</p>
+          <h2>{seats.filter((i) => v.totals[i] === best).map(name).join("、")} 获胜！</h2>
         </div>
-      )}
-      {v.doneBy !== null && !finished && <p className="jx-hint">{name(v.doneBy)} 的板全部标完，本轮结束</p>}
+        <div className="jx-podium">
+          {podium.map((i, k) => (
+            <div key={i} className={"jx-step p" + place(i) + (i === me ? " me" : "")} style={{ animationDelay: `${[300, 0, 600][k]}ms` }}>
+              <b className="jx-step-name">{name(i)}</b>
+              <span className="jx-step-score"><CountUp to={v.totals[i]} delay={[300, 0, 600][k] + 300} /> 分</span>
+              <i className="jx-step-block">{place(i)}</i>
+            </div>
+          ))}
+        </div>
+        <table className="jx-table">
+          <thead>
+            <tr><th>名次</th><th>玩家</th><th>第1轮</th><th>第2轮</th><th>第3轮</th><th>总分</th></tr>
+          </thead>
+          <tbody>
+            {rank.map((i, k) => (
+              <tr key={i} className={i === me ? "me" : ""} style={{ animationDelay: `${900 + k * 90}ms` }}>
+                <td>{place(i)}</td><td>{name(i)}</td>
+                {v.scores.map((r, j) => <td key={j}>{r[i].total}</td>)}
+                <td><b>{v.totals[i]}</b></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {awards.length > 0 && (
+          <ul className="jx-awards">
+            {awards.map((a, k) => (
+              <li key={a.title} style={{ animationDelay: `${1300 + k * 150}ms` }}>
+                <b>{a.title}</b><span>{a.who}</span><small>{a.desc}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+        <details className="jx-card jx-lastboards">
+          <summary>看第 3 轮大家的答题板</summary>
+          <div className="jx-chips">{seats.map((i) => <button key={i} className={i === look ? "on" : ""} onClick={() => setLook(i)}>{name(i)}</button>)}</div>
+          <Board cells={v.boards[look]} label={name(look) + " 的答题板"} />
+        </details>
+        <div className="jx-actions">
+          {host ? <button className="jx-primary" onClick={() => room.act({ type: "REMATCH" })}>再来一局</button> : <p className="jx-hint">等房主开下一局</p>}
+          <a className="jx-secondary jx-linkbtn" href="/">回大厅</a>
+        </div>
+      </section>
+    );
+  }
+
+  const order = [...seats].sort((a, b) => round[b].total - round[a].total);
+  return (
+    <section className="jx-stage jx-roundend">
+      <div className="jx-round-banner">
+        <small>第 {v.round} 轮结束</small>
+        <h2>{reason}</h2>
+        {last && <p>最后一喊：{name(last.seat)}「{last.text}」{last.outcome === "jinx" ? "JinxO！" : last.outcome === "many" ? `${last.claims.length + 1} 人一样` : "没人一样"}</p>}
+      </div>
       <table className="jx-table">
         <thead>
-          <tr><th>玩家</th><th>圈</th><th>星</th><th>加分</th><th>本轮</th><th>总分</th></tr>
+          <tr><th>玩家</th><th>圈</th><th>星</th><th>叉</th><th>加分</th><th>本轮</th><th>总分</th></tr>
         </thead>
         <tbody>
-          {order.map((i) => (
-            <tr key={i} className={(i === me ? "me " : "") + (i === look ? "look" : "")} onClick={() => setLook(i)}>
-              <td>{name(i)}</td><td>{round[i].circles}</td><td>{round[i].stars}</td><td>{round[i].bonus}</td><td><b>{round[i].total}</b></td><td>{v.totals[i]}</td>
+          {order.map((i, k) => (
+            <tr key={i} className={(i === me ? "me " : "") + (i === look ? "look" : "")} style={{ animationDelay: `${k * 90}ms` }} onClick={() => setLook(i)}>
+              <td>{name(i)}{v.nextReady.includes(i) && <em className="jx-ok">✓</em>}</td><td>{round[i].circles}</td><td>{round[i].stars}</td><td>{round[i].crosses ?? 0}</td><td>{round[i].bonus}</td><td><b>{round[i].total}</b></td><td>{v.totals[i]}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="jx-hint">点一行看那个人的答题板</p>
+      <p className="jx-hint">点一行看那个人的答题板 · 第 {v.round + 1} 轮由本轮最低分的人先喊</p>
       <Board cells={v.boards[look]} label={name(look) + " 的答题板"} />
       <div className="jx-actions">
-        {finished ? (
-          host ? <button className="jx-primary wide" onClick={() => room.act({ type: "REMATCH" })}>再来一局</button> : <p className="jx-hint">等房主开下一局</p>
+        {iReady ? (
+          <p className="jx-hint">等 {waiting.map(name).join("、")} 看完 <Countdown deadline={deadline} offset={room.offset.current} /></p>
         ) : (
-          <button className="jx-primary wide" disabled={room.pending} onClick={async () => { const ok = await room.act({ type: "NEXT_ROUND" }); if (!ok) room.setError(""); }}>开始第 {v.round + 1} 轮</button>
+          <button className="jx-primary wide" disabled={room.pending} onClick={() => { feel("submit"); room.act({ type: "NEXT_ROUND" }); }}>看完了，开始第 {v.round + 1} 轮（{v.nextReady.length}/{v.players.length}）</button>
         )}
       </div>
     </section>

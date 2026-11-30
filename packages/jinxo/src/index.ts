@@ -42,6 +42,7 @@ export interface JXCall {
 }
 export interface JXRoundScore {
   circles: number;
+  crosses?: number;
   stars: number;
   bonus: number;
   total: number;
@@ -66,6 +67,8 @@ export interface JXState {
   history: JXCall[];
   scores: JXRoundScore[][]; // [round-1][seat]
   doneBy: number | null; // 谁先写完（触发本轮结束）
+  nextReady?: number[]; // 看完本轮结算、准备下一轮的玩家
+  lastCall?: JXCall | null; // 本轮最后一次喊答案（结算页回顾）
   seq: number[];
 }
 export type JXCommand =
@@ -221,10 +224,13 @@ export function scoreBoard(board: (JXCell | null)[]): JXRoundScore {
   let bonus = 0;
   for (let r = 0; r < 3; r++) if ([0, 1, 2].every((c) => circ(r * 3 + c))) bonus += ROW_BONUS[r];
   for (let c = 0; c < 3; c++) if ([0, 1, 2].every((r) => circ(r * 3 + c))) bonus += COL_BONUS[c];
-  return { circles, stars, bonus, total: circles + stars * 2 + bonus };
+  const crosses = board.filter((c) => c?.mark === "cross").length;
+  return { circles, crosses, stars, bonus, total: circles + stars * 2 + bonus };
 }
 function endRound(s: JXState) {
   s.call = null;
+  s.nextReady = [];
+  s.lastCall = s.history[s.history.length - 1] ?? null;
   s.scores.push(s.boards.map(scoreBoard));
   s.phase = s.round >= ROUNDS ? "FINISHED" : "ROUND_END";
 }
@@ -351,6 +357,21 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
     }
     case "NEXT_ROUND": {
       ensure(s.phase === "ROUND_END", "本轮尚未结束");
+      s.nextReady ??= [];
+      if (!s.nextReady.includes(c.seat)) s.nextReady.push(c.seat);
+      if (s.nextReady.length === s.players.length) startNextRound(s);
+      break;
+    }
+    default:
+      throw Error("未知操作");
+  }
+  assertInvariantsJX(s);
+  return s;
+}
+
+function startNextRound(s: JXState) {
+  {
+    {
       const last = s.scores[s.scores.length - 1].map((x) => x.total);
       const low = Math.min(...last);
       // 上一轮最低分者先手；并列时从上一轮先手往后数第一位
@@ -371,15 +392,12 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
       s.calledTexts = [];
       s.history = [];
       s.doneBy = null;
+      s.nextReady = [];
+      s.lastCall = null;
       s.phase = "CHOOSE";
       drawCard(s, avoidMap.get(s)!);
-      break;
     }
-    default:
-      throw Error("未知操作");
   }
-  assertInvariantsJX(s);
-  return s;
 }
 
 /** 对一对/投票超时：没表态的当作「没有」，没投的票不算，等确认的直接结算。 */
@@ -392,6 +410,7 @@ export function timeoutJX(prev: JXState): JXState {
     else afterAllDone(s);
     if (s.phase === "MATCH" && s.call?.awaitConfirm) resolveCall(s);
   } else if (s.phase === "VOTE" && s.call) resolveCall(s);
+  else if (s.phase === "ROUND_END") startNextRound(s);
   assertInvariantsJX(s);
   return s;
 }
@@ -441,6 +460,8 @@ export function viewForJX(s: JXState, seat: number) {
     scores: s.scores,
     totals: totals(s),
     doneBy: s.doneBy,
+    nextReady: s.nextReady ?? [],
+    lastCall: s.lastCall ?? null,
   };
 }
 export type JXView = ReturnType<typeof viewForJX>;

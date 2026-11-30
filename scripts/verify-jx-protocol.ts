@@ -37,7 +37,7 @@ for (let round = 1; round <= 3; round++) {
   }
   const v = (await settle(), snaps[0].view);
   console.log("round", round, v.phase, "scores", v.scores[round - 1].map((x: any) => x.total).join(","), "totals", v.totals.join(","));
-  if (round < 3) await act(1, { type: "NEXT_ROUND" });
+  if (round < 3) for (let i = 0; i < N; i++) await act(i, { type: "NEXT_ROUND" });
 }
 console.log("final", (await settle(), snaps[0].view).phase);
 process.exit(0);
