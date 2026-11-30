@@ -60,7 +60,7 @@ for (let step = 0; step < 6; step++) {
     const own = p.locator("text=我有叫法不同的");
     if (await own.count()) {
       const callText = await p.textContent(".jx-call h2");
-      if (callText === "番茄" && i === 1) { await own.click(); await p.locator(".jx-cell.hot", { hasText: "西红柿" }).click(); await shot(1, "06-claim"); await p.locator(".jx-actions .jx-primary").click(); }
+      if (callText === "番茄" && i === 1) { await own.click(); await p.waitForTimeout(200); await p.locator(".jx-cell.tap", { hasText: "西红柿" }).click(); await shot(1, "06-claim"); await p.locator(".jx-actions .jx-primary").click(); }
       else await p.click("text=我没有");
     }
   }

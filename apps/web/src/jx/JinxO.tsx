@@ -25,8 +25,8 @@ export function JinxO() {
       <main className="jx-app jx-entry">
         <a className="jx-back" href="/">‹ 大厅</a>
         <header className="jx-brand">
-          <h1>JinxO</h1>
-          <p>心有灵犀 · 4–8 人文字联想</p>
+          <Logo />
+          <p>TIME TO SYNC OR SINK · 4–8 人文字联想</p>
         </header>
         <section className="jx-card jx-form">
           <label>
@@ -52,6 +52,14 @@ export function JinxO() {
   }
   if (!s.view) return <Lobby room={room} s={s} />;
   return <Game room={room} s={s} v={s.view} />;
+}
+
+function Logo({ small }: { small?: boolean }) {
+  return (
+    <h1 className={"jx-logo" + (small ? " small" : "")} aria-label="JinxO">
+      <span className="jx-logo-plate"><b>JINX</b><i><em>O</em></i></span>
+    </h1>
+  );
 }
 
 function Rules() {
@@ -91,7 +99,7 @@ function Lobby({ room, s }: { room: ReturnType<typeof useJXRoom>; s: JXSnapshot 
     <main className="jx-app">
       <a className="jx-back" href="/">‹ 大厅</a>
       <header className="jx-brand small">
-        <h1>JinxO</h1>
+        <Logo small />
         <button className="jx-code" onClick={share}>房间 <b>{s.code}</b><small>{copied ? "已复制链接" : "点击复制邀请链接"}</small></button>
       </header>
       <section className="jx-card">
@@ -207,8 +215,8 @@ function Board({ cells, select, picked, highlight, compact, label }: {
       </div>
       {!compact && (
         <>
-          <div className="jx-bonus rows">{ROW_BONUS.map((b, i) => <span key={i}>+{b}</span>)}</div>
-          <div className="jx-bonus cols">{COL_BONUS.map((b, i) => <span key={i}>+{b}</span>)}</div>
+          <div className="jx-bonus rows">{ROW_BONUS.map((b, i) => <span key={i}><b>{b}</b></span>)}</div>
+          <div className="jx-bonus cols">{COL_BONUS.map((b, i) => <span key={i}><b>{b}</b></span>)}</div>
         </>
       )}
     </div>
@@ -222,7 +230,7 @@ function Choose({ room, v, me, name }: { room: ReturnType<typeof useJXRoom>; v: 
       <p className="jx-hint">{mine ? "从这张卡里挑一个话题" : `${name(v.chooser)} 正在挑第 ${v.topicIndex + 1} 个话题`}</p>
       <div className="jx-topic-card">
         {v.card?.topics.map((t, i) => (
-          <button key={i} disabled={!mine || room.pending} onClick={() => { feel("select"); room.act({ type: "CHOOSE_TOPIC", index: i }); }}>
+          <button key={i} className={"c" + i} disabled={!mine || room.pending} onClick={() => { feel("select"); room.act({ type: "CHOOSE_TOPIC", index: i }); }}>
             {t}
           </button>
         ))}
