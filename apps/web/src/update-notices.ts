@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-11-30-jx",date:"2026-11-30",game:"JinxO",title:"新游戏：JinxO",text:"4–8 人文字联想派对游戏（来自玩家反馈）。每人一张 3×3 答题板，三轮共九个话题，每个话题写三个答案。轮流喊出答案：和别人想到一块就圈上得分，正好只和一个人一样就是 JinxO，再加 2 分；整行整列全圈还有加分。叫法不同但指同一个东西（番茄/西红柿）可以认领，有人质疑就投票。"},
+  {id:"2026-11-30-jx-dev",dev:true,date:"2026-11-30",game:"JinxO",title:"JinxO 上线（Claude）",text:"新增 packages/jinxo（规则引擎+61 张中文话题卡）、apps/server/src/jx-rooms.ts、apps/web/src/jx/。裁定：整行加分上→下 3/2/1、整列左→右 1/2/3（按答题板印刷位置）；话题由本轮先手起顺时针轮流选；字面相同（忽略空格标点全半角）自动判撞，其余自己认领，被质疑后除认领人外全员投票，平票算撞；人数 4–8。封面暂用文字版，等 Codex 美术。"},
   {id:"2026-11-29-cs-expert",date:"2026-11-29",game:"犯罪现场",title:"可以指定鉴证专家；身份卡不再叠字",text:"房主在房间里的「鉴证专家」下拉框选人后会正常保存，座位列表里会标出谁是鉴证专家。修复部分 iPhone / 微信里身份卡翻开后，背面的字透出来和正面叠在一起的问题。"},
   {id:"2026-11-28-ws-compress-dev",date:"2026-11-28",game:"全站",title:"联机数据压缩（Claude）",text:"Render 本月流量 5.8GB 中 WebSocket 占 4.07GB、HTTP 1.73GB。Socket.IO 默认不压缩，现开启 perMessageDeflate 与轮询 httpCompression（阈值 512 字节），浏览器自动支持，客户端不用改。",dev:true},
   {id:"2026-11-28-ba-bot",date:"2026-11-28",game:"双黑A五十K",title:"双黑A五十K：人机更会打、倒计时更准",text:"人机不再一上来就打出 10、2 这类牌，也不会拿炸弹去压别人的小单张，会把黑A、五十K和炸弹留到关键时候用。出牌超时自动出牌时，改为出最小的一张非分牌。倒计时以服务器时间为准，手机时间不准也不会提前显示 0 秒。"},

@@ -20,6 +20,7 @@ import { attachReflexRace } from "./rr-rooms.ts";
 import { attachXiabaiwang } from "./xb-rooms.ts";
 import { attachWitchTown } from "./wt-rooms.ts";
 import { attachNaodongScale } from "./nd-rooms.ts";
+import { attachJinxO } from "./jx-rooms.ts";
 import { attachKariba } from "./kb-rooms.ts";
 import { attachBlackA510K } from "./ba-rooms.ts";
 import { attachBossFighters } from "./bf-rooms.ts";
@@ -111,6 +112,7 @@ const http = createServer((req, res) => {
         xbRooms: xbStore.rooms.size,
         dpRooms: dpStore.rooms.size,
         ndRooms: ndStore.rooms.size,
+        jxRooms: jxStore.rooms.size,
         kbRooms: kbStore.rooms.size,
         baRooms: baStore.rooms.size,
         bfRooms: bfStore.rooms.size,
@@ -137,7 +139,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["sk", skStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -293,7 +295,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 18;
+const GAME_LISTENER_LIMIT = 24;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -335,6 +337,11 @@ const bfStore = attachBossFighters(
   io,
   resolve(process.env.BF_DATA_DIR ?? join(DATA, "../bf-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
+);
+const jxStore = attachJinxO(
+  io,
+  resolve(process.env.JX_DATA_DIR ?? join(DATA, "../jx-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.JX_ALLOW_FIXED_SEED === "1" },
 );
 const ndStore = attachNaodongScale(
   io,
