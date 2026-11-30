@@ -29,7 +29,7 @@ export interface MDRoomOptions { allowFixedSeed?: boolean; clock?: () => number 
 function ensure(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-export const MD_PHASE_MS: Record<string, number> = { GUESS: 60_000, JUDGE: 45_000, BADLUCK: 30_000, REVEAL: 30_000 };
+export const MD_PHASE_MS: Record<string, number> = { PICK: 90_000, CLUE: 180_000, GUESS: 60_000, JUDGE: 45_000, BADLUCK: 30_000, REVEAL: 30_000 };
 export const MD_VOTE_MS = 30_000;
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {

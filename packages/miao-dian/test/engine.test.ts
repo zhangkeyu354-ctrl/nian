@@ -127,3 +127,17 @@ describe("喵电感应引擎", () => {
     expect(s.turnsDone).toBe(6);
   });
 });
+
+describe("掉线兜底", () => {
+  it("出题人不选词：替他选第一个；不给提示：这个词作废、谁都不得分", () => {
+    let s = createMD(["甲", "乙", "丙"], { seed: 3 });
+    const w = s.options[0].word;
+    s = timeoutMD(s);
+    expect(s.phase).toBe("CLUE");
+    expect(s.chosen!.word).toBe(w);
+    s = timeoutMD(s);
+    expect(s.phase).toBe("REVEAL");
+    expect(s.log[0].timedOut).toBe(true);
+    expect(s.score).toEqual([0, 0, 0]);
+  });
+});

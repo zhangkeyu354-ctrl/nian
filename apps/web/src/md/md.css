@@ -160,13 +160,14 @@ html:has(.md-app), body:has(.md-app) { background: var(--md-night, #160d26); bac
 .fx.bad { background: #fbe0e7; color: var(--md-rose-d); }
 
 /* 猫爪：提示数 */
-.md-paws { display: inline-flex; gap: 5px; }
-.md-paws i { width: 16px; height: 16px; display: block; border-radius: 50% 50% 46% 46%; background: currentColor; opacity: .25; position: relative; color: var(--md-gold-d); }
-.md-paws i::before, .md-paws i::after { content: ""; position: absolute; top: -6px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.md-paws i::before { left: 0; } .md-paws i::after { right: 0; }
-.md-paws i.lit { opacity: 1; color: var(--md-rose); }
-.md-secret .md-paws i, .md-reveal .md-paws i { color: var(--md-eye); }
-.md-secret .md-paws i.lit, .md-reveal .md-paws i.lit { color: var(--md-rose); }
+.md-paws { display: inline-flex; gap: 4px; }
+.md-paws svg { display: block; fill: var(--md-gold-d); opacity: .28; }
+.md-paws svg.lit { opacity: 1; fill: var(--md-rose); }
+.md-word-card .md-paws svg { opacity: .85; }
+.md-secret .md-paws svg { fill: var(--md-eye); opacity: .35; }
+.md-secret .md-paws svg.lit { fill: var(--md-rose); opacity: 1; }
+.md-reveal .md-paws svg { fill: var(--md-gold-d); }
+.md-reveal .md-paws svg.lit { fill: var(--md-rose); }
 
 /* 谜底条（出题人） */
 .md-secret { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "l w" "n p"; align-items: center; gap: 4px 12px; padding: 12px 16px; border-radius: 18px; margin-bottom: 12px;
@@ -247,7 +248,6 @@ html:has(.md-app), body:has(.md-app) { background: var(--md-night, #160d26); bac
 .md-reveal-card.miss .md-reveal-verdict { background: #120a1c; color: var(--md-green); }
 .md-reveal-word { font-family: "Songti SC", "Noto Serif SC", "STSong", serif; font-size: 40px; font-weight: 900; line-height: 1.1; }
 .md-reveal-need { font-size: 13px; color: var(--md-paper-soft); }
-.md-reveal .md-paws i { color: var(--md-gold-d); }
 .md-gains { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .md-gains li { padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .06); font-size: 15px; display: flex; align-items: center; gap: 6px; }
 .md-gains li em { margin-left: auto; font-style: normal; font-weight: 900; font-size: 18px; color: var(--md-eye); }
@@ -288,3 +288,28 @@ html:has(.md-app), body:has(.md-app) { background: var(--md-night, #160d26); bac
 @media (prefers-reduced-motion: reduce) {
   .md-app *, .md-app *::before, .md-app *::after { animation: none !important; transition: none !important; }
 }
+
+/* 终局：领奖台、称号、彩屑 */
+.md-confetti { position: absolute !important; inset: 0 0 auto 0; height: 60vh; pointer-events: none; overflow: hidden; z-index: 0 !important; }
+.md-confetti i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; background: var(--md-gold); animation: md-fall 3.6s linear infinite; opacity: .85; }
+.md-confetti i:nth-child(3n) { background: var(--md-rose); width: 6px; }
+.md-confetti i:nth-child(4n) { background: var(--md-eye); height: 8px; border-radius: 50%; }
+@keyframes md-fall { to { transform: translateY(62vh) rotate(540deg); opacity: 0; } }
+.md-crown-kicker { margin: 0; font-size: 13px; letter-spacing: 3px; color: var(--md-soft); }
+.md-crown h2 { margin: 4px 0 0; font-family: "Songti SC", "Noto Serif SC", "STSong", serif; font-size: 34px; font-weight: 900; color: var(--md-eye); text-shadow: 0 2px 0 #6b3c12, 0 0 24px rgba(255, 210, 63, .35); animation: md-in .5s ease; }
+.md-podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 8px; margin: 6px 0 14px; }
+.md-pod { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.md-pod-name { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-pod.me .md-pod-name { color: var(--md-eye); }
+.md-pod-score { font-family: "Songti SC", "Noto Serif SC", serif; font-size: 22px; font-weight: 900; }
+.md-pod-score small { font-size: 11px; margin-left: 2px; color: var(--md-soft); }
+.md-pod-step { width: 100%; display: grid; place-items: start center; padding-top: 8px; font-size: 26px; font-weight: 900; border-radius: 14px 14px 4px 4px; color: #2a1503;
+  background: linear-gradient(180deg, #c9b8de, #8f79ab); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), 0 8px 18px rgba(0, 0, 0, .3); height: 64px; animation: md-rise .6s cubic-bezier(.2, .8, .3, 1.1) both; transform-origin: bottom; }
+.md-pod.r1 .md-pod-step { height: 104px; background: linear-gradient(180deg, #f8d27a, var(--md-gold)); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 10px 24px rgba(233, 180, 76, .3); }
+.md-pod.r3 .md-pod-step { height: 46px; background: linear-gradient(180deg, #d89a7a, #a8684a); }
+@keyframes md-rise { from { transform: scaleY(0); } }
+.md-titles { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.md-titles li { padding: 10px 12px; border-radius: 14px; background: var(--md-paper); color: var(--md-paper-ink); display: grid; gap: 1px; box-shadow: 0 0 0 1.5px var(--md-gold) inset, 0 6px 14px rgba(0, 0, 0, .25); min-width: 0; }
+.md-titles b { font-family: "Songti SC", "Noto Serif SC", serif; font-size: 16px; color: var(--md-rose-d); }
+.md-titles span { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-titles small { font-size: 11px; color: var(--md-paper-soft); }

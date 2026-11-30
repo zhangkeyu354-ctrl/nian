@@ -27,7 +27,12 @@ function Logo({ small }: { small?: boolean }) {
 function Paws({ n, lit }: { n: number; lit?: number }) {
   return (
     <span className="md-paws" aria-label={n + " 条提示"}>
-      {Array.from({ length: n }, (_, i) => <i key={i} className={lit !== undefined && i < lit ? "lit" : ""} />)}
+      {Array.from({ length: n }, (_, i) => (
+        <svg key={i} className={lit !== undefined && i < lit ? "lit" : ""} viewBox="0 0 24 24" width="18" height="18">
+          <ellipse cx="12" cy="16" rx="6" ry="5" />
+          <circle cx="5" cy="9.5" r="2.3" /><circle cx="9.5" cy="5.5" r="2.4" /><circle cx="14.5" cy="5.5" r="2.4" /><circle cx="19" cy="9.5" r="2.3" />
+        </svg>
+      ))}
     </span>
   );
 }
@@ -293,7 +298,7 @@ function Stage({ room, v, me, isD, name, deadline, offset }: { room: Room; v: Vi
       );
     return (
       <section className="md-pick">
-        <p className="md-lead">挑一个秘密词</p>
+        <p className="md-lead">挑一个秘密词 <Countdown deadline={deadline} offset={offset} /></p>
         <div className="md-options">
           {v.options.map((o, i) => (
             <button key={i} className="md-word-card" disabled={room.pending} onClick={() => { feel("select"); room.act({ type: "PICK", index: i }); }}>
@@ -323,7 +328,7 @@ function Stage({ room, v, me, isD, name, deadline, offset }: { room: Room; v: Vi
         </section>
       )}
       <ClueTrail v={v} me={me} name={name} target={isD ? v.target : null} />
-      {v.phase === "CLUE" && (isD ? <GiveClue room={room} v={v} /> : <Waiting text={`${d} 在想第 ${v.clues.length + 1} 条提示…`} />)}
+      {v.phase === "CLUE" && (isD ? <GiveClue room={room} v={v} deadline={deadline} offset={offset} /> : <Waiting text={`${d} 在想第 ${v.clues.length + 1} 条提示…`} deadline={deadline} offset={offset} />)}
       {v.phase === "GUESS" && <Guess room={room} v={v} me={me} isD={isD} name={name} deadline={deadline} offset={offset} />}
       {v.phase === "JUDGE" && (isD ? <Judge room={room} v={v} name={name} deadline={deadline} offset={offset} /> : <Waiting text={v.mode === "voice" ? `第 ${v.clues.length} 条提示，大声说出你的答案！${d} 会点选谁猜中` : `${d} 在判断大家的答案算不算对…`} deadline={deadline} offset={offset} voice={v.mode === "voice"} />)}
       {v.phase === "BADLUCK" && (isD ? <BadLuck room={room} v={v} me={me} name={name} /> : <Waiting text={`猜中了！${d} 正在挑人发霉运卡…`} deadline={deadline} offset={offset} />)}
@@ -341,20 +346,20 @@ function Waiting({ text, deadline, offset, voice }: { text: string; deadline?: n
   );
 }
 
-function GiveClue({ room, v }: { room: Room; v: View }) {
+function GiveClue({ room, v, deadline, offset }: { room: Room; v: View; deadline: number | null; offset: number }) {
   const [text, setText] = useState("");
   const k = v.clues.length + 1;
   if (v.mode === "voice")
     return (
       <section className="md-act">
-        <p className="md-lead">现在说出第 {k} 条提示（只能是一个词）</p>
+        <p className="md-lead">现在说出第 {k} 条提示（只能是一个词） <Countdown deadline={deadline} offset={offset} /></p>
         <button className="md-primary big" disabled={room.pending} onClick={() => { feel("submit"); room.act({ type: "CLUE", text: "" }); }}>我说完第 {k} 条提示了</button>
       </section>
     );
   const send = async () => { if (text.trim() && (await room.act({ type: "CLUE", text }))) { feel("submit"); setText(""); } };
   return (
     <section className="md-act">
-      <p className="md-lead">第 {k} 条提示</p>
+      <p className="md-lead">第 {k} 条提示 <Countdown deadline={deadline} offset={offset} /></p>
       <div className="md-input">
         <input value={text} maxLength={MAX_CLUE_LEN} onChange={(e) => setText(e.target.value.replace(/\s/g, ""))} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="一个词，和谜底有关" autoFocus />
         <button className="md-primary" disabled={room.pending || !text.trim()} onClick={send}>发出</button>
@@ -438,7 +443,7 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
   const l = v.last!;
   const ready = v.ready.includes(me);
   const early = l.winners.length > 0 && !l.describerScored;
-  const verdict = !l.winners.length ? "没人猜中" : l.describerScored ? "正好猜中！" : "猜得太早了";
+  const verdict = l.timedOut ? "出题超时" : !l.winners.length ? "没人猜中" : l.describerScored ? "正好猜中！" : "猜得太早了";
   return (
     <section className="md-reveal">
       <div className={"md-reveal-card " + (!l.winners.length ? "miss" : l.describerScored ? "exact" : "early")}>
@@ -452,7 +457,7 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
         {l.winners.map((w) => <li key={w}><b>{name(w)}</b> 猜中 <em>+{l.at}</em></li>)}
         {l.describerScored && <li><b>{name(l.describer)}</b> 出题正好 <em>+{l.at}</em></li>}
         {early && <li className="sad"><b>{name(l.describer)}</b> 被提前猜中，出题不得分</li>}
-        {!l.winners.length && <li className="sad">提示用完了，这题谁都不得分</li>}
+        {!l.winners.length && <li className="sad">{l.timedOut ? "出题人太久没给提示，这题作废" : "提示用完了，这题谁都不得分"}</li>}
         {l.badLuckTo !== undefined && <li className="sad"><b>{name(l.badLuckTo)}</b> 收到霉运卡 <em>−1</em></li>}
         {l.replay && <li><b>{name(l.describer)}</b> 一条提示就成功，连庄再出一题！</li>}
       </ul>
@@ -468,37 +473,70 @@ function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; h
   const order = v.players.map((_, i) => i).sort((a, b) => v.finals[b] - v.finals[a]);
   const top = v.finals[order[0]];
   const winners = order.filter((i) => v.finals[i] === top);
+  const rank = (i: number) => 1 + order.filter((j) => v.finals[j] > v.finals[i]).length;
+  const won = winners.includes(me);
+  useEffect(() => { feel(won ? "win" : "lose"); }, []);
+  const best = (f: (i: number) => number) => {
+    const all = v.players.map((_, i) => i);
+    const m = Math.max(...all.map(f));
+    return m > 0 ? all.filter((i) => f(i) === m) : [];
+  };
+  const titles = [
+    { t: "心灵感应", d: "出题正好猜中拿分最多", who: best((i) => v.stats[i].asDescriber) },
+    { t: "读心猫", d: "猜词拿分最多", who: best((i) => v.stats[i].asGuesser) },
+    { t: "藏不住的话", d: "最常被提前猜中", who: best((i) => v.stats[i].early) },
+    { t: "霉运缠身", d: "霉运卡最多", who: best((i) => v.badLuck[i]) },
+    ...(v.curse !== null ? [{ t: "黑猫诅咒", d: "最后诅咒在他手里", who: [v.curse] }] : []),
+  ].filter((x) => x.who.length);
+  const podium = [order[1], order[0], order[2]].filter((x) => x !== undefined);
   return (
     <main className="md-app md-final">
-      <Sky />
-      <header className="md-top"><a className="md-back inline" href="/">‹</a><div className="md-turn">最终结算</div><div /></header>
+      <Sky moon={false} />
+      <div className="md-confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ left: `${(i * 41) % 100}%`, animationDelay: `${(i % 6) * 0.35}s` }} />)}</div>
+      <header className="md-top"><a className="md-back inline" href="/">‹</a><div className="md-turn">最终结算</div><div className="md-mode-tag">{v.totalTurns} 题</div></header>
       <section className="md-crown">
-        <Cat mood="happy" size={110} />
-        <p>{winners.map(name).join("、")}</p>
-        <b>{winners.includes(me) ? "你赢了！" : "获胜"}</b>
+        <p className="md-crown-kicker">{won ? "黑猫认可了你" : "本局赢家"}</p>
+        <h2>{winners.map(name).join("、")}</h2>
       </section>
+      <section className="md-podium">
+        {podium.map((i) => (
+          <div key={i} className={"md-pod r" + rank(i) + (i === me ? " me" : "")}>
+            {rank(i) === 1 && <Cat mood="happy" size={74} />}
+            <b className="md-pod-name">{name(i)}</b>
+            <span className="md-pod-score">{v.finals[i]}<small>分</small></span>
+            <div className="md-pod-step">{rank(i)}</div>
+          </div>
+        ))}
+      </section>
+      {titles.length > 0 && (
+        <ul className="md-titles">
+          {titles.map((x) => (
+            <li key={x.t}><b>{x.t}</b><span>{x.who.map(name).join("、")}</span><small>{x.d}</small></li>
+          ))}
+        </ul>
+      )}
       <table className="md-table">
-        <thead><tr><th>玩家</th><th>得分</th><th>霉运</th><th>诅咒</th><th>总分</th></tr></thead>
+        <thead><tr><th>玩家</th><th>出题</th><th>猜词</th><th>扣分</th><th>总分</th></tr></thead>
         <tbody>
-          {order.map((i, r) => (
+          {order.map((i) => (
             <tr key={i} className={i === me ? "me" : ""}>
-              <td><span className="md-rank">{r + 1}</span>{name(i)}</td>
-              <td>{v.score[i]}{v.zeroed.includes(i) && <small> 曾清零</small>}</td>
-              <td>{v.badLuck[i] ? "−" + v.badLuck[i] : "—"}</td>
-              <td>{v.curse === i ? "−" + CURSE_PENALTY : "—"}</td>
+              <td><span className="md-rank">{rank(i)}</span>{name(i)}</td>
+              <td>{v.stats[i].asDescriber}</td>
+              <td>{v.stats[i].asGuesser}</td>
+              <td>{v.badLuck[i] || v.curse === i ? "−" + (v.badLuck[i] + (v.curse === i ? CURSE_PENALTY : 0)) : "—"}{v.zeroed.includes(i) && <small> 曾清零</small>}</td>
               <td><b>{v.finals[i]}</b></td>
             </tr>
           ))}
         </tbody>
       </table>
       <details className="md-card md-history">
-        <summary>回看所有题目</summary>
+        <summary>回看所有题目（{v.log.length}）</summary>
         <ol>
           {v.log.map((l, i) => (
             <li key={i}>
               <b>{l.word}</b><small>（{name(l.describer)} 出题 · 要求 {l.target} 条）</small>
-              <span>{l.clues.map((c) => c.text || "语音").join(" → ")}</span>
-              <em>{l.winners.length ? `${l.winners.map(name).join("、")} 第 ${l.at} 条猜中${l.describerScored ? " · 正好" : ""}` : "没人猜中"}</em>
+              <span>{l.clues.map((c) => c.text || "语音").join(" → ") || "—"}</span>
+              <em>{l.timedOut ? "超时作废" : l.winners.length ? `${l.winners.map(name).join("、")} 第 ${l.at} 条猜中${l.describerScored ? " · 正好" : " · 提前"}` : "没人猜中"}</em>
             </li>
           ))}
         </ol>

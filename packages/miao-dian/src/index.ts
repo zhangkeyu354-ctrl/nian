@@ -45,6 +45,7 @@ export interface MDLog {
   describerScored: boolean;
   replay: boolean;
   badLuckTo?: number;
+  timedOut?: boolean;
 }
 export type MDPhase = "PICK" | "CLUE" | "GUESS" | "JUDGE" | "BADLUCK" | "REVEAL" | "FINISHED";
 export interface MDState {
@@ -340,6 +341,19 @@ export function timeoutMD(prev: MDState, what: "phase" | "vote" = "phase"): MDSt
   avoidMap.set(s, avoidMap.get(prev) ?? new Set());
   if (what === "vote") {
     if (s.vote) resolveVote(s);
+  } else if (s.phase === "PICK") {
+    // 出题人一直不选（多半掉线了）：替他选第一个词
+    s.chosen = s.options[0];
+    s.usedWords.push(...s.options.map((o) => o.word));
+    s.options = [];
+    s.clues = [];
+    s.phase = "CLUE";
+  } else if (s.phase === "CLUE") {
+    // 出题人迟迟不给提示：这个词作废，谁都不得分，换下一位
+    s.pendingReplay = false;
+    pushLog(s, [], 0, false, false);
+    s.log[s.log.length - 1].timedOut = true;
+    toReveal(s);
   } else if (s.phase === "GUESS") {
     const cl = curClue(s);
     for (const i of guessers(s)) if (!cl.guesses.some((g) => g.seat === i)) cl.guesses.push({ seat: i, text: "", pass: true });
@@ -356,6 +370,16 @@ export function timeoutMD(prev: MDState, what: "phase" | "vote" = "phase"): MDSt
   return s;
 }
 
+/** 终局称号用的统计：出题得分、猜词得分、正好次数、猜中次数。 */
+export function statsMD(s: MDState) {
+  const st = s.players.map(() => ({ asDescriber: 0, asGuesser: 0, exact: 0, hits: 0, early: 0 }));
+  for (const l of s.log) {
+    if (l.describerScored) { st[l.describer].asDescriber += l.at; st[l.describer].exact++; }
+    else if (l.winners.length) st[l.describer].early++;
+    for (const w of l.winners) { st[w].asGuesser += l.at; st[w].hits++; }
+  }
+  return st;
+}
 export function finalScores(s: MDState) {
   return s.players.map((_, i) => s.score[i] - s.badLuck[i] - (s.curse === i ? CURSE_PENALTY : 0));
 }
@@ -400,7 +424,8 @@ export function viewForMD(s: MDState, seat: number) {
     curse: s.curse,
     zeroed: s.zeroed,
     vote: s.vote,
-    log: s.log.slice(-20),
+    log: s.phase === "FINISHED" ? s.log : s.log.slice(-3),
+    stats: statsMD(s),
     last: s.log[s.log.length - 1] ?? null,
     replay: s.pendingReplay,
     ready: s.ready,

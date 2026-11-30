@@ -17,7 +17,7 @@ const audit = async (i: number, name: string) => {
     if (document.documentElement.scrollWidth > W + 1) out.push("页面横向溢出 " + document.documentElement.scrollWidth);
     for (const el of Array.from(document.querySelectorAll(".md-app *")) as HTMLElement[]) {
       const r = el.getBoundingClientRect();
-      if (!r.width || el.closest(".md-sky") || el.closest("svg")) continue;
+      if (!r.width || el.closest(".md-sky") || el.closest(".md-confetti") || el.closest("svg")) continue;
       if (r.right > W + 1 || r.left < -1) out.push("出屏 " + el.className + " " + (el.textContent ?? "").slice(0, 12));
       const cs = getComputedStyle(el);
       if (el.matches("button,b,span,td,small,p,q,em") && cs.overflow !== "hidden" && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0)
