@@ -193,7 +193,7 @@ export class JXRoom {
     const s = this.file.state;
     if (!s) return;
     const used = new Set([...(this.file.usedCards ?? []), ...s.usedCards]);
-    this.file.usedCards = used.size > 180 ? [...s.usedCards] : [...used];
+    this.file.usedCards = used.size > 590 ? [...s.usedCards] : [...used];
   }
   snapshot(token?: string, now = this.options.clock?.() ?? Date.now()): JXSnapshot {
     const me = this.me(token), seat = me ? this.file.players.findIndex((p) => p.id === me.id) : null;
