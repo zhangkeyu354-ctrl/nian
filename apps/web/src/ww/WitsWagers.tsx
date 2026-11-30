@@ -1,0 +1,404 @@
+import { useEffect, useRef, useState } from "react";
+import { HostKickList } from "../KickButton.tsx";
+import { feel } from "../drawing/feel.ts";
+import type { WWSnapshot } from "../../../../packages/shared/src/ww-protocol.ts";
+import { MIN_PLAYERS, MAX_PLAYERS, ODDS, BONUS, QUESTIONS_PER_GAME, type WWBet } from "../../../../packages/wits-wagers/src/index.ts";
+import { useWWRoom } from "./ww-net.ts";
+import "./ww.css";
+
+type Room = ReturnType<typeof useWWRoom>;
+type View = NonNullable<WWSnapshot["view"]>;
+const COLORS = ["#e2473b", "#2f6fd6", "#2e9a5a", "#f0a51f", "#8b4fd1", "#e0618f", "#17a3a6"];
+const storage = {
+  get: (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
+};
+const fmt = (n: number | null) => (n === null ? "—" : n.toLocaleString("zh-CN", { maximumFractionDigits: 3 }));
+const slotName = (i: number) => (i === 0 ? "全部太大" : "答案格");
+
+function Logo({ small }: { small?: boolean }) {
+  return (
+    <div className={"ww-logo" + (small ? " small" : "")}>
+      <h1>一智千金</h1>
+      {!small && <p>WITS &amp; WAGERS · 猜数字、押答案</p>}
+    </div>
+  );
+}
+
+function Rules() {
+  return (
+    <details className="ww-card ww-rules">
+      <summary>怎么玩</summary>
+      <ol>
+        <li>共 <b>{QUESTIONS_PER_GAME} 道题</b>，答案都是一个数字。每题每人先写一个答案，尽量接近，但<b>不能超过</b>正确答案。</li>
+        <li>答案从小到大摆上下注版，相同答案共用一格。最中间的格子 <b>2 赔 1</b>，越往两边赔率越高；还有一个「<b>全部太大</b>」格，赔 <b>6</b>。</li>
+        <li>每人有 <b>2 个下注标记</b>，可以押在任意一个答案上（包括别人的），两个押同一格也行。第 2 题起，还可以在标记下面<b>加筹码</b>。</li>
+        <li>公布答案：<b>最接近但不超过</b>正确答案的那格赢。押中的按赔率赔（标记算 1 分，加的筹码一起翻倍），押错的加注筹码没收，标记本身不会丢。</li>
+        <li>写出获胜答案的人，不管押没押，额外得 <b>{BONUS}</b> 分。</li>
+        <li>{QUESTIONS_PER_GAME} 题后分数最高的人获胜。</li>
+      </ol>
+    </details>
+  );
+}
+
+export function WitsWagers() {
+  const room = useWWRoom();
+  const s = room.snapshot;
+  const [name, setName] = useState(() => storage.get("ww:name"));
+  const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
+  const remember = (n: string) => { setName(n); storage.set("ww:name", n); };
+  if (!s || s.mySeat === null) {
+    return (
+      <main className="ww-app ww-entry">
+        <a className="ww-back" href="/">‹ 大厅</a>
+        <Logo />
+        <div className="ww-chips-deco" aria-hidden="true"><i className="r" /><i className="b" /><i className="g" /><i className="r" /></div>
+        <section className="ww-card ww-form">
+          <label>昵称<input value={name} maxLength={12} onChange={(e) => remember(e.target.value)} placeholder="你的名字" /></label>
+          {s && s.mySeat === null ? (
+            <button className="ww-primary" disabled={room.pending} onClick={() => room.claim(name)}>入座 {s.code}</button>
+          ) : (
+            <>
+              <button className="ww-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              <div className="ww-join">
+                <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
+                <button disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button>
+              </div>
+            </>
+          )}
+          {room.error && <p className="ww-error">{room.error}</p>}
+        </section>
+        <Rules />
+      </main>
+    );
+  }
+  if (!s.view) return <Lobby room={room} s={s} />;
+  return <Game room={room} s={s} v={s.view} />;
+}
+
+function Lobby({ room, s }: { room: Room; s: WWSnapshot }) {
+  const me = s.players[s.mySeat!];
+  const host = s.hostId === me.id;
+  const full = s.players.length === s.settings.count;
+  const allReady = full && s.players.every((p) => p.ready);
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    try { await navigator.clipboard.writeText(location.origin + "/?game=ww&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+  };
+  const set = (count: number) => room.act({ type: "SET_SETTINGS", count });
+  return (
+    <main className="ww-app">
+      <a className="ww-back" href="/">‹ 大厅</a>
+      <header className="ww-head">
+        <Logo small />
+        <button className="ww-code" onClick={share}><span>房间号</span><b>{s.code}</b><small>{copied ? "已复制邀请链接" : "点击复制邀请链接"}</small></button>
+      </header>
+      <section className="ww-card">
+        <div className="ww-row">
+          <h2 className="ww-h">座位 {s.players.length}/{s.settings.count}</h2>
+          {host && (
+            <div className="ww-stepper">
+              <button disabled={s.settings.count <= Math.max(MIN_PLAYERS, s.players.length)} onClick={() => set(s.settings.count - 1)} aria-label="减少人数">−</button>
+              <span>{s.settings.count} 人</span>
+              <button disabled={s.settings.count >= MAX_PLAYERS} onClick={() => set(s.settings.count + 1)} aria-label="增加人数">+</button>
+            </div>
+          )}
+        </div>
+        <ul className="ww-seats">
+          {Array.from({ length: s.settings.count }, (_, i) => {
+            const p = s.players[i];
+            return (
+              <li key={i} className={p ? (p.ready ? "ready" : "") : "empty"}>
+                <span className="ww-chip-dot" style={{ background: COLORS[i] }} />
+                <span className="ww-seat-name">{p ? p.name : "等待加入"}{p?.id === s.hostId && <em>房主</em>}{p && p.id === me.id && <em className="me">我</em>}</span>
+                {p && <span className="ww-seat-state">{p.ready ? "已准备" : p.connected ? "未准备" : "离线"}</span>}
+                {p && p.id !== me.id && <button className="ww-ghost" onClick={() => room.act({ type: "SWAP_SEAT", target: i })}>换座</button>}
+              </li>
+            );
+          })}
+        </ul>
+        {host && <HostKickList players={s.players} me={me.id} onKick={(id) => room.act({ type: "KICK", target: s.players.findIndex((p) => p.id === id) })} />}
+      </section>
+      <div className="ww-dock">
+        <button className={me.ready ? "ww-secondary" : "ww-primary"} disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "准备"}</button>
+        {host && <button className="ww-primary" disabled={!allReady || room.pending} onClick={() => room.act({ type: "START" })}>{allReady ? "开始" : full ? "等大家准备" : "人还没齐"}</button>}
+        <button className="ww-ghost" onClick={() => room.act({ type: "LEAVE" }).then(() => (location.href = "/"))}>离开</button>
+      </div>
+      {room.error && <p className="ww-error">{room.error}</p>}
+      <Rules />
+    </main>
+  );
+}
+
+function Countdown({ deadline, offset }: { deadline: number | null; offset: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+  if (!deadline) return null;
+  const total = 60;
+  const left = Math.min(total, Math.max(0, Math.ceil((deadline - (now + offset)) / 1000)));
+  return (
+    <span className={"ww-timer" + (left <= 10 ? " low" : "")} aria-label={left + " 秒"}>
+      <i className="ww-sand" style={{ ["--p" as string]: String(Math.min(1, left / total)) }} />{left}s
+    </span>
+  );
+}
+
+function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
+  const me = s.mySeat!;
+  const name = (i: number) => v.players[i]?.name ?? "";
+  const host = s.hostId === s.players[me]?.id;
+  const offset = room.offset.current;
+  const prevPhase = useRef(v.phase);
+  useEffect(() => {
+    if (v.phase === "REVEAL" && prevPhase.current !== "REVEAL") feel(v.gains[me] > 0 ? "win" : v.gains[me] < 0 ? "lose" : "stamp");
+    if (v.phase === "BET" && prevPhase.current !== "BET") feel("turn");
+    prevPhase.current = v.phase;
+  }, [v.phase]);
+  if (v.phase === "FINISHED") return <Final room={room} v={v} me={me} host={host} name={name} />;
+  return (
+    <main className={"ww-app ww-game phase-" + v.phase.toLowerCase()}>
+      <header className="ww-top">
+        <a className="ww-back inline" href="/">‹</a>
+        <div className="ww-qno">第 <b>{v.qn + 1}</b> / {v.total} 题</div>
+        <div className="ww-mine"><i className="ww-chip-ico" />{v.chips[me]}</div>
+      </header>
+      <ol className="ww-scores">
+        {v.players.map((_, i) => (
+          <li key={i} className={i === me ? "me" : ""}>
+            <span className="ww-chip-dot" style={{ background: COLORS[i] }} />
+            <span className="ww-score-name">{name(i)}</span>
+            <b>{v.chips[i]}</b>
+            {v.phase === "ANSWER" && v.answered[i] && <em>✓</em>}
+            {v.phase === "BET" && v.done[i] && <em>✓</em>}
+          </li>
+        ))}
+      </ol>
+      {room.error && <p className="ww-error" onClick={() => room.setError("")}>{room.error}</p>}
+      <section className="ww-question">
+        <span className="ww-q-tag">Q{v.qn + 1}</span>
+        <p>{v.question.q}</p>
+        {v.question.u && <small>单位：{v.question.u}</small>}
+      </section>
+      {v.phase === "ANSWER" && <Answer room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
+      {v.phase === "BET" && <Bet room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
+      {v.phase === "REVEAL" && <Reveal room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
+    </main>
+  );
+}
+
+function Answer({ room, v, me, name, deadline, offset }: { room: Room; v: View; me: number; name: (i: number) => string; deadline: number | null; offset: number }) {
+  const [text, setText] = useState("");
+  const waiting = v.players.map((_, i) => i).filter((i) => !v.answered[i]);
+  const send = async () => {
+    const value = Number(text.replace(/[,，\s]/g, ""));
+    if (!text.trim() || !Number.isFinite(value) || value < 0) { room.setError("请填一个不小于 0 的数字"); return; }
+    if (await room.act({ type: "ANSWER", value })) { feel("submit"); setText(""); }
+  };
+  if (v.myAnswer !== null)
+    return (
+      <section className="ww-wait">
+        <div className="ww-answer-card small"><span>你的答案</span><b>{fmt(v.myAnswer)}</b></div>
+        <p>等 {waiting.map(name).join("、")} 写答案… <Countdown deadline={deadline} offset={offset} /></p>
+      </section>
+    );
+  return (
+    <section className="ww-act">
+      <div className="ww-act-head"><b>写下你的答案</b><Countdown deadline={deadline} offset={offset} /></div>
+      <div className="ww-answer-card">
+        <input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value.replace(/[^\d.,，]/g, ""))} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="0" autoFocus aria-label="答案" />
+        {v.question.u && <span className="ww-unit">{v.question.u}</span>}
+      </div>
+      <button className="ww-primary wide" disabled={room.pending || !text.trim()} onClick={send}>亮出答案</button>
+      <p className="ww-hint">尽量接近，但别超过正确答案。答案收齐后会摆上下注版。</p>
+    </section>
+  );
+}
+
+function Mat({ v, me, name, onPick, highlight }: { v: View; me: number; name: (i: number) => string; onPick?: (slot: number) => void; highlight?: number | null }) {
+  // 竖着摆：最上面是「全部太大」，往下答案从小到大
+  return (
+    <ol className="ww-mat">
+      {v.slots.map((sl, i) => {
+        const empty = i > 0 && !sl.seats.length;
+        if (empty) return null;
+        const markers = v.bets.flatMap((bs, p) => bs.map((b, k) => (b && b.slot === i ? { p, k, extra: b.extra } : null))).filter((x): x is { p: number; k: number; extra: number } => !!x);
+        return (
+          <li key={i} className={"ww-slot odds-" + ODDS[i] + (i === 0 ? " too-high" : "") + (highlight === i ? " win" : "") + (highlight !== undefined && highlight !== null && highlight !== i ? " lose" : "") + (onPick ? " pickable" : "")}>
+            <button disabled={!onPick} onClick={() => onPick?.(i)}>
+              <span className="ww-odds"><b>{ODDS[i]}</b><small>赔 1</small></span>
+              <span className="ww-slot-main">
+                {i === 0 ? <b className="ww-slot-value th">全部太大</b> : <b className="ww-slot-value">{fmt(sl.value)}</b>}
+                <small>{i === 0 ? "正确答案比所有答案都小" : sl.seats.map((s) => name(s) + (s === me ? "（我）" : "")).join("、")}</small>
+              </span>
+              <span className="ww-markers">
+                {markers.map((m) => (
+                  <i key={m.p + "-" + m.k} className={"ww-marker" + (m.p === me ? " mine" : "")} style={{ background: COLORS[m.p] }} title={name(m.p)}>
+                    {name(m.p).slice(0, 1)}{m.extra > 0 && <sup>+{m.extra}</sup>}
+                  </i>
+                ))}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Bet({ room, v, me, name, deadline, offset }: { room: Room; v: View; me: number; name: (i: number) => string; deadline: number | null; offset: number }) {
+  const mine = v.bets[me] ?? [null, null];
+  const [sel, setSel] = useState(0);
+  const done = v.done[me];
+  const stake = mine.reduce((t, b) => t + (b?.extra ?? 0), 0);
+  const free = Math.max(0, v.chips[me]) - stake;
+  const send = (bets: (WWBet | null)[]) => room.act({ type: "BET", bets });
+  const pick = (slot: number) => {
+    feel("select");
+    const next = [...mine];
+    next[sel] = { slot, extra: mine[sel]?.extra ?? 0 };
+    send(next);
+    if (sel === 0 && !mine[1]) setSel(1);
+  };
+  const bump = (k: number, d: number) => {
+    const b = mine[k];
+    if (!b) return;
+    const next = [...mine];
+    next[k] = { slot: b.slot, extra: Math.max(0, b.extra + d) };
+    send(next);
+  };
+  const label = (b: WWBet | null) => (!b ? "还没放" : b.slot === 0 ? "全部太大" : fmt(v.slots[b.slot].value));
+  const waiting = v.players.map((_, i) => i).filter((i) => !v.done[i]);
+  return (
+    <section className="ww-bet">
+      <div className="ww-act-head"><b>{done ? "等其他人下注…" : "押你觉得对的答案"}</b><Countdown deadline={deadline} offset={offset} /></div>
+      <Mat v={v} me={me} name={name} onPick={done ? undefined : pick} />
+      {!done ? (
+        <div className="ww-mybets">
+          {[0, 1].map((k) => (
+            <div key={k} className={"ww-mybet" + (sel === k ? " sel" : "")} onClick={() => setSel(k)} role="button" aria-pressed={sel === k}>
+              <i className="ww-marker big mine" style={{ background: COLORS[me] }}>{k === 0 ? "A" : "B"}</i>
+              <span className="ww-mybet-where"><small>标记 {k === 0 ? "A" : "B"}</small><b>{label(mine[k])}</b>{mine[k] && <em>{ODDS[mine[k]!.slot]} 赔 1</em>}</span>
+              {v.qn > 0 && mine[k] ? (
+                <span className="ww-extra" onClick={(e) => e.stopPropagation()}>
+                  <button disabled={room.pending || !mine[k]!.extra} onClick={() => bump(k, -1)} aria-label="减少筹码">−</button>
+                  <b>+{mine[k]!.extra}</b>
+                  <button disabled={room.pending || free <= 0} onClick={() => bump(k, 1)} aria-label="增加筹码">+</button>
+                </span>
+              ) : v.qn === 0 ? <small className="ww-note">第 1 题不能加筹码</small> : null}
+            </div>
+          ))}
+          <p className="ww-hint">{sel === 0 ? "点上面的格子放标记 A" : "点上面的格子放标记 B"}{v.qn > 0 ? ` · 可用筹码 ${free}` : ""}</p>
+          <button className="ww-primary wide" disabled={room.pending} onClick={() => { feel("submit"); room.act({ type: "DONE_BET" }); }}>{mine[0] || mine[1] ? "下注完毕" : "这题不押"}</button>
+        </div>
+      ) : (
+        <p className="ww-hint center">还差 {waiting.map(name).join("、")}</p>
+      )}
+    </section>
+  );
+}
+
+function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; me: number; name: (i: number) => string; deadline: number | null; offset: number }) {
+  const ready = v.ready.includes(me);
+  const win = v.winSlot ?? 0;
+  const authors = win > 0 ? v.slots[win].seats : [];
+  const order = v.players.map((_, i) => i).sort((a, b) => v.gains[b] - v.gains[a]);
+  return (
+    <section className="ww-reveal">
+      <div className="ww-truth">
+        <span>正确答案</span>
+        <b>{fmt(v.question.a)}<small>{v.question.u}</small></b>
+        <em>{win === 0 ? "所有答案都太大了！「全部太大」赔 6" : `最接近的是 ${fmt(v.slots[win].value)} · ${ODDS[win]} 赔 1`}</em>
+      </div>
+      <Mat v={v} me={me} name={name} highlight={win} />
+      <ul className="ww-gains">
+        {order.map((i) => (
+          <li key={i} className={(i === me ? "me " : "") + (v.gains[i] > 0 ? "up" : v.gains[i] < 0 ? "down" : "")}>
+            <span className="ww-chip-dot" style={{ background: COLORS[i] }} />
+            <span>{name(i)}{authors.includes(i) && <small> 答案最接近 +{BONUS}</small>}</span>
+            <b>{v.gains[i] > 0 ? "+" : ""}{v.gains[i]}</b>
+          </li>
+        ))}
+      </ul>
+      <button className="ww-primary wide" disabled={ready || room.pending} onClick={() => room.act({ type: "NEXT" })}>
+        {ready ? `等其他人（${v.ready.length}/${v.players.length}）` : v.qn + 1 >= v.total ? "看最终结果" : "下一题"} <Countdown deadline={deadline} offset={offset} />
+      </button>
+    </section>
+  );
+}
+
+function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; host: boolean; name: (i: number) => string }) {
+  const order = v.players.map((_, i) => i).sort((a, b) => v.chips[b] - v.chips[a]);
+  const top = v.chips[order[0]];
+  const winners = order.filter((i) => v.chips[i] === top);
+  const rank = (i: number) => 1 + order.filter((j) => v.chips[j] > v.chips[i]).length;
+  const won = winners.includes(me);
+  useEffect(() => { feel(won ? "win" : "lose"); }, []);
+  const st = v.stats!;
+  const best = (f: (i: number) => number) => {
+    const all = v.players.map((_, i) => i);
+    const m = Math.max(...all.map(f));
+    return m > 0 ? all.filter((i) => f(i) === m) : [];
+  };
+  const titles = [
+    { t: "百科全书", d: "答案最接近的次数最多", who: best((i) => st[i].closest), n: (i: number) => st[i].closest + " 次" },
+    { t: "赌神", d: "单注赢得最多", who: best((i) => st[i].bestWin), n: (i: number) => "+" + st[i].bestWin },
+    { t: "眼光毒辣", d: "押中的次数最多", who: best((i) => st[i].betWins), n: (i: number) => st[i].betWins + " 次" },
+  ].filter((x) => x.who.length);
+  const podium = [order[1], order[0], order[2]].filter((x) => x !== undefined);
+  return (
+    <main className="ww-app ww-final">
+      <div className="ww-rays" aria-hidden="true" />
+      <header className="ww-top"><a className="ww-back inline" href="/">‹</a><div className="ww-qno">最终结算</div><div /></header>
+      <section className="ww-crown">
+        <p>{won ? "恭喜你，赢走了全场！" : "本局赢家"}</p>
+        <h2>{winners.map(name).join("、")}</h2>
+      </section>
+      <section className="ww-podium">
+        {podium.map((i) => (
+          <div key={i} className={"ww-pod r" + rank(i) + (i === me ? " me" : "")}>
+            <span className="ww-chip-stack" aria-hidden="true">{Array.from({ length: rank(i) === 1 ? 5 : rank(i) === 2 ? 3 : 2 }, (_, k) => <i key={k} style={{ background: COLORS[i] }} />)}</span>
+            <b className="ww-pod-name">{name(i)}</b>
+            <span className="ww-pod-score">{v.chips[i]}</span>
+            <div className="ww-pod-step">{rank(i)}</div>
+          </div>
+        ))}
+      </section>
+      {titles.length > 0 && (
+        <ul className="ww-titles">
+          {titles.map((x) => <li key={x.t}><b>{x.t}</b><span>{x.who.map(name).join("、")}</span><small>{x.d} · {x.n(x.who[0])}</small></li>)}
+        </ul>
+      )}
+      <table className="ww-table">
+        <thead><tr><th>名次</th><th>玩家</th><th>最接近</th><th>押中</th><th>总分</th></tr></thead>
+        <tbody>
+          {order.map((i) => (
+            <tr key={i} className={i === me ? "me" : ""}>
+              <td><span className="ww-rank">{rank(i)}</span></td>
+              <td><span className="ww-chip-dot" style={{ background: COLORS[i] }} />{name(i)}</td>
+              <td>{st[i].closest}</td>
+              <td>{st[i].betWins}</td>
+              <td><b>{v.chips[i]}</b></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <details className="ww-card ww-history">
+        <summary>回看 {v.history.length} 道题</summary>
+        <ol>
+          {v.history.map((h, i) => (
+            <li key={i}>
+              <span>{h.q}</span>
+              <b>答案 {fmt(h.a)} {h.u}</b>
+              <em>{h.win === null ? "全部太大" : `最接近：${fmt(h.win)}（${h.winners.map(name).join("、")}）`}</em>
+            </li>
+          ))}
+        </ol>
+      </details>
+      <div className="ww-dock">
+        {host && <button className="ww-primary" disabled={room.pending} onClick={() => room.act({ type: "REMATCH" })}>再来一局</button>}
+        <a className="ww-secondary as-btn" href="/">回大厅</a>
+      </div>
+      {!host && <p className="ww-hint center">等房主开下一局</p>}
+    </main>
+  );
+}

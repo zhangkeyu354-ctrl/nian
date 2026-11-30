@@ -26,6 +26,7 @@ const CrimeScene = lazy(() => import("./cs/CrimeScene.tsx"));
 const BossFighters = lazy(() => import("./bf/BossFighters.tsx").then(m => ({default:m.BossFighters})));
 const Kariba = lazy(() => import("./kb/Kariba.tsx").then(m => ({default:m.Kariba})));
 const BlackA = lazy(() => import("./ba/BlackA.tsx").then(m => ({default:m.BlackA})));
+const WitsWagers = lazy(() => import("./ww/WitsWagers.tsx").then(m => ({default:m.WitsWagers})));
 const MiaoDian = lazy(() => import("./md/MiaoDian.tsx").then(m => ({default:m.MiaoDian})));
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
@@ -85,6 +86,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={<p>正在打开双黑A五十K…</p>}><BlackA /></Suspense>
     ) : q.get("game") === "kb" ? (
       <Suspense fallback={<p>正在打开卡里巴湖…</p>}><Kariba /></Suspense>
+    ) : q.get("game") === "ww" ? (
+      <Suspense fallback={<p>正在打开一智千金…</p>}><WitsWagers /></Suspense>
     ) : q.get("game") === "md" ? (
       <Suspense fallback={<p>正在打开喵电感应…</p>}><MiaoDian /></Suspense>
     ) : q.get("game") === "jx" ? (

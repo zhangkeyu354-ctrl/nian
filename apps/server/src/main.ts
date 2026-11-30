@@ -22,6 +22,7 @@ import { attachWitchTown } from "./wt-rooms.ts";
 import { attachNaodongScale } from "./nd-rooms.ts";
 import { attachJinxO } from "./jx-rooms.ts";
 import { attachMiaoDian } from "./md-rooms.ts";
+import { attachWitsWagers } from "./ww-rooms.ts";
 import { attachKariba } from "./kb-rooms.ts";
 import { attachBlackA510K } from "./ba-rooms.ts";
 import { attachBossFighters } from "./bf-rooms.ts";
@@ -115,6 +116,7 @@ const http = createServer((req, res) => {
         ndRooms: ndStore.rooms.size,
         jxRooms: jxStore.rooms.size,
         mdRooms: mdStore.rooms.size,
+        wwRooms: wwStore.rooms.size,
         kbRooms: kbStore.rooms.size,
         baRooms: baStore.rooms.size,
         bfRooms: bfStore.rooms.size,
@@ -141,7 +143,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["sk", skStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["md", mdStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["md", mdStore], ["ww", wwStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -344,6 +346,11 @@ const jxStore = attachJinxO(
   io,
   resolve(process.env.JX_DATA_DIR ?? join(DATA, "../jx-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.JX_ALLOW_FIXED_SEED === "1" },
+);
+const wwStore = attachWitsWagers(
+  io,
+  resolve(process.env.WW_DATA_DIR ?? join(DATA, "../ww-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.WW_ALLOW_FIXED_SEED === "1" },
 );
 const mdStore = attachMiaoDian(
   io,
