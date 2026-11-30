@@ -1,0 +1,72 @@
+// JinxO 手机竖屏 4 人联机试玩：真浏览器点完一个话题和若干次喊答案，截图存到 SHOTS。
+import { chromium } from "playwright";
+const URL = process.env.JX_URL ?? "http://127.0.0.1:3911";
+const OUT = process.env.SHOTS ?? "/tmp/jx-shots";
+const browser = await chromium.launch({ executablePath: process.env.PW_EXEC || undefined });
+const N = 4;
+const pages: import("playwright").Page[] = [];
+for (let i = 0; i < N; i++) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  pages.push(await ctx.newPage());
+}
+const shot = (i: number, name: string) => pages[i].screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+const p0 = pages[0];
+await p0.goto(URL + "/?game=jx");
+await p0.fill("input", "小红");
+await p0.click("text=创建房间");
+await p0.waitForSelector(".jx-code");
+const code = (await p0.textContent(".jx-code b"))!.trim();
+const names = ["小红", "阿明", "大黄", "椰子"];
+for (let i = 1; i < N; i++) {
+  await pages[i].goto(`${URL}/?game=jx&room=${code}`);
+  await pages[i].fill("input", names[i]);
+  await pages[i].click("text=入座");
+  await pages[i].waitForSelector(".jx-seats");
+}
+for (const p of pages) await p.click(".jx-dock >> text=准备");
+await p0.waitForSelector(".jx-dock >> text=开始");
+await shot(0, "01-lobby");
+await p0.click(".jx-dock >> text=开始");
+const answers = [["番茄", "黄瓜", "茄子"], ["西红柿", "黄瓜", "土豆"], ["白菜", "茄子", "辣椒"], ["菠菜", "冬瓜", "南瓜"]];
+for (let t = 0; t < 3; t++) {
+  await p0.waitForSelector(".jx-topic-card");
+  if (t === 0) await shot(0, "02-choose");
+  // 谁能点话题就点第一个
+  for (const p of pages) { const b = p.locator(".jx-topic-card button:not([disabled])").first(); if (await b.count()) { await b.click(); break; } }
+  for (let i = 0; i < N; i++) {
+    const p = pages[i];
+    await p.waitForSelector(".jx-inputs");
+    const empty = p.locator(".jx-cell.empty");
+    for (let k = 0; k < 3; k++) {
+      await empty.first().click();
+      await p.locator(".jx-inputs input").nth(k).fill(t === 0 ? answers[i][k] : `${names[i]}${t}${k}`);
+    }
+    if (i === 1 && t === 0) await shot(1, "03-write");
+    await p.click("text=交卷");
+  }
+}
+await p0.waitForSelector(".jx-call");
+await shot(0, "04-reveal-start");
+// 先手喊第一个能喊的格子；其他人表态
+for (let step = 0; step < 6; step++) {
+  for (const p of pages) {
+    const hot = p.locator(".jx-cell.hot");
+    if (await hot.count()) { await hot.first().click(); await p.locator(".jx-actions .jx-primary").click(); break; }
+  }
+  await p0.waitForTimeout(250);
+  if (step === 0) await shot(0, "05-match-wait");
+  for (let i = 0; i < N; i++) {
+    const p = pages[i];
+    const own = p.locator("text=我有叫法不同的");
+    if (await own.count()) {
+      const callText = await p.textContent(".jx-call h2");
+      if (callText === "番茄" && i === 1) { await own.click(); await p.locator(".jx-cell.hot", { hasText: "西红柿" }).click(); await shot(1, "06-claim"); await p.locator(".jx-actions .jx-primary").click(); }
+      else await p.click("text=我没有");
+    }
+  }
+  await p0.waitForTimeout(250);
+}
+await shot(0, "07-midgame");
+await shot(2, "08-other-view");
+console.log("ok", code);
+await browser.close();
