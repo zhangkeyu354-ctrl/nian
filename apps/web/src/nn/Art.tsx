@@ -304,6 +304,11 @@ function Branch({ left }: { left: boolean }) {
   );
 }
 
+/** Codex 重绘的原版风格插画：/assets/night-ninja/<名字>.webp。图还没放进来时自动退回 SVG。 */
+export function Pic({ name }: { name: string }) {
+  return <img className="nn-pic" src={`/assets/night-ninja/${name}.webp`} alt="" decoding="async" onError={(e) => (e.currentTarget.style.display = "none")} />;
+}
+
 /** 剪纸灯箱场景（正方形） */
 export function PaperScene({ k, pal, seed = 1, moon = [30, 28], branch = false }: { k: string; pal?: Pal; seed?: number; moon?: [number, number]; branch?: boolean }) {
   const uid = useId().replace(/:/g, "");
@@ -352,7 +357,7 @@ export function NinjaCard({ id, size = "md", selected, dim, onClick, showText = 
   if (id === null || id < 0)
     return (
       <Tag className={`nn-card back ${size}`} onClick={onClick} type={onClick ? "button" : undefined}>
-        <div className="nn-art"><PaperScene k="back" seed={3} moon={[50, 50]} /></div>
+        <div className="nn-art"><PaperScene k="back" seed={3} moon={[50, 50]} /><Pic name="back" /></div>
         <b className="nn-back-title">忍</b>
       </Tag>
     );
@@ -366,7 +371,7 @@ export function NinjaCard({ id, size = "md", selected, dim, onClick, showText = 
         <b className="nn-card-name">{name}</b>
         {c.n > 0 && <i className="nn-card-n">{c.n}</i>}
       </header>
-      <div className="nn-art"><PaperScene k={sceneKey(id)} pal={PALETTE[palKey(id)]} seed={id + 2} moon={MOONS[c.kind]} branch={c.kind !== "monk" && c.trick !== "merchant" && c.kind !== "mastermind"} /></div>
+      <div className="nn-art"><PaperScene k={sceneKey(id)} pal={PALETTE[palKey(id)]} seed={id + 2} moon={MOONS[c.kind]} branch={c.kind !== "monk" && c.trick !== "merchant" && c.kind !== "mastermind"} /><Pic name={sceneKey(id)} /></div>
       {showText && <p className="nn-card-text">{cardText(id)}</p>}
     </Tag>
   );
@@ -377,14 +382,14 @@ export function HouseCard({ house, size = "md", hidden, stale }: { house: House 
   if (!house || hidden)
     return (
       <div className={`nn-house back ${size}`}>
-        <div className="nn-art"><PaperScene k="back" seed={9} moon={[50, 50]} /></div>
+        <div className="nn-art"><PaperScene k="back" seed={9} moon={[50, 50]} /><Pic name="house-back" /></div>
         <b className="nn-back-title">流派</b>
       </div>
     );
   const k = house.side;
   return (
     <div className={`nn-house ${size} h-${k}${stale ? " stale" : ""}`}>
-      <div className="nn-art"><PaperScene k={k} seed={k === "lotus" ? 4 : k === "crane" ? 6 : 8} moon={k === "crane" ? [66, 30] : [50, 30]} /></div>
+      <div className="nn-art"><PaperScene k={k} seed={k === "lotus" ? 4 : k === "crane" ? 6 : 8} moon={k === "crane" ? [66, 30] : [50, 30]} /><Pic name={k} /></div>
       <div className="nn-house-label">
         <b>{k === "lotus" ? "莲花" : k === "crane" ? "仙鹤" : "浪人"}</b>
         {k !== "ronin" && <i>{house.rank}</i>}

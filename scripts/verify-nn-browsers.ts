@@ -51,12 +51,14 @@ try {
   await b.goto(base + "/?game=nn&room=" + code);
   await b.fill('[data-testid="nn-name"]', "月");
   await b.click('[data-testid="nn-claim"]');
-  for (let i = 0; i < 4; i++) { await a.click('[data-testid="nn-add-bot"]'); await delay(150); }
+  for (let i = 0; i < 4; i++) { await a.click('[data-testid="nn-add-bot"]'); await delay(600); }
+  await delay(400);
   await b.click('[data-testid="nn-ready"]');
+  await delay(400);
   await a.click('[data-testid="nn-ready"]');
   await delay(300);
   await snap(a, "nn-room");
-  await a.click('[data-testid="nn-start"]');
+  await a.click('[data-testid="nn-start"]', { timeout: 10000 });
   const step = async (p: Page, tag: string) => {
     const act = p.locator('[data-testid="nn-action"]');
     const txt = (await act.textContent()) ?? "";

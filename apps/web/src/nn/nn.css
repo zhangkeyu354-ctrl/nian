@@ -258,3 +258,13 @@
 @media (prefers-reduced-motion: reduce) {
   .nn-app *, .nn-app *::before, .nn-app *::after { animation: none !important; transition: none !important; }
 }
+
+/* 不吃全站 style.css 的按钮样式 */
+.nn-app button.nn-card { background: radial-gradient(circle at 20% 10%, rgba(255,255,255,.55), transparent 40%), linear-gradient(160deg, var(--nn-paper) 0%, var(--nn-paper2) 100%); color: var(--nn-ink); padding: 5px; border: none; min-height: 0; font-weight: 400; }
+.nn-app button.nn-card.sm { padding: 3px; }
+.nn-app button.nn-card .nn-card-text { color: #3a2e25; }
+.nn-app .nn-secondary { color: var(--nn-ink) !important; background: linear-gradient(180deg, #f4ead6, #d9c7a4) !important; }
+.nn-app .nn-primary { color: #fff6ea !important; background: linear-gradient(180deg, #d63a40, #9e1b23) !important; }
+.nn-app .nn-player { color: var(--nn-text); }
+
+.nn-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
