@@ -728,6 +728,11 @@ function TeamReveal({ v, onClose }: { v: PSView; onClose: () => void }) {
   );
 }
 
+/** 闪烁金星：位置、延迟、周期、大小（固定值，避免每次渲染跳动） */
+const TWINKLES: [number, number, number, number, number][] = [
+  [8, 14, 0, 4.6, 14], [82, 9, 1.4, 5.2, 12], [64, 30, 2.6, 4.2, 16], [18, 44, 3.3, 5.6, 12], [90, 52, 0.8, 4.8, 14],
+  [40, 62, 2.1, 5.4, 12], [12, 78, 1.1, 4.4, 16], [74, 86, 3.8, 5, 12], [52, 18, 4.4, 6, 10],
+];
 export function Presages() {
   const room = usePSRoom();
   const v = room.snapshot?.view ?? null;
@@ -741,6 +746,11 @@ export function Presages() {
   const showTeams = !!v && v.round === 1 && v.turnNo === 1 && v.slots.every((x) => !x) && seenTeams !== key && storage.get("ps:teams") !== key;
   return (
     <div className="ps-root">
+      <div className="ps-twinkles" aria-hidden="true">
+        {TWINKLES.map((t, k) => (
+          <i key={k} style={{ left: t[0] + "%", top: t[1] + "%", animationDelay: t[2] + "s", animationDuration: t[3] + "s", width: t[4], height: t[4] }} />
+        ))}
+      </div>
       {v ? <Game room={room} /> : <Lobby room={room} />}
       {showTeams && v && (
         <TeamReveal

@@ -17,7 +17,7 @@ body.ps-body { background: #17184a; }
     radial-gradient(90% 60% at 85% 75%, #00000055, transparent 60%),
     linear-gradient(115deg, transparent 30%, #ffffff0a 45%, transparent 60%),
     linear-gradient(160deg, transparent 50%, #0000002e 70%, transparent 85%),
-    url("/assets/presages/cloth.svg") 0 0 / 360px 360px,
+    url("/assets/presages/cloth.svg") 0 0 / 400px 400px,
     linear-gradient(#173575, #10255a);
   font-family: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -319,3 +319,9 @@ body.ps-body { background: #17184a; }
 
 .ps-emotes { bottom: auto; top: 58px; right: 8px; flex-direction: column; }
 .ps-emotes .ps-icon { width: 32px; height: 32px; font-size: 15px; background: #0b1638cc; }
+
+/* 一闪一闪：桌布上少量金星轻轻闪烁（不影响操作） */
+.ps-twinkles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.ps-twinkles i { position: absolute; width: 14px; height: 14px; opacity: 0; animation: ps-tw 4.5s ease-in-out infinite; background: radial-gradient(circle, #fff6d8 0 12%, transparent 13%), linear-gradient(90deg, transparent 46%, #ffe7a3cc 50%, transparent 54%), linear-gradient(0deg, transparent 46%, #ffe7a3cc 50%, transparent 54%); filter: drop-shadow(0 0 4px #f2c14e); }
+@keyframes ps-tw { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 45% { opacity: .95; transform: scale(1) rotate(20deg); } 60% { opacity: .6; } }
+.ps-game, .ps-lobby { position: relative; z-index: 1; }
