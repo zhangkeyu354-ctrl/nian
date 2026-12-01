@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-01-nn-ps-covers",dev:true,date:"2026-12-01",game:"忍者之夜 / 奥秘小队",title:"忍者之夜、奥秘小队：换上 GPT 重画的大厅封面（Claude）",text:"替换 apps/web/public/assets/hall/nn-card、nn-wide、ps-card、ps-wide（1200×900 / 1600×900，均在体积上限内）。小红书海报 xhs-nn.png、xhs-ps.png 放在 docs/promo/xhs/，不上网站。"},
   {id:"2026-12-01-ps-num",dev:true,date:"2026-12-01",game:"奥秘小队",title:"奥秘小队：牌角数字放大（Claude）",text:"牌面底图里的角标数字只有牌宽约 5%，小牌上看不清。改为网页在两个角圈上叠画更大的数字（约放大一倍，最小 10px）；桌面小牌只显示左上角。只改 apps/web/src/ps/presages.css。"},
   {id:"2026-12-01-nn",date:"2026-12-01",game:"忍者之夜",title:"新游戏：忍者之夜",text:"4–11 人隐藏身份推理游戏。每人暗拿莲花或仙鹤流派牌（人数为奇数时有一名浪人），轮抽两张忍者牌，夜里按密探、隐士、骗徒、盲眼刺客、上忍的顺序亮牌：偷看身份、调包、揭穿、偷标记、暗杀。活到最后等级最高的一派获胜，先攒到 10 分的人赢。可以加人机，边玩边语音聊天更好玩。"},
   {id:"2026-12-01-nn-dev",dev:true,date:"2026-12-01",game:"忍者之夜",title:"忍者之夜上线（Claude + Codex）",text:"新增 packages/night-ninja（规则引擎 + 人机）、apps/server/src/nn-rooms.ts、packages/shared/src/nn-protocol.ts、apps/web/src/nn/；美术 apps/web/public/assets/night-ninja/（Codex 参照原版重画 18 张）。依据官方规则书与官方 FAQ，规则裁定见 docs/night-ninja/RULINGS.md（NN-R1–R7）。4–11 人（2 人变体未做）。测试：27 项引擎测试（含 200 局随机乱打）、verify:nn-browsers（2 手机 + 4 人机整局）。"},
