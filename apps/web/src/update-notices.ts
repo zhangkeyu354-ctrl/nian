@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-01-cover-cache-dev",dev:true,date:"2026-12-01",game:"全站",title:"大厅封面换图后立即生效（Claude）",text:"问题：封面缓存 7 天且文件名不变，换图后（忍者之夜、奥秘小队）老访客仍看到旧封面。改法：vite.config.ts 构建时算 public/assets/hall/*.webp 的内容哈希（__HALL_COVER_V__），GameHall 用 coverUrl() 生成 …/xx-card.webp?v=哈希；服务器转发到 GitHub Pages 时保留 ?v=。以后换封面只需替换文件，不用改代码。"},
   {id:"2026-12-01-group",date:"2026-12-01",game:"全站",title:"有玩家群啦",text:"大厅右上角新增绿色「加群」按钮，微信扫码加入「再来一局」玩家群，一起约局、提建议、第一时间知道新游戏。手机上看可以长按二维码保存，再用微信扫一扫从相册识别。"},
   {id:"2026-12-01-group-dev",dev:true,date:"2026-12-01",game:"全站",title:"大厅加群按钮（Claude）",text:"GameHall 顶栏新增「加群」按钮和二维码弹窗；图片 apps/web/public/assets/brand/wechat-group.png（640×771，78KB，已验证可识别）。微信群码 7 天过期：GameHall.tsx 里 GROUP_QR_EXPIRES=2026-12-08，过期当天起弹窗改显示「正在更新」，换新图时同时改这个日期。"},
   {id:"2026-12-01-dd",date:"2026-12-01",game:"秒懂",title:"新游戏：秒懂 · 心领神绘 Doodle Dash",text:"3–7 人抢画派对游戏，大厅点「秒懂」开房间。每轮一人闭眼选号，其余人同时画同一个词：第一个画完拿金色圆柱，第二个拿骰子连续掷，掷出「停」所有人立刻停笔。先翻最快的画让猜词者猜，猜中那一组的画手和猜词者各得 1 分。画里不能写字，可以画符号。有家庭模式（不出难词），人不够可以加人机。结束后能翻看整局画廊、保存喜欢的画。"},
