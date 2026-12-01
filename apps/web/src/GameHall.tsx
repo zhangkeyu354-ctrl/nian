@@ -47,6 +47,10 @@ export function isNewGame(g: Pick<Game, "added">, all: Pick<Game, "added">[] = G
 const img = (src: string, fit: "cover" | "contain" = "cover") => <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: fit }} />;
 const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src="/assets/hall/crime-scene-cover.webp" alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
 
+/** 微信群二维码（apps/web/public/assets/brand/wechat-group.png）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
+export const GROUP_QR_EXPIRES = "2026-12-08";
+const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
+
 export const GAMES: Game[] = [
   { id: "nn", added: "2026-12-01", title: "忍者之夜", en: "Night of the Ninja", min: 4, max: 11, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "莲花与仙鹤两派忍者暗中对决。轮抽忍者牌，夜里依次偷看、调包、暗杀——找出敌方首领并干掉他，还要小心别误伤自己人。", art: img("/assets/hall/nn-card.webp"), bg: "#1a1230", fill: true, online: "/?game=nn", join: (c) => "/?game=nn&room=" + c.toUpperCase() },
   { id: "ps", added: "2026-12-01", title: "奥秘小队", en: "Présages", min: 4, max: 6, tag: "团队 · 出牌", time: "30 分钟", blurb: "分成小队、全程不许说话，只靠出牌互相读懂。每张牌都有独特效果：弃掉别人、交换手牌、改变谁赢。小队里有人只剩一张牌就赢下一轮。", art: <PresagesCover />, bg: "#1b1c55", fill: true, online: "/?game=ps", join: (c) => "/?game=ps&room=" + c.toUpperCase() },
@@ -190,6 +194,7 @@ export function GameHall() {
   const [joinMsg, setJoinMsg] = useState("");
   const [choices, setChoices] = useState<Game[]>([]);
   const [busy, setBusy] = useState(false);
+  const group = useRef<HTMLDialogElement>(null);
   const notices = useRef<HTMLDialogElement>(null);
   const latest = UPDATE_NOTICES[0]?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
@@ -227,6 +232,9 @@ export function GameHall() {
           再来一局
         </span>
         <span className="hall2-actions">
+        <button className="hall2-bell hall2-group-btn" onClick={() => group.current?.showModal()} aria-label="加入玩家群" data-testid="hall-group">
+          加群
+        </button>
         <button className="hall2-bell" onClick={() => setFb(true)} aria-label="建议反馈" data-testid="hall-feedback">
           反馈
         </button>
@@ -290,6 +298,34 @@ export function GameHall() {
       {open && <Detail g={open} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
       <button className="hall2-fbfoot" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+
+      <dialog className="hall-updates hall-group" ref={group} aria-labelledby="hall2-group-title" onClick={(e) => e.target === e.currentTarget && group.current?.close()}>
+        <header className="hall-updates-head">
+          <h2 id="hall2-group-title">加入玩家群</h2>
+          <button onClick={() => group.current?.close()} aria-label="关闭">
+            ✕
+          </button>
+        </header>
+        <div className="hall-group-body">
+          {groupQrValid() ? (
+            <>
+              <p>一起约局、提建议、第一时间知道新游戏。</p>
+              <img src="/assets/brand/wechat-group.png" alt="微信群「再来一局」二维码" width={320} height={386} loading="lazy" />
+              <ol>
+                <li>
+                  在电脑上看：直接用微信<b>扫一扫</b>
+                </li>
+                <li>
+                  在手机上看：<b>长按图片保存</b>，再打开微信「扫一扫」，点右下角从相册选这张图
+                </li>
+              </ol>
+              <small>二维码 {Number(GROUP_QR_EXPIRES.slice(5, 7))} 月 {Number(GROUP_QR_EXPIRES.slice(8))} 日前有效，过期后我们会换新的。</small>
+            </>
+          ) : (
+            <p>群二维码正在更新，过一会儿再来看看；也可以先点「反馈」留言。</p>
+          )}
+        </div>
+      </dialog>
 
       <dialog className="hall-updates" ref={notices} aria-labelledby="hall2-updates-title">
         <header className="hall-updates-head">
