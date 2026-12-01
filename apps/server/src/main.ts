@@ -13,6 +13,7 @@ import { attachMagicalAthlete } from "./ma-rooms.ts";
 import { attachSodaSmugglers } from "./ss-rooms.ts";
 import { attachDnup } from "./du-rooms.ts";
 import { attachTucano } from "./tc-rooms.ts";
+import { attachDoodleDash } from "./dd-rooms.ts";
 import { attachPresages } from "./ps-rooms.ts";
 import { attachSkullKing } from "./sk-rooms.ts";
 import { attachRummikub } from "./rk-rooms.ts";
@@ -112,6 +113,7 @@ const http = createServer((req, res) => {
         ssRooms: ssStore.rooms.size,
         duRooms: duStore.rooms.size,
         tcRooms: tcStore.rooms.size,
+        ddRooms: ddStore.rooms.size,
         psRooms: psStore.rooms.size,
         skRooms: skStore.rooms.size,
         rrRooms: rrStore.rooms.size,
@@ -146,7 +148,7 @@ const http = createServer((req, res) => {
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has && (m.has(code) || m.has(up));
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
-      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["ps", psStore], ["sk", skStore],
+      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore],
       ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["md", mdStore], ["ww", wwStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
@@ -390,6 +392,11 @@ const tcStore = attachTucano(
   resolve(process.env.TC_DATA_DIR ?? join(DATA, "../tc-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.TC_ALLOW_FIXED_SEED === "1" },
 );
+const ddStore = attachDoodleDash(
+  io,
+  resolve(process.env.DD_DATA_DIR ?? join(DATA, "../dd-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.DD_ALLOW_FIXED_SEED === "1" },
+);
 const psStore = attachPresages(
   io,
   resolve(process.env.PS_DATA_DIR ?? join(DATA, "../ps-rooms")),
@@ -625,7 +632,7 @@ const STARTED_AT = Date.now();
 // 健康检查用：按 Socket.IO 房间统计「哪个游戏的房间里连着几个人」
 const GAME_PREFIX: Record<string, string> = {
   ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖",
-  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", ps: "奥秘小队", ta: "我们之中的威胁",
+  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
   xb: "瞎掰王", wt: "女巫镇",
 };
 function livePlaying() {

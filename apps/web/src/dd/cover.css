@@ -1,0 +1,22 @@
+@font-face { font-family: "DD Cover"; src: url("/assets/doodle-dash/cover.woff2") format("woff2"); font-display: swap; }
+.dd-cover { --ink:#1d1b1a; --paper:#fffdf6; --red:#e2332f; position:relative; width:100%; height:100%; overflow:hidden; background:#ffcb2e; font-family:"DD Cover","DD Hand",sans-serif; color:var(--ink); container-type:size; }
+.dd-cover-b { position:absolute; width:34%; aspect-ratio:1; background:var(--paper); border:2.5px solid var(--ink); border-radius:12%; box-shadow:0 3px 0 var(--ink); }
+.dd-cover-b svg { width:100%; height:100%; }
+.dd-cover-b path, .dd-cover-b circle { fill:none; stroke:var(--ink); stroke-width:5; stroke-linecap:round; stroke-linejoin:round; }
+.dd-cover .b1 { left:4%; top:8%; transform:rotate(-11deg); }
+.dd-cover .b2 { left:33%; top:2%; transform:rotate(3deg); }
+.dd-cover .b3 { right:4%; top:9%; transform:rotate(10deg); }
+.dd-cover-logo { position:absolute; left:0; right:0; bottom:14%; display:flex; justify-content:center; }
+.dd-cover .dd-logo { display:inline-flex; flex-direction:column; align-items:center; line-height:1; }
+.dd-cover .dd-logo-main { position:relative; display:inline-flex; font-size:clamp(30px, 30cqw, 72px) !important; }
+.dd-cover .dd-logo-main .ch { display:inline-block; -webkit-text-stroke:.06em var(--ink); paint-order:stroke fill; text-shadow:.04em .05em 0 #fff; }
+.dd-cover .dd-logo-main .a { transform:rotate(-6deg); } .dd-cover .dd-logo-main .b { transform:rotate(5deg) translateY(-3px); }
+.dd-cover .dd-logo-dash { position:absolute; left:-6%; bottom:-.24em; width:112%; height:.3em; }
+.dd-cover .dd-logo-dash path { fill:none; stroke:var(--red); stroke-width:5; stroke-linecap:round; }
+.dd-cover .dd-logo-sub { margin-top:.5em; font-size:clamp(9px, 5cqw, 14px); letter-spacing:.2em; padding:2px 8px; border:2px solid var(--ink); border-radius:99px; background:var(--paper); }
+.dd-cover-props { position:absolute; right:5%; bottom:5%; display:flex; align-items:flex-end; gap:2px; }
+.dd-cover .dd-die { position:relative; display:inline-block; transform:rotate(14deg); }
+.dd-cover .dd-die svg { display:block; } .dd-cover .dd-die-mark { position:absolute; left:50%; top:46%; transform:translate(-53%,-50%); display:flex; }
+.dd-cover.wide .dd-cover-b { width:22%; top:10%; } .dd-cover.wide .b1 { left:6%; } .dd-cover.wide .b2 { left:39%; top:4%; } .dd-cover.wide .b3 { right:6%; }
+.dd-cover.wide .dd-cover-logo { bottom:10%; }
+.dd-cover.card .dd-logo-sub { display:none; }
