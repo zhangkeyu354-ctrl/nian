@@ -60,3 +60,24 @@ button.tc-card { cursor: pointer; }
 .tc-cover { container-type: inline-size; }
 .tc-cover-word { font-size: clamp(18px, 13cqw, 46px); }
 
+
+.tc-sbar {
+  position: absolute;
+  left: calc(23.5 / 144 * 100%);
+  top: calc(30.5 / 271 * 100%);
+  width: calc(95 / 144 * 100%);
+  height: calc(26 / 271 * 100%);
+  border-radius: 2.4cqw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4cqw 0 5cqw;
+  box-sizing: border-box;
+  font-family: "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
+  font-size: 7.6cqw;
+  line-height: 1;
+  pointer-events: none;
+}
+.tc-sbar b { font-weight: 800; letter-spacing: -0.04em; }
+.tc-sbar i { width: 6cqw; height: 12cqw; background: #fff; border-radius: 0.6cqw; margin-left: -1.5cqw; }
+.tc-sbar svg { width: 21cqw; height: 13cqw; margin: 0 1cqw; }

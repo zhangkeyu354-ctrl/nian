@@ -21,7 +21,27 @@ const SCORE_BOXES: Record<number, [number, number, number][]> = {
 };
 const SCORE_INK: Record<number, string> = {"0": "#1a222d", "3": "#7a8c54", "4": "#463c30", "5": "#52465a", "6": "#2c6b4f", "7": "#662e25", "8": "#cc8a53", "9": "#bc6947", "10": "#917330", "12": "#672333"};
 
+/** 多数水果顶部的「低分 / ◢ 高分 /」条：[低, 高, 底色, 字色] */
+const MAJOR_BAR: Record<number, [number, number, string, string]> = {
+  1: [1, 3, "#e1d9c2", "#4e4a19"],
+  2: [0, 2, "#ffedad", "#8a7020"],
+  11: [-1, 1, "#f3b3a2", "#921c1b"],
+};
+
 function ScoreBoxes({ kind }: { kind: number }) {
+  const bar = MAJOR_BAR[kind];
+  if (bar)
+    return (
+      <span className="tc-sbar" style={{ background: bar[2], color: bar[3] }}>
+        <b>{bar[0]}/</b>
+        <i />
+        <svg viewBox="0 0 20 12" aria-hidden="true">
+          <path d="M0 12 L20 0 L20 12 Z" fill="currentColor" />
+        </svg>
+        <b>{bar[1]}/</b>
+        <i />
+      </span>
+    );
   const boxes = SCORE_BOXES[kind];
   if (!boxes) return null;
   return (
