@@ -398,6 +398,7 @@ function PickStage({ v, room }: { v: DDView; room: Room }) {
   return (
     <section className="dd-stage dd-pick wait">
       <div className="dd-wordcard back" aria-hidden>
+        <Art name="card-back" className="dd-wordcard-art" fallback={null} />
         <Logo size="sm" />
       </div>
       <h2>

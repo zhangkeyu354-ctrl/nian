@@ -302,13 +302,13 @@
   gap: 18px;
   min-height: 100dvh;
   padding: 0 16px calc(28px + var(--safe-b));
-  background: linear-gradient(180deg, var(--y) 0, var(--y) 230px, var(--bg) 230px);
+  background: linear-gradient(180deg, #fecd05 0, #fecd05 min(51vw, 328px), var(--bg) min(51vw, 328px));
 }
 .dd-hero {
   position: relative;
   width: 100%;
   max-width: 440px;
-  height: 250px;
+  height: calc(min(51vw, 328px) + 30px);
   margin-bottom: -8px;
   display: flex;
   align-items: flex-end;
@@ -316,11 +316,13 @@
 }
 .dd-hero-art {
   position: absolute;
-  inset: 0 -16px 40px;
-  width: calc(100% + 32px);
-  height: calc(100% - 40px);
-  object-fit: cover;
-  object-position: center 30%;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  max-width: 640px;
+  height: auto;
+  aspect-ratio: 1170 / 600;
+  transform: translateX(-50%);
 }
 .dd-hero-fallback {
   position: absolute;
@@ -822,10 +824,19 @@
   background: radial-gradient(circle at 30% 20%, #ffb44d, var(--y-deep) 55%, #ef9b00);
   border: 6px solid #fff;
 }
+.dd-wordcard {
+  position: relative;
+  overflow: hidden;
+}
+.dd-wordcard-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .dd-wordcard.back .dd-logo {
-  padding: 10px 12px 12px;
-  border-radius: 12px;
-  background: #fff;
+  position: relative;
 }
 
 /* ---------- 画画 ---------- */
