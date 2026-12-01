@@ -367,3 +367,19 @@ body.ps-body { background: #17184a; }
 .ps-mat + .ps-flash, .ps-flash { margin: 6px auto 0; padding: 4px 12px; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 8px; font-size: 12.5px; width: fit-content; max-width: 100%; border-radius: 999px; }
 .ps-flash small { font-size: 11.5px; }
 .ps-flash ~ .ps-status { display: none; }
+/* 角上数字：盖在底图的角圈上，用网页画得更大（底图里的数字只有牌宽的约 5%，小牌上看不清） */
+.ps-card.has-art .ps-num {
+  display: grid;
+  width: calc(var(--w) * 0.19);
+  height: calc(var(--w) * 0.19);
+  top: calc(var(--w) * 0.04);
+  border-width: max(1.5px, calc(var(--w) * 0.02));
+  font-size: max(10px, calc(var(--w) * 0.115));
+  background: #1d1e57;
+  letter-spacing: -0.5px;
+}
+.ps-card.has-art .ps-num.l { left: calc(var(--w) * 0.016); }
+.ps-card.has-art .ps-num.r { right: calc(var(--w) * 0.016); }
+.ps-card.has-art.xs .ps-num { width: 17px; height: 17px; font-size: 10px; top: 2px; }
+.ps-card.has-art.xs .ps-num.l { left: 1px; }
+.ps-card.has-art.xs .ps-num.r { display: none; }
