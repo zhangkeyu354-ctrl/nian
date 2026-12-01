@@ -214,13 +214,24 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
   const pkey = `${v.round}:${v.phase}:${v.stage}:${pd?.type}:${pd?.seat}:${(pd as any)?.card}`;
   useEffect(() => { setSel([]); setCards([]); setGive(null); setTake(null); }, [pkey, v.draftStep]);
 
-  // 音效：轮到我 / 有人死亡 / 结算
+  // 音效 + 动效：轮到我 / 有人死亡 / 换阶段 / 拿到标记
   const prev = useRef<NNView | null>(null);
+  const [fx, setFx] = useState<{ id: number; kind: "kill" | "stage" | "token"; text: string; sub?: string; art?: string } | null>(null);
+  const fxTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const show = (f: Omit<NonNullable<typeof fx>, "id">, ms: number) => {
+    clearTimeout(fxTimer.current);
+    setFx({ ...f, id: Date.now() });
+    fxTimer.current = setTimeout(() => setFx(null), ms);
+  };
   useEffect(() => {
     const p = prev.current;
     prev.current = v;
     if (!p) return;
-    if (v.players.some((q, i) => p.players[i] && p.players[i].alive && !q.alive)) feel("stamp");
+    const died = v.players.map((q, i) => (p.players[i]?.alive && !q.alive ? i : -1)).filter((i) => i >= 0);
+    if (died.length) show({ kind: "kill", text: died.includes(v.me) ? "你被击杀了" : died.map((i) => `${i + 1}号`).join("、") + " 阵亡", sub: died.includes(v.me) ? "倒下了也能继续说话、出主意" : undefined }, 1800);
+    else if (v.phase === "NIGHT" && v.stage !== null && v.stage < 5 && (p.stage !== v.stage || p.phase !== "NIGHT")) show({ kind: "stage", text: KIND_NAME[STAGES[v.stage]] + "阶段", art: STAGES[v.stage] === "trickster" ? "troublemaker" : STAGES[v.stage] }, 1000);
+    else if (v.myTokens.length > p.myTokens.length) show({ kind: "token", text: `+${v.myTokens.reduce((a, b) => a + b, 0) - p.myTokens.reduce((a, b) => a + b, 0)} 分`, sub: "获得荣誉标记" }, 1500);
+    if (died.length) feel("stamp");
     if ((mine && !p.pending?.mine) || (v.deciding && !p.deciding && v.playable.length)) feel("turn");
     if (v.phase === "FINISHED" && p.phase !== "FINISHED") feel(v.winners.includes(v.me) ? "win" : "lose");
   }, [v]);
@@ -323,6 +334,15 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
         <Action room={room} v={v} sel={sel} setSel={setSel} cards={cards} setCards={setCards} give={give} setGive={setGive} take={take} setTake={setTake} need={need} />
       </section>
       {room.error && <p className="nn-error">{room.error}</p>}
+      {fx && (
+        <div key={fx.id} className={"nn-fx " + fx.kind} aria-live="polite">
+          {fx.kind === "kill" && <i className="nn-fx-slash" />}
+          {fx.kind === "stage" && fx.art && <span className="nn-fx-art"><Pic name={fx.art} /></span>}
+          {fx.kind === "token" && <Shuriken value={4} size={64} />}
+          <b>{fx.text}</b>
+          {fx.sub && <small>{fx.sub}</small>}
+        </div>
+      )}
 
       {!finished && <Tray v={v} onZoom={setZoom} onInfo={() => setSheet(true)} badge={Math.max(0, unread - seenNotes.current)} />}
       {zoom && (
@@ -469,7 +489,7 @@ function MyTurn({ room, v, sel, setSel, give, setGive, take, setTake, need }: Pa
         <div className="nn-panel">
           <Card id={pd.card} />
           <p className="nn-ask">{need === 2 ? "选两名玩家（可以包括你自己）" : `选择要${verb}的玩家`}</p>
-          <div className="nn-targets">
+          <div className={"nn-targets" + ((pd.targets ?? []).length > 6 ? " many" : "")}>
             {(pd.targets ?? []).map((t) => (
               <button key={t} type="button" className={"nn-target" + (sel.includes(t) ? " on" : "")} onClick={() => { feel("select"); setSel(sel.includes(t) ? sel.filter((x) => x !== t) : need === 1 ? [t] : [...sel, t].slice(-2)); }}>
                 <span className="nn-seal"><b>{t + 1}</b></span>

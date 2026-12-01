@@ -498,3 +498,38 @@ button.nn-card:active { transform: scale(.97); }
 .nn-podium3 > div.p1 { animation-delay: .15s; }
 .nn-podium3 > div.p2 { animation-delay: .05s; }
 .nn-seal.big em { top: -30px; z-index: 2; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+
+/* ================= 动效 ================= */
+.nn-fx { position: fixed; inset: 0; z-index: 80; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.nn-fx b { font-family: var(--nn-title); font-weight: 400; font-size: 40px; letter-spacing: .14em; color: #fff8ec; text-shadow: 0 3px 0 rgba(0,0,0,.8), 0 0 30px rgba(0,0,0,.8); animation: nn-fx-in 1.3s cubic-bezier(.2,.9,.3,1) both; }
+.nn-fx small { font-size: 14px; color: #f0e2c8; text-shadow: 0 1px 4px #000; animation: nn-fx-in 1.3s .1s both; }
+@keyframes nn-fx-in { 0% { opacity: 0; transform: scale(1.4); letter-spacing: .5em; } 18% { opacity: 1; transform: scale(1); letter-spacing: .14em; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+.nn-fx.kill { background: radial-gradient(circle at 50% 50%, rgba(184,35,44,.5), rgba(60,0,8,.75)); animation: nn-fx-flash 1.8s ease both; }
+.nn-fx.kill b { color: #ffdfe1; }
+@keyframes nn-fx-flash { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+.nn-fx-slash { position: absolute; left: -10%; right: -10%; top: 50%; height: 4px; background: linear-gradient(90deg, transparent, #fff 40%, #ff3a44 60%, transparent); transform: rotate(-20deg); box-shadow: 0 0 24px #ff3a44; animation: nn-slash-in .35s ease-out both; }
+@keyframes nn-slash-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.nn-fx.stage { background: linear-gradient(180deg, transparent 30%, rgba(10,6,16,.7) 50%, transparent 70%); animation: nn-fx-flash 1.3s ease both; }
+.nn-fx-art { position: relative; width: 84px; height: 84px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px var(--nn-gold), 0 0 40px rgba(217,184,103,.6); animation: nn-fx-in 1.3s both; }
+.nn-fx-art .nn-pic { position: absolute; inset: 0; }
+.nn-fx.token .nn-shuriken { animation: nn-spin-in 1.5s cubic-bezier(.2,.9,.3,1) both; }
+.nn-fx.token b { color: var(--nn-gold); }
+@keyframes nn-spin-in { 0% { transform: translateY(-120px) rotate(-540deg) scale(.4); opacity: 0; } 35% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(220px) scale(.3); opacity: 0; } }
+/* 新亮出的牌签翻入 */
+.nn-slip { animation: nn-slip-in .45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes nn-slip-in { from { transform: rotateX(90deg) scale(.6); opacity: 0; } }
+/* 轮到我：行动区呼吸光 */
+.nn-action.mine .nn-panel { animation: nn-glow 2.4s ease-in-out infinite; }
+@keyframes nn-glow { 50% { box-shadow: 0 0 0 1px rgba(217,184,103,.45), 0 0 34px -6px rgba(217,184,103,.45); } }
+/* 发牌：轮抽的牌依次飞入 */
+.nn-cards > .nn-card { animation: nn-deal .45s cubic-bezier(.2,1.2,.4,1) both; }
+.nn-cards > .nn-card:nth-child(2) { animation-delay: .07s; }
+.nn-cards > .nn-card:nth-child(3) { animation-delay: .14s; }
+@keyframes nn-deal { from { transform: translateY(40px) rotate(-6deg) scale(.85); opacity: 0; } }
+.nn-tray .nn-card, .nn-tray .nn-house { animation: nn-deal .4s both; }
+.nn-player.picked .nn-seal { animation: nn-beat .9s ease-in-out infinite; }
+.nn-targets.many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.nn-targets.many .nn-target { min-height: 40px; padding: 0 6px; gap: 5px; font-size: 13px; }
+.nn-targets.many .nn-seal { width: 22px; height: 22px; }
+.nn-targets.many .nn-seal b { font-size: 11px; }
+.nn-fx.stage b, .nn-fx.stage .nn-fx-art { animation-duration: 1s; }

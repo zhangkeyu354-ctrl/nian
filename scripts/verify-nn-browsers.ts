@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const root = mkdtempSync(join(tmpdir(), "nn-browsers-"));
-const out = "docs/night-ninja/screens";
+const out = process.env.NN_OUT ?? "docs/night-ninja/screens";
 mkdirSync(out, { recursive: true });
 const finder = createServer();
 await new Promise<void>((r) => finder.listen(0, "127.0.0.1", r));
@@ -53,7 +53,10 @@ try {
   await b.goto(base + "/?game=nn&room=" + code);
   await b.fill('[data-testid="nn-name"]', "月");
   await b.click('[data-testid="nn-claim"]');
-  for (let i = 0; i < 4; i++) { await a.click('[data-testid="nn-add-bot"]', { timeout: 10000 }); await delay(800); }
+  const bots = Number(process.env.NN_BOTS ?? 4);
+  for (let i = 0; i < 6 - 2 && i < bots; i++) {}
+  if (bots + 2 > 6) for (let i = 6; i < bots + 2; i++) { await a.click('button[aria-label="增加人数"]', { timeout: 10000 }); await delay(500); }
+  for (let i = 0; i < bots; i++) { await a.click('[data-testid="nn-add-bot"]', { timeout: 10000 }); await delay(800); }
   await delay(400);
   await b.click('[data-testid="nn-ready"]');
   await delay(400);
@@ -113,7 +116,7 @@ try {
   const h = await (await fetch(base + "/api/health")).json();
   console.log("health nnRooms", h.nnRooms);
   if (errors.length) throw Error("页面错误：\n" + errors.join("\n"));
-  console.log("✅ 忍者之夜 2 手机 + 4 人机 整局打完，截图在", out);
+  console.log(`✅ 忍者之夜 2 手机 + ${process.env.NN_BOTS ?? 4} 人机 整局打完，截图在`, out);
 } catch (e) {
   console.error(logs.slice(-3000));
   throw e;

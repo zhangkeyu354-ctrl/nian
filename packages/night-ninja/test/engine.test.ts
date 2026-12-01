@@ -174,3 +174,108 @@ describe("人机整局", () => {
     expect(s.phase).toBe("FINISHED");
   });
 });
+
+describe("规则联动", () => {
+  it("掘墓人挖到上忍立刻打出：查看→击杀→目标打出还施僧反杀", () => {
+    let s = setup(4, [[id("trickster", 2)], [id("monk")], [], [id("shinobi", 5)]], [["lotus", 1], ["crane", 1], ["lotus", 2], ["crane", 2]], 2);
+    s.discard = [id("spy", 1), id("shinobi", 2)];
+    s = run(s, { type: "DECIDE", actor: 0, cards: [id("trickster", 2)] });
+    s = run(s, { type: "CHOOSE", actor: 0, choice: "pick", index: 0 }, { type: "CHOOSE", actor: 0, choice: "now" });
+    expect(s.night!.pending!.type).toBe("TARGET");
+    s = run(s, { type: "TARGET", actor: 0, target: 1 }, { type: "CHOOSE", actor: 0, choice: "kill" }, { type: "CHOOSE", actor: 1, choice: "monk" });
+    expect(s.players[0].alive).toBe(false);
+    expect(s.players[1].alive).toBe(true);
+    expect(s.stats!.kills[1]).toBe(1);
+    assertInvariants(s);
+  });
+  it("被还施僧反杀的刺客，后面排队的牌失效", () => {
+    let s = setup(4, [[id("blind", 1), id("blind", 4)], [id("monk")], [id("blind", 6)], []], undefined, 3);
+    s = run(s, { type: "DECIDE", actor: 0, cards: [id("blind", 1), id("blind", 4)] }, { type: "DECIDE", actor: 2, cards: [id("blind", 6)] });
+    s = run(s, { type: "TARGET", actor: 0, target: 1 }, { type: "CHOOSE", actor: 1, choice: "monk" });
+    expect(s.players[0].alive).toBe(false);
+    // 刺客 4 失效，直接轮到 2 号的刺客 6
+    expect(s.night!.pending).toMatchObject({ type: "TARGET", seat: 2 });
+  });
+  it("百变者把首脑持有者的流派换掉，首脑按换后的流派获胜", () => {
+    let s = setup(4, [[id("trickster", 1)], [id("mastermind")], [], [id("shinobi", 1)]], [["lotus", 1], ["crane", 1], ["lotus", 2], ["crane", 2]], 2);
+    s = run(s, { type: "DECIDE", actor: 0, cards: [id("trickster", 1)] }, { type: "TARGET", actor: 0, target: 1, target2: 2 }, { type: "CHOOSE", actor: 0, choice: "swap" });
+    s = run(s, { type: "DECIDE", actor: 3, cards: [] });
+    expect(s.result!.mastermind).toBe(1);
+    expect(s.result!.winner).toBe("lotus");
+  });
+  it("灵魂商贩交换后双方枚数不变、总分守恒", () => {
+    let s = setup(4, [[id("trickster", 4)], [], [], [id("blind", 1)]], undefined, 2);
+    s.players[0].tokens = [s.bag.pop()!];
+    s.players[1].tokens = [s.bag.pop()!, s.bag.pop()!];
+    const total = scoreOf(s.players[0]) + scoreOf(s.players[1]);
+    s = run(s, { type: "DECIDE", actor: 0, cards: [id("trickster", 4)] }, { type: "TARGET", actor: 0, target: 1 }, { type: "CHOOSE", actor: 0, choice: "token" }, { type: "CHOOSE", actor: 0, choice: "swap", give: 0, take: 1 });
+    expect(s.players[0].tokens.length).toBe(1);
+    expect(s.players[1].tokens.length).toBe(2);
+    expect(scoreOf(s.players[0]) + scoreOf(s.players[1])).toBe(total);
+    assertInvariants(s);
+  });
+  it("裁判击杀不给反应机会；窃贼没人比自己多时只公开", () => {
+    let s = setup(4, [[id("trickster", 5)], [id("martyr")], [id("trickster", 6)], []], undefined, 2);
+    s = run(s, { type: "DECIDE", actor: 0, cards: [id("trickster", 5)] }, { type: "DECIDE", actor: 2, cards: [id("trickster", 6)] });
+    expect(s.players[0].revealed).toBe(true);
+    expect(s.night!.pending).toMatchObject({ type: "TARGET", seat: 2 });
+    s = reduceNN(s, { type: "TARGET", actor: 2, target: 1 });
+    expect(s.players[1].alive).toBe(false);
+    expect(s.players[1].hand).toContain(id("martyr"));
+  });
+});
+
+describe("随机乱打压力测试", () => {
+  /** 每一步随机挑一个合法操作（包括放弃、不亮、不反应等），检查不变量和隐私 */
+  function candidates(s: NNState): Command[] {
+    const out: Command[] = [];
+    const n = s.players.length;
+    if (s.phase === "DRAFT") s.draft!.offers.forEach((o, a) => s.draft!.picked[a] === null && o.forEach((card) => out.push({ type: "DRAFT_PICK", actor: a, card })));
+    if (s.phase === "ROUND_END") s.ack.forEach((k, a) => !k && out.push({ type: "ACK", actor: a }));
+    const nt = s.night;
+    if (s.phase === "NIGHT" && nt) {
+      const pd = nt.pending;
+      if (!pd) nt.decided.forEach((d, a) => {
+        if (d !== null) return;
+        const cs = s.players[a].hand.filter((c) => CARDS[c].kind === ["spy", "mystic", "trickster", "blind", "shinobi"][nt.stage]);
+        out.push({ type: "DECIDE", actor: a, cards: [] }, { type: "DECIDE", actor: a, cards: cs });
+      });
+      else {
+        const a = pd.seat;
+        for (let t = 0; t < n; t++) for (let u = 0; u < n; u++) out.push({ type: "TARGET", actor: a, target: t, target2: u });
+        for (const choice of ["forfeit", "swap", "keep", "reveal", "house", "token", "pick", "now", "kill", "spare", "monk", "martyr", "none"])
+          for (let i = 0; i < 3; i++) out.push({ type: "CHOOSE", actor: a, choice, index: i % 2, give: i % 2, take: i });
+      }
+    }
+    return out;
+  }
+  it("200 局随机操作：不卡死、牌不重复、标记守恒、别人看不到你的手牌", () => {
+    let finished = 0;
+    for (let g = 0; g < 200; g++) {
+      const n = 4 + (g % 8);
+      let s = createNN(NAMES(n), { seed: 1000 + g });
+      const rng = { rng: g * 7919 };
+      for (let step = 0; step < 4000 && s.phase !== "FINISHED"; step++) {
+        const c = candidates(s);
+        let moved = false;
+        for (let tries = 0; tries < 40 && !moved; tries++) {
+          const cmd = c[Math.floor(((rng.rng = (rng.rng * 1103515245 + 12345) >>> 0) / 4294967296) * c.length)];
+          try {
+            s = reduceNN(s, cmd);
+            moved = true;
+          } catch {}
+        }
+        if (!moved) s = timeoutNN(s);
+        assertInvariants(s);
+        if (step % 7 === 0) {
+          const v = viewForNN(s, 0);
+          const others = s.players.slice(1).flatMap((p) => p.hand);
+          expect(v.hand.some((c) => others.includes(c))).toBe(false);
+          expect(JSON.stringify(v.players)).not.toMatch(/"hand"/);
+        }
+      }
+      if (s.phase === "FINISHED") finished++;
+    }
+    expect(finished).toBe(200);
+  }, 120_000);
+});
