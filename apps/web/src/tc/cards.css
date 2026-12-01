@@ -22,6 +22,27 @@ button.tc-card { cursor: pointer; }
   background-image: url("/assets/tucano/cards.webp");
   background-size: 600% 300%;
   border-radius: 6% / 3.2%;
+  position: relative;
+  container-type: inline-size;
+}
+/* 网页自己画的计分格：白底圆角 + 清晰数字，正好盖住原图里模糊的格子 */
+.tc-sbox {
+  position: absolute;
+  width: calc(15 / 144 * 100%);
+  height: calc(26.5 / 271 * 100%);
+  background: #fff;
+  border-radius: 0.6cqw;
+  display: grid;
+  place-items: center;
+  font-family: "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 800;
+  font-size: 7.2cqw;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  padding-bottom: 1.2cqw;
+  box-sizing: border-box;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
 }
 .tc-card.xs { width: 30px; padding: 2px; border-radius: 4px; }
 .tc-card.xs .tc-art { border-radius: 3px; }
