@@ -1,16 +1,16 @@
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { UpdateBanner } from "./UpdateBanner.tsx";
-import { App } from "./App.tsx";
+const App = lazy(() => import("./App.tsx").then(m => ({ default: m.App })));
 import "./style.css";
 import "./visuals.css";
 import { SettingsProvider } from "./Settings.tsx";
 import { CrashGuard } from "./CrashGuard.tsx";
-import { Gallery } from "./Gallery.tsx";
+const Gallery = lazy(() => import("./Gallery.tsx").then(m => ({ default: m.Gallery })));
 const MobilePreview = lazy(() =>
   import("./MobilePreview.tsx").then((m) => ({ default: m.MobilePreview })),
 );
-import { Online } from "./Online.tsx";
+const Online = lazy(() => import("./Online.tsx").then(m => ({ default: m.Online })));
 const DyingMessage = lazy(() =>
   import("./dm/DyingMessage.tsx").then((m) => ({ default: m.DyingMessage })),
 );
@@ -35,11 +35,11 @@ const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO}))
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
 const q = new URLSearchParams(location.search);
 const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:m.Xiabaiwang})));
-import { GameLobby } from "./GameLobby.tsx";
+const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { GameHall } from "./GameHall.tsx";
-import { FeedbackAdmin } from "./SiteFeedback.tsx";
-import { SiteStatus } from "./SiteStatus.tsx";
-import { FxPreview } from "./BoardFx.tsx";
+const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
+const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
+const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));
 const Codenames = lazy(() =>
   import("./cn/Codenames.tsx").then((m) => ({ default: m.Codenames })),
 );
@@ -65,6 +65,7 @@ createRoot(document.getElementById("root")!).render(
   <CrashGuard>
   <UpdateBanner />
   <SettingsProvider>
+    <Suspense fallback={<p style={{padding:24,color:"#999"}}>正在打开…</p>}>
     {q.get("view") === "mobile-preview" ? (
       <Suspense fallback={<p>正在打开手机样稿…</p>}>
         <MobilePreview />
@@ -140,6 +141,7 @@ createRoot(document.getElementById("root")!).render(
     ) : (
       <GameHall />
     )}
+    </Suspense>
   </SettingsProvider>
   </CrashGuard>,
 );

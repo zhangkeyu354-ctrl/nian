@@ -649,7 +649,7 @@
 /* 2026-10-21 原创玩具质感升级；所有选择器限制在眼疾手快内。 */
 @font-face {
   font-family: RRHappy;
-  src: url("/fonts/Huninn-Regular.ttf") format("truetype");
+  src: url("/fonts/Huninn-Regular.woff2") format("woff2");
   font-display: swap;
 }
 .rr-app {
