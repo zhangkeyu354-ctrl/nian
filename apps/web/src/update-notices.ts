@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-01-tw",date:"2026-12-01",game:"双胞胎",title:"新游戏：双胞胎 Twins",text:"3–8 人图片联想派对游戏，大厅点「双胞胎」开房间。一局 4 轮，每轮大家看到同样的 11 张图，90 秒内偷偷两两配成 5 对，剩下 1 张是烂苹果。同一对有几个人配得一样，每人就得几分；烂苹果撞上的分数翻倍。没有标准答案，揭晓时一起聊为什么这样配。"},
+  {id:"2026-12-01-tw-dev",dev:true,date:"2026-12-01",game:"双胞胎",title:"双胞胎上线（Claude）",text:"新增 packages/twins（规则引擎 + 195 张图目录 data/images.zh.json + 测试）、apps/server/src/tw-rooms.ts、packages/shared/src/tw-protocol.ts、apps/web/src/tw/，代号 tw。规则按中文版：4 轮、90 秒、同对 k≥2 人每人 +k（全员一致也算）、烂苹果 b≥2 人每人 +2b。裁定：单人烂苹果 0 分；超时冻结草稿，未满 5 对无烂苹果；揭晓每组约 3.6 秒自动推进，房主可快进。界面：墨绿牌桌 + 厚卡纸照片卡主题，style.css 全局按钮样式排除 .tw-app。图片：images.zh.json 里某张加 \"art\": true 后读取 /assets/twins/<id>.webp，否则显示 emoji 占位。"},
   {id:"2026-12-01-cover-cache-dev",dev:true,date:"2026-12-01",game:"全站",title:"大厅封面换图后立即生效（Claude）",text:"问题：封面缓存 7 天且文件名不变，换图后（忍者之夜、奥秘小队）老访客仍看到旧封面。改法：vite.config.ts 构建时算 public/assets/hall/*.webp 的内容哈希（__HALL_COVER_V__），GameHall 用 coverUrl() 生成 …/xx-card.webp?v=哈希；服务器转发到 GitHub Pages 时保留 ?v=。以后换封面只需替换文件，不用改代码。"},
   {id:"2026-12-01-group",date:"2026-12-01",game:"全站",title:"有玩家群啦",text:"大厅右上角新增绿色「加群」按钮，微信扫码加入「再来一局」玩家群，一起约局、提建议、第一时间知道新游戏。手机上看可以长按二维码保存，再用微信扫一扫从相册识别。"},
   {id:"2026-12-01-group-dev",dev:true,date:"2026-12-01",game:"全站",title:"大厅加群按钮（Claude）",text:"GameHall 顶栏新增「加群」按钮和二维码弹窗；图片 apps/web/public/assets/brand/wechat-group.png（640×771，78KB，已验证可识别）。微信群码 7 天过期：GameHall.tsx 里 GROUP_QR_EXPIRES=2026-12-08，过期当天起弹窗改显示「正在更新」，换新图时同时改这个日期。"},

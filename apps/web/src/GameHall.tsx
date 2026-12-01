@@ -46,6 +46,7 @@ export function isNewGame(g: Pick<Game, "added">, all: Pick<Game, "added">[] = G
 }
 
 const img = (src: string, fit: "cover" | "contain" = "cover") => <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: fit }} />;
+const TwinsCover = () => <div aria-hidden="true" style={{ position: "relative", width: "100%", height: "100%", background: "radial-gradient(120% 100% at 50% 30%, #1d4a45, #12302d 60%, #0a1c1a)", display: "grid", placeItems: "center", overflow: "hidden" }}>{["🌵", "🦔", "🍋", "🌙"].map((e, i) => <span key={i} style={{ position: "absolute", left: `${12 + i * 20}%`, top: i % 2 ? "14%" : "22%", width: "22%", aspectRatio: "1", background: "#fbf6ea", borderRadius: 8, boxShadow: "0 2px 0 #d9ccb2, 0 10px 18px rgba(0,0,0,.45)", display: "grid", placeItems: "center", fontSize: "min(9vw,40px)", transform: `rotate(${(i - 1.5) * 8}deg)` }}>{e}</span>)}<b style={{ position: "absolute", bottom: "12%", fontSize: "min(10vw,44px)", fontWeight: 900, color: "#f2c45a", letterSpacing: ".08em", textShadow: "0 2px 12px rgba(0,0,0,.5)" }}>双胞胎</b></div>;
 const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src={coverUrl("crime-scene-cover")} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
 
 /** 微信群二维码（apps/web/public/assets/brand/wechat-group.png）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
@@ -53,6 +54,7 @@ export const GROUP_QR_EXPIRES = "2026-12-08";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "tw", added: "2026-12-01", title: "双胞胎", en: "Twins", min: 3, max: 8, tag: "派对 · 图片联想", time: "20 分钟", blurb: "11 张图，90 秒，每人偷偷配成 5 对、剩 1 张烂苹果。和越多人想到一块分越高——没有标准答案，揭晓时一起吐槽脑洞。", art: <TwinsCover />, bg: "#f1ebe0", fill: true, online: "/?game=tw", join: (c) => "/?game=tw&room=" + c.toUpperCase() },
   { id: "dd", added: "2026-12-01", title: "秒懂", en: "Doodle Dash", min: 3, max: 7, tag: "派对 · 抢画", time: "20 分钟", blurb: "一人猜，其余人同时画同一个词。第一个画完拿金色圆柱，第二个拿骰子狂掷，掷出「停」所有人立刻放下笔。先翻最快那幅画，在哪一组猜中，那组画手和猜词者一起得分。", art: <DoodleDashCover />, bg: "#ffcb2e", fill: true, online: "/?game=dd", join: (c) => "/?game=dd&room=" + c.toUpperCase() },
   { id: "nn", added: "2026-12-01", title: "忍者之夜", en: "Night of the Ninja", min: 4, max: 11, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "莲花与仙鹤两派忍者暗中对决。轮抽忍者牌，夜里依次偷看、调包、暗杀——找出敌方首领并干掉他，还要小心别误伤自己人。", art: img("/assets/hall/nn-card.webp"), bg: "#1a1230", fill: true, online: "/?game=nn", join: (c) => "/?game=nn&room=" + c.toUpperCase() },
   { id: "ps", added: "2026-12-01", title: "奥秘小队", en: "Présages", min: 4, max: 6, tag: "团队 · 出牌", time: "30 分钟", blurb: "分成小队、全程不许说话，只靠出牌互相读懂。每张牌都有独特效果：弃掉别人、交换手牌、改变谁赢。小队里有人只剩一张牌就赢下一轮。", art: <PresagesCover />, bg: "#1b1c55", fill: true, online: "/?game=ps", join: (c) => "/?game=ps&room=" + c.toUpperCase() },
