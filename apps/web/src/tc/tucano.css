@@ -18,7 +18,8 @@
   font-family: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
-.tc-root button { font: inherit; color: inherit; }
+:where(.tc-root) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:where(.tc-root) button:disabled { cursor: default; }
 .tc-root a { color: inherit; }
 
 /* ---------- 通用 ---------- */
@@ -80,7 +81,7 @@
 .tc-chip:disabled { opacity: 0.4; }
 
 /* ---------- 牌桌 ---------- */
-.tc-table { height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; max-width: 620px; margin: 0 auto; position: relative; overflow: hidden; }
+.tc-table { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "top" "opps" "board" "mine" "dock"; max-width: 620px; margin: 0 auto; position: relative; overflow: hidden; }
 .tc-top { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
 .tc-top .tc-logo { flex: none; }
 .tc-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: rgba(255, 253, 246, 0.85); border: 0; font-weight: 900; font-size: 18px; text-decoration: none; cursor: pointer; flex: none; }
@@ -140,10 +141,10 @@
 .tc-col-empty { display: grid; place-items: center; height: 100%; color: rgba(255, 255, 255, 0.7); font-weight: 800; }
 .tc-col .toucan { box-shadow: 0 0 0 2px var(--tc-yellow), 0 4px 10px rgba(20, 60, 50, 0.22); }
 
-.tc-pending { display: flex; justify-content: center; gap: 10px; background: rgba(18, 57, 47, 0.8); padding: 6px 12px 4px; border-radius: 14px; animation: tc-rise 0.35s ease-out; }
+.tc-pending { display: flex; justify-content: center; gap: 12px; padding: 2px 0 0; border-bottom: 1px dashed rgba(18, 57, 47, 0.15); padding-bottom: 6px; animation: tc-rise 0.35s ease-out; }
 @keyframes tc-rise { from { transform: translateY(20px); opacity: 0; } }
-.tc-pending .tc-card.sm { width: 40px; }
-.tc-pend { display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; font-size: 12px; font-weight: 800; transition: transform 0.15s; }
+.tc-pending .tc-card.sm { width: 34px; }
+.tc-pend { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--tc-deep); font-size: 12px; font-weight: 800; transition: transform 0.15s; }
 .tc-pend.sel { transform: translateY(-6px); }
 .tc-pend.sel .tc-card { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--tc-orange); }
 
@@ -252,3 +253,29 @@
 
 .tc-mine.many .tc-card.sm { width: 40px; }
 .tc-mine.many .tc-coll { gap: 4px 5px; }
+
+.tc-top { grid-area: top; min-width: 0; }
+.tc-opps { grid-area: opps; min-width: 0; }
+.tc-board { grid-area: board; min-width: 0; }
+.tc-mine { grid-area: mine; min-width: 0; }
+.tc-dock { grid-area: dock; min-width: 0; }
+.tc-res-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-res-head .tc-res-name { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.tc-res-head .tc-res-name small { white-space: nowrap; }
+.tc-total { flex: none; white-space: nowrap; }
+@media (max-width: 379px) {
+  .tc-top .tc-logo-cn { display: none; }
+  .tc-hint { font-size: 13px; }
+  .tc-card.sm { width: 44px; }
+}
+/* 横屏手机：左边三列牌，右边对手 + 自己 */
+@media (orientation: landscape) and (max-height: 560px) {
+  .tc-table { max-width: none; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "board opps" "board mine" "board dock"; }
+  .tc-top { padding: 4px 10px; }
+  .tc-opps { padding: 0 8px 4px 0; }
+  .tc-mine { margin: 0 8px 0 0; max-height: none; border-radius: 16px 16px 0 0; }
+  .tc-dock { margin: 0 8px 0 0; }
+  .tc-board { padding-top: 0; }
+  .tc-show { top: 48px; left: 26%; }
+  .tc-mine .tc-card.sm { width: 38px; }
+}

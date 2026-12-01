@@ -603,8 +603,10 @@ function ResultRow({ s, rank, name, shown, win, down }: { s: FinalScore; rank: n
     <div className={"tc-res-row" + (win ? " win" : "")} style={{ ["--seat" as string]: SEAT_COLORS[s.seat] }}>
       <div className="tc-res-head">
         <span className="tc-rank">{win ? "👑" : rank + 1}</span>
-        <b>{name}</b>
-        {down > 0 && <small>（{down} 张暗牌已翻开）</small>}
+        <span className="tc-res-name">
+          <b>{name}</b>
+          {down > 0 && <small>{down} 张暗牌已翻开</small>}
+        </span>
         <span className="tc-total" key={running}>
           {running}
           <small> 分</small>
