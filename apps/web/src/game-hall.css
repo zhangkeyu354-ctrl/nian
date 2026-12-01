@@ -311,3 +311,12 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .cart-beta { position:absolute; top:8px; left:8px; z-index:6; padding:3px 9px; border-radius:99px; background:#e6c991; color:#20372f; font-size:11px; font-weight:800; letter-spacing:.03em; box-shadow:0 2px 6px rgba(0,0,0,.35); }
 .jx-hall-art { display: flex; align-items: baseline; font-family: system-ui, sans-serif; font-weight: 900; font-size: 46px; color: #fff; text-shadow: 0 4px 0 #ffc93c; letter-spacing: -1px; }
 .jx-hall-art i { font-style: normal; color: #ffc93c; text-shadow: 0 4px 0 #b82a5c; }
+
+/* 加群 */
+.hall2-group-btn { background: linear-gradient(180deg, #2fbf5b, #1f9d47) !important; color: #fff !important; }
+.hall-group-body { padding: 4px 18px 20px; text-align: center; overflow: auto; }
+.hall-group-body p { margin: 4px 0 12px; font-size: 14px; color: #d9cfbf; }
+.hall-group-body img { display: block; width: min(100%, 300px); height: auto; margin: 0 auto 14px; border-radius: 16px; background: #fff; -webkit-touch-callout: default; user-select: auto; }
+.hall-group-body ol { margin: 0 auto 10px; padding-left: 20px; max-width: 320px; text-align: left; font-size: 13px; line-height: 1.8; color: #d9cfbf; }
+.hall-group-body b { color: #fff; }
+.hall-group-body small { display: block; font-size: 12px; color: #8f8576; }
