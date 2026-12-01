@@ -28,7 +28,7 @@ button.tc-card { cursor: pointer; }
 /* 网页自己画的计分格：白底圆角 + 清晰数字，正好盖住原图里模糊的格子 */
 .tc-sbox {
   position: absolute;
-  width: calc(15 / 144 * 100%);
+  width: calc(19 / 144 * 100%);
   height: calc(26.5 / 271 * 100%);
   background: #fff;
   border-radius: 0.6cqw;
@@ -36,10 +36,10 @@ button.tc-card { cursor: pointer; }
   place-items: center;
   font-family: "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
   font-weight: 800;
-  font-size: 7.2cqw;
-  letter-spacing: -0.04em;
+  font-size: 10.4cqw;
+  letter-spacing: -0.07em;
   line-height: 1;
-  padding-bottom: 1.2cqw;
+  padding-bottom: 0.6cqw;
   box-sizing: border-box;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
@@ -74,10 +74,10 @@ button.tc-card { cursor: pointer; }
   padding: 0 4cqw 0 5cqw;
   box-sizing: border-box;
   font-family: "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
-  font-size: 7.6cqw;
+  font-size: 10cqw;
   line-height: 1;
   pointer-events: none;
 }
 .tc-sbar b { font-weight: 800; letter-spacing: -0.04em; }
 .tc-sbar i { width: 6cqw; height: 12cqw; background: #fff; border-radius: 0.6cqw; margin-left: -1.5cqw; }
-.tc-sbar svg { width: 21cqw; height: 13cqw; margin: 0 1cqw; }
+.tc-sbar svg { width: 17cqw; height: 13cqw; margin: 0 1cqw; }

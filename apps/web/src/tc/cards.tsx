@@ -47,7 +47,7 @@ function ScoreBoxes({ kind }: { kind: number }) {
   return (
     <>
       {boxes.map(([x, y, n], i) => (
-        <span key={i} className="tc-sbox" style={{ left: ((x - 0.5) / 144) * 100 + "%", top: ((y - 0.5) / 271) * 100 + "%", color: SCORE_INK[kind] }}>
+        <span key={i} className="tc-sbox" style={{ left: ((x - 2.5) / 144) * 100 + "%", top: ((y - 0.5) / 271) * 100 + "%", color: SCORE_INK[kind] }}>
           {n}
         </span>
       ))}
