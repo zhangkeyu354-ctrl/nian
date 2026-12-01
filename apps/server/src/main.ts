@@ -13,6 +13,7 @@ import { attachMagicalAthlete } from "./ma-rooms.ts";
 import { attachSodaSmugglers } from "./ss-rooms.ts";
 import { attachDnup } from "./du-rooms.ts";
 import { attachTucano } from "./tc-rooms.ts";
+import { attachSpots } from "./sp-rooms.ts";
 import { attachDoodleDash } from "./dd-rooms.ts";
 import { attachPresages } from "./ps-rooms.ts";
 import { attachSkullKing } from "./sk-rooms.ts";
@@ -116,6 +117,7 @@ const http = createServer((req, res) => {
         ssRooms: ssStore.rooms.size,
         duRooms: duStore.rooms.size,
         tcRooms: tcStore.rooms.size,
+        spRooms: spStore.rooms.size,
         ddRooms: ddStore.rooms.size,
         psRooms: psStore.rooms.size,
         skRooms: skStore.rooms.size,
@@ -154,7 +156,7 @@ const http = createServer((req, res) => {
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has && (m.has(code) || m.has(up));
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
-      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore],
+      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore],
       ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["md", mdStore], ["ww", wwStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
@@ -311,7 +313,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 28;
+const GAME_LISTENER_LIMIT = 32;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -407,6 +409,11 @@ const tcStore = attachTucano(
   io,
   resolve(process.env.TC_DATA_DIR ?? join(DATA, "../tc-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.TC_ALLOW_FIXED_SEED === "1" },
+);
+const spStore = attachSpots(
+  io,
+  resolve(process.env.SP_DATA_DIR ?? join(DATA, "../sp-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.SP_ALLOW_FIXED_SEED === "1" },
 );
 const ddStore = attachDoodleDash(
   io,
