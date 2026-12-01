@@ -321,3 +321,8 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .hall-group-body b { color: #fff; }
 .hall-group-body small { display: block; font-size: 12px; color: #8f8576; }
 .hall2-tipfoot { margin-top: 0; }
+.hall2-tipbar { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 10px 0 0; padding: 10px 14px; border: 1px solid rgba(232, 196, 140, 0.22); border-radius: 14px; background: linear-gradient(90deg, rgba(196, 140, 72, 0.16), rgba(196, 140, 72, 0.05)); color: #e8dcc6; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.hall2-tipbar > span:nth-child(2) { flex: 1; min-width: 0; }
+.hall2-tipbar-cup { font-size: 20px; line-height: 1; }
+.hall2-tipbar-go { color: #c9a46a; font-size: 20px; line-height: 1; }
+.hall2-tipbar:active { transform: scale(0.99); }

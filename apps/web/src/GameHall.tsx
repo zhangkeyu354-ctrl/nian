@@ -272,6 +272,11 @@ export function GameHall() {
           {busy ? "…" : "加入"}
         </button>
       </form>
+      <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
+        <span className="hall2-tipbar-cup" aria-hidden="true">🧋</span>
+        <span>网站免费，喜欢就请我们喝杯奶茶吧</span>
+        <span className="hall2-tipbar-go" aria-hidden="true">›</span>
+      </button>
       {joinMsg && <p className="hall2-msg">{joinMsg}</p>}
       {choices.length > 0 && (
         <div className="hall2-choices">
