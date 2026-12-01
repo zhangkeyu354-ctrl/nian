@@ -4,7 +4,7 @@ import "./nn.css";
 import { KickButton } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
 import { useNNRoom } from "./nn-net.ts";
-import { NinjaCard, HouseCard, PaperScene, Shuriken, PALETTE } from "./Art.tsx";
+import { NinjaCard, HouseCard, PaperScene, Shuriken, PALETTE, Pic } from "./Art.tsx";
 import { NN_EMOTES, type NNSnapshot } from "../../../../packages/shared/src/nn-protocol.ts";
 import {
   CARDS,
@@ -176,6 +176,16 @@ function Timer({ deadline, offset }: { deadline: number | null; offset: number }
   );
 }
 
+/** 座位印章：朱印式圆章，外圈颜色 = 已知流派；阵亡盖「亡」字 */
+function Seal({ no, side, dead }: { no: number; side?: string; dead?: boolean }) {
+  return (
+    <span className={"nn-seal" + (side ? " s-" + side : "") + (dead ? " dead" : "")} aria-hidden="true">
+      <b>{no}</b>
+      {dead && <i>亡</i>}
+    </span>
+  );
+}
+
 /** 立牌（剪影） */
 function Standee({ side }: { side?: string }) {
   const c = side === "lotus" ? "#c1262f" : side === "crane" ? "#2f72c4" : side === "ronin" ? "#7a49c2" : "#d8b462";
@@ -255,19 +265,27 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
               data-testid={`nn-seat-${i}`}
             >
               <div className="nn-prow">
-                <Standee side={pub?.side} />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="nn-pno">{i + 1}号{i === v.me ? " · 我" : ""}{!p.alive ? " · 阵亡" : ""}</div>
-                  <div className="nn-pname">{p.name}</div>
+                <Seal no={i + 1} side={(pub ?? (i !== v.me ? seen : undefined))?.side} dead={!p.alive} />
+                <div className="nn-pmain">
+                  <div className="nn-pname">{p.name.replace(/^🤖/, "")}</div>
+                  <div className="nn-psub">
+                    {i === v.me && <em className="me">我</em>}
+                    {/^🤖/.test(p.name) && <em>人机</em>}
+                    {pub ? <span className={"nn-house-txt " + pub.side}>{houseName(pub)}</span> : seen && i !== v.me ? <span className={"nn-house-txt seen " + seen.side}>看过 · {houseName(seen)}</span> : null}
+                  </div>
                 </div>
-              </div>
-              <div className="nn-ptags">
-                {pub && <span className={"nn-tag " + sideClass(pub)}>{houseName(pub)}</span>}
-                {!pub && seen && i !== v.me && <span className={"nn-tag seen " + sideClass(seen)} title="你看到过">👁 {houseName(seen)}</span>}
-                <span className="nn-tag tok">✦ {p.tokenCount}{p.score !== null ? ` · ${p.score}分` : ""}</span>
+                <span className="nn-ptok" aria-label={`${p.tokenCount} 枚荣誉标记`}><Shuriken hidden size={18} /><b>{p.tokenCount}</b>{p.score !== null && <small>{p.score}分</small>}</span>
               </div>
               {p.played.length > 0 && (
-                <div className="nn-played">{p.played.map((c) => <span key={c} className={"nn-chip k-" + CARDS[c].kind}>{cardLabel(c)}</span>)}</div>
+                <div className="nn-played">
+                  {p.played.map((c) => (
+                    <span key={c} className={"nn-slip k-" + CARDS[c].kind}>
+                      <span className="nn-slip-art"><PaperScene k={CARDS[c].trick ?? CARDS[c].kind} pal={PALETTE[CARDS[c].kind]} seed={c + 2} moon={[50, 30]} /><Pic name={CARDS[c].trick ?? CARDS[c].kind} /></span>
+                      <span className="nn-slip-name">{cardName(c)}</span>
+                      {CARDS[c].n > 0 && <i>{CARDS[c].n}</i>}
+                    </span>
+                  ))}
+                </div>
               )}
               {room.emotes.filter((e) => e.seat === i).slice(-1).map((e) => <span key={e.at} className="nn-emote">{e.emoji}</span>)}
             </button>
