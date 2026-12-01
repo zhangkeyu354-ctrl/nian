@@ -41,7 +41,7 @@ for (; round < 10; round++) {
   await h.waitForTimeout(300);
   for (const [i, p] of pages.entries()) {
     if (await p.locator(".dc-clue-form").count()) {
-      if (round === 0 && i < 2) await shot(p, "02-encryptor");
+      if (round < 2) await shot(p, `02-encryptor-r${round}-p${i}`);
       const inputs = p.locator(".dc-clue-form input");
       for (let k = 0; k < 3; k++) await inputs.nth(k).fill(`线索${round}${k}`);
       await p.click("text=发送情报");

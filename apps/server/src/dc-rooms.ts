@@ -29,7 +29,7 @@ export interface DCRoomOptions { allowFixedSeed?: boolean; clock?: () => number 
 function ensure(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-export const DC_NEXT_MS = 90_000;
+export const DC_NEXT_MS = 90_000, DC_SAND_MS = 60_000;
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {
   CLUE: ["clues"],
@@ -182,14 +182,17 @@ export class DCRoom {
   }
   private resetDeadline(now: number) {
     const st = this.file.state;
-    // 只有本轮结算页限时：90 秒后自动进入下一轮；写线索、猜密码不限时
-    const key = st && st.phase === "RESULT" ? `${st.round}:RESULT` : "";
+    // 结算页 90 秒后自动进入下一轮。
+    // 写线索：一队交完后，另一队加密者有 60 秒「沙漏」（官方沙漏规则的网页版，只提醒、不强制）。
+    const half = st && st.phase === "CLUE" && (!!st.clues[0] !== !!st.clues[1]);
+    const key = st && st.phase === "RESULT" ? `${st.round}:RESULT` : half ? `${st.round}:CLUE` : "";
     if (key === (this.file.deadlineKey ?? "")) return;
     this.file.deadlineKey = key;
-    this.file.deadline = key ? now + DC_NEXT_MS : null;
+    this.file.deadline = key ? now + (half ? DC_SAND_MS : DC_NEXT_MS) : null;
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
     if (!this.file.deadline || now < this.file.deadline || !this.file.state) return false;
+    if (this.file.state.phase !== "RESULT") return false; // 沙漏到时只提醒，不替人交线索
     return this.transaction(now, () => {
       this.file.state = timeoutDC(this.file.state!);
       this.file.deadlineKey = "";

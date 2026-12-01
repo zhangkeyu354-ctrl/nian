@@ -176,6 +176,7 @@ function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: DCView }) {
   const host = s.hostId === s.players[me]?.id;
   const t = v.myTeam;
   const [sheet, setSheet] = useState(false);
+  const guesses = useGuesses(s.code, v);
   return (
     <main className={"dc-app dc-game team-" + TC[t] + " phase-" + v.phase.toLowerCase()}>
       <header className="dc-top">
@@ -198,12 +199,12 @@ function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: DCView }) {
         </button>
       )}
       {room.error && <p className="dc-error" onClick={() => room.setError("")}>{room.error}</p>}
-      {v.phase === "CLUE" && <CluePhase key={"c" + v.round} room={room} v={v} me={me} />}
+      {v.phase === "CLUE" && <CluePhase key={"c" + v.round} room={room} v={v} me={me} s={s} />}
       {v.phase === "GUESS" && <GuessPhase room={room} v={v} me={me} />}
       {v.phase === "RESULT" && <ResultPhase room={room} v={v} me={me} s={s} />}
-      {v.phase === "TIEBREAK" && <Tiebreak room={room} v={v} />}
+      {v.phase === "TIEBREAK" && <Tiebreak room={room} v={v} guesses={guesses[0]} />}
       {v.phase === "FINISHED" && <Final room={room} v={v} host={host} />}
-      {sheet && <NotesSheet v={v} onClose={() => setSheet(false)} />}
+      {sheet && <NotesSheet v={v} guesses={guesses} onClose={() => setSheet(false)} />}
     </main>
   );
 }
@@ -223,9 +224,17 @@ function Keywords({ v }: { v: DCView }) {
   );
 }
 
+/** 我对对手 4 个关键词的私人猜测，只存在本机（官方记录纸上的「猜词」栏） */
+function useGuesses(code: string, v: DCView) {
+  const key = `dc:guess:${code}:${v.myWords.join("|")}`;
+  const [g, setG] = useState<string[]>(() => { try { const x = JSON.parse(localStorage.getItem(key) ?? "null"); return Array.isArray(x) && x.length === 4 ? x : ["", "", "", ""]; } catch { return ["", "", "", ""]; } });
+  const set = (i: number, val: string) => setG((cur) => { const n = cur.slice(); n[i] = val.slice(0, 12); try { localStorage.setItem(key, JSON.stringify(n)); } catch {} return n; });
+  return [g, set] as const;
+}
+
 function name(v: DCView, seat: number) { return v.players[seat]?.name ?? "?"; }
 
-function CluePhase({ room, v, me }: { room: Room; v: DCView; me: number }) {
+function CluePhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s: DCSnapshot }) {
   const t = v.myTeam;
   const mine = v.teams[t];
   const enc = mine.encryptor === me;
@@ -234,19 +243,27 @@ function CluePhase({ room, v, me }: { room: Room; v: DCView; me: number }) {
   const set = (i: number, val: string) => { const n = clues.slice(); n[i] = val.slice(0, CLUE_MAX); setClues(n); try { sessionStorage.setItem(draftKey, JSON.stringify(n)); } catch {} };
   const ok = clues.every((c) => c.trim());
   const dup = clues.some((c) => c.trim() && v.myWords.some((w) => c.includes(w)));
+  const past = notesFor(v, t);
+  const sand = s.deadline ? <div className="dc-sand"><Countdown deadline={s.deadline} offset={room.offset.current} total={60} /><span>{mine.clueDone ? "我队已交，对手的沙漏开始倒计时" : "对手已写好，沙漏开始了——尽快交线索"}</span></div> : null;
   if (enc && v.myCode && !mine.clueDone) {
     return (
       <section className="dc-stage">
         <div className="dc-card dc-enc">
           <p className="dc-kicker">你是本轮的<b>加密者</b> · 只有你能看到密码</p>
           <div className="dc-code-card">{v.myCode.map((d, i) => <span key={i} style={{ ["--i" as any]: i }}>{d}</span>)}</div>
+          {sand}
           <ul className="dc-clue-form">
-            {v.myCode.map((d, i) => (
-              <li key={i}>
-                <span className="dc-target"><i>{d}</i>{v.myWords[d - 1]}</span>
-                <input value={clues[i]} maxLength={CLUE_MAX} onChange={(e) => set(i, e.target.value)} placeholder={`线索 ${i + 1}`} enterKeyHint={i < 2 ? "next" : "done"} />
-              </li>
-            ))}
+            {v.myCode.map((d, i) => {
+              const used = past[d - 1];
+              const again = clues[i].trim() && used.includes(clues[i].trim());
+              return (
+                <li key={i}>
+                  <span className="dc-target"><i>{d}</i>{v.myWords[d - 1]}{used.length > 0 && <span className="dc-used">已用：{used.map((u, k) => <em key={k}>{u}</em>)}</span>}</span>
+                  <input value={clues[i]} maxLength={CLUE_MAX} onChange={(e) => set(i, e.target.value)} placeholder={`线索 ${i + 1}`} enterKeyHint={i < 2 ? "next" : "done"} />
+                  {again && <small className="dc-note warn">这条以前给过，对手很容易截获</small>}
+                </li>
+              );
+            })}
           </ul>
           {dup && <p className="dc-note warn">线索里不能直接写关键词</p>}
           <p className="dc-note">线索按密码顺序发给队友。写完别出声，等大家猜。</p>
@@ -267,6 +284,7 @@ function CluePhase({ room, v, me }: { room: Room; v: DCView; me: number }) {
             <em className={v.teams[k].clueDone ? "done" : "busy"}>{v.teams[k].clueDone ? "已写好" : "加密中…"}</em>
           </div>
         ))}
+        {sand}
         {mine.clueDone && mine.clues && <ClueList clues={mine.clues} />}
         <p className="dc-note">趁现在翻翻「情报记录」，回顾对手以前的线索。</p>
       </div>
@@ -423,9 +441,9 @@ function ResultPhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s:
   );
 }
 
-function Tiebreak({ room, v }: { room: Room; v: DCView }) {
+function Tiebreak({ room, v, guesses }: { room: Room; v: DCView; guesses: string[] }) {
   const o = other(v.myTeam);
-  const [g, setG] = useState(["", "", "", ""]);
+  const [g, setG] = useState(() => guesses.slice());
   const cols = notesFor(v, o);
   return (
     <section className="dc-stage">
@@ -448,7 +466,7 @@ function Tiebreak({ room, v }: { room: Room; v: DCView }) {
   );
 }
 
-function NotesSheet({ v, onClose }: { v: DCView; onClose: () => void }) {
+function NotesSheet({ v, onClose, guesses }: { v: DCView; onClose: () => void; guesses: readonly [string[], (i: number, val: string) => void] }) {
   const [team, setTeam] = useState<Team>(other(v.myTeam));
   return (
     <div className="dc-sheet-layer" onClick={onClose}>
@@ -460,13 +478,14 @@ function NotesSheet({ v, onClose }: { v: DCView; onClose: () => void }) {
           </div>
           <button className="dc-close" onClick={onClose} aria-label="关闭">×</button>
         </div>
-        <NotesGrid v={v} team={team} words={team === v.myTeam ? v.myWords : null} />
+        <NotesGrid v={v} team={team} words={team === v.myTeam ? v.myWords : null} guesses={team === v.myTeam ? undefined : guesses} />
+        {team !== v.myTeam && <p className="dc-note">点「？」处可以写下你对对手关键词的猜测，只有你自己看得到，决胜时会自动填好。</p>}
       </div>
     </div>
   );
 }
 
-function NotesGrid({ v, team, words }: { v: DCView; team: Team; words: string[] | null }) {
+function NotesGrid({ v, team, words, guesses }: { v: DCView; team: Team; words: string[] | null; guesses?: readonly [string[], (i: number, val: string) => void] }) {
   const cols = notesFor(v, team);
   const log = v.teams[team].log;
   return (
@@ -474,7 +493,7 @@ function NotesGrid({ v, team, words }: { v: DCView; team: Team; words: string[] 
       <div className="dc-notes-cols">
         {cols.map((c, i) => (
           <div key={i} className="col">
-            <header><i>{i + 1}</i>{words ? <b>{words[i]}</b> : <b className="unk">？</b>}</header>
+            <header><i>{i + 1}</i>{words ? <b>{words[i]}</b> : guesses ? <input className="dc-guess-in" value={guesses[0][i]} maxLength={12} onChange={(e) => guesses[1](i, e.target.value)} placeholder="？" aria-label={`猜对手 ${i + 1} 号词`} /> : <b className="unk">？</b>}</header>
             {c.map((x, k) => <span key={k}>{x}</span>)}
           </div>
         ))}
