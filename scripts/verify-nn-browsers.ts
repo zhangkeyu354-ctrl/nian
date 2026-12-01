@@ -44,6 +44,8 @@ let done = false;
 try {
   const a = await phone(), b = await phone();
   await a.goto(base + "/?game=nn");
+  await a.waitForSelector('[data-testid="nn-name"]');
+  await delay(800);
   await snap(a, "nn-entry");
   await a.fill('[data-testid="nn-name"]', "影");
   await a.click('[data-testid="nn-create"]');
@@ -51,7 +53,7 @@ try {
   await b.goto(base + "/?game=nn&room=" + code);
   await b.fill('[data-testid="nn-name"]', "月");
   await b.click('[data-testid="nn-claim"]');
-  for (let i = 0; i < 4; i++) { await a.click('[data-testid="nn-add-bot"]'); await delay(600); }
+  for (let i = 0; i < 4; i++) { await a.click('[data-testid="nn-add-bot"]', { timeout: 10000 }); await delay(800); }
   await delay(400);
   await b.click('[data-testid="nn-ready"]');
   await delay(400);

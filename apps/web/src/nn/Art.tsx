@@ -351,63 +351,67 @@ const sceneKey = (id: number) => CARDS[id].trick ?? CARDS[id].kind;
 const palKey = (id: number) => CARDS[id].kind;
 const MOONS: Record<string, [number, number]> = { spy: [28, 26], mystic: [50, 24], blind: [68, 26], shinobi: [74, 24], monk: [50, 46], martyr: [70, 26], mastermind: [50, 20] };
 
-/** 忍者牌：米白和纸边框、顶部牌名、右上红色阶段编号、中间剪纸画、底部效果 */
+/** 忍者牌（照原版版式）：上方剪纸插画，下方白色弧形底栏写牌名，右下角彩色圆章是编号 */
 export function NinjaCard({ id, size = "md", selected, dim, onClick, showText = true }: { id: number | null; size?: "sm" | "md" | "lg"; selected?: boolean; dim?: boolean; onClick?: () => void; showText?: boolean }) {
   const Tag = onClick ? "button" : "div";
   if (id === null || id < 0)
     return (
       <Tag className={`nn-card back ${size}`} onClick={onClick} type={onClick ? "button" : undefined}>
         <div className="nn-art"><PaperScene k="back" seed={3} moon={[50, 50]} /><Pic name="back" /></div>
-        <b className="nn-back-title">忍</b>
       </Tag>
     );
   const c = CARDS[id];
   const name = c.trick ? TRICK_NAME[c.trick] : KIND_NAME[c.kind];
   const stage = ["spy", "mystic", "trickster", "blind", "shinobi"].indexOf(c.kind);
+  const sub = c.trick ? "骗徒" : stage >= 0 ? `第 ${stage + 1} 阶段` : c.kind === "mastermind" ? "揭示" : "反应";
   return (
-    <Tag className={`nn-card ${size} k-${c.kind}${selected ? " selected" : ""}${dim ? " dim" : ""}`} onClick={onClick} type={onClick ? "button" : undefined} aria-label={`${name}${c.n ? " " + c.n : ""}：${cardText(id)}`}>
-      <header>
-        <span className="nn-card-kind">{c.trick ? KIND_NAME.trickster : stage >= 0 ? `第${stage + 1}阶段` : c.kind === "mastermind" ? "揭示" : "反应"}</span>
-        <b className="nn-card-name">{name}</b>
-        {c.n > 0 && <i className="nn-card-n">{c.n}</i>}
-      </header>
-      <div className="nn-art"><PaperScene k={sceneKey(id)} pal={PALETTE[palKey(id)]} seed={id + 2} moon={MOONS[c.kind]} branch={c.kind !== "monk" && c.trick !== "merchant" && c.kind !== "mastermind"} /><Pic name={sceneKey(id)} /></div>
-      {showText && <p className="nn-card-text">{cardText(id)}</p>}
+    <Tag className={`nn-card ${size} k-${c.kind}${selected ? " selected" : ""}${dim ? " dim" : ""}${showText ? "" : " notext"}`} onClick={onClick} type={onClick ? "button" : undefined} aria-label={`${name}${c.n ? " " + c.n : ""}：${cardText(id)}`}>
+      <div className="nn-art"><PaperScene k={sceneKey(id)} pal={PALETTE[palKey(id)]} seed={id + 2} moon={MOONS[c.kind]} /><Pic name={sceneKey(id)} /></div>
+      <div className="nn-foot">
+        <div className="nn-foot-row">
+          <b className="nn-card-name">{name}</b>
+          <i className="nn-card-n">{c.n > 0 ? c.n : c.kind === "mastermind" ? "◆" : "↺"}</i>
+        </div>
+        {size !== "sm" && <small className="nn-card-kind">{sub}</small>}
+        {showText && size !== "sm" && <p className="nn-card-text">{cardText(id)}</p>}
+      </div>
     </Tag>
   );
 }
 
-/** 流派牌 */
+/** 流派牌（照原版版式）：宝塔插画铺满，等级写在塔身圆窗处，底栏写派名 */
 export function HouseCard({ house, size = "md", hidden, stale }: { house: House | null; size?: "sm" | "md" | "lg"; hidden?: boolean; stale?: boolean }) {
   if (!house || hidden)
     return (
       <div className={`nn-house back ${size}`}>
         <div className="nn-art"><PaperScene k="back" seed={9} moon={[50, 50]} /><Pic name="house-back" /></div>
-        <b className="nn-back-title">流派</b>
       </div>
     );
   const k = house.side;
   return (
     <div className={`nn-house ${size} h-${k}${stale ? " stale" : ""}`}>
-      <div className="nn-art"><PaperScene k={k} seed={k === "lotus" ? 4 : k === "crane" ? 6 : 8} moon={k === "crane" ? [66, 30] : [50, 30]} /><Pic name={k} /></div>
-      <div className="nn-house-label">
-        <b>{k === "lotus" ? "莲花" : k === "crane" ? "仙鹤" : "浪人"}</b>
-        {k !== "ronin" && <i>{house.rank}</i>}
+      <div className="nn-art">
+        <PaperScene k={k} seed={k === "lotus" ? 4 : k === "crane" ? 6 : 8} moon={[50, 30]} />
+        <Pic name={k} />
+        <i className="nn-house-rank">{k === "ronin" ? "✕" : house.rank}</i>
       </div>
+      <div className="nn-foot"><b className="nn-card-name">{k === "lotus" ? "莲花" : k === "crane" ? "仙鹤" : "浪人"}</b><small>{k === "ronin" ? "独行" : "流派"}</small></div>
     </div>
   );
 }
 
-/** 荣誉标记：手里剑 */
+/** 荣誉标记：银色四角手里剑，数字按分值上色（2 蓝、3 紫、4 红，和原版一样） */
 export function Shuriken({ value, size = 34, hidden }: { value?: number; size?: number; hidden?: boolean }) {
+  const col = value === 2 ? "#2f5fb3" : value === 3 ? "#6b3fa8" : value === 4 ? "#b3202f" : "#5d5566";
   return (
     <svg className="nn-shuriken" width={size} height={size} viewBox="0 0 40 40" aria-label={hidden || !value ? "荣誉标记" : `${value} 分荣誉标记`}>
+      <defs>
+        <linearGradient id="nn-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6f6f8" /><stop offset=".55" stopColor="#c9c8d0" /><stop offset="1" stopColor="#8f8d99" /></linearGradient>
+      </defs>
       <g transform="translate(20 20)">
-        {[0, 90, 180, 270].map((a) => (
-          <path key={a} d="M 0 -4 L 3 -6 L 0 -19 L -3 -6 Z" transform={`rotate(${a + 45})`} fill={hidden ? "#6c6370" : "#c79b3d"} stroke="#3a2a10" strokeWidth=".8" />
-        ))}
-        <circle r="8" fill={hidden ? "#3d3542" : "#7a1d22"} stroke="#e4c57a" strokeWidth="1.2" />
-        <text y="3.6" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#fbecc6">{hidden || !value ? "?" : value}</text>
+        <path d="M 0 -19 L 4.5 -4.5 L 19 0 L 4.5 4.5 L 0 19 L -4.5 4.5 L -19 0 L -4.5 -4.5 Z" transform="rotate(12)" fill="url(#nn-steel)" stroke="#55525e" strokeWidth=".8" strokeLinejoin="round" />
+        <circle r="2" cy="0" fill="none" />
+        <text y="4.6" textAnchor="middle" fontSize="13" fontWeight="900" fontStyle="italic" fill={hidden || !value ? "#6d6878" : col}>{hidden || !value ? "?" : value}</text>
       </g>
     </svg>
   );

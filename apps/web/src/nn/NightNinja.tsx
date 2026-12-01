@@ -68,9 +68,10 @@ export function NightNinja() {
   if (!s || s.mySeat === null) {
     return (
       <main className="nn-app">
-        <a className="nn-back" href="/">‹ 大厅</a>
         <div className="nn-hero">
-          <PaperScene k="sky" pal={PALETTE.shinobi} seed={11} moon={[72, 30]} branch />
+          <PaperScene k="sky" pal={PALETTE.crane} seed={11} moon={[72, 30]} />
+          <img src="/assets/night-ninja/shinobi.webp" alt="" onError={(e) => (e.currentTarget.style.display = "none")} />
+          <a className="nn-back" href="/">‹ 大厅</a>
           <div className="nn-logo"><h1>忍者之夜</h1><p>NIGHT OF THE NINJA</p></div>
         </div>
         <section className="nn-panel nn-form">
@@ -82,7 +83,7 @@ export function NightNinja() {
               <button className="nn-primary" data-testid="nn-create" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
               <div className="nn-join">
                 <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
-                <button className="nn-secondary" style={{ width: 96 }} disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button>
+                <button className="nn-secondary" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button>
               </div>
             </>
           )}
@@ -111,7 +112,7 @@ function Lobby({ room, s }: { room: Room; s: NNSnapshot }) {
     <main className="nn-app">
       <a className="nn-back" href="/">‹ 大厅</a>
       <header className="nn-head">
-        <div className="nn-logo small" style={{ position: "static", textAlign: "left" }}><h1>忍者之夜</h1></div>
+        <h1>忍者之夜</h1>
         <button className="nn-code" onClick={share}><span>房间号</span><b data-testid="nn-room-code">{s.code}</b><small>{copied ? "已复制邀请链接" : "点击复制邀请链接"}</small></button>
       </header>
       <section className="nn-panel">
@@ -134,7 +135,7 @@ function Lobby({ room, s }: { room: Room; s: NNSnapshot }) {
             return (
               <li key={i} className={p ? (p.ready ? "ready" : "") : "empty"}>
                 <span className="nn-seat-no">{i + 1}</span>
-                <span className="nn-seat-name">{p ? p.name : "等待加入"}{p?.id === s.hostId && <em>房主</em>}{p && p.id === me.id && <em>我</em>}</span>
+                <span className="nn-seat-name">{p ? p.name.replace(/^🤖/, "") : "等待加入"}{p?.id === s.hostId && <em>房主</em>}{p && p.id === me.id && <em>我</em>}</span>
                 {p && <span className="nn-seat-state">{p.bot ? "人机" : p.ready ? "已准备" : p.connected ? "未准备" : "离线"}</span>}
                 {host && p && p.bot && <button className="nn-ghost" style={{ minHeight: 30, padding: "2px 8px" }} onClick={() => room.act({ type: "REMOVE_BOT", seat: i })}>移除</button>}
                 {host && p && !p.bot && p.id !== me.id && <KickButton name={p.name} onKick={() => room.act({ type: "KICK", seat: i })} />}
@@ -231,6 +232,14 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
     setSel((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : need === 1 ? [i] : [...cur, i].slice(-2)));
   };
   const actingSeat = pd?.seat ?? null;
+  const myAction = mine || (v.deciding && v.playable.length > 0) || (v.phase === "DRAFT" && v.picked === null);
+  const actionRef = useRef<HTMLElement>(null);
+  const [zoom, setZoom] = useState<{ card?: number; house?: House } | null>(null);
+  const wasMine = useRef(false);
+  useEffect(() => {
+    if (myAction && !wasMine.current) actionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    wasMine.current = myAction;
+  }, [myAction, pkey]);
   const stageKind = v.stage !== null && v.stage < 5 ? STAGES[v.stage] : null;
 
   return (
@@ -243,11 +252,16 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
         <span className="nn-bag">房间 {s.code}</span>
       </div>
       <div className="nn-stages">
-        {STAGES.map((k, i) => (
-          <div key={k} className={"nn-stage" + (v.phase === "NIGHT" && v.stage === i ? " now" : (v.phase !== "DRAFT" && (v.stage ?? 9) > i) || v.phase === "ROUND_END" || v.phase === "FINISHED" ? " done" : "")}>
-            {KIND_NAME[k]}<i>{i + 1}</i>
-          </div>
-        ))}
+        {STAGES.map((k, i) => {
+          const done = (v.phase === "NIGHT" && (v.stage ?? 0) > i) || v.phase === "ROUND_END" || v.phase === "FINISHED";
+          const now = v.phase === "NIGHT" && v.stage === i;
+          return (
+            <div key={k} className={"nn-stage" + (now ? " now" : done ? " done" : "")}>
+              <span className="nn-stage-dot"><PaperScene k={k === "trickster" ? "troublemaker" : k} pal={PALETTE[k]} seed={i} moon={[50, 30]} /><Pic name={k === "trickster" ? "troublemaker" : k} /></span>
+              <span>{KIND_NAME[k].replace("盲眼", "")}</span>
+            </div>
+          );
+        })}
       </div>
 
       <section className="nn-players">
@@ -274,7 +288,7 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
                     {pub ? <span className={"nn-house-txt " + pub.side}>{houseName(pub)}</span> : seen && i !== v.me ? <span className={"nn-house-txt seen " + seen.side}>看过 · {houseName(seen)}</span> : null}
                   </div>
                 </div>
-                <span className="nn-ptok" aria-label={`${p.tokenCount} 枚荣誉标记`}><Shuriken hidden size={18} /><b>{p.tokenCount}</b>{p.score !== null && <small>{p.score}分</small>}</span>
+                <span className="nn-ptok" aria-label={`${p.tokenCount} 枚荣誉标记`}><Shuriken hidden size={18} />{p.score !== null ? <b>{p.score}分</b> : <b>{p.tokenCount}</b>}</span>
               </div>
               {p.played.length > 0 && (
                 <div className="nn-played">
@@ -293,13 +307,21 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
         })}
       </section>
 
-      <StageBar v={v} s={s} room={room} stageKind={stageKind} />
+      {v.phase !== "FINISHED" && <StageBar v={v} s={s} room={room} stageKind={stageKind} />}
 
-      <section className="nn-action" data-testid="nn-action">
+      <section ref={actionRef} className={"nn-action" + (myAction ? " mine" : "")} data-testid="nn-action">
         <Action room={room} v={v} sel={sel} setSel={setSel} cards={cards} setCards={setCards} give={give} setGive={setGive} take={take} setTake={setTake} need={need} />
       </section>
 
-      {v.phase !== "FINISHED" && <Mine v={v} />}
+      {v.phase !== "FINISHED" && <Mine v={v} onZoom={setZoom} />}
+      {zoom && (
+        <div className="nn-modal" onClick={() => setZoom(null)} role="dialog" aria-label="查看卡牌">
+          <div>
+            {zoom.card !== undefined ? <NinjaCard id={zoom.card} size="lg" /> : <HouseCard house={zoom.house ?? null} size="lg" stale={v.myDoubt} />}
+            <p>点任意处关闭</p>
+          </div>
+        </div>
+      )}
 
       <section className="nn-panel">
         <div className="nn-tabs">
@@ -324,17 +346,19 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
 }
 
 function StageBar({ v, s, room, stageKind }: { v: NNView; s: NNSnapshot; room: Room; stageKind: string | null }) {
-  let k = "back", title = "", text = "";
+  let k = "back", title = "", text = "", pic = "";
   if (v.phase === "DRAFT") { k = "mystic"; title = `轮抽 · 第 ${v.draftStep} 步`; text = v.draftStep === 1 ? "从 3 张里留 1 张，其余 2 张传给下一位。" : "从传来的 2 张里留 1 张，另一张弃掉。"; }
   else if (v.phase === "NIGHT" && stageKind) {
     k = stageKind; title = `${KIND_NAME[stageKind as keyof typeof KIND_NAME]}阶段`; text = STAGE_HINT[stageKind];
     const pd = v.pending;
+    if (pd && pd.type !== "REACT" && (pd as any).card >= 0) pic = CARDS[(pd as any).card].trick ?? CARDS[(pd as any).card].kind;
     if (pd && !pd.mine) text = pd.type === "REACT" ? `${pd.seat + 1}号 遭到袭击……` : `${pd.seat + 1}号 的【${cardLabel(pd.card)}】正在行动……`;
   } else if (v.phase === "ROUND_END") { k = "martyr"; title = "流派揭晓"; text = "所有人点「继续」进入下一轮。"; }
   else if (v.phase === "FINISHED") { k = "mastermind"; title = "游戏结束"; text = ""; }
   return (
     <div className="nn-stagebar">
-      <PaperScene k="sky" pal={PALETTE[k]} seed={v.round * 7 + (v.stage ?? 0)} moon={[82, 40]} branch />
+      <PaperScene k="sky" pal={PALETTE[k]} seed={v.round * 7 + (v.stage ?? 0)} moon={[82, 40]} />
+      <Pic name={pic || (k === "trickster" ? "troublemaker" : k)} />
       <div>
         <h3>{title}</h3>
         {text && <p>{text}</p>}
@@ -344,22 +368,22 @@ function StageBar({ v, s, room, stageKind }: { v: NNView; s: NNSnapshot; room: R
   );
 }
 
-function Mine({ v }: { v: NNView }) {
+function Mine({ v, onZoom }: { v: NNView; onZoom: (z: { card?: number; house?: House }) => void }) {
   const sum = v.myTokens.reduce((a, b) => a + b, 0);
   return (
     <section className="nn-mine">
-      <div className="nn-mine-house">
+      <button type="button" className="nn-mine-house" onClick={() => onZoom({ house: v.myHouse })} aria-label="放大查看我的流派">
         <HouseCard house={v.myHouse} size="sm" stale={v.myDoubt} />
         <span>我的流派</span>
-      </div>
+      </button>
       <div className="nn-mine-right">
         <h4><span>手牌 {v.hand.length}</span><span>标记 {sum} / {WIN_SCORE} 分</span></h4>
         <div className="nn-hand">
-          {v.hand.length ? v.hand.map((c) => <NinjaCard key={c} id={c} size="sm" showText={false} dim={v.phase === "NIGHT" && !isLive(v, c)} />) : <span className="nn-hint">没有手牌</span>}
+          {v.hand.length ? v.hand.map((c) => <NinjaCard key={c} id={c} size="sm" showText={false} dim={v.phase === "NIGHT" && !isLive(v, c)} onClick={() => onZoom({ card: c })} />) : <span className="nn-empty">手里没有忍者牌了</span>}
         </div>
         <div className="nn-tokens">
           {v.myTokens.map((t, i) => <Shuriken key={i} value={t} size={28} />)}
-          {!v.myTokens.length && <span className="nn-hint" style={{ margin: 0 }}>还没有荣誉标记</span>}
+          {!v.myTokens.length && <span className="nn-empty">还没有荣誉标记</span>}
           {v.myTokens.length > 0 && <span className="sum">{sum}</span>}
         </div>
       </div>
@@ -384,10 +408,11 @@ function Action(props: {
   const pd = v.pending;
 
   if (v.phase === "DRAFT") {
-    if (v.picked !== null || !v.offer) return <div className="nn-waiting">已选好，等其他人<span className="nn-dots" /></div>;
+    if (v.picked !== null || !v.offer) return <div className="nn-waiting"><i className="nn-spin" />已选好，等其他人</div>;
     return (
       <div className="nn-panel">
-        <p className="nn-hint">点一张牌{v.draftStep === 1 ? "留下（另外两张传给下一位）" : "留下（另一张弃掉）"}</p>
+        <p className="nn-ask">{v.draftStep === 1 ? "留下哪一张？" : "最后再留一张"}</p>
+        <p className="nn-hint" style={{ marginTop: 0 }}>{v.draftStep === 1 ? "另外两张会传给下一位玩家" : "另一张会弃到桌中央"}</p>
         <div className="nn-cards">
           {v.offer.map((c) => <NinjaCard key={c} id={c} size="md" selected={cards.includes(c)} onClick={() => { feel("select"); setCards([c]); }} />)}
         </div>
@@ -399,12 +424,13 @@ function Action(props: {
 
   if (pd?.mine) return <MyTurn {...props} />;
   if (pd && !pd.mine)
-    return <div className="nn-waiting">{pd.type === "REACT" ? `${pd.seat + 1}号 被${(pd as any).attacker + 1}号 瞄准了` : `${pd.seat + 1}号 正在结算【${cardLabel(pd.card)}】`}<span className="nn-dots" /></div>;
+    return <div className="nn-waiting"><i className="nn-spin" />{pd.type === "REACT" ? `${pd.seat + 1}号 被${(pd as any).attacker + 1}号 瞄准了` : `${pd.seat + 1}号 正在结算【${cardLabel(pd.card)}】`}</div>;
   if (v.deciding && v.playable.length) {
     const k = KIND_NAME[STAGES[v.stage!]];
     return (
       <div className="nn-panel">
-        <p className="nn-hint">要亮出{k}吗？<b style={{ color: "#ffb3b7" }}>现在不亮，这张牌本轮就作废。</b>所有人同时亮牌。</p>
+        <p className="nn-ask">要亮出{k}吗？</p>
+        <p className="nn-hint" style={{ marginTop: 0 }}>所有人同时亮牌。<b>现在不亮，这张牌本轮就作废。</b></p>
         <div className="nn-cards">
           {v.playable.map((c) => <NinjaCard key={c} id={c} size="md" selected={cards.includes(c)} onClick={() => { feel("select"); setCards(cards.includes(c) ? cards.filter((x) => x !== c) : [...cards, c]); }} />)}
         </div>
@@ -415,14 +441,14 @@ function Action(props: {
       </div>
     );
   }
-  return <div className="nn-waiting">等待有{v.stage !== null && v.stage < 5 ? KIND_NAME[STAGES[v.stage]] : "牌"}的人决定要不要亮牌<span className="nn-dots" /></div>;
+  return <div className="nn-waiting"><i className="nn-spin" />等待有{v.stage !== null && v.stage < 5 ? KIND_NAME[STAGES[v.stage]] : "牌"}的人决定要不要亮牌</div>;
 }
 
-function MyTurn({ room, v, sel, give, setGive, take, setTake, need }: Parameters<typeof Action>[0]) {
+function MyTurn({ room, v, sel, setSel, give, setGive, take, setTake, need }: Parameters<typeof Action>[0]) {
   const act = room.act;
   const busy = room.pending;
   const pd = v.pending!;
-  const name = (i: number) => `${i + 1}号 ${v.players[i].name}`;
+  const name = (i: number) => (i === v.me ? "你自己" : `${i + 1}号 ${v.players[i].name.replace(/^🤖/, "")}`);
   const Card = ({ id }: { id: number }) => <div className="nn-cards"><NinjaCard id={id} size="md" /></div>;
   switch (pd.type) {
     case "TARGET": {
@@ -431,7 +457,15 @@ function MyTurn({ room, v, sel, give, setGive, take, setTake, need }: Parameters
       return (
         <div className="nn-panel">
           <Card id={pd.card} />
-          <p className="nn-hint">{need === 2 ? "在上方点选两名玩家（可以包括你自己）" : `在上方点选要${verb}的玩家`}{sel.length ? `：${sel.map(name).join("、")}` : ""}</p>
+          <p className="nn-ask">{need === 2 ? "选两名玩家（可以包括你自己）" : `选择要${verb}的玩家`}</p>
+          <div className="nn-targets">
+            {(pd.targets ?? []).map((t) => (
+              <button key={t} type="button" className={"nn-target" + (sel.includes(t) ? " on" : "")} onClick={() => { feel("select"); setSel(sel.includes(t) ? sel.filter((x) => x !== t) : need === 1 ? [t] : [...sel, t].slice(-2)); }}>
+                <span className="nn-seal"><b>{t + 1}</b></span>
+                <span>{t === v.me ? "我自己" : v.players[t].name.replace(/^🤖/, "")}</span>
+              </button>
+            ))}
+          </div>
           <div className="nn-btns">
             <button className="nn-ghost" disabled={busy} onClick={() => act({ type: "CHOOSE", choice: "forfeit" })}>不发动</button>
             <button className="nn-primary" disabled={busy || sel.length !== need} onClick={() => act({ type: "TARGET", target: sel[0], ...(need === 2 ? { target2: sel[1] } : {}) })} data-testid="nn-confirm-target">确定</button>
@@ -550,23 +584,28 @@ function Result({ room, v }: { room: Room; v: NNView }) {
   const r = v.result;
   const end = v.phase === "FINISHED";
   const win = r?.winner;
-  const title = win === "lotus" ? "莲花派获胜" : win === "crane" ? "仙鹤派获胜" : win === "none" ? "无人获胜" : "两派平手";
-  const sub = r?.mastermind !== null && r?.mastermind !== undefined ? `${r.mastermind + 1}号 亮出首脑` : win === "tie" ? "存活者各得 1 枚标记" : win === "none" ? "浪人首脑搅局" : "全派（包括阵亡者）各得 1 枚标记";
+  const nm = (i: number) => v.players[i].name.replace(/^🤖/, "");
+  const title = end ? (v.winners.includes(v.me) ? "你赢了！" : `${v.winners.map((w) => nm(w)).join("、")} 获胜`) : win === "lotus" ? "莲花派获胜" : win === "crane" ? "仙鹤派获胜" : win === "none" ? "无人获胜" : "两派平手";
+  const sub = end
+    ? `${v.winners.length > 1 ? "并列 " : ""}${Math.max(...v.players.map((p) => p.score ?? 0))} 分 · 共 ${v.round} 轮`
+    : r?.mastermind !== null && r?.mastermind !== undefined ? `${r.mastermind + 1}号 亮出首脑` : win === "tie" ? "存活者各得 1 枚标记" : win === "none" ? "浪人首脑搅局" : "全派（包括阵亡者）各得 1 枚标记";
+  const art = end ? "mastermind" : win === "lotus" ? "lotus" : win === "crane" ? "crane" : "ronin";
   const ranking = useMemo(() => v.players.map((p, i) => ({ ...p, i })).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)), [v.players]);
+  const host = room.snapshot?.hostId === room.snapshot?.mySeat;
   return (
     <div className="nn-result">
-      {r && (
-        <div className="nn-banner">
-          <PaperScene k={win === "lotus" ? "lotus" : win === "crane" ? "crane" : "sky"} pal={PALETTE[win === "lotus" ? "lotus" : win === "crane" ? "crane" : "ronin"]} seed={v.round} moon={[50, 34]} />
-          <h2>{title}<small>{sub}</small></h2>
-        </div>
-      )}
+      <div className="nn-banner">
+        <PaperScene k="sky" pal={PALETTE[art]} seed={v.round} moon={[50, 34]} />
+        <Pic name={art} />
+        <h2>{title}<small>{sub}</small></h2>
+      </div>
       {r && (
         <div className="nn-panel nn-reveal-grid">
           {r.houses.map((h, i) => (
             <div key={i} className={(r.gainers.includes(i) ? "gain " : "") + (r.alive[i] ? "" : "dead")} style={{ animationDelay: i * 0.08 + "s" }}>
+              <span className="nn-gain">{r.gainers.includes(i) ? "+1 标记" : ""}</span>
               <HouseCard house={h.rank < 0 ? null : h} size="sm" />
-              <span>{i + 1}号 {v.players[i].name}{r.alive[i] ? "" : " ☠"}</span>
+              <span>{i + 1}号 {nm(i)}{r.alive[i] ? "" : " · 亡"}</span>
             </div>
           ))}
         </div>
@@ -575,24 +614,24 @@ function Result({ room, v }: { room: Room; v: NNView }) {
         <div className="nn-panel">
           <h2>最终得分</h2>
           <ol className="nn-podium">
-            {ranking.map((p) => (
+            {ranking.map((p, k) => (
               <li key={p.i} className={v.winners.includes(p.i) ? "win" : ""}>
-                <span style={{ width: 22 }}>{v.winners.includes(p.i) ? "🏆" : ""}</span>
-                <b>{p.i + 1}号 {p.name}</b>
+                <span className="rank">{v.winners.includes(p.i) ? "🏆" : k + 1}</span>
+                <b>{p.i + 1}号 {nm(p.i)}{p.i === v.me ? "（我）" : ""}</b>
                 <small style={{ color: "#a99db4" }}>{p.tokenCount} 枚</small>
-                <span>{p.score} 分</span>
+                <span className="pts">{p.score}</span>
               </li>
             ))}
           </ol>
           <div className="nn-btns">
-            <a className="nn-ghost" href="/" style={{ textAlign: "center", textDecoration: "none", lineHeight: "22px" }}>回大厅</a>
-            {room.snapshot?.hostId === room.snapshot?.mySeat ? <button className="nn-primary" disabled={room.pending} onClick={() => room.act({ type: "REMATCH" })}>再来一局</button> : <span className="nn-hint">等房主开下一局</span>}
+            <button className="nn-ghost" onClick={() => (location.href = "/")}>回大厅</button>
+            {host ? <button className="nn-primary" disabled={room.pending} onClick={() => room.act({ type: "REMATCH" })}>再来一局</button> : <button className="nn-secondary" disabled>等房主开下一局</button>}
           </div>
         </div>
       ) : (
         <div className="nn-btns">
           <button className="nn-primary" disabled={room.pending || v.acked[v.me]} onClick={() => room.act({ type: "ACK" })} data-testid="nn-ack">
-            {v.acked[v.me] ? `等其他人（${v.acked.filter(Boolean).length}/${v.acked.length}）` : "继续下一轮"}
+            {v.acked[v.me] ? `等其他人 ${v.acked.filter(Boolean).length}/${v.acked.length}` : "继续下一轮"}
           </button>
         </div>
       )}
