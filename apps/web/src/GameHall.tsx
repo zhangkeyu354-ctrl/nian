@@ -46,7 +46,7 @@ export function isNewGame(g: Pick<Game, "added">, all: Pick<Game, "added">[] = G
 }
 
 const img = (src: string, fit: "cover" | "contain" = "cover") => <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: fit }} />;
-const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src="/assets/hall/crime-scene-cover.webp" alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
+const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src={coverUrl("crime-scene-cover")} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
 
 /** 微信群二维码（apps/web/public/assets/brand/wechat-group.png）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
 export const GROUP_QR_EXPIRES = "2026-12-08";
@@ -116,6 +116,12 @@ const recentIds = (): string[] => {
 };
 const remember = (id: string) => store.set("hall:recent", JSON.stringify([id, ...recentIds().filter((x) => x !== id)].slice(0, 4)));
 
+declare const __HALL_COVER_V__: Record<string, string>;
+/** 封面地址带内容指纹：换了图地址就变，手机不会继续显示缓存的旧封面 */
+const coverUrl = (name: string) => {
+  const v = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__[name] : undefined;
+  return `/assets/hall/${name}.webp` + (v ? `?v=${v}` : "");
+};
 /** Codex 统一绘制的大厅封面：/assets/hall/<id>-card.webp（4:3）与 <id>-wide.webp（16:9）。没有时退回原来的图。 */
 function Cover({ g, kind }: { g: Game; kind: "card" | "wide" }) {
   if (g.id === "crime-scene") return <CrimeSceneCover kind={kind} />;
@@ -125,7 +131,7 @@ function Cover({ g, kind }: { g: Game; kind: "card" | "wide" }) {
   return (
     <img
       className="hall-cover-img"
-      src={`/assets/hall/${g.id}-${kind}.webp`}
+      src={coverUrl(`${g.id}-${kind}`)}
       alt=""
       decoding="async"
       loading={kind === "card" ? "lazy" : "eager"}
