@@ -526,6 +526,7 @@ function Final({ room, v, host }: { room: Room; v: DCView; host: boolean }) {
     <section className="dc-stage dc-final">
       <div className={"dc-banner " + (draw ? "draw" : won ? "win" : "lose")}>
         {won && <span className="dc-confetti" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} style={{ ["--i" as any]: i }} />)}</span>}
+        {!draw && <img className="dc-end-art" src={`/assets/decrypto/end-${won ? "win" : "lose"}.webp`} alt="" decoding="async" />}
         <small>{draw ? "平局" : `${TEAM_NAMES[v.winner!]}获胜`}</small>
         <b>{draw ? "势均力敌" : won ? "情报战胜利！" : "情报被破译了"}</b>
         <p>{v.endReason}</p>
