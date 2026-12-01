@@ -1,0 +1,282 @@
+/* 奥秘小队 Présages —— 配色取自原版：深靛蓝底、金色细线、奶油色文字框、四色花色边框 */
+body.ps-body { background: #17184a; }
+.ps-root {
+  --ps-bg: #1b1c55;
+  --ps-bg2: #101138;
+  --ps-gold: #f2c14e;
+  --ps-gold-d: #c99a2e;
+  --ps-cream: #f7f0dc;
+  --ps-ink: #23204a;
+  --ps-text: #ecebff;
+  --ps-mute: #a6a7d6;
+  min-height: 100dvh;
+  color: var(--ps-text);
+  background:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff8 50%, transparent 51%) 0 0 / 160px 160px,
+    radial-gradient(1px 1px at 70% 40%, #fff6 50%, transparent 51%) 0 0 / 210px 210px,
+    radial-gradient(1.4px 1.4px at 40% 80%, #f2c14e88 50%, transparent 51%) 0 0 / 260px 260px,
+    radial-gradient(ellipse at 50% -10%, #34358a, transparent 60%),
+    linear-gradient(var(--ps-bg), var(--ps-bg2));
+  font-family: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.ps-root) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:where(.ps-root) button:disabled { cursor: default; }
+.ps-root a { color: inherit; }
+
+/* ---------- 通用 ---------- */
+.ps-btn {
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #f2c14e66;
+  background: #2a2b72;
+  color: var(--ps-text);
+  font-weight: 800;
+  text-align: center;
+  transition: transform 0.1s, filter 0.2s;
+}
+.ps-btn:active:not(:disabled) { transform: translateY(1px); filter: brightness(1.1); }
+.ps-btn:disabled { opacity: 0.45; }
+.ps-btn.main { background: linear-gradient(#f7d06a, #e9ae2e); border-color: #b9861f; color: #2a1d05; box-shadow: 0 3px 0 #a0731a; }
+.ps-btn.sm { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+.ps-btn.wide { width: 100%; margin-top: 12px; }
+.ps-link { color: var(--ps-mute); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; text-align: center; padding: 6px; }
+.ps-sub { color: var(--ps-mute); text-align: center; margin: 0; font-weight: 600; }
+.ps-sub.small { font-size: 12.5px; font-weight: 500; }
+.ps-small { font-size: 12.5px; color: var(--ps-mute); }
+.ps-err { color: #fff; background: #c8324a; border-radius: 10px; padding: 6px 10px; margin: 4px 0 0; font-size: 13px; text-align: center; }
+.ps-err.float { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 60; max-width: 88vw; }
+.ps-icon { width: 36px; height: 36px; border-radius: 50%; background: #ffffff14; display: inline-grid; place-items: center; font-size: 17px; }
+
+/* ---------- Logo ---------- */
+.ps-logo { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.ps-logo-word { font-family: "Playfair Display", "Didot", "Bodoni 72", Georgia, serif; font-style: italic; font-weight: 800; font-size: 50px; color: var(--ps-gold); letter-spacing: 1px; text-shadow: 0 3px 0 #0006; }
+.ps-logo-cn { margin-top: 8px; font-size: 15px; font-weight: 800; letter-spacing: 6px; color: #f6e7b8; }
+.ps-logo.small { flex-direction: row; gap: 6px; align-items: baseline; }
+.ps-logo.small .ps-logo-word { font-size: 20px; }
+.ps-logo.small .ps-logo-cn { margin: 0; font-size: 11px; letter-spacing: 2px; }
+
+/* ---------- 卡牌 ---------- */
+.ps-card {
+  --w: 84px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--w);
+  height: calc(var(--w) * 12 / 7);
+  border-radius: calc(var(--w) * 0.08);
+  background: #1d1e57;
+  box-shadow: 0 2px 6px #0007, inset 0 0 0 1px #0005;
+  overflow: hidden;
+  color: #fff;
+  text-align: left;
+  font-size: calc(var(--w) * 0.11);
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+}
+.ps-card.xs { --w: 46px; }
+.ps-card.sm { --w: 70px; }
+.ps-card.md { --w: 84px; }
+.ps-card.lg { --w: 132px; }
+.ps-frame { position: absolute; inset: calc(var(--w) * 0.045); border: calc(var(--w) * 0.022) solid var(--suit); border-radius: calc(var(--w) * 0.06); }
+.ps-card.all .ps-frame { border-image: linear-gradient(135deg, #3fae6c, #f0a51f 35%, #e2364d 65%, #36a0e0) 1; border-radius: 0; }
+.ps-num {
+  position: absolute;
+  top: calc(var(--w) * 0.035);
+  width: calc(var(--w) * 0.27);
+  height: calc(var(--w) * 0.27);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #1d1e57;
+  border: calc(var(--w) * 0.022) solid var(--suit);
+  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  font-weight: 800;
+  font-size: calc(var(--w) * 0.15);
+  z-index: 2;
+}
+.ps-num.l { left: calc(var(--w) * 0.035); }
+.ps-num.r { right: calc(var(--w) * 0.035); }
+.ps-suit { position: absolute; left: 50%; top: calc(var(--w) * 0.05); transform: translateX(-50%); width: calc(var(--w) * 0.2); height: calc(var(--w) * 0.2); border-radius: 50%; background: var(--suit); display: grid; place-items: center; z-index: 2; }
+.ps-suit svg { width: 70%; height: 70%; }
+.ps-suit.all { background: #fff; display: grid; grid-template-columns: 1fr 1fr; padding: 12%; gap: 6%; }
+.ps-suit.all i { border-radius: 50%; }
+.ps-art { position: absolute; left: 8%; right: 8%; top: 10%; height: 52%; display: grid; place-items: center; }
+.ps-art img { width: 100%; height: 100%; object-fit: contain; }
+.ps-art-ph { width: 62%; aspect-ratio: 1; border-radius: 50%; border: 1px solid #f2c14e88; box-shadow: 0 0 0 calc(var(--w) * 0.05) #f2c14e14, inset 0 0 0 calc(var(--w) * 0.06) #f2c14e10; }
+.ps-name {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 61.8%;
+  height: 7%;
+  display: grid;
+  place-items: center;
+  background: var(--suit);
+  color: #fff;
+  text-align: center;
+  font-weight: 900;
+  letter-spacing: 1px;
+  font-size: calc(var(--w) * 0.13);
+  z-index: 2;
+}
+.ps-card.xs .ps-name { top: auto; bottom: 7%; font-size: 10px; letter-spacing: 0; }
+.ps-card.xs .ps-art { height: 60%; top: 16%; }
+.ps-card.xs .ps-num { font-size: 11px; }
+.ps-text {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 68.8%;
+  bottom: 4.2%;
+  background: var(--ps-cream);
+  color: var(--ps-ink);
+  border-radius: 0 0 calc(var(--w) * 0.05) calc(var(--w) * 0.05);
+  padding: 3% 4% 3% 13%;
+  font-size: max(9px, calc(var(--w) * 0.095));
+  line-height: 1.25;
+  font-weight: 600;
+  overflow: hidden;
+}
+.ps-card.sm .ps-text { font-size: 8.5px; }
+.ps-timing-ic { position: absolute; left: 3%; top: 8%; width: 11%; color: var(--suit); }
+.ps-card.sel { transform: translateY(-14px); box-shadow: 0 0 0 3px var(--ps-gold), 0 10px 20px #0009; }
+.ps-card.dim { opacity: 0.38; filter: saturate(0.5); }
+.ps-card.gone { opacity: 0.4; filter: grayscale(0.6); }
+.ps-drop { animation: ps-drop 0.32s cubic-bezier(.2,1.4,.4,1); }
+@keyframes ps-drop { from { transform: translateY(-24px) scale(1.15); opacity: 0; } }
+
+.ps-back { --w: 46px; width: var(--w); height: calc(var(--w) * 12 / 7); border-radius: 4px; background: #1d1e57; border: 1.5px solid var(--ps-gold-d); position: relative; display: grid; place-items: center; flex: none; }
+.ps-back.xs { --w: 18px; border-width: 1px; border-radius: 2px; }
+.ps-back-eye { width: 56%; aspect-ratio: 2 / 1; border: 1px solid var(--ps-gold); border-radius: 50%; }
+
+/* ---------- 大厅 ---------- */
+.ps-lobby { max-width: 440px; margin: 0 auto; padding: 18px 16px 40px; display: flex; flex-direction: column; gap: 12px; }
+.ps-hero { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 6px; }
+.ps-hero-fan { position: relative; height: 136px; width: 220px; }
+.ps-hero-card { position: absolute; left: 50%; top: 6px; transform-origin: 50% 120%; transform: translateX(-50%) rotate(calc((var(--i) - 1.5) * 12deg)); }
+.ps-field { display: flex; flex-direction: column; gap: 6px; font-weight: 700; color: var(--ps-mute); }
+.ps-field input, .ps-join input { padding: 12px 14px; border-radius: 12px; border: 1.5px solid #f2c14e55; background: #0f1036; color: #fff; font-size: 16px; }
+.ps-join { display: flex; gap: 8px; }
+.ps-join input { flex: 1; min-width: 0; letter-spacing: 4px; text-transform: uppercase; }
+.ps-code { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; color: var(--ps-mute); }
+.ps-code b { font-size: 26px; letter-spacing: 5px; color: var(--ps-gold); }
+.ps-count { display: flex; align-items: center; gap: 8px; justify-content: center; color: var(--ps-mute); font-weight: 700; }
+.ps-chip { padding: 6px 14px; border-radius: 999px; border: 1.5px solid #f2c14e55; }
+.ps-chip.on { background: var(--ps-gold); color: #2a1d05; border-color: var(--ps-gold); }
+.ps-seats { display: flex; flex-direction: column; gap: 8px; }
+.ps-seat { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: #ffffff0d; border: 1px solid #ffffff14; }
+.ps-seat.empty { opacity: 0.5; border-style: dashed; }
+.ps-seat.ready { border-color: #f2c14e77; }
+.ps-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #2f3090; border: 1.5px solid var(--ps-gold-d); font-weight: 900; flex: none; }
+.ps-seat-name { flex: 1; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-seat-state { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ps-mute); }
+.ps-lobby-actions { display: flex; gap: 8px; }
+.ps-lobby-actions .ps-btn { flex: 1; }
+
+/* ---------- 规则 ---------- */
+.ps-rules h3 { color: var(--ps-gold); margin: 14px 0 4px; font-size: 15px; }
+.ps-rules p, .ps-rules li { font-size: 14px; line-height: 1.6; margin: 4px 0; }
+.ps-rules ul { padding-left: 18px; }
+.ps-rules-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; justify-items: center; margin-top: 8px; }
+
+/* ---------- 弹层 ---------- */
+.ps-sheet-bg { position: fixed; inset: 0; background: #05061ccc; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+.ps-sheet { width: 100%; max-width: 520px; max-height: 88dvh; display: flex; flex-direction: column; background: linear-gradient(#24257a, #17184f); border-radius: 18px 18px 0 0; border: 1px solid #f2c14e44; border-bottom: 0; animation: ps-up 0.22s ease-out; }
+@keyframes ps-up { from { transform: translateY(40px); opacity: 0; } }
+.ps-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
+.ps-sheet-head b { color: var(--ps-gold); font-size: 17px; }
+.ps-x { width: 32px; height: 32px; border-radius: 50%; background: #ffffff14; }
+.ps-sheet-body { overflow: auto; padding: 6px 16px calc(18px + env(safe-area-inset-bottom)); }
+.ps-play-head { display: flex; justify-content: center; margin: 2px 0 8px; }
+.ps-play-head .ps-card { --w: 120px; }
+.ps-step { margin: 10px 0 6px; font-weight: 700; color: #f6e7b8; font-size: 14px; }
+.ps-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ps-whos { display: flex; flex-direction: column; gap: 6px; }
+.ps-who { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #ffffff0d; border: 1.5px solid #ffffff1a; font-weight: 800; text-align: left; }
+.ps-who.on { border-color: var(--ps-gold); background: #f2c14e22; }
+.ps-who i, .ps-team-dot, .ps-score-team i, .ps-final-row i, .ps-abs-one i { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-style: normal; font-size: 11px; color: #1b1c55; flex: none; font-weight: 900; }
+.ps-who small { color: var(--ps-mute); font-weight: 600; font-size: 12px; }
+.ps-pick-row { display: flex; gap: 6px; overflow-x: auto; padding: 16px 2px 4px; }
+
+/* ---------- 牌桌 ---------- */
+.ps-game { max-width: 560px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); }
+.ps-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 2px 4px; }
+.ps-score { display: flex; gap: 10px; }
+.ps-score-team { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ps-gold); letter-spacing: 1px; padding: 3px 8px 3px 4px; border-radius: 999px; background: #ffffff0d; }
+.ps-score-team.mine { outline: 1.5px solid #f2c14e88; }
+.ps-top-btns { display: flex; gap: 6px; }
+.ps-round { text-align: center; font-size: 12px; color: var(--ps-mute); display: flex; justify-content: center; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ps-law { background: #f2c14e; color: #2a1d05; font-weight: 900; border-radius: 999px; padding: 2px 8px; }
+.ps-table { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
+.ps-pl { position: relative; padding: 7px 8px; border-radius: 13px; background: #ffffff0b; border: 1.5px solid #ffffff14; min-width: 0; transition: border-color 0.2s, box-shadow 0.2s; }
+.ps-pl.mate { background: #f2c14e0d; }
+.ps-pl.me { border-color: #f2c14e55; }
+.ps-pl.turn { border-color: var(--ps-gold); box-shadow: 0 0 0 3px #f2c14e33; }
+.ps-pl-head { display: flex; align-items: center; gap: 5px; font-size: 13px; min-width: 0; }
+.ps-pl-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ps-pl-head small { font-size: 10.5px; color: var(--ps-mute); flex: none; }
+.ps-pl-head small.lead { color: var(--ps-gold); }
+.ps-pl-head small.off { color: #ff8a9c; }
+.ps-pl-body { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 5px; }
+.ps-pl-hand { display: flex; align-items: center; gap: 4px; font-weight: 800; font-size: 14px; }
+.ps-pl-slot { position: relative; width: 46px; height: 79px; border-radius: 5px; border: 1px dashed #ffffff26; display: grid; place-items: center; }
+.ps-pl-slot.win { box-shadow: 0 0 0 2px var(--ps-gold), 0 0 16px #f2c14e88; border-color: transparent; }
+.ps-empty { color: var(--ps-gold); font-weight: 900; animation: ps-blink 1s infinite; }
+@keyframes ps-blink { 50% { opacity: 0.3; } }
+.ps-owner { position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--ps-mute); white-space: nowrap; }
+.ps-flash { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: #f2c14e1f; border: 1px solid #f2c14e66; text-align: center; font-size: 13.5px; display: flex; flex-direction: column; gap: 2px; animation: ps-up 0.2s; }
+.ps-flash b { color: var(--ps-gold); }
+.ps-flash small { color: #f6e7b8; font-size: 12px; }
+.ps-peeks { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: #f6e7b8; text-align: center; }
+.ps-status { margin: 10px 0 4px; text-align: center; font-size: 14px; color: var(--ps-mute); min-height: 20px; }
+.ps-status.mine { color: var(--ps-gold); font-weight: 900; font-size: 15px; }
+.ps-hand { margin-top: auto; display: flex; gap: 6px; overflow-x: auto; padding: 18px 4px 8px; justify-content: safe center; scroll-snap-type: x proximity; }
+.ps-hand .ps-card { --w: min(84px, calc((100vw - 60px) / 5.4)); scroll-snap-align: center; }
+.ps-pickbar { padding: 0 4px 6px; }
+.ps-pickbar .ps-btn.wide { margin-top: 0; }
+.ps-emotes { position: fixed; right: 10px; bottom: calc(200px + env(safe-area-inset-bottom)); display: flex; flex-direction: column-reverse; gap: 6px; z-index: 30; }
+.ps-emote-pop { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); background: #000a; padding: 8px 14px; border-radius: 999px; font-size: 18px; z-index: 40; animation: ps-up 0.2s; pointer-events: none; }
+.ps-offline { position: fixed; top: 0; left: 0; right: 0; background: #c8324a; color: #fff; text-align: center; font-size: 13px; padding: 4px; z-index: 80; }
+
+/* ---------- 结算 ---------- */
+.ps-over { position: fixed; inset: 0; z-index: 45; background: #05061cd9; display: grid; place-items: center; padding: 16px; animation: ps-up 0.25s; }
+.ps-over-card { width: 100%; max-width: 400px; max-height: 92dvh; overflow: auto; padding: 22px 18px 18px; border-radius: 20px; text-align: center; background: linear-gradient(#26277e, #16174c); border: 1px solid #f2c14e66; box-shadow: 0 20px 60px #000a; }
+.ps-over-card h2 { margin: 6px 0; color: var(--ps-gold); font-size: 24px; }
+.ps-over-card p { margin: 6px 0; font-size: 14px; }
+.ps-over-mark { font-size: 46px; line-height: 1; text-shadow: 0 0 24px currentColor; }
+.ps-over-mark.big { font-size: 76px; animation: ps-glow 2.4s ease-in-out infinite; }
+@keyframes ps-glow { 50% { transform: scale(1.06); text-shadow: 0 0 40px currentColor; } }
+.ps-final { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; }
+.ps-final-row { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: #ffffff0d; text-align: left; font-size: 14px; }
+.ps-final-row span { flex: 1; }
+.ps-final-row.win { background: #f2c14e22; outline: 1.5px solid #f2c14e88; }
+.ps-abs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 12px 0; }
+.ps-abs-one { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; padding: 6px; border-radius: 10px; }
+.ps-abs-one.mate { background: #f2c14e22; }
+.ps-log { padding-left: 20px; margin: 0; font-size: 13.5px; line-height: 1.7; }
+
+/* ---------- 大厅封面（临时） ---------- */
+.ps-hall-cover { width: 100%; height: 100%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #3a3ca0, #15164a 70%); }
+.ps-hall-title { display: flex; flex-direction: column; align-items: center; color: #f2c14e; }
+.ps-hall-title b { font-size: 22px; letter-spacing: 4px; }
+.ps-hall-title small { font-family: Georgia, serif; font-style: italic; letter-spacing: 2px; }
+
+@media (max-height: 700px) {
+  .ps-hand { padding-top: 14px; }
+  .ps-pl-slot { width: 40px; height: 69px; }
+  .ps-pl-slot .ps-card.xs { --w: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-root * { animation: none !important; transition: none !important; }
+}
+.ps-fulltext { margin: 0 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--ps-cream); color: var(--ps-ink); font-size: 14px; line-height: 1.55; }
+.ps-fulltext b { color: #6a4b0a; }
+
+/* 有 Codex 底图时：底图铺满整张牌，网页只叠中文名称和效果文字 */
+.ps-card.has-art { background: #1d1e57; }
+.ps-card.has-art .ps-art { inset: 0; height: auto; }
+.ps-card.has-art .ps-art img { object-fit: cover; }
+.ps-card.has-art .ps-frame, .ps-card.has-art .ps-num, .ps-card.has-art .ps-suit, .ps-card.has-art .ps-timing-ic { display: none; }
+.ps-card.has-art .ps-name { background: none; text-shadow: 0 1px 0 #0004; }
+.ps-card.has-art .ps-text { background: none; }
+.ps-card.has-art.xs .ps-name { display: none; }
