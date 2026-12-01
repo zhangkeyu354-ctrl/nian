@@ -4,6 +4,7 @@
 
 > **⚠️ 上线规则（2026-11-20 起，所有 AI 必读）：推到 `main` = 自动上线。**
 > GitHub Actions（`.github/workflows/deploy-when-idle.yml`）每 10 分钟检查一次：`main` 比线上新、且没有人在玩（`/api/health` 的 `online` 为 0）时，自动让 Render 部署。
+> - **合并上线（2026-12-01 起）**：Render 每月免费构建只有 500 分钟。最早一次未上线的提交满 6 小时后才把这段时间的改动一起上线；只改 `docs/` 或 `.md` 不上线。真急的修复在提交说明里写 `[急]`，或手动运行该流程。
 > - 没做完、没测完、用户没确认的东西，**只能推到自己的分支**（如 `codex/xxx`），**不要推到 `main`**。
 > - 推 `main` 前必须跑完测试。推之后不需要、也不要去 Render 手动部署。
 > - 图片/音效（`apps/web/public/assets`）会自动发布到 GitHub Pages，由网站转发；Render 只负责网页程序和联机。

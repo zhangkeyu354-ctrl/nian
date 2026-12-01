@@ -4,6 +4,9 @@
 # 最新提交没通过 ci 时，不会上线它，而是上线它之前最近一个通过的版本。
 # 需要仓库 Secret：RENDER_DEPLOY_HOOK（Render 服务 Settings → Deploy Hook 的网址）。
 # 规矩：没准备好上线的东西不要推到 main，放在单独分支。
+# 合并上线（用户 2026-12-01 同意）：Render 每月免费构建时间只有 500 分钟，每次上线都要构建。
+# 所以不再每推一次就上线，而是等「还没上线的最早那次提交」满 BATCH_HOURS 小时，把这段时间的改动一起上线。
+# 只改了 docs/ 或 .md 文件的不触发上线。急着上线：提交说明里写 [急]，或在 Actions 页手动运行本流程。
 name: deploy-when-idle
 # GitHub 的定时任务在本仓库实际经常几小时才跑一次（2026-11-21 观察到约每 5 小时），
 # 所以 ci 一通过就立刻检查一次；有人在玩时，再靠定时任务稍后重试。
@@ -25,6 +28,8 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      BATCH_HOURS: "6"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +53,16 @@ jobs:
           if [ "$V" = "${GREEN:0:7}" ]; then echo "已是最新的通过版本"; exit 0; fi
           if git cat-file -e "$V^{commit}" 2>/dev/null && ! git merge-base --is-ancestor "$V" "$GREEN"; then echo "线上版本比通过版本还新（或不在同一条线上），不动"; exit 0; fi
           if [ -z "$ON" ] || [ "$ON" != "0" ]; then echo "有 ${ON:-?} 人在玩（30 分钟内有操作），等下次再部署"; exit 0; fi
+          if git cat-file -e "$V^{commit}" 2>/dev/null; then
+            CHANGED=$(git diff --name-only "$V" "$GREEN" | grep -v -E '^docs/|\.md$' || true)
+            if [ -z "$CHANGED" ]; then echo "只改了文档，不需要上线"; exit 0; fi
+            FIRST=$(git rev-list --reverse "$V..$GREEN" | head -1)
+            AGE=$(( ( $(date +%s) - $(git log -1 --format=%ct "$FIRST") ) / 3600 ))
+            URGENT=$(git log --format=%s "$V..$GREEN" | grep -c '\[急\]' || true)
+            if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ "$URGENT" = "0" ] && [ "$AGE" -lt "$BATCH_HOURS" ]; then
+              echo "合并上线：最早的未上线改动才 ${AGE} 小时，满 ${BATCH_HOURS} 小时后一起上线"; exit 0
+            fi
+          fi
           echo "没人在玩，部署 ${GREEN:0:7}"
           SEP="?"; case "$HOOK" in *\?*) SEP="&";; esac
           curl -s -m 30 -X POST "${HOOK}${SEP}ref=${GREEN}" -o /dev/null -w "deploy hook HTTP %{http_code}\n"
