@@ -1,4 +1,12 @@
 {
+ "dog-1": true,
+ "dog-2": true,
+ "dog-3": true,
+ "dog-4": true,
+ "dog-5": true,
+ "dog-6": true,
+ "dog-7": true,
+ "dog-8": true,
  "dog-9": true,
  "dog-10": true,
  "dog-11": true,
@@ -20,5 +28,6 @@
  "dog-27": true,
  "dog-28": true,
  "dog-29": true,
- "dog-30": true
+ "dog-30": true,
+ "dog-31": true
 }
