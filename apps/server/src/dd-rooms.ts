@@ -1,6 +1,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import type { Server, Socket } from "socket.io";
 import {
   createDD,
@@ -8,6 +9,7 @@ import {
   tickDD,
   viewForDD,
   CARDS,
+  cardKey,
   assertInvariants,
   type DDState,
   type Command,
@@ -27,13 +29,18 @@ export interface DDFile {
   seq: Record<string, number>;
   createdAt: number;
   updatedAt: number;
+  seen?: Record<string, string[]>;
+  usedCards?: number[];
 }
 interface Options { allowFixedSeed?: boolean }
 function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw Error(msg);
 }
-const GAME = new Set(["PICK", "FINISH", "ROLL", "GUESS", "JUDGE", "REPORT", "REPORT_VOTE", "NEXT"]);
+const GAME = new Set(["PICK", "FINISH", "ROLL", "GUESS", "JUDGE", "REPORT", "REPORT_VOTE", "NEXT", "SWAP"]);
 const BOT_NAMES = ["人机阿涂", "人机小鸦", "人机墨墨", "人机点点", "人机线线", "人机圈圈"];
+
+const KEY_TO_CARD = new Map(CARDS.map((c) => [cardKey(c.id), c.id]));
+const seenCards = (keys: string[]) => keys.flatMap((k) => (KEY_TO_CARD.has(k) ? [KEY_TO_CARD.get(k)!] : []));
 
 export class DDRoom {
   connections = new Map<string, number>();
@@ -82,11 +89,13 @@ export class DDRoom {
     if (seq <= previous) return { changed: false };
     ensure(seq === previous + 1, "操作序号不连续，请同步状态");
     // 对局中的操作由规则引擎按阶段校验，不要求版本号一致（画手和骰子的操作很密集）
-    if (!this.file.state || !GAME.has(c.type)) ensure(version === this.file.version, "状态已更新，请重新同步");
+    if (c.type !== "SEEN" && (!this.file.state || !GAME.has(c.type))) ensure(version === this.file.version, "状态已更新，请重新同步");
     const seat = this.file.players.findIndex((p) => p.id === me.id);
     if (["SET_SETTINGS", "START", "REMATCH", "ADD_BOT", "REMOVE_BOT", "KICK"].includes(c.type)) ensure(seat === 0, "只有房主可以操作");
     return this.transaction(() => {
-      if (c.type === "REMATCH") {
+      if (c.type === "SEEN") {
+        storeSeen(this.file, me.id, (c as { ids: unknown }).ids);
+      } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
         this.file.players.forEach((p) => (p.ready = !!p.bot));
@@ -123,22 +132,24 @@ export class DDRoom {
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定随机种子");
             {
               const prev = this.file.state as { history?: { card?: number }[]; deck?: number[]; round?: number } | null | undefined;
-              const fileAny = this.file as unknown as { usedCards?: number[] };
+              const fileAny = this.file;
               const used = new Set(fileAny.usedCards ?? []);
               if (prev?.deck) prev.deck.slice(0, (prev.round ?? 0) + 1).forEach((id) => used.add(id));
               prev?.history?.forEach((h) => h.card !== undefined && used.add(h.card));
               fileAny.usedCards = [...used].slice(-600);
-              this.file.state = createDD(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), family: this.file.family, avoid: fileAny.usedCards }, now);
+              this.file.state = createDD(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), family: this.file.family, avoid: [...fileAny.usedCards, ...seenCards(seenBy(this.file, this.file.players.map((p) => p.id)))] }, now);
             }
             break;
           case "KICK": {
             ensure(Number.isInteger(c.seat) && c.seat > 0 && this.file.players[c.seat], "不能移出这个座位");
             const gone = this.file.players.splice(c.seat, 1)[0];
             delete this.file.seq[gone.id];
+            forgetSeen(this.file, gone.id);
             this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "LEAVE":
+            forgetSeen(this.file, me.id);
             this.file.players.splice(seat, 1);
             this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;

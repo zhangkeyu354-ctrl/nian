@@ -237,3 +237,27 @@ describe("违规换卡与轮次 (T20–T22)", () => {
       }
   }, 120_000);
 });
+
+describe("玩过了换一张", () => {
+  it("画手换卡：回到选号、换新卡、每人限 2 次", () => {
+    let s = createDD(names(4), { seed: 11 });
+    const drawer = (s.guesser + 1) % 4;
+    for (let i = 0; i < 2; i++) {
+      const old = s.card;
+      s = reduceDD(s, { type: "PICK", actor: s.guesser, number: 1 }, 1000);
+      s = reduceDD(s, { type: "SWAP", actor: drawer }, 1500);
+      expect(s.phase).toBe("PICK");
+      expect(s.card).not.toBe(old);
+      expect(s.swapped).toBe(i + 1);
+      assertInvariants(s);
+    }
+    s = reduceDD(s, { type: "PICK", actor: s.guesser, number: 1 }, 2000);
+    expect(() => reduceDD(s, { type: "SWAP", actor: drawer }, 2500)).toThrow();
+    expect(() => reduceDD(s, { type: "SWAP", actor: s.guesser }, 2500)).toThrow();
+  });
+  it("avoid 里的卡排在最后", () => {
+    const avoid = Array.from({ length: 100 }, (_, i) => i);
+    const s = createDD(names(4), { seed: 5, avoid });
+    expect([...s.deck, ...s.spare.slice(0, 20)].every((id) => !avoid.includes(id))).toBe(true);
+  });
+});

@@ -1734,3 +1734,10 @@
   background: var(--card);
   box-shadow: var(--shadow-s);
 }
+
+.dd-swap {
+  display: block;
+  margin: 4px auto 0;
+  font-size: 13px;
+  opacity: 0.8;
+}

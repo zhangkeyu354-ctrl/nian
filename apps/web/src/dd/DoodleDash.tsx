@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import "./doodle-dash.css";
 import { useDDRoom } from "./dd-net.ts";
+import { useSeenSync } from "../seen.ts";
 import { Pad, Sketch, downloadDrawing, clearDrafts, type PadHandle } from "./pad.tsx";
 import { Logo, Cylinder, Die, StopMark, Chip, PenIcon, EraserIcon, UndoIcon, TrashIcon, EyeClosed, Art } from "./art.tsx";
 import { sfx, soundOn, setSound } from "./sfx.ts";
@@ -481,7 +482,7 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
     timer.current = setTimeout(flush, soon ? 120 : 700);
   };
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  const key = `dd:draft:${room.snapshot!.code}:${v.round}:${v.restarts}`;
+  const key = `dd:draft:${room.snapshot!.code}:${v.round}:${v.restarts}.${v.swapped}`;
   useEffect(() => clearDrafts(`dd:draft:${room.snapshot!.code}:${v.round - 1}:`), [v.round]);
   const remain = Math.max(0, DRAW_LIMIT_MS - (Date.now() + room.offset.current - v.drawStart));
   const [, tick] = useState(0);
@@ -531,6 +532,11 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
               {confirmClear ? <b>清空?</b> : <TrashIcon />}
             </button>
           </div>
+          {!locked && !v.finished.length && (v.swaps[v.me] ?? 0) > 0 && (
+            <button className="dd-link dd-swap" disabled={room.pending} onClick={() => void room.act({ type: "SWAP" })} data-testid="dd-swap">
+              玩过这个词了，换一张（还剩 {v.swaps[v.me]} 次）
+            </button>
+          )}
           {!locked && remain < 20_000 && <p className="dd-limit">{Math.ceil(remain / 1000)} 秒后自动停笔</p>}
           {!locked ? (
             <button
@@ -930,6 +936,11 @@ function useCues(v: DDView) {
   useEffect(() => {
     const p = prev.current;
     prev.current = v;
+    if (p && p.round === v.round && p.swapped !== v.swapped) {
+      const who = v.swapper === v.me ? "你" : v.names[v.swapper ?? 0];
+      setToast({ text: `${who}玩过这张词卡，换了一张新的，猜词者重新选号`, key: Date.now() });
+      return;
+    }
     if (!p || p.round !== v.round || p.restarts !== v.restarts) {
       if (p && p.restarts !== v.restarts) setToast({ text: "确认违规：换一张新词卡重来这一轮", key: Date.now(), kind: "warn" });
       return;
@@ -1046,9 +1057,9 @@ function Game({ room, v }: { room: Room; v: DDView }) {
   const stage = useMemo(() => {
     switch (v.phase) {
       case "PICK":
-        return <PickStage key={"p" + v.round + ":" + v.restarts} v={v} room={room} />;
+        return <PickStage key={"p" + v.round + ":" + v.restarts + "." + v.swapped} v={v} room={room} />;
       case "DRAW":
-        return v.me === v.guesser ? <WaitStage v={v} /> : <DrawStage key={"d" + v.round + ":" + v.restarts} v={v} room={room} />;
+        return v.me === v.guesser ? <WaitStage v={v} /> : <DrawStage key={"d" + v.round + ":" + v.restarts + "." + v.swapped} v={v} room={room} />;
       case "REVEAL":
         return <RevealStage v={v} room={room} big={big} setBig={setBig} />;
       case "RESULT":
@@ -1075,6 +1086,7 @@ function Game({ room, v }: { room: Room; v: DDView }) {
 export function DoodleDash() {
   const room = useDDRoom();
   const v = room.snapshot?.view;
+  useSeenSync("dd", { code: room.snapshot?.code, seated: room.snapshot?.mySeat != null, inGame: !!v && v.phase !== "FINISHED" }, [v?.cardKey], (ids) => room.act({ type: "SEEN", ids }));
   useEffect(() => {
     document.title = "秒懂 · 心领神绘 | 再来一局";
   }, []);

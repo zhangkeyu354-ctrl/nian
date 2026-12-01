@@ -99,6 +99,11 @@ export interface DDState {
   vote: Vote | null;
   violation: Violation | null;
   restarts: number;
+  /** 每人本局还能「玩过了换一张」的次数 */
+  swaps: number[];
+  /** 本局累计换卡次数和最近一次换卡的人 */
+  swapped: number;
+  swapper: number | null;
   scores: number[];
   scorers: number[];
   resultAt: number;
@@ -116,7 +121,8 @@ export type Command =
   | { type: "JUDGE"; actor: number; accept: boolean }
   | { type: "REPORT"; actor: number; artist: number }
   | { type: "REPORT_VOTE"; actor: number; accept: boolean }
-  | { type: "NEXT"; actor: number };
+  | { type: "NEXT"; actor: number }
+  | { type: "SWAP"; actor: number };
 
 function fail(msg: string): never {
   throw Error(msg);
@@ -144,6 +150,14 @@ export function word(s: DDState) {
 }
 const empty = (): Drawing => ({ strokes: [], rev: 0 });
 
+/** 每人每局可以换卡的次数 */
+export const SWAPS_PER_GAME = 2;
+/** 卡的稳定编号（用第一个词），给「玩过的题」记录用，词库增删不会错位 */
+export const cardKey = (id: number) => {
+  let h = 5381;
+  for (const c of CARDS[id].words.map((w) => w.forms[0]).join("|")) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0;
+  return "dd:" + h.toString(36); // 不透露词本身，猜词者看到也没用
+};
 export function createDD(names: string[], opts: { seed: number; family?: boolean; first?: number; avoid?: number[] }, now = 0): DDState {
   const n = names.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("人数须为 3–7");
@@ -166,6 +180,7 @@ export function createDD(names: string[], opts: { seed: number; family?: boolean
   s.firstGuesser = opts.first ?? Math.floor(rand(s) * n);
   s.round = 0;
   s.restarts = 0;
+  s.swaps = names.map(() => SWAPS_PER_GAME);
   beginRound(s, s.deck[0], now);
   return s;
 }
@@ -267,6 +282,12 @@ function rollDie(s: DDState, now: number) {
   s.lastRollAt = now;
   if (face === 0) stop(s, "die");
 }
+/** 玩过了换一张：换备用卡，猜词者重新选号，不算违规重来 */
+function swapCard(s: DDState, now: number) {
+  const card = s.spare.shift();
+  if (card === undefined) fail("备用卡用完了");
+  beginRound(s, card, now);
+}
 function restartWithSpare(s: DDState, now: number) {
   const card = s.spare.shift() ?? s.deck[s.round];
   s.restarts++;
@@ -351,6 +372,18 @@ export function reduceDD(prev: DDState, cmd: Command, now: number): DDState {
       if (a in s.violation.votes) return prev;
       s.violation.votes[a] = !!cmd.accept;
       settleViolation(s, now, false);
+      break;
+    }
+    case "SWAP": {
+      if (s.phase !== "DRAW" || s.stopped) fail("现在不能换卡");
+      if (!isDrawer) fail("猜词者看不到词，不能换");
+      if (s.finished.length) fail("已经有人画完了，不能再换");
+      s.swaps ??= s.names.map(() => SWAPS_PER_GAME);
+      if (s.swaps[a] <= 0) fail("你这局的换卡次数用完了");
+      s.swaps[a]--;
+      s.swapped = (s.swapped ?? 0) + 1;
+      s.swapper = a;
+      swapCard(s, now);
       break;
     }
     case "NEXT": {
@@ -461,6 +494,10 @@ export interface DDView {
   scorers: number[];
   ready: number[];
   restarts: number;
+  swaps: number[];
+  cardKey: string | null;
+  swapped: number;
+  swapper: number | null;
   /** 已结束的轮（只在 RESULT/FINISHED 给完整内容；进行中给空数组以省流量） */
   history: RoundRecord[];
   version: number;
@@ -503,6 +540,10 @@ export function viewForDD(s: DDState, seat: number, withHistory = false): DDView
     scorers: s.scorers,
     ready: s.ready,
     restarts: s.restarts,
+    swaps: s.swaps ?? s.names.map(() => SWAPS_PER_GAME),
+    cardKey: s.pick ? cardKey(s.card) : null,
+    swapped: s.swapped ?? 0,
+    swapper: s.swapper ?? null,
     history: withHistory || s.phase === "FINISHED" ? s.history : [],
     version: s.version,
   };

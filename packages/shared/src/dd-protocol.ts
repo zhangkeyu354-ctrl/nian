@@ -18,6 +18,8 @@ export type DDAction =
   | { type: "REPORT"; artist: number }
   | { type: "REPORT_VOTE"; accept: boolean }
   | { type: "NEXT" }
+  | { type: "SWAP" }
+  | { type: "SEEN"; ids: string[] }
   | { type: "SET_SETTINGS"; count?: number; family?: boolean }
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; seat: number }
