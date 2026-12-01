@@ -16,8 +16,8 @@ export const PALETTE: Record<string, Pal> = {
   monk: ["#d9fff1", "#33a98c", "#134b40", "#061b17"],
   martyr: ["#fff3c9", "#d9a830", "#6d4b10", "#221506"],
   mastermind: ["#e3e2ff", "#6262dc", "#27255f", "#0c0b23"],
-  lotus: ["#ffd9df", "#d8364f", "#6d0f22", "#22050c"],
-  crane: ["#d6ecff", "#2f72c4", "#122d63", "#060f2a"],
+  lotus: ["#d6ecff", "#2f72c4", "#122d63", "#060f2a"],
+  crane: ["#ffd9df", "#d8364f", "#6d0f22", "#22050c"],
   ronin: ["#eadcff", "#7a49c2", "#311a5c", "#110826"],
   back: ["#f6e7c9", "#3b3550", "#1c1828", "#0b0910"],
 };

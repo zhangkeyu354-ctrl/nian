@@ -79,10 +79,10 @@
 .nn-house-label { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 0 2px; }
 .nn-house-label b { font-family: "ZCOOL XiaoWei", serif; font-size: 18px; font-weight: 400; }
 .nn-house-label i { font-style: normal; font-weight: 800; color: #fff; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; }
-.nn-house.h-lotus .nn-house-label i { background: var(--nn-red); }
-.nn-house.h-crane .nn-house-label i { background: #2b5ea8; }
-.nn-house.h-lotus { box-shadow: 0 0 0 2px #a71d33, 0 6px 14px rgba(0,0,0,.45); }
-.nn-house.h-crane { box-shadow: 0 0 0 2px #2b5ea8, 0 6px 14px rgba(0,0,0,.45); }
+.nn-house.h-crane .nn-house-label i { background: var(--nn-red); }
+.nn-house.h-lotus .nn-house-label i { background: #2b5ea8; }
+.nn-house.h-crane { box-shadow: 0 0 0 2px #a71d33, 0 6px 14px rgba(0,0,0,.45); }
+.nn-house.h-lotus { box-shadow: 0 0 0 2px #2b5ea8, 0 6px 14px rgba(0,0,0,.45); }
 .nn-house.h-ronin { box-shadow: 0 0 0 2px #6a3fb0, 0 6px 14px rgba(0,0,0,.45); }
 .nn-house.sm .nn-house-label { padding: 2px 0 0; gap: 2px; }
 .nn-house.sm .nn-house-label b { font-size: 11px; }
@@ -172,8 +172,8 @@
 .nn-pno { font-size: 10.5px; color: var(--nn-dim); }
 .nn-ptags { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-height: 18px; }
 .nn-tag { font-size: 10.5px; padding: 1px 5px; border-radius: 5px; background: rgba(255,255,255,.07); color: #ddd2e4; white-space: nowrap; }
-.nn-tag.lotus { background: rgba(193,38,47,.32); color: #ffd9dc; }
-.nn-tag.crane { background: rgba(47,114,196,.35); color: #d8e9ff; }
+.nn-tag.crane { background: rgba(193,38,47,.32); color: #ffd9dc; }
+.nn-tag.lotus { background: rgba(47,114,196,.35); color: #d8e9ff; }
 .nn-tag.ronin { background: rgba(122,73,194,.4); color: #eadcff; }
 .nn-tag.seen { border: 1px dashed currentColor; background: transparent; }
 .nn-tag.tok { background: rgba(216,180,98,.16); color: var(--nn-gold); }
@@ -290,12 +290,12 @@
 .nn-psub em { font-style: normal; font-size: 10px; padding: 0 5px; line-height: 16px; border-radius: 4px; background: rgba(244,234,214,.1); color: #b9adc4; }
 .nn-psub em.me { background: var(--nn-gold); color: #1b1408; font-weight: 700; }
 .nn-house-txt { font-family: "ZCOOL XiaoWei", serif; font-size: 13px; line-height: 16px; padding: 0 5px; border-radius: 3px; }
-.nn-house-txt.lotus { color: #fff; background: #b3202f; }
-.nn-house-txt.crane { color: #fff; background: #23589e; }
+.nn-house-txt.crane { color: #fff; background: #b3202f; }
+.nn-house-txt.lotus { color: #fff; background: #23589e; }
 .nn-house-txt.ronin { color: #fff; background: #6a3fb0; }
 .nn-house-txt.seen { background: transparent; border: 1px dashed; font-size: 12px; }
-.nn-house-txt.seen.lotus { color: #ff9aa4; }
-.nn-house-txt.seen.crane { color: #9cc6ff; }
+.nn-house-txt.seen.crane { color: #ff9aa4; }
+.nn-house-txt.seen.lotus { color: #9cc6ff; }
 .nn-house-txt.seen.ronin { color: #cdb3ff; }
 .nn-ptok { align-self: flex-start; display: flex; align-items: center; gap: 2px; color: var(--nn-gold); font-size: 14px; }
 .nn-ptok small { font-size: 10px; margin-left: 3px; color: #f4ead6; }
@@ -305,8 +305,8 @@
   box-shadow: 0 0 0 2px #8c7a5a, 0 0 0 4px rgba(0,0,0,.35), 0 3px 8px rgba(0,0,0,.4);
 }
 .nn-seal b { font-family: "ZCOOL XiaoWei", serif; font-weight: 400; font-size: 20px; color: #f4ead6; }
-.nn-seal.s-lotus { box-shadow: 0 0 0 2px #c1262f, 0 0 0 4px rgba(0,0,0,.35), 0 0 12px rgba(193,38,47,.4); }
-.nn-seal.s-crane { box-shadow: 0 0 0 2px #2f72c4, 0 0 0 4px rgba(0,0,0,.35), 0 0 12px rgba(47,114,196,.4); }
+.nn-seal.s-crane { box-shadow: 0 0 0 2px #c1262f, 0 0 0 4px rgba(0,0,0,.35), 0 0 12px rgba(193,38,47,.4); }
+.nn-seal.s-lotus { box-shadow: 0 0 0 2px #2f72c4, 0 0 0 4px rgba(0,0,0,.35), 0 0 12px rgba(47,114,196,.4); }
 .nn-seal.s-ronin { box-shadow: 0 0 0 2px #7a49c2, 0 0 0 4px rgba(0,0,0,.35), 0 0 12px rgba(122,73,194,.4); }
 .nn-seal.dead b { opacity: .3; }
 .nn-seal i {

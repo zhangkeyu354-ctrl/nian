@@ -188,7 +188,7 @@ function Seal({ no, side, dead }: { no: number; side?: string; dead?: boolean })
 
 /** 立牌（剪影） */
 function Standee({ side }: { side?: string }) {
-  const c = side === "lotus" ? "#c1262f" : side === "crane" ? "#2f72c4" : side === "ronin" ? "#7a49c2" : "#d8b462";
+  const c = side === "lotus" ? "#2f72c4" : side === "crane" ? "#c1262f" : side === "ronin" ? "#7a49c2" : "#d8b462";
   return (
     <svg className="nn-standee" viewBox="0 0 26 32" aria-hidden="true">
       <ellipse cx="13" cy="30" rx="10" ry="2" fill="#000" opacity=".45" />
