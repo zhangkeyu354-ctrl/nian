@@ -38,7 +38,7 @@ const shot = new Set<string>();
 const snap = async (p: Page, name: string) => {
   if (shot.has(name)) return;
   shot.add(name);
-  await p.screenshot({ path: `${out}/${name}.png`, fullPage: true });
+  await p.screenshot({ path: `${out}/${name}.png`, fullPage: /finished|round-end|entry|room/.test(name) });
 };
 let done = false;
 try {

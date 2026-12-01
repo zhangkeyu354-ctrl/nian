@@ -130,6 +130,9 @@ export interface NNState {
   /** 回合结束：谁已经点了继续 */
   ack: boolean[];
   winners: number[];
+  /** 整局统计（结算画面用） */
+  stats?: { kills: number[]; survived: number[]; houseWins: number[]; plays: number[] };
+  history?: { round: number; winner: RoundResult["winner"]; gainers: number[]; dead: number[] }[];
 }
 
 export type Command =
@@ -180,6 +183,8 @@ export function createNN(names: string[], opts: { seed: number }): NNState {
     result: null,
     ack: names.map(() => false),
     winners: [],
+    stats: { kills: names.map(() => 0), survived: names.map(() => 0), houseWins: names.map(() => 0), plays: names.map(() => 0) },
+    history: [],
   };
   s.bag = shuffle(s, [...TOKENS]);
   startRound(s);
@@ -367,6 +372,7 @@ function see(s: NNState, viewer: number, target: number, why: string) {
 
 function kill(s: NNState, victim: number, by: number, how: string) {
   const v = s.players[victim];
+  if (s.stats) s.stats.kills[by]++;
   v.alive = false;
   log(s, `☠ ${nm(s, victim)} 被${how}击杀（${nm(s, by)}）。`, { seat: victim, kind: "kill" });
   // 死者尚未结算的牌全部失效（advance 中处理）
@@ -661,6 +667,14 @@ function houseReveal(s: NNState) {
   // 袋子不够时随机顺序，避免座位先后占优
   const order = shuffle(s, [...gainers]);
   for (const i of order) drawToken(s, i, "流派揭晓");
+  if (s.stats) {
+    s.players.forEach((p, i) => {
+      if (p.alive) s.stats!.survived[i]++;
+      if ((winner === "lotus" || winner === "crane") && p.house.side === winner) s.stats!.houseWins[i]++;
+      s.stats!.plays[i] += p.played.length;
+    });
+  }
+  s.history?.push({ round: s.round, winner, gainers: [...gainers], dead: s.players.map((p, i) => i).filter((i) => !s.players[i].alive) });
   s.result = { winner, mastermind: mm >= 0 ? mm : null, gainers, houses: s.players.map((p) => ({ ...p.house })), alive };
   log(
     s,
@@ -759,6 +773,8 @@ export interface NNView {
   result: RoundResult | null;
   acked: boolean[];
   winners: number[];
+  stats: NNState["stats"] | null;
+  history: NonNullable<NNState["history"]>;
 }
 
 export function viewForNN(s: NNState, me: number): NNView {
@@ -814,6 +830,8 @@ export function viewForNN(s: NNState, me: number): NNView {
     result: s.result ? { ...s.result, houses: s.result.houses.map((h, i) => (s.players[i].alive || s.players[i].revealed || end ? h : ({ side: "ronin", rank: -1 } as House))) } : null,
     acked: [...s.ack],
     winners: [...s.winners],
+    stats: s.phase === "FINISHED" && s.stats ? structuredClone(s.stats) : null,
+    history: structuredClone(s.history ?? []),
   };
 }
 
