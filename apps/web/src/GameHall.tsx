@@ -5,6 +5,8 @@ import { ObjectArt } from "./rr/Objects.tsx";
 import { FakeArtistCover, TelephoneCover } from "./drawing/Covers.tsx";
 import { PLAYER_NOTICES as UPDATE_NOTICES } from "./update-notices.ts";
 import { FeedbackSheet } from "./SiteFeedback.tsx";
+import { TucanoCover } from "./tc/cards.tsx";
+import { PresagesCover } from "./ps/cards.tsx";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
 
@@ -47,6 +49,8 @@ const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className=
 
 export const GAMES: Game[] = [
   { id: "nn", added: "2026-12-01", title: "忍者之夜", en: "Night of the Ninja", min: 4, max: 11, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "莲花与仙鹤两派忍者暗中对决。轮抽忍者牌，夜里依次偷看、调包、暗杀——找出敌方首领并干掉他，还要小心别误伤自己人。", art: img("/assets/hall/nn-card.webp"), bg: "#1a1230", fill: true, online: "/?game=nn", join: (c) => "/?game=nn&room=" + c.toUpperCase() },
+  { id: "ps", added: "2026-12-01", title: "奥秘小队", en: "Présages", min: 4, max: 6, tag: "团队 · 出牌", time: "30 分钟", blurb: "分成小队、全程不许说话，只靠出牌互相读懂。每张牌都有独特效果：弃掉别人、交换手牌、改变谁赢。小队里有人只剩一张牌就赢下一轮。", art: <PresagesCover />, bg: "#1b1c55", fill: true, online: "/?game=ps", join: (c) => "/?game=ps&room=" + c.toUpperCase() },
+  { id: "tc", added: "2026-12-01", title: "巨嘴鸟", en: "Tucano", min: 2, max: 4, tag: "卡牌 · 收集", time: "15 分钟", blurb: "三列水果牌，轮到你就整列拿走。每种水果计分不同，有的越多越香，有的一张就扣分。巨嘴鸟会帮你送牌、抢牌或把水果翻面藏起来。", art: <TucanoCover />, bg: "#4dae95", fill: true, online: "/?game=tc", join: (c) => "/?game=tc&room=" + c.toUpperCase() },
   { id: "ww", added: "2026-11-30", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: img("/assets/wits-wagers/cover.webp"), bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
   { id: "md", added: "2026-11-30", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: img("/assets/miao-dian/cover.webp"), bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
   { id: "jx", added: "2026-11-30", title: "JinxO", en: "JinxO", min: 4, max: 8, tag: "派对 · 文字联想", time: "30 分钟", blurb: "同一个话题，每人写三个答案填进 3×3 答题板。和别人想到一块就得分，正好只和一个人撞上就是 JinxO！", art: img("/assets/jinxo/cover.webp"), bg: "#e8407a", fill: true, online: "/?game=jx", join: (c) => "/?game=jx&room=" + c.toUpperCase() },

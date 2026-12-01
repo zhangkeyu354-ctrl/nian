@@ -54,7 +54,9 @@
     "audit:kb-ui": "tsx scripts/audit-kb-ui.ts",
     "verify:kb-motion": "tsx scripts/verify-kb-motion.ts",
     "perf:kb-tap": "tsx scripts/perf-kb-tap.ts",
-    "verify:kb-seats": "tsx scripts/verify-kb-seats.ts"
+    "verify:kb-seats": "tsx scripts/verify-kb-seats.ts",
+    "verify:tc-browsers": "tsx scripts/verify-tc-browsers.ts",
+    "verify:ps-browsers": "tsx scripts/verify-ps-browsers.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",
