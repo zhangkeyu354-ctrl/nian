@@ -121,7 +121,15 @@ export class DDRoom {
           case "START":
             ensure(this.file.players.length === this.file.count && this.file.players.every((p) => p.ready), "人数未满或有人尚未准备");
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定随机种子");
-            this.file.state = createDD(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), family: this.file.family }, now);
+            {
+              const prev = this.file.state as { history?: { card?: number }[]; deck?: number[]; round?: number } | null | undefined;
+              const fileAny = this.file as unknown as { usedCards?: number[] };
+              const used = new Set(fileAny.usedCards ?? []);
+              if (prev?.deck) prev.deck.slice(0, (prev.round ?? 0) + 1).forEach((id) => used.add(id));
+              prev?.history?.forEach((h) => h.card !== undefined && used.add(h.card));
+              fileAny.usedCards = [...used].slice(-600);
+              this.file.state = createDD(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), family: this.file.family, avoid: fileAny.usedCards }, now);
+            }
             break;
           case "KICK": {
             ensure(Number.isInteger(c.seat) && c.seat > 0 && this.file.players[c.seat], "不能移出这个座位");

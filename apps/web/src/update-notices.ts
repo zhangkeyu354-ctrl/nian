@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-02-dd-words",date:"2026-12-02",game:"秒懂",title:"秒懂词库扩充到近 3 倍",text:"收到反馈说题库太少、已经玩穿了。词卡从 74 张增加到 211 张（约 1470 个词），新增动物、地点、日常物品、运动、生活场景和一批成语难词。同一个房间连续开多局时，会优先抽之前没用过的卡。"},
+  {id:"2026-12-02-dd-words-dev",dev:true,date:"2026-12-02",game:"秒懂",title:"秒懂词库 74→211 卡 + 同房间避卡（Claude）",text:"回应 GitHub 反馈 #53。packages/doodle-dash/src/words.ts 新增 137 张卡，全库词形去重（脚本检查无重复写法），每卡 7 词、第 7 个为难词。createDD 新增 avoid 选项：洗牌后把 avoid 里的卡排到最后；dd-rooms.ts 开新局时把上一局用过的卡累计进 file.usedCards（最多 600）。尚未接入跨房间的 seen.ts。测试 20 项通过、typecheck 通过。"},
   {id:"2026-12-01-tw",date:"2026-12-01",game:"双胞胎",title:"新游戏：双胞胎 Twins",text:"3–8 人图片联想派对游戏，大厅点「双胞胎」开房间。一局 4 轮，每轮大家看到同样的 11 张图，90 秒内偷偷两两配成 5 对，剩下 1 张是烂苹果。同一对有几个人配得一样，每人就得几分；烂苹果撞上的分数翻倍。没有标准答案，揭晓时一起聊为什么这样配。"},
   {id:"2026-12-01-tw-dev",dev:true,date:"2026-12-01",game:"双胞胎",title:"双胞胎上线（Claude）",text:"新增 packages/twins（规则引擎 + 195 张图目录 data/images.zh.json + 测试）、apps/server/src/tw-rooms.ts、packages/shared/src/tw-protocol.ts、apps/web/src/tw/，代号 tw。规则按中文版：4 轮、90 秒、同对 k≥2 人每人 +k（全员一致也算）、烂苹果 b≥2 人每人 +2b。裁定：单人烂苹果 0 分；超时冻结草稿，未满 5 对无烂苹果；揭晓每组约 3.6 秒自动推进，房主可快进。界面：墨绿牌桌 + 厚卡纸照片卡主题，style.css 全局按钮样式排除 .tw-app。图片：images.zh.json 里某张加 \"art\": true 后读取 /assets/twins/<id>.webp，否则显示 emoji 占位。"},
   {id:"2026-12-01-cover-cache-dev",dev:true,date:"2026-12-01",game:"全站",title:"大厅封面换图后立即生效（Claude）",text:"问题：封面缓存 7 天且文件名不变，换图后（忍者之夜、奥秘小队）老访客仍看到旧封面。改法：vite.config.ts 构建时算 public/assets/hall/*.webp 的内容哈希（__HALL_COVER_V__），GameHall 用 coverUrl() 生成 …/xx-card.webp?v=哈希；服务器转发到 GitHub Pages 时保留 ?v=。以后换封面只需替换文件，不用改代码。"},

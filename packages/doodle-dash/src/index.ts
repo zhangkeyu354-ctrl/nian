@@ -144,7 +144,7 @@ export function word(s: DDState) {
 }
 const empty = (): Drawing => ({ strokes: [], rev: 0 });
 
-export function createDD(names: string[], opts: { seed: number; family?: boolean; first?: number }, now = 0): DDState {
+export function createDD(names: string[], opts: { seed: number; family?: boolean; first?: number; avoid?: number[] }, now = 0): DDState {
   const n = names.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("人数须为 3–7");
   const s = {
@@ -156,7 +156,10 @@ export function createDD(names: string[], opts: { seed: number; family?: boolean
     scores: names.map(() => 0),
     version: 0,
   } as unknown as DDState;
-  const ids = shuffle(s, CARDS.map((c) => c.id));
+  const shuffled = shuffle(s, CARDS.map((c) => c.id));
+  const avoid = new Set(opts.avoid ?? []);
+  // 同一房间前几局用过的卡排到最后，尽量不重复
+  const ids = [...shuffled.filter((id) => !avoid.has(id)), ...shuffled.filter((id) => avoid.has(id))];
   s.totalRounds = roundsFor(n);
   s.deck = ids.slice(0, s.totalRounds);
   s.spare = ids.slice(s.totalRounds);
