@@ -485,52 +485,50 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
   };
   const pickTask = task && (task.kind === "SECRET" || task.kind === "ABSOLUTE" || task.kind === "CHANCE");
 
-  /** 座位围成椭圆：自己在正下方，顺时针（屏幕上往左）依次是下一位 */
-  const pos = (i: number, rx: number, ry: number) => {
-    const k = (i - v.me + n) % n;
-    const a = Math.PI / 2 + (k * 2 * Math.PI) / n;
-    return { left: 50 + rx * Math.cos(a) + "%", top: 50 + ry * Math.sin(a) + "%" };
-  };
+  /** 对手条：除自己外按出牌顺序（从自己下一位开始） */
   const seatBox = (i: number) => {
     const t = TEAM[v.teamOf[i]];
     const turn = v.waiting.includes(i);
     const p = s.players[i];
-    const cnt = v.handCounts[i];
     return (
-      <div key={i} className={`ps-pl${i === v.me ? " me" : ""}${turn ? " turn" : ""}${v.teamOf[i] === myTeam ? " mate" : ""}`} style={pos(i, 41, 41)} data-testid={"ps-seat-" + i}>
-        <div className="ps-pl-fan" aria-label={`${cnt} 张手牌`}>
-          {Array.from({ length: Math.min(cnt, 6) }, (_, k) => (
-            <CardBack key={k} size="xs" className="ps-fan-back" style={{ ["--k" as string]: k - (Math.min(cnt, 6) - 1) / 2 } as React.CSSProperties} />
-          ))}
-          <span className="ps-pl-count">{cnt}</span>
-        </div>
-        <div className="ps-pl-tag">
-          <i className="ps-team-dot" style={{ background: t.color }}>
-            {t.mark}
-          </i>
-          <b>{i === v.me ? "你" : v.names[i]}</b>
-        </div>
-        <div className="ps-pl-sub">
-          {i !== v.me && v.teamOf[i] === myTeam ? <small className="mate">队友</small> : null}
+      <div key={i} className={`ps-pl${turn ? " turn" : ""}${v.teamOf[i] === myTeam ? " mate" : ""}`} data-testid={"ps-seat-" + i}>
+        <span className="ps-pl-av" style={{ ["--team" as string]: t.color }}>
+          {t.mark}
+          <span className="ps-pl-count">{v.handCounts[i]}</span>
+        </span>
+        <b className="ps-pl-name">{v.names[i]}</b>
+        <span className="ps-pl-sub">
+          {v.teamOf[i] === myTeam ? <small className="mate">队友</small> : null}
           {i === v.leader && v.phase === "PLAY" ? <small className="lead">先手</small> : null}
           {p && !p.connected && !p.bot ? <small className="off">离线</small> : null}
-        </div>
+        </span>
       </div>
     );
   };
+  /** 牌垫上的一格：按本回合出牌顺序（先手起顺时针） */
   const slotBox = (i: number) => {
     const slot = flash ? flash.slots[i] : v.slots[i];
     const turn = v.waiting.includes(i) && !flash;
     const winning = flash && flash.winner === i;
-    const gone = flash && slot && flash.discarded.includes(slot.card);
+    const gone = flash && slot && flash.discarded.includes(slot.card) && !winning;
+    const t = TEAM[v.teamOf[i]];
     return (
-      <div key={"s" + i} className={"ps-slot" + (winning ? " win" : "") + (turn ? " wait" : "")} style={pos(i, 21, 17)}>
-        {slot ? <Card n={slot.card} size="sm" className={flash ? (gone ? "gone" : "back") : "ps-drop"} /> : turn ? <span className="ps-empty">✦</span> : null}
-        {!flash && slot && slot.owner !== i && <small className="ps-owner">{v.names[slot.owner]}的牌</small>}
-        {winning && <span className="ps-win-badge">赢</span>}
+      <div key={"s" + i} className={"ps-slot" + (winning ? " win" : "") + (turn ? " wait" : "") + (gone ? " gone" : "")}>
+        <div className="ps-slot-card">
+          {slot ? <Card n={slot.card} size="tr" className={flash ? "" : "ps-drop"} /> : <span className="ps-empty">{turn ? "出牌中…" : ""}</span>}
+          {winning && <span className="ps-win-badge">赢</span>}
+          {gone && <span className="ps-gone-badge">弃</span>}
+        </div>
+        <span className="ps-slot-name">
+          <i style={{ background: t.color }}>{t.mark}</i>
+          {i === v.me ? "你" : v.names[i]}
+          {!flash && slot && slot.owner !== i ? <small>（{v.names[slot.owner]}的牌）</small> : null}
+        </span>
       </div>
     );
   };
+  const trickLead = flash ? flash.leader : v.leader;
+  const trickOrder = Array.from({ length: n }, (_, k) => (trickLead + k) % n);
 
   return (
     <div className="ps-game" data-testid="ps-table">
@@ -557,13 +555,14 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
       <div className="ps-round">
         第 {v.round} 轮 · 第 {v.turnNo} 回合 · 已弃 {v.spent.length} 张
       </div>
-      <div className={"ps-table n" + n}>
-        <div className="ps-table-ring" />
-        <div className="ps-table-center">
-          {v.law ? <span className="ps-law big">律法 · {v.law === "LOW" ? "低于" : "高于"} 15</span> : <span className="ps-center-mark">✦</span>}
-        </div>
-        {order.map(slotBox)}
-        {order.map(seatBox)}
+      <div className="ps-opps">{order.slice(1).map(seatBox)}</div>
+      <div className={"ps-mat n" + n} data-testid="ps-mat">
+        <span className="ps-mat-corner tl" />
+        <span className="ps-mat-corner tr" />
+        <span className="ps-mat-corner bl" />
+        <span className="ps-mat-corner br" />
+        {v.law && <span className="ps-law big">律法 · 之后须出{v.law === "LOW" ? "低于" : "高于"} 15</span>}
+        <div className="ps-trick">{trickOrder.map(slotBox)}</div>
       </div>
       {flash && (
         <div className="ps-flash" data-testid="ps-flash">

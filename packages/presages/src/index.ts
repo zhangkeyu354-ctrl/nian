@@ -122,6 +122,8 @@ export interface LogEntry {
   reason?: string;
 }
 export interface TurnResult {
+  /** 这一回合的先手（画面按出牌顺序排列用） */
+  leader: number;
   slots: (Slot | null)[];
   discarded: number[];
   winner: number;
@@ -426,7 +428,7 @@ function finishTurn(s: PSState) {
   const winSeat = s.slots.findIndex((x) => x?.card === res.winCard);
   const pride = s.slots.find((x) => x?.card === 22);
   const next = pride ? left(s, pride.owner) : winSeat;
-  s.settling = { slots: s.slots.map((x) => (x ? { ...x } : null)), discarded: res.discarded, winner: winSeat, winCard: res.winCard, next };
+  s.settling = { leader: s.leader, slots: s.slots.map((x) => (x ? { ...x } : null)), discarded: res.discarded, winner: winSeat, winCard: res.winCard, next };
   s.log.push({ type: "WIN_TURN", seat: winSeat, card: res.winCard });
   if (res.discarded.length) s.log.push({ type: "DISCARD", seat: winSeat, cards: res.discarded });
   if (pride) s.log.push({ type: "PRIDE", seat: pride.owner, target: next });

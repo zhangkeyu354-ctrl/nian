@@ -60,7 +60,7 @@ export function Card({
   testid,
 }: {
   n: number;
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "tr" | "md" | "lg";
   className?: string;
   style?: React.CSSProperties;
   onClick?: () => void;
