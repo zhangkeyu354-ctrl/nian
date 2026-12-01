@@ -20,6 +20,7 @@ const WitchTownMock = lazy(() => import("./wt/Mock.tsx").then(m => ({ default: m
 const Rummikub = lazy(() => import('./rk/Rummikub.tsx').then(m => ({ default: m.Rummikub })));
 const NightNinja = lazy(() => import("./nn/NightNinja.tsx").then(m => ({default:m.NightNinja})));
 const SkullKing = lazy(() => import("./sk/SkullKing.tsx").then(m => ({default:m.SkullKing})));
+const DoodleDash = lazy(() => import("./dd/DoodleDash.tsx").then(m => ({default:m.DoodleDash})));
 const Tucano = lazy(() => import("./tc/Tucano.tsx").then(m => ({default:m.Tucano})));
 const Presages = lazy(() => import("./ps/Presages.tsx").then(m => ({default:m.Presages})));
 const Dnup = lazy(() => import("./du/Dnup.tsx").then(m => ({default:m.Dnup})));
@@ -104,6 +105,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={<p>正在打开骷髅王…</p>}><SkullKing /></Suspense>
     ) : q.get("game") === "ps" ? (
       <Suspense fallback={<p>正在打开奥秘小队…</p>}><Presages /></Suspense>
+    ) : q.get("game") === "dd" ? (
+      <Suspense fallback={<p>正在打开秒懂…</p>}><DoodleDash /></Suspense>
     ) : q.get("game") === "tc" ? (
       <Suspense fallback={<p>正在打开巨嘴鸟…</p>}><Tucano /></Suspense>
     ) : q.get("game") === "du" ? (
