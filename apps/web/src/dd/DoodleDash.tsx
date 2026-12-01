@@ -3,7 +3,7 @@ import { KickButton } from "../KickButton.tsx";
 import "./doodle-dash.css";
 import { useDDRoom } from "./dd-net.ts";
 import { Pad, Sketch, downloadDrawing, clearDrafts, type PadHandle } from "./pad.tsx";
-import { Logo, Cylinder, Die, StopMark, Chip, PenIcon, EraserIcon, UndoIcon, TrashIcon, EyeClosed } from "./art.tsx";
+import { Logo, Cylinder, Die, StopMark, Chip, PenIcon, EraserIcon, UndoIcon, TrashIcon, EyeClosed, Art } from "./art.tsx";
 import { sfx, soundOn, setSound } from "./sfx.ts";
 import { DD_EMOTES } from "../../../../packages/shared/src/dd-protocol.ts";
 import { roundsFor, DRAW_LIMIT_MS, PEN_WIDTHS, ERASER_WIDTHS, type DDView, type Drawing, type RoundRecord } from "../../../../packages/doodle-dash/src/index.ts";
@@ -96,31 +96,18 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 function Hero() {
   return (
     <div className="dd-hero">
-      <div className="dd-hero-boards" aria-hidden>
-        <span className="b b1">
-          <svg viewBox="0 0 100 100">
-            <path d="M22 70 Q50 18 78 70 Z M50 70 V88" />
-            <path d="M28 84 Q50 92 72 84" />
-          </svg>
-        </span>
-        <span className="b b2">
-          <svg viewBox="0 0 100 100">
-            <circle cx="50" cy="44" r="22" />
-            <path d="M50 66 V90 M36 78 H64 M42 36 h0 M58 36 h0 M41 52 Q50 60 59 52" />
-          </svg>
-        </span>
-        <span className="b b3">
-          <svg viewBox="0 0 100 100">
-            <path d="M14 66 Q30 38 52 50 Q66 26 86 44 Q94 62 78 70 Z" />
-            <path d="M30 70 V84 M70 70 V84" />
-          </svg>
-        </span>
+      <Art name="hero" className="dd-hero-art" fallback={<HeroFallback />} />
+      <div className="dd-hero-title">
+        <Logo />
       </div>
-      <Logo />
-      <div className="dd-hero-props" aria-hidden>
-        <Cylinder size={46} />
-        <Die face={0} size={50} />
-      </div>
+    </div>
+  );
+}
+function HeroFallback() {
+  return (
+    <div className="dd-hero-fallback" aria-hidden>
+      <Cylinder size={56} />
+      <Die face={0} size={60} />
     </div>
   );
 }
@@ -245,10 +232,10 @@ function Lobby({ room }: { room: Room }) {
             <div className="dd-row">
               <span>模式</span>
               <div className="dd-chips">
-                <button className={`dd-pill wide${!s.family ? " on" : ""}`} disabled={room.pending} onClick={() => room.act({ type: "SET_SETTINGS", family: false })}>
+                <button className={`dd-pill dd-wide${!s.family ? " on" : ""}`} disabled={room.pending} onClick={() => room.act({ type: "SET_SETTINGS", family: false })}>
                   标准
                 </button>
-                <button className={`dd-pill wide${s.family ? " on" : ""}`} disabled={room.pending} onClick={() => room.act({ type: "SET_SETTINGS", family: true })} data-testid="dd-family">
+                <button className={`dd-pill dd-wide${s.family ? " on" : ""}`} disabled={room.pending} onClick={() => room.act({ type: "SET_SETTINGS", family: true })} data-testid="dd-family">
                   家庭（不出难词）
                 </button>
               </div>
@@ -300,32 +287,60 @@ function Players({ v, room }: { v: DDView; room: Room }) {
       {v.names.map((n, i) => {
         const done = v.finished.includes(i);
         const online = players[i]?.connected || players[i]?.bot;
+        const role =
+          i === v.guesser ? <span className="dd-role guess">猜</span> : v.token === i ? <Cylinder size={16} /> : v.die === i ? <Die face={null} size={15} /> : done ? <span className="dd-role done">✓</span> : null;
         return (
           <div key={i} className={"dd-pl" + (i === v.me ? " me" : "") + (i === v.guesser ? " guesser" : "") + (online ? "" : " off")}>
-            <span className="dd-pl-ava">
-              <Avatar seat={i} name={n} size={34} />
-              {i === v.guesser && <span className="dd-pl-tag">猜</span>}
-              {v.token === i && (
-                <span className="dd-pl-prop">
-                  <Cylinder size={20} />
-                </span>
-              )}
-              {v.die === i && (
-                <span className="dd-pl-prop">
-                  <Die face={null} size={18} />
-                </span>
-              )}
-              {done && v.token !== i && v.die !== i && <span className="dd-pl-done">✓</span>}
+            <Avatar seat={i} name={n} size={30} />
+            <span className="dd-pl-name">{i === v.me ? "我" : n.replace(/^人机/, "")}</span>
+            <span className="dd-pl-meta">
+              {role}
+              <b>{v.scores[i]}</b>
             </span>
-            <span className="dd-pl-name">{i === v.me ? "我" : n}</span>
-            <span className="dd-pl-score">{v.scores[i]}</span>
           </div>
         );
       })}
     </div>
   );
 }
-function TopBar({ v, room, onMenu }: { v: DDView; room: Room; onMenu: () => void }) {
+/** 顶部状态条：固定位置的一行，永远不盖住画板和输入框 */
+function banner(v: DDView): { text: string; kind?: string } {
+  const me = v.me,
+    g = v.names[v.guesser];
+  switch (v.phase) {
+    case "PICK":
+      return me === v.guesser ? { text: "你是猜词者 · 选一个号码" } : { text: g + " 正在选号，准备好笔" };
+    case "DRAW":
+      if (v.stopped) return { text: v.stopReason === "timeout" ? "时间到，所有人停笔" : "掷出停止！所有人停笔", kind: "stop" };
+      if (me === v.guesser) return { text: v.die !== null ? v.names[v.die] + " 正在掷骰…" : "画手们正在画，你先闭眼" };
+      if (v.die === me) return { text: "你拿到骰子 · 连续掷，掷出停止就叫停", kind: "die" };
+      if (v.token === me) return { text: "你第一个画完，拿到金色圆柱", kind: "token" };
+      if (v.finished.includes(me)) return { text: "画已交 · 等骰子停下" };
+      if (v.die !== null) return { text: v.names[v.die] + " 在掷骰，抓紧画！", kind: "die" };
+      if (v.token !== null) return { text: v.names[v.token] + " 已画完，下一个画完的拿骰子", kind: "token" };
+      return { text: "开画！画完点「画好了」，越快越先被看" };
+    case "REVEAL":
+      if (v.violation) return { text: "有人举报画里写了字，正在确认", kind: "warn" };
+      if (v.vote) return { text: "画手们正在判定答案" };
+      return { text: `翻开第 ${v.groupIndex + 1} 组 · 共 ${v.groups.length} 组` + (me === v.guesser ? "" : ` · ${g} 在猜`) };
+    case "RESULT":
+      return v.scorers.length ? { text: "猜中了！", kind: "ok" } : { text: "这轮没猜中" };
+    default:
+      return { text: "本局结束" };
+  }
+}
+function Banner({ v, cue }: { v: DDView; cue: { text: string; kind?: string; key: number } | null }) {
+  const b = cue ?? banner(v);
+  return (
+    <div className={"dd-banner" + (b.kind ? " dd-k-" + b.kind : "")} role="status" key={cue?.key ?? b.text}>
+      {b.kind === "stop" && <StopMark size={18} />}
+      {b.kind === "token" && <Cylinder size={18} />}
+      {b.kind === "die" && <Die face={null} size={17} />}
+      <span>{b.text}</span>
+    </div>
+  );
+}
+function TopBar({ v, room, onMenu, cue }: { v: DDView; room: Room; onMenu: () => void; cue: { text: string; kind?: string; key: number } | null }) {
   return (
     <header className="dd-top">
       <div className="dd-top-row">
@@ -340,6 +355,7 @@ function TopBar({ v, room, onMenu }: { v: DDView; room: Room; onMenu: () => void
         </button>
       </div>
       <Players v={v} room={room} />
+      <Banner v={v} cue={cue} />
     </header>
   );
 }
@@ -424,11 +440,11 @@ function Status({ v }: { v: DDView }) {
     <div className="dd-status" data-testid="dd-status">
       <div className={"dd-slot" + (v.token !== null ? " taken" : "") + (n < 4 ? " none" : "")}>
         <Cylinder size={30} dim={v.token === null} />
-        <span>{n < 4 ? "3 人局无圆柱" : v.token === null ? "圆柱：等第一个画完" : v.token === v.me ? "你拿到了圆柱" : v.names[v.token] + " 拿到圆柱"}</span>
+        <span>{v.token === null ? "待定" : v.token === v.me ? "我" : v.names[v.token]}</span>
       </div>
       <div className={"dd-slot" + (v.die !== null ? " taken" : "")}>
         <DieShow v={v} size={30} />
-        <span>{v.die === null ? (n < 4 ? "骰子：等第一个画完" : "骰子：等第二个画完") : v.die === v.me ? "你在掷骰" : v.names[v.die] + " 在掷骰"}</span>
+        <span>{v.die === null ? "待定" : v.die === v.me ? "我" : v.names[v.die]}</span>
       </div>
       <div className="dd-progress">
         {drawers.map((d) => (
@@ -488,24 +504,7 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
           }}
           onStroke={() => schedule(true)}
         />
-        {locked && (
-          <div className={"dd-lock" + (v.stopped ? " stop" : "")}>
-            {v.stopped ? (
-              <>
-                <StopMark size={36} /> 停笔！
-              </>
-            ) : v.token === v.me ? (
-              <>
-                <Cylinder size={30} /> 你第一个画完
-              </>
-            ) : v.die === v.me ? (
-              <>已交 · 快掷骰</>
-            ) : (
-              <>已交，等骰子停</>
-            )}
-          </div>
-        )}
-        {!locked && remain < 20_000 && <div className="dd-limit">{Math.ceil(remain / 1000)} 秒后自动停笔</div>}
+        {locked && <div className={"dd-board-veil" + (v.stopped ? " stop" : "")} />}
       </div>
       {holdsDie ? (
         <RollPad v={v} room={room} />
@@ -531,6 +530,7 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
               {confirmClear ? <b>清空?</b> : <TrashIcon />}
             </button>
           </div>
+          {!locked && remain < 20_000 && <p className="dd-limit">{Math.ceil(remain / 1000)} 秒后自动停笔</p>}
           {!locked ? (
             <button
               className="dd-done"
@@ -549,7 +549,7 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
           )}
         </>
       )}
-      {!locked && <Status v={v} />}
+      {!locked && !holdsDie && <Status v={v} />}
     </section>
   );
 }
@@ -925,6 +925,7 @@ function FinalStage({ v, room }: { v: DDView; room: Room }) {
 function useCues(v: DDView) {
   const prev = useRef<DDView | null>(null);
   const [toast, setToast] = useState<{ text: string; key: number; kind?: string } | null>(null);
+  void Emotes;
   useEffect(() => {
     const p = prev.current;
     prev.current = v;
@@ -1057,21 +1058,14 @@ function Game({ room, v }: { room: Room; v: DDView }) {
   }, [v, room, big]);
   return (
     <div className={"dd-game phase-" + v.phase.toLowerCase() + (drawing ? " is-drawing" : "")}>
-      <TopBar v={v} room={room} onMenu={() => setMenu(true)} />
+      <TopBar v={v} room={room} onMenu={() => setMenu(true)} cue={toast} />
       <main className="dd-main">{stage}</main>
-      {toast && (
-        <div key={toast.key} className={"dd-toast " + (toast.kind ?? "")} role="status">
-          {toast.kind === "stop" && <StopMark size={22} />}
-          {toast.text}
-        </div>
-      )}
       {!room.online && <div className="dd-offline">连接断开，正在重连…</div>}
       {room.error && (
         <div className="dd-errbar" onClick={() => room.setError("")}>
           {room.error}
         </div>
       )}
-      {(v.phase === "PICK" || v.phase === "RESULT" || v.phase === "FINISHED" || (v.phase === "DRAW" && v.me === v.guesser)) && <Emotes room={room} v={v} />}
       {menu && <Menu room={room} onClose={() => setMenu(false)} />}
     </div>
   );

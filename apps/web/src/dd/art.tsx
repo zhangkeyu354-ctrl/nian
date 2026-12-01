@@ -1,5 +1,5 @@
 /** 秒懂的美术组件：标题字、金色圆柱、停止骰、计分筹码。全部矢量，按原版实体配件的样子画。 */
-import React from "react";
+import React, { useState } from "react";
 import "./cover.css";
 
 /** 「秒懂」手写标题：粗黑圆润，带一点涂鸦感的下划线 */
@@ -20,6 +20,9 @@ export function Logo({ size = "lg" }: { size?: "lg" | "md" | "sm" }) {
 
 /** 金色圆柱（第一个画完的人拿） */
 export function Cylinder({ size = 40, dim }: { size?: number; dim?: boolean }) {
+  return <Art name="cylinder" className={"dd-art-cyl" + (dim ? " dim" : "")} style={{ width: size, height: size, objectFit: "contain", flex: "none" }} alt="金色圆柱" fallback={<CylinderSvg size={size} dim={dim} />} />;
+}
+function CylinderSvg({ size = 40, dim }: { size?: number; dim?: boolean }) {
   return (
     <svg className={"dd-cyl" + (dim ? " dim" : "")} width={size} height={size} viewBox="0 0 40 40" aria-label="金色圆柱">
       <defs>
@@ -58,6 +61,13 @@ export function StopMark({ size = 30 }: { size?: number }) {
 export function Die({ face, size = 64, rolling }: { face: number | null; size?: number; rolling?: boolean }) {
   return (
     <span className={"dd-die" + (rolling ? " rolling" : "") + (face === 0 ? " is-stop" : "")} style={{ width: size, height: size }}>
+      <Art name={face === 0 ? "die-stop" : "die-blank"} alt={face === 0 ? "骰子：停止" : "骰子：空白"} fallback={<DieSvg face={face} size={size} />} />
+    </span>
+  );
+}
+function DieSvg({ face, size }: { face: number | null; size: number }) {
+  return (
+    <>
       <svg viewBox="0 0 64 64" width={size} height={size} aria-label={face === 0 ? "骰子：停止" : "骰子：空白"}>
         <defs>
           <linearGradient id="dddie" x1="0" y1="0" x2="1" y2="1">
@@ -74,7 +84,7 @@ export function Die({ face, size = 64, rolling }: { face: number | null; size?: 
           <StopMark size={size * 0.56} />
         </span>
       )}
-    </span>
+    </>
   );
 }
 
@@ -132,7 +142,7 @@ export function EyeClosed() {
 /** 大厅卡带封面：明黄底、三块画板、手写标题、金色圆柱和停止骰 */
 export function DoodleDashCover({ kind = "card" }: { kind?: "card" | "wide" }) {
   return (
-    <div className={"dd-cover " + kind} aria-hidden>
+    <div className={"dd-cover dd-cv-" + kind} aria-hidden>
       <span className="dd-cover-b b1">
         <svg viewBox="0 0 100 100"><path d="M22 70 Q50 18 78 70 Z M50 70 V88" /><path d="M28 84 Q50 92 72 84" /></svg>
       </span>
@@ -145,5 +155,26 @@ export function DoodleDashCover({ kind = "card" }: { kind?: "card" | "wide" }) {
       <span className="dd-cover-logo"><Logo size={kind === "wide" ? "md" : "sm"} /></span>
       <span className="dd-cover-props"><Cylinder size={34} /><Die face={0} size={36} /></span>
     </div>
+  );
+}
+
+/** 美术图片（ChatGPT 画的透明底 PNG 转 WebP，放在 /assets/doodle-dash/）。
+ *  每张图只探测一次：文件不存在就全局记下，之后直接显示矢量版，不会反复请求。 */
+const missing = new Set<string>();
+export function Art({ name, className, fallback, alt = "", style }: { name: string; className?: string; fallback: React.ReactNode; alt?: string; style?: React.CSSProperties }) {
+  const [bad, setBad] = useState(missing.has(name));
+  if (bad) return <>{fallback}</>;
+  return (
+    <img
+      className={className}
+      style={style}
+      src={`/assets/doodle-dash/${name}.webp`}
+      alt={alt}
+      draggable={false}
+      onError={() => {
+        missing.add(name);
+        setBad(true);
+      }}
+    />
   );
 }

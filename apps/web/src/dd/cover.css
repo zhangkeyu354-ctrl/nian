@@ -17,6 +17,6 @@
 .dd-cover-props { position:absolute; right:5%; bottom:5%; display:flex; align-items:flex-end; gap:2px; }
 .dd-cover .dd-die { position:relative; display:inline-block; transform:rotate(14deg); }
 .dd-cover .dd-die svg { display:block; } .dd-cover .dd-die-mark { position:absolute; left:50%; top:46%; transform:translate(-53%,-50%); display:flex; }
-.dd-cover.wide .dd-cover-b { width:22%; top:10%; } .dd-cover.wide .b1 { left:6%; } .dd-cover.wide .b2 { left:39%; top:4%; } .dd-cover.wide .b3 { right:6%; }
-.dd-cover.wide .dd-cover-logo { bottom:10%; }
-.dd-cover.card .dd-logo-sub { display:none; }
+.dd-cover.dd-cv-wide .dd-cover-b { width:22%; top:10%; } .dd-cover.dd-cv-wide .b1 { left:6%; } .dd-cover.dd-cv-wide .b2 { left:39%; top:4%; } .dd-cover.dd-cv-wide .b3 { right:6%; }
+.dd-cover.dd-cv-wide .dd-cover-logo { bottom:10%; }
+.dd-cover.dd-cv-card .dd-logo-sub { display:none; }
