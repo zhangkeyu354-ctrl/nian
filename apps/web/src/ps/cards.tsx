@@ -104,9 +104,9 @@ export function Card({
   );
 }
 
-export function CardBack({ size = "sm", className = "" }: { size?: "xs" | "sm" | "md"; className?: string }) {
+export function CardBack({ size = "sm", className = "", style }: { size?: "xs" | "sm" | "md"; className?: string; style?: React.CSSProperties }) {
   return (
-    <div className={`ps-back ${size} ${className}`}>
+    <div className={`ps-back ${size} ${className}`} style={style}>
       <span className="ps-back-eye" />
     </div>
   );
