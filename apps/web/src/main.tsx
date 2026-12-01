@@ -18,6 +18,7 @@ const DrawingParty = lazy(() => import("./drawing/DrawingParty.tsx").then(m => (
 const WitchTown = lazy(() => import("./wt/WitchTown.tsx").then(m => ({ default: m.WitchTown })));
 const WitchTownMock = lazy(() => import("./wt/Mock.tsx").then(m => ({ default: m.WitchTownMock })));
 const Rummikub = lazy(() => import('./rk/Rummikub.tsx').then(m => ({ default: m.Rummikub })));
+const NightNinja = lazy(() => import("./nn/NightNinja.tsx").then(m => ({default:m.NightNinja})));
 const SkullKing = lazy(() => import("./sk/SkullKing.tsx").then(m => ({default:m.SkullKing})));
 const Dnup = lazy(() => import("./du/Dnup.tsx").then(m => ({default:m.Dnup})));
 const SodaSmugglers = lazy(() => import("./ss/SodaSmugglers.tsx").then(m => ({default:m.SodaSmugglers})));
@@ -94,6 +95,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={<p>正在打开 JinxO…</p>}><JinxO /></Suspense>
     ) : q.get("game") === "nd" ? (
       <Suspense fallback={<p>正在打开脑洞量表…</p>}><NaodongScale /></Suspense>
+    ) : q.get("game") === "nn" ? (
+      <Suspense fallback={<p>正在打开忍者之夜…</p>}><NightNinja /></Suspense>
     ) : q.get("game") === "sk" ? (
       <Suspense fallback={<p>正在打开骷髅王…</p>}><SkullKing /></Suspense>
     ) : q.get("game") === "du" ? (

@@ -13,6 +13,7 @@ import { attachMagicalAthlete } from "./ma-rooms.ts";
 import { attachSodaSmugglers } from "./ss-rooms.ts";
 import { attachDnup } from "./du-rooms.ts";
 import { attachSkullKing } from "./sk-rooms.ts";
+import { attachNightNinja } from "./nn-rooms.ts";
 import { attachRummikub } from "./rk-rooms.ts";
 import { attachDyingMessage } from "./dm-rooms.ts";
 import { attachCodenames } from "./cn-rooms.ts";
@@ -110,6 +111,7 @@ const http = createServer((req, res) => {
         ssRooms: ssStore.rooms.size,
         duRooms: duStore.rooms.size,
         skRooms: skStore.rooms.size,
+        nnRooms: nnStore.rooms.size,
         rrRooms: rrStore.rooms.size,
         xbRooms: xbStore.rooms.size,
         dpRooms: dpStore.rooms.size,
@@ -142,7 +144,7 @@ const http = createServer((req, res) => {
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has && (m.has(code) || m.has(up));
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
-      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["sk", skStore],
+      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["sk", skStore], ["nn", nnStore],
       ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["md", mdStore], ["ww", wwStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
@@ -386,6 +388,11 @@ const skStore = attachSkullKing(
   resolve(process.env.SK_DATA_DIR ?? join(DATA, "../sk-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.SK_ALLOW_FIXED_SEED === "1" },
 );
+const nnStore = attachNightNinja(
+  io,
+  resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.NN_ALLOW_FIXED_SEED === "1" },
+);
 const maStore = attachMagicalAthlete(
   io,
   resolve(process.env.MA_DATA_DIR ?? join(DATA, "../ma-rooms")),
@@ -612,7 +619,7 @@ const STARTED_AT = Date.now();
 const GAME_PREFIX: Record<string, string> = {
   ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖",
   ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", ta: "我们之中的威胁",
-  xb: "瞎掰王", wt: "女巫镇",
+  xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜",
 };
 function livePlaying() {
   const out: Array<{ game: string; players: number; idleMinutes: number }> = [];

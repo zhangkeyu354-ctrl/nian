@@ -1,0 +1,260 @@
+/* 忍者之夜：夜色剪纸 + 米白和纸卡框 + 朱红印章 */
+.nn-app, .nn-card, .nn-house {
+  --nn-paper: #f4ead6;
+  --nn-paper2: #e7d8bb;
+  --nn-ink: #17121b;
+  --nn-red: #c1262f;
+}
+.nn-app {
+  --nn-paper: #f4ead6;
+  --nn-paper2: #e7d8bb;
+  --nn-ink: #17121b;
+  --nn-red: #c1262f;
+  --nn-gold: #d8b462;
+  --nn-night: #100c18;
+  --nn-night2: #1c1630;
+  --nn-line: rgba(244, 234, 214, 0.14);
+  --nn-text: #f1e8d8;
+  --nn-dim: #a99db4;
+  min-height: 100dvh;
+  color: var(--nn-text);
+  background:
+    radial-gradient(120% 60% at 70% -10%, #3a2c5e 0%, transparent 60%),
+    radial-gradient(90% 50% at 0% 110%, #3b1220 0%, transparent 60%),
+    linear-gradient(180deg, #17122a 0%, var(--nn-night) 100%);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  padding: 10px 12px calc(110px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  max-width: 760px;
+  margin: 0 auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.nn-app * { box-sizing: border-box; }
+.nn-app button { font: inherit; color: inherit; cursor: pointer; }
+.nn-title-font { font-family: "ZCOOL XiaoWei", "Songti SC", serif; }
+
+/* ---------- 卡牌 ---------- */
+.nn-card, .nn-house {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 9px;
+  padding: 5px;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255,255,255,.55), transparent 40%),
+    linear-gradient(160deg, var(--nn-paper) 0%, var(--nn-paper2) 100%);
+  color: var(--nn-ink);
+  box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 6px 14px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.5);
+  border: none;
+  text-align: left;
+  flex: none;
+  transition: transform .18s ease, box-shadow .18s ease, opacity .2s;
+}
+.nn-card.md, .nn-house.md { width: 118px; }
+.nn-card.sm, .nn-house.sm { width: 58px; padding: 3px; border-radius: 6px; }
+.nn-card.lg, .nn-house.lg { width: 168px; }
+.nn-card header { display: flex; align-items: center; gap: 4px; padding: 1px 2px 4px; min-height: 22px; }
+.nn-card-kind { font-size: 9px; letter-spacing: .08em; color: #7a6a58; writing-mode: horizontal-tb; }
+.nn-card-name { font-family: "ZCOOL XiaoWei", serif; font-size: 16px; font-weight: 400; flex: 1; line-height: 1; }
+.nn-card.lg .nn-card-name { font-size: 20px; }
+.nn-card-n {
+  font-style: normal; font-weight: 800; font-size: 12px; color: #fff3e0;
+  width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #e2474e, var(--nn-red) 60%, #7c1219);
+  box-shadow: 0 1px 2px rgba(0,0,0,.4);
+}
+.nn-card.sm header { min-height: 0; padding: 0 1px 2px; }
+.nn-card.sm .nn-card-kind { display: none; }
+.nn-card.sm .nn-card-name { font-size: 10.5px; }
+.nn-card.sm .nn-card-n { width: 14px; height: 14px; font-size: 9px; }
+.nn-art { position: relative; aspect-ratio: 1; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.35) inset; }
+.nn-scene { display: block; width: 100%; height: 100%; }
+.nn-card-text { margin: 5px 2px 1px; font-size: 10.5px; line-height: 1.38; color: #3a2e25; min-height: 4.1em; }
+.nn-card.lg .nn-card-text { font-size: 12px; }
+.nn-card.selected { transform: translateY(-8px); box-shadow: 0 0 0 2.5px var(--nn-red), 0 0 22px rgba(193,38,47,.55), 0 10px 18px rgba(0,0,0,.5); }
+.nn-card.dim { opacity: .45; filter: grayscale(.5); }
+.nn-card.back, .nn-house.back { background: linear-gradient(160deg, #2b2438, #15101e); }
+.nn-back-title { position: absolute; inset: 0; display: grid; place-items: center; font-family: "ZCOOL XiaoWei", serif; color: #f4ead6; font-size: 26px; text-shadow: 0 2px 6px #000; pointer-events: none; }
+.nn-card.sm .nn-back-title, .nn-house.sm .nn-back-title { font-size: 14px; }
+.nn-house-label { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 0 2px; }
+.nn-house-label b { font-family: "ZCOOL XiaoWei", serif; font-size: 18px; font-weight: 400; }
+.nn-house-label i { font-style: normal; font-weight: 800; color: #fff; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; }
+.nn-house.h-lotus .nn-house-label i { background: var(--nn-red); }
+.nn-house.h-crane .nn-house-label i { background: #2b5ea8; }
+.nn-house.h-lotus { box-shadow: 0 0 0 2px #a71d33, 0 6px 14px rgba(0,0,0,.45); }
+.nn-house.h-crane { box-shadow: 0 0 0 2px #2b5ea8, 0 6px 14px rgba(0,0,0,.45); }
+.nn-house.h-ronin { box-shadow: 0 0 0 2px #6a3fb0, 0 6px 14px rgba(0,0,0,.45); }
+.nn-house.sm .nn-house-label { padding: 2px 0 0; gap: 2px; }
+.nn-house.sm .nn-house-label b { font-size: 11px; }
+.nn-house.sm .nn-house-label i { width: 15px; height: 15px; font-size: 9px; }
+.nn-house.stale::after { content: "可能被换过"; position: absolute; top: 8px; left: 50%; transform: translateX(-50%) rotate(-6deg); background: rgba(20,14,24,.85); color: var(--nn-gold); font-size: 10px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.nn-shuriken { display: inline-block; vertical-align: middle; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
+
+/* ---------- 入口与大厅 ---------- */
+.nn-back { color: var(--nn-dim); text-decoration: none; font-size: 14px; display: inline-block; padding: 4px 0; }
+.nn-hero { position: relative; margin: 6px -12px 14px; height: 210px; overflow: hidden; }
+.nn-hero .nn-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nn-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, var(--nn-night) 100%); }
+.nn-logo { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; z-index: 1; }
+.nn-logo h1 { margin: 0; font-family: "ZCOOL XiaoWei", serif; font-weight: 400; font-size: 46px; letter-spacing: .12em; color: #fbf1df; text-shadow: 0 3px 0 #000, 0 0 24px rgba(193,38,47,.6); }
+.nn-logo p { margin: 2px 0 0; font-size: 12px; letter-spacing: .32em; color: var(--nn-gold); }
+.nn-logo.small h1 { font-size: 26px; }
+.nn-panel { background: linear-gradient(180deg, rgba(36,28,52,.92), rgba(22,17,32,.92)); border: 1px solid var(--nn-line); border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 10px 24px rgba(0,0,0,.3); }
+.nn-panel h2 { margin: 0 0 10px; font-family: "ZCOOL XiaoWei", serif; font-weight: 400; font-size: 20px; color: var(--nn-paper); }
+.nn-form label { display: block; font-size: 13px; color: var(--nn-dim); margin-bottom: 10px; }
+.nn-form input, .nn-join input { width: 100%; margin-top: 4px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--nn-line); background: #0e0a15; color: var(--nn-text); font-size: 16px; }
+.nn-join { display: flex; gap: 8px; margin-top: 10px; }
+.nn-join input { margin: 0; text-transform: uppercase; letter-spacing: .2em; }
+.nn-primary, .nn-secondary, .nn-ghost {
+  border: none; border-radius: 11px; padding: 12px 16px; font-size: 16px; font-weight: 700; min-height: 46px;
+}
+.nn-primary { background: linear-gradient(180deg, #d63a40, #9e1b23); color: #fff6ea; box-shadow: 0 3px 0 #5f0d13, 0 8px 18px rgba(193,38,47,.3); width: 100%; }
+.nn-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #5f0d13; }
+.nn-primary:disabled, .nn-secondary:disabled { opacity: .45; }
+.nn-secondary { background: linear-gradient(180deg, #f4ead6, #d9c7a4); color: var(--nn-ink); box-shadow: 0 3px 0 #8a7650; width: 100%; }
+.nn-ghost { background: transparent; border: 1px solid var(--nn-line); color: var(--nn-dim); font-weight: 500; }
+.nn-error { color: #ff9a9a; font-size: 14px; text-align: center; margin: 8px 0; }
+.nn-code { display: flex; flex-direction: column; align-items: flex-end; background: none; border: 1px dashed rgba(216,180,98,.5); border-radius: 10px; padding: 6px 10px; }
+.nn-code span { font-size: 11px; color: var(--nn-dim); }
+.nn-code b { font-size: 24px; letter-spacing: .18em; color: var(--nn-gold); }
+.nn-code small { font-size: 10px; color: var(--nn-dim); }
+.nn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 12px; }
+.nn-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nn-stepper { display: flex; align-items: center; gap: 8px; }
+.nn-stepper button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--nn-line); background: #0e0a15; font-size: 18px; }
+.nn-seats { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.nn-seats li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.nn-seats li.empty { opacity: .45; }
+.nn-seats li.ready { background: rgba(193,38,47,.14); }
+.nn-seat-no { width: 24px; height: 24px; border-radius: 50%; background: var(--nn-paper); color: var(--nn-ink); font-weight: 800; font-size: 12px; display: grid; place-items: center; }
+.nn-seat-name { flex: 1; }
+.nn-seat-name em { font-style: normal; font-size: 11px; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(216,180,98,.2); color: var(--nn-gold); }
+.nn-seat-state { font-size: 12px; color: var(--nn-dim); }
+.nn-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(16,12,24,0), rgba(16,12,24,.96) 30%); max-width: 760px; margin: 0 auto; }
+.nn-dock > * { flex: 1; }
+.nn-dock .nn-ghost { flex: 0 0 auto; }
+.nn-rules summary { font-family: "ZCOOL XiaoWei", serif; font-size: 18px; color: var(--nn-paper); cursor: pointer; }
+.nn-rules ol { padding-left: 20px; margin: 10px 0 0; font-size: 14px; line-height: 1.7; color: #d9cfe0; }
+.nn-rules b { color: var(--nn-gold); font-weight: 600; }
+.nn-rules .nn-cardlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 12px; }
+.nn-rules .nn-cardlist .nn-card { width: 100%; }
+
+/* ---------- 牌桌 ---------- */
+.nn-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.nn-top .nn-back { padding: 0; }
+.nn-round { font-family: "ZCOOL XiaoWei", serif; font-size: 18px; }
+.nn-top .nn-spacer { flex: 1; }
+.nn-bag { font-size: 12px; color: var(--nn-dim); display: flex; align-items: center; gap: 4px; }
+.nn-stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 10px; }
+.nn-stage { position: relative; text-align: center; font-size: 11.5px; padding: 6px 0 5px; border-radius: 8px; background: rgba(255,255,255,.04); color: var(--nn-dim); border: 1px solid transparent; }
+.nn-stage i { display: block; font-style: normal; font-size: 10px; opacity: .7; }
+.nn-stage.done { color: #6f6479; text-decoration: line-through; }
+.nn-stage.now { color: #fff4e2; border-color: rgba(193,38,47,.8); background: linear-gradient(180deg, rgba(193,38,47,.45), rgba(120,20,30,.25)); box-shadow: 0 0 16px rgba(193,38,47,.35); }
+.nn-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; margin-bottom: 12px; }
+.nn-player {
+  position: relative; text-align: left; border: 1px solid var(--nn-line); border-radius: 12px; padding: 7px 7px 6px;
+  background: linear-gradient(170deg, rgba(48,38,68,.9), rgba(26,20,36,.95)); min-height: 86px; display: flex; flex-direction: column; gap: 4px;
+  transition: transform .15s, box-shadow .2s, border-color .2s;
+}
+.nn-player.me { border-color: rgba(216,180,98,.55); }
+.nn-player.target { border-color: rgba(255,140,140,.6); box-shadow: 0 0 0 1px rgba(255,120,120,.3); }
+.nn-player.picked { border-color: #ff5a62; box-shadow: 0 0 0 2px #ff5a62, 0 0 18px rgba(255,80,90,.45); transform: translateY(-2px); }
+.nn-player.not-target { opacity: .45; }
+.nn-player.acting { border-color: var(--nn-gold); box-shadow: 0 0 14px rgba(216,180,98,.35); }
+.nn-player.dead { background: linear-gradient(170deg, rgba(36,30,40,.8), rgba(18,14,20,.9)); }
+.nn-player.dead .nn-pname, .nn-player.dead .nn-standee { opacity: .5; }
+.nn-player.dead::after { content: ""; position: absolute; left: 10%; right: 10%; top: 46%; height: 3px; background: linear-gradient(90deg, transparent, #c1262f, transparent); transform: rotate(-18deg); box-shadow: 0 0 10px #c1262f; animation: nn-slash .5s ease-out both; }
+@keyframes nn-slash { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.nn-prow { display: flex; align-items: center; gap: 6px; }
+.nn-standee { width: 26px; height: 32px; flex: none; transition: transform .5s cubic-bezier(.3,1.6,.5,1); transform-origin: 50% 100%; }
+.nn-player.dead .nn-standee { transform: rotate(-82deg) translateY(3px); }
+.nn-pname { font-size: 13px; font-weight: 600; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nn-pno { font-size: 10.5px; color: var(--nn-dim); }
+.nn-ptags { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-height: 18px; }
+.nn-tag { font-size: 10.5px; padding: 1px 5px; border-radius: 5px; background: rgba(255,255,255,.07); color: #ddd2e4; white-space: nowrap; }
+.nn-tag.lotus { background: rgba(193,38,47,.32); color: #ffd9dc; }
+.nn-tag.crane { background: rgba(47,114,196,.35); color: #d8e9ff; }
+.nn-tag.ronin { background: rgba(122,73,194,.4); color: #eadcff; }
+.nn-tag.seen { border: 1px dashed currentColor; background: transparent; }
+.nn-tag.tok { background: rgba(216,180,98,.16); color: var(--nn-gold); }
+.nn-played { display: flex; gap: 3px; flex-wrap: wrap; }
+.nn-chip { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--nn-paper); color: var(--nn-ink); font-weight: 600; }
+.nn-chip.k-blind, .nn-chip.k-shinobi { background: #f1c9c9; }
+.nn-chip.k-trickster { background: #f6dfb0; }
+.nn-emote { position: absolute; top: -8px; right: -4px; font-size: 24px; animation: nn-pop 2.6s ease both; pointer-events: none; }
+@keyframes nn-pop { 0% { transform: scale(.3); opacity: 0; } 12% { transform: scale(1.2); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+
+/* 行动区 */
+.nn-stagebar { position: relative; overflow: hidden; border-radius: 14px; margin-bottom: 10px; min-height: 84px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--nn-line); }
+.nn-stagebar .nn-scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; }
+.nn-stagebar::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12,9,18,.92) 0%, rgba(12,9,18,.55) 60%, rgba(12,9,18,.2)); z-index: 1; }
+.nn-stagebar > div { position: relative; z-index: 2; flex: 1; }
+.nn-stagebar h3 { margin: 0; font-family: "ZCOOL XiaoWei", serif; font-weight: 400; font-size: 22px; color: #fff6e6; text-shadow: 0 2px 6px #000; }
+.nn-stagebar p { margin: 3px 0 0; font-size: 13px; color: #e4d9ea; line-height: 1.45; }
+.nn-timer { position: relative; z-index: 2; width: 46px; height: 46px; flex: none; }
+.nn-timer svg { transform: rotate(-90deg); }
+.nn-timer b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+.nn-timer.hurry b { color: #ff7b80; }
+.nn-action { margin-bottom: 12px; }
+.nn-cards { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 6px 0; }
+.nn-hint { text-align: center; font-size: 13px; color: var(--nn-dim); margin: 6px 0; line-height: 1.5; }
+.nn-btns { display: flex; gap: 8px; margin-top: 10px; }
+.nn-btns > * { flex: 1; }
+.nn-waiting { text-align: center; padding: 18px 8px; color: var(--nn-dim); font-size: 14px; }
+.nn-waiting .nn-dots::after { content: "…"; animation: nn-dots 1.2s steps(4) infinite; display: inline-block; width: 1em; text-align: left; overflow: hidden; vertical-align: bottom; }
+@keyframes nn-dots { from { width: 0; } to { width: 1em; } }
+.nn-alert { border-radius: 14px; padding: 14px; background: linear-gradient(180deg, rgba(120,18,26,.75), rgba(50,8,14,.85)); border: 1px solid rgba(255,100,100,.4); text-align: center; animation: nn-shake .45s ease; }
+.nn-alert h3 { margin: 0 0 6px; font-family: "ZCOOL XiaoWei", serif; font-weight: 400; font-size: 22px; }
+@keyframes nn-shake { 0%,100% { transform: none; } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+.nn-tokpick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
+.nn-tokpick button { background: rgba(255,255,255,.05); border: 1px solid var(--nn-line); border-radius: 10px; padding: 4px; }
+.nn-tokpick button.on { border-color: var(--nn-red); box-shadow: 0 0 0 2px var(--nn-red); }
+.nn-tokpick small { display: block; font-size: 10px; color: var(--nn-dim); }
+
+/* 我的区域 */
+.nn-mine { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 14px; background: linear-gradient(180deg, rgba(244,234,214,.07), rgba(244,234,214,.02)); border: 1px solid var(--nn-line); margin-bottom: 10px; }
+.nn-mine-house { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--nn-dim); }
+.nn-mine-right { flex: 1; min-width: 0; }
+.nn-mine-right h4 { margin: 0 0 6px; font-size: 12px; color: var(--nn-dim); font-weight: 500; display: flex; justify-content: space-between; }
+.nn-hand { display: flex; gap: 8px; flex-wrap: wrap; }
+.nn-tokens { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-top: 6px; }
+.nn-tokens .sum { margin-left: 6px; font-weight: 800; color: var(--nn-gold); font-size: 15px; }
+
+/* 情报 / 记录 */
+.nn-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.nn-tabs button { flex: 1; padding: 8px; border-radius: 9px; border: 1px solid var(--nn-line); background: transparent; color: var(--nn-dim); font-size: 13px; }
+.nn-tabs button.on { background: rgba(244,234,214,.1); color: var(--nn-paper); border-color: rgba(244,234,214,.3); }
+.nn-log { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; font-size: 13px; line-height: 1.5; }
+.nn-log li { padding: 4px 2px; border-bottom: 1px solid rgba(255,255,255,.05); }
+.nn-log li.kill { color: #ff9aa0; }
+.nn-log li.reveal { color: #f5d991; }
+.nn-log li.note { color: #cfe2ff; }
+.nn-log li small { color: #7b6f86; margin-right: 6px; }
+
+/* 结算 */
+.nn-result { text-align: center; }
+.nn-banner { position: relative; overflow: hidden; border-radius: 16px; height: 150px; margin-bottom: 12px; border: 1px solid var(--nn-line); }
+.nn-banner .nn-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nn-banner h2 { position: absolute; left: 0; right: 0; bottom: 14px; margin: 0; font-family: "ZCOOL XiaoWei", serif; font-weight: 400; font-size: 32px; color: #fff8ea; text-shadow: 0 3px 10px #000; animation: nn-rise .7s ease both; }
+.nn-banner h2 small { display: block; font-size: 13px; color: #f0e2c8; letter-spacing: .1em; }
+@keyframes nn-rise { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+.nn-reveal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; justify-items: center; }
+.nn-reveal-grid > div { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; animation: nn-flip .5s ease both; }
+.nn-reveal-grid > div.gain::before { content: "+1 标记"; font-size: 10px; color: var(--nn-gold); }
+.nn-reveal-grid > div.dead { opacity: .6; }
+@keyframes nn-flip { from { transform: rotateY(90deg); } to { transform: none; } }
+.nn-podium { list-style: none; padding: 0; margin: 0 0 10px; }
+.nn-podium li { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 10px; background: rgba(255,255,255,.04); margin-bottom: 6px; }
+.nn-podium li.win { background: linear-gradient(90deg, rgba(216,180,98,.3), rgba(216,180,98,.05)); border: 1px solid rgba(216,180,98,.5); }
+.nn-podium li b { flex: 1; text-align: left; }
+.nn-podium li span { font-weight: 800; color: var(--nn-gold); }
+.nn-emotes { display: flex; gap: 4px; justify-content: center; margin: 8px 0; }
+.nn-emotes button { background: rgba(255,255,255,.05); border: 1px solid var(--nn-line); border-radius: 10px; font-size: 20px; padding: 4px 8px; }
+
+@media (min-width: 560px) {
+  .nn-card.md { width: 132px; }
+  .nn-players { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nn-app *, .nn-app *::before, .nn-app *::after { animation: none !important; transition: none !important; }
+}
