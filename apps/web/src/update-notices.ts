@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-02-tip-dev",dev:true,date:"2026-12-02",game:"全站",title:"大厅底部加自愿打赏（Claude）",text:"用户 12-02 决定加入打赏，只收人民币，只放支付宝收款码。入口只在大厅底部（反馈链接下面），弹窗写明完全自愿、只用于服务器费用、所有游戏照样免费；游戏内不放。图片 /assets/brand/alipay-tip.webp（640px，35KB，走 Pages）。"},
   {id:"2026-12-02-dd-swap",date:"2026-12-02",game:"秒懂",title:"秒懂：词库再翻倍，还能一键换卡",text:"词卡增加到 344 张（约 2400 个词），新加了童话神话、成语故事、各行各业、天气、童年游戏等主题。网站会记住你们玩过的词卡，换了房间也会尽量避开在场所有人见过的卡。万一还是碰到玩过的，画手开画后（还没人画完前）可以点「玩过这个词了，换一张」，每人每局 2 次，猜词者重新选号。"},
   {id:"2026-12-02-dd-swap-dev",dev:true,date:"2026-12-02",game:"秒懂",title:"秒懂接入跨房间避题 + 换卡，词库 344 卡（Claude）",text:"引擎新增 SWAP 命令（DRAW 阶段、无人 FINISH、画手每局 2 次，用 spare 换卡回到 PICK，记 swapped/swapper）与 cardKey()（7 个主写法的哈希，不泄露词）。dd-rooms.ts 接 seen.ts：SEEN 命令、开局 avoid = 房间用过的 + 在场玩家见过的，离开/踢人 forgetSeen。前端 useSeenSync(\"dd\")、草稿键和阶段组件 key 加 swapped，换卡后提示谁换的。词库再加 133 卡，全库无重复写法。测试 22 项、typecheck 通过。"},
   {id:"2026-12-02-dd-words",date:"2026-12-02",game:"秒懂",title:"秒懂词库扩充到近 3 倍",text:"收到反馈说题库太少、已经玩穿了。词卡从 74 张增加到 211 张（约 1470 个词），新增动物、地点、日常物品、运动、生活场景和一批成语难词。同一个房间连续开多局时，会优先抽之前没用过的卡。"},

@@ -320,3 +320,4 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .hall-group-body ol { margin: 0 auto 10px; padding-left: 20px; max-width: 320px; text-align: left; font-size: 13px; line-height: 1.8; color: #d9cfbf; }
 .hall-group-body b { color: #fff; }
 .hall-group-body small { display: block; font-size: 12px; color: #8f8576; }
+.hall2-tipfoot { margin-top: 0; }

@@ -200,6 +200,7 @@ function Detail({ g, onClose }: { g: Game; onClose: () => void }) {
 export function GameHall() {
   const [open, setOpen] = useState<Game | null>(null);
   const [fb, setFb] = useState(false);
+  const tip = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
   const [choices, setChoices] = useState<Game[]>([]);
@@ -308,6 +309,28 @@ export function GameHall() {
       {open && <Detail g={open} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
       <button className="hall2-fbfoot" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+      <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">网站永久免费，觉得好玩可以请我们喝杯奶茶 🧋</button>
+
+      <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>
+        <header className="hall-updates-head">
+          <h2 id="hall2-tip-title">请我们喝杯奶茶</h2>
+          <button onClick={() => tip.current?.close()} aria-label="关闭">
+            ✕
+          </button>
+        </header>
+        <div className="hall-group-body">
+          <p>打赏完全自愿，只用来支付服务器费用。打不打赏，所有游戏都一样免费玩。</p>
+          <img src="/assets/brand/alipay-tip.webp" alt="支付宝收款码" width={320} height={480} loading="lazy" />
+          <ol>
+            <li>
+              在电脑上看：直接用支付宝<b>扫一扫</b>
+            </li>
+            <li>
+              在手机上看：<b>长按图片保存</b>，再打开支付宝「扫一扫」，点右上角从相册选这张图
+            </li>
+          </ol>
+        </div>
+      </dialog>
 
       <dialog className="hall-updates hall-group" ref={group} aria-labelledby="hall2-group-title" onClick={(e) => e.target === e.currentTarget && group.current?.close()}>
         <header className="hall-updates-head">
