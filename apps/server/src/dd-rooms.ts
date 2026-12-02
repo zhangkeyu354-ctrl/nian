@@ -109,7 +109,6 @@ export class DDRoom {
             ensure(Number.isInteger(count) && count >= 3 && count <= 7 && count >= this.file.players.length, "人数须为3至7且不少于已入座人数");
             this.file.count = count;
             if (typeof c.family === "boolean") this.file.family = c.family;
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "ADD_BOT": {
@@ -145,13 +144,11 @@ export class DDRoom {
             const gone = this.file.players.splice(c.seat, 1)[0];
             delete this.file.seq[gone.id];
             forgetSeen(this.file, gone.id);
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "LEAVE":
             forgetSeen(this.file, me.id);
             this.file.players.splice(seat, 1);
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           default:
             throw Error("请先开始对局");

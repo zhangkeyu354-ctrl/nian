@@ -111,7 +111,6 @@ export class SKRoom {
             }
             this.file.count = count;
             this.file.settings = next;
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "ADD_BOT": {
@@ -138,12 +137,10 @@ export class SKRoom {
             ensure(Number.isInteger(c.seat) && c.seat > 0 && this.file.players[c.seat], "不能移出这个座位");
             const gone = this.file.players.splice(c.seat, 1)[0];
             delete this.file.seq[gone.id];
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "LEAVE":
             this.file.players.splice(seat, 1);
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           default:
             throw Error("请先开始对局");

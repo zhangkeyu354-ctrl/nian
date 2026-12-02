@@ -128,7 +128,6 @@ export class DCRoom {
             const n = c.count;
             ensure(Number.isInteger(n) && n >= 4 && n <= 8 && n >= this.file.players.length, "人数必须为 4–8 且不少于已入座人数");
             this.file.settings = { count: n };
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "READY":
@@ -137,13 +136,11 @@ export class DCRoom {
           case "TEAM": {
             ensure(c.team === 0 || c.team === 1, "队伍无效");
             me.team = c.team;
-            me.ready = false;
             break;
           }
           case "SHUFFLE_TEAMS": {
             const order = this.file.players.map((p) => ({ p, k: randomInt(1 << 30) })).sort((a, b) => a.k - b.k);
             order.forEach(({ p }, i) => (p.team = (i % 2) as Team));
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "START": {
@@ -160,7 +157,6 @@ export class DCRoom {
             const gone = this.file.players.splice(t, 1)[0];
             forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "LEAVE": {
@@ -168,7 +164,6 @@ export class DCRoom {
             forgetSeen(this.file, me.id);
             if (this.file.hostId === me.id) this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           default:

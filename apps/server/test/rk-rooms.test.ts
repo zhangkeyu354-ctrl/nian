@@ -102,7 +102,7 @@ describe("RK room authority and persistence", () => {
       { type: "SET_SETTINGS", count: 3, minutes: 2, games: 4 },
       0,
     );
-    expect(r.file.players[0].ready).toBe(false);
+    expect(r.file.players[0].ready).toBe(true); // 改设置后保留准备状态（玩家反馈 #58）
     expect(r.file.minutes).toBe(2);
     expect(() =>
       r.action(
