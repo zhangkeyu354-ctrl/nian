@@ -2286,3 +2286,97 @@
   font-size: 11.5px;
   line-height: 1.25;
 }
+
+/* 手绘素材 */
+.sp-app.game {
+  background: #eef0d8 url(/assets/spots/table-bg.webp) center / cover no-repeat;
+}
+.sp-app.game .sp-yard {
+  background: #8a5a37 url(/assets/spots/yard-strip.webp) center bottom / cover no-repeat;
+}
+.sp-app.game .sp-yard-grass {
+  background: none;
+  color: #2b2420;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  padding-bottom: 22px;
+}
+.sp-app.game .sp-yard-dirt {
+  background: none;
+  box-shadow: none;
+}
+.sp-bone img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.sp-bone.big img {
+  width: 64px;
+  height: 64px;
+}
+img.sp-paw {
+  width: 15px;
+  height: 15px;
+  vertical-align: -3px;
+}
+.sp-aila {
+  object-fit: cover;
+  background: #a9a9ae;
+}
+.sp-finish-art {
+  width: 180px;
+  height: 180px;
+  border-radius: 20px;
+  align-self: center;
+  object-fit: cover;
+  animation: sp-pop2 0.7s ease;
+}
+.sp-bust {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(43, 36, 32, 0.4);
+  pointer-events: none;
+  animation: sp-bustbg 1.6s ease both;
+}
+.sp-bust img {
+  width: min(70vw, 300px);
+  border-radius: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  animation: sp-bustin 1.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.sp-bust b {
+  color: #fff;
+  font-size: 30px;
+  letter-spacing: 0.1em;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  animation: sp-bustin 1.6s 0.08s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes sp-bustin {
+  0% { transform: scale(0.3) rotate(-8deg); opacity: 0; }
+  20% { transform: scale(1.06) rotate(2deg); opacity: 1; }
+  30%, 82% { transform: none; opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0; }
+}
+@keyframes sp-bustbg {
+  0%, 100% { opacity: 0; }
+  15%, 82% { opacity: 1; }
+}
+.sp-app.game .sp-yard-grass > span {
+  background: rgba(255, 253, 247, 0.88);
+  border-radius: 99px;
+  padding: 2px 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  text-shadow: none;
+}
+.sp-app.game .sp-yard-grass .sp-meter.over b,
+.sp-app.game .sp-yard-grass .sp-meter.warn b {
+  color: #c2410c;
+}
+.sp-app.game .sp-yard-grass .sp-meter.warn {
+  color: #c2410c;
+}

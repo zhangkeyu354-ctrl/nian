@@ -78,21 +78,11 @@ export function Die({ v, ghost, className, style, onClick, testid }: { v: number
 }
 const Bone = ({ n, className }: { n?: number; className?: string }) => (
   <span className={"sp-bone" + (className ? " " + className : "")}>
-    <svg viewBox="0 0 40 20" aria-hidden="true">
-      <path d="M8 4a4 4 0 0 1 7 1h10a4 4 0 1 1 7 4 4 4 0 1 1-7 4H15a4 4 0 1 1-7-4 4 4 0 0 1 0-5z" />
-    </svg>
+    <img src="/assets/spots/icon-bone.webp" alt="" aria-hidden="true" />
     {n !== undefined && <b>{n}</b>}
   </span>
 );
-const Paw = () => (
-  <svg className="sp-paw" viewBox="0 0 24 24" aria-hidden="true">
-    <ellipse cx="12" cy="16" rx="5.2" ry="4.4" />
-    <ellipse cx="5.2" cy="10" rx="2.3" ry="2.9" />
-    <ellipse cx="9.4" cy="5.6" rx="2.3" ry="2.9" />
-    <ellipse cx="14.6" cy="5.6" rx="2.3" ry="2.9" />
-    <ellipse cx="18.8" cy="10" rx="2.3" ry="2.9" />
-  </svg>
-);
+const Paw = () => <img className="sp-paw" src="/assets/spots/icon-paw.webp" alt="" aria-hidden="true" />;
 /** 原版狗卡是灰底黑白斑点狗；没有插画时用一只简笔斑点狗占位 */
 const DOG_TINTS = ["#b7b7bb", "#b2b3b8", "#b9b8b6", "#b4b6b9"];
 function DogSketch({ seed }: { seed: number }) {
@@ -823,6 +813,12 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
   const [toast, setToast] = useState<{ text: string; kind: string; id: number } | null>(null);
   const [shake, setShake] = useState(0);
   const [pop, setPop] = useState(0);
+  const [bustShow, setBustShow] = useState(0);
+  useEffect(() => {
+    if (!bustShow) return;
+    const t = setTimeout(() => setBustShow(0), 1600);
+    return () => clearTimeout(t);
+  }, [bustShow]);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockH, setDockH] = useState(90);
   useEffect(() => {
@@ -849,6 +845,7 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
     const fresh = idx >= 0 ? v.log.slice(idx + 1) : v.log.slice(-3);
     lastLog.current = sig;
     for (const e of fresh) {
+      if (e.type === "BUST" && e.seat === me) setBustShow(Date.now());
       if (e.type === "BUST") {
         playCue("failure", sound, e.seat === me);
         if (e.seat === me) {
@@ -1171,9 +1168,7 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
       <div className="sp-others">
         {v.aila && (
           <div className={"sp-opp" + (finished && v.winner === -1 ? " win" : "")}>
-            <span className="sp-avatar" style={{ background: "#4a4a50" }}>
-              A
-            </span>
+            <img className="sp-avatar sp-aila" src="/assets/spots/aila.webp" alt="Aila" />
             <div className="sp-opp-main">
               <span className="sp-opp-name">Aila</span>
               <span className="sp-pips6">
@@ -1269,6 +1264,12 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
         {dock}
       </div>
 
+      {bustShow > 0 && (
+        <div className="sp-bust" key={bustShow} onClick={() => setBustShow(0)}>
+          <img src="/assets/spots/bust.webp" alt="" />
+          <b>爆院了！</b>
+        </div>
+      )}
       {toast && (
         <div key={toast.id} className={"sp-toast " + toast.kind} style={{ top: "auto", bottom: dockH + 12 }} data-testid="sp-toast">
           {toast.text}
@@ -1371,11 +1372,7 @@ function Finish({ v, me, names, host, onAgain }: { v: SPView; me: number; names:
             ))}
           </div>
         )}
-        <div className="sp-finish-dice">
-          {[6, 6, 6].map((x, i) => (
-            <Die key={i} v={x} className="sp-roll" style={{ animationDelay: i * 120 + "ms" }} />
-          ))}
-        </div>
+        <img className="sp-finish-art" src="/assets/spots/win.webp" alt="" />
         <h2>{win ? "狗运亨通！你赢了" : v.winner === -1 ? "Aila 抢先完成了 6 只狗" : `${names[v.winner!]} 完成了 6 只狗`}</h2>
         <div className="sp-finish-rows">
           {rows.map((r) => (
