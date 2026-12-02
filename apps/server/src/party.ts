@@ -131,6 +131,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       if (playing.length + addBots < adapter.min) throw Error(`这款游戏至少需要 ${adapter.min} 人`);
       const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings });
       if (result.seats.length !== playing.length) throw Error("游戏适配器返回的座位数不符");
+      io.to("party:" + room.code).emit("party:launch", { game: adapter.game, at: Date.now() });
       room.nextPriority = waiting.map(m => m.id); room.status = { type: "IN_GAME", game: adapter.game, code: result.code, seatMemberIds: playing.map(m => m.id) };
       playing.forEach((m, i) => { m.activeSeat = { game: adapter.game, code: result.code, ...result.seats[i] }; sockets.get(m.id)?.emit("party:enter", m.activeSeat); });
       waiting.forEach(m => sockets.get(m.id)?.emit("party:spectate", { game: adapter.game, code: result.code, message: "本局人满，你在观战，下局优先" }));
