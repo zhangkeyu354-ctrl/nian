@@ -4,12 +4,14 @@ import { playCue, playFxSound } from "../game-sound.ts";
 import "./spots.css";
 import { useSPRoom } from "./sp-net.ts";
 import { SP_EMOTES } from "../../../../packages/shared/src/sp-protocol.ts";
+import { sfx } from "./sp-sound.ts";
 import { suggestPlace } from "../../../../packages/spots/src/bot.ts";
 import {
   dog, trick, TRICKS, BEGINNER, NEEDS_SETUP, checkPlace, CAN_DISCARD, openSlots, pawsOf, yardTotal, isComplete, scoredCount, incompleteDogs, BUST_OVER,
   type SPView, type Target, type Source, type TrickId, type LogEntry, type PlayerState, type Step,
 } from "../../../../packages/spots/src/index.ts";
 import ART from "./art.json" with { type: "json" };
+import TRICK_BG from "./trick-bg.json" with { type: "json" };
 
 const storage = {
   get: (k: string) => {
@@ -170,7 +172,14 @@ function DogCard({
 function TrickTile({ id, up, treats, onClick, active, testid }: { id: TrickId; up: boolean; treats: number; onClick?: () => void; active?: boolean; testid?: string }) {
   const t = trick(id);
   return (
-    <button type="button" className={`sp-trick c-${t.color}${up ? "" : " down"}${active ? " active" : ""}${onClick ? " live" : ""}`} onClick={onClick} data-testid={testid} disabled={!onClick}>
+    <button
+      type="button"
+      className={`sp-trick c-${t.color}${up ? "" : " down"}${active ? " active" : ""}${onClick ? " live" : ""}${hasArt("trick-" + id) ? " art" : ""}`}
+      style={hasArt("trick-" + id) ? ({ ["--art" as string]: `url(${artUrl("trick-" + id)})`, background: (TRICK_BG as Record<string, string>)[id] } as React.CSSProperties) : undefined}
+      onClick={onClick}
+      data-testid={testid}
+      disabled={!onClick}
+    >
       <span className="sp-trick-name">{t.zh}</span>
       <span className="sp-trick-short">{up ? t.short : "已用"}</span>
       {treats > 0 && (
@@ -828,7 +837,8 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
   useEffect(() => {
     if (v.rollId !== lastRoll.current) {
       lastRoll.current = v.rollId;
-      playFxSound("dice", sound);
+      const n = v.step?.kind === "PLACE" ? v.step.dice.length : 2;
+      sfx(n <= 1 ? "roll1" : "roll", sound);
     }
     const tail = v.log.at(-1);
     const sig = tail ? JSON.stringify(tail) : "";
@@ -845,6 +855,12 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
             navigator.vibrate?.([60, 40, 90]);
           } catch {}
         }
+      }
+      if (e.type === "DRAW") sfx("card", sound, 0.6);
+      if (e.type === "TRICK") sfx("flip", sound, 0.5);
+      if (e.type === "PLACE") {
+        if ((e.n ?? 0) > 0) sfx("bury", sound, 0.6);
+        if ((e.dice?.length ?? 0) > (e.n ?? 0)) setTimeout(() => sfx("place", sound), 120);
       }
       if (e.type === "SCORE") {
         playFxSound(e.seat === me ? "complete" : "success", sound);
@@ -898,6 +914,34 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
       if (t.dog === di && owner < 0) set.add(t.slot);
     });
     return set;
+  };
+  /** 确认时，每颗骰子沿弧线飞向它的格子或院子 */
+  const flyDice = (ts: Target[]) => {
+    try {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      ts.forEach((t, i) => {
+        if (t === "discard") return;
+        const from = document.querySelector(`[data-testid="sp-die-${i}"] .sp-die`) as HTMLElement | null;
+        const to = (isSlot(t) ? document.querySelector(`[data-testid="sp-dog-${t.dog}-slot-${t.slot}"]`) : document.querySelector('[data-testid="sp-yard"] .sp-yard-dirt')) as HTMLElement | null;
+        if (!from || !to) return;
+        const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+        const clone = from.cloneNode(true) as HTMLElement;
+        Object.assign(clone.style, { position: "fixed", left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px", zIndex: "80", pointerEvents: "none", margin: "0" });
+        document.body.appendChild(clone);
+        const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + Math.min(b.height, 60) / 2 - (a.top + a.height / 2);
+        const sc = isSlot(t) ? Math.min(1, b.width / a.width) : 0.7;
+        const anim = clone.animate(
+          [
+            { transform: "translate(0,0) rotate(0) scale(1)" },
+            { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 70}px) rotate(${i % 2 ? 160 : -160}deg) scale(1.15)`, offset: 0.5 },
+            { transform: `translate(${dx}px, ${dy}px) rotate(${i % 2 ? 360 : -360}deg) scale(${sc})` },
+          ],
+          { duration: 420 + i * 40, easing: "cubic-bezier(.3,.7,.4,1)" },
+        );
+        anim.onfinish = () => clone.remove();
+        setTimeout(() => clone.remove(), 1200);
+      });
+    } catch {}
   };
   const moveSel = (t: Target) => {
     if (sel === null || !place) return;
@@ -981,7 +1025,10 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
         </div>
         <div className="sp-dock-dice" data-testid="sp-tray" style={{ ["--cols" as string]: Math.min(8, Math.max(4, place.dice.length)) }}>
           {place.dice.map((x, i) => (
-            <button key={i + ":" + pkey} className={"sp-ddie sp-roll" + (sel === i ? " sel" : "") + (targets[i] === "discard" ? " gone" : "")} style={{ animationDelay: i * 40 + "ms" }} onClick={() => setSel(sel === i ? null : i)} data-testid={`sp-die-${i}`}>
+            <button key={i + ":" + pkey} className={"sp-ddie sp-roll" + (sel === i ? " sel" : "") + (targets[i] === "discard" ? " gone" : "")} style={{ animationDelay: i * 40 + "ms" }} onClick={() => {
+                sfx("grab", sound, 0.5);
+                setSel(sel === i ? null : i);
+              }} data-testid={`sp-die-${i}`}>
               <Die v={x} />
               {isSlot(targets[i]) ? (
                 <span className="sp-dest-dog" title={destLabel(targets[i])}>
@@ -1014,7 +1061,10 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
                 <Bone /> 重掷{place.trick === "track" ? "…" : ""}
               </button>
             )}
-            <button className={"sp-btn grow " + (willBust ? "danger" : "main")} disabled={!!placeErr || room.pending} onClick={() => act({ type: "PLACE", targets })} data-testid="sp-confirm">
+            <button className={"sp-btn grow " + (willBust ? "danger" : "main")} disabled={!!placeErr || room.pending} onClick={() => {
+                flyDice(targets);
+                act({ type: "PLACE", targets });
+              }} data-testid="sp-confirm">
               {placeErr ? "放法不对" : willBust ? "确认（会爆院！）" : "确认"}
             </button>
           </div>

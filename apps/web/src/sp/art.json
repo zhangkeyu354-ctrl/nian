@@ -30,5 +30,17 @@
  "dog-29": true,
  "dog-30": true,
  "dog-31": true,
- "dog-32": true
+ "dog-32": true,
+ "trick-howl": true,
+ "trick-beg": true,
+ "trick-stay": true,
+ "trick-gobble": true,
+ "trick-chew": true,
+ "trick-playdead": true,
+ "trick-guard": true,
+ "trick-scavenge": true,
+ "trick-fetch": true,
+ "trick-hunt": true,
+ "trick-search": true,
+ "trick-walk": true
 }
