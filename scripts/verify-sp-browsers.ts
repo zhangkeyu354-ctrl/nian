@@ -82,6 +82,13 @@ await shot(a, "09-rematch-lobby");
 
 /** 用界面点击走完自己的一步：把戏参数界面 + 放骰子都照人机的决定去点 */
 async function uiStep(page: Page, prefer?: string): Promise<string | null> {
+  const before = (await snap(page))?.version;
+  const r = await uiStep0(page, prefer);
+  if (r && r !== "skip")
+    await page.waitForFunction((v) => JSON.parse((window as any).render_game_to_text())?.version !== v, before, { timeout: 8000 }).catch(() => {});
+  return r;
+}
+async function uiStep0(page: Page, prefer?: string): Promise<string | null> {
   const s = await snap(page);
   const v = s.view;
   const me = s.players.findIndex((x: any) => x.id === s.mySeat);
