@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-02-boot",date:"2026-12-02",game:"全站",title:"新的开场加载动画",text:"打开网站时不再是一片黑屏：四块彩色方块飞到一起拼成站标，旁边骰子跳动，进度条走完就淡入大厅。"},
+  {id:"2026-12-02-boot-dev",dev:true,date:"2026-12-02",game:"全站",title:"首屏加载动画（Claude）",text:"apps/web/index.html 内联加载层 #boot（纯 CSS，无图片，约 5KB）：彩块拼站标、骰子挤压弹跳、进度条与轮换提示；#root 出现内容即淡出，250ms 内加载完直接移除不闪；15 秒兜底移除；支持减少动态效果。main.tsx 所有 Suspense 的文字 fallback 改为 null，由加载层统一接管。"},
   {id:"2026-12-02-sp",date:"2026-12-02",game:"狗运当骰",title:"新游戏：狗运当骰 Spots",text:"1–4 人骰子推运气游戏，大厅点「狗运当骰」开房间，一个人也能玩（单人对战 Aila）。轮到你时选一块把戏板掷骰子，把点数放进狗狗身上一样的斑点格，放不下就埋进院子；院子超过 7 点就爆院，没完成的狗全部清空。花骨头可以重掷，先完成 6 只狗的人获胜。人不够可以加人机。"},
   {id:"2026-12-02-sp-dev",dev:true,date:"2026-12-02",game:"狗运当骰",title:"狗运当骰上线（Claude）",text:"新增 packages/spots（规则引擎 + 人机 + 测试）、apps/server/src/sp-rooms.ts、packages/shared/src/sp-protocol.ts、apps/web/src/sp/，代号 sp。数据：32 张狗卡（名字/格子/爪印）取自 BGA 官方授权数字版 cardData；22 块把戏按 BGA spots-tricks.js 的原文与判定实现（捡球/看门/翻垃圾/打猎/寻宝的弃骰条件、追踪部分重掷、叠罗汉取骰、狂奔提前停等）。裁定：开局每人 1 骨头 + 1 颗骰埋院（BGA 做法）；爪印只算未完成的狗（BGA getPaws）；刨坑把别人院子刨到超过 7 立即爆院；单人模式 Aila 翻板后玩家用掉最后一块时全部翻回不放骨头。把戏组合：新手推荐 / 随机（嚎叫+打滚+四色各一）。美术：狗卡插画位读取 apps/web/src/sp/art.json，某项设为 true 后读取 /assets/spots/<key>.webp（dog-1…dog-32），否则显示占位；骰子为代码绘制的斑点骰。"},
   {id:"2026-12-02-tip-off-dev",dev:true,date:"2026-12-02",game:"全站",title:"打赏入口暂时下架（Claude）",text:"爱发电创作者认证还没通过，按用户要求先隐藏大厅的打赏横条和底部打赏按钮。代码和二维码都保留：GameHall.tsx 里 TIP_ENABLED 改回 true 就能恢复。"},

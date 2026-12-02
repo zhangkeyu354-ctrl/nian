@@ -69,9 +69,9 @@ createRoot(document.getElementById("root")!).render(
   <CrashGuard>
   <UpdateBanner />
   <SettingsProvider>
-    <Suspense fallback={<p style={{padding:24,color:"#999"}}>正在打开…</p>}>
+    <Suspense fallback={null}>
     {q.get("view") === "mobile-preview" ? (
-      <Suspense fallback={<p>正在打开手机样稿…</p>}>
+      <Suspense fallback={null}>
         <MobilePreview />
       </Suspense>
     ) : q.get("view") === "fx" ? (
@@ -79,65 +79,65 @@ createRoot(document.getElementById("root")!).render(
     ) : q.get("view") === "props" ? (
       <Gallery />
     ) : q.get("game") === "tp" || q.get("game") === "fa" ? (
-      <Suspense fallback={<p>正在打开绘画派对…</p>}><DrawingParty mode={q.get("game") as "tp"|"fa"} /></Suspense>
+      <Suspense fallback={null}><DrawingParty mode={q.get("game") as "tp"|"fa"} /></Suspense>
     ) : q.get("game") === "wt" ? (
-      <Suspense fallback={<p>正在打开女巫镇…</p>}>{q.has("mock") ? <WitchTownMock /> : <WitchTown />}</Suspense>
+      <Suspense fallback={null}>{q.has("mock") ? <WitchTownMock /> : <WitchTown />}</Suspense>
     ) : q.get("game") === "xb" ? (
-      <Suspense fallback={<p>正在打开瞎掰王…</p>}><Xiabaiwang /></Suspense>
+      <Suspense fallback={null}><Xiabaiwang /></Suspense>
     ) : q.get("game") === "ta" ? (
-      <Suspense fallback={<p>正在登舰…</p>}><Menace /></Suspense>
+      <Suspense fallback={null}><Menace /></Suspense>
     ) : q.get("game") === "crime-scene" ? (
-      <Suspense fallback={<p>正在打开犯罪现场…</p>}><CrimeScene /></Suspense>
+      <Suspense fallback={null}><CrimeScene /></Suspense>
     ) : q.get("game") === "bf" ? (
-      <Suspense fallback={<p>正在打开魔王试炼…</p>}><BossFighters /></Suspense>
+      <Suspense fallback={null}><BossFighters /></Suspense>
     ) : q.get("game") === "ba" ? (
-      <Suspense fallback={<p>正在打开双黑A五十K…</p>}><BlackA /></Suspense>
+      <Suspense fallback={null}><BlackA /></Suspense>
     ) : q.get("game") === "kb" ? (
-      <Suspense fallback={<p>正在打开卡里巴湖…</p>}><Kariba /></Suspense>
+      <Suspense fallback={null}><Kariba /></Suspense>
     ) : q.get("game") === "ww" ? (
-      <Suspense fallback={<p>正在打开一智千金…</p>}><WitsWagers /></Suspense>
+      <Suspense fallback={null}><WitsWagers /></Suspense>
     ) : q.get("game") === "md" ? (
-      <Suspense fallback={<p>正在打开喵电感应…</p>}><MiaoDian /></Suspense>
+      <Suspense fallback={null}><MiaoDian /></Suspense>
     ) : q.get("game") === "dc" ? (
-      <Suspense fallback={<p>正在打开截码战…</p>}><Decrypto /></Suspense>
+      <Suspense fallback={null}><Decrypto /></Suspense>
     ) : q.get("game") === "sp" ? (
-      <Suspense fallback={<p>正在打开狗运当骰…</p>}><Spots /></Suspense>
+      <Suspense fallback={null}><Spots /></Suspense>
     ) : q.get("game") === "tw" ? (
-      <Suspense fallback={<p>正在打开双胞胎…</p>}><Twins /></Suspense>
+      <Suspense fallback={null}><Twins /></Suspense>
     ) : q.get("game") === "jx" ? (
-      <Suspense fallback={<p>正在打开 JinxO…</p>}><JinxO /></Suspense>
+      <Suspense fallback={null}><JinxO /></Suspense>
     ) : q.get("game") === "nd" ? (
-      <Suspense fallback={<p>正在打开脑洞量表…</p>}><NaodongScale /></Suspense>
+      <Suspense fallback={null}><NaodongScale /></Suspense>
     ) : q.get("game") === "nn" ? (
-      <Suspense fallback={<p>正在打开忍者之夜…</p>}><NightNinja /></Suspense>
+      <Suspense fallback={null}><NightNinja /></Suspense>
     ) : q.get("game") === "sk" ? (
-      <Suspense fallback={<p>正在打开骷髅王…</p>}><SkullKing /></Suspense>
+      <Suspense fallback={null}><SkullKing /></Suspense>
     ) : q.get("game") === "ps" ? (
-      <Suspense fallback={<p>正在打开奥秘小队…</p>}><Presages /></Suspense>
+      <Suspense fallback={null}><Presages /></Suspense>
     ) : q.get("game") === "dd" ? (
-      <Suspense fallback={<p>正在打开秒懂…</p>}><DoodleDash /></Suspense>
+      <Suspense fallback={null}><DoodleDash /></Suspense>
     ) : q.get("game") === "tc" ? (
-      <Suspense fallback={<p>正在打开巨嘴鸟…</p>}><Tucano /></Suspense>
+      <Suspense fallback={null}><Tucano /></Suspense>
     ) : q.get("game") === "du" ? (
-      <Suspense fallback={<p>正在打开反转王牌…</p>}><Dnup /></Suspense>
+      <Suspense fallback={null}><Dnup /></Suspense>
     ) : q.get("game") === "ss" ? (
-      <Suspense fallback={<p>正在打开汽水走私犯…</p>}><SodaSmugglers /></Suspense>
+      <Suspense fallback={null}><SodaSmugglers /></Suspense>
     ) : q.get("game") === "rk" ? (
-      <Suspense fallback={<p>正在打开拉密…</p>}><Rummikub /></Suspense>
+      <Suspense fallback={null}><Rummikub /></Suspense>
     ) : q.get("game") === "dm" ? (
-      <Suspense fallback={<p>正在打开请留遗言…</p>}>
+      <Suspense fallback={null}>
         <DyingMessage />
       </Suspense>
     ) : q.get("game") === "ma" ? (
-      <Suspense fallback={<p>正在打开魔法运动员…</p>}>
+      <Suspense fallback={null}>
         <MagicalAthlete />
       </Suspense>
     ) : q.get("game") === "rr" ? (
-      <Suspense fallback={<p>正在打开眼疾手快…</p>}>
+      <Suspense fallback={null}>
         <ReflexRace />
       </Suspense>
     ) : q.get("game") === "cn" ? (
-      <Suspense fallback={<p>正在打开行动代号…</p>}>
+      <Suspense fallback={null}>
         <Codenames />
       </Suspense>
     ) : q.has("hotseat") ? (
