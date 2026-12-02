@@ -3,10 +3,10 @@ import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { createTW, reduceTW, timeoutTW, viewForTW, assertInvariantsTW, type TWState, type TWCommand } from "../../../packages/twins/src/index.ts";
+import { IMAGES, createTW, reduceTW, timeoutTW, viewForTW, assertInvariantsTW, type TWState, type TWCommand } from "../../../packages/twins/src/index.ts";
 import { TW_EVENTS, type TWAction, type TWSettings, type TWSnapshot, type TWAck } from "../../../packages/shared/src/tw-protocol.ts";
 
-interface TWSeat { id: string; token: string; name: string; ready: boolean }
+interface TWSeat { id: string; token: string; name: string; ready: boolean; bot?: boolean }
 export interface TWFile {
   seen?: Record<string, string[]>;
   schema: 1;
@@ -41,7 +41,7 @@ const gameFields: Record<string, string[]> = {
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], ADD_BOT: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -107,14 +107,14 @@ export class TWRoom {
     ensure(seq === this.file.seq[me.id] + 1, "命令序号不连续，请同步状态");
     const seat = this.file.players.findIndex((p) => p.id === me.id);
     const hostId = this.file.hostId ?? this.file.players[0]?.id;
-    if (["SET_SETTINGS", "START", "REMATCH", "KICK", "REVEAL_NEXT", "REVEAL_ALL"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
+    if (["SET_SETTINGS", "START", "REMATCH", "KICK", "ADD_BOT", "REVEAL_NEXT", "REVEAL_ALL"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
     return this.transaction(now, () => {
       if (c.type === "SEEN") {
         storeSeen(this.file, me.id, (c as { ids: unknown }).ids);
       } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
-        this.file.players.forEach((p) => (p.ready = false));
+        this.file.players.forEach((p) => (p.ready = !!p.bot));
       } else if (c.type === "NEXT_ROUND") {
         ensure(this.file.state, "请先开始对局");
         this.file.state = reduceTW(this.file.state, { type: "NEXT_ROUND", seat, seq: this.file.state.seq[seat] + 1 });
@@ -129,7 +129,16 @@ export class TWRoom {
             const n = c.count;
             ensure(Number.isInteger(n) && n >= 3 && n <= 8 && n >= this.file.players.length, "人数必须为 3–8 且不少于已入座人数");
             this.file.settings = { count: n };
-            this.file.players.forEach((p) => (p.ready = false));
+            this.file.players.forEach((p) => (p.ready = !!p.bot));
+            break;
+          }
+          case "ADD_BOT": {
+            ensure(this.file.players.length < this.file.settings.count, "房间已满");
+            const used = new Set(this.file.players.map((p) => p.name));
+            const name = TW_BOT_NAMES.find((n) => !used.has(n)) ?? "人机";
+            const bot = { id: randomBytes(12).toString("hex"), token: "bot:" + randomBytes(16).toString("hex"), name, ready: true, bot: true };
+            this.file.players.push(bot);
+            this.file.seq[bot.id] = 0;
             break;
           }
           case "READY":
@@ -154,7 +163,7 @@ export class TWRoom {
             const gone = this.file.players.splice(t, 1)[0];
             forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
-            this.file.players.forEach((p) => (p.ready = false));
+            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "LEAVE": {
@@ -162,7 +171,7 @@ export class TWRoom {
             forgetSeen(this.file, me.id);
             if (this.file.hostId === me.id) this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
-            this.file.players.forEach((p) => (p.ready = false));
+            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           default:
@@ -183,6 +192,47 @@ export class TWRoom {
     this.file.deadline = key ? now + (st!.phase === "PAIRING" ? TW_PAIR_MS + TW_GRACE_MS : st!.phase === "REVEAL" ? TW_REVEAL_MS + (st!.revealIndex === 0 ? 1200 : 0) : TW_NEXT_MS) : null;
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
+    return this.botTick(now) || this.timerTick(now);
+  }
+  /** 人机：按图片类别找“像”的两张配对（带一点随机），过一会儿再提交；结算页自动点下一轮 */
+  private botTick(now: number) {
+    const st = this.file.state;
+    if (!st || st.phase === "FINISHED") return false;
+    const bots = this.file.players.map((p, i) => (p.bot ? i : -1)).filter((i) => i >= 0);
+    if (!bots.length) return false;
+    const humans = this.file.players.map((_, i) => i).filter((i) => !bots.includes(i));
+    const phaseStart = st.phase === "PAIRING" && this.file.deadline ? this.file.deadline - TW_PAIR_MS - TW_GRACE_MS : this.file.updatedAt;
+    const since = now - phaseStart;
+    for (const b of bots) {
+      const h = ((st.seed ^ Math.imul(st.round + 7, 2654435761) ^ Math.imul(b + 3, 40503)) >>> 0) % 1000;
+      if (st.phase === "PAIRING" && !st.submitted[b]) {
+        const humansDone = humans.every((i) => st.submitted[i]);
+        if (since < 12_000 + h * 40 && !(humansDone && since > 2_500)) continue;
+        return this.transaction(now, () => {
+          let s2 = this.file.state!;
+          if (s2.drafts[b].length) {
+            for (const slot of s2.drafts[b].map((x) => x[0])) s2 = reduceTW(s2, { type: "UNPAIR", seat: b, seq: s2.seq[b] + 1, slot });
+          }
+          for (const [a, c] of botPairs(s2.slots, st.seed + st.round * 97 + b * 131)) s2 = reduceTW(s2, { type: "PAIR", seat: b, seq: s2.seq[b] + 1, a, b: c });
+          s2 = reduceTW(s2, { type: "SUBMIT", seat: b, seq: s2.seq[b] + 1 });
+          this.file.state = s2;
+          this.remember();
+          this.resetDeadline(now);
+          this.file.version++;
+          return true;
+        });
+      }
+      if (st.phase === "ROUND_END" && !st.nextReady.includes(b) && now - this.file.updatedAt > 1_500 + (h % 5) * 300)
+        return this.transaction(now, () => {
+          this.file.state = reduceTW(this.file.state!, { type: "NEXT_ROUND", seat: b, seq: this.file.state!.seq[b] + 1 });
+          this.resetDeadline(now);
+          this.file.version++;
+          return true;
+        });
+    }
+    return false;
+  }
+  private timerTick(now: number) {
     if (!this.file.deadline || now < this.file.deadline || !this.file.state) return false;
     return this.transaction(now, () => {
       this.file.state = timeoutTW(this.file.state!);
@@ -207,7 +257,7 @@ export class TWRoom {
       mySeat: seat,
       hostId: this.file.hostId ?? this.file.players[0]?.id ?? null,
       settings: this.file.settings,
-      players: this.file.players.map((p, i) => ({ id: p.id, name: p.name, seat: i, ready: p.ready, connected: (this.connections.get(p.id) ?? 0) > 0 })),
+      players: this.file.players.map((p, i) => ({ id: p.id, name: p.name, seat: i, ready: p.ready, bot: !!p.bot, connected: (this.connections.get(p.id) ?? 0) > 0 })),
       view: seat !== null && this.file.state ? viewForTW(this.file.state, seat) : null,
       ...(me ? { nextSeq: this.file.seq[me.id] + 1 } : {}),
       serverNow: now,
@@ -371,4 +421,23 @@ export function attachTwins(
     socket.on("disconnect", leave);
   });
   return { rooms, tick, close };
+}
+
+const TW_BOT_NAMES = ["人机小双", "人机配配", "人机胖胖", "人机阿对", "人机豆豆", "人机糖糖", "人机圆圆"];
+const CAT = new Map(IMAGES.map((im) => [im.id, im.cat]));
+/** 同类别的图优先配成一对，每个人机有自己的随机偏好，剩下的一张就是烂苹果 */
+export function botPairs(slots: string[], seed: number): [number, number][] {
+  let r = seed >>> 0;
+  const rnd = () => ((r = (Math.imul(r ^ (r >>> 15), 2246822507) + 0x9e3779b9) >>> 0) % 10000) / 10000;
+  const cand: { a: number; b: number; w: number }[] = [];
+  for (let a = 0; a < slots.length; a++)
+    for (let b = a + 1; b < slots.length; b++) cand.push({ a, b, w: (CAT.get(slots[a]) === CAT.get(slots[b]) ? 3 : 0) + rnd() * 2.2 });
+  cand.sort((x, y) => y.w - x.w);
+  const used = new Set<number>(), out: [number, number][] = [];
+  for (const c of cand) {
+    if (out.length === 5) break;
+    if (used.has(c.a) || used.has(c.b)) continue;
+    used.add(c.a), used.add(c.b), out.push([c.a, c.b]);
+  }
+  return out;
 }

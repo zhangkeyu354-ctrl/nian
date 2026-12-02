@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-02-tw-bots",date:"2026-12-02",game:"双胞胎",title:"双胞胎可以加人机了",text:"人不够 3 个也能开局：房主在空座位上点「加人机」。人机会按“像不像”自己配对，想得快慢不一，大家都交了它也会马上交；揭晓时和真人一样算分。"},
+  {id:"2026-12-02-tw-bots-dev",dev:true,date:"2026-12-02",game:"双胞胎",title:"双胞胎加人机（Claude）",text:"tw-rooms.ts 新增 ADD_BOT（房主，空座位，人机自动准备，移除走 KICK）与 botTick：配对阶段 12–52 秒后（或真人都交了 2.5 秒后）按 botPairs 提交——同 cat 类别的图优先成对，加每个人机各自的随机偏好，剩一张为烂苹果；结算页 1.5–2.7 秒后自动点下一轮。快照 players 带 bot。测试 tw-bots.test.ts（1 人 + 2 人机打满 4 轮）通过，typecheck 通过。"},
   {id:"2026-12-02-dd-easy",date:"2026-12-02",game:"秒懂",title:"秒懂：词更好画了",text:"收到反馈说词太难、好多不是词。已经把词库里凑出来的短语（比如“叶子上的露珠”“放大镜片”）和画不出来的抽象词换成了日常、一眼能画的词；难词也换成大家都认识的，不再出现生僻成语。"},
   {id:"2026-12-02-dd-easy-dev",dev:true,date:"2026-12-02",game:"秒懂",title:"秒懂词库去难词（Claude）",text:"回应 GitHub 反馈 #57。words.ts 替换约 720 个拼凑短语/抽象词/生僻难词为简单可画的词，再修 91 处卡内重复；仍为 344 卡、每卡 7 词、第 7 个为难词，卡号不变（已玩记录仍有效）。"},
   {id:"2026-12-02-traffic-dev",dev:true,date:"2026-12-02",game:"全站",title:"省流量：字体转 GitHub Pages、brotli 压缩、状态页流量统计（Claude）",text:"① 忍者之夜/骷髅王用的站酷小薇体、脑洞量表/汽水走私犯用的站酷快乐体，字体文件（woff2，共 186 个分片）从 node_modules 打包改为放进 public/fonts，经 GitHub Pages 发出，不再占 Render 流量；去掉 .woff 兜底。② 网页代码等文本文件支持 brotli（质量 11，内存缓存），比 gzip 再小约 15%～20%，老浏览器仍走 gzip。③ 状态页新增「流量去向」：网页请求按类别统计实际字节，游戏实时数据按游戏统计压缩前字节和条数，用来找最费流量的游戏，下一步针对它改成只发变化的部分。"},
