@@ -482,8 +482,9 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
     timer.current = setTimeout(flush, soon ? 120 : 700);
   };
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  const key = `dd:draft:${room.snapshot!.code}:${v.round}:${v.restarts}.${v.swapped}`;
-  useEffect(() => clearDrafts(`dd:draft:${room.snapshot!.code}:${v.round - 1}:`), [v.round]);
+  // 草稿键带上本轮开画时间：同一房间「再来一局」后轮次从 1 重新开始，旧局的草稿不会再被读回来（反馈 #61）
+  const key = `dd:draft:${room.snapshot!.code}:${v.round}:${v.restarts}.${v.swapped}:${v.drawStart}`;
+  useEffect(() => clearDrafts(`dd:draft:${room.snapshot!.code}:`, key), [key]);
   const remain = Math.max(0, DRAW_LIMIT_MS - (Date.now() + room.offset.current - v.drawStart));
   const [, tick] = useState(0);
   useEffect(() => {
