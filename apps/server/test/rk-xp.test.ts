@@ -22,12 +22,12 @@ it("XP requires host opt-in, resets readiness, persists mode and cannot shrink o
   act(0, { type: "READY" });
   act(1, { type: "READY" });
   act(0, { type: "SET_SETTINGS", variant: "xp", count: 6, minutes: 0 });
-  expect(r.file.players.every((p) => !p.ready)).toBe(true);
+  expect(r.file.players.some((p) => p.ready)).toBe(true); // 改设置/换座/踢人后保留准备状态（玩家反馈 #58）
   for (let i = 2; i < 6; i++) users.push(r.claim(`朋友${i}`));
   expect(() => act(0, { type: "SET_SETTINGS", variant: "classic" })).toThrow(
     /人数/,
   );
-  users.forEach((_, i) => act(i, { type: "READY" }));
+  users.forEach((u, i) => { if (!r.me(u.token)!.ready) act(i, { type: "READY" }); });
   act(0, { type: "START", seed: 6006 });
   expect(r.file.state!.pool).toHaveLength(76);
   expect(() => act(0, { type: "SET_SETTINGS", variant: "classic" })).toThrow();

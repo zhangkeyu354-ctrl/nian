@@ -129,7 +129,6 @@ export class TWRoom {
             const n = c.count;
             ensure(Number.isInteger(n) && n >= 3 && n <= 8 && n >= this.file.players.length, "人数必须为 3–8 且不少于已入座人数");
             this.file.settings = { count: n };
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "ADD_BOT": {
@@ -163,7 +162,6 @@ export class TWRoom {
             const gone = this.file.players.splice(t, 1)[0];
             forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "LEAVE": {
@@ -171,7 +169,6 @@ export class TWRoom {
             forgetSeen(this.file, me.id);
             if (this.file.hostId === me.id) this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           default:

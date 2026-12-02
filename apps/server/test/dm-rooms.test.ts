@@ -65,6 +65,6 @@ describe("DM authority and reconnect", () => {
     r.action(users[0].token, r.file.version, { type: "SHUFFLE_SEATS" });
     const seats = r.snapshot(users[0].token).players.map((p) => p.seat).sort();
     expect(seats).toEqual([1, 2, 3, 4]);
-    expect(r.file.players.every((p) => !p.ready)).toBe(true);
+    expect(r.file.players.some((p) => p.ready)).toBe(true); // 改设置/换座/踢人后保留准备状态（玩家反馈 #58）
   });
 });

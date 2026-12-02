@@ -408,7 +408,6 @@ export class NDRoom {
                 (candidate as unknown as Record<string, unknown>)[key] = c[key];
             settingsValid(candidate, this.file.players.length);
             this.file.settings = candidate;
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "READY":
@@ -426,7 +425,6 @@ export class NDRoom {
               b = this.file.players[t];
             this.file.players[seat] = b;
             this.file.players[t] = a;
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "START": {
@@ -473,7 +471,6 @@ export class NDRoom {
             forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
             delete this.file.receipts[gone.id];
-            this.file.players.forEach((p) => (p.ready = false));
             if (this.file.settings.firstCaptain > t) this.file.settings.firstCaptain--;
             else if (this.file.settings.firstCaptain === t) this.file.settings.firstCaptain = 0;
             break;
@@ -485,7 +482,6 @@ export class NDRoom {
               this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
             delete this.file.receipts[me.id];
-            this.file.players.forEach((p) => (p.ready = false));
             if (this.file.settings.firstCaptain > seat)
               this.file.settings.firstCaptain--;
             else if (this.file.settings.firstCaptain === seat)

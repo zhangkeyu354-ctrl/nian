@@ -133,7 +133,6 @@ export class DMRoom {
           if (this.file.players.length > n) throw Error("人数少于已入座玩家");
           this.file.count = defaultPool(n).length;
           this.file.pool = defaultPool(n);
-          this.file.players.forEach((p) => (p.ready = false));
           this.normalizeSeats(); // 座位号超出新人数的人挪到空位
           break;
         }
@@ -141,7 +140,6 @@ export class DMRoom {
           const pool = (c as { pool: string[] }).pool;
           validatePool(pool, this.file.count);
           this.file.pool = [...pool];
-          this.file.players.forEach((p) => (p.ready = false));
           break;
         }
         case "SIT": {
@@ -151,7 +149,6 @@ export class DMRoom {
           if (this.file.players.some((x) => x.id !== p.id && x.seat === seat))
             throw Error("这个座位已经有人");
           p.seat = seat;
-          p.ready = false;
           this.normalizeSeats();
           break;
         }
@@ -164,7 +161,6 @@ export class DMRoom {
           }
           this.file.players.forEach((x, i) => {
             x.seat = seats[i];
-            x.ready = false;
           });
           this.normalizeSeats();
           break;
@@ -194,7 +190,6 @@ export class DMRoom {
           const target = (c as { playerId: string }).playerId;
           if (target === p.id) throw Error("不能移出自己");
           this.file.players = this.file.players.filter((x) => x.id !== target);
-          this.file.players.forEach((x) => (x.ready = false));
           break;
         }
         case "LEAVE":

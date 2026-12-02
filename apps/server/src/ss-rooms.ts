@@ -206,12 +206,10 @@ export class SSRoom {
             this.file.events = events;
             this.file.seconds = seconds;
             this.file.firstGuard = firstGuard;
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "RANDOM_GUARD":
             this.file.firstGuard = "random";
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           case "READY":
             this.file.players[seat].ready = !this.file.players[seat].ready;
@@ -243,7 +241,6 @@ export class SSRoom {
             if (c.type === "KICK")
               ensure(Number.isInteger(gone) && gone > 0 && this.file.players[gone], "不能移出这个座位");
             this.file.players.splice(gone, 1);
-            this.file.players.forEach((p) => (p.ready = false));
             if (typeof this.file.firstGuard === "number") {
               this.file.firstGuard =
                 this.file.firstGuard > gone

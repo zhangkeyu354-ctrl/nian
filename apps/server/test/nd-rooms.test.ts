@@ -71,7 +71,7 @@ describe("ND rooms", () => {
       act(r, claims[1].token, { type: "SET_SETTINGS", seconds: 60 }),
     ).toThrow(/房主/);
     act(r, claims[0].token, { type: "SET_SETTINGS", seconds: 60 });
-    expect(r.file.players.every((p) => !p.ready)).toBe(true);
+    expect(r.file.players.some((p) => p.ready)).toBe(true); // 改设置/换座/踢人后保留准备状态（玩家反馈 #58）
     expect(() => act(r, claims[0].token, { type: "START" })).toThrow();
   });
   it("normal settings only deal non-spicy and reject nine-player expert", () => {

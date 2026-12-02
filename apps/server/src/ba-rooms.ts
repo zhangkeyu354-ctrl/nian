@@ -51,7 +51,7 @@ export class BARoom {
     assert(this.file.players.length<4,'room full');
     const used=new Set(this.file.players.map(p=>p.name));let number=1;while(used.has('人机'+number))number++;
     this.file.players.push({id:randomUUID(),token:randomBytes(24).toString('base64url'),name:'人机'+number,ready:true,bot:true});
-    this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.version++;
   })}
   kick(token:string,targetId:string){return this.mutate(()=>{
     const host=this.player(token);assert(host.id===this.file.hostId,'host only');
@@ -59,7 +59,7 @@ export class BARoom {
     assert(targetId!==host.id,'host cannot kick self');
     const target=this.file.players.find(p=>p.id===targetId);assert(target,'player not found');
     this.file.players=this.file.players.filter(p=>p.id!==targetId);
-    this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.version++;
     return target.id;
   })}
   configure(token:string,patch:Partial<Options>){return this.mutate(()=>{
@@ -67,7 +67,7 @@ export class BARoom {
     assert(this.file.phase==='LOBBY'&&this.file.roundId===0,'rules locked for series');
     const o={...this.file.options,...patch};
     assert(['CONTAINS_D3','OWNER_ANY'].includes(o.firstLead)&&['FINAL','BASE'].includes(o.soloScoreBasis)&&typeof o.advanceExchange==='boolean'&&[0,15,30,45,60].includes(o.turnSeconds)&&[30,45,60].includes(o.returnSeconds),'unsupported rules');
-    this.file.options=o;this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.options=o;this.file.version++;
   })}
   ready(token:string,ready:boolean,actionId:string){return this.mutate(()=>{
     const p=this.player(token);assert(!p.bot,'bot actions are server only');

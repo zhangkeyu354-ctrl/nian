@@ -218,7 +218,6 @@ export class RKRoom {
             this.file.variant = variant;
             this.file.minutes = minutes;
             this.file.games = games;
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "ADD_BOT": {
