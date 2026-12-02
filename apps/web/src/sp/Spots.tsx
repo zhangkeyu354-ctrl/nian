@@ -401,7 +401,7 @@ function Lobby({ room }: { room: ReturnType<typeof useSPRoom> }) {
           </>
         )}
         <button className="sp-link" onClick={() => setRules(true)}>
-          📖 规则说明
+          规则说明
         </button>
         <a className="sp-link" href="/">
           ← 返回游戏大厅
@@ -504,7 +504,7 @@ function Lobby({ room }: { room: ReturnType<typeof useSPRoom> }) {
         </button>
       )}
       <button className="sp-link" onClick={() => setRules(true)}>
-        📖 规则说明
+        规则说明
       </button>
       <button className="sp-link" onClick={() => room.act({ type: "LEAVE" })}>
         离开房间

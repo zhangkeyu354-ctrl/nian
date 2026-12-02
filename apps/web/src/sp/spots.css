@@ -2380,3 +2380,11 @@ img.sp-paw {
 .sp-app.game .sp-yard-grass .sp-meter.warn {
   color: #c2410c;
 }
+.sp-app.lobby {
+  background: #eef0d8 url(/assets/spots/table-bg.webp) center / cover fixed no-repeat;
+}
+.sp-lobby .sp-seat,
+.sp-lobby .sp-field input,
+.sp-lobby .sp-join input {
+  background: rgba(255, 253, 247, 0.94);
+}
