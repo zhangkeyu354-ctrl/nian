@@ -33,6 +33,7 @@ const BlackA = lazy(() => import("./ba/BlackA.tsx").then(m => ({default:m.BlackA
 const WitsWagers = lazy(() => import("./ww/WitsWagers.tsx").then(m => ({default:m.WitsWagers})));
 const MiaoDian = lazy(() => import("./md/MiaoDian.tsx").then(m => ({default:m.MiaoDian})));
 const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins})));
+const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
 const q = new URLSearchParams(location.search);
@@ -96,6 +97,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={<p>正在打开一智千金…</p>}><WitsWagers /></Suspense>
     ) : q.get("game") === "md" ? (
       <Suspense fallback={<p>正在打开喵电感应…</p>}><MiaoDian /></Suspense>
+    ) : q.get("game") === "dc" ? (
+      <Suspense fallback={<p>正在打开截码战…</p>}><Decrypto /></Suspense>
     ) : q.get("game") === "tw" ? (
       <Suspense fallback={<p>正在打开双胞胎…</p>}><Twins /></Suspense>
     ) : q.get("game") === "jx" ? (
