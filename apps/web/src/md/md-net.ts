@@ -20,7 +20,7 @@ const storage = {
     } catch {}
   },
 };
-export function useMDRoom() {
+export function useMDRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<MDSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -29,9 +29,9 @@ export function useMDRoom() {
     latest = useRef<MDSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("md:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("md:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: MDSnapshot) => {
     if (latest.current?.code === s.code && latest.current.version > s.version)

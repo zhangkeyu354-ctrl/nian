@@ -59,8 +59,8 @@ function Rules({ open }: { open?: boolean }) {
 }
 
 /* ---------------- 入口 ---------------- */
-export function NightNinja() {
-  const room = useNNRoom();
+export function NightNinja(credentials: { code?: string; token?: string } = {}) {
+  const room = useNNRoom(credentials);
   const s = room.snapshot;
   const [name, setName] = useState(() => storage.get("nn:name") || storage.get("sk:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");

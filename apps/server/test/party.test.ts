@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Server } from "socket.io";
 import { io as clientIo, type Socket } from "socket.io-client";
 import { attachParty, type PartyAdapter } from "../src/party.ts";
+import { withWinnerPoints } from "../src/party-adapters/action.ts";
 
 const resources: Array<() => void | Promise<void>> = [];
 afterEach(async () => { for (const close of resources.splice(0).reverse()) await close(); });
@@ -64,4 +65,19 @@ it("transfers host after timeout and rejects a kicked member", async () => {
   expect(store.get(first.code).hostId).toBe(second.memberId);
   expect((await emit(b, "party:kick", { code: first.code, token: second.token, memberId: first.memberId })).ok).toBe(true);
   expect((await emit(b, "party:join", { code: first.code, token: first.token })).ok).toBe(false);
+});
+
+it("awards equal points to teammates when an adapter reports shared points", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  store.adapters.get("test")!.result = () => ({ finished: true, ranking: [0, 1], points: [2, 2] });
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect((await emit(b, "party:back", { code: first.code, token: second.token })).ok).toBe(true);
+  expect(store.get(first.code).members.map(m => m.points)).toEqual([2, 2]);
+});
+
+it("maps winning seat indices to shared team points", () => {
+  const base: PartyAdapter = { game: "teams", min: 4, max: 4, bots: false, start: () => ({ code: "TEST", seats: [] }), result: () => ({ finished: true, ranking: [2, 0, 3, 1] }) };
+  expect(withWinnerPoints(base, () => [0, 2]).result("TEST")?.points).toEqual([4, 0, 4, 0]);
 });

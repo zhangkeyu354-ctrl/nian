@@ -20,7 +20,7 @@ const storage = {
     } catch {}
   },
 };
-export function useSSRoom() {
+export function useSSRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<SSSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -29,9 +29,9 @@ export function useSSRoom() {
     latest = useRef<SSSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("ss:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("ss:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: SSSnapshot) => {
     latest.current = s;

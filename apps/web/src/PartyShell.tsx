@@ -11,19 +11,9 @@ interface Enter { game: string; code: string; token: string; playerId: string }
 interface PartyAck { ok: boolean; error?: string; code?: string; token?: string; memberId?: string; snapshot?: Snapshot; enter?: Enter | null }
 
 const nameFor = (game: string) => GAMES.find(g => g.id === (game === "cs" ? "crime-scene" : game))?.title ?? game;
-function gameTokenKey(game: string, code: string) {
-  if (game === "dbd") return "dbd-seat-" + code;
-  if (game === "cs") return "crime-scene:" + code;
-  if (game === "dm") return "dm-token-" + code;
-  if (game === "tp" || game === "fa") return "dp-token-" + code;
-  if (game === "xb") return "xb-token:" + code;
-  if (["ma", "cn", "rr", "kb", "bf", "ta", "ba"].includes(game)) return game + "-seat-" + code;
-  return game + ":" + code;
-}
 function PartyGame({ partyCode, entry, children }: { partyCode: string; entry: Enter; children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
-    try { localStorage.setItem(gameTokenKey(entry.game, entry.code), entry.token); } catch { /* private mode */ }
     const params = new URLSearchParams({ party: partyCode, room: entry.code });
     if (entry.game === "dbd") params.set("online", "1"); else params.set("game", entry.game === "cs" ? "crime-scene" : entry.game);
     history.replaceState(null, "", "/?" + params.toString());
@@ -32,7 +22,7 @@ function PartyGame({ partyCode, entry, children }: { partyCode: string; entry: E
   return ready ? <>{children}</> : <p>正在进入游戏…</p>;
 }
 
-export function PartyShell({ renderGame }: { renderGame: (game: string) => React.ReactNode }) {
+export function PartyShell({ renderGame }: { renderGame: (game: string, credentials: { code: string; token: string }) => React.ReactNode }) {
   const socket = useMemo(() => io({ transports: ["websocket", "polling"] }), []);
   const joining = useRef(false);
   const initialCode = new URLSearchParams(location.search).get("party")?.toUpperCase() ?? "";
@@ -120,7 +110,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string) => React
     {error && <p role="alert" className="party-error">{error}</p>}
     {emote && <div className="party-emote-float" aria-live="polite">{emote}</div>}
     {!snapshot ? <main className="party-loading"><h1>再来一局</h1><p>正在进入派对房…</p>{error && <a href="/">回游戏大厅</a>}</main> : gameMode ? (
-      entry ? <div className="party-game" onClickCapture={captureReturn}><PartyGame key={entry.game + entry.code} partyCode={code} entry={entry}>{renderGame(entry.game)}</PartyGame></div> : <main className="party-wait"><h1>{nameFor(snapshot.status.type === "IN_GAME" ? snapshot.status.game : "")}</h1><p>{spectating || "正在进入游戏…"}</p><button onClick={back}>回派对房</button></main>
+      entry ? <div className="party-game" onClickCapture={captureReturn}><PartyGame key={entry.game + entry.code} partyCode={code} entry={entry}>{renderGame(entry.game, { code: entry.code, token: entry.token })}</PartyGame></div> : <main className="party-wait"><h1>{nameFor(snapshot.status.type === "IN_GAME" ? snapshot.status.game : "")}</h1><p>{spectating || "正在进入游戏…"}</p><button onClick={back}>回派对房</button></main>
     ) : <main className="party-lobby">
       <h1>今晚玩哪个？</h1><p>派对房 {code} · {onlineCount} 人在线 · {host ? "你是房主，选一款游戏" : "等房主选游戏"}</p>
       <label>我的名字 <input value={name} onChange={e => setName(e.target.value)} maxLength={16} /><button onClick={rename}>保存名字</button></label>

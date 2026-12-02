@@ -30,6 +30,7 @@ try {
   for (const page of [a, b]) {
     await page.locator(".party-game").waitFor({ timeout: 20_000 });
     await page.locator(".dd-main").waitFor({ timeout: 20_000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem("dd:" + new URL(location.href).searchParams.get("room"))), null);
     assert.equal(await page.evaluate(() => [...(window as any).__partyVoicePeers.values()][0].pc === (window as any).__partyPcBefore), true);
   }
   await a.getByRole("button", { name: "回派对房", exact: true }).first().click();
@@ -39,6 +40,7 @@ try {
   for (const page of [a, b]) {
     await page.locator(".party-game").waitFor({ timeout: 20_000 });
     await page.locator(".tw-stage").waitFor({ timeout: 20_000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem("tw:" + new URL(location.href).searchParams.get("room"))), null);
     assert.equal(await page.evaluate(() => [...(window as any).__partyVoicePeers.values()][0].pc === (window as any).__partyPcBefore), true);
   }
   assert.deepEqual(errors, []);

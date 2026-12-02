@@ -2,8 +2,9 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { RoomStore } from "../rooms.ts";
 import type { PartyAdapter } from "../party.ts";
+import { withWinnerPoints } from "./action.ts";
 export function dbdParty(store: RoomStore, directory: string): PartyAdapter {
-  return { game: "dbd", min: 3, max: 5, bots: true,
+  return withWinnerPoints({ game: "dbd", min: 3, max: 5, bots: true,
     start(members, opts) {
       const count = members.length;
       if (!(count >= 3 && count <= 5 && opts.addBots === 0) && !(count === 1 && opts.addBots === 4)) throw Error("黎明杀机需 3–5 名玩家，或 1 人加 4 名人机练习");
@@ -20,5 +21,8 @@ export function dbdParty(store: RoomStore, directory: string): PartyAdapter {
       if (!room || !winner) return null;
       return { finished: true, ranking: room.file.seats.map((_, i) => i).sort((a, b) => Number(room.file.seats[b].side === winner) - Number(room.file.seats[a].side === winner)) };
     },
-  };
+  }, code => {
+    const room = store.rooms.get(code), winner = room?.state?.winner;
+    return room && winner ? room.file.seats.flatMap((s, i) => s.side === winner ? [i] : []) : [];
+  });
 }

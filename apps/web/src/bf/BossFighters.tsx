@@ -219,9 +219,9 @@ export function Story({ mode, bossId, moment, open = true, inBook = false }: { m
 const raceName = (id: string | null, lv = 1) => (id ? IDENTITIES[id]?.levelNames[lv - 1] ?? id : "未选");
 const clsName = (id: string | null, lv = 1) => (id ? IDENTITIES[id]?.levelNames[lv - 1] ?? id : "未选");
 
-export function BossFighters() {
+export function BossFighters(credentials: { code?: string; token?: string } = {}) {
   const q = new URLSearchParams(location.search);
-  const room = q.get("room")?.toUpperCase() ?? "";
+  const room = credentials.code ?? q.get("room")?.toUpperCase() ?? "";
   const [err, setErr] = useState("");
   useEffect(() => {
     document.title = "魔王试炼：码上开战";
@@ -232,11 +232,11 @@ export function BossFighters() {
     });
   }, [room]);
   if (!room) return <div className="bf-world bf-center">{err || "正在创建房间…"}</div>;
-  return <RoomView code={room} />;
+  return <RoomView code={room} token={credentials.token} />;
 }
 
-function RoomView({ code }: { code: string }) {
-  const net = useBFRoom(code);
+function RoomView({ code, token }: { code: string; token?: string }) {
+  const net = useBFRoom(code, { token });
   const { snap } = net;
   const bossNow = snap?.stage === "game" && snap.view ? snap.view.bossId : null;
   useEffect(() => {

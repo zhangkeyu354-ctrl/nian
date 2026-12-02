@@ -164,9 +164,9 @@ function PoolEditor({
     </section>
   );
 }
-export function DyingMessage() {
+export function DyingMessage(credentials: { code?: string; token?: string } = {}) {
   const [code, setCode] = useState(
-    () => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+    () => credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
   );
   const [snap, setSnap] = useState<DMSnapshot | null>(null),
     [connected, setConnected] = useState(false),
@@ -184,7 +184,7 @@ export function DyingMessage() {
   const socket = useMemo(() => io({ autoConnect: false }), []),
     codeRef = useRef(code);
   codeRef.current = code;
-  const token = () => localStorage.getItem("dm-token-" + codeRef.current) ?? "";
+  const token = () => credentials.token ?? localStorage.getItem("dm-token-" + codeRef.current) ?? "";
   useEffect(() => {
     document.title = "请留遗言 · 桌游合集";
     const update = (s: DMSnapshot) => {

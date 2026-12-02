@@ -16,8 +16,8 @@ const storage = {
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
 };
 
-export function Twins() {
-  const room = useTWRoom();
+export function Twins(credentials: { code?: string; token?: string } = {}) {
+  const room = useTWRoom(credentials);
   const s = room.snapshot;
   useSeenSync("tw", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, s?.view?.slots ?? [], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => storage.get("tw:name"));

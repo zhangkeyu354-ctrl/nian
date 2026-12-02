@@ -1083,8 +1083,8 @@ function Game({ room, v }: { room: Room; v: DDView }) {
   );
 }
 
-export function DoodleDash() {
-  const room = useDDRoom();
+export function DoodleDash(credentials: { code?: string; token?: string } = {}) {
+  const room = useDDRoom(credentials);
   const v = room.snapshot?.view;
   useSeenSync("dd", { code: room.snapshot?.code, seated: room.snapshot?.mySeat != null, inGame: !!v && v.phase !== "FINISHED" }, [v?.cardKey], (ids) => room.act({ type: "SEEN", ids }));
   useEffect(() => {

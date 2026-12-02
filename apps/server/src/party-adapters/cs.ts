@@ -14,7 +14,8 @@ export function crimeSceneParty(store: CrimeSceneRoomStore): PartyAdapter {
     result(code) {
       const state = store.rooms.get(code)?.file.state;
       if (state?.phase !== "result") return null;
-      return { finished: true, ranking: state.roles.map((_, i) => i).sort((a, b) => Number((state.winner === "evil") === ["killer", "accomplice"].includes(state.roles[b])) - Number((state.winner === "evil") === ["killer", "accomplice"].includes(state.roles[a]))) };
+      const won = (seat: number) => (state.winner === "evil") === ["killer", "accomplice"].includes(state.roles[seat]);
+      return { finished: true, ranking: state.roles.map((_, i) => i).sort((a, b) => Number(won(b)) - Number(won(a))), points: state.roles.map((_, i) => won(i) ? state.roles.length : 0) };
     },
   };
 }

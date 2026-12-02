@@ -52,7 +52,7 @@ const call = <T>(ev: string, payload: unknown) =>
 export const createCNRoom = () => call<{ code: string }>(CN_EVENTS.create, {});
 
 /** 加入房间并持续接收更新；断线重连后自动带凭证回到原座位 */
-export function useCNRoom(code: string) {
+export function useCNRoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<CNRoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
@@ -67,7 +67,7 @@ export function useCNRoom(code: string) {
       setSnap(v);
     };
     const join = async () => {
-      const res = await call<{ snapshot: CNRoomSnapshot }>(CN_EVENTS.join, { code, token: loadToken(code) });
+      const res = await call<{ snapshot: CNRoomSnapshot }>(CN_EVENTS.join, { code, token: credentials?.token ?? loadToken(code) });
       if (res.ok) {
         accept(res.snapshot);
         setError("");
@@ -108,13 +108,13 @@ export function useCNRoom(code: string) {
     return null;
   }
   async function lobby(action: CNLobbyAction) {
-    const token = loadToken(code);
+    const token = credentials?.token ?? loadToken(code);
     if (!token) return "请先加入房间";
     const res = await call(CN_EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
   }
   async function send(command: CNClientCommand) {
-    const token = loadToken(code);
+    const token = credentials?.token ?? loadToken(code);
     if (!token || !latest.current) return "请先加入房间";
     const res = await call(CN_EVENTS.command, { code, token, version: latest.current.version, command });
     return res.ok ? null : res.error;

@@ -69,8 +69,8 @@ function TileFace({
   );
 }
 type Drag = { ids: string[]; x: number; y: number; forbidden?: boolean };
-export function Rummikub() {
-  const net = useRKRoom();
+export function Rummikub(credentials: { code?: string; token?: string } = {}) {
+  const net = useRKRoom(credentials);
   const s = net.snapshot,
     v = s?.view;
   const mine = !!v && v.phase === "PLAYING" && v.current === v.me;

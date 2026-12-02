@@ -20,7 +20,7 @@ const storage = {
     } catch {}
   },
 };
-export function useRKRoom() {
+export function useRKRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<RKSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -29,9 +29,9 @@ export function useRKRoom() {
     latest = useRef<RKSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("rk:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("rk:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: RKSnapshot) => {
     latest.current = s;

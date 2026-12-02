@@ -11,7 +11,7 @@ export interface PartyAdapter {
   max: number;
   bots: boolean;
   start(members: { name: string }[], opts: { addBots: number; settings?: unknown }): { code: string; seats: { token: string; playerId: string }[] };
-  result(code: string): null | { finished: true; ranking: number[] };
+  result(code: string): null | { finished: true; ranking: number[]; points?: number[] };
 }
 interface Member { id: string; name: string; token: string; online: boolean; offlineAt?: number; points: number; activeSeat?: { game: string; code: string; token: string; playerId: string } }
 interface PartyFile { code: string; members: Member[]; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; seatMemberIds: string[] }; updatedAt: number; nextPriority: string[] }
@@ -137,7 +137,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       publish(room);
       return {};
     });
-    handle("party:back", req => { const { room, member } = auth(req); if (room.status.type !== "IN_GAME") return {}; const { game, code, seatMemberIds } = room.status; const finished = store.adapters.get(game)?.result(code); if (member.id !== room.hostId && !finished) throw Error("对局尚未结束，只有房主能返回派对房"); if (finished) finished.ranking.forEach((seat, rank) => { const player = room.members.find(m => m.id === seatMemberIds[seat]); if (player) player.points += Math.max(0, seatMemberIds.length - rank); }); room.members.forEach(m => { delete m.activeSeat; }); room.status = { type: "LOBBY" }; store.save(room); publish(room); return {}; });
+    handle("party:back", req => { const { room, member } = auth(req); if (room.status.type !== "IN_GAME") return {}; const { game, code, seatMemberIds } = room.status; const finished = store.adapters.get(game)?.result(code); if (member.id !== room.hostId && !finished) throw Error("对局尚未结束，只有房主能返回派对房"); if (finished) finished.ranking.forEach((seat, rank) => { const player = room.members.find(m => m.id === seatMemberIds[seat]); if (player) player.points += finished.points?.[seat] ?? Math.max(0, seatMemberIds.length - rank); }); room.members.forEach(m => { delete m.activeSeat; }); room.status = { type: "LOBBY" }; store.save(room); publish(room); return {}; });
     handle("party:leave", req => { const { room, member } = auth(req); room.members = room.members.filter(m => m !== member); if (room.hostId === member.id) room.hostId = room.members.find(m => m.online)?.id ?? room.members[0]?.id ?? ""; (socket.data.voiceLeave as (() => void) | undefined)?.(); sockets.delete(member.id); socket.leave("party:" + room.code); attached = null; store.save(room); publish(room); return {}; });
     socket.on("disconnect", () => { if (!attached) return; const room = store.rooms.get(attached.code); const member = room?.members.find(m => m.id === attached!.id); if (room && member && sockets.get(member.id) === socket) { sockets.delete(member.id); member.online = false; member.offlineAt = Date.now(); store.save(room); publish(room); } });
   });

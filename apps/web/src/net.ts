@@ -57,7 +57,7 @@ export async function createRoom(req: CreateRoomRequest) {
 }
 
 /** 加入房间并持续接收更新；断线后自动带 token 重连回原座位 */
-export function useRoom(code: string | null) {
+export function useRoom(code: string | null, partyToken?: string) {
   const [snap, setSnap] = useState<RoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
@@ -68,7 +68,7 @@ export function useRoom(code: string | null) {
     const join = async () => {
       const res = await call<{ snapshot: RoomSnapshot }>(EVENTS.join, {
         code,
-        token: loadToken(code),
+        token: partyToken ?? loadToken(code),
       });
       if (res.ok) {
         latest.current = res.snapshot;
@@ -123,7 +123,7 @@ export function useRoom(code: string | null) {
   /** 房间内操作（选阵营、报名、改人数、开始、选角色）；成功返回 null */
   async function lobby(action: LobbyAction) {
     if (!code) return "缺少房间号";
-    const token = loadToken(code);
+    const token = partyToken ?? loadToken(code);
     if (!token) return "请先加入房间";
     const res = await call(EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
@@ -131,7 +131,7 @@ export function useRoom(code: string | null) {
 
   async function send(c: Command) {
     if (!code || !latest.current) return "尚未连接房间";
-    const token = loadToken(code);
+    const token = partyToken ?? loadToken(code);
     if (!token) return "请先选择座位";
     const res = await call(EVENTS.command, {
       code,

@@ -20,7 +20,7 @@ const storage = {
     } catch {}
   },
 };
-export function useNDRoom() {
+export function useNDRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<NDSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -29,9 +29,9 @@ export function useNDRoom() {
     latest = useRef<NDSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("nd:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("nd:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: NDSnapshot) => {
     if (latest.current?.code === s.code && latest.current.version > s.version)

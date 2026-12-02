@@ -55,3 +55,13 @@ export function actionAdapter<R extends ActionRoom>(config: Config<R>): PartyAda
 export function rankScores(scores: number[]) {
   return scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a] || a - b);
 }
+
+/** Team games award the same points to every member of a winning side. */
+export function withWinnerPoints<A extends PartyAdapter>(base: A, winnerSeats: (code: string) => number[]): A {
+  return { ...base, result(code) {
+    const result = base.result(code);
+    if (!result) return null;
+    const winners = new Set(winnerSeats(code));
+    return { ...result, points: result.ranking.map((_, seat) => winners.has(seat) ? result.ranking.length : 0) };
+  } } as A;
+}

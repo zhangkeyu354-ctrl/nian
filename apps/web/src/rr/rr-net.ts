@@ -43,7 +43,7 @@ const call = <T>(ev: string, payload: unknown) =>
 export const createRRRoom = () => call<{ code: string }>(RR_EVENTS.create, {});
 
 /** 加入房间并持续接收更新；断线重连后自动带凭证回到原座位 */
-export function useRRRoom(code: string) {
+export function useRRRoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<RRRoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
@@ -71,7 +71,7 @@ export function useRRRoom(code: string) {
     const join = async () => {
       const res = await call<{ snapshot: RRRoomSnapshot }>(RR_EVENTS.join, {
         code,
-        token: store.get(tokenKey(code)),
+        token: credentials?.token ?? store.get(tokenKey(code)),
       });
       if (!res.ok) return setError(res.error);
       setError("");
@@ -129,13 +129,13 @@ export function useRRRoom(code: string) {
     return null;
   }
   async function lobby(action: RRLobbyAction) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(RR_EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
   }
   async function tap(command: RRClientCommand, cardNo: number) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return { error: "请先加入房间", tap: null };
     const res = await call<{ tap: RRTap | null }>(RR_EVENTS.command, {
       code,

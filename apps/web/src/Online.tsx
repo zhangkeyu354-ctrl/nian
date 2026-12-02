@@ -719,8 +719,8 @@ function SeatPicker({
   );
 }
 
-function RoomView({ code }: { code: string }) {
-  const room = useRoom(code);
+function RoomView({ code, token }: { code: string; token?: string }) {
+  const room = useRoom(code, token);
   if (room.error && !room.snap)
     return (
       <main className="lobby room-flow dbd-lobby">
@@ -767,16 +767,16 @@ function RoomView({ code }: { code: string }) {
   return <App net={net} />;
 }
 
-export function Online() {
+export function Online(credentials: { code?: string; token?: string } = {}) {
   const [, force] = useState(0);
   useEffect(() => {
     const f = () => force((n) => n + 1);
     addEventListener("popstate", f);
     return () => removeEventListener("popstate", f);
   }, []);
-  const code = params().get("room");
+  const code = credentials.code ?? params().get("room");
   return code ? (
-    <RoomView key={code} code={code.toUpperCase()} />
+    <RoomView key={code} code={code.toUpperCase()} token={credentials.token} />
   ) : (
     <CreateOrJoin />
   );

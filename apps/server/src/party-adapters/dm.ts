@@ -23,7 +23,8 @@ export function dyingMessageParty(rooms: Map<string, DMRoom>, directory: string)
     },
     result(code) {
       const s = rooms.get(code)?.file.state; if (s?.phase !== "GAME_OVER") return null;
-      return { finished: true, ranking: s.players.map((_, i) => i).sort((a, b) => Number((s.winner === "GUILTY") === isKiller(s.players[b])) - Number((s.winner === "GUILTY") === isKiller(s.players[a]))) };
+      const won = (seat: number) => (s.winner === "GUILTY") === isKiller(s.players[seat]);
+      return { finished: true, ranking: s.players.map((_, i) => i).sort((a, b) => Number(won(b)) - Number(won(a))), points: s.players.map((_, i) => won(i) ? s.players.length : 0) };
     },
   };
 }

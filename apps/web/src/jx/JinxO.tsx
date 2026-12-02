@@ -14,8 +14,8 @@ const storage = {
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
 };
 
-export function JinxO() {
-  const room = useJXRoom();
+export function JinxO(credentials: { code?: string; token?: string } = {}) {
+  const room = useJXRoom(credentials);
   const s = room.snapshot;
   useSeenSync("jx", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, [s?.view?.card?.id], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => storage.get("jx:name"));

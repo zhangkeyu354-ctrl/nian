@@ -18,7 +18,7 @@ interface Reply {
   token?: string;
   snapshot?: XBSnapshot;
 }
-export function useXB(code: string) {
+export function useXB(code: string, partyToken?: string) {
   const [snapshot, setSnapshot] = useState<XBSnapshot | null>(null),
     [connected, setConnected] = useState(false),
     [error, setError] = useState(""),
@@ -49,7 +49,7 @@ export function useXB(code: string) {
     const update = (v: XBSnapshot) =>
       setSnapshot((old) => (old && old.version > v.version ? old : v));
     s.on("connect", () => {
-      const token = safeGet("local", key);
+      const token = partyToken ?? safeGet("local", key);
       setError("");
       if (code && token) {
         send(E.join, { code, token })

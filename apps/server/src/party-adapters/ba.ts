@@ -21,7 +21,7 @@ export function blackAParty(rooms: Map<string, BARoom>, directory: string): Part
       const file = rooms.get(code)?.file;
       if (file?.phase !== "RESULT" || !file.round?.result) return null;
       const winners = new Set(file.round.result.winnerIds);
-      return { finished: true, ranking: file.players.map((_, i) => i).sort((a, b) => Number(winners.has(b)) - Number(winners.has(a))) };
+      return { finished: true, ranking: file.players.map((_, i) => i).sort((a, b) => Number(winners.has(b)) - Number(winners.has(a))), points: file.players.map((_, i) => winners.has(i) ? file.players.length : 0) };
     },
   };
 }

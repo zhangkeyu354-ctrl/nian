@@ -933,8 +933,8 @@ function RoundEnd({ room, v }: { room: ReturnType<typeof useDURoom>; v: DUView }
   );
 }
 
-export function Dnup() {
-  const room = useDURoom();
+export function Dnup(credentials: { code?: string; token?: string } = {}) {
+  const room = useDURoom(credentials);
   const v = room.snapshot?.view;
   useEffect(() => {
     document.title = "反转王牌 · 桌游";

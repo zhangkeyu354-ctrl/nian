@@ -42,8 +42,8 @@ function Rules() {
   );
 }
 
-export function WitsWagers() {
-  const room = useWWRoom();
+export function WitsWagers(credentials: { code?: string; token?: string } = {}) {
+  const room = useWWRoom(credentials);
   const s = room.snapshot;
   const sv = s?.view;
   useSeenSync("ww", { code: s?.code, seated: s?.mySeat != null, inGame: !!sv && sv.phase !== "FINISHED" }, [sv?.question.id, ...(sv?.burned ?? [])], (ids) => room.act({ type: "SEEN", ids }));

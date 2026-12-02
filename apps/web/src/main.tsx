@@ -56,35 +56,35 @@ const MagicalAthlete = lazy(() =>
     default: m.MagicalAthlete,
   })),
 );
-function renderPartyGame(game: string): React.ReactNode {
+function renderPartyGame(game: string, credentials: { code: string; token: string }): React.ReactNode {
   switch (game) {
-    case "dbd": return <Online />;
-    case "ma": return <MagicalAthlete />;
-    case "cn": return <Codenames />;
-    case "dm": return <DyingMessage />;
-    case "rr": return <ReflexRace />;
-    case "rk": return <Rummikub />;
-    case "ss": return <SodaSmugglers />;
-    case "xb": return <Xiabaiwang />;
-    case "tp": case "fa": return <DrawingParty mode={game} />;
-    case "nd": return <NaodongScale />;
-    case "kb": return <Kariba />;
-    case "bf": return <BossFighters />;
-    case "ta": return <Menace />;
-    case "du": return <Dnup />;
-    case "sk": return <SkullKing />;
-    case "cs": return <CrimeScene />;
-    case "ba": return <BlackA />;
-    case "jx": return <JinxO />;
-    case "md": return <MiaoDian />;
-    case "ww": return <WitsWagers />;
-    case "tc": return <Tucano />;
-    case "ps": return <Presages />;
-    case "nn": return <NightNinja />;
-    case "dd": return <DoodleDash />;
-    case "dc": return <Decrypto />;
-    case "tw": return <Twins />;
-    case "sp": return <Spots />;
+    case "dbd": return <Online {...credentials} />;
+    case "ma": return <MagicalAthlete {...credentials} />;
+    case "cn": return <Codenames {...credentials} />;
+    case "dm": return <DyingMessage {...credentials} />;
+    case "rr": return <ReflexRace {...credentials} />;
+    case "rk": return <Rummikub {...credentials} />;
+    case "ss": return <SodaSmugglers {...credentials} />;
+    case "xb": return <Xiabaiwang {...credentials} />;
+    case "tp": case "fa": return <DrawingParty mode={game} {...credentials} />;
+    case "nd": return <NaodongScale {...credentials} />;
+    case "kb": return <Kariba {...credentials} />;
+    case "bf": return <BossFighters {...credentials} />;
+    case "ta": return <Menace {...credentials} />;
+    case "du": return <Dnup {...credentials} />;
+    case "sk": return <SkullKing {...credentials} />;
+    case "cs": return <CrimeScene {...credentials} />;
+    case "ba": return <BlackA {...credentials} />;
+    case "jx": return <JinxO {...credentials} />;
+    case "md": return <MiaoDian {...credentials} />;
+    case "ww": return <WitsWagers {...credentials} />;
+    case "tc": return <Tucano {...credentials} />;
+    case "ps": return <Presages {...credentials} />;
+    case "nn": return <NightNinja {...credentials} />;
+    case "dd": return <DoodleDash {...credentials} />;
+    case "dc": return <Decrypto {...credentials} />;
+    case "tw": return <Twins {...credentials} />;
+    case "sp": return <Spots {...credentials} />;
     default: return <p>该游戏尚未接入</p>;
   }
 }
