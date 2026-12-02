@@ -79,6 +79,15 @@ it("lets the host explicitly transfer ownership to an online member", async () =
   expect((await emit(b, "party:kick", { code: first.code, token: second.token, memberId: third.memberId })).ok).toBe(true);
 });
 
+it("assigns a new host immediately when the last host left", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  expect((await emit(a, "party:leave", { code: first.code, token: first.token })).ok).toBe(true);
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  expect(second.snapshot.hostId).toBe(second.memberId);
+  expect(store.get(first.code).hostId).toBe(second.memberId);
+});
+
 it("lists only opted-in online parties and limits settings to the host", async () => {
   const { client, store } = await setup(); const a = await client(), b = await client();
   const first = await emit(a, "party:create", { name: "甲" });

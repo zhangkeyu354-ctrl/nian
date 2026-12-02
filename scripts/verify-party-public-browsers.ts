@@ -22,6 +22,8 @@ try {
   assert.equal(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await host.screenshot({ path: resolve(out, "party-settings-390x844.png") });
   await host.getByRole("button", { name: "保存房间信息" }).click();
+  await host.locator(".party-settings").waitFor({ state: "hidden" });
+  await host.locator(".party-visibility").filter({ hasText: "公开 · 文字房" }).waitFor();
   const body = await guest.evaluate(async () => (await fetch("/api/party/public")).json());
   const listing = body.rooms.find((r: { code: string }) => r.code === code);
   assert.equal(listing?.mode, "text"); assert.equal(listing?.description, "周五桌游 · 先文字聊聊");

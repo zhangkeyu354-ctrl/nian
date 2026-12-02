@@ -38,6 +38,11 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const joining = useRef(false);
   const initialCode = new URLSearchParams(location.search).get("party")?.toUpperCase() ?? "";
   const [code, setCode] = useState(initialCode === "NEW" ? "" : initialCode);
+  const joinedCode = useRef(initialCode === "NEW" ? "" : initialCode);
+  const entryTimer = useRef<number | null>(null);
+  const starting = useRef(false);
+  const [startPending, setStartPending] = useState(false);
+  const [partyConnected, setPartyConnected] = useState(socket.connected);
   const [token, setToken] = useState(""); const [memberId, setMemberId] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null), [entry, setEntry] = useState<Enter | null>(null);
   const [error, setError] = useState(""), [name, setName] = useState(() => localStorage.getItem("party-name") ?? "");
@@ -62,6 +67,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   };
   useEffect(() => {
     const onConnect = async () => {
+      setPartyConnected(true);
       if (joining.current) return;
       joining.current = true;
       try {
@@ -73,6 +79,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       const result = await request(target ? "party:join" : "party:create", target ? { code: target, token: prior, name: displayName } : { name: displayName });
       if (!result.ok || !result.code || !result.token || !result.memberId || !result.snapshot) { setError(result.error ?? "无法进入派对房"); return; }
       localStorage.setItem("party:" + result.code, result.token);
+      joinedCode.current = result.code;
       previous.current = result.snapshot;
       setCode(result.code); setToken(result.token); setMemberId(result.memberId); setSnapshot(result.snapshot);
       setConnectionEpoch(n => n + 1);
@@ -89,17 +96,18 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         if (message) { setToast(message); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(""), 3200); }
       }
       previous.current = next;
-      setSnapshot(next); if (next.status.type === "LOBBY") { setEntry(null); setLaunch(null); if (prev?.status.type === "IN_GAME") setSelected(null); setSpectating(""); history.replaceState(null, "", "/?party=" + next.code); }
+      setSnapshot(next); if (next.status.type === "LOBBY") { if (entryTimer.current) clearTimeout(entryTimer.current); setEntry(null); setLaunch(null); if (prev?.status.type === "IN_GAME") setSelected(null); setSpectating(""); history.replaceState(null, "", "/?party=" + next.code); }
     };
     const onLaunch = (value: { game: string }) => { setLaunch({ game: value.game, step: 3 }); for (let n = 2; n >= 1; n--) setTimeout(() => setLaunch(current => current?.game === value.game ? { game: value.game, step: n } : current), (3 - n) * 700); };
-    const onEnter = (value: Enter) => { setSelected(value.game); setTimeout(() => { setEntry(value); setSpectating(""); setLaunch(null); }, 2350); };
-    const onSpectate = (value: { message: string }) => { setSpectating(value.message); setEntry(null); setTimeout(() => setLaunch(null), 2350); };
-    const onKicked = () => { voice.leave(); if (code) localStorage.removeItem("party:" + code); setError("你已被房主移出派对房"); setSnapshot(null); };
-    const onReplaced = () => { voice.leave(); setError("此派对身份已在另一处打开"); setSnapshot(null); };
+    const onEnter = (value: Enter) => { setSelected(value.game); if (entryTimer.current) clearTimeout(entryTimer.current); entryTimer.current = window.setTimeout(() => { setEntry(value); setSpectating(""); setLaunch(null); }, 2350); };
+    const onSpectate = (value: { message: string }) => { setSpectating(value.message); setEntry(null); if (entryTimer.current) clearTimeout(entryTimer.current); entryTimer.current = window.setTimeout(() => setLaunch(null), 2350); };
+    const onKicked = () => { voice.leave(); localStorage.removeItem("party:" + joinedCode.current); if (entryTimer.current) clearTimeout(entryTimer.current); socket.disconnect(); setError("你已被房主移出派对房"); setSnapshot(null); setEntry(null); setLaunch(null); };
+    const onReplaced = () => { voice.leave(); if (entryTimer.current) clearTimeout(entryTimer.current); socket.disconnect(); setError("此派对身份已在另一处打开"); setSnapshot(null); setEntry(null); setLaunch(null); };
+    const onDisconnect = () => setPartyConnected(false);
     const onEmote = (value: { memberId: string; emoji: string }) => { setEmote(value.emoji); setTimeout(() => setEmote(""), 2200); };
-    socket.on("connect", onConnect); socket.on("party:update", onUpdate); socket.on("party:launch", onLaunch); socket.on("party:enter", onEnter); socket.on("party:spectate", onSpectate); socket.on("party:kicked", onKicked); socket.on("party:replaced", onReplaced); socket.on("party:emote", onEmote);
+    socket.on("connect", onConnect); socket.on("disconnect", onDisconnect); socket.on("party:update", onUpdate); socket.on("party:launch", onLaunch); socket.on("party:enter", onEnter); socket.on("party:spectate", onSpectate); socket.on("party:kicked", onKicked); socket.on("party:replaced", onReplaced); socket.on("party:emote", onEmote);
     if (socket.connected) void onConnect();
-    return () => { socket.off("connect", onConnect); socket.off("party:update", onUpdate); socket.off("party:launch", onLaunch); socket.off("party:enter", onEnter); socket.off("party:spectate", onSpectate); socket.off("party:kicked", onKicked); socket.off("party:replaced", onReplaced); socket.off("party:emote", onEmote); if (toastTimer.current) clearTimeout(toastTimer.current); };
+    return () => { socket.off("connect", onConnect); socket.off("disconnect", onDisconnect); socket.off("party:update", onUpdate); socket.off("party:launch", onLaunch); socket.off("party:enter", onEnter); socket.off("party:spectate", onSpectate); socket.off("party:kicked", onKicked); socket.off("party:replaced", onReplaced); socket.off("party:emote", onEmote); if (toastTimer.current) clearTimeout(toastTimer.current); if (entryTimer.current) clearTimeout(entryTimer.current); };
   }, [socket]);
   useEffect(() => { if (memberId && token && code && connectionEpoch) { voice.leave(); if (snapshot?.mode !== "text") void voice.join(memberId); } }, [memberId, token, code, connectionEpoch, snapshot?.mode, voice.join]);
   useEffect(() => () => { voice.leave(); socket.disconnect(); }, [socket]);
@@ -114,11 +122,14 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     }
   };
   const start = async (game: GameInfo) => {
+    if (starting.current) return;
+    starting.current = true; setStartPending(true);
     let bots = addBots ? Math.max(0, game.min - onlineCount) : 0;
     if (game.game === "dbd") bots = onlineCount === 1 && addBots ? 4 : 0;
-    const answer = await request("party:start", { code, token, game: game.game, addBots: bots });
-    if (!answer.ok) setError(answer.error ?? "不能开始这款游戏");
-    else { setSelected(game.game); setError(""); }
+    try { const answer = await request("party:start", { code, token, game: game.game, addBots: bots });
+      if (!answer.ok) setError(answer.error ?? "不能开始这款游戏");
+      else { setSelected(game.game); setError(""); }
+    } finally { starting.current = false; setStartPending(false); }
   };
   const sendChat = async () => { if (!message.trim()) return; const answer = await request("party:chat", { code, token, text: message }); if (answer.ok) setMessage(""); else setError(answer.error ?? "发送失败"); };
   const rename = async () => { const answer = await request("party:rename", { code, token, name }); if (answer.ok) localStorage.setItem("party-name", name); else setError(answer.error ?? "改名失败"); };
@@ -133,7 +144,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     <header className={"party-bar" + (gameMode ? " compact" : "")}>
       <div className="party-brand"><img src="/assets/brand/logo.svg" alt="" width="24" height="24" /><span className="party-brand-mark">再来一局</span><strong>{code || "连接中"}</strong><button onClick={copy} disabled={!code}>{copied ? "已复制" : "邀请"}</button></div>
       <button className="party-people-toggle" onClick={() => setPeopleOpen(v => !v)} aria-expanded={peopleOpen}>成员 {onlineCount}/{snapshot?.members.length ?? 0} <span aria-hidden="true">⌄</span></button>
-      <div className="party-voice-short"><button onClick={() => setVoiceOpen(v => !v)} aria-label="语音控制">🎙️ {voice.status === "connected" ? onlineCount > 1 ? "已连上" : "语音就绪" : voice.status === "failed" ? "网络不通" : voice.status === "connecting" ? "连接中" : snapshot?.mode === "text" ? "语音可选" : "已挂断"}</button>{gameMode && entry && <button onClick={back}>回派对房</button>}</div>
+      <div className="party-voice-short"><button onClick={() => setVoiceOpen(v => !v)} aria-label="语音控制">🎙️ {!partyConnected ? "重连中" : voice.status === "connected" ? onlineCount > 1 ? "已连上" : "语音就绪" : voice.status === "failed" ? "网络不通" : voice.status === "connecting" ? "连接中" : snapshot?.mode === "text" ? "语音可选" : "已挂断"}</button>{gameMode && entry && <button onClick={back}>回派对房</button>}</div>
       {peopleOpen && <section className="party-people" aria-label="派对成员"><div className="party-people-heading"><strong>房间成员</strong><button onClick={() => setPeopleOpen(false)} aria-label="关闭成员列表">×</button></div>{snapshot?.members.map((m, i) => <div className="party-person" key={m.id}><span className={`party-avatar${(m.id === memberId ? voice.speaking : voice.speakingMembers[m.id]) ? " speaking" : ""}`}>{m.name.slice(0, 1)}</span><div><b><span className="party-seat-number">{i + 1}号</span> {m.name}{m.id === memberId ? " · 我" : ""}</b><small>{m.id === snapshot.hostId ? "房主" : m.online ? "在线" : "离线"} · {m.points} 分{(m.id === memberId ? voice.speaking : voice.speakingMembers[m.id]) ? " · 正在说话" : ""}</small></div>{host && m.id !== memberId && <div className="party-person-actions"><button disabled={!m.online} onClick={() => void transfer(m.id)}>转让房主</button><button onClick={async () => { const result = await request("party:kick", { code, token, memberId: m.id }); if (!result.ok) setError(result.error ?? "无法移出成员"); }}>移出</button></div>}</div>)}<button className="party-leave" onClick={() => void leave()}>离开派对房</button></section>}
       {voiceOpen && <section className="party-voice" aria-label="语音控制">
         {voice.unsupported && <p>请点右上角 ··· → 在浏览器打开</p>}
@@ -146,6 +157,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       </section>}
     </header>
     {error && <p role="alert" className="party-error">{error}</p>}
+    {!partyConnected && snapshot && <p className="party-reconnecting" role="status">派对连接中断，正在重连…</p>}
     {toast && <div className="party-toast" role="status" key={toast}>{toast}</div>}
     {launch && <div className="party-launch" aria-live="polite"><div className="party-launch-card"><PartyCover game={launch.game} wide /><span>大家一起进入</span><h2>{nameFor(launch.game)}</h2><b key={launch.step}>{launch.step}</b></div></div>}
     {emote && <div className="party-emote-float" aria-live="polite">{emote}</div>}
@@ -162,7 +174,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         return <button key={game.game} className={(possible ? "ready" : botsPossible ? "bots" : "limited") + (selected === game.game ? " selected" : "")} disabled={!host || (!possible && !botsPossible && !over)} onClick={() => { setSelected(game.game); setAddBots(botsPossible); }}><PartyCover game={game.game} /><span className="party-game-label"><strong>{nameFor(game.game)}</strong><small>{game.min}–{game.max} 人 <span>·</span> {possible ? "人数合适" : botsPossible ? "可加人机" : over ? `最多 ${game.max} 人，其他人观战` : `${game.min} 人起玩`}</small></span></button>;
       })}</section>
       <button className="party-show-all" onClick={() => setShowAllGames(v => !v)}>{showAllGames ? "收起不适合的游戏" : "查看全部游戏"}</button>
-      {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={() => setSelected(null)}><section className="party-detail" role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={() => setSelected(null)} aria-label="关闭游戏详情">×</button></div><p className="party-detail-meta">{selectedInfo.min}–{selectedInfo.max} 人 · {selectedHall?.tag ?? "派对游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{selectedInfo.bots && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}<button className="party-start-button" onClick={() => void start(selectedInfo)}>带大家进入游戏 <span>→</span></button></div></section></div>}
+      {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={() => setSelected(null)}><section className="party-detail" role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={() => setSelected(null)} aria-label="关闭游戏详情">×</button></div><p className="party-detail-meta">{selectedInfo.min}–{selectedInfo.max} 人 · {selectedHall?.tag ?? "派对游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{selectedInfo.bots && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}<button className="party-start-button" disabled={startPending || !partyConnected} onClick={() => void start(selectedInfo)}>{startPending ? "正在集合大家…" : "带大家进入游戏"} <span>→</span></button></div></section></div>}
       <section className="party-chat"><h2>派对聊天</h2><div className="party-messages">{snapshot.chat.map(c => <p key={c.id}><b>{snapshot.members.find(m => m.id === c.memberId)?.name ?? "朋友"}</b>：{c.text}</p>)}</div><form onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={message} onChange={e => setMessage(e.target.value)} maxLength={300} placeholder="说点什么…" /><button>发送</button></form><div className="party-emotes">{["👍", "👏", "😂", "❤️", "😮", "🤔", "🎉", "🙋"].map((emoji, index) => <button key={emoji} onClick={() => void request("party:emote", { code, token, index })}>{emoji}</button>)}</div></section>
       <section className="party-scores"><h2>今晚累计</h2>{[...snapshot.members].sort((a, b) => b.points - a.points).map(m => <p key={m.id}>{m.name} <b>{m.points}</b></p>)}</section>
     </main>}
