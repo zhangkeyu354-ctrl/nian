@@ -208,6 +208,7 @@ export function GameHall() {
   const [fb, setFb] = useState(false);
   const tip = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState("");
+  const [partyCode, setPartyCode] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
   const [choices, setChoices] = useState<Game[]>([]);
   const [busy, setBusy] = useState(false);
@@ -270,6 +271,13 @@ export function GameHall() {
         </button>
         </span>
       </header>
+      <section className="hall2-party-entry" aria-label="语音派对房">
+        <a href="/?party=new">🎙️ 开派对房</a>
+        <form onSubmit={e => { e.preventDefault(); if (partyCode.length === 4) location.href = "/?party=" + partyCode; }}>
+          <input aria-label="输入派对房号" placeholder="派对房号" maxLength={4} value={partyCode} onChange={e => setPartyCode(e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, ""))} />
+          <button disabled={partyCode.length !== 4}>进入派对</button>
+        </form>
+      </section>
 
       <form className="hall2-join" onSubmit={join}>
         <span className="hall2-key" aria-hidden="true">#</span>

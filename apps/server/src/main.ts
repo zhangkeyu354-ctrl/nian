@@ -1,4 +1,33 @@
 import { createServer } from "node:http";
+import { attachParty } from "./party.ts";
+import { attachVoice, serveIce } from "./voice.ts";
+import { doodleDashParty } from "./party-adapters/dd.ts";
+import { twinsParty } from "./party-adapters/tw.ts";
+import { dnupParty } from "./party-adapters/du.ts";
+import { presagesParty } from "./party-adapters/ps.ts";
+import { tucanoParty } from "./party-adapters/tc.ts";
+import { spotsParty } from "./party-adapters/sp.ts";
+import { nightNinjaParty } from "./party-adapters/nn.ts";
+import { skullKingParty } from "./party-adapters/sk.ts";
+import { jinxOParty } from "./party-adapters/jx.ts";
+import { miaoDianParty } from "./party-adapters/md.ts";
+import { witsWagersParty } from "./party-adapters/ww.ts";
+import { naodongParty } from "./party-adapters/nd.ts";
+import { rummikubParty } from "./party-adapters/rk.ts";
+import { sodaParty } from "./party-adapters/ss.ts";
+import { magicalAthleteParty } from "./party-adapters/ma.ts";
+import { codenamesParty } from "./party-adapters/cn.ts";
+import { reflexRaceParty } from "./party-adapters/rr.ts";
+import { karibaParty } from "./party-adapters/kb.ts";
+import { bossFightersParty } from "./party-adapters/bf.ts";
+import { menaceParty } from "./party-adapters/ta.ts";
+import { dyingMessageParty } from "./party-adapters/dm.ts";
+import { blackAParty } from "./party-adapters/ba.ts";
+import { crimeSceneParty } from "./party-adapters/cs.ts";
+import { drawingParty } from "./party-adapters/drawing.ts";
+import { xiabaiwangParty } from "./party-adapters/xb.ts";
+import { dbdParty } from "./party-adapters/dbd.ts";
+import { decryptoParty } from "./party-adapters/dc.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
@@ -110,6 +139,10 @@ function httpKind(path: string, status: number) {
 }
 const http = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
+  if (url.pathname === "/api/voice/ice" && req.method === "GET") {
+    void serveIce(req, res);
+    return;
+  }
   {
     let n = 0;
     const w = res.write.bind(res), e = res.end.bind(res);
@@ -516,6 +549,37 @@ const rrStore = attachReflexRace(
 );
 
 const xbStore = attachXiabaiwang(io, resolve(process.env.XB_DATA_DIR ?? join(DATA, '../xb-rooms')), {maxRooms:MAX_ROOMS,idleMs:ROOM_IDLE_MS});
+const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
+  doodleDashParty(ddStore.rooms, resolve(process.env.DD_DATA_DIR ?? join(DATA, "../dd-rooms"))),
+  twinsParty(twStore.rooms, resolve(process.env.TW_DATA_DIR ?? join(DATA, "../tw-rooms"))),
+  dnupParty(duStore.rooms, resolve(process.env.DU_DATA_DIR ?? join(DATA, "../du-rooms"))),
+  presagesParty(psStore.rooms, resolve(process.env.PS_DATA_DIR ?? join(DATA, "../ps-rooms"))),
+  tucanoParty(tcStore.rooms, resolve(process.env.TC_DATA_DIR ?? join(DATA, "../tc-rooms"))),
+  spotsParty(spStore.rooms, resolve(process.env.SP_DATA_DIR ?? join(DATA, "../sp-rooms"))),
+  nightNinjaParty(nnStore.rooms, resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms"))),
+  skullKingParty(skStore.rooms, resolve(process.env.SK_DATA_DIR ?? join(DATA, "../sk-rooms"))),
+  jinxOParty(jxStore.rooms, resolve(process.env.JX_DATA_DIR ?? join(DATA, "../jx-rooms"))),
+  miaoDianParty(mdStore.rooms, resolve(process.env.MD_DATA_DIR ?? join(DATA, "../md-rooms"))),
+  witsWagersParty(wwStore.rooms, resolve(process.env.WW_DATA_DIR ?? join(DATA, "../ww-rooms"))),
+  naodongParty(ndStore.rooms, resolve(process.env.ND_DATA_DIR ?? join(DATA, "../nd-rooms"))),
+  rummikubParty(rkStore.rooms, resolve(process.env.RK_DATA_DIR ?? join(DATA, "../rk-rooms"))),
+  sodaParty(ssStore.rooms, resolve(process.env.SS_DATA_DIR ?? join(DATA, "../ss-rooms"))),
+  magicalAthleteParty(maStore),
+  codenamesParty(cnStore),
+  reflexRaceParty(rrStore),
+  karibaParty(kbStore),
+  bossFightersParty(bfStore),
+  menaceParty(taStore),
+  dyingMessageParty(dmStore.rooms, resolve(process.env.DM_DATA_DIR ?? join(DATA, "../dm-rooms"))),
+  blackAParty(baStore.rooms, resolve(process.env.BA_DATA_DIR ?? join(DATA, "../ba-rooms"))),
+  crimeSceneParty(csStore),
+  drawingParty("tp", dpStore.rooms, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms"))),
+  drawingParty("fa", dpStore.rooms, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms"))),
+  xiabaiwangParty(xbStore.rooms, resolve(process.env.XB_DATA_DIR ?? join(DATA, "../xb-rooms"))),
+  dbdParty(store, DATA),
+  decryptoParty(dcStore.rooms, resolve(process.env.DC_DATA_DIR ?? join(DATA, "../dc-rooms"))),
+]);
+attachVoice(io, partyStore);
 
 const dbdBotTimers = new Map<string, ReturnType<typeof setTimeout>>();
 function scheduleDbdBot(room: Room) {

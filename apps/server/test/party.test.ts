@@ -1,0 +1,67 @@
+import { afterEach, expect, it } from "vitest";
+import { createServer } from "node:http";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Server } from "socket.io";
+import { io as clientIo, type Socket } from "socket.io-client";
+import { attachParty, type PartyAdapter } from "../src/party.ts";
+
+const resources: Array<() => void | Promise<void>> = [];
+afterEach(async () => { for (const close of resources.splice(0).reverse()) await close(); });
+
+async function setup() {
+  const dir = mkdtempSync(join(tmpdir(), "party-test-"));
+  const http = createServer();
+  const io = new Server(http);
+  const adapter: PartyAdapter = {
+    game: "test", min: 2, max: 2, bots: false,
+    start(members) { return { code: "GAME", seats: members.map((_, i) => ({ token: `private-${i}`, playerId: `seat-${i}` })) }; },
+    result() { return { finished: true, ranking: [0, 1] }; },
+  };
+  const store = attachParty(io, dir, [adapter]);
+  await new Promise<void>(resolve => http.listen(0, "127.0.0.1", resolve));
+  const port = (http.address() as { port: number }).port;
+  const clients: Socket[] = [];
+  const client = async () => {
+    const socket = clientIo(`http://127.0.0.1:${port}`, { transports: ["websocket"] }); clients.push(socket);
+    await new Promise<void>(resolve => socket.once("connect", resolve)); return socket;
+  };
+  resources.push(async () => { clients.forEach(c => c.disconnect()); await new Promise<void>(resolve => io.close(() => resolve())); rmSync(dir, { recursive: true, force: true }); });
+  return { client, store };
+}
+
+const emit = (socket: Socket, event: string, data: unknown) => socket.timeout(2000).emitWithAck(event, data) as Promise<any>;
+
+it("creates, joins, sends only each member's credential, and returns to lobby", async () => {
+  const { client } = await setup(); const a = await client(), b = await client(), c = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  const third = await emit(c, "party:join", { code: first.code, name: "丙" });
+  expect(first.code).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
+  const enterA = new Promise<any>(resolve => a.once("party:enter", resolve));
+  const enterB = new Promise<any>(resolve => b.once("party:enter", resolve));
+  const waiting = new Promise<any>(resolve => c.once("party:spectate", resolve));
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect((await enterA).token).toBe("private-0");
+  expect((await enterB).token).toBe("private-1");
+  expect((await waiting).message).toContain("下局优先");
+  expect(second.snapshot.members[0]).not.toHaveProperty("token");
+  expect(third.snapshot.members[1]).not.toHaveProperty("token");
+  expect((await emit(b, "party:back", { code: first.code, token: second.token })).ok).toBe(true);
+  const nextC = new Promise<any>(resolve => c.once("party:enter", resolve));
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect((await nextC).token).toBe("private-0");
+});
+
+it("transfers host after timeout and rejects a kicked member", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  a.disconnect();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  store.transfer(store.get(first.code), Date.now() + 61_000);
+  expect(store.get(first.code).hostId).toBe(second.memberId);
+  expect((await emit(b, "party:kick", { code: first.code, token: second.token, memberId: first.memberId })).ok).toBe(true);
+  expect((await emit(b, "party:join", { code: first.code, token: first.token })).ok).toBe(false);
+});

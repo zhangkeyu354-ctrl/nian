@@ -1,0 +1,46 @@
+import { chromium } from "playwright";
+import { strict as assert } from "node:assert";
+
+const base = process.env.PARTY_TEST_URL ?? "http://127.0.0.1:3105";
+const browser = await chromium.launch({ headless: true, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const first = await browser.newContext({ permissions: ["microphone"] });
+const second = await browser.newContext({ permissions: ["microphone"] });
+const a = await first.newPage(), b = await second.newPage();
+const errors: string[] = [];
+for (const page of [a, b]) page.on("pageerror", error => errors.push(error.message));
+try {
+  await a.goto(base + "/?party=new");
+  await a.locator(".party-lobby").waitFor({ timeout: 15_000 });
+  const code = new URL(a.url()).searchParams.get("party");
+  assert.match(code ?? "", /^[A-HJ-NP-Z2-9]{4}$/);
+  await b.goto(base + "/?party=" + code);
+  await b.locator(".party-lobby").waitFor({ timeout: 15_000 });
+  await a.waitForFunction(() => {
+    const peers = (window as any).__partyVoicePeers as Map<string, any> | undefined;
+    return peers?.size === 1 && [...peers.values()][0].pc.connectionState === "connected";
+  }, undefined, { timeout: 20_000 });
+  await b.waitForFunction(() => {
+    const peers = (window as any).__partyVoicePeers as Map<string, any> | undefined;
+    return peers?.size === 1 && [...peers.values()][0].pc.connectionState === "connected";
+  }, undefined, { timeout: 20_000 });
+  for (const page of [a, b]) await page.evaluate(() => { (window as any).__partyPcBefore = [...(window as any).__partyVoicePeers.values()][0].pc; });
+  await a.locator(".party-games button").filter({ hasText: "秒懂" }).click();
+  await a.getByLabel("用人机补位").check();
+  await a.getByRole("button", { name: "带大家进入游戏" }).click();
+  for (const page of [a, b]) {
+    await page.locator(".party-game").waitFor({ timeout: 20_000 });
+    await page.locator(".dd-main").waitFor({ timeout: 20_000 });
+    assert.equal(await page.evaluate(() => [...(window as any).__partyVoicePeers.values()][0].pc === (window as any).__partyPcBefore), true);
+  }
+  await a.getByRole("button", { name: "回派对房", exact: true }).first().click();
+  for (const page of [a, b]) await page.locator(".party-lobby").waitFor({ timeout: 15_000 });
+  await a.locator(".party-games button").filter({ hasText: "双胞胎" }).click();
+  await a.getByRole("button", { name: "带大家进入游戏" }).click();
+  for (const page of [a, b]) {
+    await page.locator(".party-game").waitFor({ timeout: 20_000 });
+    await page.locator(".tw-stage").waitFor({ timeout: 20_000 });
+    assert.equal(await page.evaluate(() => [...(window as any).__partyVoicePeers.values()][0].pc === (window as any).__partyPcBefore), true);
+  }
+  assert.deepEqual(errors, []);
+  console.log(`PASS: 2 browsers joined ${code}, voice peer stayed identical through 秒懂 → 派对房 → 双胞胎`);
+} finally { await browser.close(); }

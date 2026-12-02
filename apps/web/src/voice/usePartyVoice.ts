@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Socket } from "socket.io-client";
+
+type Peer = { pc: RTCPeerConnection; memberId: string; gain?: GainNode; retries: number; timer?: number; candidates: RTCIceCandidateInit[] };
+type Signal = { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
+type Member = { id: string; name: string };
+const media = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false } as const;
+const wechatIPhone = /iPhone|iPad|iPod/i.test(navigator.userAgent) && /MicroMessenger/i.test(navigator.userAgent);
+
+export function usePartyVoice(socket: Socket | null, code: string, token: string, members: Member[]) {
+  const [status, setStatus] = useState<"off" | "connecting" | "connected" | "failed">("off");
+  const [muted, setMuted] = useState(false), [pushToTalk, setPushToTalk] = useState(false);
+  const [listenOnly, setListenOnly] = useState(false), [speaking, setSpeaking] = useState(false);
+  const [peerStates, setPeerStates] = useState<Record<string, string>>({});
+  const peers = useRef(new Map<string, Peer>()), stream = useRef<MediaStream | null>(null), context = useRef<AudioContext | null>(null);
+  const active = useRef(false), mutedRef = useRef(false), pttRef = useRef(false), held = useRef(false);
+  const identity = useRef<{ code: string; token: string; members: Member[]; tokenMemberId?: string }>({ code, token, members }); identity.current = { ...identity.current, code, token, members };
+  const ice = useRef<RTCIceServer[]>([{ urls: "stun:stun.cloudflare.com:3478" }]);
+  const volumes = useRef<Record<string, number>>({});
+  useEffect(() => { (window as Window & { __partyVoicePeers?: Map<string, Peer> }).__partyVoicePeers = peers.current; }, []);
+  const applyTrack = useCallback(() => { stream.current?.getAudioTracks().forEach(t => { t.enabled = !mutedRef.current && (!pttRef.current || held.current); }); }, []);
+  const emitSignal = useCallback((to: string, data: Signal) => socket?.emit("voice:signal", { to, data }), [socket]);
+  const closePeer = useCallback((id: string) => {
+    const p = peers.current.get(id); if (!p) return;
+    if (p.timer) clearTimeout(p.timer);
+    p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.close(); p.gain?.disconnect(); peers.current.delete(id);
+    setPeerStates(prev => { const next = { ...prev }; delete next[id]; return next; });
+  }, []);
+  const makePeer = useCallback((peerId: string, memberId: string) => {
+    const existing = peers.current.get(peerId); if (existing) return existing.pc;
+    const pc = new RTCPeerConnection({ iceServers: ice.current });
+    const peer: Peer = { pc, memberId, retries: 0, candidates: [] }; peers.current.set(peerId, peer);
+    if (stream.current) for (const track of stream.current.getAudioTracks()) {
+      const sender = pc.addTrack(track, stream.current);
+      void Promise.resolve().then(async () => {
+        const params = sender.getParameters(); params.encodings ??= [{}]; params.encodings[0].maxBitrate = 32_000;
+        try { await sender.setParameters(params); } catch { /* browser codec limits */ }
+      });
+    } else pc.addTransceiver("audio", { direction: "recvonly" });
+    const transceiver = pc.getTransceivers().find(t => t.receiver.track.kind === "audio");
+    const codecs = RTCRtpReceiver.getCapabilities?.("audio")?.codecs;
+    if (transceiver && codecs) { const opus = codecs.filter(c => c.mimeType.toLowerCase() === "audio/opus"); if (opus.length) transceiver.setCodecPreferences([...opus, ...codecs.filter(c => !opus.includes(c))]); }
+    pc.onicecandidate = e => { if (e.candidate) emitSignal(peerId, { candidate: e.candidate.toJSON() }); };
+    pc.ontrack = e => {
+      if (!context.current) context.current = new AudioContext();
+      const source = context.current.createMediaStreamSource(e.streams[0] ?? new MediaStream([e.track]));
+      const gain = context.current.createGain(); gain.gain.value = volumes.current[memberId] ?? 1; source.connect(gain).connect(context.current.destination); peer.gain = gain;
+      void context.current.resume();
+    };
+    pc.onconnectionstatechange = () => {
+      setPeerStates(prev => ({ ...prev, [peerId]: pc.connectionState }));
+      if (pc.connectionState === "connected") { peer.retries = 0; setStatus("connected"); }
+      if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+        if (peer.retries >= 3) { setStatus("failed"); return; }
+        peer.retries++;
+        peer.timer = window.setTimeout(() => { if (pc.signalingState === "closed") return; pc.restartIce(); if (pc.connectionState === "failed") void connectPeer(peerId, memberId); }, 2000);
+      }
+    };
+    return pc;
+  }, [closePeer, emitSignal]);
+  const connectPeer = useCallback(async (peerId: string, memberId: string) => {
+    const pc = makePeer(peerId, memberId);
+    const ours = identity.current.members.findIndex(m => m.id === identity.current.tokenMemberId);
+    const theirs = identity.current.members.findIndex(m => m.id === memberId);
+    if (ours < 0 || theirs < 0 || ours >= theirs || pc.signalingState !== "stable") return;
+    try { const offer = await pc.createOffer(); await pc.setLocalDescription(offer); emitSignal(peerId, { description: pc.localDescription?.toJSON() }); } catch { setStatus("failed"); }
+  }, [makePeer, emitSignal]);
+  const join = useCallback(async (memberId: string) => {
+    if (!socket || !code || !token || active.current) return;
+    if (wechatIPhone || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) { setStatus("failed"); return; }
+    active.current = true; setStatus("connecting");
+    identity.current.tokenMemberId = memberId;
+    try {
+      try { stream.current = await navigator.mediaDevices.getUserMedia(media); setListenOnly(false); applyTrack(); }
+      catch { stream.current = null; setListenOnly(true); }
+      try { const response = await fetch("/api/voice/ice"); const body = await response.json() as { iceServers?: RTCIceServer[] }; if (body.iceServers?.length) ice.current = body.iceServers; } catch { /* STUN fallback */ }
+      const response = await socket.timeout(8000).emitWithAck("voice:join", { code, token }) as { ok: boolean; peers?: { peerId: string; memberId: string }[] };
+      if (!response.ok) throw Error("语音频道拒绝加入");
+      for (const peer of response.peers ?? []) await connectPeer(peer.peerId, peer.memberId);
+      if (!response.peers?.length) setStatus("connected");
+    } catch { active.current = false; setStatus("failed"); }
+  }, [socket, code, token, applyTrack, connectPeer]);
+  const leave = useCallback(() => { active.current = false; socket?.emit("voice:leave"); peers.current.forEach((_, id) => closePeer(id)); stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; void context.current?.close(); context.current = null; setStatus("off"); }, [socket, closePeer]);
+  useEffect(() => {
+    if (!socket) return;
+    const onState = (value: { peerId: string; memberId: string; joined: boolean }) => { if (value.joined) void connectPeer(value.peerId, value.memberId); else closePeer(value.peerId); };
+    const onSignal = async (value: { from: string; memberId: string; data: Signal }) => {
+      if (!active.current) return;
+      const memberId = value.memberId;
+      if (!memberId) return;
+      const pc = makePeer(value.from, memberId);
+      try {
+        if (value.data.description) { await pc.setRemoteDescription(value.data.description); for (const candidate of peers.current.get(value.from)?.candidates.splice(0) ?? []) await pc.addIceCandidate(candidate); if (value.data.description.type === "offer") { const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); emitSignal(value.from, { description: pc.localDescription?.toJSON() }); } }
+        if (value.data.candidate) { if (pc.remoteDescription) await pc.addIceCandidate(value.data.candidate); else peers.current.get(value.from)?.candidates.push(value.data.candidate); }
+      } catch { setStatus("failed"); }
+    };
+    const onMute = () => { mutedRef.current = true; setMuted(true); applyTrack(); };
+    socket.on("voice:state", onState); socket.on("voice:signal", onSignal); socket.on("voice:host-mute", onMute);
+    return () => { socket.off("voice:state", onState); socket.off("voice:signal", onSignal); socket.off("voice:host-mute", onMute); };
+  }, [socket, connectPeer, closePeer, makePeer, emitSignal, applyTrack]);
+  useEffect(() => {
+    const onVisible = async () => { if (document.visibilityState !== "visible" || !active.current) return; if (stream.current?.getAudioTracks().some(t => t.readyState === "ended")) { try { stream.current = await navigator.mediaDevices.getUserMedia(media); applyTrack(); for (const p of peers.current.values()) for (const sender of p.pc.getSenders()) if (sender.track?.kind === "audio") await sender.replaceTrack(stream.current.getAudioTracks()[0]); } catch { setListenOnly(true); } } peers.current.forEach(p => { if (p.pc.iceConnectionState === "failed") p.pc.restartIce(); }); };
+    document.addEventListener("visibilitychange", onVisible); return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [applyTrack]);
+  useEffect(() => {
+    if (!stream.current || !active.current) return;
+    const audioContext = context.current ??= new AudioContext();
+    const source = audioContext.createMediaStreamSource(stream.current), analyser = audioContext.createAnalyser(); analyser.fftSize = 256; source.connect(analyser);
+    const buffer = new Uint8Array(analyser.frequencyBinCount); let frame = 0;
+    const sample = () => { analyser.getByteFrequencyData(buffer); setSpeaking(buffer.reduce((n, x) => n + x, 0) / buffer.length > 18); frame = requestAnimationFrame(sample); }; sample();
+    return () => { cancelAnimationFrame(frame); source.disconnect(); analyser.disconnect(); };
+  }, [status]);
+  const setMute = (value: boolean) => { mutedRef.current = value; setMuted(value); applyTrack(); };
+  const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); applyTrack(); };
+  const hold = (value: boolean) => { held.current = value; applyTrack(); };
+  const volume = (memberId: string, amount: number) => { const value = Math.max(0, Math.min(1.5, amount)); volumes.current[memberId] = value; for (const peer of peers.current.values()) if (peer.memberId === memberId && peer.gain) peer.gain.gain.value = value; };
+  return { status, muted, pushToTalk, listenOnly, speaking, peerStates, join, leave, setMute, setPtt, hold, volume, unsupported: wechatIPhone };
+}
