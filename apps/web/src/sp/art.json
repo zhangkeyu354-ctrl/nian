@@ -42,5 +42,13 @@
  "trick-fetch": true,
  "trick-hunt": true,
  "trick-search": true,
- "trick-walk": true
+ "trick-walk": true,
+ "trick-trot": true,
+ "trick-track": true,
+ "trick-retrieve": true,
+ "trick-dig": true,
+ "trick-sprint": true,
+ "trick-dogpile": true,
+ "trick-run": true,
+ "trick-chase": true
 }
