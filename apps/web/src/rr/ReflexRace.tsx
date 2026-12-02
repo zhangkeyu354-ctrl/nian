@@ -370,6 +370,7 @@ function Lobby({ snap, net }: { snap: RRRoomSnapshot; net: Net }) {
                 {p.name}
                 {p.host && <em>房主</em>}
                 {p.playerId === snap.mySeat && <em>我</em>}
+                {p.bot && <em>人机</em>}
                 {!p.connected && <em className="off">离线</em>}
               </span>
               {host && !p.host && (
@@ -383,6 +384,11 @@ function Lobby({ snap, net }: { snap: RRRoomSnapshot; net: Net }) {
             </li>
           ))}
         </ul>
+        {host && snap.players.length < 6 && (
+          <button className="rr-kick" style={{ marginTop: 10 }} onClick={() => act({ type: "ADD_BOT" })}>
+            ＋ 加人机
+          </button>
+        )}
       </section>
 
       <section className="rr-card">

@@ -13,6 +13,7 @@ type Payload<T> = T extends unknown ? Omit<T, "seat" | "seq"> : never;
 export type WWAction =
   | Payload<WWCommand>
   | { type: "READY" }
+  | { type: "ADD_BOT" }
   | { type: "SEEN"; ids: string[] }
   | { type: "SET_SETTINGS"; count: number }
   | { type: "START"; seed?: number }
@@ -26,7 +27,7 @@ export interface WWSnapshot {
   mySeat: number | null;
   hostId: string | null;
   settings: WWSettings;
-  players: { id: string; name: string; seat: number; ready: boolean; connected: boolean }[];
+  players: { id: string; name: string; seat: number; ready: boolean; bot?: boolean; connected: boolean }[];
   view: WWView | null;
   nextSeq?: number;
   serverNow: number;

@@ -6,7 +6,7 @@ import type { Server, Socket } from "socket.io";
 import { createWW, reduceWW, timeoutWW, viewForWW, MIN_PLAYERS, MAX_PLAYERS, QUESTIONS, qid, type WWState, type WWCommand } from "../../../packages/wits-wagers/src/index.ts";
 import { WW_EVENTS, type WWAction, type WWSettings, type WWSnapshot, type WWAck } from "../../../packages/shared/src/ww-protocol.ts";
 
-interface WWSeat { id: string; token: string; name: string; ready: boolean }
+interface WWSeat { id: string; token: string; name: string; ready: boolean; bot?: boolean }
 export interface WWFile {
   seen?: Record<string, string[]>;
   schema: 1;
@@ -40,7 +40,7 @@ const gameFields: Record<string, string[]> = {
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], ADD_BOT: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -105,14 +105,14 @@ export class WWRoom {
     ensure(seq === this.file.seq[me.id] + 1, "命令序号不连续，请同步状态");
     const seat = this.file.players.findIndex((p) => p.id === me.id);
     const hostId = this.file.hostId ?? this.file.players[0]?.id;
-    if (["SET_SETTINGS", "START", "REMATCH", "KICK"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
+    if (["SET_SETTINGS", "START", "REMATCH", "KICK", "ADD_BOT"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
     return this.transaction(now, () => {
       if (c.type === "SEEN") {
         storeSeen(this.file, me.id, (c as { ids: unknown }).ids);
       } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
-        this.file.players.forEach((p) => (p.ready = false));
+        this.file.players.forEach((p) => (p.ready = !!p.bot));
       } else if (this.file.state) {
         ensure(Object.hasOwn(gameFields, c.type), "对局中不能修改大厅设置或退出座位");
         this.file.state = reduceWW(this.file.state, { ...c, seat, seq: this.file.state.seq[seat] + 1 } as WWCommand);
@@ -123,7 +123,16 @@ export class WWRoom {
             const n = c.count;
             ensure(Number.isInteger(n) && n >= MIN_PLAYERS && n <= MAX_PLAYERS && n >= this.file.players.length, `人数必须为 ${MIN_PLAYERS}–${MAX_PLAYERS} 且不少于已入座人数`);
             this.file.settings = { count: n };
-            this.file.players.forEach((p) => (p.ready = false));
+            this.file.players.forEach((p) => (p.ready = !!p.bot));
+            break;
+          }
+          case "ADD_BOT": {
+            ensure(this.file.players.length < this.file.settings.count, "房间已满");
+            const used = new Set(this.file.players.map((p) => p.name));
+            const name = WW_BOT_NAMES.find((n) => !used.has(n)) ?? "人机";
+            const bot = { id: randomBytes(12).toString("hex"), token: "bot:" + randomBytes(16).toString("hex"), name, ready: true, bot: true };
+            this.file.players.push(bot);
+            this.file.seq[bot.id] = 0;
             break;
           }
           case "READY":
@@ -148,7 +157,7 @@ export class WWRoom {
             const gone = this.file.players.splice(t, 1)[0];
             forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
-            this.file.players.forEach((p) => (p.ready = false));
+            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "LEAVE": {
@@ -156,7 +165,7 @@ export class WWRoom {
             forgetSeen(this.file, me.id);
             if (this.file.hostId === me.id) this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
-            this.file.players.forEach((p) => (p.ready = false));
+            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           default:
@@ -177,6 +186,58 @@ export class WWRoom {
     }
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
+    return this.botTick(now) || this.timerTick(now);
+  }
+  /** 人机：答案 = 真实答案加随机误差；下注押离自己答案最近的格子，从第 2 题起偶尔加点筹码 */
+  private botTick(now: number) {
+    const st = this.file.state;
+    if (!st || st.phase === "FINISHED") return false;
+    const bots = this.file.players.map((p, i) => (p.bot ? i : -1)).filter((i) => i >= 0);
+    if (!bots.length) return false;
+    const humans = this.file.players.map((_, i) => i).filter((i) => !bots.includes(i));
+    const r = st.round;
+    const start = this.file.deadline ? this.file.deadline - (WW_PHASE_MS[st.phase] ?? 0) : this.file.updatedAt;
+    const since = now - start;
+    for (const b of bots) {
+      let n = (st.seed ^ Math.imul(st.qn + 3, 2654435761) ^ Math.imul(b + 7, 40503)) >>> 0;
+      const rnd = () => ((n = (Math.imul(n ^ (n >>> 15), 2246822507) + 0x9e3779b9) >>> 0) % 10000) / 10000;
+      const wait = 6_000 + rnd() * 16_000;
+      const run = (cmds: Record<string, unknown>[]) =>
+        this.transaction(now, () => {
+          let s2 = this.file.state!;
+          for (const c of cmds) s2 = reduceWW(s2, { ...c, seat: b, seq: s2.seq[b] + 1 } as WWCommand);
+          this.file.state = s2;
+          this.remember();
+          this.resetDeadline(now);
+          this.file.version++;
+          return true;
+        });
+      if (st.phase === "ANSWER" && r.answers[b] === null) {
+        if (since < wait && !(humans.every((i) => r.answers[i] !== null) && since > 2_500)) continue;
+        const truth = QUESTIONS[r.qi].a;
+        const g = (rnd() + rnd() + rnd() - 1.5) * 0.7;
+        let v = Math.max(0, truth * Math.pow(10, g));
+        const mag = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(v, 1))) - 1));
+        v = Math.round(v / mag) * mag;
+        if (!Number.isInteger(truth)) v = Math.round(truth * Math.pow(10, g) * 10) / 10;
+        return run([{ type: "ANSWER", value: v }]);
+      }
+      if (st.phase === "BET" && !r.done[b]) {
+        if (since < wait && !(humans.every((i) => r.done[i]) && since > 2_500)) continue;
+        const mine = r.answers[b];
+        const filled = r.slots.map((sl, i) => ({ i, v: sl.value })).filter((x) => x.i > 0 && x.v !== null) as { i: number; v: number }[];
+        const dist = (v: number) => Math.abs(Math.log10((v + 1) / ((mine ?? v) + 1)));
+        filled.sort((x, y) => dist(x.v) - dist(y.v));
+        const first = filled[0]?.i ?? 0;
+        const second = rnd() < 0.25 ? 0 : (filled[1]?.i ?? first);
+        const extra = st.qn > 0 && st.chips[b] > 0 && rnd() < 0.5 ? Math.floor(st.chips[b] * (0.15 + rnd() * 0.3)) : 0;
+        return run([{ type: "BET", bets: [{ slot: first, extra }, { slot: second, extra: 0 }] }, { type: "DONE_BET" }]);
+      }
+      if (st.phase === "REVEAL" && !st.ready.includes(b) && now - this.file.updatedAt > 2_000 + rnd() * 1_500) return run([{ type: "NEXT" }]);
+    }
+    return false;
+  }
+  private timerTick(now: number) {
     if (!this.file.state || !this.file.deadline || now < this.file.deadline) return false;
     return this.transaction(now, () => {
       this.file.state = timeoutWW(this.file.state!);
@@ -203,7 +264,7 @@ export class WWRoom {
       mySeat: seat,
       hostId: this.file.hostId ?? this.file.players[0]?.id ?? null,
       settings: this.file.settings,
-      players: this.file.players.map((p, i) => ({ id: p.id, name: p.name, seat: i, ready: p.ready, connected: (this.connections.get(p.id) ?? 0) > 0 })),
+      players: this.file.players.map((p, i) => ({ id: p.id, name: p.name, seat: i, ready: p.ready, bot: !!p.bot, connected: (this.connections.get(p.id) ?? 0) > 0 })),
       view: seat !== null && this.file.state ? viewForWW(this.file.state, seat) : null,
       ...(me ? { nextSeq: this.file.seq[me.id] + 1 } : {}),
       serverNow: now,
@@ -368,3 +429,5 @@ export function attachWitsWagers(
   });
   return { rooms, tick, close };
 }
+
+const WW_BOT_NAMES = ["人机老算", "人机估估", "人机千金", "人机赌神", "人机稳稳", "人机多多"];

@@ -17,6 +17,7 @@ export interface RRRoomPlayer {
   name: string;
   connected: boolean;
   host: boolean;
+  bot?: boolean;
 }
 
 export interface RRRoomSnapshot {
@@ -36,6 +37,7 @@ export interface RRRoomSnapshot {
 export type RRLobbyAction =
   | { type: "SET_TARGET"; target: number }
   | { type: "KICK"; playerId: string }
+  | { type: "ADD_BOT" }
   | { type: "START" }
   | { type: "NEXT" };
 

@@ -114,13 +114,15 @@ function Lobby({ room, s }: { room: Room; s: WWSnapshot }) {
               <li key={i} className={p ? (p.ready ? "ready" : "") : "empty"}>
                 <span className="ww-chip-dot" style={{ background: COLORS[i] }} />
                 <span className="ww-seat-name">{p ? p.name : "等待加入"}{p?.id === s.hostId && <em>房主</em>}{p && p.id === me.id && <em className="me">我</em>}</span>
-                {p && <span className="ww-seat-state">{p.ready ? "已准备" : p.connected ? "未准备" : "离线"}</span>}
-                {p && p.id !== me.id && <button className="ww-ghost" onClick={() => room.act({ type: "SWAP_SEAT", target: i })}>换座</button>}
+                {p && <span className="ww-seat-state">{p.bot ? "人机" : p.ready ? "已准备" : p.connected ? "未准备" : "离线"}</span>}
+                {p?.bot && host && <button className="ww-ghost" onClick={() => room.act({ type: "KICK", target: i })}>移除</button>}
+                {!p && host && <button className="ww-ghost" disabled={room.pending} onClick={() => room.act({ type: "ADD_BOT" })}>加人机</button>}
+                {p && !p.bot && p.id !== me.id && <button className="ww-ghost" onClick={() => room.act({ type: "SWAP_SEAT", target: i })}>换座</button>}
               </li>
             );
           })}
         </ul>
-        {host && <HostKickList players={s.players} me={me.id} onKick={(id) => room.act({ type: "KICK", target: s.players.findIndex((p) => p.id === id) })} />}
+        {host && <HostKickList players={s.players.filter((p) => !p.bot)} me={me.id} onKick={(id) => room.act({ type: "KICK", target: s.players.findIndex((p) => p.id === id) })} />}
       </section>
       <div className="ww-dock">
         <button className={me.ready ? "ww-secondary" : "ww-primary"} disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "准备"}</button>
