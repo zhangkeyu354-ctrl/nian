@@ -169,13 +169,15 @@ function DogCard({
 }
 
 /* ---------- 把戏板 ---------- */
+/** 狗画在中间的插画，裁切位置往左挪 */
+const ART_X: Partial<Record<TrickId, string>> = { rollover: "62%", bolt: "78%", sprint: "82%", run: "82%", dogpile: "88%" };
 function TrickTile({ id, up, treats, onClick, active, testid }: { id: TrickId; up: boolean; treats: number; onClick?: () => void; active?: boolean; testid?: string }) {
   const t = trick(id);
   return (
     <button
       type="button"
       className={`sp-trick c-${t.color}${up ? "" : " down"}${active ? " active" : ""}${onClick ? " live" : ""}${hasArt("trick-" + id) ? " art" : ""}`}
-      style={hasArt("trick-" + id) ? ({ ["--art" as string]: `url(${artUrl("trick-" + id)})`, background: (TRICK_BG as Record<string, string>)[id] } as React.CSSProperties) : undefined}
+      style={hasArt("trick-" + id) ? ({ ["--art" as string]: `url(${artUrl("trick-" + id)})`, ["--artx" as string]: ART_X[id] ?? "right 0", background: (TRICK_BG as Record<string, string>)[id] } as React.CSSProperties) : undefined}
       onClick={onClick}
       data-testid={testid}
       disabled={!onClick}

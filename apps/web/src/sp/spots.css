@@ -2254,7 +2254,7 @@
   top: 0;
   bottom: 0;
   width: 50%;
-  background: var(--art) right 0 center / auto 112% no-repeat;
+  background: var(--art) var(--artx, right 0) center / auto 112% no-repeat;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28%);
   mask-image: linear-gradient(to right, transparent 0, #000 28%);
   pointer-events: none;

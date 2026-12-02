@@ -50,5 +50,7 @@
  "trick-sprint": true,
  "trick-dogpile": true,
  "trick-run": true,
- "trick-chase": true
+ "trick-chase": true,
+ "trick-rollover": true,
+ "trick-bolt": true
 }
