@@ -35,6 +35,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [selected, setSelected] = useState<string | null>(null), [addBots, setAddBots] = useState(false);
   const [connectionEpoch, setConnectionEpoch] = useState(0);
   const [emote, setEmote] = useState("");
+  const [peopleOpen, setPeopleOpen] = useState(false), [copied, setCopied] = useState(false), [showAllGames, setShowAllGames] = useState(false);
   const voice = usePartyVoice(socket, code, token, snapshot?.members ?? []);
   const me = snapshot?.members.find(m => m.id === memberId), host = snapshot?.hostId === memberId;
   const onlineCount = snapshot?.members.filter(m => m.online).length ?? 0;
@@ -51,6 +52,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       const target = route === "NEW" ? "" : route;
       const prior = target ? localStorage.getItem("party:" + target) : null;
       const displayName = localStorage.getItem("party-name") || "玩家" + Math.floor(Math.random() * 1000);
+      setName(displayName);
       const result = await request(target ? "party:join" : "party:create", target ? { code: target, token: prior, name: displayName } : { name: displayName });
       if (!result.ok || !result.code || !result.token || !result.memberId || !result.snapshot) { setError(result.error ?? "无法进入派对房"); return; }
       localStorage.setItem("party:" + result.code, result.token);
@@ -63,11 +65,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     const onUpdate = (next: Snapshot) => { setSnapshot(next); if (next.status.type === "LOBBY") { setEntry(null); setSpectating(""); history.replaceState(null, "", "/?party=" + next.code); } };
     const onEnter = (value: Enter) => { setSelected(value.game); setTimeout(() => { setEntry(value); setSpectating(""); }, 900); };
     const onSpectate = (value: { message: string }) => { setSpectating(value.message); setEntry(null); };
-    const onKicked = () => { voice.leave(); setError("你已被房主移出派对房"); setSnapshot(null); };
+    const onKicked = () => { voice.leave(); if (code) localStorage.removeItem("party:" + code); setError("你已被房主移出派对房"); setSnapshot(null); };
+    const onReplaced = () => { voice.leave(); setError("此派对身份已在另一处打开"); setSnapshot(null); };
     const onEmote = (value: { memberId: string; emoji: string }) => { setEmote(value.emoji); setTimeout(() => setEmote(""), 2200); };
-    socket.on("connect", onConnect); socket.on("party:update", onUpdate); socket.on("party:enter", onEnter); socket.on("party:spectate", onSpectate); socket.on("party:kicked", onKicked); socket.on("party:emote", onEmote);
+    socket.on("connect", onConnect); socket.on("party:update", onUpdate); socket.on("party:enter", onEnter); socket.on("party:spectate", onSpectate); socket.on("party:kicked", onKicked); socket.on("party:replaced", onReplaced); socket.on("party:emote", onEmote);
     if (socket.connected) void onConnect();
-    return () => { socket.off("connect", onConnect); socket.off("party:update", onUpdate); socket.off("party:enter", onEnter); socket.off("party:spectate", onSpectate); socket.off("party:kicked", onKicked); socket.off("party:emote", onEmote); };
+    return () => { socket.off("connect", onConnect); socket.off("party:update", onUpdate); socket.off("party:enter", onEnter); socket.off("party:spectate", onSpectate); socket.off("party:kicked", onKicked); socket.off("party:replaced", onReplaced); socket.off("party:emote", onEmote); };
   }, [socket]);
   useEffect(() => { if (memberId && token && code && connectionEpoch) { voice.leave(); void voice.join(memberId); } }, [memberId, token, code, connectionEpoch, voice.join]);
   useEffect(() => () => { voice.leave(); socket.disconnect(); }, [socket]);
@@ -90,13 +93,16 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   };
   const sendChat = async () => { if (!message.trim()) return; const answer = await request("party:chat", { code, token, text: message }); if (answer.ok) setMessage(""); else setError(answer.error ?? "发送失败"); };
   const rename = async () => { const answer = await request("party:rename", { code, token, name }); if (answer.ok) localStorage.setItem("party-name", name); else setError(answer.error ?? "改名失败"); };
-  const copy = () => void navigator.clipboard.writeText(location.origin + "/?party=" + code).catch(() => setError("请手动复制地址栏链接"));
+  const copy = () => void navigator.clipboard.writeText(location.origin + "/?party=" + code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2400); }).catch(() => setError("请手动复制地址栏链接"));
+  const leave = async () => { const answer = await request("party:leave", { code, token }); if (!answer.ok) { setError(answer.error ?? "离开失败"); return; } voice.leave(); localStorage.removeItem("party:" + code); location.assign("/"); };
+  const transfer = async (id: string) => { const answer = await request("party:transfer-host", { code, token, memberId: id }); if (!answer.ok) setError(answer.error ?? "转让失败"); };
   const gameMode = snapshot?.status.type === "IN_GAME";
   return <div className="party-shell">
     <header className={"party-bar" + (gameMode ? " compact" : "")}>
-      <div><strong>再来一局 · {code || "连接中"}</strong><button onClick={copy} disabled={!code}>复制邀请链接</button></div>
-      <div className="party-members">{snapshot?.members.map(m => <span key={m.id} className={m.online ? "" : "offline"} title={`${m.name} · ${m.points} 分`}>{m.id === snapshot.hostId ? "👑" : "●"}{m.name}{host && m.id !== memberId && <button title={`移出 ${m.name}`} onClick={async () => { const result = await request("party:kick", { code, token, memberId: m.id }); if (!result.ok) setError(result.error ?? "无法移出成员"); }}>×</button>}</span>)}</div>
-      <div className="party-voice-short"><button onClick={() => setVoiceOpen(v => !v)} aria-label="语音控制">🎙️ {voice.status === "connected" ? "已连上" : voice.status === "failed" ? "网络不通" : voice.status === "connecting" ? "连接中" : "已挂断"}</button>{gameMode && <button onClick={back}>回派对房</button>}</div>
+      <div className="party-brand"><span className="party-brand-mark">再来一局</span><strong>{code || "连接中"}</strong><button onClick={copy} disabled={!code}>{copied ? "已复制" : "邀请"}</button></div>
+      <button className="party-people-toggle" onClick={() => setPeopleOpen(v => !v)} aria-expanded={peopleOpen}>成员 {onlineCount}/{snapshot?.members.length ?? 0} <span aria-hidden="true">⌄</span></button>
+      <div className="party-voice-short"><button onClick={() => setVoiceOpen(v => !v)} aria-label="语音控制">🎙️ {voice.status === "connected" ? onlineCount > 1 ? "已连上" : "语音就绪" : voice.status === "failed" ? "网络不通" : voice.status === "connecting" ? "连接中" : "已挂断"}</button>{gameMode && <button onClick={back}>回派对房</button>}</div>
+      {peopleOpen && <section className="party-people" aria-label="派对成员"><div className="party-people-heading"><strong>房间成员</strong><button onClick={() => setPeopleOpen(false)} aria-label="关闭成员列表">×</button></div>{snapshot?.members.map(m => <div className="party-person" key={m.id}><span className="party-avatar">{m.name.slice(0, 1)}</span><div><b>{m.name}{m.id === memberId ? " · 我" : ""}</b><small>{m.id === snapshot.hostId ? "房主" : m.online ? "在线" : "离线"} · {m.points} 分</small></div>{host && m.id !== memberId && <div className="party-person-actions"><button disabled={!m.online} onClick={() => void transfer(m.id)}>转让房主</button><button onClick={async () => { const result = await request("party:kick", { code, token, memberId: m.id }); if (!result.ok) setError(result.error ?? "无法移出成员"); }}>移出</button></div>}</div>)}<button className="party-leave" onClick={() => void leave()}>离开派对房</button></section>}
       {voiceOpen && <section className="party-voice" aria-label="语音控制">
         {voice.unsupported && <p>请点右上角 ··· → 在浏览器打开</p>}
         <button onClick={() => voice.status === "off" || voice.status === "failed" ? void voice.join(memberId) : voice.leave()}>{voice.status === "off" || voice.status === "failed" ? "加入语音" : "挂断语音"}</button>
@@ -112,14 +118,16 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     {!snapshot ? <main className="party-loading"><h1>再来一局</h1><p>正在进入派对房…</p>{error && <a href="/">回游戏大厅</a>}</main> : gameMode ? (
       entry ? <div className="party-game" onClickCapture={captureReturn}><PartyGame key={entry.game + entry.code} partyCode={code} entry={entry}>{renderGame(entry.game, { code: entry.code, token: entry.token })}</PartyGame></div> : <main className="party-wait"><h1>{nameFor(snapshot.status.type === "IN_GAME" ? snapshot.status.game : "")}</h1><p>{spectating || "正在进入游戏…"}</p><button onClick={back}>回派对房</button></main>
     ) : <main className="party-lobby">
-      <h1>今晚玩哪个？</h1><p>派对房 {code} · {onlineCount} 人在线 · {host ? "你是房主，选一款游戏" : "等房主选游戏"}</p>
-      <label>我的名字 <input value={name} onChange={e => setName(e.target.value)} maxLength={16} /><button onClick={rename}>保存名字</button></label>
-      <section className="party-games">{snapshot.games.map(game => {
+      <div className="party-intro"><span className="party-eyebrow">PARTY ROOM · {code}</span><h1>今晚玩哪个？</h1><p>{onlineCount} 人在线 · {host ? "选好游戏，带大家直接入座" : "等房主选游戏，先聊聊吧"}</p><div className="party-invite"><span>{location.origin}/?party={code}</span><button onClick={copy}>{copied ? "已复制" : "复制邀请链接"}</button></div></div>
+      <div className="party-name"><label htmlFor="party-my-name">我的名字</label><input id="party-my-name" value={name} onChange={e => setName(e.target.value)} maxLength={16} /><button onClick={rename}>保存</button></div>
+      <div className="party-section-title"><div><span className="party-eyebrow">GAME LIBRARY</span><h2>选一款游戏</h2></div><span>{snapshot.games.length} 款</span></div>
+      <section className="party-games">{snapshot.games.filter(game => showAllGames || (onlineCount >= game.min && onlineCount <= game.max) || (game.bots && onlineCount < game.min) || onlineCount > game.max).map(game => {
         const possible = game.game === "dbd" ? onlineCount >= 3 && onlineCount <= 5 : onlineCount >= game.min && onlineCount <= game.max;
         const botsPossible = game.bots && onlineCount < game.min && (game.game !== "dbd" || onlineCount === 1);
         const over = onlineCount > game.max;
-        return <button key={game.game} className={possible ? "ready" : botsPossible ? "bots" : "limited"} disabled={!host || (!possible && !botsPossible && !over)} onClick={() => { setSelected(game.game); setAddBots(botsPossible); }}><strong>{nameFor(game.game)}</strong><small>{game.min}–{game.max} 人 · {possible ? "人数合适" : botsPossible ? "可加人机" : over ? `本局最多 ${game.max} 人，多出的人观战` : `${game.min} 人起玩`}</small></button>;
+        return <button key={game.game} className={(possible ? "ready" : botsPossible ? "bots" : "limited") + (selected === game.game ? " selected" : "")} disabled={!host || (!possible && !botsPossible && !over)} onClick={() => { setSelected(game.game); setAddBots(botsPossible); }}><strong>{nameFor(game.game)}</strong><small>{game.min}–{game.max} 人 <span>·</span> {possible ? "人数合适" : botsPossible ? "可加人机" : over ? `最多 ${game.max} 人，其他人观战` : `${game.min} 人起玩`}</small></button>;
       })}</section>
+      <button className="party-show-all" onClick={() => setShowAllGames(v => !v)}>{showAllGames ? "收起不适合的游戏" : "查看全部游戏"}</button>
       {selected && host && <div className="party-start"><strong>开始 {nameFor(selected)}？</strong>{snapshot.games.find(g => g.game === selected)?.bots && <label><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}<button onClick={() => { const game = snapshot.games.find(g => g.game === selected); if (game) void start(game); }}>带大家进入游戏</button></div>}
       <section className="party-chat"><h2>派对聊天</h2><div className="party-messages">{snapshot.chat.map(c => <p key={c.id}><b>{snapshot.members.find(m => m.id === c.memberId)?.name ?? "朋友"}</b>：{c.text}</p>)}</div><form onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={message} onChange={e => setMessage(e.target.value)} maxLength={300} placeholder="说点什么…" /><button>发送</button></form><div className="party-emotes">{["👍", "👏", "😂", "❤️", "😮", "🤔", "🎉", "🙋"].map((emoji, index) => <button key={emoji} onClick={() => void request("party:emote", { code, token, index })}>{emoji}</button>)}</div></section>
       <section className="party-scores"><h2>今晚累计</h2>{[...snapshot.members].sort((a, b) => b.points - a.points).map(m => <p key={m.id}>{m.name} <b>{m.points}</b></p>)}</section>

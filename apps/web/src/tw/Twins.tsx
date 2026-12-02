@@ -127,6 +127,7 @@ function Lobby({ room, s }: { room: Room; s: TWSnapshot }) {
         {host && <HostKickList players={s.players.filter((p) => !p.bot)} me={me.id} onKick={(id) => room.act({ type: "KICK", target: s.players.findIndex((p) => p.id === id) })} />}
       </section>
       <div className="tw-dock tw-dock-lobby">
+        {room.settingNotice && <p className="tw-setting-notice" role="status">{room.settingNotice}</p>}
         <button className={me.ready ? "tw-secondary" : "tw-primary"} disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "准备"}</button>
         {host && <button className="tw-primary" disabled={!allReady || room.pending} onClick={() => room.act({ type: "START" })}>{allReady ? "开始" : full ? "等大家准备" : "人还没齐"}</button>}
         <button className="tw-ghost" onClick={() => room.act({ type: "LEAVE" }).then(() => (location.href = "/"))}>离开</button>

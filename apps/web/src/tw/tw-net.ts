@@ -24,7 +24,8 @@ export function useTWRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<TWSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [settingNotice, setSettingNotice] = useState("");
   const socket = useRef<Socket | null>(null),
     latest = useRef<TWSnapshot | null>(null),
     busy = useRef(false),
@@ -33,9 +34,16 @@ export function useTWRoom(credentials?: { code?: string; token?: string }) {
     ),
     token = useRef(credentials?.token ?? storage.get("tw:" + code.current) ?? "");
   const offset = useRef(0);
+  const noticeTimer = useRef<number | null>(null);
   const apply = (s: TWSnapshot) => {
     if (latest.current?.code === s.code && latest.current.version > s.version)
       return;
+    const prev = latest.current;
+    if (prev?.code === s.code && prev.settings.count !== s.settings.count && s.mySeat !== null && s.mySeat !== undefined && s.players[s.mySeat]?.ready && s.players[s.mySeat].id !== s.hostId) {
+      setSettingNotice("房主改了设置，你仍保持已准备");
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      noticeTimer.current = window.setTimeout(() => setSettingNotice(""), 5000);
+    }
     latest.current = s;
     offset.current = s.serverNow - Date.now();
     setSnapshot(s);
@@ -72,6 +80,7 @@ export function useTWRoom(credentials?: { code?: string; token?: string }) {
 
     return () => {
       s.disconnect();
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
       socket.current = null;
     };
   }, []);
@@ -98,6 +107,7 @@ export function useTWRoom(credentials?: { code?: string; token?: string }) {
     return false;
   };
   return {
+    settingNotice,
     snapshot,
     online,
     pending,

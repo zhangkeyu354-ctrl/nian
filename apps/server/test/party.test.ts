@@ -67,6 +67,18 @@ it("transfers host after timeout and rejects a kicked member", async () => {
   expect((await emit(b, "party:join", { code: first.code, token: first.token })).ok).toBe(false);
 });
 
+it("lets the host explicitly transfer ownership to an online member", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client(), c = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  const third = await emit(c, "party:join", { code: first.code, name: "丙" });
+  expect((await emit(b, "party:transfer-host", { code: first.code, token: second.token, memberId: third.memberId })).ok).toBe(false);
+  expect((await emit(a, "party:transfer-host", { code: first.code, token: first.token, memberId: second.memberId })).ok).toBe(true);
+  expect(store.get(first.code).hostId).toBe(second.memberId);
+  expect((await emit(a, "party:kick", { code: first.code, token: first.token, memberId: third.memberId })).ok).toBe(false);
+  expect((await emit(b, "party:kick", { code: first.code, token: second.token, memberId: third.memberId })).ok).toBe(true);
+});
+
 it("awards equal points to teammates when an adapter reports shared points", async () => {
   const { client, store } = await setup(); const a = await client(), b = await client();
   const first = await emit(a, "party:create", { name: "甲" });
