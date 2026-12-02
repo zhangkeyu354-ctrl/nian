@@ -61,7 +61,8 @@
     "verify:dc-flow": "tsx scripts/verify-dc-flow.mts",
     "verify:party-browsers": "tsx scripts/verify-party-browsers.ts",
     "verify:keep-ready-browsers": "tsx scripts/verify-keep-ready-browsers.ts",
-    "verify:party-mobile-browsers": "tsx scripts/verify-party-mobile-browsers.ts"
+    "verify:party-mobile-browsers": "tsx scripts/verify-party-mobile-browsers.ts",
+    "verify:party-public-browsers": "tsx scripts/verify-party-public-browsers.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",

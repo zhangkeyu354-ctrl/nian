@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Server } from "socket.io";
 import { io as clientIo, type Socket } from "socket.io-client";
-import { attachParty, type PartyAdapter } from "../src/party.ts";
+import { attachParty, PartyStore, type PartyAdapter } from "../src/party.ts";
 import { withWinnerPoints } from "../src/party-adapters/action.ts";
 
 const resources: Array<() => void | Promise<void>> = [];
@@ -77,6 +77,23 @@ it("lets the host explicitly transfer ownership to an online member", async () =
   expect(store.get(first.code).hostId).toBe(second.memberId);
   expect((await emit(a, "party:kick", { code: first.code, token: first.token, memberId: third.memberId })).ok).toBe(false);
   expect((await emit(b, "party:kick", { code: first.code, token: second.token, memberId: third.memberId })).ok).toBe(true);
+});
+
+it("lists only opted-in online parties and limits settings to the host", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  expect(store.listPublic()).toEqual([]);
+  expect((await emit(b, "party:settings", { code: first.code, token: second.token, publicRoom: true, mode: "text", description: "文字房" })).ok).toBe(false);
+  expect((await emit(a, "party:settings", { code: first.code, token: first.token, publicRoom: true, mode: "text", description: "文字房" })).ok).toBe(true);
+  expect(store.listPublic()).toEqual([{ code: first.code, description: "文字房", mode: "text", online: 2, occupied: 2, capacity: 10, status: "LOBBY", game: null }]);
+  const recovered = new PartyStore(store.directory, store.adapters);
+  expect(recovered.get(first.code)).toMatchObject({ publicRoom: true, description: "文字房", mode: "text" });
+  expect(recovered.listPublic()).toEqual([]);
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect(store.listPublic()[0].status).toBe("IN_GAME");
+  expect((await emit(a, "party:settings", { code: first.code, token: first.token, publicRoom: false, mode: "voice", description: "" })).ok).toBe(true);
+  expect(store.listPublic()).toEqual([]);
 });
 
 it("awards equal points to teammates when an adapter reports shared points", async () => {

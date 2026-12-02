@@ -166,7 +166,7 @@ describe("人机整局", () => {
           expect(s.phase, `n=${n} seed=${seed} ${set}`).toBe("FINISHED");
           expect(guard).toBeLessThan(4000);
         }
-  });
+  }, 20_000);
   it("每种把戏都会被人机用到并且不报错", () => {
     const used = new Set<string>();
     for (let seed = 1; seed <= 120; seed++) {

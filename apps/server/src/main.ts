@@ -205,6 +205,12 @@ const http = createServer((req, res) => {
     void feedback.handle(req, res, url);
     return;
   }
+  if (url.pathname === "/api/party/public" && req.method === "GET") {
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    res.end(JSON.stringify({ rooms: partyStore.listPublic() }));
+    return;
+  }
   if (url.pathname === "/api/find-room") {
     // 大厅统一的「输入房间号加入」：告诉前端这个房间号属于哪个游戏
     res.setHeader("content-type", "application/json; charset=utf-8");
