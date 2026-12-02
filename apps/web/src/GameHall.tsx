@@ -327,13 +327,14 @@ export function GameHall() {
         </header>
         <div className="hall-group-body">
           <p>打赏完全自愿，只用来支付服务器费用。打不打赏，所有游戏都一样免费玩。</p>
-          <img src="/assets/brand/alipay-tip.webp" alt="支付宝收款码" width={320} height={480} loading="lazy" />
+          <a className="hall2-tip-link" href="https://afdian.com/u/6b8ab612ede211f1b2125254001e7c00" target="_blank" rel="noopener noreferrer">打开爱发电页面</a>
+          <img src="/assets/brand/afdian-tip.webp" alt="爱发电「再来一局开发者」二维码" width={320} height={418} loading="lazy" />
           <ol>
             <li>
-              在电脑上看：直接用支付宝<b>扫一扫</b>
+              在手机上看：直接点上面的<b>「打开爱发电页面」</b>
             </li>
             <li>
-              在手机上看：<b>长按图片保存</b>，再打开支付宝「扫一扫」，点右上角从相册选这张图
+              在电脑上看：用微信或支付宝<b>扫一扫</b>上面的二维码
             </li>
           </ol>
         </div>

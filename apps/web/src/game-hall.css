@@ -326,3 +326,4 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .hall2-tipbar-cup { font-size: 20px; line-height: 1; }
 .hall2-tipbar-go { color: #c9a46a; font-size: 20px; line-height: 1; }
 .hall2-tipbar:active { transform: scale(0.99); }
+.hall2-tip-link { display: block; margin: 4px auto 14px; padding: 12px 18px; max-width: 280px; border-radius: 14px; background: linear-gradient(180deg, #a07ae8, #8a63db); color: #fff; font-weight: 800; font-size: 16px; text-align: center; text-decoration: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 0 #5b3ea3; }
