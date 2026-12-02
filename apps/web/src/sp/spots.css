@@ -1555,3 +1555,598 @@
 .sp-finish-dog .sp-dog-sketch {
   width: 100%;
 }
+
+/* ================= App 化（2026-12-02）：整屏布局 + 底部操作栏 ================= */
+.sp-app {
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.sp-sheet,
+.sp-over-card {
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+}
+.sp-app.game {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  max-width: 560px;
+  background: linear-gradient(#f3ece0, #ece3d4);
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sp-app.game .sp-top {
+  position: static;
+  flex: none;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 6px;
+  background: none;
+  gap: 8px;
+}
+.sp-status {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(120, 90, 50, 0.12);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 12px;
+  transition: background 0.25s, color 0.25s;
+}
+.sp-status.me {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(43, 36, 32, 0.25);
+}
+.sp-app.game .sp-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(120, 90, 50, 0.12);
+}
+
+/* 对手 */
+.sp-app.game .sp-others {
+  flex: none;
+  padding: 2px 12px 8px;
+  gap: 8px;
+}
+.sp-app.game .sp-opp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 7px 10px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(60, 40, 20, 0.08), 0 6px 16px rgba(60, 40, 20, 0.06);
+  transition: box-shadow 0.25s, transform 0.25s;
+}
+.sp-app.game .sp-opp.turn {
+  box-shadow: 0 0 0 2px var(--ink), 0 6px 16px rgba(60, 40, 20, 0.12);
+}
+.sp-opp-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.sp-app.game .sp-opp-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sp-opp-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 12px;
+}
+.sp-app.game .sp-opp-yard {
+  font-size: 12px;
+  color: var(--muted);
+  grid-area: auto;
+}
+.sp-pips6 {
+  display: inline-flex;
+  gap: 3px;
+}
+.sp-pips6 i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e6dccb;
+}
+.sp-pips6 i.on {
+  background: var(--scored);
+  box-shadow: 0 0 0 1.5px rgba(61, 111, 208, 0.25);
+}
+.sp-avatar.sm {
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+
+/* 中间可滚动区 */
+.sp-board {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 12px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.sp-board::-webkit-scrollbar {
+  display: none;
+}
+
+/* 把戏板：大字 + 一句话要点 */
+.sp-app.game .sp-tricks {
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: none;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.sp-app.game .sp-trick {
+  min-height: 64px;
+  padding: 9px 10px 9px;
+  border-radius: 14px;
+  justify-content: space-between;
+  gap: 4px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 82%, #fff) 0%, var(--c) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.12), 0 3px 10px color-mix(in srgb, var(--c) 30%, transparent);
+  animation: none;
+  transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+}
+.sp-app.game .sp-trick.live:active {
+  transform: scale(0.96);
+}
+.sp-app.game .sp-trick-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.sp-trick-short {
+  font-size: 12px;
+  line-height: 1.3;
+  opacity: 0.95;
+}
+.sp-app.game .sp-trick.down {
+  background: rgba(255, 255, 255, 0.45);
+  color: #a89a85;
+  box-shadow: inset 0 0 0 1.5px rgba(120, 90, 50, 0.12);
+}
+.sp-app.game .sp-trick.active {
+  outline: none;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--ink), 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+.my-turn .sp-trick.live:not(.active) {
+  animation: sp-live 2.2s ease-in-out infinite;
+}
+@keyframes sp-live {
+  50% {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.12), 0 0 0 3px rgba(255, 255, 255, 0.9), 0 6px 16px color-mix(in srgb, var(--c) 45%, transparent);
+  }
+}
+.sp-app.game .sp-trick-treats {
+  top: 6px;
+  right: 6px;
+  padding: 1px 6px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+/* 我的区域 */
+.sp-app.game .sp-mine {
+  margin: 0;
+  padding: 10px;
+  border-radius: 18px;
+  background: #fffdf8;
+  box-shadow: 0 1px 2px rgba(60, 40, 20, 0.08), 0 10px 28px rgba(60, 40, 20, 0.08);
+}
+.sp-app.game .sp-mine-head {
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-wrap: nowrap;
+}
+.sp-mine-name {
+  font-size: 15px;
+  margin-right: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-app.game .sp-stat {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #f5efe4;
+  box-shadow: none;
+}
+.sp-stat.pop {
+  animation: sp-pop2 0.6s ease;
+}
+@keyframes sp-pop2 {
+  40% {
+    transform: scale(1.25);
+    background: #dbe6fb;
+  }
+}
+.sp-app.game .sp-mydogs,
+.sp-peek .sp-mydogs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+
+/* 狗卡 */
+.sp-app .sp-dog {
+  border-radius: 14px;
+  border: none;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08), 0 6px 14px rgba(40, 40, 50, 0.16);
+}
+.sp-app .sp-dog-art {
+  aspect-ratio: 4 / 3;
+}
+.sp-app .sp-dog .sp-dog-name {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  padding: 5px 6px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-app .sp-dog .sp-slots {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 32px));
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 6px 8px;
+}
+.sp-app .sp-dog .sp-slot {
+  padding: 2px;
+  border-radius: 9px;
+}
+.sp-app .sp-dog .sp-slot .sp-die {
+  width: 100%;
+}
+.sp-app .sp-dog .sp-slot.picked {
+  background: #ffe48a;
+  box-shadow: 0 0 0 2px #d99a00;
+}
+.sp-app .sp-dog.done {
+  box-shadow: 0 0 0 3px #7cc35a, 0 8px 20px rgba(79, 163, 86, 0.35);
+}
+.sp-app .sp-dog-paws {
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+}
+.sp-app .sp-dog.xs {
+  width: 58px;
+  flex: none;
+}
+.sp-app .sp-dog.xs .sp-dog-name {
+  font-size: 11px;
+  padding: 3px 3px 4px;
+  font-weight: 500;
+}
+
+/* 院子更紧凑 */
+.sp-app.game .sp-yard-grass {
+  padding: 6px 12px 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sp-app.game .sp-yard-dirt {
+  min-height: 46px;
+  padding: 8px 12px;
+}
+.sp-app.game .sp-yard .sp-die.sm {
+  width: 30px;
+}
+.sp-app.game .sp-scored-row {
+  margin-top: 10px;
+  padding-bottom: 0;
+}
+
+/* 底部操作栏 */
+.sp-dock {
+  flex: none;
+  min-height: 84px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -1px 0 rgba(120, 90, 50, 0.1), 0 -10px 30px rgba(60, 40, 20, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: sp-rise 0.25s ease-out;
+}
+.sp-dock-hint {
+  font-size: 14px;
+  color: #6f6355;
+  text-align: center;
+  line-height: 1.45;
+}
+.sp-dock-hint b {
+  color: var(--ink);
+}
+.sp-dock-hint .bad {
+  color: #c2410c;
+  font-weight: 600;
+}
+.sp-dock-row {
+  display: flex;
+  gap: 8px;
+}
+.sp-dock-row .sp-btn {
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 15px;
+}
+.sp-dock-dice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 6px;
+}
+.sp-ddie {
+  border: none;
+  background: none;
+  padding: 4px 3px 2px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 54px;
+  transition: transform 0.15s, background 0.15s;
+}
+.sp-ddie .sp-die {
+  width: 44px;
+}
+.sp-ddie small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  max-width: 54px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 16px;
+}
+.sp-ddie small.dog {
+  color: var(--grass-d);
+}
+.sp-ddie small.yard {
+  color: var(--dirt);
+}
+.sp-ddie.sel {
+  background: #fff3c4;
+  box-shadow: 0 0 0 2px #e8ad1c;
+  transform: translateY(-3px);
+}
+.sp-ddie.gone .sp-die {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.sp-ddie.picked {
+  background: #dbe9fb;
+  box-shadow: 0 0 0 2px var(--c-blue);
+}
+.sp-ddie:active {
+  transform: scale(0.94);
+}
+.sp-dock-trick {
+  background: #fbf7ef;
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: inset 4px 0 0 var(--c);
+}
+.sp-dock-trick > b {
+  font-size: 16px;
+  color: var(--c);
+  filter: brightness(0.85);
+}
+.sp-dock-trick .sp-trick-full p {
+  font-size: 14px;
+}
+.sp-dock-trick.c-fixed {
+  --c: var(--c-fixed);
+}
+.sp-dock-trick.c-green {
+  --c: var(--c-green);
+}
+.sp-dock-trick.c-blue {
+  --c: var(--c-blue);
+}
+.sp-dock-trick.c-yellow {
+  --c: var(--c-yellow);
+}
+.sp-dock-trick.c-purple {
+  --c: var(--c-purple);
+}
+.sp-dock-treat {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.sp-dock-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  font-size: 15px;
+  color: #6f6355;
+}
+.sp-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.sp-dots b {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b9ab95;
+  animation: sp-dot 1.2s infinite;
+}
+.sp-dots b:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.sp-dots b:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes sp-dot {
+  40% {
+    transform: translateY(-4px);
+    background: var(--ink);
+  }
+}
+.sp-dock .sp-pick-src {
+  margin-bottom: 2px;
+}
+.sp-dock .sp-hint {
+  text-align: center;
+}
+
+/* 骰子质感：微微立体 */
+.sp-die-body {
+  fill: url(#sp-die-grad);
+}
+.sp-app .sp-die {
+  filter: drop-shadow(0 1.5px 0 #d6c9b2) drop-shadow(0 4px 6px rgba(60, 40, 20, 0.2));
+}
+
+/* 菜单 */
+.sp-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-menu-emotes {
+  display: flex;
+  justify-content: space-between;
+  background: #fff;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+.sp-menu-emotes button {
+  border: none;
+  background: none;
+  font-size: 28px;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.sp-menu-emotes button:active {
+  background: #f1eadf;
+}
+.sp-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 16px;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.sp-menu-row span {
+  font-size: 20px;
+}
+
+.sp-app.game .sp-toast {
+  top: calc(56px + env(safe-area-inset-top));
+  font-size: 14.5px;
+  font-weight: 600;
+  border-radius: 14px;
+}
+
+/* 大厅：用插画封面 */
+.sp-app.lobby {
+  background: linear-gradient(#f3ece0, #ece3d4);
+}
+.sp-hero2 {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  box-shadow: 0 12px 30px rgba(60, 40, 20, 0.18);
+  margin-bottom: 4px;
+}
+.sp-hero2 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sp-hero2-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 16px 18px 40px;
+  background: linear-gradient(rgba(40, 38, 44, 0.55), transparent);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sp-hero2-title b {
+  font-size: 30px;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.sp-hero2-title span {
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  opacity: 0.9;
+}
+.sp-lobby .sp-btn {
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.sp-lobby .sp-seat {
+  min-height: 52px;
+  box-shadow: 0 1px 2px rgba(60, 40, 20, 0.08), 0 4px 12px rgba(60, 40, 20, 0.05);
+}
+.sp-lobby .sp-code b {
+  font-size: 26px;
+}
+.sp-finish-dog {
+  width: 36px;
+  height: 27px;
+  border-radius: 6px;
+  background: #a9a9ae !important;
+}

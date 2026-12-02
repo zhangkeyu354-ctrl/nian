@@ -27,6 +27,10 @@ export function greedy(p: PlayerState, dice: number[]): Target[] {
 const buriedOf = (dice: number[], t: Target[]) => dice.filter((_, i) => t[i] === "yard").reduce((a, b) => a + b, 0);
 const placedOf = (t: Target[]) => t.filter((x) => typeof x === "object").length;
 
+/** 界面用：掷完骰子后自动给出推荐摆法（玩家可以再改） */
+export function suggestPlace(p: PlayerState, step: SPState["step"]): Target[] {
+  return placeFor({ step } as SPState, p);
+}
 function placeFor(s: SPState, p: PlayerState): Target[] {
   const st = s.step as Extract<SPState["step"], { kind: "PLACE" }>;
   const dice = st.dice;

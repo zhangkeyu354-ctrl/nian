@@ -48,76 +48,23 @@ for (const p of [a, b]) {
 await a.getByTestId("sp-game").waitFor();
 await shot(a, "03-start");
 
-const stats = { tricks: 0, scores: 0, busts: 0, fetch: 0, cont: 0 };
+const stats: Record<string, number> = {};
 let steps = 0;
-while (steps++ < 900) {
-  const s0 = await snap(a);
-  const v0 = s0.view;
+while (steps++ < 1200) {
+  const v0 = (await snap(a)).view;
   if (v0.phase === "FINISHED") break;
   const page = v0.turn === 0 ? a : b;
-  const s = await snap(page);
-  const v = s.view;
-  const me = s.players.findIndex((x: any) => x.id === s.mySeat);
-  if (v.turn !== me) {
-    await page.waitForTimeout(150);
-    continue;
-  }
-  const p = v.players[me];
-  const st = v.step;
+  let r: string | null = null;
   try {
-    if (!st) {
-      const complete = p.dogs.filter((d: any) => !d.scored && d.dice.every((x: any) => x !== null)).length;
-      if (complete && (complete >= 2 || yardTotal(p) >= 3)) {
-        await page.getByTestId("sp-score").click();
-        stats.scores++;
-        if (stats.scores === 1 && page === a) await shot(a, "07-scored");
-      } else {
-        const ups = v.tricks.map((t: any, i: number) => [t, i]).filter(([t]: any) => t.up);
-        const pref = ["fetch", "run", "walk", "howl", "rollover", "beg"];
-        ups.sort((x: any, y: any) => pref.indexOf(x[0].id) - pref.indexOf(y[0].id) + (Math.random() - 0.5) * 3);
-        const id = ups[0][0].id;
-        await page.getByTestId(`sp-trick-${id}`).click();
-        if (stats.tricks === 0 && page === a) await shot(a, "04-trick-sheet");
-        await page.getByTestId("sp-trick-go").click();
-        stats.tricks++;
-      }
-    } else if (st.kind === "PLACE") {
-      if (!shots.has("05-tray") && page === a) await shot(a, "05-tray");
-      if (st.trick === "fetch") {
-        stats.fetch++;
-        // 选可放格子最多的点数
-        const vals = [...new Set<number>(st.dice)];
-        vals.sort((x, y) => openSlots(p, y).length - openSlots(p, x).length || st.dice.filter((d: number) => d === x).length - st.dice.filter((d: number) => d === y).length);
-        const pick = vals[0];
-        for (let i = 0; i < st.dice.length; i++) {
-          await page.getByTestId(`sp-die-${i}`).click();
-          if (st.dice[i] !== pick) await page.getByTestId("sp-to-discard").click();
-          else {
-            const slot = page.locator(".sp-mine .sp-slot.can").first();
-            if (await slot.count()) await slot.click();
-            else await page.getByTestId("sp-to-yard").click();
-          }
-        }
-        if (stats.fetch === 1 && page === a) await shot(a, "06-fetch-assigned");
-      } else {
-        await page.getByTestId("sp-auto").click();
-        const rest = page.getByTestId("sp-rest");
-        if (await rest.count()) await rest.click();
-      }
-      const before = v.rollId;
-      await page.getByTestId("sp-confirm").click();
-      await page.waitForFunction((r) => JSON.parse((window as any).render_game_to_text()).view.rollId !== r || JSON.parse((window as any).render_game_to_text()).view.step?.kind !== "PLACE", before, { timeout: 8000 });
-    } else if (st.kind === "CHOICE") {
-      stats.cont++;
-      if (yardTotal(p) <= 3) await page.getByTestId("sp-continue").click();
-      else await page.getByTestId("sp-stop").click();
-    }
-    await page.waitForTimeout(120);
+    r = await uiStep(page);
   } catch (e) {
     await page.screenshot({ path: `${OUT}/fail.png` });
-    console.log("FAIL", JSON.stringify(v).slice(0, 900));
+    console.log("FAIL", JSON.stringify((await snap(page)).view).slice(0, 900));
     throw e;
   }
+  if (r) stats[r.split(":")[0]] = (stats[r.split(":")[0]] ?? 0) + 1;
+  if (r === "score" && !shots.has("07-scored")) await shot(page, "07-scored");
+  if (!r) await page.waitForTimeout(150);
 }
 const fin = (await snap(a)).view;
 stats.busts = 0;
@@ -149,6 +96,12 @@ async function uiStep(page: Page, prefer?: string): Promise<string | null> {
     if (want >= 0) tile = want;
     const id = v.tricks[tile].id;
     await page.getByTestId(`sp-trick-${id}`).click();
+    if (!["guard", "bolt", "dig", "trot", "retrieve", "dogpile"].includes(id)) {
+      if (!shots.has("04-trick-dock")) await shot(page, "04-trick-dock");
+      await page.getByTestId("sp-trick-go").click();
+      await page.waitForTimeout(200);
+      return "trick:" + id;
+    }
     const sheet = page.locator(".sp-setup");
     await sheet.waitFor();
     if (id === "guard") await page.getByTestId("sp-guard-4").click();
@@ -187,12 +140,13 @@ async function uiStep(page: Page, prefer?: string): Promise<string | null> {
       if (st.trick === "track") {
         await page.getByTestId("sp-reroll").click();
         await page.getByTestId("sp-die-0").click();
-        await page.locator(".sp-tray .sp-btn.main").click();
+        await page.locator(".sp-dock .sp-btn.main").click();
       } else await page.getByTestId("sp-reroll").click();
       await page.waitForTimeout(250);
       return "reroll";
     }
     const targets = cmd.targets as any[];
+    if (!shots.has("05-tray")) await shot(page, "05-tray");
     for (let i = 0; i < targets.length; i++) {
       await page.getByTestId(`sp-die-${i}`).click();
       const t = targets[i];
@@ -208,7 +162,7 @@ async function uiStep(page: Page, prefer?: string): Promise<string | null> {
   }
   if (cmd.type === "CONTINUE") {
     if (st.cont.k === "dogpile") {
-      const src = page.locator(".sp-tray .sp-src").first();
+      const src = page.locator(".sp-dock .sp-src").first();
       if (await src.count()) await src.click();
     }
     await page.getByTestId("sp-continue").click();
@@ -286,7 +240,8 @@ const sv = (await snap(c)).view;
 for (const t of sv.tricks) {
   await c.getByTestId(`sp-trick-${t.id}`).click();
   await shot(c, "11-setup-" + t.id);
-  await c.locator(".sp-x").click();
+  if (await c.locator(".sp-x").count()) await c.locator(".sp-x").click();
+  else await c.getByTestId(`sp-trick-${t.id}`).click();
 }
 console.log(JSON.stringify({ ok: true, steps, stats, errors }));
 await browser.close();

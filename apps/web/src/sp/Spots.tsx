@@ -4,8 +4,9 @@ import { playCue, playFxSound } from "../game-sound.ts";
 import "./spots.css";
 import { useSPRoom } from "./sp-net.ts";
 import { SP_EMOTES } from "../../../../packages/shared/src/sp-protocol.ts";
+import { suggestPlace } from "../../../../packages/spots/src/bot.ts";
 import {
-  dog, trick, TRICKS, BEGINNER, checkPlace, CAN_DISCARD, openSlots, pawsOf, yardTotal, isComplete, scoredCount, incompleteDogs, BUST_OVER,
+  dog, trick, TRICKS, BEGINNER, NEEDS_SETUP, checkPlace, CAN_DISCARD, openSlots, pawsOf, yardTotal, isComplete, scoredCount, incompleteDogs, BUST_OVER,
   type SPView, type Target, type Source, type TrickId, type LogEntry, type PlayerState, type Step,
 } from "../../../../packages/spots/src/index.ts";
 import ART from "./art.json" with { type: "json" };
@@ -59,6 +60,12 @@ export function Die({ v, ghost, className, style, onClick, testid }: { v: number
   return (
     <span className={"sp-die" + (ghost ? " ghost" : "") + (className ? " " + className : "")} style={style} onClick={onClick} data-testid={testid} role={onClick ? "button" : undefined} aria-label={`${v} 点`}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="sp-die-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="1" stopColor="#f1ece3" />
+          </linearGradient>
+        </defs>
         <rect x="3" y="3" width="94" height="94" rx="22" className="sp-die-body" />
         {PIPS[v].map(([x, y, r], i) => (
           <path key={i} d={blob(x, y, r, v * 1.7 + i * 0.9)} className="sp-pip" />
@@ -106,7 +113,7 @@ function DogSketch({ seed }: { seed: number }) {
 
 /* ---------- 狗卡 ---------- */
 function DogCard({
-  d, size = "md", hl, sel, onSlot, testid,
+  d, size = "md", hl, sel, selSlot, onSlot, testid,
 }: {
   d: { card: number; dice: (number | null)[]; scored: boolean };
   size?: "md" | "sm" | "xs";
@@ -114,6 +121,8 @@ function DogCard({
   hl?: Set<number>;
   /** 本次放置中已经指派过来的骰子：格子 → 点数 */
   sel?: Map<number, number>;
+  /** 当前选中要改去处的那颗骰子所在格 */
+  selSlot?: number;
   onSlot?: (slot: number) => void;
   testid?: string;
 }) {
@@ -121,7 +130,7 @@ function DogCard({
   const art = hasArt("dog-" + c.id);
   const done = !d.scored && d.dice.every((x, i) => x !== null || sel?.has(i));
   return (
-    <div className={`sp-dog ${size}${d.scored ? " scored" : ""}${done ? " done" : ""}`} data-testid={testid}>
+    <div style={{ ["--n" as string]: c.slots.length }} className={`sp-dog ${size}${d.scored ? " scored" : ""}${done ? " done" : ""}`} data-testid={testid}>
       <div className="sp-dog-art" style={{ background: DOG_TINTS[c.id % DOG_TINTS.length] }}>
         {art ? <img src={artUrl("dog-" + c.id)} alt="" loading="lazy" /> : <DogSketch seed={c.id} />}
         {c.paws > 0 && (
@@ -133,10 +142,7 @@ function DogCard({
         )}
         {d.scored && <span className="sp-dog-badge">✓</span>}
       </div>
-      <div className="sp-dog-name">
-        {c.zh}
-        <small>{c.name}</small>
-      </div>
+      <div className="sp-dog-name">{c.zh}</div>
       {!d.scored && (
         <div className="sp-slots">
           {c.slots.map((v, i) => {
@@ -146,7 +152,7 @@ function DogCard({
             return (
               <span
                 key={i}
-                className={`sp-slot${filled ? " full" : ""}${pend ? " pend" : ""}${can ? " can" : ""}`}
+                className={`sp-slot${filled ? " full" : ""}${pend ? " pend" : ""}${can ? " can" : ""}${selSlot === i ? " picked" : ""}`}
                 onClick={can || pend ? () => onSlot?.(i) : undefined}
                 data-testid={testid ? `${testid}-slot-${i}` : undefined}
               >
@@ -164,15 +170,12 @@ function DogCard({
 function TrickTile({ id, up, treats, onClick, active, testid }: { id: TrickId; up: boolean; treats: number; onClick?: () => void; active?: boolean; testid?: string }) {
   const t = trick(id);
   return (
-    <button type="button" className={`sp-trick c-${t.color}${up ? "" : " down"}${active ? " active" : ""}`} onClick={onClick} data-testid={testid} disabled={!onClick}>
+    <button type="button" className={`sp-trick c-${t.color}${up ? "" : " down"}${active ? " active" : ""}${onClick ? " live" : ""}`} onClick={onClick} data-testid={testid} disabled={!onClick}>
       <span className="sp-trick-name">{t.zh}</span>
-      <span className="sp-trick-en">{t.en}</span>
-      {up && <span className="sp-trick-text">{t.text.filter((x) => x !== "THEN").join(" ")}</span>}
+      <span className="sp-trick-short">{up ? t.short : "已用"}</span>
       {treats > 0 && (
         <span className="sp-trick-treats">
-          {Array.from({ length: treats }, (_, i) => (
-            <Bone key={i} />
-          ))}
+          <Bone n={treats} />
         </span>
       )}
     </button>
@@ -346,13 +349,12 @@ function Tutorial({ onClose }: { onClose: () => void }) {
 /* ---------- 大厅 ---------- */
 function LobbyHero() {
   return (
-    <div className="sp-hero">
-      <div className="sp-hero-dice">
-        {[3, 6, 1, 5, 2].map((v, i) => (
-          <Die key={i} v={v} style={{ ["--i" as string]: i - 2 }} />
-        ))}
+    <div className="sp-hero2">
+      <img src="/assets/hall/sp-card.webp" alt="" />
+      <div className="sp-hero2-title">
+        <b>狗运当骰</b>
+        <span>SPOTS · 1–4 人 · 约 20 分钟</span>
       </div>
-      <Logo />
     </div>
   );
 }
@@ -375,7 +377,7 @@ function Lobby({ room }: { room: ReturnType<typeof useSPRoom> }) {
     return (
       <div className="sp-lobby">
         <LobbyHero />
-        <p className="sp-sub">1–4 人 · 约 20 分钟 · 掷骰子填满狗狗的斑点</p>
+        <p className="sp-sub">掷骰子填满狗狗身上的斑点，院子别超过 7 点！</p>
         <label className="sp-field">
           昵称
           <input value={name} maxLength={12} onChange={(e) => save(e.target.value)} placeholder="你的名字" data-testid="sp-name" />
@@ -740,14 +742,45 @@ function DogpilePick({ p, src, setSrc }: { p: PlayerState; src: Source | null; s
 
 /* ---------- 放骰子 ---------- */
 type PlaceStep = Extract<Step, { kind: "PLACE" }>;
-function usePlacement(st: PlaceStep | null, key: string) {
-  const [targets, setTargets] = useState<(Target | null)[]>([]);
+/** 掷完骰子后直接给出推荐摆法，玩家只在想改的时候点骰子 */
+function usePlacement(p: PlayerState, st: PlaceStep | null, key: string) {
+  const [targets, setTargets] = useState<Target[]>([]);
   const [sel, setSel] = useState<number | null>(null);
   useEffect(() => {
-    setTargets(st ? st.dice.map(() => null) : []);
-    setSel(st && st.dice.length ? 0 : null);
+    setTargets(st ? suggestPlace(p, st) : []);
+    setSel(null);
   }, [key]);
   return { targets, setTargets, sel, setSel };
+}
+const isSlot = (t: Target | undefined): t is { dog: number; slot: number } => !!t && t !== "yard" && t !== "discard";
+
+function MenuSheet({ onClose, onRules, onLog, sound, setSound, onEmote }: { onClose: () => void; onRules: () => void; onLog: () => void; sound: boolean; setSound: (b: boolean) => void; onEmote: (e: string) => void }) {
+  return (
+    <Sheet title="菜单" onClose={onClose}>
+      <div className="sp-menu">
+        <div className="sp-menu-emotes">
+          {SP_EMOTES.map((e) => (
+            <button key={e} onClick={() => (onEmote(e), onClose())} aria-label={"表情 " + e}>
+              {e}
+            </button>
+          ))}
+        </div>
+        <button className="sp-menu-row" onClick={onRules}>
+          <span>📖</span>规则说明
+        </button>
+        <button className="sp-menu-row" onClick={onLog}>
+          <span>📜</span>对局记录
+        </button>
+        <button className="sp-menu-row" onClick={() => setSound(!sound)}>
+          <span>{sound ? "🔊" : "🔇"}</span>
+          {sound ? "音效：开" : "音效：关"}
+        </button>
+        <a className="sp-menu-row" href="/">
+          <span>🏠</span>返回游戏大厅
+        </a>
+      </div>
+    </Sheet>
+  );
 }
 
 function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
@@ -755,24 +788,32 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
   const v = s.view!;
   const me = s.players.findIndex((p) => p.id === s.mySeat);
   const names = s.players.map((p) => p.name);
-  const myTurn = v.turn === me && v.phase !== "FINISHED";
+  const finished = v.phase === "FINISHED";
+  const myTurn = v.turn === me && !finished;
   const p = v.players[me];
   const st = v.step;
   const place = myTurn && st?.kind === "PLACE" ? st : null;
   const pkey = `${v.rollId}:${st?.kind === "PLACE" ? st.dice.join(",") : ""}`;
-  const { targets, setTargets, sel, setSel } = usePlacement(place, pkey);
+  const { targets, setTargets, sel, setSel } = usePlacement(p, place, pkey);
   const [setup, setSetup] = useState<number | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
   const [peek, setPeek] = useState<number | null>(null);
   const [rules, setRules] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [trackPick, setTrackPick] = useState<number[] | null>(null);
   const [dpSrc, setDpSrc] = useState<Source | null>(null);
   const [tut, setTut] = useState(() => storage.get("sp:tut") !== "1");
-  const [sound, setSound] = useState(() => storage.get("sp:sound") !== "0");
+  const [sound, setSoundState] = useState(() => storage.get("sp:sound") !== "0");
+  const setSound = (b: boolean) => {
+    setSoundState(b);
+    storage.set("sp:sound", b ? "1" : "0");
+  };
   const [toast, setToast] = useState<{ text: string; kind: string; id: number } | null>(null);
   const [shake, setShake] = useState(0);
+  const [pop, setPop] = useState(0);
 
-  // 声音、播报
+  // 声音、震动、播报
   const lastLog = useRef(v.log.length ? JSON.stringify(v.log.at(-1)) : "");
   const lastRoll = useRef(v.rollId);
   useEffect(() => {
@@ -783,16 +824,23 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
     const tail = v.log.at(-1);
     const sig = tail ? JSON.stringify(tail) : "";
     if (sig === lastLog.current) return;
-    // 找到上次之后新增的条目
     const idx = v.log.findIndex((e) => JSON.stringify(e) === lastLog.current);
     const fresh = idx >= 0 ? v.log.slice(idx + 1) : v.log.slice(-3);
     lastLog.current = sig;
     for (const e of fresh) {
       if (e.type === "BUST") {
         playCue("failure", sound, e.seat === me);
-        if (e.seat === me) setShake((x) => x + 1);
+        if (e.seat === me) {
+          setShake((x) => x + 1);
+          try {
+            navigator.vibrate?.([60, 40, 90]);
+          } catch {}
+        }
       }
-      if (e.type === "SCORE") playFxSound(e.seat === me ? "complete" : "success", sound);
+      if (e.type === "SCORE") {
+        playFxSound(e.seat === me ? "complete" : "success", sound);
+        if (e.seat === me) setPop((x) => x + 1);
+      }
       if (e.type === "WIN") playFxSound("great_success", sound);
     }
     const show = [...fresh].reverse().find((e) => ["BUST", "SCORE", "TRICK", "AILA", "RESET", "WIN"].includes(e.type) && (e.seat !== me || e.type === "BUST" || e.type === "SCORE" || e.type === "RESET"));
@@ -800,380 +848,359 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
   }, [v.log, v.rollId]);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2600);
+    const t = setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(t);
   }, [toast]);
   const wasMine = useRef(myTurn);
   useEffect(() => {
-    if (myTurn && !wasMine.current) playCue("turn", sound, true);
+    if (myTurn && !wasMine.current) {
+      playCue("turn", sound, true);
+      try {
+        navigator.vibrate?.(30);
+      } catch {}
+    }
     wasMine.current = myTurn;
   }, [myTurn]);
-  useEffect(() => setTrackPick(null), [pkey]);
+  useEffect(() => {
+    setTrackPick(null);
+    setPick(null);
+  }, [pkey, st?.kind]);
 
   const act = (a: Parameters<typeof room.act>[0]) => room.act(a);
 
-  // 放置的辅助计算
+  // ----- 放置 -----
   const assignedSlots = useMemo(() => {
     const m = new Map<number, Map<number, number>>();
     if (!place) return m;
     targets.forEach((t, i) => {
-      if (t && t !== "yard" && t !== "discard") {
+      if (isSlot(t)) {
         if (!m.has(t.dog)) m.set(t.dog, new Map());
         m.get(t.dog)!.set(t.slot, place.dice[i]);
       }
     });
     return m;
   }, [targets, place]);
+  /** 选中一颗骰子时，它能去的格子 */
   const hlFor = (di: number) => {
-    if (!place || sel === null || targets[sel]) return undefined;
-    const val = place.dice[sel];
+    if (!place || sel === null) return undefined;
     const set = new Set<number>();
-    openSlots(p, val).forEach((t) => {
-      if (t.dog === di && !assignedSlots.get(di)?.has(t.slot)) set.add(t.slot);
+    openSlots(p, place.dice[sel]).forEach((t) => {
+      const owner = targets.findIndex((x, i) => i !== sel && isSlot(x) && x.dog === t.dog && x.slot === t.slot);
+      if (t.dog === di && owner < 0) set.add(t.slot);
     });
     return set;
   };
-  const pendingYard = place ? place.dice.filter((_, i) => targets[i] === "yard") : [];
-  const nextFree = (t: (Target | null)[]) => {
-    const j = t.findIndex((x) => x === null);
-    return j >= 0 ? j : null;
-  };
-  const assign = (t: Target) => {
+  const moveSel = (t: Target) => {
     if (sel === null || !place) return;
     const nt = [...targets];
     nt[sel] = t;
     setTargets(nt);
-    setSel(nextFree(nt));
+    setSel(null);
   };
   const onSlot = (di: number, slot: number) => {
-    // 点已指派的格子 = 取回那颗骰子
-    const back = targets.findIndex((t) => t && t !== "yard" && t !== "discard" && t.dog === di && t.slot === slot);
-    if (back >= 0) {
-      const nt = [...targets];
-      nt[back] = null;
-      setTargets(nt);
-      setSel(back);
-      return;
-    }
-    assign({ dog: di, slot });
+    const owner = targets.findIndex((t) => isSlot(t) && t.dog === di && t.slot === slot);
+    if (sel !== null && owner < 0) return moveSel({ dog: di, slot });
+    if (owner >= 0) setSel(owner === sel ? null : owner);
   };
-  const allSet = place ? targets.length === place.dice.length && targets.every((t) => t !== null) : false;
   let placeErr = "";
-  if (place && allSet) {
+  if (place && targets.length === place.dice.length) {
     try {
-      checkPlace(p, place, targets as Target[]);
+      checkPlace(p, place, targets);
     } catch (e) {
       placeErr = e instanceof Error ? e.message : "放法不对";
     }
   }
+  const pendingYard = place ? place.dice.filter((_, i) => targets[i] === "yard") : [];
   const willBust = place ? yardTotal(p) + pendingYard.reduce((a, b) => a + b, 0) > BUST_OVER : false;
   const canDiscard = place ? CAN_DISCARD.includes(place.trick) : false;
-  /** 一键摆放：尽量放上狗卡，剩下的按把戏规则埋掉或弃掉 */
-  const autoPlace = () => {
-    if (!place) return;
-    const nt = [...targets];
-    const taken = new Set<string>();
-    nt.forEach((t) => t && t !== "yard" && t !== "discard" && taken.add(t.dog + ":" + t.slot));
-    nt.forEach((t, i) => {
-      if (t) return;
-      const o = openSlots(p, place.dice[i]).find((x) => !taken.has(x.dog + ":" + x.slot));
-      if (o && place.trick !== "hunt" && place.trick !== "search" && !(place.trick === "guard" && place.dice[i] > place.guard!)) {
-        nt[i] = o;
-        taken.add(o.dog + ":" + o.slot);
-      }
-    });
-    setTargets(nt);
-    setSel(nextFree(nt));
-  };
-  const restTo = (t: "yard" | "discard") => {
-    if (!place) return;
-    const nt = targets.map((x) => x ?? t);
-    setTargets(nt);
-    setSel(null);
-  };
+  const placedN = targets.filter(isSlot).length;
+  const destLabel = (t: Target | undefined) => (isSlot(t) ? dog(p.dogs[t.dog].card).zh : t === "yard" ? "埋" : t === "discard" ? "弃" : "");
 
   const complete = p.dogs.filter((d) => !d.scored && isComplete(d)).length;
   const order = v.players.map((_, i) => (me + i) % v.players.length);
   const cur = v.turn;
-  const finished = v.phase === "FINISHED";
+  const liveDogs = p.dogs.map((d, i) => ({ d, i })).filter((x) => !x.d.scored);
+  const doneDogs = p.dogs.filter((d) => d.scored);
 
-  /* 顶部提示 */
-  let banner = "";
-  if (finished) banner = v.winner === me ? "你赢了！" : v.winner === -1 ? "Aila 赢了" : `${names[v.winner!]} 赢了`;
-  else if (!myTurn) banner = `${names[cur]} 的回合` + (st ? `：${trick(st.trick).zh}` : "");
-  else if (!st) banner = complete ? "做一个把戏，或者给填满的狗计分" : "选一块把戏板";
-  else if (st.kind === "PLACE") banner = `${trick(st.trick).zh}：给每颗骰子选去处`;
-  else banner = `${trick(st.trick).zh}：要继续吗？`;
+  const tapTrick = (i: number) => {
+    const id = v.tricks[i].id;
+    if (NEEDS_SETUP.includes(id)) setSetup(i);
+    else setPick(pick === i ? null : i);
+  };
+
+  /* 顶部状态 */
+  let status = "";
+  if (finished) status = v.winner === me ? "你赢了！" : v.winner === -1 ? "Aila 赢了" : `${names[v.winner!]} 赢了`;
+  else if (!myTurn) status = `${names[cur]} 的回合` + (st ? ` · ${trick(st.trick).zh}` : "");
+  else if (!st) status = "轮到你了";
+  else status = trick(st.trick).zh;
+
+  /* 底部操作栏 */
+  let dock: React.ReactNode = null;
+  if (myTurn && place) {
+    dock = trackPick ? (
+      <>
+        <div className="sp-dock-hint">点选要重掷的骰子（花 1 个骨头）</div>
+        <div className="sp-dock-dice">
+          {place.dice.map((x, i) => (
+            <button key={i} className={"sp-ddie" + (trackPick.includes(i) ? " picked" : "")} onClick={() => setTrackPick(trackPick.includes(i) ? trackPick.filter((k) => k !== i) : [...trackPick, i])} data-testid={`sp-die-${i}`}>
+              <Die v={x} />
+            </button>
+          ))}
+        </div>
+        <div className="sp-dock-row">
+          <button className="sp-btn" onClick={() => setTrackPick(null)}>
+            取消
+          </button>
+          <button className="sp-btn main grow" disabled={!trackPick.length || room.pending} onClick={() => act({ type: "REROLL", pick: trackPick })}>
+            重掷 {trackPick.length} 颗
+          </button>
+        </div>
+      </>
+    ) : (
+      <>
+        <div className="sp-dock-hint">
+          {sel !== null ? (
+            <>点狗卡上发光的格子，或选下面的「埋」{canDiscard ? "/「弃」" : ""}</>
+          ) : placeErr ? (
+            <span className="bad">{placeErr}</span>
+          ) : (
+            <>
+              <b>{trick(place.trick).zh}</b> · 已帮你摆好（放上 {placedN} 颗{pendingYard.length ? `，埋 ${pendingYard.length} 颗` : ""}），点骰子可以改
+            </>
+          )}
+        </div>
+        <div className="sp-dock-dice" data-testid="sp-tray">
+          {place.dice.map((x, i) => (
+            <button key={i + ":" + pkey} className={"sp-ddie sp-roll" + (sel === i ? " sel" : "") + (targets[i] === "discard" ? " gone" : "")} style={{ animationDelay: i * 40 + "ms" }} onClick={() => setSel(sel === i ? null : i)} data-testid={`sp-die-${i}`}>
+              <Die v={x} />
+              <small className={targets[i] === "yard" ? "yard" : isSlot(targets[i]) ? "dog" : ""}>{destLabel(targets[i])}</small>
+            </button>
+          ))}
+        </div>
+        {sel !== null ? (
+          <div className="sp-dock-row">
+            <button className="sp-btn dirt grow" onClick={() => moveSel("yard")} data-testid="sp-to-yard">
+              埋进院子
+            </button>
+            {canDiscard && (
+              <button className="sp-btn grow" onClick={() => moveSel("discard")} data-testid="sp-to-discard">
+                弃掉
+              </button>
+            )}
+            <button className="sp-btn" onClick={() => setSel(null)}>
+              不改
+            </button>
+          </div>
+        ) : (
+          <div className="sp-dock-row">
+            {!place.fixed && (
+              <button className="sp-btn" disabled={p.treats < 1 || room.pending} onClick={() => (place.trick === "track" ? setTrackPick([]) : act({ type: "REROLL" }))} data-testid="sp-reroll">
+                <Bone /> 重掷{place.trick === "track" ? "…" : ""}
+              </button>
+            )}
+            <button className={"sp-btn grow " + (willBust ? "danger" : "main")} disabled={!!placeErr || room.pending} onClick={() => act({ type: "PLACE", targets })} data-testid="sp-confirm">
+              {placeErr ? "放法不对" : willBust ? "确认（会爆院！）" : "确认"}
+            </button>
+          </div>
+        )}
+      </>
+    );
+  } else if (myTurn && st?.kind === "CHOICE") {
+    const needSrc = st.cont.k === "dogpile" && (p.yard.length > 0 || p.dogs.some((d) => !d.scored && d.dice.some((x) => x !== null)));
+    dock = (
+      <div data-testid="sp-choice">
+        {st.cont.k === "dogpile" && <DogpilePick p={p} src={dpSrc} setSrc={setDpSrc} />}
+        <div className="sp-dock-hint">
+          <b>{trick(st.trick).zh}</b> · 院子 {yardTotal(p)}/7 点，{yardTotal(p) >= 6 ? "很危险了" : yardTotal(p) >= 4 ? "有点悬" : "还很安全"}
+        </div>
+        <div className="sp-dock-row">
+          <button className="sp-btn" onClick={() => act({ type: "STOP" })} disabled={room.pending} data-testid="sp-stop">
+            收手
+          </button>
+          <button
+            className="sp-btn main grow"
+            disabled={room.pending || (needSrc && !dpSrc)}
+            onClick={() => {
+              act(st.cont.k === "dogpile" ? { type: "CONTINUE", dogpile: dpSrc } : { type: "CONTINUE" });
+              setDpSrc(null);
+            }}
+            data-testid="sp-continue"
+          >
+            {st.cont.k === "bolt" ? `继续掷（还剩 ${st.cont.left} 颗）` : st.cont.k === "dogpile" ? "再叠一次" : `再掷 ${st.roll} 颗`}
+          </button>
+        </div>
+      </div>
+    );
+  } else if (myTurn && !st) {
+    const t = pick !== null ? v.tricks[pick] : null;
+    dock = t ? (
+      <>
+        <div className={`sp-dock-trick c-${trick(t.id).color}`}>
+          <b>{trick(t.id).zh}</b>
+          <TrickText id={t.id} />
+          {t.treats > 0 && (
+            <span className="sp-dock-treat">
+              板上 <Bone n={t.treats} /> 一起拿走
+            </span>
+          )}
+        </div>
+        <div className="sp-dock-row">
+          <button className="sp-btn" onClick={() => setPick(null)}>
+            换一个
+          </button>
+          <button
+            className="sp-btn main grow"
+            disabled={room.pending}
+            onClick={() => {
+              act({ type: "TRICK", tile: pick! });
+              setPick(null);
+            }}
+            data-testid="sp-trick-go"
+          >
+            做「{trick(t.id).zh}」
+          </button>
+        </div>
+      </>
+    ) : (
+      <>
+        <div className="sp-dock-hint">{complete ? "继续冒险，或者现在把填满的狗收进来" : "点上面的一块把戏板"}</div>
+        {complete > 0 && (
+          <div className="sp-dock-row">
+            <button className="sp-btn score grow" onClick={() => act({ type: "SCORE" })} disabled={room.pending} data-testid="sp-score">
+              完成 {complete} 只狗（结束回合）
+            </button>
+          </div>
+        )}
+      </>
+    );
+  } else if (!finished) {
+    dock = (
+      <div className="sp-dock-wait">
+        <span className="sp-avatar sm" style={{ background: SEAT_COLORS[cur] }}>
+          {names[cur].replace(/^人机/, "").slice(0, 1)}
+        </span>
+        {names[cur]} 正在{st ? `做「${trick(st.trick).zh}」` : "选把戏"}
+        <i className="sp-dots">
+          <b />
+          <b />
+          <b />
+        </i>
+      </div>
+    );
+  }
 
   return (
-    <div className={"sp-app" + (myTurn ? " my-turn" : "")} data-testid="sp-game">
+    <div className={"sp-app game" + (myTurn ? " my-turn" : "")} data-testid="sp-game">
       <header className="sp-top">
-        <a className="sp-home" href="/" aria-label="返回大厅">
-          ‹
-        </a>
-        <Logo small />
-        <div className={"sp-banner" + (myTurn ? " me" : "")} data-testid="sp-banner">
-          {banner}
+        <div className={"sp-status" + (myTurn ? " me" : "")} data-testid="sp-banner">
+          {status}
         </div>
-        <button className="sp-icon" onClick={() => setLogOpen(true)} aria-label="记录">
-          📜
-        </button>
-        <button className="sp-icon" onClick={() => setRules(true)} aria-label="规则">
-          ？
-        </button>
-        <button
-          className="sp-icon"
-          onClick={() => {
-            setSound(!sound);
-            storage.set("sp:sound", sound ? "0" : "1");
-          }}
-          aria-label="声音"
-        >
-          {sound ? "🔊" : "🔇"}
+        <button className="sp-icon" onClick={() => setMenu(true)} aria-label="菜单">
+          ⋯
         </button>
       </header>
 
-      {/* 其他玩家 */}
       <div className="sp-others">
         {v.aila && (
           <div className={"sp-opp" + (finished && v.winner === -1 ? " win" : "")}>
-            <span className="sp-avatar" style={{ background: "#555" }}>
+            <span className="sp-avatar" style={{ background: "#4a4a50" }}>
               A
             </span>
-            <span className="sp-opp-name">Aila</span>
-            <span className="sp-opp-dogs">
-              {Array.from({ length: 6 }, (_, i) => (
-                <i key={i} className={i < v.aila!.scored.length ? "on" : ""} />
-              ))}
-            </span>
+            <div className="sp-opp-main">
+              <span className="sp-opp-name">Aila</span>
+              <span className="sp-pips6">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <i key={i} className={i < v.aila!.scored.length ? "on" : ""} />
+                ))}
+              </span>
+            </div>
             <Bone n={v.aila.treats} />
           </div>
         )}
         {order.slice(1).map((seat) => {
           const q = v.players[seat];
+          const y = yardTotal(q);
           return (
             <button key={seat} className={"sp-opp" + (seat === cur && !finished ? " turn" : "") + (finished && v.winner === seat ? " win" : "")} onClick={() => setPeek(seat)} data-testid={`sp-opp-${seat}`}>
               <span className="sp-avatar" style={{ background: SEAT_COLORS[seat] }}>
                 {q.name.replace(/^人机/, "").slice(0, 1)}
               </span>
-              <span className="sp-opp-name">
-                {q.name}
-                {s.players[seat]?.connected === false && !s.players[seat]?.bot ? " · 离线" : ""}
-              </span>
-              <span className="sp-opp-dogs">
-                {Array.from({ length: 6 }, (_, i) => (
-                  <i key={i} className={i < scoredCount(q) ? "on" : ""} />
-                ))}
-              </span>
-              <Bone n={q.treats} />
-              <span className={"sp-opp-yard" + (yardTotal(q) >= 6 ? " warn" : "")}>院{yardTotal(q)}</span>
-              {room.emotes.filter((e) => e.seat === seat).slice(-1).map((e) => (
-                <span key={e.at} className="sp-emote">
-                  {e.emoji}
+              <div className="sp-opp-main">
+                <span className="sp-opp-name">
+                  {q.name}
+                  {s.players[seat]?.connected === false && !s.players[seat]?.bot ? " · 离线" : ""}
                 </span>
-              ))}
+                <span className="sp-pips6">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <i key={i} className={i < scoredCount(q) ? "on" : ""} />
+                  ))}
+                </span>
+              </div>
+              <div className="sp-opp-side">
+                <Bone n={q.treats} />
+                <span className={"sp-opp-yard" + (y >= 6 ? " warn" : "")}>院 {y}</span>
+              </div>
+              {room.emotes
+                .filter((e) => e.seat === seat)
+                .slice(-1)
+                .map((e) => (
+                  <span key={e.at} className="sp-emote">
+                    {e.emoji}
+                  </span>
+                ))}
             </button>
           );
         })}
       </div>
 
-      {/* 把戏板 */}
-      <div className="sp-tricks" data-testid="sp-tricks">
-        {v.tricks.map((t, i) => (
-          <TrickTile
-            key={i}
-            id={t.id}
-            up={t.up}
-            treats={t.treats}
-            active={v.used === i}
-            testid={`sp-trick-${t.id}`}
-            onClick={myTurn && !st && t.up ? () => setSetup(i) : undefined}
-          />
-        ))}
-        <div className="sp-deck" title="牌堆">
-          {v.top ? <DogCard d={{ card: v.top, dice: dog(v.top).slots.map(() => null), scored: false }} size="xs" /> : <span>空</span>}
-          <small>牌堆 {v.deckCount}</small>
+      <div className="sp-board">
+        <div className="sp-tricks" data-testid="sp-tricks">
+          {v.tricks.map((t, i) => (
+            <TrickTile key={i} id={t.id} up={t.up} treats={t.treats} active={v.used === i || pick === i} testid={`sp-trick-${t.id}`} onClick={myTurn && !st && t.up ? () => tapTrick(i) : undefined} />
+          ))}
         </div>
+
+        <section className={"sp-mine" + (shake ? " shake" : "")} key={"m" + shake}>
+          <div className="sp-mine-head">
+            <span className="sp-avatar sm" style={{ background: SEAT_COLORS[me] }}>
+              {p.name.slice(0, 1)}
+            </span>
+            <b className="sp-mine-name">{p.name}</b>
+            <span className="sp-stat">
+              <Bone n={p.treats} />
+            </span>
+            <span className="sp-stat">
+              <Paw /> {pawsOf(p)}
+            </span>
+            <span className={"sp-stat done" + (pop ? " pop" : "")} key={"pop" + pop}>
+              <span className="sp-pips6">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <i key={i} className={i < scoredCount(p) ? "on" : ""} />
+                ))}
+              </span>
+            </span>
+          </div>
+          <div className={"sp-mydogs n" + liveDogs.length}>
+            {liveDogs.map(({ d, i }) => (
+              <DogCard key={d.card} d={d} hl={hlFor(i)} sel={assignedSlots.get(i)} selSlot={sel !== null && isSlot(targets[sel]) && targets[sel].dog === i ? targets[sel].slot : undefined} onSlot={(slot) => onSlot(i, slot)} testid={`sp-dog-${i}`} />
+            ))}
+          </div>
+          <Yard yard={p.yard} mine pending={pendingYard} hl={!!place && sel !== null && targets[sel] !== "yard"} onTap={place && sel !== null ? () => moveSel("yard") : undefined} testid="sp-yard" />
+          {doneDogs.length > 0 && (
+            <div className="sp-scored-row">
+              <span>已完成</span>
+              {doneDogs.map((d) => (
+                <DogCard key={d.card} d={d} size="xs" />
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* 骰子盘 / 继续 */}
-      {myTurn && st?.kind === "PLACE" && place && (
-        <div className="sp-tray" data-testid="sp-tray">
-          <div className="sp-tray-dice">
-            {place.dice.map((x, i) => {
-              const t = targets[i];
-              const used = t !== null && t !== undefined;
-              const picked = trackPick?.includes(i);
-              return (
-                <Die
-                  key={i + ":" + pkey}
-                  v={x}
-                  className={"sp-roll" + (sel === i ? " sel" : "") + (used ? " used" : "") + (t === "discard" ? " discard" : "") + (picked ? " picked" : "")}
-                  style={{ animationDelay: i * 45 + "ms" }}
-                  testid={`sp-die-${i}`}
-                  onClick={() => {
-                    if (trackPick) {
-                      setTrackPick(picked ? trackPick.filter((k) => k !== i) : [...trackPick, i]);
-                      return;
-                    }
-                    if (used) {
-                      const nt = [...targets];
-                      nt[i] = null;
-                      setTargets(nt);
-                    }
-                    setSel(i);
-                  }}
-                />
-              );
-            })}
-          </div>
-          {trackPick ? (
-            <div className="sp-tray-acts">
-              <span className="sp-hint">点选要重掷的骰子</span>
-              <button className="sp-btn" onClick={() => setTrackPick(null)}>
-                取消
-              </button>
-              <button className="sp-btn main" disabled={!trackPick.length || room.pending} onClick={() => act({ type: "REROLL", pick: trackPick })}>
-                <Bone /> 重掷 {trackPick.length} 颗
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="sp-tray-acts">
-                {sel !== null && !targets[sel] && (
-                  <>
-                    <button className="sp-btn sm dirt" onClick={() => assign("yard")} data-testid="sp-to-yard">
-                      埋进院子
-                    </button>
-                    {canDiscard && (
-                      <button className="sp-btn sm ghost" onClick={() => assign("discard")} data-testid="sp-to-discard">
-                        弃掉
-                      </button>
-                    )}
-                  </>
-                )}
-                {targets.some((t) => t === null) && (
-                  <>
-                    <button className="sp-btn sm" onClick={autoPlace} data-testid="sp-auto">
-                      自动放上狗卡
-                    </button>
-                    <button className="sp-btn sm" onClick={() => restTo(canDiscard ? "discard" : "yard")} data-testid="sp-rest">
-                      剩下的{canDiscard ? "弃掉" : "全埋"}
-                    </button>
-                  </>
-                )}
-                {targets.some((t) => t !== null) && (
-                  <button
-                    className="sp-link"
-                    onClick={() => {
-                      setTargets(place.dice.map(() => null));
-                      setSel(0);
-                    }}
-                  >
-                    重来
-                  </button>
-                )}
-              </div>
-              <div className="sp-tray-main">
-                {!place.fixed && (
-                  <button
-                    className="sp-btn"
-                    disabled={p.treats < 1 || targets.some((t) => t !== null) || room.pending}
-                    onClick={() => (place.trick === "track" ? setTrackPick([]) : act({ type: "REROLL" }))}
-                    data-testid="sp-reroll"
-                  >
-                    <Bone /> 重掷{place.trick === "track" ? "…" : ""}
-                  </button>
-                )}
-                <button
-                  className={"sp-btn grow " + (willBust ? "danger" : "main")}
-                  disabled={!allSet || !!placeErr || room.pending}
-                  onClick={() => act({ type: "PLACE", targets: targets as Target[] })}
-                  data-testid="sp-confirm"
-                >
-                  {!allSet ? `还有 ${targets.filter((t) => t === null).length} 颗没安排` : placeErr ? "放法不对" : willBust ? "确认（会爆院！）" : "确认"}
-                </button>
-              </div>
-              {placeErr && <p className="sp-err small">{placeErr}</p>}
-              {place.trick === "fetch" && <p className="sp-hint small">捡球：选一个点数，把这个点数的骰子全部放下或埋下，其余弃掉。</p>}
-              {place.trick === "hunt" && <p className="sp-hint small">打猎：正好留 2 颗，其余弃掉。</p>}
-              {place.trick === "search" && <p className="sp-hint small">寻宝：留下一组总和正好为 8 的骰子（凑不出就全部弃掉）。</p>}
-              {place.trick === "guard" && <p className="sp-hint small">看门：比 {place.guard} 大的骰子要弃掉。</p>}
-              {place.trick === "scavenge" && <p className="sp-hint small">翻垃圾：小于院子总点数（{yardTotal(p)}）的骰子可以弃掉。</p>}
-            </>
-          )}
-        </div>
-      )}
-      {myTurn && st?.kind === "CHOICE" && (
-        <div className="sp-tray choice" data-testid="sp-choice">
-          {st.cont.k === "dogpile" && <DogpilePick p={p} src={dpSrc} setSrc={setDpSrc} />}
-          <div className="sp-tray-main">
-            <button className="sp-btn" onClick={() => act({ type: "STOP" })} disabled={room.pending} data-testid="sp-stop">
-              结束回合
-            </button>
-            <button
-              className="sp-btn main grow"
-              disabled={room.pending || (st.cont.k === "dogpile" && !dpSrc && (p.yard.length > 0 || p.dogs.some((d) => !d.scored && d.dice.some((x) => x !== null))))}
-              onClick={() => {
-                act(st.cont.k === "dogpile" ? { type: "CONTINUE", dogpile: dpSrc } : { type: "CONTINUE" });
-                setDpSrc(null);
-              }}
-              data-testid="sp-continue"
-            >
-              {st.cont.k === "bolt" ? `继续掷（还剩 ${st.cont.left} 颗）` : st.cont.k === "dogpile" ? "再叠一次" : `再掷 ${st.roll} 颗`}
-            </button>
-          </div>
-          <p className="sp-hint small">院子现在 {yardTotal(p)} 点，超过 7 就爆院。</p>
-        </div>
-      )}
-      {myTurn && !st && complete > 0 && (
-        <div className="sp-tray choice">
-          <button className="sp-btn main grow score" onClick={() => act({ type: "SCORE" })} disabled={room.pending} data-testid="sp-score">
-            🐶 给 {complete} 只填满的狗计分（结束回合）
-          </button>
-          <p className="sp-hint small">或者点上面的把戏板继续冒险——做把戏途中把所有狗都填满会自动计分。</p>
-        </div>
-      )}
-
-      {/* 我的区域 */}
-      <section className={"sp-mine" + (shake ? " shake" : "")} key={"m" + shake}>
-        <div className="sp-mine-head">
-          <span className="sp-avatar" style={{ background: SEAT_COLORS[me] }}>
-            {p.name.slice(0, 1)}
-          </span>
-          <b>{p.name}</b>
-          <span className="sp-stat">
-            <Bone n={p.treats} />
-          </span>
-          <span className="sp-stat paws">
-            <Paw /> {pawsOf(p)}
-          </span>
-          <span className="sp-stat">
-            完成 <b>{scoredCount(p)}</b>/6
-          </span>
-          <span className="sp-emotes">
-            {SP_EMOTES.map((e) => (
-              <button key={e} onClick={() => room.emote(e)} aria-label={"表情 " + e}>
-                {e}
-              </button>
-            ))}
-          </span>
-        </div>
-        <div className="sp-mydogs">
-          {p.dogs.map((d, di) =>
-            d.scored ? null : (
-              <DogCard key={d.card} d={d} hl={hlFor(di)} sel={assignedSlots.get(di)} onSlot={(slot) => onSlot(di, slot)} testid={`sp-dog-${di}`} />
-            ),
-          )}
-        </div>
-        {scoredCount(p) > 0 && (
-          <div className="sp-scored-row">
-            <span>已完成</span>
-            {p.dogs.map((d) => (d.scored ? <DogCard key={d.card} d={d} size="xs" /> : null))}
-          </div>
-        )}
-        <Yard yard={p.yard} mine pending={pendingYard} hl={!!place && sel !== null && !targets[sel]} onTap={place && sel !== null && !targets[sel] ? () => assign("yard") : undefined} testid="sp-yard" />
-      </section>
+      <div className={"sp-dock" + (myTurn ? " mine" : "")} key={myTurn ? "d1" : "d0"}>
+        {dock}
+      </div>
 
       {toast && (
         <div key={toast.id} className={"sp-toast " + toast.kind} data-testid="sp-toast">
@@ -1201,21 +1228,31 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
       {peek !== null && (
         <Sheet title={`${v.players[peek].name} 的狗群`} onClose={() => setPeek(null)}>
           <div className="sp-peek">
-            <div className="sp-mydogs">
-              {v.players[peek].dogs.map((d) => (d.scored ? null : <DogCard key={d.card} d={d} size="sm" />))}
+            <div className="sp-mydogs n3">
+              {v.players[peek].dogs.map((d) => (d.scored ? null : <DogCard key={d.card} d={d} />))}
             </div>
+            <Yard yard={v.players[peek].yard} />
             {scoredCount(v.players[peek]) > 0 && (
               <div className="sp-scored-row">
                 <span>已完成</span>
                 {v.players[peek].dogs.map((d) => (d.scored ? <DogCard key={d.card} d={d} size="xs" /> : null))}
               </div>
             )}
-            <Yard yard={v.players[peek].yard} />
             <p className="sp-hint">
-              骨头 {v.players[peek].treats} · 🐾 {pawsOf(v.players[peek])} · 未完成 {incompleteDogs(v.players[peek])} 只
+              骨头 {v.players[peek].treats} · 🐾 {pawsOf(v.players[peek])} · 还差 {incompleteDogs(v.players[peek])} 只没填满
             </p>
           </div>
         </Sheet>
+      )}
+      {menu && (
+        <MenuSheet
+          onClose={() => setMenu(false)}
+          onRules={() => (setMenu(false), setRules(true))}
+          onLog={() => (setMenu(false), setLogOpen(true))}
+          sound={sound}
+          setSound={setSound}
+          onEmote={(e) => room.emote(e)}
+        />
       )}
       {rules && (
         <Sheet title="狗运当骰 · 规则" onClose={() => setRules(false)}>
