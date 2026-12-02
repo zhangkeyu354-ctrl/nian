@@ -16,7 +16,7 @@ import {
   recapRounds,
   entertainmentTitles,
 } from "./ui-model.ts";
-import "@fontsource/zcool-kuaile/400.css";
+import "../fonts/zcool-kuaile.css";
 import "./nd.css";
 type View = NonNullable<NDSnapshot["view"]>;
 const titles: Record<View["phase"], string> = {

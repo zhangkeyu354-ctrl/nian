@@ -19,7 +19,7 @@ import {
   type Selection,
 } from "./ui-model.ts";
 import { useSSRoom } from "./ss-net.ts";
-import "@fontsource/zcool-kuaile/400.css";
+import "../fonts/zcool-kuaile.css";
 import "./ss.css";
 import "./ss-art2.css";
 import { Avatar, CapPile, Icon, Stamp } from "./art2.tsx";

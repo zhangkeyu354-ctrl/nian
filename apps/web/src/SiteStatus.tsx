@@ -8,6 +8,19 @@ const NAMES: Record<string, string> = {
   dpRooms: "传情画意 / 纽约伪画家", ndRooms: "脑洞量表", kbRooms: "卡里巴湖", bfRooms: "魔王试炼", taRooms: "我们之中的威胁",
 };
 
+const WS_GAME: Record<string, string> = {
+  room: "黎明杀机", ma: "魔法运动员", cn: "行动代号", dm: "请留遗言", rk: "拉密", ss: "汽水走私犯", du: "反转王牌", tc: "巨嘴鸟", dd: "秒懂",
+  ps: "奥秘小队", sk: "骷髅王", rr: "眼疾手快", xb: "瞎掰王", dp: "传情画意 / 纽约伪画家", nd: "脑洞量表", kb: "卡里巴湖", bf: "魔王试炼",
+  ta: "我们之中的威胁", wt: "女巫镇", nn: "忍者之夜", md: "喵电感应", jx: "JinxO", ww: "一智千金", tw: "双胞胎", dc: "截码战", sp: "狗运当骰",
+  cs: "犯罪现场", ba: "双黑A五十K",
+};
+const fmtBytes = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : (n / 1e3).toFixed(0) + " KB");
+const wsLabel = (ev: string) => {
+  const [g, k] = ev.split(":");
+  const name = WS_GAME[g];
+  return name ? name + (k && k !== "update" ? `（${k}）` : "") : ev;
+};
+
 export function SiteStatus() {
   const [h, setH] = useState<any>(null);
   const [err, setErr] = useState("");
@@ -76,6 +89,20 @@ export function SiteStatus() {
             {rooms.length === 0 ? <p>没有房间</p> : rooms.map(([n, c]) => <p key={n}>{n}：{c} 个房间</p>)}
             <small>房间在没人之后还会保留一段时间，所以房间数不等于在玩的人数。</small>
           </section>
+          {h.traffic && (
+            <section className="status-card">
+              <h2>流量去向（从 {new Date(h.traffic.since).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 网站重启起）</h2>
+              <p><b>网页请求</b></p>
+              {Object.entries(h.traffic.http as Record<string, number>).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
+                <p key={k}>{k}：{fmtBytes(v)}</p>
+              ))}
+              <p><b>游戏实时数据（压缩前）</b></p>
+              {(h.traffic.ws as Array<[string, [number, number]]>).length === 0 ? <p>还没有</p> : (h.traffic.ws as Array<[string, [number, number]]>).map(([k, [b, c]]) => (
+                <p key={k}>{wsLabel(k)}：{fmtBytes(b)} · {c} 条</p>
+              ))}
+              <small>网页请求是实际发出的字节；游戏实时数据是压缩前的大小，实际发出去的大约只有 1/5～1/10，用来比较哪个游戏最费流量。网站每次更新重启都会从零开始算。</small>
+            </section>
+          )}
           <section className="status-card">
             <h2>其他</h2>
             <p>线上版本：{h.version}</p>

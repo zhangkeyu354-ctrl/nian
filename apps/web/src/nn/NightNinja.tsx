@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import "@fontsource/zcool-xiaowei/index.css";
+import "../fonts/zcool-xiaowei.css";
 import "./nn.css";
 import { KickButton } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";

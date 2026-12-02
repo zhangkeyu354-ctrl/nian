@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
-import "@fontsource/zcool-xiaowei/index.css";
+import "../fonts/zcool-xiaowei.css";
 import "./skull-king.css";
 import { useSKRoom } from "./sk-net.ts";
 import { estimateBid } from "../../../../packages/skull-king/src/bot.ts";

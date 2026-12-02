@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { extname, join, normalize, resolve } from "node:path";
 import { networkInterfaces } from "node:os";
@@ -92,8 +92,32 @@ const MIME: Record<string, string> = {
 };
 
 const store = new RoomStore(DATA);
+/**
+ * 流量统计（2026-12-02）：从服务器启动起，各类内容发出去多少字节，显示在状态页。
+ * 网页请求按实际发送字节算；游戏实时数据按事件名统计压缩前大小（WebSocket 压缩后实际约 1/5～1/10）。
+ */
+const TRAFFIC = { since: Date.now(), http: {} as Record<string, number>, ws: {} as Record<string, [number, number]> };
+function httpKind(path: string, status: number) {
+  if (status === 302) return "转发到 GitHub Pages";
+  if (status === 304) return "缓存命中（304）";
+  if (path.startsWith("/api/")) return "接口 " + path.slice(5).split("/")[0];
+  if (path.startsWith("/socket.io")) return "实时连接（轮询兜底）";
+  const e = extname(path);
+  if (e === ".js" || e === ".css") return "网页代码";
+  if (/\.(woff2?|ttf|otf)$/.test(path)) return "字体";
+  if (/\.(png|jpe?g|webp|gif|svg|avif|mp3|ogg|wav|m4a)$/.test(path)) return "图片音效（未转发）";
+  return "页面";
+}
 const http = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
+  {
+    let n = 0;
+    const w = res.write.bind(res), e = res.end.bind(res);
+    const add = (c: unknown) => { if (c && typeof c !== "function") n += typeof c === "string" ? Buffer.byteLength(c) : (c as Buffer).length ?? 0; };
+    res.write = ((c: unknown, ...a: unknown[]) => (add(c), (w as any)(c, ...a))) as typeof res.write;
+    res.end = ((c?: unknown, ...a: unknown[]) => (add(c), (e as any)(c, ...a))) as typeof res.end;
+    res.once("finish", () => { const k = httpKind(url.pathname, res.statusCode); TRAFFIC.http[k] = (TRAFFIC.http[k] ?? 0) + n + 200; });
+  }
   // 只私下分享给朋友：不让搜索引擎收录
   res.setHeader("x-robots-tag", "noindex, nofollow");
   if (url.pathname === "/api/health") {
@@ -108,6 +132,7 @@ const http = createServer((req, res) => {
         playing: livePlaying(),
         // 30 分钟内有人操作过的房间里连着的人数：自动部署看这个，挂着不动的页面不再挡住更新
         active: livePlaying().filter((p) => p.idleMinutes < 30).reduce((n, p) => n + p.players, 0),
+        traffic: { since: TRAFFIC.since, http: TRAFFIC.http, ws: Object.entries(TRAFFIC.ws).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30) },
         assetCdn: { ok: ASSET_CDN.ok, local: ASSET_CDN.local.slice(0, 12), remote: ASSET_CDN.remote.slice(0, 12), error: ASSET_CDN.error },
         rooms: store.rooms.size,
         maRooms: maStore.rooms.size,
@@ -247,7 +272,21 @@ const http = createServer((req, res) => {
     return;
   }
   const textLike = /\.(js|mjs|css|html|json|svg|txt|webmanifest|map)$/.test(file);
-  if (textLike && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
+  const ae = String(req.headers["accept-encoding"] ?? "");
+  // brotli 比 gzip 再小约 15%～20%；结果缓存在内存里，只压一次
+  if (textLike && /\bbr\b/.test(ae)) {
+    let br = BR_CACHE.get(file);
+    if (!br || br.etag !== etag) {
+      const raw = readFileSync(file);
+      br = { etag, body: brotliCompressSync(raw, { params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: raw.length } }) };
+      BR_CACHE.set(file, br);
+    }
+    res.setHeader("content-encoding", "br");
+    res.setHeader("vary", "accept-encoding");
+    res.end(br.body);
+    return;
+  }
+  if (textLike && /\bgzip\b/.test(ae)) {
     let gz = GZIP_CACHE.get(file);
     if (!gz || gz.etag !== etag) {
       gz = { etag, body: gzipSync(readFileSync(file), { level: 9 }) };
@@ -296,9 +335,24 @@ if (ASSET_CDN.base !== "off") {
   }, 2000).unref();
 }
 const GZIP_CACHE = new Map<string, { etag: string; body: Buffer }>();
+const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
 // 2026-11-28：开启 WebSocket 压缩（Render 流量里 WebSocket 占约 70%，快照是重复度很高的 JSON，压缩后通常只剩 1/5～1/10）。
 const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
 io.of('/').setMaxListeners(32);
+// 流量统计：每个发出去的实时消息按事件名记字节数（压缩前）
+io.engine.on("connection", (raw: { on: (ev: string, f: (p: { type: string; data?: unknown }) => void) => void }) => {
+  raw.on("packetCreate", (p) => {
+    if (p.type !== "message") return;
+    const d = p.data;
+    let size = 0, name = "其他";
+    if (typeof d === "string") {
+      size = Buffer.byteLength(d);
+      const m = /^\d+(?:\/[^,]*,)?\d*\["([^"]{1,40})"/.exec(d);
+      if (m) name = m[1];
+    } else if (d && typeof (d as Buffer).length === "number") { size = (d as Buffer).length; name = "二进制附件"; }
+    const t = (TRAFFIC.ws[name] ??= [0, 0]); t[0] += size; t[1]++;
+  });
+});
 // 记录每个房间最后一次有人操作的时间（任何游戏事件都算），给健康检查判断「挂着没人玩」
 const lastActive = new Map<string, number>();
 // /site：每个页面都连的提示频道（网站要重启时推送），不参与游戏
