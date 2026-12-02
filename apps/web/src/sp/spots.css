@@ -1468,17 +1468,7 @@
     -webkit-line-clamp: 4;
   }
 }
-@media (max-width: 370px) {
-  .sp-tricks {
-    grid-template-columns: repeat(3, 1fr) 56px;
-  }
-  .sp-trick-text {
-    display: none;
-  }
-  .sp-trick {
-    min-height: 54px;
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
   .sp-app *,
   .sp-over *,
@@ -2149,4 +2139,103 @@
   height: 27px;
   border-radius: 6px;
   background: #a9a9ae !important;
+}
+
+.sp-dest-dog {
+  width: 34px;
+  height: 22px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #a9a9ae;
+  box-shadow: 0 0 0 1.5px #7cc35a;
+  display: grid;
+  place-items: center;
+}
+.sp-dest-dog img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sp-dest-dog .sp-dog-sketch {
+  width: 100%;
+}
+.sp-ddie small.gone {
+  color: #b5a993;
+}
+/* 院子：更柔和的草皮和泥土 */
+.sp-app .sp-yard {
+  border-radius: 16px;
+  background: #7a4f30;
+}
+.sp-app .sp-yard-grass {
+  background:
+    radial-gradient(ellipse 9px 7px at 50% 100%, #5a9a34 60%, transparent 62%) 0 100% / 13px 7px repeat-x,
+    linear-gradient(#86c25a, #6fae43);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+}
+.sp-app .sp-yard-dirt {
+  background:
+    radial-gradient(circle at 18% 30%, rgba(255, 220, 180, 0.07) 0 3px, transparent 4px) 0 0 / 29px 23px,
+    radial-gradient(circle at 70% 65%, rgba(0, 0, 0, 0.13) 0 2.5px, transparent 3.5px) 0 0 / 23px 19px,
+    linear-gradient(#8d5d3a, #6b4227);
+  box-shadow: inset 0 6px 10px -6px rgba(0, 0, 0, 0.45);
+}
+.sp-app .sp-yard-bar {
+  height: 4px;
+}
+.sp-app.game .sp-toast {
+  animation: sp-toast2 2.4s ease both;
+}
+@keyframes sp-toast2 {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (max-width: 370px) {
+  .sp-app.game .sp-trick-name {
+    font-size: 15.5px;
+  }
+  .sp-app.game .sp-trick-short {
+    font-size: 11.5px;
+  }
+  .sp-ddie {
+    width: 48px;
+  }
+  .sp-ddie .sp-die {
+    width: 40px;
+  }
+  .sp-app .sp-dog .sp-dog-name {
+    font-size: 12px;
+  }
+}
+
+/* 骰子一排放下（最多 8 颗） */
+.sp-dock [data-testid="sp-tray"].sp-dock-dice {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 4px;
+  justify-items: center;
+}
+.sp-dock [data-testid="sp-tray"] .sp-ddie {
+  width: 100%;
+  max-width: 56px;
+  padding: 4px 2px 2px;
+}
+.sp-dock [data-testid="sp-tray"] .sp-ddie .sp-die {
+  width: 100%;
+  max-width: 44px;
+}
+.sp-dock-hint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

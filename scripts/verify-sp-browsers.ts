@@ -22,7 +22,7 @@ async function shot(p: Page, name: string) {
 const snap = (p: Page) => p.evaluate(() => JSON.parse((window as any).render_game_to_text() ?? "null"));
 
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
-const ctx = () => browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const ctx = (w = 390, h = 844) => browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const a = await (await ctx()).newPage();
 const b = await (await ctx()).newPage();
 const errors: string[] = [];
@@ -62,6 +62,9 @@ while (steps++ < 1200) {
     console.log("FAIL", JSON.stringify((await snap(page)).view).slice(0, 900));
     throw e;
   }
+  const badPip = await page.evaluate(() => [...document.querySelectorAll(".sp-die[data-v]")].filter((d) => d.querySelectorAll(".sp-pip").length !== Number((d as HTMLElement).dataset.v)).length);
+  if (badPip) throw Error("有骰子斑点数和点数不符：" + badPip);
+  stats.pipChecks = (stats.pipChecks ?? 0) + 1;
   if (r) stats[r.split(":")[0]] = (stats[r.split(":")[0]] ?? 0) + 1;
   if (r === "score" && !shots.has("07-scored")) await shot(page, "07-scored");
   if (!r) await page.waitForTimeout(150);
@@ -235,6 +238,33 @@ await c.getByText("取消准备").waitFor();
 await c.getByTestId("sp-start").click();
 await c.getByTestId("sp-tutorial").waitFor();
 for (let i = 0; i < 4; i++) await c.getByTestId("sp-tut-next").click();
+// 小屏手机（360×740）截图检查
+{
+  const sm = await (await ctx(360, 740)).newPage();
+  sm.on("pageerror", (e) => errors.push(e.message));
+  await sm.goto(BASE + "/?game=sp&sptest_seed=111");
+  await sm.getByTestId("sp-name").fill("小屏");
+  await sm.getByTestId("sp-create").click();
+  await sm.getByTestId("sp-count-1").click();
+  await sm.locator('[data-testid="sp-count-1"].on').waitFor();
+  await sm.getByTestId("sp-tricks-random").click();
+  await sm.locator('[data-testid="sp-tricks-random"].on').waitFor();
+  await sm.getByTestId("sp-ready").click();
+  await sm.getByText("取消准备").waitFor();
+  await sm.getByTestId("sp-start").click();
+  await sm.getByTestId("sp-tutorial").waitFor();
+  for (let i = 0; i < 4; i++) await sm.getByTestId("sp-tut-next").click();
+  await shot(sm, "20-small-start");
+  for (let k = 0; k < 6; k++) {
+    const r = await uiStep(sm);
+    const v = (await snap(sm)).view;
+    if (v.step?.kind === "PLACE" && !shots.has("21-small-place")) await shot(sm, "21-small-place");
+    if (!r) break;
+  }
+  const over = await sm.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+  if (over) throw Error("小屏出现横向滚动");
+  await sm.close();
+}
 // 打开每一块把戏板的说明（随机组合里的参数界面）
 const sv = (await snap(c)).view;
 for (const t of sv.tricks) {

@@ -58,7 +58,7 @@ function blob(cx: number, cy: number, r: number, seed: number) {
 }
 export function Die({ v, ghost, className, style, onClick, testid }: { v: number; ghost?: boolean; className?: string; style?: React.CSSProperties; onClick?: () => void; testid?: string }) {
   return (
-    <span className={"sp-die" + (ghost ? " ghost" : "") + (className ? " " + className : "")} style={style} onClick={onClick} data-testid={testid} role={onClick ? "button" : undefined} aria-label={`${v} 点`}>
+    <span className={"sp-die" + (ghost ? " ghost" : "") + (className ? " " + className : "")} style={style} onClick={onClick} data-testid={testid} data-v={v} role={onClick ? "button" : undefined} aria-label={`${v} 点`}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <defs>
           <linearGradient id="sp-die-grad" x1="0" y1="0" x2="0" y2="1">
@@ -812,6 +812,15 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
   const [toast, setToast] = useState<{ text: string; kind: string; id: number } | null>(null);
   const [shake, setShake] = useState(0);
   const [pop, setPop] = useState(0);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dockH, setDockH] = useState(90);
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setDockH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // 声音、震动、播报
   const lastLog = useRef(v.log.length ? JSON.stringify(v.log.at(-1)) : "");
@@ -961,20 +970,26 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
       <>
         <div className="sp-dock-hint">
           {sel !== null ? (
-            <>点狗卡上发光的格子，或选下面的「埋」{canDiscard ? "/「弃」" : ""}</>
+            <>点发光的格子，或选「埋」{canDiscard ? "/「弃」" : ""}</>
           ) : placeErr ? (
             <span className="bad">{placeErr}</span>
           ) : (
             <>
-              <b>{trick(place.trick).zh}</b> · 已帮你摆好（放上 {placedN} 颗{pendingYard.length ? `，埋 ${pendingYard.length} 颗` : ""}），点骰子可以改
+              <b>{trick(place.trick).zh}</b> · 已摆好：放 {placedN}{pendingYard.length ? ` · 埋 ${pendingYard.length}` : ""}，点骰子可改
             </>
           )}
         </div>
-        <div className="sp-dock-dice" data-testid="sp-tray">
+        <div className="sp-dock-dice" data-testid="sp-tray" style={{ ["--cols" as string]: Math.min(8, Math.max(4, place.dice.length)) }}>
           {place.dice.map((x, i) => (
             <button key={i + ":" + pkey} className={"sp-ddie sp-roll" + (sel === i ? " sel" : "") + (targets[i] === "discard" ? " gone" : "")} style={{ animationDelay: i * 40 + "ms" }} onClick={() => setSel(sel === i ? null : i)} data-testid={`sp-die-${i}`}>
               <Die v={x} />
-              <small className={targets[i] === "yard" ? "yard" : isSlot(targets[i]) ? "dog" : ""}>{destLabel(targets[i])}</small>
+              {isSlot(targets[i]) ? (
+                <span className="sp-dest-dog" title={destLabel(targets[i])}>
+                  {hasArt("dog-" + p.dogs[(targets[i] as { dog: number }).dog].card) ? <img src={artUrl("dog-" + p.dogs[(targets[i] as { dog: number }).dog].card)} alt="" /> : <DogSketch seed={p.dogs[(targets[i] as { dog: number }).dog].card} />}
+                </span>
+              ) : (
+                <small className={targets[i] === "yard" ? "yard" : "gone"}>{destLabel(targets[i])}</small>
+              )}
             </button>
           ))}
         </div>
@@ -1198,12 +1213,12 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
         </section>
       </div>
 
-      <div className={"sp-dock" + (myTurn ? " mine" : "")} key={myTurn ? "d1" : "d0"}>
+      <div className={"sp-dock" + (myTurn ? " mine" : "")} ref={dockRef}>
         {dock}
       </div>
 
       {toast && (
-        <div key={toast.id} className={"sp-toast " + toast.kind} data-testid="sp-toast">
+        <div key={toast.id} className={"sp-toast " + toast.kind} style={{ top: "auto", bottom: dockH + 12 }} data-testid="sp-toast">
           {toast.text}
         </div>
       )}
