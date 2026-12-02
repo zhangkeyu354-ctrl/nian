@@ -122,6 +122,8 @@ const remember = (id: string) => store.set("hall:recent", JSON.stringify([id, ..
 
 declare const __HALL_COVER_V__: Record<string, string>;
 /** 封面地址带内容指纹：换了图地址就变，手机不会继续显示缓存的旧封面 */
+/** 打赏入口开关：爱发电创作者认证通过前先关闭（用户 2026-12-02），通过后改回 true 即可。 */
+const TIP_ENABLED = false;
 const coverUrl = (name: string) => {
   const v = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__[name] : undefined;
   return `/assets/hall/${name}.webp` + (v ? `?v=${v}` : "");
@@ -274,11 +276,11 @@ export function GameHall() {
           {busy ? "…" : "加入"}
         </button>
       </form>
-      <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
+      {TIP_ENABLED && <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
         <span className="hall2-tipbar-cup" aria-hidden="true">🧋</span>
         <span>网站免费，喜欢就请我们喝杯奶茶吧</span>
         <span className="hall2-tipbar-go" aria-hidden="true">›</span>
-      </button>
+      </button>}
       {joinMsg && <p className="hall2-msg">{joinMsg}</p>}
       {choices.length > 0 && (
         <div className="hall2-choices">
@@ -316,7 +318,7 @@ export function GameHall() {
       {open && <Detail g={open} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
       <button className="hall2-fbfoot" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
-      <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">网站免费，觉得好玩可以请我们喝杯奶茶 🧋</button>
+      {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">网站免费，觉得好玩可以请我们喝杯奶茶 🧋</button>}
 
       <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>
         <header className="hall-updates-head">

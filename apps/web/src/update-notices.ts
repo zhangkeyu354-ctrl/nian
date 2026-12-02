@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-02-tip-off-dev",dev:true,date:"2026-12-02",game:"全站",title:"打赏入口暂时下架（Claude）",text:"爱发电创作者认证还没通过，按用户要求先隐藏大厅的打赏横条和底部打赏按钮。代码和二维码都保留：GameHall.tsx 里 TIP_ENABLED 改回 true 就能恢复。"},
   {id:"2026-12-02-cleanup-dev",dev:true,date:"2026-12-02",game:"全站",title:"清理旧图片和旧海报（Claude）",text:"删除网页里没有任何代码引用的旧图：assets/hall/legacy、desktop/rooms/legacy、mobile/rooms/legacy、items/legacy、maps/legacy（黎明杀机换官方素材前的旧版）、rummikub/tiles-reference.webp（拉密开发参考图），共约 4.6MB，不再发布到网站。删除 docs/promo（小红书海报 A1–D2、xhs-nn、xhs-ps 和 Codex 海报指令，小红书账号已停用），约 2.9MB。按文件名动态拼接的卡牌/角色图一律未动。"},
   {id:"2026-12-02-afdian-dev",dev:true,date:"2026-12-02",game:"全站",title:"打赏改用爱发电（Claude）",text:"按用户要求，打赏弹窗的支付宝收款码换成爱发电「再来一局开发者」二维码（/assets/brand/afdian-tip.webp，31KB），并加「打开爱发电页面」按钮直达 https://afdian.com/u/6b8ab612ede211f1b2125254001e7c00 。旧的 alipay-tip.webp 已删除。"},
   {id:"2026-12-01-dc",date:"2026-12-02",game:"截码战",title:"新游戏：截码战 Decrypto",text:"4–8 人两队对抗的猜词推理游戏，大厅点「截码战」开房间。每队有 4 个秘密关键词，每轮加密者拿到一个 3 位密码，用 3 条线索传给队友；从第 2 轮起，对手会根据你们以前的所有线索尝试截获。先截获 2 次的队获胜，先失误 2 次的队落败。所有线索自动记在「情报记录」里，还能写下自己对对手关键词的猜测。一队交完线索后，另一队加密者有 60 秒沙漏提醒。"},
