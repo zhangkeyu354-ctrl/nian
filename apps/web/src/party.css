@@ -202,3 +202,56 @@
 .party-person .party-avatar-wave,.party-person .party-avatar-ring,.party-voice-member .party-avatar-wave{display:none}
 .party-person .party-avatar-v2{box-shadow:0 0 0 calc(var(--voice-level)*4px) #8fe0b088}
 .party-invite .party-flip{color:inherit!important;overflow:visible;font-size:14px}
+
+/* ===== 第三轮：上线前打磨 ===== */
+/* 空座位：虚线 + 呼吸 */
+.party-empty-seat{width:38px;height:38px;padding:0!important;border-radius:12px!important;border:1.5px dashed #a08a6e!important;background:#ffffff06!important;color:#c9b393!important;box-shadow:none!important;animation:party-breathe 2.4s ease-in-out infinite}
+.party-empty-seat:nth-of-type(2n){animation-delay:.6s}.party-empty-seat:active{transform:scale(.92)}
+@keyframes party-breathe{50%{border-color:#e5b86f;color:#f2cf8e;background:#e5b86f12}}
+.party-seat-strip{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+/* 卡片：内高光 + 细边，像一块厚板 */
+.party-intro{box-shadow:inset 0 1px 0 #ffffff1c,inset 0 0 0 1px #ffffff08,0 5px 0 #0e0b09,0 18px 34px #0007!important}
+.party-visibility{box-shadow:inset 0 1px 2px #0006}
+/* 游戏卡：按下去下沉，选中有金边 */
+.party-games button{transition:transform .14s cubic-bezier(.3,.7,.4,1.4),filter .2s!important}
+.party-games button:active:not([aria-disabled=true]){transform:translateY(3px) scale(.985)}
+.party-games button .party-cover{box-shadow:0 4px 0 #0d0a08,0 10px 18px #0006;transition:box-shadow .14s,transform .14s}
+.party-games button:active:not([aria-disabled=true]) .party-cover{box-shadow:0 1px 0 #0d0a08,0 4px 8px #0006}
+.party-games button.selected .party-cover{outline:2px solid #f0c06a;outline-offset:2px}
+/* 聊天浮动按钮 */
+.party-chat-fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:1200;width:54px;height:54px;padding:0!important;border-radius:18px!important;background:linear-gradient(180deg,#4a3b2f,#362b22)!important;color:#f5dfbf!important;border:1px solid #7c6550!important;box-shadow:inset 0 1px 0 #ffffff2a,0 4px 0 #1a130e,0 10px 22px #000a!important;animation:party-fab-in .45s cubic-bezier(.2,1.3,.35,1) both}
+.party-chat-fab:active{transform:translateY(4px);box-shadow:inset 0 1px 0 #ffffff2a,0 0 0 #1a130e,0 4px 8px #000a!important}
+.party-chat-fab b{position:absolute;right:-5px;top:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e0675a;color:#fff;font-size:11px;line-height:20px;box-shadow:0 0 0 2px #1d1714;animation:party-count .4s cubic-bezier(.2,1.4,.3,1) both}
+.party-chat-fab.has-unread{animation:party-fab-in .45s cubic-bezier(.2,1.3,.35,1) both,party-nudge 2.8s ease-in-out 1s infinite}
+@keyframes party-fab-in{from{opacity:0;transform:scale(.6) translateY(20px)}}
+@keyframes party-nudge{0%,88%,100%{transform:none}92%{transform:rotate(-9deg)}96%{transform:rotate(7deg)}}
+.party-chat-sheet{width:min(100%,560px);max-height:72dvh;margin:0!important;padding:9px 18px calc(18px + env(safe-area-inset-bottom))!important;border-radius:24px 24px 0 0!important;background:linear-gradient(180deg,#30271f,#261f1b 40%)!important;box-shadow:0 -15px 50px #000a,inset 0 1px 0 #ffffff1a;display:flex;flex-direction:column;animation:party-sheet-spring .42s cubic-bezier(.2,1.25,.35,1) both}
+.party-card-head.chat{justify-content:space-between;margin:6px 0 10px}.party-card-head.chat strong{font-size:18px}
+.party-chat-sheet .party-messages{flex:1;min-height:120px;max-height:40dvh;padding:10px 12px;border-radius:14px;background:#1a1512;box-shadow:inset 0 2px 5px #0008}
+.party-chat-sheet .party-messages p{margin:0 0 7px;font-size:14px;line-height:1.5}.party-chat-sheet .party-messages b{color:#f0c780}
+.party-chat-sheet .party-messages:empty::before{content:"还没有人说话，打个招呼吧";color:#8f7f6c;font-size:13px}
+.party-chat-sheet form{margin-top:12px}.party-chat-sheet form input{height:44px;border-radius:12px!important;border:1px solid #5d4c3e!important;background:#1a1512!important;box-shadow:inset 0 2px 4px #0008;font-size:16px}
+.party-chat-sheet form button{height:44px;padding:0 16px!important;background:linear-gradient(180deg,#ffd98f,#dca24a)!important;color:#2b2118!important;border:1px solid #ffe2a8!important;font-weight:800;box-shadow:0 3px 0 #8a5f2a!important}
+.party-chat-sheet form button:active{transform:translateY(3px);box-shadow:none!important}
+.party-chat-sheet .party-emotes{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.party-chat-sheet .party-emotes button{height:40px;padding:0!important;font-size:19px;border-radius:11px!important;background:#2c2520!important;border:1px solid #4d3f33!important;box-shadow:inset 0 -2px 0 #0005!important}
+.party-chat-sheet .party-emotes button:active{transform:scale(.88)}
+/* 游戏里的派对栏：压扁 + 半透明，让位给游戏 */
+.party-bar.compact{min-height:42px!important;padding:4px 10px!important;background:#1a1512cc!important;backdrop-filter:blur(10px) saturate(1.2);-webkit-backdrop-filter:blur(10px) saturate(1.2);box-shadow:0 1px 0 #ffffff10,0 4px 12px #0004!important}
+.party-bar.compact .party-code-button{font-size:13px!important;min-width:0}.party-bar.compact .party-code-button small{display:none}
+.party-bar.compact button{min-height:32px;padding:4px 9px!important;font-size:12px!important;border-radius:10px!important}
+.party-bar.compact .party-quick-mic{width:32px;height:32px}
+.party-back-mini{gap:3px!important;background:linear-gradient(180deg,#ffd98f,#dca24a)!important;color:#2b2118!important;border:1px solid #ffe2a8!important;font-weight:800;box-shadow:0 2px 0 #8a5f2a!important}
+.party-back-mini:active{transform:translateY(2px);box-shadow:none!important}
+/* 顶栏按钮统一成凹槽质感 */
+.party-people-toggle,.party-voice-trigger{background:linear-gradient(180deg,#2c2520,#352c25)!important;border:1px solid #5d4c3e!important;box-shadow:inset 0 2px 4px #0007,inset 0 -1px 0 #ffffff12!important}
+.party-people-toggle:active,.party-voice-trigger:active{transform:scale(.96)}
+/* 提示条：玻璃感 */
+.party-toast{background:#2b231dee!important;border:1px solid #ffffff1f!important;box-shadow:inset 0 1px 0 #ffffff1a,0 10px 26px #000a!important;backdrop-filter:blur(8px);border-radius:14px!important}
+/* 游戏详情的开始按钮更大更醒目 */
+.party-start-button{min-height:54px!important;font-size:16px!important;border-radius:15px!important}
+.party-section-title h2{letter-spacing:.04em}
+@media(prefers-reduced-motion:reduce){.party-empty-seat,.party-chat-fab{animation:none!important}}
+.party-card-host{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.party-card-host button:first-child{grid-column:1/-1}.party-card-host button{white-space:nowrap;min-width:0}
+.party-chat-sheet .party-emotes button{min-width:0;width:100%}
+.party-chat-sheet .party-emotes{width:100%}

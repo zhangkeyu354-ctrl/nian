@@ -332,3 +332,14 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .hall2-tipbar-go { color: #c9a46a; font-size: 20px; line-height: 1; }
 .hall2-tipbar:active { transform: scale(0.99); }
 .hall2-tip-link { display: block; margin: 4px auto 14px; padding: 12px 18px; max-width: 280px; border-radius: 14px; background: linear-gradient(180deg, #a07ae8, #8a63db); color: #fff; font-weight: 800; font-size: 16px; text-align: center; text-decoration: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 0 #5b3ea3; }
+/* 派对房入口：和派对房同一套按钮质感 */
+.hall2-party-entry{background:linear-gradient(135deg,#34291e,#271f18)!important;border:1px solid #f2b54440!important;box-shadow:inset 0 1px 0 #ffffff14,0 4px 0 #0d0a08,0 12px 24px #0006}
+.hall2-party-entry>a{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;overflow:hidden;background:linear-gradient(180deg,#ffd98f,#f0c066 45%,#dca24a)!important;border:1px solid #ffe2a8;color:#2b2118!important;box-shadow:inset 0 1px 0 #fff7dd,0 4px 0 #8a5f2a,0 8px 14px #0007!important}
+.hall2-party-entry>a::before{content:"";position:absolute;inset:1px 12px auto;height:36%;border-radius:9px 9px 40% 40%;background:linear-gradient(#ffffff45,#fff0);pointer-events:none}
+.hall2-party-entry>a:active{transform:translateY(4px);box-shadow:inset 0 1px 0 #fff3cf,0 0 0 #8a5f2a,0 2px 5px #0007!important}
+.hall2-party-entry>button{background:linear-gradient(180deg,#2c2520,#352c25)!important;color:#f0dcc0!important;border:1px solid #5d4c3e!important;box-shadow:inset 0 2px 4px #0007,inset 0 -1px 0 #ffffff12!important}
+.hall2-party-entry>button:active{transform:scale(.96)!important}
+.hall2-party-entry input{border-radius:10px!important;border-color:#5d4c3e!important;background:#1a1512!important;box-shadow:inset 0 2px 4px #0008;letter-spacing:.2em;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.hall2-party-entry form button{background:linear-gradient(180deg,#ffd98f,#dca24a)!important;color:#2b2118!important;box-shadow:0 3px 0 #8a5f2a!important}
+.hall2-party-entry form button:disabled{background:#3a3129!important;color:#8f7f6c!important;box-shadow:inset 0 2px 4px #0007!important}
+.hall2-party-entry form button:active:not(:disabled){transform:translateY(3px);box-shadow:none!important}
