@@ -30,5 +30,5 @@ export function ResumeRoom() {
   }, []);
   if (!room) return null;
   const label = room.kind === "party" ? "你的派对房" : (GAMES.find(game => game.id === room.game)?.title ?? "游戏") + "房间";
-  return <div className="hall-resume"><a className="pl-join" href={room.url}>{label} {room.code} 还开着 · 回去</a></div>;
+  return <a className="hall-resume" href={room.url}><i aria-hidden="true" /><span><b>{label} {room.code} 还开着</b><small>{room.kind === "party" ? "朋友们可能还在里面" : "回去接着玩"}</small></span><em>回去</em></a>;
 }

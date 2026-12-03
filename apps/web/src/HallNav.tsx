@@ -36,7 +36,7 @@ export function HallNav() {
   const waiting = rooms?.filter(room => isWaiting(room) && room.occupied < room.capacity).length ?? 0;
   return <div className="hall-with-nav">
     {publicTab ? <PublicLobby rooms={rooms} refresh={refresh} /> : <GameHall publicRooms={rooms ?? []} />}
-    <nav className="hall-tabs pl-bar pl-filters" aria-label="大厅导航">
+    <nav className="hall-tabs" aria-label="大厅导航">
       {([["游戏", "/", "grid"], ["派对大厅", "/?view=public", "users"]] as const).map(([label, url, icon], index) => {
         const active = Boolean(index) === publicTab;
         return <button key={url} type="button" className={active ? "on" : ""} aria-current={active ? "page" : undefined} onClick={() => {
@@ -44,7 +44,7 @@ export function HallNav() {
           history.pushState(null, "", url);
           setPublicTab(Boolean(index));
           window.scrollTo(0, 0);
-        }}><Icon name={icon} />{label}{index === 1 && waiting > 0 && <span aria-label={waiting + " 个房间在等人"}>{waiting}</span>}</button>;
+        }}><i className="hall-tab-ico"><Icon name={icon} />{index === 1 && waiting > 0 && <span aria-label={waiting + " 个房间在等人"}>{waiting}</span>}</i>{label}</button>;
       })}
     </nav>
   </div>;

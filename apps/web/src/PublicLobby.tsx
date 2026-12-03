@@ -21,7 +21,7 @@ export function PublicLobby({ rooms: sharedRooms, refresh }: { rooms: Room[] | n
       <div className="pl-title"><h1>公开派对大厅</h1><small>{state === "ok" ? `${rooms.length} 个房间 · ${rooms.reduce((n, r) => n + r.online, 0)} 人在线` : "正在查找房间…"}</small></div>
       <button className="pl-refresh" onClick={refresh}  aria-label="刷新"><svg className={state === "loading" ? "spin" : ""} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
     </header>
-    <div className="pl-own"><a className="pl-join" href={quick ? "/?party=" + quick.code : "/?party=new&public=1"}>随便玩</a></div>
+    <div className="pl-own"><a className="pl-quick" href={quick ? "/?party=" + quick.code : "/?party=new&public=1"}><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h3l10 10h3M4 17h3l10-10h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><span><b>随便玩</b><small>{quick ? (isWaiting(quick) ? `直接进一个等人的房间 · 还缺 ${quick.min! - quick.online} 人` : "直接进一个正在选游戏的房间") : "现在没人等，帮你开一个公开房"}</small></span></a></div>
     <nav className="pl-filters" aria-label="筛选">
       {([["all", "全部"], ["waiting", "等人中"], ["lobby", "正在选游戏"], ["voice", "语音房"], ["text", "文字房"]] as const).map(([k, label]) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{label}<span>{counts[k]}</span></button>)}
     </nav>

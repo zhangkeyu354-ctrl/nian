@@ -841,7 +841,9 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
     const tail = v.log.at(-1);
     const sig = tail ? JSON.stringify(tail) : "";
     if (sig === lastLog.current) return;
-    const idx = v.log.findIndex((e) => JSON.stringify(e) === lastLog.current);
+    // 从后往前找：同样的放骰会产生一模一样的记录，从前往后找会把旧的爆院再放一遍
+    let idx = -1;
+    for (let i = v.log.length - 1; i >= 0; i--) if (JSON.stringify(v.log[i]) === lastLog.current) { idx = i; break; }
     const fresh = idx >= 0 ? v.log.slice(idx + 1) : v.log.slice(-3);
     lastLog.current = sig;
     for (const e of fresh) {
@@ -1270,7 +1272,7 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
           <b>爆院了！</b>
         </div>
       )}
-      {toast && (
+      {toast && v.phase !== "FINISHED" && (
         <div key={toast.id} className={"sp-toast " + toast.kind} style={{ top: "auto", bottom: dockH + 12 }} data-testid="sp-toast">
           {toast.text}
         </div>

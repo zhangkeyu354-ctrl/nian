@@ -5,6 +5,8 @@ export function MicTest() {
   const [level, setLevel] = useState(0);
   const [clip, setClip] = useState("");
   const cancel = useRef<AbortController | null>(null);
+  const player = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
   useEffect(() => () => cancel.current?.abort(), []);
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip); }, [clip]);
 
@@ -61,6 +63,6 @@ export function MicTest() {
     <button className="party-ghost" disabled={state === "permission" || state === "recording"} onClick={() => void test()}>测试麦克风</button>
     {state === "recording" && <div className="party-mic-level" role="status"><span className="party-level-track"><i style={{ transform: `scaleX(${level})` }} /></span><small>请说话，正在录制 2 秒</small></div>}
     {state === "error" && <p role="alert">麦克风测试没能开始。请检查权限，允许后再点一次。</p>}
-    {clip && <audio controls playsInline src={clip} aria-label="回放麦克风测试" />}
+    {clip && <div className="party-mic-replay"><audio ref={player} playsInline src={clip} autoPlay onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)} onPause={() => setPlaying(false)} /><button className="party-ghost" onClick={() => { const a = player.current; if (!a) return; a.currentTime = 0; void a.play().catch(() => {}); }}>{playing ? "正在回放…" : "再听一次"}</button><small>能听清自己的声音，说明麦克风没问题</small></div>}
   </div>;
 }
