@@ -42,9 +42,8 @@ const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({defa
 const q = new URLSearchParams(location.search);
 const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:m.Xiabaiwang})));
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
-import { GameHall } from "./GameHall.tsx";
+import { HallNav } from "./HallNav.tsx";
 import { PartyShell } from "./PartyShell.tsx";
-import { PublicLobby } from "./PublicLobby.tsx";
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
 const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));
@@ -183,7 +182,7 @@ createRoot(document.getElementById("root")!).render(
     ) : q.has("room") || q.has("online") ? (
       <Online />
     ) : q.get("view") === "public" ? (
-      <PublicLobby />
+      <HallNav />
     ) : q.get("view") === "status" ? (
       <SiteStatus />
     ) : q.get("view") === "feedback" ? (
@@ -191,7 +190,7 @@ createRoot(document.getElementById("root")!).render(
     ) : q.get("view") === "old-hall" ? (
       <GameLobby />
     ) : (
-      <GameHall />
+      <HallNav />
     )}
     </Suspense>
   </SettingsProvider>

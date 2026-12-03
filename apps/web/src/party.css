@@ -276,3 +276,8 @@
 .party-brief-body ol{margin:0 0 16px;padding:12px 14px 12px 32px;border-radius:14px;background:#1a1512;box-shadow:inset 0 2px 5px #0008;color:#d8c4a8;font-size:13px;line-height:1.65}
 .party-brief-body .party-start-button{width:100%}
 .party-brief-body ol{list-style:decimal outside}
+.party-result{position:fixed;z-index:45;inset:auto 12px calc(12px + env(safe-area-inset-bottom));margin:auto;width:min(calc(100% - 24px),480px);max-height:65dvh;overflow:auto;animation:party-result-rise .25s ease both}
+.party-result h2{margin:0}.party-result ul{list-style:none;padding:0}.party-result li,.party-result-actions{display:flex;justify-content:space-between;gap:8px}.party-result li span{font-variant-numeric:tabular-nums;animation:party-result-rise .3s ease both}.party-result-actions{margin-top:8px}.party-result-actions button{flex:1}
+@keyframes party-result-rise{from{transform:translateY(14px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.party-result,.party-result li span{animation:none}}
+.party-voice-details{display:block}.party-voice-details summary{cursor:pointer}.party-voice-details ul{margin:8px 0 0;padding-left:18px}.party-voice-sheet audio{display:block;max-width:100%}

@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { attachParty } from "./party.ts";
+import { locateRoom } from "./room-locator.ts";
 import { attachVoice, serveIce } from "./voice.ts";
 import { doodleDashParty } from "./party-adapters/dd.ts";
 import { twinsParty } from "./party-adapters/tw.ts";
@@ -209,6 +210,25 @@ const http = createServer((req, res) => {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
     res.end(JSON.stringify({ rooms: partyStore.listPublic() }));
+    return;
+  }
+  if (url.pathname === "/api/locate" && req.method === "GET") {
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    const code = (url.searchParams.get("code") ?? "").trim().toUpperCase();
+    const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has?.(code);
+    const games: [string, (code: string) => boolean][] = [
+      ["dbd", () => has(store.rooms)],
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["md",mdStore],["ww",wwStore],["kb",kbStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ["tp", () => (dpStore.rooms as Map<string, {file?: {mode?: string}}>).get(code)?.file?.mode === "tp"],
+      ["fa", () => (dpStore.rooms as Map<string, {file?: {mode?: string}}>).get(code)?.file?.mode === "fa"],
+      ["wt", () => !!wtStore?.hasRoom(code)],
+      ["ba", () => has(baStore.rooms)],
+    ];
+    const token = url.searchParams.get("token");
+    const found = locateRoom(code, { party: c => { if (!partyStore.rooms.get(c)?.members.length) return false; if (!token) return true; try { partyStore.auth(c, token); return true; } catch { return false; } }, games });
+    if (!found.matches.length) { res.statusCode = 404; res.end(JSON.stringify({ error: "没找到这个房间，可能已经结束了", code: found.code, matches: [] })); }
+    else res.end(JSON.stringify(found));
     return;
   }
   if (url.pathname === "/api/find-room") {
