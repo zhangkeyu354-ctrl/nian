@@ -21,23 +21,26 @@ try {
   await host.locator(".party-toast").waitFor({ state: "hidden" });
   await guest.screenshot({ path: resolve(out, "lobby-360x740.png") });
   await guest.getByRole("button", { name: "语音控制" }).click();
-  await guest.locator(".party-voice").waitFor();
+  await guest.locator(".party-voice-sheet").waitFor();
   await guest.waitForTimeout(280);
-  assert.equal(await guest.locator(".party-voice").evaluate(e => e.getBoundingClientRect().right <= innerWidth), true);
+  assert.equal(await guest.locator(".party-voice-sheet").evaluate(e => e.getBoundingClientRect().right <= innerWidth), true);
   await guest.screenshot({ path: resolve(out, "voice-360x740.png") });
-  await guest.getByRole("button", { name: "语音控制" }).click();
+  await guest.locator(".party-voice-backdrop").click({ position: { x: 5, y: 5 } });
   for (const page of [host, guest]) assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   for (const page of [host, guest]) {
-    const overlap = await page.evaluate(() => { const a = document.querySelector('.party-brand')!.getBoundingClientRect(), b = document.querySelector('.party-people-toggle')!.getBoundingClientRect(), c = document.querySelector('.party-voice-short')!.getBoundingClientRect(); return a.right > b.left || b.right > c.left; });
+    const overlap = await page.evaluate(() => { const a = document.querySelector('.party-code-button')!.getBoundingClientRect(), b = document.querySelector('.party-people-toggle')!.getBoundingClientRect(), c = document.querySelector('.party-voice-trigger')!.getBoundingClientRect(); return a.right > b.left || b.right > c.left; });
     assert.equal(overlap, false, "party header controls must not overlap");
   }
   await host.getByRole("button", { name: /成员 4\/4/ }).click();
+  await host.locator(".party-people .party-person").nth(1).getByRole("button", { name: /管理/ }).click();
   await host.locator(".party-people .party-person").nth(1).getByRole("button", { name: "转让房主" }).click();
   await host.locator(".party-toast").filter({ hasText: "成为房主" }).waitFor();
   await guest.getByRole("button", { name: /成员 4\/4/ }).click();
   await guest.waitForTimeout(280);
   await guest.screenshot({ path: resolve(out, "members-360x740.png") });
-  await guest.locator(".party-people .party-person").nth(3).getByRole("button", { name: "移出" }).click();
+  await guest.locator(".party-people .party-person").nth(3).getByRole("button", { name: /管理/ }).click();
+  await guest.locator(".party-people .party-person").nth(3).getByRole("button", { name: "移出成员" }).click();
+  await guest.getByRole("button", { name: "确认移出" }).click();
   await host.locator(".party-toast").filter({ hasText: "离开派对" }).waitFor();
   await fourth.getByText("你已被房主移出派对房").waitFor();
   assert.equal(await fourth.evaluate(room => localStorage.getItem("party:" + room), code), null, "kicked member credential must be removed");

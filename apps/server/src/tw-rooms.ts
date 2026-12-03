@@ -1,3 +1,4 @@
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
@@ -311,7 +312,7 @@ export function attachTwins(
   const timer = setInterval(tick, opts.tickMs ?? 1000);
   timer.unref();
   const close = () => clearInterval(timer);
-  io.engine.on("close", close);
+  onEngineClose(io, close);
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const old = socket.data.twRoom as TWRoom | undefined,

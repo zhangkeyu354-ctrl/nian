@@ -61,7 +61,7 @@ export class PartyStore {
     return { room, member };
   }
   publicView(room: PartyFile) {
-    return { code: room.code, hostId: room.hostId, status: room.status, publicRoom: room.publicRoom, description: room.description, mode: room.mode, members: room.members.map(({ id, name, online, points }) => ({ id, name, online, points })), chat: this.chats.get(room.code) ?? [], games: [...this.adapters.values()].map(({ game, min, max, bots }) => ({ game, min, max, bots })) };
+    return { code: room.code, hostId: room.hostId, status: room.status, publicRoom: room.publicRoom, description: room.description, mode: room.mode, members: room.members.map(({ id, name, online, offlineAt, points }) => ({ id, name, online, ...(!online && offlineAt ? { offlineAt } : {}), points })), chat: this.chats.get(room.code) ?? [], games: [...this.adapters.values()].map(({ game, min, max, bots }) => ({ game, min, max, bots })) };
   }
   listPublic() {
     return [...this.rooms.values()].filter(room => room.publicRoom && room.members.some(member => member.online)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100).map(room => ({ code: room.code, description: room.description, mode: room.mode, online: room.members.filter(member => member.online).length, occupied: room.members.length, capacity: 10, status: room.status.type === "LOBBY" ? "LOBBY" : "IN_GAME", game: room.status.type === "IN_GAME" ? room.status.game : null }));
@@ -85,8 +85,22 @@ export class PartyStore {
 export function attachParty(io: Server, directory: string, adapters: PartyAdapter[]) {
   const store = new PartyStore(directory, new Map(adapters.map(a => [a.game, a])));
   const sockets = new Map<string, Socket>();
-  const publish = (room: PartyFile) => io.to("party:" + room.code).emit("party:update", store.publicView(room));
-  const timer = setInterval(() => { store.prune(); for (const room of store.rooms.values()) publish(room); }, 30_000);
+  const lastViews = new Map<string, Record<string, unknown>>();
+  const publish = (room: PartyFile) => {
+    const next = store.publicView(room);
+    const prev = lastViews.get(room.code);
+    lastViews.set(room.code, next);
+    if (!prev) return;
+    const oldMembers = prev.members as typeof next.members;
+    for (const [index, member] of next.members.entries()) {
+      const old = oldMembers.find(m => m.id === member.id);
+      if (JSON.stringify(old) !== JSON.stringify(member)) io.to("party:" + room.code).emit("party:member", { action: "upsert", index, member });
+    }
+    for (const old of oldMembers) if (!next.members.some(m => m.id === old.id)) io.to("party:" + room.code).emit("party:member", { action: "remove", id: old.id });
+    const patch = Object.fromEntries(Object.entries(next).filter(([key, value]) => key !== "games" && key !== "members" && JSON.stringify(value) !== JSON.stringify(prev[key])));
+    if (Object.keys(patch).length) io.to("party:" + room.code).emit("party:patch", patch);
+  };
+  const timer = setInterval(() => { store.prune(); for (const room of store.rooms.values()) publish(room); for (const code of lastViews.keys()) if (!store.rooms.has(code)) lastViews.delete(code); }, 5_000);
   timer.unref();
   io.on("connection", socket => {
     let attached: { code: string; id: string } | null = null;
@@ -117,6 +131,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     handle("party:kick", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以踢人"); const target = room.members.find(m => m.id === req.memberId); if (!target || target.id === member.id) throw Error("成员无效"); const targetSocket = sockets.get(target.id); targetSocket?.emit("party:kicked"); (targetSocket?.data.voiceLeave as (() => void) | undefined)?.(); targetSocket?.leave("party:" + room.code); sockets.delete(target.id); room.members = room.members.filter(m => m !== target); store.save(room); publish(room); return {}; });
     handle("party:transfer-host", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以转让房主"); const target = room.members.find(m => m.id === req.memberId && m.online); if (!target || target.id === member.id) throw Error("请选择在线的其他成员"); room.hostId = target.id; store.save(room); publish(room); return {}; });
     handle("party:settings", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以修改派对设置"); if (typeof req.publicRoom !== "boolean" || !["voice", "text"].includes(req.mode) || typeof req.description !== "string") throw Error("派对设置无效"); room.publicRoom = req.publicRoom; room.mode = req.mode; room.description = req.description.trim().slice(0, 80); store.save(room); publish(room); return {}; });
+    handle("party:looking", req => { const { room, member } = auth(req); if (room.hostId !== member.id || room.status.type !== "LOBBY") throw Error("只有房主可以选游戏"); if (req.game !== null && !store.adapters.has(req.game)) throw Error("游戏尚未接入派对房"); socket.to("party:" + room.code).emit("party:looking", { game: req.game }); return {}; });
     handle("party:chat", req => { const { room, member } = auth(req); const value = String(req.text ?? "").trim().slice(0, 300); if (!value) throw Error("消息为空"); const list = store.chats.get(room.code) ?? []; list.push({ id: randomBytes(8).toString("hex"), memberId: member.id, text: value, at: Date.now() }); store.chats.set(room.code, list.slice(-50)); publish(room); return {}; });
     handle("party:rename", req => { const { room, member } = auth(req); const name = String(req.name ?? "").trim().slice(0, 16); if (!name) throw Error("请填写昵称"); member.name = name; store.save(room); publish(room); return {}; });
     handle("party:emote", req => { const { room, member } = auth(req); const emojis = ["👍", "👏", "😂", "❤️", "😮", "🤔", "🎉", "🙋"]; if (!Number.isInteger(req.index) || req.index < 0 || req.index >= emojis.length) throw Error("表情无效"); io.to("party:" + room.code).emit("party:emote", { memberId: member.id, emoji: emojis[req.index], at: Date.now() }); return {}; });

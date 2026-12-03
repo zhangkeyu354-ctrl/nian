@@ -13,6 +13,8 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const [listenOnly, setListenOnly] = useState(false), [speaking, setSpeaking] = useState(false);
   const [peerStates, setPeerStates] = useState<Record<string, string>>({});
   const [speakingMembers, setSpeakingMembers] = useState<Record<string, boolean>>({});
+  const [levels, setLevels] = useState<Record<string, number>>({});
+  const [localLevel, setLocalLevel] = useState(0);
   const peers = useRef(new Map<string, Peer>()), stream = useRef<MediaStream | null>(null), context = useRef<AudioContext | null>(null);
   const active = useRef(false), mutedRef = useRef(false), pttRef = useRef(false), held = useRef(false);
   const identity = useRef<{ code: string; token: string; members: Member[]; tokenMemberId?: string }>({ code, token, members }); identity.current = { ...identity.current, code, token, members };
@@ -51,8 +53,8 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       const source = context.current.createMediaStreamSource(e.streams[0] ?? new MediaStream([e.track]));
       const gain = context.current.createGain(); gain.gain.value = volumes.current[memberId] ?? 1; source.connect(gain).connect(context.current.destination); peer.gain = gain;
       const analyser = context.current.createAnalyser(); analyser.fftSize = 256; source.connect(analyser); peer.analyser = analyser;
-      const buffer = new Uint8Array(analyser.frequencyBinCount);
-      peer.speakingTimer = window.setInterval(() => { analyser.getByteFrequencyData(buffer); const next = buffer.reduce((sum, value) => sum + value, 0) / buffer.length > 18; setSpeakingMembers(prev => prev[memberId] === next ? prev : { ...prev, [memberId]: next }); }, 140);
+      const buffer = new Uint8Array(analyser.fftSize);
+      peer.speakingTimer = window.setInterval(() => { analyser.getByteTimeDomainData(buffer); const level = Math.min(1, Math.sqrt(buffer.reduce((sum, value) => sum + (value - 128) ** 2, 0) / buffer.length) / 32); setLevels(prev => Math.abs((prev[memberId] ?? 0) - level) < .04 ? prev : { ...prev, [memberId]: level }); setSpeakingMembers(prev => prev[memberId] === (level > .13) ? prev : { ...prev, [memberId]: level > .13 }); }, 100);
       void context.current.resume();
     };
     pc.onconnectionstatechange = () => {
@@ -86,7 +88,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       if (!response.ok) throw Error("语音频道拒绝加入");
       for (const peer of response.peers ?? []) await connectPeer(peer.peerId, peer.memberId);
       if (!response.peers?.length) setStatus("connected");
-    } catch { active.current = false; setStatus("failed"); }
+    } catch { active.current = false; stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; setStatus("failed"); }
   }, [socket, code, token, applyTrack, connectPeer]);
   const leave = useCallback(() => { active.current = false; socket?.emit("voice:leave"); peers.current.forEach((_, id) => closePeer(id)); stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; void context.current?.close(); context.current = null; setStatus("off"); }, [socket, closePeer]);
   useEffect(() => {
@@ -114,13 +116,13 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     if (!stream.current || !active.current) return;
     const audioContext = context.current ??= new AudioContext();
     const source = audioContext.createMediaStreamSource(stream.current), analyser = audioContext.createAnalyser(); analyser.fftSize = 256; source.connect(analyser);
-    const buffer = new Uint8Array(analyser.frequencyBinCount);
-    const timer = window.setInterval(() => { analyser.getByteFrequencyData(buffer); const next = buffer.reduce((n, x) => n + x, 0) / buffer.length > 18; setSpeaking(previous => previous === next ? previous : next); }, 140);
+    const buffer = new Uint8Array(analyser.fftSize);
+    const timer = window.setInterval(() => { analyser.getByteTimeDomainData(buffer); const level = Math.min(1, Math.sqrt(buffer.reduce((sum, x) => sum + (x - 128) ** 2, 0) / buffer.length) / 32); setLocalLevel(previous => Math.abs(previous - level) < .04 ? previous : level); setSpeaking(previous => previous === (level > .13) ? previous : level > .13); }, 100);
     return () => { clearInterval(timer); source.disconnect(); analyser.disconnect(); };
   }, [status]);
   const setMute = (value: boolean) => { mutedRef.current = value; setMuted(value); applyTrack(); };
   const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); applyTrack(); };
   const hold = (value: boolean) => { held.current = value; applyTrack(); };
   const volume = (memberId: string, amount: number) => { const value = Math.max(0, Math.min(1.5, amount)); volumes.current[memberId] = value; for (const peer of peers.current.values()) if (peer.memberId === memberId && peer.gain) peer.gain.gain.value = value; };
-  return { status, muted, pushToTalk, listenOnly, speaking, speakingMembers, peerStates, join, leave, setMute, setPtt, hold, volume, unsupported: wechatIPhone };
+  return { status, muted, pushToTalk, listenOnly, speaking, speakingMembers, levels, localLevel, peerStates, join, leave, setMute, setPtt, hold, volume, unsupported: wechatIPhone };
 }

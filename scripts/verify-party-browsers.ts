@@ -23,6 +23,15 @@ try {
     const peers = (window as any).__partyVoicePeers as Map<string, any> | undefined;
     return peers?.size === 1 && [...peers.values()][0].pc.connectionState === "connected";
   }, undefined, { timeout: 20_000 });
+  for (const page of [a, b]) {
+    const candidateType = await page.evaluate(async () => {
+      const pc = [...(window as any).__partyVoicePeers.values()][0].pc as RTCPeerConnection;
+      const stats = await pc.getStats();
+      const pair = [...stats.values()].find((s: any) => s.type === "candidate-pair" && s.state === "succeeded" && s.nominated);
+      return pair ? stats.get(pair.localCandidateId)?.candidateType : null;
+    });
+    assert.notEqual(candidateType, "relay", "local peers should choose direct ICE instead of TURN");
+  }
   for (const page of [a, b]) await page.evaluate(() => { (window as any).__partyPcBefore = [...(window as any).__partyVoicePeers.values()][0].pc; });
   await a.locator(".party-games button").filter({ hasText: "秒懂" }).click();
   await a.getByLabel("用人机补位").check();

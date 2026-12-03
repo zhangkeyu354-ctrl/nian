@@ -61,6 +61,7 @@ it("transfers host after timeout and rejects a kicked member", async () => {
   const second = await emit(b, "party:join", { code: first.code, name: "乙" });
   a.disconnect();
   await new Promise(resolve => setTimeout(resolve, 20));
+  expect(store.publicView(store.get(first.code)).members[0].offlineAt).toBeTypeOf("number");
   store.transfer(store.get(first.code), Date.now() + 61_000);
   expect(store.get(first.code).hostId).toBe(second.memberId);
   expect((await emit(b, "party:kick", { code: first.code, token: second.token, memberId: first.memberId })).ok).toBe(true);
@@ -86,6 +87,30 @@ it("assigns a new host immediately when the last host left", async () => {
   const second = await emit(b, "party:join", { code: first.code, name: "乙" });
   expect(second.snapshot.hostId).toBe(second.memberId);
   expect(store.get(first.code).hostId).toBe(second.memberId);
+});
+
+it("sends only changed party fields and individual members after the initial snapshot", async () => {
+  const { client } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const memberChange = new Promise<any>(resolve => a.once("party:member", resolve));
+  await emit(b, "party:join", { code: first.code, name: "乙" });
+  const joined = await memberChange;
+  expect(joined).toMatchObject({ action: "upsert", index: 1, member: { name: "乙" } });
+  expect(joined.member).not.toHaveProperty("token");
+  const chatPatch = new Promise<any>(resolve => a.once("party:patch", resolve));
+  await emit(a, "party:chat", { code: first.code, token: first.token, text: "你好" });
+  expect(Object.keys(await chatPatch)).toEqual(["chat"]);
+});
+
+it("shares the host's game preview without changing the room snapshot", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  const preview = new Promise<any>(resolve => b.once("party:looking", resolve));
+  expect((await emit(a, "party:looking", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect(await preview).toEqual({ game: "test" });
+  expect((await emit(b, "party:looking", { code: first.code, token: second.token, game: "test" })).ok).toBe(false);
+  expect(store.get(first.code).status.type).toBe("LOBBY");
 });
 
 it("lists only opted-in online parties and limits settings to the host", async () => {

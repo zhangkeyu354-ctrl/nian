@@ -1,3 +1,4 @@
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -333,7 +334,7 @@ export function attachDrawingParty(io: Server, directory: string) {
     }
   }, 1000);
   timer.unref();
-  io.engine.on("close", () => clearInterval(timer));
+  onEngineClose(io, () => clearInterval(timer));
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const r = socket.data.dpRoom as DrawingRoom | undefined,
