@@ -18,6 +18,8 @@ export default defineConfig({
   // 版本号：Render 构建时取提交号，本地为 local（设置页面底部显示）
   define: {
     __HALL_COVER_V__: JSON.stringify(hallCoverVersions),
+    // 图片备用 CDN（jsDelivr 镜像 GitHub 仓库）固定到本次构建的提交，内容和线上一致
+    __ASSET_SHA__: JSON.stringify(process.env.RENDER_GIT_COMMIT || "main"),
     __APP_VERSION__: JSON.stringify(
       (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local",
     ),

@@ -1,8 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
-  {id:"2026-12-03-img-fallback",date:"2026-12-03",game:"全站",title:"图片加载更稳",text:"有些网络（比如部分微信内置浏览器）打不开图片服务器，大厅封面和游戏里的图会显示成破图。现在加载失败时会自动改从网站本身再加载一次。"},
-  {id:"2026-12-03-img-fallback-dev",dev:true,date:"2026-12-03",game:"全站",title:"图片 CDN 失败自动回源 + 删旧封面兜底（Claude）",text:"玩家截图里拉密、瞎掰王封面是破图：文件在 GitHub Pages 上存在，是对方网络打不开 github.io，而封面失败后退回的旧盒图同样走 Pages 也失败。改动：① 服务器对带 ?direct 的素材请求不再 302 转发，直接自己提供；② index.html 全局监听图片加载失败，同源 /assets、/fonts 图片自动加 direct=1 重试一次；③ 大厅封面失败先 direct 重试，再失败只显示游戏名，不再退回旧图；没有统一封面的游戏（JinxO、双黑A五十K、犯罪现场）继续用原图；④ 删除不再被引用的喵电感应、一智千金旧大厅图。回源只在 CDN 失败时发生，正常用户仍走 Pages。"},
+  {id:"2026-12-03-img-fallback",date:"2026-12-03",game:"全站",title:"图片加载更稳",text:"有些网络（比如部分微信内置浏览器）打不开图片服务器，大厅封面和游戏里的图会显示成破图。现在加载失败时会自动换一条备用线路再加载。"},
+  {id:"2026-12-03-img-fallback-dev",dev:true,date:"2026-12-03",game:"全站",title:"图片 CDN 失败自动回源 + 删旧封面兜底（Claude）",text:"玩家截图里拉密、瞎掰王封面是破图：文件在 GitHub Pages 上存在，是对方网络打不开 github.io，而封面失败后退回的旧盒图同样走 Pages 也失败。改动：① 服务器对带 ?direct 的素材请求不再 302 转发，直接自己提供；② 全局监听图片加载失败（src/asset-fallback.ts）：先换 jsDelivr 镜像（gcore.jsdelivr.net，固定到构建提交 RENDER_GIT_COMMIT，不占 Render 流量），再失败才加 direct=1 由网站提供；③ 大厅封面同样三级：Pages → jsDelivr → 网站，再失败只显示游戏名，不再退回旧图；没有统一封面的游戏（JinxO、双黑A五十K、犯罪现场）继续用原图；④ 删除不再被引用的喵电感应、一智千金旧大厅图。Render 回源只在 Pages 和 jsDelivr 都失败时发生。"},
   {id:"2026-12-03-wt-rules",date:"2026-12-03",game:"女巫镇",title:"女巫镇可以看规则了",text:"开房间前、房间里、游戏中都能点「规则说明」，分「怎么玩」「卡牌」「人物」三页，开局前就能先看明白。"},
   {id:"2026-12-03-wt-rules-dev",dev:true,date:"2026-12-03",game:"女巫镇",title:"女巫镇规则说明（Claude）",text:"玩家在群里反馈开局前看不到女巫镇规则。新增 apps/web/src/wt/Rules.tsx：入口页、房间准备区、游戏菜单三处都有按钮；人数配置、卡牌效果、人物能力直接读 packages/witch-town/src/data.ts，和引擎保持一致。"},
   {id:"2026-12-02-rr-ww-bots",date:"2026-12-02",game:"全站",title:"眼疾手快、一智千金可以加人机了",text:"人不够也能开：房主在大厅点「加人机」。眼疾手快的人机反应大约 1.3–3 秒，偶尔也会点错扣分；一智千金的人机会写一个差不多的答案、押离自己答案最近的格子，从第 2 题起偶尔加筹码。"},

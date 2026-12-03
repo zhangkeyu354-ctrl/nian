@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { assetRetryUrl } from "./asset-fallback.ts";
 import "./game-lobby.css";
 import "./game-hall.css";
 import { ObjectArt } from "./rr/Objects.tsx";
@@ -138,13 +139,13 @@ function Cover({ g, kind }: { g: Game; kind: "card" | "wide" }) {
   const [stage, setStage] = useState(0);
   const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[`${g.id}-${kind}`];
   if (!hasCover && g.art) return <>{g.art}</>;
-  if (stage >= 2) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
+  if (stage >= 3) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
   const src = coverUrl(`${g.id}-${kind}`);
   return (
     <img
       key={stage}
       className="hall-cover-img"
-      src={stage ? src + (src.includes("?") ? "&" : "?") + "direct=1" : src}
+      src={stage ? assetRetryUrl(src, stage) ?? src : src}
       alt=""
       decoding="async"
       loading={kind === "card" ? "lazy" : "eager"}
