@@ -10,7 +10,9 @@ export interface PartyAdapter {
   min: number;
   max: number;
   bots: boolean;
-  start(members: { name: string }[], opts: { addBots: number; settings?: unknown }): { code: string; seats: { token: string; playerId: string }[] };
+  start(members: { name: string }[], opts: { addBots: number; settings?: unknown; short?: boolean }): { code: string; seats: { token: string; playerId: string }[] };
+  /** 人不够先开房：后进派对的人自动坐进这个还没开局的游戏房间；失败（满了/已开局）返回 null */
+  join?(code: string, name: string): { token: string; playerId: string } | null;
   result(code: string): null | { finished: true; ranking: number[]; points?: number[] };
 }
 interface Member { id: string; name: string; token: string; online: boolean; offlineAt?: number; points: number; activeSeat?: { game: string; code: string; token: string; playerId: string } }
@@ -126,6 +128,12 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       const member = req?.token ? store.auth(room.code, req.token).member : store.member(String(req?.name ?? ""));
       if (!req?.token) { if (room.members.length >= 10) throw Error("派对房已满"); room.members.push(member); }
       if (!room.members.some(m => m.id === room.hostId)) room.hostId = member.id;
+      if (room.status.type === "IN_GAME" && !member.activeSeat && !room.status.seatMemberIds.includes(member.id)) {
+        const status = room.status; const adapter = store.adapters.get(status.game);
+        let seat: { token: string; playerId: string } | null = null;
+        try { seat = adapter?.join?.(status.code, member.name) ?? null; } catch { seat = null; }
+        if (seat) { member.activeSeat = { game: status.game, code: status.code, ...seat }; status.seatMemberIds.push(member.id); store.save(room); }
+      }
       bind(room, member); return { code: room.code, token: member.token, memberId: member.id, snapshot: store.publicView(room), enter: room.status.type === "IN_GAME" ? member.activeSeat ?? null : null };
     });
     handle("party:kick", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以踢人"); const target = room.members.find(m => m.id === req.memberId); if (!target || target.id === member.id) throw Error("成员无效"); const targetSocket = sockets.get(target.id); targetSocket?.emit("party:kicked"); (targetSocket?.data.voiceLeave as (() => void) | undefined)?.(); targetSocket?.leave("party:" + room.code); sockets.delete(target.id); room.members = room.members.filter(m => m !== target); store.save(room); publish(room); return {}; });
@@ -149,8 +157,10 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       });
       const playing = ordered.slice(0, adapter.max), waiting = ordered.slice(adapter.max);
       const addBots = req.addBots && adapter.bots ? adapter.game === "dbd" && playing.length === 1 ? 4 : Math.max(0, adapter.min - playing.length) : 0;
-      if (playing.length + addBots < adapter.min) throw Error(`这款游戏至少需要 ${adapter.min} 人`);
-      const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings });
+      if (!playing.length) throw Error("派对房里还没有在线的人");
+      // 人不够也能开：先把大家带进游戏房间等人，人齐后在游戏里开始（后进派对的人会自动坐进来）
+      const short = playing.length + addBots < adapter.min;
+      const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short });
       if (result.seats.length !== playing.length) throw Error("游戏适配器返回的座位数不符");
       io.to("party:" + room.code).emit("party:launch", { game: adapter.game, at: Date.now() });
       room.nextPriority = waiting.map(m => m.id); room.status = { type: "IN_GAME", game: adapter.game, code: result.code, seatMemberIds: playing.map(m => m.id) };

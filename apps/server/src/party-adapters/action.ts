@@ -22,19 +22,19 @@ export function actionAdapter<R extends ActionRoom>(config: Config<R>): PartyAda
   return {
     game: config.game, min: config.min, max: config.max, bots: config.bots,
     start(members, opts) {
-      if (members.length > config.max || members.length + opts.addBots < config.min || members.length + opts.addBots > config.max || (opts.addBots && !config.bots)) throw Error("人数不符合游戏要求");
+      if (members.length > config.max || (!opts.short && members.length + opts.addBots < config.min) || members.length + opts.addBots > config.max || (opts.addBots && !config.bots)) throw Error("人数不符合游戏要求");
       let code: string;
       do code = Array.from({ length: 4 }, () => CHARS[randomInt(CHARS.length)]).join(""); while (config.rooms.has(code));
       const room = config.create(code);
       config.rooms.set(code, room);
       try {
         const first = room.claim(members[0].name);
-        const command = config.settings?.(members.length + opts.addBots, opts.settings);
+        const command = config.settings?.(opts.short ? Math.max(config.min, members.length + opts.addBots) : members.length + opts.addBots, opts.settings);
         if (command) config.action(room, first.token, command);
         const seats = [first, ...members.slice(1).map(m => room.claim(m.name))];
         for (let i = 0; i < opts.addBots; i++) config.action(room, first.token, { type: "ADD_BOT" });
         for (const seat of seats) config.action(room, seat.token, { type: "READY" });
-        config.action(room, first.token, { type: "START" });
+        if (!opts.short) config.action(room, first.token, { type: "START" });
         room.save();
         return { code, seats };
       } catch (e) {
@@ -42,6 +42,10 @@ export function actionAdapter<R extends ActionRoom>(config: Config<R>): PartyAda
         rmSync(join(config.directory, code + ".json"), { force: true });
         throw e;
       }
+    },
+    join(code, name) {
+      const room = config.rooms.get(code); if (!room) return null;
+      const seat = room.claim(name); config.action(room, seat.token, { type: "READY" }); room.save(); return seat;
     },
     result(code) {
       const state = config.rooms.get(code)?.file.state;

@@ -3,14 +3,15 @@ import type { PartyAdapter } from "../party.ts";
 export function crimeSceneParty(store: CrimeSceneRoomStore): PartyAdapter {
   return { game: "cs", min: 4, max: 12, bots: false,
     start(members, opts) {
-      if (opts.addBots || members.length < 4 || members.length > 12) throw Error("犯罪现场需要 4–12 人");
+      if (opts.addBots || (!opts.short && members.length < 4) || members.length > 12) throw Error("犯罪现场需要 4–12 人");
       const room = store.create();
       try {
         const seats = members.map(m => { const token = room.claim(m.name); return { token, playerId: room.file.players.find(p => p.token === token)!.id }; });
-        room.start(seats[0].token, Date.now()); store.save(room);
+        if (!opts.short) room.start(seats[0].token, Date.now()); store.save(room);
         return { code: room.file.code, seats };
       } catch (e) { store.rooms.delete(room.file.code); throw e; }
     },
+    join(code, name) { const room = store.rooms.get(code); if (!room) return null; const token = room.claim(name); store.save(room); return { token, playerId: room.file.players.find(p => p.token === token)!.id }; },
     result(code) {
       const state = store.rooms.get(code)?.file.state;
       if (state?.phase !== "result") return null;
