@@ -261,3 +261,5 @@
 .party-game{flex:1;min-height:0!important;height:auto;overflow:auto;-webkit-overflow-scrolling:touch;transform:translateZ(0);overscroll-behavior:contain}
 .party-manual-copy p{margin:0 0 12px;color:#c9b59c;font-size:13px;line-height:1.6}
 .party-manual-copy input{width:100%;box-sizing:border-box;height:48px;padding:0 13px;border-radius:12px;border:1px solid #e5b86f88;background:#1a1512;color:#f2c57a;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;box-shadow:inset 0 2px 4px #0008;-webkit-user-select:all;user-select:all}
+.party-sound-unlock{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));z-index:1700;transform:translateX(-50%);height:46px;padding:0 20px!important;border-radius:23px!important;background:linear-gradient(180deg,#bfe6c4,#8fcf9b 55%,#6fb57e)!important;color:#173a22!important;border:1px solid #d8f5dc!important;font-weight:800;box-shadow:0 4px 0 #3d7a4b,0 10px 22px #000a!important;animation:party-fab-in .4s cubic-bezier(.2,1.3,.35,1) both,party-unlock-pulse 1.8s ease-in-out .6s infinite}
+@keyframes party-unlock-pulse{50%{box-shadow:0 4px 0 #3d7a4b,0 0 0 8px #8fcf9b33,0 10px 22px #000a}}
