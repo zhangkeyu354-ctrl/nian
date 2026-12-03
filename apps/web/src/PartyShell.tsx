@@ -205,7 +205,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     const score = (g: GameInfo) => onlineCount >= g.min && onlineCount <= g.max ? 0 : g.bots && onlineCount < g.min ? 1 : onlineCount > g.max ? 2 : 3;
     return score(a) - score(b);
   });
-  return <div className="party-shell" onPointerDown={e => { if ((e.target as HTMLElement).closest(".party-start-button,.party-mute-main,.party-invite button:first-child,.party-back-mini,.party-card-rename button,.party-launch-cancel")) haptic(); }}>
+  return <div className={"party-shell" + (gameMode ? " in-game" : "")} onPointerDown={e => { if ((e.target as HTMLElement).closest(".party-start-button,.party-mute-main,.party-invite button:first-child,.party-back-mini,.party-card-rename button,.party-launch-cancel")) haptic(); }}>
     <header className={"party-bar" + (gameMode ? " compact" : "")}>
       {gameMode ? <button className="party-code-button" onClick={copyCode} disabled={!code} title="复制房间号">{code || "连接中"}<small>{copied ? "已复制" : "点按复制"}</small></button> : <a className="party-home" href="/" onClick={e => { e.preventDefault(); location.assign("/"); }}><span>再来一局</span><small>派对房</small></a>}
       <div className="party-bar-right">
