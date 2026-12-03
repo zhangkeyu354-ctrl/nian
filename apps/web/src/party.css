@@ -256,8 +256,23 @@
 .party-chat-sheet .party-emotes button{min-width:0;width:100%}
 .party-chat-sheet .party-emotes{width:100%}
 /* 游戏区从派对栏下方开始：游戏自己 position:fixed 的顶栏/底栏都以这块区域为准，不再被派对栏盖住 */
-.party-shell:has(.party-bar.compact){height:100dvh;overflow:hidden;display:flex;flex-direction:column}
-.party-shell:has(.party-bar.compact) .party-bar{position:relative;flex:none}
+/* 游戏中：外壳钉满可视区域（不依赖 :has / dvh，微信内核也稳），派对栏在上，游戏区占满剩余高度并自己滚动 */
+.party-shell.in-game{position:fixed;inset:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.party-shell.in-game .party-bar{position:relative;flex:none}
+.party-shell.in-game .party-game{flex:1 1 auto;min-height:0!important;height:auto}
+.party-connection-dot{flex:none!important;display:inline-block;width:8px!important;height:8px!important;min-width:0!important;padding:0!important;border:0!important}
 .party-game{flex:1;min-height:0!important;height:auto;overflow:auto;-webkit-overflow-scrolling:touch;transform:translateZ(0);overscroll-behavior:contain}
 .party-manual-copy p{margin:0 0 12px;color:#c9b59c;font-size:13px;line-height:1.6}
 .party-manual-copy input{width:100%;box-sizing:border-box;height:48px;padding:0 13px;border-radius:12px;border:1px solid #e5b86f88;background:#1a1512;color:#f2c57a;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;box-shadow:inset 0 2px 4px #0008;-webkit-user-select:all;user-select:all}
+.party-sound-unlock{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));z-index:1700;transform:translateX(-50%);height:46px;padding:0 20px!important;border-radius:23px!important;background:linear-gradient(180deg,#bfe6c4,#8fcf9b 55%,#6fb57e)!important;color:#173a22!important;border:1px solid #d8f5dc!important;font-weight:800;box-shadow:0 4px 0 #3d7a4b,0 10px 22px #000a!important;animation:party-fab-in .4s cubic-bezier(.2,1.3,.35,1) both,party-unlock-pulse 1.8s ease-in-out .6s infinite}
+@keyframes party-unlock-pulse{50%{box-shadow:0 4px 0 #3d7a4b,0 0 0 8px #8fcf9b33,0 10px 22px #000a}}
+.party-short-note{display:flex;gap:8px;align-items:flex-start;margin:4px 0 12px;padding:11px 12px;border-radius:12px;background:#e5b86f14;border:1px solid #e5b86f33;color:#ecd6b4;font-size:13px;line-height:1.55}.party-short-note .party-icon{margin-top:2px;color:#f0c780}
+.party-games button.limited{filter:none}.party-games button.limited .party-cover{filter:saturate(.75)}
+.party-brief-backdrop{align-items:flex-end}
+.party-brief{padding:0 0 calc(18px + env(safe-area-inset-bottom))!important;overflow:hidden;max-height:92dvh;overflow-y:auto}
+.party-brief .party-cover{display:block;width:100%;aspect-ratio:16/8;border-radius:0!important;object-fit:cover}
+.party-brief-body{padding:14px 20px 0}.party-brief-body small{color:#c9b59c;font-size:12px}.party-brief-body h2{margin:4px 0 6px;font-size:24px;font-family:"Hall Title","PingFang SC",sans-serif;font-weight:400}
+.party-brief-body p{margin:0 0 12px;color:#efe1cc;font-size:14px;line-height:1.6}
+.party-brief-body ol{margin:0 0 16px;padding:12px 14px 12px 32px;border-radius:14px;background:#1a1512;box-shadow:inset 0 2px 5px #0008;color:#d8c4a8;font-size:13px;line-height:1.65}
+.party-brief-body .party-start-button{width:100%}
+.party-brief-body ol{list-style:decimal outside}

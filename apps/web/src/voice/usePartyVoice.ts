@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 
-type Peer = { pc: RTCPeerConnection; memberId: string; gain?: GainNode; analyser?: AnalyserNode; speakingTimer?: number; retries: number; timer?: number; candidates: RTCIceCandidateInit[] };
+type Peer = { pc: RTCPeerConnection; memberId: string; sink?: HTMLAudioElement; gain?: GainNode; analyser?: AnalyserNode; speakingTimer?: number; retries: number; timer?: number; candidates: RTCIceCandidateInit[] };
 type Signal = { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 type Member = { id: string; name: string };
 const media = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false } as const;
-const wechatIPhone = /iPhone|iPad|iPod/i.test(navigator.userAgent) && /MicroMessenger/i.test(navigator.userAgent);
+const inWeChat = /MicroMessenger/i.test(navigator.userAgent);
+const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+/** 能力检测代替 UA 拦截：iOS 14.3+ 的微信内置浏览器、安卓微信 XWeb 都有 getUserMedia + RTCPeerConnection */
+const voiceSupported = () => !!navigator.mediaDevices?.getUserMedia && typeof window.RTCPeerConnection === "function";
 
 export function usePartyVoice(socket: Socket | null, code: string, token: string, members: Member[]) {
   const [status, setStatus] = useState<"off" | "connecting" | "connected" | "failed">("off");
@@ -15,6 +18,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const [speakingMembers, setSpeakingMembers] = useState<Record<string, boolean>>({});
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [localLevel, setLocalLevel] = useState(0);
+  const [unsupported, setUnsupported] = useState(false), [audioLocked, setAudioLocked] = useState(false), [micError, setMicError] = useState("");
   const peers = useRef(new Map<string, Peer>()), stream = useRef<MediaStream | null>(null), context = useRef<AudioContext | null>(null);
   const active = useRef(false), mutedRef = useRef(false), pttRef = useRef(false), held = useRef(false);
   const identity = useRef<{ code: string; token: string; members: Member[]; tokenMemberId?: string }>({ code, token, members }); identity.current = { ...identity.current, code, token, members };
@@ -27,7 +31,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     const p = peers.current.get(id); if (!p) return;
     if (p.timer) clearTimeout(p.timer);
     if (p.speakingTimer) clearInterval(p.speakingTimer);
-    p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.close(); p.analyser?.disconnect(); p.gain?.disconnect(); peers.current.delete(id);
+    p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.close(); p.analyser?.disconnect(); p.gain?.disconnect(); p.sink?.remove(); peers.current.delete(id);
     setPeerStates(prev => { const next = { ...prev }; delete next[id]; return next; });
     setSpeakingMembers(prev => { const next = { ...prev }; delete next[p.memberId]; return next; });
   }, []);
@@ -50,12 +54,14 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       if (peer.speakingTimer) clearInterval(peer.speakingTimer);
       peer.analyser?.disconnect(); peer.gain?.disconnect();
       if (!context.current) context.current = new AudioContext();
-      const source = context.current.createMediaStreamSource(e.streams[0] ?? new MediaStream([e.track]));
+      const remote = e.streams[0] ?? new MediaStream([e.track]);
+      if (isIOS) { peer.sink?.remove(); const sink = document.createElement("audio"); sink.muted = true; sink.autoplay = true; sink.setAttribute("playsinline", ""); sink.srcObject = remote; sink.style.display = "none"; document.body.appendChild(sink); void sink.play().catch(() => undefined); peer.sink = sink; }
+      const source = context.current.createMediaStreamSource(remote);
       const gain = context.current.createGain(); gain.gain.value = volumes.current[memberId] ?? 1; source.connect(gain).connect(context.current.destination); peer.gain = gain;
       const analyser = context.current.createAnalyser(); analyser.fftSize = 256; source.connect(analyser); peer.analyser = analyser;
       const buffer = new Uint8Array(analyser.fftSize);
       peer.speakingTimer = window.setInterval(() => { analyser.getByteTimeDomainData(buffer); const level = Math.min(1, Math.sqrt(buffer.reduce((sum, value) => sum + (value - 128) ** 2, 0) / buffer.length) / 32); setLevels(prev => Math.abs((prev[memberId] ?? 0) - level) < .04 ? prev : { ...prev, [memberId]: level }); setSpeakingMembers(prev => prev[memberId] === (level > .13) ? prev : { ...prev, [memberId]: level > .13 }); }, 100);
-      void context.current.resume();
+      void context.current.resume().then(() => setAudioLocked(context.current?.state !== "running"));
     };
     pc.onconnectionstatechange = () => {
       setPeerStates(prev => ({ ...prev, [peerId]: pc.connectionState }));
@@ -77,12 +83,12 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   }, [makePeer, emitSignal]);
   const join = useCallback(async (memberId: string) => {
     if (!socket || !code || !token || active.current) return;
-    if (wechatIPhone || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) { setStatus("failed"); return; }
+    if (!voiceSupported()) { setUnsupported(true); setStatus("failed"); return; }
     active.current = true; setStatus("connecting");
     identity.current.tokenMemberId = memberId;
     try {
       try { stream.current = await navigator.mediaDevices.getUserMedia(media); setListenOnly(false); applyTrack(); }
-      catch { stream.current = null; setListenOnly(true); }
+      catch (err) { stream.current = null; setListenOnly(true); setMicError(err instanceof DOMException ? err.name : "Error"); }
       try { const response = await fetch("/api/voice/ice"); const body = await response.json() as { iceServers?: RTCIceServer[] }; if (body.iceServers?.length) ice.current = body.iceServers; } catch { /* STUN fallback */ }
       const response = await socket.timeout(8000).emitWithAck("voice:join", { code, token }) as { ok: boolean; peers?: { peerId: string; memberId: string }[] };
       if (!response.ok) throw Error("语音频道拒绝加入");
@@ -124,5 +130,11 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); applyTrack(); };
   const hold = (value: boolean) => { held.current = value; applyTrack(); };
   const volume = (memberId: string, amount: number) => { const value = Math.max(0, Math.min(1.5, amount)); volumes.current[memberId] = value; for (const peer of peers.current.values()) if (peer.memberId === memberId && peer.gain) peer.gain.gain.value = value; };
-  return { status, muted, pushToTalk, listenOnly, speaking, speakingMembers, levels, localLevel, peerStates, join, leave, setMute, setPtt, hold, volume, unsupported: wechatIPhone };
+  useEffect(() => {
+    const unlock = () => { const c = context.current; if (c && c.state !== "running") void c.resume().then(() => setAudioLocked(c.state !== "running")); peers.current.forEach(p => { void p.sink?.play().catch(() => undefined); }); };
+    window.addEventListener("pointerdown", unlock, true); window.addEventListener("touchend", unlock, true);
+    return () => { window.removeEventListener("pointerdown", unlock, true); window.removeEventListener("touchend", unlock, true); };
+  }, []);
+  const unlockAudio = () => { const c = context.current ??= new AudioContext(); void c.resume().then(() => setAudioLocked(c.state !== "running")); peers.current.forEach(p => { void p.sink?.play().catch(() => undefined); }); };
+  return { status, muted, pushToTalk, listenOnly, speaking, speakingMembers, levels, localLevel, peerStates, join, leave, setMute, setPtt, hold, volume, unsupported, audioLocked, unlockAudio, micError, inWeChat, isIOS };
 }

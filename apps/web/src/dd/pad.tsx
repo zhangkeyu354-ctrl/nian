@@ -4,10 +4,11 @@
  * 画作只在本机实时渲染；草稿定时整份上传给服务器存档（服务器不会转发给别人）。
  */
 import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
-import { PAPER_W, PAPER_H, type Drawing, type Stroke } from "../../../../packages/doodle-dash/src/index.ts";
+import { PAPER_W, PAPER_H, MAX_POINTS, MAX_STROKES, INK_COLORS, type Drawing, type Stroke } from "../../../../packages/doodle-dash/src/index.ts";
 
 export const INK = "#1d1b1a";
 export const PAPER = "#fffdf6";
+const inkOf = (s: Stroke) => (s.e ? PAPER : INK_COLORS[s.c ?? 0] ?? INK);
 
 function trace(g: CanvasRenderingContext2D, p: number[]) {
   const n = p.length / 2;
@@ -26,7 +27,7 @@ function trace(g: CanvasRenderingContext2D, p: number[]) {
   g.lineTo(p[n * 2 - 2], p[n * 2 - 1]);
 }
 export function strokeOn(g: CanvasRenderingContext2D, s: Stroke) {
-  g.strokeStyle = s.e ? PAPER : INK;
+  g.strokeStyle = inkOf(s);
   g.lineWidth = s.w;
   g.lineCap = "round";
   g.lineJoin = "round";
@@ -87,9 +88,10 @@ export interface PadProps {
   /** 本机草稿键（刷新恢复） */
   draftKey: string;
   locked: boolean;
-  tool: { eraser: boolean; width: number };
+  tool: { eraser: boolean; width: number; color?: number };
   onChange?: (d: Drawing, info: { canUndo: boolean; canRedo: boolean }) => void;
   onStroke?: () => void;
+  onLimit?: (reason: "strokes" | "points") => void;
 }
 const readDraft = (k: string): Drawing | null => {
   try {
@@ -120,6 +122,8 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
   const undoStack = useRef<Stroke[][]>([]);
   const redoStack = useRef<Stroke[][]>([]);
   const active = useRef<{ id: number; s: Stroke } | null>(null);
+  const pointCount = useRef(0);
+  const limitShown = useRef<"strokes" | "points" | null>(null);
   const props = useRef(p);
   props.current = p;
 
@@ -142,6 +146,8 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
     if (undoStack.current.length > 80) undoStack.current.shift();
     redoStack.current = [];
     strokes.current = next;
+    pointCount.current = next.reduce((sum, stroke) => sum + stroke.p.length / 2, 0);
+    limitShown.current = null;
     rev.current++;
     emit();
   };
@@ -151,6 +157,8 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
     const local = readDraft(p.draftKey);
     const best = local && (!p.initial || local.rev > p.initial.rev) ? local : p.initial;
     strokes.current = best?.strokes ?? [];
+    pointCount.current = strokes.current.reduce((sum, stroke) => sum + stroke.p.length / 2, 0);
+    limitShown.current = null;
     rev.current = best?.rev ?? 0;
     undoStack.current = [];
     redoStack.current = [];
@@ -181,6 +189,8 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
       if (!prev) return;
       redoStack.current.push(strokes.current);
       strokes.current = prev;
+      pointCount.current = prev.reduce((sum, stroke) => sum + stroke.p.length / 2, 0);
+      limitShown.current = null;
       rev.current++;
       redraw();
       emit();
@@ -190,6 +200,8 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
       if (!next) return;
       undoStack.current.push(strokes.current);
       strokes.current = next;
+      pointCount.current = next.reduce((sum, stroke) => sum + stroke.p.length / 2, 0);
+      limitShown.current = null;
       rev.current++;
       redraw();
       emit();
@@ -219,9 +231,16 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
       const lx = pts[pts.length - 2],
         ly = pts[pts.length - 1];
       if (Math.abs(x - lx) + Math.abs(y - ly) < 3) continue;
+      if (pointCount.current + pts.length / 2 >= MAX_POINTS) {
+        if (limitShown.current !== "points") {
+          limitShown.current = "points";
+          props.current.onLimit?.("points");
+        }
+        break;
+      }
       // 增量绘制：从上个中点画到新中点
       const n = pts.length / 2;
-      g.strokeStyle = a.s.e ? PAPER : INK;
+      g.strokeStyle = inkOf(a.s);
       g.lineWidth = a.s.w;
       g.lineCap = "round";
       g.lineJoin = "round";
@@ -241,7 +260,7 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
     if (pts.length >= 4) {
       // 补上最后半段
       const g = ctx();
-      g.strokeStyle = a.s.e ? PAPER : INK;
+      g.strokeStyle = inkOf(a.s);
       g.lineWidth = a.s.w;
       g.lineCap = "round";
       g.beginPath();
@@ -269,11 +288,17 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
     c.addEventListener("pointerup", up);
     c.addEventListener("pointercancel", up);
     c.addEventListener("lostpointercapture", up);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("blur", end);
     return () => {
       c.removeEventListener("pointermove", move);
       c.removeEventListener("pointerup", up);
       c.removeEventListener("pointercancel", up);
       c.removeEventListener("lostpointercapture", up);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", end);
     };
   }, []);
   useEffect(() => {
@@ -285,16 +310,24 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
       ref={canvas}
       className={"dd-pad" + (p.locked ? " locked" : "")}
       onPointerDown={(e) => {
+        if (active.current && (active.current.id === e.pointerId || !canvas.current!.hasPointerCapture(active.current.id))) end();
         if (props.current.locked || active.current || (e.pointerType === "mouse" && e.button !== 0)) return;
-        if (strokes.current.length >= 590) return;
+        if (strokes.current.length >= MAX_STROKES || pointCount.current >= MAX_POINTS) {
+          const reason = strokes.current.length >= MAX_STROKES ? "strokes" : "points";
+          if (limitShown.current !== reason) {
+            limitShown.current = reason;
+            props.current.onLimit?.(reason);
+          }
+          return;
+        }
         e.preventDefault();
         canvas.current!.setPointerCapture(e.pointerId);
         const [x, y] = point(e);
-        const s: Stroke = { w: props.current.tool.width, ...(props.current.tool.eraser ? { e: 1 as const } : {}), p: [x, y] };
+        const t = props.current.tool; const s: Stroke = { w: t.width, ...(t.eraser ? { e: 1 as const } : t.color ? { c: t.color } : {}), p: [x, y] };
         active.current = { id: e.pointerId, s };
         // 点一下也要留下一个点
         const g = ctx();
-        g.fillStyle = s.e ? PAPER : INK;
+        g.fillStyle = inkOf(s);
         g.beginPath();
         g.arc(x, y, s.w / 2, 0, Math.PI * 2);
         g.fill();

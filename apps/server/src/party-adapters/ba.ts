@@ -7,7 +7,7 @@ const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export function blackAParty(rooms: Map<string, BARoom>, directory: string): PartyAdapter {
   return { game: "ba", min: 4, max: 4, bots: true,
     start(members, opts) {
-      if (!members.length || members.length + opts.addBots !== 4) throw Error("双黑A五十K需要 4 个座位");
+      if (!members.length || members.length + opts.addBots > 4 || (!opts.short && members.length + opts.addBots !== 4)) throw Error("双黑A五十K需要 4 个座位");
       let code: string; do code = Array.from({ length: 4 }, () => CHARS[randomInt(CHARS.length)]).join(""); while (rooms.has(code));
       const room = BARoom.create(code, directory); rooms.set(code, room);
       try {
@@ -17,6 +17,7 @@ export function blackAParty(rooms: Map<string, BARoom>, directory: string): Part
         room.save(); return { code, seats: seats.map(({ token, playerId }) => ({ token, playerId })) };
       } catch (e) { rooms.delete(code); rmSync(join(directory, code + ".json"), { force: true }); throw e; }
     },
+    join(code, name) { const room = rooms.get(code); if (!room) return null; const s = room.claim(name); room.ready(s.token, true, randomUUID()); room.save(); return { token: s.token, playerId: s.playerId }; },
     result(code) {
       const file = rooms.get(code)?.file;
       if (file?.phase !== "RESULT" || !file.round?.result) return null;
