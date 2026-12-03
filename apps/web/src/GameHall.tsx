@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { assetRetryUrl } from "./asset-fallback.ts";
 import "./game-lobby.css";
 import "./game-hall.css";
 import { ObjectArt } from "./rr/Objects.tsx";
@@ -63,8 +64,8 @@ export const GAMES: Game[] = [
   { id: "nn", added: "2026-12-01", title: "忍者之夜", en: "Night of the Ninja", min: 4, max: 11, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "莲花与仙鹤两派忍者暗中对决。轮抽忍者牌，夜里依次偷看、调包、暗杀——找出敌方首领并干掉他，还要小心别误伤自己人。", art: img("/assets/hall/nn-card.webp"), bg: "#1a1230", fill: true, online: "/?game=nn", join: (c) => "/?game=nn&room=" + c.toUpperCase() },
   { id: "ps", added: "2026-12-01", title: "奥秘小队", en: "Présages", min: 4, max: 6, tag: "团队 · 出牌", time: "30 分钟", blurb: "分成小队、全程不许说话，只靠出牌互相读懂。每张牌都有独特效果：弃掉别人、交换手牌、改变谁赢。小队里有人只剩一张牌就赢下一轮。", art: <PresagesCover />, bg: "#1b1c55", fill: true, online: "/?game=ps", join: (c) => "/?game=ps&room=" + c.toUpperCase() },
   { id: "tc", added: "2026-12-01", title: "巨嘴鸟", en: "Tucano", min: 2, max: 4, tag: "卡牌 · 收集", time: "15 分钟", blurb: "三列水果牌，轮到你就整列拿走。每种水果计分不同，有的越多越香，有的一张就扣分。巨嘴鸟会帮你送牌、抢牌或把水果翻面藏起来。", art: <TucanoCover />, bg: "#4dae95", fill: true, online: "/?game=tc", join: (c) => "/?game=tc&room=" + c.toUpperCase() },
-  { id: "ww", added: "2026-11-30", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: img("/assets/wits-wagers/cover.webp"), bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
-  { id: "md", added: "2026-11-30", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: img("/assets/miao-dian/cover.webp"), bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
+  { id: "ww", added: "2026-11-30", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: null, bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
+  { id: "md", added: "2026-11-30", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: null, bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
   { id: "jx", added: "2026-11-30", title: "JinxO", en: "JinxO", min: 4, max: 8, tag: "派对 · 文字联想", time: "30 分钟", blurb: "同一个话题，每人写三个答案填进 3×3 答题板。和别人想到一块就得分，正好只和一个人撞上就是 JinxO！", art: img("/assets/jinxo/cover.webp"), bg: "#e8407a", fill: true, online: "/?game=jx", join: (c) => "/?game=jx&room=" + c.toUpperCase() },
   { id: "ba", added: "2026-11-24", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", isBeta: true, blurb: "Beta 测试版，目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{fontSize:54,color:"#f8edce",letterSpacing:-12}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
   { id: "crime-scene", added: "2026-11-21", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },
@@ -134,17 +135,22 @@ const coverUrl = (name: string) => {
 function Cover({ g, kind }: { g: Game; kind: "card" | "wide" }) {
   if (g.id === "crime-scene") return <CrimeSceneCover kind={kind} />;
   // 只在新封面加载失败时才退回旧图；加载中只显示底色，避免旧图闪现、也不额外下载旧图
-  const [failed, setFailed] = useState(false);
-  if (failed) return <>{g.art}</>;
+  // GitHub Pages 在部分网络（如国内微信）打不开：先改由网站直接提供（?direct），再失败只显示游戏名，不再退回旧图
+  const [stage, setStage] = useState(0);
+  const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[`${g.id}-${kind}`];
+  if (!hasCover && g.art) return <>{g.art}</>;
+  if (stage >= 3) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
+  const src = coverUrl(`${g.id}-${kind}`);
   return (
     <img
+      key={stage}
       className="hall-cover-img"
-      src={coverUrl(`${g.id}-${kind}`)}
+      src={stage ? assetRetryUrl(src, stage) ?? src : src}
       alt=""
       decoding="async"
       loading={kind === "card" ? "lazy" : "eager"}
       onLoad={(e) => e.currentTarget.classList.add("ready")}
-      onError={() => setFailed(true)}
+      onError={() => setStage((n) => n + 1)}
     />
   );
 }

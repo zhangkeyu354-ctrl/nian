@@ -104,11 +104,11 @@ const writeDraft = (k: string, d: Drawing) => {
     localStorage.setItem(k, JSON.stringify(d));
   } catch {}
 };
-export function clearDrafts(prefix: string) {
+export function clearDrafts(prefix: string, keep?: string) {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k?.startsWith(prefix)) localStorage.removeItem(k);
+      if (k?.startsWith(prefix) && k !== keep) localStorage.removeItem(k);
     }
   } catch {}
 }

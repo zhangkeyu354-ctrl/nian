@@ -290,3 +290,18 @@
   .wt-world .wt-modal { width:100%; border-radius:18px 18px 0 0; padding:22px 18px calc(18px + env(safe-area-inset-bottom)); animation:wt-sheet-up .35s var(--wt-spring) both; }
 }
 @keyframes wt-sheet-up { from { transform:translateY(60%); opacity:.4; } }
+
+/* 规则说明 */
+.wt-rules-btn{display:block;width:100%;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(214,180,112,.35);background:rgba(20,26,36,.6);color:#e8d6ae;font-size:14px;letter-spacing:.08em}
+.wt-rules{max-height:86vh;display:flex;flex-direction:column;position:relative}
+.wt-rules-x{position:absolute;right:10px;top:8px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:inherit;font-size:20px}
+.wt-rules-tabs{display:flex;gap:6px;margin:8px 0}
+.wt-rules-tabs button{flex:1;padding:8px 0;border-radius:9px;border:1px solid rgba(214,180,112,.25);background:transparent;color:inherit;font-size:14px}
+.wt-rules-tabs button.on{background:rgba(214,180,112,.18);border-color:rgba(214,180,112,.6);color:#f3e2b8}
+.wt-rules-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:4px;font-size:14px;line-height:1.65;text-align:left}
+.wt-rules-body h3{margin:14px 0 4px;font-size:15px;color:#f0d99c}
+.wt-rules-body p,.wt-rules-body li{margin:4px 0;overflow-wrap:anywhere}
+.wt-rules-body ul{margin:4px 0;padding-left:20px}
+.wt-rules-table{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px;text-align:center}
+.wt-rules-table th,.wt-rules-table td{padding:4px;border-bottom:1px solid rgba(214,180,112,.15)}
+.wt-rules-note{opacity:.75}

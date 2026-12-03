@@ -3,6 +3,7 @@ import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
 import { Candle, Portrait, RoomArt, Sigil } from "./Art.tsx";
+import { WtRulesButton } from "./Rules.tsx";
 import "./world.css";
 import "./live.css";
 import { CARDS as CARD_DATA, CHARACTERS } from "../../../../packages/witch-town/src/data.ts";
@@ -229,6 +230,7 @@ function Entrance({ name, setName, code, setCode, create, claim, conn, toast }: 
           <button className="wt-primary" data-testid="wt-create" disabled={conn !== "online"} onClick={() => create(cap)}>{conn === "online" ? `创建 ${cap} 人房间` : "正在连接服务器…"}</button>
           <div className="wt-entry-join"><input data-testid="wt-code" value={joinCode} maxLength={8} placeholder="房间号" onChange={e => setJoinCode(e.target.value.toUpperCase())}/><button data-testid="wt-join" disabled={joinCode.length < 8 || conn !== "online"} onClick={() => { setCode(joinCode); claim(joinCode); }}>{conn === "online" ? "加入" : "正在连接服务器…"}</button></div>
         </>}
+        <WtRulesButton/>
         <p className="wt-entry-status">{conn === "online" ? "已连接服务器" : conn === "offline" ? "连接中断，正在重连…" : "正在连接…"}</p>
       </section>
     </div>
@@ -437,6 +439,7 @@ function Table({ snap, act, busy, conn, toast, say, name, setName, claim }: any)
       <button className="wt-invite" data-testid="wt-invite" onClick={async () => { const url = `${location.origin}/?game=wt&room=${snap.code}`; try { if (navigator.share) await navigator.share({ title: "女巫镇", text: `来女巫镇入座：房间 ${snap.code}`, url }); else { await navigator.clipboard.writeText(url); say("邀请链接已复制"); } } catch { /* cancelled */ } }}>邀请朋友入座 ↗</button>
       <div className="wt-lobby-list">{snap.players.map((p: any, i: number) => <div key={p.id} className={p.ready ? "is-ready" : ""}><b>{i + 1}</b><span>{p.name}{p.id === me ? "（我）" : ""}</span><em>{p.host ? "房主 · " : ""}{p.ready ? "已准备" : "未准备"}{p.connected ? "" : " · 离线"}</em></div>)}</div>
       <p className="wt-entry-note">4–12人 · 身份与人物开局随机发放</p>
+      <WtRulesButton/>
     </div>;
     if (phase === "over") return resultPanel();
     if (choice?.kind === "trial" || choice?.kind === "conspiracy-cat") {
@@ -585,7 +588,7 @@ function Table({ snap, act, busy, conn, toast, say, name, setName, claim }: any)
         <h3>已公开审判牌</h3>{p.revealedTryals.length ? <div className="wt-detail-revealed">{p.revealedTryals.map((k: string, j: number) => <Tryal key={j} number={j + 1} revealed kind={k}/>)}</div> : <p>无</p>}</>; }
     if (sheet.kind === "parris") { const pool: Card[] = (v?.discard ?? []).filter((c: Card) => cardInfo(c.kind).color !== "black");
       return <><span className="wt-kicker">牧师 · 每局两次 · 代替抽牌</span><h2>从弃牌堆取牌</h2><p>最多选2张，取回后回合结束。</p><div className="wt-loot-cards">{pool.map(c => <CardFace key={c.id} card={c} compact selected={parrisPick.includes(c.id)} onClick={() => setParrisPick(x => x.includes(c.id) ? x.filter(y => y !== c.id) : x.length < 2 ? [...x, c.id] : x)}/>)}{!pool.length && <p>弃牌堆没有可取的牌。</p>}</div><button className="wt-primary" disabled={busy || !myTurn} onClick={async () => { if (await act({ type: "PARRIS_DRAW", cardIds: parrisPick })) setSheet(null); }}>取回 {parrisPick.length} 张并结束回合</button></>; }
-    if (sheet.kind === "menu") return <><span className="wt-kicker">房间 {snap.code}</span><h2>女巫镇</h2><p>{v?.notices?.join(" · ") ?? "部分张数待官方核实"}。规则依据《Salem 1692》官方规则书（第15印次）。</p><button onClick={() => setSheet({ kind: "records" })}>公开记录</button><button onClick={async () => { const url = `${location.origin}/?game=wt&room=${snap.code}`; try { await navigator.clipboard.writeText(url); say("邀请链接已复制"); } catch { say(url); } }}>复制房间链接</button></>;
+    if (sheet.kind === "menu") return <><span className="wt-kicker">房间 {snap.code}</span><h2>女巫镇</h2><p>{v?.notices?.join(" · ") ?? "部分张数待官方核实"}。规则依据《Salem 1692》官方规则书（第15印次）。</p><WtRulesButton/><button onClick={() => setSheet({ kind: "records" })}>公开记录</button><button onClick={async () => { const url = `${location.origin}/?game=wt&room=${snap.code}`; try { await navigator.clipboard.writeText(url); say("邀请链接已复制"); } catch { say(url); } }}>复制房间链接</button></>;
     const lines = (v?.log ?? []).map((e: any) => describe(e, nameOf)).filter(Boolean).reverse();
     return <><span className="wt-kicker">公开事件</span><h2>小镇记录</h2><div className="wt-record-list">{lines.length ? lines.map((x: string, i: number) => <p key={i}>{x}</p>) : <p>暂无记录</p>}</div></>;
   }
