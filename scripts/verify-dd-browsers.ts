@@ -84,6 +84,7 @@ let guard = 0;
 let rematched = false;
 let lastRound = -1;
 let undoTested = false;
+let pointerRecoveryTested = false;
 while (guard++ < 4000) {
   const sa = await snap(A);
   const v = sa?.view;
@@ -135,6 +136,27 @@ while (guard++ < 4000) {
     } else if (w.phase === "DRAW" && me !== w.guesser && !w.finished.includes(me) && !w.stopped) {
       await shot(p, "04-draw-empty");
       await scribble(p, 3 + (w.round % 3));
+      if (!pointerRecoveryTested) {
+        pointerRecoveryTested = true;
+        const box = await p.locator(".dd-pad").boundingBox();
+        if (!box) throw Error("画布不存在");
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + 20, y + 20);
+        await p.evaluate(() => window.dispatchEvent(new Event("blur")));
+        await p.mouse.up();
+        const before = await p.evaluate(() => {
+          const k = Object.keys(localStorage).find((key) => key.startsWith("dd:draft:"));
+          return k ? JSON.parse(localStorage.getItem(k)!).rev as number : -1;
+        });
+        await scribble(p, 1);
+        const after = await p.evaluate(() => {
+          const k = Object.keys(localStorage).find((key) => key.startsWith("dd:draft:"));
+          return k ? JSON.parse(localStorage.getItem(k)!).rev as number : -1;
+        });
+        if (after <= before) fail("指针结束事件丢失后，下一笔没有恢复");
+      }
       if (!undoTested) {
         undoTested = true;
         await p.click('[aria-label="撤销"]', { timeout: 3000 }).catch(() => {});

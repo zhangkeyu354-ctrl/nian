@@ -7,7 +7,7 @@ import { Pad, Sketch, downloadDrawing, clearDrafts, type PadHandle } from "./pad
 import { Logo, Cylinder, Die, StopMark, Chip, PenIcon, EraserIcon, UndoIcon, TrashIcon, EyeClosed, Art } from "./art.tsx";
 import { sfx, soundOn, setSound } from "./sfx.ts";
 import { DD_EMOTES } from "../../../../packages/shared/src/dd-protocol.ts";
-import { roundsFor, DRAW_LIMIT_MS, PEN_WIDTHS, ERASER_WIDTHS, INK_COLORS, type DDView, type Drawing, type RoundRecord } from "../../../../packages/doodle-dash/src/index.ts";
+import { roundsFor, DRAW_LIMIT_MS, MAX_POINTS, MAX_STROKES, PEN_WIDTHS, ERASER_WIDTHS, INK_COLORS, type DDView, type Drawing, type RoundRecord } from "../../../../packages/doodle-dash/src/index.ts";
 
 type Room = ReturnType<typeof useDDRoom>;
 const storage = {
@@ -468,6 +468,7 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
   const [colorsOpen, setColorsOpen] = useState(false);
   const [hist, setHist] = useState({ canUndo: false, canRedo: false });
   const [confirmClear, setConfirmClear] = useState(false);
+  const [drawLimit, setDrawLimit] = useState<"strokes" | "points" | null>(null);
   const finished = v.finished.includes(v.me);
   const holdsDie = v.die === v.me && !v.stopped;
   const locked = finished || v.stopped;
@@ -503,11 +504,13 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
           draftKey={key}
           locked={locked}
           tool={tool}
-          onChange={(_, h) => {
+          onChange={(d, h) => {
             setHist(h);
+            if (d.strokes.length < MAX_STROKES && d.strokes.reduce((sum, stroke) => sum + stroke.p.length / 2, 0) < MAX_POINTS) setDrawLimit(null);
             schedule();
           }}
           onStroke={() => schedule(true)}
+          onLimit={setDrawLimit}
         />
         {locked && <div className={"dd-board-veil" + (v.stopped ? " stop" : "")} />}
       </div>
@@ -544,7 +547,8 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
               玩过这个词了，换一张（还剩 {v.swaps[v.me]} 次）
             </button>
           )}
-          {!locked && remain < 20_000 && <p className="dd-limit">{Math.ceil(remain / 1000)} 秒后自动停笔</p>}
+          {!locked && <p className="dd-limit" role="timer">本轮剩余 {Math.ceil(remain / 1000)} 秒 · 时间到自动停笔</p>}
+          {!locked && drawLimit && <p className="dd-limit" role="alert">画布已达{drawLimit === "strokes" ? "笔画" : "采样点"}上限；可撤销或清空后继续画</p>}
           {!locked ? (
             <button
               className="dd-done"
