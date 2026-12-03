@@ -732,8 +732,8 @@ const TWINKLES: [number, number, number, number, number][] = [
   [8, 14, 0, 4.6, 14], [82, 9, 1.4, 5.2, 12], [64, 30, 2.6, 4.2, 16], [18, 44, 3.3, 5.6, 12], [90, 52, 0.8, 4.8, 14],
   [40, 62, 2.1, 5.4, 12], [12, 78, 1.1, 4.4, 16], [74, 86, 3.8, 5, 12], [52, 18, 4.4, 6, 10],
 ];
-export function Presages() {
-  const room = usePSRoom();
+export function Presages(credentials: { code?: string; token?: string } = {}) {
+  const room = usePSRoom(credentials);
   const v = room.snapshot?.view ?? null;
   const [seenTeams, setSeenTeams] = useState("");
   const key = room.snapshot ? room.snapshot.code + ":" + (v ? v.absolutes.join(",") : "") : "";

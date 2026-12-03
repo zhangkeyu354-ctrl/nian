@@ -20,7 +20,7 @@ const storage = {
     } catch {}
   },
 };
-export function useNNRoom() {
+export function useNNRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<NNSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -30,9 +30,9 @@ export function useNNRoom() {
     latest = useRef<NNSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("nn:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("nn:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: NNSnapshot) => {
     latest.current = s;

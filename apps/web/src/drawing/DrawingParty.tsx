@@ -43,13 +43,13 @@ const phaseNames: Record<string, string> = {
   REVEAL: "揭晓时刻",
   RESULT: "本局结束",
 };
-export function DrawingParty({ mode }: { mode: Mode }) {
+export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mode: Mode; code?: string; token?: string }) {
   const socket = useMemo(() => io({ autoConnect: false }), []),
     [snap, setSnap] = useState<Snapshot | null>(null),
     [connected, setConnected] = useState(false),
     [error, setError] = useState(""),
     [code, setCode] = useState(
-      new URLSearchParams(location.search).get("room") ?? "",
+      partyCode ?? new URLSearchParams(location.search).get("room") ?? "",
     ),
     [name, setName] = useState(localStorage.getItem("dp-name") ?? ""),
     [count, setCount] = useState(3),
@@ -64,7 +64,7 @@ export function DrawingParty({ mode }: { mode: Mode }) {
   const state = useRef({ snap, code });
   state.current = { snap, code };
   const title = mode === "tp" ? "传情画意" : "纽约伪画家",
-    token = () => localStorage.getItem("dp-token-" + state.current.code) ?? "";
+    token = () => partyToken ?? localStorage.getItem("dp-token-" + state.current.code) ?? "";
   const request = (event: string, payload: object) =>
     new Promise<any>((resolve, reject) => {
       socket.timeout(8000).emit(event, payload, (err: any, res: any) => {
@@ -76,7 +76,7 @@ export function DrawingParty({ mode }: { mode: Mode }) {
   async function join(next: string) {
     const r = await request("dp:join", {
       code: next,
-      token: localStorage.getItem("dp-token-" + next) ?? "",
+      token: partyToken ?? localStorage.getItem("dp-token-" + next) ?? "",
     });
     if (r.snapshot.mode !== mode) {
       location.replace("/?game=" + r.snapshot.mode + "&room=" + next);

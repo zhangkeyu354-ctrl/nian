@@ -983,8 +983,8 @@ function Table({ room, v }: { room: Room; v: SKView }) {
   );
 }
 
-export function SkullKing() {
-  const room = useSKRoom();
+export function SkullKing(credentials: { code?: string; token?: string } = {}) {
+  const room = useSKRoom(credentials);
   const v = room.snapshot?.view;
   useEffect(() => {
     document.title = "骷髅王 · 桌游";

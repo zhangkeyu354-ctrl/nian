@@ -56,8 +56,8 @@ function Rules() {
   );
 }
 
-export function MiaoDian() {
-  const room = useMDRoom();
+export function MiaoDian(credentials: { code?: string; token?: string } = {}) {
+  const room = useMDRoom(credentials);
   const s = room.snapshot;
   const sv = s?.view;
   useSeenSync("md", { code: s?.code, seated: s?.mySeat != null, inGame: !!sv && sv.phase !== "FINISHED" }, [...(sv?.options.map((o) => o.word) ?? []), sv?.word, ...(sv?.log.map((l) => l.word) ?? [])], (ids) => room.act({ type: "SEEN", ids }));

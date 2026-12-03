@@ -104,7 +104,7 @@ function PoolEditor({
       <h3>本局角色（{pool.length} 张，开局随机发给每人一张）</h3>
       {editable && (
         <p className="dm-pool-note">
-          房主可以更换每张角色；杀手、有罪同伙、无罪的人数按人数配置固定。改动立即生效，所有人需要重新准备。
+          房主可以更换每张角色；杀手、有罪同伙、无罪的人数按人数配置固定。改动立即生效，已准备的人保持准备。
         </p>
       )}
       {groups.map((g, gi) =>
@@ -164,9 +164,9 @@ function PoolEditor({
     </section>
   );
 }
-export function DyingMessage() {
+export function DyingMessage(credentials: { code?: string; token?: string } = {}) {
   const [code, setCode] = useState(
-    () => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+    () => credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
   );
   const [snap, setSnap] = useState<DMSnapshot | null>(null),
     [connected, setConnected] = useState(false),
@@ -184,7 +184,7 @@ export function DyingMessage() {
   const socket = useMemo(() => io({ autoConnect: false }), []),
     codeRef = useRef(code);
   codeRef.current = code;
-  const token = () => localStorage.getItem("dm-token-" + codeRef.current) ?? "";
+  const token = () => credentials.token ?? localStorage.getItem("dm-token-" + codeRef.current) ?? "";
   useEffect(() => {
     document.title = "请留遗言 · 桌游合集";
     const update = (s: DMSnapshot) => {

@@ -20,7 +20,7 @@ const storage = {
     } catch {}
   },
 };
-export function useWWRoom() {
+export function useWWRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<WWSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -29,9 +29,9 @@ export function useWWRoom() {
     latest = useRef<WWSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("ww:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("ww:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: WWSnapshot) => {
     if (latest.current?.code === s.code && latest.current.version > s.version)

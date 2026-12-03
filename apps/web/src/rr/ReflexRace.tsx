@@ -25,7 +25,7 @@ const goRoom = (code: string) => {
   dispatchEvent(new PopStateEvent("popstate"));
 };
 
-export function ReflexRace() {
+export function ReflexRace(credentials: { code?: string; token?: string } = {}) {
   const [room, setRoom] = useState(roomFromUrl);
   useEffect(() => {
     document.title = "眼疾手快 · 桌游合集";
@@ -33,7 +33,7 @@ export function ReflexRace() {
     addEventListener("popstate", on);
     return () => removeEventListener("popstate", on);
   }, []);
-  return <div className="rr-app">{room ? <Room code={room} /> : <Home />}</div>;
+  return <div className="rr-app">{(credentials.code ?? room) ? <Room code={(credentials.code ?? room)!} token={credentials.token} /> : <Home />}</div>;
 }
 
 function Title() {
@@ -241,8 +241,8 @@ function Score({ score, id }: { score: number; id: string }) {
   );
 }
 
-function Room({ code }: { code: string }) {
-  const net = useRRRoom(code);
+function Room({ code, token }: { code: string; token?: string }) {
+  const net = useRRRoom(code, { token });
   const snap = net.snap;
   if (!snap)
     return (

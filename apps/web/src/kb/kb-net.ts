@@ -39,7 +39,7 @@ const call = <T>(ev: string, payload: unknown) =>
 
 export const createKBRoom = () => call<{ code: string }>(KB_EVENTS.create, {});
 
-export function useKBRoom(code: string) {
+export function useKBRoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<KBRoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(true);
@@ -55,7 +55,7 @@ export function useKBRoom(code: string) {
       setSnap(v);
     };
     const join = async () => {
-      const res = await call<{ snapshot: KBRoomSnapshot }>(KB_EVENTS.join, { code, token: store.get(tokenKey(code)) });
+      const res = await call<{ snapshot: KBRoomSnapshot }>(KB_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
       if (!res.ok) return setError(res.error);
       setError("");
       accept(res.snapshot);
@@ -90,13 +90,13 @@ export function useKBRoom(code: string) {
     return null;
   }
   async function lobby(action: KBLobbyAction) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(KB_EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
   }
   async function play(cardIds: string[], version: number) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(KB_EVENTS.command, { code, token, command: { type: "PLAY", cardIds, version } });
     return res.ok ? null : res.error;

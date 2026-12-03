@@ -1001,8 +1001,8 @@ function JokerPick({ v, names, room }: { v: TCView; names: string[]; room: Retur
   );
 }
 
-export function Tucano() {
-  const room = useTCRoom();
+export function Tucano(credentials: { code?: string; token?: string } = {}) {
+  const room = useTCRoom(credentials);
   const v = room.snapshot?.view;
   return <div className="tc-root">{v ? <Table room={room} v={v} /> : <Lobby room={room} />}</div>;
 }

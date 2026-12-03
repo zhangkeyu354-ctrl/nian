@@ -1412,8 +1412,8 @@ function Finish({ v, me, names, host, onAgain }: { v: SPView; me: number; names:
   );
 }
 
-export function Spots() {
-  const room = useSPRoom();
+export function Spots(credentials: { code?: string; token?: string } = {}) {
+  const room = useSPRoom(credentials);
   const s = room.snapshot;
   useEffect(() => {
     document.title = "狗运当骰 · 再来一局";

@@ -411,8 +411,8 @@ function Rules({ onClose }: { onClose: () => void }) {
     </div>
   );
 }
-export function SodaSmugglers() {
-  const net = useSSRoom(),
+export function SodaSmugglers(credentials: { code?: string; token?: string } = {}) {
+  const net = useSSRoom(credentials),
     s = net.snapshot,
     v = s?.view;
   const [name, setName] = useState(""),

@@ -1,3 +1,4 @@
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes,randomInt,randomUUID } from 'node:crypto';
 import { mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,7 +52,7 @@ export class BARoom {
     assert(this.file.players.length<4,'room full');
     const used=new Set(this.file.players.map(p=>p.name));let number=1;while(used.has('人机'+number))number++;
     this.file.players.push({id:randomUUID(),token:randomBytes(24).toString('base64url'),name:'人机'+number,ready:true,bot:true});
-    this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.version++;
   })}
   kick(token:string,targetId:string){return this.mutate(()=>{
     const host=this.player(token);assert(host.id===this.file.hostId,'host only');
@@ -59,7 +60,7 @@ export class BARoom {
     assert(targetId!==host.id,'host cannot kick self');
     const target=this.file.players.find(p=>p.id===targetId);assert(target,'player not found');
     this.file.players=this.file.players.filter(p=>p.id!==targetId);
-    this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.version++;
     return target.id;
   })}
   configure(token:string,patch:Partial<Options>){return this.mutate(()=>{
@@ -67,7 +68,7 @@ export class BARoom {
     assert(this.file.phase==='LOBBY'&&this.file.roundId===0,'rules locked for series');
     const o={...this.file.options,...patch};
     assert(['CONTAINS_D3','OWNER_ANY'].includes(o.firstLead)&&['FINAL','BASE'].includes(o.soloScoreBasis)&&typeof o.advanceExchange==='boolean'&&[0,15,30,45,60].includes(o.turnSeconds)&&[30,45,60].includes(o.returnSeconds),'unsupported rules');
-    this.file.options=o;this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.options=o;this.file.version++;
   })}
   ready(token:string,ready:boolean,actionId:string){return this.mutate(()=>{
     const p=this.player(token);assert(!p.bot,'bot actions are server only');
@@ -235,7 +236,7 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
   const channel=(code:string)=>'ba:'+code;
   const broadcast=(r:BARoom)=>{for(const id of io.sockets.adapter.rooms.get(channel(r.file.code))??[]){const s=io.sockets.sockets.get(id);if(s)s.emit(BA_EVENTS.update,r.snapshot(s.data.baToken??null));}};
   const timer=setInterval(()=>{for(const r of rooms.values()){try{if(r.tick())broadcast(r)}catch(e){console.warn('black A room timer failed',r.file.code,e instanceof Error?e.message:'error')}}},250);timer.unref();
-  io.engine.on('close',()=>clearInterval(timer));
+  onEngineClose(io,()=>clearInterval(timer));
   io.on('connection',(socket:Socket)=>{
     const leave=()=>{const r=socket.data.baRoom as BARoom|undefined;if(r){const token=socket.data.baToken as string|undefined;const p=r.file.players.find(p=>p.token===token);if(p){r.connections.set(p.id,Math.max(0,(r.connections.get(p.id)??1)-1));r.protectDisconnectedTurn(p.id)}socket.leave(channel(r.file.code));broadcast(r)}socket.data.baRoom=undefined;socket.data.baToken=undefined};
     const attach=(r:BARoom,token?:string)=>{leave();socket.data.baRoom=r;socket.data.baToken=token;const p=r.file.players.find(p=>p.token===token);if(p)r.connections.set(p.id,(r.connections.get(p.id)??0)+1);socket.join(channel(r.file.code))};

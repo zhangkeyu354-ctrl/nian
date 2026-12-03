@@ -71,8 +71,8 @@ function SceneTile({ id, marker, canMark, onMark, onExpand }: { id: string; mark
   </section>;
 }
 
-export default function CrimeScene() {
-  const [code, setCode] = useState(new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
+export default function CrimeScene(credentials: { code?: string; token?: string } = {}) {
+  const [code, setCode] = useState(credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const [name, setName] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
@@ -115,7 +115,7 @@ export default function CrimeScene() {
     socket.on(CS_EVENTS.update, (next: Snapshot) => { if (next.code === codeRef.current) setSnapshot(next); });
     socket.on("connect", () => {
       const roomCode = codeRef.current;
-      const token = roomCode ? localStorage.getItem(storageKey(roomCode)) : null;
+      const token = credentials.token ?? (roomCode ? localStorage.getItem(storageKey(roomCode)) : null);
       if (roomCode && token) void run(async () => { const result = await send(CS_EVENTS.join, { code: roomCode, token }); if (result.snapshot) setSnapshot(result.snapshot); });
     });
     socket.on("connect_error", () => setError("无法连接游戏服务器"));
@@ -137,7 +137,7 @@ export default function CrimeScene() {
   };
   const create = () => run(async () => { if (!name.trim()) throw new Error("请先填写昵称"); const result = await send(CS_EVENTS.create, {}); if (!result.code) throw new Error("建房失败"); await claim(result.code); });
   const join = () => run(async () => { if (!code.trim()) throw new Error("请输入房间号"); await claim(code.toUpperCase()); });
-  const token = code ? localStorage.getItem(storageKey(code)) : null;
+  const token = credentials.token ?? (code ? localStorage.getItem(storageKey(code)) : null);
   const lobby = (action: object) => run(async () => { await send(CS_EVENTS.lobby, { code, token, action }); });
   const command = (action: object) => { prepareTabletopAudio(soundOn); return run(async () => { await send(CS_EVENTS.command, { code, token, command: action }); tabletopFeedback((action as { type?: string }).type ?? "", soundOn); }); };
   const chat = () => run(async () => { await send(CS_EVENTS.chat, { code, token, text: chatText }); setChatText(""); });

@@ -52,7 +52,7 @@ const call = <T>(ev: string, payload: unknown) =>
 export const createMARoom = () => call<{ code: string }>(MA_EVENTS.create, {});
 
 /** 加入房间并持续接收更新；断线重连后自动带凭证回到原座位 */
-export function useMARoom(code: string) {
+export function useMARoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<MARoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
@@ -62,7 +62,7 @@ export function useMARoom(code: string) {
     const join = async () => {
       const res = await call<{ snapshot: MARoomSnapshot }>(MA_EVENTS.join, {
         code,
-        token: loadToken(code),
+        token: credentials?.token ?? loadToken(code),
       });
       if (res.ok) {
         latest.current = res.snapshot;
@@ -106,13 +106,13 @@ export function useMARoom(code: string) {
     return null;
   }
   async function lobby(action: MALobbyAction) {
-    const token = loadToken(code);
+    const token = credentials?.token ?? loadToken(code);
     if (!token) return "请先加入房间";
     const res = await call(MA_EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
   }
   async function send(command: MAClientCommand) {
-    const token = loadToken(code);
+    const token = credentials?.token ?? loadToken(code);
     if (!token || !latest.current) return "请先加入房间";
     const res = await call(MA_EVENTS.command, {
       code,

@@ -40,7 +40,7 @@ const call = <T>(ev: string, payload: unknown) =>
 
 export const createTARoom = () => call<{ code: string }>(TA_EVENTS.create, {});
 
-export function useTARoom(code: string) {
+export function useTARoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<TARoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(true);
@@ -61,7 +61,7 @@ export function useTARoom(code: string) {
   useEffect(() => {
     const s = socket();
     const join = async () => {
-      const res = await call<{ snapshot: TARoomSnapshot }>(TA_EVENTS.join, { code, token: store.get(tokenKey(code)) });
+      const res = await call<{ snapshot: TARoomSnapshot }>(TA_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
       if (!res.ok) return setError(res.error);
       setError("");
       accept(res.snapshot);
@@ -93,13 +93,13 @@ export function useTARoom(code: string) {
     return null;
   }
   async function lobby(action: TALobbyAction) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(TA_EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
   }
   async function command(command: Record<string, unknown>) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(TA_EVENTS.command, { code, token, command });
     return res.ok ? null : res.error;

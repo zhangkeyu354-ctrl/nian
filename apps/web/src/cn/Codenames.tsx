@@ -21,7 +21,7 @@ const goRoom = (code: string) => {
   dispatchEvent(new PopStateEvent("popstate"));
 };
 
-export function Codenames() {
+export function Codenames(credentials: { code?: string; token?: string } = {}) {
   const [room, setRoom] = useState(roomFromUrl);
   useEffect(() => {
     document.title = "行动代号 · 桌游合集";
@@ -29,7 +29,7 @@ export function Codenames() {
     addEventListener("popstate", on);
     return () => removeEventListener("popstate", on);
   }, []);
-  return <div className="cn-app">{room ? <Room code={room} /> : <Home />}</div>;
+  return <div className="cn-app">{(credentials.code ?? room) ? <Room code={(credentials.code ?? room)!} token={credentials.token} /> : <Home />}</div>;
 }
 
 function Masthead({ small }: { small?: boolean }) {
@@ -126,8 +126,8 @@ function useShareUrl(code: string) {
 
 type Net = ReturnType<typeof useCNRoom>;
 
-function Room({ code }: { code: string }) {
-  const net = useCNRoom(code);
+function Room({ code, token }: { code: string; token?: string }) {
+  const net = useCNRoom(code, { token });
   const snap = net.snap;
   if (!snap)
     return (

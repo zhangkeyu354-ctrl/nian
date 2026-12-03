@@ -43,6 +43,7 @@ const q = new URLSearchParams(location.search);
 const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:m.Xiabaiwang})));
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { GameHall } from "./GameHall.tsx";
+import { PartyShell } from "./PartyShell.tsx";
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
 const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));
@@ -57,6 +58,38 @@ const MagicalAthlete = lazy(() =>
     default: m.MagicalAthlete,
   })),
 );
+function renderPartyGame(game: string, credentials: { code: string; token: string }): React.ReactNode {
+  switch (game) {
+    case "dbd": return <Online {...credentials} />;
+    case "ma": return <MagicalAthlete {...credentials} />;
+    case "cn": return <Codenames {...credentials} />;
+    case "dm": return <DyingMessage {...credentials} />;
+    case "rr": return <ReflexRace {...credentials} />;
+    case "rk": return <Rummikub {...credentials} />;
+    case "ss": return <SodaSmugglers {...credentials} />;
+    case "xb": return <Xiabaiwang {...credentials} />;
+    case "tp": case "fa": return <DrawingParty mode={game} {...credentials} />;
+    case "nd": return <NaodongScale {...credentials} />;
+    case "kb": return <Kariba {...credentials} />;
+    case "bf": return <BossFighters {...credentials} />;
+    case "ta": return <Menace {...credentials} />;
+    case "du": return <Dnup {...credentials} />;
+    case "sk": return <SkullKing {...credentials} />;
+    case "cs": return <CrimeScene {...credentials} />;
+    case "ba": return <BlackA {...credentials} />;
+    case "jx": return <JinxO {...credentials} />;
+    case "md": return <MiaoDian {...credentials} />;
+    case "ww": return <WitsWagers {...credentials} />;
+    case "tc": return <Tucano {...credentials} />;
+    case "ps": return <Presages {...credentials} />;
+    case "nn": return <NightNinja {...credentials} />;
+    case "dd": return <DoodleDash {...credentials} />;
+    case "dc": return <Decrypto {...credentials} />;
+    case "tw": return <Twins {...credentials} />;
+    case "sp": return <Spots {...credentials} />;
+    default: return <p>该游戏尚未接入</p>;
+  }
+}
 /**
  * 路由：
  *   /                  桌游合集首页（选游戏）
@@ -72,7 +105,9 @@ createRoot(document.getElementById("root")!).render(
   <UpdateBanner />
   <SettingsProvider>
     <Suspense fallback={null}>
-    {q.get("view") === "mobile-preview" ? (
+    {q.has("party") ? (
+      <PartyShell renderGame={renderPartyGame} />
+    ) : q.get("view") === "mobile-preview" ? (
       <Suspense fallback={null}>
         <MobilePreview />
       </Suspense>

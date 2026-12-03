@@ -10,10 +10,10 @@ import vfxMeta from "../vfx-meta.json" with { type: "json" };
 import { music, sfx, setMute, muted, playEnding, stopEnding } from "./sound.ts";
 const img = (n: string) => `/assets/menace/${n}.webp`;
 const PHASE: Record<string, string> = { setup: "选择角色", action: "行动阶段", resolve: "匿名结算", review: "结算回顾", accuse: "讨论与指控", vote: "放逐投票", over: "对局结束" };
-export function Menace() {
-  const q = new URLSearchParams(location.search); const code = q.get("room")?.toUpperCase();
+export function Menace(credentials: { code?: string; token?: string } = {}) {
+  const q = new URLSearchParams(location.search); const code = credentials.code ?? q.get("room")?.toUpperCase();
   if (!code) return <Entry />;
-  return <Room code={code} />;
+  return <Room code={code} token={credentials.token} />;
 }
 const TABS: [string, string[]][] = [["玩法", ["游戏目标", "胜利条件", "开局", "每轮流程", "重要限制", "操作提示"]], ["名词", ["卡牌和名词"]], ["受伤投票", ["受伤是什么", "死亡", "投票与放逐", "伤害牌一览"]], ["卡牌", ["行动牌一览"]], ["身份", ["身份牌一览"]], ["角色", ["角色能力一览"]]];
 function factions(n: number) {
@@ -29,8 +29,8 @@ function Entry() {
     <button className="ta-primary" onClick={async () => { const r = await createTARoom(); r.ok ? go((r as any).code) : setErr(r.error); }}>创建房间</button>
     <div className="ta-row"><input value={code} maxLength={4} placeholder="房间号" onChange={(e) => setCode(e.target.value.toUpperCase())} /><button onClick={() => code && go(code)}>加入</button></div><p className="ta-err">{err}</p></div>;
 }
-function Room({ code }: { code: string }) {
-  const r = useTARoom(code); const [name, setName] = useState(savedName()); const [msg, setMsg] = useState("");
+function Room({ code, token }: { code: string; token?: string }) {
+  const r = useTARoom(code, { token }); const [name, setName] = useState(savedName()); const [msg, setMsg] = useState("");
   const s = r.snap;
   if (r.error) return <div className="ta-world ta-entry"><p className="ta-err">{r.error}</p></div>;
   if (!s) return <div className="ta-world ta-entry"><p>正在连接…</p></div>;

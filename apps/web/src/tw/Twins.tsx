@@ -16,8 +16,8 @@ const storage = {
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
 };
 
-export function Twins() {
-  const room = useTWRoom();
+export function Twins(credentials: { code?: string; token?: string } = {}) {
+  const room = useTWRoom(credentials);
   const s = room.snapshot;
   useSeenSync("tw", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, s?.view?.slots ?? [], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => storage.get("tw:name"));
@@ -127,6 +127,7 @@ function Lobby({ room, s }: { room: Room; s: TWSnapshot }) {
         {host && <HostKickList players={s.players.filter((p) => !p.bot)} me={me.id} onKick={(id) => room.act({ type: "KICK", target: s.players.findIndex((p) => p.id === id) })} />}
       </section>
       <div className="tw-dock tw-dock-lobby">
+        {room.settingNotice && <p className="tw-setting-notice" role="status">{room.settingNotice}</p>}
         <button className={me.ready ? "tw-secondary" : "tw-primary"} disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "准备"}</button>
         {host && <button className="tw-primary" disabled={!allReady || room.pending} onClick={() => room.act({ type: "START" })}>{allReady ? "开始" : full ? "等大家准备" : "人还没齐"}</button>}
         <button className="tw-ghost" onClick={() => room.act({ type: "LEAVE" }).then(() => (location.href = "/"))}>离开</button>

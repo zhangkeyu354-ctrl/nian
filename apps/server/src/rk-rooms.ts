@@ -1,3 +1,4 @@
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -218,7 +219,6 @@ export class RKRoom {
             this.file.variant = variant;
             this.file.minutes = minutes;
             this.file.games = games;
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "ADD_BOT": {
@@ -439,7 +439,7 @@ export function attachRummikub(
   }, opts.tickMs ?? 500);
   timer.unref();
   const close = () => clearInterval(timer);
-  io.engine.on("close", close);
+  onEngineClose(io, close);
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const r = socket.data.rkRoom as RKRoom | undefined;

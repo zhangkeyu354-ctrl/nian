@@ -1,3 +1,4 @@
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
@@ -123,7 +124,6 @@ export class WWRoom {
             const n = c.count;
             ensure(Number.isInteger(n) && n >= MIN_PLAYERS && n <= MAX_PLAYERS && n >= this.file.players.length, `人数必须为 ${MIN_PLAYERS}–${MAX_PLAYERS} 且不少于已入座人数`);
             this.file.settings = { count: n };
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "ADD_BOT": {
@@ -157,7 +157,6 @@ export class WWRoom {
             const gone = this.file.players.splice(t, 1)[0];
             forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "LEAVE": {
@@ -165,7 +164,6 @@ export class WWRoom {
             forgetSeen(this.file, me.id);
             if (this.file.hostId === me.id) this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           default:
@@ -321,7 +319,7 @@ export function attachWitsWagers(
   const timer = setInterval(tick, opts.tickMs ?? 1000);
   timer.unref();
   const close = () => clearInterval(timer);
-  io.engine.on("close", close);
+  onEngineClose(io, close);
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const old = socket.data.wwRoom as WWRoom | undefined,

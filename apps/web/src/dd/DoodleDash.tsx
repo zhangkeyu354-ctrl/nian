@@ -250,6 +250,7 @@ function Lobby({ room }: { room: Room }) {
         <p className="dd-note">
           共 {roundsFor(s.count)} 轮，每人当 {roundsFor(s.count) / s.count} 次猜词者
         </p>
+        {room.settingNotice && <p className="dd-setting-notice" role="status">{room.settingNotice}</p>}
         <button className={`dd-btn ${me.ready ? "ghost" : "main"}`} disabled={room.pending} onClick={() => room.act({ type: "READY" })} data-testid="dd-ready">
           {me.ready ? "取消准备" : "准备"}
         </button>
@@ -1084,8 +1085,8 @@ function Game({ room, v }: { room: Room; v: DDView }) {
   );
 }
 
-export function DoodleDash() {
-  const room = useDDRoom();
+export function DoodleDash(credentials: { code?: string; token?: string } = {}) {
+  const room = useDDRoom(credentials);
   const v = room.snapshot?.view;
   useSeenSync("dd", { code: room.snapshot?.code, seated: room.snapshot?.mySeat != null, inGame: !!v && v.phase !== "FINISHED" }, [v?.cardKey], (ids) => room.act({ type: "SEEN", ids }));
   useEffect(() => {

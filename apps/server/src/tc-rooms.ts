@@ -95,7 +95,6 @@ export class TCRoom {
             const count = c.count ?? this.file.count;
             ensure(Number.isInteger(count) && count >= 2 && count <= 4 && count >= this.file.players.length, "人数须为2至4且不少于已入座人数");
             this.file.count = count;
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "ADD_BOT": {
@@ -122,12 +121,10 @@ export class TCRoom {
             ensure(Number.isInteger(c.seat) && c.seat > 0 && this.file.players[c.seat], "不能移出这个座位");
             const gone = this.file.players.splice(c.seat, 1)[0];
             delete this.file.seq[gone.id];
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           }
           case "LEAVE":
             this.file.players.splice(seat, 1);
-            this.file.players.forEach((p) => (p.ready = !!p.bot));
             break;
           default:
             throw Error("请先开始对局");

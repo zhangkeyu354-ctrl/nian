@@ -43,7 +43,7 @@ const goRoom = (code: string) => {
   dispatchEvent(new PopStateEvent("popstate"));
 };
 
-export function MagicalAthlete() {
+export function MagicalAthlete(credentials: { code?: string; token?: string } = {}) {
   const [room, setRoom] = useState(roomFromUrl);
   useEffect(() => {
     document.title = "魔法运动员 · 桌游合集";
@@ -52,7 +52,7 @@ export function MagicalAthlete() {
     addEventListener("popstate", on);
     return () => removeEventListener("popstate", on);
   }, []);
-  return <div className="ma-app">{room ? <Room code={room} /> : <Home />}</div>;
+  return <div className="ma-app">{(credentials.code ?? room) ? <Room code={(credentials.code ?? room)!} token={credentials.token} /> : <Home />}</div>;
 }
 
 function Masthead({ small }: { small?: boolean }) {
@@ -142,8 +142,8 @@ function useShareUrl(code: string) {
   return url;
 }
 
-function Room({ code }: { code: string }) {
-  const net = useMARoom(code);
+function Room({ code, token }: { code: string; token?: string }) {
+  const net = useMARoom(code, { token });
   const snap = net.snap;
   const [watching, setWatching] = useState(false);
   if (!snap)

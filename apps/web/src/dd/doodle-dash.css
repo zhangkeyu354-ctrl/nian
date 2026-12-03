@@ -1741,3 +1741,5 @@
   font-size: 13px;
   opacity: 0.8;
 }
+.dd-setting-notice{margin:8px 0;padding:9px 12px;border-radius:10px;background:#e3f3e8!important;color:#21543d!important;opacity:1!important;font-size:.88rem;line-height:1.4;animation:dd-setting-enter .22s ease-out}
+@keyframes dd-setting-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}

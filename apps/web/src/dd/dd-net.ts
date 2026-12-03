@@ -20,25 +20,32 @@ const storage = {
     } catch {}
   },
 };
-export function useDDRoom() {
+export function useDDRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<DDSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
     [error, setError] = useState(""),
+    [settingNotice, setSettingNotice] = useState(""),
     [emotes, setEmotes] = useState<{ seat: number; emoji: string; at: number }[]>([]);
   const socket = useRef<Socket | null>(null),
     latest = useRef<DDSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("dd:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("dd:" + code.current) ?? "");
   const offset = useRef(0);
+  const noticeTimer = useRef<number | null>(null);
   const inflight = useRef(0);
   const apply = (s: DDSnapshot) => {
     // 连点掷骰时还有请求在路上，别让较旧的序号覆盖本地已用掉的序号
     const prev = latest.current;
     if (inflight.current > 0 && prev?.code === s.code && (prev.nextSeq ?? 0) > (s.nextSeq ?? 0)) s = { ...s, nextSeq: prev.nextSeq };
+    if (prev?.code === s.code && (prev.count !== s.count || prev.family !== s.family) && s.mySeat && s.mySeat !== s.hostId && s.players.some(p => p.id === s.mySeat && p.ready)) {
+      setSettingNotice("房主改了设置，你仍保持已准备");
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      noticeTimer.current = window.setTimeout(() => setSettingNotice(""), 5000);
+    }
     latest.current = s;
     offset.current = s.serverNow - Date.now();
     setSnapshot(s);
@@ -79,6 +86,7 @@ export function useDDRoom() {
     window.render_game_to_text = () => JSON.stringify(latest.current);
     return () => {
       s.disconnect();
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
       socket.current = null;
     };
   }, []);
@@ -105,6 +113,7 @@ export function useDDRoom() {
     return false;
   };
   return {
+    settingNotice,
     snapshot,
     online,
     pending,

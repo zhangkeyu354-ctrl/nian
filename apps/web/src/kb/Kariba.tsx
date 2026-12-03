@@ -24,9 +24,9 @@ export const Art = ({ v, cls = "" }: { v: number; cls?: string }) => (
 );
 const TEAM = ["A", "B", "C", "D"];
 
-export function Kariba() {
+export function Kariba(credentials: { code?: string; token?: string } = {}) {
   const q = new URLSearchParams(location.search);
-  const room = q.get("room")?.toUpperCase() ?? "";
+  const room = credentials.code ?? q.get("room")?.toUpperCase() ?? "";
   const [err, setErr] = useState("");
   useEffect(() => {
     if (room) return;
@@ -36,11 +36,11 @@ export function Kariba() {
     });
   }, [room]);
   if (!room) return <div className="kb-world kb-center">{err || "正在创建房间…"}</div>;
-  return <KBRoomView code={room} />;
+  return <KBRoomView code={room} token={credentials.token} />;
 }
 
-function KBRoomView({ code }: { code: string }) {
-  const net = useKBRoom(code);
+function KBRoomView({ code, token }: { code: string; token?: string }) {
+  const net = useKBRoom(code, { token });
   const { snap } = net;
   if (net.error && !snap) return <div className="kb-world kb-center">{net.error}<a href="/">回大厅</a></div>;
   if (!snap) return <div className="kb-world kb-center">正在进入房间…</div>;

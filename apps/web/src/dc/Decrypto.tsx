@@ -15,8 +15,8 @@ const storage = {
 const other = (t: Team) => (1 - t) as Team;
 const TC = ["white", "black"] as const;
 
-export function Decrypto() {
-  const room = useDCRoom();
+export function Decrypto(credentials: { code?: string; token?: string } = {}) {
+  const room = useDCRoom(credentials);
   const s = room.snapshot;
   const words = s?.view ? s.view.myWords : [];
   useSeenSync("dc", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, words, (ids) => room.act({ type: "SEEN", ids }));

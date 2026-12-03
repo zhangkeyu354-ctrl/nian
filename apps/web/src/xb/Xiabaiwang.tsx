@@ -55,10 +55,10 @@ const pref = (name: string, d = true) =>
     : safeGet("local", "xb-" + name) === "on"
       ? true
       : d;
-export function Xiabaiwang() {
+export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) {
   const code =
-    new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "";
-  const net = useXB(code),
+    credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "";
+  const net = useXB(code, credentials.token),
     snap = net.snapshot,
     view = snap?.view,
     me = snap?.me;

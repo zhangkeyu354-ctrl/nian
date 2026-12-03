@@ -137,8 +137,8 @@ function Review({ v }: { v: View }) {
   );
 }
 let lastTickAt = -Infinity;
-export function NaodongScale() {
-  const net = useNDRoom(),
+export function NaodongScale(credentials: { code?: string; token?: string } = {}) {
+  const net = useNDRoom(credentials),
     s = net.snapshot,
     v = s?.view,
     me = s?.mySeat ?? null;

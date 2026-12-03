@@ -20,7 +20,7 @@ const storage = {
     } catch {}
   },
 };
-export function useTCRoom() {
+export function useTCRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<TCSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -30,9 +30,9 @@ export function useTCRoom() {
     latest = useRef<TCSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("tc:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("tc:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: TCSnapshot) => {
     latest.current = s;

@@ -20,7 +20,7 @@ const storage = {
     } catch {}
   },
 };
-export function useJXRoom() {
+export function useJXRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<JXSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -29,9 +29,9 @@ export function useJXRoom() {
     latest = useRef<JXSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("jx:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("jx:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: JXSnapshot) => {
     if (latest.current?.code === s.code && latest.current.version > s.version)
