@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 
-export function MicTest() {
+export function MicTest({ live }: { live?: () => MediaStream | null | undefined }) {
   const [state, setState] = useState("idle");
   const [level, setLevel] = useState(0);
   const [clip, setClip] = useState("");
@@ -28,7 +28,9 @@ export function MicTest() {
     try {
       context = new AudioContext();
       void context.resume().catch(() => {});
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // 通话中直接复制正在用的麦克风，不再申请第二次（部分 iPhone 会因此打断通话）
+      const current = live?.()?.getAudioTracks().find(t => t.readyState === "live");
+      stream = current ? new MediaStream([Object.assign(current.clone(), { enabled: true })]) : await navigator.mediaDevices.getUserMedia({ audio: true });
       if (attempt.signal.aborted) return;
       const recorder = new MediaRecorder(stream);
       const analyser = context.createAnalyser();
