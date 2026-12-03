@@ -259,3 +259,5 @@
 .party-shell:has(.party-bar.compact){height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 .party-shell:has(.party-bar.compact) .party-bar{position:relative;flex:none}
 .party-game{flex:1;min-height:0!important;height:auto;overflow:auto;-webkit-overflow-scrolling:touch;transform:translateZ(0);overscroll-behavior:contain}
+.party-manual-copy p{margin:0 0 12px;color:#c9b59c;font-size:13px;line-height:1.6}
+.party-manual-copy input{width:100%;box-sizing:border-box;height:48px;padding:0 13px;border-radius:12px;border:1px solid #e5b86f88;background:#1a1512;color:#f2c57a;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;box-shadow:inset 0 2px 4px #0008;-webkit-user-select:all;user-select:all}
