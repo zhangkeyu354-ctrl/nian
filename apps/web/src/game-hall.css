@@ -346,3 +346,6 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 
 .hall-cover-fallback{position:absolute;inset:0;display:grid;place-items:center;padding:8px;text-align:center;background:radial-gradient(120% 90% at 50% 30%,rgba(255,255,255,.12),transparent 70%)}
 .hall-cover-fallback b{font-size:20px;font-weight:800;letter-spacing:.12em;color:rgba(255,248,232,.92);text-shadow:0 2px 8px rgba(0,0,0,.4)}
+.hall2-party-entry>a.hall2-public-link{background:linear-gradient(180deg,#2c2520,#352c25)!important;color:#f0dcc0!important;border:1px solid #5d4c3e!important;box-shadow:inset 0 2px 4px #0007,inset 0 -1px 0 #ffffff12!important}
+.hall2-party-entry>a.hall2-public-link::before{display:none}
+.hall2-party-entry>a.hall2-public-link:active{transform:scale(.96)!important}

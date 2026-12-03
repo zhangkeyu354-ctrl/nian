@@ -255,3 +255,7 @@
 .party-card-host{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.party-card-host button:first-child{grid-column:1/-1}.party-card-host button{white-space:nowrap;min-width:0}
 .party-chat-sheet .party-emotes button{min-width:0;width:100%}
 .party-chat-sheet .party-emotes{width:100%}
+/* 游戏区从派对栏下方开始：游戏自己 position:fixed 的顶栏/底栏都以这块区域为准，不再被派对栏盖住 */
+.party-shell:has(.party-bar.compact){height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+.party-shell:has(.party-bar.compact) .party-bar{position:relative;flex:none}
+.party-game{flex:1;min-height:0!important;height:auto;overflow:auto;-webkit-overflow-scrolling:touch;transform:translateZ(0);overscroll-behavior:contain}

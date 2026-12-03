@@ -44,6 +44,7 @@ const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { GameHall } from "./GameHall.tsx";
 import { PartyShell } from "./PartyShell.tsx";
+import { PublicLobby } from "./PublicLobby.tsx";
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
 const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));
@@ -181,6 +182,8 @@ createRoot(document.getElementById("root")!).render(
       <App />
     ) : q.has("room") || q.has("online") ? (
       <Online />
+    ) : q.get("view") === "public" ? (
+      <PublicLobby />
     ) : q.get("view") === "status" ? (
       <SiteStatus />
     ) : q.get("view") === "feedback" ? (
