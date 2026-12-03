@@ -232,7 +232,7 @@ const http = createServer((req, res) => {
     return;
   }
   // 图片、音效等素材（含 /assets/ 下直接放的黎明杀机图片；构建产物 js/css 不在 public 里，不会被转发）：GitHub Pages 上的版本和本机完全一致时，转发过去（省 Render 流量）
-  if (!missing && ASSET_CDN.ok && (/^\/assets\/[^/]+\/./.test(url.pathname) || /^\/fonts\/[^/]+$/.test(url.pathname) || (/^\/assets\/[^/]+$/.test(url.pathname) && existsSync(join(PUBLIC_ASSETS, decodeURIComponent(url.pathname.slice(8))))))) {
+  if (!missing && ASSET_CDN.ok && !url.searchParams.has("direct") && (/^\/assets\/[^/]+\/./.test(url.pathname) || /^\/fonts\/[^/]+$/.test(url.pathname) || (/^\/assets\/[^/]+$/.test(url.pathname) && existsSync(join(PUBLIC_ASSETS, decodeURIComponent(url.pathname.slice(8))))))) {
     res.statusCode = 302;
     res.setHeader("location", ASSET_CDN.base + url.pathname + url.search);
     res.setHeader("cache-control", "public, max-age=3600");
