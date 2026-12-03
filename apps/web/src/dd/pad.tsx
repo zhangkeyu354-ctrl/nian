@@ -4,10 +4,11 @@
  * 画作只在本机实时渲染；草稿定时整份上传给服务器存档（服务器不会转发给别人）。
  */
 import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
-import { PAPER_W, PAPER_H, type Drawing, type Stroke } from "../../../../packages/doodle-dash/src/index.ts";
+import { PAPER_W, PAPER_H, INK_COLORS, type Drawing, type Stroke } from "../../../../packages/doodle-dash/src/index.ts";
 
 export const INK = "#1d1b1a";
 export const PAPER = "#fffdf6";
+const inkOf = (s: Stroke) => (s.e ? PAPER : INK_COLORS[s.c ?? 0] ?? INK);
 
 function trace(g: CanvasRenderingContext2D, p: number[]) {
   const n = p.length / 2;
@@ -26,7 +27,7 @@ function trace(g: CanvasRenderingContext2D, p: number[]) {
   g.lineTo(p[n * 2 - 2], p[n * 2 - 1]);
 }
 export function strokeOn(g: CanvasRenderingContext2D, s: Stroke) {
-  g.strokeStyle = s.e ? PAPER : INK;
+  g.strokeStyle = inkOf(s);
   g.lineWidth = s.w;
   g.lineCap = "round";
   g.lineJoin = "round";
@@ -87,7 +88,7 @@ export interface PadProps {
   /** 本机草稿键（刷新恢复） */
   draftKey: string;
   locked: boolean;
-  tool: { eraser: boolean; width: number };
+  tool: { eraser: boolean; width: number; color?: number };
   onChange?: (d: Drawing, info: { canUndo: boolean; canRedo: boolean }) => void;
   onStroke?: () => void;
 }
@@ -221,7 +222,7 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
       if (Math.abs(x - lx) + Math.abs(y - ly) < 3) continue;
       // 增量绘制：从上个中点画到新中点
       const n = pts.length / 2;
-      g.strokeStyle = a.s.e ? PAPER : INK;
+      g.strokeStyle = inkOf(a.s);
       g.lineWidth = a.s.w;
       g.lineCap = "round";
       g.lineJoin = "round";
@@ -241,7 +242,7 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
     if (pts.length >= 4) {
       // 补上最后半段
       const g = ctx();
-      g.strokeStyle = a.s.e ? PAPER : INK;
+      g.strokeStyle = inkOf(a.s);
       g.lineWidth = a.s.w;
       g.lineCap = "round";
       g.beginPath();
@@ -290,11 +291,11 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
         e.preventDefault();
         canvas.current!.setPointerCapture(e.pointerId);
         const [x, y] = point(e);
-        const s: Stroke = { w: props.current.tool.width, ...(props.current.tool.eraser ? { e: 1 as const } : {}), p: [x, y] };
+        const t = props.current.tool; const s: Stroke = { w: t.width, ...(t.eraser ? { e: 1 as const } : t.color ? { c: t.color } : {}), p: [x, y] };
         active.current = { id: e.pointerId, s };
         // 点一下也要留下一个点
         const g = ctx();
-        g.fillStyle = s.e ? PAPER : INK;
+        g.fillStyle = inkOf(s);
         g.beginPath();
         g.arc(x, y, s.w / 2, 0, Math.PI * 2);
         g.fill();

@@ -7,7 +7,7 @@ import { Pad, Sketch, downloadDrawing, clearDrafts, type PadHandle } from "./pad
 import { Logo, Cylinder, Die, StopMark, Chip, PenIcon, EraserIcon, UndoIcon, TrashIcon, EyeClosed, Art } from "./art.tsx";
 import { sfx, soundOn, setSound } from "./sfx.ts";
 import { DD_EMOTES } from "../../../../packages/shared/src/dd-protocol.ts";
-import { roundsFor, DRAW_LIMIT_MS, PEN_WIDTHS, ERASER_WIDTHS, type DDView, type Drawing, type RoundRecord } from "../../../../packages/doodle-dash/src/index.ts";
+import { roundsFor, DRAW_LIMIT_MS, PEN_WIDTHS, ERASER_WIDTHS, INK_COLORS, type DDView, type Drawing, type RoundRecord } from "../../../../packages/doodle-dash/src/index.ts";
 
 type Room = ReturnType<typeof useDDRoom>;
 const storage = {
@@ -464,7 +464,8 @@ function Status({ v }: { v: DDView }) {
 /** 画手的画板 */
 function DrawStage({ v, room }: { v: DDView; room: Room }) {
   const pad = useRef<PadHandle>(null);
-  const [tool, setTool] = useState({ eraser: false, width: PEN_WIDTHS[1] as number });
+  const [tool, setTool] = useState({ eraser: false, width: PEN_WIDTHS[1] as number, color: 0 });
+  const [colorsOpen, setColorsOpen] = useState(false);
   const [hist, setHist] = useState({ canUndo: false, canRedo: false });
   const [confirmClear, setConfirmClear] = useState(false);
   const finished = v.finished.includes(v.me);
@@ -514,13 +515,17 @@ function DrawStage({ v, room }: { v: DDView; room: Room }) {
         <RollPad v={v} room={room} />
       ) : (
         <>
+          {colorsOpen && !locked && <div className="dd-colors" role="group" aria-label="选择颜色">{INK_COLORS.map((c, i) => <button key={c} className={"dd-color" + (tool.color === i ? " on" : "")} style={{ background: c }} aria-label={"颜色 " + (i + 1)} aria-pressed={tool.color === i} onClick={() => { setTool(t => ({ ...t, eraser: false, color: i, width: t.eraser ? PEN_WIDTHS[1] : t.width })); setColorsOpen(false); }} />)}</div>}
           <div className={"dd-tools" + (locked ? " off" : "")} role="toolbar" aria-label="画笔工具">
+            <button className={"dd-tool dd-color-tool" + (colorsOpen ? " on" : "")} disabled={locked} onClick={() => setColorsOpen(o => !o)} aria-label="颜色" aria-expanded={colorsOpen}>
+              <i style={{ background: INK_COLORS[tool.color] }} />
+            </button>
             {PEN_WIDTHS.map((w) => (
-              <button key={w} className={"dd-tool" + (!tool.eraser && tool.width === w ? " on" : "")} disabled={locked} onClick={() => setTool({ eraser: false, width: w })} aria-label={"画笔 " + w}>
+              <button key={w} className={"dd-tool" + (!tool.eraser && tool.width === w ? " on" : "")} disabled={locked} onClick={() => setTool(t => ({ ...t, eraser: false, width: w }))} aria-label={"画笔 " + w}>
                 <PenIcon w={w} />
               </button>
             ))}
-            <button className={"dd-tool" + (tool.eraser ? " on" : "")} disabled={locked} onClick={() => setTool({ eraser: true, width: ERASER_WIDTHS[1] })} aria-label="橡皮">
+            <button className={"dd-tool" + (tool.eraser ? " on" : "")} disabled={locked} onClick={() => { setColorsOpen(false); setTool(t => ({ ...t, eraser: true, width: ERASER_WIDTHS[1] })); }} aria-label="橡皮">
               <EraserIcon />
             </button>
             <span className="dd-tool-gap" />

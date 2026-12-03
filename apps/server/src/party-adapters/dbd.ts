@@ -8,7 +8,7 @@ export function dbdParty(store: RoomStore, directory: string): PartyAdapter {
     start(members, opts) {
       const count = members.length;
       if (!opts.short && !(count >= 3 && count <= 5 && opts.addBots === 0) && !(count === 1 && opts.addBots === 4)) throw Error("黎明杀机需 3–5 名玩家，或 1 人加 4 名人机练习");
-      const room = store.create({ playerCount: opts.short ? 3 : count === 1 ? 5 : count as 3 | 4 | 5 }, false);
+      const room = store.create({ playerCount: count === 1 && opts.addBots === 4 ? 5 : Math.min(5, Math.max(3, count)) as 3 | 4 | 5 }, false);
       try {
         const seats = members.map(m => { const token = room.claim(undefined, m.name); return { token, playerId: room.idByToken(token)! }; });
         // The game's own lobby is the killer/side selection stage. Each player

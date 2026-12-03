@@ -159,7 +159,8 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       const addBots = req.addBots && adapter.bots ? adapter.game === "dbd" && playing.length === 1 ? 4 : Math.max(0, adapter.min - playing.length) : 0;
       if (!playing.length) throw Error("派对房里还没有在线的人");
       // 人不够也能开：先把大家带进游戏房间等人，人齐后在游戏里开始（后进派对的人会自动坐进来）
-      const short = playing.length + addBots < adapter.min;
+      // 不再自动开局：所有游戏都先进各自的准备界面，大家看完规则、房主在游戏里点开始才开局（人不够时也在这里等人）
+      const short = true;
       const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short });
       if (result.seats.length !== playing.length) throw Error("游戏适配器返回的座位数不符");
       io.to("party:" + room.code).emit("party:launch", { game: adapter.game, at: Date.now() });

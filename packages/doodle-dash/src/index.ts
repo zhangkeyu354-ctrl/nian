@@ -24,9 +24,12 @@ export const PEN_WIDTHS = [5, 10, 22] as const;
 export const ERASER_WIDTHS = [24, 48] as const;
 
 /** 一笔：w 线宽（逻辑画布 1000 宽），e 是否橡皮，p 扁平坐标 [x0,y0,x1,y1…]，范围 0..1000（正方形画板） */
+/** 画笔颜色：c 是下标，缺省 0 = 墨黑（老画作兼容） */
+export const INK_COLORS = ["#1d1b1a", "#e0453a", "#f2921d", "#f2c82e", "#3ba55c", "#2f7fd8", "#8a55c9", "#8b5a2b"] as const;
 export interface Stroke {
   w: number;
   e?: 1;
+  c?: number;
   p: number[];
 }
 export interface Drawing {
@@ -219,6 +222,7 @@ function checkDrawing(d: unknown): Drawing {
     if (!st || !Array.isArray(st.p) || st.p.length < 2 || st.p.length % 2) fail("画作无效");
     const widths: readonly number[] = st.e ? ERASER_WIDTHS : PEN_WIDTHS;
     if (!widths.includes(st.w)) fail("画笔无效");
+    if (st.c !== undefined && (!Number.isInteger(st.c) || st.c < 0 || st.c >= INK_COLORS.length)) fail("画笔颜色无效");
     pts += st.p.length / 2;
     for (let i = 0; i < st.p.length; i++) {
       const v = st.p[i];
@@ -226,7 +230,7 @@ function checkDrawing(d: unknown): Drawing {
     }
   }
   if (pts > MAX_POINTS) fail("这幅画太复杂了");
-  return { rev: x.rev, strokes: x.strokes.map((st) => ({ w: st.w, ...(st.e ? { e: 1 as const } : {}), p: [...st.p] })) };
+  return { rev: x.rev, strokes: x.strokes.map((st) => ({ w: st.w, ...(st.e ? { e: 1 as const } : {}), ...(!st.e && st.c ? { c: st.c } : {}), p: [...st.p] })) };
 }
 function accept(s: DDState, actor: number, d: Drawing | undefined) {
   if (!d) return;
