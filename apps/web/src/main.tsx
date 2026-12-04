@@ -21,6 +21,7 @@ const WitchTown = lazy(() => import("./wt/WitchTown.tsx").then(m => ({ default: 
 const WitchTownMock = lazy(() => import("./wt/Mock.tsx").then(m => ({ default: m.WitchTownMock })));
 const Rummikub = lazy(() => import('./rk/Rummikub.tsx').then(m => ({ default: m.Rummikub })));
 const NightNinja = lazy(() => import("./nn/NightNinja.tsx").then(m => ({default:m.NightNinja})));
+const CriminalDance = lazy(() => import("./hd/CriminalDance.tsx").then(m => ({default:m.CriminalDance})));
 const SkullKing = lazy(() => import("./sk/SkullKing.tsx").then(m => ({default:m.SkullKing})));
 const DoodleDash = lazy(() => import("./dd/DoodleDash.tsx").then(m => ({default:m.DoodleDash})));
 const Tucano = lazy(() => import("./tc/Tucano.tsx").then(m => ({default:m.Tucano})));
@@ -83,6 +84,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "tc": return <Tucano {...credentials} />;
     case "ps": return <Presages {...credentials} />;
     case "nn": return <NightNinja {...credentials} />;
+    case "hd": return <CriminalDance {...credentials} />;
     case "dd": return <DoodleDash {...credentials} />;
     case "dc": return <Decrypto {...credentials} />;
     case "tw": return <Twins {...credentials} />;
@@ -148,6 +150,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={null}><NaodongScale /></Suspense>
     ) : q.get("game") === "nn" ? (
       <Suspense fallback={null}><NightNinja /></Suspense>
+    ) : q.get("game") === "hd" ? (
+      <Suspense fallback={null}><CriminalDance /></Suspense>
     ) : q.get("game") === "sk" ? (
       <Suspense fallback={null}><SkullKing /></Suspense>
     ) : q.get("game") === "ps" ? (

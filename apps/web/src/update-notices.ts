@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-04-hd",date:"2026-12-04",game:"犯人在跳舞",title:"新游戏：犯人在跳舞",text:"3–8 人的推理小品，一局 10 分钟。每人 4 张牌，犯人牌在大家手里传来传去：打出侦探问“你是犯人吗”，放神犬去咬，或者靠不在场证明装无辜——犯人撑到把犯人牌作为最后一张打出就逃脱成功。按中文版规则多局计分，房主可选 5 分、10 分或只打一局，也能加入进阶牌【少年】。人不够可以加人机。"},
+  {id:"2026-12-04-hd-dev",dev:true,date:"2026-12-04",game:"犯人在跳舞",title:"犯人在跳舞（Claude）",text:"新增 packages/criminal-dance（引擎 + 人机 + 测试）、apps/server/src/hd-rooms.ts、packages/shared/src/hd-protocol.ts、party-adapters/hd.ts、apps/web/src/hd/，代号 hd。用户裁定按中文版（愛樂事 2016）：神犬由被咬者自选弃牌，不是犯人则神犬交给他；多局计分（侦探 2/神犬 3/犯人与共犯 2，其余 1 或 0）。设计者 Q&A 裁定：手牌 4 张时侦探不能用（只剩侦探/犯人时可无效打出）；不能指定空手玩家；共犯玩家用侦探/神犬抓到犯人则共犯优先、无人立功；谣言/情报交换收到的牌本次不再传。少年为进阶牌（替换 1 张目击者，开局双方私下确认）；警部未做。牌面暂为 CSS 线描，ART_READY 改 true 后读 /assets/criminal-dance/cards/<kind>.webp。GAME_LISTENER_LIMIT 32→40。美术由 Codex 完成"},
   {id:"2026-12-04-wt-party",date:"2026-12-04",game:"女巫镇",title:"女巫镇可以在派对房里玩了",text:"之前派对房里选不到女巫镇。现在开派对房就能直接选女巫镇，4–12 人，大家自动入座，房主人够了点开始。"},
   {id:"2026-12-04-wt-party-dev",dev:true,date:"2026-12-04",game:"女巫镇",title:"女巫镇接入派对房 + 派对覆盖守门测试（Claude）",text:"新增 party-adapters/wt.ts（容量统一 12，入座自动准备，非 short 模式直接 START；result 读 WTRoomStore.outcome 的 winners，赢家得 n 分）；WitchTown 组件接收 {code, token}，写入 wt-seat 本地凭证后走原重连逻辑。新增 apps/server/test/party-coverage.test.ts：大厅每款游戏必须有服务器接入层、renderPartyGame case、并注册进 attachParty，否则 npm test 失败。AGENTS.md 写入新游戏必须接派对房的规则。"},
   {id:"2026-12-04-party-capacity",date:"2026-12-04",game:"派对房",title:"大桌派对可以坐齐了",text:"行动代号、犯罪现场和忍者之夜等大桌游戏可以通过派对房凑齐玩家。超过本局人数上限的朋友会在派对里等下一局。"},

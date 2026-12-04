@@ -14,6 +14,8 @@ import { attachPresages } from "../src/ps-rooms.ts";
 import { attachTucano } from "../src/tc-rooms.ts";
 import { attachSpots } from "../src/sp-rooms.ts";
 import { attachNightNinja } from "../src/nn-rooms.ts";
+import { attachCriminalDance } from "../src/hd-rooms.ts";
+import { criminalDanceParty } from "../src/party-adapters/hd.ts";
 import { attachSkullKing } from "../src/sk-rooms.ts";
 import { dnupParty } from "../src/party-adapters/du.ts";
 import { presagesParty } from "../src/party-adapters/ps.ts";
@@ -162,6 +164,7 @@ const versions = [
   { game: "tc", min: 2, attach: attachTucano, adapt: tucanoParty },
   { game: "sp", min: 1, attach: attachSpots, adapt: spotsParty },
   { game: "nn", min: 4, attach: attachNightNinja, adapt: nightNinjaParty },
+  { game: "hd", min: 3, attach: attachCriminalDance, adapt: criminalDanceParty },
   { game: "sk", min: 2, attach: attachSkullKing, adapt: skullKingParty },
 ] as const;
 for (const test of versions) it(`${test.game}: party credentials join game seats`, async () => {
