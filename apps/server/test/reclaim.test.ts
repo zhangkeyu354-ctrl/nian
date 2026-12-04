@@ -67,10 +67,27 @@ it("restricts approval to an authenticated approver and only rotates once", () =
   expect(requesting.emit).toHaveBeenCalledWith("seat:reclaim-result", expect.objectContaining({ token: "new-token" }));
 });
 
-it("rejects online and robot seats, and moves a pending approval to the returning original device", () => {
+it("returns to waiting when the last approver disconnects", () => {
+  const { reclaim, host, requesting, approving, asSocket } = setup();
+  host.online = true;
+  reclaim.request("RJ", asSocket(requesting));
+  const first = approving.emit.mock.calls[0][1];
+  vi.advanceTimersByTime(15_000);
+  host.online = false;
+  reclaim.refresh();
+  vi.advanceTimersByTime(120_000);
+  expect(requesting.emit).not.toHaveBeenCalled();
+  host.online = true;
+  reclaim.refresh();
+  const next = approving.emit.mock.calls.at(-1)?.[1];
+  expect(next).toMatchObject({ deadline: Date.now() + 60_000 });
+  expect(next.id).not.toBe(first.id);
+  expect(reclaim.decide(first.id, asSocket(approving), true)).toBe(false);
+  expect(reclaim.decide(next.id, asSocket(approving), true)).toBe(true);
+});
+
+it("rejects robot seats and moves a pending approval to the returning original device", () => {
   const { reclaim, host, owner, requesting, approving, original, asSocket, rotate } = setup();
-  owner.online = true;
-  expect(() => reclaim.request("RJ", asSocket(requesting))).toThrow("在线");
   expect(() => reclaim.request("Bot", asSocket(requesting))).toThrow("机器人");
   owner.online = false;
   host.online = true;
@@ -78,7 +95,33 @@ it("rejects online and robot seats, and moves a pending approval to the returnin
   const id = approving.emit.mock.calls[0][1].id;
   owner.online = true;
   expect(reclaim.decide(id, asSocket(approving), true)).toBe(false);
-  expect(original.emit).toHaveBeenCalledWith("seat:reclaim-offer", expect.objectContaining({ id }));
-  expect(reclaim.decide(id, asSocket(original), false)).toBe(true);
+  const next = original.emit.mock.calls.find(([event]) => event === "seat:reclaim-offer")?.[1];
+  expect(next).toMatchObject({ originalDevice: true });
+  expect(reclaim.decide(next.id, asSocket(original), false)).toBe(true);
   expect(rotate).not.toHaveBeenCalled();
+});
+
+it("asks the original device first and transfers a timed-out offer to the host", () => {
+  const { reclaim, owner, host, original, approving, requesting, asSocket, rotate } = setup();
+  owner.online = true;
+  host.online = true;
+  reclaim.request("RJ", asSocket(requesting));
+  expect(approving.emit).not.toHaveBeenCalled();
+  const first = original.emit.mock.calls[0][1];
+  expect(first.originalDevice).toBe(true);
+  expect(reclaim.decide(first.id, asSocket(approving), true)).toBe(false);
+  vi.advanceTimersByTime(60_000);
+  const second = approving.emit.mock.calls[0][1];
+  expect(second).toMatchObject({ originalDevice: false, deadline: Date.now() + 60_000 });
+  expect(second.id).not.toBe(first.id);
+  expect(reclaim.decide(first.id, asSocket(original), true)).toBe(false);
+  expect(reclaim.decide(second.id, asSocket(approving), true)).toBe(true);
+  expect(rotate).toHaveBeenCalledOnce();
+});
+
+it("ends a waiting request with the closed-room reason", () => {
+  const { reclaim, requesting, asSocket } = setup();
+  reclaim.request("RJ", asSocket(requesting));
+  reclaim.cancel();
+  expect(requesting.emit).toHaveBeenCalledWith("seat:reclaim-result", expect.objectContaining({ error: "房间已解散" }));
 });

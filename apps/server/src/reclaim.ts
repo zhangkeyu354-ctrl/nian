@@ -3,7 +3,7 @@ import type { Server, Socket } from "socket.io";
 
 export const seatName = (name: string) => name.trim().toLowerCase();
 type Player = { id: string; name: string; token: string | null; online: boolean; bot?: boolean };
-type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Socket>; deadline?: number; timer?: ReturnType<typeof setTimeout> };
+type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Socket>; phase: "original" | "room"; originalExpired: boolean; deadline?: number; timer?: ReturnType<typeof setTimeout> };
 
 /** One coordinator per room. Room adapters map their existing credentials and presence into it. */
 export class SeatReclaim {
@@ -26,9 +26,8 @@ export class SeatReclaim {
     if (matches.length !== 1) throw new Error("房间内有多个同名座位");
     const target = matches[0];
     if (target.bot || !target.token) throw new Error("不能认领机器人座位");
-    if (target.online) throw new Error("该昵称玩家在线中");
     if (this.requests.has(target.id)) throw new Error("这个座位已有等待确认的请求");
-    const request: Request = { id: randomUUID(), target, requester, approvers: new Map() };
+    const request: Request = { id: randomUUID(), target, requester, approvers: new Map(), phase: target.online ? "original" : "room", originalExpired: false };
     this.requests.set(target.id, request);
     this.refresh();
     return true;
@@ -42,24 +41,32 @@ export class SeatReclaim {
         this.finish(request);
         continue;
       }
-      const host = players.find(player => player.id === this.hostId());
-      const eligible = target.online ? [target] : host?.online ? [host] : players.filter(player => player.online && !player.bot && player.token);
+      const phase = target.online && !request.originalExpired ? "original" : "room";
+      if (phase !== request.phase) {
+        if (request.phase === "original") request.originalExpired = true;
+        this.transition(request, phase);
+      }
+      const host = players.find(player => player.id === this.hostId() && player.id !== target.id);
+      const eligible = phase === "original" ? [target] : host?.online ? [host] : players.filter(player => player.id !== target.id && player.online && !player.bot && player.token);
       const recipients = eligible.flatMap(player => this.sockets(player.id)).filter(socket => socket.connected);
       const live = new Set(recipients.map(socket => socket.id));
       for (const [id, socket] of request.approvers) if (!live.has(id)) {
         socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
         request.approvers.delete(id);
       }
-      if (!recipients.length) continue;
+      if (!recipients.length) {
+        if (request.deadline) this.transition(request, phase);
+        continue;
+      }
       if (!request.deadline) {
         request.deadline = Date.now() + this.windowMs;
-        request.timer = setTimeout(() => this.finish(request), this.windowMs);
+        request.timer = setTimeout(() => this.expire(request), this.windowMs);
         request.timer.unref?.();
       }
       for (const recipient of recipients) {
         if (request.approvers.has(recipient.id)) continue;
         request.approvers.set(recipient.id, recipient);
-        recipient.emit("seat:reclaim-offer", { ...this.scope, id: request.id, name: target.name, deadline: request.deadline });
+        recipient.emit("seat:reclaim-offer", { ...this.scope, id: request.id, name: target.name, deadline: request.deadline, originalDevice: phase === "original" });
       }
     }
   }
@@ -68,7 +75,11 @@ export class SeatReclaim {
     this.refresh();
     const request = [...this.requests.values()].find(item => item.id === id);
     if (!request || !request.approvers.has(from.id) || !request.deadline) return false;
-    if (Date.now() >= request.deadline || !allow) {
+    if (Date.now() >= request.deadline) {
+      this.expire(request);
+      return false;
+    }
+    if (!allow) {
       this.finish(request);
       return true;
     }
@@ -82,15 +93,34 @@ export class SeatReclaim {
   }
 
   cancel() {
-    for (const request of this.requests.values()) this.finish(request);
+    for (const request of this.requests.values()) this.finish(request, undefined, "房间已解散");
   }
 
-  private finish(request: Request, token?: string) {
+  private transition(request: Request, phase: Request["phase"]) {
+    for (const socket of request.approvers.values()) socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
+    request.approvers.clear();
+    clearTimeout(request.timer);
+    request.deadline = undefined;
+    request.phase = phase;
+    request.id = randomUUID();
+  }
+
+  private expire(request: Request) {
+    if (request.phase === "original") {
+      request.originalExpired = true;
+      this.transition(request, "room");
+      this.refresh();
+    } else {
+      this.finish(request);
+    }
+  }
+
+  private finish(request: Request, token?: string, error = "房主未同意") {
     if (this.requests.get(request.target.id) !== request) return;
     this.requests.delete(request.target.id);
     clearTimeout(request.timer);
     for (const socket of request.approvers.values()) socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
-    request.requester.emit("seat:reclaim-result", { ...this.scope, ...(token ? { token } : { error: "房主未同意" }) });
+    request.requester.emit("seat:reclaim-result", { ...this.scope, ...(token ? { token } : { error }) });
   }
 }
 

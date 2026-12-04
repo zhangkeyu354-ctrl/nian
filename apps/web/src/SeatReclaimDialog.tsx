@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { Socket } from "socket.io-client";
 import "./seat-reclaim.css";
 
-type Offer = { game: string; code: string; id: string; name: string; deadline: number };
+type Offer = { game: string; code: string; id: string; name: string; deadline: number; originalDevice?: boolean };
 
 export function SeatReclaimDialog({ socket, game, code }: { socket: Socket; game: string; code: string }) {
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -37,7 +37,7 @@ export function SeatReclaimDialog({ socket, game, code }: { socket: Socket; game
   return createPortal(<div className="seat-reclaim-backdrop">
     <section className="seat-reclaim-dialog" role="alertdialog" aria-modal="true" aria-labelledby="seat-reclaim-title">
       <h2 id="seat-reclaim-title">确认座位认领</h2>
-      <p>「{offer.name}」请求用新设备接回座位。确认是本人后再同意。</p>
+      <p>{offer.originalDevice ? "有人用新设备认领你的座位，是你本人吗？" : `「${offer.name}」请求用新设备接回座位。确认是本人后再同意。`}</p>
       <div>
         <button type="button" disabled={busy} onClick={() => void respond(false).catch(() => {})}>拒绝</button>
         <button type="button" disabled={busy} onClick={() => void respond(true).catch(() => {})}>同意</button>
