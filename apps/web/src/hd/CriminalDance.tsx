@@ -30,7 +30,7 @@ function Rules({ open }: { open?: boolean }) {
         <li><b>计分</b>：侦探破案 侦探 2 分、其余 1 分；神犬咬出犯人 神犬 3 分、其余 1 分；犯人逃脱 犯人和共犯各 2 分、其余 0 分。犯人和共犯被抓时 0 分。先到目标分的人获胜。</li>
         <li>整局<b>随便聊</b>：可以装傻、可以诈人、可以说自己看到了什么——真假随你。</li>
       </ol>
-      <div className="hd-cardlist">{ORDER.filter((k) => k !== "boy").map((k) => <Card key={k} kind={k} size="md" />)}</div>
+      <div className="hd-cardlist">{ORDER.filter((k) => k !== "boy").map((k) => <Card key={k} kind={k} size="md" text />)}</div>
       <p className="hd-small">进阶牌【少年】（房主可开启）：替换一张目击者。开局时少年和犯人互相确认身份，打出没有效果。</p>
     </details>
   );
@@ -156,6 +156,16 @@ function Lobby({ room, s }: { room: Room; s: HDSnapshot }) {
 }
 
 /* ---------------- 倒计时 ---------------- */
+function Ring({ left, total, hurry }: { left: number; total: number; hurry: boolean }) {
+  const C = 2 * Math.PI * 15;
+  const f = Math.max(0, Math.min(1, left / total));
+  return (
+    <span className={"hd-ring-timer" + (hurry ? " hurry" : "")} aria-label={`剩 ${left} 秒`}>
+      <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" className="bg" /><circle cx="18" cy="18" r="15" className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - f)} /></svg>
+      <b>{left}</b>
+    </span>
+  );
+}
 function useLeft(deadline: number | null, offset: number) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
@@ -199,7 +209,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
 
   // 大字特效：谁打出了什么 + 发生了什么（取最新一条公开记录）
   const prev = useRef<HDView | null>(null);
-  const [fx, setFx] = useState<{ id: number; kind: Kind; text: string; sub: string } | null>(null);
+  const [fx, setFx] = useState<{ id: number; kind: Kind; text: string; sub: string; card?: boolean } | null>(null);
   // 只有自己知道的新信息：弹窗，必须自己点掉
   const [secret, setSecret] = useState<string[]>([]);
   useEffect(() => {
@@ -208,7 +218,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
     if (!p) return;
     if (v.round === p.round && v.table.length > p.table.length) {
       const t = v.table[v.table.length - 1];
-      setFx({ id: Date.now(), kind: t.kind, text: `${name(t.seat)} 打出【${KIND_NAME[t.kind]}】`, sub: t.note ? "手牌太多，没有效果" : KIND_TEXT[t.kind] });
+      setFx({ id: Date.now(), kind: t.kind, text: `${name(t.seat)} 打出【${KIND_NAME[t.kind]}】`, sub: t.note ? "手牌太多，没有效果" : KIND_TEXT[t.kind], card: t.seat !== me });
       feel(t.kind === "detective" || t.kind === "dog" ? "stamp" : "page");
     } else if (v.round === p.round && v.log.length && p.log.length && v.log[v.log.length - 1].text !== p.log[p.log.length - 1].text) {
       const l = v.log[v.log.length - 1];
@@ -361,7 +371,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
       <section className={"hd-status" + (acting ? " mine" : "")} data-testid="hd-status">
         <div className="hd-status-row">
           <b>{title}</b>
-          {left !== null && <span className={"hd-timer" + (acting && left <= 10 ? " hurry" : "")}>{left}</span>}
+          {left !== null && <Ring left={left} total={pd ? 40 : 40} hurry={acting && left <= 10} />}
         </div>
         {hint && <p>{hint}</p>}
       </section>
@@ -402,8 +412,8 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
 
       {fx && (
         <div className={"hd-fx k-" + fx.kind} key={fx.id} aria-hidden="true">
-          <b>{fx.text}</b>
-          {fx.sub && <span>{fx.sub}</span>}
+          {fx.card && <Card kind={fx.kind} size="md" />}
+          <div><b>{fx.text}</b>{fx.sub && <span>{fx.sub}</span>}</div>
         </div>
       )}
       {zoom && <div className="hd-zoom" onClick={() => setZoom(null)}><Card kind={zoom} size="lg" /><p>点任意处关闭</p></div>}
@@ -461,6 +471,7 @@ function Result({ room, s, v, left }: { room: Room; s: HDSnapshot; v: HDView; le
   const mine = r.gains[v.me];
   return (
     <main className={"hd-app hd-result o-" + r.outcome}>
+      {mine >= 2 && <div className="hd-confetti" aria-hidden="true">{Array.from({ length: 26 }, (_, k) => <i key={k} style={{ "--x": `${(k * 37) % 100}%`, "--d": `${(k % 7) * 0.18}s`, "--c": ["#e0604f", "#f2b33d", "#4c8f6b", "#5a7bd8", "#8b3f9e"][k % 5] } as React.CSSProperties} />)}</div>}
       <section className="hd-result-hero">
         <Card kind={r.outcome === "culprit" ? "culprit" : r.outcome} size="lg" />
         <div>

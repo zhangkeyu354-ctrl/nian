@@ -41,14 +41,14 @@ export function Glyph({ kind }: { kind: Kind }) {
   return <svg viewBox="0 0 64 64" aria-hidden="true">{g[kind]}</svg>;
 }
 
-export function Card({ kind, size = "md", ok, dim, selected, onClick, note }: { kind: Kind; size?: "sm" | "md" | "lg"; ok?: boolean; dim?: boolean; selected?: boolean; onClick?: () => void; note?: string }) {
+export function Card({ kind, size = "md", ok, dim, selected, onClick, note, text }: { kind: Kind; size?: "sm" | "md" | "lg"; ok?: boolean; dim?: boolean; selected?: boolean; onClick?: () => void; note?: string; text?: boolean }) {
   const t = TONE[kind];
-  const cls = "hd-card s-" + size + (ok ? " ok" : "") + (dim ? " dim" : "") + (selected ? " on" : "") + (onClick ? " tap" : "");
+  const cls = "hd-card k-" + kind + " s-" + size + ((text ?? size === "lg") ? " has-text" : "") + (ok ? " ok" : "") + (dim ? " dim" : "") + (selected ? " on" : "") + (onClick ? " tap" : "");
   const body = (
     <>
       <span className="hd-card-band" style={{ background: t.bg, color: t.ink }}>{KIND_NAME[kind]}</span>
       {ART_READY ? <img className="hd-card-art" src={`/assets/criminal-dance/cards/${kind}.webp`} alt="" draggable={false} /> : <span className="hd-card-glyph" style={{ color: t.bg }}><Glyph kind={kind} /></span>}
-      {size !== "sm" && <span className="hd-card-text">{KIND_TEXT[kind]}</span>}
+      {(text ?? size === "lg") && <span className="hd-card-text">{KIND_TEXT[kind]}</span>}
       {note && <span className="hd-card-note">{note}</span>}
     </>
   );
