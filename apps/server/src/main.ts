@@ -159,6 +159,13 @@ const http = createServer((req, res) => {
   }
   // 只私下分享给朋友：不让搜索引擎收录
   res.setHeader("x-robots-tag", "noindex, nofollow");
+  if (url.pathname === "/api/health" && url.searchParams.has("lite")) {
+    // 页面每分钟检查新版本只需要版本号；完整健康信息约 3～4 KB，在线人多时很费流量
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    res.end(JSON.stringify({ ok: true, version: VERSION }));
+    return;
+  }
   if (url.pathname === "/api/health") {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.end(
