@@ -131,9 +131,11 @@ function describe(e: any, nameOf: (id?: string) => string) {
 }
 
 /* ================================================================ app */
-export function WitchTown() {
+export function WitchTown(party: { code?: string; token?: string } = {}) {
   const params = new URLSearchParams(location.search);
-  const [code, setCode] = useState(() => (params.get("room") ?? "").toUpperCase());
+  // 派对房带着座位凭证进来：先记到本地，下面的重连逻辑就会直接用它入座
+  if (party.code && party.token && loadSeat(party.code)?.token !== party.token) saveSeat(party.code, { name: "", claimKey: "", token: party.token });
+  const [code, setCode] = useState(() => (party.code ?? params.get("room") ?? "").toUpperCase());
   const [snap, setSnap] = useState<WTRoomSnapshot | null>(null);
   const snapRef = useRef<WTRoomSnapshot | null>(null);
   const [conn, setConn] = useState<"connecting" | "online" | "offline">("connecting");

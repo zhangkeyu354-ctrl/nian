@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-04-wt-party",date:"2026-12-04",game:"女巫镇",title:"女巫镇可以在派对房里玩了",text:"之前派对房里选不到女巫镇。现在开派对房就能直接选女巫镇，4–12 人，大家自动入座，房主人够了点开始。"},
+  {id:"2026-12-04-wt-party-dev",dev:true,date:"2026-12-04",game:"女巫镇",title:"女巫镇接入派对房 + 派对覆盖守门测试（Claude）",text:"新增 party-adapters/wt.ts（容量统一 12，入座自动准备，非 short 模式直接 START；result 读 WTRoomStore.outcome 的 winners，赢家得 n 分）；WitchTown 组件接收 {code, token}，写入 wt-seat 本地凭证后走原重连逻辑。新增 apps/server/test/party-coverage.test.ts：大厅每款游戏必须有服务器接入层、renderPartyGame case、并注册进 attachParty，否则 npm test 失败。AGENTS.md 写入新游戏必须接派对房的规则。"},
   {id:"2026-12-04-party-capacity",date:"2026-12-04",game:"派对房",title:"大桌派对可以坐齐了",text:"行动代号、犯罪现场和忍者之夜等大桌游戏可以通过派对房凑齐玩家。超过本局人数上限的朋友会在派对里等下一局。"},
   {id:"2026-12-04-party-capacity-dev",dev:true,date:"2026-12-04",game:"派对房",title:"修复派对房人数上限",text:"派对成员容量由已接入游戏的最大人数和一个候场名额计算。游戏适配器自己的开局人数限制保持不变。进入矩阵覆盖满员座位分发与候场。"},
   {id:"2026-12-04-hall-v2",date:"2026-12-04",game:"全站",title:"大厅升级：底部导航、一个框输房号、回到上次的房间",text:"① 屏幕底部可以在「游戏」和「派对大厅」之间切换，派对大厅上的小红点是正在等人的公开房数量；② 不管是派对房还是哪款游戏的房号，都在大厅同一个框里输入就能进；③ 不小心关掉网页，回到大厅会提示「你的房间还开着 · 回去」；④ 派对大厅新增「随便玩」，一点就进一个正在等人的房间；⑤ 派对里一局打完，可以「同一批人再来」或「换一款」，还会显示今晚每人累计的分；⑥ 看规则时点「我看懂了」，房主能看到谁还在看；⑦ 语音面板加了「测试麦克风」，说两秒会回放给你听，还能看每个人的连接情况。"},

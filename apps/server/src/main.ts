@@ -29,6 +29,7 @@ import { drawingParty } from "./party-adapters/drawing.ts";
 import { xiabaiwangParty } from "./party-adapters/xb.ts";
 import { dbdParty } from "./party-adapters/dbd.ts";
 import { decryptoParty } from "./party-adapters/dc.ts";
+import { witchTownParty } from "./party-adapters/wt.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
@@ -604,6 +605,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   xiabaiwangParty(xbStore.rooms, resolve(process.env.XB_DATA_DIR ?? join(DATA, "../xb-rooms"))),
   dbdParty(store, DATA),
   decryptoParty(dcStore.rooms, resolve(process.env.DC_DATA_DIR ?? join(DATA, "../dc-rooms"))),
+  ...(wtStore ? [witchTownParty(wtStore)] : []),
 ]);
 attachVoice(io, partyStore);
 
