@@ -223,7 +223,7 @@ const http = createServer((req, res) => {
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has?.(code);
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["md",mdStore],["ww",wwStore],["kb",kbStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["md",mdStore],["ww",wwStore],["kb",kbStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => (dpStore.rooms as Map<string, {file?: {mode?: string}}>).get(code)?.file?.mode === "tp"],
       ["fa", () => (dpStore.rooms as Map<string, {file?: {mode?: string}}>).get(code)?.file?.mode === "fa"],
       ["wt", () => !!wtStore?.hasRoom(code)],
