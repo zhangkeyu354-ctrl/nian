@@ -130,7 +130,7 @@
 .hd-app .hd-last .hd-card.s-lg { --w: min(132px, 34vw); }
 @keyframes hd-land { from { transform: translateY(-40px) rotate(-8deg) scale(1.1); opacity: 0; } }
 .hd-last-who { font-size: 14px; color: var(--hd-gold2); }
-.hd-bitten { position: absolute; right: 12px; top: 12px; display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--hd-mute); }
+.hd-bitten { position: absolute; right: 14%; top: 16px; display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--hd-mute); }
 .hd-bit { display: grid; justify-items: center; }
 .hd-bit small, .hd-trail-item small { font-size: 11px; color: var(--hd-mute); max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hd-trail { align-self: stretch; display: flex; gap: 5px; overflow-x: auto; padding: 2px 2px 0; scrollbar-width: none; justify-content: flex-start; position: relative; z-index: 1; }
@@ -223,3 +223,70 @@
 .hd-final li.win { background: rgba(217, 181, 106, .22); color: var(--hd-gold2); }
 .center { text-align: center; }
 @media (prefers-reduced-motion: reduce) { .hd-app *, .hd-fx { animation: none !important; } }
+
+/* ======== 第二版质感：舞池场景（去框、立体、动效） ======== */
+.hd-game { background:
+    radial-gradient(70% 38% at 50% 44%, rgba(255, 214, 150, .16), transparent 70%),
+    radial-gradient(130% 70% at 50% -10%, #5a2340 0%, transparent 60%),
+    linear-gradient(180deg, #1d1119 0%, #140b11 100%); gap: 10px; }
+.hd-topbar { padding: 2px 0; }
+.hd-tb { background: rgba(255, 255, 255, .07); border: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 8px rgba(0, 0, 0, .35); backdrop-filter: blur(6px); }
+
+/* 其他玩家：头像围坐 */
+.hd-ring { display: flex; justify-content: space-around; align-items: flex-start; gap: 4px; padding: 4px 0 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.hd-ring::-webkit-scrollbar { display: none; }
+.hd-av { position: relative; flex: 0 0 auto; min-width: 58px; display: grid; justify-items: center; gap: 3px; background: none; border: 0; padding: 2px 2px 0; }
+.hd-app .hd-av:disabled { opacity: 1; cursor: default; }
+.hd-av-face { --c: #8b3f9e; position: relative; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; color: #fff; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 60%, color-mix(in srgb, var(--c) 70%, #000)); box-shadow: 0 0 0 2px rgba(255, 255, 255, .14), 0 6px 14px rgba(0, 0, 0, .5); text-shadow: 0 1px 2px rgba(0, 0, 0, .4); transition: transform .2s, box-shadow .2s; }
+.hd-av-face.sm { width: 30px; height: 30px; font-size: 14px; }
+.hd-av-cards { position: absolute; right: -6px; bottom: -3px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 7px; background: linear-gradient(160deg, #5a2238, #36111f); border: 1px solid rgba(217, 181, 106, .7); color: var(--hd-gold2); font-size: 12px; display: grid; place-items: center; font-family: ui-monospace, monospace; text-shadow: none; }
+.hd-av-acc { position: absolute; left: -8px; top: -6px; padding: 0 5px; border-radius: 6px; font-size: 10.5px; background: #8b3f9e; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); text-shadow: none; }
+.hd-av-name { font-size: 13px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #efe4ea; }
+.hd-av-score { font-size: 11px; color: var(--hd-mute); margin-top: -2px; }
+.hd-av.empty .hd-av-face { filter: grayscale(.7) brightness(.7); }
+.hd-av.live .hd-av-face { box-shadow: 0 0 0 3px var(--hd-gold2), 0 0 22px rgba(241, 215, 154, .55), 0 6px 14px rgba(0, 0, 0, .5); transform: translateY(-2px); }
+.hd-av.live::after { content: ""; position: absolute; top: 46px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--hd-gold2); animation: hd-blink 1s infinite; }
+.hd-av.can { cursor: pointer; }
+.hd-av.can .hd-av-face { animation: hd-target 1s ease-in-out infinite; box-shadow: 0 0 0 3px #fff, 0 0 26px rgba(255, 255, 255, .55); }
+@keyframes hd-target { 50% { transform: scale(1.08); } }
+
+/* 舞池 */
+.hd-floor { position: relative; flex: 1 1 auto; min-height: 236px; display: grid; place-items: center; border-radius: 50% / 22%; background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 34px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 68px),
+    linear-gradient(180deg, #5b3424, #3a2018 70%);
+  box-shadow: inset 0 0 0 2px rgba(217, 181, 106, .28), inset 0 10px 40px rgba(0, 0, 0, .55), 0 18px 40px rgba(0, 0, 0, .45); overflow: hidden; }
+.hd-spot { position: absolute; inset: -20% 10% 10%; background: radial-gradient(50% 50% at 50% 50%, rgba(255, 226, 170, .32), transparent 70%); pointer-events: none; animation: hd-spot 6s ease-in-out infinite alternate; }
+@keyframes hd-spot { to { transform: translateX(6%) scale(1.05); opacity: .8; } }
+.hd-pile { position: relative; display: grid; place-items: center; width: 160px; height: 200px; }
+.hd-pile > * { grid-area: 1 / 1; }
+.hd-pile-card { filter: brightness(.82); }
+.hd-pile-card .hd-card { box-shadow: 0 4px 10px rgba(0, 0, 0, .5); }
+.hd-last { position: relative; z-index: 2; background: none; border: 0; padding: 0; animation: none; }
+.hd-app .hd-last .hd-card.s-lg { --w: min(138px, 35vw); box-shadow: 0 18px 30px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .5); }
+.hd-last-who { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; font-size: 13px; color: rgba(255, 238, 210, .85); text-shadow: 0 1px 3px #000; }
+.hd-felt-empty { position: relative; color: rgba(255, 238, 210, .7); font-size: 15px; }
+.hd-bitten { position: absolute; right: 14%; top: 16px; display: grid; justify-items: center; gap: 3px; font-size: 11px; color: rgba(255, 238, 210, .75); padding: 6px; border-radius: 10px; background: rgba(0, 0, 0, .28); }
+.hd-bitten > div { display: flex; gap: 3px; }
+.hd-floor-log { position: absolute; right: 18%; bottom: 34px; font-size: 12px; padding: 4px 10px; border-radius: 12px; background: rgba(0, 0, 0, .35); border: 0; color: rgba(255, 238, 210, .85); }
+
+/* 状态：一条柔和的提示条 */
+.hd-status { border: 0; border-radius: 16px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+.hd-status.mine { background: linear-gradient(180deg, rgba(241, 215, 154, .2), rgba(241, 215, 154, .08)); box-shadow: inset 0 0 0 1px rgba(241, 215, 154, .45), 0 0 24px rgba(241, 215, 154, .12); }
+.hd-timer { min-width: 34px; text-align: center; border-radius: 20px; font-size: 14px; }
+
+/* 我的手牌：托盘 + 扇形握牌（牌不重叠，字都看得见） */
+.hd-tray { border-radius: 22px 22px 0 0; margin: 0 -14px; padding: 10px 14px 0; background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.hd-tray.acting { background: linear-gradient(180deg, rgba(241, 215, 154, .14), rgba(255, 255, 255, .02)); }
+.hd-tray-head { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+.hd-tray-head b { font-weight: 400; color: var(--hd-gold2); }
+.hd-tray-head em { font-style: normal; font-size: 11px; padding: 0 6px; border-radius: 6px; line-height: 18px; }
+.hd-tray-score { margin-left: auto; color: var(--hd-mute); }
+.hd-tray .hd-hand { padding: 16px 0 4px; min-height: 150px; gap: 4px; flex-wrap: nowrap; }
+.hd-hand-slot { display: block; transform: translateY(var(--y)) rotate(var(--r)); transform-origin: 50% 140%; transition: transform .2s; }
+.hd-hand-slot:has(.hd-card.on) { transform: translateY(-14px) rotate(0deg); z-index: 3; }
+.hd-app .hd-hand-slot .hd-card.on { transform: none; }
+.hd-app .hd-tray .hd-hand .hd-card { --w: min(88px, calc((100vw - 48px) / 4.25)); box-shadow: 0 8px 16px rgba(0, 0, 0, .45); }
+.hd-app .hd-tray .hd-hand.n5 .hd-card, .hd-app .hd-tray .hd-hand.n6 .hd-card { --w: min(74px, calc((100vw - 48px) / 5.3)); }
+.hd-actbar { margin: 0 -14px; padding-left: 14px; padding-right: 14px; background: linear-gradient(0deg, #140b11 82%, rgba(20, 11, 17, 0)); }
+.hd-target { font-size: 14.5px; }

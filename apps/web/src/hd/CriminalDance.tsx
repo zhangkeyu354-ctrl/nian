@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "../fonts/zcool-xiaowei.css";
 import "./hd.css";
 import { KickButton } from "../KickButton.tsx";
@@ -162,6 +162,8 @@ function useLeft(deadline: number | null, offset: number) {
   return deadline ? Math.max(0, Math.ceil((deadline - now - offset) / 1000)) : null;
 }
 
+const AV_COLORS = ["#c8323c", "#2f6fb2", "#7aa64a", "#8b3f9e", "#b5763e", "#3e9a9a", "#e07a5f", "#d4a72c"];
+
 /** 目标按钮上的动词：一看就知道点了会发生什么 */
 const VERB: Partial<Record<Kind, (n: string) => string>> = {
   detective: (n) => `问 ${n}：你是犯人吗？`,
@@ -210,7 +212,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
       feel(t.kind === "detective" || t.kind === "dog" ? "stamp" : "page");
     } else if (v.round === p.round && v.log.length && p.log.length && v.log[v.log.length - 1].text !== p.log[p.log.length - 1].text) {
       const l = v.log[v.log.length - 1];
-      if (/不是我|咬下|留在了|交易|左手边|右手边|偷看/.test(l.text)) setFx({ id: Date.now(), kind: v.table[v.table.length - 1]?.kind ?? "normal", text: l.text, sub: "" });
+      if (/不是我|咬下|留在了|交易|左手边|右手边|偷看/.test(l.text)) setFx({ id: Date.now(), kind: v.table[v.table.length - 1]?.kind ?? "normal", text: l.text.replace(/🤖/g, ""), sub: "" });
     }
     if (v.round === p.round && v.notes.length > p.notes.length) setSecret((cur) => [...cur, ...v.notes.slice(p.notes.length).map((n) => n.text)]);
     if (v.round !== p.round && v.notes.length) setSecret(v.notes.map((n) => n.text));
@@ -225,14 +227,31 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
   }, [fx]);
   useEffect(() => { if (v.phase !== "PLAY") setSecret([]); }, [v.phase]);
 
-  if (v.phase !== "PLAY" && v.result) return <Result room={room} s={s} v={v} left={left} />;
-
   const act = (a: Parameters<Room["act"]>[0]) => { feel("submit"); return room.act(a); };
   const n = v.players.length;
   const seats = Array.from({ length: n }, (_, k) => (me + k) % n);
   const targets = choosingTarget && pd?.type === "TARGET" ? pd.targets : [];
   const lastPlay = v.table[v.table.length - 1];
+  const floorRef = useRef<HTMLElement>(null);
+  const lastRef = useRef<HTMLButtonElement>(null);
+  // 新打出的牌：从出牌人的位置飞到舞池中央
+  useLayoutEffect(() => {
+    const el = lastRef.current, floor = floorRef.current;
+    if (!el || !floor || !lastPlay) return;
+    const from = document.querySelector(`[data-seat="${lastPlay.seat}"]`)?.getBoundingClientRect();
+    const to = el.getBoundingClientRect();
+    if (!from) return;
+    el.animate(
+      [
+        { transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(.35) rotate(-18deg)`, opacity: 0.4 },
+        { transform: "translate(0,0) scale(1.06) rotate(3deg)", opacity: 1, offset: 0.75 },
+        { transform: "translate(0,0) scale(1) rotate(0deg)", opacity: 1 },
+      ],
+      { duration: 520, easing: "cubic-bezier(.2,.8,.3,1)" },
+    );
+  }, [v.table.length, v.round]);
   const selCard = v.hand.find((h) => h.id === sel);
+  if (v.phase !== "PLAY" && v.result) return <Result room={room} s={s} v={v} left={left} />;
   const waitWho = v.waiting.filter((i) => i !== me).map(name).join("、");
 
   // 状态栏：现在该谁、做什么（一句话说清）
@@ -294,63 +313,79 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
         <button className="hd-tb" onClick={() => setSheet("notes")} aria-label="我的笔记"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg><span>笔记</span>{v.notes.length > 0 && <i>{v.notes.length}</i>}</button>
       </header>
 
-      <section className="hd-seats-strip" aria-label="玩家">
-        {seats.map((i) => {
+      <section className="hd-ring" aria-label="其他玩家">
+        {seats.filter((i) => i !== me).map((i) => {
           const p = v.players[i];
           const live = v.waiting.includes(i) && v.phase === "PLAY";
           const can = targets.includes(i);
           const e = room.emotes.filter((x) => x.seat === i).at(-1);
           return (
-            <button key={i} type="button" className={"hd-player" + (i === me ? " me" : "") + (live ? " live" : "") + (can ? " can" : "") + (p.count === 0 ? " empty" : "")} disabled={!can} onClick={() => can && act({ type: "TARGET", target: i })} data-testid={"hd-seat-" + i}>
+            <button key={i} type="button" data-seat={i} className={"hd-av" + (live ? " live" : "") + (can ? " can" : "") + (p.count === 0 ? " empty" : "")} disabled={!can} onClick={() => can && act({ type: "TARGET", target: i })} data-testid={"hd-seat-" + i}>
               {e && <span className="hd-emo" key={e.at}>{e.emoji}</span>}
-              <span className="hd-pname">{i === me ? "我" : short(p.name)}</span>
-              <span className="hd-pline">
-                <span className="hd-pcount" title="手牌数">{p.count === 0 ? "空手" : <><CardBack />×{p.count}</>}</span>
-                <b className="hd-pscore">{p.score}<small>分</small></b>
+              <span className="hd-av-face" style={{ "--c": AV_COLORS[i % AV_COLORS.length] } as React.CSSProperties}>
+                {short(p.name).slice(0, 1)}
+                <span className="hd-av-cards">{p.count}</span>
+                {p.accomplice && <span className="hd-av-acc">共犯</span>}
               </span>
-              {(p.accomplice || (v.firstSeat === i && v.plays <= n)) && <span className="hd-tags">{p.accomplice && <em className="hd-acc">共犯</em>}{v.firstSeat === i && v.plays <= n && <em className="hd-first">发现者</em>}</span>}
-              {live && <span className="hd-live-dot" aria-label="正在操作" />}
+              <span className="hd-av-name">{short(p.name)}</span>
+              <span className="hd-av-score">{p.score} 分</span>
             </button>
           );
         })}
       </section>
 
-      <section className="hd-table">
-        {lastPlay ? (
-          <button className="hd-last" key={v.table.length} onClick={() => setZoom(lastPlay.kind)} aria-label="放大查看">
-            <Card kind={lastPlay.kind} size="lg" note={lastPlay.note} />
-            <span className="hd-last-who">{name(lastPlay.seat)} 打出</span>
-          </button>
-        ) : (
-          <p className="hd-felt-empty">等第一发现者开场…</p>
-        )}
+      <section className="hd-floor" ref={floorRef}>
+        <div className="hd-spot" aria-hidden="true" />
+        <div className="hd-pile">
+          {v.table.slice(0, -1).slice(-6).map((t, k, arr) => (
+            <span key={v.table.length - arr.length + k} className="hd-pile-card" style={{ transform: `translate(${((k * 37) % 5 - 2) * 9}px, ${((k * 53) % 5 - 2) * 6}px) rotate(${((k * 71) % 9 - 4) * 5}deg)` }}><Card kind={t.kind} size="md" /></span>
+          ))}
+          {lastPlay ? (
+            <button className="hd-last" key={v.table.length} ref={lastRef} onClick={() => setZoom(lastPlay.kind)} aria-label="放大查看">
+              <Card kind={lastPlay.kind} size="lg" note={lastPlay.note} />
+            </button>
+          ) : (
+            <p className="hd-felt-empty">等第一发现者开场…</p>
+          )}
+        </div>
+        {lastPlay && <span className="hd-last-who">{name(lastPlay.seat)} 打出 · 第 {v.table.length} 张</span>}
         {v.bitten.length > 0 && (
           <div className="hd-bitten" aria-label="神犬咬下的牌">
             <span>神犬咬下</span>
-            {v.bitten.map((b, k) => <span key={k} className="hd-bit"><Card kind={b.kind} size="sm" /><small>{name(b.seat)}</small></span>)}
+            <div>{v.bitten.map((b, k) => <span key={k} className="hd-bit"><Card kind={b.kind} size="sm" /><small>{name(b.seat)}</small></span>)}</div>
           </div>
         )}
-        {v.table.length > 1 && (
-          <div className="hd-trail" aria-label="之前打出的牌">
-            {v.table.slice(0, -1).slice(-10).map((t, k) => <button key={k} className="hd-trail-item" onClick={() => setZoom(t.kind)}><Card kind={t.kind} size="sm" /><small>{name(t.seat)}</small></button>)}
-          </div>
-        )}
+        {v.table.length > 1 && <button className="hd-floor-log" onClick={() => setSheet("log")}>出牌记录 ›</button>}
       </section>
 
       <section className={"hd-status" + (acting ? " mine" : "")} data-testid="hd-status">
         <div className="hd-status-row">
           <b>{title}</b>
-          {left !== null && <span className={"hd-timer" + (acting && left <= 10 ? " hurry" : "")}>{left}s</span>}
+          {left !== null && <span className={"hd-timer" + (acting && left <= 10 ? " hurry" : "")}>{left}</span>}
         </div>
         {hint && <p>{hint}</p>}
       </section>
 
-      <section className={"hd-hand n" + v.hand.length} data-testid="hd-hand" aria-label="我的手牌">
-        {v.hand.length === 0 && <p className="hd-small">手牌打光了——之后还可能收到牌。</p>}
-        {v.hand.map((h) => {
-          const usable = myTurn ? h.ok : picking;
-          return <Card key={h.id} kind={h.kind} size="md" ok={usable && (myTurn || picking)} dim={(myTurn || picking) && !usable} selected={sel === h.id} onClick={() => { feel("select"); setSel(sel === h.id ? null : h.id); }} />;
-        })}
+      <section className={"hd-tray" + (acting ? " acting" : "")} data-seat={me}>
+        <div className="hd-tray-head">
+          <span className="hd-av-face sm" style={{ "--c": AV_COLORS[me % AV_COLORS.length] } as React.CSSProperties}>{short(v.players[me].name).slice(0, 1)}</span>
+          <b>我</b>
+          {v.players[me].accomplice && <em className="hd-acc">共犯</em>}
+          {v.firstSeat === me && v.plays <= n && <em className="hd-first">发现者</em>}
+          <span className="hd-tray-score">{v.players[me].score} 分</span>
+        </div>
+        <div className={"hd-hand n" + v.hand.length} data-testid="hd-hand" aria-label="我的手牌">
+          {v.hand.length === 0 && <p className="hd-small">手牌打光了——之后还可能收到牌。</p>}
+          {v.hand.map((h, k) => {
+            const usable = myTurn ? h.ok : picking;
+            const mid = (v.hand.length - 1) / 2;
+            return (
+              <span key={h.id} className="hd-hand-slot" style={{ "--r": `${(k - mid) * 3}deg`, "--y": `${Math.abs(k - mid) * Math.abs(k - mid) * 3}px` } as React.CSSProperties}>
+                <Card kind={h.kind} size="md" ok={usable && (myTurn || picking)} dim={(myTurn || picking) && !usable} selected={sel === h.id} onClick={() => { feel("select"); setSel(sel === h.id ? null : h.id); }} />
+              </span>
+            );
+          })}
+        </div>
       </section>
 
       <footer className="hd-actbar">
@@ -376,7 +411,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
         <div className="hd-secret" role="dialog">
           <div className="hd-secret-card">
             <h3>🔒 只有你知道</h3>
-            <ul>{secret.map((t, k) => <li key={k}>{t}</li>)}</ul>
+            <ul>{secret.map((t, k) => <li key={k}>{t.replace(/🤖/g, "")}</li>)}</ul>
             <p className="hd-small">记在「笔记」里，随时可以再看。</p>
             <button className="hd-primary" onClick={() => setSecret([])}>知道了</button>
           </div>
@@ -398,7 +433,7 @@ function Sheet({ room, v, tab, setTab }: { room: Room; v: HDView; tab: "notes" |
         </div>
         <div className="hd-sheet-body">
           {tab === "notes" && (v.notes.length ? <ul className="hd-notes">{v.notes.map((n, k) => <li key={k}>{n.text}</li>)}</ul> : <p className="hd-small">本局还没有只有你知道的信息。目击、交易、谣言、情报交换的结果会记在这里。</p>)}
-          {tab === "log" && <ul className="hd-log">{[...v.log].reverse().map((l, k) => <li key={k} className={l.kind}>{l.text}</li>)}</ul>}
+          {tab === "log" && <ul className="hd-log">{[...v.log].reverse().map((l, k) => <li key={k} className={l.kind}>{l.text.replace(/🤖/g, "")}</li>)}</ul>}
           {tab === "rules" && <Rules open />}
           {tab === "menu" && (
             <div className="hd-menu">
