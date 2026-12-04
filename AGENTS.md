@@ -1,6 +1,7 @@
 # 第一部分：项目总纲（保存为 AGENTS.md）
 
 > **多个 AI 共用本仓库：开工前先读 `docs/handoff/协作规则_多个AI共用仓库.md`。**
+> **做新游戏或大改界面：交付前逐条过 `docs/新游戏界面验收清单.md`（遮挡、按钮说明、结算不卡死、质感）。**
 
 > **⚠️ 上线规则（2026-11-20 起，所有 AI 必读）：推到 `main` = 自动上线。**
 > GitHub Actions（`.github/workflows/deploy-when-idle.yml`）每 10 分钟检查一次：`main` 比线上新、且没有人在玩（`/api/health` 的 `online` 为 0）时，自动让 Render 部署。

@@ -70,6 +70,7 @@ try {
       const s = JSON.parse((await p.evaluate(() => (window as any).render_game_to_text?.())) ?? "null");
       const v = s?.view;
       if (!v) continue;
+      if (await p.locator('.hd-secret .hd-primary').count()) { await snap(p, '6-secret'); await p.click('.hd-secret .hd-primary').catch(() => {}); }
       if (v.phase === "FINISHED") { await delay(800); await snap(p, "9-finished", true); done = true; break; }
       if (v.phase === "ROUND_END") {
         await delay(500);
