@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { Room } from "./PublicLobby.tsx";
+import { ResumeRoom } from "./ResumeRoom.tsx";
 import { assetRetryUrl } from "./asset-fallback.ts";
 import "./game-lobby.css";
 import "./game-hall.css";
@@ -175,7 +177,8 @@ function Cart({ g, onOpen, small, i = 0 }: { g: Game; onOpen: () => void; small?
   );
 }
 
-function Detail({ g, onClose }: { g: Game; onClose: () => void }) {
+function Detail({ g, onClose, publicRooms }: { g: Game; onClose: () => void; publicRooms: Room[] }) {
+  const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
   const [closing, setClosing] = useState(false);
   const close = () => {
     setClosing(true);
@@ -202,6 +205,7 @@ function Detail({ g, onClose }: { g: Game; onClose: () => void }) {
         <a className="hall-primary" href={g.online} onClick={() => remember(g.id)} data-testid={"open-" + g.id}>
           开房间
         </a>
+        {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
         <p className="hall-note">房间里随时可以看规则和教学</p>
       </div>
@@ -209,14 +213,13 @@ function Detail({ g, onClose }: { g: Game; onClose: () => void }) {
   );
 }
 
-export function GameHall() {
+export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [open, setOpen] = useState<Game | null>(null);
   const [fb, setFb] = useState(false);
   const tip = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState("");
-  const [partyCode, setPartyCode] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
-  const [choices, setChoices] = useState<Game[]>([]);
+  const [choices, setChoices] = useState<{kind: string; game?: string; url: string}[]>([]);
   const [busy, setBusy] = useState(false);
   const group = useRef<HTMLDialogElement>(null);
   const notices = useRef<HTMLDialogElement>(null);
@@ -235,13 +238,14 @@ export function GameHall() {
     setJoinMsg("");
     setChoices([]);
     try {
-      const r = await fetch("/api/find-room?code=" + encodeURIComponent(c)).then((x) => x.json());
-      const found = (r.games as string[]).map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
+      const response = await fetch("/api/locate?code=" + encodeURIComponent(c));
+      const result = await response.json();
+      const found = result.matches ?? [];
       if (found.length === 1) {
-        remember(found[0].id);
-        location.href = found[0].join(c);
+        if (found[0].game) remember(found[0].game);
+        location.assign(found[0].url);
       } else if (found.length > 1) setChoices(found);
-      else setJoinMsg("没有找到这个房间，检查一下房间号？");
+      else setJoinMsg(result.error ?? "没找到这个房间，可能已经结束了");
     } catch {
       setJoinMsg("网络有点问题，再试一次");
     }
@@ -279,32 +283,27 @@ export function GameHall() {
       </header>
       <section className="hall2-party-entry" aria-label="语音派对房">
         <a href="/?party=new"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/></svg>开派对房</a>
-        <a className="hall2-public-link" href="/?view=public">公开派对大厅</a>
-        <form onSubmit={e => { e.preventDefault(); if (partyCode.length === 4) location.href = "/?party=" + partyCode; }}>
-          <input aria-label="输入派对房号" placeholder="派对房号" maxLength={4} value={partyCode} onChange={e => setPartyCode(e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, ""))} />
-          <button disabled={partyCode.length !== 4}>进入派对</button>
-        </form>
-      </section>
-
       <form className="hall2-join" onSubmit={join}>
         <span className="hall2-key" aria-hidden="true">#</span>
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="有房间号？输入直接加入" maxLength={10} aria-label="房间号" data-testid="hall-code" />
+        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="输入房号加入" maxLength={8} aria-label="房间号" data-testid="hall-code" />
         <button type="submit" disabled={busy || !code.trim()} data-testid="hall-join">
           {busy ? "…" : "加入"}
         </button>
       </form>
+      </section>
       {TIP_ENABLED && <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
         <span className="hall2-tipbar-cup" aria-hidden="true">🧋</span>
         <span>网站免费，喜欢就请我们喝杯奶茶吧</span>
         <span className="hall2-tipbar-go" aria-hidden="true">›</span>
       </button>}
-      {joinMsg && <p className="hall2-msg">{joinMsg}</p>}
+      {joinMsg && <p className="hall2-msg" role="alert">{joinMsg}</p>}
+      <ResumeRoom />
       {choices.length > 0 && (
         <div className="hall2-choices">
           <span>这个房间号在几个游戏里都有，选一个：</span>
           {choices.map((g) => (
-            <a key={g.id} href={g.join(code.trim())} onClick={() => remember(g.id)}>
-              {g.title}
+            <a key={g.url} href={g.url} onClick={() => { if (g.game) remember(g.game); }}>
+              {g.kind === "party" ? "派对房" : GAMES.find(item => item.id === g.game)?.title ?? g.game}
             </a>
           ))}
         </div>
@@ -332,7 +331,7 @@ export function GameHall() {
         </div>
       </section>
 
-      {open && <Detail g={open} onClose={() => setOpen(null)} />}
+      {open && <Detail g={open} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
       <button className="hall2-fbfoot" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
       {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">网站免费，觉得好玩可以请我们喝杯奶茶 🧋</button>}
