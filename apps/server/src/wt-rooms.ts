@@ -96,6 +96,12 @@ export class WTRoomStore {
       }
     }
   }
+  /** 派对房用：本局结束后的赢家，没结束返回 null */
+  outcome(code: string) {
+    const r = this.rooms.get(code);
+    const o = r?.state?.phase === "over" ? r.state.outcome : null;
+    return r && o ? { players: r.players.map((p) => p.id), winners: o.winners } : null;
+  }
   hasRoom(code: string) {
     return this.rooms.has(code) || this.rooms.has(code.toUpperCase());
   }

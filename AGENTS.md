@@ -19,6 +19,13 @@
 - 在 `apps/web/src/update-notices.ts` 的玩家公告列表顶部写一条简短、易懂的本次更新说明；旧公告保留并按原顺序排在后面。单纯修 bug 等维护更新按实际需要写公告，不因此调整首页游戏顺序。
 - 「新」标签（2026-11-30 起，用户裁定；详见 `docs/新游戏标签规则.md`）：不再手动加减 `isNew`。新游戏上线时，只在 `GAMES` 里给它写 `added: "YYYY-MM-DD"`（东京时间的上线日），网站自动判断：**上线 7 天内一定显示「新」**；超过 7 天后，只要之后还没有更新的游戏上线，**最近一批上线的游戏继续显示「新」**；之后有新游戏上线、且旧游戏已满 7 天，旧的「新」才自动消失。不要为了给新游戏让位去删别的游戏的 `added`。`isBeta` 独立于「新」，测试版游戏持续标 Beta，直到明确结束测试。
 
+## 新游戏必须接入派对房（2026-12-04 起，用户裁定）
+
+- 大厅 `GAMES` 里的每一款游戏都必须能在派对房里玩。新游戏上线时同时完成：① `apps/server/src/party-adapters/<代号>.ts` 写接入层（参考 `lobby.ts`、`versioned.ts`、`wt.ts`）；② 在 `apps/server/src/main.ts` 的 `attachParty([...])` 列表里注册；③ 在 `apps/web/src/main.tsx` 的 `renderPartyGame` 里加 `case`，游戏组件要能接收 `{ code, token }` 直接入座。
+- `apps/server/test/party-coverage.test.ts` 会自动检查，漏了任何一步 `npm test` 就失败，不能合并。不要为了通过测试把游戏放进 `NOT_IN_PARTY`，只有用户明确同意不进派对房的游戏才能放。
+- 接完后用 `scripts/verify-entry-browsers.mts`（浏览器：房号加入、进游戏、刷新、回房、局中加入）和 `scripts/verify-entry-matrix.mts`（各人数协议测试）跑一遍这款游戏。
+- 派对房人数上限按所有游戏的最多人数 +1 自动计算，不要改回固定数字；也不要给派对语音加人数上限（用户裁定，大桌语音游戏需要全员开麦）。
+
 ## 1. 项目定义
 
 - 游戏：Dead by Daylight: The Board Game（Level 99 Games 出品的实体桌游，基础版）
