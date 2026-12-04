@@ -6,7 +6,7 @@
   --ink: #2a2320; --text: #f3ead6; --mute: #9fb5ad; --line: rgba(255, 255, 255, .09);
   --gold: #f2c45a; --gold-2: #d99a2b; --gold-ink: #4a2f05; --red: #ff7a5c; --apple: #e2563a; --ok: #43c08b;
   --panel: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .03));
-  min-height: 100dvh; color: var(--text);
+  min-height: var(--app-h, 100dvh); color: var(--text);
   background:
     radial-gradient(90% 55% at 50% 30%, rgba(255, 236, 190, .10), transparent 70%),
     radial-gradient(140% 100% at 50% 40%, var(--felt-1) 0%, var(--felt-2) 55%, var(--felt-3) 100%);

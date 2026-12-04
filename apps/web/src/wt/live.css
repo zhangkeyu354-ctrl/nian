@@ -284,7 +284,7 @@
 @media (max-width:380px) { .wt-world.wt-live .wt-brand-live span { display:none; } }
 .wt-world.wt-live .wt-personal::before,.wt-world .wt-entry-card::before { opacity:1; }
 /* sheets never exceed the screen; on phones they rise from the bottom */
-.wt-world .wt-modal { max-height:min(85dvh,760px); overflow-y:auto; overscroll-behavior:contain; }
+.wt-world .wt-modal { max-height:min(calc(85 * var(--app-vh, 1dvh)),760px); overflow-y:auto; overscroll-behavior:contain; }
 @media (max-width:699px) {
   .wt-world .wt-modal-backdrop { align-items:flex-end; padding:0; }
   .wt-world .wt-modal { width:100%; border-radius:18px 18px 0 0; padding:22px 18px calc(18px + env(safe-area-inset-bottom)); animation:wt-sheet-up .35s var(--wt-spring) both; }
@@ -293,7 +293,7 @@
 
 /* 规则说明 */
 .wt-rules-btn{display:block;width:100%;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(214,180,112,.35);background:rgba(20,26,36,.6);color:#e8d6ae;font-size:14px;letter-spacing:.08em}
-.wt-rules{max-height:86vh;display:flex;flex-direction:column;position:relative}
+.wt-rules{max-height:calc(86 * var(--app-vh, 1vh));display:flex;flex-direction:column;position:relative}
 .wt-rules-x{position:absolute;right:10px;top:8px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:inherit;font-size:20px}
 .wt-rules-tabs{display:flex;gap:6px;margin:8px 0}
 .wt-rules-tabs button{flex:1;padding:8px 0;border-radius:9px;border:1px solid rgba(214,180,112,.25);background:transparent;color:inherit;font-size:14px}

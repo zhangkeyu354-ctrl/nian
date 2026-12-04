@@ -10,7 +10,7 @@
   --gold: #f2b33d;
   --panel: #fffaf2;
   --hd-gold: #d9a441;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   color: var(--ink);
   background:
     radial-gradient(120% 60% at 50% -10%, #fff8ec 0%, transparent 60%),
@@ -93,7 +93,7 @@
 .hd-cardlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 12px; justify-items: center; }
 
 /* ===== 对局 ===== */
-.hd-game { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; min-height: 100dvh; }
+.hd-game { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; min-height: var(--app-h, 100dvh); }
 .hd-topbar { display: flex; align-items: center; gap: 8px; }
 .hd-tb { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 12px; border-radius: 14px; background: #fff; border: 0; box-shadow: 0 0 0 1px var(--line), 0 3px 0 #eadfcf; font-size: 14px; font-weight: 600; color: var(--ink); }
 .hd-tb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -206,7 +206,7 @@
 
 /* 抽屉 */
 .hd-sheet-wrap { position: fixed; inset: 0; background: rgba(58, 42, 42, .45); z-index: 50; display: flex; align-items: flex-end; justify-content: center; animation: hd-fade .2s; }
-.hd-sheet { width: 100%; max-width: 560px; max-height: 78dvh; background: #fffaf2; border-radius: 24px 24px 0 0; display: flex; flex-direction: column; animation: hd-up .25s ease-out; box-shadow: 0 -10px 30px rgba(0, 0, 0, .15); }
+.hd-sheet { width: 100%; max-width: 560px; max-height: calc(78 * var(--app-vh, 1dvh)); background: #fffaf2; border-radius: 24px 24px 0 0; display: flex; flex-direction: column; animation: hd-up .25s ease-out; box-shadow: 0 -10px 30px rgba(0, 0, 0, .15); }
 .hd-tabs { display: flex; gap: 2px; padding: 12px 12px 0; overflow-x: auto; }
 .hd-tabs button { background: none; border: 0; padding: 8px 10px; font-size: 15px; color: var(--mute); border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 600; }
 .hd-tabs button.on { color: var(--coral-d); border-color: var(--coral); }
@@ -249,12 +249,12 @@
 .hd-final li.win { background: var(--gold); color: #4a2e00; }
 .hd-confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
 .hd-confetti i { position: absolute; top: -20px; left: var(--x); width: 9px; height: 14px; border-radius: 2px; background: var(--c); animation: hd-fall 2.6s cubic-bezier(.3, .6, .5, 1) var(--d) forwards; }
-@keyframes hd-fall { to { transform: translateY(105vh) rotate(720deg); opacity: .2; } }
+@keyframes hd-fall { to { transform: translateY(calc(105 * var(--app-vh, 1vh))) rotate(720deg); opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .hd-app *, .hd-fx, .hd-confetti i { animation: none !important; } }
 
 /* 2026-12-05 放大看牌：标题被压扁、说明只露一行半。放大时卡片高度随内容走，标题不收缩，说明完整显示 */
 .hd-card-band { flex-shrink: 0; }
-.hd-app .hd-zoom .hd-card.s-lg { --w: min(300px, 80vw); aspect-ratio: auto; height: auto; max-height: calc(100dvh - 190px); overflow-y: auto; }
+.hd-app .hd-zoom .hd-card.s-lg { --w: min(300px, 80vw); aspect-ratio: auto; height: auto; max-height: calc(var(--app-h, 100dvh) - 190px); overflow-y: auto; }
 .hd-app .hd-zoom .hd-card.s-lg .hd-card-art { width: 78%; align-self: center; }
 .hd-app .hd-zoom .hd-card.s-lg .hd-card-band { font-size: calc(var(--w) * .11); }
 .hd-app .hd-zoom .hd-card.s-lg .hd-card-text { flex-shrink: 0; -webkit-line-clamp: unset; display: block; font-size: 16px; line-height: 1.5; text-align: left; padding: 10px 6px 4px; }

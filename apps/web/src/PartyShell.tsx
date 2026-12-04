@@ -82,6 +82,24 @@ function PartyGame({ partyCode, entry, children }: { partyCode: string; entry: E
     mo.observe(root, { childList: true, subtree: true });
     return () => mo.disconnect();
   }, [ready]);
+  // 游戏里的「一整屏高」（100dvh 等）统一改成读 --app-h / --app-vh：
+  // 在派对里它们等于派对栏下面那块游戏区的高度，游戏就不会比自己的地方高出一截、把自己的顶栏推到派对栏底下。
+  useLayoutEffect(() => {
+    const root = frame.current;
+    if (!root) return;
+    const box = root.parentElement ?? root;
+    const set = () => {
+      const h = box.clientHeight;
+      if (h <= 0) return;
+      root.style.setProperty("--app-h", h + "px");
+      root.style.setProperty("--app-vh", h / 100 + "px");
+    };
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(box);
+    addEventListener("resize", set);
+    return () => { ro.disconnect(); removeEventListener("resize", set); };
+  }, [ready]);
   return ready ? <div ref={frame} className="party-game-frame">{children}</div> : <p>正在进入游戏…</p>;
 }
 

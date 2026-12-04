@@ -72,7 +72,7 @@
 .cs-settings .cs-primary { margin-top:16px; }
 
 /* 夜晚：画面居中，月光与等待指示，去掉突兀的红色光斑 */
-.cs-night { min-height:calc(100dvh - 260px); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 16px 56px; background:radial-gradient(ellipse 80% 55% at 50% 0%,#2a3e3d73,transparent 70%),linear-gradient(#0f1719,#0a0e0f); }
+.cs-night { min-height:calc(var(--app-h, 100dvh) - 260px); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 16px 56px; background:radial-gradient(ellipse 80% 55% at 50% 0%,#2a3e3d73,transparent 70%),linear-gradient(#0f1719,#0a0e0f); }
 .cs-night:has(.cs-card-row) { justify-content:flex-start; text-align:left; align-items:stretch; }
 .cs-night-moon { position:absolute; top:28px; right:15%; width:54px; height:54px; border-radius:50%; background:radial-gradient(circle at 38% 36%,#f3ecd6,#c9c0a4 60%,#9e967f); box-shadow:0 0 40px 10px #d9e2d322,0 0 120px 40px #8fa8a514; opacity:.82; }
 .cs-night-moon::after { content:""; position:absolute; inset:-1px -1px -1px 14px; border-radius:50%; background:#0d1416; opacity:.9; }

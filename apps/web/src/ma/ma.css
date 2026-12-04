@@ -7,7 +7,7 @@
   --chalk: #ffffff;
   --sun: #ffcd2e;
   --line: #d9ddd3;
-  min-height: 100vh;
+  min-height: var(--app-h, 100vh);
   color: var(--ink);
   background: repeating-linear-gradient(90deg, var(--turf) 0 64px, var(--turf-2) 64px 128px);
   font-family: var(--font-sans);
@@ -388,7 +388,7 @@
   overflow: auto;
 }
 .ma-lightbox > img {
-  max-height: 72vh;
+  max-height: calc(72 * var(--app-vh, 1vh));
   max-width: min(92vw, 420px);
   border-radius: 14px;
 }
@@ -516,8 +516,8 @@
 .ma-board-scroll.vertical {
   overflow-x: hidden;
   overflow-y: auto;
-  max-height: 64vh;
-  max-height: 64dvh;
+  max-height: calc(64 * var(--app-vh, 1vh));
+  max-height: calc(64 * var(--app-vh, 1dvh));
   overscroll-behavior-y: contain;
 }
 .ma-board-rot {
@@ -1102,11 +1102,11 @@
 /* ---------- 整屏赛道、折叠区块、放大按钮 ---------- */
 .ma-game {
   /* 赛道可用高度：屏幕高度减去顶栏、比分、操作区 */
-  --ma-board-h: calc(100dvh - 250px);
+  --ma-board-h: calc(var(--app-h, 100dvh) - 250px);
 }
 @media (min-width: 761px) {
   .ma-game {
-    --ma-board-h: calc(100vh - 220px);
+    --ma-board-h: calc(var(--app-h, 100vh) - 220px);
   }
 }
 .ma-board-scroll.fit {
@@ -1128,7 +1128,7 @@
   min-width: 0;
 }
 .ma-board-scroll.vertical.zoomed {
-  max-height: 72dvh;
+  max-height: calc(72 * var(--app-vh, 1dvh));
 }
 .ma-app .ma-zoom {
   min-height: 34px;
@@ -1341,7 +1341,7 @@
   max-width: 100%;
 }
 .ma-step-team.multi {
-  max-height: min(52vh, 420px);
+  max-height: min(calc(52 * var(--app-vh, 1vh)), 420px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-top: 6px;
@@ -1821,7 +1821,7 @@
   border-radius: 16px;
   box-shadow: 0 5px 0 var(--ink), 0 0 24px rgba(0, 0, 0, 0.35);
   padding: 8px 10px 10px;
-  max-height: 42vh;
+  max-height: calc(42 * var(--app-vh, 1vh));
   overflow: auto;
   animation: ma-bar-in 0.25s ease-out;
 }
@@ -1861,7 +1861,7 @@
 }
 .ma-center-card {
   position: sticky;
-  top: calc(50dvh - 90px);
+  top: calc(calc(50 * var(--app-vh, 1dvh)) - 90px);
   margin-top: 40px;
   pointer-events: auto;
 }
@@ -1874,7 +1874,7 @@
   padding: 8px;
   font-size: 13px;
   line-height: 1.35;
-  max-height: 60dvh;
+  max-height: calc(60 * var(--app-vh, 1dvh));
   overflow: auto;
 }
 .ma-cc.you:not(.waiting) {
@@ -2029,7 +2029,7 @@
   top: 90px;
 }
 .ma-center-lane:has(.ma-opt-racer) .ma-cc {
-  max-height: 70dvh;
+  max-height: calc(70 * var(--app-vh, 1dvh));
   font-size: 13px;
 }
 /* 重进房间：点自己的名字接回位置 */
@@ -2331,13 +2331,13 @@
 }
 .ma-overlay.ov-twist_card { background: rgba(16, 22, 44, .72); pointer-events: auto; }
 .ma-overlay.ov-curse_wand { background: rgba(16, 22, 44, .78); pointer-events: auto; }
-.ma-ov-curse { box-sizing: border-box; width: min(92vw, 460px); max-height: min(82dvh, 760px); overflow: auto; padding: clamp(16px, 4vw, 24px); text-align: center; color: var(--ink); background: var(--chalk); border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 8px 0 var(--ink), 0 0 42px rgba(190, 130, 255, .45); }
+.ma-ov-curse { box-sizing: border-box; width: min(92vw, 460px); max-height: min(calc(82 * var(--app-vh, 1dvh)), 760px); overflow: auto; padding: clamp(16px, 4vw, 24px); text-align: center; color: var(--ink); background: var(--chalk); border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 8px 0 var(--ink), 0 0 42px rgba(190, 130, 255, .45); }
 .ma-ov-curse > small { display: block; font-weight: 900; letter-spacing: .08em; }
 .ma-ov-curse h2 { margin: 8px 0; font-size: clamp(23px, 6vw, 30px); }
 .ma-ov-curse > p { margin: 8px 0; font-weight: 800; }
 .ma-ov-curse .ma-die { margin: 8px auto; }
 .ma-ov-curse-result { display: block; margin: 14px 0 10px; font-size: clamp(18px, 5vw, 23px); }
-.ma-ov-curse ol { max-height: 34dvh; margin: 0; padding: 0; overflow: auto; list-style: none; text-align: left; }
+.ma-ov-curse ol { max-height: calc(34 * var(--app-vh, 1dvh)); margin: 0; padding: 0; overflow: auto; list-style: none; text-align: left; }
 .ma-ov-curse li { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 5px 10px; margin: 5px 0; border: 2px solid var(--ink); border-radius: 10px; background: #fff; font-weight: 800; }
 .ma-ov-curse li .ma-dot { flex: none; }
 .ma-ov-curse li small { margin-left: auto; white-space: nowrap; opacity: .7; }
@@ -3027,7 +3027,7 @@
   .ma-topbar button { min-width: 44px; min-height: 44px !important; }
 }
 .ma-mine-title>span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-.ma-skill-flight .ma-ov-skill { max-height:calc(100dvh - 48px);overflow:auto;scrollbar-width:thin; }
+.ma-skill-flight .ma-ov-skill { max-height:calc(var(--app-h, 100dvh) - 48px);overflow:auto;scrollbar-width:thin; }
 .ma-dice3d.is-six::after { animation-delay:var(--ma-dice-settle-ms,620ms); }
 
 /* Light hand-ink finish, also used while WebGL loads or is unavailable. */
@@ -3063,7 +3063,7 @@
 
 /* ── 扭扭赛道：事件卡 ── */
 .ma-twist-reveal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,8,24,.62);backdrop-filter:blur(2px)}
-.ma-twist-pop{width:min(360px,100%);max-height:calc(100dvh - 32px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px 16px 16px;border-radius:18px;background:#1f1840;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:ma-twist-in .35s ease-out}
+.ma-twist-pop{width:min(360px,100%);max-height:calc(var(--app-h, 100dvh) - 32px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px 16px 16px;border-radius:18px;background:#1f1840;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:ma-twist-in .35s ease-out}
 .ma-twist-title{margin:0;text-align:center;font-weight:800;font-size:15px;letter-spacing:.06em;color:#ffd75e}
 .ma-twist-card{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:14px;background:linear-gradient(160deg,#fff7e0,#ffe2a8);color:#2a1d0a;border:3px solid #ffb400}
 .ma-twist-card small{font-size:11px;font-weight:700;color:#a06a00;letter-spacing:.08em}

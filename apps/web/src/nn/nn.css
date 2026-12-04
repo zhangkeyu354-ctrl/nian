@@ -16,7 +16,7 @@
   --nn-title: "ZCOOL XiaoWei", "Songti SC", "STSong", serif;
 }
 .nn-app {
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   color: var(--nn-text);
   background:
     radial-gradient(130% 55% at 80% -8%, rgba(88, 62, 140, 0.55) 0%, transparent 60%),
@@ -430,7 +430,7 @@ button.nn-card:active { transform: scale(.97); }
 /* 底部抽屉 */
 .nn-sheet-mask { position: fixed; inset: 0; z-index: 90; background: rgba(6,4,10,.6); animation: nn-fade .2s ease both; }
 .nn-sheet {
-  position: absolute; left: 0; right: 0; bottom: 0; max-width: 760px; margin: 0 auto; max-height: 78dvh; display: flex; flex-direction: column;
+  position: absolute; left: 0; right: 0; bottom: 0; max-width: 760px; margin: 0 auto; max-height: calc(78 * var(--app-vh, 1dvh)); display: flex; flex-direction: column;
   padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0;
   background: linear-gradient(180deg, #2a2139, #18121f); border-top: 1px solid var(--nn-line2); animation: nn-up .28s cubic-bezier(.2,.9,.3,1) both;
 }

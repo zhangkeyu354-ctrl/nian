@@ -9,7 +9,7 @@ body.ps-body { background: #17184a; }
   --ps-ink: #23204a;
   --ps-text: #ecebff;
   --ps-mute: #a6a7d6;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   color: var(--ps-text);
   /* 原版宣传照里的星点桌布：宝蓝绒布 + 金色亮片圆点与放射星（apps/web/public/assets/presages/cloth.svg，按照片重画的无缝图案） */
   background:
@@ -183,7 +183,7 @@ body.ps-body { background: #17184a; }
 
 /* ---------- 弹层 ---------- */
 .ps-sheet-bg { position: fixed; inset: 0; background: #05061ccc; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
-.ps-sheet { width: 100%; max-width: 520px; max-height: 88dvh; display: flex; flex-direction: column; background: linear-gradient(#24257a, #17184f); border-radius: 18px 18px 0 0; border: 1px solid #f2c14e44; border-bottom: 0; animation: ps-up 0.22s ease-out; }
+.ps-sheet { width: 100%; max-width: 520px; max-height: calc(88 * var(--app-vh, 1dvh)); display: flex; flex-direction: column; background: linear-gradient(#24257a, #17184f); border-radius: 18px 18px 0 0; border: 1px solid #f2c14e44; border-bottom: 0; animation: ps-up 0.22s ease-out; }
 @keyframes ps-up { from { transform: translateY(40px); opacity: 0; } }
 .ps-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
 .ps-sheet-head b { color: var(--ps-gold); font-size: 17px; }
@@ -201,7 +201,7 @@ body.ps-body { background: #17184a; }
 .ps-pick-row { display: flex; gap: 6px; overflow-x: auto; padding: 16px 2px 4px; }
 
 /* ---------- 牌桌 ---------- */
-.ps-game { max-width: 560px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); }
+.ps-game { max-width: 560px; margin: 0 auto; min-height: var(--app-h, 100dvh); display: flex; flex-direction: column; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); }
 .ps-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 2px 4px; }
 .ps-score { display: flex; gap: 10px; }
 .ps-score-team { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ps-gold); letter-spacing: 1px; padding: 3px 8px 3px 4px; border-radius: 999px; background: #ffffff0d; }
@@ -225,7 +225,7 @@ body.ps-body { background: #17184a; }
 
 /* ---------- 结算 ---------- */
 .ps-over { position: fixed; inset: 0; z-index: 45; background: #05061cd9; display: grid; place-items: center; padding: 16px; animation: ps-up 0.25s; }
-.ps-over-card { width: 100%; max-width: 400px; max-height: 92dvh; overflow: auto; padding: 22px 18px 18px; border-radius: 20px; text-align: center; background: linear-gradient(#26277e, #16174c); border: 1px solid #f2c14e66; box-shadow: 0 20px 60px #000a; }
+.ps-over-card { width: 100%; max-width: 400px; max-height: calc(92 * var(--app-vh, 1dvh)); overflow: auto; padding: 22px 18px 18px; border-radius: 20px; text-align: center; background: linear-gradient(#26277e, #16174c); border: 1px solid #f2c14e66; box-shadow: 0 20px 60px #000a; }
 .ps-over-card h2 { margin: 6px 0; color: var(--ps-gold); font-size: 24px; }
 .ps-over-card p { margin: 6px 0; font-size: 14px; }
 .ps-over-mark { font-size: 46px; line-height: 1; text-shadow: 0 0 24px currentColor; }
@@ -277,7 +277,7 @@ body.ps-body { background: #17184a; }
 .ps-back-eye { border-color: var(--ps-gold); box-shadow: 0 0 0 1px #f2c14e33; }
 .ps-sheet { background: linear-gradient(#1c2e72, #101d4d); box-shadow: 0 -10px 40px #000a; }
 .ps-over-card { background: radial-gradient(120% 80% at 50% 0%, #2a3b8e, #101d4d); }
-@media (max-height: 720px) { .ps-table { max-height: 50dvh; } }
+@media (max-height: 720px) { .ps-table { max-height: calc(50 * var(--app-vh, 1dvh)); } }
 
 .ps-emotes { bottom: auto; top: 58px; right: 8px; flex-direction: column; }
 .ps-emotes .ps-icon { width: 32px; height: 32px; font-size: 15px; background: #0b1638cc; }
@@ -289,7 +289,7 @@ body.ps-body { background: #17184a; }
 .ps-game, .ps-lobby { position: relative; z-index: 1; }
 
 /* ---------- 牌桌 v3：对手条 + 牌垫 + 大手牌 ---------- */
-.ps-game { --hw: clamp(84px, min(calc((100vw - 40px) / 3.5), calc((100dvh - 620px) * 0.5)), 116px); height: 100dvh; min-height: 0; overflow: hidden; }
+.ps-game { --hw: clamp(84px, min(calc((100vw - 40px) / 3.5), calc((var(--app-h, 100dvh) - 620px) * 0.5)), 116px); height: var(--app-h, 100dvh); min-height: 0; overflow: hidden; }
 .ps-top { position: static; margin: 0; padding: 8px 2px 2px; background: none; }
 .ps-opps { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
 .ps-pl { flex: 1 1 0; max-width: 112px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 5px; border-radius: 14px; background: #0a1438b3; border: 1.5px solid #ffffff14; box-shadow: 0 4px 12px #0006; transition: border-color .2s, box-shadow .2s; }
@@ -307,7 +307,7 @@ body.ps-body { background: #17184a; }
 
 /* 牌垫：深色绒面 + 双层金边 + 四角月亮星纹 */
 .ps-mat {
-  --tw: clamp(66px, calc((100dvh - 540px) * 0.29), 108px);
+  --tw: clamp(66px, calc((var(--app-h, 100dvh) - 540px) * 0.29), 108px);
   position: relative;
   margin: 10px 0 0;
   padding: 26px 10px 18px;
@@ -324,7 +324,7 @@ body.ps-body { background: #17184a; }
   flex-direction: column;
   justify-content: center;
 }
-.ps-mat.n4 { --tw: clamp(70px, calc((100dvh - 540px) * 0.3), 112px); }
+.ps-mat.n4 { --tw: clamp(70px, calc((var(--app-h, 100dvh) - 540px) * 0.3), 112px); }
 .ps-mat-corner { position: absolute; width: 34px; height: 34px; opacity: .85; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='%23f2c14e' stroke-width='1.2'%3E%3Cpath d='M3 31V13A10 10 0 0 1 13 3h18'/%3E%3Cpath d='M8 31V16a8 8 0 0 1 8-8h15'/%3E%3Ccircle cx='9' cy='9' r='2.2' fill='%23f2c14e' stroke='none'/%3E%3Cpath d='M20 12a4 4 0 1 0 4 4 3.2 3.2 0 1 1-4-4z' fill='%23f2c14e' stroke='none'/%3E%3C/svg%3E") center / contain no-repeat; }
 .ps-mat-corner.tl { left: 6px; top: 6px; }
 .ps-mat-corner.tr { right: 6px; top: 6px; transform: scaleX(-1); }
@@ -363,7 +363,7 @@ body.ps-body { background: #17184a; }
 .ps-peeks span { background: #0b1440cc; padding: 2px 8px; border-radius: 999px; }
 .ps-status { margin-top: 6px; padding: 4px 12px; font-size: 13px; }
 .ps-hand { flex: none; padding-top: 12px; }
-@media (min-height: 900px) { .ps-game { height: auto; min-height: 100dvh; overflow: visible; } }
+@media (min-height: 900px) { .ps-game { height: auto; min-height: var(--app-h, 100dvh); overflow: visible; } }
 .ps-mat + .ps-flash, .ps-flash { margin: 6px auto 0; padding: 4px 12px; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 8px; font-size: 12.5px; width: fit-content; max-width: 100%; border-radius: 999px; }
 .ps-flash small { font-size: 11.5px; }
 .ps-flash ~ .ps-status { display: none; }
