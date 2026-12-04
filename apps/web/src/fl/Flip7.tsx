@@ -272,9 +272,9 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
   return (
     <main className={"fl-app fl-game" + (myTurn || choosing ? " acting" : "")}>
       <header className="fl-topbar">
-        <button className="fl-tb" onClick={() => setSheet("menu")} aria-label="菜单"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+        <button className="fl-tb" onClick={() => setSheet("menu")} aria-label="菜单"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>菜单</span></button>
         <div className="fl-tb-mid"><b>第 {v.round} 轮</b><span>先到 {v.target} 分</span></div>
-        <button className="fl-tb" onClick={() => setSheet("log")} aria-label="记录"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg></button>
+        <button className="fl-tb" onClick={() => setSheet("log")} aria-label="记录"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg><span>记录</span></button>
       </header>
 
       <section className={"fl-opps n" + Math.min(n - 1, 9)} aria-label="其他玩家">
@@ -365,7 +365,7 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
         ) : myTurn ? (
           <div className="fl-choice">
             <button className="fl-stay" data-testid="fl-stay" disabled={room.pending || mine.line.length + mine.mods.length === 0} onClick={() => act({ type: "STAY" })}>
-              <b>停牌</b><small>锁定 {mine.points} 分</small>
+              <b>停牌</b><small>{mine.line.length + mine.mods.length === 0 ? "还没有牌，先翻一张" : `锁定 ${mine.points} 分`}</small>
             </button>
             <button className="fl-hit" data-testid="fl-hit" disabled={room.pending} onClick={() => { feel("tap"); room.act({ type: "HIT" }); }}>
               <b>要牌</b><small>{mine.second ? "有第二次机会" : mine.line.length ? `爆牌 ${risk}%` : "翻一张"}</small>
@@ -440,6 +440,41 @@ function Sheet({ room, v, tab, setTab }: { room: Room; v: FLView; tab: Tab; setT
   );
 }
 
+/* ---------------- 最后一轮：先看本轮结果 ---------------- */
+function RoundView({ v, name, gain, best, onNext }: { room: Room; v: FLView; name: (i: number) => string; gain: number; best: number; onNext: () => void }) {
+  const r = v.result!;
+  const order = v.players.map((_, i) => i).sort((a, b) => r.gains[b] - r.gains[a]);
+  return (
+    <main className="fl-app fl-result">
+      <section className="fl-result-hero">
+        <p className="fl-result-round">第 {v.round} 轮结束 · 最后一轮</p>
+        <h2>{r.flip7 !== null ? `${name(r.flip7)} FLIP 7！` : r.gains.every((g) => g === 0) ? "全员爆牌" : `${name(best)}${best === v.me ? "" : " "}本轮最高 +${r.gains[best]}`}</h2>
+        <p className={"fl-mine" + (gain > 0 ? " good" : " bad")}>你本轮 +{gain} 分</p>
+      </section>
+      <section className="fl-panel">
+        <h2>本轮得分</h2>
+        <ul className="fl-score">
+          {order.map((i, k) => {
+            const l = r.lines[i];
+            return (
+              <li key={i} className={(i === v.me ? "me " : "") + "s-" + l.status}>
+                <span className="rk">{k + 1}</span>
+                <span className="nm"><b>{short(v.players[i].name)}</b><span className={"fl-chip s-" + l.status}>{STATUS[l.status]}</span></span>
+                <span className="gain">{l.status === "bust" ? "0" : "+" + r.gains[i]}</span>
+                <span className="tot">{v.players[i].score}</span>
+                <span className="cards">{sortLine(l.line).map((c) => <CardFace key={c} card={c} size="xs" />)}{l.mods.map((c, j) => <CardFace key={"m" + j} card={c} size="xs" />)}{!l.line.length && !l.mods.length && <small>没有牌</small>}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <div className="fl-dock">
+        <button className="fl-primary" data-testid="fl-final" onClick={onNext}>看最终排名 ›</button>
+      </div>
+    </main>
+  );
+}
+
 /* ---------------- 结算：整页 ---------------- */
 function Result({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
   const r = v.result!;
@@ -452,6 +487,8 @@ function Result({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
   const iWon = v.winners.includes(v.me);
   useEffect(() => { feel(done ? (iWon ? "win" : "lose") : gain > 0 ? "win" : "lose"); }, []);
   const best = r.gains.indexOf(Math.max(...r.gains));
+  const [showFinal, setShowFinal] = useState(false);
+  if (done && !showFinal) return <RoundView room={room} v={v} name={name} gain={gain} best={best} onNext={() => setShowFinal(true)} />;
   return (
     <main className={"fl-app fl-result" + (done ? " final" : "")}>
       {(done ? iWon : r.flip7 === v.me) && <div className="fl-confetti" aria-hidden="true">{Array.from({ length: 30 }, (_, k) => <i key={k} style={{ "--x": `${(k * 37) % 100}%`, "--d": `${(k % 7) * 0.17}s`, "--c": NUM_COLOR[(k % 12) + 1] } as React.CSSProperties} />)}</div>}

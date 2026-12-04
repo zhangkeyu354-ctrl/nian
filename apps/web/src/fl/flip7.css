@@ -98,7 +98,7 @@
 .fl-game { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; padding-bottom: 0; }
 .fl-game > * { flex: none; }
 .fl-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fl-tb { width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, .08); display: grid; place-items: center; }
+.fl-tb { min-width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, .08); display: flex; align-items: center; gap: 4px; padding: 0 10px; font-size: 13px; font-weight: 700; }
 .fl-tb svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
 .fl-tb-mid { text-align: center; display: grid; }
 .fl-tb-mid b { font-size: 16px; }
@@ -288,7 +288,7 @@
   .fl-deck { transform: scale(.7); margin: -14px -10px; }
   .fl-flip-who { font-size: 12px; }
   .fl-risk { display: none; }
-  .fl-topbar .fl-tb { width: 36px; height: 36px; }
+  .fl-topbar .fl-tb { height: 36px; }
   .fl-status { min-height: 0; padding: 8px 12px; }
   .fl-status p { display: none; }
   .fl-me { padding: 8px 10px 10px; }
