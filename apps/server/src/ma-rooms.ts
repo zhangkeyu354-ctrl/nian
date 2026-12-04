@@ -317,6 +317,7 @@ export function maErrorText(e: unknown): { error: string; code: string } {
     ALREADY_STARTED: "游戏已经开始了。如果你本来就在这局里，请点上面自己的名字接回位置。",
     NAME_TAKEN: "这个名字已经在房间里了。",
     HOST_ONLY: "只有房主可以这样做。",
+    PARTY_ROOM: "请先回到派对房。",
     NOT_STARTED: "游戏还没开始。",
     NAME_REQUIRED: "请填写昵称。",
     MA_NEED_PLAYERS: "至少需要 2 人才能开始。",
@@ -332,7 +333,7 @@ const sockRoom = (code: string) => "ma:" + code;
 export function attachMagicalAthlete(
   io: Server,
   dataDir: string,
-  opts: { maxRooms: number; idleMs: number },
+  opts: { maxRooms: number; idleMs: number; belongsToParty?: (code: string) => boolean },
 ) {
   const store = new MARoomStore(dataDir);
   const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0;
@@ -453,6 +454,18 @@ export function attachMagicalAthlete(
         return { token };
       }),
     );
+    socket.on("room:dissolve:ma", guarded((req: { code: string }) => {
+      const room = find(req?.code) ?? fail("NO_ROOM");
+      if (socket.data.maRoom !== room || !room.file.hostId || socket.data.maSeat !== room.file.hostId) throw new Error("HOST_ONLY");
+      if (opts.belongsToParty?.(room.code)) throw new Error("PARTY_ROOM");
+      rmSync(join(dataDir, room.code + ".json"), { force: true });
+      store.rooms.delete(room.code);
+      store.touched.delete(room.code);
+      clearTimeout(botTimers.get(room.code));
+      botTimers.delete(room.code);
+      reclaims.detachDissolvedRoom(room, "room:dissolved:ma");
+      return {};
+    }));
     socket.on("seat:reclaim-decide:ma", (req: { game?: string; code?: string; id?: string; allow?: boolean }, ack?: (result: { ok: boolean }) => void) => {
       if (req?.game !== "ma") return;
       const room = find(req.code);

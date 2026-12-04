@@ -1,4 +1,5 @@
 import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
+import { useRoomDissolve } from "../RoomDissolve.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import type { CNView } from "../../../../packages/codenames/src/privacy.ts";
@@ -129,7 +130,9 @@ type Net = ReturnType<typeof useCNRoom>;
 
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useCNRoom(code, { token });
+  const dissolve = useRoomDissolve(net.socket, "cn", code, "cn-seat-" + code);
   const snap = net.snap;
+  if (dissolve.closed) return <main className="cn-home"><Masthead small /><section className="cn-panel"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
   const approval = <SeatReclaimDialog socket={net.socket} game="cn" code={code} />;
   if (!snap)
     return (<>
@@ -160,6 +163,10 @@ function Room({ code, token }: { code: string; token?: string }) {
       ) : (
         <Lobby snap={snap} net={net} />
       )}
+      {!token && snap.mySeat && snap.players.some(player => player.playerId === snap.mySeat && player.host) && <section className="cn-panel">
+        <button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>
+        {dissolve.error && <p role="alert">{dissolve.error}</p>}
+      </section>}
     </>
   );
 }

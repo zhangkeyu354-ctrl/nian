@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
+import { useRoomDissolve } from "../RoomDissolve.tsx";
 import {
   RACER_BY_ID,
   racerName,
@@ -146,11 +147,17 @@ function useShareUrl(code: string) {
 
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useMARoom(code, { token });
+  const dissolve = useRoomDissolve(net.socket, "ma", code, "ma-seat-" + code);
   const snap = net.snap;
   const [watching, setWatching] = useState(false);
+  if (dissolve.closed) return <main className="ma-home"><Masthead small /><section className="ma-panel"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
   const withReclaim = (content: React.ReactNode) => <>
     <SeatReclaimDialog socket={net.socket} game="ma" code={code} />
     {content}
+    {!token && snap?.mySeat && snap.players.some(player => player.playerId === snap.mySeat && player.host) && <section className="ma-panel">
+      <button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>
+      {dissolve.error && <p role="alert">{dissolve.error}</p>}
+    </section>}
   </>;
   if (!snap)
     return withReclaim(

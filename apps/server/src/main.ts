@@ -553,12 +553,15 @@ const nnStore = attachNightNinja(
   resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.NN_ALLOW_FIXED_SEED === "1" },
 );
+const belongsToParty = (game: string, code: string) => [...partyStore.rooms.values()].some(
+  room => room.status.type === "IN_GAME" && room.status.game === game && room.status.code === code,
+);
 const hdStore = attachCriminalDance(
   io,
   resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms")),
   {
     maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HD_ALLOW_FIXED_SEED === "1",
-    belongsToParty: code => [...partyStore.rooms.values()].some(room => room.status.type === "IN_GAME" && room.status.game === "hd" && room.status.code === code),
+    belongsToParty: code => belongsToParty("hd", code),
   },
 );
 const maStore = attachMagicalAthlete(
@@ -567,6 +570,7 @@ const maStore = attachMagicalAthlete(
   {
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
+    belongsToParty: code => belongsToParty("ma", code),
   },
 );
 
@@ -577,6 +581,7 @@ const cnStore = attachCodenames(
   {
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
+    belongsToParty: code => belongsToParty("cn", code),
   },
 );
 

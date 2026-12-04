@@ -318,6 +318,7 @@ export function cnErrorText(e: unknown): { error: string; code: string } {
     ROOM_FULL: `房间已满（最多 ${MAX_PLAYERS} 人）。`,
     ALREADY_STARTED: "游戏已经开始了，等这局结束再换队。",
     HOST_ONLY: "只有房主可以这样做。",
+    PARTY_ROOM: "请先回到派对房。",
     NOT_STARTED: "游戏还没开始。",
     NAME_REQUIRED: "请填写昵称。",
     CN_NEED_PLAYERS: "每队至少 2 人（1 名队长 + 至少 1 名猜词队员）才能开始。",
@@ -339,7 +340,7 @@ const sockRoom = (code: string) => "cn:" + code;
 export function attachCodenames(
   io: Server,
   dataDir: string,
-  opts: { maxRooms: number; idleMs: number; timing?: CNTiming },
+  opts: { maxRooms: number; idleMs: number; timing?: CNTiming; belongsToParty?: (code: string) => boolean },
 ) {
   const store = new CNRoomStore(dataDir, opts.timing ?? timingFromEnv());
   const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0;
@@ -451,6 +452,17 @@ export function attachCodenames(
         return { token };
       }),
     );
+    socket.on("room:dissolve:cn", guarded((req: { code: string }) => {
+      const room = find(req?.code) ?? fail("NO_ROOM");
+      if (socket.data.cnRoom !== room || !room.file.hostId || socket.data.cnSeat !== room.file.hostId) throw new Error("HOST_ONLY");
+      if (opts.belongsToParty?.(room.code)) throw new Error("PARTY_ROOM");
+      rmSync(join(dataDir, room.code + ".json"), { force: true });
+      store.rooms.delete(room.code);
+      store.touched.delete(room.code);
+      if (room.timer) clearTimeout(room.timer);
+      reclaims.detachDissolvedRoom(room, "room:dissolved:cn");
+      return {};
+    }));
     socket.on("seat:reclaim-decide:cn", (req: { game?: string; code?: string; id?: string; allow?: boolean }, ack?: (result: { ok: boolean }) => void) => {
       if (req?.game !== "cn") return;
       const room = find(req.code);
