@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
@@ -510,7 +511,7 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
       setNotice("请复制地址栏链接邀请朋友");
     }
   };
-  return (
+  return tokenRoomView(net, "nd", !!credentials.code, "nd-primary", (
     <main
       className={`nd-world nd-answer-cards ${keyboard ? "nd-keyboard" : ""} ${skipped ? "nd-skip" : ""}`}
       style={
@@ -1448,5 +1449,5 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
         )}
       </dialog>
     </main>
-  );
+  ), ".nd-top");
 }

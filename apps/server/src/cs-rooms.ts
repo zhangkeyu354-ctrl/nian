@@ -31,6 +31,7 @@ function shiftDeadlines(state: GameState, delta: number): GameState {
 }
 
 export class CrimeSceneRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(public file: CrimeSceneRoomFile) {}
 

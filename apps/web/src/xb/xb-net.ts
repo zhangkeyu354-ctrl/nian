@@ -1,4 +1,5 @@
 import { safeGet, safeSet } from "./storage.ts";
+import { bindTokenReclaim, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -11,7 +12,7 @@ import {
   type XBSnapshot,
   type XBEffect,
 } from "../../../../packages/shared/src/xb-protocol.ts";
-interface Reply {
+interface Reply extends TokenRoomAck {
   ok: boolean;
   error?: string;
   code?: string;
@@ -46,14 +47,29 @@ export function useXB(code: string, partyToken?: string) {
     const s = io({ reconnection: true });
     socket.current = s;
     const key = "xb-token:" + code;
+    const removeSeat = () => { try { localStorage.removeItem(key); } catch {} };
+    const replaced = () => {
+      removeSeat();
+      setSnapshot(null);
+      setError("座位已在其他设备登录");
+    };
     const update = (v: XBSnapshot) =>
       setSnapshot((old) => (old && old.version > v.version ? old : v));
+    const unbind = bindTokenReclaim(s, "xb", () => code, token => {
+      safeSet("local", key, token);
+      send(E.join, { code, token }).then(result => {
+        if (result.replaced) return replaced();
+        if (result.snapshot) update(result.snapshot);
+        setError("");
+      }).catch(error => setError(error.message));
+    }, setError, replaced);
     s.on("connect", () => {
       const token = partyToken ?? safeGet("local", key);
       setError("");
       if (code && token) {
         send(E.join, { code, token })
           .then((r) => {
+            if (r.replaced) replaced();
             if (r.snapshot) update(r.snapshot);
             setConnected(true);
           })
@@ -73,6 +89,7 @@ export function useXB(code: string, partyToken?: string) {
       setSnapshot((old) => (old ? { ...old, funHits } : old)),
     );
     return () => {
+      unbind();
       s.disconnect();
       socket.current = null;
     };
@@ -84,6 +101,10 @@ export function useXB(code: string, partyToken?: string) {
     setError("");
     try {
       const r = await send(event, data);
+      if (r.pending) {
+        setError("等待房主或其他玩家上线确认");
+        return null;
+      }
       if (r.snapshot) setSnapshot(r.snapshot);
       if (r.token) safeSet("local", "xb-token:" + code, r.token);
       return r;
@@ -99,6 +120,7 @@ export function useXB(code: string, partyToken?: string) {
     setBatches((old) => ackEffects(old, through));
   return {
     snapshot,
+    socket: socket.current,
     connected,
     error,
     busy,

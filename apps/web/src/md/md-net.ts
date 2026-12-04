@@ -1,3 +1,4 @@
+import { bindTokenReclaim, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -40,7 +41,7 @@ export function useMDRoom(credentials?: { code?: string; token?: string }) {
     offset.current = s.serverNow - Date.now();
     setSnapshot(s);
   };
-  const request = (event: string, data: unknown): Promise<MDAck> =>
+  const request = (event: string, data: unknown): Promise<MDAck & TokenRoomAck> =>
     new Promise((resolve) => {
       if (!socket.current?.connected)
         return resolve({ ok: false, error: "连接已断开，正在重连…" });
@@ -51,17 +52,32 @@ export function useMDRoom(credentials?: { code?: string; token?: string }) {
           resolve(err ? { ok: false, error: "连接超时，请重试" } : ack);
         });
     });
+  const clearSeat = () => {
+    token.current = "";
+    try { localStorage.removeItem("md:" + code.current); } catch {}
+  };
   const sync = async () => {
     if (!code.current) return;
     const a = await request(E.join, {
       code: code.current,
       ...(token.current ? { token: token.current } : {}),
     });
+    if (a.replaced) clearSeat();
     if (!a.ok) setError(a.error ?? "无法加入房间");
   };
   useEffect(() => {
     const s = io({ transports: ["websocket", "polling"] });
     socket.current = s;
+    bindTokenReclaim(s, "md", () => code.current, fresh => {
+      token.current = fresh;
+      storage.set("md:" + code.current, fresh);
+      setError("");
+      void sync();
+    }, setError, () => {
+      clearSeat();
+      void sync();
+      setError("座位已在其他设备登录");
+    });
     s.on("connect", () => {
       setOnline(true);
       void sync();
@@ -89,6 +105,10 @@ export function useMDRoom(credentials?: { code?: string; token?: string }) {
   };
   const claim = async (name: string) => {
     const a = await request(E.claim, { code: code.current, name });
+    if (a.pending) {
+      setError("等待房主或其他玩家上线确认");
+      return false;
+    }
     if (a.ok && a.token) {
       token.current = a.token;
       storage.set("md:" + code.current, a.token);
@@ -99,6 +119,7 @@ export function useMDRoom(credentials?: { code?: string; token?: string }) {
   };
   return {
     snapshot,
+    socket: socket.current,
     online,
     pending,
     error,
@@ -128,6 +149,7 @@ export function useMDRoom(credentials?: { code?: string; token?: string }) {
           code: code.current,
           ...(token.current ? { token: token.current } : {}),
         });
+        if (a.replaced) clearSeat();
         if (!a.ok) {
           setError(a.error ?? "房间不存在");
           return false;

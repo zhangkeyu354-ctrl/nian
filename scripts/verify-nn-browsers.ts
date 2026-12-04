@@ -29,6 +29,7 @@ const errors: string[] = [];
 const phone = async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   ctx.setDefaultTimeout(4000);
+  ctx.setDefaultNavigationTimeout(20_000);
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && !m.text().includes("404") && errors.push(m.text()));

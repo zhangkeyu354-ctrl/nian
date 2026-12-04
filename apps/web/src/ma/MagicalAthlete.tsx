@@ -791,13 +791,17 @@ export function TwistReveal({ card, racer, onDone }: { card: number; racer: stri
 /** 本场已翻开的事件卡：随时点开再看 */
 function TwistDeck({ drawn }: { drawn: number[] }) {
   const [open, setOpen] = useState(false);
+  const close = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    setOpen(false);
+  };
   return (
     <>
       <button type="button" className={"ma-twist-deck" + (drawn.length ? " has" : "")} data-testid="ma-twist-deck" onClick={() => setOpen(true)}>
         🃏 事件卡{drawn.length ? ` ${drawn.length}` : ""}
       </button>
-      {open && (
-        <div className="ma-twist-reveal" role="dialog" aria-modal="true" aria-label="本场事件卡" data-testid="ma-twist-list" onClick={() => setOpen(false)}>
+      {open && createPortal(
+        <div className="ma-app ma-lightbox-root"><div className="ma-twist-reveal" role="dialog" aria-modal="true" aria-label="本场事件卡" data-testid="ma-twist-list" onClick={close}>
           <div className="ma-twist-pop list" onClick={(e) => e.stopPropagation()}>
             <p className="ma-twist-title">本场事件卡</p>
             {drawn.length ? (
@@ -810,9 +814,9 @@ function TwistDeck({ drawn }: { drawn: number[] }) {
             ) : (
               <p className="ma-twist-empty">还没翻开。第一次有人冲过 TWIST 格时会翻开一张事件卡（每场最多一次，「观众渴求混乱」会再连抽两张）。</p>
             )}
-            <button type="button" className="ma-twist-ok" onClick={() => setOpen(false)}>关闭</button>
+            <button type="button" className="ma-twist-ok" onClick={close}>关闭</button>
           </div>
-        </div>
+        </div></div>, document.body,
       )}
     </>
   );

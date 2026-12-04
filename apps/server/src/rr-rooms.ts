@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -351,7 +352,17 @@ export function attachReflexRace(
     if (n) console.log(`清理闲置眼疾手快房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
+  const lifecycle = tokenRoomLifecycle(io, "rr", store.rooms, dataDir, sockRoom, {
+    seatSession: true,
+    save: room => store.save(room),
+    remove: room => {
+      rmSync(join(dataDir, room.code + ".json"), { force: true });
+      store.touched.delete(room.code);
+      if (room.timer) clearTimeout(room.timer);
+    },
+  });
   const broadcast = (room: RRRoom) => {
+    lifecycle.refresh(room);
     const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
@@ -435,6 +446,7 @@ export function attachReflexRace(
         return { code: store.create().code };
       }),
     );
+    lifecycle.attach(socket, broadcast);
     socket.on(
       RR_EVENTS.join,
       guarded((req: { code: string; token?: string }) => {
@@ -442,14 +454,16 @@ export function attachReflexRace(
         const me = room.idByToken(req.token);
         attach(room, me);
         broadcast(room);
-        return { snapshot: room.snapshot(me) };
+        return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
       }),
     );
     socket.on(
       RR_EVENTS.claim,
       guarded((req: { code: string; name: string }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
-        const token = room.claim(String(req.name ?? ""));
+        const name = String(req.name ?? "").trim().slice(0, 12);
+        if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
+        const token = room.claim(name);
         store.save(room);
         attach(room, room.idByToken(token));
         broadcast(room);

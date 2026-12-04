@@ -1,5 +1,6 @@
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import {
   mkdirSync,
   readFileSync,
@@ -49,6 +50,7 @@ interface File {
   updatedAt: number;
 }
 export class DMRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(
     public file: File,
@@ -276,7 +278,9 @@ export function attachDyingMessage(
     }
   }
   const channel = (code: string) => "dm:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "dm", rooms, directory, channel);
   const broadcast = (r: DMRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const socket = io.sockets.sockets.get(id);
       if (socket)
@@ -352,16 +356,19 @@ export function attachDyingMessage(
       rooms.set(code, r);
       return { code };
     });
+    lifecycle.attach(socket, broadcast);
     handle(DM_EVENTS.join, (req) => {
       const r = find(req.code);
       r.tick();
       attach(r, req.token);
       broadcast(r);
-      return { snapshot: r.snapshot(req.token) };
+      return { snapshot: r.snapshot(req.token), replaced: !!req.token && !r.me(req.token) };
     });
     handle(DM_EVENTS.claim, (req) => {
       const r = find(req.code);
       if (r.me(socket.data.dmToken)) throw Error("已经入座");
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);
       broadcast(r);

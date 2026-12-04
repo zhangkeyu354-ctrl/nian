@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { ActionDock, CountdownRing, PhaseBanner } from "../dm/Polish.tsx";
@@ -942,13 +943,13 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
           等待房主开始下一局…
         </button>
       );
-    return (
+    return tokenRoomView(net, "ss", !!credentials.code, "ss-btn", (
       <button className="ss-primary" disabled>
         {v.phase === "PACK" && me?.submitted
           ? "已锁定，等待其他旅客…"
           : `等待 ${waitName}…`}
       </button>
-    );
+    ));
   };
   const mainActive =
     canSubmit ||
@@ -977,7 +978,7 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
     wasActive.current = !!mainActive;
   }, [mainActive, v?.round, v?.phase]);
   const statusCount = Number(!net.online) + Number(!!net.error);
-  return (
+  return tokenRoomView(net, "ss", !!credentials.code, "ss-btn", (
     <main
       className={`ss-world ${statusCount ? "ss-has-status" : ""} ${statusCount === 2 ? "ss-status-two" : ""}`}
       data-testid="ss-world"
@@ -1872,5 +1873,5 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
         </div>
       )}
     </main>
-  );
+  ), ".ss-topbar");
 }

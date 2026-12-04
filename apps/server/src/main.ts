@@ -32,7 +32,7 @@ import { xiabaiwangParty } from "./party-adapters/xb.ts";
 import { dbdParty } from "./party-adapters/dbd.ts";
 import { decryptoParty } from "./party-adapters/dc.ts";
 import { witchTownParty } from "./party-adapters/wt.ts";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { extname, join, normalize, resolve } from "node:path";
@@ -785,6 +785,22 @@ io.on("connection", (socket) => {
     const ok = !!room && typeof req.id === "string" && typeof req.allow === "boolean" && dbdReclaims.decide(room, req.id, socket, req.allow);
     if (ok && room) broadcast(room);
     ack?.({ ok });
+  });
+  socket.on("room:dissolve:dbd", (req: { code?: string }, ack?: (a: Ack) => void) => {
+    if (typeof ack !== "function") return;
+    const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
+    if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
+    if (socket.data.room !== room || !room.file.hostId || socket.data.seatId !== room.file.hostId) return ack({ ok: false, error: "只有房主可以解散房间" });
+    if (belongsToParty("dbd", room.code)) return ack({ ok: false, error: "请先回到派对房" });
+    try {
+      rmSync(join(DATA, room.code + ".json"), { force: true });
+      store.rooms.delete(room.code);
+      store.touched.delete(room.code);
+      clearTimeout(dbdBotTimers.get(room.code));
+      dbdBotTimers.delete(room.code);
+      dbdReclaims.detachDissolvedRoom(room, "room:dissolved:dbd");
+      ack({ ok: true });
+    } catch (error) { ack({ ok: false, ...errorText(error) }); }
   });
 
   // 房间内（对局开始前）的操作：选阵营、报名控两名、改人数、开始、选角色

@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
@@ -61,6 +62,7 @@ function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw Error(msg);
 }
 export class RKRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   private botDue?: { version: number; time: number };
   constructor(
@@ -413,7 +415,9 @@ export function attachRummikub(
     }
   }
   const channel = (code: string) => "rk:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "rk", rooms, directory, channel);
   const broadcast = (r: RKRoom, onlyToken?: string) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const s = io.sockets.sockets.get(id);
       if (s && (!onlyToken || s.data.rkToken === onlyToken))
@@ -496,9 +500,13 @@ export function attachRummikub(
       rooms.set(code, r);
       return { code };
     });
+    lifecycle.attach(socket, broadcast);
     handle(E.join, (req) => {
       const r = find(req.code);
-      if (req.token !== undefined) ensure(r.me(req.token), "入座凭证无效");
+      if (req.token !== undefined && !r.me(req.token)) {
+        attach(r);
+        return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot(undefined, clock()) };
+      }
       if (r.tick(clock())) broadcast(r);
       attach(r, req.token);
       broadcast(r);
@@ -507,6 +515,8 @@ export function attachRummikub(
     handle(E.claim, (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.rkToken), "已经入座");
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claimed = r.claim(req.name);
       attach(r, claimed.token);
       broadcast(r);

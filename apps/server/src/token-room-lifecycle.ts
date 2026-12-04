@@ -8,18 +8,40 @@ const ownership = new WeakMap<Server, PartyOwnership>();
 export function registerPartyOwnership(io: Server, lookup: PartyOwnership) {
   ownership.set(io, lookup);
 }
+export function partyOwnsRoom(io: Server, game: string, code: string) {
+  return ownership.get(io)?.(game, code) ?? false;
+}
 
 export function tokenRoomLifecycle<R extends {
   code: string;
-  connections: Map<string, number>;
-  file: { players: { id: string; name: string; token: string; bot?: boolean }[] };
-  save(): void;
-}>(io: Server, game: string, rooms: Map<string, R>, directory: string, channel: (code: string) => string) {
-  const host = (room: R) => room.file.players[0];
-  const lifecycle = attachedRoomReclaim<R>(io, game, channel, room => room.save(), {
-    host: room => host(room)?.id ?? null,
-    tokenSession: true,
-    find: code => rooms.get(code),
+  connections: Map<string, number | Set<string>>;
+  file: { hostId?: string | null; players: { id?: string; playerId?: string; name: string | null; token?: string | null; bot?: unknown }[] };
+  save?(): void;
+}>(io: Server, game: string, rooms: Map<string, R>, directory: string, channel: (code: string) => string,
+  options?: { save?: (room: R) => void; remove?: (room: R) => void; seatSession?: boolean; socketPrefix?: string; eligible?: (room: R) => boolean; hostId?: (room: R) => string | null }) {
+  const idOf = (player: R["file"]["players"][number] | undefined) => player?.playerId ?? player?.id ?? null;
+  const host = (room: R) => {
+    const id = options?.hostId?.(room) ?? room.file.hostId;
+    return id ? room.file.players.find(player => idOf(player) === id) : room.file.players[0];
+  };
+  const prefix = options?.socketPrefix ?? game;
+  const roomKey = prefix + "Room";
+  const sessionKey = prefix + (options?.seatSession ? "Seat" : "Token");
+  const find = (code: unknown) => {
+    const room = typeof code === "string" ? rooms.get(code.toUpperCase()) : undefined;
+    return room && (!options?.eligible || options.eligible(room)) ? room : undefined;
+  };
+  const lifecycle = attachedRoomReclaim<R>(io, game, channel, room => {
+    if (options?.save) options.save(room);
+    else if (room.save) room.save();
+    else throw Error("房间保存失败");
+  }, {
+    host: room => idOf(host(room)),
+    tokenSession: !options?.seatSession,
+    roomKey,
+    seatKey: sessionKey,
+    playerKey: prefix + "PlayerId",
+    find,
     isPartySeat: (code, id, token) => ownership.get(io)?.(game, code, id, token) ?? false,
   });
   const attach = (socket: Socket, broadcast: (room: R) => void) => {
@@ -30,7 +52,6 @@ export function tokenRoomLifecycle<R extends {
         catch (error) { ack({ ok: false, error: error instanceof Error ? error.message : "房间操作失败" }); }
       });
     };
-    const find = (code: unknown) => typeof code === "string" ? rooms.get(code.toUpperCase()) : undefined;
     handle(`seat:reclaim-decide:${game}`, req => {
       const room = find(req.code);
       const ok = !!room && typeof req.id === "string" && typeof req.allow === "boolean" && lifecycle.decide(room, req.id, socket, req.allow);
@@ -41,9 +62,11 @@ export function tokenRoomLifecycle<R extends {
       const room = find(req.code);
       if (!room) throw Error("房间不存在");
       const owner = host(room);
-      if (!owner || owner.bot || socket.data[game + "Room"] !== room || socket.data[game + "Token"] !== owner.token) throw Error("只有房主可以解散房间");
+      const credential = options?.seatSession ? idOf(owner) : owner?.token;
+      if (!credential || owner?.bot || socket.data[roomKey] !== room || socket.data[sessionKey] !== credential) throw Error("只有房主可以解散房间");
       if (ownership.get(io)?.(game, room.code)) throw Error("请先回到派对房");
-      rmSync(join(directory, room.code + ".json"), { force: true });
+      if (options?.remove) options.remove(room);
+      else rmSync(join(directory, room.code + ".json"), { force: true });
       rooms.delete(room.code);
       lifecycle.detachDissolvedRoom(room, `room:dissolved:${game}`);
       return {};

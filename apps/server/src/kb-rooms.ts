@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -332,7 +333,17 @@ export function attachKariba(io: Server, dataDir: string, opts: { maxRooms: numb
     if (n) console.log(`清理闲置卡里巴湖房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
+  const lifecycle = tokenRoomLifecycle(io, "kb", store.rooms, dataDir, sockRoom, {
+    seatSession: true,
+    save: room => store.save(room),
+    remove: room => {
+      rmSync(join(dataDir, room.code + ".json"), { force: true });
+      store.touched.delete(room.code);
+      if (room.timer) clearTimeout(room.timer);
+    },
+  });
   const broadcast = (room: KBRoom) => {
+    lifecycle.refresh(room);
     const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
@@ -409,16 +420,19 @@ export function attachKariba(io: Server, dataDir: string, opts: { maxRooms: numb
       }
       return { code: store.create().code };
     }));
+    lifecycle.attach(socket, broadcast);
     socket.on(KB_EVENTS.join, guarded((req: { code: string; token?: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       const me = room.idByToken(req.token);
       attach(room, me);
       broadcast(room);
-      return { snapshot: room.snapshot(me) };
+      return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
     }));
     socket.on(KB_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
-      const token = room.claim(String(req.name ?? ""));
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
+      const token = room.claim(name);
       store.save(room);
       attach(room, room.idByToken(token));
       broadcast(room);

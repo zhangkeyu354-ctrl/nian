@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const root = mkdtempSync(join(tmpdir(), "sk-browsers-"));
-const out = "docs/skull-king/screens";
+const out = process.env.SK_OUT ?? "docs/skull-king/screens";
 mkdirSync(out, { recursive: true });
 const finder = createServer();
 await new Promise<void>((r) => finder.listen(0, "127.0.0.1", r));
@@ -29,6 +29,7 @@ const errors: string[] = [];
 const phone = async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   ctx.setDefaultTimeout(4000);
+  ctx.setDefaultNavigationTimeout(20_000);
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && !m.text().includes("404") && errors.push(m.text()));

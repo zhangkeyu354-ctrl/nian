@@ -64,7 +64,7 @@ const phone = async () => {
   const ctx = await browser.newContext({
     viewport,
     deviceScaleFactor: 2,
-    hasTouch: process.env.MA_LIGHTBOX === "1",
+    hasTouch: process.env.MA_LIGHTBOX === "1" || process.env.MA_DECK_ONLY === "1",
     ...(process.env.MA_RECORD==="1"&&phoneCount++===0?{recordVideo:{dir:join(out,"video"),size:viewport}}:{}),
     reducedMotion:
       process.env.MA_REDUCED_MOTION === "1" ? "reduce" : "no-preference",
@@ -215,6 +215,18 @@ try {
   let twistSeen = 0;
   const twistDeckChecked = { done: false };
   for (; process.env.MA_LIGHTBOX !== "1"; ) {
+    if (process.env.MA_DECK_ONLY === "1" && await host.getByTestId("ma-twist-deck").isVisible()) {
+      const dialog = host.getByTestId("ma-twist-list");
+      for (let time = 0; time < 5; time++) {
+        await host.getByTestId("ma-twist-deck").tap();
+        await dialog.waitFor();
+        assert(await dialog.evaluate(node => node.parentElement?.parentElement === document.body));
+        await dialog.getByRole("button", { name: "关闭" }).tap();
+        await dialog.waitFor({ state: "hidden" });
+      }
+      twistDeckChecked.done = true;
+      break;
+    }
     // 扭扭赛道事件卡：每个人都要在自己屏幕上点「知道了」，之前动画暂停
     for (const p of pages) {
       const ok = p.getByTestId("ma-twist-ok");
@@ -224,9 +236,12 @@ try {
         await ok.click();
         if (!twistDeckChecked.done) {
           await p.getByTestId("ma-twist-deck").click();
-          await p.getByTestId("ma-twist-list").waitFor();
+          const dialog = p.getByTestId("ma-twist-list");
+          await dialog.waitFor();
+          assert(await dialog.evaluate(node => node.parentElement?.parentElement === document.body), "事件卡列表不受赛道动画影响");
           await p.screenshot({ path: `${out}/twist-deck.png` });
-          await p.getByTestId("ma-twist-list").getByRole("button", { name: "关闭" }).click();
+          await dialog.getByRole("button", { name: "关闭" }).click();
+          await dialog.waitFor({ state: "hidden" });
           twistDeckChecked.done = true;
         }
       }
@@ -449,7 +464,10 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  if (process.env.MA_LIGHTBOX !== "1") {
+  if (process.env.MA_DECK_ONLY === "1") {
+    assert(twistDeckChecked.done);
+    console.log("PASS: 扭扭赛道事件卡列表连续关闭 5 次");
+  } else if (process.env.MA_LIGHTBOX !== "1") {
   await host.screenshot({ path: `${out}/3_最终成绩.png`, fullPage: true });
   assert.deepEqual(errors, []);
   console.log(

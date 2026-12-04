@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
@@ -51,7 +52,7 @@ export function WitsWagers(credentials: { code?: string; token?: string } = {}) 
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("ww:name", n); };
   if (!s || s.mySeat === null) {
-    return (
+    return tokenRoomView(room, "ww", !!credentials.code, "ww-primary", (
       <main className="ww-app ww-entry">
         <a className="ww-back" href="/">‹ 大厅</a>
         <Logo />
@@ -73,10 +74,9 @@ export function WitsWagers(credentials: { code?: string; token?: string } = {}) 
         </section>
         <Rules />
       </main>
-    );
+    ));
   }
-  if (!s.view) return <Lobby room={room} s={s} />;
-  return <Game room={room} s={s} v={s.view} />;
+  return tokenRoomView(room, "ww", !!credentials.code, "ww-primary", s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />, ".ww-top, .ww-head");
 }
 
 function Lobby({ room, s }: { room: Room; s: WWSnapshot }) {

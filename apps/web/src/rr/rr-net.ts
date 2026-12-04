@@ -1,3 +1,4 @@
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -68,13 +69,15 @@ export function useRRRoom(code: string, credentials?: { token?: string }) {
         offset.current = (res as { now: number }).now - (t0 + t1) / 2;
       }
     };
+    const clearSeat = () => { try { localStorage.removeItem(tokenKey(code)); } catch {} };
     const join = async () => {
-      const res = await call<{ snapshot: RRRoomSnapshot }>(RR_EVENTS.join, {
+      const res = await call<{ snapshot: RRRoomSnapshot; replaced?: boolean }>(RR_EVENTS.join, {
         code,
         token: credentials?.token ?? store.get(tokenKey(code)),
       });
       if (!res.ok) return setError(res.error);
-      setError("");
+      if (res.replaced) clearSeat();
+      setError(res.replaced ? "座位已在其他设备登录" : "");
       accept(res.snapshot);
       for (let i = 0; i < 4; i++) await ping();
     };
@@ -99,6 +102,13 @@ export function useRRRoom(code: string, credentials?: { token?: string }) {
       void join();
     };
     const onDisconnect = () => setConnected(false);
+    const unbind = bindTokenReclaim(s, "rr", () => code, fresh => {
+      store.set(tokenKey(code), fresh);
+      void join();
+    }, setError, () => {
+      clearSeat();
+      void join().then(() => setError("座位已在其他设备登录"));
+    });
     s.on(RR_EVENTS.update, onUpdate);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
@@ -107,6 +117,7 @@ export function useRRRoom(code: string, credentials?: { token?: string }) {
     const timer = setInterval(() => s.connected && void ping(), 15_000);
     return () => {
       clearInterval(timer);
+      unbind();
       s.off(RR_EVENTS.update, onUpdate);
       s.off("connect", onConnect);
       s.off("disconnect", onDisconnect);
@@ -114,8 +125,9 @@ export function useRRRoom(code: string, credentials?: { token?: string }) {
   }, [code]);
 
   async function claim(name: string) {
-    const res = await call<{ token: string }>(RR_EVENTS.claim, { code, name });
+    const res = await call<{ token: string; pending?: boolean }>(RR_EVENTS.claim, { code, name });
     if (!res.ok) return res.error;
+    if (res.pending) return "等待房主或其他玩家上线确认";
     store.set(tokenKey(code), res.token);
     store.set("rr-name", name);
     const again = await call<{ snapshot: RRRoomSnapshot }>(RR_EVENTS.join, {
@@ -147,5 +159,5 @@ export function useRRRoom(code: string, credentials?: { token?: string }) {
       : { error: res.error, tap: null };
   }
   const now = () => Date.now() + offset.current;
-  return { snap, error, connected, now, claim, lobby, tap };
+  return { snap, error, connected, socket: socket(), now, claim, lobby, tap };
 }

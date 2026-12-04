@@ -7,7 +7,7 @@ import { chromium, type Page } from "playwright";
 import { mkdirSync } from "node:fs";
 
 const BASE = process.env.BASE ?? "http://localhost:3312";
-const OUT = "docs/presages/screens";
+const OUT = process.env.OUT ?? "docs/presages/screens";
 mkdirSync(OUT, { recursive: true });
 const shots = new Set<string>();
 async function shot(p: Page, name: string) {

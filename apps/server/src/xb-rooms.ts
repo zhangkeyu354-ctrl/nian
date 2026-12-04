@@ -1,4 +1,5 @@
 import { TOPICS } from "../../../packages/xiabaiwang/src/topics.ts";
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import {
   freshAids,
@@ -52,6 +53,7 @@ interface File {
   hostId?: string;
 }
 export class XBRoom {
+  get code() { return this.file.code; }
   /** 开局时抽第一个想想的座位下标；测试可以固定成 () => 0。 */
   pickFirstGuesser = (n: number) => randomInt(n);
   funHits: Record<string, number> = {};
@@ -284,7 +286,13 @@ export function attachXiabaiwang(
     renameSync(path + ".tmp", path);
     touched.set(r.file.code, Date.now());
   };
+  const lifecycle = tokenRoomLifecycle(io, "xb", rooms, dir, code => "xb:" + code, { save, remove: room => {
+    rmSync(join(dir, room.code + ".fun.json"), { force: true });
+    rmSync(join(dir, room.code + ".json"), { force: true });
+    touched.delete(room.code);
+  } });
   const broadcast = (r: XBRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r)) ?? []) {
       const sock = io.sockets.sockets.get(id);
       if (sock) sock.emit(E.update, r.snapshot(sock.data.xbToken));
@@ -341,6 +349,7 @@ export function attachXiabaiwang(
         joined = undefined;
       }
       socket.data.xbToken = undefined;
+      socket.data.xbRoom = undefined;
     };
     const guard = (fn: (req: any) => object) => {
       // 每类事件独立限流：娱乐事件不能阻挡紧接着的猜测或质疑。
@@ -379,6 +388,7 @@ export function attachXiabaiwang(
         return { code };
       }),
     );
+    lifecycle.attach(socket, broadcast);
     socket.on(
       E.join,
       guard((req) => {
@@ -387,9 +397,16 @@ export function attachXiabaiwang(
         // 同一连接重复加入只恢复原身份，不能借此占满座位。
         const supplied =
           req.token ?? (joined === r ? socket.data.xbToken : undefined);
+        if (supplied && !r.player(supplied)) {
+          leave();
+          return { replaced: true };
+        }
+        const name = String(req.name ?? "").trim().slice(0, 16);
+        if (!supplied && lifecycle.forRoom(r).request(name, socket)) return { pending: true };
         const token = r.join(req.name, supplied);
         leave();
         joined = r;
+        socket.data.xbRoom = r;
         socket.data.xbToken = token;
         const p = r.player(token)!;
         r.connections.set(p.id, (r.connections.get(p.id) ?? 0) + 1);

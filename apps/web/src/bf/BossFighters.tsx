@@ -1,3 +1,4 @@
+import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -248,6 +249,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
   const seated = snap.seats.some((s) => s.id === snap.me);
   const known = !!snap.me;
   return (
+    <TokenRoomLifecycle socket={net.socket} game="bf" code={code} host={!token && (snap.seats.some(player => player.id === snap.me && player.host))} buttonClass="bf-btn" tokenKey={"bf-seat-" + code}>
     <div className="bf-world" data-testid="bf-root" style={{ ["--bf-bgimg" as string]: `url(${bgUrl(snap.stage === "game" && snap.view ? snap.view.bossId : null)})` }}>
       <CardZoom />
       {!net.connected && <div className="bf-reconnect" role="status">重连中…</div>}
@@ -259,6 +261,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
         <Battle net={net} snap={snap} />
       )}
     </div>
+    </TokenRoomLifecycle>
   );
 }
 
@@ -284,7 +287,7 @@ function Join({ net, snap }: { net: Net; snap: BFRoomSnapshot }) {
         加入冒险
       </button>
       {snap.stage === "game" && <p className="bf-note">战斗进行中，加入后先观战；有机器人座位时下一场可以顶替。</p>}
-      {msg && <p className="bf-error">{msg}</p>}
+      {(net.error || msg) && <p className="bf-error">{net.error || msg}</p>}
     </div>
   );
 }

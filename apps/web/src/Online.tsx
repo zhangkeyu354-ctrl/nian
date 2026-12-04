@@ -1,4 +1,5 @@
 import { SeatReclaimDialog } from "./SeatReclaimDialog.tsx";
+import { useRoomDissolve } from "./RoomDissolve.tsx";
 import React, { useEffect, useState } from "react";
 import { KickButton } from "./KickButton.tsx";
 import { maps, chars } from "../../../packages/game-engine/src/data.ts";
@@ -715,7 +716,14 @@ function SeatPicker({
 
 function RoomView({ code, token }: { code: string; token?: string }) {
   const room = useRoom(code, token);
-  return <><SeatReclaimDialog socket={room.socket} game="dbd" code={code} /><RoomContent room={room} code={code} /></>;
+  const dissolve = useRoomDissolve(room.socket, "dbd", code, "dbd-seat-" + code);
+  if (dissolve.closed) return <main className="lobby room-flow dbd-lobby"><section className="setup"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
+  const host = room.snap?.lobby.players.some(player => player.playerId === room.snap?.mySeat && player.host);
+  return <>
+    <SeatReclaimDialog socket={room.socket} game="dbd" code={code} />
+    <RoomContent room={room} code={code} />
+    {!token && host && <section className="setup"><button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>{dissolve.error && <p role="alert">{dissolve.error}</p>}</section>}
+  </>;
 }
 
 function RoomContent({ room, code }: { room: ReturnType<typeof useRoom>; code: string }) {

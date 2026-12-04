@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Socket } from "socket.io-client";
 
-export function useRoomDissolve(socket: Socket, game: string, code: string, tokenKey: string) {
+export function useRoomDissolve(socket: Socket | null, game: string, code: string, tokenKey: string) {
   const [closedCode, setClosedCode] = useState("");
   const [remaining, setRemaining] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (!socket) return;
     const event = `room:dissolved:${game}`;
     const closed = (room: { code: string }) => {
       if (room.code !== code) return;
@@ -20,7 +21,7 @@ export function useRoomDissolve(socket: Socket, game: string, code: string, toke
   }, [socket, game, code, tokenKey]);
 
   const dissolve = () => {
-    if (remaining || !window.confirm("解散这个房间？本局将结束。")) return;
+    if (!socket || remaining || !window.confirm("解散这个房间？本局将结束。")) return;
     setRemaining(true);
     setError("");
     socket.timeout(8000).emit(`room:dissolve:${game}`, { code }, (timeout: Error | null, result?: { ok: boolean; error?: string }) => {

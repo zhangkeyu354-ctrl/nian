@@ -36,16 +36,21 @@ try {
   await a.locator(".party-games button").filter({ hasText: "秒懂" }).click();
   await a.getByLabel("用人机补位").check();
   await a.getByRole("button", { name: "带大家进入游戏" }).click();
+  for (const page of [a, b]) await page.getByRole("button", { name: "我看懂了" }).click({ timeout: 20_000 });
+  await a.getByTestId("dd-start").click({ timeout: 20_000 });
   for (const page of [a, b]) {
     await page.locator(".party-game").waitFor({ timeout: 20_000 });
     await page.locator(".dd-main").waitFor({ timeout: 20_000 });
     assert.equal(await page.evaluate(() => localStorage.getItem("dd:" + new URL(location.href).searchParams.get("room"))), null);
     assert.equal(await page.evaluate(() => [...(window as any).__partyVoicePeers.values()][0].pc === (window as any).__partyPcBefore), true);
   }
-  await a.getByRole("button", { name: "回派对房", exact: true }).first().click();
+  await a.locator(".party-back-mini").click();
   for (const page of [a, b]) await page.locator(".party-lobby").waitFor({ timeout: 15_000 });
   await a.locator(".party-games button").filter({ hasText: "双胞胎" }).click();
+  await a.getByLabel("用人机补位").check();
   await a.getByRole("button", { name: "带大家进入游戏" }).click();
+  for (const page of [a, b]) await page.getByRole("button", { name: "我看懂了" }).click({ timeout: 20_000 });
+  await a.locator(".party-game").getByRole("button", { name: "开始", exact: true }).click({ timeout: 20_000 });
   for (const page of [a, b]) {
     await page.locator(".party-game").waitFor({ timeout: 20_000 });
     await page.locator(".tw-stage").waitFor({ timeout: 20_000 });
@@ -53,5 +58,18 @@ try {
     assert.equal(await page.evaluate(() => [...(window as any).__partyVoicePeers.values()][0].pc === (window as any).__partyPcBefore), true);
   }
   assert.deepEqual(errors, []);
-  console.log(`PASS: 2 browsers joined ${code}, voice peer stayed identical through 秒懂 → 派对房 → 双胞胎`);
+  await a.locator(".party-back-mini").click();
+  for (const page of [a, b]) {
+    await page.locator(".party-lobby").waitFor();
+    await page.getByRole("button", { name: /^成员 / }).click();
+  }
+  assert.equal(await b.getByRole("button", { name: "解散房间" }).count(), 0);
+  a.once("dialog", dialog => dialog.accept());
+  await a.getByRole("button", { name: "解散房间" }).click();
+  for (const page of [a, b]) {
+    await page.getByRole("status").filter({ hasText: "房间已解散" }).waitFor();
+    assert.equal(await page.evaluate(code => localStorage.getItem("party:" + code), code), null);
+  }
+  assert.deepEqual(errors, []);
+  console.log(`PASS: 2 browsers joined ${code}, voice stayed connected through 秒懂 → 派对房 → 双胞胎, host dissolved party`);
 } finally { await browser.close(); }

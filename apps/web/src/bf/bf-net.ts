@@ -1,3 +1,4 @@
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -56,10 +57,12 @@ export function useBFRoom(code: string, credentials?: { token?: string }) {
       latest.current = v;
       setSnap(v);
     };
+    const clearSeat = () => { try { localStorage.removeItem(tokenKey(code)); } catch {} };
     const join = async () => {
-      const res = await call<{ snapshot: BFRoomSnapshot }>(BF_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
+      const res = await call<{ snapshot: BFRoomSnapshot; replaced?: boolean }>(BF_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
       if (!res.ok) return setError(res.error);
-      setError("");
+      if (res.replaced) clearSeat();
+      setError(res.replaced ? "座位已在其他设备登录" : "");
       accept(res.snapshot);
     };
     const onUpdate = (v: BFRoomSnapshot) => v.code === code && accept(v);
@@ -68,11 +71,19 @@ export function useBFRoom(code: string, credentials?: { token?: string }) {
       void join();
     };
     const onDisconnect = () => setConnected(false);
+    const unbind = bindTokenReclaim(s, "bf", () => code, fresh => {
+      store.set(tokenKey(code), fresh);
+      void join();
+    }, setError, () => {
+      clearSeat();
+      void join().then(() => setError("座位已在其他设备登录"));
+    });
     s.on(BF_EVENTS.update, onUpdate);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      unbind();
       s.off(BF_EVENTS.update, onUpdate);
       s.off("connect", onConnect);
       s.off("disconnect", onDisconnect);
@@ -80,8 +91,9 @@ export function useBFRoom(code: string, credentials?: { token?: string }) {
   }, [code]);
 
   async function claim(name: string) {
-    const res = await call<{ token: string }>(BF_EVENTS.claim, { code, name });
+    const res = await call<{ token: string; pending?: boolean }>(BF_EVENTS.claim, { code, name });
     if (!res.ok) return res.error;
+    if (res.pending) return "等待房主或其他玩家上线确认";
     store.set(tokenKey(code), res.token);
     store.set("bf-name", name);
     const again = await call<{ snapshot: BFRoomSnapshot }>(BF_EVENTS.join, { code, token: res.token });
@@ -104,5 +116,5 @@ export function useBFRoom(code: string, credentials?: { token?: string }) {
     const res = await call(BF_EVENTS.command, { code, token, command });
     return res.ok ? null : res.error;
   }
-  return { snap, error, connected, claim, lobby, send };
+  return { snap, error, connected, socket: socket(), claim, lobby, send };
 }

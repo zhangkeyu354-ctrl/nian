@@ -191,6 +191,25 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       if (attached?.code !== pair.room.code || attached.id !== pair.member.id || sockets.get(pair.member.id) !== socket) throw Error("请先加入派对房");
       return pair;
     };
+    handle("room:dissolve:party", req => {
+      const room = store.get(String(req?.code ?? ""));
+      if (attached?.code !== room.code || attached.id !== room.hostId || sockets.get(attached.id) !== socket) throw Error("只有房主可以解散房间");
+      if (room.status.type !== "LOBBY") throw Error("请先回到派对房再解散");
+      rmSync(join(directory, room.code + ".json"), { force: true });
+      store.rooms.delete(room.code);
+      store.chats.delete(room.code);
+      lastViews.delete(room.code);
+      reclaims.get(room)?.cancel();
+      for (const member of room.members) {
+        const connection = sockets.get(member.id);
+        if (!connection) continue;
+        (connection.data.voiceLeave as (() => void) | undefined)?.();
+        connection.leave("party:" + room.code);
+        sockets.delete(member.id);
+        connection.emit("room:dissolved:party", { code: room.code });
+      }
+      return {};
+    });
     handle("party:create", req => { const { room, member } = store.create(String(req?.name ?? "")); room.publicRoom = req?.publicRoom === true; bind(room, member); return { code: room.code, token: member.token, memberId: member.id, snapshot: store.publicView(room) }; });
     handle("party:join", req => {
       const room = store.get(String(req?.code ?? ""));

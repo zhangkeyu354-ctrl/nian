@@ -10,6 +10,12 @@ const partyRotations = new WeakMap<Server, Map<string, GameSeatRotation>>();
 export function partyGameRotation(io: Server, game: string) {
   return partyRotations.get(io)?.get(game);
 }
+
+export function registerPartyGameRotation(io: Server, game: string, rotation: GameSeatRotation) {
+  const rotations = partyRotations.get(io) ?? new Map<string, GameSeatRotation>();
+  rotations.set(game, rotation);
+  partyRotations.set(io, rotations);
+}
 type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Socket>; phase: "original" | "room"; originalExpired: boolean; deadline?: number; timer?: ReturnType<typeof setTimeout> };
 
 /** One coordinator per room. Room adapters map their existing credentials and presence into it. */
@@ -27,6 +33,7 @@ export class SeatReclaim {
   ) {}
 
   request(name: string, requester: Socket): boolean {
+    this.refresh();
     const wanted = seatName(name);
     if (!wanted) return false;
     const matches = this.players().filter(player => seatName(player.name) === wanted);
@@ -136,14 +143,15 @@ export class SeatReclaim {
 /** Shared adapter for games whose lobby tracks player IDs on socket.data. */
 export function attachedRoomReclaim<R extends {
   code: string;
-  connections: Map<string, number>;
-  file: { players: { playerId?: string; id?: string; name: string | null; token: string | null; bot?: unknown }[] };
+  connections: Map<string, number | Set<string>>;
+  file: { players: { playerId?: string; id?: string; name: string | null; token?: string | null; bot?: unknown }[] };
 }>(io: Server, game: string, channel: (code: string) => string, save: (room: R) => void,
   options: {
     host: (room: R) => string | null;
     tokenSession?: boolean;
     roomKey?: string;
     seatKey?: string;
+    playerKey?: string;
     mirrorToken?: (room: R, id: string, previous: string, token: string) => void;
     find?: (code: string) => R | undefined;
     isPartySeat?: (code: string, playerId: string, token: string) => boolean;
@@ -152,6 +160,10 @@ export function attachedRoomReclaim<R extends {
   const roomKey = options.roomKey ?? game + "Room";
   const seatKey = options.seatKey ?? game + (options.tokenSession ? "Token" : "Seat");
   const idOf = (player: R["file"]["players"][number]) => player.playerId ?? player.id ?? "";
+  const isOnline = (room: R, id: string) => {
+    const connection = room.connections.get(id);
+    return (typeof connection === "number" ? connection : connection?.size ?? 0) > 0;
+  };
   const sessions = (room: R, id: string, token: string | null | undefined) => [...(io.sockets.adapter.rooms.get(channel(room.code)) ?? [])]
     .map(socketId => io.sockets.sockets.get(socketId))
     .filter((socket): socket is Socket => !!socket && socket.data[roomKey] === room && socket.data[seatKey] === (options.tokenSession ? token : id));
@@ -175,6 +187,7 @@ export function attachedRoomReclaim<R extends {
     }
     for (const socket of sessions(room, id, previous)) {
       socket.data[seatKey] = null;
+      if (options.playerKey) delete socket.data[options.playerKey];
       socket.emit("seat:reclaim-replaced", { game, code: room.code });
     }
     room.connections.delete(id);
@@ -182,21 +195,19 @@ export function attachedRoomReclaim<R extends {
   };
   const find = options.find;
   if (find) {
-    const rotations = partyRotations.get(io) ?? new Map<string, GameSeatRotation>();
-    rotations.set(game, (seat, saveParty) => {
+    registerPartyGameRotation(io, game, (seat, saveParty) => {
       const room = find(seat.code);
       if (!room) throw new Error("对局房间已关闭");
       rotate(room, seat.playerId, seat.token, saveParty);
     });
-    partyRotations.set(io, rotations);
   }
   const forRoom = (room: R) => {
     const prior = coordinators.get(room);
     if (prior) return prior;
     const coordinator = new SeatReclaim({ game, code: room.code },
       () => room.file.players.map(player => ({
-        id: idOf(player), name: player.name ?? "", token: player.token, bot: !!player.bot,
-        online: (room.connections.get(idOf(player)) ?? 0) > 0,
+        id: idOf(player), name: player.name ?? "", token: player.token ?? null, bot: !!player.bot,
+        online: isOnline(room, idOf(player)),
       })),
       () => options.host(room), id => sessions(room, id, room.file.players.find(player => idOf(player) === id)?.token),
       (id, previous) => rotate(room, id, previous), undefined,
@@ -221,6 +232,7 @@ export function attachedRoomReclaim<R extends {
         if (socket.data[roomKey] === room) {
           delete socket.data[roomKey];
           delete socket.data[seatKey];
+          if (options.playerKey) delete socket.data[options.playerKey];
         }
         socket.leave(channelName);
       }

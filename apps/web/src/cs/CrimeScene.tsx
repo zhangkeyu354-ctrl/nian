@@ -1,3 +1,4 @@
+import { bindTokenReclaim, TokenRoomLifecycle, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
@@ -37,7 +38,7 @@ type Snapshot = {
   cardsPerKind: 3 | 4 | 5; eventsEnabled: boolean; mode: "local" | "online"; forensicSeat?: number;
   chat: { seat: number; text: string; at: number }[]; paused: boolean; version: number; view: View | null;
 };
-type Ack = { ok: boolean; error?: string; code?: string; token?: string; snapshot?: Snapshot; privateMessage?: string };
+type Ack = TokenRoomAck & { ok: boolean; error?: string; code?: string; token?: string; snapshot?: Snapshot; privateMessage?: string };
 const byId = new Map(tiles.map((tile) => [tile.id, tile]));
 const clueIds = new Map(clues.map((card) => [card.name, card.id]));
 const meansIds = new Map(means.map((card) => [card.name, card.id]));
@@ -112,11 +113,24 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   useEffect(() => {
     const socket = io({ transports: ["websocket"], reconnection: true });
     socketRef.current = socket;
+    const replaced = () => {
+      localStorage.removeItem(storageKey(codeRef.current));
+      setSnapshot(null);
+      setError("座位已在其他设备登录");
+    };
+    const resume = async (code: string, token: string) => {
+      const result = await send(CS_EVENTS.join, { code, token });
+      if (result.replaced) replaced();
+    };
+    bindTokenReclaim(socket, "cs", () => codeRef.current, fresh => {
+      localStorage.setItem(storageKey(codeRef.current), fresh);
+      void run(() => resume(codeRef.current, fresh));
+    }, setError, replaced);
     socket.on(CS_EVENTS.update, (next: Snapshot) => { if (next.code === codeRef.current) setSnapshot(next); });
     socket.on("connect", () => {
       const roomCode = codeRef.current;
       const token = credentials.token ?? (roomCode ? localStorage.getItem(storageKey(roomCode)) : null);
-      if (roomCode && token) void run(async () => { const result = await send(CS_EVENTS.join, { code: roomCode, token }); if (result.snapshot) setSnapshot(result.snapshot); });
+      if (roomCode && token) void run(() => resume(roomCode, token));
     });
     socket.on("connect_error", () => setError("无法连接游戏服务器"));
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -130,6 +144,11 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   const claim = async (roomCode: string) => {
     if (!name.trim()) throw new Error("请先填写昵称");
     const result = await send(CS_EVENTS.claim, { code: roomCode, name: name.trim() });
+    if (result.pending) {
+      rememberRoom(roomCode);
+      setError("等待房主或其他玩家上线确认");
+      return;
+    }
     if (!result.token || !result.snapshot) throw new Error("加入房间失败");
     localStorage.setItem(storageKey(roomCode), result.token);
     rememberRoom(roomCode);
@@ -175,7 +194,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   const quickChat = (text: string) => run(async () => { await send(CS_EVENTS.chat, { code, token, text }); });
   const markersPlaced = view?.board ? Object.keys(view.board.markers).length : 0;
 
-  return <main className="cs-app">
+  return <TokenRoomLifecycle socket={socketRef.current} game="cs" code={code} host={!credentials.code && !!snapshot && snapshot.mySeat === snapshot.hostSeat} buttonClass="cs-primary" tokenKey={storageKey(code)}><main className="cs-app">
     <header className="cs-topbar"><a href="/" aria-label="返回桌游大厅">← 大厅</a><strong>犯罪现场</strong><div className="cs-top-actions"><button className="cs-sound-toggle" aria-label={soundOn ? "关闭音效" : "开启音效"} aria-pressed={soundOn} onClick={() => setSoundOn((current) => { localStorage.setItem("crime-scene:sound", current ? "off" : "on"); return !current; })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none" />{soundOn ? <><path d="M15.5 9a4 4 0 010 6" /><path d="M18 6.5a7.5 7.5 0 010 11" /></> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</svg></button>{snapshot?.stage === "game" && view && <button onClick={() => setTutorialOpen(true)}>教学</button>}<button onClick={() => setRulesOpen(true)}>规则</button>{snapshot && <span className="cs-room-pill">{snapshot.code}</span>}</div></header>
     {!snapshot ? <section className="cs-entry">
       <div className={`cs-entry-art ${heroReady ? "has-hero" : ""}`} role="img" aria-label="线索牌、手段牌与场景板"><img className="cs-entry-hero" src="/assets/crime-scene/scene/entry-hero.webp" alt="" onLoad={() => setHeroReady(true)} onError={() => setHeroReady(false)} /><span className="cs-entry-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-entry-card clue" /><span className="cs-entry-card means" /></div>
@@ -232,5 +251,5 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
     {error && <div className="cs-error" role="alert" onClick={() => setError("")}>{error}</div>}
     {rulesOpen && <CrimeRules close={() => setRulesOpen(false)} />}
     {tutorialOpen && view && <CrimeTutorial role={view.myRole} close={closeTutorial} />}
-  </main>;
+  </main></TokenRoomLifecycle>;
 }

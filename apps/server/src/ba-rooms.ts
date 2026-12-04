@@ -1,4 +1,5 @@
 import { onEngineClose } from "./engine-close.ts";
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes,randomInt,randomUUID } from 'node:crypto';
 import { mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +29,7 @@ function shuffleDeal(){const d=createDeck().map(c=>c.id);for(let i=d.length-1;i>
 const canonical=(req:GameRequest)=>JSON.stringify({roundId:req.roundId,expectedVersion:req.expectedVersion,turnId:req.turnId??null,transactionIndex:req.transactionIndex??null,kind:req.action.kind,cards:'cards'in req.action?[...req.action.cards].sort():[],indices:'indices'in req.action?[...req.action.indices].sort((a,b)=>a-b):[]});
 
 export class BARoom {
+  get code() { return this.file.code; }
   connections=new Map<string,number>();
   constructor(public file:BAFile,public directory:string){}
   static create(code:string,directory:string){
@@ -234,7 +236,8 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
     }catch{console.warn('black A room recovery failed',name)}
   }
   const channel=(code:string)=>'ba:'+code;
-  const broadcast=(r:BARoom)=>{for(const id of io.sockets.adapter.rooms.get(channel(r.file.code))??[]){const s=io.sockets.sockets.get(id);if(s)s.emit(BA_EVENTS.update,r.snapshot(s.data.baToken??null));}};
+  const lifecycle = tokenRoomLifecycle(io, "ba", rooms, directory, channel);
+  const broadcast=(r:BARoom)=>{lifecycle.refresh(r);for(const id of io.sockets.adapter.rooms.get(channel(r.file.code))??[]){const s=io.sockets.sockets.get(id);if(s)s.emit(BA_EVENTS.update,r.snapshot(s.data.baToken??null));}};
   const timer=setInterval(()=>{for(const r of rooms.values()){try{if(r.tick())broadcast(r)}catch(e){console.warn('black A room timer failed',r.file.code,e instanceof Error?e.message:'error')}}},250);timer.unref();
   onEngineClose(io,()=>clearInterval(timer));
   io.on('connection',(socket:Socket)=>{
@@ -243,8 +246,17 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
     const handle=(event:string,fn:(req:any)=>object)=>socket.on(event,(req:any,ack:any)=>{if(typeof ack!=='function')return;try{ack({ok:true,...fn(req??{})})}catch(e){ack({ok:false,error:e instanceof Error?e.message:'action failed'})}});
     const find=(code:unknown)=>{const r=typeof code==='string'?rooms.get(code.toUpperCase()):undefined;assert(r,'room not found');return r};
     handle(BA_EVENTS.create,()=>{assert(rooms.size<opts.maxRooms,'room limit');let code='';do{code=Array.from({length:4},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')}while(rooms.has(code));const r=BARoom.create(code,directory);r.save();rooms.set(code,r);return {code}});
-    handle(BA_EVENTS.join,req=>{const r=find(req.code);const token=typeof req.token==='string'&&r.file.players.some(p=>p.token===req.token)?req.token:undefined;attach(r,token);broadcast(r);return {snapshot:r.snapshot(token??null)}});
-    handle(BA_EVENTS.claim,req=>{const r=find(req.code);const claim=r.claim(req.name);attach(r,claim.token);broadcast(r);return {...claim,snapshot:r.snapshot(claim.token)}});
+    lifecycle.attach(socket, broadcast);
+    handle(BA_EVENTS.join,req=>{const r=find(req.code);const token=typeof req.token==='string'&&r.file.players.some(p=>p.token===req.token)?req.token:undefined;attach(r,token);broadcast(r);return {snapshot:r.snapshot(token??null),replaced:!!req.token&&!token}});
+    handle(BA_EVENTS.claim, req => {
+      const room = find(req.code);
+      const name = String(req.name ?? "").trim().slice(0, 16);
+      if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
+      const claim = room.claim(name);
+      attach(room, claim.token);
+      broadcast(room);
+      return { ...claim, snapshot: room.snapshot(claim.token) };
+    });
     const authenticated=(req:any)=>{const r=find(req.code);assert(socket.data.baRoom===r&&socket.data.baToken===req.token&&r.file.players.some(p=>p.token===req.token),'reconnect required');return r};
     handle(BA_EVENTS.ready,req=>{const r=authenticated(req);r.ready(req.token,req.ready,req.actionId);broadcast(r);return {snapshot:r.snapshot(req.token)}});
     handle(BA_EVENTS.configure,req=>{const r=authenticated(req);r.configure(req.token,req.options);broadcast(r);return {snapshot:r.snapshot(req.token)}});

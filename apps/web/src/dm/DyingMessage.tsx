@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { bindTokenReclaim, TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -198,13 +199,26 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
           code: codeRef.current,
           token: token(),
         });
-        if (r.ok) setSnap(r.snapshot);
+        if (r.ok) {
+          setSnap(r.snapshot);
+          if (r.replaced) {
+            localStorage.removeItem("dm-token-" + codeRef.current);
+            setError("座位已在其他设备登录");
+          }
+        }
         else setError(r.error);
       }
     };
     socket.on("connect", join);
     socket.on("disconnect", () => setConnected(false));
     socket.on(DM_EVENTS.update, update);
+    bindTokenReclaim(socket, "dm", () => codeRef.current, fresh => {
+      localStorage.setItem("dm-token-" + codeRef.current, fresh);
+      void join();
+    }, setError, () => {
+      localStorage.removeItem("dm-token-" + codeRef.current);
+      void join().then(() => setError("座位已在其他设备登录"));
+    });
     socket.connect();
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => {
@@ -575,6 +589,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
     return wait("等待其他玩家");
   }
   return (
+    <TokenRoomLifecycle socket={socket} game="dm" code={code} host={!credentials.code && !!snap?.mySeat && snap.mySeat === snap.hostId} buttonClass="dm-link" tokenKey={"dm-token-" + code}>
     <main
       className={
         "dm-app dm-photo-v2 dm-polish " +
@@ -699,6 +714,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
                   });
                   setBusy(false);
                   if (!r.ok) setError(r.error);
+                  else if (r.pending) setError("等待房主或其他玩家上线确认");
                   else {
                     localStorage.setItem("dm-name", name);
                     localStorage.setItem("dm-token-" + code, r.token);
@@ -1270,6 +1286,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
         </section>
       )}
     </main>
+    </TokenRoomLifecycle>
   );
 }
 function Cards({

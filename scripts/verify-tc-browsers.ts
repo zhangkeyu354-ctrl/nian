@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import { KIND_OF } from "../packages/tucano/src/index.ts";
 
 const BASE = process.env.BASE ?? "http://localhost:3311";
-const OUT = "docs/tucano/screens";
+const OUT = process.env.OUT ?? "docs/tucano/screens";
 mkdirSync(OUT, { recursive: true });
 const shots = new Set<string>();
 async function shot(p: Page, name: string) {

@@ -3,8 +3,9 @@ import { io } from "socket.io-client";
 
 const base = process.env.RECLAIM_TEST_URL ?? "http://127.0.0.1:3253";
 const games = process.argv.slice(2);
-for (const game of games.length ? games : ["dd", "du", "nn", "ps", "sk", "sp", "tc"]) {
+for (const game of games.length ? games : ["dd", "du", "nn", "ps", "sk", "sp", "tc", "dc", "jx", "md", "nd", "tw", "ww", "rk", "ss"]) {
   const host = io(base), original = io(base), replacement = io(base), probe = io(base);
+  const fillers = [];
   const call = (socket, suffix, payload) => socket.timeout(5000).emitWithAck(`${game}:${suffix}`, payload);
   const common = (socket, event, payload) => socket.timeout(5000).emitWithAck(event, payload);
   const ok = reply => { assert(reply.ok, `${game}: ${reply.error}`); return reply; };
@@ -19,11 +20,21 @@ for (const game of games.length ? games : ["dd", "du", "nn", "ps", "sk", "sp", "
     const { code } = ok(await call(host, "create", {}));
     const owner = ok(await call(host, "claim", { code, name: "Host" }));
     const guest = ok(await call(original, "claim", { code, name: "Guest" }));
-    async function act(socket, token, type) {
+    async function act(socket, token, type, options = {}) {
       const { snapshot } = ok(await call(socket, "join", { code, token }));
-      return ok(await call(socket, "action", { code, token, version: snapshot.version, seq: snapshot.nextSeq, action: { type } }));
+      return ok(await call(socket, "action", { code, token, version: snapshot.version, seq: snapshot.nextSeq, action: { type, ...options } }));
     }
-    for (let filled = 2; filled < guest.snapshot.count; filled++) await act(host, owner.token, "ADD_BOT");
+    const lobby = ok(await call(host, "join", { code, token: owner.token })).snapshot;
+    for (let filled = 2; filled < (lobby.count ?? lobby.settings.count); filled++) {
+      if (["dc", "jx", "md", "nd", "ss"].includes(game)) {
+        const filler = io(base);
+        fillers.push(filler);
+        const { token } = ok(await call(filler, "claim", { code, name: `Test ${filled}` }));
+        await act(filler, token, "READY");
+      } else {
+        await act(host, owner.token, "ADD_BOT", game === "rk" ? { level: "easy" } : {});
+      }
+    }
     await act(host, owner.token, "READY");
     await act(original, guest.token, "READY");
     await act(host, owner.token, "START");
@@ -56,6 +67,6 @@ for (const game of games.length ? games : ["dd", "du", "nn", "ps", "sk", "sp", "
     assert.equal((await call(probe, "join", { code })).ok, false);
     console.log(`PASS ${game}: active reclaim, seat and action sequence preserved, old credential revoked, host-only dissolve`);
   } finally {
-    for (const socket of [host, original, replacement, probe]) socket.disconnect();
+    for (const socket of [host, original, replacement, probe, ...fillers]) socket.disconnect();
   }
 }
