@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import {
   RACER_BY_ID,
   racerName,
@@ -146,8 +148,12 @@ function Room({ code, token }: { code: string; token?: string }) {
   const net = useMARoom(code, { token });
   const snap = net.snap;
   const [watching, setWatching] = useState(false);
+  const withReclaim = (content: React.ReactNode) => <>
+    <SeatReclaimDialog socket={net.socket} game="ma" code={code} />
+    {content}
+  </>;
   if (!snap)
-    return (
+    return withReclaim(
       <main className="ma-home">
         <Masthead small />
         <section className="ma-panel">
@@ -163,31 +169,31 @@ function Room({ code, token }: { code: string; token?: string }) {
       </main>
     );
   if (!snap.mySeat && !watching && (snap.stage === "lobby" || snap.players.length > 0))
-    return <JoinForm snap={snap} claim={net.claim} onWatch={snap.stage === "game" ? () => setWatching(true) : undefined} />;
-  if (snap.stage === "lobby" || !snap.view) return <Lobby snap={snap} lobby={net.lobby} />;
-  return <Game snap={snap} view={snap.view} send={net.send} connected={net.connected} />;
+    return withReclaim(<JoinForm snap={snap} claim={net.claim} reclaimError={net.error} onWatch={snap.stage === "game" ? () => setWatching(true) : undefined} />);
+  return withReclaim(snap.stage === "lobby" || !snap.view
+    ? <Lobby snap={snap} lobby={net.lobby} />
+    : <Game snap={snap} view={snap.view} send={net.send} connected={net.connected} />);
 }
 
 function JoinForm({
   snap,
   claim,
+  reclaimError,
   onWatch,
 }: {
   snap: MARoomSnapshot;
-  claim: (n: string, takeover?: boolean) => Promise<string | null>;
+  claim: (n: string) => Promise<string | null>;
+  reclaimError: string;
   onWatch?: () => void;
 }) {
   const [name, setName] = useState(savedName);
   const [error, setError] = useState("");
-  const [taken, setTaken] = useState<string | null>(null);
   const lobby = snap.stage === "lobby";
   const full = snap.players.length >= 8;
-  const join = async (n: string, takeover = false) => {
+  const join = async (n: string) => {
     setError("");
-    const err = await claim(n, takeover);
-    if (!err) return;
-    if (err.includes("已经在房间里")) setTaken(n.trim());
-    else setError(err);
+    const err = await claim(n);
+    if (err) setError(err);
   };
   return (
     <main className="ma-home">
@@ -205,7 +211,7 @@ function JoinForm({
                   key={p.playerId}
                   type="button"
                   data-testid={"rejoin-" + i}
-                  onClick={() => (p.connected ? setTaken(p.name) : void join(p.name))}
+                  onClick={() => void join(p.name)}
                 >
                   <span className="ma-dot" style={{ background: PLAYER_COLORS[i % PLAYER_COLORS.length] }} />
                   我是 {p.name}
@@ -214,17 +220,6 @@ function JoinForm({
               ))}
             </div>
           </>
-        )}
-        {taken && (
-          <div className="ma-taken" role="alert">
-            <p>「{taken}」现在显示在线（可能是你之前没关的窗口）。确定是你本人吗？</p>
-            <button type="button" className="ma-go small" data-testid="ma-takeover" onClick={() => void join(taken, true)}>
-              是我，接回这个位置
-            </button>
-            <button type="button" onClick={() => setTaken(null)}>
-              不是我
-            </button>
-          </div>
         )}
         {lobby && (
           <>
@@ -248,7 +243,7 @@ function JoinForm({
             我只是来观战
           </button>
         )}
-        {error && <p className="ma-error" role="alert">{error}</p>}
+        {(reclaimError || error) && <p className="ma-error" role="alert">{reclaimError || error}</p>}
       </section>
     </main>
   );
@@ -453,29 +448,20 @@ function RacerCard({
   const r = RACER_BY_ID.get(id);
   const [zoom, setZoom] = useState(false);
   if (!r) return null;
-  const cardSrc = `${ART}/cards/zh/${id}.webp`;
   return (
-    <article className={"ma-card" + (dim ? " dim" : "") + (compact ? " compact" : "")}>
-      <button type="button" className="ma-card-art" onClick={() => setZoom(true)} aria-label={`放大查看 ${r.zh}`}>
-        <img src={`${ART}/cards/zh/${id}.webp`} alt={`${r.zh}：${r.powerZh}。${r.text}`} loading="lazy" />
-      </button>
-      {onPick && (
-        <button className="ma-go small" onClick={onPick} data-testid={"pick-" + id}>
-          {pickLabel ?? "选它"}
+    <>
+      <article className={"ma-card" + (dim ? " dim" : "") + (compact ? " compact" : "")}>
+        <button type="button" className="ma-card-art" onClick={() => setZoom(true)} aria-label={`放大查看 ${r.zh}`}>
+          <img src={`${ART}/cards/zh/${id}.webp`} alt={`${r.zh}：${r.powerZh}。${r.text}`} loading="lazy" />
         </button>
-      )}
-      {zoom && (
-        <div className="ma-lightbox" role="dialog" aria-label={r.zh} onClick={() => setZoom(false)}>
-          <img src={`${ART}/cards/zh/${id}.webp`} alt="" />
-          <div className="ma-lightbox-text">
-            <h3>{r.zh}</h3>
-            <p><b>{r.powerZh}</b> {r.text}</p>
-            {r.notes && <p className="ma-notes">{r.notes}</p>}
-            <button type="button">关闭</button>
-          </div>
-        </div>
-      )}
-    </article>
+        {onPick && (
+          <button className="ma-go small" onClick={onPick} data-testid={"pick-" + id}>
+            {pickLabel ?? "选它"}
+          </button>
+        )}
+      </article>
+      {zoom && <CardLightbox id={id} onClose={() => setZoom(false)} />}
+    </>
   );
 }
 
@@ -1161,16 +1147,23 @@ const isPhone = () => typeof matchMedia === "function" && matchMedia("(max-width
 function CardLightbox({ id, onClose }: { id: string; onClose: () => void }) {
   const r = RACER_BY_ID.get(id);
   if (!r) return null;
-  return (
-    <div className="ma-lightbox" role="dialog" aria-label={r.zh} onClick={onClose}>
-      <img src={`${ART}/cards/zh/${id}.webp`} alt="" />
-      <div className="ma-lightbox-text">
-        <h3>{r.zh}</h3>
-        <p><b>{r.powerZh}</b> {r.text}</p>
-        {r.notes && <p className="ma-notes">{r.notes}</p>}
-        <button type="button">关闭</button>
+  const close = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    onClose();
+  };
+  return createPortal(
+    <div className="ma-app ma-lightbox-root">
+      <div className="ma-lightbox" role="dialog" aria-modal="true" aria-label={r.zh} onClick={close}>
+        <img src={`${ART}/cards/zh/${id}.webp`} alt="" />
+        <div className="ma-lightbox-text">
+          <h3>{r.zh}</h3>
+          <p><b>{r.powerZh}</b> {r.text}</p>
+          {r.notes && <p className="ma-notes">{r.notes}</p>}
+          <button type="button" onClick={close}>关闭</button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

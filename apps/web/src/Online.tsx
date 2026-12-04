@@ -1,3 +1,4 @@
+import { SeatReclaimDialog } from "./SeatReclaimDialog.tsx";
 import React, { useEffect, useState } from "react";
 import { KickButton } from "./KickButton.tsx";
 import { maps, chars } from "../../../packages/game-engine/src/data.ts";
@@ -229,16 +230,11 @@ function JoinRoom({
   const [error, setError] = useState("");
   const l = room.snap!.lobby;
   const full = l.players.length >= l.playerCount;
+  const reclaim = full || l.stage !== "lobby";
   return (
     <main className="lobby room-flow dbd-lobby">
       <Brand line={`房间 ${code} · ${l.players.length}/${l.playerCount} 人`} />
       <section className="setup">
-        {l.stage !== "lobby" ? (
-          <div role="alert" className="error">
-            这个房间的游戏已经开始了。
-          </div>
-        ) : (
-          <>
             <label>
               你的昵称
               <input
@@ -252,19 +248,17 @@ function JoinRoom({
             <TapButton
               className="primary start-button"
               data-testid="join-room"
-              disabled={full}
+              disabled={!name.trim()}
               onClick={async () => {
                 const err = await room.claim(undefined, name);
                 if (err) setError(err);
               }}
             >
-              {full ? "房间已满" : "加入房间"} <span>→</span>
+              {reclaim ? "申请接回原座位" : "加入房间"} <span>→</span>
             </TapButton>
-          </>
-        )}
-        {error && (
+        {(room.error || error) && (
           <div role="alert" className="error">
-            {error}
+            {room.error || error}
           </div>
         )}
         <TapButton onClick={() => goto("/?online=1")}>返回</TapButton>
@@ -721,6 +715,10 @@ function SeatPicker({
 
 function RoomView({ code, token }: { code: string; token?: string }) {
   const room = useRoom(code, token);
+  return <><SeatReclaimDialog socket={room.socket} game="dbd" code={code} /><RoomContent room={room} code={code} /></>;
+}
+
+function RoomContent({ room, code }: { room: ReturnType<typeof useRoom>; code: string }) {
   if (room.error && !room.snap)
     return (
       <main className="lobby room-flow dbd-lobby">

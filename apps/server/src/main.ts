@@ -1,3 +1,4 @@
+import { attachedRoomReclaim } from "./reclaim.ts";
 import { createServer } from "node:http";
 import { attachParty } from "./party.ts";
 import { locateRoom } from "./room-locator.ts";
@@ -555,7 +556,10 @@ const nnStore = attachNightNinja(
 const hdStore = attachCriminalDance(
   io,
   resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms")),
-  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HD_ALLOW_FIXED_SEED === "1" },
+  {
+    maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HD_ALLOW_FIXED_SEED === "1",
+    belongsToParty: code => [...partyStore.rooms.values()].some(room => room.status.type === "IN_GAME" && room.status.game === "hd" && room.status.code === code),
+  },
 );
 const maStore = attachMagicalAthlete(
   io,
@@ -642,7 +646,17 @@ function scheduleDbdBot(room: Room) {
   dbdBotTimers.set(room.code, timer);
 }
 
+const dbdReclaims = attachedRoomReclaim<Room>(io, "dbd", code => code, room => store.save(room), {
+  host: room => room.file.hostId,
+  roomKey: "room",
+  seatKey: "seatId",
+  mirrorToken: (room, id, previous, token) => {
+    const seat = room.file.seats.find(item => item.seatId === id && item.token === previous);
+    if (seat) seat.token = token;
+  },
+});
 function broadcast(room: Room) {
+  dbdReclaims.refresh(room);
   for (const s of io.sockets.adapter.rooms.get(room.code) ?? []) {
     const sock = io.sockets.sockets.get(s);
     if (sock) sock.emit(EVENTS.update, room.snapshot(sock.data.seatId ?? null));
@@ -681,9 +695,10 @@ io.on("connection", (socket) => {
     }
   };
   const attach = (room: Room, seatId: string | null) => {
-    if (socket.data.room && socket.data.room !== room) {
+    if (socket.data.room && (socket.data.room !== room || socket.data.seatId !== seatId)) {
       leaveSeat();
       socket.leave(socket.data.room.code);
+      socket.data.seatId = null;
     }
     if (seatId && socket.data.seatId !== seatId)
       room.connections.set(seatId, (room.connections.get(seatId) ?? 0) + 1);
@@ -713,13 +728,13 @@ io.on("connection", (socket) => {
     EVENTS.join,
     (
       req: { code: string; token?: string },
-      ack: (a: Ack<{ snapshot: RoomSnapshot }>) => void,
+      ack: (a: Ack<{ snapshot: RoomSnapshot; replaced?: boolean }>) => void,
     ) => {
       const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
       if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
       const me = room.idByToken(req.token);
       attach(room, me);
-      ack({ ok: true, snapshot: room.snapshot(me) });
+      ack({ ok: true, snapshot: room.snapshot(me), replaced: !!req.token && !me });
       broadcast(room);
     },
   );
@@ -728,12 +743,20 @@ io.on("connection", (socket) => {
     EVENTS.claim,
     (
       req: { code: string; seatId?: string; name: string },
-      ack: (a: Ack<{ token: string }>) => void,
+      ack: (a: Ack<{ token?: string; pending?: boolean }>) => void,
     ) => {
       const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
       if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
       try {
-        const token = room.claim(req.seatId, String(req.name ?? ""));
+        const name = String(req.name ?? "").trim().slice(0, 16);
+        if (room.file.mode !== "preset") {
+          try {
+            if (dbdReclaims.forRoom(room).request(name, socket)) return ack({ ok: true, pending: true });
+          } catch (error) {
+            return ack({ ok: false, error: error instanceof Error ? error.message : "不能认领座位" });
+          }
+        }
+        const token = room.claim(req.seatId, name);
         store.save(room);
         attach(room, room.idByToken(token));
         ack({ ok: true, token });
@@ -743,6 +766,13 @@ io.on("connection", (socket) => {
       }
     },
   );
+
+  socket.on("seat:reclaim-decide:dbd", (req: { code?: string; id?: string; allow?: boolean }, ack?: (a: { ok: boolean }) => void) => {
+    const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
+    const ok = !!room && typeof req.id === "string" && typeof req.allow === "boolean" && dbdReclaims.decide(room, req.id, socket, req.allow);
+    if (ok && room) broadcast(room);
+    ack?.({ ok });
+  });
 
   // 房间内（对局开始前）的操作：选阵营、报名控两名、改人数、开始、选角色
   socket.on(EVENTS.lobby, (req: LobbyRequest, ack: (a: Ack) => void) => {

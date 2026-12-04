@@ -1,3 +1,4 @@
+import { attachedRoomReclaim } from "./reclaim.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -44,6 +45,7 @@ export class HDRoom {
       options,
     );
   }
+  get code() { return this.file.code; }
   me(token: unknown) {
     return typeof token === "string" ? this.file.players.find((p) => p.token === token) : undefined;
   }
@@ -215,7 +217,7 @@ export class HDRoom {
   }
 }
 
-export function attachCriminalDance(io: Server, directory: string, opts: { maxRooms: number; idleMs: number; allowFixedSeed?: boolean }) {
+export function attachCriminalDance(io: Server, directory: string, opts: { maxRooms: number; idleMs: number; allowFixedSeed?: boolean; belongsToParty?: (code: string) => boolean }) {
   mkdirSync(directory, { recursive: true });
   const rooms = new Map<string, HDRoom>();
   for (const name of readdirSync(directory)) {
@@ -230,7 +232,11 @@ export function attachCriminalDance(io: Server, directory: string, opts: { maxRo
     }
   }
   const channel = (code: string) => "hd:" + code;
+  const reclaims = attachedRoomReclaim<HDRoom>(io, "hd", channel, room => room.save(), {
+    host: room => room.file.players[0]?.id ?? null, tokenSession: true,
+  });
   const broadcast = (r: HDRoom) => {
+    reclaims.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const s = io.sockets.sockets.get(id);
       if (s) s.emit(E.update, r.snapshot(s.data.hdToken));
@@ -299,18 +305,46 @@ export function attachCriminalDance(io: Server, directory: string, opts: { maxRo
     });
     handle(E.join, (req) => {
       const r = find(req.code);
-      if (req.token !== undefined) ensure(r.me(req.token), "入座凭证无效");
-      attach(r, req.token);
+      const token = r.me(req.token) ? req.token : undefined;
+      attach(r, token);
       broadcast(r);
-      return { snapshot: r.snapshot(req.token) };
+      if (req.token && !token) return { ok: false, error: "座位已在其他设备登录", snapshot: r.snapshot(), replaced: true };
+      return { snapshot: r.snapshot(token) };
     });
     handle(E.claim, (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.hdToken), "已经入座");
-      const claim = r.claim(req.name);
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (reclaims.forRoom(r).request(name, socket)) return { pending: true };
+      const claim = r.claim(name);
       attach(r, claim.token);
       broadcast(r);
       return { ...claim, snapshot: r.snapshot(claim.token) };
+    });
+    handle("seat:reclaim-decide:hd", req => {
+      const r = find(req.code);
+      const ok = typeof req.id === "string" && typeof req.allow === "boolean" && reclaims.decide(r, req.id, socket, req.allow);
+      if (ok) broadcast(r);
+      return { ok };
+    });
+    handle(E.dissolve, (req) => {
+      const r = find(req.code);
+      const owner = r.file.players[0];
+      ensure(owner && !owner.bot && socket.data.hdRoom === r && socket.data.hdToken === req.token && r.me(req.token) === owner, "只有房主可以解散房间");
+      ensure(!opts.belongsToParty?.(r.code), "请先回到派对房");
+      rmSync(join(directory, r.code + ".json"), { force: true });
+      rooms.delete(r.code);
+      reclaims.cancel(r);
+      const channelName = channel(r.code);
+      for (const id of [...(io.sockets.adapter.rooms.get(channelName) ?? [])]) {
+        const participant = io.sockets.sockets.get(id);
+        if (!participant) continue;
+        participant.emit(E.dissolved, { code: r.code });
+        participant.data.hdRoom = undefined;
+        participant.data.hdToken = undefined;
+        participant.leave(channelName);
+      }
+      return {};
     });
     handle(E.action, (req) => {
       const r = find(req.code);

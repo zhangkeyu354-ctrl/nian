@@ -59,6 +59,7 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
   /** 服务器时间 − 本机时间，用来显示准确的倒计时 */
   const [offset, setOffset] = useState(0);
   const latest = useRef<CNRoomSnapshot | null>(null);
+  const pendingName = useRef("");
   useEffect(() => {
     const s = socket();
     const accept = (v: CNRoomSnapshot) => {
@@ -67,10 +68,10 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
       setSnap(v);
     };
     const join = async () => {
-      const res = await call<{ snapshot: CNRoomSnapshot }>(CN_EVENTS.join, { code, token: credentials?.token ?? loadToken(code) });
+      const res = await call<{ snapshot: CNRoomSnapshot; replaced?: boolean }>(CN_EVENTS.join, { code, token: credentials?.token ?? loadToken(code) });
       if (res.ok) {
         accept(res.snapshot);
-        setError("");
+        setError(res.replaced ? "座位已在其他设备登录" : "");
       } else setError(res.error);
     };
     const onUpdate = (v: CNRoomSnapshot) => {
@@ -83,21 +84,43 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
       setConnected(true);
       void join();
     };
-    const onDisconnect = () => setConnected(false);
+    const onDisconnect = () => { setConnected(false); pendingName.current = ""; };
+    const onReclaim = (result: { game: string; code: string; token?: string; error?: string }) => {
+      if (result.game !== "cn" || result.code !== code || !pendingName.current) return;
+      if (result.token) {
+        saveToken(code, result.token);
+        saveName(pendingName.current);
+        void join();
+      } else setError(result.error ?? "房主未同意");
+      pendingName.current = "";
+    };
+    s.on("seat:reclaim-result", onReclaim);
     s.on(CN_EVENTS.update, onUpdate);
+    const onReplaced = (item: { game: string; code: string }) => {
+      if (item.game === "cn" && item.code === code) setError("座位已在其他设备登录");
+    };
+    s.on("seat:reclaim-replaced", onReplaced);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      s.off("seat:reclaim-result", onReclaim);
       s.off(CN_EVENTS.update, onUpdate);
+      s.off("seat:reclaim-replaced", onReplaced);
       s.off("connect", onConnect);
       s.off("disconnect", onDisconnect);
     };
   }, [code]);
 
   async function claim(name: string) {
-    const res = await call<{ token: string }>(CN_EVENTS.claim, { code, name });
+    setError("");
+    if (pendingName.current) return "已有认领请求，正在等待确认";
+    pendingName.current = name;
+    const res = await call<{ token?: string; pending?: boolean }>(CN_EVENTS.claim, { code, name });
+    if (res.ok && res.pending) return "等待房主或其他玩家上线确认";
+    pendingName.current = "";
     if (!res.ok) return res.error;
+    if (!res.token) return "没有收到入座凭证";
     saveToken(code, res.token);
     saveName(name);
     const again = await call<{ snapshot: CNRoomSnapshot }>(CN_EVENTS.join, { code, token: res.token });
@@ -119,5 +142,5 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
     const res = await call(CN_EVENTS.command, { code, token, version: latest.current.version, command });
     return res.ok ? null : res.error;
   }
-  return { snap, error, connected, offset, claim, lobby, send };
+  return { snap, error, connected, offset, claim, lobby, send, socket: socket() };
 }

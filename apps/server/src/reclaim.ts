@@ -1,0 +1,156 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import type { Server, Socket } from "socket.io";
+
+export const seatName = (name: string) => name.trim().toLowerCase();
+type Player = { id: string; name: string; token: string | null; online: boolean; bot?: boolean };
+type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Socket>; deadline?: number; timer?: ReturnType<typeof setTimeout> };
+
+/** One coordinator per room. Room adapters map their existing credentials and presence into it. */
+export class SeatReclaim {
+  private requests = new Map<string, Request>();
+
+  constructor(
+    private readonly scope: { game: string; code: string },
+    private readonly players: () => Player[],
+    private readonly hostId: () => string | null,
+    private readonly sockets: (id: string) => Socket[],
+    private readonly rotate: (id: string, previous: string) => string,
+    private readonly windowMs = 60_000,
+  ) {}
+
+  request(name: string, requester: Socket): boolean {
+    const wanted = seatName(name);
+    if (!wanted) return false;
+    const matches = this.players().filter(player => seatName(player.name) === wanted);
+    if (matches.length === 0) return false;
+    if (matches.length !== 1) throw new Error("房间内有多个同名座位");
+    const target = matches[0];
+    if (target.bot || !target.token) throw new Error("不能认领机器人座位");
+    if (target.online) throw new Error("该昵称玩家在线中");
+    if (this.requests.has(target.id)) throw new Error("这个座位已有等待确认的请求");
+    const request: Request = { id: randomUUID(), target, requester, approvers: new Map() };
+    this.requests.set(target.id, request);
+    this.refresh();
+    return true;
+  }
+
+  refresh() {
+    const players = this.players();
+    for (const request of this.requests.values()) {
+      const target = players.find(player => player.id === request.target.id);
+      if (!request.requester.connected || !target || target.token !== request.target.token) {
+        this.finish(request);
+        continue;
+      }
+      const host = players.find(player => player.id === this.hostId());
+      const eligible = target.online ? [target] : host?.online ? [host] : players.filter(player => player.online && !player.bot && player.token);
+      const recipients = eligible.flatMap(player => this.sockets(player.id)).filter(socket => socket.connected);
+      const live = new Set(recipients.map(socket => socket.id));
+      for (const [id, socket] of request.approvers) if (!live.has(id)) {
+        socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
+        request.approvers.delete(id);
+      }
+      if (!recipients.length) continue;
+      if (!request.deadline) {
+        request.deadline = Date.now() + this.windowMs;
+        request.timer = setTimeout(() => this.finish(request), this.windowMs);
+        request.timer.unref?.();
+      }
+      for (const recipient of recipients) {
+        if (request.approvers.has(recipient.id)) continue;
+        request.approvers.set(recipient.id, recipient);
+        recipient.emit("seat:reclaim-offer", { ...this.scope, id: request.id, name: target.name, deadline: request.deadline });
+      }
+    }
+  }
+
+  decide(id: string, from: Socket, allow: boolean): boolean {
+    this.refresh();
+    const request = [...this.requests.values()].find(item => item.id === id);
+    if (!request || !request.approvers.has(from.id) || !request.deadline) return false;
+    if (Date.now() >= request.deadline || !allow) {
+      this.finish(request);
+      return true;
+    }
+    try {
+      const token = this.rotate(request.target.id, request.target.token!);
+      this.finish(request, token);
+    } catch {
+      this.finish(request);
+    }
+    return true;
+  }
+
+  cancel() {
+    for (const request of this.requests.values()) this.finish(request);
+  }
+
+  private finish(request: Request, token?: string) {
+    if (this.requests.get(request.target.id) !== request) return;
+    this.requests.delete(request.target.id);
+    clearTimeout(request.timer);
+    for (const socket of request.approvers.values()) socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
+    request.requester.emit("seat:reclaim-result", { ...this.scope, ...(token ? { token } : { error: "房主未同意" }) });
+  }
+}
+
+/** Shared adapter for games whose lobby tracks player IDs on socket.data. */
+export function attachedRoomReclaim<R extends {
+  code: string;
+  connections: Map<string, number>;
+  file: { players: { playerId?: string; id?: string; name: string | null; token: string | null; bot?: unknown }[] };
+}>(io: Server, game: string, channel: (code: string) => string, save: (room: R) => void,
+  options: {
+    host: (room: R) => string | null;
+    tokenSession?: boolean;
+    roomKey?: string;
+    seatKey?: string;
+    mirrorToken?: (room: R, id: string, previous: string, token: string) => void;
+  }) {
+  const coordinators = new WeakMap<R, SeatReclaim>();
+  const roomKey = options.roomKey ?? game + "Room";
+  const seatKey = options.seatKey ?? game + (options.tokenSession ? "Token" : "Seat");
+  const idOf = (player: R["file"]["players"][number]) => player.playerId ?? player.id ?? "";
+  const forRoom = (room: R) => {
+    const prior = coordinators.get(room);
+    if (prior) return prior;
+    const sessions = (id: string, oldToken?: string) => [...(io.sockets.adapter.rooms.get(channel(room.code)) ?? [])]
+      .map(socketId => io.sockets.sockets.get(socketId))
+      .filter((socket): socket is Socket => !!socket && socket.data[roomKey] === room && socket.data[seatKey] ===
+        (options.tokenSession ? oldToken ?? room.file.players.find(player => idOf(player) === id)?.token : id));
+    const coordinator = new SeatReclaim({ game, code: room.code },
+      () => room.file.players.map(player => ({
+        id: idOf(player), name: player.name ?? "", token: player.token, bot: !!player.bot,
+        online: (room.connections.get(idOf(player)) ?? 0) > 0,
+      })),
+      () => options.host(room), sessions,
+      (id, previous) => {
+        const player = room.file.players.find(item => idOf(item) === id && item.token === previous);
+        if (!player) throw new Error("座位已经变化");
+        const token = randomBytes(18).toString("base64url");
+        player.token = token;
+        try {
+          options.mirrorToken?.(room, id, previous, token);
+          save(room);
+        } catch (error) {
+          player.token = previous;
+          options.mirrorToken?.(room, id, token, previous);
+          throw error;
+        }
+        for (const socket of sessions(id, previous)) {
+          socket.data[seatKey] = null;
+          socket.emit("seat:reclaim-replaced", { game, code: room.code });
+        }
+        room.connections.delete(id);
+        return token;
+      });
+    coordinators.set(room, coordinator);
+    return coordinator;
+  };
+  return {
+    forRoom,
+    cancel: (room: R) => coordinators.get(room)?.cancel(),
+    refresh: (room: R) => coordinators.get(room)?.refresh(),
+    decide: (room: R, id: string, socket: Socket, allow: boolean) => coordinators.get(room)?.decide(id, socket, allow) ?? false,
+  };
+}

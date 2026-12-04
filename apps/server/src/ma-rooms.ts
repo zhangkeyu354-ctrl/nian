@@ -1,3 +1,4 @@
+import { attachedRoomReclaim, seatName } from "./reclaim.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -101,20 +102,10 @@ export class MARoom {
   idByToken(token: string | null | undefined) {
     return token ? (this.file.players.find((p) => p.token === token)?.playerId ?? null) : null;
   }
-  /**
-   * 加入房间。同名玩家已在房间里（换了浏览器、微信退出后再进、浮窗……本机记录丢了）时，
-   * 直接接回原来的位置，不新增一个同名玩家；游戏开始后也只能这样接回。
-   */
-  claim(name: string, takeover = false) {
+  claim(name: string) {
     const clean = name.trim().slice(0, 12);
     if (!clean) throw new Error("NAME_REQUIRED");
-    const same = this.file.players.find((p) => p.name === clean);
-    if (same?.bot) throw new Error("NAME_TAKEN");
-    if (same) {
-      // 原来那个还连着（比如旧浮窗没关）：要本人确认「我就是 TA」才接回，免得两个人撞名
-      if ((this.connections.get(same.playerId) ?? 0) > 0 && !takeover) throw new Error("NAME_TAKEN");
-      return same.token;
-    }
+    if (this.file.players.some(player => seatName(player.name) === seatName(clean))) throw new Error("NAME_TAKEN");
     if (this.file.stage !== "lobby") throw new Error("ALREADY_STARTED");
     if (this.file.players.length >= MAX_PLAYERS) throw new Error("ROOM_FULL");
     const playerId = "p" + (this.file.players.length + 1) + randomBytes(2).toString("hex");
@@ -350,11 +341,13 @@ export function attachMagicalAthlete(
     if (n) console.log(`清理闲置魔法运动员房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
+  const reclaims = attachedRoomReclaim<MARoom>(io, "ma", sockRoom, room => store.save(room), { host: room => room.file.hostId });
   const broadcast = (room: MARoom) => {
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
       if (sock) sock.emit(MA_EVENTS.update, room.snapshot(sock.data.maSeat ?? null));
     }
+    reclaims.refresh(room);
     kickBots(room);
   };
   // 人机：每次局面变化后，隔一小会儿替人机做下一个决定（要快，主要用来测试）
@@ -401,7 +394,7 @@ export function attachMagicalAthlete(
       }
     };
     const attach = (room: MARoom, seat: string | null) => {
-      if (socket.data.maRoom && socket.data.maRoom !== room) {
+      if (socket.data.maRoom && (socket.data.maRoom !== room || socket.data.maSeat !== seat)) {
         leave();
         socket.leave(sockRoom(socket.data.maRoom.code));
         socket.data.maSeat = null;
@@ -440,20 +433,34 @@ export function attachMagicalAthlete(
         const me = room.idByToken(req.token);
         attach(room, me);
         broadcast(room);
-        return { snapshot: room.snapshot(me) };
+        return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
       }),
     );
     socket.on(
       MA_EVENTS.claim,
-      guarded((req: { code: string; name: string; takeover?: boolean }) => {
+      guarded((req: { code: string; name: string }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
-        const token = room.claim(String(req.name ?? ""), req.takeover === true);
+        const name = String(req.name ?? "").trim().slice(0, 12);
+        try {
+          if (reclaims.forRoom(room).request(name, socket)) return { pending: true };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "不能认领座位" };
+        }
+        const token = room.claim(name);
         store.save(room);
         attach(room, room.idByToken(token));
         broadcast(room);
         return { token };
       }),
     );
+    socket.on("seat:reclaim-decide:ma", (req: { game?: string; code?: string; id?: string; allow?: boolean }, ack?: (result: { ok: boolean }) => void) => {
+      if (req?.game !== "ma") return;
+      const room = find(req.code);
+      if (!room || typeof req.id !== "string" || typeof req.allow !== "boolean") { ack?.({ ok: false }); return; }
+      const ok = reclaims.decide(room, req.id, socket, req.allow);
+      if (ok) broadcast(room);
+      ack?.({ ok });
+    });
     socket.on(
       MA_EVENTS.lobby,
       guarded((req: { code: string; token: string; action: MALobbyAction }) => {

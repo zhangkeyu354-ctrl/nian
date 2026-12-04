@@ -1,3 +1,4 @@
+import { attachedRoomReclaim } from "./reclaim.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -347,7 +348,9 @@ export function attachCodenames(
     if (n) console.log(`清理闲置行动代号房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
+  const reclaims = attachedRoomReclaim<CNRoom>(io, "cn", sockRoom, room => store.save(room), { host: room => room.file.hostId });
   const broadcast = (room: CNRoom) => {
+    reclaims.refresh(room);
     const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
@@ -390,7 +393,7 @@ export function attachCodenames(
       }
     };
     const attach = (room: CNRoom, seat: string | null) => {
-      if (socket.data.cnRoom && socket.data.cnRoom !== room) {
+      if (socket.data.cnRoom && (socket.data.cnRoom !== room || socket.data.cnSeat !== seat)) {
         leave();
         socket.leave(sockRoom(socket.data.cnRoom.code));
         socket.data.cnSeat = null;
@@ -428,20 +431,33 @@ export function attachCodenames(
         const me = room.idByToken(req.token);
         attach(room, me);
         broadcast(room);
-        return { snapshot: room.snapshot(me) };
+        return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
       }),
     );
     socket.on(
       CN_EVENTS.claim,
       guarded((req: { code: string; name: string }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
-        const token = room.claim(String(req.name ?? ""));
+        const name = String(req.name ?? "").trim().slice(0, 12);
+        try {
+          if (reclaims.forRoom(room).request(name, socket)) return { pending: true };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "不能认领座位" };
+        }
+        const token = room.claim(name);
         store.save(room);
         attach(room, room.idByToken(token));
         broadcast(room);
         return { token };
       }),
     );
+    socket.on("seat:reclaim-decide:cn", (req: { game?: string; code?: string; id?: string; allow?: boolean }, ack?: (result: { ok: boolean }) => void) => {
+      if (req?.game !== "cn") return;
+      const room = find(req.code);
+      const ok = !!room && typeof req.id === "string" && typeof req.allow === "boolean" && reclaims.decide(room, req.id, socket, req.allow);
+      if (ok && room) broadcast(room);
+      ack?.({ ok });
+    });
     socket.on(
       CN_EVENTS.lobby,
       guarded((req: { code: string; token: string; action: CNLobbyAction }) => {
