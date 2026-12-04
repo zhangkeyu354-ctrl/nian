@@ -65,8 +65,11 @@ export class PartyStore {
   publicView(room: PartyFile) {
     return { code: room.code, hostId: room.hostId, status: room.status, publicRoom: room.publicRoom, description: room.description, mode: room.mode, members: room.members.map(({ id, name, online, offlineAt, points }) => ({ id, name, online, ...(!online && offlineAt ? { offlineAt } : {}), points })), chat: this.chats.get(room.code) ?? [], games: [...this.adapters.values()].map(({ game, min, max, bots }) => ({ game, min, max, bots })) };
   }
+  get capacity() {
+    return Math.max(10, ...Array.from(this.adapters.values(), adapter => adapter.max + 1));
+  }
   listPublic() {
-    return [...this.rooms.values()].filter(room => room.publicRoom && room.members.some(member => member.online)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100).map(room => { const game = room.status.type === "IN_GAME" ? room.status.game : room.selectedGame ?? null; return ({ code: room.code, description: room.description, mode: room.mode, online: room.members.filter(member => member.online).length, occupied: room.members.length, capacity: 10, status: room.status.type === "LOBBY" ? "LOBBY" : "IN_GAME", game, min: game ? this.adapters.get(game)?.min : undefined }); });
+    return [...this.rooms.values()].filter(room => room.publicRoom && room.members.some(member => member.online)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100).map(room => { const game = room.status.type === "IN_GAME" ? room.status.game : room.selectedGame ?? null; return ({ code: room.code, description: room.description, mode: room.mode, online: room.members.filter(member => member.online).length, occupied: room.members.length, capacity: this.capacity, status: room.status.type === "LOBBY" ? "LOBBY" : "IN_GAME", game, min: game ? this.adapters.get(game)?.min : undefined }); });
   }
   transfer(room: PartyFile, now = Date.now()) {
     const host = room.members.find(m => m.id === room.hostId);
@@ -142,7 +145,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     handle("party:join", req => {
       const room = store.get(String(req?.code ?? ""));
       const member = req?.token ? store.auth(room.code, req.token).member : store.member(String(req?.name ?? ""));
-      if (!req?.token) { if (room.members.length >= 10) throw Error("派对房已满"); room.members.push(member); }
+      if (!req?.token) { if (room.members.length >= store.capacity) throw Error("派对房已满"); room.members.push(member); }
       if (!room.members.some(m => m.id === room.hostId)) room.hostId = member.id;
       if (room.status.type === "IN_GAME" && !member.activeSeat && !room.status.seatMemberIds.includes(member.id)) {
         const status = room.status; const adapter = store.adapters.get(status.game);
