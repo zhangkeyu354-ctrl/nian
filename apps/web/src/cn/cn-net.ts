@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { clearRoomCredential } from "../RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
 import {
   CN_EVENTS,
@@ -71,6 +72,7 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
       const res = await call<{ snapshot: CNRoomSnapshot; replaced?: boolean }>(CN_EVENTS.join, { code, token: credentials?.token ?? loadToken(code) });
       if (res.ok) {
         accept(res.snapshot);
+        if (res.replaced) clearRoomCredential("cn", code, tokenKey(code));
         setError(res.replaced ? "座位已在其他设备登录" : "");
       } else setError(res.error);
     };
@@ -97,7 +99,9 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
     s.on("seat:reclaim-result", onReclaim);
     s.on(CN_EVENTS.update, onUpdate);
     const onReplaced = (item: { game: string; code: string }) => {
-      if (item.game === "cn" && item.code === code) setError("座位已在其他设备登录");
+      if (item.game !== "cn" || item.code !== code) return;
+      clearRoomCredential("cn", code, tokenKey(code));
+      void join().then(() => setError("座位已在其他设备登录"));
     };
     s.on("seat:reclaim-replaced", onReplaced);
     s.on("connect", onConnect);

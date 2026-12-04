@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { clearRoomCredential } from "../RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
 import {
   MA_EVENTS,
@@ -68,6 +69,7 @@ export function useMARoom(code: string, credentials?: { token?: string }) {
       if (res.ok) {
         latest.current = res.snapshot;
         setSnap(res.snapshot);
+        if (res.replaced) clearRoomCredential("ma", code, tokenKey(code));
         setError(res.replaced ? "座位已在其他设备登录" : "");
       } else setError(res.error);
     };
@@ -95,7 +97,9 @@ export function useMARoom(code: string, credentials?: { token?: string }) {
     s.on("seat:reclaim-result", onReclaim);
     s.on(MA_EVENTS.update, onUpdate);
     const onReplaced = (item: { game: string; code: string }) => {
-      if (item.game === "ma" && item.code === code) setError("座位已在其他设备登录");
+      if (item.game !== "ma" || item.code !== code) return;
+      clearRoomCredential("ma", code, tokenKey(code));
+      void join().then(() => setError("座位已在其他设备登录"));
     };
     s.on("seat:reclaim-replaced", onReplaced);
     s.on("connect", onConnect);

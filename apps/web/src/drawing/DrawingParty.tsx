@@ -314,7 +314,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
         Math.max(0, Math.ceil((v.deadline - (now + offset.current)) / 1000)),
       )
     : 0;
-  const withLifecycle = (content: React.ReactNode) => <TokenRoomLifecycle socket={socket} game={mode} code={code} host={!partyCode && host} buttonClass="lb-button" tokenKey={"dp-token-" + code}>{content}</TokenRoomLifecycle>;
+  const withLifecycle = (content: React.ReactNode) => <TokenRoomLifecycle socket={socket} game={mode} code={code} host={!partyCode && host} buttonClass="st-btn st-ghost" tokenKey={"dp-token-" + code} actionTarget=".lb-room-actions, .st-top-actions">{content}</TokenRoomLifecycle>;
   if (v && snap?.me)
     return (
       withLifecycle(<Studio

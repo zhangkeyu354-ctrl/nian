@@ -125,3 +125,20 @@ it("ends a waiting request with the closed-room reason", () => {
   reclaim.cancel();
   expect(requesting.emit).toHaveBeenCalledWith("seat:reclaim-result", expect.objectContaining({ error: "房间已解散" }));
 });
+
+it("offers the waiting request to the original player when they reconnect after timing out", () => {
+  const { reclaim, owner, original, requesting, asSocket } = setup();
+  owner.online = true;
+  reclaim.request("RJ", asSocket(requesting));
+  const initial = original.emit.mock.calls[0][1];
+  vi.advanceTimersByTime(60_000);
+  expect(requesting.emit).not.toHaveBeenCalled();
+  owner.online = false;
+  reclaim.refresh();
+  owner.online = true;
+  reclaim.refresh();
+  const next = original.emit.mock.calls.at(-1)?.[1];
+  expect(next).toMatchObject({ originalDevice: true, deadline: Date.now() + 60_000 });
+  expect(next.id).not.toBe(initial.id);
+  expect(reclaim.decide(next.id, asSocket(original), true)).toBe(true);
+});

@@ -100,6 +100,8 @@ try {
   await a.screenshot({ path: out + "/sk-finished.png" });
   await b.screenshot({ path: out + "/sk-finished-guest.png" });
   if (!done) throw Error("没打完整局");
+  await a.getByRole("button", { name: "再来一局", exact: true }).click();
+  for (const page of [a, b]) await page.getByTestId("sk-room-code").waitFor();
   if (errors.length) throw Error("页面报错：" + errors.join("\n"));
   console.log(`骷髅王双人浏览器整局通过：下注 ${bids} 次，出牌 ${plays} 次，用时 ${Math.round((Date.now() - t0) / 1000)} 秒`);
 } catch (e) {

@@ -27,7 +27,7 @@ async function stop() {
 }
 async function boot() {
   child = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
-    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DBD_DATA_DIR: data },
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DBD_DATA_DIR: data, DD_ALLOW_FIXED_SEED: "1" },
     stdio: ["ignore", "ignore", "inherit"], windowsHide: true,
   });
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -45,10 +45,10 @@ function client() {
 const send = (socket, event, body) => socket.timeout(5000).emitWithAck(event, body);
 const ok = reply => { assert(reply.ok, reply.error); return reply; };
 async function reclaim(approver, requester, code) {
-  const offered = once(approver, "seat:reclaim-offer");
+  const offered = once(approver, "seat:reclaim-offer", { signal: AbortSignal.timeout(5000) });
   assert(ok(await send(requester, "dd:claim", { code, name: " Guest " })).pending);
   const [offer] = await offered;
-  const result = once(requester, "seat:reclaim-result");
+  const result = once(requester, "seat:reclaim-result", { signal: AbortSignal.timeout(5000) });
   ok(await send(approver, "seat:reclaim-decide:dd", { code, id: offer.id, allow: true }));
   const [{ token }] = await result;
   assert(token);
@@ -60,14 +60,14 @@ try {
   const { code } = ok(await send(host, "dd:create", {}));
   const owner = ok(await send(host, "dd:claim", { code, name: "Host" }));
   const guest = ok(await send(old, "dd:claim", { code, name: "Guest" }));
-  const act = async (socket, token, type) => {
+  const act = async (socket, token, type, options = {}) => {
     const { snapshot } = ok(await send(socket, "dd:join", { code, token }));
-    ok(await send(socket, "dd:action", { code, token, seq: snapshot.nextSeq, version: snapshot.version, action: { type } }));
+    ok(await send(socket, "dd:action", { code, token, seq: snapshot.nextSeq, version: snapshot.version, action: { type, ...options } }));
   };
   for (let filled = 2; filled < guest.snapshot.count; filled++) await act(host, owner.token, "ADD_BOT");
   await act(host, owner.token, "READY");
   await act(old, guest.token, "READY");
-  await act(host, owner.token, "START");
+  await act(host, owner.token, "START", { seed: 3 });
   const token = await reclaim(old, fresh, code);
   const before = ok(await send(fresh, "dd:join", { code, token })).snapshot;
   await stop();
@@ -83,5 +83,15 @@ try {
   const next = ok(await send(second, "dd:join", { code, token: nextToken })).snapshot;
   assert.equal(next.mySeat, before.mySeat);
   assert.notEqual(nextToken, token);
-  console.log("PASS restart: active seat and rotated credential restored; original credential remains revoked; second handover works");
+  assert.equal(next.view.guesser, 1);
+  assert.equal(next.view.phase, "PICK");
+  const pick = { code, token: nextToken, seq: next.nextSeq, version: next.version, action: { type: "PICK", number: 1 } };
+  assert.equal((await send(restored, "dd:action", { ...pick, token })).ok, false);
+  const applied = ok(await send(second, "dd:action", pick));
+  const duplicate = ok(await send(second, "dd:action", pick));
+  assert.equal(applied.snapshot.view.phase, "DRAW");
+  assert.equal(applied.snapshot.nextSeq, next.nextSeq + 1);
+  assert.equal(duplicate.consumed, false);
+  assert.equal(duplicate.snapshot.view.drawStart, applied.snapshot.view.drawStart);
+  console.log("PASS restart: rotated credentials persist; current player acts after second handover; duplicate action keeps original timer");
 } finally { await stop(); }

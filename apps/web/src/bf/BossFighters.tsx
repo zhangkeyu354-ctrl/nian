@@ -249,7 +249,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
   const seated = snap.seats.some((s) => s.id === snap.me);
   const known = !!snap.me;
   return (
-    <TokenRoomLifecycle socket={net.socket} game="bf" code={code} host={!token && (snap.seats.some(player => player.id === snap.me && player.host))} buttonClass="bf-btn" tokenKey={"bf-seat-" + code}>
+    <TokenRoomLifecycle socket={net.socket} game="bf" code={code} host={!token && (snap.seats.some(player => player.id === snap.me && player.host))} buttonClass="bf-btn" tokenKey={"bf-seat-" + code} actionTarget=".bf-top, .bf-title">
     <div className="bf-world" data-testid="bf-root" style={{ ["--bf-bgimg" as string]: `url(${bgUrl(snap.stage === "game" && snap.view ? snap.view.bossId : null)})` }}>
       <CardZoom />
       {!net.connected && <div className="bf-reconnect" role="status">重连中…</div>}

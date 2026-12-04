@@ -16,7 +16,7 @@ export function registerPartyGameRotation(io: Server, game: string, rotation: Ga
   rotations.set(game, rotation);
   partyRotations.set(io, rotations);
 }
-type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Socket>; phase: "original" | "room"; originalExpired: boolean; deadline?: number; timer?: ReturnType<typeof setTimeout> };
+type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Socket>; phase: "original" | "room"; originalExpired: boolean; targetOnline: boolean; deadline?: number; timer?: ReturnType<typeof setTimeout> };
 
 /** One coordinator per room. Room adapters map their existing credentials and presence into it. */
 export class SeatReclaim {
@@ -43,7 +43,7 @@ export class SeatReclaim {
     if (target.bot || !target.token) throw new Error("不能认领机器人座位");
     this.validateTarget?.(target.id, target.token);
     if (this.requests.has(target.id)) throw new Error("这个座位已有等待确认的请求");
-    const request: Request = { id: randomUUID(), target, requester, approvers: new Map(), phase: target.online ? "original" : "room", originalExpired: false };
+    const request: Request = { id: randomUUID(), target, requester, approvers: new Map(), phase: target.online ? "original" : "room", originalExpired: false, targetOnline: target.online };
     this.requests.set(target.id, request);
     this.refresh();
     return true;
@@ -57,6 +57,8 @@ export class SeatReclaim {
         this.finish(request);
         continue;
       }
+      if (target.online && !request.targetOnline) request.originalExpired = false;
+      request.targetOnline = target.online;
       const phase = target.online && !request.originalExpired ? "original" : "room";
       if (phase !== request.phase) {
         if (request.phase === "original") request.originalExpired = true;

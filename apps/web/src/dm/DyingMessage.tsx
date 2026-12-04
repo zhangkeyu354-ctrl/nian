@@ -589,7 +589,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
     return wait("等待其他玩家");
   }
   return (
-    <TokenRoomLifecycle socket={socket} game="dm" code={code} host={!credentials.code && !!snap?.mySeat && snap.mySeat === snap.hostId} buttonClass="dm-link" tokenKey={"dm-token-" + code}>
+    <TokenRoomLifecycle socket={socket} game="dm" code={code} host={!credentials.code && !!snap?.mySeat && snap.mySeat === snap.hostId} buttonClass="dm-link" tokenKey={"dm-token-" + code} actionTarget=".dm-header">
     <main
       className={
         "dm-app dm-photo-v2 dm-polish " +

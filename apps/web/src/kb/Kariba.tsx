@@ -46,7 +46,7 @@ function KBRoomView({ code, token }: { code: string; token?: string }) {
   if (net.error && !snap) return <div className="kb-world kb-center">{net.error}<a href="/">回大厅</a></div>;
   if (!snap) return <div className="kb-world kb-center">正在进入房间…</div>;
   return (
-    <TokenRoomLifecycle socket={net.socket} game="kb" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="kb-btn" tokenKey={"kb-seat-" + code}>
+    <TokenRoomLifecycle socket={net.socket} game="kb" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="kb-btn" tokenKey={"kb-seat-" + code} actionTarget=".kb-top, .kb-lobby .kb-logo">
     <div className="kb-world" data-testid="kb-root">
       {!net.connected && <div className="kb-reconnect" role="status">重连中…</div>}
       {!snap.mySeat ? (

@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import type { Socket } from "socket.io-client";
 
+export function clearRoomCredential(game: string, code: string, tokenKey: string) {
+  try {
+    localStorage.removeItem(tokenKey);
+    localStorage.removeItem(`hall:hide-resume:${game}:${code}`);
+  } catch { /* browser may block storage */ }
+}
+
 export function useRoomDissolve(socket: Socket | null, game: string, code: string, tokenKey: string) {
   const [closedCode, setClosedCode] = useState("");
   const [remaining, setRemaining] = useState(false);
@@ -10,10 +17,7 @@ export function useRoomDissolve(socket: Socket | null, game: string, code: strin
     const event = `room:dissolved:${game}`;
     const closed = (room: { code: string }) => {
       if (room.code !== code) return;
-      try {
-        localStorage.removeItem(tokenKey);
-        localStorage.removeItem(`hall:hide-resume:${game}:${code}`);
-      } catch { /* browser may block storage */ }
+      clearRoomCredential(game, code, tokenKey);
       setClosedCode(code);
     };
     socket.on(event, closed);
@@ -29,5 +33,5 @@ export function useRoomDissolve(socket: Socket | null, game: string, code: strin
       if (!result?.ok) setError(timeout ? "连接超时，请重试" : result?.error ?? "解散失败");
     });
   };
-  return { closed: closedCode === code, dissolve, busy: remaining, error };
+  return { closed: !!code && closedCode === code, dissolve, busy: remaining, error };
 }

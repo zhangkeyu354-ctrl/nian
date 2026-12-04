@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { clearRoomCredential } from "./RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
 import type { Command, GameState } from "../../../packages/shared/src/types.ts";
 import {
@@ -74,6 +75,7 @@ export function useRoom(code: string | null, partyToken?: string) {
       if (res.ok) {
         latest.current = res.snapshot;
         setSnap(res.snapshot);
+        if (res.replaced) clearRoomCredential("dbd", code, tokenKey(code));
         setError(res.replaced ? "座位已在其他设备登录" : "");
       } else setError(res.error);
     };
@@ -96,7 +98,9 @@ export function useRoom(code: string | null, partyToken?: string) {
       else setError(item.error ?? "房主未同意");
     };
     const onReplaced = (item: { game: string; code: string }) => {
-      if (item.game === "dbd" && item.code === code) setError("座位已在其他设备登录");
+      if (item.game !== "dbd" || item.code !== code) return;
+      clearRoomCredential("dbd", code, tokenKey(code));
+      void join().then(() => setError("座位已在其他设备登录"));
     };
     s.on("seat:reclaim-result", onReclaim);
     s.on("seat:reclaim-replaced", onReplaced);
