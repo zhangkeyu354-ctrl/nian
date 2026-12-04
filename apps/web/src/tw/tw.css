@@ -12,7 +12,7 @@
     radial-gradient(140% 100% at 50% 40%, var(--felt-1) 0%, var(--felt-2) 55%, var(--felt-3) 100%);
   background-attachment: fixed;
   font-family: "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  padding: max(10px, env(safe-area-inset-top)) 16px calc(230px + env(safe-area-inset-bottom)); box-sizing: border-box;
+  padding: max(10px, env(safe-area-inset-top)) 16px calc(156px + env(safe-area-inset-bottom)); box-sizing: border-box;
   max-width: 560px; margin: 0 auto; position: relative; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
 }
 html:has(.tw-app), body:has(.tw-app) { background: var(--felt-3, #0a1c1a); background: #0a1c1a; }

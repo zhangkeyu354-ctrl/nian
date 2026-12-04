@@ -5,7 +5,7 @@ const exe = process.env.PW_CHROME;
 const browser = await chromium.launch({ headless: true, executablePath: exe, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ["microphone"] }); await ctx.addInitScript("window.__name = (f) => f"); const page = await ctx.newPage(); const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ["microphone"] }); await ctx2.addInitScript("window.__name = (f) => f"); const guest = await ctx2.newPage(); guest.setDefaultTimeout(8000);
 await page.goto(base + "/?party=new"); await page.locator(".party-lobby").waitFor();
-const games = await page.locator(".party-games button[data-game]").evaluateAll(b => b.map(x => (x as HTMLElement).dataset.game!));
+const games = (process.env.ONLY ? process.env.ONLY.split(",") : await page.locator(".party-games button[data-game]").evaluateAll(b => b.map(x => (x as HTMLElement).dataset.game!)));
 const problems: string[] = [];
 page.setDefaultTimeout(8000);
 for (const g of games) {
@@ -29,8 +29,10 @@ for (const g of games) {
       if (bars.length) {
         const top = Math.min(...bars.map(b => b.top));
         const covered = [...frame.querySelectorAll<HTMLElement>("button,p,h1,h2,h3,li,label,span,b,strong")].filter(e => {
-          if (fixed().some(f => f.contains(e))) return false; if (e.closest("[aria-hidden=true]")) return false;
+          if (fixed().some(f => f.contains(e))) return false; if (e.closest("[aria-hidden=true]")) return false; { const d = e.closest("details"); if (d && !d.open && !e.closest("summary")) return false; }
           const b = e.getBoundingClientRect(), s = getComputedStyle(e); if (!b.width || !b.height || s.visibility === "hidden" || s.opacity === "0" || !(e.textContent ?? "").trim()) return false;
+          // 被折叠（祖先 overflow 裁掉）的文字看不见，不算遮挡
+          for (let a = e.parentElement; a && a !== frame; a = a.parentElement) { const st = getComputedStyle(a); if (st.overflow !== "visible" || st.overflowY !== "visible") { const r = a.getBoundingClientRect(); if (b.top >= r.bottom - 1 || b.bottom <= r.top + 1) return false; } }
           return b.top < box.bottom - 2 && b.bottom > top + 6;
         });
         if (covered.length) out.push(`滑到底仍有 ${covered.length} 处内容被底栏挡住，如「${(covered[0].textContent ?? "").trim().slice(0, 12)}」`);
