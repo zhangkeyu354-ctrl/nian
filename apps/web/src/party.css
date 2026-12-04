@@ -291,3 +291,8 @@
 @keyframes party-reading{50%{opacity:.3}}@keyframes party-ok{from{transform:scale(.4)}}
 @media(prefers-reduced-motion:reduce){.party-brief-readers li i,.party-brief-readers li i b{animation:none}}
 .party-game-frame{display:contents}.party-game-frame [data-party-hide]{display:none!important}
+
+/* 2026-12-05 修遮挡：.party-game 带 transform，会让游戏里 position:fixed 的底栏跟着滚动跑到屏幕中间。
+   外层只做固定画框（不滚动），里面的 .party-game-frame 负责滚动，底栏就始终贴在屏幕底部。 */
+.party-shell.in-game .party-game{overflow:hidden!important;display:flex;flex-direction:column}
+.party-shell.in-game .party-game>.party-game-frame{display:block!important;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
