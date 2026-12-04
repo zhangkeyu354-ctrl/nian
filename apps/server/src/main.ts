@@ -8,6 +8,7 @@ import { presagesParty } from "./party-adapters/ps.ts";
 import { tucanoParty } from "./party-adapters/tc.ts";
 import { spotsParty } from "./party-adapters/sp.ts";
 import { nightNinjaParty } from "./party-adapters/nn.ts";
+import { criminalDanceParty } from "./party-adapters/hd.ts";
 import { skullKingParty } from "./party-adapters/sk.ts";
 import { jinxOParty } from "./party-adapters/jx.ts";
 import { miaoDianParty } from "./party-adapters/md.ts";
@@ -47,6 +48,7 @@ import { attachDoodleDash } from "./dd-rooms.ts";
 import { attachPresages } from "./ps-rooms.ts";
 import { attachSkullKing } from "./sk-rooms.ts";
 import { attachNightNinja } from "./nn-rooms.ts";
+import { attachCriminalDance } from "./hd-rooms.ts";
 import { attachRummikub } from "./rk-rooms.ts";
 import { attachDyingMessage } from "./dm-rooms.ts";
 import { attachCodenames } from "./cn-rooms.ts";
@@ -180,6 +182,7 @@ const http = createServer((req, res) => {
         psRooms: psStore.rooms.size,
         skRooms: skStore.rooms.size,
         nnRooms: nnStore.rooms.size,
+        hdRooms: hdStore.rooms.size,
         rrRooms: rrStore.rooms.size,
         xbRooms: xbStore.rooms.size,
         dpRooms: dpStore.rooms.size,
@@ -220,7 +223,7 @@ const http = createServer((req, res) => {
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has && (m.has(code) || m.has(up));
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
-      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore],
+      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore],
       ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["md", mdStore], ["ww", wwStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
@@ -406,7 +409,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 32;
+const GAME_LISTENER_LIMIT = 40;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -528,6 +531,11 @@ const nnStore = attachNightNinja(
   resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.NN_ALLOW_FIXED_SEED === "1" },
 );
+const hdStore = attachCriminalDance(
+  io,
+  resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HD_ALLOW_FIXED_SEED === "1" },
+);
 const maStore = attachMagicalAthlete(
   io,
   resolve(process.env.MA_DATA_DIR ?? join(DATA, "../ma-rooms")),
@@ -563,6 +571,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   tucanoParty(tcStore.rooms, resolve(process.env.TC_DATA_DIR ?? join(DATA, "../tc-rooms"))),
   spotsParty(spStore.rooms, resolve(process.env.SP_DATA_DIR ?? join(DATA, "../sp-rooms"))),
   nightNinjaParty(nnStore.rooms, resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms"))),
+  criminalDanceParty(hdStore.rooms, resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms"))),
   skullKingParty(skStore.rooms, resolve(process.env.SK_DATA_DIR ?? join(DATA, "../sk-rooms"))),
   jinxOParty(jxStore.rooms, resolve(process.env.JX_DATA_DIR ?? join(DATA, "../jx-rooms"))),
   miaoDianParty(mdStore.rooms, resolve(process.env.MD_DATA_DIR ?? join(DATA, "../md-rooms"))),
@@ -785,7 +794,7 @@ const STARTED_AT = Date.now();
 const GAME_PREFIX: Record<string, string> = {
   ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖",
   ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
-  xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜",
+  xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞",
 };
 function livePlaying() {
   const out: Array<{ game: string; players: number; idleMinutes: number }> = [];

@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-04-hd",date:"2026-12-04",game:"犯人在跳舞",title:"新游戏：犯人在跳舞",text:"3–8 人的推理小品，一局 10 分钟。每人 4 张牌，犯人牌在大家手里传来传去：打出侦探问“你是犯人吗”，放神犬去咬，或者靠不在场证明装无辜——犯人撑到把犯人牌作为最后一张打出就逃脱成功。按中文版规则多局计分，房主可选 5 分、10 分或只打一局，也能加入进阶牌【少年】。人不够可以加人机。"},
+  {id:"2026-12-04-hd-dev",dev:true,date:"2026-12-04",game:"犯人在跳舞",title:"犯人在跳舞（Claude）",text:"新增 packages/criminal-dance（引擎 + 人机 + 测试）、apps/server/src/hd-rooms.ts、packages/shared/src/hd-protocol.ts、party-adapters/hd.ts、apps/web/src/hd/，代号 hd。用户裁定按中文版（愛樂事 2016）：神犬由被咬者自选弃牌，不是犯人则神犬交给他；多局计分（侦探 2/神犬 3/犯人与共犯 2，其余 1 或 0）。设计者 Q&A 裁定：手牌 4 张时侦探不能用（只剩侦探/犯人时可无效打出）；不能指定空手玩家；共犯玩家用侦探/神犬抓到犯人则共犯优先、无人立功；谣言/情报交换收到的牌本次不再传。少年为进阶牌（替换 1 张目击者，开局双方私下确认）；警部未做。牌面暂为 CSS 线描，ART_READY 改 true 后读 /assets/criminal-dance/cards/<kind>.webp。GAME_LISTENER_LIMIT 32→40。"},
   {id:"2026-12-03-party-room",date:"2026-12-03",game:"全站",title:"新功能：语音派对房",text:"大厅点「开派对房」，把邀请链接发到群里，大家进来自动连上语音。房主选游戏，所有人直接入座；一局打完回到同一个派对房，接着选下一个，语音全程不断。点头像能改名、调别人的音量，右下角是派对聊天。"},
   {id:"2026-12-03-party-room-dev",dev:true,date:"2026-12-03",game:"全站",title:"派对房上线（Codex + Claude）",text:"codex/party 合并：PartyShell 派对外壳 + 28 款游戏适配器、WebRTC 全网状语音（Cloudflare TURN 兜底）、party:patch 增量广播、公开派对大厅。Claude 收尾：线条图标、釉面主按钮/凹槽次级按钮、头像名片（改名/音量/屏蔽/房主管理）、空座位邀请、聊天浮动按钮、游戏内半透明派对栏、开局过渡遮罩。4 人挂 10 分钟约 9.5KB。"},
   {id:"2026-12-03-img-fallback",date:"2026-12-03",game:"全站",title:"图片加载更稳",text:"有些网络（比如部分微信内置浏览器）打不开图片服务器，大厅封面和游戏里的图会显示成破图。现在加载失败时会自动换一条备用线路再加载。"},
