@@ -143,6 +143,11 @@ function httpKind(path: string, status: number) {
   if (/\.(png|jpe?g|webp|gif|svg|avif|mp3|ogg|wav|m4a)$/.test(path)) return "图片音效（未转发）";
   return "页面";
 }
+/** 管理密钥：用 Render 上已有的 FEEDBACK_KEY（也可单独设 STATUS_KEY）。没设密钥时详细状态谁都看不了。 */
+function adminKeyOk(url: URL) {
+  const key = process.env.STATUS_KEY || process.env.FEEDBACK_KEY;
+  return !!key && url.searchParams.get("key") === key;
+}
 const http = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname === "/api/voice/ice" && req.method === "GET") {
@@ -164,6 +169,14 @@ const http = createServer((req, res) => {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
     res.end(JSON.stringify({ ok: true, version: VERSION }));
+    return;
+  }
+  if (url.pathname === "/api/health" && !adminKeyOk(url)) {
+    // 2026-12-05：详细状态（谁在玩、房间、流量）只给知道管理密钥的人看。
+    // 公开部分只留叫醒服务和自动部署要用的：版本号、在线人数。
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    res.end(JSON.stringify({ ok: true, version: VERSION, online: io.of("/").sockets.size, active: livePlaying().filter((p) => p.idleMinutes < 30).reduce((n, p) => n + p.players, 0), locked: true }));
     return;
   }
   if (url.pathname === "/api/health") {
