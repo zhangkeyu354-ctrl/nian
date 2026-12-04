@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-05-party-top",date:"2026-12-05",game:"派对房",title:"派对房：游戏顶部按钮不再被挡",text:"在派对房里开打后，部分游戏（Flip 7、犯人在跳舞、狗运当骰、奥秘小队、卡里巴湖、魔王试炼）的菜单、记录、规则按钮会钻到派对栏下面点不到，现在已修好。"},
+  {id:"2026-12-05-party-top-dev",dev:true,date:"2026-12-05",game:"派对房",title:"派对房顶栏遮挡修复 + 房主/玩家全游戏检查（Claude）",text:"原因：游戏用 100dvh 当整屏高，派对里游戏区比屏幕矮一条派对栏，游戏高出一截被滚上去，顶栏压在派对栏下。修法：35 个游戏样式文件里的 Ndvh/svh/vh 统一改为 var(--app-h)/calc(N * var(--app-vh))，派对外回退原单位不变；PartyShell 的 PartyGame 用 ResizeObserver 把游戏区高度写进 --app-h/--app-vh。新增 scripts/verify-party-roles.ts：31 款游戏房主+玩家两部手机从派对进到对局，逐按钮 elementFromPoint 检测遮挡并列出两边按钮差异；派对造成的遮挡 13→0，verify-party-docks 全过。以后新游戏的整屏高请写 var(--app-h, 100dvh)。"},
   {id:"2026-12-04-fl",date:"2026-12-04",game:"Flip 7",title:"新游戏：Flip 7",text:"2–10 人的翻牌赌胆游戏。轮到你就选：再翻一张，还是见好就收？翻到和自己重复的数字就爆牌、本轮 0 分；凑满 7 张不同数字直接 +15 分。还有冻结、连抽三张、第二次机会三种行动牌，先到 200 分获胜。游戏里能随时看剩余牌和你的爆牌概率，人不够可以加人机。"},
   {id:"2026-12-04-fl-dev",dev:true,date:"2026-12-04",game:"Flip 7",title:"Flip 7（Claude）",text:"新增 packages/flip7（引擎 + 人机 + 测试，40 局人机整局与牌数守恒检查）、apps/server/src/fl-rooms.ts、packages/shared/src/fl-protocol.ts、party-adapters/fl.ts、apps/web/src/fl/，代号 fl，已接派对房。规则按官方规则书：94 张牌；发牌时的行动牌立即结算；连抽三张中途的冻结/连抽三张延后到三张翻完结算，第二次机会立即生效；第二次机会多余的送给在场且没有的人，无人可送弃掉；×2 只翻倍数字；200 分时最高分并列加赛。人数 2–10（官方 3+，开放 2 人）。超时默认：要牌/停牌→停牌，选目标→第一个别人。牌面为 CSS 绘制。GAME_LISTENER_LIMIT 40→44。"},
   {id:"2026-12-04-hd",date:"2026-12-04",game:"犯人在跳舞",title:"新游戏：犯人在跳舞",text:"3–8 人的推理小品，一局 10 分钟。每人 4 张牌，犯人牌在大家手里传来传去：打出侦探问“你是犯人吗”，放神犬去咬，或者靠不在场证明装无辜——犯人撑到把犯人牌作为最后一张打出就逃脱成功。按中文版规则多局计分，房主可选 5 分、10 分或只打一局，也能加入进阶牌【少年】。人不够可以加人机。"},
