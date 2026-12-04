@@ -182,5 +182,19 @@ export function attachedRoomReclaim<R extends {
     cancel: (room: R) => coordinators.get(room)?.cancel(),
     refresh: (room: R) => coordinators.get(room)?.refresh(),
     decide: (room: R, id: string, socket: Socket, allow: boolean) => coordinators.get(room)?.decide(id, socket, allow) ?? false,
+    detachDissolvedRoom(room: R, event: string) {
+      coordinators.get(room)?.cancel();
+      const channelName = channel(room.code);
+      for (const id of [...(io.sockets.adapter.rooms.get(channelName) ?? [])]) {
+        const socket = io.sockets.sockets.get(id);
+        if (!socket) continue;
+        socket.emit(event, { code: room.code });
+        if (socket.data[roomKey] === room) {
+          delete socket.data[roomKey];
+          delete socket.data[seatKey];
+        }
+        socket.leave(channelName);
+      }
+    },
   };
 }

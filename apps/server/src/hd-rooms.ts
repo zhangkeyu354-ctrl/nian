@@ -334,16 +334,7 @@ export function attachCriminalDance(io: Server, directory: string, opts: { maxRo
       ensure(!opts.belongsToParty?.(r.code), "请先回到派对房");
       rmSync(join(directory, r.code + ".json"), { force: true });
       rooms.delete(r.code);
-      reclaims.cancel(r);
-      const channelName = channel(r.code);
-      for (const id of [...(io.sockets.adapter.rooms.get(channelName) ?? [])]) {
-        const participant = io.sockets.sockets.get(id);
-        if (!participant) continue;
-        participant.emit(E.dissolved, { code: r.code });
-        participant.data.hdRoom = undefined;
-        participant.data.hdToken = undefined;
-        participant.leave(channelName);
-      }
+      reclaims.detachDissolvedRoom(r, E.dissolved);
       return {};
     });
     handle(E.action, (req) => {
