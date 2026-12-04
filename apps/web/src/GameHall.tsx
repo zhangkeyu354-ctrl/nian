@@ -7,7 +7,6 @@ import { FakeArtistCover, TelephoneCover } from "./drawing/Covers.tsx";
 import { PLAYER_NOTICES as UPDATE_NOTICES } from "./update-notices.ts";
 import { FeedbackSheet } from "./SiteFeedback.tsx";
 import { TucanoCover } from "./tc/cards.tsx";
-import { CriminalDanceCover } from "./hd/cards.tsx";
 import { DoodleDashCover } from "./dd/art.tsx";
 import { PresagesCover } from "./ps/cards.tsx";
 
@@ -58,7 +57,7 @@ export const GROUP_QR_EXPIRES = "2026-12-08";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
-  { id: "hd", added: "2026-12-04", title: "犯人在跳舞", en: "Criminal Dance", min: 3, max: 8, tag: "推理 · 隐藏身份", time: "10 分钟", blurb: "犯人就在我们之中——可犯人牌一直在大家手里换来换去。打出侦探问“你是犯人吗”，放神犬去咬，或者拿着不在场证明装无辜；犯人只要撑到最后一张打出去，就逃脱成功。", art: <CriminalDanceCover />, bg: "#1b1118", fill: true, online: "/?game=hd", join: (c) => "/?game=hd&room=" + c.toUpperCase() },
+  { id: "hd", added: "2026-12-04", title: "犯人在跳舞", en: "Criminal Dance", min: 3, max: 8, tag: "推理 · 隐藏身份", time: "10 分钟", blurb: "犯人就在我们之中——可犯人牌一直在大家手里换来换去。打出侦探问“你是犯人吗”，放神犬去咬，或者拿着不在场证明装无辜；犯人只要撑到最后一张打出去，就逃脱成功。", art: <img src="/assets/hall/hd-card.webp" alt="" />, bg: "#1b1118", fill: true, online: "/?game=hd", join: (c) => "/?game=hd&room=" + c.toUpperCase() },
   { id: "sp", added: "2026-12-02", title: "狗运当骰", en: "Spots", min: 1, max: 4, tag: "骰子 · 推运气", time: "20 分钟", blurb: "掷骰子填满狗狗身上的斑点，放不下的只能埋进院子——院子超过 7 点就「爆院」，没完成的狗全部清空！选把戏、花骨头重掷，先完成 6 只狗的人赢。可以单人挑战 Aila。", art: <SpotsCover />, bg: "#fbf5e9", fill: true, online: "/?game=sp", join: (c) => "/?game=sp&room=" + c.toUpperCase() },
   { id: "dc", added: "2026-12-02", title: "截码战", en: "Decrypto", min: 4, max: 8, tag: "团队 · 猜词推理", time: "30 分钟", blurb: "两队各有 4 个秘密关键词。加密者用 3 条线索把密码传给队友，对手却在旁边偷听截获——线索要让自己人懂，又不能被对手看穿。", art: <DecryptoCover />, bg: "#0d1628", fill: true, online: "/?game=dc", join: (c) => "/?game=dc&room=" + c.toUpperCase() },
   { id: "tw", added: "2026-12-01", title: "双胞胎", en: "Twins", min: 3, max: 8, tag: "派对 · 图片联想", time: "20 分钟", blurb: "11 张图，90 秒，每人偷偷配成 5 对、剩 1 张烂苹果。和越多人想到一块分越高——没有标准答案，揭晓时一起吐槽脑洞。", art: <TwinsCover />, bg: "#f1ebe0", fill: true, online: "/?game=tw", join: (c) => "/?game=tw&room=" + c.toUpperCase() },

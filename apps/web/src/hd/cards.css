@@ -19,6 +19,7 @@
 .hd-back { display: inline-block; color: var(--hd-gold); background: linear-gradient(160deg, #5a2238, #3a1426); border-radius: 3px; border: 1px solid rgba(217, 181, 106, .5); }
 .hd-back.s-sm { width: 13px; height: 18px; margin-right: -4px; }
 .hd-back svg { width: 100%; height: 100%; display: block; }
+.hd-back img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .hd-cover { position: absolute; inset: 0; background: radial-gradient(80% 70% at 50% 30%, #5a2340, #1b1118 75%); display: grid; place-items: center; overflow: hidden; }
 .hd-cover-cards { display: flex; align-items: center; justify-content: center; }
 .hd-cover-cards > span { margin: 0 -14px; transform-origin: 50% 110%; }

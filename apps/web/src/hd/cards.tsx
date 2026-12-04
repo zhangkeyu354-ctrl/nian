@@ -3,7 +3,7 @@ import "./cards.css";
 import { KIND_NAME, KIND_TEXT, type Kind } from "../../../../packages/criminal-dance/src/index.ts";
 
 /** 原版风格插画到位后改成 true，牌面会换成 /assets/criminal-dance/cards/<kind>.webp */
-export const ART_READY = false;
+export const ART_READY = true;
 
 /** 每种牌的主色（取自原版牌面的色块） */
 export const TONE: Record<Kind, { bg: string; ink: string }> = {
@@ -58,7 +58,7 @@ export function Card({ kind, size = "md", ok, dim, selected, onClick, note }: { 
 export function CardBack({ size = "sm" }: { size?: "sm" | "md" }) {
   return (
     <span className={"hd-back s-" + size} aria-hidden="true">
-      <svg viewBox="0 0 40 56"><rect x="3" y="3" width="34" height="50" rx="3" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M20 14 l8 14 -8 14 -8 -14z" fill="none" stroke="currentColor" strokeWidth="1.4" /><circle cx="20" cy="28" r="3" fill="currentColor" /></svg>
+      <img src="/assets/criminal-dance/back.webp" alt="" draggable={false} />
     </span>
   );
 }

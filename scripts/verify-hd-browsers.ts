@@ -46,6 +46,9 @@ try {
   await a.waitForSelector('[data-testid="hd-name"]', { timeout: 20000 });
   await delay(800);
   await snap(a, "1-entry", true);
+  await a.locator(".hd-rules summary").click();
+  await snap(a, "1-rules-11-cards", true);
+  await a.locator(".hd-rules summary").click();
   await a.fill('[data-testid="hd-name"]', "阿福");
   await a.click('[data-testid="hd-create"]');
   const code = (await a.textContent('[data-testid="hd-room-code"]'))!.trim();
