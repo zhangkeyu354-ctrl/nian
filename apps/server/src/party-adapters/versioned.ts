@@ -14,7 +14,9 @@ export function versionedParty<R extends VersionedRoom>(config: {
     action(room, token, command) {
       const player = room.me(token);
       if (!player) throw Error("入座凭证无效");
-      room.action(token, room.file.version, (room.file.seq[player.id] ?? 0) + 1, command as never);
+      // 拉密等游戏加人机要带难度，派对里统一用普通难度
+      const cmd = (command as { type?: string; level?: string }).type === "ADD_BOT" && !(command as { level?: string }).level ? { ...(command as object), level: "normal" } : command;
+      room.action(token, room.file.version, (room.file.seq[player.id] ?? 0) + 1, cmd as never);
     },
     settings: config.settings ?? (count => ({ type: "SET_SETTINGS", count })),
   });

@@ -73,7 +73,7 @@ function PartyGame({ partyCode, entry, children }: { partyCode: string; entry: E
     if (!root) return;
     const tidy = () => {
       root.querySelectorAll<HTMLElement>("button,a").forEach(el => {
-        if (!el.dataset.partyHide && /邀请链接|复制链接|分享链接|邀请朋友/.test(el.textContent ?? "")) el.dataset.partyHide = "1";
+        if (!el.dataset.partyHide && /邀请链接|复制邀请|复制链接|分享链接|邀请朋友/.test(el.textContent ?? "")) el.dataset.partyHide = "1";
       });
       root.querySelectorAll<HTMLElement>('img[src*="/api/qr"]').forEach(el => { el.dataset.partyHide = "1"; });
     };
