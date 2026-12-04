@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { partyGameRotation, SeatReclaim, seatName, type PartyGameSeat } from "./reclaim.ts";
+import { registerPartyOwnership } from "./token-room-lifecycle.ts";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const IDLE = 2 * 60 * 60_000;
@@ -90,6 +91,10 @@ export class PartyStore {
 
 export function attachParty(io: Server, directory: string, adapters: PartyAdapter[]) {
   const store = new PartyStore(directory, new Map(adapters.map(a => [a.game, a])));
+  registerPartyOwnership(io, (game, code, id, token) => [...store.rooms.values()].some(room =>
+    room.status.type === "IN_GAME" && room.status.game === game && room.status.code === code &&
+    (id === undefined || room.members.some(({ activeSeat }) => activeSeat?.playerId === id && activeSeat.token === token)),
+  ));
   const sockets = new Map<string, Socket>();
   const reclaims = new WeakMap<PartyFile, SeatReclaim>();
   const reclaimFor = (room: PartyFile) => {

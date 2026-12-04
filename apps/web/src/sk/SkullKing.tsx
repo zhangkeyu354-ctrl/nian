@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import "../fonts/zcool-xiaowei.css";
@@ -989,10 +990,10 @@ export function SkullKing(credentials: { code?: string; token?: string } = {}) {
   useEffect(() => {
     document.title = "骷髅王 · 桌游";
   }, []);
-  return (
+  return tokenRoomView(room, "sk", !!credentials.code, "sk-btn", (
     <div className="sk-root">
       {!room.online && <div className="sk-offline">连接中…</div>}
       {v ? <Table room={room} v={v} /> : <Lobby room={room} />}
     </div>
-  );
+  ));
 }

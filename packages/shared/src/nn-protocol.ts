@@ -36,6 +36,8 @@ export interface NNSnapshot {
 }
 export interface NNAck {
   ok: boolean;
+  pending?: boolean;
+  replaced?: boolean;
   error?: string;
   consumed?: boolean;
   snapshot?: NNSnapshot;

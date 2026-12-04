@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import "../fonts/zcool-xiaowei.css";
 import "./nn.css";
@@ -94,8 +95,7 @@ export function NightNinja(credentials: { code?: string; token?: string } = {}) 
       </main>
     );
   }
-  if (!s.view) return <Lobby room={room} s={s} />;
-  return <Game room={room} s={s} v={s.view} />;
+  return tokenRoomView(room, "nn", !!credentials.code, "nn-ghost", s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />);
 }
 
 /* ---------------- 房间 ---------------- */

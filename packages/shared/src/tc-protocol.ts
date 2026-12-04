@@ -33,6 +33,8 @@ export interface TCSnapshot {
 }
 export interface TCAck {
   ok: boolean;
+  pending?: boolean;
+  replaced?: boolean;
   error?: string;
   consumed?: boolean;
   snapshot?: TCSnapshot;

@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import "./doodle-dash.css";
@@ -1101,5 +1102,5 @@ export function DoodleDash(credentials: { code?: string; token?: string } = {}) 
   useEffect(() => {
     document.title = "秒懂 · 心领神绘 | 再来一局";
   }, []);
-  return <div className="dd-root">{v ? <Game room={room} v={v} /> : <Lobby room={room} />}</div>;
+  return tokenRoomView(room, "dd", !!credentials.code, "dd-btn", <div className="dd-root">{v ? <Game room={room} v={v} /> : <Lobby room={room} />}</div>);
 }

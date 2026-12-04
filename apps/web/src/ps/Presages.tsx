@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { playCue } from "../game-sound.ts";
@@ -743,7 +744,7 @@ export function Presages(credentials: { code?: string; token?: string } = {}) {
     return () => document.body.classList.remove("ps-body");
   }, []);
   const showTeams = !!v && v.round === 1 && v.turnNo === 1 && v.slots.every((x) => !x) && seenTeams !== key && storage.get("ps:teams") !== key;
-  return (
+  return tokenRoomView(room, "ps", !!credentials.code, "ps-btn", (
     <div className="ps-root">
       <div className="ps-twinkles" aria-hidden="true">
         {TWINKLES.map((t, k) => (
@@ -762,5 +763,5 @@ export function Presages(credentials: { code?: string; token?: string } = {}) {
       )}
       {!room.online && room.snapshot && <div className="ps-offline">连接中断，正在重连…</div>}
     </div>
-  );
+  ));
 }

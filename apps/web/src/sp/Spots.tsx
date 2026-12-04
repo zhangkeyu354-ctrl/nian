@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { playCue, playFxSound } from "../game-sound.ts";
@@ -1420,12 +1421,11 @@ export function Spots(credentials: { code?: string; token?: string } = {}) {
   useEffect(() => {
     document.title = "狗运当骰 · 再来一局";
   }, []);
-  if (s?.view && s.mySeat) return <Game room={room} />;
-  return (
+  return tokenRoomView(room, "sp", !!credentials.code, "sp-ghost", s?.view && s.mySeat ? <Game room={room} /> : (
     <div className="sp-app lobby">
       {!room.online && <div className="sp-offline">正在连接服务器…</div>}
       <Lobby room={room} />
     </div>
-  );
+  ));
 }
 export { BEGINNER };

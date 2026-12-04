@@ -37,6 +37,8 @@ export interface SPSnapshot {
 }
 export interface SPAck {
   ok: boolean;
+  pending?: boolean;
+  replaced?: boolean;
   error?: string;
   consumed?: boolean;
   snapshot?: SPSnapshot;
