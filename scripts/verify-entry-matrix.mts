@@ -15,7 +15,7 @@ type Reply = { ok: boolean; error?: string; code: string; token: string; memberI
 type Cell = { game: string; people: number; mode: string; outcome: string; step: string; detail?: string };
 const cells: Cell[] = [];
 const clients = new Set<Socket>();
-const actionGames = new Set(["dd", "dm", "du", "jx", "md", "nd", "nn", "hd", "ps", "rk", "sk", "sp", "ss", "tc", "tw", "ww", "dc"]);
+const actionGames = new Set(["dd", "dm", "du", "jx", "md", "nd", "nn", "hd", "fl", "ps", "rk", "sk", "sp", "ss", "tc", "tw", "ww", "dc"]);
 const lobbyGames = new Set(["cn", "ma", "rr", "kb", "ta", "bf"]);
 async function connect() {
   const socket = io(base, { transports: ["websocket"], reconnection: false, timeout: 15000 });

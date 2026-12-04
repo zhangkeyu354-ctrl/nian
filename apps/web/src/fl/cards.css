@@ -1,0 +1,86 @@
+/* Flip 7 牌面：奶油色卡纸、复古粗体彩色数字、圆角厚卡 */
+.fl-card {
+  --w: 64px;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--w);
+  aspect-ratio: 5 / 7;
+  border-radius: calc(var(--w) * 0.14);
+  background:
+    radial-gradient(120% 80% at 30% 15%, #fffdf6 0%, transparent 60%),
+    #fbf1dc;
+  box-shadow:
+    inset 0 0 0 calc(var(--w) * 0.045) #fff8ea,
+    inset 0 0 0 calc(var(--w) * 0.06) rgba(120, 80, 40, .14),
+    0 1px 0 rgba(255, 255, 255, .6),
+    0 calc(var(--w) * 0.05) calc(var(--w) * 0.12) rgba(20, 30, 40, .28);
+  font-family: "Arial Rounded MT Bold", "Nunito", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  line-height: 1;
+  user-select: none;
+  flex: none;
+  overflow: hidden;
+}
+.fl-card.xs { --w: 26px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(120, 80, 40, .18), 0 1px 2px rgba(0, 0, 0, .25); }
+.fl-card.sm { --w: 38px; }
+.fl-card.md { --w: 60px; }
+.fl-card.lg { --w: 96px; }
+
+.fl-card .fl-num {
+  font-size: calc(var(--w) * 0.56);
+  font-weight: 900;
+  color: var(--n);
+  letter-spacing: -.04em;
+  text-shadow:
+    0 calc(var(--w) * 0.025) 0 color-mix(in srgb, var(--n) 55%, #000),
+    0 calc(var(--w) * 0.05) 0 rgba(255, 255, 255, .7);
+  -webkit-text-stroke: calc(var(--w) * 0.012) color-mix(in srgb, var(--n) 70%, #000);
+}
+.fl-card.xs .fl-num { font-size: 15px; -webkit-text-stroke: 0; text-shadow: none; }
+.fl-card .fl-corner {
+  position: absolute;
+  font-style: normal;
+  font-weight: 900;
+  font-size: calc(var(--w) * 0.17);
+  color: var(--n);
+}
+.fl-card .fl-corner.tl { left: 10%; top: 7%; }
+.fl-card .fl-corner.br { right: 10%; bottom: 7%; transform: rotate(180deg); }
+.fl-card.sm .fl-corner { display: none; }
+
+/* 加分牌：橘色底、白字 */
+.fl-card.k-mod {
+  background: radial-gradient(120% 90% at 30% 15%, #ffb36b, #ef7f2f 60%, #c85d1a);
+  box-shadow: inset 0 0 0 calc(var(--w) * 0.05) rgba(255, 230, 200, .55), 0 calc(var(--w) * 0.05) calc(var(--w) * 0.12) rgba(20, 30, 40, .3);
+}
+.fl-card.c-x2 { background: radial-gradient(120% 90% at 30% 15%, #ffe38a, #e7b52a 60%, #b5861a); }
+.fl-card .fl-mod { color: #fff; font-weight: 900; font-size: calc(var(--w) * 0.34); text-shadow: 0 2px 0 rgba(120, 50, 0, .35); letter-spacing: -.02em; }
+.fl-card.xs .fl-mod { font-size: 10px; text-shadow: none; }
+
+/* 行动牌 */
+.fl-card.k-act { color: #fff; }
+.fl-card.c-freeze { background: radial-gradient(120% 90% at 30% 15%, #bfe9ff, #4fa8dd 60%, #2a77b0); }
+.fl-card.c-flip3 { background: radial-gradient(120% 90% at 30% 15%, #ff9b8a, #e5473d 60%, #b02a26); }
+.fl-card.c-second { background: radial-gradient(120% 90% at 30% 15%, #ffa6c8, #e0457e 60%, #a82a5c); }
+.fl-card .fl-art { width: 62%; height: auto; margin-top: -14%; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .15)); }
+.fl-card.xs .fl-art { width: 74%; margin: 0; }
+.fl-card .fl-act-name { position: absolute; bottom: 9%; left: 0; right: 0; text-align: center; font-weight: 800; font-size: calc(var(--w) * 0.13); letter-spacing: .02em; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+.fl-card.sm .fl-act-name { font-size: 8px; }
+
+.fl-card.glow { box-shadow: 0 0 0 3px #ffd44a, 0 0 18px rgba(255, 212, 74, .8); }
+.fl-card.dim { filter: grayscale(.7) brightness(.85); }
+.fl-card.bust { box-shadow: 0 0 0 2px #e0302a, 0 0 10px rgba(224, 48, 42, .7); transform: rotate(-8deg); }
+
+/* 牌背：深蓝底 + 放射光 + 金色 7 */
+.fl-card.back { background: #173a5e; box-shadow: inset 0 0 0 calc(var(--w) * 0.05) #f3d58b, inset 0 0 0 calc(var(--w) * 0.08) #173a5e, 0 calc(var(--w) * 0.04) calc(var(--w) * 0.1) rgba(0, 0, 0, .35); }
+.fl-back-burst { position: absolute; inset: 0; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 255, 255, .09) 0 10deg, transparent 10deg 20deg); }
+.fl-back-7 { position: relative; color: #f3d58b; font-weight: 900; font-size: calc(var(--w) * 0.5); text-shadow: 0 3px 0 #b07c2a; font-family: "Arial Rounded MT Bold", "Nunito", sans-serif; }
+
+/* 大厅封面 */
+.fl-cover { position: relative; width: 100%; height: 100%; overflow: hidden; background: radial-gradient(110% 90% at 50% 18%, #1f5c74, #123b52 55%, #0b2638); }
+.fl-cover-sun { position: absolute; left: 50%; top: 34%; width: 160%; aspect-ratio: 1; transform: translate(-50%, -50%); background: repeating-conic-gradient(from 0deg, rgba(255, 214, 120, .13) 0 8deg, transparent 8deg 16deg); border-radius: 50%; }
+.fl-cover-fan { position: absolute; left: 50%; top: 10%; width: 0; height: 60%; }
+.fl-cover-fan > span { position: absolute; left: 0; top: 0; transform-origin: 50% 160%; transform: translateX(-50%) rotate(calc(var(--i) * 14deg)); }
+.fl-cover-fan .fl-card { --w: min(19vw, 74px); }
+.fl-cover-title { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; font: 900 min(11vw, 46px) / 1 "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; color: #fff7e2; letter-spacing: .06em; text-shadow: 0 3px 0 #b8432f, 0 6px 14px rgba(0, 0, 0, .4); }
+.fl-cover-title em { font-style: normal; color: #ffd44a; text-shadow: 0 3px 0 #b07c2a, 0 6px 14px rgba(0, 0, 0, .4); }
