@@ -3,6 +3,13 @@ import type { Server, Socket } from "socket.io";
 
 export const seatName = (name: string) => name.trim().toLowerCase();
 type Player = { id: string; name: string; token: string | null; online: boolean; bot?: boolean };
+export type PartyGameSeat = { game: string; code: string; playerId: string; token: string };
+type GameSeatRotation = (seat: PartyGameSeat, saveParty: (newGameToken: string) => void) => void;
+const partyRotations = new WeakMap<Server, Map<string, GameSeatRotation>>();
+
+export function partyGameRotation(io: Server, game: string) {
+  return partyRotations.get(io)?.get(game);
+}
 type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Socket>; phase: "original" | "room"; originalExpired: boolean; deadline?: number; timer?: ReturnType<typeof setTimeout> };
 
 /** One coordinator per room. Room adapters map their existing credentials and presence into it. */
@@ -16,6 +23,7 @@ export class SeatReclaim {
     private readonly sockets: (id: string) => Socket[],
     private readonly rotate: (id: string, previous: string) => string,
     private readonly windowMs = 60_000,
+    private readonly validateTarget?: (id: string, token: string) => void,
   ) {}
 
   request(name: string, requester: Socket): boolean {
@@ -26,6 +34,7 @@ export class SeatReclaim {
     if (matches.length !== 1) throw new Error("房间内有多个同名座位");
     const target = matches[0];
     if (target.bot || !target.token) throw new Error("不能认领机器人座位");
+    this.validateTarget?.(target.id, target.token);
     if (this.requests.has(target.id)) throw new Error("这个座位已有等待确认的请求");
     const request: Request = { id: randomUUID(), target, requester, approvers: new Map(), phase: target.online ? "original" : "room", originalExpired: false };
     this.requests.set(target.id, request);
@@ -136,43 +145,63 @@ export function attachedRoomReclaim<R extends {
     roomKey?: string;
     seatKey?: string;
     mirrorToken?: (room: R, id: string, previous: string, token: string) => void;
+    find?: (code: string) => R | undefined;
+    isPartySeat?: (code: string, playerId: string, token: string) => boolean;
   }) {
   const coordinators = new WeakMap<R, SeatReclaim>();
   const roomKey = options.roomKey ?? game + "Room";
   const seatKey = options.seatKey ?? game + (options.tokenSession ? "Token" : "Seat");
   const idOf = (player: R["file"]["players"][number]) => player.playerId ?? player.id ?? "";
+  const sessions = (room: R, id: string, token: string | null | undefined) => [...(io.sockets.adapter.rooms.get(channel(room.code)) ?? [])]
+    .map(socketId => io.sockets.sockets.get(socketId))
+    .filter((socket): socket is Socket => !!socket && socket.data[roomKey] === room && socket.data[seatKey] === (options.tokenSession ? token : id));
+  const rotate = (room: R, id: string, previous: string, saveParty?: (token: string) => void) => {
+    const player = room.file.players.find(item => idOf(item) === id && item.token === previous && !item.bot);
+    if (!player) throw new Error("座位已经变化");
+    if (!saveParty && options.isPartySeat?.(room.code, id, previous)) throw new Error("请从派对房认领座位");
+    const token = randomBytes(18).toString("base64url");
+    player.token = token;
+    let saved = false;
+    try {
+      options.mirrorToken?.(room, id, previous, token);
+      save(room);
+      saved = true;
+      saveParty?.(token);
+    } catch (error) {
+      player.token = previous;
+      options.mirrorToken?.(room, id, token, previous);
+      if (saved) save(room);
+      throw error;
+    }
+    for (const socket of sessions(room, id, previous)) {
+      socket.data[seatKey] = null;
+      socket.emit("seat:reclaim-replaced", { game, code: room.code });
+    }
+    room.connections.delete(id);
+    return token;
+  };
+  const find = options.find;
+  if (find) {
+    const rotations = partyRotations.get(io) ?? new Map<string, GameSeatRotation>();
+    rotations.set(game, (seat, saveParty) => {
+      const room = find(seat.code);
+      if (!room) throw new Error("对局房间已关闭");
+      rotate(room, seat.playerId, seat.token, saveParty);
+    });
+    partyRotations.set(io, rotations);
+  }
   const forRoom = (room: R) => {
     const prior = coordinators.get(room);
     if (prior) return prior;
-    const sessions = (id: string, oldToken?: string) => [...(io.sockets.adapter.rooms.get(channel(room.code)) ?? [])]
-      .map(socketId => io.sockets.sockets.get(socketId))
-      .filter((socket): socket is Socket => !!socket && socket.data[roomKey] === room && socket.data[seatKey] ===
-        (options.tokenSession ? oldToken ?? room.file.players.find(player => idOf(player) === id)?.token : id));
     const coordinator = new SeatReclaim({ game, code: room.code },
       () => room.file.players.map(player => ({
         id: idOf(player), name: player.name ?? "", token: player.token, bot: !!player.bot,
         online: (room.connections.get(idOf(player)) ?? 0) > 0,
       })),
-      () => options.host(room), sessions,
-      (id, previous) => {
-        const player = room.file.players.find(item => idOf(item) === id && item.token === previous);
-        if (!player) throw new Error("座位已经变化");
-        const token = randomBytes(18).toString("base64url");
-        player.token = token;
-        try {
-          options.mirrorToken?.(room, id, previous, token);
-          save(room);
-        } catch (error) {
-          player.token = previous;
-          options.mirrorToken?.(room, id, token, previous);
-          throw error;
-        }
-        for (const socket of sessions(id, previous)) {
-          socket.data[seatKey] = null;
-          socket.emit("seat:reclaim-replaced", { game, code: room.code });
-        }
-        room.connections.delete(id);
-        return token;
+      () => options.host(room), id => sessions(room, id, room.file.players.find(player => idOf(player) === id)?.token),
+      (id, previous) => rotate(room, id, previous), undefined,
+      (id, token) => {
+        if (options.isPartySeat?.(room.code, id, token)) throw new Error("请从派对房认领座位");
       });
     coordinators.set(room, coordinator);
     return coordinator;

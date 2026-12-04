@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { SeatReclaim, seatName } from "./reclaim.ts";
+import { partyGameRotation, SeatReclaim, seatName, type PartyGameSeat } from "./reclaim.ts";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const IDLE = 2 * 60 * 60_000;
@@ -16,7 +16,7 @@ export interface PartyAdapter {
   join?(code: string, name: string): { token: string; playerId: string } | null;
   result(code: string): null | { finished: true; ranking: number[]; points?: number[] };
 }
-interface Member { id: string; name: string; token: string; online: boolean; offlineAt?: number; points: number; activeSeat?: { game: string; code: string; token: string; playerId: string } }
+interface Member { id: string; name: string; token: string; online: boolean; offlineAt?: number; points: number; activeSeat?: PartyGameSeat }
 interface PartyFile { selectedGame?: string | null; code: string; members: Member[]; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; seatMemberIds: string[]; awards?: Record<string, number>; briefed?: string[] }; updatedAt: number; nextPriority: string[]; publicRoom: boolean; description: string; mode: "voice" | "text" }
 interface Chat { id: string; memberId: string; text: string; at: number }
 type Ack = (value: Record<string, unknown>) => void;
@@ -101,10 +101,25 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         return connection ? [connection] : [];
       }, (id, previous) => {
         const member = room.members.find(candidate => candidate.id === id && candidate.token === previous);
-        if (!member || member.activeSeat) throw Error("请等本局结束后再认领");
+        if (!member) throw Error("座位已经变化");
         const token = randomBytes(32).toString("hex");
-        member.token = token;
-        try { store.save(room); } catch (error) { member.token = previous; throw error; }
+        const previousSeat = member.activeSeat;
+        const saveParty = (gameToken?: string) => {
+          member.token = token;
+          if (previousSeat && gameToken) member.activeSeat = { ...previousSeat, token: gameToken };
+          try { store.save(room); } catch (error) {
+            member.token = previous;
+            member.activeSeat = previousSeat;
+            throw error;
+          }
+        };
+        if (previousSeat) {
+          const rotate = partyGameRotation(io, previousSeat.game);
+          if (!rotate) throw Error("请等本局结束后再认领派对座位");
+          rotate(previousSeat, saveParty);
+        } else {
+          saveParty();
+        }
         const connection = sockets.get(id);
         if (connection) {
           (connection.data.voiceLeave as (() => void) | undefined)?.();
@@ -181,7 +196,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         for (let suffix = 2; taken.has(seatName(displayName)); suffix++) displayName = name.slice(0, 12) + suffix;
       }
       if (!req?.token && taken.has(seatName(displayName))) {
-        if (room.members.some(member => member.activeSeat && seatName(member.name) === seatName(name))) throw Error("请等本局结束后再认领派对座位");
+        if (room.members.some(member => member.activeSeat && seatName(member.name) === seatName(name) && !partyGameRotation(io, member.activeSeat.game))) throw Error("请等本局结束后再认领派对座位");
         if (reclaimFor(room).request(name, socket)) return { pending: true };
       }
       const member = req?.token ? store.auth(room.code, req.token).member : store.member(displayName);

@@ -340,7 +340,7 @@ const sockRoom = (code: string) => "cn:" + code;
 export function attachCodenames(
   io: Server,
   dataDir: string,
-  opts: { maxRooms: number; idleMs: number; timing?: CNTiming; belongsToParty?: (code: string) => boolean },
+  opts: { maxRooms: number; idleMs: number; timing?: CNTiming; belongsToParty?: (code: string) => boolean; isPartySeat?: (code: string, playerId: string, token: string) => boolean },
 ) {
   const store = new CNRoomStore(dataDir, opts.timing ?? timingFromEnv());
   const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0;
@@ -349,7 +349,9 @@ export function attachCodenames(
     if (n) console.log(`清理闲置行动代号房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
-  const reclaims = attachedRoomReclaim<CNRoom>(io, "cn", sockRoom, room => store.save(room), { host: room => room.file.hostId });
+  const reclaims = attachedRoomReclaim<CNRoom>(io, "cn", sockRoom, room => store.save(room), {
+    host: room => room.file.hostId, find: code => store.rooms.get(code), isPartySeat: opts.isPartySeat,
+  });
   const broadcast = (room: CNRoom) => {
     reclaims.refresh(room);
     const now = Date.now();

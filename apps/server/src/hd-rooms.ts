@@ -217,7 +217,7 @@ export class HDRoom {
   }
 }
 
-export function attachCriminalDance(io: Server, directory: string, opts: { maxRooms: number; idleMs: number; allowFixedSeed?: boolean; belongsToParty?: (code: string) => boolean }) {
+export function attachCriminalDance(io: Server, directory: string, opts: { maxRooms: number; idleMs: number; allowFixedSeed?: boolean; belongsToParty?: (code: string) => boolean; isPartySeat?: (code: string, playerId: string, token: string) => boolean }) {
   mkdirSync(directory, { recursive: true });
   const rooms = new Map<string, HDRoom>();
   for (const name of readdirSync(directory)) {
@@ -234,6 +234,7 @@ export function attachCriminalDance(io: Server, directory: string, opts: { maxRo
   const channel = (code: string) => "hd:" + code;
   const reclaims = attachedRoomReclaim<HDRoom>(io, "hd", channel, room => room.save(), {
     host: room => room.file.players[0]?.id ?? null, tokenSession: true,
+    find: code => rooms.get(code), isPartySeat: opts.isPartySeat,
   });
   const broadcast = (r: HDRoom) => {
     reclaims.refresh(r);

@@ -333,7 +333,7 @@ const sockRoom = (code: string) => "ma:" + code;
 export function attachMagicalAthlete(
   io: Server,
   dataDir: string,
-  opts: { maxRooms: number; idleMs: number; belongsToParty?: (code: string) => boolean },
+  opts: { maxRooms: number; idleMs: number; belongsToParty?: (code: string) => boolean; isPartySeat?: (code: string, playerId: string, token: string) => boolean },
 ) {
   const store = new MARoomStore(dataDir);
   const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0;
@@ -342,7 +342,9 @@ export function attachMagicalAthlete(
     if (n) console.log(`清理闲置魔法运动员房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
-  const reclaims = attachedRoomReclaim<MARoom>(io, "ma", sockRoom, room => store.save(room), { host: room => room.file.hostId });
+  const reclaims = attachedRoomReclaim<MARoom>(io, "ma", sockRoom, room => store.save(room), {
+    host: room => room.file.hostId, find: code => store.rooms.get(code), isPartySeat: opts.isPartySeat,
+  });
   const broadcast = (room: MARoom) => {
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);

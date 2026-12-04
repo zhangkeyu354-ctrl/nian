@@ -556,12 +556,16 @@ const nnStore = attachNightNinja(
 const belongsToParty = (game: string, code: string) => [...partyStore.rooms.values()].some(
   room => room.status.type === "IN_GAME" && room.status.game === game && room.status.code === code,
 );
+const isPartySeat = (game: string, code: string, playerId: string, token: string) => [...partyStore.rooms.values()].some(
+  room => room.members.some(({ activeSeat }) => activeSeat?.game === game && activeSeat.code === code && activeSeat.playerId === playerId && activeSeat.token === token),
+);
 const hdStore = attachCriminalDance(
   io,
   resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms")),
   {
     maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HD_ALLOW_FIXED_SEED === "1",
     belongsToParty: code => belongsToParty("hd", code),
+    isPartySeat: (code, id, token) => isPartySeat("hd", code, id, token),
   },
 );
 const maStore = attachMagicalAthlete(
@@ -571,6 +575,7 @@ const maStore = attachMagicalAthlete(
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
     belongsToParty: code => belongsToParty("ma", code),
+    isPartySeat: (code, id, token) => isPartySeat("ma", code, id, token),
   },
 );
 
@@ -582,6 +587,7 @@ const cnStore = attachCodenames(
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
     belongsToParty: code => belongsToParty("cn", code),
+    isPartySeat: (code, id, token) => isPartySeat("cn", code, id, token),
   },
 );
 
@@ -653,6 +659,8 @@ function scheduleDbdBot(room: Room) {
 
 const dbdReclaims = attachedRoomReclaim<Room>(io, "dbd", code => code, room => store.save(room), {
   host: room => room.file.hostId,
+  find: code => store.rooms.get(code),
+  isPartySeat: (code, id, token) => isPartySeat("dbd", code, id, token),
   roomKey: "room",
   seatKey: "seatId",
   mirrorToken: (room, id, previous, token) => {
