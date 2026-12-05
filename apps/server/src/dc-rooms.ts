@@ -40,9 +40,9 @@ const gameFields: Record<string, string[]> = {
   TIEBREAK: ["words"],
   NEXT_ROUND: [],
 };
-const fields: Record<string, string[]> = {
+export const DC_ACTION_FIELDS: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], TEAM: ["team"], SHUFFLE_TEAMS: [], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "hard"], START: ["seed"], TEAM: ["team"], SHUFFLE_TEAMS: [], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -102,8 +102,8 @@ export class DCRoom {
   action(token: string, seq: number, c: DCAction, now = this.options.clock?.() ?? Date.now()) {
     const me = this.me(token);
     ensure(me, "入座凭证无效");
-    ensure(c && typeof c === "object" && typeof c.type === "string" && Object.hasOwn(fields, c.type), "无法识别的游戏操作");
-    objectKeys(c, ["type", ...fields[c.type]]);
+    ensure(c && typeof c === "object" && typeof c.type === "string" && Object.hasOwn(DC_ACTION_FIELDS, c.type), "无法识别的游戏操作");
+    objectKeys(c, ["type", ...DC_ACTION_FIELDS[c.type]]);
     ensure(Number.isSafeInteger(seq) && seq > 0, "命令序号必须为正整数");
     if (seq <= this.file.seq[me.id]) return { changed: false };
     ensure(seq === this.file.seq[me.id] + 1, "命令序号不连续，请同步状态");
