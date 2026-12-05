@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
@@ -24,7 +25,7 @@ export function Twins(credentials: { code?: string; token?: string } = {}) {
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("tw:name", n); };
   if (!s || s.mySeat === null) {
-    return (
+    return tokenRoomView(room, "tw", !!credentials.code, "tw-primary", (
       <main className="tw-app tw-start">
         <a className="tw-back" href="/">‹ 大厅</a>
         <header className="tw-brand"><Logo /><small className="tw-en">TWINS</small><p>3–8 人 · 图片联想 · 默契配对</p></header>
@@ -46,10 +47,9 @@ export function Twins(credentials: { code?: string; token?: string } = {}) {
         </section>
         <Rules />
       </main>
-    );
+    ));
   }
-  if (!s.view) return <Lobby room={room} s={s} />;
-  return <Game room={room} s={s} v={s.view} />;
+  return tokenRoomView(room, "tw", !!credentials.code, "tw-primary", s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />, ".tw-top, .tw-brand.small");
 }
 
 function Logo({ small }: { small?: boolean }) {

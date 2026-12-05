@@ -33,6 +33,8 @@ export interface PSSnapshot {
 }
 export interface PSAck {
   ok: boolean;
+  pending?: boolean;
+  replaced?: boolean;
   error?: string;
   consumed?: boolean;
   snapshot?: PSSnapshot;

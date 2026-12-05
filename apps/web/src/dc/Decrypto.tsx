@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
@@ -24,7 +25,7 @@ export function Decrypto(credentials: { code?: string; token?: string } = {}) {
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("dc:name", n); };
   if (!s || s.mySeat === null) {
-    return (
+    return tokenRoomView(room, "dc", !!credentials.code, "dc-primary", (
       <main className="dc-app dc-start">
         <a className="dc-back" href="/">‹ 大厅</a>
         <header className="dc-brand"><Logo /><small className="dc-en">DECRYPTO</small><p>4–8 人 · 两队对抗 · 传情报 & 截情报</p></header>
@@ -46,10 +47,9 @@ export function Decrypto(credentials: { code?: string; token?: string } = {}) {
         </section>
         <Rules />
       </main>
-    );
+    ));
   }
-  if (!s.view) return <Lobby room={room} s={s} />;
-  return <Game room={room} s={s} v={s.view} />;
+  return tokenRoomView(room, "dc", !!credentials.code, "dc-secondary", s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />, ".dc-top, .dc-brand.small");
 }
 
 function Logo({ small }: { small?: boolean }) {
@@ -93,7 +93,7 @@ function Lobby({ room, s }: { room: Room; s: DCSnapshot }) {
     try { await navigator.clipboard.writeText(location.origin + "/?game=dc&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   return (
-    <main className="dc-app">
+    <main className="dc-app dc-lobby">
       <a className="dc-back" href="/">‹ 大厅</a>
       <header className="dc-brand small">
         <Logo small />

@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
@@ -151,6 +152,7 @@ const timed = new Set([
 ]);
 
 export class NDRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(
     public file: NDFile,
@@ -571,7 +573,9 @@ export function attachNaodongScale(
     }
   }
   const channel = (code: string) => "nd:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "nd", rooms, directory, channel);
   const broadcast = (r: NDRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const socket = io.sockets.sockets.get(id);
       if (socket)
@@ -669,9 +673,13 @@ export function attachNaodongScale(
       rooms.set(code, r);
       return { code };
     });
+    lifecycle.attach(socket, broadcast);
     handle(ND_EVENTS.join, ["code", "token"], (req) => {
       const r = find(req.code);
-      ensure(req.token === undefined || r.me(req.token), "入座凭证无效");
+      if (req.token !== undefined && !r.me(req.token)) {
+        attach(r);
+        return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot(undefined, clock()) };
+      }
       r.tick(clock());
       attach(r, req.token);
       broadcast(r);
@@ -680,6 +688,8 @@ export function attachNaodongScale(
     handle(ND_EVENTS.claim, ["code", "name"], (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.ndToken), "已经入座");
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);
       broadcast(r);

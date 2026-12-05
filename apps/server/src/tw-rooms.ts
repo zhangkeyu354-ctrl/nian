@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
@@ -50,6 +51,7 @@ function objectKeys(value: unknown, allowed: string[]) {
 }
 
 export class TWRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(public file: TWFile, public directory: string, public options: TWRoomOptions = {}) {
     ensure(file.schema === 1 && file.game === "twins" && codePattern.test(file.code), "房间存档格式无效");
@@ -285,7 +287,9 @@ export function attachTwins(
     }
   }
   const channel = (code: string) => "tw:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "tw", rooms, directory, channel);
   const broadcast = (r: TWRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const socket = io.sockets.sockets.get(id);
       if (socket)
@@ -383,9 +387,13 @@ export function attachTwins(
       rooms.set(code, r);
       return { code };
     });
+    lifecycle.attach(socket, broadcast);
     handle(TW_EVENTS.join, ["code", "token"], (req) => {
       const r = find(req.code);
-      ensure(req.token === undefined || r.me(req.token), "入座凭证无效");
+      if (req.token !== undefined && !r.me(req.token)) {
+        attach(r);
+        return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot(undefined, clock()) };
+      }
       attach(r, req.token);
       broadcast(r);
       return { snapshot: r.snapshot(req.token, clock()) };
@@ -393,6 +401,8 @@ export function attachTwins(
     handle(TW_EVENTS.claim, ["code", "name"], (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.twToken), "已经入座");
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);
       broadcast(r);

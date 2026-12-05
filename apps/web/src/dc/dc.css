@@ -118,10 +118,14 @@ html:has(.dc-app), body:has(.dc-app) { background: #070d19; }
 .dc-dock { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 560px; z-index: 20; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
   padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(7, 13, 25, 0), rgba(7, 13, 25, .92) 30%); }
 .dc-dock > .dc-primary { flex: 1 1 60%; }
-.dc-dock-lobby { flex-wrap: nowrap; }
-.dc-dock-lobby > * { flex: 1 1 0; white-space: nowrap; min-width: 0; padding: 0 10px; }
-.dc-dock-lobby > .dc-primary:not(:first-child) { flex: 1.6 1 0; }
-.dc-dock-lobby > .dc-ghost { flex: 0 0 64px; min-height: 50px; }
+.dc-app.dc-lobby { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+.dc-app.dc-lobby > .dc-dock-lobby {
+  position: static; transform: none; margin: 12px 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 64px;
+  padding: 0; background: none;
+}
+.dc-dock-lobby:not(:has(> :nth-child(3))) { grid-template-columns: minmax(0, 1fr) 64px; }
+.dc-dock-lobby > button { min-width: 0; min-height: 50px; white-space: normal; overflow-wrap: anywhere; padding: 4px 8px; }
 .dc-auto { margin: 0; color: var(--mute); font-size: 13px; flex: 1 1 100%; text-align: center; }
 .dc-auto.small { font-size: 11px; opacity: .8; }
 

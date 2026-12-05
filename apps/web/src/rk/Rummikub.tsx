@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { ActionDock, CountdownRing } from "../dm/Polish.tsx";
@@ -395,7 +396,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       !net.online ||
       (!v?.players[v.me].opened && oldIds.has(id));
     const chosen = selected.includes(id);
-    return (
+    return tokenRoomView(net, "rk", !!credentials.code, "rk-btn", (
       <button
         key={id}
         className={
@@ -440,7 +441,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       >
         <TileFace id={id} interpretation={interpretation} />
       </button>
-    );
+    ));
   };
   const rackRows = rack.length <= 18 ? 2 : rack.length <= 30 ? 3 : 4;
   const rackCols = Math.max(7, Math.ceil(rack.length / rackRows));
@@ -555,7 +556,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       <button onClick={() => setMenu(false)}>收起菜单</button>
     </div>
   );
-  return (
+  return tokenRoomView(net, "rk", !!credentials.code, "rk-btn", (
     <main
       className={
         "rk-world " +
@@ -1428,5 +1429,5 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
         )}
       </div>
     </main>
-  );
+  ), ".rk-top, .rk-room-header");
 }

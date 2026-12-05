@@ -1,3 +1,4 @@
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect,useRef,useState } from 'react';
 import { io,type Socket } from 'socket.io-client';
 import type { Settlement } from '../../../../packages/black-a-510k/src/settlement.js';
@@ -32,9 +33,19 @@ export function useBARoom(code:string, credentials?: { token?: string }){
   const [snap,setSnap]=useState<BASnapshot|null>(null),[error,setError]=useState(''),[connected,setConnected]=useState(false);
   const latest=useRef<BASnapshot|null>(null);
   const accept=(next:BASnapshot)=>{if(next.code!==code)return;if(latest.current&&latest.current.roundId===next.roundId&&latest.current.version>next.version)return;latest.current=next;setSnap(next)};
-  const join=async()=>{const r=await call<{snapshot:BASnapshot}>('ba:join',{code,token:credentials?.token ?? get(tokenKey(code))});if(r.ok){accept(r.snapshot);setError('')}else setError(r.error)};
-  useEffect(()=>{const s=socket();const update=(v:BASnapshot)=>accept(v);const kicked=(v:{code:string})=>{if(v.code===code){try{localStorage.removeItem(tokenKey(code))}catch{};location.href='/?game=ba'}};const onConnect=()=>{setConnected(true);void join()};const onDisconnect=()=>setConnected(false);s.on('ba:update',update);s.on('ba:kicked',kicked);s.on('connect',onConnect);s.on('disconnect',onDisconnect);if(s.connected)onConnect();return()=>{s.off('ba:update',update);s.off('ba:kicked',kicked);s.off('connect',onConnect);s.off('disconnect',onDisconnect)}},[code]);
-  const claim=async(name:string)=>{const r=await call<{token:string;snapshot:BASnapshot}>('ba:claim',{code,name});if(!r.ok)return r.error;set(tokenKey(code),r.token);set('ba-name',name);accept(r.snapshot);return null};
+  const clearSeat = () => { try { localStorage.removeItem(tokenKey(code)); } catch {} };
+  const join = async () => {
+    const result = await call<{ snapshot: BASnapshot; replaced?: boolean }>("ba:join", { code, token: credentials?.token ?? get(tokenKey(code)) });
+    if (!result.ok) { setError(result.error); return; }
+    accept(result.snapshot);
+    if (result.replaced) clearSeat();
+    setError(result.replaced ? "座位已在其他设备登录" : "");
+  };
+  useEffect(()=>{const s=socket();
+    const unbind = bindTokenReclaim(s, "ba", () => code, token => { set(tokenKey(code), token); void join(); }, setError,
+      () => { clearSeat(); void join().then(() => setError("座位已在其他设备登录")); });
+    const update=(v:BASnapshot)=>accept(v);const kicked=(v:{code:string})=>{if(v.code===code){try{localStorage.removeItem(tokenKey(code))}catch{};location.href='/?game=ba'}};const onConnect=()=>{setConnected(true);void join()};const onDisconnect=()=>setConnected(false);s.on('ba:update',update);s.on('ba:kicked',kicked);s.on('connect',onConnect);s.on('disconnect',onDisconnect);if(s.connected)onConnect();return()=>{unbind();s.off('ba:update',update);s.off('ba:kicked',kicked);s.off('connect',onConnect);s.off('disconnect',onDisconnect)}},[code]);
+  const claim=async(name:string)=>{const r=await call<{token:string;snapshot:BASnapshot;pending?:boolean}>('ba:claim',{code,name});if(!r.ok)return r.error;if(r.pending)return '等待房主或其他玩家上线确认';set(tokenKey(code),r.token);set('ba-name',name);accept(r.snapshot);return null};
   const ready=async(value:boolean)=>{const r=await call<{snapshot:BASnapshot}>('ba:ready',{code,token:credentials?.token ?? get(tokenKey(code)),ready:value,actionId:crypto.randomUUID()});if(r.ok)accept(r.snapshot);return r.ok?null:r.error};
   const configure=async(options:Partial<BASnapshot['options']>)=>{const r=await call<{snapshot:BASnapshot}>('ba:configure',{code,token:credentials?.token ?? get(tokenKey(code)),options});if(r.ok)accept(r.snapshot);return r.ok?null:r.error};
   const addBot=async()=>{const r=await call<{snapshot:BASnapshot}>('ba:add-bot',{code,token:credentials?.token ?? get(tokenKey(code))});if(r.ok)accept(r.snapshot);return r.ok?null:r.error};
@@ -45,5 +56,5 @@ export function useBARoom(code:string, credentials?: { token?: string }){
     const r=await callAction<{snapshot:BASnapshot}>({code,token:credentials?.token ?? get(tokenKey(code)),roundId:snap.roundId,actionId:crypto.randomUUID(),expectedVersion:snap.version,turnId:snap.round?.turnId,transactionIndex:snap.exchange?.transactionIndex,action:a});
     if(r.ok)accept(r.snapshot);return r.ok?null:r.error;
   };
-  return {snap,error,connected,claim,ready,configure,addBot,kick,action,leave};
+  return {snap,error,connected,socket:socket(),claim,ready,configure,addBot,kick,action,leave};
 }

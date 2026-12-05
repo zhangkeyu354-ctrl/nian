@@ -7,6 +7,8 @@
 // 截图放在 OUT 目录，文件名 游戏_第几屏_身份.png
 // 用法：npm run build && PORT=3105 npm run server；PW_CHROME=/usr/bin/google-chrome npx tsx scripts/verify-party-roles.ts [ONLY=fl,hd]
 import { chromium, type Page } from "playwright";
+import { io, type Socket } from "socket.io-client";
+import type { DCAck } from "../packages/shared/src/dc-protocol.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 const base = process.env.PARTY_TEST_URL ?? "http://127.0.0.1:3105";
 const OUT = process.env.OUT ?? "party-roles-out";
@@ -93,30 +95,91 @@ await H.p.locator(".party-lobby").waitFor({ timeout: 20000 });
 const games = process.env.ONLY ? process.env.ONLY.split(",") : await H.p.locator(".party-games button[data-game]").evaluateAll((b) => b.map((x) => (x as HTMLElement).dataset.game!));
 for (const g of games) {
   const res: Record<string, unknown> = {};
+  const fillers: Socket[] = [];
+  const dcSeats = new Map<Socket, { code: string; token: string }>();
+  const addFiller = () => {
+    const socket = io(base);
+    fillers.push(socket);
+    if (g === "dc") socket.on("party:enter", ({ code, token }) => dcSeats.set(socket, { code, token }));
+    return socket;
+  };
   try {
     await H.p.goto(base + "/?party=new");
     await H.p.locator(".party-lobby").waitFor({ timeout: 20000 });
     await G.p.goto(base + "/?party=" + new URL(H.p.url()).searchParams.get("party"));
     await G.p.locator(".party-lobby").waitFor({ timeout: 20000 });
+    if (process.env.PARTY_FILL === "1") {
+      const code = new URL(H.p.url()).searchParams.get("party");
+      const observer = addFiller();
+      const first = await observer.timeout(5000).emitWithAck("party:join", { code, name: "测试座位3" });
+      if (!first.ok) throw Error(first.error);
+      const minimum = first.snapshot.games.find((game: { game: string }) => game.game === g).min;
+      for (let number = 4; number <= minimum; number++) {
+        const client = addFiller();
+        const joined = await client.timeout(5000).emitWithAck("party:join", { code, name: `测试座位${number}` });
+        if (!joined.ok) throw Error(joined.error);
+      }
+    }
     await H.p.locator(`.party-games button[data-game="${g}"]`).click();
     await H.p.locator(".party-start-button").click();
     for (const w of [H, G]) await w.p.locator(".party-game-frame > *").first().waitFor({ timeout: 15000 });
-    // 进游戏先弹出的规则卡：像真人一样点「我看懂了」关掉
-    const closeBrief = async (p: Page) => { for (let k = 0; k < 3; k++) { const b = p.locator(".party-brief-backdrop .party-start-button"); if (!(await b.count())) break; await b.first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(300); } };
+    // 像真人一样点「我看懂了」收起规则速览
+    const closeBrief = async (p: Page) => {
+      const button = p.locator(".party-brief-bar button").first();
+      const visible = await button.waitFor({ timeout: 2500 }).then(() => true, () => false);
+      if (!visible) return;
+      await button.click({ timeout: 5000 });
+      await p.locator(".party-brief-bar").waitFor({ state: "hidden" });
+    };
+    const dismissTutorial = async (p: Page) => {
+      const skip = p.getByRole("button", { name: /^(跳过|跳过教学)$/ });
+      if (await skip.count() === 1 && await skip.isVisible()) await skip.click({ timeout: 3000 });
+      const story = p.getByTestId("bf-scene-before");
+      if (await story.isVisible()) {
+        const done = story.getByTestId("bf-scene-done");
+        for (let step = 0; step < 10 && !await done.isVisible(); step++) await story.locator("img").tap();
+        await done.tap();
+      }
+    };
     await closeBrief(H.p); await closeBrief(G.p);
+    await dismissTutorial(H.p); await dismissTutorial(G.p);
     for (const stage of [1, 2]) {
       if (stage === 2) {
         // 尝试开局：玩家准备；房主补人机、准备、开始（找不到对应按钮就跳过）
-        for (let round = 0; round < 3; round++) {
+        const startPattern = /^(开始|随机发牌并开始|开局)/;
+        if (g === "cn" && process.env.PARTY_FILL === "1") await H.p.getByTestId("cn-shuffle").click();
+        if (g === "dc" && fillers.length) {
+          await H.p.getByRole("button", { name: "随机分队" }).click();
+          for (const client of fillers) {
+            const seat = dcSeats.get(client);
+            if (!seat) throw Error("截码战测试座位未收到入座信息");
+            const joined: DCAck = await client.timeout(5000).emitWithAck("dc:join", seat);
+            if (!joined.ok || !joined.snapshot?.nextSeq) throw Error(joined.error ?? "截码战测试座位未入座");
+            const ready: DCAck = await client.timeout(5000).emitWithAck("dc:action", { ...seat, seq: joined.snapshot.nextSeq, action: { type: "READY" } });
+            if (!ready.ok) throw Error(ready.error ?? "截码战测试座位未准备");
+          }
+          for (const { p } of [H, G]) await p.getByRole("button", { name: "准备", exact: true }).click();
+        }
+        const started = process.env.PARTY_FILL === "1" && await clickText(H.p, startPattern);
+        for (let round = 0; !started && round < 3; round++) {
           await clickText(G.p, /^(准备|我准备好了|准备好了)$/);
           await clickText(H.p, /人机/, 8);
           await clickText(H.p, /^(准备|我准备好了|准备好了)$/);
           await clickText(G.p, /^(准备|我准备好了|准备好了)$/);
           await H.p.waitForTimeout(500);
-          if (await clickText(H.p, /^(开始|开始游戏|开局|开始对局)/)) break;
+          if (await clickText(H.p, startPattern)) break;
         }
         await H.p.waitForTimeout(3500);
         await closeBrief(H.p); await closeBrief(G.p);
+        await dismissTutorial(H.p); await dismissTutorial(G.p);
+        if (process.env.PARTY_FILL === "1") {
+          for (const { p } of [H, G]) {
+            if (g === "ps") await p.getByTestId("ps-teams-ok").click();
+            if (g === "ps") await p.getByTestId("ps-table").waitFor();
+            if (g === "cn") await p.getByTestId("cn-board").waitFor();
+            if (g === "dc") await p.locator(".dc-game").waitFor();
+          }
+        }
       } else await H.p.waitForTimeout(1500);
       const sh = await scan(H.p), sg = await scan(G.p);
       await H.p.screenshot({ path: `${OUT}/${g}_${stage}_host.png` });
@@ -130,11 +193,15 @@ for (const g of games) {
       for (const c of sg.covered) problems.push(`${g} 第${stage}屏 玩家：${c}`);
     }
   } catch (e) {
-    console.log(`${g}: 未能完成 ${String(e).slice(0, 100)}`);
-    problems.push(`${g}：未能完成（${String(e).slice(0, 60)}）`);
+    const errors = await Promise.all([H, G].map(async ({ p }) => (await p.locator('.party-error, [role="alert"]').allTextContents()).join(" / ")));
+    const message = `${g}：未能完成（${String(e).split("\n")[0]}）${errors.some(Boolean) ? ` ${errors.filter(Boolean).join(" / ")}` : ""}`;
+    console.log(message);
+    problems.push(message);
+    await Promise.all([H, G].map(({ p }, index) => p.screenshot({ path: `${OUT}/${g}_error_${index}.png` }).catch(() => {})));
   }
   report[g] = res;
   await H.p.locator(".party-back-mini").click({ timeout: 3000 }).catch(() => {});
+  fillers.forEach(socket => socket.disconnect());
 }
 const errors = [...H.errs, ...G.errs];
 writeFileSync(`${OUT}/report.json`, JSON.stringify({ report, problems, errors }, null, 1));

@@ -1,3 +1,4 @@
+import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { RRView } from "../../../../packages/reflex-race/src/engine.ts";
 import type { RRRoomSnapshot } from "../../../../packages/shared/src/rr-protocol.ts";
@@ -263,6 +264,7 @@ function Room({ code, token }: { code: string; token?: string }) {
       </main>
     );
   return (
+    <TokenRoomLifecycle socket={net.socket} game="rr" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="rr-btn" tokenKey={"rr-seat-" + code}>
     <>
       {!net.connected && <p className="rr-offline">连接中断，正在重新连接…</p>}
       {snap.stage === "game" && snap.view ? (
@@ -271,10 +273,11 @@ function Room({ code, token }: { code: string; token?: string }) {
         <Lobby snap={snap} net={net} />
       )}
     </>
+    </TokenRoomLifecycle>
   );
 }
 
-function JoinForm({ claim }: { claim: Net["claim"] }) {
+function JoinForm({ claim, error: remoteError }: { claim: Net["claim"]; error?: string }) {
   const [name, setName] = useState(savedName);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -290,9 +293,9 @@ function JoinForm({ claim }: { claim: Net["claim"] }) {
       }}
     >
       <h2>输入你的昵称</h2>
-      {error && (
+      {(remoteError || error) && (
         <p className="rr-error" role="alert">
-          {error}
+          {remoteError || error}
         </p>
       )}
       <input
@@ -353,7 +356,7 @@ function Lobby({ snap, net }: { snap: RRRoomSnapshot; net: Net }) {
         )}
       </section>
 
-      {!me && <JoinForm claim={net.claim} />}
+      {!me && <JoinForm claim={net.claim} error={net.error} />}
 
       <section className="rr-card">
         <h2>

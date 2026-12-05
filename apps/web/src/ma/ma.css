@@ -374,10 +374,11 @@
   width: 100%;
   aspect-ratio: 512 / 734;
 }
+.ma-app.ma-lightbox-root { display: contents; }
 .ma-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 1600;
   background: rgba(10, 14, 30, 0.86);
   display: flex;
   flex-wrap: wrap;
@@ -1624,11 +1625,8 @@
 }
 /* 手机底部的「轮到你」提醒条 */
 .ma-app .ma-turn-toast {
-  position: fixed;
-  left: 50%;
-  top: calc(10px + env(safe-area-inset-top));
-  transform: translateX(-50%);
-  z-index: 80;
+  display: block;
+  margin: 6px auto;
   background: var(--sun);
   color: var(--ink);
   border: 3px solid var(--ink);
@@ -1641,7 +1639,7 @@
 }
 @keyframes ma-toast {
   from {
-    transform: translate(-50%, -24px) scale(0.85);
+    transform: scale(0.85);
     opacity: 0;
   }
 }
@@ -2991,7 +2989,7 @@
 @media(max-width:420px){.ma-topbar{gap:7px;}.ma-topbar strong{font-size:19px;}.ma-topbar .ma-muted{font-size:11px;}.ma-game{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px));}.ma-actbar{left:10px;right:10px;}.ma-actbar p{font-size:13px;line-height:1.35;}}
 @media(prefers-reduced-motion:reduce){.ma-dice3d.is-six::after{animation:none!important;}.ma-float-anchor,.ma-dice3d canvas,.ma-dice3d-wait{transition:none;}}
 .ma-panel,.ma-fold,.ma-decide,.ma-cc { border-width:2px;box-shadow:0 3px 0 var(--ink); }
-.ma-app .ma-turn-toast { pointer-events:none;background:#f6d983;border-width:2px;padding:4px 12px;font-size:13px;box-shadow:0 2px 0 var(--ink); }
+.ma-app .ma-turn-toast { background:#f6d983;border-width:2px;padding:4px 12px;font-size:13px;box-shadow:0 2px 0 var(--ink); }
 
 /* Mobile header: return/room first, title and controls below. */
 .ma-back {

@@ -117,25 +117,16 @@ describe("魔法运动员房间", () => {
     expect(JSON.stringify(again.state)).toBe(JSON.stringify(room.state));
   });
 
-  it("同名重进：离线时直接接回原位置（大厅和游戏中都行），在线时要确认；不会多出同名玩家", () => {
+  it("同名必须走认领，不能直接取得已存在的凭证", () => {
     const store = new MARoomStore(mkdtempSync(join(tmpdir(), "ma-")));
     const room = store.create();
     const host = room.claim("房主");
-    const rj = room.claim("RJ");
-    // 微信退出、本机记录丢了：再输入同一个名字 → 拿回同一个位置
-    expect(room.claim("RJ")).toBe(rj);
-    expect(room.claim(" RJ ")).toBe(rj);
-    expect(room.file.players).toHaveLength(2);
-    // 旧窗口还连着：需要本人确认
-    const id = room.idByToken(rj)!;
-    room.connections.set(id, 1);
-    expect(() => room.claim("RJ")).toThrow("NAME_TAKEN");
-    expect(room.claim("RJ", true)).toBe(rj);
-    room.connections.set(id, 0);
-    // 开局后：新名字不能加入，原玩家可以接回
+    const original = room.claim("RJ");
+    expect(() => room.claim(" rj ")).toThrow("NAME_TAKEN");
     room.lobby(host, { type: "START" });
     expect(() => room.claim("路人")).toThrow("ALREADY_STARTED");
-    expect(room.claim("RJ")).toBe(rj);
+    expect(() => room.claim("RJ")).toThrow("NAME_TAKEN");
+    expect(room.idByToken(original)).toBe(room.file.players[1].playerId);
     expect(room.file.players).toHaveLength(2);
   });
 

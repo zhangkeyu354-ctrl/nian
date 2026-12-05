@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
@@ -44,6 +45,7 @@ interface Saved {
   receipts: string[];
 }
 export class DrawingRoom {
+  get code() { return this.file.code; }
   file: Saved;
   writers = new Map<string, string>();
   connections = new Map<string, Set<string>>();
@@ -312,7 +314,16 @@ export function attachDrawingParty(io: Server, directory: string) {
     }
   }
   const channel = (r: DrawingRoom) => "dp:" + r.file.code;
+  const lifecycleFor = (mode: Mode) => tokenRoomLifecycle(io, mode, rooms, directory, code => "dp:" + code, {
+    socketPrefix: "dp", eligible: room => room.file.mode === mode, hostId: room => room.file.host,
+    remove: room => {
+      rmSync(join(directory, room.code + ".json.ink"), { force: true });
+      rmSync(join(directory, room.code + ".json"), { force: true });
+    },
+  });
+  const lifecycles = { tp: lifecycleFor("tp"), fa: lifecycleFor("fa") };
   const broadcast = (r: DrawingRoom) => {
+    lifecycles[r.file.mode].refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r)) ?? []) {
       const s = io.sockets.sockets.get(id);
       if (s) s.emit("dp:update", r.snapshot(s.data.dpToken));
@@ -342,9 +353,9 @@ export function attachDrawingParty(io: Server, directory: string) {
       if (r && p) {
         r.connections.get(p.id)?.delete(socket.id);
         if (r.writers.get(p.id) === socket.id) r.writers.delete(p.id);
-        socket.leave(channel(r));
         broadcast(r);
       }
+      if (r) socket.leave(channel(r));
       socket.data.dpRoom = undefined;
       socket.data.dpToken = undefined;
     };
@@ -422,17 +433,20 @@ export function attachDrawingParty(io: Server, directory: string) {
       rooms.set(code, r);
       return { code };
     });
+    for (const lifecycle of Object.values(lifecycles)) lifecycle.attach(socket, broadcast);
     handle("dp:join", (req) => {
       const r = find(req.code);
       r.expire();
       attach(r, req.token);
       broadcast(r);
-      return { snapshot: r.snapshot(req.token) };
+      return { snapshot: r.snapshot(req.token), replaced: !!req.token && !r.player(req.token) };
     });
     handle("dp:claim", (req) => {
       const r = find(req.code);
       if (socket.data.dpRoom !== r) throw Error("先进入房间");
       if (r.player(socket.data.dpToken)) throw Error("已经入座");
+      const name = typeof req.name === "string" ? req.name.trim() : "";
+      if (name.length <= 12 && lifecycles[r.file.mode].forRoom(r).request(name, socket)) return { pending: true };
       const p = r.claim(req.name);
       attach(r, p.token);
       broadcast(r);

@@ -42,6 +42,8 @@ export interface DDSnapshot {
 }
 export interface DDAck {
   ok: boolean;
+  pending?: boolean;
+  replaced?: boolean;
   error?: string;
   consumed?: boolean;
   snapshot?: DDSnapshot;

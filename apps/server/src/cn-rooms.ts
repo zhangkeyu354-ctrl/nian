@@ -1,3 +1,4 @@
+import { attachedRoomReclaim } from "./reclaim.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -317,6 +318,7 @@ export function cnErrorText(e: unknown): { error: string; code: string } {
     ROOM_FULL: `房间已满（最多 ${MAX_PLAYERS} 人）。`,
     ALREADY_STARTED: "游戏已经开始了，等这局结束再换队。",
     HOST_ONLY: "只有房主可以这样做。",
+    PARTY_ROOM: "请先回到派对房。",
     NOT_STARTED: "游戏还没开始。",
     NAME_REQUIRED: "请填写昵称。",
     CN_NEED_PLAYERS: "每队至少 2 人（1 名队长 + 至少 1 名猜词队员）才能开始。",
@@ -338,7 +340,7 @@ const sockRoom = (code: string) => "cn:" + code;
 export function attachCodenames(
   io: Server,
   dataDir: string,
-  opts: { maxRooms: number; idleMs: number; timing?: CNTiming },
+  opts: { maxRooms: number; idleMs: number; timing?: CNTiming; belongsToParty?: (code: string) => boolean; isPartySeat?: (code: string, playerId: string, token: string) => boolean },
 ) {
   const store = new CNRoomStore(dataDir, opts.timing ?? timingFromEnv());
   const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0;
@@ -347,7 +349,11 @@ export function attachCodenames(
     if (n) console.log(`清理闲置行动代号房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
+  const reclaims = attachedRoomReclaim<CNRoom>(io, "cn", sockRoom, room => store.save(room), {
+    host: room => room.file.hostId, find: code => store.rooms.get(code), isPartySeat: opts.isPartySeat,
+  });
   const broadcast = (room: CNRoom) => {
+    reclaims.refresh(room);
     const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
@@ -390,7 +396,7 @@ export function attachCodenames(
       }
     };
     const attach = (room: CNRoom, seat: string | null) => {
-      if (socket.data.cnRoom && socket.data.cnRoom !== room) {
+      if (socket.data.cnRoom && (socket.data.cnRoom !== room || socket.data.cnSeat !== seat)) {
         leave();
         socket.leave(sockRoom(socket.data.cnRoom.code));
         socket.data.cnSeat = null;
@@ -428,20 +434,44 @@ export function attachCodenames(
         const me = room.idByToken(req.token);
         attach(room, me);
         broadcast(room);
-        return { snapshot: room.snapshot(me) };
+        return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
       }),
     );
     socket.on(
       CN_EVENTS.claim,
       guarded((req: { code: string; name: string }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
-        const token = room.claim(String(req.name ?? ""));
+        const name = String(req.name ?? "").trim().slice(0, 12);
+        try {
+          if (reclaims.forRoom(room).request(name, socket)) return { pending: true };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "不能认领座位" };
+        }
+        const token = room.claim(name);
         store.save(room);
         attach(room, room.idByToken(token));
         broadcast(room);
         return { token };
       }),
     );
+    socket.on("room:dissolve:cn", guarded((req: { code: string }) => {
+      const room = find(req?.code) ?? fail("NO_ROOM");
+      if (socket.data.cnRoom !== room || !room.file.hostId || socket.data.cnSeat !== room.file.hostId) throw new Error("HOST_ONLY");
+      if (opts.belongsToParty?.(room.code)) throw new Error("PARTY_ROOM");
+      rmSync(join(dataDir, room.code + ".json"), { force: true });
+      store.rooms.delete(room.code);
+      store.touched.delete(room.code);
+      if (room.timer) clearTimeout(room.timer);
+      reclaims.detachDissolvedRoom(room, "room:dissolved:cn");
+      return {};
+    }));
+    socket.on("seat:reclaim-decide:cn", (req: { game?: string; code?: string; id?: string; allow?: boolean }, ack?: (result: { ok: boolean }) => void) => {
+      if (req?.game !== "cn") return;
+      const room = find(req.code);
+      const ok = !!room && typeof req.id === "string" && typeof req.allow === "boolean" && reclaims.decide(room, req.id, socket, req.allow);
+      if (ok && room) broadcast(room);
+      ack?.({ ok });
+    });
     socket.on(
       CN_EVENTS.lobby,
       guarded((req: { code: string; token: string; action: CNLobbyAction }) => {

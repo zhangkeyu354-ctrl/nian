@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import "./dnup.css";
@@ -939,10 +940,10 @@ export function Dnup(credentials: { code?: string; token?: string } = {}) {
   useEffect(() => {
     document.title = "反转王牌 · 桌游";
   }, []);
-  return (
+  return tokenRoomView(room, "du", !!credentials.code, "du-btn", (
     <div className="du-root">
       {!room.online && <div className="du-offline">连接中…</div>}
       {v ? <Table room={room} v={v} /> : <Lobby room={room} />}
     </div>
-  );
+  ));
 }

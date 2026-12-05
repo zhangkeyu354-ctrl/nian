@@ -23,6 +23,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const [unsupported, setUnsupported] = useState(false), [audioLocked, setAudioLocked] = useState(false), [micError, setMicError] = useState("");
   const peers = useRef(new Map<string, Peer>()), stream = useRef<MediaStream | null>(null), context = useRef<AudioContext | null>(null);
   const active = useRef(false), mutedRef = useRef(muted), pttRef = useRef(pushToTalk), held = useRef(false);
+  const joinAttempt = useRef(0);
   const identity = useRef<{ code: string; token: string; members: Member[]; tokenMemberId?: string }>({ code, token, members }); identity.current = { ...identity.current, code, token, members };
   const ice = useRef<RTCIceServer[]>([{ urls: "stun:stun.cloudflare.com:3478" }]);
   const [routes, setRoutes] = useState<Record<string, string>>({});
@@ -114,24 +115,37 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     const ours = identity.current.members.findIndex(m => m.id === identity.current.tokenMemberId);
     const theirs = identity.current.members.findIndex(m => m.id === memberId);
     if (ours < 0 || theirs < 0 || ours >= theirs || pc.signalingState !== "stable") return;
-    try { const offer = await pc.createOffer(); await pc.setLocalDescription(offer); emitSignal(peerId, { description: pc.localDescription?.toJSON() }); } catch { setStatus("failed"); }
+    try { const offer = await pc.createOffer(); await pc.setLocalDescription(offer); emitSignal(peerId, { description: pc.localDescription?.toJSON() }); } catch { if (pc.connectionState !== "closed") setStatus("failed"); }
   }, [makePeer, emitSignal]);
   const join = useCallback(async (memberId: string) => {
     if (!socket || !code || !token || active.current) return;
     if (!voiceSupported()) { setUnsupported(true); setStatus("failed"); return; }
+    const attempt = ++joinAttempt.current;
+    const isCurrent = () => attempt === joinAttempt.current;
     active.current = true; setStatus("connecting");
     identity.current.tokenMemberId = memberId;
     try {
-      try { stream.current = await navigator.mediaDevices.getUserMedia(media); setListenOnly(false); applyTrack(); }
-      catch (err) { stream.current = null; setListenOnly(true); setMicError(err instanceof DOMException ? err.name : "Error"); }
+      try {
+        const microphone = await navigator.mediaDevices.getUserMedia(media);
+        if (!isCurrent()) { microphone.getTracks().forEach(track => track.stop()); return; }
+        stream.current = microphone; setListenOnly(false); applyTrack();
+      } catch (err) {
+        if (!isCurrent()) return;
+        stream.current = null; setListenOnly(true); setMicError(err instanceof DOMException ? err.name : "Error");
+      }
       try { const response = await fetch("/api/voice/ice"); const body = await response.json() as { iceServers?: RTCIceServer[] }; if (body.iceServers?.length) ice.current = body.iceServers; } catch { /* STUN fallback */ }
+      if (!isCurrent()) return;
       const response = await socket.timeout(8000).emitWithAck("voice:join", { code, token }) as { ok: boolean; peers?: { peerId: string; memberId: string }[] };
+      if (!isCurrent()) return;
       if (!response.ok) throw Error("语音频道拒绝加入");
-      for (const peer of response.peers ?? []) await connectPeer(peer.peerId, peer.memberId);
+      for (const peer of response.peers ?? []) {
+        if (!isCurrent()) return;
+        await connectPeer(peer.peerId, peer.memberId);
+      }
       if (!response.peers?.length) setStatus("connected");
-    } catch { active.current = false; stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; setStatus("failed"); }
+    } catch { if (!isCurrent()) return; active.current = false; stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; setStatus("failed"); }
   }, [socket, code, token, applyTrack, connectPeer]);
-  const leave = useCallback(() => { active.current = false; socket?.emit("voice:leave"); peers.current.forEach((_, id) => closePeer(id)); stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; void context.current?.close(); context.current = null; setStatus("off"); }, [socket, closePeer]);
+  const leave = useCallback(() => { joinAttempt.current++; active.current = false; socket?.emit("voice:leave"); peers.current.forEach((_, id) => closePeer(id)); stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; void context.current?.close(); context.current = null; setStatus("off"); }, [socket, closePeer]);
   useEffect(() => {
     if (!socket) return;
     const onState = (value: { peerId: string; memberId: string; joined: boolean }) => { if (value.joined) void connectPeer(value.peerId, value.memberId); else closePeer(value.peerId); };

@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
@@ -65,7 +66,7 @@ export function MiaoDian(credentials: { code?: string; token?: string } = {}) {
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("md:name", n); };
   if (!s || s.mySeat === null) {
-    return (
+    return tokenRoomView(room, "md", !!credentials.code, "md-primary", (
       <main className="md-app md-entry">
         <Sky />
         <a className="md-back" href="/">‹ 大厅</a>
@@ -87,10 +88,9 @@ export function MiaoDian(credentials: { code?: string; token?: string } = {}) {
         </section>
         <Rules />
       </main>
-    );
+    ));
   }
-  if (!s.view) return <Lobby room={room} s={s} />;
-  return <Game room={room} s={s} v={s.view} />;
+  return tokenRoomView(room, "md", !!credentials.code, "md-primary", s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />, ".md-top, .md-head");
 }
 
 function Sky({ moon = true }: { moon?: boolean }) {

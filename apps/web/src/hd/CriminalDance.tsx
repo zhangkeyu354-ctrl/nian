@@ -1,3 +1,4 @@
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "../fonts/zcool-xiaowei.css";
 import "./hd.css";
@@ -44,8 +45,10 @@ export function CriminalDance(credentials: { code?: string; token?: string } = {
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("hd:name", n); };
   useEffect(() => { document.title = "犯人在跳舞 · 再来一局"; }, []);
+  const approval = room.socket && <SeatReclaimDialog socket={room.socket} game="hd" code={s?.code ?? code} />;
   if (!s || s.mySeat === null) {
-    return (
+    return (<>
+      {approval}
       <main className="hd-app">
         <a className="hd-back-link" href="/">‹ 大厅</a>
         <div className="hd-hero">
@@ -72,13 +75,20 @@ export function CriminalDance(credentials: { code?: string; token?: string } = {
         </section>
         <Rules />
       </main>
-    );
+    </>);
   }
-  if (!s.view) return <Lobby room={room} s={s} />;
-  return <Game room={room} s={s} v={s.view} />;
+  return <>{approval}{s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />}</>;
 }
 
 /* ---------------- 房间 ---------------- */
+function DissolveRoomButton({ room }: { room: Room }) {
+  const s = room.snapshot;
+  if (room.managedByParty || !s?.mySeat || s.mySeat !== s.hostId) return null;
+  return <button className="hd-ghost" type="button" disabled={room.pending} onClick={() => {
+    if (window.confirm("解散这个房间？所有玩家都会返回大厅，本局将结束。")) void room.dissolve();
+  }}>解散房间</button>;
+}
+
 function Lobby({ room, s }: { room: Room; s: HDSnapshot }) {
   const me = s.players.find((p) => p.id === s.mySeat)!;
   const host = s.hostId === me.id;
@@ -149,7 +159,8 @@ function Lobby({ room, s }: { room: Room; s: HDSnapshot }) {
       <div className="hd-dock">
         <button className={me.ready ? "hd-secondary" : "hd-primary"} data-testid="hd-ready" disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "准备"}</button>
         {host && <button className="hd-primary" data-testid="hd-start" disabled={!allReady || room.pending} onClick={() => room.act({ type: "START" })}>{allReady ? "开始" : full ? "等大家准备" : "人还没齐"}</button>}
-        <button className="hd-ghost" onClick={() => room.act({ type: "LEAVE" }).then(() => (location.href = "/"))}>离开</button>
+        <button className="hd-ghost" onClick={() => room.act({ type: "LEAVE" }).then(ok => { if (ok) location.href = "/"; })}>离开</button>
+        <DissolveRoomButton room={room} />
       </div>
     </main>
   );
@@ -450,6 +461,8 @@ function Sheet({ room, v, tab, setTab }: { room: Room; v: HDView; tab: "notes" |
               <button className="hd-secondary" onClick={() => { setSoundOn(!sound); setSound(!sound); }}>音效：{sound ? "开" : "关"}</button>
               <p className="hd-small">房间号 {room.snapshot?.code}</p>
               <a className="hd-ghost" href="/">回到游戏大厅</a>
+              <DissolveRoomButton room={room} />
+              {room.error && <p className="hd-error" role="alert">{room.error}</p>}
             </div>
           )}
         </div>

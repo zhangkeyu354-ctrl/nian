@@ -1,3 +1,5 @@
+import { SeatReclaimDialog } from "./SeatReclaimDialog.tsx";
+import { useRoomDissolve } from "./RoomDissolve.tsx";
 import React, { useEffect, useState } from "react";
 import { KickButton } from "./KickButton.tsx";
 import { maps, chars } from "../../../packages/game-engine/src/data.ts";
@@ -229,16 +231,11 @@ function JoinRoom({
   const [error, setError] = useState("");
   const l = room.snap!.lobby;
   const full = l.players.length >= l.playerCount;
+  const reclaim = full || l.stage !== "lobby";
   return (
     <main className="lobby room-flow dbd-lobby">
       <Brand line={`房间 ${code} · ${l.players.length}/${l.playerCount} 人`} />
       <section className="setup">
-        {l.stage !== "lobby" ? (
-          <div role="alert" className="error">
-            这个房间的游戏已经开始了。
-          </div>
-        ) : (
-          <>
             <label>
               你的昵称
               <input
@@ -252,19 +249,17 @@ function JoinRoom({
             <TapButton
               className="primary start-button"
               data-testid="join-room"
-              disabled={full}
+              disabled={!name.trim()}
               onClick={async () => {
                 const err = await room.claim(undefined, name);
                 if (err) setError(err);
               }}
             >
-              {full ? "房间已满" : "加入房间"} <span>→</span>
+              {reclaim ? "申请接回原座位" : "加入房间"} <span>→</span>
             </TapButton>
-          </>
-        )}
-        {error && (
+        {(room.error || error) && (
           <div role="alert" className="error">
-            {error}
+            {room.error || error}
           </div>
         )}
         <TapButton onClick={() => goto("/?online=1")}>返回</TapButton>
@@ -279,9 +274,11 @@ const sideName = { survivor: "逃生者", killer: "杀手" } as const;
 function LobbyRoom({
   room,
   code,
+  roomAction,
 }: {
   room: ReturnType<typeof useRoom>;
   code: string;
+  roomAction?: React.ReactNode;
 }) {
   const [error, setError] = useState("");
   const [invite, setInvite] = useState(false);
@@ -303,6 +300,7 @@ function LobbyRoom({
         <div className="room-title">
           <strong>房间 {code}</strong>
           <TapButton onClick={() => setInvite(true)}>邀请朋友</TapButton>
+          {roomAction}
         </div>
         {invite && (
           <div className="handoff" role="dialog" aria-label="邀请朋友">
@@ -450,9 +448,11 @@ function LobbyRoom({
 function DraftRoom({
   room,
   code,
+  roomAction,
 }: {
   room: ReturnType<typeof useRoom>;
   code: string;
+  roomAction?: React.ReactNode;
 }) {
   const [error, setError] = useState("");
   const snap = room.snap!;
@@ -470,10 +470,10 @@ function DraftRoom({
     <main className="lobby room-flow dbd-lobby">
       <Brand line={`房间 ${code} · 地图：${mapName}`} />
       <section className="setup" data-testid="draft-room">
-        <p className="draft-banner">
+        <div className="room-title"><p className="draft-banner">
           杀手是 <strong>{name(d.killerPlayer)}</strong>
           {d.killerPlayer === snap.mySeat && "（你）"}
-        </p>
+        </p>{roomAction}</div>
         {phone && mine.length > 1 && (
           <div className="draft-tabs">
             {mine.map((s, i) => (
@@ -721,6 +721,17 @@ function SeatPicker({
 
 function RoomView({ code, token }: { code: string; token?: string }) {
   const room = useRoom(code, token);
+  const dissolve = useRoomDissolve(room.socket, "dbd", code, "dbd-seat-" + code);
+  if (dissolve.closed) return <main className="lobby room-flow dbd-lobby"><section className="setup"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
+  const host = room.snap?.lobby.players.some(player => player.playerId === room.snap?.mySeat && player.host);
+  const roomAction = !token && host && <><button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>{dissolve.error && <p role="alert">{dissolve.error}</p>}</>;
+  return <>
+    <SeatReclaimDialog socket={room.socket} game="dbd" code={code} />
+    <RoomContent room={room} code={code} roomAction={roomAction} />
+  </>;
+}
+
+function RoomContent({ room, code, roomAction }: { room: ReturnType<typeof useRoom>; code: string; roomAction?: React.ReactNode }) {
   if (room.error && !room.snap)
     return (
       <main className="lobby room-flow dbd-lobby">
@@ -746,8 +757,8 @@ function RoomView({ code, token }: { code: string; token?: string }) {
     return <SeatPicker room={room} code={code} />;
   if (l.mode === "lobby" && !room.snap.mySeat)
     return <JoinRoom room={room} code={code} />;
-  if (l.stage === "lobby") return <LobbyRoom room={room} code={code} />;
-  if (l.stage === "draft") return <DraftRoom room={room} code={code} />;
+  if (l.stage === "lobby") return <LobbyRoom room={room} code={code} roomAction={roomAction} />;
+  if (l.stage === "draft") return <DraftRoom room={room} code={code} roomAction={roomAction} />;
   if (!room.snap.view || !room.snap.mySeat)
     return (
       <main className="lobby room-flow dbd-lobby">
@@ -761,6 +772,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
     view: room.snap.view,
     seats: room.snap.seats,
     connected: room.connected,
+    roomAction,
     send: room.send,
     leave: () => goto("/?online=1"),
   };

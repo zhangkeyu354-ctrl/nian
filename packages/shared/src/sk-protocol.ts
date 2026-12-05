@@ -40,6 +40,8 @@ export interface SKSnapshot {
 }
 export interface SKAck {
   ok: boolean;
+  pending?: boolean;
+  replaced?: boolean;
   error?: string;
   consumed?: boolean;
   snapshot?: SKSnapshot;

@@ -64,6 +64,7 @@ const phone = async () => {
   const ctx = await browser.newContext({
     viewport,
     deviceScaleFactor: 2,
+    hasTouch: process.env.MA_LIGHTBOX === "1" || process.env.MA_DECK_ONLY === "1",
     ...(process.env.MA_RECORD==="1"&&phoneCount++===0?{recordVideo:{dir:join(out,"video"),size:viewport}}:{}),
     reducedMotion:
       process.env.MA_REDUCED_MOTION === "1" ? "reduce" : "no-preference",
@@ -163,6 +164,44 @@ try {
     await host.screenshot({ path: `${out}/1_选秀.png`, fullPage: true });
   }
 
+  if (process.env.MA_LIGHTBOX === "1") {
+    assert.equal(pages.length, 2, "放大卡片验收只用两人");
+    assert(!random, "放大卡片验收需要轮选");
+    const checkClose = async (p: Page, selector: string, label: string) => {
+      const open = p.locator(selector).first();
+      for (let i = 0; i < 5; i++) {
+        await open.tap();
+        const dialog = p.locator(".ma-lightbox");
+        await dialog.waitFor();
+        assert.equal(await dialog.evaluate(el => el.parentElement?.parentElement === document.body && !el.closest(".ma-card")), true);
+        const close = dialog.getByRole("button", { name: "关闭", exact: true });
+        await close.tap();
+        await dialog.waitFor({ state: "detached" });
+        assert.equal(await dialog.count(), 0);
+      }
+      console.log(`PASS: ${label}连续关闭 5 次`);
+    };
+    await checkClose(host, ".ma-stage .ma-card:not(.compact) .ma-card-art", "选秀");
+    let teamChecked = false;
+    for (let turn = 0; turn < 60; turn++) {
+      if (await host.locator(".ma-stage .ma-banner.you").filter({ hasText: "选出本场" }).count()) break;
+      for (const p of pages) {
+        const pick = p.locator('.ma-order ~ .ma-cards [data-testid^="pick-"]').first();
+        if (!(await pick.isVisible())) continue;
+        try { await pick.tap({ timeout: 700 }); } catch { continue; }
+        if (!teamChecked) {
+          await checkClose(p, ".ma-card.compact .ma-card-art", "你的队伍");
+          teamChecked = true;
+        }
+        break;
+      }
+      await host.waitForTimeout(140);
+    }
+    assert(teamChecked);
+    await host.locator(".ma-stage .ma-banner.you").filter({ hasText: "选出本场" }).waitFor();
+    await checkClose(host, ".ma-stage .ma-card-art", "选人");
+  }
+
   let steps = 0;
   let staleClicks = 0;
   let races = 0;
@@ -175,7 +214,19 @@ try {
   let reloads = 0;
   let twistSeen = 0;
   const twistDeckChecked = { done: false };
-  for (;;) {
+  for (; process.env.MA_LIGHTBOX !== "1"; ) {
+    if (process.env.MA_DECK_ONLY === "1" && await host.getByTestId("ma-twist-deck").isVisible()) {
+      const dialog = host.getByTestId("ma-twist-list");
+      for (let time = 0; time < 5; time++) {
+        await host.getByTestId("ma-twist-deck").tap();
+        await dialog.waitFor();
+        assert(await dialog.evaluate(node => node.parentElement?.parentElement === document.body));
+        await dialog.getByRole("button", { name: "关闭" }).tap();
+        await dialog.waitFor({ state: "hidden" });
+      }
+      twistDeckChecked.done = true;
+      break;
+    }
     // 扭扭赛道事件卡：每个人都要在自己屏幕上点「知道了」，之前动画暂停
     for (const p of pages) {
       const ok = p.getByTestId("ma-twist-ok");
@@ -185,9 +236,12 @@ try {
         await ok.click();
         if (!twistDeckChecked.done) {
           await p.getByTestId("ma-twist-deck").click();
-          await p.getByTestId("ma-twist-list").waitFor();
+          const dialog = p.getByTestId("ma-twist-list");
+          await dialog.waitFor();
+          assert(await dialog.evaluate(node => node.parentElement?.parentElement === document.body), "事件卡列表不受赛道动画影响");
           await p.screenshot({ path: `${out}/twist-deck.png` });
-          await p.getByTestId("ma-twist-list").getByRole("button", { name: "关闭" }).click();
+          await dialog.getByRole("button", { name: "关闭" }).click();
+          await dialog.waitFor({ state: "hidden" });
           twistDeckChecked.done = true;
         }
       }
@@ -409,6 +463,11 @@ try {
       }
     }
   }
+  assert.deepEqual(errors, []);
+  if (process.env.MA_DECK_ONLY === "1") {
+    assert(twistDeckChecked.done);
+    console.log("PASS: 扭扭赛道事件卡列表连续关闭 5 次");
+  } else if (process.env.MA_LIGHTBOX !== "1") {
   await host.screenshot({ path: `${out}/3_最终成绩.png`, fullPage: true });
   assert.deepEqual(errors, []);
   console.log(
@@ -430,6 +489,7 @@ try {
     process.env.MA_START_ONLY === "1" ? 1 : 4,
     "应当看到要求的比赛场数",
   );
+  }
 } finally {
   if(recording){await Promise.all(browser.contexts().map(ctx=>ctx.close()));await recording.saveAs(join(out,"full-game.webm"));}
   await browser.close();

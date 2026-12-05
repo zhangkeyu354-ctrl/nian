@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { playCue } from "../game-sound.ts";
@@ -71,7 +72,7 @@ const RULES = (
   </div>
 );
 
-function Sheet({ title, onClose, children }: { title: string; onClose?: () => void; children: React.ReactNode }) {
+function Sheet({ title, onClose, children, footer }: { title: string; onClose?: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
   return (
     <div className="ps-sheet-bg" onClick={onClose}>
       <div className="ps-sheet" onClick={(e) => e.stopPropagation()}>
@@ -84,6 +85,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose?: () => vo
           )}
         </div>
         <div className="ps-sheet-body">{children}</div>
+        {footer && <div className="ps-sheet-footer">{footer}</div>}
       </div>
     </div>
   );
@@ -268,7 +270,7 @@ function targetsOf(v: PSView, card: number): number[] {
   }
 }
 
-function PlaySheet({ v, card, onClose, onPlay, busy }: { v: PSView; card: number; onClose: () => void; onPlay: (o: PlayOpts) => void; busy: boolean }) {
+function PlaySheet({ v, card, onClose, onPlay, busy, error }: { v: PSView; card: number; onClose: () => void; onPlay: (o: PlayOpts) => void; busy: boolean; error: string }) {
   const d = CARDS[card];
   const targets = targetsOf(v, card);
   const rest = v.hand.filter((c) => c !== card);
@@ -363,7 +365,14 @@ function PlaySheet({ v, card, onClose, onPlay, busy }: { v: PSView; card: number
     }
   }
   return (
-    <Sheet title={`出 ${cn(card)}`} onClose={onClose}>
+    <Sheet title={`出 ${cn(card)}`} onClose={onClose} footer={
+      <>
+        {error && <p className="ps-err" role="alert">{error}</p>}
+        <button className="ps-btn main wide" disabled={busy || !ready} onClick={() => onPlay(o)} data-testid="ps-confirm">
+          确认出牌
+        </button>
+      </>
+    }>
       <div className="ps-play-head">
         <Card n={card} size="md" />
       </div>
@@ -371,9 +380,6 @@ function PlaySheet({ v, card, onClose, onPlay, busy }: { v: PSView; card: number
         <b>{d.timing === "now" ? "⚡ 立即" : "⌛ 回合结束时"}</b>　{d.text}
       </p>
       {body}
-      <button className="ps-btn main wide" disabled={busy || !ready} onClick={() => onPlay(o)} data-testid="ps-confirm">
-        确认出牌
-      </button>
     </Sheet>
   );
 }
@@ -589,6 +595,7 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
       <div className={"ps-status" + (task ? " mine" : "")} data-testid="ps-status">
         {statusText()}
       </div>
+      {room.error && (sel === null || !task || pickTask) && <p className="ps-err" role="alert">{room.error}</p>}
       <div className="ps-hand" data-testid="ps-hand">
         {v.hand.map((c) => {
           const ok = !!task && task.legal.includes(c);
@@ -625,12 +632,7 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
           {v.names[e.seat]} {e.emoji}
         </div>
       ))}
-      {room.error && (
-        <p className="ps-err float" onClick={() => room.setError("")}>
-          {room.error}
-        </p>
-      )}
-      {sel !== null && task && !pickTask && <PlaySheet v={v} card={sel} busy={room.pending} onClose={() => setSel(null)} onPlay={play} />}
+      {sel !== null && task && !pickTask && <PlaySheet v={v} card={sel} busy={room.pending} error={room.error} onClose={() => setSel(null)} onPlay={play} />}
       {v.phase === "ROUND_END" && v.roundWinner && (
         <div className="ps-over" data-testid="ps-round-end">
           <div className="ps-over-card">
@@ -743,7 +745,7 @@ export function Presages(credentials: { code?: string; token?: string } = {}) {
     return () => document.body.classList.remove("ps-body");
   }, []);
   const showTeams = !!v && v.round === 1 && v.turnNo === 1 && v.slots.every((x) => !x) && seenTeams !== key && storage.get("ps:teams") !== key;
-  return (
+  return tokenRoomView(room, "ps", !!credentials.code, "ps-btn", (
     <div className="ps-root">
       <div className="ps-twinkles" aria-hidden="true">
         {TWINKLES.map((t, k) => (
@@ -762,5 +764,5 @@ export function Presages(credentials: { code?: string; token?: string } = {}) {
       )}
       {!room.online && room.snapshot && <div className="ps-offline">连接中断，正在重连…</div>}
     </div>
-  );
+  ));
 }

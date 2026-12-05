@@ -29,6 +29,7 @@ const errors: string[] = [];
 const phone = async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   ctx.setDefaultTimeout(4000);
+  ctx.setDefaultNavigationTimeout(20_000);
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && !m.text().includes("404") && errors.push(m.text()));
@@ -113,10 +114,12 @@ try {
     if (!moved) await delay(400);
   }
   if (!done) throw Error("15 分钟内没有打完");
+  await a.getByRole("button", { name: "再来一局", exact: true }).click();
+  for (const page of [a, b]) await page.getByTestId("nn-room-code").waitFor();
   const h = await (await fetch(base + "/api/health")).json();
   console.log("health nnRooms", h.nnRooms);
   if (errors.length) throw Error("页面错误：\n" + errors.join("\n"));
-  console.log(`✅ 忍者之夜 2 手机 + ${process.env.NN_BOTS ?? 4} 人机 整局打完，截图在`, out);
+  console.log(`✅ 忍者之夜 2 手机 + ${process.env.NN_BOTS ?? 4} 人机 整局打完并返回房间，截图在`, out);
 } catch (e) {
   console.error(logs.slice(-3000));
   throw e;

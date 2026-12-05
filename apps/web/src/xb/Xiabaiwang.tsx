@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useRoomDissolve } from "../RoomDissolve.tsx";
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import {
@@ -706,7 +708,10 @@ export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) 
       delete w.render_game_to_text;
     };
   }, [stage, view, snap, selected, waiting, myRole]);
+  const dissolve = useRoomDissolve(net.socket, "xb", code, "xb-token:" + code);
+  if (dissolve.closed) return <main className="xb-world"><p role="status">房间已解散</p><a href="/">返回大厅</a></main>;
   return (
+    <>{net.socket && <SeatReclaimDialog socket={net.socket} game="xb" code={code} />}
     <main
       className={`xb-world ${!active ? "xb-suspended" : ""} ${animate ? "" : "xb-power-save"} ${net.error ? "xb-rejected" : ""} ${revealed && animate && !skipped && view?.players[frame.visible - 1]?.role === "truth" ? "xb-truth-impact" : ""}`}
       data-stage={stage}
@@ -2052,6 +2057,7 @@ export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) 
                   />
                   省电模式 {reduced && <small>跟随系统减少动态</small>}
                 </label>
+                {!credentials.code && host && <><button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>{dissolve.error && <p role="alert">{dissolve.error}</p>}</>}
                 <button onClick={() => setPanel("rules")}>
                   规则与所选版本
                 </button>
@@ -2201,5 +2207,6 @@ export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) 
         </span>
       ))}
     </main>
+    </>
   );
 }

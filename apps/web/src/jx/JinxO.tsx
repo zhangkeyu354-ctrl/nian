@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
@@ -23,7 +24,7 @@ export function JinxO(credentials: { code?: string; token?: string } = {}) {
   const remember = (n: string) => { setName(n); storage.set("jx:name", n); };
 
   if (!s || s.mySeat === null) {
-    return (
+    return tokenRoomView(room, "jx", !!credentials.code, "jx-primary", (
       <main className="jx-app jx-entry">
         <a className="jx-back" href="/">‹ 大厅</a>
         <header className="jx-brand">
@@ -50,10 +51,9 @@ export function JinxO(credentials: { code?: string; token?: string } = {}) {
         </section>
         <Rules />
       </main>
-    );
+    ));
   }
-  if (!s.view) return <Lobby room={room} s={s} />;
-  return <Game room={room} s={s} v={s.view} />;
+  return tokenRoomView(room, "jx", !!credentials.code, "jx-primary", s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />, ".jx-top, .jx-brand.small");
 }
 
 function Logo({ small }: { small?: boolean }) {

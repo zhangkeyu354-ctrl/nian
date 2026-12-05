@@ -3,6 +3,7 @@ import "./flip7.css";
 import { KickButton } from "../KickButton.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
 import { useFLRoom } from "./fl-net.ts";
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { CardBack, CardFace, NUM_COLOR } from "./cards.tsx";
 import { FL_EMOTES, type FLSnapshot } from "../../../../packages/shared/src/fl-protocol.ts";
 import { ACTION_TEXT, CARD_NAME, FLIP7_BONUS, MAX_PLAYERS, MIN_PLAYERS, SEVEN, cardName, isAction, numValue, type Card, type FLView, type Status } from "../../../../packages/flip7/src/index.ts";
@@ -74,9 +75,9 @@ export function Flip7(credentials: { code?: string; token?: string } = {}) {
       </main>
     );
   }
-  if (!s.view) return <Lobby room={room} s={s} />;
-  if (s.view.phase !== "PLAY" && s.view.result) return <Result room={room} s={s} v={s.view} />;
-  return <Game room={room} s={s} v={s.view} />;
+  const content = !s.view ? <Lobby room={room} s={s} /> : s.view.phase !== "PLAY" && s.view.result
+    ? <Result room={room} s={s} v={s.view} /> : <Game room={room} s={s} v={s.view} />;
+  return tokenRoomView(room, "fl", !!credentials.code, "fl-secondary", content, ".fl-topbar, .fl-head");
 }
 
 /* ---------------- 房间 ---------------- */
@@ -548,4 +549,3 @@ function Result({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
     </main>
   );
 }
-

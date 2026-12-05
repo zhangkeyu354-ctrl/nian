@@ -5,6 +5,8 @@ export const HD_EVENTS = {
   claim: "hd:claim",
   action: "hd:action",
   update: "hd:update",
+  dissolve: "hd:dissolve",
+  dissolved: "hd:dissolved",
   emote: "hd:emote",
   emoted: "hd:emoted",
 } as const;
@@ -37,6 +39,8 @@ export interface HDSnapshot {
   nextSeq?: number;
 }
 export interface HDAck {
+  pending?: boolean;
+  replaced?: boolean;
   ok: boolean;
   error?: string;
   consumed?: boolean;

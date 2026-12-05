@@ -1,3 +1,4 @@
+import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import { ANIMALS, previewKB, valueOf, type KBEvent } from "../../../../packages/kariba/src/index.ts";
@@ -45,6 +46,7 @@ function KBRoomView({ code, token }: { code: string; token?: string }) {
   if (net.error && !snap) return <div className="kb-world kb-center">{net.error}<a href="/">回大厅</a></div>;
   if (!snap) return <div className="kb-world kb-center">正在进入房间…</div>;
   return (
+    <TokenRoomLifecycle socket={net.socket} game="kb" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="kb-btn" tokenKey={"kb-seat-" + code} actionTarget=".kb-top, .kb-lobby .kb-logo">
     <div className="kb-world" data-testid="kb-root">
       {!net.connected && <div className="kb-reconnect" role="status">重连中…</div>}
       {!snap.mySeat ? (
@@ -55,6 +57,7 @@ function KBRoomView({ code, token }: { code: string; token?: string }) {
         <Game net={net} snap={snap} />
       )}
     </div>
+    </TokenRoomLifecycle>
   );
 }
 
@@ -71,8 +74,8 @@ function Join({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
       <button className="kb-btn kb-primary" data-testid="kb-claim" onClick={async () => setMsg((await net.claim(name)) ?? "")}>
         加入房间
       </button>
-      {snap.stage === "game" && <p className="kb-note">游戏已经开始，只能旁观。</p>}
-      {msg && <p className="kb-error">{msg}</p>}
+      {snap.stage === "game" && <p className="kb-note">游戏已经开始。输入原昵称接回座位。</p>}
+      {(net.error || msg) && <p className="kb-error">{net.error || msg}</p>}
     </div>
   );
 }

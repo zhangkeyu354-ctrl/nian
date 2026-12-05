@@ -264,22 +264,19 @@
 .party-game{flex:1;min-height:0!important;height:auto;overflow:auto;-webkit-overflow-scrolling:touch;transform:translateZ(0);overscroll-behavior:contain}
 .party-manual-copy p{margin:0 0 12px;color:#c9b59c;font-size:13px;line-height:1.6}
 .party-manual-copy input{width:100%;box-sizing:border-box;height:48px;padding:0 13px;border-radius:12px;border:1px solid #e5b86f88;background:#1a1512;color:#f2c57a;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;box-shadow:inset 0 2px 4px #0008;-webkit-user-select:all;user-select:all}
-.party-sound-unlock{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));z-index:1700;transform:translateX(-50%);height:46px;padding:0 20px!important;border-radius:23px!important;background:linear-gradient(180deg,#bfe6c4,#8fcf9b 55%,#6fb57e)!important;color:#173a22!important;border:1px solid #d8f5dc!important;font-weight:800;box-shadow:0 4px 0 #3d7a4b,0 10px 22px #000a!important;animation:party-fab-in .4s cubic-bezier(.2,1.3,.35,1) both,party-unlock-pulse 1.8s ease-in-out .6s infinite}
-@keyframes party-unlock-pulse{50%{box-shadow:0 4px 0 #3d7a4b,0 0 0 8px #8fcf9b33,0 10px 22px #000a}}
 .party-short-note{display:flex;gap:8px;align-items:flex-start;margin:4px 0 12px;padding:11px 12px;border-radius:12px;background:#e5b86f14;border:1px solid #e5b86f33;color:#ecd6b4;font-size:13px;line-height:1.55}.party-short-note .party-icon{margin-top:2px;color:#f0c780}
 .party-games button.limited{filter:none}.party-games button.limited .party-cover{filter:saturate(.75)}
-.party-brief-backdrop{align-items:flex-end}
-.party-brief{padding:0 0 calc(18px + env(safe-area-inset-bottom))!important;overflow:hidden;max-height:92dvh;overflow-y:auto}
-.party-brief .party-cover{display:block;width:100%;aspect-ratio:16/8;border-radius:0!important;object-fit:cover}
 .party-brief-body{padding:14px 20px 0}.party-brief-body small{color:#c9b59c;font-size:12px}.party-brief-body h2{margin:4px 0 6px;font-size:24px;font-family:"Hall Title","PingFang SC",sans-serif;font-weight:400}
 .party-brief-body p{margin:0 0 12px;color:#efe1cc;font-size:14px;line-height:1.6}
 .party-brief-body ol{margin:0 0 16px;padding:12px 14px 12px 32px;border-radius:14px;background:#1a1512;box-shadow:inset 0 2px 5px #0008;color:#d8c4a8;font-size:13px;line-height:1.65}
-.party-brief-body .party-start-button{width:100%}
 .party-brief-body ol{list-style:decimal outside}
-.party-result{position:fixed;z-index:45;inset:auto 12px calc(12px + env(safe-area-inset-bottom));margin:auto;width:min(calc(100% - 24px),480px);max-height:65dvh;overflow:auto;animation:party-result-rise .25s ease both;box-shadow:0 0 0 100vmax #0009,0 -10px 30px #0008}
-.party-result h2{margin:0}.party-result ul{list-style:none;padding:0}.party-result li,.party-result-actions{display:flex;justify-content:space-between;gap:8px}.party-result li span{font-variant-numeric:tabular-nums;animation:party-result-rise .3s ease both}.party-result-actions{margin-top:8px}.party-result-actions button{flex:1}
-@keyframes party-result-rise{from{transform:translateY(14px);opacity:0}}
-@media(prefers-reduced-motion:reduce){.party-result,.party-result li span{animation:none}}
+.party-result{flex:none;background:#29231f;color:#f3e6d5;border-bottom:1px solid #ffffff20}
+.party-brief-bar{flex:none;display:flex;align-items:flex-start;gap:8px;padding:4px 12px;background:#29231f;color:#f3e6d5}
+.party-brief-bar details{flex:1;min-width:0}.party-brief-bar summary{cursor:pointer;padding:6px 0}
+.party-brief-bar .party-brief-body{max-height:28dvh;overflow:auto;overscroll-behavior:contain}
+.party-result summary{cursor:pointer;padding:10px 14px}.party-result summary span{color:#d8c4a8;margin-inline-start:8px;font-size:.85em}
+.party-result-content{padding:0 14px 12px;max-height:32dvh;overflow:auto;overscroll-behavior:contain}
+.party-result ul{list-style:none;padding:0}.party-result li,.party-result-actions{display:flex;justify-content:space-between;gap:8px}.party-result li span{font-variant-numeric:tabular-nums}.party-result-actions{margin-top:8px}.party-result-actions button{flex:1}
 .party-voice-details{display:block}.party-voice-details summary{cursor:pointer}.party-voice-details ul{margin:8px 0 0;padding-left:18px}.party-voice-sheet audio{display:block;max-width:100%}
 .party-brief-readers{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:12px 0;padding:0}
 .party-brief-readers li{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 6px;border-radius:15px;background:#ffffff0d;border:1px solid #ffffff14;font-size:13px;color:#d8c4a8;transition:background .25s,border-color .25s}
@@ -296,3 +293,7 @@
    外层只做固定画框（不滚动），里面的 .party-game-frame 负责滚动，底栏就始终贴在屏幕底部。 */
 .party-shell.in-game .party-game{overflow:hidden!important;display:flex;flex-direction:column}
 .party-shell.in-game .party-game>.party-game-frame{display:block!important;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.party-game-frame .kb-lobby .kb-dock,
+.party-game-frame .cn-hostbar,
+.party-game-frame .dm-polish.phase-lobby .dm-dock{position:static;transform:none;width:100%;animation:none}
+.party-game-frame .dm-polish.phase-lobby.has-dock{padding-bottom:14px}

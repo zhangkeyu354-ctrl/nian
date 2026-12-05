@@ -1,3 +1,5 @@
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
+import { useRoomDissolve } from "../RoomDissolve.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import type { CNView } from "../../../../packages/codenames/src/privacy.ts";
@@ -128,9 +130,13 @@ type Net = ReturnType<typeof useCNRoom>;
 
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useCNRoom(code, { token });
+  const dissolve = useRoomDissolve(net.socket, "cn", code, "cn-seat-" + code);
   const snap = net.snap;
+  if (dissolve.closed) return <main className="cn-home"><Masthead small /><section className="cn-panel"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
+  const approval = <SeatReclaimDialog socket={net.socket} game="cn" code={code} />;
   if (!snap)
-    return (
+    return (<>
+      {approval}
       <main className="cn-home">
         <Masthead small />
         <section className="cn-panel">
@@ -146,20 +152,26 @@ function Room({ code, token }: { code: string; token?: string }) {
           )}
         </section>
       </main>
-    );
+    </>);
   return (
     <>
+      {approval}
+      {snap.stage === "game" && !snap.mySeat && <details className="cn-panel"><summary>换设备接回原座位</summary><JoinForm claim={net.claim} reclaimError={net.error} /></details>}
       {!net.connected && <p className="cn-offline">连接中断，正在重新连接…</p>}
       {snap.stage === "game" && snap.view ? (
         <Game snap={snap} view={snap.view} net={net} />
       ) : (
         <Lobby snap={snap} net={net} />
       )}
+      {!token && snap.mySeat && snap.players.some(player => player.playerId === snap.mySeat && player.host) && <section className="cn-panel">
+        <button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>
+        {dissolve.error && <p role="alert">{dissolve.error}</p>}
+      </section>}
     </>
   );
 }
 
-function JoinForm({ claim }: { claim: Net["claim"] }) {
+function JoinForm({ claim, reclaimError }: { claim: Net["claim"]; reclaimError?: string }) {
   const [name, setName] = useState(savedName);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -175,9 +187,9 @@ function JoinForm({ claim }: { claim: Net["claim"] }) {
       }}
     >
       <h2>输入你的昵称</h2>
-      {error && (
+      {(reclaimError || error) && (
         <p className="cn-error" role="alert">
-          {error}
+          {reclaimError || error}
         </p>
       )}
       <input
@@ -253,7 +265,7 @@ function Lobby({ snap, net }: { snap: CNRoomSnapshot; net: Net }) {
       </section>
 
       {!me ? (
-        <JoinForm claim={net.claim} />
+        <JoinForm claim={net.claim} reclaimError={net.error} />
       ) : (
         <>
           <section className="cn-panel">

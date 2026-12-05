@@ -7,7 +7,7 @@ import { chromium, type Page } from "playwright";
 import { mkdirSync } from "node:fs";
 
 const BASE = process.env.BASE ?? "http://localhost:3312";
-const OUT = "docs/presages/screens";
+const OUT = process.env.OUT ?? "docs/presages/screens";
 mkdirSync(OUT, { recursive: true });
 const shots = new Set<string>();
 async function shot(p: Page, name: string) {
@@ -25,6 +25,17 @@ const b = await (await ctx()).newPage();
 const errors: string[] = [];
 for (const p of [a, b]) p.on("pageerror", (e) => errors.push(e.message));
 
+const party = process.env.PS_PARTY === "1";
+if (party) {
+  await a.goto(BASE + "/?party=new");
+  await a.locator(".party-lobby").waitFor();
+  await b.goto(a.url());
+  await b.locator(".party-lobby").waitFor();
+  await a.locator('[data-game="ps"]').click();
+  await a.getByLabel("用人机补位").check();
+  await a.getByRole("button", { name: "带大家进入游戏" }).click();
+  for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click();
+} else {
 await a.goto(BASE + "/?game=ps");
 await shot(a, "00-entry");
 await a.getByTestId("ps-name").fill("小星");
@@ -39,6 +50,7 @@ await a.waitForTimeout(300);
 await a.getByTestId("ps-add-bot").click();
 await b.getByTestId("ps-ready").click();
 await a.getByTestId("ps-ready").click();
+}
 await shot(a, "01-lobby");
 await a.getByTestId("ps-start").click();
 for (const p of [a, b]) {
@@ -73,12 +85,17 @@ async function act(p: Page) {
     await p.getByTestId("ps-pick-confirm").click();
     return true;
   }
-  await p.getByTestId("ps-confirm").waitFor();
+  try { await p.getByTestId("ps-confirm").waitFor({ timeout: 4000 }); }
+  catch (error) {
+    const current = (await snap(p))?.view;
+    await p.screenshot({ path: `${OUT}/confirm-failure.png` });
+    throw Error(`round=${v.round} turn=${v.turnNo} card=${card} task=${t.kind}; current=${current?.round}/${current?.turnNo}/${current?.task?.kind}; selected=${await p.locator('.ps-hand .sel').count()}`, { cause: error });
+  }
   if (await p.getByTestId("ps-law-low").count()) await p.getByTestId(Math.random() < 0.5 ? "ps-law-low" : "ps-law-high").click();
   if (await p.getByTestId("ps-secret-see").count()) await p.getByTestId("ps-secret-see").click();
   const targets = p.locator("[data-testid^=ps-target-]");
   if (await targets.count()) await targets.first().click();
-  const picks = p.locator("[data-testid^=ps-pick-]");
+  const picks = p.locator(".ps-sheet [data-testid^=ps-pick-]");
   if (await picks.count()) await picks.first().click();
   if ([15, 21, 23, 24, 28, 29].includes(card) || card >= 30) {
     seen.add("now-" + card);
@@ -86,6 +103,13 @@ async function act(p: Page) {
   }
   if (!shots.has("04-hand")) await shot(p, "04-hand");
   await p.getByTestId("ps-confirm").click();
+  try {
+    await p.getByTestId("ps-confirm").waitFor({ state: "hidden", timeout: 4000 });
+  } catch (error) {
+    const message = await p.locator(".ps-err").allTextContents();
+    await p.screenshot({ path: `${OUT}/play-rejected.png` });
+    throw Error(`出牌失败 card=${card} kind=${t.kind} round=${v.round} turn=${v.turnNo}: ${message.join(", ")}`, { cause: error });
+  }
   if (t.kind !== "PLAY") seen.add("task-" + t.kind);
   return true;
 }

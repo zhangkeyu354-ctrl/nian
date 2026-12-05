@@ -1,3 +1,4 @@
+import { attachedRoomReclaim } from "./reclaim.ts";
 import { createServer } from "node:http";
 import { attachParty } from "./party.ts";
 import { locateRoom } from "./room-locator.ts";
@@ -32,7 +33,7 @@ import { xiabaiwangParty } from "./party-adapters/xb.ts";
 import { dbdParty } from "./party-adapters/dbd.ts";
 import { decryptoParty } from "./party-adapters/dc.ts";
 import { witchTownParty } from "./party-adapters/wt.ts";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { extname, join, normalize, resolve } from "node:path";
@@ -243,16 +244,35 @@ const http = createServer((req, res) => {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
     const code = (url.searchParams.get("code") ?? "").trim().toUpperCase();
-    const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has?.(code);
+    const token = url.searchParams.get("token");
+    const isRoomActive = (room: unknown): boolean => {
+      if (!room || typeof room !== "object") return false;
+      const r = room as Record<string, unknown>;
+      const f = (r.file && typeof r.file === "object" ? r.file : r) as Record<string, unknown>;
+      const st = (r.state && typeof r.state === "object" ? r.state : f) as Record<string, unknown>;
+      const rawPhase = st.phase ?? r.phase ?? f.phase ?? (r.status && typeof r.status === "object" ? (r.status as Record<string, unknown>).type : r.status);
+      const phase = typeof rawPhase === "string" ? rawPhase.toUpperCase() : "";
+      if (phase === "OVER" || phase === "FINISHED" || phase === "GAME_OVER" || phase === "SETTLED" || r.finished === true || st.finished === true) return false;
+      if (token) {
+        const list = (Array.isArray(f.seats) ? f.seats : Array.isArray(f.players) ? f.players : Array.isArray(r.seats) ? r.seats : Array.isArray(r.players) ? r.players : Array.isArray(r.members) ? r.members : null) as Array<Record<string, unknown>> | null;
+        if (list && list.length === 0) return false;
+        if (list && list.some(s => s && typeof s.token === "string") && !list.some(s => s && s.token === token)) return false;
+      }
+      return true;
+    };
+    const has = (m: { get?: (k: string) => unknown; has?: (k: string) => boolean } | null | undefined) => {
+      if (!m) return false;
+      if (typeof m.get === "function") return isRoomActive(m.get(code));
+      return !!m.has?.(code);
+    };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
       ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["md",mdStore],["ww",wwStore],["kb",kbStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
-      ["tp", () => (dpStore.rooms as Map<string, {file?: {mode?: string}}>).get(code)?.file?.mode === "tp"],
-      ["fa", () => (dpStore.rooms as Map<string, {file?: {mode?: string}}>).get(code)?.file?.mode === "fa"],
+      ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
+      ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
       ["ba", () => has(baStore.rooms)],
     ];
-    const token = url.searchParams.get("token");
     const found = locateRoom(code, { party: c => { if (!partyStore.rooms.get(c)?.members.length) return false; if (!token) return true; try { partyStore.auth(c, token); return true; } catch { return false; } }, games });
     if (!found.matches.length) { res.statusCode = 404; res.end(JSON.stringify({ error: "没找到这个房间，可能已经结束了", code: found.code, matches: [] })); }
     else res.end(JSON.stringify(found));
@@ -575,6 +595,12 @@ const nnStore = attachNightNinja(
   resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.NN_ALLOW_FIXED_SEED === "1" },
 );
+const belongsToParty = (game: string, code: string) => [...partyStore.rooms.values()].some(
+  room => room.status.type === "IN_GAME" && room.status.game === game && room.status.code === code,
+);
+const isPartySeat = (game: string, code: string, playerId: string, token: string) => [...partyStore.rooms.values()].some(
+  room => room.members.some(({ activeSeat }) => activeSeat?.game === game && activeSeat.code === code && activeSeat.playerId === playerId && activeSeat.token === token),
+);
 const flStore = attachFlip7(
   io,
   resolve(process.env.FL_DATA_DIR ?? join(DATA, "../fl-rooms")),
@@ -583,7 +609,11 @@ const flStore = attachFlip7(
 const hdStore = attachCriminalDance(
   io,
   resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms")),
-  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HD_ALLOW_FIXED_SEED === "1" },
+  {
+    maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HD_ALLOW_FIXED_SEED === "1",
+    belongsToParty: code => belongsToParty("hd", code),
+    isPartySeat: (code, id, token) => isPartySeat("hd", code, id, token),
+  },
 );
 const maStore = attachMagicalAthlete(
   io,
@@ -591,6 +621,8 @@ const maStore = attachMagicalAthlete(
   {
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
+    belongsToParty: code => belongsToParty("ma", code),
+    isPartySeat: (code, id, token) => isPartySeat("ma", code, id, token),
   },
 );
 
@@ -601,6 +633,8 @@ const cnStore = attachCodenames(
   {
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
+    belongsToParty: code => belongsToParty("cn", code),
+    isPartySeat: (code, id, token) => isPartySeat("cn", code, id, token),
   },
 );
 
@@ -671,7 +705,19 @@ function scheduleDbdBot(room: Room) {
   dbdBotTimers.set(room.code, timer);
 }
 
+const dbdReclaims = attachedRoomReclaim<Room>(io, "dbd", code => code, room => store.save(room), {
+  host: room => room.file.hostId,
+  find: code => store.rooms.get(code),
+  isPartySeat: (code, id, token) => isPartySeat("dbd", code, id, token),
+  roomKey: "room",
+  seatKey: "seatId",
+  mirrorToken: (room, id, previous, token) => {
+    const seat = room.file.seats.find(item => item.seatId === id && item.token === previous);
+    if (seat) seat.token = token;
+  },
+});
 function broadcast(room: Room) {
+  dbdReclaims.refresh(room);
   for (const s of io.sockets.adapter.rooms.get(room.code) ?? []) {
     const sock = io.sockets.sockets.get(s);
     if (sock) sock.emit(EVENTS.update, room.snapshot(sock.data.seatId ?? null));
@@ -710,9 +756,10 @@ io.on("connection", (socket) => {
     }
   };
   const attach = (room: Room, seatId: string | null) => {
-    if (socket.data.room && socket.data.room !== room) {
+    if (socket.data.room && (socket.data.room !== room || socket.data.seatId !== seatId)) {
       leaveSeat();
       socket.leave(socket.data.room.code);
+      socket.data.seatId = null;
     }
     if (seatId && socket.data.seatId !== seatId)
       room.connections.set(seatId, (room.connections.get(seatId) ?? 0) + 1);
@@ -742,13 +789,13 @@ io.on("connection", (socket) => {
     EVENTS.join,
     (
       req: { code: string; token?: string },
-      ack: (a: Ack<{ snapshot: RoomSnapshot }>) => void,
+      ack: (a: Ack<{ snapshot: RoomSnapshot; replaced?: boolean }>) => void,
     ) => {
       const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
       if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
       const me = room.idByToken(req.token);
       attach(room, me);
-      ack({ ok: true, snapshot: room.snapshot(me) });
+      ack({ ok: true, snapshot: room.snapshot(me), replaced: !!req.token && !me });
       broadcast(room);
     },
   );
@@ -757,12 +804,20 @@ io.on("connection", (socket) => {
     EVENTS.claim,
     (
       req: { code: string; seatId?: string; name: string },
-      ack: (a: Ack<{ token: string }>) => void,
+      ack: (a: Ack<{ token?: string; pending?: boolean }>) => void,
     ) => {
       const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
       if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
       try {
-        const token = room.claim(req.seatId, String(req.name ?? ""));
+        const name = String(req.name ?? "").trim().slice(0, 16);
+        if (room.file.mode !== "preset") {
+          try {
+            if (dbdReclaims.forRoom(room).request(name, socket)) return ack({ ok: true, pending: true });
+          } catch (error) {
+            return ack({ ok: false, error: error instanceof Error ? error.message : "不能认领座位" });
+          }
+        }
+        const token = room.claim(req.seatId, name);
         store.save(room);
         attach(room, room.idByToken(token));
         ack({ ok: true, token });
@@ -772,6 +827,29 @@ io.on("connection", (socket) => {
       }
     },
   );
+
+  socket.on("seat:reclaim-decide:dbd", (req: { code?: string; id?: string; allow?: boolean }, ack?: (a: { ok: boolean }) => void) => {
+    const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
+    const ok = !!room && typeof req.id === "string" && typeof req.allow === "boolean" && dbdReclaims.decide(room, req.id, socket, req.allow);
+    if (ok && room) broadcast(room);
+    ack?.({ ok });
+  });
+  socket.on("room:dissolve:dbd", (req: { code?: string }, ack?: (a: Ack) => void) => {
+    if (typeof ack !== "function") return;
+    const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
+    if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
+    if (socket.data.room !== room || !room.file.hostId || socket.data.seatId !== room.file.hostId) return ack({ ok: false, error: "只有房主可以解散房间" });
+    if (belongsToParty("dbd", room.code)) return ack({ ok: false, error: "请先回到派对房" });
+    try {
+      rmSync(join(DATA, room.code + ".json"), { force: true });
+      store.rooms.delete(room.code);
+      store.touched.delete(room.code);
+      clearTimeout(dbdBotTimers.get(room.code));
+      dbdBotTimers.delete(room.code);
+      dbdReclaims.detachDissolvedRoom(room, "room:dissolved:dbd");
+      ack({ ok: true });
+    } catch (error) { ack({ ok: false, ...errorText(error) }); }
+  });
 
   // 房间内（对局开始前）的操作：选阵营、报名控两名、改人数、开始、选角色
   socket.on(EVENTS.lobby, (req: LobbyRequest, ack: (a: Ack) => void) => {

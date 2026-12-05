@@ -1080,6 +1080,7 @@
   background: #0a0b16cc;
   z-index: 20;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 16px;
 }
@@ -1614,7 +1615,7 @@
   font-size: var(--xb-text-lg);
   font-weight: 900;
   pointer-events: none;
-  animation: xb-sweep 400ms ease-out both;
+  animation: xb-channel-in 400ms ease-out both;
 }
 .xb-channel-banner svg {
   width: 54px;
@@ -1888,15 +1889,9 @@
     opacity: 1;
   }
 }
-@keyframes xb-sweep {
-  from {
-    opacity: 0;
-    transform: translateX(-110%);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+@keyframes xb-channel-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes xb-burst {
   from {

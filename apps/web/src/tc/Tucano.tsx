@@ -1,3 +1,4 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { playCue, playFxSound } from "../game-sound.ts";
@@ -1004,5 +1005,5 @@ function JokerPick({ v, names, room }: { v: TCView; names: string[]; room: Retur
 export function Tucano(credentials: { code?: string; token?: string } = {}) {
   const room = useTCRoom(credentials);
   const v = room.snapshot?.view;
-  return <div className="tc-root">{v ? <Table room={room} v={v} /> : <Lobby room={room} />}</div>;
+  return tokenRoomView(room, "tc", !!credentials.code, "tc-btn", <div className="tc-root">{v ? <Table room={room} v={v} /> : <Lobby room={room} />}</div>);
 }

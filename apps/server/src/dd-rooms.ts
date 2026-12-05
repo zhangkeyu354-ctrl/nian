@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -43,6 +44,7 @@ const KEY_TO_CARD = new Map(CARDS.map((c) => [cardKey(c.id), c.id]));
 const seenCards = (keys: string[]) => keys.flatMap((k) => (KEY_TO_CARD.has(k) ? [KEY_TO_CARD.get(k)!] : []));
 
 export class DDRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(public file: DDFile, public directory: string, public options: Options = {}) {}
   static create(code: string, directory: string, options: Options = {}) {
@@ -259,7 +261,9 @@ export function attachDoodleDash(io: Server, directory: string, opts: { maxRooms
     }
   }
   const channel = (code: string) => "dd:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "dd", rooms, directory, channel);
   const broadcast = (r: DDRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const s = io.sockets.sockets.get(id);
       if (s) s.emit(E.update, r.snapshot(s.data.ddToken));
@@ -328,7 +332,10 @@ export function attachDoodleDash(io: Server, directory: string, opts: { maxRooms
     });
     handle(E.join, (req) => {
       const r = find(req.code);
-      if (req.token !== undefined) ensure(r.me(req.token), "入座凭证无效");
+      if (req.token !== undefined && !r.me(req.token)) {
+        attach(r);
+        return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot() };
+      }
       attach(r, req.token);
       broadcast(r);
       return { snapshot: r.snapshot(req.token) };
@@ -336,11 +343,14 @@ export function attachDoodleDash(io: Server, directory: string, opts: { maxRooms
     handle(E.claim, (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.ddToken), "已经入座");
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);
       broadcast(r);
       return { ...claim, snapshot: r.snapshot(claim.token) };
     });
+    lifecycle.attach(socket, broadcast);
     handle(E.action, (req) => {
       const r = find(req.code);
       ensure(socket.data.ddRoom === r && socket.data.ddToken === req.token && r.me(req.token), "请重新连接房间");

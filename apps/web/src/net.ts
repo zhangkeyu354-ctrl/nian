@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { clearRoomCredential } from "./RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
 import type { Command, GameState } from "../../../packages/shared/src/types.ts";
 import {
@@ -20,6 +21,7 @@ export interface NetBinding {
   /** 提交命令；成功返回 null，失败返回中文原因 */
   send: (c: Command) => Promise<string | null>;
   leave: () => void;
+  roomAction?: ReactNode;
 }
 
 const tokenKey = (code: string) => "dbd-seat-" + code;
@@ -62,19 +64,24 @@ export function useRoom(code: string | null, partyToken?: string) {
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
   const latest = useRef<RoomSnapshot | null>(null);
+  const pendingClaim = useRef(false);
   useEffect(() => {
     if (!code) return;
     const s = socket();
     const join = async () => {
-      const res = await call<{ snapshot: RoomSnapshot }>(EVENTS.join, {
+      const res = await call<{ snapshot: RoomSnapshot; replaced?: boolean }>(EVENTS.join, {
         code,
         token: partyToken ?? loadToken(code),
       });
       if (res.ok) {
         latest.current = res.snapshot;
         setSnap(res.snapshot);
-        setError("");
-      } else setError(res.error);
+        if (res.replaced) clearRoomCredential("dbd", code, tokenKey(code));
+        setError(res.replaced ? "座位已在其他设备登录" : "");
+      } else {
+        if (res.code === "NO_ROOM") clearRoomCredential("dbd", code, tokenKey(code));
+        setError(res.error);
+      }
     };
     const onUpdate = (v: RoomSnapshot) => {
       if (v.code !== code) return;
@@ -87,12 +94,27 @@ export function useRoom(code: string | null, partyToken?: string) {
       setConnected(true);
       void join();
     };
-    const onDisconnect = () => setConnected(false);
+    const onDisconnect = () => { setConnected(false); pendingClaim.current = false; };
+    const onReclaim = (item: { game: string; code: string; token?: string; error?: string }) => {
+      if (item.game !== "dbd" || item.code !== code || !pendingClaim.current) return;
+      pendingClaim.current = false;
+      if (item.token) { saveToken(code, item.token); void join(); }
+      else setError(item.error ?? "房主未同意");
+    };
+    const onReplaced = (item: { game: string; code: string }) => {
+      if (item.game !== "dbd" || item.code !== code) return;
+      clearRoomCredential("dbd", code, tokenKey(code));
+      void join().then(() => setError("座位已在其他设备登录"));
+    };
+    s.on("seat:reclaim-result", onReclaim);
+    s.on("seat:reclaim-replaced", onReplaced);
     s.on(EVENTS.update, onUpdate);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      s.off("seat:reclaim-result", onReclaim);
+      s.off("seat:reclaim-replaced", onReplaced);
       s.off(EVENTS.update, onUpdate);
       s.off("connect", onConnect);
       s.off("disconnect", onDisconnect);
@@ -102,12 +124,18 @@ export function useRoom(code: string | null, partyToken?: string) {
   /** preset 房间：认领座位；lobby 房间：不带 seatId，以昵称加入 */
   async function claim(seatId: string | undefined, name: string) {
     if (!code) return "缺少房间号";
-    const res = await call<{ token: string }>(EVENTS.claim, {
+    if (pendingClaim.current) return "已有认领请求，正在等待确认";
+    pendingClaim.current = true;
+    setError("");
+    const res = await call<{ token?: string; pending?: boolean }>(EVENTS.claim, {
       code,
       seatId,
       name,
     });
+    if (res.ok && res.pending) return "等待房主或其他玩家上线确认";
+    pendingClaim.current = false;
     if (!res.ok) return res.error;
+    if (!res.token) return "没有收到入座凭证";
     saveToken(code, res.token);
     const again = await call<{ snapshot: RoomSnapshot }>(EVENTS.join, {
       code,
@@ -141,5 +169,5 @@ export function useRoom(code: string | null, partyToken?: string) {
     });
     return res.ok ? null : res.error;
   }
-  return { snap, error, connected, claim, lobby, send };
+  return { snap, error, connected, claim, lobby, send, socket: socket() };
 }

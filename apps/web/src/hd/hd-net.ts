@@ -39,6 +39,13 @@ export function useHDRoom(credentials?: { code?: string; token?: string }) {
     offset.current = s.serverNow - Date.now();
     setSnapshot(s);
   };
+  const clearSeat = (roomCode: string) => {
+    token.current = "";
+    try {
+      localStorage.removeItem("hd:" + roomCode);
+      localStorage.removeItem("hall:hide-resume:hd:" + roomCode);
+    } catch { /* browser may block storage */ }
+  };
   const request = (event: string, data: unknown): Promise<HDAck> =>
     new Promise((resolve) => {
       if (!socket.current?.connected)
@@ -56,7 +63,8 @@ export function useHDRoom(credentials?: { code?: string; token?: string }) {
       code: code.current,
       ...(token.current ? { token: token.current } : {}),
     });
-    if (!a.ok) setError(a.error ?? "无法加入房间");
+    if (a.replaced) { clearSeat(code.current); setError("座位已在其他设备登录"); }
+    else if (!a.ok) setError(a.error ?? "无法加入房间");
   };
   useEffect(() => {
     const s = io({ transports: ["websocket", "polling"] });
@@ -68,6 +76,24 @@ export function useHDRoom(credentials?: { code?: string; token?: string }) {
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
+    s.on(E.dissolved, ({ code: closed }: { code: string }) => {
+      if (closed !== code.current) return;
+      clearSeat(closed);
+      location.assign("/");
+    });
+    s.on("seat:reclaim-result", (result: { game: string; code: string; token?: string; error?: string }) => {
+      if (result.game !== "hd" || result.code !== code.current) return;
+      if (!result.token) { setError(result.error ?? "房主未同意"); return; }
+      token.current = result.token;
+      storage.set("hd:" + code.current, result.token);
+      setError("");
+      void sync();
+    });
+    s.on("seat:reclaim-replaced", (result: { game: string; code: string }) => {
+      if (result.game !== "hd" || result.code !== code.current) return;
+      token.current = "";
+      setError("座位已在其他设备登录");
+    });
     s.on(E.emoted, (m: { seat: number; emoji: string; at: number }) => {
       setEmotes((list) => [...list.filter((x) => Date.now() - x.at < 3000), { ...m, at: Date.now() }]);
       setTimeout(() => setEmotes((list) => list.filter((x) => Date.now() - x.at < 2900)), 3000);
@@ -97,11 +123,19 @@ export function useHDRoom(credentials?: { code?: string; token?: string }) {
       storage.set("hd:" + code.current, a.token);
       return true;
     }
-    setError(a.error ?? "无法入座");
+    setError(a.pending ? "等待房主或其他玩家上线确认" : a.error ?? "无法入座");
     return false;
   };
   return {
     snapshot,
+    socket: socket.current,
+    managedByParty: !!credentials?.code,
+    dissolve: () => lock(async () => {
+      if (!code.current || !token.current) return false;
+      const result = await request(E.dissolve, { code: code.current, token: token.current });
+      if (!result.ok) setError(result.error ?? "解散失败");
+      return result.ok;
+    }),
     online,
     pending,
     error,
@@ -157,7 +191,7 @@ export function useHDRoom(credentials?: { code?: string; token?: string }) {
         if (!a.ok) {
           setError(a.error ?? "操作失败");
           if (!a.snapshot) await sync();
-        }
+        } else if (action.type === "LEAVE") clearSeat(s.code);
         return a.ok;
       }),
   };
