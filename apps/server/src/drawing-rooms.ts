@@ -14,6 +14,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
+export const DRAWING_MAX_ROOMS = 60;
+export const DRAWING_IDLE_MS = 15 * 60_000;
 import {
   act,
   tick,
@@ -329,6 +331,17 @@ export function attachDrawingParty(io: Server, directory: string) {
       if (s) s.emit("dp:update", r.snapshot(s.data.dpToken));
     }
   };
+  // When the list is full, drop rooms nobody is connected to that have been
+  // idle for a while, oldest first (they used to block new rooms for 24 h).
+  const pruneDrawingRooms = (now = Date.now()) => {
+    const idle = [...rooms].filter(([, r]) => now - r.file.updated > DRAWING_IDLE_MS && !io.sockets.adapter.rooms.get(channel(r))?.size)
+      .sort((a, b) => a[1].file.updated - b[1].file.updated);
+    for (const [code] of idle) {
+      if (rooms.size < DRAWING_MAX_ROOMS) break;
+      rooms.delete(code);
+      for (const suffix of [".json", ".json.ink"]) try { rmSync(join(directory, code + suffix)); } catch {}
+    }
+  };
   const timer = setInterval(() => {
     for (const [code, r] of rooms) {
       if (r.expire()) broadcast(r);
@@ -420,7 +433,8 @@ export function attachDrawingParty(io: Server, directory: string) {
         req.count > 10
       )
         throw Error("无效游戏或人数");
-      if (rooms.size >= 20) throw Error("绘画房间已满");
+      if (rooms.size >= DRAWING_MAX_ROOMS) pruneDrawingRooms();
+      if (rooms.size >= DRAWING_MAX_ROOMS) throw Error("绘画房间已满");
       const code = randomBytes(4)
         .toString("hex")
         .slice(0, 6)
