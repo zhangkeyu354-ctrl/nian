@@ -84,6 +84,24 @@ function PartyGame({ partyCode, entry, children }: { partyCode: string; entry: E
     mo.observe(root, { childList: true, subtree: true });
     return () => mo.disconnect();
   }, [ready]);
+  // 游戏里的「一整屏高」（100dvh 等）统一改成读 --app-h / --app-vh：
+  // 在派对里它们等于派对栏下面那块游戏区的高度，游戏就不会比自己的地方高出一截、把自己的顶栏推到派对栏底下。
+  useLayoutEffect(() => {
+    const root = frame.current;
+    if (!root) return;
+    const box = root.parentElement ?? root;
+    const set = () => {
+      const h = box.clientHeight;
+      if (h <= 0) return;
+      root.style.setProperty("--app-h", h + "px");
+      root.style.setProperty("--app-vh", h / 100 + "px");
+    };
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(box);
+    addEventListener("resize", set);
+    return () => { ro.disconnect(); removeEventListener("resize", set); };
+  }, [ready]);
   return ready ? <div ref={frame} className="party-game-frame">{children}</div> : <p>正在进入游戏…</p>;
 }
 
@@ -285,15 +303,17 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     {voiceOpen && <div className={`party-voice-backdrop${voiceClosing ? " closing" : ""}`} onClick={closeVoice}><section className="party-voice-sheet" role="dialog" aria-label="语音控制" onClick={e => e.stopPropagation()} {...sheetDrag(closeVoice)}><span className="party-grab"/><div className="party-voice-head"><div><strong>派对语音</strong><small>{voice.status === "connected" ? "已连接" : voice.status === "connecting" ? "连接中" : voice.status === "failed" ? "网络不通" : "已挂断"}</small></div><button className="party-hangup" onClick={() => voice.leave()}><Icon name="phone" size={16} />挂断</button></div>{voice.unsupported && <p className="party-mic-help">{voice.inWeChat ? "这个微信版本还不支持网页语音。可以先更新微信；或点右上角 ··· 选「在浏览器打开」。" : "这个浏览器不支持网页语音，换 Safari 或 Chrome 打开就能连上。"}</p>}{voice.listenOnly && <p className="party-mic-help">{voice.inWeChat && voice.isIOS ? "没拿到麦克风，现在只能听。去 iPhone「设置 → 微信 → 麦克风」打开，回来点「重新授权」。" : voice.inWeChat ? "没拿到麦克风，现在只能听。请在弹窗里允许微信使用麦克风，或到手机设置里给微信打开麦克风权限。" : "未取得麦克风权限，当前只能听。请在浏览器里允许麦克风后重试。"}<button onClick={() => { voice.leave(); void voice.join(memberId); }}>重新授权</button></p>}<div className="party-mic-level"><Icon name={voice.muted ? "micOff" : "mic"} size={17} /><span className="party-level-track"><i style={{ transform: `scaleX(${Math.max(.02, voice.localLevel)})` }} /></span><small>{voice.muted ? "麦克风已关闭" : voice.listenOnly ? "只听模式" : "我的声音"}</small></div><button className={`party-mute-main${voice.muted ? " muted" : ""}`} onClick={() => voice.status === "failed" ? voice.retry() : voice.status === "off" ? void voice.join(memberId) : voice.setMute(!voice.muted)}>{voice.status === "off" || voice.status === "failed" ? "加入语音" : voice.muted ? <><Icon name="micOff" size={20} />已闭麦 · 点击开麦</> : <><Icon name="mic" size={20} />闭麦</>}</button><div className="party-ptt-switch" role="group" aria-label="说话方式"><button className={!voice.pushToTalk ? "active" : ""} onClick={() => voice.setPtt(false)}>自由麦</button><button className={voice.pushToTalk ? "active" : ""} onClick={() => voice.setPtt(true)}>按住说话</button></div>{voice.pushToTalk && <button className="party-hold-talk" onPointerDown={() => voice.hold(true)} onPointerUp={() => voice.hold(false)} onPointerCancel={() => voice.hold(false)}>按住说话</button>}{voice.inWeChat && <p className="party-mic-help">声音太小或从听筒出来时，先调高通话音量，或接耳机。微信网页无法直接切换外放。</p>}<MicTest live={voice.getStream} /><details className="party-mic-help party-voice-details"><summary>连接情况</summary><ul>{snapshot?.members.filter(m => m.id !== memberId && m.online).map(m => <li key={m.id}>{m.name} · {voice.routes[m.id] ?? "路径待确认"} · {({ connected: "已连接", connecting: "连接中", disconnected: "已断开", failed: "连接失败" } as Record<string, string>)[voice.connectionFor(m.id) ?? ""] ?? "未连接"}</li>)}</ul></details><div className="party-voice-members">{snapshot?.members.filter(m => m.id !== memberId).map(m => <div className="party-voice-member" key={m.id}><PartyAvatar member={m} index={snapshot.members.indexOf(m)} host={m.id === snapshot.hostId} me={false} level={voice.levels[m.id]} small /><span className="party-voice-member-name">{m.name}</span><input aria-label={`${m.name} 音量`} type="range" min="0" max="150" value={volumes[m.id] ?? 100} onChange={e => { const value = Number(e.target.value); setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value / 100); }} /><span className="party-volume-pct">{volumes[m.id] ?? 100}%</span><button onClick={() => { const next = (volumes[m.id] ?? 100) === 0 ? 100 : 0; setVolumes(v => ({ ...v, [m.id]: next })); voice.volume(m.id, next / 100); }}>{(volumes[m.id] ?? 100) === 0 ? <><Icon name="volume" size={14} />解除</> : <><Icon name="mute" size={14} />屏蔽</>}</button></div>)}</div></section></div>}
     {snapshot?.status.type === "IN_GAME" && snapshot.status.awards && !launch && (() => {
       const awards = snapshot.status.awards;
-      return <aside className="party-member-card party-result" aria-label="派对结算">
-        <h2>这局结束了</h2>
+      return <details key={snapshot.status.code} className="party-result" aria-label="派对结算">
+        <summary>这局结束了 <span>查看派对积分</span></summary>
+        <div className="party-result-content">
         <ul>{snapshot.members.map(member => <li key={member.id}>{member.name}<span key={member.points}>+{awards[member.id] ?? 0} · 今晚 {member.points} 分</span></li>)}</ul>
         <button className="party-start-button" disabled={!host || !partyConnected} onClick={async () => {
           const result = await request("party:again", { code, token });
           if (!result.ok) setError(result.error ?? "开局失败");
         }}>{host ? "同一批人再来" : "等房主再开一局"}</button>
         <div className="party-result-actions"><button className="party-ghost" onClick={back}>换一款</button><button className="party-ghost" onClick={leave}>今晚就到这</button></div>
-      </aside>;
+        </div>
+      </details>;
     })()}
     {error && <p role="alert" className="party-error">{error}</p>}
     {!partyConnected && snapshot && <p className="party-reconnecting" role="status">派对连接中断，正在重连…</p>}

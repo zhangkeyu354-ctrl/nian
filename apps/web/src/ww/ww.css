@@ -14,7 +14,7 @@
   --ww-blue: #3263c4;
   --ww-green: #2e9a5a;
   position: relative;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   max-width: 560px;
   margin: 0 auto;
   padding: 12px 16px calc(28px + env(safe-area-inset-bottom));

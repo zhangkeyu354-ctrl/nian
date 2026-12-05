@@ -9,7 +9,7 @@
   --tc-orange: #f2783a;
   --tc-yellow: #ffd24a;
   --tc-red: #e2463f;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   color: var(--tc-ink);
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' viewBox='0 0 420 420'%3E%3Cg fill='%2357b59c' opacity='.75'%3E%3Cpath d='M-20 120c60-70 150-60 190 10-70 40-150 50-190-10z'/%3E%3Cpath d='M300 -10c30 70 10 140-50 170-30-60-20-130 50-170z'/%3E%3Cpath d='M330 300c70-30 120 10 120 70-60 20-110 0-120-70z'/%3E%3Cpath d='M60 330c20-50 80-70 120-40-20 50-80 70-120 40z'/%3E%3C/g%3E%3Cg fill='none' stroke='%2350ad94' stroke-width='3' opacity='.6'%3E%3Cpath d='M-20 120c70 0 130 5 190 10'/%3E%3Cpath d='M300 -10c-15 60-30 110-50 170'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 420px 420px,
@@ -81,7 +81,7 @@
 .tc-chip:disabled { opacity: 0.4; }
 
 /* ---------- 牌桌 ---------- */
-.tc-table { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "top" "opps" "board" "mine" "dock"; max-width: 620px; margin: 0 auto; position: relative; overflow: hidden; }
+.tc-table { height: var(--app-h, 100dvh); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "top" "opps" "board" "mine" "dock"; max-width: 620px; margin: 0 auto; position: relative; overflow: hidden; }
 .tc-top { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
 .tc-top .tc-logo { flex: none; }
 .tc-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: rgba(255, 253, 246, 0.85); border: 0; font-weight: 900; font-size: 18px; text-decoration: none; cursor: pointer; flex: none; }
@@ -149,7 +149,7 @@
 .tc-pend.sel .tc-card { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--tc-orange); }
 
 /* 我的区域 */
-.tc-mine { margin: 0 8px; background: rgba(255, 253, 246, 0.92); border-radius: 18px 18px 0 0; padding: 7px 10px 8px; border: 2px solid transparent; border-bottom: 0; max-height: 30dvh; overflow-y: auto; transition: border-color 0.2s, box-shadow 0.2s; }
+.tc-mine { margin: 0 8px; background: rgba(255, 253, 246, 0.92); border-radius: 18px 18px 0 0; padding: 7px 10px 8px; border: 2px solid transparent; border-bottom: 0; max-height: calc(30 * var(--app-vh, 1dvh)); overflow-y: auto; transition: border-color 0.2s, box-shadow 0.2s; }
 .tc-mine.turn { border-color: var(--seat); box-shadow: 0 -4px 20px color-mix(in srgb, var(--seat) 40%, transparent); }
 .tc-mine-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 14px; }
 .tc-mine-head small { color: var(--tc-mute); }
@@ -175,7 +175,7 @@
 /* 遮罩与弹窗 */
 .tc-over { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(18, 57, 47, 0.55); padding: 16px; animation: tc-fade 0.25s; }
 @keyframes tc-fade { from { opacity: 0; } }
-.tc-over-card { background: var(--tc-paper); border-radius: 22px; padding: 18px 18px 14px; width: min(420px, 100%); max-height: 92dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; align-items: stretch; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3); text-align: center; }
+.tc-over-card { background: var(--tc-paper); border-radius: 22px; padding: 18px 18px 14px; width: min(420px, 100%); max-height: calc(92 * var(--app-vh, 1dvh)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; align-items: stretch; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3); text-align: center; }
 .tc-over-card h2 { margin: 0; font-size: 20px; }
 .tc-over-card p { margin: 0; line-height: 1.6; }
 .tc-tut-step { display: flex; justify-content: center; gap: 6px; }
@@ -184,7 +184,7 @@
 .tc-tut-cards { display: flex; justify-content: center; gap: 10px; min-height: 150px; align-items: center; }
 .tc-tut-nav { display: flex; gap: 8px; }
 .tc-sheet-bg { position: fixed; inset: 0; z-index: 75; background: rgba(18, 57, 47, 0.5); display: flex; align-items: flex-end; justify-content: center; animation: tc-fade 0.2s; }
-.tc-sheet { background: var(--tc-paper); width: min(560px, 100%); max-height: 86dvh; border-radius: 22px 22px 0 0; display: flex; flex-direction: column; animation: tc-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.tc-sheet { background: var(--tc-paper); width: min(560px, 100%); max-height: calc(86 * var(--app-vh, 1dvh)); border-radius: 22px 22px 0 0; display: flex; flex-direction: column; animation: tc-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes tc-up { from { transform: translateY(40%); } }
 .tc-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; font-size: 17px; }
 .tc-sheet-body { overflow-y: auto; padding: 0 16px calc(18px + env(safe-area-inset-bottom)); }

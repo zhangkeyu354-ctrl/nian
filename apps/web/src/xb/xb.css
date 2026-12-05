@@ -165,7 +165,7 @@
   --xb-muted: #c1bed1;
   --xb-line: #ffffff25;
   box-sizing: border-box;
-  height: 100dvh;
+  height: var(--app-h, 100dvh);
   min-height: 0;
   max-width: 1200px;
   margin: auto;
@@ -1085,7 +1085,7 @@
 }
 .xb-panel {
   width: min(100%, 520px);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(var(--app-h, 100dvh) - 32px);
   overflow: auto;
   border-radius: var(--xb-radius-control);
   background: #242638;

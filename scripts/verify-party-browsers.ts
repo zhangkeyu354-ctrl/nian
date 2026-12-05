@@ -63,9 +63,18 @@ try {
     return gameCode;
   };
   const firstGame = await playReflexRace();
+  const result = a.locator(".party-result");
+  await result.locator("summary").waitFor();
+  assert.equal(await result.getAttribute("open"), null);
+  assert(await result.evaluate(node => {
+    const game = document.querySelector(".party-game");
+    return !!game && node.getBoundingClientRect().bottom <= game.getBoundingClientRect().top + 1;
+  }), "collapsed party results must not overlap the game");
+  await result.locator("summary").click();
   await a.getByRole("button", { name: "同一批人再来" }).click();
   const replay = await playReflexRace();
   assert.notEqual(replay, firstGame);
+  await result.locator("summary").click();
   await a.getByRole("button", { name: "换一款" }).click();
   for (const page of [a, b]) await page.locator(".party-lobby").waitFor({ timeout: 15_000 });
   await a.locator(".party-games button").filter({ hasText: "双胞胎" }).click();

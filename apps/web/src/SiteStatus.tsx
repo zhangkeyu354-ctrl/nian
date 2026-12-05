@@ -27,8 +27,11 @@ export function SiteStatus() {
   const [h, setH] = useState<any>(null);
   const [err, setErr] = useState("");
   const [at, setAt] = useState("");
+  // 2026-12-05：详细状态需要管理密钥（和看反馈用的同一个），记在本机，只问一次
+  const [key, setKey] = useState(() => { try { return localStorage.getItem("site-admin-key") ?? ""; } catch { return ""; } });
+  const [input, setInput] = useState("");
   const load = () =>
-    fetch("/api/health", { cache: "no-store" })
+    fetch("/api/health?key=" + encodeURIComponent(key), { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         setH(d);
@@ -41,7 +44,7 @@ export function SiteStatus() {
     load();
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
-  }, []);
+  }, [key]);
   const rooms = h
     ? Object.entries(NAMES)
         .map(([k, n]) => [n, Number(h[k] ?? 0)] as const)
@@ -58,7 +61,15 @@ export function SiteStatus() {
     <main className="hall2 status-page">
       <h1>网站状态</h1>
       {err && <p className="fb-err">{err}</p>}
-      {h && (
+      {h?.locked && (
+        <form className="status-card" onSubmit={(e) => { e.preventDefault(); const k = input.trim(); try { localStorage.setItem("site-admin-key", k); } catch {} setKey(k); }}>
+          <h2>开发者专用</h2>
+          <p>{key ? "密钥不对，请重新输入。" : "请输入管理密钥（和查看反馈用的是同一个）。"}</p>
+          <input type="password" value={input} onChange={(e) => setInput(e.target.value)} placeholder="管理密钥" autoComplete="current-password" style={{ width: "100%", padding: 10, fontSize: 16, borderRadius: 10, boxSizing: "border-box" }} />
+          <button type="submit" style={{ marginTop: 10, width: "100%", padding: 12, fontSize: 16, borderRadius: 10 }}>进入</button>
+        </form>
+      )}
+      {h && !h.locked && (
         <>
           <section className={`status-big ${active ? "busy" : "idle"}`}>
             <b>{active}</b>

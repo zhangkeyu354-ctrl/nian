@@ -1025,7 +1025,7 @@
     opacity: 1;
   }
   100% {
-    transform: translateY(110vh) rotate(720deg);
+    transform: translateY(calc(110 * var(--app-vh, 1vh))) rotate(720deg);
     opacity: 0;
   }
 }

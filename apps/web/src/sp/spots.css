@@ -16,7 +16,7 @@
   --c-yellow: #e8ad1c;
   --c-purple: #8a5cc4;
   --scored: #3d6fd0;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   background:
     radial-gradient(circle at 12% 8%, rgba(111, 174, 67, 0.1) 0 18%, transparent 19%),
     radial-gradient(circle at 88% 30%, rgba(138, 90, 55, 0.06) 0 12%, transparent 13%),
@@ -946,7 +946,7 @@
 .sp-sheet {
   width: 100%;
   max-width: 620px;
-  max-height: 88dvh;
+  max-height: calc(88 * var(--app-vh, 1dvh));
   background: var(--cream);
   border-radius: 22px 22px 0 0;
   display: flex;
@@ -983,7 +983,7 @@
   padding: 20px 18px 14px;
   width: 100%;
   max-width: 420px;
-  max-height: 92dvh;
+  max-height: calc(92 * var(--app-vh, 1dvh));
   overflow-y: auto;
   text-align: center;
   display: flex;
@@ -1556,7 +1556,7 @@
   font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
 }
 .sp-app.game {
-  height: 100dvh;
+  height: var(--app-h, 100dvh);
   display: flex;
   flex-direction: column;
   overflow: hidden;

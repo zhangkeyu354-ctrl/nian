@@ -276,10 +276,10 @@
 .party-brief-body ol{margin:0 0 16px;padding:12px 14px 12px 32px;border-radius:14px;background:#1a1512;box-shadow:inset 0 2px 5px #0008;color:#d8c4a8;font-size:13px;line-height:1.65}
 .party-brief-body .party-start-button{width:100%}
 .party-brief-body ol{list-style:decimal outside}
-.party-result{position:fixed;z-index:45;inset:auto 12px calc(12px + env(safe-area-inset-bottom));margin:auto;width:min(calc(100% - 24px),480px);max-height:65dvh;overflow:auto;animation:party-result-rise .25s ease both;box-shadow:0 0 0 100vmax #0009,0 -10px 30px #0008}
-.party-result h2{margin:0}.party-result ul{list-style:none;padding:0}.party-result li,.party-result-actions{display:flex;justify-content:space-between;gap:8px}.party-result li span{font-variant-numeric:tabular-nums;animation:party-result-rise .3s ease both}.party-result-actions{margin-top:8px}.party-result-actions button{flex:1}
-@keyframes party-result-rise{from{transform:translateY(14px);opacity:0}}
-@media(prefers-reduced-motion:reduce){.party-result,.party-result li span{animation:none}}
+.party-result{flex:none;background:#29231f;color:#f3e6d5;border-bottom:1px solid #ffffff20}
+.party-result summary{cursor:pointer;padding:10px 14px}.party-result summary span{color:#d8c4a8;margin-inline-start:8px;font-size:.85em}
+.party-result-content{padding:0 14px 12px;max-height:32dvh;overflow:auto;overscroll-behavior:contain}
+.party-result ul{list-style:none;padding:0}.party-result li,.party-result-actions{display:flex;justify-content:space-between;gap:8px}.party-result li span{font-variant-numeric:tabular-nums}.party-result-actions{margin-top:8px}.party-result-actions button{flex:1}
 .party-voice-details{display:block}.party-voice-details summary{cursor:pointer}.party-voice-details ul{margin:8px 0 0;padding-left:18px}.party-voice-sheet audio{display:block;max-width:100%}
 .party-brief-readers{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:12px 0;padding:0}
 .party-brief-readers li{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 6px;border-radius:15px;background:#ffffff0d;border:1px solid #ffffff14;font-size:13px;color:#d8c4a8;transition:background .25s,border-color .25s}
@@ -291,3 +291,8 @@
 @keyframes party-reading{50%{opacity:.3}}@keyframes party-ok{from{transform:scale(.4)}}
 @media(prefers-reduced-motion:reduce){.party-brief-readers li i,.party-brief-readers li i b{animation:none}}
 .party-game-frame{display:contents}.party-game-frame [data-party-hide]{display:none!important}
+
+/* 2026-12-05 修遮挡：.party-game 带 transform，会让游戏里 position:fixed 的底栏跟着滚动跑到屏幕中间。
+   外层只做固定画框（不滚动），里面的 .party-game-frame 负责滚动，底栏就始终贴在屏幕底部。 */
+.party-shell.in-game .party-game{overflow:hidden!important;display:flex;flex-direction:column}
+.party-shell.in-game .party-game>.party-game-frame{display:block!important;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}

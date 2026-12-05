@@ -269,7 +269,7 @@
 .xb-world .xb-private-reading {
   width: 100%;
   max-width: 760px;
-  min-height: calc(100dvh - 160px);
+  min-height: calc(var(--app-h, 100dvh) - 160px);
   border-radius: var(--xb-radius-card);
   padding: 24px;
   background: #f9eac7;
@@ -290,7 +290,7 @@
 }
 .xb-world .xb-tutorial > section {
   width: min(100%, 520px);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(var(--app-h, 100dvh) - 32px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
