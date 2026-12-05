@@ -1,0 +1,12 @@
+
+ RUN  v5.0.5 E:/DBD-BoardGame-Web-so-clover
+
+ ❯ apps/server/test/ba-room.test.ts (12 tests | 1 failed) 15485ms
+   ❯ black A 510K authoritative room (12)
+     × commits terminal accounting and next-round reward only once under replay 7144ms
+ ❯ packages/night-ninja/test/engine.test.ts (27 tests | 1 failed) 76077ms
+   ❯ 人机整局 (5)
+     × 11 人人机打完整局 6375ms
+ ❯ packages/spots/test/engine.test.ts (14 tests | 1 failed) 20276ms
+   ❯ 人机整局 (2)
+     × 每种把戏都会被人机用到并且不报错 5936ms
