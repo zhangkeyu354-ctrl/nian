@@ -4388,6 +4388,20 @@
     opacity: 1;
   }
 }
+@media (orientation: portrait) and (max-height: 650px) {
+  .st-tp.st-phase-theme .st-players,
+  .st-tp.st-phase-theme .st-rotation-tip {
+    display: none;
+  }
+  .st-tp.st-phase-theme .st-center {
+    justify-content: start;
+    padding: 8px 0 0;
+    overflow-y: auto;
+  }
+  .st-tp.st-phase-theme .tp-theme-ballot { gap: 10px; }
+  .st-tp.st-phase-theme .tp-theme-grid button { min-height: 70px; padding: 6px; }
+  .st-tp.st-phase-theme .tp-theme-grid .st-cat-icon { width: 24px; height: 24px; }
+}
 @media (orientation: portrait) {
   .st-tp .tp-theme-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

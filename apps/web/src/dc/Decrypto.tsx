@@ -93,7 +93,7 @@ function Lobby({ room, s }: { room: Room; s: DCSnapshot }) {
     try { await navigator.clipboard.writeText(location.origin + "/?game=dc&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   return (
-    <main className="dc-app">
+    <main className="dc-app dc-lobby">
       <a className="dc-back" href="/">‹ 大厅</a>
       <header className="dc-brand small">
         <Logo small />

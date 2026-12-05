@@ -550,6 +550,15 @@ function Game({ snap, view, send, connected }: { snap: MARoomSnapshot; view: MAV
     <main ref={gameRoot} className={"ma-game phase-" + view.phase + (sending ? " is-sending" : "")} onPointerDownCapture={onPress}>
       {pb.twistShow && <TwistReveal card={pb.twistShow.card} racer={pb.twistShow.racer} onDone={pb.dismissTwist} />}
       {pb.show && !pb.twistShow && <Overlay show={pb.show} view={view} name={name} colorOf={colorOf} me={me} onSkip={pb.skip} />}
+      {card && <CardLightbox id={card} onClose={() => setCard(null)} />}
+      <div className="ma-topbar">
+        <a className="ma-back" href="/">← 合集</a>
+        <strong>魔法运动员</strong>
+        <span className="ma-muted">房间 {snap.code}{!connected && " · 重新连接中…"}</span>
+        <SpeedToggle />
+        <MusicToggle />
+        <SoundToggle />
+      </div>
       {toast && !pb.show && (
         <button
           type="button"
@@ -562,15 +571,6 @@ function Game({ snap, view, send, connected }: { snap: MARoomSnapshot; view: MAV
           👉 轮到你了！
         </button>
       )}
-      {card && <CardLightbox id={card} onClose={() => setCard(null)} />}
-      <div className="ma-topbar">
-        <a className="ma-back" href="/">← 合集</a>
-        <strong>魔法运动员</strong>
-        <span className="ma-muted">房间 {snap.code}{!connected && " · 重新连接中…"}</span>
-        <SpeedToggle />
-        <MusicToggle />
-        <SoundToggle />
-      </div>
       <Scores view={view} me={me} colorOf={colorOf} compact={showRace} />
       {error && <p className="ma-error" role="alert">{error}</p>}
       {view.phase === "draft" && <Draft view={view} me={me} name={name} act={act} />}
