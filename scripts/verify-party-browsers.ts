@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium, type WebSocketRoute } from "playwright";
 import { strict as assert } from "node:assert";
 import { mkdirSync } from "node:fs";
 import { io } from "socket.io-client";
@@ -13,6 +13,11 @@ const errors: string[] = [];
 const fillers: { socket: ReturnType<typeof io>; token?: string }[] = [];
 for (const page of [a, b]) page.on("pageerror", error => errors.push(error.message));
 try {
+  let guestTransport: { server: WebSocketRoute; client: WebSocketRoute } | undefined;
+  await b.routeWebSocket(/\/socket\.io\/.*transport=websocket/, route => {
+    const server = route.connectToServer();
+    guestTransport ??= { server, client: route };
+  });
   await a.goto(base + "/?party=new");
   await a.locator(".party-lobby").waitFor({ timeout: 15_000 });
   const code = new URL(a.url()).searchParams.get("party");
@@ -150,6 +155,74 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem("tw:" + new URL(location.href).searchParams.get("room"))), null);
   }
   await assertVoice("换到双胞胎开局");
+  const connectedVoice = (page: typeof a) => page.waitForFunction(() => {
+    const peers = (window as Window & { __partyVoicePeers?: Map<string, { pc: RTCPeerConnection }> }).__partyVoicePeers;
+    return peers?.size === 1 && Array.from(peers.values())[0].pc.connectionState === "connected";
+  });
+  await b.evaluate(() => {
+    const peers = (window as Window & { __partyVoicePeers?: Map<string, { pc: RTCPeerConnection }> }).__partyVoicePeers!;
+    const audio = Array.from(peers.values())[0].pc.getSenders().find(sender => sender.track?.kind === "audio")!.track!;
+    audio.stop();
+    window.dispatchEvent(new Event("pageshow"));
+  });
+  await Promise.all([connectedVoice(a), connectedVoice(b)]);
+  const resumed = await voiceTrace[1].evaluate(({ voice, peer }) => {
+    const current = Array.from(voice.values())[0].pc;
+    return current !== peer && current.getSenders().some(sender => sender.track?.readyState === "live");
+  });
+  assert(resumed, "页面恢复时，已停止的麦克风轨道应重新取得");
+  const aVoice = a.locator(".party-voice-sheet");
+  const bVoice = b.locator(".party-voice-sheet");
+  await b.locator(".party-voice-trigger").click();
+  await bVoice.getByRole("button", { name: "挂断" }).click();
+  await a.locator(".party-voice-trigger").click();
+  await aVoice.getByRole("button", { name: "挂断" }).click();
+  await aVoice.getByRole("button", { name: "加入语音" }).click();
+  const iceUrl = "**/api/voice/ice";
+  let releaseIce!: () => void;
+  const blockedIce = new Promise<void>(resolve => { releaseIce = resolve; });
+  await b.route(iceUrl, async route => { await blockedIce; await route.continue(); }, { times: 1 });
+  await Promise.all([
+    b.waitForRequest(iceUrl, { timeout: 5000 }),
+    bVoice.getByRole("button", { name: "加入语音" }).click(),
+  ]);
+  await bVoice.getByRole("button", { name: "挂断" }).click();
+  const iceResponse = b.waitForResponse(response => response.url().endsWith("/api/voice/ice"));
+  releaseIce();
+  await iceResponse;
+  // Give the delayed join response time to reach the other peer, if it was sent.
+  await a.waitForTimeout(600);
+  assert.equal(await a.evaluate(() => (window as any).__partyVoicePeers.size), 0, "挂断后，未完成的语音加入不得让对端收到新成员");
+  await bVoice.getByRole("button", { name: "加入语音" }).click();
+  await Promise.all([connectedVoice(a), connectedVoice(b)]);
+  for (const page of [a, b]) await page.locator(".party-voice-backdrop").click({ position: { x: 5, y: 5 } });
+  await b.locator('.party-quick-mic[aria-label="闭麦"]').click();
+  const activeGame = b.url();
+  const voiceBeforeDisconnect = await b.evaluateHandle(() => {
+    const peers = (window as Window & { __partyVoicePeers?: Map<string, { pc: RTCPeerConnection }> }).__partyVoicePeers!;
+    return Array.from(peers.values())[0].pc;
+  });
+  assert(guestTransport, "玩家应有可断开的派对 WebSocket");
+  await Promise.all([guestTransport.server, guestTransport.client].map(side => side.close({ code: 1012, reason: "test signaling reconnect" })));
+  await b.waitForFunction(previous => {
+    const peers = (window as Window & { __partyVoicePeers?: Map<string, { pc: RTCPeerConnection }> }).__partyVoicePeers;
+    const current = peers && Array.from(peers.values())[0]?.pc;
+    return current && current !== previous && current.connectionState === "connected"
+      && current.getSenders().some(sender => sender.track?.kind === "audio" && !sender.track.enabled);
+  }, voiceBeforeDisconnect, { timeout: 20000 }).catch(async error => {
+    const state = await b.evaluate(() => ({
+      reconnecting: !!document.querySelector(".party-reconnecting"),
+      header: document.querySelector(".party-voice-trigger")?.textContent,
+      muted: localStorage.getItem("party-voice-muted"),
+      peers: Array.from((window as any).__partyVoicePeers.values(), (value: any) => value.pc.connectionState),
+    }));
+    throw Error(`信令恢复失败 ${JSON.stringify(state)}`, { cause: error });
+  });
+  await connectedVoice(a);
+  await b.locator(".tw-stage").waitFor();
+  assert.equal(b.url(), activeGame, "信令恢复后仍在原来的派对对局");
+
+
   assert.deepEqual(errors, []);
   await a.locator(".party-back-mini").click();
   for (const page of [a, b]) {
