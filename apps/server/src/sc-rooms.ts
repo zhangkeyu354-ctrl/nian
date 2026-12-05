@@ -29,6 +29,7 @@ interface Seat {
   token: string;
   name: string;
   ready: boolean;
+  disconnectedAt?: number | null;
 }
 interface File {
   schema: 1;
@@ -63,6 +64,7 @@ const gameFields: Record<string, string[]> = {
   MOVE: ["token", "slot"],
   ROTATE: ["token"],
   SUBMIT: [],
+  SKIP: ["target"],
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
@@ -72,6 +74,7 @@ const fields: Record<string, string[]> = {
   LEAVE: [],
   KICK: ["target"],
   REMATCH: [],
+  SKIP: ["target"],
 };
 function keys(x: unknown, allowed: string[]) {
   ensure(x && typeof x === "object" && !Array.isArray(x), "请求格式无效");
@@ -156,6 +159,7 @@ export class SCRoom {
         token: randomBytes(32).toString("hex"),
         name: name.trim().slice(0, 12),
         ready: false,
+        disconnectedAt: null,
       };
       this.file.players.push(p);
       this.file.seq[p.id] = 0;
@@ -184,8 +188,15 @@ export class SCRoom {
     if (seq <= this.file.seq[me.id]) return { changed: false };
     ensure(seq === this.file.seq[me.id] + 1, "命令序号不连续");
     const seat = this.file.players.findIndex((p) => p.id === me.id);
-    if (["SET_SETTINGS", "START", "KICK", "REMATCH"].includes(action.type))
+    if (["SET_SETTINGS", "START", "KICK", "REMATCH", "SKIP"].includes(action.type))
       ensure(me.id === this.file.hostId, "只有房主可以操作");
+    if (action.type === "SKIP") {
+      ensure(Number.isInteger(action.target), "座位无效");
+      const target = this.file.players[action.target];
+      ensure(target, "座位无效");
+      ensure((this.connections.get(target.id) ?? 0) === 0, "该玩家已经重新连接");
+      ensure(target.disconnectedAt != null && now - target.disconnectedAt >= 60_000, "断线未满 60 秒");
+    }
     return this.transact(now, () => {
       if (this.file.state) {
         if (action.type === "REMATCH") {
@@ -310,6 +321,7 @@ export class SCRoom {
         seat: i,
         ready: p.ready,
         connected: (this.connections.get(p.id) ?? 0) > 0,
+        disconnectedAt: (this.connections.get(p.id) ?? 0) > 0 ? null : (p.disconnectedAt ?? null),
       })),
       view:
         seat === null || !this.file.state
@@ -334,6 +346,8 @@ export function attachSoClover(io: Server, directory: string, opts: Options) {
           readFileSync(join(directory, name), "utf8"),
         ) as File;
         ensure(file.code + ".json" === name, "文件名不匹配");
+        if (file.state?.phase === "CLUE")
+          for (const player of file.players) player.disconnectedAt ??= clock();
         rooms.set(file.code, new SCRoom(file, directory, opts));
       } catch {
         console.warn("无法恢复幸运四叶草房间", name);
@@ -378,7 +392,14 @@ export function attachSoClover(io: Server, directory: string, opts: Options) {
         if (id) {
           const n = Math.max(0, (old.connections.get(id) ?? 1) - 1);
           if (n) old.connections.set(id, n);
-          else old.connections.delete(id);
+          else {
+            old.connections.delete(id);
+            const player = old.file.players.find((p) => p.id === id);
+            if (player) {
+              player.disconnectedAt = clock();
+              old.save(clock());
+            }
+          }
         }
         broadcast(old);
       }
@@ -389,7 +410,11 @@ export function attachSoClover(io: Server, directory: string, opts: Options) {
       socket.data.scRoom = r;
       socket.data.scToken = me ? token : undefined;
       socket.data.scPlayerId = me?.id;
-      if (me) r.connections.set(me.id, (r.connections.get(me.id) ?? 0) + 1);
+      if (me) {
+        r.connections.set(me.id, (r.connections.get(me.id) ?? 0) + 1);
+        me.disconnectedAt = null;
+        r.save(clock());
+      }
       socket.join(channel(r.file.code));
     };
     const find = (code: unknown) => {

@@ -15,6 +15,7 @@ export interface Board {
   rotations: number[];
   clues: string[];
   done: boolean;
+  skipped: boolean;
   candidates: { card: Card; token: number; rotation: number }[];
   placements: (Placement | null)[];
   locked: number[];
@@ -40,6 +41,7 @@ export type SCCommand =
   | { type: "ROTATE_OWN"; seat: number; seq: number; slot: number }
   | { type: "CLUE"; seat: number; seq: number; leaf: number; text: string }
   | { type: "READY"; seat: number; seq: number; done: boolean }
+  | { type: "SKIP"; seat: number; seq: number; target: number }
   | {
       type: "MOVE";
       seat: number;
@@ -106,6 +108,7 @@ export function createSC(
       rotations: [0, 0, 0, 0],
       clues: ["", "", "", ""],
       done: false,
+      skipped: false,
       candidates: [],
       placements: [null, null, null, null],
       locked: [],
@@ -122,6 +125,7 @@ function startSolving(s: SCState) {
     CARDS.filter((c) => !used.has(c.id)),
   );
   for (const b of s.boards) {
+    if (b.skipped) continue;
     b.candidates = shuffle(s, [
       ...b.cards,
       ...pool.splice(0, s.distractors),
@@ -141,6 +145,13 @@ function correct(b: Board, slot: number) {
       b.cards[slot].id &&
     p.rotation === b.rotations[slot]
   );
+}
+function nextActive(s: SCState, seat: number) {
+  for (let offset = 1; offset <= s.players.length; offset++) {
+    const candidate = (seat + offset) % s.players.length;
+    if (!s.boards[candidate].skipped) return candidate;
+  }
+  throw Error("没有可参与的玩家");
 }
 export function reduceSC(previous: SCState, c: SCCommand): SCState {
   const s = structuredClone(previous);
@@ -175,9 +186,22 @@ export function reduceSC(previous: SCState, c: SCCommand): SCState {
     }
     case "READY":
       need(s.phase === "CLUE", "现在不能提交提示词");
+      need(!own.skipped, "你已被跳过，本局可以继续旁观");
       if (c.done) need(own.clues.every(Boolean), "请写满 4 个提示词");
       own.done = c.done;
-      if (s.boards.every((x) => x.done)) startSolving(s);
+      if (s.boards.every((x) => x.done || x.skipped)) startSolving(s);
+      break;
+    case "SKIP":
+      need(s.phase === "CLUE", "只能在写提示词阶段跳过");
+      need(Number.isInteger(c.target) && c.target >= 0 && c.target < s.players.length, "座位无效");
+      need(!s.boards[c.target].done && !s.boards[c.target].skipped, "该玩家已完成或已跳过");
+      need(s.boards.filter((x, i) => i !== c.target && !x.skipped).length >= 2, "至少保留两名玩家推理");
+      s.boards[c.target].skipped = true;
+      if (s.boards.every((x) => x.done || x.skipped)) {
+        need(s.boards.some((x) => !x.skipped), "不能跳过所有玩家");
+        startSolving(s);
+        while (s.boards[s.round].skipped) s.round++;
+      }
       break;
     case "MOVE": {
       need(s.phase === "SOLVE" && c.seat !== s.round, "当前不能移动卡牌");
@@ -227,7 +251,7 @@ export function reduceSC(previous: SCState, c: SCCommand): SCState {
     }
     case "SUBMIT": {
       need(
-        s.phase === "SOLVE" && c.seat === (s.round + 1) % s.players.length,
+        s.phase === "SOLVE" && c.seat === nextActive(s, s.round),
         "只有决定者能提交答案",
       );
       need(b.placements.every(Boolean), "请放满 4 张卡");
@@ -248,12 +272,15 @@ export function reduceSC(previous: SCState, c: SCCommand): SCState {
     }
     case "NEXT":
       need(s.phase === "REVEAL", "还没到下一轮");
-      if (s.round + 1 >= s.players.length) s.phase = "FINISHED";
-      else {
-        s.round++;
+      {
+        const next = s.boards.findIndex((x, i) => i > s.round && !x.skipped);
+        if (next < 0) s.phase = "FINISHED";
+        else {
+        s.round = next;
         s.phase = "SOLVE";
         s.lastActor = null;
         s.lastToken = null;
+        }
       }
       break;
   }
@@ -263,10 +290,13 @@ export function reduceSC(previous: SCState, c: SCCommand): SCState {
 export interface SCView {
   phase: Phase;
   round: number;
+  decider: number;
   total: number;
   players: string[];
   distractors: 1 | 2;
   done: boolean[];
+  skipped: boolean[];
+  maxScore: number;
   own: {
     cards: { words: Card["words"] }[];
     rotations: number[];
@@ -279,6 +309,7 @@ export interface SCView {
   attempt: 1 | 2;
   score: number;
   scores: number[];
+  review: { clues: string[]; answer: { words: Card["words"]; rotation: number }[]; score: number; skipped: boolean }[] | null;
   answer: { words: Card["words"]; rotation: number }[] | null;
   lastActor: number | null;
   lastToken: number | null;
@@ -289,10 +320,13 @@ export function viewForSC(s: SCState, seat: number): SCView {
   return {
     phase: s.phase,
     round: s.round,
+    decider: nextActive(s, s.round),
     total: s.total,
     players: s.players,
     distractors: s.distractors,
     done: s.boards.map((x) => x.done),
+    skipped: s.boards.map((x) => x.skipped),
+    maxScore: s.boards.filter((x) => !x.skipped).length * 6,
     own:
       s.phase === "CLUE"
         ? {
@@ -315,6 +349,12 @@ export function viewForSC(s: SCState, seat: number): SCView {
     attempt: b.attempt,
     score: b.score,
     scores: s.boards.map((x) => x.score),
+    review: s.phase === "FINISHED" ? s.boards.map((x) => ({
+      clues: x.clues,
+      answer: x.skipped ? [] : x.cards.map((card, i) => ({ words: card.words, rotation: x.rotations[i] })),
+      score: x.score,
+      skipped: x.skipped,
+    })) : null,
     answer: b.revealed
       ? b.cards.map((card, i) => ({
           words: card.words,

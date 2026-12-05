@@ -126,4 +126,34 @@ describe("幸运四叶草卡库", () => {
       expect(s.total).toBe(n * 6);
     }
   });
+  it("跳过断线玩家后仍能完成整局，满分减少且结算公开回顾", () => {
+    let s = createSC(names, 42);
+    s = go(s, 0, { type: "SKIP", target: 1 } as never);
+    expect(() => go(s, 1, { type: "READY", done: true } as never)).toThrow();
+    for (const seat of [0, 2]) {
+      for (let leaf = 0; leaf < 4; leaf++) s = go(s, seat, { type: "CLUE", leaf, text: "联想" + leaf } as never);
+      s = go(s, seat, { type: "READY", done: true } as never);
+    }
+    expect(s.phase).toBe("SOLVE");
+    expect(viewForSC(s, 1).maxScore).toBe(12);
+    const spectatorToken = s.boards[0].candidates[0].token;
+    s = go(s, 1, { type: "MOVE", token: spectatorToken, slot: 0 } as never);
+    expect(s.boards[0].placements[0]?.token).toBe(spectatorToken);
+    expect(viewForSC(s, 1).review).toBeNull();
+    for (const round of [0, 2]) {
+      expect(s.round).toBe(round);
+      const decider = viewForSC(s, 1).decider;
+      expect(decider).not.toBe(1);
+      s = placeAnswer(s, decider);
+      s = go(s, decider, { type: "SUBMIT" } as never);
+      s = go(s, 0, { type: "NEXT" } as never);
+    }
+    expect(s.phase).toBe("FINISHED");
+    expect(s.total).toBe(12);
+    const review = viewForSC(s, 1).review!;
+    expect(review[1].skipped).toBe(true);
+    expect(review[1].answer).toEqual([]);
+    expect(review[2].clues).toHaveLength(4);
+    expect(review[2].answer).toHaveLength(4);
+  });
 });

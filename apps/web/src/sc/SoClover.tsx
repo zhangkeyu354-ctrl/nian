@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { SCSnapshot } from "../../../../packages/shared/src/sc-protocol.ts";
 import type {
   Placement,
@@ -97,8 +97,10 @@ function CloverIcon() {
   return (
     <svg viewBox="0 0 100 100" role="img" aria-label="四叶草">
       <g fill="#3fa34d" stroke="#2b7a38" strokeWidth="2">
-        <path d="M49 48C10 48 10 11 27 9c13-2 23 11 23 23C50 15 63 6 75 11c20 9 5 37-26 38Z" />
-        <path d="M51 50c37-3 49 29 28 41-14 8-29-7-29-22 1 17-13 26-26 22C3 84 13 50 51 50Z" />
+        <path d="M48 48C29 46 13 35 13 23 13 10 28 7 38 16c8 7 11 20 10 32Z" />
+        <path d="M52 48C54 29 65 13 77 13c13 0 16 15 7 25-7 8-20 11-32 10Z" />
+        <path d="M52 52c19 2 35 13 35 25 0 13-15 16-25 7-8-7-11-20-10-32Z" />
+        <path d="M48 52C46 71 35 87 23 87 10 87 7 72 16 62c7-8 20-11 32-10Z" />
       </g>
       <path
         d="M50 51q4 26 19 45"
@@ -109,14 +111,15 @@ function CloverIcon() {
     </svg>
   );
 }
-function Rules() {
+function Rules({ compact = false }: { compact?: boolean }) {
   const [sound, setSound] = useState(() => saved.get("sc:sound") !== "0");
   useEffect(() => {
     setUiSound(sound);
   }, [sound]);
   return (
-    <details className="sc-panel sc-rules">
-      <summary>查看规则说明</summary>
+    <details className={compact ? "sc-rules-compact" : "sc-panel sc-rules"}>
+      <summary>{compact ? "？" : "查看规则说明"}</summary>
+      <div className={compact ? "sc-rules-popover" : undefined}>
       <ol>
         <li>
           每人拿 4 张卡，旋转后在四片叶子各写一个词，提示对应的两个外侧关键词。
@@ -142,6 +145,7 @@ function Rules() {
       >
         声音：{sound ? "开" : "关"}
       </button>
+      </div>
     </details>
   );
 }
@@ -155,6 +159,7 @@ function Lobby({ room, s }: { room: Room; s: SCSnapshot }) {
         <a href="/">‹ 大厅</a>
         <strong>幸运四叶草</strong>
         <span>房间 {s.code}</span>
+        <Rules compact />
       </header>
       <section className="sc-panel">
         <h2>等待伙伴入座</h2>
@@ -247,7 +252,6 @@ function Lobby({ room, s }: { room: Room; s: SCSnapshot }) {
         )}
       </div>
       {room.error && <p className="sc-error">{room.error}</p>}
-      <Rules />
     </main>
   );
 }
@@ -256,10 +260,14 @@ function WordCard({
   words,
   rotation = 0,
   mini = false,
+  highlight = [],
+  outer = [],
 }: {
   words: [string, string, string, string];
   rotation?: number;
   mini?: boolean;
+  highlight?: number[];
+  outer?: number[];
 }) {
   return (
     <div
@@ -267,7 +275,7 @@ function WordCard({
       style={{ transform: `rotate(${rotation * 90}deg)` }}
     >
       {words.map((w, i) => (
-        <span key={i} className={"sc-word " + edges[i]}>
+        <span key={i} className={"sc-word " + edges[i] + (w.length >= 3 ? " long" : "") + (highlight.includes((i + rotation) % 4) ? " highlighted" : outer.includes((i + rotation) % 4) ? " outer" : "")}>
           {w}
         </span>
       ))}
@@ -275,40 +283,62 @@ function WordCard({
     </div>
   );
 }
+const BOARD_GEOMETRY = {
+  side: 1000,
+  cardLeft: 290,
+  cardTop: 290,
+  cardSize: 420,
+  gap: 10,
+  writing: [
+    { left: 290, top: 170, width: 420, height: 120 },
+    { left: 710, top: 290, width: 120, height: 420 },
+    { left: 290, top: 710, width: 420, height: 120 },
+    { left: 170, top: 290, width: 120, height: 420 },
+  ],
+} as const;
+function CloverBoard() {
+  return <svg className="sc-board-base" viewBox="0 0 1000 1000" aria-hidden="true">
+    <defs>
+      <linearGradient id="sc-leaf-base" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#55b862"/><stop offset="1" stopColor="#2f8a3c"/></linearGradient>
+      <path id="sc-heart-leaf" d="M500 290 C420 245 338 181 367 94 C382 50 452 53 500 110 C548 53 618 50 633 94 C662 181 580 245 500 290Z" />
+    </defs>
+    {[0, 90, 180, 270].map((turn) => <g key={turn} transform={`rotate(${turn} 500 500)`}>
+      <use href="#sc-heart-leaf" fill="url(#sc-leaf-base)" stroke="#3a9348" strokeWidth="6" />
+      <path d="M500 283 Q478 200 430 112 M500 283 Q520 190 571 112" fill="none" stroke="#7fd07a" strokeWidth="5" opacity=".7" />
+    </g>)}
+    {BOARD_GEOMETRY.writing.map((zone, i) => <rect key={i} x={zone.left} y={zone.top} width={zone.width} height={zone.height} rx="25" fill="#fff" stroke="#d8dfd6" strokeWidth="4" />)}
+  </svg>;
+}
 function Leaf({
   index,
   clue,
   active,
   onClick,
+  hasClue,
+  editing,
+  draft,
+  onDraft,
+  onCommit,
 }: {
   index: number;
   clue: string;
   active: boolean;
   onClick?: () => void;
+  hasClue: boolean;
+  editing?: boolean;
+  draft?: string;
+  onDraft?: (value: string) => void;
+  onCommit?: () => void;
 }) {
+  const zone = BOARD_GEOMETRY.writing[index];
   return (
-    <button
+    <div
       className={"sc-leaf leaf-" + index + (active ? " active" : "")}
-      onClick={onClick}
-      disabled={!onClick}
+      style={{ left: `${zone.left / 10}%`, top: `${zone.top / 10}%`, width: `${zone.width / 10}%`, height: `${zone.height / 10}%`, "--sc-writing-width": `${BOARD_GEOMETRY.writing[0].width / BOARD_GEOMETRY.writing[0].height * 100}%`, "--sc-writing-height": `${BOARD_GEOMETRY.writing[0].height / BOARD_GEOMETRY.writing[0].width * 100}%` } as CSSProperties}
     >
-      <svg viewBox="0 0 160 95" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          d="M80 90C12 59 -4 22 23 7c23-13 45 5 57 20C94 5 120 -3 143 12c29 20-8 58-63 78Z"
-          fill="#3fa34d"
-          stroke="#2b7a38"
-          strokeWidth="2"
-        />
-        <path
-          d="M80 85Q65 46 25 16M80 85Q101 40 139 17"
-          fill="none"
-          stroke="#7fd07a"
-          strokeWidth="2"
-          opacity=".6"
-        />
-      </svg>
-      <span>{clue || "写提示词"}</span>
-    </button>
+      {editing ? <input autoFocus maxLength={8} value={draft ?? ""} onChange={(e) => onDraft?.(e.target.value)} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} onBlur={onCommit} aria-label={`第 ${index + 1} 片叶子的提示词`} />
+        : <button className={hasClue ? "written" : "empty"} disabled={!onClick} onClick={onClick}>{hasClue ? clue : <><small>✎</small><em>点这里写提示词</em></>}</button>}
+    </div>
   );
 }
 function BoardView({
@@ -322,6 +352,12 @@ function BoardView({
   recentToken,
   actorName,
   actorColor,
+  activeLeaf,
+  ghost,
+  editingLeaf,
+  draft,
+  onDraft,
+  onCommit,
 }: {
   v: SCView;
   owner: boolean;
@@ -333,45 +369,60 @@ function BoardView({
   recentToken?: number | null;
   actorName?: string | null;
   actorColor?: string;
+  activeLeaf?: number | null;
+  ghost?: (Placement | null)[] | null;
+  editingLeaf?: number | null;
+  draft?: string;
+  onDraft?: (value: string) => void;
+  onCommit?: () => void;
 }) {
   const own = v.own;
-  const clueText = v.phase === "CLUE" ? own?.clues : v.clues;
+  const outerDirections = [[0, 3], [0, 1], [2, 3], [2, 1]];
+  const leafSlots = [[0, 1], [1, 3], [2, 3], [0, 2]];
   return (
     <div
       className={
         "sc-board" +
+        (v.phase === "CLUE" ? " clue-board" : "") +
         (v.phase === "REVEAL" && v.score === 6 ? " perfect" : "") +
         (v.phase === "SOLVE" && v.attempt === 2 ? " retry" : "")
       }
     >
-      <div className="sc-board-glow" />
+      <CloverBoard />
       {[0, 1, 2, 3].map((i) => (
         <Leaf
           key={i}
           index={i}
           clue={(v.phase === "CLUE" ? own?.clues : v.clues)?.[i] ?? ""}
-          active={v.phase === "CLUE" && !!onLeaf}
+          active={activeLeaf === i}
+          hasClue={!!(v.phase === "CLUE" ? own?.clues : v.clues)?.[i]}
           onClick={onLeaf ? () => onLeaf(i) : undefined}
+          editing={v.phase === "CLUE" && editingLeaf === i}
+          draft={draft}
+          onDraft={onDraft}
+          onCommit={onCommit}
         />
       ))}
-      <div className="sc-grid">
+      <div className="sc-grid" style={{ left: `${BOARD_GEOMETRY.cardLeft / 10}%`, top: `${BOARD_GEOMETRY.cardTop / 10}%`, width: `${BOARD_GEOMETRY.cardSize / 10}%`, height: `${BOARD_GEOMETRY.cardSize / 10}%`, gap: `${BOARD_GEOMETRY.gap / BOARD_GEOMETRY.cardSize * 100}%` }}>
         {[0, 1, 2, 3].map((i) => {
           const p = v.placements[i],
             candidate = p && v.candidates.find((c) => c.token === p.token),
             answer = v.answer?.[i],
             card = v.phase === "CLUE" ? own?.cards[i] : (answer ?? candidate);
+          const ghostPlacement = ghost?.[i], ghostCard = ghostPlacement && v.candidates.find((c) => c.token === ghostPlacement.token);
           const rotation =
             v.phase === "CLUE"
               ? own?.rotations[i]
               : (answer?.rotation ?? p?.rotation);
-          const locked = v.locked.includes(i) && !answer;
+          const locked = v.locked.includes(i) || (v.phase === "REVEAL" && !!answer);
           return (
             <button
               className={
                 "sc-slot" +
                 (locked ? " locked" : "") +
                 (selected !== null && !locked ? " target" : "") +
-                (p?.token === recentToken ? " recent" : "")
+                (p?.token === recentToken ? " recent" : "") +
+                (v.phase === "REVEAL" && v.score > 0 && card ? " scored" : "")
               }
               style={
                 p?.token === recentToken && actorColor
@@ -404,11 +455,14 @@ function BoardView({
               aria-label={locked ? `卡位 ${i + 1}，已锁定` : `卡位 ${i + 1}`}
             >
               {card ? (
-                <WordCard words={card.words} rotation={rotation ?? 0} />
+                <WordCard words={card.words} rotation={rotation ?? 0} highlight={outerDirections[i].filter((direction) => activeLeaf !== null && activeLeaf !== undefined && leafSlots[activeLeaf].includes(i) && direction === activeLeaf)} outer={v.phase === "SOLVE" ? outerDirections[i] : []} />
+              ) : ghostCard && ghostPlacement ? (
+                <div className="sc-ghost-card"><WordCard words={ghostCard.words} rotation={ghostPlacement.rotation} /></div>
               ) : (
-                <span className="sc-empty">{i + 1}</span>
+                <span className="sc-empty" aria-hidden="true" />
               )}
-              {locked && <span className="sc-lock">已锁定</span>}
+              {card && onCard && v.phase === "SOLVE" && <span className="sc-rotate-hint" aria-hidden="true">↻</span>}
+              {locked && <span className="sc-lock" aria-label="已锁定">🔒</span>}
               {p?.token === recentToken && actorName && (
                 <span
                   className="sc-card-actor"
@@ -421,16 +475,16 @@ function BoardView({
           );
         })}
       </div>
-      <span className="sc-side-clue left">{clueText?.[3] || "写提示词"}</span>
-      <span className="sc-side-clue right">{clueText?.[1] || "写提示词"}</span>
-      <span className="sc-bottom-clue">{clueText?.[2] || "写提示词"}</span>
     </div>
   );
 }
 function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
+  const [now, setNow] = useState(Date.now());
+  const [showPlayer, setShowPlayer] = useState<number | null>(null);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const mine = s.mySeat!;
   const owner = mine === v.round;
-  const decider = mine === (v.round + 1) % v.players.length;
+  const decider = mine === v.decider;
   const [recentActor, setRecentActor] = useState<string | null>(null);
   useEffect(() => {
     if (v.phase === "SOLVE" && v.moveId && v.lastActor !== null) {
@@ -441,16 +495,39 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
     setRecentActor(null);
   }, [v.phase, v.moveId, v.lastActor, v.players]);
   const [leaf, setLeaf] = useState<number | null>(null),
+    [activeLeaf, setActiveLeaf] = useState<number | null>(null),
+    [ghost, setGhost] = useState<(Placement | null)[] | null>(null),
+    [scoreFly, setScoreFly] = useState<number | null>(null),
     [draft, setDraft] = useState(""),
     [selected, setSelected] = useState<number | null>(null),
     [confirm, setConfirm] = useState(false),
     [preview, setPreview] = useState<(Placement | null)[] | null>(null);
+  const previous = useRef({ attempt: v.attempt, round: v.round, placements: v.placements, total: v.total });
+  useEffect(() => {
+    const old = previous.current;
+    if (v.phase === "SOLVE" && v.attempt === 2 && old.attempt === 1 && old.round === v.round) {
+      setGhost(old.placements.map((p, i) => v.locked.includes(i) ? null : p));
+      navigator.vibrate?.([30, 40, 30]);
+      const timer = setTimeout(() => setGhost(null), 600);
+      previous.current = { attempt: v.attempt, round: v.round, placements: v.placements, total: v.total };
+      return () => clearTimeout(timer);
+    }
+    if (v.total > old.total) {
+      setScoreFly(v.total - old.total);
+      navigator.vibrate?.(15);
+      const timer = setTimeout(() => setScoreFly(null), 900);
+      previous.current = { attempt: v.attempt, round: v.round, placements: v.placements, total: v.total };
+      return () => clearTimeout(timer);
+    }
+    previous.current = { attempt: v.attempt, round: v.round, placements: v.placements, total: v.total };
+  }, [v.attempt, v.round, v.placements, v.total, v.locked, v.phase]);
   useEffect(() => setPreview(null), [v.moveId, v.phase, v.round]);
   useEffect(() => {
     setSelected(null);
     setConfirm(false);
   }, [v.phase, v.round, v.attempt]);
   const place = (slot: number | null, token: number) => {
+    navigator.vibrate?.(15);
     setSelected(null);
     const next = structuredClone(v.placements);
     const from = next.findIndex((p) => p?.token === token);
@@ -471,6 +548,10 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
   };
   const shown = preview ? { ...v, placements: preview } : v;
   const canSolve = v.phase === "SOLVE" && !owner;
+  const commitClue = () => {
+    if (leaf === null || !draft.trim()) return;
+    void room.act({ type: "CLUE", leaf, text: draft }).then((ok) => { if (ok) { setLeaf(null); setActiveLeaf(null); } });
+  };
   useEffect(() => {
     if (!canSolve) return;
     let drag: {
@@ -523,7 +604,9 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
   }, [canSolve, v.placements, v.candidates]);
   const instruction =
     v.phase === "CLUE"
-      ? v.done[mine]
+      ? v.skipped[mine]
+        ? "你已被跳过本轮，重新连接后仍可旁观队友"
+        : v.done[mine]
         ? `等待 ${v.players.filter((_, i) => !v.done[i]).join("、")} 写完提示词`
         : "旋转卡牌，给四片叶子各写一个提示词"
       : v.phase === "SOLVE"
@@ -535,7 +618,7 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
         : v.phase === "REVEAL"
           ? "正确摆法已公布，下一轮即将开始"
           : "全部四叶草都完成了";
-  const ratio = v.total / (v.players.length * 6);
+  const ratio = v.total / v.maxScore;
   const rating =
     ratio === 1
       ? "四叶草今天集体开挂了。"
@@ -550,15 +633,17 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
     <main className="sc-app sc-game">
       <header className="sc-head">
         <a href="/">‹ 大厅</a>
-        <strong>幸运四叶草</strong>
+        <strong>{v.phase === "CLUE" ? `写提示词 · 已完成 ${v.done.filter(Boolean).length}/${v.players.length} 人${v.skipped.some(Boolean) ? ` · 跳过${v.skipped.filter(Boolean).length}` : ""}` : v.phase === "FINISHED" ? "游戏结算" : `推理：${v.players[v.round]} ${v.round + 1}/${v.players.length}`}</strong>
         <span>
-          {v.total}/{v.players.length * 6} 分
+          {v.total}/{v.maxScore} 分
         </span>
+        <Rules compact />
+        {scoreFly !== null && <strong className="sc-score-fly">+{scoreFly}</strong>}
       </header>
       <div className="sc-phase">
         <b>
           {v.phase === "CLUE"
-            ? `写提示词 ${v.done.filter(Boolean).length}/${v.players.length}`
+            ? `已完成 ${v.done.filter(Boolean).length}/${v.players.length} 人`
             : v.phase === "FINISHED"
               ? "游戏结算"
               : `正在推理：${v.players[v.round]}的四叶草 (${v.round + 1}/${v.players.length})`}
@@ -572,15 +657,20 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
         <section className="sc-panel sc-finish">
           <CloverIcon />
           <h1>
-            {v.total} <small>/ {v.players.length * 6}</small>
+            {v.total} <small>/ {v.maxScore}</small>
           </h1>
           <p>{rating}</p>
           <p>本房间历史最高：{s.best} 分</p>
-          <div>
-            {v.scores.map((score, i) => (
-              <div key={i}>
-                {v.players[i]}的四叶草 <b>{score} 分</b>
-              </div>
+          <h2>每个人的四叶草回顾</h2>
+          <div className="sc-reviews">
+            {v.review?.map((review, i) => (
+              <section className="sc-review" key={i}>
+                <h3>{v.players[i]}的四叶草 <b>{review.skipped ? "已跳过" : `${review.score} 分`}</b></h3>
+                {!review.skipped && <>
+                  <div className="sc-review-clues">{review.clues.map((clue, leaf) => <span key={leaf}>叶片 {leaf + 1}：{clue}</span>)}</div>
+                  <div className="sc-review-cards">{review.answer.map((card, slot) => <div key={slot}><WordCard words={card.words} rotation={card.rotation} /></div>)}</div>
+                </>}
+              </section>
             ))}
           </div>
           {s.players[mine].id === s.hostId && (
@@ -603,13 +693,8 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
                   (v.done[i] ? "ready" : "")
                 }
               >
-                <span className="sc-avatar">{name[0]}</span>
-                <small>
-                  {name}
-                  {i === (v.round + 1) % v.players.length && v.phase !== "CLUE"
-                    ? " · 决定者"
-                    : ""}
-                </small>
+                <button className="sc-avatar" onClick={() => setShowPlayer(showPlayer === i ? null : i)} aria-label={`${name}${v.done[i] ? "，已完成" : ""}${i === v.decider && v.phase !== "CLUE" ? "，决定者" : ""}`}>{name[0]}{v.done[i] && <sup>✓</sup>}{i === v.decider && v.phase !== "CLUE" && <em>★</em>}</button>
+                {showPlayer === i && <small>{name}{i === v.decider && v.phase !== "CLUE" ? " · 决定者" : ""}</small>}
               </div>
             ))}
           </div>
@@ -617,6 +702,12 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
             v={shown}
             owner={owner}
             selected={selected}
+            activeLeaf={activeLeaf}
+            ghost={ghost}
+            editingLeaf={leaf}
+            draft={draft}
+            onDraft={setDraft}
+            onCommit={commitClue}
             recentToken={recentActor ? v.lastToken : null}
             actorName={recentActor}
             actorColor={
@@ -632,15 +723,16 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
                   ][v.lastActor]
             }
             onLeaf={
-              v.phase === "CLUE" && !v.done[mine]
+              v.phase === "CLUE" && !v.done[mine] && !v.skipped[mine]
                 ? (i) => {
+                    setActiveLeaf(i);
                     setLeaf(i);
                     setDraft(v.own?.clues[i] ?? "");
                   }
-                : undefined
+                : v.phase === "SOLVE" ? (i) => setActiveLeaf(i) : undefined
             }
             onCard={
-              v.phase === "CLUE" && !v.done[mine]
+              v.phase === "CLUE" && !v.done[mine] && !v.skipped[mine]
                 ? (i) =>
                     room.act({ type: "ROTATE_OWN", slot: i }).then(() => {})
                 : canSolve
@@ -666,11 +758,21 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
             }
             onDrop={canSolve ? (i, token) => place(i, token) : undefined}
           />
+          {activeLeaf !== null && v.phase === "SOLVE" && <p className="sc-pair-guide">第 {activeLeaf + 1} 片叶子：{(() => {
+            const slots = [[0, 1], [1, 3], [2, 3], [0, 2]][activeLeaf];
+            return slots.map((slot) => {
+              const p = shown.placements[slot];
+              const card = shown.answer?.[slot] ?? (p && shown.candidates.find((candidate) => candidate.token === p.token));
+              const rotation = shown.answer?.[slot]?.rotation ?? p?.rotation ?? 0;
+              return card ? card.words[(activeLeaf - rotation + 4) % 4] : "待放卡";
+            }).join(" + ");
+          })()}</p>}
           {v.phase === "SOLVE" && (
             <div className="sc-candidates">
               <h2>候选卡 {v.attempt === 2 ? "· 第二次机会" : ""}</h2>
               <div
                 className="sc-candidate-strip"
+                style={{ gridTemplateColumns: `repeat(${shown.candidates.filter((c) => !shown.placements.some((p) => p?.token === c.token)).length}, minmax(0, 1fr))` }}
                 onDragOver={(e) => {
                   if (canSolve) e.preventDefault();
                 }}
@@ -715,43 +817,16 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
               <p>正确摆法已显示，3 秒后进入下一轮。</p>
             </section>
           )}
-          {v.phase === "CLUE" && leaf !== null && (
-            <div className="sc-input-wrap">
-              <label>
-                第 {leaf + 1} 片叶子的提示词
-                <input
-                  autoFocus
-                  value={draft}
-                  maxLength={8}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      void room
-                        .act({ type: "CLUE", leaf, text: draft })
-                        .then((ok) => {
-                          if (ok) setLeaf(null);
-                        });
-                    }
-                  }}
-                />
-              </label>
-              <button
-                onClick={() => {
-                  void room
-                    .act({ type: "CLUE", leaf, text: draft })
-                    .then((ok) => {
-                      if (ok) setLeaf(null);
-                    });
-                }}
-              >
-                写入提示词
-              </button>
-              <button onClick={() => setLeaf(null)}>取消</button>
-            </div>
-          )}
+          {v.phase === "CLUE" && leaf !== null && <p className="sc-input-pair">{room.error ? <span className="sc-error">{room.error}</span> : <>对应：{(() => {
+            const slots = [[0, 1], [1, 3], [2, 3], [0, 2]][leaf];
+            return slots.map((slot) => v.own?.cards[slot].words[(leaf - (v.own?.rotations[slot] ?? 0) + 4) % 4]).join(" + ");
+          })()}</>}</p>}
           {room.error && <p className="sc-error">{room.error}</p>}
+          {v.phase === "CLUE" && s.players[mine].id === s.hostId && s.players.some((player, i) => !player.connected && !v.done[i] && !v.skipped[i]) && (
+            <div className="sc-skip-list">{s.players.map((player, i) => !player.connected && !v.done[i] && !v.skipped[i] && <button key={i} disabled={room.pending || !player.disconnectedAt || now - player.disconnectedAt < 60_000} onClick={() => room.act({ type: "SKIP", target: i })}>跳过{player.name}{player.disconnectedAt && now - player.disconnectedAt < 60_000 ? `（${Math.ceil((60_000 - (now - player.disconnectedAt)) / 1000)} 秒后可用）` : ""}</button>)}</div>
+          )}
           <div className="sc-actions">
-            {v.phase === "CLUE" && (
+            {v.phase === "CLUE" && !v.skipped[mine] && (
               <button
                 className="sc-primary"
                 disabled={
@@ -773,6 +848,7 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
             )}
             {canSolve && decider && (
               <>
+                {!shown.placements.every(Boolean) && <p>还差 {shown.placements.filter((p) => !p).length} 张卡</p>}
                 {confirm && <p>确定提交？4 张卡都放好了</p>}
                 <button
                   className="sc-primary"
@@ -793,7 +869,6 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
           </div>
         </>
       )}
-      <Rules />
     </main>
   );
 }

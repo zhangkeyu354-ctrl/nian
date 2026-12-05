@@ -14,6 +14,7 @@ export type SCAction =
   | { type: "START"; seed?: number }
   | { type: "LEAVE" }
   | { type: "KICK"; target: number }
+  | { type: "SKIP"; target: number }
   | { type: "REMATCH" };
 export interface SCSnapshot {
   code: string;
@@ -27,6 +28,7 @@ export interface SCSnapshot {
     seat: number;
     ready: boolean;
     connected: boolean;
+    disconnectedAt: number | null;
   }[];
   view: SCView | null;
   nextSeq?: number;
