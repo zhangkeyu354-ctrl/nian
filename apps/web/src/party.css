@@ -296,3 +296,6 @@
    外层只做固定画框（不滚动），里面的 .party-game-frame 负责滚动，底栏就始终贴在屏幕底部。 */
 .party-shell.in-game .party-game{overflow:hidden!important;display:flex;flex-direction:column}
 .party-shell.in-game .party-game>.party-game-frame{display:block!important;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.party-game-frame .kb-lobby .kb-dock,
+.party-game-frame .dm-polish.phase-lobby .dm-dock{position:static;transform:none;width:100%;animation:none}
+.party-game-frame .dm-polish.phase-lobby.has-dock{padding-bottom:14px}

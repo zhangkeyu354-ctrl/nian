@@ -154,6 +154,10 @@ export function useFLRoom(credentials?: { code?: string; token?: string }) {
           code: code.current,
           ...(token.current ? { token: token.current } : {}),
         });
+        if (a.replaced) {
+          clearSeat();
+          history.replaceState(null, "", "/?game=fl&room=" + code.current);
+        }
         if (!a.ok) {
           setError(a.error ?? "房间不存在");
           return false;

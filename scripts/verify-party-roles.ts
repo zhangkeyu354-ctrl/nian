@@ -102,12 +102,25 @@ for (const g of games) {
     await H.p.locator(".party-start-button").click();
     for (const w of [H, G]) await w.p.locator(".party-game-frame > *").first().waitFor({ timeout: 15000 });
     // 进游戏先弹出的规则卡：像真人一样点「我看懂了」关掉
-    const closeBrief = async (p: Page) => { for (let k = 0; k < 3; k++) { const b = p.locator(".party-brief-backdrop .party-start-button"); if (!(await b.count())) break; await b.first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(300); } };
+    const closeBrief = async (p: Page) => {
+      const button = p.locator(".party-brief-backdrop .party-start-button").first();
+      const visible = await button.waitFor({ timeout: 2500 }).then(() => true, () => false);
+      if (!visible) return;
+      await button.click({ timeout: 5000 });
+      await p.locator(".party-brief-backdrop").waitFor({ state: "hidden" });
+    };
     const dismissTutorial = async (p: Page) => {
       const skip = p.getByRole("button", { name: /^(跳过|跳过教学)$/ });
       if (await skip.count() === 1 && await skip.isVisible()) await skip.click({ timeout: 3000 });
+      const story = p.getByTestId("bf-scene-before");
+      if (await story.isVisible()) {
+        const done = story.getByTestId("bf-scene-done");
+        for (let step = 0; step < 10 && !await done.isVisible(); step++) await story.locator("img").tap();
+        await done.tap();
+      }
     };
     await closeBrief(H.p); await closeBrief(G.p);
+    await dismissTutorial(H.p); await dismissTutorial(G.p);
     for (const stage of [1, 2]) {
       if (stage === 2) {
         // 尝试开局：玩家准备；房主补人机、准备、开始（找不到对应按钮就跳过）
@@ -135,8 +148,11 @@ for (const g of games) {
       for (const c of sg.covered) problems.push(`${g} 第${stage}屏 玩家：${c}`);
     }
   } catch (e) {
-    console.log(`${g}: 未能完成 ${String(e).slice(0, 100)}`);
-    problems.push(`${g}：未能完成（${String(e).slice(0, 60)}）`);
+    const errors = await Promise.all([H, G].map(async ({ p }) => (await p.locator('.party-error, [role="alert"]').allTextContents()).join(" / ")));
+    const message = `${g}：未能完成（${String(e).split("\n")[0]}）${errors.some(Boolean) ? ` ${errors.filter(Boolean).join(" / ")}` : ""}`;
+    console.log(message);
+    problems.push(message);
+    await Promise.all([H, G].map(({ p }, index) => p.screenshot({ path: `${OUT}/${g}_error_${index}.png` }).catch(() => {})));
   }
   report[g] = res;
   await H.p.locator(".party-back-mini").click({ timeout: 3000 }).catch(() => {});
