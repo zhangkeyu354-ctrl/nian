@@ -50,7 +50,7 @@ async function act(i: number, action: object) {
     })
   ).snapshot!;
 }
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.SC_CHROME ?? undefined });
 const contexts = await Promise.all(
   [0, 1, 2].map(async (i) => {
     const c = await browser.newContext({
@@ -86,7 +86,7 @@ try {
   await pages[0].locator(".sc-leaf").first().click();
   await pages[0].getByText("对应：").waitFor();
   await pages[0].locator(".sc-leaf input").waitFor();
-  assert.equal(await pages[0].locator(".sc-grid .sc-word.highlighted").count(), 2, "clue leaf should highlight two words");
+  assert.equal(await pages[0].locator(".sc-grid .sc-w.hot").count(), 2, "clue leaf should highlight two words");
   await pages[0].screenshot({ path: out + "/clue-pair-390x844.png" });
   const pairWord = (await state(0)).view!.own!.cards[0].words[0];
   await pages[0].locator(".sc-leaf input").fill(pairWord);
@@ -119,10 +119,10 @@ try {
   const candidateMetrics = await pages[1].evaluate(() => {
     const cards = [...document.querySelectorAll<HTMLElement>(".sc-candidate")];
     return { rows: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().top))).size,
-      minFont: Math.min(...cards.map((c) => parseFloat(getComputedStyle(c.querySelector(".sc-word")!).fontSize))),
+      minFont: Math.min(...cards.map((c) => parseFloat(getComputedStyle(c.querySelector(".sc-wt")!).fontSize))),
       overflow: document.querySelector(".sc-candidate-strip")!.scrollWidth > document.querySelector(".sc-candidate-strip")!.clientWidth + 1 };
   });
-  assert.equal(candidateMetrics.rows, 1, "candidate cards should use one row");
+  assert.ok(candidateMetrics.rows <= 2, "candidate cards should fit in two rows of three");
   assert(candidateMetrics.minFont >= 13, "candidate words too small");
   assert.equal(candidateMetrics.overflow, false, "candidate strip overflows horizontally");
   assert.equal(
@@ -137,7 +137,7 @@ try {
   const shortScreen = await pages[1].evaluate(() => {
     const cards = [...document.querySelectorAll<HTMLElement>(".sc-candidate")];
     return { bottom: Math.max(...cards.map((c) => c.getBoundingClientRect().bottom)),
-      minFont: Math.min(...cards.map((c) => parseFloat(getComputedStyle(c.querySelector(".sc-word")!).fontSize))) };
+      minFont: Math.min(...cards.map((c) => parseFloat(getComputedStyle(c.querySelector(".sc-wt")!).fontSize))) };
   });
   assert(shortScreen.bottom <= 740, "short phone should show all candidate cards");
   assert(shortScreen.minFont >= 13, "short phone candidate words too small");
@@ -210,7 +210,7 @@ try {
   assert((await state(0)).view?.placements[1], "touch drag not synced");
   await pages[1].screenshot({ path: out + "/solve-click-sync-390x844.png" });
   await pages[1].locator(".sc-leaf").first().click();
-  assert.equal(await pages[1].locator(".sc-grid .sc-word.highlighted").count(), 2, "solve leaf should highlight two words");
+  assert.equal(await pages[1].locator(".sc-grid .sc-w.hot").count(), 2, "solve leaf should highlight two words");
   assert.equal(await pages[1].locator(".sc-rotate-hint").count(), 2, "placed cards need rotation hints");
   await pages[1].screenshot({ path: out + "/solve-leaf-pair-390x844.png" });
   for (let round = 0; round < 3; round++) {
@@ -296,10 +296,10 @@ try {
   const sixCards = await pages[1].evaluate(() => {
     const cards = [...document.querySelectorAll<HTMLElement>(".sc-candidate")];
     return { count: cards.length, rows: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().top))).size,
-      minFont: Math.min(...cards.map((c) => parseFloat(getComputedStyle(c.querySelector(".sc-word")!).fontSize))),
+      minFont: Math.min(...cards.map((c) => parseFloat(getComputedStyle(c.querySelector(".sc-wt")!).fontSize))),
       overflow: document.querySelector(".sc-candidate-strip")!.scrollWidth > document.querySelector(".sc-candidate-strip")!.clientWidth + 1 };
   });
-  assert.deepEqual(sixCards, { count: 6, rows: 1, minFont: 13, overflow: false });
+  assert.ok(sixCards.count === 6 && sixCards.rows <= 2 && sixCards.minFont >= 13 && !sixCards.overflow, JSON.stringify(sixCards));
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({

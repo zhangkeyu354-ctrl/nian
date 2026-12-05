@@ -274,39 +274,57 @@ function WordCard({
       className={"sc-word-card" + (mini ? " mini" : "")}
       style={{ transform: `rotate(${rotation * 90}deg)` }}
     >
-      {words.map((w, i) => (
-        <span key={i} className={"sc-word " + edges[i] + (w.length >= 3 ? " long" : "") + (highlight.includes((i + rotation) % 4) ? " highlighted" : outer.includes((i + rotation) % 4) ? " outer" : "")}>
-          {w}
-        </span>
-      ))}
+      {words.map((w, i) => {
+        const dir = (i + rotation) % 4;
+        const tone = highlight.includes(dir) ? " hot" : outer.includes(dir) ? " outer" : "";
+        return (
+          <span key={i} className={"sc-w e" + i + tone}>
+            <b className={"sc-wt" + (w.length >= 4 ? " l4" : w.length === 3 ? " l3" : "")}>{w}</b>
+          </span>
+        );
+      })}
       <i />
     </div>
   );
 }
+// Board drawn on a 1000×1000 square. Cards fill the centre 50%; each leaf grows
+// from one card edge to the board edge and carries a white writing strip.
 const BOARD_GEOMETRY = {
   side: 1000,
-  cardLeft: 290,
-  cardTop: 290,
-  cardSize: 420,
-  gap: 10,
+  cardLeft: 250,
+  cardTop: 250,
+  cardSize: 500,
+  gap: 12,
   writing: [
-    { left: 290, top: 170, width: 420, height: 120 },
-    { left: 710, top: 290, width: 120, height: 420 },
-    { left: 290, top: 710, width: 420, height: 120 },
-    { left: 170, top: 290, width: 120, height: 420 },
+    { left: 270, top: 118, width: 460, height: 118 },
+    { left: 764, top: 270, width: 118, height: 460 },
+    { left: 270, top: 764, width: 460, height: 118 },
+    { left: 118, top: 270, width: 118, height: 460 },
   ],
 } as const;
+const LEAF_PATH =
+  "M500 268 C318 268 196 232 200 136 C204 52 290 6 386 12 C446 16 484 44 500 74 C516 44 554 16 614 12 C710 6 796 52 800 136 C804 232 682 268 500 268Z";
 function CloverBoard() {
   return <svg className="sc-board-base" viewBox="0 0 1000 1000" aria-hidden="true">
     <defs>
-      <linearGradient id="sc-leaf-base" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#55b862"/><stop offset="1" stopColor="#2f8a3c"/></linearGradient>
-      <path id="sc-heart-leaf" d="M500 290 C420 245 338 181 367 94 C382 50 452 53 500 110 C548 53 618 50 633 94 C662 181 580 245 500 290Z" />
+      <radialGradient id="sc-leaf-fill" cx="50%" cy="18%" r="85%">
+        <stop offset="0" stopColor="#5fc46a" />
+        <stop offset=".55" stopColor="#3fa34d" />
+        <stop offset="1" stopColor="#2c8a3b" />
+      </radialGradient>
+      <filter id="sc-leaf-shadow" x="-10%" y="-10%" width="120%" height="130%">
+        <feDropShadow dx="0" dy="6" stdDeviation="7" floodColor="#1d4a24" floodOpacity=".28" />
+      </filter>
     </defs>
+    <path d="M700 700 C760 770 800 860 900 950" fill="none" stroke="#2f8a3c" strokeWidth="26" strokeLinecap="round" filter="url(#sc-leaf-shadow)" />
+    <rect x="232" y="232" width="536" height="536" rx="34" fill="#2f8a3c" filter="url(#sc-leaf-shadow)" />
     {[0, 90, 180, 270].map((turn) => <g key={turn} transform={`rotate(${turn} 500 500)`}>
-      <use href="#sc-heart-leaf" fill="url(#sc-leaf-base)" stroke="#3a9348" strokeWidth="6" />
-      <path d="M500 283 Q478 200 430 112 M500 283 Q520 190 571 112" fill="none" stroke="#7fd07a" strokeWidth="5" opacity=".7" />
+      <path d={LEAF_PATH} fill="url(#sc-leaf-fill)" stroke="#2a8038" strokeWidth="5" filter="url(#sc-leaf-shadow)" />
+      <path d="M232 110 C260 52 330 30 386 34" fill="none" stroke="#a6e39a" strokeWidth="7" strokeLinecap="round" opacity=".55" />
+      <rect x="270" y="118" width="460" height="118" rx="30" fill="#fdfdf9" stroke="#24742f" strokeOpacity=".35" strokeWidth="4" />
+      <rect x="276" y="124" width="448" height="10" rx="5" fill="#000" opacity=".06" />
     </g>)}
-    {BOARD_GEOMETRY.writing.map((zone, i) => <rect key={i} x={zone.left} y={zone.top} width={zone.width} height={zone.height} rx="25" fill="#fff" stroke="#d8dfd6" strokeWidth="4" />)}
+    <rect x="250" y="250" width="500" height="500" rx="22" fill="#cfe5c6" />
   </svg>;
 }
 function Leaf({
@@ -772,7 +790,7 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
               <h2>候选卡 {v.attempt === 2 ? "· 第二次机会" : ""}</h2>
               <div
                 className="sc-candidate-strip"
-                style={{ gridTemplateColumns: `repeat(${shown.candidates.filter((c) => !shown.placements.some((p) => p?.token === c.token)).length}, minmax(0, 1fr))` }}
+                style={{ gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, shown.candidates.filter((c) => !shown.placements.some((p) => p?.token === c.token)).length))}, minmax(0, 1fr))` }}
                 onDragOver={(e) => {
                   if (canSolve) e.preventDefault();
                 }}
