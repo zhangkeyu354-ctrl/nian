@@ -244,16 +244,34 @@ const http = createServer((req, res) => {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
     const code = (url.searchParams.get("code") ?? "").trim().toUpperCase();
-    const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has?.(code);
+    const token = url.searchParams.get("token");
+    const isRoomActive = (room: unknown): boolean => {
+      if (!room || typeof room !== "object") return false;
+      const r = room as Record<string, unknown>;
+      const f = (r.file && typeof r.file === "object" ? r.file : r) as Record<string, unknown>;
+      const st = (r.state && typeof r.state === "object" ? r.state : f) as Record<string, unknown>;
+      const rawPhase = st.phase ?? r.phase ?? f.phase ?? (r.status && typeof r.status === "object" ? (r.status as Record<string, unknown>).type : r.status);
+      const phase = typeof rawPhase === "string" ? rawPhase.toUpperCase() : "";
+      if (phase === "OVER" || phase === "FINISHED" || phase === "GAME_OVER" || phase === "SETTLED" || r.finished === true || st.finished === true) return false;
+      if (token) {
+        const list = (Array.isArray(f.seats) ? f.seats : Array.isArray(f.players) ? f.players : Array.isArray(r.seats) ? r.seats : Array.isArray(r.players) ? r.players : Array.isArray(r.members) ? r.members : null) as Array<Record<string, unknown>> | null;
+        if (list && list.some(s => s && typeof s.token === "string") && !list.some(s => s && s.token === token)) return false;
+      }
+      return true;
+    };
+    const has = (m: { get?: (k: string) => unknown; has?: (k: string) => boolean } | null | undefined) => {
+      if (!m) return false;
+      if (typeof m.get === "function") return isRoomActive(m.get(code));
+      return !!m.has?.(code);
+    };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
       ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["md",mdStore],["ww",wwStore],["kb",kbStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
-      ["tp", () => (dpStore.rooms as Map<string, {file?: {mode?: string}}>).get(code)?.file?.mode === "tp"],
-      ["fa", () => (dpStore.rooms as Map<string, {file?: {mode?: string}}>).get(code)?.file?.mode === "fa"],
+      ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
+      ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
       ["ba", () => has(baStore.rooms)],
     ];
-    const token = url.searchParams.get("token");
     const found = locateRoom(code, { party: c => { if (!partyStore.rooms.get(c)?.members.length) return false; if (!token) return true; try { partyStore.auth(c, token); return true; } catch { return false; } }, games });
     if (!found.matches.length) { res.statusCode = 404; res.end(JSON.stringify({ error: "没找到这个房间，可能已经结束了", code: found.code, matches: [] })); }
     else res.end(JSON.stringify(found));

@@ -16,7 +16,17 @@ export function ResumeRoom() {
         const code = party ? parsed[1] : parsed[2];
         const game = party ? undefined : parsed[1];
         if (game && game !== "dp" && !GAMES.some(item => item.id === game)) continue;
-        const response = await fetch("/api/locate?code=" + encodeURIComponent(code), { signal: controller.signal });
+        let token = "";
+        try {
+          const raw = localStorage.getItem(key) ?? "";
+          const parsedVal = JSON.parse(raw);
+          token = typeof parsedVal === "string" ? parsedVal : (parsedVal?.token ?? "");
+        } catch {
+          token = localStorage.getItem(key) ?? "";
+        }
+        const q = new URLSearchParams({ code });
+        if (token) q.set("token", token);
+        const response = await fetch("/api/locate?" + q.toString(), { signal: controller.signal });
         if (!response.ok && response.status !== 404) return;
         const { matches } = await response.json() as { matches: Match[] };
         if (controller.signal.aborted) return;
