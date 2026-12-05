@@ -255,6 +255,7 @@ const http = createServer((req, res) => {
       if (phase === "OVER" || phase === "FINISHED" || phase === "GAME_OVER" || phase === "SETTLED" || r.finished === true || st.finished === true) return false;
       if (token) {
         const list = (Array.isArray(f.seats) ? f.seats : Array.isArray(f.players) ? f.players : Array.isArray(r.seats) ? r.seats : Array.isArray(r.players) ? r.players : Array.isArray(r.members) ? r.members : null) as Array<Record<string, unknown>> | null;
+        if (list && list.length === 0) return false;
         if (list && list.some(s => s && typeof s.token === "string") && !list.some(s => s && s.token === token)) return false;
       }
       return true;
