@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-05-dbd-prop-guard-dev",dev:true,date:"2026-12-05",game:"黎明杀机",title:"黎明杀机道具翻开崩溃保护 + 30 款派对房结算验收（Gemini 验收，Claude 合并）",text:"Gemini 在派对房把除眼疾手快外的 30 款游戏逐款打到各自结算页并验证（结算页无遮挡、再来一局/返回派对房可点、返回后座位与语音保持），全部通过。过程中复现 1 个真实崩溃：克洛图斯疯人院地图 packages/game-data/maps.json 的 initial_prop_counts 里 survival 合计 13（其余地图均 12/12），第 13 个槽位 kind 为 undefined，presentation.ts 的 sampleVisual 与 feedbackEvents 读 visualCatalog[kind][state] 时抛 TypeError，整个 React 应用崩溃（含派对房与语音）。本次只在 presentation.ts 加了空值保护（label 回退到 visualKindNames/kind，back 颜色可选链，PROP_REVEALED 仅在 kind 为有效字符串时出反馈），没有改地图数据。待核对：克洛图斯疯人院哪一格应为 altruism 而不是 survival（使其恢复 12/12），核对后再改 maps.json。"},
   {id:"2026-12-05-dc-hard",date:"2026-12-05",game:"截码战",title:"截码战：新增进阶词库",text:"房主可以在大厅把词库从「标准」切到「进阶」：关键词换成抽象概念、神话典故、成语和冷门名词（比如“蝴蝶效应”“鸿门宴”“琥珀”），给线索更考脑子，截获也更刺激。默认仍是标准词库。"},
   {id:"2026-12-05-dc-hard-dev",dev:true,date:"2026-12-05",game:"截码战",title:"截码战进阶词库（Claude）",text:"新增 packages/decrypto/data/words.hard.zh.json（333 词，又删去 26 个过冷门词，已去掉与标准词库重复的词）；createDC 增加 opts.hard；DCSettings 增加 hard（可选，旧房间文件默认标准）；SET_SETTINGS 的 count/hard 均改为可选、只改传入的那项；大厅人数栏下加「标准/进阶」切换，非房主只显示标签。派对房默认标准，进入游戏大厅后房主可切换。"},
   { id: "2026-12-04-room-controls", date: "2026-12-04", game: "全站", title: "换设备接回原座位，房主可解散房间", text: "用原昵称进同一房间，确认后就能接着玩，手牌、身份和分数都保留。原设备在线时先请它确认。房主可解散独立游戏房或等待中的派对房。魔法运动员也修复了关闭选手介绍时重新弹出的问题。" },
