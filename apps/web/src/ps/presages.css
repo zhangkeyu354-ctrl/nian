@@ -238,9 +238,14 @@ body.ps-body { background: #17184a; }
 .ps-abs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 12px 0; }
 .ps-abs-one { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; padding: 6px; border-radius: 10px; }
 .ps-abs-one.mate { background: #f2c14e22; }
-@media (max-width: 360px) {
-  .ps-abs { gap: 6px; }
-  .ps-abs-one { width: 54px; min-width: 0; padding: 4px; }
+@media (max-width: 360px), (max-height: 680px) {
+  .ps-over { padding: 8px; }
+  .ps-over-card { padding: 12px 10px 10px; }
+  .ps-over-card h2 { font-size: 19px; margin: 2px 0; }
+  .ps-over-card p { margin: 3px 0; font-size: 13px; }
+  .ps-abs { gap: 4px 6px; margin: 4px 0; }
+  .ps-abs-one { width: 68px; min-width: 0; padding: 3px; font-size: 11px; gap: 2px; }
+  .ps-abs-one .ps-card.xs { --w: 34px; }
   .ps-abs-one > span { max-width: 100%; overflow-wrap: anywhere; }
 }
 .ps-log { padding-left: 20px; margin: 0; font-size: 13.5px; line-height: 1.7; }

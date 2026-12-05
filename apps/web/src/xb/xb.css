@@ -1080,6 +1080,7 @@
   background: #0a0b16cc;
   z-index: 20;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 16px;
 }
