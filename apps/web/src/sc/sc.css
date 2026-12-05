@@ -1022,3 +1022,8 @@
   .sc-app .sc-game .sc-board:not(.clue-board) { width: min(48vw, calc(100svh - 52px)); }
   .sc-app .sc-candidate .sc-word-card { max-width: 74px; }
 }
+/* calmer pass: only the 8 outer words matter, inner-facing words recede */
+.sc-app .sc-w.inner .sc-wt { color: #c2c7bf; font-weight: 600; }
+.sc-app .sc-w.outer .sc-wt { background: transparent; }
+.sc-app .sc-board .sc-leaf button.empty { color: #b4bbb1; }
+.sc-app .sc-candidate-strip { background: transparent; box-shadow: none; padding: 4px; }

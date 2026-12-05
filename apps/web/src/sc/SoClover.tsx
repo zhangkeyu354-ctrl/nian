@@ -276,7 +276,7 @@ function WordCard({
     >
       {words.map((w, i) => {
         const dir = (i + rotation) % 4;
-        const tone = highlight.includes(dir) ? " hot" : outer.includes(dir) ? " outer" : "";
+        const tone = highlight.includes(dir) ? " hot" : outer.length && !outer.includes(dir) ? " inner" : "";
         return (
           <span key={i} className={"sc-w e" + i + tone}>
             <b className={"sc-wt" + (w.length >= 4 ? " l4" : w.length === 3 ? " l3" : "")}>{w}</b>
@@ -308,9 +308,9 @@ function CloverBoard() {
   return <svg className="sc-board-base" viewBox="0 0 1000 1000" aria-hidden="true">
     <defs>
       <radialGradient id="sc-leaf-fill" cx="50%" cy="18%" r="85%">
-        <stop offset="0" stopColor="#5fc46a" />
+        <stop offset="0" stopColor="#4fb35b" />
         <stop offset=".55" stopColor="#3fa34d" />
-        <stop offset="1" stopColor="#2c8a3b" />
+        <stop offset="1" stopColor="#379a45" />
       </radialGradient>
       <filter id="sc-leaf-shadow" x="-10%" y="-10%" width="120%" height="130%">
         <feDropShadow dx="0" dy="6" stdDeviation="7" floodColor="#1d4a24" floodOpacity=".28" />
@@ -320,10 +320,8 @@ function CloverBoard() {
     <rect x="232" y="232" width="536" height="536" rx="34" fill="#2f8a3c" filter="url(#sc-leaf-shadow)" />
     {[0, 90, 180, 270].map((turn) => <g key={turn} transform={`rotate(${turn} 500 500)`}>
       <path d={LEAF_PATH} fill="url(#sc-leaf-fill)" stroke="#2a8038" strokeWidth="5" filter="url(#sc-leaf-shadow)" />
-      <path d="M232 110 C260 52 330 30 386 34" fill="none" stroke="#a6e39a" strokeWidth="7" strokeLinecap="round" opacity=".55" />
-      <rect x="270" y="118" width="460" height="118" rx="30" fill="#fdfdf9" stroke="#24742f" strokeOpacity=".35" strokeWidth="4" />
-      <rect x="276" y="124" width="448" height="10" rx="5" fill="#000" opacity=".06" />
-    </g>)}
+            <rect x="270" y="118" width="460" height="118" rx="30" fill="#fdfdf9" stroke="#24742f" strokeOpacity=".35" strokeWidth="4" />
+          </g>)}
     <rect x="250" y="250" width="500" height="500" rx="22" fill="#cfe5c6" />
   </svg>;
 }
@@ -355,7 +353,7 @@ function Leaf({
       style={{ left: `${zone.left / 10}%`, top: `${zone.top / 10}%`, width: `${zone.width / 10}%`, height: `${zone.height / 10}%`, "--sc-writing-width": `${BOARD_GEOMETRY.writing[0].width / BOARD_GEOMETRY.writing[0].height * 100}%`, "--sc-writing-height": `${BOARD_GEOMETRY.writing[0].height / BOARD_GEOMETRY.writing[0].width * 100}%` } as CSSProperties}
     >
       {editing ? <input autoFocus maxLength={8} value={draft ?? ""} onChange={(e) => onDraft?.(e.target.value)} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} onBlur={onCommit} aria-label={`第 ${index + 1} 片叶子的提示词`} />
-        : <button className={hasClue ? "written" : "empty"} disabled={!onClick} onClick={onClick}>{hasClue ? clue : <><small>✎</small><em>点这里写提示词</em></>}</button>}
+        : <button className={hasClue ? "written" : "empty"} disabled={!onClick} onClick={onClick}>{hasClue ? clue : <><small>✎</small><em>写提示词</em></>}</button>}
     </div>
   );
 }
@@ -473,7 +471,7 @@ function BoardView({
               aria-label={locked ? `卡位 ${i + 1}，已锁定` : `卡位 ${i + 1}`}
             >
               {card ? (
-                <WordCard words={card.words} rotation={rotation ?? 0} highlight={outerDirections[i].filter((direction) => activeLeaf !== null && activeLeaf !== undefined && leafSlots[activeLeaf].includes(i) && direction === activeLeaf)} outer={v.phase === "SOLVE" ? outerDirections[i] : []} />
+                <WordCard words={card.words} rotation={rotation ?? 0} highlight={outerDirections[i].filter((direction) => activeLeaf !== null && activeLeaf !== undefined && leafSlots[activeLeaf].includes(i) && direction === activeLeaf)} outer={outerDirections[i]} />
               ) : ghostCard && ghostPlacement ? (
                 <div className="sc-ghost-card"><WordCard words={ghostCard.words} rotation={ghostPlacement.rotation} /></div>
               ) : (
