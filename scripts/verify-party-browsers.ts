@@ -1,13 +1,16 @@
 import { chromium } from "playwright";
 import { strict as assert } from "node:assert";
+import { mkdirSync } from "node:fs";
+import { io } from "socket.io-client";
 import { solve, type Obj } from "../packages/reflex-race/src/engine.ts";
 
 const base = process.env.PARTY_TEST_URL ?? "http://127.0.0.1:3105";
 const browser = await chromium.launch({ headless: true, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
-const first = await browser.newContext({ permissions: ["microphone"] });
-const second = await browser.newContext({ permissions: ["microphone"] });
+const first = await browser.newContext({ permissions: ["microphone"], viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+const second = await browser.newContext({ permissions: ["microphone"], viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
 const a = await first.newPage(), b = await second.newPage();
 const errors: string[] = [];
+const fillers: { socket: ReturnType<typeof io>; token?: string }[] = [];
 for (const page of [a, b]) page.on("pageerror", error => errors.push(error.message));
 try {
   await a.goto(base + "/?party=new");
@@ -33,7 +36,23 @@ try {
     });
     assert.notEqual(candidateType, "relay", "local peers should choose direct ICE instead of TURN");
   }
-  for (const page of [a, b]) await page.evaluate(() => { (window as any).__partyPcBefore = [...(window as any).__partyVoicePeers.values()][0].pc; });
+  const voiceTrace = await Promise.all([a, b].map(page => page.evaluateHandle(() => {
+    const voice = (window as Window & { __partyVoicePeers?: Map<string, { pc: RTCPeerConnection }> }).__partyVoicePeers!;
+    const peer = Array.from(voice.values())[0].pc;
+    const states: string[] = [];
+    peer.addEventListener("connectionstatechange", () => states.push(peer.connectionState));
+    return { voice, peer, states };
+  })));
+  const assertVoice = async (stage: string) => {
+    for (const [index, trace] of voiceTrace.entries()) {
+      const state = await trace.evaluate(({ voice, peer, states }) => ({
+        same: Array.from(voice.values()).some(entry => entry.pc === peer),
+        current: peer.connectionState,
+        states,
+      }));
+      assert(state.same && state.current === "connected", `${stage} browser ${index + 1}: ${JSON.stringify(state)}`);
+    }
+  };
   await a.locator(".party-games button").filter({ hasText: "眼疾手快" }).click();
   await a.getByRole("button", { name: "带大家进入游戏" }).click();
   const playReflexRace = async () => {
@@ -45,8 +64,8 @@ try {
     for (const page of [a, b]) {
       await page.locator(".party-game").waitFor({ timeout: 20_000 });
       await page.getByTestId("rr-game").waitFor({ timeout: 20_000 });
-      assert.equal(await page.evaluate(() => [...(window as any).__partyVoicePeers.values()][0].pc === (window as any).__partyPcBefore), true);
     }
+    await assertVoice("眼疾手快开局");
     let lastCard = 0;
     for (let correct = 0; correct < 3; correct++) {
       await a.waitForFunction(previous => {
@@ -75,6 +94,49 @@ try {
   const replay = await playReflexRace();
   assert.notEqual(replay, firstGame);
   await result.locator("summary").click();
+  for (let number = 3; number <= 12; number++) {
+    const socket = io(base);
+    const filler: (typeof fillers)[number] = { socket };
+    fillers.push(filler);
+    const joined = await socket.timeout(5000).emitWithAck("party:join", { code, name: `测试成员${number}` });
+    assert(joined.ok, joined.error);
+    filler.token = joined.token;
+  }
+  const out = process.env.OUT ?? "output/party-short-results";
+  mkdirSync(out, { recursive: true });
+  for (const [index, page] of [a, b].entries()) {
+    const panel = page.locator(".party-result");
+    if (page === b) await panel.locator("summary").click();
+    const last = panel.getByRole("listitem").filter({ hasText: "测试成员12" });
+    await last.scrollIntoViewIfNeeded();
+    assert(await last.evaluate(row => {
+      const bounds = row.getBoundingClientRect();
+      const content = row.closest(".party-result-content")!.getBoundingClientRect();
+      const game = document.querySelector(".party-game")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+      return bounds.top >= content.top && bounds.bottom <= Math.min(content.bottom, innerHeight)
+        && content.bottom <= game.top + 1 && !!hit && row.contains(hit);
+    }), `browser ${index + 1}: 最后一行必须完整可见，结算不能盖住游戏`);
+    await page.screenshot({ path: `${out}/result-browser-${index + 1}.png` });
+    await panel.locator("summary").click();
+    assert.equal(await panel.getAttribute("open"), null);
+    const lastRank = page.getByTestId("rr-over").locator("ol li").last();
+    await lastRank.scrollIntoViewIfNeeded();
+    assert(await lastRank.evaluate(row => {
+      const bounds = row.getBoundingClientRect();
+      const bar = document.querySelector(".party-result")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+      return bounds.top >= bar.bottom && bounds.bottom <= innerHeight && !!hit && row.contains(hit);
+    }), `browser ${index + 1}: 收起后仍可看到游戏最后一名`);
+  }
+  for (const { socket, token } of fillers) {
+    const left = await socket.timeout(5000).emitWithAck("party:leave", { code, token });
+    assert(left.ok, left.error);
+    socket.disconnect();
+  }
+  await assertVoice("多人结算收起");
+  console.log("PASS: 12-row party results scroll to the last row on 320×568 and 360×640");
+  await result.locator("summary").click();
   await a.getByRole("button", { name: "换一款" }).click();
   for (const page of [a, b]) await page.locator(".party-lobby").waitFor({ timeout: 15_000 });
   await a.locator(".party-games button").filter({ hasText: "双胞胎" }).click();
@@ -86,8 +148,8 @@ try {
     await page.locator(".party-game").waitFor({ timeout: 20_000 });
     await page.locator(".tw-stage").waitFor({ timeout: 20_000 });
     assert.equal(await page.evaluate(() => localStorage.getItem("tw:" + new URL(location.href).searchParams.get("room"))), null);
-    assert.equal(await page.evaluate(() => [...(window as any).__partyVoicePeers.values()][0].pc === (window as any).__partyPcBefore), true);
   }
+  await assertVoice("换到双胞胎开局");
   assert.deepEqual(errors, []);
   await a.locator(".party-back-mini").click();
   for (const page of [a, b]) {
@@ -103,4 +165,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(`PASS: 2 browsers joined ${code}, completed two matches of 眼疾手快, replayed with the same players, returned to party, began 双胞胎 with the same voice peer, and host dissolved party`);
-} finally { await browser.close(); }
+} finally {
+  fillers.forEach(({ socket }) => socket.disconnect());
+  await browser.close();
+}
