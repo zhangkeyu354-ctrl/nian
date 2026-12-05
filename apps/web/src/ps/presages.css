@@ -47,7 +47,6 @@ body.ps-body { background: #17184a; }
 .ps-sub.small { font-size: 12.5px; font-weight: 500; }
 .ps-small { font-size: 12.5px; color: var(--ps-mute); }
 .ps-err { color: #fff; background: #c8324a; border-radius: 10px; padding: 6px 10px; margin: 4px 0 0; font-size: 13px; text-align: center; }
-.ps-err.float { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 60; max-width: 88vw; }
 .ps-icon { width: 36px; height: 36px; border-radius: 50%; background: #ffffff14; display: inline-grid; place-items: center; font-size: 17px; }
 
 /* ---------- Logo ---------- */
@@ -188,7 +187,8 @@ body.ps-body { background: #17184a; }
 .ps-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
 .ps-sheet-head b { color: var(--ps-gold); font-size: 17px; }
 .ps-x { width: 32px; height: 32px; border-radius: 50%; background: #ffffff14; }
-.ps-sheet-body { overflow: auto; padding: 6px 16px calc(18px + env(safe-area-inset-bottom)); }
+.ps-sheet-footer { flex: none; padding: 6px 16px calc(12px + env(safe-area-inset-bottom)); }
+.ps-sheet-body { min-height: 0; overflow: auto; padding: 6px 16px calc(18px + env(safe-area-inset-bottom)); }
 .ps-play-head { display: flex; justify-content: center; margin: 2px 0 8px; }
 .ps-play-head .ps-card { --w: 120px; }
 .ps-step { margin: 10px 0 6px; font-weight: 700; color: #f6e7b8; font-size: 14px; }
