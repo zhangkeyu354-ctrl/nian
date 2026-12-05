@@ -1,0 +1,128 @@
+[
+  {
+    "game": "sc",
+    "people": 1,
+    "mode": "不补",
+    "outcome": "通过",
+    "step": "派对断线恢复原游戏座位"
+  },
+  {
+    "game": "sc",
+    "people": 1,
+    "mode": "补人机",
+    "outcome": "不适用",
+    "step": "适配器未提供人机"
+  },
+  {
+    "game": "sc",
+    "people": 2,
+    "mode": "不补",
+    "outcome": "通过",
+    "step": "派对断线恢复原游戏座位"
+  },
+  {
+    "game": "sc",
+    "people": 2,
+    "mode": "补人机",
+    "outcome": "不适用",
+    "step": "适配器未提供人机"
+  },
+  {
+    "game": "sc",
+    "people": 3,
+    "mode": "不补",
+    "outcome": "通过",
+    "step": "派对断线恢复原游戏座位"
+  },
+  {
+    "game": "sc",
+    "people": 3,
+    "mode": "补人机",
+    "outcome": "不适用",
+    "step": "适配器未提供人机"
+  },
+  {
+    "game": "sc",
+    "people": 4,
+    "mode": "不补",
+    "outcome": "通过",
+    "step": "派对断线恢复原游戏座位"
+  },
+  {
+    "game": "sc",
+    "people": 4,
+    "mode": "补人机",
+    "outcome": "不适用",
+    "step": "适配器未提供人机"
+  },
+  {
+    "game": "sc",
+    "people": 6,
+    "mode": "不补",
+    "outcome": "通过",
+    "step": "派对断线恢复原游戏座位"
+  },
+  {
+    "game": "sc",
+    "people": 6,
+    "mode": "补人机",
+    "outcome": "不适用",
+    "step": "适配器未提供人机"
+  },
+  {
+    "game": "sc",
+    "people": 7,
+    "mode": "不补",
+    "outcome": "通过",
+    "step": "派对断线恢复原游戏座位"
+  },
+  {
+    "game": "sc",
+    "people": 7,
+    "mode": "补人机",
+    "outcome": "不适用",
+    "step": "适配器未提供人机"
+  },
+  {
+    "game": "sc",
+    "people": 1,
+    "mode": "独立房",
+    "outcome": "通过",
+    "step": "独立房准备并开局"
+  },
+  {
+    "game": "sc",
+    "people": 2,
+    "mode": "独立房",
+    "outcome": "通过",
+    "step": "独立房准备并开局"
+  },
+  {
+    "game": "sc",
+    "people": 3,
+    "mode": "独立房",
+    "outcome": "通过",
+    "step": "已开局，从新连接恢复座位"
+  },
+  {
+    "game": "sc",
+    "people": 4,
+    "mode": "独立房",
+    "outcome": "通过",
+    "step": "已开局，从新连接恢复座位"
+  },
+  {
+    "game": "sc",
+    "people": 6,
+    "mode": "独立房",
+    "outcome": "通过",
+    "step": "已开局，从新连接恢复座位"
+  },
+  {
+    "game": "sc",
+    "people": 7,
+    "mode": "独立房",
+    "outcome": "通过",
+    "step": "已开局，从新连接恢复座位"
+  }
+]

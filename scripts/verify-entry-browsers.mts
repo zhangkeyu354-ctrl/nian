@@ -1,7 +1,8 @@
-import {chromium, type Page} from 'playwright';import {readFileSync, appendFileSync} from 'node:fs';
-const base='http://127.0.0.1:3400', out=process.argv[2], js=readFileSync(process.argv[3],'utf8'), only=process.argv[4]?.split(',');
-const log=(s:string)=>{console.log(s);appendFileSync('/tmp/bx.log',s+'\n')};
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome',args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
+import {chromium, type Page} from 'playwright';import {readFileSync, appendFileSync, mkdirSync} from 'node:fs';
+const base=process.env.ENTRY_TEST_URL??'http://127.0.0.1:3400', out=process.argv[2], js=readFileSync(process.argv[3],'utf8'), only=process.argv[4]?.split(',');
+mkdirSync(out,{recursive:true});
+const log=(s:string)=>{console.log(s);appendFileSync(out+'/entry-browsers.log',s+'\n')};
+const b=await chromium.launch({...(process.platform==='win32'?{}:{executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'}),args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
 const mk=async()=>{const c=await b.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true});await c.grantPermissions(['microphone']);const p=await c.newPage();p.setDefaultTimeout(9000);const errs:string[]=[];p.on('pageerror',e=>errs.push(e.message.slice(0,80)));return {c,p,errs}};
 const brief=async(p:Page)=>{const btn=p.getByRole('button',{name:'我看懂了'});try{await btn.click({timeout:12000})}catch{}};
 const inGame=async(p:Page,t=12000)=>{try{await p.locator('.party-game, .party-wait').first().waitFor({timeout:t});return true}catch{return false}};
@@ -16,10 +17,13 @@ for(const g of games){
   // 客人在大厅输入派对房号加入
   await G.p.goto(base);await G.p.getByTestId('hall-code').fill(code);await G.p.getByTestId('hall-join').click();
   await G.p.locator('.party-lobby').waitFor({timeout:12000});r.push('房号加入✓');
+  const C=g==='sc'?await mk():null;
+  if(C){await C.p.goto(base);await C.p.getByTestId('hall-code').fill(code);await C.p.getByTestId('hall-join').click();await C.p.locator('.party-lobby').waitFor({timeout:12000})}
   await H.p.locator('.party-games button[data-game="'+g+'"]').click();
   const bots=H.p.locator('.party-detail input[type=checkbox]');if(await bots.count())await bots.first().check().catch(()=>{});
   await H.p.locator('.party-detail .party-start-button').click();
   await Promise.all([brief(H.p),brief(G.p)]);
+  if(C){await C.p.locator('.sc-app').waitFor();for(const seat of [H,G,C])await seat.p.getByRole('button',{name:'我准备好了'}).click();await H.p.getByRole('button',{name:'开始游戏'}).click()}
   r.push(await inGame(H.p)&&await inGame(G.p)?'进游戏✓':'进游戏✗');
   await H.p.waitForTimeout(1500);
   const low=await H.p.evaluate(js) as string[];if(low.length)r.push('低对比['+low.join('|')+']');
@@ -35,6 +39,7 @@ for(const g of games){
   const ok3=await inGame(G3.p,15000)||await G3.p.locator('.party-lobby').isVisible();r.push(ok3?'局中加入✓':'局中加入✗');
   if(G3.errs.length)r.push('G3报错:'+G3.errs.join('|'));
   await G3.c.close();
+  if(C)await C.c.close();
  }catch(e){r.push('ERR '+String(e).split('\n')[0].slice(0,100));await H.p.screenshot({path:out+'/'+g+'-err.png'}).catch(()=>{})}
  if(H.errs.length)r.push('H报错:'+H.errs.join('|'));if(G.errs.length)r.push('G报错:'+G.errs.join('|'));
  log(g+'  '+r.join(' '));

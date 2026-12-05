@@ -39,6 +39,7 @@ const MiaoDian = lazy(() => import("./md/MiaoDian.tsx").then(m => ({default:m.Mi
 const Spots = lazy(() => import("./sp/Spots.tsx").then(m => ({default:m.Spots})));
 const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins})));
 const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
+const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.SoClover})));
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
 const q = new URLSearchParams(location.search);
@@ -89,6 +90,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "fl": return <Flip7 {...credentials} />;
     case "dd": return <DoodleDash {...credentials} />;
     case "dc": return <Decrypto {...credentials} />;
+    case "sc": return <SoClover {...credentials} />;
     case "tw": return <Twins {...credentials} />;
     case "sp": return <Spots {...credentials} />;
     case "wt": return <Suspense fallback={null}><WitchTown {...credentials} /></Suspense>;
@@ -142,6 +144,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={null}><MiaoDian /></Suspense>
     ) : q.get("game") === "dc" ? (
       <Suspense fallback={null}><Decrypto /></Suspense>
+    ) : q.get("game") === "sc" ? (
+      <Suspense fallback={null}><SoClover /></Suspense>
     ) : q.get("game") === "sp" ? (
       <Suspense fallback={null}><Spots /></Suspense>
     ) : q.get("game") === "tw" ? (

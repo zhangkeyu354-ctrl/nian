@@ -15,7 +15,7 @@ type Reply = { ok: boolean; error?: string; code: string; token: string; memberI
 type Cell = { game: string; people: number; mode: string; outcome: string; step: string; detail?: string };
 const cells: Cell[] = [];
 const clients = new Set<Socket>();
-const actionGames = new Set(["dd", "dm", "du", "jx", "md", "nd", "nn", "hd", "fl", "ps", "rk", "sk", "sp", "ss", "tc", "tw", "ww", "dc"]);
+const actionGames = new Set(["dd", "dm", "du", "jx", "md", "nd", "nn", "hd", "fl", "ps", "rk", "sk", "sp", "ss", "tc", "tw", "ww", "dc", "sc"]);
 const lobbyGames = new Set(["cn", "ma", "rr", "kb", "ta", "bf"]);
 async function connect() {
   const socket = io(base, { transports: ["websocket"], reconnection: false, timeout: 15000 });
@@ -170,6 +170,14 @@ for (const game of snapshot.games) {
           }
           before = ok(await ack(host, "dc:join", credentials)).snapshot as unknown as typeof before;
         }
+        if (game.game === "sc" && people >= game.min) {
+          for (const [socket, player] of entered) {
+            const auth = { code: player.code, token: player.token };
+            const snapshot = ok(await ack(socket, "sc:join", auth)).snapshot as unknown as typeof before;
+            ok(await ack(socket, "sc:action", { ...auth, version: snapshot.version, seq: snapshot.nextSeq, action: { type: "READY_LOBBY" } }));
+          }
+          before = ok(await ack(host, "sc:join", credentials)).snapshot as unknown as typeof before;
+        }
         const started = await ack(host, game.game + (lobby ? ":lobby" : ":action"), {
           ...credentials,
           ...(!lobby && !["jx", "md", "ww"].includes(game.game) ? { version: before.version } : {}),
@@ -218,7 +226,7 @@ for (const game of snapshot.games) {
     console.log(JSON.stringify(cell));
   }
 }
-for (const game of snapshot.games.filter(game => ["dd", "rk", "rr"].includes(game.game))) {
+for (const game of snapshot.games.filter(game => ["dd", "rk", "rr", "sc"].includes(game.game))) {
   if (process.env.ENTRY_GAME && !process.env.ENTRY_GAME.split(",").includes(game.game)) continue;
   const counts = [...new Set([1, game.min - 1, game.min, Math.floor((game.min + game.max) / 2), game.max, game.max + 1])];
   const prefix = game.game;
@@ -251,7 +259,7 @@ for (const game of snapshot.games.filter(game => ["dd", "rk", "rr"].includes(gam
         }
       }
       cell.step = "独立房准备并开局";
-      if (prefix !== "rr") for (const seat of seats) ok(await act(seat, { type: "READY" }));
+      if (prefix !== "rr") for (const seat of seats) ok(await act(seat, { type: prefix === "sc" ? "READY_LOBBY" : "READY" }));
       const start = await act(seats[0], { type: "START" });
       if (people < game.min) {
         assert.equal(start.ok, false);

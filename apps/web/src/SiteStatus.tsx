@@ -11,7 +11,7 @@ const NAMES: Record<string, string> = {
 const WS_GAME: Record<string, string> = {
   room: "黎明杀机", ma: "魔法运动员", cn: "行动代号", dm: "请留遗言", rk: "拉密", ss: "汽水走私犯", du: "反转王牌", tc: "巨嘴鸟", dd: "秒懂",
   ps: "奥秘小队", sk: "骷髅王", rr: "眼疾手快", xb: "瞎掰王", dp: "传情画意 / 纽约伪画家", nd: "脑洞量表", kb: "卡里巴湖", bf: "魔王试炼",
-  ta: "我们之中的威胁", wt: "女巫镇", nn: "忍者之夜", md: "喵电感应", jx: "JinxO", ww: "一智千金", tw: "双胞胎", dc: "截码战", sp: "狗运当骰",
+  ta: "我们之中的威胁", wt: "女巫镇", nn: "忍者之夜", md: "喵电感应", jx: "JinxO", ww: "一智千金", tw: "双胞胎", dc: "截码战", sc: "幸运四叶草", sp: "狗运当骰",
   cs: "犯罪现场", ba: "双黑A五十K",
 };
 const fmtBytes = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : (n / 1e3).toFixed(0) + " KB");

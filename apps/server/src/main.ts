@@ -32,6 +32,7 @@ import { drawingParty } from "./party-adapters/drawing.ts";
 import { xiabaiwangParty } from "./party-adapters/xb.ts";
 import { dbdParty } from "./party-adapters/dbd.ts";
 import { decryptoParty } from "./party-adapters/dc.ts";
+import { soCloverParty } from "./party-adapters/sc.ts";
 import { witchTownParty } from "./party-adapters/wt.ts";
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
@@ -64,6 +65,7 @@ import { attachNaodongScale } from "./nd-rooms.ts";
 import { attachJinxO } from "./jx-rooms.ts";
 import { attachTwins } from "./tw-rooms.ts";
 import { attachDecrypto } from "./dc-rooms.ts";
+import { attachSoClover } from "./sc-rooms.ts";
 import { attachMiaoDian } from "./md-rooms.ts";
 import { attachWitsWagers } from "./ww-rooms.ts";
 import { attachKariba } from "./kb-rooms.ts";
@@ -216,6 +218,7 @@ const http = createServer((req, res) => {
         jxRooms: jxStore.rooms.size,
         twRooms: twStore.rooms.size,
         dcRooms: dcStore.rooms.size,
+        scRooms: scStore.rooms.size,
         mdRooms: mdStore.rooms.size,
         wwRooms: wwStore.rooms.size,
         kbRooms: kbStore.rooms.size,
@@ -267,7 +270,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["md",mdStore],["ww",wwStore],["kb",kbStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["ww",wwStore],["kb",kbStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -288,7 +291,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["md", mdStore], ["ww", wwStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["ww", wwStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -531,6 +534,11 @@ const dcStore = attachDecrypto(
   resolve(process.env.DC_DATA_DIR ?? join(DATA, "../dc-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.DC_ALLOW_FIXED_SEED === "1" },
 );
+const scStore = attachSoClover(
+  io,
+  resolve(process.env.SC_DATA_DIR ?? join(DATA, "../sc-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.SC_ALLOW_FIXED_SEED === "1" },
+);
 const wwStore = attachWitsWagers(
   io,
   resolve(process.env.WW_DATA_DIR ?? join(DATA, "../ww-rooms")),
@@ -677,6 +685,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   xiabaiwangParty(xbStore.rooms, resolve(process.env.XB_DATA_DIR ?? join(DATA, "../xb-rooms"))),
   dbdParty(store, DATA),
   decryptoParty(dcStore.rooms, resolve(process.env.DC_DATA_DIR ?? join(DATA, "../dc-rooms"))),
+  soCloverParty(scStore.rooms, resolve(process.env.SC_DATA_DIR ?? join(DATA, "../sc-rooms"))),
   ...(wtStore ? [witchTownParty(wtStore)] : []),
 ]);
 attachVoice(io, partyStore);

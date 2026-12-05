@@ -1,0 +1,15 @@
+
+> dbd-boardgame-private@0.2.2 test
+> vitest run
+
+
+ RUN  v5.0.5 E:/DBD-BoardGame-Web-so-clover
+
+
+ Test Files  212 passed | 1 skipped (213)
+      Tests  2396 passed | 1 skipped (2397)
+   Start at  16:31:35
+   Duration  994.59s (tests 98%, import 1%)
+
+    Isolate  213 workers spawned · ~265ms startup each (spawn + environment, per file)
+             at least ~56.12s faster with isolate: false — reuses workers across files instead of one per file
