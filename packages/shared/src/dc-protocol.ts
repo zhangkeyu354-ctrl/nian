@@ -1,12 +1,12 @@
 import type { DCCommand, DCView, Team } from "../../decrypto/src/index.ts";
 export const DC_EVENTS = { create: "dc:create", join: "dc:join", claim: "dc:claim", action: "dc:action", update: "dc:update" } as const;
-export interface DCSettings { count: number }
+export interface DCSettings { count: number; hard?: boolean }
 type Payload<T> = T extends unknown ? Omit<T, "seat" | "seq"> : never;
 export type DCAction =
   | Payload<DCCommand>
   | { type: "READY" }
   | { type: "SEEN"; ids: string[] }
-  | { type: "SET_SETTINGS"; count: number }
+  | { type: "SET_SETTINGS"; count?: number; hard?: boolean }
   | { type: "TEAM"; team: Team }
   | { type: "SHUFFLE_TEAMS" }
   | { type: "START"; seed?: number }

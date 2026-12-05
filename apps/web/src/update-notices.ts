@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"2026-12-05-dc-hard",date:"2026-12-05",game:"截码战",title:"截码战：新增进阶词库",text:"房主可以在大厅把词库从「标准」切到「进阶」：关键词换成抽象概念、神话典故、成语和冷门名词（比如“蝴蝶效应”“鸿门宴”“琥珀”），给线索更考脑子，截获也更刺激。默认仍是标准词库。"},
+  {id:"2026-12-05-dc-hard-dev",dev:true,date:"2026-12-05",game:"截码战",title:"截码战进阶词库（Claude）",text:"新增 packages/decrypto/data/words.hard.zh.json（359 词，已去掉与标准词库重复的词）；createDC 增加 opts.hard；DCSettings 增加 hard（可选，旧房间文件默认标准）；SET_SETTINGS 的 count/hard 均改为可选、只改传入的那项；大厅人数栏下加「标准/进阶」切换，非房主只显示标签。派对房默认标准，进入游戏大厅后房主可切换。"},
   {id:"2026-12-05-party-top",date:"2026-12-05",game:"派对房",title:"派对房：游戏顶部按钮不再被挡",text:"在派对房里开打后，部分游戏（Flip 7、犯人在跳舞、狗运当骰、奥秘小队、卡里巴湖、魔王试炼）的菜单、记录、规则按钮会钻到派对栏下面点不到，现在已修好。"},
   {id:"2026-12-05-party-top-dev",dev:true,date:"2026-12-05",game:"派对房",title:"派对房顶栏遮挡修复 + 房主/玩家全游戏检查（Claude）",text:"原因：游戏用 100dvh 当整屏高，派对里游戏区比屏幕矮一条派对栏，游戏高出一截被滚上去，顶栏压在派对栏下。修法：35 个游戏样式文件里的 Ndvh/svh/vh 统一改为 var(--app-h)/calc(N * var(--app-vh))，派对外回退原单位不变；PartyShell 的 PartyGame 用 ResizeObserver 把游戏区高度写进 --app-h/--app-vh。新增 scripts/verify-party-roles.ts：31 款游戏房主+玩家两部手机从派对进到对局，逐按钮 elementFromPoint 检测遮挡并列出两边按钮差异；派对造成的遮挡 13→0，verify-party-docks 全过。以后新游戏的整屏高请写 var(--app-h, 100dvh)。"},
   {id:"2026-12-04-fl",date:"2026-12-04",game:"Flip 7",title:"新游戏：Flip 7",text:"2–10 人的翻牌赌胆游戏。轮到你就选：再翻一张，还是见好就收？翻到和自己重复的数字就爆牌、本轮 0 分；凑满 7 张不同数字直接 +15 分。还有冻结、连抽三张、第二次机会三种行动牌，先到 200 分获胜。游戏里能随时看剩余牌和你的爆牌概率，人不够可以加人机。"},

@@ -5,8 +5,11 @@
 // 两队同时满足条件或第 8 轮结束仍无胜负：分数 = 截获 − 失误，高者胜；仍平 → 各自猜对方 4 个关键词，猜中多者胜；再平则平局。
 // 网页做法：两队的线索同时写；之后两队同时解码己方、截获对方（官方是依次进行，结果相同，只是更快）。
 import bank from "../data/words.zh.json" with { type: "json" };
+import hardBank from "../data/words.hard.zh.json" with { type: "json" };
 
 export const WORDS: string[] = bank as string[];
+// 进阶词库：抽象概念、典故、神话、成语等，房主可在大厅开启
+export const HARD_WORDS: string[] = hardBank as string[];
 export const MIN_PLAYERS = 4, MAX_PLAYERS = 8, MAX_ROUNDS = 8, CLUE_MAX = 20;
 export type Team = 0 | 1;
 export const TEAM_NAMES = ["白队", "黑队"] as const;
@@ -80,7 +83,7 @@ const same = (a: number[] | null, b: number[]) => !!a && a.every((x, i) => x ===
 const blank = (): DCDraft => ({ decode: [0, 0, 0], intercept: [0, 0, 0] });
 export const norm = (w: string) => w.replace(/\s+/g, "").toLowerCase();
 
-export function createDC(players: { name: string; team: Team }[], opts: { seed: number; avoid?: string[] }): DCState {
+export function createDC(players: { name: string; team: Team }[], opts: { seed: number; avoid?: string[]; hard?: boolean }): DCState {
   ensure(players.length >= MIN_PLAYERS && players.length <= MAX_PLAYERS, "人数必须为 4–8");
   const members: [number[], number[]] = [[], []];
   players.forEach((p, i) => members[p.team].push(i));
@@ -93,8 +96,9 @@ export function createDC(players: { name: string; team: Team }[], opts: { seed: 
     tiebreak: [null, null], tiebreakHits: null, used: [], seq: players.map(() => 0),
   };
   const avoid = new Set(opts.avoid ?? []);
-  const fresh = WORDS.filter((w) => !avoid.has(w));
-  const pool = (fresh.length >= 8 ? fresh : WORDS).slice();
+  const bankAll = opts.hard ? HARD_WORDS : WORDS;
+  const fresh = bankAll.filter((w) => !avoid.has(w));
+  const pool = (fresh.length >= 8 ? fresh : bankAll).slice();
   for (const t of [0, 1] as Team[]) for (let k = 0; k < 4; k++) s.teams[t].words.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
   s.used = [...s.teams[0].words, ...s.teams[1].words];
   s.teams[0].turn = Math.floor(rand(s) * members[0].length);
