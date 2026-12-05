@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clearRoomCredential } from "./RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
 import type { Command, GameState } from "../../../packages/shared/src/types.ts";
@@ -21,6 +21,7 @@ export interface NetBinding {
   /** 提交命令；成功返回 null，失败返回中文原因 */
   send: (c: Command) => Promise<string | null>;
   leave: () => void;
+  roomAction?: ReactNode;
 }
 
 const tokenKey = (code: string) => "dbd-seat-" + code;
@@ -77,7 +78,10 @@ export function useRoom(code: string | null, partyToken?: string) {
         setSnap(res.snapshot);
         if (res.replaced) clearRoomCredential("dbd", code, tokenKey(code));
         setError(res.replaced ? "座位已在其他设备登录" : "");
-      } else setError(res.error);
+      } else {
+        if (res.code === "NO_ROOM") clearRoomCredential("dbd", code, tokenKey(code));
+        setError(res.error);
+      }
     };
     const onUpdate = (v: RoomSnapshot) => {
       if (v.code !== code) return;

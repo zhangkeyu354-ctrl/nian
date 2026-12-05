@@ -56,6 +56,11 @@ try {
       const button = h.getByRole("button", { name: "解散房间", exact: true });
       try { await button.waitFor({ timeout: 10_000 }); }
       catch (error) { throw Error(`${game}: dissolve button missing. ${await h.locator("body").innerText()}`, { cause: error }); }
+      if (game === "dbd") {
+        await g.getByTestId("lobby-room").waitFor({ timeout: 10_000 });
+        const noOverflow = await h.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
+        assert.equal(noOverflow, true, "DBD mobile lobby fits the viewport");
+      }
       assert.equal(await g.getByRole("button", { name: "解散房间", exact: true }).count(), 0, game);
       await button.tap({ timeout: 10_000 });
       for (const page of [h, g]) await page.waitForFunction(key => !localStorage.getItem(key), key, { timeout: 10_000 });
