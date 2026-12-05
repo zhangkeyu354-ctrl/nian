@@ -917,7 +917,7 @@
 .sc-app .sc-board,
 .sc-app .sc-board.clue-board {
   container-type: inline-size;
-  width: min(calc(100vw - 8px), 560px, calc(100svh - 250px));
+  width: min(calc(100vw - 8px), 560px, calc(var(--app-h, 100svh) - 250px));
   min-width: 300px;
   height: auto;
   aspect-ratio: 1;
@@ -1011,15 +1011,15 @@
 .sc-app .sc-review-cards > div { width: 120px; height: 120px; }
 
 @media (orientation: landscape) and (max-height: 450px) {
-  .sc-app .sc-game .sc-board { width: min(48vw, calc(100svh - 52px)); min-width: 0; }
+  .sc-app .sc-game .sc-board { width: min(48vw, calc(var(--app-h, 100svh) - 52px)); min-width: 0; }
 }
-.sc-app .sc-board:not(.clue-board) { width: min(calc(100vw - 8px), 560px, calc(100svh - 400px)); }
+.sc-app .sc-board:not(.clue-board) { width: min(calc(100vw - 8px), 560px, calc(var(--app-h, 100svh) - 400px)); }
 @media (max-height: 780px) {
   .sc-app .sc-candidate .sc-word-card { max-width: 86px; }
   .sc-app .sc-candidate-strip { gap: 5px; padding: 5px; }
 }
 @media (orientation: landscape) and (max-height: 450px) {
-  .sc-app .sc-game .sc-board:not(.clue-board) { width: min(48vw, calc(100svh - 52px)); }
+  .sc-app .sc-game .sc-board:not(.clue-board) { width: min(48vw, calc(var(--app-h, 100svh) - 52px)); }
   .sc-app .sc-candidate .sc-word-card { max-width: 74px; }
 }
 /* calmer pass: only the 8 outer words matter, inner-facing words recede */
