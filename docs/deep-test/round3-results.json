@@ -348,5 +348,191 @@
     "settingsNote": "普通房与派对房使用房主合法目标分 target=3（未改规则）",
     "layoutIssues": [],
     "errors": []
+  },
+  {
+    "game": "ma",
+    "title": "魔法运动员",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "2人随机模式完整跑完4场比赛至over",
+        "ok": true
+      },
+      {
+        "name": "终局完整跑完4场赛道",
+        "ok": false
+      }
+    ],
+    "settingsNote": "普通房与派对房使用房主合法设置 deal=random（随机发4名选手，未改规则）",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dd",
+    "title": "灵魂画手",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "选号后进入DRAW且画手提交带笔触画作成功",
+        "ok": true
+      },
+      {
+        "name": "作画超时后tickDD自动停笔进入REVEAL",
+        "ok": false
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dc",
+    "title": "截码战",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": false,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "两队加密者提交3条线索后进入GUESS阶段",
+        "ok": true
+      },
+      {
+        "name": "首轮不截获且两队各持4个关键词",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ta",
+    "title": "星际威胁",
+    "normalSettled": false,
+    "partySettled": false,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": false,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "4人局固定种子完整打到over终局",
+        "ok": true
+      },
+      {
+        "name": "终局存在明确获胜阵营(crew或menace)",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "bf",
+    "title": "魔王试炼",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "选定先手英雄后进入action战斗阶段",
+        "ok": true
+      },
+      {
+        "name": "放弃挑战立即进入lost终局状态",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dm",
+    "title": "临终遗言",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": false,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "4人局正确分配身份池与证据池",
+        "ok": true
+      },
+      {
+        "name": "杀手夜间行凶后进入VICTIM_EVIDENCE阶段",
+        "ok": true
+      }
+    ],
+    "settingsNote": "语音/发言环节通过合法「结束发言 / 结束辩护」按钮推进完整对局",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ba",
+    "title": "黑A 510K",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "4人52张牌完整出牌至RESULT终局",
+        "ok": true
+      },
+      {
+        "name": "终局存在明确获胜方与出完顺序",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "cs",
+    "title": "犯罪现场",
+    "normalSettled": false,
+    "partySettled": false,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": false,
+    "privacyOk": false,
+    "ruleChecks": [
+      {
+        "name": "鉴证专家选定地点后进入夜晚选证阶段",
+        "ok": true
+      },
+      {
+        "name": "凶手选定线索与手段后记录正确答案answer",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
   }
 ]

@@ -221,7 +221,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
     for (let step = 0; step < maxSteps; step++) {
       const hSnap = snaps.get(seats[0].seat);
       if (hSnap?.view?.phase === "FINISHED" || hSnap?.view?.phase === "GAME_OVER") return true;
-      if (step === 6 && !didMid && onMidGame) {
+      if (step === 2 && !didMid && onMidGame) {
         didMid = true;
         await onMidGame();
       }
