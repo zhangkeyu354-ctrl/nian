@@ -1,0 +1,187 @@
+[
+  {
+    "game": "tc",
+    "title": "巨嘴鸟",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "拿取非空列后卡牌计入手牌且轮次推进",
+        "ok": true
+      },
+      {
+        "name": "固定种子完整打到FINISHED且有终局分数",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ps",
+    "title": "奥秘小队",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "4人局固定种子完整打到FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局有明确获胜队伍",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "du",
+    "title": "反转王牌",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "2人目标2分固定种子完整打到FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局存在达到目标分的胜者",
+        "ok": true
+      }
+    ],
+    "settingsNote": "普通房与派对房用房主合法设置 target=3（最低门槛，未改规则）",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "sk",
+    "title": "骷髅王",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "10轮完整计分至FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局所有玩家均有数值总分",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "sp",
+    "title": "狗运当骰",
+    "normalSettled": true,
+    "partySettled": false,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": false,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "2人局固定种子完整打到FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局存在凑齐6只狗的胜者",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "tw",
+    "title": "双胞胎",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "配对阶段超时自动推进不卡死",
+        "ok": true
+      },
+      {
+        "name": "每轮发11张不重复图片槽位",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "nn",
+    "title": "忍者之夜",
+    "normalSettled": false,
+    "partySettled": false,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": false,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "4人局固定种子完整打到FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局存在达到10分获胜者",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ww",
+    "title": "一智千金",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "答题阶段超时自动推进不卡死",
+        "ok": true
+      },
+      {
+        "name": "3人局初始化筹码与题目完整",
+        "ok": false
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  }
+]
