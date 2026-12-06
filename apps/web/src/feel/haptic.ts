@@ -17,8 +17,8 @@ const listeners = new Set<(on: boolean) => void>();
 export function getHapticEnabled(): boolean {
   try {
     const direct = localStorage.getItem(KEY);
-    if (direct === "0") return false;
-    if (direct === "1") return true;
+    if (direct === "off") return false;
+    if (direct === "on") return true;
     const raw = localStorage.getItem(DBD_SETTINGS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as { vibration?: unknown };
@@ -32,7 +32,7 @@ export function getHapticEnabled(): boolean {
 
 export function setHapticEnabled(on: boolean): void {
   try {
-    localStorage.setItem(KEY, on ? "1" : "0");
+    localStorage.setItem(KEY, on ? "on" : "off");
     const raw = localStorage.getItem(DBD_SETTINGS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Record<string, unknown>;

@@ -1,0 +1,225 @@
+{
+  "demo": {
+    "errors": []
+  },
+  "hall": {
+    "errors": []
+  },
+  "games": [
+    {
+      "id": "sc",
+      "title": "幸运四叶草",
+      "errors": []
+    },
+    {
+      "id": "fl",
+      "title": "Flip 7",
+      "errors": []
+    },
+    {
+      "id": "hd",
+      "title": "犯人在跳舞",
+      "errors": []
+    },
+    {
+      "id": "sp",
+      "title": "狗运当骰",
+      "errors": []
+    },
+    {
+      "id": "dc",
+      "title": "截码战",
+      "errors": []
+    },
+    {
+      "id": "tw",
+      "title": "双胞胎",
+      "errors": []
+    },
+    {
+      "id": "dd",
+      "title": "秒懂",
+      "errors": []
+    },
+    {
+      "id": "nn",
+      "title": "忍者之夜",
+      "errors": []
+    },
+    {
+      "id": "ps",
+      "title": "奥秘小队",
+      "errors": []
+    },
+    {
+      "id": "tc",
+      "title": "巨嘴鸟",
+      "errors": []
+    },
+    {
+      "id": "ww",
+      "title": "一智千金",
+      "errors": []
+    },
+    {
+      "id": "md",
+      "title": "喵电感应",
+      "errors": []
+    },
+    {
+      "id": "jx",
+      "title": "JinxO",
+      "errors": []
+    },
+    {
+      "id": "ba",
+      "title": "双黑A五十K",
+      "errors": []
+    },
+    {
+      "id": "cs",
+      "title": "犯罪现场",
+      "errors": []
+    },
+    {
+      "id": "ma",
+      "title": "魔法运动员",
+      "errors": []
+    },
+    {
+      "id": "sk",
+      "title": "骷髅王",
+      "errors": []
+    },
+    {
+      "id": "du",
+      "title": "反转王牌",
+      "errors": []
+    },
+    {
+      "id": "bf",
+      "title": "魔王试炼",
+      "errors": []
+    },
+    {
+      "id": "ta",
+      "title": "我们之中的威胁",
+      "errors": []
+    },
+    {
+      "id": "kb",
+      "title": "卡里巴湖",
+      "errors": []
+    },
+    {
+      "id": "nd",
+      "title": "脑洞量表",
+      "errors": []
+    },
+    {
+      "id": "ss",
+      "title": "汽水走私犯",
+      "errors": []
+    },
+    {
+      "id": "rk",
+      "title": "拉密",
+      "errors": []
+    },
+    {
+      "id": "xb",
+      "title": "瞎掰王",
+      "errors": []
+    },
+    {
+      "id": "wt",
+      "title": "女巫镇",
+      "errors": []
+    },
+    {
+      "id": "tp",
+      "title": "传情画意",
+      "errors": []
+    },
+    {
+      "id": "fa",
+      "title": "纽约伪画家",
+      "errors": []
+    },
+    {
+      "id": "rr",
+      "title": "眼疾手快",
+      "errors": []
+    },
+    {
+      "id": "dm",
+      "title": "请留遗言",
+      "errors": []
+    },
+    {
+      "id": "dbd",
+      "title": "黎明杀机",
+      "errors": []
+    },
+    {
+      "id": "cn",
+      "title": "行动代号",
+      "errors": []
+    }
+  ],
+  "perf": [
+    {
+      "name": "hall",
+      "longTasksOver100ms": 4,
+      "maxTaskMs": 967,
+      "tapDelayMs": 3915
+    },
+    {
+      "name": "feel-demo",
+      "longTasksOver100ms": 3,
+      "maxTaskMs": 616,
+      "tapDelayMs": 1964
+    },
+    {
+      "name": "fl",
+      "longTasksOver100ms": 3,
+      "maxTaskMs": 392,
+      "tapDelayMs": 759
+    },
+    {
+      "name": "sc",
+      "longTasksOver100ms": 4,
+      "maxTaskMs": 268,
+      "tapDelayMs": 1261
+    },
+    {
+      "name": "dc",
+      "longTasksOver100ms": 3,
+      "maxTaskMs": 473,
+      "tapDelayMs": 1010
+    },
+    {
+      "name": "tw",
+      "longTasksOver100ms": 3,
+      "maxTaskMs": 477,
+      "tapDelayMs": 1021
+    },
+    {
+      "name": "hd",
+      "longTasksOver100ms": 2,
+      "maxTaskMs": 386,
+      "tapDelayMs": 951
+    },
+    {
+      "name": "ba",
+      "longTasksOver100ms": 1,
+      "maxTaskMs": 394,
+      "tapDelayMs": 409
+    }
+  ],
+  "slow3g": {
+    "busyText": "提交中…",
+    "toastVisible": true
+  },
+  "recordedAt": "2026-12-06T10:58:59.999Z"
+}
