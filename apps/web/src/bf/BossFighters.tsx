@@ -26,6 +26,7 @@ import {
 } from "../../../../packages/boss-fighters/src/index.ts";
 import type { BFRoomSnapshot, BFView } from "../../../../packages/shared/src/bf-protocol.ts";
 import { feel } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createBFRoom, savedName, useBFRoom } from "./bf-net.ts";
 import { ICON_PATHS } from "./icon-paths.ts";
 import "./bf.css";
@@ -238,7 +239,10 @@ export function BossFighters(credentials: { code?: string; token?: string } = {}
 
 function RoomView({ code, token }: { code: string; token?: string }) {
   const net = useBFRoom(code, { token });
+  useRoomErrorToast(net.error);
   const { snap } = net;
+  const bfMyTurn = !!snap && snap.stage === "game" && !!snap.view && snap.view.actor !== null && snap.view.actor === snap.seats.findIndex((s) => s.id === snap.me);
+  useTurnAlert(bfMyTurn);
   const bossNow = snap?.stage === "game" && snap.view ? snap.view.bossId : null;
   useEffect(() => {
     setMusic(trackFor(bossNow));

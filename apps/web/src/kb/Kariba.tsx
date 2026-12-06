@@ -4,6 +4,7 @@ import { HostKickList } from "../KickButton.tsx";
 import { ANIMALS, previewKB, valueOf, type KBEvent } from "../../../../packages/kariba/src/index.ts";
 import type { KBRoomSnapshot } from "../../../../packages/shared/src/kb-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createKBRoom, savedName, useKBRoom } from "./kb-net.ts";
 import { confetti, dropLifted, liftFromHand, playFlights } from "./fx.ts";
 import "./kb.css";
@@ -42,6 +43,7 @@ export function Kariba(credentials: { code?: string; token?: string } = {}) {
 
 function KBRoomView({ code, token }: { code: string; token?: string }) {
   const net = useKBRoom(code, { token });
+  useRoomErrorToast(net.error);
   const { snap } = net;
   if (net.error && !snap) return <div className="kb-world kb-center">{net.error}<a href="/">回大厅</a></div>;
   if (!snap) return <div className="kb-world kb-center">正在进入房间…</div>;
@@ -256,6 +258,7 @@ function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
   const v = snap.view!;
   const seat = v.you;
   const myTurn = v.phase === "PLAY" && v.turn === seat;
+  useTurnAlert(myTurn, { sound: false });
   const [sel, setSel] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState("");

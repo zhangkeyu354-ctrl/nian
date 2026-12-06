@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { ActionDock, CountdownRing } from "../dm/Polish.tsx";
 import { feel, soundOn, setSoundOn, type Cue } from "../drawing/feel.ts";
+import { useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import {
   createTiles,
   tileName,
@@ -72,9 +73,13 @@ function TileFace({
 type Drag = { ids: string[]; x: number; y: number; forbidden?: boolean };
 export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   const net = useRKRoom(credentials);
+  useRoomErrorToast(net.error);
   const s = net.snapshot,
     v = s?.view;
   const mine = !!v && v.phase === "PLAYING" && v.current === v.me;
+  useTurnAlert(mine);
+  const [globalHaptic, setGlobalHaptic] = useHapticSetting();
+  void globalHaptic; void setGlobalHaptic;
   const host = s?.mySeat === s?.hostId;
   const [name, setName] = useState(""),
     [room, setRoom] = useState(
