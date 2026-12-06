@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-06-feel-polish", date: "2026-12-06", game: "全站", title: "全站手感升级", text: "全站手感升级：按钮按下有反馈、轮到你时会提醒（震动 / 提示音 / 标签页提示）、分数和阶段变化更顺滑。可在设置里关闭震动。" },
   { id: "2026-12-06-seat-sync-draft", date: "2026-12-06", game: "全站", title: "房间恢复与派对座位改进", text: "派对房里可以暂离游戏并回到原座位；开局前可以换到空座位，或经对方同意交换座位。网络短暂中断或错过画面更新后，游戏会自动补上最新进度。" },
   {id:"2026-12-06-dp-full",date:"2026-12-06",game:"传情画意",title:"修复：传情画意/纽约伪画家有时提示「绘画房间已满」开不了房",text:"之前退出的空房间要占位一整天，房间一多新房就开不出来。现在没人的旧房间会自动让位，可以正常开房了。"},
   {id:"2026-12-06-dp-full-dev",dev:true,date:"2026-12-06",game:"传情画意",title:"绘画房间上限修复（Claude）",text:"drawing-rooms.ts 原来硬上限 20 间（传情画意+纽约伪画家共用），无人连接的房间要 24 小时才清理。改为上限 60（DRAWING_MAX_ROOMS），满时先清掉无人连接且闲置超过 15 分钟（DRAWING_IDLE_MS）的房间、最旧的先清。新增 drawing-room-limit.test.ts。"},
