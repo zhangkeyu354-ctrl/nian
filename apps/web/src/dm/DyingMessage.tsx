@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { bindTokenReclaim, TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import {
   DM_EVENTS,
   type DMSnapshot,
@@ -184,11 +185,13 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
     [hideResult, setHideResult] = useState(false);
   const socket = useMemo(() => io({ autoConnect: false }), []),
     codeRef = useRef(code);
+  const latestVersion = useRef<number | undefined>(undefined);
   codeRef.current = code;
   const token = () => credentials.token ?? localStorage.getItem("dm-token-" + codeRef.current) ?? "";
   useEffect(() => {
     document.title = "请留遗言 · 桌游合集";
     const update = (s: DMSnapshot) => {
+      latestVersion.current = s.version;
       setSnap(s);
       setError("");
     };
@@ -200,6 +203,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
           token: token(),
         });
         if (r.ok) {
+          latestVersion.current = r.snapshot.version;
           setSnap(r.snapshot);
           if (r.replaced) {
             localStorage.removeItem("dm-token-" + codeRef.current);
@@ -212,6 +216,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
     socket.on("connect", join);
     socket.on("disconnect", () => setConnected(false));
     socket.on(DM_EVENTS.update, update);
+    const stopGuard = roomSyncGuard(socket, "dm", () => codeRef.current, () => latestVersion.current, join);
     bindTokenReclaim(socket, "dm", () => codeRef.current, fresh => {
       localStorage.setItem("dm-token-" + codeRef.current, fresh);
       void join();
@@ -222,6 +227,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
     socket.connect();
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => {
+      stopGuard();
       clearInterval(timer);
       socket.off();
       socket.disconnect();

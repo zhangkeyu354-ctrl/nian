@@ -808,6 +808,12 @@ io.on("connection", (socket) => {
       broadcast(room);
     },
   );
+  socket.on("room:version:dbd", (req: { code?: string }, ack?: (a: { ok: boolean; version?: number; error?: string }) => void) => {
+    if (typeof ack !== "function") return;
+    const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
+    if (!room || socket.data.room !== room) return ack({ ok: false, error: "请重新连接房间" });
+    ack({ ok: true, version: room.file.commands.length });
+  });
 
   socket.on(
     EVENTS.claim,

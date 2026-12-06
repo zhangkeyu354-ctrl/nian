@@ -104,8 +104,10 @@ export class SeatReclaim {
     try {
       const token = this.rotate(request.target.id, request.target.token!);
       this.finish(request, token);
-    } catch {
-      this.finish(request);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "认领座位失败";
+      for (const approver of request.approvers.values()) approver.emit("seat:reclaim-error", { ...this.scope, error: reason });
+      this.finish(request, undefined, reason);
     }
     return true;
   }

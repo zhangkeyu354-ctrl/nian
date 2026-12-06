@@ -10,6 +10,7 @@ import {
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { onEngineClose } from "./engine-close.ts";
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import {
   createSC,
   reduceSC,
@@ -85,6 +86,7 @@ function keys(x: unknown, allowed: string[]) {
 }
 
 export class SCRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(
     public file: File,
@@ -353,7 +355,9 @@ export function attachSoClover(io: Server, directory: string, opts: Options) {
         console.warn("无法恢复幸运四叶草房间", name);
       }
   const channel = (code: string) => "sc:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "sc", rooms, directory, channel);
   const broadcast = (r: SCRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const socket = io.sockets.sockets.get(id);
       if (socket)
@@ -381,6 +385,7 @@ export function attachSoClover(io: Server, directory: string, opts: Options) {
   const close = () => clearInterval(timer);
   onEngineClose(io, close);
   io.on("connection", (socket: Socket) => {
+    lifecycle.attach(socket, broadcast);
     const leave = () => {
       const old = socket.data.scRoom as SCRoom | undefined,
         id = socket.data.scPlayerId as string | undefined;

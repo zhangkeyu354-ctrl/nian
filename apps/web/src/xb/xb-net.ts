@@ -1,4 +1,5 @@
 import { safeGet, safeSet } from "./storage.ts";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { bindTokenReclaim, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -26,6 +27,7 @@ export function useXB(code: string, partyToken?: string) {
     [busy, setBusy] = useState(false),
     [batches, setBatches] = useState<EffectBatch[]>([]);
   const effectSerial = useRef(0);
+  const latest = useRef<XBSnapshot | null>(null);
   const socket = useRef<Socket | null>(null),
     pending = useRef(false);
   const send = (event: string, data: object): Promise<Reply> =>
@@ -53,8 +55,20 @@ export function useXB(code: string, partyToken?: string) {
       setSnapshot(null);
       setError("座位已在其他设备登录");
     };
-    const update = (v: XBSnapshot) =>
-      setSnapshot((old) => (old && old.version > v.version ? old : v));
+    const update = (v: XBSnapshot) => {
+      if (latest.current && latest.current.version > v.version) return;
+      latest.current = v;
+      setSnapshot(v);
+    };
+    const sync = async () => {
+      const token = partyToken ?? safeGet("local", key);
+      if (!code || !token) return;
+      try {
+        const result = await send(E.join, { code, token });
+        if (result.replaced) replaced();
+        if (result.snapshot) update(result.snapshot);
+      } catch (error) { setError(error instanceof Error ? error.message : "同步失败"); }
+    };
     const unbind = bindTokenReclaim(s, "xb", () => code, token => {
       safeSet("local", key, token);
       send(E.join, { code, token }).then(result => {
@@ -81,6 +95,7 @@ export function useXB(code: string, partyToken?: string) {
     });
     s.on("disconnect", () => setConnected(false));
     s.on(E.update, update);
+    const stopGuard = roomSyncGuard(s, "xb", () => code, () => latest.current?.version, sync);
     s.on(E.effects, (items: XBEffect[]) => {
       const id = ++effectSerial.current;
       setBatches((old) => enqueueEffects(old, id, items));
@@ -89,6 +104,7 @@ export function useXB(code: string, partyToken?: string) {
       setSnapshot((old) => (old ? { ...old, funHits } : old)),
     );
     return () => {
+      stopGuard();
       unbind();
       s.disconnect();
       socket.current = null;

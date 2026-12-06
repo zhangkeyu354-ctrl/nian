@@ -1,3 +1,4 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -84,12 +85,14 @@ export function useDURoom(credentials?: { code?: string; token?: string }) {
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
+    const stopGuard = roomSyncGuard(s, "du", () => code.current, () => latest.current?.version, sync);
     s.on(E.emoted, (m: { seat: number; emoji: string; at: number }) => {
       setEmotes((list) => [...list.filter((x) => Date.now() - x.at < 3000), { ...m, at: Date.now() }]);
       setTimeout(() => setEmotes((list) => list.filter((x) => Date.now() - x.at < 2900)), 3000);
     });
     window.render_game_to_text = () => JSON.stringify(latest.current);
     return () => {
+      stopGuard();
       s.disconnect();
       socket.current = null;
     };

@@ -1,3 +1,4 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { useEffect, useRef, useState } from "react";
 import { clearRoomCredential } from "../RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
@@ -96,6 +97,7 @@ export function useMARoom(code: string, credentials?: { token?: string }) {
     };
     s.on("seat:reclaim-result", onReclaim);
     s.on(MA_EVENTS.update, onUpdate);
+    const stopGuard = roomSyncGuard(s, "ma", () => code, () => latest.current?.version, join);
     const onReplaced = (item: { game: string; code: string }) => {
       if (item.game !== "ma" || item.code !== code) return;
       clearRoomCredential("ma", code, tokenKey(code));
@@ -106,6 +108,7 @@ export function useMARoom(code: string, credentials?: { token?: string }) {
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      stopGuard();
       s.off("seat:reclaim-result", onReclaim);
       s.off(MA_EVENTS.update, onUpdate);
       s.off("seat:reclaim-replaced", onReplaced);

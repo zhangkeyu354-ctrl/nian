@@ -1,3 +1,4 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { useEffect, useRef, useState } from "react";
 import { clearRoomCredential } from "../RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
@@ -98,6 +99,7 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
     };
     s.on("seat:reclaim-result", onReclaim);
     s.on(CN_EVENTS.update, onUpdate);
+    const stopGuard = roomSyncGuard(s, "cn", () => code, () => latest.current?.version, join);
     const onReplaced = (item: { game: string; code: string }) => {
       if (item.game !== "cn" || item.code !== code) return;
       clearRoomCredential("cn", code, tokenKey(code));
@@ -108,6 +110,7 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      stopGuard();
       s.off("seat:reclaim-result", onReclaim);
       s.off(CN_EVENTS.update, onUpdate);
       s.off("seat:reclaim-replaced", onReplaced);

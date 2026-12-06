@@ -453,6 +453,12 @@ export function attachWitchTown(
       });
     on(WT_EVENTS.create, (r) => ({ code: store.create(r.capacity) }));
     on(WT_EVENTS.join, (r) => attach(r.code, r.token ?? null));
+    socket.on("room:version:wt", (req, ack) => {
+      if (typeof ack !== "function") return;
+      const binding = bindings.get(socket.id);
+      if (!binding || binding.code !== req?.code) return ack({ ok: false, error: "请重新连接房间" });
+      ack({ ok: true, version: store.snapshot(binding.code, binding.token).version });
+    });
     on(WT_EVENTS.claim, (r) => {
       if (typeof r.name === "string" && !store.isClaimReplay(r.code, r.claimKey) && store.reclaimMembers(r.code).some(player => seatName(player.name) === seatName(r.name))) {
         if (partyOwnsRoom(io, "wt", r.code)) throw Error("请从派对房认领座位");

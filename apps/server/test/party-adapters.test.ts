@@ -65,6 +65,8 @@ for (const game of ["dd", "tw"] as const) it(`${game}: party starts and each cre
       await new Promise<void>(resolve => socket.once("connect", resolve));
       const result = await socket.timeout(2000).emitWithAck(`${game}:join`, { code: started.code, token: started.seats[i].token }) as any;
       expect(result.ok).toBe(true);
+      const probe = await socket.timeout(2000).emitWithAck(`room:version:${game}`, { code: started.code }) as any;
+      expect(probe).toEqual({ ok: true, version: result.snapshot.version });
       expect(result.snapshot.mySeat).toBe(game === "dd" ? started.seats[i].playerId : i);
     }
   } finally {
@@ -95,6 +97,8 @@ for (const test of [
       await new Promise<void>(resolve => socket.once("connect", resolve));
       const result = await socket.timeout(2000).emitWithAck(`${test.game}:join`, { code: started.code, token: started.seats[i].token }) as any;
       expect(result.ok).toBe(true);
+      const probe = await socket.timeout(2000).emitWithAck(`room:version:${test.game}`, { code: started.code }) as any;
+      expect(probe).toEqual({ ok: true, version: result.snapshot.version });
       if (test.game === "bf") expect(result.snapshot.seats[i].id).toBe(started.seats[i].playerId);
       else expect(result.snapshot.mySeat).toBe(started.seats[i].playerId);
     }
@@ -123,6 +127,8 @@ for (const test of [
       await new Promise<void>(resolve => socket.once("connect", resolve));
       const result = await socket.timeout(2000).emitWithAck(`${test.game}:join`, { code: started.code, token: started.seats[i].token }) as any;
       expect(result.ok).toBe(true);
+      const probe = await socket.timeout(2000).emitWithAck(`room:version:${test.game}`, { code: started.code }) as any;
+      expect(probe).toEqual({ ok: true, version: result.snapshot.version });
       expect(result.snapshot.mySeat).toBe(test.game === "nd" ? i : started.seats[i].playerId);
     }
   } finally {
@@ -151,6 +157,8 @@ for (const test of [
       await new Promise<void>(resolve => socket.once("connect", resolve));
       const result = await socket.timeout(2000).emitWithAck(`${test.game}:join`, { code: started.code, token: started.seats[i].token }) as any;
       expect(result.ok).toBe(true);
+      const probe = await socket.timeout(2000).emitWithAck(`room:version:${test.game}`, { code: started.code }) as any;
+      expect(probe).toEqual({ ok: true, version: result.snapshot.version });
       expect(result.snapshot.mySeat).toBe(i);
     }
   } finally {
@@ -185,6 +193,8 @@ for (const test of versions) it(`${test.game}: party credentials join game seats
       await new Promise<void>(resolve => socket.once("connect", resolve));
       const result = await socket.timeout(2000).emitWithAck(`${test.game}:join`, { code: started.code, token: started.seats[i].token }) as any;
       expect(result.ok).toBe(true);
+      const probe = await socket.timeout(2000).emitWithAck(`room:version:${test.game}`, { code: started.code }) as any;
+      expect(probe).toEqual({ ok: true, version: result.snapshot.version });
       expect(result.snapshot.mySeat).toBe(started.seats[i].playerId);
     }
   } finally {

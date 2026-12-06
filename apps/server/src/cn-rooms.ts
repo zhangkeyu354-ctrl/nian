@@ -437,6 +437,11 @@ export function attachCodenames(
         return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
       }),
     );
+    socket.on("room:version:cn", guarded((req: { code: string }) => {
+      const room = find(req?.code) ?? fail("NO_ROOM");
+      if (socket.data.cnRoom !== room) throw new Error("请重新连接房间");
+      return { version: room.file.commands.length };
+    }));
     socket.on(
       CN_EVENTS.claim,
       guarded((req: { code: string; name: string }) => {

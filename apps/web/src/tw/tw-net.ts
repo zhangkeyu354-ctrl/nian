@@ -1,3 +1,4 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { bindTokenReclaim, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -93,8 +94,10 @@ export function useTWRoom(credentials?: { code?: string; token?: string }) {
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
+    const stopGuard = roomSyncGuard(s, "tw", () => code.current, () => latest.current?.version, sync);
 
     return () => {
+      stopGuard();
       s.disconnect();
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
       socket.current = null;

@@ -4,6 +4,7 @@ import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
 import { Candle, Portrait, RoomArt, Sigil } from "./Art.tsx";
 import { WtRulesButton } from "./Rules.tsx";
@@ -177,6 +178,7 @@ export function WitchTown(party: { code?: string; token?: string } = {}) {
   }, [code, call, accept]);
 
   useEffect(() => {
+    const stopGuard = roomSyncGuard(socket, "wt", () => code, () => snapRef.current?.version, rejoin);
     socket.on("connect", () => { setConn("online"); void rejoin(); });
     socket.on("disconnect", () => setConn("offline"));
     socket.on(WT_EVENTS.update, (s: WTRoomSnapshot) => accept(s));
@@ -196,7 +198,7 @@ export function WitchTown(party: { code?: string; token?: string } = {}) {
     socket.connect();
     const back = () => { if (document.visibilityState === "visible" && !socket.connected) socket.connect(); };
     document.addEventListener("visibilitychange", back);
-    return () => { socket.removeAllListeners(); socket.disconnect(); document.removeEventListener("visibilitychange", back); };
+    return () => { stopGuard(); socket.removeAllListeners(); socket.disconnect(); document.removeEventListener("visibilitychange", back); };
   }, [socket, rejoin, accept, code]);
 
   async function act(action: any) {

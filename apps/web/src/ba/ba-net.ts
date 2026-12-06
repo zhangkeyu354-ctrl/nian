@@ -1,4 +1,5 @@
 import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { useEffect,useRef,useState } from 'react';
 import { io,type Socket } from 'socket.io-client';
 import type { Settlement } from '../../../../packages/black-a-510k/src/settlement.js';
@@ -42,9 +43,10 @@ export function useBARoom(code:string, credentials?: { token?: string }){
     setError(result.replaced ? "座位已在其他设备登录" : "");
   };
   useEffect(()=>{const s=socket();
+    const stopGuard = roomSyncGuard(s, "ba", () => code, () => latest.current?.version, join);
     const unbind = bindTokenReclaim(s, "ba", () => code, token => { set(tokenKey(code), token); void join(); }, setError,
       () => { clearSeat(); void join().then(() => setError("座位已在其他设备登录")); });
-    const update=(v:BASnapshot)=>accept(v);const kicked=(v:{code:string})=>{if(v.code===code){try{localStorage.removeItem(tokenKey(code))}catch{};location.href='/?game=ba'}};const onConnect=()=>{setConnected(true);void join()};const onDisconnect=()=>setConnected(false);s.on('ba:update',update);s.on('ba:kicked',kicked);s.on('connect',onConnect);s.on('disconnect',onDisconnect);if(s.connected)onConnect();return()=>{unbind();s.off('ba:update',update);s.off('ba:kicked',kicked);s.off('connect',onConnect);s.off('disconnect',onDisconnect)}},[code]);
+    const update=(v:BASnapshot)=>accept(v);const kicked=(v:{code:string})=>{if(v.code===code){try{localStorage.removeItem(tokenKey(code))}catch{};location.href='/?game=ba'}};const onConnect=()=>{setConnected(true);void join()};const onDisconnect=()=>setConnected(false);s.on('ba:update',update);s.on('ba:kicked',kicked);s.on('connect',onConnect);s.on('disconnect',onDisconnect);if(s.connected)onConnect();return()=>{stopGuard();unbind();s.off('ba:update',update);s.off('ba:kicked',kicked);s.off('connect',onConnect);s.off('disconnect',onDisconnect)}},[code]);
   const claim=async(name:string)=>{const r=await call<{token:string;snapshot:BASnapshot;pending?:boolean}>('ba:claim',{code,name});if(!r.ok)return r.error;if(r.pending)return '等待房主或其他玩家上线确认';set(tokenKey(code),r.token);set('ba-name',name);accept(r.snapshot);return null};
   const ready=async(value:boolean)=>{const r=await call<{snapshot:BASnapshot}>('ba:ready',{code,token:credentials?.token ?? get(tokenKey(code)),ready:value,actionId:crypto.randomUUID()});if(r.ok)accept(r.snapshot);return r.ok?null:r.error};
   const configure=async(options:Partial<BASnapshot['options']>)=>{const r=await call<{snapshot:BASnapshot}>('ba:configure',{code,token:credentials?.token ?? get(tokenKey(code)),options});if(r.ok)accept(r.snapshot);return r.ok?null:r.error};

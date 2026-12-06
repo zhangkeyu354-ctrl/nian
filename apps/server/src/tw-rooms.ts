@@ -24,6 +24,9 @@ export interface TWFile {
   /** 对一对、投票阶段的截止时间（有人掉线也不会卡住） */
   deadline?: number | null;
   deadlineKey?: string;
+  /** 配对阶段等待在线玩家加载本轮图片的最晚截止时间与已就绪玩家 ID */
+  imageWaitUntil?: number | null;
+  imagesReady?: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -31,7 +34,7 @@ export interface TWRoomOptions { allowFixedSeed?: boolean; clock?: () => number 
 function ensure(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-export const TW_PAIR_MS = 90_000, TW_GRACE_MS = 1_500, TW_REVEAL_MS = 3_600, TW_NEXT_MS = 60_000;
+export const TW_PAIR_MS = 90_000, TW_GRACE_MS = 1_500, TW_REVEAL_MS = 3_600, TW_NEXT_MS = 60_000, TW_IMAGE_WAIT_MS = 12_000;
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {
   PAIR: ["a", "b"],
@@ -43,7 +46,7 @@ const gameFields: Record<string, string[]> = {
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
-  READY: [], ADD_BOT: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], ADD_BOT: [], SEEN: ["ids"], IMAGES_READY: [], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -114,6 +117,16 @@ export class TWRoom {
     return this.transaction(now, () => {
       if (c.type === "SEEN") {
         storeSeen(this.file, me.id, (c as { ids: unknown }).ids);
+      } else if (c.type === "IMAGES_READY") {
+        if (this.file.state?.phase === "PAIRING" && !this.file.deadline) {
+          const ready = new Set(this.file.imagesReady ?? []);
+          ready.add(me.id);
+          this.file.imagesReady = [...ready];
+          if (this.connectedHumans().every((id) => ready.has(id))) {
+            this.file.imageWaitUntil = null;
+            this.file.deadline = now + TW_PAIR_MS + TW_GRACE_MS;
+          }
+        }
       } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
@@ -183,13 +196,46 @@ export class TWRoom {
       return { changed: true };
     });
   }
+  private connectedHumans() {
+    return this.file.players.filter((p) => !p.bot && (this.connections.get(p.id) ?? 0) > 0).map((p) => p.id);
+  }
+  maybeFinishImageWait(now = this.options.clock?.() ?? Date.now()) {
+    if (this.file.state?.phase !== "PAIRING" || this.file.deadline || !this.file.imageWaitUntil) return false;
+    const ready = new Set(this.file.imagesReady ?? []);
+    if (this.connectedHumans().every((id) => ready.has(id))) {
+      return this.transaction(now, () => {
+        this.file.imageWaitUntil = null;
+        this.file.deadline = now + TW_PAIR_MS + TW_GRACE_MS;
+        this.file.version++;
+        return true;
+      });
+    }
+    return false;
+  }
   private resetDeadline(now: number) {
     const st = this.file.state;
     const key = st && st.phase !== "FINISHED" ? `${st.round}:${st.phase}:${st.revealIndex}` : "";
     if (key === (this.file.deadlineKey ?? "")) return;
     this.file.deadlineKey = key;
-    // 配对 90 秒（另给 1.5 秒网络缓冲）；揭晓每条自动推进；结算页 60 秒后自动下一轮
-    this.file.deadline = key ? now + (st!.phase === "PAIRING" ? TW_PAIR_MS + TW_GRACE_MS : st!.phase === "REVEAL" ? TW_REVEAL_MS + (st!.revealIndex === 0 ? 1200 : 0) : TW_NEXT_MS) : null;
+    this.file.imageWaitUntil = null;
+    this.file.imagesReady = undefined;
+    if (!key) {
+      this.file.deadline = null;
+      return;
+    }
+    if (st!.phase === "PAIRING") {
+      // 有在线真人玩家时先等待本轮图片加载完再开始 90 秒倒计时（最长等 12 秒，避免卡住）
+      if (this.connectedHumans().length > 0) {
+        this.file.deadline = null;
+        this.file.imageWaitUntil = now + TW_IMAGE_WAIT_MS;
+        this.file.imagesReady = [];
+      } else {
+        this.file.deadline = now + TW_PAIR_MS + TW_GRACE_MS;
+      }
+      return;
+    }
+    // 揭晓每条自动推进；结算页 60 秒后自动下一轮
+    this.file.deadline = now + (st!.phase === "REVEAL" ? TW_REVEAL_MS + (st!.revealIndex === 0 ? 1200 : 0) : TW_NEXT_MS);
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
     return this.botTick(now) || this.timerTick(now);
@@ -201,6 +247,7 @@ export class TWRoom {
     const bots = this.file.players.map((p, i) => (p.bot ? i : -1)).filter((i) => i >= 0);
     if (!bots.length) return false;
     const humans = this.file.players.map((_, i) => i).filter((i) => !bots.includes(i));
+    if (st.phase === "PAIRING" && !this.file.deadline) return false;
     const phaseStart = st.phase === "PAIRING" && this.file.deadline ? this.file.deadline - TW_PAIR_MS - TW_GRACE_MS : this.file.updatedAt;
     const since = now - phaseStart;
     for (const b of bots) {
@@ -233,6 +280,14 @@ export class TWRoom {
     return false;
   }
   private timerTick(now: number) {
+    if (this.file.state?.phase === "PAIRING" && !this.file.deadline && this.file.imageWaitUntil && now >= this.file.imageWaitUntil) {
+      return this.transaction(now, () => {
+        this.file.imageWaitUntil = null;
+        this.file.deadline = now + TW_PAIR_MS + TW_GRACE_MS;
+        this.file.version++;
+        return true;
+      });
+    }
     if (!this.file.deadline || now < this.file.deadline || !this.file.state) return false;
     return this.transaction(now, () => {
       this.file.state = timeoutTW(this.file.state!);
@@ -262,6 +317,7 @@ export class TWRoom {
       ...(me ? { nextSeq: this.file.seq[me.id] + 1 } : {}),
       serverNow: now,
       deadline: this.file.deadline ?? null,
+      ...(this.file.state?.phase === "PAIRING" && !this.file.deadline && this.file.imageWaitUntil ? { waitingImages: true } : {}),
     });
   }
 }
@@ -330,6 +386,7 @@ export function attachTwins(
           const count = Math.max(0, (old.connections.get(id) ?? 1) - 1);
           if (count) old.connections.set(id, count);
           else old.connections.delete(id);
+          old.maybeFinishImageWait(clock());
         }
         broadcast(old);
       }

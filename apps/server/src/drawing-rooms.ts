@@ -36,6 +36,7 @@ interface Seat {
 }
 interface Saved {
   code: string;
+  version?: number;
   mode: Mode;
   count: number;
   host: string;
@@ -76,6 +77,7 @@ export class DrawingRoom {
     mkdirSync(this.directory, { recursive: true });
     const path = join(this.directory, this.file.code + ".json");
     this.file.updated = Date.now();
+    this.file.version = (this.file.version ?? 0) + 1;
     writeFileSync(path + ".tmp", JSON.stringify(this.file));
     renameSync(path + ".tmp", path);
     writeFileSync(path + ".ink", ""); // snapshot atomically precedes log truncation; ink revisions deduplicate replay
@@ -100,6 +102,7 @@ export class DrawingRoom {
         if (d.revision >= e.revision) continue;
         if (d.revision !== e.revision - 1) throw Error("画作日志缺口");
         appendChunk(d, e.chunk);
+        if (f.mode === "fa") f.version = (f.version ?? 0) + 1;
       }
     }
     return r;
@@ -125,6 +128,7 @@ export class DrawingRoom {
       f = this.file;
     return {
       code: f.code,
+      version: f.version ?? 0,
       mode: f.mode,
       count: f.count,
       host: f.host,
@@ -277,8 +281,9 @@ export class DrawingRoom {
       JSON.stringify(e) + "\n",
     );
     g.drawings[doc] = d;
+    if (g.mode === "fa") this.file.version = (this.file.version ?? 0) + 1;
     this.file.updated = Date.now();
-    return { ...e, changed: true };
+    return { ...e, version: this.file.version ?? 0, changed: true };
   }
   edit(p: Seat, req: any) {
     const g = this.file.game,

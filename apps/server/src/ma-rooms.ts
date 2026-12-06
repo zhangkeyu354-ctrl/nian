@@ -439,6 +439,11 @@ export function attachMagicalAthlete(
         return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
       }),
     );
+    socket.on("room:version:ma", guarded((req: { code: string }) => {
+      const room = find(req?.code) ?? fail("NO_ROOM");
+      if (socket.data.maRoom !== room) throw new Error("请重新连接房间");
+      return { version: room.file.commands.length };
+    }));
     socket.on(
       MA_EVENTS.claim,
       guarded((req: { code: string; name: string }) => {
