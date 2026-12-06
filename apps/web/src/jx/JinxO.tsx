@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
+import { RollingNumber, staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import type { JXSnapshot } from "../../../../packages/shared/src/jx-protocol.ts";
 import { ROW_BONUS, COL_BONUS, MAX_ANSWER_LEN } from "../../../../packages/jinxo/src/index.ts";
 import { useJXRoom } from "./jx-net.ts";
@@ -17,6 +18,7 @@ const storage = {
 
 export function JinxO(credentials: { code?: string; token?: string } = {}) {
   const room = useJXRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   useSeenSync("jx", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, [s?.view?.card?.id], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => storage.get("jx:name"));
@@ -95,7 +97,7 @@ function Lobby({ room, s }: { room: ReturnType<typeof useJXRoom>; s: JXSnapshot 
   const [copied, setCopied] = useState(false);
   const share = async () => {
     const url = location.origin + "/?game=jx&room=" + s.code;
-    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+    try { await navigator.clipboard.writeText(url); setCopied(true); toast("已复制邀请链接", "success"); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   return (
     <main className="jx-app">
@@ -149,6 +151,8 @@ function Game({ room, s, v }: { room: ReturnType<typeof useJXRoom>; s: JXSnapsho
   const me = s.mySeat!;
   const name = (i: number) => v.players[i]?.name ?? "";
   const host = s.hostId === s.players[me]?.id;
+  const isMyTurn = (v.phase === "CHOOSE" && v.chooser === me) || (v.phase === "CALL" && v.active === me);
+  useTurnAlert(isMyTurn);
   const lastCall = useRef(0);
   useEffect(() => {
     const n = v.history.length;
@@ -522,7 +526,7 @@ function RoundEnd({ room, v, me, name, host, deadline }: { room: ReturnType<type
     const podium = [rank[1], rank[0], rank[2]].filter((i) => i !== undefined);
     return (
       <section className="jx-stage jx-final">
-        <div className="jx-final-head">
+        <div className="jx-final-head feel-win-celebrate">
           <small>三轮结束</small>
           <h2>{seats.filter((i) => v.totals[i] === best).map(name).join("、")} 获胜！</h2>
         </div>
@@ -539,12 +543,12 @@ function RoundEnd({ room, v, me, name, host, deadline }: { room: ReturnType<type
           <thead>
             <tr><th>名次</th><th>玩家</th><th>第1轮</th><th>第2轮</th><th>第3轮</th><th>总分</th></tr>
           </thead>
-          <tbody>
+          <tbody className="feel-stagger">
             {rank.map((i, k) => (
-              <tr key={i} className={i === me ? "me" : ""} style={{ animationDelay: `${900 + k * 90}ms` }}>
+              <tr key={i} className={i === me ? "me" : ""} style={{ ...staggerStyle(k), animationDelay: `${900 + k * 90}ms` }}>
                 <td>{place(i)}</td><td>{name(i)}</td>
                 {v.scores.map((r, j) => <td key={j}>{r[i].total}</td>)}
-                <td><b>{v.totals[i]}</b></td>
+                <td><b><RollingNumber value={v.totals[i]} /></b></td>
               </tr>
             ))}
           </tbody>
