@@ -138,34 +138,51 @@ const coverUrl = (name: string) => {
   return `/assets/hall/${name}.webp` + (v ? `?v=${v}` : "");
 };
 /** Codex 统一绘制的大厅封面：/assets/hall/<id>-card.webp（4:3）与 <id>-wide.webp（16:9）。没有时退回原来的图。 */
-function Cover({ g, kind }: { g: Game; kind: "card" | "wide" }) {
+function Cover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
   if (g.id === "crime-scene") return <CrimeSceneCover kind={kind} />;
-  // 只在新封面加载失败时才退回旧图；加载中只显示底色，避免旧图闪现、也不额外下载旧图
-  // GitHub Pages 在部分网络（如国内微信）打不开：先改由网站直接提供（?direct），再失败只显示游戏名，不再退回旧图
+  // 只在新封面加载失败时才退回占位；加载中显示柔和标题占位，避免慢网/失败时空白
   const [stage, setStage] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[`${g.id}-${kind}`];
+  const src = coverUrl(`${g.id}-${kind}`);
+  const imgRef = React.useCallback((el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
+  }, []);
+  useEffect(() => {
+    setStage(0);
+    setLoaded(false);
+  }, [g.id, kind]);
   if (!hasCover && g.art) return <>{g.art}</>;
   if (stage >= 3) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
-  const src = coverUrl(`${g.id}-${kind}`);
+  const currentSrc = stage === 0 ? src : assetRetryUrl(src, stage) ?? `${src}${src.includes("?") ? "&" : "?"}retry=${stage}`;
+  const isEager = kind === "wide" || eager;
   return (
-    <img
-      key={stage}
-      className="hall-cover-img"
-      src={stage ? assetRetryUrl(src, stage) ?? src : src}
-      alt=""
-      decoding="async"
-      loading={kind === "card" ? "lazy" : "eager"}
-      onLoad={(e) => e.currentTarget.classList.add("ready")}
-      onError={() => setStage((n) => n + 1)}
-    />
+    <>
+      {!loaded && <span className="hall-cover-placeholder" aria-hidden="true"><b>{g.title}</b></span>}
+      <img
+        ref={imgRef}
+        key={`${g.id}-${kind}-${stage}`}
+        className={`hall-cover-img${loaded ? " ready" : ""}`}
+        src={currentSrc}
+        alt=""
+        decoding="async"
+        loading={isEager ? "eager" : "lazy"}
+        fetchPriority={isEager ? "high" : undefined}
+        onLoad={() => setLoaded(true)}
+        onError={() => {
+          setLoaded(false);
+          setStage((n) => n + 1);
+        }}
+      />
+    </>
   );
 }
 
-function Cart({ g, onOpen, small, i = 0 }: { g: Game; onOpen: () => void; small?: boolean; i?: number }) {
+function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: () => void; small?: boolean; i?: number; eager?: boolean }) {
   return (
     <button type="button" className={`cart${small ? " small" : ""}`} style={{ "--i": i } as React.CSSProperties} onClick={onOpen} data-testid={"cart-" + g.id}>
       <span className={`cart-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
-        <Cover g={g} kind="card" />
+        <Cover g={g} kind="card" eager={eager || small} />
         {isNewGame(g) && <span className="cart-new">新</span>}
         {g.isBeta && <span className="cart-beta">Beta</span>}
       </span>
@@ -329,9 +346,10 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           全部游戏 <span>{GAMES.length}</span>
         </h3>
         <div className="hall2-grid">
-          {GAMES.map((g, i) => (
-            <Cart key={g.id} g={g} i={i} onOpen={() => setOpen(g)} />
-          ))}
+          {GAMES.map((g, i) => {
+            const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
+            return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={() => setOpen(g)} />;
+          })}
         </div>
       </section>
 

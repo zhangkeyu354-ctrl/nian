@@ -4,6 +4,7 @@ import { GAMES } from "./GameHall.tsx";
 import { MicTest } from "./voice/MicTest.tsx";
 import { SeatReclaimDialog } from "./SeatReclaimDialog.tsx";
 import { useRoomDissolve } from "./RoomDissolve.tsx";
+import { assetRetryUrl } from "./asset-fallback.ts";
 import { usePartyVoice } from "./voice/usePartyVoice.ts";
 import "./party.css";
 declare const __HALL_COVER_V__: Record<string, string>;
@@ -50,14 +51,45 @@ function sheetDrag(close: () => void) {
 }
 
 const nameFor = (game: string) => GAMES.find(g => g.id === (game === "cs" ? "crime-scene" : game))?.title ?? game;
-function PartyCover({ game, wide = false }: { game: string; wide?: boolean }) {
+function PartyCover({ game, wide = false, eager = false }: { game: string; wide?: boolean; eager?: boolean }) {
   const g = GAMES.find(item => item.id === (game === "cs" ? "crime-scene" : game));
-  const [failed, setFailed] = useState(false);
+  const [stage, setStage] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const id = g?.id ?? game;
   const versions = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__ : undefined;
   const key = `${id}-${wide ? "wide" : "card"}`;
+  const hasCover = !versions || !!versions[key];
+  const src = `/assets/hall/${key}.webp${versions?.[key] ? `?v=${versions[key]}` : ""}`;
+  const imgRef = React.useCallback((el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
+  }, []);
+  useEffect(() => {
+    setStage(0);
+    setLoaded(false);
+  }, [id, wide]);
+  const title = g?.title ?? game;
+  const fallback = g?.art ?? <span className="party-cover-fallback"><b>{title}</b></span>;
+  const isEager = wide || eager;
+  const currentSrc = stage === 0 ? src : assetRetryUrl(src, stage) ?? `${src}${src.includes("?") ? "&" : "?"}retry=${stage}`;
   return <span className="party-cover" style={{ background: g?.bg ?? "#312b27" }}>
-    {failed ? g?.art : <img src={`/assets/hall/${key}.webp${versions?.[key] ? `?v=${versions[key]}` : ""}`} alt="" loading={wide ? "eager" : "lazy"} decoding="async" onError={() => setFailed(true)} />}
+    {!hasCover || stage >= 3 ? fallback : <>
+      {!loaded && <span className="party-cover-placeholder" aria-hidden="true"><b>{title}</b></span>}
+      <img
+        ref={imgRef}
+        key={`${key}-${stage}`}
+        className={`party-cover-img${loaded ? " ready" : ""}`}
+        src={currentSrc}
+        alt=""
+        loading={isEager ? "eager" : "lazy"}
+        fetchPriority={isEager ? "high" : undefined}
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => {
+          setLoaded(false);
+          setStage((n) => n + 1);
+        }}
+      />
+    </>}
   </span>;
 }
 function PartyGame({ partyCode, entry, children }: { partyCode: string; entry: Enter; children: React.ReactNode }) {
@@ -330,11 +362,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     ) : <main className="party-lobby">
       <div className="party-intro"><div className="party-intro-top"><span className="party-eyebrow">再来一局 · 派对</span><span className="party-visibility">{snapshot.publicRoom ? "公开" : "私密"} · {snapshot.mode === "voice" ? "语音房" : "文字房"}</span></div><h1>派对房 · <button className="party-intro-code" onClick={copyCode} title="复制房间号">{code}</button></h1><p>{onlineCount} 人在线 · {host ? "选择游戏，大家直接入座" : "等房主选游戏"}{snapshot.description ? ` · ${snapshot.description}` : ""}</p><div className="party-seat-strip" aria-label="座位与语音状态">{snapshot.members.slice(0, 10).map((m, i) => <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} onTap={() => setCardFor(m.id)} />)}{Array.from({ length: Math.max(0, 4 - snapshot.members.length) }, (_, i) => <button key={"empty" + i} className="party-empty-seat" onClick={copy} aria-label="复制邀请链接"><Icon name="plus" size={16} /></button>)}</div><p className="party-seat-hint">{snapshot.members.length < 3 ? "空位点一下就能复制邀请链接，发到群里拉朋友" : "点头像改名或调音量"}</p><div className="party-invite"><button className={copied ? "copied" : ""} onClick={copy}><span className="party-flip" key={copied ? "y" : "n"}><Icon name={copied ? "check" : "link"} />{copied ? "已复制，去群里粘贴" : wechat ? "复制后发到群里" : "复制邀请链接"}</span></button><button onClick={() => setQrOpen(true)}><Icon name="qr" />二维码</button></div>{host && <button className="party-settings-toggle" onClick={() => setSettingsOpen(v => !v)} aria-expanded={settingsOpen}>房间设置 <span>⌄</span></button>}{settingsOpen && host && <form className="party-settings" onSubmit={e => { e.preventDefault(); void saveSettings(); }}><label className="party-settings-check"><input type="checkbox" checked={settingsDraft.publicRoom} onChange={e => setSettingsDraft(d => ({ ...d, publicRoom: e.target.checked }))} />在大厅公开此房间</label><label>房间类型 <select value={settingsDraft.mode} onChange={e => setSettingsDraft(d => ({ ...d, mode: e.target.value as "voice" | "text" }))}><option value="voice">语音房 · 自动连麦</option><option value="text">文字房 · 语音可选</option></select></label><label>房间简介 <input value={settingsDraft.description} maxLength={80} placeholder="例如：周五晚上的语音房" onChange={e => setSettingsDraft(d => ({ ...d, description: e.target.value }))} /></label><button type="submit">保存房间信息</button></form>}</div>
       <div className="party-section-title"><div><h2>选一款游戏</h2></div><span>{snapshot.games.length} 款</span></div>{!host && looking && <p className="party-looking">房主正在看：{nameFor(looking)}</p>}
-      <section className="party-games">{sortedGames.map(game => {
+      <section className="party-games">{sortedGames.map((game, idx) => {
+        const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
         const possible = game.game === "dbd" ? onlineCount >= 3 && onlineCount <= 5 : onlineCount >= game.min && onlineCount <= game.max;
         const botsPossible = game.bots && onlineCount < game.min && (game.game !== "dbd" || onlineCount === 1);
         const over = onlineCount > game.max;
-        return <button key={game.game} data-game={game.game} className={(possible ? "ready" : botsPossible ? "bots" : "limited") + (selected === game.game ? " selected" : "") + (shake === game.game ? " shake" : "")} aria-disabled={!host} disabled={!host} onClick={() => selectGame(game)}><PartyCover game={game.game} /><span className="party-game-label"><strong>{nameFor(game.game)}</strong><small>{game.min}–{game.max} 人 <span>·</span> {possible ? "人数合适" : botsPossible ? "可加人机" : over ? `最多 ${game.max} 人，其余观战` : `还差 ${game.min - onlineCount} 人 · 可先开房等人`}</small></span></button>;
+        return <button key={game.game} data-game={game.game} className={(possible ? "ready" : botsPossible ? "bots" : "limited") + (selected === game.game ? " selected" : "") + (shake === game.game ? " shake" : "")} aria-disabled={!host} disabled={!host} onClick={() => selectGame(game)}><PartyCover game={game.game} eager={idx < eagerCount} /><span className="party-game-label"><strong>{nameFor(game.game)}</strong><small>{game.min}–{game.max} 人 <span>·</span> {possible ? "人数合适" : botsPossible ? "可加人机" : over ? `最多 ${game.max} 人，其余观战` : `还差 ${game.min - onlineCount} 人 · 可先开房等人`}</small></span></button>;
       })}</section>
       {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className="party-detail" role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{selectedInfo.min}–{selectedInfo.max} 人 · {selectedHall?.tag ?? "派对游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{selectedInfo.bots && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}{onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) && <p className="party-short-note"><Icon name="users" size={16} />现在 {onlineCount} 人，还差 {selectedInfo.min - onlineCount} 人。可以先进游戏房间等人：之后进派对房的朋友会自动坐进来，人齐了在游戏里点开始。</p>}<button className="party-start-button" disabled={startPending || !partyConnected} onClick={() => void start(selectedInfo)}>{startPending ? "正在集合大家…" : onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) ? "先进房间等人" : "带大家进入游戏"} <span>→</span></button></div></section></div>}
 
