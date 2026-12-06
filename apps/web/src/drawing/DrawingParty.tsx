@@ -1,6 +1,7 @@
 import { bindTokenReclaim, TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import {
   appendChunk,
   emptyDrawing,
@@ -23,6 +24,7 @@ import "./studio.css";
 import "./drawing-party.css";
 interface Snapshot {
   code: string;
+  version: number;
   mode: Mode;
   count: number;
   host: string;
@@ -89,6 +91,9 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
   }
   useEffect(() => {
     document.title = title + " · 绘画派对";
+    const stopGuard = roomSyncGuard(socket, mode, () => state.current.code, () => state.current.snap?.version, async () => {
+      if (state.current.code) await join(state.current.code).catch(error => setError(error.message));
+    });
     const onConnect = () => {
       setConnected(true);
       if (state.current.code)
@@ -122,7 +127,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
         try {
           const drawing = structuredClone(d);
           appendChunk(drawing, e.chunk);
-          return { ...old, view: { ...old.view, drawing } };
+          return { ...old, version: e.version ?? old.version, view: { ...old.view, drawing } };
         } catch {
           void join(old.code).catch(() => {});
           return old;
@@ -132,6 +137,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
     socket.connect();
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => {
+      stopGuard();
       socket.off();
       socket.disconnect();
       clearInterval(timer);

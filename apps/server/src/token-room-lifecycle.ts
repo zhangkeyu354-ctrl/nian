@@ -58,6 +58,12 @@ export function tokenRoomLifecycle<R extends {
       if (ok) broadcast(room);
       return { ok };
     });
+    handle(`room:version:${game}`, req => {
+      const room = find(req.code);
+      if (!room || socket.data[roomKey] !== room) throw Error("请重新连接房间");
+      const file = room.file as typeof room.file & { version?: number; commands?: unknown[]; updatedAt?: number };
+      return { version: file.version ?? file.commands?.length ?? file.updatedAt ?? 0 };
+    });
     handle(`room:dissolve:${game}`, req => {
       const room = find(req.code);
       if (!room) throw Error("房间不存在");

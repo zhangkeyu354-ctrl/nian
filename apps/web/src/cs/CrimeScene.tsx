@@ -2,6 +2,7 @@ import { bindTokenReclaim, TokenRoomLifecycle, type TokenRoomAck } from "../Toke
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { CS_EVENTS } from "../../../../packages/shared/src/cs-protocol.ts";
 import tiles from "../../../../data/crime-scene/tiles.json" with { type: "json" };
 import clues from "../../../../data/crime-scene/clues.json" with { type: "json" };
@@ -94,6 +95,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem("crime-scene:sound") !== "off");
   const socketRef = useRef<Socket | null>(null);
+  const latestVersion = useRef<number | undefined>(undefined);
   const codeRef = useRef(code);
   useEffect(() => { codeRef.current = code; }, [code]);
 
@@ -102,7 +104,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
     if (!socket?.connected) throw new Error("连接中断，请稍后重试");
     const result = await socket.timeout(10_000).emitWithAck(event, payload) as Ack;
     if (!result.ok) throw new Error(result.error ?? "操作失败");
-    if (result.snapshot) setSnapshot(result.snapshot);
+    if (result.snapshot) { latestVersion.current = result.snapshot.version; setSnapshot(result.snapshot); }
     if (result.privateMessage) setError(result.privateMessage);
     return result;
   }, []);
@@ -126,7 +128,12 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
       localStorage.setItem(storageKey(codeRef.current), fresh);
       void run(() => resume(codeRef.current, fresh));
     }, setError, replaced);
-    socket.on(CS_EVENTS.update, (next: Snapshot) => { if (next.code === codeRef.current) setSnapshot(next); });
+    socket.on(CS_EVENTS.update, (next: Snapshot) => { if (next.code === codeRef.current) { latestVersion.current = next.version; setSnapshot(next); } });
+    const stopGuard = roomSyncGuard(socket, "cs", () => codeRef.current, () => latestVersion.current, async () => {
+      const roomCode = codeRef.current;
+      const token = credentials.token ?? (roomCode ? localStorage.getItem(storageKey(roomCode)) : null);
+      if (roomCode && token) await run(() => resume(roomCode, token));
+    });
     socket.on("connect", () => {
       const roomCode = codeRef.current;
       const token = credentials.token ?? (roomCode ? localStorage.getItem(storageKey(roomCode)) : null);
@@ -134,7 +141,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
     });
     socket.on("connect_error", () => setError("无法连接游戏服务器"));
     const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => { clearInterval(timer); socket.disconnect(); socketRef.current = null; };
+    return () => { stopGuard(); clearInterval(timer); socket.disconnect(); socketRef.current = null; };
   }, [run, send]);
 
   const rememberRoom = (roomCode: string) => {

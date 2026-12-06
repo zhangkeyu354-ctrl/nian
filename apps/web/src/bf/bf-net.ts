@@ -1,3 +1,4 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -79,10 +80,12 @@ export function useBFRoom(code: string, credentials?: { token?: string }) {
       void join().then(() => setError("座位已在其他设备登录"));
     });
     s.on(BF_EVENTS.update, onUpdate);
+    const stopGuard = roomSyncGuard(s, "bf", () => code, () => latest.current?.version, join);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      stopGuard();
       unbind();
       s.off(BF_EVENTS.update, onUpdate);
       s.off("connect", onConnect);

@@ -42,11 +42,14 @@ try {
 } finally { candidates.disconnect(); }
 const selected = process.argv.slice(2);
 for (const game of selected.length ? selected : games) {
+  const trace = stage => { if (process.env.RECLAIM_TRACE === "1") console.log(game, stage); };
   const host = io(base), old = io(base), replacement = io(base);
   const fillers = [];
   try {
     const party = ok(await call(host, "party:create", { name: "Host" }), game);
+    trace("party created");
     const member = ok(await call(old, "party:join", { code: party.code, name: "Guest" }), game);
+    trace("guest joined");
     const active = process.env.ACTIVE_MATCH === "1" && activeGames.has(game);
     const option = party.snapshot.games.find(config => config.game === game);
     if (active && !option.bots) for (let i = 2; i < option.min; i++) {
@@ -56,9 +59,13 @@ for (const game of selected.length ? selected : games) {
     }
     const hostEntry = next(host, "party:enter"), guestEntry = next(old, "party:enter");
     ok(await call(host, "party:start", { code: party.code, token: party.token, game, addBots: active && option.bots }), game);
+    trace("game started");
     const [hostSeat, oldSeat] = await Promise.all([hostEntry, guestEntry]);
+    trace("entries received");
     const event = joinEvents[game] ?? `${game}:join`;
     const hostRoom = ok(await call(host, event, { code: hostSeat.code, token: hostSeat.token }), game);
+    const version = ok(await call(host, `room:version:${game}`, { code: hostSeat.code }), game);
+    assert.equal(typeof version.version, "number", `${game}: lightweight version`);
     const snapshot = hostRoom.snapshot ?? hostRoom.data;
     assert.notEqual(player(snapshot), null, `${game}: host is seated`);
     const blocked = await call(host, game === "hd" ? "hd:dissolve" : `room:dissolve:${game}`, { code: hostSeat.code, token: hostSeat.token });

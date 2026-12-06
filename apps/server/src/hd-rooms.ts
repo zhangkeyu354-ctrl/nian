@@ -312,6 +312,11 @@ export function attachCriminalDance(io: Server, directory: string, opts: { maxRo
       if (req.token && !token) return { ok: false, error: "座位已在其他设备登录", snapshot: r.snapshot(), replaced: true };
       return { snapshot: r.snapshot(token) };
     });
+    handle("room:version:hd", req => {
+      const r = find(req.code);
+      ensure(socket.data.hdRoom === r, "请重新连接房间");
+      return { version: r.file.version };
+    });
     handle(E.claim, (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.hdToken), "已经入座");

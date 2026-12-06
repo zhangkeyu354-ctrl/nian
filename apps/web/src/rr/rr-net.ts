@@ -1,3 +1,4 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -110,12 +111,14 @@ export function useRRRoom(code: string, credentials?: { token?: string }) {
       void join().then(() => setError("座位已在其他设备登录"));
     });
     s.on(RR_EVENTS.update, onUpdate);
+    const stopGuard = roomSyncGuard(s, "rr", () => code, () => latest.current?.version, join);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     // 每 15 秒再校准一次时钟
     const timer = setInterval(() => s.connected && void ping(), 15_000);
     return () => {
+      stopGuard();
       clearInterval(timer);
       unbind();
       s.off(RR_EVENTS.update, onUpdate);

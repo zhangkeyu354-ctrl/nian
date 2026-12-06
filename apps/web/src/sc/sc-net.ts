@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { io, type Socket } from "socket.io-client";
 import {
   SC_EVENTS as E,
@@ -73,8 +74,10 @@ export function useSCRoom(credentials?: { code?: string; token?: string }) {
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
+    const stopGuard = roomSyncGuard(s, "sc", () => code.current, () => latest.current?.version, sync);
 
     return () => {
+      stopGuard();
       s.disconnect();
       socket.current = null;
     };

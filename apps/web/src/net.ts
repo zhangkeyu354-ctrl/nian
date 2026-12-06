@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { roomSyncGuard } from "./room-sync-guard.ts";
 import { clearRoomCredential } from "./RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
 import type { Command, GameState } from "../../../packages/shared/src/types.ts";
@@ -109,10 +110,12 @@ export function useRoom(code: string | null, partyToken?: string) {
     s.on("seat:reclaim-result", onReclaim);
     s.on("seat:reclaim-replaced", onReplaced);
     s.on(EVENTS.update, onUpdate);
+    const stopGuard = roomSyncGuard(s, "dbd", () => code, () => latest.current?.version, join);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      stopGuard();
       s.off("seat:reclaim-result", onReclaim);
       s.off("seat:reclaim-replaced", onReplaced);
       s.off(EVENTS.update, onUpdate);
