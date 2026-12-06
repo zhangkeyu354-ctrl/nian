@@ -6,6 +6,8 @@ installAssetFallback();
 const App = lazy(() => import("./App.tsx").then(m => ({ default: m.App })));
 import "./style.css";
 import "./visuals.css";
+import "./feel/feel.css";
+import { FeelToastHost } from "./feel/toast.tsx";
 import { SettingsProvider } from "./Settings.tsx";
 import { CrashGuard } from "./CrashGuard.tsx";
 const Gallery = lazy(() => import("./Gallery.tsx").then(m => ({ default: m.Gallery })));
@@ -50,6 +52,7 @@ import { PartyShell } from "./PartyShell.tsx";
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
 const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));
+const FeelDemo = lazy(() => import("./feel/FeelDemo.tsx").then(m => ({ default: m.FeelDemo })));
 const Codenames = lazy(() =>
   import("./cn/Codenames.tsx").then((m) => ({ default: m.Codenames })),
 );
@@ -109,6 +112,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
  */
 createRoot(document.getElementById("root")!).render(
   <CrashGuard>
+  <FeelToastHost />
   <UpdateBanner />
   <SettingsProvider>
     <Suspense fallback={null}>
@@ -120,6 +124,8 @@ createRoot(document.getElementById("root")!).render(
       </Suspense>
     ) : q.get("view") === "fx" ? (
       <FxPreview />
+    ) : q.get("view") === "feel" ? (
+      <FeelDemo />
     ) : q.get("view") === "props" ? (
       <Gallery />
     ) : q.get("game") === "tp" || q.get("game") === "fa" ? (

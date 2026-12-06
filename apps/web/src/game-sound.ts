@@ -103,6 +103,29 @@ if (typeof document !== "undefined")
 export function playFxSound(kind: string, sound: boolean) {
   if (sound) playSample(kind, kind === "step" || kind === "reveal" ? 0.45 : 0.75);
 }
+/** 轮到你时的轻柔提示音（音量偏小，不吵人；尊重全站音效开关） */
+export function playSoftTurnSound() {
+  if (!uiSound) return;
+  try {
+    if (localStorage.getItem("dp-sound") === "0") return;
+  } catch {}
+  if (!context || context.state !== "running") return;
+  const ctx = context;
+  const at = ctx.currentTime + 0.01;
+  [587, 784].forEach((hz, i) => {
+    const osc = ctx.createOscillator(),
+      gain = ctx.createGain();
+    const start = at + i * 0.085;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(hz, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.028, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.16);
+  });
+}
 export function playCue(kind: string, sound: boolean, vibration: boolean) {
   if (vibration && navigator.userActivation?.hasBeenActive) {
     try {
