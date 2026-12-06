@@ -166,6 +166,7 @@ body:has(.hall2) {
 /* 背景：更深的四周暗角，中间一束顶光 */
 body:has(.hall2)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; background: radial-gradient(ellipse 110% 70% at 50% 30%, transparent 45%, rgba(0,0,0,.55)); }
 .hall2 { position: relative; z-index: 1; }
+.hall2:has(.hall-sheet-bg) { z-index: 60; }
 
 /* 站名：压印效果 */
 .hall2-brand { color: #f3e6cf; text-shadow: 0 -1px 0 rgba(0,0,0,.8), 0 1px 0 rgba(255,235,200,.12); }
