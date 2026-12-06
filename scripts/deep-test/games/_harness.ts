@@ -129,6 +129,7 @@ export interface TokenGameConfig {
   max: number;
   bots: boolean;
   needsVersion?: boolean;
+  needsRound?: boolean;
   lobbyReadyType?: string;
   lobbySettings?: (minOrMax: number) => Record<string, unknown>;
   settingsNote?: string;
@@ -198,6 +199,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
   const sendAct = async (sock: Socket, code: string, token: string, snap: any, action: Record<string, unknown>) => {
     const payload: Record<string, unknown> = { code, token, seq: snap.nextSeq ?? 1, action };
     if (needsVer) payload.version = snap.version;
+    if (cfg.needsRound && snap.view?.round !== undefined) payload.round = snap.view.round;
     return await callAck(sock, `${g}:action`, payload);
   };
 
@@ -218,7 +220,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
     let lastErr = "";
     for (let step = 0; step < maxSteps; step++) {
       const hSnap = snaps.get(seats[0].seat);
-      if (hSnap?.view?.phase === "FINISHED") return true;
+      if (hSnap?.view?.phase === "FINISHED" || hSnap?.view?.phase === "GAME_OVER") return true;
       if (step === 6 && !didMid && onMidGame) {
         didMid = true;
         await onMidGame();
@@ -227,7 +229,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
       for (const s of seats) {
         const snap = snaps.get(s.seat);
         if (!snap) continue;
-        if (snap.view?.phase === "FINISHED") return true;
+        if (snap.view?.phase === "FINISHED" || snap.view?.phase === "GAME_OVER") return true;
         if (!snap.view) {
           const seatIdx0 = typeof snap.mySeat === "number" ? snap.mySeat : snap.players.findIndex((p: any) => p.id === snap.mySeat);
           if (seatIdx0 >= 0 && snap.players[seatIdx0] && !snap.players[seatIdx0].ready) {

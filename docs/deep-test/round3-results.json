@@ -96,11 +96,11 @@
     "game": "sp",
     "title": "狗运当骰",
     "normalSettled": true,
-    "partySettled": false,
+    "partySettled": true,
     "maxPlayersR1Ok": true,
     "refreshOfflineOk": true,
     "timeoutOk": true,
-    "rematchAndBackOk": false,
+    "rematchAndBackOk": true,
     "privacyOk": true,
     "ruleChecks": [
       {
@@ -142,11 +142,11 @@
     "game": "nn",
     "title": "忍者之夜",
     "normalSettled": false,
-    "partySettled": false,
+    "partySettled": true,
     "maxPlayersR1Ok": true,
     "refreshOfflineOk": true,
     "timeoutOk": true,
-    "rematchAndBackOk": false,
+    "rematchAndBackOk": true,
     "privacyOk": true,
     "ruleChecks": [
       {
@@ -178,9 +178,174 @@
       },
       {
         "name": "3人局初始化筹码与题目完整",
-        "ok": false
+        "ok": true
       }
     ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "md",
+    "title": "妙语点睛",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "出题人选词后进入CLUE阶段且保留谜底",
+        "ok": true
+      },
+      {
+        "name": "CLUE阶段超时作废并自动推进至REVEAL",
+        "ok": true
+      }
+    ],
+    "settingsNote": "语音/打字模式按指令使用打字模式（mode=text）走完完整流程",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "sc",
+    "title": "四叶草",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "全员写满4个提示词并就绪后进入SOLVE阶段",
+        "ok": true
+      },
+      {
+        "name": "候选卡数量等于4张真卡+1张干扰卡=5",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "jx",
+    "title": "撞词大作战",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "选定话题后从CHOOSE进入WRITE阶段",
+        "ok": true
+      },
+      {
+        "name": "4人局初始化9宫格答题板且超时不破坏不变量",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ss",
+    "title": "汽水走私犯",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "所有旅客提交行李与贿赂后进入BRIBE阶段",
+        "ok": true
+      },
+      {
+        "name": "银行与玩家瓶盖总面值严格守恒422",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "nd",
+    "title": "脑洞量表",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "队长选题后进入ANSWER且全员(除队长)发秘密数字",
+        "ok": true
+      },
+      {
+        "name": "作答阶段超时自动补齐并推进至ORDER阶段",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "cn",
+    "title": "行动代号",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "队长给线索后进入guess阶段",
+        "ok": true
+      },
+      {
+        "name": "翻开杀手词立即判负并进入over阶段",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [
+      "cn-normal-host-settle: scrollWidth=403>390"
+    ],
+    "errors": []
+  },
+  {
+    "game": "rr",
+    "title": "眼疾手快",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "点错扣1分且仍停留在live可继续作答",
+        "ok": true
+      },
+      {
+        "name": "点对加1分并进入reveal公布答案",
+        "ok": true
+      }
+    ],
+    "settingsNote": "普通房与派对房使用房主合法目标分 target=3（未改规则）",
     "layoutIssues": [],
     "errors": []
   }
