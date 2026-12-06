@@ -1,5 +1,6 @@
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { assetRetryUrl } from "../asset-fallback.ts";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
@@ -143,11 +144,54 @@ function Avatar({ i, name, lit, small }: { i: number; name: string; lit?: boolea
   return <span className={"tw-av" + (lit ? " lit" : "") + (small ? " sm" : "")} style={{ ["--c" as any]: AV[i % 8] }} title={name}>{[...name][0] ?? "?"}</span>;
 }
 
-export function Pic({ img, big }: { img?: TWImage; big?: boolean }) {
+export function Pic({ img, big, eager, onSettled }: { img?: TWImage; big?: boolean; eager?: boolean; onSettled?: (id: string) => void }) {
+  const hasArt = !!(img as (TWImage & { art?: boolean }) | undefined)?.art;
+  const baseUrl = img && hasArt ? `/assets/twins/${img.id}.webp` : "";
+  const [stage, setStage] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const settledRef = useRef(false);
+  useEffect(() => {
+    setStage(0);
+    setLoaded(false);
+    settledRef.current = false;
+    if (img && !hasArt) {
+      settledRef.current = true;
+      onSettled?.(img.id);
+    }
+  }, [img?.id, hasArt]);
+  const settle = () => {
+    if (!img || settledRef.current) return;
+    settledRef.current = true;
+    onSettled?.(img.id);
+  };
   if (!img) return <span className="tw-pic empty" />;
+  const src = stage === 0 ? baseUrl : stage === 1 ? (assetRetryUrl(baseUrl, 0) ?? `${baseUrl}?retry=1`) : stage === 2 ? `${baseUrl}?retry=2` : "";
+  const showFallback = !hasArt || !src;
   return (
-    <span className={"tw-pic" + (big ? " big" : "")}>
-      {(img as TWImage & { art?: boolean }).art ? <img src={`/assets/twins/${img.id}.webp`} alt={img.name} draggable={false} /> : <span className="tw-emoji" role="img" aria-label={img.name}>{img.emoji}</span>}
+    <span className={"tw-pic" + (big ? " big" : "") + (!showFallback && !loaded ? " loading" : "")}>
+      {showFallback ? (
+        <span className="tw-emoji" role="img" aria-label={img.name}>{img.emoji}</span>
+      ) : (
+        <img
+          ref={(el) => {
+            if (el && el.complete && el.naturalWidth > 0) {
+              if (!loaded) setLoaded(true);
+              settle();
+            }
+          }}
+          src={src}
+          alt={img.name}
+          draggable={false}
+          loading={eager ? "eager" : undefined}
+          fetchPriority={eager ? "high" : undefined}
+          decoding="async"
+          onLoad={() => { setLoaded(true); settle(); }}
+          onError={() => {
+            if (stage < 2) setStage((n) => n + 1);
+            else { setStage(3); settle(); }
+          }}
+        />
+      )}
     </span>
   );
 }
@@ -190,7 +234,7 @@ function Game({ room, s, v }: { room: Room; s: TWSnapshot; v: View }) {
         ))}
       </ol>
       {room.error && <p className="tw-error" onClick={() => room.setError("")}>{room.error}</p>}
-      {v.phase === "PAIRING" && <Pairing key={v.round} room={room} v={v} me={me} />}
+      {v.phase === "PAIRING" && <Pairing key={v.round} room={room} v={v} me={me} waitingImages={!!s.waitingImages} />}
       {v.phase === "REVEAL" && <Reveal room={room} v={v} me={me} host={host} />}
       {v.phase === "ROUND_END" && <RoundEnd room={room} v={v} me={me} s={s} />}
       {v.phase === "FINISHED" && <Final room={room} v={v} me={me} host={host} />}
@@ -198,11 +242,22 @@ function Game({ room, s, v }: { room: Room; s: TWSnapshot; v: View }) {
   );
 }
 
-function Pairing({ room, v, me }: { room: Room; v: View; me: number }) {
+function Pairing({ room, v, me, waitingImages }: { room: Room; v: View; me: number; waitingImages: boolean }) {
   const done = v.submitted[me];
   const draft = v.myDraft;
   const [pick, setPick] = useState<number | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
+  const [settledIds, setSettledIds] = useState<string[]>([]);
+  const sentReadyRef = useRef(false);
+  const markSettled = useCallback((id: string) => {
+    setSettledIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }, []);
+  const allLoaded = settledIds.length >= v.slots.length;
+  useEffect(() => {
+    if (!allLoaded || sentReadyRef.current) return;
+    sentReadyRef.current = true;
+    void room.act({ type: "IMAGES_READY" });
+  }, [allLoaded, room]);
   const gridRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<{ cols: number; cell: number } | null>(null);
   useEffect(() => {
@@ -246,7 +301,7 @@ function Pairing({ room, v, me }: { room: Room; v: View; me: number }) {
   const waiting = v.players.map((_, i) => i).filter((i) => !v.submitted[i]);
   return (
     <section className="tw-stage">
-      <p className={"tw-hint" + (pick !== null ? " live" : "")}>{done ? `已锁定 · 等 ${waiting.length} 人` : draft.length >= PAIRS ? "剩下的那张就是烂苹果，确认后提交" : pick !== null ? "再点一张，配成一对" : draft.length ? "点已配的图可拆开 · 长按看大图" : "点两张图配成一对 · 长按看大图"}</p>
+      <p className={"tw-hint" + (pick !== null ? " live" : "")}>{!allLoaded ? `正在加载本轮图片 (${settledIds.length}/${v.slots.length})…` : waitingImages ? "图片已就绪，等待大家加载完成后开始计时…" : done ? `已锁定 · 等 ${waiting.length} 人` : draft.length >= PAIRS ? "剩下的那张就是烂苹果，确认后提交" : pick !== null ? "再点一张，配成一对" : draft.length ? "点已配的图可拆开 · 长按看大图" : "点两张图配成一对 · 长按看大图"}</p>
       <div ref={gridRef} className={"tw-grid" + (done ? " locked" : "")} style={fit ? { ["--cell" as any]: fit.cell + "px", width: fit.cols * fit.cell + (fit.cols - 1) * 10 + "px" } : undefined}>
         {v.slots.map((id, i) => {
           const pi = pairOf.get(i);
@@ -254,7 +309,7 @@ function Pairing({ room, v, me }: { room: Room; v: View; me: number }) {
           return (
             <div key={id} className={"tw-slot" + (pi !== undefined ? " paired" : "") + (pick === i ? " picked" : "") + (isApple ? " apple" : "")} style={{ ["--pc" as any]: pi !== undefined ? PAIR_COLORS[pi] : undefined, ["--d" as any]: i }}>
               <button className="tw-tile" onPointerDown={() => down(i)} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (press.current.long) { press.current.long = false; return; } tap(i); }} aria-label={`第 ${i + 1} 张 ${BY_ID.get(id)?.name ?? ""}`}>
-                <Pic img={BY_ID.get(id)} />
+                <Pic img={BY_ID.get(id)} eager onSettled={markSettled} />
                 <span className="tw-num">{i + 1}</span>
                 {pi !== undefined && <span className="tw-tag">{pi + 1}</span>}
                 {isApple && <span className="tw-apple-mark">烂苹果</span>}

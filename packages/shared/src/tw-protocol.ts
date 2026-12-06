@@ -7,6 +7,7 @@ export type TWAction =
   | { type: "READY" }
   | { type: "ADD_BOT" }
   | { type: "SEEN"; ids: string[] }
+  | { type: "IMAGES_READY" }
   | { type: "SET_SETTINGS"; count: number }
   | { type: "START"; seed?: number }
   | { type: "SWAP_SEAT"; target: number }
@@ -16,6 +17,6 @@ export type TWAction =
 export interface TWSnapshot {
   code: string; version: number; mySeat: number | null; hostId: string | null; settings: TWSettings;
   players: { id: string; name: string; seat: number; ready: boolean; bot?: boolean; connected: boolean }[];
-  view: TWView | null; nextSeq?: number; serverNow: number; deadline: number | null;
+  view: TWView | null; nextSeq?: number; serverNow: number; deadline: number | null; waitingImages?: boolean;
 }
 export interface TWAck { ok: boolean; error?: string; changed?: boolean; snapshot?: TWSnapshot; code?: string; token?: string; playerId?: string }

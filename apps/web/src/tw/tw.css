@@ -295,3 +295,7 @@ html:has(.tw-app), body:has(.tw-app) { background: var(--felt-3, #0a1c1a); backg
 .tw-entry:not(.big) .tw-entry-pic { flex: 0 0 44px; }
 .tw-setting-notice{width:100%;margin:0 0 6px;padding:8px 12px;border-radius:10px;background:#254b3d!important;color:#e5f8ec!important;opacity:1!important;font-size:.86rem;line-height:1.4;animation:tw-setting-enter .22s ease-out}
 @keyframes tw-setting-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.tw-pic.loading{background:linear-gradient(110deg,#f0ebe1 25%,#fbf8f2 45%,#f0ebe1 65%);background-size:200% 100%;animation:tw-pic-shimmer 1.1s linear infinite}
+.tw-pic.loading img{opacity:0}
+.tw-pic img{transition:opacity .18s ease}
+@keyframes tw-pic-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
