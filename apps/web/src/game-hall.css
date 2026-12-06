@@ -344,8 +344,26 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .hall2-party-entry form button:disabled{background:#3a3129!important;color:#8f7f6c!important;box-shadow:inset 0 2px 4px #0007!important}
 .hall2-party-entry form button:active:not(:disabled){transform:translateY(3px);box-shadow:none!important}
 
-.hall-cover-fallback{position:absolute;inset:0;display:grid;place-items:center;padding:8px;text-align:center;background:radial-gradient(120% 90% at 50% 30%,rgba(255,255,255,.12),transparent 70%)}
-.hall-cover-fallback b{font-size:20px;font-weight:800;letter-spacing:.12em;color:rgba(255,248,232,.92);text-shadow:0 2px 8px rgba(0,0,0,.4)}
+.hall-cover-fallback,.hall-cover-placeholder{position:absolute;inset:0;display:grid;place-items:center;padding:8px;text-align:center;background:radial-gradient(120% 90% at 50% 30%,rgba(255,255,255,.12),transparent 70%)}
+.hall-cover-fallback b,.hall-cover-placeholder b{font-size:20px;font-weight:800;letter-spacing:.12em;color:rgba(255,248,232,.92);text-shadow:0 2px 8px rgba(0,0,0,.4)}
+.hall-cover-placeholder b{font-size:16px;opacity:.72}
 .hall2-party-entry>a.hall2-public-link{background:linear-gradient(180deg,#2c2520,#352c25)!important;color:#f0dcc0!important;border:1px solid #5d4c3e!important;box-shadow:inset 0 2px 4px #0007,inset 0 -1px 0 #ffffff12!important}
 .hall2-party-entry>a.hall2-public-link::before{display:none}
 .hall2-party-entry>a.hall2-public-link:active{transform:scale(.96)!important}
+
+/* ===== 电脑端宽屏布局（仅 >= 960px 生效，手机端保持完全不变） ===== */
+@media (min-width: 960px) {
+  .hall2 { max-width: 960px; padding-left: 24px; padding-right: 24px; padding-bottom: 96px; }
+  .hall2-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 16px; }
+  .hall2-recent { margin: 0; padding: 0 0 6px; }
+  .hall-sheet-bg { align-items: center; padding: 24px; }
+  .hall-sheet { border-radius: 24px; max-height: 86dvh; }
+}
+@media (min-width: 1280px) {
+  .hall2 { max-width: 1200px; }
+  .hall2-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px 18px; }
+}
+@media (min-width: 1600px) {
+  .hall2 { max-width: 1440px; }
+  .hall2-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px 18px; }
+}

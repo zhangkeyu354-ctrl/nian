@@ -21,7 +21,7 @@ export function assetRetryUrl(original: string, n: number): string | null {
 export function installAssetFallback() {
   document.addEventListener("error", (e) => {
     const t = e.target as HTMLImageElement | null;
-    if (!t || t.tagName !== "IMG" || t.classList.contains("hall-cover-img")) return;
+    if (!t || t.tagName !== "IMG" || t.classList.contains("hall-cover-img") || t.classList.contains("party-cover-img")) return;
     const orig = t.dataset.origSrc ?? t.getAttribute("src") ?? "";
     const n = Number(t.dataset.retry ?? 0) + 1;
     const next = assetRetryUrl(orig, n);

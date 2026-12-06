@@ -1,6 +1,30 @@
 import React, { useState } from "react";
 import { GAMES } from "./GameHall.tsx";
+import { assetRetryUrl } from "./asset-fallback.ts";
 import "./public-lobby.css";
+
+declare const __HALL_COVER_V__: Record<string, string>;
+
+function PublicRoomCover({ id, title, eager }: { id: string; title: string; eager: boolean }) {
+  const [stage, setStage] = useState(0);
+  const versions = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__ : undefined;
+  const key = `${id}-card`;
+  const hasCover = !versions || !!versions[key];
+  const src = `/assets/hall/${key}.webp${versions?.[key] ? `?v=${versions[key]}` : ""}`;
+  if (!hasCover || stage >= 3) return <b style={{ fontSize: 12, padding: 4, textAlign: "center" }}>{title}</b>;
+  const currentSrc = stage === 0 ? src : assetRetryUrl(src, stage) ?? `${src}${src.includes("?") ? "&" : "?"}retry=${stage}`;
+  return (
+    <img
+      key={`${key}-${stage}`}
+      className="hall-cover-img ready"
+      src={currentSrc}
+      alt=""
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      onError={() => setStage((n) => n + 1)}
+    />
+  );
+}
 
 export type Room = { code: string; description: string; mode: "voice" | "text"; online: number; occupied: number; capacity: number; status: "LOBBY" | "IN_GAME"; game?: string; min?: number };
 export const isWaiting = (room: Room) => room.status === "LOBBY" && room.min != null && room.online < room.min;
@@ -31,7 +55,7 @@ export function PublicLobby({ rooms: sharedRooms, refresh }: { rooms: Room[] | n
       {state === "ok" && shown.length === 0 && <div className="pl-empty"><b>{rooms.length ? "这个分类下没有房间" : "现在还没有公开的派对"}</b><span>你可以开一个，在房间设置里勾选「在大厅公开」，就会出现在这里。</span><a href="/?party=new">开派对房</a></div>}
       {shown.map((room, i) => { const g = gameOf(room.game); const full = room.occupied >= room.capacity; const playing = room.status === "IN_GAME";
         return <article key={room.code} className={`pl-card${full ? " full" : ""}`} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-          <div className="pl-cover" style={{ background: g?.bg ?? "#3a2d25" }}>{playing && g ? <img src={`/assets/hall/${g.id}-card.webp`} alt="" loading="lazy" decoding="async" /> : <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{room.mode === "voice" ? <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/> : <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>}</svg>}</div>
+          <div className="pl-cover" style={{ background: g?.bg ?? "#3a2d25" }}>{playing && g ? <PublicRoomCover id={g.id} title={g.title} eager={i < 8} /> : <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{room.mode === "voice" ? <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/> : <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>}</svg>}</div>
           <div className="pl-info">
             <div className="pl-top"><b className="pl-code">{room.code}</b><span className={`pl-tag ${room.mode}`}>{room.mode === "voice" ? "语音房" : "文字房"}</span></div>
             <p>{room.description || "一起选游戏，开一局吧"}</p>
