@@ -11,6 +11,7 @@ import type {
 } from "../../../../packages/shared/src/cn-protocol.ts";
 import { createCNRoom, savedName, useCNRoom } from "./cn-net.ts";
 import { EndFX, FeedbackBanner } from "./cn-fx.tsx";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./cn.css";
 
 const TEAM_NAME: Record<Team, string> = { red: "红队", blue: "蓝队" };
@@ -430,6 +431,9 @@ function Game({ snap, view, net }: { snap: CNRoomSnapshot; view: CNView; net: Ne
   const left = Math.max(0, view.deadline - now);
   const total = view.phase === "clue" ? view.timing.clueMs : view.timing.guessMs;
   const cmd = useAct((c: CNClientCommand) => net.send(c));
+  useRoomErrorToast(net.error || cmd.error);
+  const statusRef = useRef<HTMLElement>(null);
+  const { turnFlash } = useTurnAlert(giving || amOperator, { bannerRef: statusRef, sound: false });
   const [selected, setSelected] = useState<number | null>(null);
   const [drawer, setDrawer] = useState<"" | "log" | "players">("");
   // 剩余 = 总数（先手 9、后手 8）− 已翻开；队员也能这样算，不泄露秘密
@@ -462,7 +466,7 @@ function Game({ snap, view, net }: { snap: CNRoomSnapshot; view: CNView; net: Ne
 
   return (
     <main className={`cn-game turn-${over ? view.winner : view.turn}${over ? " over" : ""}`} data-testid="cn-game">
-      <header className="cn-status">
+      <header ref={statusRef} className={"cn-status" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="cn-back" href="/" aria-label="返回桌游合集">
           ←
         </a>

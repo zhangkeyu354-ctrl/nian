@@ -6,6 +6,7 @@ import type {
 } from "../../../../packages/so-clover/src/index.ts";
 import { useSCRoom } from "./sc-net.ts";
 import { setUiSound } from "../game-sound.ts";
+import { haptic, RollingNumber, staggerStyle, toast, useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./sc.css";
 
 type Room = ReturnType<typeof useSCRoom>;
@@ -26,6 +27,7 @@ const saved = {
 export function SoClover(credentials: { code?: string; token?: string } = {}) {
   const room = useSCRoom(credentials),
     s = room.snapshot;
+  useRoomErrorToast(room.error);
   const [name, setName] = useState(() => saved.get("sc:name"));
   const [code, setCode] = useState(
     () => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
@@ -113,6 +115,7 @@ function CloverIcon() {
 }
 function Rules({ compact = false }: { compact?: boolean }) {
   const [sound, setSound] = useState(() => saved.get("sc:sound") !== "0");
+  const [hapticOn, setHapticOn] = useHapticSetting();
   useEffect(() => {
     setUiSound(sound);
   }, [sound]);
@@ -137,13 +140,20 @@ function Rules({ compact = false }: { compact?: boolean }) {
         <li>所有人都猜过后，合计全队分数。</li>
       </ol>
       <button
-        className="sc-secondary"
+        className="sc-secondary tap"
         onClick={() => {
           setSound(!sound);
           saved.set("sc:sound", sound ? "0" : "1");
         }}
       >
         声音：{sound ? "开" : "关"}
+      </button>
+      <button
+        className="sc-secondary tap"
+        style={{ marginLeft: 8 }}
+        onClick={() => setHapticOn(!hapticOn)}
+      >
+        震动：{hapticOn ? "开" : "关"}
       </button>
       </div>
     </details>
@@ -184,11 +194,11 @@ function Lobby({ room, s }: { room: Room; s: SCSnapshot }) {
           ))}
         </div>
         <button
-          className="sc-secondary"
+          className="sc-secondary tap"
           onClick={() =>
             navigator.clipboard?.writeText(
               location.origin + "/?game=sc&room=" + s.code,
-            )
+            ).then(() => toast("已复制邀请链接", "success"), () => {})
           }
         >
           复制邀请链接
@@ -645,18 +655,23 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
           : ratio >= 0.35
             ? "猜对不少，剩下的交给运气。"
             : "提示词很有个性，队友还在努力跟上。";
+  const myTurn =
+    (v.phase === "CLUE" && !v.done[mine] && !v.skipped[mine]) ||
+    (v.phase === "SOLVE" && decider);
+  const phaseRef = useRef<HTMLDivElement>(null);
+  const { turnFlash } = useTurnAlert(myTurn, { bannerRef: phaseRef });
   return (
     <main className="sc-app sc-game">
       <header className="sc-head">
         <a href="/">‹ 大厅</a>
         <strong>{v.phase === "CLUE" ? `写提示词 · 已完成 ${v.done.filter(Boolean).length}/${v.players.length} 人${v.skipped.some(Boolean) ? ` · 跳过${v.skipped.filter(Boolean).length}` : ""}` : v.phase === "FINISHED" ? "游戏结算" : `推理：${v.players[v.round]} ${v.round + 1}/${v.players.length}`}</strong>
         <span>
-          {v.total}/{v.maxScore} 分
+          <RollingNumber value={v.total} />/{v.maxScore} 分
         </span>
         <Rules compact />
         {scoreFly !== null && <strong className="sc-score-fly">+{scoreFly}</strong>}
       </header>
-      <div className="sc-phase">
+      <div ref={phaseRef} key={`${v.phase}-${v.round}`} className={"sc-phase feel-phase-in" + (turnFlash ? " feel-turn-flash" : "")}>
         <b>
           {v.phase === "CLUE"
             ? `已完成 ${v.done.filter(Boolean).length}/${v.players.length} 人`
@@ -670,17 +685,17 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
         <span className="sc-recent-actor">{recentActor} 刚刚调整了卡牌</span>
       )}
       {v.phase === "FINISHED" ? (
-        <section className="sc-panel sc-finish">
+        <section className="sc-panel sc-finish feel-phase-in feel-win-celebrate">
           <CloverIcon />
           <h1>
-            {v.total} <small>/ {v.maxScore}</small>
+            <RollingNumber value={v.total} /> <small>/ {v.maxScore}</small>
           </h1>
           <p>{rating}</p>
           <p>本房间历史最高：{s.best} 分</p>
           <h2>每个人的四叶草回顾</h2>
-          <div className="sc-reviews">
+          <div className="sc-reviews feel-stagger">
             {v.review?.map((review, i) => (
-              <section className="sc-review" key={i}>
+              <section className="sc-review" key={i} style={staggerStyle(i)}>
                 <h3>{v.players[i]}的四叶草 <b>{review.skipped ? "已跳过" : `${review.score} 分`}</b></h3>
                 {!review.skipped && <>
                   <div className="sc-review-clues">{review.clues.map((clue, leaf) => <span key={leaf}>叶片 {leaf + 1}：{clue}</span>)}</div>
@@ -844,14 +859,14 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
           <div className="sc-actions">
             {v.phase === "CLUE" && !v.skipped[mine] && (
               <button
-                className="sc-primary"
+                className={"sc-primary tap" + (!v.done[mine] && v.own?.clues.every(Boolean) && !room.pending ? " feel-can-act" : "")}
                 disabled={
                   room.pending ||
                   (!v.done[mine] && !v.own?.clues.every(Boolean))
                 }
                 onClick={() => room.act({ type: "READY", done: !v.done[mine] })}
               >
-                {v.done[mine] ? "撤回并修改" : "完成提示词"}
+                {room.pending ? "提交中…" : v.done[mine] ? "撤回并修改" : "完成提示词"}
               </button>
             )}
             {canSolve && selected !== null && (
@@ -867,18 +882,18 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
                 {!shown.placements.every(Boolean) && <p>还差 {shown.placements.filter((p) => !p).length} 张卡</p>}
                 {confirm && <p>确定提交？4 张卡都放好了</p>}
                 <button
-                  className="sc-primary"
+                  className={"sc-primary tap" + (shown.placements.every(Boolean) && !room.pending ? " feel-can-act" : "")}
                   disabled={room.pending || !shown.placements.every(Boolean)}
                   onClick={() => {
                     if (!confirm) setConfirm(true);
                     else {
                       setConfirm(false);
-                      navigator.vibrate?.(15);
+                      haptic("success");
                       void room.act({ type: "SUBMIT" });
                     }
                   }}
                 >
-                  {confirm ? "确认提交答案" : "提交答案"}
+                  {room.pending ? "提交中…" : confirm ? "确认提交答案" : "提交答案"}
                 </button>
               </>
             )}

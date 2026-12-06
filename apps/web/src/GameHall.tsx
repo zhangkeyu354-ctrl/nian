@@ -12,6 +12,7 @@ import { TucanoCover } from "./tc/cards.tsx";
 import { DoodleDashCover } from "./dd/art.tsx";
 import { PresagesCover } from "./ps/cards.tsx";
 import { Flip7Cover } from "./fl/cards.tsx";
+import { haptic, rejectFeedback, useHapticSetting } from "./feel/index.ts";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
 
@@ -60,7 +61,7 @@ export const GROUP_QR_EXPIRES = "2026-12-08";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
-  { id: "sc", added: "2026-12-05", title: "幸运四叶草", en: "So Clover!", min: 3, max: 6, tag: "文字 · 合作", time: "30 分钟", blurb: "每人写四个提示词，大家合作把卡牌拼回四叶草。旋转、摆放、猜词，一起挑战满分。", art: <div style={{width:"100%",height:"100%",display:"grid",placeItems:"center",background:"linear-gradient(140deg,#eaf4db,#b3d89b)"}}><svg viewBox="0 0 100 100" style={{width:"52%",filter:"drop-shadow(0 10px 8px #35633c66)"}}><path d="M50 49C7 43 8 5 30 11c13 4 20 19 20 27 2-22 21-34 37-20 17 18-10 36-37 31ZM50 50c39-4 49 27 29 39-17 11-27-8-29-22-2 19-18 29-33 19C-3 72 16 48 50 50Z" fill="#3fa34d" stroke="#2b7a38" strokeWidth="2"/><path d="M50 50Q53 77 69 97" fill="none" stroke="#2b7a38" strokeWidth="4"/></svg></div>, bg: "#dcebd2", fill: true, online: "/?game=sc", join: (c) => "/?game=sc&room=" + c.toUpperCase() },
+  { id: "sc", added: "2026-12-05", title: "幸运四叶草", en: "So Clover!", min: 3, max: 6, tag: "文字 · 合作", time: "30 分钟", blurb: "每人写四个提示词，大家合作把卡牌拼回四叶草。旋转、摆放、猜词，一起挑战满分。", art: img("/assets/hall/sc-card.webp"), bg: "#dcebd2", fill: true, online: "/?game=sc", join: (c) => "/?game=sc&room=" + c.toUpperCase() },
   { id: "fl", added: "2026-12-04", title: "Flip 7", en: "Flip 7", min: 2, max: 10, tag: "运气 · 胆量", time: "20 分钟", blurb: "一张一张翻牌，数字越多分越高——可翻到和自己重复的数字就爆牌，本轮白干。凑满 7 张不同数字直接 +15！冻结对手、逼人连抽三张、第二次机会救命，先到 200 分的人获胜。", art: <Flip7Cover />, bg: "#123b52", fill: true, online: "/?game=fl", join: (c) => "/?game=fl&room=" + c.toUpperCase() },
   { id: "hd", added: "2026-12-04", title: "犯人在跳舞", en: "Criminal Dance", min: 3, max: 8, tag: "推理 · 隐藏身份", time: "10 分钟", blurb: "犯人就在我们之中——可犯人牌一直在大家手里换来换去。打出侦探问“你是犯人吗”，放神犬去咬，或者拿着不在场证明装无辜；犯人只要撑到最后一张打出去，就逃脱成功。", art: <img src="/assets/hall/hd-card.webp" alt="" />, bg: "#1b1118", fill: true, online: "/?game=hd", join: (c) => "/?game=hd&room=" + c.toUpperCase() },
   { id: "sp", added: "2026-12-02", title: "狗运当骰", en: "Spots", min: 1, max: 4, tag: "骰子 · 推运气", time: "20 分钟", blurb: "掷骰子填满狗狗身上的斑点，放不下的只能埋进院子——院子超过 7 点就「爆院」，没完成的狗全部清空！选把戏、花骨头重掷，先完成 6 只狗的人赢。可以单人挑战 Aila。", art: <SpotsCover />, bg: "#fbf5e9", fill: true, online: "/?game=sp", join: (c) => "/?game=sp&room=" + c.toUpperCase() },
@@ -178,9 +179,18 @@ function Cover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eag
   );
 }
 
-function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: () => void; small?: boolean; i?: number; eager?: boolean }) {
+function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (rect?: DOMRect) => void; small?: boolean; i?: number; eager?: boolean }) {
   return (
-    <button type="button" className={`cart${small ? " small" : ""}`} style={{ "--i": i } as React.CSSProperties} onClick={onOpen} data-testid={"cart-" + g.id}>
+    <button
+      type="button"
+      className={`cart tap${small ? " small" : ""}`}
+      style={{ "--i": i } as React.CSSProperties}
+      onClick={(e) => {
+        haptic("tap");
+        onOpen(e.currentTarget.getBoundingClientRect());
+      }}
+      data-testid={"cart-" + g.id}
+    >
       <span className={`cart-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
         <Cover g={g} kind="card" eager={eager || small} />
         {isNewGame(g) && <span className="cart-new">新</span>}
@@ -198,7 +208,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: () 
   );
 }
 
-function Detail({ g, onClose, publicRooms }: { g: Game; onClose: () => void; publicRooms: Room[] }) {
+function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; onClose: () => void; publicRooms: Room[] }) {
   const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
   const [closing, setClosing] = useState(false);
   const close = () => {
@@ -207,7 +217,18 @@ function Detail({ g, onClose, publicRooms }: { g: Game; onClose: () => void; pub
   };
   return (
     <div className={`hall-sheet-bg${closing ? " out" : ""}`} onClick={close}>
-      <div className="hall-sheet" style={{ "--tint": g.bg } as React.CSSProperties} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={g.title} data-testid="hall-detail">
+      <div
+        className="hall-sheet"
+        style={{
+          "--tint": g.bg,
+          "--from-x": `${origin?.x ?? 0}px`,
+          "--from-y": `${origin?.y ?? 60}px`,
+        } as React.CSSProperties}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={g.title}
+        data-testid="hall-detail"
+      >
         <span className="hall-grab" />
         <div className={`hall-sheet-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
           <Cover g={g} kind="wide" />
@@ -235,7 +256,17 @@ function Detail({ g, onClose, publicRooms }: { g: Game; onClose: () => void; pub
 }
 
 export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
-  const [open, setOpen] = useState<Game | null>(null);
+  const [open, setOpen] = useState<{ g: Game; origin: { x: number; y: number } | null } | null>(null);
+  const [hapticOn, setHapticOn] = useHapticSetting();
+  const openCard = (g: Game, rect?: DOMRect) => {
+    const origin = rect && typeof window !== "undefined"
+      ? {
+          x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2),
+          y: Math.round(rect.top + rect.height / 2 - window.innerHeight * 0.62),
+        }
+      : null;
+    setOpen({ g, origin });
+  };
   const [fb, setFb] = useState(false);
   const tip = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState("");
@@ -266,9 +297,14 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         if (found[0].game) remember(found[0].game);
         location.assign(found[0].url);
       } else if (found.length > 1) setChoices(found);
-      else setJoinMsg(result.error ?? "没找到这个房间，可能已经结束了");
+      else {
+        const msg = result.error ?? "没找到这个房间，可能已经结束了";
+        setJoinMsg(msg);
+        rejectFeedback(msg);
+      }
     } catch {
       setJoinMsg("网络有点问题，再试一次");
+      rejectFeedback("网络有点问题，再试一次");
     }
     setBusy(false);
   };
@@ -335,7 +371,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <h3>最近玩过</h3>
           <div className="hall2-recent">
             {recent.map((g) => (
-              <Cart key={g.id} g={g} small onOpen={() => setOpen(g)} />
+              <Cart key={g.id} g={g} small onOpen={(rect) => openCard(g, rect)} />
             ))}
           </div>
         </section>
@@ -348,14 +384,17 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         <div className="hall2-grid">
           {GAMES.map((g, i) => {
             const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
-            return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={() => setOpen(g)} />;
+            return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={(rect) => openCard(g, rect)} />;
           })}
         </div>
       </section>
 
-      {open && <Detail g={open} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
+      {open && <Detail g={open.g} origin={open.origin} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
-      <button className="hall2-fbfoot" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+      <button className="hall2-fbfoot tap" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+      <button className="hall2-fbfoot tap" data-testid="hall-haptic-toggle" onClick={() => setHapticOn(!hapticOn)}>
+        震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
+      </button>
       {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">网站免费，觉得好玩可以请我们喝杯奶茶 🧋</button>}
 
       <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>

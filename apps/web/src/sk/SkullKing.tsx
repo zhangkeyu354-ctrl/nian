@@ -4,6 +4,7 @@ import { KickButton } from "../KickButton.tsx";
 import "../fonts/zcool-xiaowei.css";
 import "./skull-king.css";
 import { useSKRoom } from "./sk-net.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { estimateBid } from "../../../../packages/skull-king/src/bot.ts";
 import {
   CARDS,
@@ -893,8 +894,8 @@ function Table({ room, v }: { room: Room; v: SKView }) {
               <span>{explain(sel)}</span>
               <em className={wouldWin ? "win" : "lose"}>{CARDS[sel].kind === "tigress" ? "可以选当海盗或当逃跑" : wouldWin ? "打出去：现在是最大" : "打出去：压不过桌上的牌"}</em>
             </div>
-            <button className="sk-btn main" disabled={room.pending} onClick={() => play()} data-testid="sk-play">
-              打出
+            <button className={"sk-btn main tap" + (!room.pending ? " feel-can-act" : "")} disabled={room.pending} onClick={() => play()} data-testid="sk-play">
+              {room.pending ? "提交中…" : "打出"}
             </button>
           </div>
         )}
@@ -986,7 +987,14 @@ function Table({ room, v }: { room: Room; v: SKView }) {
 
 export function SkullKing(credentials: { code?: string; token?: string } = {}) {
   const room = useSKRoom(credentials);
+  useRoomErrorToast(room.error);
   const v = room.snapshot?.view;
+  const isMyTurn = !!v && (
+    (v.phase === "BID" && v.players[v.me]?.bid === null) ||
+    (v.phase === "PLAY" && v.turn === v.me) ||
+    (v.phase === "ABILITY" && v.ability?.seat === v.me)
+  );
+  useTurnAlert(isMyTurn);
   useEffect(() => {
     document.title = "骷髅王 · 桌游";
   }, []);

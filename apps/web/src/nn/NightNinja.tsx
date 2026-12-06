@@ -4,6 +4,7 @@ import "../fonts/zcool-xiaowei.css";
 import "./nn.css";
 import { KickButton } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
+import { RollingNumber, staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { useNNRoom } from "./nn-net.ts";
 import { NinjaCard, HouseCard, PaperScene, Shuriken, PALETTE, Pic } from "./Art.tsx";
 import { NN_EMOTES, type NNSnapshot } from "../../../../packages/shared/src/nn-protocol.ts";
@@ -62,6 +63,7 @@ function Rules({ open }: { open?: boolean }) {
 /* ---------------- 入口 ---------------- */
 export function NightNinja(credentials: { code?: string; token?: string } = {}) {
   const room = useNNRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   const [name, setName] = useState(() => storage.get("nn:name") || storage.get("sk:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
@@ -106,7 +108,7 @@ function Lobby({ room, s }: { room: Room; s: NNSnapshot }) {
   const allReady = full && s.players.every((p) => p.ready);
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try { await navigator.clipboard.writeText(location.origin + "/?game=nn&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+    try { await navigator.clipboard.writeText(location.origin + "/?game=nn&room=" + s.code); setCopied(true); toast("已复制邀请链接", "success"); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   const houses = housesFor(s.count);
   return (
@@ -246,6 +248,8 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
   const actingSeat = pd?.seat ?? null;
   const myAction = mine || (v.deciding && v.playable.length > 0) || (v.phase === "DRAFT" && v.picked === null);
   const actionRef = useRef<HTMLElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const { turnFlash } = useTurnAlert(myAction, { bannerRef: topRef });
   const [zoom, setZoom] = useState<{ card?: number; house?: House } | null>(null);
   const wasMine = useRef(false);
   useEffect(() => {
@@ -262,7 +266,7 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
 
   return (
     <main className={"nn-app nn-table" + (finished ? " finished" : "")}>
-      <div className="nn-top">
+      <div ref={topRef} className={"nn-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="nn-back" href="/" aria-label="返回大厅">‹</a>
         <span className="nn-round">第 {v.round} 轮</span>
         <span className="nn-bag"><Shuriken hidden size={16} />{v.bagCount}</span>
@@ -688,7 +692,7 @@ function Result({ room, v }: { room: Room; v: NNView }) {
   const podium = [ranking[1], ranking[0], ranking[2]].filter(Boolean);
   return (
     <div className="nn-result nn-final">
-      <div className="nn-banner big">
+      <div className="nn-banner big feel-win-celebrate">
         <PaperScene k="sky" pal={PALETTE.mastermind} seed={v.round} moon={[50, 30]} />
         <Pic name={iWin ? "shinobi" : "martyr"} />
         <h2>{iWin ? "荣耀归你！" : `${v.winners.map(nm).join("、")} 获胜`}<small>{v.winners.length > 1 ? "并列 · " : ""}{ranking[0]?.score} 分 · 共 {v.round} 轮</small></h2>
@@ -735,13 +739,13 @@ function Result({ room, v }: { room: Room; v: NNView }) {
       </div>
       <div className="nn-panel">
         <h2>最终得分</h2>
-        <ol className="nn-podium">
+        <ol className="nn-podium feel-stagger">
           {ranking.map((p, k) => (
-            <li key={p.i} className={(v.winners.includes(p.i) ? "win" : "") + (p.i === v.me ? " me" : "")}>
+            <li key={p.i} style={staggerStyle(k)} className={(v.winners.includes(p.i) ? "win" : "") + (p.i === v.me ? " me" : "")}>
               <span className="rank">{v.winners.includes(p.i) ? "🏆" : k + 1}</span>
               <b>{p.i + 1}号 {nm(p.i)}{p.i === v.me ? "（我）" : ""}</b>
               <small style={{ color: "#a99db4" }}>{p.tokenCount} 枚</small>
-              <span className="pts">{p.score}</span>
+              <span className="pts"><RollingNumber value={p.score ?? 0} /></span>
             </li>
           ))}
         </ol>

@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { ActionDock, CountdownRing, PhaseBanner } from "../dm/Polish.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import type {
   PublicAction,
   EventId,
@@ -416,6 +417,7 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
   const net = useSSRoom(credentials),
     s = net.snapshot,
     v = s?.view;
+  useRoomErrorToast(net.error);
   const [name, setName] = useState(""),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
@@ -459,6 +461,8 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
     bagCount = v?.event === "holiday" ? 3 : 2,
     blocked = net.pending || !net.online,
     canSubmit = !!v && v.phase === "PACK" && seat !== v.guard && !me?.submitted;
+  const ssMyTurn = canSubmit || (!!v && guard && (v.phase === "INSPECT" || v.phase === "ARREST"));
+  useTurnAlert(ssMyTurn);
   const cue = (c: Parameters<typeof feel>[0]) => feel(c, { sound, vibration });
   const remaining = v?.deadline
     ? Math.max(0, Math.ceil((v.deadline - now) / 1000))

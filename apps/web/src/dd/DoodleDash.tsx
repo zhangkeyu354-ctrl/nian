@@ -7,6 +7,7 @@ import { useSeenSync } from "../seen.ts";
 import { Pad, Sketch, downloadDrawing, clearDrafts, type PadHandle } from "./pad.tsx";
 import { Logo, Cylinder, Die, StopMark, Chip, PenIcon, EraserIcon, UndoIcon, TrashIcon, EyeClosed, Art } from "./art.tsx";
 import { sfx, soundOn, setSound } from "./sfx.ts";
+import { PhaseTransition, toast, useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { DD_EMOTES } from "../../../../packages/shared/src/dd-protocol.ts";
 import { roundsFor, DRAW_LIMIT_MS, MAX_POINTS, MAX_STROKES, PEN_WIDTHS, ERASER_WIDTHS, INK_COLORS, type DDView, type Drawing, type RoundRecord } from "../../../../packages/doodle-dash/src/index.ts";
 
@@ -183,7 +184,7 @@ function Lobby({ room }: { room: Room }) {
           <button
             className="dd-btn sm"
             onClick={() => {
-              navigator.clipboard?.writeText(link).then(() => setCopied(true), () => {});
+              navigator.clipboard?.writeText(link).then(() => { setCopied(true); toast("已复制邀请链接", "success"); }, () => {});
               setTimeout(() => setCopied(false), 1600);
             }}
           >
@@ -998,6 +999,7 @@ function useCues(v: DDView) {
 
 function Menu({ room, onClose }: { room: Room; onClose: () => void }) {
   const [sound, setS] = useState(soundOn());
+  const [hapticOn, setHapticOn] = useHapticSetting();
   const [rules, setRules] = useState(false);
   return (
     <Sheet title="菜单" onClose={onClose}>
@@ -1016,6 +1018,12 @@ function Menu({ room, onClose }: { room: Room; onClose: () => void }) {
             }}
           >
             音效：{sound ? "开" : "关"}
+          </button>
+          <button
+            className="dd-btn ghost"
+            onClick={() => setHapticOn(!hapticOn)}
+          >
+            震动：{hapticOn ? "开" : "关"}
           </button>
           <p className="dd-small">房间号 {room.snapshot?.code}</p>
           <a className="dd-btn ghost" href="/">
@@ -1066,6 +1074,11 @@ function Game({ room, v }: { room: Room; v: DDView }) {
   const toast = useCues(v);
   useEffect(() => setBig(null), [v.phase, v.groupIndex, v.round]);
   const drawing = v.phase === "DRAW" && v.me !== v.guesser;
+  const isMyTurn =
+    (v.phase === "PICK" && v.me === v.guesser) ||
+    (v.phase === "DRAW" && (v.me !== v.guesser || v.die === v.me)) ||
+    (v.phase === "REVEAL" && v.me === v.guesser);
+  useTurnAlert(isMyTurn);
   const stage = useMemo(() => {
     switch (v.phase) {
       case "PICK":
@@ -1083,7 +1096,9 @@ function Game({ room, v }: { room: Room; v: DDView }) {
   return (
     <div className={"dd-game phase-" + v.phase.toLowerCase() + (drawing ? " is-drawing" : "")}>
       <TopBar v={v} room={room} onMenu={() => setMenu(true)} cue={toast} />
-      <main className="dd-main">{stage}</main>
+      <main className="dd-main">
+        <PhaseTransition phaseKey={`${v.round}-${v.phase}`}>{stage}</PhaseTransition>
+      </main>
       {!room.online && <div className="dd-offline">连接断开，正在重连…</div>}
       {room.error && (
         <div className="dd-errbar" onClick={() => room.setError("")}>
@@ -1097,6 +1112,7 @@ function Game({ room, v }: { room: Room; v: DDView }) {
 
 export function DoodleDash(credentials: { code?: string; token?: string } = {}) {
   const room = useDDRoom(credentials);
+  useRoomErrorToast(room.error);
   const v = room.snapshot?.view;
   useSeenSync("dd", { code: room.snapshot?.code, seated: room.snapshot?.mySeat != null, inGame: !!v && v.phase !== "FINISHED" }, [v?.cardKey], (ids) => room.act({ type: "SEEN", ids }));
   useEffect(() => {
