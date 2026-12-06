@@ -31,6 +31,7 @@ import { FirstGame, EyesWindow } from "./FirstGame.tsx";
 import { VoiceAid, SpeechBar } from "./VoiceAid.tsx";
 import { TruthRecap } from "./TruthRecap.tsx";
 import { setFeedbackVolume } from "./feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./xb.css";
 import "./v3.css";
 import { StudioScene, OnAir } from "./StudioScene.tsx";
@@ -64,6 +65,9 @@ export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) 
     snap = net.snapshot,
     view = snap?.view,
     me = snap?.me;
+  useRoomErrorToast(net.error);
+  const xbMyTurn = !!view && !!me && view.phase === "discussion" && view.guesser === me;
+  useTurnAlert(xbMyTurn);
   useSeenSync("xb", { code: snap?.code, seated: !!me, inGame: !!view && view.phase !== "over" }, [view?.question], (ids) => net.run(E.command, { command: { type: "SEEN", ids } }));
   const [active, setActive] = useState(
     () => document.visibilityState !== "hidden",

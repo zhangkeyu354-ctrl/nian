@@ -25,6 +25,7 @@ import {
   useStageFeedback,
 } from "./Polish.tsx";
 import "./polish.css";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 const titles: Record<string, string> = {
   NIGHT_PREPARATION: "夜幕降临",
   KILLER_SELECTION: "杀手正在行动",
@@ -187,6 +188,13 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
     codeRef = useRef(code);
   const latestVersion = useRef<number | undefined>(undefined);
   codeRef.current = code;
+  useRoomErrorToast(error);
+  const dmv = snap?.view;
+  const dmMyTurn = !!dmv && !!snap?.mySeat && dmv.phase !== "GAME_OVER" && (
+    (dmv.phase === "FIRST_VOTE" && !dmv.myVote) ||
+    (dmv.phase === "SECOND_VOTE" && !dmv.myVote)
+  );
+  useTurnAlert(dmMyTurn);
   const token = () => credentials.token ?? localStorage.getItem("dm-token-" + codeRef.current) ?? "";
   useEffect(() => {
     document.title = "请留遗言 · 桌游合集";

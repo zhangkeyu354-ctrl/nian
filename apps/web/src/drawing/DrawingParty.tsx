@@ -17,6 +17,7 @@ import { Board } from "./Board.tsx";
 import { drawingId } from "./id.ts";
 import { paint } from "./render.ts";
 import { feel } from "./feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { KickButton } from "../KickButton.tsx";
 import { Portrait } from "./StudioArt.tsx";
 import { FakeArtistCover, TelephoneCover } from "./Covers.tsx";
@@ -66,6 +67,13 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
     [hideWord, setHideWord] = useState(false);
   const state = useRef({ snap, code });
   state.current = { snap, code };
+  useRoomErrorToast(error);
+  const dpv = snap?.view as any;
+  const dpMyTurn = !!dpv && !!snap?.me && (
+    (dpv.mode === "tp" && (dpv.phase === "PROMPT" || dpv.phase === "TASK") && !dpv.submitted) ||
+    (dpv.mode === "fa" && ((dpv.phase === "DRAW" && dpv.turn === snap.me) || (dpv.phase === "VOTE" && !dpv.submitted) || (dpv.phase === "GUESS" && dpv.role === "fake")))
+  );
+  useTurnAlert(dpMyTurn);
   const title = mode === "tp" ? "传情画意" : "纽约伪画家",
     token = () => partyToken ?? localStorage.getItem("dp-token-" + state.current.code) ?? "";
   const request = (event: string, payload: object) =>

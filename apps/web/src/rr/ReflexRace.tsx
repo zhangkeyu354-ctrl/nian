@@ -4,6 +4,7 @@ import type { RRView } from "../../../../packages/reflex-race/src/engine.ts";
 import type { RRRoomSnapshot } from "../../../../packages/shared/src/rr-protocol.ts";
 import { ObjectArt } from "./Objects.tsx";
 import { createRRRoom, savedName, useRRRoom } from "./rr-net.ts";
+import { haptic, useRoomErrorToast } from "../feel/index.ts";
 import "./rr.css";
 
 const NAMES = ["红沙发", "绿瓶子", "蓝书", "黄猫", "白雪人"];
@@ -104,6 +105,7 @@ function RulesCard() {
 function Home() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  useRoomErrorToast(error);
   const [busy, setBusy] = useState(false);
   return (
     <main className="rr-home">
@@ -280,6 +282,7 @@ function Room({ code, token }: { code: string; token?: string }) {
 function JoinForm({ claim, error: remoteError }: { claim: Net["claim"]; error?: string }) {
   const [name, setName] = useState(savedName);
   const [error, setError] = useState("");
+  useRoomErrorToast(error);
   const [busy, setBusy] = useState(false);
   return (
     <form
@@ -323,6 +326,7 @@ function Lobby({ snap, net }: { snap: RRRoomSnapshot; net: Net }) {
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const host = !!me?.host;
   const [error, setError] = useState("");
+  useRoomErrorToast(error || net.error);
   const [copied, setCopied] = useState(false);
   const act = async (a: Parameters<Net["lobby"]>[0]) =>
     setError((await net.lobby(a)) ?? "");
@@ -495,6 +499,7 @@ function Game({
     null,
   );
   const [error, setError] = useState("");
+  useRoomErrorToast(error || net.error);
   const host = snap.players.find((p) => p.playerId === me)?.host;
   const colorOf = useMemo(() => {
     const m: Record<string, string> = {};
@@ -524,10 +529,10 @@ function Game({
     setPending(null);
     if (res.tap && !res.tap.correct) {
       setMissed({ card: cardNo, obj });
-      navigator.vibrate?.(180);
+      haptic("error");
       if (sound) chime(false);
     } else if (res.tap?.correct) {
-      navigator.vibrate?.(40);
+      haptic("success");
       if (sound) chime(true);
     } else if (res.error) setError(res.error);
   }

@@ -6,6 +6,7 @@ import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
 import { roomSyncGuard } from "../room-sync-guard.ts";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { Candle, Portrait, RoomArt, Sigil } from "./Art.tsx";
 import { WtRulesButton } from "./Rules.tsx";
 import "./world.css";
@@ -156,6 +157,13 @@ export function WitchTown(party: { code?: string; token?: string } = {}) {
     socket.timeout(8000).emit(event, payload, (err: unknown, r: any) => err ? rej(new Error("TIMEOUT")) : r?.ok ? res(r.data) : rej(new Error(r?.error ?? "WT_ERROR")));
   }), [socket]);
   const say = (t: string) => { setToast(t); };
+  useRoomErrorToast(toast);
+  const wtView = snap?.view as AnyView;
+  const wtMyTurn = !!wtView && !!wtView.me && (
+    (wtView.phase === "day" && wtView.currentPlayerId === wtView.me) ||
+    wtView.pendingChoice?.playerId === wtView.me
+  );
+  useTurnAlert(wtMyTurn);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2800); return () => clearTimeout(t); }, [toast]);
 
   const rejoin = useCallback(async () => {
