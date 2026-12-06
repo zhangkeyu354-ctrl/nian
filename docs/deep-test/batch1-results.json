@@ -1,0 +1,162 @@
+[
+  {
+    "game": "tc",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "开始游戏",
+      "跳过",
+      "选列0",
+      "拿牌"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "未在步数上限内自动打到终局"
+    ]
+  },
+  {
+    "game": "kb",
+    "normalFullMatch": true,
+    "partyFullMatch": true,
+    "buttonsClicked": [
+      "开始（2 人）",
+      "选牌",
+      "出牌",
+      "同一批人再来"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": true,
+    "partyRematchOk": true,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "派对房双视角完整打到终局结算并截图"
+    ]
+  },
+  {
+    "game": "fl",
+    "normalFullMatch": true,
+    "partyFullMatch": true,
+    "buttonsClicked": [
+      "开始",
+      "要牌",
+      "选目标",
+      "停牌",
+      "下一轮",
+      "看最终排名 ›",
+      "同一批人再来"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": true,
+    "partyRematchOk": true,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "派对房双视角完整打到终局结算并截图"
+    ]
+  },
+  {
+    "game": "hd",
+    "normalFullMatch": true,
+    "partyFullMatch": true,
+    "buttonsClicked": [
+      "开始",
+      "选手牌",
+      "规则",
+      "出牌",
+      "选牌",
+      "选目标",
+      "开始下一局",
+      "知道了",
+      "同一批人再来"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": true,
+    "partyRematchOk": true,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "派对房双视角完整打到终局结算并截图"
+    ]
+  },
+  {
+    "game": "du",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "开始游戏",
+      "跳过",
+      "规则",
+      "旋转",
+      "选手牌"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "未在步数上限内自动打到终局"
+    ]
+  },
+  {
+    "game": "sk",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "规则说明"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "未在步数上限内自动打到终局"
+    ]
+  },
+  {
+    "game": "ps",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "开始",
+      "知道了",
+      "选手牌",
+      "确认出牌"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "未在步数上限内自动打到终局"
+    ]
+  }
+]

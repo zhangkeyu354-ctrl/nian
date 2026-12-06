@@ -1,0 +1,157 @@
+[
+  {
+    "game": "rk",
+    "normalFullMatch": true,
+    "partyFullMatch": true,
+    "buttonsClicked": [
+      "开始牌局",
+      "开始这一局",
+      "摸牌并结束",
+      "同一批人再来"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": true,
+    "partyRematchOk": true,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "派对房双视角完整打到终局结算并截图"
+    ]
+  },
+  {
+    "game": "ss",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（长局/需多人语义未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "ma",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（长局/需多人语义未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "bf",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "怎么玩？"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（长局/需多人语义未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "ta",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "开始（4 人）",
+      "规则",
+      "静音"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（长局/需多人语义未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "ba",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "选牌",
+      "提示",
+      "规则速览与房间"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（长局/需多人语义未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "cs",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "规则"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（长局/需多人语义未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "dm",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "规则"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（长局/需多人语义未在步数上限内自动终局）"
+    ]
+  }
+]

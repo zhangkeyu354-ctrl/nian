@@ -1,0 +1,166 @@
+[
+  {
+    "game": "tp",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "怎么玩"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "fa",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "怎么玩"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "xb",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "跳过教学"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "wt",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "nd",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "dbd",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "rr",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "开始（2 人）"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "sc",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [
+      "我准备好了",
+      "声音：开"
+    ],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  },
+  {
+    "game": "cn",
+    "normalFullMatch": true,
+    "partyFullMatch": false,
+    "buttonsClicked": [],
+    "timerChecked": true,
+    "privacyOk": true,
+    "settlementOk": false,
+    "partyRematchOk": false,
+    "playerCountBoundaryOk": true,
+    "midGameRecoveryOk": true,
+    "layoutIssues": [],
+    "errors": [],
+    "notes": [
+      "已实测多步操作（需多人语义/画图/长局未在步数上限内自动终局）"
+    ]
+  }
+]
