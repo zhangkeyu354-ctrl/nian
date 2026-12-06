@@ -1,0 +1,404 @@
+/* 全站共用交互与动效样式（apps/web/src/feel/）
+ * 时长基准：
+ * - 按压：100ms
+ * - 颜色变化：150–200ms
+ * - 移动：220–280ms
+ * - 登场：450–550ms
+ * - 得分庆祝：600–900ms
+ * - 呼吸：1.1s
+ * 只动 transform 和 opacity，不挡操作，不改整体布局与配色。
+ */
+
+html,
+body,
+button,
+a,
+[role="button"],
+.tap,
+.tap-sink {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 1. 按压反馈 */
+.tap {
+  transition: transform 100ms cubic-bezier(0.2, 0.8, 0.3, 1),
+    filter 150ms ease,
+    opacity 150ms ease,
+    box-shadow 150ms ease;
+  touch-action: manipulation;
+}
+.tap:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.96);
+}
+.tap:disabled,
+.tap[aria-disabled="true"] {
+  filter: grayscale(0.55) brightness(0.88);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tap-sink {
+  transition: transform 100ms cubic-bezier(0.2, 0.8, 0.3, 1),
+    box-shadow 100ms ease,
+    filter 150ms ease,
+    opacity 150ms ease;
+  touch-action: manipulation;
+}
+.tap-sink:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(3px);
+}
+.tap-sink:disabled,
+.tap-sink[aria-disabled="true"] {
+  filter: grayscale(0.55) brightness(0.88);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 提交中状态（防连点） */
+.feel-busy {
+  cursor: wait !important;
+  opacity: 0.78 !important;
+}
+
+/* 2. 轻提示（顶部滑下，最多 1 条，不挡操作） */
+.feel-toast-wrap {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  z-index: 9990;
+  display: flex;
+  justify-content: center;
+  padding: 0 14px;
+  pointer-events: none;
+}
+.feel-toast {
+  max-width: min(420px, calc(100vw - 28px));
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  color: #f8f4ea;
+  background: rgba(26, 24, 22, 0.94);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 20px rgba(0, 0, 0, 0.38);
+  animation: feel-toast-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+.feel-toast.leaving {
+  animation: feel-toast-out 180ms ease forwards;
+}
+.feel-toast.kind-success {
+  background: rgba(20, 68, 42, 0.95);
+  color: #dffae8;
+  box-shadow:
+    inset 0 0 0 1px rgba(110, 231, 183, 0.42),
+    0 6px 20px rgba(0, 0, 0, 0.38);
+}
+.feel-toast.kind-error {
+  background: rgba(94, 24, 24, 0.96);
+  color: #ffe2de;
+  box-shadow:
+    inset 0 0 0 1px rgba(252, 165, 165, 0.48),
+    0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.feel-toast.kind-warn {
+  background: rgba(86, 56, 16, 0.95);
+  color: #ffefc7;
+  box-shadow:
+    inset 0 0 0 1px rgba(252, 211, 77, 0.48),
+    0 6px 20px rgba(0, 0, 0, 0.38);
+}
+@keyframes feel-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes feel-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+}
+
+/* 3. 操作被拒绝：左右抖 3 次共 300ms + 红色描边 */
+.feel-shake {
+  animation: feel-shake-x 300ms ease-in-out both !important;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.85) !important;
+}
+@keyframes feel-shake-x {
+  0%, 100% { transform: translateX(0); }
+  16% { transform: translateX(-6px); }
+  33% { transform: translateX(6px); }
+  50% { transform: translateX(-4px); }
+  66% { transform: translateX(4px); }
+  83% { transform: translateX(-2px); }
+}
+
+/* 正确反馈：绿色描边 + 轻微放大 1.06 回落 */
+.feel-pop-good {
+  animation: feel-pop-good 320ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.85);
+}
+@keyframes feel-pop-good {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* 4. 轮到你提醒：顶部阶段提示条闪一下（主色描边 200ms） */
+.feel-turn-flash {
+  animation: feel-turn-flash 260ms ease-out both;
+}
+@keyframes feel-turn-flash {
+  0% {
+    box-shadow: inset 0 0 0 2px var(--feel-accent, #f2b544), 0 0 0 0 rgba(242, 181, 68, 0.55);
+  }
+  50% {
+    box-shadow: inset 0 0 0 2.5px var(--feel-accent, #f2b544), 0 0 18px 2px rgba(242, 181, 68, 0.45);
+  }
+  100% {
+    box-shadow: inset 0 0 0 1.5px var(--feel-accent, #f2b544), 0 0 0 0 rgba(242, 181, 68, 0);
+  }
+}
+
+/* 能点的东西：缓慢呼吸描边（1.1s 循环） */
+.feel-can-act:not(:disabled):not([aria-disabled="true"]) {
+  animation: feel-breathe 1.1s ease-in-out infinite;
+}
+@keyframes feel-breathe {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1.5px var(--feel-breathe-color, rgba(255, 212, 74, 0.65)),
+      0 0 8px var(--feel-breathe-glow, rgba(255, 212, 74, 0.22));
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px var(--feel-breathe-color, rgba(255, 212, 74, 0.95)),
+      0 0 18px var(--feel-breathe-glow, rgba(255, 212, 74, 0.48));
+  }
+}
+
+/* 5. 数字滚动 */
+.feel-num {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  transition: color 180ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+.feel-num-up {
+  color: #4ade80 !important;
+  transform: scale(1.14);
+}
+.feel-num-down {
+  color: #f87171 !important;
+  transform: scale(0.95);
+}
+
+/* 6. 阶段切换过渡（旧淡出 150ms，新淡入上移 8px 250ms） */
+.feel-phase-out {
+  animation: feel-phase-out 150ms ease forwards;
+}
+.feel-phase-in {
+  animation: feel-phase-in 250ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes feel-phase-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes feel-phase-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 7. 列表依次出场（间隔 45ms，用 --i 变量） */
+.feel-stagger > *,
+.feel-stagger-item {
+  animation: feel-item-in 280ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes feel-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 出牌/发牌/拿牌/计分移动过渡（240ms） */
+.feel-card-move {
+  animation: feel-card-in 240ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes feel-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 赢家一次庆祝效果（1.1s <= 1.5s，只播一次） */
+.feel-win-celebrate {
+  animation: feel-win-once 950ms cubic-bezier(0.2, 0.8, 0.3, 1.2) 1 both;
+}
+@keyframes feel-win-once {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.92);
+    box-shadow: 0 0 0 0 rgba(255, 212, 74, 0);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.04);
+    box-shadow: 0 0 0 3px rgba(255, 212, 74, 0.72), 0 0 28px rgba(255, 212, 74, 0.45);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 1.5px rgba(255, 212, 74, 0.45), 0 0 14px rgba(255, 212, 74, 0.18);
+  }
+}
+
+/* 9. 通用等待状态组件 */
+.feel-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.feel-waiting-text {
+  color: inherit;
+  font-weight: 600;
+}
+.feel-waiting-count {
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+  margin-left: 4px;
+}
+.feel-waiting-avatars {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.feel-waiting-av {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--av-color, #4a5b6c);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.28);
+  transition: opacity 180ms ease, transform 220ms ease;
+}
+.feel-waiting-av.pending {
+  opacity: 0.52;
+}
+.feel-waiting-av.done {
+  box-shadow: 0 0 0 1.5px #4ade80;
+}
+.feel-waiting-check {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 9px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* 8. 减少动态：关掉位移和缩放动画，只保留颜色变化 */
+@media (prefers-reduced-motion: reduce) {
+  .tap:active:not(:disabled):not([aria-disabled="true"]),
+  .tap-sink:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: none !important;
+  }
+  .feel-toast,
+  .feel-toast.leaving,
+  .feel-shake,
+  .feel-pop-good,
+  .feel-turn-flash,
+  .feel-can-act,
+  .feel-phase-out,
+  .feel-phase-in,
+  .feel-stagger > *,
+  .feel-stagger-item,
+  .feel-card-move,
+  .feel-win-celebrate {
+    animation: none !important;
+    transform: none !important;
+  }
+  .feel-num-up,
+  .feel-num-down {
+    transform: none !important;
+  }
+}
+
+[data-motion="off"] .tap:active:not(:disabled):not([aria-disabled="true"]),
+[data-motion="off"] .tap-sink:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: none !important;
+}
+[data-motion="off"] .feel-toast,
+[data-motion="off"] .feel-toast.leaving,
+[data-motion="off"] .feel-shake,
+[data-motion="off"] .feel-pop-good,
+[data-motion="off"] .feel-turn-flash,
+[data-motion="off"] .feel-can-act,
+[data-motion="off"] .feel-phase-out,
+[data-motion="off"] .feel-phase-in,
+[data-motion="off"] .feel-stagger > *,
+[data-motion="off"] .feel-stagger-item,
+[data-motion="off"] .feel-card-move,
+[data-motion="off"] .feel-win-celebrate {
+  animation: none !important;
+  transform: none !important;
+}
+[data-motion="off"] .feel-num-up,
+[data-motion="off"] .feel-num-down {
+  transform: none !important;
+}

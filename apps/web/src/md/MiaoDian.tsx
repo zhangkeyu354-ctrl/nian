@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
+import { RollingNumber, staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import type { MDSnapshot } from "../../../../packages/shared/src/md-protocol.ts";
 import { MAX_CLUE_LEN, MAX_GUESS_LEN, MIN_PLAYERS, MAX_PLAYERS, CURSE_PENALTY } from "../../../../packages/miao-dian/src/index.ts";
 import { useMDRoom } from "./md-net.ts";
@@ -59,6 +60,7 @@ function Rules() {
 
 export function MiaoDian(credentials: { code?: string; token?: string } = {}) {
   const room = useMDRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   const sv = s?.view;
   useSeenSync("md", { code: s?.code, seated: s?.mySeat != null, inGame: !!sv && sv.phase !== "FINISHED" }, [...(sv?.options.map((o) => o.word) ?? []), sv?.word, ...(sv?.log.map((l) => l.word) ?? [])], (ids) => room.act({ type: "SEEN", ids }));
@@ -109,7 +111,7 @@ function Lobby({ room, s }: { room: Room; s: MDSnapshot }) {
   const allReady = full && s.players.every((p) => p.ready);
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try { await navigator.clipboard.writeText(location.origin + "/?game=md&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+    try { await navigator.clipboard.writeText(location.origin + "/?game=md&room=" + s.code); setCopied(true); toast("已复制邀请链接", "success"); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   const set = (count: number, mode = s.settings.mode) => room.act({ type: "SET_SETTINGS", count, mode });
   return (
@@ -191,11 +193,14 @@ function Game({ room, s, v }: { room: Room; s: MDSnapshot; v: View }) {
     }
     prevLog.current = v.log.length;
   }, [v.log.length]);
+  const topRef = useRef<HTMLElement>(null);
+  const isMyTurn = (isD && (v.phase === "PICK" || v.phase === "CLUE" || v.phase === "JUDGE" || v.phase === "BADLUCK")) || (!isD && v.phase === "GUESS");
+  const { turnFlash } = useTurnAlert(isMyTurn, { bannerRef: topRef });
   useEffect(() => { if (isD && (v.phase === "PICK" || v.phase === "CLUE" || v.phase === "JUDGE")) feel("turn"); }, [v.phase, isD]);
   if (v.phase === "FINISHED") return <Final room={room} v={v} me={me} host={host} name={name} />;
   return (
     <main className={"md-app md-game phase-" + v.phase.toLowerCase()}>
-      <header className="md-top">
+      <header ref={topRef} className={"md-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="md-back inline" href="/">‹</a>
         <div className="md-turn">第 {Math.min(v.turn, v.totalTurns)}/{v.totalTurns} 题{v.replay && v.phase === "REVEAL" ? " · 连庄" : ""}</div>
         <div className="md-mode-tag">{v.mode === "text" ? "打字" : "语音"}</div>
@@ -422,8 +427,8 @@ function Judge({ room, v, name, deadline, offset }: { room: Room; v: View; name:
           );
         })}
       </div>
-      <button className="md-primary wide" disabled={room.pending} onClick={() => room.act({ type: "JUDGE", correct: pick }).then((ok) => ok && setPick([]))}>
-        {pick.length ? `确认 ${pick.map(name).join("、")} 猜中` : last ? "都没猜中（提示用完了）" : `都没猜中，给第 ${v.clues.length + 1} 条提示`}
+      <button className={"md-primary wide tap" + (!room.pending ? " feel-can-act" : "")} disabled={room.pending} onClick={() => room.act({ type: "JUDGE", correct: pick }).then((ok) => ok && setPick([]))}>
+        {room.pending ? "提交中…" : pick.length ? `确认 ${pick.map(name).join("、")} 猜中` : last ? "都没猜中（提示用完了）" : `都没猜中，给第 ${v.clues.length + 1} 条提示`}
       </button>
       {voice && <p className="md-hint">同一条提示下几个人同时说中，都选上。{v.guessLimit < v.players.length - 1 ? `5 人以上每条提示最多 ${v.guessLimit} 人猜。` : ""}</p>}
     </section>
@@ -500,7 +505,7 @@ function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; h
       <Sky moon={false} />
       <div className="md-confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ left: `${(i * 41) % 100}%`, animationDelay: `${(i % 6) * 0.35}s` }} />)}</div>
       <header className="md-top"><a className="md-back inline" href="/">‹</a><div className="md-turn">最终结算</div><div className="md-mode-tag">{v.totalTurns} 题</div></header>
-      <section className="md-crown">
+      <section className="md-crown feel-win-celebrate">
         <p className="md-crown-kicker">{won ? "黑猫认可了你" : "本局赢家"}</p>
         <h2>{winners.map(name).join("、")}</h2>
       </section>
@@ -523,14 +528,14 @@ function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; h
       )}
       <table className="md-table">
         <thead><tr><th>玩家</th><th>出题</th><th>猜词</th><th>扣分</th><th>总分</th></tr></thead>
-        <tbody>
-          {order.map((i) => (
-            <tr key={i} className={i === me ? "me" : ""}>
+        <tbody className="feel-stagger">
+          {order.map((i, idx) => (
+            <tr key={i} style={staggerStyle(idx)} className={i === me ? "me" : ""}>
               <td><span className="md-rank">{rank(i)}</span>{name(i)}</td>
               <td>{v.stats[i].asDescriber}</td>
               <td>{v.stats[i].asGuesser}</td>
               <td>{v.badLuck[i] || v.curse === i ? "−" + (v.badLuck[i] + (v.curse === i ? CURSE_PENALTY : 0)) : "—"}{v.zeroed.includes(i) && <small> 曾清零</small>}</td>
-              <td><b>{v.finals[i]}</b></td>
+              <td><b><RollingNumber value={v.finals[i]} /></b></td>
             </tr>
           ))}
         </tbody>

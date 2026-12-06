@@ -12,6 +12,7 @@ import { TucanoCover } from "./tc/cards.tsx";
 import { DoodleDashCover } from "./dd/art.tsx";
 import { PresagesCover } from "./ps/cards.tsx";
 import { Flip7Cover } from "./fl/cards.tsx";
+import { haptic, rejectFeedback, useHapticSetting } from "./feel/index.ts";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
 
@@ -178,9 +179,18 @@ function Cover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eag
   );
 }
 
-function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: () => void; small?: boolean; i?: number; eager?: boolean }) {
+function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (rect?: DOMRect) => void; small?: boolean; i?: number; eager?: boolean }) {
   return (
-    <button type="button" className={`cart${small ? " small" : ""}`} style={{ "--i": i } as React.CSSProperties} onClick={onOpen} data-testid={"cart-" + g.id}>
+    <button
+      type="button"
+      className={`cart tap${small ? " small" : ""}`}
+      style={{ "--i": i } as React.CSSProperties}
+      onClick={(e) => {
+        haptic("tap");
+        onOpen(e.currentTarget.getBoundingClientRect());
+      }}
+      data-testid={"cart-" + g.id}
+    >
       <span className={`cart-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
         <Cover g={g} kind="card" eager={eager || small} />
         {isNewGame(g) && <span className="cart-new">新</span>}
@@ -198,7 +208,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: () 
   );
 }
 
-function Detail({ g, onClose, publicRooms }: { g: Game; onClose: () => void; publicRooms: Room[] }) {
+function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; onClose: () => void; publicRooms: Room[] }) {
   const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
   const [closing, setClosing] = useState(false);
   const close = () => {
@@ -207,7 +217,18 @@ function Detail({ g, onClose, publicRooms }: { g: Game; onClose: () => void; pub
   };
   return (
     <div className={`hall-sheet-bg${closing ? " out" : ""}`} onClick={close}>
-      <div className="hall-sheet" style={{ "--tint": g.bg } as React.CSSProperties} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={g.title} data-testid="hall-detail">
+      <div
+        className="hall-sheet"
+        style={{
+          "--tint": g.bg,
+          "--from-x": `${origin?.x ?? 0}px`,
+          "--from-y": `${origin?.y ?? 60}px`,
+        } as React.CSSProperties}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={g.title}
+        data-testid="hall-detail"
+      >
         <span className="hall-grab" />
         <div className={`hall-sheet-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
           <Cover g={g} kind="wide" />
@@ -235,7 +256,17 @@ function Detail({ g, onClose, publicRooms }: { g: Game; onClose: () => void; pub
 }
 
 export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
-  const [open, setOpen] = useState<Game | null>(null);
+  const [open, setOpen] = useState<{ g: Game; origin: { x: number; y: number } | null } | null>(null);
+  const [hapticOn, setHapticOn] = useHapticSetting();
+  const openCard = (g: Game, rect?: DOMRect) => {
+    const origin = rect && typeof window !== "undefined"
+      ? {
+          x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2),
+          y: Math.round(rect.top + rect.height / 2 - window.innerHeight * 0.62),
+        }
+      : null;
+    setOpen({ g, origin });
+  };
   const [fb, setFb] = useState(false);
   const tip = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState("");
@@ -266,9 +297,14 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         if (found[0].game) remember(found[0].game);
         location.assign(found[0].url);
       } else if (found.length > 1) setChoices(found);
-      else setJoinMsg(result.error ?? "没找到这个房间，可能已经结束了");
+      else {
+        const msg = result.error ?? "没找到这个房间，可能已经结束了";
+        setJoinMsg(msg);
+        rejectFeedback(msg);
+      }
     } catch {
       setJoinMsg("网络有点问题，再试一次");
+      rejectFeedback("网络有点问题，再试一次");
     }
     setBusy(false);
   };
@@ -335,7 +371,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <h3>最近玩过</h3>
           <div className="hall2-recent">
             {recent.map((g) => (
-              <Cart key={g.id} g={g} small onOpen={() => setOpen(g)} />
+              <Cart key={g.id} g={g} small onOpen={(rect) => openCard(g, rect)} />
             ))}
           </div>
         </section>
@@ -348,14 +384,17 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         <div className="hall2-grid">
           {GAMES.map((g, i) => {
             const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
-            return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={() => setOpen(g)} />;
+            return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={(rect) => openCard(g, rect)} />;
           })}
         </div>
       </section>
 
-      {open && <Detail g={open} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
+      {open && <Detail g={open.g} origin={open.origin} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
-      <button className="hall2-fbfoot" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+      <button className="hall2-fbfoot tap" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+      <button className="hall2-fbfoot tap" data-testid="hall-haptic-toggle" onClick={() => setHapticOn(!hapticOn)}>
+        震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
+      </button>
       {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">网站免费，觉得好玩可以请我们喝杯奶茶 🧋</button>}
 
       <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>

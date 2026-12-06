@@ -2,6 +2,7 @@ import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { playCue } from "../game-sound.ts";
+import { RollingNumber, staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./presages.css";
 import { Card, CardBack, SUIT_HEX } from "./cards.tsx";
 import { usePSRoom } from "./ps-net.ts";
@@ -175,7 +176,7 @@ function Lobby({ room }: { room: ReturnType<typeof usePSRoom> }) {
         <button
           className="ps-btn sm"
           onClick={() => {
-            navigator.clipboard?.writeText(link).then(() => setCopied(true), () => {});
+            navigator.clipboard?.writeText(link).then(() => { setCopied(true); toast("已复制邀请链接", "success"); }, () => {});
             setTimeout(() => setCopied(false), 1600);
           }}
         >
@@ -449,6 +450,7 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
       return () => clearTimeout(t);
     }
   }, [v.lastTurn, v.turnNo, v.round]);
+  useTurnAlert(!!task);
   useEffect(() => {
     if (task) playCue("turn", true, true);
   }, [task?.kind, v.turnNo]);
@@ -592,7 +594,7 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
           )}
         </div>
       )}
-      <div className={"ps-status" + (task ? " mine" : "")} data-testid="ps-status">
+      <div className={"ps-status" + (task ? " mine feel-turn-flash" : "")} data-testid="ps-status">
         {statusText()}
       </div>
       {room.error && (sel === null || !task || pickTask) && <p className="ps-err" role="alert">{room.error}</p>}
@@ -604,8 +606,8 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
       </div>
       {pickTask && (
         <div className="ps-pickbar">
-          <button className="ps-btn main wide" disabled={sel === null || room.pending} onClick={() => sel !== null && pick(sel)} data-testid="ps-pick-confirm">
-            {sel === null ? "先选一张牌" : task!.kind === "CHANCE" ? `弃掉 ${cn(sel)}` : task!.kind === "SECRET" ? `给他看 ${cn(sel)}` : `拿 ${cn(sel)} 去换`}
+          <button className={"ps-btn main wide tap" + (sel !== null && !room.pending ? " feel-can-act" : "")} disabled={sel === null || room.pending} onClick={() => sel !== null && pick(sel)} data-testid="ps-pick-confirm">
+            {room.pending ? "提交中…" : sel === null ? "先选一张牌" : task!.kind === "CHANCE" ? `弃掉 ${cn(sel)}` : task!.kind === "SECRET" ? `给他看 ${cn(sel)}` : `拿 ${cn(sel)} 去换`}
           </button>
         </div>
       )}
@@ -652,7 +654,7 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
       )}
       {v.phase === "FINISHED" && v.roundWinner && (
         <div className="ps-over" data-testid="ps-finished">
-          <div className="ps-over-card end">
+          <div className={"ps-over-card end" + (v.roundWinner.team === myTeam ? " feel-win-celebrate" : "")}>
             <div className="ps-over-mark big" style={{ color: TEAM[v.roundWinner.team].color }}>
               {TEAM[v.roundWinner.team].mark}
             </div>
@@ -661,12 +663,12 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
               {TEAM[v.roundWinner.team].name}队率先赢下两轮：
               {v.teams[v.roundWinner.team].map((i) => v.names[i]).join("、")}
             </p>
-            <div className="ps-final">
+            <div className="ps-final feel-stagger">
               {v.teams.map((t, k) => (
-                <div key={k} className={"ps-final-row" + (k === v.roundWinner!.team ? " win" : "")}>
+                <div key={k} style={staggerStyle(k)} className={"ps-final-row" + (k === v.roundWinner!.team ? " win" : "")}>
                   <i style={{ background: TEAM[k].color }}>{TEAM[k].mark}</i>
                   <span>{t.map((i) => v.names[i]).join("、")}</span>
-                  <b>{v.wins[k]} 轮</b>
+                  <b><RollingNumber value={v.wins[k]} suffix=" 轮" /></b>
                 </div>
               ))}
             </div>
@@ -736,6 +738,7 @@ const TWINKLES: [number, number, number, number, number][] = [
 ];
 export function Presages(credentials: { code?: string; token?: string } = {}) {
   const room = usePSRoom(credentials);
+  useRoomErrorToast(room.error);
   const v = room.snapshot?.view ?? null;
   const [seenTeams, setSeenTeams] = useState("");
   const key = room.snapshot ? room.snapshot.code + ":" + (v ? v.absolutes.join(",") : "") : "";

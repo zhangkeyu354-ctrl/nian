@@ -23,6 +23,7 @@ import { usePreparedArt } from "./art-cache.ts";
 import {FlyingSkill,RollingScore,useWindowFade} from "./LiteMotion.tsx";
 import {motionMs} from "./motion-clock.ts";
 import { TWIST_CARDS as TWIST_INFO, type TwistCardInfo } from "./twist-cards.ts";
+import { RollingNumber, staggerStyle, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./ma.css";
 
 const roomFromUrl = () => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? null;
@@ -147,6 +148,7 @@ function useShareUrl(code: string) {
 
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useMARoom(code, { token });
+  useRoomErrorToast(net.error);
   const dissolve = useRoomDissolve(net.socket, "ma", code, "ma-seat-" + code);
   const snap = net.snap;
   const [watching, setWatching] = useState(false);
@@ -529,6 +531,7 @@ function Game({ snap, view, send, connected }: { snap: MARoomSnapshot; view: MAV
       (view.phase === "choose" && !!mine && !mine.choices.length) ||
       (view.phase === "race" && view.pending?.player === me));
   const [toast, setToast] = useState(false);
+  useTurnAlert(myTurn, { sound: false });
   const wasTurn = useRef(false);
   useEffect(() => {
     if (myTurn && !wasTurn.current) {
@@ -1484,19 +1487,19 @@ function Final({ view }: { view: MAView }) {
   const rows = [...view.players].sort((a, b) => total(b.chips) - total(a.chips));
   const max = total(rows[0].chips);
   return (
-    <section className="ma-stage ma-final">
+    <section className="ma-stage ma-final feel-phase-in">
       <h2>最终成绩</h2>
-      <ol>
-        {rows.map((p) => (
-          <li key={p.id} className={total(p.chips) === max ? "win" : ""}>
-            {p.name} <b>{total(p.chips)} 分</b>
+      <ol className="feel-stagger">
+        {rows.map((p, idx) => (
+          <li key={p.id} style={staggerStyle(idx)} className={total(p.chips) === max ? "win feel-win-celebrate" : ""}>
+            {p.name} <b><RollingNumber value={total(p.chips)} suffix=" 分" /></b>
             <small>
               {p.chips.map((c) => (c.kind === "gold" ? "🥇" : c.kind === "silver" ? "🥈" : "🥉") + c.value).join(" ")}
             </small>
           </li>
         ))}
       </ol>
-      <a className="ma-go" href="/?game=ma">再开一局</a>
+      <a className="ma-go tap" href="/?game=ma">再开一局</a>
     </section>
   );
 }

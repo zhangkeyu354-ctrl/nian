@@ -9,6 +9,7 @@ import { SettingsButton } from "./Settings.tsx";
 import { Token } from "./Token.tsx";
 import { usePhone } from "./MobileDock.tsx";
 import { TapButton } from "./TapButton.tsx";
+import { useRoomErrorToast, useTurnAlert } from "./feel/index.ts";
 import { CharacterDetail, characterInfo } from "./CharacterDetail.tsx";
 import { createRoom, useRoom, type NetBinding } from "./net.ts";
 
@@ -721,6 +722,9 @@ function SeatPicker({
 
 function RoomView({ code, token }: { code: string; token?: string }) {
   const room = useRoom(code, token);
+  useRoomErrorToast(room.error);
+  const dbdTurn = !!room.snap?.view && !!room.snap.mySeat && !room.snap.view.winner && room.snap.view.turn?.actorId != null && room.snap.seats.some((s) => s.seatId === room.snap?.mySeat && s.actors.includes(room.snap?.view?.turn?.actorId ?? ""));
+  useTurnAlert(dbdTurn);
   const dissolve = useRoomDissolve(room.socket, "dbd", code, "dbd-seat-" + code);
   if (dissolve.closed) return <main className="lobby room-flow dbd-lobby"><section className="setup"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
   const host = room.snap?.lobby.players.some(player => player.playerId === room.snap?.mySeat && player.host);

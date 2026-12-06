@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
+import { PhaseTransition, staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import type { WWSnapshot } from "../../../../packages/shared/src/ww-protocol.ts";
 import { MIN_PLAYERS, MAX_PLAYERS, ODDS, BONUS, QUESTIONS_PER_GAME, type WWBet } from "../../../../packages/wits-wagers/src/index.ts";
 import { useWWRoom } from "./ww-net.ts";
@@ -45,6 +46,7 @@ function Rules() {
 
 export function WitsWagers(credentials: { code?: string; token?: string } = {}) {
   const room = useWWRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   const sv = s?.view;
   useSeenSync("ww", { code: s?.code, seated: s?.mySeat != null, inGame: !!sv && sv.phase !== "FINISHED" }, [sv?.question.id, ...(sv?.burned ?? [])], (ids) => room.act({ type: "SEEN", ids }));
@@ -86,7 +88,7 @@ function Lobby({ room, s }: { room: Room; s: WWSnapshot }) {
   const allReady = full && s.players.every((p) => p.ready);
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try { await navigator.clipboard.writeText(location.origin + "/?game=ww&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+    try { await navigator.clipboard.writeText(location.origin + "/?game=ww&room=" + s.code); setCopied(true); toast("已复制邀请链接", "success"); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   const set = (count: number) => room.act({ type: "SET_SETTINGS", count });
   return (
@@ -154,6 +156,9 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
   const host = s.hostId === s.players[me]?.id;
   const offset = room.offset.current;
   const prevPhase = useRef(v.phase);
+  const topRef = useRef<HTMLElement>(null);
+  const isMyTurn = (v.phase === "ANSWER" && !v.answered[me]) || (v.phase === "BET" && !v.done[me]);
+  const { turnFlash } = useTurnAlert(isMyTurn, { bannerRef: topRef });
   useEffect(() => {
     if (v.phase === "REVEAL" && prevPhase.current !== "REVEAL") feel(v.gains[me] > 0 ? "win" : v.gains[me] < 0 ? "lose" : "stamp");
     if (v.phase === "BET" && prevPhase.current !== "BET") feel("turn");
@@ -162,7 +167,7 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
   if (v.phase === "FINISHED") return <Final room={room} v={v} me={me} host={host} name={name} />;
   return (
     <main className={"ww-app ww-game phase-" + v.phase.toLowerCase()}>
-      <header className="ww-top">
+      <header ref={topRef} className={"ww-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="ww-back inline" href="/">‹</a>
         <div className="ww-qno">第 <b>{v.qn + 1}</b> / {v.total} 题</div>
         <div className="ww-mine"><i className="ww-chip-ico" /><Rolling value={v.chips[me]} /></div>
@@ -185,9 +190,11 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
         {v.question.u && <small>单位：{v.question.u}</small>}
       </section>
       {v.phase === "ANSWER" && v.swappedBy.length > 0 && <p className="ww-swapped" key={v.question.id}>🔄 {name(v.swappedBy[v.swappedBy.length - 1])} 说这题玩过了，已换成新题</p>}
-      {v.phase === "ANSWER" && <Answer room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
-      {v.phase === "BET" && <Bet room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
-      {v.phase === "REVEAL" && <Reveal room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
+      <PhaseTransition phaseKey={`${v.qn}-${v.phase}`}>
+        {v.phase === "ANSWER" && <Answer room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
+        {v.phase === "BET" && <Bet room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
+        {v.phase === "REVEAL" && <Reveal room={room} v={v} me={me} name={name} deadline={s.deadline} offset={offset} />}
+      </PhaseTransition>
     </main>
   );
 }
@@ -354,7 +361,7 @@ function Bet({ room, v, me, name, deadline, offset }: { room: Room; v: View; me:
             </div>
           ))}
           <p className="ww-hint">{sel === 0 ? "点上面的格子放标记 A" : "点上面的格子放标记 B"}{v.qn > 0 ? ` · 可用筹码 ${free}` : ""}</p>
-          <button className="ww-primary wide" disabled={room.pending} onClick={() => { feel("submit"); room.act({ type: "DONE_BET" }); }}>{mine[0] || mine[1] ? "下注完毕" : "这题不押"}</button>
+          <button className={"ww-primary wide tap" + (!room.pending ? " feel-can-act" : "")} disabled={room.pending} onClick={() => { feel("submit"); room.act({ type: "DONE_BET" }); }}>{room.pending ? "提交中…" : mine[0] || mine[1] ? "下注完毕" : "这题不押"}</button>
         </div>
       ) : (
         <p className="ww-hint center">还差 {waiting.map(name).join("、")}</p>
@@ -415,7 +422,7 @@ function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; h
     <main className="ww-app ww-final">
       <div className="ww-rays" aria-hidden="true" />
       <header className="ww-top"><a className="ww-back inline" href="/">‹</a><div className="ww-qno">最终结算</div><div /></header>
-      <section className="ww-crown">
+      <section className="ww-crown feel-win-celebrate">
         <p>{won ? "恭喜你，赢走了全场！" : "本局赢家"}</p>
         <h2>{winners.map(name).join("、")}</h2>
       </section>
@@ -436,9 +443,9 @@ function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; h
       )}
       <table className="ww-table">
         <thead><tr><th>名次</th><th>玩家</th><th>最接近</th><th>押中</th><th>总分</th></tr></thead>
-        <tbody>
-          {order.map((i) => (
-            <tr key={i} className={i === me ? "me" : ""}>
+        <tbody className="feel-stagger">
+          {order.map((i, idx) => (
+            <tr key={i} style={staggerStyle(idx)} className={i === me ? "me" : ""}>
               <td><span className="ww-rank">{rank(i)}</span></td>
               <td><span className="ww-chip-dot" style={{ background: COLORS[i] }} />{name(i)}</td>
               <td>{st[i].closest}</td>

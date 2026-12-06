@@ -2,6 +2,7 @@ import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { playCue, playFxSound } from "../game-sound.ts";
+import { RollingNumber, staggerStyle, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./spots.css";
 import { useSPRoom } from "./sp-net.ts";
 import { SP_EMOTES } from "../../../../packages/shared/src/sp-protocol.ts";
@@ -201,7 +202,7 @@ function Yard({ yard, mine, pending = [], hl, onTap, pick, testid }: { yard: num
       <div className="sp-yard-grass">
         <span>院子</span>
         <span className={"sp-meter" + (danger ? " over" : total >= 6 ? " warn" : "")}>
-          <b>{total}</b>/7
+          <b><RollingNumber value={total} /></b>/7
         </span>
       </div>
       <div className="sp-yard-dirt">
@@ -1134,8 +1135,8 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
         <div className="sp-dock-hint">{complete ? "继续冒险，或者现在把填满的狗收进来" : "点上面的一块把戏板"}</div>
         {complete > 0 && (
           <div className="sp-dock-row">
-            <button className="sp-btn score grow" onClick={() => act({ type: "SCORE" })} disabled={room.pending} data-testid="sp-score">
-              完成 {complete} 只狗（结束回合）
+            <button className={"sp-btn score grow tap" + (!room.pending ? " feel-can-act" : "")} onClick={() => act({ type: "SCORE" })} disabled={room.pending} data-testid="sp-score">
+              {room.pending ? "提交中…" : `完成 ${complete} 只狗（结束回合）`}
             </button>
           </div>
         )}
@@ -1157,10 +1158,12 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
     );
   }
 
+  const statusRef = useRef<HTMLDivElement>(null);
+  const { turnFlash } = useTurnAlert(myTurn && !finished, { bannerRef: statusRef });
   return (
     <div className={"sp-app game" + (myTurn ? " my-turn" : "")} data-testid="sp-game">
       <header className="sp-top">
-        <div className={"sp-status" + (myTurn ? " me" : "")} data-testid="sp-banner">
+        <div ref={statusRef} className={"sp-status" + (myTurn ? " me" : "") + (turnFlash ? " feel-turn-flash" : "")} data-testid="sp-banner">
           {status}
         </div>
         <button className="sp-icon" onClick={() => setMenu(true)} aria-label="菜单">
@@ -1367,7 +1370,7 @@ function Finish({ v, me, names, host, onAgain }: { v: SPView; me: number; names:
   rows.sort((a, b) => (b.seat === v.winner ? 1 : 0) - (a.seat === v.winner ? 1 : 0) || b.n - a.n);
   return (
     <div className="sp-over" data-testid="sp-finish">
-      <div className={"sp-over-card sp-finish" + (win ? " win" : "")}>
+      <div className={"sp-over-card sp-finish" + (win ? " win feel-win-celebrate" : "")}>
         {win && (
           <div className="sp-confetti" aria-hidden="true">
             {Array.from({ length: 24 }, (_, i) => (
@@ -1377,9 +1380,9 @@ function Finish({ v, me, names, host, onAgain }: { v: SPView; me: number; names:
         )}
         <img className="sp-finish-art" src="/assets/spots/win.webp" alt="" />
         <h2>{win ? "狗运亨通！你赢了" : v.winner === -1 ? "Aila 抢先完成了 6 只狗" : `${names[v.winner!]} 完成了 6 只狗`}</h2>
-        <div className="sp-finish-rows">
-          {rows.map((r) => (
-            <div key={r.seat} className={"sp-finish-row" + (r.seat === v.winner ? " top" : "")}>
+        <div className="sp-finish-rows feel-stagger">
+          {rows.map((r, idx) => (
+            <div key={r.seat} style={staggerStyle(idx)} className={"sp-finish-row" + (r.seat === v.winner ? " top" : "")}>
               <span className="sp-avatar" style={{ background: r.seat < 0 ? "#555" : SEAT_COLORS[r.seat] }}>
                 {r.name.replace(/^人机/, "").slice(0, 1)}
               </span>
@@ -1417,6 +1420,7 @@ function Finish({ v, me, names, host, onAgain }: { v: SPView; me: number; names:
 
 export function Spots(credentials: { code?: string; token?: string } = {}) {
   const room = useSPRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   useEffect(() => {
     document.title = "狗运当骰 · 再来一局";

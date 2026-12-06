@@ -9,6 +9,7 @@ import type {
 import type { NDQuestion } from "../../../../packages/naodong-scale/src/index.ts";
 import { ActionDock, CountdownRing, PhaseBanner } from "../dm/Polish.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { revealTimeline } from "../xb/feel.ts";
 import { useNDRoom } from "./nd-net.ts";
 import {
@@ -143,6 +144,13 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
     s = net.snapshot,
     v = s?.view,
     me = s?.mySeat ?? null;
+  useRoomErrorToast(net.error);
+  const ndMyTurn = !!v && me !== null && (
+    (v.phase === "CHOOSE_TOPIC" && me === v.captain) ||
+    (v.phase === "ORDER" && me === v.captain) ||
+    (v.phase === "ANSWER" && !v.players[me]?.ready)
+  );
+  useTurnAlert(ndMyTurn);
   useSeenSync("nd", { code: s?.code, seated: me !== null, inGame: !!v && v.phase !== "FINISHED" }, [...(v?.choices.map((q) => q.id) ?? []), v?.topic?.id], (ids) => net.act({ type: "SEEN", ids }));
   const [name, setName] = useState(""),
     [room, setRoom] = useState(

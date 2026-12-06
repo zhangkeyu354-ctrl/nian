@@ -9,6 +9,7 @@ import type { Contribution } from "../../../../packages/menace/src/index.ts";
 import type { Scene } from "./scenes.ts";
 import vfxMeta from "../vfx-meta.json" with { type: "json" };
 import { music, sfx, setMute, muted, playEnding, stopEnding } from "./sound.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 const img = (n: string) => `/assets/menace/${n}.webp`;
 const PHASE: Record<string, string> = { setup: "选择角色", action: "行动阶段", resolve: "匿名结算", review: "结算回顾", accuse: "讨论与指控", vote: "放逐投票", over: "对局结束" };
 export function Menace(credentials: { code?: string; token?: string } = {}) {
@@ -32,7 +33,13 @@ function Entry() {
 }
 function Room({ code, token }: { code: string; token?: string }) {
   const r = useTARoom(code, { token }); const [name, setName] = useState(savedName()); const [msg, setMsg] = useState("");
+  useRoomErrorToast(r.error || msg);
   const s = r.snap;
+  const taMyTurn = !!s && s.stage === "game" && s.view?.phase !== "over" && (
+    (s.view?.phase === "action" && !s.view?.me?.acted) ||
+    (s.view?.phase === "vote" && !s.view?.me?.voted)
+  );
+  useTurnAlert(taMyTurn);
   if (r.error && !s) return <div className="ta-world ta-entry"><p className="ta-err">{r.error}</p></div>;
   if (!s) return <div className="ta-world ta-entry"><p>正在连接…</p></div>;
   if (!s.mySeat) return <div className="ta-world ta-entry"><h2>房间 {code}</h2>{s.stage === "game" && <p>输入原昵称接回座位。</p>}<><input value={name} placeholder="昵称" maxLength={12} onChange={(e) => setName(e.target.value)} /><button className="ta-primary" onClick={async () => setMsg((await r.claim(name)) ?? "")}>登舰</button></><p className="ta-err">{r.error || msg}</p></div>;

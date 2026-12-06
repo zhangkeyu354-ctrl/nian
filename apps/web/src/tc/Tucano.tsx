@@ -2,6 +2,7 @@ import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { playCue, playFxSound } from "../game-sound.ts";
+import { useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./tucano.css";
 import { Card, BACK } from "./cards.tsx";
 import { useTCRoom } from "./tc-net.ts";
@@ -859,8 +860,8 @@ function Table({ room, v }: { room: ReturnType<typeof useTCRoom>; v: TCView }) {
           </div>
         )}
         {v.phase === "PLAY" && myTurn && chosen !== null && (
-          <button className="tc-btn main grow" disabled={room.pending} onClick={() => take(chosen)} data-testid="tc-take">
-            拿走{COL_NAMES[chosen]}（{v.columns[chosen].length} 张）
+          <button className={"tc-btn main grow tap" + (!room.pending ? " feel-can-act" : "")} disabled={room.pending} onClick={() => take(chosen)} data-testid="tc-take">
+            {room.pending ? "提交中…" : `拿走${COL_NAMES[chosen]}（${v.columns[chosen].length} 张）`}
           </button>
         )}
         {toucanMode && toucan !== null && (
@@ -870,8 +871,8 @@ function Table({ room, v }: { room: ReturnType<typeof useTCRoom>; v: TCView }) {
               <b>{TOUCAN_TEXT[tk!].name}巨嘴鸟</b>
               <small>{effective ? TOUCAN_TEXT[tk!].short : "没有可执行的效果，弃掉"}</small>
             </div>
-            <button className="tc-btn main" disabled={!canConfirm || room.pending} onClick={resolve} data-testid="tc-resolve">
-              {!effective ? "弃掉" : tk === FLIP ? "翻面！" : tk === GIFT ? "送出" : "抢走"}
+            <button className={"tc-btn main tap" + (canConfirm && !room.pending ? " feel-can-act" : "")} disabled={!canConfirm || room.pending} onClick={resolve} data-testid="tc-resolve">
+              {room.pending ? "提交中…" : !effective ? "弃掉" : tk === FLIP ? "翻面！" : tk === GIFT ? "送出" : "抢走"}
             </button>
           </div>
         )}
@@ -986,8 +987,8 @@ function JokerPick({ v, names, room }: { v: TCView; names: string[]; room: Retur
                 );
               })}
             </div>
-            <button className="tc-btn main grow" disabled={sel === null || room.pending} onClick={() => sel !== null && room.act({ type: "JOKER", fruit: sel })} data-testid="tc-joker-ok">
-              {sel === null ? "先选一种水果" : `算作${FRUITS[sel].name}`}
+            <button className={"tc-btn main grow tap" + (sel !== null && !room.pending ? " feel-can-act" : "")} disabled={sel === null || room.pending} onClick={() => sel !== null && room.act({ type: "JOKER", fruit: sel })} data-testid="tc-joker-ok">
+              {room.pending ? "提交中…" : sel === null ? "先选一种水果" : `算作${FRUITS[sel].name}`}
             </button>
           </>
         ) : (
@@ -1004,6 +1005,11 @@ function JokerPick({ v, names, room }: { v: TCView; names: string[]; room: Retur
 
 export function Tucano(credentials: { code?: string; token?: string } = {}) {
   const room = useTCRoom(credentials);
+  useRoomErrorToast(room.error);
   const v = room.snapshot?.view;
+  const isMyTurn = !!v && (((v.phase === "PLAY" || v.phase === "TOUCAN") && v.turn === v.me) || (v.phase === "JOKER" && v.jokerSeat === v.me));
+  useTurnAlert(isMyTurn);
+  const [hapticOn, setHapticOn] = useHapticSetting();
+  void hapticOn; void setHapticOn;
   return tokenRoomView(room, "tc", !!credentials.code, "tc-btn", <div className="tc-root">{v ? <Table room={room} v={v} /> : <Lobby room={room} />}</div>);
 }

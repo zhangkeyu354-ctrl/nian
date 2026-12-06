@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
+import { PhaseTransition, staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import type { DCSnapshot } from "../../../../packages/shared/src/dc-protocol.ts";
 import { MAX_ROUNDS, TEAM_NAMES, CLUE_MAX, type Team, type DCView } from "../../../../packages/decrypto/src/index.ts";
 import { useDCRoom } from "./dc-net.ts";
@@ -18,6 +19,7 @@ const TC = ["white", "black"] as const;
 
 export function Decrypto(credentials: { code?: string; token?: string } = {}) {
   const room = useDCRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   const words = s?.view ? s.view.myWords : [];
   useSeenSync("dc", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, words, (ids) => room.act({ type: "SEEN", ids }));
@@ -90,7 +92,7 @@ function Lobby({ room, s }: { room: Room; s: DCSnapshot }) {
   const allReady = full && teamsOk && s.players.every((p) => p.ready);
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try { await navigator.clipboard.writeText(location.origin + "/?game=dc&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+    try { await navigator.clipboard.writeText(location.origin + "/?game=dc&room=" + s.code); setCopied(true); toast("已复制邀请链接", "success"); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   return (
     <main className="dc-app dc-lobby">
@@ -188,9 +190,16 @@ function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: DCView }) {
   const t = v.myTeam;
   const [sheet, setSheet] = useState(false);
   const guesses = useGuesses(s.code, v);
+  const enc = v.teams[t].encryptor === me;
+  const isMyTurn =
+    (v.phase === "CLUE" && enc && !v.teams[t].clueDone) ||
+    (v.phase === "GUESS" && ((!enc && !v.teams[t].done.decode) || (v.needIntercept && !v.teams[t].done.intercept))) ||
+    (v.phase === "TIEBREAK" && !v.myTiebreakDone);
+  const topRef = useRef<HTMLElement>(null);
+  const { turnFlash } = useTurnAlert(isMyTurn, { bannerRef: topRef });
   return (
     <main className={"dc-app dc-game team-" + TC[t] + " phase-" + v.phase.toLowerCase()}>
-      <header className="dc-top">
+      <header ref={topRef} className={"dc-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="dc-back inline" href="/">‹</a>
         <div className="dc-round"><b>第 {v.round}/{MAX_ROUNDS} 轮</b><span>{phaseTitle[v.phase]}</span></div>
         <div className="dc-score">
@@ -210,11 +219,13 @@ function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: DCView }) {
         </button>
       )}
       {room.error && <p className="dc-error" onClick={() => room.setError("")}>{room.error}</p>}
-      {v.phase === "CLUE" && <CluePhase key={"c" + v.round} room={room} v={v} me={me} s={s} />}
-      {v.phase === "GUESS" && <GuessPhase room={room} v={v} me={me} />}
-      {v.phase === "RESULT" && <ResultPhase room={room} v={v} me={me} s={s} />}
-      {v.phase === "TIEBREAK" && <Tiebreak room={room} v={v} s={s} guesses={guesses[0]} />}
-      {v.phase === "FINISHED" && <Final room={room} v={v} host={host} />}
+      <PhaseTransition phaseKey={`${v.round}-${v.phase}`}>
+        {v.phase === "CLUE" && <CluePhase key={"c" + v.round} room={room} v={v} me={me} s={s} />}
+        {v.phase === "GUESS" && <GuessPhase room={room} v={v} me={me} />}
+        {v.phase === "RESULT" && <ResultPhase room={room} v={v} me={me} s={s} />}
+        {v.phase === "TIEBREAK" && <Tiebreak room={room} v={v} s={s} guesses={guesses[0]} />}
+        {v.phase === "FINISHED" && <Final room={room} v={v} host={host} />}
+      </PhaseTransition>
       {sheet && <NotesSheet v={v} guesses={guesses} onClose={() => setSheet(false)} />}
     </main>
   );
@@ -280,7 +291,7 @@ function CluePhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s: D
           <p className="dc-note">线索按密码顺序发给队友。写完别出声，等大家猜。</p>
         </div>
         <div className="dc-dock">
-          <button className="dc-primary" disabled={!ok || dup || room.pending} onClick={() => { feel("submit"); room.act({ type: "CLUE", clues }); }}>发送情报</button>
+          <button className={"dc-primary tap" + (ok && !dup && !room.pending ? " feel-can-act" : "")} disabled={!ok || dup || room.pending} onClick={() => { feel("submit"); room.act({ type: "CLUE", clues }); }}>{room.pending ? "提交中…" : "发送情报"}</button>
         </div>
       </section>
     );
@@ -393,8 +404,8 @@ function GuessPhase({ room, v, me }: { room: Room; v: DCView; me: number }) {
         </div>
       )}
       <div className="dc-dock">
-        {tab === "decode" && !enc && <button className="dc-primary" disabled={done.decode || !full(local.decode) || room.pending} onClick={() => submit("decode")}>{done.decode ? "解码已锁定" : full(local.decode) ? `锁定解码 ${local.decode.join("-")}` : "给每条线索选一个数字"}</button>}
-        {tab === "intercept" && <button className="dc-primary" disabled={done.intercept || !full(local.intercept) || room.pending} onClick={() => submit("intercept")}>{done.intercept ? "截获已锁定" : full(local.intercept) ? `锁定截获 ${local.intercept.join("-")}` : "给每条线索选一个数字"}</button>}
+        {tab === "decode" && !enc && <button className={"dc-primary tap" + (!done.decode && full(local.decode) && !room.pending ? " feel-can-act" : "")} disabled={done.decode || !full(local.decode) || room.pending} onClick={() => submit("decode")}>{room.pending ? "提交中…" : done.decode ? "解码已锁定" : full(local.decode) ? `锁定解码 ${local.decode.join("-")}` : "给每条线索选一个数字"}</button>}
+        {tab === "intercept" && <button className={"dc-primary tap" + (!done.intercept && full(local.intercept) && !room.pending ? " feel-can-act" : "")} disabled={done.intercept || !full(local.intercept) || room.pending} onClick={() => submit("intercept")}>{room.pending ? "提交中…" : done.intercept ? "截获已锁定" : full(local.intercept) ? `锁定截获 ${local.intercept.join("-")}` : "给每条线索选一个数字"}</button>}
         {tab === "decode" && enc && <p className="dc-auto">{done.decode ? "队友已锁定" : "等队友解码…"}{v.needIntercept && !done.intercept && " · 你可以去帮忙截获"}</p>}
         <p className="dc-auto small">{waitOpp ? "对手还在思考" : "对手已全部锁定"}</p>
       </div>
@@ -539,15 +550,15 @@ function Final({ room, v, host }: { room: Room; v: DCView; host: boolean }) {
   useEffect(() => { feel(won ? "win" : draw ? "stamp" : "lose"); }, []);
   return (
     <section className="dc-stage dc-final">
-      <div className={"dc-banner " + (draw ? "draw" : won ? "win" : "lose")}>
+      <div className={"dc-banner " + (draw ? "draw" : won ? "win feel-win-celebrate" : "lose")}>
         {won && <span className="dc-confetti" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} style={{ ["--i" as any]: i }} />)}</span>}
         {!draw && <img className="dc-end-art" src={`/assets/decrypto/end-${won ? "win" : "lose"}.webp`} alt="" decoding="async" />}
         <small>{draw ? "平局" : `${TEAM_NAMES[v.winner!]}获胜`}</small>
         <b>{draw ? "势均力敌" : won ? "情报战胜利！" : "情报被破译了"}</b>
         <p>{v.endReason}</p>
       </div>
-      {([t, other(t)] as Team[]).map((k) => (
-        <div key={k} className={"dc-card dc-reveal " + TC[k]}>
+      {([t, other(t)] as Team[]).map((k, idx) => (
+        <div key={k} style={staggerStyle(idx)} className={"dc-card dc-reveal feel-stagger-item " + TC[k]}>
           <h3><TeamBadge t={k} />{TEAM_NAMES[k]}的关键词{k === t ? "（我队）" : ""}</h3>
           <NotesGrid v={v} team={k} words={v.allWords?.[k] ?? null} />
           {v.tiebreak?.[other(k)] && <p className="dc-note">{TEAM_NAMES[other(k)]}猜：{v.tiebreak[other(k)]!.join("、")}（中 {v.tiebreakHits?.[other(k)] ?? 0} 个）</p>}

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import "./flip7.css";
 import { KickButton } from "../KickButton.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
+import { RollingNumber, staggerStyle, toast, useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { useFLRoom } from "./fl-net.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { CardBack, CardFace, NUM_COLOR } from "./cards.tsx";
@@ -40,6 +41,7 @@ function Rules({ open }: { open?: boolean }) {
 /* ---------------- 入口 ---------------- */
 export function Flip7(credentials: { code?: string; token?: string } = {}) {
   const room = useFLRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   const [name, setName] = useState(() => storage.get("fl:name") || storage.get("hd:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
@@ -88,7 +90,7 @@ function Lobby({ room, s }: { room: Room; s: FLSnapshot }) {
   const allReady = full && s.players.every((p) => p.ready);
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try { await navigator.clipboard.writeText(location.origin + "/?game=fl&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+    try { await navigator.clipboard.writeText(location.origin + "/?game=fl&room=" + s.code); setCopied(true); toast("已复制邀请链接", "success"); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   return (
     <main className="fl-app">
@@ -185,7 +187,7 @@ function Opponent({ v, i, can, onPick, emo }: { v: FLView; i: number; can: boole
           <b className="fl-opp-name">{short(p.name)}</b>
           <span className={"fl-chip s-" + p.status}>{STATUS[p.status]}</span>
           {p.second && <span className="fl-heart" title="有第二次机会">♥</span>}
-          <span className="fl-opp-total">{p.score}</span>
+          <span className="fl-opp-total"><RollingNumber value={p.score} /></span>
         </span>
         <span className="fl-opp-line">
           {p.line.length === 0 && p.mods.length === 0 ? <small>还没有牌</small> : null}
@@ -195,7 +197,7 @@ function Opponent({ v, i, can, onPick, emo }: { v: FLView; i: number; can: boole
         </span>
       </span>
       <span className="fl-opp-pts">
-        <b>{p.status === "bust" ? 0 : p.points}</b>
+        <b><RollingNumber value={p.status === "bust" ? 0 : p.points} /></b>
         <small>{p.line.length}/{SEVEN}</small>
       </span>
     </button>
@@ -209,6 +211,8 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
   const pd = v.pending;
   const myTurn = v.waiting.includes(me) && !pd;
   const choosing = pd?.seat === me;
+  const statusRef = useRef<HTMLElement>(null);
+  const { turnFlash } = useTurnAlert(myTurn || choosing, { bannerRef: statusRef });
   const name = (i: number) => (i === me ? "你" : short(v.players[i].name));
   const left = useLeft(s.deadline, room.offset.current);
   const [sheet, setSheet] = useState<"log" | "rules" | "menu" | "odds" | null>(null);
@@ -310,7 +314,7 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
         )}
       </section>
 
-      <section className={"fl-status" + (myTurn || choosing ? " mine" : "")} data-testid="fl-status">
+      <section ref={statusRef} className={"fl-status" + (myTurn || choosing ? " mine" : "") + (turnFlash ? " feel-turn-flash" : "")} data-testid="fl-status">
         <div className="fl-status-row">
           <b>{title}</b>
           {left !== null && (myTurn || choosing) && <Ring left={left} total={choosing ? 30 : 45} hurry={left <= 10} />}
@@ -324,7 +328,7 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
           <b>我</b>
           <span className={"fl-chip s-" + mine.status}>{STATUS[mine.status]}</span>
           {mine.second && <span className="fl-heart big" title="第二次机会">♥ 第二次机会</span>}
-          <span className="fl-me-total">总分 <b>{mine.score}</b></span>
+          <span className="fl-me-total">总分 <b><RollingNumber value={mine.score} /></b></span>
         </div>
         <div className="fl-me-body">
           <div className="fl-slots" aria-label="我的数字牌">
@@ -335,7 +339,7 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
             ))}
           </div>
           <div className="fl-me-score">
-            <b>{mine.status === "bust" ? 0 : mine.points}</b>
+            <b><RollingNumber value={mine.status === "bust" ? 0 : mine.points} /></b>
             <small>本轮</small>
           </div>
         </div>
@@ -366,10 +370,10 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
         ) : myTurn ? (
           <div className="fl-choice">
             <button className="fl-stay" data-testid="fl-stay" disabled={room.pending || mine.line.length + mine.mods.length === 0} onClick={() => act({ type: "STAY" })}>
-              <b>停牌</b><small>{mine.line.length + mine.mods.length === 0 ? "还没有牌，先翻一张" : `锁定 ${mine.points} 分`}</small>
+              <b>{room.pending ? "提交中…" : "停牌"}</b><small>{mine.line.length + mine.mods.length === 0 ? "还没有牌，先翻一张" : `锁定 ${mine.points} 分`}</small>
             </button>
-            <button className="fl-hit" data-testid="fl-hit" disabled={room.pending} onClick={() => { feel("tap"); room.act({ type: "HIT" }); }}>
-              <b>要牌</b><small>{mine.second ? "有第二次机会" : mine.line.length ? `爆牌 ${risk}%` : "翻一张"}</small>
+            <button className={"fl-hit" + (!room.pending ? " feel-can-act" : "")} data-testid="fl-hit" disabled={room.pending} onClick={() => { feel("tap"); room.act({ type: "HIT" }); }}>
+              <b>{room.pending ? "提交中…" : "要牌"}</b><small>{mine.second ? "有第二次机会" : mine.line.length ? `爆牌 ${risk}%` : "翻一张"}</small>
             </button>
           </div>
         ) : (
@@ -399,6 +403,7 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
 type Tab = "log" | "rules" | "menu" | "odds";
 function Sheet({ room, v, tab, setTab }: { room: Room; v: FLView; tab: Tab; setTab: (t: Tab | null) => void }) {
   const [sound, setSound] = useState(soundOn());
+  const [hapticOn, setHapticOn] = useHapticSetting();
   const counts = Array.from({ length: 13 }, (_, k) => v.unseen[("n" + k) as Card] ?? 0);
   const other: Card[] = ["p2", "p4", "p6", "p8", "p10", "x2", "freeze", "flip3", "second"];
   const mineSet = new Set(v.players[v.me].line);
@@ -431,6 +436,7 @@ function Sheet({ room, v, tab, setTab }: { room: Room; v: FLView; tab: Tab; setT
           {tab === "menu" && (
             <div className="fl-menu">
               <button className="fl-secondary" onClick={() => { setSoundOn(!sound); setSound(!sound); }}>音效：{sound ? "开" : "关"}</button>
+              <button className="fl-secondary" onClick={() => setHapticOn(!hapticOn)}>震动：{hapticOn ? "开" : "关"}</button>
               <p className="fl-small">房间号 {room.snapshot?.code}</p>
               <a className="fl-ghost" href="/">回到游戏大厅</a>
             </div>
@@ -454,11 +460,11 @@ function RoundView({ v, name, gain, best, onNext }: { room: Room; v: FLView; nam
       </section>
       <section className="fl-panel">
         <h2>本轮得分</h2>
-        <ul className="fl-score">
+        <ul className="fl-score feel-stagger">
           {order.map((i, k) => {
             const l = r.lines[i];
             return (
-              <li key={i} className={(i === v.me ? "me " : "") + "s-" + l.status}>
+              <li key={i} style={staggerStyle(k)} className={(i === v.me ? "me " : "") + "s-" + l.status}>
                 <span className="rk">{k + 1}</span>
                 <span className="nm"><b>{short(v.players[i].name)}</b><span className={"fl-chip s-" + l.status}>{STATUS[l.status]}</span></span>
                 <span className="gain">{l.status === "bust" ? "0" : "+" + r.gains[i]}</span>
@@ -493,7 +499,7 @@ function Result({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
   return (
     <main className={"fl-app fl-result" + (done ? " final" : "")}>
       {(done ? iWon : r.flip7 === v.me) && <div className="fl-confetti" aria-hidden="true">{Array.from({ length: 30 }, (_, k) => <i key={k} style={{ "--x": `${(k * 37) % 100}%`, "--d": `${(k % 7) * 0.17}s`, "--c": NUM_COLOR[(k % 12) + 1] } as React.CSSProperties} />)}</div>}
-      <section className="fl-result-hero">
+      <section className={"fl-result-hero" + (done ? " feel-win-celebrate" : "")}>
         {done ? (
           <>
             <p className="fl-result-round">第 {v.round} 轮后 · 有人到 {v.target} 分</p>
@@ -510,11 +516,11 @@ function Result({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
       </section>
       <section className="fl-panel">
         <h2>{done ? "最终排名" : "本轮得分"}</h2>
-        <ul className="fl-score">
+        <ul className="fl-score feel-stagger">
           {ranking.map((i, k) => {
             const l = r.lines[i];
             return (
-              <li key={i} className={(i === v.me ? "me " : "") + (v.winners.includes(i) ? "win " : "") + "s-" + l.status}>
+              <li key={i} style={staggerStyle(k)} className={(i === v.me ? "me " : "") + (v.winners.includes(i) ? "win " : "") + "s-" + l.status}>
                 <span className="rk">{k + 1}</span>
                 <span className="nm">
                   <b>{short(v.players[i].name)}</b>
