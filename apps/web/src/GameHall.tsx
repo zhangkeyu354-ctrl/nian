@@ -345,9 +345,10 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           全部游戏 <span>{GAMES.length}</span>
         </h3>
         <div className="hall2-grid">
-          {GAMES.map((g, i) => (
-            <Cart key={g.id} g={g} i={i} eager={i < 24} onOpen={() => setOpen(g)} />
-          ))}
+          {GAMES.map((g, i) => {
+            const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
+            return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={() => setOpen(g)} />;
+          })}
         </div>
       </section>
 
