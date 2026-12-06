@@ -4,6 +4,7 @@ import { assetRetryUrl } from "../asset-fallback.ts";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel } from "../drawing/feel.ts";
+import { PhaseTransition, RollingNumber, staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import type { TWSnapshot } from "../../../../packages/shared/src/tw-protocol.ts";
 import { IMAGES, PAIRS, ROUNDS, appleOf, pairKey, type TWImage } from "../../../../packages/twins/src/index.ts";
 import { useTWRoom } from "./tw-net.ts";
@@ -20,6 +21,7 @@ const storage = {
 
 export function Twins(credentials: { code?: string; token?: string } = {}) {
   const room = useTWRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   useSeenSync("tw", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, s?.view?.slots ?? [], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => storage.get("tw:name"));
@@ -90,7 +92,7 @@ function Lobby({ room, s }: { room: Room; s: TWSnapshot }) {
   const allReady = full && s.players.every((p) => p.ready);
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try { await navigator.clipboard.writeText(location.origin + "/?game=tw&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+    try { await navigator.clipboard.writeText(location.origin + "/?game=tw&room=" + s.code); setCopied(true); toast("已复制邀请链接", "success"); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   return (
     <main className="tw-app">
@@ -216,28 +218,32 @@ const phaseTitle: Record<View["phase"], string> = { PAIRING: "配对", REVEAL: "
 function Game({ room, s, v }: { room: Room; s: TWSnapshot; v: View }) {
   const me = s.mySeat!;
   const host = s.hostId === s.players[me]?.id;
+  const topRef = useRef<HTMLElement>(null);
+  const { turnFlash } = useTurnAlert(v.phase === "PAIRING" && !v.submitted[me] && !s.waitingImages, { bannerRef: topRef });
   return (
     <main className={"tw-app tw-game phase-" + v.phase.toLowerCase()}>
-      <header className="tw-top">
+      <header ref={topRef} className={"tw-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="tw-back inline" href="/">‹</a>
         <div className="tw-round"><b>第 {v.round}/{ROUNDS} 轮</b><span>{phaseTitle[v.phase]}</span></div>
         {v.phase === "PAIRING" && <Countdown deadline={s.deadline} offset={room.offset.current} grace={1500} />}
-        <div className="tw-total">总分 <b>{v.totals[me]}</b></div>
+        <div className="tw-total">总分 <b><RollingNumber value={v.totals[me]} /></b></div>
       </header>
       <ol className="tw-seatbar" style={{ ["--n" as any]: v.players.length }}>
         {v.players.map((p, i) => (
           <li key={i} className={(v.phase === "PAIRING" ? (v.submitted[i] ? "done" : "busy") : "") + (i === me ? " me" : "")}>
             <span className="tw-seat-av"><Avatar i={i} name={p.name} />{v.phase === "PAIRING" && v.submitted[i] && <i className="tw-check" />}</span>
             <span className="tw-seat-nm">{i === me ? "我" : p.name}</span>
-            {v.phase !== "PAIRING" && <b className="tw-seat-pts">{v.totals[i]}</b>}
+            {v.phase !== "PAIRING" && <b className="tw-seat-pts"><RollingNumber value={v.totals[i]} /></b>}
           </li>
         ))}
       </ol>
       {room.error && <p className="tw-error" onClick={() => room.setError("")}>{room.error}</p>}
-      {v.phase === "PAIRING" && <Pairing key={v.round} room={room} v={v} me={me} waitingImages={!!s.waitingImages} />}
-      {v.phase === "REVEAL" && <Reveal room={room} v={v} me={me} host={host} />}
-      {v.phase === "ROUND_END" && <RoundEnd room={room} v={v} me={me} s={s} />}
-      {v.phase === "FINISHED" && <Final room={room} v={v} me={me} host={host} />}
+      <PhaseTransition phaseKey={`${v.round}-${v.phase}`}>
+        {v.phase === "PAIRING" && <Pairing key={v.round} room={room} v={v} me={me} waitingImages={!!s.waitingImages} />}
+        {v.phase === "REVEAL" && <Reveal room={room} v={v} me={me} host={host} />}
+        {v.phase === "ROUND_END" && <RoundEnd room={room} v={v} me={me} s={s} />}
+        {v.phase === "FINISHED" && <Final room={room} v={v} me={me} host={host} />}
+      </PhaseTransition>
     </main>
   );
 }
@@ -330,8 +336,8 @@ function Pairing({ room, v, me, waitingImages }: { room: Room; v: View; me: numb
           })}
           <span className={"tw-chip apple" + (apple !== null ? " on" : "")}>{apple !== null ? <Pic img={BY_ID.get(v.slots[apple])} /> : <AppleIcon />}</span>
         </div>
-        <button className={"tw-primary" + (done ? " done" : "")} disabled={done || draft.length < PAIRS || room.pending} onClick={() => { feel("submit"); room.act({ type: "SUBMIT" }); }}>
-          {done ? <><i className="tw-lock" />已锁定</> : draft.length < PAIRS ? <>再配 <b>{PAIRS - draft.length}</b> 对</> : "提交配对"}
+        <button className={"tw-primary tap" + (done ? " done" : draft.length >= PAIRS && !room.pending ? " feel-can-act" : "")} disabled={done || draft.length < PAIRS || room.pending} onClick={() => { feel("submit"); room.act({ type: "SUBMIT" }); }}>
+          {room.pending ? "提交中…" : done ? <><i className="tw-lock" />已锁定</> : draft.length < PAIRS ? <>再配 <b>{PAIRS - draft.length}</b> 对</> : "提交配对"}
         </button>
       </div>
       {zoom !== null && (
@@ -413,9 +419,9 @@ function RoundEnd({ room, v, me, s }: { room: Room; v: View; me: number; s: TWSn
     <section className="tw-stage">
       <div className="tw-card tw-board">
         <h2>第 {v.round} 轮结束</h2>
-        <ol>
+        <ol className="feel-stagger">
           {order.map((i, rank) => (
-            <li key={i} className={i === me ? "me" : ""}><span className="rank">{rank + 1}</span><Avatar i={i} name={v.players[i].name} small /><span className="nm">{v.players[i].name}</span><em>+{v.scores[r]?.[i] ?? 0}</em><b>{v.totals[i]}</b></li>
+            <li key={i} style={staggerStyle(rank)} className={i === me ? "me" : ""}><span className="rank">{rank + 1}</span><Avatar i={i} name={v.players[i].name} small /><span className="nm">{v.players[i].name}</span><em>+{v.scores[r]?.[i] ?? 0}</em><b><RollingNumber value={v.totals[i]} /></b></li>
           ))}
         </ol>
       </div>
@@ -469,7 +475,7 @@ function Final({ room, v, me, host }: { room: Room; v: View; me: number; host: b
   }, [v.finalAnswers]);
   return (
     <section className="tw-stage tw-final">
-      <div className="tw-crown">
+      <div className="tw-crown feel-win-celebrate">
         <span className="tw-confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ["--i" as any]: i }} />)}</span>
         <small>{winners.length > 1 ? "并列冠军" : "冠军"}</small>
         <div className="tw-winners">{winners.map((i) => <span key={i}><Avatar i={i} name={v.players[i].name} lit /><b>{v.players[i].name}</b></span>)}</div>
@@ -479,7 +485,7 @@ function Final({ room, v, me, host }: { room: Room; v: View; me: number; host: b
       <div className="tw-card tw-table">
         <table>
           <thead><tr><th>玩家</th>{v.scores.map((_, r) => <th key={r}>{r + 1}</th>)}<th>总</th></tr></thead>
-          <tbody>{order.map((i) => <tr key={i} className={i === me ? "me" : ""}><td><Avatar i={i} name={v.players[i].name} small />{v.players[i].name}</td>{v.scores.map((r, k) => <td key={k}>{r[i]}</td>)}<td><b>{v.totals[i]}</b></td></tr>)}</tbody>
+          <tbody className="feel-stagger">{order.map((i, rank) => <tr key={i} style={staggerStyle(rank)} className={i === me ? "me" : ""}><td><Avatar i={i} name={v.players[i].name} small />{v.players[i].name}</td>{v.scores.map((r, k) => <td key={k}>{r[i]}</td>)}<td><b><RollingNumber value={v.totals[i]} /></b></td></tr>)}</tbody>
         </table>
       </div>
       <details className="tw-card tw-all"><summary>回看最后一轮大家的配对</summary><AllAnswers v={v} answers={v.finalAnswers?.[v.finalAnswers.length - 1] ?? null} slots={v.history[v.history.length - 1]} /></details>

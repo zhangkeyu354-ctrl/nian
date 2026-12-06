@@ -1,5 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { haptic } from "./haptic.ts";
+
+let lastPressedEl: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      const target = (e.target as HTMLElement | null)?.closest?.(
+        'button, [role="button"], a',
+      ) as HTMLElement | null;
+      if (target) lastPressedEl = target;
+    },
+    true,
+  );
+}
 
 export type ToastKind = "info" | "success" | "error" | "warn";
 
@@ -81,7 +95,23 @@ export function rejectFeedback(
 ): void {
   toast(reason, "error");
   haptic("error");
-  if (el) shakeElement(el);
+  const target = el ?? (lastPressedEl && document.contains(lastPressedEl) ? lastPressedEl : null);
+  if (target) shakeElement(target);
+}
+
+/** 监听房间/接口错误，自动触发轻提示 + 错误震动 + 最近点击元素抖动 */
+export function useRoomErrorToast(
+  error: string | null | undefined,
+  anchorRef?: React.RefObject<HTMLElement | null>,
+): void {
+  const prev = useRef<string | null | undefined>(null);
+  useEffect(() => {
+    const msg = error?.trim();
+    if (msg && msg !== prev.current) {
+      rejectFeedback(msg, anchorRef?.current);
+    }
+    prev.current = msg || null;
+  }, [error, anchorRef]);
 }
 
 export function FeelToastHost(): React.ReactElement | null {

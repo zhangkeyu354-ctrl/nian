@@ -12,6 +12,7 @@ export {
   dismissToast,
   shakeElement,
   rejectFeedback,
+  useRoomErrorToast,
   FeelToastHost,
   type ToastKind,
 } from "./toast.tsx";

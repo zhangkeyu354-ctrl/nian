@@ -4,6 +4,7 @@ import "../fonts/zcool-xiaowei.css";
 import "./hd.css";
 import { KickButton } from "../KickButton.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
+import { RollingNumber, staggerStyle, toast, useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { useHDRoom } from "./hd-net.ts";
 import { Card, CardBack } from "./cards.tsx";
 import { HD_EMOTES, type HDSnapshot } from "../../../../packages/shared/src/hd-protocol.ts";
@@ -40,6 +41,7 @@ function Rules({ open }: { open?: boolean }) {
 /* ---------------- 入口 ---------------- */
 export function CriminalDance(credentials: { code?: string; token?: string } = {}) {
   const room = useHDRoom(credentials);
+  useRoomErrorToast(room.error);
   const s = room.snapshot;
   const [name, setName] = useState(() => storage.get("hd:name") || storage.get("nn:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
@@ -96,7 +98,7 @@ function Lobby({ room, s }: { room: Room; s: HDSnapshot }) {
   const allReady = full && s.players.every((p) => p.ready);
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try { await navigator.clipboard.writeText(location.origin + "/?game=hd&room=" + s.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+    try { await navigator.clipboard.writeText(location.origin + "/?game=hd&room=" + s.code); setCopied(true); toast("已复制邀请链接", "success"); setTimeout(() => setCopied(false), 1500); } catch {}
   };
   const fixed = FIXED[s.count];
   const fixedText = fixed ? Object.entries(fixed).map(([k, n]) => KIND_NAME[k as Kind] + (n! > 1 ? "×" + n : "")).join("、") + ` + 随机 ${s.count * 4 - Object.values(fixed).reduce((a, b) => a + b!, 0)} 张` : "全部 32 张";
@@ -214,6 +216,8 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
     (pd?.type === "TRADE" && ((pd.seat === me && !pd.done[0]) || (pd.target === me && !pd.done[1]))) ||
     (pd?.type === "INFO" && pd.active[me] && !pd.done[me]);
   const acting = myTurn || choosingTarget || picking;
+  const statusRef = useRef<HTMLElement>(null);
+  const { turnFlash } = useTurnAlert(acting, { bannerRef: statusRef });
   const pkey = `${v.round}:${v.plays}:${pd?.type}:${v.turn}:${v.waiting.join()}`;
   useEffect(() => setSel(null), [pkey]);
   const left = useLeft(s.deadline, room.offset.current);
@@ -306,14 +310,14 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
   let btn: React.ReactNode = null;
   if (myTurn)
     btn = (
-      <button className="hd-primary" data-testid="hd-play" disabled={!selCard || !selCard.ok || room.pending} onClick={() => selCard && act({ type: "PLAY", card: selCard.id })}>
-        {!selCard ? "先选一张手牌" : !selCard.ok ? (v.plays === 0 ? "第一张必须打第一发现者" : selCard.kind === "culprit" ? "犯人只能作为最后一张打出" : selCard.kind === "detective" ? "手牌 3 张以下才能用侦探" : "这张现在不能打") : `打出【${KIND_NAME[selCard.kind]}】${selCard.works ? "" : "（没有效果）"}`}
+      <button className={"hd-primary tap" + (selCard?.ok && !room.pending ? " feel-can-act" : "")} data-testid="hd-play" disabled={!selCard || !selCard.ok || room.pending} onClick={() => selCard && act({ type: "PLAY", card: selCard.id })}>
+        {room.pending ? "提交中…" : !selCard ? "先选一张手牌" : !selCard.ok ? (v.plays === 0 ? "第一张必须打第一发现者" : selCard.kind === "culprit" ? "犯人只能作为最后一张打出" : selCard.kind === "detective" ? "手牌 3 张以下才能用侦探" : "这张现在不能打") : `打出【${KIND_NAME[selCard.kind]}】${selCard.works ? "" : "（没有效果）"}`}
       </button>
     );
   else if (picking && pd)
     btn = (
-      <button className={"hd-primary" + (pd.type === "DOG_DISCARD" ? " danger" : "")} data-testid="hd-pick" disabled={!selCard || room.pending} onClick={() => selCard && act({ type: "PICK", card: selCard.id })}>
-        {!selCard ? "先选一张手牌" : pd.type === "DOG_DISCARD" ? `弃掉【${KIND_NAME[selCard.kind]}】` : pd.type === "TRADE" ? `把【${KIND_NAME[selCard.kind]}】交给对方` : `把【${KIND_NAME[selCard.kind]}】传给左手边`}
+      <button className={"hd-primary tap" + (pd.type === "DOG_DISCARD" ? " danger" : "") + (selCard && !room.pending ? " feel-can-act" : "")} data-testid="hd-pick" disabled={!selCard || room.pending} onClick={() => selCard && act({ type: "PICK", card: selCard.id })}>
+        {room.pending ? "提交中…" : !selCard ? "先选一张手牌" : pd.type === "DOG_DISCARD" ? `弃掉【${KIND_NAME[selCard.kind]}】` : pd.type === "TRADE" ? `把【${KIND_NAME[selCard.kind]}】交给对方` : `把【${KIND_NAME[selCard.kind]}】传给左手边`}
       </button>
     );
   else if (choosingTarget && pd?.type === "TARGET")
@@ -349,7 +353,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
                 {p.accomplice && <span className="hd-av-acc">共犯</span>}
               </span>
               <span className="hd-av-name">{short(p.name)}</span>
-              <span className="hd-av-score">{p.score} 分</span>
+              <span className="hd-av-score"><RollingNumber value={p.score} suffix=" 分" /></span>
             </button>
           );
         })}
@@ -379,7 +383,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
         {v.table.length > 1 && <button className="hd-floor-log" onClick={() => setSheet("log")}>出牌记录 ›</button>}
       </section>
 
-      <section className={"hd-status" + (acting ? " mine" : "")} data-testid="hd-status">
+      <section ref={statusRef} className={"hd-status" + (acting ? " mine" : "") + (turnFlash ? " feel-turn-flash" : "")} data-testid="hd-status">
         <div className="hd-status-row">
           <b>{title}</b>
           {left !== null && <Ring left={left} total={pd ? 40 : 40} hurry={acting && left <= 10} />}
@@ -393,7 +397,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
           <b>我</b>
           {v.players[me].accomplice && <em className="hd-acc">共犯</em>}
           {v.firstSeat === me && v.plays <= n && <em className="hd-first">发现者</em>}
-          <span className="hd-tray-score">{v.players[me].score} 分</span>
+          <span className="hd-tray-score"><RollingNumber value={v.players[me].score} suffix=" 分" /></span>
         </div>
         <div className={"hd-hand n" + v.hand.length} data-testid="hd-hand" aria-label="我的手牌">
           {v.hand.length === 0 && <p className="hd-small">手牌打光了——之后还可能收到牌。</p>}
@@ -445,6 +449,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
 
 function Sheet({ room, v, tab, setTab }: { room: Room; v: HDView; tab: "notes" | "log" | "rules" | "menu"; setTab: (t: "notes" | "log" | "rules" | "menu" | null) => void }) {
   const [sound, setSound] = useState(soundOn());
+  const [hapticOn, setHapticOn] = useHapticSetting();
   return (
     <div className="hd-sheet-wrap" onClick={() => setTab(null)}>
       <div className="hd-sheet" onClick={(e) => e.stopPropagation()}>
@@ -459,6 +464,7 @@ function Sheet({ room, v, tab, setTab }: { room: Room; v: HDView; tab: "notes" |
           {tab === "menu" && (
             <div className="hd-menu">
               <button className="hd-secondary" onClick={() => { setSoundOn(!sound); setSound(!sound); }}>音效：{sound ? "开" : "关"}</button>
+              <button className="hd-secondary" onClick={() => setHapticOn(!hapticOn)}>震动：{hapticOn ? "开" : "关"}</button>
               <p className="hd-small">房间号 {room.snapshot?.code}</p>
               <a className="hd-ghost" href="/">回到游戏大厅</a>
               <DissolveRoomButton room={room} />
@@ -500,22 +506,22 @@ function Result({ room, s, v, left }: { room: Room; s: HDSnapshot; v: HDView; le
       </section>
       <section className="hd-panel">
         <h2>得分与最后的手牌</h2>
-        <ul className="hd-score">
-          {ranking.map((i) => (
-            <li key={i} className={(r.gains[i] >= 2 ? "big" : "") + (i === v.me ? " me" : "")}>
+        <ul className="hd-score feel-stagger">
+          {ranking.map((i, idx) => (
+            <li key={i} style={staggerStyle(idx)} className={(r.gains[i] >= 2 ? "big" : "") + (i === v.me ? " me" : "")}>
               <span className="nm">{short(v.players[i].name)}{i === r.culprit && <em className="bad">犯人</em>}{r.accomplices.includes(i) && <em className="bad">共犯</em>}{i === r.by && r.outcome !== "culprit" && <em>{r.outcome === "dog" ? "神犬" : "侦探"}</em>}</span>
               <span className="hand">{r.hands[i].length ? r.hands[i].map((k, j) => <Card key={j} kind={k} size="sm" />) : <small>空手</small>}</span>
               <span className="gain">+{r.gains[i]}</span>
-              <span className="tot">{v.players[i].score}</span>
+              <span className="tot"><RollingNumber value={v.players[i].score} /></span>
             </li>
           ))}
         </ul>
         <p className="hd-small">计分：侦探破案 侦探 2 分、其余 1 分；神犬 3 分、其余 1 分；犯人逃脱 犯人与共犯各 2 分；被抓的犯人和共犯 0 分。</p>
       </section>
       {done ? (
-        <section className="hd-panel hd-final">
+        <section className="hd-panel hd-final feel-win-celebrate">
           <h2>{v.winners.includes(v.me) ? "🏆 你赢了！" : `🏆 ${v.winners.map(name).join("、")} 获胜`}</h2>
-          <ol>{ranking.map((i, k) => <li key={i} className={v.winners.includes(i) ? "win" : ""}><span>{k + 1}. {short(v.players[i].name)}</span><b>{v.players[i].score} 分</b></li>)}</ol>
+          <ol className="feel-stagger">{ranking.map((i, k) => <li key={i} style={staggerStyle(k)} className={v.winners.includes(i) ? "win" : ""}><span>{k + 1}. {short(v.players[i].name)}</span><b>{v.players[i].score} 分</b></li>)}</ol>
         </section>
       ) : (
         <p className="hd-small center">还差 {v.target - Math.max(...v.players.map((p) => p.score))} 分有人获胜</p>
