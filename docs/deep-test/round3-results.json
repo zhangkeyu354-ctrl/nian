@@ -515,12 +515,12 @@
   {
     "game": "cs",
     "title": "犯罪现场",
-    "normalSettled": false,
-    "partySettled": false,
+    "normalSettled": true,
+    "partySettled": true,
     "maxPlayersR1Ok": true,
     "refreshOfflineOk": true,
     "timeoutOk": true,
-    "rematchAndBackOk": false,
+    "rematchAndBackOk": true,
     "privacyOk": false,
     "ruleChecks": [
       {
@@ -529,6 +529,76 @@
       },
       {
         "name": "凶手选定线索与手段后记录正确答案answer",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "xb",
+    "title": "瞎掰王",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": false,
+    "settingsNote": "按指令使用跳过语音/直接解释推进模式，房主合法设置 cycles=1（1圈4轮，未改规则）",
+    "ruleChecks": [
+      {
+        "name": "想想选出怀疑对象后进入reveal揭晓阶段并计分",
+        "ok": true
+      },
+      {
+        "name": "点击下一轮后轮次递增并更换想想",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "tp",
+    "title": "传情画意",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "传情画意开局初始化主题投票与全员链条",
+        "ok": true
+      },
+      {
+        "name": "提交主题投票后正确记录玩家投票",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "fa",
+    "title": "纽约伪画家",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "ruleChecks": [
+      {
+        "name": "纽约伪画家开局选定唯一伪画家并进入分类投票",
+        "ok": true
+      },
+      {
+        "name": "提交分类投票后正确记录玩家投票",
         "ok": true
       }
     ],
