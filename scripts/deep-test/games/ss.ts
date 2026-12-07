@@ -32,7 +32,7 @@ void runTokenGameRound3({
   },
   ruleChecks: () => {
     const now = 1_700_000_000_000;
-    let s = createSS(["A", "B", "C"], { seed: 42, firstGuard: 0 }, now);
+    let s = createSS(["A", "B", "C"], { seed: 42, firstGuard: 0 });
     for (const seat of [1, 2]) {
       const h = s.players[seat].hand;
       s = reduceSS(s, { type: "SUBMIT", actor: seat, seq: 1, now: now + 10, luggage: [h[0], h[1]], bribe: h[2] });

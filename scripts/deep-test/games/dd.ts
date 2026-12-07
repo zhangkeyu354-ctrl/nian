@@ -47,13 +47,13 @@ void runTokenGameRound3({
   },
   ruleChecks: () => {
     const now = 1_700_000_000_000;
-    let s = createDD(["A", "B", "C"], { seed: 42, now });
-    s = reduceDD(s, { type: "PICK", actor: s.guesser, number: 1 }, now + 100);
-    const drawer = [0, 1, 2].find(i => i !== s.guesser)!;
-    s = reduceDD(s, { type: "FINISH", actor: drawer, drawing: STROKE_DRAWING }, now + 200);
-    const afterTick = tickDD(s, now + 600_000, {});
+    let s = createDD(["A", "B", "C"], { seed: 42 });
+    const afterPick = reduceDD(s, { type: "PICK", actor: s.guesser, number: 1 }, now + 100);
+    const drawer = [0, 1, 2].find(i => i !== afterPick.guesser)!;
+    const afterFinish = reduceDD(afterPick, { type: "FINISH", actor: drawer, drawing: STROKE_DRAWING }, now + 200);
+    const afterTick = tickDD(afterPick, now + 1_000_000, {});
     return [
-      { name: "选号后进入DRAW且画手提交带笔触画作成功", ok: s.phase === "DRAW" && s.drawings[drawer].strokes.length === 2 },
+      { name: "选号后进入DRAW且画手提交带笔触画作成功", ok: afterFinish.phase === "DRAW" && afterFinish.drawings[drawer].strokes.length === 2 },
       { name: "作画超时后tickDD自动停笔进入REVEAL", ok: afterTick?.phase === "REVEAL" && afterTick.stopReason === "timeout" },
     ];
   },

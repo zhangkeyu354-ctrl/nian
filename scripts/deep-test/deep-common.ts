@@ -85,6 +85,7 @@ export function attachSocketPrivacyCheck(page: Page) {
 
 export async function testMidGameRecovery(guest: Page, guestCtx: BrowserContext): Promise<boolean> {
   try {
+    const beforeUrl = guest.url();
     // 1. Refresh mid-game
     await guest.reload({ waitUntil: "domcontentloaded", timeout: 12000 });
     await guest.waitForTimeout(800);
@@ -93,8 +94,14 @@ export async function testMidGameRecovery(guest: Page, guestCtx: BrowserContext)
     await guest.waitForTimeout(10_000);
     await guestCtx.setOffline(false);
     await guest.waitForTimeout(1500);
-    const bodyLen = await guest.evaluate(() => (document.body.innerText || "").trim().length);
-    return bodyLen > 10;
+    const check = await guest.evaluate((prevUrl) => {
+      const text = (document.body.innerText || "").trim();
+      const onHall = !!document.querySelector(".game-hall");
+      const fatal = /房间不存在|房间已解散|无法连接|座位已在其他设备登录/.test(text);
+      const hasInteractive = document.querySelectorAll("button, canvas, svg, input").length > 0;
+      return { samePath: location.search === new URL(prevUrl).search, onHall, fatal, hasInteractive, len: text.length };
+    }, beforeUrl);
+    return check.samePath && !check.onHall && !check.fatal && check.hasInteractive && check.len > 10;
   } catch {
     return false;
   }
@@ -207,6 +214,7 @@ export async function genericDrive(page: Page, g: string, inParty: boolean): Pro
   }, { game: g, party: inParty }).catch(() => null);
 }
 
+/** Legacy Round-2 UI heuristic only; Round-3 drivers in games/*.ts assert server-authoritative terminal phase directly. */
 export async function isSettled(page: Page, inParty: boolean): Promise<boolean> {
   return await page.evaluate((party) => {
     if (party) return !!document.querySelector(".party-result");

@@ -48,6 +48,7 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
   const errors: string[] = [];
   const layoutIssues: string[] = [];
   let normalSettled = false, partySettled = false, maxPlayersR1Ok = false, refreshOfflineOk = false, rematchAndBackOk = false, privacyOk = true;
+  let privacyDetail: Round3Result["privacyDetail"];
   const g = cfg.game;
 
   const sendLobby = async (s: { sock: Socket; token: string }, code: string, action: Record<string, unknown>) => {
@@ -61,6 +62,7 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
     code: string,
     seats: { sock: Socket; token: string; playerId: string; seat: number; isHost: boolean }[],
     onMidGame?: () => Promise<void>,
+    pages?: any[],
   ): Promise<boolean> => {
     const snaps = new Map<number, any>();
     for (const s of seats) {
@@ -75,7 +77,15 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
     for (let step = 0; step < limit; step++) {
       const hSnap = snaps.get(seats[0].seat);
       if (hSnap && cfg.isFinished(hSnap)) return true;
-      if (step === 6 && !didMid && onMidGame) {
+      if (hSnap?.sceneGate && pages?.length) {
+        for (const p of pages) {
+          const btn = p.locator(".ta-scene button, .ta-scene").first();
+          if (await btn.isVisible().catch(() => false)) await btn.click({ force: true }).catch(() => {});
+          const btn2 = p.getByRole("button", { name: /跳过|继续|确认|开始|明白|知道/ }).first();
+          if (await btn2.isVisible().catch(() => false)) await btn2.click().catch(() => {});
+        }
+      }
+      if (step === 2 && !didMid && onMidGame) {
         didMid = true;
         await onMidGame();
       }
@@ -152,10 +162,11 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
       if (cfg.onPartyGameMounted) await cfg.onPartyGameMounted(a, b);
 
       normalSettled = await driveToFinish(code, seats, async () => {
-        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB);
-      });
+        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB, tap);
+      }, [a, b]);
       await a.waitForTimeout(400);
       layoutIssues.push(...(await checkOverflow(a, `${g}-normal-host-settle`)), ...(await checkOverflow(b, `${g}-normal-guest-settle`)));
+      privacyDetail = tap.privacyDetail();
       privacyOk = tap.privacyOk();
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
@@ -220,7 +231,7 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
         if (cfg.setupPartyLobby) {
           await cfg.setupPartyLobby(gameCode, seats, (s, act) => sendLobby(s, gameCode, act));
         }
-        const finished = await driveToFinish(gameCode, seats);
+        const finished = await driveToFinish(gameCode, seats, undefined, [a, b]);
         driveSocks.forEach(s => s.disconnect());
         if (finished) {
           await a.locator(".party-result").waitFor({ timeout: 10000 }).catch(() => {});
@@ -296,6 +307,7 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
       timeoutOk,
       rematchAndBackOk,
       privacyOk,
+      privacyDetail,
       ruleChecks,
       settingsNote: cfg.settingsNote,
       layoutIssues,

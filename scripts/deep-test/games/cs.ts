@@ -111,6 +111,7 @@ async function main() {
   const errors: string[] = [];
   const layoutIssues: string[] = [];
   let normalSettled = false, partySettled = false, maxPlayersR1Ok = false, refreshOfflineOk = false, rematchAndBackOk = false, privacyOk = true;
+  let privacyDetail: Round3Result["privacyDetail"];
   try {
     // 1. Normal Room (4 players)
     {
@@ -125,21 +126,22 @@ async function main() {
       await callAck(seats[0].sock, "cs:lobby", { code, token: seats[0].token, action: { type: "start" } });
 
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
-      await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:token:${code}`, v: seats[0].token });
-      await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:token:${code}`, v: seats[1].token });
+      await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:${code}`, v: seats[0].token });
+      await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:${code}`, v: seats[1].token });
       const a = await cA.newPage(), b = await cB.newPage();
       a.on("pageerror", e => errors.push("N-H:" + e.message));
       b.on("pageerror", e => errors.push("N-G:" + e.message));
       const tap = tapSocketState(b, "cs:update");
-      await a.goto(`${BASE}/?game=cs&room=${code}`);
-      await b.goto(`${BASE}/?game=cs&room=${code}`);
+      await a.goto(`${BASE}/?game=crime-scene&room=${code}`);
+      await b.goto(`${BASE}/?game=crime-scene&room=${code}`);
       await a.waitForTimeout(600);
 
       normalSettled = await driveCS(code, seats, async () => {
-        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB);
+        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB, tap);
       });
       await a.waitForTimeout(400);
       layoutIssues.push(...(await checkOverflow(a, "cs-normal-host-settle")), ...(await checkOverflow(b, "cs-normal-guest-settle")));
+      privacyDetail = tap.privacyDetail();
       privacyOk = tap.privacyOk();
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
@@ -226,8 +228,8 @@ async function main() {
       await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:token:${code}`, v: tokens[0] });
       await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:token:${code}`, v: tokens[1] });
       const a = await cA.newPage(), b = await cB.newPage();
-      await a.goto(`${BASE}/?game=cs&room=${code}`);
-      await b.goto(`${BASE}/?game=cs&room=${code}`);
+      await a.goto(`${BASE}/?game=crime-scene&room=${code}`);
+      await b.goto(`${BASE}/?game=crime-scene&room=${code}`);
       await a.waitForTimeout(800);
       const iss = [...(await checkOverflow(a, "cs-max12-host")), ...(await checkOverflow(b, "cs-max12-guest"))];
       layoutIssues.push(...iss);
@@ -253,6 +255,7 @@ async function main() {
       timeoutOk: true,
       rematchAndBackOk,
       privacyOk,
+      privacyDetail,
       ruleChecks: [
         { name: "鉴证专家选定地点后进入夜晚选证阶段", ok: s1.phase === "night_killer" },
         { name: "凶手选定线索与手段后记录正确答案answer", ok: !!s2.answer && s2.answer.owner === killerSeat },

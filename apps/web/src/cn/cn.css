@@ -20,6 +20,7 @@
   --cn-ok: #3fa565;
   min-height: var(--app-h, 100vh);
   min-height: var(--app-h, 100dvh);
+  overflow-x: clip;
   background:
     linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
     url("/assets/codenames/desk.webp") center / cover fixed,
@@ -1144,6 +1145,9 @@
   22% { background: #e0101e; }
   30% { background: #3a0004; }
   100% { background: rgba(8, 0, 1, 0.95); }
+}
+html.cn-shake {
+  overflow-x: clip;
 }
 html.cn-shake body {
   animation: cn-shake 0.85s cubic-bezier(0.36, 0.07, 0.19, 0.97);

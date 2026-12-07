@@ -44,6 +44,7 @@ async function driveXB(
       if (!st) {
         if (s.isHost) {
           await callAck(s.sock, "xb:command", { code, token: s.token, command: { type: "SET_CYCLES", cycles: 1 } });
+          await new Promise(r => setTimeout(r, 60));
           const r = await callAck(s.sock, "xb:command", { code, token: s.token, command: { type: "START" } });
           if (r.snapshot) snaps.set(s.seat, r.snapshot);
           if (r.ok) acted = true;
@@ -79,6 +80,7 @@ async function main() {
   const errors: string[] = [];
   const layoutIssues: string[] = [];
   let normalSettled = false, partySettled = false, maxPlayersR1Ok = false, refreshOfflineOk = false, rematchAndBackOk = false, privacyOk = true;
+  let privacyDetail: Round3Result["privacyDetail"];
   try {
     // 1. Normal Room (4 players)
     {
@@ -91,11 +93,12 @@ async function main() {
         seats.push({ sock: socks[i], token: j.token, seat: i, isHost: i === 0 });
       }
       await callAck(seats[0].sock, "xb:command", { code, token: seats[0].token, command: { type: "SET_CYCLES", cycles: 1 } });
+      await new Promise(r => setTimeout(r, 60));
       await callAck(seats[0].sock, "xb:command", { code, token: seats[0].token, command: { type: "START" } });
 
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
-      await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb:${code}`, v: seats[0].token });
-      await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb:${code}`, v: seats[1].token });
+      await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb-token:${code}`, v: seats[0].token });
+      await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb-token:${code}`, v: seats[1].token });
       const a = await cA.newPage(), b = await cB.newPage();
       a.on("pageerror", e => errors.push("N-H:" + e.message));
       b.on("pageerror", e => errors.push("N-G:" + e.message));
@@ -105,10 +108,11 @@ async function main() {
       await a.waitForTimeout(600);
 
       normalSettled = await driveXB(code, seats, async () => {
-        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB);
+        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB, tap);
       });
       await a.waitForTimeout(400);
       layoutIssues.push(...(await checkOverflow(a, "xb-normal-host-settle")), ...(await checkOverflow(b, "xb-normal-guest-settle")));
+      privacyDetail = tap.privacyDetail();
       privacyOk = tap.privacyOk();
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
@@ -192,8 +196,8 @@ async function main() {
       }
       await callAck(socks[0], "xb:command", { code, token: tokens[0], command: { type: "START" } });
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
-      await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb:${code}`, v: tokens[0] });
-      await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb:${code}`, v: tokens[1] });
+      await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb-token:${code}`, v: tokens[0] });
+      await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb-token:${code}`, v: tokens[1] });
       const a = await cA.newPage(), b = await cB.newPage();
       await a.goto(`${BASE}/?game=xb&room=${code}`);
       await b.goto(`${BASE}/?game=xb&room=${code}`);
@@ -221,6 +225,7 @@ async function main() {
       timeoutOk: true,
       rematchAndBackOk,
       privacyOk,
+      privacyDetail,
       settingsNote: "按指令使用跳过语音/直接解释推进模式，房主合法设置 cycles=1（1圈4轮，未改规则）",
       ruleChecks: [
         { name: "想想选出怀疑对象后进入reveal揭晓阶段并计分", ok: s.phase === "reveal" && s.history.length === 1 },

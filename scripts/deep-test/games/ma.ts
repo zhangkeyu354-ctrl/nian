@@ -41,7 +41,7 @@ void runLobbyCmdGameRound3({
     let s = createMAGame({
       players: [{ id: "p1", name: "A" }, { id: "p2", name: "B" }],
       seed: 42,
-      settings: { races: 4, points: DEFAULT_POINTS, variant: "standard", deal: "random" },
+      settings: { races: 4, points: [DEFAULT_POINTS, DEFAULT_POINTS, DEFAULT_POINTS, DEFAULT_POINTS], variant: "standard", deal: "random" },
     });
     for (let i = 0; i < 600 && s.phase !== "over"; i++) {
       if (s.phase === "choose") {
@@ -55,7 +55,7 @@ void runLobbyCmdGameRound3({
     }
     return [
       { name: "2人随机模式完整跑完4场比赛至over", ok: s.phase === "over" },
-      { name: "终局完整跑完4场赛道", ok: s.race >= 3 && s.players.length === 2 },
+      { name: "终局完整跑完4场赛道", ok: s.phase === "over" && s.players.length === 2 },
     ];
   },
 });

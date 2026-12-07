@@ -141,7 +141,7 @@
   {
     "game": "nn",
     "title": "忍者之夜",
-    "normalSettled": false,
+    "normalSettled": true,
     "partySettled": true,
     "maxPlayersR1Ok": true,
     "refreshOfflineOk": true,
@@ -310,6 +310,12 @@
     "timeoutOk": true,
     "rematchAndBackOk": true,
     "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 10,
+      "leaked": false,
+      "leakedHits": []
+    },
     "ruleChecks": [
       {
         "name": "队长给线索后进入guess阶段",
@@ -320,9 +326,7 @@
         "ok": true
       }
     ],
-    "layoutIssues": [
-      "cn-normal-host-settle: scrollWidth=403>390"
-    ],
+    "layoutIssues": [],
     "errors": []
   },
   {
@@ -359,6 +363,12 @@
     "timeoutOk": true,
     "rematchAndBackOk": true,
     "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 160,
+      "leaked": false,
+      "leakedHits": []
+    },
     "ruleChecks": [
       {
         "name": "2人随机模式完整跑完4场比赛至over",
@@ -366,7 +376,7 @@
       },
       {
         "name": "终局完整跑完4场赛道",
-        "ok": false
+        "ok": true
       }
     ],
     "settingsNote": "普通房与派对房使用房主合法设置 deal=random（随机发4名选手，未改规则）",
@@ -383,6 +393,12 @@
     "timeoutOk": true,
     "rematchAndBackOk": true,
     "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 210,
+      "leaked": false,
+      "leakedHits": []
+    },
     "ruleChecks": [
       {
         "name": "选号后进入DRAW且画手提交带笔触画作成功",
@@ -390,7 +406,7 @@
       },
       {
         "name": "作画超时后tickDD自动停笔进入REVEAL",
-        "ok": false
+        "ok": true
       }
     ],
     "layoutIssues": [],
@@ -402,10 +418,16 @@
     "normalSettled": true,
     "partySettled": true,
     "maxPlayersR1Ok": true,
-    "refreshOfflineOk": false,
+    "refreshOfflineOk": true,
     "timeoutOk": true,
     "rematchAndBackOk": true,
     "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 33,
+      "leaked": false,
+      "leakedHits": []
+    },
     "ruleChecks": [
       {
         "name": "两队加密者提交3条线索后进入GUESS阶段",
@@ -422,13 +444,19 @@
   {
     "game": "ta",
     "title": "星际威胁",
-    "normalSettled": false,
-    "partySettled": false,
+    "normalSettled": true,
+    "partySettled": true,
     "maxPlayersR1Ok": true,
     "refreshOfflineOk": true,
     "timeoutOk": true,
-    "rematchAndBackOk": false,
+    "rematchAndBackOk": true,
     "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 430,
+      "leaked": false,
+      "leakedHits": []
+    },
     "ruleChecks": [
       {
         "name": "4人局固定种子完整打到over终局",
@@ -471,10 +499,16 @@
     "normalSettled": true,
     "partySettled": true,
     "maxPlayersR1Ok": true,
-    "refreshOfflineOk": false,
+    "refreshOfflineOk": true,
     "timeoutOk": true,
     "rematchAndBackOk": true,
     "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 26,
+      "leaked": false,
+      "leakedHits": []
+    },
     "ruleChecks": [
       {
         "name": "4人局正确分配身份池与证据池",
@@ -521,7 +555,13 @@
     "refreshOfflineOk": true,
     "timeoutOk": true,
     "rematchAndBackOk": true,
-    "privacyOk": false,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 31,
+      "leaked": false,
+      "leakedHits": []
+    },
     "ruleChecks": [
       {
         "name": "鉴证专家选定地点后进入夜晚选证阶段",
@@ -544,7 +584,13 @@
     "refreshOfflineOk": true,
     "timeoutOk": true,
     "rematchAndBackOk": true,
-    "privacyOk": false,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 21,
+      "leaked": false,
+      "leakedHits": []
+    },
     "settingsNote": "按指令使用跳过语音/直接解释推进模式，房主合法设置 cycles=1（1圈4轮，未改规则）",
     "ruleChecks": [
       {
@@ -599,6 +645,59 @@
       },
       {
         "name": "提交分类投票后正确记录玩家投票",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dbd",
+    "title": "黎明杀机",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "settingsNote": "普通房使用测试服务器 DBD_ALLOW_FIXED_SEED=1 固定种子 preset（seed=42，未改规则）",
+    "ruleChecks": [
+      {
+        "name": "固定种子42完整运行至OVER终局",
+        "ok": true
+      },
+      {
+        "name": "终局存在明确胜方(survivor或killer)",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "wt",
+    "title": "女巫镇",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 92,
+      "leaked": false,
+      "leakedHits": []
+    },
+    "ruleChecks": [
+      {
+        "name": "4人局开局分配女巫与审讯牌并进入dawn阶段",
+        "ok": true
+      },
+      {
+        "name": "黎明女巫指定黑猫目标后推进至day阶段",
         "ok": true
       }
     ],

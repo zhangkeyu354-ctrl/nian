@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const BASE = process.env.BASE ?? "http://127.0.0.1:3340";
-const FEEDBACK_FILE = process.env.FEEDBACK_FILE ?? resolve("C:/Users/Lenovo/.gemini/antigravity/brain/b09cdc68-7de2-40fc-9103-35771cb84200/scratch/data_deeptest/feedback.jsonl");
+const FEEDBACK_FILE = process.env.FEEDBACK_FILE ?? resolve(process.env.DBD_DATA_DIR ?? "data/rooms", "..", "feedback.jsonl");
 
 const results: Record<string, any> = {};
 

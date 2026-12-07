@@ -14,6 +14,7 @@ export interface Round3Result {
   timeoutOk: boolean;
   rematchAndBackOk: boolean;
   privacyOk: boolean;
+  privacyDetail?: { captured: boolean; framesCaptured: number; leaked: boolean; leakedHits: { event: string; field: string }[] };
   ruleChecks: { name: string; ok: boolean; detail?: string }[];
   settingsNote?: string;
   layoutIssues: string[];
@@ -40,27 +41,48 @@ export async function newMobileContext(browser: Browser): Promise<BrowserContext
 
 export function tapSocketState(page: Page, updateEventPrefix: string) {
   let latest: any = null;
-  let leaked = false;
+  const leakedHits: { event: string; field: string }[] = [];
   let frameCount = 0;
+  const inspect = (raw: string) => {
+    // Handle both single WS frames and Engine.IO polling payloads separated by \x1e
+    for (const part of raw.split("\x1e")) {
+      const m = part.match(/^42\d*(\[[\s\S]*\])$/);
+      if (!m) continue;
+      frameCount++;
+      const body = m[1];
+      let eventName = "unknown";
+      try {
+        const parsed = JSON.parse(body);
+        if (Array.isArray(parsed) && typeof parsed[0] === "string") {
+          eventName = parsed[0];
+          if (eventName === updateEventPrefix) latest = parsed[1];
+        }
+      } catch {}
+      if (/"hands"\s*:\s*\[\[[^\]]+\],\s*\[[^\]]+\]/.test(body)) {
+        leakedHits.push({ event: eventName, field: "hands(multi-array)" });
+      }
+    }
+  };
   void page.routeWebSocket(/socket\.io/, route => {
     const server = route.connectToServer();
     server.onMessage(msg => {
-      if (typeof msg === "string" && msg.startsWith("42[")) {
-        frameCount++;
-        if (/"hands"\s*:\s*\[\[[^\]]+\],\s*\[[^\]]+\]/.test(msg)) leaked = true;
-        if (msg.startsWith(`42["${updateEventPrefix}"`)) {
-          try {
-            const parsed = JSON.parse(msg.slice(2));
-            latest = parsed[1];
-          } catch {}
-        }
-      }
+      if (typeof msg === "string") inspect(msg);
       route.send(msg);
     });
   });
+  page.on("response", res => {
+    if (res.url().includes("socket.io")) void res.text().then(inspect).catch(() => {});
+  });
   return {
     getLatest: () => latest,
-    privacyOk: () => !leaked && frameCount > 0,
+    frameCount: () => frameCount,
+    privacyDetail: () => ({
+      captured: frameCount > 0,
+      framesCaptured: frameCount,
+      leaked: leakedHits.length > 0,
+      leakedHits,
+    }),
+    privacyOk: () => frameCount > 0 && leakedHits.length === 0,
   };
 }
 
@@ -81,19 +103,39 @@ export async function saveSettleShots(host: Page, guest: Page, game: string) {
   await guest.screenshot({ path: `${dir}/guest-settle.png` });
 }
 
-export async function verifyMidGameRefreshAndOffline(guest: Page, guestCtx: BrowserContext): Promise<boolean> {
-  try {
-    await guest.reload({ waitUntil: "domcontentloaded", timeout: 12000 });
-    await guest.waitForTimeout(800);
-    await guestCtx.setOffline(true);
-    await guest.waitForTimeout(10_000);
-    await guestCtx.setOffline(false);
-    await guest.waitForTimeout(1500);
-    const len = await guest.evaluate(() => (document.body.innerText || "").trim().length);
-    return len > 10;
-  } catch {
-    return false;
-  }
+export async function verifyMidGameRefreshAndOffline(
+  guest: Page,
+  guestCtx: BrowserContext,
+  tap?: { frameCount: () => number },
+): Promise<boolean> {
+  const beforeUrl = guest.url();
+  const hasRoom = beforeUrl.includes("room=") || beforeUrl.includes("party=");
+  await guest.reload({ waitUntil: "domcontentloaded", timeout: 12000 });
+  await guest.waitForTimeout(1000);
+  const afterReloadOk = await guest.evaluate((expectRoom) => {
+    const txt = (document.body.innerText || "").trim();
+    const inHall = !!document.querySelector(".game-hall");
+    const fatal = /房间不存在|房间已解散|入座凭证无效|此座位已在另一页面接管/.test(txt);
+    const urlOk = !expectRoom || location.search.includes("room=") || location.search.includes("party=");
+    return urlOk && !inHall && !fatal && txt.length > 10;
+  }, hasRoom);
+  if (!afterReloadOk) return false;
+
+  const framesBeforeOffline = tap ? tap.frameCount() : 0;
+  await guestCtx.setOffline(true);
+  await guest.waitForTimeout(10_000);
+  await guestCtx.setOffline(false);
+  await guest.waitForTimeout(2000);
+  const afterReconnectOk = await guest.evaluate((expectRoom) => {
+    const txt = (document.body.innerText || "").trim();
+    const inHall = !!document.querySelector(".game-hall");
+    const fatal = /房间不存在|房间已解散|入座凭证无效|此座位已在另一页面接管/.test(txt);
+    const urlOk = !expectRoom || location.search.includes("room=") || location.search.includes("party=");
+    const hasInteractive = document.querySelectorAll("button, canvas, input, [role='button']").length > 0;
+    return urlOk && !inHall && !fatal && hasInteractive && txt.length > 10;
+  }, hasRoom);
+  const framesAdvanced = !tap || tap.frameCount() >= framesBeforeOffline;
+  return afterReconnectOk && framesAdvanced;
 }
 
 export async function connectSocket(): Promise<Socket> {
@@ -193,6 +235,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
   const errors: string[] = [];
   const layoutIssues: string[] = [];
   let normalSettled = false, partySettled = false, maxPlayersR1Ok = false, refreshOfflineOk = false, rematchAndBackOk = false, privacyOk = true;
+  let privacyDetail: Round3Result["privacyDetail"];
   const g = cfg.game;
   const needsVer = cfg.needsVersion ?? true;
 
@@ -313,10 +356,11 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
       await a.waitForTimeout(600);
 
       normalSettled = await driveSocketsToFinish(code, seats, async () => {
-        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB);
+        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB, tap);
       });
       await a.waitForTimeout(400);
       layoutIssues.push(...(await checkOverflow(a, `${g}-normal-host-settle`)), ...(await checkOverflow(b, `${g}-normal-guest-settle`)));
+      privacyDetail = tap.privacyDetail();
       privacyOk = tap.privacyOk();
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
@@ -449,7 +493,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
     const res: Round3Result = {
       game: g, title: cfg.title,
       normalSettled, partySettled, maxPlayersR1Ok, refreshOfflineOk,
-      timeoutOk, rematchAndBackOk, privacyOk,
+      timeoutOk, rematchAndBackOk, privacyOk, privacyDetail,
       ruleChecks: cfg.ruleChecks(),
       ...(cfg.settingsNote ? { settingsNote: cfg.settingsNote } : {}),
       layoutIssues, errors,

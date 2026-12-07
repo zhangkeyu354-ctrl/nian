@@ -30,7 +30,7 @@ void runTokenGameRound3({
     return null;
   },
   ruleChecks: () => {
-    let s = createSC(["A", "B", "C"], { seed: 42, distractors: 1 });
+    let s = createSC(["A", "B", "C"], 42, 1);
     for (let seat = 0; seat < 3; seat++) {
       let seq = 1;
       for (let leaf = 0; leaf < 4; leaf++) {
