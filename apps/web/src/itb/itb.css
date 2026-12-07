@@ -164,17 +164,135 @@
 .itb-stage-head h2, .itb-strip-head h3, .itb-stage-head h4 { margin: 0; font-size: 15px; color: #e8f2f0; }
 .itb-stage-head span { font-size: 12px; color: #9ab9b8; }
 
-/* ==================== 提案 A 核心：前方 6 步横滑交易卡轮盘 ==================== */
+/* ==================== 提案 A 核心：16 格连续轨道（支持触控、滚轮、拖拽与左右箭头） ==================== */
+.itb-carousel-wrap { position: relative; }
 .itb-carousel {
   display: flex;
   gap: 12px;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
   padding: 2px 2px 8px;
   margin: 0 -2px;
   scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
 }
+.itb-carousel:active { cursor: grabbing; }
+.itb-carousel.is-animating { scroll-snap-type: none; }
 .itb-carousel::-webkit-scrollbar { display: none; }
+
+.itb-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  width: 34px !important;
+  height: 52px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  font-size: 24px;
+  line-height: 1;
+  background: #0b2026d8 !important;
+  border-color: #6a969b !important;
+  color: #f3ce81 !important;
+  box-shadow: 0 4px 14px #0007;
+}
+.itb-nav-arrow.left { left: 4px; }
+.itb-nav-arrow.right { right: 4px; }
+@media (hover: none) {
+  .itb-nav-arrow { display: none; }
+}
+
+/* ==================== 🎲 掷骰子立体翻滚 & 💼 我们来谈谈吧弹窗 ==================== */
+.itb-fx-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #040d11c8;
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.itb-dice-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 28px 34px;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #1b434b, #0c2127);
+  border: 2px solid #f0c975;
+  box-shadow: 0 20px 50px #000a;
+}
+.itb-dice-box strong { font-size: 18px; color: #f6d588; }
+.itb-die-face {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fffdf7, #e4dcc8);
+  border: 2px solid #f5d896;
+  box-shadow: inset 0 -4px 10px #0002, 0 12px 28px #0008;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 12px;
+  place-items: center;
+}
+.itb-dice-box.rolling .itb-die-face { animation: itb-tumble 0.28s linear infinite; }
+.itb-dice-box.landed .itb-die-face { animation: itb-pop 0.3s ease-out; }
+.itb-pip { width: 14px; height: 14px; border-radius: 50%; background: #182328; box-shadow: inset 0 2px 2px #0008; }
+.face-1 .itb-pip:nth-child(1) { grid-area: 2 / 2; background: #c93842; width: 18px; height: 18px; }
+.face-2 .itb-pip:nth-child(1) { grid-area: 1 / 3; }
+.face-2 .itb-pip:nth-child(2) { grid-area: 3 / 1; }
+.face-3 .itb-pip:nth-child(1) { grid-area: 1 / 3; }
+.face-3 .itb-pip:nth-child(2) { grid-area: 2 / 2; }
+.face-3 .itb-pip:nth-child(3) { grid-area: 3 / 1; }
+.face-4 .itb-pip:nth-child(1) { grid-area: 1 / 1; }
+.face-4 .itb-pip:nth-child(2) { grid-area: 1 / 3; }
+.face-4 .itb-pip:nth-child(3) { grid-area: 3 / 1; }
+.face-4 .itb-pip:nth-child(4) { grid-area: 3 / 3; }
+.face-5 .itb-pip:nth-child(1) { grid-area: 1 / 1; }
+.face-5 .itb-pip:nth-child(2) { grid-area: 1 / 3; }
+.face-5 .itb-pip:nth-child(3) { grid-area: 2 / 2; }
+.face-5 .itb-pip:nth-child(4) { grid-area: 3 / 1; }
+.face-5 .itb-pip:nth-child(5) { grid-area: 3 / 3; }
+.face-6 .itb-pip:nth-child(1) { grid-area: 1 / 1; }
+.face-6 .itb-pip:nth-child(2) { grid-area: 1 / 3; }
+.face-6 .itb-pip:nth-child(3) { grid-area: 2 / 1; }
+.face-6 .itb-pip:nth-child(4) { grid-area: 2 / 3; }
+.face-6 .itb-pip:nth-child(5) { grid-area: 3 / 1; }
+.face-6 .itb-pip:nth-child(6) { grid-area: 3 / 3; }
+
+.itb-intro-card {
+  width: min(340px, 92vw);
+  text-align: center;
+  padding: 26px 22px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #1f4850f2, #0b1f25fa), url("/assets/im-the-boss/art/board-center.jpg") center/cover no-repeat;
+  border: 2px solid #f0c975;
+  box-shadow: 0 22px 54px #000b;
+  display: grid;
+  gap: 8px;
+  animation: itb-pop 0.28s ease-out;
+}
+.itb-intro-kicker { font-size: 11px; letter-spacing: 0.22em; color: #dec882; }
+.itb-intro-card h2 { margin: 0; font-size: 28px; color: #fff; text-shadow: 0 3px 12px #000a; }
+.itb-intro-card p { margin: 0; font-size: 14px; color: #cfe2e0; }
+.itb-intro-money { font-size: 32px; color: #f6d587; margin: 4px 0; }
+.itb-intro-avatars { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.itb-intro-avatars img { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; object-position: top; border: 1.5px solid #f0c975; }
+
+@keyframes itb-tumble {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes itb-pop {
+  0% { transform: scale(0.84); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
 
 .itb-deal-card {
   flex: 0 0 84%;

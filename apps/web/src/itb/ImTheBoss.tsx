@@ -120,14 +120,17 @@ export function ImTheBoss() {
 
   const [sound, setSound] = useState(stored("itb-sound") !== "off");
   const [animMarker, setAnimMarker] = useState<number | null>(null);
-  const [rollingBanner, setRollingBanner] = useState<string>("");
+  const [diceModal, setDiceModal] = useState<{ rolling: boolean; value: number; label: string } | null>(null);
+  const [dealIntro, setDealIntro] = useState<{ bossName: string; deal: number; total: number; families: Family[] } | null>(null);
   const [eventBanner, setEventBanner] = useState<string>("");
   const sock = useRef<Socket | null>(null);
   const latest = useRef<Snap | null>(null);
   const prevMarkerRef = useRef<number | null>(null);
+  const prevPhaseRef = useRef<string | null>(null);
   const prevLogLenRef = useRef<number>(0);
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const dragRef = useRef<{ active: boolean; startX: number; scrollLeft: number }>({ active: false, startX: 0, scrollLeft: 0 });
   const token = code ? stored(`itb-token-${code}`) : "";
 
   useEffect(() => {
@@ -250,12 +253,29 @@ export function ImTheBoss() {
   const total = current ? current.dividends * sharePrice : 0;
   const isNegotiationView = state?.phase === "negotiation" || state?.phase === "end-roll" || state?.phase === "finished";
 
-  // 丝滑滚动到指定格子卡片（让目标卡片居中对齐）
-  const scrollToSpace = (spaceId: number, smooth = true) => {
+  // 丝滑缓动滚动到指定格子卡片（用 rAF + easeInOutCubic，彻底告别 scrollIntoView 僵硬拉扯）
+  const scrollToSpace = (spaceId: number, smooth = true, durationMs = 780) => {
+    const container = carouselRef.current;
     const el = cardRefs.current[spaceId];
-    if (el) {
-      el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", inline: "center", block: "nearest" });
+    if (!container || !el) return;
+    const targetLeft = el.offsetLeft - (container.clientWidth - el.offsetWidth) / 2;
+    if (!smooth) {
+      container.scrollLeft = Math.max(0, targetLeft);
+      return;
     }
+    const startLeft = container.scrollLeft;
+    const delta = Math.max(0, targetLeft) - startLeft;
+    if (Math.abs(delta) < 2) return;
+    const startTime = performance.now();
+    container.classList.add("is-animating");
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      container.scrollLeft = startLeft + delta * ease;
+      if (t < 1) requestAnimationFrame(tick);
+      else container.classList.remove("is-animating");
+    };
+    requestAnimationFrame(tick);
   };
 
   // 初次进入或切回资源页时自动定位到当前格
@@ -266,46 +286,69 @@ export function ImTheBoss() {
     }
   }, [isNegotiationView, state?.phase]);
 
-  // 掷骰子丝滑轮转：在连续的 16 格轨道上逐格平滑滚动并高亮，绝不闪现
+  // 1) 掷骰子弹窗动画 + 落稳后一条连续丝滑曲线滑向目标格
   useEffect(() => {
     if (!state) return;
     const prev = prevMarkerRef.current;
     const next = state.marker;
     prevMarkerRef.current = next;
     if (prev !== null && next !== null && prev !== next && state.phase === "moved" && state.lastRoll) {
-      const steps: number[] = [];
-      let cur = prev;
-      for (let i = 0; i < state.lastRoll; i++) {
-        let guard = 0;
-        do {
-          cur = (cur + 1) % BOARD.length;
-          guard++;
-        } while (state.closed.includes(cur) && guard <= BOARD.length);
-        steps.push(cur);
-      }
-      if (steps.length > 0) {
-        setRollingBanner(`🎲 掷出 ${state.lastRoll} 点，正在前进…`);
-        setAnimMarker(prev);
-        scrollToSpace(prev, false);
-        const timers: ReturnType<typeof setTimeout>[] = [];
-        steps.forEach((spaceId, idx) => {
-          timers.push(
-            setTimeout(() => {
-              setAnimMarker(spaceId);
-              scrollToSpace(spaceId, true);
-              if (idx === steps.length - 1) {
-                setRollingBanner(`🎲 掷出 ${state.lastRoll} 点 → 落脚第 ${spaceId + 1} 格`);
-                timers.push(setTimeout(() => setAnimMarker(null), 320));
-                timers.push(setTimeout(() => setRollingBanner(""), 2200));
-              }
-            }, (idx + 1) * 340),
-          );
-        });
-        return () => timers.forEach(clearTimeout);
-      }
+      const finalRoll = state.lastRoll;
+      const rollerName = state.seats.find(p => p.id === state.turn)?.name ?? "";
+      setAnimMarker(prev);
+      scrollToSpace(prev, false);
+      setDiceModal({ rolling: true, value: ((finalRoll + 2) % 6) + 1, label: `${rollerName} 正在掷骰子…` });
+
+      let tickCount = 0;
+      const iv = setInterval(() => {
+        tickCount++;
+        setDiceModal(d => (d ? { ...d, value: (tickCount % 6) + 1 } : null));
+      }, 75);
+
+      const t1 = setTimeout(() => {
+        clearInterval(iv);
+        setDiceModal({ rolling: false, value: finalRoll, label: `${rollerName} 掷出 ${finalRoll} 点！` });
+      }, 620);
+
+      const t2 = setTimeout(() => {
+        setDiceModal(null);
+        setAnimMarker(next);
+        scrollToSpace(next, true, 820);
+      }, 1180);
+
+      const t3 = setTimeout(() => {
+        setAnimMarker(null);
+      }, 2050);
+
+      return () => {
+        clearInterval(iv);
+        clearTimeout(t1);
+        clearTimeout(t2);
+        clearTimeout(t3);
+      };
     }
     setAnimMarker(null);
   }, [state?.marker, state?.phase, state?.lastRoll]);
+
+  // 2) 进入谈判时弹出线下桌游仪式感：「我们来谈谈吧！」
+  useEffect(() => {
+    if (!state) return;
+    const prevP = prevPhaseRef.current;
+    prevPhaseRef.current = state.phase;
+    if (state.phase === "negotiation" && prevP && prevP !== "negotiation" && state.marker !== null) {
+      const sp = BOARD[state.marker];
+      const bName = state.seats.find(p => p.id === state.boss)?.name ?? "老板";
+      const fams = Array.from(new Set(sp.groups.flatMap(g => g.families)));
+      setDealIntro({
+        bossName: bName,
+        deal: state.deal,
+        total: sp.dividends * SHARE_VALUE(Math.min(state.deal, 15)),
+        families: fams,
+      });
+      const t = setTimeout(() => setDealIntro(null), 1650);
+      return () => clearTimeout(t);
+    }
+  }, [state?.phase, state?.marker, state?.boss, state?.deal]);
 
   // 关键影响力牌结算实时播报（出差、雇佣、老板易手、停止牌抵消）
   useEffect(() => {
@@ -621,10 +664,41 @@ export function ImTheBoss() {
         </strong>
       </section>
 
-      {/* 掷骰轮转 / 影响力牌结算实时播报 */}
-      {(rollingBanner || eventBanner) && (
+      {/* 影响力牌结算实时播报 */}
+      {eventBanner && (
         <div className="itb-event-pill" role="status">
-          {rollingBanner || `✨ ${eventBanner}`}
+          ✨ {eventBanner}
+        </div>
+      )}
+
+      {/* 🎲 掷骰子立体翻滚弹窗 */}
+      {diceModal && (
+        <div className="itb-fx-mask" role="status">
+          <div className={`itb-dice-box ${diceModal.rolling ? "rolling" : "landed"}`}>
+            <div className={`itb-die-face face-${diceModal.value}`}>
+              {Array.from({ length: diceModal.value }).map((_, idx) => (
+                <span key={idx} className="itb-pip" />
+              ))}
+            </div>
+            <strong>{diceModal.label}</strong>
+          </div>
+        </div>
+      )}
+
+      {/* 💼 线下桌游仪式感弹窗：「我们来谈谈吧！」 */}
+      {dealIntro && (
+        <div className="itb-fx-mask" onClick={() => setDealIntro(null)}>
+          <div className="itb-intro-card">
+            <span className="itb-intro-kicker">DEAL #{dealIntro.deal} · 谈判开启</span>
+            <h2>「我们来谈谈吧！」</h2>
+            <p>👑 老板 <b>{dealIntro.bossName}</b> 拍板开局</p>
+            <strong className="itb-intro-money">{cashFull(dealIntro.total)}</strong>
+            <div className="itb-intro-avatars">
+              {dealIntro.families.map(f => (
+                <img key={f} src={investorArt(f)} alt={f} />
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
@@ -674,7 +748,34 @@ export function ImTheBoss() {
             </button>
           </div>
 
-          <div className="itb-carousel" ref={carouselRef}>
+          <div className="itb-carousel-wrap">
+            <button
+              type="button"
+              className="itb-nav-arrow left"
+              aria-label="向左看上一格"
+              onClick={() => carouselRef.current?.scrollBy({ left: -280, behavior: "smooth" })}
+            >
+              ‹
+            </button>
+            <div
+              className="itb-carousel"
+              ref={carouselRef}
+              onWheel={e => {
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && carouselRef.current) {
+                  carouselRef.current.scrollLeft += e.deltaY;
+                }
+              }}
+              onMouseDown={e => {
+                if (!carouselRef.current) return;
+                dragRef.current = { active: true, startX: e.pageX, scrollLeft: carouselRef.current.scrollLeft };
+              }}
+              onMouseMove={e => {
+                if (!dragRef.current.active || !carouselRef.current) return;
+                carouselRef.current.scrollLeft = dragRef.current.scrollLeft - (e.pageX - dragRef.current.startX);
+              }}
+              onMouseUp={() => { dragRef.current.active = false; }}
+              onMouseLeave={() => { dragRef.current.active = false; }}
+            >
             {BOARD.map(space => {
               const isCur = displayMarker === space.id;
               const isClosed = state.closed.includes(space.id);
@@ -723,6 +824,15 @@ export function ImTheBoss() {
                 </article>
               );
             })}
+            </div>
+            <button
+              type="button"
+              className="itb-nav-arrow right"
+              aria-label="向右看下一格"
+              onClick={() => carouselRef.current?.scrollBy({ left: 280, behavior: "smooth" })}
+            >
+              ›
+            </button>
           </div>
 
           {/* 中部：6 大家族横排肖像条（一眼看清归属） */}
