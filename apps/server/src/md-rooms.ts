@@ -200,10 +200,12 @@ export class MDRoom {
       if (vote) {
         this.file.state = timeoutMD(this.file.state!, "vote");
         this.file.voteKey = "";
+        this.file.voteDeadline = null;
       }
       if (phase) {
         this.file.state = timeoutMD(this.file.state!, "phase");
         this.file.deadlineKey = "";
+        this.file.deadline = null; // 清掉已用过的截止时间，否则下一阶段会被立刻判超时/每秒空转广播
         this.remember();
       }
       this.resetDeadline(now);

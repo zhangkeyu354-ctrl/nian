@@ -242,6 +242,7 @@ export class WWRoom {
     return this.transaction(now, () => {
       this.file.state = timeoutWW(this.file.state!);
       this.file.deadlineKey = "";
+      this.file.deadline = null; // 清掉已用过的截止时间，否则下一阶段会被立刻判超时/每秒空转广播
       this.remember();
       this.resetDeadline(now);
       this.file.version++;
