@@ -191,12 +191,15 @@ export class DCRoom {
         : halfClue ? `${st!.round}:CLUE`
         : halfGuess ? `${st!.round}:GUESS`
         : "";
+    if (!key) { this.file.deadlineKey = ""; this.file.deadline = null; return; }
     if (key === (this.file.deadlineKey ?? "")) return;
     this.file.deadlineKey = key;
     this.file.deadline = key ? now + (key === "TIEBREAK" ? DC_TIE_MS : (halfClue || halfGuess) ? DC_SAND_MS : DC_NEXT_MS) : null;
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
-    if (!this.file.deadline || now < this.file.deadline || !this.file.state) return false;
+    if (!this.file.state) return false;
+    this.resetDeadline(now); // 清掉不该存在的旧截止时间（之前会把新一轮直接跳过）
+    if (!this.file.deadline || now < this.file.deadline) return false;
     return this.transaction(now, () => {
       this.file.state = timeoutDC(this.file.state!);
       this.file.deadlineKey = "";
