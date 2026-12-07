@@ -31,7 +31,7 @@ export interface DCRoomOptions { allowFixedSeed?: boolean; clock?: () => number 
 function ensure(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-export const DC_NEXT_MS = 90_000, DC_SAND_MS = 60_000, DC_TIE_MS = 180_000;
+export const DC_NEXT_MS = 90_000, DC_SAND_MS = 180_000, DC_TIE_MS = 180_000;
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {
   CLUE: ["clues"],
@@ -182,7 +182,7 @@ export class DCRoom {
   private resetDeadline(now: number) {
     const st = this.file.state;
     // 结算页 90 秒后自动进入下一轮；猜词决胜 180 秒；
-    // 写线索与猜密码阶段：任一队先交完后，另一队有 60 秒沙漏，超时强制推进（未交按空线索/空答案）。
+    // 写线索与猜密码阶段：任一队先交完后，另一队有 3 分钟沙漏，超时强制推进（未交按空线索/空答案）。
     const halfClue = st && st.phase === "CLUE" && (!!st.clues[0] !== !!st.clues[1]);
     const halfGuess = st && st.phase === "GUESS" && ((st.done[0].decode && st.done[0].intercept) !== (st.done[1].decode && st.done[1].intercept));
     const key =

@@ -189,7 +189,7 @@ function SandBar({ deadline, offset, text }: { deadline: number | null; offset: 
   const left = Math.max(0, Math.ceil((deadline - (now + offset)) / 1000));
   return (
     <div className={"dc-sand" + (left <= 10 ? " urgent" : "")} role="status">
-      <Countdown deadline={deadline} offset={offset} total={60} />
+      <Countdown deadline={deadline} offset={offset} total={180} />
       <span>{text}</span>
     </div>
   );
@@ -283,7 +283,7 @@ function CluePhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s: D
     <SandBar
       deadline={s.deadline}
       offset={room.offset.current}
-      text={mine.clueDone ? "我队已交，对手沙漏 60 秒" : "对手已交线索，60 秒内必须提交，超时线索为空"}
+      text={mine.clueDone ? "我队已交，对手沙漏 3 分钟" : "对手已交线索，3 分钟内必须提交，超时线索为空"}
     />
   );
   if (enc && v.myCode && !mine.clueDone) {
@@ -403,7 +403,7 @@ function GuessPhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s: 
       <SandBar
         deadline={s.deadline}
         offset={room.offset.current}
-        text={myAllDone ? "我队已提交，对手沙漏 60 秒" : "对手已提交，60 秒内锁定答案，超时按空答案处理"}
+        text={myAllDone ? "我队已提交，对手沙漏 3 分钟" : "对手已提交，3 分钟内锁定答案，超时按空答案处理"}
       />
       {v.needIntercept && (
         <div className="dc-tabs" role="tablist">
