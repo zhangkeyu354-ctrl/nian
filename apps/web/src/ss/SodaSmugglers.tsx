@@ -947,13 +947,13 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
           等待房主开始下一局…
         </button>
       );
-    return tokenRoomView(net, "ss", !!credentials.code, "ss-btn", (
+    return (
       <button className="ss-primary" disabled>
         {v.phase === "PACK" && me?.submitted
           ? "已锁定，等待其他旅客…"
           : `等待 ${waitName}…`}
       </button>
-    ));
+    );
   };
   const mainActive =
     canSubmit ||

@@ -401,7 +401,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       !net.online ||
       (!v?.players[v.me].opened && oldIds.has(id));
     const chosen = selected.includes(id);
-    return tokenRoomView(net, "rk", !!credentials.code, "rk-btn", (
+    return (
       <button
         key={id}
         className={
@@ -446,7 +446,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       >
         <TileFace id={id} interpretation={interpretation} />
       </button>
-    ));
+    );
   };
   const rackRows = rack.length <= 18 ? 2 : rack.length <= 30 ? 3 : 4;
   const rackCols = Math.max(7, Math.ceil(rack.length / rackRows));
@@ -557,6 +557,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       >
         查看规则
       </button>
+      <div className="rk-menu-actions" />
       <a href="/">退出房间</a>
       <button onClick={() => setMenu(false)}>收起菜单</button>
     </div>
@@ -603,6 +604,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
           </div>
         )}
         {menuPanel}
+        {!menu && <div className="rk-menu-actions" hidden />}
         {!v ? (
           <section className="rk-lobby">
             <div className="rk-lobby-brand">
@@ -1434,5 +1436,5 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
         )}
       </div>
     </main>
-  ), ".rk-top, .rk-room-header");
+  ), v ? ".rk-menu-actions" : ".rk-top");
 }
