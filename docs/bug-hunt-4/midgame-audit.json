@@ -1,0 +1,297 @@
+[
+  {
+    "game": "sc",
+    "title": "幸运四叶草",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "fl",
+    "title": "Flip 7",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "hd",
+    "title": "犯人在跳舞",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "sp",
+    "title": "狗运当骰",
+    "hostIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "sp-mid-host: 按钮被遮挡 (\"⋯\" occluded by div.sp-over; \"雪 雪梨 1 院 2\" occluded by div.sp-over; \"嚎叫 抽 1 只狗，掷 1\" occluded by div.sp-over)"
+      }
+    ],
+    "guestIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "sp-mid-guest: 按钮被遮挡 (\"⋯\" occluded by div.sp-over; \"月 月亮 1 院 2\" occluded by div.sp-over)"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "game": "dc",
+    "title": "截码战",
+    "hostIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "dc-mid-host: 按钮被遮挡 (\"移出 派对2\" occluded by button.dc-ghost)"
+      }
+    ],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "tw",
+    "title": "双胞胎",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dd",
+    "title": "秒懂",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "nn",
+    "title": "忍者之夜",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ps",
+    "title": "奥秘小队",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "tc",
+    "title": "巨嘴鸟",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "du",
+    "title": "反转王牌",
+    "hostIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "du-mid-host: 按钮被遮挡 (\"😀\" occluded by div.du-over; \"教学\" occluded by div.du-over; \"记录\" occluded by div.du-over)"
+      }
+    ],
+    "guestIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "du-mid-guest: 按钮被遮挡 (\"😀\" occluded by div.du-over; \"教学\" occluded by div.du-over; \"记录\" occluded by div.du-over)"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "game": "sk",
+    "title": "骷髅王",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ww",
+    "title": "一智千金",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "md",
+    "title": "妙语点睛",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "jx",
+    "title": "撞词大作战",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ba",
+    "title": "黑A 510K",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "cs",
+    "title": "犯罪现场",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "bf",
+    "title": "魔王试炼",
+    "hostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "bf-mid-host: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 移出 inside <section.bf-card>)"
+      },
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "bf-mid-host: 按钮被遮挡 (\"怎么玩？\" occluded by img.bf-scene-art; \"移出\" occluded by img.bf-scene-art; \"＋ 机器人队友\" occluded by h2)"
+      }
+    ],
+    "guestIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "bf-mid-guest: 按钮被遮挡 (\"怎么玩？\" occluded by img.bf-scene-art; \"丛林巨魔 手牌 4 · 生命 1\" occluded by p.bf-scene-line; \"丘陵半身人 手牌 6 · 生命 \" occluded by p.bf-scene-line)"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "game": "ta",
+    "title": "星际威胁",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "kb",
+    "title": "卡里巴湖",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "nd",
+    "title": "脑洞量表",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ss",
+    "title": "汽水走私犯",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "rk",
+    "title": "拉密",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "xb",
+    "title": "瞎掰王",
+    "hostIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "xb-mid-host: 按钮被遮挡 (\"☰\" occluded by span; \"记住了，收好身份\" occluded by div.xb-eyes)"
+      }
+    ],
+    "guestIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "xb-mid-guest: 按钮被遮挡 (\"☰\" occluded by span; \"记住了，收好身份\" occluded by button.xb-main)"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "game": "wt",
+    "title": "女巫镇",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "tp",
+    "title": "传情画意",
+    "hostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "tp-mid-host: 房间操作按钮异常出现在牌/卡区域旁 (2处，如 移出 inside <section.lb-card>; 移出 inside <section.lb-card>)"
+      }
+    ],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "fa",
+    "title": "纽约伪画家",
+    "hostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "fa-mid-host: 房间操作按钮异常出现在牌/卡区域旁 (2处，如 移出 inside <section.lb-card>; 移出 inside <section.lb-card>)"
+      }
+    ],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "rr",
+    "title": "眼疾手快",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dm",
+    "title": "请留遗言",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dbd",
+    "title": "黎明杀机",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "cn",
+    "title": "行动代号",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ma",
+    "title": "魔法运动员",
+    "hostIssues": [],
+    "guestIssues": [],
+    "errors": []
+  }
+]

@@ -1,0 +1,940 @@
+[
+  {
+    "game": "sc",
+    "title": "幸运四叶草",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "sc-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-st; \"查看规则说明\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/sc/01-lobby.png",
+      "docs/bug-hunt-4/screens/sc/02-party-host.png",
+      "docs/bug-hunt-4/screens/sc/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "fl",
+    "title": "Flip 7",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "fl-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-sub; \"怎么玩\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/fl/01-lobby.png",
+      "docs/bug-hunt-4/screens/fl/02-party-host.png",
+      "docs/bug-hunt-4/screens/fl/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "hd",
+    "title": "犯人在跳舞",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "hd-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-st; \"怎么玩\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/hd/01-lobby.png",
+      "docs/bug-hunt-4/screens/hd/02-party-host.png",
+      "docs/bug-hunt-4/screens/hd/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "sp",
+    "title": "狗运当骰",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "sp-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-tip; \"规则说明\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "规则说明"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/sp/01-lobby.png",
+      "docs/bug-hunt-4/screens/sp/02-party-host.png",
+      "docs/bug-hunt-4/screens/sp/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "dc",
+    "title": "截码战",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "dc-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-name; \"怎么玩\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "dc-party-host: 按钮被遮挡 (\"移出 派对2\" occluded by button.dc-ghost)"
+      }
+    ],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/dc/01-lobby.png",
+      "docs/bug-hunt-4/screens/dc/02-party-host.png",
+      "docs/bug-hunt-4/screens/dc/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "tw",
+    "title": "双胞胎",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "tw-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-st; \"怎么玩\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "tw-party-host: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 换座 inside <section.tw-card>)"
+      }
+    ],
+    "partyGuestIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "tw-party-guest: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 换座 inside <section.tw-card>)"
+      }
+    ],
+    "afterRefreshGuestIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "tw-party-guest-refresh: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 换座 inside <section.tw-card>)"
+      }
+    ],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/tw/01-lobby.png",
+      "docs/bug-hunt-4/screens/tw/02-party-host.png",
+      "docs/bug-hunt-4/screens/tw/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "dd",
+    "title": "秒懂",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "dd-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-st; \"规则说明\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "dd-party-host: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 移出 inside <div.dd-card>)"
+      }
+    ],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "规则说明"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/dd/01-lobby.png",
+      "docs/bug-hunt-4/screens/dd/02-party-host.png",
+      "docs/bug-hunt-4/screens/dd/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "nn",
+    "title": "忍者之夜",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "nn-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-name; \"怎么玩\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/nn/01-lobby.png",
+      "docs/bug-hunt-4/screens/nn/02-party-host.png",
+      "docs/bug-hunt-4/screens/nn/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "ps",
+    "title": "奥秘小队",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "ps-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-box; \"📖 规则说明\" occluded by div.bt-st)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/ps/01-lobby.png",
+      "docs/bug-hunt-4/screens/ps/02-party-host.png",
+      "docs/bug-hunt-4/screens/ps/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "tc",
+    "title": "巨嘴鸟",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "tc-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-sh; \"📖 规则说明\" occluded by div.bt-st)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/tc/01-lobby.png",
+      "docs/bug-hunt-4/screens/tc/02-party-host.png",
+      "docs/bug-hunt-4/screens/tc/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "du",
+    "title": "反转王牌",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "du-lobby: 按钮被遮挡 (\"创建房间\" occluded by i.bt-t; \"📖 规则说明\" occluded by div.bt-name)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/du/01-lobby.png",
+      "docs/bug-hunt-4/screens/du/02-party-host.png",
+      "docs/bug-hunt-4/screens/du/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "sk",
+    "title": "骷髅王",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "sk-lobby: 按钮被遮挡 (\"创建房间\" occluded by i.bt-t; \"规则说明\" occluded by div.bt-st)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "规则说明"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/sk/01-lobby.png",
+      "docs/bug-hunt-4/screens/sk/02-party-host.png",
+      "docs/bug-hunt-4/screens/sk/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "ww",
+    "title": "一智千金",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "ww-lobby: 按钮被遮挡 (\"创建房间\" occluded by i.bt-t; \"怎么玩\" occluded by div.bt-name)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "ww-party-host: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 换座 inside <section.ww-card>)"
+      }
+    ],
+    "partyGuestIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "ww-party-guest: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 换座 inside <section.ww-card>)"
+      }
+    ],
+    "afterRefreshGuestIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "ww-party-guest-refresh: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 换座 inside <section.ww-card>)"
+      }
+    ],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/ww/01-lobby.png",
+      "docs/bug-hunt-4/screens/ww/02-party-host.png",
+      "docs/bug-hunt-4/screens/ww/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "md",
+    "title": "妙语点睛",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "md-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-st; \"怎么玩\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "DUPLICATE_BUTTON",
+        "severity": "P1",
+        "detail": "md-party-host: 按钮「换座」在页面上重复出现 2 次"
+      },
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "md-party-host: 房间操作按钮异常出现在牌/卡区域旁 (2处，如 换座 inside <section.md-card>; 换座 inside <section.md-card>)"
+      },
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "md-party-host: 按钮被遮挡 (\"移出 派对2\" occluded by button.md-ghost)"
+      }
+    ],
+    "partyGuestIssues": [
+      {
+        "kind": "DUPLICATE_BUTTON",
+        "severity": "P1",
+        "detail": "md-party-guest: 按钮「换座」在页面上重复出现 2 次"
+      },
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "md-party-guest: 房间操作按钮异常出现在牌/卡区域旁 (2处，如 换座 inside <section.md-card>; 换座 inside <section.md-card>)"
+      }
+    ],
+    "afterRefreshGuestIssues": [
+      {
+        "kind": "DUPLICATE_BUTTON",
+        "severity": "P1",
+        "detail": "md-party-guest-refresh: 按钮「换座」在页面上重复出现 2 次"
+      },
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "md-party-guest-refresh: 房间操作按钮异常出现在牌/卡区域旁 (2处，如 换座 inside <section.md-card>; 换座 inside <section.md-card>)"
+      }
+    ],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/md/01-lobby.png",
+      "docs/bug-hunt-4/screens/md/02-party-host.png",
+      "docs/bug-hunt-4/screens/md/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "jx",
+    "title": "撞词大作战",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "jx-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-mk; \"怎么玩\" occluded by div.bt-st)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "DUPLICATE_BUTTON",
+        "severity": "P1",
+        "detail": "jx-party-host: 按钮「换座」在页面上重复出现 3 次"
+      },
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "jx-party-host: 房间操作按钮异常出现在牌/卡区域旁 (3处，如 换座 inside <section.jx-card>; 换座 inside <section.jx-card>; 换座 inside <section.jx-card>)"
+      },
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "jx-party-host: 按钮被遮挡 (\"移出 派对2\" occluded by button.jx-ghost; \"移出 派对3\" occluded by button.jx-ghost)"
+      }
+    ],
+    "partyGuestIssues": [
+      {
+        "kind": "DUPLICATE_BUTTON",
+        "severity": "P1",
+        "detail": "jx-party-guest: 按钮「换座」在页面上重复出现 3 次"
+      },
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "jx-party-guest: 房间操作按钮异常出现在牌/卡区域旁 (3处，如 换座 inside <section.jx-card>; 换座 inside <section.jx-card>; 换座 inside <section.jx-card>)"
+      }
+    ],
+    "afterRefreshGuestIssues": [
+      {
+        "kind": "DUPLICATE_BUTTON",
+        "severity": "P1",
+        "detail": "jx-party-guest-refresh: 按钮「换座」在页面上重复出现 3 次"
+      },
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "jx-party-guest-refresh: 房间操作按钮异常出现在牌/卡区域旁 (3处，如 换座 inside <section.jx-card>; 换座 inside <section.jx-card>; 换座 inside <section.jx-card>)"
+      }
+    ],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/jx/01-lobby.png",
+      "docs/bug-hunt-4/screens/jx/02-party-host.png",
+      "docs/bug-hunt-4/screens/jx/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "ba",
+    "title": "黑A 510K",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "ba-lobby: 按钮被遮挡 (\"明亮配色\" occluded by div.out; \"创建四人房间\" occluded by div.bt-st)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/ba/01-lobby.png",
+      "docs/bug-hunt-4/screens/ba/02-party-host.png",
+      "docs/bug-hunt-4/screens/ba/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "cs",
+    "title": "犯罪现场",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "cs-lobby: 按钮被遮挡 (\"关闭音效\" occluded by div.out; \"规则\" occluded by div.out; \"创建房间\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "规则"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/cs/01-lobby.png",
+      "docs/bug-hunt-4/screens/cs/02-party-host.png",
+      "docs/bug-hunt-4/screens/cs/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "bf",
+    "title": "魔王试炼",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "bf-lobby: 按钮被遮挡 (\"加入冒险\" occluded by div.bt-ring)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "bf-party-host: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 移出 inside <section.bf-card>)"
+      },
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "bf-party-host: 按钮被遮挡 (\"怎么玩？\" occluded by img.bf-scene-art; \"移出\" occluded by img.bf-scene-art; \"＋ 机器人队友\" occluded by h2)"
+      }
+    ],
+    "partyGuestIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "bf-party-guest: 按钮被遮挡 (\"怎么玩？\" occluded by img.bf-scene-art; \"丛林巨魔 手牌 4 · 生命 1\" occluded by div.bf-scene-text; \"丘陵半身人 手牌 6 · 生命 \" occluded by div.bf-scene-text)"
+      }
+    ],
+    "afterRefreshGuestIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "bf-party-guest-refresh: 按钮被遮挡 (\"怎么玩？\" occluded by img.bf-scene-art; \"丛林巨魔 手牌 4 · 生命 1\" occluded by div.bf-scene-text; \"丘陵半身人 手牌 6 · 生命 \" occluded by div.bf-scene-text)"
+      }
+    ],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/bf/01-lobby.png",
+      "docs/bug-hunt-4/screens/bf/02-party-host.png",
+      "docs/bug-hunt-4/screens/bf/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "ta",
+    "title": "星际威胁",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "ta-lobby: 按钮被遮挡 (\"查看游戏规则\" occluded by div.bt-mk; \"创建房间\" occluded by div.bt-st; \"加入\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/ta/01-lobby.png",
+      "docs/bug-hunt-4/screens/ta/02-party-host.png",
+      "docs/bug-hunt-4/screens/ta/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "kb",
+    "title": "卡里巴湖",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "kb-lobby: 按钮被遮挡 (\"加入房间\" occluded by div.bt-sub)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/kb/01-lobby.png",
+      "docs/bug-hunt-4/screens/kb/02-party-host.png",
+      "docs/bug-hunt-4/screens/kb/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "nd",
+    "title": "脑洞量表",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "nd-lobby: 按钮被遮挡 (\"☰\" occluded by div.out; \"创建房间\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "nd-party-host: 房间操作按钮异常出现在牌/卡区域旁 (3处，如 2 柚子 点击换座 inside <div.nd-seat-grid>; 3 派对2 点击换座 inside <div.nd-seat-grid>; 4 派对3 点击换座 inside <div.nd-seat-grid>)"
+      },
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "nd-party-host: 按钮被遮挡 (\"移出 派对2\" occluded by fieldset.nd-settings; \"移出 派对3\" occluded by select)"
+      }
+    ],
+    "partyGuestIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "nd-party-guest: 房间操作按钮异常出现在牌/卡区域旁 (3处，如 1 樱桃 点击换座 · 首位队长 inside <div.nd-seat-grid>; 3 派对2 点击换座 inside <div.nd-seat-grid>; 4 派对3 点击换座 inside <div.nd-seat-grid>)"
+      }
+    ],
+    "afterRefreshGuestIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "nd-party-guest-refresh: 房间操作按钮异常出现在牌/卡区域旁 (3处，如 1 樱桃 点击换座 · 首位队长 inside <div.nd-seat-grid>; 3 派对2 点击换座 inside <div.nd-seat-grid>; 4 派对3 点击换座 inside <div.nd-seat-grid>)"
+      }
+    ],
+    "partCClicked": [
+      "☰"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/nd/01-lobby.png",
+      "docs/bug-hunt-4/screens/nd/02-party-host.png",
+      "docs/bug-hunt-4/screens/nd/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "ss",
+    "title": "汽水走私犯",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "ss-lobby: 按钮被遮挡 (\"☰\" occluded by div.out; \"创建房间\" occluded by div.bt-name; \"加入房间\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "ss-party-host: 按钮被遮挡 (\"随机指定\" occluded by div.ss-seat)"
+      }
+    ],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "☰"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/ss/01-lobby.png",
+      "docs/bug-hunt-4/screens/ss/02-party-host.png",
+      "docs/bug-hunt-4/screens/ss/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "rk",
+    "title": "拉密",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "rk-lobby: 按钮被遮挡 (\"☰\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "☰"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/rk/01-lobby.png",
+      "docs/bug-hunt-4/screens/rk/02-party-host.png",
+      "docs/bug-hunt-4/screens/rk/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "xb",
+    "title": "瞎掰王",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "xb-lobby: 按钮被遮挡 (\"☰\" occluded by div.out; \"开个频道，叫朋友来\" occluded by div.bt-mk)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "xb-party-host: 按钮被遮挡 (\"移出 派对2\" occluded by label.xb-round-setting)"
+      }
+    ],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "☰"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/xb/01-lobby.png",
+      "docs/bug-hunt-4/screens/xb/02-party-host.png",
+      "docs/bug-hunt-4/screens/xb/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "wt",
+    "title": "女巫镇",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "wt-lobby: 按钮被遮挡 (\"4\" occluded by div.out; \"5\" occluded by div.bt-name; \"6\" occluded by div.bt-name)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "wt-party-host: 按钮被遮挡 (\"📖 规则说明\" occluded by div.wt-dock-hint)"
+      }
+    ],
+    "partyGuestIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "wt-party-guest: 按钮被遮挡 (\"📖 规则说明\" occluded by div.wt-dock-hint)"
+      }
+    ],
+    "afterRefreshGuestIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "wt-party-guest-refresh: 按钮被遮挡 (\"📖 规则说明\" occluded by div.wt-dock-hint)"
+      }
+    ],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/wt/01-lobby.png",
+      "docs/bug-hunt-4/screens/wt/02-party-host.png",
+      "docs/bug-hunt-4/screens/wt/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "tp",
+    "title": "传情画意",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "tp-lobby: 按钮被遮挡 (\"怎么玩\" occluded by div.out; \"3\" occluded by div.out; \"4\" occluded by div.bt-st)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "tp-party-host: 房间操作按钮异常出现在牌/卡区域旁 (2处，如 移出 inside <section.lb-card>; 移出 inside <section.lb-card>)"
+      }
+    ],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "怎么玩"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/tp/01-lobby.png",
+      "docs/bug-hunt-4/screens/tp/02-party-host.png",
+      "docs/bug-hunt-4/screens/tp/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "fa",
+    "title": "纽约伪画家",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "fa-lobby: 按钮被遮挡 (\"怎么玩\" occluded by div.out; \"3\" occluded by div.out; \"4\" occluded by div.bt-st)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "fa-party-host: 房间操作按钮异常出现在牌/卡区域旁 (2处，如 移出 inside <section.lb-card>; 移出 inside <section.lb-card>)"
+      }
+    ],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "怎么玩"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/fa/01-lobby.png",
+      "docs/bug-hunt-4/screens/fa/02-party-host.png",
+      "docs/bug-hunt-4/screens/fa/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "rr",
+    "title": "眼疾手快",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "rr-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-mk; \"加入\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [
+      {
+        "kind": "STRAY_ROOM_BTN",
+        "severity": "P0",
+        "detail": "rr-party-host: 房间操作按钮异常出现在牌/卡区域旁 (1处，如 移出 inside <section.rr-card>)"
+      }
+    ],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/rr/01-lobby.png",
+      "docs/bug-hunt-4/screens/rr/02-party-host.png",
+      "docs/bug-hunt-4/screens/rr/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "dm",
+    "title": "请留遗言",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "dm-lobby: 按钮被遮挡 (\"关闭音效\" occluded by div.out; \"创建房间\" occluded by div.out; \"加入\" occluded by div.bt-name)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [
+      "规则"
+    ],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/dm/01-lobby.png",
+      "docs/bug-hunt-4/screens/dm/02-party-host.png",
+      "docs/bug-hunt-4/screens/dm/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "dbd",
+    "title": "黎明杀机",
+    "lobbyIssues": [],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/dbd/01-lobby.png",
+      "docs/bug-hunt-4/screens/dbd/02-party-host.png",
+      "docs/bug-hunt-4/screens/dbd/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "cn",
+    "title": "行动代号",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "cn-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.bt-mk; \"加入\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/cn/01-lobby.png",
+      "docs/bug-hunt-4/screens/cn/02-party-host.png",
+      "docs/bug-hunt-4/screens/cn/03-party-guest.png"
+    ]
+  },
+  {
+    "game": "ma",
+    "title": "魔法运动员",
+    "lobbyIssues": [
+      {
+        "kind": "BUTTON_OCCLUDED",
+        "severity": "P1",
+        "detail": "ma-lobby: 按钮被遮挡 (\"创建房间\" occluded by div.out; \"加入\" occluded by div.out)"
+      }
+    ],
+    "partyHostIssues": [],
+    "partyGuestIssues": [],
+    "afterRefreshGuestIssues": [],
+    "partCClicked": [],
+    "partCErrors": [],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/bug-hunt-4/screens/ma/01-lobby.png",
+      "docs/bug-hunt-4/screens/ma/02-party-host.png",
+      "docs/bug-hunt-4/screens/ma/03-party-guest.png"
+    ]
+  }
+]
