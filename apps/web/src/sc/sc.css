@@ -71,31 +71,49 @@
   font-weight: 800;
 }
 .sc-start {
+  background: #eef3e7;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
 }
 .sc-start > a {
-  align-self: flex-start;
-  margin-top: 15px;
+  width: min(100%, 540px);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 .sc-start-art {
-  text-align: center;
-  padding: 10px 0;
+  width: min(100%, 540px);
 }
-.sc-start-art svg {
-  width: 130px;
-  height: 130px;
-  filter: drop-shadow(0 10px 8px #65945c66);
+.sc-start-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: #064f42;
+  box-shadow: 0 1px 3px #15382a33, 0 8px 18px #15382a24;
 }
 .sc-start-art h1 {
-  font-size: 30px;
-  margin: 8px 0;
+  color: #173e31;
+  font-size: clamp(30px, 7vw, 42px);
+  line-height: 1.12;
+  margin: 15px 0 5px;
 }
 .sc-start-art p {
   color: var(--mute);
-  max-width: 270px;
+}
+.sc-start > .sc-panel {
+  margin-block: 0;
+}
+.sc-start .sc-primary {
+  color: #fffdf5;
+  background: linear-gradient(180deg, #246d53, #205f49);
+  box-shadow: 0 3px 0 #174635, inset 0 1px 0 #ffffff40;
+}
+.sc-start :is(button, a, input):focus-visible {
+  outline: 2px solid #246d53;
+  outline-offset: 3px;
 }
 .sc-panel {
   width: 100%;
