@@ -1,4 +1,26 @@
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
+
+/** 效果文字自动缩小到放得下为止（不同手机、不同牌尺寸都不会把最后一行切掉） */
+function FitText({ className, children }: { className: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      for (let i = 0; i < 20 && el.scrollHeight > el.clientHeight + 1 && size > 6; i++) {
+        size -= 0.5;
+        el.style.fontSize = size + "px";
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  return <span ref={ref} className={className}>{children}</span>;
+}
 import { CARDS, colorOf, isAbsolute } from "../../../../packages/presages/src/index.ts";
 
 /**
@@ -95,10 +117,10 @@ export function Card({
       </span>
       <span className="ps-name">{d.name}</span>
       {size !== "xs" && (
-        <span className={"ps-text" + (d.text.length > 30 ? " long" : "") + (d.text.length > 40 ? " xlong" : "")}>
+        <FitText className="ps-text">
           {d.timing === "now" ? <Bolt /> : <Glass />}
           <span>{d.text}</span>
-        </span>
+        </FitText>
       )}
     </Tag>
   );

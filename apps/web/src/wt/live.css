@@ -305,3 +305,6 @@
 .wt-rules-table{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px;text-align:center}
 .wt-rules-table th,.wt-rules-table td{padding:4px;border-bottom:1px solid rgba(214,180,112,.15)}
 .wt-rules-note{opacity:.75}
+
+/* 女巫镇「开始游戏」点亮时：任何场景（含派对房准备页）都用金底深字，保证看得清（Gemini 复查 #4） */
+.wt-world .wt-dock-buttons > button.wt-primary:not(:disabled) { background:linear-gradient(180deg,#f6e7c3 0,#e2b75a 48%,#b98a35 100%) !important; color:#2a2118 !important; border-color:#f3d9a0 !important; }

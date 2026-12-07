@@ -398,6 +398,3 @@ body.ps-body { background: #17184a; }
 @media (max-width: 420px) { .ps-logo.small .ps-logo-cn { display: none; } }
 /* 派对房顶部多一条派对栏，表情按钮原来的位置会压到 3 号玩家卡片：改放到牌桌右下角 */
 .party-game .ps-emotes { top: auto; bottom: calc(190px + env(safe-area-inset-bottom)); flex-direction: column-reverse; }
-/* 长效果文字自动缩小，避免最后一行被卡牌底边切掉（Gemini 第四轮 #8） */
-.ps-card .ps-text.long { font-size: max(8px, calc(var(--w) * 0.08)) !important; line-height: 1.18; }
-.ps-card .ps-text.xlong { font-size: max(7.5px, calc(var(--w) * 0.07)) !important; line-height: 1.15; }
