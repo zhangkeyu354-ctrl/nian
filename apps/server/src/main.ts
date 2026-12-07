@@ -24,6 +24,7 @@ import { attachKariba } from "./kb-rooms.ts";
 import { attachBlackA510K } from "./ba-rooms.ts";
 import { attachBossFighters } from "./bf-rooms.ts";
 import { attachMenace } from "./ta-rooms.ts";
+import { attachImTheBoss } from "./itb-rooms.ts";
 import { attachCrimeScene } from "./cs-sockets.ts";
 import {
   EVENTS,
@@ -78,6 +79,7 @@ const MIME: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
 };
 
 const store = new RoomStore(DATA);
@@ -291,7 +293,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 18;
+const GAME_LISTENER_LIMIT = 24;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -390,6 +392,7 @@ const rrStore = attachReflexRace(
 );
 
 const xbStore = attachXiabaiwang(io, resolve(process.env.XB_DATA_DIR ?? join(DATA, '../xb-rooms')), {maxRooms:MAX_ROOMS,idleMs:ROOM_IDLE_MS});
+const itbStore = attachImTheBoss(io, resolve(process.env.ITB_DATA_DIR ?? join(DATA, '../itb-rooms')));
 
 const dbdBotTimers = new Map<string, ReturnType<typeof setTimeout>>();
 function scheduleDbdBot(room: Room) {

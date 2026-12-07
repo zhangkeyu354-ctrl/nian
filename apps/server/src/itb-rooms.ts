@@ -1,0 +1,333 @@
+import { randomBytes, randomInt } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
+import type { Server, Socket } from "socket.io";
+import {
+  BOARD,
+  SHARE_VALUE,
+  applyGame,
+  createGame,
+  matchesDeal,
+  viewFor,
+  type Command,
+  type Family,
+  type State,
+} from "../../../packages/im-the-boss/src/index.ts";
+
+interface Player { id: string; name: string; token: string; ready: boolean; bot?: boolean }
+interface Room { code: string; host: string; players: Player[]; state: State | null; version: number; receipts: Record<string, string>; updated: number }
+type Ack = (value: { ok: boolean; error?: string; code?: string; token?: string; id?: string; version?: number }) => void;
+
+const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const BOT_NAMES = ["🤖 巴菲特", "🤖 摩根", "🤖 索罗斯", "🤖 洛克菲勒", "🤖 芒格"];
+
+function code() { return Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join(""); }
+function token() { return randomBytes(24).toString("hex"); }
+function ensure(v: unknown, msg: string): asserts v { if (!v) throw Error(msg); }
+function err(e: unknown) { return e instanceof Error ? e.message : "请求失败"; }
+function cleanName(value: unknown) { ensure(typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 16, "昵称应为 1–16 字"); return value.trim(); }
+
+function pickBotAction(r: Room): { actor: string; command: Command } | null {
+  const s = r.state;
+  if (!s || s.phase === "finished") return null;
+  const botIds = new Set(r.players.filter(p => p.bot).map(p => p.id));
+  if (botIds.size === 0) return null;
+
+  // 1. 响应 pending（停止牌或放行）
+  if (s.pending) {
+    const responder = s.seats.find(p => botIds.has(p.id) && p.id !== s.pending!.actor && !s.pending!.passes.includes(p.id));
+    if (!responder) return null;
+    const stop = responder.hand.find(c => c.kind === "stop");
+    if (stop && randomInt(100) < 35) return { actor: responder.id, command: { type: "STOP", cardId: stop.id } };
+    return { actor: responder.id, command: { type: "PASS" } };
+  }
+
+  // 2. 放起点
+  if (s.phase === "placement") {
+    const placer = s.seats[(s.seats.findIndex(p => p.id === s.turn) + s.seats.length - 1) % s.seats.length];
+    if (botIds.has(placer.id)) return { actor: placer.id, command: { type: "PLACE", space: randomInt(16) } };
+    return null;
+  }
+
+  // 3. 终局骰
+  if (s.phase === "end-roll") {
+    const roller = s.lastBoss ?? s.seats[(s.seats.findIndex(p => p.id === s.turn) + s.seats.length - 1) % s.seats.length].id;
+    if (botIds.has(roller)) return { actor: roller, command: { type: "END_ROLL" } };
+    return null;
+  }
+
+  // 4. 弃牌至 12 张
+  if (s.phase === "discard" && botIds.has(s.turn)) {
+    const me = s.seats.find(p => p.id === s.turn)!;
+    const extra = me.hand.length - 12;
+    if (extra > 0) return { actor: me.id, command: { type: "DISCARD", cardIds: me.hand.slice(0, extra).map(c => c.id) } };
+  }
+
+  // 5. 回合开始：直接谈判或掷骰
+  if (s.phase === "turn" && botIds.has(s.turn)) {
+    const me = s.seats.find(p => p.id === s.turn)!;
+    const space = BOARD[s.marker!];
+    const allFams = new Set(space.groups.flatMap(g => g.families));
+    const hasUseful = me.investors.some(f => allFams.has(f));
+    if (me.hand.length <= 12 && hasUseful && randomInt(100) < 45) {
+      return { actor: me.id, command: { type: "OPEN" } };
+    }
+    return { actor: me.id, command: { type: "ROLL" } };
+  }
+
+  // 6. 移动后：发起谈判或抽 3 张牌
+  if (s.phase === "moved" && botIds.has(s.turn)) {
+    const me = s.seats.find(p => p.id === s.turn)!;
+    if (me.hand.length <= 12 && randomInt(100) < 70) return { actor: me.id, command: { type: "OPEN" } };
+    return { actor: me.id, command: { type: "DRAW" } };
+  }
+
+  // 7. 谈判中
+  if (s.phase === "negotiation" && s.marker !== null && s.boss) {
+    const space = BOARD[s.marker];
+    const total = space.dividends * SHARE_VALUE(s.deal);
+    const neededFams = new Set<Family>(space.groups.flatMap(g => g.families));
+
+    // 7a. 非老板机器人自动为所需家族报价
+    for (const p of s.seats) {
+      if (!botIds.has(p.id) || p.id === s.boss) continue;
+      for (const f of p.investors) {
+        if (!neededFams.has(f) || s.traveled.includes(f)) continue;
+        const alreadyOffered = s.offers.some(o => o.owner === p.id && o.family === f && !o.cardId);
+        if (!alreadyOffered) {
+          const fairAsk = Math.max(1, Math.min(total - 1, Math.floor(total / (space.investors + 1))));
+          return { actor: p.id, command: { type: "OFFER", family: f, ask: fairAsk } };
+        }
+      }
+    }
+
+    // 7b. 老板机器人自动采纳报价并凑齐成交
+    if (botIds.has(s.boss)) {
+      const bossId = s.boss;
+      const pendingOffer = s.offers.find(o => !o.accepted && o.ask <= Math.ceil(total * 0.55));
+      if (pendingOffer) return { actor: bossId, command: { type: "ACCEPT", offerId: pendingOffer.id } };
+
+      const accepted = s.offers.filter(o => o.accepted && (o.cardId || !s.traveled.includes(o.family)));
+      const picked: string[] = [];
+      const usedFam = new Set<Family>();
+      for (const g of space.groups) {
+        let need = g.count;
+        for (const f of g.families) {
+          if (need <= 0 || usedFam.has(f)) continue;
+          const cand = accepted.filter(o => o.family === f).sort((a, b) => a.ask - b.ask)[0];
+          if (cand) {
+            picked.push(cand.id);
+            usedFam.add(f);
+            need--;
+          }
+        }
+      }
+      const paySum = s.offers.filter(o => picked.includes(o.id) && o.owner !== bossId).reduce((n, o) => n + o.ask, 0);
+      if (matchesDeal(s, picked) && paySum <= total) {
+        return { actor: bossId, command: { type: "CLOSE", offerIds: picked } };
+      }
+    }
+  }
+
+  return null;
+}
+
+export function attachImTheBoss(io: Server, directory: string) {
+  mkdirSync(directory, { recursive: true });
+  const rooms = new Map<string, Room>();
+  const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  for (const name of readdirSync(directory).filter(x => x.endsWith(".json"))) {
+    try {
+      const r = JSON.parse(readFileSync(join(directory, name), "utf8")) as Room;
+      if (r.code && r.players && r.version >= 0) rooms.set(r.code, r);
+    } catch { /* 损坏存档不影响其他房间 */ }
+  }
+
+  function save(r: Room) {
+    r.updated = Date.now();
+    const file = join(directory, `${r.code}.json`);
+    const temp = file + ".tmp";
+    writeFileSync(temp, JSON.stringify(r));
+    renameSync(temp, file);
+  }
+  function get(raw: unknown) {
+    ensure(typeof raw === "string" && /^[A-HJ-NP-Z2-9]{5}$/.test(raw.toUpperCase()), "房间号无效");
+    const r = rooms.get(raw.toUpperCase());
+    ensure(r, "房间不存在");
+    return r;
+  }
+  function seat(r: Room, raw: unknown) {
+    ensure(typeof raw === "string", "请先加入房间");
+    const p = r.players.find(x => x.token === raw);
+    ensure(p, "座位凭证无效");
+    return p;
+  }
+  function snapshot(r: Room, id?: string) {
+    const self = r.players.find(x => x.id === id);
+    return {
+      code: r.code,
+      version: r.version,
+      host: r.host,
+      players: r.players.map(x => ({ id: x.id, name: x.name, ready: x.ready, bot: !!x.bot })),
+      self: id ?? null,
+      state: r.state ? viewFor(r.state, id ?? "") : null,
+      started: !!r.state,
+      token: self?.token,
+    };
+  }
+  function emit(r: Room) {
+    for (const sock of io.sockets.sockets.values()) {
+      const data = (sock.data.itb ?? {}) as { code?: string; id?: string };
+      if (data.code === r.code) sock.emit("itb:snapshot", snapshot(r, data.id));
+    }
+    scheduleBot(r);
+  }
+  function scheduleBot(r: Room) {
+    const prev = botTimers.get(r.code);
+    if (prev) clearTimeout(prev);
+    const nextAction = pickBotAction(r);
+    if (!nextAction) return;
+    const delay = r.state?.phase === "moved" ? 1300 : 850;
+    botTimers.set(
+      r.code,
+      setTimeout(() => {
+        botTimers.delete(r.code);
+        const step = pickBotAction(r);
+        if (!step || !r.state) return;
+        try {
+          r.state = applyGame(r.state, step.actor, step.command);
+          r.version++;
+          save(r);
+          emit(r);
+        } catch {
+          /* 若玩家抢先操作导致状态变化，忽略本次机器人动作 */
+        }
+      }, delay),
+    );
+  }
+  function reply(fn: () => Record<string, unknown>, ack?: Ack) {
+    try { ack?.({ ok: true, ...fn() }); } catch (e) { ack?.({ ok: false, error: err(e) }); }
+  }
+
+  io.on("connection", (socket: Socket) => {
+    socket.on("itb:create", (input: { name?: unknown } | undefined, ack?: Ack) =>
+      reply(() => {
+        const name = cleanName(input?.name);
+        let c = code();
+        while (rooms.has(c)) c = code();
+        const p: Player = { id: randomBytes(8).toString("hex"), name, token: token(), ready: true };
+        const r: Room = { code: c, host: p.id, players: [p], state: null, version: 0, receipts: {}, updated: Date.now() };
+        rooms.set(c, r);
+        save(r);
+        socket.data.itb = { code: c, id: p.id };
+        socket.join(`itb:${c}`);
+        socket.emit("itb:snapshot", snapshot(r, p.id));
+        return { code: c, id: p.id, token: p.token };
+      }, ack),
+    );
+    socket.on("itb:join", (input: { code?: unknown; name?: unknown; token?: unknown } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        let p = r.players.find(x => x.token === input?.token);
+        if (!p) {
+          ensure(!r.state, "对局已经开始，无法新增座位");
+          ensure(r.players.length < 6, "房间已满");
+          p = { id: randomBytes(8).toString("hex"), name: cleanName(input?.name), token: token(), ready: false };
+          r.players.push(p);
+          save(r);
+        }
+        socket.data.itb = { code: r.code, id: p.id };
+        socket.join(`itb:${r.code}`);
+        emit(r);
+        return { code: r.code, id: p.id, token: p.token };
+      }, ack),
+    );
+    socket.on("itb:add-bot", (input: { code?: unknown; token?: unknown } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        const p = seat(r, input?.token);
+        ensure(p.id === r.host, "只有房主能添加人机");
+        ensure(!r.state, "对局已经开始");
+        ensure(r.players.length < 6, "房间已满（最多 6 人）");
+        const used = new Set(r.players.map(x => x.name));
+        const botName = BOT_NAMES.find(n => !used.has(n)) ?? `🤖 机器人 ${r.players.length}`;
+        r.players.push({ id: randomBytes(8).toString("hex"), name: botName, token: token(), ready: true, bot: true });
+        save(r);
+        emit(r);
+        return {};
+      }, ack),
+    );
+    socket.on("itb:remove-bot", (input: { code?: unknown; token?: unknown; botId?: unknown } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        const p = seat(r, input?.token);
+        ensure(p.id === r.host, "只有房主能移除人机");
+        ensure(!r.state, "对局已经开始");
+        r.players = r.players.filter(x => !(x.id === input?.botId && x.bot));
+        save(r);
+        emit(r);
+        return {};
+      }, ack),
+    );
+    socket.on("itb:ready", (input: { code?: unknown; token?: unknown; ready?: unknown } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        ensure(!r.state, "对局已开始");
+        const p = seat(r, input?.token);
+        ensure(typeof input?.ready === "boolean", "准备状态无效");
+        p.ready = input.ready;
+        save(r);
+        emit(r);
+        return {};
+      }, ack),
+    );
+    socket.on("itb:start", (input: { code?: unknown; token?: unknown } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        const p = seat(r, input?.token);
+        ensure(p.id === r.host, "只有房主能开始");
+        ensure(!r.state, "对局已经开始");
+        ensure(r.players.length >= 3 && r.players.every(x => x.ready), "需 3–6 名玩家且全部准备");
+        r.state = createGame(r.players.map(x => ({ id: x.id, name: x.name })), randomInt(0x100000000));
+        r.version++;
+        save(r);
+        emit(r);
+        return { version: r.version };
+      }, ack),
+    );
+    socket.on("itb:command", (input: { code?: unknown; token?: unknown; version?: unknown; requestId?: unknown; command?: Command } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        const p = seat(r, input?.token);
+        ensure(r.state, "对局未开始");
+        ensure(typeof input?.requestId === "string" && /^[a-zA-Z0-9-]{8,80}$/.test(input.requestId), "请求 ID 无效");
+        const key = `${p.id}:${input.requestId}`;
+        if (r.receipts[key]) return { version: r.version };
+        ensure(input.version === r.version, "画面已更新，请重新操作");
+        ensure(input.command && typeof input.command === "object" && typeof input.command.type === "string", "指令无效");
+        r.state = applyGame(r.state, p.id, input.command);
+        r.version++;
+        r.receipts[key] = String(r.version);
+        save(r);
+        emit(r);
+        return { version: r.version };
+      }, ack),
+    );
+    socket.on("itb:rematch", (input: { code?: unknown; token?: unknown } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        const p = seat(r, input?.token);
+        ensure(p.id === r.host, "只有房主能开启再来一局");
+        ensure(r.state?.phase === "finished", "当前对局尚未结束");
+        r.state = createGame(r.players.map(x => ({ id: x.id, name: x.name })), randomInt(0x100000000));
+        r.version++;
+        r.receipts = {};
+        save(r);
+        emit(r);
+        return { version: r.version };
+      }, ack),
+    );
+  });
+  return { count: () => rooms.size };
+}

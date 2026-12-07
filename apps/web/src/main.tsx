@@ -27,6 +27,7 @@ const BossFighters = lazy(() => import("./bf/BossFighters.tsx").then(m => ({defa
 const Kariba = lazy(() => import("./kb/Kariba.tsx").then(m => ({default:m.Kariba})));
 const BlackA = lazy(() => import("./ba/BlackA.tsx").then(m => ({default:m.BlackA})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
+const ImTheBoss = lazy(() => import("./itb/ImTheBoss.tsx").then(m => ({default:m.ImTheBoss})));
 const q = new URLSearchParams(location.search);
 const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:m.Xiabaiwang})));
 import { GameLobby } from "./GameLobby.tsx";
@@ -85,6 +86,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={<p>正在打开卡里巴湖…</p>}><Kariba /></Suspense>
     ) : q.get("game") === "nd" ? (
       <Suspense fallback={<p>正在打开脑洞量表…</p>}><NaodongScale /></Suspense>
+    ) : q.get("game") === "itb" ? (
+      <Suspense fallback={<p>正在打开我是大老板…</p>}><ImTheBoss /></Suspense>
     ) : q.get("game") === "sk" ? (
       <Suspense fallback={<p>正在打开骷髅王…</p>}><SkullKing /></Suspense>
     ) : q.get("game") === "du" ? (

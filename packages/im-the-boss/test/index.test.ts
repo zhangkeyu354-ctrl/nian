@@ -1,0 +1,236 @@
+import { describe, expect, it } from "vitest";
+import { BOARD, FAMILIES, applyGame, createGame, viewFor, type Family, type State } from "../src/index.ts";
+
+const setup = (count = 3, seed = 12345) =>
+  createGame(
+    Array.from({ length: count }, (_, i) => ({ id: `p${i + 1}`, name: ["甲", "乙", "丙", "丁", "戊", "己"][i] })),
+    seed,
+  );
+
+function place(s: State, space: number) {
+  const first = s.seats.findIndex(x => x.id === s.turn);
+  const actor = s.seats[(first + s.seats.length - 1) % s.seats.length].id;
+  return applyGame(s, actor, { type: "PLACE", space });
+}
+
+function passAll(s: State): State {
+  let cur = s;
+  while (cur.pending) {
+    const responder = cur.seats.find(p => p.id !== cur.pending!.actor && !cur.pending!.passes.includes(p.id))!;
+    cur = applyGame(cur, responder.id, { type: "PASS" });
+  }
+  return cur;
+}
+
+describe("我是大老板标准版规则引擎", () => {
+  it("照片棋盘 16 格的家族数与分红结构完整", () => {
+    expect(BOARD).toHaveLength(16);
+    for (const space of BOARD) {
+      expect(space.groups.reduce((n, g) => n + g.count, 0)).toBe(space.investors);
+      expect(space.dividends).toBe(space.investors + 1);
+      expect(space.status).toBe("CONFIRMED");
+      for (const group of space.groups) {
+        expect(group.count).toBeLessThanOrEqual(group.families.length);
+        expect(group.families.every(f => FAMILIES.includes(f))).toBe(true);
+      }
+    }
+  });
+
+  it("牌组为 98 张；3–6 人按规则分配投资人与公共投资人", () => {
+    const s3 = setup(3);
+    expect(s3.deck.length + s3.seats.reduce((n, p) => n + p.hand.length, 0)).toBe(98);
+    expect(s3.seats.map(p => p.investors.length)).toEqual([2, 2, 2]);
+    expect(s3.publicInvestors).toHaveLength(0);
+
+    const s4 = setup(4);
+    expect(s4.seats.map(p => p.investors.length)).toEqual([1, 1, 1, 1]);
+    expect(s4.publicInvestors).toHaveLength(2);
+
+    const s5 = setup(5);
+    expect(s5.seats.map(p => p.investors.length)).toEqual([1, 1, 1, 1, 1]);
+    expect(s5.publicInvestors).toHaveLength(1);
+
+    const s6 = setup(6);
+    expect(s6.seats.map(p => p.investors.length)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(s6.publicInvestors).toHaveLength(0);
+  });
+
+  it("其他座位的手牌、现金、进账和牌堆顺序不得出现在快照，但手牌数量公开", () => {
+    const s = setup(3);
+    s.seats[1].cash = 17;
+    s.seats[1].receipts = [6, 11];
+    const v = viewFor(s, s.seats[0].id);
+    expect(v.seats[1].hand).toEqual([]);
+    expect(v.seats[1].handCount).toBe(5);
+    expect(v.seats[1].cash).toBe(-1);
+    expect(v.seats[1].receipts).toEqual([]);
+    expect(v.deck).toEqual([]);
+    expect(v.seed).toBe(0);
+  });
+
+  it("只有先手右侧玩家可以设起点；骰子跳过成交格", () => {
+    const s = setup(3);
+    expect(() => applyGame(s, s.turn, { type: "PLACE", space: 0 })).toThrow();
+    const placed = place(s, 9);
+    expect(placed.phase).toBe("turn");
+    placed.closed = [10];
+    const moved = applyGame(placed, placed.turn, { type: "ROLL" });
+    expect(moved.marker).not.toBe(10);
+    expect(moved.phase).toBe("moved");
+  });
+
+  it("老板发起交易自动同意自己的投资人；集齐组合且支付不超总额方可成交", () => {
+    let s = place(setup(3), 9); // 第 10 格需要 C + G
+    const boss = s.turn;
+    s = applyGame(s, boss, { type: "OPEN" });
+    const bossSeat = s.seats.find(p => p.id === boss)!;
+    // 老板自己的投资人已自动生成 accepted offer
+    for (const f of bossSeat.investors) {
+      expect(s.offers.some(o => o.owner === boss && o.family === f && o.accepted && o.ask === 0)).toBe(true);
+    }
+    for (const f of ["C", "G"] as Family[]) {
+      const owner = s.seats.find(p => p.investors.includes(f))!;
+      if (owner.id !== boss) {
+        s = applyGame(s, owner.id, { type: "OFFER", family: f, ask: 1 });
+      }
+    }
+    for (const o of s.offers) {
+      if (!o.accepted) s = applyGame(s, boss, { type: "ACCEPT", offerId: o.id });
+    }
+    const chosen = s.offers.filter(o => o.family === "C" || o.family === "G").map(o => o.id);
+    expect(() => applyGame(s, boss, { type: "CLOSE", offerIds: [chosen[0]] })).toThrow();
+    s = applyGame(s, boss, { type: "CLOSE", offerIds: chosen });
+    expect(s.closed).toEqual([9]);
+    expect(s.deal).toBe(2);
+    expect(s.seats.reduce((n, p) => n + p.cash, 0)).toBe(6);
+  });
+
+  it("出差牌使投资人本次不可用，对成员牌则立刻弃置两张牌", () => {
+    let s = place(setup(3), 9);
+    const boss = s.turn;
+    s = applyGame(s, boss, { type: "OPEN" });
+    const other = s.seats.find(p => p.id !== boss)!;
+    const targetFam = other.investors[0];
+    s.seats.find(p => p.id === boss)!.hand.push({ id: "t-any-1", kind: "travel" });
+    s = applyGame(s, boss, { type: "TRAVEL", cardId: "t-any-1", family: targetFam, target: other.id });
+    s = passAll(s);
+    expect(s.traveled).toContain(targetFam);
+    expect(() => applyGame(s, other.id, { type: "OFFER", family: targetFam, ask: 1 })).toThrow("出差中");
+
+    // 对场上成员牌出差：成员牌和出差牌立刻进弃牌堆
+    s.seats.find(p => p.id === other.id)!.hand.push({ id: "team-x", kind: "team", family: "C" });
+    s = applyGame(s, other.id, { type: "TEAM", cardId: "team-x" });
+    expect(s.table.some(x => x.card.id === "team-x")).toBe(true);
+    s.seats.find(p => p.id === boss)!.hand.push({ id: "t-any-2", kind: "travel" });
+    s = applyGame(s, boss, { type: "TRAVEL", cardId: "t-any-2", family: "C", teamCardId: "team-x" });
+    s = passAll(s);
+    expect(s.table.some(x => x.card.id === "team-x")).toBe(false);
+    expect(s.discard.map(c => c.id)).toEqual(expect.arrayContaining(["team-x", "t-any-2"]));
+  });
+
+  it("老板牌生效后易手并重置原老板接受的报价；停止牌可抵消老板牌", () => {
+    let s = place(setup(3), 9);
+    const oldBoss = s.turn;
+    s = applyGame(s, oldBoss, { type: "OPEN" });
+    const other = s.seats.find(p => p.id !== oldBoss)!;
+    const third = s.seats.find(p => p.id !== oldBoss && p.id !== other.id)!;
+
+    // 停止牌抵消老板牌
+    other.hand.push({ id: "forced-boss-1", kind: "boss" });
+    third.hand.push({ id: "forced-stop-1", kind: "stop" });
+    s = applyGame(s, other.id, { type: "BOSS", cardId: "forced-boss-1" });
+    s = applyGame(s, third.id, { type: "STOP", cardId: "forced-stop-1" });
+    expect(s.boss).toBe(oldBoss);
+    expect(s.discard.map(x => x.id)).toEqual(expect.arrayContaining(["forced-boss-1", "forced-stop-1"]));
+
+    // 无人阻止时老板牌生效
+    s.seats.find(p => p.id === third.id)!.hand.push({ id: "forced-boss-2", kind: "boss" });
+    s = applyGame(s, third.id, { type: "BOSS", cardId: "forced-boss-2" });
+    s = passAll(s);
+    expect(s.boss).toBe(third.id);
+    // 新老板的投资人自动 accepted，旧老板的不再自动 accepted
+    for (const f of s.seats.find(p => p.id === third.id)!.investors) {
+      expect(s.offers.some(o => o.owner === third.id && o.family === f && o.accepted)).toBe(true);
+    }
+    expect(s.offers.some(o => o.owner === oldBoss && o.accepted)).toBe(false);
+  });
+
+  it("4 人局三张雇佣牌必须先雇佣公共投资人，公共为空后才可挖其他玩家", () => {
+    let s = place(setup(4), 0);
+    const actor = s.turn;
+    const me = s.seats.find(p => p.id === actor)!;
+    const other = s.seats.find(p => p.id !== actor)!;
+    me.hand.push(
+      { id: "rec-a", kind: "recruit" },
+      { id: "rec-b", kind: "recruit" },
+      { id: "rec-c", kind: "recruit" },
+    );
+    // 有公共投资人时不能挖他人
+    expect(() =>
+      applyGame(s, actor, { type: "RECRUIT", cardIds: ["rec-a", "rec-b", "rec-c"], family: other.investors[0], target: other.id }),
+    ).toThrow("公共投资人");
+
+    const pubFam = s.publicInvestors[0];
+    s = applyGame(s, actor, { type: "RECRUIT", cardIds: ["rec-a", "rec-b", "rec-c"], family: pubFam });
+    s = passAll(s);
+    expect(s.publicInvestors).not.toContain(pubFam);
+    expect(s.seats.find(p => p.id === actor)!.investors).toContain(pubFam);
+  });
+
+  it("抽牌超过 12 张进入弃牌阶段，弃至 12 张后切到下一位玩家", () => {
+    let s = place(setup(3), 0);
+    const actor = s.turn;
+    const me = s.seats.find(p => p.id === actor)!;
+    while (me.hand.length < 11) me.hand.push({ id: `pad-${me.hand.length}`, kind: "recruit" });
+    s = applyGame(s, actor, { type: "ROLL" });
+    s = applyGame(s, actor, { type: "DRAW" });
+    expect(s.phase).toBe("discard");
+    expect(s.seats.find(p => p.id === actor)!.hand.length).toBe(14);
+    const dropIds = s.seats.find(p => p.id === actor)!.hand.slice(0, 2).map(c => c.id);
+    s = applyGame(s, actor, { type: "DISCARD", cardIds: dropIds });
+    expect(s.phase).toBe("turn");
+    expect(s.turn).not.toBe(actor);
+  });
+
+  it("谈判失败不关闭棋盘格，未用成员牌返回手牌并轮到最终老板左边", () => {
+    let s = place(setup(3), 9);
+    const old = s.turn;
+    s = applyGame(s, old, { type: "OPEN" });
+    s.seats.find(p => p.id === old)!.hand.push({ id: "team-return", kind: "team", family: "C" });
+    s = applyGame(s, old, { type: "TEAM", cardId: "team-return" });
+    s = applyGame(s, old, { type: "FAIL" });
+    expect(s.closed).toEqual([]);
+    expect(s.deal).toBe(1);
+    expect(s.turn).not.toBe(old);
+    expect(s.marker).toBe(9);
+    expect(s.seats.find(p => p.id === old)!.hand.some(c => c.id === "team-return")).toBe(true);
+  });
+
+  it("固定种子完成三局标准对局并停在合法的结束牌", () => {
+    for (const seed of [11, 29, 2026]) {
+      let s = place(setup(3, seed), 0);
+      while (s.phase !== "finished") {
+        const boss = s.turn;
+        s = applyGame(s, boss, { type: "OPEN" });
+        const space = BOARD[s.marker!];
+        const needed = space.groups.flatMap(g => g.families.slice(0, g.count));
+        for (const family of needed) {
+          const owner = s.seats.find(p => p.investors.includes(family))!;
+          if (owner.id !== boss) {
+            s = applyGame(s, owner.id, { type: "OFFER", family, ask: 0 });
+          }
+        }
+        for (const o of s.offers) if (!o.accepted) s = applyGame(s, boss, { type: "ACCEPT", offerId: o.id });
+        const chosen = needed.map(f => s.offers.find(o => o.family === f && o.accepted)!.id);
+        s = applyGame(s, boss, { type: "CLOSE", offerIds: chosen });
+        if (s.phase === "end-roll") {
+          s = applyGame(s, s.lastBoss!, { type: "END_ROLL" });
+        }
+      }
+      expect(s.closed.length).toBeGreaterThanOrEqual(10);
+      expect(s.closed.length).toBeLessThanOrEqual(15);
+      expect(s.winner.length).toBeGreaterThan(0);
+      expect(s.seats.reduce((n, p) => n + p.cash, 0)).toBeGreaterThan(0);
+    }
+  });
+});

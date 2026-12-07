@@ -1,0 +1,1245 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { io, type Socket } from "socket.io-client";
+import {
+  BOARD,
+  FAMILIES,
+  FAMILY_NAMES,
+  SHARE_VALUE,
+  matchesDeal,
+  type Command,
+  type Family,
+  type Influence,
+  type State,
+} from "../../../../packages/im-the-boss/src/index.ts";
+import "./itb.css";
+
+interface Snap {
+  code: string;
+  version: number;
+  host: string;
+  players: { id: string; name: string; ready: boolean; bot?: boolean }[];
+  self: string | null;
+  state: State | null;
+  started: boolean;
+}
+interface Ack {
+  ok: boolean;
+  error?: string;
+  code?: string;
+  token?: string;
+  id?: string;
+}
+
+function stored(k: string) {
+  try {
+    return localStorage.getItem(k) ?? "";
+  } catch {
+    return "";
+  }
+}
+function persist(k: string, v: string) {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* 浏览器隐私模式 */
+  }
+}
+/** 大金额用巨额支票格式 $12,000,000；紧凑场景用 $1200万，彻底消灭“12 百万”翻译腔 */
+function cashFull(n: number) {
+  return `$${(n * 1_000_000).toLocaleString("en-US")}`;
+}
+function cashShort(n: number) {
+  return n === 0 ? "$0" : `$${n * 100}万`;
+}
+function investorArt(f: Family) {
+  return `/assets/im-the-boss/art/investor-${f}.jpg`;
+}
+function cardArt(c: { kind: string; family?: Family }) {
+  if (c.kind === "team" && c.family) return investorArt(c.family);
+  if (c.kind === "boss") return "/assets/im-the-boss/art/card-boss.jpg";
+  if (c.kind === "recruit") return "/assets/im-the-boss/art/card-recruit.jpg";
+  if (c.kind === "travel") return "/assets/im-the-boss/art/card-travel.jpg";
+  if (c.kind === "stop") return "/assets/im-the-boss/art/card-stop.jpg";
+  return "/assets/im-the-boss/art/board-center.jpg";
+}
+function cardTitle(c: { kind: string; family?: Family }) {
+  if (c.kind === "team") return `${c.family} 家族成员`;
+  if (c.kind === "travel") return c.family ? `出差 · ${c.family}` : "出差 · 通用";
+  if (c.kind === "boss") return "我是大老板";
+  if (c.kind === "recruit") return "雇佣";
+  if (c.kind === "stop") return "停止 STOP";
+  return "";
+}
+function cardHint(c: { kind: string; family?: Family }) {
+  if (c.kind === "team") return `谈判中代替 ${c.family ? FAMILY_NAMES[c.family] : ""} 投资人`;
+  if (c.kind === "travel") return c.family ? `使 ${FAMILY_NAMES[c.family]} 本次不可用` : "指定任意家族本次不可用";
+  if (c.kind === "boss") return "立即接管本次交易成为老板";
+  if (c.kind === "recruit") return "集齐 3 张可雇佣一名投资人";
+  if (c.kind === "stop") return "抵消刚打出的老板/出差/雇佣牌";
+  return "";
+}
+function describeSpace(space: (typeof BOARD)[number]) {
+  return space.groups
+    .map(g => (g.families.length === 1 ? `${g.families[0]} ${FAMILY_NAMES[g.families[0]]}` : `从 ${g.families.join("/")} 任选 ${g.count}`))
+    .join(" + ");
+}
+/** 从当前格顺时针推算前进 1–6 步（自动跳过已成交格）能到达的格子 */
+function nextSixSpaces(marker: number, closed: number[]): { step: number; space: (typeof BOARD)[number] }[] {
+  const out: { step: number; space: (typeof BOARD)[number] }[] = [];
+  let cursor = marker;
+  for (let step = 1; step <= 6; step++) {
+    let guard = 0;
+    do {
+      cursor = (cursor + 1) % BOARD.length;
+      guard++;
+    } while (closed.includes(cursor) && guard <= BOARD.length);
+    out.push({ step, space: BOARD[cursor] });
+  }
+  return out;
+}
+
+export function ImTheBoss() {
+  const query = new URLSearchParams(location.search);
+  const code = query.get("room")?.toUpperCase() ?? "";
+  const [name, setName] = useState(stored("itb-name"));
+  const [snap, setSnap] = useState<Snap | null>(null);
+  const [message, setMessage] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [handOpen, setHandOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+
+  const [selectedOffers, setSelectedOffers] = useState<string[]>([]);
+  const [offerKey, setOfferKey] = useState("");
+  const [ask, setAsk] = useState(1);
+
+  const [selectedCardId, setSelectedCardId] = useState("");
+  const [actionFamily, setActionFamily] = useState<Family>("C");
+  const [actionTarget, setActionTarget] = useState("");
+  const [actionTeamId, setActionTeamId] = useState("");
+
+  const [sound, setSound] = useState(stored("itb-sound") !== "off");
+  const [animMarker, setAnimMarker] = useState<number | null>(null);
+  const [rollingBanner, setRollingBanner] = useState<string>("");
+  const [eventBanner, setEventBanner] = useState<string>("");
+  const sock = useRef<Socket | null>(null);
+  const latest = useRef<Snap | null>(null);
+  const prevMarkerRef = useRef<number | null>(null);
+  const prevLogLenRef = useRef<number>(0);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const token = code ? stored(`itb-token-${code}`) : "";
+
+  useEffect(() => {
+    document.title = "我是大老板 · 桌游合集";
+    const s = io({ transports: ["websocket", "polling"] });
+    sock.current = s;
+    const update = (v: Snap) => {
+      if (v.code !== code) return;
+      if (latest.current && v.version < latest.current.version) return;
+      latest.current = v;
+      setSnap(v);
+    };
+    s.on("itb:snapshot", update);
+    s.on("connect", () => {
+      const t = stored(`itb-token-${code}`);
+      if (code && t) {
+        s.emit("itb:join", { code, token: t }, (a: Ack) => {
+          if (!a.ok) setMessage(a.error ?? "重连失败");
+        });
+      }
+    });
+    return () => {
+      s.off("itb:snapshot", update);
+      s.disconnect();
+      sock.current = null;
+    };
+  }, [code]);
+
+  const call = (event: string, payload: object) =>
+    new Promise<Ack>(resolve => {
+      setBusy(true);
+      sock.current?.timeout(9000).emit(event, payload, (error: unknown, result: Ack) => {
+        setBusy(false);
+        const r = error ? { ok: false, error: "连接超时，请稍后重试" } : result;
+        if (!r.ok) setMessage(r.error ?? "操作失败");
+        else setMessage("");
+        resolve(r);
+      });
+    });
+
+  const playSfx = (file: string) => {
+    if (!sound) return;
+    const audio = new Audio(`/assets/im-the-boss/audio/${file}`);
+    audio.volume = 0.36;
+    void audio.play().catch(() => {});
+  };
+
+  const create = async () => {
+    if (!name.trim()) {
+      setMessage("请先填写昵称");
+      return;
+    }
+    persist("itb-name", name.trim());
+    const a = await call("itb:create", { name: name.trim() });
+    if (a.ok && a.code && a.token) {
+      persist(`itb-token-${a.code}`, a.token);
+      location.replace(`/?game=itb&room=${a.code}`);
+    }
+  };
+
+  const join = async () => {
+    if (!name.trim()) {
+      setMessage("请先填写昵称");
+      return;
+    }
+    persist("itb-name", name.trim());
+    const a = await call("itb:join", { code, name: name.trim(), token });
+    if (a.ok && a.token) persist(`itb-token-${code}`, a.token);
+  };
+
+  const action = async (command: Command) => {
+    if (!snap || !token) return;
+    const a = await call("itb:command", {
+      code,
+      token,
+      version: snap.version,
+      requestId: crypto.randomUUID(),
+      command,
+    });
+    if (a.ok) {
+      if (command.type === "CLOSE" || command.type === "FAIL") setSelectedOffers([]);
+      if (["TEAM", "BOSS", "TRAVEL", "RECRUIT", "STOP", "DISCARD"].includes(command.type)) {
+        setSelectedCardId("");
+        if (command.type !== "DISCARD") setHandOpen(false);
+      }
+      const file =
+        command.type === "ROLL" || command.type === "END_ROLL"
+          ? "die-throw-2.ogg"
+          : command.type === "CLOSE"
+            ? "chips-stack-2.ogg"
+            : command.type === "BOSS"
+              ? "chips-collide-2.ogg"
+              : command.type === "OFFER"
+                ? "chip-lay-1.ogg"
+                : command.type === "DRAW"
+                  ? "card-fan-1.ogg"
+                  : "card-place-2.ogg";
+      playSfx(file);
+    }
+  };
+
+  const self = snap?.players.find(x => x.id === snap.self);
+  const state = snap?.state;
+  const me = state?.seats.find(x => x.id === snap?.self);
+  const displayMarker = animMarker ?? state?.marker ?? null;
+  const current = state && displayMarker !== null ? BOARD[displayMarker] : null;
+  const boss = state?.seats.find(x => x.id === state.boss);
+  const turn = state?.seats.find(x => x.id === state.turn);
+  const isBoss = !!self && state?.boss === self.id;
+  const isMyTurn = !!self && state?.turn === self.id;
+  const placerId = state
+    ? state.seats[(state.seats.findIndex(p => p.id === state.turn) + state.seats.length - 1) % state.seats.length].id
+    : null;
+  const isPlacer = !!self && placerId === self.id;
+  const endRollerId = state
+    ? (state.lastBoss ?? state.seats[(state.seats.findIndex(p => p.id === state.turn) + state.seats.length - 1) % state.seats.length].id)
+    : null;
+  const isEndRoller = !!self && endRollerId === self.id;
+  const sharePrice = state ? SHARE_VALUE(Math.min(state.deal, 15)) : 2;
+  const total = current ? current.dividends * sharePrice : 0;
+  const isNegotiationView = state?.phase === "negotiation" || state?.phase === "end-roll" || state?.phase === "finished";
+
+  // 丝滑滚动到指定格子卡片（让目标卡片居中对齐）
+  const scrollToSpace = (spaceId: number, smooth = true) => {
+    const el = cardRefs.current[spaceId];
+    if (el) {
+      el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", inline: "center", block: "nearest" });
+    }
+  };
+
+  // 初次进入或切回资源页时自动定位到当前格
+  useEffect(() => {
+    if (!isNegotiationView && state?.marker !== null && state?.marker !== undefined && animMarker === null) {
+      const t = setTimeout(() => scrollToSpace(state.marker!, false), 60);
+      return () => clearTimeout(t);
+    }
+  }, [isNegotiationView, state?.phase]);
+
+  // 掷骰子丝滑轮转：在连续的 16 格轨道上逐格平滑滚动并高亮，绝不闪现
+  useEffect(() => {
+    if (!state) return;
+    const prev = prevMarkerRef.current;
+    const next = state.marker;
+    prevMarkerRef.current = next;
+    if (prev !== null && next !== null && prev !== next && state.phase === "moved" && state.lastRoll) {
+      const steps: number[] = [];
+      let cur = prev;
+      for (let i = 0; i < state.lastRoll; i++) {
+        let guard = 0;
+        do {
+          cur = (cur + 1) % BOARD.length;
+          guard++;
+        } while (state.closed.includes(cur) && guard <= BOARD.length);
+        steps.push(cur);
+      }
+      if (steps.length > 0) {
+        setRollingBanner(`🎲 掷出 ${state.lastRoll} 点，正在前进…`);
+        setAnimMarker(prev);
+        scrollToSpace(prev, false);
+        const timers: ReturnType<typeof setTimeout>[] = [];
+        steps.forEach((spaceId, idx) => {
+          timers.push(
+            setTimeout(() => {
+              setAnimMarker(spaceId);
+              scrollToSpace(spaceId, true);
+              if (idx === steps.length - 1) {
+                setRollingBanner(`🎲 掷出 ${state.lastRoll} 点 → 落脚第 ${spaceId + 1} 格`);
+                timers.push(setTimeout(() => setAnimMarker(null), 320));
+                timers.push(setTimeout(() => setRollingBanner(""), 2200));
+              }
+            }, (idx + 1) * 340),
+          );
+        });
+        return () => timers.forEach(clearTimeout);
+      }
+    }
+    setAnimMarker(null);
+  }, [state?.marker, state?.phase, state?.lastRoll]);
+
+  // 关键影响力牌结算实时播报（出差、雇佣、老板易手、停止牌抵消）
+  useEffect(() => {
+    if (!state) return;
+    if (state.log.length > prevLogLenRef.current) {
+      const latestEntries = state.log.slice(prevLogLenRef.current);
+      prevLogLenRef.current = state.log.length;
+      const highlight = latestEntries.find(
+        msg => msg.includes("出差") || msg.includes("停止牌") || msg.includes("新的老板") || msg.includes("雇佣了"),
+      );
+      if (highlight) {
+        setEventBanner(highlight);
+        const t = setTimeout(() => setEventBanner(""), 3200);
+        return () => clearTimeout(t);
+      }
+    } else {
+      prevLogLenRef.current = state.log.length;
+    }
+  }, [state?.log.length]);
+
+  // 自己需要弃牌时自动弹起手牌抽屉
+  useEffect(() => {
+    if (state?.phase === "discard" && isMyTurn) setHandOpen(true);
+  }, [state?.phase, isMyTurn]);
+
+  const acceptedOffers = useMemo(() => state?.offers.filter(o => o.accepted) ?? [], [state?.offers]);
+
+  // 老板端自动维护已采纳报价对应的合法组合（无需手动勾复选框）
+  useEffect(() => {
+    if (!state || !isBoss || state.phase !== "negotiation" || !current) return;
+    setSelectedOffers(prev => {
+      const validIds = new Set(acceptedOffers.map(o => o.id));
+      const kept = prev.filter(id => validIds.has(id));
+      if (matchesDeal(state, kept)) return kept;
+      const picked: string[] = [];
+      const usedFam = new Set<Family>();
+      for (const group of current.groups) {
+        let need = group.count;
+        for (const f of group.families) {
+          if (need <= 0 || usedFam.has(f)) continue;
+          const candidates = acceptedOffers
+            .filter(o => o.family === f && (o.cardId || !state.traveled.includes(o.family)))
+            .sort((a, b) => a.ask - b.ask);
+          if (candidates[0]) {
+            picked.push(candidates[0].id);
+            usedFam.add(f);
+            need--;
+          }
+        }
+      }
+      return picked.length ? picked : kept;
+    });
+  }, [state, isBoss, current, acceptedOffers]);
+
+  const myOfferAssets = useMemo(() => {
+    if (!state || !me) return [];
+    const list: { key: string; family: Family; cardId?: string; label: string }[] = [];
+    for (const f of me.investors) {
+      if (!state.traveled.includes(f)) {
+        list.push({ key: `inv:${f}`, family: f, label: `${f} ${FAMILY_NAMES[f]}` });
+      }
+    }
+    for (const t of state.table) {
+      if (t.owner === me.id && t.card.family) {
+        list.push({ key: `team:${t.card.id}`, family: t.card.family, cardId: t.card.id, label: `${t.card.family} 成员牌` });
+      }
+    }
+    return list;
+  }, [state, me]);
+
+  useEffect(() => {
+    if (myOfferAssets.length && !myOfferAssets.some(a => a.key === offerKey)) {
+      setOfferKey(myOfferAssets[0].key);
+    }
+  }, [myOfferAssets, offerKey]);
+
+  const stopCard = me?.hand.find(c => c.kind === "stop");
+  const recruitCards = me?.hand.filter(c => c.kind === "recruit") ?? [];
+  const selectedCard = me?.hand.find(c => c.id === selectedCardId) ?? null;
+
+  const isCardPlayable = (c: Influence): boolean => {
+    if (!state || !me) return false;
+    if (state.pending) return c.kind === "stop" && state.pending.actor !== me.id;
+    if (state.phase === "discard" && isMyTurn) return true;
+    if (c.kind === "team") return state.phase === "negotiation";
+    if (c.kind === "boss") return state.phase === "negotiation" && !isBoss;
+    if (c.kind === "travel") return state.phase === "negotiation";
+    if (c.kind === "recruit") {
+      const okPhase = state.phase === "negotiation" || (["turn", "moved", "discard"].includes(state.phase) && isMyTurn);
+      return okPhase && recruitCards.length >= 3;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    if (!selectedCard) return;
+    if (selectedCard.kind === "travel") {
+      const f = selectedCard.family ?? FAMILIES[0];
+      setActionFamily(f);
+      const holder = state?.seats.find(p => p.investors.includes(f) && !state.traveled.includes(f));
+      setActionTarget(holder?.id ?? "");
+      const tableMatch = state?.table.find(t => t.card.family === f);
+      setActionTeamId(tableMatch?.card.id ?? "");
+    } else if (selectedCard.kind === "recruit" && state) {
+      if (state.publicInvestors.length) {
+        setActionFamily(state.publicInvestors[0]);
+        setActionTarget("");
+      } else {
+        const other = state.seats.find(p => p.id !== self?.id && p.investors.length > 0);
+        if (other) {
+          setActionFamily(other.investors[0]);
+          setActionTarget(other.id);
+        }
+      }
+    }
+  }, [selectedCardId]);
+
+  useEffect(() => {
+    (window as unknown as { render_game_to_text: () => string }).render_game_to_text = () =>
+      JSON.stringify({
+        room: code,
+        view: isNegotiationView ? "negotiation" : "resource",
+        handOpen,
+        phase: state?.phase ?? "lobby",
+        marker: state?.marker,
+        deal: state?.deal,
+        turn: state?.turn,
+        boss: state?.boss,
+        lastBoss: state?.lastBoss,
+        self: snap?.self,
+        players: state?.seats.map(p => ({
+          id: p.id,
+          name: p.name,
+          investors: p.investors,
+          handCount: p.id === snap?.self ? p.hand.length : p.handCount,
+        })),
+        offers: state?.offers,
+        traveled: state?.traveled,
+        hand: me?.hand.map(c => ({ id: c.id, kind: c.kind, family: c.family })),
+      });
+  }, [code, isNegotiationView, handOpen, state, snap?.self, me]);
+
+  const copyInvite = () => {
+    void navigator.clipboard?.writeText(location.href).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const showFamily = (f: Family, size: "sm" | "md" = "md") => (
+    <span className={`itb-family itb-${f} itb-fam-${size}`} key={f}>
+      {f}
+    </span>
+  );
+
+  const familyOwnerName = (f: Family) => state?.seats.find(p => p.investors.includes(f))?.name ?? "公共";
+
+  // 未建房入口
+  if (!code) {
+    return (
+      <main className="itb-wrap itb-entry">
+        <a href="/" className="itb-back">← 游戏大厅</a>
+        <div className="itb-brand">
+          <span className="itb-brand-small">SID SACKSON'S CLASSIC</span>
+          <h1>我是大老板</h1>
+          <p>一笔交易，六大家族，谁能拿走最多？</p>
+        </div>
+        <label className="itb-field">
+          你的昵称
+          <input value={name} maxLength={16} onChange={e => setName(e.target.value)} placeholder="输入昵称" />
+        </label>
+        <button className="itb-primary" disabled={busy} onClick={create}>创建私人房间</button>
+        <p className="itb-muted">3–6 人标准规则 · 前方 6 步交易轮盘 · 随时底部拍牌</p>
+        {message && <p role="alert" className="itb-error">{message}</p>}
+      </main>
+    );
+  }
+
+  // 加入房间页
+  if (!snap || !self) {
+    return (
+      <main className="itb-wrap itb-entry">
+        <a href="/" className="itb-back">← 游戏大厅</a>
+        <div className="itb-brand">
+          <span className="itb-brand-small">私人房间</span>
+          <h1>{code}</h1>
+          <p>输入昵称入座，准备好后房主开局。</p>
+        </div>
+        <label className="itb-field">
+          你的昵称
+          <input value={name} maxLength={16} onChange={e => setName(e.target.value)} placeholder="输入昵称" />
+        </label>
+        <button className="itb-primary" disabled={busy} onClick={join}>加入房间</button>
+        {message && <p role="alert" className="itb-error">{message}</p>}
+      </main>
+    );
+  }
+
+  // 等候室
+  if (!state) {
+    return (
+      <main className="itb-wrap itb-entry">
+        <a href="/" className="itb-back">← 游戏大厅</a>
+        <div className="itb-brand">
+          <span className="itb-brand-small">私人房间</span>
+          <h1>{code}</h1>
+          <button className="itb-copy" onClick={copyInvite}>{copied ? "已复制链接 ✓" : "复制邀请链接"}</button>
+        </div>
+        <h2>入座玩家（{snap.players.length}/6）</h2>
+        <div className="itb-players">
+          {snap.players.map(p => (
+            <div key={p.id} className="itb-player">
+              <b>{p.name}</b>
+              <span className={p.ready ? "ready" : ""}>
+                {p.id === snap.host ? "房主 · " : ""}
+                {p.ready ? "已准备" : "未准备"}
+                {p.bot && self.id === snap.host && (
+                  <button
+                    className="itb-mini-btn"
+                    style={{ marginLeft: 8 }}
+                    disabled={busy}
+                    onClick={() => call("itb:remove-bot", { code, token, botId: p.id })}
+                  >
+                    移除
+                  </button>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+        {self.id === snap.host ? (
+          <div style={{ display: "grid", gap: 8 }}>
+            {snap.players.length < 6 && (
+              <button disabled={busy} onClick={() => call("itb:add-bot", { code, token })}>
+                + 添加人机（单人试玩）
+              </button>
+            )}
+            <button
+              className="itb-primary"
+              disabled={busy || snap.players.length < 3 || snap.players.some(p => !p.ready)}
+              onClick={() => call("itb:start", { code, token })}
+            >
+              开始标准版对局
+            </button>
+          </div>
+        ) : (
+          <button className="itb-primary" disabled={busy} onClick={() => call("itb:ready", { code, token, ready: !self.ready })}>
+            {self.ready ? "取消准备" : "准备好了"}
+          </button>
+        )}
+        <p className="itb-muted">需 3–6 人全部准备。开局后由先手右侧玩家选起点。</p>
+        {message && <p role="alert" className="itb-error">{message}</p>}
+      </main>
+    );
+  }
+
+  const pickedOffers = state.offers.filter(o => selectedOffers.includes(o.id));
+  const payOthers = pickedOffers.filter(o => o.owner !== self.id).reduce((n, o) => n + o.ask, 0);
+  const canCloseNow = isBoss && state.phase === "negotiation" && matchesDeal(state, selectedOffers) && payOthers <= total;
+  const playableCount = me?.hand.filter(isCardPlayable).length ?? 0;
+  const forwardStepMap = new Map<number, number>();
+  if (state.marker !== null) {
+    for (const item of nextSixSpaces(state.marker, state.closed)) {
+      if (!forwardStepMap.has(item.space.id)) forwardStepMap.set(item.space.id, item.step);
+    }
+  }
+
+  return (
+    <main className="itb-wrap itb-game">
+      {/* 极简顶栏 */}
+      <header className="itb-top">
+        <a href="/" aria-label="返回大厅">←</a>
+        <div>
+          <b>我是大老板</b>
+          <small>
+            房间 {code} · {state.phase === "finished" ? `已成交 ${state.deal - 1} 笔` : `第 ${Math.min(state.deal, 15)}/15 笔 · 每份 ${cashShort(sharePrice)}`}
+          </small>
+        </div>
+        <button className="itb-icon-btn" onClick={() => setMapOpen(true)}>🗺️ 全景</button>
+        <button
+          className="itb-icon-btn"
+          onClick={() => {
+            const nextSound = !sound;
+            setSound(nextSound);
+            persist("itb-sound", nextSound ? "on" : "off");
+          }}
+          aria-label={sound ? "关闭音效" : "开启音效"}
+        >
+          {sound ? "🔊" : "🔇"}
+        </button>
+      </header>
+
+      {/* 状态微条 */}
+      <section className="itb-status">
+        <span className="itb-phase-pill">
+          {state.phase === "placement"
+            ? `等 ${state.seats.find(p => p.id === placerId)?.name} 选起点`
+            : state.phase === "discard"
+              ? `${turn?.name} 需弃至 12 张`
+              : state.phase === "turn"
+                ? `${turn?.name} 的回合 · 决定谈判或掷骰`
+                : state.phase === "moved"
+                  ? `🎲 ${turn?.name} 掷出 ${state.lastRoll} 点 → 第 ${(state.marker ?? 0) + 1} 格`
+                  : state.phase === "negotiation"
+                    ? `👑 老板 ${boss?.name} · 谈判进行中`
+                    : state.phase === "end-roll"
+                      ? `等 ${state.seats.find(p => p.id === endRollerId)?.name} 掷终局骰`
+                      : "对局结束"}
+        </span>
+        <strong className="itb-my-cash">
+          {state.phase === "finished"
+            ? `赢家：${state.winner.map(id => state.seats.find(x => x.id === id)?.name).join("、")}`
+            : `现金 ${cashFull(me?.cash ?? 0)}`}
+        </strong>
+      </section>
+
+      {/* 掷骰轮转 / 影响力牌结算实时播报 */}
+      {(rollingBanner || eventBanner) && (
+        <div className="itb-event-pill" role="status">
+          {rollingBanner || `✨ ${eventBanner}`}
+        </div>
+      )}
+
+      {/* 全局停止牌高优先响应条 */}
+      {state.pending && (
+        <section className="itb-pending-banner" role="alert">
+          <div>
+            <b>
+              {state.seats.find(x => x.id === state.pending!.actor)?.name} 打出「
+              {state.pending.kind === "boss"
+                ? "我是大老板"
+                : state.pending.kind === "travel"
+                  ? `出差 · ${state.pending.family}`
+                  : `雇佣 · ${state.pending.family}`}
+              」
+            </b>
+            <small>已有 {state.pending.passes.length}/{state.seats.length - 1} 人放行</small>
+          </div>
+          {state.pending.actor !== self.id && !state.pending.passes.includes(self.id) ? (
+            <div className="itb-pending-btns">
+              {stopCard && (
+                <button className="itb-stop-btn" disabled={busy} onClick={() => action({ type: "STOP", cardId: stopCard.id })}>
+                  ✋ 打出停止牌抵消
+                </button>
+              )}
+              <button disabled={busy} onClick={() => action({ type: "PASS" })}>放行（不阻止）</button>
+            </div>
+          ) : (
+            <p className="itb-muted">等待其他玩家确认是否打出停止牌…</p>
+          )}
+        </section>
+      )}
+
+      {/* ==================== 模式一：掷骰与资源舞台（完整 16 格连续轨道 + 6 家族肖像条） ==================== */}
+      {!isNegotiationView && (
+        <section className="itb-stage">
+          <div className="itb-stage-head">
+            <h2>
+              {state.phase === "placement"
+                ? "选择首笔交易起点"
+                : state.phase === "moved"
+                  ? `🎲 掷出 ${state.lastRoll} 点 · 落脚第 ${(displayMarker ?? 0) + 1} 格`
+                  : "16 格生意轨道（可自由左右滑动）"}
+            </h2>
+            <button className="itb-mini-btn" onClick={() => state.marker !== null && scrollToSpace(state.marker, true)}>
+              回到当前格 · 已成 {state.closed.length}/16
+            </button>
+          </div>
+
+          <div className="itb-carousel" ref={carouselRef}>
+            {BOARD.map(space => {
+              const isCur = displayMarker === space.id;
+              const isClosed = state.closed.includes(space.id);
+              const forwardStep = forwardStepMap.get(space.id);
+              return (
+                <article
+                  key={space.id}
+                  ref={el => { cardRefs.current[space.id] = el; }}
+                  className={`itb-deal-card ${isCur ? "current" : "preview"} ${isClosed ? "closed-card" : ""}`}
+                >
+                  <div className="itb-deal-card-top">
+                    {isCur ? (
+                      <span className="itb-step-tag now">📍 当前 · 第 {space.id + 1} 格</span>
+                    ) : isClosed ? (
+                      <span className="itb-step-tag done">✓ 已成交 · 第 {space.id + 1} 格</span>
+                    ) : forwardStep ? (
+                      <span className="itb-step-tag dice">🎲 +{forwardStep} 点 · 第 {space.id + 1} 格</span>
+                    ) : (
+                      <span className="itb-step-tag">第 {space.id + 1} 格</span>
+                    )}
+                    <em>{space.dividends} 份</em>
+                  </div>
+                  <h3>{cashFull(space.dividends * sharePrice)}</h3>
+                  <p className="itb-card-req">{describeSpace(space)}</p>
+                  <div className="itb-card-groups">
+                    {space.groups.map((g, i) => (
+                      <div key={i} className="itb-card-group-row">
+                        <small>{g.families.length === 1 ? "必需" : `任选${g.count}`}</small>
+                        <div>
+                          {g.families.map(f => (
+                            <span key={f} className="itb-card-fam-tag">
+                              <img src={investorArt(f)} alt="" />
+                              <b>{f}</b>
+                              <i>{familyOwnerName(f)}</i>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {state.phase === "placement" && isPlacer && (
+                    <button className="itb-primary" disabled={busy} onClick={() => action({ type: "PLACE", space: space.id })}>
+                      选这格为起点
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+
+          {/* 中部：6 大家族横排肖像条（一眼看清归属） */}
+          <div className="itb-strip-head">
+            <h3>六大家族归属</h3>
+            <div className="itb-hand-counts">
+              {state.seats.map(p => (
+                <span key={p.id} className={p.id === state.turn ? "active" : ""}>
+                  {p.name} 🃏{p.id === self.id ? p.hand.length : (p.handCount ?? "?")}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="itb-portrait-strip">
+            {FAMILIES.map(f => {
+              const owner = state.seats.find(p => p.investors.includes(f));
+              const isMine = owner?.id === self.id;
+              const isAway = state.traveled.includes(f);
+              return (
+                <div key={f} className={`itb-portrait-tile ${isMine ? "mine" : ""} ${isAway ? "away" : ""}`}>
+                  <img src={investorArt(f)} alt={FAMILY_NAMES[f]} />
+                  <span className={`itb-tile-letter itb-${f}`}>{f}</span>
+                  {isAway && <span className="itb-away-stamp">✈ 出差</span>}
+                  <div className="itb-tile-owner">{owner ? owner.name : "公共"}</div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* ==================== 模式二：谈判合同桌（槽位点亮 + 一键拍板成交） ==================== */}
+      {isNegotiationView && (
+        <section className="itb-stage">
+          {current && state.phase !== "finished" && (
+            <div className="itb-contract">
+              <div className="itb-contract-top">
+                <span>交易合同 #{state.deal} · 第 {current.id + 1} 格</span>
+                {boss && <span className="itb-boss-badge">👑 老板：{boss.name}</span>}
+              </div>
+              <div className="itb-contract-amount">
+                <h2>{cashFull(total)}</h2>
+                <small>{current.investors} 家族 · {current.dividends} 份 × {cashShort(sharePrice)}</small>
+              </div>
+
+              {/* 所需家族头像槽位 */}
+              <div className="itb-slots">
+                {current.groups.map((g, idx) => (
+                  <div key={idx} className="itb-slot-group">
+                    <small>{g.families.length === 1 ? "必需" : `任选 ${g.count}`}</small>
+                    <div className="itb-slot-row">
+                      {g.families.map(f => {
+                        const isTraveled = state.traveled.includes(f);
+                        const acc = acceptedOffers.find(o => o.family === f);
+                        return (
+                          <div key={f} className={`itb-slot ${acc ? "lit" : ""} ${isTraveled ? "away" : ""}`}>
+                            <img src={investorArt(f)} alt={f} />
+                            <span className={`itb-slot-letter itb-${f}`}>{f}</span>
+                            <div className="itb-slot-meta">
+                              <b>{familyOwnerName(f)}</b>
+                              <small>
+                                {isTraveled
+                                  ? "出差中"
+                                  : acc
+                                    ? acc.owner === state.boss
+                                      ? "自带 ✓"
+                                      : `${cashShort(acc.ask)} ✓`
+                                    : "待谈"}
+                              </small>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {state.phase === "end-roll" && (
+            <div className="itb-endroll-card">
+              <h3>交易 #{state.deal - 1} 已成交 · 终局判定</h3>
+              <p>掷出 1–{state.deal - 10} 点则游戏立即结束，否则继续下一回合。</p>
+              {isEndRoller ? (
+                <button className="itb-primary" disabled={busy} onClick={() => action({ type: "END_ROLL" })}>
+                  🎲 掷结束判定骰
+                </button>
+              ) : (
+                <p className="itb-muted">等待刚成交的老板 {state.seats.find(p => p.id === endRollerId)?.name} 掷骰…</p>
+              )}
+            </div>
+          )}
+
+          {state.phase === "negotiation" && (
+            <>
+              {state.table.length > 0 && (
+                <div className="itb-table-strip">
+                  <span>桌上成员牌：</span>
+                  {state.table.map(t => (
+                    <span key={t.card.id} className="itb-table-chip">
+                      {showFamily(t.card.family!, "sm")} {state.seats.find(p => p.id === t.owner)?.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* 报价与采纳合二为一（彻底消灭复选框） */}
+              <div className="itb-offers">
+                {state.offers.map(o => {
+                  const ownerName = state.seats.find(x => x.id === o.owner)?.name ?? "";
+                  const isUsed = selectedOffers.includes(o.id);
+                  return (
+                    <div className={`itb-offer ${o.accepted ? "accepted" : ""} ${isUsed ? "used" : ""}`} key={o.id}>
+                      <img src={investorArt(o.family)} alt="" className="itb-offer-av" />
+                      <div className="itb-offer-info">
+                        <b>
+                          {ownerName} · {FAMILY_NAMES[o.family]}
+                        </b>
+                        <small>{o.cardId ? "成员牌" : "投资人"}</small>
+                      </div>
+                      <strong className="itb-offer-ask">{o.owner === state.boss ? "自带" : cashShort(o.ask)}</strong>
+                      {o.accepted ? (
+                        isBoss ? (
+                          <button
+                            className={`itb-use-btn ${isUsed ? "on" : ""}`}
+                            onClick={() =>
+                              setSelectedOffers(v => (v.includes(o.id) ? v.filter(x => x !== o.id) : [...v, o.id]))
+                            }
+                          >
+                            {isUsed ? "已采用 ✓" : "选用"}
+                          </button>
+                        ) : (
+                          <em className="itb-ok-tag">已采纳 ✓</em>
+                        )
+                      ) : (
+                        isBoss && (
+                          <button className="itb-accept-btn" disabled={busy} onClick={() => action({ type: "ACCEPT", offerId: o.id })}>
+                            采纳
+                          </button>
+                        )
+                      )}
+                      {o.owner === self.id && !o.accepted && (
+                        <button className="itb-mini-btn" disabled={busy} onClick={() => action({ type: "WITHDRAW", offerId: o.id })}>
+                          撤回
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 非老板：极简报价区 */}
+              {!isBoss && (
+                <div className="itb-form">
+                  {myOfferAssets.length === 0 ? (
+                    <p className="itb-muted">你当前没有可用投资人，可点底部手牌打成员牌或影响力牌。</p>
+                  ) : (
+                    <>
+                      <div className="itb-asset-picks">
+                        {myOfferAssets.map(a => (
+                          <button
+                            key={a.key}
+                            className={offerKey === a.key ? "active" : ""}
+                            onClick={() => setOfferKey(a.key)}
+                          >
+                            <img src={investorArt(a.family)} alt="" />
+                            <span>{a.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="itb-ask-row">
+                        <div className="itb-stepper">
+                          <button type="button" onClick={() => setAsk(v => Math.max(0, v - 1))}>−</button>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min="0"
+                            max={total}
+                            value={ask}
+                            onChange={e => setAsk(Math.max(0, Math.min(total, Number(e.target.value) || 0)))}
+                          />
+                          <button type="button" onClick={() => setAsk(v => Math.min(total, v + 1))}>+</button>
+                        </div>
+                        <button
+                          className="itb-primary itb-send-offer"
+                          disabled={busy}
+                          onClick={() => {
+                            const picked = myOfferAssets.find(a => a.key === offerKey) ?? myOfferAssets[0];
+                            if (picked) void action({ type: "OFFER", family: picked.family, ask, cardId: picked.cardId });
+                          }}
+                        >
+                          要 {cashShort(ask)}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* 终局结算 */}
+          {state.phase === "finished" && (
+            <div className="itb-finish-card">
+              <h2>🏆 最终资产结算</h2>
+              <div className="itb-results">
+                {[...state.seats]
+                  .sort((a, b) => b.cash - a.cash)
+                  .map((p, idx) => (
+                    <div key={p.id} className={state.winner.includes(p.id) ? "winner" : ""}>
+                      <span>
+                        <b>#{idx + 1} {p.name}</b>
+                        <small>{p.investors.map(f => FAMILY_NAMES[f]).join("、")}</small>
+                      </span>
+                      <strong>{cashFull(p.cash)}</strong>
+                    </div>
+                  ))}
+              </div>
+              {self.id === snap.host ? (
+                <button className="itb-primary" disabled={busy} onClick={() => call("itb:rematch", { code, token })}>
+                  原班人马 · 再来一局
+                </button>
+              ) : (
+                <p className="itb-muted">等待房主开启下一局，或点击左上角返回大厅。</p>
+              )}
+            </div>
+          )}
+
+          <details className="itb-history">
+            <summary>交易动态（最近 {Math.min(state.log.length, 10)} 条）</summary>
+            {state.log.slice(-10).reverse().map((x, i) => (
+              <p key={i}>{x}</p>
+            ))}
+          </details>
+        </section>
+      )}
+
+      {/* ==================== 底部固定拇指操作区 + 手牌抽屉拉手 ==================== */}
+      <footer className="itb-dock">
+        {state.phase === "turn" && isMyTurn && (
+          <div className="itb-dock-actions">
+            <button className="itb-primary" disabled={busy || (me?.hand.length ?? 0) > 12} onClick={() => action({ type: "OPEN" })}>
+              就在这谈（{cashShort(total)}）
+            </button>
+            <button className="itb-dice-btn" disabled={busy} onClick={() => action({ type: "ROLL" })}>
+              🎲 掷骰子
+            </button>
+          </div>
+        )}
+
+        {state.phase === "moved" && isMyTurn && (
+          <div className="itb-dock-actions">
+            <button className="itb-primary" disabled={busy || (me?.hand.length ?? 0) > 12} onClick={() => action({ type: "OPEN" })}>
+              进入谈判桌
+            </button>
+            <button disabled={busy} onClick={() => action({ type: "DRAW" })}>
+              抽 3 张牌结束
+            </button>
+          </div>
+        )}
+
+        {state.phase === "negotiation" && isBoss && (
+          <div className="itb-dock-actions">
+            <button
+              className="itb-primary"
+              disabled={busy || !canCloseNow}
+              onClick={() => action({ type: "CLOSE", offerIds: selectedOffers })}
+            >
+              💰 拍板成交（净得 {cashShort(Math.max(0, total - payOthers))}）
+            </button>
+            <button className="itb-fail-btn" disabled={busy} onClick={() => action({ type: "FAIL" })}>
+              谈崩
+            </button>
+          </div>
+        )}
+
+        {/* 常驻手牌拉手条 */}
+        {state.phase !== "finished" && (
+          <button className="itb-hand-bar" onClick={() => setHandOpen(true)}>
+            <span className="itb-hand-bar-left">
+              🃏 我的手牌 <b>{me?.hand.length ?? 0}</b>
+              {playableCount > 0 && <em className="itb-playable-pill">{playableCount} 张可出</em>}
+            </span>
+            <span className="itb-hand-bar-right">点击展开拍牌 ▲</span>
+          </button>
+        )}
+      </footer>
+
+      {/* ==================== 16 格全景地图浮层（随时查看已成交格与当前位置） ==================== */}
+      {mapOpen && (
+        <div className="itb-drawer-mask" onClick={() => setMapOpen(false)}>
+          <section className="itb-drawer" onClick={e => e.stopPropagation()}>
+            <div className="itb-drawer-head">
+              <div>
+                <h3>16 格全景地图（已成交 {state.closed.length}/16）</h3>
+                <small>点击任意格子可定位查看详情</small>
+              </div>
+              <button className="itb-mini-btn" onClick={() => setMapOpen(false)}>关闭 ✕</button>
+            </div>
+            <div className="itb-minimap">
+              {BOARD.map(space => {
+                const isCur = state.marker === space.id;
+                const isClosed = state.closed.includes(space.id);
+                return (
+                  <button
+                    key={space.id}
+                    className={`itb-mm-cell ${isCur ? "cur" : ""} ${isClosed ? "done" : ""}`}
+                    onClick={() => {
+                      setMapOpen(false);
+                      setTimeout(() => scrollToSpace(space.id, true), 80);
+                    }}
+                  >
+                    <small>#{space.id + 1}</small>
+                    <b>{cashShort(space.dividends * sharePrice)}</b>
+                    <span>{isClosed ? "已成交 ✓" : isCur ? "📍 在此" : `${space.investors}家族`}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ==================== 底部弹出手牌抽屉 ==================== */}
+      {handOpen && (
+        <div className="itb-drawer-mask" onClick={() => setHandOpen(false)}>
+          <section className="itb-drawer" onClick={e => e.stopPropagation()}>
+            <div className="itb-drawer-head">
+              <div>
+                <h3>我的手牌（{me?.hand.length ?? 0}/12）</h3>
+                <small>仅自己可见 · 点击卡牌打出</small>
+              </div>
+              <button className="itb-mini-btn" onClick={() => setHandOpen(false)}>收起 ▼</button>
+            </div>
+
+            {state.phase === "discard" && isMyTurn && (
+              <div className="itb-pending-banner">
+                <b>手牌超过 12 张：请点击弃掉 {(me?.hand.length ?? 0) - 12} 张牌，或打出 3 张雇佣牌。</b>
+              </div>
+            )}
+
+            <div className="itb-cards">
+              {me?.hand.map(c => {
+                const playable = isCardPlayable(c);
+                return (
+                  <button
+                    key={c.id}
+                    className={`itb-card card-${c.kind} ${playable ? "playable" : "dim"}`}
+                    onClick={() => setSelectedCardId(v => (v === c.id ? "" : c.id))}
+                    aria-pressed={selectedCardId === c.id}
+                  >
+                    <img src={cardArt(c)} alt="" className="itb-card-art" />
+                    <div className="itb-card-shade" />
+                    <div className="itb-card-top">
+                      <span>{cardTitle(c)}</span>
+                      {playable && <i className="itb-playable-tag">可出</i>}
+                    </div>
+                    <div className="itb-card-foot">
+                      {c.family && showFamily(c.family, "sm")}
+                      <small>{cardHint(c)}</small>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedCard && (
+              <div className="itb-hand-action">
+                <div className="itb-stage-head">
+                  <h4>{cardTitle(selectedCard)}</h4>
+                  <button className="itb-mini-btn" onClick={() => setSelectedCardId("")}>取消</button>
+                </div>
+
+                {state.phase === "negotiation" && selectedCard.kind === "team" && (
+                  <button className="itb-primary" disabled={busy} onClick={() => action({ type: "TEAM", cardId: selectedCard.id })}>
+                    打出成员牌到谈判桌
+                  </button>
+                )}
+
+                {state.phase === "negotiation" && selectedCard.kind === "boss" && !isBoss && (
+                  <button className="itb-primary" disabled={busy} onClick={() => action({ type: "BOSS", cardId: selectedCard.id })}>
+                    宣布：我是大老板！
+                  </button>
+                )}
+
+                {state.pending && selectedCard.kind === "stop" && selectedCard.kind === "stop" && state.pending.actor !== self.id && (
+                  <button className="itb-stop-btn" disabled={busy} onClick={() => action({ type: "STOP", cardId: selectedCard.id })}>
+                    ✋ 打出停止牌抵消
+                  </button>
+                )}
+
+                {state.phase === "negotiation" && selectedCard.kind === "travel" && (
+                  <div className="itb-subform">
+                    {!selectedCard.family && (
+                      <div className="itb-families">
+                        {FAMILIES.map(f => (
+                          <button key={f} className={actionFamily === f ? "active" : ""} onClick={() => setActionFamily(f)}>
+                            {showFamily(f, "sm")}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="itb-target-picks">
+                      {state.seats
+                        .filter(p => p.investors.includes(actionFamily) && !state.traveled.includes(actionFamily))
+                        .map(p => (
+                          <button
+                            key={`inv-${p.id}`}
+                            className={actionTarget === p.id ? "active" : ""}
+                            onClick={() => {
+                              setActionTarget(p.id);
+                              setActionTeamId("");
+                            }}
+                          >
+                            {p.name} 的 {actionFamily} 投资人
+                          </button>
+                        ))}
+                      {state.table
+                        .filter(t => t.card.family === actionFamily)
+                        .map(t => (
+                          <button
+                            key={`tm-${t.card.id}`}
+                            className={!actionTarget && actionTeamId === t.card.id ? "active" : ""}
+                            onClick={() => {
+                              setActionTarget("");
+                              setActionTeamId(t.card.id);
+                            }}
+                          >
+                            {state.seats.find(p => p.id === t.owner)?.name} 的 {actionFamily} 成员牌
+                          </button>
+                        ))}
+                    </div>
+                    <button
+                      className="itb-primary"
+                      disabled={busy || (!actionTarget && !actionTeamId)}
+                      onClick={() =>
+                        action({
+                          type: "TRAVEL",
+                          cardId: selectedCard.id,
+                          family: actionFamily,
+                          target: actionTarget || undefined,
+                          teamCardId: actionTarget ? undefined : actionTeamId,
+                        })
+                      }
+                    >
+                      派 {actionFamily} 家族出差
+                    </button>
+                  </div>
+                )}
+
+                {selectedCard.kind === "recruit" && recruitCards.length >= 3 && (state.phase === "negotiation" || (["turn", "moved", "discard"].includes(state.phase) && isMyTurn)) && (
+                  <div className="itb-subform">
+                    <div className="itb-target-picks">
+                      {state.publicInvestors.length > 0
+                        ? state.publicInvestors.map(f => (
+                            <button
+                              key={f}
+                              className={actionFamily === f ? "active" : ""}
+                              onClick={() => {
+                                setActionFamily(f);
+                                setActionTarget("");
+                              }}
+                            >
+                              {showFamily(f, "sm")} 公共 · {FAMILY_NAMES[f]}
+                            </button>
+                          ))
+                        : state.seats
+                            .filter(p => p.id !== self.id)
+                            .flatMap(p =>
+                              p.investors.map(f => (
+                                <button
+                                  key={`${p.id}-${f}`}
+                                  className={actionTarget === p.id && actionFamily === f ? "active" : ""}
+                                  onClick={() => {
+                                    setActionFamily(f);
+                                    setActionTarget(p.id);
+                                  }}
+                                >
+                                  {showFamily(f, "sm")} {p.name} · {FAMILY_NAMES[f]}
+                                </button>
+                              )),
+                            )}
+                    </div>
+                    <button
+                      className="itb-primary"
+                      disabled={busy || (state.publicInvestors.length === 0 && !actionTarget)}
+                      onClick={() =>
+                        action({
+                          type: "RECRUIT",
+                          cardIds: recruitCards.slice(0, 3).map(c => c.id),
+                          family: actionFamily,
+                          target: state.publicInvestors.length ? undefined : actionTarget,
+                        })
+                      }
+                    >
+                      打出 3 张雇佣牌 · 挖走 {FAMILY_NAMES[actionFamily]}
+                    </button>
+                  </div>
+                )}
+
+                {(me?.hand.length ?? 0) > 12 && isMyTurn && (
+                  <button disabled={busy} onClick={() => action({ type: "DISCARD", cardIds: [selectedCard.id] })}>
+                    弃掉这张牌
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {message && (
+        <div role="alert" className="itb-toast" onClick={() => setMessage("")}>
+          {message} ×
+        </div>
+      )}
+    </main>
+  );
+}

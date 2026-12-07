@@ -1,0 +1,598 @@
+.itb-wrap {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 50% -12%, #224d52 0%, #0e242a 42%, #08151a 100%);
+  color: #f4efe4;
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  padding: 0 14px 148px;
+}
+.itb-wrap * { box-sizing: border-box; }
+.itb-wrap button, .itb-wrap input { font: inherit; }
+.itb-wrap button {
+  cursor: pointer;
+  border: 1px solid #486e73;
+  background: #15333a;
+  color: #f4efe4;
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-height: 44px;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.itb-wrap button:disabled { opacity: 0.42; cursor: default; }
+.itb-wrap button:active:not(:disabled) { transform: scale(0.98); }
+.itb-wrap a { color: #dec98c; text-decoration: none; }
+.itb-wrap input {
+  width: 100%;
+  border: 1px solid #567f85;
+  border-radius: 11px;
+  background: #0b2229;
+  color: #fff;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+
+.itb-primary {
+  background: linear-gradient(135deg, #f0c975, #c88347) !important;
+  color: #162226 !important;
+  border-color: #fae0a5 !important;
+  font-weight: 800 !important;
+}
+.itb-dice-btn {
+  background: linear-gradient(135deg, #275b65, #183a42) !important;
+  border-color: #7ca9ae !important;
+  font-weight: 800 !important;
+}
+.itb-stop-btn {
+  background: linear-gradient(135deg, #cf4950, #942930) !important;
+  border-color: #f29095 !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+}
+.itb-fail-btn {
+  background: #2f252a !important;
+  border-color: #7a545e !important;
+  color: #e6c6cc !important;
+}
+.itb-mini-btn {
+  min-height: 34px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  border-radius: 9px !important;
+}
+
+/* 入口与等候室 */
+.itb-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 460px;
+  margin: auto;
+  padding-top: 24px;
+  padding-bottom: 40px;
+}
+.itb-entry h1 { font-size: clamp(32px, 9vw, 52px); line-height: 1.08; margin: 4px 0; }
+.itb-entry h2 { margin: 0; font-size: 17px; }
+.itb-field { display: grid; gap: 6px; font-size: 14px; color: #c9dad7; }
+.itb-back { align-self: flex-start; font-size: 14px; }
+.itb-brand {
+  border: 1px solid #5c8486;
+  background: linear-gradient(155deg, #102a30cc, #0a1d22e6), url("/assets/im-the-boss/art/board-center.jpg") center/cover no-repeat;
+  border-radius: 20px;
+  padding: 26px 20px;
+}
+.itb-brand-small { font-size: 11px; letter-spacing: 0.28em; color: #dec882; }
+.itb-brand p { margin: 8px 0 0; color: #c4d6d3; font-size: 14px; }
+.itb-copy { margin-top: 12px; }
+.itb-muted { color: #9cb8b9; font-size: 13px; margin: 0; }
+.itb-error, .itb-toast { background: #732c35; color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+.itb-players { display: grid; gap: 8px; }
+.itb-player {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid #3c6267;
+  background: #143037;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+.itb-player span { color: #a7c0c0; font-size: 13px; }
+.itb-player span.ready { color: #e5c377; font-weight: 700; }
+
+/* 主游戏容器 */
+.itb-game { max-width: 720px; margin: auto; }
+.itb-top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #0d2329eb;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #325458;
+  margin: 0 -14px;
+  padding: 9px 14px;
+}
+.itb-top > a { font-size: 20px; padding: 4px 6px; }
+.itb-top > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.itb-top b { font-size: 15px; line-height: 1.2; }
+.itb-top small { color: #9ec0bf; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.itb-icon-btn { padding: 6px 12px !important; min-height: 36px !important; font-size: 13px; }
+
+.itb-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 2px 6px;
+  font-size: 13px;
+}
+.itb-phase-pill {
+  color: #dcebe9;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.itb-my-cash { color: #f2ce7f; white-space: nowrap; font-size: 14px; }
+
+/* 全局停止牌高优先条 */
+.itb-pending-banner {
+  display: grid;
+  gap: 10px;
+  border: 2px solid #e09a56;
+  background: linear-gradient(145deg, #4b2d29, #362022);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 6px 0 10px;
+  box-shadow: 0 8px 24px #0006;
+}
+.itb-pending-banner > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.itb-pending-banner small { color: #f2c89c; }
+.itb-pending-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+
+/* 舞台与标题 */
+.itb-stage { display: grid; gap: 12px; padding-top: 4px; }
+.itb-stage-head, .itb-strip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.itb-stage-head h2, .itb-strip-head h3, .itb-stage-head h4 { margin: 0; font-size: 15px; color: #e8f2f0; }
+.itb-stage-head span { font-size: 12px; color: #9ab9b8; }
+
+/* ==================== 提案 A 核心：前方 6 步横滑交易卡轮盘 ==================== */
+.itb-carousel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 2px 2px 8px;
+  margin: 0 -2px;
+  scrollbar-width: none;
+}
+.itb-carousel::-webkit-scrollbar { display: none; }
+
+.itb-deal-card {
+  flex: 0 0 84%;
+  max-width: 340px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 20px;
+  padding: 16px;
+  border: 1px solid #5c878a;
+  background: linear-gradient(165deg, #102a31c8 0%, #0a1e24ee 65%), url("/assets/im-the-boss/art/board-center.jpg") center/cover no-repeat;
+  box-shadow: 0 14px 32px #0006;
+}
+.itb-deal-card.current {
+  border: 2px solid #f0c975;
+  box-shadow: 0 0 0 1px #f0c97544, 0 16px 36px #0007;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.itb-deal-card.stepping {
+  transform: scale(0.97) translateX(6px);
+  box-shadow: 0 0 0 2px #f6d487aa, 0 16px 36px #0008;
+}
+.itb-event-pill {
+  background: linear-gradient(135deg, #27535c, #18373f);
+  border: 1px solid #f0c975;
+  color: #f8de9b;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 6px;
+  box-shadow: 0 6px 18px #0005;
+}
+.itb-portrait-tile.away img { filter: grayscale(0.85) brightness(0.6); }
+.itb-away-stamp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffd0cc;
+  background: #471b2088;
+  text-shadow: 0 1px 4px #000;
+}
+.itb-deal-card.preview {
+  flex: 0 0 68%;
+  max-width: 260px;
+  opacity: 0.92;
+}
+.itb-deal-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.itb-step-tag {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #173a42;
+  border: 1px solid #59858a;
+  color: #dbeceb;
+}
+.itb-step-tag.now { background: #f0c975; color: #162226; border-color: #fae0a5; }
+.itb-step-tag.dice { background: #1e4b56; color: #f2d590; border-color: #79a7ad; }
+.itb-step-tag.done { background: #263b3e; color: #9ec0bf; border-color: #4a6c70; }
+.itb-deal-card.closed-card { opacity: 0.55; filter: saturate(0.4); }
+.itb-minimap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.itb-mm-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px !important;
+  min-height: 62px !important;
+  background: #14333b !important;
+  border-radius: 11px !important;
+}
+.itb-mm-cell small { font-size: 10px; color: #9ab9b9; }
+.itb-mm-cell b { font-size: 13px; color: #f3ce81; }
+.itb-mm-cell span { font-size: 10px; color: #c7dddc; }
+.itb-mm-cell.cur { border: 2px solid #f0c975 !important; background: #294e46 !important; }
+.itb-mm-cell.done { opacity: 0.45; }
+.itb-deal-card-top em { font-style: normal; font-size: 12px; color: #c4dada; }
+.itb-deal-card h3 { margin: 0; font-size: 34px; line-height: 1.05; color: #f6d487; text-shadow: 0 3px 12px #0009; }
+.itb-card-req { margin: 0; font-size: 13px; color: #d6e7e5; line-height: 1.35; }
+
+.itb-card-groups {
+  display: grid;
+  gap: 6px;
+  background: #081c22b8;
+  border-radius: 12px;
+  padding: 9px;
+}
+.itb-card-group-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.itb-card-group-row > small { font-size: 11px; color: #9cbcbc; min-width: 36px; }
+.itb-card-group-row > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.itb-card-fam-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #14343d;
+  border: 1px solid #3f686d;
+  border-radius: 8px;
+  padding: 2px 7px 2px 2px;
+  font-size: 11px;
+}
+.itb-card-fam-tag img { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; object-position: top; }
+.itb-card-fam-tag b { color: #f2ce7f; }
+.itb-card-fam-tag i { font-style: normal; color: #c7dddc; }
+
+.itb-card-avatars { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.itb-mini-av { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; object-position: top; border: 1.5px solid #ffffff66; }
+.itb-av-badge { position: relative; display: inline-flex; }
+.itb-av-badge img { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; object-position: top; border: 1.5px solid #ffffff66; }
+.itb-av-badge b {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  font-size: 10px;
+  background: #0b2026;
+  color: #f4d182;
+  border-radius: 4px;
+  padding: 0 3px;
+  border: 1px solid #59858a;
+}
+
+/* ==================== 6 大家族横排肖像条 ==================== */
+.itb-hand-counts { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; color: #a7c4c3; }
+.itb-hand-counts span { background: #122d34; border-radius: 99px; padding: 2px 8px; border: 1px solid #2e5055; }
+.itb-hand-counts span.active { border-color: #ecc26c; color: #f5d388; font-weight: 700; }
+
+.itb-portrait-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.itb-portrait-tile {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid #3c6267;
+  background: #10282f;
+  aspect-ratio: 3 / 4.2;
+}
+.itb-portrait-tile.mine { border-color: #f0c975; box-shadow: 0 0 0 1px #f0c97555; }
+.itb-portrait-tile img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.itb-tile-letter {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 900;
+  border: 1px solid #ffffff88;
+}
+.itb-tile-owner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, transparent, #07151ae6 45%);
+  color: #f6f0e4;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  padding: 10px 2px 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==================== 谈判合同桌（槽位点亮） ==================== */
+.itb-contract {
+  border-radius: 20px;
+  padding: 16px;
+  border: 1.5px solid #e4bc6c;
+  background: linear-gradient(160deg, #1b3f47e6 0%, #0d252cf5 75%), url("/assets/im-the-boss/art/board-center.jpg") center/cover no-repeat;
+  box-shadow: 0 14px 34px #0006;
+  display: grid;
+  gap: 10px;
+}
+.itb-contract-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.itb-contract-top > span:first-child { font-size: 12px; color: #bad6d5; }
+.itb-boss-badge {
+  background: #f0c97524;
+  border: 1px solid #f0c975;
+  color: #f6d58a;
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.itb-contract-amount { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.itb-contract-amount h2 { margin: 0; font-size: 36px; color: #f5d284; line-height: 1; }
+.itb-contract-amount small { font-size: 12px; color: #bcd5d5; }
+
+.itb-slots { display: grid; gap: 8px; background: #081c22c2; border-radius: 14px; padding: 10px; }
+.itb-slot-group { display: grid; gap: 6px; }
+.itb-slot-group > small { font-size: 11px; color: #9bbaba; }
+.itb-slot-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.itb-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 5px;
+  border-radius: 12px;
+  background: #133139;
+  border: 1.5px dashed #4a7378;
+}
+.itb-slot.lit {
+  border-style: solid;
+  border-color: #7ee09b;
+  background: #184239;
+  box-shadow: 0 0 12px #7ee09b33;
+}
+.itb-slot.away { opacity: 0.48; }
+.itb-slot img { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; object-position: top; }
+.itb-slot-letter {
+  position: absolute;
+  left: 26px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 900;
+}
+.itb-slot-meta { display: flex; flex-direction: column; line-height: 1.2; }
+.itb-slot-meta b { font-size: 12px; }
+.itb-slot-meta small { font-size: 11px; color: #9fd8b2; }
+.itb-slot:not(.lit) .itb-slot-meta small { color: #a9c3c3; }
+
+/* 报价列表（与采纳合一） */
+.itb-table-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; background: #122d34; border-radius: 10px; padding: 8px 10px; }
+.itb-table-chip { display: inline-flex; align-items: center; gap: 4px; background: #1d434c; padding: 3px 8px 3px 4px; border-radius: 8px; }
+
+.itb-offers { display: grid; gap: 8px; }
+.itb-offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #3c6368;
+  border-radius: 14px;
+  padding: 8px 10px;
+  background: #132e35;
+}
+.itb-offer.accepted { border-color: #5c9779; background: #153536; }
+.itb-offer.used { border-color: #f0c975; box-shadow: 0 0 0 1px #f0c97544; }
+.itb-offer-av { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; object-position: top; flex-shrink: 0; }
+.itb-offer-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.itb-offer-info b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.itb-offer-info small { font-size: 11px; color: #9cb9b9; }
+.itb-offer-ask { color: #f2cc7e; font-size: 14px; white-space: nowrap; }
+.itb-accept-btn { background: #26604d !important; border-color: #68b896 !important; min-height: 36px !important; padding: 5px 12px !important; font-size: 13px; }
+.itb-use-btn { min-height: 36px !important; padding: 5px 10px !important; font-size: 12px; border-radius: 10px !important; }
+.itb-use-btn.on { background: #245747 !important; border-color: #7de09c !important; color: #b7f5ca !important; font-weight: 700; }
+.itb-ok-tag { font-style: normal; font-size: 12px; color: #89df9f; font-weight: 700; }
+
+/* 非老板报价条 */
+.itb-form {
+  display: grid;
+  gap: 10px;
+  background: #132f37;
+  border: 1px solid #3f666b;
+  border-radius: 15px;
+  padding: 12px;
+}
+.itb-asset-picks { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; }
+.itb-asset-picks button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px 5px 5px;
+  min-height: 40px;
+  font-size: 13px;
+}
+.itb-asset-picks button img { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; object-position: top; }
+.itb-asset-picks button.active { border-color: #f4ce81; background: #244c54; box-shadow: 0 0 0 1px #f4ce81; }
+.itb-ask-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.itb-stepper { display: grid; grid-template-columns: 42px 1fr 42px; gap: 5px; }
+.itb-stepper button { padding: 0; font-size: 19px; font-weight: 700; }
+.itb-stepper input { text-align: center; font-weight: 800; font-size: 16px; }
+.itb-send-offer { white-space: nowrap; padding: 0 16px !important; }
+
+/* 终局与日志 */
+.itb-endroll-card, .itb-finish-card {
+  display: grid;
+  gap: 12px;
+  background: #143038;
+  border: 1px solid #4e787d;
+  border-radius: 16px;
+  padding: 16px;
+}
+.itb-endroll-card h3, .itb-finish-card h2 { margin: 0; }
+.itb-results { display: grid; gap: 8px; }
+.itb-results > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: #1a3b42;
+  border: 1px solid #3c6368;
+}
+.itb-results > div.winner { border-color: #f2cc7e; background: #264943; }
+.itb-results > div > span { display: flex; flex-direction: column; gap: 2px; }
+.itb-results > div > span small { font-size: 12px; color: #a7c5c4; }
+.itb-results strong { color: #f3ce81; font-size: 17px; }
+.itb-history { background: #0f272e; border: 1px solid #2c4c52; border-radius: 12px; padding: 11px 14px; font-size: 12px; }
+.itb-history summary { cursor: pointer; color: #b7d2d1; }
+.itb-history p { border-top: 1px solid #29464b; padding-top: 6px; margin: 6px 0 0; color: #cfe0de; }
+
+/* ==================== 底部固定拇指 Dock + 手牌拉手 ==================== */
+.itb-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  max-width: 720px;
+  margin: auto;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, #09181ee6, #071419fa);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid #365c61;
+  display: grid;
+  gap: 8px;
+}
+.itb-dock-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; }
+.itb-dock-actions button { min-height: 48px; font-size: 14px; }
+.itb-hand-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #13323a !important;
+  border-color: #4f7b80 !important;
+  border-radius: 13px !important;
+  padding: 9px 14px !important;
+  min-height: 44px !important;
+}
+.itb-hand-bar-left { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+.itb-hand-bar-left b { background: #f0c975; color: #162226; border-radius: 99px; padding: 0 7px; font-size: 12px; }
+.itb-playable-pill { font-style: normal; font-size: 11px; color: #8ef0a8; background: #1d4d3e; padding: 2px 7px; border-radius: 99px; }
+.itb-hand-bar-right { font-size: 12px; color: #b5d1d0; }
+
+/* ==================== 底部弹出手牌抽屉 ==================== */
+.itb-drawer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #040d11b8;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.itb-drawer {
+  width: 100%;
+  max-width: 720px;
+  max-height: 82dvh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #122d34, #0a1d23);
+  border-top: 2px solid #638f94;
+  border-radius: 22px 22px 0 0;
+  padding: 16px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: 12px;
+}
+.itb-drawer-head { display: flex; justify-content: space-between; align-items: center; }
+.itb-drawer-head h3 { margin: 0; font-size: 16px; }
+.itb-drawer-head small { color: #9cb9b9; font-size: 12px; }
+
+.itb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 9px; }
+.itb-card {
+  min-height: 152px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  text-align: left;
+  padding: 9px !important;
+  border-radius: 14px !important;
+  position: relative;
+  overflow: hidden;
+  background: #142f36 !important;
+}
+.itb-card-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; z-index: 0; }
+.itb-card-shade { position: absolute; inset: 0; background: linear-gradient(180deg, #07161bd4 0%, #07161b26 38%, #07161b55 62%, #07161be8 100%); z-index: 1; }
+.itb-card-top, .itb-card-foot { position: relative; z-index: 2; }
+.itb-card-foot { display: flex; align-items: flex-end; gap: 5px; }
+.itb-card.dim { opacity: 0.64; }
+.itb-card[aria-pressed="true"] { outline: 2.5px solid #f4cf80; transform: translateY(-3px); opacity: 1; }
+.itb-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; }
+.itb-card-top span { font-size: 12px; font-weight: 800; line-height: 1.2; text-shadow: 0 1px 4px #000c; }
+.itb-playable-tag { font-style: normal; font-size: 10px; background: #f2cc7e; color: #162226; border-radius: 5px; padding: 1px 5px; font-weight: 800; flex-shrink: 0; }
+.itb-card small { font-size: 10px; line-height: 1.25; color: #f0f5f4; text-shadow: 0 1px 4px #000e; }
+
+.itb-hand-action { display: grid; gap: 10px; background: #14323b; border: 1px solid #4d787d; border-radius: 14px; padding: 12px; }
+.itb-subform { display: grid; gap: 10px; }
+.itb-families, .itb-target-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.itb-target-picks button.active, .itb-families button.active { border-color: #f4ce81; background: #244c54; }
+
+/* 家族色块 */
+.itb-family { display: inline-grid; place-items: center; border-radius: 6px; font-weight: 900; border: 1px solid #ffffff66; flex-shrink: 0; }
+.itb-fam-md { width: 26px; height: 26px; font-size: 13px; }
+.itb-fam-sm { width: 20px; height: 20px; font-size: 11px; }
+.itb-C { background: #d6546a; color: #fff; }
+.itb-D { background: #6480ba; color: #fff; }
+.itb-G { background: #df7b5e; color: #191919; }
+.itb-L { background: #b1cf60; color: #191919; }
+.itb-S { background: #6cc0cf; color: #191919; }
+.itb-W { background: #e39e5c; color: #191919; }
+
+.itb-toast { position: fixed; top: 62px; left: 14px; right: 14px; z-index: 40; box-shadow: 0 8px 24px #0009; cursor: pointer; }
