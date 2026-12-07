@@ -34,6 +34,7 @@ export async function runDrawingGameRound3(mode: Mode, title: string, min: numbe
   const errors: string[] = [];
   const layoutIssues: string[] = [];
   let normalSettled = false, partySettled = false, maxPlayersR1Ok = false, refreshOfflineOk = false, rematchAndBackOk = false, privacyOk = true;
+  let privacyDetail: Round3Result["privacyDetail"];
 
   let opSeq = 1;
   const actDP = async (s: { sock: Socket; token: string }, code: string, snap: any, action: Record<string, unknown>) => {
@@ -161,7 +162,11 @@ export async function runDrawingGameRound3(mode: Mode, title: string, min: numbe
         if (res) {
           if (res.snapshot) snaps.set(s.seat, res.snapshot);
           if (res.ok) acted = true;
-          else if (res.error && res.error !== lastErr) { lastErr = res.error; console.log(`[${mode}] act err:`, res.error); }
+          else if (res.error?.includes("另一页面接管")) {
+            const j = await callAck(s.sock, "dp:join", { code, token: s.token });
+            if (j?.snapshot) snaps.set(s.seat, j.snapshot);
+            acted = true;
+          } else if (res.error && res.error !== lastErr) { lastErr = res.error; console.log(`[${mode}] act err:`, res.error); }
         }
       }
       if (acted) idleStreak = 0;
@@ -205,10 +210,11 @@ export async function runDrawingGameRound3(mode: Mode, title: string, min: numbe
       await a.waitForTimeout(600);
 
       normalSettled = await driveDP(code, seats, async () => {
-        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB);
+        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB, tap);
       }, [a, b]);
       await a.waitForTimeout(400);
       layoutIssues.push(...(await checkOverflow(a, `${mode}-normal-host-settle`)), ...(await checkOverflow(b, `${mode}-normal-guest-settle`)));
+      privacyDetail = tap.privacyDetail();
       privacyOk = tap.privacyOk();
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
@@ -263,8 +269,8 @@ export async function runDrawingGameRound3(mode: Mode, title: string, min: numbe
       }
       if (partySettled) {
         await a.waitForTimeout(300);
+        layoutIssues.push(...(await saveSettleShots(a, b, mode)));
         layoutIssues.push(...(await checkOverflow(a, `${mode}-party-host-settle`)), ...(await checkOverflow(b, `${mode}-party-guest-settle`)));
-        await saveSettleShots(a, b, mode);
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false) && !(await again.isDisabled().catch(() => true))) {
@@ -296,7 +302,10 @@ export async function runDrawingGameRound3(mode: Mode, title: string, min: numbe
         await actDP({ sock: socks[i], token: tokens[i] }, code, j.snapshot, { type: "READY" });
       }
       const j0 = await callAck(socks[0], "dp:join", { code, token: tokens[0] });
-      await actDP({ sock: socks[0], token: tokens[0] }, code, j0.snapshot, { type: "START" });
+      const startRes = await actDP({ sock: socks[0], token: tokens[0] }, code, j0.snapshot, { type: "START" });
+      const afterStart = startRes?.snapshot ?? (await callAck(socks[0], "dp:join", { code, token: tokens[0] }))?.snapshot;
+      const startedOk = (startRes?.ok !== false) && Boolean(afterStart?.view && afterStart.view.phase !== "lobby" && afterStart.stage !== "lobby");
+      if (!startedOk) console.log(`[${mode}] maxPlayers START failed: ok=${startRes?.ok} err=${startRes?.error}`);
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
       await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `dp:${code}`, v: tokens[0] });
       await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `dp:${code}`, v: tokens[1] });
@@ -306,7 +315,7 @@ export async function runDrawingGameRound3(mode: Mode, title: string, min: numbe
       await a.waitForTimeout(800);
       const iss = [...(await checkOverflow(a, `${mode}-max${max}-host`)), ...(await checkOverflow(b, `${mode}-max${max}-guest`))];
       layoutIssues.push(...iss);
-      maxPlayersR1Ok = iss.length === 0;
+      maxPlayersR1Ok = startedOk && iss.length === 0;
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
     }
@@ -327,6 +336,7 @@ export async function runDrawingGameRound3(mode: Mode, title: string, min: numbe
       timeoutOk: true,
       rematchAndBackOk,
       privacyOk,
+      privacyDetail,
       ruleChecks: mode === "tp"
         ? [
             { name: "传情画意开局初始化主题投票与全员链条", ok: g0.phase === "THEME" && g0.chains.length === min },

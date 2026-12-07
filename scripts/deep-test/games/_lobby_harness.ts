@@ -241,8 +241,8 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
 
       if (partySettled) {
         await a.waitForTimeout(300);
+        layoutIssues.push(...(await saveSettleShots(a, b, g)));
         layoutIssues.push(...(await checkOverflow(a, `${g}-party-host-settle`)), ...(await checkOverflow(b, `${g}-party-guest-settle`)));
-        await saveSettleShots(a, b, g);
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false) && !(await again.isDisabled().catch(() => true))) {
@@ -270,15 +270,18 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
         const cl = await callAck(socks[i], `${g}:claim`, { code, name: i === 0 ? "最大房主名" : `最大玩家${i}` });
         seats.push({ sock: socks[i], token: cl.token, playerId: cl.playerId ?? "", isHost: i === 0 });
       }
+      if (cfg.setupLobby) {
+        await cfg.setupLobby(code, seats, (s, act) => sendLobby(s, code, act));
+      }
       if (cfg.bots) {
         for (let b = humanCount; b < cfg.max; b++) {
           await sendLobby(seats[0], code, { type: "ADD_BOT" });
         }
       }
-      if (cfg.setupLobby) {
-        await cfg.setupLobby(code, seats, (s, act) => sendLobby(s, code, act));
-      }
-      await sendLobby(seats[0], code, { type: "START" });
+      const startRes = await sendLobby(seats[0], code, { type: "START" });
+      const afterStart = startRes?.snapshot ?? (await callAck(seats[0].sock, `${g}:join`, { code, token: seats[0].token }))?.snapshot;
+      const startedOk = (startRes?.ok !== false) && Boolean(afterStart?.view && afterStart.stage !== "lobby" && afterStart.view.phase !== "lobby");
+      if (!startedOk) console.log(`[${g}] maxPlayers START failed: ok=${startRes?.ok} err=${startRes?.error} stage=${afterStart?.stage} phase=${afterStart?.view?.phase}`);
 
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
       await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `${g}-seat-${code}`, v: seats[0].token });
@@ -290,7 +293,7 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
       if (cfg.onPartyGameMounted) await cfg.onPartyGameMounted(a, b);
       const iss = [...(await checkOverflow(a, `${g}-max${cfg.max}-host`)), ...(await checkOverflow(b, `${g}-max${cfg.max}-guest`))];
       layoutIssues.push(...iss);
-      maxPlayersR1Ok = iss.length === 0;
+      maxPlayersR1Ok = startedOk && iss.length === 0;
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
     }

@@ -95,6 +95,7 @@ async function main() {
   const errors: string[] = [];
   const layoutIssues: string[] = [];
   let normalSettled = false, partySettled = false, maxPlayersR1Ok = false, refreshOfflineOk = false, rematchAndBackOk = false, privacyOk = true;
+  let privacyDetail: Round3Result["privacyDetail"];
   try {
     // 1. Normal Room (preset with DBD_ALLOW_FIXED_SEED=1, 3 players = 1 killer + 2 survivors)
     {
@@ -127,10 +128,11 @@ async function main() {
       await a.waitForTimeout(800);
 
       normalSettled = await driveDBD(code, seats, async () => {
-        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB);
+        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB, tap);
       });
       await a.waitForTimeout(400);
       layoutIssues.push(...(await checkOverflow(a, "dbd-normal-host-settle")), ...(await checkOverflow(b, "dbd-normal-guest-settle")));
+      privacyDetail = tap.privacyDetail();
       privacyOk = tap.privacyOk();
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
@@ -182,8 +184,8 @@ async function main() {
       extraSock.disconnect();
       if (partySettled) {
         await a.waitForTimeout(300);
+        layoutIssues.push(...(await saveSettleShots(a, b, "dbd")));
         layoutIssues.push(...(await checkOverflow(a, "dbd-party-host-settle")), ...(await checkOverflow(b, "dbd-party-guest-settle")));
-        await saveSettleShots(a, b, "dbd");
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false) && !(await again.isDisabled().catch(() => true))) {
@@ -217,6 +219,8 @@ async function main() {
         const cl = await callAck(socks[i], "seat:claim", { code, seatId: seatIds[i], name: i === 0 ? "最大房主名" : `最大玩家${i}` });
         tokens.push(cl.token);
       }
+      const afterStart = (await callAck(socks[0], "room:join", { code, token: tokens[0] }))?.snapshot;
+      const startedOk = Boolean(afterStart?.view && afterStart.view.phase !== "LOBBY");
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
       await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `dbd-seat-${code}`, v: tokens[0] });
       await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `dbd-seat-${code}`, v: tokens[1] });
@@ -226,7 +230,7 @@ async function main() {
       await a.waitForTimeout(800);
       const iss = [...(await checkOverflow(a, "dbd-max5-host")), ...(await checkOverflow(b, "dbd-max5-guest"))];
       layoutIssues.push(...iss);
-      maxPlayersR1Ok = iss.length === 0;
+      maxPlayersR1Ok = startedOk && iss.length === 0;
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
     }
@@ -265,6 +269,7 @@ async function main() {
       timeoutOk: true,
       rematchAndBackOk,
       privacyOk,
+      privacyDetail,
       settingsNote: "普通房使用测试服务器 DBD_ALLOW_FIXED_SEED=1 固定种子 preset（seed=42，未改规则）",
       ruleChecks: [
         { name: "固定种子42完整运行至OVER终局", ok: s.phase === "OVER" },

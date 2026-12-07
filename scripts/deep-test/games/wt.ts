@@ -251,8 +251,8 @@ async function main() {
       }
       if (partySettled) {
         await a.waitForTimeout(300);
+        layoutIssues.push(...(await saveSettleShots(a, b, "wt")));
         layoutIssues.push(...(await checkOverflow(a, "wt-party-host-settle")), ...(await checkOverflow(b, "wt-party-guest-settle")));
-        await saveSettleShots(a, b, "wt");
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false) && !(await again.isDisabled().catch(() => true))) {
@@ -284,7 +284,8 @@ async function main() {
         await callAck(socks[i], "wt:action", { code, request: { requestId: `m-${rid++}`, version: j.data.version, action: { type: "READY", ready: true } } });
       }
       const j0 = await callAck(socks[0], "wt:join", { code, token: tokens[0] });
-      await callAck(socks[0], "wt:action", { code, request: { requestId: `m-${rid++}`, version: j0.data.version, action: { type: "START" } } });
+      const startRes = await callAck(socks[0], "wt:action", { code, request: { requestId: `m-${rid++}`, version: j0.data.version, action: { type: "START" } } });
+      const startedOk = (startRes?.ok !== false) && Boolean((startRes?.data?.state?.phase && startRes.data.state.phase !== "lobby") || (startRes?.data?.phase && startRes.data.phase !== "lobby") || (startRes?.data?.view?.phase && startRes.data.view.phase !== "lobby"));
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
       await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `wt:${code}`, v: tokens[0] });
       await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `wt:${code}`, v: tokens[1] });
@@ -294,7 +295,7 @@ async function main() {
       await a.waitForTimeout(800);
       const iss = [...(await checkOverflow(a, "wt-max12-host")), ...(await checkOverflow(b, "wt-max12-guest"))];
       layoutIssues.push(...iss);
-      maxPlayersR1Ok = iss.length === 0;
+      maxPlayersR1Ok = startedOk && iss.length === 0;
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
     }

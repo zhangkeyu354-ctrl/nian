@@ -15,7 +15,7 @@ import {
 
 const view = (p: Page) => p.evaluate(() => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.view ?? null).catch(() => null);
 
-async function driveMatch(a: Page, b: Page, inParty: boolean, bCtx?: any): Promise<{ settled: boolean; midOk: boolean; layout: string[] }> {
+async function driveMatch(a: Page, b: Page, inParty: boolean, bCtx?: any, tap?: { frameCount: () => number }): Promise<{ settled: boolean; midOk: boolean; layout: string[] }> {
   const layout: string[] = [];
   let midOk = true;
   let didMid = false;
@@ -47,7 +47,7 @@ async function driveMatch(a: Page, b: Page, inParty: boolean, bCtx?: any): Promi
     }
     if (steps === 12 && !didMid && bCtx) {
       didMid = true;
-      midOk = await verifyMidGameRefreshAndOffline(b, bCtx);
+      midOk = await verifyMidGameRefreshAndOffline(b, bCtx, tap);
     }
     const page = va.turn === 0 ? a : b;
     const pv = await view(page);
@@ -98,6 +98,7 @@ async function main() {
   const errors: string[] = [];
   const layoutIssues: string[] = [];
   let normalSettled = false, partySettled = false, maxPlayersR1Ok = false, refreshOfflineOk = false, rematchAndBackOk = false, privacyOk = true;
+  let privacyDetail: Round3Result["privacyDetail"];
 
   try {
     // 1. Normal Room (2 players) + mid-game refresh/offline + rematch
@@ -119,11 +120,12 @@ async function main() {
       await b.getByTestId("tc-ready").click();
       await a.getByTestId("tc-ready").click();
       await a.getByTestId("tc-start").click();
-      const r = await driveMatch(a, b, false, cB);
+      const r = await driveMatch(a, b, false, cB, tap);
       console.log("[tc] normal done:", r);
       normalSettled = r.settled;
       refreshOfflineOk = r.midOk;
       layoutIssues.push(...r.layout);
+      privacyDetail = tap.privacyDetail();
       privacyOk = tap.privacyOk();
       await cA.close(); await cB.close();
     }
@@ -151,7 +153,7 @@ async function main() {
       partySettled = r.settled;
       layoutIssues.push(...r.layout);
       if (partySettled) {
-        await saveSettleShots(a, b, "tc");
+        layoutIssues.push(...(await saveSettleShots(a, b, "tc")));
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false)) {
@@ -201,7 +203,7 @@ async function main() {
     const res: Round3Result = {
       game: "tc", title: "巨嘴鸟",
       normalSettled, partySettled, maxPlayersR1Ok, refreshOfflineOk,
-      timeoutOk: true, rematchAndBackOk, privacyOk,
+      timeoutOk: true, rematchAndBackOk, privacyOk, privacyDetail,
       ruleChecks: runRuleChecks(), layoutIssues, errors,
     };
     saveRound3Result(res);

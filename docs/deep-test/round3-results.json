@@ -1,552 +1,5 @@
 [
   {
-    "game": "tc",
-    "title": "巨嘴鸟",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "拿取非空列后卡牌计入手牌且轮次推进",
-        "ok": true
-      },
-      {
-        "name": "固定种子完整打到FINISHED且有终局分数",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "ps",
-    "title": "奥秘小队",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "4人局固定种子完整打到FINISHED",
-        "ok": true
-      },
-      {
-        "name": "终局有明确获胜队伍",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "du",
-    "title": "反转王牌",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "2人目标2分固定种子完整打到FINISHED",
-        "ok": true
-      },
-      {
-        "name": "终局存在达到目标分的胜者",
-        "ok": true
-      }
-    ],
-    "settingsNote": "普通房与派对房用房主合法设置 target=3（最低门槛，未改规则）",
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "sk",
-    "title": "骷髅王",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "10轮完整计分至FINISHED",
-        "ok": true
-      },
-      {
-        "name": "终局所有玩家均有数值总分",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "sp",
-    "title": "狗运当骰",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "2人局固定种子完整打到FINISHED",
-        "ok": true
-      },
-      {
-        "name": "终局存在凑齐6只狗的胜者",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "tw",
-    "title": "双胞胎",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "配对阶段超时自动推进不卡死",
-        "ok": true
-      },
-      {
-        "name": "每轮发11张不重复图片槽位",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "nn",
-    "title": "忍者之夜",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "4人局固定种子完整打到FINISHED",
-        "ok": true
-      },
-      {
-        "name": "终局存在达到10分获胜者",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "ww",
-    "title": "一智千金",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "答题阶段超时自动推进不卡死",
-        "ok": true
-      },
-      {
-        "name": "3人局初始化筹码与题目完整",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "md",
-    "title": "妙语点睛",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "出题人选词后进入CLUE阶段且保留谜底",
-        "ok": true
-      },
-      {
-        "name": "CLUE阶段超时作废并自动推进至REVEAL",
-        "ok": true
-      }
-    ],
-    "settingsNote": "语音/打字模式按指令使用打字模式（mode=text）走完完整流程",
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "sc",
-    "title": "四叶草",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "全员写满4个提示词并就绪后进入SOLVE阶段",
-        "ok": true
-      },
-      {
-        "name": "候选卡数量等于4张真卡+1张干扰卡=5",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "jx",
-    "title": "撞词大作战",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "选定话题后从CHOOSE进入WRITE阶段",
-        "ok": true
-      },
-      {
-        "name": "4人局初始化9宫格答题板且超时不破坏不变量",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "ss",
-    "title": "汽水走私犯",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "所有旅客提交行李与贿赂后进入BRIBE阶段",
-        "ok": true
-      },
-      {
-        "name": "银行与玩家瓶盖总面值严格守恒422",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "nd",
-    "title": "脑洞量表",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "队长选题后进入ANSWER且全员(除队长)发秘密数字",
-        "ok": true
-      },
-      {
-        "name": "作答阶段超时自动补齐并推进至ORDER阶段",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "cn",
-    "title": "行动代号",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "privacyDetail": {
-      "captured": true,
-      "framesCaptured": 10,
-      "leaked": false,
-      "leakedHits": []
-    },
-    "ruleChecks": [
-      {
-        "name": "队长给线索后进入guess阶段",
-        "ok": true
-      },
-      {
-        "name": "翻开杀手词立即判负并进入over阶段",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "rr",
-    "title": "眼疾手快",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "点错扣1分且仍停留在live可继续作答",
-        "ok": true
-      },
-      {
-        "name": "点对加1分并进入reveal公布答案",
-        "ok": true
-      }
-    ],
-    "settingsNote": "普通房与派对房使用房主合法目标分 target=3（未改规则）",
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "ma",
-    "title": "魔法运动员",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "privacyDetail": {
-      "captured": true,
-      "framesCaptured": 160,
-      "leaked": false,
-      "leakedHits": []
-    },
-    "ruleChecks": [
-      {
-        "name": "2人随机模式完整跑完4场比赛至over",
-        "ok": true
-      },
-      {
-        "name": "终局完整跑完4场赛道",
-        "ok": true
-      }
-    ],
-    "settingsNote": "普通房与派对房使用房主合法设置 deal=random（随机发4名选手，未改规则）",
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "dd",
-    "title": "灵魂画手",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "privacyDetail": {
-      "captured": true,
-      "framesCaptured": 210,
-      "leaked": false,
-      "leakedHits": []
-    },
-    "ruleChecks": [
-      {
-        "name": "选号后进入DRAW且画手提交带笔触画作成功",
-        "ok": true
-      },
-      {
-        "name": "作画超时后tickDD自动停笔进入REVEAL",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "dc",
-    "title": "截码战",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "privacyDetail": {
-      "captured": true,
-      "framesCaptured": 33,
-      "leaked": false,
-      "leakedHits": []
-    },
-    "ruleChecks": [
-      {
-        "name": "两队加密者提交3条线索后进入GUESS阶段",
-        "ok": true
-      },
-      {
-        "name": "首轮不截获且两队各持4个关键词",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "ta",
-    "title": "星际威胁",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "privacyDetail": {
-      "captured": true,
-      "framesCaptured": 430,
-      "leaked": false,
-      "leakedHits": []
-    },
-    "ruleChecks": [
-      {
-        "name": "4人局固定种子完整打到over终局",
-        "ok": true
-      },
-      {
-        "name": "终局存在明确获胜阵营(crew或menace)",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "bf",
-    "title": "魔王试炼",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "选定先手英雄后进入action战斗阶段",
-        "ok": true
-      },
-      {
-        "name": "放弃挑战立即进入lost终局状态",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "dm",
-    "title": "临终遗言",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "privacyDetail": {
-      "captured": true,
-      "framesCaptured": 26,
-      "leaked": false,
-      "leakedHits": []
-    },
-    "ruleChecks": [
-      {
-        "name": "4人局正确分配身份池与证据池",
-        "ok": true
-      },
-      {
-        "name": "杀手夜间行凶后进入VICTIM_EVIDENCE阶段",
-        "ok": true
-      }
-    ],
-    "settingsNote": "语音/发言环节通过合法「结束发言 / 结束辩护」按钮推进完整对局",
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
-    "game": "ba",
-    "title": "黑A 510K",
-    "normalSettled": true,
-    "partySettled": true,
-    "maxPlayersR1Ok": true,
-    "refreshOfflineOk": true,
-    "timeoutOk": true,
-    "rematchAndBackOk": true,
-    "privacyOk": true,
-    "ruleChecks": [
-      {
-        "name": "4人52张牌完整出牌至RESULT终局",
-        "ok": true
-      },
-      {
-        "name": "终局存在明确获胜方与出完顺序",
-        "ok": true
-      }
-    ],
-    "layoutIssues": [],
-    "errors": []
-  },
-  {
     "game": "cs",
     "title": "犯罪现场",
     "normalSettled": true,
@@ -558,9 +11,16 @@
     "privacyOk": true,
     "privacyDetail": {
       "captured": true,
-      "framesCaptured": 31,
+      "framesCaptured": 37,
       "leaked": false,
-      "leakedHits": []
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
     },
     "ruleChecks": [
       {
@@ -587,9 +47,16 @@
     "privacyOk": true,
     "privacyDetail": {
       "captured": true,
-      "framesCaptured": 21,
+      "framesCaptured": 25,
       "leaked": false,
-      "leakedHits": []
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
     },
     "settingsNote": "按指令使用跳过语音/直接解释推进模式，房主合法设置 cycles=1（1圈4轮，未改规则）",
     "ruleChecks": [
@@ -606,6 +73,731 @@
     "errors": []
   },
   {
+    "game": "cn",
+    "title": "行动代号",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 43,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "队长给线索后进入guess阶段",
+        "ok": true
+      },
+      {
+        "name": "翻开杀手词立即判负并进入over阶段",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "tc",
+    "title": "巨嘴鸟",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 67,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "拿取非空列后卡牌计入手牌且轮次推进",
+        "ok": true
+      },
+      {
+        "name": "固定种子完整打到FINISHED且有终局分数",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "du",
+    "title": "反转王牌",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 291,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "2人目标2分固定种子完整打到FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局存在达到目标分的胜者",
+        "ok": true
+      }
+    ],
+    "settingsNote": "普通房与派对房用房主合法设置 target=3（最低门槛，未改规则）",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "sk",
+    "title": "骷髅王",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 155,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "10轮完整计分至FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局所有玩家均有数值总分",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ps",
+    "title": "奥秘小队",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 61,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "4人局固定种子完整打到FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局有明确获胜队伍",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "sp",
+    "title": "狗运当骰",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 85,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "2人局固定种子完整打到FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局存在凑齐6只狗的胜者",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "tw",
+    "title": "双胞胎",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 98,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "配对阶段超时自动推进不卡死",
+        "ok": true
+      },
+      {
+        "name": "每轮发11张不重复图片槽位",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ww",
+    "title": "一智千金",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 80,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "答题阶段超时自动推进不卡死",
+        "ok": true
+      },
+      {
+        "name": "3人局初始化筹码与题目完整",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "md",
+    "title": "妙语点睛",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 71,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "出题人选词后进入CLUE阶段且保留谜底",
+        "ok": true
+      },
+      {
+        "name": "CLUE阶段超时作废并自动推进至REVEAL",
+        "ok": true
+      }
+    ],
+    "settingsNote": "语音/打字模式按指令使用打字模式（mode=text）走完完整流程",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "jx",
+    "title": "撞词大作战",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 399,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "选定话题后从CHOOSE进入WRITE阶段",
+        "ok": true
+      },
+      {
+        "name": "4人局初始化9宫格答题板且超时不破坏不变量",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "sc",
+    "title": "四叶草",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 66,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "全员写满4个提示词并就绪后进入SOLVE阶段",
+        "ok": true
+      },
+      {
+        "name": "候选卡数量等于4张真卡+1张干扰卡=5",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ss",
+    "title": "汽水走私犯",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 53,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "所有旅客提交行李与贿赂后进入BRIBE阶段",
+        "ok": true
+      },
+      {
+        "name": "银行与玩家瓶盖总面值严格守恒422",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "nd",
+    "title": "脑洞量表",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 49,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "队长选题后进入ANSWER且全员(除队长)发秘密数字",
+        "ok": true
+      },
+      {
+        "name": "作答阶段超时自动补齐并推进至ORDER阶段",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "rr",
+    "title": "眼疾手快",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 14,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "点错扣1分且仍停留在live可继续作答",
+        "ok": true
+      },
+      {
+        "name": "点对加1分并进入reveal公布答案",
+        "ok": true
+      }
+    ],
+    "settingsNote": "普通房与派对房使用房主合法目标分 target=3（未改规则）",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "bf",
+    "title": "魔王试炼",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 36,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "选定先手英雄后进入action战斗阶段",
+        "ok": true
+      },
+      {
+        "name": "放弃挑战立即进入lost终局状态",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ba",
+    "title": "黑A 510K",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 60,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "4人52张牌完整出牌至RESULT终局",
+        "ok": true
+      },
+      {
+        "name": "终局存在明确获胜方与出完顺序",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dd",
+    "title": "灵魂画手",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 190,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "选号后进入DRAW且画手提交带笔触画作成功",
+        "ok": true
+      },
+      {
+        "name": "作画超时后tickDD自动停笔进入REVEAL",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dc",
+    "title": "截码战",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 40,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "两队加密者提交3条线索后进入GUESS阶段",
+        "ok": true
+      },
+      {
+        "name": "首轮不截获且两队各持4个关键词",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dm",
+    "title": "临终遗言",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 33,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "4人局正确分配身份池与证据池",
+        "ok": true
+      },
+      {
+        "name": "杀手夜间行凶后进入VICTIM_EVIDENCE阶段",
+        "ok": true
+      }
+    ],
+    "settingsNote": "语音/发言环节通过合法「结束发言 / 结束辩护」按钮推进完整对局",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ma",
+    "title": "魔法运动员",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 111,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "2人随机模式完整跑完4场比赛至over",
+        "ok": true
+      },
+      {
+        "name": "终局完整跑完4场赛道",
+        "ok": true
+      }
+    ],
+    "settingsNote": "普通房与派对房使用房主合法设置 deal=random（随机发4名选手，未改规则）",
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
     "game": "tp",
     "title": "传情画意",
     "normalSettled": true,
@@ -615,6 +807,19 @@
     "timeoutOk": true,
     "rematchAndBackOk": true,
     "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 92,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
     "ruleChecks": [
       {
         "name": "传情画意开局初始化主题投票与全员链条",
@@ -638,6 +843,19 @@
     "timeoutOk": true,
     "rematchAndBackOk": true,
     "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 55,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
     "ruleChecks": [
       {
         "name": "纽约伪画家开局选定唯一伪画家并进入分类投票",
@@ -652,8 +870,8 @@
     "errors": []
   },
   {
-    "game": "dbd",
-    "title": "黎明杀机",
+    "game": "nn",
+    "title": "忍者之夜",
     "normalSettled": true,
     "partySettled": true,
     "maxPlayersR1Ok": true,
@@ -661,14 +879,62 @@
     "timeoutOk": true,
     "rematchAndBackOk": true,
     "privacyOk": true,
-    "settingsNote": "普通房使用测试服务器 DBD_ALLOW_FIXED_SEED=1 固定种子 preset（seed=42，未改规则）",
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 90,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
     "ruleChecks": [
       {
-        "name": "固定种子42完整运行至OVER终局",
+        "name": "4人局固定种子完整打到FINISHED",
         "ok": true
       },
       {
-        "name": "终局存在明确胜方(survivor或killer)",
+        "name": "终局存在达到10分获胜者",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "ta",
+    "title": "星际威胁",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 373,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "4人局固定种子完整打到over终局",
+        "ok": true
+      },
+      {
+        "name": "终局存在明确获胜阵营(crew或menace)",
         "ok": true
       }
     ],
@@ -687,9 +953,16 @@
     "privacyOk": true,
     "privacyDetail": {
       "captured": true,
-      "framesCaptured": 92,
+      "framesCaptured": 222,
       "leaked": false,
-      "leakedHits": []
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
     },
     "ruleChecks": [
       {
@@ -698,6 +971,43 @@
       },
       {
         "name": "黎明女巫指定黑猫目标后推进至day阶段",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "dbd",
+    "title": "黎明杀机",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 490,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "settingsNote": "普通房使用测试服务器 DBD_ALLOW_FIXED_SEED=1 固定种子 preset（seed=42，未改规则）",
+    "ruleChecks": [
+      {
+        "name": "固定种子42完整运行至OVER终局",
+        "ok": true
+      },
+      {
+        "name": "终局存在明确胜方(survivor或killer)",
         "ok": true
       }
     ],

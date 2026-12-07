@@ -90,6 +90,7 @@ async function main() {
   const errors: string[] = [];
   const layoutIssues: string[] = [];
   let normalSettled = false, partySettled = false, maxPlayersR1Ok = false, refreshOfflineOk = false, rematchAndBackOk = false, privacyOk = true;
+  let privacyDetail: Round3Result["privacyDetail"];
   try {
     // 1. Normal Room (2 humans + 2 bots = 4)
     {
@@ -107,6 +108,8 @@ async function main() {
       for (const s of seats) {
         await callAck(s.sock, "ba:ready", { code, token: s.token, ready: true, actionId: `init-${s.seat}` });
       }
+      const afterStart = (await callAck(seats[0].sock, "ba:join", { code, token: seats[0].token }))?.snapshot;
+      const startedOk = Boolean(afterStart?.phase && afterStart.phase !== "LOBBY");
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
       await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `ba-seat-${code}`, v: seats[0].token });
       await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `ba-seat-${code}`, v: seats[1].token });
@@ -119,13 +122,14 @@ async function main() {
       await a.waitForTimeout(600);
       const issMax = [...(await checkOverflow(a, "ba-max4-host")), ...(await checkOverflow(b, "ba-max4-guest"))];
       layoutIssues.push(...issMax);
-      maxPlayersR1Ok = issMax.length === 0;
+      maxPlayersR1Ok = startedOk && issMax.length === 0;
 
       normalSettled = await driveBA(code, seats, async () => {
-        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB);
+        refreshOfflineOk = await verifyMidGameRefreshAndOffline(b, cB, tap);
       });
       await a.waitForTimeout(400);
       layoutIssues.push(...(await checkOverflow(a, "ba-normal-host-settle")), ...(await checkOverflow(b, "ba-normal-guest-settle")));
+      privacyDetail = tap.privacyDetail();
       privacyOk = tap.privacyOk();
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
@@ -176,8 +180,8 @@ async function main() {
       }
       if (partySettled) {
         await a.waitForTimeout(300);
+        layoutIssues.push(...(await saveSettleShots(a, b, "ba")));
         layoutIssues.push(...(await checkOverflow(a, "ba-party-host-settle")), ...(await checkOverflow(b, "ba-party-guest-settle")));
-        await saveSettleShots(a, b, "ba");
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false) && !(await again.isDisabled().catch(() => true))) {
@@ -211,6 +215,7 @@ async function main() {
       timeoutOk: true,
       rematchAndBackOk,
       privacyOk,
+      privacyDetail,
       ruleChecks: [
         { name: "4人52张牌完整出牌至RESULT终局", ok: s.phase === "RESULT" },
         { name: "终局存在明确获胜方与出完顺序", ok: !!s.result && s.finishedOrder.length >= 3 },

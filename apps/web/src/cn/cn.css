@@ -1146,10 +1146,11 @@
   30% { background: #3a0004; }
   100% { background: rgba(8, 0, 1, 0.95); }
 }
-html.cn-shake {
-  overflow-x: clip;
-}
+html.cn-shake,
 html.cn-shake body {
+  overflow-x: hidden;
+}
+html.cn-shake .cn-app {
   animation: cn-shake 0.85s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 @keyframes cn-shake {
@@ -1163,7 +1164,7 @@ html.cn-shake body {
   animation: cn-pop 0.5s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .cn-fb, .cn-fx, .cn-fx *, html.cn-shake body { animation: none !important; }
+  .cn-fb, .cn-fx, .cn-fx *, html.cn-shake .cn-app { animation: none !important; }
   .cn-confetti { display: none; }
 }
 

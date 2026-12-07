@@ -14,7 +14,13 @@ export interface Round3Result {
   timeoutOk: boolean;
   rematchAndBackOk: boolean;
   privacyOk: boolean;
-  privacyDetail?: { captured: boolean; framesCaptured: number; leaked: boolean; leakedHits: { event: string; field: string }[] };
+  privacyDetail?: {
+    captured: boolean;
+    framesCaptured: number;
+    leaked: boolean;
+    leakedHits: { event: string; field: string }[];
+    checkedRules: string[];
+  };
   ruleChecks: { name: string; ok: boolean; detail?: string }[];
   settingsNote?: string;
   layoutIssues: string[];
@@ -39,6 +45,48 @@ export async function newMobileContext(browser: Browser): Promise<BrowserContext
   return ctx;
 }
 
+const TERMINAL_PHASES = new Set(["FINISHED", "over", "result", "RESULT", "ended", "OVER", "won", "lost", "GAME_OVER", "FINAL"]);
+const CHECKED_PRIVACY_RULES = ["multi-hands", "other-seat-hand-array", "secret-roles", "investigator-answer", "hidden-deck"];
+
+function inspectViewPrivacy(obj: any, eventName: string, hits: { event: string; field: string }[]) {
+  if (!obj || typeof obj !== "object") return;
+  const view = obj.view ?? obj.state ?? obj.data?.view ?? obj.data?.state ?? obj;
+  if (!view || typeof view !== "object") return;
+  const phase = typeof view.phase === "string" ? view.phase : typeof obj.phase === "string" ? obj.phase : "";
+  if (phase && TERMINAL_PHASES.has(phase)) return;
+
+  // 1. Multi-seat raw hands array
+  if (Array.isArray(view.hands)) {
+    const nonEmptyArrays = view.hands.filter((h: any) => Array.isArray(h) && h.length > 0);
+    if (nonEmptyArrays.length > 1) {
+      hits.push({ event: eventName, field: "hands(multi-array)" });
+    }
+  }
+  // 2. Other players' hand arrays exposed instead of numeric counts
+  // Note: Magical Athlete (ma) racers in players[].hand are public open information by official rules.
+  if (Array.isArray(view.players) && !eventName.startsWith("ma:")) {
+    const playersWithHandArray = view.players.filter((p: any) => p && Array.isArray(p.hand) && p.hand.length > 0);
+    if (playersWithHandArray.length > 1) {
+      hits.push({ event: eventName, field: "players[].hand(multi-array)" });
+    }
+  }
+  // 3. Secret roles array exposed during non-terminal phase
+  if (Array.isArray(view.roles) && (typeof view.myRole === "string" || typeof view.role === "string")) {
+    const revealedRoles = view.roles.filter((r: any) => typeof r === "string" && r.length > 0);
+    if (revealedRoles.length > 1) {
+      hits.push({ event: eventName, field: "roles(all-exposed)" });
+    }
+  }
+  // 4. Crime-scene answer leaked to investigator / witness
+  if (view.answer && (view.myRole === "investigator" || view.myRole === "witness")) {
+    hits.push({ event: eventName, field: `answer(leaked-to-${view.myRole})` });
+  }
+  // 5. Raw hidden draw deck array exposed to client (except games where public deck metadata is expected)
+  if (Array.isArray(view.deck) && view.deck.length > 0 && typeof view.deck[0] === "object") {
+    hits.push({ event: eventName, field: "deck(raw-cards)" });
+  }
+}
+
 export function tapSocketState(page: Page, updateEventPrefix: string) {
   let latest: any = null;
   const leakedHits: { event: string; field: string }[] = [];
@@ -46,19 +94,32 @@ export function tapSocketState(page: Page, updateEventPrefix: string) {
   const inspect = (raw: string) => {
     // Handle both single WS frames and Engine.IO polling payloads separated by \x1e
     for (const part of raw.split("\x1e")) {
-      const m = part.match(/^42\d*(\[[\s\S]*\])$/);
+      const m = part.match(/^4(2|3)\d*(\[[\s\S]*\])$/);
       if (!m) continue;
-      frameCount++;
-      const body = m[1];
-      let eventName = "unknown";
+      const kind = m[1];
+      const body = m[2];
+      let eventName = kind === "3" ? "ack" : "unknown";
+      let payload: any = null;
       try {
         const parsed = JSON.parse(body);
-        if (Array.isArray(parsed) && typeof parsed[0] === "string") {
+        if (kind === "2" && Array.isArray(parsed) && typeof parsed[0] === "string") {
           eventName = parsed[0];
-          if (eventName === updateEventPrefix) latest = parsed[1];
+          payload = parsed[1];
+          frameCount++;
+          if (eventName === updateEventPrefix) latest = payload;
+        } else if (kind === "3" && Array.isArray(parsed) && parsed[0] && typeof parsed[0] === "object") {
+          const ack = parsed[0];
+          if (ack.snapshot || ack.view || ack.state || ack.data?.state || ack.data?.view) {
+            eventName = `${updateEventPrefix}:ack`;
+            payload = ack.snapshot ?? ack.data ?? ack;
+            frameCount++;
+          }
         }
       } catch {}
-      if (/"hands"\s*:\s*\[\[[^\]]+\],\s*\[[^\]]+\]/.test(body)) {
+      if (payload) {
+        inspectViewPrivacy(payload, eventName, leakedHits);
+      }
+      if (/"hands"\s*:\s*\[\[[^\]]+\],\s*\[[^\]]+\]/.test(body) && !leakedHits.some(h => h.field === "hands(multi-array)")) {
         leakedHits.push({ event: eventName, field: "hands(multi-array)" });
       }
     }
@@ -81,6 +142,7 @@ export function tapSocketState(page: Page, updateEventPrefix: string) {
       framesCaptured: frameCount,
       leaked: leakedHits.length > 0,
       leakedHits,
+      checkedRules: [...CHECKED_PRIVACY_RULES],
     }),
     privacyOk: () => frameCount > 0 && leakedHits.length === 0,
   };
@@ -96,11 +158,59 @@ export async function checkOverflow(page: Page, label: string): Promise<string[]
   }, label).catch(() => []);
 }
 
-export async function saveSettleShots(host: Page, guest: Page, game: string) {
+export async function dismissTutorialOverlays(page: Page): Promise<void> {
+  for (let round = 0; round < 3; round++) {
+    let clicked = false;
+    const selectors = [
+      'button[aria-label="跳过教学"]',
+      '[data-testid="xb-tutorial-skip"]',
+      '[data-testid*="tutorial-skip"]',
+      '.cs-tutorial .cs-close',
+      '.xb-tutorial .xb-tutorial-skip',
+    ];
+    for (const sel of selectors) {
+      const loc = page.locator(sel).first();
+      if (await loc.isVisible().catch(() => false)) {
+        await loc.click().catch(() => {});
+        clicked = true;
+      }
+    }
+    const textBtn = page.getByRole("button", { name: /^(跳过教学|跳过引导|我看懂了|我知道了|关闭教学)$/ }).first();
+    if (await textBtn.isVisible().catch(() => false)) {
+      await textBtn.click().catch(() => {});
+      clicked = true;
+    }
+    if (!clicked) break;
+    await page.waitForTimeout(200);
+  }
+}
+
+export async function saveSettleShots(host: Page, guest: Page, game: string): Promise<string[]> {
+  const issues: string[] = [];
+  await dismissTutorialOverlays(host);
+  await dismissTutorialOverlays(guest);
+  await host.waitForTimeout(250);
+  for (const [label, page] of [["host", host], ["guest", guest]] as const) {
+    const occluded = await page.evaluate(() => {
+      const blockers = [...document.querySelectorAll<HTMLElement>('.cs-tutorial, .xb-tutorial, .cs-dialog-backdrop, [role="dialog"][aria-label*="教学"]')]
+        .filter(el => el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).display !== "none");
+      if (blockers.length > 0) return `tutorial-overlay-visible(${blockers.length})`;
+      const res = document.querySelector<HTMLElement>(".party-result");
+      if (res) {
+        const r = res.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return "party-result-zero-size";
+        const hit = document.elementFromPoint(Math.min(window.innerWidth - 4, r.left + r.width / 2), Math.min(window.innerHeight - 4, r.top + Math.min(20, r.height / 2)));
+        if (hit && !res.contains(hit)) return `party-result-occluded-by(${hit.className || hit.tagName})`;
+      }
+      return null;
+    }).catch(() => null);
+    if (occluded) issues.push(`${game}-${label}-settle: ${occluded}`);
+  }
   const dir = `docs/deep-test/${game}`;
   mkdirSync(dir, { recursive: true });
   await host.screenshot({ path: `${dir}/host-settle.png` });
   await guest.screenshot({ path: `${dir}/guest-settle.png` });
+  return issues;
 }
 
 export async function verifyMidGameRefreshAndOffline(
@@ -125,7 +235,15 @@ export async function verifyMidGameRefreshAndOffline(
   await guestCtx.setOffline(true);
   await guest.waitForTimeout(10_000);
   await guestCtx.setOffline(false);
-  await guest.waitForTimeout(2000);
+  // Strictly wait for at least 1 NEW state/ack frame after reconnecting (no >= false positive)
+  let framesAdvanced = !tap;
+  for (let i = 0; i < 24; i++) {
+    await guest.waitForTimeout(250);
+    if (tap && tap.frameCount() > framesBeforeOffline) {
+      framesAdvanced = true;
+      break;
+    }
+  }
   const afterReconnectOk = await guest.evaluate((expectRoom) => {
     const txt = (document.body.innerText || "").trim();
     const inHall = !!document.querySelector(".game-hall");
@@ -134,7 +252,6 @@ export async function verifyMidGameRefreshAndOffline(
     const hasInteractive = document.querySelectorAll("button, canvas, input, [role='button']").length > 0;
     return urlOk && !inHall && !fatal && hasInteractive && txt.length > 10;
   }, hasRoom);
-  const framesAdvanced = !tap || tap.frameCount() >= framesBeforeOffline;
   return afterReconnectOk && framesAdvanced;
 }
 
@@ -430,8 +547,8 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
 
       if (partySettled) {
         await a.waitForTimeout(300);
+        layoutIssues.push(...(await saveSettleShots(a, b, g)));
         layoutIssues.push(...(await checkOverflow(a, `${g}-party-host-settle`)), ...(await checkOverflow(b, `${g}-party-guest-settle`)));
-        await saveSettleShots(a, b, g);
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false) && !(await again.isDisabled().catch(() => true))) {
@@ -454,14 +571,18 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
       const created = await callAck(socks[0], `${g}:create`, {});
       const code = created.code as string;
       const seats: { sock: Socket; token: string }[] = [];
-      for (let i = 0; i < humanCount; i++) {
-        await callAck(socks[i], `${g}:join`, { code });
-        const cl = await callAck(socks[i], `${g}:claim`, { code, name: i === 0 ? "最大房主名" : `最大玩家${i}` });
-        seats.push({ sock: socks[i], token: cl.token });
-      }
+      // Claim host first and raise room count to cfg.max BEFORE claiming remaining seats
+      await callAck(socks[0], `${g}:join`, { code });
+      const cl0 = await callAck(socks[0], `${g}:claim`, { code, name: "最大房主名" });
+      seats.push({ sock: socks[0], token: cl0.token });
       let hSnap = (await callAck(seats[0].sock, `${g}:join`, { code, token: seats[0].token })).snapshot;
       const maxSet = cfg.lobbySettings ? cfg.lobbySettings(cfg.max) : { type: "SET_SETTINGS", count: cfg.max };
       await sendAct(seats[0].sock, code, seats[0].token, hSnap, maxSet);
+      for (let i = 1; i < humanCount; i++) {
+        await callAck(socks[i], `${g}:join`, { code });
+        const cl = await callAck(socks[i], `${g}:claim`, { code, name: `最大玩家${i}` });
+        seats.push({ sock: socks[i], token: cl.token });
+      }
       if (cfg.bots) {
         for (let b = humanCount; b < cfg.max; b++) {
           hSnap = (await callAck(seats[0].sock, `${g}:join`, { code, token: seats[0].token })).snapshot;
@@ -473,7 +594,10 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
         await sendAct(s.sock, code, s.token, sn, { type: cfg.lobbyReadyType ?? "READY" });
       }
       hSnap = (await callAck(seats[0].sock, `${g}:join`, { code, token: seats[0].token })).snapshot;
-      await sendAct(seats[0].sock, code, seats[0].token, hSnap, { type: "START" });
+      const startRes = await sendAct(seats[0].sock, code, seats[0].token, hSnap, { type: "START" });
+      const afterStart = startRes?.snapshot ?? (await callAck(seats[0].sock, `${g}:join`, { code, token: seats[0].token }))?.snapshot;
+      const startedOk = (startRes?.ok !== false) && Boolean(afterStart?.view && afterStart.view.phase !== "lobby" && afterStart.stage !== "lobby");
+      if (!startedOk) console.log(`[${g}] maxPlayers START failed: ok=${startRes?.ok} err=${startRes?.error} stage=${afterStart?.stage} phase=${afterStart?.view?.phase}`);
 
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
       await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `${g}:${code}`, v: seats[0].token });
@@ -484,7 +608,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
       await a.waitForTimeout(800);
       const iss = [...(await checkOverflow(a, `${g}-max${cfg.max}-host`)), ...(await checkOverflow(b, `${g}-max${cfg.max}-guest`))];
       layoutIssues.push(...iss);
-      maxPlayersR1Ok = iss.length === 0;
+      maxPlayersR1Ok = startedOk && iss.length === 0;
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
     }

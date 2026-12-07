@@ -196,8 +196,8 @@ async function main() {
       }
       if (partySettled) {
         await a.waitForTimeout(300);
+        layoutIssues.push(...(await saveSettleShots(a, b, "cs")));
         layoutIssues.push(...(await checkOverflow(a, "cs-party-host-settle")), ...(await checkOverflow(b, "cs-party-guest-settle")));
-        await saveSettleShots(a, b, "cs");
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false) && !(await again.isDisabled().catch(() => true))) {
@@ -223,17 +223,18 @@ async function main() {
         const cl = await callAck(socks[i], "cs:claim", { code, name: i === 0 ? "最大房主名" : `最大玩家${i}` });
         tokens.push(cl.token);
       }
-      await callAck(socks[0], "cs:lobby", { code, token: tokens[0], action: { type: "start" } });
+      const startRes = await callAck(socks[0], "cs:lobby", { code, token: tokens[0], action: { type: "start" } });
+      const startedOk = (startRes?.ok !== false) && Boolean(startRes?.snapshot?.stage === "game" && startRes?.snapshot?.view);
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
-      await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:token:${code}`, v: tokens[0] });
-      await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:token:${code}`, v: tokens[1] });
+      await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:${code}`, v: tokens[0] });
+      await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `crime-scene:${code}`, v: tokens[1] });
       const a = await cA.newPage(), b = await cB.newPage();
       await a.goto(`${BASE}/?game=crime-scene&room=${code}`);
       await b.goto(`${BASE}/?game=crime-scene&room=${code}`);
       await a.waitForTimeout(800);
       const iss = [...(await checkOverflow(a, "cs-max12-host")), ...(await checkOverflow(b, "cs-max12-guest"))];
       layoutIssues.push(...iss);
-      maxPlayersR1Ok = iss.length === 0;
+      maxPlayersR1Ok = startedOk && iss.length === 0;
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
     }

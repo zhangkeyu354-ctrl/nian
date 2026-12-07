@@ -167,8 +167,8 @@ async function main() {
       }
       if (partySettled) {
         await a.waitForTimeout(300);
+        layoutIssues.push(...(await saveSettleShots(a, b, "xb")));
         layoutIssues.push(...(await checkOverflow(a, "xb-party-host-settle")), ...(await checkOverflow(b, "xb-party-guest-settle")));
-        await saveSettleShots(a, b, "xb");
         await a.locator(".party-result summary").click().catch(() => {});
         const again = a.locator(".party-result").getByRole("button", { name: "同一批人再来" });
         if (await again.isVisible().catch(() => false) && !(await again.isDisabled().catch(() => true))) {
@@ -194,7 +194,8 @@ async function main() {
         const j = await callAck(socks[i], "xb:join", { code, name: i === 0 ? "最大房主名" : `最大玩家${i}` });
         tokens.push(j.token);
       }
-      await callAck(socks[0], "xb:command", { code, token: tokens[0], command: { type: "START" } });
+      const startRes = await callAck(socks[0], "xb:command", { code, token: tokens[0], command: { type: "START" } });
+      const startedOk = (startRes?.ok !== false) && Boolean(startRes?.snapshot?.view && startRes.snapshot.view.phase !== "lobby");
       const cA = await newMobileContext(browser), cB = await newMobileContext(browser);
       await cA.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb-token:${code}`, v: tokens[0] });
       await cB.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `xb-token:${code}`, v: tokens[1] });
@@ -204,7 +205,7 @@ async function main() {
       await a.waitForTimeout(800);
       const iss = [...(await checkOverflow(a, "xb-max8-host")), ...(await checkOverflow(b, "xb-max8-guest"))];
       layoutIssues.push(...iss);
-      maxPlayersR1Ok = iss.length === 0;
+      maxPlayersR1Ok = startedOk && iss.length === 0;
       await cA.close(); await cB.close();
       socks.forEach(s => s.disconnect());
     }
