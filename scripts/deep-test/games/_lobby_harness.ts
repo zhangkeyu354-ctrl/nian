@@ -20,6 +20,7 @@ export interface LobbyCmdGameConfig {
   min: number;
   max: number;
   bots: boolean;
+  addBotAction?: Record<string, unknown>;
   isFinished: (snap: any) => boolean;
   /** Optional lobby setup before START (called for host with all seats) */
   setupLobby?: (
@@ -141,7 +142,7 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
       }
       if (cfg.bots) {
         for (let b = humanCount; b < cfg.min; b++) {
-          await sendLobby(seats[0], code, { type: "ADD_BOT" });
+          await sendLobby(seats[0], code, cfg.addBotAction ?? { type: "ADD_BOT" });
         }
       }
       if (cfg.setupLobby) {
@@ -275,7 +276,7 @@ export async function runLobbyCmdGameRound3(cfg: LobbyCmdGameConfig): Promise<Ro
       }
       if (cfg.bots) {
         for (let b = humanCount; b < cfg.max; b++) {
-          await sendLobby(seats[0], code, { type: "ADD_BOT" });
+          await sendLobby(seats[0], code, cfg.addBotAction ?? { type: "ADD_BOT" });
         }
       }
       const startRes = await sendLobby(seats[0], code, { type: "START" });

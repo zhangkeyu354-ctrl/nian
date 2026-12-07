@@ -62,10 +62,12 @@ function inspectViewPrivacy(obj: any, eventName: string, hits: { event: string; 
       hits.push({ event: eventName, field: "hands(multi-array)" });
     }
   }
-  // 2. Other players' hand arrays exposed instead of numeric counts
+  // 2. Other players' hand/rack arrays exposed instead of numeric counts
   // Note: Magical Athlete (ma) racers in players[].hand are public open information by official rules.
   if (Array.isArray(view.players) && !eventName.startsWith("ma:")) {
-    const playersWithHandArray = view.players.filter((p: any) => p && Array.isArray(p.hand) && p.hand.length > 0);
+    const playersWithHandArray = view.players.filter(
+      (p: any) => p && ((Array.isArray(p.hand) && p.hand.length > 0) || (Array.isArray(p.rack) && p.rack.length > 0)),
+    );
     if (playersWithHandArray.length > 1) {
       hits.push({ event: eventName, field: "players[].hand(multi-array)" });
     }
@@ -118,8 +120,7 @@ export function tapSocketState(page: Page, updateEventPrefix: string) {
       } catch {}
       if (payload) {
         inspectViewPrivacy(payload, eventName, leakedHits);
-      }
-      if (/"hands"\s*:\s*\[\[[^\]]+\],\s*\[[^\]]+\]/.test(body) && !leakedHits.some(h => h.field === "hands(multi-array)")) {
+      } else if (/"hands"\s*:\s*\[\[[^\]]+\],\s*\[[^\]]+\]/.test(body) && !leakedHits.some(h => h.field === "hands(multi-array)")) {
         leakedHits.push({ event: eventName, field: "hands(multi-array)" });
       }
     }
@@ -290,6 +291,7 @@ export interface TokenGameConfig {
   needsVersion?: boolean;
   needsRound?: boolean;
   lobbyReadyType?: string;
+  addBotAction?: Record<string, unknown>;
   lobbySettings?: (minOrMax: number) => Record<string, unknown>;
   settingsNote?: string;
   nextAction: (snap: any, seat: number, isHost: boolean) => Record<string, unknown> | null;
@@ -450,7 +452,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
       if (cfg.bots) {
         for (let b = humanCount; b < cfg.min; b++) {
           hSnap = (await callAck(seats[0].sock, `${g}:join`, { code, token: seats[0].token })).snapshot;
-          await sendAct(seats[0].sock, code, seats[0].token, hSnap, { type: "ADD_BOT" });
+          await sendAct(seats[0].sock, code, seats[0].token, hSnap, cfg.addBotAction ?? { type: "ADD_BOT" });
         }
       }
       for (const s of seats) {
@@ -586,7 +588,7 @@ export async function runTokenGameRound3(cfg: TokenGameConfig): Promise<Round3Re
       if (cfg.bots) {
         for (let b = humanCount; b < cfg.max; b++) {
           hSnap = (await callAck(seats[0].sock, `${g}:join`, { code, token: seats[0].token })).snapshot;
-          await sendAct(seats[0].sock, code, seats[0].token, hSnap, { type: "ADD_BOT" });
+          await sendAct(seats[0].sock, code, seats[0].token, hSnap, cfg.addBotAction ?? { type: "ADD_BOT" });
         }
       }
       for (const s of seats) {

@@ -1013,5 +1013,149 @@
     ],
     "layoutIssues": [],
     "errors": []
+  },
+  {
+    "game": "fl",
+    "title": "Flip 7",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 85,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "2人固定种子完整推进至FINISHED且有胜者",
+        "ok": true
+      },
+      {
+        "name": "操作超时自动推进不卡死",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "rk",
+    "title": "拉密",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 95,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "2人经典106张牌摸空后完整结算至FINISHED",
+        "ok": true
+      },
+      {
+        "name": "全程满足106张牌守恒不变量",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "hd",
+    "title": "犯人在跳舞",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 72,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "3人固定种子完整计分至FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局存在达到目标分的获胜者",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
+  },
+  {
+    "game": "kb",
+    "title": "卡里巴湖",
+    "normalSettled": true,
+    "partySettled": true,
+    "maxPlayersR1Ok": true,
+    "refreshOfflineOk": true,
+    "timeoutOk": true,
+    "rematchAndBackOk": true,
+    "privacyOk": true,
+    "privacyDetail": {
+      "captured": true,
+      "framesCaptured": 45,
+      "leaked": false,
+      "leakedHits": [],
+      "checkedRules": [
+        "multi-hands",
+        "other-seat-hand-array",
+        "secret-roles",
+        "investigator-answer",
+        "hidden-deck"
+      ]
+    },
+    "ruleChecks": [
+      {
+        "name": "2人局固定种子完整打到FINISHED",
+        "ok": true
+      },
+      {
+        "name": "终局存在明确胜者且牌数守恒",
+        "ok": true
+      }
+    ],
+    "layoutIssues": [],
+    "errors": []
   }
 ]
