@@ -351,13 +351,13 @@ export function attachXiabaiwang(
       socket.data.xbToken = undefined;
       socket.data.xbRoom = undefined;
     };
-    const guard = (fn: (req: any) => object) => {
+    const guard = (fn: (req: any) => object, throttle: (req: any) => boolean = () => true) => {
       // 每类事件独立限流：娱乐事件不能阻挡紧接着的猜测或质疑。
       let lastRequest = 0;
       return (req: any, ack: any) => {
         if (typeof ack !== "function") return;
         try {
-          if (Date.now() - lastRequest < 40) throw Error("操作太快，请稍候");
+          if (throttle(req) && Date.now() - lastRequest < 40) throw Error("操作太快，请稍候");
           lastRequest = Date.now();
           if (!req || typeof req !== "object") throw Error("请求无效");
           ack({ ok: true, ...fn(req) });
@@ -414,7 +414,7 @@ export function attachXiabaiwang(
         save(r);
         broadcast(r);
         return { token, snapshot: r.snapshot(token) };
-      }),
+      }, (req) => !req?.token), // 带身份的重复加入（派对房进入时会连发）只是恢复身份，不限流，避免误报「操作太快」
     );
     socket.on(
       E.command,

@@ -326,3 +326,9 @@
   .party-lobby { max-width: 1440px; }
   .party-games { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px 18px; }
 }
+
+/* 派对房里，游戏自带的「‹ 大厅 / 回大厅」入口隐藏：顶部已有「‹ 派对房」，避免两个返回入口让人误点。
+   （点击本来就会被 PartyShell 拦成回派对房，这里只是不再重复显示。）*/
+.party-game a[href="/"] { display: none !important; }
+/* 魔法运动员：派对房里不用再显示本房邀请链接和二维码 */
+.party-game .ma-invite { display: none !important; }

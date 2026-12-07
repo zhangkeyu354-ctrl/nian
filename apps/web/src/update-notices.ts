@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-07-bugfix-batch", date: "2026-12-07", game: "全站", title: "修了一批小问题", text: "修复多款游戏的计时问题，以及部分按钮被挡住、文字显示不全等问题。" },
   { id: "2026-12-07-dc-hourglass", date: "2026-12-07", game: "截码战", title: "截码战：写线索与猜密码新增 3 分钟沙漏", text: "一队提交后，另一队自动开启 3 分钟倒计时：超时未交线索记为空线索，超时未锁定答案按空答案结算（解码失误 +1、截获不加分）。" },
   { id: "2026-12-07-dc-hourglass-dev", dev: true, date: "2026-12-07", game: "截码战", title: "截码战 3 分钟沙漏强制推进（Gemini）", text: "改动 packages/decrypto/src/index.ts（timeoutDC 支持 CLUE/GUESS 强制推进，DCRoundLog 新增 decodeTimeout/interceptTimeout）、apps/server/src/dc-rooms.ts（resetDeadline 新增 GUESS 半完成 3 分钟沙漏、tick 移除仅提醒限制）、apps/web/src/dc/Decrypto.tsx & dc.css（猜密码倒计时条、最后 10 秒变红轻抖、空线索与超时标签展示、notesFor 跳过空线索）、packages/decrypto/test/engine.test.ts（新增 5 项超时单测）。" },
   { id: "2026-12-07-sc-entry-deck", date: "2026-12-07", game: "幸运四叶草", title: "幸运四叶草：新版入口与 500 张词卡", text: "重新排版了手机入口页，创建和加入房间更好找。经典词库新增 280 张词卡，现在共有 500 张。" },

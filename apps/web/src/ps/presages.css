@@ -393,3 +393,8 @@ body.ps-body { background: #17184a; }
 .ps-card.has-art.xs .ps-num { width: 17px; height: 17px; font-size: 10px; top: 2px; }
 .ps-card.has-art.xs .ps-num.l { left: 1px; }
 .ps-card.has-art.xs .ps-num.r { display: none; }
+/* 手机竖屏：顶栏中文副标题不换行成竖排（Gemini 第四轮 #8） */
+.ps-logo.small .ps-logo-cn { white-space: nowrap; }
+@media (max-width: 420px) { .ps-logo.small .ps-logo-cn { display: none; } }
+/* 派对房顶部多一条派对栏，表情按钮原来的位置会压到 3 号玩家卡片：改放到牌桌右下角 */
+.party-game .ps-emotes { top: auto; bottom: calc(190px + env(safe-area-inset-bottom)); flex-direction: column-reverse; }

@@ -103,7 +103,7 @@
 .hd-tb-mid span { font-size: 12px; color: var(--mute); }
 
 /* 其他玩家 */
-.hd-ring { display: flex; justify-content: space-around; gap: 4px; padding: 2px 0 0; overflow-x: auto; scrollbar-width: none; }
+.hd-ring { display: flex; justify-content: space-around; gap: 4px; padding: 12px 0 0; /* 给「思考中」角标留出位置，否则被横向滚动容器切掉上半截 */ overflow-x: auto; scrollbar-width: none; }
 .hd-ring::-webkit-scrollbar { display: none; }
 .hd-av { position: relative; flex: 0 0 auto; min-width: 60px; display: grid; justify-items: center; gap: 3px; background: none; border: 0; padding: 4px 2px 0; }
 .hd-app .hd-av:disabled { opacity: 1; filter: none; cursor: default; }

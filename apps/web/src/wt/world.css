@@ -44,7 +44,7 @@
 .wt-world button[aria-pressed="true"] { border-color:var(--wt-gold); box-shadow:0 0 0 2px var(--wt-gold),var(--wt-shadow-raised); }
 .wt-world :focus-visible { outline:2px solid var(--wt-gold); outline-offset:3px; }
 .wt-world .wt-primary { background:linear-gradient(140deg,var(--wt-paper),var(--wt-gold) 45%,var(--wt-gold-dark)); color:var(--wt-paper-ink); border-color:var(--wt-gold); font-weight:700; }
-.wt-world .wt-primary:disabled { background:var(--wt-disabled); color:var(--wt-disabled-text); border-color:var(--wt-line); }
+.wt-world .wt-primary:disabled { background:var(--wt-disabled); color:#c9c3b4; border-color:var(--wt-line); } /* 未满足开始条件时也要看得清字 */
 .wt-world .wt-sigil { width:100%; height:100%; display:block; }
 .wt-world .wt-room-art { position:absolute; inset:0; z-index:-3; pointer-events:none; }
 .wt-world .wt-room-art > svg { width:100%; height:100%; }
@@ -550,7 +550,7 @@
 .wt-world .wt-resumed { position:absolute; top:50px; left:50%; transform:translateX(-50%); z-index:40; padding:5px 12px; background:var(--wt-ink); border:1px solid var(--wt-gold-dark); white-space:nowrap; font-size:13px; }
 .wt-world.wt-is-night .wt-personal { background:var(--wt-night); }
 .wt-world.wt-is-night .wt-event-heading h2 { color:var(--wt-muted); }
-.wt-world.wt-is-night button.wt-primary { background:var(--wt-disabled); color:var(--wt-muted); }
+.wt-world.wt-is-night button.wt-primary:disabled { background:var(--wt-disabled); color:#c9c3b4; }
 .wt-world.wt-power-saving * { animation:none!important; transition:none!important; backdrop-filter:none!important; }
 .wt-world.wt-power-saving .wt-smoke::before,.wt-world.wt-power-saving .wt-smoke::after,.wt-world.wt-power-saving .wt-confetti { display:none; }
 @media (max-width:699px) {

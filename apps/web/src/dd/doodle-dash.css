@@ -1749,3 +1749,9 @@
 @keyframes dd-colors-in{from{opacity:0;transform:translateY(8px) scale(.96)}}
 .dd-color{width:32px;height:32px;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:inset 0 -3px 0 #0003,0 2px 4px #0003;transition:transform .12s}
 .dd-color:active{transform:scale(.9)}.dd-color.on{box-shadow:0 0 0 3px #fff,0 0 0 5px #1d1b1a}
+/* 派对房顶部多一条派对栏：竖屏画布再小一点，保证「画好了！」在首屏（Gemini 第四轮 #5） */
+@media (orientation: portrait) {
+  .party-game .is-drawing .dd-board {
+    width: max(220px, min(100%, calc(var(--app-h, 100dvh) - 540px)));
+  }
+}

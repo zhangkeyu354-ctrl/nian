@@ -1553,3 +1553,7 @@
   .ss-world .dm-banner { right: auto; left: 50%; transform: translateX(-50%); }
 }
 .ss-world .ss-dock-wrap button { white-space: nowrap; }
+/* 手机竖屏（尤其派对房顶栏占位后）：准备页去掉装饰图，保证「首位警长 · 随机指定」完整露出（Gemini 第四轮 #3） */
+@media (max-height: 900px) and (orientation: portrait) {
+  .ss-world .ss-lobby .ss-lobby-art { display: none; }
+}

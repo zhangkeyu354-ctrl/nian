@@ -311,13 +311,12 @@ function Lobby({ snap, lobby }: { snap: MARoomSnapshot; lobby: (a: Parameters<Re
             ＋ 添加人机
           </button>
         )}
-        {host && <p className="ma-muted">人机会很快地随机做选择，主要用来测试。</p>}
+        {host && <p className="ma-muted">人数不够时可以加人机一起比赛。</p>}
       </section>
       <section className="ma-panel">
         <h2>每场奖牌分值</h2>
         <p className="ma-muted">
-          规则书只说「越后面的比赛越值钱」，没写具体数字（印在奖牌实物上）。现在默认金牌 3、银牌
-          1（来自评测文章，待核对），房主可以按实物改。
+          越后面的比赛越值钱。默认金牌 3 分、银牌 1 分，房主可以修改。
         </p>
         <table className="ma-points">
           <thead>

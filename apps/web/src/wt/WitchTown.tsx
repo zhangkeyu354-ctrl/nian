@@ -482,12 +482,11 @@ function Table({ snap, act, busy, conn, toast, say, name, setName, claim, roomAc
   const hiddenMine: any[] = (priv?.tryals ?? []).filter((t: any) => !t.revealed);
   function eventPanel(): React.ReactNode {
     if (snap.stage === "lobby") return <div className="wt-lobby-form">
-      <div className="wt-section-label"><b>房间 {snap.code}</b><span>{snap.players.length}/{snap.capacity}席</span></div>
+      <div className="wt-section-label"><b>房间 {snap.code}</b><span>{snap.players.length}/{snap.capacity}席</span></div><WtRulesButton/>
       {!me && <><label>你的昵称<input data-testid="wt-name" value={name} maxLength={12} onChange={e => setName(e.target.value)}/></label><button className="wt-primary" data-testid="wt-claim" disabled={conn !== "online" || snap.players.length >= snap.capacity} onClick={() => claim(snap.code)}>{conn !== "online" ? "正在连接服务器…" : snap.players.length >= snap.capacity ? "房间已满" : "入座"}</button></>}
       <button className="wt-invite" data-testid="wt-invite" onClick={async () => { const url = `${location.origin}/?game=wt&room=${snap.code}`; try { if (navigator.share) await navigator.share({ title: "女巫镇", text: `来女巫镇入座：房间 ${snap.code}`, url }); else { await navigator.clipboard.writeText(url); say("邀请链接已复制"); } } catch { /* cancelled */ } }}>邀请朋友入座 ↗</button>
       <div className="wt-lobby-list">{snap.players.map((p: any, i: number) => <div key={p.id} className={p.ready ? "is-ready" : ""}><b>{i + 1}</b><span>{p.name}{p.id === me ? "（我）" : ""}</span><em>{p.host ? "房主 · " : ""}{p.ready ? "已准备" : "未准备"}{p.connected ? "" : " · 离线"}</em></div>)}</div>
       <p className="wt-entry-note">4–12人 · 身份与人物开局随机发放</p>
-      <WtRulesButton/>
     </div>;
     if (phase === "over") return resultPanel();
     if (choice?.kind === "trial" || choice?.kind === "conspiracy-cat") {

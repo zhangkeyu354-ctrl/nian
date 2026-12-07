@@ -4787,3 +4787,11 @@
   padding: 0 8px !important;
   font-size: 11px !important;
 }
+/* 传情画意/纽约伪画家准备页：所有座位（包括自己那格）都把状态放在名字下一行，避免「（我）」被「已准备」挤掉 */
+.lb-seats li:has(> .lb-state) {
+  grid-template-rows: auto auto;
+  row-gap: 3px;
+}
+.lb-seats li:has(> .lb-state) > .lb-face { grid-row: 1 / 3; }
+.lb-seats li:has(> .lb-state) > b { grid-column: 2 / 4; }
+.lb-seats li:has(> .lb-state) > .lb-state { grid-column: 2; grid-row: 2; }

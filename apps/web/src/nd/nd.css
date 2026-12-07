@@ -1481,8 +1481,8 @@
 }
 .nd-world .nd-seats .nd-avatar .nd-me {
   position: absolute;
-  bottom: -3px;
-  left: -8px;
+  top: -8px;
+  left: -10px; /* 放左上角，避开右上皇冠和右下状态点 */
   background: #f1d59a;
   color: #143d44;
   border-radius: 4px;
@@ -3275,6 +3275,6 @@
 }
 
 /* 两题都玩过：换一张 */
-.nd-world .nd-choices > button.nd-swap { grid-column: 1 / -1; justify-self: center; border: 1.5px dashed currentColor; background: transparent; color: inherit; opacity: .75; font: inherit; font-size: 14px; font-weight: 700; padding: 9px 16px; border-radius: 999px; min-height: 0; box-shadow: none; }
+.nd-world .nd-choices > button.nd-swap { grid-column: 1 / -1; justify-self: center; border: 1.5px dashed currentColor; background: transparent; color: inherit; opacity: .75; font: inherit; font-size: 14px; font-weight: 700; padding: 9px 16px; border-radius: 999px; min-height: 0; height: auto; align-self: start; box-shadow: none; }
 .nd-world .nd-choices > button.nd-swap:active:not(:disabled) { transform: scale(.97); }
 .nd-world .nd-choices > button.nd-swap:disabled { opacity: .35; }
