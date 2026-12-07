@@ -1481,8 +1481,8 @@
 }
 .nd-world .nd-seats .nd-avatar .nd-me {
   position: absolute;
-  top: -8px;
-  left: -10px; /* 放左上角，避开右上皇冠和右下状态点 */
+  bottom: -3px;
+  left: -16px; /* 往左挪出头像，不压号码和皇冠 */
   background: #f1d59a;
   color: #143d44;
   border-radius: 4px;

@@ -95,7 +95,7 @@ export function Card({
       </span>
       <span className="ps-name">{d.name}</span>
       {size !== "xs" && (
-        <span className="ps-text">
+        <span className={"ps-text" + (d.text.length > 30 ? " long" : "") + (d.text.length > 40 ? " xlong" : "")}>
           {d.timing === "now" ? <Bolt /> : <Glass />}
           <span>{d.text}</span>
         </span>
