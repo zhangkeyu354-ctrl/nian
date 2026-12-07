@@ -182,6 +182,19 @@ function Countdown({ deadline, offset, total }: { deadline: number | null; offse
   );
 }
 
+function SandBar({ deadline, offset, text }: { deadline: number | null; offset: number; text: string }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+  if (!deadline) return null;
+  const left = Math.max(0, Math.ceil((deadline - (now + offset)) / 1000));
+  return (
+    <div className={"dc-sand" + (left <= 10 ? " urgent" : "")} role="status">
+      <Countdown deadline={deadline} offset={offset} total={60} />
+      <span>{text}</span>
+    </div>
+  );
+}
+
 const phaseTitle: Record<DCView["phase"], string> = { CLUE: "加密", GUESS: "解码 · 截获", RESULT: "揭晓", TIEBREAK: "猜词决胜", FINISHED: "终局" };
 
 function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: DCView }) {
@@ -221,7 +234,7 @@ function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: DCView }) {
       {room.error && <p className="dc-error" onClick={() => room.setError("")}>{room.error}</p>}
       <PhaseTransition phaseKey={`${v.round}-${v.phase}`}>
         {v.phase === "CLUE" && <CluePhase key={"c" + v.round} room={room} v={v} me={me} s={s} />}
-        {v.phase === "GUESS" && <GuessPhase room={room} v={v} me={me} />}
+        {v.phase === "GUESS" && <GuessPhase room={room} v={v} me={me} s={s} />}
         {v.phase === "RESULT" && <ResultPhase room={room} v={v} me={me} s={s} />}
         {v.phase === "TIEBREAK" && <Tiebreak room={room} v={v} s={s} guesses={guesses[0]} />}
         {v.phase === "FINISHED" && <Final room={room} v={v} host={host} />}
@@ -266,7 +279,13 @@ function CluePhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s: D
   const ok = clues.every((c) => c.trim());
   const dup = clues.some((c) => c.trim() && v.myWords.some((w) => c.includes(w)));
   const past = notesFor(v, t);
-  const sand = s.deadline ? <div className="dc-sand"><Countdown deadline={s.deadline} offset={room.offset.current} total={60} /><span>{mine.clueDone ? "我队已交，对手的沙漏开始倒计时" : "对手已写好，沙漏开始了——尽快交线索"}</span></div> : null;
+  const sand = (
+    <SandBar
+      deadline={s.deadline}
+      offset={room.offset.current}
+      text={mine.clueDone ? "我队已交，对手沙漏 60 秒" : "对手已交线索，60 秒内必须提交，超时线索为空"}
+    />
+  );
   if (enc && v.myCode && !mine.clueDone) {
     return (
       <section className="dc-stage">
@@ -317,7 +336,13 @@ function CluePhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s: D
 function ClueList({ clues, code, words }: { clues: string[]; code?: number[] | null; words?: string[] }) {
   return (
     <ol className="dc-clues">
-      {clues.map((c, i) => <li key={i}><span className="q">{c}</span>{code && <i className="d">{code[i]}</i>}{code && words && <small>{words[code[i] - 1]}</small>}</li>)}
+      {clues.map((c, i) => (
+        <li key={i}>
+          <span className={"q" + (c.trim() ? "" : " empty")}>{c.trim() || "（超时未交）"}</span>
+          {code && <i className="d">{code[i]}</i>}
+          {code && words && <small>{words[code[i] - 1]}</small>}
+        </li>
+      ))}
     </ol>
   );
 }
@@ -335,7 +360,7 @@ function Picker({ clues, guess, disabled, onChange, labels }: { clues: string[];
     <ul className="dc-picker">
       {clues.map((c, r) => (
         <li key={r}>
-          <span className="q">{c}</span>
+          <span className={"q" + (c.trim() ? "" : " empty")}>{c.trim() || "（超时未交）"}</span>
           <span className="ds">
             {[1, 2, 3, 4].map((d) => (
               <button key={d} className={guess[r] === d ? "on" : guess.includes(d) ? "used" : ""} disabled={disabled} onClick={() => pick(r, d)} aria-label={`线索 ${r + 1} 选 ${d}${labels ? " " + labels[d - 1] : ""}`}>
@@ -349,11 +374,12 @@ function Picker({ clues, guess, disabled, onChange, labels }: { clues: string[];
   );
 }
 
-function GuessPhase({ room, v, me }: { room: Room; v: DCView; me: number }) {
+function GuessPhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s: DCSnapshot }) {
   const t = v.myTeam, o = other(t);
   const enc = v.teams[t].encryptor === me;
   const [tab, setTab] = useState<"decode" | "intercept">(enc && v.needIntercept ? "intercept" : "decode");
   const done = v.teams[t].done;
+  const myAllDone = done.decode && done.intercept;
   // 本队草稿是队友共享的：本地先改，再同步给服务器
   const [local, setLocal] = useState<{ decode: number[]; intercept: number[] }>(v.draft);
   const editing = useRef(0);
@@ -374,6 +400,11 @@ function GuessPhase({ room, v, me }: { room: Room; v: DCView; me: number }) {
   const waitOpp = !v.teams[o].done.decode || !v.teams[o].done.intercept;
   return (
     <section className="dc-stage">
+      <SandBar
+        deadline={s.deadline}
+        offset={room.offset.current}
+        text={myAllDone ? "我队已提交，对手沙漏 60 秒" : "对手已提交，60 秒内锁定答案，超时按空答案处理"}
+      />
       {v.needIntercept && (
         <div className="dc-tabs" role="tablist">
           <button className={tab === "decode" ? "on" : ""} onClick={() => setTab("decode")}>解码我队{done.decode && <i className="ok" />}</button>
@@ -425,7 +456,10 @@ function PastFor({ v, team }: { v: DCView; team: Team }) {
 }
 function notesFor(v: DCView, team: Team) {
   const cols: string[][] = [[], [], [], []];
-  v.teams[team].log.forEach((r) => r.code.forEach((d, i) => cols[d - 1].push(r.clues[i])));
+  v.teams[team].log.forEach((r) => r.code.forEach((d, i) => {
+    const c = r.clues[i]?.trim();
+    if (c) cols[d - 1].push(c);
+  }));
   return cols;
 }
 
@@ -448,11 +482,15 @@ function ResultPhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s:
             <ClueList clues={r.clues} code={r.code} words={k === t ? v.myWords : undefined} />
             <div className="dc-verdicts">
               <div className={"dc-verdict " + (r.decodeOk ? "good" : "bad")}>
-                <span>{k === t ? "我队" : "对手"}解码</span><b>{r.decode?.join("-")}</b><em>{r.decodeOk ? "正确" : "失误 +1"}</em>
+                <span>{k === t ? "我队" : "对手"}解码</span>
+                {r.decodeTimeout || r.decode?.every((x) => x === 0) ? <b className="dc-timeout-tag">超时</b> : <b>{r.decode?.join("-")}</b>}
+                <em>{r.decodeOk ? "正确" : "失误 +1"}</em>
               </div>
               {r.intercept ? (
                 <div className={"dc-verdict " + (r.interceptOk ? "steal" : "safe")}>
-                  <span>{k === t ? "对手" : "我队"}截获</span><b>{r.intercept.join("-")}</b><em>{r.interceptOk ? "截获 +1" : "没截到"}</em>
+                  <span>{k === t ? "对手" : "我队"}截获</span>
+                  {r.interceptTimeout || r.intercept.every((x) => x === 0) ? <b className="dc-timeout-tag">超时</b> : <b>{r.intercept.join("-")}</b>}
+                  <em>{r.interceptOk ? "截获 +1" : "没截到"}</em>
                 </div>
               ) : <div className="dc-verdict none"><span>截获</span><em>第 1 轮不截获</em></div>}
             </div>
@@ -528,14 +566,21 @@ function NotesGrid({ v, team, words, guesses }: { v: DCView; team: Team; words: 
         <table className="dc-notes-log">
           <thead><tr><th>轮</th><th>线索</th><th>密码</th><th>解/截</th></tr></thead>
           <tbody>
-            {log.map((r, i) => (
-              <tr key={i}>
-                <td>{i + 1}</td>
-                <td>{r.clues.join(" / ")}</td>
-                <td className="code">{r.code.join("")}</td>
-                <td><i className={r.decodeOk ? "ok" : "x"}>{r.decodeOk ? "✓" : "✗"}</i>{r.intercept && <i className={r.interceptOk ? "steal" : "safe"}>{r.interceptOk ? "截" : "–"}</i>}</td>
-              </tr>
-            ))}
+            {log.map((r, i) => {
+              const decTo = r.decodeTimeout || r.decode?.every((x) => x === 0);
+              const intTo = r.interceptTimeout || (!!r.intercept && r.intercept.every((x) => x === 0));
+              return (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td>{r.clues.map((c) => c.trim() || "（超时未交）").join(" / ")}</td>
+                  <td className="code">{r.code.join("")}</td>
+                  <td>
+                    <i className={r.decodeOk ? "ok" : "x"}>{decTo ? "超时" : r.decodeOk ? "✓" : "✗"}</i>
+                    {r.intercept && <i className={r.interceptOk ? "steal" : "safe"}>{intTo ? "超时" : r.interceptOk ? "截" : "–"}</i>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

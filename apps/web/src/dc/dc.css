@@ -302,7 +302,13 @@ html:has(.dc-app), body:has(.dc-app) { background: #070d19; }
 .dc-notes-btn small { color: var(--mute); font-weight: 400; font-size: 11px; margin-left: 4px; }
 /* 沙漏 / 已用线索 / 私人猜词 */
 .dc-sand { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 181, 71, .1); box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .35); font-size: 13px; color: #ffd9a0; }
+.dc-sand.urgent { background: rgba(239, 68, 68, .18); box-shadow: inset 0 0 0 1px rgba(248, 113, 113, .65); color: #fecaca; animation: dc-sand-urgent .75s ease-in-out infinite; }
+@keyframes dc-sand-urgent { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .dc-sand.urgent { animation: none; } }
+[data-motion="off"] .dc-sand.urgent { animation: none; }
 .dc-sand .dc-timer { width: 38px; height: 38px; }
+.dc-clues .q.empty, .dc-picker .q.empty { color: var(--mute); font-style: italic; font-weight: 500; }
+.dc-timeout-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: rgba(248, 113, 113, .18); color: #fca5a5; font-size: 13px; font-weight: 800; }
 .dc-used { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; font-size: 11px; color: var(--mute); }
 .dc-used em { font-style: normal; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); color: #c7d2e2; }
 .dc-clue-form small.dc-note { margin: 0; }

@@ -23,6 +23,8 @@ export interface DCRoundLog {
   intercept: number[] | null; // 对手猜的（第 1 轮为 null）
   decodeOk: boolean;
   interceptOk: boolean;
+  decodeTimeout?: boolean;
+  interceptTimeout?: boolean;
   encryptor: number; // 座位
 }
 export interface DCTeamState {
@@ -117,7 +119,19 @@ function resolveRound(s: DCState) {
     const decodeOk = same(decode, code), interceptOk = !!intercept && same(intercept, code);
     if (!decodeOk) T.misses++;
     if (interceptOk) O.intercepts++;
-    T.log.push({ code, clues: s.clues[t]!, decode: decode.slice(), intercept: intercept?.slice() ?? null, decodeOk, interceptOk, encryptor: encryptorOf(s, t) });
+    const decodeTimeout = decode.every((x) => x === 0);
+    const interceptTimeout = !!intercept && intercept.every((x) => x === 0);
+    T.log.push({
+      code,
+      clues: s.clues[t]!,
+      decode: decode.slice(),
+      intercept: intercept?.slice() ?? null,
+      decodeOk,
+      interceptOk,
+      decodeTimeout,
+      interceptTimeout,
+      encryptor: encryptorOf(s, t),
+    });
   }
   s.phase = "RESULT";
   s.nextReady = [];
@@ -229,11 +243,27 @@ export function reduceDC(prev: DCState, c: DCCommand): DCState {
   }
 }
 
-/** 结算页超时：直接进入下一轮。 */
+/** 超时推进：CLUE/GUESS 沙漏强制推进，RESULT 进入下一轮，TIEBREAK 未交算全错。 */
 export function timeoutDC(prev: DCState): DCState {
   const s = structuredClone(prev);
-  if (s.phase === "RESULT") advance(s);
-  else if (s.phase === "TIEBREAK") {
+  if (s.phase === "CLUE") {
+    for (const t of [0, 1] as Team[]) s.clues[t] ??= ["", "", ""];
+    s.phase = "GUESS";
+    if (!needIntercept(s)) s.done.forEach((d) => (d.intercept = true));
+  } else if (s.phase === "GUESS") {
+    const empty = blank();
+    for (const t of [0, 1] as Team[]) {
+      for (const k of ["decode", "intercept"] as const) {
+        if (!s.done[t][k]) {
+          s.drafts[t][k] = empty[k].slice();
+          s.done[t][k] = true;
+        }
+      }
+    }
+    resolveRound(s);
+  } else if (s.phase === "RESULT") {
+    advance(s);
+  } else if (s.phase === "TIEBREAK") {
     // 猜词决胜超时：没交的队算全部猜错
     for (const t of [0, 1] as Team[]) s.tiebreak[t] ??= ["", "", "", ""];
     finishTiebreak(s);
