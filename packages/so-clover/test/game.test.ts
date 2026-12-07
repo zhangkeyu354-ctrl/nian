@@ -37,13 +37,13 @@ function placeAnswer(s: SCState, seat: number, wrong = false) {
   return s;
 }
 describe("幸运四叶草卡库", () => {
-  it("220 张、880 个不同的非空词与唯一 ID", () => {
-    expect(CARDS).toHaveLength(220);
-    expect(new Set(CARDS.map((c) => c.id)).size).toBe(220);
+  it("500 张、2000 个不同的非空词与唯一 ID", () => {
+    expect(CARDS).toHaveLength(500);
+    expect(new Set(CARDS.map((c) => c.id)).size).toBe(500);
     const words = CARDS.flatMap((c) => c.words);
-    expect(words).toHaveLength(880);
+    expect(words).toHaveLength(2000);
     expect(words.every((w) => typeof w === "string" && w.trim())).toBe(true);
-    expect(new Set(words).size).toBe(880);
+    expect(new Set(words).size).toBe(2000);
   });
   it("同一局发牌及干扰卡不重复，视图不泄漏卡 ID 和答案", () => {
     const s = clues(createSC(names, 42, 2));

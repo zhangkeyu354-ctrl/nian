@@ -36,11 +36,11 @@ export function SoClover(credentials: { code?: string; token?: string } = {}) {
     return (
       <main className="sc-app sc-start">
         <a href="/">‹ 返回大厅</a>
-        <div className="sc-start-art">
-          <CloverIcon />
+        <header className="sc-start-art">
+          <img src="/assets/hall/sc-wide.webp" alt="" width={1120} height={630} fetchPriority="high" />
           <h1>幸运四叶草</h1>
-          <p>把四个词写在叶片上，再一起找回原来的卡牌。</p>
-        </div>
+          <p>写下四个提示词，一起拼回词卡。</p>
+        </header>
         <section className="sc-panel">
           <label>
             你的昵称
