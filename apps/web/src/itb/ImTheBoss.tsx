@@ -21,6 +21,7 @@ interface Snap {
   self: string | null;
   state: State | null;
   started: boolean;
+  autoPassTimeout?: boolean;
   pendingDeadline?: number | null;
 }
 interface Ack {
@@ -591,6 +592,15 @@ export function ImTheBoss() {
         </div>
         {self.id === snap.host ? (
           <div style={{ display: "grid", gap: 8 }}>
+            <label className="itb-player" style={{ cursor: "pointer" }}>
+              <span>可选房规：20 秒未响应自动放行</span>
+              <input
+                type="checkbox"
+                style={{ width: 20, height: 20, minHeight: 0 }}
+                checked={!!snap.autoPassTimeout}
+                onChange={e => call("itb:set-rules", { code, token, autoPassTimeout: e.target.checked })}
+              />
+            </label>
             {snap.players.length < 6 && (
               <button disabled={busy} onClick={() => call("itb:add-bot", { code, token })}>
                 + 添加人机（单人试玩）

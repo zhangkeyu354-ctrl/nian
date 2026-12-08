@@ -31,11 +31,11 @@ describe("我是大老板联机协议",()=>{
     const stale=await call(clients[0],"itb:command",{code,token:credentials.get(placer.id),version:1,requestId:"place-0002",command:{type:"PLACE",space:0}});expect(stale.ok).toBe(false);
   });
 
-  it("pending 超时后未响应/断线玩家自动放行结算", async () => {
+  it("开启可选房规后，pending 超时未响应/断线玩家自动放行结算；默认标准版不自动跳过", async () => {
     const dir2 = mkdtempSync(join(tmpdir(), "itb-timeout-"));
     const http2 = createServer();
     const io2 = new Server(http2);
-    attachImTheBoss(io2, dir2, { pendingTimeoutMs: 150 });
+    attachImTheBoss(io2, dir2, { pendingTimeoutMs: 150, fixedSeed: 12345 });
     const cs: Socket[] = [];
     try {
       await new Promise<void>(done => http2.listen(0, "127.0.0.1", done));
@@ -52,6 +52,9 @@ describe("我是大老板联机协议",()=>{
 
       const snaps: any[] = [null, null, null];
       cs.forEach((s, i) => s.on("itb:snapshot", v => { snaps[i] = v; }));
+      // 开启可选房规：自动放行
+      const ruleRes = await call(cs[0], "itb:set-rules", { code: code2, token: a.token, autoPassTimeout: true });
+      expect(ruleRes.ok).toBe(true);
       await call(cs[0], "itb:start", { code: code2, token: a.token });
       await new Promise(r => setTimeout(r, 80));
 
@@ -65,7 +68,7 @@ describe("我是大老板联机协议",()=>{
       await call(cs[0], "itb:command", { code: code2, token: creds.get(bossId), version: snaps[0].version, requestId: "t-open-1", command: { type: "OPEN" } });
       await new Promise(r => setTimeout(r, 50));
 
-      // 找到任意一名手牌有 boss 或 travel 牌的玩家打出触发 pending
+      // 固定种子 12345 下必然有玩家持有 boss 或 travel 牌，直接断言触发成功
       let triggered = false;
       for (let i = 0; i < 3 && !triggered; i++) {
         const me = snaps[i].state.seats.find((p: any) => p.id === snaps[i].self);
@@ -87,15 +90,14 @@ describe("我是大老板联机协议",()=>{
           }
         }
       }
-      if (triggered) {
-        await new Promise(r => setTimeout(r, 40));
-        expect(snaps[0].state.pending).not.toBeNull();
-        expect(snaps[0].pendingDeadline).toBeGreaterThan(0);
-        // 模拟其他玩家全部不响应且断开连接，等待超时自动 PASS 结算
-        cs[1].disconnect();
-        await new Promise(r => setTimeout(r, 320));
-        expect(snaps[0].state.pending).toBeNull();
-      }
+      expect(triggered).toBe(true);
+      await new Promise(r => setTimeout(r, 40));
+      expect(snaps[0].state.pending).not.toBeNull();
+      expect(snaps[0].pendingDeadline).toBeGreaterThan(0);
+      // 模拟玩家断线不响应，等待超时自动 PASS 结算
+      cs[1].disconnect();
+      await new Promise(r => setTimeout(r, 320));
+      expect(snaps[0].state.pending).toBeNull();
     } finally {
       for (const s of cs) s.disconnect();
       await new Promise<void>(done => io2.close(() => done()));

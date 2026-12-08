@@ -15,7 +15,7 @@ import {
 } from "../../../packages/im-the-boss/src/index.ts";
 
 interface Player { id: string; name: string; token: string; ready: boolean; bot?: boolean }
-interface Room { code: string; host: string; players: Player[]; state: State | null; version: number; receipts: Record<string, string>; updated: number }
+interface Room { code: string; host: string; players: Player[]; state: State | null; version: number; receipts: Record<string, string>; updated: number; autoPassTimeout?: boolean }
 type Ack = (value: { ok: boolean; error?: string; code?: string; token?: string; id?: string; version?: number }) => void;
 
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -149,10 +149,11 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
   return null;
 }
 
-export function attachImTheBoss(io: Server, directory: string, options?: { pendingTimeoutMs?: number; botDelayMs?: number }) {
+export function attachImTheBoss(io: Server, directory: string, options?: { pendingTimeoutMs?: number; botDelayMs?: number; fixedSeed?: number }) {
   mkdirSync(directory, { recursive: true });
   const pendingTimeoutMs = options?.pendingTimeoutMs ?? 20_000;
   const botDelayMs = options?.botDelayMs;
+  const fixedSeed = options?.fixedSeed;
   const rooms = new Map<string, Room>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -194,13 +195,14 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       self: id ?? null,
       state: r.state ? viewFor(r.state, id ?? "") : null,
       started: !!r.state,
-      pendingDeadline: r.state?.pending ? (pendingDeadlines.get(r.code) ?? null) : null,
+      autoPassTimeout: !!r.autoPassTimeout,
+      pendingDeadline: r.state?.pending && r.autoPassTimeout ? (pendingDeadlines.get(r.code) ?? null) : null,
       token: self?.token,
     };
   }
   function schedulePendingTimeout(r: Room) {
-    const hasPending = !!r.state?.pending;
-    if (!hasPending) {
+    const shouldTimeout = !!r.state?.pending && !!r.autoPassTimeout;
+    if (!shouldTimeout) {
       const old = pendingTimers.get(r.code);
       if (old) clearTimeout(old);
       pendingTimers.delete(r.code);
@@ -275,7 +277,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
         let c = code();
         while (rooms.has(c)) c = code();
         const p: Player = { id: randomBytes(8).toString("hex"), name, token: token(), ready: true };
-        const r: Room = { code: c, host: p.id, players: [p], state: null, version: 0, receipts: {}, updated: Date.now() };
+        const r: Room = { code: c, host: p.id, players: [p], state: null, version: 0, receipts: {}, updated: Date.now(), autoPassTimeout: false };
         rooms.set(c, r);
         save(r);
         socket.data.itb = { code: c, id: p.id };
@@ -340,6 +342,19 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
         return {};
       }, ack),
     );
+    socket.on("itb:set-rules", (input: { code?: unknown; token?: unknown; autoPassTimeout?: unknown } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        const p = seat(r, input?.token);
+        ensure(p.id === r.host, "只有房主能修改房规");
+        ensure(!r.state, "对局已经开始");
+        ensure(typeof input?.autoPassTimeout === "boolean", "房规参数无效");
+        r.autoPassTimeout = input.autoPassTimeout;
+        save(r);
+        emit(r);
+        return {};
+      }, ack),
+    );
     socket.on("itb:start", (input: { code?: unknown; token?: unknown } | undefined, ack?: Ack) =>
       reply(() => {
         const r = get(input?.code);
@@ -347,7 +362,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
         ensure(p.id === r.host, "只有房主能开始");
         ensure(!r.state, "对局已经开始");
         ensure(r.players.length >= 3 && r.players.every(x => x.ready), "需 3–6 名玩家且全部准备");
-        r.state = createGame(r.players.map(x => ({ id: x.id, name: x.name })), randomInt(0x100000000));
+        r.state = createGame(r.players.map(x => ({ id: x.id, name: x.name })), fixedSeed ?? randomInt(0x100000000));
         r.version++;
         save(r);
         emit(r);
