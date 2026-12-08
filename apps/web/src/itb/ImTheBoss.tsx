@@ -108,6 +108,7 @@ export function ImTheBoss() {
   const [busy, setBusy] = useState(false);
   const [handOpen, setHandOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [mapDetailId, setMapDetailId] = useState<number | null>(null);
 
   const [selectedOffers, setSelectedOffers] = useState<string[]>([]);
   const [offerKey, setOfferKey] = useState("");
@@ -1129,7 +1130,7 @@ export function ImTheBoss() {
             <div className="itb-drawer-head">
               <div>
                 <h3>16 格全景地图（已成交 {state.closed.length}/16）</h3>
-                <small>点击任意格子可定位查看详情</small>
+                <small>{isNegotiationView ? "点击任意格子查看详情" : "点击任意格子可定位查看详情"}</small>
               </div>
               <button className="itb-mini-btn" onClick={() => setMapOpen(false)}>关闭 ✕</button>
             </div>
@@ -1142,8 +1143,12 @@ export function ImTheBoss() {
                     key={space.id}
                     className={`itb-mm-cell ${isCur ? "cur" : ""} ${isClosed ? "done" : ""}`}
                     onClick={() => {
-                      setMapOpen(false);
-                      setTimeout(() => scrollToSpace(space.id, true), 80);
+                      if (isNegotiationView) {
+                        setMapDetailId(space.id);
+                      } else {
+                        setMapOpen(false);
+                        setTimeout(() => scrollToSpace(space.id, true), 80);
+                      }
                     }}
                   >
                     <small>#{space.id + 1}</small>
@@ -1153,6 +1158,17 @@ export function ImTheBoss() {
                 );
               })}
             </div>
+            {isNegotiationView && mapDetailId !== null && (
+              <div className="itb-hand-action">
+                <div className="itb-stage-head">
+                  <h4>
+                    第 {mapDetailId + 1} 格 · {cashFull(BOARD[mapDetailId].dividends * sharePrice)}
+                  </h4>
+                  <span className="itb-muted">{state.closed.includes(mapDetailId) ? "已成交 ✓" : `${BOARD[mapDetailId].dividends} 份`}</span>
+                </div>
+                <p className="itb-muted">{describeSpace(BOARD[mapDetailId])}</p>
+              </div>
+            )}
           </section>
         </div>
       )}

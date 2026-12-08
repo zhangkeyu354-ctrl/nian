@@ -287,6 +287,7 @@ export function applyGame(before: State, actor: string, cmd: Command): State {
       const pending = s.pending;
       if (pending === null) throw Error("当前没有可阻止的行动");
       if (actor === pending.actor) fail("不能阻止自己的行动");
+      if (pending.passes.includes(actor)) fail("你已选择放行，不能再打出停止牌");
       const card = take(s, actor, cmd.cardId, "stop");
       s.discard.push(card);
       for (const id of pending.cardIds) s.discard.push(take(s, pending.actor, id, pending.kind));

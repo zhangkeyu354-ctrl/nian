@@ -135,10 +135,13 @@ describe("我是大老板标准版规则引擎", () => {
     const other = s.seats.find(p => p.id !== oldBoss)!;
     const third = s.seats.find(p => p.id !== oldBoss && p.id !== other.id)!;
 
-    // 停止牌抵消老板牌
+    // 停止牌抵消老板牌；已选择放行的玩家不得反悔再打停止牌
     other.hand.push({ id: "forced-boss-1", kind: "boss" });
     third.hand.push({ id: "forced-stop-1", kind: "stop" });
     s = applyGame(s, other.id, { type: "BOSS", cardId: "forced-boss-1" });
+    s = applyGame(s, oldBoss, { type: "PASS" });
+    s.seats.find(p => p.id === oldBoss)!.hand.push({ id: "late-stop", kind: "stop" });
+    expect(() => applyGame(s, oldBoss, { type: "STOP", cardId: "late-stop" })).toThrow("已选择放行");
     s = applyGame(s, third.id, { type: "STOP", cardId: "forced-stop-1" });
     expect(s.boss).toBe(oldBoss);
     expect(s.discard.map(x => x.id)).toEqual(expect.arrayContaining(["forced-boss-1", "forced-stop-1"]));

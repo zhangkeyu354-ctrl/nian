@@ -126,6 +126,20 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
       if (matchesDeal(s, picked) && paySum <= total) {
         return { actor: bossId, command: { type: "CLOSE", offerIds: picked } };
       }
+
+      // 若已不可能凑齐（例如有必选家族全部出差且无成员牌，或所有非老板玩家均已报价且仍无法合法成交），老板机器人主动谈崩避免卡局
+      const allNonBossOfferedOrNoAsset = s.seats.every(p => {
+        if (p.id === bossId) return true;
+        const availableFams = p.investors.filter(f => neededFams.has(f) && !s.traveled.includes(f));
+        return availableFams.every(f => s.offers.some(o => o.owner === p.id && o.family === f && !o.cardId));
+      });
+      const impossibleDueToTravel = space.groups.some(g => {
+        const usable = g.families.filter(f => !s.traveled.includes(f) || s.table.some(t => t.card.family === f));
+        return usable.length < g.count;
+      });
+      if (impossibleDueToTravel || allNonBossOfferedOrNoAsset) {
+        return { actor: bossId, command: { type: "FAIL" } };
+      }
     }
   }
 
