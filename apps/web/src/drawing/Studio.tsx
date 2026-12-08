@@ -338,7 +338,7 @@ export function Studio(p: Props) {
           {mode === "tp" && v.phase === "TASK" && v.task?.kind === "drawing" ? (
             <>
               <small>✎ 请画出</small>
-              <b className="st-prompt-text">{v.task.source.text}</b>
+              <b className={"st-prompt-text" + ((v.task.source.text?.length ?? 0) > 12 ? " is-long" : "")}>{v.task.source.text}</b>
             </>
           ) : (
             <>

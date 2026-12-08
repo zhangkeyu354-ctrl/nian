@@ -4795,3 +4795,72 @@
 .lb-seats li:has(> .lb-state) > .lb-face { grid-row: 1 / 3; }
 .lb-seats li:has(> .lb-state) > b { grid-column: 2 / 4; }
 .lb-seats li:has(> .lb-state) > .lb-state { grid-column: 2; grid-row: 2; }
+
+/* 揭晓页修复：长句不再把整页撑出屏幕（竖屏/派对房同样适用） */
+.st-album,
+.st-album-main {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+@media (orientation: landscape) {
+  .st-album { grid-template-columns: 138px minmax(0, 1fr); }
+}
+.st-album-page,
+.st-album-bar {
+  min-width: 0;
+  max-width: 100%;
+}
+.st-quote {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.st-quote h1 {
+  max-width: 100%;
+  font-size: clamp(18px, 5.2vmin, 40px);
+  word-break: break-all;
+}
+@media (orientation: portrait) {
+  .st-quote {
+    aspect-ratio: auto;
+    min-height: min(56vw, 42vh);
+  }
+}
+
+/* 画画题目：长句完整显示，自动换行，不再出现省略号 */
+.st-world .st-prompt-text,
+.st-prompt-text {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.st-prompt-text.is-long {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.st-title:has(.st-prompt-text) {
+  height: auto;
+  max-height: none;
+  z-index: 6;
+}
+@media (orientation: portrait) {
+  .st-title:has(.st-prompt-text) { grid-auto-flow: row; justify-items: center; text-align: center; }
+  .st-prompt-text { max-width: 60vw; }
+  .st-prompt-text.is-long { font-size: 13px; }
+  .st-title:has(.st-prompt-text) { gap: 2px; padding: 4px 10px; }
+}
+@media (orientation: landscape) {
+  .st-prompt-text { max-width: 40vw; }
+  .st-prompt-text.is-long { font-size: 13px; }
+}
+@media (orientation: landscape) {
+  .st-world .st-title:has(.st-prompt-text) { max-width: 50vw; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .st-world .st-title:has(.st-prompt-text) {
+    left: 0; right: 0; margin: 0 auto; width: fit-content; transform: none; translate: none;
+  }
+  .st-world .st-title .st-prompt-text { max-width: 40vw; }
+}
