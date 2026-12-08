@@ -85,6 +85,10 @@ const same = (a: number[] | null, b: number[]) => !!a && a.every((x, i) => x ===
 const blank = (): DCDraft => ({ decode: [0, 0, 0], intercept: [0, 0, 0] });
 export const norm = (w: string) => w.replace(/\s+/g, "").toLowerCase();
 
+const NEAR_GROUPS = [["烤串", "羊肉串"], ["腊肠", "香肠"], ["港口", "码头"], ["半夜", "凌晨"], ["功夫", "武术"], ["KTV", "卡拉OK"], ["中奖", "抽奖", "彩票"], ["豹子", "猎豹"], ["海豹", "海狮"], ["娃娃机", "抓娃娃"], ["猜拳", "石头剪刀布"], ["雪糕", "冰棍", "冰淇淋"], ["哈士奇", "狗"], ["荷花", "莲花"], ["筷子", "勺子"]];
+const NEAR = new Map<string, string[]>();
+for (const g of NEAR_GROUPS) for (const w of g) NEAR.set(w, g.filter((x) => x !== w));
+
 export function createDC(players: { name: string; team: Team }[], opts: { seed: number; avoid?: string[]; hard?: boolean }): DCState {
   ensure(players.length >= MIN_PLAYERS && players.length <= MAX_PLAYERS, "人数必须为 4–8");
   const members: [number[], number[]] = [[], []];
@@ -101,7 +105,13 @@ export function createDC(players: { name: string; team: Team }[], opts: { seed: 
   const bankAll = opts.hard ? HARD_WORDS : WORDS;
   const fresh = bankAll.filter((w) => !avoid.has(w));
   const pool = (fresh.length >= 8 ? fresh : bankAll).slice();
-  for (const t of [0, 1] as Team[]) for (let k = 0; k < 4; k++) s.teams[t].words.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
+  // 意思太接近的词不在同一局出现（例如「烤串」和「羊肉串」）
+  const picked = new Set<string>();
+  for (const t of [0, 1] as Team[]) for (let k = 0; k < 4; k++) {
+    let w = pool.splice(Math.floor(rand(s) * pool.length), 1)[0];
+    while (pool.length && (NEAR.get(w) ?? []).some((x) => picked.has(x))) w = pool.splice(Math.floor(rand(s) * pool.length), 1)[0];
+    picked.add(w); s.teams[t].words.push(w);
+  }
   s.used = [...s.teams[0].words, ...s.teams[1].words];
   s.teams[0].turn = Math.floor(rand(s) * members[0].length);
   s.teams[1].turn = Math.floor(rand(s) * members[1].length);

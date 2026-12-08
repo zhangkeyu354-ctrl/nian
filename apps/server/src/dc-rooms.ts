@@ -213,7 +213,7 @@ export class DCRoom {
     const s = this.file.state;
     if (!s) return;
     const used = new Set([...(this.file.usedCards ?? []), ...s.used]);
-    this.file.usedCards = used.size > 300 ? [...s.used] : [...used];
+    this.file.usedCards = used.size > 1000 ? [...s.used] : [...used];
   }
   snapshot(token?: string, now = this.options.clock?.() ?? Date.now()): DCSnapshot {
     const me = this.me(token), seat = me ? this.file.players.findIndex((p) => p.id === me.id) : null;
