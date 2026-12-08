@@ -305,8 +305,12 @@ export function applyGame(before: State, actor: string, cmd: Command): State {
       if (p.passes.length === s.seats.length - 1) {
         for (const id of p.cardIds) s.discard.push(take(s, p.actor, id, p.kind));
         if (p.kind === "boss") {
+          const oldBoss = s.boss;
           s.boss = p.actor;
-          s.offers = s.offers.filter(o => o.owner !== p.actor).map(o => ({ ...o, accepted: false }));
+          // 删除原老板自动生成的 0 元报价，防止新老板 0 元白拿原老板投资人
+          s.offers = s.offers
+            .filter(o => o.owner !== oldBoss && o.owner !== p.actor)
+            .map(o => ({ ...o, accepted: false }));
           syncBossOffers(s);
           s.log.push(`${player(s, p.actor).name} 成为了新的老板`);
         }

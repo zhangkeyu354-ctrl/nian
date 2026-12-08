@@ -107,24 +107,44 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
       const pendingOffer = s.offers.find(o => !o.accepted && o.ask <= Math.ceil(total * 0.55));
       if (pendingOffer) return { actor: bossId, command: { type: "ACCEPT", offerId: pendingOffer.id } };
 
+      // 用回溯搜索在所有已采纳报价中找出总支付最低的合法组合（避免贪心误判谈崩）
       const accepted = s.offers.filter(o => o.accepted && (o.cardId || !s.traveled.includes(o.family)));
-      const picked: string[] = [];
+      let bestPick: string[] | null = null;
+      let bestPay = Infinity;
       const usedFam = new Set<Family>();
-      for (const g of space.groups) {
-        let need = g.count;
-        for (const f of g.families) {
-          if (need <= 0 || usedFam.has(f)) continue;
-          const cand = accepted.filter(o => o.family === f).sort((a, b) => a.ask - b.ask)[0];
-          if (cand) {
-            picked.push(cand.id);
-            usedFam.add(f);
-            need--;
+      const curPick: string[] = [];
+
+      const searchGroup = (gIdx: number, needLeft: number, famStart: number, paySoFar: number) => {
+        if (paySoFar > total || paySoFar >= bestPay) return;
+        if (gIdx === space.groups.length) {
+          if (matchesDeal(s, curPick)) {
+            bestPay = paySoFar;
+            bestPick = [...curPick];
           }
+          return;
         }
-      }
-      const paySum = s.offers.filter(o => picked.includes(o.id) && o.owner !== bossId).reduce((n, o) => n + o.ask, 0);
-      if (matchesDeal(s, picked) && paySum <= total) {
-        return { actor: bossId, command: { type: "CLOSE", offerIds: picked } };
+        if (needLeft === 0) {
+          searchGroup(gIdx + 1, space.groups[gIdx + 1]?.count ?? 0, 0, paySoFar);
+          return;
+        }
+        const fams = space.groups[gIdx].families;
+        for (let i = famStart; i < fams.length; i++) {
+          const f = fams[i];
+          if (usedFam.has(f)) continue;
+          const cand = accepted.filter(o => o.family === f).sort((a, b) => a.ask - b.ask)[0];
+          if (!cand) continue;
+          usedFam.add(f);
+          curPick.push(cand.id);
+          const cost = cand.owner === bossId ? 0 : cand.ask;
+          searchGroup(gIdx, needLeft - 1, i + 1, paySoFar + cost);
+          curPick.pop();
+          usedFam.delete(f);
+        }
+      };
+      searchGroup(0, space.groups[0]?.count ?? 0, 0, 0);
+
+      if (bestPick) {
+        return { actor: bossId, command: { type: "CLOSE", offerIds: bestPick } };
       }
 
       // 若已不可能凑齐（例如有必选家族全部出差且无成员牌，或所有非老板玩家均已报价且仍无法合法成交），老板机器人主动谈崩避免卡局

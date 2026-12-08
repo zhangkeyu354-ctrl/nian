@@ -155,11 +155,11 @@ describe("我是大老板标准版规则引擎", () => {
     s = applyGame(s, third.id, { type: "BOSS", cardId: "forced-boss-2" });
     s = passAll(s);
     expect(s.boss).toBe(third.id);
-    // 新老板的投资人自动 accepted，旧老板的不再自动 accepted
+    // 新老板的投资人自动 accepted，原老板名下不应残留任何 0 元报价
     for (const f of s.seats.find(p => p.id === third.id)!.investors) {
       expect(s.offers.some(o => o.owner === third.id && o.family === f && o.accepted)).toBe(true);
     }
-    expect(s.offers.some(o => o.owner === oldBoss && o.accepted)).toBe(false);
+    expect(s.offers.some(o => o.owner === oldBoss)).toBe(false);
   });
 
   it("4 人局三张雇佣牌必须先雇佣公共投资人，公共为空后才可挖其他玩家", () => {
