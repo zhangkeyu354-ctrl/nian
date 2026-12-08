@@ -63,9 +63,13 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
     if (extra > 0) return { actor: me.id, command: { type: "DISCARD", cardIds: me.hand.slice(0, extra).map(c => c.id) } };
   }
 
-  // 5. 回合开始：直接谈判或掷骰
+  // 5. 回合开始：若手里有 3 张雇佣牌且有公共投资人，优先雇佣公共投资人；否则直接谈判或掷骰
   if (s.phase === "turn" && botIds.has(s.turn)) {
     const me = s.seats.find(p => p.id === s.turn)!;
+    const recruits = me.hand.filter(c => c.kind === "recruit");
+    if (recruits.length >= 3 && s.publicInvestors.length > 0) {
+      return { actor: me.id, command: { type: "RECRUIT", cardIds: recruits.slice(0, 3).map(c => c.id), family: s.publicInvestors[0] } };
+    }
     const space = BOARD[s.marker!];
     const allFams = new Set(space.groups.flatMap(g => g.families));
     const hasUseful = me.investors.some(f => allFams.has(f));
@@ -88,7 +92,7 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
     const total = space.dividends * SHARE_VALUE(s.deal);
     const neededFams = new Set<Family>(space.groups.flatMap(g => g.families));
 
-    // 7a. 非老板机器人自动为所需家族报价
+    // 7a. 非老板机器人自动为所需家族报价（含打出所需家族成员牌）
     for (const p of s.seats) {
       if (!botIds.has(p.id) || p.id === s.boss) continue;
       for (const f of p.investors) {
@@ -98,6 +102,20 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
           const fairAsk = Math.max(1, Math.min(total - 1, Math.floor(total / (space.investors + 1))));
           return { actor: p.id, command: { type: "OFFER", family: f, ask: fairAsk } };
         }
+      }
+      // 若桌上已有自己打出的成员牌但未报价，先报价
+      for (const t of s.table) {
+        if (t.owner === p.id && t.card.family && neededFams.has(t.card.family)) {
+          if (!s.offers.some(o => o.cardId === t.card.id)) {
+            const fairAsk = Math.max(1, Math.min(total - 1, Math.floor(total / (space.investors + 1))));
+            return { actor: p.id, command: { type: "OFFER", family: t.card.family, ask: fairAsk, cardId: t.card.id } };
+          }
+        }
+      }
+      // 若手里有本格需要且场上尚缺的成员牌，打出来参与谈判
+      const teamCard = p.hand.find(c => c.kind === "team" && c.family && neededFams.has(c.family) && !s.offers.some(o => o.family === c.family));
+      if (teamCard) {
+        return { actor: p.id, command: { type: "TEAM", cardId: teamCard.id } };
       }
     }
 
@@ -131,10 +149,14 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
   return null;
 }
 
-export function attachImTheBoss(io: Server, directory: string) {
+export function attachImTheBoss(io: Server, directory: string, options?: { pendingTimeoutMs?: number; botDelayMs?: number }) {
   mkdirSync(directory, { recursive: true });
+  const pendingTimeoutMs = options?.pendingTimeoutMs ?? 20_000;
+  const botDelayMs = options?.botDelayMs;
   const rooms = new Map<string, Room>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const pendingDeadlines = new Map<string, number>();
 
   for (const name of readdirSync(directory).filter(x => x.endsWith(".json"))) {
     try {
@@ -172,10 +194,47 @@ export function attachImTheBoss(io: Server, directory: string) {
       self: id ?? null,
       state: r.state ? viewFor(r.state, id ?? "") : null,
       started: !!r.state,
+      pendingDeadline: r.state?.pending ? (pendingDeadlines.get(r.code) ?? null) : null,
       token: self?.token,
     };
   }
+  function schedulePendingTimeout(r: Room) {
+    const hasPending = !!r.state?.pending;
+    if (!hasPending) {
+      const old = pendingTimers.get(r.code);
+      if (old) clearTimeout(old);
+      pendingTimers.delete(r.code);
+      pendingDeadlines.delete(r.code);
+      return;
+    }
+    if (pendingTimers.has(r.code)) return;
+    pendingDeadlines.set(r.code, Date.now() + pendingTimeoutMs);
+    pendingTimers.set(
+      r.code,
+      setTimeout(() => {
+        pendingTimers.delete(r.code);
+        pendingDeadlines.delete(r.code);
+        if (!r.state?.pending) return;
+        try {
+          let s = r.state;
+          while (s.pending) {
+            const p = s.pending;
+            const responder = s.seats.find(x => x.id !== p.actor && !p.passes.includes(x.id));
+            if (!responder) break;
+            s = applyGame(s, responder.id, { type: "PASS" });
+          }
+          r.state = s;
+          r.version++;
+          save(r);
+          emit(r);
+        } catch {
+          /* 状态已被其他操作改变 */
+        }
+      }, pendingTimeoutMs),
+    );
+  }
   function emit(r: Room) {
+    schedulePendingTimeout(r);
     for (const sock of io.sockets.sockets.values()) {
       const data = (sock.data.itb ?? {}) as { code?: string; id?: string };
       if (data.code === r.code) sock.emit("itb:snapshot", snapshot(r, data.id));
@@ -187,7 +246,7 @@ export function attachImTheBoss(io: Server, directory: string) {
     if (prev) clearTimeout(prev);
     const nextAction = pickBotAction(r);
     if (!nextAction) return;
-    const delay = r.state?.phase === "moved" ? 1300 : 850;
+    const delay = botDelayMs ?? (r.state?.phase === "moved" ? 1300 : 850);
     botTimers.set(
       r.code,
       setTimeout(() => {

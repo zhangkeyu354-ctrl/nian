@@ -21,6 +21,7 @@ interface Snap {
   self: string | null;
   state: State | null;
   started: boolean;
+  pendingDeadline?: number | null;
 }
 interface Ack {
   ok: boolean;
@@ -120,6 +121,7 @@ export function ImTheBoss() {
   const [actionTeamId, setActionTeamId] = useState("");
 
   const [sound, setSound] = useState(stored("itb-sound") !== "off");
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [animMarker, setAnimMarker] = useState<number | null>(null);
   const [diceModal, setDiceModal] = useState<{ rolling: boolean; value: number; label: string } | null>(null);
   const [dealIntro, setDealIntro] = useState<{ bossName: string; deal: number; total: number; families: Family[] } | null>(null);
@@ -369,6 +371,14 @@ export function ImTheBoss() {
       prevLogLenRef.current = state.log.length;
     }
   }, [state?.log.length]);
+
+  // pending 20 秒倒计时刷新
+  useEffect(() => {
+    if (!snap?.pendingDeadline) return;
+    setNowMs(Date.now());
+    const iv = setInterval(() => setNowMs(Date.now()), 500);
+    return () => clearInterval(iv);
+  }, [snap?.pendingDeadline]);
 
   // 自己需要弃牌时自动弹起手牌抽屉
   useEffect(() => {
@@ -716,7 +726,10 @@ export function ImTheBoss() {
                   : `雇佣 · ${state.pending.family}`}
               」
             </b>
-            <small>已有 {state.pending.passes.length}/{state.seats.length - 1} 人放行</small>
+            <small>
+              已有 {state.pending.passes.length}/{state.seats.length - 1} 人放行
+              {snap?.pendingDeadline ? ` · ${Math.max(0, Math.ceil((snap.pendingDeadline - nowMs) / 1000))}s 后自动放行` : ""}
+            </small>
           </div>
           {state.pending.actor !== self.id && !state.pending.passes.includes(self.id) ? (
             <div className="itb-pending-btns">
