@@ -166,6 +166,47 @@ export function matchesDeal(s: State, offerIds: string[]): boolean {
   return board.groups.every(g => fams.filter(f => g.families.includes(f)).length === g.count);
 }
 
+export function findDeal(s: State, bossId: string): string[] | null {
+  if (s.marker === null) return null;
+  const space = BOARD[s.marker];
+  const total = space.dividends * SHARE_VALUE(s.deal);
+  const accepted = s.offers.filter(o => o.accepted && (o.cardId || !s.traveled.includes(o.family)));
+  let bestPick: string[] | null = null;
+  let bestPay = Infinity;
+  const usedFam = new Set<Family>();
+  const curPick: string[] = [];
+
+  const search = (gIdx: number, needLeft: number, famStart: number, paySoFar: number) => {
+    if (paySoFar > total || paySoFar >= bestPay) return;
+    if (gIdx === space.groups.length) {
+      if (matchesDeal(s, curPick)) {
+        bestPay = paySoFar;
+        bestPick = [...curPick];
+      }
+      return;
+    }
+    if (needLeft === 0) {
+      search(gIdx + 1, space.groups[gIdx + 1]?.count ?? 0, 0, paySoFar);
+      return;
+    }
+    const fams = space.groups[gIdx].families;
+    for (let i = famStart; i < fams.length; i++) {
+      const f = fams[i];
+      if (usedFam.has(f)) continue;
+      const cand = accepted.filter(o => o.family === f).sort((a, b) => a.ask - b.ask)[0];
+      if (!cand) continue;
+      usedFam.add(f);
+      curPick.push(cand.id);
+      const cost = cand.owner === bossId ? 0 : cand.ask;
+      search(gIdx, needLeft - 1, i + 1, paySoFar + cost);
+      curPick.pop();
+      usedFam.delete(f);
+    }
+  };
+  search(0, space.groups[0]?.count ?? 0, 0, 0);
+  return bestPick;
+}
+
 /** 全部规则指令在服务端执行；随机数只由服务端状态种子推进。 */
 export function applyGame(before: State, actor: string, cmd: Command): State {
   const s: State = structuredClone(before);
@@ -200,6 +241,7 @@ export function applyGame(before: State, actor: string, cmd: Command): State {
       break;
     }
     case "OPEN": {
+      // 规则书 B01 p.2 Order of Play (ITB-05)：回合开始可直接在当前格发起交易(turn)，或掷骰移动后再发起交易(moved)
       if (!["turn", "moved"].includes(s.phase) || actor !== s.turn) fail("当前不能发起交易");
       if (me.hand.length > 12) fail("请先弃牌至 12 张");
       s.phase = "negotiation";

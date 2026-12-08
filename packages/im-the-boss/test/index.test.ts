@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, FAMILIES, applyGame, createGame, viewFor, type Family, type State } from "../src/index.ts";
+import { BOARD, FAMILIES, applyGame, createGame, findDeal, matchesDeal, viewFor, type Family, type State } from "../src/index.ts";
 
 const setup = (count = 3, seed = 12345) =>
   createGame(
@@ -157,9 +157,48 @@ describe("我是大老板标准版规则引擎", () => {
     expect(s.boss).toBe(third.id);
     // 新老板的投资人自动 accepted，原老板名下不应残留任何 0 元报价
     for (const f of s.seats.find(p => p.id === third.id)!.investors) {
-      expect(s.offers.some(o => o.owner === third.id && o.family === f && o.accepted)).toBe(true);
+      expect(s.offers.some(o => o.owner === third.id && o.family === f && o.accepted && o.ask === 0)).toBe(true);
     }
-    expect(s.offers.some(o => o.owner === oldBoss)).toBe(false);
+    expect(s.offers.filter(o => o.owner === oldBoss)).toHaveLength(0);
+
+    // 旧老板重新 OFFER 报价 3 → 新老板 ACCEPT → 凑齐成交后旧老板现金 +3
+    const oldBossFam = s.seats.find(p => p.id === oldBoss)!.investors[0];
+    s.marker = 9; // 第 10 格需要 C + G（共 $6M）
+    s.seats.find(p => p.id === oldBoss)!.investors = ["C"];
+    s.seats.find(p => p.id === third.id)!.investors = ["G"];
+    s.offers = [{ id: `${third.id}-G-investor`, owner: third.id, family: "G", ask: 0, accepted: true }];
+    const cashBefore = s.seats.find(p => p.id === oldBoss)!.cash;
+    s = applyGame(s, oldBoss, { type: "OFFER", family: "C", ask: 3 });
+    const oldOffer = s.offers.find(o => o.owner === oldBoss && o.family === "C")!;
+    s = applyGame(s, third.id, { type: "ACCEPT", offerId: oldOffer.id });
+    const dealIds = findDeal(s, third.id)!;
+    expect(dealIds).not.toBeNull();
+    s = applyGame(s, third.id, { type: "CLOSE", offerIds: dealIds });
+    expect(s.seats.find(p => p.id === oldBoss)!.cash).toBe(cashBefore + 3);
+    expect(oldBossFam).toBeTruthy();
+  });
+
+  it("findDeal 回溯能找出最优合法组合，凑不齐时返回 null", () => {
+    let s = place(setup(3), 3); // 第 4 格(index 3): 2×{C,L,S} + 2×{D,G,W}，5 份×$2M = $10M
+    const boss = s.turn;
+    s = applyGame(s, boss, { type: "OPEN" });
+    // 构造多组不同价格的已接受报价（全部属于非老板）：C(5), L(1), S(1), D(2), G(2) -> 回溯应避开高价 C，选 L+S+D+G (共 $6M)
+    const other = s.seats.find(p => p.id !== boss)!.id;
+    s.offers = [
+      { id: "o-C", owner: other, family: "C", ask: 5, accepted: true },
+      { id: "o-L", owner: other, family: "L", ask: 1, accepted: true },
+      { id: "o-S", owner: other, family: "S", ask: 1, accepted: true },
+      { id: "o-D", owner: other, family: "D", ask: 2, accepted: true },
+      { id: "o-G", owner: other, family: "G", ask: 2, accepted: true },
+    ];
+    const picked = findDeal(s, boss);
+    expect(picked).not.toBeNull();
+    expect(matchesDeal(s, picked!)).toBe(true);
+    expect(picked).toEqual(expect.arrayContaining(["o-L", "o-S", "o-D", "o-G"]));
+
+    // 确实凑不齐（只有 1 个 {D,G,W}）时返回 null
+    s.offers = s.offers.filter(o => o.family !== "G");
+    expect(findDeal(s, boss)).toBeNull();
   });
 
   it("4 人局三张雇佣牌必须先雇佣公共投资人，公共为空后才可挖其他玩家", () => {

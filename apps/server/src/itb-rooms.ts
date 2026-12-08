@@ -7,7 +7,7 @@ import {
   SHARE_VALUE,
   applyGame,
   createGame,
-  matchesDeal,
+  findDeal,
   viewFor,
   type Command,
   type Family,
@@ -101,53 +101,18 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
       }
     }
 
-    // 7b. 老板机器人自动采纳报价并凑齐成交
+    // 7b. 老板机器人仅接受本格需要的家族报价，并用纯函数 findDeal 回溯寻找最优合法组合
     if (botIds.has(s.boss)) {
       const bossId = s.boss;
-      const pendingOffer = s.offers.find(o => !o.accepted && o.ask <= Math.ceil(total * 0.55));
+      const pendingOffer = s.offers.find(o => !o.accepted && neededFams.has(o.family) && o.ask <= Math.ceil(total * 0.55));
       if (pendingOffer) return { actor: bossId, command: { type: "ACCEPT", offerId: pendingOffer.id } };
 
-      // 用回溯搜索在所有已采纳报价中找出总支付最低的合法组合（避免贪心误判谈崩）
-      const accepted = s.offers.filter(o => o.accepted && (o.cardId || !s.traveled.includes(o.family)));
-      let bestPick: string[] | null = null;
-      let bestPay = Infinity;
-      const usedFam = new Set<Family>();
-      const curPick: string[] = [];
-
-      const searchGroup = (gIdx: number, needLeft: number, famStart: number, paySoFar: number) => {
-        if (paySoFar > total || paySoFar >= bestPay) return;
-        if (gIdx === space.groups.length) {
-          if (matchesDeal(s, curPick)) {
-            bestPay = paySoFar;
-            bestPick = [...curPick];
-          }
-          return;
-        }
-        if (needLeft === 0) {
-          searchGroup(gIdx + 1, space.groups[gIdx + 1]?.count ?? 0, 0, paySoFar);
-          return;
-        }
-        const fams = space.groups[gIdx].families;
-        for (let i = famStart; i < fams.length; i++) {
-          const f = fams[i];
-          if (usedFam.has(f)) continue;
-          const cand = accepted.filter(o => o.family === f).sort((a, b) => a.ask - b.ask)[0];
-          if (!cand) continue;
-          usedFam.add(f);
-          curPick.push(cand.id);
-          const cost = cand.owner === bossId ? 0 : cand.ask;
-          searchGroup(gIdx, needLeft - 1, i + 1, paySoFar + cost);
-          curPick.pop();
-          usedFam.delete(f);
-        }
-      };
-      searchGroup(0, space.groups[0]?.count ?? 0, 0, 0);
-
+      const bestPick = findDeal(s, bossId);
       if (bestPick) {
         return { actor: bossId, command: { type: "CLOSE", offerIds: bestPick } };
       }
 
-      // 若已不可能凑齐（例如有必选家族全部出差且无成员牌，或所有非老板玩家均已报价且仍无法合法成交），老板机器人主动谈崩避免卡局
+      // 当所有可报价都已出现（或因出差不可能凑齐）且 findDeal 仍为 null 时才谈崩
       const allNonBossOfferedOrNoAsset = s.seats.every(p => {
         if (p.id === bossId) return true;
         const availableFams = p.investors.filter(f => neededFams.has(f) && !s.traveled.includes(f));
