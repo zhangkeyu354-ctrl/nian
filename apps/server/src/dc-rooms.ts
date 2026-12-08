@@ -42,7 +42,7 @@ const gameFields: Record<string, string[]> = {
 };
 export const DC_ACTION_FIELDS: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "hard"], START: ["seed"], TEAM: ["team"], SHUFFLE_TEAMS: [], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "hard", "mix"], START: ["seed"], TEAM: ["team"], SHUFFLE_TEAMS: [], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -131,7 +131,8 @@ export class DCRoom {
             const n = c.count ?? this.file.settings.count;
             ensure(Number.isInteger(n) && n >= 4 && n <= 8 && n >= this.file.players.length, "人数必须为 4–8 且不少于已入座人数");
             const hard = c.hard === undefined ? !!this.file.settings.hard : c.hard === true;
-            this.file.settings = { count: n, hard };
+            const mix = c.mix === undefined ? (c.hard === undefined ? !!this.file.settings.mix : false) : c.mix === true;
+            this.file.settings = { count: n, hard: mix ? false : hard, mix };
             break;
           }
           case "READY":
@@ -151,7 +152,7 @@ export class DCRoom {
             ensure(this.file.players.length === this.file.settings.count && this.file.players.every((p) => p.ready), "人数未满或有人尚未准备");
             ensure([0, 1].every((t) => this.file.players.filter((p) => p.team === t).length >= 2), "每队至少要 2 人");
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定种子");
-            this.file.state = createDC(this.file.players.map((p) => ({ name: p.name, team: p.team })), { seed: c.seed ?? randomInt(0x100000000), hard: !!this.file.settings.hard, avoid: [...(this.file.usedCards ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
+            this.file.state = createDC(this.file.players.map((p) => ({ name: p.name, team: p.team })), { seed: c.seed ?? randomInt(0x100000000), hard: !!this.file.settings.hard, mix: !!this.file.settings.mix, avoid: [...(this.file.usedCards ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
             this.remember();
             break;
           }

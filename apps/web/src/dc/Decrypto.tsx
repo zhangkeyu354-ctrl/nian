@@ -113,14 +113,15 @@ function Lobby({ room, s }: { room: Room; s: DCSnapshot }) {
           )}
         </div>
         <div className="dc-mode">
-          <div className="dc-mode-txt"><b>词库难度</b><small>{s.settings.hard ? "进阶：抽象概念、典故神话、成语，线索更难给" : "标准：日常常见词，适合新手"}</small></div>
+          <div className="dc-mode-txt"><b>词库难度</b><small>{s.settings.mix ? "混合：标准词和进阶词混在一起抽" : s.settings.hard ? "进阶：抽象概念、典故神话、成语，线索更难给" : "标准：日常常见词，适合新手"}</small></div>
           {host ? (
             <div className="dc-seg" role="radiogroup" aria-label="词库难度">
-              <button className={!s.settings.hard ? "on" : ""} aria-pressed={!s.settings.hard} onClick={() => s.settings.hard && room.act({ type: "SET_SETTINGS", hard: false })}>标准</button>
-              <button className={s.settings.hard ? "on" : ""} aria-pressed={!!s.settings.hard} onClick={() => !s.settings.hard && room.act({ type: "SET_SETTINGS", hard: true })}>进阶</button>
+              <button className={!s.settings.hard && !s.settings.mix ? "on" : ""} aria-pressed={!s.settings.hard && !s.settings.mix} onClick={() => room.act({ type: "SET_SETTINGS", hard: false, mix: false })}>标准</button>
+              <button className={s.settings.hard && !s.settings.mix ? "on" : ""} aria-pressed={!!s.settings.hard && !s.settings.mix} onClick={() => room.act({ type: "SET_SETTINGS", hard: true, mix: false })}>进阶</button>
+              <button className={s.settings.mix ? "on" : ""} aria-pressed={!!s.settings.mix} onClick={() => room.act({ type: "SET_SETTINGS", mix: true })}>混合</button>
             </div>
           ) : (
-            <span className={"dc-mode-tag" + (s.settings.hard ? " hard" : "")}>{s.settings.hard ? "进阶" : "标准"}</span>
+            <span className={"dc-mode-tag" + (s.settings.hard || s.settings.mix ? " hard" : "")}>{s.settings.mix ? "混合" : s.settings.hard ? "进阶" : "标准"}</span>
           )}
         </div>
         <div className="dc-teams">

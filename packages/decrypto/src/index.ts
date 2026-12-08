@@ -89,7 +89,7 @@ const NEAR_GROUPS = [["烤串", "羊肉串"], ["腊肠", "香肠"], ["港口", "
 const NEAR = new Map<string, string[]>();
 for (const g of NEAR_GROUPS) for (const w of g) NEAR.set(w, g.filter((x) => x !== w));
 
-export function createDC(players: { name: string; team: Team }[], opts: { seed: number; avoid?: string[]; hard?: boolean }): DCState {
+export function createDC(players: { name: string; team: Team }[], opts: { seed: number; avoid?: string[]; hard?: boolean; mix?: boolean }): DCState {
   ensure(players.length >= MIN_PLAYERS && players.length <= MAX_PLAYERS, "人数必须为 4–8");
   const members: [number[], number[]] = [[], []];
   players.forEach((p, i) => members[p.team].push(i));
@@ -102,7 +102,7 @@ export function createDC(players: { name: string; team: Team }[], opts: { seed: 
     tiebreak: [null, null], tiebreakHits: null, used: [], seq: players.map(() => 0),
   };
   const avoid = new Set(opts.avoid ?? []);
-  const bankAll = opts.hard ? HARD_WORDS : WORDS;
+  const bankAll = opts.mix ? [...WORDS, ...HARD_WORDS] : opts.hard ? HARD_WORDS : WORDS;
   const fresh = bankAll.filter((w) => !avoid.has(w));
   const pool = (fresh.length >= 8 ? fresh : bankAll).slice();
   // 意思太接近的词不在同一局出现（例如「烤串」和「羊肉串」）

@@ -154,3 +154,12 @@ describe("截码战", () => {
     expect(h.s.teams[1].log[0].decodeTimeout).toBe(false);
   });
 });
+
+import { createDC as _mixCreate, WORDS as _W, HARD_WORDS as _H } from "../src/index.ts";
+import { it as _it, expect as _ex } from "vitest";
+_it("混合词库：标准与进阶的词都会出现", () => {
+  const ps = ["a", "b", "c", "d"].map((name, i) => ({ name, team: (i % 2) as 0 | 1 }));
+  let std = 0, hard = 0;
+  for (let seed = 1; seed < 80; seed++) { const s = _mixCreate(ps, { seed, mix: true }); for (const w of s.used) { if (_W.includes(w)) std++; if (_H.includes(w)) hard++; } }
+  _ex(std).toBeGreaterThan(0); _ex(hard).toBeGreaterThan(0);
+});
