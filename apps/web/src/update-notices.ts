@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-08-dc-result", date: "2026-12-08", game: "截码战", title: "截码战：揭晓页给足时间看答案", text: "每轮揭晓后，等大家都点「继续」才进入下一轮，最长可看 3 分钟（原来 90 秒），并显示还有谁在看。" },
+  { id: "2026-12-08-dc-result-dev", dev: true, date: "2026-12-08", game: "截码战", title: "截码战揭晓页超时延长（Claude，群聊反馈）", text: "玩家反映揭晓页没看完就被推进下一轮（有人没点继续时 90 秒自动推进）。DC_NEXT_MS 90→180 秒，ResultPhase 倒计时同步，并列出未点继续的玩家。已复查计时：沙漏与旧截止时间逻辑（5894770 修复）现有 53 项测试全部通过，含按秒推进的整局模拟。若昨晚玩家遇到「新一轮直接超时、线索全空」，那是 12-07 15:28 已修复的旧问题。" },
   { id: "2026-12-08-tp-reveal-fix", date: "2026-12-08", game: "传情画意", title: "传情画意：揭晓页显示修复", text: "修好了揭晓时长句子只露出一半、画和翻页按钮被挤出屏幕的问题；画画时的长题目也能完整看到了。" },
   { id: "2026-12-08-tp-reveal-fix-dev", dev: true, date: "2026-12-08", game: "传情画意", title: "传情画意揭晓页溢出修复（Claude，反馈 #293）", text: "原因：竖屏下 .st-album-main 网格列按内容撑开，长句的 .st-quote 把揭晓页撑到约 1477px 宽，文字和翻页按钮都在屏幕外。修法（studio.css 末尾）：.st-album/.st-album-main 列改 minmax(0,1fr)、横屏保留 138px 侧栏；.st-quote 竖屏取消固定比例并限宽。画画题目 .st-prompt-text 取消单行省略，长句（>12 字）换行缩小，横屏题目条居中限宽 50vw。已在普通房和派对房、竖屏 412×780 与横屏 780×360 截图核对，含房主与普通玩家视角。新增 scripts/probe-tp-reveal.ts、probe-tp-party.ts。" },
   { id: "2026-12-07-bugfix-batch", date: "2026-12-07", game: "全站", title: "修了一批小问题", text: "修复多款游戏的计时问题，以及部分按钮被挡住、文字显示不全等问题。" },

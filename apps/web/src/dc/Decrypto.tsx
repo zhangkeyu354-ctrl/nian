@@ -499,8 +499,11 @@ function ResultPhase({ room, v, me, s }: { room: Room; v: DCView; me: number; s:
       })}
       <div className="dc-dock">
         <button className={ready ? "dc-secondary" : "dc-primary"} disabled={ready || room.pending} onClick={() => room.act({ type: "NEXT_ROUND" })}>{ready ? `等其他人（${v.nextReady.length}/${v.players.length}）` : "继续"}</button>
-        <Countdown deadline={s.deadline} offset={room.offset.current} total={90} />
+        <Countdown deadline={s.deadline} offset={room.offset.current} total={180} />
       </div>
+      {v.nextReady.length < v.players.length && (
+        <p className="dc-wait-list">还在看：{v.players.map((p, i) => (v.nextReady.includes(i) ? "" : p.name)).filter(Boolean).join("、")}　· 大家都点「继续」才进入下一轮，3 分钟后自动继续</p>
+      )}
     </section>
   );
 }

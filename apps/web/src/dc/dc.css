@@ -419,3 +419,4 @@ html:has(.dc-app), body:has(.dc-app) { background: #070d19; }
 .dc-seg button:last-child.on { background: var(--amber); color: #2a1600; }
 .dc-mode-tag { flex-shrink: 0; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: rgba(53, 224, 200, .15); color: var(--teal); }
 .dc-mode-tag.hard { background: rgba(255, 181, 71, .16); color: var(--amber); }
+.dc-wait-list { margin: 6px 12px 0; text-align: center; font-size: 13px; line-height: 1.5; opacity: .78; }
