@@ -10,6 +10,7 @@ export interface Offer { id: string; owner: string; family: Family; cardId?: str
 export interface Pending { actor: string; cardIds: string[]; kind: "travel" | "boss" | "recruit"; target?: string; teamCardId?: string; family?: Family; passes: string[] }
 export interface State {
   phase: Phase; seats: Seat[]; publicInvestors: Family[]; deck: Influence[]; discard: Influence[];
+  deckCount?: number; discardCount?: number;
   marker: number | null; closed: number[]; deal: number; turn: string; boss: string | null;
   lastBoss: string | null;
   traveled: Family[]; table: TeamOnTable[]; offers: Offer[]; pending: Pending | null;
@@ -393,7 +394,10 @@ export function viewFor(s: State, id: string): State {
     cash: p.id === id || isEnd ? p.cash : -1,
     receipts: p.id === id || isEnd ? p.receipts : [],
   }));
+  copy.deckCount = s.deck.length;
+  copy.discardCount = s.discard.length;
   copy.deck = [];
+  copy.discard = [];
   copy.seed = 0;
   return copy;
 }

@@ -55,16 +55,20 @@ describe("我是大老板标准版规则引擎", () => {
     expect(s6.publicInvestors).toHaveLength(0);
   });
 
-  it("其他座位的手牌、现金、进账和牌堆顺序不得出现在快照，但手牌数量公开", () => {
+  it("其他座位的手牌、现金、进账、牌堆与弃牌堆明细不得出现在快照，仅公开张数", () => {
     const s = setup(3);
     s.seats[1].cash = 17;
     s.seats[1].receipts = [6, 11];
+    s.discard.push({ id: "disc-1", kind: "boss" });
     const v = viewFor(s, s.seats[0].id);
     expect(v.seats[1].hand).toEqual([]);
     expect(v.seats[1].handCount).toBe(5);
     expect(v.seats[1].cash).toBe(-1);
     expect(v.seats[1].receipts).toEqual([]);
     expect(v.deck).toEqual([]);
+    expect(v.deckCount).toBe(s.deck.length);
+    expect(v.discard).toEqual([]);
+    expect(v.discardCount).toBe(1);
     expect(v.seed).toBe(0);
   });
 
