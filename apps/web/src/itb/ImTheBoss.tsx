@@ -55,15 +55,15 @@ function cashShort(n: number) {
   return n === 0 ? "$0" : `$${n * 100}万`;
 }
 function investorArt(f: Family) {
-  return `/assets/im-the-boss/art/investor-${f}.jpg`;
+  return `/assets/im-the-boss/art/investor-${f}.webp`;
 }
 function cardArt(c: { kind: string; family?: Family }) {
   if (c.kind === "team" && c.family) return investorArt(c.family);
-  if (c.kind === "boss") return "/assets/im-the-boss/art/card-boss.jpg";
-  if (c.kind === "recruit") return "/assets/im-the-boss/art/card-recruit.jpg";
-  if (c.kind === "travel") return "/assets/im-the-boss/art/card-travel.jpg";
-  if (c.kind === "stop") return "/assets/im-the-boss/art/card-stop.jpg";
-  return "/assets/im-the-boss/art/board-center.jpg";
+  if (c.kind === "boss") return "/assets/im-the-boss/art/card-boss.webp";
+  if (c.kind === "recruit") return "/assets/im-the-boss/art/card-recruit.webp";
+  if (c.kind === "travel") return "/assets/im-the-boss/art/card-travel.webp";
+  if (c.kind === "stop") return "/assets/im-the-boss/art/card-stop.webp";
+  return "/assets/im-the-boss/art/board-center.webp";
 }
 function cardTitle(c: { kind: string; family?: Family }) {
   if (c.kind === "team") return `${c.family} 家族成员`;
@@ -1578,7 +1578,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                           const h = holder(f);
                           return (
                             <span key={f} className={`itb-big-owner ${h?.id === self.id ? "mine" : ""} ${state.traveled.includes(f) ? "away" : ""}`}>
-                              <img src={`/assets/im-the-boss/art/investor-${f}.jpg`} alt="" />
+                              <img src={`/assets/im-the-boss/art/investor-${f}.webp`} alt="" />
                               <b>{f} {FAMILY_NAMES[f]}</b>
                               <small>{state.traveled.includes(f) ? "出差中" : h ? (h.id === self.id ? "你" : h.name) : "公共"}</small>
                             </span>
