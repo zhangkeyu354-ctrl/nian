@@ -101,8 +101,10 @@ export function createGame(names: { id: string; name: string }[], seed: number):
   }
   s.deck = newDeck(); shuffle(s, s.deck);
   for (const p of s.seats) draw(s, p, 5);
-  s.turn = s.seats[Math.floor(rng(s) * s.seats.length)].id;
-  s.log.push(`已随机决定先手：${player(s, s.turn).name}；其右侧玩家放置标记`);
+  // 用户 2026-12-09 裁定：手上投资人字母最靠前的玩家先手（C→D→G→L→S→W）。
+  const firstFamily = FAMILIES.find(f => s.seats.some(p => p.investors.includes(f)))!;
+  s.turn = s.seats.find(p => p.investors.includes(firstFamily))!.id;
+  s.log.push(`${player(s, s.turn).name} 持有 ${firstFamily} 投资人，按字母顺序先手；其右侧玩家放置标记`);
   return s;
 }
 
@@ -213,6 +215,8 @@ export function applyGame(before: State, actor: string, cmd: Command): State {
   const me = player(s, actor);
   if (s.phase === "finished") fail("游戏已结束");
   if (s.pending && !["STOP", "PASS"].includes(cmd.type)) fail("等待其他玩家响应影响力牌");
+  // 规则 ITB-06：任何玩家手牌都不能超过 12 张；超过时只能先弃牌或打出三张雇佣牌。
+  if (me.hand.length > 12 && !["DISCARD", "RECRUIT", "STOP", "PASS"].includes(cmd.type)) fail("手牌超过 12 张，请先弃牌");
 
   switch (cmd.type) {
     case "PLACE": {
@@ -354,7 +358,7 @@ export function applyGame(before: State, actor: string, cmd: Command): State {
             .filter(o => o.owner !== oldBoss && o.owner !== p.actor)
             .map(o => ({ ...o, accepted: false }));
           syncBossOffers(s);
-          s.log.push(`${player(s, p.actor).name} 成为了新的老板`);
+          s.log.push(`${player(s, p.actor).name} 成为了新的老板，之前谈好的条件全部作废`);
         }
         if (p.kind === "travel") {
           if (p.target) {
@@ -388,15 +392,16 @@ export function applyGame(before: State, actor: string, cmd: Command): State {
       break;
     }
     case "DISCARD": {
-      const canDiscard = (s.phase === "discard" && actor === s.turn) || (["turn", "moved"].includes(s.phase) && actor === s.turn && me.hand.length > 12);
-      if (!canDiscard) fail("当前不能弃牌");
+      if (me.hand.length <= 12) fail("手牌没有超过 12 张，不需要弃牌");
       if (new Set(cmd.cardIds).size !== cmd.cardIds.length) fail("重复弃牌");
+      if (!cmd.cardIds.length || me.hand.length - cmd.cardIds.length < 12) fail("只需弃到 12 张");
       for (const id of cmd.cardIds) {
         const i = me.hand.findIndex(c => c.id === id);
         if (i < 0) fail("手牌不存在");
         s.discard.push(me.hand.splice(i, 1)[0]);
       }
-      if (s.phase === "discard" && me.hand.length <= 12) { s.phase = "turn"; s.turn = next(s, actor); }
+      if (s.phase === "discard" && actor === s.turn && me.hand.length <= 12) { s.phase = "turn"; s.turn = next(s, actor); }
+      s.log.push(`${me.name} 弃了 ${cmd.cardIds.length} 张牌`);
       break;
     }
     case "CLOSE": {
@@ -438,6 +443,7 @@ export function viewFor(s: State, id: string): State {
     handCount: p.hand.length,
     hand: p.id === id || isEnd ? p.hand : [],
     cash: p.id === id || isEnd ? p.cash : -1,
+    // 规则 ITB-18：别人不能数你的钱；逐笔收入也能推算总额，所以一并隐藏，终局公开。
     receipts: p.id === id || isEnd ? p.receipts : [],
   }));
   copy.deckCount = s.deck.length;

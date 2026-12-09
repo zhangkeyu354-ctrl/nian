@@ -21,8 +21,8 @@ interface Snap {
   self: string | null;
   state: State | null;
   started: boolean;
-  autoPassTimeout?: boolean;
   pendingDeadline?: number | null;
+  negotiationDeadline?: number | null;
 }
 interface Ack {
   ok: boolean;
@@ -100,9 +100,12 @@ function nextSixSpaces(marker: number, closed: number[]): { step: number; space:
   return out;
 }
 
-export function ImTheBoss() {
+/** 派对房会传入 code/token；单独打开时从网址和本机存储读取。 */
+export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   const query = new URLSearchParams(location.search);
-  const code = query.get("room")?.toUpperCase() ?? "";
+  const code = (credentials.code ?? query.get("room") ?? "").toUpperCase();
+  const inParty = !!credentials.code;
+  if (credentials.code && credentials.token) persist(`itb-token-${code}`, credentials.token);
   const [name, setName] = useState(stored("itb-name"));
   const [snap, setSnap] = useState<Snap | null>(null);
   const [message, setMessage] = useState("");
@@ -127,6 +130,9 @@ export function ImTheBoss() {
   const [diceModal, setDiceModal] = useState<{ rolling: boolean; value: number; label: string } | null>(null);
   const [dealIntro, setDealIntro] = useState<{ bossName: string; deal: number; total: number; families: Family[] } | null>(null);
   const [eventBanner, setEventBanner] = useState<string>("");
+  const [wide, setWide] = useState(() => typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches);
+  const [dockH, setDockH] = useState(0);
+  const dockRef = useRef<HTMLElement | null>(null);
   const sock = useRef<Socket | null>(null);
   const latest = useRef<Snap | null>(null);
   const prevMarkerRef = useRef<number | null>(null);
@@ -136,6 +142,22 @@ export function ImTheBoss() {
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
   const dragRef = useRef<{ active: boolean; startX: number; scrollLeft: number }>({ active: false, startX: 0, scrollLeft: 0 });
   const token = code ? stored(`itb-token-${code}`) : "";
+
+  useEffect(() => {
+    const mq = matchMedia("(min-width: 1024px)");
+    const on = () => setWide(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  // 底部操作区高度变化时，给正文留出同样的底部空间，避免按钮被盖住
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setDockH(el.getBoundingClientRect().height));
+    ro.observe(el);
+    setDockH(el.getBoundingClientRect().height);
+    return () => ro.disconnect();
+  });
 
   useEffect(() => {
     document.title = "我是大老板 · 桌游合集";
@@ -373,18 +395,18 @@ export function ImTheBoss() {
     }
   }, [state?.log.length]);
 
-  // pending 20 秒倒计时刷新
+  // 停止牌 3 秒窗口、谈判闲置倒计时刷新
   useEffect(() => {
-    if (!snap?.pendingDeadline) return;
+    if (!snap?.pendingDeadline && !snap?.negotiationDeadline) return;
     setNowMs(Date.now());
-    const iv = setInterval(() => setNowMs(Date.now()), 500);
+    const iv = setInterval(() => setNowMs(Date.now()), 200);
     return () => clearInterval(iv);
-  }, [snap?.pendingDeadline]);
+  }, [snap?.pendingDeadline, snap?.negotiationDeadline]);
 
   // 自己需要弃牌时自动弹起手牌抽屉
   useEffect(() => {
-    if (state?.phase === "discard" && isMyTurn) setHandOpen(true);
-  }, [state?.phase, isMyTurn]);
+    if ((me?.hand.length ?? 0) > 12) setHandOpen(true);
+  }, [me?.hand.length]);
 
   const acceptedOffers = useMemo(() => state?.offers.filter(o => o.accepted) ?? [], [state?.offers]);
 
@@ -441,10 +463,30 @@ export function ImTheBoss() {
   const recruitCards = me?.hand.filter(c => c.kind === "recruit") ?? [];
   const selectedCard = me?.hand.find(c => c.id === selectedCardId) ?? null;
 
+  /** 出差可选目标：别人的投资人优先，自己的投资人和场上成员牌排在后面；默认不选自己。 */
+  const travelTargets = (f: Family) => {
+    if (!state) return [];
+    const list: { key: string; target?: string; teamId?: string; label: string; own: boolean }[] = [];
+    for (const p of state.seats) {
+      if (p.investors.includes(f) && !state.traveled.includes(f)) list.push({ key: `inv-${p.id}`, target: p.id, label: `${p.name} 的 ${f} 投资人`, own: p.id === me?.id });
+    }
+    for (const t of state.table) {
+      if (t.card.family === f) list.push({ key: `tm-${t.card.id}`, teamId: t.card.id, label: `${state.seats.find(p => p.id === t.owner)?.name} 的 ${f} 成员牌`, own: t.owner === me?.id });
+    }
+    return list.sort((a, b) => Number(a.own) - Number(b.own));
+  };
+  const chooseTravelFamily = (f: Family) => {
+    setActionFamily(f);
+    const first = travelTargets(f).find(x => !x.own);
+    setActionTarget(first?.target ?? "");
+    setActionTeamId(first?.teamId ?? "");
+  };
+  const overLimit = (me?.hand.length ?? 0) > 12;
+
   const isCardPlayable = (c: Influence): boolean => {
     if (!state || !me) return false;
     if (state.pending) return c.kind === "stop" && state.pending.actor !== me.id;
-    if (state.phase === "discard" && isMyTurn) return true;
+    if (overLimit) return true;
     if (c.kind === "team") return state.phase === "negotiation";
     if (c.kind === "boss") return state.phase === "negotiation" && !isBoss;
     if (c.kind === "travel") return state.phase === "negotiation";
@@ -458,12 +500,8 @@ export function ImTheBoss() {
   useEffect(() => {
     if (!selectedCard) return;
     if (selectedCard.kind === "travel") {
-      const f = selectedCard.family ?? FAMILIES[0];
-      setActionFamily(f);
-      const holder = state?.seats.find(p => p.investors.includes(f) && !state.traveled.includes(f));
-      setActionTarget(holder?.id ?? "");
-      const tableMatch = state?.table.find(t => t.card.family === f);
-      setActionTeamId(tableMatch?.card.id ?? "");
+      const f = selectedCard.family ?? FAMILIES.find(x => travelTargets(x).length) ?? FAMILIES[0];
+      chooseTravelFamily(f);
     } else if (selectedCard.kind === "recruit" && state) {
       if (state.publicInvestors.length) {
         setActionFamily(state.publicInvestors[0]);
@@ -592,15 +630,6 @@ export function ImTheBoss() {
         </div>
         {self.id === snap.host ? (
           <div style={{ display: "grid", gap: 8 }}>
-            <label className="itb-player" style={{ cursor: "pointer" }}>
-              <span>可选房规：20 秒未响应自动放行</span>
-              <input
-                type="checkbox"
-                style={{ width: 20, height: 20, minHeight: 0 }}
-                checked={!!snap.autoPassTimeout}
-                onChange={e => call("itb:set-rules", { code, token, autoPassTimeout: e.target.checked })}
-              />
-            </label>
             {snap.players.length < 6 && (
               <button disabled={busy} onClick={() => call("itb:add-bot", { code, token })}>
                 + 添加人机（单人试玩）
@@ -619,7 +648,7 @@ export function ImTheBoss() {
             {self.ready ? "取消准备" : "准备好了"}
           </button>
         )}
-        <p className="itb-muted">需 3–6 人全部准备。开局后由先手右侧玩家选起点。</p>
+        <p className="itb-muted">需 3–6 人全部准备。手上投资人字母最靠前（C→D→G→L→S→W）的玩家先手，其右侧玩家选起点。</p>
         {message && <p role="alert" className="itb-error">{message}</p>}
       </main>
     );
@@ -636,15 +665,209 @@ export function ImTheBoss() {
     }
   }
 
+  const handPanel = () => (
+    <>
+            <div className="itb-drawer-head">
+              <div>
+                <h3>我的手牌（{me?.hand.length ?? 0}/12）</h3>
+                <small>仅自己可见 · 点击卡牌打出</small>
+              </div>
+              {!wide && <button className="itb-mini-btn" onClick={() => setHandOpen(false)}>收起 ▼</button>}
+            </div>
+
+            {overLimit && (
+              <div className="itb-pending-banner">
+                <b>手牌超过 12 张：请弃掉 {(me?.hand.length ?? 0) - 12} 张牌{recruitCards.length >= 3 ? "，或打出 3 张雇佣牌" : ""}。弃完前不能做别的操作。</b>
+              </div>
+            )}
+
+            <div className="itb-cards">
+              {me?.hand.map(c => {
+                const playable = isCardPlayable(c);
+                return (
+                  <button
+                    key={c.id}
+                    className={`itb-card card-${c.kind} ${playable ? "playable" : "dim"}`}
+                    onClick={() => setSelectedCardId(v => (v === c.id ? "" : c.id))}
+                    aria-pressed={selectedCardId === c.id}
+                  >
+                    <img src={cardArt(c)} alt="" className="itb-card-art" />
+                    <div className="itb-card-shade" />
+                    <div className="itb-card-top">
+                      <span>{cardTitle(c)}</span>
+                      {playable && <i className="itb-playable-tag">可出</i>}
+                    </div>
+                    <div className="itb-card-foot">
+                      {c.family && showFamily(c.family, "sm")}
+                      <small>{cardHint(c)}</small>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedCard && (
+              <div className="itb-hand-action">
+                <div className="itb-stage-head">
+                  <h4>{cardTitle(selectedCard)}</h4>
+                  <button className="itb-mini-btn" onClick={() => setSelectedCardId("")}>取消</button>
+                </div>
+
+                {state.phase === "negotiation" && selectedCard.kind === "team" && (
+                  <button className="itb-primary" disabled={busy} onClick={() => action({ type: "TEAM", cardId: selectedCard.id })}>
+                    打出成员牌到谈判桌
+                  </button>
+                )}
+
+                {state.phase === "negotiation" && selectedCard.kind === "boss" && !isBoss && (
+                  <button className="itb-primary" disabled={busy} onClick={() => action({ type: "BOSS", cardId: selectedCard.id })}>
+                    宣布：我是大老板！
+                  </button>
+                )}
+
+                {state.pending && selectedCard.kind === "stop" && selectedCard.kind === "stop" && state.pending.actor !== self.id && (
+                  <button className="itb-stop-btn" disabled={busy} onClick={() => action({ type: "STOP", cardId: selectedCard.id })}>
+                    ✋ 打出停止牌抵消
+                  </button>
+                )}
+
+                {state.phase === "negotiation" && selectedCard.kind === "travel" && (
+                  <div className="itb-subform">
+                    {!selectedCard.family && (
+                      <div className="itb-families">
+                        {FAMILIES.map(f => (
+                          <button key={f} className={actionFamily === f ? "active" : ""} disabled={!travelTargets(f).length} onClick={() => chooseTravelFamily(f)}>
+                            {showFamily(f, "sm")}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="itb-target-picks">
+                      {travelTargets(actionFamily).map(x => (
+                        <button
+                          key={x.key}
+                          className={(x.target ? actionTarget === x.target : !actionTarget && actionTeamId === x.teamId) ? "active" : ""}
+                          onClick={() => {
+                            setActionTarget(x.target ?? "");
+                            setActionTeamId(x.teamId ?? "");
+                          }}
+                        >
+                          {x.own ? `⚠ 自己的 ${actionFamily}${x.teamId ? " 成员牌" : " 投资人"}` : x.label}
+                        </button>
+                      ))}
+                      {!travelTargets(actionFamily).length && <p className="itb-muted">这个家族现在没有可派出差的目标</p>}
+                    </div>
+                    <button
+                      className="itb-primary"
+                      disabled={busy || (!actionTarget && !actionTeamId)}
+                      onClick={() =>
+                        action({
+                          type: "TRAVEL",
+                          cardId: selectedCard.id,
+                          family: actionFamily,
+                          target: actionTarget || undefined,
+                          teamCardId: actionTarget ? undefined : actionTeamId,
+                        })
+                      }
+                    >
+                      派 {actionFamily} 家族出差
+                    </button>
+                  </div>
+                )}
+
+                {selectedCard.kind === "recruit" && !state.pending && recruitCards.length >= 3 && (state.phase === "negotiation" || (["turn", "moved", "discard"].includes(state.phase) && isMyTurn)) && (
+                  <div className="itb-subform">
+                    <div className="itb-target-picks">
+                      {state.publicInvestors.length > 0
+                        ? state.publicInvestors.map(f => (
+                            <button
+                              key={f}
+                              className={actionFamily === f ? "active" : ""}
+                              onClick={() => {
+                                setActionFamily(f);
+                                setActionTarget("");
+                              }}
+                            >
+                              {showFamily(f, "sm")} 公共 · {FAMILY_NAMES[f]}
+                            </button>
+                          ))
+                        : state.seats
+                            .filter(p => p.id !== self.id)
+                            .flatMap(p =>
+                              p.investors.map(f => (
+                                <button
+                                  key={`${p.id}-${f}`}
+                                  className={actionTarget === p.id && actionFamily === f ? "active" : ""}
+                                  onClick={() => {
+                                    setActionFamily(f);
+                                    setActionTarget(p.id);
+                                  }}
+                                >
+                                  {showFamily(f, "sm")} {p.name} · {FAMILY_NAMES[f]}
+                                </button>
+                              )),
+                            )}
+                    </div>
+                    <button
+                      className="itb-primary"
+                      disabled={busy || (state.publicInvestors.length === 0 && !actionTarget)}
+                      onClick={() =>
+                        action({
+                          type: "RECRUIT",
+                          cardIds: recruitCards.slice(0, 3).map(c => c.id),
+                          family: actionFamily,
+                          target: state.publicInvestors.length ? undefined : actionTarget,
+                        })
+                      }
+                    >
+                      打出 3 张雇佣牌 · 挖走 {FAMILY_NAMES[actionFamily]}
+                    </button>
+                  </div>
+                )}
+
+                {overLimit && (
+                  <button disabled={busy} onClick={() => action({ type: "DISCARD", cardIds: [selectedCard.id] })}>
+                    弃掉这张牌
+                  </button>
+                )}
+              </div>
+            )}
+    </>
+  );
+
+  /** 电脑宽屏右栏：所有玩家的投资人、手牌数、回合/老板标记。 */
+  const playersPanel = (
+    <section className="itb-side-players">
+      <h3>玩家</h3>
+      {state.seats.map(p => (
+        <div key={p.id} className={`itb-side-player ${p.id === self.id ? "me" : ""}`}>
+          <b>
+            {p.id === state.boss ? "👑 " : p.id === state.turn && state.phase !== "negotiation" ? "▶ " : ""}
+            {p.name}
+            {p.id === self.id ? "（你）" : ""}
+          </b>
+          <span className="itb-side-fams">{p.investors.map(f => showFamily(f, "sm"))}</span>
+          <small>🃏 {p.id === self.id ? p.hand.length : (p.handCount ?? "?")}</small>
+        </div>
+      ))}
+      {state.publicInvestors.length > 0 && (
+        <div className="itb-side-player">
+          <b>公共（未分发）</b>
+          <span className="itb-side-fams">{state.publicInvestors.map(f => showFamily(f, "sm"))}</span>
+        </div>
+      )}
+    </section>
+  );
+
   return (
-    <main className="itb-wrap itb-game">
+    <main className={`itb-wrap itb-game ${wide ? "is-wide" : ""}`} style={{ ["--itb-dock-h" as string]: `${dockH}px` }}>
       {/* 极简顶栏 */}
       <header className="itb-top">
         <a href="/" aria-label="返回大厅">←</a>
         <div>
           <b>我是大老板</b>
           <small>
-            房间 {code} · {state.phase === "finished" ? `已成交 ${state.deal - 1} 笔` : `第 ${Math.min(state.deal, 15)}/15 笔 · 每份 ${cashShort(sharePrice)}`}
+            {state.phase === "finished" ? `已成交 ${state.deal - 1} 笔` : `第 ${Math.min(state.deal, 15)}/15 笔 · 每份 ${cashShort(sharePrice)}`}
           </small>
         </div>
         <button className="itb-icon-btn" onClick={() => setMapOpen(true)}>🗺️ 全景</button>
@@ -737,25 +960,32 @@ export function ImTheBoss() {
               」
             </b>
             <small>
-              已有 {state.pending.passes.length}/{state.seats.length - 1} 人放行
-              {snap?.pendingDeadline ? ` · ${Math.max(0, Math.ceil((snap.pendingDeadline - nowMs) / 1000))}s 后自动放行` : ""}
+              {snap?.pendingDeadline
+                ? `${Math.max(0, Math.ceil((snap.pendingDeadline - nowMs) / 1000))} 秒内没人打停止牌就生效`
+                : "等待响应"}
+              {" · "}已放行 {state.pending.passes.length}/{state.seats.length - 1}
             </small>
+            {snap?.pendingDeadline && (
+              <i className="itb-pending-timer" style={{ transform: `scaleX(${Math.max(0, Math.min(1, (snap.pendingDeadline - nowMs) / 3000))})` }} />
+            )}
           </div>
           {state.pending.actor !== self.id && !state.pending.passes.includes(self.id) ? (
             <div className="itb-pending-btns">
               {stopCard && (
                 <button className="itb-stop-btn" disabled={busy} onClick={() => action({ type: "STOP", cardId: stopCard.id })}>
-                  ✋ 打出停止牌抵消
+                  ✋ 停止！
                 </button>
               )}
-              <button disabled={busy} onClick={() => action({ type: "PASS" })}>放行（不阻止）</button>
+              {stopCard && <button disabled={busy} onClick={() => action({ type: "PASS" })}>不阻止</button>}
             </div>
           ) : (
-            <p className="itb-muted">等待其他玩家确认是否打出停止牌…</p>
+            <p className="itb-muted">{state.pending.actor === self.id ? "等其他人决定是否打停止牌…" : "你已放行，等待结果…"}</p>
           )}
         </section>
       )}
 
+      <div className="itb-layout">
+      <div className="itb-main">
       {/* ==================== 模式一：掷骰与资源舞台（完整 16 格连续轨道 + 6 家族肖像条） ==================== */}
       {!isNegotiationView && (
         <section className="itb-stage">
@@ -896,6 +1126,11 @@ export function ImTheBoss() {
               <div className="itb-contract-top">
                 <span>交易合同 #{state.deal} · 第 {current.id + 1} 格</span>
                 {boss && <span className="itb-boss-badge">👑 老板：{boss.name}</span>}
+                {snap?.negotiationDeadline && snap.negotiationDeadline - nowMs < 60_000 && (
+                  <span className="itb-idle-warn" role="status">
+                    {Math.max(0, Math.ceil((snap.negotiationDeadline - nowMs) / 1000))} 秒无操作将自动谈崩
+                  </span>
+                )}
               </div>
               <div className="itb-contract-amount">
                 <h2>{cashFull(total)}</h2>
@@ -1096,7 +1331,7 @@ export function ImTheBoss() {
       )}
 
       {/* ==================== 底部固定拇指操作区 + 手牌抽屉拉手 ==================== */}
-      <footer className="itb-dock">
+      <footer className="itb-dock" ref={dockRef}>
         {state.phase === "turn" && isMyTurn && (
           <div className="itb-dock-actions">
             <button className="itb-primary" disabled={busy || (me?.hand.length ?? 0) > 12} onClick={() => action({ type: "OPEN" })}>
@@ -1134,8 +1369,8 @@ export function ImTheBoss() {
           </div>
         )}
 
-        {/* 常驻手牌拉手条 */}
-        {state.phase !== "finished" && (
+        {/* 常驻手牌拉手条（电脑宽屏手牌在右栏，不需要） */}
+        {state.phase !== "finished" && !wide && (
           <button className="itb-hand-bar" onClick={() => setHandOpen(true)}>
             <span className="itb-hand-bar-left">
               🃏 我的手牌 <b>{me?.hand.length ?? 0}</b>
@@ -1145,6 +1380,14 @@ export function ImTheBoss() {
           </button>
         )}
       </footer>
+      </div>
+      {wide && (
+        <aside className="itb-side">
+          {playersPanel}
+          {state.phase !== "finished" && <section className="itb-side-hand">{handPanel()}</section>}
+        </aside>
+      )}
+      </div>
 
       {/* ==================== 16 格全景地图浮层（随时查看已成交格与当前位置） ==================== */}
       {mapOpen && (
@@ -1196,190 +1439,11 @@ export function ImTheBoss() {
         </div>
       )}
 
-      {/* ==================== 底部弹出手牌抽屉 ==================== */}
-      {handOpen && (
+      {/* ==================== 手机：底部弹出手牌抽屉；电脑：右侧常驻 ==================== */}
+      {handOpen && !wide && (
         <div className="itb-drawer-mask" onClick={() => setHandOpen(false)}>
           <section className="itb-drawer" onClick={e => e.stopPropagation()}>
-            <div className="itb-drawer-head">
-              <div>
-                <h3>我的手牌（{me?.hand.length ?? 0}/12）</h3>
-                <small>仅自己可见 · 点击卡牌打出</small>
-              </div>
-              <button className="itb-mini-btn" onClick={() => setHandOpen(false)}>收起 ▼</button>
-            </div>
-
-            {state.phase === "discard" && isMyTurn && (
-              <div className="itb-pending-banner">
-                <b>手牌超过 12 张：请点击弃掉 {(me?.hand.length ?? 0) - 12} 张牌，或打出 3 张雇佣牌。</b>
-              </div>
-            )}
-
-            <div className="itb-cards">
-              {me?.hand.map(c => {
-                const playable = isCardPlayable(c);
-                return (
-                  <button
-                    key={c.id}
-                    className={`itb-card card-${c.kind} ${playable ? "playable" : "dim"}`}
-                    onClick={() => setSelectedCardId(v => (v === c.id ? "" : c.id))}
-                    aria-pressed={selectedCardId === c.id}
-                  >
-                    <img src={cardArt(c)} alt="" className="itb-card-art" />
-                    <div className="itb-card-shade" />
-                    <div className="itb-card-top">
-                      <span>{cardTitle(c)}</span>
-                      {playable && <i className="itb-playable-tag">可出</i>}
-                    </div>
-                    <div className="itb-card-foot">
-                      {c.family && showFamily(c.family, "sm")}
-                      <small>{cardHint(c)}</small>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {selectedCard && (
-              <div className="itb-hand-action">
-                <div className="itb-stage-head">
-                  <h4>{cardTitle(selectedCard)}</h4>
-                  <button className="itb-mini-btn" onClick={() => setSelectedCardId("")}>取消</button>
-                </div>
-
-                {state.phase === "negotiation" && selectedCard.kind === "team" && (
-                  <button className="itb-primary" disabled={busy} onClick={() => action({ type: "TEAM", cardId: selectedCard.id })}>
-                    打出成员牌到谈判桌
-                  </button>
-                )}
-
-                {state.phase === "negotiation" && selectedCard.kind === "boss" && !isBoss && (
-                  <button className="itb-primary" disabled={busy} onClick={() => action({ type: "BOSS", cardId: selectedCard.id })}>
-                    宣布：我是大老板！
-                  </button>
-                )}
-
-                {state.pending && selectedCard.kind === "stop" && selectedCard.kind === "stop" && state.pending.actor !== self.id && (
-                  <button className="itb-stop-btn" disabled={busy} onClick={() => action({ type: "STOP", cardId: selectedCard.id })}>
-                    ✋ 打出停止牌抵消
-                  </button>
-                )}
-
-                {state.phase === "negotiation" && selectedCard.kind === "travel" && (
-                  <div className="itb-subform">
-                    {!selectedCard.family && (
-                      <div className="itb-families">
-                        {FAMILIES.map(f => (
-                          <button key={f} className={actionFamily === f ? "active" : ""} onClick={() => setActionFamily(f)}>
-                            {showFamily(f, "sm")}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    <div className="itb-target-picks">
-                      {state.seats
-                        .filter(p => p.investors.includes(actionFamily) && !state.traveled.includes(actionFamily))
-                        .map(p => (
-                          <button
-                            key={`inv-${p.id}`}
-                            className={actionTarget === p.id ? "active" : ""}
-                            onClick={() => {
-                              setActionTarget(p.id);
-                              setActionTeamId("");
-                            }}
-                          >
-                            {p.name} 的 {actionFamily} 投资人
-                          </button>
-                        ))}
-                      {state.table
-                        .filter(t => t.card.family === actionFamily)
-                        .map(t => (
-                          <button
-                            key={`tm-${t.card.id}`}
-                            className={!actionTarget && actionTeamId === t.card.id ? "active" : ""}
-                            onClick={() => {
-                              setActionTarget("");
-                              setActionTeamId(t.card.id);
-                            }}
-                          >
-                            {state.seats.find(p => p.id === t.owner)?.name} 的 {actionFamily} 成员牌
-                          </button>
-                        ))}
-                    </div>
-                    <button
-                      className="itb-primary"
-                      disabled={busy || (!actionTarget && !actionTeamId)}
-                      onClick={() =>
-                        action({
-                          type: "TRAVEL",
-                          cardId: selectedCard.id,
-                          family: actionFamily,
-                          target: actionTarget || undefined,
-                          teamCardId: actionTarget ? undefined : actionTeamId,
-                        })
-                      }
-                    >
-                      派 {actionFamily} 家族出差
-                    </button>
-                  </div>
-                )}
-
-                {selectedCard.kind === "recruit" && recruitCards.length >= 3 && (state.phase === "negotiation" || (["turn", "moved", "discard"].includes(state.phase) && isMyTurn)) && (
-                  <div className="itb-subform">
-                    <div className="itb-target-picks">
-                      {state.publicInvestors.length > 0
-                        ? state.publicInvestors.map(f => (
-                            <button
-                              key={f}
-                              className={actionFamily === f ? "active" : ""}
-                              onClick={() => {
-                                setActionFamily(f);
-                                setActionTarget("");
-                              }}
-                            >
-                              {showFamily(f, "sm")} 公共 · {FAMILY_NAMES[f]}
-                            </button>
-                          ))
-                        : state.seats
-                            .filter(p => p.id !== self.id)
-                            .flatMap(p =>
-                              p.investors.map(f => (
-                                <button
-                                  key={`${p.id}-${f}`}
-                                  className={actionTarget === p.id && actionFamily === f ? "active" : ""}
-                                  onClick={() => {
-                                    setActionFamily(f);
-                                    setActionTarget(p.id);
-                                  }}
-                                >
-                                  {showFamily(f, "sm")} {p.name} · {FAMILY_NAMES[f]}
-                                </button>
-                              )),
-                            )}
-                    </div>
-                    <button
-                      className="itb-primary"
-                      disabled={busy || (state.publicInvestors.length === 0 && !actionTarget)}
-                      onClick={() =>
-                        action({
-                          type: "RECRUIT",
-                          cardIds: recruitCards.slice(0, 3).map(c => c.id),
-                          family: actionFamily,
-                          target: state.publicInvestors.length ? undefined : actionTarget,
-                        })
-                      }
-                    >
-                      打出 3 张雇佣牌 · 挖走 {FAMILY_NAMES[actionFamily]}
-                    </button>
-                  </div>
-                )}
-
-                {(me?.hand.length ?? 0) > 12 && isMyTurn && (
-                  <button disabled={busy} onClick={() => action({ type: "DISCARD", cardIds: [selectedCard.id] })}>
-                    弃掉这张牌
-                  </button>
-                )}
-              </div>
-            )}
+            {handPanel()}
           </section>
         </div>
       )}

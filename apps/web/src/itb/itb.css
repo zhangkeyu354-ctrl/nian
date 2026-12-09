@@ -719,3 +719,50 @@
 .itb-W { background: #e39e5c; color: #191919; }
 
 .itb-toast { position: fixed; top: 62px; left: 14px; right: 14px; z-index: 40; box-shadow: 0 8px 24px #0009; cursor: pointer; }
+
+/* ===== 2026-12-09 复核修正：底部留白跟随操作区高度、停止牌倒计时、电脑宽屏布局 ===== */
+.itb-game { padding-bottom: calc(var(--itb-dock-h, 140px) + 20px); }
+.itb-pending-banner > div:first-child { position: relative; display: grid; gap: 4px; }
+.itb-pending-timer {
+  display: block; height: 4px; border-radius: 2px; background: #f0b267;
+  transform-origin: left center; transition: transform .2s linear;
+}
+.itb-idle-warn { font-size: 12px; color: #ffb08a; font-weight: 700; }
+.itb-target-picks button:disabled, .itb-families button:disabled { opacity: .35; }
+
+/* 矮屏手机：操作按钮更扁，少占屏幕 */
+@media (max-height: 700px) {
+  .itb-dock-actions button { min-height: 42px; padding-block: 6px; font-size: 13px; line-height: 1.2; }
+  .itb-hand-bar { min-height: 40px; }
+}
+
+/* 电脑宽屏：左边主舞台 + 右边玩家与常驻手牌 */
+.itb-game.is-wide { max-width: 1320px; padding-bottom: 24px; }
+.is-wide .itb-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; align-items: start;
+}
+.is-wide .itb-main { min-width: 0; display: flex; flex-direction: column; min-height: calc(100dvh - 140px); }
+.is-wide .itb-main > .itb-stage { flex: 1; }
+.is-wide .itb-dock {
+  position: sticky; bottom: 0; left: auto; right: auto; max-width: none; margin: 0; z-index: 15;
+}
+.itb-side {
+  position: sticky; top: 76px; max-height: calc(100dvh - 92px); overflow-y: auto;
+  display: grid; gap: 14px; align-content: start; padding-bottom: 12px;
+}
+.itb-side-players, .itb-side-hand {
+  background: #0f2a31cc; border: 1px solid #2f5960; border-radius: 16px; padding: 12px 14px;
+}
+.itb-side-players h3 { margin: 0 0 8px; font-size: 15px; }
+.itb-side-player {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center;
+  padding: 7px 0; border-top: 1px solid #ffffff12; font-size: 14px;
+}
+.itb-side-player:first-of-type { border-top: 0; }
+.itb-side-player.me b { color: #f7d98c; }
+.itb-side-player small { color: #a9c4c0; }
+.itb-side-fams { display: inline-flex; gap: 4px; }
+.itb-side-hand .itb-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.is-wide .itb-carousel .itb-deal-card { flex-basis: 300px; }
+.itb-wrap .itb-mini-btn { min-height: 40px; }
+.itb-top small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

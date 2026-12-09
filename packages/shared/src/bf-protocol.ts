@@ -57,8 +57,7 @@ export type BFLobbyAction =
   | { type: "SWAP_LOOT"; card: string }
   | { type: "SET_REMOVED"; removed: string[] }
   | { type: "RESET_CAMPAIGN" }
-  /** backup：玩家浏览器里存的同一存档码的冒险团（服务器存档丢失时用来恢复） */
-  | { type: "LOAD_CAMPAIGN"; code: string; backup?: unknown }
+  | { type: "LOAD_CAMPAIGN"; code: string }
   | { type: "TAKE_HERO"; index: number };
 
 /** 客户端只发"我想做什么"，座位由服务器填。version 防止旧画面重复点击。 */

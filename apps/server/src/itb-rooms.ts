@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
@@ -15,7 +15,11 @@ import {
 } from "../../../packages/im-the-boss/src/index.ts";
 
 interface Player { id: string; name: string; token: string; ready: boolean; bot?: boolean }
-interface Room { code: string; host: string; players: Player[]; state: State | null; version: number; receipts: Record<string, string>; updated: number; autoPassTimeout?: boolean }
+export interface Room { code: string; host: string; players: Player[]; state: State | null; version: number; receipts: Record<string, string>; updated: number }
+/** 有人打出出差/老板/雇佣牌后，其他人有 3 秒决定是否打停止牌（用户 2026-12-09 裁定）。 */
+export const STOP_WINDOW_MS = 3_000;
+/** 谈判中 3 分钟没有任何操作，视为谈崩，避免老板离开后整局卡住。 */
+export const NEGOTIATION_IDLE_MS = 180_000;
 type Ack = (value: { ok: boolean; error?: string; code?: string; token?: string; id?: string; version?: number }) => void;
 
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -56,11 +60,10 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
     return null;
   }
 
-  // 4. 弃牌至 12 张
-  if (s.phase === "discard" && botIds.has(s.turn)) {
-    const me = s.seats.find(p => p.id === s.turn)!;
+  // 4. 任何人机手牌超过 12 张都先弃到 12 张
+  for (const me of s.seats) {
     const extra = me.hand.length - 12;
-    if (extra > 0) return { actor: me.id, command: { type: "DISCARD", cardIds: me.hand.slice(0, extra).map(c => c.id) } };
+    if (botIds.has(me.id) && extra > 0) return { actor: me.id, command: { type: "DISCARD", cardIds: me.hand.slice(0, extra).map(c => c.id) } };
   }
 
   // 5. 回合开始：若手里有 3 张雇佣牌且有公共投资人，优先雇佣公共投资人；否则直接谈判或掷骰
@@ -149,9 +152,14 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
   return null;
 }
 
-export function attachImTheBoss(io: Server, directory: string, options?: { pendingTimeoutMs?: number; botDelayMs?: number; fixedSeed?: number }) {
+export function attachImTheBoss(io: Server, directory: string, options?: { pendingTimeoutMs?: number; negotiationIdleMs?: number; botDelayMs?: number; fixedSeed?: number; maxRooms?: number; idleMs?: number }) {
   mkdirSync(directory, { recursive: true });
-  const pendingTimeoutMs = options?.pendingTimeoutMs ?? 20_000;
+  const pendingTimeoutMs = options?.pendingTimeoutMs ?? STOP_WINDOW_MS;
+  const negotiationIdleMs = options?.negotiationIdleMs ?? NEGOTIATION_IDLE_MS;
+  const maxRooms = options?.maxRooms ?? 200;
+  const idleMs = options?.idleMs ?? 24 * 3600_000;
+  const idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const idleDeadlines = new Map<string, number>();
   const botDelayMs = options?.botDelayMs;
   const fixedSeed = options?.fixedSeed;
   const rooms = new Map<string, Room>();
@@ -162,7 +170,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
   for (const name of readdirSync(directory).filter(x => x.endsWith(".json"))) {
     try {
       const r = JSON.parse(readFileSync(join(directory, name), "utf8")) as Room;
-      if (r.code && r.players && r.version >= 0) rooms.set(r.code, r);
+      if (r.code && r.players && r.version >= 0) { delete (r as { autoPassTimeout?: unknown }).autoPassTimeout; rooms.set(r.code, r); }
     } catch { /* 损坏存档不影响其他房间 */ }
   }
 
@@ -195,13 +203,13 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       self: id ?? null,
       state: r.state ? viewFor(r.state, id ?? "") : null,
       started: !!r.state,
-      autoPassTimeout: !!r.autoPassTimeout,
-      pendingDeadline: r.state?.pending && r.autoPassTimeout ? (pendingDeadlines.get(r.code) ?? null) : null,
+      pendingDeadline: r.state?.pending ? (pendingDeadlines.get(r.code) ?? null) : null,
+      negotiationDeadline: r.state?.phase === "negotiation" ? (idleDeadlines.get(r.code) ?? null) : null,
       token: self?.token,
     };
   }
   function schedulePendingTimeout(r: Room) {
-    const shouldTimeout = !!r.state?.pending && !!r.autoPassTimeout;
+    const shouldTimeout = !!r.state?.pending;
     if (!shouldTimeout) {
       const old = pendingTimers.get(r.code);
       if (old) clearTimeout(old);
@@ -235,8 +243,31 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       }, pendingTimeoutMs),
     );
   }
+  /** 每次状态变化都重新计时；谈判阶段超时由服务器替老板宣布谈崩。 */
+  function scheduleNegotiationIdle(r: Room) {
+    const old = idleTimers.get(r.code);
+    if (old) clearTimeout(old);
+    idleTimers.delete(r.code);
+    idleDeadlines.delete(r.code);
+    if (r.state?.phase !== "negotiation") return;
+    const version = r.version;
+    idleDeadlines.set(r.code, Date.now() + negotiationIdleMs);
+    idleTimers.set(r.code, setTimeout(() => {
+      idleTimers.delete(r.code);
+      idleDeadlines.delete(r.code);
+      if (r.version !== version || r.state?.phase !== "negotiation" || r.state.pending || !r.state.boss) return;
+      try {
+        r.state = applyGame(r.state, r.state.boss, { type: "FAIL" });
+        r.state.log.push("谈判 3 分钟没有进展，自动谈崩");
+        r.version++;
+        save(r);
+        emit(r);
+      } catch { /* 状态已变化 */ }
+    }, negotiationIdleMs));
+  }
   function emit(r: Room) {
     schedulePendingTimeout(r);
+    scheduleNegotiationIdle(r);
     for (const sock of io.sockets.sockets.values()) {
       const data = (sock.data.itb ?? {}) as { code?: string; id?: string };
       if (data.code === r.code) sock.emit("itb:snapshot", snapshot(r, data.id));
@@ -270,33 +301,66 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
     try { ack?.({ ok: true, ...fn() }); } catch (e) { ack?.({ ok: false, error: err(e) }); }
   }
 
+  function newRoom(hostName: string) {
+    ensure(rooms.size < maxRooms, "房间数已达上限，请稍后再试");
+    let c = code();
+    while (rooms.has(c)) c = code();
+    const p: Player = { id: randomBytes(8).toString("hex"), name: cleanName(hostName), token: token(), ready: true };
+    const r: Room = { code: c, host: p.id, players: [p], state: null, version: 0, receipts: {}, updated: Date.now() };
+    rooms.set(c, r);
+    save(r);
+    return { r, p };
+  }
+  function claim(r: Room, name: unknown, ready = false) {
+    ensure(!r.state, "对局已经开始，无法新增座位");
+    ensure(r.players.length < 6, "房间已满");
+    const p: Player = { id: randomBytes(8).toString("hex"), name: cleanName(name), token: token(), ready };
+    r.players.push(p);
+    save(r);
+    return p;
+  }
+  function addBot(r: Room) {
+    ensure(!r.state, "对局已经开始");
+    ensure(r.players.length < 6, "房间已满（最多 6 人）");
+    const used = new Set(r.players.map(x => x.name));
+    const botName = BOT_NAMES.find(n => !used.has(n)) ?? `🤖 机器人 ${r.players.length}`;
+    r.players.push({ id: randomBytes(8).toString("hex"), name: botName, token: token(), ready: true, bot: true });
+    save(r);
+  }
+  function startGame(r: Room) {
+    ensure(!r.state, "对局已经开始");
+    ensure(r.players.length >= 3 && r.players.length <= 6 && r.players.every(x => x.ready), "需 3–6 名玩家且全部准备");
+    r.state = createGame(r.players.map(x => ({ id: x.id, name: x.name })), fixedSeed ?? randomInt(0x100000000));
+    r.version++;
+    save(r);
+    emit(r);
+  }
+  const sweep = setInterval(() => {
+    for (const [c, r] of rooms) {
+      const online = [...io.sockets.sockets.values()].some(x => (x.data.itb as { code?: string } | undefined)?.code === c);
+      if (!online && Date.now() - r.updated > idleMs) {
+        rooms.delete(c);
+        for (const m of [botTimers, pendingTimers, idleTimers]) { const t = m.get(c); if (t) clearTimeout(t); m.delete(c); }
+        rmSync(join(directory, `${c}.json`), { force: true });
+      }
+    }
+  }, 60_000);
+  sweep.unref();
+
   io.on("connection", (socket: Socket) => {
     socket.on("itb:create", (input: { name?: unknown } | undefined, ack?: Ack) =>
       reply(() => {
-        const name = cleanName(input?.name);
-        let c = code();
-        while (rooms.has(c)) c = code();
-        const p: Player = { id: randomBytes(8).toString("hex"), name, token: token(), ready: true };
-        const r: Room = { code: c, host: p.id, players: [p], state: null, version: 0, receipts: {}, updated: Date.now(), autoPassTimeout: false };
-        rooms.set(c, r);
-        save(r);
-        socket.data.itb = { code: c, id: p.id };
-        socket.join(`itb:${c}`);
+        const { r, p } = newRoom(input?.name as string);
+        socket.data.itb = { code: r.code, id: p.id };
+        socket.join(`itb:${r.code}`);
         socket.emit("itb:snapshot", snapshot(r, p.id));
-        return { code: c, id: p.id, token: p.token };
+        return { code: r.code, id: p.id, token: p.token };
       }, ack),
     );
     socket.on("itb:join", (input: { code?: unknown; name?: unknown; token?: unknown } | undefined, ack?: Ack) =>
       reply(() => {
         const r = get(input?.code);
-        let p = r.players.find(x => x.token === input?.token);
-        if (!p) {
-          ensure(!r.state, "对局已经开始，无法新增座位");
-          ensure(r.players.length < 6, "房间已满");
-          p = { id: randomBytes(8).toString("hex"), name: cleanName(input?.name), token: token(), ready: false };
-          r.players.push(p);
-          save(r);
-        }
+        const p = r.players.find(x => x.token === input?.token) ?? claim(r, input?.name);
         socket.data.itb = { code: r.code, id: p.id };
         socket.join(`itb:${r.code}`);
         emit(r);
@@ -308,12 +372,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
         const r = get(input?.code);
         const p = seat(r, input?.token);
         ensure(p.id === r.host, "只有房主能添加人机");
-        ensure(!r.state, "对局已经开始");
-        ensure(r.players.length < 6, "房间已满（最多 6 人）");
-        const used = new Set(r.players.map(x => x.name));
-        const botName = BOT_NAMES.find(n => !used.has(n)) ?? `🤖 机器人 ${r.players.length}`;
-        r.players.push({ id: randomBytes(8).toString("hex"), name: botName, token: token(), ready: true, bot: true });
-        save(r);
+        addBot(r);
         emit(r);
         return {};
       }, ack),
@@ -342,30 +401,12 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
         return {};
       }, ack),
     );
-    socket.on("itb:set-rules", (input: { code?: unknown; token?: unknown; autoPassTimeout?: unknown } | undefined, ack?: Ack) =>
-      reply(() => {
-        const r = get(input?.code);
-        const p = seat(r, input?.token);
-        ensure(p.id === r.host, "只有房主能修改房规");
-        ensure(!r.state, "对局已经开始");
-        ensure(typeof input?.autoPassTimeout === "boolean", "房规参数无效");
-        r.autoPassTimeout = input.autoPassTimeout;
-        save(r);
-        emit(r);
-        return {};
-      }, ack),
-    );
     socket.on("itb:start", (input: { code?: unknown; token?: unknown } | undefined, ack?: Ack) =>
       reply(() => {
         const r = get(input?.code);
         const p = seat(r, input?.token);
         ensure(p.id === r.host, "只有房主能开始");
-        ensure(!r.state, "对局已经开始");
-        ensure(r.players.length >= 3 && r.players.every(x => x.ready), "需 3–6 名玩家且全部准备");
-        r.state = createGame(r.players.map(x => ({ id: x.id, name: x.name })), fixedSeed ?? randomInt(0x100000000));
-        r.version++;
-        save(r);
-        emit(r);
+        startGame(r);
         return { version: r.version };
       }, ack),
     );
@@ -402,5 +443,32 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       }, ack),
     );
   });
-  return { count: () => rooms.size };
+  return {
+    rooms,
+    count: () => rooms.size,
+    /** 派对房接入：建房、入座、补人机、开局。 */
+    party: {
+      create(names: string[], bots: number) {
+        const { r, p } = newRoom(names[0]);
+        try {
+          const seats = [p, ...names.slice(1).map(n => claim(r, n, true))];
+          for (let i = 0; i < bots; i++) addBot(r);
+          startGame(r);
+          return { code: r.code, seats: seats.map(x => ({ token: x.token, playerId: x.id })) };
+        } catch (e) {
+          rooms.delete(r.code);
+          rmSync(join(directory, `${r.code}.json`), { force: true });
+          throw e;
+        }
+      },
+      /** 终局名次：按座位（玩家加入顺序）给出名次，1 为第一。 */
+      ranking(c: string) {
+        const r = rooms.get(c);
+        if (r?.state?.phase !== "finished") return null;
+        const humans = r.players.filter(x => !x.bot);
+        const cash = humans.map(h => r.state!.seats.find(x => x.id === h.id)!.cash);
+        return { cash, ids: humans.map(h => h.id) };
+      },
+    },
+  };
 }

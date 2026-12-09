@@ -31,7 +31,7 @@ describe("我是大老板联机协议",()=>{
     const stale=await call(clients[0],"itb:command",{code,token:credentials.get(placer.id),version:1,requestId:"place-0002",command:{type:"PLACE",space:0}});expect(stale.ok).toBe(false);
   });
 
-  it("开启可选房规后，pending 超时未响应/断线玩家自动放行结算；默认标准版不自动跳过", async () => {
+  it("停止牌窗口到时自动放行（断线玩家不会卡住）", async () => {
     const dir2 = mkdtempSync(join(tmpdir(), "itb-timeout-"));
     const http2 = createServer();
     const io2 = new Server(http2);
@@ -52,9 +52,6 @@ describe("我是大老板联机协议",()=>{
 
       const snaps: any[] = [null, null, null];
       cs.forEach((s, i) => s.on("itb:snapshot", v => { snaps[i] = v; }));
-      // 开启可选房规：自动放行
-      const ruleRes = await call(cs[0], "itb:set-rules", { code: code2, token: a.token, autoPassTimeout: true });
-      expect(ruleRes.ok).toBe(true);
       await call(cs[0], "itb:start", { code: code2, token: a.token });
       await new Promise(r => setTimeout(r, 80));
 
@@ -195,4 +192,44 @@ describe("我是大老板联机协议",()=>{
       rmSync(dir3, { recursive: true, force: true });
     }
   }, 25000);
+});
+
+describe("2026-12-09 复核修正", () => {
+  it("谈判闲置超时自动谈崩；派对房可直接建 3 人局并补人机", async () => {
+    const d = mkdtempSync(join(tmpdir(), "itb-idle-"));
+    const h = createServer();
+    const io4 = new Server(h);
+    const store = attachImTheBoss(io4, d, { negotiationIdleMs: 150, botDelayMs: 100000 });
+    try {
+      const made = store.party.create(["甲", "乙"], 1);
+      expect(made.seats).toHaveLength(2);
+      const room = store.rooms.get(made.code)!;
+      expect(room.players.filter(p => p.bot)).toHaveLength(1);
+      expect(room.state?.phase).toBe("placement");
+      expect(store.party.ranking(made.code)).toBeNull();
+      // 直接驱动到谈判
+      const { applyGame } = await import("../src/index.ts");
+      const s0 = room.state!;
+      const placer = s0.seats[(s0.seats.findIndex(p => p.id === s0.turn) + 2) % 3].id;
+      room.state = applyGame(applyGame(s0, placer, { type: "PLACE", space: 0 }), s0.turn, { type: "OPEN" });
+      room.version += 2;
+      // 借一条非法指令触发 emit：用 socket 连接加入即可
+      await new Promise<void>(done => h.listen(0, "127.0.0.1", done));
+      const port = (h.address() as { port: number }).port;
+      const c = connect(`http://127.0.0.1:${port}`, { transports: ["websocket"] });
+      await new Promise<void>(done => c.on("connect", done));
+      const snaps: any[] = [];
+      c.on("itb:snapshot", v => snaps.push(v));
+      await call(c, "itb:join", { code: made.code, token: made.seats[0].token });
+      await new Promise(r => setTimeout(r, 40));
+      expect(snaps.at(-1).negotiationDeadline).toBeGreaterThan(Date.now());
+      await new Promise(r => setTimeout(r, 300));
+      expect(room.state!.phase).not.toBe("negotiation");
+      expect(room.state!.log.join("|")).toContain("自动谈崩");
+      c.disconnect();
+    } finally {
+      await new Promise<void>(done => io4.close(() => done()));
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
 });

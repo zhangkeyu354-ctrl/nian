@@ -17,7 +17,7 @@ export const LEGACY_NAME_KEYS = [
   "dc:name", "dd:name", "du:name", "fl:name", "hd:name", "jx:name", "md:name", "nn:name",
   "ps:name", "sc:name", "sk:name", "sp:name", "tc:name", "tw:name", "ww:name",
   "cn-name", "ma-name", "dm-name", "dp-name", "wt-name", "xb-name", "ba-name",
-  "kb-name", "rr-name", "bf-name", "ta-name",
+  "kb-name", "rr-name", "bf-name", "ta-name", "itb-name",
 ];
 const NAME_KEYS = new Set(LEGACY_NAME_KEYS);
 

@@ -280,3 +280,47 @@ describe("我是大老板标准版规则引擎", () => {
     }
   });
 });
+
+describe("2026-12-09 用户裁定与复核修正", () => {
+  it("手上投资人字母最靠前的玩家先手", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      for (const n of [3, 4, 5, 6]) {
+        const s = createGame(Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "P" + i })), seed);
+        const first = FAMILIES.find(f => s.seats.some(p => p.investors.includes(f)))!;
+        expect(s.seats.find(p => p.id === s.turn)!.investors).toContain(first);
+      }
+    }
+  });
+  it("老板易手后之前的约定全部作废", () => {
+    let s = createGame([{ id: "a", name: "甲" }, { id: "b", name: "乙" }, { id: "c", name: "丙" }], 3);
+    const placer = s.seats[(s.seats.findIndex(p => p.id === s.turn) + 2) % 3].id;
+    s = applyGame(s, placer, { type: "PLACE", space: 1 });
+    const boss = s.turn;
+    s = applyGame(s, boss, { type: "OPEN" });
+    const other = s.seats.find(p => p.id !== boss)!;
+    const third = s.seats.find(p => p.id !== boss && p.id !== other.id)!;
+    s = applyGame(s, third.id, { type: "OFFER", family: third.investors[0], ask: 2 });
+    s = applyGame(s, boss, { type: "ACCEPT", offerId: s.offers.find(o => o.owner === third.id)!.id });
+    s.seats.find(p => p.id === other.id)!.hand.push({ id: "boss-x", kind: "boss" });
+    s = applyGame(s, other.id, { type: "BOSS", cardId: "boss-x" });
+    s = applyGame(s, boss, { type: "PASS" });
+    s = applyGame(s, third.id, { type: "PASS" });
+    expect(s.boss).toBe(other.id);
+    expect(s.offers.filter(o => o.owner === third.id).every(o => !o.accepted)).toBe(true);
+    expect(s.log.at(-1)).toContain("作废");
+  });
+  it("任何玩家手牌超过 12 张都要先弃牌，弃到 12 张为止", () => {
+    let s = createGame([{ id: "a", name: "甲" }, { id: "b", name: "乙" }, { id: "c", name: "丙" }], 5);
+    const placer = s.seats[(s.seats.findIndex(p => p.id === s.turn) + 2) % 3].id;
+    s = applyGame(s, placer, { type: "PLACE", space: 1 });
+    s = applyGame(s, s.turn, { type: "OPEN" });
+    const p = s.seats.find(x => x.id !== s.boss)!;
+    for (let i = 0; i < 9; i++) p.hand.push({ id: "extra-" + i, kind: "recruit" });
+    expect(p.hand.length).toBe(14);
+    expect(() => applyGame(s, p.id, { type: "OFFER", family: p.investors[0], ask: 1 })).toThrow("先弃牌");
+    expect(() => applyGame(s, p.id, { type: "DISCARD", cardIds: p.hand.slice(0, 3).map(c => c.id) })).toThrow("12");
+    s = applyGame(s, p.id, { type: "DISCARD", cardIds: p.hand.slice(0, 2).map(c => c.id) });
+    expect(s.seats.find(x => x.id === p.id)!.hand).toHaveLength(12);
+    expect(() => applyGame(s, p.id, { type: "DISCARD", cardIds: [s.seats.find(x => x.id === p.id)!.hand[0].id] })).toThrow();
+  });
+});

@@ -99,6 +99,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "sc": return <SoClover {...credentials} />;
     case "tw": return <Twins {...credentials} />;
     case "sp": return <Spots {...credentials} />;
+    case "itb": return <ImTheBoss {...credentials} />;
     case "wt": return <Suspense fallback={null}><WitchTown {...credentials} /></Suspense>;
     default: return <p>该游戏尚未接入</p>;
   }

@@ -14,6 +14,7 @@ import { criminalDanceParty } from "./party-adapters/hd.ts";
 import { flip7Party } from "./party-adapters/fl.ts";
 import { skullKingParty } from "./party-adapters/sk.ts";
 import { jinxOParty } from "./party-adapters/jx.ts";
+import { imTheBossParty } from "./party-adapters/itb.ts";
 import { miaoDianParty } from "./party-adapters/md.ts";
 import { witsWagersParty } from "./party-adapters/ww.ts";
 import { naodongParty } from "./party-adapters/nd.ts";
@@ -656,7 +657,7 @@ const rrStore = attachReflexRace(
 );
 
 const xbStore = attachXiabaiwang(io, resolve(process.env.XB_DATA_DIR ?? join(DATA, '../xb-rooms')), {maxRooms:MAX_ROOMS,idleMs:ROOM_IDLE_MS});
-const itbStore = attachImTheBoss(io, resolve(process.env.ITB_DATA_DIR ?? join(DATA, '../itb-rooms')));
+const itbStore = attachImTheBoss(io, resolve(process.env.ITB_DATA_DIR ?? join(DATA, '../itb-rooms')), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   doodleDashParty(ddStore.rooms, resolve(process.env.DD_DATA_DIR ?? join(DATA, "../dd-rooms"))),
   twinsParty(twStore.rooms, resolve(process.env.TW_DATA_DIR ?? join(DATA, "../tw-rooms"))),
@@ -668,6 +669,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   criminalDanceParty(hdStore.rooms, resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms"))),
   flip7Party(flStore.rooms, resolve(process.env.FL_DATA_DIR ?? join(DATA, "../fl-rooms"))),
   skullKingParty(skStore.rooms, resolve(process.env.SK_DATA_DIR ?? join(DATA, "../sk-rooms"))),
+  imTheBossParty(itbStore),
   jinxOParty(jxStore.rooms, resolve(process.env.JX_DATA_DIR ?? join(DATA, "../jx-rooms"))),
   miaoDianParty(mdStore.rooms, resolve(process.env.MD_DATA_DIR ?? join(DATA, "../md-rooms"))),
   witsWagersParty(wwStore.rooms, resolve(process.env.WW_DATA_DIR ?? join(DATA, "../ww-rooms"))),

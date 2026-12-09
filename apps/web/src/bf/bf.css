@@ -478,5 +478,3 @@
 .bf-trimbar { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 10px; background: #2a1f35; font-size: 13px; }
 .bf-trimbar b { color: #f1c96b; font-size: 16px; }
 .bf-toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 95; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 12px; background: #2a1f35f2; border: 1px solid #d6b160; color: #f7edda; font-size: 14px; box-shadow: 0 6px 24px #000a; animation: bf-line-in .25s ease-out; }
-.bf-mycodes{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 0;font-size:13px;opacity:.9}
-.bf-loadcamp{flex-wrap:wrap}
