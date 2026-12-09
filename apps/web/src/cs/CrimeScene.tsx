@@ -3,15 +3,13 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
 import { roomSyncGuard } from "../room-sync-guard.ts";
-import { CS_EVENTS } from "../../../../packages/shared/src/cs-protocol.ts";
+import { CS_EVENTS, type CSNightAssist } from "../../../../packages/shared/src/cs-protocol.ts";
 import tiles from "../../../../data/crime-scene/tiles.json" with { type: "json" };
-import clues from "../../../../data/crime-scene/clues.json" with { type: "json" };
-import means from "../../../../data/crime-scene/means.json" with { type: "json" };
-import cardArt from "./card-art.json" with { type: "json" };
 import CrimeEventPanel from "./CrimeEventPanel.tsx";
 import CrimeRules from "./CrimeRules.tsx";
 import CrimeTutorial from "./CrimeTutorial.tsx";
-import MeansIcon from "./MeansIcon.tsx";
+import EvidenceCard from "./EvidenceCard.tsx";
+import CrimeNightAssist from "./CrimeNightAssist.tsx";
 import RoleEmblem, { roleCamp, roleDuty } from "./RoleEmblem.tsx";
 import { prepareTabletopAudio, tabletopFeedback } from "./feedback.ts";
 import { staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
@@ -19,6 +17,7 @@ import "./crime-scene.css";
 import "./crime-scene-materials.css";
 import "./crime-scene-polish.css";
 import "./crime-scene-ux.css";
+import "./crime-night-assist.css";
 import { CaseBoard, crimePreference, ForensicGuide, useEvidenceNotes } from "./CrimeAssist.tsx";
 import { phaseGuide } from "./phase-guide.ts";
 
@@ -38,6 +37,7 @@ export type View = {
   records?: { round: number; tiles: string[]; markers: Record<string, number>; at: number }[];
 };
 type Snapshot = {
+  nightAssist?: CSNightAssist;
   code: string; stage: "lobby" | "game"; mySeat: number; hostSeat: number;
   players: { seat: number; name: string; connected: boolean }[];
   cardsPerKind: 3 | 4 | 5; eventsEnabled: boolean; mode: "local" | "online"; forensicSeat?: number;
@@ -45,50 +45,10 @@ type Snapshot = {
 };
 type Ack = TokenRoomAck & { ok: boolean; error?: string; code?: string; token?: string; snapshot?: Snapshot; privateMessage?: string };
 const byId = new Map(tiles.map((tile) => [tile.id, tile]));
-const clueIds = new Map(clues.map((card) => [card.name, card.id]));
-const meansIds = new Map(means.map((card) => [card.name, card.id]));
-const availableArt = new Set<string>(cardArt);
 const roleName: Record<Role, string> = { forensic: "鉴证专家", investigator: "调查员", killer: "凶手", accomplice: "帮凶", witness: "目击者" };
 const roleTone: Record<Role, string> = { forensic: "teal", investigator: "blue", killer: "red", accomplice: "red", witness: "green" };
 const nameOf = (snapshot: Snapshot, seat: number) => snapshot.players[seat]?.name ?? `玩家 ${seat + 1}`;
 const storageKey = (code: string) => `crime-scene:${code.toUpperCase()}`;
-
-function EvidenceCard({ name, kind, selected, important, excluded, noted, onToggleNote, onClick }: { name: string; kind: "clue" | "means"; selected?: boolean; important?: boolean; excluded?: boolean; noted?: boolean; onToggleNote?: () => void; onClick?: () => void }) {
-  const [loaded, setLoaded] = useState(false);
-  const tap = useRef<number | undefined>(undefined);
-  const clickRef = useRef(onClick);
-  useEffect(() => { clickRef.current = onClick; }, [onClick]);
-  useEffect(() => () => {
-    window.clearTimeout(tap.current);
-    tap.current = undefined;
-  }, [!!onClick]);
-  const cardClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (!onToggleNote) { onClick?.(); return; }
-    if (event.detail === 0) { onToggleNote(); return; }
-    // Chromium can coalesce two fast touch clicks into one event with detail 2.
-    if (event.detail === 2 || tap.current !== undefined) {
-      window.clearTimeout(tap.current);
-      tap.current = undefined;
-      onToggleNote();
-      return;
-    }
-    tap.current = window.setTimeout(() => {
-      tap.current = undefined;
-      clickRef.current?.();
-    }, 330);
-  };
-  const className = `cs-evidence ${kind} ${selected ? "selected" : ""} ${important ? "important" : ""} ${excluded ? "excluded" : ""}`;
-  const id = (kind === "clue" ? clueIds : meansIds).get(name);
-  const image = id && availableArt.has(id) ? `/assets/crime-scene/cards/${id}-512.webp` : null;
-  const content = <><span className="cs-evidence-name">{name}</span>{image ? <><span className={`cs-evidence-placeholder ${loaded ? "loaded" : ""}`} aria-hidden="true" /><img className={loaded ? "loaded" : ""} src={image} alt="" loading="eager" onLoad={() => setLoaded(true)} /></> : id?.startsWith("means-") ? <MeansIcon id={id} /> : <span className="cs-evidence-glyph" aria-hidden="true">{name.slice(0, 1)}</span>}</>;
-  const face = onToggleNote || noted ? <span className={`cs-note-turn ${noted ? "is-noted" : ""}`}>
-    <span className="cs-note-front" aria-hidden={noted}>{content}</span>
-    <span className="cs-note-back" aria-hidden={!noted}><span aria-hidden="true">×</span><b>已排除</b><strong>{name}</strong></span>
-  </span> : content;
-  return onClick || onToggleNote
-    ? <button type="button" className={`${className} ${onToggleNote ? "cs-note-card" : ""}`} disabled={excluded && !onToggleNote} onClick={cardClick} aria-label={noted ? `${name}，已排除` : name} aria-pressed={onToggleNote ? !!noted : !!selected}>{face}</button>
-    : <div className={className}>{face}</div>;
-}
 
 function SceneTile({ id, marker, canMark, onMark, onExpand }: { id: string; marker?: number; canMark: boolean; onMark: (option: number) => void; onExpand: () => void }) {
   const tile = byId.get(id);
@@ -207,6 +167,10 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   const own = view?.players[snapshot!.mySeat];
   const phase = view?.phase ?? "";
   const forensic = view?.myRole === "forensic";
+  const assist = snapshot?.nightAssist;
+  const teamRole = view?.myRole === "killer" || view?.myRole === "accomplice" ? view.myRole : null;
+  const teamNight = !!(phase === "night_killer" && teamRole && view?.evilPartnerSeat !== undefined);
+  const teamActive = !!(teamNight && assist && (snapshot?.paused || now < assist.deadline));
   const notes = useEvidenceNotes(snapshot?.code, view?.log[0]?.at);
   const caseActive = !!view?.board && (/^round[123]_(search|brief)$/.test(phase) || phase === "event_bonus" || phase === "event");
   const markerSignature = view?.board ? view.board.tiles.map((id) => view.board!.markers[id] === undefined ? "" : `${id}:${view.board!.markers[id]}`).filter(Boolean).join(",") : "";
@@ -249,14 +213,14 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   const tutorialKey = "crime-scene:tutorial-seen";
   useEffect(() => {
     if (!view || view.myRole === "forensic" || snapshot?.stage !== "game") return;
-    const calm = phase === "setup" || (phase.startsWith("night") && view.myRole !== "killer");
+    const calm = phase === "setup" || (phase.startsWith("night") && view.myRole !== "killer" && !teamNight);
     if (!calm) return;
     let seen = false;
     try { seen = localStorage.getItem(tutorialKey) === "1"; } catch { seen = true; }
     if (!seen) setTutorialOpen(true);
-  }, [view?.myRole, phase, snapshot?.stage]);
+  }, [view?.myRole, phase, snapshot?.stage, teamNight]);
   // 凶手夜里要在 60 秒内选牌：教学若还开着就先让开，下次准备阶段再显示。
-  useEffect(() => { if (tutorialOpen && phase.startsWith("night") && view?.myRole === "killer" && !view.answer) setTutorialOpen(false); }, [tutorialOpen, phase, view?.myRole, view?.answer]);
+  useEffect(() => { if (tutorialOpen && (teamActive || (phase.startsWith("night") && view?.myRole === "killer" && !view.answer))) setTutorialOpen(false); }, [tutorialOpen, phase, view?.myRole, view?.answer, teamActive]);
   const closeTutorial = () => { setTutorialOpen(false); try { localStorage.setItem(tutorialKey, "1"); } catch { /* 无痕模式下不记录 */ } };
   const quickChat = (text: string) => run(async () => { await send(CS_EVENTS.chat, { code, token, text }); });
   const [phaseTitle, phaseTask] = view ? phaseGuide(view) : ["", ""];
@@ -274,9 +238,9 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   const statusRef = useRef<HTMLDivElement>(null);
   const { turnFlash } = useTurnAlert(csMyTurn, { bannerRef: statusRef });
 
-  return <TokenRoomLifecycle socket={socketRef.current} game="cs" code={code} host={!credentials.code && !!snapshot && snapshot.mySeat === snapshot.hostSeat} buttonClass="cs-primary" tokenKey={storageKey(code)} actionTarget=".cs-room-actions"><main className={`cs-app ${caseActive ? "cs-case-active" : ""}`}>
+  return <TokenRoomLifecycle socket={socketRef.current} game="cs" code={code} host={!credentials.code && !!snapshot && snapshot.mySeat === snapshot.hostSeat} buttonClass="cs-primary" tokenKey={storageKey(code)} actionTarget=".cs-room-actions"><main className={`cs-app ${caseActive ? "cs-case-active" : ""} ${teamActive ? "cs-team-active" : ""}`}>
     <div className="cs-game-content">
-    <header className="cs-topbar"><a href="/" aria-label="返回桌游大厅">← 大厅</a><strong>犯罪现场</strong><div className="cs-top-actions"><button className="cs-sound-toggle" aria-label={soundOn ? "关闭音效" : "开启音效"} aria-pressed={soundOn} onClick={() => setSoundOn((current) => { localStorage.setItem("crime-scene:sound", current ? "off" : "on"); return !current; })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none" />{soundOn ? <><path d="M15.5 9a4 4 0 010 6" /><path d="M18 6.5a7.5 7.5 0 010 11" /></> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</svg></button>{snapshot?.stage === "game" && view && <button onClick={() => setTutorialOpen(true)}>教学</button>}<button onClick={() => setRulesOpen(true)}>规则</button>{snapshot && <span className="cs-room-pill">{snapshot.code}</span>}</div></header>
+    <header className="cs-topbar"><a href="/" aria-label="返回桌游大厅">← 大厅</a><strong>犯罪现场</strong><div className="cs-top-actions"><button className="cs-sound-toggle" aria-label={soundOn ? "关闭音效" : "开启音效"} aria-pressed={soundOn} onClick={() => setSoundOn((current) => { localStorage.setItem("crime-scene:sound", current ? "off" : "on"); return !current; })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none" />{soundOn ? <><path d="M15.5 9a4 4 0 010 6" /><path d="M18 6.5a7.5 7.5 0 010 11" /></> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</svg></button>{snapshot?.stage === "game" && view && <button onClick={() => setTutorialOpen(true)}>教学</button>}<button onClick={() => setRulesOpen(true)}>规则</button>{snapshot && <span className="cs-room-pill">{snapshot.code}</span>}</div>{teamActive && <span className="cs-team-phase-label">选牌阶段</span>}</header>
     {!snapshot ? <section className="cs-entry">
       <div className={`cs-entry-art ${heroReady ? "has-hero" : ""}`} role="img" aria-label="线索牌、手段牌与场景板"><img className="cs-entry-hero" src="/assets/crime-scene/scene/entry-hero.webp" alt="" onLoad={() => setHeroReady(true)} onError={() => setHeroReady(false)} /><span className="cs-entry-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-entry-card clue" /><span className="cs-entry-card means" /></div>
       <div className="cs-entry-form"><h1>犯罪现场</h1><p>4–12 人 · 推理派对游戏</p>
@@ -300,6 +264,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
           <button className="cs-primary" disabled={snapshot.players.length < 4} onClick={() => lobby({ type: "start" })}>{snapshot.players.length < 4 ? `还差 ${4 - snapshot.players.length} 人开局` : "开始游戏"}</button>
         </div>}
       </section> : view && <>
+        {!teamActive && <>
         <section className="cs-phase-guide" aria-label="当前阶段">
           <div aria-live="polite"><strong>{phaseTitle}</strong>{forensic && <p>{phaseTask}</p>}</div>
           {forensic && <button type="button" onClick={() => setGuideOpen(true)}>操作说明</button>}
@@ -309,9 +274,18 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
         </button>
         {view.evilPartnerSeat !== undefined && <p className="cs-private">同伴：{nameOf(snapshot, view.evilPartnerSeat)}</p>}
         {view.witnessCandidates && <p className="cs-private">你目击到两人：{view.witnessCandidates.map((seat) => nameOf(snapshot, seat)).join("、")}；不知道谁是凶手。</p>}
+        </>}
         {phase === "setup" && <section className="cs-section"><h2>案发地点</h2>{view.myRole === "forensic" ? <><p>从四块地点板中选一块，随后进入夜晚。</p><div className="cs-locations">{view.locationOptions?.map((id) => <button key={id} style={{ "--loc-art": `url(/assets/crime-scene/locations/${id}.webp)` } as CSSProperties} onClick={() => command({ type: "start", location: id })}><span>{byId.get(id)?.options?.join(" · ")}</span></button>)}</div></> : <p>等待鉴证专家选择案发地点…</p>}</section>}
-        {phase.includes("night") && <section className={`cs-night ${view.myRole === "killer" && !view.answer ? "cs-night-pick" : ""}`}><div className="cs-night-rain" /><div className="cs-night-moon" aria-hidden="true" /><h2>夜幕降临…</h2>
-          {view.myRole === "killer" && !view.answer ? <><p className="cs-night-own">你的证物 · 各选一张</p><strong className={`cs-countdown ${seconds(view.nightDeadline, 60) <= 15 ? "urgent" : ""}`} aria-live={seconds(view.nightDeadline, 60) <= 15 ? "assertive" : "off"}>{seconds(view.nightDeadline, 60)} 秒</strong><h3>关键证物</h3><div className="cs-card-row">{own?.clues.map((card) => <EvidenceCard key={card} name={card} kind="clue" selected={nightClue === card} onClick={() => setNightClue(card)} />)}</div><h3>行凶手法</h3><div className="cs-card-row">{own?.means.map((card) => <EvidenceCard key={card} name={card} kind="means" selected={nightMeans === card} onClick={() => setNightMeans(card)} />)}</div><button className="cs-primary" disabled={!nightClue || !nightMeans} onClick={() => command({ type: "choose", clue: nightClue, means: nightMeans })}>确认作案证据</button>
+        {teamActive && assist && teamRole && (() => {
+          const killerSeat = teamRole === "killer" ? snapshot.mySeat : view.evilPartnerSeat!;
+          return <CrimeNightAssist key={snapshot.code} role={teamRole} assist={assist} cards={view.players[killerSeat]}
+            others={view.players.filter((player) => player.seat !== view.forensicSeat && player.seat !== killerSeat).map((player) => ({ ...player, name: nameOf(snapshot, player.seat) }))}
+            remaining={seconds(assist.deadline, 60)} paused={snapshot.paused}
+            send={async (action) => { await send(CS_EVENTS.nightAssist, { code, token, action }); }}
+            submit={async (clue, means) => { await send(CS_EVENTS.command, { code, token, command: { type: "choose", clue, means } }); }} />;
+        })()}
+        {phase.includes("night") && !teamActive && <section className={`cs-night ${!teamNight && view.myRole === "killer" && !view.answer ? "cs-night-pick" : ""}`}><div className="cs-night-rain" /><div className="cs-night-moon" aria-hidden="true" /><h2>夜幕降临…</h2>
+          {!teamNight && view.myRole === "killer" && !view.answer ? <><p className="cs-night-own">你的证物 · 各选一张</p><strong className={`cs-countdown ${seconds(view.nightDeadline, 60) <= 15 ? "urgent" : ""}`} aria-live={seconds(view.nightDeadline, 60) <= 15 ? "assertive" : "off"}>{seconds(view.nightDeadline, 60)} 秒</strong><h3>关键证物</h3><div className="cs-card-row">{own?.clues.map((card) => <EvidenceCard key={card} name={card} kind="clue" selected={nightClue === card} onClick={() => setNightClue(card)} />)}</div><h3>行凶手法</h3><div className="cs-card-row">{own?.means.map((card) => <EvidenceCard key={card} name={card} kind="means" selected={nightMeans === card} onClick={() => setNightMeans(card)} />)}</div><button className="cs-primary" disabled={!nightClue || !nightMeans} onClick={() => command({ type: "choose", clue: nightClue, means: nightMeans })}>确认作案证据</button>
            <section className="cs-night-reference">
              <h3>其他玩家证物 · 只读参考</h3>
              {view.players.filter((player) => player.seat !== snapshot.mySeat && player.seat !== view.forensicSeat).map((player) => <article className="cs-player" key={player.seat}>
@@ -319,7 +293,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
                <div className="cs-card-row" aria-label="手段">{player.means.map((card) => <EvidenceCard key={card} name={card} kind="means" />)}</div>
                <div className="cs-card-row" aria-label="线索">{player.clues.map((card) => <EvidenceCard key={card} name={card} kind="clue" />)}</div>
              </article>)}
-           </section></> : view.myRole === "killer" ? <p>证据已选定。所有人将在同一时间进入调查。</p> : <><p>请闭上眼睛，等待调查开始。</p><div className="cs-night-wait" aria-hidden="true"><i /><i /><i /></div></>}
+           </section></> : teamNight && view.answer ? <><p>证据已选定。所有人将在同一时间进入调查。</p>{teamRole === "accomplice" && <p className="cs-night-final">手段 · {view.answer.means}　线索 · {view.answer.clue}</p>}</> : teamNight ? <p>选牌时间已结束，请等待调查开始。</p> : view.myRole === "killer" ? <p>证据已选定。所有人将在同一时间进入调查。</p> : <><p>凶手正在选择……</p><div className="cs-night-wait" aria-hidden="true"><i /><i /><i /></div></>}
         </section>}
         {phase === "event" && view.board && view.event && <CrimeEventPanel key={view.event.id} event={view.event} board={view.board} players={view.players} mySeat={snapshot.mySeat} forensicSeat={view.forensicSeat} myRole={view.myRole} names={snapshot.players.map((player) => player.name)} send={command} />}
         {phase === "event_bonus" && <section className="cs-event-panel"><div className="cs-event-kicker">扭转局势</div><h2>额外破案机会</h2><p>{view.bonusSeat === snapshot.mySeat ? "你是上一局破案的人，现在可以立即指认一次；这次机会不会消耗你本局的徽章。" : `等待 ${nameOf(snapshot, view.bonusSeat ?? -1)} 决定是否再次破案。`}</p>{view.bonusSeat === snapshot.mySeat && <button onClick={() => command({ type: "skip_bonus" })}>放弃这次机会</button>}</section>}

@@ -1,0 +1,95 @@
+.cs-team-phase-label { color:#dfc38c; font-size:14px; white-space:nowrap; }
+.cs-team-active .cs-status { display:none; }
+.cs-night-team {
+  display:grid; grid-template-columns:minmax(0,1fr); max-width:1120px; margin:0 auto;
+  width:100%; color:var(--cs-ink);
+}
+.cs-team-work { min-width:0; padding:14px 16px 12px; }
+.cs-team-identity {
+  display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 12px;
+  border:1px solid #a2865d5c; border-radius:9px; background:#322823;
+}
+.cs-team-identity strong { color:#f0d5a1; font-size:17px; }
+.cs-team-identity p { margin:3px 0 0; font-size:13px; color:#ded0b9; }
+.cs-team-identity > span { flex:none; color:#ead1a4; font-variant-numeric:tabular-nums; }
+.cs-team-identity .urgent { color:#ffb3a4; }
+.cs-team-legend { display:flex; flex-wrap:wrap; gap:8px 16px; margin:10px 0; font-size:13px; color:#ede0ca; }
+.cs-team-legend span { display:inline-flex; gap:5px; align-items:center; }
+.cs-team-legend span::before { content:""; box-sizing:border-box; border:2px solid #f2cf83; border-radius:50%; width:13px; height:13px; }
+.cs-team-legend span + span::before { border-color:#83c8ed; }
+.cs-team-work h2 { margin:8px 0; font-size:19px; }
+.cs-team-work h3 { margin:2px 0 4px; font-size:14px; }
+.cs-team-work .cs-card-row { flex-wrap:wrap; overflow:visible; padding:3px 3px 9px; }
+.cs-team-hand { --cs-team-card:#65332b; --cs-team-edge:#a75b4c; }
+.cs-team-clue { --cs-team-card:#274940; --cs-team-edge:#5d8974; }
+.cs-team-hand h3 { border-left:3px solid var(--cs-team-edge); padding-left:7px; color:#f3e4cb; }
+.cs-team-hand .cs-evidence {
+  width:min(110px,calc((100% - 21px) / 4)); aspect-ratio:92 / 152; height:auto;
+  border-color:var(--cs-team-edge); background:var(--cs-team-card); touch-action:manipulation; user-select:none;
+}
+.cs-team-hand .cs-evidence img { display:block; height:calc(100% - 21px); mix-blend-mode:luminosity; pointer-events:none; }
+.cs-team-hand .cs-evidence.selected { outline:2px solid #f2cf83; outline-offset:1px; transform:none; }
+.cs-team-hand .cs-evidence.recommended::after {
+  content:""; position:absolute; z-index:3; inset:0; border:2px solid #83c8ed; border-radius:3px; pointer-events:none;
+}
+.cs-team-card-tags {
+  position:absolute; z-index:4; inset:auto 2px 2px; display:flex; justify-content:center; gap:3px;
+  align-items:center; min-height:17px; color:#ffdf98; font-size:11px; line-height:1; white-space:nowrap;
+}
+.cs-team-card-tags span:last-child:not(:first-child),.recommended:not(.selected) .cs-team-card-tags span { color:#b4e6ff; }
+.cs-team-work .cs-night-reference h2 { margin-top:0; }
+
+.cs-team-actions {
+  grid-row:2; grid-column:1; display:flex; flex-wrap:wrap; gap:8px; padding:8px 16px;
+  background:#211b17; border-top:1px solid #8a6e5166;
+}
+.cs-team-actions .cs-primary { flex:1; width:auto; }
+.cs-team-chat-toggle,.cs-team-chat form button,.cs-team-confirm-actions button:first-child {
+  min-height:44px; border:1px solid #927353; border-radius:8px; background:#3a2e24; color:#f2dfbb; padding:0 12px;
+}
+.cs-team-chat-toggle { position:relative; }
+.cs-team-chat-toggle i { position:absolute; right:4px; top:5px; height:8px; width:8px; border-radius:50%; background:#fa7668; }
+.cs-team-chat {
+  grid-row:3; grid-column:1; display:flex; flex-direction:column; gap:8px; padding:10px 14px 12px;
+  min-height:0; border:1px solid #8a6e5166; border-radius:14px 14px 0 0; background:#242820;
+  animation:cs-rise .19s ease-out;
+}
+.cs-team-chat header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.cs-team-chat header small { color:#c8b89f; }
+.cs-team-chat-log { display:flex; flex:1; flex-direction:column; gap:7px; overflow-y:auto; overscroll-behavior:contain; min-height:0; }
+.cs-team-chat-log > p { margin:4px 0; color:#d3c3ab; }
+.cs-team-bubble { align-self:flex-start; max-width:86%; min-width:0; }
+.cs-team-bubble.killer { align-self:flex-end; text-align:right; }
+.cs-team-bubble small { color:#efe3cd; }
+.cs-team-bubble p {
+  margin:2px 0 0; padding:6px 9px; border-radius:8px; background:#304952; color:#f4ece0; text-align:left;
+  overflow-wrap:anywhere; white-space:pre-wrap;
+}
+.cs-team-bubble.killer p { background:#694938; }
+.cs-team-chat form { display:flex; gap:7px; }
+.cs-team-chat form input { flex:1; min-width:0; }
+.cs-team-error { margin:0; width:100%; color:#ffc2b5; font-size:13px; }
+.cs-team-confirm-actions { display:flex; gap:8px; }
+.cs-team-confirm-actions .cs-primary { flex:1; }
+
+@media (max-width:767px) {
+  .cs-app.cs-team-active {
+    display:flex; flex-direction:column; height:var(--app-h,100dvh); min-height:0; padding:0;
+  }
+  .party-game-frame .cs-app.cs-team-active { height:100%; }
+  .cs-team-active .cs-game-content { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .cs-team-active .cs-topbar { display:flex; flex:none; justify-content:space-between; min-height:48px; padding:0 14px; }
+  .cs-team-active .cs-topbar > a,.cs-team-active .cs-top-actions { display:none; }
+  .cs-night-team { display:flex; flex:1; flex-direction:column; min-height:0; }
+  .cs-team-work { flex:1; overflow-y:auto; overscroll-behavior:contain; min-height:0; }
+  .cs-team-actions { flex:none; padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+  .cs-team-chat { flex:none; height:min(235px,42dvh); padding-bottom:calc(9px + env(safe-area-inset-bottom)); }
+  .cs-night-team:has(.cs-team-chat) .cs-team-actions { padding-bottom:8px; }
+}
+
+@media (min-width:768px) {
+  .cs-team-phase-label { margin-left:10px; }
+  .cs-night-team:has(.cs-team-chat) { grid-template-columns:minmax(0,1fr) minmax(270px,32%); }
+  .cs-night-team .cs-team-chat { grid-column:2; grid-row:1 / span 2; max-height:min(520px,80dvh); position:sticky; top:60px; }
+  .cs-team-work .cs-player .cs-evidence { flex-basis:min(110px,calc((100% - 21px) / 4)); }
+}

@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "mode": "party",
+  "code": "2MD4",
+  "playerCount": 6,
+  "killer": 4,
+  "accomplice": 1,
+  "observers": [
+    {
+      "seat": 0,
+      "role": "forensic",
+      "websocketFrames": 88,
+      "privateFrames": 0
+    },
+    {
+      "seat": 2,
+      "role": "witness",
+      "websocketFrames": 86,
+      "privateFrames": 0
+    },
+    {
+      "seat": 3,
+      "role": "investigator",
+      "websocketFrames": 123,
+      "privateFrames": 0
+    },
+    {
+      "seat": 5,
+      "role": "investigator",
+      "websocketFrames": 91,
+      "privateFrames": 0
+    }
+  ],
+  "pageErrors": []
+}
