@@ -1,6 +1,7 @@
 import {
   COLORS,
   type Drawing,
+  type Stroke,
 } from "../../../../packages/drawing-party/src/index.ts";
 export function paint(canvas: HTMLCanvasElement, d: Drawing, limit = Infinity) {
   const g = canvas.getContext("2d")!;
@@ -37,6 +38,30 @@ export function paint(canvas: HTMLCanvasElement, d: Drawing, limit = Infinity) {
     g.lineTo(pts.at(-1)![0], pts.at(-1)![1]);
     g.stroke();
   }
+}
+/** 作画时只补画笔画最新的一小段（与 paint 的平滑曲线一致，最后一段直线在整幅重画时补上）。 */
+export function paintTail(canvas: HTMLCanvasElement, s: Stroke) {
+  const n = s.points.length;
+  if (n < 2) return;
+  const g = canvas.getContext("2d")!;
+  g.setTransform(canvas.width / 1024, 0, 0, canvas.width / 1024, 0, 0);
+  const k = canvas.height / canvas.width,
+    p = (i: number) => [s.points[i][0], s.points[i][1] * k];
+  const mid = (i: number) => [(p(i)[0] + p(i + 1)[0]) / 2, (p(i)[1] + p(i + 1)[1]) / 2];
+  g.strokeStyle = COLORS[s.color] ?? COLORS[0];
+  g.lineWidth = s.width;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  g.beginPath();
+  if (n === 2) {
+    g.moveTo(p(0)[0], p(0)[1]);
+    g.lineTo(mid(0)[0], mid(0)[1]);
+  } else {
+    const from = n === 3 ? p(0) : mid(n - 3);
+    g.moveTo(from[0], from[1]);
+    g.quadraticCurveTo(p(n - 2)[0], p(n - 2)[1], mid(n - 2)[0], mid(n - 2)[1]);
+  }
+  g.stroke();
 }
 export function downloadDrawing(d: Drawing, name = "画作") {
   const c = document.createElement("canvas");

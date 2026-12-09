@@ -20,6 +20,8 @@ import {
   act,
   tick,
   viewFor,
+  copyDrawing,
+  drawingsFor,
   startGame,
   gameScope,
   taskFor,
@@ -46,6 +48,22 @@ interface Saved {
   game: Game | null;
   updated: number;
   receipts: string[];
+}
+// 存档时每幅画只序列化一次：画作按“写时复制”更新（内容变了就是新对象），
+// 所以可按对象缓存它的 JSON；投票/翻页时不必把几十幅画重新转一遍字符串。
+const drawingJson = new WeakMap<object, string>();
+const DRAWINGS_MARK = "dp-drawings-" + randomBytes(24).toString("hex"); // 远长于玩家可写的 40 字
+export function savedJson(f: Saved): string {
+  if (!f.game) return JSON.stringify(f);
+  const { drawings, ...game } = f.game;
+  const parts = Object.entries(drawings).map(([k, d]) => {
+    let j = drawingJson.get(d);
+    if (j === undefined) drawingJson.set(d, (j = JSON.stringify(d)));
+    return JSON.stringify(k) + ":" + j;
+  });
+  const base = JSON.stringify({ ...f, game: { ...game, drawings: DRAWINGS_MARK } }),
+    at = base.lastIndexOf(JSON.stringify(DRAWINGS_MARK));
+  return base.slice(0, at) + "{" + parts.join(",") + "}" + base.slice(at + DRAWINGS_MARK.length + 2);
 }
 export class DrawingRoom {
   get code() { return this.file.code; }
@@ -80,7 +98,7 @@ export class DrawingRoom {
     const path = join(this.directory, this.file.code + ".json");
     this.file.updated = Date.now();
     this.file.version = (this.file.version ?? 0) + 1;
-    writeFileSync(path + ".tmp", JSON.stringify(this.file));
+    writeFileSync(path + ".tmp", savedJson(this.file));
     renameSync(path + ".tmp", path);
     writeFileSync(path + ".ink", ""); // snapshot atomically precedes log truncation; ink revisions deduplicate replay
   }
@@ -271,7 +289,7 @@ export class DrawingRoom {
       if (c.points?.length > 128) throw Error("分片过大");
     }
     const old = g.drawings[doc] ?? emptyDrawing(g.paperAspect),
-      d = structuredClone(old);
+      d = copyDrawing(old); // 写时复制，避免每个分片都深拷贝整幅画
     appendChunk(d, c);
     if (d.revision === old.revision)
       return { doc, chunk: c, revision: d.revision, changed: false };
@@ -299,12 +317,13 @@ export class DrawingRoom {
       req.scope !== this.scope()
     )
       throw Error("不能修改当前画作");
-    const d = (g.drawings[t.id] ??= emptyDrawing(g.paperAspect));
+    const d = copyDrawing(g.drawings[t.id] ?? emptyDrawing(g.paperAspect)); // 写时复制（存档按对象缓存 JSON）
     if (req.revision !== d.revision) throw Error("画作正在保存，请稍后重试");
     if (req.kind === "undo") d.strokes.pop();
     else if (req.kind === "clear") d.strokes = [];
     else throw Error("无效修改");
     d.revision++;
+    g.drawings[t.id] = d;
     this.save();
   }
 }
@@ -482,6 +501,14 @@ export function attachDrawingParty(io: Server, directory: string) {
       r.edit(p, req);
       broadcast(r);
       return { snapshot: r.snapshot(req.token) };
+    });
+    // 传话本里已翻开的画作按编号取，客户端缓存；只返回这位玩家（或旁观者）有权看的
+    handle("dp:drawings", (req) => {
+      const r = find(req.code);
+      if (socket.data.dpRoom !== r) throw Error("先进入房间");
+      const g = r.file.game;
+      if (!g) return { drawings: {} };
+      return { drawings: drawingsFor(g, r.player(socket.data.dpToken)?.id ?? "", req.ids) };
     });
     handle("dp:stroke", (req) => {
       const { r, p } = authorized(req);

@@ -201,6 +201,7 @@ export function Studio(p: Props) {
       onFocus={() => setFocused(!focused)}
       focused={focused}
       onBusy={p.onBusy}
+      readOnly={read}
     />
   );
   const form = (label: string, big = false) => (

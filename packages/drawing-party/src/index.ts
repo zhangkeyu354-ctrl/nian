@@ -321,6 +321,35 @@ const fail = (s: string): never => {
 export function emptyDrawing(aspect?: number): Drawing {
   return { strokes: [], revision: 0, ...(aspect ? { aspect } : {}) };
 }
+/**
+ * 复制对局状态但不深拷贝画作：画作只在 ink/appendChunk 中按“写时复制”更新，
+ * 每次投票/翻页都深拷贝全部画作（7～10 人一局有几十幅、数万个点）会让服务器卡住。
+ */
+export function cloneGame(state: Game): Game {
+  const { drawings, ...rest } = state;
+  return { ...structuredClone(rest), drawings: { ...drawings } } as Game;
+}
+/** 封存一幅画的全部笔画（写时复制，不改动旧状态里的对象）。 */
+function closeDrawing(s: Game, id: string) {
+  const d = s.drawings[id];
+  if (!d || d.strokes.every((st) => st.closed)) return;
+  s.drawings[id] = {
+    ...d,
+    strokes: d.strokes.map((st) => (st.closed ? st : { ...st, closed: true })),
+  };
+}
+/** 浅复制画作，供 appendChunk 写时复制使用。 */
+export function copyDrawing(d: Drawing): Drawing {
+  return { ...d, strokes: d.strokes.slice() };
+}
+/** 只读展示用：去掉分片记录（只在作画同步时需要），体积约减一成。 */
+export function publicDrawing(d: Drawing | undefined, aspect = 2): Drawing {
+  return {
+    aspect: d?.aspect ?? aspect,
+    revision: d?.revision ?? 0,
+    strokes: (d?.strokes ?? []).map((st) => ({ ...st, chunks: [] })),
+  };
+}
 function checkPoints(points: unknown): asserts points is Point[] {
   if (!Array.isArray(points)) throw Error("笔画数据无效");
   if (points.length > 12000) fail("笔画数据过大");
@@ -370,7 +399,8 @@ export function appendChunk(d: Drawing, c: Chunk) {
     typeof c.end !== "boolean"
   )
     fail("无效笔画分片");
-  let s = d.strokes.find((s) => s.id === c.id);
+  const at = d.strokes.findIndex((s) => s.id === c.id);
+  let s = at < 0 ? undefined : d.strokes[at];
   if (!s) {
     if (c.seq !== 0 || d.strokes.length >= 150) fail("笔画序号或数量超限");
     s = {
@@ -406,6 +436,11 @@ export function appendChunk(d: Drawing, c: Chunk) {
     c.points[0][2] < s.points.at(-1)![2]
   )
     fail("笔画时间倒退");
+  if (at >= 0) {
+    // 写时复制：调用方可能只浅复制了 strokes 数组
+    s = { ...s, points: s.points.slice(), chunks: s.chunks.slice() };
+    d.strokes[at] = s;
+  }
   s.chunks.push({ from: s.points.length, count: c.points.length, end: c.end });
   s.points.push(...c.points);
   s.closed = c.end;
@@ -523,7 +558,7 @@ function resolveCategory(s: Game, now: number) {
   s.deadline = now + 30000;
 }
 function finishTurn(s: Game, now: number) {
-  for (const stroke of s.drawings.shared.strokes) stroke.closed = true;
+  closeDrawing(s, "shared");
   s.turn++;
   s.done = [];
   if (s.turn >= s.players.length * 2) {
@@ -632,7 +667,7 @@ function awardTotals(s: Game): AwardResult {
 }
 export function act(state: Game, id: string, a: Action, now: number): Game {
   if (!state.players.some((p) => p.id === id)) fail("不是本局玩家");
-  const s = structuredClone(state);
+  const s = cloneGame(state);
   if (a.type === "NEXT" && s.phase === "REVEAL") {
     if (id !== s.players[0].id) fail("由房主翻页");
     if (s.cursor >= s.players.length * (s.steps + 1) - 1) s.phase = "RESULT";
@@ -745,7 +780,7 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
           author: id,
           drawingId: task.id,
         });
-        for (const st of s.drawings[task.id]?.strokes ?? []) st.closed = true;
+        closeDrawing(s, task.id);
       } else if (task.kind === "text" && a.type === "TEXT") {
         const text = String(a.text).trim();
         if (!text || Array.from(text).length > 40) fail("请填写1–40字");
@@ -781,7 +816,7 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
 }
 export function tick(state: Game, now: number): Game {
   if (!state.deadline || now < state.deadline) return state;
-  const s = structuredClone(state);
+  const s = cloneGame(state);
   if (s.mode === "tp" && s.phase === "THEME") resolveTheme(s, now);
   else if (s.mode === "tp" && s.phase === "THEME_RESULT") {
     s.phase = "PROMPT";
@@ -804,7 +839,7 @@ export function tick(state: Game, now: number): Game {
             ? { kind: "drawing", author: p.id, drawingId: t.id, missing: true }
             : { kind: "text", author: p.id, text: "未猜出", missing: true },
         );
-        for (const st of s.drawings[t.id]?.strokes ?? []) st.closed = true;
+        closeDrawing(s, t.id);
       }
     }
     nextTask(s, now);
@@ -829,6 +864,47 @@ const visibleDrawing = (d: Drawing | undefined, aspect = 2): Drawing => ({
   revision: d?.revision ?? 0,
   strokes: (d?.strokes ?? []).map((s) => ({ ...s })),
 });
+const ALBUM_PHASES = [
+  "REVEAL",
+  "VERDICT",
+  "VERDICT_RESULT",
+  "AWARD",
+  "AWARD_RESULT",
+  "RESULT",
+];
+/** 已翻开的传话本页（每本只到当前翻页进度）。 */
+function revealedEntries(s: Game): Entry[][] {
+  if (s.mode !== "tp" || !ALBUM_PHASES.includes(s.phase)) return [];
+  return s.chains.map((es, c) =>
+    es.slice(
+      0,
+      s.phase === "RESULT"
+        ? es.length
+        : Math.max(0, s.cursor - c * (s.steps + 1) + 1),
+    ),
+  );
+}
+/**
+ * 这位玩家（或旁观者）现在有权看的已完成画作：已翻开的传话本页，以及自己当前猜词任务的来源画。
+ * 传话本里的画只在视图中给编号，由客户端按编号取一次并缓存（dp:drawings），
+ * 不再随每次翻页/投票把整本画作重复广播给每个人。
+ */
+export function visibleDrawingIds(s: Game, id: string): Set<string> {
+  const ids = new Set<string>();
+  for (const es of revealedEntries(s))
+    for (const e of es) if (e.kind === "drawing" && e.drawingId) ids.add(e.drawingId);
+  const t = s.players.some((p) => p.id === id) ? taskFor(s, id) : null;
+  if (t?.source.kind === "drawing" && t.source.drawingId) ids.add(t.source.drawingId);
+  return ids;
+}
+export function drawingsFor(s: Game, id: string, wanted: unknown): Record<string, Drawing> {
+  if (!Array.isArray(wanted) || wanted.length > 120) fail("画作编号无效");
+  const ok = visibleDrawingIds(s, id),
+    out: Record<string, Drawing> = {};
+  for (const w of wanted as unknown[])
+    if (typeof w === "string" && ok.has(w)) out[w] = publicDrawing(s.drawings[w], s.paperAspect);
+  return out;
+}
 export function viewFor(s: Game, id: string): GameView {
   const me = s.players.some((p) => p.id === id),
     v: GameView = {
@@ -845,10 +921,10 @@ export function viewFor(s: Game, id: string): GameView {
       submitted: s.done.includes(id),
       cursor: s.cursor,
     };
-  const entry = (e: Entry) => ({
+  const entry = (e: Entry, inline = true) => ({
     ...e,
-    ...(e.kind === "drawing"
-      ? { drawing: visibleDrawing(s.drawings[e.drawingId!], s.paperAspect) }
+    ...(e.kind === "drawing" && inline
+      ? { drawing: publicDrawing(s.drawings[e.drawingId!], s.paperAspect) }
       : {}),
   });
   if (s.mode === "tp") {
@@ -887,26 +963,13 @@ export function viewFor(s: Game, id: string): GameView {
       v.task = { ...t, source: entry(t.source) };
       v.drawing = visibleDrawing(s.drawings[t.id], s.paperAspect);
     }
-    if (
-      [
-        "REVEAL",
-        "VERDICT",
-        "VERDICT_RESULT",
-        "AWARD",
-        "AWARD_RESULT",
-        "RESULT",
-      ].includes(s.phase)
-    )
-      v.albums = s.chains.map((es, c) => ({
+    if (ALBUM_PHASES.includes(s.phase))
+      // 只有刚翻开的这一页随广播附上画作，其余页由客户端按编号取一次后缓存
+      v.albums = revealedEntries(s).map((es, c) => ({
         owner: s.players[c],
-        entries: es
-          .slice(
-            0,
-            s.phase === "RESULT"
-              ? es.length
-              : Math.max(0, s.cursor - c * (s.steps + 1) + 1),
-          )
-          .map(entry),
+        entries: es.map((e, k) =>
+          entry(e, s.phase === "REVEAL" && c * (s.steps + 1) + k === s.cursor),
+        ),
       }));
   } else {
     if (s.phase === "CATEGORY") {
