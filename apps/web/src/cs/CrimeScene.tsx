@@ -1,5 +1,5 @@
 import { bindTokenReclaim, TokenRoomLifecycle, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
 import { roomSyncGuard } from "../room-sync-guard.ts";
@@ -18,7 +18,7 @@ import "./crime-scene-materials.css";
 import "./crime-scene-polish.css";
 import "./crime-scene-ux.css";
 import "./crime-night-assist.css";
-import { CaseBoard, crimePreference, ForensicGuide, useEvidenceNotes } from "./CrimeAssist.tsx";
+import { CaseBoard, crimePreference, ForensicGuide, useEvidenceNotes, useTeamViewport } from "./CrimeAssist.tsx";
 import { phaseGuide } from "./phase-guide.ts";
 
 type Role = "forensic" | "investigator" | "killer" | "accomplice" | "witness";
@@ -170,7 +170,12 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   const assist = snapshot?.nightAssist;
   const teamRole = view?.myRole === "killer" || view?.myRole === "accomplice" ? view.myRole : null;
   const teamNight = !!(phase === "night_killer" && teamRole && view?.evilPartnerSeat !== undefined);
-  const teamActive = !!(teamNight && assist && (snapshot?.paused || now < assist.deadline));
+  const teamDeadline = useMemo(() => assist ? performance.now() + assist.deadline - assist.serverNow : 0, [assist]);
+  const teamTime = snapshot?.paused && assist ? assist.deadline - assist.serverNow : teamDeadline - performance.now();
+  const teamRemaining = Math.max(0, Math.ceil(teamTime / 1000));
+  const teamActive = !!(teamNight && assist && (snapshot?.paused || teamRemaining > 0));
+  const appRef = useRef<HTMLElement>(null);
+  useTeamViewport(appRef, teamActive);
   const notes = useEvidenceNotes(snapshot?.code, view?.log[0]?.at);
   const caseActive = !!view?.board && (/^round[123]_(search|brief)$/.test(phase) || phase === "event_bonus" || phase === "event");
   const markerSignature = view?.board ? view.board.tiles.map((id) => view.board!.markers[id] === undefined ? "" : `${id}:${view.board!.markers[id]}`).filter(Boolean).join(",") : "";
@@ -238,9 +243,9 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
   const statusRef = useRef<HTMLDivElement>(null);
   const { turnFlash } = useTurnAlert(csMyTurn, { bannerRef: statusRef });
 
-  return <TokenRoomLifecycle socket={socketRef.current} game="cs" code={code} host={!credentials.code && !!snapshot && snapshot.mySeat === snapshot.hostSeat} buttonClass="cs-primary" tokenKey={storageKey(code)} actionTarget=".cs-room-actions"><main className={`cs-app ${caseActive ? "cs-case-active" : ""} ${teamActive ? "cs-team-active" : ""}`}>
+  return <TokenRoomLifecycle socket={socketRef.current} game="cs" code={code} host={!credentials.code && !!snapshot && snapshot.mySeat === snapshot.hostSeat} buttonClass="cs-primary" tokenKey={storageKey(code)} actionTarget=".cs-room-actions"><main ref={appRef} className={`cs-app ${caseActive ? "cs-case-active" : ""} ${teamActive ? "cs-team-active" : ""}`}>
     <div className="cs-game-content">
-    <header className="cs-topbar"><a href="/" aria-label="返回桌游大厅">← 大厅</a><strong>犯罪现场</strong><div className="cs-top-actions"><button className="cs-sound-toggle" aria-label={soundOn ? "关闭音效" : "开启音效"} aria-pressed={soundOn} onClick={() => setSoundOn((current) => { localStorage.setItem("crime-scene:sound", current ? "off" : "on"); return !current; })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none" />{soundOn ? <><path d="M15.5 9a4 4 0 010 6" /><path d="M18 6.5a7.5 7.5 0 010 11" /></> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</svg></button>{snapshot?.stage === "game" && view && <button onClick={() => setTutorialOpen(true)}>教学</button>}<button onClick={() => setRulesOpen(true)}>规则</button>{snapshot && <span className="cs-room-pill">{snapshot.code}</span>}</div>{teamActive && <span className="cs-team-phase-label">选牌阶段</span>}</header>
+    <header className="cs-topbar"><a href="/" aria-label="返回桌游大厅">← 大厅</a><strong>犯罪现场</strong><div className="cs-top-actions"><button className="cs-sound-toggle" aria-label={soundOn ? "关闭音效" : "开启音效"} aria-pressed={soundOn} onClick={() => setSoundOn((current) => { localStorage.setItem("crime-scene:sound", current ? "off" : "on"); return !current; })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none" />{soundOn ? <><path d="M15.5 9a4 4 0 010 6" /><path d="M18 6.5a7.5 7.5 0 010 11" /></> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</svg></button>{snapshot?.stage === "game" && view && <button onClick={() => setTutorialOpen(true)}>教学</button>}<button onClick={() => setRulesOpen(true)}>规则</button>{snapshot && <span className="cs-room-pill">{snapshot.code}</span>}</div>{teamActive && <div className="cs-team-phase"><span>选牌阶段</span><strong className={`cs-team-timer ${teamRemaining <= 30 ? "urgent" : ""}`} role="timer" aria-label={"选牌剩余 " + teamRemaining + " 秒"}>{Math.floor(teamRemaining / 60)}:{String(teamRemaining % 60).padStart(2, "0")}</strong></div>}</header>
     {!snapshot ? <section className="cs-entry">
       <div className={`cs-entry-art ${heroReady ? "has-hero" : ""}`} role="img" aria-label="线索牌、手段牌与场景板"><img className="cs-entry-hero" src="/assets/crime-scene/scene/entry-hero.webp" alt="" onLoad={() => setHeroReady(true)} onError={() => setHeroReady(false)} /><span className="cs-entry-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-entry-card clue" /><span className="cs-entry-card means" /></div>
       <div className="cs-entry-form"><h1>犯罪现场</h1><p>4–12 人 · 推理派对游戏</p>
@@ -280,7 +285,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
           const killerSeat = teamRole === "killer" ? snapshot.mySeat : view.evilPartnerSeat!;
           return <CrimeNightAssist key={snapshot.code} role={teamRole} assist={assist} cards={view.players[killerSeat]}
             others={view.players.filter((player) => player.seat !== view.forensicSeat && player.seat !== killerSeat).map((player) => ({ ...player, name: nameOf(snapshot, player.seat) }))}
-            remaining={seconds(assist.deadline, 60)} paused={snapshot.paused}
+            remaining={teamRemaining} paused={snapshot.paused}
             send={async (action) => { await send(CS_EVENTS.nightAssist, { code, token, action }); }}
             submit={async (clue, means) => { await send(CS_EVENTS.command, { code, token, command: { type: "choose", clue, means } }); }} />;
         })()}

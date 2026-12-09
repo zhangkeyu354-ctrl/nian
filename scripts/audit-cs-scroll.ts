@@ -30,7 +30,7 @@ try {
   room.configure(tokens[0], { cardsPerKind: 5 });
   room.start(tokens[0], 1000, () => .25);
   let state = reduceGame(room.file.state!, { type: "start", seat: 0, location: "location-1" }, 1000, () => 0);
-  state = reduceGame(state, { type: "tick" }, 61000, () => 0);
+  state = reduceGame(state, { type: "tick" }, 181000, () => 0);
   room.file.state = state;
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   await context.addInitScript(([code, token]) => localStorage.setItem(`crime-scene:${code}`, token), [room.file.code, tokens[1]]);

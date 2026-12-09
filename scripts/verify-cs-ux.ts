@@ -148,7 +148,7 @@ async function play(mode: string) {
     await button(detective, "关闭案件板").click();
     assert.equal(await trigger(detective).locator("i").count(), 0);
     await trigger(detective).click();
-    const handle = await detective.locator(".cs-case-handle > span").boundingBox();
+    const handle = await detective.locator(".cs-case-handle .cs-drawer-grip").boundingBox();
     assert(handle);
     const touch = await detective.context().newCDPSession(detective);
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: handle.x + 5, y: handle.y + 2 }] });

@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "mode": "party",
+  "code": "SF4U",
+  "playerCount": 6,
+  "killer": 5,
+  "accomplice": 4,
+  "observers": [
+    {
+      "seat": 0,
+      "role": "forensic",
+      "websocketFrames": 99,
+      "privateFrames": 0
+    },
+    {
+      "seat": 1,
+      "role": "investigator",
+      "websocketFrames": 126,
+      "privateFrames": 0
+    },
+    {
+      "seat": 2,
+      "role": "witness",
+      "websocketFrames": 98,
+      "privateFrames": 0
+    },
+    {
+      "seat": 3,
+      "role": "investigator",
+      "websocketFrames": 99,
+      "privateFrames": 0
+    }
+  ],
+  "pageErrors": []
+}

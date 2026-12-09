@@ -33,14 +33,14 @@ try {
     room.start(tokens[0], 1000, () => 0.25);
     let state = room.file.state!;
     state = reduceGame(state, { type: "start", seat: 0, location: "location-1" }, 1000, () => 0);
-    state = reduceGame(state, { type: "tick" }, 61000, () => 0);
-    for (const tile of state.board!.tiles) state = reduceGame(state, { type: "mark", seat: 0, tile, option: 0 }, 62000);
-    state = reduceGame(state, { type: "brief", seat: 0 }, 63000);
-    for (let i = 0; i < 5; i++) state = reduceGame(state, { type: "next_speaker", seat: 0 }, 64000, () => 0.25);
+    state = reduceGame(state, { type: "tick" }, 181000, () => 0);
+    for (const tile of state.board!.tiles) state = reduceGame(state, { type: "mark", seat: 0, tile, option: 0 }, 182000);
+    state = reduceGame(state, { type: "brief", seat: 0 }, 183000);
+    for (let i = 0; i < 5; i++) state = reduceGame(state, { type: "next_speaker", seat: 0 }, 184000, () => 0.25);
     // 事件放在牌堆顶，紧接着放线索板，便于验证“扭转局势无人适用时再抽一块”的流程。
     state = { ...state, orangeDeck: [id, ...state.orangeDeck.filter((tile) => tile !== id && !tile.startsWith("event-")), ...state.orangeDeck.filter((tile) => tile !== id && tile.startsWith("event-"))] };
     room.file.state = state;
-    room.command(tokens[0], { type: "draw", seat: 0 }, 65000);
+    room.command(tokens[0], { type: "draw", seat: 0 }, 185000);
     return { room, tokens };
   };
   const openSeat = async (code: string, token: string) => {

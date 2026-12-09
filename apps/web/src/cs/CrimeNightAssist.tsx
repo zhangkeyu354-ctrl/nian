@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CS_NIGHT_MESSAGE_LIMIT, type CSNightAction, type CSNightAssist, type CSNightRole } from "../../../../packages/shared/src/cs-protocol.ts";
 import EvidenceCard from "./EvidenceCard.tsx";
+import { DrawerGrip } from "./CrimeAssist.tsx";
 
 type Cards = { seat: number; clues: string[]; means: string[] };
 const roles = { killer: "凶手", accomplice: "帮凶" } as const;
@@ -68,7 +69,7 @@ export default function CrimeNightAssist({ role, assist, cards, others, remainin
   const unavailable = paused || remaining <= 0;
   return <section className="cs-night-team" aria-label="凶手阵营协作">
     <section className="cs-team-work" aria-label="选牌和参考证物">
-      <div className="cs-team-identity"><div><strong>你的身份：{roles[role]}</strong><p>{role === "killer" ? "选择一张线索与一张手段" : "点击卡牌，向凶手推荐答案"}</p></div><span className={remaining <= 15 ? "urgent" : ""}>{remaining} 秒</span></div>
+      <div className="cs-team-identity"><div><strong>你的身份：{roles[role]}</strong><p>{role === "killer" ? "选择一张线索与一张手段" : "点击卡牌，向凶手推荐答案"}</p></div></div>
       <div className="cs-team-legend"><span>凶手选择</span><span>帮凶推荐</span></div>
       <h2>凶手的证物</h2>
       {(["means", "clue"] as const).map((kind) => <div key={kind} className={`cs-team-hand cs-team-${kind}`}>
@@ -99,6 +100,7 @@ export default function CrimeNightAssist({ role, assist, cards, others, remainin
     {chatOpen && <section className="cs-team-chat" id="cs-team-chat" aria-label="凶手阵营私聊" onKeyDown={(event) => {
       if (event.key === "Escape") { setChatOpen(false); chatTrigger.current?.focus(); }
     }}>
+      <DrawerGrip label="下滑收起私聊" onClose={() => { setChatOpen(false); chatTrigger.current?.focus({ preventScroll: true }); }} />
       <header><strong>凶手阵营私聊</strong><small>仅双方可见</small></header>
       <div className="cs-team-chat-log" ref={log} role="log">
         {!assist.messages.length && <p>还没有私聊消息</p>}

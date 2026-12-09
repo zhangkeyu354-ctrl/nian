@@ -1,0 +1,68 @@
+{
+  "engine": "Playwright WebKit",
+  "device": "iPhone 13 • 390 × 844",
+  "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 MicroMessenger/8.0.61 NetType/WIFI Language/zh_CN",
+  "timers": {
+    "normalTimer": "2:33",
+    "helperTimer": "2:34",
+    "urgentText": "0:28",
+    "solo": "44 秒"
+  },
+  "doubleTap": {
+    "starts": 2,
+    "changes": [],
+    "scale": 1,
+    "selection": "",
+    "width": 390
+  },
+  "caseGrip": {
+    "touchAction": "none",
+    "moveCanceled": true
+  },
+  "chatGrip": {
+    "touchAction": "none",
+    "moveCanceled": true
+  },
+  "keyboard": {
+    "top": 0,
+    "bottom": 492,
+    "activeInput": "输入私聊消息",
+    "input": {
+      "top": 436,
+      "bottom": 482,
+      "hit": true
+    },
+    "confirm": {
+      "top": 239.203125,
+      "bottom": 287.203125,
+      "hit": true
+    },
+    "timer": {
+      "top": 5.84375,
+      "bottom": 41.140625,
+      "hit": true
+    }
+  },
+  "pannedKeyboard": {
+    "top": 36,
+    "bottom": 486,
+    "activeInput": "输入私聊消息",
+    "input": {
+      "top": 430,
+      "bottom": 476,
+      "hit": true
+    },
+    "confirm": {
+      "top": 250,
+      "bottom": 298,
+      "hit": true
+    },
+    "timer": {
+      "top": 41.84375,
+      "bottom": 77.140625,
+      "hit": true
+    }
+  },
+  "pageErrors": [],
+  "simulation": "Trusted WebKit taps for evidence, DOM touch-drag events for drawer grips, focused input with a synthetic visualViewport and labeled keyboard overlay."
+}

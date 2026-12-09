@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 export function crimePreference(key: string, value?: string) {
   try {
@@ -31,28 +31,87 @@ export function useEvidenceNotes(room?: string, deal?: number) {
   return { cards: current, toggle: (id: string) => save(current.includes(id) ? current.filter((card) => card !== id) : [...current, id]), reset: () => save([]) };
 }
 
+export function DrawerGrip({ label, onClose }: { label: string; onClose: () => void }) {
+  const grip = useRef<HTMLDivElement>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const element = grip.current;
+    // WeChat's WebKit can otherwise route a pull beginning on the grip to the host page.
+    const ownPull = (event: TouchEvent) => { if (event.cancelable) event.preventDefault(); };
+    element?.addEventListener("touchmove", ownPull, { passive: false });
+    return () => element?.removeEventListener("touchmove", ownPull);
+  }, []);
+  const finish = (x: number, y: number) => {
+    const origin = start.current;
+    start.current = null;
+    if (origin && y - origin.y > 45 && y - origin.y > Math.abs(x - origin.x)) onClose();
+  };
+  return <div className="cs-drawer-grip" ref={grip} aria-label={label}
+    onTouchStart={(event) => {
+      const touch = event.touches[0];
+      start.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+    }}
+    onTouchEnd={(event) => {
+      if (event.changedTouches[0]) finish(event.changedTouches[0].clientX, event.changedTouches[0].clientY);
+    }}
+    onTouchCancel={() => { start.current = null; }}
+    onPointerDown={(event) => {
+      if (event.pointerType === "touch" || event.button !== 0) return;
+      start.current = { x: event.clientX, y: event.clientY };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerUp={(event) => { if (event.pointerType !== "touch") finish(event.clientX, event.clientY); }}
+    onPointerCancel={(event) => { if (event.pointerType !== "touch") start.current = null; }}>
+    <span aria-hidden="true" />
+  </div>;
+}
+
+export function useTeamViewport(app: RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    const root = app.current;
+    const viewport = window.visualViewport;
+    if (!active || !root || !viewport) return;
+    const sync = () => {
+      const top = root.getBoundingClientRect().top;
+      const height = viewport.height + viewport.offsetTop - top;
+      root.style.setProperty("--cs-team-visible-height", Math.max(0, height) + "px");
+      root.style.setProperty("--cs-team-visible-inset", Math.max(0, viewport.offsetTop - top) + "px");
+      root.style.setProperty("--cs-team-chat-height", Math.max(128, viewport.height * 0.40) + "px");
+    };
+    const resize = new ResizeObserver(sync);
+    if (root.parentElement) resize.observe(root.parentElement);
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    window.addEventListener("scroll", sync);
+    sync();
+    return () => {
+      resize.disconnect();
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+      window.removeEventListener("scroll", sync);
+      root.style.removeProperty("--cs-team-visible-height");
+      root.style.removeProperty("--cs-team-visible-inset");
+      root.style.removeProperty("--cs-team-chat-height");
+    };
+  }, [active, app]);
+}
+
 export function CaseBoard({ children, open, close }: { children: ReactNode; open: boolean; close: () => void }) {
   const closeButton = useRef<HTMLButtonElement>(null);
-  const dragStart = useRef<number | null>(null);
   useEffect(() => {
     if (!open) return;
     const trigger = document.activeElement as HTMLElement | null;
-    closeButton.current?.focus();
+    closeButton.current?.focus({ preventScroll: true });
     return () => { if (trigger?.isConnected) trigger.focus({ preventScroll: true }); };
   }, [open]);
   return <div className={`cs-case-board ${open ? "is-open" : ""}`}>
     <button type="button" className="cs-case-shade" aria-label="收起案件板" tabIndex={-1} onClick={close} />
     <div className="cs-case-sheet" id="cs-case-sheet" role={open ? "dialog" : undefined} aria-label="案件板"
       onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
-      <div className="cs-case-handle" onPointerDown={(event) => {
-        if (event.target instanceof HTMLButtonElement) return;
-        dragStart.current = event.clientY;
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }} onPointerCancel={() => { dragStart.current = null; }} onPointerUp={(event) => {
-        if (dragStart.current !== null && event.clientY - dragStart.current > 45) close();
-        dragStart.current = null;
-      }}>
-        <span aria-hidden="true" />
+      <div className="cs-case-handle">
+        <DrawerGrip label="下滑收起案件板" onClose={close} />
         <button type="button" ref={closeButton} onClick={close} aria-label="关闭案件板">关闭</button>
       </div>
       {children}

@@ -104,10 +104,10 @@ describe("犯罪现场房间凭证与暂停", () => {
     expect(r.snapshot(tokens[killer], 2500).nightAssist?.messages).toHaveLength(1);
     expect(r.file.version).toBe(version);
     expect(JSON.stringify(r.file)).not.toContain(message.text);
-    expect(r.snapshot(tokens[killer], 61000).nightAssist).toBeUndefined();
-    expect(() => r.assistNight(tokens[helper], message, 61000)).toThrow();
-    r.tick(64000);
-    expect(r.snapshot(tokens[killer], 64000).nightAssist).toBeUndefined();
+    expect(r.snapshot(tokens[killer], 181000).nightAssist).toBeUndefined();
+    expect(() => r.assistNight(tokens[helper], message, 181000)).toThrow();
+    r.tick(184000);
+    expect(r.snapshot(tokens[killer], 184000).nightAssist).toBeUndefined();
   });
 
   it("帮凶正确指认按原版算破案，进入目击者反杀并广播", () => {
@@ -121,9 +121,9 @@ describe("犯罪现场房间凭证与暂停", () => {
     const clue = s.players[killer].clues[0];
     const means = s.players[killer].means[0];
     r.command(tokens[killer], { type: "choose", seat: 99, clue, means }, 2000);
-    r.tick(61000);
+    r.tick(181000);
     const version = r.file.version;
-    const result = r.command(tokens[helper], { type: "solve", seat: 0, guess: { owner: killer, clue, means } }, 62000);
+    const result = r.command(tokens[helper], { type: "solve", seat: 0, guess: { owner: killer, clue, means } }, 182000);
     expect(result).toEqual({});
     expect(r.file.version).toBe(version + 1);
     expect(r.file.state!.phase).toBe("witness_hunt");

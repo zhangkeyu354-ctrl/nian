@@ -181,7 +181,7 @@ try {
     assert(![...frames.values()].flat().some((frame) => frame.includes('"nightAssist"')));
   }
   await killerPage.getByText("证据已选定").waitFor();
-  await page.locator(".cs-case-trigger").click({ timeout: 75_000 });
+  await page.locator(".cs-case-trigger").click({ timeout: playerCount >= 6 ? 195_000 : 75_000 });
   await page.screenshot({ path: join(out, "search-mobile.png"), fullPage: true });
   for (let i = 0; i < 6; i++) {
     if (i === 0) {

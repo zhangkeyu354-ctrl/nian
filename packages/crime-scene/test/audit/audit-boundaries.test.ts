@@ -18,16 +18,16 @@ describe("上线审核：人数、阶段与隐私边界", () => {
     expect(() => reduceGame(state, { type: "mark", seat: 0, tile: "death", option: 0 }, 0)).toThrow();
     state = reduceGame(state, { type: "start", seat: 0, location: "location-1" }, 0, () => 0);
     expect(() => reduceGame(state, { type: "solve", seat: 1, guess: { owner: 2, clue: "x", means: "y" } }, 1)).toThrow();
-    state = reduceGame(state, { type: "tick" }, 60_000, () => 0);
-    expect(() => reduceGame(state, { type: "brief", seat: 0 }, 60_001)).toThrow();
+    state = reduceGame(state, { type: "tick" }, 180_000, () => 0);
+    expect(() => reduceGame(state, { type: "brief", seat: 0 }, 180_001)).toThrow();
     const solver = state.roles.indexOf("investigator");
-    state = reduceGame(state, { type: "solve", seat: solver, guess: state.answer! }, 60_001);
+    state = reduceGame(state, { type: "solve", seat: solver, guess: state.answer! }, 180_001);
     expect(state.phase).toBe("witness_hunt");
-    expect(() => reduceGame(state, { type: "mark", seat: 0, tile: "death", option: 0 }, 60_002)).toThrow();
-    state = reduceGame(state, { type: "tick" }, 120_001);
+    expect(() => reduceGame(state, { type: "mark", seat: 0, tile: "death", option: 0 }, 180_002)).toThrow();
+    state = reduceGame(state, { type: "tick" }, 240_001);
     expect(state.phase).toBe("result");
-    expect(() => reduceGame(state, { type: "solve", seat: solver, guess: state.answer! }, 120_002)).toThrow();
-    expect(() => reduceGame(state, { type: "suggest", seat: state.roles.indexOf("killer"), target: solver }, 120_002)).toThrow();
+    expect(() => reduceGame(state, { type: "solve", seat: solver, guess: state.answer! }, 240_002)).toThrow();
+    expect(() => reduceGame(state, { type: "suggest", seat: state.roles.indexOf("killer"), target: solver }, 240_002)).toThrow();
   });
 
   it("每个阶段的调查员和目击者均看不到答案或角色对应关系", () => {
@@ -50,11 +50,11 @@ describe("上线审核：人数、阶段与隐私边界", () => {
     state = reduceGame(state, { type: "start", seat: 0, location: "location-1" }, 0, () => 0);
     state = reduceGame(state, { type: "choose", seat: killer, clue: state.players[killer].clues[0], means: state.players[killer].means[0] }, 1);
     check();
-    state = reduceGame(state, { type: "tick" }, 60_000, () => 0);
+    state = reduceGame(state, { type: "tick" }, 180_000, () => 0);
     check();
-    state = reduceGame(state, { type: "solve", seat: investigator, guess: state.answer! }, 60_001);
+    state = reduceGame(state, { type: "solve", seat: investigator, guess: state.answer! }, 180_001);
     check();
-    state = reduceGame(state, { type: "tick" }, 120_002);
+    state = reduceGame(state, { type: "tick" }, 240_002);
     expect(gameView(state, investigator).answer).toEqual(state.answer);
     expect(gameView(state, witness).roles).toEqual(state.roles);
   });

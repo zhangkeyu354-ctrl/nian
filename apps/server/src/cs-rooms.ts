@@ -36,7 +36,7 @@ export class CrimeSceneRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
   // Ephemeral room data, intentionally outside the saved file and public log.
-  private nightAssist?: Omit<CSNightAssist, "deadline">;
+  private nightAssist?: Omit<CSNightAssist, "deadline" | "serverNow">;
   constructor(public file: CrimeSceneRoomFile) {}
 
   private player(token: string): CrimeScenePlayer {
@@ -208,6 +208,7 @@ export class CrimeSceneRoom {
     const assist = this.nightAssist;
     const nightAssist = partners && night && !night.answer && (this.file.pausedAt ?? now) < night.choiceDeadline ? {
       deadline: night.choiceDeadline,
+      serverNow: this.file.pausedAt ?? now,
       selected: { ...assist?.selected },
       recommended: { ...assist?.recommended },
       messages: assist?.messages.map((line) => ({ ...line })) ?? [],

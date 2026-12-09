@@ -45,7 +45,7 @@
 .cs-night-reference h4 { margin:0; font-size:14px; }
 .cs-night-reference article + article { margin-top:12px; }
 
-.cs-note-card { touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+.cs-note-card { touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .cs-note-card img { pointer-events:none; }
 .cs-note-turn { display:block; position:absolute; inset:0; perspective:500px; }
 .cs-note-front,.cs-note-back {
@@ -83,6 +83,9 @@
 /* The party toolbar stays above Crime Scene's own viewport controls. */
 .party-shell .party-game:has(.cs-app) { transform:none; }
 .cs-case-shade,.cs-case-handle,.cs-case-trigger { display:none; }
+.cs-drawer-grip { display:grid; place-items:center; align-self:stretch; min-height:16px; touch-action:none; user-select:none; cursor:grab; }
+.cs-drawer-grip span { width:42px; height:4px; background:#a69178; border-radius:8px; }
+html:has(.cs-case-board.is-open),html:has(.cs-team-active) { overscroll-behavior-y:none; }
 
 @media (max-width:1023px) {
   .cs-app.cs-case-active {
@@ -110,8 +113,8 @@
     position:sticky; z-index:2; top:0; display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
     min-height:53px; padding-inline:12px; border-bottom:1px solid #8b796255; background:#2e2722; touch-action:none;
   }
-  .cs-case-handle span { grid-column:2; width:42px; height:4px; background:#a69178; border-radius:8px; }
-  .cs-case-handle button { justify-self:end; }
+  .cs-case-handle .cs-drawer-grip { grid-column:1 / 3; grid-row:1; position:absolute; inset:0 64px 0 0; padding-left:64px; }
+  .cs-case-handle button { grid-column:3; grid-row:1; justify-self:end; }
 }
 
 @media (min-width:1024px) {

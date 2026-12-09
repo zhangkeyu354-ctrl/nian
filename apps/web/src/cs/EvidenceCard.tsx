@@ -44,6 +44,6 @@ export default function EvidenceCard({ name, kind, selected, important, excluded
     ? <span className="cs-team-card-tags">{selected && <span>已选择</span>}{recommended && <span>推荐</span>}</span>
     : null;
   return onClick || onToggleNote
-    ? <button type="button" className={`${className} ${onToggleNote ? "cs-note-card" : ""}`} disabled={teamPending || (excluded && !onToggleNote)} onClick={cardClick} aria-label={noted ? `${name}，已排除` : name} aria-description={teamStatus ? [selected && "已选择", recommended && "推荐"].filter(Boolean).join("，") : undefined} aria-pressed={teamPressed ?? (onToggleNote ? !!noted : !!selected)}>{face}{teamStatus}</button>
+    ? <button type="button" className={`${className} ${onToggleNote ? "cs-note-card" : ""}`} disabled={teamPending || (excluded && !onToggleNote)} onClick={cardClick} onDoubleClick={onToggleNote ? (event) => event.preventDefault() : undefined} aria-label={noted ? `${name}，已排除` : name} aria-description={teamStatus ? [selected && "已选择", recommended && "推荐"].filter(Boolean).join("，") : undefined} aria-pressed={teamPressed ?? (onToggleNote ? !!noted : !!selected)}>{face}{teamStatus}</button>
     : <div className={className}>{face}</div>;
 }

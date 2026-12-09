@@ -17,6 +17,7 @@ export type CSNightAction = { type: "pick"; kind: CSNightCard; card: string } | 
 export type CSNightMessage = { id: number; role: CSNightRole; text: string };
 export type CSNightAssist = {
   deadline: number;
+  serverNow: number;
   selected: CSNightPick;
   recommended: CSNightPick;
   messages: CSNightMessage[];
