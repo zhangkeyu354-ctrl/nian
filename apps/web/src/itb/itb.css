@@ -117,7 +117,7 @@
 .itb-top > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .itb-top b { font-size: 15px; line-height: 1.2; }
 .itb-top small { color: #9ec0bf; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.itb-icon-btn { padding: 6px 12px !important; min-height: 36px !important; font-size: 13px; }
+.itb-icon-btn { padding: 6px 12px !important; min-height: 40px !important; min-width: 44px; font-size: 13px; }
 
 .itb-status {
   display: flex;
@@ -848,3 +848,16 @@
 }
 .itb-portrait-tile { position: relative; }
 .itb-portrait-tile.away img { filter: grayscale(1) brightness(.7); }
+/* 手机横屏：压缩顶栏与底部操作区，把高度留给主区域 */
+@media (max-height: 450px) and (orientation: landscape) {
+  .itb-top { padding-block: 4px; }
+  .itb-top small { display: none; }
+  .itb-status { padding-block: 4px; font-size: 12px; }
+  .itb-feed li:not(.new) { display: none; }
+  .itb-feed { margin: 4px 0; }
+  .itb-dock { padding-block: 6px; }
+  .itb-dock .itb-primary, .itb-dock .itb-fail-btn, .itb-dock-actions button { min-height: 40px; padding-block: 6px; }
+  .itb-dock-hint { margin-bottom: 4px; font-size: 12px; }
+  .itb-deal-card { flex-basis: 46%; }
+  .itb-deal-card.preview { flex-basis: 38%; }
+}

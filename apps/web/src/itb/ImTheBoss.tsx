@@ -907,7 +907,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       </section>
 
       {/* 影响力牌结算实时播报 */}
-      {eventBanner && (
+      {eventBanner && state.phase !== "finished" && (
         <div className={`itb-burst itb-burst-${eventBanner.kind}`} role="status" key={eventBanner.text}>
           <span className="itb-burst-icon" aria-hidden="true">
             {{ deal: "💰", boss: "👑", travel: "✈️", stop: "✋", recruit: "🤝", fail: "💥" }[eventBanner.kind]}
