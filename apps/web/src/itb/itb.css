@@ -861,3 +861,9 @@
   .itb-deal-card { flex-basis: 46%; }
   .itb-deal-card.preview { flex-basis: 38%; }
 }
+/* 新手提示 */
+.itb-tip { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, #2b3d1f, #1c2f22); border: 1px solid #a8d87a88; animation: itb-feed-in .35s ease-out; }
+.itb-tip > span { font-size: 20px; }
+.itb-tip p { margin: 0; font-size: 13px; line-height: 1.5; color: #e8f5d6; }
+.itb-tip .itb-mini-btn { grid-row: span 2; }
+.itb-tip-off { grid-column: 2; justify-self: start; background: none !important; border: 0 !important; color: #a9c4a0 !important; font-size: 12px; padding: 0 4px !important; min-height: 40px !important; text-decoration: underline; }

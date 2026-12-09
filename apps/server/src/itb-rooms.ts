@@ -15,6 +15,7 @@ import {
 } from "../../../packages/im-the-boss/src/index.ts";
 
 interface Player { id: string; name: string; token: string; ready: boolean; bot?: boolean }
+
 export interface Room { code: string; host: string; players: Player[]; state: State | null; version: number; receipts: Record<string, string>; updated: number }
 /** 有人打出出差/老板/雇佣牌后，其他人有 3 秒决定是否打停止牌（用户 2026-12-09 裁定）。 */
 export const STOP_WINDOW_MS = 3_000;
@@ -31,6 +32,9 @@ function ensure(v: unknown, msg: string): asserts v { if (!v) throw Error(msg); 
 function err(e: unknown) { return e instanceof Error ? e.message : "请求失败"; }
 function cleanName(value: unknown) { ensure(typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 16, "昵称应为 1–16 字"); return value.trim(); }
 
+/** 机器人每笔交易只考虑一次抢老板（内存记录，不存档）。 */
+const botBossTried = new Set<string>();
+
 function pickBotAction(r: Room): { actor: string; command: Command } | null {
   const s = r.state;
   if (!s || s.phase === "finished") return null;
@@ -42,7 +46,13 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
     const responder = s.seats.find(p => botIds.has(p.id) && p.id !== s.pending!.actor && !s.pending!.passes.includes(p.id));
     if (!responder) return null;
     const stop = responder.hand.find(c => c.kind === "stop");
-    if (stop && randomInt(100) < 35) return { actor: responder.id, command: { type: "STOP", cardId: stop.id } };
+    const pd = s.pending;
+    // 只在牌冲着自己来时大概率阻止：自己是老板被抢、自己的投资人被派出差、自己的投资人被雇走
+    const hurtsMe =
+      (pd.kind === "boss" && s.boss === responder.id) ||
+      (pd.kind === "travel" && (pd.target === responder.id || (!pd.target && pd.family !== undefined && responder.investors.includes(pd.family)))) ||
+      (pd.kind === "recruit" && pd.target === responder.id);
+    if (stop && randomInt(100) < (hurtsMe ? 85 : 8)) return { actor: responder.id, command: { type: "STOP", cardId: stop.id } };
     return { actor: responder.id, command: { type: "PASS" } };
   }
 
@@ -95,6 +105,25 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
     const total = space.dividends * SHARE_VALUE(s.deal);
     const neededFams = new Set<Family>(space.groups.flatMap(g => g.families));
 
+    // 7.0 手里有老板牌、这笔够大、自己有份参与的机器人，每笔交易最多考虑一次抢老板
+    for (const p of s.seats) {
+      if (!botIds.has(p.id) || p.id === s.boss) continue;
+      const key = `${r.code}:${s.deal}:${p.id}`;
+      if (botBossTried.has(key)) continue;
+      if (botBossTried.size > 5000) botBossTried.clear();
+      botBossTried.add(key);
+      const boss = p.hand.find(c => c.kind === "boss");
+      const stake = p.investors.filter(f => neededFams.has(f) && !s.traveled.includes(f)).length;
+      if (boss && stake > 0 && space.dividends >= 5 && randomInt(100) < 45) return { actor: p.id, command: { type: "BOSS", cardId: boss.id } };
+    }
+    // 报价按「平均每家应得」上下浮动；同家族已有人报得更低时压价
+    const baseAsk = Math.max(1, Math.floor(total / (space.investors + 1)));
+    const askFor = (f: Family) => {
+      const rival = s.offers.filter(o => o.family === f).map(o => o.ask);
+      const jitter = Math.round(baseAsk * (0.8 + randomInt(5) * 0.1));
+      return Math.max(1, Math.min(total - 1, rival.length ? Math.min(jitter, Math.min(...rival) - 1) : jitter));
+    };
+
     // 7a. 非老板机器人自动为所需家族报价（含打出所需家族成员牌）
     for (const p of s.seats) {
       if (!botIds.has(p.id) || p.id === s.boss) continue;
@@ -102,16 +131,14 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
         if (!neededFams.has(f) || s.traveled.includes(f)) continue;
         const alreadyOffered = s.offers.some(o => o.owner === p.id && o.family === f && !o.cardId);
         if (!alreadyOffered) {
-          const fairAsk = Math.max(1, Math.min(total - 1, Math.floor(total / (space.investors + 1))));
-          return { actor: p.id, command: { type: "OFFER", family: f, ask: fairAsk } };
+          return { actor: p.id, command: { type: "OFFER", family: f, ask: askFor(f) } };
         }
       }
       // 若桌上已有自己打出的成员牌但未报价，先报价
       for (const t of s.table) {
         if (t.owner === p.id && t.card.family && neededFams.has(t.card.family)) {
           if (!s.offers.some(o => o.cardId === t.card.id)) {
-            const fairAsk = Math.max(1, Math.min(total - 1, Math.floor(total / (space.investors + 1))));
-            return { actor: p.id, command: { type: "OFFER", family: t.card.family, ask: fairAsk, cardId: t.card.id } };
+            return { actor: p.id, command: { type: "OFFER", family: t.card.family, ask: askFor(t.card.family), cardId: t.card.id } };
           }
         }
       }
@@ -125,7 +152,10 @@ function pickBotAction(r: Room): { actor: string; command: Command } | null {
     // 7b. 老板机器人仅接受本格需要的家族报价，并用纯函数 findDeal 回溯寻找最优合法组合
     if (botIds.has(s.boss)) {
       const bossId = s.boss;
-      const pendingOffer = s.offers.find(o => !o.accepted && neededFams.has(o.family) && o.ask <= Math.ceil(total * 0.55));
+      // 同家族挑最便宜的接；明显高于平均份额的不接
+      const pendingOffer = s.offers
+        .filter(o => !o.accepted && neededFams.has(o.family) && o.ask <= Math.ceil(baseAsk * 1.5) && !s.offers.some(x => x.accepted && x.family === o.family))
+        .sort((a, b) => a.ask - b.ask)[0];
       if (pendingOffer) return { actor: bossId, command: { type: "ACCEPT", offerId: pendingOffer.id } };
 
       const bestPick = findDeal(s, bossId);

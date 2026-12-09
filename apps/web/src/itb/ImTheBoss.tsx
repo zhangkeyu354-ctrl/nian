@@ -133,6 +133,8 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   const [actionTeamId, setActionTeamId] = useState("");
 
   const [sound, setSound] = useState(stored("itb-sound") !== "off");
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const [tipsSeen, setTipsSeen] = useState<string[]>(() => (stored("itb-tips") ?? "").split(",").filter(Boolean));
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [animMarker, setAnimMarker] = useState<number | null>(null);
   const [diceModal, setDiceModal] = useState<{ rolling: boolean; value: number; label: string } | null>(null);
@@ -205,6 +207,32 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       });
     });
 
+  /** 用 Web Audio 现场合成的短音效（抢老板、出差、停止牌、谈崩），不额外下载素材。 */
+  const playTone = (kind: "boss" | "travel" | "stop" | "fail") => {
+    if (!sound) return;
+    try {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = (audioCtxRef.current ??= new Ctx());
+      const t0 = ctx.currentTime + 0.01;
+      const note = (freq: number, at: number, dur: number, type: OscillatorType = "triangle", vol = 0.16, slideTo?: number) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, t0 + at);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + at + dur);
+        g.gain.setValueAtTime(0.0001, t0 + at);
+        g.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+        o.connect(g).connect(ctx.destination);
+        o.start(t0 + at);
+        o.stop(t0 + at + dur + 0.05);
+      };
+      if (kind === "boss") [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.28));
+      if (kind === "travel") note(300, 0, 0.7, "sawtooth", 0.06, 900);
+      if (kind === "stop") { note(180, 0, 0.16, "square", 0.08); note(180, 0.2, 0.22, "square", 0.08); }
+      if (kind === "fail") note(440, 0, 0.6, "triangle", 0.14, 140);
+    } catch { /* 浏览器不支持就静默 */ }
+  };
   const playSfx = (file: string) => {
     if (!sound) return;
     const audio = new Audio(`/assets/im-the-boss/audio/${file}`);
@@ -395,7 +423,10 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       const hit = [...latestEntries].reverse().find(msg => kindOf(msg));
       if (hit && prevLogLenRef.current - latestEntries.length > 0) {
         setEventBanner({ kind: kindOf(hit)!, text: hit });
-        if (kindOf(hit) === "deal") playSfx("chips-stack-2.ogg");
+        const k = kindOf(hit)!;
+        if (k === "deal") playSfx("chips-stack-2.ogg");
+        else if (k === "recruit") playSfx("card-place-2.ogg");
+        else playTone(k);
         const t = setTimeout(() => setEventBanner(null), kindOf(hit) === "deal" ? 2600 : 2200);
         return () => clearTimeout(t);
       }
@@ -480,6 +511,28 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     setActionTeamId(first?.teamId ?? "");
   };
   const overLimit = (me?.hand.length ?? 0) > 12;
+
+  // 新手提示：每种情形只提示一次，记在本机
+  const tip = (() => {
+    if (!state || !self || tipsSeen.includes("off")) return null;
+    const myTurn = state.turn === self.id;
+    const needed = current ? new Set(current.groups.flatMap(g => g.families)) : new Set<Family>();
+    const list: [string, boolean, string][] = [
+      ["stop", !!state.pending && state.pending.actor !== self.id && !!stopCard, "有人打出了影响力牌：3 秒内点「停止！」就能抵消它，不点就自动生效。"],
+      ["turn", state.phase === "turn" && myTurn, "轮到你了：可以就在当前格开谈（你当老板），也可以掷骰子换一格。"],
+      ["moved", state.phase === "moved" && myTurn, "掷完了：在这一格开谈当老板，或者不谈、改抽 3 张影响力牌。"],
+      ["boss", state.phase === "negotiation" && isBoss && !state.pending, "你是老板：等别人报价，觉得划算就点「采纳」。凑齐需要的家族后拍板，分完钱剩下的都归你。"],
+      ["offer", state.phase === "negotiation" && !isBoss && !state.pending && !!me?.investors.some(f => needed.has(f)), "你有这笔交易需要的家族：在底部选家族、定价钱，向老板报价。要价越低越容易被采纳。"],
+      ["cards", state.phase === "negotiation" && !isBoss && !!me?.hand.some(c => c.kind === "boss"), "你手里有「老板」牌：谈判中打出就能抢下这笔交易，之前谈好的条件全部作废。"],
+    ];
+    const hit = list.find(([id, when]) => when && !tipsSeen.includes(id));
+    return hit ? { id: hit[0], text: hit[2] } : null;
+  })();
+  const dismissTip = (id: string) => {
+    const next = [...tipsSeen, id];
+    setTipsSeen(next);
+    persist("itb-tips", next.join(","));
+  };
 
   const isCardPlayable = (c: Influence): boolean => {
     if (!state || !me) return false;
@@ -991,11 +1044,21 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       <div className="itb-layout">
       <div className="itb-main">
       {state.phase !== "finished" && state.log.length > 0 && (
+        <>
+        {tip && (
+          <div className="itb-tip" role="note">
+            <span aria-hidden="true">💡</span>
+            <p>{tip.text}</p>
+            <button className="itb-mini-btn" onClick={() => dismissTip(tip.id)}>知道了</button>
+            <button className="itb-tip-off" onClick={() => dismissTip("off")}>不再提示</button>
+          </div>
+        )}
         <ol className="itb-feed" aria-label="最新动态">
           {state.log.slice(-2).reverse().map((x, i) => (
             <li key={state.log.length - i} className={i === 0 ? "new" : ""}>{x}</li>
           ))}
         </ol>
+        </>
       )}
       {/* ==================== 模式一：掷骰与资源舞台（完整 16 格连续轨道 + 6 家族肖像条） ==================== */}
       {!isNegotiationView && (
