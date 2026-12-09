@@ -381,3 +381,31 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .hall2-nick input { font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(127,127,127,.35); background: rgba(127,127,127,.08); color: inherit; width: 100%; box-sizing: border-box; }
 .hall2-nick button { border: 0; cursor: pointer; font: inherit; }
 .hall2-nick button:disabled { opacity: .5; }
+
+/* ===== 收藏按钮 + 「我的」页 ===== */
+.hall-primary-row { display: flex; gap: 10px; align-items: stretch; }
+.hall-primary-row .hall-primary { flex: 1; }
+.hall-fav { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 16px; height: 54px; border-radius: 16px; border: 1px solid #ffffff1f; background: linear-gradient(180deg, #3a3029, #2b231d); color: #e8dccb; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: inset 0 1px 0 #ffffff14, 0 4px 0 #120e0b; -webkit-tap-highlight-color: transparent; }
+.hall-fav span { font-size: 19px; line-height: 1; color: #b6a693; transition: transform .2s; }
+.hall-fav.on { color: #f6c35a; border-color: #f6c35a55; }
+.hall-fav.on span { color: #f6c35a; animation: hall-fav-pop .35s ease; }
+.hall-fav:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #ffffff14, 0 2px 0 #120e0b; }
+@keyframes hall-fav-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+.me-page { padding-bottom: 96px; }
+.me-head { padding: 18px 2px 10px; }
+.me-head h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 2px; color: #f3e7d4; }
+.me-card { display: flex; align-items: center; gap: 14px; margin: 4px 0 22px; padding: 16px; border-radius: 20px; background: linear-gradient(135deg, #34291e, #271f18); border: 1px solid #f2b54430; box-shadow: inset 0 1px 0 #ffffff14, 0 4px 0 #0d0a08, 0 12px 24px #0006; }
+.me-avatar { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(180deg, #ffd98f, #e3a849); color: #2b2118; font-size: 26px; font-weight: 800; box-shadow: inset 0 1px 0 #fff7dd, 0 3px 0 #8a5f2a; }
+.me-name { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.me-name b { font-size: 20px; color: #f3e7d4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-name small { font-size: 12px; color: #b6a693; }
+.me-edit { flex: none; height: 38px; padding: 0 16px; border-radius: 12px; border: 1px solid #f2b54455; background: #f2b5441a; color: #f6c35a; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.me-name-form { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.me-name-form label { font-size: 12px; color: #b6a693; }
+.me-name-form div { display: flex; gap: 8px; }
+.me-name-form input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid #ffffff26; background: #0000004d; color: #f3e7d4; font: inherit; font-size: 17px; }
+.me-name-form input:focus { outline: none; border-color: #f6c35a; }
+.me-name-form button { flex: none; height: 42px; padding: 0 16px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #f9cd6c, #e9a531); color: #2a1d05; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 #9c6a1a; }
+.me-name-form button:disabled { opacity: .5; }
+.me-empty { margin: 0; padding: 22px 18px; border-radius: 16px; border: 1px dashed #ffffff26; color: #b6a693; font-size: 14px; line-height: 1.7; text-align: center; }
