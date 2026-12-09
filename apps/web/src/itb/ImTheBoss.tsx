@@ -86,6 +86,30 @@ function describeSpace(space: (typeof BOARD)[number]) {
     .map(g => (g.families.length === 1 ? `${g.families[0]} ${FAMILY_NAMES[g.families[0]]}` : `从 ${g.families.join("/")} 任选 ${g.count}`))
     .join(" + ");
 }
+/** 每位玩家固定一种颜色（按座位顺序），用于玩家栏和家族归属。 */
+const SEAT_COLORS = ["#e0a43a", "#4fb3c8", "#c76bd6", "#7cc05a", "#e2685e", "#8f9cf0"];
+
+/** 数字变化时滚动过去，而不是直接跳变。 */
+function CountUp({ value, format }: { value: number; format: (v: number) => string }) {
+  const [shown, setShown] = useState(value);
+  const fromRef = useRef(value);
+  useEffect(() => {
+    const from = fromRef.current;
+    fromRef.current = value;
+    if (from === value || matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(value); return; }
+    const start = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / 700);
+      setShown(Math.round(from + (value - from) * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{format(shown)}</>;
+}
+
 /** 16 格绕成 5×5 外圈：上边 5 格、右边 3 格、下边 5 格（从右到左）、左边 3 格（从下到上），与实物棋盘顺时针一致。 */
 function ringArea(id: number) {
   if (id < 5) return `1 / ${id + 1}`;
@@ -311,6 +335,15 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     ? (state.lastBoss ?? state.seats[(state.seats.findIndex(p => p.id === state.turn) + state.seats.length - 1) % state.seats.length].id)
     : null;
   const isEndRoller = !!self && endRollerId === self.id;
+  /** 现在轮到我做决定（不含谈判中别人等老板的情况）。 */
+  const myMove =
+    !!state &&
+    ((state.phase === "placement" && isPlacer) ||
+      ((state.phase === "turn" || state.phase === "moved") && isMyTurn) ||
+      (state.phase === "end-roll" && isEndRoller));
+  useEffect(() => {
+    if (myMove && "vibrate" in navigator) navigator.vibrate?.(60);
+  }, [myMove]);
   const sharePrice = state ? SHARE_VALUE(Math.min(state.deal, 15)) : 2;
   const total = current ? current.dividends * sharePrice : 0;
   const isNegotiationView = state?.phase === "negotiation" || state?.phase === "end-roll" || state?.phase === "finished";
@@ -887,11 +920,16 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   );
 
   /** 电脑宽屏右栏：所有玩家的投资人、手牌数、回合/老板标记。 */
+  const colorOf = (id?: string) => SEAT_COLORS[Math.max(0, state.seats.findIndex(p => p.id === id)) % SEAT_COLORS.length];
   const playersPanel = (
     <section className="itb-side-players">
       <h3>玩家</h3>
       {state.seats.map(p => (
-        <div key={p.id} className={`itb-side-player ${p.id === self.id ? "me" : ""}`}>
+        <div
+          key={p.id}
+          className={`itb-side-player ${p.id === self.id ? "me" : ""} ${(state.phase === "negotiation" ? p.id === state.boss : p.id === state.turn) ? "acting" : ""}`}
+          style={{ ["--pc" as string]: colorOf(p.id) }}
+        >
           <b>
             {p.id === state.boss ? "👑 " : p.id === state.turn && state.phase !== "negotiation" ? "▶ " : ""}
             {p.name}
@@ -936,7 +974,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       </header>
 
       {/* 状态微条 */}
-      <section className="itb-status">
+      <section className={`itb-status ${myMove ? "my-move" : ""}`}>
         <span className="itb-phase-pill">
           {state.phase === "placement"
             ? `等 ${state.seats.find(p => p.id === placerId)?.name} 选起点`
@@ -955,7 +993,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
         <strong className="itb-my-cash">
           {state.phase === "finished"
             ? `赢家：${state.winner.map(id => state.seats.find(x => x.id === id)?.name).join("、")}`
-            : `现金 ${cashFull(me?.cash ?? 0)}`}
+            : <>现金 <CountUp value={me?.cash ?? 0} format={cashFull} /></>}
         </strong>
       </section>
 
@@ -1184,7 +1222,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                   <img src={investorArt(f)} alt={FAMILY_NAMES[f]} />
                   <span className={`itb-tile-letter itb-${f}`}>{f}</span>
                   {isAway && <span className="itb-away-stamp">✈ 出差</span>}
-                  <div className="itb-tile-owner">{owner ? owner.name : "公共"}</div>
+                  <div className="itb-tile-owner" style={owner ? { background: colorOf(owner.id), color: "#10181a" } : undefined}>{owner ? owner.name : "公共"}</div>
                 </div>
               );
             })}
@@ -1469,7 +1507,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
               {BOARD.map(space => (
                 <span
                   key={space.id}
-                  className={`itb-ring-cell ${state.marker === space.id ? "cur" : ""} ${state.closed.includes(space.id) ? "done" : ""}`}
+                  className={`itb-ring-cell ${displayMarker === space.id ? "cur" : ""} ${state.closed.includes(space.id) ? "done" : ""}`}
                   title={`第 ${space.id + 1} 格 · ${describeSpace(space)}`}
                   style={{ gridArea: ringArea(space.id) }}
                 >
@@ -1555,54 +1593,94 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
           </div>
         );
       })()}
-      {mapOpen && !wide && (
-        <div className="itb-drawer-mask" onClick={() => setMapOpen(false)}>
-          <section className="itb-drawer" onClick={e => e.stopPropagation()}>
-            <div className="itb-drawer-head">
-              <div>
-                <h3>16 格全景地图（已成交 {state.closed.length}/16）</h3>
-                <small>{isNegotiationView ? "点击任意格子查看详情" : "点击任意格子可定位查看详情"}</small>
-              </div>
-              <button className="itb-mini-btn" onClick={() => setMapOpen(false)}>关闭 ✕</button>
-            </div>
-            <div className="itb-minimap">
-              {BOARD.map(space => {
-                const isCur = state.marker === space.id;
-                const isClosed = state.closed.includes(space.id);
-                return (
-                  <button
-                    key={space.id}
-                    className={`itb-mm-cell ${isCur ? "cur" : ""} ${isClosed ? "done" : ""}`}
-                    onClick={() => {
-                      if (isNegotiationView) {
-                        setMapDetailId(space.id);
-                      } else {
-                        setMapOpen(false);
-                        setTimeout(() => scrollToSpace(space.id, true), 80);
-                      }
-                    }}
-                  >
-                    <small>#{space.id + 1}</small>
-                    <b>{cashShort(space.dividends * sharePrice)}</b>
-                    <span>{isClosed ? "已成交 ✓" : isCur ? "📍 在此" : `${space.investors}家族`}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {isNegotiationView && mapDetailId !== null && (
-              <div className="itb-hand-action">
-                <div className="itb-stage-head">
-                  <h4>
-                    第 {mapDetailId + 1} 格 · {cashFull(BOARD[mapDetailId].dividends * sharePrice)}
-                  </h4>
-                  <span className="itb-muted">{state.closed.includes(mapDetailId) ? "已成交 ✓" : `${BOARD[mapDetailId].dividends} 份`}</span>
+      {mapOpen && !wide && (() => {
+        const reach = state.marker !== null ? nextSixSpaces(state.marker, state.closed) : [];
+        const reachIds = reach.map(r => r.space.id);
+        const holder = (f: Family) => state.seats.find(p => p.investors.includes(f));
+        const order = (id: number) => (state.marker === null ? id : (id - state.marker + 16) % 16);
+        const rest = BOARD.filter(sp => sp.id !== state.marker && !reachIds.includes(sp.id) && !state.closed.includes(sp.id)).sort((x, y) => order(x.id) - order(y.id));
+        const done = BOARD.filter(sp => state.closed.includes(sp.id));
+        const jump = (id: number) => document.getElementById(`itb-pm-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const owners = (space: (typeof BOARD)[number]) => (
+          <div className="itb-pm-groups">
+            {space.groups.map((g, gi) => (
+              <div key={gi} className="itb-pm-group">
+                <small>{g.families.length === 1 ? "必需" : `${g.families.length} 选 ${g.count}`}</small>
+                <div>
+                  {g.families.map(f => {
+                    const h = holder(f);
+                    const away = state.traveled.includes(f);
+                    return (
+                      <span key={f} className={`itb-pm-owner ${h?.id === self.id ? "mine" : ""} ${away ? "away" : ""}`}>
+                        <i className={`itb-${f}`}>{f}</i>
+                        {away ? "出差" : h ? (h.id === self.id ? "你" : h.name) : "公共"}
+                      </span>
+                    );
+                  })}
                 </div>
-                <p className="itb-muted">{describeSpace(BOARD[mapDetailId])}</p>
               </div>
-            )}
-          </section>
-        </div>
-      )}
+            ))}
+          </div>
+        );
+        const card = (space: (typeof BOARD)[number], label: string, big: boolean) => (
+          <article key={space.id} id={`itb-pm-${space.id}`} className={`itb-pm-card ${big ? "big" : ""}`}>
+            <header>
+              <em>{label}</em>
+              <small>第 {space.id + 1} 格 · {space.dividends} 份</small>
+            </header>
+            <b className="itb-pm-cash">{cashFull(space.dividends * sharePrice)}</b>
+            {owners(space)}
+          </article>
+        );
+        return (
+          <div className="itb-drawer-mask" onClick={() => setMapOpen(false)}>
+            <section className="itb-drawer itb-pm" onClick={e => e.stopPropagation()}>
+              <div className="itb-drawer-head">
+                <div>
+                  <h3>全景 · 已成交 {state.closed.length}/15</h3>
+                  <small>点圆点跳到那一格</small>
+                </div>
+                <button className="itb-mini-btn" onClick={() => setMapOpen(false)}>关闭 ✕</button>
+              </div>
+              <div className="itb-pm-dots" role="list">
+                {BOARD.map(sp => {
+                  const step = reach.find(r => r.space.id === sp.id)?.step;
+                  return (
+                    <button
+                      key={sp.id}
+                      role="listitem"
+                      aria-label={`第 ${sp.id + 1} 格`}
+                      className={`${state.marker === sp.id ? "cur" : ""} ${state.closed.includes(sp.id) ? "done" : ""} ${step ? "reach" : ""}`}
+                      onClick={() => jump(sp.id)}
+                    >
+                      {sp.id + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              {state.marker !== null && card(BOARD[state.marker], "📍 当前格", true)}
+              {reach.length > 0 && <h4 className="itb-pm-title">掷骰能到</h4>}
+              {reach.map(r => card(r.space, `🎲 +${r.step} 点`, false))}
+              {rest.length > 0 && <h4 className="itb-pm-title">其他未成交</h4>}
+              {rest.map(sp => (
+                <details key={sp.id} id={`itb-pm-${sp.id}`} className="itb-pm-row">
+                  <summary>
+                    <span>#{sp.id + 1}</span>
+                    <b>{cashShort(sp.dividends * sharePrice)}</b>
+                    <small>{describeSpace(sp)}</small>
+                  </summary>
+                  {owners(sp)}
+                </details>
+              ))}
+              {done.length > 0 && (
+                <details className="itb-pm-row done">
+                  <summary>已成交 {done.length} 格：{done.map(sp => `#${sp.id + 1}`).join("、")}</summary>
+                </details>
+              )}
+            </section>
+          </div>
+        );
+      })()}
 
       {/* ==================== 手机：底部弹出手牌抽屉；电脑：右侧常驻 ==================== */}
       {handOpen && !wide && (

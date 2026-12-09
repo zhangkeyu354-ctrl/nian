@@ -806,7 +806,7 @@
 }
 /* 出差印章 */
 .itb-slot { position: relative; }
-.itb-slot.away::after, .itb-portrait-tile.away::after {
+.itb-slot.away::after {
   content: "出差"; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%) rotate(-14deg);
   border: 2px solid #e0756a; color: #ff9a8a; font-weight: 900; font-size: 13px; padding: 1px 6px; border-radius: 6px;
   background: #2a1517cc; animation: itb-stamp .35s cubic-bezier(.2,1.6,.4,1);
@@ -900,3 +900,53 @@
 .itb-big-owner.mine small { color: #f8de9b; }
 .itb-big-owner.away { opacity: .5; }
 .itb-big-owner.away img { filter: grayscale(1); }
+/* 手机全景 */
+.itb-pm { max-height: 92vh; }
+.itb-pm-dots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 4px 0 12px; }
+.itb-pm-dots button { min-height: 40px !important; padding: 0 !important; border-radius: 10px !important; font-size: 13px; background: #17373f; border: 1px solid #2f5960; color: #cfe3df; }
+.itb-pm-dots button.reach { border: 2px dashed #8fd0c8; }
+.itb-pm-dots button.cur { background: #f0c975; color: #1c1a0e; font-weight: 800; border-color: #f0c975; }
+.itb-pm-dots button.done { opacity: .35; text-decoration: line-through; }
+.itb-pm-card { padding: 10px 12px; border-radius: 14px; background: #132f37; border: 1px dashed #5c878a; margin-bottom: 8px; scroll-margin: 80px; }
+.itb-pm-card.big { border: 2px solid #f0c975; background: linear-gradient(160deg, #3a3518, #132f37); }
+.itb-pm-card header { display: flex; justify-content: space-between; align-items: center; }
+.itb-pm-card header em { font-style: normal; font-weight: 800; color: #f8de9b; }
+.itb-pm-card header small { color: #9ec0bf; }
+.itb-pm-cash { display: block; font-size: 20px; color: #f8de9b; margin: 2px 0 6px; }
+.itb-pm-card.big .itb-pm-cash { font-size: 26px; }
+.itb-pm-group { margin-top: 4px; }
+.itb-pm-group > small { font-size: 11px; color: #9ec0bf; }
+.itb-pm-group > div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+.itb-pm-owner { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 3px; border-radius: 9px; background: #0c2228; border: 1px solid #2f5960; font-size: 12px; }
+.itb-pm-owner i { font-style: normal; font-weight: 800; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 6px; font-size: 11px; }
+.itb-pm-owner.mine { border-color: #f0c975; color: #f8de9b; }
+.itb-pm-owner.away { opacity: .5; }
+.itb-pm-title { margin: 12px 0 6px; font-size: 14px; color: #cfe3df; }
+.itb-pm-row { border-radius: 12px; background: #102a31; border: 1px solid #24474d; margin-bottom: 6px; padding: 0 10px; scroll-margin: 80px; }
+.itb-pm-row summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.itb-pm-row summary b { color: #f8de9b; }
+.itb-pm-row summary small { color: #9ec0bf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.itb-pm-row[open] { padding-bottom: 8px; }
+.itb-pm-row.done summary { color: #8aa5a1; }
+/* 玩家颜色与轮到谁 */
+.itb-side-player { border-left: 4px solid var(--pc, transparent); padding-left: 8px; border-radius: 4px; }
+.itb-side-player.acting { background: color-mix(in srgb, var(--pc) 16%, transparent); animation: itb-breathe 1.8s ease-in-out infinite; }
+@keyframes itb-breathe { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 45%, transparent); } }
+.itb-status.my-move { background: linear-gradient(90deg, #4a3d12, #1e3a33); border-radius: 12px; box-shadow: 0 0 0 1px #f0c975aa, 0 0 18px #f0c97544; animation: itb-mymove 1.6s ease-in-out infinite; }
+.itb-status.my-move .itb-phase-pill { color: #ffe7a3; }
+@keyframes itb-mymove { 50% { box-shadow: 0 0 0 2px #f0c975, 0 0 26px #f0c97577; } }
+@media (prefers-reduced-motion: reduce) { .itb-side-player.acting, .itb-status.my-move { animation: none; } }
+.itb-pm { overflow-x: hidden; box-sizing: border-box; }
+.itb-pm > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.itb-pm .itb-drawer-head { position: sticky; top: -1px; z-index: 2; background: #12303a; margin: -4px -4px 0; padding: 6px 4px; }
+.itb-pm-dots { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.itb-pm-dots button { min-width: 0 !important; width: 100%; }
+.itb-pm-card header { gap: 8px; flex-wrap: wrap; }
+.itb-pm { grid-template-columns: minmax(0, 1fr); gap: 0; align-content: start; }
+.itb-pm .itb-drawer-head { top: -16px; margin: -16px -14px 6px; padding: 14px 14px 8px; border-radius: 22px 22px 0 0; }
+.itb-pm .itb-drawer-head { background: #122d34; box-shadow: 0 6px 12px #0008; }
+@media (max-height: 700px) {
+  .itb-tip { padding: 6px 10px; gap: 2px 8px; }
+  .itb-tip p { font-size: 12px; line-height: 1.4; }
+  .itb-tip > span { font-size: 16px; }
+}
