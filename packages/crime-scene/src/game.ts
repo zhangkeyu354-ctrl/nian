@@ -134,7 +134,8 @@ function finishEvent(state: GameState, result: EventState, now: number, done = t
 export function reduceGame(state: GameState, command: GameCommand, now: number, random: () => number = Math.random): GameState {
   if (command.type === "start") {
     if (state.phase !== "setup" || command.seat !== state.forensicSeat || !state.locationOptions.includes(command.location)) throw new Error("现在不能开始案发阶段");
-    const night = beginNight(state.players, state.roles.indexOf("killer"), now, random);
+    const choiceMs = state.roles.includes("accomplice") ? 180_000 : 60_000;
+    const night = beginNight(state.players, state.roles.indexOf("killer"), now, random, choiceMs);
     return logged({ ...state, phase: night.phase, night, locationOptions: [command.location] }, "night", now, "夜晚开始");
   }
   if (command.type === "choose") {

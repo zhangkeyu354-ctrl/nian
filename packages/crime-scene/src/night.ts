@@ -18,12 +18,12 @@ const validRandom = (random: () => number): number => {
 
 export function beginNight(
   players: NightState["players"], killerSeat: number, now: number,
-  random: () => number = Math.random,
+  random: () => number = Math.random, choiceMs = 60_000,
 ): NightState {
   const killer = players.find((p) => p.seat === killerSeat);
   if (!killer?.clues.length || !killer.means.length) throw new Error("凶手必须有线索牌和手段牌");
   if (!Number.isFinite(now)) throw new RangeError("时间无效");
-  const choiceDeadline = now + 60_000;
+  const choiceDeadline = now + choiceMs;
   const revealAt = choiceDeadline + Math.floor(validRandom(random) * 5001);
   return { phase: "night_killer", killerSeat, players, startedAt: now, choiceDeadline, revealAt };
 }

@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, wri
 import { join } from "node:path";
 import { createGame, gameView, reduceGame, type GameCommand, type GameState } from "../../../packages/crime-scene/src/game.ts";
 
+import { CS_NIGHT_MESSAGE_LIMIT, type CSNightAction, type CSNightAssist, type CSNightRole } from "../../../packages/shared/src/cs-protocol.ts";
+
 interface CrimeScenePlayer { id: string; token: string; name: string }
 export interface CrimeSceneRoomFile {
   code: string;
@@ -33,6 +35,8 @@ function shiftDeadlines(state: GameState, delta: number): GameState {
 export class CrimeSceneRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  // Ephemeral room data, intentionally outside the saved file and public log.
+  private nightAssist?: Omit<CSNightAssist, "deadline" | "serverNow">;
   constructor(public file: CrimeSceneRoomFile) {}
 
   private player(token: string): CrimeScenePlayer {
@@ -98,6 +102,7 @@ export class CrimeSceneRoom {
     if (this.player(token).id !== this.file.hostId || this.file.stage !== "game" || this.file.state?.phase !== "result") throw new Error("只有房主能在结案后再来一局");
     const solved = this.file.state.log.findLast((entry) => entry.guess && entry.detail !== "错！");
     this.file.lastSolver = solved?.seat ?? null;
+    this.nightAssist = undefined;
     this.file.stage = "lobby";
     this.file.state = null;
     this.file.pausedAt = null;
@@ -115,7 +120,10 @@ export class CrimeSceneRoom {
     if (next === state) return {};
     this.file.state = next;
     // 凶手夜里选牌不能让任何人察觉：版本号不变、不广播，只回给凶手本人；统一揭晓时由计时推进一起更新。
-    if (command.type === "choose") return { quiet: true };
+    if (command.type === "choose") {
+      this.nightAssist = undefined;
+      return { quiet: true };
+    }
     this.file.version++;
     return {};
   }
@@ -125,8 +133,41 @@ export class CrimeSceneRoom {
     const next = reduceGame(this.file.state, { type: "tick" }, now);
     if (next === this.file.state) return false;
     this.file.state = next;
+    if (next.phase !== "night_killer") this.nightAssist = undefined;
     this.file.version++;
     return true;
+  }
+
+  isNightPartner(token: string): boolean {
+    const seat = this.file.players.findIndex((player) => player.token === token);
+    const roles = this.file.state?.roles;
+    return !!roles?.includes("accomplice") && (roles[seat] === "killer" || roles[seat] === "accomplice");
+  }
+
+  assistNight(token: string, action: CSNightAction, now: number) {
+    this.player(token);
+    const state = this.file.state;
+    const night = state?.night;
+    if (!state || !night || state.phase !== "night_killer" || night.answer || this.file.pausedAt !== null ||
+        now >= night.choiceDeadline || !this.isNightPartner(token)) throw new Error("当前无法使用凶手阵营协作");
+    const seat = this.file.players.findIndex((player) => player.token === token);
+    const role: CSNightRole = seat === night.killerSeat ? "killer" : "accomplice";
+    const assist = this.nightAssist ??= { selected: {}, recommended: {}, messages: [] };
+
+    if (action?.type === "message") {
+      const text = typeof action.text === "string" ? action.text.trim() : "";
+      if (!text || text.length > CS_NIGHT_MESSAGE_LIMIT) throw new Error("请输入 1–100 字的私聊消息");
+      const id = (assist.messages.at(-1)?.id ?? 0) + 1;
+      assist.messages = [...assist.messages, { id, role, text }].slice(-100);
+      return;
+    }
+    if (action?.type !== "pick" || (action.kind !== "clue" && action.kind !== "means")) throw new Error("无效的选牌操作");
+    const killer = state.players[night.killerSeat];
+    const cards = action.kind === "clue" ? killer.clues : killer.means;
+    if (!cards.includes(action.card)) throw new Error("只能操作凶手面前的证物");
+    const picks = role === "killer" ? assist.selected : assist.recommended;
+    if (role === "accomplice" && picks[action.kind] === action.card) delete picks[action.kind];
+    else picks[action.kind] = action.card;
   }
 
   chat(token: string, message: string, now: number) {
@@ -154,14 +195,30 @@ export class CrimeSceneRoom {
     this.file.version++;
   }
 
-  snapshot(token: string) {
+  snapshot(token: string, now = Date.now()) {
     const player = this.player(token);
     const seat = this.file.players.findIndex((p) => p.id === player.id);
+    const state = this.file.state;
+    const view = state ? gameView(state, seat) : null;
+    const partners = this.isNightPartner(token);
+    const night = state?.phase === "night_killer" ? state.night : null;
+    // During the secret selection, even a fresh join or a room refresh must wait for the public reveal.
+    if (night && view && view.myRole === "forensic") delete view.answer;
+    if (night && view && view.myRole === "witness") view.phase = "night_killer";
+    const assist = this.nightAssist;
+    const nightAssist = partners && night && !night.answer && (this.file.pausedAt ?? now) < night.choiceDeadline ? {
+      deadline: night.choiceDeadline,
+      serverNow: this.file.pausedAt ?? now,
+      selected: { ...assist?.selected },
+      recommended: { ...assist?.recommended },
+      messages: assist?.messages.map((line) => ({ ...line })) ?? [],
+    } : undefined;
     return {
       code: this.file.code, stage: this.file.stage, mySeat: seat, hostSeat: this.file.players.findIndex((p) => p.id === this.file.hostId),
       players: this.file.players.map((p, i) => ({ seat: i, name: p.name, connected: (this.connections.get(p.id) ?? 0) > 0 })),
       cardsPerKind: this.file.cardsPerKind, eventsEnabled: this.file.eventsEnabled, forensicSeat: this.file.forensicSeat, mode: this.file.mode ?? "local", chat: [...(this.file.chatLog ?? [])], paused: this.file.pausedAt !== null, version: this.file.version,
-      view: this.file.state ? gameView(this.file.state, seat) : null,
+      view,
+      ...(nightAssist ? { nightAssist } : {}),
     };
   }
 }

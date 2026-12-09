@@ -1,0 +1,18 @@
+[
+  {
+    "mode": "party",
+    "code": "BSJW",
+    "browserSeats": 4,
+    "result": "案件侦破",
+    "rounds": 1,
+    "pageErrors": []
+  },
+  {
+    "mode": "normal",
+    "code": "CE663",
+    "browserSeats": 4,
+    "result": "案件侦破",
+    "rounds": 2,
+    "pageErrors": []
+  }
+]
