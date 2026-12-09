@@ -138,3 +138,12 @@ html:has(.cs-case-board.is-open),html:has(.cs-team-active) { overscroll-behavior
   .cs-case-dock { max-width:1288px; }
   .cs-case-dock:not(:has(.cs-solve-trigger,.cs-accuse-bar)) { display:none; }
 }
+
+.cs-night-unsubmitted {
+  flex-basis:100%;
+  margin:0;
+  color:#f4d59e;
+  font-weight:700;
+  overflow-wrap:anywhere;
+}
+.cs-night-unsubmitted:empty { position:absolute; }

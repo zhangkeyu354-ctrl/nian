@@ -90,6 +90,7 @@ export default function CrimeNightAssist({ role, assist, cards, others, remainin
     </section>
 
     <div className="cs-team-actions">
+      {role === "killer" && <p className="cs-night-unsubmitted" role="status">{clue && means && `${means}＋${clue} · 尚未提交`}</p>}
       {error && <p className="cs-team-error" role="alert">{error}</p>}
       <button type="button" ref={chatTrigger} className="cs-team-chat-toggle" aria-expanded={chatOpen} aria-controls="cs-team-chat" onClick={() => setChatOpen(!chatOpen)}>
         {chatOpen ? "收起私聊" : "凶手阵营私聊"}{!chatOpen && hasUnread && <i aria-label="有未读私聊" />}
