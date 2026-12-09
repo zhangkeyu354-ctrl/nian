@@ -1,0 +1,185 @@
+import { afterEach, expect, it } from "vitest";
+import { createServer } from "node:http";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Server } from "socket.io";
+import { io as clientIo, type Socket } from "socket.io-client";
+import { attachParty, PartyStore, type PartyAdapter } from "../src/party.ts";
+import { withWinnerPoints } from "../src/party-adapters/action.ts";
+
+const resources: Array<() => void | Promise<void>> = [];
+afterEach(async () => { for (const close of resources.splice(0).reverse()) await close(); });
+
+async function setup() {
+  const dir = mkdtempSync(join(tmpdir(), "party-test-"));
+  const http = createServer();
+  const io = new Server(http);
+  const adapter: PartyAdapter = {
+    game: "test", min: 2, max: 2, bots: false,
+    start(members) { return { code: "GAME", seats: members.map((_, i) => ({ token: `private-${i}`, playerId: `seat-${i}` })) }; },
+    result() { return { finished: true, ranking: [0, 1] }; },
+  };
+  const store = attachParty(io, dir, [adapter]);
+  await new Promise<void>(resolve => http.listen(0, "127.0.0.1", resolve));
+  const port = (http.address() as { port: number }).port;
+  const clients: Socket[] = [];
+  const client = async () => {
+    const socket = clientIo(`http://127.0.0.1:${port}`, { transports: ["websocket"] }); clients.push(socket);
+    await new Promise<void>(resolve => socket.once("connect", resolve)); return socket;
+  };
+  resources.push(async () => { clients.forEach(c => c.disconnect()); await new Promise<void>(resolve => io.close(() => resolve())); rmSync(dir, { recursive: true, force: true }); });
+  return { client, store };
+}
+
+const emit = (socket: Socket, event: string, data: unknown) => socket.timeout(2000).emitWithAck(event, data) as Promise<any>;
+
+it("creates, joins, sends only each member's credential, and returns to lobby", async () => {
+  const { client } = await setup(); const a = await client(), b = await client(), c = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  const third = await emit(c, "party:join", { code: first.code, name: "丙" });
+  expect(first.code).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
+  const enterA = new Promise<any>(resolve => a.once("party:enter", resolve));
+  const enterB = new Promise<any>(resolve => b.once("party:enter", resolve));
+  const waiting = new Promise<any>(resolve => c.once("party:spectate", resolve));
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect((await enterA).token).toBe("private-0");
+  expect((await enterB).token).toBe("private-1");
+  expect((await waiting).message).toContain("下局优先");
+  expect(second.snapshot.members[0]).not.toHaveProperty("token");
+  expect(third.snapshot.members[1]).not.toHaveProperty("token");
+  expect((await emit(b, "party:back", { code: first.code, token: second.token })).ok).toBe(true);
+  const nextC = new Promise<any>(resolve => c.once("party:enter", resolve));
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect((await nextC).token).toBe("private-0");
+});
+
+it("keeps the game seat while one party member steps away and resumes", async () => {
+  const { client } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  await emit(a, "party:start", { code: first.code, token: first.token, game: "test" });
+  const before = await emit(b, "party:sync", { code: first.code, token: second.token });
+  expect(before.enter.playerId).toBe("seat-1");
+  expect((await emit(b, "party:pause", { code: first.code, token: second.token })).ok).toBe(true);
+  const paused = await emit(b, "party:sync", { code: first.code, token: second.token });
+  expect(paused.enter).toBeNull();
+  expect(paused.snapshot.members[1].away).toBe(true);
+  const resumed = await emit(b, "party:resume", { code: first.code, token: second.token });
+  expect(resumed.enter).toEqual(before.enter);
+  const after = await emit(b, "party:sync", { code: first.code, token: second.token });
+  expect(after.snapshot.members[1].away).toBe(false);
+  expect((await emit(a, "party:resume", { code: first.code, token: second.token })).ok).toBe(false);
+});
+
+it("moves into an empty lobby seat and swaps occupied seats only after approval", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  expect((await emit(b, "party:seat-move", { code: first.code, token: second.token, seat: 3 })).ok).toBe(true);
+  expect(store.get(first.code).members.map(m => m.seat)).toEqual([0, 3]);
+  expect((await emit(a, "party:seat-move", { code: first.code, token: first.token, seat: 3 })).ok).toBe(false);
+  const offer = new Promise<any>(resolve => b.once("party:swap-offer", resolve));
+  expect((await emit(a, "party:swap-request", { code: first.code, token: first.token, memberId: second.memberId })).ok).toBe(true);
+  const request = await offer;
+  expect(request.from).toBe("甲");
+  expect((await emit(a, "party:swap-decide", { code: first.code, token: first.token, id: request.id, allow: true })).ok).toBe(false);
+  expect((await emit(b, "party:swap-decide", { code: first.code, token: second.token, id: request.id, allow: true })).ok).toBe(true);
+  expect(store.get(first.code).members.map(m => [m.id, m.seat])).toEqual([[second.memberId, 0], [first.memberId, 3]]);
+});
+
+it("transfers host after timeout and rejects a kicked member", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  a.disconnect();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(store.publicView(store.get(first.code)).members[0].offlineAt).toBeTypeOf("number");
+  store.transfer(store.get(first.code), Date.now() + 61_000);
+  expect(store.get(first.code).hostId).toBe(second.memberId);
+  expect((await emit(b, "party:kick", { code: first.code, token: second.token, memberId: first.memberId })).ok).toBe(true);
+  expect((await emit(b, "party:join", { code: first.code, token: first.token })).ok).toBe(false);
+});
+
+it("lets the host explicitly transfer ownership to an online member", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client(), c = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  const third = await emit(c, "party:join", { code: first.code, name: "丙" });
+  expect((await emit(b, "party:transfer-host", { code: first.code, token: second.token, memberId: third.memberId })).ok).toBe(false);
+  expect((await emit(a, "party:transfer-host", { code: first.code, token: first.token, memberId: second.memberId })).ok).toBe(true);
+  expect(store.get(first.code).hostId).toBe(second.memberId);
+  expect((await emit(a, "party:kick", { code: first.code, token: first.token, memberId: third.memberId })).ok).toBe(false);
+  expect((await emit(b, "party:kick", { code: first.code, token: second.token, memberId: third.memberId })).ok).toBe(true);
+});
+
+it("assigns a new host immediately when the last host left", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  expect((await emit(a, "party:leave", { code: first.code, token: first.token })).ok).toBe(true);
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  expect(second.snapshot.hostId).toBe(second.memberId);
+  expect(store.get(first.code).hostId).toBe(second.memberId);
+});
+
+it("sends only changed party fields and individual members after the initial snapshot", async () => {
+  const { client } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const memberChange = new Promise<any>(resolve => a.once("party:member", resolve));
+  await emit(b, "party:join", { code: first.code, name: "乙" });
+  const joined = await memberChange;
+  expect(joined).toMatchObject({ action: "upsert", index: 1, member: { name: "乙" } });
+  expect(joined.member).not.toHaveProperty("token");
+  const chatPatch = new Promise<any>(resolve => a.once("party:patch", resolve));
+  await emit(a, "party:chat", { code: first.code, token: first.token, text: "你好" });
+  expect(Object.keys(await chatPatch)).toEqual(["version", "chat"]);
+  const version = await emit(a, "room:version:party", { code: first.code, token: first.token });
+  expect(version).toEqual({ ok: true, version: expect.any(Number) });
+  const recovered = await emit(a, "party:sync", { code: first.code, token: first.token });
+  expect(recovered.snapshot.chat.at(-1).text).toBe("你好");
+  expect(recovered.snapshot.version).toBe(version.version);
+});
+
+it("shares the host's game preview without changing the room snapshot", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  const preview = new Promise<any>(resolve => b.once("party:looking", resolve));
+  expect((await emit(a, "party:looking", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect(await preview).toEqual({ game: "test" });
+  expect((await emit(b, "party:looking", { code: first.code, token: second.token, game: "test" })).ok).toBe(false);
+  expect(store.get(first.code).status.type).toBe("LOBBY");
+});
+
+it("lists only opted-in online parties and limits settings to the host", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  expect(store.listPublic()).toEqual([]);
+  expect((await emit(b, "party:settings", { code: first.code, token: second.token, publicRoom: true, mode: "text", description: "文字房" })).ok).toBe(false);
+  expect((await emit(a, "party:settings", { code: first.code, token: first.token, publicRoom: true, mode: "text", description: "文字房" })).ok).toBe(true);
+  expect(store.listPublic()).toEqual([{ code: first.code, description: "文字房", mode: "text", online: 2, occupied: 2, capacity: 10, status: "LOBBY", game: null }]);
+  const recovered = new PartyStore(store.directory, store.adapters);
+  expect(recovered.get(first.code)).toMatchObject({ publicRoom: true, description: "文字房", mode: "text" });
+  expect(recovered.listPublic()).toEqual([]);
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect(store.listPublic()[0].status).toBe("IN_GAME");
+  expect((await emit(a, "party:settings", { code: first.code, token: first.token, publicRoom: false, mode: "voice", description: "" })).ok).toBe(true);
+  expect(store.listPublic()).toEqual([]);
+});
+
+it("awards equal points to teammates when an adapter reports shared points", async () => {
+  const { client, store } = await setup(); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙" });
+  store.adapters.get("test")!.result = () => ({ finished: true, ranking: [0, 1], points: [2, 2] });
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  expect((await emit(b, "party:back", { code: first.code, token: second.token })).ok).toBe(true);
+  expect(store.get(first.code).members.map(m => m.points)).toEqual([2, 2]);
+});
+
+it("maps winning seat indices to shared team points", () => {
+  const base: PartyAdapter = { game: "teams", min: 4, max: 4, bots: false, start: () => ({ code: "TEST", seats: [] }), result: () => ({ finished: true, ranking: [2, 0, 3, 1] }) };
+  expect(withWinnerPoints(base, () => [0, 2]).result("TEST")?.points).toEqual([4, 0, 4, 0]);
+});

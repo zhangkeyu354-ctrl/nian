@@ -377,12 +377,20 @@ export function Board(p: Props) {
               const r = e.currentTarget.getBoundingClientRect(),
                 w = 252,
                 h = 116;
+              // 面板 portal 到 .st-world；外层若有 transform（如派对房的游戏区），position:fixed 会以它为基准，
+              // 先量出这个基准相对屏幕的偏移，再换算，保证面板出现在按钮旁边、不被裁掉
+              const host = (document.querySelector(".st-world") ?? document.body) as HTMLElement;
+              const probe = document.createElement("div");
+              probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden";
+              host.appendChild(probe);
+              const origin = probe.getBoundingClientRect();
+              probe.remove();
               setPalettePosition({
-                left: Math.max(8, Math.min(innerWidth - w - 8, r.right - w)),
+                left: Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) - origin.left,
                 top:
-                  r.bottom + 10 + h <= innerHeight
+                  (r.bottom + 10 + h <= innerHeight
                     ? r.bottom + 10
-                    : Math.max(8, r.top - h - 10),
+                    : Math.max(8, r.top - h - 10)) - origin.top,
               });
               feel("tap");
               setToolsOpen(!toolsOpen);

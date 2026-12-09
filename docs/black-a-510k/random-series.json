@@ -11,11 +11,11 @@
   },
   "counts": {
     "rounds": 1000,
-    "transactions": 2011,
-    "normal": 1959,
-    "shaved": 52,
-    "team": 689,
-    "soloWin": 118,
+    "transactions": 2021,
+    "normal": 1981,
+    "shaved": 40,
+    "team": 679,
+    "soloWin": 128,
     "soloLoss": 93
   },
   "scope": "pure engine and deterministic return; excludes network, timeouts, exits"

@@ -1,7 +1,10 @@
+import { getNickname, setNickname } from "../nickname.ts";
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { ActionDock, CountdownRing, PhaseBanner } from "../dm/Polish.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import type {
   PublicAction,
   EventId,
@@ -19,7 +22,7 @@ import {
   type Selection,
 } from "./ui-model.ts";
 import { useSSRoom } from "./ss-net.ts";
-import "@fontsource/zcool-kuaile/400.css";
+import "../fonts/zcool-kuaile.css";
 import "./ss.css";
 import "./ss-art2.css";
 import { Avatar, CapPile, Icon, Stamp } from "./art2.tsx";
@@ -411,11 +414,12 @@ function Rules({ onClose }: { onClose: () => void }) {
     </div>
   );
 }
-export function SodaSmugglers() {
-  const net = useSSRoom(),
+export function SodaSmugglers(credentials: { code?: string; token?: string } = {}) {
+  const net = useSSRoom(credentials),
     s = net.snapshot,
     v = s?.view;
-  const [name, setName] = useState(""),
+  useRoomErrorToast(net.error);
+  const [name, setName] = useState(getNickname),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
     ),
@@ -458,6 +462,8 @@ export function SodaSmugglers() {
     bagCount = v?.event === "holiday" ? 3 : 2,
     blocked = net.pending || !net.online,
     canSubmit = !!v && v.phase === "PACK" && seat !== v.guard && !me?.submitted;
+  const ssMyTurn = canSubmit || (!!v && guard && (v.phase === "INSPECT" || v.phase === "ARREST"));
+  useTurnAlert(ssMyTurn);
   const cue = (c: Parameters<typeof feel>[0]) => feel(c, { sound, vibration });
   const remaining = v?.deadline
     ? Math.max(0, Math.ceil((v.deadline - now) / 1000))
@@ -977,7 +983,7 @@ export function SodaSmugglers() {
     wasActive.current = !!mainActive;
   }, [mainActive, v?.round, v?.phase]);
   const statusCount = Number(!net.online) + Number(!!net.error);
-  return (
+  return tokenRoomView(net, "ss", !!credentials.code, "ss-btn", (
     <main
       className={`ss-world ${statusCount ? "ss-has-status" : ""} ${statusCount === 2 ? "ss-status-two" : ""}`}
       data-testid="ss-world"
@@ -1050,7 +1056,7 @@ export function SodaSmugglers() {
               <input
                 data-testid="ss-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
                 maxLength={12}
                 placeholder="输入昵称"
               />
@@ -1093,7 +1099,7 @@ export function SodaSmugglers() {
               <input
                 data-testid="ss-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
                 maxLength={12}
               />
             </label>
@@ -1872,5 +1878,5 @@ export function SodaSmugglers() {
         </div>
       )}
     </main>
-  );
+  ), ".ss-topbar");
 }

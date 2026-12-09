@@ -9,7 +9,7 @@
   --accent: #2f80cf;
   --good: #3fbf6b;
   --bad: #ec5b52;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   background: var(--bg);
   color: #fff;
   font-family:
@@ -299,7 +299,7 @@
 
 /* ---------- 对局画面 ---------- */
 .rr-game {
-  height: 100dvh;
+  height: var(--app-h, 100dvh);
   max-width: 520px;
   margin: 0 auto;
   display: flex;
@@ -387,7 +387,7 @@
 }
 .rr-plate {
   position: relative;
-  width: min(88vw, 100%, 46dvh);
+  width: min(88vw, 100%, calc(46 * var(--app-vh, 1dvh)));
   aspect-ratio: 1;
   border-radius: 50%;
   background: #fff;
@@ -498,7 +498,7 @@
   background: var(--card);
   border: 0;
   border-radius: 14px;
-  height: clamp(74px, 13dvh, 110px);
+  height: clamp(74px, calc(13 * var(--app-vh, 1dvh)), 110px);
   box-shadow: 0 6px 0 var(--card-edge);
   display: grid;
   place-items: center;
@@ -649,7 +649,7 @@
 /* 2026-10-21 原创玩具质感升级；所有选择器限制在眼疾手快内。 */
 @font-face {
   font-family: RRHappy;
-  src: url("/fonts/Huninn-Regular.ttf") format("truetype");
+  src: url("/fonts/Huninn-Regular.woff2") format("woff2");
   font-display: swap;
 }
 .rr-app {
@@ -798,7 +798,7 @@
   letter-spacing: 0;
 }
 .rr-plate {
-  width: min(88vw, 100%, 49dvh);
+  width: min(88vw, 100%, calc(49 * var(--app-vh, 1dvh)));
   border-width: min(3.8vw, 18px);
   box-shadow: 0 0 0 min(3.5vw, 17px) #2b2136;
 }
@@ -818,7 +818,7 @@
   }
 }
 .rr-btn {
-  height: clamp(80px, 13.5dvh, 116px);
+  height: clamp(80px, calc(13.5 * var(--app-vh, 1dvh)), 116px);
   padding: 3px;
   border-radius: 18px;
   box-shadow: 0 7px #94869f;
@@ -954,7 +954,7 @@
     margin: 2px 0;
   }
   .rr-plate {
-    width: min(86vw, 100%, 47dvh);
+    width: min(86vw, 100%, calc(47 * var(--app-vh, 1dvh)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -978,7 +978,7 @@
   font-weight: 700;
 }
 .rr-over-card {
-  max-height: calc(100dvh - 32px);
+  max-height: calc(var(--app-h, 100dvh) - 32px);
   overflow-y: auto;
 }
 /* Isolate hover colors from the collection's dark green global controls. */

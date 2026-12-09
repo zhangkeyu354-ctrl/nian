@@ -35,11 +35,11 @@ describe("ND 大厅选座", () => {
       "玩家2",
       "玩家0",
     ]);
-    expect(r.file.players.every((p) => !p.ready)).toBe(true);
+    expect(r.file.players.some((p) => p.ready)).toBe(true); // 改设置/换座/踢人后保留准备状态（玩家反馈 #58）
     expect(r.snapshot(c[0].token, 1000).hostId).toBe(r.me(c[0].token)!.id);
     // 房主坐到 4 号位后仍然可以改设置和开局
     act(r, c[0].token, { type: "SET_SETTINGS", seconds: 60 });
-    for (const p of c) act(r, p.token, { type: "READY" });
+    for (const p of c) if (!r.me(p.token)!.ready) act(r, p.token, { type: "READY" });
     act(r, c[0].token, { type: "START", seed: 7 });
     expect(r.file.state!.players[0].name).toBe("玩家3");
     // 非房主不能开局 / 改设置
@@ -50,7 +50,7 @@ describe("ND 大厅选座", () => {
     expect(() => act(r, c[1].token, { type: "SWAP_SEAT", target: 1 })).toThrow();
     expect(() => act(r, c[1].token, { type: "SWAP_SEAT", target: 7 })).toThrow();
     expect(() => act(r, c[1].token, { type: "SET_SETTINGS", seconds: 60 })).toThrow();
-    for (const p of c) act(r, p.token, { type: "READY" });
+    for (const p of c) if (!r.me(p.token)!.ready) act(r, p.token, { type: "READY" });
     act(r, c[0].token, { type: "START", seed: 7 });
     expect(() => act(r, c[1].token, { type: "SWAP_SEAT", target: 0 })).toThrow();
   });

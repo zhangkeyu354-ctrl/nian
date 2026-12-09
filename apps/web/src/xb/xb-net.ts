@@ -1,4 +1,6 @@
 import { safeGet, safeSet } from "./storage.ts";
+import { roomSyncGuard } from "../room-sync-guard.ts";
+import { bindTokenReclaim, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -11,20 +13,21 @@ import {
   type XBSnapshot,
   type XBEffect,
 } from "../../../../packages/shared/src/xb-protocol.ts";
-interface Reply {
+interface Reply extends TokenRoomAck {
   ok: boolean;
   error?: string;
   code?: string;
   token?: string;
   snapshot?: XBSnapshot;
 }
-export function useXB(code: string) {
+export function useXB(code: string, partyToken?: string) {
   const [snapshot, setSnapshot] = useState<XBSnapshot | null>(null),
     [connected, setConnected] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [batches, setBatches] = useState<EffectBatch[]>([]);
   const effectSerial = useRef(0);
+  const latest = useRef<XBSnapshot | null>(null);
   const socket = useRef<Socket | null>(null),
     pending = useRef(false);
   const send = (event: string, data: object): Promise<Reply> =>
@@ -46,14 +49,41 @@ export function useXB(code: string) {
     const s = io({ reconnection: true });
     socket.current = s;
     const key = "xb-token:" + code;
-    const update = (v: XBSnapshot) =>
-      setSnapshot((old) => (old && old.version > v.version ? old : v));
+    const removeSeat = () => { try { localStorage.removeItem(key); } catch {} };
+    const replaced = () => {
+      removeSeat();
+      setSnapshot(null);
+      setError("座位已在其他设备登录");
+    };
+    const update = (v: XBSnapshot) => {
+      if (latest.current && latest.current.version > v.version) return;
+      latest.current = v;
+      setSnapshot(v);
+    };
+    const sync = async () => {
+      const token = partyToken ?? safeGet("local", key);
+      if (!code || !token) return;
+      try {
+        const result = await send(E.join, { code, token });
+        if (result.replaced) replaced();
+        if (result.snapshot) update(result.snapshot);
+      } catch (error) { setError(error instanceof Error ? error.message : "同步失败"); }
+    };
+    const unbind = bindTokenReclaim(s, "xb", () => code, token => {
+      safeSet("local", key, token);
+      send(E.join, { code, token }).then(result => {
+        if (result.replaced) return replaced();
+        if (result.snapshot) update(result.snapshot);
+        setError("");
+      }).catch(error => setError(error.message));
+    }, setError, replaced);
     s.on("connect", () => {
-      const token = safeGet("local", key);
+      const token = partyToken ?? safeGet("local", key);
       setError("");
       if (code && token) {
         send(E.join, { code, token })
           .then((r) => {
+            if (r.replaced) replaced();
             if (r.snapshot) update(r.snapshot);
             setConnected(true);
           })
@@ -65,6 +95,7 @@ export function useXB(code: string) {
     });
     s.on("disconnect", () => setConnected(false));
     s.on(E.update, update);
+    const stopGuard = roomSyncGuard(s, "xb", () => code, () => latest.current?.version, sync);
     s.on(E.effects, (items: XBEffect[]) => {
       const id = ++effectSerial.current;
       setBatches((old) => enqueueEffects(old, id, items));
@@ -73,6 +104,8 @@ export function useXB(code: string) {
       setSnapshot((old) => (old ? { ...old, funHits } : old)),
     );
     return () => {
+      stopGuard();
+      unbind();
       s.disconnect();
       socket.current = null;
     };
@@ -84,6 +117,10 @@ export function useXB(code: string) {
     setError("");
     try {
       const r = await send(event, data);
+      if (r.pending) {
+        setError("等待房主或其他玩家上线确认");
+        return null;
+      }
       if (r.snapshot) setSnapshot(r.snapshot);
       if (r.token) safeSet("local", "xb-token:" + code, r.token);
       return r;
@@ -99,6 +136,7 @@ export function useXB(code: string) {
     setBatches((old) => ackEffects(old, through));
   return {
     snapshot,
+    socket: socket.current,
     connected,
     error,
     busy,

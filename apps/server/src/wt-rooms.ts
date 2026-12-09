@@ -5,9 +5,12 @@ import {
   readFileSync,
   writeFileSync,
   renameSync,
+  rmSync,
 } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
+import { registerPartyGameRotation, SeatReclaim, seatName } from "./reclaim.ts";
+import { partyOwnsRoom } from "./token-room-lifecycle.ts";
 import { tickWitchTown } from "../../../packages/witch-town/src/events.ts";
 import {
   createWitchTown,
@@ -95,6 +98,12 @@ export class WTRoomStore {
         this.loadErrors.push(name);
       }
     }
+  }
+  /** 派对房用：本局结束后的赢家，没结束返回 null */
+  outcome(code: string) {
+    const r = this.rooms.get(code);
+    const o = r?.state?.phase === "over" ? r.state.outcome : null;
+    return r && o ? { players: r.players.map((p) => p.id), winners: o.winners } : null;
   }
   hasRoom(code: string) {
     return this.rooms.has(code) || this.rooms.has(code.toUpperCase());
@@ -336,6 +345,31 @@ export class WTRoomStore {
     if (!m) this.connections.set(code, (m = new Map()));
     m.set(id, Math.max(0, (m.get(id) ?? 0) + delta));
   }
+  reclaimMembers(code: string) {
+    return this.room(code).players.map(player => ({ id: player.id, name: player.name, token: player.tokenHash, online: (this.connections.get(code)?.get(player.id) ?? 0) > 0 }));
+  }
+  hostId(code: string) { return this.room(code).hostId; }
+  isClaimReplay(code: string, key: unknown) {
+    return typeof key === "string" && this.room(code).players.some(player => player.claimKeyHash === hash(key));
+  }
+  rotateSeat(code: string, id: string, previous: string, saveParty?: (token: string) => void) {
+    const original = this.room(code);
+    const next = structuredClone(original);
+    const player = next.players.find(candidate => candidate.id === id && candidate.tokenHash === previous);
+    if (!player) fail("BAD_CREDENTIAL");
+    const token = randomBytes(32).toString("base64url");
+    player.tokenHash = hash(token);
+    delete player.claimKeyHash;
+    this.save(next);
+    try { saveParty?.(token); } catch (error) { this.save(original); throw error; }
+    this.connections.get(code)?.delete(id);
+    return token;
+  }
+  dissolve(code: string) {
+    rmSync(join(this.dir, this.room(code).code + ".json"), { force: true });
+    this.rooms.delete(code);
+    this.connections.delete(code);
+  }
 }
 
 export function attachWitchTown(
@@ -348,11 +382,35 @@ export function attachWitchTown(
     string,
     { code: string; token: string | null; playerId: string | null }
   >();
+  const reclaim = new Map<string, SeatReclaim>();
+  const rotate = (code: string, id: string, previous: string, saveParty?: (token: string) => void) => {
+    if (!saveParty && partyOwnsRoom(io, "wt", code)) throw Error("请从派对房认领座位");
+    const token = store.rotateSeat(code, id, previous, saveParty);
+    for (const [socketId, binding] of bindings) {
+      if (binding.code !== code || binding.playerId !== id) continue;
+      bindings.delete(socketId);
+      io.sockets.sockets.get(socketId)?.emit("seat:reclaim-replaced", { game: "wt", code });
+    }
+    return token;
+  };
+  registerPartyGameRotation(io, "wt", (seat, saveParty) => rotate(seat.code, seat.playerId, hash(seat.token), saveParty));
+  const forRoom = (code: string) => {
+    const existing = reclaim.get(code);
+    if (existing) return existing;
+    const requests = new SeatReclaim({ game: "wt", code }, () => store.reclaimMembers(code), () => store.hostId(code),
+      id => [...bindings].flatMap(([socketId, binding]) => {
+        const socket = io.sockets.sockets.get(socketId);
+        return socket && binding.code === code && binding.playerId === id ? [socket] : [];
+      }), (id, previous) => rotate(code, id, previous));
+    reclaim.set(code, requests);
+    return requests;
+  };
   const broadcast = (
     code: string,
     witchesOnly = false,
     playerOnly?: string,
   ) => {
+    reclaim.get(code)?.refresh();
     for (const [id, b] of bindings)
       if (
         b.code === code &&
@@ -395,10 +453,44 @@ export function attachWitchTown(
       });
     on(WT_EVENTS.create, (r) => ({ code: store.create(r.capacity) }));
     on(WT_EVENTS.join, (r) => attach(r.code, r.token ?? null));
+    socket.on("room:version:wt", (req, ack) => {
+      if (typeof ack !== "function") return;
+      const binding = bindings.get(socket.id);
+      if (!binding || binding.code !== req?.code) return ack({ ok: false, error: "请重新连接房间" });
+      ack({ ok: true, version: store.snapshot(binding.code, binding.token).version });
+    });
     on(WT_EVENTS.claim, (r) => {
+      if (typeof r.name === "string" && !store.isClaimReplay(r.code, r.claimKey) && store.reclaimMembers(r.code).some(player => seatName(player.name) === seatName(r.name))) {
+        if (partyOwnsRoom(io, "wt", r.code)) throw Error("请从派对房认领座位");
+        if (forRoom(r.code).request(r.name, socket)) return { pending: true };
+      }
       const seat = store.claim(r.code, r.name, r.claimKey);
       attach(r.code, seat.token);
       return { ...seat, snapshot: store.snapshot(r.code, seat.token) };
+    });
+    socket.on("seat:reclaim-decide:wt", (req, ack) => {
+      if (typeof ack !== "function") return;
+      const binding = bindings.get(socket.id);
+      const ok = !!binding && binding.code === req?.code && typeof req?.id === "string" && typeof req?.allow === "boolean" && (reclaim.get(binding.code)?.decide(req.id, socket, req.allow) ?? false);
+      if (ok && binding) broadcast(binding.code);
+      ack({ ok });
+    });
+    socket.on("room:dissolve:wt", (req, ack) => {
+      if (typeof ack !== "function") return;
+      const binding = bindings.get(socket.id);
+      try {
+        if (!binding?.playerId || binding.code !== req?.code || store.hostId(binding.code) !== binding.playerId) throw Error("只有房主可以解散房间");
+        if (partyOwnsRoom(io, "wt", binding.code)) throw Error("请先回到派对房");
+        const { code } = binding;
+        store.dissolve(code);
+        reclaim.get(code)?.cancel();
+        reclaim.delete(code);
+        for (const [socketId, member] of bindings) if (member.code === code) {
+          bindings.delete(socketId);
+          io.sockets.sockets.get(socketId)?.emit("room:dissolved:wt", { code });
+        }
+        ack({ ok: true });
+      } catch (error) { ack({ ok: false, error: error instanceof Error ? error.message : "解散失败" }); }
     });
     on(WT_EVENTS.action, (r) => {
       // Bound authenticated identity, never a client-supplied actor ID or token.

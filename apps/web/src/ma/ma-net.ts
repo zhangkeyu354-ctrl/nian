@@ -1,4 +1,6 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { useEffect, useRef, useState } from "react";
+import { clearRoomCredential } from "../RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
 import {
   MA_EVENTS,
@@ -52,22 +54,24 @@ const call = <T>(ev: string, payload: unknown) =>
 export const createMARoom = () => call<{ code: string }>(MA_EVENTS.create, {});
 
 /** 加入房间并持续接收更新；断线重连后自动带凭证回到原座位 */
-export function useMARoom(code: string) {
+export function useMARoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<MARoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
   const latest = useRef<MARoomSnapshot | null>(null);
+  const pendingName = useRef("");
   useEffect(() => {
     const s = socket();
     const join = async () => {
-      const res = await call<{ snapshot: MARoomSnapshot }>(MA_EVENTS.join, {
+      const res = await call<{ snapshot: MARoomSnapshot; replaced?: boolean }>(MA_EVENTS.join, {
         code,
-        token: loadToken(code),
+        token: credentials?.token ?? loadToken(code),
       });
       if (res.ok) {
         latest.current = res.snapshot;
         setSnap(res.snapshot);
-        setError("");
+        if (res.replaced) clearRoomCredential("ma", code, tokenKey(code));
+        setError(res.replaced ? "座位已在其他设备登录" : "");
       } else setError(res.error);
     };
     const onUpdate = (v: MARoomSnapshot) => {
@@ -81,21 +85,47 @@ export function useMARoom(code: string) {
       setConnected(true);
       void join();
     };
-    const onDisconnect = () => setConnected(false);
+    const onDisconnect = () => { setConnected(false); pendingName.current = ""; };
+    const onReclaim = (result: { game: string; code: string; token?: string; error?: string }) => {
+      if (result.game !== "ma" || result.code !== code || !pendingName.current) return;
+      if (result.token) {
+        saveToken(code, result.token);
+        saveName(pendingName.current);
+        void join();
+      } else setError(result.error ?? "房主未同意");
+      pendingName.current = "";
+    };
+    s.on("seat:reclaim-result", onReclaim);
     s.on(MA_EVENTS.update, onUpdate);
+    const stopGuard = roomSyncGuard(s, "ma", () => code, () => latest.current?.version, join);
+    const onReplaced = (item: { game: string; code: string }) => {
+      if (item.game !== "ma" || item.code !== code) return;
+      clearRoomCredential("ma", code, tokenKey(code));
+      void join().then(() => setError("座位已在其他设备登录"));
+    };
+    s.on("seat:reclaim-replaced", onReplaced);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      stopGuard();
+      s.off("seat:reclaim-result", onReclaim);
       s.off(MA_EVENTS.update, onUpdate);
+      s.off("seat:reclaim-replaced", onReplaced);
       s.off("connect", onConnect);
       s.off("disconnect", onDisconnect);
     };
   }, [code]);
 
-  async function claim(name: string, takeover = false) {
-    const res = await call<{ token: string }>(MA_EVENTS.claim, { code, name, takeover });
+  async function claim(name: string) {
+    setError("");
+    if (pendingName.current) return "已有认领请求，正在等待确认";
+    pendingName.current = name;
+    const res = await call<{ token?: string; pending?: boolean }>(MA_EVENTS.claim, { code, name });
+    if (res.ok && res.pending) return "等待房主或其他玩家上线确认";
+    pendingName.current = "";
     if (!res.ok) return res.error;
+    if (!res.token) return "没有收到入座凭证";
     saveToken(code, res.token);
     saveName(name);
     const again = await call<{ snapshot: MARoomSnapshot }>(MA_EVENTS.join, { code, token: res.token });
@@ -106,13 +136,13 @@ export function useMARoom(code: string) {
     return null;
   }
   async function lobby(action: MALobbyAction) {
-    const token = loadToken(code);
+    const token = credentials?.token ?? loadToken(code);
     if (!token) return "请先加入房间";
     const res = await call(MA_EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
   }
   async function send(command: MAClientCommand) {
-    const token = loadToken(code);
+    const token = credentials?.token ?? loadToken(code);
     if (!token || !latest.current) return "请先加入房间";
     const res = await call(MA_EVENTS.command, {
       code,
@@ -122,5 +152,5 @@ export function useMARoom(code: string) {
     });
     return res.ok ? null : res.error;
   }
-  return { snap, error, connected, claim, lobby, send };
+  return { snap, error, connected, claim, lobby, send, socket: socket() };
 }

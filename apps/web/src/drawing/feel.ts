@@ -1,3 +1,5 @@
+import { getHapticEnabled } from "../feel/haptic.ts";
+
 // Tactile feedback for the drawing studios: short synthesized sounds + haptics.
 // Sounds are generated with WebAudio (no files), quiet, and can be muted in the menu.
 export type Cue =
@@ -64,7 +66,7 @@ export function feel(
 ) {
   try {
     const v = buzz[cue];
-    if (options?.vibration !== false && v && "vibrate" in navigator)
+    if (options?.vibration !== false && getHapticEnabled() && v && "vibrate" in navigator)
       navigator.vibrate(v);
   } catch {}
   if (!(options?.sound ?? soundOn()) || cue === "pen") return;

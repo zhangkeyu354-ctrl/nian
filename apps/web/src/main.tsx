@@ -1,16 +1,22 @@
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { UpdateBanner } from "./UpdateBanner.tsx";
-import { App } from "./App.tsx";
+import { installAssetFallback } from "./asset-fallback.ts";
+import { installNicknameBridge } from "./nickname.ts";
+installNicknameBridge();
+installAssetFallback();
+const App = lazy(() => import("./App.tsx").then(m => ({ default: m.App })));
 import "./style.css";
 import "./visuals.css";
+import "./feel/feel.css";
+import { FeelToastHost } from "./feel/toast.tsx";
 import { SettingsProvider } from "./Settings.tsx";
 import { CrashGuard } from "./CrashGuard.tsx";
-import { Gallery } from "./Gallery.tsx";
+const Gallery = lazy(() => import("./Gallery.tsx").then(m => ({ default: m.Gallery })));
 const MobilePreview = lazy(() =>
   import("./MobilePreview.tsx").then((m) => ({ default: m.MobilePreview })),
 );
-import { Online } from "./Online.tsx";
+const Online = lazy(() => import("./Online.tsx").then(m => ({ default: m.Online })));
 const DyingMessage = lazy(() =>
   import("./dm/DyingMessage.tsx").then((m) => ({ default: m.DyingMessage })),
 );
@@ -18,7 +24,13 @@ const DrawingParty = lazy(() => import("./drawing/DrawingParty.tsx").then(m => (
 const WitchTown = lazy(() => import("./wt/WitchTown.tsx").then(m => ({ default: m.WitchTown })));
 const WitchTownMock = lazy(() => import("./wt/Mock.tsx").then(m => ({ default: m.WitchTownMock })));
 const Rummikub = lazy(() => import('./rk/Rummikub.tsx').then(m => ({ default: m.Rummikub })));
+const NightNinja = lazy(() => import("./nn/NightNinja.tsx").then(m => ({default:m.NightNinja})));
+const CriminalDance = lazy(() => import("./hd/CriminalDance.tsx").then(m => ({default:m.CriminalDance})));
+const Flip7 = lazy(() => import("./fl/Flip7.tsx").then(m => ({default:m.Flip7})));
 const SkullKing = lazy(() => import("./sk/SkullKing.tsx").then(m => ({default:m.SkullKing})));
+const DoodleDash = lazy(() => import("./dd/DoodleDash.tsx").then(m => ({default:m.DoodleDash})));
+const Tucano = lazy(() => import("./tc/Tucano.tsx").then(m => ({default:m.Tucano})));
+const Presages = lazy(() => import("./ps/Presages.tsx").then(m => ({default:m.Presages})));
 const Dnup = lazy(() => import("./du/Dnup.tsx").then(m => ({default:m.Dnup})));
 const SodaSmugglers = lazy(() => import("./ss/SodaSmugglers.tsx").then(m => ({default:m.SodaSmugglers})));
 const Menace = lazy(() => import("./ta/Menace.tsx").then(m => ({default:m.Menace})));
@@ -26,15 +38,24 @@ const CrimeScene = lazy(() => import("./cs/CrimeScene.tsx"));
 const BossFighters = lazy(() => import("./bf/BossFighters.tsx").then(m => ({default:m.BossFighters})));
 const Kariba = lazy(() => import("./kb/Kariba.tsx").then(m => ({default:m.Kariba})));
 const BlackA = lazy(() => import("./ba/BlackA.tsx").then(m => ({default:m.BlackA})));
+const WitsWagers = lazy(() => import("./ww/WitsWagers.tsx").then(m => ({default:m.WitsWagers})));
+const MiaoDian = lazy(() => import("./md/MiaoDian.tsx").then(m => ({default:m.MiaoDian})));
+const Spots = lazy(() => import("./sp/Spots.tsx").then(m => ({default:m.Spots})));
+const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins})));
+const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
+const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.SoClover})));
+const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
 const ImTheBoss = lazy(() => import("./itb/ImTheBoss.tsx").then(m => ({default:m.ImTheBoss})));
 const q = new URLSearchParams(location.search);
 const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:m.Xiabaiwang})));
-import { GameLobby } from "./GameLobby.tsx";
-import { GameHall } from "./GameHall.tsx";
-import { FeedbackAdmin } from "./SiteFeedback.tsx";
-import { SiteStatus } from "./SiteStatus.tsx";
-import { FxPreview } from "./BoardFx.tsx";
+const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
+import { HallNav } from "./HallNav.tsx";
+import { PartyShell } from "./PartyShell.tsx";
+const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
+const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
+const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));
+const FeelDemo = lazy(() => import("./feel/FeelDemo.tsx").then(m => ({ default: m.FeelDemo })));
 const Codenames = lazy(() =>
   import("./cn/Codenames.tsx").then((m) => ({ default: m.Codenames })),
 );
@@ -46,6 +67,42 @@ const MagicalAthlete = lazy(() =>
     default: m.MagicalAthlete,
   })),
 );
+function renderPartyGame(game: string, credentials: { code: string; token: string }): React.ReactNode {
+  switch (game) {
+    case "dbd": return <Online {...credentials} />;
+    case "ma": return <MagicalAthlete {...credentials} />;
+    case "cn": return <Codenames {...credentials} />;
+    case "dm": return <DyingMessage {...credentials} />;
+    case "rr": return <ReflexRace {...credentials} />;
+    case "rk": return <Rummikub {...credentials} />;
+    case "ss": return <SodaSmugglers {...credentials} />;
+    case "xb": return <Xiabaiwang {...credentials} />;
+    case "tp": case "fa": return <DrawingParty mode={game} {...credentials} />;
+    case "nd": return <NaodongScale {...credentials} />;
+    case "kb": return <Kariba {...credentials} />;
+    case "bf": return <BossFighters {...credentials} />;
+    case "ta": return <Menace {...credentials} />;
+    case "du": return <Dnup {...credentials} />;
+    case "sk": return <SkullKing {...credentials} />;
+    case "cs": return <CrimeScene {...credentials} />;
+    case "ba": return <BlackA {...credentials} />;
+    case "jx": return <JinxO {...credentials} />;
+    case "md": return <MiaoDian {...credentials} />;
+    case "ww": return <WitsWagers {...credentials} />;
+    case "tc": return <Tucano {...credentials} />;
+    case "ps": return <Presages {...credentials} />;
+    case "nn": return <NightNinja {...credentials} />;
+    case "hd": return <CriminalDance {...credentials} />;
+    case "fl": return <Flip7 {...credentials} />;
+    case "dd": return <DoodleDash {...credentials} />;
+    case "dc": return <Decrypto {...credentials} />;
+    case "sc": return <SoClover {...credentials} />;
+    case "tw": return <Twins {...credentials} />;
+    case "sp": return <Spots {...credentials} />;
+    case "wt": return <Suspense fallback={null}><WitchTown {...credentials} /></Suspense>;
+    default: return <p>该游戏尚未接入</p>;
+  }
+}
 /**
  * 路由：
  *   /                  桌游合集首页（选游戏）
@@ -58,64 +115,98 @@ const MagicalAthlete = lazy(() =>
  */
 createRoot(document.getElementById("root")!).render(
   <CrashGuard>
+  <FeelToastHost />
   <UpdateBanner />
   <SettingsProvider>
-    {q.get("view") === "mobile-preview" ? (
-      <Suspense fallback={<p>正在打开手机样稿…</p>}>
+    <Suspense fallback={null}>
+    {q.has("party") ? (
+      <PartyShell renderGame={renderPartyGame} />
+    ) : q.get("view") === "mobile-preview" ? (
+      <Suspense fallback={null}>
         <MobilePreview />
       </Suspense>
     ) : q.get("view") === "fx" ? (
       <FxPreview />
+    ) : q.get("view") === "feel" ? (
+      <FeelDemo />
     ) : q.get("view") === "props" ? (
       <Gallery />
     ) : q.get("game") === "tp" || q.get("game") === "fa" ? (
-      <Suspense fallback={<p>正在打开绘画派对…</p>}><DrawingParty mode={q.get("game") as "tp"|"fa"} /></Suspense>
+      <Suspense fallback={null}><DrawingParty mode={q.get("game") as "tp"|"fa"} /></Suspense>
     ) : q.get("game") === "wt" ? (
-      <Suspense fallback={<p>正在打开女巫镇…</p>}>{q.has("mock") ? <WitchTownMock /> : <WitchTown />}</Suspense>
+      <Suspense fallback={null}>{q.has("mock") ? <WitchTownMock /> : <WitchTown />}</Suspense>
     ) : q.get("game") === "xb" ? (
-      <Suspense fallback={<p>正在打开瞎掰王…</p>}><Xiabaiwang /></Suspense>
+      <Suspense fallback={null}><Xiabaiwang /></Suspense>
     ) : q.get("game") === "ta" ? (
-      <Suspense fallback={<p>正在登舰…</p>}><Menace /></Suspense>
+      <Suspense fallback={null}><Menace /></Suspense>
     ) : q.get("game") === "crime-scene" ? (
-      <Suspense fallback={<p>正在打开犯罪现场…</p>}><CrimeScene /></Suspense>
+      <Suspense fallback={null}><CrimeScene /></Suspense>
     ) : q.get("game") === "bf" ? (
-      <Suspense fallback={<p>正在打开魔王试炼…</p>}><BossFighters /></Suspense>
+      <Suspense fallback={null}><BossFighters /></Suspense>
     ) : q.get("game") === "ba" ? (
-      <Suspense fallback={<p>正在打开双黑A五十K…</p>}><BlackA /></Suspense>
+      <Suspense fallback={null}><BlackA /></Suspense>
     ) : q.get("game") === "kb" ? (
-      <Suspense fallback={<p>正在打开卡里巴湖…</p>}><Kariba /></Suspense>
+      <Suspense fallback={null}><Kariba /></Suspense>
+    ) : q.get("game") === "ww" ? (
+      <Suspense fallback={null}><WitsWagers /></Suspense>
+    ) : q.get("game") === "md" ? (
+      <Suspense fallback={null}><MiaoDian /></Suspense>
+    ) : q.get("game") === "dc" ? (
+      <Suspense fallback={null}><Decrypto /></Suspense>
+    ) : q.get("game") === "sc" ? (
+      <Suspense fallback={null}><SoClover /></Suspense>
+    ) : q.get("game") === "sp" ? (
+      <Suspense fallback={null}><Spots /></Suspense>
+    ) : q.get("game") === "tw" ? (
+      <Suspense fallback={null}><Twins /></Suspense>
+    ) : q.get("game") === "jx" ? (
+      <Suspense fallback={null}><JinxO /></Suspense>
     ) : q.get("game") === "nd" ? (
-      <Suspense fallback={<p>正在打开脑洞量表…</p>}><NaodongScale /></Suspense>
+      <Suspense fallback={null}><NaodongScale /></Suspense>
+    ) : q.get("game") === "nn" ? (
+      <Suspense fallback={null}><NightNinja /></Suspense>
+    ) : q.get("game") === "hd" ? (
+      <Suspense fallback={null}><CriminalDance /></Suspense>
+    ) : q.get("game") === "fl" ? (
+      <Suspense fallback={null}><Flip7 /></Suspense>
     ) : q.get("game") === "itb" ? (
-      <Suspense fallback={<p>正在打开我是大老板…</p>}><ImTheBoss /></Suspense>
+      <Suspense fallback={null}><ImTheBoss /></Suspense>
     ) : q.get("game") === "sk" ? (
-      <Suspense fallback={<p>正在打开骷髅王…</p>}><SkullKing /></Suspense>
+      <Suspense fallback={null}><SkullKing /></Suspense>
+    ) : q.get("game") === "ps" ? (
+      <Suspense fallback={null}><Presages /></Suspense>
+    ) : q.get("game") === "dd" ? (
+      <Suspense fallback={null}><DoodleDash /></Suspense>
+    ) : q.get("game") === "tc" ? (
+      <Suspense fallback={null}><Tucano /></Suspense>
     ) : q.get("game") === "du" ? (
-      <Suspense fallback={<p>正在打开反转王牌…</p>}><Dnup /></Suspense>
+      <Suspense fallback={null}><Dnup /></Suspense>
     ) : q.get("game") === "ss" ? (
-      <Suspense fallback={<p>正在打开汽水走私犯…</p>}><SodaSmugglers /></Suspense>
+      <Suspense fallback={null}><SodaSmugglers /></Suspense>
     ) : q.get("game") === "rk" ? (
-      <Suspense fallback={<p>正在打开拉密…</p>}><Rummikub /></Suspense>
+      <Suspense fallback={null}><Rummikub /></Suspense>
     ) : q.get("game") === "dm" ? (
-      <Suspense fallback={<p>正在打开请留遗言…</p>}>
+      <Suspense fallback={null}>
         <DyingMessage />
       </Suspense>
     ) : q.get("game") === "ma" ? (
-      <Suspense fallback={<p>正在打开魔法运动员…</p>}>
+      <Suspense fallback={null}>
         <MagicalAthlete />
       </Suspense>
     ) : q.get("game") === "rr" ? (
-      <Suspense fallback={<p>正在打开眼疾手快…</p>}>
+      <Suspense fallback={null}>
         <ReflexRace />
       </Suspense>
     ) : q.get("game") === "cn" ? (
-      <Suspense fallback={<p>正在打开行动代号…</p>}>
+      <Suspense fallback={null}>
         <Codenames />
       </Suspense>
     ) : q.has("hotseat") ? (
       <App />
     ) : q.has("room") || q.has("online") ? (
       <Online />
+    ) : q.get("view") === "public" ? (
+      <HallNav />
     ) : q.get("view") === "status" ? (
       <SiteStatus />
     ) : q.get("view") === "feedback" ? (
@@ -123,8 +214,9 @@ createRoot(document.getElementById("root")!).render(
     ) : q.get("view") === "old-hall" ? (
       <GameLobby />
     ) : (
-      <GameHall />
+      <HallNav />
     )}
+    </Suspense>
   </SettingsProvider>
   </CrashGuard>,
 );

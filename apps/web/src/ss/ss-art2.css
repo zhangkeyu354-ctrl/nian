@@ -389,7 +389,7 @@
 }
 @keyframes ss2-fall {
   to {
-    transform: translateY(110vh) rotate(720deg);
+    transform: translateY(calc(110 * var(--app-vh, 1vh))) rotate(720deg);
   }
 }
 .ss-world .ss-podium {
@@ -566,7 +566,7 @@
 }
 .ss-world .ss-sheet ul { padding-left: 1.2em; }
 .ss-world .ss-sheet li { margin: 4px 0; }
-.ss-world .ss-sheet { max-height: 86vh; overflow: auto; }
+.ss-world .ss-sheet { max-height: calc(86 * var(--app-vh, 1vh)); overflow: auto; }
 .ss-world .ss2-first-hint {
   min-height: 48px;
   width: 100%;

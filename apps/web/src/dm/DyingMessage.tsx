@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { bindTokenReclaim, TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import {
   DM_EVENTS,
   type DMSnapshot,
@@ -23,6 +25,7 @@ import {
   useStageFeedback,
 } from "./Polish.tsx";
 import "./polish.css";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 const titles: Record<string, string> = {
   NIGHT_PREPARATION: "夜幕降临",
   KILLER_SELECTION: "杀手正在行动",
@@ -104,7 +107,7 @@ function PoolEditor({
       <h3>本局角色（{pool.length} 张，开局随机发给每人一张）</h3>
       {editable && (
         <p className="dm-pool-note">
-          房主可以更换每张角色；杀手、有罪同伙、无罪的人数按人数配置固定。改动立即生效，所有人需要重新准备。
+          房主可以更换每张角色；杀手、有罪同伙、无罪的人数按人数配置固定。改动立即生效，已准备的人保持准备。
         </p>
       )}
       {groups.map((g, gi) =>
@@ -164,9 +167,9 @@ function PoolEditor({
     </section>
   );
 }
-export function DyingMessage() {
+export function DyingMessage(credentials: { code?: string; token?: string } = {}) {
   const [code, setCode] = useState(
-    () => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+    () => credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
   );
   const [snap, setSnap] = useState<DMSnapshot | null>(null),
     [connected, setConnected] = useState(false),
@@ -183,11 +186,20 @@ export function DyingMessage() {
     [hideResult, setHideResult] = useState(false);
   const socket = useMemo(() => io({ autoConnect: false }), []),
     codeRef = useRef(code);
+  const latestVersion = useRef<number | undefined>(undefined);
   codeRef.current = code;
-  const token = () => localStorage.getItem("dm-token-" + codeRef.current) ?? "";
+  useRoomErrorToast(error);
+  const dmv = snap?.view;
+  const dmMyTurn = !!dmv && !!snap?.mySeat && dmv.phase !== "GAME_OVER" && (
+    (dmv.phase === "FIRST_VOTE" && !dmv.myVote) ||
+    (dmv.phase === "SECOND_VOTE" && !dmv.myVote)
+  );
+  useTurnAlert(dmMyTurn);
+  const token = () => credentials.token ?? localStorage.getItem("dm-token-" + codeRef.current) ?? "";
   useEffect(() => {
     document.title = "请留遗言 · 桌游合集";
     const update = (s: DMSnapshot) => {
+      latestVersion.current = s.version;
       setSnap(s);
       setError("");
     };
@@ -198,16 +210,32 @@ export function DyingMessage() {
           code: codeRef.current,
           token: token(),
         });
-        if (r.ok) setSnap(r.snapshot);
+        if (r.ok) {
+          latestVersion.current = r.snapshot.version;
+          setSnap(r.snapshot);
+          if (r.replaced) {
+            localStorage.removeItem("dm-token-" + codeRef.current);
+            setError("座位已在其他设备登录");
+          }
+        }
         else setError(r.error);
       }
     };
     socket.on("connect", join);
     socket.on("disconnect", () => setConnected(false));
     socket.on(DM_EVENTS.update, update);
+    const stopGuard = roomSyncGuard(socket, "dm", () => codeRef.current, () => latestVersion.current, join);
+    bindTokenReclaim(socket, "dm", () => codeRef.current, fresh => {
+      localStorage.setItem("dm-token-" + codeRef.current, fresh);
+      void join();
+    }, setError, () => {
+      localStorage.removeItem("dm-token-" + codeRef.current);
+      void join().then(() => setError("座位已在其他设备登录"));
+    });
     socket.connect();
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => {
+      stopGuard();
       clearInterval(timer);
       socket.off();
       socket.disconnect();
@@ -575,6 +603,7 @@ export function DyingMessage() {
     return wait("等待其他玩家");
   }
   return (
+    <TokenRoomLifecycle socket={socket} game="dm" code={code} host={!credentials.code && !!snap?.mySeat && snap.mySeat === snap.hostId} buttonClass="dm-link" tokenKey={"dm-token-" + code} actionTarget=".dm-header">
     <main
       className={
         "dm-app dm-photo-v2 dm-polish " +
@@ -699,6 +728,7 @@ export function DyingMessage() {
                   });
                   setBusy(false);
                   if (!r.ok) setError(r.error);
+                  else if (r.pending) setError("等待房主或其他玩家上线确认");
                   else {
                     localStorage.setItem("dm-name", name);
                     localStorage.setItem("dm-token-" + code, r.token);
@@ -1270,6 +1300,7 @@ export function DyingMessage() {
         </section>
       )}
     </main>
+    </TokenRoomLifecycle>
   );
 }
 function Cards({

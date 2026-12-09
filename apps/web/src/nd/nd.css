@@ -3,7 +3,7 @@
   --nd-paper: #fff8e8;
   --nd-accent: #ffb84f;
   --nd-dark: #07343e;
-  min-height: 100svh;
+  min-height: var(--app-h, 100svh);
   background:
     radial-gradient(ellipse at 25% 0, #177d87 0, transparent 60%),
     repeating-linear-gradient(115deg, #ffffff03 0 1px, transparent 1px 7px),
@@ -118,7 +118,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
-  height: calc(100svh - 52px);
+  height: calc(var(--app-h, 100svh) - 52px);
 }
 .nd-world .nd-stage {
   min-width: 0;
@@ -685,7 +685,7 @@
 }
 .nd-world .nd-modal {
   width: min(540px, calc(100vw - 28px));
-  max-height: 85svh;
+  max-height: calc(85 * var(--app-vh, 1svh));
   border: 1px solid #c1d7c177;
   border-radius: 20px;
   padding: 20px;
@@ -941,7 +941,7 @@
   .nd-world .nd-entry {
     grid-template-columns: 1fr 1fr;
     align-items: center;
-    min-height: calc(100svh - 52px);
+    min-height: calc(var(--app-h, 100svh) - 52px);
   }
   .nd-world .nd-brand img {
     height: 300px;
@@ -1482,7 +1482,7 @@
 .nd-world .nd-seats .nd-avatar .nd-me {
   position: absolute;
   bottom: -3px;
-  left: -8px;
+  left: -16px; /* 往左挪出头像，不压号码和皇冠 */
   background: #f1d59a;
   color: #143d44;
   border-radius: 4px;
@@ -2178,7 +2178,7 @@
   width: min(92vw, 480px);
   max-width: 92vw;
   height: fit-content;
-  max-height: 85svh;
+  max-height: calc(85 * var(--app-vh, 1svh));
 }
 .nd-world .nd-review-row > span {
   display: grid;
@@ -2257,7 +2257,7 @@
 }
 @keyframes nd-confetti {
   to {
-    transform: translateY(90svh) rotate(480deg);
+    transform: translateY(calc(90 * var(--app-vh, 1svh))) rotate(480deg);
     opacity: 0;
   }
 }
@@ -2881,7 +2881,7 @@
   top: var(--nd-viewport-top, 0px);
   left: 0;
   right: 0;
-  height: var(--nd-viewport-height, 100svh);
+  height: var(--nd-viewport-height, var(--app-h, 100svh));
   min-height: 0;
   overflow: hidden;
 }
@@ -3273,3 +3273,8 @@
 @media (min-width: 700px) {
   .nd-world .nd-seat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* 两题都玩过：换一张 */
+.nd-world .nd-choices > button.nd-swap { grid-column: 1 / -1; justify-self: center; border: 1.5px dashed currentColor; background: transparent; color: inherit; opacity: .75; font: inherit; font-size: 14px; font-weight: 700; padding: 9px 16px; border-radius: 999px; min-height: 0; height: auto; align-self: start; box-shadow: none; }
+.nd-world .nd-choices > button.nd-swap:active:not(:disabled) { transform: scale(.97); }
+.nd-world .nd-choices > button.nd-swap:disabled { opacity: .35; }

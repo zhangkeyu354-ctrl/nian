@@ -11,7 +11,7 @@
   isolation: isolate;
   width: 100%;
   max-width: 1200px;
-  height: 100dvh;
+  height: var(--app-h, 100dvh);
   min-height: 0;
   margin: auto;
   overflow: hidden;
@@ -227,7 +227,7 @@
 }
 .ss-world .ss-entry-cover {
   width: min(100%, 440px);
-  max-height: 68vh;
+  max-height: calc(68 * var(--app-vh, 1vh));
   object-fit: contain;
   justify-self: end;
   filter: drop-shadow(0 22px 28px #09040cb0);
@@ -728,7 +728,7 @@
 .ss-world .ss-sheet {
   position: relative;
   width: min(100%, 480px);
-  max-height: 90dvh;
+  max-height: calc(90 * var(--app-vh, 1dvh));
   overflow: auto;
   padding: 20px;
   border: 1px solid #e5cfb970;
@@ -996,7 +996,7 @@
     gap: 12px;
   }
   .ss-world .ss-entry-cover {
-    max-height: calc(100dvh - 70px);
+    max-height: calc(var(--app-h, 100dvh) - 70px);
   }
   .ss-world .ss-entry-panel {
     padding: 12px;
@@ -1477,7 +1477,7 @@
 .ss-world .ss-flying-cap { top: 34%; }
 .ss-world .dm-banner { top: 58px; left: auto; right: 12px; transform: none; width: auto; max-width: 60%; padding: 6px 14px; border-radius: 999px; }
 .ss-world .dm-banner strong { font-size: 17px; }
-.ss-world .ss-batch-list { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
+.ss-world .ss-batch-list { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 8px; max-height: calc(50 * var(--app-vh, 1vh)); overflow: auto; }
 .ss-world .ss-batch-list li { display: grid; gap: 2px; text-align: left; padding: 8px 12px; border-radius: 10px; background: #ffffff10; }
 .ss-world .ss-batch-list b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-world .dm-banner span { display: none; }
@@ -1553,3 +1553,7 @@
   .ss-world .dm-banner { right: auto; left: 50%; transform: translateX(-50%); }
 }
 .ss-world .ss-dock-wrap button { white-space: nowrap; }
+/* 手机竖屏（尤其派对房顶栏占位后）：准备页去掉装饰图，保证「首位警长 · 随机指定」完整露出（Gemini 第四轮 #3） */
+@media (max-height: 900px) and (orientation: portrait) {
+  .ss-world .ss-lobby .ss-lobby-art { display: none; }
+}

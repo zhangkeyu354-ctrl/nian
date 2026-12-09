@@ -16,7 +16,7 @@ export function UpdateBanner() {
   useEffect(() => {
     if (__APP_VERSION__ === "local") return;
     const check = () =>
-      fetch("/api/health", { cache: "no-store" })
+      fetch("/api/health?lite=1", { cache: "no-store" })
         .then((r) => r.json())
         .then((h) => {
           if (h?.version && h.version !== "local" && h.version !== __APP_VERSION__) setNewer(h.version);

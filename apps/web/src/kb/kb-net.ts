@@ -1,3 +1,5 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -39,7 +41,7 @@ const call = <T>(ev: string, payload: unknown) =>
 
 export const createKBRoom = () => call<{ code: string }>(KB_EVENTS.create, {});
 
-export function useKBRoom(code: string) {
+export function useKBRoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<KBRoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(true);
@@ -54,10 +56,12 @@ export function useKBRoom(code: string) {
       offset.current = v.serverNow - Date.now();
       setSnap(v);
     };
+    const clearSeat = () => { try { localStorage.removeItem(tokenKey(code)); } catch {} };
     const join = async () => {
-      const res = await call<{ snapshot: KBRoomSnapshot }>(KB_EVENTS.join, { code, token: store.get(tokenKey(code)) });
+      const res = await call<{ snapshot: KBRoomSnapshot; replaced?: boolean }>(KB_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
       if (!res.ok) return setError(res.error);
-      setError("");
+      if (res.replaced) clearSeat();
+      setError(res.replaced ? "座位已在其他设备登录" : "");
       accept(res.snapshot);
     };
     const onUpdate = (v: KBRoomSnapshot) => v.code === code && accept(v);
@@ -66,11 +70,21 @@ export function useKBRoom(code: string) {
       void join();
     };
     const onDisconnect = () => setConnected(false);
+    const unbind = bindTokenReclaim(s, "kb", () => code, fresh => {
+      store.set(tokenKey(code), fresh);
+      void join();
+    }, setError, () => {
+      clearSeat();
+      void join().then(() => setError("座位已在其他设备登录"));
+    });
     s.on(KB_EVENTS.update, onUpdate);
+    const stopGuard = roomSyncGuard(s, "kb", () => code, () => latest.current?.version, join);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      stopGuard();
+      unbind();
       s.off(KB_EVENTS.update, onUpdate);
       s.off("connect", onConnect);
       s.off("disconnect", onDisconnect);
@@ -78,8 +92,9 @@ export function useKBRoom(code: string) {
   }, [code]);
 
   async function claim(name: string) {
-    const res = await call<{ token: string }>(KB_EVENTS.claim, { code, name });
+    const res = await call<{ token: string; pending?: boolean }>(KB_EVENTS.claim, { code, name });
     if (!res.ok) return res.error;
+    if (res.pending) return "等待房主或其他玩家上线确认";
     store.set(tokenKey(code), res.token);
     store.set("kb-name", name);
     const again = await call<{ snapshot: KBRoomSnapshot }>(KB_EVENTS.join, { code, token: res.token });
@@ -90,17 +105,17 @@ export function useKBRoom(code: string) {
     return null;
   }
   async function lobby(action: KBLobbyAction) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(KB_EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
   }
   async function play(cardIds: string[], version: number) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(KB_EVENTS.command, { code, token, command: { type: "PLAY", cardIds, version } });
     return res.ok ? null : res.error;
   }
   const now = () => Date.now() + offset.current;
-  return { snap, error, connected, now, claim, lobby, play };
+  return { snap, error, connected, socket: socket(), now, claim, lobby, play };
 }

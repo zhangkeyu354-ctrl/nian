@@ -1,3 +1,5 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
+import { bindTokenReclaim, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -20,7 +22,7 @@ const storage = {
     } catch {}
   },
 };
-export function useSSRoom() {
+export function useSSRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<SSSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -29,16 +31,16 @@ export function useSSRoom() {
     latest = useRef<SSSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("ss:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("ss:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: SSSnapshot) => {
     latest.current = s;
     offset.current = s.serverNow - Date.now();
     setSnapshot(s);
   };
-  const request = (event: string, data: unknown): Promise<SSAck> =>
+  const request = (event: string, data: unknown): Promise<SSAck & TokenRoomAck> =>
     new Promise((resolve) => {
       if (!socket.current?.connected)
         return resolve({ ok: false, error: "连接已断开，正在重连…" });
@@ -49,17 +51,32 @@ export function useSSRoom() {
           resolve(err ? { ok: false, error: "连接超时，请重试" } : ack);
         });
     });
+  const clearSeat = () => {
+    token.current = "";
+    try { localStorage.removeItem("ss:" + code.current); } catch {}
+  };
   const sync = async () => {
     if (!code.current) return;
     const a = await request(E.join, {
       code: code.current,
       ...(token.current ? { token: token.current } : {}),
     });
+    if (a.replaced) clearSeat();
     if (!a.ok) setError(a.error ?? "无法加入房间");
   };
   useEffect(() => {
     const s = io({ transports: ["websocket", "polling"] });
     socket.current = s;
+    bindTokenReclaim(s, "ss", () => code.current, fresh => {
+      token.current = fresh;
+      storage.set("ss:" + code.current, fresh);
+      setError("");
+      void sync();
+    }, setError, () => {
+      clearSeat();
+      void sync();
+      setError("座位已在其他设备登录");
+    });
     s.on("connect", () => {
       setOnline(true);
       void sync();
@@ -67,8 +84,10 @@ export function useSSRoom() {
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
+    const stopGuard = roomSyncGuard(s, "ss", () => code.current, () => latest.current?.version, sync);
     window.render_game_to_text = () => JSON.stringify(latest.current);
     return () => {
+      stopGuard();
       s.disconnect();
       socket.current = null;
     };
@@ -87,6 +106,10 @@ export function useSSRoom() {
   };
   const claim = async (name: string) => {
     const a = await request(E.claim, { code: code.current, name });
+    if (a.pending) {
+      setError("等待房主或其他玩家上线确认");
+      return false;
+    }
     if (a.ok && a.token) {
       token.current = a.token;
       storage.set("ss:" + code.current, a.token);
@@ -97,6 +120,7 @@ export function useSSRoom() {
   };
   return {
     snapshot,
+    socket: socket.current,
     online,
     pending,
     error,
@@ -126,6 +150,7 @@ export function useSSRoom() {
           code: code.current,
           ...(token.current ? { token: token.current } : {}),
         });
+        if (a.replaced) clearSeat();
         if (!a.ok) {
           setError(a.error ?? "房间不存在");
           return false;

@@ -1,3 +1,5 @@
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
+import { useRoomDissolve } from "../RoomDissolve.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import type { CNView } from "../../../../packages/codenames/src/privacy.ts";
@@ -9,6 +11,7 @@ import type {
 } from "../../../../packages/shared/src/cn-protocol.ts";
 import { createCNRoom, savedName, useCNRoom } from "./cn-net.ts";
 import { EndFX, FeedbackBanner } from "./cn-fx.tsx";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./cn.css";
 
 const TEAM_NAME: Record<Team, string> = { red: "红队", blue: "蓝队" };
@@ -21,7 +24,7 @@ const goRoom = (code: string) => {
   dispatchEvent(new PopStateEvent("popstate"));
 };
 
-export function Codenames() {
+export function Codenames(credentials: { code?: string; token?: string } = {}) {
   const [room, setRoom] = useState(roomFromUrl);
   useEffect(() => {
     document.title = "行动代号 · 桌游合集";
@@ -29,7 +32,7 @@ export function Codenames() {
     addEventListener("popstate", on);
     return () => removeEventListener("popstate", on);
   }, []);
-  return <div className="cn-app">{room ? <Room code={room} /> : <Home />}</div>;
+  return <div className="cn-app">{(credentials.code ?? room) ? <Room code={(credentials.code ?? room)!} token={credentials.token} /> : <Home />}</div>;
 }
 
 function Masthead({ small }: { small?: boolean }) {
@@ -126,11 +129,15 @@ function useShareUrl(code: string) {
 
 type Net = ReturnType<typeof useCNRoom>;
 
-function Room({ code }: { code: string }) {
-  const net = useCNRoom(code);
+function Room({ code, token }: { code: string; token?: string }) {
+  const net = useCNRoom(code, { token });
+  const dissolve = useRoomDissolve(net.socket, "cn", code, "cn-seat-" + code);
   const snap = net.snap;
+  if (dissolve.closed) return <main className="cn-home"><Masthead small /><section className="cn-panel"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
+  const approval = <SeatReclaimDialog socket={net.socket} game="cn" code={code} />;
   if (!snap)
-    return (
+    return (<>
+      {approval}
       <main className="cn-home">
         <Masthead small />
         <section className="cn-panel">
@@ -146,20 +153,26 @@ function Room({ code }: { code: string }) {
           )}
         </section>
       </main>
-    );
+    </>);
   return (
     <>
+      {approval}
+      {snap.stage === "game" && !snap.mySeat && <details className="cn-panel"><summary>换设备接回原座位</summary><JoinForm claim={net.claim} reclaimError={net.error} /></details>}
       {!net.connected && <p className="cn-offline">连接中断，正在重新连接…</p>}
       {snap.stage === "game" && snap.view ? (
         <Game snap={snap} view={snap.view} net={net} />
       ) : (
         <Lobby snap={snap} net={net} />
       )}
+      {!token && snap.mySeat && snap.players.some(player => player.playerId === snap.mySeat && player.host) && <section className="cn-panel">
+        <button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>
+        {dissolve.error && <p role="alert">{dissolve.error}</p>}
+      </section>}
     </>
   );
 }
 
-function JoinForm({ claim }: { claim: Net["claim"] }) {
+function JoinForm({ claim, reclaimError }: { claim: Net["claim"]; reclaimError?: string }) {
   const [name, setName] = useState(savedName);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -175,9 +188,9 @@ function JoinForm({ claim }: { claim: Net["claim"] }) {
       }}
     >
       <h2>输入你的昵称</h2>
-      {error && (
+      {(reclaimError || error) && (
         <p className="cn-error" role="alert">
-          {error}
+          {reclaimError || error}
         </p>
       )}
       <input
@@ -253,7 +266,7 @@ function Lobby({ snap, net }: { snap: CNRoomSnapshot; net: Net }) {
       </section>
 
       {!me ? (
-        <JoinForm claim={net.claim} />
+        <JoinForm claim={net.claim} reclaimError={net.error} />
       ) : (
         <>
           <section className="cn-panel">
@@ -418,6 +431,9 @@ function Game({ snap, view, net }: { snap: CNRoomSnapshot; view: CNView; net: Ne
   const left = Math.max(0, view.deadline - now);
   const total = view.phase === "clue" ? view.timing.clueMs : view.timing.guessMs;
   const cmd = useAct((c: CNClientCommand) => net.send(c));
+  useRoomErrorToast(net.error || cmd.error);
+  const statusRef = useRef<HTMLElement>(null);
+  const { turnFlash } = useTurnAlert(giving || amOperator, { bannerRef: statusRef, sound: false });
   const [selected, setSelected] = useState<number | null>(null);
   const [drawer, setDrawer] = useState<"" | "log" | "players">("");
   // 剩余 = 总数（先手 9、后手 8）− 已翻开；队员也能这样算，不泄露秘密
@@ -450,7 +466,7 @@ function Game({ snap, view, net }: { snap: CNRoomSnapshot; view: CNView; net: Ne
 
   return (
     <main className={`cn-game turn-${over ? view.winner : view.turn}${over ? " over" : ""}`} data-testid="cn-game">
-      <header className="cn-status">
+      <header ref={statusRef} className={"cn-status" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="cn-back" href="/" aria-label="返回桌游合集">
           ←
         </a>

@@ -1,3 +1,5 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -20,7 +22,7 @@ const storage = {
     } catch {}
   },
 };
-export function useSKRoom() {
+export function useSKRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<SKSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
@@ -30,9 +32,9 @@ export function useSKRoom() {
     latest = useRef<SKSnapshot | null>(null),
     busy = useRef(false),
     code = useRef(
-      new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
     ),
-    token = useRef(storage.get("sk:" + code.current) ?? "");
+    token = useRef(credentials?.token ?? storage.get("sk:" + code.current) ?? "");
   const offset = useRef(0);
   const apply = (s: SKSnapshot) => {
     latest.current = s;
@@ -50,17 +52,32 @@ export function useSKRoom() {
           resolve(err ? { ok: false, error: "连接超时，请重试" } : ack);
         });
     });
+  const clearSeat = () => {
+    token.current = "";
+    try { localStorage.removeItem("sk:" + code.current); } catch {}
+  };
   const sync = async () => {
     if (!code.current) return;
     const a = await request(E.join, {
       code: code.current,
       ...(token.current ? { token: token.current } : {}),
     });
+    if (a.replaced) clearSeat();
     if (!a.ok) setError(a.error ?? "无法加入房间");
   };
   useEffect(() => {
     const s = io({ transports: ["websocket", "polling"] });
     socket.current = s;
+    bindTokenReclaim(s, "sk", () => code.current, fresh => {
+      token.current = fresh;
+      storage.set("sk:" + code.current, fresh);
+      setError("");
+      void sync();
+    }, setError, () => {
+      clearSeat();
+      void sync();
+      setError("座位已在其他设备登录");
+    });
     s.on("connect", () => {
       setOnline(true);
       void sync();
@@ -68,12 +85,14 @@ export function useSKRoom() {
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
+    const stopGuard = roomSyncGuard(s, "sk", () => code.current, () => latest.current?.version, sync);
     s.on(E.emoted, (m: { seat: number; emoji: string; at: number }) => {
       setEmotes((list) => [...list.filter((x) => Date.now() - x.at < 3000), { ...m, at: Date.now() }]);
       setTimeout(() => setEmotes((list) => list.filter((x) => Date.now() - x.at < 2900)), 3000);
     });
     window.render_game_to_text = () => JSON.stringify(latest.current);
     return () => {
+      stopGuard();
       s.disconnect();
       socket.current = null;
     };
@@ -92,6 +111,10 @@ export function useSKRoom() {
   };
   const claim = async (name: string) => {
     const a = await request(E.claim, { code: code.current, name });
+    if (a.pending) {
+      setError("等待房主或其他玩家上线确认");
+      return false;
+    }
     if (a.ok && a.token) {
       token.current = a.token;
       storage.set("sk:" + code.current, a.token);
@@ -102,6 +125,7 @@ export function useSKRoom() {
   };
   return {
     snapshot,
+    socket: socket.current,
     online,
     pending,
     error,
@@ -131,6 +155,7 @@ export function useSKRoom() {
           code: code.current,
           ...(token.current ? { token: token.current } : {}),
         });
+        if (a.replaced) clearSeat();
         if (!a.ok) {
           setError(a.error ?? "房间不存在");
           return false;

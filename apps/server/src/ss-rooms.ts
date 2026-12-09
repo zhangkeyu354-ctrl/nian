@@ -1,3 +1,5 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -60,6 +62,7 @@ const GAME = new Set([
   "NEXT_ROUND",
 ]);
 export class SSRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(
     public file: SSFile,
@@ -206,12 +209,10 @@ export class SSRoom {
             this.file.events = events;
             this.file.seconds = seconds;
             this.file.firstGuard = firstGuard;
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "RANDOM_GUARD":
             this.file.firstGuard = "random";
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           case "READY":
             this.file.players[seat].ready = !this.file.players[seat].ready;
@@ -243,7 +244,6 @@ export class SSRoom {
             if (c.type === "KICK")
               ensure(Number.isInteger(gone) && gone > 0 && this.file.players[gone], "不能移出这个座位");
             this.file.players.splice(gone, 1);
-            this.file.players.forEach((p) => (p.ready = false));
             if (typeof this.file.firstGuard === "number") {
               this.file.firstGuard =
                 this.file.firstGuard > gone
@@ -372,7 +372,9 @@ export function attachSodaSmugglers(
     }
   }
   const channel = (code: string) => "ss:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "ss", rooms, directory, channel);
   const broadcast = (r: SSRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const s = io.sockets.sockets.get(id);
       if (s) s.emit(E.update, r.snapshot(s.data.ssToken, clock()));
@@ -396,7 +398,7 @@ export function attachSodaSmugglers(
   }, opts.tickMs ?? 250);
   timer.unref();
   const close = () => clearInterval(timer);
-  io.engine.on("close", close);
+  onEngineClose(io, close);
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const r = socket.data.ssRoom as SSRoom | undefined;
@@ -453,9 +455,13 @@ export function attachSodaSmugglers(
       rooms.set(code, r);
       return { code };
     });
+    lifecycle.attach(socket, broadcast);
     handle(E.join, (req) => {
       const r = find(req.code);
-      if (req.token !== undefined) ensure(r.me(req.token), "入座凭证无效");
+      if (req.token !== undefined && !r.me(req.token)) {
+        attach(r);
+        return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot(undefined, clock()) };
+      }
       if (r.tick(clock())) broadcast(r);
       attach(r, req.token);
       broadcast(r);
@@ -464,6 +470,8 @@ export function attachSodaSmugglers(
     handle(E.claim, (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.ssToken), "已经入座");
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);
       broadcast(r);

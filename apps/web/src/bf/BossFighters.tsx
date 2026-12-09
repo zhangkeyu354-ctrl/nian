@@ -1,3 +1,4 @@
+import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -25,6 +26,7 @@ import {
 } from "../../../../packages/boss-fighters/src/index.ts";
 import type { BFRoomSnapshot, BFView } from "../../../../packages/shared/src/bf-protocol.ts";
 import { feel } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createBFRoom, savedName, useBFRoom } from "./bf-net.ts";
 import { ICON_PATHS } from "./icon-paths.ts";
 import "./bf.css";
@@ -219,9 +221,9 @@ export function Story({ mode, bossId, moment, open = true, inBook = false }: { m
 const raceName = (id: string | null, lv = 1) => (id ? IDENTITIES[id]?.levelNames[lv - 1] ?? id : "未选");
 const clsName = (id: string | null, lv = 1) => (id ? IDENTITIES[id]?.levelNames[lv - 1] ?? id : "未选");
 
-export function BossFighters() {
+export function BossFighters(credentials: { code?: string; token?: string } = {}) {
   const q = new URLSearchParams(location.search);
-  const room = q.get("room")?.toUpperCase() ?? "";
+  const room = credentials.code ?? q.get("room")?.toUpperCase() ?? "";
   const [err, setErr] = useState("");
   useEffect(() => {
     document.title = "魔王试炼：码上开战";
@@ -232,12 +234,15 @@ export function BossFighters() {
     });
   }, [room]);
   if (!room) return <div className="bf-world bf-center">{err || "正在创建房间…"}</div>;
-  return <RoomView code={room} />;
+  return <RoomView code={room} token={credentials.token} />;
 }
 
-function RoomView({ code }: { code: string }) {
-  const net = useBFRoom(code);
+function RoomView({ code, token }: { code: string; token?: string }) {
+  const net = useBFRoom(code, { token });
+  useRoomErrorToast(net.error);
   const { snap } = net;
+  const bfMyTurn = !!snap && snap.stage === "game" && !!snap.view && snap.view.actor !== null && snap.view.actor === snap.seats.findIndex((s) => s.id === snap.me);
+  useTurnAlert(bfMyTurn);
   const bossNow = snap?.stage === "game" && snap.view ? snap.view.bossId : null;
   useEffect(() => {
     setMusic(trackFor(bossNow));
@@ -248,6 +253,7 @@ function RoomView({ code }: { code: string }) {
   const seated = snap.seats.some((s) => s.id === snap.me);
   const known = !!snap.me;
   return (
+    <TokenRoomLifecycle socket={net.socket} game="bf" code={code} host={!token && (snap.seats.some(player => player.id === snap.me && player.host))} buttonClass="bf-btn" tokenKey={"bf-seat-" + code} actionTarget=".bf-top, .bf-title">
     <div className="bf-world" data-testid="bf-root" style={{ ["--bf-bgimg" as string]: `url(${bgUrl(snap.stage === "game" && snap.view ? snap.view.bossId : null)})` }}>
       <CardZoom />
       {!net.connected && <div className="bf-reconnect" role="status">重连中…</div>}
@@ -259,6 +265,7 @@ function RoomView({ code }: { code: string }) {
         <Battle net={net} snap={snap} />
       )}
     </div>
+    </TokenRoomLifecycle>
   );
 }
 
@@ -284,7 +291,7 @@ function Join({ net, snap }: { net: Net; snap: BFRoomSnapshot }) {
         加入冒险
       </button>
       {snap.stage === "game" && <p className="bf-note">战斗进行中，加入后先观战；有机器人座位时下一场可以顶替。</p>}
-      {msg && <p className="bf-error">{msg}</p>}
+      {(net.error || msg) && <p className="bf-error">{net.error || msg}</p>}
     </div>
   );
 }

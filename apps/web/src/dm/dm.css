@@ -3,7 +3,7 @@
   --paper: #fff8e9;
   --accent: #e3268c;
   box-sizing: border-box;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   background: #17141e;
   color: var(--ink);
   padding: 18px max(18px, calc((100vw - 1260px) / 2)) 48px;
@@ -92,7 +92,7 @@
   display: flex;
   gap: 10%;
   align-items: center;
-  min-height: 75vh;
+  min-height: calc(75 * var(--app-vh, 1vh));
   max-width: 1000px;
   margin: auto;
 }
@@ -187,7 +187,7 @@
   border-radius: 50%;
   background:
     linear-gradient(#201322aa, #201322aa),
-    url("/assets/dying-message-original/table-wood.webp") center/100% auto;
+    repeating-linear-gradient(93deg, #49302c 0 18px, #553632 18px 29px, #412a29 29px 44px);
   box-shadow:
     0 0 0 2px #605063,
     inset 0 0 0 3px #655166,
@@ -556,14 +556,14 @@
   background: #241e2e;
   color: #fff;
   max-width: 95vw;
-  max-height: 95dvh;
+  max-height: calc(95 * var(--app-vh, 1dvh));
 }
 .dm-zoom::backdrop {
   background: #0c0813de;
 }
 .dm-zoom img {
   display: block;
-  max-height: 78dvh;
+  max-height: calc(78 * var(--app-vh, 1dvh));
   max-width: 85vw;
   object-fit: contain;
   margin-top: 10px;
@@ -738,7 +738,7 @@
     gap: 8px;
   }
   .dm-home {
-    min-height: 75vh;
+    min-height: calc(75 * var(--app-vh, 1vh));
     gap: 20px;
     align-items: flex-start;
     padding-top: 26px;

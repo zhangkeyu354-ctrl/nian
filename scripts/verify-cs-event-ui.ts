@@ -33,14 +33,14 @@ try {
     room.start(tokens[0], 1000, () => 0.25);
     let state = room.file.state!;
     state = reduceGame(state, { type: "start", seat: 0, location: "location-1" }, 1000, () => 0);
-    state = reduceGame(state, { type: "tick" }, 61000, () => 0);
-    for (const tile of state.board!.tiles) state = reduceGame(state, { type: "mark", seat: 0, tile, option: 0 }, 62000);
-    state = reduceGame(state, { type: "brief", seat: 0 }, 63000);
-    for (let i = 0; i < 5; i++) state = reduceGame(state, { type: "next_speaker", seat: 0 }, 64000, () => 0.25);
+    state = reduceGame(state, { type: "tick" }, 181000, () => 0);
+    for (const tile of state.board!.tiles) state = reduceGame(state, { type: "mark", seat: 0, tile, option: 0 }, 182000);
+    state = reduceGame(state, { type: "brief", seat: 0 }, 183000);
+    for (let i = 0; i < 5; i++) state = reduceGame(state, { type: "next_speaker", seat: 0 }, 184000, () => 0.25);
     // 事件放在牌堆顶，紧接着放线索板，便于验证“扭转局势无人适用时再抽一块”的流程。
     state = { ...state, orangeDeck: [id, ...state.orangeDeck.filter((tile) => tile !== id && !tile.startsWith("event-")), ...state.orangeDeck.filter((tile) => tile !== id && tile.startsWith("event-"))] };
     room.file.state = state;
-    room.command(tokens[0], { type: "draw", seat: 0 }, 65000);
+    room.command(tokens[0], { type: "draw", seat: 0 }, 185000);
     return { room, tokens };
   };
   const openSeat = async (code: string, token: string) => {
@@ -64,7 +64,7 @@ try {
   await page.locator(".cs-event-panel .cs-event-choices").first().getByRole("button", { name: "死因" }).click();
   await page.locator(".cs-event-panel .cs-event-choices").nth(1).getByRole("button", { name: "重伤" }).click();
   await page.getByRole("button", { name: "移动标记" }).click();
-  await page.getByRole("heading", { name: "案件板" }).waitFor();
+  await page.locator(".cs-case-trigger i").waitFor();
   if (String(room.file.state?.phase) !== "round2_search" || room.file.state?.board?.markers.death !== 1) throw new Error("事件操作没有回到搜证");
   if (errors.length) throw new Error(errors.join("; "));
   console.log(JSON.stringify({ ok: true, event: "错误信息", marker: room.file.state.board.markers.death }));
@@ -87,6 +87,7 @@ try {
       const opened = await openSeat(current.file.code, seatTokens[seat]);
       if (id === "event-03") {
         // 第一局没有“上一局破案者”：扭转局势作废，专家直接看到再抽的一块线索板，再选旧板替换。
+        await opened.page.locator(".cs-case-trigger").click();
         await opened.page.getByText("新抽到的板（只有你看得到）").waitFor();
         await opened.page.screenshot({ path: "output/cs-ui/polish/event-03-after.png", fullPage: true });
         const select = opened.page.locator(".cs-drawn select");

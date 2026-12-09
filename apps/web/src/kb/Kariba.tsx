@@ -1,8 +1,10 @@
+import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import { ANIMALS, previewKB, valueOf, type KBEvent } from "../../../../packages/kariba/src/index.ts";
 import type { KBRoomSnapshot } from "../../../../packages/shared/src/kb-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createKBRoom, savedName, useKBRoom } from "./kb-net.ts";
 import { confetti, dropLifted, liftFromHand, playFlights } from "./fx.ts";
 import "./kb.css";
@@ -24,9 +26,9 @@ export const Art = ({ v, cls = "" }: { v: number; cls?: string }) => (
 );
 const TEAM = ["A", "B", "C", "D"];
 
-export function Kariba() {
+export function Kariba(credentials: { code?: string; token?: string } = {}) {
   const q = new URLSearchParams(location.search);
-  const room = q.get("room")?.toUpperCase() ?? "";
+  const room = credentials.code ?? q.get("room")?.toUpperCase() ?? "";
   const [err, setErr] = useState("");
   useEffect(() => {
     if (room) return;
@@ -36,15 +38,17 @@ export function Kariba() {
     });
   }, [room]);
   if (!room) return <div className="kb-world kb-center">{err || "正在创建房间…"}</div>;
-  return <KBRoomView code={room} />;
+  return <KBRoomView code={room} token={credentials.token} />;
 }
 
-function KBRoomView({ code }: { code: string }) {
-  const net = useKBRoom(code);
+function KBRoomView({ code, token }: { code: string; token?: string }) {
+  const net = useKBRoom(code, { token });
+  useRoomErrorToast(net.error);
   const { snap } = net;
   if (net.error && !snap) return <div className="kb-world kb-center">{net.error}<a href="/">回大厅</a></div>;
   if (!snap) return <div className="kb-world kb-center">正在进入房间…</div>;
   return (
+    <TokenRoomLifecycle socket={net.socket} game="kb" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="kb-btn" tokenKey={"kb-seat-" + code} actionTarget=".kb-top, .kb-lobby .kb-logo">
     <div className="kb-world" data-testid="kb-root">
       {!net.connected && <div className="kb-reconnect" role="status">重连中…</div>}
       {!snap.mySeat ? (
@@ -55,6 +59,7 @@ function KBRoomView({ code }: { code: string }) {
         <Game net={net} snap={snap} />
       )}
     </div>
+    </TokenRoomLifecycle>
   );
 }
 
@@ -71,8 +76,8 @@ function Join({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
       <button className="kb-btn kb-primary" data-testid="kb-claim" onClick={async () => setMsg((await net.claim(name)) ?? "")}>
         加入房间
       </button>
-      {snap.stage === "game" && <p className="kb-note">游戏已经开始，只能旁观。</p>}
-      {msg && <p className="kb-error">{msg}</p>}
+      {snap.stage === "game" && <p className="kb-note">游戏已经开始。输入原昵称接回座位。</p>}
+      {(net.error || msg) && <p className="kb-error">{net.error || msg}</p>}
     </div>
   );
 }
@@ -253,6 +258,7 @@ function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
   const v = snap.view!;
   const seat = v.you;
   const myTurn = v.phase === "PLAY" && v.turn === seat;
+  useTurnAlert(myTurn, { sound: false });
   const [sel, setSel] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState("");

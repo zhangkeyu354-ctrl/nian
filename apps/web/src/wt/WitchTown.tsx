@@ -1,8 +1,14 @@
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
+import { useRoomDissolve } from "../RoomDissolve.tsx";
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import { io, type Socket } from "socket.io-client";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { Candle, Portrait, RoomArt, Sigil } from "./Art.tsx";
+import { WtRulesButton } from "./Rules.tsx";
 import "./world.css";
 import "./live.css";
 import { CARDS as CARD_DATA, CHARACTERS } from "../../../../packages/witch-town/src/data.ts";
@@ -130,15 +136,19 @@ function describe(e: any, nameOf: (id?: string) => string) {
 }
 
 /* ================================================================ app */
-export function WitchTown() {
+export function WitchTown(party: { code?: string; token?: string } = {}) {
   const params = new URLSearchParams(location.search);
-  const [code, setCode] = useState(() => (params.get("room") ?? "").toUpperCase());
+  // 派对房带着座位凭证进来：先记到本地，下面的重连逻辑就会直接用它入座
+  if (party.code && party.token && loadSeat(party.code)?.token !== party.token) saveSeat(party.code, { name: "", claimKey: "", token: party.token });
+  const [code, setCode] = useState(() => (party.code ?? params.get("room") ?? "").toUpperCase());
   const [snap, setSnap] = useState<WTRoomSnapshot | null>(null);
   const snapRef = useRef<WTRoomSnapshot | null>(null);
   const [conn, setConn] = useState<"connecting" | "online" | "offline">("connecting");
   const [toast, setToast] = useState("");
+  const [reclaimWaiting, setReclaimWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const socket = useMemo<Socket>(() => io({ autoConnect: false, transports: ["websocket", "polling"] }), []);
+  const dissolve = useRoomDissolve(socket, "wt", code, "wt-seat-" + code);
   const [name, setName] = useState(() => { try { return localStorage.getItem("wt-name") ?? ""; } catch { return ""; } });
 
   const accept = useCallback((s: WTRoomSnapshot) => { if (snapRef.current && s.code === snapRef.current.code && s.version < snapRef.current.version) return; snapRef.current = s; setSnap(s); }, []);
@@ -147,6 +157,13 @@ export function WitchTown() {
     socket.timeout(8000).emit(event, payload, (err: unknown, r: any) => err ? rej(new Error("TIMEOUT")) : r?.ok ? res(r.data) : rej(new Error(r?.error ?? "WT_ERROR")));
   }), [socket]);
   const say = (t: string) => { setToast(t); };
+  useRoomErrorToast(toast);
+  const wtView = snap?.view as AnyView;
+  const wtMyTurn = !!wtView && !!wtView.me && (
+    (wtView.phase === "day" && wtView.currentPlayerId === wtView.me) ||
+    wtView.pendingChoice?.playerId === wtView.me
+  );
+  useTurnAlert(wtMyTurn);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2800); return () => clearTimeout(t); }, [toast]);
 
   const rejoin = useCallback(async () => {
@@ -156,20 +173,41 @@ export function WitchTown() {
       if (saved?.token) accept(await call<WTRoomSnapshot>(WT_EVENTS.join, { code, token: saved.token }));
       else if (saved?.claimKey && saved.name) { // first claim's ACK may have been lost: replay identical claim
         const r = await call<any>(WT_EVENTS.claim, { code, name: saved.name, claimKey: saved.claimKey });
+        if (r.pending) { setReclaimWaiting(true); return; }
         saveSeat(code, { ...saved, token: r.token, playerId: r.playerId }); accept(r.snapshot);
       } else accept(await call<WTRoomSnapshot>(WT_EVENTS.join, { code, token: null }));
-    } catch (e) { say(errText((e as Error).message)); }
+    } catch (e) {
+      if ((e as Error).message === "BAD_CREDENTIAL" && saved?.token) {
+        localStorage.removeItem("wt-seat-" + code);
+        try { accept(await call<WTRoomSnapshot>(WT_EVENTS.join, { code, token: null })); } catch { /* connection may have closed */ }
+        say("座位已在其他设备登录");
+      } else say(errText((e as Error).message));
+    }
   }, [code, call, accept]);
 
   useEffect(() => {
+    const stopGuard = roomSyncGuard(socket, "wt", () => code, () => snapRef.current?.version, rejoin);
     socket.on("connect", () => { setConn("online"); void rejoin(); });
     socket.on("disconnect", () => setConn("offline"));
     socket.on(WT_EVENTS.update, (s: WTRoomSnapshot) => accept(s));
+    bindTokenReclaim(socket, "wt", () => code, fresh => {
+      setReclaimWaiting(false);
+      saveSeat(code, { name: loadSeat(code)?.name ?? "", claimKey: "", token: fresh });
+      void rejoin();
+    }, error => {
+      setReclaimWaiting(false);
+      localStorage.removeItem("wt-seat-" + code);
+      say(error);
+    }, () => {
+      localStorage.removeItem("wt-seat-" + code);
+      void rejoin();
+      say("座位已在其他设备登录");
+    });
     socket.connect();
     const back = () => { if (document.visibilityState === "visible" && !socket.connected) socket.connect(); };
     document.addEventListener("visibilitychange", back);
-    return () => { socket.removeAllListeners(); socket.disconnect(); document.removeEventListener("visibilitychange", back); };
-  }, [socket, rejoin, accept]);
+    return () => { stopGuard(); socket.removeAllListeners(); socket.disconnect(); document.removeEventListener("visibilitychange", back); };
+  }, [socket, rejoin, accept, code]);
 
   async function act(action: any) {
     if (busy) return false;
@@ -204,14 +242,25 @@ export function WitchTown() {
     saveSeat(c, saved); // persist secret BEFORE sending, so a lost ACK can be replayed
     try {
       const r = await call<any>(WT_EVENTS.claim, { code: c, name: saved.name, claimKey: saved.claimKey });
+      if (r.pending) {
+        history.replaceState(null, "", `/?game=wt&room=${c}`);
+        setCode(c);
+        setReclaimWaiting(true);
+        return;
+      }
       saveSeat(c, { ...saved, token: r.token, playerId: r.playerId });
       history.replaceState(null, "", `/?game=wt&room=${c}`);
       setCode(c); accept(r.snapshot); feel("submit");
     } catch (e) { say(errText((e as Error).message)); }
   }
 
-  if (!snap || !code) return <Entrance name={name} setName={setName} code={code} setCode={setCode} create={create} claim={claim} conn={conn} toast={toast} snap={snap}/>;
-  return <Table snap={snap} act={act} busy={busy} conn={conn} toast={toast} say={say} name={name} setName={setName} claim={claim}/>;
+  if (dissolve.closed) return <main className="wt-world wt-entrance"><p role="status">房间已解散</p><a href="/">返回大厅</a></main>;
+  const canDissolve = !party.code && !!snap?.mySeat && snap.players.some(player => player.id === snap.mySeat && player.host);
+  const roomAction = canDissolve && <><button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>{dissolve.error && <p role="alert">{dissolve.error}</p>}</>;
+  return <><SeatReclaimDialog socket={socket} game="wt" code={code} />
+    {!snap || !code || !snap.mySeat ? <Entrance name={name} setName={setName} code={code} setCode={setCode} create={create} claim={claim} conn={conn} toast={reclaimWaiting ? "等待房主或其他玩家上线确认" : toast} snap={snap}/> :
+      <Table snap={snap} act={act} busy={busy} conn={conn} toast={toast} say={say} name={name} setName={setName} claim={claim} roomAction={roomAction}/>}
+  </>;
 }
 
 /* ---------------------------------------------------------- entrance */
@@ -229,6 +278,7 @@ function Entrance({ name, setName, code, setCode, create, claim, conn, toast }: 
           <button className="wt-primary" data-testid="wt-create" disabled={conn !== "online"} onClick={() => create(cap)}>{conn === "online" ? `创建 ${cap} 人房间` : "正在连接服务器…"}</button>
           <div className="wt-entry-join"><input data-testid="wt-code" value={joinCode} maxLength={8} placeholder="房间号" onChange={e => setJoinCode(e.target.value.toUpperCase())}/><button data-testid="wt-join" disabled={joinCode.length < 8 || conn !== "online"} onClick={() => { setCode(joinCode); claim(joinCode); }}>{conn === "online" ? "加入" : "正在连接服务器…"}</button></div>
         </>}
+        <WtRulesButton/>
         <p className="wt-entry-status">{conn === "online" ? "已连接服务器" : conn === "offline" ? "连接中断，正在重连…" : "正在连接…"}</p>
       </section>
     </div>
@@ -239,7 +289,7 @@ function Entrance({ name, setName, code, setCode, create, claim, conn, toast }: 
 /* ============================================================== table */
 type Sel = { card: Card; witness?: boolean; step: "target" | "recipient" | "alibi" | "curse"; targetId?: string; recipientId?: string; removeIds: string[]; blueId?: string };
 
-function Table({ snap, act, busy, conn, toast, say, name, setName, claim }: any) {
+function Table({ snap, act, busy, conn, toast, say, name, setName, claim, roomAction }: any) {
   const v: AnyView | null = snap.view;
   const me: string | null = snap.mySeat;
   const priv = v?.private ?? null;
@@ -432,7 +482,7 @@ function Table({ snap, act, busy, conn, toast, say, name, setName, claim }: any)
   const hiddenMine: any[] = (priv?.tryals ?? []).filter((t: any) => !t.revealed);
   function eventPanel(): React.ReactNode {
     if (snap.stage === "lobby") return <div className="wt-lobby-form">
-      <div className="wt-section-label"><b>房间 {snap.code}</b><span>{snap.players.length}/{snap.capacity}席</span></div>
+      <div className="wt-section-label"><b>房间 {snap.code}</b><span>{snap.players.length}/{snap.capacity}席</span></div><WtRulesButton/>
       {!me && <><label>你的昵称<input data-testid="wt-name" value={name} maxLength={12} onChange={e => setName(e.target.value)}/></label><button className="wt-primary" data-testid="wt-claim" disabled={conn !== "online" || snap.players.length >= snap.capacity} onClick={() => claim(snap.code)}>{conn !== "online" ? "正在连接服务器…" : snap.players.length >= snap.capacity ? "房间已满" : "入座"}</button></>}
       <button className="wt-invite" data-testid="wt-invite" onClick={async () => { const url = `${location.origin}/?game=wt&room=${snap.code}`; try { if (navigator.share) await navigator.share({ title: "女巫镇", text: `来女巫镇入座：房间 ${snap.code}`, url }); else { await navigator.clipboard.writeText(url); say("邀请链接已复制"); } } catch { /* cancelled */ } }}>邀请朋友入座 ↗</button>
       <div className="wt-lobby-list">{snap.players.map((p: any, i: number) => <div key={p.id} className={p.ready ? "is-ready" : ""}><b>{i + 1}</b><span>{p.name}{p.id === me ? "（我）" : ""}</span><em>{p.host ? "房主 · " : ""}{p.ready ? "已准备" : "未准备"}{p.connected ? "" : " · 离线"}</em></div>)}</div>
@@ -585,7 +635,7 @@ function Table({ snap, act, busy, conn, toast, say, name, setName, claim }: any)
         <h3>已公开审判牌</h3>{p.revealedTryals.length ? <div className="wt-detail-revealed">{p.revealedTryals.map((k: string, j: number) => <Tryal key={j} number={j + 1} revealed kind={k}/>)}</div> : <p>无</p>}</>; }
     if (sheet.kind === "parris") { const pool: Card[] = (v?.discard ?? []).filter((c: Card) => cardInfo(c.kind).color !== "black");
       return <><span className="wt-kicker">牧师 · 每局两次 · 代替抽牌</span><h2>从弃牌堆取牌</h2><p>最多选2张，取回后回合结束。</p><div className="wt-loot-cards">{pool.map(c => <CardFace key={c.id} card={c} compact selected={parrisPick.includes(c.id)} onClick={() => setParrisPick(x => x.includes(c.id) ? x.filter(y => y !== c.id) : x.length < 2 ? [...x, c.id] : x)}/>)}{!pool.length && <p>弃牌堆没有可取的牌。</p>}</div><button className="wt-primary" disabled={busy || !myTurn} onClick={async () => { if (await act({ type: "PARRIS_DRAW", cardIds: parrisPick })) setSheet(null); }}>取回 {parrisPick.length} 张并结束回合</button></>; }
-    if (sheet.kind === "menu") return <><span className="wt-kicker">房间 {snap.code}</span><h2>女巫镇</h2><p>{v?.notices?.join(" · ") ?? "部分张数待官方核实"}。规则依据《Salem 1692》官方规则书（第15印次）。</p><button onClick={() => setSheet({ kind: "records" })}>公开记录</button><button onClick={async () => { const url = `${location.origin}/?game=wt&room=${snap.code}`; try { await navigator.clipboard.writeText(url); say("邀请链接已复制"); } catch { say(url); } }}>复制房间链接</button></>;
+    if (sheet.kind === "menu") return <><span className="wt-kicker">房间 {snap.code}</span><h2>女巫镇</h2><p>{v?.notices?.join(" · ") ?? "部分张数待官方核实"}。规则依据《Salem 1692》官方规则书（第15印次）。</p><WtRulesButton/><button onClick={() => setSheet({ kind: "records" })}>公开记录</button><button onClick={async () => { const url = `${location.origin}/?game=wt&room=${snap.code}`; try { await navigator.clipboard.writeText(url); say("邀请链接已复制"); } catch { say(url); } }}>复制房间链接</button>{roomAction}</>;
     const lines = (v?.log ?? []).map((e: any) => describe(e, nameOf)).filter(Boolean).reverse();
     return <><span className="wt-kicker">公开事件</span><h2>小镇记录</h2><div className="wt-record-list">{lines.length ? lines.map((x: string, i: number) => <p key={i}>{x}</p>) : <p>暂无记录</p>}</div></>;
   }

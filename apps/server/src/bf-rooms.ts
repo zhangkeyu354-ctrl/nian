@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { pullFolder, pushSave } from "./cloud-saves.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -482,7 +483,17 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
     if (n) console.log(`清理闲置魔王试炼房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
+  const lifecycle = tokenRoomLifecycle(io, "bf", store.rooms, dataDir, sockRoom, {
+    seatSession: true,
+    save: room => store.save(room),
+    remove: room => {
+      rmSync(join(dataDir, room.code + ".json"), { force: true });
+      store.touched.delete(room.code);
+      if (room.botTimer) clearTimeout(room.botTimer);
+    },
+  });
   const broadcast = (room: BFRoom) => {
+    lifecycle.refresh(room);
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
       if (sock) sock.emit(BF_EVENTS.update, room.snapshot(sock.data.bfSeat ?? null));
@@ -522,7 +533,7 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
           room.awaySince.set(seat, Date.now());
           // 到时间还没回来：广播"托管中"并让机器人接手
           setTimeout(() => {
-            if (room.isAway(seat)) {
+            if (store.rooms.get(room.code) === room && room.isAway(seat)) {
               broadcast(room);
               runBots(room);
             }
@@ -560,16 +571,19 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
       }
       return { code: store.create().code };
     }));
+    lifecycle.attach(socket, broadcast);
     socket.on(BF_EVENTS.join, guarded((req: { code: string; token?: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       const me = room.idByToken(req.token);
       attach(room, me);
       broadcast(room);
-      return { snapshot: room.snapshot(me) };
+      return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
     }));
     socket.on(BF_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
-      const token = room.claim(String(req.name ?? ""));
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
+      const token = room.claim(name);
       store.save(room);
       attach(room, room.idByToken(token));
       broadcast(room);

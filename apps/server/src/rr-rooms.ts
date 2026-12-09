@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -39,6 +40,7 @@ interface RRPlayerFile {
   playerId: string;
   token: string;
   name: string;
+  bot?: boolean;
 }
 /** 存档：创建参数 + 命令列表（含时间戳），重启后确定性重放恢复 */
 export interface RRRoomFile {
@@ -134,6 +136,12 @@ export class RRRoom {
       this.file.players = this.file.players.filter(
         (p) => p.playerId !== action.playerId,
       );
+    } else if (t === "ADD_BOT") {
+      if (this.file.stage !== "lobby") fail("ALREADY_STARTED");
+      if (this.file.players.length >= MAX_PLAYERS) fail("ROOM_FULL");
+      const used = new Set(this.file.players.map((p) => p.name));
+      const name = RR_BOT_NAMES.find((n) => !used.has(n)) ?? "人机";
+      this.file.players.push({ playerId: "b" + randomBytes(4).toString("hex"), token: "bot:" + randomBytes(16).toString("hex"), name, bot: true });
     } else if (t === "START") {
       // 开局；上一局结束后也可以直接再来一局
       if (this.file.stage === "game" && this.state?.phase !== "over")
@@ -169,6 +177,36 @@ export class RRRoom {
       at,
     });
   }
+  /** 人机这张图的下一次点击（时间、点哪个）；没有就返回 null */
+  botPlans() {
+    const s = this.state;
+    if (!s || s.phase !== "live" || s.cardWinner) return [];
+    const out: { player: string; at: number; obj: number }[] = [];
+    this.file.players.forEach((p, i) => {
+      if (!p.bot || !s.players.some((x) => x.id === p.playerId)) return;
+      const h = (n: number) => ((Math.imul(s.cardNo + 11, 2654435761) ^ Math.imul(i + 5, 40503) ^ Math.imul(n + 3, 97) ^ this.file.seed) >>> 0) % 1000;
+      const mine = s.taps.filter((t) => t.player === p.playerId);
+      if (mine.some((t) => t.correct)) return;
+      if (mine.length === 0) {
+        const at = s.revealAt + 1300 + h(1) * 1.8;
+        const wrong = h(2) < 150;
+        const obj = wrong ? [0, 1, 2, 3, 4].filter((o) => o !== s.card.answer)[h(3) % 4] : s.card.answer;
+        out.push({ player: p.playerId, at, obj });
+      } else if (mine.length === 1) out.push({ player: p.playerId, at: mine[0].at + 700 + h(4) * 0.6, obj: s.card.answer });
+    });
+    return out;
+  }
+  /** 到点的人机点击生效；返回是否发生了变化 */
+  botTick(at = Date.now()) {
+    let changed = false;
+    for (let i = 0; i < 6; i++) {
+      const due = this.botPlans().filter((b) => b.at <= at).sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      this.commit({ type: "TAP", player: due.player, obj: due.obj, at: Math.max(due.at, this.state!.revealAt) });
+      changed = true;
+    }
+    return changed;
+  }
   /** 到时推进（公布答案 / 下一张图）；返回是否发生了变化 */
   tick(at = Date.now()) {
     if (!this.state || this.state.phase === "over" || at < this.state.deadline)
@@ -187,7 +225,8 @@ export class RRRoom {
       players: this.file.players.map((p) => ({
         playerId: p.playerId,
         name: p.name,
-        connected: (this.connections.get(p.playerId) ?? 0) > 0,
+        connected: !!p.bot || (this.connections.get(p.playerId) ?? 0) > 0,
+        bot: !!p.bot,
         host: p.playerId === this.file.hostId,
       })),
       mySeat: me,
@@ -313,7 +352,17 @@ export function attachReflexRace(
     if (n) console.log(`清理闲置眼疾手快房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
+  const lifecycle = tokenRoomLifecycle(io, "rr", store.rooms, dataDir, sockRoom, {
+    seatSession: true,
+    save: room => store.save(room),
+    remove: room => {
+      rmSync(join(dataDir, room.code + ".json"), { force: true });
+      store.touched.delete(room.code);
+      if (room.timer) clearTimeout(room.timer);
+    },
+  });
   const broadcast = (room: RRRoom) => {
+    lifecycle.refresh(room);
     const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
@@ -334,7 +383,8 @@ export function attachReflexRace(
       () => {
         room.timer = null;
         try {
-          if (room.tick()) {
+          const botMoved = room.botTick();
+          if (room.tick() || botMoved) {
             store.save(room);
             broadcast(room);
           }
@@ -343,7 +393,7 @@ export function attachReflexRace(
         }
         schedule(room);
       },
-      Math.max(0, s.deadline - Date.now()) + 10,
+      Math.max(0, Math.min(s.deadline, ...room.botPlans().map((b) => b.at)) - Date.now()) + 10,
     );
     room.timer.unref?.();
   };
@@ -396,6 +446,7 @@ export function attachReflexRace(
         return { code: store.create().code };
       }),
     );
+    lifecycle.attach(socket, broadcast);
     socket.on(
       RR_EVENTS.join,
       guarded((req: { code: string; token?: string }) => {
@@ -403,14 +454,16 @@ export function attachReflexRace(
         const me = room.idByToken(req.token);
         attach(room, me);
         broadcast(room);
-        return { snapshot: room.snapshot(me) };
+        return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
       }),
     );
     socket.on(
       RR_EVENTS.claim,
       guarded((req: { code: string; name: string }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
-        const token = room.claim(String(req.name ?? ""));
+        const name = String(req.name ?? "").trim().slice(0, 12);
+        if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
+        const token = room.claim(name);
         store.save(room);
         attach(room, room.idByToken(token));
         broadcast(room);
@@ -465,3 +518,5 @@ export function attachReflexRace(
 const fail = (code: string): never => {
   throw new Error(code);
 };
+
+const RR_BOT_NAMES = ["人机快手", "人机鹰眼", "人机闪电", "人机小眼", "人机阿快"];

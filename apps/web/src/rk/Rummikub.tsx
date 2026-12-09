@@ -1,7 +1,10 @@
+import { getNickname, setNickname } from "../nickname.ts";
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { ActionDock, CountdownRing } from "../dm/Polish.tsx";
 import { feel, soundOn, setSoundOn, type Cue } from "../drawing/feel.ts";
+import { useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import {
   createTiles,
   tileName,
@@ -69,13 +72,17 @@ function TileFace({
   );
 }
 type Drag = { ids: string[]; x: number; y: number; forbidden?: boolean };
-export function Rummikub() {
-  const net = useRKRoom();
+export function Rummikub(credentials: { code?: string; token?: string } = {}) {
+  const net = useRKRoom(credentials);
+  useRoomErrorToast(net.error);
   const s = net.snapshot,
     v = s?.view;
   const mine = !!v && v.phase === "PLAYING" && v.current === v.me;
+  useTurnAlert(mine);
+  const [globalHaptic, setGlobalHaptic] = useHapticSetting();
+  void globalHaptic; void setGlobalHaptic;
   const host = s?.mySeat === s?.hostId;
-  const [name, setName] = useState(""),
+  const [name, setName] = useState(getNickname),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
     ),
@@ -551,11 +558,12 @@ export function Rummikub() {
       >
         查看规则
       </button>
+      <div className="rk-menu-actions" />
       <a href="/">退出房间</a>
       <button onClick={() => setMenu(false)}>收起菜单</button>
     </div>
   );
-  return (
+  return tokenRoomView(net, "rk", !!credentials.code, "rk-btn", (
     <main
       className={
         "rk-world " +
@@ -597,6 +605,7 @@ export function Rummikub() {
           </div>
         )}
         {menuPanel}
+        {!menu && <div className="rk-menu-actions" hidden />}
         {!v ? (
           <section className="rk-lobby">
             <div className="rk-lobby-brand">
@@ -768,7 +777,7 @@ export function Rummikub() {
                       aria-label="你的昵称"
                       maxLength={12}
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
                       placeholder="朋友怎么称呼你"
                     />
                   </label>
@@ -1428,5 +1437,5 @@ export function Rummikub() {
         )}
       </div>
     </main>
-  );
+  ), v ? ".rk-menu-actions" : ".rk-top");
 }

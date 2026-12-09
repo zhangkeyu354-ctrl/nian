@@ -80,7 +80,7 @@ export function sampleVisual(kind: string, state: string): VisualToken {
     id: kind + "-" + state,
     kind,
     state,
-    label: visualCatalog[kind][state],
+    label: visualCatalog[kind]?.[state] ?? visualKindNames[kind] ?? kind,
     asset:
       kind === "back"
         ? "back_" + state
@@ -101,7 +101,7 @@ export function sampleVisual(kind: string, state: string): VisualToken {
           : state === "progress_1"
             ? 1
             : 0,
-    color: kind === "back" ? backCategories[state].color : undefined,
+    color: kind === "back" ? backCategories[state]?.color : undefined,
     wounded: state === "wounded",
   };
 }
@@ -313,15 +313,15 @@ export function feedbackEvents(
     });
   for (const e of after.events.slice(before.events.length)) {
     const d = e.data;
-    if (e.type === "PROP_REVEALED") {
+    if (e.type === "PROP_REVEALED" && typeof d.kind === "string" && d.kind && d.kind !== "hidden") {
       add(
         "flip",
-        "翻开" + propNames[String(d.kind)],
-        String(d.kind),
+        "翻开" + (propNames[d.kind] ?? d.kind),
+        d.kind,
         String(d.propId),
       );
-      effects.at(-1)!.backAsset =
-        "back_" + before.props.find((p) => p.id === d.propId)!.category;
+      const prevCat = before.props.find((p) => p.id === d.propId)?.category;
+      if (prevCat) effects.at(-1)!.backAsset = "back_" + prevCat;
     }
     if (e.type === "WOUNDED" && !after.actors[String(d.actorId)]?.lockerId)
       add(

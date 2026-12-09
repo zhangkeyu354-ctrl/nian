@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useRoomDissolve } from "../RoomDissolve.tsx";
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
+import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import {
   XB_EVENTS as E,
@@ -28,6 +31,7 @@ import { FirstGame, EyesWindow } from "./FirstGame.tsx";
 import { VoiceAid, SpeechBar } from "./VoiceAid.tsx";
 import { TruthRecap } from "./TruthRecap.tsx";
 import { setFeedbackVolume } from "./feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./xb.css";
 import "./v3.css";
 import { StudioScene, OnAir } from "./StudioScene.tsx";
@@ -54,13 +58,17 @@ const pref = (name: string, d = true) =>
     : safeGet("local", "xb-" + name) === "on"
       ? true
       : d;
-export function Xiabaiwang() {
+export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) {
   const code =
-    new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "";
-  const net = useXB(code),
+    credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "";
+  const net = useXB(code, credentials.token),
     snap = net.snapshot,
     view = snap?.view,
     me = snap?.me;
+  useRoomErrorToast(net.error);
+  const xbMyTurn = !!view && !!me && view.phase === "discussion" && view.guesser === me;
+  useTurnAlert(xbMyTurn);
+  useSeenSync("xb", { code: snap?.code, seated: !!me, inGame: !!view && view.phase !== "over" }, [view?.question], (ids) => net.run(E.command, { command: { type: "SEEN", ids } }));
   const [active, setActive] = useState(
     () => document.visibilityState !== "hidden",
   );
@@ -704,7 +712,10 @@ export function Xiabaiwang() {
       delete w.render_game_to_text;
     };
   }, [stage, view, snap, selected, waiting, myRole]);
+  const dissolve = useRoomDissolve(net.socket, "xb", code, "xb-token:" + code);
+  if (dissolve.closed) return <main className="xb-world"><p role="status">房间已解散</p><a href="/">返回大厅</a></main>;
   return (
+    <>{net.socket && <SeatReclaimDialog socket={net.socket} game="xb" code={code} />}
     <main
       className={`xb-world ${!active ? "xb-suspended" : ""} ${animate ? "" : "xb-power-save"} ${net.error ? "xb-rejected" : ""} ${revealed && animate && !skipped && view?.players[frame.visible - 1]?.role === "truth" ? "xb-truth-impact" : ""}`}
       data-stage={stage}
@@ -2050,6 +2061,7 @@ export function Xiabaiwang() {
                   />
                   省电模式 {reduced && <small>跟随系统减少动态</small>}
                 </label>
+                {!credentials.code && host && <><button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>{dissolve.error && <p role="alert">{dissolve.error}</p>}</>}
                 <button onClick={() => setPanel("rules")}>
                   规则与所选版本
                 </button>
@@ -2199,5 +2211,6 @@ export function Xiabaiwang() {
         </span>
       ))}
     </main>
+    </>
   );
 }

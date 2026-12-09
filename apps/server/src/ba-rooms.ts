@@ -1,3 +1,5 @@
+import { onEngineClose } from "./engine-close.ts";
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes,randomInt,randomUUID } from 'node:crypto';
 import { mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -5,6 +7,7 @@ import type { Server,Socket } from 'socket.io';
 import { createDeck,enumerateLegalPlays } from '../../../packages/black-a-510k/src/rules.js';
 import { applyAction,startRound,type RoundOptions,type RoundState } from '../../../packages/black-a-510k/src/round.js';
 import { createExchangePlan,deterministicAutoReturn,drawByIndices,prepareFaceDownPool,returnCards,startExchange,type ExchangeLogEntry,type ExchangePair,type ExchangeState } from '../../../packages/black-a-510k/src/exchange.js';
+import { chooseBotAction,timeoutLeadCard } from '../../../packages/black-a-510k/src/bot.js';
 import { viewExchange,viewExchangeLogs,viewRound } from '../../../packages/black-a-510k/src/privacy.js';
 
 interface Player {id:string;token:string;name:string;ready:boolean;bot?:boolean}
@@ -26,6 +29,7 @@ function shuffleDeal(){const d=createDeck().map(c=>c.id);for(let i=d.length-1;i>
 const canonical=(req:GameRequest)=>JSON.stringify({roundId:req.roundId,expectedVersion:req.expectedVersion,turnId:req.turnId??null,transactionIndex:req.transactionIndex??null,kind:req.action.kind,cards:'cards'in req.action?[...req.action.cards].sort():[],indices:'indices'in req.action?[...req.action.indices].sort((a,b)=>a-b):[]});
 
 export class BARoom {
+  get code() { return this.file.code; }
   connections=new Map<string,number>();
   constructor(public file:BAFile,public directory:string){}
   static create(code:string,directory:string){
@@ -50,7 +54,7 @@ export class BARoom {
     assert(this.file.players.length<4,'room full');
     const used=new Set(this.file.players.map(p=>p.name));let number=1;while(used.has('人机'+number))number++;
     this.file.players.push({id:randomUUID(),token:randomBytes(24).toString('base64url'),name:'人机'+number,ready:true,bot:true});
-    this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.version++;
   })}
   kick(token:string,targetId:string){return this.mutate(()=>{
     const host=this.player(token);assert(host.id===this.file.hostId,'host only');
@@ -58,7 +62,7 @@ export class BARoom {
     assert(targetId!==host.id,'host cannot kick self');
     const target=this.file.players.find(p=>p.id===targetId);assert(target,'player not found');
     this.file.players=this.file.players.filter(p=>p.id!==targetId);
-    this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.version++;
     return target.id;
   })}
   configure(token:string,patch:Partial<Options>){return this.mutate(()=>{
@@ -66,7 +70,7 @@ export class BARoom {
     assert(this.file.phase==='LOBBY'&&this.file.roundId===0,'rules locked for series');
     const o={...this.file.options,...patch};
     assert(['CONTAINS_D3','OWNER_ANY'].includes(o.firstLead)&&['FINAL','BASE'].includes(o.soloScoreBasis)&&typeof o.advanceExchange==='boolean'&&[0,15,30,45,60].includes(o.turnSeconds)&&[30,45,60].includes(o.returnSeconds),'unsupported rules');
-    this.file.options=o;this.file.players.forEach(p=>p.ready=!!p.bot);this.file.version++;
+    this.file.options=o;this.file.version++;
   })}
   ready(token:string,ready:boolean,actionId:string){return this.mutate(()=>{
     const p=this.player(token);assert(!p.bot,'bot actions are server only');
@@ -106,6 +110,11 @@ export class BARoom {
       this.file.phase='EXCHANGE';this.prepareDraw();
     }else{this.file.round=startRound(dealt,this.file.options);this.file.phase='PLAY';this.setDeadline()}
     this.file.nextPlan=null;this.file.version++;
+  }
+  private afterExchangeStep(){
+    const e=this.file.exchange!;
+    if(e.phase==='DRAW_PENDING'){this.prepareDraw();return}
+    this.file.deadline=Date.now()+this.file.options.returnSeconds*1000;
   }
   private prepareDraw(){
     const e=this.file.exchange!;const pair=e.plan[e.transactionIndex];const pool=[...e.hands[pair.loser]];
@@ -151,7 +160,7 @@ export class BARoom {
         assert(Array.isArray(req.action.indices),'invalid draw indices');
         this.file.exchange=drawByIndices(e,req.action.indices);
         this.file.exchangeLogs=[...(this.file.exchange.logs??[])];
-        this.file.deadline=Date.now()+this.file.options.returnSeconds*1000;
+        this.afterExchangeStep();
       }else if(req.action.kind==='RETURN'){
         assert(e.phase==='RETURN_PENDING','not waiting for return');
         this.file.exchange=returnCards(e,req.action.cards);
@@ -159,7 +168,7 @@ export class BARoom {
         if(this.file.exchange.phase==='COMPLETE'){
           this.file.round=startRound(this.file.exchange.hands,this.file.options);
           this.file.exchange=null;this.file.phase='PLAY';this.setDeadline();
-        }else this.prepareDraw();
+        }else this.afterExchangeStep();
       }else throw new Error('wrong exchange action');
     }else throw new Error('wrong phase');
     this.file.version++;
@@ -175,8 +184,8 @@ export class BARoom {
     return this.mutate(()=>{
       if(this.file.phase==='PLAY'){
         const s=this.file.round!,actor=s.currentActor!;
-        const choices=botTurn?enumerateLegalPlays(s.hands[actor],s.lastPlay?.cards??null,{mustContainD3:s.firstLeadPending&&s.options.firstLead==='CONTAINS_D3'},s.rules):[];
-        const action=botTurn?(choices.length?{kind:'PLAY' as const,actor,cards:choices[0]}:{kind:'PASS' as const,actor}):s.lastPlay?{kind:'PASS' as const,actor}:{kind:'PLAY' as const,actor,cards:[s.firstLeadPending&&s.options.firstLead==='CONTAINS_D3'?'3D':s.hands[actor].slice().sort()[0]]};
+        const pick=botTurn?chooseBotAction(s,actor,s.rules):null;
+        const action=botTurn?(pick?{kind:'PLAY' as const,actor,cards:pick}:{kind:'PASS' as const,actor}):s.lastPlay?{kind:'PASS' as const,actor}:{kind:'PLAY' as const,actor,cards:[timeoutLeadCard(s.hands[actor],s.firstLeadPending&&s.options.firstLead==='CONTAINS_D3')]};
         this.file.round=applyAction(s,action);
         if(this.file.round.phase==='RESULT'){
           this.file.phase='RESULT';const result=this.file.round.result!;
@@ -192,13 +201,13 @@ export class BARoom {
           for(let i=all.length-1;i>0;i--){const j=randomInt(i+1);[all[i],all[j]]=[all[j],all[i]]}
           this.file.exchange=drawByIndices(e,all.slice(0,currentPair.count));
           this.file.exchangeLogs=[...(this.file.exchange.logs??[])];
-          this.file.deadline=Date.now()+this.file.options.returnSeconds*1000;
+          this.afterExchangeStep();
         }else{
           this.file.exchange=returnCards(e,deterministicAutoReturn(e));
           this.file.exchangeLogs=[...(this.file.exchange.logs??[])];
           if(this.file.exchange.phase==='COMPLETE'){
             this.file.round=startRound(this.file.exchange.hands,this.file.options);this.file.exchange=null;this.file.phase='PLAY';this.setDeadline();
-          }else this.prepareDraw();
+          }else this.afterExchangeStep();
         }
       }else{this.file.deadline=null;return false}
       this.file.version++;return true;
@@ -208,7 +217,7 @@ export class BARoom {
     const p=token?this.file.players.find(x=>x.token===token):null;const seat=p?this.file.players.indexOf(p):null;
     return {code:this.file.code,seriesId:this.file.seriesId,roundId:this.file.roundId,version:this.file.version,phase:this.file.phase,
       self:seat,hostId:this.file.hostId,players:this.file.players.map((x,i)=>({id:x.id,name:x.name,seat:i,ready:x.ready,online:!!x.bot||(this.connections.get(x.id)??0)>0,bot:!!x.bot})),
-      options:{...this.file.options},deadline:this.file.deadline,
+      options:{...this.file.options},deadline:this.file.deadline,serverNow:Date.now(),
       round:this.file.round?viewRound(this.file.round,seat):null,exchange:this.file.exchange?viewExchange(this.file.exchange,seat):null,
       exchangeLogs:viewExchangeLogs(this.file.exchangeLogs??[],seat),
       history:this.file.history??[]};
@@ -227,17 +236,27 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
     }catch{console.warn('black A room recovery failed',name)}
   }
   const channel=(code:string)=>'ba:'+code;
-  const broadcast=(r:BARoom)=>{for(const id of io.sockets.adapter.rooms.get(channel(r.file.code))??[]){const s=io.sockets.sockets.get(id);if(s)s.emit(BA_EVENTS.update,r.snapshot(s.data.baToken??null));}};
+  const lifecycle = tokenRoomLifecycle(io, "ba", rooms, directory, channel);
+  const broadcast=(r:BARoom)=>{lifecycle.refresh(r);for(const id of io.sockets.adapter.rooms.get(channel(r.file.code))??[]){const s=io.sockets.sockets.get(id);if(s)s.emit(BA_EVENTS.update,r.snapshot(s.data.baToken??null));}};
   const timer=setInterval(()=>{for(const r of rooms.values()){try{if(r.tick())broadcast(r)}catch(e){console.warn('black A room timer failed',r.file.code,e instanceof Error?e.message:'error')}}},250);timer.unref();
-  io.engine.on('close',()=>clearInterval(timer));
+  onEngineClose(io,()=>clearInterval(timer));
   io.on('connection',(socket:Socket)=>{
     const leave=()=>{const r=socket.data.baRoom as BARoom|undefined;if(r){const token=socket.data.baToken as string|undefined;const p=r.file.players.find(p=>p.token===token);if(p){r.connections.set(p.id,Math.max(0,(r.connections.get(p.id)??1)-1));r.protectDisconnectedTurn(p.id)}socket.leave(channel(r.file.code));broadcast(r)}socket.data.baRoom=undefined;socket.data.baToken=undefined};
     const attach=(r:BARoom,token?:string)=>{leave();socket.data.baRoom=r;socket.data.baToken=token;const p=r.file.players.find(p=>p.token===token);if(p)r.connections.set(p.id,(r.connections.get(p.id)??0)+1);socket.join(channel(r.file.code))};
     const handle=(event:string,fn:(req:any)=>object)=>socket.on(event,(req:any,ack:any)=>{if(typeof ack!=='function')return;try{ack({ok:true,...fn(req??{})})}catch(e){ack({ok:false,error:e instanceof Error?e.message:'action failed'})}});
     const find=(code:unknown)=>{const r=typeof code==='string'?rooms.get(code.toUpperCase()):undefined;assert(r,'room not found');return r};
     handle(BA_EVENTS.create,()=>{assert(rooms.size<opts.maxRooms,'room limit');let code='';do{code=Array.from({length:4},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')}while(rooms.has(code));const r=BARoom.create(code,directory);r.save();rooms.set(code,r);return {code}});
-    handle(BA_EVENTS.join,req=>{const r=find(req.code);const token=typeof req.token==='string'&&r.file.players.some(p=>p.token===req.token)?req.token:undefined;attach(r,token);broadcast(r);return {snapshot:r.snapshot(token??null)}});
-    handle(BA_EVENTS.claim,req=>{const r=find(req.code);const claim=r.claim(req.name);attach(r,claim.token);broadcast(r);return {...claim,snapshot:r.snapshot(claim.token)}});
+    lifecycle.attach(socket, broadcast);
+    handle(BA_EVENTS.join,req=>{const r=find(req.code);const token=typeof req.token==='string'&&r.file.players.some(p=>p.token===req.token)?req.token:undefined;attach(r,token);broadcast(r);return {snapshot:r.snapshot(token??null),replaced:!!req.token&&!token}});
+    handle(BA_EVENTS.claim, req => {
+      const room = find(req.code);
+      const name = String(req.name ?? "").trim().slice(0, 16);
+      if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
+      const claim = room.claim(name);
+      attach(room, claim.token);
+      broadcast(room);
+      return { ...claim, snapshot: room.snapshot(claim.token) };
+    });
     const authenticated=(req:any)=>{const r=find(req.code);assert(socket.data.baRoom===r&&socket.data.baToken===req.token&&r.file.players.some(p=>p.token===req.token),'reconnect required');return r};
     handle(BA_EVENTS.ready,req=>{const r=authenticated(req);r.ready(req.token,req.ready,req.actionId);broadcast(r);return {snapshot:r.snapshot(req.token)}});
     handle(BA_EVENTS.configure,req=>{const r=authenticated(req);r.configure(req.token,req.options);broadcast(r);return {snapshot:r.snapshot(req.token)}});

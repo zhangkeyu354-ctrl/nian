@@ -1,3 +1,5 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -12,6 +14,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
+export const DRAWING_MAX_ROOMS = 60;
+export const DRAWING_IDLE_MS = 15 * 60_000;
 import {
   act,
   tick,
@@ -34,6 +38,7 @@ interface Seat {
 }
 interface Saved {
   code: string;
+  version?: number;
   mode: Mode;
   count: number;
   host: string;
@@ -43,6 +48,7 @@ interface Saved {
   receipts: string[];
 }
 export class DrawingRoom {
+  get code() { return this.file.code; }
   file: Saved;
   writers = new Map<string, string>();
   connections = new Map<string, Set<string>>();
@@ -73,6 +79,7 @@ export class DrawingRoom {
     mkdirSync(this.directory, { recursive: true });
     const path = join(this.directory, this.file.code + ".json");
     this.file.updated = Date.now();
+    this.file.version = (this.file.version ?? 0) + 1;
     writeFileSync(path + ".tmp", JSON.stringify(this.file));
     renameSync(path + ".tmp", path);
     writeFileSync(path + ".ink", ""); // snapshot atomically precedes log truncation; ink revisions deduplicate replay
@@ -97,6 +104,7 @@ export class DrawingRoom {
         if (d.revision >= e.revision) continue;
         if (d.revision !== e.revision - 1) throw Error("画作日志缺口");
         appendChunk(d, e.chunk);
+        if (f.mode === "fa") f.version = (f.version ?? 0) + 1;
       }
     }
     return r;
@@ -122,6 +130,7 @@ export class DrawingRoom {
       f = this.file;
     return {
       code: f.code,
+      version: f.version ?? 0,
       mode: f.mode,
       count: f.count,
       host: f.host,
@@ -176,7 +185,6 @@ export class DrawingRoom {
       if (!this.file.players.some((x) => x.id === target))
         throw Error("这位玩家已不在房间");
       this.file.players = this.file.players.filter((x) => x.id !== target);
-      this.file.players.forEach((x) => (x.ready = false));
     } else if (a.type === "TAKE_HOST") {
       if (this.connections.get(this.file.host)?.size) throw Error("房主仍在线");
       this.file.host = p.id;
@@ -198,13 +206,11 @@ export class DrawingRoom {
       )
         throw Error("人数需为3–10且不少于已入座人数");
       this.file.count = a.count;
-      this.file.players.forEach((p) => (p.ready = false));
     } else if (a.type === "READY") p.ready = !p.ready;
     else if (a.type === "LEAVE") {
       this.file.players = this.file.players.filter((x) => x.id !== p.id);
       if (this.file.host === p.id)
         this.file.host = this.file.players[0]?.id ?? "";
-      this.file.players.forEach((p) => (p.ready = false));
     } else if (a.type === "START") {
       if (
         this.file.players.length !== this.file.count ||
@@ -277,8 +283,9 @@ export class DrawingRoom {
       JSON.stringify(e) + "\n",
     );
     g.drawings[doc] = d;
+    if (g.mode === "fa") this.file.version = (this.file.version ?? 0) + 1;
     this.file.updated = Date.now();
-    return { ...e, changed: true };
+    return { ...e, version: this.file.version ?? 0, changed: true };
   }
   edit(p: Seat, req: any) {
     const g = this.file.game,
@@ -314,10 +321,30 @@ export function attachDrawingParty(io: Server, directory: string) {
     }
   }
   const channel = (r: DrawingRoom) => "dp:" + r.file.code;
+  const lifecycleFor = (mode: Mode) => tokenRoomLifecycle(io, mode, rooms, directory, code => "dp:" + code, {
+    socketPrefix: "dp", eligible: room => room.file.mode === mode, hostId: room => room.file.host,
+    remove: room => {
+      rmSync(join(directory, room.code + ".json.ink"), { force: true });
+      rmSync(join(directory, room.code + ".json"), { force: true });
+    },
+  });
+  const lifecycles = { tp: lifecycleFor("tp"), fa: lifecycleFor("fa") };
   const broadcast = (r: DrawingRoom) => {
+    lifecycles[r.file.mode].refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r)) ?? []) {
       const s = io.sockets.sockets.get(id);
       if (s) s.emit("dp:update", r.snapshot(s.data.dpToken));
+    }
+  };
+  // When the list is full, drop rooms nobody is connected to that have been
+  // idle for a while, oldest first (they used to block new rooms for 24 h).
+  const pruneDrawingRooms = (now = Date.now()) => {
+    const idle = [...rooms].filter(([, r]) => now - r.file.updated > DRAWING_IDLE_MS && !io.sockets.adapter.rooms.get(channel(r))?.size)
+      .sort((a, b) => a[1].file.updated - b[1].file.updated);
+    for (const [code] of idle) {
+      if (rooms.size < DRAWING_MAX_ROOMS) break;
+      rooms.delete(code);
+      for (const suffix of [".json", ".json.ink"]) try { rmSync(join(directory, code + suffix)); } catch {}
     }
   };
   const timer = setInterval(() => {
@@ -336,7 +363,7 @@ export function attachDrawingParty(io: Server, directory: string) {
     }
   }, 1000);
   timer.unref();
-  io.engine.on("close", () => clearInterval(timer));
+  onEngineClose(io, () => clearInterval(timer));
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const r = socket.data.dpRoom as DrawingRoom | undefined,
@@ -344,9 +371,9 @@ export function attachDrawingParty(io: Server, directory: string) {
       if (r && p) {
         r.connections.get(p.id)?.delete(socket.id);
         if (r.writers.get(p.id) === socket.id) r.writers.delete(p.id);
-        socket.leave(channel(r));
         broadcast(r);
       }
+      if (r) socket.leave(channel(r));
       socket.data.dpRoom = undefined;
       socket.data.dpToken = undefined;
     };
@@ -411,7 +438,8 @@ export function attachDrawingParty(io: Server, directory: string) {
         req.count > 10
       )
         throw Error("无效游戏或人数");
-      if (rooms.size >= 20) throw Error("绘画房间已满");
+      if (rooms.size >= DRAWING_MAX_ROOMS) pruneDrawingRooms();
+      if (rooms.size >= DRAWING_MAX_ROOMS) throw Error("绘画房间已满");
       const code = randomBytes(4)
         .toString("hex")
         .slice(0, 6)
@@ -424,17 +452,20 @@ export function attachDrawingParty(io: Server, directory: string) {
       rooms.set(code, r);
       return { code };
     });
+    for (const lifecycle of Object.values(lifecycles)) lifecycle.attach(socket, broadcast);
     handle("dp:join", (req) => {
       const r = find(req.code);
       r.expire();
       attach(r, req.token);
       broadcast(r);
-      return { snapshot: r.snapshot(req.token) };
+      return { snapshot: r.snapshot(req.token), replaced: !!req.token && !r.player(req.token) };
     });
     handle("dp:claim", (req) => {
       const r = find(req.code);
       if (socket.data.dpRoom !== r) throw Error("先进入房间");
       if (r.player(socket.data.dpToken)) throw Error("已经入座");
+      const name = typeof req.name === "string" ? req.name.trim() : "";
+      if (name.length <= 12 && lifecycles[r.file.mode].forRoom(r).request(name, socket)) return { pending: true };
       const p = r.claim(req.name);
       attach(r, p.token);
       broadcast(r);

@@ -1425,6 +1425,7 @@ export function App({ net }: { net?: NetBinding } = {}) {
           aria-label="邀请朋友"
         >
           <InvitePanel code={net.code} onClose={() => setInvite(false)} />
+          {net.roomAction}
         </div>
       )}
       {!masked && <ItemUseNotice events={state.events} />}

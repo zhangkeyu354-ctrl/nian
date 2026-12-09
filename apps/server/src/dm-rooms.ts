@@ -1,4 +1,6 @@
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import {
   mkdirSync,
   readFileSync,
@@ -48,6 +50,7 @@ interface File {
   updatedAt: number;
 }
 export class DMRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(
     public file: File,
@@ -133,7 +136,6 @@ export class DMRoom {
           if (this.file.players.length > n) throw Error("人数少于已入座玩家");
           this.file.count = defaultPool(n).length;
           this.file.pool = defaultPool(n);
-          this.file.players.forEach((p) => (p.ready = false));
           this.normalizeSeats(); // 座位号超出新人数的人挪到空位
           break;
         }
@@ -141,7 +143,6 @@ export class DMRoom {
           const pool = (c as { pool: string[] }).pool;
           validatePool(pool, this.file.count);
           this.file.pool = [...pool];
-          this.file.players.forEach((p) => (p.ready = false));
           break;
         }
         case "SIT": {
@@ -151,7 +152,6 @@ export class DMRoom {
           if (this.file.players.some((x) => x.id !== p.id && x.seat === seat))
             throw Error("这个座位已经有人");
           p.seat = seat;
-          p.ready = false;
           this.normalizeSeats();
           break;
         }
@@ -164,7 +164,6 @@ export class DMRoom {
           }
           this.file.players.forEach((x, i) => {
             x.seat = seats[i];
-            x.ready = false;
           });
           this.normalizeSeats();
           break;
@@ -194,7 +193,6 @@ export class DMRoom {
           const target = (c as { playerId: string }).playerId;
           if (target === p.id) throw Error("不能移出自己");
           this.file.players = this.file.players.filter((x) => x.id !== target);
-          this.file.players.forEach((x) => (x.ready = false));
           break;
         }
         case "LEAVE":
@@ -280,7 +278,9 @@ export function attachDyingMessage(
     }
   }
   const channel = (code: string) => "dm:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "dm", rooms, directory, channel);
   const broadcast = (r: DMRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const socket = io.sockets.sockets.get(id);
       if (socket)
@@ -300,7 +300,7 @@ export function attachDyingMessage(
     }
   }, 1000);
   timer.unref();
-  io.engine.on("close", () => clearInterval(timer));
+  onEngineClose(io, () => clearInterval(timer));
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const r = socket.data.dmRoom as DMRoom | undefined;
@@ -356,16 +356,19 @@ export function attachDyingMessage(
       rooms.set(code, r);
       return { code };
     });
+    lifecycle.attach(socket, broadcast);
     handle(DM_EVENTS.join, (req) => {
       const r = find(req.code);
       r.tick();
       attach(r, req.token);
       broadcast(r);
-      return { snapshot: r.snapshot(req.token) };
+      return { snapshot: r.snapshot(req.token), replaced: !!req.token && !r.me(req.token) };
     });
     handle(DM_EVENTS.claim, (req) => {
       const r = find(req.code);
       if (r.me(socket.data.dmToken)) throw Error("已经入座");
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);
       broadcast(r);

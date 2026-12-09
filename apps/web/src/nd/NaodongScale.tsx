@@ -1,4 +1,7 @@
+import { getNickname, setNickname } from "../nickname.ts";
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
+import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import type {
   NDAction,
@@ -7,6 +10,7 @@ import type {
 import type { NDQuestion } from "../../../../packages/naodong-scale/src/index.ts";
 import { ActionDock, CountdownRing, PhaseBanner } from "../dm/Polish.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { revealTimeline } from "../xb/feel.ts";
 import { useNDRoom } from "./nd-net.ts";
 import {
@@ -15,7 +19,7 @@ import {
   recapRounds,
   entertainmentTitles,
 } from "./ui-model.ts";
-import "@fontsource/zcool-kuaile/400.css";
+import "../fonts/zcool-kuaile.css";
 import "./nd.css";
 type View = NonNullable<NDSnapshot["view"]>;
 const titles: Record<View["phase"], string> = {
@@ -136,12 +140,20 @@ function Review({ v }: { v: View }) {
   );
 }
 let lastTickAt = -Infinity;
-export function NaodongScale() {
-  const net = useNDRoom(),
+export function NaodongScale(credentials: { code?: string; token?: string } = {}) {
+  const net = useNDRoom(credentials),
     s = net.snapshot,
     v = s?.view,
     me = s?.mySeat ?? null;
-  const [name, setName] = useState(""),
+  useRoomErrorToast(net.error);
+  const ndMyTurn = !!v && me !== null && (
+    (v.phase === "CHOOSE_TOPIC" && me === v.captain) ||
+    (v.phase === "ORDER" && me === v.captain) ||
+    (v.phase === "ANSWER" && !v.players[me]?.ready)
+  );
+  useTurnAlert(ndMyTurn);
+  useSeenSync("nd", { code: s?.code, seated: me !== null, inGame: !!v && v.phase !== "FINISHED" }, [...(v?.choices.map((q) => q.id) ?? []), v?.topic?.id], (ids) => net.act({ type: "SEEN", ids }));
+  const [name, setName] = useState(getNickname),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
     ),
@@ -508,7 +520,7 @@ export function NaodongScale() {
       setNotice("请复制地址栏链接邀请朋友");
     }
   };
-  return (
+  return tokenRoomView(net, "nd", !!credentials.code, "nd-primary", (
     <main
       className={`nd-world nd-answer-cards ${keyboard ? "nd-keyboard" : ""} ${skipped ? "nd-skip" : ""}`}
       style={
@@ -599,7 +611,7 @@ export function NaodongScale() {
                 <input
                   value={name}
                   maxLength={10}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
                   placeholder="朋友怎么称呼你"
                   required
                 />
@@ -833,6 +845,13 @@ export function NaodongScale() {
                               />
                             </button>
                           ))}
+                          <button
+                            className="nd-swap"
+                            disabled={net.pending || v.swapsLeft[me!] <= 0}
+                            onClick={() => { setTopic(null); void send({ type: "SWAP_TOPICS" }); }}
+                          >
+                            {v.swapsLeft[me!] > 0 ? `两题都玩过，换一张（还剩 ${v.swapsLeft[me!]} 次）` : "本局换题次数用完了"}
+                          </button>
                         </div>
                       ) : (
                         <div className="nd-wait-art">
@@ -1439,5 +1458,5 @@ export function NaodongScale() {
         )}
       </dialog>
     </main>
-  );
+  ), ".nd-top");
 }

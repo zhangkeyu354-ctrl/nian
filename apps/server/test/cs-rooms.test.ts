@@ -88,6 +88,28 @@ describe("犯罪现场房间凭证与暂停", () => {
     expect(r.snapshot(tokens[2]).chat.at(-1)).toEqual({ seat: 1, text: "我觉得是钥匙", at: 3000 });
   });
 
+  it("夜晚协作不写入存档，超过选牌时限即不可读写", () => {
+    const r = room();
+    const tokens = Array.from({ length: 6 }, (_, i) => r.claim("玩家" + i));
+    r.start(tokens[0], 1000, () => 0.25);
+    r.command(tokens[0], { type: "start", seat: 0, location: "location-1" }, 1000, () => 0.5);
+    const killer = r.file.state!.roles.indexOf("killer");
+    const helper = r.file.state!.roles.indexOf("accomplice");
+    const clue = r.file.state!.players[killer].clues[0];
+    const message = { type: "message", text: "私密测试便笺" } as const;
+    const version = r.file.version;
+    r.assistNight(tokens[helper], message, 2000);
+    r.assistNight(tokens[helper], { type: "pick", kind: "clue", card: clue }, 2500);
+    expect(r.snapshot(tokens[killer], 2500).nightAssist?.recommended).toEqual({ clue });
+    expect(r.snapshot(tokens[killer], 2500).nightAssist?.messages).toHaveLength(1);
+    expect(r.file.version).toBe(version);
+    expect(JSON.stringify(r.file)).not.toContain(message.text);
+    expect(r.snapshot(tokens[killer], 181000).nightAssist).toBeUndefined();
+    expect(() => r.assistNight(tokens[helper], message, 181000)).toThrow();
+    r.tick(184000);
+    expect(r.snapshot(tokens[killer], 184000).nightAssist).toBeUndefined();
+  });
+
   it("帮凶正确指认按原版算破案，进入目击者反杀并广播", () => {
     const r = room();
     const tokens = Array.from({ length: 6 }, (_, i) => r.claim(`玩家${i + 1}`));
@@ -99,9 +121,9 @@ describe("犯罪现场房间凭证与暂停", () => {
     const clue = s.players[killer].clues[0];
     const means = s.players[killer].means[0];
     r.command(tokens[killer], { type: "choose", seat: 99, clue, means }, 2000);
-    r.tick(61000);
+    r.tick(181000);
     const version = r.file.version;
-    const result = r.command(tokens[helper], { type: "solve", seat: 0, guess: { owner: killer, clue, means } }, 62000);
+    const result = r.command(tokens[helper], { type: "solve", seat: 0, guess: { owner: killer, clue, means } }, 182000);
     expect(result).toEqual({});
     expect(r.file.version).toBe(version + 1);
     expect(r.file.state!.phase).toBe("witness_hunt");

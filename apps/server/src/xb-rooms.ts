@@ -1,4 +1,6 @@
 import { TOPICS } from "../../../packages/xiabaiwang/src/topics.ts";
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import {
   freshAids,
   beginRead,
@@ -44,12 +46,14 @@ interface File {
   discussionAt?: number;
   topicThemes?: string[];
   usedTopics?: string[];
+  seen?: Record<string, string[]>;
   cycles?: Cycles;
   aids?: XBAids;
   /** 房主 id；换座后房主不一定坐 1 号位。旧存档没有时视为 1 号位。 */
   hostId?: string;
 }
 export class XBRoom {
+  get code() { return this.file.code; }
   /** 开局时抽第一个想想的座位下标；测试可以固定成 () => 0。 */
   pickFirstGuesser = (n: number) => randomInt(n);
   funHits: Record<string, number> = {};
@@ -88,6 +92,8 @@ export class XBRoom {
     if (!p) throw Error("请先加入房间");
     if (c && applyAid(this.file, p.id, c)) {
       // Auxiliary metadata is deliberately separate from engine state.
+    } else if (c?.type === "SEEN") {
+      storeSeen(this.file, p.id, c.ids);
     } else if (c?.type === "SWAP_SEAT") {
       if (this.file.state) throw Error("开局后不能换座位");
       const seat = this.file.players.findIndex((x) => x.id === p.id);
@@ -105,6 +111,7 @@ export class XBRoom {
       if (c.playerId === p.id) throw Error("不能移出自己");
       this.file.hostId ??= this.file.players[0].id;
       this.file.players = this.file.players.filter((x) => x.id !== c.playerId);
+      forgetSeen(this.file, c.playerId);
     } else if (c?.type === "SET_CYCLES") {
       if (p.id !== this.hostId()) throw Error("仅房主可以设置圈数");
       if (this.file.state) throw Error("开局后不能更换圈数");
@@ -191,6 +198,12 @@ export class XBRoom {
       ...(this.file.usedTopics ?? []),
       ...(this.file.state?.history.map((h) => h.question) ?? []),
     ]);
+    // 先避开在场所有人在别的房间玩过的词；避开后不够用时只按本房间记录。
+    const seen = new Set(seenBy(this.file, this.file.players.map((p) => p.id)));
+    const fresh = this.topicsExcept(used).filter((t) => !seen.has(t.id) && !seen.has(t.question));
+    return fresh.length >= 10 ? fresh : this.topicsExcept(used);
+  }
+  topicsExcept(used: Set<string>) {
     return TOPICS.filter(
       (t) =>
         !used.has(t.id) &&
@@ -273,7 +286,13 @@ export function attachXiabaiwang(
     renameSync(path + ".tmp", path);
     touched.set(r.file.code, Date.now());
   };
+  const lifecycle = tokenRoomLifecycle(io, "xb", rooms, dir, code => "xb:" + code, { save, remove: room => {
+    rmSync(join(dir, room.code + ".fun.json"), { force: true });
+    rmSync(join(dir, room.code + ".json"), { force: true });
+    touched.delete(room.code);
+  } });
   const broadcast = (r: XBRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r)) ?? []) {
       const sock = io.sockets.sockets.get(id);
       if (sock) sock.emit(E.update, r.snapshot(sock.data.xbToken));
@@ -330,14 +349,15 @@ export function attachXiabaiwang(
         joined = undefined;
       }
       socket.data.xbToken = undefined;
+      socket.data.xbRoom = undefined;
     };
-    const guard = (fn: (req: any) => object) => {
+    const guard = (fn: (req: any) => object, throttle: (req: any) => boolean = () => true) => {
       // 每类事件独立限流：娱乐事件不能阻挡紧接着的猜测或质疑。
       let lastRequest = 0;
       return (req: any, ack: any) => {
         if (typeof ack !== "function") return;
         try {
-          if (Date.now() - lastRequest < 40) throw Error("操作太快，请稍候");
+          if (throttle(req) && Date.now() - lastRequest < 40) throw Error("操作太快，请稍候");
           lastRequest = Date.now();
           if (!req || typeof req !== "object") throw Error("请求无效");
           ack({ ok: true, ...fn(req) });
@@ -368,6 +388,7 @@ export function attachXiabaiwang(
         return { code };
       }),
     );
+    lifecycle.attach(socket, broadcast);
     socket.on(
       E.join,
       guard((req) => {
@@ -376,9 +397,16 @@ export function attachXiabaiwang(
         // 同一连接重复加入只恢复原身份，不能借此占满座位。
         const supplied =
           req.token ?? (joined === r ? socket.data.xbToken : undefined);
+        if (supplied && !r.player(supplied)) {
+          leave();
+          return { replaced: true };
+        }
+        const name = String(req.name ?? "").trim().slice(0, 16);
+        if (!supplied && lifecycle.forRoom(r).request(name, socket)) return { pending: true };
         const token = r.join(req.name, supplied);
         leave();
         joined = r;
+        socket.data.xbRoom = r;
         socket.data.xbToken = token;
         const p = r.player(token)!;
         r.connections.set(p.id, (r.connections.get(p.id) ?? 0) + 1);
@@ -386,7 +414,7 @@ export function attachXiabaiwang(
         save(r);
         broadcast(r);
         return { token, snapshot: r.snapshot(token) };
-      }),
+      }, (req) => !req?.token), // 带身份的重复加入（派对房进入时会连发）只是恢复身份，不限流，避免误报「操作太快」
     );
     socket.on(
       E.command,

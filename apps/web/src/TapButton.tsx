@@ -24,6 +24,7 @@ export function suppressCompatibilityClick() {
 // Handle the physical touch release. Some mobile browsers suppress the first
 // compatibility click after a pan. Ignore its later click to avoid two commands.
 export function TapButton({
+  className,
   onClick,
   onPointerDown,
   onPointerUp,
@@ -32,10 +33,12 @@ export function TapButton({
 }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const origin = useRef<{ x: number; y: number } | null>(null),
     handled = useRef(0);
+  const mergedClass = className ? (/\btap(?:-sink)?\b/.test(className) ? className : `tap ${className}`) : "tap";
   return (
     <button
       type="button"
       {...props}
+      className={mergedClass}
       onPointerDown={(e) => {
         if (!props.disabled) e.currentTarget.focus({ preventScroll: true });
         origin.current = { x: e.clientX, y: e.clientY };

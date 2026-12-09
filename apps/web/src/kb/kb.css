@@ -15,7 +15,7 @@
   --kb-tB: #59b8ff;
   --kb-tC: #c38bff;
   --kb-tD: #7ee07a;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   background: radial-gradient(120% 70% at 50% 0%, #24484d 0%, var(--kb-bg) 60%) fixed;
   color: var(--kb-text);
   font: 17px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -90,7 +90,7 @@
 .kb-banner { text-align: center; padding: 8px 16px; font-size: 17px; color: var(--kb-muted); }
 .kb-banner.turn { color: #2a1406; background: linear-gradient(90deg, transparent, var(--kb-accent), transparent); font-weight: 800; }
 
-.kb-pond { position: relative; width: min(92vw, 380px, 46dvh); aspect-ratio: 1; margin: 4px auto 0; --r: 38%; }
+.kb-pond { position: relative; width: min(92vw, 380px, calc(46 * var(--app-vh, 1dvh))); aspect-ratio: 1; margin: 4px auto 0; --r: 38%; }
 .kb-water { position: absolute; inset: 22%; border-radius: 50%; display: grid; place-content: center; text-align: center; background: radial-gradient(circle at 40% 35%, #5fc4cf, var(--kb-water) 55%, #164a52); box-shadow: inset 0 -10px 30px #0a2f35, 0 10px 30px #0008; color: #e9fbff; }
 .kb-water small { font-size: 13px; opacity: 0.85; }
 .kb-slot {
@@ -159,10 +159,10 @@
 
 /* 横屏：水塘左 2/3，右侧座位 + 手牌 + 按钮 */
 @media (orientation: landscape) and (max-height: 520px) {
-  .kb-game { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 52px 1fr; height: 100dvh; padding-bottom: 0; }
+  .kb-game { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 52px 1fr; height: var(--app-h, 100dvh); padding-bottom: 0; }
   .kb-top { grid-column: 1 / -1; }
   .kb-banner { display: none; }
-  .kb-pond { grid-column: 1; grid-row: 2; align-self: center; width: min(60vw, calc(100dvh - 64px)); margin: 0 auto; }
+  .kb-pond { grid-column: 1; grid-row: 2; align-self: center; width: min(60vw, calc(var(--app-h, 100dvh) - 64px)); margin: 0 auto; }
   .kb-side { grid-column: 2; grid-row: 2; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 8px; }
   .kb-side > * { flex-shrink: 0; }
   .kb-side .kb-preview { font-size: 14px; min-height: 0; margin: 6px 8px 0; }
@@ -175,7 +175,7 @@
 }
 @media (min-width: 900px) and (min-height: 600px) {
   .kb-card { width: 80px; height: 112px; }
-  .kb-pond { width: min(520px, 60dvh); }
+  .kb-pond { width: min(520px, calc(60 * var(--app-vh, 1dvh))); }
 }
 @media (prefers-reduced-motion: reduce) {
   .kb-world *, .kb-world *::before, .kb-world *::after { animation: none !important; transition: none !important; }
@@ -288,7 +288,7 @@
 
 /* 规则弹窗 */
 .kb-modal { position: fixed; inset: 0; z-index: 50; background: #000a; display: grid; place-items: center; padding: 16px; }
-.kb-rules-card { padding: 16px; background: var(--kb-bg2); border-radius: 18px; box-shadow: 0 20px 50px #000c; max-height: 90dvh; overflow: auto; }
+.kb-rules-card { padding: 16px; background: var(--kb-bg2); border-radius: 18px; box-shadow: 0 20px 50px #000c; max-height: calc(90 * var(--app-vh, 1dvh)); overflow: auto; }
 .kb-rules-card h3 { margin: 0; text-align: center; color: var(--kb-sand); }
 
 /* 结算 */
@@ -311,7 +311,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .kb-game {
-  height: 100dvh; padding: 0; overflow: hidden;
+  height: var(--app-h, 100dvh); padding: 0; overflow: hidden;
   display: flex; flex-direction: column;
 }
 .kb-top { flex: 0 0 52px; height: 52px; }
@@ -320,7 +320,7 @@
 /* 水塘尺寸 = 宽度与剩余高度里较小的那个 */
 .kb-pond {
   flex: 0 0 auto;
-  width: min(94vw, 460px, calc(100dvh - 392px));
+  width: min(94vw, 460px, calc(var(--app-h, 100dvh) - 392px));
   min-width: 250px;
   margin: 4px auto 0;
 }
@@ -357,17 +357,17 @@
 /* 矮屏手机（≤700 高）：再压缩 */
 @media (max-height: 700px) and (orientation: portrait) {
   .kb-banner { padding: 3px 16px; font-size: 15px; }
-  .kb-pond { width: min(94vw, calc(100dvh - 360px)); }
+  .kb-pond { width: min(94vw, calc(var(--app-h, 100dvh) - 360px)); }
   .kb-preview { min-height: 38px; margin-top: 2px; }
   .kb-card { height: clamp(74px, 22vw, 96px); }
 }
 
 /* 横屏手机 / 平板 / 电脑：左水塘，右侧栏 */
 @media (orientation: landscape) and (max-height: 520px), (min-width: 900px) and (min-height: 560px) {
-  .kb-game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 34%); grid-template-rows: 52px auto minmax(0, 1fr); height: 100dvh; max-width: 1200px; margin: 0 auto; }
+  .kb-game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 34%); grid-template-rows: 52px auto minmax(0, 1fr); height: var(--app-h, 100dvh); max-width: 1200px; margin: 0 auto; }
   .kb-top { grid-column: 1 / -1; }
   .kb-banner, .kb-banner.last { display: block; grid-column: 1; grid-row: 2; }
-  .kb-pond { grid-column: 1; grid-row: 3; align-self: center; justify-self: center; width: min(58vw, calc(100dvh - 110px), 620px); margin: 0; }
+  .kb-pond { grid-column: 1; grid-row: 3; align-self: center; justify-self: center; width: min(58vw, calc(var(--app-h, 100dvh) - 110px), 620px); margin: 0; }
   .kb-side { grid-column: 2; grid-row: 2 / 4; overflow-y: auto; overflow-x: hidden; padding: 6px 0 0; }
   .kb-side .kb-preview { margin: 0 12px; }
   .kb-side .kb-seats { flex-wrap: wrap; overflow: visible; padding: 6px 12px; }
@@ -377,7 +377,7 @@
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .kb-banner { font-size: 14px; padding: 2px 12px; }
-  .kb-pond { width: min(56vw, calc(100dvh - 84px)); }
+  .kb-pond { width: min(56vw, calc(var(--app-h, 100dvh) - 84px)); }
   .kb-side .kb-card { width: 54px; height: 76px; }
   .kb-side .kb-card b { font-size: 13px; }
   .kb-side .kb-card .kb-art { height: 54% !important; }
@@ -647,10 +647,10 @@
 }
 
 @media (orientation: portrait) {
-  .kb-world .kb-pond { width: min(100vw, 520px, calc(100dvh - 400px)); }
+  .kb-world .kb-pond { width: min(100vw, 520px, calc(var(--app-h, 100dvh) - 400px)); }
 }
 @media (orientation: portrait) and (max-height: 700px) {
-  .kb-world .kb-pond { width: min(100vw, calc(100dvh - 366px)); }
+  .kb-world .kb-pond { width: min(100vw, calc(var(--app-h, 100dvh) - 366px)); }
 }
 /* v4.1 细节 */
 .kb-world .kb-cnt { right: -6%; top: 2%; }
@@ -660,7 +660,7 @@
 .kb-world .kb-card.sel::after { top: 4px; right: 4px; z-index: 2; }
 .kb-world .kb-hand { padding-top: 16px; }
 @media (orientation: portrait) and (min-height: 860px) {
-  .kb-world .kb-pond { width: min(108vw, 560px, calc(100dvh - 380px)); }
+  .kb-world .kb-pond { width: min(108vw, 560px, calc(var(--app-h, 100dvh) - 380px)); }
   .kb-world .kb-slot { width: 29%; }
 }
 /* v4.2 修正：背景层不得撑宽页面；空位不画圈 */
@@ -671,7 +671,7 @@
 }
 .kb-world .kb-slot .kb-pad { box-shadow: none !important; }
 @media (orientation: portrait) and (min-height: 860px) {
-  .kb-world .kb-pond { width: min(100vw, 560px, calc(100dvh - 380px)); }
+  .kb-world .kb-pond { width: min(100vw, 560px, calc(var(--app-h, 100dvh) - 380px)); }
 }
 @media (min-width: 900px) and (min-height: 560px) {
   .kb-world .kb-side .kb-hand { flex-wrap: wrap; gap: 10px; padding: 14px 12px 0; }

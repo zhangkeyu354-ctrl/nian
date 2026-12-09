@@ -1,6 +1,41 @@
+import { attachedRoomReclaim } from "./reclaim.ts";
 import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { attachParty } from "./party.ts";
+import { locateRoom } from "./room-locator.ts";
+import { attachVoice, serveIce } from "./voice.ts";
+import { doodleDashParty } from "./party-adapters/dd.ts";
+import { twinsParty } from "./party-adapters/tw.ts";
+import { dnupParty } from "./party-adapters/du.ts";
+import { presagesParty } from "./party-adapters/ps.ts";
+import { tucanoParty } from "./party-adapters/tc.ts";
+import { spotsParty } from "./party-adapters/sp.ts";
+import { nightNinjaParty } from "./party-adapters/nn.ts";
+import { criminalDanceParty } from "./party-adapters/hd.ts";
+import { flip7Party } from "./party-adapters/fl.ts";
+import { skullKingParty } from "./party-adapters/sk.ts";
+import { jinxOParty } from "./party-adapters/jx.ts";
+import { miaoDianParty } from "./party-adapters/md.ts";
+import { witsWagersParty } from "./party-adapters/ww.ts";
+import { naodongParty } from "./party-adapters/nd.ts";
+import { rummikubParty } from "./party-adapters/rk.ts";
+import { sodaParty } from "./party-adapters/ss.ts";
+import { magicalAthleteParty } from "./party-adapters/ma.ts";
+import { codenamesParty } from "./party-adapters/cn.ts";
+import { reflexRaceParty } from "./party-adapters/rr.ts";
+import { karibaParty } from "./party-adapters/kb.ts";
+import { bossFightersParty } from "./party-adapters/bf.ts";
+import { menaceParty } from "./party-adapters/ta.ts";
+import { dyingMessageParty } from "./party-adapters/dm.ts";
+import { blackAParty } from "./party-adapters/ba.ts";
+import { crimeSceneParty } from "./party-adapters/cs.ts";
+import { drawingParty } from "./party-adapters/drawing.ts";
+import { xiabaiwangParty } from "./party-adapters/xb.ts";
+import { dbdParty } from "./party-adapters/dbd.ts";
+import { decryptoParty } from "./party-adapters/dc.ts";
+import { soCloverParty } from "./party-adapters/sc.ts";
+import { witchTownParty } from "./party-adapters/wt.ts";
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { extname, join, normalize, resolve } from "node:path";
 import { networkInterfaces } from "node:os";
@@ -12,7 +47,14 @@ import { RoomStore, errorText, type Room } from "./rooms.ts";
 import { attachMagicalAthlete } from "./ma-rooms.ts";
 import { attachSodaSmugglers } from "./ss-rooms.ts";
 import { attachDnup } from "./du-rooms.ts";
+import { attachTucano } from "./tc-rooms.ts";
+import { attachSpots } from "./sp-rooms.ts";
+import { attachDoodleDash } from "./dd-rooms.ts";
+import { attachPresages } from "./ps-rooms.ts";
 import { attachSkullKing } from "./sk-rooms.ts";
+import { attachNightNinja } from "./nn-rooms.ts";
+import { attachCriminalDance } from "./hd-rooms.ts";
+import { attachFlip7 } from "./fl-rooms.ts";
 import { attachRummikub } from "./rk-rooms.ts";
 import { attachDyingMessage } from "./dm-rooms.ts";
 import { attachCodenames } from "./cn-rooms.ts";
@@ -20,6 +62,12 @@ import { attachReflexRace } from "./rr-rooms.ts";
 import { attachXiabaiwang } from "./xb-rooms.ts";
 import { attachWitchTown } from "./wt-rooms.ts";
 import { attachNaodongScale } from "./nd-rooms.ts";
+import { attachJinxO } from "./jx-rooms.ts";
+import { attachTwins } from "./tw-rooms.ts";
+import { attachDecrypto } from "./dc-rooms.ts";
+import { attachSoClover } from "./sc-rooms.ts";
+import { attachMiaoDian } from "./md-rooms.ts";
+import { attachWitsWagers } from "./ww-rooms.ts";
 import { attachKariba } from "./kb-rooms.ts";
 import { attachBlackA510K } from "./ba-rooms.ts";
 import { attachBossFighters } from "./bf-rooms.ts";
@@ -38,6 +86,7 @@ import {
 const root = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? "0.0.0.0";
+const PUBLIC_ASSETS = resolve(join(root, "apps/web/public/assets"));
 const WEB = resolve(process.env.DBD_WEB_DIR ?? join(root, "dist/web"));
 const DATA = resolve(process.env.DBD_DATA_DIR ?? join(root, "data/rooms"));
 const allowFixedSeed = process.env.DBD_ALLOW_FIXED_SEED === "1";
@@ -83,10 +132,58 @@ const MIME: Record<string, string> = {
 };
 
 const store = new RoomStore(DATA);
+/**
+ * 流量统计（2026-12-02）：从服务器启动起，各类内容发出去多少字节，显示在状态页。
+ * 网页请求按实际发送字节算；游戏实时数据按事件名统计压缩前大小（WebSocket 压缩后实际约 1/5～1/10）。
+ */
+const TRAFFIC = { since: Date.now(), http: {} as Record<string, number>, ws: {} as Record<string, [number, number]> };
+function httpKind(path: string, status: number) {
+  if (status === 302) return "转发到 GitHub Pages";
+  if (status === 304) return "缓存命中（304）";
+  if (path.startsWith("/api/")) return "接口 " + path.slice(5).split("/")[0];
+  if (path.startsWith("/socket.io")) return "实时连接（轮询兜底）";
+  const e = extname(path);
+  if (e === ".js" || e === ".css") return "网页代码";
+  if (/\.(woff2?|ttf|otf)$/.test(path)) return "字体";
+  if (/\.(png|jpe?g|webp|gif|svg|avif|mp3|ogg|wav|m4a)$/.test(path)) return "图片音效（未转发）";
+  return "页面";
+}
+/** 管理密钥：用 Render 上已有的 FEEDBACK_KEY（也可单独设 STATUS_KEY）。没设密钥时详细状态谁都看不了。 */
+function adminKeyOk(url: URL) {
+  const key = process.env.STATUS_KEY || process.env.FEEDBACK_KEY;
+  return !!key && url.searchParams.get("key") === key;
+}
 const http = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
+  if (url.pathname === "/api/voice/ice" && req.method === "GET") {
+    void serveIce(req, res);
+    return;
+  }
+  {
+    let n = 0;
+    const w = res.write.bind(res), e = res.end.bind(res);
+    const add = (c: unknown) => { if (c && typeof c !== "function") n += typeof c === "string" ? Buffer.byteLength(c) : (c as Buffer).length ?? 0; };
+    res.write = ((c: unknown, ...a: unknown[]) => (add(c), (w as any)(c, ...a))) as typeof res.write;
+    res.end = ((c?: unknown, ...a: unknown[]) => (add(c), (e as any)(c, ...a))) as typeof res.end;
+    res.once("finish", () => { const k = httpKind(url.pathname, res.statusCode); TRAFFIC.http[k] = (TRAFFIC.http[k] ?? 0) + n + 200; });
+  }
   // 只私下分享给朋友：不让搜索引擎收录
   res.setHeader("x-robots-tag", "noindex, nofollow");
+  if (url.pathname === "/api/health" && url.searchParams.has("lite")) {
+    // 页面每分钟检查新版本只需要版本号；完整健康信息约 3～4 KB，在线人多时很费流量
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    res.end(JSON.stringify({ ok: true, version: VERSION }));
+    return;
+  }
+  if (url.pathname === "/api/health" && !adminKeyOk(url)) {
+    // 2026-12-05：详细状态（谁在玩、房间、流量）只给知道管理密钥的人看。
+    // 公开部分只留叫醒服务和自动部署要用的：版本号、在线人数。
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    res.end(JSON.stringify({ ok: true, version: VERSION, online: io.of("/").sockets.size, active: livePlaying().filter((p) => p.idleMinutes < 30).reduce((n, p) => n + p.players, 0), locked: true }));
+    return;
+  }
   if (url.pathname === "/api/health") {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.end(
@@ -99,6 +196,7 @@ const http = createServer((req, res) => {
         playing: livePlaying(),
         // 30 分钟内有人操作过的房间里连着的人数：自动部署看这个，挂着不动的页面不再挡住更新
         active: livePlaying().filter((p) => p.idleMinutes < 30).reduce((n, p) => n + p.players, 0),
+        traffic: { since: TRAFFIC.since, http: TRAFFIC.http, ws: Object.entries(TRAFFIC.ws).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30) },
         assetCdn: { ok: ASSET_CDN.ok, local: ASSET_CDN.local.slice(0, 12), remote: ASSET_CDN.remote.slice(0, 12), error: ASSET_CDN.error },
         rooms: store.rooms.size,
         maRooms: maStore.rooms.size,
@@ -107,11 +205,24 @@ const http = createServer((req, res) => {
         rkRooms: rkStore.rooms.size,
         ssRooms: ssStore.rooms.size,
         duRooms: duStore.rooms.size,
+        tcRooms: tcStore.rooms.size,
+        spRooms: spStore.rooms.size,
+        ddRooms: ddStore.rooms.size,
+        psRooms: psStore.rooms.size,
         skRooms: skStore.rooms.size,
+        nnRooms: nnStore.rooms.size,
+        hdRooms: hdStore.rooms.size,
+        flRooms: flStore.rooms.size,
         rrRooms: rrStore.rooms.size,
         xbRooms: xbStore.rooms.size,
         dpRooms: dpStore.rooms.size,
         ndRooms: ndStore.rooms.size,
+        jxRooms: jxStore.rooms.size,
+        twRooms: twStore.rooms.size,
+        dcRooms: dcStore.rooms.size,
+        scRooms: scStore.rooms.size,
+        mdRooms: mdStore.rooms.size,
+        wwRooms: wwStore.rooms.size,
         kbRooms: kbStore.rooms.size,
         baRooms: baStore.rooms.size,
         bfRooms: bfStore.rooms.size,
@@ -128,6 +239,50 @@ const http = createServer((req, res) => {
     void feedback.handle(req, res, url);
     return;
   }
+  if (url.pathname === "/api/party/public" && req.method === "GET") {
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    res.end(JSON.stringify({ rooms: partyStore.listPublic() }));
+    return;
+  }
+  if (url.pathname === "/api/locate" && req.method === "GET") {
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    const code = (url.searchParams.get("code") ?? "").trim().toUpperCase();
+    const token = url.searchParams.get("token");
+    const isRoomActive = (room: unknown): boolean => {
+      if (!room || typeof room !== "object") return false;
+      const r = room as Record<string, unknown>;
+      const f = (r.file && typeof r.file === "object" ? r.file : r) as Record<string, unknown>;
+      const st = (r.state && typeof r.state === "object" ? r.state : f) as Record<string, unknown>;
+      const rawPhase = st.phase ?? r.phase ?? f.phase ?? (r.status && typeof r.status === "object" ? (r.status as Record<string, unknown>).type : r.status);
+      const phase = typeof rawPhase === "string" ? rawPhase.toUpperCase() : "";
+      if (phase === "OVER" || phase === "FINISHED" || phase === "GAME_OVER" || phase === "SETTLED" || r.finished === true || st.finished === true) return false;
+      if (token) {
+        const list = (Array.isArray(f.seats) ? f.seats : Array.isArray(f.players) ? f.players : Array.isArray(r.seats) ? r.seats : Array.isArray(r.players) ? r.players : Array.isArray(r.members) ? r.members : null) as Array<Record<string, unknown>> | null;
+        if (list && list.length === 0) return false;
+        if (list && list.some(s => s && typeof s.token === "string") && !list.some(s => s && s.token === token)) return false;
+      }
+      return true;
+    };
+    const has = (m: { get?: (k: string) => unknown; has?: (k: string) => boolean } | null | undefined) => {
+      if (!m) return false;
+      if (typeof m.get === "function") return isRoomActive(m.get(code));
+      return !!m.has?.(code);
+    };
+    const games: [string, (code: string) => boolean][] = [
+      ["dbd", () => has(store.rooms)],
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["ww",wwStore],["kb",kbStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
+      ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
+      ["wt", () => !!wtStore?.hasRoom(code)],
+      ["ba", () => has(baStore.rooms)],
+    ];
+    const found = locateRoom(code, { party: c => { if (!partyStore.rooms.get(c)?.members.length) return false; if (!token) return true; try { partyStore.auth(c, token); return true; } catch { return false; } }, games });
+    if (!found.matches.length) { res.statusCode = 404; res.end(JSON.stringify({ error: "没找到这个房间，可能已经结束了", code: found.code, matches: [] })); }
+    else res.end(JSON.stringify(found));
+    return;
+  }
   if (url.pathname === "/api/find-room") {
     // 大厅统一的「输入房间号加入」：告诉前端这个房间号属于哪个游戏
     res.setHeader("content-type", "application/json; charset=utf-8");
@@ -137,8 +292,8 @@ const http = createServer((req, res) => {
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has && (m.has(code) || m.has(up));
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
-      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["sk", skStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["ww", wwStore], ["kb", kbStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -187,10 +342,10 @@ const http = createServer((req, res) => {
     res.end("not found");
     return;
   }
-  // 图片、音效等素材：GitHub Pages 上的版本和本机完全一致时，转发过去（省 Render 流量）
-  if (!missing && ASSET_CDN.ok && /^\/assets\/[^/]+\/./.test(url.pathname)) {
+  // 图片、音效等素材（含 /assets/ 下直接放的黎明杀机图片；构建产物 js/css 不在 public 里，不会被转发）：GitHub Pages 上的版本和本机完全一致时，转发过去（省 Render 流量）
+  if (!missing && ASSET_CDN.ok && !url.searchParams.has("direct") && (/^\/assets\/[^/]+\/./.test(url.pathname) || /^\/fonts\/[^/]+$/.test(url.pathname) || (/^\/assets\/[^/]+$/.test(url.pathname) && existsSync(join(PUBLIC_ASSETS, decodeURIComponent(url.pathname.slice(8))))))) {
     res.statusCode = 302;
-    res.setHeader("location", ASSET_CDN.base + url.pathname);
+    res.setHeader("location", ASSET_CDN.base + url.pathname + url.search);
     res.setHeader("cache-control", "public, max-age=3600");
     res.end();
     return;
@@ -228,7 +383,21 @@ const http = createServer((req, res) => {
     return;
   }
   const textLike = /\.(js|mjs|css|html|json|svg|txt|webmanifest|map)$/.test(file);
-  if (textLike && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
+  const ae = String(req.headers["accept-encoding"] ?? "");
+  // brotli 比 gzip 再小约 15%～20%；结果缓存在内存里，只压一次
+  if (textLike && /\bbr\b/.test(ae)) {
+    let br = BR_CACHE.get(file);
+    if (!br || br.etag !== etag) {
+      const raw = readFileSync(file);
+      br = { etag, body: brotliCompressSync(raw, { params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: raw.length } }) };
+      BR_CACHE.set(file, br);
+    }
+    res.setHeader("content-encoding", "br");
+    res.setHeader("vary", "accept-encoding");
+    res.end(br.body);
+    return;
+  }
+  if (textLike && /\bgzip\b/.test(ae)) {
     let gz = GZIP_CACHE.get(file);
     if (!gz || gz.etag !== etag) {
       gz = { etag, body: gzipSync(readFileSync(file), { level: 9 }) };
@@ -277,8 +446,24 @@ if (ASSET_CDN.base !== "off") {
   }, 2000).unref();
 }
 const GZIP_CACHE = new Map<string, { etag: string; body: Buffer }>();
-const io = new Server(http, { cors: { origin: true } });
+const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
+// 2026-11-28：开启 WebSocket 压缩（Render 流量里 WebSocket 占约 70%，快照是重复度很高的 JSON，压缩后通常只剩 1/5～1/10）。
+const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
 io.of('/').setMaxListeners(32);
+// 流量统计：每个发出去的实时消息按事件名记字节数（压缩前）
+io.engine.on("connection", (raw: { on: (ev: string, f: (p: { type: string; data?: unknown }) => void) => void }) => {
+  raw.on("packetCreate", (p) => {
+    if (p.type !== "message") return;
+    const d = p.data;
+    let size = 0, name = "其他";
+    if (typeof d === "string") {
+      size = Buffer.byteLength(d);
+      const m = /^\d+(?:\/[^,]*,)?\d*\["([^"]{1,40})"/.exec(d);
+      if (m) name = m[1];
+    } else if (d && typeof (d as Buffer).length === "number") { size = (d as Buffer).length; name = "二进制附件"; }
+    const t = (TRAFFIC.ws[name] ??= [0, 0]); t[0] += size; t[1]++;
+  });
+});
 // 记录每个房间最后一次有人操作的时间（任何游戏事件都算），给健康检查判断「挂着没人玩」
 const lastActive = new Map<string, number>();
 // /site：每个页面都连的提示频道（网站要重启时推送），不参与游戏
@@ -293,7 +478,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 24;
+const GAME_LISTENER_LIMIT = 44;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -336,6 +521,36 @@ const bfStore = attachBossFighters(
   resolve(process.env.BF_DATA_DIR ?? join(DATA, "../bf-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
 );
+const jxStore = attachJinxO(
+  io,
+  resolve(process.env.JX_DATA_DIR ?? join(DATA, "../jx-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.JX_ALLOW_FIXED_SEED === "1" },
+);
+const twStore = attachTwins(
+  io,
+  resolve(process.env.TW_DATA_DIR ?? join(DATA, "../tw-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.TW_ALLOW_FIXED_SEED === "1" },
+);
+const dcStore = attachDecrypto(
+  io,
+  resolve(process.env.DC_DATA_DIR ?? join(DATA, "../dc-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.DC_ALLOW_FIXED_SEED === "1" },
+);
+const scStore = attachSoClover(
+  io,
+  resolve(process.env.SC_DATA_DIR ?? join(DATA, "../sc-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.SC_ALLOW_FIXED_SEED === "1" },
+);
+const wwStore = attachWitsWagers(
+  io,
+  resolve(process.env.WW_DATA_DIR ?? join(DATA, "../ww-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.WW_ALLOW_FIXED_SEED === "1" },
+);
+const mdStore = attachMiaoDian(
+  io,
+  resolve(process.env.MD_DATA_DIR ?? join(DATA, "../md-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.MD_ALLOW_FIXED_SEED === "1" },
+);
 const ndStore = attachNaodongScale(
   io,
   resolve(process.env.ND_DATA_DIR ?? join(DATA, "../nd-rooms")),
@@ -360,10 +575,55 @@ const duStore = attachDnup(
   resolve(process.env.DU_DATA_DIR ?? join(DATA, "../du-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.DU_ALLOW_FIXED_SEED === "1" },
 );
+const tcStore = attachTucano(
+  io,
+  resolve(process.env.TC_DATA_DIR ?? join(DATA, "../tc-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.TC_ALLOW_FIXED_SEED === "1" },
+);
+const spStore = attachSpots(
+  io,
+  resolve(process.env.SP_DATA_DIR ?? join(DATA, "../sp-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.SP_ALLOW_FIXED_SEED === "1" },
+);
+const ddStore = attachDoodleDash(
+  io,
+  resolve(process.env.DD_DATA_DIR ?? join(DATA, "../dd-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.DD_ALLOW_FIXED_SEED === "1" },
+);
+const psStore = attachPresages(
+  io,
+  resolve(process.env.PS_DATA_DIR ?? join(DATA, "../ps-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.PS_ALLOW_FIXED_SEED === "1" },
+);
 const skStore = attachSkullKing(
   io,
   resolve(process.env.SK_DATA_DIR ?? join(DATA, "../sk-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.SK_ALLOW_FIXED_SEED === "1" },
+);
+const nnStore = attachNightNinja(
+  io,
+  resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.NN_ALLOW_FIXED_SEED === "1" },
+);
+const belongsToParty = (game: string, code: string) => [...partyStore.rooms.values()].some(
+  room => room.status.type === "IN_GAME" && room.status.game === game && room.status.code === code,
+);
+const isPartySeat = (game: string, code: string, playerId: string, token: string) => [...partyStore.rooms.values()].some(
+  room => room.members.some(({ activeSeat }) => activeSeat?.game === game && activeSeat.code === code && activeSeat.playerId === playerId && activeSeat.token === token),
+);
+const flStore = attachFlip7(
+  io,
+  resolve(process.env.FL_DATA_DIR ?? join(DATA, "../fl-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.FL_ALLOW_FIXED_SEED === "1" },
+);
+const hdStore = attachCriminalDance(
+  io,
+  resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms")),
+  {
+    maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HD_ALLOW_FIXED_SEED === "1",
+    belongsToParty: code => belongsToParty("hd", code),
+    isPartySeat: (code, id, token) => isPartySeat("hd", code, id, token),
+  },
 );
 const maStore = attachMagicalAthlete(
   io,
@@ -371,6 +631,8 @@ const maStore = attachMagicalAthlete(
   {
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
+    belongsToParty: code => belongsToParty("ma", code),
+    isPartySeat: (code, id, token) => isPartySeat("ma", code, id, token),
   },
 );
 
@@ -381,6 +643,8 @@ const cnStore = attachCodenames(
   {
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
+    belongsToParty: code => belongsToParty("cn", code),
+    isPartySeat: (code, id, token) => isPartySeat("cn", code, id, token),
   },
 );
 
@@ -393,6 +657,41 @@ const rrStore = attachReflexRace(
 
 const xbStore = attachXiabaiwang(io, resolve(process.env.XB_DATA_DIR ?? join(DATA, '../xb-rooms')), {maxRooms:MAX_ROOMS,idleMs:ROOM_IDLE_MS});
 const itbStore = attachImTheBoss(io, resolve(process.env.ITB_DATA_DIR ?? join(DATA, '../itb-rooms')));
+const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
+  doodleDashParty(ddStore.rooms, resolve(process.env.DD_DATA_DIR ?? join(DATA, "../dd-rooms"))),
+  twinsParty(twStore.rooms, resolve(process.env.TW_DATA_DIR ?? join(DATA, "../tw-rooms"))),
+  dnupParty(duStore.rooms, resolve(process.env.DU_DATA_DIR ?? join(DATA, "../du-rooms"))),
+  presagesParty(psStore.rooms, resolve(process.env.PS_DATA_DIR ?? join(DATA, "../ps-rooms"))),
+  tucanoParty(tcStore.rooms, resolve(process.env.TC_DATA_DIR ?? join(DATA, "../tc-rooms"))),
+  spotsParty(spStore.rooms, resolve(process.env.SP_DATA_DIR ?? join(DATA, "../sp-rooms"))),
+  nightNinjaParty(nnStore.rooms, resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms"))),
+  criminalDanceParty(hdStore.rooms, resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms"))),
+  flip7Party(flStore.rooms, resolve(process.env.FL_DATA_DIR ?? join(DATA, "../fl-rooms"))),
+  skullKingParty(skStore.rooms, resolve(process.env.SK_DATA_DIR ?? join(DATA, "../sk-rooms"))),
+  jinxOParty(jxStore.rooms, resolve(process.env.JX_DATA_DIR ?? join(DATA, "../jx-rooms"))),
+  miaoDianParty(mdStore.rooms, resolve(process.env.MD_DATA_DIR ?? join(DATA, "../md-rooms"))),
+  witsWagersParty(wwStore.rooms, resolve(process.env.WW_DATA_DIR ?? join(DATA, "../ww-rooms"))),
+  naodongParty(ndStore.rooms, resolve(process.env.ND_DATA_DIR ?? join(DATA, "../nd-rooms"))),
+  rummikubParty(rkStore.rooms, resolve(process.env.RK_DATA_DIR ?? join(DATA, "../rk-rooms"))),
+  sodaParty(ssStore.rooms, resolve(process.env.SS_DATA_DIR ?? join(DATA, "../ss-rooms"))),
+  magicalAthleteParty(maStore),
+  codenamesParty(cnStore),
+  reflexRaceParty(rrStore),
+  karibaParty(kbStore),
+  bossFightersParty(bfStore),
+  menaceParty(taStore),
+  dyingMessageParty(dmStore.rooms, resolve(process.env.DM_DATA_DIR ?? join(DATA, "../dm-rooms"))),
+  blackAParty(baStore.rooms, resolve(process.env.BA_DATA_DIR ?? join(DATA, "../ba-rooms"))),
+  crimeSceneParty(csStore),
+  drawingParty("tp", dpStore.rooms, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms"))),
+  drawingParty("fa", dpStore.rooms, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms"))),
+  xiabaiwangParty(xbStore.rooms, resolve(process.env.XB_DATA_DIR ?? join(DATA, "../xb-rooms"))),
+  dbdParty(store, DATA),
+  decryptoParty(dcStore.rooms, resolve(process.env.DC_DATA_DIR ?? join(DATA, "../dc-rooms"))),
+  soCloverParty(scStore.rooms, resolve(process.env.SC_DATA_DIR ?? join(DATA, "../sc-rooms"))),
+  ...(wtStore ? [witchTownParty(wtStore)] : []),
+]);
+attachVoice(io, partyStore);
 
 const dbdBotTimers = new Map<string, ReturnType<typeof setTimeout>>();
 function scheduleDbdBot(room: Room) {
@@ -418,7 +717,19 @@ function scheduleDbdBot(room: Room) {
   dbdBotTimers.set(room.code, timer);
 }
 
+const dbdReclaims = attachedRoomReclaim<Room>(io, "dbd", code => code, room => store.save(room), {
+  host: room => room.file.hostId,
+  find: code => store.rooms.get(code),
+  isPartySeat: (code, id, token) => isPartySeat("dbd", code, id, token),
+  roomKey: "room",
+  seatKey: "seatId",
+  mirrorToken: (room, id, previous, token) => {
+    const seat = room.file.seats.find(item => item.seatId === id && item.token === previous);
+    if (seat) seat.token = token;
+  },
+});
 function broadcast(room: Room) {
+  dbdReclaims.refresh(room);
   for (const s of io.sockets.adapter.rooms.get(room.code) ?? []) {
     const sock = io.sockets.sockets.get(s);
     if (sock) sock.emit(EVENTS.update, room.snapshot(sock.data.seatId ?? null));
@@ -457,9 +768,10 @@ io.on("connection", (socket) => {
     }
   };
   const attach = (room: Room, seatId: string | null) => {
-    if (socket.data.room && socket.data.room !== room) {
+    if (socket.data.room && (socket.data.room !== room || socket.data.seatId !== seatId)) {
       leaveSeat();
       socket.leave(socket.data.room.code);
+      socket.data.seatId = null;
     }
     if (seatId && socket.data.seatId !== seatId)
       room.connections.set(seatId, (room.connections.get(seatId) ?? 0) + 1);
@@ -489,27 +801,41 @@ io.on("connection", (socket) => {
     EVENTS.join,
     (
       req: { code: string; token?: string },
-      ack: (a: Ack<{ snapshot: RoomSnapshot }>) => void,
+      ack: (a: Ack<{ snapshot: RoomSnapshot; replaced?: boolean }>) => void,
     ) => {
       const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
       if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
       const me = room.idByToken(req.token);
       attach(room, me);
-      ack({ ok: true, snapshot: room.snapshot(me) });
+      ack({ ok: true, snapshot: room.snapshot(me), replaced: !!req.token && !me });
       broadcast(room);
     },
   );
+  socket.on("room:version:dbd", (req: { code?: string }, ack?: (a: { ok: boolean; version?: number; error?: string }) => void) => {
+    if (typeof ack !== "function") return;
+    const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
+    if (!room || socket.data.room !== room) return ack({ ok: false, error: "请重新连接房间" });
+    ack({ ok: true, version: room.file.commands.length });
+  });
 
   socket.on(
     EVENTS.claim,
     (
       req: { code: string; seatId?: string; name: string },
-      ack: (a: Ack<{ token: string }>) => void,
+      ack: (a: Ack<{ token?: string; pending?: boolean }>) => void,
     ) => {
       const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
       if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
       try {
-        const token = room.claim(req.seatId, String(req.name ?? ""));
+        const name = String(req.name ?? "").trim().slice(0, 16);
+        if (room.file.mode !== "preset") {
+          try {
+            if (dbdReclaims.forRoom(room).request(name, socket)) return ack({ ok: true, pending: true });
+          } catch (error) {
+            return ack({ ok: false, error: error instanceof Error ? error.message : "不能认领座位" });
+          }
+        }
+        const token = room.claim(req.seatId, name);
         store.save(room);
         attach(room, room.idByToken(token));
         ack({ ok: true, token });
@@ -519,6 +845,29 @@ io.on("connection", (socket) => {
       }
     },
   );
+
+  socket.on("seat:reclaim-decide:dbd", (req: { code?: string; id?: string; allow?: boolean }, ack?: (a: { ok: boolean }) => void) => {
+    const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
+    const ok = !!room && typeof req.id === "string" && typeof req.allow === "boolean" && dbdReclaims.decide(room, req.id, socket, req.allow);
+    if (ok && room) broadcast(room);
+    ack?.({ ok });
+  });
+  socket.on("room:dissolve:dbd", (req: { code?: string }, ack?: (a: Ack) => void) => {
+    if (typeof ack !== "function") return;
+    const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
+    if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
+    if (socket.data.room !== room || !room.file.hostId || socket.data.seatId !== room.file.hostId) return ack({ ok: false, error: "只有房主可以解散房间" });
+    if (belongsToParty("dbd", room.code)) return ack({ ok: false, error: "请先回到派对房" });
+    try {
+      rmSync(join(DATA, room.code + ".json"), { force: true });
+      store.rooms.delete(room.code);
+      store.touched.delete(room.code);
+      clearTimeout(dbdBotTimers.get(room.code));
+      dbdBotTimers.delete(room.code);
+      dbdReclaims.detachDissolvedRoom(room, "room:dissolved:dbd");
+      ack({ ok: true });
+    } catch (error) { ack({ ok: false, ...errorText(error) }); }
+  });
 
   // 房间内（对局开始前）的操作：选阵营、报名控两名、改人数、开始、选角色
   socket.on(EVENTS.lobby, (req: LobbyRequest, ack: (a: Ack) => void) => {
@@ -591,8 +940,8 @@ const STARTED_AT = Date.now();
 // 健康检查用：按 Socket.IO 房间统计「哪个游戏的房间里连着几个人」
 const GAME_PREFIX: Record<string, string> = {
   ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖",
-  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", ta: "我们之中的威胁",
-  xb: "瞎掰王", wt: "女巫镇",
+  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
+  xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",
 };
 function livePlaying() {
   const out: Array<{ game: string; players: number; idleMinutes: number }> = [];

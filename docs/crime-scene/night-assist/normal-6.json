@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "mode": "normal",
+  "code": "CNJQX",
+  "playerCount": 6,
+  "killer": 2,
+  "accomplice": 1,
+  "observers": [
+    {
+      "seat": 0,
+      "role": "forensic",
+      "websocketFrames": 20,
+      "privateFrames": 0
+    },
+    {
+      "seat": 3,
+      "role": "investigator",
+      "websocketFrames": 15,
+      "privateFrames": 0
+    },
+    {
+      "seat": 4,
+      "role": "investigator",
+      "websocketFrames": 12,
+      "privateFrames": 0
+    },
+    {
+      "seat": 5,
+      "role": "witness",
+      "websocketFrames": 10,
+      "privateFrames": 0
+    }
+  ],
+  "pageErrors": []
+}

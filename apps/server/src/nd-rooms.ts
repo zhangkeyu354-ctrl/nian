@@ -1,4 +1,7 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
+import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import {
   mkdirSync,
   readFileSync,
@@ -34,6 +37,7 @@ interface NDSeat {
   ready: boolean;
 }
 export interface NDFile {
+  seen?: Record<string, string[]>;
   schema: 1;
   game: "naodong-scale";
   code: string;
@@ -72,10 +76,12 @@ const gameFields: Record<string, string[]> = {
   GUESS_EXACT: ["target", "guess"],
   GUESS_CAPTAIN: ["guess"],
   NEXT_ROUND: [],
+  SWAP_TOPICS: [],
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
   READY: [],
+  SEEN: ["ids"],
   SET_SETTINGS: ["count", "seconds", "scale", "expert", "firstCaptain"],
   START: ["seed"],
   SWAP_SEAT: ["target"],
@@ -146,6 +152,7 @@ const timed = new Set([
 ]);
 
 export class NDRoom {
+  get code() { return this.file.code; }
   connections = new Map<string, number>();
   constructor(
     public file: NDFile,
@@ -354,6 +361,7 @@ export class NDRoom {
     }
     ensure(seq === this.file.seq[me.id] + 1, "命令序号不连续，请同步状态");
     const concurrent =
+      c.type === "SEEN" ||
       ["SUBMIT_ANSWER", "WITHDRAW_ANSWER"].includes(c.type) &&
       this.file.state?.phase === "ANSWER" &&
       round === this.file.state.round;
@@ -366,7 +374,9 @@ export class NDRoom {
     if (["SET_SETTINGS", "START", "REMATCH", "KICK"].includes(c.type))
       ensure(me.id === hostId, "只有房主可以操作");
     return this.transaction(now, () => {
-      if (c.type === "REMATCH") {
+      if (c.type === "SEEN") {
+        storeSeen(this.file, me.id, (c as { ids: unknown }).ids);
+      } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
         this.file.players.forEach((p) => (p.ready = false));
@@ -382,6 +392,10 @@ export class NDRoom {
           seat,
           seq: this.file.state.seq[seat] + 1,
         } as NDCommand);
+        if (c.type === "SWAP_TOPICS") {
+          const ids = this.file.state.topicCards[this.file.state.round - 1].questions.map((q) => q.id);
+          this.file.usedTopics = [...new Set([...(this.file.usedTopics ?? []), ...ids])];
+        }
       } else
         switch (c.type) {
           case "SET_SETTINGS": {
@@ -397,7 +411,6 @@ export class NDRoom {
                 (candidate as unknown as Record<string, unknown>)[key] = c[key];
             settingsValid(candidate, this.file.players.length);
             this.file.settings = candidate;
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "READY":
@@ -415,7 +428,6 @@ export class NDRoom {
               b = this.file.players[t];
             this.file.players[seat] = b;
             this.file.players[t] = a;
-            this.file.players.forEach((p) => (p.ready = false));
             break;
           }
           case "START": {
@@ -440,7 +452,7 @@ export class NDRoom {
                 expert: this.file.settings.expert,
                 scale: this.file.settings.scale,
                 firstCaptain: this.file.settings.firstCaptain,
-                avoid: this.file.usedTopics ?? [],
+                avoid: [...(this.file.usedTopics ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))],
               },
             );
             {
@@ -459,20 +471,20 @@ export class NDRoom {
             const t = (c as { target: number }).target;
             ensure(Number.isInteger(t) && this.file.players[t] && this.file.players[t].id !== me.id, "不能移出这个座位");
             const gone = this.file.players.splice(t, 1)[0];
+            forgetSeen(this.file, gone.id);
             delete this.file.seq[gone.id];
             delete this.file.receipts[gone.id];
-            this.file.players.forEach((p) => (p.ready = false));
             if (this.file.settings.firstCaptain > t) this.file.settings.firstCaptain--;
             else if (this.file.settings.firstCaptain === t) this.file.settings.firstCaptain = 0;
             break;
           }
           case "LEAVE": {
             this.file.players.splice(seat, 1);
+            forgetSeen(this.file, me.id);
             if (this.file.hostId === me.id)
               this.file.hostId = this.file.players[0]?.id;
             delete this.file.seq[me.id];
             delete this.file.receipts[me.id];
-            this.file.players.forEach((p) => (p.ready = false));
             if (this.file.settings.firstCaptain > seat)
               this.file.settings.firstCaptain--;
             else if (this.file.settings.firstCaptain === seat)
@@ -561,7 +573,9 @@ export function attachNaodongScale(
     }
   }
   const channel = (code: string) => "nd:" + code;
+  const lifecycle = tokenRoomLifecycle(io, "nd", rooms, directory, channel);
   const broadcast = (r: NDRoom) => {
+    lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
       const socket = io.sockets.sockets.get(id);
       if (socket)
@@ -588,7 +602,7 @@ export function attachNaodongScale(
   const timer = setInterval(tick, opts.tickMs ?? 250);
   timer.unref();
   const close = () => clearInterval(timer);
-  io.engine.on("close", close);
+  onEngineClose(io, close);
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const old = socket.data.ndRoom as NDRoom | undefined,
@@ -659,9 +673,13 @@ export function attachNaodongScale(
       rooms.set(code, r);
       return { code };
     });
+    lifecycle.attach(socket, broadcast);
     handle(ND_EVENTS.join, ["code", "token"], (req) => {
       const r = find(req.code);
-      ensure(req.token === undefined || r.me(req.token), "入座凭证无效");
+      if (req.token !== undefined && !r.me(req.token)) {
+        attach(r);
+        return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot(undefined, clock()) };
+      }
       r.tick(clock());
       attach(r, req.token);
       broadcast(r);
@@ -670,6 +688,8 @@ export function attachNaodongScale(
     handle(ND_EVENTS.claim, ["code", "name"], (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.ndToken), "已经入座");
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);
       broadcast(r);

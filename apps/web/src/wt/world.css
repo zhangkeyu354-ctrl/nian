@@ -20,7 +20,7 @@
   --wt-serif:"Noto Serif SC","Songti SC","SimSun",Georgia,serif;
   --wt-sans:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --wt-dock-h:100px;
-  position:fixed; inset:0; height:100dvh; isolation:isolate; overflow:hidden;
+  position:fixed; inset:0; height:var(--app-h, 100dvh); isolation:isolate; overflow:hidden;
   display:grid; grid-template-rows:60px 70px minmax(0,1fr) var(--wt-dock-h);
   padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(10px,env(safe-area-inset-left));
   color:var(--wt-text); background:var(--wt-ink); font:400 14px/1.45 var(--wt-sans);
@@ -44,7 +44,7 @@
 .wt-world button[aria-pressed="true"] { border-color:var(--wt-gold); box-shadow:0 0 0 2px var(--wt-gold),var(--wt-shadow-raised); }
 .wt-world :focus-visible { outline:2px solid var(--wt-gold); outline-offset:3px; }
 .wt-world .wt-primary { background:linear-gradient(140deg,var(--wt-paper),var(--wt-gold) 45%,var(--wt-gold-dark)); color:var(--wt-paper-ink); border-color:var(--wt-gold); font-weight:700; }
-.wt-world .wt-primary:disabled { background:var(--wt-disabled); color:var(--wt-disabled-text); border-color:var(--wt-line); }
+.wt-world .wt-primary:disabled { background:var(--wt-disabled); color:#c9c3b4; border-color:var(--wt-line); } /* 未满足开始条件时也要看得清字 */
 .wt-world .wt-sigil { width:100%; height:100%; display:block; }
 .wt-world .wt-room-art { position:absolute; inset:0; z-index:-3; pointer-events:none; }
 .wt-world .wt-room-art > svg { width:100%; height:100%; }
@@ -216,7 +216,7 @@
 .wt-world .wt-phase-banner strong { text-align:center; width:100%; padding:20px 8px; font:700 clamp(23px,6vw,40px) var(--wt-serif); color:var(--wt-gold); border-block:1px solid var(--wt-line); background:linear-gradient(90deg,transparent,var(--wt-glass) 14%,var(--wt-glass) 86%,transparent); text-shadow:var(--wt-shadow-contact); }
 .wt-world .wt-toast { position:absolute; bottom:calc(var(--wt-dock-h) + 12px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); padding:9px 14px; width:max-content; max-width:90%; border:1px solid var(--wt-gold-dark); border-radius:8px; background:var(--wt-glass); box-shadow:var(--wt-shadow-float); color:var(--wt-paper); z-index:35; text-align:center; font-size:13px; }
 .wt-world .wt-modal-backdrop { position:absolute; inset:0; background:var(--wt-overlay); backdrop-filter:blur(8px); z-index:40; display:grid; place-items:center; padding:18px; }
-.wt-world .wt-modal { position:relative; display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px; width:min(100%,440px); max-height:calc(100dvh - 48px); overflow:auto; padding:28px 22px; background:linear-gradient(130deg,var(--wt-paper),var(--wt-paper-edge)); color:var(--wt-paper-ink); border:3px double var(--wt-wood-light); border-radius:13px; box-shadow:var(--wt-shadow-float); animation:wt-arrive .35s var(--wt-spring) both; }
+.wt-world .wt-modal { position:relative; display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px; width:min(100%,440px); max-height:calc(var(--app-h, 100dvh) - 48px); overflow:auto; padding:28px 22px; background:linear-gradient(130deg,var(--wt-paper),var(--wt-paper-edge)); color:var(--wt-paper-ink); border:3px double var(--wt-wood-light); border-radius:13px; box-shadow:var(--wt-shadow-float); animation:wt-arrive .35s var(--wt-spring) both; }
 .wt-world .wt-close { position:absolute; top:7px; right:7px; padding:0; width:36px; min-height:36px; border:0; color:var(--wt-paper-ink); background:transparent; box-shadow:none; font-size:25px; }
 .wt-world .wt-modal > .wt-portrait { width:80px; height:92px; border:3px solid var(--wt-wood); box-shadow:var(--wt-shadow-raised); }
 .wt-world .wt-modal h2 { font-size:27px; }.wt-world .wt-modal p { font-size:14px; line-height:1.8; }.wt-world .wt-kicker { font-size:13px; color:var(--wt-wood); letter-spacing:2px; }
@@ -550,7 +550,7 @@
 .wt-world .wt-resumed { position:absolute; top:50px; left:50%; transform:translateX(-50%); z-index:40; padding:5px 12px; background:var(--wt-ink); border:1px solid var(--wt-gold-dark); white-space:nowrap; font-size:13px; }
 .wt-world.wt-is-night .wt-personal { background:var(--wt-night); }
 .wt-world.wt-is-night .wt-event-heading h2 { color:var(--wt-muted); }
-.wt-world.wt-is-night button.wt-primary { background:var(--wt-disabled); color:var(--wt-muted); }
+.wt-world.wt-is-night button.wt-primary:disabled { background:var(--wt-disabled); color:#c9c3b4; }
 .wt-world.wt-power-saving * { animation:none!important; transition:none!important; backdrop-filter:none!important; }
 .wt-world.wt-power-saving .wt-smoke::before,.wt-world.wt-power-saving .wt-smoke::after,.wt-world.wt-power-saving .wt-confetti { display:none; }
 @media (max-width:699px) {
@@ -573,11 +573,11 @@
   .wt-world .wt-section-label button { min-height:44px; padding:0 5px; }
   .wt-world .wt-hand { height:115px; min-height:110px; padding-top:8px; }
   .wt-world .wt-modal-backdrop { align-items:end; padding:0; }
-  .wt-world .wt-modal { width:100%; max-width:none; max-height:82dvh; border-radius:20px 20px 0 0; margin:0; padding:12px 20px max(18px,env(safe-area-inset-bottom)); transform:none; animation:wt-drawer-in .25s var(--wt-ease); }
+  .wt-world .wt-modal { width:100%; max-width:none; max-height:calc(82 * var(--app-vh, 1dvh)); border-radius:20px 20px 0 0; margin:0; padding:12px 20px max(18px,env(safe-area-inset-bottom)); transform:none; animation:wt-drawer-in .25s var(--wt-ease); }
   .wt-world .wt-sheet-grip { display:flex; align-items:center; justify-content:center; height:36px; margin:-10px -12px 5px; touch-action:none; }
   .wt-world .wt-sheet-grip i { width:40px; height:4px; border-radius:5px; background:var(--wt-muted); }
   .wt-world .wt-modal .wt-close { top:10px; right:12px; min-width:44px; min-height:44px; }
-  .wt-world .wt-card-sheet { min-height:50dvh; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .wt-world .wt-card-sheet { min-height:calc(50 * var(--app-vh, 1dvh)); display:flex; flex-direction:column; align-items:center; gap:10px; }
   .wt-world .wt-card-sheet > .wt-card { width:105px; height:145px; }
   .wt-world .wt-card-sheet > .wt-primary { width:100%; }
   .wt-world .wt-card-sheet .wt-sheet-grip { align-self:stretch; }

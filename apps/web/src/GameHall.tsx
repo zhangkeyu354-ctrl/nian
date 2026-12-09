@@ -1,10 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { Room } from "./PublicLobby.tsx";
+import { ResumeRoom } from "./ResumeRoom.tsx";
+import { assetRetryUrl } from "./asset-fallback.ts";
 import "./game-lobby.css";
 import "./game-hall.css";
 import { ObjectArt } from "./rr/Objects.tsx";
 import { FakeArtistCover, TelephoneCover } from "./drawing/Covers.tsx";
 import { PLAYER_NOTICES as UPDATE_NOTICES } from "./update-notices.ts";
 import { FeedbackSheet } from "./SiteFeedback.tsx";
+import { getNickname, setNickname, NICKNAME_MAX } from "./nickname.ts";
+import { TucanoCover } from "./tc/cards.tsx";
+import { DoodleDashCover } from "./dd/art.tsx";
+import { PresagesCover } from "./ps/cards.tsx";
+import { Flip7Cover } from "./fl/cards.tsx";
+import { haptic, rejectFeedback, useHapticSetting } from "./feel/index.ts";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
 
@@ -24,21 +33,54 @@ interface Game {
   online: string;
   join: (code: string) => string;
   extra?: React.ReactNode;
-  isNew?: boolean;
+  /**
+   * 上线日期（东京时间，YYYY-MM-DD）。决定「新」标签，规则见 docs/新游戏标签规则.md：
+   * 上线 7 天内一定显示；超过 7 天后，只要之后还没有更新的游戏上线，也继续显示。
+   */
+  added?: string;
   isBeta?: boolean;
   time?: string;
 }
 
+const DAY = 86_400_000;
+const addedAt = (d: string) => Date.parse(d + "T00:00:00+09:00");
+/** 「新」标签：上线 7 天内显示；或者它属于最近一批上线的游戏（之后还没有别的新游戏）。 */
+export function isNewGame(g: Pick<Game, "added">, all: Pick<Game, "added">[] = GAMES, now = Date.now()) {
+  if (!g.added) return false;
+  const latest = Math.max(...all.map((x) => (x.added ? addedAt(x.added) : 0)));
+  return now - addedAt(g.added) < 7 * DAY || addedAt(g.added) === latest;
+}
+
 const img = (src: string, fit: "cover" | "contain" = "cover") => <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: fit }} />;
-const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src="/assets/hall/crime-scene-cover.webp" alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
+const DecryptoCover = () => <div aria-hidden="true" style={{ position: "relative", width: "100%", height: "100%", background: "radial-gradient(120% 100% at 50% 20%, #1f3050, #0d1628 60%, #070d19)", display: "grid", placeItems: "center", overflow: "hidden" }}><div style={{ display: "flex", gap: "3%", padding: "4% 6%", borderRadius: 12, background: "#041714", boxShadow: "inset 0 0 0 3px #0a2b26, 0 12px 26px rgba(0,0,0,.5)", marginTop: "-14%" }}>{["3", "1", "4"].map((d, i) => <span key={i} style={{ fontFamily: "ui-monospace, Menlo, monospace", fontWeight: 900, fontSize: "min(13vw,58px)", color: i === 1 ? "#ffb547" : "#35e0c8", textShadow: "0 0 14px currentColor" }}>{d}</span>)}</div><b style={{ position: "absolute", bottom: "12%", fontSize: "min(10vw,44px)", fontWeight: 900, color: "#f3eee2", letterSpacing: ".1em", textShadow: "0 2px 12px rgba(0,0,0,.6)" }}>截码战</b></div>;
+const SpotsCover = () => <div aria-hidden="true" style={{ position: "relative", width: "100%", height: "100%", background: "linear-gradient(#fbf5e9 62%, #6fae43 62%, #6fae43 70%, #8a5a37 70%)", overflow: "hidden" }}>{[3, 6, 1, 5].map((v, i) => <svg key={i} viewBox="0 0 100 100" style={{ position: "absolute", left: `${10 + i * 21}%`, top: i % 2 ? "14%" : "24%", width: "19%", transform: `rotate(${(i - 1.5) * 12}deg)`, filter: "drop-shadow(0 4px 6px rgba(60,40,20,.25))" }}><rect x="3" y="3" width="94" height="94" rx="22" fill="#fff" stroke="#e3d8c4" strokeWidth="2" />{({ 1: [[50, 50, 15]], 3: [[27, 27, 10], [51, 52, 11], [74, 74, 10]], 5: [[27, 27, 9], [73, 27, 9], [50, 50, 10], [27, 73, 9], [73, 73, 9]], 6: [[29, 24, 8.5], [71, 24, 8.5], [29, 50, 8.5], [71, 50, 8.5], [29, 76, 8.5], [71, 76, 8.5]] } as Record<number, number[][]>)[v].map(([x, y, r], k) => <ellipse key={k} cx={x} cy={y} rx={r * 1.08} ry={r * 0.9} transform={`rotate(${k * 37} ${x} ${y})`} fill="#1f1a17" />)}</svg>)}<b style={{ position: "absolute", left: 0, right: 0, bottom: "36%", textAlign: "center", fontSize: "min(10vw,42px)", fontWeight: 900, color: "#2b2420", letterSpacing: ".06em", textShadow: "0 3px 0 #fff" }}>狗运当骰</b><span style={{ position: "absolute", right: "8%", bottom: "8%", fontSize: "min(9vw,36px)" }}>🐕</span></div>;
+const TwinsCover = () => <div aria-hidden="true" style={{ position: "relative", width: "100%", height: "100%", background: "radial-gradient(120% 100% at 50% 30%, #1d4a45, #12302d 60%, #0a1c1a)", display: "grid", placeItems: "center", overflow: "hidden" }}>{["🌵", "🦔", "🍋", "🌙"].map((e, i) => <span key={i} style={{ position: "absolute", left: `${12 + i * 20}%`, top: i % 2 ? "14%" : "22%", width: "22%", aspectRatio: "1", background: "#fbf6ea", borderRadius: 8, boxShadow: "0 2px 0 #d9ccb2, 0 10px 18px rgba(0,0,0,.45)", display: "grid", placeItems: "center", fontSize: "min(9vw,40px)", transform: `rotate(${(i - 1.5) * 8}deg)` }}>{e}</span>)}<b style={{ position: "absolute", bottom: "12%", fontSize: "min(10vw,44px)", fontWeight: 900, color: "#f2c45a", letterSpacing: ".08em", textShadow: "0 2px 12px rgba(0,0,0,.5)" }}>双胞胎</b></div>;
+const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src={coverUrl("crime-scene-cover")} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
+
+/** 微信群二维码（apps/web/public/assets/brand/wechat-group-2026-12-16.jpg）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
+export const GROUP_QR_EXPIRES = "2026-12-16";
+const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
-  { id: "itb", title: "我是大老板", en: "I'm the Boss!", min: 3, max: 6, tag: "谈判 · 交易", isNew: true, blurb: "六大家族争夺 15 笔大生意。出差、挖人、抢老板，谈好分成才能成交。", art: <div style={{position:"relative",width:"100%",height:"100%",overflow:"hidden"}}><img src="/assets/im-the-boss/art/board-center.jpg" alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /><span style={{position:"absolute",inset:0,display:"grid",placeItems:"center",background:"linear-gradient(180deg,#091a2044,#091a20b8)",fontWeight:900,fontSize:38,lineHeight:1.1,color:"#f7d98c",textShadow:"0 4px 16px #000c",textAlign:"center"}}>我是<br/>大老板</span></div>, bg: "#123940", fill: true, online: "/?game=itb", join: c => `/?game=itb&room=${c.toUpperCase()}` },
-  { id: "ba", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", isBeta: true, isNew: true, blurb: "Beta 测试版，目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{fontSize:54,color:"#f8edce",letterSpacing:-12}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
-  { id: "crime-scene", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", isNew: true, blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },
-  { id: "ma", title: "魔法运动员", en: "Magical Athlete", min: 2, max: 8, tag: "赛跑 · 选秀", isNew: true, blurb: "选秀怪咖选手，每场派上场比赛。香蕉让人滑倒、巨婴挡住整条跑道。", art: img("/assets/magical-athlete/lobby/cover.webp"), bg: "#2c6a3a", fill: true, online: "/?game=ma", join: (c) => `/?game=ma&room=${c}` },
-  { id: "sk", title: "骷髅王", en: "Skull King", min: 2, max: 8, tag: "猜墩 · 卡牌", time: "30 分钟", blurb: "每轮先猜自己能赢几墩，正好猜中才得分。海盗压数字、骷髅王压海盗、美人鱼诱捕骷髅王。", art: img("/assets/skullking/board/cover.webp"), bg: "#2a1a10", fill: true, online: "/?game=sk", join: (c) => "/?game=sk&room=" + c.toUpperCase() },
-  { id: "du", title: "反转王牌", en: "Dnup", min: 2, max: 6, tag: "爬梯出牌", time: "15 分钟", blurb: "每张牌上下两个数字，牌一回到手里就反转。压过别人、塞牌、拿牌或整手翻转——最先出完的人得分。", art: img("/assets/dnup/cover.webp"), bg: "#111713", fill: true, online: "/?game=du", join: (c) => "/?game=du&room=" + c.toUpperCase() },
+  { id: "itb", title: "我是大老板", en: "I'm the Boss!", min: 3, max: 6, tag: "谈判 · 交易", added: "2026-12-09", blurb: "六大家族争夺 15 笔大生意。出差、挖人、抢老板，谈好分成才能成交。", art: <div style={{position:"relative",width:"100%",height:"100%",overflow:"hidden"}}><img src="/assets/im-the-boss/art/board-center.jpg" alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /><span style={{position:"absolute",inset:0,display:"grid",placeItems:"center",background:"linear-gradient(180deg,#091a2044,#091a20b8)",fontWeight:900,fontSize:38,lineHeight:1.1,color:"#f7d98c",textShadow:"0 4px 16px #000c",textAlign:"center"}}>我是<br/>大老板</span></div>, bg: "#123940", fill: true, online: "/?game=itb", join: c => `/?game=itb&room=${c.toUpperCase()}` },
+  { id: "sc", added: "2026-12-05", title: "幸运四叶草", en: "So Clover!", min: 3, max: 6, tag: "文字 · 合作", time: "30 分钟", blurb: "每人写四个提示词，大家合作把卡牌拼回四叶草。旋转、摆放、猜词，一起挑战满分。", art: img("/assets/hall/sc-card.webp"), bg: "#dcebd2", fill: true, online: "/?game=sc", join: (c) => "/?game=sc&room=" + c.toUpperCase() },
+  { id: "fl", added: "2026-12-04", title: "Flip 7", en: "Flip 7", min: 2, max: 10, tag: "运气 · 胆量", time: "20 分钟", blurb: "一张一张翻牌，数字越多分越高——可翻到和自己重复的数字就爆牌，本轮白干。凑满 7 张不同数字直接 +15！冻结对手、逼人连抽三张、第二次机会救命，先到 200 分的人获胜。", art: <Flip7Cover />, bg: "#123b52", fill: true, online: "/?game=fl", join: (c) => "/?game=fl&room=" + c.toUpperCase() },
+  { id: "hd", added: "2026-12-04", title: "犯人在跳舞", en: "Criminal Dance", min: 3, max: 8, tag: "推理 · 隐藏身份", time: "10 分钟", blurb: "犯人就在我们之中——可犯人牌一直在大家手里换来换去。打出侦探问“你是犯人吗”，放神犬去咬，或者拿着不在场证明装无辜；犯人只要撑到最后一张打出去，就逃脱成功。", art: <img src="/assets/hall/hd-card.webp" alt="" />, bg: "#1b1118", fill: true, online: "/?game=hd", join: (c) => "/?game=hd&room=" + c.toUpperCase() },
+  { id: "sp", added: "2026-12-02", title: "狗运当骰", en: "Spots", min: 1, max: 4, tag: "骰子 · 推运气", time: "20 分钟", blurb: "掷骰子填满狗狗身上的斑点，放不下的只能埋进院子——院子超过 7 点就「爆院」，没完成的狗全部清空！选把戏、花骨头重掷，先完成 6 只狗的人赢。可以单人挑战 Aila。", art: <SpotsCover />, bg: "#fbf5e9", fill: true, online: "/?game=sp", join: (c) => "/?game=sp&room=" + c.toUpperCase() },
+  { id: "dc", added: "2026-12-02", title: "截码战", en: "Decrypto", min: 4, max: 8, tag: "团队 · 猜词推理", time: "30 分钟", blurb: "两队各有 4 个秘密关键词。加密者用 3 条线索把密码传给队友，对手却在旁边偷听截获——线索要让自己人懂，又不能被对手看穿。", art: <DecryptoCover />, bg: "#0d1628", fill: true, online: "/?game=dc", join: (c) => "/?game=dc&room=" + c.toUpperCase() },
+  { id: "tw", added: "2026-12-01", title: "双胞胎", en: "Twins", min: 3, max: 8, tag: "派对 · 图片联想", time: "20 分钟", blurb: "11 张图，90 秒，每人偷偷配成 5 对、剩 1 张烂苹果。和越多人想到一块分越高——没有标准答案，揭晓时一起吐槽脑洞。", art: <TwinsCover />, bg: "#f1ebe0", fill: true, online: "/?game=tw", join: (c) => "/?game=tw&room=" + c.toUpperCase() },
+  { id: "dd", added: "2026-12-01", title: "秒懂", en: "Doodle Dash", min: 3, max: 7, tag: "派对 · 抢画", time: "20 分钟", blurb: "一人猜，其余人同时画同一个词。第一个画完拿金色圆柱，第二个拿骰子狂掷，掷出「停」所有人立刻放下笔。先翻最快那幅画，在哪一组猜中，那组画手和猜词者一起得分。", art: <DoodleDashCover />, bg: "#ffcb2e", fill: true, online: "/?game=dd", join: (c) => "/?game=dd&room=" + c.toUpperCase() },
+  { id: "nn", added: "2026-12-01", title: "忍者之夜", en: "Night of the Ninja", min: 4, max: 11, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "莲花与仙鹤两派忍者暗中对决。轮抽忍者牌，夜里依次偷看、调包、暗杀——找出敌方首领并干掉他，还要小心别误伤自己人。", art: img("/assets/hall/nn-card.webp"), bg: "#1a1230", fill: true, online: "/?game=nn", join: (c) => "/?game=nn&room=" + c.toUpperCase() },
+  { id: "ps", added: "2026-12-01", title: "奥秘小队", en: "Présages", min: 4, max: 6, tag: "团队 · 出牌", time: "30 分钟", blurb: "分成小队、全程不许说话，只靠出牌互相读懂。每张牌都有独特效果：弃掉别人、交换手牌、改变谁赢。小队里有人只剩一张牌就赢下一轮。", art: <PresagesCover />, bg: "#1b1c55", fill: true, online: "/?game=ps", join: (c) => "/?game=ps&room=" + c.toUpperCase() },
+  { id: "tc", added: "2026-12-01", title: "巨嘴鸟", en: "Tucano", min: 2, max: 4, tag: "卡牌 · 收集", time: "15 分钟", blurb: "三列水果牌，轮到你就整列拿走。每种水果计分不同，有的越多越香，有的一张就扣分。巨嘴鸟会帮你送牌、抢牌或把水果翻面藏起来。", art: <TucanoCover />, bg: "#4dae95", fill: true, online: "/?game=tc", join: (c) => "/?game=tc&room=" + c.toUpperCase() },
+  { id: "ww", added: "2026-11-30", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: null, bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
+  { id: "md", added: "2026-11-30", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: null, bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
+  { id: "jx", added: "2026-11-30", title: "JinxO", en: "JinxO", min: 4, max: 8, tag: "派对 · 文字联想", time: "30 分钟", blurb: "同一个话题，每人写三个答案填进 3×3 答题板。和别人想到一块就得分，正好只和一个人撞上就是 JinxO！", art: img("/assets/jinxo/cover.webp"), bg: "#e8407a", fill: true, online: "/?game=jx", join: (c) => "/?game=jx&room=" + c.toUpperCase() },
+  { id: "ba", added: "2026-11-24", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", isBeta: true, blurb: "Beta 测试版，目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{fontSize:54,color:"#f8edce",letterSpacing:-12}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
+  { id: "crime-scene", added: "2026-11-21", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },
+  { id: "ma", title: "魔法运动员", en: "Magical Athlete", min: 2, max: 8, tag: "赛跑 · 选秀", blurb: "选秀怪咖选手，每场派上场比赛。香蕉让人滑倒、巨婴挡住整条跑道。", art: img("/assets/magical-athlete/lobby/cover.webp"), bg: "#2c6a3a", fill: true, online: "/?game=ma", join: (c) => `/?game=ma&room=${c}` },
+  { id: "sk", added: "2026-11-19", title: "骷髅王", en: "Skull King", min: 2, max: 8, tag: "猜墩 · 卡牌", time: "30 分钟", blurb: "每轮先猜自己能赢几墩，正好猜中才得分。海盗压数字、骷髅王压海盗、美人鱼诱捕骷髅王。", art: img("/assets/skullking/board/cover.webp"), bg: "#2a1a10", fill: true, online: "/?game=sk", join: (c) => "/?game=sk&room=" + c.toUpperCase() },
+  { id: "du", added: "2026-11-19", title: "反转王牌", en: "Dnup", min: 2, max: 6, tag: "爬梯出牌", time: "15 分钟", blurb: "每张牌上下两个数字，牌一回到手里就反转。压过别人、塞牌、拿牌或整手翻转——最先出完的人得分。", art: img("/assets/dnup/cover.webp"), bg: "#111713", fill: true, online: "/?game=du", join: (c) => "/?game=du&room=" + c.toUpperCase() },
   { id: "bf", title: "魔王试炼", en: "Boss Fighters QR", min: 2, max: 4, tag: "合作 · 卡牌", blurb: "组队讨伐魔王！先看清魔王要打谁，再出牌打破护盾、保护队友。可加机器人队友。", art: img("/assets/bf/bg/menu.webp"), bg: "#2b2140", fill: true, online: "/?game=bf", join: (c) => "/?game=bf&room=" + c.toUpperCase() },
   { id: "ta", title: "我们之中的威胁", en: "The Menace Among Us", min: 4, max: 8, tag: "隐藏身份", blurb: "飞船失去动力，氧气一格格流失。大家暗中出牌修船，内鬼却在其中破坏。", art: img("/assets/menace/box.webp"), bg: "#1d1410", fill: true, online: "/?game=ta", join: (c) => "/?game=ta&room=" + c.toUpperCase() },
   { id: "kb", title: "卡里巴湖", en: "Kariba", min: 2, max: 8, tag: "卡牌 · 可组队", blurb: "凑满三只同种动物，就能把水塘边较小的动物赶跑收走。只有老鼠吓得跑大象。", art: img("/assets/kariba/box.webp", "contain"), bg: "#1b5b63", online: "/?game=kb", join: (c) => "/?game=kb&room=" + c.toUpperCase() },
@@ -90,31 +132,70 @@ const recentIds = (): string[] => {
 };
 const remember = (id: string) => store.set("hall:recent", JSON.stringify([id, ...recentIds().filter((x) => x !== id)].slice(0, 4)));
 
+declare const __HALL_COVER_V__: Record<string, string>;
+/** 封面地址带内容指纹：换了图地址就变，手机不会继续显示缓存的旧封面 */
+/** 打赏入口开关：爱发电创作者认证通过前先关闭（用户 2026-12-02），通过后改回 true 即可。 */
+const TIP_ENABLED = false;
+const coverUrl = (name: string) => {
+  const v = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__[name] : undefined;
+  return `/assets/hall/${name}.webp` + (v ? `?v=${v}` : "");
+};
 /** Codex 统一绘制的大厅封面：/assets/hall/<id>-card.webp（4:3）与 <id>-wide.webp（16:9）。没有时退回原来的图。 */
-function Cover({ g, kind }: { g: Game; kind: "card" | "wide" }) {
+function Cover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
   if (g.id === "crime-scene") return <CrimeSceneCover kind={kind} />;
-  // 只在新封面加载失败时才退回旧图；加载中只显示底色，避免旧图闪现、也不额外下载旧图
-  const [failed, setFailed] = useState(false);
-  if (failed) return <>{g.art}</>;
+  // 只在新封面加载失败时才退回占位；加载中显示柔和标题占位，避免慢网/失败时空白
+  const [stage, setStage] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[`${g.id}-${kind}`];
+  const src = coverUrl(`${g.id}-${kind}`);
+  const imgRef = React.useCallback((el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
+  }, []);
+  useEffect(() => {
+    setStage(0);
+    setLoaded(false);
+  }, [g.id, kind]);
+  if (!hasCover && g.art) return <>{g.art}</>;
+  if (stage >= 3) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
+  const currentSrc = stage === 0 ? src : assetRetryUrl(src, stage) ?? `${src}${src.includes("?") ? "&" : "?"}retry=${stage}`;
+  const isEager = kind === "wide" || eager;
   return (
-    <img
-      className="hall-cover-img"
-      src={`/assets/hall/${g.id}-${kind}.webp`}
-      alt=""
-      decoding="async"
-      loading={kind === "card" ? "lazy" : "eager"}
-      onLoad={(e) => e.currentTarget.classList.add("ready")}
-      onError={() => setFailed(true)}
-    />
+    <>
+      {!loaded && <span className="hall-cover-placeholder" aria-hidden="true"><b>{g.title}</b></span>}
+      <img
+        ref={imgRef}
+        key={`${g.id}-${kind}-${stage}`}
+        className={`hall-cover-img${loaded ? " ready" : ""}`}
+        src={currentSrc}
+        alt=""
+        decoding="async"
+        loading={isEager ? "eager" : "lazy"}
+        fetchPriority={isEager ? "high" : undefined}
+        onLoad={() => setLoaded(true)}
+        onError={() => {
+          setLoaded(false);
+          setStage((n) => n + 1);
+        }}
+      />
+    </>
   );
 }
 
-function Cart({ g, onOpen, small, i = 0 }: { g: Game; onOpen: () => void; small?: boolean; i?: number }) {
+function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (rect?: DOMRect) => void; small?: boolean; i?: number; eager?: boolean }) {
   return (
-    <button type="button" className={`cart${small ? " small" : ""}`} style={{ "--i": i } as React.CSSProperties} onClick={onOpen} data-testid={"cart-" + g.id}>
+    <button
+      type="button"
+      className={`cart tap${small ? " small" : ""}`}
+      style={{ "--i": i } as React.CSSProperties}
+      onClick={(e) => {
+        haptic("tap");
+        onOpen(e.currentTarget.getBoundingClientRect());
+      }}
+      data-testid={"cart-" + g.id}
+    >
       <span className={`cart-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
-        <Cover g={g} kind="card" />
-        {g.isNew && <span className="cart-new">新</span>}
+        <Cover g={g} kind="card" eager={eager || small} />
+        {isNewGame(g) && <span className="cart-new">新</span>}
         {g.isBeta && <span className="cart-beta">Beta</span>}
       </span>
       <span className="cart-label">
@@ -129,7 +210,8 @@ function Cart({ g, onOpen, small, i = 0 }: { g: Game; onOpen: () => void; small?
   );
 }
 
-function Detail({ g, onClose }: { g: Game; onClose: () => void }) {
+function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; onClose: () => void; publicRooms: Room[] }) {
+  const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
   const [closing, setClosing] = useState(false);
   const close = () => {
     setClosing(true);
@@ -137,7 +219,18 @@ function Detail({ g, onClose }: { g: Game; onClose: () => void }) {
   };
   return (
     <div className={`hall-sheet-bg${closing ? " out" : ""}`} onClick={close}>
-      <div className="hall-sheet" style={{ "--tint": g.bg } as React.CSSProperties} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={g.title} data-testid="hall-detail">
+      <div
+        className="hall-sheet"
+        style={{
+          "--tint": g.bg,
+          "--from-x": `${origin?.x ?? 0}px`,
+          "--from-y": `${origin?.y ?? 60}px`,
+        } as React.CSSProperties}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={g.title}
+        data-testid="hall-detail"
+      >
         <span className="hall-grab" />
         <div className={`hall-sheet-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
           <Cover g={g} kind="wide" />
@@ -156,6 +249,7 @@ function Detail({ g, onClose }: { g: Game; onClose: () => void }) {
         <a className="hall-primary" href={g.online} onClick={() => remember(g.id)} data-testid={"open-" + g.id}>
           开房间
         </a>
+        {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
         <p className="hall-note">房间里随时可以看规则和教学</p>
       </div>
@@ -163,13 +257,34 @@ function Detail({ g, onClose }: { g: Game; onClose: () => void }) {
   );
 }
 
-export function GameHall() {
-  const [open, setOpen] = useState<Game | null>(null);
+export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
+  const [open, setOpen] = useState<{ g: Game; origin: { x: number; y: number } | null } | null>(null);
+  const [hapticOn, setHapticOn] = useHapticSetting();
+  const nickDlg = useRef<HTMLDialogElement>(null);
+  const [nick, setNick] = useState(getNickname);
+  const [nickDraft, setNickDraft] = useState("");
+  const saveNick = () => {
+    if (!nickDraft.trim()) return;
+    setNickname(nickDraft);
+    setNick(getNickname());
+    nickDlg.current?.close();
+  };
+  const openCard = (g: Game, rect?: DOMRect) => {
+    const origin = rect && typeof window !== "undefined"
+      ? {
+          x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2),
+          y: Math.round(rect.top + rect.height / 2 - window.innerHeight * 0.62),
+        }
+      : null;
+    setOpen({ g, origin });
+  };
   const [fb, setFb] = useState(false);
+  const tip = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
-  const [choices, setChoices] = useState<Game[]>([]);
+  const [choices, setChoices] = useState<{kind: string; game?: string; url: string}[]>([]);
   const [busy, setBusy] = useState(false);
+  const group = useRef<HTMLDialogElement>(null);
   const notices = useRef<HTMLDialogElement>(null);
   const latest = UPDATE_NOTICES[0]?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
@@ -186,15 +301,21 @@ export function GameHall() {
     setJoinMsg("");
     setChoices([]);
     try {
-      const r = await fetch("/api/find-room?code=" + encodeURIComponent(c)).then((x) => x.json());
-      const found = (r.games as string[]).map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
+      const response = await fetch("/api/locate?code=" + encodeURIComponent(c));
+      const result = await response.json();
+      const found = result.matches ?? [];
       if (found.length === 1) {
-        remember(found[0].id);
-        location.href = found[0].join(c);
+        if (found[0].game) remember(found[0].game);
+        location.assign(found[0].url);
       } else if (found.length > 1) setChoices(found);
-      else setJoinMsg("没有找到这个房间，检查一下房间号？");
+      else {
+        const msg = result.error ?? "没找到这个房间，可能已经结束了";
+        setJoinMsg(msg);
+        rejectFeedback(msg);
+      }
     } catch {
       setJoinMsg("网络有点问题，再试一次");
+      rejectFeedback("网络有点问题，再试一次");
     }
     setBusy(false);
   };
@@ -207,6 +328,9 @@ export function GameHall() {
           再来一局
         </span>
         <span className="hall2-actions">
+        <button className="hall2-bell hall2-group-btn" onClick={() => group.current?.showModal()} aria-label="加入玩家群" data-testid="hall-group">
+          加群
+        </button>
         <button className="hall2-bell" onClick={() => setFb(true)} aria-label="建议反馈" data-testid="hall-feedback">
           反馈
         </button>
@@ -225,21 +349,29 @@ export function GameHall() {
         </button>
         </span>
       </header>
-
+      <section className="hall2-party-entry" aria-label="语音派对房">
+        <a href="/?party=new"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/></svg>开派对房</a>
       <form className="hall2-join" onSubmit={join}>
         <span className="hall2-key" aria-hidden="true">#</span>
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="有房间号？输入直接加入" maxLength={10} aria-label="房间号" data-testid="hall-code" />
+        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="输入房号加入" maxLength={8} aria-label="房间号" data-testid="hall-code" />
         <button type="submit" disabled={busy || !code.trim()} data-testid="hall-join">
           {busy ? "…" : "加入"}
         </button>
       </form>
-      {joinMsg && <p className="hall2-msg">{joinMsg}</p>}
+      </section>
+      {TIP_ENABLED && <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
+        <span className="hall2-tipbar-cup" aria-hidden="true">🧋</span>
+        <span>网站免费，喜欢就请我们喝杯奶茶吧</span>
+        <span className="hall2-tipbar-go" aria-hidden="true">›</span>
+      </button>}
+      {joinMsg && <p className="hall2-msg" role="alert">{joinMsg}</p>}
+      <ResumeRoom />
       {choices.length > 0 && (
         <div className="hall2-choices">
           <span>这个房间号在几个游戏里都有，选一个：</span>
           {choices.map((g) => (
-            <a key={g.id} href={g.join(code.trim())} onClick={() => remember(g.id)}>
-              {g.title}
+            <a key={g.url} href={g.url} onClick={() => { if (g.game) remember(g.game); }}>
+              {g.kind === "party" ? "派对房" : GAMES.find(item => item.id === g.game)?.title ?? g.game}
             </a>
           ))}
         </div>
@@ -250,7 +382,7 @@ export function GameHall() {
           <h3>最近玩过</h3>
           <div className="hall2-recent">
             {recent.map((g) => (
-              <Cart key={g.id} g={g} small onOpen={() => setOpen(g)} />
+              <Cart key={g.id} g={g} small onOpen={(rect) => openCard(g, rect)} />
             ))}
           </div>
         </section>
@@ -261,15 +393,84 @@ export function GameHall() {
           全部游戏 <span>{GAMES.length}</span>
         </h3>
         <div className="hall2-grid">
-          {GAMES.map((g, i) => (
-            <Cart key={g.id} g={g} i={i} onOpen={() => setOpen(g)} />
-          ))}
+          {GAMES.map((g, i) => {
+            const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
+            return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={(rect) => openCard(g, rect)} />;
+          })}
         </div>
       </section>
 
-      {open && <Detail g={open} onClose={() => setOpen(null)} />}
+      {open && <Detail g={open.g} origin={open.origin} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
-      <button className="hall2-fbfoot" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+      <button className="hall2-fbfoot tap" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+      <button className="hall2-fbfoot tap" data-testid="hall-nickname" onClick={() => { setNickDraft(nick); nickDlg.current?.showModal(); }}>
+        {nick ? `我的昵称：${nick}（点此修改）` : "设置我的昵称，进房间自动填好"}
+      </button>
+      <dialog className="hall-updates hall-group" ref={nickDlg} aria-labelledby="hall2-nick-title" onClick={(e) => e.target === e.currentTarget && nickDlg.current?.close()}>
+        <header className="hall-updates-head">
+          <h2 id="hall2-nick-title">我的昵称</h2>
+          <button onClick={() => nickDlg.current?.close()} aria-label="关闭">✕</button>
+        </header>
+        <form className="hall-group-body hall2-nick" onSubmit={(e) => { e.preventDefault(); saveNick(); }}>
+          <p>设好后，进任何游戏和派对房都会自动填上这个名字。</p>
+          <input data-testid="hall-nickname-input" value={nickDraft} maxLength={NICKNAME_MAX} onChange={(e) => setNickDraft(e.target.value)} placeholder="你的昵称" enterKeyHint="done" autoComplete="off" />
+          <button type="submit" className="hall2-tip-link" disabled={!nickDraft.trim()}>保存</button>
+        </form>
+      </dialog>
+      <button className="hall2-fbfoot tap" data-testid="hall-haptic-toggle" onClick={() => setHapticOn(!hapticOn)}>
+        震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
+      </button>
+      {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">网站免费，觉得好玩可以请我们喝杯奶茶 🧋</button>}
+
+      <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>
+        <header className="hall-updates-head">
+          <h2 id="hall2-tip-title">请我们喝杯奶茶</h2>
+          <button onClick={() => tip.current?.close()} aria-label="关闭">
+            ✕
+          </button>
+        </header>
+        <div className="hall-group-body">
+          <p>打赏完全自愿，只用来支付服务器费用。打不打赏，所有游戏都一样免费玩。</p>
+          <a className="hall2-tip-link" href="https://afdian.com/u/6b8ab612ede211f1b2125254001e7c00" target="_blank" rel="noopener noreferrer">打开爱发电页面</a>
+          <img src="/assets/brand/afdian-tip.webp" alt="爱发电「再来一局开发者」二维码" width={320} height={418} loading="lazy" />
+          <ol>
+            <li>
+              在手机上看：直接点上面的<b>「打开爱发电页面」</b>
+            </li>
+            <li>
+              在电脑上看：用微信或支付宝<b>扫一扫</b>上面的二维码
+            </li>
+          </ol>
+        </div>
+      </dialog>
+
+      <dialog className="hall-updates hall-group" ref={group} aria-labelledby="hall2-group-title" onClick={(e) => e.target === e.currentTarget && group.current?.close()}>
+        <header className="hall-updates-head">
+          <h2 id="hall2-group-title">加入玩家群</h2>
+          <button onClick={() => group.current?.close()} aria-label="关闭">
+            ✕
+          </button>
+        </header>
+        <div className="hall-group-body">
+          {groupQrValid() ? (
+            <>
+              <p>一起约局、提建议、第一时间知道新游戏。</p>
+              <img src="/assets/brand/wechat-group-2026-12-16.jpg" alt="微信群「再来一局」二维码" width={834} height={1280} loading="lazy" />
+              <ol>
+                <li>
+                  在电脑上看：直接用微信<b>扫一扫</b>
+                </li>
+                <li>
+                  在手机上看：<b>长按图片保存</b>，再打开微信「扫一扫」，点右下角从相册选这张图
+                </li>
+              </ol>
+              <small>二维码 {Number(GROUP_QR_EXPIRES.slice(5, 7))} 月 {Number(GROUP_QR_EXPIRES.slice(8))} 日前有效，过期后我们会换新的。</small>
+            </>
+          ) : (
+            <p>群二维码正在更新，过一会儿再来看看；也可以先点「反馈」留言。</p>
+          )}
+        </div>
+      </dialog>
 
       <dialog className="hall-updates" ref={notices} aria-labelledby="hall2-updates-title">
         <header className="hall-updates-head">

@@ -1,7 +1,9 @@
+import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import "./dnup.css";
 import { useDURoom } from "./du-net.ts";
+import { RollingNumber, staggerStyle, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { DU_EMOTES } from "../../../../packages/shared/src/du-protocol.ts";
 import {
   valueOf,
@@ -883,7 +885,7 @@ function RoundEnd({ room, v }: { room: ReturnType<typeof useDURoom>; v: DUView }
   const rank = v.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.score - a.score);
   return (
     <div className="du-over" data-testid={done ? "du-finished" : "du-round-end"}>
-      <div className={`du-over-card${done ? " final" : ""}`}>
+      <div className={`du-over-card${done ? " final feel-win-celebrate" : ""}`}>
         {done && <div className="du-confetti" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i}>{(i % 9) + 1}</i>)}</div>}
         {done ? (
           <>
@@ -901,12 +903,12 @@ function RoundEnd({ room, v }: { room: ReturnType<typeof useDURoom>; v: DUView }
           ))}
         </div>
         <Recap v={v} />
-        <div className="du-standings">
-          {rank.map((p) => (
-            <div key={p.i} className={p.i === v.winner ? "win" : ""}>
+        <div className="du-standings feel-stagger">
+          {rank.map((p, idx) => (
+            <div key={p.i} style={staggerStyle(idx)} className={p.i === v.winner ? "win" : ""}>
               <span>{p.name}</span>
               <Score score={p.score} />
-              <b>{p.score}</b>
+              <b><RollingNumber value={p.score} /></b>
             </div>
           ))}
         </div>
@@ -933,16 +935,18 @@ function RoundEnd({ room, v }: { room: ReturnType<typeof useDURoom>; v: DUView }
   );
 }
 
-export function Dnup() {
-  const room = useDURoom();
+export function Dnup(credentials: { code?: string; token?: string } = {}) {
+  const room = useDURoom(credentials);
+  useRoomErrorToast(room.error);
   const v = room.snapshot?.view;
+  useTurnAlert(!!v && v.phase === "PLAY" && v.turn === v.me);
   useEffect(() => {
     document.title = "反转王牌 · 桌游";
   }, []);
-  return (
+  return tokenRoomView(room, "du", !!credentials.code, "du-btn", (
     <div className="du-root">
       {!room.online && <div className="du-offline">连接中…</div>}
       {v ? <Table room={room} v={v} /> : <Lobby room={room} />}
     </div>
-  );
+  ));
 }

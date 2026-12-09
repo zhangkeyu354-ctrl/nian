@@ -4,7 +4,7 @@
   --accent: #7550bd;
   --accent-light: #eee7fb;
   --paper: #faf7ff;
-  min-height: 100svh;
+  min-height: var(--app-h, 100svh);
   background: var(--paper);
   color: var(--ink);
   font-family: ui-rounded, "Microsoft YaHei", system-ui, sans-serif;
@@ -350,7 +350,7 @@
   overflow: auto;
 }
 .dp-focus .dp-paper {
-  width: min(90vw, calc(100dvh - 190px));
+  width: min(90vw, calc(var(--app-h, 100dvh) - 190px));
   flex-shrink: 0;
 }
 .dp-focus .dp-board-footer {
@@ -610,7 +610,7 @@
     gap: 16px;
   }
   .dp-focus .dp-paper {
-    width: calc(100dvh - 26px);
+    width: calc(var(--app-h, 100dvh) - 26px);
   }
   .dp-focus .dp-tools {
     max-width: 160px;
@@ -631,7 +631,7 @@
 .dp-board.dp-focus {
   max-width: none;
   width: 100%;
-  height: 100dvh;
+  height: var(--app-h, 100dvh);
   margin: 0;
 }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -643,7 +643,7 @@
     padding: 12px;
   }
   .dp-board.dp-focus .dp-paper {
-    width: min(100%, calc(100dvh - 24px));
+    width: min(100%, calc(var(--app-h, 100dvh) - 24px));
     margin: auto;
   }
   .dp-board.dp-focus .dp-tools {

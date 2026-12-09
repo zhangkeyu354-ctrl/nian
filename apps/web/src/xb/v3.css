@@ -269,7 +269,7 @@
 .xb-world .xb-private-reading {
   width: 100%;
   max-width: 760px;
-  min-height: calc(100dvh - 160px);
+  min-height: calc(var(--app-h, 100dvh) - 160px);
   border-radius: var(--xb-radius-card);
   padding: 24px;
   background: #f9eac7;
@@ -290,7 +290,8 @@
 }
 .xb-world .xb-tutorial > section {
   width: min(100%, 520px);
-  max-height: calc(100dvh - 32px);
+  max-height: 100%;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -299,6 +300,23 @@
   border-radius: var(--xb-radius-card);
   background: #25283b;
   box-shadow: var(--xb-shadow-float);
+}
+@media (max-height: 660px), (max-width: 360px) {
+  .xb-world .xb-tutorial {
+    padding: 10px;
+  }
+  .xb-world .xb-tutorial > section {
+    gap: 10px;
+    padding: 14px 16px;
+  }
+  .xb-world .xb-tutorial-skip {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .xb-world .xb-tutorial-icon {
+    font-size: 28px;
+    line-height: 1;
+  }
 }
 .xb-world .xb-tutorial-skip {
   align-self: flex-end;

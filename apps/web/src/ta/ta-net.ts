@@ -1,3 +1,5 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -40,7 +42,7 @@ const call = <T>(ev: string, payload: unknown) =>
 
 export const createTARoom = () => call<{ code: string }>(TA_EVENTS.create, {});
 
-export function useTARoom(code: string) {
+export function useTARoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<TARoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(true);
@@ -60,10 +62,12 @@ export function useTARoom(code: string) {
   const takeScenes = useCallback(() => pending.current.splice(0), []);
   useEffect(() => {
     const s = socket();
+    const clearSeat = () => { try { localStorage.removeItem(tokenKey(code)); } catch {} };
     const join = async () => {
-      const res = await call<{ snapshot: TARoomSnapshot }>(TA_EVENTS.join, { code, token: store.get(tokenKey(code)) });
+      const res = await call<{ snapshot: TARoomSnapshot; replaced?: boolean }>(TA_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
       if (!res.ok) return setError(res.error);
-      setError("");
+      if (res.replaced) clearSeat();
+      setError(res.replaced ? "座位已在其他设备登录" : "");
       accept(res.snapshot);
     };
     const onUpdate = (v: TARoomSnapshot) => v.code === code && accept(v);
@@ -72,11 +76,21 @@ export function useTARoom(code: string) {
       void join();
     };
     const onDisconnect = () => setConnected(false);
+    const unbind = bindTokenReclaim(s, "ta", () => code, fresh => {
+      store.set(tokenKey(code), fresh);
+      void join();
+    }, setError, () => {
+      clearSeat();
+      void join().then(() => setError("座位已在其他设备登录"));
+    });
     s.on(TA_EVENTS.update, onUpdate);
+    const stopGuard = roomSyncGuard(s, "ta", () => code, () => latest.current?.version, join);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
     if (s.connected) onConnect();
     return () => {
+      stopGuard();
+      unbind();
       s.off(TA_EVENTS.update, onUpdate);
       s.off("connect", onConnect);
       s.off("disconnect", onDisconnect);
@@ -84,8 +98,9 @@ export function useTARoom(code: string) {
   }, [code, accept]);
 
   async function claim(name: string) {
-    const res = await call<{ token: string }>(TA_EVENTS.claim, { code, name });
+    const res = await call<{ token: string; pending?: boolean }>(TA_EVENTS.claim, { code, name });
     if (!res.ok) return res.error;
+    if (res.pending) return "等待房主或其他玩家上线确认";
     store.set(tokenKey(code), res.token);
     store.set("ta-name", name);
     const again = await call<{ snapshot: TARoomSnapshot }>(TA_EVENTS.join, { code, token: res.token });
@@ -93,13 +108,13 @@ export function useTARoom(code: string) {
     return null;
   }
   async function lobby(action: TALobbyAction) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(TA_EVENTS.lobby, { code, token, action });
     return res.ok ? null : res.error;
   }
   async function command(command: Record<string, unknown>) {
-    const token = store.get(tokenKey(code));
+    const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(TA_EVENTS.command, { code, token, command });
     return res.ok ? null : res.error;
@@ -107,5 +122,5 @@ export function useTARoom(code: string) {
   const sceneDone = useCallback((version: number) => {
     socket().emit(TA_EVENTS.sceneDone, { code, version });
   }, [code]);
-  return { snap, error, connected, claim, lobby, command, sceneDone, takeScenes };
+  return { snap, error, connected, socket: socket(), claim, lobby, command, sceneDone, takeScenes };
 }

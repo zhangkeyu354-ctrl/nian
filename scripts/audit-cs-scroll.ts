@@ -27,9 +27,10 @@ const browser = await chromium.launch({ headless: true });
 try {
   const room = store.create();
   const tokens = Array.from({ length: 12 }, (_, seat) => room.claim(`玩家${seat + 1}`));
+  room.configure(tokens[0], { cardsPerKind: 5 });
   room.start(tokens[0], 1000, () => .25);
   let state = reduceGame(room.file.state!, { type: "start", seat: 0, location: "location-1" }, 1000, () => 0);
-  state = reduceGame(state, { type: "tick" }, 61000, () => 0);
+  state = reduceGame(state, { type: "tick" }, 181000, () => 0);
   room.file.state = state;
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   await context.addInitScript(([code, token]) => localStorage.setItem(`crime-scene:${code}`, token), [room.file.code, tokens[1]]);
@@ -37,7 +38,7 @@ try {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.goto(`http://127.0.0.1:${address.port}/?game=crime-scene&room=${room.file.code}`);
-  await page.getByRole("heading", { name: "案件板" }).waitFor();
+  await page.locator(".cs-case-trigger").waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".cs-evidence img")].every((img) => img.complete && img.naturalWidth > 0), null, { timeout: 30000 });
   const metrics = await page.evaluate(async () => {
     const frames: number[] = [];
@@ -46,13 +47,19 @@ try {
     while (performance.now() < end) {
       await new Promise<void>((done) => requestAnimationFrame(() => done()));
       const now = performance.now(); frames.push(now - last); last = now;
-      scrollBy(0, 14);
+      document.querySelector(".cs-game-content")!.scrollBy(0, 14);
     }
     frames.sort((a, b) => a - b);
     return { images: document.querySelectorAll(".cs-evidence img").length, frames: frames.length, medianMs: Math.round(frames[Math.floor(frames.length * .5)]), p95Ms: Math.round(frames[Math.floor(frames.length * .95)]), overflow: document.documentElement.scrollWidth > innerWidth + 1 };
   });
   if (metrics.overflow) throw new Error("12 人手机页面横向溢出");
-  console.log(JSON.stringify({ cpuThrottle: 4, ...metrics }));
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const desktopRows = await page.locator(".cs-public-evidence .cs-card-row").evaluateAll((rows) => rows.every((row) => {
+    const cards = Array.from(row.children, (card) => card.getBoundingClientRect());
+    return cards.length === 5 && cards.every((card) => card.top === cards[0].top && card.width >= 100);
+  }));
+  if (!desktopRows) throw new Error("1024px 桌面布局未能保持每行五张可读证物");
+  console.log(JSON.stringify({ cpuThrottle: 4, ...metrics, desktopFiveInRow: desktopRows }));
   await context.close();
 } finally {
   await browser.close();

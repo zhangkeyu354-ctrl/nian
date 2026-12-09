@@ -1,3 +1,4 @@
+import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { createTARoom, savedName, useTARoom } from "./ta-net.ts";
@@ -8,12 +9,13 @@ import type { Contribution } from "../../../../packages/menace/src/index.ts";
 import type { Scene } from "./scenes.ts";
 import vfxMeta from "../vfx-meta.json" with { type: "json" };
 import { music, sfx, setMute, muted, playEnding, stopEnding } from "./sound.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 const img = (n: string) => `/assets/menace/${n}.webp`;
 const PHASE: Record<string, string> = { setup: "选择角色", action: "行动阶段", resolve: "匿名结算", review: "结算回顾", accuse: "讨论与指控", vote: "放逐投票", over: "对局结束" };
-export function Menace() {
-  const q = new URLSearchParams(location.search); const code = q.get("room")?.toUpperCase();
+export function Menace(credentials: { code?: string; token?: string } = {}) {
+  const q = new URLSearchParams(location.search); const code = credentials.code ?? q.get("room")?.toUpperCase();
   if (!code) return <Entry />;
-  return <Room code={code} />;
+  return <Room code={code} token={credentials.token} />;
 }
 const TABS: [string, string[]][] = [["玩法", ["游戏目标", "胜利条件", "开局", "每轮流程", "重要限制", "操作提示"]], ["名词", ["卡牌和名词"]], ["受伤投票", ["受伤是什么", "死亡", "投票与放逐", "伤害牌一览"]], ["卡牌", ["行动牌一览"]], ["身份", ["身份牌一览"]], ["角色", ["角色能力一览"]]];
 function factions(n: number) {
@@ -29,16 +31,22 @@ function Entry() {
     <button className="ta-primary" onClick={async () => { const r = await createTARoom(); r.ok ? go((r as any).code) : setErr(r.error); }}>创建房间</button>
     <div className="ta-row"><input value={code} maxLength={4} placeholder="房间号" onChange={(e) => setCode(e.target.value.toUpperCase())} /><button onClick={() => code && go(code)}>加入</button></div><p className="ta-err">{err}</p></div>;
 }
-function Room({ code }: { code: string }) {
-  const r = useTARoom(code); const [name, setName] = useState(savedName()); const [msg, setMsg] = useState("");
+function Room({ code, token }: { code: string; token?: string }) {
+  const r = useTARoom(code, { token }); const [name, setName] = useState(savedName()); const [msg, setMsg] = useState("");
+  useRoomErrorToast(r.error || msg);
   const s = r.snap;
-  if (r.error) return <div className="ta-world ta-entry"><p className="ta-err">{r.error}</p></div>;
+  const taMyTurn = !!s && s.stage === "game" && s.view?.phase !== "over" && (
+    (s.view?.phase === "action" && !s.view?.me?.acted) ||
+    (s.view?.phase === "vote" && !s.view?.me?.voted)
+  );
+  useTurnAlert(taMyTurn);
+  if (r.error && !s) return <div className="ta-world ta-entry"><p className="ta-err">{r.error}</p></div>;
   if (!s) return <div className="ta-world ta-entry"><p>正在连接…</p></div>;
-  if (!s.mySeat) return <div className="ta-world ta-entry"><h2>房间 {code}</h2>{s.stage === "game" ? <p>游戏已开始。</p> : <><input value={name} placeholder="昵称" maxLength={12} onChange={(e) => setName(e.target.value)} /><button className="ta-primary" onClick={async () => setMsg((await r.claim(name)) ?? "")}>登舰</button></>}<p className="ta-err">{msg}</p></div>;
+  if (!s.mySeat) return <div className="ta-world ta-entry"><h2>房间 {code}</h2>{s.stage === "game" && <p>输入原昵称接回座位。</p>}<><input value={name} placeholder="昵称" maxLength={12} onChange={(e) => setName(e.target.value)} /><button className="ta-primary" onClick={async () => setMsg((await r.claim(name)) ?? "")}>登舰</button></><p className="ta-err">{r.error || msg}</p></div>;
   const host = s.hostId === s.mySeat;
-  if (s.stage === "lobby") return <div className="ta-world ta-entry"><h2>房间 {code}</h2><p>把房间号发给朋友，需要 4–8 人。</p><p className="ta-factions">{factions(s.players.length)}</p><details className="ta-rules"><summary>查看游戏规则</summary><Rules count={s.players.length} /></details><ul className="ta-list">{s.players.map((p: any) => <li key={p.playerId}>{p.name}{p.host ? "（房主）" : ""}{p.connected ? "" : " · 离线"}{host && p.playerId !== s.mySeat && <> <KickButton name={p.name} onKick={async () => setMsg((await r.lobby({ type: "KICK", playerId: p.playerId })) ?? "")} /></>}</li>)}</ul>
-    {host ? <><div className="ta-row"><button className={s.mode === "basic" ? "on" : ""} onClick={() => r.lobby({ type: "SET_MODE", mode: "basic" })}>基础模式</button><button className={s.mode === "advanced" ? "on" : ""} onClick={() => r.lobby({ type: "SET_MODE", mode: "advanced" })}>进阶模式</button></div><button onClick={async () => setMsg((await r.lobby({ type: "ADD_BOT" })) ?? "")}>添加人机</button><button className="ta-primary" onClick={async () => setMsg((await r.lobby({ type: "START" })) ?? "")}>开始（{s.players.length} 人）</button></> : <p>{s.mode === "basic" ? "基础模式" : "进阶模式"}，等待房主开始。</p>}<p className="ta-err">{msg}</p></div>;
-  return <Game key={`${s.code}-${s.round}`} snap={s} seen={r.sceneDone} takeScenes={r.takeScenes} send={async (c) => setMsg((await r.command(c)) ?? "")} msg={msg} clear={() => setMsg("")} restart={() => r.lobby({ type: "START" })} host={host} online={r.connected} />;
+  if (s.stage === "lobby") return <TokenRoomLifecycle socket={r.socket} game="ta" code={code} host={!token && (!!s?.mySeat && s.mySeat === s.hostId)} buttonClass="ta-primary" tokenKey={"ta-seat-" + code}><div className="ta-world ta-entry"><h2>房间 {code}</h2><p>把房间号发给朋友，需要 4–8 人。</p><p className="ta-factions">{factions(s.players.length)}</p><details className="ta-rules"><summary>查看游戏规则</summary><Rules count={s.players.length} /></details><ul className="ta-list">{s.players.map((p: any) => <li key={p.playerId}>{p.name}{p.host ? "（房主）" : ""}{p.connected ? "" : " · 离线"}{host && p.playerId !== s.mySeat && <> <KickButton name={p.name} onKick={async () => setMsg((await r.lobby({ type: "KICK", playerId: p.playerId })) ?? "")} /></>}</li>)}</ul>
+    {host ? <><div className="ta-row"><button className={s.mode === "basic" ? "on" : ""} onClick={() => r.lobby({ type: "SET_MODE", mode: "basic" })}>基础模式</button><button className={s.mode === "advanced" ? "on" : ""} onClick={() => r.lobby({ type: "SET_MODE", mode: "advanced" })}>进阶模式</button></div><button onClick={async () => setMsg((await r.lobby({ type: "ADD_BOT" })) ?? "")}>添加人机</button><button className="ta-primary" onClick={async () => setMsg((await r.lobby({ type: "START" })) ?? "")}>开始（{s.players.length} 人）</button></> : <p>{s.mode === "basic" ? "基础模式" : "进阶模式"}，等待房主开始。</p>}<p className="ta-err">{r.error || msg}</p></div></TokenRoomLifecycle>;
+  return <TokenRoomLifecycle socket={r.socket} game="ta" code={code} host={!token && (!!s?.mySeat && s.mySeat === s.hostId)} buttonClass="ta-primary" tokenKey={"ta-seat-" + code}><Game key={`${s.code}-${s.round}`} snap={s} seen={r.sceneDone} takeScenes={r.takeScenes} send={async (c) => setMsg((await r.command(c)) ?? "")} msg={msg} clear={() => setMsg("")} restart={() => r.lobby({ type: "START" })} host={host} online={r.connected} /></TokenRoomLifecycle>;
 }
 const TONE: Record<string, string> = { advanced_repair: "#f0a020", airlock: "#2f8fe0", backstab: "#d9352c", basic_repair: "#f0b81e", brawl: "#f07020", command: "#8a55c8", explosion: "#f05a20", panic: "#ee3f92", raise_morale: "#2f9fe0", reactor: "#74c52c", replicate: "#2fc0a0" };
 function GameCard({ type }: { type: string }) {

@@ -1,5 +1,7 @@
+import { bindTokenReclaim, TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
+import { roomSyncGuard } from "../room-sync-guard.ts";
 import {
   appendChunk,
   emptyDrawing,
@@ -15,6 +17,7 @@ import { Board } from "./Board.tsx";
 import { drawingId } from "./id.ts";
 import { paint } from "./render.ts";
 import { feel } from "./feel.ts";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { KickButton } from "../KickButton.tsx";
 import { Portrait } from "./StudioArt.tsx";
 import { FakeArtistCover, TelephoneCover } from "./Covers.tsx";
@@ -22,6 +25,7 @@ import "./studio.css";
 import "./drawing-party.css";
 interface Snapshot {
   code: string;
+  version: number;
   mode: Mode;
   count: number;
   host: string;
@@ -43,13 +47,13 @@ const phaseNames: Record<string, string> = {
   REVEAL: "揭晓时刻",
   RESULT: "本局结束",
 };
-export function DrawingParty({ mode }: { mode: Mode }) {
+export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mode: Mode; code?: string; token?: string }) {
   const socket = useMemo(() => io({ autoConnect: false }), []),
     [snap, setSnap] = useState<Snapshot | null>(null),
     [connected, setConnected] = useState(false),
     [error, setError] = useState(""),
     [code, setCode] = useState(
-      new URLSearchParams(location.search).get("room") ?? "",
+      partyCode ?? new URLSearchParams(location.search).get("room") ?? "",
     ),
     [name, setName] = useState(localStorage.getItem("dp-name") ?? ""),
     [count, setCount] = useState(3),
@@ -63,8 +67,15 @@ export function DrawingParty({ mode }: { mode: Mode }) {
     [hideWord, setHideWord] = useState(false);
   const state = useRef({ snap, code });
   state.current = { snap, code };
+  useRoomErrorToast(error);
+  const dpv = snap?.view as any;
+  const dpMyTurn = !!dpv && !!snap?.me && (
+    (dpv.mode === "tp" && (dpv.phase === "PROMPT" || dpv.phase === "TASK") && !dpv.submitted) ||
+    (dpv.mode === "fa" && ((dpv.phase === "DRAW" && dpv.turn === snap.me) || (dpv.phase === "VOTE" && !dpv.submitted) || (dpv.phase === "GUESS" && dpv.role === "fake")))
+  );
+  useTurnAlert(dpMyTurn);
   const title = mode === "tp" ? "传情画意" : "纽约伪画家",
-    token = () => localStorage.getItem("dp-token-" + state.current.code) ?? "";
+    token = () => partyToken ?? localStorage.getItem("dp-token-" + state.current.code) ?? "";
   const request = (event: string, payload: object) =>
     new Promise<any>((resolve, reject) => {
       socket.timeout(8000).emit(event, payload, (err: any, res: any) => {
@@ -76,17 +87,21 @@ export function DrawingParty({ mode }: { mode: Mode }) {
   async function join(next: string) {
     const r = await request("dp:join", {
       code: next,
-      token: localStorage.getItem("dp-token-" + next) ?? "",
+      token: partyToken ?? localStorage.getItem("dp-token-" + next) ?? "",
     });
     if (r.snapshot.mode !== mode) {
       location.replace("/?game=" + r.snapshot.mode + "&room=" + next);
       return;
     }
     setSnap(r.snapshot);
-    setError("");
+    if (r.replaced) localStorage.removeItem("dp-token-" + next);
+    setError(r.replaced ? "座位已在其他设备登录" : "");
   }
   useEffect(() => {
     document.title = title + " · 绘画派对";
+    const stopGuard = roomSyncGuard(socket, mode, () => state.current.code, () => state.current.snap?.version, async () => {
+      if (state.current.code) await join(state.current.code).catch(error => setError(error.message));
+    });
     const onConnect = () => {
       setConnected(true);
       if (state.current.code)
@@ -94,6 +109,13 @@ export function DrawingParty({ mode }: { mode: Mode }) {
     };
     socket.on("connect", onConnect);
     socket.on("disconnect", () => setConnected(false));
+    bindTokenReclaim(socket, mode, () => state.current.code, fresh => {
+      localStorage.setItem("dp-token-" + state.current.code, fresh);
+      void join(state.current.code).catch(error => setError(error.message));
+    }, setError, () => {
+      localStorage.removeItem("dp-token-" + state.current.code);
+      void join(state.current.code).then(() => setError("座位已在其他设备登录"), error => setError(error.message));
+    });
     socket.on("dp:update", (s: Snapshot) => {
       if (s.mode !== mode) return;
       setSnap(s);
@@ -113,7 +135,7 @@ export function DrawingParty({ mode }: { mode: Mode }) {
         try {
           const drawing = structuredClone(d);
           appendChunk(drawing, e.chunk);
-          return { ...old, view: { ...old.view, drawing } };
+          return { ...old, version: e.version ?? old.version, view: { ...old.view, drawing } };
         } catch {
           void join(old.code).catch(() => {});
           return old;
@@ -123,6 +145,7 @@ export function DrawingParty({ mode }: { mode: Mode }) {
     socket.connect();
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => {
+      stopGuard();
       socket.off();
       socket.disconnect();
       clearInterval(timer);
@@ -194,6 +217,7 @@ export function DrawingParty({ mode }: { mode: Mode }) {
     setBusy(true);
     try {
       const r = await request("dp:claim", { code, name });
+      if (r.pending) { setError("等待房主或其他玩家上线确认"); return; }
       localStorage.setItem("dp-token-" + code, r.token);
       localStorage.setItem("dp-name", name);
       setSnap(r.snapshot);
@@ -304,9 +328,10 @@ export function DrawingParty({ mode }: { mode: Mode }) {
         Math.max(0, Math.ceil((v.deadline - (now + offset.current)) / 1000)),
       )
     : 0;
-  if (v && snap)
+  const withLifecycle = (content: React.ReactNode) => <TokenRoomLifecycle socket={socket} game={mode} code={code} host={!partyCode && host} buttonClass="st-btn st-ghost" tokenKey={"dp-token-" + code} actionTarget=".lb-room-actions, .st-top-actions">{content}</TokenRoomLifecycle>;
+  if (v && snap?.me)
     return (
-      <Studio
+      withLifecycle(<Studio
         mode={mode}
         v={v}
         me={snap.me}
@@ -344,12 +369,12 @@ export function DrawingParty({ mode }: { mode: Mode }) {
             ? () => void submit({ type: "TAKE_HOST" })
             : undefined
         }
-      />
+      />)
     );
   const seats = snap
     ? Array.from({ length: snap.count }, (_, i) => snap.players[i])
     : [];
-  return (
+  return withLifecycle(
     <main className={"lb-world lb-" + mode}>
       <div className="st-backdrop" aria-hidden="true">
         <i className="st-light" />

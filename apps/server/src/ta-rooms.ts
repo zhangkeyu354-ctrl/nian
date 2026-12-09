@@ -1,3 +1,4 @@
+import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -173,6 +174,7 @@ export function attachMenace(io: Server, dataDir: string, opts: { maxRooms: numb
     const delay = room.botDelay();
     const deadline = Date.now() + 6000;
     const advance = () => {
+      if (store.rooms.get(room.code) !== room) { pending.delete(room.code); return; }
       if (gates.has(room)) {
         pending.delete(room.code);
         return;
@@ -205,7 +207,16 @@ export function attachMenace(io: Server, dataDir: string, opts: { maxRooms: numb
     };
     setTimeout(advance, delay);
   };
+  const lifecycle = tokenRoomLifecycle(io, "ta", store.rooms, dataDir, sockRoom, {
+    seatSession: true,
+    save: room => store.save(room),
+    remove: room => {
+      rmSync(join(dataDir, room.code + ".json"), { force: true });
+      store.touched.delete(room.code);
+    },
+  });
   const broadcast = (room: TARoom) => {
+    lifecycle.refresh(room);
     room.file.version = (room.file.version ?? 0) + 1;
     store.save(room);
     const gate = snapshot(room, null).sceneGate;
@@ -259,17 +270,20 @@ export function attachMenace(io: Server, dataDir: string, opts: { maxRooms: numb
       }
       return { code: store.create().code };
     }));
+    lifecycle.attach(socket, broadcast);
     socket.on(TA_EVENTS.join, guarded((req: { code: string; token?: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       const me = room.idByToken(req.token);
       attach(room, me);
       broadcast(room);
       drive(room);
-      return { snapshot: snapshot(room, me) };
+      return { snapshot: snapshot(room, me), replaced: !!req.token && !me };
     }));
     socket.on(TA_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
-      const token = room.claim(String(req.name ?? ""));
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
+      const token = room.claim(name);
       attach(room, room.idByToken(token));
       broadcast(room);
       return { token };

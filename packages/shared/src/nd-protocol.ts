@@ -17,6 +17,7 @@ type Payload<T> = T extends unknown ? Omit<T, "seat" | "seq"> : never;
 export type NDAction =
   | Payload<NDCommand>
   | { type: "READY" }
+  | { type: "SEEN"; ids: string[] }
   | {
       type: "SET_SETTINGS";
       count?: number;

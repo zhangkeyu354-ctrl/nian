@@ -1,8 +1,10 @@
+import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { RRView } from "../../../../packages/reflex-race/src/engine.ts";
 import type { RRRoomSnapshot } from "../../../../packages/shared/src/rr-protocol.ts";
 import { ObjectArt } from "./Objects.tsx";
 import { createRRRoom, savedName, useRRRoom } from "./rr-net.ts";
+import { haptic, useRoomErrorToast } from "../feel/index.ts";
 import "./rr.css";
 
 const NAMES = ["红沙发", "绿瓶子", "蓝书", "黄猫", "白雪人"];
@@ -25,7 +27,7 @@ const goRoom = (code: string) => {
   dispatchEvent(new PopStateEvent("popstate"));
 };
 
-export function ReflexRace() {
+export function ReflexRace(credentials: { code?: string; token?: string } = {}) {
   const [room, setRoom] = useState(roomFromUrl);
   useEffect(() => {
     document.title = "眼疾手快 · 桌游合集";
@@ -33,7 +35,7 @@ export function ReflexRace() {
     addEventListener("popstate", on);
     return () => removeEventListener("popstate", on);
   }, []);
-  return <div className="rr-app">{room ? <Room code={room} /> : <Home />}</div>;
+  return <div className="rr-app">{(credentials.code ?? room) ? <Room code={(credentials.code ?? room)!} token={credentials.token} /> : <Home />}</div>;
 }
 
 function Title() {
@@ -103,6 +105,7 @@ function RulesCard() {
 function Home() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  useRoomErrorToast(error);
   const [busy, setBusy] = useState(false);
   return (
     <main className="rr-home">
@@ -241,8 +244,8 @@ function Score({ score, id }: { score: number; id: string }) {
   );
 }
 
-function Room({ code }: { code: string }) {
-  const net = useRRRoom(code);
+function Room({ code, token }: { code: string; token?: string }) {
+  const net = useRRRoom(code, { token });
   const snap = net.snap;
   if (!snap)
     return (
@@ -263,6 +266,7 @@ function Room({ code }: { code: string }) {
       </main>
     );
   return (
+    <TokenRoomLifecycle socket={net.socket} game="rr" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="rr-btn" tokenKey={"rr-seat-" + code}>
     <>
       {!net.connected && <p className="rr-offline">连接中断，正在重新连接…</p>}
       {snap.stage === "game" && snap.view ? (
@@ -271,12 +275,14 @@ function Room({ code }: { code: string }) {
         <Lobby snap={snap} net={net} />
       )}
     </>
+    </TokenRoomLifecycle>
   );
 }
 
-function JoinForm({ claim }: { claim: Net["claim"] }) {
+function JoinForm({ claim, error: remoteError }: { claim: Net["claim"]; error?: string }) {
   const [name, setName] = useState(savedName);
   const [error, setError] = useState("");
+  useRoomErrorToast(error);
   const [busy, setBusy] = useState(false);
   return (
     <form
@@ -290,9 +296,9 @@ function JoinForm({ claim }: { claim: Net["claim"] }) {
       }}
     >
       <h2>输入你的昵称</h2>
-      {error && (
+      {(remoteError || error) && (
         <p className="rr-error" role="alert">
-          {error}
+          {remoteError || error}
         </p>
       )}
       <input
@@ -320,6 +326,7 @@ function Lobby({ snap, net }: { snap: RRRoomSnapshot; net: Net }) {
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const host = !!me?.host;
   const [error, setError] = useState("");
+  useRoomErrorToast(error || net.error);
   const [copied, setCopied] = useState(false);
   const act = async (a: Parameters<Net["lobby"]>[0]) =>
     setError((await net.lobby(a)) ?? "");
@@ -353,7 +360,7 @@ function Lobby({ snap, net }: { snap: RRRoomSnapshot; net: Net }) {
         )}
       </section>
 
-      {!me && <JoinForm claim={net.claim} />}
+      {!me && <JoinForm claim={net.claim} error={net.error} />}
 
       <section className="rr-card">
         <h2>
@@ -370,6 +377,7 @@ function Lobby({ snap, net }: { snap: RRRoomSnapshot; net: Net }) {
                 {p.name}
                 {p.host && <em>房主</em>}
                 {p.playerId === snap.mySeat && <em>我</em>}
+                {p.bot && <em>人机</em>}
                 {!p.connected && <em className="off">离线</em>}
               </span>
               {host && !p.host && (
@@ -383,6 +391,11 @@ function Lobby({ snap, net }: { snap: RRRoomSnapshot; net: Net }) {
             </li>
           ))}
         </ul>
+        {host && snap.players.length < 6 && (
+          <button className="rr-kick" style={{ marginTop: 10 }} onClick={() => act({ type: "ADD_BOT" })}>
+            ＋ 加人机
+          </button>
+        )}
       </section>
 
       <section className="rr-card">
@@ -486,6 +499,7 @@ function Game({
     null,
   );
   const [error, setError] = useState("");
+  useRoomErrorToast(error || net.error);
   const host = snap.players.find((p) => p.playerId === me)?.host;
   const colorOf = useMemo(() => {
     const m: Record<string, string> = {};
@@ -515,10 +529,10 @@ function Game({
     setPending(null);
     if (res.tap && !res.tap.correct) {
       setMissed({ card: cardNo, obj });
-      navigator.vibrate?.(180);
+      haptic("error");
       if (sound) chime(false);
     } else if (res.tap?.correct) {
-      navigator.vibrate?.(40);
+      haptic("success");
       if (sound) chime(true);
     } else if (res.error) setError(res.error);
   }

@@ -1,0 +1,184 @@
+import { roomSyncGuard } from "../room-sync-guard.ts";
+import { bindTokenReclaim, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
+import { useEffect, useRef, useState } from "react";
+import { io, type Socket } from "socket.io-client";
+import {
+  WW_EVENTS as E,
+  type WWAction,
+  type WWSnapshot,
+  type WWAck,
+} from "../../../../packages/shared/src/ww-protocol.ts";
+const storage = {
+  get: (key: string) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {}
+  },
+};
+export function useWWRoom(credentials?: { code?: string; token?: string }) {
+  const [snapshot, setSnapshot] = useState<WWSnapshot | null>(null),
+    [online, setOnline] = useState(false),
+    [pending, setPending] = useState(false),
+    [error, setError] = useState("");
+  const socket = useRef<Socket | null>(null),
+    latest = useRef<WWSnapshot | null>(null),
+    busy = useRef(false),
+    code = useRef(
+      credentials?.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
+    ),
+    token = useRef(credentials?.token ?? storage.get("ww:" + code.current) ?? "");
+  const offset = useRef(0);
+  const apply = (s: WWSnapshot) => {
+    if (latest.current?.code === s.code && latest.current.version > s.version)
+      return;
+    latest.current = s;
+    offset.current = s.serverNow - Date.now();
+    setSnapshot(s);
+  };
+  const request = (event: string, data: unknown): Promise<WWAck & TokenRoomAck> =>
+    new Promise((resolve) => {
+      if (!socket.current?.connected)
+        return resolve({ ok: false, error: "连接已断开，正在重连…" });
+      socket.current
+        .timeout(8000)
+        .emit(event, data, (err: Error | null, ack: WWAck) => {
+          if (ack?.snapshot) apply(ack.snapshot);
+          resolve(err ? { ok: false, error: "连接超时，请重试" } : ack);
+        });
+    });
+  const clearSeat = () => {
+    token.current = "";
+    try { localStorage.removeItem("ww:" + code.current); } catch {}
+  };
+  const sync = async () => {
+    if (!code.current) return;
+    const a = await request(E.join, {
+      code: code.current,
+      ...(token.current ? { token: token.current } : {}),
+    });
+    if (a.replaced) clearSeat();
+    if (!a.ok) setError(a.error ?? "无法加入房间");
+  };
+  useEffect(() => {
+    const s = io({ transports: ["websocket", "polling"] });
+    socket.current = s;
+    bindTokenReclaim(s, "ww", () => code.current, fresh => {
+      token.current = fresh;
+      storage.set("ww:" + code.current, fresh);
+      setError("");
+      void sync();
+    }, setError, () => {
+      clearSeat();
+      void sync();
+      setError("座位已在其他设备登录");
+    });
+    s.on("connect", () => {
+      setOnline(true);
+      void sync();
+    });
+    s.on("disconnect", () => setOnline(false));
+    s.on("connect_error", () => setOnline(false));
+    s.on(E.update, apply);
+    const stopGuard = roomSyncGuard(s, "ww", () => code.current, () => latest.current?.version, sync);
+
+    return () => {
+      stopGuard();
+      s.disconnect();
+      socket.current = null;
+    };
+  }, []);
+  const lock = async (fn: () => Promise<boolean>) => {
+    if (busy.current) return false;
+    busy.current = true;
+    setPending(true);
+    setError("");
+    try {
+      return await fn();
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  };
+  const claim = async (name: string) => {
+    const a = await request(E.claim, { code: code.current, name });
+    if (a.pending) {
+      setError("等待房主或其他玩家上线确认");
+      return false;
+    }
+    if (a.ok && a.token) {
+      token.current = a.token;
+      storage.set("ww:" + code.current, a.token);
+      return true;
+    }
+    setError(a.error ?? "无法入座");
+    return false;
+  };
+  return {
+    snapshot,
+    socket: socket.current,
+    online,
+    pending,
+    error,
+    setError,
+    offset,
+    create: (name: string) =>
+      lock(async () => {
+        if (!name.trim()) {
+          setError("请填写昵称");
+          return false;
+        }
+        const a = await request(E.create, {});
+        if (!a.ok || !a.code) {
+          setError(a.error ?? "创建失败");
+          return false;
+        }
+        code.current = a.code;
+        token.current = "";
+        history.replaceState(null, "", "/?game=ww&room=" + a.code);
+        return claim(name);
+      }),
+    join: (room: string, name: string) =>
+      lock(async () => {
+        code.current = room.trim().toUpperCase();
+        token.current = storage.get("ww:" + code.current) ?? "";
+        const a = await request(E.join, {
+          code: code.current,
+          ...(token.current ? { token: token.current } : {}),
+        });
+        if (a.replaced) clearSeat();
+        if (!a.ok) {
+          setError(a.error ?? "房间不存在");
+          return false;
+        }
+        history.replaceState(null, "", "/?game=ww&room=" + code.current);
+        return a.snapshot?.mySeat !== null && a.snapshot?.mySeat !== undefined
+          ? true
+          : claim(name);
+      }),
+    claim: (name: string) => lock(() => claim(name)),
+    act: (action: WWAction) =>
+      lock(async () => {
+        const s = latest.current;
+        if (!s || !token.current) return false;
+        const a = await request(E.action, {
+          code: s.code,
+          token: token.current,
+          version: s.version,
+          seq: s.nextSeq,
+          action,
+        });
+        if (!a.ok) {
+          setError(a.error ?? "操作失败");
+          if (!a.snapshot) await sync();
+        }
+        return a.ok;
+      }),
+  };
+}

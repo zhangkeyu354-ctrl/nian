@@ -18,8 +18,8 @@
   --cn-text: #f1ece0;
   --cn-muted: #a9b0b5;
   --cn-ok: #3fa565;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100vh);
+  min-height: var(--app-h, 100dvh);
   background:
     linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
     url("/assets/codenames/desk.webp") center / cover fixed,
@@ -315,6 +315,13 @@
   gap: 8px;
   position: sticky;
   bottom: 8px;
+  z-index: 5;
+  padding: 8px;
+  margin: 0 -8px;
+  border-radius: 16px;
+  background: rgba(20, 20, 24, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 /* ---------- 游戏 ---------- */
@@ -1080,7 +1087,7 @@
 }
 @keyframes cn-fall {
   to {
-    transform: translate(var(--drift), 110vh) rotate(var(--rot));
+    transform: translate(var(--drift), calc(110 * var(--app-vh, 1vh))) rotate(var(--rot));
     opacity: 0.9;
   }
 }

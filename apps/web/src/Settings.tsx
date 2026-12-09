@@ -1,6 +1,7 @@
 declare const __APP_VERSION__: string;
 import { TapButton } from "./TapButton.tsx";
 import { setUiSound, setMusicEnabled } from "./game-sound.ts";
+import { getHapticEnabled, setHapticEnabled } from "./feel/haptic.ts";
 import React, { createContext, useContext, useEffect, useState } from "react";
 type Settings = {
   animations: boolean;
@@ -27,7 +28,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         animations: true,
         art: true,
         sound: true,
-        vibration: true,
+        vibration: getHapticEnabled(),
         tilt: true,
         music: true,
         ...JSON.parse(localStorage.getItem("dbd-visual-settings") ?? "{}"),
@@ -52,6 +53,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       : "off";
     setUiSound(settings.sound);
     setMusicEnabled(settings.music);
+    setHapticEnabled(settings.vibration);
     document.documentElement.dataset.tilt = settings.tilt ? "on" : "off";
     try {
       localStorage.setItem("dbd-visual-settings", JSON.stringify(settings));

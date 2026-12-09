@@ -2358,3 +2358,7 @@
 .rk-world .rk-table-section:has(.rk-hit.selected) .rk-table-foot {
   color: #ffe08a;
 }
+/* 暂离/换座/解散房间：放进房间菜单里，和菜单其他项一样整行排列 */
+.rk-menu-actions:empty { display: none; }
+.rk-menu-actions > span { display: grid !important; gap: 6px; width: 100%; }
+.rk-menu-actions > span > button { width: 100%; }
