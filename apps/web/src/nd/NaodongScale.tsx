@@ -1,3 +1,4 @@
+import { getNickname, setNickname } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
@@ -152,7 +153,7 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
   );
   useTurnAlert(ndMyTurn);
   useSeenSync("nd", { code: s?.code, seated: me !== null, inGame: !!v && v.phase !== "FINISHED" }, [...(v?.choices.map((q) => q.id) ?? []), v?.topic?.id], (ids) => net.act({ type: "SEEN", ids }));
-  const [name, setName] = useState(""),
+  const [name, setName] = useState(getNickname),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
     ),
@@ -610,7 +611,7 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
                 <input
                   value={name}
                   maxLength={10}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
                   placeholder="朋友怎么称呼你"
                   required
                 />

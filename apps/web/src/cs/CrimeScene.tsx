@@ -1,3 +1,4 @@
+import { getNickname, setNickname } from "../nickname.ts";
 import { bindTokenReclaim, TokenRoomLifecycle, type TokenRoomAck } from "../TokenRoomLifecycle.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HostKickList } from "../KickButton.tsx";
@@ -67,7 +68,7 @@ function SceneTile({ id, marker, canMark, onMark, onExpand }: { id: string; mark
 
 export default function CrimeScene(credentials: { code?: string; token?: string } = {}) {
   const [code, setCode] = useState(credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(getNickname);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -249,7 +250,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
     {!snapshot ? <section className="cs-entry">
       <div className={`cs-entry-art ${heroReady ? "has-hero" : ""}`} role="img" aria-label="线索牌、手段牌与场景板"><img className="cs-entry-hero" src="/assets/crime-scene/scene/entry-hero.webp" alt="" onLoad={() => setHeroReady(true)} onError={() => setHeroReady(false)} /><span className="cs-entry-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-entry-card clue" /><span className="cs-entry-card means" /></div>
       <div className="cs-entry-form"><h1>犯罪现场</h1><p>4–12 人 · 推理派对游戏</p>
-        <label>你的昵称<input maxLength={12} value={name} onChange={(event) => setName(event.target.value)} placeholder="输入昵称" /></label>
+        <label>你的昵称<input maxLength={12} value={name} onChange={(event) => { setName(event.target.value); setNickname(event.target.value); }} placeholder="输入昵称" /></label>
         <button className="cs-primary" onClick={create}>创建房间</button>
         <div className="cs-join"><input aria-label="房间号" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="输入房间号" /><button onClick={join}>加入</button></div>
       </div>

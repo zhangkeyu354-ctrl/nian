@@ -2,6 +2,8 @@ import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { UpdateBanner } from "./UpdateBanner.tsx";
 import { installAssetFallback } from "./asset-fallback.ts";
+import { installNicknameBridge } from "./nickname.ts";
+installNicknameBridge();
 installAssetFallback();
 const App = lazy(() => import("./App.tsx").then(m => ({ default: m.App })));
 import "./style.css";

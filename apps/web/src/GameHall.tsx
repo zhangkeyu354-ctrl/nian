@@ -8,6 +8,7 @@ import { ObjectArt } from "./rr/Objects.tsx";
 import { FakeArtistCover, TelephoneCover } from "./drawing/Covers.tsx";
 import { PLAYER_NOTICES as UPDATE_NOTICES } from "./update-notices.ts";
 import { FeedbackSheet } from "./SiteFeedback.tsx";
+import { getNickname, setNickname, NICKNAME_MAX } from "./nickname.ts";
 import { TucanoCover } from "./tc/cards.tsx";
 import { DoodleDashCover } from "./dd/art.tsx";
 import { PresagesCover } from "./ps/cards.tsx";
@@ -258,6 +259,15 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
 export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [open, setOpen] = useState<{ g: Game; origin: { x: number; y: number } | null } | null>(null);
   const [hapticOn, setHapticOn] = useHapticSetting();
+  const nickDlg = useRef<HTMLDialogElement>(null);
+  const [nick, setNick] = useState(getNickname);
+  const [nickDraft, setNickDraft] = useState("");
+  const saveNick = () => {
+    if (!nickDraft.trim()) return;
+    setNickname(nickDraft);
+    setNick(getNickname());
+    nickDlg.current?.close();
+  };
   const openCard = (g: Game, rect?: DOMRect) => {
     const origin = rect && typeof window !== "undefined"
       ? {
@@ -392,6 +402,20 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       {open && <Detail g={open.g} origin={open.origin} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
       <button className="hall2-fbfoot tap" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
+      <button className="hall2-fbfoot tap" data-testid="hall-nickname" onClick={() => { setNickDraft(nick); nickDlg.current?.showModal(); }}>
+        {nick ? `我的昵称：${nick}（点此修改）` : "设置我的昵称，进房间自动填好"}
+      </button>
+      <dialog className="hall-updates hall-group" ref={nickDlg} aria-labelledby="hall2-nick-title" onClick={(e) => e.target === e.currentTarget && nickDlg.current?.close()}>
+        <header className="hall-updates-head">
+          <h2 id="hall2-nick-title">我的昵称</h2>
+          <button onClick={() => nickDlg.current?.close()} aria-label="关闭">✕</button>
+        </header>
+        <form className="hall-group-body hall2-nick" onSubmit={(e) => { e.preventDefault(); saveNick(); }}>
+          <p>设好后，进任何游戏和派对房都会自动填上这个名字。</p>
+          <input data-testid="hall-nickname-input" value={nickDraft} maxLength={NICKNAME_MAX} onChange={(e) => setNickDraft(e.target.value)} placeholder="你的昵称" enterKeyHint="done" autoComplete="off" />
+          <button type="submit" className="hall2-tip-link" disabled={!nickDraft.trim()}>保存</button>
+        </form>
+      </dialog>
       <button className="hall2-fbfoot tap" data-testid="hall-haptic-toggle" onClick={() => setHapticOn(!hapticOn)}>
         震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
       </button>

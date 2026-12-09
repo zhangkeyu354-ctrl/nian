@@ -1,3 +1,4 @@
+import { getNickname, setNickname } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
@@ -81,7 +82,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   const [globalHaptic, setGlobalHaptic] = useHapticSetting();
   void globalHaptic; void setGlobalHaptic;
   const host = s?.mySeat === s?.hostId;
-  const [name, setName] = useState(""),
+  const [name, setName] = useState(getNickname),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
     ),
@@ -776,7 +777,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                       aria-label="你的昵称"
                       maxLength={12}
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
                       placeholder="朋友怎么称呼你"
                     />
                   </label>

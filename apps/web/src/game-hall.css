@@ -377,3 +377,7 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
   .hall2 { max-width: 1440px; }
   .hall2-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px 18px; }
 }
+.hall2-nick { display: grid; gap: 12px; }
+.hall2-nick input { font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(127,127,127,.35); background: rgba(127,127,127,.08); color: inherit; width: 100%; box-sizing: border-box; }
+.hall2-nick button { border: 0; cursor: pointer; font: inherit; }
+.hall2-nick button:disabled { opacity: .5; }

@@ -1,3 +1,4 @@
+import { getNickname, setNickname } from "./nickname.ts";
 import { SeatReclaimDialog } from "./SeatReclaimDialog.tsx";
 import { useRoomDissolve } from "./RoomDissolve.tsx";
 import React, { useEffect, useState } from "react";
@@ -228,7 +229,7 @@ function JoinRoom({
   room: ReturnType<typeof useRoom>;
   code: string;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(getNickname);
   const [error, setError] = useState("");
   const l = room.snap!.lobby;
   const full = l.players.length >= l.playerCount;
@@ -244,7 +245,7 @@ function JoinRoom({
                 value={name}
                 maxLength={16}
                 placeholder="让朋友认得出你"
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
               />
             </label>
             <TapButton
@@ -605,7 +606,7 @@ function SeatPicker({
 }) {
   const phone = usePhone();
   const [showInvite, setShowInvite] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(getNickname);
   const [error, setError] = useState("");
   const seats = room.snap!.seats;
   if (phone)
@@ -625,7 +626,7 @@ function SeatPicker({
             value={name}
             maxLength={16}
             placeholder="可留空"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
           />
         </label>
         <div className="phone-seats">
@@ -683,7 +684,7 @@ function SeatPicker({
             value={name}
             maxLength={16}
             placeholder="可留空"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
           />
         </label>
         <div className="seat-list">

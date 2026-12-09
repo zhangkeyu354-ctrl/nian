@@ -1,3 +1,4 @@
+import { getNickname, setNickname } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
@@ -418,7 +419,7 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
     s = net.snapshot,
     v = s?.view;
   useRoomErrorToast(net.error);
-  const [name, setName] = useState(""),
+  const [name, setName] = useState(getNickname),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
     ),
@@ -1055,7 +1056,7 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
               <input
                 data-testid="ss-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
                 maxLength={12}
                 placeholder="输入昵称"
               />
@@ -1098,7 +1099,7 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
               <input
                 data-testid="ss-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }}
                 maxLength={12}
               />
             </label>
