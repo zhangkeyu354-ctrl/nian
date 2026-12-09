@@ -138,7 +138,8 @@ function finishDeal(s: State, success: boolean, payouts: Record<string, number> 
       player(s, id).receipts.push(value);
     }
     s.closed.push(s.marker!);
-    s.log.push(`交易 #${s.deal} 成交，收入 ${income} 百万元`);
+    const paid = Object.entries(payouts).filter(([, v]) => v > 0).map(([id, v]) => `${player(s, id).name} ${v * 100}万`);
+    s.log.push(`交易 #${s.deal} 成交：${player(s, boss).name} 收入 ${income * 100}万${paid.length ? `，分给 ${paid.join("、")}` : ""}`);
     s.deal++;
   } else {
     s.log.push("交易谈判失败");
@@ -276,7 +277,7 @@ export function applyGame(before: State, actor: string, cmd: Command): State {
       if (existing && existing.accepted && actor !== s.boss) fail("已接受的报价不能更改");
       s.offers = s.offers.filter(o => o.id !== id);
       s.offers.push({ id, owner: actor, family: cmd.family, cardId: cmd.cardId, ask: actor === s.boss ? 0 : cmd.ask, accepted: actor === s.boss });
-      if (actor !== s.boss) s.log.push(`${me.name} 提供 ${cmd.family} 家族，报价 ${cmd.ask} 百万`);
+      if (actor !== s.boss) s.log.push(`${me.name} 出 ${cmd.family} 家族，要价 ${cmd.ask * 100}万`);
       break;
     }
     case "ACCEPT": {
@@ -285,7 +286,7 @@ export function applyGame(before: State, actor: string, cmd: Command): State {
       if (!o) throw Error("报价不存在");
       o.accepted = true;
       const ownerName = player(s, o.owner).name;
-      s.log.push(`老板接受了 ${ownerName} 的 ${o.family} 报价（$${o.ask} 百万）`);
+      s.log.push(`老板接受了 ${ownerName} 的 ${o.family}（${o.ask * 100}万）`);
       break;
     }
     case "WITHDRAW": {

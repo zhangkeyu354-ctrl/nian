@@ -54,7 +54,7 @@
   color: #e6c6cc !important;
 }
 .itb-mini-btn {
-  min-height: 34px !important;
+  min-height: 40px !important;
   padding: 4px 10px !important;
   font-size: 12px !important;
   border-radius: 9px !important;
@@ -764,5 +764,85 @@
 .itb-side-fams { display: inline-flex; gap: 4px; }
 .itb-side-hand .itb-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .is-wide .itb-carousel .itb-deal-card { flex-basis: 300px; }
-.itb-wrap .itb-mini-btn { min-height: 40px; }
 .itb-top small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== 2026-12-09 体验优化第二轮 ===== */
+/* 动效弹窗不挡操作 */
+.itb-fx-mask.passive { pointer-events: none; background: #0005; backdrop-filter: none; }
+/* 最新动态常驻 */
+.itb-feed { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.itb-feed li { font-size: 13px; color: #a9c4c0; padding: 6px 10px; border-radius: 10px; background: #0f2a3199; border: 1px solid #ffffff10; }
+.itb-feed li.new { color: #f8de9b; border-color: #f0c97566; animation: itb-feed-in .35s ease-out; }
+@keyframes itb-feed-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+/* 关键时刻浮层 */
+.itb-burst {
+  position: fixed; left: 50%; top: 22%; z-index: 40; transform: translateX(-50%);
+  width: min(92vw, 460px); display: grid; justify-items: center; gap: 8px; text-align: center;
+  padding: 18px 16px; border-radius: 20px; pointer-events: none;
+  background: linear-gradient(160deg, #1d4a52f2, #0f2a31f2); border: 2px solid #f0c975; box-shadow: 0 20px 50px #000a;
+  animation: itb-burst-in .45s cubic-bezier(.2,1.4,.4,1), itb-burst-out .4s ease-in 1.9s forwards;
+}
+.itb-burst-deal { border-color: #ffd76a; background: linear-gradient(160deg, #3d3413f2, #1b2a1ff2); animation: itb-burst-in .45s cubic-bezier(.2,1.4,.4,1), itb-burst-out .4s ease-in 2.25s forwards; }
+.itb-burst-stop, .itb-burst-fail { border-color: #e0756a; background: linear-gradient(160deg, #4b2622f2, #2a1517f2); }
+.itb-burst b { font-size: 16px; color: #fff3d0; line-height: 1.4; }
+.itb-burst-icon { font-size: 44px; animation: itb-pop .6s ease-out; }
+.itb-burst-boss .itb-burst-icon { animation: itb-crown 1s ease-out; }
+.itb-burst-travel .itb-burst-icon { animation: itb-fly 1.2s ease-in-out; }
+@keyframes itb-burst-in { from { opacity: 0; transform: translateX(-50%) scale(.7); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+@keyframes itb-burst-out { to { opacity: 0; transform: translateX(-50%) translateY(-14px); } }
+@keyframes itb-pop { 0% { transform: scale(.3); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes itb-crown { 0% { transform: translateY(-40px) rotate(-30deg); opacity: 0; } 60% { transform: translateY(4px) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+@keyframes itb-fly { 0% { transform: translateX(-60px) rotate(-10deg); } 100% { transform: translateX(60px) rotate(5deg); } }
+.itb-coins { position: absolute; inset: 0; overflow: visible; }
+.itb-coins i {
+  position: absolute; left: 50%; top: 30%; width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3b0, #e3a72f 60%, #a76f13); box-shadow: 0 0 6px #ffd76a88;
+  animation: itb-coin 1.4s ease-out calc(var(--i) * 60ms) both;
+}
+@keyframes itb-coin {
+  0% { transform: translate(-50%, 0) scale(.4); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(calc(-50% + (var(--i) - 4.5) * 34px), 150px) scale(1); opacity: 0; }
+}
+/* 出差印章 */
+.itb-slot { position: relative; }
+.itb-slot.away::after, .itb-portrait-tile.away::after {
+  content: "出差"; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%) rotate(-14deg);
+  border: 2px solid #e0756a; color: #ff9a8a; font-weight: 900; font-size: 13px; padding: 1px 6px; border-radius: 6px;
+  background: #2a1517cc; animation: itb-stamp .35s cubic-bezier(.2,1.6,.4,1);
+}
+.itb-slot.away img { filter: grayscale(1); }
+@keyframes itb-stamp { from { transform: translate(-50%, -50%) rotate(-14deg) scale(2.2); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-14deg) scale(1); opacity: 1; } }
+/* 报价在底部操作区 */
+.itb-dock .itb-dock-offer { margin-bottom: 8px; padding: 8px 10px; gap: 8px; }
+.itb-dock .itb-dock-offer .itb-asset-picks button { min-height: 38px; }
+.itb-dock-hint { margin: 0 0 6px; font-size: 13px; color: #f8de9b; text-align: center; }
+/* 手机棋盘页：卡片压缩，露出后面的格子 */
+@media (max-width: 700px) {
+  .itb-deal-card { flex-basis: 72%; padding: 12px; gap: 6px; border-radius: 16px; }
+  .itb-deal-card.preview { flex-basis: 56%; }
+  .itb-deal-card h3 { font-size: 26px; margin: 0; }
+  .itb-card-req { font-size: 12px; margin: 0; }
+}
+/* 电脑右栏：16 格小棋盘、手牌缩小 */
+.itb-side-board { background: #0f2a31cc; border: 1px solid #2f5960; border-radius: 16px; padding: 12px 14px; }
+.itb-side-board h3 { margin: 0 0 8px; font-size: 15px; }
+.itb-ring { display: grid; grid-template: repeat(5, 54px) / repeat(5, 1fr); gap: 4px; }
+.itb-ring-cell { display: grid; place-content: center; text-align: center; border-radius: 8px; background: #17373f; border: 1px solid #2f5960; font-size: 11px; line-height: 1.2; }
+.itb-ring-cell small { color: #8fb0ab; }
+.itb-ring-cell b { color: #f4efe4; font-size: 12px; }
+.itb-ring-cell.done { background: #0c1d22; opacity: .55; }
+.itb-ring-cell.cur { border: 2px solid #f0c975; background: #3a3518; box-shadow: 0 0 12px #f0c97566; }
+.itb-ring-center { grid-area: 2 / 2 / 5 / 5; display: grid; place-content: center; text-align: center; gap: 4px; border-radius: 12px; background: linear-gradient(#0a1e24cc, #0a1e24cc), url("/assets/im-the-boss/art/board-center.jpg") center/cover; }
+.itb-ring-center small { color: #a9c4c0; }
+.itb-side-hand .itb-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.itb-side-hand .itb-card { min-height: 118px !important; }
+.itb-side-hand .itb-card small { font-size: 10px; }
+/* 终局统计 */
+.itb-finish-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.itb-finish-stats span { display: grid; gap: 2px; text-align: center; padding: 10px; border-radius: 12px; background: #0f2a31; border: 1px solid #2f5960; }
+.itb-finish-stats b { font-size: 18px; color: #f8de9b; }
+.itb-finish-stats small { font-size: 12px; color: #a9c4c0; }
+@media (prefers-reduced-motion: reduce) {
+  .itb-burst, .itb-burst-icon, .itb-coins i, .itb-feed li.new, .itb-slot.away::after { animation: none !important; }
+}

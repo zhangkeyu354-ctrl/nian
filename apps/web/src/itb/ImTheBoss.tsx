@@ -5,6 +5,7 @@ import {
   FAMILIES,
   FAMILY_NAMES,
   SHARE_VALUE,
+  findDeal,
   matchesDeal,
   type Command,
   type Family,
@@ -85,6 +86,13 @@ function describeSpace(space: (typeof BOARD)[number]) {
     .map(g => (g.families.length === 1 ? `${g.families[0]} ${FAMILY_NAMES[g.families[0]]}` : `从 ${g.families.join("/")} 任选 ${g.count}`))
     .join(" + ");
 }
+/** 16 格绕成 5×5 外圈：上边 5 格、右边 3 格、下边 5 格（从右到左）、左边 3 格（从下到上），与实物棋盘顺时针一致。 */
+function ringArea(id: number) {
+  if (id < 5) return `1 / ${id + 1}`;
+  if (id < 8) return `${id - 3} / 5`;
+  if (id < 13) return `5 / ${5 - (id - 8)}`;
+  return `${5 - (id - 12)} / 1`;
+}
 /** 从当前格顺时针推算前进 1–6 步（自动跳过已成交格）能到达的格子 */
 function nextSixSpaces(marker: number, closed: number[]): { step: number; space: (typeof BOARD)[number] }[] {
   const out: { step: number; space: (typeof BOARD)[number] }[] = [];
@@ -129,7 +137,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   const [animMarker, setAnimMarker] = useState<number | null>(null);
   const [diceModal, setDiceModal] = useState<{ rolling: boolean; value: number; label: string } | null>(null);
   const [dealIntro, setDealIntro] = useState<{ bossName: string; deal: number; total: number; families: Family[] } | null>(null);
-  const [eventBanner, setEventBanner] = useState<string>("");
+  const [eventBanner, setEventBanner] = useState<{ kind: "deal" | "boss" | "travel" | "stop" | "recruit" | "fail"; text: string } | null>(null);
   const [wide, setWide] = useState(() => typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches);
   const [dockH, setDockH] = useState(0);
   const dockRef = useRef<HTMLElement | null>(null);
@@ -371,7 +379,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
         total: sp.dividends * SHARE_VALUE(Math.min(state.deal, 15)),
         families: fams,
       });
-      const t = setTimeout(() => setDealIntro(null), 1650);
+      const t = setTimeout(() => setDealIntro(null), 1300);
       return () => clearTimeout(t);
     }
   }, [state?.phase, state?.marker, state?.boss, state?.deal]);
@@ -382,12 +390,13 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     if (state.log.length > prevLogLenRef.current) {
       const latestEntries = state.log.slice(prevLogLenRef.current);
       prevLogLenRef.current = state.log.length;
-      const highlight = latestEntries.find(
-        msg => msg.includes("出差") || msg.includes("停止牌") || msg.includes("新的老板") || msg.includes("雇佣了"),
-      );
-      if (highlight) {
-        setEventBanner(highlight);
-        const t = setTimeout(() => setEventBanner(""), 3200);
+      const kindOf = (msg: string) =>
+        msg.includes("成交：") ? "deal" : msg.includes("新的老板") ? "boss" : msg.includes("停止牌") ? "stop" : msg.includes("因公出差") ? "travel" : msg.includes("雇佣了") ? "recruit" : msg.includes("谈崩") || msg.includes("谈判失败") ? "fail" : null;
+      const hit = [...latestEntries].reverse().find(msg => kindOf(msg));
+      if (hit && prevLogLenRef.current - latestEntries.length > 0) {
+        setEventBanner({ kind: kindOf(hit)!, text: hit });
+        if (kindOf(hit) === "deal") playSfx("chips-stack-2.ogg");
+        const t = setTimeout(() => setEventBanner(null), kindOf(hit) === "deal" ? 2600 : 2200);
         return () => clearTimeout(t);
       }
     } else {
@@ -410,32 +419,21 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
 
   const acceptedOffers = useMemo(() => state?.offers.filter(o => o.accepted) ?? [], [state?.offers]);
 
-  // 老板端自动维护已采纳报价对应的合法组合（无需手动勾复选框）
+  // 老板采纳的报价自动组成「付出最少」的合法成交组合，不需要再手动选用
   useEffect(() => {
-    if (!state || !isBoss || state.phase !== "negotiation" || !current) return;
-    setSelectedOffers(prev => {
-      const validIds = new Set(acceptedOffers.map(o => o.id));
-      const kept = prev.filter(id => validIds.has(id));
-      if (matchesDeal(state, kept)) return kept;
-      const picked: string[] = [];
-      const usedFam = new Set<Family>();
-      for (const group of current.groups) {
-        let need = group.count;
-        for (const f of group.families) {
-          if (need <= 0 || usedFam.has(f)) continue;
-          const candidates = acceptedOffers
-            .filter(o => o.family === f && (o.cardId || !state.traveled.includes(o.family)))
-            .sort((a, b) => a.ask - b.ask);
-          if (candidates[0]) {
-            picked.push(candidates[0].id);
-            usedFam.add(f);
-            need--;
-          }
-        }
-      }
-      return picked.length ? picked : kept;
-    });
-  }, [state, isBoss, current, acceptedOffers]);
+    if (!state || state.phase !== "negotiation" || !state.boss) { setSelectedOffers([]); return; }
+    setSelectedOffers(findDeal(state, state.boss) ?? []);
+  }, [state]);
+  /** 还缺哪些家族：按格子分组，扣掉已采纳（且没出差）的家族。 */
+  const missingText = useMemo(() => {
+    if (!state || !current || state.phase !== "negotiation") return "";
+    const ok = new Set(acceptedOffers.filter(o => o.cardId || !state.traveled.includes(o.family)).map(o => o.family));
+    return current.groups
+      .map(g => ({ g, have: g.families.filter(f => ok.has(f)).length }))
+      .filter(x => x.have < x.g.count)
+      .map(x => (x.g.families.length === 1 ? x.g.families[0] : `${x.g.families.join("/")} 再 ${x.g.count - x.have} 家`))
+      .join("、");
+  }, [state, current, acceptedOffers]);
 
   const myOfferAssets = useMemo(() => {
     if (!state || !me) return [];
@@ -910,14 +908,20 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
 
       {/* 影响力牌结算实时播报 */}
       {eventBanner && (
-        <div className="itb-event-pill" role="status">
-          ✨ {eventBanner}
+        <div className={`itb-burst itb-burst-${eventBanner.kind}`} role="status" key={eventBanner.text}>
+          <span className="itb-burst-icon" aria-hidden="true">
+            {{ deal: "💰", boss: "👑", travel: "✈️", stop: "✋", recruit: "🤝", fail: "💥" }[eventBanner.kind]}
+          </span>
+          <b>{eventBanner.text}</b>
+          {eventBanner.kind === "deal" && (
+            <span className="itb-coins" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ ["--i" as string]: i }} />)}</span>
+          )}
         </div>
       )}
 
       {/* 🎲 掷骰子立体翻滚弹窗 */}
       {diceModal && (
-        <div className="itb-fx-mask" role="status">
+        <div className="itb-fx-mask passive" role="status">
           <div className={`itb-dice-box ${diceModal.rolling ? "rolling" : "landed"}`}>
             <div className={`itb-die-face face-${diceModal.value}`}>
               {Array.from({ length: diceModal.value }).map((_, idx) => (
@@ -930,8 +934,8 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       )}
 
       {/* 💼 线下桌游仪式感弹窗：「我们来谈谈吧！」 */}
-      {dealIntro && (
-        <div className="itb-fx-mask" onClick={() => setDealIntro(null)}>
+      {dealIntro && state.phase === "negotiation" && (
+        <div className="itb-fx-mask passive" role="status">
           <div className="itb-intro-card">
             <span className="itb-intro-kicker">DEAL #{dealIntro.deal} · 谈判开启</span>
             <h2>「我们来谈谈吧！」</h2>
@@ -986,6 +990,13 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
 
       <div className="itb-layout">
       <div className="itb-main">
+      {state.phase !== "finished" && state.log.length > 0 && (
+        <ol className="itb-feed" aria-label="最新动态">
+          {state.log.slice(-2).reverse().map((x, i) => (
+            <li key={state.log.length - i} className={i === 0 ? "new" : ""}>{x}</li>
+          ))}
+        </ol>
+      )}
       {/* ==================== 模式一：掷骰与资源舞台（完整 16 格连续轨道 + 6 家族肖像条） ==================== */}
       {!isNegotiationView && (
         <section className="itb-stage">
@@ -998,7 +1009,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                   : "16 格生意轨道（可自由左右滑动）"}
             </h2>
             <button className="itb-mini-btn" onClick={() => state.marker !== null && scrollToSpace(state.marker, true)}>
-              回到当前格 · 已成 {state.closed.length}/16
+              回到当前格 · 已成交 {state.closed.length}/15
             </button>
           </div>
 
@@ -1215,18 +1226,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                       </div>
                       <strong className="itb-offer-ask">{o.owner === state.boss ? "自带" : cashShort(o.ask)}</strong>
                       {o.accepted ? (
-                        isBoss ? (
-                          <button
-                            className={`itb-use-btn ${isUsed ? "on" : ""}`}
-                            onClick={() =>
-                              setSelectedOffers(v => (v.includes(o.id) ? v.filter(x => x !== o.id) : [...v, o.id]))
-                            }
-                          >
-                            {isUsed ? "已采用 ✓" : "选用"}
-                          </button>
-                        ) : (
-                          <em className="itb-ok-tag">已采纳 ✓</em>
-                        )
+                        <em className="itb-ok-tag">{isUsed ? "计入成交 ✓" : "已采纳"}</em>
                       ) : (
                         isBoss && (
                           <button className="itb-accept-btn" disabled={busy} onClick={() => action({ type: "ACCEPT", offerId: o.id })}>
@@ -1244,9 +1244,86 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                 })}
               </div>
 
-              {/* 非老板：极简报价区 */}
-              {!isBoss && (
-                <div className="itb-form">
+            </>
+          )}
+
+          {/* 终局结算 */}
+          {state.phase === "finished" && (
+            <div className="itb-finish-card">
+              <h2>🏆 最终资产结算</h2>
+              <div className="itb-results">
+                {[...state.seats]
+                  .sort((a, b) => b.cash - a.cash)
+                  .map((p, idx) => (
+                    <div key={p.id} className={state.winner.includes(p.id) ? "winner" : ""}>
+                      <span>
+                        <b>#{idx + 1} {p.name}</b>
+                        <small>{p.investors.map(f => FAMILY_NAMES[f]).join("、")} · 进账 {p.receipts.length} 笔{p.receipts.length ? `，最大一笔 ${cashShort(Math.max(...p.receipts))}` : ""}</small>
+                      </span>
+                      <strong>{cashFull(p.cash)}</strong>
+                    </div>
+                  ))}
+              </div>
+              {(() => {
+                const deals = state.log.filter(x => x.includes("成交："));
+                const best = state.seats.flatMap(p => p.receipts.map(v => ({ v, name: p.name }))).sort((a, b) => b.v - a.v)[0];
+                return (
+                  <div className="itb-finish-stats">
+                    <span><b>{deals.length}</b><small>笔成交</small></span>
+                    {best && <span><b>{cashShort(best.v)}</b><small>最大单笔进账 · {best.name}</small></span>}
+                    <span><b>{state.log.filter(x => x.includes("新的老板")).length}</b><small>次抢老板</small></span>
+                    <span><b>{state.log.filter(x => x.includes("停止牌")).length}</b><small>张停止牌</small></span>
+                  </div>
+                );
+              })()}
+              {inParty ? (
+                <p className="itb-muted">本局结束，回到派对房继续。</p>
+              ) : self.id === snap.host ? (
+                <button className="itb-primary" disabled={busy} onClick={() => call("itb:rematch", { code, token })}>
+                  原班人马 · 再来一局
+                </button>
+              ) : (
+                <p className="itb-muted">等待房主开启下一局，或点击左上角返回大厅。</p>
+              )}
+            </div>
+          )}
+
+          <details className="itb-history">
+            <summary>交易动态（最近 {Math.min(state.log.length, 10)} 条）</summary>
+            {state.log.slice(-10).reverse().map((x, i) => (
+              <p key={i}>{x}</p>
+            ))}
+          </details>
+        </section>
+      )}
+
+      {/* ==================== 底部固定拇指操作区 + 手牌抽屉拉手 ==================== */}
+      <footer className="itb-dock" ref={dockRef}>
+        {state.phase === "turn" && isMyTurn && (
+          <div className="itb-dock-actions">
+            <button className="itb-primary" disabled={busy || (me?.hand.length ?? 0) > 12} onClick={() => action({ type: "OPEN" })}>
+              就在这谈（{cashShort(total)}）
+            </button>
+            <button className="itb-dice-btn" disabled={busy} onClick={() => action({ type: "ROLL" })}>
+              🎲 掷骰子
+            </button>
+          </div>
+        )}
+
+        {state.phase === "moved" && isMyTurn && (
+          <div className="itb-dock-actions">
+            <button className="itb-primary" disabled={busy || (me?.hand.length ?? 0) > 12} onClick={() => action({ type: "OPEN" })}>
+              进入谈判桌
+            </button>
+            <button disabled={busy} onClick={() => action({ type: "DRAW" })}>
+              抽 3 张牌结束
+            </button>
+          </div>
+        )}
+
+              {/* 非老板：报价常驻底部操作区 */}
+              {state.phase === "negotiation" && !isBoss && !state.pending && (
+                <div className="itb-form itb-dock-offer">
                   {myOfferAssets.length === 0 ? (
                     <p className="itb-muted">你当前没有可用投资人，可点底部手牌打成员牌或影响力牌。</p>
                   ) : (
@@ -1291,82 +1368,22 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                   )}
                 </div>
               )}
-            </>
-          )}
-
-          {/* 终局结算 */}
-          {state.phase === "finished" && (
-            <div className="itb-finish-card">
-              <h2>🏆 最终资产结算</h2>
-              <div className="itb-results">
-                {[...state.seats]
-                  .sort((a, b) => b.cash - a.cash)
-                  .map((p, idx) => (
-                    <div key={p.id} className={state.winner.includes(p.id) ? "winner" : ""}>
-                      <span>
-                        <b>#{idx + 1} {p.name}</b>
-                        <small>{p.investors.map(f => FAMILY_NAMES[f]).join("、")}</small>
-                      </span>
-                      <strong>{cashFull(p.cash)}</strong>
-                    </div>
-                  ))}
-              </div>
-              {self.id === snap.host ? (
-                <button className="itb-primary" disabled={busy} onClick={() => call("itb:rematch", { code, token })}>
-                  原班人马 · 再来一局
-                </button>
-              ) : (
-                <p className="itb-muted">等待房主开启下一局，或点击左上角返回大厅。</p>
-              )}
-            </div>
-          )}
-
-          <details className="itb-history">
-            <summary>交易动态（最近 {Math.min(state.log.length, 10)} 条）</summary>
-            {state.log.slice(-10).reverse().map((x, i) => (
-              <p key={i}>{x}</p>
-            ))}
-          </details>
-        </section>
-      )}
-
-      {/* ==================== 底部固定拇指操作区 + 手牌抽屉拉手 ==================== */}
-      <footer className="itb-dock" ref={dockRef}>
-        {state.phase === "turn" && isMyTurn && (
-          <div className="itb-dock-actions">
-            <button className="itb-primary" disabled={busy || (me?.hand.length ?? 0) > 12} onClick={() => action({ type: "OPEN" })}>
-              就在这谈（{cashShort(total)}）
-            </button>
-            <button className="itb-dice-btn" disabled={busy} onClick={() => action({ type: "ROLL" })}>
-              🎲 掷骰子
-            </button>
-          </div>
-        )}
-
-        {state.phase === "moved" && isMyTurn && (
-          <div className="itb-dock-actions">
-            <button className="itb-primary" disabled={busy || (me?.hand.length ?? 0) > 12} onClick={() => action({ type: "OPEN" })}>
-              进入谈判桌
-            </button>
-            <button disabled={busy} onClick={() => action({ type: "DRAW" })}>
-              抽 3 张牌结束
-            </button>
-          </div>
-        )}
-
         {state.phase === "negotiation" && isBoss && (
+          <>
+          <p className="itb-dock-hint">{canCloseNow ? `组合已齐：付出 ${cashShort(payOthers)}，你净得 ${cashShort(Math.max(0, total - payOthers))}` : missingText ? `还缺：${missingText}` : "采纳报价后自动组成最省钱的组合"}</p>
           <div className="itb-dock-actions">
             <button
               className="itb-primary"
               disabled={busy || !canCloseNow}
               onClick={() => action({ type: "CLOSE", offerIds: selectedOffers })}
             >
-              💰 拍板成交（净得 {cashShort(Math.max(0, total - payOthers))}）
+              💰 拍板成交
             </button>
             <button className="itb-fail-btn" disabled={busy} onClick={() => action({ type: "FAIL" })}>
               谈崩
             </button>
           </div>
+          </>
         )}
 
         {/* 常驻手牌拉手条（电脑宽屏手牌在右栏，不需要） */}
@@ -1383,6 +1400,26 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       </div>
       {wide && (
         <aside className="itb-side">
+          <section className="itb-side-board" aria-label="16 格棋盘">
+            <h3>棋盘 · 已成交 {state.closed.length}/15</h3>
+            <div className="itb-ring">
+              {BOARD.map(space => (
+                <span
+                  key={space.id}
+                  className={`itb-ring-cell ${state.marker === space.id ? "cur" : ""} ${state.closed.includes(space.id) ? "done" : ""}`}
+                  title={`第 ${space.id + 1} 格 · ${describeSpace(space)}`}
+                  style={{ gridArea: ringArea(space.id) }}
+                >
+                  <small>{space.id + 1}</small>
+                  <b>{state.closed.includes(space.id) ? "✓" : cashShort(space.dividends * sharePrice)}</b>
+                </span>
+              ))}
+              <div className="itb-ring-center">
+                <b>第 {Math.min(state.deal, 15)} 笔</b>
+                <small>每份 {cashShort(sharePrice)}</small>
+              </div>
+            </div>
+          </section>
           {playersPanel}
           {state.phase !== "finished" && <section className="itb-side-hand">{handPanel()}</section>}
         </aside>
