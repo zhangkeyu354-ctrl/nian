@@ -1,6 +1,8 @@
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
+import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
+import { buildWordDecks } from "./tp-words.ts";
 import {
   mkdirSync,
   readdirSync,
@@ -48,6 +50,8 @@ interface Saved {
   game: Game | null;
   updated: number;
   receipts: string[];
+  /** 每位玩家手机报上来的“玩过的词”编号（传情画意词库避重） */
+  seen?: Record<string, string[]>;
 }
 // 存档时每幅画只序列化一次：画作按“写时复制”更新（内容变了就是新对象），
 // 所以可按对象缓存它的 JSON；投票/翻页时不必把几十幅画重新转一遍字符串。
@@ -203,6 +207,9 @@ export class DrawingRoom {
       if (!this.file.players.some((x) => x.id === target))
         throw Error("这位玩家已不在房间");
       this.file.players = this.file.players.filter((x) => x.id !== target);
+      forgetSeen(this.file, target);
+    } else if (a.type === "SEEN") {
+      storeSeen(this.file, p.id, (a as { ids?: unknown }).ids);
     } else if (a.type === "TAKE_HOST") {
       if (this.connections.get(this.file.host)?.size) throw Error("房主仍在线");
       this.file.host = p.id;
@@ -227,6 +234,7 @@ export class DrawingRoom {
     } else if (a.type === "READY") p.ready = !p.ready;
     else if (a.type === "LEAVE") {
       this.file.players = this.file.players.filter((x) => x.id !== p.id);
+      forgetSeen(this.file, p.id);
       if (this.file.host === p.id)
         this.file.host = this.file.players[0]?.id ?? "";
     } else if (a.type === "START") {
@@ -246,7 +254,11 @@ export class DrawingRoom {
           categoryVote: true,
           categoryTieSeed: randomInt(60),
           ...(this.file.mode === "tp"
-            ? { themeTieSeed: randomInt(420), themeRandomIndex: randomInt(5) }
+            ? {
+                themeTieSeed: randomInt(420),
+                themeRandomIndex: randomInt(5),
+                wordDecks: buildWordDecks(seenBy(this.file, this.file.players.map((x) => x.id))),
+              }
             : {}),
         },
       );

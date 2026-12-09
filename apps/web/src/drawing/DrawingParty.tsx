@@ -17,6 +17,7 @@ import { Board } from "./Board.tsx";
 import { drawingId } from "./id.ts";
 import { paint } from "./render.ts";
 import { feel } from "./feel.ts";
+import { useSeenSync } from "../seen.ts";
 import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { KickButton } from "../KickButton.tsx";
 import { Portrait } from "./StudioArt.tsx";
@@ -223,6 +224,13 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
       delete (window as any).render_game_to_text;
     };
   }, [snap, connected]);
+  // 词库避重：手机记下见过的候选词，回到房间大厅时报给服务器，下局开局避开
+  useSeenSync(
+    "tp",
+    { code: mode === "tp" ? snap?.code : undefined, seated: !!snap?.me, inGame: !!v },
+    mode === "tp" ? (v?.wordOffers ?? []).map((w) => w.id) : [],
+    (ids) => void request("dp:action", { code: state.current.code, token: token(), op: op(), scope: "lobby", action: { type: "SEEN", ids } }).catch(() => {}),
+  );
   const submit = async (action: object) => {
     if (!snap) return;
     setBusy(true);

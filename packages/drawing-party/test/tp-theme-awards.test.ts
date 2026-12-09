@@ -19,7 +19,7 @@ it("theme votes are private, locked, validated, and get a full 60s writing stage
   let s = start();
   expect(s.phase).toBe("THEME");
   expect(s.deadline).toBe(31000);
-  for (const theme of [-1, 7, 1.5, NaN])
+  for (const theme of [-1, 8, 1.5, NaN]) // 7 是新增的“经典”
     expect(() => act(s, "a", { type: "THEME_VOTE", theme }, 1100)).toThrow();
   s = act(s, "a", { type: "THEME_VOTE", theme: 4 }, 1100);
   expect(viewFor(s, "a").myThemeVote).toBe(4);
@@ -30,7 +30,7 @@ it("theme votes are private, locked, validated, and get a full 60s writing stage
   s = act(s, "b", { type: "THEME_VOTE", theme: 4 }, 1200);
   s = act(s, "c", { type: "THEME_VOTE", theme: 0 }, 1300);
   expect(s.phase).toBe("THEME_RESULT");
-  expect(viewFor(s, "a").theme).toBe("歌词");
+  expect(viewFor(s, "a").theme).toBe("歌名");
   expect(() => act(s, "a", { type: "TEXT", text: "先写" }, 1400)).toThrow();
   s = tick(s, s.deadline);
   expect(s.phase).toBe("PROMPT");
@@ -45,7 +45,7 @@ it("tie, random, abstention and custom are deterministic and don't issue system 
   s = act(s, "b", { type: "THEME_VOTE", theme: 4 }, 1100);
   const saved = JSON.parse(JSON.stringify(s));
   expect(tick(s, s.deadline)).toEqual(tick(saved, s.deadline));
-  expect(tick(s, s.deadline).theme).toBe("歌词");
+  expect(tick(s, s.deadline).theme).toBe("歌名");
   expect(tick(start(), 31000).theme).toBe("动漫");
   for (const choice of [5, 6]) {
     let g = start();

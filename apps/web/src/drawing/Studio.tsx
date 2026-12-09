@@ -227,7 +227,9 @@ export function Studio(p: Props) {
                     成语: "写一个成语",
                     童话故事: "写一个你想到的童话故事",
                     动漫: "写一个你想到的动漫作品或情节",
-                    歌词: "写一句你想到的歌词",
+                    歌名: "写一首歌的歌名",
+                    经典: "写一个能画出来的词",
+                    歌词: "写一首歌的歌名",
                   }[v.theme] ?? "按主题写一句题目")
                 : "例如：骑着恐龙去上班"
               : "大胆猜，跑偏才好玩"
@@ -428,7 +430,11 @@ export function Studio(p: Props) {
         {mode === "tp" && v.phase === "THEME" && (
           <div className="st-ballot tp-theme-ballot">
             <div className="st-category-grid tp-theme-grid">
-              {v.themes?.map((theme, i) => (
+              {/* “经典”（最后加的）排在最前；按钮仍按原序号投票 */}
+              {v.themes
+                ?.map((theme, i) => [theme, i] as const)
+                .sort((a, b) => Number(b[0] === "经典") - Number(a[0] === "经典"))
+                .map(([theme, i]) => (
                 <button
                   key={theme}
                   className={v.myThemeVote === i ? "is-mine" : ""}
@@ -459,14 +465,16 @@ export function Studio(p: Props) {
             <ThemeIcon
               index={
                 v.theme
-                  ? ["影视", "成语", "童话故事", "动漫", "歌词"].indexOf(
-                      v.theme,
-                    )
+                  ? v.theme === "经典"
+                    ? 7
+                    : ["影视", "成语", "童话故事", "动漫", "歌名"].indexOf(
+                        v.theme === "歌词" ? "歌名" : v.theme,
+                      )
                   : 6
               }
             />
             <h1>本局主题：{v.theme ?? "自定义"}</h1>
-            <p>题目由你来写，脑洞由大家接力</p>
+            <p>可以点系统给的词，也可以自己写</p>
           </div>
         )}
         {mode === "fa" && v.phase === "CATEGORY" && (
@@ -529,6 +537,39 @@ export function Studio(p: Props) {
                   ? `写一句「${v.theme}」类的题目`
                   : "故事，从你这句话开始"}
               </h1>
+              {!!v.wordOffers?.length && (
+                <div className="tp-word-offers" aria-label="词库候选">
+                  <span className="tp-word-hint">
+                    {v.theme ? "从词库挑一个：" : "没灵感？点一个："}
+                  </span>
+                  <div className="tp-word-chips">
+                    {v.wordOffers.map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        className={
+                          "tp-word-chip" + (p.input === w.text ? " is-picked" : "")
+                        }
+                        aria-pressed={p.input === w.text}
+                        onClick={() => {
+                          feel("select");
+                          p.setInput(w.text);
+                        }}
+                      >
+                        {w.text}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="tp-word-reroll"
+                      disabled={locked || !v.wordRerolls}
+                      onClick={() => act({ type: "WORD_REROLL" }, "tap")}
+                    >
+                      换一组{v.wordRerolls ? ` · ${v.wordRerolls}` : ""}
+                    </button>
+                  </div>
+                </div>
+              )}
               {form("给朋友写个题目", true)}
             </div>
           ))}

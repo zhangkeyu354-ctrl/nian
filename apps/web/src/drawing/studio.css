@@ -4084,7 +4084,7 @@
   font-size: 16px;
 }
 .st-tp .tp-theme-grid button:last-child {
-  grid-column: 3;
+  grid-column: auto;
 }
 .st-tp .tp-theme-grid .st-cat-icon {
   width: 30px;
@@ -4407,8 +4407,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+  /* 8 个主题正好两列四行，不再让最后一个独占一行 */
   .st-tp .tp-theme-grid button:last-child {
-    grid-column: 1/-1;
+    grid-column: auto;
   }
   .st-tp.has-award .st-center {
     padding-bottom: 8px;
@@ -4863,4 +4864,54 @@
     left: 0; right: 0; margin: 0 auto; width: fit-content; transform: none; translate: none;
   }
   .st-world .st-title .st-prompt-text { max-width: 40vw; }
+}
+/* 传情画意词库候选：点一下填进输入框，仍可改写或自己写 */
+.st-tp .tp-word-offers {
+  display: grid;
+  gap: 6px;
+  margin: -2px 0 12px;
+}
+.st-tp .tp-word-hint {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--soft-ink);
+}
+.st-tp .tp-word-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st-tp .tp-word-chip,
+.st-tp .tp-word-reroll {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #3d2470;
+  background: #efe6fb;
+  border: 2px solid #d9c8f3;
+  box-shadow: 0 2px 0 #cdb8ef;
+  transition: transform 0.12s, background 0.12s;
+}
+.st-tp .tp-word-chip:active,
+.st-tp .tp-word-reroll:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.st-tp .tp-word-chip.is-picked {
+  color: #fff;
+  background: #7a4fd6;
+  border-color: #7a4fd6;
+  box-shadow: 0 2px 0 #4f2ea3;
+}
+.st-tp .tp-word-reroll {
+  font-size: 14px;
+  color: #6b5a8c;
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
+.st-tp .tp-word-reroll:disabled {
+  opacity: 0.45;
 }

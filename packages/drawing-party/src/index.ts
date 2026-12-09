@@ -94,15 +94,37 @@ export interface Game {
   categorySeed?: number;
   categoryOffset?: number;
   categoryTieSeed?: number;
+  /** 词库：开局时服务器按词池洗好的牌（已避开在场玩家玩过的词）；定主题后只保留本局词池 */
+  wordDecks?: Record<string, WordCard[]>;
+  wordOffers?: Record<string, WordCard[]>;
+  wordRerolls?: Record<string, number>;
 }
+export interface WordCard {
+  id: string;
+  text: string;
+}
+/** 主题→词池；“自定义”（不定主题）给日常脑洞词作灵感，“随机”会先抽成某个主题 */
+export const TP_WORD_POOLS: Record<string, string> = {
+  影视: "影视",
+  成语: "成语",
+  童话故事: "童话故事",
+  动漫: "动漫",
+  歌名: "歌名",
+  歌词: "歌名", // 旧存档
+  经典: "经典",
+};
+export const TP_FREE_POOL = "日常";
+export const WORD_OFFER_SIZE = 3;
+export const WORD_REROLLS = 2;
 export const TP_THEMES = [
   "影视",
   "成语",
   "童话故事",
   "动漫",
-  "歌词",
+  "歌名",
   "随机",
   "自定义",
+  "经典", // 仿实体版词卡风格：具体名词/人物/动作混在一起（原创词）
 ];
 export type VerdictChoice = "success" | "offtrack" | null;
 export interface VerdictResult {
@@ -139,6 +161,7 @@ export function gameScope(
 export type Action =
   | { type: "VERDICT_VOTE"; chain: number; choice: VerdictChoice }
   | { type: "THEME_VOTE"; theme: number }
+  | { type: "WORD_REROLL" }
   | {
       type: "AWARD_VOTE";
       chain: number;
@@ -168,6 +191,10 @@ export interface GameView {
   theme?: string;
   themes?: string[];
   myThemeVote?: number;
+  /** 出题阶段系统给我的候选词（只发给本人）；可点一个，也可以自己写 */
+  wordOffers?: WordCard[];
+  /** 本局还能换几次候选词 */
+  wordRerolls?: number;
   awardChain?: number;
   awardCandidates?: string[];
   verdictVotes?: Record<string, VerdictChoice>;
@@ -458,6 +485,7 @@ export function startGame(
     categoryTieSeed?: number;
     themeTieSeed?: number;
     themeRandomIndex?: number;
+    wordDecks?: Record<string, WordCard[]>;
   },
 ): Game {
   if (
@@ -495,6 +523,7 @@ export function startGame(
           themeVotes: {},
           themeTieSeed: opt.themeTieSeed ?? 0,
           themeRandomIndex: opt.themeRandomIndex ?? 0,
+          ...(opt.wordDecks ? { wordDecks: structuredClone(opt.wordDecks) } : {}),
           verdictVotes: {},
           verdictResults: [],
           awardVotes: {},
@@ -580,6 +609,18 @@ function decide(s: Game, now: number) {
     s.winner = "fake";
     s.deadline = 0;
   }
+}
+function wordDeck(s: Game) {
+  return s.wordDecks?.[s.theme ? (TP_WORD_POOLS[s.theme] ?? TP_FREE_POOL) : TP_FREE_POOL];
+}
+function dealWords(s: Game) {
+  const deck = wordDeck(s);
+  if (!deck) return;
+  // 只留本局用的词池，其余丢掉，存档更小
+  s.wordDecks = { [s.theme ? (TP_WORD_POOLS[s.theme] ?? TP_FREE_POOL) : TP_FREE_POOL]: deck };
+  s.wordOffers = {};
+  s.wordRerolls = {};
+  for (const p of s.players) s.wordOffers[p.id] = deck.splice(0, WORD_OFFER_SIZE);
 }
 function resolveTheme(s: Game, now: number) {
   const votes = Object.values(s.themeVotes ?? {}),
@@ -726,7 +767,7 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
     if (
       !Number.isInteger(a.theme) ||
       a.theme < 0 ||
-      a.theme > 6 ||
+      a.theme >= TP_THEMES.length ||
       Object.hasOwn(s.themeVotes!, id)
     )
       fail("无效或重复主题投票");
@@ -761,6 +802,15 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
     s.categoryVotes![id] = a.category;
     if (Object.keys(s.categoryVotes!).length === s.players.length)
       resolveCategory(s, now);
+  } else if (s.mode === "tp" && s.phase === "PROMPT" && a.type === "WORD_REROLL") {
+    if (s.done.includes(id)) fail("已经提交");
+    const deck = wordDeck(s),
+      used = s.wordRerolls?.[id] ?? 0;
+    if (!deck || !s.wordOffers) fail("本局没有词库");
+    if (used >= WORD_REROLLS) fail("换词次数用完了");
+    if (!deck!.length) fail("词库里的词用完了，请自己写一个");
+    s.wordOffers![id] = deck!.splice(0, WORD_OFFER_SIZE);
+    s.wordRerolls![id] = used + 1;
   } else if (s.mode === "tp") {
     if (s.done.includes(id)) fail("已经提交");
     if (s.phase === "PROMPT" && a.type === "TEXT") {
@@ -821,6 +871,7 @@ export function tick(state: Game, now: number): Game {
   else if (s.mode === "tp" && s.phase === "THEME_RESULT") {
     s.phase = "PROMPT";
     s.deadline = now + 60000;
+    dealWords(s);
   } else if (s.mode === "tp" && s.phase === "VERDICT") resolveVerdict(s);
   else if (s.mode === "tp" && s.phase === "AWARD") resolveAward(s);
   else if (s.mode === "tp" && (s.phase === "PROMPT" || s.phase === "TASK")) {
@@ -934,6 +985,10 @@ export function viewFor(s: Game, id: string): GameView {
       v.completed = Object.keys(s.themeVotes ?? {}).length;
       if (me) v.myThemeVote = s.themeVotes?.[id];
       return v;
+    }
+    if (s.phase === "PROMPT" && me && s.wordOffers?.[id]) {
+      v.wordOffers = structuredClone(s.wordOffers[id]);
+      v.wordRerolls = Math.max(0, WORD_REROLLS - (s.wordRerolls?.[id] ?? 0));
     }
     v.awardResults = structuredClone(s.awardResults ?? []);
     v.verdictResults = structuredClone(s.verdictResults ?? []);
