@@ -846,3 +846,5 @@
 @media (prefers-reduced-motion: reduce) {
   .itb-burst, .itb-burst-icon, .itb-coins i, .itb-feed li.new, .itb-slot.away::after { animation: none !important; }
 }
+.itb-portrait-tile { position: relative; }
+.itb-portrait-tile.away img { filter: grayscale(1) brightness(.7); }
