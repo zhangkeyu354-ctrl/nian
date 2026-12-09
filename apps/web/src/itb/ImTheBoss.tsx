@@ -1490,7 +1490,72 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       </div>
 
       {/* ==================== 16 格全景地图浮层（随时查看已成交格与当前位置） ==================== */}
-      {mapOpen && (
+      {mapOpen && wide && (() => {
+        const reach = state.marker !== null ? nextSixSpaces(state.marker, state.closed) : [];
+        const stepOf = (id: number) => reach.find(r => r.space.id === id)?.step;
+        const holder = (f: Family) => state.seats.find(p => p.investors.includes(f));
+        const focus = BOARD[mapDetailId ?? state.marker ?? 0];
+        return (
+          <div className="itb-bigmap-mask" onClick={() => setMapOpen(false)}>
+            <section className="itb-bigmap" onClick={e => e.stopPropagation()} aria-label="16 格全景棋盘">
+              <header>
+                <h3>全景棋盘 · 已成交 {state.closed.length}/15</h3>
+                <small>虚线框是掷骰能到的格子；鼠标移到格子上看详情</small>
+                <button className="itb-mini-btn" onClick={() => setMapOpen(false)}>关闭 ✕</button>
+              </header>
+              <div className="itb-bigring">
+                {BOARD.map(space => {
+                  const step = stepOf(space.id);
+                  const done = state.closed.includes(space.id);
+                  return (
+                    <button
+                      key={space.id}
+                      className={`itb-big-cell ${state.marker === space.id ? "cur" : ""} ${done ? "done" : ""} ${step ? "reach" : ""} ${focus.id === space.id ? "focus" : ""}`}
+                      style={{ gridArea: ringArea(space.id) }}
+                      onMouseEnter={() => setMapDetailId(space.id)}
+                      onFocus={() => setMapDetailId(space.id)}
+                      onClick={() => setMapDetailId(space.id)}
+                    >
+                      <span className="itb-big-top">
+                        <small>#{space.id + 1}</small>
+                        {state.marker === space.id ? <em>📍 当前</em> : step ? <em>🎲 +{step}</em> : done ? <em>✓ 已成交</em> : null}
+                      </span>
+                      <b>{cashShort(space.dividends * sharePrice)}</b>
+                      <span className="itb-big-fams">
+                        {space.groups.flatMap(g => g.families).filter((f, i, a) => a.indexOf(f) === i).map(f => (
+                          <i key={f} className={`itb-${f} ${holder(f)?.id === self.id ? "mine" : ""}`}>{f}</i>
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+                <div className="itb-bigring-center">
+                  <h4>第 {focus.id + 1} 格 · {cashFull(focus.dividends * sharePrice)}</h4>
+                  <p>{focus.dividends} 份 · {state.closed.includes(focus.id) ? "已成交" : state.marker === focus.id ? "标记在这里" : stepOf(focus.id) ? `掷出 ${stepOf(focus.id)} 点可到` : "暂时到不了"}</p>
+                  {focus.groups.map((g, gi) => (
+                    <div key={gi} className="itb-big-group">
+                      <small>{g.families.length === 1 ? "必需" : `${g.families.length} 选 ${g.count}`}</small>
+                      <div>
+                        {g.families.map(f => {
+                          const h = holder(f);
+                          return (
+                            <span key={f} className={`itb-big-owner ${h?.id === self.id ? "mine" : ""} ${state.traveled.includes(f) ? "away" : ""}`}>
+                              <img src={`/assets/im-the-boss/art/investor-${f}.jpg`} alt="" />
+                              <b>{f} {FAMILY_NAMES[f]}</b>
+                              <small>{state.traveled.includes(f) ? "出差中" : h ? (h.id === self.id ? "你" : h.name) : "公共"}</small>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </div>
+        );
+      })()}
+      {mapOpen && !wide && (
         <div className="itb-drawer-mask" onClick={() => setMapOpen(false)}>
           <section className="itb-drawer" onClick={e => e.stopPropagation()}>
             <div className="itb-drawer-head">
