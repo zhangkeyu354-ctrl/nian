@@ -56,8 +56,8 @@ const SpotsCover = () => <div aria-hidden="true" style={{ position: "relative", 
 const TwinsCover = () => <div aria-hidden="true" style={{ position: "relative", width: "100%", height: "100%", background: "radial-gradient(120% 100% at 50% 30%, #1d4a45, #12302d 60%, #0a1c1a)", display: "grid", placeItems: "center", overflow: "hidden" }}>{["🌵", "🦔", "🍋", "🌙"].map((e, i) => <span key={i} style={{ position: "absolute", left: `${12 + i * 20}%`, top: i % 2 ? "14%" : "22%", width: "22%", aspectRatio: "1", background: "#fbf6ea", borderRadius: 8, boxShadow: "0 2px 0 #d9ccb2, 0 10px 18px rgba(0,0,0,.45)", display: "grid", placeItems: "center", fontSize: "min(9vw,40px)", transform: `rotate(${(i - 1.5) * 8}deg)` }}>{e}</span>)}<b style={{ position: "absolute", bottom: "12%", fontSize: "min(10vw,44px)", fontWeight: 900, color: "#f2c45a", letterSpacing: ".08em", textShadow: "0 2px 12px rgba(0,0,0,.5)" }}>双胞胎</b></div>;
 const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src={coverUrl("crime-scene-cover")} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
 
-/** 微信群二维码（apps/web/public/assets/brand/wechat-group.png）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
-export const GROUP_QR_EXPIRES = "2026-12-08";
+/** 微信群二维码（apps/web/public/assets/brand/wechat-group-2026-12-16.jpg）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
+export const GROUP_QR_EXPIRES = "2026-12-16";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
@@ -430,7 +430,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           {groupQrValid() ? (
             <>
               <p>一起约局、提建议、第一时间知道新游戏。</p>
-              <img src="/assets/brand/wechat-group.png" alt="微信群「再来一局」二维码" width={320} height={386} loading="lazy" />
+              <img src="/assets/brand/wechat-group-2026-12-16.jpg" alt="微信群「再来一局」二维码" width={834} height={1280} loading="lazy" />
               <ol>
                 <li>
                   在电脑上看：直接用微信<b>扫一扫</b>
