@@ -47,12 +47,10 @@ try {
   if (online) { await page.locator("select").nth(1).selectOption("online"); await page.waitForTimeout(300); }
   await page.getByRole("button", { name: "开始游戏" }).click();
   await page.getByText("案发地点", { exact: true }).waitFor();
-  // 第一次进对局会弹出新手教学：房主完整走一遍，其他人点跳过。
-  await page.getByRole("dialog", { name: "新手教学" }).waitFor();
+  // 专家首次开局看操作说明，其余玩家仍使用新手教学。
+  await page.getByRole("dialog", { name: "鉴证专家操作说明" }).waitFor();
   await page.screenshot({ path: join(out, "tutorial-mobile.png") });
-  await page.getByRole("button", { name: "下一步" }).click();
-  await page.getByRole("button", { name: "下一步" }).click();
-  await page.getByRole("button", { name: "开始" }).click();
+  await page.getByRole("button", { name: "知道了" }).click();
   for (const guest of playerPages.slice(1)) {
     await guest.getByRole("dialog", { name: "新手教学" }).waitFor();
     await guest.getByRole("button", { name: "跳过教学" }).click();
@@ -81,7 +79,7 @@ try {
   await killerPage.locator(".cs-night .cs-card-row").nth(1).locator("button").first().click();
   await killerPage.getByRole("button", { name: "确认作案证据" }).click();
   await killerPage.getByText("证据已选定").waitFor();
-  await page.getByText("案件板").waitFor({ timeout: 75_000 });
+  await page.locator(".cs-case-trigger").click({ timeout: 75_000 });
   await page.screenshot({ path: join(out, "search-mobile.png"), fullPage: true });
   for (let i = 0; i < 6; i++) {
     if (i === 0) {
@@ -93,7 +91,8 @@ try {
     await page.getByRole("button", { name: "确认放下" }).click();
   }
   await page.getByRole("button", { name: "开始简报" }).click();
-  await page.getByText("当前发言").waitFor();
+  await page.getByRole("button", { name: "关闭案件板" }).click();
+  await page.getByText("当前发言", { exact: true }).waitFor();
   await page.screenshot({ path: join(out, "brief-mobile.png"), fullPage: true });
   if (online) {
     const talker = playerPages[1];
@@ -110,9 +109,9 @@ try {
   const tapperIndex = playerPages.findIndex((_, i) => i > 0 && i !== solver && i !== killer);
   const tapper = playerPages[tapperIndex];
   const killerRow = tapper.locator(".cs-player").filter({ hasText: `玩家${killer + 1}` });
-  await killerRow.locator(".cs-card-row").first().locator("button").nth(1).click();
-  await killerRow.locator(".cs-card-row").nth(1).locator("button").first().click();
-  await tapper.locator(".cs-accuse-bar").getByRole("button", { name: "我要破案" }).click();
+  await killerRow.locator(".cs-card-row").nth(1).locator("button").nth(1).click();
+  await killerRow.locator(".cs-card-row").first().locator("button").first().click();
+  await tapper.locator(".cs-accuse-bar").locator(".cs-accuse-go:enabled").click();
   await page.locator(".cs-accusation.wrong").waitFor();
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(out, "accusation-mobile.png") });

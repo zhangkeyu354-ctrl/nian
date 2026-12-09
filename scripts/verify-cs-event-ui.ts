@@ -64,7 +64,7 @@ try {
   await page.locator(".cs-event-panel .cs-event-choices").first().getByRole("button", { name: "死因" }).click();
   await page.locator(".cs-event-panel .cs-event-choices").nth(1).getByRole("button", { name: "重伤" }).click();
   await page.getByRole("button", { name: "移动标记" }).click();
-  await page.getByRole("heading", { name: "案件板" }).waitFor();
+  await page.locator(".cs-case-trigger i").waitFor();
   if (String(room.file.state?.phase) !== "round2_search" || room.file.state?.board?.markers.death !== 1) throw new Error("事件操作没有回到搜证");
   if (errors.length) throw new Error(errors.join("; "));
   console.log(JSON.stringify({ ok: true, event: "错误信息", marker: room.file.state.board.markers.death }));
@@ -87,6 +87,7 @@ try {
       const opened = await openSeat(current.file.code, seatTokens[seat]);
       if (id === "event-03") {
         // 第一局没有“上一局破案者”：扭转局势作废，专家直接看到再抽的一块线索板，再选旧板替换。
+        await opened.page.locator(".cs-case-trigger").click();
         await opened.page.getByText("新抽到的板（只有你看得到）").waitFor();
         await opened.page.screenshot({ path: "output/cs-ui/polish/event-03-after.png", fullPage: true });
         const select = opened.page.locator(".cs-drawn select");
