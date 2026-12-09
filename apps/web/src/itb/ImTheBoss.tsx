@@ -149,6 +149,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
 
   const [selectedOffers, setSelectedOffers] = useState<string[]>([]);
   const [offerKey, setOfferKey] = useState("");
+  const [offerSent, setOfferSent] = useState(0);
   const [ask, setAsk] = useState(1);
 
   const [selectedCardId, setSelectedCardId] = useState("");
@@ -297,6 +298,10 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       command,
     });
     if (a.ok) {
+      if (command.type === "OFFER") {
+        setOfferSent(Date.now());
+        setTimeout(() => setOfferSent(0), 1600);
+      }
       if (command.type === "CLOSE" || command.type === "FAIL") setSelectedOffers([]);
       if (["TEAM", "BOSS", "TRAVEL", "RECRUIT", "STOP", "DISCARD"].includes(command.type)) {
         setSelectedCardId("");
@@ -346,7 +351,10 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   }, [myMove]);
   const sharePrice = state ? SHARE_VALUE(Math.min(state.deal, 15)) : 2;
   const total = current ? current.dividends * sharePrice : 0;
-  const isNegotiationView = state?.phase === "negotiation" || state?.phase === "end-roll" || state?.phase === "finished";
+  /** 掷骰动画（含落定后停留）播完前，即使已经开谈也先留在棋盘画面，让大家看清落在哪一格。 */
+  const rollAnimating = animMarker !== null || diceModal !== null;
+  const isNegotiationView =
+    (state?.phase === "negotiation" && !rollAnimating) || state?.phase === "end-roll" || state?.phase === "finished";
 
   // 丝滑缓动滚动到指定格子卡片（用 rAF + easeInOutCubic，彻底告别 scrollIntoView 僵硬拉扯）
   const scrollToSpace = (spaceId: number, smooth = true, durationMs = 780) => {
@@ -387,7 +395,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     const prev = prevMarkerRef.current;
     const next = state.marker;
     prevMarkerRef.current = next;
-    if (prev !== null && next !== null && prev !== next && state.phase === "moved" && state.lastRoll) {
+    if (prev !== null && next !== null && prev !== next && (state.phase === "moved" || state.phase === "negotiation") && state.lastRoll) {
       const finalRoll = state.lastRoll;
       const rollerName = state.seats.find(p => p.id === state.turn)?.name ?? "";
       setAnimMarker(prev);
@@ -411,9 +419,10 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
         scrollToSpace(next, true, 820);
       }, 1180);
 
+      // 落定后再停 0.9 秒，看清这一格的金额和需要的家族
       const t3 = setTimeout(() => {
         setAnimMarker(null);
-      }, 2050);
+      }, 2900);
 
       return () => {
         clearInterval(iv);
@@ -423,14 +432,16 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       };
     }
     setAnimMarker(null);
-  }, [state?.marker, state?.phase, state?.lastRoll]);
+    // 掷骰后马上开谈时 phase 会变，但这不应打断动画，所以不依赖 phase
+  }, [state?.marker, state?.lastRoll]);
 
   // 2) 进入谈判时弹出线下桌游仪式感：「我们来谈谈吧！」
   useEffect(() => {
     if (!state) return;
+    const shownPhase = isNegotiationView ? state.phase : "board";
     const prevP = prevPhaseRef.current;
-    prevPhaseRef.current = state.phase;
-    if (state.phase === "negotiation" && prevP && prevP !== "negotiation" && state.marker !== null) {
+    prevPhaseRef.current = shownPhase;
+    if (shownPhase === "negotiation" && prevP && prevP !== "negotiation" && state.marker !== null) {
       const sp = BOARD[state.marker];
       const bName = state.seats.find(p => p.id === state.boss)?.name ?? "老板";
       const fams = Array.from(new Set(sp.groups.flatMap(g => g.families)));
@@ -440,10 +451,10 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
         total: sp.dividends * SHARE_VALUE(Math.min(state.deal, 15)),
         families: fams,
       });
-      const t = setTimeout(() => setDealIntro(null), 1300);
+      const t = setTimeout(() => setDealIntro(null), 1500);
       return () => clearTimeout(t);
     }
-  }, [state?.phase, state?.marker, state?.boss, state?.deal]);
+  }, [state?.phase, state?.marker, state?.boss, state?.deal, isNegotiationView]);
 
   // 关键影响力牌结算实时播报（出差、雇佣、老板易手、停止牌抵消）
   useEffect(() => {
@@ -1438,6 +1449,10 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                           >
                             <img src={investorArt(a.family)} alt="" />
                             <span>{a.label}</span>
+                            {(() => {
+                              const mine = state.offers.find(o => o.owner === self.id && o.family === a.family && (o.cardId ?? "") === (a.cardId ?? ""));
+                              return mine ? <em className={`itb-offer-badge ${mine.accepted ? "ok" : ""}`}>{mine.accepted ? "已采纳" : `已报 ${cashShort(mine.ask)}`}</em> : null;
+                            })()}
                           </button>
                         ))}
                       </div>
@@ -1455,14 +1470,20 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                           <button type="button" onClick={() => setAsk(v => Math.min(total, v + 1))}>+</button>
                         </div>
                         <button
-                          className="itb-primary itb-send-offer"
+                          className={`itb-primary itb-send-offer ${offerSent ? "sent" : ""}`}
                           disabled={busy}
                           onClick={() => {
                             const picked = myOfferAssets.find(a => a.key === offerKey) ?? myOfferAssets[0];
                             if (picked) void action({ type: "OFFER", family: picked.family, ask, cardId: picked.cardId });
                           }}
                         >
-                          要 {cashShort(ask)}
+                          {(() => {
+                            const picked = myOfferAssets.find(a => a.key === offerKey) ?? myOfferAssets[0];
+                            const mine = picked && state.offers.find(o => o.owner === self.id && o.family === picked.family && (o.cardId ?? "") === (picked.cardId ?? ""));
+                            if (!mine) return `要 ${cashShort(ask)}`;
+                            if (mine.accepted) return "已被采纳 ✓";
+                            return mine.ask === ask ? `已报 ${cashShort(ask)} ✓` : `改成 ${cashShort(ask)}`;
+                          })()}
                         </button>
                       </div>
                     </>

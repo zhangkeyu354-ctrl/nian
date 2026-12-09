@@ -309,7 +309,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
     if (prev) clearTimeout(prev);
     const nextAction = pickBotAction(r);
     if (!nextAction) return;
-    const delay = botDelayMs ?? (r.state?.phase === "moved" ? 1300 : 850);
+    const delay = botDelayMs ?? (r.state?.phase === "moved" ? 2600 : 850);
     botTimers.set(
       r.code,
       setTimeout(() => {

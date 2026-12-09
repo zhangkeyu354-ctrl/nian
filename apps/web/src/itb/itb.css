@@ -950,3 +950,9 @@
   .itb-tip p { font-size: 12px; line-height: 1.4; }
   .itb-tip > span { font-size: 16px; }
 }
+/* 报价反馈 */
+.itb-asset-picks button { position: relative; }
+.itb-offer-badge { font-style: normal; font-size: 11px; font-weight: 700; margin-left: 4px; padding: 1px 6px; border-radius: 8px; background: #f0c97533; color: #f8de9b; white-space: nowrap; }
+.itb-offer-badge.ok { background: #4caf7a33; color: #9be3b8; }
+.itb-send-offer.sent { animation: itb-sent .6s ease-out; background: linear-gradient(135deg, #7fd8a0, #3f9e6c) !important; color: #0d2116 !important; }
+@keyframes itb-sent { 30% { transform: scale(1.08); } 100% { transform: none; } }
