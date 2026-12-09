@@ -73,6 +73,7 @@ export interface MDState {
   seq: number[];
   avoid?: string[]; // 开局时要避开的词（房间出过的 + 在场所有人玩过的）
   swaps?: number[];
+  cursedThisTurn?: boolean;
 }
 export type MDCommand =
   | { type: "PICK"; seat: number; seq: number; index: number }
@@ -81,7 +82,7 @@ export type MDCommand =
   | { type: "PASS"; seat: number; seq: number }
   | { type: "JUDGE"; seat: number; seq: number; correct: number[] }
   | { type: "GIVE_BAD_LUCK"; seat: number; seq: number; target: number }
-  | { type: "CALL_VOTE"; seat: number; seq: number; kind: "curse" | "slow" }
+  | { type: "CALL_VOTE"; seat: number; seq: number; kind: "curse" | "slow"; clue?: number }
   | { type: "VOTE"; seat: number; seq: number; ok: boolean }
   | { type: "NEXT"; seat: number; seq: number }
   | { type: "REDRAW"; seat: number; seq: number };
@@ -207,6 +208,7 @@ function nextTurn(s: MDState) {
     s.describer = (s.describer + 1) % s.players.length;
   }
   s.pendingReplay = false;
+  s.cursedThisTurn = false;
   s.chosen = null;
   s.clues = [];
   s.vote = null;
@@ -230,7 +232,8 @@ function resolveVote(s: MDState) {
   }
   s.vote = null;
 }
-const canVote = (s: MDState) => ["CLUE", "GUESS", "JUDGE"].includes(s.phase) || (s.phase === "PICK");
+// 「想太久了」在出题过程中发起；「提示跑题」要等本题揭晓（猜题者知道谜底）后，指定某一条提示发起
+const canVote = (s: MDState, kind: string) => (kind === "curse" ? s.phase === "REVEAL" : ["PICK", "CLUE", "GUESS", "JUDGE"].includes(s.phase));
 
 export function reduceMD(prev: MDState, c: MDCommand): MDState {
   const s = structuredClone(prev);
@@ -321,12 +324,18 @@ export function reduceMD(prev: MDState, c: MDCommand): MDState {
       break;
     }
     case "CALL_VOTE": {
-      ensure(canVote(s), "现在不能发起投票");
+      ensure(c.kind === "curse" || c.kind === "slow", "投票类型无效");
+      ensure(canVote(s, c.kind), c.kind === "curse" ? "要等本题揭晓后才能质疑提示" : "现在不能发起投票");
       ensure(!isDescriber, "出题人不能对自己发起投票");
       ensure(!s.vote, "已经有一个投票在进行");
-      if (c.kind === "curse") ensure(s.clues.some((x) => x.text || s.mode === "voice"), "还没有提示可以举报");
-      else ensure(c.kind === "slow", "投票类型无效");
-      s.vote = { kind: c.kind, by: c.seat, clue: s.clues.length - 1, yes: [c.seat], no: [s.describer] };
+      let clue = s.clues.length - 1;
+      if (c.kind === "curse") {
+        ensure(!s.cursedThisTurn, "这一题已经质疑过了");
+        ensure(Number.isInteger(c.clue) && c.clue! >= 0 && c.clue! < s.clues.length, "请选一条提示");
+        clue = c.clue!;
+        s.cursedThisTurn = true;
+      }
+      s.vote = { kind: c.kind, by: c.seat, clue, yes: [c.seat], no: [s.describer] };
       if (s.vote.yes.length * 2 > s.players.length) resolveVote(s);
       break;
     }
@@ -337,12 +346,13 @@ export function reduceMD(prev: MDState, c: MDCommand): MDState {
       ensure(!v.yes.includes(c.seat) && !v.no.includes(c.seat), "你已经投过了");
       (c.ok ? v.yes : v.no).push(c.seat);
       if (v.yes.length * 2 > s.players.length || v.yes.length + v.no.length === s.players.length) resolveVote(s);
+      if (!s.vote && s.phase === "REVEAL" && s.ready.length === s.players.length) nextTurn(s);
       break;
     }
     case "NEXT": {
       ensure(s.phase === "REVEAL", "现在不能继续");
       if (!s.ready.includes(c.seat)) s.ready.push(c.seat);
-      if (s.ready.length === s.players.length) nextTurn(s);
+      if (s.ready.length === s.players.length && !s.vote) nextTurn(s);
       break;
     }
     default:
@@ -358,6 +368,7 @@ export function timeoutMD(prev: MDState, what: "phase" | "vote" = "phase"): MDSt
   avoidMap.set(s, avoidOf(prev));
   if (what === "vote") {
     if (s.vote) resolveVote(s);
+    if (s.phase === "REVEAL" && s.ready.length === s.players.length) nextTurn(s);
   } else if (s.phase === "PICK") {
     // 出题人一直不选（多半掉线了）：替他选第一个词
     s.chosen = s.options[0];
@@ -382,7 +393,10 @@ export function timeoutMD(prev: MDState, what: "phase" | "vote" = "phase"): MDSt
     s.badLuck[t]++;
     s.log[s.log.length - 1].badLuckTo = t;
     toReveal(s);
-  } else if (s.phase === "REVEAL") nextTurn(s);
+  } else if (s.phase === "REVEAL") {
+    if (s.vote) resolveVote(s);
+    nextTurn(s);
+  }
   assertInvariantsMD(s);
   return s;
 }
@@ -419,7 +433,7 @@ export function viewForMD(s: MDState, seat: number) {
     return {
       text: c.text,
       correct: c.correct,
-      guesses: c.guesses.map((g) => (open || g.seat === seat ? g : { seat: g.seat, text: "", pass: false, hidden: true as const })),
+      guesses: c.guesses.map((g) => (open || g.seat === seat ? g : { seat: g.seat, text: "", pass: !!g.pass, hidden: true as const })),
     };
   });
   return {
@@ -442,6 +456,7 @@ export function viewForMD(s: MDState, seat: number) {
     curse: s.curse,
     zeroed: s.zeroed,
     vote: s.vote,
+    cursedThisTurn: !!s.cursedThisTurn,
     log: s.phase === "FINISHED" ? s.log : s.log.slice(-3),
     stats: statsMD(s),
     last: s.log[s.log.length - 1] ?? null,

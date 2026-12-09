@@ -43,7 +43,7 @@ const gameFields: Record<string, string[]> = {
   PASS: [],
   JUDGE: ["correct"],
   GIVE_BAD_LUCK: ["target"],
-  CALL_VOTE: ["kind"],
+  CALL_VOTE: ["kind", "clue"],
   VOTE: ["ok"],
   NEXT: [],
   REDRAW: [],
@@ -190,6 +190,9 @@ export class MDRoom {
       this.file.voteKey = vk;
       this.file.voteDeadline = vk ? now + MD_VOTE_MS : null;
     }
+    // 揭晓页上有质疑投票时，等投票结束再进下一题
+    if (st?.phase === "REVEAL" && this.file.voteDeadline && this.file.deadline && this.file.deadline < this.file.voteDeadline + 3000)
+      this.file.deadline = this.file.voteDeadline + 3000;
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
     if (!this.file.state) return false;

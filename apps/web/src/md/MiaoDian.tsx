@@ -211,7 +211,6 @@ function Game({ room, s, v }: { room: Room; s: MDSnapshot; v: View }) {
       <Stage room={room} v={v} me={me} isD={isD} name={name} deadline={s.deadline} offset={offset} />
       {!isD && ["PICK", "CLUE", "GUESS", "JUDGE"].includes(v.phase) && !v.vote && (
         <div className="md-tools">
-          <button className="md-ghost" disabled={!v.clues.length || room.pending} onClick={() => room.act({ type: "CALL_VOTE", kind: "curse" })}>🐈‍⬛ 提示跑题，诅咒他</button>
           <button className="md-ghost" disabled={room.pending} onClick={() => room.act({ type: "CALL_VOTE", kind: "slow" })}>⏳ 想太久了</button>
         </div>
       )}
@@ -357,6 +356,26 @@ function Waiting({ text, deadline, offset, voice }: { text: string; deadline?: n
   );
 }
 
+/** 中文输入法安全的输入框：拼音组字时不截断、不改写，组字完成后再处理。 */
+function ImeInput({ value, onValue, onEnter, placeholder, clean }: { value: string; onValue: (v: string) => void; onEnter: () => void; placeholder: string; clean?: (v: string) => string }) {
+  const composing = useRef(false);
+  return (
+    <input
+      value={value}
+      onChange={(e) => onValue(composing.current || !clean ? e.target.value : clean(e.target.value))}
+      onCompositionStart={() => (composing.current = true)}
+      onCompositionEnd={(e) => { composing.current = false; onValue(clean ? clean(e.currentTarget.value) : e.currentTarget.value); }}
+      onKeyDown={(e) => { if (e.key === "Enter" && !composing.current && !e.nativeEvent.isComposing) onEnter(); }}
+      placeholder={placeholder}
+      enterKeyHint="send"
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="off"
+      spellCheck={false}
+    />
+  );
+}
+
 function GiveClue({ room, v, deadline, offset }: { room: Room; v: View; deadline: number | null; offset: number }) {
   const [text, setText] = useState("");
   const k = v.clues.length + 1;
@@ -367,13 +386,19 @@ function GiveClue({ room, v, deadline, offset }: { room: Room; v: View; deadline
         <button className="md-primary big" disabled={room.pending} onClick={() => { feel("submit"); room.act({ type: "CLUE", text: "" }); }}>我说完第 {k} 条提示了</button>
       </section>
     );
-  const send = async () => { if (text.trim() && (await room.act({ type: "CLUE", text }))) { feel("submit"); setText(""); } };
+  const send = async () => {
+    const t = text.trim();
+    if (!t || room.pending) return;
+    if ([...t].length > MAX_CLUE_LEN) return room.setError(`提示最多 ${MAX_CLUE_LEN} 个字`);
+    feel("submit");
+    if (await room.act({ type: "CLUE", text: t })) setText("");
+  };
   return (
     <section className="md-act">
       <p className="md-lead">第 {k} 条提示 <Countdown deadline={deadline} offset={offset} /></p>
       <div className="md-input">
-        <input value={text} maxLength={MAX_CLUE_LEN} onChange={(e) => setText(e.target.value.replace(/\s/g, ""))} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="一个词，和谜底有关" autoFocus />
-        <button className="md-primary" disabled={room.pending || !text.trim()} onClick={send}>发出</button>
+        <ImeInput value={text} onValue={setText} clean={(t) => t.replace(/\s/g, "")} onEnter={send} placeholder="一个词，和谜底有关" />
+        <button className="md-primary" disabled={room.pending || !text.trim()} onClick={send}>{room.pending ? "发送中…" : "发出"}</button>
       </div>
       <p className="md-hint">不能包含谜底的字，不能和前面的提示重复。</p>
     </section>
@@ -388,13 +413,19 @@ function Guess({ room, v, me, isD, name, deadline, offset }: { room: Room; v: Vi
   const waitingFor = v.players.map((_, i) => i).filter((i) => i !== v.describer && !c.guesses.some((g) => g.seat === i));
   if (isD || mine || real >= v.guessLimit)
     return <Waiting text={isD ? `大家在猜第 ${v.clues.length} 条提示…（还差 ${waitingFor.map(name).join("、") || "—"}）` : mine ? `你${mine.pass ? "这条不猜" : `猜了「${mine.text}」`}，等其他人…` : `这条提示的 ${v.guessLimit} 个名额满了`} deadline={deadline} offset={offset} />;
-  const send = async () => { if (text.trim() && (await room.act({ type: "GUESS", text }))) { feel("submit"); setText(""); } };
+  const send = async () => {
+    const t = text.trim();
+    if (!t || room.pending) return;
+    if ([...t].length > MAX_GUESS_LEN) return room.setError(`答案最多 ${MAX_GUESS_LEN} 个字`);
+    feel("submit");
+    if (await room.act({ type: "GUESS", text: t })) setText("");
+  };
   return (
     <section className="md-act">
       <p className="md-lead">「{c.text}」——你猜是什么？ <Countdown deadline={deadline} offset={offset} /></p>
       <div className="md-input">
-        <input value={text} maxLength={MAX_GUESS_LEN} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="你的答案" autoFocus />
-        <button className="md-primary" disabled={room.pending || !text.trim()} onClick={send}>猜</button>
+        <ImeInput value={text} onValue={setText} onEnter={send} placeholder="你的答案" />
+        <button className="md-primary" disabled={room.pending || !text.trim()} onClick={send}>{room.pending ? "发送中…" : "猜"}</button>
       </div>
       <button className="md-ghost wide" disabled={room.pending} onClick={() => room.act({ type: "PASS" })}>这条先不猜</button>
       {v.guessLimit < v.players.length - 1 && <p className="md-hint">每条提示最多 {v.guessLimit} 人猜（已猜 {real}）。大家的答案收齐后同时揭晓，同时猜中的都得分。</p>}
@@ -473,8 +504,18 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
         {l.replay && <li><b>{name(l.describer)}</b> 一条提示就成功，连庄再出一题！</li>}
       </ul>
       <div className="md-reveal-clues">{l.clues.map((c, i) => <span key={i}>{i + 1}. {c.text || "（语音）"}</span>)}</div>
+      {me !== l.describer && !l.timedOut && l.clues.length > 0 && !v.vote && !v.cursedThisTurn && (
+        <div className="md-curse-pick">
+          <small>谜底揭晓了：觉得哪条提示和谜底无关？点它发起质疑（过半数同意，出题人拿走诅咒 −{CURSE_PENALTY}）</small>
+          <div>
+            {l.clues.map((c, i) => (
+              <button key={i} className="md-ghost" disabled={room.pending} onClick={() => room.act({ type: "CALL_VOTE", kind: "curse", clue: i })}>🐈‍⬛ 第 {i + 1} 条「{c.text || "语音"}」</button>
+            ))}
+          </div>
+        </div>
+      )}
       <button className="md-primary wide" disabled={ready || room.pending} onClick={() => room.act({ type: "NEXT" })}>
-        {ready ? `等其他人（${v.ready.length}/${v.players.length}）` : "继续"} <Countdown deadline={deadline} offset={offset} />
+        {ready ? (v.vote ? "等质疑投票结束…" : `等其他人（${v.ready.length}/${v.players.length}）`) : "继续"} <Countdown deadline={deadline} offset={offset} />
       </button>
     </section>
   );

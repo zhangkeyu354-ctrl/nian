@@ -92,19 +92,55 @@ describe("喵电感应引擎", () => {
     expect(s.describer).toBe(1);
     expect(s.turnsDone).toBe(1);
   });
-  it("诅咒：多数人认为提示无关 → 出题人拿诅咒 -4；已持有再拿则清零", () => {
-    let s = setup(3);
+  it("诅咒：揭晓后才能指定某条提示质疑；多数同意 → 出题人拿诅咒 -4；已持有再拿则清零", () => {
+    let s = setup(1);
     s.score[0] = 9;
     s = act(s, 0, { type: "CLUE", text: "白色" });
-    s = act(s, 1, { type: "CALL_VOTE", kind: "curse" });
-    expect(s.vote).not.toBeNull();
+    expect(() => act(s, 1, { type: "CALL_VOTE", kind: "curse", clue: 0 })).toThrow();
+    s = act(s, 1, { type: "PASS" });
+    s = act(s, 2, { type: "PASS" });
+    expect(s.phase).toBe("REVEAL");
+    s = act(s, 1, { type: "CALL_VOTE", kind: "curse", clue: 0 });
     s = act(s, 2, { type: "VOTE", ok: true });
     expect(s.curse).toBe(0);
     expect(finalScores(s)[0]).toBe(5);
-    s = act(s, 1, { type: "CALL_VOTE", kind: "curse" });
-    s = act(s, 2, { type: "VOTE", ok: true });
+    expect(() => act(s, 2, { type: "CALL_VOTE", kind: "curse", clue: 0 })).toThrow();
+    // 下一题再被诅咒：清零
+    for (const i of [0, 1, 2]) s = act(s, i, { type: "NEXT" });
+    s.describer = 0; // 测试用：仍由甲出题
+    s.score[0] = 7;
+    s = act(s, 0, { type: "PICK", index: 0 });
+    s.chosen = { word: "鱼", target: 1, badLuck: false };
+    s = act(s, 0, { type: "CLUE", text: "蓝色" });
+    s = act(s, 1, { type: "PASS" });
+    s = act(s, 2, { type: "PASS" });
+    s = act(s, 2, { type: "CALL_VOTE", kind: "curse", clue: 0 });
+    s = act(s, 1, { type: "VOTE", ok: true });
     expect(s.score[0]).toBe(0);
-    // 投反对票不成立
+  });
+  it("揭晓页有投票时，大家都点继续也要等投票结束", () => {
+    let s = setup(1);
+    s = act(s, 0, { type: "CLUE", text: "白色" });
+    s = act(s, 1, { type: "PASS" });
+    s = act(s, 2, { type: "PASS" });
+    s = act(s, 1, { type: "CALL_VOTE", kind: "curse", clue: 0 });
+    for (const i of [0, 1, 2]) s = act(s, i, { type: "NEXT" });
+    expect(s.phase).toBe("REVEAL");
+    s = act(s, 2, { type: "VOTE", ok: false });
+    expect(s.phase).toBe("PICK");
+  });
+  it("5 人：有人不猜不占名额，名额满或全员表态立即结束这条提示", () => {
+    let s = setup(3, "鱼", 5);
+    s = act(s, 0, { type: "CLUE", text: "白色" });
+    s = act(s, 1, { type: "PASS" });
+    s = act(s, 2, { type: "GUESS", text: "云" });
+    expect(viewForMD(s, 3).clues[0].guesses.find((g) => g.seat === 1)!.pass).toBe(true);
+    s = act(s, 3, { type: "GUESS", text: "雪" });
+    s = act(s, 4, { type: "GUESS", text: "牛奶" });
+    expect(s.phase).toBe("JUDGE");
+  });
+  it("想太久了：反对票不成立", () => {
+    let s = setup(3);
     s = act(s, 2, { type: "CALL_VOTE", kind: "slow" });
     s = act(s, 1, { type: "VOTE", ok: false });
     expect(s.vote).toBeNull();
