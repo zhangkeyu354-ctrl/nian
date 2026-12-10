@@ -227,7 +227,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
         <b>{g.title}</b>
         {!small && (
           <small>
-            {g.min}–{g.max} 人 · {g.tag}
+            {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人 · {g.tag}
           </small>
         )}
       </span>
@@ -266,7 +266,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
           {g.en && <small>{g.en}</small>}
         </h2>
         <div className="hall-chips">
-          <span>👥 {g.min}–{g.max} 人</span>
+          <span>👥 {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人</span>
           <span>{g.tag}</span>
           {g.isBeta && <span>Beta 测试版</span>}
           {g.time && <span>⏱ {g.time}</span>}

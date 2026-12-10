@@ -64,7 +64,8 @@
     "verify:party-mobile-browsers": "tsx scripts/verify-party-mobile-browsers.ts",
     "verify:party-public-browsers": "tsx scripts/verify-party-public-browsers.ts",
     "verify:itb-protocol": "vitest run packages/im-the-boss/test",
-    "verify:itb-browsers": "tsx scripts/verify-itb-browsers.ts"
+    "verify:itb-browsers": "tsx scripts/verify-itb-browsers.ts",
+    "verify:lobby": "tsx scripts/verify-lobby-display.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",

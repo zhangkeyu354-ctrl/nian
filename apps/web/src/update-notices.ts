@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-10-verify-lobby-dev", dev: true, date: "2026-12-10", game: "全站", title: "新增上线前显示检查（Claude）", text: "新增 npm run verify:lobby：手机竖屏自动检查首页和派对房每张游戏卡片（封面图齐全且为 4:3、卡片和封面大小一致、文字不截断、不写「4–4 人」、无横向溢出、无报错）。AGENTS.md 已写入规则：有问题不能上线。首页人数上下限相同也改为显示「4 人」。目前报告剩余：我是大老板、JinxO、双黑A五十K 缺大厅封面图。" },
   { id: "2026-12-10-party-grid2-dev", dev: true, date: "2026-12-10", game: "派对房", title: "派对房选游戏卡片统一（Claude）", text: "人数不够的游戏卡片原先套着一层方框、封面变小，现在和其他卡片同款；状态文字缩短为「还差 N 人」不再被截断；人数上下限相同显示「4 人」而不是「4–4 人」；双黑A五十K内置封面文字居中不再挤出边缘。" },
   { id: "2026-12-10-party-grid-dev", dev: true, date: "2026-12-10", game: "派对房", title: "派对房选游戏网格修复（Claude）", text: "没有封面图的游戏（我是大老板、JinxO、双黑A五十K）用内置封面时，图片原尺寸把格子撑大，导致两列错位、留空。party.css 末尾加规则：内置封面一律绝对定位铺满 4:3 封面框。" },
   { id: "2026-12-10-me-page-dev", dev: true, date: "2026-12-10", game: "全站", title: "「我的」页与游戏收藏（Claude）", text: "HallNav 加第三个 tab「我的」（/?view=me）。GameHall.tsx 新增 MyPage：昵称卡（getNickname/setNickname，空昵称时直接显示输入框）、我的收藏网格、最近玩过、震动开关。收藏存 localStorage hall:favs（游戏 id 数组），toggleFavorite/useFavorites 带订阅，游戏详情弹层「开房间」旁加 ☆ 收藏按钮；游戏页「最近玩过」上方显示「我的收藏」横排。大厅底部的昵称按钮移到「我的」页。玩家公告把昵称和收藏合成一条（同一批）。手机与电脑视口截图核对，无报错。" },
