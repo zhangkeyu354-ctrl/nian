@@ -15,6 +15,8 @@ export const CARD_BY_ID = new Map(CARDS.map((c) => [c.id, c]));
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 8;
 export const HAND_SIZE = 6;
+/** 手牌数：官方规则 3 人局每人 7 张（每轮交 2 张、补 2 张），其余 6 张。 */
+export const handSize = (n: number) => (n === 3 ? 7 : HAND_SIZE);
 export const MAX_CLUE_LEN = 30;
 export const TARGETS = [20, 30, 40] as const;
 export const DEFAULT_TARGET = 30;
@@ -132,8 +134,8 @@ export function createHW(names: string[], opts: { seed: number; mode?: HWMode; t
   };
   const avoid = new Set(opts.avoid ?? []);
   s.deck = [...shuffle(s, pool.filter((id) => !avoid.has(id))), ...shuffle(s, pool.filter((id) => avoid.has(id)))];
-  ensure(s.deck.length >= names.length * HAND_SIZE + refillNeed(s), "卡牌数量不够开局");
-  for (let k = 0; k < HAND_SIZE; k++) for (let i = 0; i < names.length; i++) draw(s, i);
+  ensure(s.deck.length >= names.length * handSize(names.length) + refillNeed(s), "卡牌数量不够开局");
+  for (let k = 0; k < handSize(names.length); k++) for (let i = 0; i < names.length; i++) draw(s, i);
   s.storyteller = Math.floor(rand(s) * names.length);
   assertInvariantsHW(s);
   return s;
@@ -205,14 +207,14 @@ function nextRound(s: HWState) {
     s.endReason = "score";
     return;
   }
-  const need = s.hands.reduce((sum, h) => sum + (HAND_SIZE - h.length), 0);
+  const need = s.hands.reduce((sum, h) => sum + (handSize(s.players.length) - h.length), 0);
   // 牌堆补不满所有人，或补完后下一轮就无牌可补：本局结束
   if (s.deck.length < need) {
     s.phase = "FINISHED";
     s.endReason = "deck";
     return;
   }
-  for (let i = 0; i < s.players.length; i++) while (s.hands[i].length < HAND_SIZE) draw(s, i);
+  for (let i = 0; i < s.players.length; i++) while (s.hands[i].length < handSize(s.players.length)) draw(s, i);
   s.storyteller = (s.storyteller + 1) % s.players.length;
   s.round++;
   s.phase = "TELL";
@@ -303,7 +305,7 @@ export function assertInvariantsHW(s: HWState) {
   ensure(all.length === s.total && new Set(all).size === s.total, "卡牌数量异常");
   ensure(s.phase !== "SUBMIT" || !!s.storyCard, "说书状态异常");
   ensure(s.phase !== "VOTE" || s.table.length === refillNeed(s), "牌桌状态异常");
-  if (s.phase === "TELL") ensure(s.hands.every((h) => h.length === HAND_SIZE), "手牌数量异常");
+  if (s.phase === "TELL") ensure(s.hands.every((h) => h.length === handSize(s.players.length)), "手牌数量异常");
 }
 
 /** 终局统计：说书得分、找到说书人的次数、骗到的票数。 */

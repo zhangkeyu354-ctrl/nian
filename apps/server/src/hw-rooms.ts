@@ -6,7 +6,7 @@ import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { createHW, reduceHW, timeoutHW, viewForHW, assertInvariantsHW, MIN_PLAYERS, MAX_PLAYERS, TARGETS, DEFAULT_TARGET, HAND_SIZE, CARDS, type HWState, type HWCommand } from "../../../packages/hua-wu-yu/src/index.ts";
+import { createHW, reduceHW, timeoutHW, viewForHW, assertInvariantsHW, MIN_PLAYERS, MAX_PLAYERS, TARGETS, DEFAULT_TARGET, handSize, CARDS, type HWState, type HWCommand } from "../../../packages/hua-wu-yu/src/index.ts";
 import { HW_EVENTS, type HWAction, type HWSettings, type HWSnapshot, type HWAck } from "../../../packages/shared/src/hw-protocol.ts";
 
 interface HWSeat { id: string; token: string; name: string; ready: boolean }
@@ -53,7 +53,7 @@ function objectKeys(value: unknown, allowed: string[]) {
 export function poolFor(count: number) {
   const art = CARDS.filter((c) => c.art).map((c) => c.id);
   // 有图的卡够发完手牌再补一轮时只用有图的卡，否则混入文字卡
-  return art.length >= count * (HAND_SIZE + 1) ? art : CARDS.map((c) => c.id);
+  return art.length >= count * (handSize(count) + 1) ? art : CARDS.map((c) => c.id);
 }
 
 export class HWRoom {

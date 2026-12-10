@@ -143,9 +143,9 @@ describe("画物语联机", () => {
       r.action(a.token, 2, { type: "READY" }); r.action(b.token, 1, { type: "READY" }); r.action(c.token, 1, { type: "READY" });
       expect(() => r.action(a.token, 3, { type: "START", seed: 1 })).toThrow("不能指定种子");
       r.action(a.token, 3, { type: "START" });
-      expect(r.file.state!.hands.every((h) => h.length === 6)).toBe(true);
+      expect(r.file.state!.hands.every((h) => h.length === 7)).toBe(true);
       expect(() => r.action(a.token, 4, { type: "SET_SETTINGS", count: 3, mode: "text", target: 30 })).toThrow("对局中不能");
-      expect(r.file.usedCards!.length).toBe(18);
+      expect(r.file.usedCards!.length).toBe(21);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

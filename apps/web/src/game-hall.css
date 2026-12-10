@@ -55,8 +55,8 @@ body:has(.hall2) {
 .cart:active { transform: scale(0.96); }
 .cart-art { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 8px 18px rgba(0, 0, 0, 0.45); }
 .cart-art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), transparent 38%); pointer-events: none; }
-.cart-art > img, .cart-art > svg, .cart-art > span:not(.cart-new) { max-width: 82%; max-height: 82%; }
-.cart-art.fill > img, .cart-art.fill > svg, .cart-art.fill > span:not(.cart-new) { width: 100% !important; height: 100% !important; max-width: none; max-height: none; object-fit: cover; }
+.cart-art > img, .cart-art > svg, .cart-art > span:not(.cart-new):not(.cart-beta) { max-width: 82%; max-height: 82%; }
+.cart-art.fill > img, .cart-art.fill > svg, .cart-art.fill > span:not(.cart-new):not(.cart-beta) { width: 100% !important; height: 100% !important; max-width: none; max-height: none; object-fit: cover; }
 .cart-art .box-dm-art { height: 78%; width: auto; }
 .cart-art .box-rr-art { transform: scale(0.85); }
 .cart-new { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 99px; background: #ff5a4a; color: #fff; font-size: 11px; font-weight: 800; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
@@ -409,3 +409,4 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .me-name-form button { flex: none; height: 42px; padding: 0 16px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #f9cd6c, #e9a531); color: #2a1d05; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 #9c6a1a; }
 .me-name-form button:disabled { opacity: .5; }
 .me-empty { margin: 0; padding: 22px 18px; border-radius: 16px; border: 1px dashed #ffffff26; color: #b6a693; font-size: 14px; line-height: 1.7; text-align: center; }
+.cart-new ~ .cart-beta { left: auto; right: 8px; } /* 同时是「新」和 Beta 时分到两角，不叠在一起 */

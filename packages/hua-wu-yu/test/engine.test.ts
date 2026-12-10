@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createHW, reduceHW, timeoutHW, viewForHW, scoreRound, statsHW, CARDS, HAND_SIZE, type HWState, type HWCommand } from "../src/index.ts";
+import { createHW, reduceHW, timeoutHW, viewForHW, scoreRound, statsHW, CARDS, handSize, type HWState, type HWCommand } from "../src/index.ts";
 
 type Payload = HWCommand extends infer T ? (T extends unknown ? Omit<T, "seat" | "seq"> : never) : never;
 const act = (s: HWState, seat: number, c: Payload) => reduceHW(s, { ...c, seat, seq: s.seq[seat] + 1 } as HWCommand);
@@ -25,11 +25,11 @@ describe("画物语引擎", () => {
     expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
   });
 
-  it("开局每人 6 张，牌不重不漏", () => {
+  it("开局每人 6 张（3 人局 7 张），牌不重不漏", () => {
     for (const n of [3, 5, 8]) {
       const s = createHW(NAMES.slice(0, n), { seed: n });
-      expect(s.hands.every((h) => h.length === HAND_SIZE)).toBe(true);
-      expect(s.deck.length + n * HAND_SIZE).toBe(CARDS.length);
+      expect(s.hands.every((h) => h.length === handSize(n))).toBe(true);
+      expect(s.deck.length + n * handSize(n)).toBe(CARDS.length);
     }
   });
 

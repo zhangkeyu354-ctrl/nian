@@ -51,6 +51,33 @@ function Card({ id, onClick, selected, dim, tag, testid, big }: { id: string; on
   );
 }
 
+/** 卡背：深靛蓝底、金色细框和月亮纹章。翻牌、暗中交出的牌都用它。 */
+function CardBack({ small }: { small?: boolean }) {
+  return (
+    <span className={"hw-cardback" + (small ? " small" : "")} aria-hidden="true">
+      <svg viewBox="0 0 100 150" preserveAspectRatio="none">
+        <rect x="7" y="7" width="86" height="136" rx="5" fill="none" stroke="#d9b46a" strokeWidth="0.8" opacity="0.8" />
+        <rect x="10" y="10" width="80" height="130" rx="3.5" fill="none" stroke="#d9b46a" strokeWidth="0.35" opacity="0.6" />
+        <circle cx="50" cy="75" r="17" fill="none" stroke="#d9b46a" strokeWidth="0.6" opacity="0.7" />
+        <path d="M55 64a12 12 0 1 0 0 22a9.5 9.5 0 1 1 0-22z" fill="#e8c983" />
+        <circle cx="41" cy="70" r="1.1" fill="#f3e1b0" /><circle cx="44" cy="82" r="0.8" fill="#f3e1b0" /><circle cx="61" cy="78" r="0.9" fill="#f3e1b0" />
+        <path d="M50 20l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z M50 120l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="#d9b46a" opacity="0.8" />
+      </svg>
+    </span>
+  );
+}
+
+/** 桌面上已经交出的牌（背面朝上），还没交的留空位。 */
+function Pile({ v }: { v: View }) {
+  const slots: boolean[] = [true];
+  v.players.forEach((_, i) => { if (i !== v.storyteller) for (let k = 0; k < v.submitCount; k++) slots.push(!!v.submitted[i]); });
+  return (
+    <div className="hw-pile" aria-label={`桌上已有 ${slots.filter(Boolean).length} 张牌`}>
+      {slots.map((on, i) => (on ? <CardBack key={i} small /> : <span key={i} className="hw-pile-slot" />))}
+    </div>
+  );
+}
+
 /** 全屏看大图：左右切换，底部是这一步的主要操作。点空白或「关闭」退出。 */
 function Preview({ ids, index, onIndex, onClose, action, tags }: { ids: string[]; index: number; onIndex: (i: number) => void; onClose: () => void; action?: (i: number) => { label: string; disabled?: string; run?: () => void }; tags?: (i: number) => React.ReactNode }) {
   const a = action?.(index);
@@ -95,7 +122,7 @@ function Logo({ small }: { small?: boolean }) {
     <div className={"hw-logo" + (small ? " small" : "")}>
       {!small && (
         <div className="hw-logo-fan" aria-hidden="true">
-          <i /><i /><i />
+          {["hw-085", "hw-017", "hw-041"].map((id) => <i key={id}><img src={`/assets/hua-wu-yu/cards/${id}-512.webp`} alt="" draggable={false} /></i>)}
         </div>
       )}
       <h1>画物语</h1>
@@ -108,7 +135,7 @@ function RulesText() {
   return (
     <>
       <ol>
-        <li>每人 6 张图卡，只有自己看得到。大家轮流当<b>说书人</b>。</li>
+        <li>每人 6 张图卡（3 人局 7 张），只有自己看得到。大家轮流当<b>说书人</b>。</li>
         <li>说书人从手里选一张图，说<b>一句线索</b>：一个词、一句诗、一个声音都行。</li>
         <li>其他人从自己手里挑一张最像这句线索的图，暗中交出（3 人局每人交 2 张）。</li>
         <li>所有交出的图和说书人的图洗乱摊开。除说书人外每人投一票，猜哪张是说书人的；不能投自己的图。</li>
@@ -435,6 +462,7 @@ function TellerWait({ v, name }: { v: View; name: (i: number) => string }) {
   return (
     <div className="hw-tellerwait">
       {v.myStoryCard && <div className="hw-mine"><Card id={v.myStoryCard} tag="你的图" /></div>}
+      <Pile v={v} />
       <p className="hw-lead">大家正在挑图混进来…{left.length ? ` 还差 ${left.map(name).join("、")}` : ""}</p>
     </div>
   );
@@ -448,6 +476,7 @@ function Submit({ room, v }: { room: Room; v: View }) {
     return (
       <div className="hw-tellerwait">
         <div className="hw-mine">{v.mySubmitted.map((id) => <Card key={id} id={id} tag="你交的图" />)}</div>
+        <Pile v={v} />
         <p className="hw-lead">已经交了，等其他人…</p>
       </div>
     );
@@ -458,7 +487,7 @@ function Submit({ room, v }: { room: Room; v: View }) {
   const ready = pick.length === k;
   return (
     <>
-      <p className="hw-lead">从手里挑 {k === 1 ? "一张" : "两张"}最像这句线索的图，骗别人投你。</p>
+      <p className="hw-lead">从手里挑{k === 1 ? "一张" : "两张"}最像这句线索的图，骗别人投你。</p>
       <Grid ids={v.hand}>{(id, i) => <Card key={id} id={id} selected={pick.includes(id)} onClick={() => (pick.includes(id) && k === 1 ? setOpen(i) : toggle(id))} />}</Grid>
       {open !== null && <Preview ids={v.hand} index={open} onIndex={setOpen} onClose={() => setOpen(null)} action={(i) => ({ label: pick.includes(v.hand[i]) ? "已选这张" : "选这张", run: () => !pick.includes(v.hand[i]) && toggle(v.hand[i]) })} />}
       <div className="hw-dock">
@@ -516,7 +545,7 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
         <Grid ids={l.table.map((t) => t.card)} many>
           {(id, i) => (
             <div key={id} className={"hw-reveal-slot" + (i === storySlot ? " story" : "")} style={staggerStyle(i)}>
-              <Card id={id} tag={tag(i)} onClick={() => setOpen(i)} />
+              <div className="hw-flip"><Card id={id} tag={tag(i)} onClick={() => setOpen(i)} /><CardBack /></div>
               <div className="hw-voters">{votersOf(i).map((x) => <i key={x} style={{ background: ink(x) }} title={name(x)}>{x === me ? "我" : name(x).slice(0, 2)}</i>)}</div>
             </div>
           )}
