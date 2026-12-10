@@ -1,7 +1,7 @@
 /**
  * 牛头王 6 nimmt! 规则引擎（纯函数：不读时钟、不用 Math.random，随机数来自 seed）。
  * 依据：docs/6-nimmt/资源清单_可做版本核验.md 与 docs/6-nimmt/RULES.md。
- * 只实现资料完整的玩法；需要用户裁定的玩法（专家、25 周年、万能牌、行李箱）不在这里。
+ * 只实现资料完整的玩法；专家、行李箱的缺口按用户 2026-12-10 同意的本站规则（HR-NM-09/10）；25 周年、万能牌、Plus 不在这里。
  */
 
 export type Variant = "classic" | "pass" | "varlen" | "oddeven" | "mountain" | "cow" | "flip" | "expert" | "luggage" | "coop";
@@ -201,7 +201,7 @@ function startRound(s: NMState, now: number) {
   if (v === "luggage") {
     // 行李箱洗进最上面 20 张；一张一张轮流发，发到的人把它亮在面前，再补一张（手牌仍是 10 张）
     const n = s.players.length;
-    const at = Math.floor(rand(s) * Math.min(21, n * HAND));
+    const at = Math.floor(rand(s) * Math.min(20, n * HAND));
     s.luggage = at % n;
   }
   const lowest = () => s.rows.reduce((b, r, i) => (r.cards[0] < s.rows[b].cards[0] ? i : b), 0);
