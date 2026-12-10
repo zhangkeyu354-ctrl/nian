@@ -100,13 +100,19 @@
 
 /* 主游戏容器 */
 .itb-game { max-width: 720px; margin: auto; }
+.itb-head-stick {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 -14px;
+  padding: 0 14px;
+  background: #0d2329eb;
+  backdrop-filter: blur(12px);
+}
 .itb-top {
   display: flex;
   gap: 10px;
   align-items: center;
-  position: sticky;
-  top: 0;
-  z-index: 10;
   background: #0d2329eb;
   backdrop-filter: blur(12px);
   border-bottom: 1px solid #325458;
@@ -747,7 +753,7 @@
   position: sticky; bottom: 0; left: auto; right: auto; max-width: none; margin: 0; z-index: 15;
 }
 .itb-side {
-  position: sticky; top: 76px; max-height: calc(100dvh - 92px); overflow-y: auto;
+  position: sticky; top: calc(var(--itb-head-h, 76px) + 8px); max-height: calc(100dvh - var(--itb-head-h, 76px) - 40px); overflow-y: auto;
   display: grid; gap: 14px; align-content: start; padding-bottom: 12px;
 }
 .itb-side-players, .itb-side-hand {
