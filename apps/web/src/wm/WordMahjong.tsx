@@ -441,7 +441,28 @@ function Table({ v, snap }: { v: WMView; snap: WMRoomSnapshot }) {
           </div>
         );
       })}
+      <Centre v={v} />
     </section>
+  );
+}
+
+/** 桌子中间：歪歪扭扭的牌堆，加上刚打出的那张牌 */
+function Centre({ v }: { v: WMView }) {
+  const stacks = Math.ceil(v.wall / 2);
+  const last = v.last && (v.phase === "CLAIM" || v.phase === "ARRANGE") ? v.last : null;
+  return (
+    <div className="wm-centre" aria-hidden="true">
+      <div className="wm-pile">
+        {Array.from({ length: stacks }, (_, k) => <i key={k} style={{ ["--j" as string]: `${((k * 53) % 7) - 3}deg`, ["--y" as string]: `${((k * 29) % 5) - 2}px` } as React.CSSProperties} />)}
+        <small>牌堆还剩 {v.wall} 张</small>
+      </div>
+      <div className={"wm-spot" + (last ? " on" : "")} key={last?.tile.id ?? "none"}>
+        {last ? <>
+          <TileView t={last.tile} size="lg" />
+          <small>{who(v, last.by)}打的{v.phase === "CLAIM" ? "，谁要？" : ""}</small>
+        </> : <small className="wm-empty">{v.phase === "TURN" ? `${who(v, v.turn)}在想打哪张…` : ""}</small>}
+      </div>
+    </div>
   );
 }
 
