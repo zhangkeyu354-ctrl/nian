@@ -37,6 +37,7 @@ const Menace = lazy(() => import("./ta/Menace.tsx").then(m => ({default:m.Menace
 const CrimeScene = lazy(() => import("./cs/CrimeScene.tsx"));
 const BossFighters = lazy(() => import("./bf/BossFighters.tsx").then(m => ({default:m.BossFighters})));
 const Kariba = lazy(() => import("./kb/Kariba.tsx").then(m => ({default:m.Kariba})));
+const SixNimmt = lazy(() => import("./nm/SixNimmt.tsx").then(m => ({default:m.SixNimmt})));
 const BlackA = lazy(() => import("./ba/BlackA.tsx").then(m => ({default:m.BlackA})));
 const WitsWagers = lazy(() => import("./ww/WitsWagers.tsx").then(m => ({default:m.WitsWagers})));
 const MiaoDian = lazy(() => import("./md/MiaoDian.tsx").then(m => ({default:m.MiaoDian})));
@@ -81,6 +82,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "tp": case "fa": return <DrawingParty mode={game} {...credentials} />;
     case "nd": return <NaodongScale {...credentials} />;
     case "kb": return <Kariba {...credentials} />;
+    case "nm": return <SixNimmt {...credentials} />;
     case "bf": return <BossFighters {...credentials} />;
     case "ta": return <Menace {...credentials} />;
     case "du": return <Dnup {...credentials} />;
@@ -150,6 +152,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={null}><BlackA /></Suspense>
     ) : q.get("game") === "kb" ? (
       <Suspense fallback={null}><Kariba /></Suspense>
+    ) : q.get("game") === "nm" ? (
+      <Suspense fallback={null}><SixNimmt /></Suspense>
     ) : q.get("game") === "ww" ? (
       <Suspense fallback={null}><WitsWagers /></Suspense>
     ) : q.get("game") === "md" ? (

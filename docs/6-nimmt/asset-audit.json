@@ -1,0 +1,210 @@
+[
+  {
+    "file": "apps/web/public/assets/hall/nm-card.webp",
+    "width": 720,
+    "height": 540,
+    "bytes": 103736,
+    "alpha": false,
+    "quality": 84
+  },
+  {
+    "file": "apps/web/public/assets/hall/nm-wide.webp",
+    "width": 1120,
+    "height": 630,
+    "bytes": 152062,
+    "alpha": false,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/logo.webp",
+    "width": 640,
+    "height": 320,
+    "bytes": 47278,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/head.webp",
+    "width": 96,
+    "height": 96,
+    "bytes": 3002,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/face-1.webp",
+    "width": 360,
+    "height": 480,
+    "bytes": 17364,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/face-2.webp",
+    "width": 360,
+    "height": 480,
+    "bytes": 17274,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/face-3.webp",
+    "width": 360,
+    "height": 480,
+    "bytes": 17556,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/face-5.webp",
+    "width": 360,
+    "height": 480,
+    "bytes": 23542,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/face-7.webp",
+    "width": 360,
+    "height": 480,
+    "bytes": 17920,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/back.webp",
+    "width": 360,
+    "height": 480,
+    "bytes": 36264,
+    "alpha": false,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/table.webp",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 65180,
+    "alpha": false,
+    "quality": 80
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/buffalo.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 42256,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/cow.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 21710,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/mountain.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 25870,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/oddeven.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 21810,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/flip.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 17518,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/sp-take7.webp",
+    "width": 192,
+    "height": 192,
+    "bytes": 16026,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/sp-stop.webp",
+    "width": 192,
+    "height": 192,
+    "bytes": 15928,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/sp-replace.webp",
+    "width": 192,
+    "height": 192,
+    "bytes": 17630,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/sp-insert.webp",
+    "width": 192,
+    "height": 192,
+    "bytes": 15892,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/sp-shift.webp",
+    "width": 192,
+    "height": 192,
+    "bytes": 13372,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/sp-first.webp",
+    "width": 192,
+    "height": 192,
+    "bytes": 16686,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/sp-last.webp",
+    "width": 192,
+    "height": 192,
+    "bytes": 14730,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/sp-sort.webp",
+    "width": 192,
+    "height": 192,
+    "bytes": 15924,
+    "alpha": true,
+    "quality": 88
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/win.webp",
+    "width": 640,
+    "height": 400,
+    "bytes": 58702,
+    "alpha": true,
+    "quality": 80
+  },
+  {
+    "file": "apps/web/public/assets/six-nimmt/lose.webp",
+    "width": 640,
+    "height": 400,
+    "bytes": 57206,
+    "alpha": true,
+    "quality": 76
+  }
+]

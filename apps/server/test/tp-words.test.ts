@@ -24,7 +24,7 @@ function room(theme: number, seen?: (ids: string[]) => string[], free = false) {
 
 it("词库规模、编号唯一、没有空词或超长词", () => {
   const all = Object.values(TP_WORD_BANK).flat();
-  expect(all.length).toBe(1253);
+  expect(all.length).toBe(1313);
   expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
   expect(new Set(all.map((c) => c.text)).size).toBe(all.length);
   for (const c of all) expect(Array.from(c.text).length).toBeGreaterThan(0), expect(Array.from(c.text).length).toBeLessThanOrEqual(12);
