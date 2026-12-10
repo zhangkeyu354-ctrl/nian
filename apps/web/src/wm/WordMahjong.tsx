@@ -609,8 +609,21 @@ function RevealText({ chars, decl }: { chars: string[]; decl: Declaration }) {
     if (decl.mode === "sentence" && decl.punct[i]) parts.push({ c: decl.punct[i], i, sep: true });
     if (decl.mode === "pairs" && i % 2 === 1 && i < 13) parts.push({ c: " ", i, sep: true });
   });
+  const label = parts.map((p) => p.c).join("");
+  if (decl.mode === "pairs") {
+    // 七小对：两个字一组，不让一个词被拆到两行
+    return (
+      <p className="wm-reveal-text pairs" data-testid="wm-vote-text" aria-label={label}>
+        {Array.from({ length: Math.ceil(chars.length / 2) }, (_, w) => (
+          <b key={w} className="wm-word">
+            {chars.slice(w * 2, w * 2 + 2).map((c, k) => <span key={k} style={{ ["--i" as string]: w * 2 + k } as React.CSSProperties}>{c}</span>)}
+          </b>
+        ))}
+      </p>
+    );
+  }
   return (
-    <p className="wm-reveal-text" data-testid="wm-vote-text" aria-label={parts.map((p) => p.c).join("")}>
+    <p className="wm-reveal-text" data-testid="wm-vote-text" aria-label={label}>
       {parts.map((p, k) => <span key={k} className={p.c === " " ? "sep gap" : p.sep ? "sep" : ""} style={{ ["--i" as string]: p.i } as React.CSSProperties}>{p.c}</span>)}
     </p>
   );
@@ -632,7 +645,7 @@ function VotePanel({ v, net, busy, send }: { v: WMView; net: Net; busy: boolean;
         <div className="wm-voters" aria-label="投票进度">
           {voters.map((i) => <span key={i} className={vote.voted.includes(i) ? "done" : ""}>{i === v.me ? "我" : v.players[i].name}<em>{vote.voted.includes(i) ? "已判" : "琢磨中"}</em></span>)}
         </div>
-        <p className="wm-hint">{vote.from === null ? "自摸" : `胡 ${who(v, vote.from)} 打出的牌`} · 准了不少于驳回就算胡，不吭声算准了</p>
+        <p className="wm-hint">{vote.from === null ? "自摸" : `抢的是${who(v, vote.from)}打出的牌`} · 准了不少于驳回就算胡，不吭声算准了</p>
         {mine ? (
           <p className="wm-note">等候发落…</p>
         ) : vote.myVote !== null ? (
@@ -692,12 +705,11 @@ function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
         <section className="wm-final-hero">
           <div className="wm-seal" aria-hidden="true"><b>胡</b></div>
           <p className="wm-result">{won ? "你胡了！" : `${v.players[r.who].name} 胡了`}</p>
-          <p className="wm-hint">{MODE_NAME[r.decl.mode]} · {r.from === null ? "自摸" : `胡 ${who(v, r.from)} 打出的牌`}</p>
+          <p className="wm-hint">{MODE_NAME[r.decl.mode]} · {r.from === null ? "自摸" : `胡的是${who(v, r.from)}打出的牌`}</p>
           <figure className="wm-share" data-testid="wm-final-text">
             <div className="wm-share-head"><span>作文 · 《第 {snap.match} 局》</span><span>作者：<b>{v.players[r.who].name}</b></span></div>
             <em className="wm-grade" aria-hidden="true">优</em>
             <RevealText chars={chars} decl={r.decl} />
-            <Shown tiles={r.tiles} chars={chars} decl={r.decl} reveal size="md" />
             <figcaption>批语：全桌审判通过 · 文字麻将</figcaption>
           </figure>
           {done && <button className="wm-btn wm-mini wm-copy" onClick={() => { feel("tap"); void navigator.clipboard?.writeText(`「${r.text}」—— ${v.players[r.who!].name} 在文字麻将胡的`).then(() => toast("复制好了，去群里显摆吧", "success", 1800), () => toast("复制失败，截图也行", "warn")); }}>复制这句</button>}

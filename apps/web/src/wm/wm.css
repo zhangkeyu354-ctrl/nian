@@ -146,8 +146,9 @@ button.wm-tile:active { transform: translateY(2px) scale(.96, 1.04); }
 .wm-note { margin: 0; color: var(--wm-muted); font-size: 14px; text-align: center; }
 .wm-error { margin: 0; color: var(--wm-red); font-size: 14px; text-align: center; }
 .wm-hint { margin: 0; color: var(--wm-muted); font-size: 12.5px; text-align: center; }
-.wm-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fbf7eef2; border-top: 1px solid var(--wm-line); display: flex; justify-content: center; }
+.wm-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fbf7ee; border-top: 1px solid var(--wm-line); display: flex; justify-content: center; }
 .wm-dock .wm-btn { width: min(100%, 488px); min-height: 50px; font-size: 16px; }
+.wm-dock .wm-btn:disabled { opacity: 1; background: #f4e6d6; color: #b39a82; box-shadow: none; }
 
 /* ---------- 对局 ---------- */
 .wm-game { display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto; }
@@ -283,6 +284,8 @@ button.wm-tile:active { transform: translateY(2px) scale(.96, 1.04); }
 @keyframes wm-flip { from { transform: rotateY(90deg) translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
 .wm-reveal-text { margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; font-family: var(--wm-font); font-size: 22px; line-height: 1; }
 .wm-reveal-text span { display: grid; place-items: center; width: 34px; height: 34px; margin: 0 -1px -1px 0; border: 1px solid #9fd0b8; background: #fffdf8; animation: wm-pop .34s var(--wm-spring) both; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
+.wm-reveal-text.pairs { gap: 8px 10px; }
+.wm-reveal-text .wm-word { display: flex; font-weight: inherit; }
 .wm-reveal-text span.sep { color: var(--wm-red); font-weight: 700; }
 .wm-reveal-text span.gap { background: transparent; border-color: transparent; width: 12px; }
 @keyframes wm-pop { from { transform: translateY(10px) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
