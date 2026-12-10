@@ -1,7 +1,7 @@
 # 牛头王（6 nimmt!）线上规则与实现说明
 
 代号 `nm`。代码：`packages/six-nimmt/`（规则引擎、人机、测试）、`packages/shared/src/nm-protocol.ts`、`apps/server/src/nm-rooms.ts`、`apps/server/src/party-adapters/nm.ts`、`apps/web/src/nm/`。
-资料核验与来源登记（含 SHA-256）见 [资源清单_可做版本核验.md](资源清单_可做版本核验.md)。美术全部原创（卡面、牛头图标、大厅封面），原稿在 `art-originals/six-nimmt/`，由 `scripts/make-nm-cover.mts` 生成。
+资料核验与来源登记（含 SHA-256）见 [资源清单_可做版本核验.md](资源清单_可做版本核验.md)。美术全部原创：Codex 绘制（`apps/web/public/assets/six-nimmt/` 与大厅封面，交接见 `docs/handoff/CODEX_牛头王原创美术_2026-12-10.md`），原稿在 `art-originals/six-nimmt/`。
 
 ## 已实现的玩法
 

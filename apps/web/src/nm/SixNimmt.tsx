@@ -9,7 +9,7 @@ import { NM_EMOTES, type NMClientCommand, type NMRoomSnapshot } from "../../../.
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
 import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createNMRoom, savedName, useNMRoom } from "./nm-net.ts";
-import { BullIcon, Card } from "./art.tsx";
+import { BullIcon, Card, Pic, nmArt } from "./art.tsx";
 import "./nm.css";
 
 type Net = ReturnType<typeof useNMRoom>;
@@ -53,8 +53,7 @@ function NMRoomView({ code, token }: { code: string; token?: string }) {
 function Logo() {
   return (
     <div className="nm-logo">
-      <span className="nm-logo-bull"><BullIcon size={56} /></span>
-      <b>牛头王</b>
+      <img className="nm-logo-img" src={nmArt("logo")} alt="牛头王" width={320} height={160} decoding="async" />
       <small>6 nimmt!</small>
     </div>
   );
@@ -478,7 +477,7 @@ function Game({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
           {v.queue.map((p, i) => (
             <button key={p.who + ":" + p.card} className={"nm-qitem" + (i === 0 && !v.pending ? " next" : "") + (sp?.order.includes(p.who) ? " ordered" : "") + (sp && sp.special !== "TAKE7" && sp.special !== "STOP" && sp.special !== "SHIFT" && sp.special !== "REPLACE" ? " pickable" : "")}
               disabled={!sp} onClick={() => onQueue(p)} data-testid={"nm-q-" + p.who}>
-              <small>{nameOf(v, p.who)}{sp?.special === "SORT" && sp.order.includes(p.who) ? ` #${sp.order.indexOf(p.who) + 1}` : ""}</small>
+              <small>{p.who === BUFFALO && <Pic name="buffalo" size={14} />}{nameOf(v, p.who)}{sp?.special === "SORT" && sp.order.includes(p.who) ? ` #${sp.order.indexOf(p.who) + 1}` : ""}</small>
               <Card n={p.card} size="sm" flipped={p.flipped ? p.key : undefined} />
             </button>
           ))}
@@ -540,10 +539,10 @@ function Players({ v }: { v: NMView }) {
     <ul className="nm-seats" data-testid="nm-seats">
       {v.players.map((p, i) => (
         <li key={i} className={(i === v.me ? "me " : "") + (p.picked || p.passed ? "done" : "")}>
-          <span className="nm-name">{p.name}</span>
+          <span className="nm-name">{(v.phase === "SELECT" && p.picked) || (v.phase === "PASS" && p.passed) ? <img className="nm-mini-back" src={nmArt("back")} alt="" aria-hidden="true" /> : null}{p.name}</span>
           <span className="nm-flags">
             {(v.phase === "SELECT" && p.picked) || (v.phase === "PASS" && p.passed) ? <i className="ok">✓</i> : v.phase === "SELECT" || v.phase === "PASS" ? <i className="wait">…</i> : null}
-            {v.options.variant === "flip" && <i className={"flip" + (p.flip ? "" : " used")} title={p.flip ? "反转还没用" : "反转已用"}>⇄</i>}
+            {v.options.variant === "flip" && <i className={"flip" + (p.flip ? "" : " used")} title={p.flip ? "反转还没用" : "反转已用"}><Pic name="flip" size={18} /></i>}
           </span>
           {!v.coop && <span className="nm-score"><BullIcon size={12} />{p.heads}<small>/{v.phase === "ROUND_END" || v.phase === "FINISHED" ? p.total : p.total + p.heads}</small></span>}
           {v.coop && <span className="nm-score">{p.handCount} 张</span>}
@@ -575,7 +574,7 @@ function Rows({ v, fresh, taken, clickable, cardClickable, onRow, onRowCard, cho
               <b>{i + 1}</b>
               <small><BullIcon size={10} />{heads}</small>
             </span>
-            <span className="nm-rowcards">
+            <span className={"nm-rowcards" + (cap > 5 ? " tight" : "")}>
               {r.cards.map((c) => {
                 const k = fresh.get(i + ":" + c);
                 return (
@@ -585,13 +584,13 @@ function Rows({ v, fresh, taken, clickable, cardClickable, onRow, onRowCard, cho
                   </span>
                 );
               })}
-              {cow && <span className="nm-rc nm-cow" title="跳跃奶牛占一格"><BullIcon size={18} /><small>奶牛</small></span>}
+              {cow && <span className="nm-rc nm-cow" title="跳跃奶牛占一格"><Pic name="cow" size={34} /></span>}
               {Array.from({ length: Math.max(0, cap - r.cards.length) }, (_, k) => <span key={"e" + k} className="nm-slot" />)}
               <span className="nm-slot trigger" title="放到这一格的人收走这排"><BullIcon size={14} /></span>
             </span>
             <span className="nm-marks">
-              {m.oddeven?.row === i && <i className="mk oddeven">{m.oddeven.even ? "双" : "单"}</i>}
-              {m.mountain?.row === i && <i className="mk mountain">{"▼"}</i>}
+              {m.oddeven?.row === i && <i className="mk oddeven" title={m.oddeven.even ? "这排只接双数" : "这排只接单数"}><Pic name="oddeven" size={26} /><b>{m.oddeven.even ? "双" : "单"}</b></i>}
+              {m.mountain?.row === i && <i className="mk mountain" title="这排从大到小接"><Pic name="mountain" size={26} /><b>降</b></i>}
               {r.take7 && <i className="mk take7">7</i>}
               {stopped && <i className="mk stop">停</i>}
             </span>
@@ -616,7 +615,7 @@ function CoopPanel({ v, busy, sp, setSp, send }: { v: NMView; busy: boolean; sp:
     <section className="nm-coop" data-testid="nm-coop" aria-label="合作模式">
       <div className="nm-coop-score">
         <span>全队 <BullIcon size={12} />{c.teamHeads}{v.players.length <= 2 ? "×2" : ""}</span>
-        <span>水牛牌库 {c.deckCount} · 水牛收了 {c.pileCount} 张</span>
+        <span className="nm-buffalo-chip"><Pic name="buffalo" size={28} />水牛牌库 {c.deckCount} · 水牛收了 {c.pileCount} 张</span>
         <span>特殊牌库 {c.stackCount}</span>
       </div>
       <div className="nm-specials">
@@ -625,8 +624,9 @@ function CoopPanel({ v, busy, sp, setSp, send }: { v: NMView; busy: boolean; sp:
           return (
             <button key={s + k} className={"nm-special" + (sp?.special === s ? " on" : "")} data-testid={"nm-sp-" + s} disabled={!!w}
               onClick={() => { feel("select"); setSp(sp?.special === s ? null : { special: s, order: [] }); }} title={SPECIALS[s].text}>
-              <b>{SPECIALS[s].name}</b>
-              <small>{w || SPECIALS[s].text}</small>
+              <Pic name={"sp-" + s.toLowerCase()} size={40} className="nm-sp-ico" />
+              <span className="nm-sp-txt"><b>{SPECIALS[s].name}</b>
+              <small>{w || SPECIALS[s].text}</small></span>
             </button>
           );
         })}
@@ -693,8 +693,8 @@ function Final({ net, snap, log }: { net: Net; snap: NMRoomSnapshot; log: string
   const rows = useMemo(() => v.players.map((p, i) => ({ ...p, i })).sort((a, b) => a.total - b.total), [v]);
   return (
     <div className={"nm-panel nm-final" + (won ? " won" : " lost")} data-testid="nm-final">
-      <p className="nm-result">{won ? "🎉 你赢了！" : c ? "水牛赢了，下次再战" : "差一点！下一局再来"}</p>
-      <Logo />
+      <img className="nm-result-art" src={nmArt(won ? "win" : "lose")} alt="" aria-hidden="true" width={320} height={200} />
+      <p className="nm-result">{won ? "你赢了！" : c ? "水牛赢了，下次再战" : "差一点！下一局再来"}</p>
       {c?.result ? (
         <div className="nm-coop-final">
           <div><span>全队</span><b>{c.result.team}</b><small>{c.result.doubled ? "（1–2 人翻倍）" : ""}</small></div>

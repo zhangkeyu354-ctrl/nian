@@ -257,3 +257,47 @@
 .nm-game.coop .nm-rows { gap: 3px; }
 .nm-game.coop .nm-rowline { padding: 2px 6px; }
 .nm-card.md .nm-heads svg { width: 11px; height: 11px; }
+
+/* ---- Codex 原创美术接入 ---- */
+.nm-world {
+  background:
+    radial-gradient(120% 70% at 50% 0%, #2c5a3fcc 0%, #12291dd9 65%),
+    url("/assets/six-nimmt/table.webp") 0 0 / 512px 512px repeat,
+    var(--nm-bg);
+  background-attachment: fixed;
+}
+.nm-head { display: inline-block; object-fit: contain; vertical-align: -2px; flex: 0 0 auto; }
+.nm-pic { display: inline-block; object-fit: contain; flex: 0 0 auto; }
+.nm-heads .nm-head { margin: 0 -1px; }
+.nm-card { overflow: hidden; }
+.nm-card:not(.sm) { grid-template-rows: auto auto 1fr; }
+.nm-card:not(.sm) .nm-num { position: relative; z-index: 1; align-self: start; margin-top: 1px; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
+.nm-face { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 72%; object-fit: cover; object-position: 50% 100%; pointer-events: none; }
+.nm-card.t5 .nm-face, .nm-card.t7 .nm-face { height: 76%; }
+.nm-logo-img { width: min(78vw, 300px); height: auto; filter: drop-shadow(0 8px 18px #0009); }
+.nm-logo small { margin-top: -6px; }
+.nm-mini-back { width: 12px; height: 16px; border-radius: 2px; margin-right: 3px; vertical-align: -3px; box-shadow: 0 1px 2px #0008; }
+.nm-seats .flip { display: inline-flex; }
+.nm-cow { background: none; border: 0; }
+.nm-cow .nm-pic { width: 34px; height: 34px; filter: drop-shadow(0 2px 2px #0007); }
+.mk.oddeven, .mk.mountain { width: auto; height: auto; flex-direction: column; background: none; gap: 0; padding: 0; color: var(--nm-cream); }
+.mk.oddeven b, .mk.mountain b { font-size: 10px; line-height: 1; background: #0007; border-radius: 4px; padding: 1px 4px; }
+.nm-buffalo-chip { display: inline-flex; align-items: center; gap: 4px; }
+.nm-special { grid-template-columns: 40px 1fr; align-items: center; gap: 6px; }
+.nm-sp-txt { display: grid; gap: 1px; min-width: 0; }
+.nm-sp-ico { width: 40px; height: 40px; }
+.nm-game.coop .nm-sp-ico { width: 32px; height: 32px; }
+.nm-qitem small { display: inline-flex; align-items: center; gap: 2px; }
+.nm-result-art { display: block; width: min(80vw, 320px); height: auto; margin: 0 auto; filter: drop-shadow(0 10px 20px #0008); }
+.nm-final .nm-logo { display: none; }
+.nm-card.sm { --w: min(40px, 10.2vw); }
+.nm-card.sm:not(.x) { grid-template-rows: auto auto 1fr; }
+.nm-card.sm .nm-num { position: relative; z-index: 1; align-self: start; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.nm-card.sm .nm-face { height: 62%; }
+.nm-slot, .nm-cow { width: min(40px, 10.2vw); height: calc(min(40px, 10.2vw) * 1.34); }
+.nm-rowcards.tight .nm-card.sm { --w: 32px; }
+.nm-rowcards.tight .nm-slot, .nm-rowcards.tight .nm-cow { width: 32px; height: 43px; }
+@media (min-width: 700px) {
+  .nm-card.sm { --w: 48px; }
+  .nm-slot, .nm-cow { width: 48px; height: 64px; }
+}

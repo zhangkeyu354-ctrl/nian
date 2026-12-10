@@ -1,19 +1,18 @@
-/** 牛头王原创美术：牛头图标、数字牌、大厅封面。全部是本项目自己画的 SVG，不用官方卡面。 */
+/** 牛头王原创美术：牛头图标、数字牌、素材图。全部原创，不用官方卡面。 */
 import { bullheads } from "../../../../packages/six-nimmt/src/index.ts";
 
-/** 原创牛头图标：圆脸、两只弯角、鼻环 */
+/** 原创美术素材目录（Codex 绘制，见 docs/handoff/CODEX_牛头王原创美术_2026-12-10.md） */
+export const NM_ART = "/assets/six-nimmt/";
+export const nmArt = (name: string) => `${NM_ART}${name}.webp`;
+
+/** 罚分牛头图标 */
 export function BullIcon({ size = 14, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3.2 5.6c-.9 2.6.6 5 3.3 5.2M20.8 5.6c.9 2.6-.6 5-3.3 5.2" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M6.3 8.6c0-2.2 2.6-3.6 5.7-3.6s5.7 1.4 5.7 3.6l-.6 6.6c-.3 2.8-2.3 4.8-5.1 4.8s-4.8-2-5.1-4.8z" fill="currentColor" />
-      <ellipse cx="12" cy="16.2" rx="3.6" ry="2.6" fill="var(--nm-snout, #f6e7d2)" />
-      <circle cx="10.6" cy="16.2" r=".8" fill="#3a2a22" />
-      <circle cx="13.4" cy="16.2" r=".8" fill="#3a2a22" />
-      <circle cx="9.4" cy="10.6" r="1.1" fill="#fff" />
-      <circle cx="14.6" cy="10.6" r="1.1" fill="#fff" />
-    </svg>
-  );
+  return <img className={"nm-head " + className} src={nmArt("head")} width={size} height={size} alt="" aria-hidden="true" decoding="async" draggable={false} />;
+}
+
+/** 素材小图（标记、特殊牌、水牛等） */
+export function Pic({ name, size, className = "" }: { name: string; size?: number; className?: string }) {
+  return <img className={"nm-pic " + className} src={nmArt(name)} width={size} height={size} alt="" aria-hidden="true" decoding="async" draggable={false} />;
 }
 
 /** 牛头数 → 卡面色调（本项目自定配色） */
@@ -26,6 +25,7 @@ export function Card({ n, size = "md", dim = false, flipped, className = "" }: {
       <span className="nm-heads">
         {Array.from({ length: h }, (_, i) => <BullIcon key={i} size={size === "sm" ? 7 : size === "lg" ? 11 : 9} />)}
       </span>
+      {<img className="nm-face" src={nmArt("face-" + h)} alt="" aria-hidden="true" decoding="async" draggable={false} />}
       <b className="nm-num">{n}</b>
       {flipped !== undefined && <i className="nm-flipped">当 {String(flipped).padStart(2, "0")}</i>}
     </span>
