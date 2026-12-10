@@ -179,6 +179,16 @@ async function play(pages: Page[], tag: string, opts: Opts = {}) {
         await p.getByTestId("nm-play").click();
         await waitVersion(p, s.version);
         acted = true;
+      } else if (v.phase === "DRAFT" && v.draft?.turn === v.me) {
+        if (k === 0 && v.hand.length === 1) { await shot(p, `${tag}-draft`); await checkLayout(p, `${tag} 挑牌`); }
+        const pool = v.draft.pool as number[];
+        const card = pool[(v.hand.length * 5 + k) % pool.length];
+        await settle(p);
+        await p.getByTestId("nm-draft-" + card).click();
+        if (k === 0 && v.hand.length === 2) { await shot(p, `${tag}-draft-selected`); await checkLayout(p, `${tag} 挑牌选中`); }
+        await p.getByTestId("nm-draft-go").click();
+        await waitVersion(p, s.version);
+        acted = true;
       } else if (v.phase === "PASS" && v.myPass === null) {
         if (k === 0) { await shot(p, `${tag}-pass`); await checkLayout(p, `${tag} 传牌`); }
         await p.getByTestId("nm-hand-" + v.hand[0]).click();
@@ -362,12 +372,24 @@ scenarios.party = async () => {
   results.push(`派对房 2 人：进入、刷新回座位、打完 ${(await snap(a))?.view?.round ?? "?"} 轮到结算（选排 ${r.chose} 次）、回派对房结算、换一款回大厅`);
   await close(a, b);
 };
-for (const variant of ["mountain", "cow", "oddeven", "pass", "varlen", "flip"]) {
+for (const variant of ["mountain", "cow", "oddeven", "pass", "varlen", "flip", "expert", "luggage"]) {
   scenarios[variant] = async () => {
     const { a, b } = await room(variant, setEnd("rounds", "1"), 1);
     await start(a, b);
+    if (variant === "luggage") {
+      const v0 = (await snap(a)).view;
+      assert.notEqual(v0.luggage, null, "行李箱没发到任何人");
+      await a.getByTestId("nm-luggage").first().waitFor({ timeout: 8000 });
+    }
     const r = await play([a, b], variant);
-    assert.equal((await snap(a)).view.phase, "FINISHED");
+    const fin = (await snap(a)).view;
+    assert.equal(fin.phase, "FINISHED");
+    if (variant === "luggage") {
+      const h = fin.luggage;
+      const extra = fin.players.map((p: any, i: number) => p.total - p.rounds.reduce((x: number, y: number) => x + y, 0));
+      assert.ok(extra.every((x: number) => x === 0), "总分与每轮不符");
+      assert.ok(fin.players[h].rounds[0] >= 10, "行李箱持有者本轮应至少 10");
+    }
     results.push(`${variant}：1 轮到结算（选排 ${r.chose} 次）`);
     await close(a, b);
   };

@@ -179,7 +179,7 @@
 .nm-card-sec h4 small { font-weight: 400; font-size: 13px; color: var(--nm-muted); }
 .nm-invite { grid-template-columns: 1fr auto; align-items: center; padding: 12px 14px; border: 0; border-radius: 18px; background: #0a1a11b0; }
 .nm-invite small { display: block; color: var(--nm-muted); font-size: 12px; }
-.nm-variants { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.nm-variants { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
 .nm-vtile { appearance: none; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 82px; padding: 6px 2px; border-radius: 16px; border: 1.5px solid #ffffff18; background: linear-gradient(180deg, #ffffff12, #ffffff05); color: var(--nm-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform .15s var(--nm-spring), background .15s, border-color .15s; }
 .nm-vtile .nm-pic { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 3px 4px #0006); transition: transform .2s var(--nm-spring); }
 .nm-vtile:active:not(:disabled) { transform: scale(.95); }
@@ -467,7 +467,7 @@
   .nm-game > .nm-trick { grid-area: trick; align-self: center; }
   .nm-game > .nm-seats { grid-area: seats; }
   .nm-game > .nm-status { grid-area: status; }
-  .nm-game > .nm-rows { grid-area: rows; align-self: start; }
+  .nm-game > .nm-rows, .nm-game > .nm-draft { grid-area: rows; align-self: start; }
   .nm-game > .nm-queue { grid-area: queue; align-self: start; }
   .nm-game > .nm-coop { grid-area: coop; }
   .nm-game > .nm-hand { grid-area: hand; margin-top: 0; align-self: end; }
@@ -646,3 +646,18 @@
   .nm-final .nm-table th, .nm-final .nm-table td { padding-top: 5px; padding-bottom: 5px; }
   .nm-final-links .nm-btn { min-height: 40px; }
 }
+
+/* 专家：明牌挑牌 */
+.nm-draft { display: grid; grid-template-columns: repeat(var(--dc, 8), 1fr); gap: 6px; padding: 6px 2px; align-content: start; container-type: inline-size; }
+.nm-draftcard { appearance: none; border: 0; padding: 0; background: none; cursor: pointer; display: grid; place-items: center; border-radius: 6px; transition: transform .16s var(--nm-spring), filter .2s; animation: nm-deal .4s var(--nm-spring) both; }
+.nm-draftcard .nm-card.sm { --w: min(56px, calc((100cqw - (var(--dc, 8) - 1) * 6px) / var(--dc, 8))); }
+.nm-draftcard:disabled { cursor: default; filter: saturate(.8) brightness(.88); }
+.nm-draftcard:not(:disabled):active { transform: scale(.94); }
+.nm-draftcard.sel { transform: translateY(-4px) scale(1.08); z-index: 1; filter: none; }
+.nm-draftcard.sel .nm-card { box-shadow: 0 0 0 3px var(--nm-accent), 0 0 14px #f59a3baa, 0 8px 14px #0008; }
+
+@media (orientation: landscape) and (max-height: 540px) { .nm-draft { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; } .nm-draftcard .nm-card.sm { --w: 34px; } }
+
+/* 行李箱 */
+.nm-luggage { position: absolute; right: 3px; top: -5px; font-style: normal; line-height: 0; animation: nm-pop-in .45s var(--nm-spring) both; filter: drop-shadow(0 2px 3px #0007); }
+.nm-delta .nm-pic { vertical-align: -3px; margin-left: 2px; }
