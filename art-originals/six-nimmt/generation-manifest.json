@@ -1,0 +1,266 @@
+{
+  "tool": "built-in image_gen",
+  "base": "Original warm chibi cartoon game illustration. Clean medium chocolate outlines, soft cel shading, cream orange grass green chestnut palette, polished animation quality, simple broad shapes without noise. Consistent mascot: round stocky chestnut bull, huge cream curved horns, caramel oval muzzle, small gold nose ring, curly forelock, dark hooves, red neckerchief; charming smug/unlucky personality. Never imitate AMIGO/Gigamic/Franz Vohwinkel art or logo. No watermark. ",
+  "jobs": [
+    [
+      "nm-wide",
+      "Landscape 16:9 barn card table cover. Mascot sitting behind green felt table, four rows of numbered cream cards, a sixth card falling, laughing calves at sides, warm sunlight pasture background. Chinese title 牛头王 and small subtitle 6 nimmt! at upper left, face unobscured.",
+      false
+    ],
+    [
+      "logo",
+      "Transparent 2:1 title graphic. Only exact large Chinese text 牛头王, original chunky golden orange lettering with dark brown outline and large cream horn decorations, tiny crown. No other text, no background.",
+      true
+    ],
+    [
+      "head",
+      "Transparent square tiny UI penalty icon: one frontal dark brown bull HEAD ONLY, very broad cream horns, simple solid dark silhouette with caramel muzzle. Extremely minimal, bold, readable at 9 pixels. No body or fine texture, no text.",
+      true
+    ],
+    [
+      "face-1",
+      "Transparent portrait 3:4 card illustration: one relaxed small chestnut calf leisurely chewing grass, small tuft of grass under hoof. Subject confined to LOWER 60 percent of canvas, top 40 percent fully empty transparent for number overlay. No text or digits.",
+      true
+    ],
+    [
+      "face-2",
+      "Transparent portrait 3:4 card illustration: exactly two little chestnut calves squeezed together nervously, wide eyes. LOWER 60 percent only, top 40 percent completely transparent empty for number overlay. No text or digits.",
+      true
+    ],
+    [
+      "face-3",
+      "Transparent portrait 3:4 card illustration: mascot angry, snorting two simple white steam puffs from nostrils. LOWER 60 percent only, top 40 percent completely transparent empty for number overlay. No text or digits.",
+      true
+    ],
+    [
+      "face-5",
+      "Transparent portrait 3:4 card illustration: powerful angry mascot bull charging forward, dynamic lowered horns, small dust puffs. LOWER 60 percent only, top 40 percent completely transparent empty for number overlay. No text or digits.",
+      true
+    ],
+    [
+      "face-7",
+      "Transparent portrait 3:4 card illustration: mascot wearing golden crown, powerful proud king pose arms folded with smug grin. LOWER 60 percent only, top 40 percent completely transparent empty for number overlay. No text or digits.",
+      true
+    ],
+    [
+      "back",
+      "Portrait 3:4 full bleed playing card BACK: warm burnt orange patterned field, subtle repeated horn motifs, centered ornate cream and dark brown bull-horn crest, refined rounded border. No text or digits.",
+      false
+    ],
+    [
+      "table",
+      "Square seamless tileable dark forest green felt card table texture. Very low contrast subtle fine wool grain, uniform lighting, no vignette, no objects, no border, no text. Opposite edges must tile seamlessly.",
+      false
+    ],
+    [
+      "buffalo",
+      "Transparent square character: different antagonist black gray water buffalo with sweeping sideways horns, broad gray muzzle, standing hands on hips challengingly, cheeky grin. Same cartoon style. No text or digits.",
+      true
+    ],
+    [
+      "cow",
+      "Transparent square character: playful black and white spotted dairy cow jumping high with all hooves airborne, joyful smile. No text or digits.",
+      true
+    ],
+    [
+      "mountain",
+      "Transparent square icon: little chestnut calf wearing green hiking backpack climbing DOWN a short grassy slope, face directed downhill. Clear descending motion. No text or digits.",
+      true
+    ],
+    [
+      "oddeven",
+      "Transparent square icon: little chestnut calf holding two cream placards, left with exactly ONE large dark circular dot, right exactly TWO large dark circular dots. No words or digits.",
+      true
+    ],
+    [
+      "flip",
+      "Transparent square icon: mascot bull doing a handstand upside down, feet and tail in air, horns near ground, playful. No text or digits.",
+      true
+    ],
+    [
+      "sp-take7",
+      "Transparent square compact special card icon: row of six small blank cream cards plus one extra orange card slot outlined at the right, clear extra-slot concept. Absolutely no text or digits.",
+      true
+    ],
+    [
+      "sp-stop",
+      "Transparent square compact special card icon: mascot calf holding red octagonal stop sign with plain white palm symbol, no words, no digits.",
+      true
+    ],
+    [
+      "sp-replace",
+      "Transparent square compact special card icon: two cream playing cards with green and orange simple bull emblems exchanging positions via two bold curved opposing arrows. No words or digits.",
+      true
+    ],
+    [
+      "sp-insert",
+      "Transparent square compact special card icon: three cream cards in row with gap in middle and one orange card above pointing down into gap with bold arrow. No words or digits.",
+      true
+    ],
+    [
+      "sp-shift",
+      "Transparent square compact special card icon: little mascot bull pushing one large blank cream card sideways with both hooves, motion marks. No words or digits.",
+      true
+    ],
+    [
+      "sp-first",
+      "Transparent square compact special card icon: queue of three calves left to right facing LEFT, leading mascot at LEFT FRONT colored chestnut, two followers muted cream. Leading bull points forward. No words or digits.",
+      true
+    ],
+    [
+      "sp-last",
+      "Transparent square compact special card icon: queue of three calves left to right facing LEFT, two leaders muted cream, mascot at RIGHT REAR colored chestnut looking sheepish. No words or digits.",
+      true
+    ],
+    [
+      "sp-sort",
+      "Transparent square compact special card icon: three cream cards neatly ordered left to right, each with one then two then three large dark dots, bold green right arrow underneath. No words or digits.",
+      true
+    ],
+    [
+      "win",
+      "Transparent landscape 8:5 celebration illustration: mascot bull joyous holding large golden trophy in both hooves, golden crown, tiny confetti and laurel, big cheerful grin. No background, no text or digits.",
+      true
+    ],
+    [
+      "lose",
+      "Transparent landscape 8:5 comic illustration: unlucky mascot bull buried under pile of cream cards carrying simple brown bull head emblems, horns face and hooves sticking out, embarrassed expression. No background, no text or digits.",
+      true
+    ]
+  ],
+  "outputs": [
+    {
+      "name": "nm-card",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-30d2e5c0-caf2-4d40-ba6c-b061406940d7.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-30d2e5c0-caf2-4d40-ba6c-b061406940d7.png"
+    },
+    {
+      "name": "nm-wide",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-ed5bc644-58e7-43d7-826a-860b48098c33.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-f61f0ef2-104c-421b-8b79-5f3f1ddeca6d.png"
+    },
+    {
+      "name": "logo",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-d2dcbbe5-b59d-473c-8596-323a9ab80d02.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-d2dcbbe5-b59d-473c-8596-323a9ab80d02.png"
+    },
+    {
+      "name": "head",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-ab482755-35d5-451a-8626-0dc667269615.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:/Users/Lenovo/.codex/generated_images/01a25d51-25a5-7173-8213-ee79313dd2ef/exec-de5ef051-6aab-44e0-835c-6a96385aac04.png"
+    },
+    {
+      "name": "face-1",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-f1478e5f-acc0-43f3-9fbe-b4c3216ed7c8.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-f1478e5f-acc0-43f3-9fbe-b4c3216ed7c8.png"
+    },
+    {
+      "name": "face-2",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-129f764c-d920-43d5-9e9c-47b41faf96e6.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-129f764c-d920-43d5-9e9c-47b41faf96e6.png"
+    },
+    {
+      "name": "face-3",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-9f31463a-77ed-41d5-b68c-311379da307f.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-9f31463a-77ed-41d5-b68c-311379da307f.png"
+    },
+    {
+      "name": "face-5",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-6ef7a068-a84f-48c4-a815-a2759e39be65.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-6ef7a068-a84f-48c4-a815-a2759e39be65.png"
+    },
+    {
+      "name": "face-7",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-0ae05ecb-0ff7-4285-a0e4-5682d8899908.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-0ae05ecb-0ff7-4285-a0e4-5682d8899908.png"
+    },
+    {
+      "name": "back",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-27c30f45-9c19-4ae7-a05a-51653cef4040.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-27c30f45-9c19-4ae7-a05a-51653cef4040.png"
+    },
+    {
+      "name": "table",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-3a9b13f1-258c-4f58-9a01-734d854a2838.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-3a9b13f1-258c-4f58-9a01-734d854a2838.png"
+    },
+    {
+      "name": "buffalo",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-471d9318-4de6-415a-8df9-e5c85a561e1e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-471d9318-4de6-415a-8df9-e5c85a561e1e.png"
+    },
+    {
+      "name": "cow",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-0a8e069a-fc10-48c0-9c36-6a2671c3ab0a.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-0a8e069a-fc10-48c0-9c36-6a2671c3ab0a.png"
+    },
+    {
+      "name": "mountain",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-8eca3163-a475-4869-be72-c8067d66f3d0.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-8eca3163-a475-4869-be72-c8067d66f3d0.png"
+    },
+    {
+      "name": "oddeven",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-4be9bcd6-da8a-428b-877e-64ec9e9ce98a.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-4be9bcd6-da8a-428b-877e-64ec9e9ce98a.png"
+    },
+    {
+      "name": "flip",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-280d5657-4545-4fe4-b48e-2377642bab83.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-280d5657-4545-4fe4-b48e-2377642bab83.png"
+    },
+    {
+      "name": "sp-take7",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-7d961f94-4a59-4644-889b-ca3ac4faf5af.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-7d961f94-4a59-4644-889b-ca3ac4faf5af.png"
+    },
+    {
+      "name": "sp-stop",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-92ad2d97-592e-4ee9-ab6a-d2cb2f11ef58.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-92ad2d97-592e-4ee9-ab6a-d2cb2f11ef58.png"
+    },
+    {
+      "name": "sp-replace",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-c15e2a0e-d82e-4de5-b447-0275f4a59a50.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-c15e2a0e-d82e-4de5-b447-0275f4a59a50.png"
+    },
+    {
+      "name": "sp-insert",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-9d8faa95-0aa9-43ca-bcb4-f94daabaf8df.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-9d8faa95-0aa9-43ca-bcb4-f94daabaf8df.png"
+    },
+    {
+      "name": "sp-shift",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-0ee13485-355e-4717-83a1-22a1d5448113.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-0ee13485-355e-4717-83a1-22a1d5448113.png"
+    },
+    {
+      "name": "sp-first",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-1466302f-b3a5-4bcb-910b-0b642949f1c9.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-1466302f-b3a5-4bcb-910b-0b642949f1c9.png"
+    },
+    {
+      "name": "sp-last",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-246c7aa6-5a7f-4b40-af02-1580f6642246.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-246c7aa6-5a7f-4b40-af02-1580f6642246.png"
+    },
+    {
+      "name": "sp-sort",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-3ec6954d-bd33-4000-b556-d9671f235799.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-3ec6954d-bd33-4000-b556-d9671f235799.png"
+    },
+    {
+      "name": "win",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-abbab559-fcd1-43d4-9be2-20762e9d0f50.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-abbab559-fcd1-43d4-9be2-20762e9d0f50.png"
+    },
+    {
+      "name": "lose",
+      "hint": "Generated images are saved to C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef as C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-2f050938-56e7-4ece-b94e-272e33af86ca.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "path": "C:\\Users\\Lenovo\\.codex\\generated_images\\01a25d51-25a5-7173-8213-ee79313dd2ef\\exec-2f050938-56e7-4ece-b94e-272e33af86ca.png"
+    }
+  ],
+  "head_revision": "Simplified original frontal dark chocolate bull silhouette with broad horns, cream eye slits and caramel muzzle; readable at 9px; no text, accessories or fine detail.",
+  "wide_revision": "Keep original title, bull, barn, calves and four rows; add one airborne sixth card 42 at right of first row; remove duplicate landing card.",
+  "cover_card_prompt": "Original polished warm chibi cartoon 4:3 cover. Round stocky chestnut brown bull with large cream curved horns, caramel muzzle, gold nose ring, curly forelock, smug but unlucky expression behind green card table in sunlit rustic barn with pasture. Four rows of numbered cream playing cards, a sixth card falling, little calves laughing. Large original Chinese title ???, smaller subtitle 6 nimmt! at upper left. Clean brown outlines, soft cel shading, cream orange green brown palette. Never imitate AMIGO/Gigamic/Franz Vohwinkel art or logos. No watermark."
+}
