@@ -16,7 +16,7 @@ type Cell = { game: string; people: number; mode: string; outcome: string; step:
 const cells: Cell[] = [];
 const clients = new Set<Socket>();
 const actionGames = new Set(["dd", "dm", "du", "jx", "md", "nd", "nn", "hd", "fl", "ps", "rk", "sk", "sp", "ss", "tc", "tw", "ww", "dc", "sc"]);
-const lobbyGames = new Set(["cn", "ma", "rr", "kb", "ta", "bf"]);
+const lobbyGames = new Set(["cn", "ma", "rr", "kb", "ta", "bf", "nm"]);
 async function connect() {
   const socket = io(base, { transports: ["websocket"], reconnection: false, timeout: 15000 });
   clients.add(socket);

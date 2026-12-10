@@ -1,0 +1,14 @@
+> dbd-boardgame-private@0.2.2 test
+> vitest run
+
+
+ RUN  v5.0.5 E:/DBD-BoardGame-Web/_wt/6-nimmt
+
+
+ Test Files  228 passed | 1 skipped (229)
+      Tests  2566 passed | 1 skipped (2567)
+   Start at  09:38:41
+   Duration  914.32s (tests 97%, import 2%)
+
+    Isolate  229 workers spawned · ~312ms startup each (spawn + environment, per file)
+             at least ~71.07s faster with isolate: false — reuses workers across files instead of one per file

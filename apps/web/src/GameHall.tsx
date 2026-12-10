@@ -13,6 +13,7 @@ import { TucanoCover } from "./tc/cards.tsx";
 import { DoodleDashCover } from "./dd/art.tsx";
 import { PresagesCover } from "./ps/cards.tsx";
 import { Flip7Cover } from "./fl/cards.tsx";
+import { SixNimmtCover } from "./nm/art.tsx";
 import { haptic, rejectFeedback, useHapticSetting } from "./feel/index.ts";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
@@ -62,6 +63,7 @@ export const GROUP_QR_EXPIRES = "2026-12-16";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "nm", added: "2026-12-10", title: "牛头王", en: "6 nimmt!", min: 1, max: 10, tag: "卡牌 · 同时出牌", time: "20 分钟", blurb: "所有人同时暗出一张牌，翻开后从小到大接到桌上四排里——谁放成第 6 张，就得把前 5 张连牛头一起吞下。牛头最少的人赢。含传牌、可变排长、30 周年四张粉丝牌和合作模式「击败水牛」。", art: <SixNimmtCover />, bg: "#f3b13f", fill: true, online: "/?game=nm", join: (c) => "/?game=nm&room=" + c.toUpperCase() },
   { id: "tp", title: "传情画意", min: 3, max: 10, tag: "画画 · 派对", blurb: "一句话变成一幅画，再变成一句话。最后一起翻开跑偏的传话本。", art: <TelephoneCover logo={false} />, bg: "#3a2a7a", fill: true, online: "/?game=tp", join: (c) => "/?game=tp&room=" + c },
   { id: "itb", title: "我是大老板", en: "I'm the Boss!", min: 3, max: 6, tag: "谈判 · 交易", added: "2026-12-09", blurb: "六大家族争夺 15 笔大生意。出差、挖人、抢老板，谈好分成才能成交。", art: <div style={{position:"relative",width:"100%",height:"100%",overflow:"hidden"}}><img src="/assets/im-the-boss/art/board-center.webp" alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover"}} /><span style={{position:"absolute",inset:0,display:"grid",placeItems:"center",background:"linear-gradient(180deg,#091a2044,#091a20b8)",fontWeight:900,fontSize:38,lineHeight:1.1,color:"#f7d98c",textShadow:"0 4px 16px #000c",textAlign:"center"}}>我是<br/>大老板</span></div>, bg: "#123940", fill: true, online: "/?game=itb", join: c => `/?game=itb&room=${c.toUpperCase()}` },
   { id: "sc", added: "2026-12-05", title: "幸运四叶草", en: "So Clover!", min: 3, max: 6, tag: "文字 · 合作", time: "30 分钟", blurb: "每人写四个提示词，大家合作把卡牌拼回四叶草。旋转、摆放、猜词，一起挑战满分。", art: img("/assets/hall/sc-card.webp"), bg: "#dcebd2", fill: true, online: "/?game=sc", join: (c) => "/?game=sc&room=" + c.toUpperCase() },
