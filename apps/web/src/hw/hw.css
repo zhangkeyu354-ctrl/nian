@@ -552,3 +552,56 @@
 .hw-voters, .hw-gains li { animation: hw-fade 0.4s both; animation-delay: 1.3s; }
 @media (prefers-reduced-motion: reduce) { .hw-flip, .hw-pile > .hw-cardback.small, .hw-voters, .hw-gains li, .hw-reveal-slot.story .hw-card { animation: none !important; } }
 [data-motion="off"] .hw-flip, [data-motion="off"] .hw-pile > .hw-cardback.small, [data-motion="off"] .hw-voters, [data-motion="off"] .hw-gains li { animation: none !important; }
+
+/* ---------- 操作反馈（2026-12-10 第二轮） ---------- */
+/* 圆环倒计时 */
+.hw-ring { position: relative; width: 38px; height: 38px; display: inline-grid; place-items: center; flex: none; }
+.hw-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.hw-ring circle { fill: none; stroke-width: 2.6; }
+.hw-ring .bg { stroke: rgba(255, 255, 255, 0.1); }
+.hw-ring .fg { stroke: var(--gold-2); stroke-linecap: round; transition: stroke-dashoffset 0.25s linear, stroke 0.3s; }
+.hw-ring b { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--title); }
+.hw-ring.low .fg { stroke: #e0715a; }
+.hw-ring.low b { color: #f3a08c; animation: hw-pulse 1s infinite; }
+
+/* 选中的牌：右上角金色对勾 */
+.hw-pick { position: absolute; top: 7%; right: 7%; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #1e1910; background: linear-gradient(180deg, #f1d08c, #cf9f4b); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6); animation: hw-pop 0.28s cubic-bezier(0.2, 0.8, 0.3, 1.6) both; }
+@keyframes hw-pop { from { transform: scale(0.2); opacity: 0; } }
+
+/* 交出：选中的牌向上飞走 */
+.hw-card.fly { animation: hw-fly 0.34s cubic-bezier(0.5, 0, 0.8, 0.4) forwards !important; }
+@keyframes hw-fly { to { transform: translateY(-70px) scale(0.82) rotate(-4deg); opacity: 0; } }
+
+/* 投票：盖一个「已投」印章 */
+.hw-stamp { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-12deg); padding: 4px 12px; border: 2px solid #c4432f; border-radius: 6px; color: #c4432f; background: rgba(251, 244, 227, 0.88); font-family: "ZCOOL XiaoWei", "Songti SC", serif; font-size: 20px; letter-spacing: 0.15em; animation: hw-stamp 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+@keyframes hw-stamp { from { transform: translate(-50%, -50%) rotate(-12deg) scale(2.4); opacity: 0; } 60% { opacity: 1; } }
+
+/* 得分：分数牌上飘出 +N，分数牌闪一下 */
+.hw-players li { overflow: visible; }
+.hw-float { position: absolute; right: 6px; top: -4px; font-style: normal; font-weight: 800; font-size: 15px; color: #f3d892; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); pointer-events: none; animation: hw-float 1.6s ease-out both; }
+@keyframes hw-float { 0% { transform: translateY(8px) scale(0.6); opacity: 0; } 18% { transform: translateY(0) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
+.hw-players li:has(.hw-float) { animation: hw-chip-glow 1.2s ease-out; }
+@keyframes hw-chip-glow { 30% { box-shadow: inset 0 0 0 1.5px var(--gold-2), 0 0 18px rgba(227, 194, 122, 0.45); } }
+
+/* 主按钮可点时：一道柔和的光扫过 */
+.hw-primary { position: relative; overflow: hidden; }
+.hw-primary.feel-can-act::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%); transform: translateX(-120%); animation: hw-shine 2.6s ease-in-out 0.4s infinite; pointer-events: none; }
+@keyframes hw-shine { 40%, 100% { transform: translateX(120%); } }
+.hw-app button:active:not(:disabled) { transform: translateY(1px) scale(0.97); filter: brightness(0.95); }
+.hw-card:active:not(:disabled):not(div) { transform: scale(0.97); }
+
+/* 顶栏：轮次用金色小字，更像书的章节 */
+.hw-top .hw-status b { font-size: 17px; letter-spacing: 0.08em; color: var(--title); }
+.hw-top .hw-status span { color: var(--ink-2); }
+
+/* 等待：省略号缓慢呼吸 */
+.hw-tellerwait .hw-lead { animation: hw-breathe 2.4s ease-in-out infinite; }
+@keyframes hw-breathe { 50% { opacity: 0.55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-pick, .hw-stamp, .hw-float, .hw-primary.feel-can-act::after, .hw-tellerwait .hw-lead, .hw-players li:has(.hw-float) { animation: none !important; }
+  .hw-card.fly { animation-duration: 0.01s !important; }
+}
+[data-motion="off"] .hw-pick, [data-motion="off"] .hw-stamp, [data-motion="off"] .hw-float, [data-motion="off"] .hw-primary.feel-can-act::after, [data-motion="off"] .hw-tellerwait .hw-lead { animation: none !important; }
+.hw-float { top: auto; bottom: 100%; right: 4px; margin-bottom: -6px; font-size: 14px; }
+.hw-players { padding-top: 14px; }

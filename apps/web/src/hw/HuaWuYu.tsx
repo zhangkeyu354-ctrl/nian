@@ -25,7 +25,7 @@ const ink = (i: number) => INKS[i % INKS.length];
 /* ---------- 卡牌 ---------- */
 
 /** 一张卡：有插画显示插画，没有插画时显示题材文字（插画还在绘制）。 */
-function Card({ id, onClick, selected, dim, tag, testid, big }: { id: string; onClick?: () => void; selected?: boolean; dim?: boolean; tag?: React.ReactNode; testid?: string; big?: boolean }) {
+function Card({ id, onClick, selected, dim, tag, testid, big, fly, stamp }: { id: string; onClick?: () => void; selected?: boolean; dim?: boolean; tag?: React.ReactNode; testid?: string; big?: boolean; fly?: boolean; stamp?: string }) {
   const info = CARD_BY_ID.get(id);
   const [broken, setBroken] = useState(false);
   const art = info?.art && !broken;
@@ -41,9 +41,11 @@ function Card({ id, onClick, selected, dim, tag, testid, big }: { id: string; on
         </span>
       )}
       {tag && <span className="hw-card-tag">{tag}</span>}
+      {selected && !big && <span className="hw-pick" aria-hidden="true">✓</span>}
+      {stamp && <span className="hw-stamp">{stamp}</span>}
     </>
   );
-  const cls = "hw-card" + (selected ? " on" : "") + (dim ? " dim" : "") + (big ? " big" : "");
+  const cls = "hw-card" + (selected ? " on" : "") + (dim ? " dim" : "") + (big ? " big" : "") + (fly ? " fly" : "");
   return onClick ? (
     <button type="button" className={cls} onClick={onClick} data-card={id} data-testid={testid} aria-pressed={selected}>{body}</button>
   ) : (
@@ -280,11 +282,21 @@ function useNow(offset: number) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now() + offset), 250); return () => clearInterval(t); }, [offset]);
   return now;
 }
-function Countdown({ deadline, offset }: { deadline: number | null; offset: number }) {
+function Countdown({ deadline, offset, ring }: { deadline: number | null; offset: number; ring?: boolean }) {
   const now = useNow(offset);
+  const total = useRef<{ d: number | null; t: number }>({ d: null, t: 1 });
+  if (deadline && total.current.d !== deadline) total.current = { d: deadline, t: Math.max(1, deadline - now) };
   if (!deadline) return null;
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
-  return <span className={"hw-timer" + (left <= 10 ? " low" : "")} aria-label={`剩 ${left} 秒`}>{left}s</span>;
+  if (!ring) return <span className={"hw-timer" + (left <= 10 ? " low" : "")} aria-label={`剩 ${left} 秒`}>{left}s</span>;
+  const frac = Math.max(0, Math.min(1, (deadline - now) / total.current.t));
+  const C = 2 * Math.PI * 15;
+  return (
+    <span className={"hw-ring" + (left <= 10 ? " low" : "")} role="timer" aria-label={`剩 ${left} 秒`}>
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" className="bg" /><circle cx="18" cy="18" r="15" className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} /></svg>
+      <b>{left}</b>
+    </span>
+  );
 }
 
 function Game({ room, s, v }: { room: Room; s: HWSnapshot; v: View }) {
@@ -316,7 +328,7 @@ function Game({ room, s, v }: { room: Room; s: HWSnapshot; v: View }) {
           <b>第 {v.round} 轮</b>
           <span>{statusLine(v, me, name)}</span>
         </div>
-        <Countdown deadline={s.deadline} offset={offset} />
+        <Countdown deadline={s.deadline} offset={offset} ring />
         <button type="button" className="hw-chip" onClick={() => setPanel("log")}>菜单</button>
       </header>
       <Players v={v} me={me} name={name} />
@@ -353,8 +365,25 @@ function statusLine(v: View, me: number, name: (i: number) => string) {
   return "";
 }
 
+/** 分数变化时在分数牌上飘出「+3」 */
+function useGains(score: number[]) {
+  const prev = useRef(score);
+  const [gains, setGains] = useState<{ d: number; k: number }[]>([]);
+  useEffect(() => {
+    const g = score.map((x, i) => ({ d: x - (prev.current[i] ?? x), k: Date.now() + i }));
+    prev.current = score;
+    if (g.some((x) => x.d > 0)) {
+      setGains(g);
+      const t = setTimeout(() => setGains([]), 1800);
+      return () => clearTimeout(t);
+    }
+  }, [score.join(",")]);
+  return gains;
+}
+
 function Players({ v, me, name }: { v: View; me: number; name: (i: number) => string }) {
   const max = Math.max(v.target, ...v.score);
+  const gains = useGains(v.score);
   return (
     <ol className="hw-players" aria-label="分数">
       {v.players.map((_, i) => {
@@ -366,6 +395,7 @@ function Players({ v, me, name }: { v: View; me: number; name: (i: number) => st
             <span className="hw-track" aria-hidden="true"><i style={{ width: `${Math.min(100, (v.score[i] / max) * 100)}%` }} /></span>
             {i === v.storyteller && <em className="hw-tag-teller">说书</em>}
             {done && i !== v.storyteller && <em className="hw-tag-done">✓</em>}
+            {gains[i]?.d > 0 && <i key={gains[i].k} className="hw-float">+{gains[i].d}</i>}
           </li>
         );
       })}
@@ -431,18 +461,22 @@ function Tell({ room, v }: { room: Room; v: View }) {
   const [pick, setPick] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [clue, setClue] = useState("");
+  const [fly, setFly] = useState(false);
   const voice = v.mode === "voice";
   const len = [...clue.trim()].length;
   const problem = !pick ? "先点一张图" : !voice && !len ? "写一句线索" : len > MAX_CLUE_LEN ? `线索最多 ${MAX_CLUE_LEN} 个字` : "";
   const send = async () => {
     if (problem || room.pending || !pick) return;
     feel("submit");
+    setFly(true);
+    await new Promise((res) => setTimeout(res, 320));
     if (await room.act({ type: "TELL", card: pick, clue: clue.trim() })) { setPick(null); setClue(""); }
+    setFly(false);
   };
   return (
     <>
       <p className="hw-lead">{pick ? "就是这张？写下线索后发出。" : "选一张你想讲的图（点开可以看大图）"}</p>
-      <Grid ids={v.hand}>{(id, i) => <Card key={id} id={id} selected={pick === id} dim={!!pick && pick !== id} onClick={() => { feel("select"); if (pick === id) setOpen(i); else setPick(id); }} />}</Grid>
+      <Grid ids={v.hand}>{(id, i) => <Card key={id} id={id} selected={pick === id} fly={fly && pick === id} dim={!!pick && pick !== id} onClick={() => { feel("select"); if (pick === id) setOpen(i); else setPick(id); }} />}</Grid>
       {open !== null && <Preview ids={v.hand} index={open} onIndex={setOpen} onClose={() => setOpen(null)} action={(i) => ({ label: pick === v.hand[i] ? "已选这张" : "选这张来讲", run: () => setPick(v.hand[i]) })} />}
       <div className="hw-dock">
         <div className="hw-input">
@@ -472,6 +506,7 @@ function Submit({ room, v }: { room: Room; v: View }) {
   const k = v.submitCount;
   const [pick, setPick] = useState<string[]>([]);
   const [open, setOpen] = useState<number | null>(null);
+  const [fly, setFly] = useState(false);
   if (v.mySubmitted)
     return (
       <div className="hw-tellerwait">
@@ -488,10 +523,10 @@ function Submit({ room, v }: { room: Room; v: View }) {
   return (
     <>
       <p className="hw-lead">从手里挑{k === 1 ? "一张" : "两张"}最像这句线索的图，骗别人投你。</p>
-      <Grid ids={v.hand}>{(id, i) => <Card key={id} id={id} selected={pick.includes(id)} onClick={() => (pick.includes(id) && k === 1 ? setOpen(i) : toggle(id))} />}</Grid>
+      <Grid ids={v.hand}>{(id, i) => <Card key={id} id={id} selected={pick.includes(id)} fly={fly && pick.includes(id)} onClick={() => (pick.includes(id) && k === 1 ? setOpen(i) : toggle(id))} />}</Grid>
       {open !== null && <Preview ids={v.hand} index={open} onIndex={setOpen} onClose={() => setOpen(null)} action={(i) => ({ label: pick.includes(v.hand[i]) ? "已选这张" : "选这张", run: () => !pick.includes(v.hand[i]) && toggle(v.hand[i]) })} />}
       <div className="hw-dock">
-        <button className={"hw-primary wide" + (ready ? " feel-can-act" : "")} disabled={!ready || room.pending} onClick={async () => { feel("submit"); if (await room.act({ type: "SUBMIT", cards: pick })) setPick([]); }}>
+        <button className={"hw-primary wide" + (ready ? " feel-can-act" : "")} disabled={!ready || room.pending} onClick={async () => { feel("submit"); setFly(true); await new Promise((res) => setTimeout(res, 320)); if (await room.act({ type: "SUBMIT", cards: pick })) setPick([]); setFly(false); }}>
           {room.pending ? "交出中…" : ready ? (k === 1 ? "暗中交出这张图" : "暗中交出这两张图") : k === 1 ? "先点一张图" : `再选 ${k - pick.length} 张`}
         </button>
       </div>
@@ -509,7 +544,7 @@ function Vote({ room, v, me, isT, name }: { room: Room; v: View; me: number; isT
   return (
     <>
       <p className="hw-lead">{isT ? "图都摊开了。大家正在找你的那张…" : voted ? "投好了，等其他人…" : "哪一张是说书人的？点一张，再确认投票。"}</p>
-      <Grid ids={v.table} many>{(id, i) => <Card key={id} id={id} tag={tag(i)} selected={pick === i || v.myVote === i} dim={mine.has(i) && !isT} onClick={() => { if (canVote && !mine.has(i)) { feel("select"); if (pick === i) setOpen(i); else setPick(i); } else setOpen(i); }} />}</Grid>
+      <Grid ids={v.table} many>{(id, i) => <Card key={id} id={id} tag={tag(i)} selected={pick === i || v.myVote === i} stamp={v.myVote === i ? "已投" : undefined} dim={mine.has(i) && !isT} onClick={() => { if (canVote && !mine.has(i)) { feel("select"); if (pick === i) setOpen(i); else setPick(i); } else setOpen(i); }} />}</Grid>
       {open !== null && <Preview ids={v.table} index={open} onIndex={setOpen} onClose={() => setOpen(null)} tags={tag}
         action={canVote ? (i) => (mine.has(i) ? { label: "", disabled: "不能投自己交的图" } : { label: `投第 ${i + 1} 张`, run: () => setPick(i) }) : undefined} />}
       {canVote && (
