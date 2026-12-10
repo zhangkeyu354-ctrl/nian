@@ -168,6 +168,8 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   const [wide, setWide] = useState(() => typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches);
   const [dockH, setDockH] = useState(0);
   const dockRef = useRef<HTMLElement | null>(null);
+  const [headH, setHeadH] = useState(0);
+  const headRef = useRef<HTMLDivElement | null>(null);
   const sock = useRef<Socket | null>(null);
   const latest = useRef<Snap | null>(null);
   const prevMarkerRef = useRef<number | null>(null);
@@ -185,6 +187,15 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     return () => mq.removeEventListener("change", on);
   }, []);
   // 底部操作区高度变化时，给正文留出同样的底部空间，避免按钮被盖住
+  // 顶栏 + 状态条一起吸顶；电脑右栏按它的实际高度往下让
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setHeadH(el.getBoundingClientRect().height));
+    ro.observe(el);
+    setHeadH(el.getBoundingClientRect().height);
+    return () => ro.disconnect();
+  });
   useEffect(() => {
     const el = dockRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -960,7 +971,9 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   );
 
   return (
-    <main className={`itb-wrap itb-game ${wide ? "is-wide" : ""}`} style={{ ["--itb-dock-h" as string]: `${dockH}px` }}>
+    <main className={`itb-wrap itb-game ${wide ? "is-wide" : ""}`} style={{ ["--itb-dock-h" as string]: `${dockH}px`, ["--itb-head-h" as string]: `${headH}px` }}>
+      {/* 顶栏和状态条一起吸顶，滚动时状态条不会被顶栏压住 */}
+      <div className="itb-head-stick" ref={headRef}>
       {/* 极简顶栏 */}
       <header className="itb-top">
         <a href="/" aria-label="返回大厅">←</a>
@@ -1007,6 +1020,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
             : <>现金 <CountUp value={me?.cash ?? 0} format={cashFull} /></>}
         </strong>
       </section>
+      </div>
 
       {/* 影响力牌结算实时播报 */}
       {eventBanner && state.phase !== "finished" && (
