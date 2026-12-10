@@ -21,7 +21,8 @@ const rowsOf = (s: NMState) => s.rows.map((r) => r.cards);
 /** 用人机把一场打完（合作模式由队员按「放下一张」） */
 function playOut(s: NMState, limit = 5000): NMState {
   for (let step = 0; step < limit && s.phase !== "FINISHED"; step++) {
-    if (s.phase === "PASS") { const i = s.players.findIndex((p) => p.pass === null); s = run(s, i, { type: "PASS", card: botPass(s, i) }); }
+    if (s.phase === "DRAFT") s = run(s, s.draft!.turn, { type: "DRAFT", card: s.draft!.pool[0] });
+    else if (s.phase === "PASS") { const i = s.players.findIndex((p) => p.pass === null); s = run(s, i, { type: "PASS", card: botPass(s, i) }); }
     else if (s.phase === "SELECT") { const i = s.players.findIndex((p) => p.pick === null); s = run(s, i, { type: "PICK", card: botPick(s, i) }); }
     else if (s.phase === "CHOOSE_ROW") s = run(s, s.pending!.who, { type: "ROW", row: cheapestRow(s) });
     else if (s.phase === "PLACE") s = run(s, 0, { type: "NEXT" });
@@ -390,3 +391,97 @@ describe("合作：击败水牛", () => {
     expect(() => run(s, 0, { type: "SPECIAL", special: "STOP", row: 0 })).toThrow();
   });
 });
+
+describe("专家（明牌挑牌）", () => {
+  it("只用 1 到 人数×10+4，按顺时针轮流挑，挑完剩 4 张起排", () => {
+    let s = createNM(["a", "b", "c"], { seed: 3, variant: "expert", end: { kind: "rounds", rounds: 2 } });
+    expect(s.phase).toBe("DRAFT");
+    expect(s.draft!.pool).toEqual(Array.from({ length: 34 }, (_, i) => i + 1));
+    expect(s.rows).toEqual([]);
+    const first = s.draft!.first;
+    const order: number[] = [];
+    while (s.phase === "DRAFT") {
+      order.push(s.draft!.turn);
+      expect(() => run(s, (s.draft!.turn + 1) % 3, { type: "DRAFT", card: s.draft!.pool[0] })).toThrow("还没轮到你");
+      s = run(s, s.draft!.turn, { type: "DRAFT", card: s.draft!.pool[s.draft!.pool.length - 1] });
+    }
+    expect(order.length).toBe(30);
+    expect(order.slice(0, 6)).toEqual([0, 1, 2, 0, 1, 2].map((k) => (first + k) % 3));
+    expect(s.players.every((p) => p.hand.length === 10)).toBe(true);
+    // 每次都挑最大的，剩下 1–4 起排
+    expect(rowsOf(s)).toEqual([[1], [2], [3], [4]]);
+    expect(s.phase).toBe("SELECT");
+    expect(() => run(s, 0, { type: "DRAFT", card: 5 })).toThrow("不是挑牌阶段");
+  });
+  it("下一轮由下一位先挑；打完整场", () => {
+    let s = createNM(["a", "b", "c", "d"], { seed: 9, variant: "expert", end: { kind: "rounds", rounds: 3 } });
+    const firsts = [s.draft!.first];
+    for (let step = 0; step < 5000 && s.phase !== "FINISHED"; step++) {
+      if (s.phase === "DRAFT") s = run(s, s.draft!.turn, { type: "DRAFT", card: botDraftOf(s) });
+      else if (s.phase === "SELECT") { const i = s.players.findIndex((p) => p.pick === null); s = run(s, i, { type: "PICK", card: botPick(s, i) }); }
+      else if (s.phase === "CHOOSE_ROW") s = run(s, s.pending!.who, { type: "ROW", row: cheapestRow(s) });
+      else if (s.phase === "ROUND_END") { const i = s.players.findIndex((p) => !p.ready); s = run(s, i, { type: "CONTINUE" }); if (s.phase === "DRAFT") firsts.push(s.draft!.first); }
+    }
+    expect(s.phase).toBe("FINISHED");
+    expect(firsts).toEqual([0, 1, 2].map((k) => (firsts[0] + k) % 4));
+  });
+  it("最多 6 人", () => {
+    expect(() => createNM(["a", "b", "c", "d", "e", "f", "g"], { seed: 1, variant: "expert" })).toThrow("2–6");
+  });
+  it("超时替该挑的人挑一张", () => {
+    let s = createNM(["a", "b"], { seed: 2, variant: "expert", seconds: 30, now: 0 });
+    const who = s.draft!.turn;
+    s = run(s, "server", { type: "TIMEOUT" }, 30_000);
+    expect(s.players[who].hand.length).toBe(1);
+    expect(s.draft!.turn).toBe((who + 1) % 2);
+  });
+});
+
+describe("行李箱", () => {
+  it("发到行李箱的人在前 20 张里；收排时传给左边（下一位）", () => {
+    const seen = new Set<number>();
+    for (let seed = 1; seed < 60; seed++) {
+      const s = createNM(["a", "b", "c", "d", "e"], { seed, variant: "luggage" });
+      expect(s.luggage).not.toBeNull();
+      seen.add(s.luggage!);
+      expect(s.players.every((p) => p.hand.length === 10)).toBe(true);
+    }
+    expect(seen.size).toBe(5);
+    let s = setup(3, [[10], [20], [30], [40]], [[5, 50], [41, 60], [42, 70]], "luggage");
+    s.luggage = 0;
+    // 5 比所有排尾都小：P0 选一排收走，行李箱传给 P1
+    s = run(s, 0, { type: "PICK", card: 5 });
+    s = run(s, 1, { type: "PICK", card: 41 });
+    s = run(s, 2, { type: "PICK", card: 42 });
+    expect(s.phase).toBe("CHOOSE_ROW");
+    s = run(s, 0, { type: "ROW", row: 0 });
+    expect(s.luggage).toBe(1);
+    expect(s.events.some((e) => e.t === "LUGGAGE" && e.from === 0 && e.to === 1)).toBe(true);
+  });
+  it("最后一位收排传回第一位；别人收排不传", () => {
+    let s = setup(3, [[10], [20], [30], [40]], [[45, 50], [46, 60], [5, 70]], "luggage");
+    s.luggage = 1;
+    s = run(s, 0, { type: "PICK", card: 45 });
+    s = run(s, 1, { type: "PICK", card: 46 });
+    s = run(s, 2, { type: "PICK", card: 5 });
+    s = run(s, 2, { type: "ROW", row: 1 });
+    expect(s.luggage).toBe(1);
+    // 最后一位（P2）收排：传回 P0
+    let t = setup(3, [[10], [20], [30], [40]], [[45, 50], [46, 60], [5, 70]], "luggage");
+    t.luggage = 2;
+    t = run(t, 0, { type: "PICK", card: 45 });
+    t = run(t, 1, { type: "PICK", card: 46 });
+    t = run(t, 2, { type: "PICK", card: 5 });
+    t = run(t, 2, { type: "ROW", row: 1 });
+    expect(t.luggage).toBe(0);
+  });
+  it("每轮结束时拿着行李箱的人多算 10 牛头", () => {
+    let s = createNM(["a", "b", "c"], { seed: 4, variant: "luggage", end: { kind: "rounds", rounds: 1 } });
+    s = playOut(s);
+    const holder = s.luggage!;
+    const round = s.players.map((p) => sumHeads(p.pile));
+    expect(s.players.map((p) => p.total)).toEqual(round.map((h, i) => h + (i === holder ? 10 : 0)));
+  });
+});
+
+function botDraftOf(s: NMState) { return s.draft!.pool[Math.floor(s.draft!.pool.length / 2)]; }

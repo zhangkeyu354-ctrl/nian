@@ -1,12 +1,12 @@
 /**
  * 牛头王 6 nimmt! 规则引擎（纯函数：不读时钟、不用 Math.random，随机数来自 seed）。
  * 依据：docs/6-nimmt/资源清单_可做版本核验.md 与 docs/6-nimmt/RULES.md。
- * 只实现资料完整的玩法；需要用户裁定的玩法（专家、25 周年、万能牌、行李箱）不在这里。
+ * 只实现资料完整的玩法；专家、行李箱的缺口按用户 2026-12-10 同意的本站规则（HR-NM-09/10）；25 周年、万能牌、Plus 不在这里。
  */
 
-export type Variant = "classic" | "pass" | "varlen" | "oddeven" | "mountain" | "cow" | "flip" | "coop";
+export type Variant = "classic" | "pass" | "varlen" | "oddeven" | "mountain" | "cow" | "flip" | "expert" | "luggage" | "coop";
 export type EndRule = { kind: "score"; target: number } | { kind: "rounds"; rounds: number } | { kind: "tournament" };
-export type Phase = "PASS" | "SELECT" | "PLACE" | "CHOOSE_ROW" | "ROUND_END" | "FINISHED";
+export type Phase = "DRAFT" | "PASS" | "SELECT" | "PLACE" | "CHOOSE_ROW" | "ROUND_END" | "FINISHED";
 export type Seconds = 0 | 30 | 60;
 
 export const VARIANTS: Record<Variant, { name: string; min: number; max: number; blurb: string }> = {
@@ -17,6 +17,8 @@ export const VARIANTS: Record<Variant, { name: string; min: number; max: number;
   mountain: { name: "登山", min: 2, max: 10, blurb: "有登山牌的那排改成从大到小接。" },
   cow: { name: "跳跃奶牛", min: 2, max: 10, blurb: "奶牛占一个位置，有人接上就跳去别的排。" },
   flip: { name: "数字反转", min: 2, max: 10, blurb: "每人一次机会，把出的牌两位数字倒过来。" },
+  expert: { name: "专家", min: 2, max: 6, blurb: "只用 1 到「人数×10+4」的牌，全部亮出来轮流挑走自己的 10 张。" },
+  luggage: { name: "行李箱", min: 2, max: 10, blurb: "拿着行李箱的人收排时要传给左边；每轮结束时拿着它的人多吃 10 牛头。" },
   coop: { name: "合作：击败水牛", min: 1, max: 6, blurb: "全队一起出牌，用特殊牌把牛头塞给水牛。" },
 };
 
@@ -36,6 +38,8 @@ export const SPECIALS: Record<Special, { name: string; text: string }> = {
 export const COOP_SPECIALS = [0, 0, 2, 4, 6, 11, 16] as const;
 
 export const BUFFALO = -1;
+/** 行李箱：每轮结束时拿着它的人多算的牛头 */
+export const LUGGAGE_PENALTY = 10;
 export const HAND = 10;
 
 export function bullheads(n: number): number {
@@ -76,7 +80,9 @@ export type NMEvent =
   | { t: "SPECIAL"; by: number; special: Special | "UNSTOP"; row?: number; who?: number }
   | { t: "PASSED" }
   | { t: "TIMEOUT" }
-  | { t: "ROUND"; round: number; scores: number[] }
+  | { t: "ROUND"; round: number; scores: number[]; luggage?: number }
+  | { t: "DRAFT"; who: number; card: number }
+  | { t: "LUGGAGE"; from: number; to: number }
   | { t: "END" };
 
 export interface Coop {
@@ -108,6 +114,10 @@ export interface NMState {
   events: NMEvent[];
   eventNo: number;
   winners: number[];
+  /** 专家：明牌挑牌（pool 是还没被挑走的牌，turn 是该谁挑，first 是这一轮第一个挑的人） */
+  draft?: { pool: number[]; turn: number; first: number } | null;
+  /** 行李箱：现在在谁面前（null = 这一轮没发到） */
+  luggage?: number | null;
 }
 
 export type SpecialArgs =
@@ -121,6 +131,7 @@ export type SpecialArgs =
 export type Command =
   | { type: "PICK"; actor: number; seq: number; now: number; card: number; flip?: boolean }
   | { type: "PASS"; actor: number; seq: number; now: number; card: number }
+  | { type: "DRAFT"; actor: number; seq: number; now: number; card: number }
   | { type: "ROW"; actor: number; seq: number; now: number; row: number }
   | { type: "NEXT"; actor: number; seq: number; now: number }
   | ({ type: "SPECIAL"; actor: number; seq: number; now: number } & SpecialArgs)
@@ -176,6 +187,7 @@ export function createNM(names: string[], opts: CreateOptions): NMState {
 function startRound(s: NMState, now: number) {
   s.round += 1;
   s.trick = 0;
+  if (s.options.variant === "expert") { startDraft(s, now); return; }
   const deck = shuffle(s, Array.from({ length: 104 }, (_, i) => i + 1));
   for (const p of s.players) {
     p.hand = deck.splice(0, HAND).sort((a, b) => a - b);
@@ -186,6 +198,12 @@ function startRound(s: NMState, now: number) {
   s.rows = deck.splice(0, 4).map((c) => ({ cards: [c] }));
   s.marks = {};
   const v = s.options.variant;
+  if (v === "luggage") {
+    // 行李箱洗进最上面 20 张；一张一张轮流发，发到的人把它亮在面前，再补一张（手牌仍是 10 张）
+    const n = s.players.length;
+    const at = Math.floor(rand(s) * Math.min(20, n * HAND));
+    s.luggage = at % n;
+  }
   const lowest = () => s.rows.reduce((b, r, i) => (r.cards[0] < s.rows[b].cards[0] ? i : b), 0);
   if (v === "oddeven") { const r = lowest(); s.marks.oddeven = { row: r, even: s.rows[r].cards[0] % 2 === 0 }; }
   if (v === "mountain") s.marks.mountain = { row: 3, dir: -1 };
@@ -198,6 +216,36 @@ function startRound(s: NMState, now: number) {
   s.queue = [];
   s.pending = null;
   beginTrick(s, now);
+}
+
+/** 专家：只用 1 到 人数×10+4，全部亮出，从 first 起顺时针轮流各挑一张 */
+function startDraft(s: NMState, now: number) {
+  const n = s.players.length;
+  for (const p of s.players) { p.hand = []; p.pile = []; p.pick = null; p.pickFlip = false; p.pass = null; p.ready = false; p.flip = false; }
+  // 第一轮随机一人先挑，之后每轮换下一位
+  const first = s.round === 1 ? Math.floor(rand(s) * n) : ((s.draft?.first ?? 0) + 1) % n;
+  s.draft = { pool: Array.from({ length: n * HAND + 4 }, (_, i) => i + 1), turn: first, first };
+  s.rows = [];
+  s.marks = {};
+  s.queue = [];
+  s.pending = null;
+  s.phase = "DRAFT";
+  s.deadline = s.options.seconds ? now + s.options.seconds * 1000 : null;
+}
+
+function draftPick(s: NMState, who: number, card: number, now: number) {
+  const d = s.draft!;
+  const p = s.players[who];
+  p.hand = [...p.hand, card].sort((a, b) => a - b);
+  d.pool = d.pool.filter((c) => c !== card);
+  s.events.push({ t: "DRAFT", who, card });
+  d.turn = (d.turn + 1) % s.players.length;
+  if (s.players.every((x) => x.hand.length === HAND)) {
+    // 剩下 4 张起 4 排（从小到大摆）
+    s.rows = [...d.pool].sort((a, b) => a - b).map((c) => ({ cards: [c] }));
+    d.pool = [];
+    beginTrick(s, now);
+  } else s.deadline = s.options.seconds ? now + s.options.seconds * 1000 : null;
 }
 
 function refill(c: Coop) {
@@ -267,6 +315,11 @@ function takeRow(s: NMState, who: number, i: number, rest: number[], why: "full"
   r.cards = rest;
   delete r.take7;
   s.events.push({ t: "TAKE", who, row: i, cards: taken, why });
+  if (s.luggage != null && s.luggage === who) {
+    const to = (who + 1) % s.players.length;
+    s.luggage = to;
+    s.events.push({ t: "LUGGAGE", from: who, to });
+  }
   afterTake(s, i);
 }
 
@@ -369,9 +422,9 @@ function endTrick(s: NMState, now: number) {
     s.events.push({ t: "END" });
     return;
   }
-  const scores = s.players.map((p) => sumHeads(p.pile));
+  const scores = s.players.map((p, i) => sumHeads(p.pile) + (s.luggage === i ? LUGGAGE_PENALTY : 0));
   s.players.forEach((p, i) => { p.total += scores[i]; p.rounds.push(scores[i]); p.ready = false; });
-  s.events.push({ t: "ROUND", round: s.round, scores });
+  s.events.push({ t: "ROUND", round: s.round, scores, ...(s.luggage != null ? { luggage: s.luggage } : {}) });
   const end = s.options.end;
   const done = end.kind === "score" ? s.players.some((p) => p.total >= end.target)
     : end.kind === "rounds" ? s.round >= end.rounds : s.round >= 3;
@@ -524,6 +577,13 @@ export function reduceNM(prev: NMState, cmd: Command): NMState {
   if (cmd.type === "TIMEOUT") { timeout(s, now); return s; }
   const me = s.players[cmd.actor] ?? fail("你不在座位上。");
   switch (cmd.type) {
+    case "DRAFT": {
+      const d = s.phase === "DRAFT" && s.draft ? s.draft : fail("现在不是挑牌阶段。");
+      if (d.turn !== cmd.actor) fail("还没轮到你挑牌。");
+      if (!d.pool.includes(cmd.card)) fail("这张牌已经被挑走了。");
+      draftPick(s, cmd.actor, cmd.card, now);
+      break;
+    }
     case "PASS": {
       if (s.phase !== "PASS") fail("现在不是传牌阶段。");
       if (!me.hand.includes(cmd.card)) fail("你手里没有这张牌。");
@@ -596,6 +656,7 @@ function timeout(s: NMState, now: number) {
   if (s.deadline === null || now < s.deadline) fail("还没到时间。");
   s.events.push({ t: "TIMEOUT" });
   if (s.phase === "ROUND_END") { startRound(s, now); return; }
+  if (s.phase === "DRAFT" && s.draft) { draftPick(s, s.draft.turn, botDraft(s), now); return; }
   if (s.phase === "PASS") {
     for (const [i, p] of s.players.entries()) if (p.pass === null) p.pass = botPass(s, i);
     doPass(s);
@@ -646,6 +707,13 @@ export function botPass(s: NMState, seat: number): number {
   return hand.reduce((b, c) => (risk(s, c) > risk(s, b) ? c : b), hand[0]);
 }
 export function botRow(s: NMState): number { return cheapestRow(s); }
+/** 专家挑牌：优先挑牛头少的牌，同样少时挑离已有手牌远一点的（分散风险） */
+export function botDraft(s: NMState): number {
+  const d = s.draft!;
+  const hand = s.players[d.turn].hand;
+  const score = (c: number) => bullheads(c) * 10 - (hand.length ? Math.min(...hand.map((h) => Math.abs(h - c))) : 0) / 10 + (c % 7) / 100;
+  return d.pool.reduce((b, c) => (score(c) < score(b) ? c : b), d.pool[0]);
+}
 
 // ---------- 视图 ----------
 
@@ -671,6 +739,8 @@ export interface NMView {
   winners: number[];
   coop: null | { deckCount: number; pileCount: number; team: number[]; teamHeads: number; stackCount: number; faceUp: Special[]; empty: number | null; result: Coop["result"] };
   preview: number | null;
+  draft: { pool: number[]; turn: number; first: number } | null;
+  luggage: number | null;
 }
 
 export function viewForNM(s: NMState, seat: number): NMView {
@@ -710,6 +780,8 @@ export function viewForNM(s: NMState, seat: number): NMView {
       result: s.coop.result,
     } : null,
     preview: s.phase === "PLACE" && s.queue.length ? targetRow(s, s.queue[0].key, s.queue[0].card) : null,
+    draft: s.draft ? { pool: [...s.draft.pool], turn: s.draft.turn, first: s.draft.first } : null,
+    luggage: s.luggage ?? null,
   };
 }
 

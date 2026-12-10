@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wri
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
-  BUFFALO, VARIANTS, botPass, botPick, botRow, createNM, reduceNM, validateOptions, viewForNM,
+  BUFFALO, VARIANTS, botDraft, botPass, botPick, botRow, createNM, reduceNM, validateOptions, viewForNM,
   type Command, type EndRule, type NMState, type Seconds, type Variant,
 } from "../../../packages/six-nimmt/src/index.ts";
 import { NM_EMOTES, NM_EVENTS, type NMClientCommand, type NMLobbyAction, type NMRoomSnapshot } from "../../../packages/shared/src/nm-protocol.ts";
@@ -122,7 +122,7 @@ export class NMRoom {
     if (seat < 0) fail("NOT_SEATED");
     const { version: _v, ...body } = cmd;
     void _v;
-    const allowed = ["PICK", "PASS", "ROW", "NEXT", "UNSTOP", "CONTINUE", "SPECIAL"];
+    const allowed = ["DRAFT", "PICK", "PASS", "ROW", "NEXT", "UNSTOP", "CONTINUE", "SPECIAL"];
     if (!allowed.includes(body.type)) fail("BAD_ACTION");
     this.commit({ ...(body as object), actor: seat, seq: this.nextSeq(seat), now: at } as Command);
   }
@@ -145,6 +145,7 @@ export class NMRoom {
       if (s.phase === "SELECT" && p.pick === null) return cmd(i, { type: "PICK", card: botPick(s, i) });
       if (s.phase === "ROUND_END" && !p.ready) return cmd(i, { type: "CONTINUE" });
     }
+    if (s.phase === "DRAFT" && s.draft && auto(s.draft.turn)) return cmd(s.draft.turn, { type: "DRAFT", card: botDraft(s) });
     if (s.phase === "CHOOSE_ROW" && s.pending && s.pending.who !== BUFFALO && auto(s.pending.who)) return cmd(s.pending.who, { type: "ROW", row: botRow(s) });
     // 合作：全队都是人机或都断线时，自动放下一张
     if (s.phase === "PLACE" && s.players.every((_, i) => auto(i))) return cmd(0, { type: "NEXT" });
@@ -153,7 +154,7 @@ export class NMRoom {
   botDelay(at = Date.now()) {
     const s = this.state;
     if (!s || s.phase === "FINISHED" || !this.connections.size) return null;
-    if (this.autoMove(at)) return 700 + randomInt(700);
+    if (this.autoMove(at)) return s.phase === "DRAFT" ? 450 + randomInt(350) : 700 + randomInt(700);
     // 有人断线：到 AWAY_MS 时再看
     let soonest: number | null = null;
     for (const [id, since] of this.awaySince) {

@@ -53,6 +53,7 @@ export type NMLobbyAction =
 export type NMClientCommand = { version: number } & (
   | { type: "PICK"; card: number; flip?: boolean }
   | { type: "PASS"; card: number }
+  | { type: "DRAFT"; card: number }
   | { type: "ROW"; row: number }
   | { type: "NEXT" }
   | { type: "UNSTOP"; row: number }

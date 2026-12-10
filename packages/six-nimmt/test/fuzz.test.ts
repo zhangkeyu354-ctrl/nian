@@ -31,6 +31,7 @@ function cardsInPlay(s: NMState): number[] {
     ...s.queue.map((p) => p.card),
     ...(s.pending ? [s.pending.card] : []),
     ...(c ? [...c.deck, ...c.pile, ...c.team] : []),
+    ...(s.phase === "DRAFT" && s.draft ? s.draft.pool : []),
   ];
 }
 
@@ -41,6 +42,7 @@ function check(s: NMState, dealt: number, tag: string) {
   expect(all.every((x) => Number.isInteger(x) && x >= 1 && x <= 104), tag).toBe(true);
   const v = s.options.variant;
   if (s.phase !== "FINISHED") {
+    if (s.phase === "DRAFT") { expect(s.rows.length).toBe(0); return; }
     expect(s.rows.length).toBe(4);
     s.rows.forEach((row, i) => {
       expect(row.cards.length, `${tag} 第${i + 1}排超容量`).toBeLessThanOrEqual(capacity(s, i));
@@ -89,7 +91,13 @@ function playRandom(n: number, variant: Variant, end: EndRule, seed: number, sec
     // 偶尔超时
     if (seconds && s.deadline !== null && rnd() < 0.08) { s = run(s, "server", { type: "TIMEOUT" }, s.deadline); continue; }
     const before = s;
-    if (s.phase === "PASS") {
+    if (s.phase === "DRAFT") {
+      const d = s.draft!;
+      // 非当前玩家挑牌必须被拒绝
+      const other = (d.turn + 1) % n;
+      if (n > 1) expect(() => run(s, other, { type: "DRAFT", card: d.pool[0] }, now)).toThrow();
+      s = run(s, d.turn, { type: "DRAFT", card: rnd() < 0.5 ? pick(d.pool) : d.pool[0] }, now);
+    } else if (s.phase === "PASS") {
       const i = s.players.findIndex((p) => p.pass === null);
       s = run(s, i, { type: "PASS", card: pick(s.players[i].hand) }, now);
     } else if (s.phase === "SELECT") {
@@ -179,13 +187,14 @@ describe("合作特殊牌都被随机用到", () => {
 
 describe("逐张放牌时符合规则 1、2", () => {
   it("每张正常接上的牌都接在「比它小、差最小」的那排", () => {
-    for (const variant of ["classic", "pass", "varlen", "oddeven", "mountain", "cow", "flip"] as Variant[]) {
+    for (const variant of ["classic", "pass", "varlen", "oddeven", "mountain", "cow", "flip", "expert", "luggage"] as Variant[]) {
       for (let k = 0; k < 6; k++) {
         r = 77 + k;
         let s = createNM(["a", "b", "c", "d", "e"], { seed: 900 + k, variant, end: { kind: "rounds", rounds: 1 } });
         let now = 1000;
         for (let step = 0; step < 3000 && s.phase !== "FINISHED"; step++) {
           now += 1000;
+          if (s.phase === "DRAFT") { s = run(s, s.draft!.turn, { type: "DRAFT", card: pick(s.draft!.pool) }, now); continue; }
           if (s.phase === "PASS") { const i = s.players.findIndex((p) => p.pass === null); s = run(s, i, { type: "PASS", card: pick(s.players[i].hand) }, now); continue; }
           if (s.phase === "SELECT") {
             const i = s.players.findIndex((p) => p.pick === null);

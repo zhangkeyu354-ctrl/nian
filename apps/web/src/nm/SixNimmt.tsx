@@ -93,8 +93,8 @@ function Join({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
   );
 }
 
-const VARIANT_ORDER: Variant[] = ["classic", "pass", "varlen", "oddeven", "mountain", "cow", "flip", "coop"];
-const VARIANT_ICON: Record<Variant, string> = { classic: "face-1", pass: "sp-shift", varlen: "face-3", oddeven: "oddeven", mountain: "mountain", cow: "cow", flip: "flip", coop: "buffalo" };
+const VARIANT_ORDER: Variant[] = ["classic", "expert", "pass", "varlen", "oddeven", "mountain", "cow", "flip", "luggage", "coop"];
+const VARIANT_ICON: Record<Variant, string> = { classic: "face-1", pass: "sp-shift", varlen: "face-3", oddeven: "oddeven", mountain: "mountain", cow: "cow", flip: "flip", expert: "expert", luggage: "luggage", coop: "buffalo" };
 const endText = (e: EndRule) => (e.kind === "score" ? `有人到 ${e.target} 分结束` : e.kind === "rounds" ? `打 ${e.rounds} 轮结束` : "锦标赛：固定 3 轮");
 
 function Lobby({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boolean }) {
@@ -138,7 +138,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: bo
           {VARIANT_ORDER.map((v) => (
             <button key={v} className={"nm-vtile" + (snap.variant === v ? " on" : "")} disabled={!host} aria-pressed={snap.variant === v} data-testid={"nm-variant-" + v} onClick={() => act({ type: "SET_VARIANT", variant: v })}>
               {VARIANT_ICON[v].startsWith("face") ? <span className="nm-vicon" aria-hidden="true" style={{ backgroundImage: `url(${nmArt(VARIANT_ICON[v])})` }} /> : <Pic name={VARIANT_ICON[v]} size={44} />}
-              <span>{VARIANTS[v].name}</span>
+              <span>{v === "coop" ? "击败水牛" : VARIANTS[v].name}</span>
             </button>
           ))}
         </div>
@@ -238,6 +238,8 @@ const VARIANT_RULES: Record<Variant, string[]> = {
   mountain: ["登山牌所在那排改成从大到小接：牌要比排尾小。和普通排一样近时，优先放登山排。", "有人收走任意一排后，登山牌往下（或往上）移一排，到头就掉头。"],
   cow: ["奶牛占这排一个位置，所以这排放第 5 张就要收。", "有人往奶牛排放牌后，奶牛跳到另外三排里排尾最小的那排；如果那排因此满 6 格，放牌的人收走（保留最后一张）。"],
   flip: ["每人一局有一次机会：出牌时把两位数的数字倒过来用（比如 37 当 73）。这张牌仍按原牌算牛头。", "个位数的牌能不能反转规则书没写清，暂时不允许。"],
+  expert: ["只用 1 到「人数×10+4」的牌（3 人用 1–34），全部亮在桌上。", "轮流各挑一张，直到每人 10 张；剩下的 4 张起 4 排。第一轮随机一人先挑，顺时针轮流，下一轮换下一位先挑。", "官方规则只写了「轮流拿」，先后顺序是本站规则。"],
+  luggage: ["发牌时，行李箱洗在最上面 20 张里：发到的人把它亮在面前，再补一张牌。", "拿着行李箱的人每次收排，都要把它传给下一位（左手边）。", "每轮结束时，拿着行李箱的人多算 10 个牛头；下一轮重新发。", "官方规则没写清是每轮还是整场结束时算，本站按每轮算。"],
   coop: ["所有人是一队，对手是水牛：每轮水牛也翻一张牌参与摆放。", "翻牌后、放牌前，可以用翻开的特殊牌改变放牌（用掉补一张）。", "牌太小时队员自己挑一排收；水牛的小牌自动收最便宜的一排。", "打完 10 张，全队牛头（1–2 人时翻倍）比水牛少就赢。"],
 };
 
@@ -314,7 +316,9 @@ function describe(e: NMEvent, v: NMView): string | null {
     case "SPECIAL": return `${nameOf(v, e.by)} ${e.special === "UNSTOP" ? "撤掉" : "用了"}「${e.special === "UNSTOP" ? "停！" : SPECIALS[e.special].name}」${e.row !== undefined ? `（第 ${e.row + 1} 排）` : ""}`;
     case "PASSED": return "大家传完牌了";
     case "TIMEOUT": return "超时了，替没操作的人自动出";
-    case "ROUND": return `第 ${e.round} 轮结束：` + e.scores.map((s, i) => `${nameOf(v, i)} ${s}`).join("、");
+    case "ROUND": return `第 ${e.round} 轮结束：` + e.scores.map((s, i) => `${nameOf(v, i)} ${s}`).join("、") + (e.luggage !== undefined ? `（${nameOf(v, e.luggage)} 拿着行李箱 +10）` : "");
+    case "DRAFT": return `${nameOf(v, e.who)} 挑了 ${e.card}`;
+    case "LUGGAGE": return `行李箱传给 ${nameOf(v, e.to)}`;
     case "END": return "游戏结束";
   }
 }
@@ -392,15 +396,20 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
     if (lines.length) setLog((l) => [...lines.reverse(), ...l].slice(0, 120));
     for (const e of v.events) {
       if (e.t === "END") setTimeout(() => feel(v.winners.includes(me) || v.coop?.result?.win ? "win" : "lose"), 900);
-      if (e.t === "TIMEOUT") toast("超时了，替没操作的人自动出", "warn", 2200);
+      if (e.t === "TIMEOUT") toast(v.phase === "DRAFT" ? "超时了，替他挑了一张" : "超时了，替没操作的人自动出", "warn", 2200);
+      if (e.t === "LUGGAGE") setTimeout(() => toast(e.to === me ? "行李箱传到你手上了" : `行李箱传给 ${nameOf(v, e.to)}`, e.to === me ? "warn" : "info", 2200), 900);
+      if (e.t === "DRAFT") playFxSound("card_place", soundOn());
     }
   }, [v.eventNo]);
 
   const myPending = v.phase === "CHOOSE_ROW" && v.pending?.who === me;
   const mustPick = v.phase === "SELECT" && v.myPick === null;
   const mustPass = v.phase === "PASS" && v.myPass === null;
+  const mustDraft = v.phase === "DRAFT" && v.draft?.turn === me;
+  const [dsel, setDsel] = useState<number | null>(null);
+  useEffect(() => { if (dsel !== null && !v.draft?.pool.includes(dsel)) setDsel(null); }, [snap.version]);
   const mustContinue = v.phase === "ROUND_END" && !v.players[me].ready;
-  useTurnAlert((mustPick || mustPass || myPending) && !staging, { sound: false });
+  useTurnAlert((mustPick || mustPass || mustDraft || myPending) && !staging, { sound: false });
 
   useEffect(() => {
     if (sel !== null && !v.hand.includes(sel)) setSel(null);
@@ -490,6 +499,7 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   let tone: "turn" | "wait" | "info" = "info";
   if (staging) status = caption || "翻牌中…";
   else if (sp) { status = spPrompt; tone = "turn"; }
+  else if (v.phase === "DRAFT") { const left = 10 - v.hand.length; status = mustDraft ? `轮到你挑牌（还要挑 ${left} 张）` : `等 ${nameOf(v, v.draft!.turn)} 挑牌（你还要挑 ${left} 张）`; tone = mustDraft ? "turn" : "wait"; }
   else if (v.phase === "PASS") { status = mustPass ? `选一张牌暗传给 ${nextName}` : `等 ${waitingFor((p) => !p.passed)} 传牌`; tone = mustPass ? "turn" : "wait"; }
   else if (v.phase === "SELECT") { status = mustPick ? "轮到你：选一张牌暗出" : `已出 ${v.myPick}${v.myPickFlip ? "（反转）" : ""}，等 ${waitingFor((p) => !p.picked)}（还可以换）`; tone = mustPick ? "turn" : "wait"; }
   else if (v.phase === "CHOOSE_ROW") { status = myPending ? `你的 ${v.pending!.card} 放不进任何一排：点一排收走` : `等 ${nameOf(v, v.pending!.who)} 挑一排收走`; tone = myPending ? "turn" : "wait"; }
@@ -559,10 +569,20 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
         {staging && <button className="nm-btn nm-mini nm-skip" onClick={() => { feel("tap"); skip(); }}>跳过</button>}
       </div>
 
-      <Rows v={v} rows={rows} marks={marks} flash={disp?.flash ?? null}
+      {v.phase === "DRAFT" && v.draft ? (
+        <div className="nm-draft" data-testid="nm-draft" aria-label="桌上可以挑的牌" style={{ ["--dc" as string]: v.draft.pool.length > 40 ? 10 : v.draft.pool.length > 24 ? 8 : 6 }}>
+          {v.draft.pool.map((c) => (
+            <button key={c} className={"nm-draftcard" + (dsel === c ? " sel" : "")} data-testid={"nm-draft-" + c}
+              disabled={!mustDraft || busy} aria-pressed={dsel === c}
+              onClick={() => { feel("select"); setDsel(dsel === c ? null : c); }}>
+              <Card n={c} size="sm" />
+            </button>
+          ))}
+        </div>
+      ) : <Rows v={v} rows={rows} marks={marks} flash={disp?.flash ?? null}
         clickable={rowsClickable}
         cardClickable={!staging && sp?.special === "SHIFT" && sp.card === undefined}
-        onRow={onRow} onRowCard={onRowCard} chosenCard={sp?.card} onSkip={staging ? skip : undefined} />
+        onRow={onRow} onRowCard={onRowCard} chosenCard={sp?.card} onSkip={staging ? skip : undefined} />}
 
       {queueShown && (
         <div className={"nm-queue" + (disp ? " reveal" : "")} data-testid="nm-queue" aria-label="待放的牌">
@@ -600,6 +620,12 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
       </div>
 
       <div className="nm-dock">
+        {v.phase === "DRAFT" && (
+          <button className="nm-btn nm-primary" data-testid="nm-draft-go" disabled={!mustDraft || dsel === null || busy}
+            onClick={() => { const c = dsel; setDsel(null); if (c !== null) void send({ type: "DRAFT", card: c }); }}>
+            {busy ? "提交中…" : !mustDraft ? `等 ${nameOf(v, v.draft!.turn)} 挑` : dsel === null ? "点桌上一张牌" : `挑 ${dsel}`}
+          </button>
+        )}
         {v.phase === "SELECT" && (
           <>
             {myFlipLeft && sel !== null && canFlip(sel) && (
@@ -642,10 +668,11 @@ function Players({ v, heads }: { v: NMView; heads?: number[] }) {
     <ul className="nm-seats" data-testid="nm-seats" style={{ ["--cols" as string]: Math.min(v.players.length, 5) }}>
       {v.players.map((p, i) => {
         const done = (v.phase === "SELECT" && p.picked) || (v.phase === "PASS" && p.passed);
+        const drafting = v.phase === "DRAFT" && v.draft?.turn === i;
         const h = heads?.[i] ?? p.heads;
         const total = v.phase === "ROUND_END" || v.phase === "FINISHED" ? p.total : p.total + h;
         return (
-          <li key={i} data-seat={i} className={(i === v.me ? "me " : "") + (choosing ? (done ? "done" : "thinking") : "")}>
+          <li key={i} data-seat={i} className={(i === v.me ? "me " : "") + (choosing ? (done ? "done" : "thinking") : "") + (drafting ? "thinking" : "")}>
             <Avatar name={p.name} seat={i} size={28}>
               {choosing && done && <CardBack className="nm-ava-card" />}
             </Avatar>
@@ -659,6 +686,7 @@ function Players({ v, heads }: { v: NMView; heads?: number[] }) {
                 <span className="nm-score">{p.handCount} 张</span>
               )}
             </span>
+            {v.luggage === i && <i className="nm-luggage" data-testid="nm-luggage" title="行李箱在他面前：每轮结束时 +10 牛头"><Pic name="luggage" size={22} /></i>}
             {v.options.variant === "flip" && <i className={"nm-flipflag" + (p.flip ? "" : " used")} title={p.flip ? "反转还没用" : "反转已用"}><Pic name="flip" size={16} /></i>}
           </li>
         );
@@ -785,7 +813,7 @@ function RoundEnd({ v, busy, mustContinue, onContinue, net }: { v: NMView; busy:
               <span className="nm-rank-no">{k + 1}</span>
               <Avatar name={p.name} seat={p.i} size={30} />
               <span className="nm-rank-name">{p.name}</span>
-              <span className={"nm-delta" + (p.last ? "" : " zero")}>+{p.last}</span>
+              <span className={"nm-delta" + (p.last ? "" : " zero")}>+{p.last}{v.luggage === p.i && <Pic name="luggage" size={16} />}</span>
               <span className="nm-rank-bar"><i style={{ width: `${(p.total / Math.max(max, target)) * 100}%` }} /></span>
               <b className="nm-rank-total"><RollingNumber value={p.total} /></b>
               <span className="nm-ready">{p.ready ? "✓" : ""}</span>
