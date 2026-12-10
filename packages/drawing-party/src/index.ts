@@ -103,28 +103,32 @@ export interface WordCard {
   id: string;
   text: string;
 }
-/** 主题→词池；“自定义”（不定主题）给日常脑洞词作灵感，“随机”会先抽成某个主题 */
+/** 主题→词池；“自定义”（不定主题）用经典混合池作灵感，“随机”会先抽成某个主题 */
 export const TP_WORD_POOLS: Record<string, string> = {
-  影视: "影视",
+  网络: "网络",
   成语: "成语",
-  童话故事: "童话故事",
+  童话与神话: "童话与神话",
   动漫: "动漫",
-  歌名: "歌名",
-  歌词: "歌名", // 旧存档
   经典: "经典",
+  // 旧存档里的主题名
+  影视: "网络",
+  "游戏·歌曲·热梗": "网络",
+  歌名: "网络",
+  歌词: "网络",
+  童话故事: "童话与神话",
 };
-export const TP_FREE_POOL = "日常";
+export const TP_FREE_POOL = "经典";
 export const WORD_OFFER_SIZE = 3;
 export const WORD_REROLLS = 2;
+/** 前五个是真主题（“随机”从中抽一个），序号 5＝随机、6＝自定义 */
 export const TP_THEMES = [
-  "影视",
+  "网络", // 词少的影视、电子游戏、经典歌曲、网络热梗并成一个主题
   "成语",
-  "童话故事",
+  "童话与神话",
   "动漫",
-  "歌名",
+  "经典", // 默认混合池：经典＋日常生活＋童年回忆（原创词，仿实体版风格）
   "随机",
   "自定义",
-  "经典", // 仿实体版词卡风格：具体名词/人物/动作混在一起（原创词）
 ];
 export type VerdictChoice = "success" | "offtrack" | null;
 export interface VerdictResult {
@@ -193,6 +197,8 @@ export interface GameView {
   myThemeVote?: number;
   /** 出题阶段系统给我的候选词（只发给本人）；可点一个，也可以自己写 */
   wordOffers?: WordCard[];
+  /** 出题方式：cards＝系统给词卡（仍可自己写），free＝自由出题 */
+  wordMode?: "cards" | "free";
   /** 本局还能换几次候选词 */
   wordRerolls?: number;
   awardChain?: number;
@@ -980,6 +986,7 @@ export function viewFor(s: Game, id: string): GameView {
   });
   if (s.mode === "tp") {
     v.theme = s.theme;
+    v.wordMode = s.wordDecks ? "cards" : "free";
     if (s.phase === "THEME") {
       v.themes = TP_THEMES;
       v.completed = Object.keys(s.themeVotes ?? {}).length;

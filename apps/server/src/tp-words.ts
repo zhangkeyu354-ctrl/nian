@@ -1,16 +1,21 @@
-// 传情画意原创词库：只在服务器读取，开局时按词池洗牌，尽量避开在场玩家玩过的词。
+// 传情画意词库：只在服务器读取，开局时按词池洗牌，尽量避开在场玩家玩过的词。
 import { randomInt } from "node:crypto";
 import bank from "../../../packages/drawing-party/data/tp-words.zh.json" with { type: "json" };
 import type { WordCard } from "../../../packages/drawing-party/src/index.ts";
 
-const CODES: Record<string, string> = { 影视: "ys", 成语: "cy", 童话故事: "th", 动漫: "dm", 歌名: "gm", 日常: "rc", 经典: "jd" };
-/** 词池名 → 词卡（编号 = 词池代码 + 三位序号，null 是删掉的占位） */
+const SOURCE = (bank as unknown as { pools: Record<string, Record<string, string>> }).pools;
+/** 游戏里的词池 ← 审核表分类。词少的分类并成一个主题；“经典”是默认混合池（自定义主题也用它） */
+export const TP_POOL_SOURCES: Record<string, string[]> = {
+  经典: ["经典", "日常生活", "童年回忆"],
+  网络: ["经典影视", "电子游戏", "经典歌曲", "网络热梗"],
+  成语: ["成语"],
+  童话与神话: ["童话与神话"],
+  动漫: ["经典动漫"],
+};
 export const TP_WORD_BANK: Record<string, WordCard[]> = Object.fromEntries(
-  Object.entries(CODES).map(([pool, code]) => [
+  Object.entries(TP_POOL_SOURCES).map(([pool, from]) => [
     pool,
-    ((bank as unknown as Record<string, (string | null)[]>)[pool] ?? []).flatMap((text, i) =>
-      text ? [{ id: "tp-" + code + String(i + 1).padStart(3, "0"), text }] : [],
-    ),
+    from.flatMap((k) => Object.entries(SOURCE[k] ?? {}).map(([id, text]) => ({ id, text }))),
   ]),
 );
 function shuffle<T>(xs: T[], rand: (n: number) => number) {

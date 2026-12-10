@@ -52,6 +52,8 @@ interface Saved {
   receipts: string[];
   /** 每位玩家手机报上来的“玩过的词”编号（传情画意词库避重） */
   seen?: Record<string, string[]>;
+  /** 传情画意出题方式：false＝自由出题（不发词卡）；缺省为词卡 */
+  words?: boolean;
 }
 // 存档时每幅画只序列化一次：画作按“写时复制”更新（内容变了就是新对象），
 // 所以可按对象缓存它的 JSON；投票/翻页时不必把几十幅画重新转一遍字符串。
@@ -155,6 +157,7 @@ export class DrawingRoom {
       version: f.version ?? 0,
       mode: f.mode,
       count: f.count,
+      words: f.words !== false,
       host: f.host,
       me: p?.id ?? null,
       players: f.players.map(({ token, ...p }) => ({
@@ -182,6 +185,7 @@ export class DrawingRoom {
     if (
       [
         "COUNT",
+        "WORDS",
         "START",
         "RESTART",
         "NEXT",
@@ -231,6 +235,9 @@ export class DrawingRoom {
       )
         throw Error("人数需为3–10且不少于已入座人数");
       this.file.count = a.count;
+    } else if (a.type === "WORDS") {
+      if (this.file.mode !== "tp") throw Error("只有传情画意能选出题方式");
+      this.file.words = !!(a as { on?: unknown }).on;
     } else if (a.type === "READY") p.ready = !p.ready;
     else if (a.type === "LEAVE") {
       this.file.players = this.file.players.filter((x) => x.id !== p.id);
@@ -257,7 +264,9 @@ export class DrawingRoom {
             ? {
                 themeTieSeed: randomInt(420),
                 themeRandomIndex: randomInt(5),
-                wordDecks: buildWordDecks(seenBy(this.file, this.file.players.map((x) => x.id))),
+                ...(this.file.words !== false
+                  ? { wordDecks: buildWordDecks(seenBy(this.file, this.file.players.map((x) => x.id))) }
+                  : {}),
               }
             : {}),
         },

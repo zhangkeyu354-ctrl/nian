@@ -29,6 +29,7 @@ interface Snapshot {
   version: number;
   mode: Mode;
   count: number;
+  words?: boolean;
   host: string;
   me: string | null;
   players: { id: string; name: string; ready: boolean; connected: boolean }[];
@@ -701,6 +702,33 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+              {snap.mode === "tp" && (
+                <div className="lb-field is-inline">
+                  <span>出题</span>
+                  {host ? (
+                    <div className="lb-seg is-small" role="group" aria-label="出题方式">
+                      {([
+                        [true, "给词卡"],
+                        [false, "自由出题"],
+                      ] as const).map(([on, label]) => (
+                        <button
+                          key={label}
+                          aria-pressed={(snap.words !== false) === on}
+                          disabled={!canAct}
+                          onClick={() => {
+                            feel("tap");
+                            void submit({ type: "WORDS", on } as any);
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <b>{snap.words !== false ? "给词卡（也能自己写）" : "自由出题"}</b>
+                  )}
                 </div>
               )}
               <div className="lb-room-actions">

@@ -4086,6 +4086,9 @@
 .st-tp .tp-theme-grid button:last-child {
   grid-column: auto;
 }
+.st-tp .tp-theme-grid button:first-child {
+  grid-column: span 2; /* 经典（默认混合池）占两格，7 个主题排满 */
+}
 .st-tp .tp-theme-grid .st-cat-icon {
   width: 30px;
   height: 30px;
@@ -4410,6 +4413,9 @@
   /* 8 个主题正好两列四行，不再让最后一个独占一行 */
   .st-tp .tp-theme-grid button:last-child {
     grid-column: auto;
+  }
+  .st-tp .tp-theme-grid button:first-child {
+    grid-column: 1 / -1;
   }
   .st-tp.has-award .st-center {
     padding-bottom: 8px;

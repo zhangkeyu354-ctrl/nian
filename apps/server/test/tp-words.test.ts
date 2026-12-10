@@ -7,13 +7,14 @@ import { DrawingRoom } from "../src/drawing-rooms.ts";
 import { TP_WORD_BANK, buildWordDecks } from "../src/tp-words.ts";
 import { viewFor, TP_THEMES } from "../../../packages/drawing-party/src/index.ts";
 
-function room(theme: number, seen?: (ids: string[]) => string[]) {
+function room(theme: number, seen?: (ids: string[]) => string[], free = false) {
   const dir = mkdtempSync(join(tmpdir(), "dp-words-"));
   const r = DrawingRoom.create(dir, "tp", 3, "WORDTS"),
     ps = [r.claim("甲"), r.claim("乙"), r.claim("丙")];
   let op = 0;
   const action = (i: number, a: object) => r.apply(ps[i], { scope: r.scope(), op: String(++op), action: a });
   if (seen) action(1, { type: "SEEN", ids: seen(TP_WORD_BANK.成语.map((c) => c.id)) });
+  if (free) action(0, { type: "WORDS", on: false });
   ps.forEach((_, i) => action(i, { type: "READY" }));
   action(0, { type: "START" });
   ps.forEach((_, i) => action(i, { type: "THEME_VOTE", theme }));
@@ -23,13 +24,14 @@ function room(theme: number, seen?: (ids: string[]) => string[]) {
 
 it("词库规模、编号唯一、没有空词或超长词", () => {
   const all = Object.values(TP_WORD_BANK).flat();
-  expect(all.length).toBeGreaterThanOrEqual(1300);
+  expect(all.length).toBe(1351);
   expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
   expect(new Set(all.map((c) => c.text)).size).toBe(all.length);
   for (const c of all) expect(Array.from(c.text).length).toBeGreaterThan(0), expect(Array.from(c.text).length).toBeLessThanOrEqual(12);
-  expect(Object.keys(TP_WORD_BANK).sort()).toEqual(["动漫", "影视", "成语", "日常", "歌名", "童话故事", "经典"].sort());
-  expect(TP_THEMES).toContain("歌名");
-  expect(TP_THEMES).not.toContain("歌词");
+  expect(Object.keys(TP_WORD_BANK).sort()).toEqual(["动漫", "网络", "成语", "童话与神话", "经典"].sort());
+  // 主题投票里的每个真主题都有词池；词少的分类已并成“网络”
+  for (const t of TP_THEMES.filter((t) => !["随机", "自定义"].includes(t))) expect(TP_WORD_BANK[t]?.length).toBeGreaterThanOrEqual(60); // 10 人局开局要 30 个
+  expect(TP_WORD_BANK.经典.length).toBe(960);
 });
 
 it("定主题后每人 3 个本主题候选词，只发本人；换两次后不能再换；仍可自由写题", () => {
@@ -62,7 +64,7 @@ it("定主题后每人 3 个本主题候选词，只发本人；换两次后不�
   }
 });
 
-it("自定义主题给日常灵感词；玩过的词排到最后", () => {
+it("自定义主题用经典混合池作灵感；玩过的词排到最后", () => {
   const classic = room(TP_THEMES.indexOf("经典"));
   try {
     const pool = new Set(TP_WORD_BANK.经典.map((c) => c.id));
@@ -73,7 +75,7 @@ it("自定义主题给日常灵感词；玩过的词排到最后", () => {
   }
   const custom = room(6);
   try {
-    const daily = new Set(TP_WORD_BANK.日常.map((c) => c.id));
+    const daily = new Set(TP_WORD_BANK.经典.map((c) => c.id));
     expect(viewFor(custom.r.file.game!, custom.ps[0].id).wordOffers!.every((w) => daily.has(w.id))).toBe(true);
   } finally {
     rmSync(custom.dir, { recursive: true, force: true });
@@ -89,5 +91,34 @@ it("自定义主题给日常灵感词；玩过的词排到最后", () => {
     rmSync(fresh.dir, { recursive: true, force: true });
   }
   const d = buildWordDecks([], () => 0);
-  expect(d.影视.length).toBe(TP_WORD_BANK.影视.length);
+  expect(d.网络.length).toBe(TP_WORD_BANK.网络.length);
+});
+
+it("房主可选自由出题：不发词卡，照旧自己写；只有房主能改", () => {
+  const dir = mkdtempSync(join(tmpdir(), "dp-words-"));
+  const r = DrawingRoom.create(dir, "tp", 3, "FREEWD"),
+    ps = [r.claim("甲"), r.claim("乙"), r.claim("丙")];
+  let op = 0;
+  const action = (i: number, a: object) => r.apply(ps[i], { scope: r.scope(), op: String(++op), action: a });
+  try {
+    expect(r.snapshot(ps[0].token).words).toBe(true); // 默认给词卡
+    expect(() => action(1, { type: "WORDS", on: false })).toThrow("仅房主操作");
+    action(0, { type: "WORDS", on: false });
+    expect(r.snapshot(ps[1].token).words).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const free = room(1, undefined, true);
+  try {
+    const g = free.r.file.game!;
+    expect(g.phase).toBe("PROMPT");
+    expect(g.wordDecks).toBeUndefined();
+    expect(viewFor(g, free.ps[0].id).wordOffers).toBeUndefined();
+    expect(viewFor(g, free.ps[0].id).wordMode).toBe("free");
+    expect(() => free.action(0, { type: "WORD_REROLL" })).toThrow("本局没有词库");
+    free.action(0, { type: "TEXT", text: "自己出的题" });
+    expect(free.r.file.game!.chains[0][0].text).toBe("自己出的题");
+  } finally {
+    rmSync(free.dir, { recursive: true, force: true });
+  }
 });

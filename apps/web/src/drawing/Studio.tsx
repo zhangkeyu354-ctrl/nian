@@ -45,6 +45,11 @@ type Props = {
 };
 type Banner = { key: string; text: string; sub?: string; tone?: string };
 
+/** 主题图标（StudioArt 里的序号）；旧存档主题名也有图标 */
+const themeIcon = (t?: string) =>
+  t === undefined
+    ? 6
+    : ({ 网络: 0, 影视: 0, 成语: 1, 童话与神话: 2, 童话故事: 2, 动漫: 3, "游戏·歌曲·热梗": 0, 歌名: 4, 歌词: 4, 随机: 5, 自定义: 6, 经典: 7 } as Record<string, number>)[t] ?? 7;
 export function Studio(p: Props) {
   const { v, mode, me, host, connected } = p;
   const [menu, setMenu] = useState(false),
@@ -223,13 +228,16 @@ export function Studio(p: Props) {
             v.phase === "PROMPT"
               ? v.theme
                 ? ({
-                    影视: "写一个你想到的影视作品或情节",
+                    网络: "写一个影视、游戏、歌名或网络热梗",
+                    影视: "写一个影视、游戏、歌名或网络热梗",
                     成语: "写一个成语",
-                    童话故事: "写一个你想到的童话故事",
-                    动漫: "写一个你想到的动漫作品或情节",
-                    歌名: "写一首歌的歌名",
+                    童话与神话: "写一个童话、神话人物或故事",
+                    动漫: "写一个你想到的动漫作品或角色",
+                    "游戏·歌曲·热梗": "写一个影视、游戏、歌名或网络热梗",
                     经典: "写一个能画出来的词",
-                    歌词: "写一首歌的歌名",
+                    童话故事: "写一个童话、神话人物或故事",
+                    歌名: "写一个影视、游戏、歌名或网络热梗",
+                    歌词: "写一个影视、游戏、歌名或网络热梗",
                   }[v.theme] ?? "按主题写一句题目")
                 : "例如：骑着恐龙去上班"
               : "大胆猜，跑偏才好玩"
@@ -430,7 +438,7 @@ export function Studio(p: Props) {
         {mode === "tp" && v.phase === "THEME" && (
           <div className="st-ballot tp-theme-ballot">
             <div className="st-category-grid tp-theme-grid">
-              {/* “经典”（最后加的）排在最前；按钮仍按原序号投票 */}
+              {/* “经典”排在最前；按钮仍按原序号投票 */}
               {v.themes
                 ?.map((theme, i) => [theme, i] as const)
                 .sort((a, b) => Number(b[0] === "经典") - Number(a[0] === "经典"))
@@ -444,7 +452,7 @@ export function Studio(p: Props) {
                     act({ type: "THEME_VOTE", theme: i }, "select")
                   }
                 >
-                  <ThemeIcon index={i} />
+                  <ThemeIcon index={themeIcon(theme)} />
                   {theme}
                   <span className="st-check" aria-hidden="true" />
                 </button>
@@ -462,19 +470,9 @@ export function Studio(p: Props) {
         )}
         {mode === "tp" && v.phase === "THEME_RESULT" && (
           <div className="tp-theme-result">
-            <ThemeIcon
-              index={
-                v.theme
-                  ? v.theme === "经典"
-                    ? 7
-                    : ["影视", "成语", "童话故事", "动漫", "歌名"].indexOf(
-                        v.theme === "歌词" ? "歌名" : v.theme,
-                      )
-                  : 6
-              }
-            />
+            <ThemeIcon index={themeIcon(v.theme)} />
             <h1>本局主题：{v.theme ?? "自定义"}</h1>
-            <p>可以点系统给的词，也可以自己写</p>
+            <p>{v.wordMode === "free" ? "自由出题，写什么都行" : "可以点系统给的词，也可以自己写"}</p>
           </div>
         )}
         {mode === "fa" && v.phase === "CATEGORY" && (
