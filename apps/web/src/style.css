@@ -34,7 +34,7 @@ button:not(:where(.st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world 
     border-color 0.15s,
     transform 0.15s;
 }
-button:not(:where(.st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *)):hover {
+button:not(:where(.st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .wm-world *)):hover {
   background: #3b4840;
   border-color: #abb39b;
 }

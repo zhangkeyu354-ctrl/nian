@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
   type CharPoolId,
+  DEFAULT_RULES, MODES, type WMRules, normalizeRules,
   MAX_PLAYERS, MIN_PLAYERS, botDiscard, createWM, nextDealer, reduceWM, viewForWM,
   type Command, type WMState,
 } from "../../../packages/word-mahjong/src/index.ts";
@@ -37,6 +38,10 @@ export interface WMRoomFile {
   exhausts: number;
   /** 字池版本（旧房间没有，按混合版） */
   pool?: CharPoolId;
+  /** 房间设置（旧房间没有：只吃下家、有特殊牌、只有一句话/七小对） */
+  rules?: Partial<WMRules>;
+  /** 本局开局时定下的设置（重放用；局后改设置不影响已开的局） */
+  gameRules?: WMRules;
   /** 本局结果已经记进累计 */
   scored: boolean;
   commands: Command[];
@@ -59,7 +64,10 @@ export class WMRoom {
   get code() { return this.file.code; }
   private create() {
     const names = this.file.lineup.map((id) => this.file.players.find((p) => p.playerId === id)?.name ?? "离开的玩家");
-    return createWM(names, { seed: this.file.seed, dealer: this.file.dealer, pool: this.file.pool ?? "mixed" });
+    return createWM(names, { seed: this.file.seed, dealer: this.file.dealer, rules: this.file.gameRules ?? this.rules() });
+  }
+  rules(): WMRules {
+    return normalizeRules(this.file.rules ? { ...this.file.rules, pool: this.file.pool ?? "mixed" } : { pool: this.file.pool ?? "mixed", chi: "next", specials: true, modes: ["sentence", "pairs"] });
   }
   me(token: string) {
     return (token ? this.file.players.find((x) => x.token === token) : undefined) ?? fail("NOT_SEATED");
@@ -96,6 +104,13 @@ export class WMRoom {
     } else if (t === "SET_POOL") {
       if (!["spoken", "written", "mixed"].includes(action.pool)) fail("BAD_ACTION");
       this.file.pool = action.pool;
+    } else if (t === "SET_RULES") {
+      const r = action.rules ?? {};
+      if (r.chi !== undefined && r.chi !== "next" && r.chi !== "all") fail("BAD_ACTION");
+      if (r.specials !== undefined && typeof r.specials !== "boolean") fail("BAD_ACTION");
+      if (r.modes !== undefined && (!Array.isArray(r.modes) || !r.modes.length || !r.modes.every((m) => (MODES as readonly string[]).includes(m)))) fail("BAD_ACTION");
+      const cur = this.rules();
+      this.file.rules = { chi: r.chi ?? cur.chi, specials: r.specials ?? cur.specials, modes: r.modes ? MODES.filter((m) => r.modes!.includes(m)) : cur.modes };
     } else if (t === "START") {
       const n = this.file.players.length;
       if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("WM_COUNT");
@@ -105,6 +120,7 @@ export class WMRoom {
       this.file.dealer = kept >= 0 ? kept : randomInt(n);
       this.file.dealerId = this.file.lineup[this.file.dealer];
       this.file.seed = randomInt(2 ** 31);
+      this.file.gameRules = this.rules();
       this.file.commands = [];
       this.file.scored = false;
       this.file.match += 1;
@@ -216,6 +232,7 @@ export class WMRoom {
       match: this.file.match,
       exhausts: this.file.exhausts,
       pool: this.file.pool ?? "mixed",
+      rules: this.rules(),
       view: this.state ? viewForWM(this.state, this.file.stage === "game" ? seat : -1) : null,
     };
   }
@@ -243,6 +260,7 @@ export class WMRoomStore {
     const room = new WMRoom({
       game: "word-mahjong", code, createdAt: new Date().toISOString(), stage: "lobby", hostId: null, players: [],
       match: 0, seed: 0, lineup: [], dealerId: null, dealer: 0, wins: {}, exhausts: 0, scored: false, commands: [],
+      pool: DEFAULT_RULES.pool, rules: { chi: DEFAULT_RULES.chi, specials: DEFAULT_RULES.specials, modes: [...DEFAULT_RULES.modes] },
     });
     this.rooms.set(code, room);
     this.save(room);

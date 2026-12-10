@@ -1,4 +1,4 @@
-import type { CharPoolId, ClaimResponse, Declaration, WMView } from "../../word-mahjong/src/index.ts";
+import type { CharPoolId, ClaimResponse, Declaration, WMRules, WMView } from "../../word-mahjong/src/index.ts";
 
 /** 文字麻将联机协议（事件名加 wm: 前缀） */
 export const WM_EVENTS = {
@@ -40,6 +40,8 @@ export interface WMRoomSnapshot {
   exhausts: number;
   /** 字池版本 */
   pool: CharPoolId;
+  /** 房间设置（含字池） */
+  rules: WMRules;
   view: WMView | null;
 }
 
@@ -48,6 +50,7 @@ export type WMLobbyAction =
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
   | { type: "SET_POOL"; pool: CharPoolId }
+  | { type: "SET_RULES"; rules: Partial<Pick<WMRules, "chi" | "specials" | "modes">> }
   | { type: "START" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面出牌 */

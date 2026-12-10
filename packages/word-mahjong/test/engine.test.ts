@@ -126,7 +126,7 @@ describe("胡牌检查", () => {
     const tiles: Tile[] = [t(0, "哈"), arrow, ...pairs.slice(1).join("").split("").map((c, i) => t(i + 1, c))];
     expect(renderDeclaration(decl(tiles, "pairs"), tiles).text).toBe("哈哈 我们 今天 一起 公园 好玩 明白");
     const bad = [tiles[2], tiles[3], arrow, ...tiles.filter((x) => ![tiles[2], tiles[3], arrow].includes(x))];
-    expect(() => renderDeclaration(decl(bad, "pairs"), bad)).toThrow("第二个字");
+    expect(() => renderDeclaration(decl(bad, "pairs"), bad)).toThrow("词的第一个字");
   });
   it("白板要填一个汉字", () => {
     const blank: Tile = { id: 3000, k: "b", ch: "" };
@@ -316,5 +316,70 @@ describe("随机对局", () => {
       }
       expect(["win", "exhaust"]).toContain(s.result!.kind);
     }
+  });
+});
+
+describe("房间设置", () => {
+  const g = (rules: Parameters<typeof createWM>[1]["rules"], n = 3) => createWM(Array.from({ length: n }, (_, i) => "玩家" + (i + 1)), { seed: 11, dealer: 0, rules });
+  it("关掉特殊牌：136 张全是字牌", () => {
+    const deck = buildDeck(3, CHAR_POOL, false);
+    expect(deck).toHaveLength(DECK_SIZE);
+    expect(deck.every((x) => x.k === "c")).toBe(true);
+    const s = g({ specials: false });
+    expect([...s.wall, ...s.players.flatMap((p) => p.hand)].every((x) => x.k === "c")).toBe(true);
+  });
+  it("只吃上家：非下家不能吃；谁都能吃：近的先吃，吃完轮到他出牌", () => {
+    let s = g({ chi: "next" });
+    s = act(s, 0, { type: "DISCARD", tile: s.players[0].hand[0].id });
+    expect(() => act(s, 2, { type: "CLAIM", response: "CHI" })).toThrow("只有下家");
+    let a = g({ chi: "all" });
+    const tile = a.players[0].hand[0];
+    a = act(a, 0, { type: "DISCARD", tile: tile.id });
+    a = act(a, 2, { type: "CLAIM", response: "CHI" });
+    a = act(a, 1, { type: "CLAIM", response: "DRAW" });
+    expect(a.phase).toBe("TURN");
+    expect(a.turn).toBe(2);
+    expect(a.players[2].hand.some((x) => x.id === tile.id)).toBe(true);
+    expect(a.players[0].discards).toHaveLength(0);
+    // 下家也吃时下家优先
+    let b = g({ chi: "all" });
+    b = act(b, 0, { type: "DISCARD", tile: b.players[0].hand[0].id });
+    b = act(b, 2, { type: "CLAIM", response: "CHI" });
+    b = act(b, 1, { type: "CLAIM", response: "CHI" });
+    expect(b.turn).toBe(1);
+    // 非下家不能摸牌
+    let c = g({ chi: "all" });
+    c = act(c, 0, { type: "DISCARD", tile: c.players[0].hand[0].id });
+    expect(() => act(c, 2, { type: "CLAIM", response: "DRAW" })).toThrow("只有下家摸牌");
+  });
+  it("三二胡：4 个三字词＋1 个两字词，箭头不能当词首", () => {
+    const chars = "图书馆电影院动物园博物馆朋友".split("");
+    const tiles = chars.map((c, i) => t(i, c));
+    expect(renderDeclaration(decl(tiles, "words32"), tiles).text).toBe("图书馆 电影院 动物园 博物馆 朋友");
+    const arrow: Tile = { id: 2000, k: "a", ch: "" };
+    const bad = [...tiles.slice(0, 3), arrow, ...tiles.slice(4)];
+    expect(() => renderDeclaration(decl(bad, "words32"), bad)).toThrow("词的第一个字");
+    const ok = [...tiles.slice(0, 12), t(20, "哈"), arrow];
+    expect(renderDeclaration(decl(ok, "words32"), ok).text.endsWith("哈哈")).toBe(true);
+  });
+  it("没开的胡法不能提", () => {
+    const tiles = "图书馆电影院动物园博物馆朋友".split("").map((c, i) => t(i, c));
+    expect(() => renderDeclaration(decl(tiles, "words32"), tiles, ["sentence"])).toThrow("没开三二胡");
+    let s = g({ modes: ["pairs"], specials: false }, 2);
+    expect(() => act(s, 0, { type: "DECLARE", decl: decl(s.players[0].hand, "sentence") })).toThrow("没开一句话");
+    s = act(s, 0, { type: "DECLARE", decl: decl(s.players[0].hand, "pairs") });
+    expect(s.phase).toBe("VOTE");
+  });
+  it("三二胡投票通过就结束本局", () => {
+    let s = g({ modes: ["words32"], specials: false }, 2);
+    s = act(s, 0, { type: "DECLARE", decl: decl(s.players[0].hand.filter((x) => x.k === "c").length === 14 ? s.players[0].hand : s.players[0].hand, "words32", Object.fromEntries(s.players[0].hand.filter((x) => x.k === "b").map((x) => [String(x.id), "好"]))) });
+    s = act(s, 1, { type: "VOTE", agree: true });
+    expect(s.phase).toBe("FINISHED");
+    expect(s.result?.kind).toBe("win");
+    expect(s.result?.text.split(" ").map((w) => [...w].length)).toEqual([3, 3, 3, 3, 2]);
+  });
+  it("旧调用不传设置：保持旧规则", () => {
+    const s = game(2);
+    expect(s.rules).toEqual({ pool: "written", chi: "next", specials: true, modes: ["sentence", "pairs"] });
   });
 });

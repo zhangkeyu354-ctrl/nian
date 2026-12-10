@@ -29,8 +29,43 @@ export const VOTE_MS = 20_000;
 /** 断句可用的标点（不占牌） */
 export const PUNCT = ["，", "。", "！", "？", "、", "；", "：", "…"] as const;
 
-export type Mode = "sentence" | "pairs";
-export const MODE_NAME: Record<Mode, string> = { sentence: "一句话", pairs: "七小对" };
+export type Mode = "sentence" | "pairs" | "words32";
+export const MODES: readonly Mode[] = ["sentence", "pairs", "words32"];
+export const MODE_NAME: Record<Mode, string> = { sentence: "一句话", pairs: "七小对", words32: "三二胡" };
+export const MODE_HINT: Record<Mode, string> = { sentence: "14 字连成一句话", pairs: "7 个两字词", words32: "4 个三字词＋1 个两字词" };
+/** 每种胡法的分词：一句话不分词 */
+export const MODE_GROUPS: Record<Mode, number[] | null> = { sentence: null, pairs: [2, 2, 2, 2, 2, 2, 2], words32: [3, 3, 3, 3, 2] };
+/** 每个位置是不是一个词的开头 */
+export function wordStarts(mode: Mode): boolean[] {
+  const g = MODE_GROUPS[mode];
+  const out = Array(HAND + 1).fill(false);
+  if (!g) { out[0] = true; return out; }
+  let i = 0;
+  for (const n of g) { out[i] = true; i += n; }
+  return out;
+}
+
+/** 房间设置 */
+export type ChiRule = "next" | "all";
+export interface WMRules {
+  pool: CharPoolId;
+  /** next=只有下家能吃；all=谁都能吃 */
+  chi: ChiRule;
+  /** 加入白板、左箭头 */
+  specials: boolean;
+  /** 允许的胡法（至少一种） */
+  modes: Mode[];
+}
+export const DEFAULT_RULES: WMRules = { pool: "mixed", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"] };
+export const CHI_NAME: Record<ChiRule, string> = { next: "只吃上家", all: "谁的都能吃" };
+/** 规范化设置（旧房间、坏数据都按默认补齐） */
+export function normalizeRules(r: Partial<WMRules> | null | undefined): WMRules {
+  const pool = r?.pool && ["spoken", "written", "mixed"].includes(r.pool) ? r.pool : DEFAULT_RULES.pool;
+  const chi = r?.chi === "all" ? "all" : "next";
+  const specials = r?.specials === false ? false : true;
+  const modes = MODES.filter((m) => Array.isArray(r?.modes) && r!.modes.includes(m));
+  return { pool, chi, specials, modes: modes.length ? modes : [...DEFAULT_RULES.modes] };
+}
 
 /** 提出胡牌时交给大家看的排列 */
 export interface Declaration {
@@ -80,6 +115,7 @@ export interface Result {
 }
 
 export interface WMState {
+  rules: WMRules;
   phase: Phase;
   players: Player[];
   wall: Tile[];
@@ -123,12 +159,13 @@ export function rng(seed: number) {
 }
 
 /** 配牌：常用字按字频加权抽 132 张（每字最多 4 张）+ 白板 2 + 左箭头 2，洗好返回 */
-export function buildDeck(seed: number, pool: ReadonlyArray<readonly [string, number]> = CHAR_POOL): Tile[] {
+export function buildDeck(seed: number, pool: ReadonlyArray<readonly [string, number]> = CHAR_POOL, specials = true): Tile[] {
+  const charTiles = specials ? CHAR_TILES : DECK_SIZE;
   const rand = rng(seed);
   const counts = new Map<string, number>();
   let total = pool.reduce((a, [, w]) => a + w, 0);
   const chars: string[] = [];
-  for (let n = 0; n < CHAR_TILES; n++) {
+  for (let n = 0; n < charTiles; n++) {
     let r = rand() * total;
     let pick = "";
     for (const [c, w] of pool) {
@@ -145,8 +182,8 @@ export function buildDeck(seed: number, pool: ReadonlyArray<readonly [string, nu
   }
   const deck: Omit<Tile, "id">[] = [
     ...chars.map((ch) => ({ k: "c" as const, ch })),
-    ...Array.from({ length: BLANKS }, () => ({ k: "b" as const, ch: "" })),
-    ...Array.from({ length: ARROWS }, () => ({ k: "a" as const, ch: "" })),
+    ...Array.from({ length: specials ? BLANKS : 0 }, () => ({ k: "b" as const, ch: "" })),
+    ...Array.from({ length: specials ? ARROWS : 0 }, () => ({ k: "a" as const, ch: "" })),
   ];
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -155,14 +192,16 @@ export function buildDeck(seed: number, pool: ReadonlyArray<readonly [string, nu
   return deck.map((t, id) => ({ id, ...t }));
 }
 
-export function createWM(names: string[], opts: { seed: number; dealer: number; pool?: CharPoolId }): WMState {
+export function createWM(names: string[], opts: { seed: number; dealer: number; pool?: CharPoolId; rules?: Partial<WMRules> }): WMState {
+  // 旧调用只传 pool：保持旧行为（只吃下家、有特殊牌、只有一句话/七小对）
+  const rules = opts.rules ? normalizeRules({ ...opts.rules, pool: opts.rules.pool ?? opts.pool }) : normalizeRules({ pool: opts.pool ?? "written", chi: "next", specials: true, modes: ["sentence", "pairs"] });
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) fail(`文字麻将需要 ${MIN_PLAYERS}–${MAX_PLAYERS} 人。`);
   if (!(opts.dealer >= 0 && opts.dealer < names.length)) fail("庄家座位无效。");
-  const wall = buildDeck(opts.seed, POOLS[opts.pool ?? "written"]);
+  const wall = buildDeck(opts.seed, POOLS[rules.pool], rules.specials);
   const players: Player[] = names.map((name) => ({ name, hand: [], discards: [] }));
   for (let r = 0; r < HAND; r++) for (let i = 0; i < names.length; i++) players[(opts.dealer + i) % names.length].hand.push(wall.shift()!);
   const s: WMState = {
-    phase: "TURN", players, wall, dealer: opts.dealer, turn: opts.dealer, last: null, claims: {}, arrange: null, vote: null,
+    rules, phase: "TURN", players, wall, dealer: opts.dealer, turn: opts.dealer, last: null, claims: {}, arrange: null, vote: null,
     rejected: names.map(() => null), result: null, deadline: null, events: [], eventNo: 0,
   };
   startTurn(s, opts.dealer);
@@ -203,8 +242,10 @@ const isHan = (c: string) => /^\p{Script=Han}$/u.test(c);
  * 检查胡牌排列是否用对了牌，并算出要给大家看的文字。
  * 只查硬规则：正好这 14 张、白板填一个汉字、箭头不在首位（七小对里箭头只能当词的第二个字）、标点合法。
  */
-export function renderDeclaration(decl: Declaration, tiles: Tile[]): { chars: string[]; text: string } {
-  if (!decl || (decl.mode !== "sentence" && decl.mode !== "pairs")) fail("请选择胡法。");
+export function renderDeclaration(decl: Declaration, tiles: Tile[], modes: readonly Mode[] = MODES): { chars: string[]; text: string } {
+  if (!decl || !MODES.includes(decl.mode)) fail("请选择胡法。");
+  if (!modes.includes(decl.mode)) fail("这个房间没开" + MODE_NAME[decl.mode] + "。");
+  const starts = wordStarts(decl.mode);
   if (!Array.isArray(decl.order) || decl.order.length !== HAND + 1) fail("胡牌要用 14 张牌。");
   const byId = new Map(tiles.map((t) => [t.id, t]));
   if (byId.size !== HAND + 1 || new Set(decl.order).size !== HAND + 1 || !decl.order.every((id) => byId.has(id))) fail("胡牌必须正好用你手上的 14 张牌。");
@@ -219,12 +260,15 @@ export function renderDeclaration(decl: Declaration, tiles: Tile[]): { chars: st
       chars.push(f);
     } else {
       if (i === 0) fail("左箭头不能放在第一位。");
-      if (decl.mode === "pairs" && i % 2 === 0) fail("七小对里左箭头只能放在词的第二个字。");
+      if (decl.mode !== "sentence" && starts[i]) fail("左箭头不能放在一个词的第一个字。");
       chars.push(chars[i - 1]);
     }
   });
-  if (decl.mode === "pairs") {
-    const words = Array.from({ length: 7 }, (_, i) => chars[2 * i] + chars[2 * i + 1]);
+  const groups = MODE_GROUPS[decl.mode];
+  if (groups) {
+    const words: string[] = [];
+    let at = 0;
+    for (const n of groups) { words.push(chars.slice(at, at + n).join("")); at += n; }
     return { chars, text: words.join(" ") };
   }
   const punct = decl.punct ?? [];
@@ -236,7 +280,7 @@ export function renderDeclaration(decl: Declaration, tiles: Tile[]): { chars: st
 function beginVote(s: WMState, who: number, from: number | null, decl: Declaration, tiles: Tile[], now: number) {
   const key = handKey(tiles.map((t) => t.id));
   if (s.rejected[who] === key) fail("这手牌刚被否决，换了牌才能再提。");
-  const { chars, text } = renderDeclaration(decl, tiles);
+  const { chars, text } = renderDeclaration(decl, tiles, s.rules.modes);
   s.phase = "VOTE";
   s.vote = { who, from, decl: structuredClone(decl), tiles: decl.order.map((id) => tiles.find((t) => t.id === id)!), chars, text, votes: {} };
   s.arrange = null;
@@ -264,16 +308,19 @@ function resolveClaims(s: WMState, now: number) {
     }
   }
   const next = nextSeat(s, last.by);
-  if (s.claims[next] === "CHI") {
+  // 吃：离出牌人最近的先吃（只吃上家时只有下家能选吃）
+  for (let d = 1; d < n; d++) {
+    const seat = (last.by + d) % n;
+    if (s.claims[seat] !== "CHI") continue;
     const pile = s.players[last.by].discards;
     pile.splice(pile.findIndex((t) => t.id === last.tile.id), 1);
-    s.players[next].hand.push(last.tile);
+    s.players[seat].hand.push(last.tile);
     s.last = null;
     s.claims = {};
-    s.turn = next;
+    s.turn = seat;
     s.phase = "TURN";
     s.deadline = null;
-    push(s, { t: "CHI", who: next, tile: last.tile });
+    push(s, { t: "CHI", who: seat, tile: last.tile });
     return;
   }
   startTurn(s, next);
@@ -372,7 +419,8 @@ export function reduceWM(prev: WMState, cmd: Command): WMState {
       if (s.claims[me as number]) fail("你已经选过了。");
       const next = nextSeat(s, last.by);
       const r = cmd.response;
-      if (r === "CHI" || r === "DRAW") { if (me !== next) fail("只有下家可以吃牌。"); }
+      if (r === "DRAW") { if (me !== next) fail("只有下家摸牌。"); }
+      else if (r === "CHI") { if (me !== next && s.rules.chi !== "all") fail("这个房间只有下家可以吃牌。"); }
       else if (r === "PASS") { if (me === next) fail("请选择吃牌或摸牌。"); }
       else if (r !== "HU") fail("操作无效。");
       if (r === "HU" && s.rejected[me as number] === handKey([...hand, last.tile].map((t) => t.id))) fail("这手牌刚被否决，换了牌才能再提。");
@@ -411,6 +459,7 @@ export function botDiscard(s: WMState, seat: number, pick: (n: number) => number
 }
 
 export interface WMView {
+  rules: WMRules;
   phase: Phase;
   me: number;
   players: { name: string; count: number; discards: Tile[] }[];
@@ -436,6 +485,7 @@ export interface WMView {
 /** 给某个座位看的画面：别人的手牌和牌堆都不发（本局结束后公开所有人的手牌）；投票中不公开谁投了什么 */
 export function viewForWM(s: WMState, seat: number): WMView {
   return {
+    rules: s.rules,
     phase: s.phase,
     me: seat,
     players: s.players.map((p) => ({ name: p.name, count: p.hand.length, discards: p.discards })),
