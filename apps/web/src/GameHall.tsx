@@ -78,7 +78,7 @@ export const GAMES: Game[] = [
   { id: "ww", added: "2026-11-30", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: null, bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
   { id: "md", added: "2026-11-30", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: null, bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
   { id: "jx", added: "2026-11-30", title: "JinxO", en: "JinxO", min: 4, max: 8, tag: "派对 · 文字联想", time: "30 分钟", blurb: "同一个话题，每人写三个答案填进 3×3 答题板。和别人想到一块就得分，正好只和一个人撞上就是 JinxO！", art: img("/assets/jinxo/cover.webp"), bg: "#e8407a", fill: true, online: "/?game=jx", join: (c) => "/?game=jx&room=" + c.toUpperCase() },
-  { id: "ba", added: "2026-11-24", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", isBeta: true, blurb: "Beta 测试版，目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{fontSize:54,color:"#f8edce",letterSpacing:-12}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
+  { id: "ba", added: "2026-11-24", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", isBeta: true, blurb: "Beta 测试版，目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{display:"grid",placeItems:"center",width:"100%",height:"100%",fontSize:"clamp(30px,11vw,54px)",fontWeight:800,color:"#f8edce",letterSpacing:2,textShadow:"0 3px 10px #0007"}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
   { id: "crime-scene", added: "2026-11-21", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },
   { id: "ma", title: "魔法运动员", en: "Magical Athlete", min: 2, max: 8, tag: "赛跑 · 选秀", blurb: "选秀怪咖选手，每场派上场比赛。香蕉让人滑倒、巨婴挡住整条跑道。", art: img("/assets/magical-athlete/lobby/cover.webp"), bg: "#2c6a3a", fill: true, online: "/?game=ma", join: (c) => `/?game=ma&room=${c}` },
   { id: "sk", added: "2026-11-19", title: "骷髅王", en: "Skull King", min: 2, max: 8, tag: "猜墩 · 卡牌", time: "30 分钟", blurb: "每轮先猜自己能赢几墩，正好猜中才得分。海盗压数字、骷髅王压海盗、美人鱼诱捕骷髅王。", art: img("/assets/skullking/board/cover.webp"), bg: "#2a1a10", fill: true, online: "/?game=sk", join: (c) => "/?game=sk&room=" + c.toUpperCase() },
@@ -133,6 +133,31 @@ const recentIds = (): string[] => {
   }
 };
 const remember = (id: string) => store.set("hall:recent", JSON.stringify([id, ...recentIds().filter((x) => x !== id)].slice(0, 4)));
+
+const FAV_KEY = "hall:favs";
+const favIds = (): string[] => {
+  try {
+    const v = JSON.parse(store.get(FAV_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+const favListeners = new Set<() => void>();
+export function toggleFavorite(id: string) {
+  const cur = favIds();
+  store.set(FAV_KEY, JSON.stringify(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  favListeners.forEach((f) => f());
+}
+export function useFavorites() {
+  const [ids, setIds] = useState(favIds);
+  useEffect(() => {
+    const f = () => setIds(favIds());
+    favListeners.add(f);
+    return () => { favListeners.delete(f); };
+  }, []);
+  return ids;
+}
 
 declare const __HALL_COVER_V__: Record<string, string>;
 /** 封面地址带内容指纹：换了图地址就变，手机不会继续显示缓存的旧封面 */
@@ -204,7 +229,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
         <b>{g.title}</b>
         {!small && (
           <small>
-            {g.min}–{g.max} 人 · {g.tag}
+            {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人 · {g.tag}
           </small>
         )}
       </span>
@@ -215,6 +240,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
 function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; onClose: () => void; publicRooms: Room[] }) {
   const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
   const [closing, setClosing] = useState(false);
+  const fav = useFavorites().includes(g.id);
   const close = () => {
     setClosing(true);
     setTimeout(onClose, 180);
@@ -242,15 +268,20 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
           {g.en && <small>{g.en}</small>}
         </h2>
         <div className="hall-chips">
-          <span>👥 {g.min}–{g.max} 人</span>
+          <span>👥 {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人</span>
           <span>{g.tag}</span>
           {g.isBeta && <span>Beta 测试版</span>}
           {g.time && <span>⏱ {g.time}</span>}
         </div>
         <p className="hall-blurb">{g.blurb}</p>
-        <a className="hall-primary" href={g.online} onClick={() => remember(g.id)} data-testid={"open-" + g.id}>
-          开房间
-        </a>
+        <div className="hall-primary-row">
+          <a className="hall-primary" href={g.online} onClick={() => remember(g.id)} data-testid={"open-" + g.id}>
+            开房间
+          </a>
+          <button type="button" className={"hall-fav tap" + (fav ? " on" : "")} aria-pressed={fav} aria-label={fav ? "取消收藏" : "收藏"} data-testid={"fav-" + g.id} onClick={() => { haptic("tap"); toggleFavorite(g.id); }}>
+            <span aria-hidden="true">{fav ? "★" : "☆"}</span>{fav ? "已收藏" : "收藏"}
+          </button>
+        </div>
         {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
         <p className="hall-note">房间里随时可以看规则和教学</p>
@@ -262,15 +293,8 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
 export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [open, setOpen] = useState<{ g: Game; origin: { x: number; y: number } | null } | null>(null);
   const [hapticOn, setHapticOn] = useHapticSetting();
-  const nickDlg = useRef<HTMLDialogElement>(null);
-  const [nick, setNick] = useState(getNickname);
-  const [nickDraft, setNickDraft] = useState("");
-  const saveNick = () => {
-    if (!nickDraft.trim()) return;
-    setNickname(nickDraft);
-    setNick(getNickname());
-    nickDlg.current?.close();
-  };
+  const favs = useFavorites();
+  const favGames = favs.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
   const openCard = (g: Game, rect?: DOMRect) => {
     const origin = rect && typeof window !== "undefined"
       ? {
@@ -290,7 +314,6 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const notices = useRef<HTMLDialogElement>(null);
   const latest = UPDATE_NOTICES[0]?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
-  const recent = useMemo(() => recentIds().map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[], []);
   useEffect(() => {
     document.title = "再来一局";
   }, []);
@@ -379,11 +402,11 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </div>
       )}
 
-      {recent.length > 0 && (
+      {favGames.length > 0 && (
         <section className="hall2-sec">
-          <h3>最近玩过</h3>
+          <h3>我的收藏</h3>
           <div className="hall2-recent">
-            {recent.map((g) => (
+            {favGames.map((g) => (
               <Cart key={g.id} g={g} small onOpen={(rect) => openCard(g, rect)} />
             ))}
           </div>
@@ -405,20 +428,6 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       {open && <Detail g={open.g} origin={open.origin} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
       <button className="hall2-fbfoot tap" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
-      <button className="hall2-fbfoot tap" data-testid="hall-nickname" onClick={() => { setNickDraft(nick); nickDlg.current?.showModal(); }}>
-        {nick ? `我的昵称：${nick}（点此修改）` : "设置我的昵称，进房间自动填好"}
-      </button>
-      <dialog className="hall-updates hall-group" ref={nickDlg} aria-labelledby="hall2-nick-title" onClick={(e) => e.target === e.currentTarget && nickDlg.current?.close()}>
-        <header className="hall-updates-head">
-          <h2 id="hall2-nick-title">我的昵称</h2>
-          <button onClick={() => nickDlg.current?.close()} aria-label="关闭">✕</button>
-        </header>
-        <form className="hall-group-body hall2-nick" onSubmit={(e) => { e.preventDefault(); saveNick(); }}>
-          <p>设好后，进任何游戏和派对房都会自动填上这个名字。</p>
-          <input data-testid="hall-nickname-input" value={nickDraft} maxLength={NICKNAME_MAX} onChange={(e) => setNickDraft(e.target.value)} placeholder="你的昵称" enterKeyHint="done" autoComplete="off" />
-          <button type="submit" className="hall2-tip-link" disabled={!nickDraft.trim()}>保存</button>
-        </form>
-      </dialog>
       <button className="hall2-fbfoot tap" data-testid="hall-haptic-toggle" onClick={() => setHapticOn(!hapticOn)}>
         震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
       </button>
@@ -493,6 +502,83 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           ))}
         </div>
       </dialog>
+    </main>
+  );
+}
+
+
+/** 「我的」页：昵称 + 收藏的游戏 + 最近玩过 */
+export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
+  const favs = useFavorites();
+  const favGames = favs.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
+  const recent = useMemo(() => recentIds().map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[], []);
+  const [nick, setNick] = useState(getNickname);
+  const [editing, setEditing] = useState(!getNickname());
+  const [draft, setDraft] = useState(getNickname);
+  const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState<{ g: Game; origin: { x: number; y: number } | null } | null>(null);
+  const [hapticOn, setHapticOn] = useHapticSetting();
+  useEffect(() => { document.title = "我的 · 再来一局"; }, []);
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft.trim()) return;
+    setNickname(draft);
+    setNick(getNickname());
+    setEditing(false);
+    setSaved(true);
+    haptic("success");
+    setTimeout(() => setSaved(false), 1800);
+  };
+  const openCard = (g: Game, rect?: DOMRect) => {
+    const origin = rect ? { x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2), y: Math.round(rect.top + rect.height / 2 - window.innerHeight * 0.62) } : null;
+    setOpen({ g, origin });
+  };
+  return (
+    <main className="hall2 me-page" data-testid="me-page">
+      <header className="me-head"><h1>我的</h1></header>
+      <section className="me-card" aria-label="我的昵称">
+        <span className="me-avatar" aria-hidden="true">{[...(nick || "?")][0]}</span>
+        {editing ? (
+          <form className="me-name-form" onSubmit={save}>
+            <label htmlFor="me-name">我的昵称</label>
+            <div>
+              <input id="me-name" data-testid="me-name-input" value={draft} maxLength={NICKNAME_MAX} onChange={(e) => setDraft(e.target.value)} placeholder="起个名字" enterKeyHint="done" autoComplete="off" autoFocus={!!nick} />
+              <button type="submit" className="tap" disabled={!draft.trim()} data-testid="me-name-save">保存</button>
+            </div>
+          </form>
+        ) : (
+          <div className="me-name">
+            <b data-testid="me-name">{nick}</b>
+            <small>{saved ? "已保存 ✓" : "进任何游戏和派对房都会自动用这个名字"}</small>
+          </div>
+        )}
+        {!editing && <button className="me-edit tap" onClick={() => { setDraft(nick); setEditing(true); }} data-testid="me-name-edit">修改</button>}
+      </section>
+
+      <section className="hall2-sec">
+        <h3>我的收藏 {favGames.length > 0 && <span>{favGames.length}</span>}</h3>
+        {favGames.length ? (
+          <div className="hall2-grid">
+            {favGames.map((g, i) => <Cart key={g.id} g={g} i={i} eager onOpen={(rect) => openCard(g, rect)} />)}
+          </div>
+        ) : (
+          <p className="me-empty">还没有收藏。在游戏页点开一款游戏，按「☆ 收藏」，它就会出现在这里，也会排在游戏页最上面。</p>
+        )}
+      </section>
+
+      {recent.length > 0 && (
+        <section className="hall2-sec">
+          <h3>最近玩过</h3>
+          <div className="hall2-recent">
+            {recent.map((g) => <Cart key={g.id} g={g} small onOpen={(rect) => openCard(g, rect)} />)}
+          </div>
+        </section>
+      )}
+
+      <button className="hall2-fbfoot tap" onClick={() => setHapticOn(!hapticOn)}>
+        震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
+      </button>
+      {open && <Detail g={open.g} origin={open.origin} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
     </main>
   );
 }
