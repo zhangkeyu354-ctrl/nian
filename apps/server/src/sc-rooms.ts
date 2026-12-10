@@ -476,6 +476,9 @@ export function attachSoClover(io: Server, directory: string, opts: Options) {
     handle(SC_EVENTS.claim, ["code", "name"], (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.scToken), "已经入座");
+      // 换设备用同一个昵称回来：先请原设备 / 房主确认，接回原座位（和其他游戏一致）
+      const name = String(req.name ?? "").trim().slice(0, 12);
+      if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const seat = r.claim(req.name);
       attach(r, seat.token);
       broadcast(r);

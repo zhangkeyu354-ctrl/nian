@@ -50,6 +50,7 @@ const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.So
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
 const ImTheBoss = lazy(() => import("./itb/ImTheBoss.tsx").then(m => ({default:m.ImTheBoss})));
+import { resumeIfDropped, watchRoom } from "./resume-guard.ts";
 const q = new URLSearchParams(location.search);
 const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:m.Xiabaiwang})));
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
@@ -120,7 +121,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
  *   /?hotseat=1        黎明杀机本机热座
  *   /?view=...         样稿与图鉴
  */
-createRoot(document.getElementById("root")!).render(
+if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root")!).render(
   <CrashGuard>
   <FeelToastHost />
   <UpdateBanner />
@@ -232,6 +233,6 @@ createRoot(document.getElementById("root")!).render(
     </Suspense>
   </SettingsProvider>
   </CrashGuard>,
-);
+); }
 import "./board-visuals.css";
 import "./mobile-game.css";

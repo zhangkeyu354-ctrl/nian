@@ -208,7 +208,7 @@ export class NDRoom {
       f.players.every(
         (p) =>
           /^[a-f0-9]{24}$/.test(p.id) &&
-          /^[a-f0-9]{64}$/.test(p.token) &&
+          /^[A-Za-z0-9_-]{16,128}$/.test(p.token) &&
           typeof p.name === "string" &&
           p.name.trim().length > 0 &&
           typeof p.ready === "boolean",

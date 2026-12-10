@@ -5,6 +5,7 @@ import type {
   SCView,
 } from "../../../../packages/so-clover/src/index.ts";
 import { useSCRoom } from "./sc-net.ts";
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import { setUiSound } from "../game-sound.ts";
 import { haptic, RollingNumber, staggerStyle, toast, useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./sc.css";
@@ -92,8 +93,10 @@ export function SoClover(credentials: { code?: string; token?: string } = {}) {
         <Rules />
       </main>
     );
-  if (!s.view) return <Lobby room={room} s={s} />;
-  return <Game room={room} s={s} v={s.view} />;
+  // 有人换设备想接回本设备的座位时，在这里弹出确认框（和其他游戏一致）
+  const reclaim = room.socketRef.current ? <SeatReclaimDialog socket={room.socketRef.current} game="sc" code={s.code} /> : null;
+  if (!s.view) return <>{reclaim}<Lobby room={room} s={s} /></>;
+  return <>{reclaim}<Game room={room} s={s} v={s.view} /></>;
 }
 function CloverIcon() {
   return (

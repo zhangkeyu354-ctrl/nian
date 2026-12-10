@@ -1,3 +1,4 @@
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { roomSyncGuard } from "../room-sync-guard.ts";
 import { io, type Socket } from "socket.io-client";
@@ -75,8 +76,21 @@ export function useSCRoom(credentials?: { code?: string; token?: string }) {
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
     const stopGuard = roomSyncGuard(s, "sc", () => code.current, () => latest.current?.version, sync);
+    // 换设备接回座位：原设备 / 房主同意后发来新凭证；本设备的座位被别处接走时清掉旧凭证
+    const stopReclaim = bindTokenReclaim(s, "sc", () => code.current, (fresh) => {
+      token.current = fresh;
+      storage.set("sc:" + code.current, fresh);
+      setError("");
+      void sync();
+    }, setError, () => {
+      token.current = "";
+      try { localStorage.removeItem("sc:" + code.current); } catch {}
+      void sync();
+      setError("座位已在其他设备登录");
+    });
 
     return () => {
+      stopReclaim();
       stopGuard();
       s.disconnect();
       socket.current = null;
@@ -96,6 +110,10 @@ export function useSCRoom(credentials?: { code?: string; token?: string }) {
   };
   const claim = async (name: string) => {
     const a = await request(E.claim, { code: code.current, name });
+    if ((a as { pending?: boolean }).pending) {
+      setError("这个昵称已有座位，正在请原设备或房主确认，确认后自动回到原座位");
+      return false;
+    }
     if (a.ok && a.token) {
       token.current = a.token;
       storage.set("sc:" + code.current, a.token);
@@ -106,6 +124,7 @@ export function useSCRoom(credentials?: { code?: string; token?: string }) {
   };
   return {
     snapshot,
+    socketRef: socket,
     online,
     pending,
     error,

@@ -1023,6 +1023,7 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
           ☰
         </button>
       </header>
+      <div className="ss-room-actions" />
       {!net.online && (
         <div
           className="ss-disconnect"
@@ -1878,5 +1879,5 @@ export function SodaSmugglers(credentials: { code?: string; token?: string } = {
         </div>
       )}
     </main>
-  ), ".ss-topbar");
+  ), ".ss-room-actions");
 }

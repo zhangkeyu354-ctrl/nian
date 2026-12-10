@@ -3278,3 +3278,9 @@
 .nd-world .nd-choices > button.nd-swap { grid-column: 1 / -1; justify-self: center; border: 1.5px dashed currentColor; background: transparent; color: inherit; opacity: .75; font: inherit; font-size: 14px; font-weight: 700; padding: 9px 16px; border-radius: 999px; min-height: 0; height: auto; align-self: start; box-shadow: none; }
 .nd-world .nd-choices > button.nd-swap:active:not(:disabled) { transform: scale(.97); }
 .nd-world .nd-choices > button.nd-swap:disabled { opacity: .35; }
+
+/* 换座 / 暂离 / 解散房间：顶栏下面单独一行，不挤顶栏 */
+.nd-world .nd-room-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding: 6px 14px; background: #072f3cb3; border-bottom: 1px solid #99ddd326; position: relative; z-index: 2; }
+.nd-world .nd-room-actions:empty { display: none; }
+.nd-world .nd-room-actions button { width: auto; min-height: 34px; padding: 0 14px; font-size: 14px; border-radius: 10px; white-space: nowrap; }
+.nd-world .nd-top > span small { white-space: nowrap; }

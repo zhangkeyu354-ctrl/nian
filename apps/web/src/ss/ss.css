@@ -1557,3 +1557,8 @@
 @media (max-height: 900px) and (orientation: portrait) {
   .ss-world .ss-lobby .ss-lobby-art { display: none; }
 }
+
+/* 换座 / 暂离 / 解散房间：顶栏下面单独一行，不挤顶栏 */
+.ss-room-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding: 6px 12px; position: relative; z-index: 2; }
+.ss-room-actions:empty { display: none; }
+.ss-room-actions button { width: auto; min-height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }

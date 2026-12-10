@@ -563,6 +563,7 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
             ☰
           </button>
         </header>
+        <div className="nd-room-actions" />
         {!net.online && (
           <div className="nd-disconnected" role="status">
             重连中… 已提交内容会保留
@@ -1458,5 +1459,5 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
         )}
       </dialog>
     </main>
-  ), ".nd-top");
+  ), ".nd-room-actions");
 }

@@ -2362,3 +2362,8 @@
 .rk-menu-actions:empty { display: none; }
 .rk-menu-actions > span { display: grid !important; gap: 6px; width: 100%; }
 .rk-menu-actions > span > button { width: 100%; }
+
+/* 换座 / 暂离 / 解散房间：顶栏下面单独一行，不挤顶栏 */
+.rk-room-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding: 6px 12px; position: relative; z-index: 2; }
+.rk-room-actions:empty { display: none; }
+.rk-room-actions button { width: auto; min-height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }

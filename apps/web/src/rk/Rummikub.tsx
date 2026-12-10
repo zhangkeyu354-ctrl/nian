@@ -599,6 +599,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
             ☰
           </button>
         </header>
+        <div className="rk-room-actions" />
         {!net.online && (
           <div className="rk-connection" role="status">
             重连中…
@@ -1437,5 +1438,5 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
         )}
       </div>
     </main>
-  ), v ? ".rk-menu-actions" : ".rk-top");
+  ), v ? ".rk-menu-actions" : ".rk-room-actions");
 }
