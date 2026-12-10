@@ -63,7 +63,7 @@ try {
         assert.equal((await snap()).view.phase, "THEME_RESULT");
         await new Promise((r) => setTimeout(r, 1900));
         assert.equal((await snap()).view.phase, "PROMPT");
-        assert.equal((await snap()).view.theme, n % 2 ? "歌词" : undefined);
+        assert.equal((await snap()).view.theme, n % 2 ? "经典" : undefined); // 序号 4＝经典
         for (let i = 0; i < n; i++)
           await action(i, { type: "TEXT", text: "秘密中文" + i });
         for (let step = 1; step <= 2 * Math.floor((n - 1) / 2); step++) {

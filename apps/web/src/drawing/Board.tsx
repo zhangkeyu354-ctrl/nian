@@ -10,7 +10,7 @@ import {
 } from "../../../../packages/drawing-party/src/index.ts";
 import { PaintBrush } from "./StudioArt.tsx";
 import { drawingId } from "./id.ts";
-import { paint, downloadDrawing } from "./render.ts";
+import { paint, paintTail, downloadDrawing } from "./render.ts";
 import { readDraft, saveDraft } from "./drafts.ts";
 import { feel } from "./feel.ts";
 interface Props {
@@ -26,6 +26,8 @@ interface Props {
   onBusy?: (busy: boolean) => void;
   onFocus?: () => void;
   focused?: boolean;
+  /** 只读展示（传话本翻页）：不读本机草稿、不开同步计时器 */
+  readOnly?: boolean;
 }
 export function Board(p: Props) {
   const [palettePosition, setPalettePosition] = useState({ left: 8, top: 8 });
@@ -38,7 +40,9 @@ export function Board(p: Props) {
       sent: number;
       seq: number;
       start: number;
+      base: number;
     } | null>(null),
+    brushEl = useRef<HTMLDivElement>(null),
     props = useRef(p),
     alive = useRef(true),
     sending = useRef(false),
@@ -128,6 +132,7 @@ export function Board(p: Props) {
     if (active.current) {
       packet(true);
       active.current = null;
+      redraw();
       setBrush((b) => ({ ...b, visible: false }));
       busy();
     }
@@ -135,6 +140,23 @@ export function Board(p: Props) {
   useEffect(() => {
     alive.current = true;
     ready.current = false;
+    if (p.readOnly) {
+      ready.current = true;
+      const obs = new ResizeObserver(() => {
+        const c = canvas.current;
+        if (!c) return;
+        const r = c.getBoundingClientRect(),
+          dpr = Math.min(devicePixelRatio || 1, 2);
+        c.width = Math.max(1, Math.round(r.width * dpr));
+        c.height = Math.max(1, Math.round(r.height * dpr));
+        redraw();
+      });
+      if (canvas.current) obs.observe(canvas.current);
+      return () => {
+        alive.current = false;
+        obs.disconnect();
+      };
+    }
     void readDraft(p.docKey)
       .then((d) => {
         if (!alive.current) return;
@@ -287,6 +309,7 @@ export function Board(p: Props) {
       sent: 0,
       seq: 0,
       start: performance.now(),
+      base: model.current.strokes.reduce((n, s) => n + s.points.length, 0) - stroke.points.length,
     };
     setBrush({
       x: stroke.points[0][0] / 10.24,
@@ -309,17 +332,16 @@ export function Board(p: Props) {
     if (t - last[2] < 16) return;
     const pt = point(e, t);
     if (a.stroke.points.length >= 1800 && p.single) return;
-    if (model.current.strokes.reduce((n, s) => n + s.points.length, 0) >= 12000)
-      return;
+    if (a.base + a.stroke.points.length >= 12000) return;
     if (pt[0] === last[0] && pt[1] === last[1]) return;
     a.stroke.points.push(pt);
-    setBrush({
-      x: pt[0] / 10.24,
-      y: pt[1] / 10.24,
-      color: a.stroke.color,
-      visible: true,
-    });
-    redraw();
+    // 只画新增的一小段，不再每次移动都把整幅画从头重画；抬笔时再整幅重画一次校正
+    if (canvas.current) paintTail(canvas.current, a.stroke);
+    const b = brushEl.current;
+    if (b) {
+      b.style.left = pt[0] / 10.24 + "%";
+      b.style.top = pt[1] / 10.24 + "%";
+    }
   };
   const edit = async (kind: string) => {
     if (active.current || pending.current.length || !p.edit) return;
@@ -355,6 +377,7 @@ export function Board(p: Props) {
           onLostPointerCapture={finish}
         />
         <div
+          ref={brushEl}
           className={"st-brush-cursor " + (!p.canDraw ? "is-remote" : "")}
           aria-hidden="true"
           style={{

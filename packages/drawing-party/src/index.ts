@@ -94,13 +94,39 @@ export interface Game {
   categorySeed?: number;
   categoryOffset?: number;
   categoryTieSeed?: number;
+  /** 词库：开局时服务器按词池洗好的牌（已避开在场玩家玩过的词）；定主题后只保留本局词池 */
+  wordDecks?: Record<string, WordCard[]>;
+  wordOffers?: Record<string, WordCard[]>;
+  wordRerolls?: Record<string, number>;
 }
+export interface WordCard {
+  id: string;
+  text: string;
+}
+/** 主题→词池；“自定义”（不定主题）用经典混合池作灵感，“随机”会先抽成某个主题 */
+export const TP_WORD_POOLS: Record<string, string> = {
+  网络: "网络",
+  成语: "成语",
+  童话与神话: "童话与神话",
+  动漫: "动漫",
+  经典: "经典",
+  // 旧存档里的主题名
+  影视: "网络",
+  "游戏·歌曲·热梗": "网络",
+  歌名: "网络",
+  歌词: "网络",
+  童话故事: "童话与神话",
+};
+export const TP_FREE_POOL = "经典";
+export const WORD_OFFER_SIZE = 3;
+export const WORD_REROLLS = 2;
+/** 前五个是真主题（“随机”从中抽一个），序号 5＝随机、6＝自定义 */
 export const TP_THEMES = [
-  "影视",
+  "网络", // 词少的影视、电子游戏、经典歌曲、网络热梗并成一个主题
   "成语",
-  "童话故事",
+  "童话与神话",
   "动漫",
-  "歌词",
+  "经典", // 默认混合池：经典＋日常生活＋童年回忆（原创词，仿实体版风格）
   "随机",
   "自定义",
 ];
@@ -139,6 +165,7 @@ export function gameScope(
 export type Action =
   | { type: "VERDICT_VOTE"; chain: number; choice: VerdictChoice }
   | { type: "THEME_VOTE"; theme: number }
+  | { type: "WORD_REROLL" }
   | {
       type: "AWARD_VOTE";
       chain: number;
@@ -168,6 +195,12 @@ export interface GameView {
   theme?: string;
   themes?: string[];
   myThemeVote?: number;
+  /** 出题阶段系统给我的候选词（只发给本人）；可点一个，也可以自己写 */
+  wordOffers?: WordCard[];
+  /** 出题方式：cards＝系统给词卡（仍可自己写），free＝自由出题 */
+  wordMode?: "cards" | "free";
+  /** 本局还能换几次候选词 */
+  wordRerolls?: number;
   awardChain?: number;
   awardCandidates?: string[];
   verdictVotes?: Record<string, VerdictChoice>;
@@ -321,6 +354,35 @@ const fail = (s: string): never => {
 export function emptyDrawing(aspect?: number): Drawing {
   return { strokes: [], revision: 0, ...(aspect ? { aspect } : {}) };
 }
+/**
+ * 复制对局状态但不深拷贝画作：画作只在 ink/appendChunk 中按“写时复制”更新，
+ * 每次投票/翻页都深拷贝全部画作（7～10 人一局有几十幅、数万个点）会让服务器卡住。
+ */
+export function cloneGame(state: Game): Game {
+  const { drawings, ...rest } = state;
+  return { ...structuredClone(rest), drawings: { ...drawings } } as Game;
+}
+/** 封存一幅画的全部笔画（写时复制，不改动旧状态里的对象）。 */
+function closeDrawing(s: Game, id: string) {
+  const d = s.drawings[id];
+  if (!d || d.strokes.every((st) => st.closed)) return;
+  s.drawings[id] = {
+    ...d,
+    strokes: d.strokes.map((st) => (st.closed ? st : { ...st, closed: true })),
+  };
+}
+/** 浅复制画作，供 appendChunk 写时复制使用。 */
+export function copyDrawing(d: Drawing): Drawing {
+  return { ...d, strokes: d.strokes.slice() };
+}
+/** 只读展示用：去掉分片记录（只在作画同步时需要），体积约减一成。 */
+export function publicDrawing(d: Drawing | undefined, aspect = 2): Drawing {
+  return {
+    aspect: d?.aspect ?? aspect,
+    revision: d?.revision ?? 0,
+    strokes: (d?.strokes ?? []).map((st) => ({ ...st, chunks: [] })),
+  };
+}
 function checkPoints(points: unknown): asserts points is Point[] {
   if (!Array.isArray(points)) throw Error("笔画数据无效");
   if (points.length > 12000) fail("笔画数据过大");
@@ -370,7 +432,8 @@ export function appendChunk(d: Drawing, c: Chunk) {
     typeof c.end !== "boolean"
   )
     fail("无效笔画分片");
-  let s = d.strokes.find((s) => s.id === c.id);
+  const at = d.strokes.findIndex((s) => s.id === c.id);
+  let s = at < 0 ? undefined : d.strokes[at];
   if (!s) {
     if (c.seq !== 0 || d.strokes.length >= 150) fail("笔画序号或数量超限");
     s = {
@@ -406,6 +469,11 @@ export function appendChunk(d: Drawing, c: Chunk) {
     c.points[0][2] < s.points.at(-1)![2]
   )
     fail("笔画时间倒退");
+  if (at >= 0) {
+    // 写时复制：调用方可能只浅复制了 strokes 数组
+    s = { ...s, points: s.points.slice(), chunks: s.chunks.slice() };
+    d.strokes[at] = s;
+  }
   s.chunks.push({ from: s.points.length, count: c.points.length, end: c.end });
   s.points.push(...c.points);
   s.closed = c.end;
@@ -423,6 +491,7 @@ export function startGame(
     categoryTieSeed?: number;
     themeTieSeed?: number;
     themeRandomIndex?: number;
+    wordDecks?: Record<string, WordCard[]>;
   },
 ): Game {
   if (
@@ -460,6 +529,7 @@ export function startGame(
           themeVotes: {},
           themeTieSeed: opt.themeTieSeed ?? 0,
           themeRandomIndex: opt.themeRandomIndex ?? 0,
+          ...(opt.wordDecks ? { wordDecks: structuredClone(opt.wordDecks) } : {}),
           verdictVotes: {},
           verdictResults: [],
           awardVotes: {},
@@ -523,7 +593,7 @@ function resolveCategory(s: Game, now: number) {
   s.deadline = now + 30000;
 }
 function finishTurn(s: Game, now: number) {
-  for (const stroke of s.drawings.shared.strokes) stroke.closed = true;
+  closeDrawing(s, "shared");
   s.turn++;
   s.done = [];
   if (s.turn >= s.players.length * 2) {
@@ -545,6 +615,18 @@ function decide(s: Game, now: number) {
     s.winner = "fake";
     s.deadline = 0;
   }
+}
+function wordDeck(s: Game) {
+  return s.wordDecks?.[s.theme ? (TP_WORD_POOLS[s.theme] ?? TP_FREE_POOL) : TP_FREE_POOL];
+}
+function dealWords(s: Game) {
+  const deck = wordDeck(s);
+  if (!deck) return;
+  // 只留本局用的词池，其余丢掉，存档更小
+  s.wordDecks = { [s.theme ? (TP_WORD_POOLS[s.theme] ?? TP_FREE_POOL) : TP_FREE_POOL]: deck };
+  s.wordOffers = {};
+  s.wordRerolls = {};
+  for (const p of s.players) s.wordOffers[p.id] = deck.splice(0, WORD_OFFER_SIZE);
 }
 function resolveTheme(s: Game, now: number) {
   const votes = Object.values(s.themeVotes ?? {}),
@@ -632,7 +714,7 @@ function awardTotals(s: Game): AwardResult {
 }
 export function act(state: Game, id: string, a: Action, now: number): Game {
   if (!state.players.some((p) => p.id === id)) fail("不是本局玩家");
-  const s = structuredClone(state);
+  const s = cloneGame(state);
   if (a.type === "NEXT" && s.phase === "REVEAL") {
     if (id !== s.players[0].id) fail("由房主翻页");
     if (s.cursor >= s.players.length * (s.steps + 1) - 1) s.phase = "RESULT";
@@ -691,7 +773,7 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
     if (
       !Number.isInteger(a.theme) ||
       a.theme < 0 ||
-      a.theme > 6 ||
+      a.theme >= TP_THEMES.length ||
       Object.hasOwn(s.themeVotes!, id)
     )
       fail("无效或重复主题投票");
@@ -726,6 +808,15 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
     s.categoryVotes![id] = a.category;
     if (Object.keys(s.categoryVotes!).length === s.players.length)
       resolveCategory(s, now);
+  } else if (s.mode === "tp" && s.phase === "PROMPT" && a.type === "WORD_REROLL") {
+    if (s.done.includes(id)) fail("已经提交");
+    const deck = wordDeck(s),
+      used = s.wordRerolls?.[id] ?? 0;
+    if (!deck || !s.wordOffers) fail("本局没有词库");
+    if (used >= WORD_REROLLS) fail("换词次数用完了");
+    if (!deck!.length) fail("词库里的词用完了，请自己写一个");
+    s.wordOffers![id] = deck!.splice(0, WORD_OFFER_SIZE);
+    s.wordRerolls![id] = used + 1;
   } else if (s.mode === "tp") {
     if (s.done.includes(id)) fail("已经提交");
     if (s.phase === "PROMPT" && a.type === "TEXT") {
@@ -745,7 +836,7 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
           author: id,
           drawingId: task.id,
         });
-        for (const st of s.drawings[task.id]?.strokes ?? []) st.closed = true;
+        closeDrawing(s, task.id);
       } else if (task.kind === "text" && a.type === "TEXT") {
         const text = String(a.text).trim();
         if (!text || Array.from(text).length > 40) fail("请填写1–40字");
@@ -781,11 +872,12 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
 }
 export function tick(state: Game, now: number): Game {
   if (!state.deadline || now < state.deadline) return state;
-  const s = structuredClone(state);
+  const s = cloneGame(state);
   if (s.mode === "tp" && s.phase === "THEME") resolveTheme(s, now);
   else if (s.mode === "tp" && s.phase === "THEME_RESULT") {
     s.phase = "PROMPT";
     s.deadline = now + 60000;
+    dealWords(s);
   } else if (s.mode === "tp" && s.phase === "VERDICT") resolveVerdict(s);
   else if (s.mode === "tp" && s.phase === "AWARD") resolveAward(s);
   else if (s.mode === "tp" && (s.phase === "PROMPT" || s.phase === "TASK")) {
@@ -804,7 +896,7 @@ export function tick(state: Game, now: number): Game {
             ? { kind: "drawing", author: p.id, drawingId: t.id, missing: true }
             : { kind: "text", author: p.id, text: "未猜出", missing: true },
         );
-        for (const st of s.drawings[t.id]?.strokes ?? []) st.closed = true;
+        closeDrawing(s, t.id);
       }
     }
     nextTask(s, now);
@@ -829,6 +921,47 @@ const visibleDrawing = (d: Drawing | undefined, aspect = 2): Drawing => ({
   revision: d?.revision ?? 0,
   strokes: (d?.strokes ?? []).map((s) => ({ ...s })),
 });
+const ALBUM_PHASES = [
+  "REVEAL",
+  "VERDICT",
+  "VERDICT_RESULT",
+  "AWARD",
+  "AWARD_RESULT",
+  "RESULT",
+];
+/** 已翻开的传话本页（每本只到当前翻页进度）。 */
+function revealedEntries(s: Game): Entry[][] {
+  if (s.mode !== "tp" || !ALBUM_PHASES.includes(s.phase)) return [];
+  return s.chains.map((es, c) =>
+    es.slice(
+      0,
+      s.phase === "RESULT"
+        ? es.length
+        : Math.max(0, s.cursor - c * (s.steps + 1) + 1),
+    ),
+  );
+}
+/**
+ * 这位玩家（或旁观者）现在有权看的已完成画作：已翻开的传话本页，以及自己当前猜词任务的来源画。
+ * 传话本里的画只在视图中给编号，由客户端按编号取一次并缓存（dp:drawings），
+ * 不再随每次翻页/投票把整本画作重复广播给每个人。
+ */
+export function visibleDrawingIds(s: Game, id: string): Set<string> {
+  const ids = new Set<string>();
+  for (const es of revealedEntries(s))
+    for (const e of es) if (e.kind === "drawing" && e.drawingId) ids.add(e.drawingId);
+  const t = s.players.some((p) => p.id === id) ? taskFor(s, id) : null;
+  if (t?.source.kind === "drawing" && t.source.drawingId) ids.add(t.source.drawingId);
+  return ids;
+}
+export function drawingsFor(s: Game, id: string, wanted: unknown): Record<string, Drawing> {
+  if (!Array.isArray(wanted) || wanted.length > 120) fail("画作编号无效");
+  const ok = visibleDrawingIds(s, id),
+    out: Record<string, Drawing> = {};
+  for (const w of wanted as unknown[])
+    if (typeof w === "string" && ok.has(w)) out[w] = publicDrawing(s.drawings[w], s.paperAspect);
+  return out;
+}
 export function viewFor(s: Game, id: string): GameView {
   const me = s.players.some((p) => p.id === id),
     v: GameView = {
@@ -845,19 +978,24 @@ export function viewFor(s: Game, id: string): GameView {
       submitted: s.done.includes(id),
       cursor: s.cursor,
     };
-  const entry = (e: Entry) => ({
+  const entry = (e: Entry, inline = true) => ({
     ...e,
-    ...(e.kind === "drawing"
-      ? { drawing: visibleDrawing(s.drawings[e.drawingId!], s.paperAspect) }
+    ...(e.kind === "drawing" && inline
+      ? { drawing: publicDrawing(s.drawings[e.drawingId!], s.paperAspect) }
       : {}),
   });
   if (s.mode === "tp") {
     v.theme = s.theme;
+    v.wordMode = s.wordDecks ? "cards" : "free";
     if (s.phase === "THEME") {
       v.themes = TP_THEMES;
       v.completed = Object.keys(s.themeVotes ?? {}).length;
       if (me) v.myThemeVote = s.themeVotes?.[id];
       return v;
+    }
+    if (s.phase === "PROMPT" && me && s.wordOffers?.[id]) {
+      v.wordOffers = structuredClone(s.wordOffers[id]);
+      v.wordRerolls = Math.max(0, WORD_REROLLS - (s.wordRerolls?.[id] ?? 0));
     }
     v.awardResults = structuredClone(s.awardResults ?? []);
     v.verdictResults = structuredClone(s.verdictResults ?? []);
@@ -887,26 +1025,13 @@ export function viewFor(s: Game, id: string): GameView {
       v.task = { ...t, source: entry(t.source) };
       v.drawing = visibleDrawing(s.drawings[t.id], s.paperAspect);
     }
-    if (
-      [
-        "REVEAL",
-        "VERDICT",
-        "VERDICT_RESULT",
-        "AWARD",
-        "AWARD_RESULT",
-        "RESULT",
-      ].includes(s.phase)
-    )
-      v.albums = s.chains.map((es, c) => ({
+    if (ALBUM_PHASES.includes(s.phase))
+      // 只有刚翻开的这一页随广播附上画作，其余页由客户端按编号取一次后缓存
+      v.albums = revealedEntries(s).map((es, c) => ({
         owner: s.players[c],
-        entries: es
-          .slice(
-            0,
-            s.phase === "RESULT"
-              ? es.length
-              : Math.max(0, s.cursor - c * (s.steps + 1) + 1),
-          )
-          .map(entry),
+        entries: es.map((e, k) =>
+          entry(e, s.phase === "REVEAL" && c * (s.steps + 1) + k === s.cursor),
+        ),
       }));
   } else {
     if (s.phase === "CATEGORY") {

@@ -1,6 +1,8 @@
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
+import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
+import { buildWordDecks } from "./tp-words.ts";
 import {
   mkdirSync,
   readdirSync,
@@ -20,6 +22,8 @@ import {
   act,
   tick,
   viewFor,
+  copyDrawing,
+  drawingsFor,
   startGame,
   gameScope,
   taskFor,
@@ -46,6 +50,26 @@ interface Saved {
   game: Game | null;
   updated: number;
   receipts: string[];
+  /** 每位玩家手机报上来的“玩过的词”编号（传情画意词库避重） */
+  seen?: Record<string, string[]>;
+  /** 传情画意出题方式：false＝自由出题（不发词卡）；缺省为词卡 */
+  words?: boolean;
+}
+// 存档时每幅画只序列化一次：画作按“写时复制”更新（内容变了就是新对象），
+// 所以可按对象缓存它的 JSON；投票/翻页时不必把几十幅画重新转一遍字符串。
+const drawingJson = new WeakMap<object, string>();
+const DRAWINGS_MARK = "dp-drawings-" + randomBytes(24).toString("hex"); // 远长于玩家可写的 40 字
+export function savedJson(f: Saved): string {
+  if (!f.game) return JSON.stringify(f);
+  const { drawings, ...game } = f.game;
+  const parts = Object.entries(drawings).map(([k, d]) => {
+    let j = drawingJson.get(d);
+    if (j === undefined) drawingJson.set(d, (j = JSON.stringify(d)));
+    return JSON.stringify(k) + ":" + j;
+  });
+  const base = JSON.stringify({ ...f, game: { ...game, drawings: DRAWINGS_MARK } }),
+    at = base.lastIndexOf(JSON.stringify(DRAWINGS_MARK));
+  return base.slice(0, at) + "{" + parts.join(",") + "}" + base.slice(at + DRAWINGS_MARK.length + 2);
 }
 export class DrawingRoom {
   get code() { return this.file.code; }
@@ -80,7 +104,7 @@ export class DrawingRoom {
     const path = join(this.directory, this.file.code + ".json");
     this.file.updated = Date.now();
     this.file.version = (this.file.version ?? 0) + 1;
-    writeFileSync(path + ".tmp", JSON.stringify(this.file));
+    writeFileSync(path + ".tmp", savedJson(this.file));
     renameSync(path + ".tmp", path);
     writeFileSync(path + ".ink", ""); // snapshot atomically precedes log truncation; ink revisions deduplicate replay
   }
@@ -133,6 +157,7 @@ export class DrawingRoom {
       version: f.version ?? 0,
       mode: f.mode,
       count: f.count,
+      words: f.words !== false,
       host: f.host,
       me: p?.id ?? null,
       players: f.players.map(({ token, ...p }) => ({
@@ -160,6 +185,7 @@ export class DrawingRoom {
     if (
       [
         "COUNT",
+        "WORDS",
         "START",
         "RESTART",
         "NEXT",
@@ -185,6 +211,9 @@ export class DrawingRoom {
       if (!this.file.players.some((x) => x.id === target))
         throw Error("这位玩家已不在房间");
       this.file.players = this.file.players.filter((x) => x.id !== target);
+      forgetSeen(this.file, target);
+    } else if (a.type === "SEEN") {
+      storeSeen(this.file, p.id, (a as { ids?: unknown }).ids);
     } else if (a.type === "TAKE_HOST") {
       if (this.connections.get(this.file.host)?.size) throw Error("房主仍在线");
       this.file.host = p.id;
@@ -206,9 +235,13 @@ export class DrawingRoom {
       )
         throw Error("人数需为3–10且不少于已入座人数");
       this.file.count = a.count;
+    } else if (a.type === "WORDS") {
+      if (this.file.mode !== "tp") throw Error("只有传情画意能选出题方式");
+      this.file.words = !!(a as { on?: unknown }).on;
     } else if (a.type === "READY") p.ready = !p.ready;
     else if (a.type === "LEAVE") {
       this.file.players = this.file.players.filter((x) => x.id !== p.id);
+      forgetSeen(this.file, p.id);
       if (this.file.host === p.id)
         this.file.host = this.file.players[0]?.id ?? "";
     } else if (a.type === "START") {
@@ -228,7 +261,13 @@ export class DrawingRoom {
           categoryVote: true,
           categoryTieSeed: randomInt(60),
           ...(this.file.mode === "tp"
-            ? { themeTieSeed: randomInt(420), themeRandomIndex: randomInt(5) }
+            ? {
+                themeTieSeed: randomInt(420),
+                themeRandomIndex: randomInt(5),
+                ...(this.file.words !== false
+                  ? { wordDecks: buildWordDecks(seenBy(this.file, this.file.players.map((x) => x.id))) }
+                  : {}),
+              }
             : {}),
         },
       );
@@ -271,7 +310,7 @@ export class DrawingRoom {
       if (c.points?.length > 128) throw Error("分片过大");
     }
     const old = g.drawings[doc] ?? emptyDrawing(g.paperAspect),
-      d = structuredClone(old);
+      d = copyDrawing(old); // 写时复制，避免每个分片都深拷贝整幅画
     appendChunk(d, c);
     if (d.revision === old.revision)
       return { doc, chunk: c, revision: d.revision, changed: false };
@@ -299,12 +338,13 @@ export class DrawingRoom {
       req.scope !== this.scope()
     )
       throw Error("不能修改当前画作");
-    const d = (g.drawings[t.id] ??= emptyDrawing(g.paperAspect));
+    const d = copyDrawing(g.drawings[t.id] ?? emptyDrawing(g.paperAspect)); // 写时复制（存档按对象缓存 JSON）
     if (req.revision !== d.revision) throw Error("画作正在保存，请稍后重试");
     if (req.kind === "undo") d.strokes.pop();
     else if (req.kind === "clear") d.strokes = [];
     else throw Error("无效修改");
     d.revision++;
+    g.drawings[t.id] = d;
     this.save();
   }
 }
@@ -482,6 +522,14 @@ export function attachDrawingParty(io: Server, directory: string) {
       r.edit(p, req);
       broadcast(r);
       return { snapshot: r.snapshot(req.token) };
+    });
+    // 传话本里已翻开的画作按编号取，客户端缓存；只返回这位玩家（或旁观者）有权看的
+    handle("dp:drawings", (req) => {
+      const r = find(req.code);
+      if (socket.data.dpRoom !== r) throw Error("先进入房间");
+      const g = r.file.game;
+      if (!g) return { drawings: {} };
+      return { drawings: drawingsFor(g, r.player(socket.data.dpToken)?.id ?? "", req.ids) };
     });
     handle("dp:stroke", (req) => {
       const { r, p } = authorized(req);

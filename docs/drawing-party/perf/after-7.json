@@ -1,0 +1,75 @@
+{
+  "players": 7,
+  "pointsPerDrawing": 1500,
+  "node": "v24.14.0",
+  "drawing": {
+    "chunks": 2520,
+    "chunkAckMs": {
+      "p50": 7,
+      "p95": 12.7,
+      "max": 393.5
+    },
+    "serverCpuMs": 4203,
+    "wallMs": 39916,
+    "wireBytesPerPlayer": 93789
+  },
+  "reveal": {
+    "actions": 154,
+    "wallMs": 4131,
+    "serverCpuMs": 1844,
+    "rawJsonBytesPerPlayerTotal": 1811800,
+    "drawingFetchBytesPerPlayer": 0,
+    "wireBytesPerPlayerTotal": 143902,
+    "flip": {
+      "count": 42,
+      "rawBytesPerPlayer": {
+        "p50": 25514,
+        "max": 37018
+      },
+      "ackMs": {
+        "p50": 13.6,
+        "p95": 20.7
+      },
+      "allPlayersReceivedMs": {
+        "p50": 13.6,
+        "p95": 20.1
+      }
+    },
+    "verdictVote": {
+      "count": 49,
+      "rawBytesPerPlayer": {
+        "p50": 8287,
+        "max": 14228
+      },
+      "ackMs": {
+        "p50": 10.1,
+        "p95": 12.4
+      },
+      "allPlayersReceivedMs": {
+        "p50": 9.6,
+        "p95": 12.2
+      }
+    },
+    "awardVote": {
+      "count": 49,
+      "rawBytesPerPlayer": {
+        "p50": 9183,
+        "max": 15891
+      },
+      "ackMs": {
+        "p50": 10.2,
+        "p95": 15.2
+      },
+      "allPlayersReceivedMs": {
+        "p50": 10,
+        "p95": 14.8
+      }
+    },
+    "resultPage": {
+      "phase": "AWARD_RESULT 翻页",
+      "rawBytesPerPlayer": 15476,
+      "ackMs": 13.9,
+      "lastArrivalMs": 13.5
+    }
+  }
+}

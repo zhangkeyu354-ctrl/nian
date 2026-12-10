@@ -45,6 +45,11 @@ type Props = {
 };
 type Banner = { key: string; text: string; sub?: string; tone?: string };
 
+/** 主题图标（StudioArt 里的序号）；旧存档主题名也有图标 */
+const themeIcon = (t?: string) =>
+  t === undefined
+    ? 6
+    : ({ 网络: 0, 影视: 0, 成语: 1, 童话与神话: 2, 童话故事: 2, 动漫: 3, "游戏·歌曲·热梗": 0, 歌名: 4, 歌词: 4, 随机: 5, 自定义: 6, 经典: 7 } as Record<string, number>)[t] ?? 7;
 export function Studio(p: Props) {
   const { v, mode, me, host, connected } = p;
   const [menu, setMenu] = useState(false),
@@ -201,6 +206,7 @@ export function Studio(p: Props) {
       onFocus={() => setFocused(!focused)}
       focused={focused}
       onBusy={p.onBusy}
+      readOnly={read}
     />
   );
   const form = (label: string, big = false) => (
@@ -222,11 +228,16 @@ export function Studio(p: Props) {
             v.phase === "PROMPT"
               ? v.theme
                 ? ({
-                    影视: "写一个你想到的影视作品或情节",
+                    网络: "写一个影视、游戏、歌名或网络热梗",
+                    影视: "写一个影视、游戏、歌名或网络热梗",
                     成语: "写一个成语",
-                    童话故事: "写一个你想到的童话故事",
-                    动漫: "写一个你想到的动漫作品或情节",
-                    歌词: "写一句你想到的歌词",
+                    童话与神话: "写一个童话、神话人物或故事",
+                    动漫: "写一个你想到的动漫作品或角色",
+                    "游戏·歌曲·热梗": "写一个影视、游戏、歌名或网络热梗",
+                    经典: "写一个能画出来的词",
+                    童话故事: "写一个童话、神话人物或故事",
+                    歌名: "写一个影视、游戏、歌名或网络热梗",
+                    歌词: "写一个影视、游戏、歌名或网络热梗",
                   }[v.theme] ?? "按主题写一句题目")
                 : "例如：骑着恐龙去上班"
               : "大胆猜，跑偏才好玩"
@@ -427,7 +438,11 @@ export function Studio(p: Props) {
         {mode === "tp" && v.phase === "THEME" && (
           <div className="st-ballot tp-theme-ballot">
             <div className="st-category-grid tp-theme-grid">
-              {v.themes?.map((theme, i) => (
+              {/* “经典”排在最前；按钮仍按原序号投票 */}
+              {v.themes
+                ?.map((theme, i) => [theme, i] as const)
+                .sort((a, b) => Number(b[0] === "经典") - Number(a[0] === "经典"))
+                .map(([theme, i]) => (
                 <button
                   key={theme}
                   className={v.myThemeVote === i ? "is-mine" : ""}
@@ -437,7 +452,7 @@ export function Studio(p: Props) {
                     act({ type: "THEME_VOTE", theme: i }, "select")
                   }
                 >
-                  <ThemeIcon index={i} />
+                  <ThemeIcon index={themeIcon(theme)} />
                   {theme}
                   <span className="st-check" aria-hidden="true" />
                 </button>
@@ -455,17 +470,9 @@ export function Studio(p: Props) {
         )}
         {mode === "tp" && v.phase === "THEME_RESULT" && (
           <div className="tp-theme-result">
-            <ThemeIcon
-              index={
-                v.theme
-                  ? ["影视", "成语", "童话故事", "动漫", "歌词"].indexOf(
-                      v.theme,
-                    )
-                  : 6
-              }
-            />
+            <ThemeIcon index={themeIcon(v.theme)} />
             <h1>本局主题：{v.theme ?? "自定义"}</h1>
-            <p>题目由你来写，脑洞由大家接力</p>
+            <p>{v.wordMode === "free" ? "自由出题，写什么都行" : "可以点系统给的词，也可以自己写"}</p>
           </div>
         )}
         {mode === "fa" && v.phase === "CATEGORY" && (
@@ -528,6 +535,39 @@ export function Studio(p: Props) {
                   ? `写一句「${v.theme}」类的题目`
                   : "故事，从你这句话开始"}
               </h1>
+              {!!v.wordOffers?.length && (
+                <div className="tp-word-offers" aria-label="词库候选">
+                  <span className="tp-word-hint">
+                    {v.theme ? "从词库挑一个：" : "没灵感？点一个："}
+                  </span>
+                  <div className="tp-word-chips">
+                    {v.wordOffers.map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        className={
+                          "tp-word-chip" + (p.input === w.text ? " is-picked" : "")
+                        }
+                        aria-pressed={p.input === w.text}
+                        onClick={() => {
+                          feel("select");
+                          p.setInput(w.text);
+                        }}
+                      >
+                        {w.text}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="tp-word-reroll"
+                      disabled={locked || !v.wordRerolls}
+                      onClick={() => act({ type: "WORD_REROLL" }, "tap")}
+                    >
+                      换一组{v.wordRerolls ? ` · ${v.wordRerolls}` : ""}
+                    </button>
+                  </div>
+                </div>
+              )}
               {form("给朋友写个题目", true)}
             </div>
           ))}
@@ -1088,7 +1128,8 @@ function bannerFor(
     return { text: "本局主题：" + (v.theme ?? "自定义"), tone: "me" };
   if (v.phase === "THEME")
     return { text: "选个主题", sub: "每个人写一句，再让脑洞接力" };
-  if (v.phase === "PROMPT") return { text: "写一个题目", sub: "越离谱越好玩" };
+  // 出题页不弹横幅：本子上已经写着“写一句…题目”，横幅会挡住词卡和输入框
+  if (v.phase === "PROMPT") return null;
   if (v.phase === "TASK")
     return v.task?.kind === "drawing"
       ? { text: "开始画！", sub: v.task.source.text, tone: "me" }

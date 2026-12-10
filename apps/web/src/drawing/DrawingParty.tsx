@@ -17,6 +17,7 @@ import { Board } from "./Board.tsx";
 import { drawingId } from "./id.ts";
 import { paint } from "./render.ts";
 import { feel } from "./feel.ts";
+import { useSeenSync } from "../seen.ts";
 import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { KickButton } from "../KickButton.tsx";
 import { Portrait } from "./StudioArt.tsx";
@@ -28,6 +29,7 @@ interface Snapshot {
   version: number;
   mode: Mode;
   count: number;
+  words?: boolean;
   host: string;
   me: string | null;
   players: { id: string; name: string; ready: boolean; connected: boolean }[];
@@ -68,7 +70,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
   const state = useRef({ snap, code });
   state.current = { snap, code };
   useRoomErrorToast(error);
-  const dpv = snap?.view as any;
+  const dpv = snap?.view as any; // 只读身份/阶段，不用画作
   const dpMyTurn = !!dpv && !!snap?.me && (
     (dpv.mode === "tp" && (dpv.phase === "PROMPT" || dpv.phase === "TASK") && !dpv.submitted) ||
     (dpv.mode === "fa" && ((dpv.phase === "DRAW" && dpv.turn === snap.me) || (dpv.phase === "VOTE" && !dpv.submitted) || (dpv.phase === "GUESS" && dpv.role === "fake")))
@@ -151,8 +153,54 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
       clearInterval(timer);
     };
   }, []);
-  const v = snap?.view,
-    scope = v ? gameScope(v) : "lobby",
+  // 传话本画作缓存：服务器只在翻开那一刻附上新画，其余按编号取一次（dp:drawings），
+  // 之后每次广播都复用同一个对象，画布不会因为别人投票而整幅重画。
+  const gallery = useRef(new Map<string, Drawing>()),
+    fetching = useRef(new Set<string>()),
+    [galleryVersion, setGalleryVersion] = useState(0);
+  const rawView = snap?.view;
+  useEffect(() => {
+    if (!rawView?.albums) return;
+    const missing: string[] = [];
+    let added = false;
+    for (const a of rawView.albums)
+      for (const e of a.entries) {
+        if (e.kind !== "drawing" || !e.drawingId) continue;
+        const key = rawView.id + "/" + e.drawingId;
+        if (gallery.current.has(key)) continue;
+        if (e.drawing) {
+          gallery.current.set(key, e.drawing);
+          added = true;
+        } else if (!fetching.current.has(key)) missing.push(e.drawingId);
+      }
+    if (added) setGalleryVersion((n) => n + 1);
+    if (!missing.length) return;
+    const game = rawView.id;
+    missing.forEach((id) => fetching.current.add(game + "/" + id));
+    request("dp:drawings", { code: state.current.code, ids: missing })
+      .then((r) => {
+        for (const [id, d] of Object.entries(r.drawings ?? {}))
+          gallery.current.set(game + "/" + id, d as Drawing);
+        setGalleryVersion((n) => n + 1);
+      })
+      .catch(() => {})
+      .finally(() => missing.forEach((id) => fetching.current.delete(game + "/" + id)));
+  }, [rawView]);
+  const v = useMemo(() => {
+    if (!rawView?.albums) return rawView;
+    return {
+      ...rawView,
+      albums: rawView.albums.map((a) => ({
+        ...a,
+        entries: a.entries.map((e) =>
+          e.kind === "drawing" && e.drawingId
+            ? { ...e, drawing: gallery.current.get(rawView.id + "/" + e.drawingId) }
+            : e,
+        ),
+      })),
+    };
+  }, [rawView, galleryVersion]);
+  const scope = v ? gameScope(v) : "lobby",
     host = !!snap?.me && snap.host === snap.me,
     my = snap?.players.find((p) => p.id === snap.me),
     canAct = connected && !busy;
@@ -177,6 +225,13 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
       delete (window as any).render_game_to_text;
     };
   }, [snap, connected]);
+  // 词库避重：手机记下见过的候选词，回到房间大厅时报给服务器，下局开局避开
+  useSeenSync(
+    "tp",
+    { code: mode === "tp" ? snap?.code : undefined, seated: !!snap?.me, inGame: !!v },
+    mode === "tp" ? (v?.wordOffers ?? []).map((w) => w.id) : [],
+    (ids) => void request("dp:action", { code: state.current.code, token: token(), op: op(), scope: "lobby", action: { type: "SEEN", ids } }).catch(() => {}),
+  );
   const submit = async (action: object) => {
     if (!snap) return;
     setBusy(true);
@@ -647,6 +702,33 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+              {snap.mode === "tp" && (
+                <div className="lb-field is-inline">
+                  <span>出题</span>
+                  {host ? (
+                    <div className="lb-seg is-small" role="group" aria-label="出题方式">
+                      {([
+                        [true, "给词卡"],
+                        [false, "自由出题"],
+                      ] as const).map(([on, label]) => (
+                        <button
+                          key={label}
+                          aria-pressed={(snap.words !== false) === on}
+                          disabled={!canAct}
+                          onClick={() => {
+                            feel("tap");
+                            void submit({ type: "WORDS", on } as any);
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <b>{snap.words !== false ? "给词卡（也能自己写）" : "自由出题"}</b>
+                  )}
                 </div>
               )}
               <div className="lb-room-actions">
