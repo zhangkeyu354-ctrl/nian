@@ -2,8 +2,8 @@ import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
-  CLAIM_MS, HAND, MAX_PLAYERS, MIN_PLAYERS, MODE_NAME, PUNCT, VOTE_MS, ARRANGE_MS, handKey, renderDeclaration,
-  type Declaration, type Mode, type Tile, type WMEvent, type WMView,
+  CLAIM_MS, HAND, MAX_PLAYERS, POOL_NAME, POOL_HINT, MIN_PLAYERS, MODE_NAME, PUNCT, VOTE_MS, ARRANGE_MS, handKey, renderDeclaration,
+  type CharPoolId, type Declaration, type Mode, type Tile, type WMEvent, type WMView,
 } from "../../../../packages/word-mahjong/src/index.ts";
 import { WM_EMOTES, type WMClientCommand, type WMRoomSnapshot } from "../../../../packages/shared/src/wm-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
@@ -143,6 +143,17 @@ function Lobby({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
         </ul>
         {host && <button className="wm-btn wm-dashed" data-testid="wm-add-bot" disabled={n >= MAX_PLAYERS} onClick={() => act({ type: "ADD_BOT" })}>{n >= MAX_PLAYERS ? `最多 ${MAX_PLAYERS} 人` : "＋ 加一个人机（只会打牌，不会胡）"}</button>}
         {host && humans.length > 1 && <HostKickList players={humans.map((p) => ({ id: p.playerId, name: p.name }))} me={snap.mySeat} onKick={(id) => act({ type: "KICK", playerId: id })} />}
+      </section>
+      <section className="wm-sec wm-pool" data-testid="wm-pool">
+        <h4>字池 <small>{host ? "房主选，开局前可换" : "房主来选"}</small></h4>
+        <div className="wm-pool-row">
+          {(["spoken", "mixed", "written"] as CharPoolId[]).map((id) => (
+            <button key={id} className={"wm-btn wm-pool-btn" + (snap.pool === id ? " on" : "")} disabled={!host} aria-pressed={snap.pool === id}
+              onClick={() => { if (snap.pool !== id) void act({ type: "SET_POOL", pool: id }); }}>
+              <b>{POOL_NAME[id]}</b><small>{POOL_HINT[id]}</small>
+            </button>
+          ))}
+        </div>
       </section>
       <section className="wm-sec wm-howto">
         <h4>三句话学会</h4>

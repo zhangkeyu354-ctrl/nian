@@ -335,3 +335,12 @@ button.wm-tile:active { transform: translateY(2px) scale(.96, 1.04); }
   .wm-stamp-seal, .wm-seal, .reveal .wm-tile, .reveal .wm-p, .wm-reveal-text span, .wm-tile.fresh, .wm-tile.land, .wm-tile.sel, .wm-tile.sel::after, .wm-arrow-mark, .wm-game.quake, .wm-hand.shake, .wm-confetti, .wm-spot.on .wm-tile, .wm-share .wm-grade, .wm-final.done .wm-share .wm-tile { animation: none !important; }
   .wm-confetti { display: none; }
 }
+
+/* 字池选择 */
+.wm-pool-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wm-pool-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; min-width: 0; padding: 8px 6px; line-height: 1.25; white-space: normal; text-align: center; }
+.wm-pool-btn b { font-size: 15px; }
+.wm-pool-btn small { font-size: 11px; overflow-wrap: anywhere; opacity: .7; font-weight: 400; }
+.wm-pool-btn.on { border-color: var(--wm-accent); box-shadow: inset 0 0 0 1.5px var(--wm-accent), 0 3px 0 #f3c9a4; background: #fff4ea; color: var(--wm-ink); }
+.wm-pool-btn:disabled { opacity: 1; cursor: default; }
+.wm-pool-btn:disabled:not(.on) { opacity: .55; }

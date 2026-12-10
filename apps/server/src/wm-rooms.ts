@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wri
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
+  type CharPoolId,
   MAX_PLAYERS, MIN_PLAYERS, botDiscard, createWM, nextDealer, reduceWM, viewForWM,
   type Command, type WMState,
 } from "../../../packages/word-mahjong/src/index.ts";
@@ -34,6 +35,8 @@ export interface WMRoomFile {
   /** 累计胡牌次数（playerId → 次数） */
   wins: Record<string, number>;
   exhausts: number;
+  /** 字池版本（旧房间没有，按混合版） */
+  pool?: CharPoolId;
   /** 本局结果已经记进累计 */
   scored: boolean;
   commands: Command[];
@@ -56,7 +59,7 @@ export class WMRoom {
   get code() { return this.file.code; }
   private create() {
     const names = this.file.lineup.map((id) => this.file.players.find((p) => p.playerId === id)?.name ?? "离开的玩家");
-    return createWM(names, { seed: this.file.seed, dealer: this.file.dealer });
+    return createWM(names, { seed: this.file.seed, dealer: this.file.dealer, pool: this.file.pool ?? "mixed" });
   }
   me(token: string) {
     return (token ? this.file.players.find((x) => x.token === token) : undefined) ?? fail("NOT_SEATED");
@@ -90,6 +93,9 @@ export class WMRoom {
       if (t === "REMOVE_BOT" && !this.file.players.some((p) => p.playerId === action.playerId && p.bot)) fail("BAD_ACTION");
       if (action.playerId === me.playerId) fail("BAD_ACTION");
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
+    } else if (t === "SET_POOL") {
+      if (!["spoken", "written", "mixed"].includes(action.pool)) fail("BAD_ACTION");
+      this.file.pool = action.pool;
     } else if (t === "START") {
       const n = this.file.players.length;
       if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("WM_COUNT");
@@ -209,6 +215,7 @@ export class WMRoom {
       serverNow: now,
       match: this.file.match,
       exhausts: this.file.exhausts,
+      pool: this.file.pool ?? "mixed",
       view: this.state ? viewForWM(this.state, this.file.stage === "game" ? seat : -1) : null,
     };
   }

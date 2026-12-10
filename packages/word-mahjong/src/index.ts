@@ -4,9 +4,9 @@
  * 胡牌不做自动判定：引擎只检查牌是否用对（14 张、白板填了字、箭头不在首位），
  * 句子/词语算不算数由其他玩家投票决定。
  */
-import { CHAR_POOL } from "./chars.ts";
+import { CHAR_POOL, POOLS, POOL_NAME, POOL_HINT, SPOKEN_POOL, MIXED_POOL, type CharPoolId } from "./chars.ts";
 
-export { CHAR_POOL };
+export { CHAR_POOL, POOLS, POOL_NAME, POOL_HINT, SPOKEN_POOL, MIXED_POOL, type CharPoolId };
 
 /** c=字牌 b=白板 a=左箭头 */
 export type TileKind = "c" | "b" | "a";
@@ -155,10 +155,10 @@ export function buildDeck(seed: number, pool: ReadonlyArray<readonly [string, nu
   return deck.map((t, id) => ({ id, ...t }));
 }
 
-export function createWM(names: string[], opts: { seed: number; dealer: number }): WMState {
+export function createWM(names: string[], opts: { seed: number; dealer: number; pool?: CharPoolId }): WMState {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) fail(`文字麻将需要 ${MIN_PLAYERS}–${MAX_PLAYERS} 人。`);
   if (!(opts.dealer >= 0 && opts.dealer < names.length)) fail("庄家座位无效。");
-  const wall = buildDeck(opts.seed);
+  const wall = buildDeck(opts.seed, POOLS[opts.pool ?? "written"]);
   const players: Player[] = names.map((name) => ({ name, hand: [], discards: [] }));
   for (let r = 0; r < HAND; r++) for (let i = 0; i < names.length; i++) players[(opts.dealer + i) % names.length].hand.push(wall.shift()!);
   const s: WMState = {
