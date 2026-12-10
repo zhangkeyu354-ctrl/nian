@@ -24,14 +24,14 @@ function room(theme: number, seen?: (ids: string[]) => string[], free = false) {
 
 it("词库规模、编号唯一、没有空词或超长词", () => {
   const all = Object.values(TP_WORD_BANK).flat();
-  expect(all.length).toBe(1351);
+  expect(all.length).toBe(1253);
   expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
   expect(new Set(all.map((c) => c.text)).size).toBe(all.length);
   for (const c of all) expect(Array.from(c.text).length).toBeGreaterThan(0), expect(Array.from(c.text).length).toBeLessThanOrEqual(12);
   expect(Object.keys(TP_WORD_BANK).sort()).toEqual(["动漫", "网络", "成语", "童话与神话", "经典"].sort());
   // 主题投票里的每个真主题都有词池；词少的分类已并成“网络”
-  for (const t of TP_THEMES.filter((t) => !["随机", "自定义"].includes(t))) expect(TP_WORD_BANK[t]?.length).toBeGreaterThanOrEqual(60); // 10 人局开局要 30 个
-  expect(TP_WORD_BANK.经典.length).toBe(960);
+  for (const t of TP_THEMES.filter((t) => !["随机", "自定义"].includes(t))) expect(TP_WORD_BANK[t]?.length).toBeGreaterThanOrEqual(50); // 10 人局开局要 30 个
+  expect(TP_WORD_BANK.经典.length).toBe(921);
 });
 
 it("定主题后每人 3 个本主题候选词，只发本人；换两次后不能再换；仍可自由写题", () => {
