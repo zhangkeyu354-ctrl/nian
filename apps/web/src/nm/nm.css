@@ -532,3 +532,6 @@
   .nm-final .nm-table th, .nm-final .nm-table td { padding: 5px 4px; }
   .nm-final .nm-coop-final b { font-size: 30px; }
 }
+.nm-vicon { display: block; width: 44px; height: 44px; background-repeat: no-repeat; background-size: 250% auto; background-position: 50% 100%; filter: drop-shadow(0 3px 4px #0006); transition: transform .2s var(--nm-spring); }
+.nm-vtile.on .nm-vicon { transform: scale(1.12) rotate(-4deg); }
+.nm-final-links.one { grid-template-columns: 1fr; }

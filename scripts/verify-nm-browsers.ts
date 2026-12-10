@@ -306,6 +306,46 @@ const scenarios: Record<string, () => Promise<void>> = {
     await close(a, b);
   },
 };
+// 派对房：房主建派对房、客人用房号进，选牛头王开局，打完回到派对房结算，再「换一款」回派对房大厅
+scenarios.party = async () => {
+  const a = await phone();
+  const b = await phone();
+  await a.goto(base + "/?party=new");
+  await a.locator(".party-lobby").waitFor();
+  const code = new URL(a.url()).searchParams.get("party")!;
+  await b.goto(base + "/?party=" + code);
+  await b.locator(".party-lobby").waitFor();
+  await a.locator('.party-games button[data-game="nm"]').click();
+  await a.locator(".party-detail .party-start-button").click();
+  for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 15000 }).catch(() => {});
+  await a.getByTestId("nm-lobby").waitFor({ timeout: 20000 });
+  await b.getByTestId("nm-lobby").waitFor({ timeout: 20000 });
+  await shot(a, "party-host-lobby"); await shot(b, "party-guest-lobby");
+  await checkLayout(a, "派对房 房主大厅"); await checkLayout(b, "派对房 客人大厅");
+  await setEnd("rounds", "1")(a);
+  await a.waitForTimeout(300);
+  await a.getByTestId("nm-start").click();
+  await a.getByTestId("nm-game").waitFor({ timeout: 20000 });
+  await b.getByTestId("nm-game").waitFor({ timeout: 20000 });
+  await shot(a, "party-host-game"); await shot(b, "party-guest-game");
+  await checkLayout(a, "派对房 房主"); await checkLayout(b, "派对房 客人");
+  // 客人刷新后回到原座位
+  await b.reload();
+  await b.getByRole("button", { name: "我看懂了" }).click({ timeout: 8000 }).catch(() => {});
+  await b.getByTestId("nm-game").waitFor({ timeout: 20000 });
+  const v = (await snap(b)).view;
+  assert.equal(v.players[v.me].name !== undefined, true);
+  const r = await play([a, b], "party");
+  for (const p of [a, b]) await p.locator(".party-result").waitFor({ timeout: 30000 });
+  await shot(a, "party-host-result"); await shot(b, "party-guest-result");
+  await b.locator(".party-result").getByText("这局结束了").click();
+  await shot(b, "party-guest-result-open");
+  await b.getByRole("button", { name: "换一款", exact: true }).click();
+  await a.locator(".party-lobby").waitFor({ timeout: 15000 });
+  await b.locator(".party-lobby").waitFor({ timeout: 15000 });
+  results.push(`派对房 2 人：进入、刷新回座位、打完 ${(await snap(a))?.view?.round ?? "?"} 轮到结算（选排 ${r.chose} 次）、回派对房结算、换一款回大厅`);
+  await close(a, b);
+};
 for (const variant of ["mountain", "cow", "oddeven", "pass", "varlen", "flip"]) {
   scenarios[variant] = async () => {
     const { a, b } = await room(variant, setEnd("rounds", "1"), 1);

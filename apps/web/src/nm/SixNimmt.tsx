@@ -47,7 +47,7 @@ function NMRoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="nm" code={code} host={!token && host} buttonClass="nm-btn nm-host-btn" tokenKey={"nm-seat-" + code} actionTarget=".nm-top, .nm-lobby .nm-lobby-head">
       <div className="nm-world" data-testid="nm-root">
         {!net.connected && <div className="nm-reconnect" role="status">网络断了，正在重连…</div>}
-        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} /> : <Game key={snap.match} net={net} snap={snap} />}
+        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="nm-emote-pops" aria-live="polite">
           {net.emotes.map((e) => <div key={e.at + e.name} className="nm-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
@@ -96,7 +96,7 @@ const VARIANT_ORDER: Variant[] = ["classic", "pass", "varlen", "oddeven", "mount
 const VARIANT_ICON: Record<Variant, string> = { classic: "face-1", pass: "sp-shift", varlen: "face-3", oddeven: "oddeven", mountain: "mountain", cow: "cow", flip: "flip", coop: "buffalo" };
 const endText = (e: EndRule) => (e.kind === "score" ? `有人到 ${e.target} 分结束` : e.kind === "rounds" ? `打 ${e.rounds} 轮结束` : "锦标赛：固定 3 轮");
 
-function Lobby({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
+function Lobby({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boolean }) {
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const host = !!me?.host;
   const n = snap.players.length;
@@ -121,7 +121,7 @@ function Lobby({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
         <Logo small />
       </div>
 
-      <section className="nm-card-sec nm-invite">
+      {!party && <section className="nm-card-sec nm-invite">
         <div>
           <small>房间号</small>
           <b className="nm-code-big">{snap.code}</b>
@@ -129,14 +129,14 @@ function Lobby({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
         <button className="nm-btn" onClick={() => { feel("tap"); void navigator.clipboard?.writeText(location.href).then(() => { setCopied(true); toast("邀请链接已复制，发给朋友就能加入", "success", 2200); }, () => toast("复制失败，请手动复制地址栏", "warn")); }}>
           {copied ? "已复制链接" : "复制邀请链接"}
         </button>
-      </section>
+      </section>}
 
       <section className="nm-card-sec">
         <h4>玩法 {!host && <small>（房主来选）</small>}</h4>
         <div className="nm-variants">
           {VARIANT_ORDER.map((v) => (
             <button key={v} className={"nm-vtile" + (snap.variant === v ? " on" : "")} disabled={!host} aria-pressed={snap.variant === v} data-testid={"nm-variant-" + v} onClick={() => act({ type: "SET_VARIANT", variant: v })}>
-              <Pic name={VARIANT_ICON[v]} size={44} />
+              {VARIANT_ICON[v].startsWith("face") ? <span className="nm-vicon" aria-hidden="true" style={{ backgroundImage: `url(${nmArt(VARIANT_ICON[v])})` }} /> : <Pic name={VARIANT_ICON[v]} size={44} />}
               <span>{VARIANTS[v].name}</span>
             </button>
           ))}
@@ -213,7 +213,7 @@ function Lobby({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
         <button className="nm-btn nm-ghost" onClick={() => setRules(true)}>完整规则</button>
       </section>
 
-      <a className="nm-btn nm-ghost" href="/">回大厅</a>
+      {!party && <a className="nm-btn nm-ghost" href="/">回大厅</a>}
       {msg && <p className="nm-error">{msg}</p>}
       <div className="nm-dock">
         {host ? (
@@ -320,7 +320,7 @@ function describe(e: NMEvent, v: NMView): string | null {
 
 type SpecialPick = { special: Special; who?: number; card?: number; from?: number; order: number[] };
 
-function Game({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
+function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boolean }) {
   const v = snap.view!;
   const me = v.me;
   const coop = !!v.coop;
@@ -481,7 +481,7 @@ function Game({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
     const t = setTimeout(() => setShowFinal(true), 1400);
     return () => clearTimeout(t);
   }, [v.phase, staging]);
-  if (v.phase === "FINISHED" && showFinal) return <Final net={net} snap={snap} log={log} />;
+  if (v.phase === "FINISHED" && showFinal) return <Final net={net} snap={snap} log={log} party={party} />;
 
   const rows = disp?.rows ?? v.rows;
   const marks = disp?.marks ?? v.marks;
@@ -498,8 +498,8 @@ function Game({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
     <div className={"nm-game" + (urgent ? " my-turn" : "") + (coop ? " coop" : "") + (staging ? " staging" : "") + (n > 5 ? " many" : "")} data-testid="nm-game" data-phase={v.phase}>
       <header className="nm-top">
         <div className="nm-title" data-testid="nm-round">
-          <b>{VARIANTS[variant].name}</b>
-          <small>{coop ? "合作" : `第 ${v.round} 轮 · ${endInfo}`}</small>
+          <b>{VARIANTS[variant].name.replace(/^合作：/, "")}</b>
+          <small>{coop ? "合作模式" : `第 ${v.round} 轮 · ${endInfo}`}</small>
         </div>
         <Timer deadline={staging ? null : v.deadline} total={staging ? 0 : timerTotal} now={net.now} urgent={urgent} />
         <button className="nm-btn nm-tool" aria-label="发表情" onClick={() => { feel("tap"); setEmoteOpen(!emoteOpen); setMenu(false); }}><span aria-hidden="true">☺</span>表情</button>
@@ -514,7 +514,7 @@ function Game({ net, snap }: { net: Net; snap: NMRoomSnapshot }) {
             <button className="nm-btn" onClick={() => { setSoundOn(!sound); setSound(!sound); feel("tap"); }}>音效：{sound ? "开" : "关"}</button>
             <button className="nm-btn" onClick={() => { setRules(true); setMenu(false); }}>规则</button>
             <button className="nm-btn" data-testid="nm-log-open" onClick={() => { setLogOpen(true); setMenu(false); }}>出牌记录</button>
-            <a className="nm-btn nm-danger" href="/">退出到大厅</a>
+            {!party && <a className="nm-btn nm-danger" href="/">退出到大厅</a>}
           </div>
         )}
       </header>
@@ -784,7 +784,7 @@ function Confetti() {
   );
 }
 
-function Final({ net, snap, log }: { net: Net; snap: NMRoomSnapshot; log: string[] }) {
+function Final({ net, snap, log, party }: { net: Net; snap: NMRoomSnapshot; log: string[]; party: boolean }) {
   const v = snap.view!;
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const [logOpen, setLogOpen] = useState(false);
@@ -830,9 +830,9 @@ function Final({ net, snap, log }: { net: Net; snap: NMRoomSnapshot; log: string
           </table>
         </>
       )}
-      <div className="nm-final-links">
+      <div className={"nm-final-links" + (party ? " one" : "")}>
         <button className="nm-btn nm-ghost" onClick={() => setLogOpen(true)}>查看出牌记录</button>
-        <a className="nm-btn nm-ghost" href="/">回大厅</a>
+        {!party && <a className="nm-btn nm-ghost" href="/">回大厅</a>}
       </div>
       <div className="nm-dock">
         {me?.host ? (
