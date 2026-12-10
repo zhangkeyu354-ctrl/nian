@@ -115,6 +115,7 @@ function RulesText() {
         <li>有人到达终局分数（20 / 30 / 40，房主选），或牌不够补时，看完这一轮就结束，分数最高的人获胜。</li>
       </ol>
       <p className="hw-note"><b>窍门</b>：线索太直白，大家都猜中，你一分没有；太玄，没人懂，也是 0 分。要说得「有人懂、有人不懂」。<b>打字模式</b>线索写在手机上；<b>语音模式</b>开着语音直接说，线索也可以顺手写一下。</p>
+      <p className="hw-note">部分卡图来自开源游戏 Card Stories（Farsides，画师 Tartaruga Feliz），按 CC BY-SA 3.0 授权使用，已裁成竖版卡面。</p>
     </>
   );
 }
