@@ -1,13 +1,15 @@
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
   CLAIM_MS, HAND, MAX_PLAYERS, MIN_PLAYERS, MODE_NAME, PUNCT, VOTE_MS, ARRANGE_MS, handKey, renderDeclaration,
   type Declaration, type Mode, type Tile, type WMEvent, type WMView,
 } from "../../../../packages/word-mahjong/src/index.ts";
 import { WM_EMOTES, type WMClientCommand, type WMRoomSnapshot } from "../../../../packages/shared/src/wm-protocol.ts";
-import { feel } from "../drawing/feel.ts";
-import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
+import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
+import { playFxSound } from "../game-sound.ts";
+import { RollingNumber, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
+import { flyTo, measureTiles, reducedMotion } from "./fx.ts";
 import { createWMRoom, savedName, useWMRoom } from "./wm-net.ts";
 import "./wm.css";
 
@@ -60,15 +62,16 @@ function Logo({ small = false }: { small?: boolean }) {
 
 /* ---------- 牌 ---------- */
 
-/** 一张牌。shown：胡牌展示时白板/箭头实际代表的字 */
-function TileView({ t, size = "md", shown, selected, fresh, onClick, idx, dim }: {
-  t: Tile; size?: "xs" | "sm" | "md" | "lg"; shown?: string; selected?: boolean; fresh?: boolean; onClick?: () => void; idx?: number; dim?: boolean;
+/** 一张牌。shown：胡牌展示时白板/箭头实际代表的字；tid：动画定位用；i：逐张亮出时的顺序 */
+function TileView({ t, size = "md", shown, selected, fresh, onClick, tid, i, dim }: {
+  t: Tile; size?: "xs" | "sm" | "md" | "lg"; shown?: string; selected?: boolean; fresh?: boolean; onClick?: () => void; tid?: string; i?: number; dim?: boolean;
 }) {
   const cls = "wm-tile " + size + (t.k === "b" ? " blank" : t.k === "a" ? " arrow" : "") + (selected ? " sel" : "") + (fresh ? " fresh" : "") + (dim ? " dim" : "") + (shown ? " shown" : "");
   const face = t.k === "c" ? <b>{t.ch}</b> : t.k === "b" ? (shown ? <b className="fill">{shown}</b> : <i className="wm-blank-frame" aria-label="白板" />) : (shown ? <b className="fill">{shown}</b> : <i className="wm-arrow-mark" aria-label="左箭头">←</i>);
   const label = t.k === "c" ? t.ch : t.k === "b" ? "白板" : "左箭头";
-  if (!onClick) return <span className={cls} data-idx={idx} title={label}>{face}{shown && t.k !== "c" && <em className="wm-tile-tag">{t.k === "b" ? "白" : "←"}</em>}</span>;
-  return <button type="button" className={cls} data-idx={idx} aria-label={label} aria-pressed={selected} onClick={onClick}>{face}{fresh && <em className="wm-tile-new">新</em>}</button>;
+  const style = i === undefined ? undefined : ({ ["--i" as string]: i } as React.CSSProperties);
+  if (!onClick) return <span className={cls} data-tid={tid} style={style} title={label}>{face}{shown && t.k !== "c" && <em className="wm-tile-tag">{t.k === "b" ? "白" : "←"}</em>}</span>;
+  return <button type="button" className={cls} data-tid={tid} style={style} aria-label={label} aria-pressed={selected} onClick={onClick}>{face}{fresh && <em className="wm-tile-new">新</em>}</button>;
 }
 
 const tileName = (t: Tile) => (t.k === "c" ? `「${t.ch}」` : t.k === "b" ? "白板" : "左箭头");
@@ -146,7 +149,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
         <ol>
           <li>每人 13 张字牌，轮到你摸一张、打一张。</li>
           <li>14 张拼成<b>一句话</b>，或凑成<b>七个两字词</b>，就能喊胡。</li>
-          <li>算不算数由其他人投票，同意不少于反对就胡了。</li>
+          <li>算不算数全桌审判：准了不少于驳回，就胡了。</li>
         </ol>
         <button className="wm-btn wm-ghost" onClick={() => setRules(true)}>完整规则</button>
       </section>
@@ -216,13 +219,24 @@ function describe(e: WMEvent, v: WMView): string {
   switch (e.t) {
     case "DRAW": return `${who(v, e.who)}摸了一张`;
     case "DISCARD": return `${who(v, e.who)}打出${tileName(e.tile)}`;
-    case "CHI": return `${who(v, e.who)}吃了${tileName(e.tile)}`;
+    case "CHI": return `${who(v, e.who)}抢走了${tileName(e.tile)}`;
     case "CALL": return e.from === null ? `${who(v, e.who)}自摸喊胡！` : `${who(v, e.who)}要胡${who(v, e.from)}打的牌！`;
-    case "CANCEL": return `${who(v, e.who)}没有胡`;
-    case "VOTED": return `投票：同意 ${e.agree}，反对 ${e.reject}，${e.pass ? "通过" : "没通过"}`;
+    case "CANCEL": return `${who(v, e.who)}想了想，还是算了`;
+    case "VOTED": return `审判：准了 ${e.agree}，驳回 ${e.reject}，${e.pass ? "准了" : "驳回"}`;
     case "WIN": return `${who(v, e.who)}胡了！`;
-    case "EXHAUST": return "牌摸完了，流局";
+    case "EXHAUST": return "牌摸完了，没人凑出一句人话";
   }
+}
+
+type StampKind = "hu" | "ok" | "no" | "flat";
+/** 盖章式的大字提示：喊胡、投票通过/不算、流局 */
+function Stamp({ text, kind, sub }: { text: string; kind: StampKind; sub?: string }) {
+  return (
+    <div className={"wm-stamp " + kind} role="status" aria-live="assertive">
+      <div className="wm-stamp-seal"><b>{text}</b></div>
+      {sub && <p>{sub}</p>}
+    </div>
+  );
 }
 
 function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boolean }) {
@@ -232,12 +246,18 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
   const [arrange, setArrange] = useState<null | "self">(null);
   const [log, setLog] = useState(false);
   const [order, setOrder] = useState<number[]>([]);
+  const [sound, setSound] = useState(soundOn());
+  const [stamp, setStamp] = useState<{ text: string; kind: StampKind; sub?: string; key: number } | null>(null);
+  const [shake, setShake] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const rects = useRef(new Map<string, DOMRect>());
+  const seen = useRef(v.eventNo);
   const send = async (b: Body) => {
     if (busy) return null;
     setBusy(true);
     const err = await net.send({ ...b, version: snap.version } as WMClientCommand);
     setBusy(false);
-    if (err) toast(err, "warn");
+    if (err) { toast(err, "warn"); feel("lose"); setShake((k) => k + 1); }
     return err;
   };
   // 手牌本地顺序：新摸的牌排最后，玩家可以点「整理」按字排
@@ -250,6 +270,48 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
     });
     setSel(null);
   }, [handIds]);
+  // 新事件：摸牌、出牌、吃牌飞牌动画，喊胡、投票结果盖章，配轻音效
+  useLayoutEffect(() => {
+    const el = root.current;
+    const fresh = v.eventNo - seen.current;
+    const list = fresh > 0 ? v.events.slice(-Math.min(fresh, v.events.length)) : [];
+    seen.current = v.eventNo;
+    const old = rects.current;
+    const seatBox = (i: number) => el?.querySelector(`[data-seat="${i}"] .wm-backs, [data-seat="${i}"] .wm-seat-head`)?.getBoundingClientRect();
+    for (const e of list) {
+      if (!el) break;
+      if (e.t === "DISCARD") {
+        const target = el.querySelector<HTMLElement>(`.wm-discards [data-tid="${e.tile.id}"]`);
+        const from = old.get(String(e.tile.id)) ?? seatBox(e.who);
+        if (target && from) flyTo(from, target);
+        playFxSound("card_place", soundOn());
+      } else if (e.t === "CHI") {
+        const from = old.get(String(e.tile.id));
+        const target = e.who === v.me ? el.querySelector<HTMLElement>(`.wm-hand [data-tid="${e.tile.id}"]`) : el.querySelector<HTMLElement>(`[data-seat="${e.who}"] .wm-backs > i:last-child`);
+        if (target && from) flyTo(from, target, 460);
+        playFxSound("card_slide", soundOn());
+        toast(e.who === v.me ? `你把${tileName(e.tile)}抢过来了` : `${v.players[e.who].name} 把${tileName(e.tile)}抢走了`, "info", 1600);
+      } else if (e.t === "DRAW") {
+        if (e.who === v.me) playFxSound("card_slide", soundOn());
+      } else if (e.t === "CALL") {
+        setStamp({ text: "胡", kind: "hu", sub: e.from === null ? `${who(v, e.who)}：自摸！` : `${who(v, e.who)}：这张我要了！`, key: v.eventNo });
+        feel("stamp");
+        el.classList.remove("quake"); void el.offsetWidth; el.classList.add("quake");
+      } else if (e.t === "VOTED") {
+        setStamp({ text: e.pass ? "准了" : "驳回", kind: e.pass ? "ok" : "no", sub: e.pass ? `准了 ${e.agree} · 驳回 ${e.reject}` : `驳回 ${e.reject} 比 ${e.agree}，回去重新组织语言`, key: v.eventNo });
+        feel(e.pass ? "win" : "lose");
+      } else if (e.t === "CANCEL") {
+        toast(`${who(v, e.who)}想了想，还是算了`, "info", 1800);
+      }
+    }
+  });
+  useLayoutEffect(() => { if (root.current) rects.current = measureTiles(root.current); });
+  useEffect(() => {
+    if (!stamp) return;
+    const id = setTimeout(() => setStamp(null), reducedMotion() ? 900 : 1400);
+    return () => clearTimeout(id);
+  }, [stamp?.key]);
+
   const hand = order.map((id) => v.hand.find((t) => t.id === id)).filter((t): t is Tile => !!t);
   const myTurn = v.phase === "TURN" && v.turn === v.me;
   const fresh = myTurn && v.events.at(-1)?.t === "DRAW" ? v.hand.at(-1)?.id : undefined;
@@ -268,10 +330,10 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
   let actions: React.ReactNode = null;
   if (v.phase === "TURN") {
     if (myTurn) {
-      status = <>轮到你：点一张牌打出，或者胡牌</>;
+      status = <>轮到你了：打一张，或者胡</>;
       const t = sel !== null ? v.hand.find((x) => x.id === sel) : undefined;
       actions = <>
-        <button className="wm-btn" data-testid="wm-hu" disabled={busy || blockedSelf} onClick={() => { feel("tap"); setArrange("self"); }}>{blockedSelf ? "这手牌刚被否" : "胡牌"}</button>
+        <button className="wm-btn wm-hu-soft" data-testid="wm-hu" disabled={busy || blockedSelf} onClick={() => { feel("select"); setArrange("self"); }}>{blockedSelf ? "这手牌刚被否" : "胡牌"}</button>
         <button className="wm-btn wm-primary" data-testid="wm-discard" disabled={busy || !t} onClick={() => { if (t) { feel("submit"); void send({ type: "DISCARD", tile: t.id }); } }}>{t ? `打出${tileName(t)}` : "先选一张牌"}</button>
       </>;
     } else status = <>等 <b>{who(v, v.turn)}</b> 出牌…</>;
@@ -280,46 +342,48 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
     if (v.last.by === v.me) status = <>你打出了{tileName(t)}，等大家表态</>;
     else if (v.myClaim) status = <>已选择「{({ PASS: "过", DRAW: "摸牌", CHI: "吃", HU: "胡" } as const)[v.myClaim]}」，等其他人…</>;
     else {
-      status = <>{who(v, v.last.by)}打出{tileName(t)}{isNext ? "，你是下家" : ""}</>;
+      status = <>{who(v, v.last.by)}打出 <TileView t={t} size="sm" />{isNext ? "，你是下家" : ""}</>;
       actions = <>
-        <button className="wm-btn wm-hu" data-testid="wm-claim-hu" disabled={busy} onClick={() => { feel("tap"); void send({ type: "CLAIM", response: "HU" }); }}>胡</button>
-        {isNext && <button className="wm-btn" data-testid="wm-chi" disabled={busy} onClick={() => { feel("tap"); void send({ type: "CLAIM", response: "CHI" }); }}>吃{tileName(t)}</button>}
+        <button className="wm-btn wm-hu" data-testid="wm-claim-hu" disabled={busy} onClick={() => { feel("select"); void send({ type: "CLAIM", response: "HU" }); }}>胡</button>
+        {isNext && <button className="wm-btn" data-testid="wm-chi" disabled={busy} onClick={() => { feel("select"); void send({ type: "CLAIM", response: "CHI" }); }}>吃{tileName(t)}</button>}
         <button className="wm-btn wm-primary" data-testid={isNext ? "wm-draw" : "wm-pass"} disabled={busy} onClick={() => { feel("tap"); void send({ type: "CLAIM", response: isNext ? "DRAW" : "PASS" }); }}>{isNext ? "摸牌" : "过"}</button>
       </>;
     }
   } else if (v.phase === "ARRANGE" && v.arrange) {
     status = arranging ? <>你喊了胡，正在摆牌</> : <><b>{who(v, v.arrange.who)}</b> 要胡{tileName(v.arrange.tile)}，正在摆牌…</>;
   } else if (v.phase === "VOTE" && v.vote) {
-    status = <><b>{who(v, v.vote.who)}</b> 喊胡了，大家投票</>;
+    status = <><b>{who(v, v.vote.who)}</b> 喊胡了，全桌审判中</>;
   }
 
   const showArrange = arranging || (arrange === "self" && myTurn);
   return (
-    <div className="wm-game" data-testid="wm-game" data-phase={v.phase}>
+    <div className="wm-game" data-testid="wm-game" data-phase={v.phase} ref={root}>
       <header className="wm-top">
-        <span className="wm-top-code">{snap.code}</span>
-        <span>第 {snap.match} 局</span>
-        <span className="wm-wall" data-testid="wm-wall">牌堆 <b>{v.wall}</b></span>
-        <button className="wm-btn wm-mini" onClick={() => setLog(true)}>记录</button>
+        <span className="wm-top-info">
+          <span className="wm-top-code">{snap.code}</span>
+          <small>第 {snap.match} 局 · <span className="wm-wall" data-testid="wm-wall">牌堆 <RollingNumber value={v.wall} /></span></small>
+        </span>
+        <button className="wm-btn wm-mini" aria-label={sound ? "关闭音效" : "打开音效"} onClick={() => { setSoundOn(!sound); setSound(!sound); feel("tap"); }}>{sound ? "有声" : "静音"}</button>
+        <button className="wm-btn wm-mini" onClick={() => { feel("tap"); setLog(true); }}>记录</button>
       </header>
       <Table v={v} snap={snap} />
-      <section className="wm-status" data-testid="wm-status" aria-live="polite">
+      <section className={"wm-status" + (myTurn || claimable || mustVote ? " mine" : "")} data-testid="wm-status" aria-live="polite">
         <p>{status}</p>
         {v.phase === "CLAIM" && <Countdown deadline={v.deadline} total={CLAIM_MS} now={net.now} />}
-        {v.phase === "ARRANGE" && <Countdown deadline={v.deadline} total={ARRANGE_MS} now={net.now} />}
+        {v.phase === "ARRANGE" && !arranging && <Countdown deadline={v.deadline} total={ARRANGE_MS} now={net.now} />}
         <small className="wm-ticker">{lastEvents.join(" · ")}</small>
       </section>
       <section className="wm-me">
         <div className="wm-actions">{actions}</div>
-        <div className="wm-hand" data-testid="wm-hand">
+        <div key={shake} className={"wm-hand" + (shake ? " shake" : "") + (myTurn ? " live" : "")} data-testid="wm-hand">
           {hand.map((t) => (
-            <TileView key={t.id} t={t} size="lg" selected={sel === t.id} fresh={fresh === t.id}
-              onClick={myTurn ? () => { feel("tap"); setSel(sel === t.id ? null : t.id); } : undefined} />
+            <TileView key={t.id} t={t} tid={String(t.id)} size="lg" selected={sel === t.id} fresh={fresh === t.id}
+              onClick={myTurn ? () => { feel("select"); setSel(sel === t.id ? null : t.id); } : undefined} />
           ))}
         </div>
         <div className="wm-hand-tools">
-          <button className="wm-btn wm-mini" onClick={() => setOrder(sortTiles(hand).map((t) => t.id))}>整理</button>
-          <span className="wm-emotes">{WM_EMOTES.map((e) => <button key={e} className="wm-emote" onClick={() => net.emote(e)}>{e}</button>)}</span>
+          <button className="wm-btn wm-mini" onClick={() => { feel("tap"); setOrder(sortTiles(hand).map((t) => t.id)); }}>整理</button>
+          <span className="wm-emotes">{WM_EMOTES.map((e) => <button key={e} className="wm-emote" aria-label={"发送 " + e} onClick={() => { feel("tap"); net.emote(e); }}>{e}</button>)}</span>
         </div>
       </section>
       {showArrange && (
@@ -329,11 +393,12 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
           deadline={arranging ? v.deadline : null}
           now={net.now}
           busy={busy}
-          onCancel={() => { if (arranging) void send({ type: "CANCEL" }); else setArrange(null); }}
+          onCancel={() => { feel("tap"); if (arranging) void send({ type: "CANCEL" }); else setArrange(null); }}
           onSubmit={async (decl) => { feel("submit"); const err = await send({ type: "DECLARE", decl }); if (!err) setArrange(null); }}
         />
       )}
-      {v.phase === "VOTE" && v.vote && <VotePanel v={v} net={net} busy={busy} send={send} />}
+      {v.phase === "VOTE" && v.vote && !stamp && <VotePanel v={v} net={net} busy={busy} send={send} />}
+      {stamp && <Stamp key={stamp.key} text={stamp.text} kind={stamp.kind} sub={stamp.sub} />}
       {log && <LogModal v={v} onClose={() => setLog(false)} />}
     </div>
   );
@@ -341,20 +406,19 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
 
 const sortTiles = (tiles: Tile[]) => [...tiles].sort((a, b) => (a.k === b.k ? a.ch.localeCompare(b.ch, "zh-Hans-CN-u-co-pinyin") : a.k === "c" ? -1 : b.k === "c" ? 1 : a.k.localeCompare(b.k)));
 
-/** 对手与弃牌区 */
+/** 对手与弃牌区：从下家开始，自己最后 */
 function Table({ v, snap }: { v: WMView; snap: WMRoomSnapshot }) {
   const n = v.players.length;
-  const seats = Array.from({ length: n }, (_, k) => (v.me + 1 + k) % n); // 从下家开始，自己最后
+  const seats = Array.from({ length: n }, (_, k) => (v.me + 1 + k) % n);
   return (
     <section className="wm-table" data-testid="wm-table">
       {seats.map((i) => {
         const p = v.players[i];
-        const pid = snap.seats[i];
-        const rp = snap.players.find((x) => x.playerId === pid);
+        const rp = snap.players.find((x) => x.playerId === snap.seats[i]);
         const active = (v.phase === "TURN" && v.turn === i) || (v.phase === "ARRANGE" && v.arrange?.who === i) || (v.phase === "VOTE" && v.vote?.who === i);
         const answered = v.phase === "CLAIM" && v.claimed.includes(i);
         return (
-          <div key={i} className={"wm-seat" + (i === v.me ? " me" : "") + (active ? " active" : "")} data-testid={"wm-seat-" + i}>
+          <div key={i} className={"wm-seat" + (i === v.me ? " me" : "") + (active ? " active" : "")} data-seat={i} data-testid={"wm-seat-" + i}>
             <div className="wm-seat-head">
               <span className="wm-name">{i === v.me ? "我" : p.name}</span>
               {v.dealer === i && <em className="dealer">庄</em>}
@@ -362,10 +426,17 @@ function Table({ v, snap }: { v: WMView; snap: WMRoomSnapshot }) {
               {rp?.auto && <em className="off">代打</em>}
               {rp && !rp.connected && !rp.bot && <em className="off">离线</em>}
               {answered && <em className="ok">已表态</em>}
-              <span className="wm-seat-meta">{i !== v.me && <>{p.count} 张 · </>}胡 {rp?.wins ?? 0}</span>
+              {active && <em className="turn">{v.phase === "TURN" ? "出牌中" : v.phase === "ARRANGE" ? "摆牌中" : "等投票"}</em>}
+              <span className="wm-seat-meta">胡 {rp?.wins ?? 0}</span>
             </div>
+            {i !== v.me && (
+              <div className="wm-backs" aria-label={`${p.count} 张手牌`}>
+                {Array.from({ length: p.count }, (_, k) => <i key={k} />)}
+                <small>{p.count}</small>
+              </div>
+            )}
             <div className="wm-discards">
-              {p.discards.length ? p.discards.map((t) => <TileView key={t.id} t={t} size="xs" fresh={v.last?.tile.id === t.id} />) : <small className="wm-empty">还没打牌</small>}
+              {p.discards.length ? p.discards.map((t) => <span key={t.id} className="wm-tilt" style={{ ["--tilt" as string]: `${((t.id * 37) % 9) - 4}deg` } as React.CSSProperties}><TileView t={t} tid={String(t.id)} size="xs" fresh={v.last?.tile.id === t.id} /></span>) : <small className="wm-empty">还没打牌</small>}
             </div>
           </div>
         );
@@ -401,6 +472,7 @@ function Arrange({ tiles, extra, deadline, now, busy, onCancel, onSubmit }: {
   });
   const tap = (id: number) => {
     if (drag.current?.moved) return;
+    feel("select");
     if (pick === null) { setPick(id); return; }
     if (pick !== id) move(pick, order.indexOf(id));
     setPick(null);
@@ -412,14 +484,14 @@ function Arrange({ tiles, extra, deadline, now, busy, onCancel, onSubmit }: {
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-slot]") as HTMLElement | null;
     if (!el) return;
     const to = Number(el.dataset.slot);
-    if (to !== order.indexOf(d.id)) { d.moved = true; setPick(null); move(d.id, to); }
+    if (to !== order.indexOf(d.id)) { if (!d.moved) feel("tap"); d.moved = true; setPick(null); move(d.id, to); }
   };
   const onUp = () => { setTimeout(() => { drag.current = null; }, 0); };
   const blanks = order.map((id) => byId.get(id)!).filter((t) => t.k === "b");
   const slot = (id: number, i: number) => {
     const t = byId.get(id)!;
     return (
-      <span key={id} className={"wm-slot" + (pick === id ? " picked" : "") + (id === extra ? " extra" : "")} data-slot={i}
+      <span key={id} className={"wm-slot" + (pick === id ? " picked" : "") + (id === extra ? " extra" : "") + (drag.current?.id === id ? " dragging" : "")} data-slot={i}
         onPointerDown={onDown(id)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClick={() => tap(id)}>
         <TileView t={t} size="md" shown={t.k === "c" ? undefined : preview?.chars[i] ?? (t.k === "b" ? (fills[id] ? [...fills[id].trim()][0] : undefined) : undefined)} />
       </span>
@@ -434,30 +506,30 @@ function Arrange({ tiles, extra, deadline, now, busy, onCancel, onSubmit }: {
         </div>
         <div className="wm-seg" role="tablist">
           {(["sentence", "pairs"] as Mode[]).map((m) => (
-            <button key={m} role="tab" aria-selected={mode === m} className={"wm-btn" + (mode === m ? " on" : "")} data-testid={"wm-mode-" + m} onClick={() => { setMode(m); setGap(null); }}>{MODE_NAME[m]}</button>
+            <button key={m} role="tab" aria-selected={mode === m} className={"wm-btn" + (mode === m ? " on" : "")} data-testid={"wm-mode-" + m} onClick={() => { feel("tap"); setMode(m); setGap(null); }}>{MODE_NAME[m]}</button>
           ))}
         </div>
-        <p className="wm-hint">{mode === "sentence" ? "按住牌拖动排序（或先点一张、再点要放的位置）。点牌之间的小格加标点。" : "每两张一个词，共 7 个词。拖动或点选换位置。"}</p>
+        <p className="wm-hint">{mode === "sentence" ? "按住牌拖动排序，或先点一张、再点要放的位置。点牌之间的小点加标点。" : "每两张一个词，共 7 个词。拖动或点选换位置。"}</p>
         {mode === "sentence" ? (
           <div className="wm-line" data-testid="wm-line">
             {order.map((id, i) => (
               <span key={id} className="wm-cell">
                 {slot(id, i)}
-                <button type="button" className={"wm-gap" + (punct[i] ? " has" : "") + (gap === i ? " on" : "")} aria-label="加标点" onClick={() => setGap(gap === i ? null : i)}>{punct[i] || "·"}</button>
+                <button type="button" className={"wm-gap" + (punct[i] ? " has" : "") + (gap === i ? " on" : "")} aria-label="加标点" onClick={() => { feel("tap"); setGap(gap === i ? null : i); }}>{punct[i] || "·"}</button>
               </span>
             ))}
           </div>
         ) : (
           <div className="wm-pairs" data-testid="wm-pairs">
             {Array.from({ length: 7 }, (_, w) => (
-              <span key={w} className="wm-pair">{slot(order[2 * w], 2 * w)}{slot(order[2 * w + 1], 2 * w + 1)}</span>
+              <span key={w} className={"wm-pair" + (preview ? " ok" : "")}>{slot(order[2 * w], 2 * w)}{slot(order[2 * w + 1], 2 * w + 1)}</span>
             ))}
           </div>
         )}
         {mode === "sentence" && gap !== null && (
           <div className="wm-punct" data-testid="wm-punct">
-            {PUNCT.map((p) => <button key={p} className={"wm-btn wm-mini" + (punct[gap] === p ? " on" : "")} onClick={() => { setPunct((a) => a.map((x, k) => (k === gap ? p : x))); setGap(null); }}>{p}</button>)}
-            <button className="wm-btn wm-mini" onClick={() => { setPunct((a) => a.map((x, k) => (k === gap ? "" : x))); setGap(null); }}>不要</button>
+            {PUNCT.map((p) => <button key={p} className={"wm-btn wm-mini" + (punct[gap] === p ? " on" : "")} onClick={() => { feel("select"); setPunct((a) => a.map((x, k) => (k === gap ? p : x))); setGap(null); }}>{p}</button>)}
+            <button className="wm-btn wm-mini" onClick={() => { feel("tap"); setPunct((a) => a.map((x, k) => (k === gap ? "" : x))); setGap(null); }}>不要</button>
           </div>
         )}
         {blanks.length > 0 && (
@@ -470,66 +542,84 @@ function Arrange({ tiles, extra, deadline, now, busy, onCancel, onSubmit }: {
             ))}
           </div>
         )}
-        <div className="wm-preview" data-testid="wm-preview">
-          {preview ? <><small>给大家看的是</small><b>{preview.text}</b></> : <small className="wm-error">{problem}</small>}
+        <div className={"wm-preview" + (preview ? " ok" : "")} data-testid="wm-preview">
+          {preview ? <><small>大家会看到</small><b>{preview.text}</b></> : <small className="wm-error">{problem}</small>}
         </div>
         <div className="wm-arrange-btns">
           <button className="wm-btn wm-ghost" disabled={busy} onClick={onCancel}>{extra !== null ? "不胡了" : "返回"}</button>
-          <button className="wm-btn wm-primary" data-testid="wm-declare" disabled={busy || !preview} onClick={() => onSubmit(decl)}>请大家判定</button>
+          <button className="wm-btn wm-primary" data-testid="wm-declare" disabled={busy || !preview} onClick={() => onSubmit(decl)}>交给全桌审判</button>
         </div>
       </div>
     </div>
   );
 }
 
-/** 胡牌内容：一句话按字排，七小对按词排 */
-function Shown({ tiles, chars, decl }: { tiles: Tile[]; chars: string[]; decl: Declaration }) {
+/** 胡牌内容：一句话按字排，七小对按词排；reveal 时逐张翻开 */
+function Shown({ tiles, chars, decl, reveal = false, size = "sm" }: { tiles: Tile[]; chars: string[]; decl: Declaration; reveal?: boolean; size?: "sm" | "md" }) {
   if (decl.mode === "pairs") {
     return (
-      <div className="wm-pairs shown">
+      <div className={"wm-pairs shown" + (reveal ? " reveal" : "")}>
         {Array.from({ length: 7 }, (_, w) => (
           <span key={w} className="wm-pair">
-            <TileView t={tiles[2 * w]} size="sm" shown={tiles[2 * w].k === "c" ? undefined : chars[2 * w]} />
-            <TileView t={tiles[2 * w + 1]} size="sm" shown={tiles[2 * w + 1].k === "c" ? undefined : chars[2 * w + 1]} />
+            <TileView t={tiles[2 * w]} size={size} i={2 * w} shown={tiles[2 * w].k === "c" ? undefined : chars[2 * w]} />
+            <TileView t={tiles[2 * w + 1]} size={size} i={2 * w + 1} shown={tiles[2 * w + 1].k === "c" ? undefined : chars[2 * w + 1]} />
           </span>
         ))}
       </div>
     );
   }
   return (
-    <div className="wm-line shown">
+    <div className={"wm-line shown" + (reveal ? " reveal" : "")}>
       {tiles.map((t, i) => (
         <span key={t.id} className="wm-cell">
-          <TileView t={t} size="sm" shown={t.k === "c" ? undefined : chars[i]} />
-          {decl.punct[i] && <span className="wm-p">{decl.punct[i]}</span>}
+          <TileView t={t} size={size} i={i} shown={t.k === "c" ? undefined : chars[i]} />
+          {decl.punct[i] && <span className="wm-p" style={{ ["--i" as string]: i } as React.CSSProperties}>{decl.punct[i]}</span>}
         </span>
       ))}
     </div>
   );
 }
 
+/** 一句话 / 七个词逐字亮出来 */
+function RevealText({ chars, decl }: { chars: string[]; decl: Declaration }) {
+  const parts: { c: string; i: number; sep?: boolean }[] = [];
+  chars.forEach((c, i) => {
+    parts.push({ c, i });
+    if (decl.mode === "sentence" && decl.punct[i]) parts.push({ c: decl.punct[i], i, sep: true });
+    if (decl.mode === "pairs" && i % 2 === 1 && i < 13) parts.push({ c: " ", i, sep: true });
+  });
+  return (
+    <p className="wm-reveal-text" data-testid="wm-vote-text" aria-label={parts.map((p) => p.c).join("")}>
+      {parts.map((p, k) => <span key={k} className={p.c === " " ? "sep gap" : p.sep ? "sep" : ""} style={{ ["--i" as string]: p.i } as React.CSSProperties}>{p.c}</span>)}
+    </p>
+  );
+}
+
 function VotePanel({ v, net, busy, send }: { v: WMView; net: Net; busy: boolean; send: (b: Body) => Promise<string | null> }) {
   const vote = v.vote!;
   const mine = vote.who === v.me;
-  const voters = v.players.length - 1;
+  const voters = v.players.map((_, i) => i).filter((i) => i !== vote.who);
   return (
     <div className="wm-modal wm-vote-wrap" role="dialog" aria-label="胡牌投票">
       <div className="wm-modal-card wm-vote" data-testid="wm-vote">
         <div className="wm-arrange-head">
-          <h3>{mine ? "你" : vote.who >= 0 ? v.players[vote.who].name : ""}喊胡：{MODE_NAME[vote.decl.mode]}</h3>
+          <h3>全桌审判 · {mine ? "你" : v.players[vote.who].name}的{MODE_NAME[vote.decl.mode]}</h3>
           <Countdown deadline={v.deadline} total={VOTE_MS} now={net.now} />
         </div>
-        <p className="wm-vote-text" data-testid="wm-vote-text">{vote.text}</p>
-        <Shown tiles={vote.tiles} chars={vote.chars} decl={vote.decl} />
-        <p className="wm-hint">{vote.from === null ? "自摸" : `胡 ${who(v, vote.from)} 打出的牌`} · 已投 {vote.voted.length} / {voters} · 同意不少于反对就算胡，没投的算同意</p>
+        <RevealText chars={vote.chars} decl={vote.decl} />
+        <Shown tiles={vote.tiles} chars={vote.chars} decl={vote.decl} reveal />
+        <div className="wm-voters" aria-label="投票进度">
+          {voters.map((i) => <span key={i} className={vote.voted.includes(i) ? "done" : ""}>{i === v.me ? "我" : v.players[i].name}<em>{vote.voted.includes(i) ? "已判" : "琢磨中"}</em></span>)}
+        </div>
+        <p className="wm-hint">{vote.from === null ? "自摸" : `胡 ${who(v, vote.from)} 打出的牌`} · 准了不少于驳回就算胡，不吭声算准了</p>
         {mine ? (
-          <p className="wm-note">等大家投票…</p>
+          <p className="wm-note">等候发落…</p>
         ) : vote.myVote !== null ? (
-          <p className="wm-note">你投了{vote.myVote ? "同意" : "反对"}，等其他人…</p>
+          <p className="wm-note">你判了「{vote.myVote ? "准了" : "驳回"}」，等其他人…</p>
         ) : (
           <div className="wm-arrange-btns">
-            <button className="wm-btn wm-no" data-testid="wm-vote-no" disabled={busy} onClick={() => { feel("tap"); void send({ type: "VOTE", agree: false }); }}>不算</button>
-            <button className="wm-btn wm-primary" data-testid="wm-vote-yes" disabled={busy} onClick={() => { feel("submit"); void send({ type: "VOTE", agree: true }); }}>算胡</button>
+            <button className="wm-btn wm-no" data-testid="wm-vote-no" disabled={busy} onClick={() => { feel("lose"); void send({ type: "VOTE", agree: false }); }}>驳回！</button>
+            <button className="wm-btn wm-primary" data-testid="wm-vote-yes" disabled={busy} onClick={() => { feel("submit"); void send({ type: "VOTE", agree: true }); }}>准了！</button>
           </div>
         )}
       </div>
@@ -549,43 +639,84 @@ function LogModal({ v, onClose }: { v: WMView; onClose: () => void }) {
   );
 }
 
+function Confetti() {
+  return (
+    <div className="wm-confetti" aria-hidden="true">
+      {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ ["--x" as string]: `${(i * 41) % 100}%`, ["--d" as string]: `${(i % 8) * 0.12}s`, ["--r" as string]: `${(i * 67) % 360}deg`, ["--c" as string]: ["#e8b04b", "#f3efe4", "#d9634f", "#7fd1a7"][i % 4] } as React.CSSProperties} />)}
+    </div>
+  );
+}
+
+/** 结算：先亮出胡牌那一手（逐张翻开、逐字亮出），再给出全桌最后一手和累计胡牌次数 */
 function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boolean }) {
   const v = snap.view!;
   const r = v.result!;
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const won = r.kind === "win" && r.who === v.me;
+  const revealMs = reducedMotion() ? 0 : r.kind === "win" ? 14 * 90 + 900 : 700;
+  const [done, setDone] = useState(revealMs === 0);
+  useEffect(() => {
+    feel("stamp");
+    if (!revealMs) return;
+    const id = setTimeout(() => { setDone(true); feel(r.kind === "win" ? "win" : "lose"); }, revealMs);
+    return () => clearTimeout(id);
+  }, []);
+  const chars = r.decl ? renderSafe(r.decl, r.tiles) : [];
   const ranked = snap.seats.map((id, i) => ({ i, p: snap.players.find((x) => x.playerId === id) })).sort((a, b) => (b.p?.wins ?? 0) - (a.p?.wins ?? 0));
+  const others = v.hands ? v.hands.map((h, i) => ({ h, i })).filter(({ i }) => !(r.kind === "win" && r.who === i)) : [];
   return (
-    <div className={"wm-panel wm-final" + (won ? " won" : "")} data-testid="wm-final">
+    <div className={"wm-panel wm-final" + (won ? " won" : "") + (done ? " done" : "")} data-testid="wm-final">
+      {r.kind === "win" && done && <Confetti />}
       {r.kind === "win" && r.who !== null && r.decl ? (
-        <>
+        <section className="wm-final-hero">
+          <div className="wm-seal" aria-hidden="true"><b>胡</b></div>
           <p className="wm-result">{won ? "你胡了！" : `${v.players[r.who].name} 胡了`}</p>
           <p className="wm-hint">{MODE_NAME[r.decl.mode]} · {r.from === null ? "自摸" : `胡 ${who(v, r.from)} 打出的牌`}</p>
-          <p className="wm-vote-text" data-testid="wm-final-text">{r.text}</p>
-          <Shown tiles={r.tiles} chars={renderSafe(r.decl, r.tiles)} decl={r.decl} />
-        </>
+          <figure className="wm-share" data-testid="wm-final-text">
+            <RevealText chars={chars} decl={r.decl} />
+            <Shown tiles={r.tiles} chars={chars} decl={r.decl} reveal size="md" />
+            <figcaption>—— {v.players[r.who].name}，文字麻将第 {snap.match} 局</figcaption>
+          </figure>
+          {done && <button className="wm-btn wm-mini wm-copy" onClick={() => { feel("tap"); void navigator.clipboard?.writeText(`「${r.text}」—— ${v.players[r.who!].name} 在文字麻将胡的`).then(() => toast("复制好了，去群里显摆吧", "success", 1800), () => toast("复制失败，截图也行", "warn")); }}>复制这句</button>}
+        </section>
       ) : (
-        <>
+        <section className="wm-final-hero flat">
+          <div className="wm-seal flat" aria-hidden="true"><b>流</b></div>
           <p className="wm-result">流局</p>
-          <p className="wm-hint">牌摸完了，没人胡。下一局庄家不变。</p>
-        </>
+          <p className="wm-hint">136 张牌摸完了，全桌没凑出一句人话。庄家不变，再来。</p>
+        </section>
       )}
-      <section className="wm-sec">
-        <h4>本房间胡牌次数 <small>共 {snap.match} 局{snap.exhausts ? `，流局 ${snap.exhausts}` : ""}</small></h4>
-        <ul className="wm-players">
-          {ranked.map(({ i, p }) => (
-            <li key={i} className={r.kind === "win" && r.who === i ? "win" : ""}>
-              <span className="wm-name">{i === v.me ? "我" : v.players[i].name}</span>
-              {snap.seats[i] && snap.players.find((x) => x.playerId === snap.seats[i])?.host && <em className="host">房主</em>}
-              <span className="wm-wins">胡 {p?.wins ?? 0} 次</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {!party && <a className="wm-btn wm-ghost" href="/">回大厅</a>}
+      {done && (
+        <div className="wm-final-rest">
+          {others.length > 0 && (
+            <section className="wm-sec">
+              <h4>大家的最后一手</h4>
+              {others.map(({ h, i }) => (
+                <div key={i} className="wm-last-hand">
+                  <span className="wm-name">{i === v.me ? "我" : v.players[i].name}</span>
+                  <div>{sortTiles(h).map((t) => <TileView key={t.id} t={t} size="xs" />)}</div>
+                </div>
+              ))}
+            </section>
+          )}
+          <section className="wm-sec">
+            <h4>本房间胡牌次数 <small>共 {snap.match} 局{snap.exhausts ? `，流局 ${snap.exhausts}` : ""}</small></h4>
+            <ul className="wm-players">
+              {ranked.map(({ i, p }) => (
+                <li key={i} className={r.kind === "win" && r.who === i ? "win" : ""}>
+                  <span className="wm-name">{i === v.me ? "我" : v.players[i].name}</span>
+                  {p?.host && <em className="host">房主</em>}
+                  <span className="wm-wins">胡 <RollingNumber value={p?.wins ?? 0} /> 次</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {!party && <a className="wm-btn wm-ghost" href="/">回大厅</a>}
+        </div>
+      )}
       <div className="wm-dock">
         {me?.host
-          ? <button className="wm-btn wm-primary" data-testid="wm-again" onClick={() => { feel("submit"); void net.lobby({ type: "START" }); }}>再来一局{r.kind === "win" && r.who !== null ? `（${v.players[r.who].name}坐庄）` : ""}</button>
+          ? <button className="wm-btn wm-primary" data-testid="wm-again" disabled={!done} onClick={() => { feel("submit"); void net.lobby({ type: "START" }); }}>再来一局{r.kind === "win" && r.who !== null ? `（${v.players[r.who].name}坐庄）` : ""}</button>
           : <button className="wm-btn wm-primary" disabled>等房主开下一局…</button>}
       </div>
     </div>

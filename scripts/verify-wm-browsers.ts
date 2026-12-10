@@ -1,6 +1,7 @@
 // 文字麻将浏览器验收：先 npm run build 再运行。两部 390×844 手机，全部用界面点击：
 //   普通房：建房、加入、开局、出牌、吃、摸牌、自摸胡被否后照常出牌、弃牌胡（白板填字、箭头挪位）被同意、结算、再来一局；
 //   派对房：建派对房、选文字麻将开局、出牌、自摸胡被同意、回派对房结算。
+//   局中有人打开链接（被挡住）、局后加入、房主移出、解散房间。
 // 每一步检查：按钮和手牌在屏幕内、没被挡、没有横向溢出；控制台零报错。
 // WM_SHOTS=1 时截图存到 docs/word-mahjong/screens/（房主和玩家分别截）。
 import { spawn } from "node:child_process";
@@ -16,7 +17,7 @@ const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "wm-verify-"));
 const shots = process.env.WM_SHOTS === "1";
 const shotDir = "docs/word-mahjong/screens";
-if (shots) mkdirSync(shotDir, { recursive: true });
+if (shots) mkdirSync(`${shotDir}/progress`, { recursive: true });
 
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
   env: { ...process.env, PORT: String(PORT), DBD_DATA_DIR: join(data, "dbd"), WM_DATA_DIR: join(data, "wm") },
@@ -34,6 +35,12 @@ const shot = async (p: Page, name: string) => {
   if (!shots) return;
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${shotDir}/${name}.png` });
+};
+/** 进度截图：动效进行中的瞬间，不额外等待 */
+const pshot = async (p: Page, name: string, wait = 0) => {
+  if (!shots) return;
+  if (wait) await p.waitForTimeout(wait);
+  await p.screenshot({ path: `${shotDir}/progress/${name}.png` });
 };
 const snap = (p: Page) => p.evaluate(() => JSON.parse((window as any).render_game_to_text?.() ?? "null"));
 
@@ -96,7 +103,7 @@ async function turn(pages: Page[], opts: { chi?: boolean } = {}) {
   await p.getByTestId("wm-discard").click();
   const other = pages[1 - k];
   await until(async () => (await snap(other))?.view?.phase === "CLAIM" && (await snap(other)).view.eventNo > before, "对方看到出牌");
-  if (opts.chi) await other.getByTestId("wm-chi").click();
+  if (opts.chi) { await other.getByTestId("wm-chi").click(); await pshot(other, "2-吃牌飞过来", 120); }
   else await other.getByTestId("wm-draw").click();
   await until(async () => { const v = (await snap(other))?.view; return v?.phase === "TURN" && v.turn === v.me; }, "轮到下家");
   return 1 - k;
@@ -151,8 +158,18 @@ async function playNormal() {
   await turn(pages, { chi: true });
   results.push("普通房：出牌、下家摸牌、下家吃牌");
   await turn(pages);
+  // 局中有人打开邀请链接：看到「这一局已经开始」，加入会被拒绝，等这局结束再进
+  const c = await phone();
+  await c.goto(url);
+  await c.getByTestId("wm-name").fill("小王");
+  await c.getByText("这一局已经开始").waitFor();
+  await c.getByTestId("wm-claim").click();
+  await c.locator(".wm-error").filter({ hasText: "已经开始" }).waitFor();
+  await shot(c, "04b-局中加入-被挡在门外");
+  results.push("局中加入：提示这局已开始、不能中途入座");
   await shot(a, "03-房主-对局"); await shot(b, "04-玩家-对局");
   await checkLayout(a, "普通房 房主对局"); await checkLayout(b, "普通房 玩家对局");
+  await pshot(a, "1-对局中-手牌和桌面");
 
   // 自摸喊胡 → 对方「不算」→ 照常出牌
   let views = await Promise.all(pages.map(async (p) => (await snap(p)).view));
@@ -162,10 +179,13 @@ async function playNormal() {
   await checkLayout(pages[k], "摆牌弹层");
   await arrangeAndSubmit(pages[k], "pairs");
   const voter = pages[1 - k];
+  await pshot(voter, "3-喊胡盖章", 250);
   await voter.getByTestId("wm-vote").waitFor();
+  await pshot(voter, "4-全桌审判", 1600);
   await shot(voter, k === 0 ? "06-玩家-投票" : "06-房主-投票");
   await checkLayout(voter, "投票弹层");
   await voter.getByTestId("wm-vote-no").click();
+  await pshot(pages[k], "5-被驳回", 300);
   await until(async () => { const v = (await snap(pages[k])).view; return v.phase === "TURN" && v.turn === v.me; }, "否决后回到出牌");
   assert.equal(await pages[k].getByTestId("wm-hu").isDisabled(), true, "被否的手牌不能原样再提");
   results.push("普通房：自摸七小对被投「不算」，回到出牌，原样不能再提");
@@ -188,20 +208,41 @@ async function playNormal() {
   await pages[k].getByTestId("wm-vote").waitFor();
   await pages[k].getByTestId("wm-vote-yes").click();
   for (const p of pages) await p.getByTestId("wm-final").waitFor();
+  await a.waitForTimeout(2400); // 等胡牌逐字亮完
+  await pshot(a, "6-结算-句子卡");
+  assert.equal(await a.getByTestId("wm-again").isEnabled(), true, "胡牌亮完后可以再来一局");
   const r = (await snap(a)).view.result;
   assert.equal(r.kind, "win");
   assert.ok(/，/.test(r.text) && /！$/.test(r.text), "标点进了胡牌内容：" + r.text);
   await shot(a, "08-房主-结算"); await shot(b, "09-玩家-结算");
   await checkLayout(a, "结算 房主"); await checkLayout(b, "结算 玩家");
   const winnerId = (await snap(a)).seats[r.who];
-  results.push(`普通房：弃牌胡一句话「${r.text}」获同意，结算`);
-  await a.getByTestId("wm-again").click();
+  results.push(`普通房：弃牌胡一句话「${r.text}」获同意，结算（先亮最后一手）`);
+  // 这局结束后，刚才的人可以进来了；房主再把他移出
+  await c.getByTestId("wm-claim").click();
+  await c.getByTestId("wm-lobby").waitFor();
+  await a.getByTestId("wm-lobby").waitFor();
+  await until(async () => (await snap(a))?.players?.length === 3, "第三人入座");
+  await shot(a, "09b-房主-三人房间");
+  await a.locator("summary", { hasText: "移出玩家" }).click();
+  await a.getByRole("button", { name: "移出 小王" }).click();
+  await a.getByRole("button", { name: "确认移出 小王" }).click();
+  await c.getByTestId("wm-claim").waitFor();
+  await until(async () => (await snap(a))?.players?.length === 2, "移出后剩两人");
+  results.push("局后加入成功、房主移出玩家，被移出的人回到加入页");
+  await a.getByTestId("wm-start").click();
   await a.getByTestId("wm-game").waitFor();
   const s2 = await snap(a);
   assert.equal(s2.seats[s2.view.dealer], winnerId, "首胡者下局坐庄");
   assert.equal(s2.players.find((p: any) => p.playerId === winnerId).wins, 1);
   results.push("普通房：再来一局，首胡者坐庄，累计胡牌 1 次");
-  await a.context().close(); await b.context().close();
+  // 房主解散房间
+  a.once("dialog", (d) => void d.accept());
+  await a.getByRole("button", { name: "解散房间" }).click();
+  await b.getByText("房间已解散").waitFor({ timeout: 15000 });
+  await shot(b, "09c-玩家-房间已解散");
+  results.push("房主解散房间，玩家看到「房间已解散」");
+  await a.context().close(); await b.context().close(); await c.context().close();
 }
 
 async function playParty() {
@@ -256,7 +297,7 @@ try {
   ok = !layout.size && !errors.length;
 } catch (e) {
   console.error(e);
-  mkdirSync(shotDir, { recursive: true });
+  mkdirSync(`${shotDir}/progress`, { recursive: true });
   for (const [i, p] of opened.entries()) if (!p.isClosed()) await p.screenshot({ path: `${shotDir}/失败-${i}.png` }).catch(() => {});
   console.log(results.map((x) => "✓ " + x).join("\n"));
   if (errors.length) console.log("控制台报错：\n" + [...new Set(errors)].join("\n"));

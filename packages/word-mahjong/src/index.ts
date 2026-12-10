@@ -426,12 +426,14 @@ export interface WMView {
   vote: (Omit<Vote, "votes"> & { voted: number[]; myVote: boolean | null }) | null;
   myRejected: string | null;
   result: Result | null;
+  /** 本局结束后公开所有人的最后一手（结束前为 null） */
+  hands: Tile[][] | null;
   deadline: number | null;
   events: WMEvent[];
   eventNo: number;
 }
 
-/** 给某个座位看的画面：别人的手牌和牌堆都不发；投票前不公开谁投了什么 */
+/** 给某个座位看的画面：别人的手牌和牌堆都不发（本局结束后公开所有人的手牌）；投票中不公开谁投了什么 */
 export function viewForWM(s: WMState, seat: number): WMView {
   return {
     phase: s.phase,
@@ -451,6 +453,7 @@ export function viewForWM(s: WMState, seat: number): WMView {
     })(),
     myRejected: seat >= 0 ? s.rejected[seat] : null,
     result: s.result,
+    hands: s.phase === "FINISHED" ? s.players.map((p) => p.hand) : null,
     deadline: s.deadline,
     events: s.events,
     eventNo: s.eventNo,

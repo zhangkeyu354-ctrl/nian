@@ -246,6 +246,13 @@ describe("隐藏信息", () => {
     expect(JSON.stringify(v)).not.toContain(JSON.stringify(s.players[0].hand[0]));
     expect("wall" in v && typeof v.wall).toBe("number");
   });
+  it("结束前不公开别人的手牌，结束后公开所有人的最后一手", () => {
+    let s = selfCall(2);
+    expect(viewForWM(s, 1).hands).toBeNull();
+    s = act(s, 1, { type: "VOTE", agree: true });
+    const v = viewForWM(s, 1);
+    expect(v.hands).toEqual(s.players.map((p) => p.hand));
+  });
   it("投票中不公开谁投了什么", () => {
     let s = selfCall(3);
     s = act(s, 1, { type: "VOTE", agree: false });

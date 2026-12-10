@@ -187,7 +187,9 @@ export class WMRoom {
       this.file.dealerId = this.file.lineup[nextDealer(s)];
     }
   }
-  snapshot(me: string | null, now = Date.now()): WMRoomSnapshot {
+  snapshot(who: string | null, now = Date.now()): WMRoomSnapshot {
+    // 被移出的人：连接还在，但已经没有座位
+    const me = who && this.file.players.some((p) => p.playerId === who) ? who : null;
     const seat = me ? this.file.lineup.indexOf(me) : -1;
     return {
       code: this.code,

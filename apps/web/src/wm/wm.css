@@ -15,10 +15,11 @@
   --wm-red: #d9634f;
   --wm-ok: #7fd1a7;
   --wm-ease: cubic-bezier(.2, .8, .2, 1);
-  --wm-font: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --wm-spring: cubic-bezier(.3, 1.5, .5, 1);
+  --wm-font: "Kaiti SC", "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
   position: relative;
   min-height: 100dvh;
-  background: var(--wm-bg);
+  background: radial-gradient(130% 90% at 50% 35%, #1f4136 0%, var(--wm-bg) 60%, #11271f 100%);
   color: var(--wm-text);
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -40,38 +41,54 @@
 .wm-ghost { background: transparent; }
 .wm-mini { min-height: 32px; padding: 0 10px; font-size: 13px; border-radius: 9px; }
 .wm-dashed { border-style: dashed; background: transparent; width: 100%; }
-.wm-hu { background: var(--wm-red); color: #fff; border-color: transparent; }
+.wm-hu { background: var(--wm-red); color: #fff; border-color: transparent; font-size: 18px; }
+.wm-hu-soft { color: #ffb4a6; border-color: #d9634f66; }
 .wm-no { background: #ffffff10; }
 .wm-reconnect { position: sticky; top: 0; z-index: 90; background: var(--wm-accent); color: #2a1e05; text-align: center; padding: 6px; font-weight: 700; font-size: 14px; }
 
-/* ---------- 牌 ---------- */
+/* ---------- 牌：米白牌面 + 一层象牙边 + 墨绿牌背，像实体麻将的厚度 ---------- */
 .wm-tile {
   --w: 44px;
+  --d: calc(var(--w) * .1);
   position: relative; display: inline-grid; place-items: center; flex: 0 0 auto;
-  width: var(--w); aspect-ratio: 240 / 330; padding: 0 0 calc(var(--w) * .08); border: 0; border-radius: calc(var(--w) * .12);
-  background: url("/assets/wm/tile-face.webp") center / 100% 100% no-repeat; color: var(--wm-ink);
-  filter: drop-shadow(0 calc(var(--w) * .05) calc(var(--w) * .06) #0006);
-  font-family: var(--wm-font); font-size: calc(var(--w) * .62); line-height: 1; user-select: none; -webkit-user-select: none;
-  transition: transform .15s var(--wm-ease);
+  width: var(--w); aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: calc(var(--w) * .16);
+  background: var(--wm-face); color: var(--wm-ink);
+  box-shadow:
+    inset 0 1px 0 #fffdf7,
+    inset 0 calc(var(--w) * -.04) 0 #ebe3d0,
+    0 calc(var(--d) * .45) 0 #e4d9c0,
+    0 var(--d) 0 var(--wm-body),
+    0 calc(var(--d) + 2px) calc(var(--w) * .14) #00000059;
+  margin-bottom: var(--d);
+  font-family: var(--wm-font); font-size: calc(var(--w) * .64); line-height: 1; user-select: none; -webkit-user-select: none;
+  transition: transform .18s var(--wm-spring);
 }
-.wm-tile.blank:not(.shown) { background-image: url("/assets/wm/tile-blank.webp"); }
-.wm-tile.arrow:not(.shown) { background-image: url("/assets/wm/tile-arrow.webp"); }
-.wm-tile.blank:not(.shown) .wm-blank-frame, .wm-tile.arrow:not(.shown) .wm-arrow-mark { visibility: hidden; }
-.wm-tile b { font-weight: 600; }
+/* 牌面上一小块柔光，模拟塑料牌的光泽 */
+.wm-tile::before { content: ""; position: absolute; inset: 6% 10% 52% 10%; border-radius: 40% 40% 50% 50% / 60% 60% 40% 40%; background: #ffffff; opacity: .35; pointer-events: none; }
+.wm-tile b { position: relative; font-weight: 400; text-shadow: 0 1px 0 #ffffffb0; }
 .wm-tile.xs { --w: 26px; }
 .wm-tile.sm { --w: 30px; }
 .wm-tile.md { --w: 37px; }
 .wm-tile.lg { --w: min(50px, calc((100vw - 64px) / 7)); }
+.wm-tile.xs::before { display: none; }
 button.wm-tile { cursor: pointer; }
-.wm-tile.sel { transform: translateY(-10px); }
-.wm-tile.sel::before { content: ""; position: absolute; left: 12%; right: 12%; bottom: -7px; height: 3px; border-radius: 2px; background: var(--wm-accent); }
-.wm-tile.fresh::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; outline: 2px solid var(--wm-accent); outline-offset: 0; pointer-events: none; }
-.wm-tile-new { position: absolute; top: -8px; right: -6px; font: 600 10px/1 system-ui, sans-serif; font-style: normal; background: var(--wm-accent); color: #2a1e05; border-radius: 6px; padding: 2px 4px; }
-.wm-blank-frame { display: block; width: 52%; height: 64%; border: max(1.5px, calc(var(--w) * .045)) solid #4a7b9a; border-radius: 2px; }
-.wm-arrow-mark { font-style: normal; font-family: system-ui, sans-serif; font-weight: 700; color: var(--wm-red); font-size: calc(var(--w) * .6); }
+button.wm-tile:active { transform: translateY(2px); }
+.wm-hand.live button.wm-tile:hover { transform: translateY(-3px); }
+.wm-tile.sel, .wm-hand.live button.wm-tile.sel:hover { transform: translateY(-12px) rotate(-2deg); }
+.wm-tile.sel::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: calc(var(--d) * -1 - 7px); height: 3px; border-radius: 2px; background: var(--wm-accent); }
+.wm-tile.fresh { animation: wm-draw .45s var(--wm-spring) both; }
+.wm-tile.fresh::after { content: ""; position: absolute; inset: -3px -3px calc(var(--d) * -1 - 3px); border-radius: inherit; border: 2px solid var(--wm-accent); pointer-events: none; }
+@keyframes wm-draw { from { transform: translateY(-26px) rotate(6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.wm-tile.land { animation: wm-land .38s var(--wm-spring); }
+@keyframes wm-land { 0% { transform: scale(1.18) rotate(-5deg); } 60% { transform: scale(.94) rotate(2deg); } 100% { transform: none; } }
+.wm-ghost { transition: none !important; }
+.wm-tile-new { position: absolute; top: -8px; right: -6px; font: 600 10px/1 system-ui, sans-serif; font-style: normal; background: var(--wm-accent); color: #2a1e05; border-radius: 6px; padding: 2px 4px; z-index: 1; }
+.wm-blank-frame { position: relative; display: block; width: 52%; height: 64%; border: max(1.5px, calc(var(--w) * .045)) solid #3f7d9a; border-radius: 2px; }
+.wm-arrow-mark { position: relative; font-style: normal; font-family: system-ui, sans-serif; font-weight: 700; color: var(--wm-red); font-size: calc(var(--w) * .6); }
 .wm-tile .fill { color: #2b5f8a; }
-.wm-tile-tag { position: absolute; bottom: 1px; right: 2px; font: 600 8px/1 system-ui, sans-serif; font-style: normal; color: #8a8472; }
+.wm-tile-tag { position: absolute; bottom: 2px; right: 3px; font: 600 8px/1 system-ui, sans-serif; font-style: normal; color: #9a917c; }
 .wm-tile.xs .wm-tile-tag { display: none; }
+.wm-tilt { display: inline-block; transform: rotate(var(--tilt, 0deg)); }
 
 /* ---------- 进房 / 大厅 ---------- */
 .wm-panel { max-width: 520px; margin: 0 auto; padding: 18px 16px 110px; display: grid; gap: 14px; }
@@ -117,7 +134,10 @@ button.wm-tile { cursor: pointer; }
 .wm-game { display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto; }
 .wm-top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; color: var(--wm-muted); border-bottom: 1px solid var(--wm-line); flex: 0 0 auto; }
 .wm-top-code { font-weight: 700; color: var(--wm-text); letter-spacing: 1px; }
-.wm-wall { margin-left: auto; }
+.wm-top-info { display: grid; line-height: 1.25; margin-right: auto; white-space: nowrap; }
+.wm-top-info small { font-size: 12px; }
+.wm-top .wm-btn { flex: 0 0 auto; }
+.wm-wall { margin-left: 0; }
 .wm-wall b { color: var(--wm-text); font-variant-numeric: tabular-nums; }
 .wm-top .wm-host-btn { min-height: 32px; padding: 0 10px; font-size: 13px; border-radius: 9px; }
 .wm-table { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 10px; display: grid; gap: 6px; align-content: start; }
@@ -166,6 +186,7 @@ button.wm-tile { cursor: pointer; }
 .wm-slot { display: inline-block; touch-action: none; border-radius: 8px; padding: 1px; cursor: grab; }
 .wm-slot.picked { background: #e8b04b55; }
 .wm-slot.extra { background: #d9634f40; }
+.wm-slot.dragging .wm-tile { transform: scale(1.12) rotate(-4deg); }
 .wm-gap { appearance: none; border: 0; background: transparent; color: var(--wm-dim); width: 10px; min-height: 40px; padding: 0; font: 600 16px/1 var(--wm-font); cursor: pointer; align-self: center; }
 .wm-gap.has { color: var(--wm-accent); width: 14px; }
 .wm-gap.on { color: var(--wm-text); background: #ffffff1f; border-radius: 4px; }
@@ -186,7 +207,8 @@ button.wm-tile { cursor: pointer; }
 .wm-log { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; color: var(--wm-muted); max-height: 60dvh; overflow-y: auto; }
 
 /* ---------- 结算 ---------- */
-.wm-final { text-align: center; padding-top: 28px; }
+.wm-final { text-align: center; padding-top: 28px; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.wm-final > section, .wm-final-rest { position: relative; z-index: 1; }
 .wm-result { margin: 0; font-size: 28px; font-weight: 700; }
 .wm-final.won .wm-result { color: var(--wm-accent); }
 .wm-final .wm-sec { text-align: left; }
@@ -207,4 +229,70 @@ button.wm-tile { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) {
   .wm-world *, .wm-world *::before, .wm-world *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- 对局细节 ---------- */
+.wm-seat-head em.turn { background: #e8b04b33; color: #f3d08a; animation: wm-pulse 1.4s ease-in-out infinite; }
+@keyframes wm-pulse { 50% { opacity: .55; } }
+.wm-backs { display: flex; align-items: center; gap: 1px; margin: 0 0 6px; }
+.wm-backs i { width: 7px; height: 11px; border-radius: 2px; background: var(--wm-body); box-shadow: inset 0 -2px 0 #22503f, 0 1px 0 #e4d9c0; }
+.wm-backs small { margin-left: 6px; color: var(--wm-muted); font-size: 11px; }
+.wm-discards { padding: 4px; border-radius: 8px; background: #0000001f; box-shadow: inset 0 1px 3px #0000004d; }
+.wm-status.mine { background: #e8b04b1c; }
+.wm-status.mine p { color: #f6dfa8; }
+.wm-status p .wm-tile { vertical-align: middle; margin: 0 4px; }
+.wm-hand.shake { animation: wm-shake .32s; }
+@keyframes wm-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+.wm-game.quake { animation: wm-quake .42s; }
+@keyframes wm-quake { 15% { transform: translate(-5px, 3px); } 30% { transform: translate(5px, -3px); } 45% { transform: translate(-4px, -2px); } 60% { transform: translate(3px, 2px); } 80% { transform: translate(-1px, 1px); } }
+
+/* 盖章：胡 / 准了 / 驳回 / 流局 */
+.wm-stamp { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; align-content: center; gap: 14px; pointer-events: none; background: #04100c80; animation: wm-fade 1.4s ease forwards; }
+.wm-stamp-seal { display: grid; place-items: center; width: 150px; height: 150px; border-radius: 26px; border: 5px solid currentColor; color: var(--wm-red); background: #f7f2e6; transform: rotate(-10deg); animation: wm-slam .42s cubic-bezier(.2, 1.6, .4, 1) both; box-shadow: 0 18px 40px #0008; }
+.wm-stamp-seal b { font-family: var(--wm-font); font-size: 92px; line-height: 1; font-weight: 400; }
+.wm-stamp.ok .wm-stamp-seal { color: #2e7d5b; width: 180px; }
+.wm-stamp.ok .wm-stamp-seal b, .wm-stamp.no .wm-stamp-seal b, .wm-stamp.flat .wm-stamp-seal b { font-size: 60px; }
+.wm-stamp.no .wm-stamp-seal { color: #b23a2b; width: 180px; transform: rotate(8deg); }
+.wm-stamp.flat .wm-stamp-seal { color: #6c7a74; }
+.wm-stamp p { margin: 0; font-size: 17px; font-weight: 700; color: var(--wm-text); text-shadow: 0 2px 8px #000a; animation: wm-up .3s .15s both; }
+@keyframes wm-slam { 0% { transform: scale(2.6) rotate(-22deg); opacity: 0; } 70% { transform: scale(.92) rotate(-8deg); opacity: 1; } 100% { transform: scale(1) rotate(-10deg); } }
+@keyframes wm-fade { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 胡牌内容逐张翻开、逐字蹦出 */
+.reveal .wm-tile { animation: wm-flip .42s var(--wm-spring) both; animation-delay: calc(var(--i, 0) * 90ms); }
+.reveal .wm-p { animation: wm-pop .3s var(--wm-spring) both; animation-delay: calc(var(--i, 0) * 90ms + 120ms); }
+@keyframes wm-flip { from { transform: rotateY(90deg) translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.wm-reveal-text { margin: 0; text-align: center; font-family: var(--wm-font); font-size: 26px; line-height: 1.4; letter-spacing: 1px; word-break: break-all; }
+.wm-reveal-text span { display: inline-block; animation: wm-pop .34s var(--wm-spring) both; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
+.wm-reveal-text span.sep { color: var(--wm-accent); }
+.wm-reveal-text span.gap { width: .6em; }
+@keyframes wm-pop { from { transform: translateY(10px) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.wm-voters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.wm-voters span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #ffffff10; font-size: 13px; }
+.wm-voters span em { font-style: normal; font-size: 11px; color: var(--wm-muted); }
+.wm-voters span.done { background: #7fd1a726; }
+.wm-voters span.done em { color: var(--wm-ok); }
+.wm-preview.ok { background: #7fd1a71a; }
+.wm-pair.ok { background: #7fd1a71f; }
+
+/* ---------- 结算 ---------- */
+.wm-final-hero { display: grid; justify-items: center; gap: 8px; }
+.wm-seal { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 16px; border: 4px solid var(--wm-red); color: var(--wm-red); background: #f7f2e6; transform: rotate(-10deg); animation: wm-slam .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.wm-seal b { font-family: var(--wm-font); font-size: 54px; font-weight: 400; line-height: 1; }
+.wm-seal.flat { border-color: #6c7a74; color: #6c7a74; transform: rotate(6deg); }
+.wm-share { margin: 6px 0 0; width: 100%; padding: 16px 12px 12px; border-radius: 16px; background: #0f2a22; border: 1px solid #e8b04b40; display: grid; gap: 12px; }
+.wm-share figcaption { color: var(--wm-muted); font-size: 12px; text-align: right; }
+.wm-copy { justify-self: center; }
+.wm-final-rest { display: grid; gap: 14px; animation: wm-up .35s var(--wm-ease) both; }
+.wm-last-hand { display: grid; grid-template-columns: 4.5em 1fr; align-items: start; gap: 6px; padding: 6px 0; border-top: 1px solid var(--wm-line); }
+.wm-last-hand:first-of-type { border-top: 0; }
+.wm-last-hand > div { display: flex; flex-wrap: wrap; gap: 2px; }
+.wm-last-hand .wm-name { font-size: 13px; padding-top: 6px; }
+.wm-confetti { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.wm-confetti i { position: absolute; top: -20px; left: var(--x); width: 8px; height: 14px; border-radius: 2px; background: var(--c); transform: rotate(var(--r)); animation: wm-fall 2.6s var(--d) ease-in forwards; opacity: .9; }
+@keyframes wm-fall { to { transform: translateY(105vh) rotate(calc(var(--r) + 540deg)); opacity: .2; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-stamp-seal, .wm-seal, .reveal .wm-tile, .reveal .wm-p, .wm-reveal-text span, .wm-tile.fresh, .wm-tile.land, .wm-game.quake, .wm-hand.shake, .wm-confetti { animation: none !important; }
+  .wm-confetti { display: none; }
 }
