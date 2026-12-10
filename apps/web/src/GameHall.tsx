@@ -63,6 +63,7 @@ export const GROUP_QR_EXPIRES = "2026-12-16";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "hw", added: "2026-12-10", title: "画物语", en: "Hua Wu Yu", min: 3, max: 8, tag: "派对 · 看图说故事", time: "30 分钟", blurb: "说书人看着手里的一张图说一句话，大家各挑一张最像的图混进去，再投票找出说书人那张。说得太直白、太玄都拿不到分——要有人懂、有人不懂。支持打字或语音。", art: img("/assets/hall/hw-card.webp"), bg: "#1a2144", fill: true, online: "/?game=hw", join: (c) => "/?game=hw&room=" + c.toUpperCase() },
   { id: "wm", added: "2026-12-10", title: "文字麻将", en: "Word Mahjong", min: 2, max: 4, tag: "文字 · 麻将", time: "15 分钟", blurb: "麻将的玩法，牌上是汉字。摸一张打一张，凑齐 14 个字拼成一句话，或者凑成 7 个两字词，就能喊胡——算不算数，由其他人投票决定。白板能当任意字，左箭头重复前一个字。", art: img("/assets/hall/wm-card.webp"), bg: "#f8f2e4", fill: true, online: "/?game=wm", join: (c) => "/?game=wm&room=" + c.toUpperCase() },
   { id: "nm", added: "2026-12-10", title: "牛头王", en: "6 nimmt!", min: 1, max: 10, tag: "卡牌 · 同时出牌", time: "20 分钟", blurb: "所有人同时暗出一张牌，翻开后从小到大接到桌上四排里——谁放成第 6 张，就得把前 5 张连牛头一起吞下。牛头最少的人赢。含传牌、可变排长、30 周年四张粉丝牌和合作模式「击败水牛」。", art: <SixNimmtCover />, bg: "#f3b13f", fill: true, online: "/?game=nm", join: (c) => "/?game=nm&room=" + c.toUpperCase() },
   { id: "tp", title: "传情画意", min: 3, max: 10, tag: "画画 · 派对", blurb: "一句话变成一幅画，再变成一句话。最后一起翻开跑偏的传话本。", art: <TelephoneCover logo={false} />, bg: "#3a2a7a", fill: true, online: "/?game=tp", join: (c) => "/?game=tp&room=" + c },

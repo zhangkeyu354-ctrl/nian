@@ -35,6 +35,7 @@
     "verify:mobile-interfaces": "vitest run --config apps/web/test/capture.config.ts && tsx scripts/collect-ui-scenarios.ts && tsx scripts/verify-mobile-interfaces.ts",
     "audit:mobile": "tsx scripts/audit-current-mobile.ts",
     "verify:ma-browsers": "tsx scripts/verify-ma-browsers.ts",
+    "verify:hw-browsers": "tsx scripts/verify-hw-browsers.ts",
     "verify:cn-protocol": "tsx scripts/verify-cn-protocol.ts",
     "verify:cn-browsers": "tsx scripts/verify-cn-browsers.ts",
     "verify:dm-browsers": "tsx scripts/verify-dm-browsers.ts",
