@@ -312,7 +312,6 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const notices = useRef<HTMLDialogElement>(null);
   const latest = UPDATE_NOTICES[0]?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
-  const recent = useMemo(() => recentIds().map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[], []);
   useEffect(() => {
     document.title = "再来一局";
   }, []);
@@ -406,17 +405,6 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <h3>我的收藏</h3>
           <div className="hall2-recent">
             {favGames.map((g) => (
-              <Cart key={g.id} g={g} small onOpen={(rect) => openCard(g, rect)} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {recent.length > 0 && (
-        <section className="hall2-sec">
-          <h3>最近玩过</h3>
-          <div className="hall2-recent">
-            {recent.map((g) => (
               <Cart key={g.id} g={g} small onOpen={(rect) => openCard(g, rect)} />
             ))}
           </div>
