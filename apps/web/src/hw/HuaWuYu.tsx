@@ -31,7 +31,7 @@ function Card({ id, onClick, selected, dim, tag, testid, big }: { id: string; on
   const body = (
     <>
       {art ? (
-        <img src={`/assets/hua-wu-yu/cards/${id}-512.webp`} alt={info?.concept ?? ""} loading="lazy" draggable={false} onError={() => setBroken(true)} />
+        <img src={`/assets/hua-wu-yu/cards/${id}-512.webp`} alt={info?.concept || "画物语卡牌"} loading="lazy" draggable={false} onError={() => setBroken(true)} />
       ) : (
         <span className="hw-textcard">
           <i className="hw-textcard-orn" aria-hidden="true" />

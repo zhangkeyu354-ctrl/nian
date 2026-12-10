@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Server } from "socket.io";
 import { io as clientIo, type Socket } from "socket.io-client";
-import { attachHuaWuYu, HWRoom, HW_PHASE_MS } from "../src/hw-rooms.ts";
+import { attachHuaWuYu, HWRoom, HW_PHASE_MS, poolFor } from "../src/hw-rooms.ts";
+import { CARD_BY_ID } from "../../../packages/hua-wu-yu/src/index.ts";
+import { existsSync } from "node:fs";
 import type { HWSnapshot } from "../../../packages/shared/src/hw-protocol.ts";
 
 async function setup(n: number) {
@@ -146,6 +148,19 @@ describe("画物语联机", () => {
       expect(r.file.usedCards!.length).toBe(18);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("画物语卡图", () => {
+  it("3–8 人都只发有插画的卡，且每张都有图片文件", () => {
+    for (let n = 3; n <= 8; n++) {
+      const pool = poolFor(n);
+      expect(pool.length).toBeGreaterThanOrEqual(n * 7);
+      for (const id of pool) {
+        expect(CARD_BY_ID.get(id)?.art).toBe(true);
+        expect(existsSync(join(__dirname, "../../web/public/assets/hua-wu-yu/cards", `${id}-512.webp`))).toBe(true);
+      }
     }
   });
 });

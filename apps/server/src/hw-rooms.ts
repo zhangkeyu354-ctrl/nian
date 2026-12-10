@@ -52,7 +52,8 @@ function objectKeys(value: unknown, allowed: string[]) {
 /** 有插画的卡够这一桌整局用时只发有插画的卡，否则全部卡（没插画的显示文字卡）一起用。 */
 export function poolFor(count: number) {
   const art = CARDS.filter((c) => c.art).map((c) => c.id);
-  return art.length >= count * HAND_SIZE * 3 ? art : CARDS.map((c) => c.id);
+  // 有图的卡够发完手牌再补一轮时只用有图的卡，否则混入文字卡
+  return art.length >= count * (HAND_SIZE + 1) ? art : CARDS.map((c) => c.id);
 }
 
 export class HWRoom {
