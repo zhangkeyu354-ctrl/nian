@@ -41,6 +41,7 @@ const SixNimmt = lazy(() => import("./nm/SixNimmt.tsx").then(m => ({default:m.Si
 const BlackA = lazy(() => import("./ba/BlackA.tsx").then(m => ({default:m.BlackA})));
 const WitsWagers = lazy(() => import("./ww/WitsWagers.tsx").then(m => ({default:m.WitsWagers})));
 const MiaoDian = lazy(() => import("./md/MiaoDian.tsx").then(m => ({default:m.MiaoDian})));
+const HuaWuYu = lazy(() => import("./hw/HuaWuYu.tsx").then(m => ({default:m.HuaWuYu})));
 const Spots = lazy(() => import("./sp/Spots.tsx").then(m => ({default:m.Spots})));
 const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins})));
 const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
@@ -90,6 +91,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "ba": return <BlackA {...credentials} />;
     case "jx": return <JinxO {...credentials} />;
     case "md": return <MiaoDian {...credentials} />;
+    case "hw": return <HuaWuYu {...credentials} />;
     case "ww": return <WitsWagers {...credentials} />;
     case "tc": return <Tucano {...credentials} />;
     case "ps": return <Presages {...credentials} />;
@@ -156,6 +158,8 @@ createRoot(document.getElementById("root")!).render(
       <Suspense fallback={null}><WitsWagers /></Suspense>
     ) : q.get("game") === "md" ? (
       <Suspense fallback={null}><MiaoDian /></Suspense>
+    ) : q.get("game") === "hw" ? (
+      <Suspense fallback={null}><HuaWuYu /></Suspense>
     ) : q.get("game") === "dc" ? (
       <Suspense fallback={null}><Decrypto /></Suspense>
     ) : q.get("game") === "sc" ? (

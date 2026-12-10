@@ -27,6 +27,8 @@ import { nightNinjaParty } from "../src/party-adapters/nn.ts";
 import { skullKingParty } from "../src/party-adapters/sk.ts";
 import { attachJinxO } from "../src/jx-rooms.ts";
 import { attachMiaoDian } from "../src/md-rooms.ts";
+import { attachHuaWuYu } from "../src/hw-rooms.ts";
+import { huaWuYuParty } from "../src/party-adapters/hw.ts";
 import { attachWitsWagers } from "../src/ww-rooms.ts";
 import { jinxOParty } from "../src/party-adapters/jx.ts";
 import { miaoDianParty } from "../src/party-adapters/md.ts";
@@ -141,6 +143,7 @@ for (const test of [
 for (const test of [
   { game: "jx", min: 4, attach: attachJinxO, adapt: jinxOParty },
   { game: "md", min: 3, attach: attachMiaoDian, adapt: miaoDianParty },
+  { game: "hw", min: 3, attach: attachHuaWuYu, adapt: huaWuYuParty },
   { game: "ww", min: 3, attach: attachWitsWagers, adapt: witsWagersParty },
 ] as const) it(`${test.game}: party seats join with private credentials`, async () => {
   const dir = mkdtempSync(join(tmpdir(), `party-${test.game}-`));

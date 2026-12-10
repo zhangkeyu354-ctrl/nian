@@ -14,7 +14,7 @@ export const NICKNAME_MAX = 12;
 /** 各游戏、派对房存名字用的 key（只列真正存昵称的，不含 CSS 类名之类）。 */
 export const LEGACY_NAME_KEYS = [
   "party-name",
-  "dc:name", "dd:name", "du:name", "fl:name", "hd:name", "jx:name", "md:name", "nn:name",
+  "dc:name", "dd:name", "du:name", "fl:name", "hd:name", "jx:name", "md:name", "hw:name", "nn:name",
   "ps:name", "sc:name", "sk:name", "sp:name", "tc:name", "tw:name", "ww:name",
   "cn-name", "ma-name", "dm-name", "dp-name", "wt-name", "xb-name", "ba-name",
   "kb-name", "rr-name", "bf-name", "ta-name", "itb-name", "nm-name",
