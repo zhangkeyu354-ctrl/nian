@@ -26,7 +26,7 @@ const audit = async (p: Page, name: string) => {
     if (document.documentElement.scrollWidth > W + 1) out.push("页面横向溢出 " + document.documentElement.scrollWidth);
     for (const el of Array.from(document.querySelectorAll(".hw-app *")) as HTMLElement[]) {
       const r = el.getBoundingClientRect();
-      if (!r.width || el.closest(".hw-paper") || el.closest(".hw-players") || el.closest(".hw-preview") || el.closest(".hw-sheet")) continue;
+      if (!r.width || el.closest(".hw-paper") || el.closest(".hw-players") || el.closest(".hw-preview") || el.closest(".hw-sheet") || el.closest(".hw-story-row")) continue;
       if (r.right > W + 1 || r.left < -1) out.push("出屏 " + el.className + " " + (el.textContent ?? "").slice(0, 12));
       const cs = getComputedStyle(el);
       if (el.matches("button,b,span,td,small,p,q,em") && cs.overflow !== "hidden" && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0)
@@ -40,6 +40,9 @@ const audit = async (p: Page, name: string) => {
     // 底栏不能盖住卡牌
     const bar = document.querySelector(".hw-game .hw-dock") as HTMLElement | null;
     if (grid && bar) { const g = grid.getBoundingClientRect(), d = bar.getBoundingClientRect(); const firstBtn = bar.querySelector("button, input") as HTMLElement | null; const top = firstBtn ? firstBtn.getBoundingClientRect().top : d.top; if (g.bottom > top + 2) out.push("底栏盖住卡牌 " + Math.round(g.bottom) + ">" + Math.round(top)); }
+    // 揭晓的得分条也不能被底栏盖住
+    const gains = document.querySelector(".hw-game .hw-gains") as HTMLElement | null;
+    if (gains && bar) { const btn = bar.querySelector("button") as HTMLElement | null; if (btn && gains.getBoundingClientRect().bottom > btn.getBoundingClientRect().top + 2) out.push("底栏盖住得分 " + Math.round(gains.getBoundingClientRect().bottom) + ">" + Math.round(btn.getBoundingClientRect().top)); }
     // 顶栏状态文字不能被挤成竖排
     const st = document.querySelector(".hw-status b") as HTMLElement | null;
     if (st && st.getBoundingClientRect().height > 30) out.push("顶栏状态被挤压");
@@ -74,6 +77,7 @@ await p0.waitForSelector(".hw-code");
 const code = (await p0.textContent(".hw-code b"))!.trim();
 for (let i = 1; i < N; i++) {
   await pages[i].goto(`${URL}/?game=hw&room=${code}`);
+  await pages[i].waitForSelector("text=坐进房间");
   await pages[i].fill(".hw-form input", names[i]);
   await pages[i].click("text=坐进房间");
   await pages[i].waitForSelector(".hw-seats");

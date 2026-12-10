@@ -8,6 +8,7 @@ import { RollingNumber, staggerStyle, toast, useRoomErrorToast, useTurnAlert } f
 import type { HWSnapshot } from "../../../../packages/shared/src/hw-protocol.ts";
 import { CARD_BY_ID, MAX_CLUE_LEN, MIN_PLAYERS, MAX_PLAYERS, TARGETS, type HWRound } from "../../../../packages/hua-wu-yu/src/index.ts";
 import { useHWRoom } from "./hw-net.ts";
+import { getNickname, setNickname } from "../nickname.ts";
 import "../fonts/zcool-xiaowei.css";
 import "./hw.css";
 
@@ -136,11 +137,11 @@ export function HuaWuYu(credentials: { code?: string; token?: string } = {}) {
   const s = room.snapshot;
   const sv = s?.view;
   useSeenSync("hw", { code: s?.code, seated: s?.mySeat != null, inGame: !!sv && sv.phase !== "FINISHED" }, [...(sv?.hand ?? []), ...(sv?.table ?? [])], (ids) => room.act({ type: "SEEN", ids }));
-  const [name, setName] = useState(() => storage.get("hw:name"));
+  const [name, setName] = useState(() => getNickname() || storage.get("hw:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
-  const remember = (n: string) => { setName(n); storage.set("hw:name", n); };
+  const remember = (n: string) => { setName(n); setNickname(n); }; // 全站统一昵称
   if (!s || s.mySeat === null) {
-    return tokenRoomView(room, "hw", !!credentials.code, "hw-primary", (
+    return tokenRoomView(room, "hw", !!credentials.code, "hw-chip", (
       <main className="hw-app hw-entry">
         <Paper />
         <a className="hw-back" href="/">‹ 回大厅</a>
@@ -164,7 +165,7 @@ export function HuaWuYu(credentials: { code?: string; token?: string } = {}) {
       </main>
     ));
   }
-  return tokenRoomView(room, "hw", !!credentials.code, "hw-primary", s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />, ".hw-top, .hw-head");
+  return tokenRoomView(room, "hw", !!credentials.code, "hw-chip", s.view ? <Game room={room} s={s} v={s.view} /> : <Lobby room={room} s={s} />, ".hw-top, .hw-head");
 }
 
 function Paper() {
@@ -567,6 +568,31 @@ function History({ log, name }: { log: HWRound[]; name: (i: number) => string })
   );
 }
 
+/** 结算页：这一局讲过的故事，每轮说书人的图和那句线索，左右滑着看，点图看大图。 */
+function StoryStrip({ log, name, me }: { log: HWRound[]; name: (i: number) => string; me: number }) {
+  const rounds = log.map((l, i) => ({ l, i, card: l.table.find((t) => t.owner === l.storyteller)?.card })).filter((x) => x.l.kind !== "void" && x.card);
+  const [open, setOpen] = useState<number | null>(null);
+  if (!rounds.length) return null;
+  const ids = rounds.map((x) => x.card!);
+  return (
+    <section className="hw-story">
+      <h2 className="hw-h">这一局的故事</h2>
+      <div className="hw-story-row">
+        {rounds.map(({ l, i }, k) => (
+          <figure key={i} style={staggerStyle(k)}>
+            <Card id={ids[k]} onClick={() => setOpen(k)} />
+            <figcaption>
+              <q>{l.clue || "（语音线索）"}</q>
+              第 {i + 1} 轮 · {l.storyteller === me ? "我" : name(l.storyteller)}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      {open !== null && <Preview ids={ids} index={open} onIndex={setOpen} onClose={() => setOpen(null)} tags={(k) => `第 ${rounds[k].i + 1} 轮`} />}
+    </section>
+  );
+}
+
 function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; host: boolean; name: (i: number) => string }) {
   const order = v.players.map((_, i) => i).sort((a, b) => v.score[b] - v.score[a] || a - b);
   const top = v.score[order[0]];
@@ -584,7 +610,7 @@ function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; h
     { t: "迷魂画师", d: "交出的图骗到票最多", who: best((i) => v.stats[i].fooled) },
     { t: "好故事", d: "当说书人拿分最多", who: best((i) => v.stats[i].asTeller) },
     { t: "谜语人", d: "说书时全中或全不中最多", who: best((i) => v.stats[i].riddles) },
-  ].filter((x) => x.who.length), [v]);
+  ].filter((x) => x.who.length && x.who.length < v.players.length), [v]); // 人人并列的称号没意义，不显示
   const podium = [order[1], order[0], order[2]].filter((x) => x !== undefined);
   return (
     <main className="hw-app hw-final">
@@ -622,10 +648,7 @@ function Final({ room, v, me, host, name }: { room: Room; v: View; me: number; h
           ))}
         </tbody>
       </table>
-      <details className="hw-panel">
-        <summary>回看每一轮（{v.log.length}）</summary>
-        <History log={v.log} name={name} />
-      </details>
+      <StoryStrip log={v.log} name={name} me={me} />
       <div className="hw-dock">
         {host && <button className="hw-primary" disabled={room.pending} onClick={() => room.act({ type: "REMATCH" })}>再来一局</button>}
         <a className="hw-secondary as-btn" href="/">回大厅</a>
