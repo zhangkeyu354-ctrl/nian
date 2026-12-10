@@ -1128,7 +1128,8 @@ function bannerFor(
     return { text: "本局主题：" + (v.theme ?? "自定义"), tone: "me" };
   if (v.phase === "THEME")
     return { text: "选个主题", sub: "每个人写一句，再让脑洞接力" };
-  if (v.phase === "PROMPT") return { text: "写一个题目", sub: "越离谱越好玩" };
+  // 出题页不弹横幅：本子上已经写着“写一句…题目”，横幅会挡住词卡和输入框
+  if (v.phase === "PROMPT") return null;
   if (v.phase === "TASK")
     return v.task?.kind === "drawing"
       ? { text: "开始画！", sub: v.task.source.text, tone: "me" }

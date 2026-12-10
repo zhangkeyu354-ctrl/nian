@@ -20,15 +20,25 @@ let op = 0;
 const view = async (i: number) => (await req(ss[i], "dp:join", { code, token: seats[i].token })).snapshot.view;
 const act = async (i: number, a: any) => { const v = await view(i); return req(ss[i], "dp:action", { code, token: seats[i].token, scope: v ? gameScope(v) : "lobby", op: "w" + ++op, action: a }); };
 const browser = await chromium.launch();
-{
-  // 房主在大厅看到“出题：给词卡／自由出题”，默认给词卡
-  const host = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+for (const [w, h, tag] of [[390, 844, "390x844"], [360, 640, "360x640"], [844, 390, "844x390"]] as const) {
+  // 房主在大厅看到“出题：给词卡／自由出题”，默认给词卡；按钮不被别的东西盖住
+  const host = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await host.addInitScript(([c, t]: string[]) => localStorage.setItem("dp-token-" + c, t), [code, seats[0].token]);
   await host.goto(URL + "/?game=tp&room=" + code);
+  await host.waitForFunction(() => !document.getElementById("boot")); // 等开屏加载动画淡出
   await host.getByRole("group", { name: "出题方式" }).waitFor();
   assert.equal(await host.getByRole("button", { name: "给词卡" }).getAttribute("aria-pressed"), "true");
   await host.getByRole("group", { name: "出题方式" }).scrollIntoViewIfNeeded();
-  await host.screenshot({ path: OUT + "lobby-word-mode-390x844.png" });
+  for (const name of ["给词卡", "自由出题", "我准备好了"]) {
+    const btn = host.getByRole("button", { name, exact: true });
+    await btn.scrollIntoViewIfNeeded();
+    const box = (await btn.boundingBox())!;
+    const hit = await host.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.closest("button")?.textContent?.trim() ?? (e ? [...Array(5)].reduce((a, _, i) => { let n: any = e; for (let k = 0; k < i; k++) n = n?.parentElement; return a + " < " + (n ? n.tagName + "." + n.className : ""); }, "") + "@" + Math.round(x) + "," + Math.round(y) + "/" + innerHeight : "none"); }, [box.x + box.width / 2, box.y + box.height / 2]);
+    if (hit !== name) await host.screenshot({ path: OUT + "blocked-" + tag + ".png" });
+    assert.equal(hit, name, tag + " 按钮被挡住：" + name);
+  }
+  await host.getByRole("group", { name: "出题方式" }).scrollIntoViewIfNeeded();
+  await host.screenshot({ path: OUT + "lobby-word-mode-" + tag + ".png" });
   await host.close();
 }
 for (let i = 0; i < N; i++) await act(i, { type: "READY" });
@@ -37,6 +47,7 @@ for (const [w, h, tag] of [[390, 844, "390x844"], [360, 640, "360x640"], [844, 3
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.addInitScript(([c, t]: string[]) => localStorage.setItem("dp-token-" + c, t), [code, seats[2].token]);
   await page.goto(URL + "/?game=tp&room=" + code);
+  await page.waitForFunction(() => !document.getElementById("boot"));
   if (tag === "390x844") {
     await page.waitForSelector(".tp-theme-grid");
     await page.waitForTimeout(900);
@@ -48,6 +59,13 @@ for (const [w, h, tag] of [[390, 844, "390x844"], [360, 640, "360x640"], [844, 3
   await page.waitForTimeout(700);
   const chips = await page.locator(".tp-word-chip").allTextContents();
   assert.equal(chips.length, 3);
+  for (const sel of [".tp-word-chip", ".tp-word-reroll", "textarea"]) {
+    const el = page.locator(sel).first();
+    await el.scrollIntoViewIfNeeded();
+    const box = (await el.boundingBox())!;
+    const ok = await page.evaluate(([x, y, s]) => !!document.elementFromPoint(x as number, y as number)?.closest(s as string), [box.x + box.width / 2, box.y + box.height / 2, sel]);
+    assert.ok(ok, tag + " 出题页被挡住：" + sel);
+  }
   if (tag === "390x844") {
     await page.screenshot({ path: OUT + "prompt-offers-" + tag + ".png" });
     await page.getByRole("button", { name: /换一组/ }).click();
@@ -90,7 +108,7 @@ await page.close();
   await a2(0, { type: "START" });
   for (let i = 0; i < N; i++) await a2(i, { type: "THEME_VOTE", theme: 1 });
   await host.waitForSelector("textarea", { timeout: 15000 });
-  await host.waitForTimeout(2600); // 等“写一个题目”提示淡出
+  await host.waitForTimeout(700);
   assert.equal(await host.locator(".tp-word-chip").count(), 0);
   await host.screenshot({ path: OUT + "prompt-free-390x844.png" });
   await host.close();
