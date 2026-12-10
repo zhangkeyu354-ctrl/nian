@@ -7,7 +7,7 @@ import {
 } from "../../../../packages/word-mahjong/src/index.ts";
 import { WM_EMOTES, type WMClientCommand, type WMRoomSnapshot } from "../../../../packages/shared/src/wm-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
-import { playFxSound } from "../game-sound.ts";
+import { wmSound } from "./sfx.ts";
 import { RollingNumber, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { flyTo, measureTiles, reducedMotion } from "./fx.ts";
 import { createWMRoom, savedName, useWMRoom } from "./wm-net.ts";
@@ -67,7 +67,7 @@ function TileView({ t, size = "md", shown, selected, fresh, onClick, tid, i, dim
   t: Tile; size?: "xs" | "sm" | "md" | "lg"; shown?: string; selected?: boolean; fresh?: boolean; onClick?: () => void; tid?: string; i?: number; dim?: boolean;
 }) {
   const cls = "wm-tile " + size + (t.k === "b" ? " blank" : t.k === "a" ? " arrow" : "") + (selected ? " sel" : "") + (fresh ? " fresh" : "") + (dim ? " dim" : "") + (shown ? " shown" : "");
-  const face = t.k === "c" ? <b>{t.ch}</b> : t.k === "b" ? (shown ? <b className="fill">{shown}</b> : <i className="wm-blank-frame" aria-label="白板" />) : (shown ? <b className="fill">{shown}</b> : <i className="wm-arrow-mark" aria-label="左箭头">←</i>);
+  const face = t.k === "c" ? <b>{t.ch}</b> : t.k === "b" ? (shown ? <b className="fill">{shown}</b> : <i className="wm-face" aria-label="白板"><i /><i /><u /><u /><s /></i>) : (shown ? <b className="fill">{shown}</b> : <i className="wm-arrow-mark" aria-label="左箭头">←</i>);
   const label = t.k === "c" ? t.ch : t.k === "b" ? "白板" : "左箭头";
   const style = i === undefined ? undefined : ({ ["--i" as string]: i } as React.CSSProperties);
   if (!onClick) return <span className={cls} data-tid={tid} style={style} title={label}>{face}{shown && t.k !== "c" && <em className="wm-tile-tag">{t.k === "b" ? "白" : "←"}</em>}</span>;
@@ -284,22 +284,22 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
         const target = el.querySelector<HTMLElement>(`.wm-discards [data-tid="${e.tile.id}"]`);
         const from = old.get(String(e.tile.id)) ?? seatBox(e.who);
         if (target && from) flyTo(from, target);
-        playFxSound("card_place", soundOn());
+        wmSound("plop");
       } else if (e.t === "CHI") {
         const from = old.get(String(e.tile.id));
         const target = e.who === v.me ? el.querySelector<HTMLElement>(`.wm-hand [data-tid="${e.tile.id}"]`) : el.querySelector<HTMLElement>(`[data-seat="${e.who}"] .wm-backs > i:last-child`);
         if (target && from) flyTo(from, target, 460);
-        playFxSound("card_slide", soundOn());
+        wmSound("grab");
         toast(e.who === v.me ? `你把${tileName(e.tile)}抢过来了` : `${v.players[e.who].name} 把${tileName(e.tile)}抢走了`, "info", 1600);
       } else if (e.t === "DRAW") {
-        if (e.who === v.me) playFxSound("card_slide", soundOn());
+        if (e.who === v.me) wmSound("draw");
       } else if (e.t === "CALL") {
         setStamp({ text: "胡", kind: "hu", sub: e.from === null ? `${who(v, e.who)}：自摸！` : `${who(v, e.who)}：这张我要了！`, key: v.eventNo });
-        feel("stamp");
+        feel("stamp", { sound: false }); wmSound("stamp");
         el.classList.remove("quake"); void el.offsetWidth; el.classList.add("quake");
       } else if (e.t === "VOTED") {
         setStamp({ text: e.pass ? "准了" : "驳回", kind: e.pass ? "ok" : "no", sub: e.pass ? `准了 ${e.agree} · 驳回 ${e.reject}` : `驳回 ${e.reject} 比 ${e.agree}，回去重新组织语言`, key: v.eventNo });
-        feel(e.pass ? "win" : "lose");
+        feel(e.pass ? "win" : "lose", { sound: false }); wmSound(e.pass ? "ok" : "no");
       } else if (e.t === "CANCEL") {
         toast(`${who(v, e.who)}想了想，还是算了`, "info", 1800);
       }
@@ -378,7 +378,7 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
         <div key={shake} className={"wm-hand" + (shake ? " shake" : "") + (myTurn ? " live" : "")} data-testid="wm-hand">
           {hand.map((t) => (
             <TileView key={t.id} t={t} tid={String(t.id)} size="lg" selected={sel === t.id} fresh={fresh === t.id}
-              onClick={myTurn ? () => { feel("select"); setSel(sel === t.id ? null : t.id); } : undefined} />
+              onClick={myTurn ? () => { feel("select", { sound: false }); wmSound("pick"); setSel(sel === t.id ? null : t.id); } : undefined} />
           ))}
         </div>
         <div className="wm-hand-tools">
@@ -663,7 +663,7 @@ function LogModal({ v, onClose }: { v: WMView; onClose: () => void }) {
 function Confetti() {
   return (
     <div className="wm-confetti" aria-hidden="true">
-      {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ ["--x" as string]: `${(i * 41) % 100}%`, ["--d" as string]: `${(i % 8) * 0.12}s`, ["--r" as string]: `${(i * 67) % 360}deg`, ["--c" as string]: ["#e8b04b", "#f3efe4", "#d9634f", "#7fd1a7"][i % 4] } as React.CSSProperties} />)}
+      {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ ["--x" as string]: `${(i * 41) % 100}%`, ["--d" as string]: `${(i % 8) * 0.12}s`, ["--r" as string]: `${(i * 67) % 360}deg`, ["--c" as string]: ["#ff9b52", "#8fd3b6", "#e0574a", "#ffd36b"][i % 4] } as React.CSSProperties} />)}
     </div>
   );
 }
@@ -677,9 +677,9 @@ function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
   const revealMs = reducedMotion() ? 0 : r.kind === "win" ? 14 * 90 + 900 : 700;
   const [done, setDone] = useState(revealMs === 0);
   useEffect(() => {
-    feel("stamp");
+    feel("stamp", { sound: false }); wmSound(r.kind === "win" ? "stamp" : "flat");
     if (!revealMs) return;
-    const id = setTimeout(() => { setDone(true); feel(r.kind === "win" ? "win" : "lose"); }, revealMs);
+    const id = setTimeout(() => { setDone(true); feel(r.kind === "win" ? "win" : "lose", { sound: false }); if (r.kind === "win") wmSound("ok"); }, revealMs);
     return () => clearTimeout(id);
   }, []);
   const chars = r.decl ? renderSafe(r.decl, r.tiles) : [];
@@ -694,9 +694,11 @@ function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
           <p className="wm-result">{won ? "你胡了！" : `${v.players[r.who].name} 胡了`}</p>
           <p className="wm-hint">{MODE_NAME[r.decl.mode]} · {r.from === null ? "自摸" : `胡 ${who(v, r.from)} 打出的牌`}</p>
           <figure className="wm-share" data-testid="wm-final-text">
+            <div className="wm-share-head"><span>作文 · 《第 {snap.match} 局》</span><span>作者：<b>{v.players[r.who].name}</b></span></div>
+            <em className="wm-grade" aria-hidden="true">优</em>
             <RevealText chars={chars} decl={r.decl} />
             <Shown tiles={r.tiles} chars={chars} decl={r.decl} reveal size="md" />
-            <figcaption>—— {v.players[r.who].name}，文字麻将第 {snap.match} 局</figcaption>
+            <figcaption>批语：全桌审判通过 · 文字麻将</figcaption>
           </figure>
           {done && <button className="wm-btn wm-mini wm-copy" onClick={() => { feel("tap"); void navigator.clipboard?.writeText(`「${r.text}」—— ${v.players[r.who!].name} 在文字麻将胡的`).then(() => toast("复制好了，去群里显摆吧", "success", 1800), () => toast("复制失败，截图也行", "warn")); }}>复制这句</button>}
         </section>
