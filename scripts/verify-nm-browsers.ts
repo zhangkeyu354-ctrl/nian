@@ -11,10 +11,11 @@ import { join } from "node:path";
 import { strict as assert } from "node:assert";
 import { chromium, type Page } from "playwright";
 
-const VP = (process.env.NM_VP ?? "portrait") as "portrait" | "landscape" | "desktop";
-const SIZE = { portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 }, desktop: { width: 1280, height: 800 } }[VP];
+const VP = (process.env.NM_VP ?? "portrait") as "portrait" | "landscape" | "desktop" | "small";
+// small = 小屏手机（375×667，如 iPhone SE）
+const SIZE = { portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 }, desktop: { width: 1280, height: 800 }, small: { width: 375, height: 667 } }[VP];
 const ONLY = process.env.NM_ONLY?.split(",");
-const PORT = 3361 + ["portrait", "landscape", "desktop"].indexOf(VP);
+const PORT = 3361 + ["portrait", "landscape", "desktop", "small"].indexOf(VP);
 const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "nm-verify-"));
 const shots = process.env.NM_SHOTS === "1";
@@ -75,6 +76,19 @@ const LAYOUT_JS = `(() => {
       if (!h.offsetWidth) continue;
       if (h.scrollWidth > h.clientWidth + 2 && getComputedStyle(h).textOverflow !== "ellipsis") out.push(\`文字溢出 \${name(el)}\`);
     }
+    // 文字被「…」截断（玩家名除外：超长昵称允许截断）
+    for (const el of Array.from(document.querySelectorAll(".nm-world *"))) {
+      const h = el;
+      if (!h.offsetWidth || h.closest(".nm-seats, .nm-qitem, .nm-players, .nm-ghost")) continue;
+      const cs = getComputedStyle(h);
+      if ((cs.textOverflow === "ellipsis" || cs.webkitLineClamp !== "none") && (h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 2)) out.push(\`文字截断 \${name(el)}\`);
+    }
+    // 每排牌不能挤出这一排
+    for (const el of Array.from(document.querySelectorAll(".nm-rowcards"))) {
+      const last = el.lastElementChild;
+      if (last && last.getBoundingClientRect().right > el.getBoundingClientRect().right + 2) out.push(\`排溢出 \${name(el.closest(".nm-rowline"))}\`);
+    }
+    if (document.documentElement.scrollWidth > vw + 1) out.push("页面横向溢出");
     return out;
   })()`;
 /** 等服务器确认刚才的操作（快照版本变了） */
@@ -360,7 +374,7 @@ for (const variant of ["mountain", "cow", "oddeven", "pass", "varlen", "flip"]) 
 }
 
 try {
-  const names = ONLY ?? (VP === "portrait" ? Object.keys(scenarios) : ["rounds2", "coop3", "cow", "flip"]);
+  const names = ONLY ?? (VP === "portrait" ? Object.keys(scenarios) : VP === "small" ? ["rounds2", "coop3", "varlen", "party"] : ["rounds2", "coop3", "cow", "flip"]);
   for (const n of names) await scenarios[n]();
   console.log(`尺寸 ${VP} ${SIZE.width}×${SIZE.height}`);
   console.log(results.map((x) => "✓ " + x).join("\n"));

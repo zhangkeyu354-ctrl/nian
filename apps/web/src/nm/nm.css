@@ -216,7 +216,7 @@
 .nm-top { position: relative; z-index: 40; display: flex; align-items: center; gap: 6px; padding: 6px 0 0; }
 .nm-title { flex: 1; min-width: 0; display: grid; line-height: 1.15; }
 .nm-title b { font-size: 15px; color: var(--nm-cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nm-title small { font-size: 11px; color: var(--nm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-title small { font-size: 11px; color: var(--nm-muted); white-space: nowrap; }
 .nm-timer { --p: 360deg; --c: var(--nm-ok); position: relative; display: inline-grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; font-family: var(--nm-num); font-size: 16px; background: radial-gradient(circle, #0f2419 60%, transparent 62%), conic-gradient(var(--c) var(--p), #ffffff1c 0); }
 .nm-timer.off { font-family: inherit; font-size: 11px; color: var(--nm-muted); background: radial-gradient(circle, #0f2419 60%, transparent 62%), #ffffff1c; }
 .nm-timer.small { width: 26px; height: 26px; font-size: 12px; vertical-align: middle; }
@@ -283,8 +283,6 @@
 .nm-cow { display: grid; place-items: center; width: min(40px, 10.2vw); height: calc(min(40px, 10.2vw) * 1.36); font-style: normal; }
 .nm-cow .nm-pic { width: 38px; height: 38px; filter: drop-shadow(0 3px 3px #0008); animation: nm-hop 2.4s ease-in-out infinite; }
 @keyframes nm-hop { 0%, 80%, 100% { transform: translateY(0); } 88% { transform: translateY(-5px) rotate(-6deg); } }
-.nm-rowcards.tight .nm-card.sm { --w: 32px; }
-.nm-rowcards.tight .nm-slot, .nm-rowcards.tight .nm-cow { width: 32px; height: 44px; }
 .nm-marks { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
 .mk { display: grid; justify-items: center; font-style: normal; }
 .mk.pic .nm-pic { width: 28px; height: 28px; filter: drop-shadow(0 2px 2px #0008); }
@@ -322,8 +320,8 @@
 .nm-special:active:not(:disabled) { transform: scale(.97); }
 .nm-sp-ico { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 2px 2px #0008); }
 .nm-sp-txt { display: grid; gap: 1px; min-width: 0; }
-.nm-special b { font-size: 14px; color: var(--nm-gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nm-special small { font-size: 11px; color: var(--nm-muted); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nm-special b { font-size: 14px; color: var(--nm-gold); white-space: nowrap; }
+.nm-special small { font-size: 11px; color: var(--nm-muted); line-height: 1.25; white-space: nowrap; }
 .nm-special.on { background: linear-gradient(180deg, #ffd9a0, #f59a3b); border-color: #fff; box-shadow: 0 0 0 2px #f59a3b88, 0 6px 14px #f59a3b44; }
 .nm-special.on b, .nm-special.on small { color: #3a1904; }
 .nm-special:disabled { opacity: .5; cursor: default; }
@@ -442,7 +440,6 @@
 .nm-game.coop .nm-rowline { padding: 3px 6px; }
 .nm-game.coop .nm-special { min-height: 44px; grid-template-columns: 34px 1fr; }
 .nm-game.coop .nm-sp-ico { width: 34px; height: 34px; }
-.nm-game.coop .nm-special small { -webkit-line-clamp: 1; }
 .nm-game.coop .nm-status { font-size: 14px; min-height: 36px; }
 .nm-game.coop .nm-trick { display: none; }
 .nm-game.coop .nm-versus { gap: 4px; }
@@ -486,8 +483,7 @@
   .nm-rowline { padding: 2px 6px; }
   .nm-rows { gap: 3px; }
   .nm-card.sm, .nm-flipback { --w: 34px; }
-  .nm-slot, .nm-cow, .nm-rowcards.tight .nm-slot, .nm-rowcards.tight .nm-cow { width: 34px; height: 46px; }
-  .nm-rowcards.tight .nm-card.sm { --w: 30px; }
+  .nm-rowcards { --wmax: 34px; }
   .nm-cow .nm-pic { width: 32px; height: 32px; }
   .mk.pic .nm-pic { width: 22px; height: 22px; }
   .nm-queue { padding-bottom: 2px; }
@@ -507,7 +503,7 @@
 }
 @media (min-width: 1000px) {
   .nm-card.sm, .nm-flipback { --w: 54px; }
-  .nm-slot, .nm-cow { width: 54px; height: 74px; }
+  .nm-rowcards { --wmax: 54px; }
   .nm-cow .nm-pic { width: 46px; height: 46px; }
   .nm-rows { gap: 8px; }
   .nm-rowline { padding: 8px 10px; }
@@ -593,4 +589,60 @@
 
 @media (prefers-reduced-motion: reduce) {
   .nm-card::after, .nm-slot.trigger.hot, .nm-game.shake { animation: none !important; }
+}
+
+/* 桌上每排：牌和空格按这排的格数自动缩放，任何玩法都放得下一行 */
+.nm-rows { --wmax: clamp(34px, calc((var(--app-h, 100dvh) - 590px) / 5.5), 46px); }
+.nm-rowcards { container-type: inline-size; }
+.nm-rowcards > * { --cw: min(var(--wmax), calc((100cqw - (var(--n, 6) - 1) * 4px) / var(--n, 6))); }
+.nm-rowcards .nm-card.sm { --w: var(--cw); }
+.nm-rowcards .nm-slot, .nm-rowcards .nm-cow { width: var(--cw); height: calc(var(--cw) * 1.36); }
+.nm-rowcards .nm-cow .nm-pic { width: calc(var(--cw) * .95); height: calc(var(--cw) * .95); }
+.nm-slot.trigger b { font-size: calc(var(--cw, 40px) * .45); }
+.nm-slot.more { display: grid; place-content: center; justify-items: center; gap: 0; width: calc(var(--cw) * 1.4) !important; border-style: dashed; color: var(--nm-muted); line-height: 1.1; }
+.nm-slot.more small { font-size: 10px; }
+.nm-slot.more b { font-family: var(--nm-num); font-weight: 400; font-size: 15px; color: var(--nm-cream); }
+.nm-sp-none { grid-column: 1 / -1; font-size: 13px; text-align: center; padding: 4px 0; }
+.nm-game.coop .nm-rows { --wmax: 40px; }
+@media (orientation: landscape) and (max-height: 540px) { .nm-game.coop .nm-rows { --wmax: 34px; } }
+@media (min-width: 1000px) { .nm-game.coop .nm-rows { --wmax: 50px; } }
+
+/* 竖屏放不下时逐级紧凑（data-fit 由界面量过后设置） */
+.nm-game:not([data-fit="0"]) { gap: 4px; }
+.nm-game:not([data-fit="0"]) .nm-rows { --wmax: 38px; gap: 4px; }
+.nm-game:not([data-fit="0"]) .nm-rowline { padding: 3px 6px; }
+.nm-game:not([data-fit="0"]) .nm-handcard .nm-card { --w: min(54px, 14.4vw); }
+.nm-game:not([data-fit="0"]) .nm-hand { gap: 6px 4px; padding-top: 8px; }
+.nm-game:not([data-fit="0"]) .nm-dock { min-height: 58px; padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+.nm-game:not([data-fit="0"]) .nm-primary { min-height: 46px; }
+.nm-game[data-fit="2"] .nm-trick, .nm-game[data-fit="3"] .nm-trick { display: none; }
+.nm-game[data-fit="2"] .nm-rows, .nm-game[data-fit="3"] .nm-rows { --wmax: 33px; }
+.nm-game[data-fit="2"] .nm-handcard .nm-card, .nm-game[data-fit="3"] .nm-handcard .nm-card { --w: min(46px, 12.4vw); }
+.nm-game[data-fit="2"] .nm-status, .nm-game[data-fit="3"] .nm-status { min-height: 32px; font-size: 14px; padding: 3px 10px; }
+.nm-game[data-fit="2"] .nm-seats li, .nm-game[data-fit="3"] .nm-seats li { padding: 3px 5px; }
+.nm-game[data-fit="2"] .nm-ava, .nm-game[data-fit="3"] .nm-ava { --s: 24px !important; }
+.nm-game[data-fit="2"] .nm-tool, .nm-game[data-fit="2"] .nm-top .nm-host-btn, .nm-game[data-fit="3"] .nm-tool, .nm-game[data-fit="3"] .nm-top .nm-host-btn { min-height: 36px; }
+.nm-game[data-fit="2"] .nm-timer, .nm-game[data-fit="3"] .nm-timer { width: 34px; height: 34px; }
+.nm-game[data-fit="2"] .nm-queue .nm-card.sm, .nm-game[data-fit="3"] .nm-queue .nm-card.sm { --w: 32px; }
+/* 最紧：手牌排成一行 10 张 */
+.nm-game[data-fit="3"] .nm-hand { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px 2px; }
+.nm-game[data-fit="3"] .nm-handcard .nm-card { --w: min(34px, 9vw); }
+.nm-game[data-fit="3"] .nm-handcard .nm-card .nm-num { font-size: calc(var(--w) * .46); }
+.nm-game[data-fit="3"] .nm-handcard.sel { transform: translateY(-6px) scale(1.06); }
+.nm-game[data-fit="3"] .nm-special { min-height: 38px; }
+.nm-game[data-fit="3"] .nm-sp-ico { width: 28px; height: 28px; }
+
+/* 矮屏竖屏的结算页：胜负图和领奖台收小，成绩表和按钮一屏看完 */
+@media (orientation: portrait) and (max-height: 760px) {
+  .nm-final { padding-top: 4px; }
+  .nm-final .nm-result-art { width: min(46vw, 170px); margin-bottom: -2px; }
+  .nm-final .nm-result { font-size: 21px; }
+  .nm-final .nm-podium { padding-top: 0; }
+  .nm-final .nm-pod .nm-ava { --s: 30px !important; }
+  .nm-final .nm-pod.p1 .nm-pod-base { height: 40px; }
+  .nm-final .nm-pod.p2 .nm-pod-base { height: 30px; }
+  .nm-final .nm-pod.p3 .nm-pod-base { height: 22px; }
+  .nm-final .nm-pod-base { font-size: 17px; }
+  .nm-final .nm-table th, .nm-final .nm-table td { padding-top: 5px; padding-bottom: 5px; }
+  .nm-final-links .nm-btn { min-height: 40px; }
 }

@@ -1,8 +1,8 @@
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
-  BUFFALO, SPECIALS, VARIANTS, flipValue, sumHeads, validateOptions,
+  BUFFALO, SPECIALS, VARIANTS, capacityOf, flipValue, sumHeads, validateOptions,
   type EndRule, type NMEvent, type NMView, type Play, type Special, type SpecialArgs, type Variant,
 } from "../../../../packages/six-nimmt/src/index.ts";
 import { NM_EMOTES, type NMClientCommand, type NMRoomSnapshot } from "../../../../packages/shared/src/nm-protocol.ts";
@@ -359,6 +359,24 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
     void d;
   };
   const gameRef = useRef<HTMLDivElement>(null);
+  // 一屏放下：竖屏时内容比屏幕高，就逐级换更紧凑的排版（只升不降，换屏幕尺寸时重算）
+  const [fit, setFit] = useState(0);
+  useLayoutEffect(() => {
+    const g = gameRef.current;
+    if (!g) return;
+    const over = () => {
+      const h = parseFloat(getComputedStyle(g).minHeight) || innerHeight;
+      return g.scrollHeight > h + 1 && innerWidth < 1000 && innerHeight > innerWidth;
+    };
+    const check = () => setFit((f) => (f < 3 && over() ? f + 1 : f));
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(g);
+    let w = innerWidth, hh = innerHeight;
+    const onResize = () => { if (innerWidth !== w || innerHeight !== hh) { w = innerWidth; hh = innerHeight; setFit(0); } };
+    addEventListener("resize", onResize);
+    return () => { ro.disconnect(); removeEventListener("resize", onResize); };
+  }, [fit]);
   const shake = () => { const g = gameRef.current; if (!g || matchMedia("(prefers-reduced-motion: reduce)").matches) return; g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); setTimeout(() => g.classList.remove("shake"), 450); };
   const { disp, skip } = useStage(v, snap.match, onCue);
   // 新一轮发牌：洗牌声
@@ -396,6 +414,8 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
     feel("submit");
     const err = await net.send({ ...body, version: snap.version } as NMClientCommand);
     setBusy(false);
+    // 合作模式两个人同时点「放下」：后到的那下已经没必要了，不报错
+    if (err && body.type === "NEXT" && /画面已更新/.test(err)) return err;
     if (err) { toast(err, "error", 2600); feel("lose"); }
     return err;
   };
@@ -500,14 +520,14 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const urgent = (mustPick || mustPass || myPending) && !staging;
   const handActive = (v.phase === "SELECT" || v.phase === "PASS") || sp?.special === "REPLACE";
   const rowsClickable = !staging && (myPending || (!!sp && (sp.special === "TAKE7" || sp.special === "STOP" || (sp.special === "INSERT" && sp.who !== undefined) || (sp.special === "SHIFT" && sp.card !== undefined))));
-  const endInfo = v.options.end.kind === "score" ? `到 ${v.options.end.target} 分结束` : v.options.end.kind === "rounds" ? `共 ${v.options.end.rounds} 轮` : "锦标赛 3 轮";
+  const endInfo = v.options.end.kind === "score" ? `第 ${v.round} 轮 · ${v.options.end.target}分止` : v.options.end.kind === "rounds" ? `第 ${v.round} / ${v.options.end.rounds} 轮` : `锦标赛 ${v.round} / 3`;
 
   return (
-    <div ref={gameRef} className={"nm-game" + (urgent ? " my-turn" : "") + (coop ? " coop" : "") + (staging ? " staging" : "") + (n > 5 ? " many" : "")} data-testid="nm-game" data-phase={v.phase}>
+    <div ref={gameRef} data-fit={fit} className={"nm-game" + (urgent ? " my-turn" : "") + (coop ? " coop" : "") + (staging ? " staging" : "") + (n > 5 ? " many" : "")} data-testid="nm-game" data-phase={v.phase}>
       <header className="nm-top">
         <div className="nm-title" data-testid="nm-round">
           <b>{VARIANTS[variant].name.replace(/^合作：/, "")}</b>
-          <small>{coop ? "合作模式" : `第 ${v.round} 轮 · ${endInfo}`}</small>
+          <small>{coop ? "合作模式" : endInfo}</small>
         </div>
         <Timer deadline={staging ? null : v.deadline} total={staging ? 0 : timerTotal} now={net.now} urgent={urgent} />
         <button className="nm-btn nm-tool" aria-label="发表情" onClick={() => { feel("tap"); setEmoteOpen(!emoteOpen); setMenu(false); }}><span aria-hidden="true">☺</span>表情</button>
@@ -654,12 +674,17 @@ function Rows({ v, rows, marks, flash, clickable, cardClickable, onRow, onRowCar
   return (
     <div className="nm-rows" data-testid="nm-rows" onClick={onSkip}>
       {rows.map((r, i) => {
-        const cap = v.capacities[i];
         const cow = marks.cow?.row === i;
+        // 演出途中桌面和奶牛位置是旧的，容量按眼前的桌面算（与引擎 capacity 同一规则）
+        const cap = capacityOf(v.options.variant, r, cow);
         const heads = sumHeads(r.cards);
         const isPreview = !onSkip && v.preview === i;
         const stopped = !!r.stop;
-        const free = Math.max(0, cap - r.cards.length - (cow ? 1 : 0));
+        const free = Math.max(0, cap - r.cards.length);
+        const triggerAt = cap + (cow ? 1 : 0) + 1;
+        // 空位太多（可变排长最多能接 11 张）时，空格合成一格「还空 N」，免得把牌挤得太小
+        const fold = r.cards.length + (cow ? 1 : 0) + free + 1 > 7 && free > 1;
+        const slots = r.cards.length + (cow ? 1 : 0) + (fold ? 1 : free) + 1;
         return (
           <div key={i} role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined}
             className={"nm-rowline" + (clickable && !stopped ? " clickable" : "") + (isPreview ? " preview" : "") + (flash === i ? " taken" : "") + (stopped ? " stopped" : "") + (v.coop?.empty === i ? " empty" : "") + (marks.mountain?.row === i ? " down" : "")}
@@ -669,14 +694,15 @@ function Rows({ v, rows, marks, flash, clickable, cardClickable, onRow, onRowCar
               <b>{i + 1}</b>
               <small className={heads >= 5 ? "hot" : ""}><BullIcon size={10} />{heads}</small>
             </span>
-            <span className={"nm-rowcards" + (cap > 5 ? " tight" : "")}>
+            <span className="nm-rowcards" style={{ ["--n" as string]: Math.max(6, slots + (fold ? 0.5 : 0)) }}>
               {r.cards.map((c) => (
                 <TableCard key={c} n={c} className={(chosenCard === c ? "chosen " : "") + (cardClickable ? "pickable" : "")}
                   onClick={(e) => { if (cardClickable && onRowCard(i, c)) e.stopPropagation(); }} />
               ))}
               {cow && <FlyMark kind="cow" className="nm-rc nm-cow" title="跳跃奶牛占一格"><Pic name="cow" size={36} /></FlyMark>}
-              {Array.from({ length: free }, (_, k) => <span key={"e" + k} className="nm-slot" />)}
-              <span className={"nm-slot trigger" + (free === 0 && !stopped && !r.take7 ? " hot" : "")} title="放到这一格的人收走这排"><b>6</b></span>
+              {fold ? <span className="nm-slot more" title={`这排还能接 ${free} 张`}><small>还空</small><b>{free}</b></span>
+                : Array.from({ length: free }, (_, k) => <span key={"e" + k} className="nm-slot" />)}
+              <span className={"nm-slot trigger" + (free === 0 && !stopped ? " hot" : "")} title={`放到第 ${triggerAt} 格的人收走这排`}><b>{triggerAt}</b></span>
             </span>
             <span className="nm-marks">
               {marks.oddeven?.row === i && <FlyMark kind="oddeven" className="mk pic" title={marks.oddeven.even ? "这排只接双数" : "这排只接单数"}><Pic name="oddeven" size={28} /><b>{marks.oddeven.even ? "双" : "单"}</b></FlyMark>}
@@ -691,12 +717,18 @@ function Rows({ v, rows, marks, flash, clickable, cardClickable, onRow, onRowCar
   );
 }
 
+/** 特殊牌按钮上的一句话（完整说明在按住提示、规则页和选中后的状态栏） */
+const SP_SHORT: Record<Special, string> = {
+  TAKE7: "这排第 7 张才收", STOP: "封锁一排", REPLACE: "换掉自己出的牌", INSERT: "队员的牌插进排中",
+  SHIFT: "桌上一张牌换排", FIRST: "队员的牌最先放", LAST: "队员的牌最后放", SORT: "自定放牌顺序",
+};
+
 function CoopPanel({ v, disp, busy, sp, setSp, send }: { v: NMView; disp: Disp | null; busy: boolean; sp: SpecialPick | null; setSp: (s: SpecialPick | null) => void; send: (b: Body) => Promise<string | null | undefined> }) {
   const c = v.coop!;
   const canUse = (v.phase === "PLACE" || v.phase === "CHOOSE_ROW") && !busy;
   const myQueued = v.queue.some((p) => p.who === v.me) || v.pending?.who === v.me;
   const why = (s: Special): string => {
-    if (!canUse) return "翻牌后、放牌前才能用";
+    if (!canUse) return "翻牌后才能用";
     if (s === "REPLACE" && !myQueued) return "你的牌已放下";
     if (s === "SHIFT" && !v.queue.length && !v.pending) return "没有待放的牌";
     return "";
@@ -724,11 +756,11 @@ function CoopPanel({ v, disp, busy, sp, setSp, send }: { v: NMView; disp: Disp |
             <button key={s + k} className={"nm-special" + (sp?.special === s ? " on" : "")} data-testid={"nm-sp-" + s} disabled={!!w}
               onClick={() => { feel("select"); setSp(sp?.special === s ? null : { special: s, order: [] }); }} title={SPECIALS[s].text}>
               <Pic name={"sp-" + s.toLowerCase()} size={40} className="nm-sp-ico" />
-              <span className="nm-sp-txt"><b>{SPECIALS[s].name}</b><small>{w || SPECIALS[s].text}</small></span>
+              <span className="nm-sp-txt"><b>{SPECIALS[s].name}</b><small>{w || SP_SHORT[s]}</small></span>
             </button>
           );
         })}
-        {!c.faceUp.length && <p className="nm-note">没有翻开的特殊牌（牌库 {c.stackCount}）</p>}
+        {!c.faceUp.length && <p className="nm-note nm-sp-none">{c.stackCount ? "暂时没有翻开的特殊牌" : "特殊牌都用完了"}</p>}
       </div>
       {v.rows.some((r) => r.stop) && (
         <div className="nm-unstop">

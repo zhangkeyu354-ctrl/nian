@@ -218,13 +218,16 @@ const lastOf = (r: Row) => r.cards[r.cards.length - 1];
 
 /** 这排最多放几张数字牌（放下一张时若已达到就要收） */
 export function capacity(s: NMState, i: number): number {
-  const r = s.rows[i];
-  if (s.options.variant === "varlen") {
+  return capacityOf(s.options.variant, s.rows[i], s.marks.cow?.row === i);
+}
+/** 同上，只看这一排本身（界面演出时用眼前的桌面算） */
+export function capacityOf(variant: Variant, r: Row, cow: boolean): number {
+  if (variant === "varlen") {
     const e = r.cards.findIndex((c) => bullheads(c) > 1);
     if (e >= 0) return e + 1 + ({ 2: 1, 3: 2, 5: 4, 7: 6 } as Record<number, number>)[bullheads(r.cards[e])];
     return 5;
   }
-  if (s.marks.cow?.row === i) return 4;
+  if (cow) return 4;
   if (r.take7) return 6;
   return 5;
 }
