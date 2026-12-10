@@ -340,3 +340,5 @@
 .party-cover>div img{width:100%!important;height:100%!important;object-fit:cover}
 .party-cover>div span{font-size:clamp(18px,7vw,38px)!important}
 .party-detail>.party-cover,.party-launch-card>.party-cover,.party-wait>.party-cover{aspect-ratio:16/9}
+/* 2026-12-10 人数不够的游戏卡片和其他卡片同款，不再套一层方框、封面变小 */
+.party-games button.limited{display:block;min-width:0;min-height:0;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
