@@ -73,6 +73,10 @@ const SAMPLES: Record<string, string[]> = {
   crow: ["cloth4"],
   step: ["footstep00", "footstep03", "footstep06"],
   click: ["ui_click1"],
+  // 纸牌
+  card_place: ["casino_cardPlace1"],
+  card_slide: ["casino_cardSlide1"],
+  card_shuffle: ["casino_cardShuffle"],
 };
 function playSample(kind: string, volume = 0.7) {
   const list = SAMPLES[kind];
@@ -101,7 +105,7 @@ if (typeof document !== "undefined")
   });
 /** 棋盘特效配套音效（所有人都能看到的公开动作） */
 export function playFxSound(kind: string, sound: boolean) {
-  if (sound) playSample(kind, kind === "step" || kind === "reveal" ? 0.45 : 0.75);
+  if (sound) playSample(kind, kind.startsWith("card_") ? 0.4 : kind === "step" || kind === "reveal" ? 0.45 : 0.75);
 }
 /** 轮到你时的轻柔提示音（音量偏小，不吵人；尊重全站音效开关） */
 export function playSoftTurnSound() {

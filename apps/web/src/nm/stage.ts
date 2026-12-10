@@ -50,7 +50,15 @@ export function useFlyIn(key: string, ref: React.RefObject<HTMLElement | null>) 
         { transform: "none", zIndex: 30 },
       ],
       { duration: 380, easing: "cubic-bezier(.25,.8,.3,1)" },
-    );
+    ).onfinish = () => {
+      if (!key.startsWith("c")) return;
+      // 落桌：轻轻一压 + 一圈尘环
+      el.animate([{ transform: "scale(1.07, .93)" }, { transform: "scale(.98, 1.02)" }, { transform: "none" }], { duration: 200, easing: "ease-out" });
+      const ring = document.createElement("i");
+      ring.className = "nm-impact";
+      el.appendChild(ring);
+      setTimeout(() => ring.remove(), 520);
+    };
   }, []);
 }
 
@@ -81,6 +89,22 @@ export function ghostFly(els: Element[], to: Element | null, opts: { stagger?: n
   });
   const end = (opts.duration ?? 560) + els.length * (opts.stagger ?? 55);
   setTimeout(() => to.animate([{ transform: "scale(1)" }, { transform: "scale(1.16)" }, { transform: "scale(1)" }], { duration: 320, easing: "ease-out" }), end - 120);
+}
+
+/** 在目标上方冒出一个飘字（收牛时「+5」） */
+export function floatText(to: Element | null, text: string, delay = 0) {
+  const root = document.querySelector(".nm-world");
+  if (!root || !to || reduced()) return;
+  setTimeout(() => {
+    const r = to.getBoundingClientRect();
+    if (!r.width) return;
+    const f = document.createElement("b");
+    f.className = "nm-float";
+    f.innerHTML = '<i aria-hidden="true"></i>' + text;
+    Object.assign(f.style, { left: r.left + r.width / 2 + "px", top: r.top + "px" });
+    root.appendChild(f);
+    setTimeout(() => f.remove(), 1300);
+  }, delay);
 }
 
 function start(prev: NMView, v: NMView): Disp {
@@ -123,6 +147,7 @@ function step(d: Disp, e: NMEvent, v: NMView): number {
         ? document.querySelector(e.who === BUFFALO ? "[data-buffalo]" : "[data-team]")
         : document.querySelector(`[data-seat="${e.who}"] .nm-ava`);
       ghostFly(els, target);
+      floatText(target, "+" + sumHeads(e.cards), 560 + els.length * 55);
       const r = d.rows[e.row];
       if (r) { r.cards = r.cards.filter((c) => !e.cards.includes(c)); delete r.take7; }
       const h = sumHeads(e.cards);

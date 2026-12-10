@@ -7,6 +7,7 @@ import {
 } from "../../../../packages/six-nimmt/src/index.ts";
 import { NM_EMOTES, type NMClientCommand, type NMRoomSnapshot } from "../../../../packages/shared/src/nm-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
+import { playFxSound } from "../game-sound.ts";
 import { RollingNumber } from "../feel/RollingNumber.tsx";
 import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createNMRoom, savedName, useNMRoom } from "./nm-net.ts";
@@ -342,11 +343,13 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   // ---- 出牌演出 ----
   const onCue = (c: Cue, d: Disp) => {
     const e = c.e;
-    if (e.t === "REVEAL") { feel("page"); setCaption("翻牌！从小到大依次放"); }
-    if (e.t === "PLACE") { feel("tap", { vibration: false }); setCaption(`${nameOf(v, e.who)} 的 ${e.card} → 第 ${e.row + 1} 排`); }
+    if (e.t === "REVEAL") { playFxSound("card_slide", soundOn()); setCaption("翻牌！从小到大依次放"); }
+    if (e.t === "PLACE") { playFxSound("card_place", soundOn()); setCaption(`${nameOf(v, e.who)} 的 ${e.card} → 第 ${e.row + 1} 排`); }
     if (e.t === "TAKE") {
       const mine = e.who === me || (coop && e.who !== BUFFALO);
       feel(mine ? "lose" : "stamp", { vibration: e.who === me });
+      playFxSound("card_slide", soundOn());
+      if (e.who === me) shake();
       const text = describe(e, v)!;
       setCaption(text);
       toast(text, mine ? "warn" : "info", 2600);
@@ -355,7 +358,12 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
     if (e.t === "SPECIAL") { feel("turn"); const t = describe(e, v)!; setCaption(t); toast(t, "info", 2200); }
     void d;
   };
+  const gameRef = useRef<HTMLDivElement>(null);
+  const shake = () => { const g = gameRef.current; if (!g || matchMedia("(prefers-reduced-motion: reduce)").matches) return; g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); setTimeout(() => g.classList.remove("shake"), 450); };
   const { disp, skip } = useStage(v, snap.match, onCue);
+  // 新一轮发牌：洗牌声
+  const lastRound = useRef(v.round);
+  useEffect(() => { if (v.round !== lastRound.current) { lastRound.current = v.round; playFxSound("card_shuffle", soundOn()); } }, [v.round]);
   const staging = !!disp;
 
   // 记录 + 终局音效
@@ -495,7 +503,7 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const endInfo = v.options.end.kind === "score" ? `到 ${v.options.end.target} 分结束` : v.options.end.kind === "rounds" ? `共 ${v.options.end.rounds} 轮` : "锦标赛 3 轮";
 
   return (
-    <div className={"nm-game" + (urgent ? " my-turn" : "") + (coop ? " coop" : "") + (staging ? " staging" : "") + (n > 5 ? " many" : "")} data-testid="nm-game" data-phase={v.phase}>
+    <div ref={gameRef} className={"nm-game" + (urgent ? " my-turn" : "") + (coop ? " coop" : "") + (staging ? " staging" : "") + (n > 5 ? " many" : "")} data-testid="nm-game" data-phase={v.phase}>
       <header className="nm-top">
         <div className="nm-title" data-testid="nm-round">
           <b>{VARIANTS[variant].name.replace(/^合作：/, "")}</b>
@@ -668,7 +676,7 @@ function Rows({ v, rows, marks, flash, clickable, cardClickable, onRow, onRowCar
               ))}
               {cow && <FlyMark kind="cow" className="nm-rc nm-cow" title="跳跃奶牛占一格"><Pic name="cow" size={36} /></FlyMark>}
               {Array.from({ length: free }, (_, k) => <span key={"e" + k} className="nm-slot" />)}
-              <span className="nm-slot trigger" title="放到这一格的人收走这排"><b>6</b></span>
+              <span className={"nm-slot trigger" + (free === 0 && !stopped && !r.take7 ? " hot" : "")} title="放到这一格的人收走这排"><b>6</b></span>
             </span>
             <span className="nm-marks">
               {marks.oddeven?.row === i && <FlyMark kind="oddeven" className="mk pic" title={marks.oddeven.even ? "这排只接双数" : "这排只接单数"}><Pic name="oddeven" size={28} /><b>{marks.oddeven.even ? "双" : "单"}</b></FlyMark>}

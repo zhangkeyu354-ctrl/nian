@@ -29,6 +29,9 @@ export const store = {
 };
 export const savedName = () => store.get("nm-name") ?? "";
 
+/** 所有人同时进行、互不依赖的操作 */
+const SIMULTANEOUS = new Set(["PICK", "PASS", "CONTINUE"]);
+
 let shared: Socket | null = null;
 const socket = () => (shared ??= io({ transports: ["websocket", "polling"] }));
 const call = <T>(ev: string, payload: unknown) =>
@@ -123,7 +126,15 @@ export function useNMRoom(code: string, credentials?: { token?: string }) {
   async function send(command: NMClientCommand) {
     const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
-    const res = await call(NM_EVENTS.command, { code, token, command });
+    let res = await call(NM_EVENTS.command, { code, token, command });
+    // 大家同时出牌/传牌/点继续时，别人的操作会让版本号先变；这几种操作与先后无关，用最新版本号自动重发，不让玩家「再点一次」
+    for (let n = 0; !res.ok && SIMULTANEOUS.has(command.type) && n < 4; n++) {
+      if (!/画面已更新/.test(res.error)) break;
+      await new Promise((r) => setTimeout(r, 60 + n * 90));
+      const version = latest.current?.version;
+      if (version === undefined) break;
+      res = await call(NM_EVENTS.command, { code, token, command: { ...command, version } });
+    }
     return res.ok ? null : res.error;
   }
   const now = () => Date.now() + offset.current;

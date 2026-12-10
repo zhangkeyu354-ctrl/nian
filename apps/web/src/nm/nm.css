@@ -535,3 +535,62 @@
 .nm-vicon { display: block; width: 44px; height: 44px; background-repeat: no-repeat; background-size: 250% auto; background-position: 50% 100%; filter: drop-shadow(0 3px 4px #0006); transition: transform .2s var(--nm-spring); }
 .nm-vtile.on .nm-vicon { transform: scale(1.12) rotate(-4deg); }
 .nm-final-links.one { grid-template-columns: 1fr; }
+
+/* ---------- 卡牌材质（印刷内框、卡纸厚度、光泽） ---------- */
+.nm-card {
+  box-shadow:
+    0 1px 0 #ffffffcc inset,
+    0 -1px 0 #0000000f inset,
+    0 1px 0 color-mix(in srgb, var(--edge) 45%, #fff),
+    0 2px 0 color-mix(in srgb, var(--edge) 55%, #000),
+    0 4px 8px #0003,
+    0 10px 18px -6px #0005;
+}
+.nm-card::before {
+  content: ""; position: absolute; z-index: 2; pointer-events: none;
+  inset: calc(var(--w) * .045);
+  border-radius: calc(var(--w) * .1);
+  border: 1px solid color-mix(in srgb, var(--edge) 22%, transparent);
+  box-shadow: 0 0 0 .5px #ffffff80 inset;
+}
+.nm-card::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background:
+    linear-gradient(160deg, #ffffff73 0%, #ffffff00 34%),
+    linear-gradient(115deg, transparent 38%, #ffffff00 40%, #ffffffb0 50%, #ffffff00 60%, transparent 62%) -160% 0 / 250% 100% no-repeat;
+  mix-blend-mode: soft-light;
+}
+.nm-card.t7::after { background: linear-gradient(160deg, #ffffff80 0%, #ffffff00 34%), linear-gradient(115deg, transparent 30%, #ffd9ff90 45%, #c6f2ff90 55%, transparent 70%) -160% 0 / 250% 100% no-repeat; animation: nm-sheen 3.6s ease-in-out infinite; }
+.nm-handcard.sel .nm-card::after { animation: nm-sheen .7s ease-out 1; }
+@keyframes nm-sheen { 0% { background-position: 0 0, -160% 0; } 60%, 100% { background-position: 0 0, 160% 0; } }
+.nm-card.sm::before { inset: 2px; border-radius: 4px; }
+
+/* 桌上的牌错落一点，像真的放在桌上 */
+.nm-rowcards .nm-rc:nth-child(3n+1) > .nm-card { transform: rotate(-1deg); }
+.nm-rowcards .nm-rc:nth-child(3n+2) > .nm-card { transform: rotate(.8deg) translateY(.5px); }
+.nm-rowcards .nm-rc:nth-child(3n) > .nm-card { transform: rotate(-.3deg); }
+
+/* 落桌尘环 */
+.nm-impact { position: absolute; left: 50%; top: 60%; width: 100%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; border: 2px solid #fff6e0aa; pointer-events: none; animation: nm-impact .5s ease-out forwards; z-index: 4; font-style: normal; }
+@keyframes nm-impact { from { scale: .5; opacity: .9; } to { scale: 1.6; opacity: 0; border-width: 0; } }
+
+/* 第 6 格：这一排满了，谁接上谁收 */
+.nm-slot.trigger.hot { border-style: solid; border-color: #ff7a66; background: radial-gradient(circle, #ff6a5840, #ff6a5810); color: #ffd2c9; animation: nm-hot 1.1s ease-in-out infinite; }
+@keyframes nm-hot { 50% { box-shadow: 0 0 0 2px #ff6a5855, 0 0 14px #ff6a5888; } }
+
+/* 收牛飘字 */
+.nm-float { position: fixed; z-index: 95; pointer-events: none; translate: -50% -100%; display: inline-flex; align-items: center; gap: 2px; font-family: var(--nm-num); font-weight: 400; font-size: 24px; color: #ffd9cf; text-shadow: 0 2px 0 #7a1c0e, 0 0 10px #ff6a58cc; animation: nm-float 1.25s cubic-bezier(.2,.8,.3,1) forwards; }
+.nm-float i { width: 20px; height: 20px; background: url("/assets/six-nimmt/head.webp") center / contain no-repeat; filter: drop-shadow(0 1px 0 #7a1c0e); }
+@keyframes nm-float { 0% { transform: translateY(8px) scale(.4); opacity: 0; } 18% { transform: translateY(-6px) scale(1.25); opacity: 1; } 30% { transform: translateY(-8px) scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-34px) scale(.95); opacity: 0; } }
+
+/* 自己收牛：画面一震 */
+.nm-game.shake { animation: nm-shake .42s cubic-bezier(.36,.07,.19,.97); }
+@keyframes nm-shake { 15% { transform: translateX(-5px) rotate(-.3deg); } 35% { transform: translateX(5px) rotate(.3deg); } 55% { transform: translateX(-3px); } 75% { transform: translateX(2px); } }
+
+/* 按下的手感 */
+.nm-handcard:not(:disabled):active .nm-card { transform: scale(.95); transition: transform .06s; }
+.nm-btn:not(:disabled):active { transform: translateY(1px) scale(.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  .nm-card::after, .nm-slot.trigger.hot, .nm-game.shake { animation: none !important; }
+}

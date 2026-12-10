@@ -49,7 +49,7 @@ async function phone() {
   const p = await ctx.newPage();
   allPages.push(p);
   p.on("pageerror", (e) => errors.push("pageerror: " + e.message));
-  p.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+  p.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); if (process.env.NM_DEBUG && m.text().startsWith("NMDBG")) console.log(allPages.indexOf(p), m.text()); });
   return p;
 }
 
@@ -80,7 +80,8 @@ const LAYOUT_JS = `(() => {
 /** 等服务器确认刚才的操作（快照版本变了） */
 const waitVersion = (p: Page, v: number) => p.waitForFunction((v) => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.version !== v, v, { timeout: 10000 }).catch(() => {});
 /** 等发牌、飞牌等短动画放完（玩家看到的位置才是能点的位置） */
-const settle = (p: Page) => p.evaluate(`Promise.race([new Promise(r => setTimeout(r, 1500)), Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0)))])`);
+const settle = async (p: Page) => { await p.waitForFunction(`!document.querySelector(".nm-game.staging")`, null, { timeout: 20000 }).catch(() => {}); await settleAnim(p); };
+const settleAnim = (p: Page) => p.evaluate(`Promise.race([new Promise(r => setTimeout(r, 1500)), Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0)))])`);
 /** 遮挡检查：可点元素必须完整在屏幕内、中心点不被别的元素盖住；按钮和状态行文字不溢出 */
 async function checkLayout(p: Page, where: string) {
   await p.waitForFunction(() => !document.querySelector(".nm-game.staging"), null, { timeout: 15000 }).catch(() => {});
@@ -156,6 +157,7 @@ async function play(pages: Page[], tag: string, opts: Opts = {}) {
         const card = v.hand[(v.trick * 7 + k) % v.hand.length];
         await settle(p);
         await p.getByTestId("nm-hand-" + card).click();
+        if (process.env.NM_DEBUG) console.log("hit", await p.evaluate(`(() => { const b = document.querySelector('[data-testid=nm-hand-${card}]'); const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2); return [e && e.className, e && e.closest('[data-testid]')?.getAttribute('data-testid'), document.querySelector('.nm-game')?.getAttribute('data-phase'), document.querySelector('.nm-modal, [role=dialog]')?.className]; })()`));
         if (process.env.NM_DEBUG) console.log("debug", tag, k, v.round, v.trick, card, await p.evaluate(`[document.querySelector('[aria-pressed=true]')?.getAttribute('data-testid'), document.querySelector('[data-testid=nm-hand-${card}]')?.disabled, document.querySelector('.nm-game')?.className]`));
         const flip = p.getByTestId("nm-flip");
         if (v.options.variant === "flip" && v.trick === 2 && (await flip.count())) { await flip.click(); await shot(p, `${tag}-flip`); }
