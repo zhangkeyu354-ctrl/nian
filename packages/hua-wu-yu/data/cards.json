@@ -1962,6 +1962,186 @@
   "art": true
  },
  {
+  "id": "hw-328",
+  "theme": "funny",
+  "concept": "庄重的宴席上，一位客人悄悄从花瓶里舀汤，面前的汤碗却插满鲜花。",
+  "art": true
+ },
+ {
+  "id": "hw-329",
+  "theme": "funny",
+  "concept": "一只河狸在河边认真搭桥，桥却绕了一大圈回到自己脚边。",
+  "art": true
+ },
+ {
+  "id": "hw-330",
+  "theme": "funny",
+  "concept": "雨停后的街边，修伞匠撑着筛子，认真检查一把完好的雨伞。",
+  "art": true
+ },
+ {
+  "id": "hw-331",
+  "theme": "funny",
+  "concept": "美术馆里，一群鸽子端详一幅空画框，真正的风景被晾在旁边。",
+  "art": true
+ },
+ {
+  "id": "hw-332",
+  "theme": "funny",
+  "concept": "园丁把石头铺成整齐的草坪，身后的真草却长成乱蓬蓬的山丘。",
+  "art": true
+ },
+ {
+  "id": "hw-333",
+  "theme": "funny",
+  "concept": "一头山羊在裁缝铺等量身，裁缝却一本正经地给它的影子量尺寸。",
+  "art": true
+ },
+ {
+  "id": "hw-334",
+  "theme": "funny",
+  "concept": "洗衣房里，人把衣服整齐晾好，一只浣熊却把水一片片夹在绳上。",
+  "art": true
+ },
+ {
+  "id": "hw-335",
+  "theme": "funny",
+  "concept": "钢琴师起身调整琴架时，一只乌龟正把她的琴凳慢慢搬走。",
+  "art": true
+ },
+ {
+  "id": "hw-336",
+  "theme": "funny",
+  "concept": "野餐的人郑重铺开餐布，蚂蚁却已经围着布上的食物图案开席。",
+  "art": true
+ },
+ {
+  "id": "hw-337",
+  "theme": "funny",
+  "concept": "门卫守着一扇没有围墙的门，一队鸭子仍郑重排队等他开锁。",
+  "art": true
+ },
+ {
+  "id": "hw-338",
+  "theme": "funny",
+  "concept": "秋日庭院里，一棵树用长枝握着扫帚把自己的落叶扫进簸箕，另一根枝上只剩最后一片叶子。",
+  "art": true
+ },
+ {
+  "id": "hw-339",
+  "theme": "funny",
+  "concept": "冬装店里，裁缝正给一位雪人顾客试厚大衣，脚边的融水已悄悄流向门口。",
+  "art": true
+ },
+ {
+  "id": "hw-340",
+  "theme": "funny",
+  "concept": "钟表匠拆开沙漏，把每粒沙按大小分进小碟，等待的客人已经睡着。",
+  "art": true
+ },
+ {
+  "id": "hw-341",
+  "theme": "funny",
+  "concept": "一只猪在泥塘边铺好洁白餐巾，认真用小银勺品尝一碟泥。",
+  "art": true
+ },
+ {
+  "id": "hw-342",
+  "theme": "funny",
+  "concept": "花店老板把一把枯萎的雨伞插进水桶，旁边的鲜花却整齐挂在伞架上。",
+  "art": true
+ },
+ {
+  "id": "hw-343",
+  "theme": "funny",
+  "concept": "一位登山者终于爬上高峰，却发现送货人已骑着载面包的自行车在那里等候。",
+  "art": true
+ },
+ {
+  "id": "hw-344",
+  "theme": "funny",
+  "concept": "一只猫端坐在鱼贩摊后认真称一条鱼，几位人类顾客耐心排队。",
+  "art": true
+ },
+ {
+  "id": "hw-345",
+  "theme": "funny",
+  "concept": "一位绅士在大风中紧紧按住头顶的花盆，真正的帽子却稳稳戴在旁边盆栽上。",
+  "art": true
+ },
+ {
+  "id": "hw-346",
+  "theme": "funny",
+  "concept": "图书管理员用鸡毛掸子轻扫一只站在书架上的鸡，鸡却严肃地盯着落下的羽毛。",
+  "art": true
+ },
+ {
+  "id": "hw-347",
+  "theme": "funny",
+  "concept": "海边救生员守着一只搁在沙上的浴缸，真正的大海里却漂着一圈圈空救生圈。",
+  "art": true
+ },
+ {
+  "id": "hw-348",
+  "theme": "funny",
+  "concept": "一位陶艺师认真拉坯，转盘上的猫却把自己盘成了一只端正的花瓶。",
+  "art": true
+ },
+ {
+  "id": "hw-349",
+  "theme": "funny",
+  "concept": "一只刺猬在理发店等待修剪，理发师对着它的背刺举起一把小梳子。",
+  "art": true
+ },
+ {
+  "id": "hw-350",
+  "theme": "funny",
+  "concept": "庄重的颁奖台上，一只鸽子站在奖杯旁，获奖的人却被安排在小小的鸟栖杆上。",
+  "art": true
+ },
+ {
+  "id": "hw-351",
+  "theme": "funny",
+  "concept": "农夫牵着一只巨大的胡萝卜回家，驴子却坐在菜地里悠闲吃着午饭。",
+  "art": true
+ },
+ {
+  "id": "hw-352",
+  "theme": "funny",
+  "concept": "雨天门口，一只狗把湿透的主人留在门垫上，自己先叼着拖鞋走进屋。",
+  "art": true
+ },
+ {
+  "id": "hw-353",
+  "theme": "funny",
+  "concept": "一位厨师小心翼翼地给洋葱擦眼泪，自己却戴着一副湿漉漉的护目镜。",
+  "art": true
+ },
+ {
+  "id": "hw-354",
+  "theme": "funny",
+  "concept": "高大的骑士在马厩里擦亮一匹木马，真正的马却安稳地睡在他的盔甲旁。",
+  "art": true
+ },
+ {
+  "id": "hw-355",
+  "theme": "funny",
+  "concept": "一位邮差把信投入树洞，一只啄木鸟从旁边的信箱里探头验收。",
+  "art": true
+ },
+ {
+  "id": "hw-356",
+  "theme": "funny",
+  "concept": "一队严肃的登船旅客提着行李，摆渡人却正在给一只纸船认真刷防水漆。",
+  "art": true
+ },
+ {
+  "id": "hw-357",
+  "theme": "funny",
+  "concept": "一位天文学家在白天仰望望远镜，镜筒的远端却被一只麻雀当成了浴盆。",
+  "art": true
+ },
+ {
   "id": "hw-s01",
   "theme": "素材包",
   "concept": "",
