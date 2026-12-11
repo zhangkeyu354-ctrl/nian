@@ -12,9 +12,25 @@ const hallCoverVersions = Object.fromEntries(
     .filter((f) => f.endsWith(".webp"))
     .map((f) => [f.replace(/\.webp$/, ""), createHash("sha1").update(readFileSync(`${hallDir}/${f}`)).digest("hex").slice(0, 8)]),
 );
+// 首屏封面预加载：大厅最前面 4 款游戏的封面在网页脚本下载完之前就开始下载。
+// 只在大厅首页（地址没有参数）才加，进游戏页面不浪费流量；这台设备记住要走备用线路时也不加（见 cover-loader.ts）。
+const hallSrc = readFileSync(fileURLToPath(new URL("./src/GameHall.tsx", import.meta.url)), "utf8");
+const gamesBlock = hallSrc.slice(hallSrc.indexOf("export const GAMES"));
+const firstCovers = [...gamesBlock.matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)]
+  .map((m) => `${m[1]}-card`)
+  .filter((k) => hallCoverVersions[k])
+  .slice(0, 4)
+  .map((k) => `/assets/hall/${k}.webp?v=${hallCoverVersions[k]}`);
+const preloadHallCovers = {
+  name: "preload-hall-covers",
+  transformIndexHtml(html: string) {
+    const js = `(function(){if(location.search&&location.search!=="?")return;try{var r=JSON.parse(localStorage.getItem("hall:coverRoute")||"null");if(r&&r.n>0&&Date.now()-r.t<2592e5)return}catch(e){}${JSON.stringify(firstCovers)}.forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.setAttribute("fetchpriority","high");document.head.appendChild(l)})})()`;
+    return html.replace("</head>", `<script>${js}</script></head>`);
+  },
+};
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [tailwindcss()],
+  plugins: [tailwindcss(), preloadHallCovers],
   // 版本号：Render 构建时取提交号，本地为 local（设置页面底部显示）
   define: {
     __HALL_COVER_V__: JSON.stringify(hallCoverVersions),
