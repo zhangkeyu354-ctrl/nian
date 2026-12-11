@@ -356,3 +356,63 @@ button.lt-spot:focus-visible { outline: 3px solid var(--lt-ochre); outline-offse
   .lt-pile { height: 84px; }
   .lt-status { margin-top: 6px; padding-block: 6px; }
 }
+
+/* ---------- 酒馆场景（2026-12-12 重做）：背景墙 + 围桌酒客 + 木桌 ---------- */
+.lt-scene { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; margin-top: 4px; padding: 0 10px 4px; isolation: isolate; }
+.lt-backdrop { position: absolute; inset: 0 0 auto; width: 100%; height: 100%; z-index: -1; }
+.lt-crowd { position: relative; z-index: 1; display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding-top: 34px; }
+.lt-guest { position: relative; flex: 0 1 140px; display: grid; justify-items: center; margin-bottom: -30px; transition: transform .3s var(--lt-ease); }
+.n3 .lt-guest.s0, .n3 .lt-guest.s2 { transform: translateY(22px); }
+.n3 .lt-guest.s1 { margin-inline: -4px; }
+.lt-guest .lt-spot { width: 100%; height: 102px; }
+.lt-guest .lt-spot .lt-patron-wrap { display: grid; place-items: end center; height: 102px; }
+.lt-guest.out { opacity: .55; }
+.lt-guest.turn .lt-spot::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: 18px; width: 96px; height: 96px; margin-left: -48px; border-radius: 50%; background: var(--lt-ochre); opacity: .28; }
+.lt-guest.turn button.lt-spot::after { content: "点我催他"; position: absolute; top: 2px; right: 4px; bottom: auto; padding: 1px 6px; border-radius: 6px; background: var(--lt-ochre); color: var(--lt-ink); font-size: 11px; font-weight: 800; line-height: 1.5; }
+.lt-seat.turn button.lt-spot::after { content: none; }
+
+.lt-board { position: relative; z-index: 2; flex: 1 0 auto; display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 250px; padding: 12px 12px 16px;
+  border-radius: 50% 50% 46% 46% / 22% 22% 18% 18%; background: #8a5631; box-shadow: 0 8px 0 #5a3d2c, 0 16px 0 #1c1410; }
+.lt-board::before { content: ""; position: absolute; z-index: -1; inset: 10px 12px 14px; border-radius: inherit; background: #9b6239; }
+.lt-board::after { content: ""; position: absolute; z-index: -1; left: 22%; right: 22%; top: 40%; height: 34%; border-radius: 50%; background: #a86c40; }
+.lt-mats { display: grid; width: 100%; gap: 6px; }
+.n1 .lt-mats { grid-template-columns: minmax(0, 200px); justify-content: center; }
+.n2 .lt-mats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.n3 .lt-mats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lt-mats .lt-seat { gap: 3px; padding: 6px 4px 7px; border-radius: 12px; background: #00000029; }
+.lt-mats .lt-seat.turn { background: #00000038; box-shadow: inset 0 0 0 2px var(--lt-ochre); }
+.lt-mats .lt-seat-name { font-size: 14px; font-weight: 800; text-align: center; }
+.n3 .lt-mats .lt-seat.s0, .n3 .lt-mats .lt-seat.s2 { margin-top: 14px; }
+.lt-board .lt-pile { margin-top: 6px; }
+.lt-board .lt-pile-empty { color: #f3e6c9b3; }
+.lt-board .lt-pile-total { color: #f3e6c9cc; }
+.lt-pile-card.new.fly { animation: lt-land2 .5s var(--lt-spring) both; }
+@keyframes lt-land2 { from { opacity: .2; transform: translate(calc(-50% + var(--fx, 0px)), calc(-50% + var(--fy, -120px))) rotate(calc(var(--r, 0deg) - 30deg)) scale(.7); } }
+@media (max-height: 720px) {
+  .lt-crowd { padding-top: 10px; }
+  .lt-guest { margin-bottom: -24px; }
+  .lt-guest .lt-spot, .lt-guest .lt-spot .lt-patron-wrap { height: 70px; }
+  .lt-guest .lt-patron { width: 64px; height: 70px; }
+  .n3 .lt-guest.s0, .n3 .lt-guest.s2 { transform: translateY(12px); }
+  .lt-board { min-height: 200px; padding-top: 10px; }
+  .n3 .lt-mats .lt-seat.s0, .n3 .lt-mats .lt-seat.s2 { margin-top: 6px; }
+}
+.lt-drink:not(.many) { grid-template-columns: auto auto; justify-content: center; align-items: end; column-gap: 2px; }
+.lt-drink:not(.many) > p { grid-column: 1 / -1; }
+.lt-drinker-big { line-height: 0; }
+.lt-drinker-big.sip .lt-patron { animation: lt-sip 1.2s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes lt-sip { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-8deg) translateY(-3px); } }
+.lt-drink:not(.many) .lt-drink-cup { margin-bottom: 4px; }
+.lt-drinker .lt-patron { margin-bottom: -6px; }
+.lt-backdrop { height: 320px; }
+.lt-scene { background: #2a1d17; }
+.lt-scene::before { content: ""; position: absolute; inset: 0 0 auto; height: 320px; z-index: -2; background: #33241d; }
+.lt-guest { margin-bottom: -16px; }
+.n3 .lt-guest.s0, .n3 .lt-guest.s2 { transform: translateY(12px); }
+.lt-board { display: flex; flex-direction: column; align-items: center; }
+.lt-board .lt-pile { margin-top: auto; }
+.lt-board .lt-pile-total { margin-bottom: auto; }
+@media (max-height: 720px) {
+  .lt-guest.turn .lt-spot::before { width: 66px; height: 66px; margin-left: -33px; bottom: 6px; }
+  .lt-guest.turn button.lt-spot::after { top: -2px; }
+}

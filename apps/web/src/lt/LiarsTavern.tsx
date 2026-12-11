@@ -372,29 +372,38 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
         )}
       </header>
 
-      <section className={"lt-seats n" + others.length} aria-label="其他酒客">
-        {others.map((i) => <Seat key={i} v={v} i={i} flash={flash?.who === i ? flash : null} talk={talkOf(net.emotes, i)} poked={pokedAt(net.emotes, i)}
-          onPoke={v.players[me].out || v.players[i].out ? undefined : () => { feel("tap"); playFxSound("card_slide", sound); net.poke(i); }} />)}
-      </section>
-
-      <section className="lt-table" aria-label="桌面">
-        <span className="lt-table-stain a" aria-hidden="true" /><span className="lt-table-stain b" aria-hidden="true" />
-        <div className="lt-pile" data-testid="lt-pile">
-          {pileCount === 0 ? <span className="lt-pile-empty">{v.phase === "PLAY" ? "桌上还没有牌" : ""}</span> : (
-            <>
-              {Array.from({ length: Math.min(pileCount - (last?.n ?? 0), 6) }, (_, k) => (
-                <span key={"o" + k} className="lt-pile-card old" style={{ ["--r" as string]: `${(k * 37) % 24 - 12}deg`, ["--x" as string]: `${(k * 17) % 30 - 15}px` }}><CardBack /></span>
-              ))}
-              {last && Array.from({ length: last.n }, (_, k) => (
-                <span key={`${v.pile.length}-${k}`} className={"lt-pile-card new" + (flash ? " fly" : "")} style={{ ["--r" as string]: `${(k - (last.n - 1) / 2) * 9}deg`, ["--x" as string]: `${(k - (last.n - 1) / 2) * 30}px`, animationDelay: `${k * 70}ms` }}><CardBack /></span>
-              ))}
-            </>
-          )}
+      <section className={"lt-scene n" + others.length} aria-label="酒馆">
+        <TavernBackdrop />
+        <div className="lt-crowd" aria-label="其他酒客">
+          {others.map((i, k) => (
+            <div key={i} className={"lt-guest s" + k + (v.phase === "PLAY" && v.turn === i ? " turn" : "") + (v.players[i].out ? " out" : "")}>
+              <PatronSpot v={v} i={i} size={92} talk={talkOf(net.emotes, i)} poked={pokedAt(net.emotes, i)}
+                onPoke={v.players[me].out || v.players[i].out ? undefined : () => { feel("tap"); playFxSound("card_slide", sound); net.poke(i); }} />
+            </div>
+          ))}
         </div>
-        <p className="lt-claim" data-testid="lt-claim-line">
-          {last ? <><b>{nameOf(v, last.who)}</b>扣下 <b className="num">{last.n}</b> 张，说「都是{KIND_NAME[order]}」</> : `点单是${KIND_NAME[order]}，等${nameOf(v, v.turn)}先出`}
-        </p>
-        <small className="lt-pile-total">桌上共 {pileCount} 张</small>
+        <div className="lt-board" aria-label="桌面">
+          <div className="lt-mats">
+            {others.map((i, k) => <Seat key={i} v={v} i={i} slot={k} flash={flash?.who === i ? flash : null} />)}
+          </div>
+          <div className="lt-pile" data-testid="lt-pile">
+            {pileCount === 0 ? <span className="lt-pile-empty">{v.phase === "PLAY" ? "桌上还没有牌" : ""}</span> : (
+              <>
+                {Array.from({ length: Math.min(pileCount - (last?.n ?? 0), 6) }, (_, k) => (
+                  <span key={"o" + k} className="lt-pile-card old" style={{ ["--r" as string]: `${(k * 37) % 24 - 12}deg`, ["--x" as string]: `${(k * 17) % 30 - 15}px` }}><CardBack /></span>
+                ))}
+                {last && Array.from({ length: last.n }, (_, k) => (
+                  <span key={`${v.pile.length}-${k}`} className={"lt-pile-card new" + (flash ? " fly" : "")}
+                    style={{ ["--r" as string]: `${(k - (last.n - 1) / 2) * 9}deg`, ["--x" as string]: `${(k - (last.n - 1) / 2) * 30}px`, ["--fx" as string]: `${flyFrom(others, me, last.who)[0]}px`, ["--fy" as string]: `${flyFrom(others, me, last.who)[1]}px`, animationDelay: `${k * 70}ms` }}><CardBack /></span>
+                ))}
+              </>
+            )}
+          </div>
+          <p className="lt-claim" data-testid="lt-claim-line">
+            {last ? <><b>{nameOf(v, last.who)}</b>扣下 <b className="num">{last.n}</b> 张，说「都是{KIND_NAME[order]}」</> : `点单是${KIND_NAME[order]}，等${nameOf(v, v.turn)}先出`}
+          </p>
+          <small className="lt-pile-total">桌上共 {pileCount} 张</small>
+        </div>
       </section>
 
       <p className={"lt-status" + (myTurn ? " me" : "")} data-testid="lt-status" role="status">{status}</p>
@@ -500,16 +509,23 @@ function PatronSpot({ v, i, size, talk, poked, onPoke }: { v: LTView; i: number;
     : <span className="lt-spot">{body}</span>;
 }
 
-function Seat({ v, i, flash, talk, poked, onPoke }: { v: LTView; i: number; flash: { n: number; key: number } | null; talk: Emotes[number] | null; poked: number; onPoke?: () => void }) {
+/** 出牌的牌从哪个方向飞进桌心 */
+function flyFrom(others: number[], me: number, who: number): [number, number] {
+  if (who === me) return [0, 190];
+  const k = others.indexOf(who);
+  const n = others.length;
+  const slots: [number, number][] = n === 1 ? [[0, -150]] : n === 2 ? [[-110, -150], [110, -150]] : [[-150, -110], [0, -160], [150, -110]];
+  return slots[k] ?? [0, -150];
+}
+
+/** 桌边每位酒客面前的位置：名字、扣着的牌、一排酒杯 */
+function Seat({ v, i, slot, flash }: { v: LTView; i: number; slot: number; flash: { n: number; key: number } | null }) {
   const p = v.players[i];
   const turn = v.phase === "PLAY" && v.turn === i;
   const last = v.pile[v.pile.length - 1];
   return (
-    <div className={"lt-seat" + (turn ? " turn" : "") + (p.out ? " out" : "") + (last?.who === i ? " last" : "")} data-testid="lt-seat">
-      <PatronSpot v={v} i={i} size={58} talk={talk} poked={poked} onPoke={onPoke} />
-      <div className="lt-seat-top">
-        <span className="lt-seat-name">{p.name}</span>
-      </div>
+    <div className={"lt-seat s" + slot + (turn ? " turn" : "") + (p.out ? " out" : "") + (last?.who === i ? " last" : "")} data-testid="lt-seat">
+      <span className="lt-seat-name">{p.name}</span>
       <div className="lt-seat-hand" aria-label={`手里 ${p.handCount} 张`}>
         {p.out ? <span className="lt-out-tag">出局</span> : (
           <>
@@ -521,6 +537,45 @@ function Seat({ v, i, flash, talk, poked, onPoke }: { v: LTView; i: number; flas
       <Cups p={p} size={11} />
       {flash && <span key={flash.key} className="lt-seat-flash">扣 {flash.n}</span>}
     </div>
+  );
+}
+
+/** 酒馆一角：板墙、窗、酒架、吊灯（平涂，没有渐变） */
+function TavernBackdrop() {
+  const bottles: [number, number, string][] = [[24, 30, "#3f6b67"], [40, 24, "#c2452d"], [54, 32, "#d69a35"], [70, 26, "#3f6b67"], [86, 30, "#8a5631"], [100, 22, "#c2452d"]];
+  return (
+    <svg className="lt-backdrop" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <rect width="400" height="260" fill="#33241d" />
+      {Array.from({ length: 11 }, (_, k) => <rect key={k} x={k * 38 - 4} y="0" width="2" height="260" fill="#2a1d17" />)}
+      <rect y="150" width="400" height="110" fill="#2a1d17" />
+      <rect y="150" width="400" height="6" fill="#3d2a20" />
+      {/* 窗 */}
+      <g transform="translate(286 26)">
+        <rect width="84" height="92" rx="40" ry="40" fill="#1f2b33" />
+        <rect y="40" width="84" height="52" fill="#1f2b33" />
+        <circle cx="58" cy="32" r="10" fill="#f3e6c9" opacity=".85" />
+        <circle cx="62" cy="29" r="9" fill="#1f2b33" />
+        <rect x="40" y="0" width="4" height="92" fill="#4a3527" />
+        <rect y="52" width="84" height="4" fill="#4a3527" />
+        <rect x="-6" y="90" width="96" height="8" rx="2" fill="#4a3527" />
+      </g>
+      {/* 酒架 */}
+      <g transform="translate(14 40)">
+        <rect x="0" y="54" width="122" height="7" fill="#5a3d2c" />
+        <rect x="0" y="112" width="122" height="7" fill="#5a3d2c" />
+        {bottles.map(([x, h, c], k) => (
+          <g key={k} transform={`translate(${x - 14} ${54 - h})`}><rect x="2" y="8" width="12" height={h - 8} rx="3" fill={c} /><rect x="6" y="0" width="4" height="10" fill={c} /></g>
+        ))}
+        {[16, 40, 64, 92].map((x, k) => <g key={k} transform={`translate(${x} 88)`}><rect width="18" height="24" rx="3" fill={k % 2 ? "#8a5631" : "#d69a35"} opacity=".85" /><rect x="16" y="6" width="6" height="10" rx="3" fill="none" stroke={k % 2 ? "#8a5631" : "#d69a35"} strokeWidth="3" opacity=".85" /></g>)}
+      </g>
+      {/* 吊灯和灯下一圈亮 */}
+      <rect x="199" y="0" width="2" height="30" fill="#1c1410" />
+      <ellipse cx="200" cy="150" rx="170" ry="70" fill="#f3e6c9" opacity=".05" />
+      <ellipse cx="200" cy="150" rx="110" ry="44" fill="#f3e6c9" opacity=".05" />
+      <path d="M180 44q20-18 40 0z" fill="#c2452d" />
+      <rect x="178" y="42" width="44" height="5" rx="2" fill="#9c3320" />
+      <circle cx="200" cy="50" r="5" fill="#f6d27a" />
+    </svg>
   );
 }
 
@@ -563,6 +618,7 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
         </p>
         {!many && one ? (
           <div className={"lt-drink" + (showDrink ? " show" : "")}>
+            <span className={"lt-drinker-big" + (showDrink && !showResult ? " sip" : "")}><Patron who={one.who} mood={showResult ? (one.poison ? "dead" : "win") : "shock"} size={78} /></span>
             <span className={"lt-drink-cup" + (showDrink && !showResult ? " shake" : "") + (showResult ? " done" : "")}>
               <Cup state={showResult && one.poison ? "poison" : showResult ? "empty" : "full"} size={46} />
             </span>
@@ -576,6 +632,7 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
             {r.drinks.length === 0 && <p>没人要喝</p>}
             {r.drinks.map((d, k) => (
               <div key={d.who} className={"lt-drinker" + (showResult && d.poison ? " dead" : "")} style={{ animationDelay: `${k * 90}ms` }}>
+                <Patron who={d.who} mood={showResult ? (d.poison ? "dead" : "win") : "shock"} size={44} />
                 <span className={"lt-drink-cup small" + (showDrink && !showResult ? " shake" : "") + (showResult ? " done" : "")}>
                   <Cup state={showResult && d.poison ? "poison" : showResult ? "empty" : "full"} size={30} />
                 </span>
