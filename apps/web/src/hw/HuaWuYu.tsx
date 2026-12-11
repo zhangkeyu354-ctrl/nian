@@ -1,6 +1,6 @@
 // 画物语：原创说书人猜图派对游戏的界面。规则与布局见 docs/hua-wu-yu/01-接入方案.md。
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
@@ -499,8 +499,9 @@ function Stage({ room, v, me, isT, name, deadline, offset }: { room: Room; v: Vi
  */
 function useFitGrid(n: number, on: boolean, key: string) {
   const ref = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ cols: number; w: number } | null>(null);
-  useEffect(() => {
+  const [fit, setFit] = useState<{ cols: number; w: number; dots: boolean } | null>(null);
+  // 用 layout effect：在浏览器画第一帧之前就排好，避免先闪一下超大的牌
+  useLayoutEffect(() => {
     if (!on) return;
     const measure = () => {
       const el = ref.current;
@@ -509,19 +510,39 @@ function useFitGrid(n: number, on: boolean, key: string) {
       const W = Math.min(el.parentElement!.clientWidth, 1100);
       const dock = document.querySelector(".hw-game .hw-dock") as HTMLElement | null;
       const gains = main?.querySelector(".hw-gains") as HTMLElement | null;
-      const top = el.getBoundingClientRect().top + (main?.scrollTop ?? 0);
-      const H = innerHeight - top - (dock?.offsetHeight ?? 0) - (gains ? gains.offsetHeight + 12 : 0) - 40;
+      // 不能用卡牌当前的顶边：内容上下居中，牌一变小顶边就往下挪。改成「主区顶边 + 其它兄弟元素高度」。
+      const mainTop = main ? main.getBoundingClientRect().top : el.getBoundingClientRect().top;
+      const sibs = main ? (Array.from(main.children) as HTMLElement[]).filter((c) => c !== el && c !== gains && c !== dock && !c.matches(".hw-sheet, .hw-preview")) : [];
+      const used = sibs.reduce((sum, c) => sum + c.offsetHeight + 6, 0);
+      const H = innerHeight - mainTop - used - (dock?.offsetHeight ?? 0) - (gains ? gains.offsetHeight + 12 : 0) - 40;
       const gap = 8;
-      // 每格除了牌以外的高度（揭晓时牌下面的投票人名）
+      // 揭晓时牌下面有投票人：按票数估算占几行（不量当前高度，免得和牌宽互相牵动）。
+      // 牌窄于 70px 时投票人改成小圆点。
       const slots = Array.from(el.children) as HTMLElement[];
-      const below = Math.max(0, ...slots.map((c) => { const card = c.matches(".hw-card") ? c : (c.querySelector(".hw-card") as HTMLElement | null); return card ? c.offsetHeight - card.offsetHeight : 0; }));
-      let best = { cols: Math.min(n, 3), w: 0 };
+      const maxV = Math.max(0, ...slots.map((c) => c.querySelectorAll(".hw-voters i").length));
+      const reveal = slots.some((c) => c.classList.contains("hw-reveal-slot"));
+      const below = (w: number, dots: boolean) => {
+        if (!reveal) return 0;
+        const per = Math.max(1, Math.floor((w + (dots ? 2 : 3)) / (dots ? 10 : 35)));
+        return 4 + Math.max(1, Math.ceil(maxV / per)) * (dots ? 10 : 19);
+      };
+      let best = { cols: Math.min(n, 3), w: 0, dots: false };
       for (let c = 1; c <= n; c++) {
         const rows = Math.ceil(n / c);
-        const w = Math.min((W - (c - 1) * gap) / c, ((H - (rows - 1) * gap) / rows - below) / 1.5);
-        if (w > best.w) best = { cols: c, w };
+        const byW = (W - (c - 1) * gap) / c;
+        const byH = (b: number) => ((H - (rows - 1) * gap) / rows - b) / 1.5;
+        let w = byW;
+        for (let k = 0; k < 4; k++) w = Math.min(byW, byH(below(w, false)));
+        let dots = false;
+        if (reveal && w < 70) {
+          dots = true;
+          w = byW;
+          for (let k = 0; k < 4; k++) w = Math.min(byW, byH(below(w, true)));
+        }
+        if (w > best.w) best = { cols: c, w, dots };
       }
-      setFit((f) => (f && f.cols === best.cols && Math.abs(f.w - best.w) < 1 ? f : { cols: best.cols, w: Math.max(24, Math.floor(best.w)) }));
+      const w = Math.max(24, Math.floor(Math.min(best.w, (W - (best.cols - 1) * gap) / best.cols)));
+      setFit((f) => (f && f.cols === best.cols && f.dots === best.dots && Math.abs(f.w - w) < 1 ? f : { cols: best.cols, w, dots: best.dots }));
     };
     measure();
     const raf = requestAnimationFrame(measure);
@@ -543,7 +564,7 @@ function Grid({ ids, many, extra, children }: { ids: string[]; many?: boolean; e
   const style: React.CSSProperties & Record<string, string> = {};
   if (extra) style["--extra"] = extra + "px";
   if (fit) Object.assign(style, { gridTemplateColumns: `repeat(${fit.cols}, ${fit.w}px)`, maxWidth: "none", width: "auto", justifyContent: "center" });
-  return <div ref={ref} className={"hw-grid n" + ids.length + (many ? " many" : "") + (fit ? " fit" : "")} style={style}>{ids.map((id, i) => children(id, i))}</div>;
+  return <div ref={ref} className={"hw-grid n" + ids.length + (many ? " many" : "") + (fit ? " fit" + (fit.dots ? " dots" : "") : "")} style={style}>{ids.map((id, i) => children(id, i))}</div>;
 }
 
 function HandView({ v, note }: { v: View; note: string }) {

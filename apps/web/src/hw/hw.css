@@ -618,3 +618,4 @@
 .hw-grid.fit .hw-voters { gap: 2px; } .hw-grid.fit .hw-voters i { padding: 2px 3px; max-width: 32px; }
 @media (orientation: landscape) and (max-height: 520px) { .hw-main:has(.hw-grid.fit) .hw-gains small { display: none; } }
 .hw-gains.many small { display: none; } .hw-gains.many li { padding: 2px 8px; font-size: 12px; }
+.hw-grid.fit > * { min-width: 0; } .hw-grid.fit .hw-voters { overflow: hidden; } .hw-grid.dots .hw-voters { min-height: 10px; gap: 2px; } .hw-grid.dots .hw-voters i { font-size: 0; width: 8px; height: 8px; padding: 0; border-radius: 50%; }
