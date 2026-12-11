@@ -4,10 +4,10 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wri
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
-  MAX_PLAYERS, botMove, createLT, reduceLT, validatePlayers, viewForLT,
-  type Command, type LTState, type Seconds,
+  MAX_PLAYERS, MODES, botMove, createLT, reduceLT, validatePlayers, viewForLT,
+  type Command, type LTState, type Mode, type Seconds,
 } from "../../../packages/liars-tavern/src/index.ts";
-import { LT_EMOTES, LT_EVENTS, type LTClientCommand, type LTLobbyAction, type LTRoomSnapshot } from "../../../packages/shared/src/lt-protocol.ts";
+import { LT_EMOTES, LT_EVENTS, type LTClientCommand, type LTEmoted, type LTLobbyAction, type LTRoomSnapshot } from "../../../packages/shared/src/lt-protocol.ts";
 import type { Ack } from "../../../packages/shared/src/protocol.ts";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -25,6 +25,8 @@ export interface LTRoomFile {
   hostId: string | null;
   players: LTPlayerFile[];
   seconds: Seconds;
+  /** 旧房间没有这个字段，按经典 */
+  mode?: Mode;
   match: number;
   seed: number;
   startedAt: number;
@@ -49,7 +51,7 @@ export class LTRoom {
   get code() { return this.file.code; }
   private create() {
     const names = this.file.lineup.map((id) => this.file.players.find((p) => p.playerId === id)?.name ?? "离开的玩家");
-    return createLT(names, { seed: this.file.seed, seconds: this.file.seconds, now: this.file.startedAt });
+    return createLT(names, { seed: this.file.seed, seconds: this.file.seconds, mode: this.file.mode ?? "classic", now: this.file.startedAt });
   }
   private me(token: string) {
     return (token ? this.file.players.find((x) => x.token === token) : undefined) ?? fail("NOT_SEATED");
@@ -74,7 +76,10 @@ export class LTRoom {
     const over = this.state?.phase === "FINISHED";
     if (this.file.stage === "game" && !over) fail("ALREADY_STARTED");
     const t = action?.type;
-    if (t === "SET_SECONDS") {
+    if (t === "SET_MODE") {
+      if (!(action.mode in MODES)) fail("BAD_ACTION");
+      this.file.mode = action.mode;
+    } else if (t === "SET_SECONDS") {
       if (![0, 30, 60].includes(action.seconds)) fail("BAD_ACTION");
       this.file.seconds = action.seconds;
     } else if (t === "ADD_BOT") {
@@ -177,6 +182,7 @@ export class LTRoom {
       mySeat: me,
       seats: this.file.lineup,
       seconds: this.file.seconds,
+      mode: this.file.mode ?? "classic",
       version: this.file.commands.length,
       serverNow: now,
       match: this.file.match,
@@ -392,16 +398,22 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
       return {};
     }));
     let lastEmote = 0;
-    socket.on(LT_EVENTS.emote, guarded((req: { emoji: string }) => {
+    socket.on(LT_EVENTS.emote, guarded((req: { emoji?: string; poke?: number }) => {
       const room: LTRoom | undefined = socket.data.ltRoom;
       const seat: string | null = socket.data.ltSeat ?? null;
       if (!room || !seat) fail("NOT_SEATED");
-      if (!(LT_EMOTES as readonly string[]).includes(String(req?.emoji))) fail("BAD_EMOTE");
+      const from = room!.file.lineup.indexOf(seat!);
+      const poke = req?.poke;
+      if (poke !== undefined) {
+        // 只能催牌桌上的别人
+        if (!Number.isInteger(poke) || poke < 0 || poke >= room!.file.lineup.length || poke === from || from < 0) fail("BAD_EMOTE");
+      } else if (!(LT_EMOTES as readonly string[]).includes(String(req?.emoji))) fail("BAD_EMOTE");
       const now = Date.now();
-      if (now - lastEmote < 1200) fail("EMOTE_FAST");
+      if (now - lastEmote < (poke !== undefined ? 500 : 1200)) fail("EMOTE_FAST");
       lastEmote = now;
       const name = room!.file.players.find((p) => p.playerId === seat)?.name ?? "";
-      io.to(sockRoom(room!.code)).emit(LT_EVENTS.emoted, { name, emoji: req.emoji, at: now });
+      const msg: LTEmoted = poke !== undefined ? { name, seat: from, poke, at: now } : { name, seat: from, emoji: req.emoji, at: now };
+      io.to(sockRoom(room!.code)).emit(LT_EVENTS.emoted, msg);
       return {};
     }));
     socket.on("disconnect", leave);

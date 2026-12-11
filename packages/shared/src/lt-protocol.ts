@@ -1,4 +1,4 @@
-import type { LTView, Seconds } from "../../liars-tavern/src/index.ts";
+import type { LTView, Mode, Seconds } from "../../liars-tavern/src/index.ts";
 
 /** 吹牛酒馆联机协议（事件名加 lt: 前缀） */
 export const LT_EVENTS = {
@@ -12,7 +12,10 @@ export const LT_EVENTS = {
   emoted: "lt:emoted",
 } as const;
 
-export const LT_EMOTES = ["👍", "😂", "😱", "🤥", "🍺", "🙏"] as const;
+/** 快捷喊话（短、好笑） */
+export const LT_EMOTES = ["骗狗呢？", "妈的，真的？", "我信你个鬼", "就这？", "你手抖什么", "快点出啊", "稳得很", "求放过"] as const;
+/** 喊话或催人：seat 是发出的人在牌桌上的座位（等人时为 -1），poke 是被催的座位 */
+export interface LTEmoted { name: string; seat: number; emoji?: string; poke?: number; at: number }
 
 export interface LTRoomPlayer {
   playerId: string;
@@ -31,6 +34,7 @@ export interface LTRoomSnapshot {
   /** 开局后的座位顺序（playerId） */
   seats: string[];
   seconds: Seconds;
+  mode: Mode;
   version: number;
   serverNow: number;
   /** 第几场（再来一局 +1） */
@@ -40,6 +44,7 @@ export interface LTRoomSnapshot {
 
 export type LTLobbyAction =
   | { type: "SET_SECONDS"; seconds: Seconds }
+  | { type: "SET_MODE"; mode: Mode }
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }

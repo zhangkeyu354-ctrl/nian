@@ -2,15 +2,16 @@ import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
-  CUPS, HAND, KIND_NAME, MAX_PLAYERS, MIN_PLAYERS, REVEAL_MS,
-  type LTEvent, type LTView, type Order,
+  CUPS, DEVIL_MIN, HAND, KIND_NAME, MAX_PLAYERS, MIN_PLAYERS, MODES, REVEAL_MS,
+  type LTEvent, type LTView, type Mode, type Order,
 } from "../../../../packages/liars-tavern/src/index.ts";
 import { LT_EMOTES, type LTRoomSnapshot } from "../../../../packages/shared/src/lt-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
 import { playFxSound } from "../game-sound.ts";
 import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createLTRoom, savedName, useLTRoom } from "./lt-net.ts";
-import { Avatar, CardBack, CardFace, Cup, Goods, Seal } from "./art.tsx";
+import { CardBack, CardFace, Cup, Goods, Seal } from "./art.tsx";
+import { Patron, type Mood } from "./characters.tsx";
 import "./lt.css";
 
 type Net = ReturnType<typeof useLTRoom>;
@@ -47,7 +48,7 @@ function LTRoomView({ code, token }: { code: string; token?: string }) {
         {!net.connected && <div className="lt-reconnect" role="status">网络断了，正在重连…</div>}
         {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="lt-emote-pops" aria-live="polite">
-          {net.emotes.map((e) => <div key={e.at + e.name} className="lt-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
+          {net.emotes.filter((e) => e.emoji && (e.seat < 0 || !snap.view || snap.stage === "lobby")).map((e) => <div key={e.at + e.name} className="lt-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
       </div>
     </TokenRoomLifecycle>
@@ -126,7 +127,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: bo
         <ul className="lt-players">
           {snap.players.map((p, i) => (
             <li key={p.playerId} className={p.connected || p.bot ? "" : "off"}>
-              <Avatar name={p.name} seat={i} size={34} />
+              <span className="lt-face-chip"><Patron who={i} size={34} /></span>
               <span className="lt-name">{p.name}</span>
               {p.host && <em className="host">房主</em>}
               {p.playerId === snap.mySeat && <em className="me">我</em>}
@@ -144,6 +145,20 @@ function Lobby({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: bo
         {host && humans.length > 1 && (
           <HostKickList players={humans.map((p) => ({ id: p.playerId, name: p.name }))} me={snap.mySeat} onKick={(id) => act({ type: "KICK", playerId: id })} />
         )}
+      </section>
+
+      <section className="lt-sec">
+        <div className="lt-row">
+          <h4>模式 {!host && <small>（房主来选）</small>}</h4>
+          <div className="lt-modes">
+            {(Object.keys(MODES) as Mode[]).map((m) => (
+              <button key={m} className={"lt-btn" + (snap.mode === m ? " on" : "")} disabled={!host} aria-pressed={snap.mode === m} data-testid={"lt-mode-" + m} onClick={() => act({ type: "SET_MODE", mode: m })}>
+                {MODES[m].name}
+              </button>
+            ))}
+          </div>
+          <p className="lt-mode-blurb" data-testid="lt-mode-blurb">{MODES[snap.mode].blurb}{snap.mode === "devil" && n < DEVIL_MIN ? `（现在只有 ${n} 人，恶魔牌暂时不出现）` : ""}</p>
+        </div>
       </section>
 
       <section className="lt-sec">
@@ -174,7 +189,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: bo
       <div className="lt-dock">
         {host ? (
           <button className="lt-btn lt-primary" data-testid="lt-start" disabled={!!need} onClick={() => { feel("submit"); void act({ type: "START" }); }}>
-            {need || `开局 · ${n} 人`}
+            {need || `开局 · ${n} 人 · ${MODES[snap.mode].name}`}
           </button>
         ) : (
           <button className="lt-btn lt-primary" disabled>{need || "等房主开局…"}</button>
@@ -203,6 +218,14 @@ function RulesModal({ onClose }: { onClose: () => void }) {
           <li>手牌出完的人这一轮先歇着。如果只剩你手里有牌，你必须揭穿上家。</li>
           <li>有人喝完酒，重新洗牌、翻点单、开下一轮：抓到撒谎的那人先出；没抓到，就由揭穿那人的下家先出。</li>
           <li>最后还坐在桌上的人赢。</li>
+        </ul>
+        <h4 className="lt-rules-sub">恶魔牌模式</h4>
+        <div className="lt-rule-cards"><CardFace kind="bread" size="sm" devil /></div>
+        <ul className="lt-rules">
+          <li>桌上还有 3 人以上时，每轮点单那种货里有一张带恶魔记号，它就是恶魔牌（不一定发到谁手里）。</li>
+          <li>恶魔牌算真话，但只能单独扣下，不能和别的牌一起出。</li>
+          <li>有人揭穿时翻出恶魔牌：出它的人不用喝，揭穿的人和其他手里还有牌的人都要各喝一杯。手牌已经出完的人逃过一劫。</li>
+          <li>只剩 2 人时恶魔牌不再出现。</li>
         </ul>
         <button className="lt-btn lt-primary" onClick={onClose}>知道了</button>
       </div>
@@ -244,7 +267,7 @@ function describe(e: LTEvent, v: LTView): string | null {
   switch (e.t) {
     case "ROUND": return `第 ${e.round} 轮 · 点单：${KIND_NAME[e.order]} · ${nameOf(v, e.starter)}先出`;
     case "PLAY": return `${nameOf(v, e.who)}扣下 ${e.n} 张，说都是${KIND_NAME[v.order]}${e.auto ? "（超时代出）" : ""}`;
-    case "CALL": return `${nameOf(v, e.caller)}${e.forced ? "只能" : ""}揭穿${nameOf(v, e.accused)}：${e.cards.map((c) => KIND_NAME[c.kind]).join("、")}，${e.lie ? "有假货" : "全是真的"}`;
+    case "CALL": return `${nameOf(v, e.caller)}${e.forced ? "只能" : ""}揭穿${nameOf(v, e.accused)}：${e.devil ? "翻出恶魔牌，其他有牌的人都要喝" : e.cards.map((c) => KIND_NAME[c.kind]).join("、") + (e.lie ? "，有假货" : "，全是真的")}`;
     case "DRINK": return `${nameOf(v, e.who)}喝下第 ${e.cup + 1} 杯${e.poison ? "，是毒酒，出局" : "，没毒"}`;
     case "SKIP": return null;
     case "END": return `${nameOf(v, e.winner)}笑到了最后`;
@@ -290,6 +313,13 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
     }
   }, [v.eventNo]);
   useEffect(() => { if (!myTurn) setPicked([]); }, [myTurn]);
+  const myPoke = pokedAt(net.emotes, me);
+  useEffect(() => {
+    if (!myPoke) return;
+    const e = net.emotes.find((x) => x.at === myPoke && x.poke === me);
+    feel("tap");
+    if (e) toast(`${e.name}在催你`, "info", 1400);
+  }, [myPoke]);
   useEffect(() => {
     if (!flash) return;
     const t = setTimeout(() => setFlash(null), 1400);
@@ -321,14 +351,15 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       <header className="lt-top">
         <div className="lt-order" data-testid="lt-order" aria-label={`第 ${v.round} 轮，点单：${KIND_NAME[order]}`}>
           <span className="lt-order-icon"><Goods kind={order} size={34} /></span>
-          <span className="lt-order-text"><small>第 {v.round} 轮点单</small><b>{KIND_NAME[order]}</b></span>
+          <span className="lt-order-text"><small>第 {v.round} 轮点单{v.devilActive && <em className="lt-devil-chip" data-testid="lt-devil-chip">有恶魔</em>}</small><b>{KIND_NAME[order]}</b></span>
         </div>
         <Timer deadline={v.phase === "PLAY" ? v.deadline : null} total={v.phase === "PLAY" ? v.seconds : 0} now={net.now} urgent={myTurn} />
-        <button className="lt-btn lt-tool" aria-label="发表情" onClick={() => { feel("tap"); setEmoteOpen(!emoteOpen); setMenu(false); }}>表情</button>
+        <button className="lt-btn lt-tool" aria-label="喊话" data-testid="lt-talk-open" onClick={() => { feel("tap"); setEmoteOpen(!emoteOpen); setMenu(false); }}>喊话</button>
         <button className="lt-btn lt-tool" aria-label="菜单" data-testid="lt-menu" onClick={() => { feel("tap"); setMenu(!menu); setEmoteOpen(false); }}>菜单</button>
         {emoteOpen && (
           <div className="lt-pop lt-emotes" role="menu">
-            {LT_EMOTES.map((e) => <button key={e} className="lt-btn lt-emo" aria-label={"发送 " + e} onClick={() => { feel("tap"); net.emote(e); setEmoteOpen(false); }}>{e}</button>)}
+            {LT_EMOTES.map((e) => <button key={e} className="lt-btn lt-emo" data-testid="lt-talk" onClick={() => { feel("tap"); net.emote(e); setEmoteOpen(false); }}>{e}</button>)}
+            <p className="lt-emote-tip">点别人的小人可以催他</p>
           </div>
         )}
         {menu && (
@@ -342,10 +373,12 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       </header>
 
       <section className={"lt-seats n" + others.length} aria-label="其他酒客">
-        {others.map((i) => <Seat key={i} v={v} i={i} flash={flash?.who === i ? flash : null} />)}
+        {others.map((i) => <Seat key={i} v={v} i={i} flash={flash?.who === i ? flash : null} talk={talkOf(net.emotes, i)} poked={pokedAt(net.emotes, i)}
+          onPoke={v.players[me].out || v.players[i].out ? undefined : () => { feel("tap"); playFxSound("card_slide", sound); net.poke(i); }} />)}
       </section>
 
       <section className="lt-table" aria-label="桌面">
+        <span className="lt-table-stain a" aria-hidden="true" /><span className="lt-table-stain b" aria-hidden="true" />
         <div className="lt-pile" data-testid="lt-pile">
           {pileCount === 0 ? <span className="lt-pile-empty">{v.phase === "PLAY" ? "桌上还没有牌" : ""}</span> : (
             <>
@@ -368,7 +401,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
 
       <section className="lt-mine" aria-label="我的座位">
         <div className="lt-mine-head">
-          <Avatar name={v.players[me].name} seat={me} size={28} out={v.players[me].out} />
+          <PatronSpot v={v} i={me} size={46} talk={talkOf(net.emotes, me)} poked={pokedAt(net.emotes, me)} />
           <b>{v.players[me].name}</b>
           <Cups p={v.players[me]} size={18} />
         </div>
@@ -379,11 +412,14 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
               <button key={c.id} className={"lt-hand-card" + (on ? " on" : "")} data-testid="lt-card" data-kind={c.kind} aria-pressed={on} disabled={!myTurn || v.mustCall}
                 style={{ animationDelay: `${k * 60}ms` }}
                 onClick={() => {
+                  const devilIn = v.hand.some((x) => x.devil && picked.includes(x.id));
                   if (on) { feel("tap"); setPicked(picked.filter((x) => x !== c.id)); }
+                  else if (c.devil && picked.length) { feel("select"); setPicked([c.id]); toast("恶魔牌只能单独出，已换成只扣它", "info", 2000); }
+                  else if (devilIn) { feel("select"); setPicked([c.id]); toast("恶魔牌只能单独出，已换成这张", "info", 2000); }
                   else if (picked.length >= 3) { toast("一次最多扣 3 张", "warn"); feel("lose"); }
                   else { feel("select"); setPicked([...picked, c.id]); }
                 }}>
-                <CardFace kind={c.kind} order={order} />
+                <CardFace kind={c.kind} order={order} devil={c.devil} />
               </button>
             );
           })}
@@ -423,14 +459,55 @@ function Cups({ p, size }: { p: LTView["players"][number]; size: number }) {
   );
 }
 
-function Seat({ v, i, flash }: { v: LTView; i: number; flash: { n: number; key: number } | null }) {
+/** 这个座位此刻的表情 */
+function moodOf(v: LTView, i: number): Mood {
+  const p = v.players[i];
+  if (p.out) return "dead";
+  if (v.phase === "FINISHED") return v.winner === i ? "win" : "idle";
+  const r = v.reveal;
+  if (v.phase === "REVEAL" && r) {
+    if (r.drinks.some((d) => d.who === i)) return "shock";
+    if (i === r.accused) return r.devil || !r.lie ? "smug" : "shock";
+    if (i === r.caller) return "smug";
+    return "idle";
+  }
+  if (v.turn === i) return "think";
+  const last = v.pile[v.pile.length - 1];
+  if (last?.who === i) return "smug";
+  return "idle";
+}
+type Emotes = ReturnType<typeof useLTRoom>["emotes"];
+const talkOf = (list: Emotes, i: number) => [...list].reverse().find((e) => e.seat === i && e.emoji) ?? null;
+const pokedAt = (list: Emotes, i: number) => [...list].reverse().find((e) => e.poke === i)?.at ?? 0;
+
+/** 小人：会说话、被催时疯狂弹一下；能点的话就是催人按钮 */
+function PatronSpot({ v, i, size, talk, poked, onPoke }: { v: LTView; i: number; size: number; talk: Emotes[number] | null; poked: number; onPoke?: () => void }) {
+  const mood = moodOf(v, i);
+  const body = (
+    <>
+      <span key={poked || "still"} className={"lt-patron-wrap" + (poked ? " poked" : "")}><Patron who={i} mood={mood} size={size} /></span>
+      {poked > 0 && (
+        <span key={"pop" + poked} className="lt-poke-pops" aria-hidden="true">
+          {[0, 1, 2].map((k) => <span key={k} className={"lt-poke-head h" + k}><Patron who={i} mood="shock" size={Math.round(size * 0.42)} /></span>)}
+          <b className="lt-poke-bang">!!</b>
+        </span>
+      )}
+      {talk && <span key={talk.at} className="lt-bubble" data-testid="lt-bubble">{talk.emoji}</span>}
+    </>
+  );
+  return onPoke
+    ? <button className="lt-spot can" aria-label={`催一下${v.players[i].name}`} data-testid="lt-poke" onClick={onPoke}>{body}</button>
+    : <span className="lt-spot">{body}</span>;
+}
+
+function Seat({ v, i, flash, talk, poked, onPoke }: { v: LTView; i: number; flash: { n: number; key: number } | null; talk: Emotes[number] | null; poked: number; onPoke?: () => void }) {
   const p = v.players[i];
   const turn = v.phase === "PLAY" && v.turn === i;
   const last = v.pile[v.pile.length - 1];
   return (
     <div className={"lt-seat" + (turn ? " turn" : "") + (p.out ? " out" : "") + (last?.who === i ? " last" : "")} data-testid="lt-seat">
+      <PatronSpot v={v} i={i} size={58} talk={talk} poked={poked} onPoke={onPoke} />
       <div className="lt-seat-top">
-        <Avatar name={p.name} seat={i} size={34} out={p.out} />
         <span className="lt-seat-name">{p.name}</span>
       </div>
       <div className="lt-seat-hand" aria-label={`手里 ${p.handCount} 张`}>
@@ -455,41 +532,59 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
   const cue = (key: string, at: number, fn: () => void) => {
     if (elapsed >= at && elapsed < at + 1500 && !played.current.has(key)) { played.current.add(key); fn(); }
   };
+  const anyPoison = r.drinks.some((d) => d.poison);
   useEffect(() => {
     r.cards.forEach((_, k) => cue("c" + k, T_CARD * (k + 1), () => playFxSound("card_slide", sound)));
-    cue("v", T_VERDICT, () => feel(r.lie ? "stamp" : "page"));
+    cue("v", T_VERDICT, () => (r.devil ? playFxSound("danger", sound) : feel(r.lie ? "stamp" : "page")));
     cue("d", T_DRINK, () => playFxSound("repair", sound));
-    cue("r", T_RESULT, () => { if (r.poison) { playFxSound("sacrifice", sound); feel("lose"); } else playFxSound("healed", sound); });
+    cue("r", T_RESULT, () => { if (anyPoison) { playFxSound("sacrifice", sound); feel("lose"); } else playFxSound("healed", sound); });
   });
-  const drinker = nameOf(v, r.drinker);
   const showVerdict = elapsed >= T_VERDICT;
   const showDrink = elapsed >= T_DRINK;
   const showResult = elapsed >= T_RESULT;
+  const many = r.drinks.length > 1;
+  const one = r.drinks[0];
+  const who = (i: number) => nameOf(v, i);
   return (
     <div className="lt-reveal" role="dialog" aria-label="揭穿" data-testid="lt-reveal">
-      <div className={"lt-reveal-sheet" + (showResult && r.poison ? " dead" : "")}>
-        <p className="lt-reveal-head"><b>{nameOf(v, r.caller)}</b>{r.forced ? "只能" : ""}揭穿了<b>{nameOf(v, r.accused)}</b></p>
+      <div className={"lt-reveal-sheet" + (showResult && anyPoison ? " dead" : "") + (r.devil && showVerdict ? " devil" : "")}>
+        <p className="lt-reveal-head"><b>{who(r.caller)}</b>{r.forced ? "只能" : ""}揭穿了<b>{who(r.accused)}</b></p>
         <p className="lt-reveal-order">点单：{KIND_NAME[v.order]}</p>
         <div className="lt-reveal-cards">
           {r.cards.map((c, k) => (
             <span key={c.id} className={"lt-flip" + (elapsed >= T_CARD * (k + 1) ? " up" : "")}>
               <span className="back"><CardBack /></span>
-              <span className="front"><CardFace kind={c.kind} order={v.order as Order} /></span>
+              <span className="front"><CardFace kind={c.kind} order={v.order as Order} devil={c.devil} /></span>
             </span>
           ))}
         </div>
-        <p className={"lt-verdict" + (showVerdict ? " show" : "") + (r.lie ? " lie" : " truth")} data-testid="lt-verdict">
-          {showVerdict ? (r.lie ? `${nameOf(v, r.accused)}在吹牛！` : "全是真的！") : "　"}
+        <p className={"lt-verdict" + (showVerdict ? " show" : "") + (r.devil ? " devil" : r.lie ? " lie" : " truth")} data-testid="lt-verdict">
+          {!showVerdict ? "　" : r.devil ? "恶魔牌！其他人都得喝" : r.lie ? `${who(r.accused)}在吹牛！` : "全是真的！"}
         </p>
-        <div className={"lt-drink" + (showDrink ? " show" : "")}>
-          <span className={"lt-drink-cup" + (showDrink && !showResult ? " shake" : "") + (showResult ? " done" : "")}>
-            <Cup state={showResult && r.poison ? "poison" : showResult ? "empty" : "full"} size={46} />
-          </span>
-          <p data-testid="lt-drink">
-            {!showDrink ? "　" : !showResult ? `${drinker}端起第 ${r.cup + 1} 杯……` : r.poison ? `毒酒！${drinker}出局` : `没毒，${drinker}活下来了（还剩 ${CUPS - r.cup - 1} 杯）`}
-          </p>
-          {showResult && r.poison && <span className="lt-seal-pop"><Seal text="毒" size={64} /></span>}
-        </div>
+        {!many && one ? (
+          <div className={"lt-drink" + (showDrink ? " show" : "")}>
+            <span className={"lt-drink-cup" + (showDrink && !showResult ? " shake" : "") + (showResult ? " done" : "")}>
+              <Cup state={showResult && one.poison ? "poison" : showResult ? "empty" : "full"} size={46} />
+            </span>
+            <p data-testid="lt-drink">
+              {!showDrink ? "　" : !showResult ? `${who(one.who)}端起第 ${one.cup + 1} 杯……` : one.poison ? `毒酒！${who(one.who)}出局` : `没毒，${who(one.who)}活下来了（还剩 ${CUPS - one.cup - 1} 杯）`}
+            </p>
+            {showResult && one.poison && <span className="lt-seal-pop"><Seal text="毒" size={64} /></span>}
+          </div>
+        ) : (
+          <div className={"lt-drink many" + (showDrink ? " show" : "")} data-testid="lt-drink">
+            {r.drinks.length === 0 && <p>没人要喝</p>}
+            {r.drinks.map((d, k) => (
+              <div key={d.who} className={"lt-drinker" + (showResult && d.poison ? " dead" : "")} style={{ animationDelay: `${k * 90}ms` }}>
+                <span className={"lt-drink-cup small" + (showDrink && !showResult ? " shake" : "") + (showResult ? " done" : "")}>
+                  <Cup state={showResult && d.poison ? "poison" : showResult ? "empty" : "full"} size={30} />
+                </span>
+                <b>{who(d.who)}</b>
+                <small>{!showResult ? `第 ${d.cup + 1} 杯…` : d.poison ? "毒酒，出局" : "没毒"}</small>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -525,7 +620,7 @@ function Final({ net, snap, log, party }: { net: Net; snap: LTRoomSnapshot; log:
         {ranking.map((i, k) => (
           <li key={i} className={(k === 0 ? "win " : "") + (i === v.me ? "me" : "")}>
             <span className="pos">{k + 1}</span>
-            <Avatar name={v.players[i].name} seat={i} size={30} out={k > 0} />
+            <span className="lt-face-chip"><Patron who={i} size={30} mood={k > 0 ? "dead" : "win"} /></span>
             <span className="lt-name">{v.players[i].name}{i === v.me ? "（我）" : ""}</span>
             <Cups p={v.players[i]} size={12} />
           </li>

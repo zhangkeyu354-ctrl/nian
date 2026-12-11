@@ -1,102 +1,54 @@
-/**
- * 吹牛酒馆大厅封面（原创，老绘本套色风）：生成 SVG 原稿到 art-originals/liars-tavern/，
- * 再用浏览器画布转成 apps/web/public/assets/hall/lt-card.webp（720×540）和 lt-wide.webp（1120×630）。
- * 只用平涂色块，不描粗边、不加噪点；第二层色块错开几像素模仿套色偏移。
- * 用法：npx tsx scripts/make-lt-cover.mts
- */
-import { chromium } from "playwright";
-import { mkdirSync, writeFileSync } from "node:fs";
+﻿/** 手绘平涂套色封面；运行：npx tsx scripts/make-lt-cover.mts */
+import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const INK='#2a211c', PAPER='#f3e6c9', RED='#c2452d', OCHRE='#d69a35', TEAL='#3f6b67', BROWN='#8a5631', WALL='#33241d';
+const SERIF="KaiTi, STKaiti, 'Kaiti SC', 'Songti SC', SimSun, serif";
+const path=(d:string,c:string)=>`<path d="${d}" fill="${c}"/>`;
+const ellipse=(x:number,y:number,rx:number,ry:number,c:string)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}"/>`;
+function back(x:number,y:number,r:number,s=1){return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><rect x="3" y="3" width="56" height="79" rx="4" fill="${INK}"/><rect width="56" height="79" rx="4" fill="${PAPER}"/><rect x="4" y="4" width="48" height="71" rx="2" fill="${RED}"/>${Array.from({length:4},(_,j)=>Array.from({length:3},(_,i)=>path(`M${12+i*16} ${12+j*17}l5 6-5 6-5-6z`,PAPER)).join('')).join('')}</g>`;}
+function cup(x:number,y:number,s=1,poison=false){const c=poison?TEAL:OCHRE;return `<g transform="translate(${x} ${y}) scale(${s})">${path('M28 8h10q14 1 11 15-2 12-16 10v-7q8 1 9-6 1-6-7-5z',c)}${path('M0 0h34l-3 34q-2 9-13 9T3 34z',c)}${path('M3 0h28v6H3z',INK)}${path('M13 40h9v10h11v5H3v-5h10z',c)}</g>`;}
+function patron(k:number,x:number,y:number,angle:number){
+const coat=[TEAL,BROWN,INK,PAPER][k];
+let hat='',features='';
+if(k===0){hat=path('M-44-31q-2-57 43-57 39 2 43 57z',RED)+`<rect x="-48" y="-39" width="94" height="17" rx="6" fill="${RED}"/>`+path('M-29-68l3-12h5l-3 12zm16-5 2-12h5l-2 12zm17 0v-12h5v12z',BROWN);features=path('M-41 9q4 63 39 65 35-5 43-65L22 23 0 18-22 25z',PAPER)+path('M-22 25q20-14 42 0l-21 8z',BROWN);}
+if(k===1){hat=Array.from({length:7},(_,i)=>{const a=(i*30+180)*Math.PI/180;return ellipse(Math.cos(a)*44,-20+Math.sin(a)*39,17,18,OCHRE)}).join('');features=path('M-38 47q37 14 76-2l-6 20-29 6-8 27-15-8 5-23-25-4z',RED);}
+if(k===2){hat=path('M-34-96h64l5 66h-73z',INK)+path('M-35-44h68v12h-68z',RED)+`<rect x="-56" y="-32" width="111" height="12" rx="4" fill="${INK}"/>`;features=path('M-27 18q13-13 26 0 15-13 28 0-12 12-27 1-12 12-27-1z',INK)+ellipse(0,40,9,12,INK);}
+if(k===3){hat=ellipse(-30,-49,22,24,PAPER)+ellipse(0,-62,27,27,PAPER)+ellipse(31,-49,22,24,PAPER)+path('M-37-48h75v27h-75z',PAPER)+path('M-37-27h75v6h-75z',OCHRE);features=path('M-15 34l11-3 9 4 11-2v5l-11 2-10-4-10 3z',INK);}
+const eyes=k===1?path('M-28-7l21 5-2 5-20-5zm37 5 21-9 2 5-21 9z',INK):ellipse(-19,-3,k===2?4:3.5,k===2?5:4,INK)+ellipse(19,-3,k===2?4:3.5,k===2?5:4,INK);
+return `<g transform="translate(${x} ${y}) rotate(${angle})">${path('M-71 157l6-71q3-36 62-36 62 0 70 39l9 68z',coat)}${k===2?path('M-25 57 0 112 25 57 0 67z',PAPER)+path('M-15 67 0 76 15 67 0 86z',RED):''}${k===3?path('M-34 66h65l16 91h-95z',OCHRE):''}${ellipse(2,6,k===3?53:45,55,OCHRE)}${ellipse(-1,3,k===3?51:43,54,PAPER)}${ellipse(-30,17,8,5,RED)}${ellipse(30,17,8,5,RED)}${eyes}${features}${hat}${k===0?path('M-28-16l20-5 1 5-20 5zm38-6 20 7-2 5-20-7z',INK):''}${k===2?path('M-29-15l19-7 2 4-19 7zm39-7 19 5-1 5-19-6z',INK):''}</g>`;
+}
+function scene(){return `
+${path('M72 355V208q0-22 22-22h63q23 0 23 23v146zm408 0V197q0-20 21-20h69q20 0 20 20v158z',BROWN)}
+${patron(0,118,240,-10)}${patron(2,451,221,8)}${patron(1,287,208,9)}${patron(3,594,277,-9)}
+${path('M111 422h440l-14 99h-34l-21-77H191l-26 77h-33z',INK)}
+${ellipse(350,420,287,93,INK)}${ellipse(350,401,287,91,BROWN)}${ellipse(347,394,281,84,OCHRE)}
+${path('M94 390q236-30 507 2v5q-270-28-507-1zm33 38q204-22 443-2v4q-232-17-443 3z',BROWN)}
+${back(282,350,-17,.78)}${back(333,362,12,.78)}${back(228,366,-30,.78)}
+${cup(417,358,.83,true)}${ellipse(198,446,23,29,PAPER)}${ellipse(489,456,23,30,PAPER)}${cup(184,419,.75)}${cup(474,429,.78)}
+${path('M80 329q11-22 33-9l73 46-10 27-83-33z',TEAL)}${path('M173 361q12-12 26-5l35 9 16-2q8 1 5 8l-20 6 16 8q5 7-3 9l-24-6-25 1q-23-2-26-28z',PAPER)}
+${path('M551 357q-14-26-26-19l-24 29 14 23 33-13z',PAPER)}${path('M569 355q13-22 26-10l-16 44-37 4-6-19z',PAPER)}
+<g transform="translate(515 323) rotate(-8)">${cup(0,0,.9)}${path('M-8 21q9-8 15 2l5 16q-8 11-17 2z',PAPER)}</g>
+${path('M501 310l-8-11 4-3 7 11zm45-3 5-13 4 2-5 13zm-55 55-11 5-2-4 11-5z',OCHRE)}
+`;}
+function cover(w:number,h:number){const wide=w>800;return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${WALL}"/>
+${path(wide?'M406 0h12v630h-12zm620 0h10v630h-10z':'M42 0h9v540h-9zm626 0h9v540h-9z',INK)}
+<g transform="${wide?'translate(401 68)':'translate(0 0)'}"><circle cx="355" cy="226" r="180" fill="${BROWN}"/>${path('M352 0h6v111h-6z',INK)}${path('M313 117q40-45 82 0z',INK)}${path('M333 119h44l-9 18h-25z',PAPER)}${scene()}</g>
+${wide?`<g fill="${PAPER}" font-family="${SERIF}" font-size="124" font-weight="900"><text x="59" y="259">吹牛</text><text x="59" y="399">酒馆</text></g>${path('M71 431h230v5H71zm64 13h106v3H135z',RED)}`:`<text x="169" y="105" fill="${PAPER}" font-family="${SERIF}" font-size="88" font-weight="900" letter-spacing="5">吹牛酒馆</text>`}
+</svg>`;}
+const outDir='art-originals/liars-tavern';
+mkdirSync(outDir,{recursive:true});
+const browser=await chromium.launch();
+try{for(const [kind,w,h] of [['card',720,540],['wide',1120,630]] as const){
+const svg=cover(w,h);writeFileSync(`${outDir}/lt-${kind}.svg`,svg);
+const page=await browser.newPage({viewport:{width:w,height:h},deviceScaleFactor:1});
+await page.setContent(`<body style="margin:0">${svg}</body>`);
+const data=await page.evaluate(async({svg,w,h})=>{await document.fonts.ready;const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d')!.drawImage(img,0,0);return c.toDataURL('image/webp',.95);},{svg,w,h});
+writeFileSync(`apps/web/public/assets/hall/lt-${kind}.webp`,Buffer.from(data.split(',')[1],'base64'));
+// 预览实际压缩后的 WebP；临时截图不写入原稿目录。
+await page.setContent(`<body style="margin:0"><img src="${data}" width="${w}" height="${h}"></body>`);await page.locator('img').evaluate(async(e:HTMLImageElement)=>e.decode());
+const preview=join(tmpdir(),`lt-${kind}-preview.png`);await page.screenshot({path:preview});console.log(`已生成 ${kind}：${w}×${h}；预览 ${preview}`);await page.close();
+}}finally{await browser.close();}
+console.log('修改文件：scripts/make-lt-cover.mts、art-originals/liars-tavern/lt-card.svg、lt-wide.svg，以及大厅 lt-card.webp、lt-wide.webp。画面：圆木桌旁四位酒客，船长压牌、卷毛婶怀疑、高帽先生惊讶、面包师端杯发抖，配红色扣牌、金色酒杯与青绿毒酒杯；纯手写 SVG 平涂，无 AI 生图。');
 
-const INK = "#2a211c", PAPER = "#f3e6c9", RED = "#c2452d", OCHRE = "#d69a35", TEAL = "#3f6b67", BROWN = "#8a5631", WALL = "#33241d";
-const SERIF = "KaiTi, STKaiti, 'Kaiti SC', 'Songti SC', SimSun, serif";
-
-const goods: Record<string, string> = {
-  bread: `<path d="M14 66c-4-20 12-36 36-36s40 16 36 36c-1 6-6 10-12 10H26c-6 0-11-4-12-10z" fill="${OCHRE}" transform="translate(3 3)" opacity=".5"/><path d="M14 66c-4-20 12-36 36-36s40 16 36 36c-1 6-6 10-12 10H26c-6 0-11-4-12-10z" fill="${OCHRE}"/><path d="M30 46l-6 14M46 41l-5 17M62 41l-4 17M76 46l-3 14" stroke="${BROWN}" stroke-width="5" stroke-linecap="round"/>`,
-  apple: `<path d="M50 34c-10-8-34-6-34 18 0 18 14 32 26 32 4 0 6-2 8-2s4 2 8 2c12 0 26-14 26-32 0-24-24-26-34-18z" fill="${RED}"/><path d="M50 36c0-8 2-14 6-18" stroke="${INK}" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M56 22c6-8 16-8 20-4-6 6-14 8-20 4z" fill="${TEAL}"/>`,
-  rat: `<path d="M78 66c10 2 14 10 8 16" stroke="${BROWN}" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M18 64c0-16 16-28 34-28 16 0 28 12 28 26 0 8-6 14-14 14H30c-7 0-12-5-12-12z" fill="#7d7468"/><path d="M18 64c-6-2-10-8-8-12 6 0 12 2 16 6z" fill="#7d7468"/><circle cx="34" cy="38" r="9" fill="#7d7468"/><circle cx="34" cy="38" r="5" fill="#d99a8a"/><circle cx="20" cy="56" r="2.6" fill="${INK}"/><circle cx="10" cy="54" r="2.4" fill="${RED}"/>`,
-};
-const tint: Record<string, string> = { bread: "#f6e3bd", apple: "#f4d6c7", rat: "#e3ddd2" };
-const label: Record<string, string> = { bread: "面包", apple: "苹果", rat: "老鼠" };
-
-function face(kind: string, x: number, y: number, rot: number, s: number) {
-  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
-    <rect x="4" y="6" width="100" height="142" rx="10" fill="#0000004d"/>
-    <rect width="100" height="142" rx="10" fill="${tint[kind]}"/>
-    <text x="50" y="30" text-anchor="middle" font-size="22" font-weight="900" fill="${INK}" font-family="${SERIF}">${label[kind]}</text>
-    <g transform="translate(10 42) scale(.8)">${goods[kind]}</g>
-  </g>`;
-}
-function back(x: number, y: number, rot: number, s: number) {
-  const dots = Array.from({ length: 6 }, (_, j) => Array.from({ length: 4 }, (_, i) => `<rect x="${18 + i * 20}" y="${20 + j * 20}" width="9" height="9" transform="rotate(45 ${22.5 + i * 20} ${24.5 + j * 20})" fill="${PAPER}" opacity=".35"/>`).join("")).join("");
-  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
-    <rect x="4" y="6" width="100" height="142" rx="10" fill="#0000004d"/>
-    <rect width="100" height="142" rx="10" fill="${RED}"/>
-    <rect x="8" y="8" width="84" height="126" rx="6" fill="none" stroke="${PAPER}" stroke-width="2.5" opacity=".7"/>
-    ${dots}
-  </g>`;
-}
-function cup(x: number, y: number, s: number, poison = false, empty = false) {
-  const c = poison ? TEAL : OCHRE;
-  if (empty) return `<g transform="translate(${x} ${y}) scale(${s})" opacity=".45"><path d="M8 8h24l-3 22c-1 5-5 8-9 8s-8-3-9-8z" fill="none" stroke="${PAPER}" stroke-width="3"/><path d="M20 38v5M13 45h14" stroke="${PAPER}" stroke-width="3" stroke-linecap="round"/></g>`;
-  return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M8 8h24l-3 22c-1 5-5 8-9 8s-8-3-9-8z" fill="${c}"/><path d="M9 14h22" stroke="${poison ? "#8fb5ae" : "#f3d08a"}" stroke-width="3"/><path d="M20 38v5M13 45h14" stroke="${c}" stroke-width="3.4" stroke-linecap="round"/></g>`;
-}
-/** 吊灯：一盏平涂油灯 + 一块姜黄光斑 */
-function lamp(x: number, y: number, s: number) {
-  return `<g transform="translate(${x} ${y}) scale(${s})">
-    <circle cx="0" cy="96" r="120" fill="${OCHRE}" opacity=".16"/>
-    <path d="M0 -40V40" stroke="${INK}" stroke-width="4"/>
-    <path d="M-30 64q30-30 60 0z" fill="${INK}"/>
-    <path d="M-16 64h32l-6 22h-20z" fill="#f3d08a"/>
-  </g>`;
-}
-
-function cover(w: number, h: number) {
-  const wide = w / h > 1.5;
-  const tableY = wide ? 400 : 340;
-  const cards = wide
-    ? back(560, 300, -14, 1.25) + face("bread", 690, 270, 4, 1.25) + face("rat", 820, 300, 16, 1.25)
-    : back(270, 250, -14, 1.15) + face("bread", 390, 226, 4, 1.15) + face("apple", 508, 252, 16, 1.15);
-  const cups = Array.from({ length: 6 }, (_, i) => cup((wide ? 590 : 250) + i * (wide ? 64 : 62), tableY + (wide ? 130 : 110), wide ? 1.3 : 1.25, false, i < 2)).join("");
-  const tx = wide ? 70 : 56, ty = wide ? 250 : 206;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-  <rect width="${w}" height="${h}" fill="${WALL}"/>
-  ${Array.from({ length: Math.ceil(w / 90) }, (_, i) => `<rect x="${i * 90 + 44}" y="0" width="3" height="${tableY}" fill="#2a1d17"/>`).join("")}
-  ${lamp(wide ? 760 : 470, 0, wide ? 1.6 : 1.4)}
-  <rect y="${tableY}" width="${w}" height="${h - tableY}" fill="${TEAL}"/>
-  <rect y="${tableY}" width="${w}" height="12" fill="#355b57"/>
-  ${cards}
-  ${cups}
-  <text x="${tx + 4}" y="${ty + 5}" font-size="${wide ? 112 : 96}" font-weight="900" fill="${RED}" font-family="${SERIF}" letter-spacing="4">吹牛</text>
-  <text x="${tx}" y="${ty}" font-size="${wide ? 112 : 96}" font-weight="900" fill="${PAPER}" font-family="${SERIF}" letter-spacing="4">吹牛</text>
-  <text x="${tx + 4}" y="${ty + (wide ? 125 : 105)}" font-size="${wide ? 112 : 96}" font-weight="900" fill="${RED}" font-family="${SERIF}" letter-spacing="4">酒馆</text>
-  <text x="${tx}" y="${ty + (wide ? 120 : 100)}" font-size="${wide ? 112 : 96}" font-weight="900" fill="${PAPER}" font-family="${SERIF}" letter-spacing="4">酒馆</text>
-</svg>`;
-}
-
-const outDir = "art-originals/liars-tavern";
-mkdirSync(outDir, { recursive: true });
-const browser = await chromium.launch();
-try {
-  for (const [kind, w, h] of [["card", 720, 540], ["wide", 1120, 630]] as const) {
-    const svg = cover(w, h);
-    writeFileSync(`${outDir}/lt-${kind}.svg`, svg);
-    const page = await browser.newPage({ viewport: { width: w, height: h } });
-    await page.setContent(`<body style="margin:0">${svg}</body>`);
-    const data = await page.evaluate(async ({ svg, w, h }) => {
-      await document.fonts.ready;
-      const img = new Image();
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-      await img.decode();
-      const c = document.createElement("canvas");
-      c.width = w; c.height = h;
-      c.getContext("2d")!.drawImage(img, 0, 0);
-      return c.toDataURL("image/webp", 0.86);
-    }, { svg, w, h });
-    writeFileSync(`apps/web/public/assets/hall/lt-${kind}.webp`, Buffer.from(data.split(",")[1], "base64"));
-    await page.screenshot({ path: `${outDir}/lt-${kind}-preview.png` });
-    await page.close();
-    console.log("ok", kind);
-  }
-} finally {
-  await browser.close();
-}

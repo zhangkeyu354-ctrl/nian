@@ -5,6 +5,7 @@ import { io, type Socket } from "socket.io-client";
 import {
   LT_EVENTS,
   type LTClientCommand,
+  type LTEmoted,
   type LTLobbyAction,
   type LTRoomSnapshot,
 } from "../../../../packages/shared/src/lt-protocol.ts";
@@ -49,7 +50,7 @@ export function useLTRoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<LTRoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(true);
-  const [emotes, setEmotes] = useState<{ name: string; emoji: string; at: number }[]>([]);
+  const [emotes, setEmotes] = useState<LTEmoted[]>([]);
   const offset = useRef(0);
   const latest = useRef<LTRoomSnapshot | null>(null);
   useEffect(() => {
@@ -83,7 +84,7 @@ export function useLTRoom(code: string, credentials?: { token?: string }) {
       void join().then(() => setError("座位已在其他设备登录"));
     });
     s.on(LT_EVENTS.update, onUpdate);
-    const onEmote = (m: { name: string; emoji: string; at: number }) => {
+    const onEmote = (m: LTEmoted) => {
       const at = Date.now();
       setEmotes((list) => [...list.filter((x) => at - x.at < 3000), { ...m, at }]);
       setTimeout(() => setEmotes((list) => list.filter((x) => Date.now() - x.at < 2900)), 3000);
@@ -139,5 +140,6 @@ export function useLTRoom(code: string, credentials?: { token?: string }) {
   }
   const now = () => Date.now() + offset.current;
   const emote = (emoji: string) => { void call(LT_EVENTS.emote, { emoji }); };
-  return { snap, error, connected, socket: socket(), now, claim, lobby, send, emotes, emote };
+  const poke = (seat: number) => { void call(LT_EVENTS.emote, { poke: seat }); };
+  return { snap, error, connected, socket: socket(), now, claim, lobby, send, emotes, emote, poke };
 }

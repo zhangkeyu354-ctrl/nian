@@ -8,6 +8,8 @@
  * - 揭穿：翻开上家刚出的牌，有一张不是点单也不是老鼠 → 上家喝罚酒；全是真的 → 揭穿的人喝。
  * - 每人面前 6 杯酒，其中 1 杯有毒，顺序谁都不知道，整场不重洗；喝到毒酒就出局。
  * - 剩最后一人获胜。
+ * 恶魔牌模式（devil）：还剩 3 人以上时，每轮点单那种货里有 1 张是恶魔牌，只能单独出；
+ * 被揭穿翻开时，除了出牌的人，揭穿者和其他手里还有牌的人都要喝一杯。
  * 本站裁定见 docs/liars-tavern/RULES.md（HR-LT-01…）。
  */
 
@@ -23,7 +25,14 @@ export type Seconds = 0 | 30 | 60;
 /** 揭穿后亮牌、喝酒的演出时间 */
 export const REVEAL_MS = 7_000;
 
-export interface Card { id: number; kind: Kind }
+export interface Card { id: number; kind: Kind; devil?: boolean }
+export type Mode = "classic" | "devil";
+export const MODES: Record<Mode, { name: string; blurb: string }> = {
+  classic: { name: "经典", blurb: "点单的货和老鼠算真话，揭穿错了的一方喝一杯。" },
+  devil: { name: "恶魔牌", blurb: "3 人以上时，每轮有一张点单的货是恶魔牌，只能单独出。它被揭穿时，除了出它的人，揭穿者和手里还有牌的人全都要喝一杯。" },
+};
+/** 恶魔牌最少要几个人还在桌上才生效 */
+export const DEVIL_MIN = 3;
 export interface Play { who: number; cards: Card[] }
 
 export interface Player {
@@ -35,15 +44,16 @@ export interface Player {
   out: boolean;
 }
 
+export interface Drink { who: number; /** 第几杯（0 起） */ cup: number; poison: boolean }
 export interface Reveal {
   caller: number;
   accused: number;
   cards: Card[];
   lie: boolean;
-  drinker: number;
-  /** 喝的是第几杯（0 起） */
-  cup: number;
-  poison: boolean;
+  /** 翻出的是恶魔牌 */
+  devil: boolean;
+  /** 这次要喝的人（经典只有一人；恶魔牌可能多人，按座位顺序） */
+  drinks: Drink[];
   /** 被逼揭穿（只剩自己有牌） */
   forced: boolean;
 }
@@ -51,7 +61,7 @@ export interface Reveal {
 export type LTEvent =
   | { t: "ROUND"; round: number; order: Order; starter: number }
   | { t: "PLAY"; who: number; n: number; auto?: boolean }
-  | { t: "CALL"; caller: number; accused: number; cards: Card[]; lie: boolean; forced: boolean; auto?: boolean }
+  | { t: "CALL"; caller: number; accused: number; cards: Card[]; lie: boolean; devil: boolean; forced: boolean; auto?: boolean }
   | { t: "DRINK"; who: number; cup: number; poison: boolean }
   | { t: "SKIP"; who: number }
   | { t: "END"; winner: number };
@@ -71,6 +81,9 @@ export interface LTState {
   outOrder: number[];
   winner: number | null;
   seconds: Seconds;
+  mode: Mode;
+  /** 本轮的恶魔牌 id（没有就是 null） */
+  devilId: number | null;
   rng: number;
   deadline: number | null;
   seq: Record<string, number>;
@@ -83,7 +96,7 @@ export type Command =
   | { type: "CALL"; actor: number; seq: number; now: number }
   | { type: "TIMEOUT"; actor: "server"; seq: number; now: number };
 
-export interface CreateOptions { seed: number; seconds?: Seconds; now?: number }
+export interface CreateOptions { seed: number; seconds?: Seconds; mode?: Mode; now?: number }
 
 const fail = (msg: string): never => { throw new Error(msg); };
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -140,6 +153,9 @@ function startRound(s: LTState, starter: number, now: number) {
   const deck = shuffle(s, fullDeck());
   for (const p of s.players) p.hand = [];
   for (const i of alive(s)) s.players[i].hand = deck.splice(0, HAND);
+  // 每种货里 id 最小的那张带恶魔记号；点单是哪种，那张就是本轮恶魔牌（不一定被发出去）
+  s.devilId = s.mode === "devil" && alive(s).length >= DEVIL_MIN ? fullDeck().find((c) => c.kind === s.order)!.id : null;
+  if (s.devilId !== null) for (const p of s.players) for (const c of p.hand) if (c.id === s.devilId) c.devil = true;
   s.phase = "PLAY";
   s.turn = starter;
   s.events.push({ t: "ROUND", round: s.round, order: s.order, starter });
@@ -151,7 +167,7 @@ export function createLT(names: string[], opts: CreateOptions): LTState {
   const s: LTState = {
     players: names.map((name) => ({ name, hand: [], cups: [], drunk: 0, out: false })),
     phase: "PLAY", round: 0, order: "bread", turn: 0, pile: [], reveal: null, outOrder: [], winner: null,
-    seconds: opts.seconds ?? 30, rng: opts.seed | 0, deadline: null, seq: {}, events: [], eventNo: 0,
+    seconds: opts.seconds ?? 30, mode: opts.mode ?? "classic", devilId: null, rng: opts.seed | 0, deadline: null, seq: {}, events: [], eventNo: 0,
   };
   for (const p of s.players) {
     const cups = Array<boolean>(CUPS).fill(false);
@@ -175,6 +191,7 @@ function doPlay(s: LTState, who: number, ids: number[], now: number, auto = fals
   if (ids.length < 1 || ids.length > 3) fail("一次出 1 到 3 张。");
   if (new Set(ids).size !== ids.length) fail("同一张牌不能出两次。");
   const cards = ids.map((id) => me.hand.find((c) => c.id === id) ?? fail("你手里没有这张牌。"));
+  if (cards.length > 1 && cards.some((c) => c.devil)) fail("恶魔牌只能单独出。");
   me.hand = me.hand.filter((c) => !ids.includes(c.id));
   s.pile.push({ who, cards });
   s.events.push({ t: "PLAY", who, n: cards.length, ...(auto ? { auto } : {}) });
@@ -198,19 +215,23 @@ function doCall(s: LTState, caller: number, now: number, auto = false) {
   const last = s.pile[s.pile.length - 1] ?? fail("这一轮还没人出牌，不能揭穿。");
   if (last.who === caller) fail("不能揭穿自己。");
   const forced = holding(s).every((i) => i === caller);
-  const lie = last.cards.some((c) => !isTruth(c, s.order));
-  const drinker = lie ? last.who : caller;
-  const p = s.players[drinker];
-  const cup = p.drunk;
-  const poison = p.cups[cup];
-  p.drunk += 1;
-  s.events.push({ t: "CALL", caller, accused: last.who, cards: last.cards, lie, forced, ...(auto ? { auto } : {}) });
-  s.events.push({ t: "DRINK", who: drinker, cup, poison });
-  s.reveal = { caller, accused: last.who, cards: last.cards, lie, drinker, cup, poison, forced };
-  if (poison) {
-    p.out = true;
-    s.outOrder.push(drinker);
-  }
+  const devil = last.cards.some((c) => c.devil);
+  const lie = !devil && last.cards.some((c) => !isTruth(c, s.order));
+  // 恶魔牌：除了出牌的人，揭穿者和手里还有牌的人都喝（HR-LT-07）
+  const drinkers = devil
+    ? alive(s).filter((i) => i !== last.who && (i === caller || s.players[i].hand.length > 0))
+    : [lie ? last.who : caller];
+  s.events.push({ t: "CALL", caller, accused: last.who, cards: last.cards, lie, devil, forced, ...(auto ? { auto } : {}) });
+  const drinks: Drink[] = drinkers.map((who) => {
+    const p = s.players[who];
+    const cup = p.drunk;
+    const poison = p.cups[cup];
+    p.drunk += 1;
+    s.events.push({ t: "DRINK", who, cup, poison });
+    return { who, cup, poison };
+  });
+  for (const d of drinks) if (d.poison) { s.players[d.who].out = true; s.outOrder.push(d.who); }
+  s.reveal = { caller, accused: last.who, cards: last.cards, lie, devil, drinks, forced };
   s.phase = "REVEAL";
   s.deadline = now + REVEAL_MS;
 }
@@ -249,7 +270,9 @@ export function botMove(s: LTState, seat = s.turn): { type: "PLAY"; cards: numbe
     const chance = [0, 0.18, 0.32, 0.5][last.cards.length] + Math.max(0, claimed - 4) * 0.08;
     if (rand(r) < chance) return { type: "CALL" };
   }
-  const truths = me.hand.filter((c) => isTruth(c, s.order));
+  const devilCard = me.hand.find((c) => c.devil);
+  if (devilCard && (me.hand.length === 1 || rand(r) < 0.45)) return { type: "PLAY", cards: [devilCard.id] };
+  const truths = me.hand.filter((c) => isTruth(c, s.order) && !c.devil);
   const lies = me.hand.filter((c) => !isTruth(c, s.order));
   if (truths.length) {
     const n = Math.min(truths.length, 1 + Math.floor(rand(r) * Math.min(3, truths.length)));
@@ -258,6 +281,7 @@ export function botMove(s: LTState, seat = s.turn): { type: "PLAY"; cards: numbe
     if (lies.length && pick.length < 3 && rand(r) < 0.2) pick.push(lies[0].id);
     return { type: "PLAY", cards: pick };
   }
+  if (!lies.length) return { type: "PLAY", cards: [devilCard!.id] };
   return { type: "PLAY", cards: lies.slice(0, 1 + Math.floor(rand(r) * Math.min(2, lies.length))).map((c) => c.id) };
 }
 
@@ -320,6 +344,9 @@ export interface LTView {
   outOrder: number[];
   winner: number | null;
   seconds: Seconds;
+  mode: Mode;
+  /** 本轮有没有恶魔牌（不说在谁手里） */
+  devilActive: boolean;
   deadline: number | null;
   events: LTEvent[];
   eventNo: number;
@@ -344,6 +371,8 @@ export function viewForLT(s: LTState, seat: number): LTView {
     outOrder: [...s.outOrder],
     winner: s.winner,
     seconds: s.seconds,
+    mode: s.mode,
+    devilActive: s.devilId !== null,
     deadline: s.deadline,
     events: clone(s.events),
     eventNo: s.eventNo,

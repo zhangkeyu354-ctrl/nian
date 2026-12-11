@@ -1,6 +1,7 @@
 // 吹牛酒馆浏览器验收：先 npm run build 再运行。两部竖屏手机（390×844）全部用界面点击：
 //   ① 普通房：建房、链接入座、开局、打到结算、再来一局；房主和玩家两边分别截图。
-//   ② 4 人桌（2 真人 + 2 人机）：看座位排布，打几手。
+//   ② 派对房：选游戏、开局、打完、回派对房。
+//   ③ 4 人恶魔牌桌（2 真人 + 2 人机）：打到结算。
 // 每个关键画面都检查：可点元素在屏幕内、没被挡住、文字不溢出不截断、无横向溢出；控制台零报错。
 // LT_SHOTS=1 时截图存到 docs/liars-tavern/screens/。LT_VP=small 用 375×667。
 import { spawn } from "node:child_process";
@@ -108,12 +109,17 @@ let seed = 7;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 
 async function playToEnd(H: Page, G: Page, tag: string) {
-  let reveals = 0, moves = 0;
+  let reveals = 0, moves = 0, devils = 0;
   for (let step = 0; step < 3000; step++) {
     const s = await snap(H);
     if (s?.view?.phase === "FINISHED") break;
     if (s?.view?.phase === "REVEAL") {
-      if (reveals === 0) {
+      if (s.view.reveal?.devil && !devils) {
+        devils++;
+        await H.waitForTimeout(5200);
+        await shot(H, `${tag}-devil-reveal-host`); await shot(G, `${tag}-devil-reveal-guest`);
+        await check(H, `${tag} 恶魔牌亮牌（房主）`); await check(G, `${tag} 恶魔牌亮牌（玩家）`);
+      } else if (reveals === 0) {
         await H.waitForTimeout(4900);
         await shot(H, `${tag}-reveal-host`); await shot(G, `${tag}-reveal-guest`);
         await check(H, `${tag} 亮牌（房主）`); await check(G, `${tag} 亮牌（玩家）`);
@@ -126,6 +132,10 @@ async function playToEnd(H: Page, G: Page, tag: string) {
       await shot(H, `${tag}-play-host`); await shot(G, `${tag}-play-guest`);
       await check(H, `${tag} 出牌中（房主）`); await check(G, `${tag} 出牌中（玩家）`);
     }
+    for (const [p, who] of [[H, "host"], [G, "guest"]] as const) {
+      const v = (await snap(p))?.view;
+      if (v?.hand?.some((c: any) => c.devil)) { await shot(p, `${tag}-devil-hand-${who}`); }
+    }
     const did = (await act(H, rnd)) || (await act(G, rnd));
     if (did) moves++;
     else await H.waitForTimeout(150);
@@ -134,7 +144,7 @@ async function playToEnd(H: Page, G: Page, tag: string) {
   await G.getByTestId("lt-final").waitFor({ timeout: 15000 });
   await shot(H, `${tag}-final-host`); await shot(G, `${tag}-final-guest`);
   await check(H, `${tag} 结算（房主）`); await check(G, `${tag} 结算（玩家）`);
-  return { reveals, moves };
+  return { reveals, moves, devils };
 }
 
 const results: string[] = [];
@@ -151,6 +161,21 @@ try {
   await check(H, "等人（房主）"); await check(G, "等人（玩家）");
   await H.getByTestId("lt-start").click();
   await H.getByTestId("lt-game").waitFor(); await G.getByTestId("lt-game").waitFor();
+  // 互动：房主喊话，玩家看到气泡；玩家点房主的小人催他，两边都看到小头弹出
+  await H.getByTestId("lt-talk-open").click();
+  await shot(H, "talk-menu-host");
+  await H.getByTestId("lt-talk").first().click();
+  await G.getByTestId("lt-bubble").filter({ hasText: "骗狗呢？" }).waitFor({ timeout: 4000 });
+  await H.getByTestId("lt-bubble").filter({ hasText: "骗狗呢？" }).waitFor({ timeout: 4000 });
+  await G.waitForTimeout(250);
+  await shot(G, "talk-bubble-guest"); await shot(H, "talk-bubble-host");
+  await G.getByTestId("lt-poke").first().click();
+  await G.locator(".lt-poke-head").first().waitFor({ timeout: 4000 });
+  await H.locator(".lt-poke-head").first().waitFor({ timeout: 4000 });
+  await G.waitForTimeout(280);
+  await shot(G, "poke-guest"); await shot(H, "poke-host");
+  results.push("喊话气泡、催一下小头弹出 ✓（两边都看到）");
+  await H.waitForTimeout(1200);
   const r1 = await playToEnd(H, G, "duo");
   results.push(`两人局打完：${r1.moves} 手、${r1.reveals} 次揭穿`);
   const fin = await snap(H);
@@ -204,6 +229,7 @@ try {
   const url4 = H4.url();
   await seat(H4, url4, "掌柜的");
   await seat(G4, url4, "跑堂小二哥");
+  await H4.getByTestId("lt-mode-devil").click();
   await H4.getByTestId("lt-add-bot").click();
   await H4.getByTestId("lt-add-bot").click();
   await H4.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.players?.length === 4);
@@ -212,7 +238,54 @@ try {
   await H4.getByTestId("lt-start").click();
   await H4.getByTestId("lt-game").waitFor(); await G4.getByTestId("lt-game").waitFor();
   const r4 = await playToEnd(H4, G4, "four");
-  results.push(`4 人局（2 人机）打完：真人 ${r4.moves} 手、${r4.reveals} 次揭穿`);
+  results.push(`4 人恶魔牌局（2 人机）打完：真人 ${r4.moves} 手、${r4.reveals} 次揭穿、翻出恶魔牌 ${r4.devils} 次`);
+  // ④ 3 人恶魔牌桌（全真人）：拿到恶魔牌的人单独扣下，下家揭穿，看大家一起喝的演出
+  {
+    const P = [await phone(), await phone(), await phone()];
+    await P[0].goto(base + "/?game=lt");
+    await P[0].waitForURL(/room=/);
+    const u = P[0].url();
+    for (const [k, nm] of ["阿大", "阿二", "阿三"].entries()) await seat(P[k], u, nm);
+    await P[0].getByTestId("lt-mode-devil").click();
+    await P[0].waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.mode === "devil");
+    await shot(P[0], "devil-lobby-host");
+    await check(P[0], "恶魔牌 等人（房主）");
+    await P[0].getByTestId("lt-start").click();
+    for (const p of P) await p.getByTestId("lt-game").waitFor();
+    let devilPlayed = false, seen = false;
+    for (let step = 0; step < 600 && !seen; step++) {
+      const views = await Promise.all(P.map(snap));
+      const v0 = views[0].view;
+      if (v0.phase === "FINISHED") { await P[0].getByTestId("lt-again").click(); devilPlayed = false; await P[0].waitForTimeout(500); continue; }
+      if (v0.phase === "REVEAL") {
+        if (v0.reveal?.devil) {
+          await P[0].waitForTimeout(5300);
+          for (const [k, p] of P.entries()) { await shot(p, `devil-reveal-${k}`); await check(p, `恶魔牌亮牌（${k} 号）`); }
+          seen = true;
+          break;
+        }
+        await P[0].waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.view?.phase !== "REVEAL", null, { timeout: 12000 });
+        devilPlayed = false;
+        continue;
+      }
+      const k = views.findIndex((x) => x.view.turn === x.view.me);
+      if (k < 0) { await P[0].waitForTimeout(150); continue; }
+      const p = P[k], v = views[k].view;
+      const before = views[k].version;
+      const devil = v.hand.find((c: any) => c.devil);
+      if (devil) { await shot(p, "devil-hand"); await check(p, "恶魔牌在手"); }
+      if (v.mustCall || (devilPlayed && v.canCall)) await p.getByTestId("lt-call").click();
+      else {
+        const idx = devil ? v.hand.indexOf(devil) : 0;
+        await p.getByTestId("lt-card").nth(idx).click();
+        await p.getByTestId("lt-play").click();
+        devilPlayed = !!devil;
+      }
+      await p.waitForFunction((x) => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.version !== x, before, { timeout: 10000 });
+    }
+    results.push(seen ? "3 人恶魔牌：翻出恶魔牌，其他人一起喝 ✓" : "3 人恶魔牌：没等到恶魔牌被翻开");
+    if (!seen) errors.push("没测到恶魔牌被揭穿");
+  }
 } catch (e) {
   errors.push("脚本失败：" + (e instanceof Error ? e.message : String(e)));
 } finally {

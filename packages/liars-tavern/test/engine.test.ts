@@ -11,8 +11,10 @@ function run(s: LTState, actor: number | "server", body: Body, now = 1000): LTSt
 }
 const c = (id: number, kind: Card["kind"]): Card => ({ id, kind });
 /** 指定点单、手牌、先手和毒酒位置 */
-function setup(n: number, hands: Card[][], opts: { order?: LTState["order"]; turn?: number; poison?: number[] } = {}): LTState {
-  const s = createLT(Array.from({ length: n }, (_, i) => "P" + i), { seed: 7, seconds: 30, now: 0 });
+function setup(n: number, hands: Card[][], opts: { order?: LTState["order"]; turn?: number; poison?: number[]; devil?: number } = {}): LTState {
+  const s = createLT(Array.from({ length: n }, (_, i) => "P" + i), { seed: 7, seconds: 30, now: 0, mode: opts.devil !== undefined ? "devil" : "classic" });
+  s.devilId = opts.devil ?? null;
+  for (const h of hands) for (const x of h) if (x.id === opts.devil) x.devil = true;
   s.order = opts.order ?? "bread";
   s.turn = opts.turn ?? 0;
   hands.forEach((h, i) => (s.players[i].hand = h));
@@ -68,7 +70,7 @@ describe("吹牛酒馆 规则引擎", () => {
     s = run(s, 0, { type: "PLAY", cards: [0, 3] });
     s = run(s, 1, { type: "CALL" });
     expect(s.phase).toBe("REVEAL");
-    expect(s.reveal).toMatchObject({ caller: 1, accused: 0, lie: false, drinker: 1, cup: 0, poison: true });
+    expect(s.reveal).toMatchObject({ caller: 1, accused: 0, lie: false, devil: false, drinks: [{ who: 1, cup: 0, poison: true }] });
     expect(s.players[1].out).toBe(true);
     expect(s.outOrder).toEqual([1]);
   });
@@ -77,7 +79,7 @@ describe("吹牛酒馆 规则引擎", () => {
     let s = setup(2, [[c(0, "apple"), c(1, "bread")], [c(4, "bread"), c(6, "cheese")]]);
     s = run(s, 0, { type: "PLAY", cards: [0, 1] });
     s = run(s, 1, { type: "CALL" });
-    expect(s.reveal).toMatchObject({ lie: true, drinker: 0, poison: false, cup: 0 });
+    expect(s.reveal).toMatchObject({ lie: true, drinks: [{ who: 0, poison: false, cup: 0 }] });
     expect(s.players[0].drunk).toBe(1);
     expect(() => run(s, 1, { type: "PLAY", cards: [4] })).toThrow("亮牌");
     expect(() => run(s, "server", { type: "TIMEOUT" }, 1000 + REVEAL_MS - 1)).toThrow();
@@ -110,7 +112,7 @@ describe("吹牛酒馆 规则引擎", () => {
     expect(v.mustCall).toBe(true);
     expect(() => run(s, 0, { type: "PLAY", cards: [1] })).toThrow("只能揭穿");
     s = run(s, 0, { type: "CALL" });
-    expect(s.reveal).toMatchObject({ accused: 2, lie: true, drinker: 2, forced: true });
+    expect(s.reveal).toMatchObject({ accused: 2, lie: true, drinks: [{ who: 2 }], forced: true });
   });
 
   it("出局的人不再发牌也不轮到；剩一人获胜", () => {
@@ -129,7 +131,7 @@ describe("吹牛酒馆 规则引擎", () => {
     expect(s.turn).toBe(2);
     s.players[1].cups = [true, false, false, false, false, false];
     s = run(s, 2, { type: "CALL" });
-    expect(s.reveal).toMatchObject({ lie: true, drinker: 1, poison: true });
+    expect(s.reveal).toMatchObject({ lie: true, drinks: [{ who: 1, poison: true }] });
     s = run(s, "server", { type: "TIMEOUT" }, 1000 + REVEAL_MS);
     expect(s.phase).toBe("FINISHED");
     expect(s.winner).toBe(2);
@@ -171,13 +173,53 @@ describe("吹牛酒馆 规则引擎", () => {
     expect(() => reduceLT(ok, { type: "CALL", actor: 1, seq: 0, now: 2 })).toThrow("顺序");
   });
 
-  it("人机能把 2/3/4 人局打完，所有不变量成立", () => {
-    for (let seed = 1; seed <= 60; seed++) {
+  it("恶魔牌：只能单独出；翻开时除了出牌的人，揭穿者和手里有牌的人都喝", () => {
+    const hands = [[c(0, "bread"), c(1, "apple")], [c(4, "apple"), c(9, "cheese")], [c(5, "apple")], [c(6, "cheese"), c(7, "apple")]];
+    let s = setup(4, hands, { devil: 0, poison: [5, 0, 5, 5] });
+    expect(() => run(s, 0, { type: "PLAY", cards: [0, 1] })).toThrow("单独");
+    s = run(s, 0, { type: "PLAY", cards: [0] });
+    s = run(s, 1, { type: "PLAY", cards: [4, 9] });
+    s = run(s, 2, { type: "PLAY", cards: [5] }); // 2 号出完
+    s = run(s, 3, { type: "PLAY", cards: [6] });
+    // 0 号的恶魔牌早被压在下面，只能揭穿上家（3 号）：普通揭穿
+    s = run(s, 0, { type: "CALL" });
+    expect(s.reveal).toMatchObject({ devil: false, lie: true, drinks: [{ who: 3 }] });
+
+    let d = setup(4, [[c(0, "bread"), c(1, "apple")], [c(4, "apple"), c(9, "cheese")], [c(5, "apple")], [c(6, "cheese")]], { devil: 0, turn: 3, poison: [5, 0, 5, 5] });
+    d = run(d, 3, { type: "PLAY", cards: [6] }); // 3 号出完
+    d = run(d, 0, { type: "PLAY", cards: [0] }); // 恶魔牌
+    d = run(d, 1, { type: "CALL" });
+    // 喝：揭穿者 1 号、手里还有牌的 2 号；出牌的 0 号和没牌的 3 号不喝
+    expect(d.reveal).toMatchObject({ devil: true, lie: false, caller: 1, accused: 0 });
+    expect(d.reveal!.drinks.map((x) => x.who)).toEqual([1, 2]);
+    expect(d.players[1].out).toBe(true);
+    expect(d.players[2].drunk).toBe(1);
+    expect(d.players[0].drunk).toBe(0);
+    expect(d.players[3].drunk).toBe(0);
+  });
+
+  it("恶魔牌：剩 2 人时不生效；经典模式没有恶魔牌", () => {
+    const two = createLT(["a", "b"], { seed: 5, mode: "devil" });
+    expect(two.devilId).toBeNull();
+    const three = createLT(["a", "b", "c"], { seed: 5, mode: "devil" });
+    expect(three.devilId).not.toBeNull();
+    expect(fullDeck().find((x) => x.id === three.devilId)!.kind).toBe(three.order);
+    const holder = three.players.find((p) => p.hand.some((x) => x.id === three.devilId));
+    if (holder) expect(holder.hand.find((x) => x.id === three.devilId)!.devil).toBe(true);
+    const v = viewForLT(three, 0);
+    expect(v.devilActive).toBe(true);
+    expect(createLT(["a", "b", "c"], { seed: 5 }).devilId).toBeNull();
+  });
+
+  it("人机能把 2/3/4 人局打完（经典和恶魔牌），所有不变量成立", () => {
+    for (let seed = 1; seed <= 120; seed++) {
       const n = 2 + (seed % 3);
-      const s = playOut(createLT(Array.from({ length: n }, (_, i) => "P" + i), { seed, now: 0 }));
+      const mode = seed % 2 ? "devil" : "classic";
+      const s = playOut(createLT(Array.from({ length: n }, (_, i) => "P" + i), { seed, now: 0, mode }));
       expect(s.phase).toBe("FINISHED");
       expect(s.winner).not.toBeNull();
       expect(s.outOrder).toHaveLength(n - 1);
+      expect(new Set(s.outOrder).size).toBe(n - 1);
       expect(s.players.filter((p) => !p.out)).toHaveLength(1);
       for (const p of s.players) expect(p.drunk).toBeLessThanOrEqual(CUPS);
       for (const i of s.outOrder) expect(s.players[i].cups[s.players[i].drunk - 1]).toBe(true);
