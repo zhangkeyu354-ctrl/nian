@@ -183,7 +183,8 @@ await p0.waitForSelector(".hw-seg");
 await p0.click(".hw-seg >> text=语音");
 await p0.waitForFunction(() => [...document.querySelectorAll(".hw-seg button.on b")].some((b) => b.textContent === "语音"));
 await playGame("voice", 2);
-await pages[2].click(".hw-top >> text=菜单");
+await pages[2].keyboard.press("Escape"); // 关掉可能还开着的大图
+await pages[2].click(".hw-top >> text=菜单", { timeout: 15000 }).catch(async (e) => { await pages[2].screenshot({ path: `${OUT}/zz-menu-fail.png` }); console.log("菜单打不开：", (e as Error).message.split("\n").slice(0, 8).join(" | ")); throw e; });
 await shot(2, "voice-12-log");
 await pages[2].click(".hw-sheet-body .hw-secondary");
 console.log(problems.length ? "布局问题：\n" + problems.join("\n") : "布局检查通过");
