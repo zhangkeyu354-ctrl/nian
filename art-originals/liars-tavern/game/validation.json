@@ -1,0 +1,251 @@
+{
+  "count": 35,
+  "total_bytes": 1659744,
+  "files": [
+    {
+      "file": "bg-tavern.webp",
+      "width": 780,
+      "height": 1100,
+      "bytes": 241242,
+      "mode": "RGB"
+    },
+    {
+      "file": "patron-0-idle.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 55540,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-0-think.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 46608,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-0-smug.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 48640,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-0-shock.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 47458,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-0-dead.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 49746,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-0-win.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 49900,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-1-idle.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 59730,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-1-think.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 54130,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-1-smug.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 55404,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-1-shock.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 53736,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-1-dead.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 49918,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-1-win.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 57618,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-2-idle.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 46824,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-2-think.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 44318,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-2-smug.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 41184,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-2-shock.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 42626,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-2-dead.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 41914,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-2-win.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 49246,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-3-idle.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 60854,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-3-think.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 52262,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-3-smug.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 54658,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-3-shock.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 51650,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-3-dead.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 51302,
+      "mode": "RGBA"
+    },
+    {
+      "file": "patron-3-win.webp",
+      "width": 360,
+      "height": 400,
+      "bytes": 60830,
+      "mode": "RGBA"
+    },
+    {
+      "file": "card-bread.webp",
+      "width": 240,
+      "height": 336,
+      "bytes": 25762,
+      "mode": "RGBA"
+    },
+    {
+      "file": "card-cheese.webp",
+      "width": 240,
+      "height": 336,
+      "bytes": 27284,
+      "mode": "RGBA"
+    },
+    {
+      "file": "card-apple.webp",
+      "width": 240,
+      "height": 336,
+      "bytes": 27848,
+      "mode": "RGBA"
+    },
+    {
+      "file": "card-rat.webp",
+      "width": 240,
+      "height": 336,
+      "bytes": 27836,
+      "mode": "RGBA"
+    },
+    {
+      "file": "card-back.webp",
+      "width": 240,
+      "height": 336,
+      "bytes": 30912,
+      "mode": "RGBA"
+    },
+    {
+      "file": "devil-mark.webp",
+      "width": 120,
+      "height": 120,
+      "bytes": 8152,
+      "mode": "RGBA"
+    },
+    {
+      "file": "cup-full.webp",
+      "width": 96,
+      "height": 120,
+      "bytes": 6840,
+      "mode": "RGBA"
+    },
+    {
+      "file": "cup-poison.webp",
+      "width": 96,
+      "height": 120,
+      "bytes": 6786,
+      "mode": "RGBA"
+    },
+    {
+      "file": "cup-empty.webp",
+      "width": 96,
+      "height": 120,
+      "bytes": 8460,
+      "mode": "RGBA"
+    },
+    {
+      "file": "poison-splash.webp",
+      "width": 400,
+      "height": 200,
+      "bytes": 22526,
+      "mode": "RGBA"
+    }
+  ]
+}

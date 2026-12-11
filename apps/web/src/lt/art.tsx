@@ -63,52 +63,39 @@ export function Goods({ kind, size = 48 }: { kind: Kind; size?: number }) {
 export const KIND_LABEL: Record<Kind, string> = { bread: "面包", cheese: "奶酪", apple: "苹果", rat: "老鼠" };
 export const KIND_TINT: Record<Kind, string> = { bread: "#f6e3bd", cheese: "#f7e7b4", apple: "#f4d6c7", rat: "#e3ddd2" };
 
-/** 正面朝上的一张牌 */
+export const LT_ART = "/assets/lt/";
+const CARD_IMG: Record<Kind, string> = { bread: "card-bread", cheese: "card-cheese", apple: "card-apple", rat: "card-rat" };
+
+/** 正面朝上的一张牌（Codex 绘制的插画牌面，上方留白处叠中文名） */
 export function CardFace({ kind, order, size = "md", devil = false }: { kind: Kind; order?: Order; size?: "sm" | "md" | "lg"; devil?: boolean }) {
   const truth = order ? kind === order || kind === "rat" : null;
   return (
-    <span className={`lt-card lt-face ${size}` + (truth === true ? " truth" : truth === false ? " lie" : "") + (devil ? " devil" : "")} style={{ ["--tint" as string]: KIND_TINT[kind] }} data-kind={kind}>
+    <span className={`lt-card lt-face ${size}` + (truth === true ? " truth" : truth === false ? " lie" : "") + (devil ? " devil" : "")} style={{ backgroundImage: `url(${LT_ART}${CARD_IMG[kind]}.webp)` }} data-kind={kind}>
       <b className="lt-card-name">{KIND_LABEL[kind]}</b>
-      <Goods kind={kind} size={size === "sm" ? 30 : size === "lg" ? 62 : 46} />
-      {devil ? <DevilMark /> : kind === "rat" && <small className="lt-card-note">万能</small>}
+      {kind === "rat" && !devil && <small className="lt-card-note">万能</small>}
+      {devil && <DevilMark />}
     </span>
   );
 }
 
-/** 恶魔记号：带两只小角的墨色小牌子 */
+/** 恶魔记号：小恶魔印章 + 「恶魔」二字 */
 export function DevilMark({ label = "恶魔" }: { label?: string }) {
   return (
     <span className="lt-devil-mark">
-      <svg viewBox="0 0 40 10" width="34" height="8" aria-hidden="true"><path d="M8 10L4 0l9 8zM32 10l4-10-9 8z" fill={RED} /></svg>
+      <img src={LT_ART + "devil-mark.webp"} alt="" width={120} height={120} />
       <b>{label}</b>
     </span>
   );
 }
 
-/** 牌背：朱红底、纸色菱格 */
+/** 牌背：红格纹 */
 export function CardBack({ size = "md", className = "" }: { size?: "xs" | "sm" | "md" | "lg"; className?: string }) {
   return <span className={`lt-card lt-back ${size} ${className}`} aria-hidden="true" />;
 }
 
 /** 一只酒杯：full 满杯 / empty 喝过没毒 / poison 毒酒 */
 export function Cup({ state, size = 22 }: { state: "full" | "empty" | "poison"; size?: number }) {
-  return (
-    <svg viewBox="0 0 40 48" width={size} height={size * 1.2} aria-hidden="true" className={"lt-cup " + state}>
-      {state === "empty" ? (
-        <g opacity=".45">
-          <path d="M8 8h24l-3 22c-1 5-5 8-9 8s-8-3-9-8z" fill="none" stroke={PAPER} strokeWidth="3" strokeLinejoin="round" />
-          <path d="M20 38v5M13 45h14" stroke={PAPER} strokeWidth="3" strokeLinecap="round" />
-        </g>
-      ) : (
-        <g>
-          <path d="M8 8h24l-3 22c-1 5-5 8-9 8s-8-3-9-8z" fill={state === "poison" ? TEAL : OCHRE} />
-          <path d="M9 14h22" stroke={state === "poison" ? "#8fb5ae" : "#f3d08a"} strokeWidth="3" />
-          <path d="M20 38v5M13 45h14" stroke={state === "poison" ? TEAL : OCHRE} strokeWidth="3.4" strokeLinecap="round" />
-          {state === "poison" && <path d="M14 20l12 10M26 20l-12 10" stroke={PAPER} strokeWidth="3" strokeLinecap="round" />}
-        </g>
-      )}
-    </svg>
-  );
+  return <img src={`${LT_ART}cup-${state}.webp`} alt="" width={size} height={Math.round(size * 1.25)} className={"lt-cup " + state} draggable={false} />;
 }
 
 /** 头像：平涂色块里的一个字 */

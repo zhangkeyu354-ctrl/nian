@@ -350,7 +350,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
     <div className={"lt-game" + (myTurn ? " my-turn" : "")} data-testid="lt-game" data-phase={v.phase}>
       <header className="lt-top">
         <div className="lt-order" data-testid="lt-order" aria-label={`第 ${v.round} 轮，点单：${KIND_NAME[order]}`}>
-          <span className="lt-order-icon"><Goods kind={order} size={34} /></span>
+          <span className="lt-order-icon"><CardFace kind={order} size="sm" /></span>
           <span className="lt-order-text"><small>第 {v.round} 轮点单{v.devilActive && <em className="lt-devil-chip" data-testid="lt-devil-chip">有恶魔</em>}</small><b>{KIND_NAME[order]}</b></span>
         </div>
         <Timer deadline={v.phase === "PLAY" ? v.deadline : null} total={v.phase === "PLAY" ? v.seconds : 0} now={net.now} urgent={myTurn} />
@@ -373,7 +373,6 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       </header>
 
       <section className={"lt-scene n" + others.length} aria-label="酒馆">
-        <TavernBackdrop />
         <div className="lt-crowd" aria-label="其他酒客">
           {others.map((i, k) => (
             <div key={i} className={"lt-guest s" + k + (v.phase === "PLAY" && v.turn === i ? " turn" : "") + (v.players[i].out ? " out" : "")}>
@@ -540,45 +539,6 @@ function Seat({ v, i, slot, flash }: { v: LTView; i: number; slot: number; flash
   );
 }
 
-/** 酒馆一角：板墙、窗、酒架、吊灯（平涂，没有渐变） */
-function TavernBackdrop() {
-  const bottles: [number, number, string][] = [[24, 30, "#3f6b67"], [40, 24, "#c2452d"], [54, 32, "#d69a35"], [70, 26, "#3f6b67"], [86, 30, "#8a5631"], [100, 22, "#c2452d"]];
-  return (
-    <svg className="lt-backdrop" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-      <rect width="400" height="260" fill="#33241d" />
-      {Array.from({ length: 11 }, (_, k) => <rect key={k} x={k * 38 - 4} y="0" width="2" height="260" fill="#2a1d17" />)}
-      <rect y="150" width="400" height="110" fill="#2a1d17" />
-      <rect y="150" width="400" height="6" fill="#3d2a20" />
-      {/* 窗 */}
-      <g transform="translate(286 26)">
-        <rect width="84" height="92" rx="40" ry="40" fill="#1f2b33" />
-        <rect y="40" width="84" height="52" fill="#1f2b33" />
-        <circle cx="58" cy="32" r="10" fill="#f3e6c9" opacity=".85" />
-        <circle cx="62" cy="29" r="9" fill="#1f2b33" />
-        <rect x="40" y="0" width="4" height="92" fill="#4a3527" />
-        <rect y="52" width="84" height="4" fill="#4a3527" />
-        <rect x="-6" y="90" width="96" height="8" rx="2" fill="#4a3527" />
-      </g>
-      {/* 酒架 */}
-      <g transform="translate(14 40)">
-        <rect x="0" y="54" width="122" height="7" fill="#5a3d2c" />
-        <rect x="0" y="112" width="122" height="7" fill="#5a3d2c" />
-        {bottles.map(([x, h, c], k) => (
-          <g key={k} transform={`translate(${x - 14} ${54 - h})`}><rect x="2" y="8" width="12" height={h - 8} rx="3" fill={c} /><rect x="6" y="0" width="4" height="10" fill={c} /></g>
-        ))}
-        {[16, 40, 64, 92].map((x, k) => <g key={k} transform={`translate(${x} 88)`}><rect width="18" height="24" rx="3" fill={k % 2 ? "#8a5631" : "#d69a35"} opacity=".85" /><rect x="16" y="6" width="6" height="10" rx="3" fill="none" stroke={k % 2 ? "#8a5631" : "#d69a35"} strokeWidth="3" opacity=".85" /></g>)}
-      </g>
-      {/* 吊灯和灯下一圈亮 */}
-      <rect x="199" y="0" width="2" height="30" fill="#1c1410" />
-      <ellipse cx="200" cy="150" rx="170" ry="70" fill="#f3e6c9" opacity=".05" />
-      <ellipse cx="200" cy="150" rx="110" ry="44" fill="#f3e6c9" opacity=".05" />
-      <path d="M180 44q20-18 40 0z" fill="#c2452d" />
-      <rect x="178" y="42" width="44" height="5" rx="2" fill="#9c3320" />
-      <circle cx="200" cy="50" r="5" fill="#f6d27a" />
-    </svg>
-  );
-}
-
 function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: boolean }) {
   const r = v.reveal!;
   const t = useNow(now, 100);
@@ -625,6 +585,7 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
             <p data-testid="lt-drink">
               {!showDrink ? "　" : !showResult ? `${who(one.who)}端起第 ${one.cup + 1} 杯……` : one.poison ? `毒酒！${who(one.who)}出局` : `没毒，${who(one.who)}活下来了（还剩 ${CUPS - one.cup - 1} 杯）`}
             </p>
+            {showResult && one.poison && <img className="lt-splash" src="/assets/lt/poison-splash.webp" alt="" width={400} height={200} />}
             {showResult && one.poison && <span className="lt-seal-pop"><Seal text="毒" size={64} /></span>}
           </div>
         ) : (
