@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ARROWS, BLANKS, CHAR_POOL, CHAR_TILES, CLAIM_MS, DECK_SIZE, HAND, MAX_COPIES, VOTE_MS,
-  buildDeck, createWM, handKey, reduceWM, renderDeclaration, viewForWM,
+  DECK_VERSION, POOLS, SKELETON, SKELETON_COPIES, buildDeck, buildDeck2, createWM, handKey, normalizeRules, reduceWM, renderDeclaration, viewForWM,
   type Command, type Declaration, type Tile, type WMState,
 } from "../src/index.ts";
 
@@ -52,6 +52,45 @@ describe("配牌", () => {
     expect(s.turn).toBe(2);
     expect(s.phase).toBe("TURN");
     expect(s.wall).toHaveLength(DECK_SIZE - 4 * HAND - 1);
+  });
+});
+
+describe("第 2 版配牌（骨架字＋两字词）", () => {
+  it("张数、每字上限、骨架字都在、同种子可复现", () => {
+    for (const pool of ["spoken", "mixed", "written"] as const) for (let seed = 0; seed < 30; seed++) {
+      const deck = buildDeck2(seed, pool);
+      expect(deck).toHaveLength(DECK_SIZE);
+      const counts = new Map<string, number>();
+      for (const t of deck) if (t.k === "c") counts.set(t.ch, (counts.get(t.ch) ?? 0) + 1);
+      expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(CHAR_TILES);
+      expect(Math.max(...counts.values())).toBeLessThanOrEqual(MAX_COPIES);
+      for (const c of SKELETON) expect(counts.get(c) ?? 0).toBeGreaterThanOrEqual(SKELETON_COPIES);
+      expect(deck.filter((t) => t.k === "b")).toHaveLength(BLANKS);
+      expect(deck.filter((t) => t.k === "a")).toHaveLength(ARROWS);
+      expect(deck.map((t) => t.id)).toEqual(deck.map((_, i) => i));
+    }
+    expect(buildDeck2(5, "spoken")).toEqual(buildDeck2(5, "spoken"));
+    expect(buildDeck2(5, "spoken")).not.toEqual(buildDeck2(6, "spoken"));
+    expect(buildDeck2(3, "spoken", false).filter((t) => t.k === "c")).toHaveLength(DECK_SIZE);
+  });
+  it("比第 1 版重复字多（种类更少）", () => {
+    let v1 = 0, v2 = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      v1 += new Set(buildDeck(seed, POOLS.spoken).map((t) => t.ch)).size;
+      v2 += new Set(buildDeck2(seed, "spoken").map((t) => t.ch)).size;
+    }
+    expect(v2).toBeLessThan(v1);
+  });
+  it("只有开局快照带 deck:2 才用新配牌，旧存档重放仍是第 1 版", () => {
+    const names = ["甲", "乙"];
+    const base = { pool: "spoken" as const, chi: "next" as const, specials: true, modes: ["sentence" as const] };
+    const oldGame = createWM(names, { seed: 9, dealer: 0, rules: base });
+    const newGame = createWM(names, { seed: 9, dealer: 0, rules: { ...base, deck: DECK_VERSION } });
+    const v1 = buildDeck(9, POOLS.spoken), v2 = buildDeck2(9, "spoken");
+    expect(oldGame.players[0].hand[0]).toEqual(v1[0]);
+    expect(newGame.players[0].hand[0]).toEqual(v2[0]);
+    expect(normalizeRules({ ...base, deck: 2 }).deck).toBe(2);
+    expect("deck" in normalizeRules(base)).toBe(false);
   });
 });
 

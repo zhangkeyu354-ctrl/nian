@@ -128,9 +128,9 @@ try {
   }
   await until(async () => (await snap(a))?.players?.length === 3, "三人进房");
 
-  // 新房间默认：混合版、只吃上家、有特殊牌、三种胡法都开
+  // 新房间默认：口语版、只吃上家、有特殊牌、三种胡法都开
   const r0 = (await snap(b)).rules;
-  assert.deepEqual(r0, { pool: "mixed", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"] }, "新房默认设置");
+  assert.deepEqual(r0, { pool: "spoken", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"] }, "新房默认设置");
   assert.equal(await b.getByTestId("wm-set-chi-all").isDisabled(), true, "非房主不能改设置");
   await shot(a, "01-房主-房间设置默认"); await shot(b, "02-玩家-房间设置默认");
 
@@ -234,7 +234,7 @@ try {
   await a.getByTestId("wm-again").click();
   for (const p of pages) await p.getByTestId("wm-game").waitFor();
   const v2 = (await snap(b)).view;
-  assert.deepEqual(v2.rules, { pool: "mixed", chi: "all", specials: false, modes: ["words32"] }, "再来一局设置保留");
+  assert.deepEqual(v2.rules, { pool: "spoken", chi: "all", specials: false, modes: ["words32"], deck: 2 }, "再来一局设置保留");
   results.push("再来一局：设置保留");
 } catch (e) {
   console.error(e);

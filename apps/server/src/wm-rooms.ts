@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
   type CharPoolId,
-  DEFAULT_RULES, MODES, type WMRules, normalizeRules,
+  DEFAULT_RULES, DECK_VERSION, MODES, type WMRules, normalizeRules,
   MAX_PLAYERS, MIN_PLAYERS, botDiscard, createWM, nextDealer, reduceWM, viewForWM,
   type Command, type WMState,
 } from "../../../packages/word-mahjong/src/index.ts";
@@ -120,7 +120,8 @@ export class WMRoom {
       this.file.dealer = kept >= 0 ? kept : randomInt(n);
       this.file.dealerId = this.file.lineup[this.file.dealer];
       this.file.seed = randomInt(2 ** 31);
-      this.file.gameRules = this.rules();
+      // 开局快照带上配牌版本：旧存档没有 deck，重放仍用第 1 版配牌
+      this.file.gameRules = { ...this.rules(), deck: DECK_VERSION };
       this.file.commands = [];
       this.file.scored = false;
       this.file.match += 1;
