@@ -493,8 +493,50 @@ function Stage({ room, v, me, isT, name, deadline, offset }: { room: Room; v: Vi
   return null;
 }
 
+/**
+ * 牌桌上 5 张以上（6–12 人局）时按实际剩余空间算列数和牌宽：
+ * 在「卡牌顶边」到「底栏、得分条」之间放下所有牌，取让牌最大的列数。3～4 张沿用 CSS 里调好的布局。
+ */
+function useFitGrid(n: number, on: boolean, key: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ cols: number; w: number } | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    const measure = () => {
+      const el = ref.current;
+      if (!el) return;
+      const main = el.closest(".hw-main") as HTMLElement | null;
+      const W = Math.min(el.parentElement!.clientWidth, 1100);
+      const dock = document.querySelector(".hw-game .hw-dock") as HTMLElement | null;
+      const gains = main?.querySelector(".hw-gains") as HTMLElement | null;
+      const top = el.getBoundingClientRect().top + (main?.scrollTop ?? 0);
+      const H = innerHeight - top - (dock?.offsetHeight ?? 0) - (gains ? gains.offsetHeight + 12 : 0) - 40;
+      const gap = 8;
+      // 每格除了牌以外的高度（揭晓时牌下面的投票人名）
+      const slots = Array.from(el.children) as HTMLElement[];
+      const below = Math.max(0, ...slots.map((c) => { const card = c.matches(".hw-card") ? c : (c.querySelector(".hw-card") as HTMLElement | null); return card ? c.offsetHeight - card.offsetHeight : 0; }));
+      let best = { cols: Math.min(n, 3), w: 0 };
+      for (let c = 1; c <= n; c++) {
+        const rows = Math.ceil(n / c);
+        const w = Math.min((W - (c - 1) * gap) / c, ((H - (rows - 1) * gap) / rows - below) / 1.5);
+        if (w > best.w) best = { cols: c, w };
+      }
+      setFit((f) => (f && f.cols === best.cols && Math.abs(f.w - best.w) < 1 ? f : { cols: best.cols, w: Math.max(48, Math.floor(best.w)) }));
+    };
+    measure();
+    const t = setTimeout(measure, 60), t2 = setTimeout(measure, 450);
+    addEventListener("resize", measure);
+    return () => { clearTimeout(t); clearTimeout(t2); removeEventListener("resize", measure); };
+  }, [n, on, key]);
+  return { ref, fit: on ? fit : null };
+}
+
 function Grid({ ids, many, extra, children }: { ids: string[]; many?: boolean; extra?: number; children: (id: string, i: number) => React.ReactNode }) {
-  return <div className={"hw-grid n" + ids.length + (many ? " many" : "")} style={extra ? ({ "--extra": extra + "px" } as React.CSSProperties) : undefined}>{ids.map((id, i) => children(id, i))}</div>;
+  const { ref, fit } = useFitGrid(ids.length, !!many && ids.length >= 5, ids.join());
+  const style: React.CSSProperties & Record<string, string> = {};
+  if (extra) style["--extra"] = extra + "px";
+  if (fit) Object.assign(style, { gridTemplateColumns: `repeat(${fit.cols}, ${fit.w}px)`, maxWidth: "none", width: "auto", justifyContent: "center" });
+  return <div ref={ref} className={"hw-grid n" + ids.length + (many ? " many" : "") + (fit ? " fit" : "")} style={style}>{ids.map((id, i) => children(id, i))}</div>;
 }
 
 function HandView({ v, note }: { v: View; note: string }) {
