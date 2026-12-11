@@ -356,7 +356,8 @@ const http = createServer((req, res) => {
   if (!missing && ASSET_CDN.ok && !url.searchParams.has("direct") && (/^\/assets\/[^/]+\/./.test(url.pathname) || /^\/fonts\/[^/]+$/.test(url.pathname) || (/^\/assets\/[^/]+$/.test(url.pathname) && existsSync(join(PUBLIC_ASSETS, decodeURIComponent(url.pathname.slice(8))))))) {
     res.statusCode = 302;
     res.setHeader("location", ASSET_CDN.base + url.pathname + url.search);
-    res.setHeader("cache-control", "public, max-age=3600");
+    // 带内容指纹（?v=）的地址内容永远不变，转向也可以记久一点，回访时少一次往返
+    res.setHeader("cache-control", url.searchParams.has("v") ? "public, max-age=86400" : "public, max-age=3600");
     res.end();
     return;
   }
@@ -385,6 +386,9 @@ const http = createServer((req, res) => {
     res.setHeader("expires", "0");
   }
   else if (/-[A-Za-z0-9_-]{8}\.(js|css)$/.test(file))
+    res.setHeader("cache-control", "public, max-age=31536000, immutable");
+  // 大厅封面等带内容指纹（?v=）的素材：换图时地址会变，可以长期缓存，回访不再重新请求
+  else if (url.searchParams.has("v") && /^\/assets\//.test(url.pathname))
     res.setHeader("cache-control", "public, max-age=31536000, immutable");
   else res.setHeader("cache-control", "public, max-age=604800, stale-while-revalidate=86400");
   if (req.headers["if-none-match"] === etag && !file.endsWith(".html")) {

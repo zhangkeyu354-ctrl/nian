@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "./PublicLobby.tsx";
 import { ResumeRoom } from "./ResumeRoom.tsx";
-import { assetRetryUrl } from "./asset-fallback.ts";
+import { coverSrcAt, useCoverImage } from "./cover-loader.ts";
 import "./game-lobby.css";
 import "./game-hall.css";
 import { ObjectArt } from "./rr/Objects.tsx";
@@ -39,6 +39,11 @@ interface Game {
    * 上线 7 天内一定显示；超过 7 天后，只要之后还没有更新的游戏上线，也继续显示。
    */
   added?: string;
+  /**
+   * 大更新日期（东京时间，YYYY-MM-DD）。更新后 7 天内显示「更新」角标（已有「新」时不重复显示）。
+   * 因为大更新把游戏挪到前面时，必须同时写这个日期，见 docs/新游戏标签规则.md。
+   */
+  updated?: string;
   isBeta?: boolean;
   time?: string;
 }
@@ -57,6 +62,12 @@ const DecryptoCover = () => <div aria-hidden="true" style={{ position: "relative
 const SpotsCover = () => <div aria-hidden="true" style={{ position: "relative", width: "100%", height: "100%", background: "linear-gradient(#fbf5e9 62%, #6fae43 62%, #6fae43 70%, #8a5a37 70%)", overflow: "hidden" }}>{[3, 6, 1, 5].map((v, i) => <svg key={i} viewBox="0 0 100 100" style={{ position: "absolute", left: `${10 + i * 21}%`, top: i % 2 ? "14%" : "24%", width: "19%", transform: `rotate(${(i - 1.5) * 12}deg)`, filter: "drop-shadow(0 4px 6px rgba(60,40,20,.25))" }}><rect x="3" y="3" width="94" height="94" rx="22" fill="#fff" stroke="#e3d8c4" strokeWidth="2" />{({ 1: [[50, 50, 15]], 3: [[27, 27, 10], [51, 52, 11], [74, 74, 10]], 5: [[27, 27, 9], [73, 27, 9], [50, 50, 10], [27, 73, 9], [73, 73, 9]], 6: [[29, 24, 8.5], [71, 24, 8.5], [29, 50, 8.5], [71, 50, 8.5], [29, 76, 8.5], [71, 76, 8.5]] } as Record<number, number[][]>)[v].map(([x, y, r], k) => <ellipse key={k} cx={x} cy={y} rx={r * 1.08} ry={r * 0.9} transform={`rotate(${k * 37} ${x} ${y})`} fill="#1f1a17" />)}</svg>)}<b style={{ position: "absolute", left: 0, right: 0, bottom: "36%", textAlign: "center", fontSize: "min(10vw,42px)", fontWeight: 900, color: "#2b2420", letterSpacing: ".06em", textShadow: "0 3px 0 #fff" }}>狗运当骰</b><span style={{ position: "absolute", right: "8%", bottom: "8%", fontSize: "min(9vw,36px)" }}>🐕</span></div>;
 const TwinsCover = () => <div aria-hidden="true" style={{ position: "relative", width: "100%", height: "100%", background: "radial-gradient(120% 100% at 50% 30%, #1d4a45, #12302d 60%, #0a1c1a)", display: "grid", placeItems: "center", overflow: "hidden" }}>{["🌵", "🦔", "🍋", "🌙"].map((e, i) => <span key={i} style={{ position: "absolute", left: `${12 + i * 20}%`, top: i % 2 ? "14%" : "22%", width: "22%", aspectRatio: "1", background: "#fbf6ea", borderRadius: 8, boxShadow: "0 2px 0 #d9ccb2, 0 10px 18px rgba(0,0,0,.45)", display: "grid", placeItems: "center", fontSize: "min(9vw,40px)", transform: `rotate(${(i - 1.5) * 8}deg)` }}>{e}</span>)}<b style={{ position: "absolute", bottom: "12%", fontSize: "min(10vw,44px)", fontWeight: 900, color: "#f2c45a", letterSpacing: ".08em", textShadow: "0 2px 12px rgba(0,0,0,.5)" }}>双胞胎</b></div>;
 const CrimeSceneCover = ({ kind }: { kind: "card" | "wide" }) => <div className={`cs-hall-cover ${kind}`} aria-hidden="true"><span className="cs-hall-board"><i /><i /><i /><i /><i /><i /></span><span className="cs-hall-card clue" /><span className="cs-hall-card means" /><img className="cs-hall-art" src={coverUrl("crime-scene-cover")} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /><span className="cs-hall-title"><b>犯罪现场</b><small>DECEPTION</small></span></div>;
+/** 「更新」标签：大更新后 7 天内显示；正在显示「新」的游戏不再叠加「更新」。 */
+export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game, "added">[] = GAMES, now = Date.now()) {
+  if (!g.updated || isNewGame(g, all, now)) return false;
+  const d = now - addedAt(g.updated);
+  return d >= 0 && d < 7 * DAY;
+}
 
 /** 微信群二维码（apps/web/public/assets/brand/wechat-group-2026-12-16.jpg）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
 export const GROUP_QR_EXPIRES = "2026-12-16";
@@ -66,7 +77,7 @@ export const GAMES: Game[] = [
   { id: "wm", added: "2026-12-10", title: "文字麻将", en: "Word Mahjong", min: 2, max: 4, tag: "文字 · 麻将", time: "15 分钟", blurb: "麻将的玩法，牌上是汉字。摸一张打一张，凑齐 14 个字拼成一句话、凑成 7 个两字词，或凑成 4 个三字词加 1 个两字词，就能喊胡——算不算数，由其他人投票决定。房主可设字池、胡法、谁能吃牌、要不要特殊牌。", art: img("/assets/hall/wm-card.webp"), bg: "#f8f2e4", fill: true, online: "/?game=wm", join: (c) => "/?game=wm&room=" + c.toUpperCase() },
   { id: "hw", added: "2026-12-10", title: "画物语", en: "Hua Wu Yu", min: 3, max: 8, tag: "派对 · 看图说故事", time: "30 分钟", blurb: "说书人看着手里的一张图说一句话，大家各挑一张最像的图混进去，再投票找出说书人那张。说得太直白、太玄都拿不到分——要有人懂、有人不懂。支持打字或语音。", art: img("/assets/hall/hw-card.webp"), bg: "#1a2144", fill: true, online: "/?game=hw", join: (c) => "/?game=hw&room=" + c.toUpperCase() },
   { id: "nm", added: "2026-12-10", title: "牛头王", en: "6 nimmt!", min: 1, max: 10, tag: "卡牌 · 同时出牌", time: "20 分钟", blurb: "所有人同时暗出一张牌，翻开后从小到大接到桌上四排里——谁放成第 6 张，就得把前 5 张连牛头一起吞下。牛头最少的人赢。含传牌、可变排长、30 周年四张粉丝牌和合作模式「击败水牛」。", art: <SixNimmtCover />, bg: "#f3b13f", fill: true, online: "/?game=nm", join: (c) => "/?game=nm&room=" + c.toUpperCase() },
-  { id: "tp", title: "传情画意", min: 3, max: 10, tag: "画画 · 派对", blurb: "一句话变成一幅画，再变成一句话。最后一起翻开跑偏的传话本。", art: <TelephoneCover logo={false} />, bg: "#3a2a7a", fill: true, online: "/?game=tp", join: (c) => "/?game=tp&room=" + c },
+  { id: "tp", updated: "2026-12-10", title: "传情画意", min: 3, max: 10, tag: "画画 · 派对", blurb: "一句话变成一幅画，再变成一句话。最后一起翻开跑偏的传话本。", art: <TelephoneCover logo={false} />, bg: "#3a2a7a", fill: true, online: "/?game=tp", join: (c) => "/?game=tp&room=" + c },
   { id: "itb", title: "我是大老板", en: "I'm the Boss!", min: 3, max: 6, tag: "谈判 · 交易", added: "2026-12-09", blurb: "六大家族争夺 15 笔大生意。出差、挖人、抢老板，谈好分成才能成交。", art: <div style={{position:"relative",width:"100%",height:"100%",overflow:"hidden"}}><img src="/assets/im-the-boss/art/board-center.webp" alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover"}} /><span style={{position:"absolute",inset:0,display:"grid",placeItems:"center",background:"linear-gradient(180deg,#091a2044,#091a20b8)",fontWeight:900,fontSize:38,lineHeight:1.1,color:"#f7d98c",textShadow:"0 4px 16px #000c",textAlign:"center"}}>我是<br/>大老板</span></div>, bg: "#123940", fill: true, online: "/?game=itb", join: c => `/?game=itb&room=${c.toUpperCase()}` },
   { id: "sc", added: "2026-12-05", title: "幸运四叶草", en: "So Clover!", min: 3, max: 6, tag: "文字 · 合作", time: "30 分钟", blurb: "每人写四个提示词，大家合作把卡牌拼回四叶草。旋转、摆放、猜词，一起挑战满分。", art: img("/assets/hall/sc-card.webp"), bg: "#dcebd2", fill: true, online: "/?game=sc", join: (c) => "/?game=sc&room=" + c.toUpperCase() },
   { id: "fl", added: "2026-12-04", title: "Flip 7", en: "Flip 7", min: 2, max: 10, tag: "运气 · 胆量", time: "20 分钟", blurb: "一张一张翻牌，数字越多分越高——可翻到和自己重复的数字就爆牌，本轮白干。凑满 7 张不同数字直接 +15！冻结对手、逼人连抽三张、第二次机会救命，先到 200 分的人获胜。", art: <Flip7Cover />, bg: "#123b52", fill: true, online: "/?game=fl", join: (c) => "/?game=fl&room=" + c.toUpperCase() },
@@ -172,39 +183,27 @@ const coverUrl = (name: string) => {
 /** Codex 统一绘制的大厅封面：/assets/hall/<id>-card.webp（4:3）与 <id>-wide.webp（16:9）。没有时退回原来的图。 */
 function Cover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
   if (g.id === "crime-scene") return <CrimeSceneCover kind={kind} />;
-  // 只在新封面加载失败时才退回占位；加载中显示柔和标题占位，避免慢网/失败时空白
-  const [stage, setStage] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[`${g.id}-${kind}`];
-  const src = coverUrl(`${g.id}-${kind}`);
-  const imgRef = React.useCallback((el: HTMLImageElement | null) => {
-    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
-  }, []);
-  useEffect(() => {
-    setStage(0);
-    setLoaded(false);
-  }, [g.id, kind]);
+  const id = `${g.id}-${kind}`;
+  const c = useCoverImage(id);
+  const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[id];
   if (!hasCover && g.art) return <>{g.art}</>;
-  if (stage >= 3) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
-  const currentSrc = stage === 0 ? src : assetRetryUrl(src, stage) ?? `${src}${src.includes("?") ? "&" : "?"}retry=${stage}`;
+  if (c.failed) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
   const isEager = kind === "wide" || eager;
   return (
     <>
-      {!loaded && <span className="hall-cover-placeholder" aria-hidden="true"><b>{g.title}</b></span>}
+      {!c.loaded && <span className="hall-cover-placeholder" aria-hidden="true"><b>{g.title}</b></span>}
       <img
-        ref={imgRef}
-        key={`${g.id}-${kind}-${stage}`}
-        className={`hall-cover-img${loaded ? " ready" : ""}`}
-        src={currentSrc}
+        ref={c.ref}
+        key={`${id}-${c.stage}`}
+        className={`hall-cover-img${c.loaded ? " ready" : ""}`}
+        src={coverSrcAt(coverUrl(id), c.stage)}
         alt=""
         decoding="async"
         loading={isEager ? "eager" : "lazy"}
         fetchPriority={isEager ? "high" : undefined}
-        onLoad={() => setLoaded(true)}
-        onError={() => {
-          setLoaded(false);
-          setStage((n) => n + 1);
-        }}
+        data-stage={c.stage}
+        onLoad={c.onLoad}
+        onError={c.onError}
       />
     </>
   );
@@ -225,6 +224,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
       <span className={`cart-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
         <Cover g={g} kind="card" eager={eager || small} />
         {isNewGame(g) && <span className="cart-new">新</span>}
+        {isUpdatedGame(g) && <span className="cart-new cart-updated">更新</span>}
         {g.isBeta && <span className="cart-beta">Beta</span>}
       </span>
       <span className="cart-label">

@@ -410,3 +410,5 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .me-name-form button:disabled { opacity: .5; }
 .me-empty { margin: 0; padding: 22px 18px; border-radius: 16px; border: 1px dashed #ffffff26; color: #b6a693; font-size: 14px; line-height: 1.7; text-align: center; }
 .cart-new ~ .cart-beta { left: auto; right: 8px; } /* 同时是「新」和 Beta 时分到两角，不叠在一起 */
+/* 「更新」角标：位置、字号和「新」一样，换成青绿色，一眼能分开（2026-12-11） */
+.cart-new.cart-updated { background: linear-gradient(180deg, #3fc6a5, #1f9479); }

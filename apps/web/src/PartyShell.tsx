@@ -5,7 +5,7 @@ import { GAMES } from "./GameHall.tsx";
 import { MicTest } from "./voice/MicTest.tsx";
 import { SeatReclaimDialog } from "./SeatReclaimDialog.tsx";
 import { useRoomDissolve } from "./RoomDissolve.tsx";
-import { assetRetryUrl } from "./asset-fallback.ts";
+import { coverSrcAt, useCoverImage } from "./cover-loader.ts";
 import { usePartyVoice } from "./voice/usePartyVoice.ts";
 import { haptic as feelHaptic, useRoomErrorToast } from "./feel/index.ts";
 import "./party.css";
@@ -55,41 +55,29 @@ function sheetDrag(close: () => void) {
 const nameFor = (game: string) => GAMES.find(g => g.id === (game === "cs" ? "crime-scene" : game))?.title ?? game;
 function PartyCover({ game, wide = false, eager = false }: { game: string; wide?: boolean; eager?: boolean }) {
   const g = GAMES.find(item => item.id === (game === "cs" ? "crime-scene" : game));
-  const [stage, setStage] = useState(0);
-  const [loaded, setLoaded] = useState(false);
   const id = g?.id ?? game;
   const versions = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__ : undefined;
   const key = `${id}-${wide ? "wide" : "card"}`;
+  const c = useCoverImage(key);
   const hasCover = !versions || !!versions[key];
   const src = `/assets/hall/${key}.webp${versions?.[key] ? `?v=${versions[key]}` : ""}`;
-  const imgRef = React.useCallback((el: HTMLImageElement | null) => {
-    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
-  }, []);
-  useEffect(() => {
-    setStage(0);
-    setLoaded(false);
-  }, [id, wide]);
   const title = g?.title ?? game;
   const fallback = g?.art ?? <span className="party-cover-fallback"><b>{title}</b></span>;
   const isEager = wide || eager;
-  const currentSrc = stage === 0 ? src : assetRetryUrl(src, stage) ?? `${src}${src.includes("?") ? "&" : "?"}retry=${stage}`;
   return <span className="party-cover" style={{ background: g?.bg ?? "#312b27" }}>
-    {!hasCover || stage >= 3 ? fallback : <>
-      {!loaded && <span className="party-cover-placeholder" aria-hidden="true"><b>{title}</b></span>}
+    {!hasCover || c.failed ? fallback : <>
+      {!c.loaded && <span className="party-cover-placeholder" aria-hidden="true"><b>{title}</b></span>}
       <img
-        ref={imgRef}
-        key={`${key}-${stage}`}
-        className={`party-cover-img${loaded ? " ready" : ""}`}
-        src={currentSrc}
+        ref={c.ref}
+        key={`${key}-${c.stage}`}
+        className={`party-cover-img${c.loaded ? " ready" : ""}`}
+        src={coverSrcAt(src, c.stage)}
         alt=""
         loading={isEager ? "eager" : "lazy"}
         fetchPriority={isEager ? "high" : undefined}
         decoding="async"
-        onLoad={() => setLoaded(true)}
-        onError={() => {
-          setLoaded(false);
-          setStage((n) => n + 1);
-        }}
+        onLoad={c.onLoad}
+        onError={c.onError}
       />
     </>}
   </span>;
