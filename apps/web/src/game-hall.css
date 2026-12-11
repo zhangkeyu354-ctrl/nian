@@ -412,3 +412,25 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .cart-new ~ .cart-beta { left: auto; right: 8px; } /* 同时是「新」和 Beta 时分到两角，不叠在一起 */
 /* 「更新」角标：位置、字号和「新」一样，换成青绿色，一眼能分开（2026-12-11） */
 .cart-new.cart-updated { background: linear-gradient(180deg, #3fc6a5, #1f9479); }
+
+/* 搜索 + 按人数筛选 */
+.hall2-filter { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
+.hall2-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 6px 0 14px; border-radius: 14px; color: #7d7366; background: linear-gradient(180deg, #0f0d0b, #171411); box-shadow: inset 0 2px 6px rgba(0,0,0,.7), 0 0 0 1px #2c251f, 0 1px 0 1px rgba(255,235,200,.05); }
+.hall2-search:focus-within { color: #c9b796; box-shadow: inset 0 2px 6px rgba(0,0,0,.7), 0 0 0 1.5px rgba(242,181,68,.55); }
+.hall2-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: none; -webkit-appearance: none; appearance: none; }
+.hall2-search input::placeholder { color: #6f665b; }
+.hall2-search input::-webkit-search-cancel-button { display: none; }
+.hall2-search button { flex: none; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; line-height: 1; border: 0; border-radius: 10px; background: #2a241f; color: #b3a692; font-size: 13px; cursor: pointer; }
+.hall2-people { display: flex; align-items: center; gap: 6px; }
+.hall2-people > span { flex: none; margin-right: 2px; font-size: 13px; color: #8f8373; }
+.hall2-people button { flex: 1 1 0; min-width: 0; height: 34px; padding: 0; border: 0; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: #cbbfae; cursor: pointer;
+  background: linear-gradient(180deg, #2f2822, #221d19); box-shadow: inset 0 1px 0 rgba(255,240,220,.12), 0 0 0 1px #0d0b09, 0 2px 0 #0d0b09; transition: transform .1s; }
+.hall2-people button:active { transform: translateY(1px); }
+.hall2-people button.on { color: #2a1d05; background: linear-gradient(180deg, #f8c967, #e6a12e); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 0 0 1px #6b4610, 0 2px 0 #8a5a14; }
+.hall2-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 28px 0 32px; font-size: 14px; color: var(--mute); }
+.hall2-empty button { height: 36px; padding: 0 18px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; color: #2a1d05; background: linear-gradient(180deg, #f8c967, #e6a12e); cursor: pointer; }
+@media (min-width: 720px) {
+  .hall2-filter { flex-direction: row; align-items: center; gap: 16px; }
+  .hall2-search { flex: 0 1 320px; }
+  .hall2-people { flex: 0 1 420px; }
+}

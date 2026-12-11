@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-11-hall-filter", date: "2026-12-11", game: "全站", title: "大厅能按人数找游戏了", text: "首页「全部游戏」上方新增搜索框和人数按钮：点「5」只显示 5 个人能玩的游戏，也可以直接输入游戏名搜索。" },
+  { id: "2026-12-11-hall-filter-dev", dev: true, date: "2026-12-11", game: "全站", title: "大厅搜索与人数筛选（Claude，玩家反馈 #447）", text: "GameHall.tsx 新增 filterGames（人数 2–7 按 min≤n≤max，8+ 按 max≥8；关键字匹配中文名、英文名、类型，忽略大小写/空格/标点）和筛选栏 .hall2-filter；筛选不记忆，刷新即恢复全部。测试 apps/web/test/hall-filter.test.ts。" },
   { id: "2026-12-11-wm-deck2", date: "2026-12-11", game: "文字麻将", title: "文字麻将：主题字库、更好凑句子、思考 20 秒", text: "· 新增主题字库：房主开局前可以勾选动物、身体部位、吃货、颜色形容、动作、人物称呼、情绪、网络流行语、文艺，最多 3 个，选中的字会加进这一局\n· 重新配牌：每局固定多放「我你他的了是不」这类最常用的字，其余的字成对放进去，更容易凑成词和句子\n· 别人出牌后，决定吃、胡还是过的时间从 6 秒延长到 20 秒；大家都表态了还是会立刻继续" },
   { id: "2026-12-11-wm-deck2-dev", dev: true, date: "2026-12-11", game: "文字麻将", title: "文字麻将第 2 版配牌与 20 秒回应（Claude，玩家反馈）", text: "CLAIM_MS 6s→20s。新增 buildDeck2：骨架字 SKELETON 20 个各 3 张，其余从 words.ts（jieba 两字词，口语 500/书面 1000，权重=√词频）成对抽，每字≤4。开局快照 gameRules 带 deck:2 才用新配牌，旧存档重放仍走 buildDeck。去掉口语/混合/书面三选一（旧存档仍按原字池重放），改为 WMRules.packs 主题字库（packs.ts，9 个，每个 16 张、最多 3 个，词权重 3、抽中放两份；SET_RULES 校验）。模拟 400 局（jieba 词频≥300 两字词近似）21 轮内七小对：口语 29→59%、混合 20→46%、书面 8→31%，详见 docs/word-mahjong/规则.md 7.1。" },
   { id: "2026-12-11-tw-500", date: "2026-12-11", game: "双胞胎", title: "双胞胎：图库扩充到 500 张", text: "图库从 200 张扩充到 500 张，新增动物、水果、花草、厨房用品、交通工具、运动器材、玩具、工具、服饰和图案等 300 张实拍风格图片，每局遇到的图更多样了。" },

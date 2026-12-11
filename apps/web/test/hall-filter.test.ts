@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { GAMES, filterGames } from "../src/GameHall.tsx";
+
+describe("大厅筛选", () => {
+  it("按人数：只留能容纳这么多人的游戏", () => {
+    const four = filterGames(GAMES, 4, "");
+    expect(four.length).toBeGreaterThan(0);
+    expect(four.every((g) => g.min <= 4 && 4 <= g.max)).toBe(true);
+    expect(four.some((g) => g.id === "ba")).toBe(true);
+    expect(filterGames(GAMES, 2, "").some((g) => g.id === "ba")).toBe(false);
+  });
+  it("8+ 表示最多能到 8 人及以上", () => {
+    const big = filterGames(GAMES, 8, "");
+    expect(big.every((g) => g.max >= 8)).toBe(true);
+    expect(big.some((g) => g.id === "cn")).toBe(true);
+  });
+  it("搜索中文名、英文名（不分大小写和空格）、类型", () => {
+    expect(filterGames(GAMES, null, "牛头").map((g) => g.id)).toEqual(["nm"]);
+    expect(filterGames(GAMES, null, "skull king").map((g) => g.id)).toEqual(["sk"]);
+    expect(filterGames(GAMES, null, "FLIP7").map((g) => g.id)).toEqual(["fl"]);
+    expect(filterGames(GAMES, null, "隐藏身份").length).toBeGreaterThan(2);
+  });
+  it("人数和搜索同时生效；没结果时返回空", () => {
+    expect(filterGames(GAMES, 2, "犯罪现场")).toEqual([]);
+    expect(filterGames(GAMES, null, "").length).toBe(GAMES.length);
+  });
+});
