@@ -1,0 +1,226 @@
+// 吹牛酒馆浏览器验收：先 npm run build 再运行。两部竖屏手机（390×844）全部用界面点击：
+//   ① 普通房：建房、链接入座、开局、打到结算、再来一局；房主和玩家两边分别截图。
+//   ② 4 人桌（2 真人 + 2 人机）：看座位排布，打几手。
+// 每个关键画面都检查：可点元素在屏幕内、没被挡住、文字不溢出不截断、无横向溢出；控制台零报错。
+// LT_SHOTS=1 时截图存到 docs/liars-tavern/screens/。LT_VP=small 用 375×667。
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { strict as assert } from "node:assert";
+import { chromium, type Page } from "playwright";
+
+const VP = (process.env.LT_VP ?? "portrait") as "portrait" | "small";
+const SIZE = VP === "small" ? { width: 375, height: 667 } : { width: 390, height: 844 };
+const PORT = 3381 + (VP === "small" ? 1 : 0);
+const base = `http://127.0.0.1:${PORT}`;
+const data = mkdtempSync(join(tmpdir(), "lt-verify-"));
+const shots = process.env.LT_SHOTS === "1";
+const shotDir = `docs/liars-tavern/screens${VP === "small" ? "/small" : ""}`;
+if (shots) mkdirSync(shotDir, { recursive: true });
+
+const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
+  env: { ...process.env, PORT: String(PORT), DBD_DATA_DIR: join(data, "dbd"), LT_DATA_DIR: join(data, "lt") },
+  stdio: "ignore",
+});
+for (let i = 0; i < 120; i++) {
+  try { if ((await fetch(base + "/api/health")).ok) break; } catch {}
+  await new Promise((r) => setTimeout(r, 250));
+}
+const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
+const errors: string[] = [];
+const layout = new Set<string>();
+const taken = new Set<string>();
+const shot = async (p: Page, name: string) => {
+  if (!shots || taken.has(name)) return;
+  taken.add(name);
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: `${shotDir}/${name}.png` });
+};
+const snap = (p: Page) => p.evaluate(() => JSON.parse((window as any).render_game_to_text?.() ?? "null"));
+
+async function phone() {
+  const ctx = await browser.newContext({ viewport: SIZE, deviceScaleFactor: shots ? 2 : 1, isMobile: true, hasTouch: true });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => errors.push("pageerror: " + e.message));
+  p.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+  return p;
+}
+
+const LAYOUT_JS = `(() => {
+  const out = [];
+  const vw = innerWidth, vh = innerHeight;
+  const modal = document.querySelector(".lt-modal, .lt-reveal");
+  const sel = ".lt-dock button, .lt-hand-card, .lt-top .lt-btn, .lt-seat, .lt-status, .lt-claim, .lt-modal .lt-btn, .lt-final .lt-btn, .lt-reveal-sheet, .lt-order";
+  const name = (el) => (el.getAttribute("data-testid") || el.className.toString().split(" ")[0]) + "「" + (el.textContent ?? "").trim().slice(0, 12) + "」";
+  for (const el of Array.from(document.querySelectorAll(sel))) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    if (modal && !modal.contains(el)) continue;
+    if (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1) { out.push("出界 " + name(el) + " [" + [r.left, r.top, r.right, r.bottom].map(Math.round) + "]"); continue; }
+    for (const [fx, fy] of [[0.5, 0.5], [0.2, 0.3], [0.8, 0.7]]) {
+      const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+      if (hit && !el.contains(hit) && !hit.contains(el) && !hit.closest(".feel-toast-wrap, .lt-seat-flash, .lt-emote-pops")) { out.push("被挡 " + name(el) + " ← " + name(hit)); break; }
+    }
+  }
+  for (const el of Array.from(document.querySelectorAll(".lt-world *"))) {
+    if (!el.offsetWidth || !el.childNodes.length) continue;
+    const cs = getComputedStyle(el);
+    if (el.matches(".lt-btn, .lt-status, .lt-claim, .lt-seat-name, .lt-card-name, .lt-verdict, .lt-drink p") && el.scrollWidth > el.clientWidth + 2) out.push("文字溢出 " + name(el));
+    if (cs.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) out.push("文字截断 " + name(el));
+  }
+  if (document.documentElement.scrollWidth > vw + 1) out.push("页面横向溢出");
+  return out;
+})()`;
+const settle = (p: Page) => p.evaluate(`Promise.race([new Promise(r => setTimeout(r, 1500)), Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0)))])`);
+async function check(p: Page, where: string) {
+  await settle(p);
+  const bad: string[] = await p.evaluate(LAYOUT_JS);
+  for (const b of bad) layout.add(`${where}：${b}`);
+}
+
+async function seat(p: Page, url: string, name: string) {
+  await p.goto(url);
+  await p.getByTestId("lt-name").fill(name);
+  await p.getByTestId("lt-claim").click();
+  await p.getByTestId("lt-lobby").waitFor();
+}
+
+/** 轮到这部手机就点一手：能揭穿时 35% 揭穿，否则选 1–2 张出 */
+async function act(p: Page, rnd: () => number): Promise<boolean> {
+  const s = await snap(p);
+  const v = s?.view;
+  if (!v || v.phase !== "PLAY" || v.turn !== v.me || v.players[v.me].out) return false;
+  const before = s.version;
+  if (v.mustCall || (v.canCall && rnd() < 0.35)) {
+    await p.getByTestId("lt-call").click();
+  } else {
+    const cards = p.getByTestId("lt-card");
+    const n = Math.min(await cards.count(), 1 + Math.floor(rnd() * 2));
+    for (let k = 0; k < n; k++) await cards.nth(k).click();
+    await p.getByTestId("lt-play").click();
+  }
+  await p.waitForFunction((v) => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.version !== v, before, { timeout: 10000 });
+  return true;
+}
+
+let seed = 7;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+
+async function playToEnd(H: Page, G: Page, tag: string) {
+  let reveals = 0, moves = 0;
+  for (let step = 0; step < 3000; step++) {
+    const s = await snap(H);
+    if (s?.view?.phase === "FINISHED") break;
+    if (s?.view?.phase === "REVEAL") {
+      if (reveals === 0) {
+        await H.waitForTimeout(4900);
+        await shot(H, `${tag}-reveal-host`); await shot(G, `${tag}-reveal-guest`);
+        await check(H, `${tag} 亮牌（房主）`); await check(G, `${tag} 亮牌（玩家）`);
+      }
+      reveals++;
+      await H.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.view?.phase !== "REVEAL", null, { timeout: 12000 });
+      continue;
+    }
+    if (moves === 2) {
+      await shot(H, `${tag}-play-host`); await shot(G, `${tag}-play-guest`);
+      await check(H, `${tag} 出牌中（房主）`); await check(G, `${tag} 出牌中（玩家）`);
+    }
+    const did = (await act(H, rnd)) || (await act(G, rnd));
+    if (did) moves++;
+    else await H.waitForTimeout(150);
+  }
+  await H.getByTestId("lt-final").waitFor({ timeout: 15000 });
+  await G.getByTestId("lt-final").waitFor({ timeout: 15000 });
+  await shot(H, `${tag}-final-host`); await shot(G, `${tag}-final-guest`);
+  await check(H, `${tag} 结算（房主）`); await check(G, `${tag} 结算（玩家）`);
+  return { reveals, moves };
+}
+
+const results: string[] = [];
+try {
+  // ① 普通房两人局
+  const H = await phone(), G = await phone();
+  await H.goto(base + "/?game=lt");
+  await H.waitForURL(/room=/);
+  const url = H.url();
+  await seat(H, url, "老张");
+  await seat(G, url, "小李子");
+  await H.getByTestId("lt-seconds-60").click();
+  await shot(H, "lobby-host"); await shot(G, "lobby-guest");
+  await check(H, "等人（房主）"); await check(G, "等人（玩家）");
+  await H.getByTestId("lt-start").click();
+  await H.getByTestId("lt-game").waitFor(); await G.getByTestId("lt-game").waitFor();
+  const r1 = await playToEnd(H, G, "duo");
+  results.push(`两人局打完：${r1.moves} 手、${r1.reveals} 次揭穿`);
+  const fin = await snap(H);
+  assert.equal(fin.view.phase, "FINISHED");
+  await H.getByTestId("lt-again").click();
+  await H.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.view?.phase === "PLAY");
+  await G.getByTestId("lt-game").waitFor();
+  const again = await snap(G);
+  assert.equal(again.match, 2);
+  results.push("再来一局 ✓");
+  // 刷新回座位
+  await G.reload();
+  await G.getByTestId("lt-game").waitFor();
+  results.push("刷新后回到座位 ✓");
+  const r2 = await playToEnd(H, G, "duo2");
+  results.push(`第二局打完：${r2.moves} 手`);
+
+  // ② 派对房：选这款游戏、进游戏准备页、开局、打完、回派对房
+  {
+    const PH = await phone(), PG = await phone();
+    const brief = async (p: Page) => { try { await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 12000 }); } catch {} };
+    await PH.goto(base + "/?party=new");
+    await PH.locator(".party-lobby").waitFor();
+    const code = new URL(PH.url()).searchParams.get("party")!;
+    await PG.goto(base);
+    await PG.getByTestId("hall-code").fill(code);
+    await PG.getByTestId("hall-join").click();
+    await PG.locator(".party-lobby").waitFor({ timeout: 12000 });
+    await PH.locator('.party-games button[data-game="lt"]').click();
+    await PH.locator(".party-detail .party-start-button").click();
+    await Promise.all([brief(PH), brief(PG)]);
+    await PH.getByTestId("lt-lobby").waitFor({ timeout: 15000 });
+    await PG.getByTestId("lt-lobby").waitFor({ timeout: 15000 });
+    await shot(PH, "party-lobby-host"); await shot(PG, "party-lobby-guest");
+    await check(PH, "派对 等人（房主）"); await check(PG, "派对 等人（玩家）");
+    await PH.getByTestId("lt-start").click();
+    await PH.getByTestId("lt-game").waitFor(); await PG.getByTestId("lt-game").waitFor();
+    const rp = await playToEnd(PH, PG, "party");
+    results.push(`派对房两人局打完：${rp.moves} 手`);
+    await PH.locator(".party-back-mini").click();
+    await PH.locator(".party-lobby").waitFor({ timeout: 15000 });
+    await PG.locator(".party-lobby").waitFor({ timeout: 15000 });
+    await shot(PH, "party-back-host");
+    results.push("回到派对房 ✓");
+  }
+
+  // ③ 4 人桌（2 真人 + 2 人机）
+  const H4 = await phone(), G4 = await phone();
+  await H4.goto(base + "/?game=lt");
+  await H4.waitForURL(/room=/);
+  const url4 = H4.url();
+  await seat(H4, url4, "掌柜的");
+  await seat(G4, url4, "跑堂小二哥");
+  await H4.getByTestId("lt-add-bot").click();
+  await H4.getByTestId("lt-add-bot").click();
+  await H4.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.players?.length === 4);
+  await shot(H4, "four-lobby-host");
+  await check(H4, "4 人等人（房主）");
+  await H4.getByTestId("lt-start").click();
+  await H4.getByTestId("lt-game").waitFor(); await G4.getByTestId("lt-game").waitFor();
+  const r4 = await playToEnd(H4, G4, "four");
+  results.push(`4 人局（2 人机）打完：真人 ${r4.moves} 手、${r4.reveals} 次揭穿`);
+} catch (e) {
+  errors.push("脚本失败：" + (e instanceof Error ? e.message : String(e)));
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(results.join("\n"));
+if (layout.size) console.log("排版问题：\n" + [...layout].join("\n"));
+if (errors.length) console.log("报错：\n" + errors.join("\n"));
+console.log(layout.size || errors.length ? "未通过" : "全部通过");
+process.exit(layout.size || errors.length ? 1 : 0);
