@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ARROWS, BLANKS, CHAR_POOL, CHAR_TILES, CLAIM_MS, DECK_SIZE, HAND, MAX_COPIES, VOTE_MS,
-  DECK_VERSION, PACK_IDS, PACK_TILES, PACKS, POOLS, SKELETON, SKELETON_COPIES, buildDeck, buildDeck2, createWM, handKey, normalizeRules, reduceWM, renderDeclaration, viewForWM,
+  BASE_WORDS, DECK_VERSION, PACK_IDS, PACK_TILES, PACKS, POOLS, SKELETON, SKELETON_COPIES, buildDeck, buildDeck2, createWM, handKey, normalizeRules, reduceWM, renderDeclaration, viewForWM,
   type Command, type Declaration, type PackId, type Tile, type WMState,
 } from "../src/index.ts";
 
@@ -85,6 +85,11 @@ describe("第 2 版配牌（基础牌库＋主题字库）", () => {
       expect(withPack - without, id).toBeGreaterThanOrEqual(20 * (PACK_TILES - 4));
     }
   });
+  it("第 3 版换掉了难搭配的词（蝴蝶、胳膊、朋友、颜色…）", () => {
+    const all = new Set([...BASE_WORDS.map(([w]) => w), ...PACK_IDS.flatMap((id) => PACKS[id].entries)]);
+    for (const w of ["蝴蝶", "胳膊", "咖啡", "尴尬", "膝盖", "朋友", "颜色", "眼睛", "进行", "公安"]) expect(all.has(w), w).toBe(false);
+    for (let seed = 0; seed < 20; seed++) for (const t of buildDeck2(seed, ["animal", "body", "food"])) expect(["蝶", "胳", "膊", "啡", "尬", "膝", "睛"]).not.toContain(t.ch);
+  });
   it("主题字库每个至少 30 个条目，条目 1～3 个字", () => {
     for (const id of PACK_IDS) {
       expect(PACKS[id].entries.length, id).toBeGreaterThanOrEqual(30);
@@ -106,6 +111,9 @@ describe("第 2 版配牌（基础牌库＋主题字库）", () => {
     const newGame = createWM(names, { seed: 9, dealer: 0, rules: { ...base, deck: DECK_VERSION } });
     expect(oldGame.players[0].hand[0]).toEqual(buildDeck(9, POOLS.spoken)[0]);
     expect(newGame.players[0].hand[0]).toEqual(buildDeck2(9, ["animal"])[0]);
+    const v2Game = createWM(names, { seed: 9, dealer: 0, rules: { ...base, deck: 2 } });
+    expect(v2Game.players[0].hand[0]).toEqual(buildDeck2(9, ["animal"], true, 2)[0]);
+    expect(normalizeRules({ ...base, deck: 3 }).deck).toBe(3);
     expect(normalizeRules({ ...base, deck: 2 }).deck).toBe(2);
     expect("deck" in normalizeRules(base)).toBe(false);
     expect(normalizeRules({ packs: ["poem", "animal", "x" as PackId, "food", "body"] }).packs).toEqual(["animal", "body", "food"]);

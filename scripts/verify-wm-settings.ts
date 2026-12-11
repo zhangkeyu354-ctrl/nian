@@ -247,7 +247,7 @@ try {
   await a.getByTestId("wm-again").click();
   for (const p of pages) await p.getByTestId("wm-game").waitFor();
   const v2 = (await snap(b)).view;
-  assert.deepEqual(v2.rules, { pool: "spoken", chi: "all", specials: false, modes: ["words32"], packs: ["animal", "food"], deck: 2 }, "再来一局设置保留");
+  assert.deepEqual(v2.rules, { pool: "spoken", chi: "all", specials: false, modes: ["words32"], packs: ["animal", "food"], deck: 3 }, "再来一局设置保留");
   results.push("再来一局：设置保留");
 } catch (e) {
   console.error(e);
