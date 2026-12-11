@@ -21,7 +21,7 @@ export const ARROWS = 2;
 export const MAX_COPIES = 4;
 export const DECK_SIZE = CHAR_TILES + BLANKS + ARROWS;
 /** 别人打出牌后，大家决定胡/吃/过的时间 */
-export const CLAIM_MS = 6_000;
+export const CLAIM_MS = 20_000;
 /** 弃牌胡喊出后，整理句子的时间 */
 export const ARRANGE_MS = 120_000;
 /** 投票时间：没投的算同意 */

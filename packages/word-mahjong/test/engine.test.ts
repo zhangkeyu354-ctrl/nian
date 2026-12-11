@@ -86,6 +86,7 @@ describe("出牌、吃、弃牌胡", () => {
   it("没人表态时到时间默认下家摸牌", () => {
     let s = game(3);
     s = act(s, 0, { type: "DISCARD", tile: charTile(s, 0).id });
+    expect(CLAIM_MS).toBe(20_000);
     expect(s.deadline).toBe(clock + CLAIM_MS);
     s = timeout(s);
     expect(s.phase).toBe("TURN");
