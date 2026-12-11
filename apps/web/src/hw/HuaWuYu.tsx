@@ -727,6 +727,8 @@ function Vote({ room, v, me, isT, name }: { room: Room; v: View; me: number; isT
   const party = v.variant === "party";
   const need = v.variant === "double" || (party && isT) ? 2 : 1;
   const blocked = (i: number) => !party && mine.has(i);
+  // 牌多（7 张以上）或要点两下的玩法：点牌先看大图，在大图里投票，免得小图看不清
+  const zoomFirst = v.table.length >= 7 || need === 2;
   const ownLabel = v.variant === "teams" ? "你们队的" : isT ? "你的图" : "你交的";
   const myVotes = [v.myVote, v.variant === "double" ? v.myVote2 : null].filter((x): x is number => x !== null);
   const countOn = (i: number) => (voted ? myVotes : picks).filter((x) => x === i).length;
@@ -740,11 +742,16 @@ function Vote({ room, v, me, isT, name }: { room: Room; v: View; me: number; isT
       return p.length < 2 ? [...p, i] : [p[1], i];
     });
   };
+  const zoomLabel = (i: number) => {
+    if (party && isT) return picks.length === 0 ? `投第 ${i + 1} 张` : `把陷阱埋在第 ${i + 1} 张`;
+    if (need === 2) return picks.length === 0 ? `第一票投第 ${i + 1} 张` : picks.length === 1 ? (picks[0] === i ? `第二票也投第 ${i + 1} 张` : `第二票投第 ${i + 1} 张`) : `改投第 ${i + 1} 张`;
+    return `选第 ${i + 1} 张`;
+  };
   const lead = !canVote
     ? voted ? "投好了，等其他人…" : v.variant === "teams" ? "你们队这一轮不投票，等其他队…" : "图都摊开了。大家正在找你的那张…"
     : party
       ? isT ? (picks.length === 0 ? "先投一票：你觉得最多人会选哪张？" : "再点一张图埋陷阱：投中它的人不得分。") : "投给你觉得最多人会选的那张（可以投自己的图）。"
-      : v.variant === "double" ? "你有两票：点两张图分开投，或同一张点两下押双倍。" : "哪一张是说书人的？点一张，再确认投票。";
+      : v.variant === "double" ? "你有两票：可以投两张，也可以同一张投两次。点图看大图，在大图里投。" : zoomFirst ? "哪一张是说书人的？点图看大图，在大图里投票。" : "哪一张是说书人的？点一张，再确认投票。";
   const label = () => {
     if (room.pending) return "投票中…";
     if (party && isT) return picks.length === 0 ? "先点一张投票" : picks.length === 1 ? "再点一张埋陷阱" : `投第 ${picks[0] + 1} 张，陷阱埋在第 ${picks[1] + 1} 张`;
@@ -755,9 +762,9 @@ function Vote({ room, v, me, isT, name }: { room: Room; v: View; me: number; isT
   return (
     <>
       <p className="hw-lead">{lead}{canVote && need === 2 && picks.length > 0 && <button type="button" className="hw-ghost small hw-redo" onClick={() => setPicks([])}>重选</button>}</p>
-      <Grid ids={v.table} many>{(id, i) => <Card key={id} id={id} tag={tag(i)} selected={countOn(i) > 0 || isTrap(i)} stamp={voted ? (isTrap(i) ? "陷阱" : countOn(i) > 1 ? "×2" : countOn(i) ? "已投" : undefined) : undefined} dim={blocked(i)} onClick={() => { if (canVote && !blocked(i)) { if (need === 1 && picks[0] === i) setOpen(i); else pick(i); } else setOpen(i); }} />}</Grid>
+      <Grid ids={v.table} many>{(id, i) => <Card key={id} id={id} tag={tag(i)} selected={countOn(i) > 0 || isTrap(i)} stamp={voted ? (isTrap(i) ? "陷阱" : countOn(i) > 1 ? "×2" : countOn(i) ? "已投" : undefined) : undefined} dim={blocked(i)} onClick={() => { if (canVote && !blocked(i) && !zoomFirst) { if (need === 1 && picks[0] === i) setOpen(i); else pick(i); } else setOpen(i); }} />}</Grid>
       {open !== null && <Preview ids={v.table} index={open} onIndex={setOpen} onClose={() => setOpen(null)} tags={tag}
-        action={canVote ? (i) => (blocked(i) ? { label: "", disabled: v.variant === "teams" ? "不能投自己队的图" : "不能投自己交的图" } : { label: `投第 ${i + 1} 张`, run: () => pick(i) }) : undefined} />}
+        action={canVote ? (i) => (blocked(i) ? { label: "", disabled: v.variant === "teams" ? "不能投自己队的图" : "不能投自己交的图" } : { label: zoomLabel(i), run: () => pick(i) }) : undefined} />}
       {canVote && (
         <div className="hw-dock">
           <button className={"hw-primary wide" + (picks.length === need ? " feel-can-act" : "")} disabled={picks.length !== need || room.pending} onClick={async () => { if (picks.length !== need) return; feel("stamp"); await room.act(need === 2 ? { type: "VOTE", slot: picks[0], slot2: picks[1] } : { type: "VOTE", slot: picks[0] }); }}>
@@ -798,7 +805,7 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
           )}
         </Grid>
       )}
-      {open !== null && <Preview ids={l.table.map((t) => t.card)} index={open} onIndex={setOpen} onClose={() => setOpen(null)} tags={tag} />}
+      {open !== null && <Preview ids={l.table.map((t) => t.card)} index={open} onIndex={setOpen} onClose={() => setOpen(null)} tags={(i) => <>{tag(i)}<span className="hw-preview-voters">{votersOf(i).length ? "投票：" + votersOf(i).map((x) => (x === me ? "我" : name(x))).join("、") : "没人投"}</span></>} />}
       <ul className={"hw-gains" + (l.gains.filter(Boolean).length > 6 ? " many" : "")}>
         {l.gains.map((g, i) => (g ? <li key={i} style={{ "--pc": ink(i) } as React.CSSProperties}><b>{i === me ? "我" : name(i)}</b><em>+{g}</em><small>{gainWhy(l, i, v.variant)}</small></li> : null))}
         {l.gains.every((g) => !g) && <li className="sad">这一轮谁都没得分</li>}

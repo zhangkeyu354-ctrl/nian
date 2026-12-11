@@ -129,13 +129,21 @@ async function playGame(label: string, maxRounds: number) {
           await shot(i, label + "-07-vote");
           const cards = p.locator(".hw-grid .hw-card:not(.dim)");
           const n = await cards.count();
-          await cards.nth((i * 3 + rounds) % n).click();
+          // 牌多或双票时点牌先开大图，在大图里投
+          const pickCard = async (k: number) => {
+            await cards.nth(k % n).click();
+            if (await p.locator(".hw-preview").count()) {
+              await shot(i, label + "-08z-vote-zoom");
+              await p.click(".hw-preview-actions .hw-primary");
+            }
+          };
+          await pickCard(i * 3 + rounds);
           // 双票、派对说书人（陷阱）要点第二下
-          for (let t = 1; t < 3 && (await p.locator(".hw-game .hw-dock .hw-primary[disabled]").count()); t++) await cards.nth((i * 3 + rounds + t) % n).click();
+          for (let t = 1; t < 3 && (await p.locator(".hw-game .hw-dock .hw-primary[disabled]").count()); t++) await pickCard(i * 3 + rounds + t);
           await shot(i, label + "-08-vote-picked");
           if (label === "text" && rounds === 1 && !sized) { sized = true; await sizes(i, "text-vote"); }
           // 第一轮顺便打开大图看一次
-          if (rounds === 0 && i === 1 && !shots.has("text-09-preview")) {
+          if (rounds === 0 && i === 1 && !shots.has("text-09-preview") && !(await p.locator(".hw-lead", { hasText: "大图" }).count())) {
             await p.locator(".hw-grid .hw-card.on").click();
             await shot(i, "text-09-preview");
             await p.click(".hw-preview-actions .hw-secondary");
@@ -145,6 +153,11 @@ async function playGame(label: string, maxRounds: number) {
           await shot(i, label + "-07b-vote-waiting");
         } else if (await p.locator(".phase-reveal .hw-dock .hw-primary:not([disabled])").count()) {
           await shot(i, label + "-10-reveal");
+          if (rounds === 1 && !shots.has(label + "-10z-reveal-zoom")) {
+            await p.locator(".hw-grid .hw-card").first().click();
+            await shot(i, label + "-10z-reveal-zoom");
+            await p.click(".hw-preview-actions .hw-secondary");
+          }
           if (label === "text" && rounds === 2) await sizes(i, "text-reveal");
           for (const x of pages) if (await x.locator(".phase-reveal .hw-dock .hw-primary:not([disabled])").count()) await x.click(".phase-reveal .hw-dock .hw-primary");
           rounds++;
