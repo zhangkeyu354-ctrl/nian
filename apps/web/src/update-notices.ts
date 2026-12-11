@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-11-hall-filter", date: "2026-12-11", game: "全站", title: "大厅能按人数找游戏了", text: "首页「全部游戏」上方新增搜索框和人数按钮：点「5」只显示 5 个人能玩的游戏，也可以直接输入游戏名搜索。" },
+  { id: "2026-12-11-hall-filter-dev", dev: true, date: "2026-12-11", game: "全站", title: "大厅搜索与人数筛选（Claude，玩家反馈 #447）", text: "GameHall.tsx 新增 filterGames（人数 2–7 按 min≤n≤max，8+ 按 max≥8；关键字匹配中文名、英文名、类型，忽略大小写/空格/标点）和筛选栏 .hall2-filter；筛选不记忆，刷新即恢复全部。测试 apps/web/test/hall-filter.test.ts。" },
   { id: "2026-12-11-hw-modes", date: "2026-12-11", game: "画物语", title: "画物语：新增双票、派对、组队三种玩法，最多 12 人", text: "房主在房间里选玩法：· 双票（3–12 人）：每人两票，可以分开投，也可以两票押同一张。· 派对（6–12 人）：说书人先说线索不出图，所有人都交图，投「最多人会选」的那张，说书人还会暗中埋一个陷阱。· 组队（8/10/12 人）：两人一队坐对面、共用分数，一人交图、队友投票。原来的玩法叫「经典」（3–8 人）。规则来自官方，游戏里「怎么玩」有详细说明。" },
   { id: "2026-12-11-hw-modes-dev", dev: true, date: "2026-12-11", game: "画物语", title: "画物语三种官方玩法（Claude）", text: "引擎加 variant: classic/double/party/teams（VARIANTS 定人数，MAX_PLAYERS 12）；派对、组队手牌 4 张；双票 VOTE 带 slot2，派对说书人 slot2 是陷阱；组队队友 = (i+n/2)%n、谁先交谁出牌；计分 scoreDouble/scoreParty/scoreTeams，规则依据 docs/hua-wu-yu/官方模式.md。设置 SET_SETTINGS 加 variant（旧存档无此项按经典）；派对房上限 12，9–12 人默认双票。测试 packages/hua-wu-yu/test/variants.test.ts；浏览器脚本加 VARIANT=双票/派对/组队。" },
   { id: "2026-12-11-wm-deck2", date: "2026-12-11", game: "文字麻将", title: "文字麻将：主题字库、更好凑句子、思考 20 秒", text: "· 新增主题字库：房主开局前可以勾选动物、身体部位、吃货、颜色形容、动作、人物称呼、情绪、网络流行语、文艺，最多 3 个，选中的字会加进这一局\n· 重新配牌：每局固定多放「我你他的了是不」这类最常用的字，其余的字成对放进去，更容易凑成词和句子\n· 别人出牌后，决定吃、胡还是过的时间从 6 秒延长到 20 秒；大家都表态了还是会立刻继续" },

@@ -49,6 +49,18 @@ interface Game {
 }
 
 const DAY = 86_400_000;
+
+/** 大厅筛选的人数档：8 表示「8 人及以上」。 */
+export const PLAYER_STEPS = [2, 3, 4, 5, 6, 7, 8] as const;
+const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
+/** 按人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
+export function filterGames<T extends Pick<Game, "title" | "en" | "tag" | "min" | "max">>(list: T[], players: number | null, query: string): T[] {
+  const q = norm(query);
+  return list.filter((g) => {
+    if (players != null && !(players >= 8 ? g.max >= 8 : g.min <= players && players <= g.max)) return false;
+    return !q || [g.title, g.en ?? "", g.tag].some((f) => norm(f).includes(q));
+  });
+}
 const addedAt = (d: string) => Date.parse(d + "T00:00:00+09:00");
 /** 「新」标签：上线 7 天内显示；或者它属于最近一批上线的游戏（之后还没有别的新游戏）。 */
 export function isNewGame(g: Pick<Game, "added">, all: Pick<Game, "added">[] = GAMES, now = Date.now()) {
@@ -297,6 +309,10 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [hapticOn, setHapticOn] = useHapticSetting();
   const favs = useFavorites();
   const favGames = favs.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
+  const [query, setQuery] = useState("");
+  const [players, setPlayers] = useState<number | null>(null);
+  const shown = useMemo(() => filterGames(GAMES, players, query), [players, query]);
+  const filtering = players != null || query.trim() !== "";
   const openCard = (g: Game, rect?: DOMRect) => {
     const origin = rect && typeof window !== "undefined"
       ? {
@@ -417,10 +433,31 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
 
       <section className="hall2-sec">
         <h3>
-          全部游戏 <span>{GAMES.length}</span>
+          全部游戏 <span data-testid="hall-count">{filtering ? `${shown.length} / ${GAMES.length}` : GAMES.length}</span>
         </h3>
+        <div className="hall2-filter">
+          <label className="hall2-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜游戏名" aria-label="搜索游戏" enterKeyHint="search" data-testid="hall-search" />
+            {query && <button type="button" onClick={() => setQuery("")} aria-label="清空搜索">✕</button>}
+          </label>
+          <div className="hall2-people" role="group" aria-label="按人数筛选">
+            <span>人数</span>
+            {PLAYER_STEPS.map((n) => (
+              <button key={n} type="button" className={players === n ? "on" : ""} aria-pressed={players === n} data-testid={"hall-players-" + n} onClick={() => { haptic("tap"); setPlayers(players === n ? null : n); }}>
+                {n >= 8 ? "8+" : n}
+              </button>
+            ))}
+          </div>
+        </div>
+        {shown.length === 0 && (
+          <p className="hall2-empty">
+            没有符合的游戏
+            <button type="button" onClick={() => { setQuery(""); setPlayers(null); }}>清除筛选</button>
+          </p>
+        )}
         <div className="hall2-grid">
-          {GAMES.map((g, i) => {
+          {shown.map((g, i) => {
             const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
             return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={(rect) => openCard(g, rect)} />;
           })}
