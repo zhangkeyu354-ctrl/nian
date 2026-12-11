@@ -1,0 +1,13 @@
+
+> dbd-boardgame-private@0.2.2 test
+> vitest run packages/twins apps/server/test/tw-bots.test.ts --pool=threads
+
+
+ RUN  v5.0.5 E:/DBD-twins-500
+
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  10:15:17
+   Duration  794ms (tests 77%, transform 11%, import 10%, worker 2%)
+

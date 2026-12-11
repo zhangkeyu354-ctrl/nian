@@ -1398,5 +1398,418 @@
 "emoji": "🚿",
 "cat": "日用",
 "art": true
+},
+{
+"id": "tw201",
+"name": "狗",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw202",
+"name": "熊猫",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw203",
+"name": "老虎",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw204",
+"name": "狐狸",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw205",
+"name": "狼",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw206",
+"name": "熊",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw207",
+"name": "河马",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw208",
+"name": "犀牛",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw209",
+"name": "骆驼",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw210",
+"name": "羊",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw211",
+"name": "牛",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw212",
+"name": "猪",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw213",
+"name": "马",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw214",
+"name": "驴",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw215",
+"name": "松鼠",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw216",
+"name": "袋鼠",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw217",
+"name": "考拉",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw218",
+"name": "猴子",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw219",
+"name": "猩猩",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw220",
+"name": "水獭",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw221",
+"name": "海豹",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw222",
+"name": "海豚",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw223",
+"name": "鲸鱼",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw224",
+"name": "鲨鱼",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw225",
+"name": "海马",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw226",
+"name": "水母",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw227",
+"name": "龙虾",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw228",
+"name": "虾",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw229",
+"name": "蚂蚁",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw230",
+"name": "蜻蜓",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw231",
+"name": "蚱蜢",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw232",
+"name": "螳螂",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw233",
+"name": "鹦鹉",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw234",
+"name": "鸭",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw235",
+"name": "鹅",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw236",
+"name": "天鹅",
+"emoji": "🐾",
+"cat": "动物",
+"art": true
+},
+{
+"id": "tw237",
+"name": "苹果",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw238",
+"name": "梨",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw239",
+"name": "桃子",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw240",
+"name": "橙子",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw241",
+"name": "芒果",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw242",
+"name": "猕猴桃",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw243",
+"name": "蓝莓",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw244",
+"name": "石榴",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw245",
+"name": "荔枝",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw246",
+"name": "龙眼",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw247",
+"name": "榴莲",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw248",
+"name": "山竹",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw249",
+"name": "火龙果",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw250",
+"name": "木瓜",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw251",
+"name": "杨桃",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw252",
+"name": "李子",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw253",
+"name": "柿子",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw254",
+"name": "哈密瓜",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw255",
+"name": "红薯",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw256",
+"name": "土豆",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw257",
+"name": "西红柿",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw258",
+"name": "黄瓜",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
+},
+{
+"id": "tw259",
+"name": "南瓜",
+"emoji": "🍽️",
+"cat": "食物",
+"art": true
 }
 ]
