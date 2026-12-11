@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ARROWS, BLANKS, CHAR_POOL, CHAR_TILES, CLAIM_MS, DECK_SIZE, HAND, MAX_COPIES, VOTE_MS,
-  DECK_VERSION, POOLS, SKELETON, SKELETON_COPIES, buildDeck, buildDeck2, createWM, handKey, normalizeRules, reduceWM, renderDeclaration, viewForWM,
-  type Command, type Declaration, type Tile, type WMState,
+  DECK_VERSION, PACK_IDS, PACK_TILES, PACKS, POOLS, SKELETON, SKELETON_COPIES, buildDeck, buildDeck2, createWM, handKey, normalizeRules, reduceWM, renderDeclaration, viewForWM,
+  type Command, type Declaration, type PackId, type Tile, type WMState,
 } from "../src/index.ts";
 
 type Body = Command extends infer C ? (C extends unknown ? Omit<C, "actor" | "now"> : never) : never;
@@ -55,10 +55,11 @@ describe("配牌", () => {
   });
 });
 
-describe("第 2 版配牌（骨架字＋两字词）", () => {
+describe("第 2 版配牌（基础牌库＋主题字库）", () => {
+  const combos: PackId[][] = [[], ["animal"], ["food", "net"], ["body", "mood", "poem"], ["adj", "action", "people"]];
   it("张数、每字上限、骨架字都在、同种子可复现", () => {
-    for (const pool of ["spoken", "mixed", "written"] as const) for (let seed = 0; seed < 30; seed++) {
-      const deck = buildDeck2(seed, pool);
+    for (const packs of combos) for (let seed = 0; seed < 30; seed++) {
+      const deck = buildDeck2(seed, packs);
       expect(deck).toHaveLength(DECK_SIZE);
       const counts = new Map<string, number>();
       for (const t of deck) if (t.k === "c") counts.set(t.ch, (counts.get(t.ch) ?? 0) + 1);
@@ -69,28 +70,46 @@ describe("第 2 版配牌（骨架字＋两字词）", () => {
       expect(deck.filter((t) => t.k === "a")).toHaveLength(ARROWS);
       expect(deck.map((t) => t.id)).toEqual(deck.map((_, i) => i));
     }
-    expect(buildDeck2(5, "spoken")).toEqual(buildDeck2(5, "spoken"));
-    expect(buildDeck2(5, "spoken")).not.toEqual(buildDeck2(6, "spoken"));
-    expect(buildDeck2(3, "spoken", false).filter((t) => t.k === "c")).toHaveLength(DECK_SIZE);
+    expect(buildDeck2(5, ["animal"])).toEqual(buildDeck2(5, ["animal"]));
+    expect(buildDeck2(5)).not.toEqual(buildDeck2(6));
+    expect(buildDeck2(3, ["food"], false).filter((t) => t.k === "c")).toHaveLength(DECK_SIZE);
+  });
+  it("选了主题字库，牌里明显多了这个主题的字", () => {
+    for (const id of PACK_IDS) {
+      const packChars = new Set(PACKS[id].entries.flatMap((e) => [...e]));
+      let without = 0, withPack = 0;
+      for (let seed = 0; seed < 20; seed++) {
+        without += buildDeck2(seed).filter((t) => packChars.has(t.ch)).length;
+        withPack += buildDeck2(seed, [id]).filter((t) => packChars.has(t.ch)).length;
+      }
+      expect(withPack - without, id).toBeGreaterThanOrEqual(20 * (PACK_TILES - 4));
+    }
+  });
+  it("主题字库每个至少 30 个条目，条目 1～3 个字", () => {
+    for (const id of PACK_IDS) {
+      expect(PACKS[id].entries.length, id).toBeGreaterThanOrEqual(30);
+      for (const e of PACKS[id].entries) expect([...e].length, e).toBeGreaterThanOrEqual(1), expect([...e].length, e).toBeLessThanOrEqual(3);
+    }
   });
   it("比第 1 版重复字多（种类更少）", () => {
     let v1 = 0, v2 = 0;
     for (let seed = 0; seed < 30; seed++) {
       v1 += new Set(buildDeck(seed, POOLS.spoken).map((t) => t.ch)).size;
-      v2 += new Set(buildDeck2(seed, "spoken").map((t) => t.ch)).size;
+      v2 += new Set(buildDeck2(seed).map((t) => t.ch)).size;
     }
     expect(v2).toBeLessThan(v1);
   });
   it("只有开局快照带 deck:2 才用新配牌，旧存档重放仍是第 1 版", () => {
     const names = ["甲", "乙"];
-    const base = { pool: "spoken" as const, chi: "next" as const, specials: true, modes: ["sentence" as const] };
+    const base = { pool: "spoken" as const, chi: "next" as const, specials: true, modes: ["sentence" as const], packs: ["animal" as const] };
     const oldGame = createWM(names, { seed: 9, dealer: 0, rules: base });
     const newGame = createWM(names, { seed: 9, dealer: 0, rules: { ...base, deck: DECK_VERSION } });
-    const v1 = buildDeck(9, POOLS.spoken), v2 = buildDeck2(9, "spoken");
-    expect(oldGame.players[0].hand[0]).toEqual(v1[0]);
-    expect(newGame.players[0].hand[0]).toEqual(v2[0]);
+    expect(oldGame.players[0].hand[0]).toEqual(buildDeck(9, POOLS.spoken)[0]);
+    expect(newGame.players[0].hand[0]).toEqual(buildDeck2(9, ["animal"])[0]);
     expect(normalizeRules({ ...base, deck: 2 }).deck).toBe(2);
     expect("deck" in normalizeRules(base)).toBe(false);
+    expect(normalizeRules({ packs: ["poem", "animal", "x" as PackId, "food", "body"] }).packs).toEqual(["animal", "body", "food"]);
+    expect(normalizeRules({}).packs).toEqual([]);
   });
 });
 
@@ -420,6 +439,6 @@ describe("房间设置", () => {
   });
   it("旧调用不传设置：保持旧规则", () => {
     const s = game(2);
-    expect(s.rules).toEqual({ pool: "written", chi: "next", specials: true, modes: ["sentence", "pairs"] });
+    expect(s.rules).toEqual({ pool: "written", chi: "next", specials: true, modes: ["sentence", "pairs"], packs: [] });
   });
 });

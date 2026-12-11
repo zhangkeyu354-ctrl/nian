@@ -5,7 +5,9 @@
  * 句子/词语算不算数由其他玩家投票决定。
  */
 import { CHAR_POOL, POOLS, POOL_NAME, POOL_HINT, SPOKEN_POOL, MIXED_POOL, type CharPoolId } from "./chars.ts";
-import { SPOKEN_WORDS, WRITTEN_WORDS } from "./words.ts";
+import { SPOKEN_WORDS } from "./words.ts";
+import { MAX_PACKS, PACK_IDS, PACK_STATUS, PACK_TILES, PACKS, type PackId } from "./packs.ts";
+export { MAX_PACKS, PACK_IDS, PACK_STATUS, PACK_TILES, PACKS, type PackId };
 
 export { CHAR_POOL, POOLS, POOL_NAME, POOL_HINT, SPOKEN_POOL, MIXED_POOL, type CharPoolId };
 
@@ -56,12 +58,14 @@ export interface WMRules {
   specials: boolean;
   /** 允许的胡法（至少一种） */
   modes: Mode[];
-  /** 配牌版本：缺省=第 1 版（旧存档重放用），2=骨架字＋两字词配牌。只在开局快照里出现 */
+  /** 主题字库（第 2 版配牌才生效），最多 MAX_PACKS 个 */
+  packs: PackId[];
+  /** 配牌版本：缺省=第 1 版（旧存档重放用），2=基础牌库（骨架字＋两字词）＋主题字库。只在开局快照里出现 */
   deck?: 2;
 }
 /** 新开的局用的配牌版本 */
 export const DECK_VERSION = 2 as const;
-export const DEFAULT_RULES: WMRules = { pool: "spoken", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"] };
+export const DEFAULT_RULES: WMRules = { pool: "spoken", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"], packs: [] };
 export const CHI_NAME: Record<ChiRule, string> = { next: "只吃上家", all: "谁的都能吃" };
 /** 规范化设置（旧房间、坏数据都按默认补齐） */
 export function normalizeRules(r: Partial<WMRules> | null | undefined): WMRules {
@@ -69,7 +73,8 @@ export function normalizeRules(r: Partial<WMRules> | null | undefined): WMRules 
   const chi = r?.chi === "all" ? "all" : "next";
   const specials = r?.specials === false ? false : true;
   const modes = MODES.filter((m) => Array.isArray(r?.modes) && r!.modes.includes(m));
-  return { pool, chi, specials, modes: modes.length ? modes : [...DEFAULT_RULES.modes], ...(r?.deck === 2 ? { deck: 2 as const } : {}) };
+  const packs = PACK_IDS.filter((p) => Array.isArray(r?.packs) && r!.packs.includes(p)).slice(0, MAX_PACKS);
+  return { pool, chi, specials, modes: modes.length ? modes : [...DEFAULT_RULES.modes], packs, ...(r?.deck === 2 ? { deck: 2 as const } : {}) };
 }
 
 /** 提出胡牌时交给大家看的排列 */
@@ -197,19 +202,19 @@ export function buildDeck(seed: number, pool: ReadonlyArray<readonly [string, nu
   return deck.map((t, id) => ({ id, ...t }));
 }
 
-/** 第 2 版配牌的骨架字：每局固定各 2 张，负责把字串成句子 */
+/** 第 2 版配牌的骨架字：每局固定各 3 张，负责把字串成句子 */
 export const SKELETON = "我你他的了是不有在这一个人大好说去来要们";
-export const SKELETON_COPIES = 2;
+export const SKELETON_COPIES = 3;
 
-/** 第 2 版配牌：骨架字各 2 张，其余按常用两字词成对加入（两个字一起进牌堆，保证字能互相搭上），每字最多 4 张 */
-export function buildDeck2(seed: number, pool: CharPoolId, specials = true): Tile[] {
+/** 第 2 版配牌：骨架字各 3 张；每个主题字库约 PACK_TILES 张（整词放入）；其余按常用两字词成对放入（保证字能互相搭上）。每字最多 4 张 */
+export function buildDeck2(seed: number, packs: readonly PackId[] = [], specials = true): Tile[] {
   const charTiles = specials ? CHAR_TILES : DECK_SIZE;
   const rand = rng(seed);
   const counts = new Map<string, number>();
   const chars: string[] = [];
   const add = (c: string) => { counts.set(c, (counts.get(c) ?? 0) + 1); chars.push(c); };
   const room = (c: string) => (counts.get(c) ?? 0) < MAX_COPIES;
-  const pickFrom = <T extends readonly [string, number]>(list: ReadonlyArray<T>, fits: (x: string) => boolean): string | null => {
+  const pickFrom = (list: ReadonlyArray<readonly [string, number]>, fits: (x: string) => boolean): string | null => {
     let total = 0;
     for (const [x, w] of list) if (fits(x)) total += w;
     if (!total) return null;
@@ -223,16 +228,31 @@ export function buildDeck2(seed: number, pool: CharPoolId, specials = true): Til
     }
     return last;
   };
+  const wordFits = (w: string) => {
+    const need = new Map<string, number>();
+    for (const c of w) need.set(c, (need.get(c) ?? 0) + 1);
+    return [...need].every(([c, n]) => (counts.get(c) ?? 0) + n <= MAX_COPIES);
+  };
   for (const c of SKELETON) for (let i = 0; i < SKELETON_COPIES; i++) add(c);
-  const wordFits = (w: string) => [...w].every(room);
+  for (const id of packs.slice(0, MAX_PACKS)) {
+    // 词（2～3 字）比单字更常抽到；抽中的条目放两份，同主题的字之间也能凑对
+    const entries = PACKS[id].entries.map((e) => [e, [...e].length > 1 ? 3 : 1] as const);
+    const goal = Math.min(charTiles, chars.length + PACK_TILES);
+    while (chars.length < goal) {
+      const left = goal - chars.length;
+      const e = pickFrom(entries, (x) => [...x].length <= left && wordFits(x));
+      if (!e) break;
+      for (const c of e) add(c);
+      if ([...e].length * 2 <= left && wordFits(e)) for (const c of e) add(c);
+    }
+  }
   while (chars.length + 2 <= charTiles) {
-    const list = pool === "spoken" ? SPOKEN_WORDS : pool === "written" ? WRITTEN_WORDS : rand() < 0.6 ? SPOKEN_WORDS : WRITTEN_WORDS;
-    const w = pickFrom(list, wordFits) ?? pickFrom(pool === "spoken" ? SPOKEN_WORDS : WRITTEN_WORDS, wordFits);
+    const w = pickFrom(SPOKEN_WORDS, wordFits);
     if (!w) break;
     for (const c of w) add(c);
   }
   while (chars.length < charTiles) {
-    const c = pickFrom(POOLS[pool], room);
+    const c = pickFrom(SPOKEN_POOL, room);
     if (!c) fail("字池不够配牌");
     add(c as string);
   }
@@ -253,7 +273,7 @@ export function createWM(names: string[], opts: { seed: number; dealer: number; 
   const rules = opts.rules ? normalizeRules({ ...opts.rules, pool: opts.rules.pool ?? opts.pool }) : normalizeRules({ pool: opts.pool ?? "written", chi: "next", specials: true, modes: ["sentence", "pairs"] });
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) fail(`文字麻将需要 ${MIN_PLAYERS}–${MAX_PLAYERS} 人。`);
   if (!(opts.dealer >= 0 && opts.dealer < names.length)) fail("庄家座位无效。");
-  const wall = rules.deck === 2 ? buildDeck2(opts.seed, rules.pool, rules.specials) : buildDeck(opts.seed, POOLS[rules.pool], rules.specials);
+  const wall = rules.deck === 2 ? buildDeck2(opts.seed, rules.packs, rules.specials) : buildDeck(opts.seed, POOLS[rules.pool], rules.specials);
   const players: Player[] = names.map((name) => ({ name, hand: [], discards: [] }));
   for (let r = 0; r < HAND; r++) for (let i = 0; i < names.length; i++) players[(opts.dealer + i) % names.length].hand.push(wall.shift()!);
   const s: WMState = {

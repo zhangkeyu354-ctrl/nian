@@ -130,9 +130,22 @@ try {
 
   // 新房间默认：口语版、只吃上家、有特殊牌、三种胡法都开
   const r0 = (await snap(b)).rules;
-  assert.deepEqual(r0, { pool: "spoken", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"] }, "新房默认设置");
+  assert.deepEqual(r0, { pool: "spoken", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"], packs: [] }, "新房默认设置");
   assert.equal(await b.getByTestId("wm-set-chi-all").isDisabled(), true, "非房主不能改设置");
   await shot(a, "01-房主-房间设置默认"); await shot(b, "02-玩家-房间设置默认");
+
+  // 主题字库：最多 3 个，第 4 个提示；取消一个后可再选
+  assert.equal(await b.getByTestId("wm-set-pack-animal").isDisabled(), true, "非房主不能选主题字库");
+  for (const id of ["animal", "food", "net"]) await a.getByTestId("wm-set-pack-" + id).click();
+  await until(async () => (await snap(c)).rules.packs.join() === "animal,food,net", "玩家看到主题字库");
+  await a.getByTestId("wm-set-pack-poem").click();
+  await a.getByText("主题字库最多选 3 个").first().waitFor();
+  await a.getByTestId("wm-set-pack-net").click();
+  await until(async () => (await snap(b)).rules.packs.join() === "animal,food", "取消一个主题");
+  assert.equal(await b.getByTestId("wm-set-pack-food").getAttribute("aria-pressed"), "true");
+  await a.getByTestId("wm-packs").scrollIntoViewIfNeeded(); await b.getByTestId("wm-packs").scrollIntoViewIfNeeded();
+  await shot(a, "02b-房主-主题字库"); await shot(b, "02c-玩家-主题字库");
+  results.push("主题字库：房主勾选、最多 3 个、玩家实时看到且不能改");
 
   await a.getByTestId("wm-set-chi-all").click();
   await a.getByTestId("wm-set-specials-off").click();
@@ -234,7 +247,7 @@ try {
   await a.getByTestId("wm-again").click();
   for (const p of pages) await p.getByTestId("wm-game").waitFor();
   const v2 = (await snap(b)).view;
-  assert.deepEqual(v2.rules, { pool: "spoken", chi: "all", specials: false, modes: ["words32"], deck: 2 }, "再来一局设置保留");
+  assert.deepEqual(v2.rules, { pool: "spoken", chi: "all", specials: false, modes: ["words32"], packs: ["animal", "food"], deck: 2 }, "再来一局设置保留");
   results.push("再来一局：设置保留");
 } catch (e) {
   console.error(e);

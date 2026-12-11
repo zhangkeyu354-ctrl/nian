@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
   type CharPoolId,
-  DEFAULT_RULES, DECK_VERSION, MODES, type WMRules, normalizeRules,
+  DEFAULT_RULES, DECK_VERSION, MAX_PACKS, MODES, PACK_IDS, type WMRules, normalizeRules,
   MAX_PLAYERS, MIN_PLAYERS, botDiscard, createWM, nextDealer, reduceWM, viewForWM,
   type Command, type WMState,
 } from "../../../packages/word-mahjong/src/index.ts";
@@ -109,8 +109,12 @@ export class WMRoom {
       if (r.chi !== undefined && r.chi !== "next" && r.chi !== "all") fail("BAD_ACTION");
       if (r.specials !== undefined && typeof r.specials !== "boolean") fail("BAD_ACTION");
       if (r.modes !== undefined && (!Array.isArray(r.modes) || !r.modes.length || !r.modes.every((m) => (MODES as readonly string[]).includes(m)))) fail("BAD_ACTION");
+      if (r.packs !== undefined && (!Array.isArray(r.packs) || r.packs.length > MAX_PACKS || !r.packs.every((p) => (PACK_IDS as readonly string[]).includes(p)))) fail("BAD_ACTION");
       const cur = this.rules();
-      this.file.rules = { chi: r.chi ?? cur.chi, specials: r.specials ?? cur.specials, modes: r.modes ? MODES.filter((m) => r.modes!.includes(m)) : cur.modes };
+      this.file.rules = {
+        chi: r.chi ?? cur.chi, specials: r.specials ?? cur.specials, modes: r.modes ? MODES.filter((m) => r.modes!.includes(m)) : cur.modes,
+        packs: r.packs ? PACK_IDS.filter((p) => r.packs!.includes(p)) : cur.packs,
+      };
     } else if (t === "START") {
       const n = this.file.players.length;
       if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("WM_COUNT");
@@ -261,7 +265,7 @@ export class WMRoomStore {
     const room = new WMRoom({
       game: "word-mahjong", code, createdAt: new Date().toISOString(), stage: "lobby", hostId: null, players: [],
       match: 0, seed: 0, lineup: [], dealerId: null, dealer: 0, wins: {}, exhausts: 0, scored: false, commands: [],
-      pool: DEFAULT_RULES.pool, rules: { chi: DEFAULT_RULES.chi, specials: DEFAULT_RULES.specials, modes: [...DEFAULT_RULES.modes] },
+      pool: DEFAULT_RULES.pool, rules: { chi: DEFAULT_RULES.chi, specials: DEFAULT_RULES.specials, modes: [...DEFAULT_RULES.modes], packs: [] },
     });
     this.rooms.set(code, room);
     this.save(room);

@@ -2,8 +2,8 @@ import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
-  CLAIM_MS, HAND, MAX_PLAYERS, POOL_NAME, POOL_HINT, MIN_PLAYERS, MODE_NAME, MODE_HINT, MODE_GROUPS, MODES, CHI_NAME, PUNCT, VOTE_MS, ARRANGE_MS, handKey, renderDeclaration,
-  type CharPoolId, type ChiRule, type Declaration, type Mode, type Tile, type WMEvent, type WMRules, type WMView,
+  CLAIM_MS, HAND, MAX_PLAYERS, MAX_PACKS, PACK_IDS, PACK_TILES, PACKS, SKELETON, SKELETON_COPIES, MIN_PLAYERS, MODE_NAME, MODE_HINT, MODE_GROUPS, MODES, CHI_NAME, PUNCT, VOTE_MS, ARRANGE_MS, handKey, renderDeclaration,
+  type PackId, type ChiRule, type Declaration, type Mode, type Tile, type WMEvent, type WMRules, type WMView,
 } from "../../../../packages/word-mahjong/src/index.ts";
 import { WM_EMOTES, type WMClientCommand, type WMRoomSnapshot } from "../../../../packages/shared/src/wm-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
@@ -167,10 +167,15 @@ function Lobby({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
   );
 }
 
-/** 房间设置：字池、胡法、吃牌、特殊牌。房主可改，其他人只看 */
+/** 房间设置：主题字库、胡法、吃牌、特殊牌。房主可改，其他人只看 */
 function Settings({ snap, host, act }: { snap: WMRoomSnapshot; host: boolean; act: (a: Parameters<Net["lobby"]>[0]) => Promise<void> }) {
   const r = snap.rules;
-  const setRules = (patch: Partial<Pick<WMRules, "chi" | "specials" | "modes">>) => act({ type: "SET_RULES", rules: patch });
+  const setRules = (patch: Partial<Pick<WMRules, "chi" | "specials" | "modes" | "packs">>) => act({ type: "SET_RULES", rules: patch });
+  const togglePack = (id: PackId) => {
+    const on = r.packs.includes(id);
+    if (!on && r.packs.length >= MAX_PACKS) { toast(`主题字库最多选 ${MAX_PACKS} 个`, "warn", 1600); return; }
+    void setRules({ packs: on ? r.packs.filter((x) => x !== id) : PACK_IDS.filter((x) => x === id || r.packs.includes(x)) });
+  };
   const toggleMode = (m: Mode) => {
     const on = r.modes.includes(m);
     if (on && r.modes.length === 1) { toast("至少要留一种胡法", "warn", 1600); return; }
@@ -179,16 +184,20 @@ function Settings({ snap, host, act }: { snap: WMRoomSnapshot; host: boolean; ac
   return (
     <section className="wm-sec wm-settings" data-testid="wm-settings">
       <h4>房间设置 <small>{host ? "房主设置，开局前可改" : "房主来定"}</small></h4>
-      <div className="wm-set" data-testid="wm-pool">
-        <span className="wm-set-label">字池</span>
+      <div className="wm-set" data-testid="wm-packs">
+        <span className="wm-set-label">主题字库 <small>可多选，最多 {MAX_PACKS} 个</small></span>
         <div className="wm-pool-row">
-          {(["spoken", "mixed", "written"] as CharPoolId[]).map((id) => (
-            <button key={id} className={"wm-btn wm-pool-btn" + (r.pool === id ? " on" : "")} disabled={!host} aria-pressed={r.pool === id}
-              onClick={() => { if (r.pool !== id) void act({ type: "SET_POOL", pool: id }); }}>
-              <b>{POOL_NAME[id]}</b><small>{POOL_HINT[id]}</small>
-            </button>
-          ))}
+          {PACK_IDS.map((id) => {
+            const on = r.packs.includes(id);
+            return (
+              <button key={id} className={"wm-btn wm-pool-btn wm-check" + (on ? " on" : "")} disabled={!host} aria-pressed={on} data-testid={"wm-set-pack-" + id}
+                onClick={() => togglePack(id)}>
+                <b>{PACKS[id].name}</b><small>{PACKS[id].sample}</small>
+              </button>
+            );
+          })}
         </div>
+        <small className="wm-set-hint">{r.packs.length ? `基础牌库（最常用的字）＋${r.packs.map((p) => PACKS[p].name).join("、")}，每个主题约 ${PACK_TILES} 张` : "只用基础牌库：最常用的字，好凑好胡"}</small>
       </div>
       <div className="wm-set" data-testid="wm-modes">
         <span className="wm-set-label">胡法 <small>可多选</small></span>
@@ -230,9 +239,9 @@ function RulesModal({ rules, onClose }: { rules: WMRules; onClose: () => void })
     <div className="wm-modal" role="dialog" aria-label="文字麻将规则" onClick={onClose}>
       <div className="wm-modal-card" onClick={(e) => e.stopPropagation()}>
         <h3>文字麻将规则</h3>
-        <p className="wm-hint">以下按本房间设置：{POOL_NAME[rules.pool]} · {rules.modes.map((m) => MODE_NAME[m]).join("、")} · {CHI_NAME[rules.chi]} · {rules.specials ? "有特殊牌" : "无特殊牌"}</p>
+        <p className="wm-hint">以下按本房间设置：{rules.packs.length ? "主题：" + rules.packs.map((p) => PACKS[p].name).join("、") : "基础牌库"} · {rules.modes.map((m) => MODE_NAME[m]).join("、")} · {CHI_NAME[rules.chi]} · {rules.specials ? "有特殊牌" : "无特殊牌"}</p>
         <ul>
-          <li>{rules.specials ? "一副 136 张：常用汉字 132 张（同一个字最多 4 张，每局重新配），白板 2 张，左箭头 2 张。" : "一副 136 张常用汉字（同一个字最多 4 张，每局重新配），没有特殊牌。"}</li>
+          <li>{rules.specials ? "一副 136 张：汉字 132 张，白板 2 张，左箭头 2 张。" : "一副 136 张全是汉字，没有特殊牌。"}每局重新配：「{SKELETON}」这 {SKELETON.length} 个常用字固定各 {SKELETON_COPIES} 张，{rules.packs.length ? `每个主题字库约 ${PACK_TILES} 张，` : ""}其余按常用词成对放进去，同一个字最多 4 张。</li>
           <li>2–4 人。每人 13 张，庄家先摸。轮到你自动摸一张，然后可以胡，或打出一张。手牌随时可以按住拖动排顺序。</li>
           <li><b>吃</b>：{rules.chi === "next" ? "只有下家能吃上家刚打出的牌" : "任何人都能吃刚打出的牌，几个人都要吃时离出牌人最近的先吃"}（不要求成词），吃了不摸牌，照样打一张，之后从你往下轮。没有碰。</li>
           <li><b>胡</b>：别人打出的牌任何人都能拿来胡，胡比吃优先；几个人同时喊胡，离出牌人最近的下家方向优先。</li>
