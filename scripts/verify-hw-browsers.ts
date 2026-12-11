@@ -75,18 +75,18 @@ await p0.fill(".hw-form input", names[0]);
 await p0.click("text=创建房间");
 await p0.waitForSelector(".hw-code");
 const code = (await p0.textContent(".hw-code b"))!.trim();
+// 默认 4 座：先调到 N，第 5 人以后才坐得进来
+while (Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, "")) !== N) {
+  const now = Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, ""));
+  await p0.click(now < N ? '[aria-label="增加一个座位"]' : '[aria-label="减少一个座位"]');
+  await p0.waitForTimeout(150);
+}
 for (let i = 1; i < N; i++) {
   await pages[i].goto(`${URL}/?game=hw&room=${code}`);
   await pages[i].waitForSelector("text=坐进房间");
   await pages[i].fill(".hw-form input", names[i]);
   await pages[i].click("text=坐进房间");
   await pages[i].waitForSelector(".hw-seats");
-}
-// 默认 4 座：调到 N
-while (Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, "")) !== N) {
-  const now = Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, ""));
-  await p0.click(now < N ? '[aria-label="增加一个座位"]' : '[aria-label="减少一个座位"]');
-  await p0.waitForTimeout(150);
 }
 await p0.click(".hw-seg.three >> text=20 分");
 
