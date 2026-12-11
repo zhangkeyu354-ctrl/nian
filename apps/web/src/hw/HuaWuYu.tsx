@@ -521,7 +521,7 @@ function useFitGrid(n: number, on: boolean, key: string) {
         const w = Math.min((W - (c - 1) * gap) / c, ((H - (rows - 1) * gap) / rows - below) / 1.5);
         if (w > best.w) best = { cols: c, w };
       }
-      setFit((f) => (f && f.cols === best.cols && Math.abs(f.w - best.w) < 1 ? f : { cols: best.cols, w: Math.max(48, Math.floor(best.w)) }));
+      setFit((f) => (f && f.cols === best.cols && Math.abs(f.w - best.w) < 1 ? f : { cols: best.cols, w: Math.max(24, Math.floor(best.w)) }));
     };
     measure();
     const t = setTimeout(measure, 60), t2 = setTimeout(measure, 450);
@@ -771,7 +771,7 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
         </Grid>
       )}
       {open !== null && <Preview ids={l.table.map((t) => t.card)} index={open} onIndex={setOpen} onClose={() => setOpen(null)} tags={tag} />}
-      <ul className="hw-gains">
+      <ul className={"hw-gains" + (l.gains.filter(Boolean).length > 6 ? " many" : "")}>
         {l.gains.map((g, i) => (g ? <li key={i} style={{ "--pc": ink(i) } as React.CSSProperties}><b>{i === me ? "我" : name(i)}</b><em>+{g}</em><small>{gainWhy(l, i, v.variant)}</small></li> : null))}
         {l.gains.every((g) => !g) && <li className="sad">这一轮谁都没得分</li>}
       </ul>

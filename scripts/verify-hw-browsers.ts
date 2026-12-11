@@ -79,18 +79,18 @@ await p0.click("text=创建房间");
 await p0.waitForSelector(".hw-code");
 const code = (await p0.textContent(".hw-code b"))!.trim();
 if (VARIANT !== "经典") { await p0.click(`.hw-seg.two >> text=${VARIANT}`); await p0.waitForFunction((v) => document.querySelector(".hw-seg.two button.on b")?.textContent?.startsWith(v), VARIANT); }
+// 默认 4 座：调到 N
+while (Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, "")) !== N) {
+  const now = Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, ""));
+  await p0.click(now < N ? '[aria-label^="增加"]' : '[aria-label^="减少"]');
+  await p0.waitForTimeout(150);
+}
 for (let i = 1; i < N; i++) {
   await pages[i].goto(`${URL}/?game=hw&room=${code}`);
   await pages[i].waitForSelector("text=坐进房间");
   await pages[i].fill(".hw-form input", names[i]);
   await pages[i].click("text=坐进房间");
   await pages[i].waitForSelector(".hw-seats");
-}
-// 默认 4 座：调到 N
-while (Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, "")) !== N) {
-  const now = Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, ""));
-  await p0.click(now < N ? '[aria-label^="增加"]' : '[aria-label^="减少"]');
-  await p0.waitForTimeout(150);
 }
 await p0.click(".hw-seg.three >> text=20 分");
 
