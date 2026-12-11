@@ -728,7 +728,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
                   });
                   setBusy(false);
                   if (!r.ok) setError(r.error);
-                  else if (r.pending) setError("等待房主或其他玩家上线确认");
+                  else if (r.pending) setError("等待房主确认是你本人");
                   else {
                     localStorage.setItem("dm-name", name);
                     localStorage.setItem("dm-token-" + code, r.token);

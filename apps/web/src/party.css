@@ -342,3 +342,5 @@
 .party-detail>.party-cover,.party-launch-card>.party-cover,.party-wait>.party-cover{aspect-ratio:16/9}
 /* 2026-12-10 人数不够的游戏卡片和其他卡片同款，不再套一层方框、封面变小 */
 .party-games button.limited{display:block;min-width:0;min-height:0;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+
+.party-name-taken{display:flex;flex-direction:column;gap:10px;max-width:420px;margin:18px 0}.party-name-taken p{margin:0 0 4px;font-size:1.05rem}.party-name-taken button{min-height:46px;text-align:center}

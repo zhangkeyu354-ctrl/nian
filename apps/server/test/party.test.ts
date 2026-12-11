@@ -183,3 +183,21 @@ it("maps winning seat indices to shared team points", () => {
   const base: PartyAdapter = { game: "teams", min: 4, max: 4, bots: false, start: () => ({ code: "TEST", seats: [] }), result: () => ({ finished: true, ranking: [2, 0, 3, 1] }) };
   expect(withWinnerPoints(base, () => [0, 2]).result("TEST")?.points).toEqual([4, 0, 4, 0]);
 });
+
+it("同名加入先问本人：不自动发起认领，换名字加入或在线时拒绝认领", async () => {
+  const { client } = await setup(); const a = await client(), b = await client(), c = await client();
+  const first = await emit(a, "party:create", { name: "小熊" });
+  let offered = false;
+  a.on("seat:reclaim-offer", () => { offered = true; });
+  const taken = await emit(b, "party:join", { code: first.code, name: "小熊" });
+  expect(taken).toMatchObject({ ok: true, nameTaken: "小熊" });
+  expect(taken.token).toBeUndefined();
+  const renamed = await emit(b, "party:join", { code: first.code, name: "小熊", generatedName: true });
+  expect(renamed.ok).toBe(true);
+  expect(renamed.snapshot.members.map((m: { name: string }) => m.name)).toEqual(["小熊", "小熊2"]);
+  const reclaim = await emit(c, "party:join", { code: first.code, name: "小熊", reclaim: true });
+  expect(reclaim.ok).toBe(false);
+  expect(reclaim.error).toContain("正在线上");
+  await new Promise(resolve => setTimeout(resolve, 100));
+  expect(offered).toBe(false);
+});

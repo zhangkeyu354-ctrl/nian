@@ -272,7 +272,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
     setBusy(true);
     try {
       const r = await request("dp:claim", { code, name });
-      if (r.pending) { setError("等待房主或其他玩家上线确认"); return; }
+      if (r.pending) { setError("等待房主确认是你本人"); return; }
       localStorage.setItem("dp-token-" + code, r.token);
       localStorage.setItem("dp-name", name);
       setSnap(r.snapshot);

@@ -40,32 +40,40 @@ for (const game of games.length ? games : ["dd", "du", "nn", "ps", "sk", "sp", "
     await act(host, owner.token, "START");
     const before = ok(await call(original, "join", { code, token: guest.token })).snapshot;
     assert(before.view);
-    const offered = next(original, "seat:reclaim-offer");
+    // 2026-12-12：本人在线时不弹框，直接提示名字被占用；原设备离线后由房主确认
+    assert.match((await call(replacement, "claim", { code, name: " guest " })).error, /正在线上/);
+    original.disconnect();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const offered = next(host, "seat:reclaim-offer");
     assert(ok(await call(replacement, "claim", { code, name: " guest " })).pending);
     const offer = await offered;
-    assert.equal(offer.originalDevice, true);
+    assert.equal(offer.originalDevice, false);
     const accepted = next(replacement, "seat:reclaim-result");
-    ok(await common(original, `seat:reclaim-decide:${game}`, { code, id: offer.id, allow: true }));
+    ok(await common(host, `seat:reclaim-decide:${game}`, { code, id: offer.id, allow: true }));
     const { token } = await accepted;
     assert(token && token !== guest.token);
     const after = ok(await call(replacement, "join", { code, token })).snapshot;
     assert.equal(after.mySeat, before.mySeat);
     assert.equal(after.nextSeq, before.nextSeq);
     if (before.version === after.version) assert.deepEqual(after.view, before.view);
+    original.connect();
+    await new Promise(resolve => original.once("connect", resolve));
     const revoked = await call(original, "join", { code, token: guest.token });
     assert.equal(revoked.replaced, true);
     assert.equal(revoked.snapshot.view, null);
     assert.match((await common(replacement, `room:dissolve:${game}`, { code })).error, /只有房主/);
-    const offerBeforeDissolve = next(replacement, "seat:reclaim-offer");
+    replacement.disconnect();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const offerBeforeDissolve = next(host, "seat:reclaim-offer");
     assert(ok(await call(probe, "claim", { code, name: "Guest" })).pending);
     await offerBeforeDissolve;
-    const closed = next(replacement, `room:dissolved:${game}`);
+    const closed = next(original, `room:dissolved:${game}`);
     const canceled = next(probe, "seat:reclaim-result");
     ok(await common(host, `room:dissolve:${game}`, { code }));
     assert.equal((await closed).code, code);
     assert.equal((await canceled).error, "房间已解散");
     assert.equal((await call(probe, "join", { code })).ok, false);
-    console.log(`PASS ${game}: active reclaim, seat and action sequence preserved, old credential revoked, host-only dissolve`);
+    console.log(`PASS ${game}: active reclaim (host approval after old device left), seat and action sequence preserved, old credential revoked, host-only dissolve`);
   } finally {
     for (const socket of [host, original, replacement, probe, ...fillers]) socket.disconnect();
   }

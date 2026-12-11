@@ -118,7 +118,7 @@ export function useTWRoom(credentials?: { code?: string; token?: string }) {
   const claim = async (name: string) => {
     const a = await request(E.claim, { code: code.current, name });
     if (a.pending) {
-      setError("等待房主或其他玩家上线确认");
+      setError("等待房主确认是你本人");
       return false;
     }
     if (a.ok && a.token) {

@@ -79,12 +79,18 @@ for (const game of selected.length ? selected : games) {
       const match = previous.snapshot ?? previous.data;
       assert(match.view || (game === "ba" && match.round), `${game}: actual match must be running`);
     }
-    const offer = next(old, "seat:reclaim-offer");
-    assert(ok(await call(replacement, "party:join", { code: party.code, name: " gUeSt " }), game).pending, game);
+    // 2026-12-12：本人在线时不再弹框，直接告诉申请人名字被占用；同名加入要明确选择「接回」
+    const busy = ok(await call(replacement, "party:join", { code: party.code, name: " gUeSt " }), game);
+    assert.equal(busy.nameTaken, "gUeSt", game);
+    assert.equal((await call(replacement, "party:join", { code: party.code, name: " gUeSt ", reclaim: true })).ok, false, game);
+    old.disconnect();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const offer = next(host, "seat:reclaim-offer");
+    assert(ok(await call(replacement, "party:join", { code: party.code, name: " gUeSt ", reclaim: true }), game).pending, game);
     const offered = await offer;
-    assert(offered.originalDevice, game);
+    assert(!offered.originalDevice, game);
     const approved = next(replacement, "seat:reclaim-result");
-    ok(await call(old, "seat:reclaim-decide:party", { ...offered, allow: true }), game);
+    ok(await call(host, "seat:reclaim-decide:party", { ...offered, allow: true }), game);
     const { token } = await approved;
     assert(token && token !== member.token, game);
     const current = ok(await call(replacement, "party:join", { code: party.code, token }), game);
@@ -94,6 +100,8 @@ for (const game of selected.length ? selected : games) {
     const recovered = ok(await call(replacement, event, { code: current.enter.code, token: current.enter.token }), game);
     assert.notEqual(player(recovered.snapshot ?? recovered.data), null, game);
     assert.equal(player(recovered.snapshot ?? recovered.data), player(previous.snapshot ?? previous.data), game);
+    old.connect();
+    await new Promise(resolve => old.once("connect", resolve));
     assert.equal((await call(old, "party:join", { code: party.code, token: member.token })).ok, false, game);
     const revoked = await call(old, event, { code: oldSeat.code, token: oldSeat.token });
     assert(!revoked.ok || revoked.replaced || player(revoked.snapshot ?? revoked.data) === null, game);

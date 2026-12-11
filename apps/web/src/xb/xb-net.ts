@@ -118,7 +118,7 @@ export function useXB(code: string, partyToken?: string) {
     try {
       const r = await send(event, data);
       if (r.pending) {
-        setError("等待房主或其他玩家上线确认");
+        setError("等待房主确认是你本人");
         return null;
       }
       if (r.snapshot) setSnapshot(r.snapshot);
