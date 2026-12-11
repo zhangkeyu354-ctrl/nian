@@ -531,7 +531,7 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
       }
       onClickCapture={() => feel("tap")}
     >
-      <div className="nd-shell">
+      <div className={`nd-shell ${s && me !== null ? "nd-in-room" : ""}`}>
         <header className="nd-top">
           <a href="/?game=nd" aria-label="脑洞量表首页">
             脑洞量表<small>TOP TEN</small>
@@ -918,7 +918,7 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
                         {v.phase === "ANSWER" && (
                           <>
                             {captain ? (
-                              <div className="nd-wait-cards">
+                              <div className={`nd-wait-cards ${v.players.length > 7 ? "crowded" : ""}`}>
                                 <h1>等大家写卡</h1>
                                 <p>大家交齐后，答题卡会一起亮相。</p>
                                 <div className="nd-wait-card-grid">

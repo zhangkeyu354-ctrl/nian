@@ -201,7 +201,7 @@ async function synced() {
 }
 async function primary(i: number) {
   const before = snaps[i]!.version;
-  await pages[i].locator(".nd-primary").click();
+  await pages[i].locator(".nd-action .nd-primary").click();
   await until(() => snaps[i]!.version > before);
   await synced();
 }
@@ -223,6 +223,17 @@ async function capture(p: Page, key: string) {
     stageEndGap: number | null = null,
     topicLines: number | null = null;
   if (await p.locator(".nd-layout").count()) {
+    // In a room the page is one screen: an extra in-flow bar must not push the
+    // header off the top (the 2026-12-10 暂离/解散房间 row did exactly that).
+    const page = await p.evaluate(() => ({
+      tall: document.documentElement.scrollHeight,
+      y: scrollY,
+      h: innerHeight,
+    }));
+    assert.ok(
+      page.tall <= page.h + 1 && page.y === 0,
+      `page taller than the screen ${key}: ${JSON.stringify(page)}`,
+    );
     const compact = await p
       .locator(".nd-seats")
       .evaluate((e) => e.getBoundingClientRect().height);
@@ -272,11 +283,15 @@ async function capture(p: Page, key: string) {
   }
   if (layout.w === 1280 && (await p.locator(".nd-sidebar").count())) {
     const b = await p.locator(".nd-sidebar").boundingBox();
+    // The sidebar fills the layout, which ends at the bottom of the screen.
+    const room = await p.locator(".nd-layout").boundingBox();
     assert.ok(
       b &&
+        room &&
         Math.abs(b.width - 320) < 1 &&
-        Math.abs(b.height - (layout.h - 52)) < 2,
-      `desktop sidebar ${key}`,
+        Math.abs(b.height - room.height) < 2 &&
+        Math.abs(room.y + room.height - layout.h) < 2,
+      `desktop sidebar ${key}: ${JSON.stringify({ b, room })}`,
     );
   }
   if (key.includes("review-")) {
@@ -328,7 +343,8 @@ async function capture(p: Page, key: string) {
         "img,svg,textarea,.nd-writing-card,.nd-flip,[data-order-seat],.nd-wait-card-grid,.nd-answer-progress span",
       )) {
         const r = node.getBoundingClientRect();
-        if (r.width && r.height)
+        // Scrolled out of the stage: not on screen, so not part of any blank gap.
+        if (r.width && r.height && r.bottom > bounds.top && r.top < bounds.bottom)
           intervals.push([
             Math.max(r.top, bounds.top),
             Math.min(r.bottom, bounds.bottom),
@@ -343,13 +359,102 @@ async function capture(p: Page, key: string) {
       }
       return Math.max(max, bounds.bottom - end);
     });
-    assert.ok(
-      portraitMaxBlank <= 120,
-      `portrait blank over 120px ${key}: ${portraitMaxBlank}`,
-    );
   }
+  // Text drawn on top of other text. The 9-player captain-waiting screenshot showed
+  // its heading under the topic card for weeks without any check failing; the old
+  // checks only measured blank space and overflow, never text-on-text.
+  // Let entrance animations settle first; mid-slide headings are not a layout bug.
+  await p.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => {})),
+      ),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]),
+  );
+  const overlaps = await p.locator(".nd-world").evaluate((world) => {
+    (globalThis as any).__name ??= (fn: unknown) => fn; // tsx helper, absent on pages without the init script
+    const boxes: { el: Element; r: DOMRect; text: string }[] = [];
+    // An open modal sits in the top layer and covers everything else.
+    const root = document.querySelector("dialog[open]") ?? world;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode;
+      const el = node.parentElement!;
+      const text = node.textContent?.trim();
+      if (!text || el.closest(".nd-flip,.dm-banner,[aria-hidden='true'],dialog:not([open])"))
+        continue;
+      // .dm-banner is the short phase flash that is meant to sit over the page.
+      // A closed <details> still reports rects for its hidden body in Chromium.
+      if (el.closest("details:not([open])") && !el.closest("summary")) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      // Text scrolled out of a scrolling panel is clipped, not drawn under the dock.
+      let clip = new DOMRect(0, 0, innerWidth, innerHeight);
+      for (let up: Element | null = el; up && up !== root.parentElement; up = up.parentElement) {
+        const o = getComputedStyle(up);
+        if (o.overflowX === "visible" && o.overflowY === "visible") continue;
+        const c = up.getBoundingClientRect();
+        const left = Math.max(clip.left, c.left),
+          top = Math.max(clip.top, c.top);
+        clip = new DOMRect(
+          left,
+          top,
+          Math.min(clip.right, c.right) - left,
+          Math.min(clip.bottom, c.bottom) - top,
+        );
+      }
+      for (const raw of range.getClientRects()) {
+        const left = Math.max(raw.left, clip.left),
+          top = Math.max(raw.top, clip.top);
+        const r = new DOMRect(
+          left,
+          top,
+          Math.min(raw.right, clip.right) - left,
+          Math.min(raw.bottom, clip.bottom) - top,
+        );
+        if (r.width > 1 && r.height > 1) boxes.push({ el, r, text });
+      }
+    }
+    function coverOf(el: Element) {
+      for (let up: Element | null = el; up && up !== root; up = up.parentElement) {
+        const c = getComputedStyle(up);
+        if (c.position !== "sticky" && c.position !== "fixed") continue;
+        const alpha = c.backgroundColor.match(/[\d.]+/g)?.[3];
+        if (c.backgroundColor !== "rgba(0, 0, 0, 0)" && (alpha === undefined || Number(alpha) > 0.9))
+          return up;
+      }
+      return null;
+    }
+    const hits: string[] = [];
+    for (let a = 0; a < boxes.length; a++)
+      for (let b = a + 1; b < boxes.length; b++) {
+        const A = boxes[a],
+          B = boxes[b];
+        if (A.el === B.el) continue;
+        // A sticky header with a solid background is meant to cover what scrolls under it.
+        if (!!coverOf(A.el) !== !!coverOf(B.el)) continue;
+        const w = Math.min(A.r.right, B.r.right) - Math.max(A.r.left, B.r.left),
+          h = Math.min(A.r.bottom, B.r.bottom) - Math.max(A.r.top, B.r.top);
+        if (w > 4 && h > 4)
+          hits.push(
+            `「${A.text}」×「${B.text}」 ${A.el.tagName}.${A.el.className} ${[A.r, B.r].map((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(",")).join(" / ")}`,
+          );
+      }
+    return hits;
+  });
   layoutChecks++;
   const evidence = await assertUiShot(p, join(out, key + ".png"), "body");
+  assert.deepEqual(overlaps, [], `text overlaps text ${key}`);
+  assert.ok(
+    portraitMaxBlank === null || portraitMaxBlank <= 120,
+    `portrait blank over 120px ${key}: ${portraitMaxBlank}`,
+  );
   screens.push({
     key,
     ...layout,
@@ -715,7 +820,10 @@ async function sort(n: number, shot: boolean, descending = false) {
   await until(() => snaps[0]!.view!.phase === "REVEAL");
 }
 try {
-  for (const n of [4, 6, 9]) {
+  // ND_UI_COUNTS=8,9 ND_UI_WAIT_ONLY=1 checks just the writing-phase screens of big rooms.
+  const counts = (process.env.ND_UI_COUNTS ?? "4,6,9").split(",").map(Number);
+  const waitOnly = process.env.ND_UI_WAIT_ONLY === "1";
+  for (const n of counts) {
     contexts = [];
     pages = [];
     snaps = [];
@@ -792,11 +900,11 @@ try {
     }
     for (let i = 0; i < n; i++) await primary(i);
     await primary(0);
-    await screenPhase(n, "choose-topic");
+    if (!waitOnly) await screenPhase(n, "choose-topic");
     await pages[0].locator(".nd-choices>button").first().click();
-    await screenPhase(n, "choose-topic-selected");
+    if (!waitOnly) await screenPhase(n, "choose-topic-selected");
     assert.equal(
-      await pages[0].locator(".nd-primary").textContent(),
+      await pages[0].locator(".nd-action .nd-primary").textContent(),
       "就选题目 A",
     );
     assert.equal(
@@ -805,6 +913,15 @@ try {
     );
     checks.push(`${n}: topic selection labels and bright confirmation`);
     await primary(0);
+    if (waitOnly) {
+      await until(() => snaps[0]?.view?.phase === "ANSWER");
+      const cap = snaps[0]!.view!.captain;
+      await screenPhase(n, "captain-waiting", cap);
+      await screenPhase(n, "writing", (cap + 1) % n);
+      checks.push(`${n}: captain-waiting and writing screens have no text on text`);
+      for (const c of contexts) await c.close();
+      continue;
+    }
     await answer(n, true);
     // Reconnect by a real page reload, preserving the same credential and own number.
     const mine = snaps[1]!.view!.myNumber;
@@ -938,7 +1055,7 @@ try {
           if (round === 1 && target === (cap + 1) % n) {
             await screenPhase(n, "expert-guess-selected", cap);
             assert.ok(
-              (await pages[cap].locator(".nd-primary").textContent())?.includes(
+              (await pages[cap].locator(".nd-action .nd-primary").textContent())?.includes(
                 `确认：${target + 1}号 `,
               ),
             );
