@@ -7,6 +7,9 @@ import { mkdirSync } from "node:fs";
 const URL = process.env.HW_URL ?? "http://127.0.0.1:3000";
 const OUT = process.env.SHOTS ?? "docs/hua-wu-yu/screens";
 const N = Number(process.env.N ?? 4);
+/** 玩法：经典 / 双票 / 派对 / 组队（中文名） */
+const VARIANT = process.env.VARIANT ?? "经典";
+const TWO = N === 3 && (VARIANT === "经典" || VARIANT === "双票");
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PW_EXEC || undefined });
 const pages: Page[] = [];
@@ -68,13 +71,14 @@ const sizes = async (i: number, label: string) => {
 };
 
 const p0 = pages[0];
-const names = ["小红", "阿明", "大黄", "青青", "老周", "米粒", "阿豆", "七七"];
+const names = ["小红", "阿明", "大黄", "青青", "老周", "米粒", "阿豆", "七七", "毛毛", "小鱼", "阿杰", "糖糖"];
 await p0.goto(URL + "/?game=hw");
 await shot(0, "00-entry");
 await p0.fill(".hw-form input", names[0]);
 await p0.click("text=创建房间");
 await p0.waitForSelector(".hw-code");
 const code = (await p0.textContent(".hw-code b"))!.trim();
+if (VARIANT !== "经典") { await p0.click(`.hw-seg.two >> text=${VARIANT}`); await p0.waitForFunction((v) => document.querySelector(".hw-seg.two button.on b")?.textContent?.startsWith(v), VARIANT); }
 for (let i = 1; i < N; i++) {
   await pages[i].goto(`${URL}/?game=hw&room=${code}`);
   await pages[i].waitForSelector("text=坐进房间");
@@ -85,7 +89,7 @@ for (let i = 1; i < N; i++) {
 // 默认 4 座：调到 N
 while (Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, "")) !== N) {
   const now = Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, ""));
-  await p0.click(now < N ? '[aria-label="增加一个座位"]' : '[aria-label="减少一个座位"]');
+  await p0.click(now < N ? '[aria-label^="增加"]' : '[aria-label^="减少"]');
   await p0.waitForTimeout(150);
 }
 await p0.click(".hw-seg.three >> text=20 分");
@@ -104,7 +108,8 @@ async function playGame(label: string, maxRounds: number) {
       try {
         if (await p.locator(".phase-tell .hw-input input").count()) {
           await shot(i, label + "-02-tell");
-          await p.locator(".hw-grid .hw-card").nth(rounds % 6).click();
+          const hand = await p.locator(".hw-grid .hw-card").count();
+          if (hand) await p.locator(".hw-grid .hw-card").nth(rounds % hand).click();
           await shot(i, label + "-03-tell-picked");
           if (label === "text") await p.fill(".hw-input input", ["风停了", "回不去的夏天", "嘘", "一个人的派对", "远方的信"][rounds % 5]);
           await p.click(".hw-game .hw-dock .hw-primary");
@@ -112,8 +117,9 @@ async function playGame(label: string, maxRounds: number) {
           await shot(i, label + "-02b-tell-waiting");
         } else if (await p.locator(".phase-submit .hw-dock .hw-primary").count()) {
           await shot(i, label + "-04-submit");
-          const k = N === 3 ? 2 : 1;
-          for (let c = 0; c < k; c++) await p.locator(".hw-grid .hw-card").nth((i + c + rounds) % 6).click();
+          const k = TWO ? 2 : 1;
+          const hand = await p.locator(".hw-grid .hw-card").count();
+          for (let c = 0; c < k; c++) await p.locator(".hw-grid .hw-card").nth((i + c + rounds) % hand).click();
           await shot(i, label + "-05-submit-picked");
           await p.click(".hw-game .hw-dock .hw-primary");
         } else if (await p.locator(".phase-submit .hw-tellerwait").count()) {
@@ -123,6 +129,8 @@ async function playGame(label: string, maxRounds: number) {
           const cards = p.locator(".hw-grid .hw-card:not(.dim)");
           const n = await cards.count();
           await cards.nth((i * 3 + rounds) % n).click();
+          // 双票、派对说书人（陷阱）要点第二下
+          for (let t = 1; t < 3 && (await p.locator(".hw-game .hw-dock .hw-primary[disabled]").count()); t++) await cards.nth((i * 3 + rounds + t) % n).click();
           await shot(i, label + "-08-vote-picked");
           if (label === "text" && rounds === 1 && !sized) { sized = true; await sizes(i, "text-vote"); }
           // 第一轮顺便打开大图看一次
@@ -159,7 +167,7 @@ await sizes(1, "text-final");
 await p0.click("text=再来一局");
 await p0.waitForSelector(".hw-seg");
 await p0.click(".hw-seg >> text=语音");
-await p0.waitForFunction(() => document.querySelector(".hw-seg button.on b")?.textContent === "语音");
+await p0.waitForFunction(() => [...document.querySelectorAll(".hw-seg button.on b")].some((b) => b.textContent === "语音"));
 await playGame("voice", 2);
 await pages[2].click(".hw-top >> text=菜单");
 await shot(2, "voice-12-log");

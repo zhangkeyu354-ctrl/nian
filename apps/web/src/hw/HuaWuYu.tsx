@@ -6,7 +6,7 @@ import { HostKickList } from "../KickButton.tsx";
 import { feel, soundOn, setSoundOn } from "../drawing/feel.ts";
 import { RollingNumber, staggerStyle, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import type { HWSnapshot } from "../../../../packages/shared/src/hw-protocol.ts";
-import { CARD_BY_ID, MAX_CLUE_LEN, MIN_PLAYERS, MAX_PLAYERS, TARGETS, type HWRound } from "../../../../packages/hua-wu-yu/src/index.ts";
+import { CARD_BY_ID, MAX_CLUE_LEN, MIN_PLAYERS, TARGETS, VARIANTS, variantAllows, partnerOf, type HWRound, type HWVariant } from "../../../../packages/hua-wu-yu/src/index.ts";
 import { useHWRoom } from "./hw-net.ts";
 import { getNickname, setNickname } from "../nickname.ts";
 import "../fonts/zcool-xiaowei.css";
@@ -19,7 +19,15 @@ const storage = {
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
 };
 /** 玩家颜色：计分墨点、归属标签都用它 */
-const INKS = ["#c0504d", "#3f6fb5", "#d69a2d", "#4f9a6a", "#8a5bb0", "#d4743f", "#3d9aa6", "#b5577f"];
+const INKS = ["#c0504d", "#3f6fb5", "#d69a2d", "#4f9a6a", "#8a5bb0", "#d4743f", "#3d9aa6", "#b5577f", "#7a8c3c", "#5b6fd6", "#a8743a", "#3aa384"];
+const VNAME: Record<HWVariant, string> = { classic: "经典", double: "双票", party: "派对", teams: "组队" };
+const VDESC: Record<HWVariant, string> = {
+  classic: "说书人出一张图，大家混进一张，猜哪张是说书人的",
+  double: "每人两票，可以分开投，也可以押同一张翻倍",
+  party: "说书人先说线索，所有人都交图，投「最多人会选」的那张；说书人还会埋陷阱",
+  teams: "两人一队共用分数，一人交图、队友投票",
+};
+const countText = (v: HWVariant) => { const c = VARIANTS.find((x) => x.id === v)!.counts; return c.length > 3 ? `${c[0]}–${c[c.length - 1]} 人` : c.join("、") + " 人"; };
 const ink = (i: number) => INKS[i % INKS.length];
 
 /* ---------- 卡牌 ---------- */
@@ -71,8 +79,17 @@ function CardBack({ small }: { small?: boolean }) {
 
 /** 桌面上已经交出的牌（背面朝上），还没交的留空位。 */
 function Pile({ v }: { v: View }) {
-  const slots: boolean[] = [true];
-  v.players.forEach((_, i) => { if (i !== v.storyteller) for (let k = 0; k < v.submitCount; k++) slots.push(!!v.submitted[i]); });
+  const n = v.players.length;
+  let slots: boolean[];
+  if (v.variant === "party") slots = v.players.map((_, i) => !!v.submitted[i]);
+  else if (v.variant === "teams") {
+    const half = n / 2;
+    slots = [true];
+    for (let t = 0; t < half; t++) slots.push(!!v.submitted[t] || !!v.submitted[t + half]);
+  } else {
+    slots = [true];
+    v.players.forEach((_, i) => { if (i !== v.storyteller) for (let k = 0; k < v.submitCount; k++) slots.push(!!v.submitted[i]); });
+  }
   return (
     <div className="hw-pile" aria-label={`桌上已有 ${slots.filter(Boolean).length} 张牌`}>
       {slots.map((on, i) => (on ? <CardBack key={i} small /> : <span key={i} className="hw-pile-slot" />))}
@@ -128,14 +145,25 @@ function Logo({ small }: { small?: boolean }) {
         </div>
       )}
       <h1>画物语</h1>
-      {!small && <p>3–8 人 · 看图说一句话，猜猜哪张是说书人的</p>}
+      {!small && <p>3–12 人 · 看图说一句话，猜猜哪张是说书人的</p>}
     </div>
   );
 }
 
-function RulesText() {
+function VariantRules({ variant }: { variant: HWVariant }) {
+  if (variant === "double")
+    return <ol><li>流程和经典一样，但猜的人每人有<b>两票</b>：可以投两张不同的图求稳，也可以两票押同一张。不能投自己的图。</li><li><b>计分</b>：所有票都投中说书人的图，说书人 0 分，其他人各 4 分；一票都没投中，说书人 0 分，其他人各 2 分；否则说书人 3 分，每张投中的票 3 分（两票都中就是 6 分）。你的图每得一票，你加 1 分。</li></ol>;
+  if (variant === "party")
+    return <ol><li>每人 4 张图。说书人<b>先说线索、不出图</b>，然后所有人（包括说书人）各交一张最像的图。</li><li>所有人都投一票，投给你觉得<b>最多人会选</b>的那张，可以投自己的图。说书人再暗中给一张图埋<b>陷阱</b>。</li><li><b>计分</b>：投中陷阱的人 0 分；一张图只有你一个人投，0 分；其他人得「自己投的那张图的票数」。</li><li>每轮补满手牌后，所有人把手牌<b>传给下一位</b>。</li></ol>;
+  if (variant === "teams")
+    return <ol><li>两人一队，队友坐对面，<b>共用分数</b>，每人 4 张图。</li><li>说书人出图说线索后，说书人的队友交一张图；其他每队商量好由谁交图（谁先交就是谁），另一个人负责投票。说书人那队不投票，不能投自己队的图。</li><li><b>计分</b>（记到队伍）：全中或全不中，说书人队 0 分，其他队各 2 分；否则说书人队和投中的队各 3 分。每张图每得一票，交图那队加 1 分。</li></ol>;
+  return null;
+}
+
+function RulesText({ variant = "classic" }: { variant?: HWVariant }) {
   return (
     <>
+      {variant !== "classic" && <><h3 className="hw-h">本局玩法：{VNAME[variant]}</h3><VariantRules variant={variant} /><h3 className="hw-h">经典玩法</h3></>}
       <ol>
         <li>每人 6 张图卡（3 人局 7 张），只有自己看得到。大家轮流当<b>说书人</b>。</li>
         <li>说书人从手里选一张图，说<b>一句线索</b>：一个词、一句诗、一个声音都行。</li>
@@ -145,15 +173,16 @@ function RulesText() {
         <li>有人到达终局分数（20 / 30 / 40，房主选），或牌不够补时，看完这一轮就结束，分数最高的人获胜。</li>
       </ol>
       <p className="hw-note"><b>窍门</b>：线索太直白，大家都猜中，你一分没有；太玄，没人懂，也是 0 分。要说得「有人懂、有人不懂」。<b>打字模式</b>线索写在手机上；<b>语音模式</b>开着语音直接说，线索也可以顺手写一下。</p>
+      {variant === "classic" && <p className="hw-note"><b>其他玩法</b>（房间里选）：双票 3–12 人、派对 6–12 人、组队 8/10/12 人，规则来自官方。</p>}
       <p className="hw-note">部分卡图来自开源游戏 Card Stories（Farsides，画师 Tartaruga Feliz），按 CC BY-SA 3.0 授权使用，已裁成竖版卡面。</p>
     </>
   );
 }
-function Rules() {
+function Rules({ variant }: { variant?: HWVariant }) {
   return (
     <details className="hw-panel hw-rules">
       <summary>怎么玩</summary>
-      <RulesText />
+      <RulesText variant={variant} />
     </details>
   );
 }
@@ -209,7 +238,14 @@ function Lobby({ room, s }: { room: Room; s: HWSnapshot }) {
   const share = async () => {
     try { await navigator.clipboard.writeText(location.origin + "/?game=hw&room=" + s.code); toast("已复制邀请链接", "success"); } catch {}
   };
-  const set = (patch: Partial<HWSnapshot["settings"]>) => room.act({ type: "SET_SETTINGS", ...s.settings, ...patch });
+  const set = (patch: Partial<HWSnapshot["settings"]>) => room.act({ type: "SET_SETTINGS", ...s.settings, variant: s.settings.variant ?? "classic", ...patch });
+  const variant: HWVariant = s.settings.variant ?? "classic";
+  const counts = VARIANTS.find((x) => x.id === variant)!.counts;
+  const seated = Math.max(MIN_PLAYERS, s.players.length);
+  /** 换玩法时人数跟着调到这个玩法允许的、不少于已入座的最近人数 */
+  const fit = (v: HWVariant) => VARIANTS.find((x) => x.id === v)!.counts.find((c) => c >= Math.max(s.players.length, s.settings.count)) ?? VARIANTS.find((x) => x.id === v)!.counts.filter((c) => c >= s.players.length).pop();
+  const prevCount = [...counts].reverse().find((c) => c < s.settings.count && c >= seated);
+  const nextCount = counts.find((c) => c > s.settings.count);
   return (
     <main className="hw-app hw-lobby">
       <Paper />
@@ -219,6 +255,18 @@ function Lobby({ room, s }: { room: Room; s: HWSnapshot }) {
         <button className="hw-code" onClick={share}><span>房间号</span><b>{s.code}</b><small>点这里复制邀请链接</small></button>
       </header>
       <section className="hw-panel">
+        <h2 className="hw-h">玩法</h2>
+        <div className="hw-seg two" role="radiogroup">
+          {VARIANTS.map((x) => {
+            const f = fit(x.id);
+            return (
+              <button key={x.id} role="radio" aria-checked={variant === x.id} className={variant === x.id ? "on" : ""} disabled={!host || f === undefined} onClick={() => f !== undefined && set({ variant: x.id, count: f })}>
+                <b>{x.name} <small className="hw-vcount">{countText(x.id)}</small></b>
+                <small>{f === undefined ? "已入座的人太多" : VDESC[x.id]}</small>
+              </button>
+            );
+          })}
+        </div>
         <h2 className="hw-h">线索怎么说</h2>
         <div className="hw-seg" role="radiogroup">
           {(["text", "voice"] as const).map((m) => (
@@ -244,9 +292,9 @@ function Lobby({ room, s }: { room: Room; s: HWSnapshot }) {
           <h2 className="hw-h">座位 {s.players.length}/{s.settings.count}</h2>
           {host && (
             <div className="hw-stepper">
-              <button disabled={s.settings.count <= Math.max(MIN_PLAYERS, s.players.length)} onClick={() => set({ count: s.settings.count - 1 })} aria-label="减少一个座位">−</button>
+              <button disabled={prevCount === undefined} onClick={() => prevCount !== undefined && set({ count: prevCount })} aria-label="减少座位">−</button>
               <span>{s.settings.count} 人</span>
-              <button disabled={s.settings.count >= MAX_PLAYERS} onClick={() => set({ count: s.settings.count + 1 })} aria-label="增加一个座位">+</button>
+              <button disabled={nextCount === undefined} onClick={() => nextCount !== undefined && set({ count: nextCount })} aria-label="增加座位">+</button>
             </div>
           )}
         </div>
@@ -256,7 +304,7 @@ function Lobby({ room, s }: { room: Room; s: HWSnapshot }) {
             return (
               <li key={i} className={p ? (p.ready ? "ready" : "") : "empty"}>
                 <span className="hw-dot" style={{ background: p ? ink(i) : undefined }} />
-                <span className="hw-seat-name">{p ? p.name : "等待加入"}{p?.id === s.hostId && <em>房主</em>}{p && p.id === me.id && <em className="me">我</em>}</span>
+                <span className="hw-seat-name">{p ? p.name : "等待加入"}{variant === "teams" && <em className="team">第 {(i % (s.settings.count / 2)) + 1} 队</em>}{p?.id === s.hostId && <em>房主</em>}{p && p.id === me.id && <em className="me">我</em>}</span>
                 {p && <span className="hw-seat-state">{p.ready ? "已准备" : p.connected ? "未准备" : "离线"}</span>}
                 {p && p.id !== me.id && <button className="hw-ghost small" onClick={() => room.act({ type: "SWAP_SEAT", target: i })}>和 TA 换座</button>}
               </li>
@@ -265,7 +313,7 @@ function Lobby({ room, s }: { room: Room; s: HWSnapshot }) {
         </ul>
         {host && <HostKickList players={s.players} me={me.id} onKick={(id) => room.act({ type: "KICK", target: s.players.findIndex((p) => p.id === id) })} />}
       </section>
-      <Rules />
+      <Rules variant={variant} />
       <div className="hw-dock">
         <button className={me.ready ? "hw-secondary" : "hw-primary"} disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "我准备好了"}</button>
         {host && <button className="hw-primary" disabled={!allReady || room.pending} onClick={() => room.act({ type: "START" })}>{allReady ? "发牌开局" : full ? "等大家准备" : `还差 ${s.settings.count - s.players.length} 人`}</button>}
@@ -308,7 +356,7 @@ function Game({ room, s, v }: { room: Room; s: HWSnapshot; v: View }) {
   const topRef = useRef<HTMLElement>(null);
   const [panel, setPanel] = useState<null | "rules" | "log">(null);
   const [sound, setSound] = useState(soundOn());
-  const myTurn = (isT && v.phase === "TELL") || (!isT && v.phase === "SUBMIT" && !v.mySubmitted) || (!isT && v.phase === "VOTE" && !v.voted[me]);
+  const myTurn = (isT && v.phase === "TELL") || (v.phase === "SUBMIT" && v.canSubmit) || (v.phase === "VOTE" && v.voters.includes(me) && !v.voted[me]);
   const { turnFlash } = useTurnAlert(myTurn, { bannerRef: topRef });
   const prevLog = useRef(v.log.length);
   useEffect(() => {
@@ -325,7 +373,7 @@ function Game({ room, s, v }: { room: Room; s: HWSnapshot; v: View }) {
       <header ref={topRef} className={"hw-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="hw-back inline" href="/">‹ 大厅</a>
         <div className="hw-status">
-          <b>第 {v.round} 轮</b>
+          <b>第 {v.round} 轮{v.variant !== "classic" && <small className="hw-vtag">{VNAME[v.variant]}</small>}</b>
           <span>{statusLine(v, me, name)}</span>
         </div>
         <Countdown deadline={s.deadline} offset={offset} ring />
@@ -347,7 +395,7 @@ function Game({ room, s, v }: { room: Room; s: HWSnapshot; v: View }) {
               <button type="button" className="hw-secondary small" onClick={() => setPanel(null)}>关闭菜单</button>
             </div>
             <button type="button" className="hw-ghost small hw-sound" aria-pressed={sound} onClick={() => { setSoundOn(!sound); setSound(!sound); }}>{sound ? "音效：开（点一下关闭）" : "音效：关（点一下打开）"}</button>
-            {panel === "rules" ? <RulesText /> : <History log={v.log} name={name} />}
+            {panel === "rules" ? <RulesText variant={v.variant} /> : <History log={v.log} name={name} />}
           </div>
         </div>
       )}
@@ -355,12 +403,26 @@ function Game({ room, s, v }: { room: Room; s: HWSnapshot; v: View }) {
   );
 }
 
+/** 交图阶段还在等谁（组队按队显示） */
+function submitWaiting(v: View, me: number, name: (i: number) => string) {
+  const nm = (i: number) => (i === me ? "你" : name(i));
+  const n = v.players.length;
+  if (v.variant === "teams") {
+    const half = n / 2;
+    const out: string[] = [];
+    const p = partnerOf(n, v.storyteller);
+    if (!v.submitted[p]) out.push(nm(p));
+    for (let t = 0; t < half; t++) if (t !== v.storyteller % half && !v.submitted[t] && !v.submitted[t + half]) out.push(`${nm(t)}/${nm(t + half)}`);
+    return out;
+  }
+  return v.players.map((_, i) => i).filter((i) => (v.variant === "party" || i !== v.storyteller) && !v.submitted[i]).map(nm);
+}
+
 function statusLine(v: View, me: number, name: (i: number) => string) {
   const t = v.storyteller === me ? "你" : name(v.storyteller);
-  const waiting = (done: boolean[]) => v.players.map((_, i) => i).filter((i) => i !== v.storyteller && !done[i]).map((i) => (i === me ? "你" : name(i)));
-  if (v.phase === "TELL") return v.storyteller === me ? "轮到你说书：选一张图，说一句线索" : `${t} 在挑图想线索`;
-  if (v.phase === "SUBMIT") return `等 ${waiting(v.submitted).join("、") || "—"} 交图`;
-  if (v.phase === "VOTE") return `等 ${waiting(v.voted).join("、") || "—"} 投票`;
+  if (v.phase === "TELL") return v.storyteller === me ? (v.variant === "party" ? "轮到你出题：先说一句线索" : "轮到你说书：选一张图，说一句线索") : v.variant === "party" ? `${t} 在想线索` : `${t} 在挑图想线索`;
+  if (v.phase === "SUBMIT") return `等 ${submitWaiting(v, me, name).join("、") || "—"} 交图`;
+  if (v.phase === "VOTE") return `等 ${v.voters.filter((i) => !v.voted[i]).map((i) => (i === me ? "你" : name(i))).join("、") || "—"} 投票`;
   if (v.phase === "REVEAL") return `揭晓 · ${v.ready.length}/${v.players.length} 人看完了`;
   return "";
 }
@@ -393,8 +455,9 @@ function Players({ v, me, name }: { v: View; me: number; name: (i: number) => st
             <span className="hw-pname">{i === me ? "我" : name(i)}</span>
             <b><RollingNumber value={v.score[i]} /></b>
             <span className="hw-track" aria-hidden="true"><i style={{ width: `${Math.min(100, (v.score[i] / max) * 100)}%` }} /></span>
-            {i === v.storyteller && <em className="hw-tag-teller">说书</em>}
-            {done && i !== v.storyteller && <em className="hw-tag-done">✓</em>}
+            {i === v.storyteller && <em className="hw-tag-teller">{v.variant === "party" ? "出题" : "说书"}</em>}
+            {v.partner === i && <em className="hw-tag-team">队友</em>}
+            {done && (i !== v.storyteller || v.variant === "party") && <em className="hw-tag-done">✓</em>}
             {gains[i]?.d > 0 && <i key={gains[i].k} className="hw-float">+{gains[i].d}</i>}
           </li>
         );
@@ -416,15 +479,22 @@ function ClueBanner({ v, name, isT }: { v: View; name: (i: number) => string; is
 }
 
 function Stage({ room, v, me, isT, name, deadline, offset }: { room: Room; v: View; me: number; isT: boolean; name: (i: number) => string; deadline: number | null; offset: number }) {
-  if (v.phase === "TELL") return isT ? <Tell room={room} v={v} /> : <HandView v={v} note={`${name(v.storyteller)} 正在挑图想线索。先看看自己的手牌，想想哪张可能用得上。`} />;
-  if (v.phase === "SUBMIT") return isT ? <TellerWait v={v} name={name} /> : <Submit room={room} v={v} />;
+  if (v.phase === "TELL") {
+    if (isT) return v.variant === "party" ? <TellClue room={room} v={v} /> : <Tell room={room} v={v} />;
+    return <HandView v={v} note={v.variant === "party" ? `${name(v.storyteller)} 正在想线索，想好后大家（包括 TA）都从手里挑一张最像的图。` : `${name(v.storyteller)} 正在挑图想线索。先看看自己的手牌，想想哪张可能用得上。`} />;
+  }
+  if (v.phase === "SUBMIT") {
+    if (v.mySubmitted || v.canSubmit) return <Submit room={room} v={v} name={name} />;
+    if (isT) return <TellerWait v={v} me={me} name={name} />;
+    return <PartnerWait v={v} me={me} name={name} />;
+  }
   if (v.phase === "VOTE") return <Vote room={room} v={v} me={me} isT={isT} name={name} />;
   if (v.phase === "REVEAL") return <Reveal room={room} v={v} me={me} name={name} deadline={deadline} offset={offset} />;
   return null;
 }
 
-function Grid({ ids, many, children }: { ids: string[]; many?: boolean; children: (id: string, i: number) => React.ReactNode }) {
-  return <div className={"hw-grid n" + ids.length + (many ? " many" : "")}>{ids.map((id, i) => children(id, i))}</div>;
+function Grid({ ids, many, extra, children }: { ids: string[]; many?: boolean; extra?: number; children: (id: string, i: number) => React.ReactNode }) {
+  return <div className={"hw-grid n" + ids.length + (many ? " many" : "")} style={extra ? ({ "--extra": extra + "px" } as React.CSSProperties) : undefined}>{ids.map((id, i) => children(id, i))}</div>;
 }
 
 function HandView({ v, note }: { v: View; note: string }) {
@@ -491,18 +561,62 @@ function Tell({ room, v }: { room: Room; v: View }) {
   );
 }
 
-function TellerWait({ v, name }: { v: View; name: (i: number) => string }) {
-  const left = v.players.map((_, i) => i).filter((i) => i !== v.storyteller && !v.submitted[i]);
+/** 派对模式出题：先说线索，不看手牌 */
+function TellClue({ room, v }: { room: Room; v: View }) {
+  const [clue, setClue] = useState("");
+  const voice = v.mode === "voice";
+  const len = [...clue.trim()].length;
+  const problem = !voice && !len ? "写一句线索" : len > MAX_CLUE_LEN ? `线索最多 ${MAX_CLUE_LEN} 个字` : "";
+  const send = async () => {
+    if (problem || room.pending) return;
+    feel("submit");
+    if (await room.act({ type: "TELL", clue: clue.trim() })) setClue("");
+  };
+  return (
+    <>
+      <div className="hw-tellerwait">
+        <div className="hw-pile" aria-hidden="true">{v.hand.map((id) => <CardBack key={id} small />)}</div>
+        <p className="hw-lead">派对模式：<b>先说线索，再看手牌</b>。想一句大家能联想到很多画面的话，说完再和大家一起挑图。</p>
+      </div>
+      <div className="hw-dock">
+        <div className="hw-input">
+          <ImeInput value={clue} onValue={setClue} onEnter={send} placeholder={voice ? "说出线索（也可以写在这里）" : "一句线索：一个词、一句诗都行"} />
+          <span className={"hw-count" + (len > MAX_CLUE_LEN ? " over" : "")}>{len}/{MAX_CLUE_LEN}</span>
+        </div>
+        <button className={"hw-primary wide" + (!problem ? " feel-can-act" : "")} disabled={!!problem || room.pending} onClick={send}>
+          {room.pending ? "发出中…" : problem || (voice && !len ? "我说完线索了" : `出题：「${clue.trim()}」`)}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function TellerWait({ v, me, name }: { v: View; me: number; name: (i: number) => string }) {
+  const left = submitWaiting(v, me, name);
   return (
     <div className="hw-tellerwait">
       {v.myStoryCard && <div className="hw-mine"><Card id={v.myStoryCard} tag="你的图" /></div>}
       <Pile v={v} />
-      <p className="hw-lead">大家正在挑图混进来…{left.length ? ` 还差 ${left.map(name).join("、")}` : ""}</p>
+      <p className="hw-lead">大家正在挑图混进来…{left.length ? ` 还差 ${left.join("、")}` : ""}</p>
     </div>
   );
 }
 
-function Submit({ room, v }: { room: Room; v: View }) {
+/** 组队：队友交了图（或自己是说书人那队的另一人），自己这轮负责投票或旁观 */
+function PartnerWait({ v, me, name }: { v: View; me: number; name: (i: number) => string }) {
+  const p = v.partner ?? -1;
+  const left = submitWaiting(v, me, name);
+  const tellerTeam = p === v.storyteller;
+  return (
+    <div className="hw-tellerwait">
+      <Pile v={v} />
+      <p className="hw-lead">{v.submitted[p] ? `队友 ${name(p)} 交了图，这一轮由你投票。` : tellerTeam ? `队友 ${name(p)} 是说书人，你们队这轮不交图也不投票。` : "等队友交图…"}{left.length ? ` 还差 ${left.join("、")}` : ""}</p>
+      <Grid ids={v.hand}>{(id) => <Card key={id} id={id} />}</Grid>
+    </div>
+  );
+}
+
+function Submit({ room, v, name }: { room: Room; v: View; name: (i: number) => string }) {
   const k = v.submitCount;
   const [pick, setPick] = useState<string[]>([]);
   const [open, setOpen] = useState<number | null>(null);
@@ -522,7 +636,7 @@ function Submit({ room, v }: { room: Room; v: View }) {
   const ready = pick.length === k;
   return (
     <>
-      <p className="hw-lead">从手里挑{k === 1 ? "一张" : "两张"}最像这句线索的图，骗别人投你。</p>
+      <p className="hw-lead">{v.variant === "party" ? "从手里挑一张最像这句线索的图，大家会投「最多人会选」的那张。" : v.variant === "teams" && v.partner !== null && v.partner !== v.storyteller ? `和队友 ${name(v.partner)} 商量好：谁先交图谁就出牌，另一个人负责投票。` : `从手里挑${k === 1 ? "一张" : "两张"}最像这句线索的图，骗别人投你。`}</p>
       <Grid ids={v.hand}>{(id, i) => <Card key={id} id={id} selected={pick.includes(id)} fly={fly && pick.includes(id)} onClick={() => (pick.includes(id) && k === 1 ? setOpen(i) : toggle(id))} />}</Grid>
       {open !== null && <Preview ids={v.hand} index={open} onIndex={setOpen} onClose={() => setOpen(null)} action={(i) => ({ label: pick.includes(v.hand[i]) ? "已选这张" : "选这张", run: () => !pick.includes(v.hand[i]) && toggle(v.hand[i]) })} />}
       <div className="hw-dock">
@@ -535,22 +649,49 @@ function Submit({ room, v }: { room: Room; v: View }) {
 }
 
 function Vote({ room, v, me, isT, name }: { room: Room; v: View; me: number; isT: boolean; name: (i: number) => string }) {
-  const [pick, setPick] = useState<number | null>(null);
+  const [picks, setPicks] = useState<number[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const mine = new Set(v.mySlots);
   const voted = v.voted[me];
-  const canVote = !isT && !voted;
-  const tag = (i: number) => (mine.has(i) ? (isT ? "你的图" : "你交的") : v.myVote === i ? "你投的" : <span className="hw-num">{i + 1}</span>);
+  const canVote = v.voters.includes(me) && !voted;
+  const party = v.variant === "party";
+  const need = v.variant === "double" || (party && isT) ? 2 : 1;
+  const blocked = (i: number) => !party && mine.has(i);
+  const ownLabel = v.variant === "teams" ? "你们队的" : isT ? "你的图" : "你交的";
+  const myVotes = [v.myVote, v.variant === "double" ? v.myVote2 : null].filter((x): x is number => x !== null);
+  const countOn = (i: number) => (voted ? myVotes : picks).filter((x) => x === i).length;
+  const isTrap = (i: number) => party && isT && (voted ? v.myTrap === i : picks[1] === i);
+  const tag = (i: number) => (isTrap(i) ? "陷阱" : mine.has(i) ? ownLabel : countOn(i) > 0 ? (countOn(i) > 1 ? "你投了 2 票" : "你投的") : <span className="hw-num">{i + 1}</span>);
+  const pick = (i: number) => {
+    feel("select");
+    setPicks((p) => {
+      if (need === 1) return [i];
+      if (party) return p.length === 0 ? [i] : [p[0], i]; // 第一下是投票，第二下是陷阱
+      return p.length < 2 ? [...p, i] : [p[1], i];
+    });
+  };
+  const lead = !canVote
+    ? voted ? "投好了，等其他人…" : v.variant === "teams" ? "你们队这一轮不投票，等其他队…" : "图都摊开了。大家正在找你的那张…"
+    : party
+      ? isT ? (picks.length === 0 ? "先投一票：你觉得最多人会选哪张？" : "再点一张图埋陷阱：投中它的人不得分。") : "投给你觉得最多人会选的那张（可以投自己的图）。"
+      : v.variant === "double" ? "你有两票：点两张图分开投，或同一张点两下押双倍。" : "哪一张是说书人的？点一张，再确认投票。";
+  const label = () => {
+    if (room.pending) return "投票中…";
+    if (party && isT) return picks.length === 0 ? "先点一张投票" : picks.length === 1 ? "再点一张埋陷阱" : `投第 ${picks[0] + 1} 张，陷阱埋在第 ${picks[1] + 1} 张`;
+    if (need === 2) return picks.length < 2 ? `还要点 ${2 - picks.length} 下` : picks[0] === picks[1] ? `两票都押第 ${picks[0] + 1} 张` : `投第 ${picks[0] + 1} 张和第 ${picks[1] + 1} 张`;
+    if (picks.length === 0) return party ? "先点你觉得最多人会选的那张" : "先点你觉得是说书人的那张";
+    return party ? `投第 ${picks[0] + 1} 张` : `投第 ${picks[0] + 1} 张：这是 ${name(v.storyteller)} 的图`;
+  };
   return (
     <>
-      <p className="hw-lead">{isT ? "图都摊开了。大家正在找你的那张…" : voted ? "投好了，等其他人…" : "哪一张是说书人的？点一张，再确认投票。"}</p>
-      <Grid ids={v.table} many>{(id, i) => <Card key={id} id={id} tag={tag(i)} selected={pick === i || v.myVote === i} stamp={v.myVote === i ? "已投" : undefined} dim={mine.has(i) && !isT} onClick={() => { if (canVote && !mine.has(i)) { feel("select"); if (pick === i) setOpen(i); else setPick(i); } else setOpen(i); }} />}</Grid>
+      <p className="hw-lead">{lead}{canVote && need === 2 && picks.length > 0 && <button type="button" className="hw-ghost small hw-redo" onClick={() => setPicks([])}>重选</button>}</p>
+      <Grid ids={v.table} many>{(id, i) => <Card key={id} id={id} tag={tag(i)} selected={countOn(i) > 0 || isTrap(i)} stamp={voted ? (isTrap(i) ? "陷阱" : countOn(i) > 1 ? "×2" : countOn(i) ? "已投" : undefined) : undefined} dim={blocked(i)} onClick={() => { if (canVote && !blocked(i)) { if (need === 1 && picks[0] === i) setOpen(i); else pick(i); } else setOpen(i); }} />}</Grid>
       {open !== null && <Preview ids={v.table} index={open} onIndex={setOpen} onClose={() => setOpen(null)} tags={tag}
-        action={canVote ? (i) => (mine.has(i) ? { label: "", disabled: "不能投自己交的图" } : { label: `投第 ${i + 1} 张`, run: () => setPick(i) }) : undefined} />}
+        action={canVote ? (i) => (blocked(i) ? { label: "", disabled: v.variant === "teams" ? "不能投自己队的图" : "不能投自己交的图" } : { label: `投第 ${i + 1} 张`, run: () => pick(i) }) : undefined} />}
       {canVote && (
         <div className="hw-dock">
-          <button className={"hw-primary wide" + (pick !== null ? " feel-can-act" : "")} disabled={pick === null || room.pending} onClick={async () => { if (pick === null) return; feel("stamp"); await room.act({ type: "VOTE", slot: pick }); }}>
-            {room.pending ? "投票中…" : pick === null ? "先点你觉得是说书人的那张" : `投第 ${pick + 1} 张：这是 ${name(v.storyteller)} 的图`}
+          <button className={"hw-primary wide" + (picks.length === need ? " feel-can-act" : "")} disabled={picks.length !== need || room.pending} onClick={async () => { if (picks.length !== need) return; feel("stamp"); await room.act(need === 2 ? { type: "VOTE", slot: picks[0], slot2: picks[1] } : { type: "VOTE", slot: picks[0] }); }}>
+            {label()}
           </button>
         </div>
       )}
@@ -562,14 +703,15 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
   const l = v.last!;
   const [open, setOpen] = useState<number | null>(null);
   const ready = v.ready.includes(me);
-  const verdict = l.kind === "void" ? "说书人超时，这一轮作废" : l.kind === "all" ? "所有人都猜中了——太直白！" : l.kind === "none" ? "没有一个人猜中——太玄了！" : "有人懂，有人不懂——正好！";
-  const storySlot = l.table.findIndex((t) => t.owner === l.storyteller);
-  const votersOf = (slot: number) => l.votes.map((x, i) => (x === slot ? i : -1)).filter((i) => i >= 0);
+  const party = l.kind === "party";
+  const verdict = l.kind === "void" ? "说书人超时，这一轮作废" : party ? "看看大家想到一块儿没有" : l.kind === "all" ? (v.variant === "double" ? "所有票都投中了——太直白！" : "所有人都猜中了——太直白！") : l.kind === "none" ? "没有一个人猜中——太玄了！" : "有人懂，有人不懂——正好！";
+  const storySlot = party ? -1 : l.table.findIndex((t) => t.owner === l.storyteller);
+  const votersOf = (slot: number) => [...l.votes, ...(l.votes2 ?? [])].map((x, i) => (x === slot ? i % l.votes.length : -1)).filter((i) => i >= 0);
   const tag = (i: number) => {
     const t = l.table[i];
     return (
       <span className="hw-owner" style={{ "--pc": ink(t.owner) } as React.CSSProperties}>
-        {i === storySlot ? "说书 · " : ""}{t.owner === me ? "我" : name(t.owner)}
+        {i === storySlot ? "说书 · " : ""}{party && l.trap === i ? "陷阱 · " : ""}{t.owner === me ? "我" : name(t.owner)}
       </span>
     );
   };
@@ -577,9 +719,9 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
     <>
       <div className={"hw-verdict " + l.kind}><b>{verdict}</b></div>
       {l.table.length > 0 && (
-        <Grid ids={l.table.map((t) => t.card)} many>
+        <Grid ids={l.table.map((t) => t.card)} many extra={Math.max(0, l.gains.filter(Boolean).length - 2) * 16}>
           {(id, i) => (
-            <div key={id} className={"hw-reveal-slot" + (i === storySlot ? " story" : "")} style={staggerStyle(i)}>
+            <div key={id} className={"hw-reveal-slot" + (i === storySlot ? " story" : "") + (party && l.trap === i ? " trap" : "")} style={staggerStyle(i)}>
               <div className="hw-flip"><Card id={id} tag={tag(i)} onClick={() => setOpen(i)} /><CardBack /></div>
               <div className="hw-voters">{votersOf(i).map((x) => <i key={x} style={{ background: ink(x) }} title={name(x)}>{x === me ? "我" : name(x).slice(0, 2)}</i>)}</div>
             </div>
@@ -588,7 +730,7 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
       )}
       {open !== null && <Preview ids={l.table.map((t) => t.card)} index={open} onIndex={setOpen} onClose={() => setOpen(null)} tags={tag} />}
       <ul className="hw-gains">
-        {l.gains.map((g, i) => (g ? <li key={i} style={{ "--pc": ink(i) } as React.CSSProperties}><b>{i === me ? "我" : name(i)}</b><em>+{g}</em><small>{gainWhy(l, i)}</small></li> : null))}
+        {l.gains.map((g, i) => (g ? <li key={i} style={{ "--pc": ink(i) } as React.CSSProperties}><b>{i === me ? "我" : name(i)}</b><em>+{g}</em><small>{gainWhy(l, i, v.variant)}</small></li> : null))}
         {l.gains.every((g) => !g) && <li className="sad">这一轮谁都没得分</li>}
       </ul>
       <div className="hw-dock">
@@ -600,10 +742,24 @@ function Reveal({ room, v, me, name, deadline, offset }: { room: Room; v: View; 
   );
 }
 
-function gainWhy(l: HWRound, i: number) {
+function gainWhy(l: HWRound, i: number, variant: HWVariant) {
+  if (l.kind === "party") {
+    const v = l.votes[i];
+    return v === null ? "" : `投的图得了 ${l.votes.filter((x) => x === v).length} 票`;
+  }
   const storySlot = l.table.findIndex((t) => t.owner === l.storyteller);
-  const fooled = l.votes.filter((x, j) => x !== null && j !== i && l.table[x].owner === i && l.table[x].owner !== l.storyteller).length;
+  if (variant === "teams") return i === l.storyteller || partnerOfRound(l, i) ? "说书人队" : "队伍得分";
+  const all = [...l.votes, ...(l.votes2 ?? [])];
+  const fooled = all.filter((x, j) => x !== null && j % l.votes.length !== i && l.table[x].owner === i && l.table[x].owner !== l.storyteller).length;
+  const hits = [l.votes[i], l.votes2?.[i] ?? null].filter((x) => x === storySlot).length;
   const parts: string[] = [];
+  if (variant === "double") {
+    if (i === l.storyteller) parts.push("说书正好");
+    else if (l.kind === "some" && hits) parts.push(`投中 ${hits} 票 +${hits * 3}`);
+    else if (l.kind !== "some") parts.push(l.kind === "all" ? "票全投中 +4" : "没人投中 +2");
+    if (fooled) parts.push(`骗到 ${fooled} 票 +${fooled}`);
+    return parts.join(" · ");
+  }
   if (i === l.storyteller) parts.push("说书正好");
   else if (l.kind === "some" && l.votes[i] === storySlot) parts.push("猜中 +3");
   else if (l.kind !== "some") parts.push(l.kind === "all" ? "大家都猜中 +2" : "没人猜中 +2");
@@ -611,19 +767,21 @@ function gainWhy(l: HWRound, i: number) {
   return parts.join(" · ");
 }
 
+const partnerOfRound = (l: HWRound, i: number) => partnerOf(l.votes.length, l.storyteller) === i;
+
 function History({ log, name }: { log: HWRound[]; name: (i: number) => string }) {
   if (!log.length) return <p className="hw-hint">还没有打完的轮次。</p>;
   return (
     <ol className="hw-history">
       {log.map((l, i) => {
-        const story = l.table.find((t) => t.owner === l.storyteller);
+        const story = l.kind === "party" ? undefined : l.table.find((t) => t.owner === l.storyteller);
         return (
           <li key={i}>
             {story ? <Card id={story.card} /> : <span className="hw-card empty" />}
             <div>
               <b>第 {i + 1} 轮 · {name(l.storyteller)} 说书</b>
               <q>{l.kind === "void" ? "超时作废" : l.clue || "（语音线索）"}</q>
-              <small>{l.kind === "void" ? "" : l.kind === "all" ? "全员猜中" : l.kind === "none" ? "没人猜中" : `${l.votes.filter((x, j) => x !== null && l.table[x].owner === l.storyteller && j !== l.storyteller).length} 人猜中`}</small>
+              <small>{l.kind === "void" ? "" : l.kind === "party" ? "派对轮" : l.kind === "all" ? "全员猜中" : l.kind === "none" ? "没人猜中" : `${l.votes.filter((x, j) => x !== null && l.table[x].owner === l.storyteller && j !== l.storyteller).length} 人猜中`}</small>
             </div>
           </li>
         );
@@ -632,9 +790,12 @@ function History({ log, name }: { log: HWRound[]; name: (i: number) => string })
   );
 }
 
+/** 派对轮得票最多的图 */
+const mostVoted = (l: HWRound) => l.table.map((_, k) => l.votes.filter((x) => x === k).length).reduce((best, c, k, arr) => (c > arr[best] ? k : best), 0);
+
 /** 结算页：这一局讲过的故事，每轮说书人的图和那句线索，左右滑着看，点图看大图。 */
 function StoryStrip({ log, name, me }: { log: HWRound[]; name: (i: number) => string; me: number }) {
-  const rounds = log.map((l, i) => ({ l, i, card: l.table.find((t) => t.owner === l.storyteller)?.card })).filter((x) => x.l.kind !== "void" && x.card);
+  const rounds = log.map((l, i) => ({ l, i, card: l.kind === "party" ? l.table[mostVoted(l)]?.card : l.table.find((t) => t.owner === l.storyteller)?.card })).filter((x) => x.l.kind !== "void" && x.card);
   const [open, setOpen] = useState<number | null>(null);
   if (!rounds.length) return null;
   const ids = rounds.map((x) => x.card!);

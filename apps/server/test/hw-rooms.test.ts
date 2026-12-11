@@ -152,6 +152,33 @@ describe("画物语联机", () => {
   });
 });
 
+describe("画物语玩法设置", () => {
+  it("玩法限制人数；旧设置没有玩法按经典；组队 8 人开局每人 4 张", () => {
+    const dir = mkdtempSync(join(tmpdir(), "hw-v-"));
+    try {
+      const r = HWRoom.create("ABCE", dir);
+      const host = r.claim("房主").token;
+      expect(() => r.action(host, 1, { type: "SET_SETTINGS", count: 9, mode: "text", target: 30 })).toThrow("经典模式只能 3–8 人玩");
+      expect(() => r.action(host, 1, { type: "SET_SETTINGS", count: 9, mode: "text", target: 30, variant: "teams" })).toThrow("组队模式只能 8、10、12 人玩");
+      expect(() => r.action(host, 1, { type: "SET_SETTINGS", count: 8, mode: "text", target: 30, variant: "solo" as never })).toThrow("玩法无效");
+      r.action(host, 1, { type: "SET_SETTINGS", count: 8, mode: "text", target: 30, variant: "teams" });
+      // 只改人数不带玩法时保留原来的玩法
+      expect(() => r.action(host, 2, { type: "SET_SETTINGS", count: 9, mode: "text", target: 30 })).toThrow("组队模式");
+      const ts = [host, ...Array.from({ length: 7 }, (_, i) => r.claim("玩家" + i).token)];
+      ts.forEach((t, i) => r.action(t, i === 0 ? 2 : 1, { type: "READY" }));
+      r.action(host, 3, { type: "START" });
+      expect(r.file.state!.variant).toBe("teams");
+      expect(r.file.state!.hands.every((h) => h.length === 4)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("12 人双票、派对也只发有插画的卡", () => {
+    expect(poolFor(12, "double").every((id) => CARD_BY_ID.get(id)?.art)).toBe(true);
+    expect(poolFor(12, "party").every((id) => CARD_BY_ID.get(id)?.art)).toBe(true);
+  });
+});
+
 describe("画物语卡图", () => {
   it("3–8 人都只发有插画的卡，且每张都有图片文件", () => {
     for (let n = 3; n <= 8; n++) {
