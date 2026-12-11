@@ -524,9 +524,16 @@ function useFitGrid(n: number, on: boolean, key: string) {
       setFit((f) => (f && f.cols === best.cols && Math.abs(f.w - best.w) < 1 ? f : { cols: best.cols, w: Math.max(24, Math.floor(best.w)) }));
     };
     measure();
+    const raf = requestAnimationFrame(measure);
     const t = setTimeout(measure, 60), t2 = setTimeout(measure, 450);
     addEventListener("resize", measure);
-    return () => { clearTimeout(t); clearTimeout(t2); removeEventListener("resize", measure); };
+    // 线索、提示语、底栏换内容时卡牌顶边会动，跟着重算
+    const ro = new ResizeObserver(measure);
+    const main = ref.current?.closest(".hw-main");
+    if (main) for (const c of Array.from(main.children)) if (c !== ref.current) ro.observe(c);
+    const dock = document.querySelector(".hw-game .hw-dock");
+    if (dock) ro.observe(dock);
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); clearTimeout(t2); removeEventListener("resize", measure); ro.disconnect(); };
   }, [n, on, key]);
   return { ref, fit: on ? fit : null };
 }

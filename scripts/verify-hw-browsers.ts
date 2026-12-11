@@ -52,6 +52,7 @@ const audit = async (p: Page, name: string) => {
     return [...new Set(out)];
   });
   if (bad.length) problems.push(name + " " + JSON.stringify(bad));
+  if (bad.length && process.env.DEBUG_FIT) { await p.waitForTimeout(1500); problems.push(name + " 1.5 秒后 " + JSON.stringify(await p.evaluate(() => { const g = document.querySelector(".hw-game .hw-grid") as HTMLElement | null; return g ? [g.className, g.style.cssText, Math.round(g.getBoundingClientRect().top), Math.round(g.getBoundingClientRect().bottom), document.querySelector(".hw-main")?.scrollTop] : null; }))); }
 };
 const shots = new Set<string>();
 const shot = async (i: number, name: string) => {
