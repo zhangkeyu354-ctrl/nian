@@ -57,8 +57,8 @@
 .lt-world .lt-mine:has(.lt-tray) {padding-top:0}
 .lt-world .lt-mine:has(.lt-tray) .lt-hand {min-height:0}
 .lt-world .lt-dock button {min-width:0;overflow-wrap:anywhere;white-space:normal}
-.lt-world .lt-reveal {overflow-y:auto;align-items:safe center}
-.lt-world .lt-reveal-sheet {max-width:100%;min-width:0;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.lt-world .lt-reveal {grid-template-rows:minmax(0,1fr);align-items:center}
+.lt-world .lt-reveal-sheet {max-width:100%;min-width:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
 .lt-world .lt-reveal-sheet:has(.lt-rolls) {gap:6px;padding:12px}
 .lt-world .lt-rolls {width:100%;text-align:center}
 .lt-roll-row {display:grid;grid-template-columns:minmax(0,1fr) repeat(5,clamp(21px,6vw,27px));align-items:center;gap:5px;margin-top:6px}
