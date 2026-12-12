@@ -3,7 +3,7 @@ import {solve} from '../packages/reflex-race/src/engine.ts';
 const base=process.env.HALL_TEST_URL ?? 'http://127.0.0.1:3204', b=await chromium.launch();
 try {
 const h=await b.newPage({viewport:{width:390,height:844}}), g=await b.newPage({viewport:{width:360,height:740}});
-await h.goto(base);const start=performance.now();await h.getByRole('link',{name:'开派对房'}).click();
+await h.goto(base);const start=performance.now();await h.getByRole('link',{name:'开房间'}).click();
 await h.locator('.party-lobby').waitFor();const party=new URL(h.url()).searchParams.get('party');await g.goto(base+'/?party='+party);await g.locator('.party-lobby').waitFor();
 async function enter(game){await h.locator('.party-games button[data-game="'+game+'"]').click();await h.locator('.party-detail .party-start-button').click();await brief();}
 async function brief(){await Promise.all([h,g].map(p=>p.getByRole('button',{name:'我看懂了'}).click()));}
