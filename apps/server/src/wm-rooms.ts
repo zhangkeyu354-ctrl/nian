@@ -429,7 +429,6 @@ export function attachWordMahjong(io: Server, dataDir: string, opts: { maxRooms:
       const name = String(req.name ?? "").trim().slice(0, 12);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
-      if (room.file.stage === "game") { room.file.stage = "lobby"; room.state = null; }
       store.save(room);
       attach(room, room.idByToken(token));
       broadcast(room);

@@ -43,7 +43,7 @@ function WMRoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="wm" code={code} host={!token && host} buttonClass="wm-btn wm-host-btn" tokenKey={"wm-seat-" + code} actionTarget=".wm-top, .wm-lobby .wm-lobby-head, .wm-final-tools">
       <div className="wm-world" data-testid="wm-root">
         {!net.connected && <div className="wm-reconnect" role="status">网络断了，正在重连…</div>}
-        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
+        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : snap.view.me < 0 ? <p className="wm-note">已入座，等房主开下一局…</p> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="wm-emote-pops" aria-live="polite">
           {net.emotes.map((e) => <div key={e.at + e.name} className="wm-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
@@ -301,7 +301,7 @@ function describe(e: WMEvent, v: WMView): string {
     case "CANCEL": return `${who(v, e.who)}想了想，还是算了`;
     case "VOTED": return `审判：准了 ${e.agree}，驳回 ${e.reject}，${e.pass ? "准了" : "驳回"}`;
     case "WIN": return `${who(v, e.who)}胡了！${e.points ? `+${e.points} 分` : ""}${e.more ? "，其余人接着打" : ""}`;
-    case "EXHAUST": return "牌摸完了，没人凑出一句人话";
+    case "EXHAUST": return v.hus.length ? "牌摸完了，本局结束" : "牌摸完了，没人凑出一句人话";
   }
 }
 
@@ -376,7 +376,9 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
         el.classList.remove("quake"); void el.offsetWidth; el.classList.add("quake");
       } else if (e.t === "VOTED") {
         setStamp({ text: e.pass ? "准了" : "驳回", kind: e.pass ? "ok" : "no", sub: e.pass ? `准了 ${e.agree} · 驳回 ${e.reject}` : `驳回 ${e.reject} 比 ${e.agree}，回去重新组织语言`, key: v.eventNo });
-        feel(e.pass ? "win" : "lose", { sound: false }); wmSound(e.pass ? "ok" : "no");
+        if (!e.pass || !v.events.some(event => event.t === "WIN" && event.more)) {
+          feel(e.pass ? "win" : "lose", { sound: false }); wmSound(e.pass ? "ok" : "no");
+        }
       } else if (e.t === "CANCEL") {
         toast(`${who(v, e.who)}想了想，还是算了`, "info", 1800);
       } else if (e.t === "WIN" && e.more) {
@@ -482,8 +484,8 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
           })}
         </div>
         <div className="wm-hand-tools">
-          <button className="wm-btn wm-mini" onClick={() => { feel("tap"); reorder.setAll(sortTiles(hand).map((t) => t.id)); }}>整理</button>
-          <small className="wm-drag-tip">按住拖动排顺序</small>
+          {!iOut && <><button className="wm-btn wm-mini" onClick={() => { feel("tap"); reorder.setAll(sortTiles(hand).map((t) => t.id)); }}>整理</button>
+          <small className="wm-drag-tip">按住拖动排顺序</small></>}
           <span className="wm-emotes">{WM_EMOTES.map((e) => <button key={e} className="wm-emote" aria-label={"发送 " + e} onClick={() => { feel("tap"); net.emote(e); }}>{e}</button>)}</span>
         </div>
       </section>
@@ -513,6 +515,8 @@ function Table({ v, snap }: { v: WMView; snap: WMRoomSnapshot }) {
   const n = v.players.length;
   const seats = Array.from({ length: n }, (_, k) => (v.me + 1 + k) % n);
   return (
+    <>
+    {n > 4 && <div className="wm-crowd-centre"><Centre v={v} /></div>}
     <section className={"wm-table" + (n > 4 ? " crowd" + (n % 2 === 0 ? " even" : "") : "")} data-testid="wm-table">
       {seats.map((i) => {
         const p = v.players[i];
@@ -545,8 +549,9 @@ function Table({ v, snap }: { v: WMView; snap: WMRoomSnapshot }) {
           </div>
         );
       })}
-      <Centre v={v} />
+      {n <= 4 && <Centre v={v} />}
     </section>
+    </>
   );
 }
 
@@ -786,9 +791,12 @@ function Confetti() {
 /** 结算：先亮出胡牌那一手（逐张翻开、逐字亮出），再给出全桌最后一手和累计胡牌次数 */
 function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boolean }) {
   const v = snap.view!;
-  const r = v.result!;
+  const ownHu = v.hus.find(h => h.who === v.me);
+  const featuredHu = ownHu ?? v.hus[0];
+  const r = featuredHu ? { ...featuredHu, kind: "win" as const } : v.result!;
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
-  const won = r.kind === "win" && r.who === v.me;
+  const won = r.kind === "win" && (r.who === v.me || v.hus.some(h => h.who === v.me));
+  const exhausted = v.events.some(e => e.t === "EXHAUST");
   const revealMs = reducedMotion() ? 0 : r.kind === "win" ? 14 * 90 + 900 : 700;
   const [done, setDone] = useState(revealMs === 0);
   useEffect(() => {
@@ -802,7 +810,7 @@ function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
   const delta = v.players.map((_, i) => v.hus.reduce((a, h) => a + (h.pay[i] ?? 0), 0));
   const ranked = snap.seats.map((id, i) => ({ i, p: snap.players.find((x) => x.playerId === id) })).sort((a, b) => (b.p?.score ?? 0) - (a.p?.score ?? 0) || delta[b.i] - delta[a.i]);
   const others = v.hands ? v.hands.map((h, i) => ({ h, i })).filter(({ i }) => !v.hus.some((x) => x.who === i)) : [];
-  const later = v.hus.slice(1);
+  const later = v.hus.filter(h => h.who !== featuredHu?.who);
   const act = async (a: Parameters<Net["lobby"]>[0]) => { feel("tap"); const m = await net.lobby(a); if (m) toast(m, "warn"); };
   const huLine = (h: Hu) => `${MODE_NAME[h.decl.mode]} · ${h.from === null ? "自摸，在场每人赔 " + MODE_POINTS[h.decl.mode] * 2 : `点炮，${who(v, h.from)}赔`} · +${h.points} 分`;
   return (
@@ -812,7 +820,7 @@ function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
         <section className="wm-final-hero">
           <div className="wm-seal" aria-hidden="true"><b>胡</b></div>
           <p className="wm-result">{won ? "你胡了！" : `${v.players[r.who].name} 胡了`}</p>
-          <p className="wm-hint">{v.hus[0] ? huLine(v.hus[0]) : MODE_NAME[r.decl.mode]}</p>
+          <p className="wm-hint">{featuredHu ? huLine(featuredHu) : MODE_NAME[r.decl.mode]}</p>
           <figure className="wm-share" data-testid="wm-final-text">
             <div className="wm-share-head"><span>作文 · 《第 {snap.match} 局》</span><span>作者：<b>{v.players[r.who].name}</b></span></div>
             <em className="wm-grade" aria-hidden="true">优</em>
@@ -830,9 +838,9 @@ function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
       )}
       {done && (
         <div className="wm-final-rest">
-          {later.length > 0 && (
+          {(later.length > 0 || (exhausted && v.hus.length > 0)) && (
             <section className="wm-sec" data-testid="wm-final-later">
-              <h4>接着胡的 <small>{v.hus.length < v.huLimit ? `牌摸完了，${v.hus.length}/${v.huLimit} 个名额` : `${v.huLimit} 个名额胡满了`}</small></h4>
+              <h4>{later.length ? "其他胡牌玩家" : "本局结束"} <small>{exhausted ? `牌摸完了，${v.hus.length}/${v.huLimit} 个名额` : `${v.huLimit} 个名额胡满了`}</small></h4>
               {later.map((h, k) => (
                 <div key={k} className="wm-later">
                   <p><b>{who(v, h.who)}</b><small>{huLine(h)}</small></p>
@@ -881,7 +889,7 @@ function Final({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
         <div className="wm-modal" role="dialog" aria-label="下一局的牌库" onClick={() => setSetup(false)}>
           <div className="wm-modal-card wm-setup-card" onClick={(e) => e.stopPropagation()}>
             <Settings snap={snap} host act={act} between />
-            <button className="wm-btn wm-primary" data-testid="wm-setup-done" onClick={() => { feel("tap"); setSetup(false); }}>好了</button>
+            <div className="wm-setup-footer"><button className="wm-btn wm-primary" data-testid="wm-setup-done" onClick={() => { feel("tap"); setSetup(false); }}>好了</button></div>
           </div>
         </div>
       )}

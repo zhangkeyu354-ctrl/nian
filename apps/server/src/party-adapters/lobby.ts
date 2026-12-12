@@ -15,6 +15,7 @@ export function lobbyParty<R extends LobbyRoom>(config: {
   configure?: (room: R, hostToken: string, settings?: unknown) => void;
   deferStart?: boolean;
   ranking: (room: R) => number[] | null;
+  points?: (room: R) => number[];
 }): PartyAdapter {
   return {
     game: config.game, min: config.min, max: config.max, bots: config.bots,
@@ -44,7 +45,7 @@ export function lobbyParty<R extends LobbyRoom>(config: {
     result(code) {
       const room = config.store.rooms.get(code);
       const ranking = room && config.ranking(room);
-      return ranking ? { finished: true, ranking } : null;
+      return ranking ? { finished: true, ranking, points: config.points?.(room!) } : null;
     },
   };
 }

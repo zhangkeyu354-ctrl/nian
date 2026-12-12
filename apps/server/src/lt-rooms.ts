@@ -22,6 +22,7 @@ export interface LTRoomFile {
   code: string;
   createdAt: string;
   stage: "lobby" | "game";
+  partyManaged?: boolean;
   hostId: string | null;
   players: LTPlayerFile[];
   seconds: Seconds;
@@ -92,6 +93,7 @@ export class LTRoom {
       if (action.playerId === me.playerId) fail("BAD_ACTION");
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
     } else if (t === "START") {
+      if (over && this.file.partyManaged) fail("PARTY_RESTART");
       validatePlayers(this.file.players.length);
       const ids = this.file.players.map((p) => p.playerId);
       for (let i = ids.length - 1; i > 0; i--) { const j = randomInt(i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
@@ -245,6 +247,7 @@ export function ltErrorText(e: unknown): { error: string; code: string } {
     NO_ROOM: "房间不存在，请检查房间号。",
     NOT_SEATED: "请先加入房间。",
     ROOM_FULL: `房间已满（最多 ${LT_MAX_PLAYERS} 人）。`,
+    PARTY_RESTART: "请回派对房开始下一局。",
     ALREADY_STARTED: "游戏已经开始了。",
     HOST_ONLY: "只有房主可以这样做。",
     NOT_STARTED: "游戏还没开始。",
@@ -369,7 +372,6 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
       const name = String(req.name ?? "").trim().slice(0, 12);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
-      if (room.file.stage === "game") { room.file.stage = "lobby"; room.state = null; }
       store.save(room);
       attach(room, room.idByToken(token));
       broadcast(room);

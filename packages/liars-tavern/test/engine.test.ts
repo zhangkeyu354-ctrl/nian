@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CUPS, HAND, REVEAL_MS, botMove, createLT, fullDeck, isTruth, reduceLT, viewForLT,
+  ltRanking, CUPS, HAND, REVEAL_MS, botMove, createLT, fullDeck, isTruth, reduceLT, viewForLT,
   type Card, type Command, type LTState,
 } from "../src/index.ts";
 
@@ -266,4 +266,9 @@ describe("叫骰",()=>{
       expect(s.outOrder).toHaveLength(n-1);
     }
   });
+});
+
+it("同一轮出局的酒客并列，较早出局的名次顺延", () => {
+  expect(ltRanking({winner: 0, outOrder: [1, 2, 3], outRound: {1: 2, 2: 3, 3: 3}}))
+    .toEqual([{seat:0,rank:1},{seat:3,rank:2},{seat:2,rank:2},{seat:1,rank:4}]);
 });

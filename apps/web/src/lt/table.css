@@ -102,3 +102,9 @@
 }
 @media(prefers-reduced-motion:reduce){.lt-world .lt-loose,.lt-world .lt-bid-table strong {animation:none;transition:none}}
 
+
+.lt-world .lt-reveal-sheet {overflow-x:hidden}
+.lt-world .lt-seal-pop {right:0;top:0}
+.lt-world .lt-drink:not(.many) {width:100%}
+.lt-world .lt-bench .lt-seat:nth-child(2):nth-last-child(n+2) .lt-bubble {left:55%}
+.lt-world .lt-bench .lt-seat:nth-last-child(2):nth-child(n+2) .lt-bubble {left:45%}

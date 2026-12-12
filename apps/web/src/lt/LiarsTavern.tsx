@@ -1,9 +1,9 @@
 import { Die, DiceTray } from "./dice.tsx";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
-  CUPS, DEVIL_MIN, HAND, KIND_NAME, MAX_PLAYERS, MIN_PLAYERS, MODES, REVEAL_MS,
+  ltRanking, CUPS, DEVIL_MIN, HAND, KIND_NAME, MAX_PLAYERS, MIN_PLAYERS, MODES, REVEAL_MS,
   type LTEvent, type LTView, type Mode, type Order,
 } from "../../../../packages/liars-tavern/src/index.ts";
 import { LT_EMOTES, type LTRoomSnapshot } from "../../../../packages/shared/src/lt-protocol.ts";
@@ -49,7 +49,7 @@ function LTRoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="lt" code={code} host={!token && host} buttonClass="lt-btn lt-host-btn" tokenKey={"lt-seat-" + code} actionTarget=".lt-top, .lt-lobby .lt-lobby-head">
       <div className="lt-world" data-testid="lt-root" data-own-click-sound="" onPointerDownCapture={unlockTableAudio} onKeyDownCapture={unlockTableAudio}>
         {!net.connected && <div className="lt-reconnect" role="status">网络断了，正在重连…</div>}
-        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
+        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : snap.view.me < 0 ? <p className="lt-note">已入座，等房主开下一局…</p> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="lt-emote-pops" aria-live="polite">
           {net.emotes.filter((e) => e.emoji && (e.seat < 0 || !snap.view || snap.stage === "lobby")).map((e) => <div key={e.at + e.name} className="lt-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
@@ -369,7 +369,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
   );
   const pileCount = v.pile.reduce((a, p) => a + p.n, 0);
   const waiting = v.players[v.turn];
-  const status = v.dice ? (v.phase==="REVEAL"?"开骰中…":myTurn?v.mustCall?"已叫到上限，只能揭穿":v.bid?"轮到你，加码或揭穿上家":"轮到你，喊出全桌至少有几个某点":"等"+waiting.name+"叫骰") : v.phase === "REVEAL" ? "亮牌中…"
+  const status = v.dice ? (v.phase==="REVEAL"?"开骰中…":v.players[me].out?"你已出局，继续观战":myTurn?v.mustCall?"已叫到上限，只能揭穿":v.bid?"轮到你，加码或揭穿上家":"轮到你，喊出全桌至少有几个某点":"等"+waiting.name+"叫骰") : v.phase === "REVEAL" ? "亮牌中…"
     : v.players[me].out ? `你已出局，看${nameOf(v, v.turn)}出手`
     : myTurn ? (v.mustCall ? `别人都没牌了，你只能揭穿${prevName}` : !v.pile.length ? "这一轮你先出：扣下 1–3 张" : `轮到你：接着扣牌，或者揭穿${prevName}`)
     : `等${waiting.name}${v.mustCall ? "揭穿" : "出手"}…`;
@@ -601,7 +601,7 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
           ))}
         </div></>}
         <p className={"lt-verdict" + (showVerdict ? " show" : "") + (r.devil ? " devil" : r.lie ? " lie" : " truth")} data-testid="lt-verdict">
-          {!showVerdict ? "　" : r.devil ? "恶魔牌！其他人都得喝" : r.lie ? `${who(r.accused)}在吹牛！` : "全是真的！"}
+          {!showVerdict ? "　" : r.devil ? "恶魔牌！其他人都得喝" : r.rolls ? (r.lie ? "数量不足！" : "数量足够！") : r.lie ? `${who(r.accused)}在吹牛！` : "全是真的！"}
         </p>
         {!many && one ? (
           <div className={"lt-drink" + (showDrink ? " show" : "")}>
@@ -651,8 +651,9 @@ function Final({ net, snap, log, party }: { net: Net; snap: LTRoomSnapshot; log:
   const v = snap.view!;
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const [logOpen, setLogOpen] = useState(false);
+  const [restarting, setRestarting] = useState(false);
   const won = v.winner === v.me;
-  const ranking = useMemo(() => (v.winner === null ? [] : [v.winner, ...[...v.outOrder].reverse()]), [v]);
+  const ranking = ltRanking(v);
   useEffect(() => { feel(won ? "win" : "lose"); if(won) tableSound("win"); }, []);
   return (
     <div className={"lt-panel lt-final lt-enter" + (won ? " won" : " lost")} data-testid="lt-final">
@@ -662,10 +663,10 @@ function Final({ net, snap, log, party }: { net: Net; snap: LTRoomSnapshot; log:
       </div>
       <p className="lt-result">{won ? "你笑到了最后！" : `${v.winner !== null ? v.players[v.winner].name : "没有人"}笑到了最后`}</p>
       <ol className="lt-rank">
-        {ranking.map((i, k) => (
-          <li key={i} className={(k === 0 ? "win " : "") + (i === v.me ? "me" : "")}>
-            <span className="pos">{k + 1}</span>
-            <span className="lt-face-chip"><Patron who={i} size={30} mood={k > 0 ? "dead" : "win"} /></span>
+        {ranking.map(({seat: i, rank}) => (
+          <li key={i} className={(rank === 1 ? "win " : "") + (i === v.me ? "me" : "")}>
+            <span className="pos">{rank}</span>
+            <span className="lt-face-chip"><Patron who={i} size={30} mood={rank > 1 ? "dead" : "win"} /></span>
             <span className="lt-name">{v.players[i].name}{i === v.me ? "（我）" : ""}</span>
             <Cups p={v.players[i]} size={12} />
           </li>
@@ -675,13 +676,20 @@ function Final({ net, snap, log, party }: { net: Net; snap: LTRoomSnapshot; log:
         <button className="lt-btn lt-ghost" onClick={() => setLogOpen(true)}>查看对局记录</button>
         {!party && <a className="lt-btn lt-ghost" href="/">回大厅</a>}
       </div>
-      <div className="lt-dock">
+      {!party && <div className="lt-dock">
         {me?.host ? (
-          <button className="lt-btn lt-primary" data-testid="lt-again" onClick={() => { feel("submit"); void net.lobby({ type: "START" }); }}>再来一局</button>
+          <button className="lt-btn lt-primary" data-testid="lt-again" disabled={restarting} onClick={async () => {
+            setRestarting(true);
+            feel("submit");
+            try {
+              const error = await net.lobby({ type: "START" });
+              if (error) toast(error, "warn");
+            } finally { setRestarting(false); }
+          }}>再来一局</button>
         ) : (
           <button className="lt-btn lt-primary" disabled>等房主开下一局…</button>
         )}
-      </div>
+      </div>}
       {logOpen && <LogModal log={log} onClose={() => setLogOpen(false)} />}
     </div>
   );

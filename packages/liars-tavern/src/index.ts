@@ -86,6 +86,7 @@ export interface LTState {
   reveal: Reveal | null;
   /** 出局顺序（先出局的在前） */
   outOrder: number[];
+  outRound?: Record<number, number>;
   winner: number | null;
   seconds: Seconds;
   mode: Mode;
@@ -260,7 +261,7 @@ function doCall(s: LTState, caller: number, now: number, auto = false) {
     s.events.push({ t: "DRINK", who, cup, poison });
     return { who, cup, poison };
   });
-  for (const d of drinks) if (d.poison) { s.players[d.who].out = true; s.outOrder.push(d.who); }
+  for (const d of drinks) if (d.poison) { s.players[d.who].out = true; s.outOrder.push(d.who); (s.outRound ??= {})[d.who] = s.round; }
   s.reveal = { ...(s.dice ? {rolls:s.dice,hits} : {}), caller, accused: last.who, cards: last.cards, lie, devil, drinks, forced };
   s.phase = "REVEAL";
   s.deadline = now + REVEAL_MS;
@@ -384,6 +385,7 @@ export interface LTView {
   canCall: boolean;
   mustCall: boolean;
   outOrder: number[];
+  outRound?: Record<number, number>;
   winner: number | null;
   seconds: Seconds;
   mode: Mode;
@@ -414,6 +416,7 @@ export function viewForLT(s: LTState, seat: number): LTView {
     canCall: seat >= 0 && canCall(s, seat),
     mustCall: seat >= 0 && s.turn === seat && mustCall(s, seat),
     outOrder: [...s.outOrder],
+    outRound: { ...s.outRound },
     winner: s.winner,
     seconds: s.seconds,
     mode: s.mode,
@@ -423,4 +426,14 @@ export function viewForLT(s: LTState, seat: number): LTView {
     events: clone(s.events),
     eventNo: s.eventNo,
   };
+}
+
+export function ltRanking(state: Pick<LTView, "winner" | "outOrder" | "outRound">) {
+  if (state.winner === null) return [];
+  const seats = [state.winner, ...[...state.outOrder].reverse()];
+  return seats.map((seat, index) => {
+    const round = state.outRound?.[seat];
+    const first = round === undefined ? index : seats.findIndex(other => state.outRound?.[other] === round);
+    return { seat, rank: first + 1 };
+  });
 }
