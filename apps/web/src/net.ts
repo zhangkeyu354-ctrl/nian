@@ -135,7 +135,7 @@ export function useRoom(code: string | null, partyToken?: string) {
       seatId,
       name,
     });
-    if (res.ok && res.pending) return "等待房主或其他玩家上线确认";
+    if (res.ok && res.pending) return "等待房主确认是你本人";
     pendingClaim.current = false;
     if (!res.ok) return res.error;
     if (!res.token) return "没有收到入座凭证";

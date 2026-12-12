@@ -44,7 +44,10 @@ function client() {
 }
 const send = (socket, event, body) => socket.timeout(5000).emitWithAck(event, body);
 const ok = reply => { assert(reply.ok, reply.error); return reply; };
-async function reclaim(approver, requester, code) {
+// 2026-12-12：本人在线时不弹框；原设备先离线，再由房主确认，最后原设备重新连上
+async function reclaim(original, approver, requester, code) {
+  original.disconnect();
+  await delay(300);
   const offered = once(approver, "seat:reclaim-offer", { signal: AbortSignal.timeout(5000) });
   assert(ok(await send(requester, "dd:claim", { code, name: " Guest " })).pending);
   const [offer] = await offered;
@@ -52,6 +55,8 @@ async function reclaim(approver, requester, code) {
   ok(await send(approver, "seat:reclaim-decide:dd", { code, id: offer.id, allow: true }));
   const [{ token }] = await result;
   assert(token);
+  original.connect();
+  await once(original, "connect", { signal: AbortSignal.timeout(5000) });
   return token;
 }
 try {
@@ -68,7 +73,7 @@ try {
   await act(host, owner.token, "READY");
   await act(old, guest.token, "READY");
   await act(host, owner.token, "START", { seed: 3 });
-  const token = await reclaim(old, fresh, code);
+  const token = await reclaim(old, host, fresh, code);
   const before = ok(await send(fresh, "dd:join", { code, token })).snapshot;
   await stop();
   await boot();
@@ -79,7 +84,7 @@ try {
   assert.equal(after.nextSeq, before.nextSeq);
   const denied = await send(second, "dd:join", { code, token: guest.token });
   assert.equal(denied.replaced, true);
-  const nextToken = await reclaim(restored, second, code);
+  const nextToken = await reclaim(restored, hostAfter, second, code);
   const next = ok(await send(second, "dd:join", { code, token: nextToken })).snapshot;
   assert.equal(next.mySeat, before.mySeat);
   assert.notEqual(nextToken, token);

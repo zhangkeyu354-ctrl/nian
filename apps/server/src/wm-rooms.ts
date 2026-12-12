@@ -6,7 +6,7 @@ import type { Server, Socket } from "socket.io";
 import {
   type CharPoolId,
   DEFAULT_RULES, DECK_VERSION, MAX_PACKS, MODES, PACK_IDS, type WMRules, normalizeRules,
-  MAX_PLAYERS, MIN_PLAYERS, botDiscard, createWM, nextDealer, reduceWM, viewForWM,
+  MAX_PLAYERS, MIN_PLAYERS, botDiscard, createWM, isOut, nextDealer, nextSeat, reduceWM, viewForWM,
   type Command, type WMState,
 } from "../../../packages/word-mahjong/src/index.ts";
 import { WM_EMOTES, WM_EVENTS, type WMClientCommand, type WMLobbyAction, type WMRoomSnapshot } from "../../../packages/shared/src/wm-protocol.ts";
@@ -35,6 +35,8 @@ export interface WMRoomFile {
   dealer: number;
   /** 累计胡牌次数（playerId → 次数） */
   wins: Record<string, number>;
+  /** 累计得分（playerId → 分）；旧房间没有 */
+  scores?: Record<string, number>;
   exhausts: number;
   /** 字池版本（旧房间没有，按混合版） */
   pool?: CharPoolId;
@@ -161,9 +163,9 @@ export class WMRoom {
     const cmd = (actor: number, body: Record<string, unknown>) => ({ ...body, actor, now: at }) as Command;
     if (s.phase === "TURN" && auto(s.turn)) return cmd(s.turn, { type: "DISCARD", tile: botDiscard(s, s.turn, (n) => randomInt(n)) });
     if (s.phase === "CLAIM") {
-      const next = (s.last!.by + 1) % s.players.length;
+      const next = nextSeat(s, s.last!.by);
       for (let i = 0; i < s.players.length; i++) {
-        if (i === s.last!.by || s.claims[i] || !auto(i)) continue;
+        if (i === s.last!.by || isOut(s, i) || s.claims[i] || !auto(i)) continue;
         return cmd(i, { type: "CLAIM", response: i === next ? "DRAW" : "PASS" });
       }
     }
@@ -207,10 +209,13 @@ export class WMRoom {
     const s = this.state;
     if (s.phase === "FINISHED" && !this.file.scored) {
       this.file.scored = true;
-      if (s.result?.kind === "win" && s.result.who !== null) {
-        const id = this.file.lineup[s.result.who];
+      const scores = (this.file.scores ??= {});
+      for (const h of s.hus ?? []) {
+        const id = this.file.lineup[h.who];
         this.file.wins[id] = (this.file.wins[id] ?? 0) + 1;
-      } else this.file.exhausts += 1;
+        h.pay.forEach((d, i) => { const pid = this.file.lineup[i]; if (d) scores[pid] = (scores[pid] ?? 0) + d; });
+      }
+      if (!s.hus?.length) this.file.exhausts += 1;
       this.file.dealerId = this.file.lineup[nextDealer(s)];
     }
   }
@@ -229,6 +234,7 @@ export class WMRoom {
         ...(this.isAway(p.playerId, now) && this.file.stage === "game" ? { auto: true } : {}),
         host: p.playerId === this.file.hostId,
         wins: this.file.wins[p.playerId] ?? 0,
+        score: this.file.scores?.[p.playerId] ?? 0,
       })),
       mySeat: me,
       seats: this.file.lineup,
@@ -264,7 +270,7 @@ export class WMRoomStore {
     while (this.rooms.has(code));
     const room = new WMRoom({
       game: "word-mahjong", code, createdAt: new Date().toISOString(), stage: "lobby", hostId: null, players: [],
-      match: 0, seed: 0, lineup: [], dealerId: null, dealer: 0, wins: {}, exhausts: 0, scored: false, commands: [],
+      match: 0, seed: 0, lineup: [], dealerId: null, dealer: 0, wins: {}, scores: {}, exhausts: 0, scored: false, commands: [],
       pool: DEFAULT_RULES.pool, rules: { chi: DEFAULT_RULES.chi, specials: DEFAULT_RULES.specials, modes: [...DEFAULT_RULES.modes], packs: [] },
     });
     this.rooms.set(code, room);

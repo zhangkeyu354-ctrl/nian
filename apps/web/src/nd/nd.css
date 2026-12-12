@@ -2646,12 +2646,18 @@
   font-weight: 600;
   min-height: 44px;
 }
+/* The stage is a fixed-height flex column that scrolls. With `flex: 1` this block
+   used to shrink to 200px in 8–9 player rooms while `justify-content: center`
+   pushed the overflow out of both ends: the heading slid up under the topic card
+   and the last row covered the progress dots. Never shrink below the content,
+   and only centre when it fits, so the stage scrolls instead. */
 .nd-world .nd-wait-cards {
   text-align: center;
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
   justify-content: center;
+  justify-content: safe center;
   gap: 16px;
   min-height: 200px;
 }
@@ -2885,8 +2891,8 @@
   min-height: 0;
   overflow: hidden;
 }
-.nd-world.nd-keyboard .nd-layout {
-  height: calc(var(--nd-viewport-height) - 52px);
+.nd-world.nd-keyboard .nd-shell.nd-in-room {
+  height: var(--nd-viewport-height, var(--app-h, 100svh));
 }
 .nd-world.nd-keyboard .nd-seats,
 .nd-world.nd-keyboard .nd-team,
@@ -3284,3 +3290,48 @@
 .nd-world .nd-room-actions:empty { display: none; }
 .nd-world .nd-room-actions button { width: auto; min-height: 34px; padding: 0 14px; font-size: 14px; border-radius: 10px; white-space: nowrap; }
 .nd-world .nd-top > span small { white-space: nowrap; }
+
+/* In a room the page must be exactly one screen tall: header, any in-flow bars
+   (the 暂离/解散房间 row added on 2026-12-10), then the layout takes what is left.
+   The layout used to be `100svh - 52px`, which only counted the header, so the
+   extra bar made the page 47px taller than the phone: the browser scrolled the
+   header off the top and the stage lost its real bottom edge. */
+.nd-world .nd-shell.nd-in-room {
+  display: flex;
+  flex-direction: column;
+  height: var(--app-h, 100svh);
+}
+.nd-world .nd-shell.nd-in-room > * {
+  flex-shrink: 0;
+}
+.nd-world .nd-shell.nd-in-room > .nd-layout {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+
+/* Phones: in 8–9 player rooms (three rows of cards) keep the captain's waiting
+   screen compact so it fits one screen; if a long name still makes it taller, the stage scrolls (see above). */
+@media (max-width: 520px) {
+  .nd-world .nd-wait-cards.crowded {
+    gap: 8px;
+    min-height: 0;
+  }
+  .nd-world .nd-wait-cards.crowded h1 {
+    font-size: 28px;
+  }
+  .nd-world .nd-wait-cards.crowded p {
+    font-size: 15px;
+  }
+  .nd-world .nd-wait-cards.crowded .nd-wait-card-grid {
+    gap: 8px;
+    margin: 4px 0;
+  }
+  .nd-world .nd-wait-cards.crowded .nd-wait-card-grid > div {
+    padding: 8px 6px;
+    gap: 2px;
+  }
+  .nd-world .nd-wait-cards.crowded .nd-wait-card-grid b {
+    font-size: 20px;
+  }
+}

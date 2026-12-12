@@ -1,0 +1,644 @@
+{
+  "games": [],
+  "checks": [
+    "8: compact rail, crown, self mark and complete roster dialog",
+    "8: lobby seat swap moves captain order and keeps host",
+    "8: topic selection labels and bright confirmation",
+    "8: captain-waiting and writing screens have no text on text",
+    "9: compact rail, crown, self mark and complete roster dialog",
+    "9: lobby seat swap moves captain order and keeps host",
+    "9: topic selection labels and bright confirmation",
+    "9: captain-waiting and writing screens have no text on text"
+  ],
+  "packetChecks": 102,
+  "layoutChecks": 25,
+  "domPrivacyChecks": 0,
+  "screens": [
+    {
+      "key": "8-lobby-390x844",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": -292.875,
+      "topicLines": null,
+      "portraitMaxBlank": 27.546875,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.3337586584032082,
+          "std": 60.56322643408673
+        }
+      }
+    },
+    {
+      "key": "8-lobby-844x390",
+      "w": 844,
+      "h": 390,
+      "scroll": 844,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390
+        },
+        "pixels": {
+          "busy": 0.24043018592781626,
+          "std": 54.39271471986307
+        }
+      }
+    },
+    {
+      "key": "8-lobby-1280x800",
+      "w": 1280,
+      "h": 800,
+      "scroll": 1280,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 564,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 800
+        },
+        "pixels": {
+          "busy": 0.32842578125,
+          "std": 39.77209905226666
+        }
+      }
+    },
+    {
+      "key": "8-full-players-390x844",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": -292.875,
+      "topicLines": null,
+      "portraitMaxBlank": 27.546875,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.28292623648073884,
+          "std": 40.3045575303659
+        }
+      }
+    },
+    {
+      "key": "8-full-players-844x390",
+      "w": 844,
+      "h": 390,
+      "scroll": 844,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390
+        },
+        "pixels": {
+          "busy": 0.5265888929396039,
+          "std": 33.18255689875684
+        }
+      }
+    },
+    {
+      "key": "8-full-players-1280x800",
+      "w": 1280,
+      "h": 800,
+      "scroll": 1280,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 564,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 800
+        },
+        "pixels": {
+          "busy": 0.34976171875,
+          "std": 29.39453234249471
+        }
+      }
+    },
+    {
+      "key": "8-captain-waiting-390x844",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": -46.765625,
+      "topicLines": null,
+      "portraitMaxBlank": 34.5,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.4342447441973508,
+          "std": 67.71761986156456
+        }
+      }
+    },
+    {
+      "key": "8-captain-waiting-844x390",
+      "w": 844,
+      "h": 390,
+      "scroll": 844,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390
+        },
+        "pixels": {
+          "busy": 0.22814436748086037,
+          "std": 65.88050979287131
+        }
+      }
+    },
+    {
+      "key": "8-captain-waiting-1280x800",
+      "w": 1280,
+      "h": 800,
+      "scroll": 1280,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 564,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 800
+        },
+        "pixels": {
+          "busy": 0.28090625,
+          "std": 51.592391289386505
+        }
+      }
+    },
+    {
+      "key": "8-writing-390x844",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": 14,
+      "topicLines": null,
+      "portraitMaxBlank": 70.875,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.4848705796573095,
+          "std": 89.81724525682624
+        }
+      }
+    },
+    {
+      "key": "8-writing-844x390",
+      "w": 844,
+      "h": 390,
+      "scroll": 844,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390
+        },
+        "pixels": {
+          "busy": 0.4942884919188237,
+          "std": 94.09150562077451
+        }
+      }
+    },
+    {
+      "key": "8-writing-1280x800",
+      "w": 1280,
+      "h": 800,
+      "scroll": 1280,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 564,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 800
+        },
+        "pixels": {
+          "busy": 0.35631640625,
+          "std": 80.81766927412257
+        }
+      }
+    },
+    {
+      "key": "9-lobby-390x844",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": -356.875,
+      "topicLines": null,
+      "portraitMaxBlank": 27.546875,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.3483290800826346,
+          "std": 60.973566409672834
+        }
+      }
+    },
+    {
+      "key": "9-lobby-844x390",
+      "w": 844,
+      "h": 390,
+      "scroll": 844,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390
+        },
+        "pixels": {
+          "busy": 0.24218009478672986,
+          "std": 54.57854137912513
+        }
+      }
+    },
+    {
+      "key": "9-lobby-1280x800",
+      "w": 1280,
+      "h": 800,
+      "scroll": 1280,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 564,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 800
+        },
+        "pixels": {
+          "busy": 0.33714453125,
+          "std": 40.49711263233089
+        }
+      }
+    },
+    {
+      "key": "9-full-players-390x844",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": -356.875,
+      "topicLines": null,
+      "portraitMaxBlank": 27.546875,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.27059180945436867,
+          "std": 41.50689118643382
+        }
+      }
+    },
+    {
+      "key": "9-full-players-844x390",
+      "w": 844,
+      "h": 390,
+      "scroll": 844,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390
+        },
+        "pixels": {
+          "busy": 0.5262121764491433,
+          "std": 33.14811942366304
+        }
+      }
+    },
+    {
+      "key": "9-full-players-1280x800",
+      "w": 1280,
+      "h": 800,
+      "scroll": 1280,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 564,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 800
+        },
+        "pixels": {
+          "busy": 0.34976171875,
+          "std": 29.388647209031095
+        }
+      }
+    },
+    {
+      "key": "9-captain-waiting-390x844",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": -46.765625,
+      "topicLines": null,
+      "portraitMaxBlank": 34.5,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.44863288370397375,
+          "std": 68.10587594659394
+        }
+      }
+    },
+    {
+      "key": "9-captain-waiting-844x390",
+      "w": 844,
+      "h": 390,
+      "scroll": 844,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390
+        },
+        "pixels": {
+          "busy": 0.22876412686839226,
+          "std": 66.21934519017267
+        }
+      }
+    },
+    {
+      "key": "9-captain-waiting-1280x800",
+      "w": 1280,
+      "h": 800,
+      "scroll": 1280,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 564,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 800
+        },
+        "pixels": {
+          "busy": 0.28809765625,
+          "std": 52.04073436211149
+        }
+      }
+    },
+    {
+      "key": "9-writing-390x844",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": 14,
+      "topicLines": null,
+      "portraitMaxBlank": 70.875,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.4853809697411593,
+          "std": 89.9252954100682
+        }
+      }
+    },
+    {
+      "key": "9-writing-844x390",
+      "w": 844,
+      "h": 390,
+      "scroll": 844,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 68,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390
+        },
+        "pixels": {
+          "busy": 0.4945679912504557,
+          "std": 94.16808621884279
+        }
+      }
+    },
+    {
+      "key": "9-writing-1280x800",
+      "w": 1280,
+      "h": 800,
+      "scroll": 1280,
+      "primary": 1,
+      "missing": 0,
+      "seatRailHeight": 564,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 800
+        },
+        "pixels": {
+          "busy": 0.35864453125,
+          "std": 80.94336919580404
+        }
+      }
+    },
+    {
+      "key": "rejection-chinese-feedback",
+      "w": 390,
+      "h": 844,
+      "scroll": 390,
+      "primary": 0,
+      "missing": 0,
+      "seatRailHeight": null,
+      "stageEndGap": null,
+      "topicLines": null,
+      "portraitMaxBlank": null,
+      "evidence": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        },
+        "pixels": {
+          "busy": 0.288419005954551,
+          "std": 70.61268370906015
+        }
+      }
+    }
+  ],
+  "errors": []
+}

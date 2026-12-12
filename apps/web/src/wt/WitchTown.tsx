@@ -258,7 +258,7 @@ export function WitchTown(party: { code?: string; token?: string } = {}) {
   const canDissolve = !party.code && !!snap?.mySeat && snap.players.some(player => player.id === snap.mySeat && player.host);
   const roomAction = canDissolve && <><button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>{dissolve.error && <p role="alert">{dissolve.error}</p>}</>;
   return <><SeatReclaimDialog socket={socket} game="wt" code={code} />
-    {!snap || !code || !snap.mySeat ? <Entrance name={name} setName={setName} code={code} setCode={setCode} create={create} claim={claim} conn={conn} toast={reclaimWaiting ? "等待房主或其他玩家上线确认" : toast} snap={snap}/> :
+    {!snap || !code || !snap.mySeat ? <Entrance name={name} setName={setName} code={code} setCode={setCode} create={create} claim={claim} conn={conn} toast={reclaimWaiting ? "等待房主确认是你本人" : toast} snap={snap}/> :
       <Table snap={snap} act={act} busy={busy} conn={conn} toast={toast} say={say} name={name} setName={setName} claim={claim} roomAction={roomAction}/>}
   </>;
 }

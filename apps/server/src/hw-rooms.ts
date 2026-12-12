@@ -6,7 +6,7 @@ import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { createHW, reduceHW, timeoutHW, viewForHW, assertInvariantsHW, MIN_PLAYERS, MAX_PLAYERS, TARGETS, DEFAULT_TARGET, handSize, CARDS, type HWState, type HWCommand } from "../../../packages/hua-wu-yu/src/index.ts";
+import { createHW, reduceHW, timeoutHW, viewForHW, assertInvariantsHW, MIN_PLAYERS, MAX_PLAYERS, TARGETS, DEFAULT_TARGET, handSize, CARDS, VARIANTS, isVariant, variantAllows, type HWVariant, type HWState, type HWCommand } from "../../../packages/hua-wu-yu/src/index.ts";
 import { HW_EVENTS, type HWAction, type HWSettings, type HWSnapshot, type HWAck } from "../../../packages/shared/src/hw-protocol.ts";
 
 interface HWSeat { id: string; token: string; name: string; ready: boolean }
@@ -38,22 +38,22 @@ const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {
   TELL: ["card", "clue"],
   SUBMIT: ["cards"],
-  VOTE: ["slot"],
+  VOTE: ["slot", "slot2"],
   NEXT: [],
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "mode", "target"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "mode", "target", "variant"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
   ensure(Object.keys(value).every((k) => allowed.includes(k)), "请求含不允许的字段");
 }
 /** 有插画的卡够这一桌整局用时只发有插画的卡，否则全部卡（没插画的显示文字卡）一起用。 */
-export function poolFor(count: number) {
+export function poolFor(count: number, variant: HWVariant = "classic") {
   const art = CARDS.filter((c) => c.art).map((c) => c.id);
   // 有图的卡够发完手牌再补一轮时只用有图的卡，否则混入文字卡
-  return art.length >= count * (handSize(count) + 1) ? art : CARDS.map((c) => c.id);
+  return art.length >= count * (handSize(count, variant) + 1) ? art : CARDS.map((c) => c.id);
 }
 
 export class HWRoom {
@@ -135,7 +135,11 @@ export class HWRoom {
             ensure(Number.isInteger(n) && n >= MIN_PLAYERS && n <= MAX_PLAYERS && n >= this.file.players.length, `人数必须为 ${MIN_PLAYERS}–${MAX_PLAYERS} 且不少于已入座人数`);
             ensure(c.mode === "text" || c.mode === "voice", "模式无效");
             ensure((TARGETS as readonly number[]).includes(c.target), "终局分数只能是 20、30 或 40");
-            this.file.settings = { count: n, mode: c.mode, target: c.target };
+            const variant = c.variant ?? this.file.settings.variant ?? "classic";
+            ensure(isVariant(variant), "玩法无效");
+            const vi = VARIANTS.find((v) => v.id === variant)!;
+            ensure(variantAllows(variant, n), `${vi.name}模式只能 ${vi.counts.length > 3 ? vi.counts[0] + "–" + vi.counts[vi.counts.length - 1] : vi.counts.join("、")} 人玩`);
+            this.file.settings = { count: n, mode: c.mode, target: c.target, variant };
             break;
           }
           case "READY":
@@ -154,8 +158,9 @@ export class HWRoom {
             this.file.state = createHW(this.file.players.map((p) => p.name), {
               seed: c.seed ?? randomInt(0x100000000),
               mode: this.file.settings.mode,
+              variant: this.file.settings.variant ?? "classic",
               target: this.file.settings.target,
-              pool: poolFor(n),
+              pool: poolFor(n, this.file.settings.variant ?? "classic"),
               avoid: [...(this.file.usedCards ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))],
             });
             this.remember();

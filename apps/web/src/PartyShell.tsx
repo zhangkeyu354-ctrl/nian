@@ -15,7 +15,7 @@ interface Member { id: string; name: string; online: boolean; away?: boolean; se
 interface GameInfo { game: string; min: number; max: number; bots: boolean }
 interface Snapshot { code: string; version: number; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; awards?: Record<string, number>; briefed?: string[]; seatMemberIds?: string[] }; publicRoom: boolean; description: string; mode: "voice" | "text"; members: Member[]; games: GameInfo[]; chat: { id: string; memberId: string; text: string; at: number }[] }
 interface Enter { game: string; code: string; token: string; playerId: string }
-interface PartyAck { ok: boolean; pending?: boolean; error?: string; code?: string; token?: string; memberId?: string; snapshot?: Snapshot; enter?: Enter | null }
+interface PartyAck { ok: boolean; pending?: boolean; nameTaken?: string; error?: string; code?: string; token?: string; memberId?: string; snapshot?: Snapshot; enter?: Enter | null }
 const avatarColors = ["#d1a456", "#537c77", "#a76657", "#7774a1", "#9a7048", "#5d8066", "#a56e85", "#607a9a", "#987d57", "#68868a"];
 const guestNames = ["橙子", "青柠", "松果", "桃子", "星星", "海盐", "小熊", "月亮", "栗子", "云朵", "芒果", "麦穗", "柚子", "豆包", "布丁", "可可", "汤圆", "雪梨", "团子", "饭团", "奶糖", "山竹", "柠檬", "橘猫", "糯米", "抹茶", "椰子", "葡萄", "樱桃", "蘑菇"];
 const ICONS: Record<string, string> = {
@@ -132,6 +132,9 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const joining = useRef(false);
   const joinParty = useRef<() => void>(() => {});
   const pendingReclaim = useRef("");
+  /** 同名时本人的选择：接回原座位，或换个名字作为新玩家加入 */
+  const joinMode = useRef<"" | "reclaim" | "rename">("");
+  const [nameTaken, setNameTaken] = useState("");
   const [reclaimWaiting, setReclaimWaiting] = useState(false);
   const initialCode = new URLSearchParams(location.search).get("party")?.toUpperCase() ?? "";
   const [code, setCode] = useState(initialCode === "NEW" ? "" : initialCode);
@@ -184,7 +187,14 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       const savedName = localStorage.getItem("party-name");
       const displayName = savedName || guestNames[Math.floor(Math.random() * guestNames.length)];
       setName(displayName);
-      const result = await request(target ? "party:join" : "party:create", target ? { code: target, token: prior, name: displayName, generatedName: !savedName } : { name: displayName, publicRoom: new URLSearchParams(location.search).get("public") === "1" });
+      const result = await request(target ? "party:join" : "party:create", target ? { code: target, token: prior, name: displayName, generatedName: !savedName || joinMode.current === "rename", ...(joinMode.current === "reclaim" ? { reclaim: true } : {}) } : { name: displayName, publicRoom: new URLSearchParams(location.search).get("public") === "1" });
+      joinMode.current = "";
+      if (result.ok && result.nameTaken) {
+        setNameTaken(result.nameTaken);
+        setError("");
+        return;
+      }
+      setNameTaken("");
       if (result.ok && result.pending) {
         pendingReclaim.current = target;
         setReclaimWaiting(true);
@@ -369,7 +379,11 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     {toast && <div className="party-toast" role="status" key={toast}>{toast}</div>}
     {launch && <div className={`party-launch${launch.step === 0 ? " finishing" : ""}`} aria-live="polite" style={{ "--launch-x": launch.x + "px", "--launch-y": launch.y + "px", "--launch-scale": launch.scale } as React.CSSProperties}><div className="party-launch-card"><PartyCover game={launch.game} wide /><span>即将开始</span><h2>{nameFor(launch.game)}</h2><div className="party-launch-avatars">{snapshot?.members.filter(m => m.online).slice(0, 10).map((m, i) => <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} small />)}</div>{host && <button className="party-launch-cancel tap" onClick={cancelLaunch}>取消开局</button>}</div></div>}
     {emote && <div className="party-emote-float" aria-live="polite">{emote}</div>}
-    {!snapshot ? <main className="party-loading"><h1>再来一局</h1>{reclaimWaiting ? <p role="status">等待房主或其他玩家上线确认</p> : !error && <p>正在进入派对房…</p>}{error && <>
+    {!snapshot ? <main className="party-loading"><h1>再来一局</h1>{reclaimWaiting ? <p role="status">等待房主确认是你本人（房主不在线时会一直等）</p> : nameTaken ? <section className="party-name-taken" role="alertdialog" aria-labelledby="party-name-taken-title">
+      <p id="party-name-taken-title">派对房里已经有「{nameTaken}」了。</p>
+      <button type="button" onClick={() => { joinMode.current = "rename"; setNameTaken(""); joinParty.current(); }}>我是新玩家，换个名字加入</button>
+      <button type="button" onClick={() => { joinMode.current = "reclaim"; setNameTaken(""); joinParty.current(); }}>那就是我，在新设备上接回座位</button>
+    </section> : !error && <p>正在进入派对房…</p>}{error && <>
       {partyConnected && <form className="party-card-rename" onSubmit={event => { event.preventDefault(); localStorage.setItem("party-name", name.trim()); joinParty.current(); }}>
         <label htmlFor="party-retry-name">昵称</label><div><input id="party-retry-name" value={name} onChange={event => setName(event.target.value)} maxLength={16} required /><button type="submit">加入派对房</button></div>
       </form>}

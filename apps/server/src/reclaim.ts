@@ -16,11 +16,24 @@ export function registerPartyGameRotation(io: Server, game: string, rotation: Ga
   rotations.set(game, rotation);
   partyRotations.set(io, rotations);
 }
-type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Socket>; phase: "original" | "room"; originalExpired: boolean; targetOnline: boolean; deadline?: number; timer?: ReturnType<typeof setTimeout> };
+type Approver = { socket: Socket; playerId: string };
+type Request = { id: string; target: Player; requester: Socket; approvers: Map<string, Approver>; approvals: Set<string>; needed: number; phase: "room"; deadline?: number; timer?: ReturnType<typeof setTimeout> };
 
-/** One coordinator per room. Room adapters map their existing credentials and presence into it. */
+/**
+ * One coordinator per room. Room adapters map their existing credentials and presence into it.
+ *
+ * 安全规则（2026-12-12 收紧，防止有人用同名新设备顶掉别人的座位）：
+ * - 本人原设备在线：直接告诉申请人「这个名字有人在用」，不再给在线玩家弹确认框
+ *   （2026-12-12 玩家反馈「老有新设备想登录」：同名的朋友、自动加入都会触发）。
+ *   本人在申请过程中回来了，申请自动作废。
+ * - 本人离线：只问房主（房主不是被认领的人）；房主不在就一直等房主回来。
+ * - 被认领的就是房主且离线：需要另外两位在线玩家都同意。
+ * - 发起请求的那台设备永远不会收到确认框；被拒绝或超时后同一座位 60 秒内不能再申请。
+ * - 认领成功后通知房间里所有人，谁的座位换了设备大家都看得到。
+ */
 export class SeatReclaim {
   private requests = new Map<string, Request>();
+  private cooldown = new Map<string, number>();
 
   constructor(
     private readonly scope: { game: string; code: string },
@@ -43,7 +56,9 @@ export class SeatReclaim {
     if (target.bot || !target.token) throw new Error("不能认领机器人座位");
     this.validateTarget?.(target.id, target.token);
     if (this.requests.has(target.id)) throw new Error("这个座位已有等待确认的请求");
-    const request: Request = { id: randomUUID(), target, requester, approvers: new Map(), phase: target.online ? "original" : "room", originalExpired: false, targetOnline: target.online };
+    if (target.online) throw new Error(`「${target.name}」正在线上，这个名字已经有人在用。如果是你本人换设备，请先关掉原来设备上的页面，过半分钟再试；不是的话请换个名字。`);
+    if ((this.cooldown.get(target.id) ?? 0) > Date.now()) throw new Error("这个座位的认领刚被拒绝，请 1 分钟后再试");
+    const request: Request = { id: randomUUID(), target, requester, approvers: new Map(), approvals: new Set(), needed: 1, phase: "room" };
     this.requests.set(target.id, request);
     this.refresh();
     return true;
@@ -57,23 +72,30 @@ export class SeatReclaim {
         this.finish(request);
         continue;
       }
-      if (target.online && !request.targetOnline) request.originalExpired = false;
-      request.targetOnline = target.online;
-      const phase = target.online && !request.originalExpired ? "original" : "room";
-      if (phase !== request.phase) {
-        if (request.phase === "original") request.originalExpired = true;
-        this.transition(request, phase);
+      if (target.online) {
+        this.finish(request, undefined, "座位本人已经回来了");
+        continue;
       }
-      const host = players.find(player => player.id === this.hostId() && player.id !== target.id);
-      const eligible = phase === "original" ? [target] : host?.online ? [host] : players.filter(player => player.id !== target.id && player.online && !player.bot && player.token);
-      const recipients = eligible.flatMap(player => this.sockets(player.id)).filter(socket => socket.connected);
-      const live = new Set(recipients.map(socket => socket.id));
-      for (const [id, socket] of request.approvers) if (!live.has(id)) {
-        socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
+      const hostId = this.hostId();
+      const host = hostId && hostId !== target.id ? players.find(player => player.id === hostId) : undefined;
+      let eligible: Player[];
+      if (host) {
+        eligible = host.online && !host.bot ? [host] : [];
+        request.needed = 1;
+      } else {
+        eligible = players.filter(player => player.id !== target.id && player.online && !player.bot && player.token);
+        request.needed = 2;
+      }
+      eligible = eligible.filter(player => !request.approvals.has(player.id));
+      const recipients = eligible.flatMap(player => this.sockets(player.id).map(socket => ({ socket, playerId: player.id })))
+        .filter(({ socket }) => socket.connected && socket !== request.requester && socket.id !== request.requester.id);
+      const live = new Set(recipients.map(({ socket }) => socket.id));
+      for (const [id, approver] of request.approvers) if (!live.has(id)) {
+        approver.socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
         request.approvers.delete(id);
       }
-      if (!recipients.length) {
-        if (request.deadline) this.transition(request, phase);
+      if (!recipients.length || new Set(recipients.map(item => item.playerId)).size + request.approvals.size < request.needed) {
+        if (request.deadline) this.transition(request);
         continue;
       }
       if (!request.deadline) {
@@ -82,9 +104,9 @@ export class SeatReclaim {
         request.timer.unref?.();
       }
       for (const recipient of recipients) {
-        if (request.approvers.has(recipient.id)) continue;
-        request.approvers.set(recipient.id, recipient);
-        recipient.emit("seat:reclaim-offer", { ...this.scope, id: request.id, name: target.name, deadline: request.deadline, originalDevice: phase === "original" });
+        if (request.approvers.has(recipient.socket.id)) continue;
+        request.approvers.set(recipient.socket.id, recipient);
+        recipient.socket.emit("seat:reclaim-offer", { ...this.scope, id: request.id, name: target.name, deadline: request.deadline, originalDevice: false, needed: request.needed });
       }
     }
   }
@@ -92,21 +114,32 @@ export class SeatReclaim {
   decide(id: string, from: Socket, allow: boolean): boolean {
     this.refresh();
     const request = [...this.requests.values()].find(item => item.id === id);
-    if (!request || !request.approvers.has(from.id) || !request.deadline) return false;
+    const approver = request?.approvers.get(from.id);
+    if (!request || !approver || approver.socket !== from || !request.deadline) return false;
     if (Date.now() >= request.deadline) {
       this.expire(request);
       return false;
     }
     if (!allow) {
-      this.finish(request);
+      this.finish(request, undefined, request.needed > 1 ? "没有获得同意" : "房主未同意", true);
+      return true;
+    }
+    request.approvals.add(approver.playerId);
+    if (request.approvals.size < request.needed) {
+      for (const [socketId, item] of request.approvers) if (item.playerId === approver.playerId) {
+        item.socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
+        request.approvers.delete(socketId);
+      }
       return true;
     }
     try {
       const token = this.rotate(request.target.id, request.target.token!);
       this.finish(request, token);
+      for (const player of this.players()) for (const socket of this.sockets(player.id))
+        socket.emit("seat:reclaim-notice", { ...this.scope, name: request.target.name });
     } catch (error) {
       const reason = error instanceof Error ? error.message : "认领座位失败";
-      for (const approver of request.approvers.values()) approver.emit("seat:reclaim-error", { ...this.scope, error: reason });
+      for (const item of request.approvers.values()) item.socket.emit("seat:reclaim-error", { ...this.scope, error: reason });
       this.finish(request, undefined, reason);
     }
     return true;
@@ -116,30 +149,25 @@ export class SeatReclaim {
     for (const request of this.requests.values()) this.finish(request, undefined, "房间已解散");
   }
 
-  private transition(request: Request, phase: Request["phase"]) {
-    for (const socket of request.approvers.values()) socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
+  private transition(request: Request) {
+    for (const { socket } of request.approvers.values()) socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
     request.approvers.clear();
+    request.approvals.clear();
     clearTimeout(request.timer);
     request.deadline = undefined;
-    request.phase = phase;
     request.id = randomUUID();
   }
 
   private expire(request: Request) {
-    if (request.phase === "original") {
-      request.originalExpired = true;
-      this.transition(request, "room");
-      this.refresh();
-    } else {
-      this.finish(request);
-    }
+    this.finish(request, undefined, "房主未同意", true);
   }
 
-  private finish(request: Request, token?: string, error = "房主未同意") {
+  private finish(request: Request, token?: string, error = "房主未同意", cool = false) {
     if (this.requests.get(request.target.id) !== request) return;
     this.requests.delete(request.target.id);
     clearTimeout(request.timer);
-    for (const socket of request.approvers.values()) socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
+    if (cool) this.cooldown.set(request.target.id, Date.now() + this.windowMs);
+    for (const { socket } of request.approvers.values()) socket.emit("seat:reclaim-closed", { ...this.scope, id: request.id });
     request.requester.emit("seat:reclaim-result", { ...this.scope, ...(token ? { token } : { error }) });
   }
 }

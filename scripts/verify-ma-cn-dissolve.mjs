@@ -29,8 +29,8 @@ try {
     assert.equal(forbidden.ok, false);
     assert.match(forbidden.error, /只有房主/);
     assert((await call(`${game}:join`, { code })).ok);
-    assert((await call(`${game}:claim`, { code, name: "玩家" })).pending);
-    const canceledReclaim = new Promise(resolve => probe.once("seat:reclaim-result", resolve));
+    // 2026-12-12：「玩家」在线，同名申请直接提示名字被占用，不再挂起（挂起后解散的取消由 verify-token-room-lifecycle 覆盖）
+    assert.match((await call(`${game}:claim`, { code, name: "玩家" })).error, /正在线上/);
     const button = owner.getByRole("button", { name: "解散房间" });
     owner.once("dialog", dialog => dialog.dismiss());
     await button.tap();
@@ -41,7 +41,6 @@ try {
       await page.getByRole("status").filter({ hasText: "房间已解散" }).waitFor();
       assert.equal(await page.evaluate(key => localStorage.getItem(key), key), null);
     }
-    assert.equal((await canceledReclaim).error, "房间已解散");
     assert.equal((await call(`${game}:join`, { code })).ok, false);
     await host.close();
     await guest.close();
@@ -57,7 +56,7 @@ try {
     assert.equal(blocked.ok, false);
     assert.match(blocked.error, /派对房/);
     assert((await call(`${game}:join`, { code: seat.code })).ok);
-    console.log(`PASS ${game}: host only, cancel, confirm, reclaim canceled, invite invalidated, party match protected`);
+    console.log(`PASS ${game}: host only, cancel, confirm, online same-name refused, invite invalidated, party match protected`);
   }
 } finally {
   probe.disconnect();

@@ -7,6 +7,9 @@ import { mkdirSync } from "node:fs";
 const URL = process.env.HW_URL ?? "http://127.0.0.1:3000";
 const OUT = process.env.SHOTS ?? "docs/hua-wu-yu/screens";
 const N = Number(process.env.N ?? 4);
+/** 玩法：经典 / 双票 / 派对 / 组队（中文名） */
+const VARIANT = process.env.VARIANT ?? "经典";
+const TWO = N === 3 && (VARIANT === "经典" || VARIANT === "双票");
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PW_EXEC || undefined });
 const pages: Page[] = [];
@@ -49,6 +52,7 @@ const audit = async (p: Page, name: string) => {
     return [...new Set(out)];
   });
   if (bad.length) problems.push(name + " " + JSON.stringify(bad));
+  if (bad.length && process.env.DEBUG_FIT) { await p.waitForTimeout(1500); problems.push(name + " 1.5 秒后 " + JSON.stringify(await p.evaluate(() => { const g = document.querySelector(".hw-game .hw-grid") as HTMLElement | null; return g ? [g.className, g.style.cssText, Math.round(g.getBoundingClientRect().top), Math.round(g.getBoundingClientRect().bottom), document.querySelector(".hw-main")?.scrollTop] : null; }))); }
 };
 const shots = new Set<string>();
 const shot = async (i: number, name: string) => {
@@ -68,17 +72,18 @@ const sizes = async (i: number, label: string) => {
 };
 
 const p0 = pages[0];
-const names = ["小红", "阿明", "大黄", "青青", "老周", "米粒", "阿豆", "七七"];
+const names = ["小红", "阿明", "大黄", "青青", "老周", "米粒", "阿豆", "七七", "毛毛", "小鱼", "阿杰", "糖糖"];
 await p0.goto(URL + "/?game=hw");
 await shot(0, "00-entry");
 await p0.fill(".hw-form input", names[0]);
 await p0.click("text=创建房间");
 await p0.waitForSelector(".hw-code");
 const code = (await p0.textContent(".hw-code b"))!.trim();
-// 默认 4 座：先调到 N，第 5 人以后才坐得进来
+if (VARIANT !== "经典") { await p0.click(`.hw-seg.two >> text=${VARIANT}`); await p0.waitForFunction((v) => document.querySelector(".hw-seg.two button.on b")?.textContent?.startsWith(v), VARIANT); }
+// 默认 4 座：调到 N
 while (Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, "")) !== N) {
   const now = Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, ""));
-  await p0.click(now < N ? '[aria-label="增加一个座位"]' : '[aria-label="减少一个座位"]');
+  await p0.click(now < N ? '[aria-label^="增加"]' : '[aria-label^="减少"]');
   await p0.waitForTimeout(150);
 }
 for (let i = 1; i < N; i++) {
@@ -104,7 +109,8 @@ async function playGame(label: string, maxRounds: number) {
       try {
         if (await p.locator(".phase-tell .hw-input input").count()) {
           await shot(i, label + "-02-tell");
-          await p.locator(".hw-grid .hw-card").nth(rounds % 6).click();
+          const hand = await p.locator(".hw-grid .hw-card").count();
+          if (hand) await p.locator(".hw-grid .hw-card").nth(rounds % hand).click();
           await shot(i, label + "-03-tell-picked");
           if (label === "text") await p.fill(".hw-input input", ["风停了", "回不去的夏天", "嘘", "一个人的派对", "远方的信"][rounds % 5]);
           await p.click(".hw-game .hw-dock .hw-primary");
@@ -112,8 +118,9 @@ async function playGame(label: string, maxRounds: number) {
           await shot(i, label + "-02b-tell-waiting");
         } else if (await p.locator(".phase-submit .hw-dock .hw-primary").count()) {
           await shot(i, label + "-04-submit");
-          const k = N === 3 ? 2 : 1;
-          for (let c = 0; c < k; c++) await p.locator(".hw-grid .hw-card").nth((i + c + rounds) % 6).click();
+          const k = TWO ? 2 : 1;
+          const hand = await p.locator(".hw-grid .hw-card").count();
+          for (let c = 0; c < k; c++) await p.locator(".hw-grid .hw-card").nth((i + c + rounds) % hand).click();
           await shot(i, label + "-05-submit-picked");
           await p.click(".hw-game .hw-dock .hw-primary");
         } else if (await p.locator(".phase-submit .hw-tellerwait").count()) {
@@ -122,11 +129,21 @@ async function playGame(label: string, maxRounds: number) {
           await shot(i, label + "-07-vote");
           const cards = p.locator(".hw-grid .hw-card:not(.dim)");
           const n = await cards.count();
-          await cards.nth((i * 3 + rounds) % n).click();
+          // 牌多或双票时点牌先开大图，在大图里投
+          const pickCard = async (k: number) => {
+            await cards.nth(k % n).click();
+            if (await p.locator(".hw-preview").count()) {
+              await shot(i, label + "-08z-vote-zoom");
+              await p.click(".hw-preview-actions .hw-primary");
+            }
+          };
+          await pickCard(i * 3 + rounds);
+          // 双票、派对说书人（陷阱）要点第二下
+          for (let t = 1; t < 3 && (await p.locator(".hw-game .hw-dock .hw-primary[disabled]").count()); t++) await pickCard(i * 3 + rounds + t);
           await shot(i, label + "-08-vote-picked");
           if (label === "text" && rounds === 1 && !sized) { sized = true; await sizes(i, "text-vote"); }
           // 第一轮顺便打开大图看一次
-          if (rounds === 0 && i === 1 && !shots.has("text-09-preview")) {
+          if (rounds === 0 && i === 1 && !shots.has("text-09-preview") && !(await p.locator(".hw-lead", { hasText: "大图" }).count())) {
             await p.locator(".hw-grid .hw-card.on").click();
             await shot(i, "text-09-preview");
             await p.click(".hw-preview-actions .hw-secondary");
@@ -136,6 +153,11 @@ async function playGame(label: string, maxRounds: number) {
           await shot(i, label + "-07b-vote-waiting");
         } else if (await p.locator(".phase-reveal .hw-dock .hw-primary:not([disabled])").count()) {
           await shot(i, label + "-10-reveal");
+          if (rounds === 1 && !shots.has(label + "-10z-reveal-zoom")) {
+            await p.locator(".hw-grid .hw-card").first().click();
+            await shot(i, label + "-10z-reveal-zoom");
+            await p.click(".hw-preview-actions .hw-secondary");
+          }
           if (label === "text" && rounds === 2) await sizes(i, "text-reveal");
           for (const x of pages) if (await x.locator(".phase-reveal .hw-dock .hw-primary:not([disabled])").count()) await x.click(".phase-reveal .hw-dock .hw-primary");
           rounds++;
@@ -159,9 +181,10 @@ await sizes(1, "text-final");
 await p0.click("text=再来一局");
 await p0.waitForSelector(".hw-seg");
 await p0.click(".hw-seg >> text=语音");
-await p0.waitForFunction(() => document.querySelector(".hw-seg button.on b")?.textContent === "语音");
+await p0.waitForFunction(() => [...document.querySelectorAll(".hw-seg button.on b")].some((b) => b.textContent === "语音"));
 await playGame("voice", 2);
-await pages[2].click(".hw-top >> text=菜单");
+await pages[2].keyboard.press("Escape"); // 关掉可能还开着的大图
+await pages[2].click(".hw-top >> text=菜单", { timeout: 15000 }).catch(async (e) => { await pages[2].screenshot({ path: `${OUT}/zz-menu-fail.png` }); console.log("菜单打不开：", (e as Error).message.split("\n").slice(0, 8).join(" | ")); throw e; });
 await shot(2, "voice-12-log");
 await pages[2].click(".hw-sheet-body .hw-secondary");
 console.log(problems.length ? "布局问题：\n" + problems.join("\n") : "布局检查通过");

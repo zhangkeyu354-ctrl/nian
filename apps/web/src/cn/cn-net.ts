@@ -124,7 +124,7 @@ export function useCNRoom(code: string, credentials?: { token?: string }) {
     if (pendingName.current) return "已有认领请求，正在等待确认";
     pendingName.current = name;
     const res = await call<{ token?: string; pending?: boolean }>(CN_EVENTS.claim, { code, name });
-    if (res.ok && res.pending) return "等待房主或其他玩家上线确认";
+    if (res.ok && res.pending) return "等待房主确认是你本人";
     pendingName.current = "";
     if (!res.ok) return res.error;
     if (!res.token) return "没有收到入座凭证";

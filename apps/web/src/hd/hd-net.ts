@@ -126,7 +126,7 @@ export function useHDRoom(credentials?: { code?: string; token?: string }) {
       storage.set("hd:" + code.current, a.token);
       return true;
     }
-    setError(a.pending ? "等待房主或其他玩家上线确认" : a.error ?? "无法入座");
+    setError(a.pending ? "等待房主确认是你本人" : a.error ?? "无法入座");
     return false;
   };
   return {

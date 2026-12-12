@@ -28,12 +28,16 @@ try {
   assert.equal(direct.ok, false);
   assert.match(direct.error, /从派对房认领/);
 
-  const offered = next(oldDevice, "seat:reclaim-offer");
-  assert(ok(await call(newDevice, "party:join", { code: party.code, name: " guest " })).pending);
+  // 2026-12-12：本人在线时不弹框；原设备离线后要明确选择「接回」，由房主确认
+  assert.equal(ok(await call(newDevice, "party:join", { code: party.code, name: " guest " })).nameTaken, "guest");
+  oldDevice.disconnect();
+  await new Promise(resolve => setTimeout(resolve, 300));
+  const offered = next(host, "seat:reclaim-offer");
+  assert(ok(await call(newDevice, "party:join", { code: party.code, name: " guest ", reclaim: true })).pending);
   const offer = await offered;
-  assert.equal(offer.originalDevice, true);
+  assert.equal(offer.originalDevice, false);
   const accepted = next(newDevice, "seat:reclaim-result");
-  ok(await call(oldDevice, "seat:reclaim-decide:party", { ...offer, allow: true }));
+  ok(await call(host, "seat:reclaim-decide:party", { ...offer, allow: true }));
   const { token } = await accepted;
   assert(token && token !== guest.token);
   const recovered = ok(await call(newDevice, "party:join", { code: party.code, token }));
@@ -43,11 +47,13 @@ try {
   const after = ok(await call(newDevice, "ma:join", recovered.enter)).snapshot;
   assert.equal(after.mySeat, before.mySeat);
   assert.deepEqual(after.view, before.view);
+  oldDevice.connect();
+  await new Promise(resolve => oldDevice.once("connect", resolve));
   assert.equal((await call(oldDevice, "party:join", { code: party.code, token: guest.token })).ok, false);
   const rejected = ok(await call(oldDevice, "ma:join", oldSeat));
   assert.equal(rejected.replaced, true);
   assert.equal(rejected.snapshot.mySeat, null);
-  console.log("PASS active MA via party: original approval, unchanged private view and seat, both old credentials revoked");
+  console.log("PASS active MA via party: host approval after the old device left, unchanged private view and seat, both old credentials revoked");
 } finally {
   for (const socket of [host, oldDevice, newDevice, probe]) socket.disconnect();
 }

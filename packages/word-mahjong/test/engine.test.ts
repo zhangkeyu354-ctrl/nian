@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ARROWS, BLANKS, CHAR_POOL, CHAR_TILES, CLAIM_MS, DECK_SIZE, HAND, MAX_COPIES, VOTE_MS,
-  BASE_WORDS, DECK_VERSION, PACK_IDS, PACK_TILES, PACKS, POOLS, SKELETON, SKELETON_COPIES, buildDeck, buildDeck2, createWM, handKey, normalizeRules, reduceWM, renderDeclaration, viewForWM,
+  BASE_WORDS, DECK_VERSION, deckSpec, huLimit, isOut, PACK_IDS, PACK_TILES, PACKS, POOLS, SKELETON, SKELETON_COPIES, buildDeck, buildDeck2, createWM, handKey, normalizeRules, reduceWM, renderDeclaration, viewForWM,
   type Command, type Declaration, type PackId, type Tile, type WMState,
 } from "../src/index.ts";
 
@@ -448,5 +448,101 @@ describe("房间设置", () => {
   it("旧调用不传设置：保持旧规则", () => {
     const s = game(2);
     expect(s.rules).toEqual({ pool: "written", chi: "next", specials: true, modes: ["sentence", "pairs"], packs: [] });
+  });
+});
+
+describe("8 人版：牌库随人数扩大", () => {
+  it("4 人以下规格不变，每多 1 人加 34 张，按比例加骨架字、上限、白板箭头", () => {
+    expect(deckSpec(2)).toEqual({ size: 136, specials: 2, skeleton: 3, maxCopies: 4, packTiles: 16 });
+    expect(deckSpec(4)).toEqual(deckSpec(2));
+    expect(deckSpec(5).size).toBe(170);
+    expect(deckSpec(8)).toEqual({ size: 272, specials: 4, skeleton: 6, maxCopies: 8, packTiles: 32 });
+  });
+  it("4 人以下配牌和改之前完全一样（旧存档重放不变）", () => {
+    for (const seed of [1, 9, 77]) expect(buildDeck2(seed, ["animal"], true, 3, 4)).toEqual(buildDeck2(seed, ["animal"], true, 3));
+  });
+  it.each([5, 6, 7, 8])("%i 人：张数对、每字不超上限，发完牌每人还能摸约 21 轮", (n) => {
+    const spec = deckSpec(n);
+    for (const packs of [[], ["food", "net", "body"]] as PackId[][]) {
+      const deck = buildDeck2(31 + n, packs, true, 3, n);
+      expect(deck).toHaveLength(spec.size);
+      expect(deck.filter((x) => x.k === "b")).toHaveLength(spec.specials);
+      expect(deck.filter((x) => x.k === "a")).toHaveLength(spec.specials);
+      const count = new Map<string, number>();
+      for (const x of deck) if (x.k === "c") count.set(x.ch, (count.get(x.ch) ?? 0) + 1);
+      expect(Math.max(...count.values())).toBeLessThanOrEqual(spec.maxCopies);
+      for (const c of SKELETON) expect(count.get(c)).toBeGreaterThanOrEqual(spec.skeleton);
+      expect(new Set(deck.map((x) => x.id)).size).toBe(spec.size);
+    }
+    const s = createWM(Array.from({ length: n }, (_, i) => "玩家" + i), { seed: 5, dealer: 0, rules: { ...normalizeRules({}), deck: 3 } });
+    expect(s.players.every((p, i) => p.hand.length === (i === 0 ? HAND + 1 : HAND))).toBe(true);
+    expect(Math.floor((s.wall.length + 1) / n)).toBeGreaterThanOrEqual(20);
+  });
+  it("9 人开不了", () => {
+    expect(() => game(9)).toThrow("2–8");
+  });
+});
+
+describe("算分与多人续胡", () => {
+  it("可胡人数 = 人数 − 3，至少 1 个", () => {
+    expect([2, 3, 4, 5, 6, 7, 8].map(huLimit)).toEqual([1, 1, 1, 2, 3, 4, 5]);
+  });
+  it("一句话自摸：在场每人赔 4 分", () => {
+    let s = selfCall(4);
+    for (const i of [1, 2, 3]) s = act(s, i, { type: "VOTE", agree: true });
+    expect(s.phase).toBe("FINISHED");
+    expect(s.hus).toHaveLength(1);
+    expect(s.hus[0].pay).toEqual([12, -4, -4, -4]);
+  });
+  it("七小对点炮：只由出牌人赔 1 分", () => {
+    let s = game(3);
+    const tile = charTile(s, 0);
+    s = act(s, 0, { type: "DISCARD", tile: tile.id });
+    s = act(s, 2, { type: "CLAIM", response: "HU" });
+    s = act(s, 1, { type: "CLAIM", response: "DRAW" });
+    s = act(s, 2, { type: "DECLARE", decl: decl([...s.players[2].hand, tile], "pairs") });
+    s = act(s, 0, { type: "VOTE", agree: true });
+    s = act(s, 1, { type: "VOTE", agree: true });
+    expect(s.hus[0].pay).toEqual([-1, 0, 1]);
+    expect(s.hus[0].points).toBe(1);
+  });
+  it("5 人局：第一个胡的人离场，其余人从他下家接着打；第二个胡了才结束，已离场的人不再赔", () => {
+    let s = game(5, 21, 0);
+    s = act(s, 0, { type: "DECLARE", decl: decl(s.players[0].hand) });
+    for (const i of [1, 2, 3, 4]) s = act(s, i, { type: "VOTE", agree: true });
+    expect(s.phase).toBe("TURN");
+    expect(s.hus.map((h) => h.who)).toEqual([0]);
+    expect(s.hus[0].pay).toEqual([16, -4, -4, -4, -4]);
+    expect(s.turn).toBe(1);
+    expect(isOut(s, 0)).toBe(true);
+    // 4 号出牌后轮到 1 号（跳过已离场的 0 号），0 号不能吃胡
+    s = act(s, 1, { type: "DISCARD", tile: charTile(s, 1).id });
+    expect(() => act(s, 0, { type: "CLAIM", response: "PASS" })).toThrow("已经胡了");
+    for (const i of [3, 4]) s = act(s, i, { type: "CLAIM", response: "PASS" });
+    s = act(s, 2, { type: "CLAIM", response: "DRAW" });
+    for (const i of [2, 3]) s = act(s, i, { type: "DISCARD", tile: charTile(s, i).id }), (s = timeout(s));
+    s = act(s, 4, { type: "DISCARD", tile: charTile(s, 4).id });
+    s = timeout(s);
+    expect(s.turn).toBe(1);
+    // 1 号自摸一句话：只有在场的 2、3、4 号赔
+    s = act(s, 1, { type: "DECLARE", decl: decl(s.players[1].hand) });
+    for (const i of [0, 2, 3, 4]) s = act(s, i, { type: "VOTE", agree: true });
+    expect(s.phase).toBe("FINISHED");
+    expect(s.hus[1].pay).toEqual([0, 12, -4, -4, -4]);
+    expect(s.result).toMatchObject({ kind: "win", who: 0 });
+    expect(viewForWM(s, 2).hus).toHaveLength(2);
+  });
+  it("没胡满就摸完：照样结束，结果记第一个胡的人", () => {
+    let s = game(5, 3, 0);
+    s = act(s, 0, { type: "DECLARE", decl: decl(s.players[0].hand) });
+    for (const i of [1, 2, 3, 4]) s = act(s, i, { type: "VOTE", agree: true });
+    let guard = 0;
+    while (s.phase !== "FINISHED" && guard++ < 2000) {
+      if (s.phase === "TURN") s = act(s, s.turn, { type: "DISCARD", tile: s.players[s.turn].hand[0].id });
+      else if (s.phase === "CLAIM") s = timeout(s);
+    }
+    expect(s.phase).toBe("FINISHED");
+    expect(s.wall).toHaveLength(0);
+    expect(s.result).toMatchObject({ kind: "win", who: 0 });
   });
 });

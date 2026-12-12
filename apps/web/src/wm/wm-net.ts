@@ -107,7 +107,7 @@ export function useWMRoom(code: string, credentials?: { token?: string }) {
   async function claim(name: string) {
     const res = await call<{ token: string; pending?: boolean }>(WM_EVENTS.claim, { code, name });
     if (!res.ok) return res.error;
-    if (res.pending) return "等待房主或其他玩家上线确认";
+    if (res.pending) return "等待房主确认是你本人";
     store.set(tokenKey(code), res.token);
     store.set("wm-name", name);
     const again = await call<{ snapshot: WMRoomSnapshot }>(WM_EVENTS.join, { code, token: res.token });

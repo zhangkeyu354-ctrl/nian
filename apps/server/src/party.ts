@@ -226,6 +226,8 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         for (let suffix = 2; taken.has(seatName(displayName)); suffix++) displayName = name.slice(0, 12) + suffix;
       }
       if (!req?.token && taken.has(seatName(displayName))) {
+        // 同名不再自动发起「换设备认领」（玩家反馈老弹「新设备想登录」）：先问本人是接回还是换名字
+        if (req?.reclaim !== true) return { nameTaken: displayName };
         if (room.members.some(member => member.activeSeat && seatName(member.name) === seatName(name) && !partyGameRotation(io, member.activeSeat.game))) throw Error("请等本局结束后再认领派对座位");
         if (reclaimFor(room).request(name, socket)) return { pending: true };
       }

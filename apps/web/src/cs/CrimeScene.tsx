@@ -149,7 +149,7 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
     const result = await send(CS_EVENTS.claim, { code: roomCode, name: name.trim() });
     if (result.pending) {
       rememberRoom(roomCode);
-      setError("等待房主或其他玩家上线确认");
+      setError("等待房主确认是你本人");
       return;
     }
     if (!result.token || !result.snapshot) throw new Error("加入房间失败");

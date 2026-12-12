@@ -388,3 +388,44 @@ button.wm-tile:active { transform: translateY(2px) scale(.96, 1.04); }
 @media (prefers-reduced-motion: reduce) {
   .wm-hu:not(:disabled), .wm-actions .wm-btn, .wm-status p, .wm-check.on::after { animation: none !important; }
 }
+
+/* ---------- 5～8 人：对手两列紧凑排，胡了离场 ---------- */
+.wm-table.crowd { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 6px; }
+.wm-table.crowd > .wm-seat.me, .wm-table.crowd > .wm-centre { grid-column: 1 / -1; }
+.wm-table.crowd .wm-seat { padding: 5px 6px 4px; min-width: 0; }
+.wm-table.crowd .wm-seat-head { gap: 4px; font-size: 12px; flex-wrap: wrap; row-gap: 2px; }
+.wm-table.crowd .wm-seat-head .wm-name { max-width: 6em; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.wm-table.crowd .wm-seat-head em { font-size: 10px; padding: 1px 4px; }
+.wm-table.crowd .wm-backs { margin-bottom: 4px; }
+.wm-table.crowd .wm-backs i { width: 5px; height: 9px; border-radius: 2px; }
+.wm-table.crowd .wm-discards { gap: 2px; min-height: 26px; }
+.wm-table.crowd .wm-discards .wm-tile.xs { --w: 21px; }
+.wm-table.crowd .wm-centre { flex: none; padding: 4px 6px; }
+.wm-seat.out { background: #fff6ea; opacity: .82; }
+.wm-seat-head em.won { background: var(--wm-ok); color: #fff; }
+.wm-hus { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 4px 12px; font-size: 12px; color: var(--wm-muted); }
+.wm-hus span { padding: 2px 8px; border-radius: 8px; background: #8fd3b62e; color: var(--wm-text); }
+.wm-hus em { font-style: normal; color: var(--wm-ok); font-weight: 700; margin-left: 2px; }
+.wm-hand.out { opacity: .6; pointer-events: none; }
+.wm-dock-row { display: flex; gap: 8px; width: min(100%, 488px); }
+.wm-dock .wm-dock-row .wm-btn { width: auto; }
+.wm-dock .wm-dock-row .wm-btn:first-child { flex: 0 0 auto; padding: 0 14px; }
+.wm-dock .wm-dock-row .wm-btn.wm-primary { flex: 1 1 auto; min-width: 0; }
+.wm-later { padding: 8px 0; border-top: 1px dashed var(--wm-line); }
+.wm-later:first-of-type { border-top: 0; }
+.wm-later p { margin: 0 0 4px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.wm-later small { color: var(--wm-muted); font-size: 12px; }
+.wm-later .wm-reveal-text { font-size: 20px; margin: 0; }
+.wm-delta { font-size: 12px; color: var(--wm-muted); }
+.wm-delta.up { color: var(--wm-ok); font-weight: 700; }
+.wm-delta.down { color: var(--wm-red); }
+.wm-setup-card { max-height: 86dvh; overflow-y: auto; }
+.wm-setup-card .wm-sec { padding: 0; background: none; border: 0; box-shadow: none; }
+.wm-final-tools { position: relative; z-index: 1; display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.wm-final-tools:empty { display: none; }
+/* 对手是单数时（偶数人局），自己补进最后一格，不单独占一行 */
+.wm-table.crowd.even > .wm-seat.me { grid-column: auto; }
+.wm-table.crowd .wm-centre { grid-template-columns: auto 1fr; gap: 10px; }
+.wm-table.crowd .wm-pile { display: none; }
+.wm-table.crowd .wm-spot { justify-self: start; }
+.wm-setup-card > .wm-btn.wm-primary { position: sticky; bottom: 0; width: 100%; margin-top: 12px; }
