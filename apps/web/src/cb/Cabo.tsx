@@ -9,7 +9,7 @@ import type { CBClientCommand, CBRoomSnapshot } from "../../../../packages/share
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
 import { RollingNumber, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { cbSound } from "./sfx.ts";
-import { animateTable, snapshotTable, type TableShot } from "./fx.ts";
+import { animateTable, fitTable, snapshotTable, type TableShot } from "./fx.ts";
 import { createCBRoom, savedName, useCBRoom } from "./cb-net.ts";
 import "./cb.css";
 
@@ -331,9 +331,17 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
+    fitTable(el, v.rules.snap ? 44 : 0);
     if (table.current) animateTable(el, table.current);
     table.current = snapshotTable(el);
   });
+  // 屏幕转向、窗口拉伸：重新铺满
+  const [, setVp] = useState(0);
+  useEffect(() => {
+    const on = () => setVp((x) => x + 1);
+    addEventListener("resize", on);
+    return () => removeEventListener("resize", on);
+  }, []);
   const now = useNow(net.now, !!(v.snap && !v.snap.done));
   const send = async (b: Body) => {
     if (busy) return null;

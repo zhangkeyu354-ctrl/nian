@@ -40,3 +40,77 @@ export function animateTable(root: HTMLElement, before: TableShot) {
     }
   }
 }
+
+/**
+ * 把屏幕用满：按牌桌实际可用的宽和高，算出对手牌、牌堆、摸到的牌、自己牌能放多大。
+ * 先按每一排的宽度算出上限，再统一按比例缩，直到整列内容刚好放进一屏（底栏另算）。
+ * 只用于竖向排版（手机竖屏、电脑）；手机横屏是两栏网格，交给 CSS。
+ */
+const CAP = { opp: 110, pile: 140, drawn: 170, me: 190 };
+let fitKey = "";
+export function fitTable(root: HTMLElement, extraReserve = 0) {
+  const party = root.closest<HTMLElement>(".party-game");
+  const H = (party ? party.clientHeight : innerHeight) - 2;
+  const key = [innerWidth, H, extraReserve, root.className.replace(/\s*(fit|pick-\w+)\b/g, ""), ...Array.from(root.querySelectorAll(".cb-row")).map((r) => r.childElementCount)].join("|");
+  if (key === fitKey && root.classList.contains("fit")) return;
+  fitKey = key;
+  const cs = getComputedStyle(root);
+  // 手机横屏是两栏网格，尺寸交给 CSS
+  if (matchMedia("(orientation: landscape) and (max-height: 520px)").matches || (cs.display !== "flex" && cs.display !== "grid")) { root.classList.remove("fit"); return; }
+  const inner = (el: Element | null) => {
+    if (!el) return 0;
+    const s = getComputedStyle(el);
+    return (el as HTMLElement).clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  };
+  const gapOf = (el: Element | null) => (el ? parseFloat(getComputedStyle(el).columnGap) || 0 : 0);
+  // 每排宽度给出的上限
+  const oppRows = Array.from(root.querySelectorAll(".cb-opp .cb-row.small"));
+  const oppN = Math.max(4, ...oppRows.map((r) => r.querySelectorAll(".cb-card").length));
+  // 取最窄的那一排（4–5 人时第二排对手是半宽）
+  // 牌间距 = 牌宽的 10%（CSS 里同样这么算），所以 N 张牌要 N + 0.1(N-1) 个牌宽，再留 2px 余量防换行
+  const per = (W: number, n: number, minGap: number) => Math.min((W - 2 - minGap * (n - 1)) / n, (W - 2) / (n + 0.1 * (n - 1)));
+  const maxOpp = oppRows.length ? Math.min(...oppRows.map((r) => per(inner(r), oppN, 4))) : CAP.opp;
+  const mineRow = root.querySelector(".cb-row.mine");
+  const mineN = Math.max(1, mineRow?.querySelectorAll(".cb-card").length ?? 4);
+  const ms = mineRow ? getComputedStyle(mineRow) : null;
+  const cols = ms && ms.display === "grid" ? ms.gridTemplateColumns.split(" ").length : mineN;
+  const maxMe = mineRow ? per(inner(mineRow), cols, 8) - 4 : CAP.me;
+  const tbl = root.querySelector(".cb-table");
+  const tw = inner(tbl) - gapOf(tbl) * 2 - 16;
+  const maxPile = tw / 3.5, maxDrawn = maxPile * 1.3;
+  const lim = {
+    opp: Math.min(CAP.opp, maxOpp), pile: Math.min(CAP.pile, maxPile), drawn: Math.min(CAP.drawn, maxDrawn), me: Math.min(CAP.me, maxMe),
+  };
+  // 牌之间保持层次：自己的牌最大，摸到的牌和它差不多，牌堆、对手依次小一点
+  lim.opp = Math.min(lim.opp, lim.me * 0.9);
+  lim.pile = Math.min(lim.pile, lim.me * 0.9);
+  lim.drawn = Math.min(lim.drawn, lim.me * 1.05);
+  const apply = (so: number, sm = 1) => {
+    root.style.setProperty("--fit-opp", (lim.opp * so).toFixed(1) + "px");
+    root.style.setProperty("--fit-pile", (lim.pile * so).toFixed(1) + "px");
+    root.style.setProperty("--fit-drawn", (lim.drawn * so).toFixed(1) + "px");
+    root.style.setProperty("--fit-me", (lim.me * sm).toFixed(1) + "px");
+  };
+  // 内容实际要多高：临时去掉「至少一屏高」，量自然高度（自动留白的 margin 会归零）
+  const used = () => {
+    const old = root.style.minHeight;
+    root.style.minHeight = "0px";
+    const h = root.scrollHeight;
+    root.style.minHeight = old;
+    return h + extraReserve;
+  };
+  root.classList.add("fit");
+  // 先缩对手和牌桌（最多缩到 55%），自己的牌尽量保持最大；还放不下再一起缩
+  apply(1);
+  if (used() <= H) return;
+  let lo = 0.55, hi = 1;
+  apply(lo);
+  if (used() <= H) {
+    for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; apply(m); if (used() <= H) lo = m; else hi = m; }
+    apply(lo);
+    return;
+  }
+  lo = 0.3; hi = 1;
+  for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; apply(0.55 * m, m); if (used() <= H) lo = m; else hi = m; }
+  apply(0.55 * lo, lo);
+}
