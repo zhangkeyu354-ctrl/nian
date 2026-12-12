@@ -27,12 +27,12 @@ function playOut(s: LTState, limit = 3000): LTState {
     now += 10;
     if (s.phase === "REVEAL") { now = s.deadline!; s = run(s, "server", { type: "TIMEOUT" }, now); continue; }
     const m = botMove(s);
-    s = run(s, s.turn, m.type === "CALL" ? { type: "CALL" } : { type: "PLAY", cards: m.cards }, now);
+    s = run(s, s.turn, m, now);
   }
   return s;
 }
 
-describe("吹牛酒馆 规则引擎", () => {
+describe("骗子酒馆 规则引擎", () => {
   it("牌堆 20 张：三种各 6 张，老鼠 2 张", () => {
     const d = fullDeck();
     expect(d).toHaveLength(20);
@@ -237,6 +237,33 @@ describe("吹牛酒馆 规则引擎", () => {
       expect(s.players.filter((p) => !p.out)).toHaveLength(1);
       for (const p of s.players) expect(p.drunk).toBeLessThanOrEqual(CUPS);
       for (const i of s.outOrder) expect(s.players[i].cups[s.players[i].drunk - 1]).toBe(true);
+    }
+  });
+});
+
+describe("叫骰",()=>{
+  it("暗骰只给本人，开骰公开总数，禁止降叫和跨模式操作",()=>{
+    const s=createLT(["a","b","c"],{mode:"dice",seed:2});
+    const t=run(s,s.turn,{type:"BID",count:3,face:4});
+    const view=viewForLT(t,1);
+    expect(view.dice).toEqual(t.dice![1]);
+    expect(viewForLT(t,-1).dice).toEqual([]);
+    expect(view.reveal).toBeNull();
+    expect(view.hand).toEqual([]);
+    for(const [count,face] of [[2,6],[3,4],[16,1],[4,7],[4.5,1]]) expect(()=>run(t,t.turn,{type:"BID",count,face})).toThrow();
+    expect(()=>run(t,t.turn,{type:"PLAY",cards:[0]})).toThrow();
+    const r=run(t,t.turn,{type:"CALL"});
+    const hits=t.dice!.flat().filter(d=>d===4).length;
+    expect(r.reveal?.hits).toBe(hits);
+    expect(r.reveal?.lie).toBe(hits<3);
+    expect(viewForLT(r,0).reveal?.rolls).toEqual(s.dice);
+  });
+  it("两到八人超时代打能结算",()=>{
+    for(let n=2;n<=8;n++) {
+      let s=createLT(Array.from({length:n},(_,i)=>String(i)),{mode:"dice",seed:n,seconds:30});
+      for(let i=0;i<1500 && s.phase!=="FINISHED";i++) s=run(s,"server",{type:"TIMEOUT"},s.deadline!);
+      expect(s.phase).toEqual("FINISHED");
+      expect(s.outOrder).toHaveLength(n-1);
     }
   });
 });

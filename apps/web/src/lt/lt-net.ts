@@ -30,7 +30,7 @@ export const store = {
 };
 export const savedName = () => store.get("lt-name") ?? "";
 
-/** 吹牛酒馆是轮流出牌，没有同时操作 */
+/** 骗子酒馆是轮流出牌，没有同时操作 */
 const SIMULTANEOUS = new Set<string>();
 
 let shared: Socket | null = null;
@@ -139,7 +139,7 @@ export function useLTRoom(code: string, credentials?: { token?: string }) {
     return res.ok ? null : res.error;
   }
   const now = () => Date.now() + offset.current;
-  const emote = (emoji: string) => { void call(LT_EVENTS.emote, { emoji }); };
+  const emote = (emoji: string, target?: number) => { void call(LT_EVENTS.emote, { emoji, target }); };
   const poke = (seat: number) => { void call(LT_EVENTS.emote, { poke: seat }); };
   return { snap, error, connected, socket: socket(), now, claim, lobby, send, emotes, emote, poke };
 }

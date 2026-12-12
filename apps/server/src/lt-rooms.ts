@@ -77,7 +77,7 @@ export class LTRoom {
     if (this.file.stage === "game" && !over) fail("ALREADY_STARTED");
     const t = action?.type;
     if (t === "SET_MODE") {
-      if (!(action.mode in MODES)) fail("BAD_ACTION");
+      if (!Object.prototype.hasOwnProperty.call(MODES, action.mode)) fail("BAD_ACTION");
       this.file.mode = action.mode;
     } else if (t === "SET_SECONDS") {
       if (![0, 30, 60].includes(action.seconds)) fail("BAD_ACTION");
@@ -114,7 +114,7 @@ export class LTRoom {
     if (seat < 0) fail("NOT_SEATED");
     const { version: _v, ...body } = cmd;
     void _v;
-    const allowed = ["PLAY", "CALL"];
+    const allowed = ["PLAY", "CALL", "BID"];
     if (!allowed.includes(body.type)) fail("BAD_ACTION");
     this.commit({ ...(body as object), actor: seat, seq: this.nextSeq(seat), now: at } as Command);
   }
@@ -133,7 +133,7 @@ export class LTRoom {
     const cmd = (actor: number, body: Record<string, unknown>) => ({ ...body, actor, seq: this.nextSeq(actor), now: at }) as Command;
     if (s.phase !== "PLAY" || !auto(s.turn)) return null;
     const m = botMove(s);
-    return cmd(s.turn, m.type === "CALL" ? { type: "CALL" } : { type: "PLAY", cards: m.cards });
+    return cmd(s.turn, m);
   }
   botDelay(at = Date.now()) {
     const s = this.state;
@@ -202,7 +202,7 @@ export class LTRoomStore {
         this.rooms.set(room.code, room);
         this.touched.set(room.code, statSync(join(dir, f)).mtimeMs);
       } catch (e) {
-        console.warn("跳过无法恢复的吹牛酒馆房间", f, e instanceof Error ? e.message : e);
+        console.warn("跳过无法恢复的骗子酒馆房间", f, e instanceof Error ? e.message : e);
       }
     }
   }
@@ -266,7 +266,7 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
   const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0;
   setInterval(() => {
     const n = store.prune(opts.idleMs, busy);
-    if (n) console.log(`清理闲置吹牛酒馆房间 ${n} 个`);
+    if (n) console.log(`清理闲置骗子酒馆房间 ${n} 个`);
   }, 30 * 60_000).unref();
 
   const lifecycle = tokenRoomLifecycle(io, "lt", store.rooms, dataDir, sockRoom, {
@@ -305,7 +305,7 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
           broadcast(room);
         }
       } catch (e) {
-        console.warn("吹牛酒馆计时出错", room.code, e instanceof Error ? e.message : e);
+        console.warn("骗子酒馆计时出错", room.code, e instanceof Error ? e.message : e);
         return;
       }
       schedule(room);
@@ -398,21 +398,24 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
       return {};
     }));
     let lastEmote = 0;
-    socket.on(LT_EVENTS.emote, guarded((req: { emoji?: string; poke?: number }) => {
+    socket.on(LT_EVENTS.emote, guarded((req: { emoji?: string; target?: number; poke?: number }) => {
       const room: LTRoom | undefined = socket.data.ltRoom;
       const seat: string | null = socket.data.ltSeat ?? null;
       if (!room || !seat) fail("NOT_SEATED");
       const from = room!.file.lineup.indexOf(seat!);
       const poke = req?.poke;
+      const target = req?.target;
+      if (target !== undefined && (poke !== undefined || !Number.isInteger(target) ||
+        target < 0 || target >= room!.file.lineup.length || target === from || from < 0)) fail("BAD_EMOTE");
       if (poke !== undefined) {
         // 只能催牌桌上的别人
         if (!Number.isInteger(poke) || poke < 0 || poke >= room!.file.lineup.length || poke === from || from < 0) fail("BAD_EMOTE");
-      } else if (!(LT_EMOTES as readonly string[]).includes(String(req?.emoji))) fail("BAD_EMOTE");
+      } else if (typeof req?.emoji !== "string" || !(LT_EMOTES as readonly string[]).includes(String(req?.emoji))) fail("BAD_EMOTE");
       const now = Date.now();
       if (now - lastEmote < (poke !== undefined ? 500 : 1200)) fail("EMOTE_FAST");
       lastEmote = now;
       const name = room!.file.players.find((p) => p.playerId === seat)?.name ?? "";
-      const msg: LTEmoted = poke !== undefined ? { name, seat: from, poke, at: now } : { name, seat: from, emoji: req.emoji, at: now };
+      const msg: LTEmoted = poke !== undefined ? { name, seat: from, poke, at: now } : { name, seat: from, emoji: req.emoji, target, at: now };
       io.to(sockRoom(room!.code)).emit(LT_EVENTS.emoted, msg);
       return {};
     }));

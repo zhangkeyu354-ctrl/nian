@@ -981,7 +981,7 @@ http.listen(PORT, HOST, async () => {
 const STARTED_AT = Date.now();
 // 健康检查用：按 Socket.IO 房间统计「哪个游戏的房间里连着几个人」
 const GAME_PREFIX: Record<string, string> = {
-  ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "吹牛酒馆", wm: "文字麻将",
+  ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "骗子酒馆", wm: "文字麻将",
   ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
   xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",
 };

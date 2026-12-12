@@ -5,7 +5,7 @@ import { UPDATE_NOTICES } from "./update-notices.ts";
 const NAMES: Record<string, string> = {
   rooms: "黎明杀机", maRooms: "魔法运动员", cnRooms: "行动代号", dmRooms: "请留遗言", rkRooms: "拉密",
   ssRooms: "汽水走私犯", duRooms: "反转王牌", tcRooms: "巨嘴鸟", ddRooms: "秒懂", psRooms: "奥秘小队", skRooms: "骷髅王", rrRooms: "眼疾手快", xbRooms: "瞎掰王",
-  dpRooms: "传情画意 / 纽约伪画家", ndRooms: "脑洞量表", kbRooms: "卡里巴湖", nmRooms: "牛头王", ltRooms: "吹牛酒馆", bfRooms: "魔王试炼", taRooms: "我们之中的威胁",
+  dpRooms: "传情画意 / 纽约伪画家", ndRooms: "脑洞量表", kbRooms: "卡里巴湖", nmRooms: "牛头王", ltRooms: "骗子酒馆", bfRooms: "魔王试炼", taRooms: "我们之中的威胁",
 };
 
 const WS_GAME: Record<string, string> = {

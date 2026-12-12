@@ -10,9 +10,10 @@ import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
 import { playFxSound } from "../game-sound.ts";
 import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createLTRoom, savedName, useLTRoom } from "./lt-net.ts";
-import { CardBack, CardFace, Cup, Goods, Seal } from "./art.tsx";
+import { CardBack, CardFace, Cup, Seal } from "./art.tsx";
 import { Patron, type Mood } from "./characters.tsx";
 import "./lt.css";
+import "./night.css";
 
 type Net = ReturnType<typeof useLTRoom>;
 
@@ -58,13 +59,7 @@ function LTRoomView({ code, token }: { code: string; token?: string }) {
 function Logo({ small = false }: { small?: boolean }) {
   return (
     <div className={"lt-logo" + (small ? " small" : "")}>
-      <div className="lt-logo-art" aria-hidden="true">
-        <span className="lt-logo-card a"><CardBack size="sm" /></span>
-        <span className="lt-logo-card b"><CardFace kind="bread" size="sm" /></span>
-        <span className="lt-logo-cup"><Cup state="full" size={small ? 22 : 30} /></span>
-      </div>
-      <h1>吹牛酒馆</h1>
-      <small>暗出手牌，吹自己的牛，拆别人的台</small>
+      <h1><img src="/assets/hall/lt-wide.webp" alt="骗子酒馆" /></h1>
     </div>
   );
 }
@@ -163,7 +158,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: bo
 
       <section className="lt-sec">
         <div className="lt-row">
-          <h4>每手限时 <small>超时自动替你出一张</small></h4>
+          <h4>每手限时 <small>超时由人机代打</small></h4>
           <div className="lt-seg">
             {([30, 60, 0] as const).map((s) => (
               <button key={s} className={"lt-btn" + (snap.seconds === s ? " on" : "")} disabled={!host} aria-pressed={snap.seconds === s} data-testid={"lt-seconds-" + s} onClick={() => act({ type: "SET_SECONDS", seconds: s })}>
@@ -177,9 +172,15 @@ function Lobby({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: bo
       <section className="lt-sec lt-howto">
         <h4>三句话学会</h4>
         <ol>
-          <li>每轮翻一张<b>点单</b>（面包、奶酪或苹果），每人 5 张牌。</li>
-          <li>轮到你就扣下 1–3 张，说它们<b>都是点单的货</b>，真假随你；老鼠什么都能装。</li>
-          <li>不信上家就<b>揭穿</b>：有假货上家喝一杯，全是真的你喝。6 杯里藏着 1 杯毒酒。</li>
+          {snap.mode === "dice" ? <>
+            <li>只看自己的 5 颗骰子，猜全桌同一点数的总数。</li>
+            <li>上家喊两个 4 点，你可以喊两个 5 点，或三个任意点数。</li>
+            <li>不信就揭穿。实数不够上家喝，够了你喝。喝到毒酒出局。</li>
+          </> : <>
+          <li>每轮翻一张<b>目标牌</b>（A、K或Q），每人 5 张牌。</li>
+          <li>轮到你就扣下 1–3 张，说它们<b>都是目标牌</b>，真假随你；小丑什么都能装。</li>
+          <li>不信上家就<b>揭穿</b>：有假牌上家喝一杯，全是真的你喝。6 杯里藏着 1 杯毒酒。</li>
+          </>}
         </ol>
         <button className="lt-btn lt-ghost" onClick={() => setRules(true)}>完整规则</button>
       </section>
@@ -209,20 +210,21 @@ function RulesModal({ onClose }: { onClose: () => void }) {
           {(["bread", "cheese", "apple", "rat"] as const).map((k) => <CardFace key={k} kind={k} size="sm" />)}
         </div>
         <ul className="lt-rules">
-          <li>一副 20 张：面包、奶酪、苹果各 6 张，老鼠 2 张。2–4 人用一副；5–8 人把两副合在一起发，桌上剩 4 人以下时回到一副。</li>
-          <li>每轮开始翻一张<b>点单</b>（面包、奶酪、苹果三选一），还在桌上的人每人发 5 张。</li>
-          <li>轮到你：扣下 1–3 张，声称都是点单的货；或者<b>揭穿上家</b>刚扣下的牌。每轮第一手不能揭穿。</li>
-          <li>老鼠什么都能装，永远算真话。</li>
-          <li>揭穿时翻开上家那几张：只要有一张不是点单也不是老鼠，上家喝一杯；全是真的，揭穿的人喝一杯。</li>
+          <li>一副 20 张：A、K、Q各 6 张，小丑 2 张。2–4 人用一副；5–8 人把两副合在一起发，桌上剩 4 人以下时回到一副。</li>
+          <li>每轮开始翻一张<b>目标牌</b>（A、K、Q三选一），还在桌上的人每人发 5 张。</li>
+          <li>轮到你：扣下 1–3 张，声称都是目标牌；或者<b>揭穿上家</b>刚扣下的牌。每轮第一手不能揭穿。</li>
+          <li>小丑什么都能装，永远算真话。</li>
+          <li>揭穿时翻开上家那几张：只要有一张不是目标牌也不是小丑，上家喝一杯；全是真的，揭穿的人喝一杯。</li>
           <li>每人面前 6 杯酒，其中 1 杯有毒，谁也不知道是哪杯。喝过的杯子不会再满上，越往后越危险。喝到毒酒就出局。</li>
           <li>手牌出完的人这一轮先歇着。如果只剩你手里有牌，你必须揭穿上家。</li>
-          <li>有人喝完酒，重新洗牌、翻点单、开下一轮：抓到撒谎的那人先出；没抓到，就由揭穿那人的下家先出。</li>
+          <li>有人喝完酒，重新洗牌、翻目标牌、开下一轮：抓到撒谎的那人先出；没抓到，就由揭穿那人的下家先出。</li>
           <li>最后还坐在桌上的人赢。</li>
         </ul>
+        <h4 className="lt-rules-sub">叫骰</h4><p>{MODES.dice.blurb}</p>
         <h4 className="lt-rules-sub">恶魔牌模式</h4>
         <div className="lt-rule-cards"><CardFace kind="bread" size="sm" devil /></div>
         <ul className="lt-rules">
-          <li>桌上还有 3 人以上时，每轮点单那种货里有一张带恶魔记号，它就是恶魔牌（不一定发到谁手里）。</li>
+          <li>桌上还有 3 人以上时，每轮目标牌里有一张带恶魔记号，它就是恶魔牌（不一定发到谁手里）。</li>
           <li>恶魔牌算真话，但只能单独扣下，不能和别的牌一起出。</li>
           <li>有人揭穿时翻出恶魔牌：出它的人不用喝，揭穿的人和其他手里还有牌的人都要各喝一杯。手牌已经出完的人逃过一劫。</li>
           <li>只剩 2 人时恶魔牌不再出现。</li>
@@ -265,9 +267,10 @@ const nameOf = (v: LTView, i: number, me = true) => (me && i === v.me ? "你" : 
 
 function describe(e: LTEvent, v: LTView): string | null {
   switch (e.t) {
-    case "ROUND": return `第 ${e.round} 轮 · 点单：${KIND_NAME[e.order]} · ${nameOf(v, e.starter)}先出`;
+    case "BID": return nameOf(v,e.who)+" 喊 "+e.count+" 个 "+e.face+" 点";
+    case "ROUND": if(v.dice) return "第 "+e.round+" 轮 · 重新摇骰"; return `第 ${e.round} 轮 · 目标牌：${KIND_NAME[e.order]} · ${nameOf(v, e.starter)}先出`;
     case "PLAY": return `${nameOf(v, e.who)}扣下 ${e.n} 张，说都是${KIND_NAME[v.order]}${e.auto ? "（超时代出）" : ""}`;
-    case "CALL": return `${nameOf(v, e.caller)}${e.forced ? "只能" : ""}揭穿${nameOf(v, e.accused)}：${e.devil ? "翻出恶魔牌，其他有牌的人都要喝" : e.cards.map((c) => KIND_NAME[c.kind]).join("、") + (e.lie ? "，有假货" : "，全是真的")}`;
+    case "CALL": if(v.dice) return nameOf(v,e.caller)+" 开骰，"+(e.lie?"上家虚报":"数量足够"); return `${nameOf(v, e.caller)}${e.forced ? "只能" : ""}揭穿${nameOf(v, e.accused)}：${e.devil ? "翻出恶魔牌，其他有牌的人都要喝" : e.cards.map((c) => KIND_NAME[c.kind]).join("、") + (e.lie ? "，有假牌" : "，全是真的")}`;
     case "DRINK": return `${nameOf(v, e.who)}喝下第 ${e.cup + 1} 杯${e.poison ? "，是毒酒，出局" : "，没毒"}`;
     case "SKIP": return null;
     case "END": return `${nameOf(v, e.winner)}笑到了最后`;
@@ -287,6 +290,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
   const [picked, setPicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [target, setTarget] = useState<number>();
   const [emoteOpen, setEmoteOpen] = useState(false);
   const [rules, setRules] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -309,10 +313,15 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
     for (const e of v.events) {
       if (e.t === "PLAY") { playFxSound("card_place", sound); setFlash({ who: e.who, n: e.n, key: v.eventNo }); }
       if (e.t === "ROUND") { playFxSound("card_shuffle", sound); setPicked([]); }
-      if (e.t === "CALL") playFxSound("sting_hit", sound);
+      if (e.t === "BID") playFxSound("card_place",sound);
+      if (e.t === "CALL" && sound) void new Audio("/assets/lt/call.wav").play().catch(() => playFxSound("sting_hit", sound));
     }
   }, [v.eventNo]);
   useEffect(() => { if (!myTurn) setPicked([]); }, [myTurn]);
+  const slam = [...net.emotes].reverse().find(e=>e.emoji==="拍桌")?.at;
+  useEffect(()=>{
+    if (slam && sound) playFxSound("sting_hit",true);
+  },[slam]);
   const myPoke = pokedAt(net.emotes, me);
   useEffect(() => {
     if (!myPoke) return;
@@ -328,7 +337,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
 
   if (v.phase === "FINISHED") return <Final net={net} snap={snap} log={log} party={party} />;
 
-  const send = async (body: { type: "PLAY"; cards: number[] } | { type: "CALL" }) => {
+  const send = async (body: {type:"BID";count:number;face:number} | { type: "PLAY"; cards: number[] } | { type: "CALL" }) => {
     if (busy) return;
     setBusy(true);
     const err = await net.send({ ...body, version: snap.version });
@@ -336,12 +345,12 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
     if (err) { toast(err, "warn"); feel("lose"); }
   };
   const last = v.pile[v.pile.length - 1];
-  const prevName = last ? nameOf(v, last.who, false) : "";
+  const prevName = v.bid ? nameOf(v,v.bid.who,false) : last ? nameOf(v, last.who, false) : "";
   const order = v.order;
   const others = Array.from({ length: n - 1 }, (_, k) => (me + 1 + k) % n);
   const pileCount = v.pile.reduce((a, p) => a + p.n, 0);
   const waiting = v.players[v.turn];
-  const status = v.phase === "REVEAL" ? "亮牌中…"
+  const status = v.dice ? (v.phase==="REVEAL"?"开骰中…":myTurn?v.mustCall?"已叫到上限，只能揭穿":v.bid?"轮到你，加码或揭穿上家":"轮到你，喊出全桌至少有几个某点":"等"+waiting.name+"叫骰") : v.phase === "REVEAL" ? "亮牌中…"
     : v.players[me].out ? `你已出局，看${nameOf(v, v.turn)}出手`
     : myTurn ? (v.mustCall ? `别人都没牌了，你只能揭穿${prevName}` : !v.pile.length ? "这一轮你先出：扣下 1–3 张" : `轮到你：接着扣牌，或者揭穿${prevName}`)
     : `等${waiting.name}${v.mustCall ? "揭穿" : "出手"}…`;
@@ -349,16 +358,20 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
   return (
     <div className={"lt-game" + (myTurn ? " my-turn" : "")} data-testid="lt-game" data-phase={v.phase}>
       <header className="lt-top">
-        <div className="lt-order" data-testid="lt-order" aria-label={`第 ${v.round} 轮，点单：${KIND_NAME[order]}`}>
+        {v.dice ? <div className="lt-order" data-testid="lt-order">叫骰 · 第 {v.round} 轮</div> : <div className="lt-order" data-testid="lt-order" aria-label={`第 ${v.round} 轮，目标牌：${KIND_NAME[order]}`}>
           <span className="lt-order-icon"><CardFace kind={order} size="sm" /></span>
-          <span className="lt-order-text"><small>第 {v.round} 轮点单{v.devilActive && <em className="lt-devil-chip" data-testid="lt-devil-chip">有恶魔</em>}</small><b>{KIND_NAME[order]}</b></span>
-        </div>
+          <span className="lt-order-text"><small>第 {v.round} 轮{v.devilActive && <em className="lt-devil-chip" data-testid="lt-devil-chip">有恶魔</em>}</small><b>{KIND_NAME[order]}</b></span>
+        </div>}
         <Timer deadline={v.phase === "PLAY" ? v.deadline : null} total={v.phase === "PLAY" ? v.seconds : 0} now={net.now} urgent={myTurn} />
-        <button className="lt-btn lt-tool" aria-label="喊话" data-testid="lt-talk-open" onClick={() => { feel("tap"); setEmoteOpen(!emoteOpen); setMenu(false); }}>喊话</button>
+        <button className="lt-btn lt-tool" aria-label="喊话和动作" data-testid="lt-talk-open" onClick={() => { feel("tap"); setEmoteOpen(!emoteOpen); setMenu(false); }}>互动</button>
         <button className="lt-btn lt-tool" aria-label="菜单" data-testid="lt-menu" onClick={() => { feel("tap"); setMenu(!menu); setEmoteOpen(false); }}>菜单</button>
         {emoteOpen && (
           <div className="lt-pop lt-emotes" role="menu">
-            {LT_EMOTES.map((e) => <button key={e} className="lt-btn lt-emo" data-testid="lt-talk" onClick={() => { feel("tap"); net.emote(e); setEmoteOpen(false); }}>{e}</button>)}
+            <select className="lt-target" aria-label="互动对象" value={target ?? ""} onChange={e=>setTarget(e.target.value===""?undefined:Number(e.target.value))}>
+              <option value="">对全桌</option>
+              {others.map(i=><option key={i} value={i}>对 {v.players[i].name}</option>)}
+            </select>
+            {LT_EMOTES.map((e) => <button key={e} className="lt-btn lt-emo" data-testid="lt-talk" onClick={() => { feel("tap"); net.emote(e,target); setTarget(undefined); setEmoteOpen(false); }}>{e}</button>)}
             <p className="lt-emote-tip">点别人的小人可以催他</p>
           </div>
         )}
@@ -366,7 +379,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
           <div className="lt-pop lt-menu" role="menu">
             <button className="lt-btn" onClick={() => { setSoundOn(!sound); setSound(!sound); feel("tap"); }}>音效：{sound ? "开" : "关"}</button>
             <button className="lt-btn" onClick={() => { setRules(true); setMenu(false); }}>规则</button>
-            <button className="lt-btn" data-testid="lt-log-open" onClick={() => { setLogOpen(true); setMenu(false); }}>出牌记录</button>
+            <button className="lt-btn" data-testid="lt-log-open" onClick={() => { setLogOpen(true); setMenu(false); }}>对局记录</button>
             {!party && <a className="lt-btn lt-danger" href="/">退出到大厅</a>}
           </div>
         )}
@@ -375,8 +388,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       <section className={"lt-scene n" + others.length} aria-label="酒馆">
         <div className="lt-crowd" aria-label="其他酒客">
           {others.map((i, k) => (
-            <div key={i} className={"lt-guest s" + k + (v.phase === "PLAY" && v.turn === i ? " turn" : "") + (v.players[i].out ? " out" : "")}
-              style={others.length > 3 ? { ["--dy" as string]: `${Math.abs(k - (others.length - 1) / 2) * 7}px` } : undefined}>
+            <div key={i} className={"lt-guest s" + k + (v.phase === "PLAY" && v.turn === i ? " turn" : "") + (v.players[i].out ? " out" : "")}>
               <PatronSpot v={v} i={i} size={92} talk={talkOf(net.emotes, i)} poked={pokedAt(net.emotes, i)}
                 onPoke={v.players[me].out || v.players[i].out ? undefined : () => { feel("tap"); playFxSound("card_slide", sound); net.poke(i); }} />
             </div>
@@ -386,7 +398,10 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
           <div className="lt-mats">
             {others.map((i, k) => <Seat key={i} v={v} i={i} slot={k} flash={flash?.who === i ? flash : null} />)}
           </div>
-          <div className="lt-pile" data-testid="lt-pile">
+          {v.dice ? <div className="lt-bid-table" data-testid="lt-pile">
+            {v.bid ? <><span>{prevName} 喊</span><strong>{v.bid.count} 个 {v.bid.face} 点</strong></> : <b>等 {waiting.name} 起叫</b>}
+            <small>全桌 {v.players.filter(p=>!p.out).length*HAND} 颗 · 1 不万能</small>
+          </div> : <><div className="lt-pile" data-testid="lt-pile">
             {pileCount === 0 ? <span className="lt-pile-empty">{v.phase === "PLAY" ? "桌上还没有牌" : ""}</span> : (
               <>
                 {Array.from({ length: Math.min(pileCount - (last?.n ?? 0), 6) }, (_, k) => (
@@ -400,9 +415,9 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
             )}
           </div>
           <p className="lt-claim" data-testid="lt-claim-line">
-            {last ? <><b>{nameOf(v, last.who)}</b>扣下 <b className="num">{last.n}</b> 张，说「都是{KIND_NAME[order]}」</> : `点单是${KIND_NAME[order]}，等${nameOf(v, v.turn)}先出`}
+            {last ? <><b>{nameOf(v, last.who)}</b>扣下 <b className="num">{last.n}</b> 张，说「都是{KIND_NAME[order]}」</> : `目标牌是${KIND_NAME[order]}，等${nameOf(v, v.turn)}先出`}
           </p>
-          <small className="lt-pile-total">桌上共 {pileCount} 张</small>
+          <small className="lt-pile-total">桌上共 {pileCount} 张</small></>}
         </div>
       </section>
 
@@ -415,6 +430,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
           <Cups p={v.players[me]} size={18} />
         </div>
         <div className={"lt-hand c" + v.hand.length} data-testid="lt-hand">
+          {v.dice?.map((n,k)=><span key={k} className="lt-die" aria-label={n+"点"}>{"⚀⚁⚂⚃⚄⚅"[n-1]}</span>)}
           {v.hand.map((c, k) => {
             const on = picked.includes(c.id);
             return (
@@ -432,7 +448,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
               </button>
             );
           })}
-          {!v.hand.length && !v.players[me].out && <p className="lt-note">这一轮你的牌出完了，歇一会儿</p>}
+          {!v.dice && !v.hand.length && !v.players[me].out && <p className="lt-note">这一轮你的牌出完了，歇一会儿</p>}
           {v.players[me].out && <p className="lt-note">你喝到毒酒出局了，接着看热闹</p>}
         </div>
       </section>
@@ -443,7 +459,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
             揭穿{prevName}
           </button>
         )}
-        {!v.mustCall && (
+        {v.dice ? myTurn && !v.mustCall && <BidControls key={v.eventNo} v={v} busy={busy} bid={(count,face)=>void send({type:"BID",count,face})}/> : !v.mustCall && (
           <button className="lt-btn lt-primary" data-testid="lt-play" disabled={!myTurn || !picked.length || busy}
             onClick={() => { feel("submit"); void send({ type: "PLAY", cards: picked }); setPicked([]); }}>
             {!myTurn ? (v.phase === "REVEAL" ? "亮牌中…" : `等${waiting.name}…`) : picked.length ? `扣下 ${picked.length} 张，说是${KIND_NAME[order]}` : "选 1–3 张牌"}
@@ -494,14 +510,14 @@ function PatronSpot({ v, i, size, talk, poked, onPoke }: { v: LTView; i: number;
   const mood = moodOf(v, i);
   const body = (
     <>
-      <span key={poked || "still"} className={"lt-patron-wrap" + (poked ? " poked" : "")}><Patron who={i} mood={mood} size={size} /></span>
+      <span key={talk?.at || poked || "still"} data-act={talk?.emoji} data-facing={talk?.target === undefined ? undefined : talk.target === v.me ? "me" : (talk.target-v.me+v.players.length)%v.players.length < (i-v.me+v.players.length)%v.players.length ? "left" : "right"} className={"lt-patron-wrap" + (poked ? " poked" : "")}><Patron who={i} mood={mood} size={size} /></span>
       {poked > 0 && (
         <span key={"pop" + poked} className="lt-poke-pops" aria-hidden="true">
           {[0, 1, 2].map((k) => <span key={k} className={"lt-poke-head h" + k}><Patron who={i} mood="shock" size={Math.round(size * 0.42)} /></span>)}
           <b className="lt-poke-bang">!!</b>
         </span>
       )}
-      {talk && <span key={talk.at} className="lt-bubble" data-testid="lt-bubble">{talk.emoji}</span>}
+      {talk && <span key={talk.at} className="lt-bubble" data-testid="lt-bubble">{talk.target !== undefined && <small>对{nameOf(v,talk.target)} · </small>}{talk.emoji}</span>}
     </>
   );
   return onPoke
@@ -527,8 +543,8 @@ function Seat({ v, i, slot, flash }: { v: LTView; i: number; slot: number; flash
   return (
     <div className={"lt-seat s" + slot + (turn ? " turn" : "") + (p.out ? " out" : "") + (last?.who === i ? " last" : "")} data-testid="lt-seat">
       <span className="lt-seat-name">{p.name}</span>
-      <div className="lt-seat-hand" aria-label={`手里 ${p.handCount} 张`}>
-        {p.out ? <span className="lt-out-tag">出局</span> : (
+      <div className="lt-seat-hand" aria-label={v.dice?"骰盅":`手里 ${p.handCount} 张`}>
+        {p.out ? <span className="lt-out-tag">出局</span> : v.dice ? <b>⚄ × 5</b> : (
           <>
             <span className="lt-mini-fan">{Array.from({ length: Math.min(p.handCount, HAND) }, (_, k) => <CardBack key={k} size="xs" />)}</span>
             <b className="num">{p.handCount}</b>
@@ -566,7 +582,8 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
     <div className="lt-reveal" role="dialog" aria-label="揭穿" data-testid="lt-reveal">
       <div className={"lt-reveal-sheet" + (showResult && anyPoison ? " dead" : "") + (r.devil && showVerdict ? " devil" : "")}>
         <p className="lt-reveal-head"><b>{who(r.caller)}</b>{r.forced ? "只能" : ""}揭穿了<b>{who(r.accused)}</b></p>
-        <p className="lt-reveal-order">点单：{KIND_NAME[v.order]}</p>
+        {r.rolls && v.bid ? <div className="lt-rolls"><b>叫 {v.bid.count} 个 {v.bid.face} 点 · 实有 {r.hits} 个</b>
+        {r.rolls.map((row,i)=>row.length>0 && <div key={i}>{who(i)}　{row.map((n,k)=><span key={k} style={{color:n===v.bid?.face?"#ffbf58":"inherit"}}>{n} </span>)}</div>)}</div> : <><p className="lt-reveal-order">目标牌：{KIND_NAME[v.order]}</p>
         <div className="lt-reveal-cards">
           {r.cards.map((c, k) => (
             <span key={c.id} className={"lt-flip" + (elapsed >= T_CARD * (k + 1) ? " up" : "")}>
@@ -574,7 +591,7 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
               <span className="front"><CardFace kind={c.kind} order={v.order as Order} devil={c.devil} /></span>
             </span>
           ))}
-        </div>
+        </div></>}
         <p className={"lt-verdict" + (showVerdict ? " show" : "") + (r.devil ? " devil" : r.lie ? " lie" : " truth")} data-testid="lt-verdict">
           {!showVerdict ? "　" : r.devil ? "恶魔牌！其他人都得喝" : r.lie ? `${who(r.accused)}在吹牛！` : "全是真的！"}
         </p>
@@ -612,9 +629,9 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
 
 function LogModal({ log, onClose }: { log: string[]; onClose: () => void }) {
   return (
-    <div className="lt-modal" role="dialog" aria-label="出牌记录" onClick={onClose}>
+    <div className="lt-modal" role="dialog" aria-label="对局记录" onClick={onClose}>
       <div className="lt-panel lt-sheet-modal" onClick={(e) => e.stopPropagation()}>
-        <h3>出牌记录</h3>
+        <h3>对局记录</h3>
         <ol className="lt-log">{log.length ? log.map((l, k) => <li key={k}>{l}</li>) : <li>还没有记录</li>}</ol>
         <button className="lt-btn lt-primary" onClick={onClose}>关闭</button>
       </div>
@@ -647,7 +664,7 @@ function Final({ net, snap, log, party }: { net: Net; snap: LTRoomSnapshot; log:
         ))}
       </ol>
       <div className={"lt-final-links" + (party ? " one" : "")}>
-        <button className="lt-btn lt-ghost" onClick={() => setLogOpen(true)}>查看出牌记录</button>
+        <button className="lt-btn lt-ghost" onClick={() => setLogOpen(true)}>查看对局记录</button>
         {!party && <a className="lt-btn lt-ghost" href="/">回大厅</a>}
       </div>
       <div className="lt-dock">
@@ -660,4 +677,22 @@ function Final({ net, snap, log, party }: { net: Net; snap: LTRoomSnapshot; log:
       {logOpen && <LogModal log={log} onClose={() => setLogOpen(false)} />}
     </div>
   );
+}
+
+function BidControls({v,busy,bid}:{v:LTView;busy:boolean;bid:(count:number,face:number)=>void}) {
+  const max = v.players.filter(p=>!p.out).length * HAND;
+  const base = v.bid?.count ?? 1;
+  const min = base + Number(v.bid?.face === 6);
+  const [count,setCount] = useState(min);
+  const low = count === v.bid?.count ? v.bid.face+1 : 1;
+  const [face,setFace] = useState(low);
+  return <div className="lt-bids">
+    <select aria-label="数量" value={count} onChange={e=>setCount(Number(e.target.value))}>
+      {Array.from({length:max-min+1},(_,i)=><option value={min+i} key={i}>{min+i}个</option>)}
+    </select>
+    <select aria-label="点数" value={Math.max(face,low)} onChange={e=>setFace(Number(e.target.value))}>
+      {Array.from({length:7-low},(_,i)=><option value={low+i} key={i}>{low+i}点</option>)}
+    </select>
+    <button className="lt-btn lt-primary" data-testid="lt-bid" disabled={busy} onClick={()=>bid(count,Math.max(face,low))}>叫骰</button>
+  </div>;
 }

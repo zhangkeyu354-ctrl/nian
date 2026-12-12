@@ -1,6 +1,6 @@
 import type { LTView, Mode, Seconds } from "../../liars-tavern/src/index.ts";
 
-/** 吹牛酒馆联机协议（事件名加 lt: 前缀） */
+/** 骗子酒馆联机协议（事件名加 lt: 前缀） */
 export const LT_EVENTS = {
   create: "lt:create",
   join: "lt:join",
@@ -13,9 +13,9 @@ export const LT_EVENTS = {
 } as const;
 
 /** 快捷喊话（短、好笑） */
-export const LT_EMOTES = ["骗狗呢？", "妈的，真的？", "我信你个鬼", "就这？", "你手抖什么", "快点出啊", "稳得很", "求放过"] as const;
+export const LT_EMOTES = ["骗狗呢？", "妈的，真的？", "我信你个鬼", "就这？", "你手抖什么", "快点出啊", "稳得很", "求放过", "点头", "摇头", "歪头", "拍桌"] as const;
 /** 喊话或催人：seat 是发出的人在牌桌上的座位（等人时为 -1），poke 是被催的座位 */
-export interface LTEmoted { name: string; seat: number; emoji?: string; poke?: number; at: number }
+export interface LTEmoted { name: string; seat: number; emoji?: string; target?: number; poke?: number; at: number }
 
 export interface LTRoomPlayer {
   playerId: string;
@@ -51,4 +51,4 @@ export type LTLobbyAction =
   | { type: "START" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面出牌 */
-export type LTClientCommand = { version: number } & ({ type: "PLAY"; cards: number[] } | { type: "CALL" });
+export type LTClientCommand = { version: number } & ({ type: "BID"; count:number; face:number } | { type: "PLAY"; cards: number[] } | { type: "CALL" });

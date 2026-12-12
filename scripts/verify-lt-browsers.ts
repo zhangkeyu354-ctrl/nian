@@ -1,4 +1,4 @@
-// 吹牛酒馆浏览器验收：先 npm run build 再运行。两部竖屏手机（390×844）全部用界面点击：
+// 骗子酒馆浏览器验收：先 npm run build 再运行。两部竖屏手机（390×844）全部用界面点击：
 //   ① 普通房：建房、链接入座、开局、打到结算、再来一局；房主和玩家两边分别截图。
 //   ② 派对房：选游戏、开局、打完、回派对房。
 //   ③ 8 人恶魔牌桌（2 真人 + 6 人机，满员）：打到结算。
@@ -13,7 +13,7 @@ import { chromium, type Page } from "playwright";
 
 const VP = (process.env.LT_VP ?? "portrait") as "portrait" | "small";
 const SIZE = VP === "small" ? { width: 375, height: 667 } : { width: 390, height: 844 };
-const PORT = 3381 + (VP === "small" ? 1 : 0);
+const PORT = (process.env.LT_SMOKE ? 3481 : 3381) + (VP === "small" ? 1 : 0);
 const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "lt-verify-"));
 const shots = process.env.LT_SHOTS === "1";
@@ -149,6 +149,44 @@ async function playToEnd(H: Page, G: Page, tag: string) {
 
 const results: string[] = [];
 try {
+  if (process.env.LT_SMOKE) {
+    for (const mode of ["classic","dice","devil"]) {
+      const H=await phone(), G=await phone();
+      await H.goto(base+"/?game=lt");
+      await H.waitForURL(/room=/);
+      const url=H.url();
+      await seat(H,url,"阿猫"); await seat(G,url,"小熊");
+      await H.getByTestId("lt-mode-"+mode).click();
+      if(mode==="devil") for(let i=0;i<6;i++) await H.getByTestId("lt-add-bot").click();
+      await shot(H,mode+"-entry");
+      await H.getByTestId("lt-start").click();
+      await H.getByTestId("lt-game").waitFor();
+      await G.getByTestId("lt-game").waitFor();
+      await shot(H,mode+"-table"); await check(H,mode);
+      if(mode==="devil") continue;
+      const [a,b]=(await snap(H)).view.me===(await snap(H)).view.turn?[H,G]:[G,H];
+      if(mode==="dice") {
+        await a.getByTestId("lt-bid").click();
+        await b.getByTestId("lt-bid").waitFor();
+        await shot(b,"raise"); await check(b,"加码");
+        await b.reload();await b.getByTestId("lt-bid").waitFor();
+        assert.equal((await snap(b)).view.bid.count,1);
+      } else {
+        await a.getByTestId("lt-talk-open").click();
+        await a.getByLabel("互动对象").selectOption({index:1});
+        await a.getByTestId("lt-talk").filter({hasText:"点头"}).click();
+        await b.locator('.lt-guest [data-act="点头"][data-facing="me"] .lt-skull').waitFor();
+        await a.getByTestId("lt-card").first().click();
+        await a.getByTestId("lt-play").click();
+      }
+      const voice=a.waitForResponse(r=>r.url().endsWith("/lt/call.wav") && r.ok(),{timeout:5000});
+      await b.getByTestId("lt-call").click();
+      await voice; await a.getByTestId("lt-reveal").waitFor();
+      await shot(a,mode+"-show"); await check(a,"开局揭穿");
+      if(mode==="dice") assert.equal((await snap(a)).view.reveal.rolls.flat().length,10);
+    }
+    results.push("扑克、点头、音频、叫骰重连及开骰、八人恶魔桌 ✓");
+  } else {
   // ① 普通房两人局
   const H = await phone(), G = await phone();
   await H.goto(base + "/?game=lt");
@@ -169,6 +207,10 @@ try {
   await H.getByTestId("lt-bubble").filter({ hasText: "骗狗呢？" }).waitFor({ timeout: 4000 });
   await G.waitForTimeout(250);
   await shot(G, "talk-bubble-guest"); await shot(H, "talk-bubble-host");
+  await H.waitForTimeout(1300);
+  await H.getByTestId("lt-talk-open").click();
+  await H.getByTestId("lt-talk").filter({hasText:"点头"}).click();
+  await G.locator('.lt-guest [data-act="点头"] .lt-skull').waitFor({timeout:4000});
   await G.getByTestId("lt-poke").first().click();
   await G.locator(".lt-poke-head").first().waitFor({ timeout: 4000 });
   await H.locator(".lt-poke-head").first().waitFor({ timeout: 4000 });
@@ -287,6 +329,7 @@ try {
     }
     results.push(seen ? "3 人恶魔牌：翻出恶魔牌，其他人一起喝 ✓" : "3 人恶魔牌：没等到恶魔牌被翻开");
     if (!seen) errors.push("没测到恶魔牌被揭穿");
+  }
   }
 } catch (e) {
   errors.push("脚本失败：" + (e instanceof Error ? e.message : String(e)));
