@@ -517,3 +517,40 @@
   .cb-world .cb-dock { border-top-width: 1.5px; }
   .cb-world .cb-top-tools .cb-btn { min-height: 30px; }
 }
+
+/* ==========================================================================
+   牌的质感：像印出来的卡牌——米白印刷留边 + 两层厚度（纸边、墨线投影）。
+   卡背留深蓝边，小尺寸卡背放大只露中间，避免一排对手牌花成一片。
+   ========================================================================== */
+.cb-world .cb-card.art { --edge: calc(var(--w) * .05); background: var(--cb-foam); border: 1.5px solid var(--cb-ink); border-radius: calc(var(--w) * .1); box-shadow: 0 1.5px 0 #cdbb94, 0 3px 0 var(--cb-ink); }
+.cb-world .cb-card.art.back { background: #0d1444; box-shadow: 0 1.5px 0 #26357a, 0 3px 0 var(--cb-ink); }
+.cb-world .cb-card.art .cb-art { inset: var(--edge); border-radius: calc(var(--w) * .06); }
+.cb-world .cb-card.sm.back .cb-art { background-size: 165%; }
+.cb-world .cb-card.sm { box-shadow: 0 1px 0 #cdbb94, 0 2px 0 var(--cb-ink); }
+.cb-world .cb-card.sm.back { box-shadow: 0 1px 0 #26357a, 0 2px 0 var(--cb-ink); }
+.cb-world .cb-card.sel { border-color: var(--cb-ochre); box-shadow: 0 0 0 2px var(--cb-ochre), 0 6px 0 var(--cb-ink); }
+.cb-world .cb-deck::before, .cb-world .cb-deck::after { background: #0d1444; border-radius: calc(var(--w, 58px) * .1); }
+/* 能点的牌：实线月黄圈，比虚线干净 */
+.cb-world .cb-me.picking .cb-card.tap, .cb-world .cb-opp .cb-card.tap, .cb-world .cb-table .cb-card.tap { outline: 2px solid var(--cb-ochre); outline-offset: 2px; }
+.cb-world .cb-card.tap.sel { outline-color: #fff3c9; }
+/* 这一步点不到的那一边淡下去，目标一眼就清楚 */
+.cb-game.pick-own .cb-opp .cb-card, .cb-game.pick-other .cb-me .cb-card { opacity: .45; filter: saturate(.6); transition: opacity .2s, filter .2s; }
+
+/* ==========================================================================
+   清晰度：名字、分数、提示字号拉开层次
+   ========================================================================== */
+.cb-world .cb-opp-head, .cb-world .cb-me-head { font-size: 14px; }
+.cb-world .cb-score { color: var(--cb-foam); background: #0f1646; border: 1px solid #ffffff1f; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
+.cb-world .cb-status { font-size: 15px; }
+.cb-world .cb-status b { font-size: 18px; }
+.cb-world .cb-feed p.now { font-size: 14px; }
+.cb-world .cb-top-info b { font-size: 16px; }
+.cb-world .cb-pile small, .cb-world .cb-drawn small { font-size: 12px; font-weight: 600; }
+@media (min-width: 900px) and (min-height: 600px) { .cb-world .cb-top { padding-top: 6px; } }
+@media (max-height: 720px) {
+  .cb-world .cb-status { font-size: 13.5px; }
+  .cb-world .cb-status b { font-size: 16px; }
+  .cb-world .cb-opp-head, .cb-world .cb-me-head { font-size: 13px; }
+  .cb-world .cb-score { padding: 0 6px; font-size: 11px; }
+}
+@media (max-height: 720px) { .cb-row.mine.c5 .cb-card, .cb-row.mine.c6 .cb-card { --w: 48px; } }

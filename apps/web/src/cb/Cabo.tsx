@@ -548,7 +548,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   const result = v.results.at(-1);
 
   return (
-    <div className={"cb-game n" + v.players.length} ref={root} data-testid="cb-game">
+    <div className={"cb-game n" + v.players.length + (pick.mode ? " pick-" + (pick.mode === "spy" ? "other" : pick.mode === "swap" ? "any" : "own") : "")} ref={root} data-testid="cb-game">
       <header className="cb-top">
         <div className="cb-top-info"><b>第 {v.round} 局</b><small>打到 {v.rules.target} 分{v.rules.expert ? " · 专家" : ""}{v.rules.snap ? " · 抢拍" : ""}</small></div>
         <div className="cb-top-tools">
