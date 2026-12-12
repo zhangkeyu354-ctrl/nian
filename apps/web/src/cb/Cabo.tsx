@@ -2,7 +2,7 @@ import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
-  CABO_PENALTY, KAMIKAZE_SCORE, MAX_PLAYERS, MIN_PLAYERS, POWER_HINT, POWER_NAME, SNAP_MS, handSize, lookCount, powerOf, effectiveRules,
+  KAMIKAZE_SCORE, MAX_PLAYERS, MIN_PLAYERS, POWER_HINT, POWER_NAME, SNAP_MS, handSize, lookCount, powerOf, effectiveRules,
   type CBEvent, type CBRules, type CBView, type Pos, type Power, type RoundResult, type ViewSlot,
 } from "../../../../packages/cabo/src/index.ts";
 import type { CBClientCommand, CBRoomSnapshot } from "../../../../packages/shared/src/cb-protocol.ts";
@@ -143,11 +143,15 @@ function Join({ net, snap }: { net: Net; snap: CBRoomSnapshot }) {
 
 /* ---------- 房间 ---------- */
 
-const RULE_ITEMS: { key: "expert" | "snap" | "swapAny" | "six"; name: string; hint: string; from: string }[] = [
+const RULE_ITEMS: { key: "expert" | "snap" | "swapAny" | "six" | "tieLoses" | "lockCaller" | "snapOthers" | "snapTwo"; name: string; hint: string; from: string }[] = [
   { key: "expert", name: "专家模式", hint: "从弃牌堆拿的牌也扣着放，全靠记", from: "官方变体" },
   { key: "snap", name: "抢拍", hint: "有牌进弃牌堆，谁有同点数的牌都能抢着拍上去；拍错罚一张", from: "民间玩法" },
   { key: "swapAny", name: "两个对手互换", hint: "11、12 可以换桌上任意两个人的牌（3 人以上）", from: "官方可选" },
   { key: "six", name: "两人 6 张", hint: "两人局每人 6 张、开局看 3 张", from: "官方可选" },
+  { key: "snapOthers", name: "拍别人的牌", hint: "记得别人哪张牌和弃牌同点，也能替他拍掉，拍对后挑自己一张扣着塞给他", from: "民间玩法" },
+  { key: "snapTwo", name: "拍错罚 2 张", hint: "抢拍拍错时罚摸两张（默认罚一张）", from: "民间玩法" },
+  { key: "lockCaller", name: "喊停锁牌", hint: "喊了 Cabo 的人，他的牌别人不能再换走、也不能替他拍", from: "Cambio 规则" },
+  { key: "tieLoses", name: "平局算喊的人输", hint: "喊的人和别人同分也要罚分（官方是平局算喊的人赢）", from: "Cambio 规则" },
 ];
 
 function Lobby({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boolean }) {
@@ -213,15 +217,24 @@ function Settings({ snap, host, act }: { snap: CBRoomSnapshot; host: boolean; ac
   const r = snap.rules;
   const n = snap.players.length;
   const set = (patch: Partial<CBRules>) => act({ type: "SET_RULES", rules: patch });
-  const off = (k: string) => (k === "swapAny" && n <= 2 ? "两人局用不上" : k === "six" && n !== 2 ? "只在两人局生效" : "");
+  const off = (k: string) => (k === "swapAny" && n <= 2 ? "两人局用不上" : k === "six" && n !== 2 ? "只在两人局生效" : (k === "snapOthers" || k === "snapTwo") && !r.snap ? "要先打开「抢拍」才生效" : "");
   return (
     <section className="cb-sec cb-settings" data-testid="cb-settings">
       <h4>房间设置 <small>{host ? "房主设置，开局前可改" : "房主来定"}</small></h4>
-      <div className="cb-seg" role="group" aria-label="打到多少分">
-        <span className="cb-set-label">打到</span>
+      <div className="cb-seg" role="group" aria-label="怎么算结束">
+        <span className="cb-set-label">结束</span>
         {([100, 50] as const).map((t) => (
-          <button key={t} className={"cb-btn cb-chip" + (r.target === t ? " on" : "")} disabled={!host} aria-pressed={r.target === t} data-testid={"cb-target-" + t} onClick={() => set({ target: t })}>
-            {t === 100 ? "100 分（标准）" : "50 分（短局）"}
+          <button key={t} className={"cb-btn cb-chip" + (!r.rounds && r.target === t ? " on" : "")} disabled={!host} aria-pressed={!r.rounds && r.target === t} data-testid={"cb-target-" + t} onClick={() => set({ target: t, rounds: 0 })}>
+            {t === 100 ? "打到 100" : "打到 50"}
+          </button>
+        ))}
+        <button className={"cb-btn cb-chip" + (r.rounds ? " on" : "")} disabled={!host} aria-pressed={!!r.rounds} data-testid="cb-rounds-4" onClick={() => set({ rounds: 4 })}>固定 4 局</button>
+      </div>
+      <div className="cb-seg" role="group" aria-label="喊错罚多少分">
+        <span className="cb-set-label">喊错</span>
+        {([5, 10, 20, 25] as const).map((x) => (
+          <button key={x} className={"cb-btn cb-chip" + (r.penalty === x ? " on" : "")} disabled={!host} aria-pressed={r.penalty === x} data-testid={"cb-penalty-" + x} onClick={() => set({ penalty: x })}>
+            +{x}{x === 10 ? "（官方）" : ""}
           </button>
         ))}
       </div>
@@ -241,13 +254,15 @@ function Settings({ snap, host, act }: { snap: CBRoomSnapshot; host: boolean; ac
   );
 }
 
+const endText = (r: CBRules) => (r.rounds ? `固定 ${r.rounds} 局` : `打到 ${r.target} 分`);
+
 function RulesModal({ rules, players, onClose }: { rules: CBRules; players: number; onClose: () => void }) {
   const r = effectiveRules(rules, Math.max(MIN_PLAYERS, players));
   return (
     <div className="cb-modal" role="dialog" aria-label="卡波规则" onClick={onClose}>
       <div className="cb-modal-card" onClick={(e) => e.stopPropagation()}>
         <h3>卡波规则</h3>
-        <p className="cb-hint">按官方第二版；本房间：打到 {r.target} 分{r.expert ? " · 专家模式" : ""}{r.snap ? " · 抢拍" : ""}{r.swapAny ? " · 两个对手互换" : ""}{r.six ? " · 两人 6 张" : ""}</p>
+        <p className="cb-hint">按官方第二版；本房间：{endText(r)} · 喊错 +{r.penalty}{r.expert ? " · 专家模式" : ""}{r.snap ? " · 抢拍" : ""}{r.snapOthers ? " · 拍别人的牌" : ""}{r.snapTwo ? " · 拍错罚 2 张" : ""}{r.swapAny ? " · 两个对手互换" : ""}{r.six ? " · 两人 6 张" : ""}{r.lockCaller ? " · 喊停锁牌" : ""}{r.tieLoses ? " · 平局喊的人输" : ""}</p>
         <ul>
           <li><b>牌</b>：52 张，点数 0–13。0 和 13 各 2 张，1–12 各 4 张。{MIN_PLAYERS}–{MAX_PLAYERS} 人。</li>
           <li><b>开局</b>：每人 {handSize(r)} 张扣着排成一行，自己偷看其中 {lookCount(r)} 张，之后不能再看。牌的位置不能动。</li>
@@ -255,10 +270,10 @@ function RulesModal({ rules, players, onClose }: { rules: CBRules; players: numb
           <li><b>一次换多张</b>：可以拿一张新牌同时换掉自己几张同点数的牌。点数全相同就都弃掉，手里牌变少；不全相同就翻开放回原位{r.expert ? "（专家模式再扣回去）" : ""}，新牌放到最右边；试了 3 张以上还要罚摸一张扣着放。</li>
           <li><b>技能</b>（只有从牌堆摸到、直接弃掉时才能用，可以不用）：7、8 {POWER_HINT.peek}；9、10 {POWER_HINT.spy}；11、12 {r.swapAny ? "换桌上任意两个人各一张牌，都不看" : "拿自己一张和别人一张互换，都不看"}。</li>
           <li><b>喊 Cabo</b>：代替这一回合。其他人各再走一回合，然后全部翻开。牌堆摸完也立刻结束这一局。</li>
-          <li><b>计分</b>：每人记手里点数之和。喊的人最低（平局也算）记 0 分，不是最低要加 {CABO_PENALTY} 分。</li>
+          <li><b>计分</b>：每人记手里点数之和。喊的人最低{r.tieLoses ? "（必须严格最低，平局算输）" : "（平局也算）"}记 0 分，不是最低要加 {r.penalty} 分。{r.lockCaller ? "喊了之后他的牌锁住，别人不能换走。" : ""}</li>
           <li><b>神风</b>：一局结束时手里正好是两张 12 和两张 13，自己记 0，其他人各记 {KAMIKAZE_SCORE} 分。</li>
-          <li><b>整场</b>：分数累加，{r.target === 100 ? "正好 100 分降到 50（每人一次），" : ""}有人超过 {r.target} 分结束，总分最低的人赢。下一局由本局分最低的人先手。</li>
-          {r.snap && <li><b>抢拍</b>：有牌进了弃牌堆，任何人都可以把自己一张同点数的牌拍上去，只算最快的那个，拍掉的牌不用补。拍错要翻开放回，再罚摸一张扣着放。拍牌时间约 {SNAP_MS / 1000} 秒，期间下一位先等等。</li>}
+          <li><b>整场</b>：分数累加，{r.rounds ? `固定打 ${r.rounds} 局，打完总分最低的人赢。` : `${r.target === 100 ? "正好 100 分降到 50（每人一次），" : ""}有人超过 ${r.target} 分结束，总分最低的人赢。`}下一局由本局分最低的人先手。</li>
+          {r.snap && <li><b>抢拍</b>：有牌进了弃牌堆，任何人都可以把自己一张同点数的牌拍上去，只算最快的那个，拍掉的牌不用补。拍错要翻开放回，再罚摸{r.snapTwo ? "两" : "一"}张扣着放。{r.snapOthers ? "记得别人哪张牌和它同点，也可以替他拍掉：先点他那张，再点自己一张补给他（扣着放）；拍错就是他那张翻开，你自己罚牌。" : ""}拍牌时间约 {SNAP_MS / 1000} 秒，期间下一位先等等。</li>}
           <li>手里一张牌都没有时，轮到你会自动喊 Cabo。</li>
         </ul>
         <button className="cb-btn cb-primary" onClick={onClose}>知道了</button>
@@ -299,7 +314,11 @@ function describe(e: CBEvent, v: CBView, me: number): string {
     }
     case "skip": return `${w(e.by)}没用技能`;
     case "call": return e.auto ? `${w(e.by)}手里没牌了，自动喊 Cabo` : `${w(e.by)}喊了 Cabo！其他人各再走一回合`;
-    case "snap": return e.ok ? `${w(e.by)}抢拍成功，拍掉一张 ${e.v}` : `${w(e.by)}拍错了（${e.v}），罚摸一张`;
+    case "snap": {
+      const pen = `罚摸${(e.penalties ?? (e.penalty ? 1 : 0)) === 2 ? "两" : "一"}张`;
+      if (e.owner !== undefined && e.owner !== e.by) return e.ok ? `${w(e.by)}替${w(e.owner)}拍掉一张 ${e.v}，塞给他一张牌` : `${w(e.by)}拍${w(e.owner)}的牌拍错了（${e.v}），${pen}`;
+      return e.ok ? `${w(e.by)}抢拍成功，拍掉一张 ${e.v}` : `${w(e.by)}拍错了（${e.v}），${pen}`;
+    }
   }
 }
 
@@ -373,7 +392,8 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
         if (el) { el.classList.remove("cb-quake"); void el.offsetWidth; el.classList.add("cb-quake"); }
       }
       if (e.t === "replace" && !e.ok && e.by === me) toast(`点数不一样，翻开放回了${e.idx.length >= 3 ? "，还罚了一张" : ""}`, "warn", 2200);
-      if (e.t === "snap" && e.by === me) { if (e.ok) { feel("win", { sound: false }); setBanner({ text: "拍中了！", key: e.seq }); } else toast("拍错了，罚摸一张", "warn", 1800); }
+      if (e.t === "snap" && e.by === me) { if (e.ok) { feel("win", { sound: false }); setBanner({ text: "拍中了！", key: e.seq }); } else toast(`拍错了，罚摸${e.penalties === 2 ? "两" : "一"}张`, "warn", 1800); }
+      if (e.t === "snap" && e.ok && e.owner === me && e.by !== me) toast(`${v.players[e.by].name}替你拍掉了第 ${e.idx + 1} 张，塞给你一张不知道的牌`, "warn", 2400);
       if (e.t === "swap" && (e.a.owner === me || e.b.owner === me) && e.by !== me) toast(`${v.players[e.by].name}换走了你的${ord(e.a.owner === me ? e.a.idx : e.b.idx)}！`, "warn", 2200);
       if (e.t === "spy" && e.at.owner === me && e.by !== me) toast(`${v.players[e.by].name}偷看了你的${ord(e.at.idx)}`, "info", 1800);
     }
@@ -388,6 +408,8 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   const mine = v.players[me];
   const looking = v.phase === "LOOK" && mine && !mine.ready;
   const snapOpen = !!(v.rules.snap && v.snap && !v.snap.done && v.phase === "TURN");
+  const [aim, setAim] = useState<Pos | null>(null);
+  useEffect(() => { if (!snapOpen) setAim(null); }, [snapOpen, v.snap?.at]);
   const gateLeft = snapOpen ? Math.max(0, v.snap!.at + SNAP_MS - now) : 0;
   const finishedRound = v.phase === "ROUND_END" || v.phase === "FINISHED";
   // 一局结束先让大家看着牌翻开，再弹结算
@@ -409,12 +431,15 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
     if (snapOpen) return { mode: "snap", max: 1 };
     return { mode: null, max: 0 };
   })();
+  const locked = (o: number) => v.rules.lockCaller && v.caller === o && o !== me;
   const canPick = (p: Pos) => {
     switch (pick.mode) {
-      case "look": case "replace": case "peek": case "snap": return p.owner === me;
+      case "snap": return p.owner === me || (v.rules.snapOthers && !locked(p.owner) && mine.row.length > 0);
+      case "look": case "replace": case "peek": return p.owner === me;
       case "spy": return p.owner !== me;
       case "swap": {
         // 标准规则：只能自己↔别人；两对手互换开关打开后，任意两个不同玩家都行
+        if (locked(p.owner)) return false;
         const other = sel.find((x) => x.owner !== p.owner);
         if (!other) return true;
         return v.rules.swapAny || other.owner === me || p.owner === me;
@@ -424,7 +449,14 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   };
   const tap = (p: Pos) => {
     if (busy || !pick.mode) return;
-    if (pick.mode === "snap") { feel("tap", { sound: false }); void send({ type: "SNAP", idx: p.idx }); return; }
+    if (pick.mode === "snap") {
+      feel("tap", { sound: false });
+      // 拍别人的牌：先点他那张，再点自己一张补给他
+      if (p.owner !== me) { setAim((cur) => (cur && cur.owner === p.owner && cur.idx === p.idx ? null : p)); return; }
+      if (aim) { const t = aim; setAim(null); void send({ type: "SNAP", owner: t.owner, idx: t.idx, give: p.idx }); return; }
+      void send({ type: "SNAP", idx: p.idx });
+      return;
+    }
     if (pick.mode === "peek") { void send({ type: "PEEK", idx: p.idx }); return; }
     if (pick.mode === "spy") { void send({ type: "SPY", owner: p.owner, idx: p.idx }); return; }
     feel("tap", { sound: false });
@@ -441,7 +473,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
     });
   };
   const turnName = v.players[v.turn]?.name ?? "";
-  const isSel = (p: Pos) => sel.some((x) => x.owner === p.owner && x.idx === p.idx);
+  const isSel = (p: Pos) => sel.some((x) => x.owner === p.owner && x.idx === p.idx) || (!!aim && aim.owner === p.owner && aim.idx === p.idx);
   // 点了现在不能点的牌：轻轻抖一下，告诉他现在该干嘛
   const denyAt = useRef(0);
   const deny = (p: Pos) => (el: HTMLElement) => {
@@ -556,9 +588,9 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   const result = v.results.at(-1);
 
   return (
-    <div className={"cb-game n" + v.players.length + (pick.mode ? " pick-" + (pick.mode === "spy" ? "other" : pick.mode === "swap" ? "any" : "own") : "")} ref={root} data-testid="cb-game">
+    <div className={"cb-game n" + v.players.length + (pick.mode ? " pick-" + (pick.mode === "spy" ? "other" : pick.mode === "swap" || (pick.mode === "snap" && v.rules.snapOthers) ? "any" : "own") : "")} ref={root} data-testid="cb-game">
       <header className="cb-top">
-        <div className="cb-top-info"><b>第 {v.round} 局</b><small>打到 {v.rules.target} 分{v.rules.expert ? " · 专家" : ""}{v.rules.snap ? " · 抢拍" : ""}</small></div>
+        <div className="cb-top-info"><b>第 {v.round} 局</b><small>{v.rules.rounds ? `共 ${v.rules.rounds} 局` : `打到 ${v.rules.target} 分`}{v.rules.expert ? " · 专家" : ""}{v.rules.snap ? " · 抢拍" : ""}</small></div>
         <div className="cb-top-tools">
           <button className="cb-btn cb-mini" onClick={() => setShowLog(true)}>记录</button>
           <button className="cb-btn cb-mini" onClick={() => setRules(true)}>规则</button>
@@ -574,7 +606,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
             <div key={i} className={"cb-opp" + (v.turn === i && !finishedRound ? " turn" : "") + (v.caller === i ? " called" : "")} data-seat={i}>
               <div className="cb-opp-head">
                 <span className="cb-name">{p.name}</span>
-                {v.caller === i && <em className="cb-badge call">Cabo</em>}
+                {v.caller === i && <em className="cb-badge call">{v.rules.lockCaller ? "Cabo · 锁" : "Cabo"}</em>}
                 {auto && <em className="cb-badge">代打</em>}
                 {v.phase === "LOOK" && p.ready && <em className="cb-badge ok">看好了</em>}
                 <span className="cb-score"><RollingNumber value={p.total} /> 分</span>
@@ -582,7 +614,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
               <div className="cb-row small">
                 {p.row.map((s, idx) => {
                   const pos = { owner: i, idx };
-                  const can = canPick(pos) && (pick.mode === "spy" || pick.mode === "swap");
+                  const can = canPick(pos) && (pick.mode === "spy" || pick.mode === "swap" || pick.mode === "snap");
                   return <CardView key={s.id} tid={v.round + "-" + s.id} v={valueAt(i, idx, s)} up={s.up} size="sm" sel={isSel(pos)} hl={hlOf(pos)} onClick={can ? () => tap(pos) : undefined} onDeny={can ? undefined : deny(pos)} label={`${p.name}的${ord(idx)}`} tag={tagAt(i, idx, s)} />;
                 })}
                 {!p.row.length && <span className="cb-empty">没牌了</span>}
@@ -613,7 +645,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
       </div>
       {snapOpen && (
         <div className="cb-snapbar" data-testid="cb-snapbar">
-          <b>抢拍！</b>手里有 <b>{v.snap!.v}</b> 就点那张牌拍上去
+          {aim ? <><b>拍{v.players[aim.owner].name}的牌</b>：再点自己一张补给他</> : <><b>抢拍！</b>手里有 <b>{v.snap!.v}</b> 就点那张拍上去{v.rules.snapOthers ? "，别人的也能拍" : ""}</>}
           <i style={{ ["--left" as string]: `${(gateLeft / SNAP_MS) * 100}%` }} />
         </div>
       )}
@@ -661,7 +693,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
 function scoreNote(r: RoundResult, i: number) {
   if (r.kamikaze === i) return "神风！0 分";
   if (r.kamikaze !== null) return `被神风 +${KAMIKAZE_SCORE}`;
-  if (r.caller === i) return r.scores[i] === 0 ? "喊 Cabo 成功，记 0" : `喊错了 +${CABO_PENALTY}`;
+  if (r.caller === i) return r.scores[i] === 0 ? "喊 Cabo 成功，记 0" : `喊错了 +${r.scores[i] - r.sums[i]}`;
   return "";
 }
 
@@ -714,7 +746,7 @@ function Final({ net, snap, party, me }: { net: Net; snap: CBRoomSnapshot; party
       <section className="cb-final-hero">
         <div className="cb-seal" aria-hidden="true"><b>终</b></div>
         <p className="cb-result">{winners.includes(me) ? "你赢了！" : `${winners.map((i) => v.players[i].name).join("、")} 赢了`}</p>
-        <p className="cb-hint">{v.players.map((p, i) => (p.total > v.rules.target ? nm(v, i, me) : "")).filter(Boolean).join("、")}超过 {v.rules.target} 分，整场结束 · 共 {r.round} 局</p>
+        <p className="cb-hint">{v.rules.rounds ? `打满 ${v.rules.rounds} 局，整场结束` : `${v.players.map((p, i) => (p.total > v.rules.target ? nm(v, i, me) : "")).filter(Boolean).join("、")}超过 ${v.rules.target} 分，整场结束 · 共 ${r.round} 局`}</p>
       </section>
       <section className="cb-sec">
         <h4>总分 <small>越少越好</small></h4>

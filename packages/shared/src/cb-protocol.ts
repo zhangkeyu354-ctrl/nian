@@ -61,5 +61,5 @@ export type CBClientCommand = { version: number } & (
   | { type: "SWAP"; a: Pos; b: Pos }
   | { type: "SKIP" }
   | { type: "DONE" }
-  | { type: "SNAP"; idx: number }
+  | { type: "SNAP"; idx: number; owner?: number; give?: number }
 );

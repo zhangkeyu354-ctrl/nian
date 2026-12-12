@@ -33,8 +33,23 @@ export interface CBRules {
   target: 100 | 50;
   /** 两人局 6 张看 3 张（说明书可选变体）；三人以上无效 */
   six: boolean;
+  /** 固定局数（参考官方衍生版 Silver 固定 4 局）：0=不固定，按 target 打；4=打满 4 局结束 */
+  rounds: 0 | 4;
+  /** 喊错罚分：官方 +10；民间 Cambio/Kabul 有 +5、+20、+25 等房规 */
+  penalty: 5 | 10 | 20 | 25;
+  /** 平局算喊的人输（Cambio, tabletoptemple）；官方是平局算喊的人赢 */
+  tieLoses: boolean;
+  /** 喊停锁牌（Cambio, tabletoptemple）：喊了 Cabo 的人，他的牌别人不能再换走 */
+  lockCaller: boolean;
+  /** 抢拍进阶（nopointtales）：也可以拍别人的牌，拍对后从自己手里挑一张塞给他补位；需开抢拍 */
+  snapOthers: boolean;
+  /** 拍错罚 2 张（Kaboo 规则 PDF）；默认罚 1 张；需开抢拍 */
+  snapTwo: boolean;
 }
-export const DEFAULT_RULES: CBRules = { expert: false, snap: false, swapAny: false, target: 100, six: false };
+export const DEFAULT_RULES: CBRules = {
+  expert: false, snap: false, swapAny: false, target: 100, six: false,
+  rounds: 0, penalty: 10, tieLoses: false, lockCaller: false, snapOthers: false, snapTwo: false,
+};
 export function normalizeRules(r: Partial<CBRules> | undefined): CBRules {
   return {
     expert: !!r?.expert,
@@ -42,10 +57,18 @@ export function normalizeRules(r: Partial<CBRules> | undefined): CBRules {
     swapAny: !!r?.swapAny,
     target: r?.target === 50 ? 50 : 100,
     six: !!r?.six,
+    rounds: r?.rounds === 4 ? 4 : 0,
+    penalty: r?.penalty === 5 || r?.penalty === 20 || r?.penalty === 25 ? r.penalty : 10,
+    tieLoses: !!r?.tieLoses,
+    lockCaller: !!r?.lockCaller,
+    snapOthers: !!r?.snapOthers,
+    snapTwo: !!r?.snapTwo,
   };
 }
 /** 本局实际生效的设置（人数不合适的变体自动关掉） */
-export const effectiveRules = (r: CBRules, n: number): CBRules => ({ ...r, swapAny: r.swapAny && n > 2, six: r.six && n === 2 });
+export const effectiveRules = (r: CBRules, n: number): CBRules => ({
+  ...r, swapAny: r.swapAny && n > 2, six: r.six && n === 2, snapOthers: r.snapOthers && r.snap, snapTwo: r.snapTwo && r.snap,
+});
 export const handSize = (r: CBRules) => (r.six ? 6 : 4);
 export const lookCount = (r: CBRules) => (r.six ? 3 : 2);
 
@@ -76,7 +99,7 @@ export type CBEvent =
   | { seq: number; t: "swap"; by: number; a: Pos; b: Pos }
   | { seq: number; t: "skip"; by: number }
   | { seq: number; t: "call"; by: number; auto?: boolean }
-  | { seq: number; t: "snap"; by: number; idx: number; v: number; ok: boolean; penalty: boolean }
+  | { seq: number; t: "snap"; by: number; idx: number; v: number; ok: boolean; penalty: boolean; owner?: number; give?: number; penalties?: number }
   | { seq: number; t: "round"; by: number; round: number };
 
 export interface RoundResult {
@@ -136,7 +159,7 @@ export type Command =
   | { type: "SWAP"; actor: number; a: Pos; b: Pos; now?: number }
   | { type: "SKIP"; actor: number; now?: number }
   | { type: "DONE"; actor: number; now?: number }
-  | { type: "SNAP"; actor: number; idx: number; now?: number };
+  | { type: "SNAP"; actor: number; idx: number; owner?: number; give?: number; now?: number };
 
 const fail = (msg: string): never => { throw new Error(msg); };
 
@@ -353,6 +376,7 @@ export function reduceCB(state: CBState, cmd: Command): CBState {
       const valid = (x: Pos) => x && Number.isInteger(x.owner) && x.owner >= 0 && x.owner < n && !!s.players[x.owner].row[x.idx];
       if (!valid(p) || !valid(q) || p.owner === q.owner) fail("选两名不同玩家的牌");
       if (!s.rules.swapAny && p.owner !== a && q.owner !== a) fail("要拿自己的一张牌去换");
+      if (s.rules.lockCaller && s.caller !== null && s.caller !== a && (p.owner === s.caller || q.owner === s.caller)) fail("喊了 Cabo 的人的牌锁住了，不能换");
       const x = s.players[p.owner].row[p.idx];
       s.players[p.owner].row[p.idx] = s.players[q.owner].row[q.idx];
       s.players[q.owner].row[q.idx] = x;
@@ -376,6 +400,33 @@ export function reduceCB(state: CBState, cmd: Command): CBState {
       if (!s.rules.snap) fail("这个房间没开抢拍");
       const win = s.snap;
       if (s.phase !== "TURN" || !win || win.done) return fail("现在不能抢拍");
+      const owner = cmd.owner ?? a;
+      const extra = s.rules.snapTwo ? 2 : 1;
+      if (owner !== a) {
+        // 拍别人的牌（抢拍进阶）：拍对了从自己手里挑一张塞到他那个位置
+        if (!s.rules.snapOthers) fail("这个房间只能拍自己的牌");
+        if (!Number.isInteger(owner) || owner < 0 || owner >= n) fail("选一张牌");
+        if (s.rules.lockCaller && s.caller === owner) fail("喊了 Cabo 的人的牌锁住了，不能动");
+        const other = s.players[owner];
+        const slot = other.row[cmd.idx];
+        if (!slot) fail("选一张牌");
+        const give = cmd.give;
+        if (give === undefined || !me.row[give]) fail("拍别人的牌要先选好自己补给他的那张");
+        learn(s, [slot.c.id]);
+        if (slot.c.v === win.v) {
+          const g = me.row.splice(give!, 1)[0];
+          other.row.splice(cmd.idx, 1, { c: g.c, up: false });
+          s.discard.push(slot.c);
+          learn(s, [g.c.id], a);
+          s.snap = { ...win, done: true };
+          return event(s, { t: "snap", by: a, idx: cmd.idx, owner, give: give!, v: slot.c.v, ok: true, penalty: false });
+        }
+        slot.up = !s.rules.expert;
+        let got = 0;
+        for (let k = 0; k < extra && s.deck.length; k++) { me.row.push({ c: s.deck.pop()!, up: false }); got++; }
+        const out = event(s, { t: "snap", by: a, idx: cmd.idx, owner, v: slot.c.v, ok: false, penalty: got > 0, penalties: got });
+        return out.deck.length ? out : endRound(out, "deck");
+      }
       const slot = me.row[cmd.idx];
       if (!slot) fail("选自己的一张牌");
       learn(s, [slot.c.id]);
@@ -385,11 +436,11 @@ export function reduceCB(state: CBState, cmd: Command): CBState {
         s.snap = { ...win, done: true };
         return event(s, { t: "snap", by: a, idx: cmd.idx, v: slot.c.v, ok: true, penalty: false });
       }
-      // 拍错：牌已经翻开大家都看到了，留在原位明着放（专家模式扣回去），再罚一张暗牌
+      // 拍错：牌已经翻开大家都看到了，留在原位明着放（专家模式扣回去），再罚暗牌（默认 1 张，开了「拍错罚 2 张」罚 2 张）
       slot.up = !s.rules.expert;
-      let penalty = false;
-      if (s.deck.length) { me.row.push({ c: s.deck.pop()!, up: false }); penalty = true; }
-      const out = event(s, { t: "snap", by: a, idx: cmd.idx, v: slot.c.v, ok: false, penalty });
+      let got = 0;
+      for (let k = 0; k < extra && s.deck.length; k++) { me.row.push({ c: s.deck.pop()!, up: false }); got++; }
+      const out = event(s, { t: "snap", by: a, idx: cmd.idx, v: slot.c.v, ok: false, penalty: got > 0, penalties: got });
       return out.deck.length ? out : endRound(out, "deck");
     }
   }
@@ -402,8 +453,9 @@ function canUse(s: CBState, a: number, p: Power) {
   const others = s.players.some((x, i) => i !== a && x.row.length > 0);
   if (p === "peek") return mine;
   if (p === "spy") return others;
-  if (s.rules.swapAny) return s.players.filter((x) => x.row.length > 0).length >= 2;
-  return mine && others;
+  const open = (i: number) => s.players[i].row.length > 0 && !(s.rules.lockCaller && s.caller !== null && s.caller === i && i !== a);
+  if (s.rules.swapAny) return s.players.filter((_, i) => open(i)).length >= 2;
+  return mine && s.players.some((_, i) => i !== a && open(i));
 }
 
 function endTurn(s: CBState, now: number, discarded: boolean): CBState {
@@ -444,14 +496,16 @@ function endRound(s: CBState, endedBy: "cabo" | "deck"): CBState {
     const c = s.caller;
     if (c !== null) {
       const others = sums.filter((_, i) => i !== c);
-      scores[c] = sums[c] <= Math.min(...others) ? 0 : sums[c] + CABO_PENALTY;
+      const low = Math.min(...others);
+      const won = s.rules.tieLoses ? sums[c] < low : sums[c] <= low;
+      scores[c] = won ? 0 : sums[c] + s.rules.penalty;
     }
   }
   const resets: number[] = [];
   s.players = s.players.map((p, i) => {
     let total = p.total + scores[i];
     let reset = p.reset;
-    if (s.rules.target === 100 && total === 100 && !reset) { total = 50; reset = true; resets.push(i); }
+    if (!s.rules.rounds && s.rules.target === 100 && total === 100 && !reset) { total = 50; reset = true; resets.push(i); }
     return { ...p, total, reset, ready: false, row: p.row.map((x) => ({ ...x, up: true })) };
   });
   const result: RoundResult = {
@@ -463,7 +517,7 @@ function endRound(s: CBState, endedBy: "cabo" | "deck"): CBState {
   s.drawn = null;
   s.power = null;
   s.reveal = null;
-  if (s.players.some((p) => p.total > s.rules.target)) {
+  if (s.rules.rounds ? s.round >= s.rules.rounds : s.players.some((p) => p.total > s.rules.target)) {
     s.phase = "FINISHED";
     s.ranking = s.players.map((_, i) => i).sort((x, y) => s.players[x].total - s.players[y].total || scores[x] - scores[y] || x - y);
   } else s.phase = "ROUND_END";

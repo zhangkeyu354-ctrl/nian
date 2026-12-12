@@ -255,9 +255,88 @@ describe("抢拍", () => {
   });
 });
 
+describe("新加的房间开关", () => {
+  const callRound = (mine: number[], theirs: number[], rules = {}) => {
+    let s = ready(createCB(["甲", "乙"], { seed: 9, rules }));
+    s = setRow(setRow(s, 0, mine), 1, theirs);
+    s = run(s, { type: "CALL", actor: 0 });
+    return run(s, { type: "DRAW", actor: 1 }, { type: "DISCARD", actor: 1 }, ...(s.deck.at(-1)!.v >= 7 && s.deck.at(-1)!.v <= 12 ? [{ type: "SKIP", actor: 1 } as Command] : []));
+  };
+  it("平局算喊的人输：平局要罚分；严格最低仍记 0", () => {
+    expect(callRound([5, 5, 5, 5], [5, 5, 5, 5], { tieLoses: true }).results[0].scores).toEqual([30, 20]);
+    expect(callRound([1, 1, 1, 1], [5, 5, 5, 5], { tieLoses: true }).results[0].scores).toEqual([0, 20]);
+  });
+  it("喊错罚分可选 5/20/25，乱填按 10", () => {
+    expect(callRound([6, 6, 6, 6], [1, 1, 1, 1], { penalty: 25 }).results[0].scores).toEqual([49, 4]);
+    expect(callRound([6, 6, 6, 6], [1, 1, 1, 1], { penalty: 5 }).results[0].scores).toEqual([29, 4]);
+    expect(createCB(["甲", "乙"], { seed: 1, rules: { penalty: 7 as never } }).rules.penalty).toBe(10);
+  });
+  it("固定 4 局：打满 4 局结束，不看分数，也不做 100 降 50", () => {
+    let s = ready(createCB(["甲", "乙"], { seed: 3, rules: { rounds: 4 } }));
+    for (let round = 1; round <= 4; round++) {
+      s = setRow(setRow(s, 0, [13, 13, 13, 12]), 1, [13, 13, 13, 12]);
+      s = run(s, { type: "CALL", actor: s.turn });
+      const other = s.turn;
+      s = run(s, { type: "DRAW", actor: other });
+      s = run(s, { type: "DISCARD", actor: other });
+      if (s.phase === "POWER") s = run(s, { type: "SKIP", actor: other });
+      if (round < 4) {
+        expect(s.phase).toBe("ROUND_END");
+        s = ready(run(s, { type: "READY", actor: 0 }, { type: "READY", actor: 1 }));
+      }
+    }
+    expect(s.phase).toBe("FINISHED");
+    expect(s.players.some((p) => p.total > 100)).toBe(true);
+    expect(s.results.length).toBe(4);
+  });
+  it("喊停锁牌：喊了的人的牌不能被换", () => {
+    let s = ready(createCB(["甲", "乙", "丙"], { seed: 4, rules: { lockCaller: true } }));
+    s = run(s, { type: "CALL", actor: 0 });
+    s = topDeck(s, 12);
+    s = run(s, { type: "DRAW", actor: 1 }, { type: "DISCARD", actor: 1 });
+    expect(s.phase).toBe("POWER");
+    expect(() => run(s, { type: "SWAP", actor: 1, a: { owner: 1, idx: 0 }, b: { owner: 0, idx: 0 } })).toThrow(/锁/);
+    expect(run(s, { type: "SWAP", actor: 1, a: { owner: 1, idx: 0 }, b: { owner: 2, idx: 0 } }).turn).toBe(2);
+  });
+  const snapBase = (rules = {}) => {
+    let s = ready(createCB(["甲", "乙", "丙"], { seed: 11, rules: { snap: true, ...rules } }));
+    s = setRow(setRow(s, 1, [4, 6, 6, 9]), 2, [6, 1, 2, 3]);
+    s = topDeck(s, 6);
+    return run(s, { type: "DRAW", actor: 0, now: 1000 }, { type: "DISCARD", actor: 0, now: 1000 });
+  };
+  it("拍别人的牌：拍对了他那张进弃牌堆，自己挑一张扣着塞给他", () => {
+    let s = snapBase({ snapOthers: true });
+    expect(() => run(s, { type: "SNAP", actor: 1, owner: 2, idx: 0, now: 1100 })).toThrow();
+    const gift = s.players[1].row[3].c.id;
+    s = run(s, { type: "SNAP", actor: 1, owner: 2, idx: 0, give: 3, now: 1100 });
+    expect(s.players[1].row.length).toBe(3);
+    expect(s.players[2].row.length).toBe(4);
+    expect(s.players[2].row[0].c.id).toBe(gift);
+    expect(s.players[2].row[0].up).toBe(false);
+    expect(s.discard.at(-1)!.v).toBe(6);
+  });
+  it("拍别人的牌拍错：那张翻开，自己罚牌；没开这个开关不能拍别人", () => {
+    let s = snapBase({ snapOthers: true });
+    s = run(s, { type: "SNAP", actor: 1, owner: 2, idx: 1, give: 0, now: 1100 });
+    expect(s.players[2].row[1].up).toBe(true);
+    expect(s.players[1].row.length).toBe(5);
+    expect(() => run(snapBase(), { type: "SNAP", actor: 1, owner: 2, idx: 0, give: 0, now: 1100 })).toThrow();
+  });
+  it("拍错罚 2 张", () => {
+    const s = run(snapBase({ snapTwo: true }), { type: "SNAP", actor: 1, idx: 0, now: 1200 });
+    expect(s.players[1].row.length).toBe(6);
+  });
+  it("没开抢拍时，拍别人和罚 2 张两个开关自动不生效", () => {
+    const s = createCB(["甲", "乙"], { seed: 1, rules: { snapOthers: true, snapTwo: true } });
+    expect(s.rules.snapOthers).toBe(false);
+    expect(s.rules.snapTwo).toBe(false);
+  });
+});
+
 describe("人机整局", () => {
   it("2–5 人、各种变体都能打完，不出错", () => {
-    const variants = [{}, { expert: true }, { snap: true }, { swapAny: true }, { target: 50 as const }, { six: true }];
+    const variants = [{}, { expert: true }, { snap: true }, { swapAny: true }, { target: 50 as const }, { six: true },
+      { rounds: 4 as const, penalty: 25 as const, tieLoses: true }, { lockCaller: true, swapAny: true, snap: true, snapOthers: true, snapTwo: true }];
     let games = 0;
     for (let n = 2; n <= 5; n++) for (const rules of variants) for (let seed = 1; seed <= 6; seed++) {
       let s = createCB(Array.from({ length: n }, (_, i) => "人" + i), { seed: seed * 31 + n, rules });
@@ -278,6 +357,6 @@ describe("人机整局", () => {
       expect(cards).toBe(52);
       games++;
     }
-    expect(games).toBe(4 * 6 * 6);
+    expect(games).toBe(4 * variants.length * 6);
   });
 });

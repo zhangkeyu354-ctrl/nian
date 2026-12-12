@@ -96,6 +96,9 @@ export class CBRoom {
       const r = action.rules ?? {};
       for (const k of ["expert", "snap", "swapAny", "six"] as const) if (r[k] !== undefined && typeof r[k] !== "boolean") fail("BAD_ACTION");
       if (r.target !== undefined && r.target !== 100 && r.target !== 50) fail("BAD_ACTION");
+      for (const k of ["tieLoses", "lockCaller", "snapOthers", "snapTwo"] as const) if (r[k] !== undefined && typeof r[k] !== "boolean") fail("BAD_ACTION");
+      if (r.rounds !== undefined && r.rounds !== 0 && r.rounds !== 4) fail("BAD_ACTION");
+      if (r.penalty !== undefined && ![5, 10, 20, 25].includes(r.penalty)) fail("BAD_ACTION");
       this.file.rules = normalizeRules({ ...this.file.rules, ...r });
     } else if (t === "START") {
       const n = this.file.players.length;

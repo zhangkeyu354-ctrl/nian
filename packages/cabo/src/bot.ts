@@ -45,17 +45,19 @@ export function botMove(s: CBState, seat: number, rand: () => number): Command |
   }
   if (s.phase === "POWER") {
     const others = s.players.map((_, i) => i).filter((i) => i !== seat && s.players[i].row.length);
+    // 喊停锁牌：喊了 Cabo 的人的牌不能换
+    const swappable = others.filter((i) => !(s.rules.lockCaller && s.caller === i));
     if (s.power === "peek" && unknown.length) return act({ type: "PEEK", idx: unknown[0] });
     if (s.power === "spy" && others.length) {
       const o = pick(others);
       const hidden = s.players[o].row.map((_, i) => i).filter((i) => val(o, i) === null);
       return act({ type: "SPY", owner: o, idx: hidden.length ? pick(hidden) : 0 });
     }
-    if (s.power === "swap" && others.length && worst >= 0 && mine[worst]! >= 8) {
+    if (s.power === "swap" && swappable.length && worst >= 0 && mine[worst]! >= 8) {
       // 优先换来已知的小牌，否则随便换一张
       let best: { owner: number; idx: number; v: number } | null = null;
-      for (const o of others) s.players[o].row.forEach((_, i) => { const x = val(o, i); if (x !== null && x < mine[worst]! - 2 && (!best || x < best.v)) best = { owner: o, idx: i, v: x }; });
-      const target = best ?? (() => { const o = pick(others); return { owner: o, idx: Math.floor(rand() * s.players[o].row.length) }; })();
+      for (const o of swappable) s.players[o].row.forEach((_, i) => { const x = val(o, i); if (x !== null && x < mine[worst]! - 2 && (!best || x < best.v)) best = { owner: o, idx: i, v: x }; });
+      const target = best ?? (() => { const o = pick(swappable); return { owner: o, idx: Math.floor(rand() * s.players[o].row.length) }; })();
       return act({ type: "SWAP", a: { owner: seat, idx: worst }, b: { owner: target.owner, idx: target.idx } });
     }
     return act({ type: "SKIP" });
