@@ -467,3 +467,28 @@ img.lt-patron { display: block; object-fit: contain; filter: drop-shadow(0 3px 0
   .lt-board .lt-pile { height: 80px; }
   .lt-mine-head .lt-spot, .lt-mine-head .lt-spot .lt-patron-wrap { width: 38px; height: 38px; }
 }
+
+/* ---------- 5～8 人桌：对手 4～7 位 ---------- */
+.n4 .lt-guest, .n5 .lt-guest, .n6 .lt-guest, .n7 .lt-guest { flex: 1 1 0; min-width: 0; margin-bottom: -10px; transform: translateY(var(--dy, 0px)); }
+.n4 .lt-crowd, .n5 .lt-crowd, .n6 .lt-crowd, .n7 .lt-crowd { gap: 0; padding-top: 26px; }
+.n4 .lt-guest .lt-spot, .n5 .lt-guest .lt-spot, .n6 .lt-guest .lt-spot, .n7 .lt-guest .lt-spot,
+.n4 .lt-guest .lt-spot .lt-patron-wrap, .n5 .lt-guest .lt-spot .lt-patron-wrap, .n6 .lt-guest .lt-spot .lt-patron-wrap, .n7 .lt-guest .lt-spot .lt-patron-wrap { height: 84px; }
+.n4 .lt-guest .lt-patron { width: 76px; height: 84px; }
+.n5 .lt-guest .lt-patron { width: 70px; height: 78px; }
+.n6 .lt-guest .lt-patron, .n7 .lt-guest .lt-patron { width: 62px; height: 69px; }
+.n4 .lt-guest.turn .lt-spot::before, .n5 .lt-guest.turn .lt-spot::before, .n6 .lt-guest.turn .lt-spot::before, .n7 .lt-guest.turn .lt-spot::before { width: 62px; height: 62px; margin-left: -31px; bottom: 6px; }
+.n4 .lt-guest.turn button.lt-spot::after, .n5 .lt-guest.turn button.lt-spot::after, .n6 .lt-guest.turn button.lt-spot::after, .n7 .lt-guest.turn button.lt-spot::after { content: "催"; top: 0; right: 50%; margin-right: -26px; padding: 0 4px; }
+.n4 .lt-mats, .n5 .lt-mats, .n6 .lt-mats, .n7 .lt-mats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.n4 .lt-mats .lt-seat, .n5 .lt-mats .lt-seat, .n6 .lt-mats .lt-seat, .n7 .lt-mats .lt-seat { gap: 2px; padding: 4px 2px 5px; margin-top: 0 !important; }
+.n4 .lt-seat-name, .n5 .lt-seat-name, .n6 .lt-seat-name, .n7 .lt-seat-name { font-size: 12px !important; max-width: 100%; word-break: break-all; line-height: 1.15; }
+.n4 .lt-seat-hand .num, .n5 .lt-seat-hand .num, .n6 .lt-seat-hand .num, .n7 .lt-seat-hand .num { font-size: 13px; }
+.n4 .lt-mini-fan .lt-card + .lt-card, .n5 .lt-mini-fan .lt-card + .lt-card, .n6 .lt-mini-fan .lt-card + .lt-card, .n7 .lt-mini-fan .lt-card + .lt-card { margin-left: -9px; }
+.n4 .lt-seat .lt-cups img, .n5 .lt-seat .lt-cups img, .n6 .lt-seat .lt-cups img, .n7 .lt-seat .lt-cups img { width: 8px; height: 10px; }
+.n4 .lt-seat-flash, .n5 .lt-seat-flash, .n6 .lt-seat-flash, .n7 .lt-seat-flash { font-size: 11px; width: 40px; margin-left: -20px; padding: 1px 4px; }
+.n4 .lt-board .lt-pile, .n5 .lt-board .lt-pile, .n6 .lt-board .lt-pile, .n7 .lt-board .lt-pile { margin-top: 10px; }
+@media (max-height: 720px) {
+  .n4 .lt-crowd, .n5 .lt-crowd, .n6 .lt-crowd, .n7 .lt-crowd { padding-top: 6px; }
+  .n4 .lt-guest .lt-spot, .n5 .lt-guest .lt-spot, .n6 .lt-guest .lt-spot, .n7 .lt-guest .lt-spot,
+  .n4 .lt-guest .lt-spot .lt-patron-wrap, .n5 .lt-guest .lt-spot .lt-patron-wrap, .n6 .lt-guest .lt-spot .lt-patron-wrap, .n7 .lt-guest .lt-spot .lt-patron-wrap { height: 58px; }
+  .n4 .lt-guest .lt-patron, .n5 .lt-guest .lt-patron, .n6 .lt-guest .lt-patron, .n7 .lt-guest .lt-patron { width: 50px; height: 56px; }
+}

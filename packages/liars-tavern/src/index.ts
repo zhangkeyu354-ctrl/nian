@@ -20,7 +20,9 @@ export const KIND_NAME: Record<Kind, string> = { bread: "面包", cheese: "奶�
 export const HAND = 5;
 export const CUPS = 6;
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
+/** 一副牌够几个人分（20 张 × 5 张一手）；桌上超过这个人数时用两副牌（HR-LT-09） */
+export const ONE_DECK_MAX = 4;
 export type Seconds = 0 | 30 | 60;
 /** 揭穿后亮牌、喝酒的演出时间 */
 export const REVEAL_MS = 7_000;
@@ -82,6 +84,8 @@ export interface LTState {
   winner: number | null;
   seconds: Seconds;
   mode: Mode;
+  /** 本轮用了几副牌 */
+  decks?: number;
   /** 本轮的恶魔牌 id（没有就是 null） */
   devilId: number | null;
   rng: number;
@@ -116,10 +120,13 @@ function shuffle<T>(s: { rng: number }, a: T[]): T[] {
   return a;
 }
 
-export function fullDeck(): Card[] {
-  const kinds: Kind[] = [...ORDERS.flatMap((k) => Array<Kind>(6).fill(k)), "rat", "rat"];
+export function fullDeck(decks = 1): Card[] {
+  const one: Kind[] = [...ORDERS.flatMap((k) => Array<Kind>(6).fill(k)), "rat", "rat"];
+  const kinds = Array.from({ length: decks }, () => one).flat();
   return kinds.map((kind, id) => ({ id, kind }));
 }
+/** 这一轮用几副牌：还在桌上的超过 4 人就两副 */
+export const decksFor = (aliveCount: number) => (aliveCount > ONE_DECK_MAX ? 2 : 1);
 
 export const isTruth = (c: Card, order: Order) => c.kind === order || c.kind === "rat";
 
@@ -150,7 +157,8 @@ function startRound(s: LTState, starter: number, now: number) {
   s.order = ORDERS[Math.floor(rand(s) * ORDERS.length)];
   s.pile = [];
   s.reveal = null;
-  const deck = shuffle(s, fullDeck());
+  s.decks = decksFor(alive(s).length);
+  const deck = shuffle(s, fullDeck(s.decks));
   for (const p of s.players) p.hand = [];
   for (const i of alive(s)) s.players[i].hand = deck.splice(0, HAND);
   // 每种货里 id 最小的那张带恶魔记号；点单是哪种，那张就是本轮恶魔牌（不一定被发出去）
@@ -263,7 +271,7 @@ export function botMove(s: LTState, seat = s.turn): { type: "PLAY"; cards: numbe
     // 只用自己知道的：手里的真牌 + 自己这轮出过的真牌
     const mine = me.hand.filter((c) => isTruth(c, s.order)).length
       + s.pile.filter((p) => p.who === seat).reduce((a, p) => a + p.cards.filter((c) => isTruth(c, s.order)).length, 0);
-    const truthsLeft = 8 - mine;
+    const truthsLeft = 8 * (s.decks ?? 1) - mine;
     // 上家声称的真牌比外面可能剩下的还多：一定在说谎
     const claimed = s.pile.filter((p) => p.who !== seat).reduce((a, p) => a + p.cards.length, 0);
     if (last.cards.length > truthsLeft) return { type: "CALL" };
@@ -347,6 +355,8 @@ export interface LTView {
   mode: Mode;
   /** 本轮有没有恶魔牌（不说在谁手里） */
   devilActive: boolean;
+  /** 本轮用了几副牌 */
+  decks: number;
   deadline: number | null;
   events: LTEvent[];
   eventNo: number;
@@ -373,6 +383,7 @@ export function viewForLT(s: LTState, seat: number): LTView {
     seconds: s.seconds,
     mode: s.mode,
     devilActive: s.devilId !== null,
+    decks: s.decks ?? 1,
     deadline: s.deadline,
     events: clone(s.events),
     eventNo: s.eventNo,

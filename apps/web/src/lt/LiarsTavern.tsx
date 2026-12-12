@@ -209,7 +209,7 @@ function RulesModal({ onClose }: { onClose: () => void }) {
           {(["bread", "cheese", "apple", "rat"] as const).map((k) => <CardFace key={k} kind={k} size="sm" />)}
         </div>
         <ul className="lt-rules">
-          <li>一副 20 张：面包、奶酪、苹果各 6 张，老鼠 2 张。2–4 人。</li>
+          <li>一副 20 张：面包、奶酪、苹果各 6 张，老鼠 2 张。2–4 人用一副；5–8 人把两副合在一起发，桌上剩 4 人以下时回到一副。</li>
           <li>每轮开始翻一张<b>点单</b>（面包、奶酪、苹果三选一），还在桌上的人每人发 5 张。</li>
           <li>轮到你：扣下 1–3 张，声称都是点单的货；或者<b>揭穿上家</b>刚扣下的牌。每轮第一手不能揭穿。</li>
           <li>老鼠什么都能装，永远算真话。</li>
@@ -375,7 +375,8 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       <section className={"lt-scene n" + others.length} aria-label="酒馆">
         <div className="lt-crowd" aria-label="其他酒客">
           {others.map((i, k) => (
-            <div key={i} className={"lt-guest s" + k + (v.phase === "PLAY" && v.turn === i ? " turn" : "") + (v.players[i].out ? " out" : "")}>
+            <div key={i} className={"lt-guest s" + k + (v.phase === "PLAY" && v.turn === i ? " turn" : "") + (v.players[i].out ? " out" : "")}
+              style={others.length > 3 ? { ["--dy" as string]: `${Math.abs(k - (others.length - 1) / 2) * 7}px` } : undefined}>
               <PatronSpot v={v} i={i} size={92} talk={talkOf(net.emotes, i)} poked={pokedAt(net.emotes, i)}
                 onPoke={v.players[me].out || v.players[i].out ? undefined : () => { feel("tap"); playFxSound("card_slide", sound); net.poke(i); }} />
             </div>
@@ -513,6 +514,7 @@ function flyFrom(others: number[], me: number, who: number): [number, number] {
   if (who === me) return [0, 190];
   const k = others.indexOf(who);
   const n = others.length;
+  if (n > 3) return [Math.round((k - (n - 1) / 2) * (320 / (n - 1))), -150];
   const slots: [number, number][] = n === 1 ? [[0, -150]] : n === 2 ? [[-110, -150], [110, -150]] : [[-150, -110], [0, -160], [150, -110]];
   return slots[k] ?? [0, -150];
 }

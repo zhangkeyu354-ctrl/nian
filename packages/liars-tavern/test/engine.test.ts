@@ -41,10 +41,10 @@ describe("吹牛酒馆 规则引擎", () => {
     expect(isTruth(c(0, "rat"), "apple")).toBe(true);
   });
 
-  it("开局：2–4 人，每人 5 张，6 杯里恰好 1 杯毒", () => {
+  it("开局：2–8 人，每人 5 张，6 杯里恰好 1 杯毒", () => {
     expect(() => createLT(["a"], { seed: 1 })).toThrow();
-    expect(() => createLT(["a", "b", "c", "d", "e"], { seed: 1 })).toThrow();
-    for (const n of [2, 3, 4]) {
+    expect(() => createLT(Array.from({ length: 9 }, (_, i) => "P" + i), { seed: 1 })).toThrow();
+    for (const n of [2, 3, 4, 5, 8]) {
       const s = createLT(Array.from({ length: n }, (_, i) => "P" + i), { seed: n });
       expect(s.players.every((p) => p.hand.length === HAND)).toBe(true);
       expect(s.players.every((p) => p.cups.filter(Boolean).length === 1)).toBe(true);
@@ -211,9 +211,23 @@ describe("吹牛酒馆 规则引擎", () => {
     expect(createLT(["a", "b", "c"], { seed: 5 }).devilId).toBeNull();
   });
 
-  it("人机能把 2/3/4 人局打完（经典和恶魔牌），所有不变量成立", () => {
-    for (let seed = 1; seed <= 120; seed++) {
-      const n = 2 + (seed % 3);
+  it("5～8 人用两副牌：40 张、每人 5 张、id 不重复；剩 4 人后回到一副", () => {
+    expect(fullDeck(2)).toHaveLength(40);
+    expect(new Set(fullDeck(2).map((c) => c.id)).size).toBe(40);
+    const s = createLT(Array.from({ length: 8 }, (_, i) => "P" + i), { seed: 3, mode: "devil" });
+    expect(s.decks).toBe(2);
+    const ids = s.players.flatMap((p) => p.hand.map((c) => c.id));
+    expect(ids).toHaveLength(40);
+    expect(new Set(ids).size).toBe(40);
+    expect(s.players.flatMap((p) => p.hand).filter((c) => c.devil)).toHaveLength(1);
+    expect(createLT(["a", "b", "c", "d"], { seed: 3 }).decks).toBe(1);
+    expect(createLT(["a", "b", "c", "d", "e"], { seed: 3 }).decks).toBe(2);
+    expect(() => createLT(Array.from({ length: 9 }, (_, i) => "P" + i), { seed: 1 })).toThrow("8");
+  });
+
+  it("人机能把 2～8 人局打完（经典和恶魔牌），所有不变量成立", () => {
+    for (let seed = 1; seed <= 140; seed++) {
+      const n = 2 + (seed % 7);
       const mode = seed % 2 ? "devil" : "classic";
       const s = playOut(createLT(Array.from({ length: n }, (_, i) => "P" + i), { seed, now: 0, mode }));
       expect(s.phase).toBe("FINISHED");

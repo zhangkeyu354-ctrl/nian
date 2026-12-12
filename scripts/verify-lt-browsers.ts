@@ -1,7 +1,7 @@
 // 吹牛酒馆浏览器验收：先 npm run build 再运行。两部竖屏手机（390×844）全部用界面点击：
 //   ① 普通房：建房、链接入座、开局、打到结算、再来一局；房主和玩家两边分别截图。
 //   ② 派对房：选游戏、开局、打完、回派对房。
-//   ③ 4 人恶魔牌桌（2 真人 + 2 人机）：打到结算。
+//   ③ 8 人恶魔牌桌（2 真人 + 6 人机，满员）：打到结算。
 // 每个关键画面都检查：可点元素在屏幕内、没被挡住、文字不溢出不截断、无横向溢出；控制台零报错。
 // LT_SHOTS=1 时截图存到 docs/liars-tavern/screens/。LT_VP=small 用 375×667。
 import { spawn } from "node:child_process";
@@ -230,15 +230,17 @@ try {
   await seat(H4, url4, "掌柜的");
   await seat(G4, url4, "跑堂小二哥");
   await H4.getByTestId("lt-mode-devil").click();
-  await H4.getByTestId("lt-add-bot").click();
-  await H4.getByTestId("lt-add-bot").click();
-  await H4.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.players?.length === 4);
+  for (let k = 0; k < 6; k++) {
+    await H4.getByTestId("lt-add-bot").click();
+    await H4.waitForFunction((n) => JSON.parse((window as any).render_game_to_text?.() ?? "null")?.players?.length === n, k + 3);
+  }
   await shot(H4, "four-lobby-host");
-  await check(H4, "4 人等人（房主）");
+  await check(H4, "8 人等人（房主）");
+  { const n = (await snap(H4))?.players?.length; if (n !== 8) errors.push(`满员桌只有 ${n} 人`); }
   await H4.getByTestId("lt-start").click();
   await H4.getByTestId("lt-game").waitFor(); await G4.getByTestId("lt-game").waitFor();
   const r4 = await playToEnd(H4, G4, "four");
-  results.push(`4 人恶魔牌局（2 人机）打完：真人 ${r4.moves} 手、${r4.reveals} 次揭穿、翻出恶魔牌 ${r4.devils} 次`);
+  results.push(`8 人恶魔牌局（2 真人 + 6 人机）打完：真人 ${r4.moves} 手、${r4.reveals} 次揭穿、翻出恶魔牌 ${r4.devils} 次`);
   // ④ 3 人恶魔牌桌（全真人）：拿到恶魔牌的人单独扣下，下家揭穿，看大家一起喝的演出
   {
     const P = [await phone(), await phone(), await phone()];

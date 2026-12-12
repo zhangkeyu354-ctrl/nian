@@ -3,7 +3,7 @@ import { lobbyParty } from "./lobby.ts";
 import { MODES, type Mode } from "../../../../packages/liars-tavern/src/index.ts";
 /** 吹牛酒馆接入派对房：赢家第一，越晚出局名次越高 */
 export const liarsTavernParty = (store: LTRoomStore) => lobbyParty({
-  game: "lt", min: 2, max: 4, bots: true, store,
+  game: "lt", min: 2, max: 8, bots: true, store,
   // 派对设置里可带 { mode: "devil" }
   configure: (room, token, settings) => {
     const mode = (settings as { mode?: string } | undefined)?.mode;
