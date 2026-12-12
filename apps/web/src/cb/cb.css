@@ -47,7 +47,7 @@
 /* 版画感：纸面 + 一圈细双线框；点数印在一块套色圆上，色块故意错开 2px，像套色没对准 */
 .cb-card {
   --w: 60px; --ink: var(--cb-ink); --spot: transparent; --num: var(--cb-ink);
-  position: relative; flex: none; width: var(--w); aspect-ratio: 5 / 7;
+  position: relative; flex: none; width: var(--w); aspect-ratio: 2 / 3;
   border-radius: calc(var(--w) * .09); border: 1.5px solid var(--cb-ink);
   display: grid; place-items: center; padding: 0; font: inherit; color: var(--num);
   background: #fbf5e7; box-shadow: 0 2px 0 var(--cb-ink);
@@ -196,7 +196,7 @@
 .cb-pile, .cb-drawn { display: grid; justify-items: center; gap: 4px; }
 .cb-pile small, .cb-drawn small { font-size: 12px; color: var(--cb-muted); min-height: 16px; }
 .cb-drawn .cb-card { animation: cb-pop .32s var(--cb-spring); }
-.cb-drawn-hole { width: min(76px, calc((100vw - 64px) / 4.4)); aspect-ratio: 5 / 7; border: 1.5px dashed var(--cb-line); border-radius: 8px; }
+.cb-drawn-hole { width: min(76px, calc((100vw - 64px) / 4.4)); aspect-ratio: 2 / 3; border: 1.5px dashed var(--cb-line); border-radius: 8px; }
 @keyframes cb-pop { from { transform: translateY(18px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
 .cb-card.hl-drop { animation: cb-drop .35s var(--cb-spring); }
 @keyframes cb-drop { from { transform: translateY(-14px) rotate(6deg); } to { transform: none; } }
@@ -278,7 +278,8 @@
   .cb-dock .cb-btn { min-height: 42px; }
 }
 @media (max-height: 720px) and (max-width: 380px) {
-  .cb-game.n4 .cb-row.mine.c4 .cb-card, .cb-game.n5 .cb-row.mine.c4 .cb-card { --w: 58px; }
+  .cb-game.n4 .cb-opp, .cb-game.n5 .cb-opp { padding: 4px 6px; }
+  .cb-game.n4 .cb-row.mine.c4 .cb-card, .cb-game.n5 .cb-row.mine.c4 .cb-card { --w: 55px; }
 }
 @media (max-height: 720px) {
   .cb-row.mine.c5 .cb-card, .cb-row.mine.c6 .cb-card { --w: 50px; }
@@ -300,6 +301,7 @@
   .cb-game.n2 .cb-card.md, .cb-game.n3 .cb-card.md { --w: 66px; }
   .cb-game.n2 .cb-drawn .cb-card.lg, .cb-game.n3 .cb-drawn .cb-card.lg { --w: 88px; }
   .cb-game.n2 .cb-drawn-hole, .cb-game.n3 .cb-drawn-hole { width: 88px; }
+  .cb-row.mine.c5 .cb-card, .cb-row.mine.c6 .cb-card { --w: 64px; }
   .cb-game.n2 .cb-row.mine.c4 .cb-card, .cb-game.n3 .cb-row.mine.c4 .cb-card { --w: min(84px, calc((100vw - 76px) / 4.3)); }
 }
 
@@ -318,8 +320,8 @@
   .cb-row.small { gap: 6px; }
   .cb-table { width: min(100%, 640px); align-self: center; padding: 18px 28px 12px; gap: 28px; }
   .cb-card.md { --w: min(76px, 10vh); }
-  .cb-card.lg, .cb-drawn .cb-card.lg { --w: min(104px, 13vh); }
-  .cb-drawn-hole { width: min(104px, 13vh); }
+  .cb-card.lg, .cb-drawn .cb-card.lg { --w: min(100px, 12.4vh); }
+  .cb-drawn-hole { width: min(100px, 12.4vh); }
   .cb-row.mine { gap: 14px; }
   .cb-row.mine.c5, .cb-row.mine.c6, .cb-row.mine.c7, .cb-row.mine.c8, .cb-row.mine.c9, .cb-row.mine.c10 { display: flex; flex-wrap: nowrap; }
   .cb-row.mine.c7 .cb-card, .cb-row.mine.c8 .cb-card, .cb-row.mine.c9 .cb-card, .cb-row.mine.c10 .cb-card { --w: min(84px, 11vh); }
@@ -367,3 +369,9 @@
   .cb-game .cb-dock .cb-btn { min-height: 40px; }
   .cb-modal-card { max-height: 96dvh; }
 }
+
+/* ---------- 原创牌图（Codex 绘制，480×720）：整张铺满，保留墨线边框和选中/高亮效果 ---------- */
+.cb-card.art { overflow: visible; background: var(--cb-ink); }
+.cb-card.art::before { display: none; }
+.cb-art { position: absolute; inset: 0; border-radius: inherit; background-size: cover; background-position: center; background-repeat: no-repeat; pointer-events: none; }
+.cb-card.art.back { background-image: none; }

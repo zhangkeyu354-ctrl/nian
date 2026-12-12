@@ -32,6 +32,7 @@ export function Cabo(credentials: { code?: string; token?: string } = {}) {
 }
 
 function RoomView({ code, token }: { code: string; token?: string }) {
+  useEffect(preloadArt, []);
   const net = useCBRoom(code, { token });
   useRoomErrorToast(net.error);
   const { snap } = net;
@@ -76,6 +77,15 @@ const PowerIcon = ({ p }: { p: Power }) =>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
   );
 
+const CB_ART = "/assets/cb/";
+/** 预先载入 15 张牌图，翻牌时不闪白 */
+let artLoaded = false;
+function preloadArt() {
+  if (artLoaded || typeof Image === "undefined") return;
+  artLoaded = true;
+  for (const n of ["back", ...Array.from({ length: 14 }, (_, i) => "face-" + i)]) { const im = new Image(); im.src = CB_ART + n + ".webp"; }
+}
+
 /** 一张牌。v=null 表示看不到点数（牌背） */
 function CardView({ v, up, size = "md", sel, hl, mine, onClick, label, tid, tag }: {
   v: number | null; up?: boolean; size?: "xs" | "sm" | "md" | "lg"; sel?: boolean; hl?: string; mine?: boolean;
@@ -83,8 +93,10 @@ function CardView({ v, up, size = "md", sel, hl, mine, onClick, label, tid, tag 
 }) {
   const face = v !== null;
   const p = face ? powerOf(v) : null;
-  const cls = "cb-card " + size + (face ? " face v" + v + (p ? " pw-" + p : "") : " back") + (up ? " up" : "") + (sel ? " sel" : "") + (hl ? " hl hl-" + hl : "") + (mine ? " mine" : "") + (onClick ? " tap" : "");
-  const inner = face ? (
+  // 有美术图的尺寸用原创牌图（public/assets/cb/），最小的结算缩略牌仍用文字版，保证看得清
+  const art = size !== "xs";
+  const cls = "cb-card " + size + (art ? " art" : "") + (face ? " face v" + v + (p ? " pw-" + p : "") : " back") + (up ? " up" : "") + (sel ? " sel" : "") + (hl ? " hl hl-" + hl : "") + (mine ? " mine" : "") + (onClick ? " tap" : "");
+  const inner = art ? <span className="cb-art" aria-hidden="true" style={{ backgroundImage: `url(${CB_ART}${face ? "face-" + v : "back"}.webp)` }} /> : face ? (
     <>
       <span className="cb-corner">{v}</span>
       <span className="cb-corner br">{v}</span>
