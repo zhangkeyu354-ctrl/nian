@@ -48,6 +48,14 @@ try {
   await shot(a, "3-look-shown");
   for (const p of [a, b]) await p.getByTestId("cb-ready").click();
   await a.waitForTimeout(500);
+  {
+    const turnP = (await a.getByTestId("cb-draw").isVisible()) ? a : b, other = turnP === a ? b : a;
+    await shot(turnP, "3b-turn-start");
+    await other.locator(".cb-me .cb-card").nth(0).click();
+    await other.waitForTimeout(250);
+    await shot(other, "3c-deny");
+    await other.waitForTimeout(1500);
+  }
   // 走几回合：轮到谁谁摸牌换第一张
   for (let k = 0; k < 6; k++) {
     for (const p of [a, b]) {
@@ -72,6 +80,8 @@ try {
   await a.waitForTimeout(300);
   await shot(a, "7-called");
   for (const p of [a, b]) { const d = p.getByTestId("cb-draw"); if (await d.isVisible() && await d.isEnabled()) { await d.click(); await p.waitForTimeout(200); const ds = p.getByTestId("cb-discard"); await ds.click(); await p.waitForTimeout(200); const s = p.getByTestId("cb-skip"); if (await s.isVisible()) await s.click(); } }
+  await a.waitForTimeout(500);
+  await shot(a, "7b-reveal");
   await a.getByTestId("cb-round").waitFor({ timeout: 5000 });
   await a.waitForTimeout(800);
   await shot(a, "8-round"); await shot(b, "8-round-guest");

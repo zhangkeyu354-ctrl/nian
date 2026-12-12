@@ -87,9 +87,9 @@ function preloadArt() {
 }
 
 /** 一张牌。v=null 表示看不到点数（牌背） */
-function CardView({ v, up, size = "md", sel, hl, mine, onClick, label, tid, tag }: {
+function CardView({ v, up, size = "md", sel, hl, mine, onClick, onDeny, label, tid, tag }: {
   v: number | null; up?: boolean; size?: "xs" | "sm" | "md" | "lg"; sel?: boolean; hl?: string; mine?: boolean;
-  onClick?: () => void; label?: string; tid?: string; tag?: string;
+  onClick?: () => void; onDeny?: (el: HTMLElement) => void; label?: string; tid?: string; tag?: string;
 }) {
   const face = v !== null;
   const p = face ? powerOf(v) : null;
@@ -109,7 +109,7 @@ function CardView({ v, up, size = "md", sel, hl, mine, onClick, label, tid, tag 
   const aria = label ?? (face ? `${v} 点` : "背面朝上的牌");
   return onClick
     ? <button type="button" className={cls} data-tid={tid} data-v={face ? v : undefined} aria-label={aria} aria-pressed={sel} onClick={onClick}>{inner}{tag && <em className="cb-tag">{tag}</em>}</button>
-    : <span className={cls} data-tid={tid} data-v={face ? v : undefined} title={aria}>{inner}{tag && <em className="cb-tag">{tag}</em>}</span>;
+    : <span className={cls} data-tid={tid} data-v={face ? v : undefined} title={aria} onClick={onDeny ? (e) => onDeny(e.currentTarget) : undefined}>{inner}{tag && <em className="cb-tag">{tag}</em>}</span>;
 }
 
 /* ---------- 进房 ---------- */
@@ -361,6 +361,8 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
         const el = root.current;
         if (el) { el.classList.remove("cb-quake"); void el.offsetWidth; el.classList.add("cb-quake"); }
       }
+      if (e.t === "replace" && !e.ok && e.by === me) toast(`点数不一样，翻开放回了${e.idx.length >= 3 ? "，还罚了一张" : ""}`, "warn", 2200);
+      if (e.t === "snap" && e.by === me) { if (e.ok) { feel("win", { sound: false }); setBanner({ text: "拍中了！", key: e.seq }); } else toast("拍错了，罚摸一张", "warn", 1800); }
       if (e.t === "swap" && (e.a.owner === me || e.b.owner === me) && e.by !== me) toast(`${v.players[e.by].name}换走了你的${ord(e.a.owner === me ? e.a.idx : e.b.idx)}！`, "warn", 2200);
       if (e.t === "spy" && e.at.owner === me && e.by !== me) toast(`${v.players[e.by].name}偷看了你的${ord(e.at.idx)}`, "info", 1800);
     }
@@ -377,7 +379,15 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   const snapOpen = !!(v.rules.snap && v.snap && !v.snap.done && v.phase === "TURN");
   const gateLeft = snapOpen ? Math.max(0, v.snap!.at + SNAP_MS - now) : 0;
   const finishedRound = v.phase === "ROUND_END" || v.phase === "FINISHED";
-  useTurnAlert(!!((myTurn && v.phase === "TURN") || (looking && !mine.looked)), { sound: false });
+  // 一局结束先让大家看着牌翻开，再弹结算
+  const [sheetReady, setSheetReady] = useState(finishedRound);
+  useEffect(() => {
+    if (!finishedRound) { setSheetReady(false); return; }
+    const id = setTimeout(() => setSheetReady(true), 1500);
+    return () => clearTimeout(id);
+  }, [v.phase, v.round]);
+  const dock = useRef<HTMLDivElement>(null);
+  useTurnAlert(!!((myTurn && v.phase === "TURN") || (looking && !mine.looked)), { sound: false, bannerRef: dock });
   useEffect(() => { if (v.phase === "TURN" && v.turn === me) cbSound("tick"); }, [v.phase, v.turn]);
 
   // 现在点牌是在做什么
@@ -393,10 +403,10 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
       case "look": case "replace": case "peek": case "snap": return p.owner === me;
       case "spy": return p.owner !== me;
       case "swap": {
-        if (sel.length === 0) return v.rules.swapAny || true;
-        const other = sel[0];
-        if (other.owner === p.owner) return other.idx !== p.idx ? true : true;
-        return v.rules.swapAny ? true : other.owner === me || p.owner === me;
+        // 标准规则：只能自己↔别人；两对手互换开关打开后，任意两个不同玩家都行
+        const other = sel.find((x) => x.owner !== p.owner);
+        if (!other) return true;
+        return v.rules.swapAny || other.owner === me || p.owner === me;
       }
       default: return false;
     }
@@ -419,12 +429,31 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
       return [...cur, p];
     });
   };
+  const turnName = v.players[v.turn]?.name ?? "";
   const isSel = (p: Pos) => sel.some((x) => x.owner === p.owner && x.idx === p.idx);
+  // 点了现在不能点的牌：轻轻抖一下，告诉他现在该干嘛
+  const denyAt = useRef(0);
+  const deny = (p: Pos) => (el: HTMLElement) => {
+    if (finishedRound) return;
+    el.classList.remove("cb-nope"); void el.offsetWidth; el.classList.add("cb-nope");
+    const t = Date.now();
+    if (t - denyAt.current < 1500) return;
+    denyAt.current = t;
+    let msg = "";
+    if (v.phase === "LOOK") msg = mine.looked ? "看过了，点「记住了」继续" : "只能看自己的牌";
+    else if (pick.mode === "spy") msg = "侦察要点别人的牌";
+    else if (pick.mode === "peek" || pick.mode === "replace" || pick.mode === "look") msg = "这一步只能点自己的牌";
+    else if (pick.mode === "swap") msg = v.rules.swapAny ? "要选两个不同玩家的牌" : "要一张自己的、一张别人的";
+    else if (v.turn === me && v.phase === "TURN") msg = gateLeft > 0 ? "等抢拍结束再摸牌" : "先摸牌或拿弃牌";
+    else if (p.owner === me) msg = v.rules.snap ? `还没轮到你，有人弃牌时才能抢拍` : `还没轮到你，现在是${turnName}`;
+    else msg = `现在是${turnName}的回合`;
+    toast(msg, "info", 1400);
+  };
   const last = v.log.at(-1);
   const hit = touched(last);
   const hlOf = (p: Pos) => (hit.pos.some((x) => x.owner === p.owner && x.idx === p.idx) ? hit.kind : undefined);
 
-  if (v.phase === "FINISHED" && v.results.length) return <Final net={net} snap={snap} party={party} me={me} />;
+  if (v.phase === "FINISHED" && v.results.length && sheetReady) return <Final net={net} snap={snap} party={party} me={me} />;
 
   // 显示某张牌：能看到的点数
   const valueAt = (owner: number, idx: number, s: ViewSlot): number | null => {
@@ -446,7 +475,6 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   // 状态与按钮
   let status: React.ReactNode = null;
   let actions: React.ReactNode = null;
-  const turnName = v.players[v.turn]?.name ?? "";
   const drawnV = v.drawn?.v ?? null;
   if (v.phase === "LOOK") {
     if (!mine.looked) {
@@ -507,9 +535,10 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
       actions = <button className="cb-btn cb-primary" data-testid="cb-done" disabled={busy} onClick={() => send({ type: "DONE" })}>看好了</button>;
     } else status = <><b>{turnName}</b>正在偷看…</>;
   } else if (v.phase === "ROUND_END") {
-    status = <>第 {v.round} 局结束</>;
+    status = <>第 {v.round} 局结束，亮牌！</>;
   }
 
+  const canDraw = v.turn === me && v.phase === "TURN" && gateLeft <= 0 && !busy;
   const order = v.players.map((_, i) => i).filter((i) => i !== me);
   // 从自己下家开始排对手
   order.sort((a, b) => ((a - me + v.players.length) % v.players.length) - ((b - me + v.players.length) % v.players.length));
@@ -543,7 +572,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
                 {p.row.map((s, idx) => {
                   const pos = { owner: i, idx };
                   const can = canPick(pos) && (pick.mode === "spy" || pick.mode === "swap");
-                  return <CardView key={s.id} tid={v.round + "-" + s.id} v={valueAt(i, idx, s)} up={s.up} size="sm" sel={isSel(pos)} hl={hlOf(pos)} onClick={can ? () => tap(pos) : undefined} label={`${p.name}的${ord(idx)}`} tag={tagAt(i, idx, s)} />;
+                  return <CardView key={s.id} tid={v.round + "-" + s.id} v={valueAt(i, idx, s)} up={s.up} size="sm" sel={isSel(pos)} hl={hlOf(pos)} onClick={can ? () => tap(pos) : undefined} onDeny={can ? undefined : deny(pos)} label={`${p.name}的${ord(idx)}`} tag={tagAt(i, idx, s)} />;
                 })}
                 {!p.row.length && <span className="cb-empty">没牌了</span>}
               </div>
@@ -554,7 +583,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
 
       <section className="cb-table">
         <div className="cb-pile">
-          <span className="cb-deck" data-deck="1"><CardView v={null} size="md" label={`牌堆还有 ${v.deck} 张`} hl={last?.t === "draw" && last.from === "deck" ? "draw" : undefined} /></span>
+          <span className="cb-deck" data-deck="1"><CardView v={null} size="md" label={`牌堆还有 ${v.deck} 张`} hl={last?.t === "draw" && last.from === "deck" ? "draw" : undefined} onClick={canDraw ? () => { feel("tap", { sound: false }); void send({ type: "DRAW" }); } : undefined} /></span>
           <small>牌堆 {v.deck}</small>
         </div>
         <div className={"cb-drawn" + (v.drawn ? " on" : "")}>
@@ -562,7 +591,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
           <small>{v.drawn ? (v.turn === me ? "你摸到的" : `${turnName}手上`) : ""}</small>
         </div>
         <div className="cb-pile">
-          {v.discard.length ? <CardView key={"top" + (v.topId ?? "")} tid={v.topId !== null ? v.round + "-" + v.topId : undefined} v={v.discard.at(-1)!} up size="md" hl={last && (last.t === "discard" || last.t === "replace" || last.t === "snap") ? "drop" : undefined} label={`弃牌堆顶 ${v.discard.at(-1)}`} /> : <span className="cb-card md hole" />}
+          {v.discard.length ? <CardView key={"top" + (v.topId ?? "")} tid={v.topId !== null ? v.round + "-" + v.topId : undefined} v={v.discard.at(-1)!} up size="md" hl={last && (last.t === "discard" || last.t === "replace" || last.t === "snap") ? "drop" : undefined} label={`弃牌堆顶 ${v.discard.at(-1)}`} onClick={canDraw && mine.row.length ? () => { feel("tap", { sound: false }); void send({ type: "TAKE" }); } : undefined} /> : <span className="cb-card md hole" />}
           <small>弃牌堆</small>
         </div>
       </section>
@@ -589,19 +618,19 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
           {mine.row.map((s, idx) => {
             const pos = { owner: me, idx };
             const can = !!pick.mode && canPick(pos);
-            return <CardView key={s.id} tid={v.round + "-" + s.id} v={valueAt(me, idx, s)} up={s.up} size="lg" sel={isSel(pos)} hl={hlOf(pos)} onClick={can ? () => tap(pos) : undefined} label={`你的${ord(idx)}`} tag={tagAt(me, idx, s)} />;
+            return <CardView key={s.id} tid={v.round + "-" + s.id} v={valueAt(me, idx, s)} up={s.up} size="lg" sel={isSel(pos)} hl={hlOf(pos)} onClick={can ? () => tap(pos) : undefined} onDeny={can ? undefined : deny(pos)} label={`你的${ord(idx)}`} tag={tagAt(me, idx, s)} />;
           })}
           {!mine.row.length && <span className="cb-empty">你没牌了，0 分稳了</span>}
         </div>
       </section>
 
-      <div className="cb-dock">
+      <div className={"cb-dock" + (myTurn || (looking && !mine.looked) || snapOpen ? " act" : "")} ref={dock}>
         <p className="cb-status" data-testid="cb-status">{status}</p>
         {actions}
       </div>
 
       {banner && <div className="cb-banner" key={banner.key} role="status"><b>{banner.text}</b></div>}
-      {v.phase === "ROUND_END" && result && <RoundSheet net={net} snap={snap} v={v} r={result} me={me} busy={busy} send={send} />}
+      {v.phase === "ROUND_END" && result && sheetReady && <RoundSheet net={net} snap={snap} v={v} r={result} me={me} busy={busy} send={send} />}
       {rules && <RulesModal rules={v.rules} players={v.players.length} onClose={() => setRules(false)} />}
       {showLog && (
         <div className="cb-modal" role="dialog" aria-label="本局记录" onClick={() => setShowLog(false)}>

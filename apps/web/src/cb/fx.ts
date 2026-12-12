@@ -23,7 +23,9 @@ export function animateTable(root: HTMLElement, before: TableShot) {
     const from = before.rects.get(id) ?? (el.closest(".cb-drawn") ? before.deck : null);
     const flipped = before.vals.has(id) && before.vals.get(id) === undefined && el.dataset.v !== undefined;
     const frames: Keyframe[] = [];
-    if (from && from.width && (Math.abs(from.left - to.left) > 3 || Math.abs(from.top - to.top) > 3 || Math.abs(from.width - to.width) > 3)) {
+    // 选中/取消选中只是上下抬几像素（CSS 过渡自己处理），不算移动
+    const moved = !!from && !!from.width && (Math.abs(from.left - to.left) > 3 || Math.abs(from.width - to.width) > 3 || Math.abs(from.top - to.top) > 12);
+    if (from && moved) {
       const dx = from.left + from.width / 2 - (to.left + to.width / 2);
       const dy = from.top + from.height / 2 - (to.top + to.height / 2);
       const k = from.width / to.width;

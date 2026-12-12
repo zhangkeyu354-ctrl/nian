@@ -24,7 +24,7 @@ try {
   await a.waitForTimeout(300); await shot("0-lobby-settings");
   await a.getByTestId("cb-start").click();
   let snapShot = false, swapShot = false;
-  for (let step = 0; step < 900; step++) { try {
+  for (let step = 0; step < 4000; step++) { try {
     if (await a.getByTestId("cb-final").count()) break;
     if (!snapShot && await a.getByTestId("cb-snapbar").count()) { await shot("1-snapbar"); snapShot = true; }
     if (await a.getByTestId("cb-look").count() && await a.getByTestId("cb-look").isVisible()) { const c = a.locator(".cb-me .cb-card"); await c.nth(0).click(); await c.nth(1).click(); await a.getByTestId("cb-look").click({ timeout: 2000 }); continue; }

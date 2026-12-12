@@ -21,6 +21,9 @@
   overflow-x: hidden;
 }
 .cb-world *, .cb-world *::before, .cb-world *::after { box-sizing: border-box; }
+/* 像 app 一样：按钮和牌不触发双击缩放、长按不弹菜单、游戏里不能选中文字 */
+.cb-world button, .cb-world .cb-card, .cb-world a { touch-action: manipulation; -webkit-touch-callout: none; }
+.cb-game { -webkit-user-select: none; user-select: none; overscroll-behavior-y: contain; }
 .cb-center { display: grid; place-items: center; align-content: center; gap: 14px; min-height: 100dvh; padding: 40px 16px; text-align: center; color: var(--cb-muted); }
 .cb-reconnect { position: fixed; top: 0; left: 0; right: 0; z-index: 80; background: var(--cb-red); color: #fff; text-align: center; font-size: 13px; padding: 6px; }
 
@@ -254,6 +257,16 @@
 .cb-emote-pops { position: fixed; top: 60px; right: 10px; z-index: 70; display: grid; gap: 6px; pointer-events: none; }
 .cb-emote-pop { background: var(--cb-card); border: 1px solid var(--cb-ink); border-radius: 10px; padding: 4px 8px; font-size: 13px; display: flex; gap: 6px; animation: cb-fade .25s; }
 
+/* 点了不能点的牌：摇头 */
+.cb-card.cb-nope { animation: cb-nope .32s; }
+@keyframes cb-nope { 20% { transform: translateX(-4px) rotate(-2deg); } 50% { transform: translateX(4px) rotate(2deg); } 80% { transform: translateX(-2px); } }
+/* 轮到自己操作时，底栏上边线变红、状态字加深 */
+.cb-dock.act { border-top-color: var(--cb-red); box-shadow: 0 -3px 0 rgba(200, 69, 45, .18); }
+.cb-dock:not(.act) .cb-status { color: var(--cb-muted); }
+.cb-table .cb-card.tap { outline: 2px dashed var(--cb-red); outline-offset: 3px; animation: cb-breathe 1.6s ease-in-out infinite; }
+@keyframes cb-breathe { 50% { transform: translateY(-3px); } }
+.cb-dock.act .cb-status { color: var(--cb-ink); font-weight: 600; }
+
 /* 人少时把空白分到牌桌上下，别全堆在中间 */
 .cb-game.n2 .cb-table, .cb-game.n3 .cb-table { margin-top: auto; }
 /* 牌多（两人 6 张、被罚牌）时自己的牌排成 3 列 / 4 列，不挤成一排 */
@@ -375,3 +388,9 @@
 .cb-card.art::before { display: none; }
 .cb-art { position: absolute; inset: 0; border-radius: inherit; background-size: cover; background-position: center; background-repeat: no-repeat; pointer-events: none; }
 .cb-card.art.back { background-image: none; }
+.cb-card.tap:active:not(.sel) { transform: scale(.95); }
+/* 房间页的「解散房间」放到右上角，小一号，不单独占一行 */
+.cb-lobby-head { position: relative; }
+.cb-lobby-head .cb-host-btn { position: absolute; top: 0; right: 0; min-height: 30px; padding: 0 10px; font-size: 12px; border-width: 1px; box-shadow: 0 1px 0 var(--cb-ink); }
+.cb-final-tools:empty { display: none; }
+.cb-final-tools { display: flex; justify-content: center; }
