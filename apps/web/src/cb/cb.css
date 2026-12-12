@@ -293,3 +293,77 @@
 @media (prefers-reduced-motion: reduce) {
   .cb-world *, .cb-world *::before, .cb-world *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* 高屏手机两三人：对手牌和牌桌放大，别留大片空白 */
+@media (max-width: 899px) and (min-height: 760px) and (orientation: portrait) {
+  .cb-opps.k1 .cb-row.small:not(:has(> :nth-child(5))) .cb-card.sm { --w: min(64px, calc((100vw - 76px) / 5.2)); }
+  .cb-game.n2 .cb-card.md, .cb-game.n3 .cb-card.md { --w: 66px; }
+  .cb-game.n2 .cb-drawn .cb-card.lg, .cb-game.n3 .cb-drawn .cb-card.lg { --w: 88px; }
+  .cb-game.n2 .cb-drawn-hole, .cb-game.n3 .cb-drawn-hole { width: 88px; }
+  .cb-game.n2 .cb-row.mine.c4 .cb-card, .cb-game.n3 .cb-row.mine.c4 .cb-card { --w: min(84px, calc((100vw - 76px) / 4.3)); }
+}
+
+/* ---------- 电脑：牌桌放宽，对手排成一排，牌放大 ---------- */
+@media (min-width: 900px) and (min-height: 600px) {
+  .cb-game { width: min(100%, 1080px); padding: 0 24px 112px; gap: 12px; }
+  .cb-opps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cb-opps.k1 { grid-template-columns: minmax(0, 520px); justify-content: center; }
+  .cb-opps.k2 { grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; }
+  .cb-opps.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cb-opps.k3 > :first-child { grid-column: auto; }
+  .cb-opp { padding: 10px 12px; }
+  .cb-opp-head, .cb-me-head { font-size: 14px; }
+  .cb-card.sm, .cb-opps.k1 .cb-card.sm { --w: min(50px, 7vh); }
+  .cb-card.sm .cb-num, .cb-opps.k1 .cb-card.sm .cb-num { font-size: calc(var(--w) * .44); }
+  .cb-row.small { gap: 6px; }
+  .cb-table { width: min(100%, 640px); align-self: center; padding: 18px 28px 12px; gap: 28px; }
+  .cb-card.md { --w: min(76px, 10vh); }
+  .cb-card.lg, .cb-drawn .cb-card.lg { --w: min(104px, 13vh); }
+  .cb-drawn-hole { width: min(104px, 13vh); }
+  .cb-row.mine { gap: 14px; }
+  .cb-row.mine.c5, .cb-row.mine.c6, .cb-row.mine.c7, .cb-row.mine.c8, .cb-row.mine.c9, .cb-row.mine.c10 { display: flex; flex-wrap: nowrap; }
+  .cb-row.mine.c7 .cb-card, .cb-row.mine.c8 .cb-card, .cb-row.mine.c9 .cb-card, .cb-row.mine.c10 .cb-card { --w: min(84px, 11vh); }
+  .cb-me { width: min(100%, 860px); align-self: center; padding: 12px 16px 14px; }
+  .cb-feed p { font-size: 14px; }
+  .cb-dock { padding-left: 24px; padding-right: 24px; }
+  .cb-dock > .cb-btn, .cb-dock-row { width: min(100%, 620px); }
+  .cb-card.tap:hover:not(.sel) { transform: translateY(-4px); }
+}
+
+/* ---------- 手机横屏：左边对手，右边牌桌和自己的牌，底栏压成一行 ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .cb-game {
+    width: 100%; min-height: 100dvh; display: grid; gap: 6px 12px;
+    padding: 0 max(12px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "top top" "opps table" "opps mid" "opps me";
+  }
+  .cb-top { grid-area: top; padding: 6px 0 0; }
+  .cb-opps { grid-area: opps; align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cb-opps.k1 { grid-template-columns: minmax(0, 1fr); }
+  .cb-opps.k3 > :first-child { grid-column: 1 / -1; }
+  .cb-opps.k1 .cb-card.sm { --w: 46px; }
+  .cb-card.sm { --w: 34px; }
+  .cb-opp { padding: 6px 8px; gap: 2px; }
+  .cb-row.small { padding-top: 2px; }
+  .cb-table { grid-area: table; padding: 6px 8px 4px; margin: 0 !important; }
+  .cb-card.md { --w: 42px; }
+  .cb-drawn .cb-card.lg, .cb-drawn-hole { --w: 50px; width: 50px; }
+  .cb-mid { grid-area: mid; display: grid; gap: 4px; }
+  .cb-feed { min-height: 0; }
+  .cb-feed p.old { display: none; }
+  .cb-snapbar { padding: 4px 8px; font-size: 13px; }
+  .cb-me { grid-area: me; margin: 0; padding: 6px 10px 8px; align-self: start; }
+  .cb-card.lg { --w: 56px; }
+  .cb-row.mine { gap: 8px; padding-top: 6px; }
+  .cb-row.mine.c5, .cb-row.mine.c6, .cb-row.mine.c7, .cb-row.mine.c8, .cb-row.mine.c9, .cb-row.mine.c10 { display: flex; flex-wrap: nowrap; gap: 6px; }
+  .cb-row.mine.c5 .cb-card, .cb-row.mine.c6 .cb-card { --w: 50px; }
+  .cb-row.mine.c7 .cb-card, .cb-row.mine.c8 .cb-card, .cb-row.mine.c9 .cb-card, .cb-row.mine.c10 .cb-card { --w: 42px; }
+  .cb-game .cb-dock { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; gap: 10px; padding: 6px max(14px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  .cb-game .cb-dock > .cb-status { text-align: left; font-size: 13px; }
+  .cb-game .cb-dock > .cb-btn, .cb-game .cb-dock-row { width: 100%; grid-column: 2; }
+  .cb-game .cb-dock > .cb-status:only-child { grid-column: 1 / -1; text-align: center; }
+  .cb-game .cb-dock .cb-btn { min-height: 40px; }
+  .cb-modal-card { max-height: 96dvh; }
+}

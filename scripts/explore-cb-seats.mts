@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 const PORT = 3383, base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "cb-"));
-mkdirSync("/tmp/cbseats", { recursive: true });
+const OUT = process.env.CB_OUT ?? "/tmp/cbseats"; mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env: { ...process.env, PORT: String(PORT), DBD_DATA_DIR: join(data, "dbd"), CB_DATA_DIR: join(data, "cb") }, stdio: "ignore" });
 for (let i = 0; i < 80; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch {} await new Promise((r) => setTimeout(r, 250)); }
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
@@ -26,12 +26,12 @@ async function run(n: number, six: boolean, size: { width: number; height: numbe
   await c.nth(0).click(); await c.nth(1).click(); if (six) await c.nth(2).click();
   await a.getByTestId("cb-look").click();
   await a.waitForTimeout(400);
-  await a.screenshot({ path: `/tmp/cbseats/${tag}-look.png` });
+  await a.screenshot({ path: `${OUT}/${tag}-look.png` });
   await a.getByTestId("cb-ready").click();
   // 等轮到自己，摸一张
   for (let i = 0; i < 40; i++) { const d = a.getByTestId("cb-draw"); if (await d.count() && await d.isEnabled()) break; await a.waitForTimeout(500); }
   await a.getByTestId("cb-draw").click(); await a.waitForTimeout(600);
-  await a.screenshot({ path: `/tmp/cbseats/${tag}-drawn.png` });
+  await a.screenshot({ path: `${OUT}/${tag}-drawn.png` });
   const m = await a.evaluate(() => {
     const vw = innerWidth, vh = innerHeight;
     const dock = document.querySelector(".cb-dock")!.getBoundingClientRect();
@@ -42,7 +42,7 @@ async function run(n: number, six: boolean, size: { width: number; height: numbe
   report.push(tag + " " + JSON.stringify(m));
   await ctx.close();
 }
-for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 844, height: 390 }, { width: 1280, height: 800 }]) {
   for (const n of [2, 3, 4, 5]) await run(n, false, size);
   await run(2, true, size);
 }

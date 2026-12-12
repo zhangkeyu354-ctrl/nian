@@ -555,6 +555,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
         </div>
       </section>
 
+      <div className="cb-mid">
       <div className="cb-feed" aria-live="polite">
         {v.log.slice(-2).map((e, k, arr) => <p key={e.seq} className={k === arr.length - 1 ? "now" : "old"}>{describe(e, v, me)}</p>)}
       </div>
@@ -564,6 +565,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
           <i style={{ ["--left" as string]: `${(gateLeft / SNAP_MS) * 100}%` }} />
         </div>
       )}
+      </div>
 
       <section className={"cb-me" + (myTurn && !finishedRound ? " turn" : "") + (pick.mode ? " picking" : "")} data-seat={me}>
         <div className="cb-me-head">
