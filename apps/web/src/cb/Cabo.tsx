@@ -293,7 +293,10 @@ function describe(e: CBEvent, v: CBView, me: number): string {
     case "discard": return `${w(e.by)}弃掉 ${e.v}${e.power ? `，发动${POWER_NAME[e.power]}` : ""}`;
     case "peek": return `${w(e.by)}偷看了自己的${ord(e.at.idx)}`;
     case "spy": return `${w(e.by)}偷看了${w(e.at.owner)}的${ord(e.at.idx)}`;
-    case "swap": return `${w(e.by)}把${w(e.a.owner)}的${ord(e.a.idx)}和${w(e.b.owner)}的${ord(e.b.idx)}换了`;
+    case "swap": {
+      const o = (i: number) => (i === e.by && i !== me ? "自己" : w(i));
+      return `${w(e.by)}把${o(e.a.owner)}的${ord(e.a.idx)}和${o(e.b.owner)}的${ord(e.b.idx)}换了`;
+    }
     case "skip": return `${w(e.by)}没用技能`;
     case "call": return e.auto ? `${w(e.by)}手里没牌了，自动喊 Cabo` : `${w(e.by)}喊了 Cabo！其他人各再走一回合`;
     case "snap": return e.ok ? `${w(e.by)}抢拍成功，拍掉一张 ${e.v}` : `${w(e.by)}拍错了（${e.v}），罚摸一张`;

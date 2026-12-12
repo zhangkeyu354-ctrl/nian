@@ -397,3 +397,123 @@
 /* 派对房：顶上多一条派对栏，牌桌按剩下的高度排，不按整屏 */
 .party-game .cb-world { height: 100%; min-height: 0; overflow-y: auto; }
 .party-game .cb-game, .party-game .cb-center { min-height: 100%; }
+
+/* ==========================================================================
+   夜海主题：跟着卡牌走。颜色都取自牌面（夜蓝、海青、珊瑚、月黄、米白），
+   全部平涂，没有发光和渐变；背景只有底部两道平涂海浪，别的不加，保持干净。
+   ========================================================================== */
+.cb-world {
+  --cb-paper: #131b52;      /* 夜空底 */
+  --cb-paper-2: #0f1646;    /* 更深的一层 */
+  --cb-card: #1e2c70;       /* 面板 */
+  --cb-ink: #090c33;        /* 墨线、投影 */
+  --cb-ink-2: #d5dcf2;      /* 次要文字 */
+  --cb-muted: #9eabd6;
+  --cb-red: #ef6b4a;        /* 珊瑚 */
+  --cb-ochre: #f3c24f;      /* 月黄 */
+  --cb-teal: #4fb59a;       /* 海青 */
+  --cb-line: #ffffff22;
+  --cb-foam: #f6ecd6;       /* 米白 */
+  --cb-felt: #17666b;       /* 牌桌海青 */
+  color: var(--cb-foam);
+  background-color: var(--cb-paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='120' viewBox='0 0 400 120'%3E%3Cpath d='M0 40 Q50 10 100 40 T200 40 T300 40 T400 40 V120 H0Z' fill='%23172363'/%3E%3Cpath d='M0 78 Q50 52 100 78 T200 78 T300 78 T400 78 V120 H0Z' fill='%231a2a72'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  background-size: 400px 120px;
+  background-attachment: fixed;
+}
+.cb-center { color: var(--cb-muted); }
+
+/* 按钮：月黄主按钮、米白次按钮、珊瑚喊 Cabo，深色墨线投影 */
+.cb-world .cb-btn { background: var(--cb-foam); color: var(--cb-ink); border: 2px solid var(--cb-ink); box-shadow: 0 3px 0 var(--cb-ink); }
+.cb-world .cb-btn:active:not(:disabled) { box-shadow: 0 1px 0 var(--cb-ink); }
+.cb-world .cb-primary { background: var(--cb-ochre); color: var(--cb-ink); }
+.cb-world .cb-call { background: var(--cb-red); color: #fff7ea; }
+.cb-world .cb-btn:disabled { opacity: 1; background: #2a3a80; color: #8592c4; border-color: #0b0f3a; box-shadow: none; }
+.cb-world .cb-ghost { background: transparent; color: var(--cb-ink-2); border: 1.5px solid #ffffff33; box-shadow: none; }
+.cb-world .cb-dashed { background: transparent; color: var(--cb-foam); border: 2px dashed #ffffff55; box-shadow: none; }
+.cb-world .cb-chip { background: #2a3a80; color: var(--cb-ink-2); border-color: var(--cb-ink); }
+.cb-world .cb-chip.on { background: var(--cb-ochre); color: var(--cb-ink); }
+.cb-world .cb-top-tools .cb-btn { background: #24357c; color: var(--cb-foam); border-color: var(--cb-ink); box-shadow: 0 2px 0 var(--cb-ink); }
+
+/* 面板 */
+.cb-world .cb-sheet, .cb-world .cb-sec { background: var(--cb-card); border: 2px solid var(--cb-ink); box-shadow: 0 4px 0 var(--cb-ink); }
+.cb-world .cb-code-big { color: var(--cb-ochre); }
+.cb-world .cb-field input { background: var(--cb-paper-2); color: var(--cb-foam); border: 2px solid var(--cb-ink); }
+.cb-world .cb-field input::placeholder { color: #6f7cb0; }
+.cb-world .cb-switch { background: #24357c; border: 1.5px solid var(--cb-ink); color: var(--cb-foam); }
+.cb-world .cb-knob { background: #0f1646; border-color: var(--cb-ink); }
+.cb-world .cb-knob::after { background: var(--cb-foam); }
+.cb-world .cb-switch.on .cb-knob { background: var(--cb-teal); }
+.cb-world .cb-switch-text b small { color: var(--cb-ochre); }
+.cb-world .cb-players em, .cb-world .cb-badge { background: #2f418c; color: var(--cb-ink-2); }
+.cb-world .cb-players em.host { background: var(--cb-ochre); color: var(--cb-ink); }
+.cb-world .cb-players em.me { background: var(--cb-foam); color: var(--cb-ink); }
+.cb-world .cb-badge.call, .cb-world .cb-badge.bad { background: var(--cb-red); color: #fff7ea; }
+.cb-world .cb-badge.ok { background: var(--cb-teal); color: var(--cb-ink); }
+.cb-world .cb-logo h1 { color: var(--cb-foam); }
+.cb-world .cb-logo h1 small { color: var(--cb-ochre); }
+
+/* 对局：对手和自己是夜蓝面板，牌桌是一块海青色的「沙洲」 */
+.cb-world .cb-top-info b { color: var(--cb-foam); }
+.cb-world .cb-opp, .cb-world .cb-me { background: var(--cb-card); border: 2px solid var(--cb-ink); box-shadow: 0 3px 0 var(--cb-ink); }
+.cb-world .cb-opp.turn, .cb-world .cb-me.turn { border-color: var(--cb-ochre); box-shadow: 0 3px 0 var(--cb-ink), inset 0 0 0 1px var(--cb-ochre); }
+.cb-world .cb-opp.turn .cb-name::before { content: "▸ "; color: var(--cb-ochre); }
+.cb-world .cb-me.picking { border-color: var(--cb-red); box-shadow: 0 3px 0 var(--cb-ink), inset 0 0 0 1px var(--cb-red); }
+.cb-world .cb-opp.called { background: #3a2a62; }
+.cb-world .cb-me-head .cb-name { color: var(--cb-ochre); }
+.cb-world .cb-table {
+  background-color: var(--cb-felt);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 12a12 12 0 0 1 24 0M6 12a6 6 0 0 1 12 0' fill='none' stroke='%231f767a' stroke-width='1.4'/%3E%3C/svg%3E");
+  background-size: 24px 12px;
+  border: 2px solid var(--cb-ink); border-radius: 20px;
+  box-shadow: 0 4px 0 var(--cb-ink), inset 0 0 0 5px var(--cb-felt), inset 0 0 0 6.5px #8fd0b588;
+}
+.cb-world .cb-pile small, .cb-world .cb-drawn small { color: #cfeee3; }
+.cb-world .cb-drawn-hole { border: 2px dashed #8fd0b566; }
+.cb-world .cb-card.hole { border-color: #8fd0b566; }
+.cb-world .cb-deck::before, .cb-world .cb-deck::after { background: #0b0f3a; border-color: var(--cb-ink); }
+.cb-world .cb-card { border: 2px solid var(--cb-ink); box-shadow: 0 2px 0 var(--cb-ink); }
+.cb-world .cb-card.sm { border-width: 1.5px; }
+.cb-world .cb-card.sel { border-color: var(--cb-ochre); box-shadow: 0 5px 0 var(--cb-ochre); }
+.cb-world .cb-me.picking .cb-card.tap, .cb-world .cb-opp .cb-card.tap, .cb-world .cb-table .cb-card.tap { outline-color: var(--cb-ochre); }
+.cb-world .cb-tag { background: var(--cb-red); color: #fff7ea; border: 1.5px solid var(--cb-ink); }
+.cb-world .cb-feed p.now { color: var(--cb-foam); }
+.cb-world .cb-feed p.old { color: var(--cb-muted); }
+.cb-world .cb-snapbar { background: var(--cb-ochre); color: var(--cb-ink); border: 2px solid var(--cb-ink); box-shadow: 0 3px 0 var(--cb-ink); }
+.cb-world .cb-snapbar b { color: #b8361c; }
+.cb-world .cb-snapbar i { background: var(--cb-red); }
+.cb-world .cb-dock { background: var(--cb-paper-2); border-top: 2px solid var(--cb-ink); box-shadow: 0 -1px 0 #ffffff14; }
+.cb-world .cb-dock.act { border-top-color: var(--cb-ochre); box-shadow: 0 -3px 0 #f3c24f33; }
+.cb-world .cb-dock .cb-status { color: var(--cb-muted); }
+.cb-world .cb-dock.act .cb-status { color: var(--cb-foam); }
+.cb-world .cb-status b { color: var(--cb-ochre); }
+.cb-world .cb-last { background: var(--cb-red); color: #fff7ea; }
+.cb-world .cb-banner b { background: var(--cb-red); color: #fff7ea; border: 3px solid var(--cb-ink); box-shadow: 5px 5px 0 var(--cb-ink); }
+.cb-world .cb-reconnect { background: var(--cb-red); color: #fff7ea; }
+
+/* 弹窗与结算 */
+.cb-world .cb-modal { background: #070a2acc; }
+.cb-world .cb-modal-card { background: var(--cb-card); color: var(--cb-foam); border: 2px solid var(--cb-ink); border-bottom: 0; }
+.cb-world .cb-modal-card ul, .cb-world .cb-log { color: var(--cb-ink-2); }
+.cb-world .cb-results li { background: #24357c; border: 1.5px solid var(--cb-ink); }
+.cb-world .cb-results li.best { background: #17666b; border-color: var(--cb-teal); }
+.cb-world .cb-results li.me .cb-name { color: var(--cb-ochre); }
+.cb-world .cb-res-total, .cb-world .cb-res-head small { color: #c3cdee; }
+.cb-world .cb-seal { border-color: var(--cb-ochre); color: var(--cb-ochre); background: #1e2c70; box-shadow: 4px 4px 0 var(--cb-ink); }
+.cb-world .cb-result { color: var(--cb-foam); }
+.cb-world .cb-standings li { border-bottom-color: #ffffff1c; }
+.cb-world .cb-standings li.win { background: #17666b; }
+.cb-world .cb-rank { background: var(--cb-ochre); color: var(--cb-ink); }
+.cb-world .cb-sec-toggle span { color: var(--cb-ochre); }
+.cb-world .cb-emote-pop { background: var(--cb-card); color: var(--cb-foam); border: 2px solid var(--cb-ink); }
+/* 结算里的小牌仍是纸面，边框细一点 */
+.cb-world .cb-card.xs { border-width: 1px; box-shadow: none; }
+@media (max-height: 720px) {
+  .cb-world .cb-opp, .cb-world .cb-me { border-width: 1.5px; box-shadow: 0 2px 0 var(--cb-ink); }
+  .cb-world .cb-table { border-width: 1.5px; box-shadow: 0 2px 0 var(--cb-ink), inset 0 0 0 4px var(--cb-felt), inset 0 0 0 5px #8fd0b588; }
+  .cb-world .cb-card { border-width: 1.5px; }
+  .cb-world .cb-dock { border-top-width: 1.5px; }
+  .cb-world .cb-top-tools .cb-btn { min-height: 30px; }
+}
