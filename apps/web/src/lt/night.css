@@ -124,3 +124,8 @@
 .lt-world .lt-game .lt-guest .lt-bubble {max-width:min(124px,30vw)}
 .lt-scene:is(.n5,.n6,.n7) .lt-guest:nth-child(2) .lt-bubble {left:15%}
 .lt-scene:is(.n5,.n6,.n7) .lt-guest:nth-last-child(2) .lt-bubble {left:85%}
+
+/* 催一下弹出的小头：绝对定位的外框没有宽度，头像按 100% 算会变成 0 看不见 */
+.lt-world .lt-poke-head {width:clamp(28px,42%,46px)}
+.lt-world .lt-poke-head .lt-patron {--lt-bust:100%}
+.lt-world .lt-poke-head .lt-skull {animation:none!important}

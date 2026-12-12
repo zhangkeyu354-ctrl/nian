@@ -515,14 +515,14 @@ function PatronSpot({ v, i, size, talk, poked, onPoke }: { v: LTView; i: number;
   const mood = moodOf(v, i);
   const body = (
     <>
-      <span key={talk?.at || poked || "still"} data-act={talk?.emoji} data-facing={talk?.target === undefined ? undefined : talk.target === v.me ? "me" : (talk.target-v.me+v.players.length)%v.players.length < (i-v.me+v.players.length)%v.players.length ? "left" : "right"} className={"lt-patron-wrap" + (poked ? " poked" : "")}><Patron who={i} mood={mood} size={size} /></span>
+      <span key={"wrap" + (talk?.at || poked || 0)} data-act={talk?.emoji} data-facing={talk?.target === undefined ? undefined : talk.target === v.me ? "me" : (talk.target-v.me+v.players.length)%v.players.length < (i-v.me+v.players.length)%v.players.length ? "left" : "right"} className={"lt-patron-wrap" + (poked ? " poked" : "")}><Patron who={i} mood={mood} size={size} /></span>
       {poked > 0 && (
         <span key={"pop" + poked} className="lt-poke-pops" aria-hidden="true">
           {[0, 1, 2].map((k) => <span key={k} className={"lt-poke-head h" + k}><Patron who={i} mood="shock" size={Math.round(size * 0.42)} /></span>)}
           <b className="lt-poke-bang">!!</b>
         </span>
       )}
-      {talk && <span key={talk.at} className="lt-bubble" data-testid="lt-bubble">{talk.target !== undefined && <small>对{nameOf(v,talk.target)} · </small>}{talk.emoji}</span>}
+      {talk && <span key={"talk" + talk.at} className="lt-bubble" data-testid="lt-bubble">{talk.target !== undefined && <small>对{nameOf(v,talk.target)} · </small>}{talk.emoji}</span>}
     </>
   );
   return onPoke
