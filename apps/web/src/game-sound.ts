@@ -101,7 +101,7 @@ export const setUiSound = (on: boolean) => {
 if (typeof document !== "undefined")
   document.addEventListener("pointerup", (e) => {
     const b = (e.target as Element | null)?.closest?.("button");
-    if (uiSound && b && !(b as HTMLButtonElement).disabled) setTimeout(() => playSample("click", 0.35), 0);
+    if (uiSound && b && !b.closest("[data-own-click-sound]") && !(b as HTMLButtonElement).disabled) setTimeout(() => playSample("click", 0.35), 0);
   });
 /** 棋盘特效配套音效（所有人都能看到的公开动作） */
 export function playFxSound(kind: string, sound: boolean) {

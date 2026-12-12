@@ -1,3 +1,4 @@
+import { Die, DiceTray } from "./dice.tsx";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
@@ -6,14 +7,15 @@ import {
   type LTEvent, type LTView, type Mode, type Order,
 } from "../../../../packages/liars-tavern/src/index.ts";
 import { LT_EMOTES, type LTRoomSnapshot } from "../../../../packages/shared/src/lt-protocol.ts";
-import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
-import { playFxSound } from "../game-sound.ts";
+import { feel, tableSound, unlockTableAudio, setTableSound } from "./table-audio.ts";
+import { soundOn } from "../drawing/feel.ts";
 import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createLTRoom, savedName, useLTRoom } from "./lt-net.ts";
 import { CardBack, CardFace, Cup, Seal } from "./art.tsx";
 import { Patron, type Mood } from "./characters.tsx";
 import "./lt.css";
 import "./night.css";
+import "./table.css";
 
 type Net = ReturnType<typeof useLTRoom>;
 
@@ -45,7 +47,7 @@ function LTRoomView({ code, token }: { code: string; token?: string }) {
   const host = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
   return (
     <TokenRoomLifecycle socket={net.socket} game="lt" code={code} host={!token && host} buttonClass="lt-btn lt-host-btn" tokenKey={"lt-seat-" + code} actionTarget=".lt-top, .lt-lobby .lt-lobby-head">
-      <div className="lt-world" data-testid="lt-root">
+      <div className="lt-world" data-testid="lt-root" data-own-click-sound="" onPointerDownCapture={unlockTableAudio} onKeyDownCapture={unlockTableAudio}>
         {!net.connected && <div className="lt-reconnect" role="status">网络断了，正在重连…</div>}
         {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="lt-emote-pops" aria-live="polite">
@@ -278,7 +280,8 @@ function describe(e: LTEvent, v: LTView): string | null {
 }
 
 /** 揭穿演出的节奏（毫秒，从进入亮牌算起） */
-const T_CARD = 380;
+const T_CARD = 320;
+const flipTime = (k:number) => 820 + T_CARD*k;
 const T_VERDICT = 1900;
 const T_DRINK = 3000;
 const T_RESULT = 4500;
@@ -300,7 +303,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
   const [flash, setFlash] = useState<{ who: number; n: number; key: number } | null>(null);
 
   const myTurn = v.phase === "PLAY" && v.turn === me && !v.players[me].out;
-  useTurnAlert(myTurn);
+  useTurnAlert(myTurn, {sound:false});
 
   // 事件：记录、音效、出牌飞入
   useEffect(() => {
@@ -311,16 +314,19 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
     if (lines.length) setLog((l) => [...l, ...lines].slice(-80));
     if (first) return;
     for (const e of v.events) {
-      if (e.t === "PLAY") { playFxSound("card_place", sound); setFlash({ who: e.who, n: e.n, key: v.eventNo }); }
-      if (e.t === "ROUND") { playFxSound("card_shuffle", sound); setPicked([]); }
-      if (e.t === "BID") playFxSound("card_place",sound);
-      if (e.t === "CALL" && sound) void new Audio("/assets/lt/call.wav").play().catch(() => playFxSound("sting_hit", sound));
+      if (e.t === "PLAY") { tableSound("place"); setFlash({ who: e.who, n: e.n, key: v.eventNo }); }
+      if (e.t === "ROUND" && !v.dice) { tableSound("deal"); setPicked([]); }
+      if (e.t === "BID" && sound) tableSound("bid");
+      if (e.t === "CALL" && sound) tableSound("call");
     }
   }, [v.eventNo]);
   useEffect(() => { if (!myTurn) setPicked([]); }, [myTurn]);
+  useEffect(()=>{
+    if (v.phase==="PLAY" && sound && !v.bid && !v.pile.length && !v.players[me].out && (v.dice || v.round===1)) tableSound(v.dice?"roll":"deal");
+  },[v.round]);
   const slam = [...net.emotes].reverse().find(e=>e.emoji==="拍桌")?.at;
   useEffect(()=>{
-    if (slam && sound) playFxSound("sting_hit",true);
+    if (slam && sound) tableSound("slam");
   },[slam]);
   const myPoke = pokedAt(net.emotes, me);
   useEffect(() => {
@@ -348,6 +354,19 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
   const prevName = v.bid ? nameOf(v,v.bid.who,false) : last ? nameOf(v, last.who, false) : "";
   const order = v.order;
   const others = Array.from({ length: n - 1 }, (_, k) => (me + 1 + k) % n);
+  // 顺时针排座，近侧从右向左，自己的位置尽量靠中。
+  const nearLeft = Math.floor((Math.ceil(n/2)-1)/2);
+  const far = others.slice(nearLeft, nearLeft+Math.floor(n/2));
+  const near = [...others.slice(0,nearLeft).reverse(),me,...others.slice(nearLeft+far.length).reverse()];
+  const row = (seats:number[], side:string) => (
+    <div className={"lt-bench "+side} aria-label={side==="near"?"近侧座位":"对面座位"}>
+      {seats.map(i=><Seat key={i} v={v} i={i} flash={flash?.who===i?flash:null}
+        talk={talkOf(net.emotes,i)} poked={pokedAt(net.emotes,i)}
+        onPoke={me===i || v.players[me].out || v.players[i].out ? undefined : () => {
+          feel("tap"); net.poke(i);
+        }}/>)}
+    </div>
+  );
   const pileCount = v.pile.reduce((a, p) => a + p.n, 0);
   const waiting = v.players[v.turn];
   const status = v.dice ? (v.phase==="REVEAL"?"开骰中…":myTurn?v.mustCall?"已叫到上限，只能揭穿":v.bid?"轮到你，加码或揭穿上家":"轮到你，喊出全桌至少有几个某点":"等"+waiting.name+"叫骰") : v.phase === "REVEAL" ? "亮牌中…"
@@ -377,7 +396,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
         )}
         {menu && (
           <div className="lt-pop lt-menu" role="menu">
-            <button className="lt-btn" onClick={() => { setSoundOn(!sound); setSound(!sound); feel("tap"); }}>音效：{sound ? "开" : "关"}</button>
+            <button className="lt-btn" onClick={() => { setTableSound(!sound); setSound(!sound); }}>音效：{sound ? "开" : "关"}</button>
             <button className="lt-btn" onClick={() => { setRules(true); setMenu(false); }}>规则</button>
             <button className="lt-btn" data-testid="lt-log-open" onClick={() => { setLogOpen(true); setMenu(false); }}>对局记录</button>
             {!party && <a className="lt-btn lt-danger" href="/">退出到大厅</a>}
@@ -386,20 +405,10 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       </header>
 
       <section className={"lt-scene n" + others.length} aria-label="酒馆">
-        <div className="lt-crowd" aria-label="其他酒客">
-          {others.map((i, k) => (
-            <div key={i} className={"lt-guest s" + k + (v.phase === "PLAY" && v.turn === i ? " turn" : "") + (v.players[i].out ? " out" : "")}>
-              <PatronSpot v={v} i={i} size={92} talk={talkOf(net.emotes, i)} poked={pokedAt(net.emotes, i)}
-                onPoke={v.players[me].out || v.players[i].out ? undefined : () => { feel("tap"); playFxSound("card_slide", sound); net.poke(i); }} />
-            </div>
-          ))}
-        </div>
+        {row(far,"far")}
         <div className="lt-board" aria-label="桌面">
-          <div className="lt-mats">
-            {others.map((i, k) => <Seat key={i} v={v} i={i} slot={k} flash={flash?.who === i ? flash : null} />)}
-          </div>
           {v.dice ? <div className="lt-bid-table" data-testid="lt-pile">
-            {v.bid ? <><span>{prevName} 喊</span><strong>{v.bid.count} 个 {v.bid.face} 点</strong></> : <b>等 {waiting.name} 起叫</b>}
+            {v.bid ? <><span>{prevName} 喊</span><strong key={v.eventNo}>{v.bid.count} 个 <Die face={v.bid.face}/></strong></> : <b>等 {waiting.name} 起叫</b>}
             <small>全桌 {v.players.filter(p=>!p.out).length*HAND} 颗 · 1 不万能</small>
           </div> : <><div className="lt-pile" data-testid="lt-pile">
             {pileCount === 0 ? <span className="lt-pile-empty">{v.phase === "PLAY" ? "桌上还没有牌" : ""}</span> : (
@@ -419,18 +428,14 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
           </p>
           <small className="lt-pile-total">桌上共 {pileCount} 张</small></>}
         </div>
+        {row(near,"near")}
       </section>
 
       <p className={"lt-status" + (myTurn ? " me" : "")} data-testid="lt-status" role="status">{status}</p>
 
       <section className="lt-mine" aria-label="我的座位">
-        <div className="lt-mine-head">
-          <PatronSpot v={v} i={me} size={46} talk={talkOf(net.emotes, me)} poked={pokedAt(net.emotes, me)} />
-          <b>{v.players[me].name}</b>
-          <Cups p={v.players[me]} size={18} />
-        </div>
         <div className={"lt-hand c" + v.hand.length} data-testid="lt-hand">
-          {v.dice?.map((n,k)=><span key={k} className="lt-die" aria-label={n+"点"}>{"⚀⚁⚂⚃⚄⚅"[n-1]}</span>)}
+          {!!v.dice?.length && <DiceTray key={v.round} dice={v.dice} sound={sound}/>}
           {v.hand.map((c, k) => {
             const on = picked.includes(c.id);
             return (
@@ -536,22 +541,24 @@ function flyFrom(others: number[], me: number, who: number): [number, number] {
 }
 
 /** 桌边每位酒客面前的位置：名字、扣着的牌、一排酒杯 */
-function Seat({ v, i, slot, flash }: { v: LTView; i: number; slot: number; flash: { n: number; key: number } | null }) {
+function Seat({v,i,flash,talk,poked,onPoke}: {
+  v:LTView; i:number; flash:{n:number;key:number}|null;
+  talk:Emotes[number]|null; poked:number; onPoke?:()=>void;
+}) {
   const p = v.players[i];
   const turn = v.phase === "PLAY" && v.turn === i;
   const last = v.pile[v.pile.length - 1];
   return (
-    <div className={"lt-seat s" + slot + (turn ? " turn" : "") + (p.out ? " out" : "") + (last?.who === i ? " last" : "")} data-testid="lt-seat">
-      <span className="lt-seat-name">{p.name}</span>
-      <div className="lt-seat-hand" aria-label={v.dice?"骰盅":`手里 ${p.handCount} 张`}>
-        {p.out ? <span className="lt-out-tag">出局</span> : v.dice ? <b>⚄ × 5</b> : (
-          <>
-            <span className="lt-mini-fan">{Array.from({ length: Math.min(p.handCount, HAND) }, (_, k) => <CardBack key={k} size="xs" />)}</span>
-            <b className="num">{p.handCount}</b>
-          </>
-        )}
+    <div className={"lt-seat lt-guest"+(turn?" turn":"")+(p.out?" out":"")+(last?.who===i?" last":"")}
+      data-self={i===v.me} data-testid="lt-seat">
+      <PatronSpot v={v} i={i} size={72} talk={talk} poked={poked} onPoke={onPoke}/>
+      <span className="lt-seat-name">{i===v.me && <em>我</em>}{p.name}</span>
+      <div className="lt-counts">
+        {p.out ? <span>已出局</span> : <>
+          {!v.dice && <b>{p.handCount}张</b>}
+          <Cups p={p} size={10}/>
+        </>}
       </div>
-      <Cups p={p} size={11} />
       {flash && <span key={flash.key} className="lt-seat-flash">扣 {flash.n}</span>}
     </div>
   );
@@ -567,10 +574,11 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
   };
   const anyPoison = r.drinks.some((d) => d.poison);
   useEffect(() => {
-    r.cards.forEach((_, k) => cue("c" + k, T_CARD * (k + 1), () => playFxSound("card_slide", sound)));
-    cue("v", T_VERDICT, () => (r.devil ? playFxSound("danger", sound) : feel(r.lie ? "stamp" : "page")));
-    cue("d", T_DRINK, () => playFxSound("repair", sound));
-    cue("r", T_RESULT, () => { if (anyPoison) { playFxSound("sacrifice", sound); feel("lose"); } else playFxSound("healed", sound); });
+    if (r.rolls && sound) cue("open",820,()=>tableSound("open"));
+    r.cards.forEach((_, k) => cue("c" + k, flipTime(k), () => tableSound("paper")));
+    cue("v", T_VERDICT, () => { feel(r.lie ? "stamp" : "page"); tableSound(r.devil ? "slam" : "bid"); });
+    cue("d", T_DRINK, () => tableSound("glass"));
+    cue("r", T_RESULT, () => { if (anyPoison) feel("lose"); tableSound(anyPoison?"loss":"safe"); });
   });
   const showVerdict = elapsed >= T_VERDICT;
   const showDrink = elapsed >= T_DRINK;
@@ -583,10 +591,10 @@ function RevealStage({ v, now, sound }: { v: LTView; now: () => number; sound: b
       <div className={"lt-reveal-sheet" + (showResult && anyPoison ? " dead" : "") + (r.devil && showVerdict ? " devil" : "")}>
         <p className="lt-reveal-head"><b>{who(r.caller)}</b>{r.forced ? "只能" : ""}揭穿了<b>{who(r.accused)}</b></p>
         {r.rolls && v.bid ? <div className="lt-rolls"><b>叫 {v.bid.count} 个 {v.bid.face} 点 · 实有 {r.hits} 个</b>
-        {r.rolls.map((row,i)=>row.length>0 && <div key={i}>{who(i)}　{row.map((n,k)=><span key={k} style={{color:n===v.bid?.face?"#ffbf58":"inherit"}}>{n} </span>)}</div>)}</div> : <><p className="lt-reveal-order">目标牌：{KIND_NAME[v.order]}</p>
+        {r.rolls.map((row,i)=>row.length>0 && <div key={i} className="lt-roll-row"><b>{who(i)}</b>{row.map((n,k)=><span key={k} data-hit={n===v.bid?.face}><Die face={n}/></span>)}</div>)}</div> : <><p className="lt-reveal-order">目标牌：{KIND_NAME[v.order]}</p>
         <div className="lt-reveal-cards">
           {r.cards.map((c, k) => (
-            <span key={c.id} className={"lt-flip" + (elapsed >= T_CARD * (k + 1) ? " up" : "")}>
+            <span key={c.id} className={"lt-flip" + (elapsed >= flipTime(k) ? " up" : "")}>
               <span className="back"><CardBack /></span>
               <span className="front"><CardFace kind={c.kind} order={v.order as Order} devil={c.devil} /></span>
             </span>
@@ -645,7 +653,7 @@ function Final({ net, snap, log, party }: { net: Net; snap: LTRoomSnapshot; log:
   const [logOpen, setLogOpen] = useState(false);
   const won = v.winner === v.me;
   const ranking = useMemo(() => (v.winner === null ? [] : [v.winner, ...[...v.outOrder].reverse()]), [v]);
-  useEffect(() => { feel(won ? "win" : "lose"); playFxSound(won ? "great_success" : "failure", soundOn()); }, []);
+  useEffect(() => { feel(won ? "win" : "lose"); if(won) tableSound("win"); }, []);
   return (
     <div className={"lt-panel lt-final lt-enter" + (won ? " won" : " lost")} data-testid="lt-final">
       <div className="lt-final-art" aria-hidden="true">
@@ -693,6 +701,6 @@ function BidControls({v,busy,bid}:{v:LTView;busy:boolean;bid:(count:number,face:
     <select aria-label="点数" value={Math.max(face,low)} onChange={e=>setFace(Number(e.target.value))}>
       {Array.from({length:7-low},(_,i)=><option value={low+i} key={i}>{low+i}点</option>)}
     </select>
-    <button className="lt-btn lt-primary" data-testid="lt-bid" disabled={busy} onClick={()=>bid(count,Math.max(face,low))}>叫骰</button>
+    <button className="lt-btn lt-primary" data-testid="lt-bid" disabled={busy} onClick={()=>{feel("submit");bid(count,Math.max(face,low));}}>叫骰</button>
   </div>;
 }

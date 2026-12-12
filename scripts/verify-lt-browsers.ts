@@ -13,11 +13,11 @@ import { chromium, type Page } from "playwright";
 
 const VP = (process.env.LT_VP ?? "portrait") as "portrait" | "small";
 const SIZE = VP === "small" ? { width: 375, height: 667 } : { width: 390, height: 844 };
-const PORT = (process.env.LT_SMOKE ? 3481 : 3381) + (VP === "small" ? 1 : 0);
+const PORT = (process.env.LT_SEATS ? 3491 : process.env.LT_SMOKE ? 3481 : 3381) + (VP === "small" ? 1 : 0);
 const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "lt-verify-"));
 const shots = process.env.LT_SHOTS === "1";
-const shotDir = `docs/liars-tavern/screens${VP === "small" ? "/small" : ""}`;
+const shotDir = "docs/liars-tavern/screens"+(VP === "small" && !process.env.LT_SEATS ? "/small" : "");
 if (shots) mkdirSync(shotDir, { recursive: true });
 
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
@@ -42,6 +42,15 @@ const snap = (p: Page) => p.evaluate(() => JSON.parse((window as any).render_gam
 
 async function phone() {
   const ctx = await browser.newContext({ viewport: SIZE, deviceScaleFactor: shots ? 2 : 1, isMobile: true, hasTouch: true });
+  if(process.env.LT_AUDIO) await ctx.addInitScript(()=>{
+    const starts:number[]=[];
+    Object.assign(window,{ltStarts:starts});
+    const native=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(this:AudioBufferSourceNode,...args:Parameters<typeof native>){
+      if(this.buffer && this.context.state==="running") starts.push(Math.round(this.buffer.duration*1000));
+      return native.apply(this,args);
+    };
+  });
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   p.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
@@ -149,7 +158,47 @@ async function playToEnd(H: Page, G: Page, tag: string) {
 
 const results: string[] = [];
 try {
-  if (process.env.LT_SMOKE) {
+  if (process.env.LT_SEATS) {
+    for(const [count,mode] of [[7,"dice"],[8,"devil"]] as const) {
+      const p=await phone();
+      await p.goto(base+"/?game=lt"); await p.waitForURL(/room=/);
+      await seat(p,p.url(),"深夜酒馆的最后一位客人");
+      await p.getByTestId("lt-mode-"+mode).click();
+      for(let i=1;i<count;i++) await p.getByTestId("lt-add-bot").click();
+      await p.getByTestId("lt-start").click();
+      await p.getByTestId("lt-game").waitFor();
+      assert.equal(await p.getByTestId("lt-seat").count(),count);
+      if(mode==="dice"){
+        const die=p.locator(".lt-loose").first();
+        await die.click();
+        const selected=await die.locator(".lt-cube").getAttribute("data-face");
+        assert.equal(await p.locator('.lt-loose[aria-pressed=true]').count(),(await snap(p)).view.dice.filter((x:number)=>x===Number(selected)).length);
+      }
+      for(const [width,height] of [[375,667],[390,844],[360,640],[1280,800]]) {
+        await p.setViewportSize({width,height});
+        await shot(p,"bench-"+count+"-"+width);
+        await check(p,count+"人 "+width);
+        const issues=await p.evaluate(()=>{
+          const bad:string[]=[];
+          for(const el of document.querySelectorAll<HTMLElement>(".lt-seat-name,.lt-counts,.lt-seat .lt-spot,.lt-hand-card,.lt-loose,.lt-bids select,.lt-seat img,.lt-roll-row,.lt-claim,.lt-status")) {
+            const a=el.getBoundingClientRect(), b=el.parentElement!.getBoundingClientRect();
+            if(a.left<b.left-2||a.right>b.right+2||a.top<b.top-2||a.bottom>b.bottom+2) bad.push(el.className+" 超出父框");
+          }
+          for(const face of document.querySelectorAll(".lt-seat .lt-skull")){
+            const box=face.getBoundingClientRect();
+            for(const y of [.25,.5,.7]){
+              const hit=document.elementFromPoint(box.left+box.width*.5,box.top+box.height*y);
+              if(!hit || hit.closest(".lt-seat")!==face.closest(".lt-seat")) bad.push("头像被挡");
+            }
+          }
+          return bad;
+        });
+        for(const issue of issues) layout.add(count+"人 "+width+" "+issue);
+      }
+      await p.close();
+    }
+    results.push("七人叫骰、八人扑克、长昵称、同点筛选和座位检查");
+  } else if (process.env.LT_SMOKE) {
     for (const mode of ["classic","dice","devil"]) {
       const H=await phone(), G=await phone();
       await H.goto(base+"/?game=lt");
@@ -166,6 +215,19 @@ try {
       if(mode==="devil") continue;
       const [a,b]=(await snap(H)).view.me===(await snap(H)).view.turn?[H,G]:[G,H];
       if(mode==="dice") {
+        if(process.env.LT_AUDIO) {
+          await a.getByTestId("lt-menu").click();
+          await a.getByText("音效：开",{exact:true}).click();
+          await a.getByTestId("lt-menu").click();
+          await a.waitForTimeout(120);
+          const count=await a.evaluate(()=>(window as any).ltStarts.length);
+          await a.locator(".lt-loose").first().click();
+          await a.waitForTimeout(220);
+          assert.equal(await a.evaluate(()=>(window as any).ltStarts.length),count,"静音时不应播放");
+          await a.getByTestId("lt-menu").click();
+          await a.getByText("音效：关",{exact:true}).click();
+          await a.getByTestId("lt-menu").click();
+        }
         await a.getByTestId("lt-bid").click();
         await b.getByTestId("lt-bid").waitFor();
         await shot(b,"raise"); await check(b,"加码");
@@ -184,6 +246,13 @@ try {
       await voice; await a.getByTestId("lt-reveal").waitFor();
       await shot(a,mode+"-show"); await check(a,"开局揭穿");
       if(mode==="dice") assert.equal((await snap(a)).view.reveal.rolls.flat().length,10);
+      if(process.env.LT_AUDIO) {
+        await a.waitForFunction(()=>(window as any).ltStarts.some((d:number)=>d===650||d===1120),null,{timeout:7000});
+        const played:number[]=await a.evaluate(()=>(window as any).ltStarts);
+        console.log(mode,"已播放时长（毫秒）",played.join(","));
+        assert.equal(played.filter(d=>d===753).length,1);
+        for(const d of mode==="dice"?[910,320,520,830]:[1050,270,490,830]) assert.ok(played.includes(d),"缺少音效 "+d);
+      }
     }
     results.push("扑克、点头、音频、叫骰重连及开骰、八人恶魔桌 ✓");
   } else {
