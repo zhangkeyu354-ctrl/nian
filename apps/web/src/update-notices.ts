@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-12-wm-8p", date: "2026-12-12", game: "文字麻将", title: "文字麻将：最多 8 人，开始算分", text: "· 最多 8 人一起玩，人多牌也多\n· 5 人以上一局能胡好几个：胡了的人先下桌，其他人接着打（5 人胡 2 个，8 人胡 5 个）\n· 开始算分：一句话 2 分、七小对 1 分；胡别人的牌由打出的人赔，自摸翻倍、桌上每人都赔\n· 每局打完，房主可以先换个牌库再开下一局" },
+  { id: "2026-12-12-wm-8p-dev", dev: true, date: "2026-12-12", game: "文字麻将", title: "文字麻将 8 人版与算分（Claude，用户要求）", text: "MAX_PLAYERS 4→8（派对房同步）。deckSpec(n)：张数 max(136, 34n)，骨架字/每字上限/主题张数/白板箭头按张数比例放大，4 人以下与旧配牌逐张一致（DECK_VERSION 仍为 3）。WMState.hus 记录每次胡牌（pay 为各座位得失）；可胡人数 huLimit=max(1,n−3)，未胡满时胡牌人离场、从其下家继续（nextSeat/responders/吃胡结算跳过已胡者，离场者仍投票）；MODE_POINTS 一句话 2、七小对/三二胡 1；点炮出牌人赔，自摸×2 在场者每人赔。房间存 scores（旧房间无此字段按 0），快照 players[].score；派对房按本局得分排名。界面：5 人以上座位两列紧凑，已胡标记与已胡句子条，结算列出所有胡牌和本局/累计得分，房主「改牌库」弹窗（复用 Settings）；结算页解散按钮原先落在底栏下面，改为放进 .wm-final-tools。规则见 docs/word-mahjong/规则.md 第 11 节；验收 scripts/verify-wm-8p.ts。" },
   { id: "2026-12-11-hall-filter", date: "2026-12-11", game: "全站", title: "大厅能按人数找游戏了", text: "首页「全部游戏」上方新增搜索框和人数按钮：点「5」只显示 5 个人能玩的游戏，也可以直接输入游戏名搜索。" },
   { id: "2026-12-11-hall-filter-dev", dev: true, date: "2026-12-11", game: "全站", title: "大厅搜索与人数筛选（Claude，玩家反馈 #447）", text: "GameHall.tsx 新增 filterGames（人数 2–7 按 min≤n≤max，8+ 按 max≥8；关键字匹配中文名、英文名、类型，忽略大小写/空格/标点）和筛选栏 .hall2-filter；筛选不记忆，刷新即恢复全部。测试 apps/web/test/hall-filter.test.ts。" },
   { id: "2026-12-11-wm-deck3", date: "2026-12-11", game: "文字麻将", title: "文字麻将：牌库大扫除", text: "· 换掉了很难和别的字搭配的词（比如「蝴蝶」「胳膊」「眼睛」「尴尬」「比赛」「公司」），补上「现在」「自己」「觉得」「地方」「东西」这些最常用的词，牌里的字更容易互相组词、连成句子\n· 主题字库补上了小狗、手心、饭菜、走路、小孩、心动、春风等好用的词" },

@@ -23,6 +23,8 @@ export interface WMRoomPlayer {
   auto?: boolean;
   /** 本房间累计胡牌次数 */
   wins: number;
+  /** 本房间累计得分 */
+  score: number;
 }
 
 export interface WMRoomSnapshot {

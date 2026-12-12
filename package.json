@@ -60,6 +60,7 @@
     "verify:nm-browsers": "tsx scripts/verify-nm-browsers.ts",
     "verify:wm-browsers": "tsx scripts/verify-wm-browsers.ts",
     "verify:wm-settings": "tsx scripts/verify-wm-settings.ts",
+    "verify:wm-8p": "tsx scripts/verify-wm-8p.ts",
     "verify:ps-browsers": "tsx scripts/verify-ps-browsers.ts",
     "verify:dc-browsers": "tsx scripts/verify-dc-browsers.ts",
     "verify:dc-flow": "tsx scripts/verify-dc-flow.mts",

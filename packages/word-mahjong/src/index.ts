@@ -17,13 +17,28 @@ export type TileKind = "c" | "b" | "a";
 export interface Tile { id: number; k: TileKind; ch: string }
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
 export const HAND = 13;
 export const CHAR_TILES = 132;
 export const BLANKS = 2;
 export const ARROWS = 2;
 export const MAX_COPIES = 4;
 export const DECK_SIZE = CHAR_TILES + BLANKS + ARROWS;
+
+/**
+ * 牌库规格随人数变化（2026-12-12，用户要求最多 8 人）：4 人以下一副 136 张不变；
+ * 每多 1 人加 34 张（保证每人仍能摸约 21 轮），骨架字、每字上限、主题字、白板和箭头按比例加。
+ */
+export interface DeckSpec { size: number; specials: number; skeleton: number; maxCopies: number; packTiles: number }
+export function deckSpec(players = 4): DeckSpec {
+  const size = Math.max(DECK_SIZE, 34 * players);
+  const f = size / DECK_SIZE;
+  return { size, specials: Math.ceil(size / 68), skeleton: Math.round(3 * f), maxCopies: Math.round(4 * f), packTiles: Math.round(16 * f) };
+}
+/** 一局最多胡几个人：4 人以下 1 个，之后每多 1 人多 1 个（胡了的人离场，其余人接着打） */
+export const huLimit = (players: number) => Math.max(1, players - 3);
+/** 每种胡法的分数（点炮的人赔这么多；自摸翻倍，还在场的每人都赔） */
+export const MODE_POINTS: Record<"sentence" | "pairs" | "words32", number> = { sentence: 2, pairs: 1, words32: 1 };
 /** 别人打出牌后，大家决定胡/吃/过的时间 */
 export const CLAIM_MS = 20_000;
 /** 弃牌胡喊出后，整理句子的时间 */
@@ -101,7 +116,7 @@ export type WMEvent =
   | { t: "CALL"; who: number; from: number | null }
   | { t: "CANCEL"; who: number }
   | { t: "VOTED"; who: number; agree: number; reject: number; pass: boolean }
-  | { t: "WIN"; who: number }
+  | { t: "WIN"; who: number; points?: number; more?: boolean }
   | { t: "EXHAUST" };
 
 export interface Vote {
@@ -114,6 +129,17 @@ export interface Vote {
   chars: string[];
   text: string;
   votes: Record<string, boolean>;
+}
+
+/** 一次胡牌：pay[i] 是这次每个座位的得失分 */
+export interface Hu {
+  who: number;
+  from: number | null;
+  decl: Declaration;
+  tiles: Tile[];
+  text: string;
+  points: number;
+  pay: number[];
 }
 
 export interface Result {
@@ -141,6 +167,8 @@ export interface WMState {
   /** 每人最近一次被否决的那手牌（排序后的 id），原样不能再提 */
   rejected: (string | null)[];
   result: Result | null;
+  /** 本局已经胡了的人（按先后），胡了就离场 */
+  hus: Hu[];
   deadline: number | null;
   events: WMEvent[];
   eventNo: number;
@@ -208,9 +236,13 @@ export const SKELETON = "我你他的了是不有在这一个人大好说去来�
 export const SKELETON_COPIES = 3;
 
 /** 第 2 版配牌：骨架字各 3 张；每个主题字库约 PACK_TILES 张（整词放入）；其余按常用两字词成对放入（保证字能互相搭上）。每字最多 4 张 */
-export function buildDeck2(seed: number, packs: readonly PackId[] = [], specials = true, version: 2 | 3 = DECK_VERSION): Tile[] {
+export function buildDeck2(seed: number, packs: readonly PackId[] = [], specials = true, version: 2 | 3 = DECK_VERSION, players = 4): Tile[] {
   const baseWords = version === 2 ? SPOKEN_WORDS : BASE_WORDS;
-  const charTiles = specials ? CHAR_TILES : DECK_SIZE;
+  // 4 人以下的规格和改人数之前完全一样（旧存档重放不变）
+  const spec = deckSpec(players);
+  const MAX_COPIES = spec.maxCopies;
+  const nSpecial = specials ? spec.specials : 0;
+  const charTiles = spec.size - 2 * nSpecial;
   const rand = rng(seed);
   const counts = new Map<string, number>();
   const chars: string[] = [];
@@ -235,11 +267,11 @@ export function buildDeck2(seed: number, packs: readonly PackId[] = [], specials
     for (const c of w) need.set(c, (need.get(c) ?? 0) + 1);
     return [...need].every(([c, n]) => (counts.get(c) ?? 0) + n <= MAX_COPIES);
   };
-  for (const c of SKELETON) for (let i = 0; i < SKELETON_COPIES; i++) add(c);
+  for (const c of SKELETON) for (let i = 0; i < spec.skeleton; i++) add(c);
   for (const id of packs.slice(0, MAX_PACKS)) {
     // 词（2～3 字）比单字更常抽到；抽中的条目放两份，同主题的字之间也能凑对
     const entries = (version === 2 ? PACKS_V2[id] : PACKS[id].entries).map((e) => [e, [...e].length > 1 ? 3 : 1] as const);
-    const goal = Math.min(charTiles, chars.length + PACK_TILES);
+    const goal = Math.min(charTiles, chars.length + spec.packTiles);
     while (chars.length < goal) {
       const left = goal - chars.length;
       const e = pickFrom(entries, (x) => [...x].length <= left && wordFits(x));
@@ -260,8 +292,8 @@ export function buildDeck2(seed: number, packs: readonly PackId[] = [], specials
   }
   const deck: Omit<Tile, "id">[] = [
     ...chars.map((ch) => ({ k: "c" as const, ch })),
-    ...Array.from({ length: specials ? BLANKS : 0 }, () => ({ k: "b" as const, ch: "" })),
-    ...Array.from({ length: specials ? ARROWS : 0 }, () => ({ k: "a" as const, ch: "" })),
+    ...Array.from({ length: nSpecial }, () => ({ k: "b" as const, ch: "" })),
+    ...Array.from({ length: nSpecial }, () => ({ k: "a" as const, ch: "" })),
   ];
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -275,12 +307,12 @@ export function createWM(names: string[], opts: { seed: number; dealer: number; 
   const rules = opts.rules ? normalizeRules({ ...opts.rules, pool: opts.rules.pool ?? opts.pool }) : normalizeRules({ pool: opts.pool ?? "written", chi: "next", specials: true, modes: ["sentence", "pairs"] });
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) fail(`文字麻将需要 ${MIN_PLAYERS}–${MAX_PLAYERS} 人。`);
   if (!(opts.dealer >= 0 && opts.dealer < names.length)) fail("庄家座位无效。");
-  const wall = rules.deck ? buildDeck2(opts.seed, rules.packs, rules.specials, rules.deck) : buildDeck(opts.seed, POOLS[rules.pool], rules.specials);
+  const wall = rules.deck ? buildDeck2(opts.seed, rules.packs, rules.specials, rules.deck, names.length) : buildDeck(opts.seed, POOLS[rules.pool], rules.specials);
   const players: Player[] = names.map((name) => ({ name, hand: [], discards: [] }));
   for (let r = 0; r < HAND; r++) for (let i = 0; i < names.length; i++) players[(opts.dealer + i) % names.length].hand.push(wall.shift()!);
   const s: WMState = {
     rules, phase: "TURN", players, wall, dealer: opts.dealer, turn: opts.dealer, last: null, claims: {}, arrange: null, vote: null,
-    rejected: names.map(() => null), result: null, deadline: null, events: [], eventNo: 0,
+    rejected: names.map(() => null), result: null, hus: [], deadline: null, events: [], eventNo: 0,
   };
   startTurn(s, opts.dealer);
   return s;
@@ -292,7 +324,14 @@ const push = (s: WMState, e: WMEvent) => {
   s.eventNo++;
   if (s.events.length > 40) s.events.splice(0, s.events.length - 40);
 };
-export const nextSeat = (s: { players: unknown[] }, seat: number) => (seat + 1) % s.players.length;
+/** 这个座位是不是已经胡了离场 */
+export const isOut = (s: { hus?: readonly { who: number }[] }, seat: number) => !!s.hus?.some((h) => h.who === seat);
+/** 下一个还在场的座位 */
+export const nextSeat = (s: { players: unknown[]; hus?: readonly { who: number }[] }, seat: number) => {
+  const n = s.players.length;
+  for (let d = 1; d <= n; d++) { const i = (seat + d) % n; if (!isOut(s, i)) return i; }
+  return (seat + 1) % n;
+};
 export const handKey = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
 
 /** 轮到某人：自动摸一张；牌堆空了就流局 */
@@ -304,7 +343,7 @@ function startTurn(s: WMState, seat: number) {
   s.deadline = null;
   if (!s.wall.length) {
     s.phase = "FINISHED";
-    s.result = { kind: "exhaust", who: null, from: null, decl: null, tiles: [], text: "" };
+    s.result = s.hus.length ? huResult(s.hus[0]) : { kind: "exhaust", who: null, from: null, decl: null, tiles: [], text: "" };
     push(s, { t: "EXHAUST" });
     return;
   }
@@ -313,6 +352,8 @@ function startTurn(s: WMState, seat: number) {
   s.phase = "TURN";
   push(s, { t: "DRAW", who: seat });
 }
+
+const huResult = (h: Hu): Result => ({ kind: "win", who: h.who, from: h.from, decl: h.decl, tiles: h.tiles, text: h.text });
 
 const isHan = (c: string) => /^\p{Script=Han}$/u.test(c);
 
@@ -368,7 +409,7 @@ function beginVote(s: WMState, who: number, from: number | null, decl: Declarati
 
 /** 弃牌后的回应是否已经齐了 */
 function responders(s: WMState) {
-  return s.players.map((_, i) => i).filter((i) => i !== s.last!.by);
+  return s.players.map((_, i) => i).filter((i) => i !== s.last!.by && !isOut(s, i));
 }
 
 function resolveClaims(s: WMState, now: number) {
@@ -376,7 +417,7 @@ function resolveClaims(s: WMState, now: number) {
   const n = s.players.length;
   for (let d = 1; d < n; d++) {
     const seat = (last.by + d) % n;
-    if (s.claims[seat] === "HU") {
+    if (!isOut(s, seat) && s.claims[seat] === "HU") {
       s.phase = "ARRANGE";
       s.arrange = { who: seat, by: last.by, tile: last.tile };
       s.claims = {};
@@ -389,7 +430,7 @@ function resolveClaims(s: WMState, now: number) {
   // 吃：离出牌人最近的先吃（只吃上家时只有下家能选吃）
   for (let d = 1; d < n; d++) {
     const seat = (last.by + d) % n;
-    if (s.claims[seat] !== "CHI") continue;
+    if (isOut(s, seat) || s.claims[seat] !== "CHI") continue;
     const pile = s.players[last.by].discards;
     pile.splice(pile.findIndex((t) => t.id === last.tile.id), 1);
     s.players[seat].hand.push(last.tile);
@@ -422,11 +463,28 @@ function finishVote(s: WMState, now: number) {
       pile.splice(pile.findIndex((t) => t.id === tile.id), 1);
       s.players[v.who].hand.push(tile);
     }
-    s.phase = "FINISHED";
-    s.result = { kind: "win", who: v.who, from: v.from, decl: v.decl, tiles: v.tiles, text: v.text };
+    // 算分：一句话 2 分、七小对/三二胡 1 分；点炮只由出牌人赔；自摸翻倍，还在场的每人都赔
+    const base = MODE_POINTS[v.decl.mode];
+    const pay = s.players.map(() => 0);
+    if (v.from === null) {
+      for (let i = 0; i < s.players.length; i++) {
+        if (i === v.who || isOut(s, i)) continue;
+        pay[i] -= base * 2;
+        pay[v.who] += base * 2;
+      }
+    } else { pay[v.from] -= base; pay[v.who] += base; }
+    s.hus.push({ who: v.who, from: v.from, decl: v.decl, tiles: v.tiles, text: v.text, points: pay[v.who], pay });
     s.vote = null;
     s.deadline = null;
-    push(s, { t: "WIN", who: v.who });
+    const more = s.hus.length < huLimit(s.players.length);
+    push(s, { t: "WIN", who: v.who, points: pay[v.who], more });
+    if (more) {
+      // 胡了的人离场，从他的下家接着打
+      startTurn(s, nextSeat(s, v.who));
+      return;
+    }
+    s.phase = "FINISHED";
+    s.result = huResult(s.hus[0]);
     return;
   }
   s.rejected[v.who] = handKey(v.tiles.map((t) => t.id));
@@ -494,6 +552,7 @@ export function reduceWM(prev: WMState, cmd: Command): WMState {
       if (s.phase !== "CLAIM") fail("现在没有可以吃或胡的牌。");
       const last = s.last!;
       if (me === last.by) fail("不能吃或胡自己打出的牌。");
+      if (isOut(s, me as number)) fail("你已经胡了，等这局结束。");
       if (s.claims[me as number]) fail("你已经选过了。");
       const next = nextSeat(s, last.by);
       const r = cmd.response;
@@ -553,6 +612,10 @@ export interface WMView {
   vote: (Omit<Vote, "votes"> & { voted: number[]; myVote: boolean | null }) | null;
   myRejected: string | null;
   result: Result | null;
+  /** 本局已经胡了的人（胡了就离场） */
+  hus: Hu[];
+  /** 本局最多胡几个人 */
+  huLimit: number;
   /** 本局结束后公开所有人的最后一手（结束前为 null） */
   hands: Tile[][] | null;
   deadline: number | null;
@@ -581,6 +644,8 @@ export function viewForWM(s: WMState, seat: number): WMView {
     })(),
     myRejected: seat >= 0 ? s.rejected[seat] : null,
     result: s.result,
+    hus: s.hus,
+    huLimit: huLimit(s.players.length),
     hands: s.phase === "FINISHED" ? s.players.map((p) => p.hand) : null,
     deadline: s.deadline,
     events: s.events,
@@ -588,7 +653,7 @@ export function viewForWM(s: WMState, seat: number): WMView {
   };
 }
 
-/** 下一局的庄家：有人胡就由胡的人坐庄；流局庄家不变 */
+/** 下一局的庄家：有人胡就由第一个胡的人坐庄；流局庄家不变 */
 export function nextDealer(s: WMState): number {
   if (s.phase !== "FINISHED") fail("本局还没结束。");
   return s.result?.kind === "win" && s.result.who !== null ? s.result.who : s.dealer;
