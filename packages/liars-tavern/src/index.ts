@@ -2,7 +2,7 @@
  * 骗子酒馆（代号 lt）规则引擎：纯函数 reduceLT(state, command)。
  *
  * 机制参考 Liar's Deck 公开规则整理（debigare.com，D 级），本站版本：
- * - 20 张牌：A、K、Q各 6 张，小丑 2 张（小丑什么都能装，永远算真话）。
+ * - 按人数组牌，正好发完（4 人：A、K、Q各 6 张，小丑 2 张；见 COMPOSITION）。小丑永远算真话。
  * - 每轮翻一张「今晚目标牌」（A/K/Q之一），每个还在桌上的人发 5 张。
  * - 轮到你：暗出 1–3 张，声称都是目标牌；或者揭穿上家（每轮第一手不能揭穿）。
  * - 揭穿：翻开上家刚出的牌，有一张不是目标牌也不是小丑 → 上家喝罚酒；全是真的 → 揭穿的人喝。
@@ -21,8 +21,13 @@ export const HAND = 5;
 export const CUPS = 6;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
-/** 一副牌够几个人分（20 张 × 5 张一手）；桌上超过这个人数时用两副牌（HR-LT-09） */
-export const ONE_DECK_MAX = 4;
+/** 按桌上人数组牌（HR-LT-09，2026-12-14 改）：牌正好发完，A/K/Q 张数相同，真牌约四成，方便算牌 */
+export const COMPOSITION: Record<number, { each: number; rats: number }> = {
+  2: { each: 3, rats: 1 }, 3: { each: 4, rats: 3 }, 4: { each: 6, rats: 2 }, 5: { each: 7, rats: 4 },
+  6: { each: 9, rats: 3 }, 7: { each: 10, rats: 5 }, 8: { each: 12, rats: 4 },
+};
+export interface Comp { each: number; rats: number }
+export const compFor = (aliveCount: number): Comp => COMPOSITION[Math.max(2, Math.min(8, aliveCount))];
 export type Seconds = 0 | 30 | 60;
 /** 揭穿后亮牌、喝酒的演出时间 */
 export const REVEAL_MS = 7_000;
@@ -90,8 +95,8 @@ export interface LTState {
   winner: number | null;
   seconds: Seconds;
   mode: Mode;
-  /** 本轮用了几副牌 */
-  decks?: number;
+  /** 本轮牌组构成 */
+  comp?: Comp;
   /** 本轮的恶魔牌 id（没有就是 null） */
   devilId: number | null;
   rng: number;
@@ -127,13 +132,10 @@ function shuffle<T>(s: { rng: number }, a: T[]): T[] {
   return a;
 }
 
-export function fullDeck(decks = 1): Card[] {
-  const one: Kind[] = [...ORDERS.flatMap((k) => Array<Kind>(6).fill(k)), "rat", "rat"];
-  const kinds = Array.from({ length: decks }, () => one).flat();
+export function fullDeck(comp: Comp = COMPOSITION[4]): Card[] {
+  const kinds: Kind[] = [...ORDERS.flatMap((k) => Array<Kind>(comp.each).fill(k)), ...Array<Kind>(comp.rats).fill("rat")];
   return kinds.map((kind, id) => ({ id, kind }));
 }
-/** 这一轮用几副牌：还在桌上的超过 4 人就两副 */
-export const decksFor = (aliveCount: number) => (aliveCount > ONE_DECK_MAX ? 2 : 1);
 
 export const isTruth = (c: Card, order: Order) => c.kind === order || c.kind === "rat";
 
@@ -164,15 +166,15 @@ function startRound(s: LTState, starter: number, now: number) {
   s.order = ORDERS[Math.floor(rand(s) * ORDERS.length)];
   s.pile = [];
   s.reveal = null;
-  s.decks = decksFor(alive(s).length);
-  const deck = shuffle(s, fullDeck(s.decks));
+  s.comp = compFor(alive(s).length);
+  const deck = shuffle(s, fullDeck(s.comp));
   for (const p of s.players) p.hand = [];
   if (s.mode === "dice") {
     delete s.bid;
     s.dice = s.players.map(p => p.out ? [] : Array.from({length: HAND}, () => 1 + Math.floor(rand(s)*6)));
   } else for (const i of alive(s)) s.players[i].hand = deck.splice(0, HAND);
   // 每种货里 id 最小的那张带恶魔记号；目标牌是哪种，那张就是本轮恶魔牌（不一定被发出去）
-  s.devilId = s.mode === "devil" && alive(s).length >= DEVIL_MIN ? fullDeck().find((c) => c.kind === s.order)!.id : null;
+  s.devilId = s.mode === "devil" && alive(s).length >= DEVIL_MIN ? fullDeck(s.comp).find((c) => c.kind === s.order)!.id : null;
   if (s.devilId !== null) for (const p of s.players) for (const c of p.hand) if (c.id === s.devilId) c.devil = true;
   s.phase = "PLAY";
   s.turn = starter;
@@ -302,7 +304,8 @@ export function botMove(s: LTState, seat = s.turn): {type:"BID";count:number;fac
     // 只用自己知道的：手里的真牌 + 自己这轮出过的真牌
     const mine = me.hand.filter((c) => isTruth(c, s.order)).length
       + s.pile.filter((p) => p.who === seat).reduce((a, p) => a + p.cards.filter((c) => isTruth(c, s.order)).length, 0);
-    const truthsLeft = 8 * (s.decks ?? 1) - mine;
+    const comp = s.comp ?? COMPOSITION[4];
+    const truthsLeft = comp.each + comp.rats - mine;
     // 上家声称的真牌比外面可能剩下的还多：一定在说谎
     const claimed = s.pile.filter((p) => p.who !== seat).reduce((a, p) => a + p.cards.length, 0);
     if (last.cards.length > truthsLeft) return { type: "CALL" };
@@ -391,8 +394,8 @@ export interface LTView {
   mode: Mode;
   /** 本轮有没有恶魔牌（不说在谁手里） */
   devilActive: boolean;
-  /** 本轮用了几副牌 */
-  decks: number;
+  /** 本轮牌组：A/K/Q 各几张、小丑几张 */
+  comp: Comp;
   deadline: number | null;
   events: LTEvent[];
   eventNo: number;
@@ -421,7 +424,7 @@ export function viewForLT(s: LTState, seat: number): LTView {
     seconds: s.seconds,
     mode: s.mode,
     devilActive: s.devilId !== null,
-    decks: s.decks ?? 1,
+    comp: clone(s.comp ?? COMPOSITION[4]),
     deadline: s.deadline,
     events: clone(s.events),
     eventNo: s.eventNo,

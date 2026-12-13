@@ -56,7 +56,7 @@ describe("配牌", () => {
 });
 
 describe("第 2 版配牌（基础牌库＋主题字库）", () => {
-  const combos: PackId[][] = [[], ["animal"], ["food", "net"], ["body", "love", "poem"], ["adj", "action", "people"]];
+  const combos: PackId[][] = [[], ["animal"], ["food", "net"], ["body", "game", "poem"], ["adj", "action", "people"]];
   it("张数、每字上限、骨架字都在、同种子可复现", () => {
     for (const packs of combos) for (let seed = 0; seed < 30; seed++) {
       const deck = buildDeck2(seed, packs);
@@ -102,6 +102,7 @@ describe("第 2 版配牌（基础牌库＋主题字库）", () => {
       for (const c of "也都和吗呢吧啊把被给让就很太还又") expect(chars.has(c), c).toBe(true);
     }
     expect(normalizeRules({ packs: ["mood" as PackId] }).packs).toEqual(["adj"]);
+    expect(normalizeRules({ packs: ["love", "school"] as unknown as PackId[] }).packs).toEqual(["adj", "work"]);
     expect(normalizeRules({ packs: ["mood" as PackId], deck: 3 }).packs).toEqual(["mood"]);
   });
   it("比第 1 版重复字多（种类更少）", () => {
