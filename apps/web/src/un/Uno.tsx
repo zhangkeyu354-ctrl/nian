@@ -1,5 +1,5 @@
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
   COLOR_NAME, COLORS, DARK_COLORS, KIND_NAME, MAX_PLAYERS, MERCY_LIMIT, MIN_PLAYERS, cardPoints, isWild,
@@ -96,7 +96,7 @@ function CardFace({ card, size = "md", dim, lift, onClick, tid, fresh }: { card:
     const img = <img src={art} alt="" draggable={false} />;
     const aria = card ? cardText(card) : "牌背";
     return onClick
-      ? <button type="button" className={cls} data-tid={tid} aria-label={aria} onClick={(e) => onClick(e.currentTarget)} style={fresh !== undefined ? { animationDelay: Math.min(fresh, 6) * 40 + "ms" } : undefined}>{img}</button>
+      ? <button type="button" className={cls} data-tid={tid} data-cid={tid ? card?.id : undefined} aria-label={aria} onClick={(e) => onClick(e.currentTarget)} style={fresh !== undefined ? { animationDelay: Math.min(fresh, 6) * 40 + "ms" } : undefined}>{img}</button>
       : <span className={cls} aria-label={aria}>{img}</span>;
   }
   if (!card) return <span className={"un-card back " + size} aria-label="牌背"><span className="un-back-oval"><b>UNO</b></span></span>;
@@ -112,7 +112,7 @@ function CardFace({ card, size = "md", dim, lift, onClick, tid, fresh }: { card:
     </>
   );
   return onClick
-    ? <button type="button" className={cls} data-tid={tid} aria-label={cardText(card)} onClick={(e) => onClick(e.currentTarget)}>{inner}</button>
+    ? <button type="button" className={cls} data-tid={tid} data-cid={tid ? card.id : undefined} aria-label={cardText(card)} onClick={(e) => onClick(e.currentTarget)}>{inner}</button>
     : <span className={cls} aria-label={cardText(card)}>{inner}</span>;
 }
 
@@ -308,8 +308,9 @@ function useEventSounds(v: UNView, me: number) {
     else if (fresh.some((x) => x.t === "draw" && x.n >= 4)) unSound("penalty");
     else if (has("reverse")) unSound("reverse");
     else if (has("shuffle") || has("flip")) unSound("shuffle");
+    else if (e.t === "play" && e.by === me && !isWild(e.card.k) && e.card.k !== "skip" && e.card.k !== "skall") { /* 自己出牌点下去时已经响过 */ }
     else if (e.t === "play") unSound(isWild(e.card.k) ? "wild" : e.card.k === "skip" || e.card.k === "skall" ? "skip" : "play");
-    else if (e.t === "draw") unSound(e.n > 1 ? "drawMany" : "draw");
+    else if (e.t === "draw" && !(e.by === me && e.n === 1 && e.why === "turn")) unSound(e.n > 1 ? "drawMany" : "draw");
     if (fresh.some((x) => x.t === "catch" && x.target === me)) toast("你没喊 UNO，被抓了！罚摸 2 张", "warn", 2400);
   }, [v.log, me]);
 }
@@ -318,7 +319,7 @@ function useEventSounds(v: UNView, me: number) {
 
 type Pt = { x: number; y: number };
 type Fx =
-  | { id: number; t: "fly"; from: Pt; to: Pt; card: Card | null; delay: number }
+  | { id: number; t: "fly"; from: Pt; to: Pt; card: Card | null; delay: number; mine?: boolean }
   | { id: number; t: "burst"; kind: "skip" | "reverse" | "plus" | "uno" | "color" | "swap" | "out" | "catch" | "flip"; text?: string; color?: Color };
 let fxSeq = 0;
 const center = (el: Element | null | undefined): Pt | null => {
@@ -327,8 +328,13 @@ const center = (el: Element | null | undefined): Pt | null => {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 };
 
-function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivElement | null>; deck: React.RefObject<HTMLButtonElement | null>; hand: React.RefObject<HTMLElement | null>; opps: React.MutableRefObject<Map<number, HTMLDivElement>>; tapFrom: React.MutableRefObject<Pt | null> }) {
+function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivElement | null>; deck: React.RefObject<HTMLButtonElement | null>; hand: React.RefObject<HTMLElement | null>; opps: React.MutableRefObject<Map<number, HTMLDivElement>>; tapFrom: React.MutableRefObject<Pt | null>; localDraw: React.MutableRefObject<boolean> }) {
   const [fx, setFx] = useState<Fx[]>([]);
+  const push = (add: Fx[]) => {
+    setFx((cur) => [...cur, ...add].slice(-16));
+    const ids = new Set(add.map((f) => f.id));
+    setTimeout(() => setFx((cur) => cur.filter((f) => !ids.has(f.id))), 1300);
+  };
   const last = useRef(v.log.length ? v.log[v.log.length - 1].seq : 0);
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => {
@@ -354,7 +360,10 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
       } else if (e.t === "draw") {
         const from = center(refs.deck.current);
         const to = seatPt(e.by);
-        if (from && to) for (let k = 0; k < Math.min(e.n, 5); k++) add.push({ id: ++fxSeq, t: "fly", from, to, card: null, delay: k * 70 });
+        // 自己点摸牌时第一张已经先飞了，这里只补后面的
+        const skipFirst = e.by === me && e.why === "turn" && refs.localDraw.current;
+        if (e.by === me) refs.localDraw.current = false;
+        if (from && to) for (let k = skipFirst ? 1 : 0; k < Math.min(e.n, 5); k++) add.push({ id: ++fxSeq, t: "fly", from, to, card: null, delay: k * 70 });
       } else if (e.t === "uno") add.push({ id: ++fxSeq, t: "burst", kind: "uno" });
       else if (e.t === "catch") add.push({ id: ++fxSeq, t: "burst", kind: "catch", text: "抓到了！+2" });
       else if (e.t === "swap") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "换手牌" });
@@ -369,14 +378,14 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
     const t = setTimeout(() => setFx((cur) => cur.filter((f) => !ids.has(f.id))), 1300);
     return () => clearTimeout(t);
   }, [v.log]);
-  return fx;
+  return { fx, push };
 }
 
 function FxLayer({ fx }: { fx: Fx[] }) {
   return (
     <div className="un-fx" aria-hidden="true">
       {fx.map((f) => f.t === "fly" ? (
-        <div key={f.id} className="un-fly" style={{ "--sx": f.from.x + "px", "--sy": f.from.y + "px", "--ex": f.to.x + "px", "--ey": f.to.y + "px", animationDelay: f.delay + "ms" } as React.CSSProperties}>
+        <div key={f.id} className={"un-fly" + (f.mine ? " mine" : "")} style={{ "--sx": f.from.x + "px", "--sy": f.from.y + "px", "--ex": f.to.x + "px", "--ey": f.to.y + "px", animationDelay: f.delay + "ms" } as React.CSSProperties}>
           <CardFace card={f.card} size="md" />
         </div>
       ) : (
@@ -408,7 +417,11 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   const handRef = useRef<HTMLElement>(null);
   const oppRefs = useRef(new Map<number, HTMLDivElement>());
   const tapFrom = useRef<Pt | null>(null);
-  const fx = useFx(v, me, { pile: pileRef, deck: deckRef, hand: handRef, opps: oppRefs, tapFrom });
+  const localDraw = useRef(false);
+  const { fx, push: pushFx } = useFx(v, me, { pile: pileRef, deck: deckRef, hand: handRef, opps: oppRefs, tapFrom, localDraw });
+  // 出牌即时反馈：点下去牌马上飞向弃牌堆、从手里消失，不等服务器回来；失败再放回
+  const [ghost, setGhost] = useState<number | null>(null);
+  useEffect(() => { if (ghost !== null && !v.hand.some((c) => c.id === ghost)) setGhost(null); }, [v.hand, ghost]);
   // Flip：翻转时整桌翻一下
   const lastFlip = [...v.log].reverse().find((e) => e.t === "flip")?.seq ?? 0;
   const flipSeen = useRef(lastFlip);
@@ -448,7 +461,22 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   const myCount = v.hand.length;
   const playCard = (c: Card, color?: Color, target?: number) => {
     const uno = myCount === 2 && v.players[me]?.uno;
-    void send({ type: "PLAY", id: c.id, color, target, uno: uno || undefined });
+    const from = tapFrom.current, to = center(pileRef.current);
+    if (from && to) pushFx([{ id: ++fxSeq, t: "fly", from, to, card: c, delay: 0, mine: true }]);
+    unSound("play");
+    setGhost(c.id);
+    void (async () => {
+      if (busy) return;
+      setBusy(true);
+      const err = await net.send({ type: "PLAY", id: c.id, color, target, uno: uno || undefined, version: snap.version } as UNClientCommand);
+      setBusy(false);
+      if (err) { setGhost(null); toast(err, "warn", 2200); }
+    })();
+  };
+  const drawCard = () => {
+    const from = center(deckRef.current), to = center(handRef.current);
+    if (from && to && v.pending === 0 && !v.drawColor) { localDraw.current = true; pushFx([{ id: ++fxSeq, t: "fly", from, to, card: null, delay: 0 }]); unSound("draw"); }
+    void send({ type: "DRAW" });
   };
   const tapCard = (c: Card, el?: Element) => {
     if (el) tapFrom.current = center(el);
@@ -469,8 +497,26 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   // 手牌排序：按颜色、再按点数；万能放最后
   const hand = useMemo(() => {
     const order = (c: Card) => (c.c ? COLORS.indexOf(c.c) : 4) * 100 + (c.k === "n" ? c.v : 20 + Object.keys(KIND_NAME).indexOf(c.k));
-    return [...v.hand].sort((a, b) => order(a) - order(b));
-  }, [v.hand]);
+    return [...v.hand].filter((c) => c.id !== ghost).sort((a, b) => order(a) - order(b));
+  }, [v.hand, ghost]);
+  // 手牌增减时，其余的牌平滑滑到新位置（而不是瞬间跳过去）
+  const handPos = useRef(new Map<number, number>());
+  const handKey = hand.map((c) => c.id).join(",");
+  useLayoutEffect(() => {
+    const el = handRef.current;
+    if (!el) return;
+    const next = new Map<number, number>();
+    el.querySelectorAll<HTMLElement>("[data-cid]").forEach((node) => {
+      const id = Number(node.dataset.cid);
+      const x = node.getBoundingClientRect().left + el.scrollLeft;
+      next.set(id, x);
+      const prev = handPos.current.get(id);
+      if (prev !== undefined && Math.abs(prev - x) > 1 && typeof node.animate === "function") {
+        node.animate([{ translate: `${prev - x}px 0` }, { translate: "0 0" }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+      }
+    });
+    handPos.current = next;
+  }, [handKey]);
 
   if (ended && sheetReady) return <FlipSideCtx.Provider value={v.rules.mode === "flip" ? v.side : null}><RoundSheet net={net} snap={snap} party={party} host={host} me={me} /></FlipSideCtx.Provider>;
 
@@ -509,14 +555,14 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
 
       <section className="un-table">
         <div className={"un-dir " + (v.dir === 1 ? "cw" : "ccw")} aria-label={v.dir === 1 ? "顺时针" : "逆时针"} />
-        <button ref={deckRef} className={"un-deck" + (myTurn && v.drawnId === null ? " ready" : "")} data-testid="un-draw-pile" disabled={!myTurn || v.drawnId !== null || busy} onClick={() => void send({ type: "DRAW" })} aria-label="摸牌堆">
+        <button ref={deckRef} className={"un-deck" + (myTurn && v.drawnId === null ? " ready" : "")} data-testid="un-draw-pile" disabled={!myTurn || v.drawnId !== null || busy} onClick={drawCard} aria-label="摸牌堆">
           <FlipSideCtx.Provider value={v.deckBack ? (v.side === "light" ? "dark" : "light") : null}><CardFace card={v.deckBack ? { id: -9, ...v.deckBack } : null} size="lg" /></FlipSideCtx.Provider>
           <small>{v.deckCount}{v.deckBack ? " · 背面" : ""}</small>
         </button>
         <div className={"un-pile c-" + v.color} ref={pileRef}>
           <i className="un-pile-glow" aria-hidden="true" />
           {v.recent.slice(-3, -1).map((c, k) => <div key={c.id} className={"un-pile-under u" + k}><CardFace card={c} size="lg" /></div>)}
-          <div key={v.top.id} className={"un-pile-top" + (v.log[v.log.length - 1]?.t === "play" && (v.log[v.log.length - 1] as { by: number }).by === me ? " mine" : "")}><CardFace card={v.top} size="lg" /></div>
+          <div key={v.top.id} className={"un-pile-top" + ((([...v.log].reverse().find((e) => e.t === "play") as { by: number } | undefined)?.by === me) ? " mine" : "")}><CardFace card={v.top} size="lg" /></div>
           <span key={v.color} className={"un-color-dot c-" + v.color}>{COLOR_CN[v.color]}</span>
           {v.pending > 0 && <span key={v.pending} className="un-pending" data-testid="un-pending">+{v.pending}</span>}
         </div>
@@ -535,12 +581,13 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
             {v.canChallenge && <button className="un-btn un-warn" data-testid="un-challenge" onClick={() => void send({ type: "CHALLENGE" })}>质疑{v.top.k === "w4" ? " +4" : ""}</button>}
             {v.drawnId !== null
               ? <button className="un-btn" data-testid="un-pass" onClick={() => void send({ type: "PASS" })}>留着，不出</button>
-              : <button className="un-btn" data-testid="un-draw" disabled={busy} onClick={() => void send({ type: "DRAW" })}>{v.drawColor ? `摸到${COLOR_CN[v.color]}为止` : v.pending > 0 ? `摸 ${v.pending} 张` : v.rules.drawUntil ? "摸到能出" : "摸一张"}</button>}
+              : <button className="un-btn" data-testid="un-draw" disabled={busy} onClick={drawCard}>{v.drawColor ? `摸到${COLOR_CN[v.color]}为止` : v.pending > 0 ? `摸 ${v.pending} 张` : v.rules.drawUntil ? "摸到能出" : "摸一张"}</button>}
           </div>
         ) : (
           <div className="un-prompt">{v.players[me]?.out ? "你已出局，看大家打完" : `等 ${name(v.turn)} 出牌…`}</div>
         )}
-        <button className={"un-uno-btn" + (canUno ? " ready" : "")} data-testid="un-uno" disabled={!canUno} onClick={() => void send({ type: "UNO" })}>UNO!</button>
+        {v.rules.mode === "mercy" && myCount >= 15 && <span className={"un-mercy-warn" + (myCount >= 21 ? " hot" : "")} title="手牌满 25 张出局">{myCount}<small>/{MERCY_LIMIT}</small></span>}
+        <button className={"un-uno-btn" + (canUno ? " ready" : "")} data-testid="un-uno" disabled={!canUno} onClick={() => void send({ type: "UNO" })}><span>UNO!</span></button>
       </section>
 
       <section ref={handRef} className={"un-hand" + (myTurn ? " my-turn" : "")} style={{ "--n": Math.max(hand.length - 1, 1) } as React.CSSProperties} data-testid="un-hand">
@@ -548,7 +595,6 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
           const ok = v.playable.includes(c.id);
           return <CardFace key={c.id} card={c} tid={"un-card-" + c.id} fresh={fresh.has(c.id) ? k : undefined} dim={myTurn && !ok} lift={ok && (myTurn || v.rules.jumpIn)} onClick={(el) => tapCard(c, el)} />;
         })}
-        {v.rules.mode === "mercy" && hand.length >= 18 && <span className="un-mercy-warn">{hand.length}/{MERCY_LIMIT}</span>}
       </section>
 
       <FxLayer fx={fx} />

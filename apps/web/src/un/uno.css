@@ -388,3 +388,40 @@
 .un-world { overflow-x: clip; }
 .un-opp { min-width: 0; overflow: visible; }
 .un-backs { min-width: 0; overflow: hidden; max-height: 32px; }
+
+/* ---------- 第三轮：UNO 按钮、手感、流畅度 ---------- */
+.un-uno-btn { padding: 0; display: grid; place-items: center; overflow: hidden; flex: none; min-height: 0; }
+.un-uno-btn span { display: block; font: 900 italic 15px/1 system-ui, -apple-system, "Helvetica Neue", sans-serif; letter-spacing: -.02em; transform: skewX(-6deg); white-space: nowrap; padding-right: 2px; }
+.un-uno-btn:disabled { background: #5a2326; color: #c9a43a; opacity: .55; }
+@media (max-height: 700px) { .un-uno-btn span { font-size: 13px; } }
+/* 无情版手牌数：放在操作栏，不再挡手牌 */
+.un-mercy-warn { position: static; flex: none; align-self: center; display: inline-flex; align-items: baseline; gap: 1px; padding: 4px 9px; border-radius: 12px; border: 2px solid #1a1a1a; background: #fff; color: #1a1a1a; font-size: 15px; font-weight: 900; box-shadow: 0 3px 0 #1a1a1a; }
+.un-mercy-warn small { font-size: 11px; opacity: .6; }
+.un-mercy-warn.hot { background: var(--un-r); color: #fff; animation: un-pulse .6s var(--un-ease) infinite alternate; }
+/* 手感：抬起/变暗/按压都有过渡，弹性曲线 */
+.un-hand .un-card { transition: transform .26s cubic-bezier(.3, 1.35, .5, 1), filter .2s ease, box-shadow .2s ease; will-change: transform; }
+.un-hand .un-card.lift { transform: translateY(-12px); box-shadow: 0 10px 16px #0007, 0 0 0 2px #ffde00aa; }
+.un-hand .un-card.tap:active { transform: translateY(-6px) scale(.95); transition-duration: .08s; }
+.un-hand .un-card.lift:active { transform: translateY(-14px) scale(.96); }
+/* 自己出的牌：从手指位置飞到弃牌堆、边飞边放大，到了以后顶牌接上 */
+.un-fly.mine { animation: un-fly-mine .42s cubic-bezier(.2, .75, .25, 1) both; z-index: 2; }
+.un-fly.mine .un-card { --w: 62px; }
+@keyframes un-fly-mine {
+  from { transform: translate(var(--sx), var(--sy)) scale(1) rotate(0); opacity: 1; }
+  70% { opacity: 1; }
+  to { transform: translate(var(--ex), var(--ey)) scale(1.35) rotate(-4deg); opacity: 0; }
+}
+.un-pile-top.mine { animation: un-appear .2s ease .28s both; }
+@keyframes un-appear { from { opacity: 0; transform: scale(1.04); } }
+.un-fly { animation-duration: .48s; }
+/* 别人出的牌飞过来后落下的弹跳更柔和 */
+.un-pile-top { animation: un-land .4s cubic-bezier(.25, 1.25, .5, 1) .18s both; }
+@keyframes un-land { from { transform: translateY(-18px) scale(1.12) rotate(-6deg); opacity: 0; } }
+/* 轮到你 / 提示文字切换时淡入，不生硬跳变 */
+.un-actions, .un-prompt { animation: un-fadein .25s ease; }
+@keyframes un-fadein { from { opacity: 0; transform: translateY(4px); } }
+.un-log { transition: opacity .2s; }
+.un-opp { transition: border-color .25s, background .25s, opacity .3s, box-shadow .25s; }
+.un-pending { animation: un-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+.un-deck:active:not(:disabled) .un-card { transform: translateY(2px) scale(.97); }
+.un-deck .un-card { transition: transform .12s ease, box-shadow .2s; }
