@@ -52,8 +52,8 @@ export const DEFAULT_RULES: CBRules = {
 };
 export function normalizeRules(r: Partial<CBRules> | undefined): CBRules {
   return {
-    // 用户裁定（2026-12-13）：卡波全靠记忆，桌上不留明牌，一律按专家模式扣着放
-    expert: true,
+    // 默认记忆版（全扣，用户裁定 2026-12-13）；房主可选「明牌版」= expert:false（用户 2026-12-14 要求保留）
+    expert: r?.expert !== false,
     snap: !!r?.snap,
     swapAny: !!r?.swapAny,
     target: r?.target === 50 ? 50 : 100,

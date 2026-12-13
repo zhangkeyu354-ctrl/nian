@@ -72,15 +72,18 @@ describe("回合", () => {
     expect(s.turn).toBe(1);
   });
   it("从弃牌堆拿的牌明放、必须换；专家模式暗放", () => {
-    // 用户裁定 2026-12-13：一律扣着放，不再有明牌
     for (const expert of [false, true]) {
       let s = ready(createCB(["甲", "乙"], { seed: 2, rules: { expert } }));
       s.discard.push({ id: 998, v: 1 });
       s = run(s, { type: "TAKE", actor: 0 });
       expect(() => run(s, { type: "DISCARD", actor: 0 })).toThrow();
       s = run(s, { type: "REPLACE", actor: 0, idx: [2] });
-      expect(s.players[0].row[2].up).toBe(false);
+      expect(s.players[0].row[2].up).toBe(!expert);
     }
+  });
+  it("默认记忆版；明牌版可选", () => {
+    expect(createCB(["甲", "乙"], { seed: 1 }).rules.expert).toBe(true);
+    expect(createCB(["甲", "乙"], { seed: 1, rules: { expert: false } }).rules.expert).toBe(false);
   });
   it("一次换掉多张同点数的牌", () => {
     let s = ready(createCB(["甲", "乙"], { seed: 2 }));
