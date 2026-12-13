@@ -1,0 +1,16 @@
+
+> dbd-boardgame-private@0.2.2 test
+> vitest run
+
+
+ RUN  v5.0.5 C:/Users/Lenovo/.codex/worktrees/uno-art/nian
+
+
+ Test Files  240 passed | 1 skipped (241)
+      Tests  2795 passed | 1 skipped (2796)
+   Start at  01:39:48
+   Duration  830.96s (tests 97%, import 2%, transform 1%)
+
+    Isolate  241 workers spawned · ~221ms startup each (spawn + environment, per file)
+             at least ~53.10s faster with isolate: false — reuses workers across files instead of one per file
+

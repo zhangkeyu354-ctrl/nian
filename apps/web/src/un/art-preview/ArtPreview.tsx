@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { UN_COLORS, UN_FACES, UN_SOUNDS, UN_NOMERCY_FACES } from '../card-art.ts';
 import { ArtCard } from './ArtCard.tsx';
+import { FlipGallery } from './FlipGallery.tsx';
 import { ColorWheel, Fan, ResultDraft, UnoBurst } from './ArtComponents.tsx';
 import './art-preview.css';
 const soundNames = ['洗牌','发牌','出牌落桌','摸一张','摸多张','反转','跳过','选色','UNO 提示','被抓罚牌','大罚牌','胜利','轮到你'];
@@ -21,6 +22,7 @@ export function ArtPreview() {
     <section><h2>经典卡面 · 55 张</h2>{UN_COLORS.map(c=><div key={c} className="un-contact-sheet">{UN_FACES.map(f=><figure key={f}><ArtCard color={c} face={f}/><figcaption>{c} · {f}</figcaption></figure>)}</div>)}<div className="un-specials">{(['wild','wild-draw4','back'] as const).map(f=><figure key={f}><ArtCard face={f}/><figcaption>{f}</figcaption></figure>)}</div></section>
     <section><h2>音效 · CC0</h2><p className="un-note">点击播放，音量偏小。UNO 使用电子提示音。</p><div className="un-sounds">{UN_SOUNDS.map((s,i)=><button key={s} aria-pressed={playing===s} onClick={()=>void play(s)}>{playing===s ? '播放中 · ' : '▷ '}{soundNames[i]}</button>)}</div><p role="status">{playing==='播放失败'?'音效播放失败，请重试':''}</p></section>
     <section><h2>结算组件草稿</h2><ResultDraft winner={{name:'小林',avatar:'/assets/un/avatar-demo.svg',score:128,cards:[]}} others={[{name:'阿青',avatar:'/assets/un/avatar-demo.svg',score:32,cards:[{color:'blue',face:'2'},{color:'red',face:'draw2'}]},{name:'小夏',avatar:'/assets/un/avatar-demo.svg',score:50,cards:[{color:null,face:'wild'}]}]}/></section>
-    <section><h2>无情版 · 第二轮定稿</h2><div className="un-drafts un-nm-sheet">{UN_NOMERCY_FACES.flatMap(f=>['no-mercy-colored-draw4','no-mercy-discard-color','no-mercy-skip-all'].includes(f) ? UN_COLORS.map(c=><figure key={`${f}-${c}`}><ArtCard color={c} face={f}/><figcaption>{c} · {f}</figcaption></figure>) : [<figure key={f}><ArtCard face={f}/><figcaption>{f}</figcaption></figure>])}</div><h2>Flip · 保留草稿</h2><div className="un-drafts">{['pink','cyan','orange','purple'].map(c=><figure key={c}><img src={`/assets/un/drafts/flip-${c}-7.svg`} alt={`Flip ${c}`}/><figcaption>Flip · {c}</figcaption></figure>)}</div></section>
+    <section><h2>无情版 · 第二轮定稿</h2><div className="un-drafts un-nm-sheet">{UN_NOMERCY_FACES.flatMap(f=>['no-mercy-colored-draw4','no-mercy-discard-color','no-mercy-skip-all'].includes(f) ? UN_COLORS.map(c=><figure key={`${f}-${c}`}><ArtCard color={c} face={f}/><figcaption>{c} · {f}</figcaption></figure>) : [<figure key={f}><ArtCard face={f}/><figcaption>{f}</figcaption></figure>])}</div></section>
+    <FlipGallery/>
   </main>;
 }

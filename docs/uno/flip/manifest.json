@@ -1,0 +1,758 @@
+[
+  {
+    "file": "light-red-1.svg",
+    "side": "light",
+    "color": "red",
+    "face": "1",
+    "bytes": 2620
+  },
+  {
+    "file": "light-red-2.svg",
+    "side": "light",
+    "color": "red",
+    "face": "2",
+    "bytes": 2888
+  },
+  {
+    "file": "light-red-3.svg",
+    "side": "light",
+    "color": "red",
+    "face": "3",
+    "bytes": 3040
+  },
+  {
+    "file": "light-red-4.svg",
+    "side": "light",
+    "color": "red",
+    "face": "4",
+    "bytes": 2716
+  },
+  {
+    "file": "light-red-5.svg",
+    "side": "light",
+    "color": "red",
+    "face": "5",
+    "bytes": 2885
+  },
+  {
+    "file": "light-red-6.svg",
+    "side": "light",
+    "color": "red",
+    "face": "6",
+    "bytes": 3166
+  },
+  {
+    "file": "light-red-7.svg",
+    "side": "light",
+    "color": "red",
+    "face": "7",
+    "bytes": 2675
+  },
+  {
+    "file": "light-red-8.svg",
+    "side": "light",
+    "color": "red",
+    "face": "8",
+    "bytes": 3179
+  },
+  {
+    "file": "light-red-9.svg",
+    "side": "light",
+    "color": "red",
+    "face": "9",
+    "bytes": 3156
+  },
+  {
+    "file": "light-yellow-1.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "1",
+    "bytes": 2617
+  },
+  {
+    "file": "light-yellow-2.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "2",
+    "bytes": 2896
+  },
+  {
+    "file": "light-yellow-3.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "3",
+    "bytes": 3044
+  },
+  {
+    "file": "light-yellow-4.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "4",
+    "bytes": 2718
+  },
+  {
+    "file": "light-yellow-5.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "5",
+    "bytes": 2886
+  },
+  {
+    "file": "light-yellow-6.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "6",
+    "bytes": 3158
+  },
+  {
+    "file": "light-yellow-7.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "7",
+    "bytes": 2677
+  },
+  {
+    "file": "light-yellow-8.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "8",
+    "bytes": 3177
+  },
+  {
+    "file": "light-yellow-9.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "9",
+    "bytes": 3154
+  },
+  {
+    "file": "light-green-1.svg",
+    "side": "light",
+    "color": "green",
+    "face": "1",
+    "bytes": 2616
+  },
+  {
+    "file": "light-green-2.svg",
+    "side": "light",
+    "color": "green",
+    "face": "2",
+    "bytes": 2890
+  },
+  {
+    "file": "light-green-3.svg",
+    "side": "light",
+    "color": "green",
+    "face": "3",
+    "bytes": 3044
+  },
+  {
+    "file": "light-green-4.svg",
+    "side": "light",
+    "color": "green",
+    "face": "4",
+    "bytes": 2710
+  },
+  {
+    "file": "light-green-5.svg",
+    "side": "light",
+    "color": "green",
+    "face": "5",
+    "bytes": 2881
+  },
+  {
+    "file": "light-green-6.svg",
+    "side": "light",
+    "color": "green",
+    "face": "6",
+    "bytes": 3156
+  },
+  {
+    "file": "light-green-7.svg",
+    "side": "light",
+    "color": "green",
+    "face": "7",
+    "bytes": 2668
+  },
+  {
+    "file": "light-green-8.svg",
+    "side": "light",
+    "color": "green",
+    "face": "8",
+    "bytes": 3173
+  },
+  {
+    "file": "light-green-9.svg",
+    "side": "light",
+    "color": "green",
+    "face": "9",
+    "bytes": 3152
+  },
+  {
+    "file": "light-blue-1.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "1",
+    "bytes": 2616
+  },
+  {
+    "file": "light-blue-2.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "2",
+    "bytes": 2897
+  },
+  {
+    "file": "light-blue-3.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "3",
+    "bytes": 3037
+  },
+  {
+    "file": "light-blue-4.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "4",
+    "bytes": 2712
+  },
+  {
+    "file": "light-blue-5.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "5",
+    "bytes": 2883
+  },
+  {
+    "file": "light-blue-6.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "6",
+    "bytes": 3162
+  },
+  {
+    "file": "light-blue-7.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "7",
+    "bytes": 2666
+  },
+  {
+    "file": "light-blue-8.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "8",
+    "bytes": 3156
+  },
+  {
+    "file": "light-blue-9.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "9",
+    "bytes": 3155
+  },
+  {
+    "file": "dark-pink-1.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "1",
+    "bytes": 2628
+  },
+  {
+    "file": "dark-pink-2.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "2",
+    "bytes": 2890
+  },
+  {
+    "file": "dark-pink-3.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "3",
+    "bytes": 3072
+  },
+  {
+    "file": "dark-pink-4.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "4",
+    "bytes": 2729
+  },
+  {
+    "file": "dark-pink-5.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "5",
+    "bytes": 2900
+  },
+  {
+    "file": "dark-pink-6.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "6",
+    "bytes": 3161
+  },
+  {
+    "file": "dark-pink-7.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "7",
+    "bytes": 2672
+  },
+  {
+    "file": "dark-pink-8.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "8",
+    "bytes": 3241
+  },
+  {
+    "file": "dark-pink-9.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "9",
+    "bytes": 3193
+  },
+  {
+    "file": "dark-teal-1.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "1",
+    "bytes": 2683
+  },
+  {
+    "file": "dark-teal-2.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "2",
+    "bytes": 2897
+  },
+  {
+    "file": "dark-teal-3.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "3",
+    "bytes": 3074
+  },
+  {
+    "file": "dark-teal-4.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "4",
+    "bytes": 2760
+  },
+  {
+    "file": "dark-teal-5.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "5",
+    "bytes": 2917
+  },
+  {
+    "file": "dark-teal-6.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "6",
+    "bytes": 3162
+  },
+  {
+    "file": "dark-teal-7.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "7",
+    "bytes": 2672
+  },
+  {
+    "file": "dark-teal-8.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "8",
+    "bytes": 3262
+  },
+  {
+    "file": "dark-teal-9.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "9",
+    "bytes": 3197
+  },
+  {
+    "file": "dark-orange-1.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "1",
+    "bytes": 2661
+  },
+  {
+    "file": "dark-orange-2.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "2",
+    "bytes": 2875
+  },
+  {
+    "file": "dark-orange-3.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "3",
+    "bytes": 3057
+  },
+  {
+    "file": "dark-orange-4.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "4",
+    "bytes": 2737
+  },
+  {
+    "file": "dark-orange-5.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "5",
+    "bytes": 2888
+  },
+  {
+    "file": "dark-orange-6.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "6",
+    "bytes": 3143
+  },
+  {
+    "file": "dark-orange-7.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "7",
+    "bytes": 2656
+  },
+  {
+    "file": "dark-orange-8.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "8",
+    "bytes": 3238
+  },
+  {
+    "file": "dark-orange-9.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "9",
+    "bytes": 3181
+  },
+  {
+    "file": "dark-purple-1.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "1",
+    "bytes": 2663
+  },
+  {
+    "file": "dark-purple-2.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "2",
+    "bytes": 2882
+  },
+  {
+    "file": "dark-purple-3.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "3",
+    "bytes": 3073
+  },
+  {
+    "file": "dark-purple-4.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "4",
+    "bytes": 2746
+  },
+  {
+    "file": "dark-purple-5.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "5",
+    "bytes": 2903
+  },
+  {
+    "file": "dark-purple-6.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "6",
+    "bytes": 3160
+  },
+  {
+    "file": "dark-purple-7.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "7",
+    "bytes": 2672
+  },
+  {
+    "file": "dark-purple-8.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "8",
+    "bytes": 3252
+  },
+  {
+    "file": "dark-purple-9.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "9",
+    "bytes": 3184
+  },
+  {
+    "file": "light-blue-draw1.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "draw1",
+    "bytes": 2763
+  },
+  {
+    "file": "light-red-draw1.svg",
+    "side": "light",
+    "color": "red",
+    "face": "draw1",
+    "bytes": 2776
+  },
+  {
+    "file": "light-green-draw1.svg",
+    "side": "light",
+    "color": "green",
+    "face": "draw1",
+    "bytes": 2765
+  },
+  {
+    "file": "light-yellow-draw1.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "draw1",
+    "bytes": 2774
+  },
+  {
+    "file": "light-blue-reverse.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "reverse",
+    "bytes": 2810
+  },
+  {
+    "file": "light-red-reverse.svg",
+    "side": "light",
+    "color": "red",
+    "face": "reverse",
+    "bytes": 2802
+  },
+  {
+    "file": "light-green-reverse.svg",
+    "side": "light",
+    "color": "green",
+    "face": "reverse",
+    "bytes": 2799
+  },
+  {
+    "file": "light-yellow-reverse.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "reverse",
+    "bytes": 2809
+  },
+  {
+    "file": "light-blue-skip.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "skip",
+    "bytes": 2975
+  },
+  {
+    "file": "light-red-skip.svg",
+    "side": "light",
+    "color": "red",
+    "face": "skip",
+    "bytes": 2989
+  },
+  {
+    "file": "light-yellow-skip.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "skip",
+    "bytes": 2990
+  },
+  {
+    "file": "light-green-skip.svg",
+    "side": "light",
+    "color": "green",
+    "face": "skip",
+    "bytes": 2986
+  },
+  {
+    "file": "light-blue-flip.svg",
+    "side": "light",
+    "color": "blue",
+    "face": "flip",
+    "bytes": 3037
+  },
+  {
+    "file": "light-red-flip.svg",
+    "side": "light",
+    "color": "red",
+    "face": "flip",
+    "bytes": 3057
+  },
+  {
+    "file": "light-green-flip.svg",
+    "side": "light",
+    "color": "green",
+    "face": "flip",
+    "bytes": 3057
+  },
+  {
+    "file": "light-yellow-flip.svg",
+    "side": "light",
+    "color": "yellow",
+    "face": "flip",
+    "bytes": 3053
+  },
+  {
+    "file": "dark-orange-draw5.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "draw5",
+    "bytes": 2958
+  },
+  {
+    "file": "dark-teal-draw5.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "draw5",
+    "bytes": 2973
+  },
+  {
+    "file": "dark-purple-draw5.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "draw5",
+    "bytes": 2969
+  },
+  {
+    "file": "dark-pink-draw5.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "draw5",
+    "bytes": 2969
+  },
+  {
+    "file": "dark-purple-reverse.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "reverse",
+    "bytes": 2820
+  },
+  {
+    "file": "dark-teal-reverse.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "reverse",
+    "bytes": 2828
+  },
+  {
+    "file": "dark-pink-reverse.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "reverse",
+    "bytes": 2814
+  },
+  {
+    "file": "dark-orange-reverse.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "reverse",
+    "bytes": 2816
+  },
+  {
+    "file": "dark-orange-skip-everyone.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "skip-everyone",
+    "bytes": 3054
+  },
+  {
+    "file": "dark-purple-skip-everyone.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "skip-everyone",
+    "bytes": 3058
+  },
+  {
+    "file": "dark-teal-skip-everyone.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "skip-everyone",
+    "bytes": 3066
+  },
+  {
+    "file": "dark-pink-skip-everyone.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "skip-everyone",
+    "bytes": 3065
+  },
+  {
+    "file": "dark-purple-flip.svg",
+    "side": "dark",
+    "color": "purple",
+    "face": "flip",
+    "bytes": 3084
+  },
+  {
+    "file": "dark-teal-flip.svg",
+    "side": "dark",
+    "color": "teal",
+    "face": "flip",
+    "bytes": 3093
+  },
+  {
+    "file": "dark-orange-flip.svg",
+    "side": "dark",
+    "color": "orange",
+    "face": "flip",
+    "bytes": 3074
+  },
+  {
+    "file": "dark-pink-flip.svg",
+    "side": "dark",
+    "color": "pink",
+    "face": "flip",
+    "bytes": 3079
+  },
+  {
+    "file": "light-wild.svg",
+    "side": "light",
+    "color": null,
+    "face": "wild",
+    "bytes": 2822
+  },
+  {
+    "file": "light-wild-draw2.svg",
+    "side": "light",
+    "color": null,
+    "face": "wild-draw2",
+    "bytes": 2924
+  },
+  {
+    "file": "dark-wild.svg",
+    "side": "dark",
+    "color": null,
+    "face": "wild",
+    "bytes": 3500
+  },
+  {
+    "file": "dark-wild-draw-color.svg",
+    "side": "dark",
+    "color": null,
+    "face": "wild-draw-color",
+    "bytes": 4249
+  }
+]

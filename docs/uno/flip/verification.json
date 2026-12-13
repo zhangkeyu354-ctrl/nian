@@ -1,0 +1,1871 @@
+{
+  "base": "http://127.0.0.1:3398",
+  "baseline": "4265cd24",
+  "comparisons": [
+    {
+      "file": "light-red-1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.503673245614035,
+          "std": 67.89332448289807
+        }
+      }
+    },
+    {
+      "file": "light-red-2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5024342105263158,
+          "std": 71.70043466143936
+        }
+      }
+    },
+    {
+      "file": "light-red-3.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.503015350877193,
+          "std": 72.96772230251925
+        }
+      }
+    },
+    {
+      "file": "light-red-4.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.503234649122807,
+          "std": 68.64299331233458
+        }
+      }
+    },
+    {
+      "file": "light-red-5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4986513157894737,
+          "std": 71.32026910688236
+        }
+      }
+    },
+    {
+      "file": "light-red-6.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.49508771929824563,
+          "std": 73.92142251577314
+        }
+      }
+    },
+    {
+      "file": "light-red-7.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5036513157894736,
+          "std": 66.8925890636724
+        }
+      }
+    },
+    {
+      "file": "light-red-8.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.49793859649122807,
+          "std": 69.93617499393677
+        }
+      }
+    },
+    {
+      "file": "light-red-9.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4936732456140351,
+          "std": 71.87953482444827
+        }
+      }
+    },
+    {
+      "file": "light-yellow-1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5097149122807018,
+          "std": 85.6056096892837
+        }
+      }
+    },
+    {
+      "file": "light-yellow-2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5063377192982456,
+          "std": 88.23937811200844
+        }
+      }
+    },
+    {
+      "file": "light-yellow-3.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5078289473684211,
+          "std": 88.58885068416897
+        }
+      }
+    },
+    {
+      "file": "light-yellow-4.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5074451754385965,
+          "std": 84.31059521870483
+        }
+      }
+    },
+    {
+      "file": "light-yellow-5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.503859649122807,
+          "std": 87.63764341685666
+        }
+      }
+    },
+    {
+      "file": "light-yellow-6.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5040131578947369,
+          "std": 87.65536700890017
+        }
+      }
+    },
+    {
+      "file": "light-yellow-7.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5090241228070176,
+          "std": 83.0626173557429
+        }
+      }
+    },
+    {
+      "file": "light-yellow-8.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5042324561403508,
+          "std": 84.82252614296438
+        }
+      }
+    },
+    {
+      "file": "light-yellow-9.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5044736842105263,
+          "std": 84.9090281334647
+        }
+      }
+    },
+    {
+      "file": "light-green-1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5094956140350877,
+          "std": 74.09873943766618
+        }
+      }
+    },
+    {
+      "file": "light-green-2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5077521929824561,
+          "std": 77.35076001657983
+        }
+      }
+    },
+    {
+      "file": "light-green-3.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5095175438596491,
+          "std": 76.81135002393138
+        }
+      }
+    },
+    {
+      "file": "light-green-4.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5068092105263158,
+          "std": 74.51135189862713
+        }
+      }
+    },
+    {
+      "file": "light-green-5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5030921052631578,
+          "std": 77.24275499902694
+        }
+      }
+    },
+    {
+      "file": "light-green-6.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5043421052631579,
+          "std": 78.87220023653077
+        }
+      }
+    },
+    {
+      "file": "light-green-7.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5088157894736842,
+          "std": 73.1055581178424
+        }
+      }
+    },
+    {
+      "file": "light-green-8.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5030592105263157,
+          "std": 76.08488726346188
+        }
+      }
+    },
+    {
+      "file": "light-green-9.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5038815789473684,
+          "std": 76.72751211779342
+        }
+      }
+    },
+    {
+      "file": "light-blue-1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.507905701754386,
+          "std": 74.4177905939301
+        }
+      }
+    },
+    {
+      "file": "light-blue-2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5043092105263158,
+          "std": 77.49680326945298
+        }
+      }
+    },
+    {
+      "file": "light-blue-3.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5064254385964913,
+          "std": 77.69343695775476
+        }
+      }
+    },
+    {
+      "file": "light-blue-4.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.504484649122807,
+          "std": 75.46416029899626
+        }
+      }
+    },
+    {
+      "file": "light-blue-5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5000109649122807,
+          "std": 77.47052872105445
+        }
+      }
+    },
+    {
+      "file": "light-blue-6.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4969517543859649,
+          "std": 80.05133986448537
+        }
+      }
+    },
+    {
+      "file": "light-blue-7.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5063815789473685,
+          "std": 73.40439710387955
+        }
+      }
+    },
+    {
+      "file": "light-blue-8.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.49966008771929826,
+          "std": 76.86587347617018
+        }
+      }
+    },
+    {
+      "file": "light-blue-9.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.49589912280701753,
+          "std": 78.94984196328713
+        }
+      }
+    },
+    {
+      "file": "dark-pink-1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4275438596491228,
+          "std": 41.33463772376468
+        }
+      }
+    },
+    {
+      "file": "dark-pink-2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4080372807017544,
+          "std": 44.48952005092869
+        }
+      }
+    },
+    {
+      "file": "dark-pink-3.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.45972587719298247,
+          "std": 48.71524851213691
+        }
+      }
+    },
+    {
+      "file": "dark-pink-4.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.40577850877192984,
+          "std": 42.28505475819185
+        }
+      }
+    },
+    {
+      "file": "dark-pink-5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.39417763157894736,
+          "std": 44.27274652706323
+        }
+      }
+    },
+    {
+      "file": "dark-pink-6.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.40131578947368424,
+          "std": 46.161345892074756
+        }
+      }
+    },
+    {
+      "file": "dark-pink-7.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.41885964912280704,
+          "std": 41.24130958101357
+        }
+      }
+    },
+    {
+      "file": "dark-pink-8.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.39723684210526317,
+          "std": 42.790323016223134
+        }
+      }
+    },
+    {
+      "file": "dark-pink-9.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4203289473684211,
+          "std": 46.3093948751202
+        }
+      }
+    },
+    {
+      "file": "dark-teal-1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.44093201754385963,
+          "std": 46.658477597312455
+        }
+      }
+    },
+    {
+      "file": "dark-teal-2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4106907894736842,
+          "std": 48.19753215983979
+        }
+      }
+    },
+    {
+      "file": "dark-teal-3.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4398135964912281,
+          "std": 48.72500813485531
+        }
+      }
+    },
+    {
+      "file": "dark-teal-4.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4181688596491228,
+          "std": 46.63627608772587
+        }
+      }
+    },
+    {
+      "file": "dark-teal-5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.40884868421052634,
+          "std": 48.06152571986386
+        }
+      }
+    },
+    {
+      "file": "dark-teal-6.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.413234649122807,
+          "std": 49.45655806686475
+        }
+      }
+    },
+    {
+      "file": "dark-teal-7.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4244078947368421,
+          "std": 45.25482955397206
+        }
+      }
+    },
+    {
+      "file": "dark-teal-8.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.42120614035087717,
+          "std": 47.643701326100405
+        }
+      }
+    },
+    {
+      "file": "dark-teal-9.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.416875,
+          "std": 48.29816428058803
+        }
+      }
+    },
+    {
+      "file": "dark-orange-1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.440405701754386,
+          "std": 63.484887745431635
+        }
+      }
+    },
+    {
+      "file": "dark-orange-2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.42563596491228073,
+          "std": 64.24047972381454
+        }
+      }
+    },
+    {
+      "file": "dark-orange-3.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4703070175438597,
+          "std": 66.03010263311408
+        }
+      }
+    },
+    {
+      "file": "dark-orange-4.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.41973684210526313,
+          "std": 62.925517521227825
+        }
+      }
+    },
+    {
+      "file": "dark-orange-5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4101206140350877,
+          "std": 64.94182461252842
+        }
+      }
+    },
+    {
+      "file": "dark-orange-6.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.42294956140350876,
+          "std": 62.89272642936092
+        }
+      }
+    },
+    {
+      "file": "dark-orange-7.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4461951754385965,
+          "std": 62.67823713496551
+        }
+      }
+    },
+    {
+      "file": "dark-orange-8.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.41539473684210526,
+          "std": 62.79408684916956
+        }
+      }
+    },
+    {
+      "file": "dark-orange-9.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4228399122807018,
+          "std": 61.603845322496014
+        }
+      }
+    },
+    {
+      "file": "dark-purple-1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4657127192982456,
+          "std": 41.2919721148527
+        }
+      }
+    },
+    {
+      "file": "dark-purple-2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.42464912280701755,
+          "std": 42.89491679422829
+        }
+      }
+    },
+    {
+      "file": "dark-purple-3.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.47157894736842104,
+          "std": 45.71518294664868
+        }
+      }
+    },
+    {
+      "file": "dark-purple-4.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.43101973684210526,
+          "std": 41.21259015330292
+        }
+      }
+    },
+    {
+      "file": "dark-purple-5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.3975657894736842,
+          "std": 41.910812147899854
+        }
+      }
+    },
+    {
+      "file": "dark-purple-6.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4038815789473684,
+          "std": 46.27297144155293
+        }
+      }
+    },
+    {
+      "file": "dark-purple-7.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4618311403508772,
+          "std": 40.7957997684397
+        }
+      }
+    },
+    {
+      "file": "dark-purple-8.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.3902521929824561,
+          "std": 40.5177192390577
+        }
+      }
+    },
+    {
+      "file": "dark-purple-9.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4064583333333333,
+          "std": 45.23248654732492
+        }
+      }
+    },
+    {
+      "file": "light-blue-draw1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5029166666666667,
+          "std": 72.8839925499984
+        }
+      }
+    },
+    {
+      "file": "light-red-draw1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5040131578947369,
+          "std": 73.62910004771848
+        }
+      }
+    },
+    {
+      "file": "light-green-draw1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5054166666666666,
+          "std": 74.53216606694289
+        }
+      }
+    },
+    {
+      "file": "light-yellow-draw1.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5081688596491228,
+          "std": 89.00591778397121
+        }
+      }
+    },
+    {
+      "file": "light-blue-reverse.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5044188596491228,
+          "std": 73.78085401806351
+        }
+      }
+    },
+    {
+      "file": "light-red-reverse.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.505186403508772,
+          "std": 74.53628503838655
+        }
+      }
+    },
+    {
+      "file": "light-green-reverse.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.507390350877193,
+          "std": 75.3901483062523
+        }
+      }
+    },
+    {
+      "file": "light-yellow-reverse.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5091228070175439,
+          "std": 88.21760424004604
+        }
+      }
+    },
+    {
+      "file": "light-blue-skip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.49546052631578946,
+          "std": 73.17438425093087
+        }
+      }
+    },
+    {
+      "file": "light-red-skip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5002521929824562,
+          "std": 73.60526499138203
+        }
+      }
+    },
+    {
+      "file": "light-yellow-skip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.504484649122807,
+          "std": 85.87889336341532
+        }
+      }
+    },
+    {
+      "file": "light-green-skip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5027960526315789,
+          "std": 74.30030665216405
+        }
+      }
+    },
+    {
+      "file": "light-blue-flip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4599342105263158,
+          "std": 70.8700816987384
+        }
+      }
+    },
+    {
+      "file": "light-red-flip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.49396929824561403,
+          "std": 70.88059730931069
+        }
+      }
+    },
+    {
+      "file": "light-green-flip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.49894736842105264,
+          "std": 72.45075501440753
+        }
+      }
+    },
+    {
+      "file": "light-yellow-flip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.5005263157894737,
+          "std": 83.64838411797555
+        }
+      }
+    },
+    {
+      "file": "dark-orange-draw5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4280921052631579,
+          "std": 64.52861513312963
+        }
+      }
+    },
+    {
+      "file": "dark-teal-draw5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4207017543859649,
+          "std": 48.04883459130565
+        }
+      }
+    },
+    {
+      "file": "dark-purple-draw5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4166885964912281,
+          "std": 42.80532031225347
+        }
+      }
+    },
+    {
+      "file": "dark-pink-draw5.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.45403508771929824,
+          "std": 46.76819584763993
+        }
+      }
+    },
+    {
+      "file": "dark-purple-reverse.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.43608552631578945,
+          "std": 42.1947458393128
+        }
+      }
+    },
+    {
+      "file": "dark-teal-reverse.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4338706140350877,
+          "std": 48.62341949830812
+        }
+      }
+    },
+    {
+      "file": "dark-pink-reverse.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4398355263157895,
+          "std": 47.68170869907706
+        }
+      }
+    },
+    {
+      "file": "dark-orange-reverse.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.45958333333333334,
+          "std": 66.28518046038785
+        }
+      }
+    },
+    {
+      "file": "dark-orange-skip-everyone.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.44032894736842104,
+          "std": 65.85696396275392
+        }
+      }
+    },
+    {
+      "file": "dark-purple-skip-everyone.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.42794956140350876,
+          "std": 43.35922452518738
+        }
+      }
+    },
+    {
+      "file": "dark-teal-skip-everyone.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.45730263157894735,
+          "std": 50.73265676262134
+        }
+      }
+    },
+    {
+      "file": "dark-pink-skip-everyone.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.472609649122807,
+          "std": 49.48309170407712
+        }
+      }
+    },
+    {
+      "file": "dark-purple-flip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4100986842105263,
+          "std": 41.3599210652013
+        }
+      }
+    },
+    {
+      "file": "dark-teal-flip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4213157894736842,
+          "std": 48.57055281176588
+        }
+      }
+    },
+    {
+      "file": "dark-orange-flip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4303837719298246,
+          "std": 65.61438514181053
+        }
+      }
+    },
+    {
+      "file": "dark-pink-flip.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4419517543859649,
+          "std": 46.93883331923651
+        }
+      }
+    },
+    {
+      "file": "light-wild.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4573355263157895,
+          "std": 76.82014228337627
+        }
+      }
+    },
+    {
+      "file": "light-wild-draw2.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.4426973684210526,
+          "std": 83.05314595893212
+        }
+      }
+    },
+    {
+      "file": "dark-wild.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.42700657894736843,
+          "std": 69.64749835211212
+        }
+      }
+    },
+    {
+      "file": "dark-wild-draw-color.svg",
+      "shot": {
+        "scope": "Visible UI / prototype region, not a full-map-count claim",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 480
+        },
+        "pixels": {
+          "busy": 0.39323464912280703,
+          "std": 72.05428846614697
+        }
+      }
+    }
+  ],
+  "contact-light": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1380,
+      "height": 1100
+    },
+    "pixels": {
+      "busy": 0.44472727272727275,
+      "std": 79.14603715150471
+    }
+  },
+  "contact-dark": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1380,
+      "height": 1100
+    },
+    "pixels": {
+      "busy": 0.4267457180500659,
+      "std": 48.76174294801836
+    }
+  },
+  "phone-light-hands": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.57506006006006,
+      "std": 91.28151025292112
+    }
+  },
+  "phone-light-cards": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.5191891891891892,
+      "std": 89.56641058395373
+    }
+  },
+  "phone-dark-hands": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.36045045045045043,
+      "std": 48.929369153275324
+    }
+  },
+  "phone-dark-cards": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.3546696696696697,
+      "std": 43.353810469152386
+    }
+  },
+  "desktop-light-hands": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.3338046875,
+      "std": 84.15373475625736
+    }
+  },
+  "desktop-light-cards": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.45485546875,
+      "std": 87.1908103963396
+    }
+  },
+  "desktop-dark-hands": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.217484375,
+      "std": 40.31083709940108
+    }
+  },
+  "desktop-dark-cards": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.305359375,
+      "std": 52.02697577218378
+    }
+  },
+  "browserErrors": [],
+  "assets": {
+    "count": 108,
+    "maxBytes": 4249,
+    "minNativeReferenceWidth": 472,
+    "priorArtUnchanged": 74
+  }
+}

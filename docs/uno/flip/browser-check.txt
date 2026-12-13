@@ -1,0 +1,1 @@
+PASS: 108 SVGs, 108 reference comparisons, both viewports, 22–34px hand strips, hidden aid layer, all URLs, prior art/protected source unchanged.

@@ -9,3 +9,5 @@
 .un-art .un-fan button.selected{z-index:auto}.un-fan button:focus-visible{z-index:auto}.un-ring{transition:transform .28s ease}.un-art .un-direction-toggle{position:absolute;right:12px;bottom:8px;min-height:44px;padding:0 10px;color:var(--mute);font-size:12px;background:transparent;box-shadow:none}
 .un-nm-sheet .un-card{width:100%}
 @media(prefers-reduced-motion:reduce){.un-art *{animation:none!important;transition:none!important}.un-burst{display:none}}
+
+.un-art .un-flip-exposure{display:flex;align-items:center;gap:12px;margin:20px 0}.un-art .un-flip-exposure select{font:inherit;padding:8px 16px;border-radius:8px;background:#29413f;color:#fff;border:1px solid #78938e}.un-art .un-flip-side{margin:32px 0 48px}.un-art .un-flip-hand-scroll{overflow-x:auto;padding:6px 0 20px}.un-art .un-flip-hand{height:170px;position:relative;min-width:100%}.un-art .un-flip-hand>div{position:absolute;top:0;width:100px}.un-art .un-flip-sheet figure{min-width:0}.un-art .un-flip-sheet figcaption{overflow-wrap:anywhere}
