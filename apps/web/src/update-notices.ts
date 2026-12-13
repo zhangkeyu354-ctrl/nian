@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-14-un-dev", dev: true, date: "2026-12-14", game: "UNO", title: "UNO 第一阶段：经典版 + 无情版（Claude，分支 claude/uno，未上线）", text: "代号 un。新增 packages/uno（规则引擎：经典 108 张 / 无情 168 张；叠加、+4 质疑、7-0、抢出、摸到能出、单局/500/1000 分；无情版 25 张出局、弃同色、全员跳过、万能反转+4、+6、+10、颜色轮盘）+ 人机 bot.ts + 20 项测试（含 600 局全人机）、packages/shared/src/un-protocol.ts、apps/server/src/un-rooms.ts、party-adapters/un.ts、apps/web/src/un/（Uno.tsx、uno.css、sfx.ts 先合成音、un-net.ts）、大厅卡带 un（封面 /assets/hall/un-card.webp 待 Codex）。卡面现为占位版，等 Codex 复刻原版卡面后替换。Flip 版第二阶段做。" },
   { id: "2026-12-13-broadcast-dev", dev: true, date: "2026-12-13", game: "全站", title: "站长维护广播（Claude，用户要求）", text: "POST /api/admin/broadcast?key=（STATUS_KEY 或 FEEDBACK_KEY，没密钥一律 403），body {text≤200, minutes 1–180} 或 {clear:true}；只存内存，服务器重启自动消失。经 /site 频道推送，后进页面的人连上时补发。UpdateBanner 顶部黄条带倒计时，可收起；本地构建也连 /site。状态页输对密钥后出现「维护广播」卡片（预设 15 分钟维护文案、5/10/15/30 分钟、撤回）。不写玩家公告。" },
   { id: "2026-12-13-cb-sel-dev", dev: true, date: "2026-12-13", game: "卡波", title: "卡波选中牌标识加强（Claude，用户反馈）", text: "cb.css：选中牌亮黄粗框+光晕+抬高放大 6%+右上角对勾；可点未选的牌改淡虚线。verify-cb-browsers 加截图 12-选中牌标识。不写玩家公告。" },
   { id: "2026-12-13-cb-quake-dev", dev: true, date: "2026-12-13", game: "卡波", title: "卡波喊 Cabo 恢复整桌晃动（Claude，用户要求）", text: "Cabo.tsx call 事件恢复 cb-quake；点牌抖动与手机震动仍去掉。不写玩家公告（用户要求）。" },

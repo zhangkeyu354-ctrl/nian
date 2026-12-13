@@ -44,6 +44,7 @@ const SixNimmt = lazy(() => import("./nm/SixNimmt.tsx").then(m => ({default:m.Si
 const LiarsTavern = lazy(() => import("./lt/LiarsTavern.tsx").then(m => ({default:m.LiarsTavern})));
 const WordMahjong = lazy(() => import("./wm/WordMahjong.tsx").then(m => ({default:m.WordMahjong})));
 const Cabo = lazy(() => import("./cb/Cabo.tsx").then(m => ({default:m.Cabo})));
+const Uno = lazy(() => import("./un/Uno.tsx").then(m => ({default:m.Uno})));
 const BlackA = lazy(() => import("./ba/BlackA.tsx").then(m => ({default:m.BlackA})));
 const WitsWagers = lazy(() => import("./ww/WitsWagers.tsx").then(m => ({default:m.WitsWagers})));
 const MiaoDian = lazy(() => import("./md/MiaoDian.tsx").then(m => ({default:m.MiaoDian})));
@@ -93,6 +94,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "lt": return <LiarsTavern {...credentials} />;
     case "wm": return <WordMahjong {...credentials} />;
     case "cb": return <Cabo {...credentials} />;
+    case "un": return <Uno {...credentials} />;
     case "bf": return <BossFighters {...credentials} />;
     case "ta": return <Menace {...credentials} />;
     case "du": return <Dnup {...credentials} />;
@@ -170,6 +172,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><WordMahjong /></Suspense>
     ) : q.get("game") === "cb" ? (
       <Suspense fallback={null}><Cabo /></Suspense>
+    ) : q.get("game") === "un" ? (
+      <Suspense fallback={null}><Uno /></Suspense>
     ) : q.get("game") === "ww" ? (
       <Suspense fallback={null}><WitsWagers /></Suspense>
     ) : q.get("game") === "md" ? (
