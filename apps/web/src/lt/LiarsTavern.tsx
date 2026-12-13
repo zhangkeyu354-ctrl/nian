@@ -212,7 +212,7 @@ function RulesModal({ onClose }: { onClose: () => void }) {
           {(["bread", "cheese", "apple", "rat"] as const).map((k) => <CardFace key={k} kind={k} size="sm" />)}
         </div>
         <ul className="lt-rules">
-          <li>一副 20 张：A、K、Q各 6 张，小丑 2 张。2–4 人用一副；5–8 人把两副合在一起发，桌上剩 4 人以下时回到一副。</li>
+          <li>按桌上人数组牌，每人 5 张、正好发完，方便算牌：2 人 3/3/3+1 小丑，3 人 4/4/4+3，4 人 6/6/6+2，5 人 7/7/7+4，6 人 9/9/9+3，7 人 10/10/10+5，8 人 12/12/12+4（A/K/Q 各几张 + 小丑）。有人出局后下一轮按剩余人数重新组牌。</li>
           <li>每轮开始翻一张<b>目标牌</b>（A、K、Q三选一），还在桌上的人每人发 5 张。</li>
           <li>轮到你：扣下 1–3 张，声称都是目标牌；或者<b>揭穿上家</b>刚扣下的牌。每轮第一手不能揭穿。</li>
           <li>小丑什么都能装，永远算真话。</li>
@@ -379,7 +379,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       <header className="lt-top">
         {v.dice ? <div className="lt-order" data-testid="lt-order">叫骰 · 第 {v.round} 轮</div> : <div className="lt-order" data-testid="lt-order" aria-label={`第 ${v.round} 轮，目标牌：${KIND_NAME[order]}`}>
           <span className="lt-order-icon"><CardFace kind={order} size="sm" /></span>
-          <span className="lt-order-text"><small>第 {v.round} 轮{v.devilActive && <em className="lt-devil-chip" data-testid="lt-devil-chip">有恶魔</em>}</small><b>{KIND_NAME[order]}</b></span>
+          <span className="lt-order-text"><small>第 {v.round} 轮 · {v.comp.each}A {v.comp.each}K {v.comp.each}Q {v.comp.rats}小丑{v.devilActive && <em className="lt-devil-chip" data-testid="lt-devil-chip">有恶魔</em>}</small><b>{KIND_NAME[order]}</b></span>
         </div>}
         <Timer deadline={v.phase === "PLAY" ? v.deadline : null} total={v.phase === "PLAY" ? v.seconds : 0} now={net.now} urgent={myTurn} />
         <button className="lt-btn lt-tool" aria-label="喊话和动作" data-testid="lt-talk-open" onClick={() => { feel("tap"); setEmoteOpen(!emoteOpen); setMenu(false); }}>互动</button>

@@ -203,7 +203,7 @@ describe("骗子酒馆 规则引擎", () => {
     expect(two.devilId).toBeNull();
     const three = createLT(["a", "b", "c"], { seed: 5, mode: "devil" });
     expect(three.devilId).not.toBeNull();
-    expect(fullDeck().find((x) => x.id === three.devilId)!.kind).toBe(three.order);
+    expect(fullDeck(three.comp).find((x) => x.id === three.devilId)!.kind).toBe(three.order);
     const holder = three.players.find((p) => p.hand.some((x) => x.id === three.devilId));
     if (holder) expect(holder.hand.find((x) => x.id === three.devilId)!.devil).toBe(true);
     const v = viewForLT(three, 0);
@@ -211,17 +211,17 @@ describe("骗子酒馆 规则引擎", () => {
     expect(createLT(["a", "b", "c"], { seed: 5 }).devilId).toBeNull();
   });
 
-  it("5～8 人用两副牌：40 张、每人 5 张、id 不重复；剩 4 人后回到一副", () => {
-    expect(fullDeck(2)).toHaveLength(40);
-    expect(new Set(fullDeck(2).map((c) => c.id)).size).toBe(40);
-    const s = createLT(Array.from({ length: 8 }, (_, i) => "P" + i), { seed: 3, mode: "devil" });
-    expect(s.decks).toBe(2);
-    const ids = s.players.flatMap((p) => p.hand.map((c) => c.id));
-    expect(ids).toHaveLength(40);
-    expect(new Set(ids).size).toBe(40);
-    expect(s.players.flatMap((p) => p.hand).filter((c) => c.devil)).toHaveLength(1);
-    expect(createLT(["a", "b", "c", "d"], { seed: 3 }).decks).toBe(1);
-    expect(createLT(["a", "b", "c", "d", "e"], { seed: 3 }).decks).toBe(2);
+  it("按人数组牌：每人 5 张、正好发完、A/K/Q 张数相同、id 不重复", () => {
+    for (let n = 2; n <= 8; n++) {
+      const s = createLT(Array.from({ length: n }, (_, i) => "P" + i), { seed: 3, mode: n >= 3 ? "devil" : "classic" });
+      const ids = s.players.flatMap((p) => p.hand.map((c) => c.id));
+      expect(ids).toHaveLength(5 * n);
+      expect(new Set(ids).size).toBe(5 * n);
+      expect(s.comp!.each * 3 + s.comp!.rats).toBe(5 * n);
+      expect(viewForLT(s, 0).comp).toEqual(s.comp);
+      if (n >= 3) expect(s.players.flatMap((p) => p.hand).filter((c) => c.devil)).toHaveLength(1);
+    }
+    expect(createLT(["a", "b", "c", "d", "e"], { seed: 3 }).comp).toEqual({ each: 7, rats: 4 });
     expect(() => createLT(Array.from({ length: 9 }, (_, i) => "P" + i), { seed: 1 })).toThrow("8");
   });
 
