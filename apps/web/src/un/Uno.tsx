@@ -63,7 +63,11 @@ export const cardText = (c: Card) => (c.c ? COLOR_NAME[c.c] : "") + (c.k === "n"
 
 /** 经典牌用 Codex 复刻的 SVG；无情版专属牌暂用占位画法 */
 const COLOR_EN: Record<Color, UNColor> = { r: "red", y: "yellow", g: "green", b: "blue" };
-const FACE_OF: Partial<Record<Card["k"], UNFace>> = { skip: "skip", rev: "reverse", d2: "draw2", w: "wild", w4: "wild-draw4" };
+const FACE_OF: Partial<Record<Card["k"], UNFace>> = {
+  skip: "skip", rev: "reverse", d2: "draw2", w: "wild", w4: "wild-draw4",
+  d4: "no-mercy-colored-draw4", dall: "no-mercy-discard-color", skall: "no-mercy-skip-all",
+  wr4: "no-mercy-reverse-draw4", w6: "no-mercy-draw6", w10: "no-mercy-draw10", wroul: "no-mercy-color-roulette",
+};
 function artFor(card: Card | null): string | null {
   if (!card) return cardArt(null, "back");
   if (card.k === "n") return cardArt(COLOR_EN[card.c!], String(card.v) as UNFace);
