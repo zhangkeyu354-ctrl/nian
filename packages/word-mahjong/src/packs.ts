@@ -3,8 +3,14 @@
  * 词表由 Claude 手写草稿；用户过目前标 DRAFT。第 3 版（2026-12-11）按「每个字都要能和别的字搭配」换掉了蝴蝶、胳膊、咖啡、尴尬等。
  * 每个条目是 1～3 个字，抽中就整个放进牌堆，保证拿到能直接用。
  */
-export const PACK_IDS = ["animal", "body", "food", "adj", "action", "people", "mood", "net", "poem"] as const;
-export type PackId = (typeof PACK_IDS)[number];
+/** 第 1～3 版的主题（旧存档重放用） */
+export const OLD_PACK_IDS = ["animal", "body", "food", "adj", "action", "people", "mood", "net", "poem"] as const;
+export type OldPackId = (typeof OLD_PACK_IDS)[number];
+/** 第 4 版起房主能选的主题（2026-12-14：情绪并进形容心情，新增时间地点、校园、打工人、恋爱、游戏、数字量词） */
+export const PACK_IDS = ["animal", "body", "food", "adj", "action", "people", "place", "school", "work", "love", "game", "number", "net", "poem"] as const;
+export type PackId = (typeof PACK_IDS)[number] | OldPackId;
+/** 已合并掉的旧主题 → 新主题 */
+export const PACK_MERGED: Partial<Record<string, (typeof PACK_IDS)[number]>> = { mood: "adj" };
 /** 每个主题字库放进一副牌的张数 */
 export const PACK_TILES = 16;
 /** 最多同时选几个主题字库 */
@@ -12,7 +18,8 @@ export const MAX_PACKS = 3;
 export const PACK_STATUS = "DRAFT" as const;
 
 const P = (s: string) => s.split(" ").filter(Boolean);
-export const PACKS: Record<PackId, { name: string; sample: string; entries: readonly string[] }> = {
+/** 第 3 版配牌用的词表（2026-12-11～12-14 的存档重放用，不要改） */
+export const PACKS_V3: Record<OldPackId, { name: string; sample: string; entries: readonly string[] }> = {
   animal: { name: "动物", sample: "猫 狗 熊猫", entries: P("猫 狗 猪 牛 羊 马 鸡 鸭 鱼 鸟 虎 熊 猴 兔 鼠 蛇 龙 狼 小狗 小猫 小鸡 小鸟 小鱼 小马 老虎 老鼠 老牛 大象 公鸡 母鸡 金鱼 熊猫 猴子 兔子 狗熊 黑马 白马 牛马 大龙") },
   body: { name: "身体部位", sample: "头 手 屁股", entries: P("头 手 脚 脸 眼 嘴 口 耳 心 肚 腿 牙 毛 腰 背 身 屁股 脑袋 鼻子 耳朵 嘴巴 肚子 头发 手指 眉毛 骨头 身体 手心 口水 大腿 脸皮 光头 手脚 眼光 心头 大头 小手 胸口") },
   food: { name: "吃货", sample: "饭 奶茶 火锅", entries: P("饭 面 米 肉 菜 蛋 汤 茶 酒 糖 奶 瓜 果 包子 面条 米饭 鸡蛋 火锅 可乐 奶茶 西瓜 牛奶 零食 炸鸡 烧烤 面包 水果 糖果 牛肉 猪肉 鸡肉 鱼汤 红茶 白酒 大米 饭菜 甜点 吃饭 喝酒 喝茶 小吃") },
@@ -25,7 +32,7 @@ export const PACKS: Record<PackId, { name: string; sample: string; entries: read
 };
 
 /** 第 2 版配牌用的旧词表：只给 2026-12-11 上线的那版存档重放用，不要改 */
-export const PACKS_V2: Record<PackId, readonly string[]> = {
+export const PACKS_V2: Record<OldPackId, readonly string[]> = {
   animal: P("猫 狗 猪 牛 羊 马 鸡 鸭 鱼 鸟 虎 熊 猴 兔 鼠 蛇 龙 狼 熊猫 老虎 小狗 小猫 猴子 兔子 老鼠 狮子 大象 蝴蝶 蚂蚁 青蛙 鸽子 乌龟 企鹅 恐龙 海豚 公鸡 母鸡 绵羊 骆驼 孔雀 狐狸 松鼠"),
   body: P("头 手 脚 脸 眼 嘴 鼻 耳 心 肚 腿 牙 毛 腰 背 胸 屁股 脑袋 眼睛 鼻子 耳朵 嘴巴 肚子 头发 手指 脖子 肩膀 膝盖 胳膊 眉毛 舌头 心脏 骨头 皮肤 脚丫 肚脐"),
   food: P("饭 面 米 肉 菜 蛋 汤 茶 酒 糖 奶 瓜 包子 饺子 面条 米饭 鸡蛋 火锅 烧烤 可乐 奶茶 西瓜 苹果 香蕉 蛋糕 薯条 汉堡 豆腐 辣条 咖啡 牛奶 零食 炸鸡 葡萄 草莓 馒头 烤鸭"),
@@ -35,4 +42,27 @@ export const PACKS_V2: Record<PackId, readonly string[]> = {
   mood: P("爱 恨 怕 喜 怒 乐 气 烦 急 慌 哭 笑 开心 难过 生气 害怕 紧张 激动 无聊 尴尬 委屈 感动 讨厌 喜欢 想念 后悔 伤心 幸福 孤独 快乐 害羞"),
   net: P("摸鱼 躺平 内卷 吃瓜 打工 干饭 上头 破防 下头 摆烂 整活 种草 安利 真香 离谱 绝了 打卡 狗粮 单身狗 柠檬精 吃土 剁手 熬夜 秃头 佛系 杠精 网红 点赞 社恐 社牛 凡尔赛 绝绝子 打工人"),
   poem: P("风 花 雪 月 山 水 云 雨 春 秋 梦 诗 酒 江 湖 天涯 明月 清风 落花 流水 人间 岁月 远方 星辰 黄昏 故乡 相思 孤舟 烟雨 青山 桃花 归来 长安 少年 晚风 星河"),
+};
+
+/**
+ * 第 4 版主题词表（2026-12-14，用户要求）：
+ * - 去掉难搭配的单字（鼠 蛇 狼 鸭、肚 腰 背 毛、瓜 奶、单字的爷奶弟妹、喜 怒 乐 慌 恨），改成两字词；
+ * - 每个主题自带「搭配字」（量词、动词），让主题字能连进句子，比如「养 一只 猫」；
+ * - 新主题只收能和常用字自然连起来的词。
+ */
+export const PACKS: Record<(typeof PACK_IDS)[number], { name: string; sample: string; entries: readonly string[] }> = {
+  animal: { name: "动物", sample: "猫 狗 熊猫", entries: P("猫 狗 猪 牛 羊 马 鸡 鱼 鸟 熊 小狗 小猫 小鸡 小鸟 小鱼 老虎 老鼠 大象 熊猫 猴子 兔子 金鱼 只 养 喂 一只 养猫 遛狗") },
+  body: { name: "身体部位", sample: "头 手 屁股", entries: P("头 手 脚 脸 眼 嘴 心 腿 牙 屁股 脑袋 鼻子 耳朵 嘴巴 肚子 头发 手指 眉毛 身体 大腿 光头 疼 摸 洗脸 洗手 头疼 牙疼 肚子疼") },
+  food: { name: "吃货", sample: "饭 奶茶 火锅", entries: P("饭 面 肉 菜 蛋 汤 茶 酒 包子 面条 米饭 鸡蛋 火锅 可乐 奶茶 西瓜 牛奶 零食 炸鸡 烧烤 面包 水果 牛肉 吃 喝 碗 杯 一碗 一杯 好吃 好喝 吃饭 喝酒 饿了") },
+  adj: { name: "形容心情", sample: "可爱 开心 生气", entries: P("红 白 黑 胖 瘦 高 美 帅 香 甜 苦 辣 冷 热 快 慢 漂亮 可爱 奇怪 温柔 安静 干净 简单 好看 好玩 爱 怕 气 烦 急 笑 开心 难过 生气 害怕 紧张 激动 委屈 感动 讨厌 喜欢 想念 后悔 伤心 幸福 快乐 着急 担心 真 有点 特别") },
+  action: { name: "动作", sample: "跑 睡觉 唱歌", entries: P("跑 跳 走 吃 喝 睡 哭 笑 打 骂 唱 飞 爬 坐 站 躺 抱 亲 推 拉 洗 买 卖 玩 写 画 读 听 等 找 睡觉 吃饭 唱歌 跳舞 跑步 打架 发呆 走路 打开 回家 出门 看书 画画 听歌 爬山 买菜") },
+  people: { name: "人物称呼", sample: "妈妈 老板 宝宝", entries: P("爸 妈 爸爸 妈妈 哥哥 姐姐 弟弟 妹妹 爷爷 奶奶 老师 同学 老板 老公 老婆 宝宝 医生 美女 帅哥 邻居 室友 网友 校长 主播 儿子 女儿 小孩 男孩 女孩 家人 叫 找 问") },
+  place: { name: "时间地点", sample: "今天 家里 路上", entries: P("今天 明天 昨天 晚上 早上 中午 周末 刚才 马上 家里 学校 公司 路上 外面 楼下 门口 床上 车上 店里 超市 哪里 这里 那里 回家 出门 去 到 在") },
+  school: { name: "校园", sample: "上课 考试 作业", entries: P("上课 下课 考试 作业 老师 同学 班长 教室 食堂 宿舍 操场 学校 课本 成绩 分数 放学 上学 迟到 请假 及格 背书 写完 交 考 学") },
+  work: { name: "打工人", sample: "上班 老板 加班", entries: P("上班 下班 加班 老板 同事 开会 工资 公司 请假 迟到 摸鱼 打工 打工人 辞职 出差 放假 周末 工作 电脑 早上 累 忙 干活 好累") },
+  love: { name: "恋爱", sample: "喜欢 约会 想你", entries: P("爱 喜欢 想你 爱你 约会 表白 分手 结婚 男朋友 女朋友 亲 抱 心动 想念 一起 永远 等你 陪你 宝贝 吃醋 牵手 甜") },
+  game: { name: "游戏", sample: "开黑 上分 输了", entries: P("游戏 开黑 上分 输了 赢了 队友 对面 带飞 菜 坑 打 玩 再来 一局 一把 手机 电脑 充钱 抽卡 好运 厉害 快点") },
+  number: { name: "数字量词", sample: "一个 两只 三次", entries: P("一 二 两 三 四 五 十 百 几 个 只 次 天 块 本 件 条 一个 两个 三个 一次 几天 一点 一下 半天 第一") },
+  net: { name: "网络流行语", sample: "摸鱼 躺平 吃瓜", entries: P("摸鱼 躺平 内卷 吃瓜 打工 干饭 上头 破防 下头 摆烂 整活 种草 真香 离谱 绝了 打卡 单身狗 熬夜 秃头 佛系 网红 点赞 社恐 社牛 打工人") },
+  poem: { name: "文艺", sample: "风 花 明月", entries: P("风 花 雪 月 山 水 云 雨 春 秋 梦 明月 清风 落花 流水 人间 岁月 远方 黄昏 故乡 青山 桃花 归来 少年 晚风 星河 看 听 想") },
 };

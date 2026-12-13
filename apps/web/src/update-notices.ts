@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-14-wm-deck", date: "2026-12-14", game: "文字麻将", title: "文字麻将：牌库更好凑句子，新增 6 个主题", text: "· 每副牌都有「也 都 和 吗 呢 吧 啊 把 被 给 让 就 很 太 还 又」，凑句子容易多了\n· 主题里难搭配的单字换成了词，每个主题还自带能连起来的字（比如动物有「养、喂、一只」）\n· 「情绪」并进「形容心情」\n· 新主题：时间地点、校园、打工人、恋爱、游戏、数字量词" },
+  { id: "2026-12-14-wm-deck-dev", dev: true, date: "2026-12-14", game: "文字麻将", title: "文字麻将第 4 版配牌（Claude，用户批准方案 1/3/4）", text: "DECK_VERSION=4：骨架字后加 GLUE 16 字各 1 张（按人数放大）。packs.ts：旧词表存为 PACKS_V3（v3 存档重放），OLD_PACK_IDS 保留旧主题；新 PACK_IDS 14 个，mood 经 PACK_MERGED 并入 adj，normalizeRules 旧 deck 按旧主题原样保留。新主题 place/school/work/love/game/number。统计（2000 副，4 人）：连接字每副各约 1 张（原为 0）。测试 547 通过，tsc 通过。" },
   { id: "2026-12-14-wm-hu", date: "2026-12-14", game: "文字麻将", title: "文字麻将：房主可选胡几个人", text: "· 房间设置新增「胡几个」：多人胡（5 人胡 2 个、6 人胡 3 个……）或只胡一个\n· 选「只胡一个」时，有一个人胡了这局就结束" },
   { id: "2026-12-14-wm-hu-dev", dev: true, date: "2026-12-14", game: "文字麻将", title: "文字麻将多人胡开关（Claude，玩家反馈）", text: "WMRules 加 multiHu（默认 true，旧房间按 true）；huLimit(players, multi) false 时恒为 1。服务端 SET_RULES 校验并保存 multiHu，房间设置加「胡几个」分段（wm-set-multihu-on/off），规则说明同步。单测补用例，word-mahjong+server 测试与 tsc 通过。" },
   { id: "2026-12-14-cb-open", date: "2026-12-14", game: "卡波", title: "卡波：新增明牌简单版", text: "· 房间设置里可选版本：记忆版（默认，全部扣着）或明牌简单版\n· 明牌简单版：从弃牌堆拿的牌明着放，换牌失败、拍错的牌翻开留在桌上" },

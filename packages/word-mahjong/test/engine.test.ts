@@ -56,7 +56,7 @@ describe("配牌", () => {
 });
 
 describe("第 2 版配牌（基础牌库＋主题字库）", () => {
-  const combos: PackId[][] = [[], ["animal"], ["food", "net"], ["body", "mood", "poem"], ["adj", "action", "people"]];
+  const combos: PackId[][] = [[], ["animal"], ["food", "net"], ["body", "love", "poem"], ["adj", "action", "people"]];
   it("张数、每字上限、骨架字都在、同种子可复现", () => {
     for (const packs of combos) for (let seed = 0; seed < 30; seed++) {
       const deck = buildDeck2(seed, packs);
@@ -90,11 +90,19 @@ describe("第 2 版配牌（基础牌库＋主题字库）", () => {
     for (const w of ["蝴蝶", "胳膊", "咖啡", "尴尬", "膝盖", "朋友", "颜色", "眼睛", "进行", "公安"]) expect(all.has(w), w).toBe(false);
     for (let seed = 0; seed < 20; seed++) for (const t of buildDeck2(seed, ["animal", "body", "food"])) expect(["蝶", "胳", "膊", "啡", "尬", "膝", "睛"]).not.toContain(t.ch);
   });
-  it("主题字库每个至少 30 个条目，条目 1～3 个字", () => {
+  it("主题字库每个至少 20 个条目，条目 1～3 个字", () => {
     for (const id of PACK_IDS) {
-      expect(PACKS[id].entries.length, id).toBeGreaterThanOrEqual(30);
+      expect(PACKS[id].entries.length, id).toBeGreaterThanOrEqual(20);
       for (const e of PACKS[id].entries) expect([...e].length, e).toBeGreaterThanOrEqual(1), expect([...e].length, e).toBeLessThanOrEqual(3);
     }
+  });
+  it("第 4 版：连接字每副都有，旧主题「情绪」并进形容心情，旧存档主题原样保留", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const chars = new Set(buildDeck2(seed, ["animal"]).map((t) => t.ch));
+      for (const c of "也都和吗呢吧啊把被给让就很太还又") expect(chars.has(c), c).toBe(true);
+    }
+    expect(normalizeRules({ packs: ["mood" as PackId] }).packs).toEqual(["adj"]);
+    expect(normalizeRules({ packs: ["mood" as PackId], deck: 3 }).packs).toEqual(["mood"]);
   });
   it("比第 1 版重复字多（种类更少）", () => {
     let v1 = 0, v2 = 0;

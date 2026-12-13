@@ -7,7 +7,7 @@
 import { CHAR_POOL, POOLS, POOL_NAME, POOL_HINT, SPOKEN_POOL, MIXED_POOL, type CharPoolId } from "./chars.ts";
 import { BASE_WORDS, SPOKEN_WORDS } from "./words.ts";
 export { BASE_WORDS };
-import { MAX_PACKS, PACK_IDS, PACK_STATUS, PACK_TILES, PACKS, PACKS_V2, type PackId } from "./packs.ts";
+import { MAX_PACKS, OLD_PACK_IDS, PACK_IDS, PACK_MERGED, PACK_STATUS, PACK_TILES, PACKS, PACKS_V2, PACKS_V3, type OldPackId, type PackId } from "./packs.ts";
 export { MAX_PACKS, PACK_IDS, PACK_STATUS, PACK_TILES, PACKS, type PackId };
 
 export { CHAR_POOL, POOLS, POOL_NAME, POOL_HINT, SPOKEN_POOL, MIXED_POOL, type CharPoolId };
@@ -79,10 +79,14 @@ export interface WMRules {
   /** 多人胡：true=5 人以上能胡 n-3 个（默认）；false=一局只胡一个人 */
   multiHu: boolean;
   /** 配牌版本：缺省=第 1 版（旧存档重放用），2=基础牌库（骨架字＋两字词）＋主题字库，3=换掉难搭配字的词表。只在开局快照里出现 */
-  deck?: 2 | 3;
+  deck?: 2 | 3 | 4;
 }
 /** 新开的局用的配牌版本 */
-export const DECK_VERSION = 3 as const;
+export const DECK_VERSION = 4 as const;
+/**
+ * 第 4 版（2026-12-14）加的「连接字」：两字词里几乎抽不到、造句又最常用的字，每副各放约 1 张（按人数放大）。
+ */
+export const GLUE = "也都和吗呢吧啊把被给让就很太还又";
 export const DEFAULT_RULES: WMRules = { pool: "spoken", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"], packs: [], multiHu: true };
 export const CHI_NAME: Record<ChiRule, string> = { next: "只吃上家", all: "谁的都能吃" };
 /** 规范化设置（旧房间、坏数据都按默认补齐） */
@@ -91,8 +95,13 @@ export function normalizeRules(r: Partial<WMRules> | null | undefined): WMRules 
   const chi = r?.chi === "all" ? "all" : "next";
   const specials = r?.specials === false ? false : true;
   const modes = MODES.filter((m) => Array.isArray(r?.modes) && r!.modes.includes(m));
-  const packs = PACK_IDS.filter((p) => Array.isArray(r?.packs) && r!.packs.includes(p)).slice(0, MAX_PACKS);
-  return { pool, chi, specials, modes: modes.length ? modes : [...DEFAULT_RULES.modes], packs, multiHu: r?.multiHu === false ? false : true, ...(r?.deck === 2 || r?.deck === 3 ? { deck: r.deck } : {}) };
+  const raw: string[] = Array.isArray(r?.packs) ? r!.packs : [];
+  const old = r?.deck === 2 || r?.deck === 3;
+  // 旧存档按旧主题原样重放；新房间把已合并的旧主题（情绪）换成新主题
+  const packs = (old
+    ? OLD_PACK_IDS.filter((p) => raw.includes(p))
+    : PACK_IDS.filter((p) => raw.includes(p) || raw.some((x) => PACK_MERGED[x] === p))).slice(0, MAX_PACKS) as PackId[];
+  return { pool, chi, specials, modes: modes.length ? modes : [...DEFAULT_RULES.modes], packs, multiHu: r?.multiHu === false ? false : true, ...(r?.deck === 2 || r?.deck === 3 || r?.deck === 4 ? { deck: r.deck } : {}) };
 }
 
 /** 提出胡牌时交给大家看的排列 */
@@ -238,7 +247,7 @@ export const SKELETON = "我你他的了是不有在这一个人大好说去来�
 export const SKELETON_COPIES = 3;
 
 /** 第 2 版配牌：骨架字各 3 张；每个主题字库约 PACK_TILES 张（整词放入）；其余按常用两字词成对放入（保证字能互相搭上）。每字最多 4 张 */
-export function buildDeck2(seed: number, packs: readonly PackId[] = [], specials = true, version: 2 | 3 = DECK_VERSION, players = 4): Tile[] {
+export function buildDeck2(seed: number, packs: readonly PackId[] = [], specials = true, version: 2 | 3 | 4 = DECK_VERSION, players = 4): Tile[] {
   const baseWords = version === 2 ? SPOKEN_WORDS : BASE_WORDS;
   // 4 人以下的规格和改人数之前完全一样（旧存档重放不变）
   const spec = deckSpec(players);
@@ -270,9 +279,10 @@ export function buildDeck2(seed: number, packs: readonly PackId[] = [], specials
     return [...need].every(([c, n]) => (counts.get(c) ?? 0) + n <= MAX_COPIES);
   };
   for (const c of SKELETON) for (let i = 0; i < spec.skeleton; i++) add(c);
+  if (version >= 4) { const g = Math.max(1, Math.round(spec.size / DECK_SIZE)); for (const c of GLUE) for (let i = 0; i < g; i++) add(c); }
   for (const id of packs.slice(0, MAX_PACKS)) {
     // 词（2～3 字）比单字更常抽到；抽中的条目放两份，同主题的字之间也能凑对
-    const entries = (version === 2 ? PACKS_V2[id] : PACKS[id].entries).map((e) => [e, [...e].length > 1 ? 3 : 1] as const);
+    const entries = (version === 2 ? PACKS_V2[id as OldPackId] : version === 3 ? PACKS_V3[id as OldPackId].entries : PACKS[id as (typeof PACK_IDS)[number]].entries).map((e) => [e, [...e].length > 1 ? 3 : 1] as const);
     const goal = Math.min(charTiles, chars.length + spec.packTiles);
     while (chars.length < goal) {
       const left = goal - chars.length;
