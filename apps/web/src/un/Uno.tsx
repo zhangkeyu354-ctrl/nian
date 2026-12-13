@@ -10,7 +10,8 @@ import { setSoundOn, soundOn } from "../drawing/feel.ts";
 import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { getNickname } from "../nickname.ts";
 import { unSound } from "./sfx.ts";
-import { cardArt, type UNColor, type UNFace } from "./card-art.ts";
+import { cardArt, flipArt, type FlipColor, type FlipFace, type UNColor, type UNFace } from "./card-art.ts";
+import { createContext, useContext } from "react";
 import { createUNRoom, useUNRoom } from "./un-net.ts";
 import "./uno.css";
 
@@ -63,18 +64,24 @@ export const cardText = (c: Card) => (c.c ? COLOR_NAME[c.c] : "") + (c.k === "n"
 
 /** 经典牌用 Codex 复刻的 SVG；无情版专属牌暂用占位画法 */
 const COLOR_EN: Partial<Record<Color, UNColor>> = { r: "red", y: "yellow", g: "green", b: "blue" };
-/** Flip 暗面：Codex 草稿（数字、反转）；其余牌面等 Codex 补画，先用占位画法 */
-const DARK_EN: Partial<Record<Color, string>> = { p: "pink", t: "cyan", o: "orange", u: "purple" };
-const flipArt = (name: string) => `/assets/un/drafts/flip-${name}.svg`;
 const FACE_OF: Partial<Record<Card["k"], UNFace>> = {
   skip: "skip", rev: "reverse", d2: "draw2", w: "wild", w4: "wild-draw4",
   d4: "no-mercy-colored-draw4", dall: "no-mercy-discard-color", skall: "no-mercy-skip-all",
   wr4: "no-mercy-reverse-draw4", w6: "no-mercy-draw6", w10: "no-mercy-draw10", wroul: "no-mercy-color-roulette",
 };
-function artFor(card: Card | Omit<Card, "id"> | null): string | null {
+/** Flip 模式下当前朝上的一面（null=不是 Flip），牌面按这一面取 Codex 复刻的 Flip 牌 */
+const FlipSideCtx = createContext<"light" | "dark" | null>(null);
+const FLIP_COLOR: Partial<Record<Color, FlipColor>> = { r: "red", y: "yellow", g: "green", b: "blue", p: "pink", t: "teal", o: "orange", u: "purple" };
+const FLIP_FACE: Partial<Record<Card["k"], FlipFace>> = { d1: "draw1", rev: "reverse", skip: "skip", flip: "flip", d5: "draw5", skall: "skip-everyone", w: "wild", wd2: "wild-draw2", wdc: "wild-draw-color" };
+function flipArtFor(card: Omit<Card, "id">, side: "light" | "dark"): string | null {
+  const dark = card.c ? ["p", "t", "o", "u"].includes(card.c) : card.k === "wdc" || (card.k === "w" && side === "dark");
+  const face = card.k === "n" ? (String(card.v) as FlipFace) : FLIP_FACE[card.k];
+  if (!face) return null;
+  try { return flipArt(dark ? "dark" : "light", card.c ? FLIP_COLOR[card.c]! : null, face); } catch { return null; }
+}
+function artFor(card: Card | Omit<Card, "id"> | null, flipSide: "light" | "dark" | null = null): string | null {
   if (!card) return cardArt(null, "back");
-  if (card.c && DARK_EN[card.c]) return card.k === "n" ? flipArt(`${DARK_EN[card.c]}-${card.v}`) : card.k === "rev" ? flipArt(`${DARK_EN[card.c]}-reverse`) : null;
-  if (["d1", "wd2", "flip", "d5", "wdc"].includes(card.k)) return null;
+  if (flipSide) return flipArtFor(card, flipSide);
   if (card.k === "n") return cardArt(COLOR_EN[card.c!]!, String(card.v) as UNFace);
   const f = FACE_OF[card.k];
   if (!f) return null;
@@ -82,7 +89,8 @@ function artFor(card: Card | Omit<Card, "id"> | null): string | null {
 }
 
 function CardFace({ card, size = "md", dim, lift, onClick, tid, fresh }: { card: Card | null; size?: "sm" | "md" | "lg"; dim?: boolean; lift?: boolean; onClick?: (el: Element) => void; tid?: string; fresh?: number }) {
-  const art = artFor(card);
+  const flipSide = useContext(FlipSideCtx);
+  const art = artFor(card, flipSide);
   if (art) {
     const cls = "un-card art " + size + (dim ? " dim" : "") + (lift ? " lift" : "") + (onClick ? " tap" : "") + (fresh !== undefined ? " fresh" : "");
     const img = <img src={art} alt="" draggable={false} />;
@@ -464,7 +472,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
     return [...v.hand].sort((a, b) => order(a) - order(b));
   }, [v.hand]);
 
-  if (ended && sheetReady) return <RoundSheet net={net} snap={snap} party={party} host={host} me={me} />;
+  if (ended && sheetReady) return <FlipSideCtx.Provider value={v.rules.mode === "flip" ? v.side : null}><RoundSheet net={net} snap={snap} party={party} host={host} me={me} /></FlipSideCtx.Provider>;
 
   const last = v.log[v.log.length - 1];
   const others = v.players.map((_, i) => i).filter((i) => i !== me);
@@ -472,6 +480,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   const catchable = v.unoWindow !== null && v.unoWindow !== me ? v.unoWindow : null;
 
   return (
+    <FlipSideCtx.Provider value={v.rules.mode === "flip" ? v.side : null}>
     <div className={"un-game mode-" + v.rules.mode + " col-" + v.color + " side-" + v.side + (flipping ? " flipping" : "")} data-testid="un-game">
       <header className="un-top">
         <span className="un-round">{v.rules.mode === "mercy" ? "无情版" : v.rules.mode === "flip" ? `Flip · ${v.side === "dark" ? "暗面" : "亮面"}` : "经典版"}{v.rules.target ? ` · 第 ${v.round} 局` : ""}</span>
@@ -501,7 +510,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
       <section className="un-table">
         <div className={"un-dir " + (v.dir === 1 ? "cw" : "ccw")} aria-label={v.dir === 1 ? "顺时针" : "逆时针"} />
         <button ref={deckRef} className={"un-deck" + (myTurn && v.drawnId === null ? " ready" : "")} data-testid="un-draw-pile" disabled={!myTurn || v.drawnId !== null || busy} onClick={() => void send({ type: "DRAW" })} aria-label="摸牌堆">
-          <CardFace card={v.deckBack ? { id: -9, ...v.deckBack } : null} size="lg" />
+          <FlipSideCtx.Provider value={v.deckBack ? (v.side === "light" ? "dark" : "light") : null}><CardFace card={v.deckBack ? { id: -9, ...v.deckBack } : null} size="lg" /></FlipSideCtx.Provider>
           <small>{v.deckCount}{v.deckBack ? " · 背面" : ""}</small>
         </button>
         <div className={"un-pile c-" + v.color} ref={pileRef}>
@@ -555,6 +564,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
       </Modal>}
       {rulesOpen && <RulesModal rules={v.rules} onClose={() => setRulesOpen(false)} />}
     </div>
+    </FlipSideCtx.Provider>
   );
 }
 
