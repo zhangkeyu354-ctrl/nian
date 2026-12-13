@@ -1,0 +1,8 @@
+
+ RUN  v5.0.5 C:/Users/Lenovo/.codex/worktrees/uno-art/nian
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 26 skipped (27)
+   Start at  00:19:34
+   Duration  2.75s (tests 97%, import 2%, transform 1%)

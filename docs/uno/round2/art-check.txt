@@ -1,0 +1,1 @@
+{"acceptedClassicUnchanged":49,"rebuiltClassic":6,"nomercyFaces":16,"legacyFilenameAliases":3,"comparisons":22,"nativeReferenceMinWidth":423,"svgMaxBytes":5665,"consolePageErrors":[]}
