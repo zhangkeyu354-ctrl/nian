@@ -387,6 +387,9 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
       else if (e.t === "snap") cbSound(e.ok ? "snap" : "miss");
       else if (e.t === "call") {
         cbSound("call");
+        // 喊 Cabo 时整桌晃一下（用户要求保留）
+        const el = root.current;
+        if (el) { el.classList.remove("cb-quake"); void el.offsetWidth; el.classList.add("cb-quake"); }
         setBanner({ text: e.by === me ? "你喊了 Cabo！" : `${v.players[e.by].name}：Cabo！`, key: e.seq });
         const el = root.current;
       }
