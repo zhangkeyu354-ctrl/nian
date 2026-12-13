@@ -76,14 +76,14 @@ function artFor(card: Card | null): string | null {
   return isWild(card.k) ? cardArt(null, f) : cardArt(COLOR_EN[card.c!], f);
 }
 
-function CardFace({ card, size = "md", dim, lift, onClick, tid }: { card: Card | null; size?: "sm" | "md" | "lg"; dim?: boolean; lift?: boolean; onClick?: () => void; tid?: string }) {
+function CardFace({ card, size = "md", dim, lift, onClick, tid, fresh }: { card: Card | null; size?: "sm" | "md" | "lg"; dim?: boolean; lift?: boolean; onClick?: (el: Element) => void; tid?: string; fresh?: number }) {
   const art = artFor(card);
   if (art) {
-    const cls = "un-card art " + size + (dim ? " dim" : "") + (lift ? " lift" : "") + (onClick ? " tap" : "");
+    const cls = "un-card art " + size + (dim ? " dim" : "") + (lift ? " lift" : "") + (onClick ? " tap" : "") + (fresh !== undefined ? " fresh" : "");
     const img = <img src={art} alt="" draggable={false} />;
     const aria = card ? cardText(card) : "牌背";
     return onClick
-      ? <button type="button" className={cls} data-tid={tid} aria-label={aria} onClick={onClick}>{img}</button>
+      ? <button type="button" className={cls} data-tid={tid} aria-label={aria} onClick={(e) => onClick(e.currentTarget)} style={fresh !== undefined ? { animationDelay: Math.min(fresh, 6) * 40 + "ms" } : undefined}>{img}</button>
       : <span className={cls} aria-label={aria}>{img}</span>;
   }
   if (!card) return <span className={"un-card back " + size} aria-label="牌背"><span className="un-back-oval"><b>UNO</b></span></span>;
@@ -99,7 +99,7 @@ function CardFace({ card, size = "md", dim, lift, onClick, tid }: { card: Card |
     </>
   );
   return onClick
-    ? <button type="button" className={cls} data-tid={tid} aria-label={cardText(card)} onClick={onClick}>{inner}</button>
+    ? <button type="button" className={cls} data-tid={tid} aria-label={cardText(card)} onClick={(e) => onClick(e.currentTarget)}>{inner}</button>
     : <span className={cls} aria-label={cardText(card)}>{inner}</span>;
 }
 
@@ -283,6 +283,78 @@ function useEventSounds(v: UNView, me: number) {
   }, [v.log, me]);
 }
 
+/* ---------- 动效层：飞牌、功能牌特效、UNO 喊话 ---------- */
+
+type Pt = { x: number; y: number };
+type Fx =
+  | { id: number; t: "fly"; from: Pt; to: Pt; card: Card | null; delay: number }
+  | { id: number; t: "burst"; kind: "skip" | "reverse" | "plus" | "uno" | "color" | "swap" | "out" | "catch"; text?: string; color?: Color };
+let fxSeq = 0;
+const center = (el: Element | null | undefined): Pt | null => {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
+function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivElement | null>; deck: React.RefObject<HTMLButtonElement | null>; hand: React.RefObject<HTMLElement | null>; opps: React.MutableRefObject<Map<number, HTMLDivElement>>; tapFrom: React.MutableRefObject<Pt | null> }) {
+  const [fx, setFx] = useState<Fx[]>([]);
+  const last = useRef(v.log.length ? v.log[v.log.length - 1].seq : 0);
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    const fresh = v.log.filter((e) => e.seq > last.current);
+    if (!fresh.length) return;
+    last.current = fresh[fresh.length - 1].seq;
+    if (reduce || fresh.length > 8) return;
+    const seatPt = (i: number): Pt | null => (i === me ? center(refs.hand.current) : center(refs.opps.current.get(i)));
+    const add: Fx[] = [];
+    for (const e of fresh) {
+      if (e.t === "play") {
+        const from = e.by === me ? refs.tapFrom.current ?? seatPt(me) : seatPt(e.by);
+        const to = center(refs.pile.current);
+        if (from && to && e.by !== me) add.push({ id: ++fxSeq, t: "fly", from, to, card: e.card, delay: 0 });
+        if (e.by === me) refs.tapFrom.current = null;
+        if (e.card.k === "skip") add.push({ id: ++fxSeq, t: "burst", kind: "skip" });
+        else if (e.card.k === "skall") add.push({ id: ++fxSeq, t: "burst", kind: "skip", text: "全员跳过" });
+        else if (e.card.k === "rev") add.push({ id: ++fxSeq, t: "burst", kind: "reverse" });
+        else if (e.card.k === "dall") add.push({ id: ++fxSeq, t: "burst", kind: "color", text: "弃同色", color: e.color });
+        else if (["d2", "d4", "w4", "wr4", "w6", "w10"].includes(e.card.k)) add.push({ id: ++fxSeq, t: "burst", kind: "plus", text: "+" + ({ d2: 2, d4: 4, w4: 4, wr4: 4, w6: 6, w10: 10 } as Record<string, number>)[e.card.k] });
+        else if (isWild(e.card.k)) add.push({ id: ++fxSeq, t: "burst", kind: "color", text: COLOR_NAME[e.color], color: e.color });
+      } else if (e.t === "draw") {
+        const from = center(refs.deck.current);
+        const to = seatPt(e.by);
+        if (from && to) for (let k = 0; k < Math.min(e.n, 5); k++) add.push({ id: ++fxSeq, t: "fly", from, to, card: null, delay: k * 70 });
+      } else if (e.t === "uno") add.push({ id: ++fxSeq, t: "burst", kind: "uno" });
+      else if (e.t === "catch") add.push({ id: ++fxSeq, t: "burst", kind: "catch", text: "抓到了！+2" });
+      else if (e.t === "swap") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "换手牌" });
+      else if (e.t === "rotate") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "全员传牌" });
+      else if (e.t === "out") add.push({ id: ++fxSeq, t: "burst", kind: "out", text: "出局" });
+      else if (e.t === "challenge") add.push({ id: ++fxSeq, t: "burst", kind: e.ok ? "catch" : "out", text: e.ok ? "质疑成功" : "质疑失败" });
+    }
+    if (!add.length) return;
+    setFx((cur) => [...cur, ...add].slice(-16));
+    const ids = new Set(add.map((f) => f.id));
+    const t = setTimeout(() => setFx((cur) => cur.filter((f) => !ids.has(f.id))), 1300);
+    return () => clearTimeout(t);
+  }, [v.log]);
+  return fx;
+}
+
+function FxLayer({ fx }: { fx: Fx[] }) {
+  return (
+    <div className="un-fx" aria-hidden="true">
+      {fx.map((f) => f.t === "fly" ? (
+        <div key={f.id} className="un-fly" style={{ "--sx": f.from.x + "px", "--sy": f.from.y + "px", "--ex": f.to.x + "px", "--ey": f.to.y + "px", animationDelay: f.delay + "ms" } as React.CSSProperties}>
+          <CardFace card={f.card} size="md" />
+        </div>
+      ) : (
+        <div key={f.id} className={"un-burst k-" + f.kind + (f.color ? " c-" + f.color : "")}>
+          {f.kind === "uno" ? <img src="/assets/un/uno-burst.svg" alt="" /> : f.kind === "skip" ? <><i className="un-burst-icon">⊘</i>{f.text && <b>{f.text}</b>}</> : f.kind === "reverse" ? <i className="un-burst-icon">⇄</i> : <b>{f.text}</b>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boolean }) {
   const v = snap.view!;
   const me = snap.seats.indexOf(snap.mySeat ?? "");
@@ -298,6 +370,20 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   useTurnAlert(myTurn, { sound: false });
   useEventSounds(v, me);
   useEffect(() => { if (myTurn) unSound("turn"); }, [myTurn]);
+  const pileRef = useRef<HTMLDivElement>(null);
+  const deckRef = useRef<HTMLButtonElement>(null);
+  const handRef = useRef<HTMLElement>(null);
+  const oppRefs = useRef(new Map<number, HTMLDivElement>());
+  const tapFrom = useRef<Pt | null>(null);
+  const fx = useFx(v, me, { pile: pileRef, deck: deckRef, hand: handRef, opps: oppRefs, tapFrom });
+  // 新摸到的牌做入场动画
+  const seen = useRef<Set<number> | null>(null);
+  const fresh = useMemo(() => {
+    const prev = seen.current;
+    const ids = new Set(v.hand.map((c) => c.id));
+    seen.current = ids;
+    return prev ? new Set([...ids].filter((id) => !prev.has(id))) : new Set<number>();
+  }, [v.hand]);
 
   // 一局结束先停一下再弹结算
   const ended = v.phase === "ROUND_END" || v.phase === "FINISHED";
@@ -320,7 +406,8 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
     const uno = myCount === 2 && v.players[me]?.uno;
     void send({ type: "PLAY", id: c.id, color, target, uno: uno || undefined });
   };
-  const tapCard = (c: Card) => {
+  const tapCard = (c: Card, el?: Element) => {
+    if (el) tapFrom.current = center(el);
     if (!v.playable.includes(c.id)) {
       if (myTurn) toast(v.pending > 0 ? `要接 +${v.pending} 只能出罚牌，不然点「摸 ${v.pending} 张」` : `要出${COLOR_CN[v.color]}，或者和桌面同数字 / 同符号`, "info", 1800);
       return;
@@ -362,9 +449,10 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
         {others.map((i) => {
           const p = v.players[i];
           return (
-            <div key={i} className={"un-opp" + (v.turn === i && !ended ? " turn" : "") + (p.out ? " out" : "") + (p.count === 1 ? " last" : "")} data-testid={"un-opp-" + i}>
+            <div key={i} ref={(el) => { if (el) oppRefs.current.set(i, el); else oppRefs.current.delete(i); }} className={"un-opp" + (v.turn === i && !ended ? " turn" : "") + (p.out ? " out" : "") + (p.count === 1 ? " last" : "")} data-testid={"un-opp-" + i}>
+              <span className={"un-avatar a" + (i % 4)} aria-hidden="true">{[...p.name.replace(/^人机/, "") || p.name][0]}</span>
               <b className="un-oname">{p.name}</b>
-              <span className="un-ocount"><i className="un-mini-back" aria-hidden="true" />{p.out ? "出局" : p.count}</span>
+              <span className="un-ocount"><i className="un-mini-back" aria-hidden="true" /><b key={p.count} className="un-bump">{p.out ? "出局" : p.count}</b></span>
               {p.uno && p.count === 1 && <em className="un-uno-tag">UNO</em>}
               {v.rules.target > 0 && <small className="un-oscore">{p.total} 分</small>}
               {catchable === i && <button className="un-btn un-catch" data-testid="un-catch" onClick={() => void send({ type: "CATCH", target: i })}>抓！</button>}
@@ -375,14 +463,16 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
 
       <section className="un-table">
         <div className={"un-dir " + (v.dir === 1 ? "cw" : "ccw")} aria-label={v.dir === 1 ? "顺时针" : "逆时针"} />
-        <button className={"un-deck" + (myTurn && v.drawnId === null ? " ready" : "")} data-testid="un-draw-pile" disabled={!myTurn || v.drawnId !== null || busy} onClick={() => void send({ type: "DRAW" })} aria-label="摸牌堆">
+        <button ref={deckRef} className={"un-deck" + (myTurn && v.drawnId === null ? " ready" : "")} data-testid="un-draw-pile" disabled={!myTurn || v.drawnId !== null || busy} onClick={() => void send({ type: "DRAW" })} aria-label="摸牌堆">
           <CardFace card={null} size="lg" />
           <small>{v.deckCount}</small>
         </button>
-        <div className="un-pile">
-          <div key={v.top.id} className="un-pile-top"><CardFace card={v.top} size="lg" /></div>
-          <span className={"un-color-dot c-" + v.color}>{COLOR_CN[v.color]}</span>
-          {v.pending > 0 && <span className="un-pending" data-testid="un-pending">+{v.pending}</span>}
+        <div className={"un-pile c-" + v.color} ref={pileRef}>
+          <i className="un-pile-glow" aria-hidden="true" />
+          {v.recent.slice(-3, -1).map((c, k) => <div key={c.id} className={"un-pile-under u" + k}><CardFace card={c} size="lg" /></div>)}
+          <div key={v.top.id} className={"un-pile-top" + (v.log[v.log.length - 1]?.t === "play" && (v.log[v.log.length - 1] as { by: number }).by === me ? " mine" : "")}><CardFace card={v.top} size="lg" /></div>
+          <span key={v.color} className={"un-color-dot c-" + v.color}>{COLOR_CN[v.color]}</span>
+          {v.pending > 0 && <span key={v.pending} className="un-pending" data-testid="un-pending">+{v.pending}</span>}
         </div>
       </section>
 
@@ -395,7 +485,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
           <div className="un-prompt">等 {name(v.roulette!.victim)} 选颜色…</div>
         ) : myTurn ? (
           <div className="un-actions">
-            <span className="un-yourturn">{v.pending > 0 ? `被罚 +${v.pending}` : v.drawnId !== null ? "摸到一张能出的" : "轮到你"}</span>
+            <span key={String(v.pending) + v.drawnId} className="un-yourturn">{v.pending > 0 ? `被罚 +${v.pending}` : v.drawnId !== null ? "摸到一张能出的" : "轮到你"}</span>
             {v.canChallenge && <button className="un-btn un-warn" data-testid="un-challenge" onClick={() => void send({ type: "CHALLENGE" })}>质疑 +4</button>}
             {v.drawnId !== null
               ? <button className="un-btn" data-testid="un-pass" onClick={() => void send({ type: "PASS" })}>留着，不出</button>
@@ -407,14 +497,15 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
         <button className={"un-uno-btn" + (canUno ? " ready" : "")} data-testid="un-uno" disabled={!canUno} onClick={() => void send({ type: "UNO" })}>UNO!</button>
       </section>
 
-      <section className={"un-hand" + (hand.length > 12 ? " tight" : "") + (hand.length > 20 ? " tighter" : "")} data-testid="un-hand">
-        {hand.map((c) => {
+      <section ref={handRef} className={"un-hand" + (myTurn ? " my-turn" : "") + (hand.length > 12 ? " tight" : "") + (hand.length > 20 ? " tighter" : "")} data-testid="un-hand">
+        {hand.map((c, k) => {
           const ok = v.playable.includes(c.id);
-          return <CardFace key={c.id} card={c} tid={"un-card-" + c.id} dim={myTurn && !ok} lift={ok && (myTurn || v.rules.jumpIn)} onClick={() => tapCard(c)} />;
+          return <CardFace key={c.id} card={c} tid={"un-card-" + c.id} fresh={fresh.has(c.id) ? k : undefined} dim={myTurn && !ok} lift={ok && (myTurn || v.rules.jumpIn)} onClick={(el) => tapCard(c, el)} />;
         })}
         {v.rules.mode === "mercy" && hand.length >= 18 && <span className="un-mercy-warn">{hand.length}/{MERCY_LIMIT}</span>}
       </section>
 
+      <FxLayer fx={fx} />
       {wildFor && <Modal onClose={() => setWildFor(null)} title="选一种颜色">
         <ColorRow onPick={pickColor} />
       </Modal>}
@@ -461,6 +552,7 @@ function RoundSheet({ net, snap, party, host, me }: { net: Net; snap: UNRoomSnap
   const [readyBusy, setReadyBusy] = useState(false);
   return (
     <div className="un-panel un-final" data-testid={done ? "un-final" : "un-round-end"}>
+      {r.winner === me && <div className="un-confetti" aria-hidden="true">{Array.from({ length: 36 }, (_, k) => <i key={k} style={{ left: (k * 37) % 100 + "%", background: ["#ed1c24", "#ffde00", "#00a651", "#0072bc"][k % 4], animationDuration: 2.2 + (k % 5) * 0.35 + "s", animationDelay: (k % 9) * 0.12 + "s" }} />)}</div>}
       <section className="un-final-hero">
         <div className="un-crown" aria-hidden="true">👑</div>
         <h2>{r.winner === me ? "你赢了！" : `${v.players[r.winner].name} 赢了`}</h2>
