@@ -78,6 +78,8 @@ const PowerIcon = ({ p }: { p: Power }) =>
   );
 
 const CB_ART = "/assets/cb/";
+/** 一局结束：先停在牌桌上让大家看清最后一步和所有人翻开的牌，再弹结算 */
+const REVEAL_MS = 3500;
 /** 预先载入 15 张牌图，翻牌时不闪白 */
 let artLoaded = false;
 function preloadArt() {
@@ -416,7 +418,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   const [sheetReady, setSheetReady] = useState(finishedRound);
   useEffect(() => {
     if (!finishedRound) { setSheetReady(false); return; }
-    const id = setTimeout(() => setSheetReady(true), 1500);
+    const id = setTimeout(() => setSheetReady(true), REVEAL_MS);
     return () => clearTimeout(id);
   }, [v.phase, v.round]);
   const dock = useRef<HTMLDivElement>(null);
@@ -578,7 +580,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
       actions = <button className="cb-btn cb-primary" data-testid="cb-done" disabled={busy} onClick={() => send({ type: "DONE" })}>看好了</button>;
     } else status = <><b>{turnName}</b>正在偷看…</>;
   } else if (v.phase === "ROUND_END") {
-    status = <>第 {v.round} 局结束，亮牌！</>;
+    status = <>第 {v.round} 局结束，亮牌！看清大家的牌，马上结算…</>;
   }
 
   const canDraw = v.turn === me && v.phase === "TURN" && gateLeft <= 0 && !busy;
@@ -609,7 +611,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
                 {v.caller === i && <em className="cb-badge call">{v.rules.lockCaller ? "Cabo · 锁" : "Cabo"}</em>}
                 {auto && <em className="cb-badge">代打</em>}
                 {v.phase === "LOOK" && p.ready && <em className="cb-badge ok">看好了</em>}
-                <span className="cb-score"><RollingNumber value={p.total} /> 分</span>
+                {finishedRound && <em className="cb-badge cb-sum">牌面 {p.row.reduce((t, x) => t + (x.v ?? 0), 0)}</em>}<span className="cb-score"><RollingNumber value={p.total} /> 分</span>
               </div>
               <div className="cb-row small">
                 {p.row.map((s, idx) => {
@@ -655,7 +657,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
         <div className="cb-me-head">
           <span className="cb-name">你 · {mine.name}</span>
           {v.caller === me && <em className="cb-badge call">Cabo</em>}
-          <span className="cb-score"><RollingNumber value={mine.total} /> 分</span>
+          {finishedRound && <em className="cb-badge cb-sum">牌面 {mine.row.reduce((t, x) => t + (x.v ?? 0), 0)}</em>}<span className="cb-score"><RollingNumber value={mine.total} /> 分</span>
         </div>
         <div className={"cb-row mine c" + mine.row.length}>
           {mine.row.map((s, idx) => {

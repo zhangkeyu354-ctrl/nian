@@ -605,3 +605,5 @@
 .cb-world .cb-card.xs.face.v0 { background: var(--cb-teal); }
 .cb-world .cb-card.xs.face.v13 { background: var(--cb-ink); border-color: #efe6d299; }
 .cb-world .cb-card.xs.face.v0 .cb-num, .cb-world .cb-card.xs.face.v13 .cb-num { color: var(--cb-paper); }
+.cb-world .cb-badge.cb-sum { background: var(--cb-ochre, #d9a441); color: var(--cb-ink); font-size: 13px; animation: cb-sum-in .4s .3s both cubic-bezier(.3,1.4,.5,1); }
+@keyframes cb-sum-in { from { transform: scale(.4); opacity: 0; } }

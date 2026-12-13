@@ -102,7 +102,22 @@ export function fitTable(root: HTMLElement, extraReserve = 0) {
   root.classList.add("fit");
   // 先缩对手和牌桌（最多缩到 55%），自己的牌尽量保持最大；还放不下再一起缩
   apply(1);
-  if (used() <= H) return;
+  if (used() <= H) {
+    // 屏幕还有富余（2–3 人竖屏常见）：放宽层次，对手牌、牌堆、摸到的牌再放大，尽量把空白用掉
+    const roomy = {
+      opp: Math.min(CAP.opp, maxOpp, lim.me), pile: Math.min(CAP.pile, tw / 3.1, lim.me), drawn: Math.min(CAP.drawn, tw / 2.5, lim.me * 1.3), me: lim.me,
+    };
+    const tight = { ...lim };
+    Object.assign(lim, roomy);
+    apply(1);
+    if (used() <= H) return;
+    // 放不下就在原尺寸和放大尺寸之间找最大的
+    let a = 0, b = 1;
+    const mix = (t: number) => { for (const k of ["opp", "pile", "drawn"] as const) lim[k] = tight[k] + (roomy[k] - tight[k]) * t; apply(1); };
+    for (let i = 0; i < 7; i++) { const m = (a + b) / 2; mix(m); if (used() <= H) a = m; else b = m; }
+    mix(a);
+    return;
+  }
   let lo = 0.55, hi = 1;
   apply(lo);
   if (used() <= H) {
