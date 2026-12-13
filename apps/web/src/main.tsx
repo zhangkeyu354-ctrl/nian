@@ -19,6 +19,7 @@ const Gallery = lazy(() => import("./Gallery.tsx").then(m => ({ default: m.Galle
 const MobilePreview = lazy(() =>
   import("./MobilePreview.tsx").then((m) => ({ default: m.MobilePreview })),
 );
+const UnoArtPreview = lazy(() => import('./un/art-preview/ArtPreview.tsx').then(m => ({ default: m.ArtPreview })));
 const Online = lazy(() => import("./Online.tsx").then(m => ({ default: m.Online })));
 const DyingMessage = lazy(() =>
   import("./dm/DyingMessage.tsx").then((m) => ({ default: m.DyingMessage })),
@@ -136,6 +137,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
     <Suspense fallback={null}>
     {q.has("party") ? (
       <PartyShell renderGame={renderPartyGame} />
+    ) : q.get("view") === "un-art" ? (
+      <UnoArtPreview />
     ) : q.get("view") === "mobile-preview" ? (
       <Suspense fallback={null}>
         <MobilePreview />

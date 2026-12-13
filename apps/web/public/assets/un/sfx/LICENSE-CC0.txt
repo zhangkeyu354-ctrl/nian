@@ -1,0 +1,35 @@
+UNO preview sound effects — CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+No voice recording: uno.mp3 is an electronic announcement cue.
+Edits: mono MP3 64kbps, padded tail, EBU loudness normalization (-18 LUFS; turn -24).
+Original CC0 notices: black-a-510k/audio/LICENSE-CC0.txt and cc0/README.md.
+Kenney source mirror: https://github.com/iwenzhou/kenney
+Kenney Casino Audio: https://kenney.nl/assets/casino-audio
+Kenney Interface Sounds: https://kenney.nl/assets/interface-sounds
+
+shuffle.mp3 <- apps/web/public/assets/black-a-510k/audio/shuffle.wav | -18.09 LUFS | 10074 bytes
+Source: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips (CC0; existing repository license)
+deal.mp3 <- apps/web/public/assets/black-a-510k/audio/contact1.wav | -22.25 LUFS | 4431 bytes
+Source: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips (CC0; existing repository license)
+play.mp3 <- apps/web/public/assets/black-a-510k/audio/contact2.wav | -18.49 LUFS | 6103 bytes
+Source: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips (CC0; existing repository license)
+draw.mp3 <- apps/web/public/assets/black-a-510k/audio/cut.wav | -21.05 LUFS | 5058 bytes
+Source: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips (CC0; existing repository license)
+draw-many.mp3 <- apps/web/public/assets/cc0/sfx/casino_cardShuffle.mp3 | -17.94 LUFS | 28255 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)
+reverse.mp3 <- apps/web/public/assets/cc0/sfx/ui_switch7.mp3 | -24.61 LUFS | 5267 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)
+skip.mp3 <- apps/web/public/assets/cc0/sfx/ui_switch2.mp3 | -25.71 LUFS | 6103 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)
+wild.mp3 <- apps/web/public/assets/cc0/sfx/digital_phaseJump1.mp3 | -18.43 LUFS | 6939 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)
+uno.mp3 <- apps/web/public/assets/cc0/sfx/digital_lowThreeTone.mp3 | -18.43 LUFS | 11536 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)
+caught.mp3 <- apps/web/public/assets/cc0/sfx/digital_lowDown.mp3 | -18.49 LUFS | 9656 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)
+penalty-big.mp3 <- apps/web/public/assets/cc0/sfx/metalPot2.mp3 | -18.31 LUFS | 11327 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)
+win.mp3 <- apps/web/public/assets/cc0/sfx/digital_powerUp2.mp3 | -18.44 LUFS | 7148 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)
+turn.mp3 <- apps/web/public/assets/cc0/sfx/ui_rollover2.mp3 | -32.15 LUFS | 4222 bytes
+Source: Kenney Asset Pack 1 / Kenney Audio; https://github.com/iwenzhou/kenney (CC0; existing repository provenance)

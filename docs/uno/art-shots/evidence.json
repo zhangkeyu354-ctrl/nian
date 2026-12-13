@@ -1,0 +1,892 @@
+{
+  "cover": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 720,
+      "height": 540
+    },
+    "pixels": {
+      "busy": 0.40868312757201647,
+      "std": 71.1795929847419
+    }
+  },
+  "phone-top": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.32794294294294296,
+      "std": 78.7251501409466
+    }
+  },
+  "phone-fans": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.403003003003003,
+      "std": 84.42588338635078
+    }
+  },
+  "phone-wheel": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.4973123123123123,
+      "std": 73.14557796637891
+    }
+  },
+  "phone-cards": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.4588138138138138,
+      "std": 78.27042379711558
+    }
+  },
+  "phone-result": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.10686186186186186,
+      "std": 44.076655130804035
+    }
+  },
+  "phone-burst": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 740
+    },
+    "pixels": {
+      "busy": 0.3665015015015015,
+      "std": 76.02024142241706
+    }
+  },
+  "desktop-top": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.11879296875,
+      "std": 51.27201245125404
+    }
+  },
+  "desktop-fans": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.16148046875,
+      "std": 59.084085942424345
+    }
+  },
+  "desktop-wheel": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.36308203125,
+      "std": 75.85196536190227
+    }
+  },
+  "desktop-cards": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.43201953125,
+      "std": 79.65944814384936
+    }
+  },
+  "desktop-result": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.10530859375,
+      "std": 49.54734043103605
+    }
+  },
+  "desktop-burst": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "pixels": {
+      "busy": 0.12801953125,
+      "std": 50.17287969445123
+    }
+  },
+  "compare-red-0": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27116083916083916,
+      "std": 63.664454967036654
+    }
+  },
+  "compare-yellow-0": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2726825174825175,
+      "std": 73.57593818154619
+    }
+  },
+  "compare-green-0": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2719384615384615,
+      "std": 64.23390110794865
+    }
+  },
+  "compare-blue-0": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2714125874125874,
+      "std": 63.622751570386185
+    }
+  },
+  "compare-red-1": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27329230769230767,
+      "std": 56.12667448362037
+    }
+  },
+  "compare-yellow-1": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.274041958041958,
+      "std": 67.60140503476758
+    }
+  },
+  "compare-green-1": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2735328671328671,
+      "std": 56.67452985536387
+    }
+  },
+  "compare-blue-1": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2735776223776224,
+      "std": 56.06278979560599
+    }
+  },
+  "compare-red-2": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2703440559440559,
+      "std": 54.1992633762924
+    }
+  },
+  "compare-yellow-2": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27192727272727274,
+      "std": 65.04380553189353
+    }
+  },
+  "compare-green-2": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27156363636363634,
+      "std": 54.9227670629898
+    }
+  },
+  "compare-blue-2": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2705062937062937,
+      "std": 54.155022306305625
+    }
+  },
+  "compare-red-3": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2726825174825175,
+      "std": 64.48391502018099
+    }
+  },
+  "compare-yellow-3": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2735328671328671,
+      "std": 74.55771843841603
+    }
+  },
+  "compare-green-3": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27318041958041955,
+      "std": 65.07197858180777
+    }
+  },
+  "compare-blue-3": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2730013986013986,
+      "std": 64.4372829914841
+    }
+  },
+  "compare-red-4": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2714797202797203,
+      "std": 55.174668450971524
+    }
+  },
+  "compare-yellow-4": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27234125874125875,
+      "std": 65.91557557845212
+    }
+  },
+  "compare-green-4": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.272,
+      "std": 55.86561698725863
+    }
+  },
+  "compare-blue-4": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27141818181818184,
+      "std": 55.08569595637785
+    }
+  },
+  "compare-red-5": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27197762237762235,
+      "std": 63.53991426051858
+    }
+  },
+  "compare-yellow-5": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2730909090909091,
+      "std": 73.62517176559918
+    }
+  },
+  "compare-green-5": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27245314685314687,
+      "std": 64.12302044413633
+    }
+  },
+  "compare-blue-5": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2722853146853147,
+      "std": 63.49552206325418
+    }
+  },
+  "compare-red-6": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.26794965034965035,
+      "std": 54.55404354070526
+    }
+  },
+  "compare-yellow-6": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.26998601398601396,
+      "std": 64.79666572083111
+    }
+  },
+  "compare-green-6": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.26913006993006994,
+      "std": 55.20942385388193
+    }
+  },
+  "compare-blue-6": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.26784895104895107,
+      "std": 54.46638544017501
+    }
+  },
+  "compare-red-7": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27172027972027973,
+      "std": 55.345815948631866
+    }
+  },
+  "compare-yellow-7": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2732755244755245,
+      "std": 66.55257582906498
+    }
+  },
+  "compare-green-7": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2729174825174825,
+      "std": 56.10229906122998
+    }
+  },
+  "compare-blue-7": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2719384615384615,
+      "std": 55.296690006447314
+    }
+  },
+  "compare-red-8": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2721902097902098,
+      "std": 60.03069548523109
+    }
+  },
+  "compare-yellow-8": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2730461538461538,
+      "std": 70.2420914055304
+    }
+  },
+  "compare-green-8": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2724923076923077,
+      "std": 60.49351174181566
+    }
+  },
+  "compare-blue-8": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27235244755244753,
+      "std": 59.97003557641487
+    }
+  },
+  "compare-red-9": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2671776223776224,
+      "std": 55.17398974743507
+    }
+  },
+  "compare-yellow-9": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27065734265734265,
+      "std": 65.16187285739078
+    }
+  },
+  "compare-green-9": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.26921958041958044,
+      "std": 55.81583849325654
+    }
+  },
+  "compare-blue-9": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2672895104895105,
+      "std": 55.14523322936477
+    }
+  },
+  "compare-red-skip": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27004755244755246,
+      "std": 55.089649963235594
+    }
+  },
+  "compare-yellow-skip": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.270965034965035,
+      "std": 65.34402575375572
+    }
+  },
+  "compare-green-skip": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2701874125874126,
+      "std": 55.52099499281875
+    }
+  },
+  "compare-blue-skip": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.26964475524475523,
+      "std": 55.03431663791048
+    }
+  },
+  "compare-red-reverse": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2680727272727273,
+      "std": 51.12107832805907
+    }
+  },
+  "compare-yellow-reverse": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.26987412587412585,
+      "std": 62.660551513034655
+    }
+  },
+  "compare-green-reverse": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2693986013986014,
+      "std": 51.85834136058627
+    }
+  },
+  "compare-blue-reverse": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.26796643356643357,
+      "std": 51.02404004529436
+    }
+  },
+  "compare-red-draw2": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2734657342657343,
+      "std": 57.61016210059614
+    }
+  },
+  "compare-yellow-draw2": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2746909090909091,
+      "std": 68.00642176562197
+    }
+  },
+  "compare-green-draw2": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.274041958041958,
+      "std": 58.30995462892884
+    }
+  },
+  "compare-blue-draw2": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.27334265734265734,
+      "std": 57.606444178144656
+    }
+  },
+  "compare-wild": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2509202797202797,
+      "std": 54.96858260362133
+    }
+  },
+  "compare-wild-draw4": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.2619916083916084,
+      "std": 66.12064475157439
+    }
+  },
+  "compare-back": {
+    "scope": "Visible UI / prototype region, not a full-map-count claim",
+    "region": {
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 650
+    },
+    "pixels": {
+      "busy": 0.22892307692307692,
+      "std": 48.972837149392014
+    }
+  },
+  "assets": {
+    "classic": 55,
+    "maxSvgBytes": 4227,
+    "tableBytes": 3342,
+    "all13SoundsPlayed": true
+  }
+}

@@ -1,0 +1,538 @@
+[
+  {
+    "path": "apps/web/public/assets/un/avatar-demo.svg",
+    "bytes": 227
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/back.svg",
+    "bytes": 4227
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-0.svg",
+    "bytes": 1732
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-1.svg",
+    "bytes": 1286
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-2.svg",
+    "bytes": 1594
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-3.svg",
+    "bytes": 1931
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-4.svg",
+    "bytes": 1621
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-5.svg",
+    "bytes": 1769
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-6.svg",
+    "bytes": 1975
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-7.svg",
+    "bytes": 1389
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-8.svg",
+    "bytes": 2029
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-9.svg",
+    "bytes": 1970
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-draw2.svg",
+    "bytes": 2890
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-reverse.svg",
+    "bytes": 1603
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/blue-skip.svg",
+    "bytes": 1798
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-0.svg",
+    "bytes": 1717
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-1.svg",
+    "bytes": 1271
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-2.svg",
+    "bytes": 1579
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-3.svg",
+    "bytes": 1916
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-4.svg",
+    "bytes": 1606
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-5.svg",
+    "bytes": 1754
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-6.svg",
+    "bytes": 1960
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-7.svg",
+    "bytes": 1374
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-8.svg",
+    "bytes": 2014
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-9.svg",
+    "bytes": 1955
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-draw2.svg",
+    "bytes": 2875
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-reverse.svg",
+    "bytes": 1588
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/green-skip.svg",
+    "bytes": 1783
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-0.svg",
+    "bytes": 1718
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-1.svg",
+    "bytes": 1272
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-2.svg",
+    "bytes": 1580
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-3.svg",
+    "bytes": 1917
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-4.svg",
+    "bytes": 1607
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-5.svg",
+    "bytes": 1755
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-6.svg",
+    "bytes": 1961
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-7.svg",
+    "bytes": 1375
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-8.svg",
+    "bytes": 2015
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-9.svg",
+    "bytes": 1956
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-draw2.svg",
+    "bytes": 2876
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-reverse.svg",
+    "bytes": 1589
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/red-skip.svg",
+    "bytes": 1784
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/wild-draw4.svg",
+    "bytes": 2392
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/wild.svg",
+    "bytes": 1707
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-0.svg",
+    "bytes": 1727
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-1.svg",
+    "bytes": 1281
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-2.svg",
+    "bytes": 1589
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-3.svg",
+    "bytes": 1926
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-4.svg",
+    "bytes": 1616
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-5.svg",
+    "bytes": 1764
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-6.svg",
+    "bytes": 1970
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-7.svg",
+    "bytes": 1384
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-8.svg",
+    "bytes": 2024
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-9.svg",
+    "bytes": 1965
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-draw2.svg",
+    "bytes": 2885
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-reverse.svg",
+    "bytes": 1598
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/yellow-skip.svg",
+    "bytes": 1793
+  },
+  {
+    "path": "apps/web/public/assets/un/cover.svg",
+    "bytes": 10587
+  },
+  {
+    "path": "apps/web/public/assets/un/cover.webp",
+    "bytes": 53630
+  },
+  {
+    "path": "apps/web/public/assets/un/direction-ring.svg",
+    "bytes": 266
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-0.svg",
+    "bytes": 1725
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-1.svg",
+    "bytes": 1279
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-2.svg",
+    "bytes": 1587
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-3.svg",
+    "bytes": 1924
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-4.svg",
+    "bytes": 1614
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-5.svg",
+    "bytes": 1762
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-6.svg",
+    "bytes": 1968
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-7.svg",
+    "bytes": 1382
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-8.svg",
+    "bytes": 2022
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-9.svg",
+    "bytes": 1963
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-draw2.svg",
+    "bytes": 2883
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-reverse.svg",
+    "bytes": 1596
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-cyan-skip.svg",
+    "bytes": 1791
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-0.svg",
+    "bytes": 1718
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-1.svg",
+    "bytes": 1272
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-2.svg",
+    "bytes": 1580
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-3.svg",
+    "bytes": 1917
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-4.svg",
+    "bytes": 1607
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-5.svg",
+    "bytes": 1755
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-6.svg",
+    "bytes": 1961
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-7.svg",
+    "bytes": 1375
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-8.svg",
+    "bytes": 2015
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-9.svg",
+    "bytes": 1956
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-draw2.svg",
+    "bytes": 2876
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-reverse.svg",
+    "bytes": 1589
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-orange-skip.svg",
+    "bytes": 1784
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-0.svg",
+    "bytes": 1719
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-1.svg",
+    "bytes": 1273
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-2.svg",
+    "bytes": 1581
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-3.svg",
+    "bytes": 1918
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-4.svg",
+    "bytes": 1608
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-5.svg",
+    "bytes": 1756
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-6.svg",
+    "bytes": 1962
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-7.svg",
+    "bytes": 1376
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-8.svg",
+    "bytes": 2016
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-9.svg",
+    "bytes": 1957
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-draw2.svg",
+    "bytes": 2877
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-reverse.svg",
+    "bytes": 1590
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-pink-skip.svg",
+    "bytes": 1785
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-0.svg",
+    "bytes": 1734
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-1.svg",
+    "bytes": 1288
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-2.svg",
+    "bytes": 1596
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-3.svg",
+    "bytes": 1933
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-4.svg",
+    "bytes": 1623
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-5.svg",
+    "bytes": 1771
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-6.svg",
+    "bytes": 1977
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-7.svg",
+    "bytes": 1391
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-8.svg",
+    "bytes": 2031
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-9.svg",
+    "bytes": 1972
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-draw2.svg",
+    "bytes": 2892
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-reverse.svg",
+    "bytes": 1605
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/flip-purple-skip.svg",
+    "bytes": 1800
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/no-mercy-color-roulette.svg",
+    "bytes": 787
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/no-mercy-colored-draw4.svg",
+    "bytes": 716
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/no-mercy-discard-color.svg",
+    "bytes": 474
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/no-mercy-draw10.svg",
+    "bytes": 1444
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/no-mercy-draw6.svg",
+    "bytes": 1311
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/no-mercy-reverse-draw4.svg",
+    "bytes": 1685
+  },
+  {
+    "path": "apps/web/public/assets/un/drafts/no-mercy-skip-all.svg",
+    "bytes": 1158
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/caught.mp3",
+    "bytes": 9656
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/deal.mp3",
+    "bytes": 4431
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/draw-many.mp3",
+    "bytes": 28255
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/draw.mp3",
+    "bytes": 5058
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/LICENSE-CC0.txt",
+    "bytes": 3255
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/penalty-big.mp3",
+    "bytes": 11327
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/play.mp3",
+    "bytes": 6103
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/reverse.mp3",
+    "bytes": 5267
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/shuffle.mp3",
+    "bytes": 10074
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/skip.mp3",
+    "bytes": 6103
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/turn.mp3",
+    "bytes": 4222
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/uno.mp3",
+    "bytes": 11536
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/wild.mp3",
+    "bytes": 6939
+  },
+  {
+    "path": "apps/web/public/assets/un/sfx/win.mp3",
+    "bytes": 7148
+  },
+  {
+    "path": "apps/web/public/assets/un/table.webp",
+    "bytes": 3342
+  },
+  {
+    "path": "apps/web/public/assets/un/uno-burst.svg",
+    "bytes": 2293
+  }
+]
