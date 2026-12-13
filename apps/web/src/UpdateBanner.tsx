@@ -13,9 +13,18 @@ export function UpdateBanner() {
   const [newer, setNewer] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // 站长发的维护广播：带倒计时，可以先收起
+  const [cast, setCast] = useState<{ text: string; until: number } | null>(null);
+  const [castHidden, setCastHidden] = useState(0);
+  const [, tick] = useState(0);
   useEffect(() => {
-    if (__APP_VERSION__ === "local") return;
-    const check = () =>
+    if (!cast) return;
+    const t = setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, [cast]);
+  useEffect(() => {
+    const local = __APP_VERSION__ === "local";
+    const check = () => local ? undefined :
       fetch("/api/health?lite=1", { cache: "no-store" })
         .then((r) => r.json())
         .then((h) => {
@@ -27,6 +36,7 @@ export function UpdateBanner() {
     // /site 频道：服务器要重启时会推送提示（这条连接不算进在线人数）
     const site = io("/site", { transports: ["websocket"] });
     site.on("notice", (text: string) => setNotice(text));
+    site.on("broadcast", (b: { text: string; until: number } | null) => setCast(b && b.until > Date.now() ? b : null));
     const onVis = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -41,6 +51,16 @@ export function UpdateBanner() {
         <span>{notice}</span>
       </div>
     );
+  const left = cast ? cast.until - Date.now() : 0;
+  if (cast && left > 0 && castHidden !== cast.until) {
+    const m = Math.floor(left / 60000), sec = Math.floor((left % 60000) / 1000);
+    return (
+      <div className="update-banner is-broadcast" role="alert" data-testid="broadcast-banner">
+        <span>📢 {cast.text}<b className="update-banner-count">{m}:{String(sec).padStart(2, "0")}</b></span>
+        <button className="update-banner-x" aria-label="收起" onClick={() => setCastHidden(cast.until)}>×</button>
+      </div>
+    );
+  }
   if (!newer || hidden) return null;
   return (
     <div className="update-banner" role="status" data-testid="update-banner">

@@ -251,6 +251,27 @@ const http = createServer((req, res) => {
     );
     return;
   }
+  if (url.pathname === "/api/admin/broadcast") {
+    // 维护广播（2026-12-13）：只有知道管理密钥的人（站长本人）能发，其他人一律 403
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    if (req.method !== "POST" || !adminKeyOk(url)) { res.statusCode = 403; res.end(JSON.stringify({ ok: false, error: "没有权限" })); return; }
+    let body = "";
+    req.on("data", (c) => { body += c; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      try {
+        const b = JSON.parse(body || "{}") as { text?: unknown; minutes?: unknown; clear?: unknown };
+        if (b.clear) { siteBroadcast = null; io.of("/site").emit("broadcast", null); res.end(JSON.stringify({ ok: true, broadcast: null })); return; }
+        const text = typeof b.text === "string" ? b.text.trim().slice(0, 200) : "";
+        const minutes = Math.min(180, Math.max(1, Math.round(Number(b.minutes) || 15)));
+        if (!text) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: "请填写通知内容" })); return; }
+        siteBroadcast = { text, until: Date.now() + minutes * 60000 };
+        io.of("/site").emit("broadcast", siteBroadcast);
+        res.end(JSON.stringify({ ok: true, broadcast: siteBroadcast }));
+      } catch { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: "格式不对" })); }
+    });
+    return;
+  }
   if (url.pathname === "/api/feedback") {
     void feedback.handle(req, res, url);
     return;
@@ -495,7 +516,11 @@ io.engine.on("connection", (raw: { on: (ev: string, f: (p: { type: string; data?
 // 记录每个房间最后一次有人操作的时间（任何游戏事件都算），给健康检查判断「挂着没人玩」
 const lastActive = new Map<string, number>();
 // /site：每个页面都连的提示频道（网站要重启时推送），不参与游戏
-io.of("/site");
+/** 站长发的维护广播（只存在内存里，服务器重启就没了，正好：更新完自然消失） */
+let siteBroadcast: { text: string; until: number } | null = null;
+io.of("/site").on("connection", (sock) => {
+  if (siteBroadcast && siteBroadcast.until > Date.now()) sock.emit("broadcast", siteBroadcast);
+});
 io.on("connection", (socket) => {
   // 只算真正的游戏操作；进房/重连/认领座位/心跳不算（手机切后台再回来会自动重连，不能当成「在玩」）
   socket.onAny((event: string) => {
