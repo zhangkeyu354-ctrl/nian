@@ -391,7 +391,6 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
         const el = root.current;
         if (el) { el.classList.remove("cb-quake"); void el.offsetWidth; el.classList.add("cb-quake"); }
         setBanner({ text: e.by === me ? "你喊了 Cabo！" : `${v.players[e.by].name}：Cabo！`, key: e.seq });
-        const el = root.current;
       }
       if (e.t === "replace" && !e.ok && e.by === me) toast(`点数不一样，大家看了一眼又扣回去了${e.idx.length >= 3 ? "，还罚了一张" : ""}`, "warn", 2200);
       if (e.t === "snap" && e.by === me) { if (e.ok) { feel("win", { sound: false }); setBanner({ text: "拍中了！", key: e.seq }); } else toast(`拍错了，罚摸${e.penalties === 2 ? "两" : "一"}张`, "warn", 1800); }
