@@ -1,0 +1,330 @@
+[
+  {
+    "file": "classic-wild4-front.jpg",
+    "source_url": "https://gamerules101.com/media/cards/uno-Wild-Draw-Four.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "fef8bed4b0719f9d826168ab7c70109cba6f838173f7f1719b075800d6a1deff",
+    "file_resolution": [
+      595,
+      920
+    ],
+    "source_ref": "https://gamerules101.com/media/cards/uno-Wild-Draw-Four.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "classic-wild4-photo.jpg",
+    "source_url": "https://pimg.1px.tw/punchboardgame/1555498417-1913822816.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "8e69e44bd6546c9e009b974e27f70b1b2a071e99f5a6f91dffc9e6e5be01d2a9",
+    "file_resolution": [
+      4032,
+      3024
+    ],
+    "source_ref": "https://pimg.1px.tw/punchboardgame/1555498417-1913822816.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "Discard-All-Card.jpg",
+    "source_url": "https://gamerules101.com/media/cards/Discard-All-Card.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "5d9fcc6e49e59b012796e6916d9a0eb723d200d5a84921f0ec15744a78592457",
+    "file_resolution": [
+      429,
+      675
+    ],
+    "source_ref": "https://gamerules101.com/media/cards/Discard-All-Card.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "Draw-Four-Card.jpg",
+    "source_url": "https://gamerules101.com/media/cards/Draw-Four-Card.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "6d64b3bfb4968b50e938716ad18b3e2276227b92bb2cc88b9ef77051a0e48e20",
+    "file_resolution": [
+      429,
+      675
+    ],
+    "source_ref": "https://gamerules101.com/media/cards/Draw-Four-Card.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "draw2-jp.jpg",
+    "source_url": "https://item-shopping.c.yimg.jp/i/n/toysrus-babierus_491715401_6_d_20251017154337",
+    "source_level": "D",
+    "role": "SECONDARY_FLAT_PRODUCT_IMAGE_NOT_CLAIMED_AS_PHOTOGRAPH",
+    "sha256": "b2613a16e00ea0c959d6be16eb64002eebe74a542d9096a365133a13f9becdd3",
+    "file_resolution": [
+      900,
+      900
+    ],
+    "source_ref": "https://item-shopping.c.yimg.jp/i/n/toysrus-babierus_491715401_6_d_20251017154337",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "draw2-physical.jpg",
+    "source_url": "https://i.ebayimg.com/images/g/-XcAAOSwhbZd9k1c/s-l1600.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "2074c1ecd7b193d330ef57cbc163cfd653774c730bb2dfc9cce612591bde800b",
+    "file_resolution": [
+      1200,
+      1600
+    ],
+    "source_ref": "https://i.ebayimg.com/images/g/-XcAAOSwhbZd9k1c/s-l1600.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "HVW18-Eng.pdf",
+    "source_url": "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf",
+    "source_level": "B",
+    "role": "OFFICIAL_ICON_CROSS_CHECK_ONLY_NO_RULE_CHANGES",
+    "sha256": "b17ee32b6fc1c5ec49ddbf4549fc1fff939271424e1dbf541c84d3fda53a6768",
+    "file_resolution": null,
+    "source_ref": "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "mattel-contact.jpg",
+    "source_url": null,
+    "source_level": "D",
+    "role": "DERIVED_RESEARCH_PREVIEW",
+    "sha256": "1bfcf67052ea9479afc8f0b54900949aa793c34231a5a763487e023beb759568",
+    "file_resolution": [
+      1500,
+      600
+    ],
+    "source_ref": "mattel-contact.jpg",
+    "status": "CHECK_REQUIRED"
+  },
+  {
+    "file": "mattel-nm-4.jpg",
+    "source_url": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/263c14e4d4b77eb14859e99bd6623ff20c8dfaf7.jpg?v=1791481821",
+    "source_level": "B",
+    "role": "OFFICIAL_CROSS_CHECK",
+    "sha256": "457cc2e27d5a5677a82314e14792f4718c0041bce6590a1365b437888f80d88c",
+    "file_resolution": [
+      3000,
+      3000
+    ],
+    "source_ref": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/263c14e4d4b77eb14859e99bd6623ff20c8dfaf7.jpg?v=1791481821",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "mattel-nm-5.jpg",
+    "source_url": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/64da756c4db7c6201eadd717d7dff4ea44d51832.jpg?v=1791481819",
+    "source_level": "B",
+    "role": "OFFICIAL_CROSS_CHECK",
+    "sha256": "4211653b7d292e77fce524dcb7072832e1adb309da4f32f1fdaed1a7cc5e88ea",
+    "file_resolution": [
+      3000,
+      3000
+    ],
+    "source_ref": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/64da756c4db7c6201eadd717d7dff4ea44d51832.jpg?v=1791481819",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "mattel-nm-7.jpg",
+    "source_url": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/4758b0646efcee62aaf5475d97cd3da9d6335847.jpg?v=1791481819",
+    "source_level": "B",
+    "role": "OFFICIAL_CROSS_CHECK",
+    "sha256": "000596f219f0b767f1b6975ff1368252d9e47c86a4253dccadc49e0debf1607a",
+    "file_resolution": [
+      3000,
+      3000
+    ],
+    "source_ref": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/4758b0646efcee62aaf5475d97cd3da9d6335847.jpg?v=1791481819",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "mattel-nm-8.png",
+    "source_url": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/lfg78c7rghvrxjikk7fp.png?v=1791481827",
+    "source_level": "B",
+    "role": "OFFICIAL_CROSS_CHECK",
+    "sha256": "033763092e96678a163a807e3029fe054985639fcd23b02edb233721873e4c79",
+    "file_resolution": [
+      3000,
+      3000
+    ],
+    "source_ref": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/lfg78c7rghvrxjikk7fp.png?v=1791481827",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "mattel-nm-9.png",
+    "source_url": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/ujrclqqxjqbg4gkrmwax.png?v=1791481826",
+    "source_level": "B",
+    "role": "OFFICIAL_CROSS_CHECK",
+    "sha256": "a6bce60dd3469a907746889f125fbd4fbf86bee8a14e15db0b7f59c74e8fd310",
+    "file_resolution": [
+      3000,
+      3000
+    ],
+    "source_ref": "https://cdn.shopify.com/s/files/1/0568/1132/3597/files/ujrclqqxjqbg4gkrmwax.png?v=1791481826",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "nm-roulette-front.jpg",
+    "source_url": "https://gamerules101.com/media/cards/Wild-Color-Roulette-Card.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "122ff04e3ecb1bd29d0db8d983ef1e684fae03129b17e749f4e9127a37906c55",
+    "file_resolution": [
+      429,
+      675
+    ],
+    "source_ref": "https://gamerules101.com/media/cards/Wild-Color-Roulette-Card.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "nm-rules-0.png",
+    "source_url": "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf",
+    "source_level": "B",
+    "role": "DERIVED_RESEARCH_PREVIEW",
+    "sha256": "13fc2990cbef747c01351b5360fb58ac473900a6dd280b6d0f77785852b51064",
+    "file_resolution": [
+      459,
+      919
+    ],
+    "derived_from": "HVW18-Eng.pdf",
+    "source_ref": "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "nm-rules-1.png",
+    "source_url": "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf",
+    "source_level": "B",
+    "role": "DERIVED_RESEARCH_PREVIEW",
+    "sha256": "a840dd75e1a9a45412ecc56b88785ef09d2e76bd7f6d3b1aa1aec16bd16f214a",
+    "file_resolution": [
+      458,
+      869
+    ],
+    "derived_from": "HVW18-Eng.pdf",
+    "source_ref": "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "nm-singles.jpg",
+    "source_url": null,
+    "source_level": "D",
+    "role": "DERIVED_RESEARCH_PREVIEW",
+    "sha256": "d34ae5122a54804b222421122b635f1640b834e958b987f49caa774b2e05f58e",
+    "file_resolution": [
+      1400,
+      350
+    ],
+    "source_ref": "nm-singles.jpg",
+    "status": "CHECK_REQUIRED"
+  },
+  {
+    "file": "preview-classic-wild4-photo.jpg",
+    "source_url": null,
+    "source_level": "D",
+    "role": "DERIVED_RESEARCH_PREVIEW",
+    "sha256": "a340563c184c86c78f4ed5e10cd77fe47c8c31e14e68436fccd9a6dbae5a37f6",
+    "file_resolution": [
+      1200,
+      900
+    ],
+    "derived_from": "classic-wild4-photo.jpg",
+    "source_ref": "classic-wild4-photo.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "preview-nm-4.jpg",
+    "source_url": null,
+    "source_level": "B",
+    "role": "DERIVED_RESEARCH_PREVIEW",
+    "sha256": "87be74b930d4aec0d9df14784c5fcc9ef6d0a730409d977d94c49ae3bcc56442",
+    "file_resolution": [
+      1200,
+      1200
+    ],
+    "derived_from": "mattel-nm-4.jpg",
+    "source_ref": "mattel-nm-4.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "preview-nm-5.jpg",
+    "source_url": null,
+    "source_level": "B",
+    "role": "DERIVED_RESEARCH_PREVIEW",
+    "sha256": "b35eef16f64acd31d958837b834a0f71448c2cd95b6ba033d87d3872eb7c2b03",
+    "file_resolution": [
+      1200,
+      1200
+    ],
+    "derived_from": "mattel-nm-5.jpg",
+    "source_ref": "mattel-nm-5.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "preview-nm-7.jpg",
+    "source_url": null,
+    "source_level": "B",
+    "role": "DERIVED_RESEARCH_PREVIEW",
+    "sha256": "9b252aa736f256a224ddc86391fbf5e5f3d94bd097abd988560b2fe2b98cf2b4",
+    "file_resolution": [
+      1200,
+      1200
+    ],
+    "derived_from": "mattel-nm-7.jpg",
+    "source_ref": "mattel-nm-7.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "Skip-Everyone-Card.jpg",
+    "source_url": "https://gamerules101.com/media/cards/Skip-Everyone-Card.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "3c376d0e308ef62a0242d359b100bb9eec6ba50fdadb0ff72c2ea677f5cc1f40",
+    "file_resolution": [
+      429,
+      675
+    ],
+    "source_ref": "https://gamerules101.com/media/cards/Skip-Everyone-Card.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "Wild-Draw-10-Card.jpg",
+    "source_url": "https://gamerules101.com/media/cards/Wild-Draw-10-Card.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "77ad42c70810bc19184c249aac4606c3de72997735f323c2e6584f1be288460a",
+    "file_resolution": [
+      429,
+      675
+    ],
+    "source_ref": "https://gamerules101.com/media/cards/Wild-Draw-10-Card.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "Wild-Draw-6-Card.jpg",
+    "source_url": "https://gamerules101.com/media/cards/Wild-Draw-6-Card.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "fb8c7900a1f3313ea7a4dee27be2ec839128006d20ae7d974d0579f8e90ade0d",
+    "file_resolution": [
+      429,
+      675
+    ],
+    "source_ref": "https://gamerules101.com/media/cards/Wild-Draw-6-Card.jpg",
+    "status": "CONFIRMED"
+  },
+  {
+    "file": "Wild-Reverse-Draw4-Card.jpg",
+    "source_url": "https://gamerules101.com/media/cards/Wild-Reverse-Draw4-Card.jpg",
+    "source_level": "D",
+    "role": "PRIMARY_SINGLE_FACE_OR_PHYSICAL_PHOTO",
+    "sha256": "37061a37988957a88e7c8aa2b5d5ee3734b9919d6e55e3201c47da5170e3e305",
+    "file_resolution": [
+      429,
+      675
+    ],
+    "source_ref": "https://gamerules101.com/media/cards/Wild-Reverse-Draw4-Card.jpg",
+    "status": "CONFIRMED"
+  }
+]

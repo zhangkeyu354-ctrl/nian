@@ -1,0 +1,159 @@
+{
+  "classic": [
+    "red-0.svg",
+    "red-1.svg",
+    "red-2.svg",
+    "red-3.svg",
+    "red-4.svg",
+    "red-5.svg",
+    "red-6.svg",
+    "red-7.svg",
+    "red-8.svg",
+    "red-9.svg",
+    "red-skip.svg",
+    "red-reverse.svg",
+    "red-draw2.svg",
+    "yellow-0.svg",
+    "yellow-1.svg",
+    "yellow-2.svg",
+    "yellow-3.svg",
+    "yellow-4.svg",
+    "yellow-5.svg",
+    "yellow-6.svg",
+    "yellow-7.svg",
+    "yellow-8.svg",
+    "yellow-9.svg",
+    "yellow-skip.svg",
+    "yellow-reverse.svg",
+    "yellow-draw2.svg",
+    "green-0.svg",
+    "green-1.svg",
+    "green-2.svg",
+    "green-3.svg",
+    "green-4.svg",
+    "green-5.svg",
+    "green-6.svg",
+    "green-7.svg",
+    "green-8.svg",
+    "green-9.svg",
+    "green-skip.svg",
+    "green-reverse.svg",
+    "green-draw2.svg",
+    "blue-0.svg",
+    "blue-1.svg",
+    "blue-2.svg",
+    "blue-3.svg",
+    "blue-4.svg",
+    "blue-5.svg",
+    "blue-6.svg",
+    "blue-7.svg",
+    "blue-8.svg",
+    "blue-9.svg",
+    "blue-skip.svg",
+    "blue-reverse.svg",
+    "blue-draw2.svg",
+    "wild.svg",
+    "wild-draw4.svg",
+    "back.svg"
+  ],
+  "drafts": "52 Flip palettes + 7 No Mercy rough silhouettes; not final",
+  "no_mercy_final": [
+    {
+      "file": "no-mercy-colored-draw4-red.svg",
+      "face": "no-mercy-colored-draw4",
+      "color": "red",
+      "reference": "no-mercy-colored-draw4.png"
+    },
+    {
+      "file": "no-mercy-colored-draw4-yellow.svg",
+      "face": "no-mercy-colored-draw4",
+      "color": "yellow",
+      "reference": "no-mercy-colored-draw4.png"
+    },
+    {
+      "file": "no-mercy-colored-draw4-green.svg",
+      "face": "no-mercy-colored-draw4",
+      "color": "green",
+      "reference": "no-mercy-colored-draw4.png"
+    },
+    {
+      "file": "no-mercy-colored-draw4-blue.svg",
+      "face": "no-mercy-colored-draw4",
+      "color": "blue",
+      "reference": "no-mercy-colored-draw4.png"
+    },
+    {
+      "file": "no-mercy-draw6.svg",
+      "face": "no-mercy-draw6",
+      "color": null,
+      "reference": "no-mercy-draw6.png"
+    },
+    {
+      "file": "no-mercy-draw10.svg",
+      "face": "no-mercy-draw10",
+      "color": null,
+      "reference": "no-mercy-draw10.png"
+    },
+    {
+      "file": "no-mercy-discard-color-red.svg",
+      "face": "no-mercy-discard-color",
+      "color": "red",
+      "reference": "no-mercy-discard-color.png"
+    },
+    {
+      "file": "no-mercy-discard-color-yellow.svg",
+      "face": "no-mercy-discard-color",
+      "color": "yellow",
+      "reference": "no-mercy-discard-color.png"
+    },
+    {
+      "file": "no-mercy-discard-color-green.svg",
+      "face": "no-mercy-discard-color",
+      "color": "green",
+      "reference": "no-mercy-discard-color.png"
+    },
+    {
+      "file": "no-mercy-discard-color-blue.svg",
+      "face": "no-mercy-discard-color",
+      "color": "blue",
+      "reference": "no-mercy-discard-color.png"
+    },
+    {
+      "file": "no-mercy-skip-all-red.svg",
+      "face": "no-mercy-skip-all",
+      "color": "red",
+      "reference": "no-mercy-skip-all.png"
+    },
+    {
+      "file": "no-mercy-skip-all-yellow.svg",
+      "face": "no-mercy-skip-all",
+      "color": "yellow",
+      "reference": "no-mercy-skip-all.png"
+    },
+    {
+      "file": "no-mercy-skip-all-green.svg",
+      "face": "no-mercy-skip-all",
+      "color": "green",
+      "reference": "no-mercy-skip-all.png"
+    },
+    {
+      "file": "no-mercy-skip-all-blue.svg",
+      "face": "no-mercy-skip-all",
+      "color": "blue",
+      "reference": "no-mercy-skip-all.png"
+    },
+    {
+      "file": "no-mercy-reverse-draw4.svg",
+      "face": "no-mercy-reverse-draw4",
+      "color": null,
+      "reference": "no-mercy-reverse-draw4.png"
+    },
+    {
+      "file": "no-mercy-color-roulette.svg",
+      "face": "no-mercy-color-roulette",
+      "color": null,
+      "reference": "no-mercy-color-roulette.png"
+    }
+  ],
+  "no_mercy_review_status": "AWAITING_CLAUDE_REVIEW"
+}

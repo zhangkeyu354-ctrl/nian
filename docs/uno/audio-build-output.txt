@@ -1,0 +1,119 @@
+[
+  {
+    "file": "shuffle.mp3",
+    "source": "black-a-510k/audio/shuffle.wav",
+    "bytes": 10074,
+    "sha256_source": "2774e666237b4d1154d810f79d90326c5b7cf99e02058e3658527a6764c47abb",
+    "integrated_lufs": "-18.09",
+    "true_peak_dbtp": "-5.03",
+    "target_lufs": -18
+  },
+  {
+    "file": "deal.mp3",
+    "source": "black-a-510k/audio/contact1.wav",
+    "bytes": 4431,
+    "sha256_source": "f7bced2fbc430e39dbcb59c320b8b8b1e9fae4757a4c552fe58b41c3f2b4c09f",
+    "integrated_lufs": "-22.25",
+    "true_peak_dbtp": "-3.05",
+    "target_lufs": -18
+  },
+  {
+    "file": "play.mp3",
+    "source": "black-a-510k/audio/contact2.wav",
+    "bytes": 6103,
+    "sha256_source": "f13fe75f053a0a479424cb20078e2af94006e80e0b2afb9f22f159f0e43dcf4f",
+    "integrated_lufs": "-18.49",
+    "true_peak_dbtp": "-9.23",
+    "target_lufs": -18
+  },
+  {
+    "file": "draw.mp3",
+    "source": "black-a-510k/audio/cut.wav",
+    "bytes": 5058,
+    "sha256_source": "51837f2384c5b7d5bb06c303744c1c057858cf4d71158d2fd9c572e2122feb41",
+    "integrated_lufs": "-21.05",
+    "true_peak_dbtp": "-4.15",
+    "target_lufs": -18
+  },
+  {
+    "file": "draw-many.mp3",
+    "source": "cc0/sfx/casino_cardShuffle.mp3",
+    "bytes": 28255,
+    "sha256_source": "63d4c5647e9441ddd10705c5ad4b0ce448d0f70a8cb458e4e852f590a7bdaa09",
+    "integrated_lufs": "-17.94",
+    "true_peak_dbtp": "-3.67",
+    "target_lufs": -18
+  },
+  {
+    "file": "reverse.mp3",
+    "source": "cc0/sfx/ui_switch7.mp3",
+    "bytes": 5267,
+    "sha256_source": "ffd2dedc51e0393348d0fe62fcebbe29b0a61d2fd756ba8a916aaf98a05c867e",
+    "integrated_lufs": "-24.61",
+    "true_peak_dbtp": "-4.58",
+    "target_lufs": -18
+  },
+  {
+    "file": "skip.mp3",
+    "source": "cc0/sfx/ui_switch2.mp3",
+    "bytes": 6103,
+    "sha256_source": "d6928ff84007c50eb8ec238954b95a82eb48ac89dd651ce15098a3d355871b4e",
+    "integrated_lufs": "-25.71",
+    "true_peak_dbtp": "-5.74",
+    "target_lufs": -18
+  },
+  {
+    "file": "wild.mp3",
+    "source": "cc0/sfx/digital_phaseJump1.mp3",
+    "bytes": 6939,
+    "sha256_source": "ffc3cdb88daa3e68896e6e8fce327dfd24a5f440a3bc84fc1e8bf2b1609e2ba2",
+    "integrated_lufs": "-18.43",
+    "true_peak_dbtp": "-7.38",
+    "target_lufs": -18
+  },
+  {
+    "file": "uno.mp3",
+    "source": "cc0/sfx/digital_lowThreeTone.mp3",
+    "bytes": 11536,
+    "sha256_source": "7765af4e57d5e8c19c790f56b47fecc1c38cedf28a81d905292d089d6730771e",
+    "integrated_lufs": "-18.43",
+    "true_peak_dbtp": "-10.03",
+    "target_lufs": -18
+  },
+  {
+    "file": "caught.mp3",
+    "source": "cc0/sfx/digital_lowDown.mp3",
+    "bytes": 9656,
+    "sha256_source": "55352f7b93e7c3d12653d3e6db20481d66116676fa6e7d7cfd7e384d6cded024",
+    "integrated_lufs": "-18.49",
+    "true_peak_dbtp": "-9.67",
+    "target_lufs": -18
+  },
+  {
+    "file": "penalty-big.mp3",
+    "source": "cc0/sfx/metalPot2.mp3",
+    "bytes": 11327,
+    "sha256_source": "52f520bb093bf9e2c6836c58f26571275b5dede8e26d28ff8844385ed2e2ee1c",
+    "integrated_lufs": "-18.31",
+    "true_peak_dbtp": "-9.59",
+    "target_lufs": -18
+  },
+  {
+    "file": "win.mp3",
+    "source": "cc0/sfx/digital_powerUp2.mp3",
+    "bytes": 7148,
+    "sha256_source": "4132a36d278031bced64c62c2533afd43fb404fc93bdff68e1b52dce9cff9985",
+    "integrated_lufs": "-18.44",
+    "true_peak_dbtp": "-7.85",
+    "target_lufs": -18
+  },
+  {
+    "file": "turn.mp3",
+    "source": "cc0/sfx/ui_rollover2.mp3",
+    "bytes": 4222,
+    "sha256_source": "8219313044d96a607c6d9d4cb996d43070e08033a63086ba80777adcffe9fcd6",
+    "integrated_lufs": "-32.15",
+    "true_peak_dbtp": "-5.41",
+    "target_lufs": -24
+  }
+]

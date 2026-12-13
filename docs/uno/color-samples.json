@@ -1,0 +1,38 @@
+[
+  {
+    "color": "red",
+    "source": "reference/rectified/4.png",
+    "method": "median RGB of saturated colored-print pixels; excludes white/black, outside card border",
+    "sample_pixels": 29265,
+    "sampled_rgb": "#DE1011",
+    "final_rgb": "#ED1C24",
+    "correction": "user-provided palette overrides photographic color cast"
+  },
+  {
+    "color": "yellow",
+    "source": "reference/rectified/0.png",
+    "method": "median RGB of saturated colored-print pixels; excludes white/black, outside card border",
+    "sample_pixels": 28653,
+    "sampled_rgb": "#F5CE16",
+    "final_rgb": "#FFDE00",
+    "correction": "user-provided palette overrides photographic color cast"
+  },
+  {
+    "color": "green",
+    "source": "reference/rectified/1.png",
+    "method": "median RGB of saturated colored-print pixels; excludes white/black, outside card border",
+    "sample_pixels": 28998,
+    "sampled_rgb": "#589011",
+    "final_rgb": "#00A651",
+    "correction": "user-provided palette overrides photographic color cast"
+  },
+  {
+    "color": "blue",
+    "source": "reference/rectified/2.png",
+    "method": "median RGB of saturated colored-print pixels; excludes white/black, outside card border",
+    "sample_pixels": 27928,
+    "sampled_rgb": "#1263B2",
+    "final_rgb": "#0072BC",
+    "correction": "user-provided palette overrides photographic color cast"
+  }
+]

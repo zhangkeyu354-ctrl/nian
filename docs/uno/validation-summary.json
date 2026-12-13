@@ -1,0 +1,17 @@
+{
+  "typecheck": "PASS",
+  "build": "PASS",
+  "uno_art_browser_and_55_comparisons": "PASS",
+  "replays": "PASS",
+  "mobile_interfaces_64": "PASS",
+  "ma_browsers_4_matches": "PASS",
+  "full_vitest": {
+    "status": "FAIL",
+    "passed": 2764,
+    "failed": 1,
+    "skipped": 1,
+    "failed_test": "packages/magical-athlete/test/simulation.test.ts:83 / random 8 players",
+    "reason": "Test timed out in 120000ms",
+    "test_source_and_game_unchanged": true
+  }
+}

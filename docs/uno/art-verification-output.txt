@@ -1,0 +1,1 @@
+{"passed":true,"viewports":["360x740","1280x800"],"comparedFaces":16,"comparedAssets":55,"classic":55,"maxSvgBytes":4227,"tableBytes":3342,"all13SoundsPlayed":true}

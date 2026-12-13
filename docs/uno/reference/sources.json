@@ -1,0 +1,47 @@
+{
+  "retail-grid.jpg": {
+    "url": "https://i.moyo.ua/img/gallery/1246/64/2925820_zoom.jpg",
+    "page": "https://www.moyo.ua/ua/nastolnaja-kartochnaja-ihra-mattel-uno-w2087/124664.html",
+    "role": "PRIMARY; user chose this displayed physical card photo on 2026-12-13; date/printing of photographed deck unverified",
+    "sha256": "5fb31d864910e035e556b7e50b529c2018be553b922f423ea6cfce30dd14f9e6",
+    "downloaded": "2026-12-13",
+    "original_author": "Mattel / respective retailer or publisher; not CC0"
+  },
+  "mattel-box.jpg": {
+    "url": "https://images.mattel.net/image/upload/w_1200,f_jpg/shop-us-prod/products/t88udyheynd4zedyfqf2_9affe3a0-5862-4001-99a0-3341abec5524.jpg",
+    "page": "https://shop.mattel.com/products/uno-game-w2085-en-ca",
+    "role": "Official packaging reference; UNO mark yellow silhouette traced",
+    "sha256": "b0ab535cff4761196c909736523aaf70e0ae7d6f14d66f61184f50740a6ce6cf",
+    "downloaded": "2026-12-13",
+    "original_author": "Mattel / respective retailer or publisher; not CC0"
+  },
+  "42001pr.pdf": {
+    "url": "https://service.mattel.com/instruction_sheets/42001pr.pdf",
+    "role": "Requested official instruction sheet; monochrome, insufficient as modern face reference",
+    "sha256": "7b563ac2e1c612f0506846a0fc8253197c8491cd3d88a406a7024b4881a98033",
+    "downloaded": "2026-12-13",
+    "original_author": "Mattel / respective retailer or publisher; not CC0"
+  },
+  "retail-current.png": {
+    "url": "https://percdn.com/f/599598/cG96YWFtNG0vcUp3ZUdGckg4OG5icmdQYmNFPQ/p/-14681159668-9664328-sw750sh750.png",
+    "page": "https://www.teknopoint.com.tr/mattel-w2087-uno-kartlar",
+    "role": "Supplemental same-style retail photo",
+    "sha256": "96f6b981a61b7e68c57b707191d50a7a6d6f19bbb176711734429f9bf8d6a81f",
+    "downloaded": "2026-12-13",
+    "original_author": "Mattel / respective retailer or publisher; not CC0"
+  },
+  "retail-deck.jpg": {
+    "url": "https://cdn.awsli.com.br/2500x2500/2624/2624370/produto/331518990/jogo-de-cartas-uno-original-112-cartas-w2085-mattel-alternativa-brinquedos-4-4mmv69i8kp.jpg",
+    "role": "REJECTED: different solid-oval/radiating-print version; do not use for final tracing",
+    "sha256": "17f741b44f57aef8eaa8b13aef43bc154a30f70c4d5894acb555009d5b123bf1",
+    "downloaded": "2026-12-13",
+    "original_author": "Mattel / respective retailer or publisher; not CC0"
+  },
+  "deck-grid.jpg": {
+    "url": "https://img.razrisyika.ru/kart/84/335105-karta-uno-35.jpg",
+    "role": "REJECTED: illustrated old solid-oval style; not a physical photo",
+    "sha256": "a2b5ff8bfb8a2b5375a2eb864a6a55bc3502b3c0656d0fea02897bfa2cd73e6f",
+    "downloaded": "2026-12-13",
+    "original_author": "Mattel / respective retailer or publisher; not CC0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "base": "ab16392b",
+  "protected_game_logic_server_and_hall_unchanged": true,
+  "root_reference_only_README_and_gitkeep": true,
+  "root_reference_nonplaceholder_files": [],
+  "branch": "codex/uno-art"
+}

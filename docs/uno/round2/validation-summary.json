@@ -1,0 +1,21 @@
+{
+  "typecheck": "PASS",
+  "build": "PASS",
+  "art_browser": "PASS",
+  "accepted_classic_unchanged": 49,
+  "rebuilt_classic": 6,
+  "nomercy_color_and_wild_faces": 16,
+  "legacy_filename_aliases": 3,
+  "comparisons": 22,
+  "replays": "PASS",
+  "mobile_interfaces_64": "PASS",
+  "ma_browsers_four_matches": "PASS",
+  "full_tests": {
+    "passed": 2764,
+    "failed": 1,
+    "skipped": 1,
+    "error": "night-ninja engine.test.ts:149 / 11-player bot game / 5000ms timeout",
+    "isolated_retry": "PASS",
+    "test_timeout_unchanged": true
+  }
+}
