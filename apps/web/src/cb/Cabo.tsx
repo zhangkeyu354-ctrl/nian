@@ -146,7 +146,6 @@ function Join({ net, snap }: { net: Net; snap: CBRoomSnapshot }) {
 /* ---------- 房间 ---------- */
 
 const RULE_ITEMS: { key: "expert" | "snap" | "swapAny" | "six" | "tieLoses" | "lockCaller" | "snapOthers" | "snapTwo"; name: string; hint: string; from: string }[] = [
-  { key: "expert", name: "专家模式", hint: "从弃牌堆拿的牌也扣着放，全靠记", from: "官方变体" },
   { key: "snap", name: "抢拍", hint: "有牌进弃牌堆，谁有同点数的牌都能抢着拍上去；拍错罚一张", from: "民间玩法" },
   { key: "swapAny", name: "两个对手互换", hint: "11、12 可以换桌上任意两个人的牌（3 人以上）", from: "官方可选" },
   { key: "six", name: "两人 6 张", hint: "两人局每人 6 张、开局看 3 张", from: "官方可选" },
@@ -264,18 +263,18 @@ function RulesModal({ rules, players, onClose }: { rules: CBRules; players: numb
     <div className="cb-modal" role="dialog" aria-label="卡波规则" onClick={onClose}>
       <div className="cb-modal-card" onClick={(e) => e.stopPropagation()}>
         <h3>卡波规则</h3>
-        <p className="cb-hint">按官方第二版；本房间：{endText(r)} · 喊错 +{r.penalty}{r.expert ? " · 专家模式" : ""}{r.snap ? " · 抢拍" : ""}{r.snapOthers ? " · 拍别人的牌" : ""}{r.snapTwo ? " · 拍错罚 2 张" : ""}{r.swapAny ? " · 两个对手互换" : ""}{r.six ? " · 两人 6 张" : ""}{r.lockCaller ? " · 喊停锁牌" : ""}{r.tieLoses ? " · 平局喊的人输" : ""}</p>
+        <p className="cb-hint">按官方第二版；本房间：{endText(r)} · 喊错 +{r.penalty}{r.snap ? " · 抢拍" : ""}{r.snapOthers ? " · 拍别人的牌" : ""}{r.snapTwo ? " · 拍错罚 2 张" : ""}{r.swapAny ? " · 两个对手互换" : ""}{r.six ? " · 两人 6 张" : ""}{r.lockCaller ? " · 喊停锁牌" : ""}{r.tieLoses ? " · 平局喊的人输" : ""}</p>
         <ul>
           <li><b>牌</b>：52 张，点数 0–13。0 和 13 各 2 张，1–12 各 4 张。{MIN_PLAYERS}–{MAX_PLAYERS} 人。</li>
           <li><b>开局</b>：每人 {handSize(r)} 张扣着排成一行，自己偷看其中 {lookCount(r)} 张，之后不能再看。牌的位置不能动。</li>
-          <li><b>轮到你，三选一</b>：① 摸牌堆一张，换掉自己一张（换下来的亮出放进弃牌堆），或者直接弃掉；② 拿弃牌堆顶那张换掉自己一张{r.expert ? "（专家模式：扣着放）" : "（拿来的牌明着放，大家都看得见）"}；③ 喊 Cabo。</li>
-          <li><b>一次换多张</b>：可以拿一张新牌同时换掉自己几张同点数的牌。点数全相同就都弃掉，手里牌变少；不全相同就翻开放回原位{r.expert ? "（专家模式再扣回去）" : ""}，新牌放到最右边；试了 3 张以上还要罚摸一张扣着放。</li>
+          <li><b>轮到你，三选一</b>：① 摸牌堆一张，换掉自己一张（换下来的亮出放进弃牌堆），或者直接弃掉；② 拿弃牌堆顶那张换掉自己一张（拿来的牌也扣着放，大家只能靠记）；③ 喊 Cabo。</li>
+          <li><b>一次换多张</b>：可以拿一张新牌同时换掉自己几张同点数的牌。点数全相同就都弃掉，手里牌变少；不全相同就亮给大家看一眼再扣回原位，新牌放到最右边；试了 3 张以上还要罚摸一张扣着放。</li>
           <li><b>技能</b>（只有从牌堆摸到、直接弃掉时才能用，可以不用）：7、8 {POWER_HINT.peek}；9、10 {POWER_HINT.spy}；11、12 {r.swapAny ? "换桌上任意两个人各一张牌，都不看" : "拿自己一张和别人一张互换，都不看"}。</li>
           <li><b>喊 Cabo</b>：代替这一回合。其他人各再走一回合，然后全部翻开。牌堆摸完也立刻结束这一局。</li>
           <li><b>计分</b>：每人记手里点数之和。喊的人最低{r.tieLoses ? "（必须严格最低，平局算输）" : "（平局也算）"}记 0 分，不是最低要加 {r.penalty} 分。{r.lockCaller ? "喊了之后他的牌锁住，别人不能换走。" : ""}</li>
           <li><b>神风</b>：一局结束时手里正好是两张 12 和两张 13，自己记 0，其他人各记 {KAMIKAZE_SCORE} 分。</li>
           <li><b>整场</b>：分数累加，{r.rounds ? `固定打 ${r.rounds} 局，打完总分最低的人赢。` : `${r.target === 100 ? "正好 100 分降到 50（每人一次），" : ""}有人超过 ${r.target} 分结束，总分最低的人赢。`}下一局由本局分最低的人先手。</li>
-          {r.snap && <li><b>抢拍</b>：有牌进了弃牌堆，任何人都可以把自己一张同点数的牌拍上去，只算最快的那个，拍掉的牌不用补。拍错要翻开放回，再罚摸{r.snapTwo ? "两" : "一"}张扣着放。{r.snapOthers ? "记得别人哪张牌和它同点，也可以替他拍掉：先点他那张，再点自己一张补给他（扣着放）；拍错就是他那张翻开，你自己罚牌。" : ""}拍牌时间约 {SNAP_MS / 1000} 秒，期间下一位先等等。</li>}
+          {r.snap && <li><b>抢拍</b>：有牌进了弃牌堆，任何人都可以把自己一张同点数的牌拍上去，只算最快的那个，拍掉的牌不用补。拍错要亮一下再扣回去，再罚摸{r.snapTwo ? "两" : "一"}张扣着放。{r.snapOthers ? "记得别人哪张牌和它同点，也可以替他拍掉：先点他那张，再点自己一张补给他（扣着放）；拍错就是他那张翻开，你自己罚牌。" : ""}拍牌时间约 {SNAP_MS / 1000} 秒，期间下一位先等等。</li>}
           <li>手里一张牌都没有时，轮到你会自动喊 Cabo。</li>
         </ul>
         <button className="cb-btn cb-primary" onClick={onClose}>知道了</button>
@@ -369,7 +368,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
     setBusy(true);
     const err = await net.send({ ...b, version: snap.version } as CBClientCommand);
     setBusy(false);
-    if (err) { toast(err, "warn"); feel("lose", { sound: false }); cbSound("miss"); }
+    if (err) { toast(err, "warn"); cbSound("miss"); }
     return err;
   };
   // 回合/阶段变了就清掉选择
@@ -388,12 +387,10 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
       else if (e.t === "snap") cbSound(e.ok ? "snap" : "miss");
       else if (e.t === "call") {
         cbSound("call");
-        feel("stamp", { sound: false });
         setBanner({ text: e.by === me ? "你喊了 Cabo！" : `${v.players[e.by].name}：Cabo！`, key: e.seq });
         const el = root.current;
-        if (el) { el.classList.remove("cb-quake"); void el.offsetWidth; el.classList.add("cb-quake"); }
       }
-      if (e.t === "replace" && !e.ok && e.by === me) toast(`点数不一样，翻开放回了${e.idx.length >= 3 ? "，还罚了一张" : ""}`, "warn", 2200);
+      if (e.t === "replace" && !e.ok && e.by === me) toast(`点数不一样，大家看了一眼又扣回去了${e.idx.length >= 3 ? "，还罚了一张" : ""}`, "warn", 2200);
       if (e.t === "snap" && e.by === me) { if (e.ok) { feel("win", { sound: false }); setBanner({ text: "拍中了！", key: e.seq }); } else toast(`拍错了，罚摸${e.penalties === 2 ? "两" : "一"}张`, "warn", 1800); }
       if (e.t === "snap" && e.ok && e.owner === me && e.by !== me) toast(`${v.players[e.by].name}替你拍掉了第 ${e.idx + 1} 张，塞给你一张不知道的牌`, "warn", 2400);
       if (e.t === "swap" && (e.a.owner === me || e.b.owner === me) && e.by !== me) toast(`${v.players[e.by].name}换走了你的${ord(e.a.owner === me ? e.a.idx : e.b.idx)}！`, "warn", 2200);
@@ -452,7 +449,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   const tap = (p: Pos) => {
     if (busy || !pick.mode) return;
     if (pick.mode === "snap") {
-      feel("tap", { sound: false });
+      
       // 拍别人的牌：先点他那张，再点自己一张补给他
       if (p.owner !== me) { setAim((cur) => (cur && cur.owner === p.owner && cur.idx === p.idx ? null : p)); return; }
       if (aim) { const t = aim; setAim(null); void send({ type: "SNAP", owner: t.owner, idx: t.idx, give: p.idx }); return; }
@@ -461,7 +458,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
     }
     if (pick.mode === "peek") { void send({ type: "PEEK", idx: p.idx }); return; }
     if (pick.mode === "spy") { void send({ type: "SPY", owner: p.owner, idx: p.idx }); return; }
-    feel("tap", { sound: false });
+    
     setSel((cur) => {
       const has = cur.some((x) => x.owner === p.owner && x.idx === p.idx);
       if (has) return cur.filter((x) => !(x.owner === p.owner && x.idx === p.idx));
@@ -480,7 +477,6 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   const denyAt = useRef(0);
   const deny = (p: Pos) => (el: HTMLElement) => {
     if (finishedRound) return;
-    el.classList.remove("cb-nope"); void el.offsetWidth; el.classList.add("cb-nope");
     const t = Date.now();
     if (t - denyAt.current < 1500) return;
     denyAt.current = t;
@@ -592,7 +588,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   return (
     <div className={"cb-game n" + v.players.length + (pick.mode ? " pick-" + (pick.mode === "spy" ? "other" : pick.mode === "swap" || (pick.mode === "snap" && v.rules.snapOthers) ? "any" : "own") : "")} ref={root} data-testid="cb-game">
       <header className="cb-top">
-        <div className="cb-top-info"><b>第 {v.round} 局</b><small>{v.rules.rounds ? `共 ${v.rules.rounds} 局` : `打到 ${v.rules.target} 分`}{v.rules.expert ? " · 专家" : ""}{v.rules.snap ? " · 抢拍" : ""}</small></div>
+        <div className="cb-top-info"><b>第 {v.round} 局</b><small>{v.rules.rounds ? `共 ${v.rules.rounds} 局` : `打到 ${v.rules.target} 分`}{v.rules.snap ? " · 抢拍" : ""}</small></div>
         <div className="cb-top-tools">
           <button className="cb-btn cb-mini" onClick={() => setShowLog(true)}>记录</button>
           <button className="cb-btn cb-mini" onClick={() => setRules(true)}>规则</button>
@@ -628,7 +624,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
 
       <section className="cb-table">
         <div className="cb-pile">
-          <span className="cb-deck" data-deck="1"><CardView v={null} size="md" label={`牌堆还有 ${v.deck} 张`} hl={last?.t === "draw" && last.from === "deck" ? "draw" : undefined} onClick={canDraw ? () => { feel("tap", { sound: false }); void send({ type: "DRAW" }); } : undefined} /></span>
+          <span className="cb-deck" data-deck="1"><CardView v={null} size="md" label={`牌堆还有 ${v.deck} 张`} hl={last?.t === "draw" && last.from === "deck" ? "draw" : undefined} onClick={canDraw ? () => {  void send({ type: "DRAW" }); } : undefined} /></span>
           <small>牌堆 {v.deck}</small>
         </div>
         <div className={"cb-drawn" + (v.drawn ? " on" : "")}>
@@ -636,7 +632,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
           <small>{v.drawn ? (v.turn === me ? "你摸到的" : `${turnName}手上`) : ""}</small>
         </div>
         <div className="cb-pile">
-          {v.discard.length ? <CardView key={"top" + (v.topId ?? "")} tid={v.topId !== null ? v.round + "-" + v.topId : undefined} v={v.discard.at(-1)!} up size="md" hl={last && (last.t === "discard" || last.t === "replace" || last.t === "snap") ? "drop" : undefined} label={`弃牌堆顶 ${v.discard.at(-1)}`} onClick={canDraw && mine.row.length ? () => { feel("tap", { sound: false }); void send({ type: "TAKE" }); } : undefined} /> : <span className="cb-card md hole" />}
+          {v.discard.length ? <CardView key={"top" + (v.topId ?? "")} tid={v.topId !== null ? v.round + "-" + v.topId : undefined} v={v.discard.at(-1)!} up size="md" hl={last && (last.t === "discard" || last.t === "replace" || last.t === "snap") ? "drop" : undefined} label={`弃牌堆顶 ${v.discard.at(-1)}`} onClick={canDraw && mine.row.length ? () => {  void send({ type: "TAKE" }); } : undefined} /> : <span className="cb-card md hole" />}
           <small>弃牌堆</small>
         </div>
       </section>

@@ -72,13 +72,14 @@ describe("回合", () => {
     expect(s.turn).toBe(1);
   });
   it("从弃牌堆拿的牌明放、必须换；专家模式暗放", () => {
+    // 用户裁定 2026-12-13：一律扣着放，不再有明牌
     for (const expert of [false, true]) {
       let s = ready(createCB(["甲", "乙"], { seed: 2, rules: { expert } }));
       s.discard.push({ id: 998, v: 1 });
       s = run(s, { type: "TAKE", actor: 0 });
       expect(() => run(s, { type: "DISCARD", actor: 0 })).toThrow();
       s = run(s, { type: "REPLACE", actor: 0, idx: [2] });
-      expect(s.players[0].row[2].up).toBe(!expert);
+      expect(s.players[0].row[2].up).toBe(false);
     }
   });
   it("一次换掉多张同点数的牌", () => {
@@ -94,7 +95,7 @@ describe("回合", () => {
     const before = s.deck.length;
     let t = run(s, { type: "DRAW", actor: 0 }, { type: "REPLACE", actor: 0, idx: [0, 1] });
     expect(t.players[0].row.map((x) => x.c.v)).toEqual([5, 8, 6, 5, 2]);
-    expect(t.players[0].row.map((x) => x.up)).toEqual([true, true, false, false, false]);
+    expect(t.players[0].row.map((x) => x.up)).toEqual([false, false, false, false, false]);
     expect(t.deck.length).toBe(before - 1);
     t = run(s, { type: "DRAW", actor: 0 }, { type: "REPLACE", actor: 0, idx: [0, 1, 2] });
     expect(t.players[0].row.length).toBe(6);
@@ -241,7 +242,7 @@ describe("抢拍", () => {
     let s = base();
     s = run(s, { type: "SNAP", actor: 1, idx: 0, now: 1200 });
     expect(s.players[1].row.length).toBe(5);
-    expect(s.players[1].row[0].up).toBe(true);
+    expect(s.players[1].row[0].up).toBe(false);
   });
   it("抢拍时间内下一位不能行动", () => {
     const s = base();
@@ -318,7 +319,7 @@ describe("新加的房间开关", () => {
   it("拍别人的牌拍错：那张翻开，自己罚牌；没开这个开关不能拍别人", () => {
     let s = snapBase({ snapOthers: true });
     s = run(s, { type: "SNAP", actor: 1, owner: 2, idx: 1, give: 0, now: 1100 });
-    expect(s.players[2].row[1].up).toBe(true);
+    expect(s.players[2].row[1].up).toBe(false);
     expect(s.players[1].row.length).toBe(5);
     expect(() => run(snapBase(), { type: "SNAP", actor: 1, owner: 2, idx: 0, give: 0, now: 1100 })).toThrow();
   });

@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-13-cb-memory", date: "2026-12-13", game: "卡波", title: "卡波：全靠记忆，不再有明牌", text: "· 从弃牌堆拿的牌也扣着放，桌上不再有明牌，全靠脑子记\n· 换牌失败、拍错时，牌只亮一眼就扣回去\n· 点牌不再抖动、不再震动手机" },
+  { id: "2026-12-13-cb-memory-dev", dev: true, date: "2026-12-13", game: "卡波", title: "卡波固定专家模式、去震动（Claude，用户裁定）", text: "normalizeRules/DEFAULT_RULES expert 固定 true，房间设置去掉专家模式开关，规则弹窗文字同步；engine.test 四处明牌断言改为扣着。Cabo.tsx 去掉 cb-nope 抖牌、喊 Cabo 时 cb-quake 全屏抖动、游戏内 feel tap/stamp/lose 的震动。docs/cabo/规则.md 第 5 节。" },
   { id: "2026-12-13-cb-polish", date: "2026-12-13", game: "卡波", title: "卡波：结算更清楚，人机更聪明", text: "· 一局结束先停在牌桌上亮牌约 3 秒，每人显示牌面点数，看清最后一步再弹结算\n· 2～3 人时牌桌上的牌更大\n· 结算里的小牌改成整张上色，13、0 也一眼看清\n· 总分平局时按最后一局得分定胜负，结算页显示的赢家和名次一致\n· 人机会一次换掉同点数的几张牌了" },
   { id: "2026-12-13-cb-polish-dev", dev: true, date: "2026-12-13", game: "卡波", title: "卡波打磨（Claude）", text: "cb.css：.cb-card.xs 改 28px 整牌上色（技能牌分色，0 青底/13 墨底浅字），去掉溢出牌边的圆点，修 13 深字深底看不清。Cabo.tsx Final：winners 加最后一局得分比较，与 ranking 平局规则一致（规则 2.7）；删两处无用 null 代码。一局结束 REVEAL_MS=3500 后才弹结算（原 1.5s），亮牌时玩家栏加「牌面 N」徽章，状态栏提示马上结算。fx.ts fitTable：竖屏有富余高度时放宽层次（对手牌≤自己牌、牌堆 tw/3.1、摸到的牌 tw/2.5），放不下时二分插值。bot.ts：已知两张以上同点且合计 > 新牌+2 时 REPLACE 多张。verify:cb-browsers、cabo 单测通过。" },
   { id: "2026-12-13-cb", date: "2026-12-13", game: "卡波", title: "新游戏：卡波（Cabo）", text: "2～5 人的记忆纸牌：每人 4 张牌扣着放，开局只能偷看 2 张。\n· 轮到你：摸一张换掉手里的大牌，或者拿弃牌堆顶那张\n· 摸到 7、8 能看自己一张，9、10 能看别人一张，11、12 能和别人盲换\n· 觉得自己点数最小就喊「Cabo」，其他人再走一回合后翻牌，越小越好\n· 房主可开专家模式、抢拍、两个对手互换、短局 50 分、两人 6 张\n· 人少可加人机，也能从派对房直接开局" },

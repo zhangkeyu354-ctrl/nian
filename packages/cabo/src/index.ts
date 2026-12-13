@@ -47,12 +47,13 @@ export interface CBRules {
   snapTwo: boolean;
 }
 export const DEFAULT_RULES: CBRules = {
-  expert: false, snap: false, swapAny: false, target: 100, six: false,
+  expert: true, snap: false, swapAny: false, target: 100, six: false,
   rounds: 0, penalty: 10, tieLoses: false, lockCaller: false, snapOthers: false, snapTwo: false,
 };
 export function normalizeRules(r: Partial<CBRules> | undefined): CBRules {
   return {
-    expert: !!r?.expert,
+    // 用户裁定（2026-12-13）：卡波全靠记忆，桌上不留明牌，一律按专家模式扣着放
+    expert: true,
     snap: !!r?.snap,
     swapAny: !!r?.swapAny,
     target: r?.target === 50 ? 50 : 100,
