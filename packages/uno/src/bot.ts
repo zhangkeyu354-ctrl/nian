@@ -2,15 +2,16 @@
  * UNO 人机（也给断线的人代打）：只看自己的手牌和桌面公开信息，不偷看别人的牌。
  * easy：随便出一张能出的；normal：留万能牌到后面、优先压制牌少的下家、选手里最多的颜色。
  */
-import { active, COLORS, drawValue, isWild, nextSeat, playable, type Card, type Color, type Command, type UNState } from "./index.ts";
+import { active, drawValue, sideColors, isWild, nextSeat, playable, type Card, type Color, type Command, type UNState } from "./index.ts";
 
 export type BotLevel = "easy" | "normal";
 
-const bestColor = (hand: Card[], rand: () => number): Color => {
-  const cnt = COLORS.map((c) => hand.filter((x) => x.c === c).length);
+const bestColor = (s: UNState, hand: Card[], rand: () => number): Color => {
+  const cols = sideColors(s);
+  const cnt = cols.map((c) => hand.filter((x) => x.c === c).length);
   const max = Math.max(...cnt);
-  if (max === 0) return COLORS[Math.floor(rand() * 4)];
-  return COLORS[cnt.indexOf(max)];
+  if (max === 0) return cols[Math.floor(rand() * 4)];
+  return cols[cnt.indexOf(max)];
 };
 
 export function botMove(s: UNState, seat: number, rand: () => number, level: BotLevel = "normal"): Command | null {
@@ -22,7 +23,7 @@ export function botMove(s: UNState, seat: number, rand: () => number, level: Bot
   // 别人剩 1 张没喊：有机会就抓
   if (s.unoWindow !== null && s.unoWindow !== seat && rand() < (level === "easy" ? 0.25 : 0.6)) return { type: "CATCH", actor: seat, target: s.unoWindow };
 
-  if (s.phase === "ROULETTE") return s.roulette?.victim === seat ? { type: "PICK", actor: seat, color: bestColor(me.hand, rand) } : null;
+  if (s.phase === "ROULETTE") return s.roulette?.victim === seat ? { type: "PICK", actor: seat, color: bestColor(s, me.hand, rand) } : null;
   if (s.turn !== seat) {
     // 抢出：普通难度有就抢
     const jump = playable(s, seat);
@@ -30,6 +31,7 @@ export function botMove(s: UNState, seat: number, rand: () => number, level: Bot
     return null;
   }
   if (s.challengeable && level === "normal" && rand() < 0.2) return { type: "CHALLENGE", actor: seat };
+  if (s.drawColor) return { type: "DRAW", actor: seat };
 
   const ids = playable(s, seat);
   if (!ids.length) return s.drawnId !== null ? { type: "PASS", actor: seat } : { type: "DRAW", actor: seat };
@@ -54,7 +56,7 @@ export function botMove(s: UNState, seat: number, rand: () => number, level: Bot
   }
   const cmd: Command = { type: "PLAY", actor: seat, id: pick.id, uno: me.hand.length === 2 && (level === "normal" || rand() < 0.7) };
   const rest = me.hand.filter((x) => x.id !== pick.id);
-  if (isWild(pick.k)) cmd.color = bestColor(rest, rand);
+  if (isWild(pick.k)) cmd.color = bestColor(s, rest, rand);
   if (pick.k === "n" && pick.v === 7 && (s.rules.mode === "mercy" || s.rules.sevenZero) && rest.length) {
     const others = active(s).filter((i) => i !== seat);
     cmd.target = others.sort((a, b) => s.players[a].hand.length - s.players[b].hand.length)[0];

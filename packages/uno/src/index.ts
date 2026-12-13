@@ -12,30 +12,40 @@ export const HAND_SIZE = 7;
 /** 无情版：手牌达到这么多张直接出局 */
 export const MERCY_LIMIT = 25;
 
-export type Mode = "classic" | "mercy";
-export type Color = "r" | "y" | "g" | "b";
+export type Mode = "classic" | "mercy" | "flip";
+/** 亮面四色 r 红 y 黄 g 绿 b 蓝；Flip 暗面四色 p 粉 t 青 o 橙 u 紫 */
+export type Color = "r" | "y" | "g" | "b" | "p" | "t" | "o" | "u";
 export const COLORS: Color[] = ["r", "y", "g", "b"];
-export const COLOR_NAME: Record<Color, string> = { r: "红", y: "黄", g: "绿", b: "蓝" };
+export const DARK_COLORS: Color[] = ["p", "t", "o", "u"];
+export const COLOR_NAME: Record<Color, string> = { r: "红", y: "黄", g: "绿", b: "蓝", p: "粉", t: "青", o: "橙", u: "紫" };
 
 /**
  * 牌面种类
  * n=数字；skip 跳过；rev 反转；d2 +2；w 万能；w4 万能+4
  * 无情版：d4 彩色+4；dall 弃同色；skall 全员跳过；wr4 万能反转+4；w6 万能+6；w10 万能+10；wroul 万能颜色轮盘
  */
-export type Kind = "n" | "skip" | "rev" | "d2" | "w" | "w4" | "d4" | "dall" | "skall" | "wr4" | "w6" | "w10" | "wroul";
+export type Kind = "n" | "skip" | "rev" | "d2" | "w" | "w4" | "d4" | "dall" | "skall" | "wr4" | "w6" | "w10" | "wroul"
+  /** Flip：d1 +1；wd2 万能+2；flip 翻转；d5 +5；wdc 万能抽色（暗面的全员跳过沿用 skall） */
+  | "d1" | "wd2" | "flip" | "d5" | "wdc";
+export type Face = Omit<Card, "id">;
 export interface Card { id: number; k: Kind; c: Color | null; v: number }
 
-export const isWild = (k: Kind) => k === "w" || k === "w4" || k === "wr4" || k === "w6" || k === "w10" || k === "wroul";
+export const isWild = (k: Kind) => k === "w" || k === "w4" || k === "wr4" || k === "w6" || k === "w10" || k === "wroul" || k === "wd2" || k === "wdc";
 /** 罚牌张数（能叠加的牌） */
-export const drawValue = (k: Kind): number => (k === "d2" ? 2 : k === "d4" || k === "w4" || k === "wr4" ? 4 : k === "w6" ? 6 : k === "w10" ? 10 : 0);
+export const drawValue = (k: Kind): number => (k === "d1" ? 1 : k === "d2" || k === "wd2" ? 2 : k === "d4" || k === "w4" || k === "wr4" ? 4 : k === "d5" ? 5 : k === "w6" ? 6 : k === "w10" ? 10 : 0);
 export const KIND_NAME: Record<Kind, string> = {
   n: "数字", skip: "跳过", rev: "反转", d2: "+2", w: "万能", w4: "万能+4",
   d4: "+4", dall: "弃同色", skall: "全员跳过", wr4: "万能反转+4", w6: "万能+6", w10: "万能+10", wroul: "颜色轮盘",
+  d1: "+1", wd2: "万能+2", flip: "翻转", d5: "+5", wdc: "万能抽色",
 };
 export const cardName = (x: Card) => (x.c ? COLOR_NAME[x.c] : "") + (x.k === "n" ? String(x.v) : KIND_NAME[x.k]);
 
 /** 计分：数字面值；彩色功能 20；万能 50（经典和无情版相同） */
-export const cardPoints = (x: Card) => (x.k === "n" ? x.v : isWild(x.k) ? 50 : 20);
+export const cardPoints = (x: Face, mode: Mode = "classic") => {
+  if (x.k === "n") return x.v;
+  if (mode === "flip") return ({ d1: 10, skall: 30, w: 40, wd2: 50, wdc: 60 } as Partial<Record<Kind, number>>)[x.k] ?? 20;
+  return isWild(x.k) ? 50 : 20;
+};
 /** 无情版：每淘汰一人，赢家多得 250 */
 export const MERCY_KO_POINTS = 250;
 
@@ -65,12 +75,35 @@ function mercySpecs(): Spec[] {
   out.push(["wr4", null, 0, 8], ["w6", null, 0, 4], ["w10", null, 0, 4], ["wroul", null, 0, 8]);
   return out;
 }
+/**
+ * Flip 112 张双面牌：亮面每色 1–9 各×2、+1/反转/跳过/翻转 各×2，万能×4、万能+2×4；
+ * 暗面每色 1–9 各×2、+5/反转/全员跳过/翻转 各×2，万能×4、万能抽色×4。亮暗两面随机配对（按种子）。
+ */
+function flipSpecs(dark: boolean): Spec[] {
+  const out: Spec[] = [];
+  for (const c of dark ? DARK_COLORS : COLORS) {
+    for (let v = 1; v <= 9; v++) out.push(["n", c, v, 2]);
+    out.push([dark ? "d5" : "d1", c, 0, 2], ["rev", c, 0, 2], [dark ? "skall" : "skip", c, 0, 2], ["flip", c, 0, 2]);
+  }
+  out.push(["w", null, 0, 4], [dark ? "wdc" : "wd2", null, 0, 4]);
+  return out;
+}
+export function buildFlipDark(): Face[] {
+  const out: Face[] = [];
+  for (const [k, c, v, n] of flipSpecs(true)) for (let i = 0; i < n; i++) out.push({ k, c, v });
+  return out;
+}
 export function buildDeck(mode: Mode): Card[] {
+  if (mode === "flip") {
+    const cards: Card[] = [];
+    for (const [k, c, v, n] of flipSpecs(false)) for (let i = 0; i < n; i++) cards.push({ id: cards.length, k, c, v });
+    return cards;
+  }
   const cards: Card[] = [];
   for (const [k, c, v, n] of mode === "mercy" ? mercySpecs() : classicSpecs()) for (let i = 0; i < n; i++) cards.push({ id: cards.length, k, c, v });
   return cards;
 }
-export const DECK_SIZE: Record<Mode, number> = { classic: 108, mercy: 168 };
+export const DECK_SIZE: Record<Mode, number> = { classic: 108, mercy: 168, flip: 112 };
 
 /** 房间设置 */
 export interface UNRules {
@@ -92,9 +125,11 @@ export interface UNRules {
 }
 export const DEFAULT_RULES: UNRules = { mode: "classic", stack: true, stackMix: true, challenge: true, sevenZero: false, jumpIn: false, drawUntil: false, target: 0 };
 export function normalizeRules(r: Partial<UNRules> | undefined): UNRules {
-  const mode: Mode = r?.mode === "mercy" ? "mercy" : "classic";
+  const mode: Mode = r?.mode === "mercy" ? "mercy" : r?.mode === "flip" ? "flip" : "classic";
   const target = r?.target === 500 || r?.target === 1000 ? r.target : 0;
   if (mode === "mercy") return { mode, stack: true, stackMix: true, challenge: false, sevenZero: true, jumpIn: !!r?.jumpIn, drawUntil: true, target };
+  // Flip：没有 0，不做 7-0；叠加只允许同种罚牌（+1 接 +1、+5 接 +5、万能+2 接万能+2）
+  if (mode === "flip") return { mode, target, stack: r?.stack ?? DEFAULT_RULES.stack, stackMix: false, challenge: r?.challenge ?? DEFAULT_RULES.challenge, sevenZero: false, jumpIn: !!r?.jumpIn, drawUntil: !!r?.drawUntil };
   return {
     mode, target,
     stack: r?.stack ?? DEFAULT_RULES.stack,
@@ -135,7 +170,8 @@ export type UNEvent =
   | { seq: number; t: "out"; by: number }
   | { seq: number; t: "roulette"; by: number; color: Color; n: number }
   | { seq: number; t: "shuffle"; by: number }
-  | { seq: number; t: "round"; by: number; round: number };
+  | { seq: number; t: "round"; by: number; round: number }
+  | { seq: number; t: "flip"; by: number; side: "light" | "dark" };
 
 export interface RoundResult {
   round: number;
@@ -175,7 +211,12 @@ export interface UNState {
   /** 本回合摸到的那张能出的牌（只能出它或者过） */
   drawnId: number | null;
   /** 颜色轮盘：谁来选颜色 */
-  roulette: { by: number; victim: number } | null;
+  roulette: { by: number; victim: number; why?: "flip" } | null;
+  /** Flip：当前朝上的一面；other=每张牌另一面（按牌 id） */
+  side: "light" | "dark";
+  other: Record<number, Face>;
+  /** Flip 万能抽色：下家要一直摸到当前颜色为止 */
+  drawColor: boolean;
   /** 剩 1 张没喊 UNO、还能被抓的人 */
   unoWindow: number | null;
   /** 随机数计数（洗牌用） */
@@ -228,6 +269,7 @@ export function createUN(names: string[], opts: { seed: number; rules?: Partial<
     players: names.map((name) => ({ name, hand: [], total: 0, uno: false, out: false, ready: false })),
     deck: [], discard: [], aside: [], color: "r", dir: 1, start: ((opts.start ?? 0) % n + n) % n, turn: 0, phase: "PLAY",
     pending: 0, pendingTop: 0, challengeable: null, drawnId: null, roulette: null, unoWindow: null,
+    side: "light", other: {}, drawColor: false,
     shuffles: 0, log: [], seq: 0, results: [], ranking: null,
   };
   return startRound(s, s.start);
@@ -242,9 +284,13 @@ function startRound(s: UNState, start: number): UNState {
   const skipped: Card[] = [];
   let top = deck.pop()!;
   while (top.k !== "n") { skipped.push(top); top = deck.pop()!; }
+  // Flip：给每张亮面配一个随机暗面
+  const other: Record<number, Face> = {};
+  if (s.rules.mode === "flip") shuffle(buildFlipDark(), (s.seed * 7 + round * 104723) >>> 0).forEach((f, i) => { other[i] = f; });
   const out: UNState = {
     ...s, round, players, deck: [...skipped, ...deck], discard: [top], aside: [], color: top.c!, dir: 1, start, turn: start, phase: "PLAY",
     pending: 0, pendingTop: 0, challengeable: null, drawnId: null, roulette: null, unoWindow: null,
+    side: "light", other, drawColor: false,
   };
   return event(out, { t: "round", by: start, round });
 }
@@ -255,6 +301,19 @@ function event(s: UNState, e: DistOmit<UNEvent, "seq">): UNState {
   s.log = [...s.log, { ...e, seq } as UNEvent].slice(-40);
   return s;
 }
+
+/** 翻转：所有牌（牌堆、弃牌堆、手牌）一起翻到另一面；弃牌堆顶那张翻过来仍在顶上 */
+function flipAll(s: UNState) {
+  const other: Record<number, Face> = {};
+  const sw = (c: Card): Card => { const o = s.other[c.id]; other[c.id] = { k: c.k, c: c.c, v: c.v }; return { id: c.id, ...o }; };
+  s.deck = s.deck.map(sw);
+  s.discard = s.discard.map(sw);
+  s.aside = s.aside.map(sw);
+  for (const p of s.players) p.hand = p.hand.map(sw);
+  s.other = other;
+  s.side = s.side === "light" ? "dark" : "light";
+}
+export const sideColors = (s: { side?: "light" | "dark" }) => (s.side === "dark" ? DARK_COLORS : COLORS);
 
 const clone = (s: UNState): UNState => ({
   ...s,
@@ -283,11 +342,13 @@ export function canPlay(s: UNState, seat: number, x: Card): boolean {
     const dv = drawValue(x.k);
     if (!dv || !s.rules.stack) return false;
     if (s.rules.mode === "mercy") return dv >= s.pendingTop;
+    if (s.rules.mode === "flip") return x.k === t.k;
     // 经典：+2 接 +2；+4 接 +4；开了混叠还能 +2 上接 +4
     if (t.k === "d2") return x.k === "d2" || (x.k === "w4" && s.rules.stackMix && legalW4(s, seat, x));
     if (t.k === "w4") return x.k === "w4";
     return false;
   }
+  if (s.drawColor) return false;
   if (isWild(x.k)) return true;
   return x.c === s.color || (x.k === "n" ? t.k === "n" && t.v === x.v : x.k === t.k);
 }
@@ -331,6 +392,17 @@ function drawN(s: UNState, seat: number, n: number, why: Extract<UNEvent, { t: "
   event(s, { t: "draw", by: seat, n: got, why });
   checkMercy(s, seat);
 }
+/** Flip 万能抽色：一直摸到当前颜色为止 */
+function drawUntilColor(s: UNState, seat: number) {
+  let n = 0;
+  for (let guard = 0; guard < 200; guard++) {
+    const c = drawOne(s, seat);
+    if (!c) break;
+    n++;
+    if (c.c === s.color) break;
+  }
+  event(s, { t: "draw", by: seat, n, why: "roulette" });
+}
 /** 无情版：手牌 ≥25 张出局 */
 function checkMercy(s: UNState, seat: number) {
   const p = s.players[seat];
@@ -365,7 +437,7 @@ function endRound(s: UNState, winner: number) {
     s.pending = 0;
   }
   const outs = s.players.map((p, i) => (p.out ? i : -1)).filter((i) => i >= 0);
-  const pts = s.players.reduce((t, p, i) => (i === winner ? t : t + p.hand.reduce((a, x) => a + cardPoints(x), 0)), 0)
+  const pts = s.players.reduce((t, p, i) => (i === winner ? t : t + p.hand.reduce((a, x) => a + cardPoints(x, s.rules.mode), 0)), 0)
     + (s.rules.mode === "mercy" ? outs.length * MERCY_KO_POINTS : 0);
   const scores = s.players.map((_, i) => (i === winner ? pts : 0));
   s.players.forEach((p, i) => { p.total += scores[i]; p.ready = false; });
@@ -384,7 +456,7 @@ function finalRanking(s: UNState): number[] {
   const idx = s.players.map((_, i) => i);
   if (s.rules.target > 0) return idx.sort((a, b) => s.players[b].total - s.players[a].total || a - b);
   const last = s.results[s.results.length - 1];
-  const left = (i: number) => last.hands[i].reduce((a, x) => a + cardPoints(x), 0);
+  const left = (i: number) => last.hands[i].reduce((a, x) => a + cardPoints(x, s.rules.mode), 0);
   const outOrder = s.log.filter((e) => e.t === "out").map((e) => e.by);
   const rank = (i: number) => (i === last.winner ? -1 : s.players[i].out ? 1e6 + (outOrder.length - outOrder.lastIndexOf(i)) : left(i) * 100 + last.hands[i].length);
   return idx.sort((a, b) => rank(a) - rank(b) || a - b);
@@ -428,6 +500,16 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
 
   if (cmd.type === "PICK") {
     if (s.phase !== "ROULETTE" || !s.roulette || s.roulette.victim !== a) fail("现在不用选颜色");
+    if (!sideColors(s).includes(cmd.color)) fail("没有这个颜色");
+    if (s.roulette?.why === "flip") {
+      // 翻过来顶上是万能牌：打出翻转的人选颜色
+      s.color = cmd.color;
+      s.roulette = null;
+      s.phase = "PLAY";
+      if (checkRoundEnd(s)) return s;
+      advance(s, a);
+      return s;
+    }
     const victim = a;
     let n = 0;
     let hit = false;
@@ -457,6 +539,19 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
     closeWindow();
     s.challengeable = null;
     event(s, { t: "challenge", by: a, target: by, ok: illegal });
+    if (s.drawColor) {
+      s.drawColor = false;
+      if (illegal) {
+        drawUntilColor(s, by);
+        if (checkRoundEnd(s)) return s;
+        return s;
+      }
+      drawUntilColor(s, a);
+      drawN(s, a, 2, "challenge");
+      if (checkRoundEnd(s)) return s;
+      advance(s, a);
+      return s;
+    }
     if (illegal) {
       drawN(s, by, s.pending, "challenge");
       s.pending = 0; s.pendingTop = 0;
@@ -476,6 +571,13 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
     if (s.drawnId !== null) fail("已经摸过牌了");
     closeWindow();
     s.challengeable = null;
+    if (s.drawColor) {
+      s.drawColor = false;
+      drawUntilColor(s, a);
+      if (checkRoundEnd(s)) return s;
+      advance(s, a);
+      return s;
+    }
     if (s.pending > 0) {
       const n = s.pending;
       s.pending = 0; s.pendingTop = 0;
@@ -519,9 +621,9 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
     if (s.drawnId !== null && card.id !== s.drawnId) fail("摸牌后只能出刚摸到的那张");
     if (!canPlay(s, a, card)) fail("这张牌现在不能出");
   }
-  if (isWild(card.k) && !cmd.color) fail("请选择颜色");
+  if (isWild(card.k) && (!cmd.color || !sideColors(s).includes(cmd.color))) fail("请选择颜色");
   const wasColor = s.color;
-  const illegalW4 = card.k === "w4" && s.players[a].hand.some((h) => h.id !== card.id && h.c === wasColor);
+  const illegalW4 = (card.k === "w4" || card.k === "wd2" || card.k === "wdc") && s.players[a].hand.some((h) => h.id !== card.id && h.c === wasColor);
   closeWindow();
   if (s.unoWindow === a) s.unoWindow = null;
   me.hand = me.hand.filter((x) => x.id !== card.id);
@@ -584,7 +686,7 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
     if (card.k === "wr4") event(s, { t: "reverse", by: a, dir: s.dir });
     s.pending += dv;
     s.pendingTop = dv;
-    if (card.k === "w4" && s.rules.challenge && !mercy) s.challengeable = { by: a, illegal: illegalW4 };
+    if ((card.k === "w4" || card.k === "wd2") && s.rules.challenge && !mercy) s.challengeable = { by: a, illegal: illegalW4 };
     // 关掉叠加：下家只能接受（或质疑），在下家的回合里点「摸 N 张」
     advance(s, a);
     return s;
@@ -595,6 +697,27 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
     s.dir = s.dir === 1 ? -1 : 1;
     event(s, { t: "reverse", by: a, dir: s.dir });
     if (n === 2) { s.turn = a; return s; } // 两人局：反转=跳过
+    advance(s, a);
+    return s;
+  }
+  if (card.k === "wdc") {
+    s.drawColor = true;
+    if (s.rules.challenge) s.challengeable = { by: a, illegal: illegalW4 };
+    advance(s, a);
+    return s;
+  }
+  if (card.k === "flip") {
+    flipAll(s);
+    event(s, { t: "flip", by: a, side: s.side });
+    const t = top(s);
+    if (isWild(t.k)) {
+      // 翻过来顶上是万能牌：打出翻转的人来选颜色
+      s.phase = "ROULETTE";
+      s.roulette = { by: a, victim: a, why: "flip" };
+      s.turn = a;
+      return s;
+    }
+    s.color = t.c!;
     advance(s, a);
     return s;
   }
@@ -629,8 +752,13 @@ export interface UNView {
   pending: number;
   canChallenge: boolean;
   drawnId: number | null;
-  roulette: { by: number; victim: number } | null;
+  roulette: { by: number; victim: number; why?: "flip" } | null;
   unoWindow: number | null;
+  /** Flip：当前一面；别人手牌朝外的那一面（大家都看得到，自己的为 null）；牌堆顶露出的那一面 */
+  side: "light" | "dark";
+  backs: (Face[] | null)[];
+  deckBack: Face | null;
+  drawColor: boolean;
   log: UNEvent[];
   results: RoundResult[];
   ranking: number[] | null;
@@ -647,6 +775,9 @@ export function viewForUN(s: UNState, seat: number): UNView {
     canChallenge: !!s.challengeable && s.turn === seat,
     drawnId: s.turn === seat ? s.drawnId : null,
     roulette: s.roulette, unoWindow: s.unoWindow,
+    side: s.side ?? "light", drawColor: !!s.drawColor,
+    backs: s.rules.mode === "flip" ? s.players.map((p, i) => (i === seat ? null : p.hand.map((c) => s.other[c.id]))) : s.players.map(() => null),
+    deckBack: s.rules.mode === "flip" && s.deck.length ? s.other[s.deck[s.deck.length - 1].id] ?? null : null,
     // 日志里换手/传手不含牌面；出局后的手牌不下发
     log: s.log, results: s.results, ranking: s.ranking,
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { botMove } from "../src/bot.ts";
-import { buildDeck, createUN, reduceUN, rng, viewForUN, type Card, type Command, type UNState } from "../src/index.ts";
+import { buildDeck, buildFlipDark, createUN, reduceUN, rng, viewForUN, type Card, type Command, type UNState } from "../src/index.ts";
 
 const run = (s: UNState, ...cmds: Command[]) => cmds.reduce(reduceUN, s);
 let nid = 5000;
@@ -197,12 +197,77 @@ describe("无情版", () => {
   });
 });
 
+describe("Flip 版", () => {
+  it("112 张，亮面暗面各一套，开局亮面", () => {
+    expect(buildDeck("flip").length).toBe(112);
+    expect(buildFlipDark().length).toBe(112);
+    const s = createUN(["甲", "乙", "丙"], { seed: 4, rules: { mode: "flip" } });
+    expect(s.side).toBe("light");
+    expect(Object.keys(s.other).length).toBe(112);
+    expect(s.discard[0].k).toBe("n");
+  });
+  it("别人能看到我手牌朝外的那一面，自己看不到；牌堆顶露出另一面", () => {
+    const s = createUN(["甲", "乙"], { seed: 4, rules: { mode: "flip" } });
+    const v0 = viewForUN(s, 0), v1 = viewForUN(s, 1);
+    expect(v0.backs[0]).toBeNull();
+    expect(v1.backs[0]).toEqual(s.players[0].hand.map((c) => s.other[c.id]));
+    expect(v0.deckBack).toEqual(s.other[s.deck[s.deck.length - 1].id]);
+  });
+  it("打出翻转：全部翻到暗面，颜色跟着新的顶牌走", () => {
+    let s = createUN(["甲", "乙", "丙"], { seed: 4, rules: { mode: "flip" } });
+    const fl = C("flip", "r");
+    s = setup(s, [[fl, C("n", "g", 3)], [C("n", "y", 3), C("n", "y", 5)], [C("n", "y", 4), C("n", "y", 6)]], C("n", "r", 9));
+    const all = [fl, ...s.players.flatMap((p) => p.hand), ...s.discard];
+    all.forEach((c, i) => { s.other[c.id] = { k: "n", c: (["p", "t", "o", "u"] as const)[i % 4], v: (i % 9) + 1 }; });
+    s.other[fl.id] = { k: "n", c: "o", v: 2 };
+    s = run(s, { type: "PLAY", actor: 0, id: fl.id });
+    expect(s.side).toBe("dark");
+    expect(s.discard[s.discard.length - 1]).toMatchObject({ k: "n", c: "o", v: 2 });
+    expect(s.color).toBe("o");
+    expect(s.players[1].hand.every((c) => ["p", "t", "o", "u"].includes(c.c!))).toBe(true);
+    expect(s.other[fl.id]).toMatchObject({ k: "flip", c: "r" });
+    expect(s.turn).toBe(1);
+  });
+  it("翻过来顶上是万能牌：出翻转的人选颜色", () => {
+    let s = createUN(["甲", "乙"], { seed: 4, rules: { mode: "flip" } });
+    const fl = C("flip", "r");
+    s = setup(s, [[fl, C("n", "g", 3)], [C("n", "y", 3), C("n", "y", 5)]], C("n", "r", 9));
+    for (const c of [...s.players.flatMap((p) => p.hand), ...s.discard]) s.other[c.id] = { k: "n", c: "p", v: 1 };
+    s.other[fl.id] = { k: "w", c: null, v: 0 };
+    s = run(s, { type: "PLAY", actor: 0, id: fl.id });
+    expect(s.phase).toBe("ROULETTE");
+    expect(() => run(s, { type: "PICK", actor: 0, color: "r" })).toThrow();
+    s = run(s, { type: "PICK", actor: 0, color: "t" });
+    expect(s.color).toBe("t");
+    expect(s.turn).toBe(1);
+  });
+  it("+1、+5、万能抽色", () => {
+    let s = createUN(["甲", "乙", "丙"], { seed: 4, rules: { mode: "flip", stack: false } });
+    const d1 = C("d1", "r");
+    s = setup(s, [[d1, C("n", "g", 3)], [C("n", "y", 3), C("n", "y", 5)], [C("n", "y", 4), C("n", "y", 6)]], C("n", "r", 9));
+    s = run(s, { type: "PLAY", actor: 0, id: d1.id }, { type: "DRAW", actor: 1 });
+    expect(s.players[1].hand.length).toBe(3);
+    expect(s.turn).toBe(2);
+    let t = createUN(["甲", "乙"], { seed: 4, rules: { mode: "flip", challenge: false } });
+    t.side = "dark";
+    const wdc = C("wdc", null);
+    t = setup(t, [[wdc, C("n", "o", 3)], [C("n", "p", 3), C("n", "p", 5)]], C("n", "p", 9));
+    t.deck.push(C("n", "t", 2), C("n", "u", 1), C("n", "p", 7));
+    t = run(t, { type: "PLAY", actor: 0, id: wdc.id, color: "t" });
+    expect(t.drawColor).toBe(true);
+    t = run(t, { type: "DRAW", actor: 1 });
+    expect(t.players[1].hand.length).toBe(5);
+    expect(t.players[1].hand[4].c).toBe("t");
+    expect(t.turn).toBe(0);
+  });
+});
+
 describe("人机整局", () => {
-  for (const mode of ["classic", "mercy"] as const) {
+  for (const mode of ["classic", "mercy", "flip"] as const) {
     it(`${mode}：全人机 300 局不卡死、牌数守恒`, () => {
       for (let g = 0; g < 300; g++) {
         const n = 2 + (g % 9);
-        const rules = mode === "classic" ? { sevenZero: g % 2 === 0, jumpIn: g % 3 === 0, drawUntil: g % 4 === 0, stack: g % 5 !== 0, target: (g % 7 === 0 ? 500 : 0) as 0 | 500 } : { mode, jumpIn: g % 2 === 0 };
+        const rules = mode === "flip" ? { mode, jumpIn: g % 2 === 0, stack: g % 3 !== 0, challenge: g % 4 !== 0, drawUntil: g % 5 === 0, target: (g % 7 === 0 ? 500 : 0) as 0 | 500 } : mode === "classic" ? { sevenZero: g % 2 === 0, jumpIn: g % 3 === 0, drawUntil: g % 4 === 0, stack: g % 5 !== 0, target: (g % 7 === 0 ? 500 : 0) as 0 | 500 } : { mode, jumpIn: g % 2 === 0 };
         let s = createUN(Array.from({ length: n }, (_, i) => `机${i}`), { seed: g + 1, rules });
         const r = rng(g * 13 + 5);
         let steps = 0;
@@ -219,7 +284,8 @@ describe("人机整局", () => {
           if (!moved) throw new Error(`第 ${g} 局没人能动：${s.phase}`);
           if (s.phase === "PLAY" || s.phase === "ROULETTE") {
             const total = s.deck.length + s.discard.length + s.aside.length + s.players.reduce((t, p) => t + p.hand.length, 0);
-            expect(total).toBe(mode === "mercy" ? 168 : 108);
+            expect(total).toBe(mode === "mercy" ? 168 : mode === "flip" ? 112 : 108);
+            if (mode === "flip") expect(Object.keys(s.other).length).toBe(112);
           }
         }
         expect(s.ranking!.length).toBe(n);

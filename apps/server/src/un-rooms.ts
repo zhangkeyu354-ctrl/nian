@@ -96,7 +96,7 @@ export class UNRoom {
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
     } else if (t === "SET_RULES") {
       const r = action.rules ?? {};
-      if (r.mode !== undefined && r.mode !== "classic" && r.mode !== "mercy") fail("BAD_ACTION");
+      if (r.mode !== undefined && r.mode !== "classic" && r.mode !== "mercy" && r.mode !== "flip") fail("BAD_ACTION");
       for (const k of ["stack", "stackMix", "challenge", "sevenZero", "jumpIn", "drawUntil"] as const) if (r[k] !== undefined && typeof r[k] !== "boolean") fail("BAD_ACTION");
       if (r.target !== undefined && ![0, 500, 1000].includes(r.target)) fail("BAD_ACTION");
       this.file.rules = normalizeRules({ ...this.file.rules, ...r });

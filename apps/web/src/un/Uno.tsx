@@ -2,7 +2,7 @@ import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
-  COLOR_NAME, COLORS, KIND_NAME, MAX_PLAYERS, MERCY_LIMIT, MIN_PLAYERS, cardPoints, isWild,
+  COLOR_NAME, COLORS, DARK_COLORS, KIND_NAME, MAX_PLAYERS, MERCY_LIMIT, MIN_PLAYERS, cardPoints, isWild,
   type Card, type Color, type UNEvent, type UNRules, type UNView,
 } from "../../../../packages/uno/src/index.ts";
 import type { UNClientCommand, UNRoomSnapshot } from "../../../../packages/shared/src/un-protocol.ts";
@@ -57,23 +57,28 @@ function RoomView({ code, token }: { code: string; token?: string }) {
 
 /* ---------- 牌（占位版：Codex 的复刻卡面到位后换成 /assets/un/cards/*.svg） ---------- */
 
-const SYMBOL: Partial<Record<Card["k"], string>> = { skip: "⊘", rev: "⇄", d2: "+2", d4: "+4", w4: "+4", wr4: "+4", w6: "+6", w10: "+10", dall: "全弃", skall: "全跳", wroul: "轮盘", w: "" };
+const SYMBOL: Partial<Record<Card["k"], string>> = { skip: "⊘", rev: "⇄", d2: "+2", d4: "+4", w4: "+4", wr4: "+4", w6: "+6", w10: "+10", dall: "全弃", skall: "全跳", wroul: "轮盘", w: "", d1: "+1", wd2: "+2", flip: "翻", d5: "+5", wdc: "抽色" };
 const label = (c: Card) => (c.k === "n" ? String(c.v) : SYMBOL[c.k] ?? "");
 export const cardText = (c: Card) => (c.c ? COLOR_NAME[c.c] : "") + (c.k === "n" ? String(c.v) : KIND_NAME[c.k]);
 
 /** 经典牌用 Codex 复刻的 SVG；无情版专属牌暂用占位画法 */
-const COLOR_EN: Record<Color, UNColor> = { r: "red", y: "yellow", g: "green", b: "blue" };
+const COLOR_EN: Partial<Record<Color, UNColor>> = { r: "red", y: "yellow", g: "green", b: "blue" };
+/** Flip 暗面：Codex 草稿（数字、反转）；其余牌面等 Codex 补画，先用占位画法 */
+const DARK_EN: Partial<Record<Color, string>> = { p: "pink", t: "cyan", o: "orange", u: "purple" };
+const flipArt = (name: string) => `/assets/un/drafts/flip-${name}.svg`;
 const FACE_OF: Partial<Record<Card["k"], UNFace>> = {
   skip: "skip", rev: "reverse", d2: "draw2", w: "wild", w4: "wild-draw4",
   d4: "no-mercy-colored-draw4", dall: "no-mercy-discard-color", skall: "no-mercy-skip-all",
   wr4: "no-mercy-reverse-draw4", w6: "no-mercy-draw6", w10: "no-mercy-draw10", wroul: "no-mercy-color-roulette",
 };
-function artFor(card: Card | null): string | null {
+function artFor(card: Card | Omit<Card, "id"> | null): string | null {
   if (!card) return cardArt(null, "back");
-  if (card.k === "n") return cardArt(COLOR_EN[card.c!], String(card.v) as UNFace);
+  if (card.c && DARK_EN[card.c]) return card.k === "n" ? flipArt(`${DARK_EN[card.c]}-${card.v}`) : card.k === "rev" ? flipArt(`${DARK_EN[card.c]}-reverse`) : null;
+  if (["d1", "wd2", "flip", "d5", "wdc"].includes(card.k)) return null;
+  if (card.k === "n") return cardArt(COLOR_EN[card.c!]!, String(card.v) as UNFace);
   const f = FACE_OF[card.k];
   if (!f) return null;
-  return isWild(card.k) ? cardArt(null, f) : cardArt(COLOR_EN[card.c!], f);
+  return isWild(card.k) ? cardArt(null, f) : cardArt(COLOR_EN[card.c!]!, f);
 }
 
 function CardFace({ card, size = "md", dim, lift, onClick, tid, fresh }: { card: Card | null; size?: "sm" | "md" | "lg"; dim?: boolean; lift?: boolean; onClick?: (el: Element) => void; tid?: string; fresh?: number }) {
@@ -156,6 +161,13 @@ const CLASSIC_TOGGLES: { key: keyof UNRules; name: string; hint: string; from: s
   { key: "drawUntil", name: "摸到能出为止", hint: "不能出时一直摸，直到摸到能出的牌", from: "常见房规" },
 ];
 
+const FLIP_TOGGLES: typeof CLASSIC_TOGGLES = [
+  { key: "stack", name: "叠加罚牌", hint: "+1 接 +1、+5 接 +5、万能+2 接万能+2，接不住的人摸全部", from: "常见房规" },
+  { key: "challenge", name: "质疑", hint: "万能+2、万能抽色只能在手里没有当前颜色时出，被罚的人可以质疑", from: "官方规则" },
+  { key: "jumpIn", name: "抢出", hint: "手里有和桌面完全一样的牌，不轮到你也能抢着出", from: "附带玩法" },
+  { key: "drawUntil", name: "摸到能出为止", hint: "不能出时一直摸，直到摸到能出的牌", from: "常见房规" },
+];
+
 function Lobby({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boolean }) {
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const host = !!me?.host;
@@ -195,12 +207,11 @@ function Lobby({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: bo
       <section className="un-sec">
         <h4>版本 {!host && <small>房主设置</small>}</h4>
         <div className="un-modes">
-          {([["classic", "经典版", "108 张 · 官方规则，玩法可开关"], ["mercy", "无情版", "168 张 · +6 +10 随便叠，25 张出局"]] as const).map(([m, t, d]) => (
+          {([["classic", "经典版", "108 张 · 官方规则，玩法可开关"], ["mercy", "无情版", "168 张 · +6 +10 随便叠，25 张出局"], ["flip", "Flip 翻转版", "112 张双面牌 · 打出翻转，全场翻到更狠的暗面"]] as const).map(([m, t, d]) => (
             <button key={m} className={"un-mode m-" + m + (r.mode === m ? " on" : "")} disabled={!host} aria-pressed={r.mode === m} onClick={() => set({ mode: m })}>
               <b>{t}</b><small>{d}</small>
             </button>
           ))}
-          <div className="un-mode soon"><b>Flip 翻转版</b><small>制作中</small></div>
         </div>
         {r.mode === "classic" && <ul className="un-toggles">
           {CLASSIC_TOGGLES.map((t) => {
@@ -209,6 +220,17 @@ function Lobby({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: bo
             return (
               <li key={t.key} className={off ? "na" : ""}>
                 <button className={"un-switch" + (on && !off ? " on" : "")} disabled={!host || off} aria-pressed={on} onClick={() => set({ [t.key]: !on })}><i /></button>
+                <div><b>{t.name} <small>{t.from}</small></b><p>{t.hint}</p></div>
+              </li>
+            );
+          })}
+        </ul>}
+        {r.mode === "flip" && <ul className="un-toggles">
+          {FLIP_TOGGLES.map((t) => {
+            const on = !!r[t.key];
+            return (
+              <li key={t.key}>
+                <button className={"un-switch" + (on ? " on" : "")} disabled={!host} aria-pressed={on} onClick={() => set({ [t.key]: !on })}><i /></button>
                 <div><b>{t.name} <small>{t.from}</small></b><p>{t.hint}</p></div>
               </li>
             );
@@ -241,7 +263,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: bo
 
 /* ---------- 游戏 ---------- */
 
-const COLOR_CN: Record<Color, string> = { r: "红色", y: "黄色", g: "绿色", b: "蓝色" };
+const COLOR_CN: Record<Color, string> = { r: "红色", y: "黄色", g: "绿色", b: "蓝色", p: "粉色", t: "青色", o: "橙色", u: "紫色" };
 
 function eventText(e: UNEvent, name: (i: number) => string): string {
   switch (e.t) {
@@ -260,6 +282,7 @@ function eventText(e: UNEvent, name: (i: number) => string): string {
     case "roulette": return `${name(e.by)} 选${COLOR_CN[e.color]}，翻了 ${e.n} 张才翻到`;
     case "shuffle": return "牌堆用完，弃牌堆洗回去了";
     case "round": return `第 ${e.round} 局开始`;
+    case "flip": return `${name(e.by)} 打出翻转：所有牌翻到${e.side === "dark" ? "暗面" : "亮面"}！`;
   }
 }
 
@@ -276,7 +299,7 @@ function useEventSounds(v: UNView, me: number) {
     else if (has("out")) unSound("penalty");
     else if (fresh.some((x) => x.t === "draw" && x.n >= 4)) unSound("penalty");
     else if (has("reverse")) unSound("reverse");
-    else if (has("shuffle")) unSound("shuffle");
+    else if (has("shuffle") || has("flip")) unSound("shuffle");
     else if (e.t === "play") unSound(isWild(e.card.k) ? "wild" : e.card.k === "skip" || e.card.k === "skall" ? "skip" : "play");
     else if (e.t === "draw") unSound(e.n > 1 ? "drawMany" : "draw");
     if (fresh.some((x) => x.t === "catch" && x.target === me)) toast("你没喊 UNO，被抓了！罚摸 2 张", "warn", 2400);
@@ -288,7 +311,7 @@ function useEventSounds(v: UNView, me: number) {
 type Pt = { x: number; y: number };
 type Fx =
   | { id: number; t: "fly"; from: Pt; to: Pt; card: Card | null; delay: number }
-  | { id: number; t: "burst"; kind: "skip" | "reverse" | "plus" | "uno" | "color" | "swap" | "out" | "catch"; text?: string; color?: Color };
+  | { id: number; t: "burst"; kind: "skip" | "reverse" | "plus" | "uno" | "color" | "swap" | "out" | "catch" | "flip"; text?: string; color?: Color };
 let fxSeq = 0;
 const center = (el: Element | null | undefined): Pt | null => {
   if (!el) return null;
@@ -317,7 +340,8 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
         else if (e.card.k === "skall") add.push({ id: ++fxSeq, t: "burst", kind: "skip", text: "全员跳过" });
         else if (e.card.k === "rev") add.push({ id: ++fxSeq, t: "burst", kind: "reverse" });
         else if (e.card.k === "dall") add.push({ id: ++fxSeq, t: "burst", kind: "color", text: "弃同色", color: e.color });
-        else if (["d2", "d4", "w4", "wr4", "w6", "w10"].includes(e.card.k)) add.push({ id: ++fxSeq, t: "burst", kind: "plus", text: "+" + ({ d2: 2, d4: 4, w4: 4, wr4: 4, w6: 6, w10: 10 } as Record<string, number>)[e.card.k] });
+        else if (["d1", "d2", "wd2", "d4", "w4", "wr4", "d5", "w6", "w10"].includes(e.card.k)) add.push({ id: ++fxSeq, t: "burst", kind: "plus", text: "+" + ({ d1: 1, d2: 2, wd2: 2, d4: 4, w4: 4, wr4: 4, d5: 5, w6: 6, w10: 10 } as Record<string, number>)[e.card.k] });
+        else if (e.card.k === "wdc") add.push({ id: ++fxSeq, t: "burst", kind: "color", text: "抽" + COLOR_NAME[e.color] + "！", color: e.color });
         else if (isWild(e.card.k)) add.push({ id: ++fxSeq, t: "burst", kind: "color", text: COLOR_NAME[e.color], color: e.color });
       } else if (e.t === "draw") {
         const from = center(refs.deck.current);
@@ -327,6 +351,7 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
       else if (e.t === "catch") add.push({ id: ++fxSeq, t: "burst", kind: "catch", text: "抓到了！+2" });
       else if (e.t === "swap") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "换手牌" });
       else if (e.t === "rotate") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "全员传牌" });
+      else if (e.t === "flip") add.push({ id: ++fxSeq, t: "burst", kind: "flip", text: e.side === "dark" ? "翻到暗面！" : "翻回亮面！" });
       else if (e.t === "out") add.push({ id: ++fxSeq, t: "burst", kind: "out", text: "出局" });
       else if (e.t === "challenge") add.push({ id: ++fxSeq, t: "burst", kind: e.ok ? "catch" : "out", text: e.ok ? "质疑成功" : "质疑失败" });
     }
@@ -376,6 +401,17 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   const oppRefs = useRef(new Map<number, HTMLDivElement>());
   const tapFrom = useRef<Pt | null>(null);
   const fx = useFx(v, me, { pile: pileRef, deck: deckRef, hand: handRef, opps: oppRefs, tapFrom });
+  // Flip：翻转时整桌翻一下
+  const lastFlip = [...v.log].reverse().find((e) => e.t === "flip")?.seq ?? 0;
+  const flipSeen = useRef(lastFlip);
+  const [flipping, setFlipping] = useState(false);
+  useEffect(() => {
+    if (lastFlip === flipSeen.current) return;
+    flipSeen.current = lastFlip;
+    setFlipping(true);
+    const t = setTimeout(() => setFlipping(false), 750);
+    return () => clearTimeout(t);
+  }, [lastFlip]);
   // 新摸到的牌做入场动画
   const seen = useRef<Set<number> | null>(null);
   const fresh = useMemo(() => {
@@ -436,9 +472,9 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   const catchable = v.unoWindow !== null && v.unoWindow !== me ? v.unoWindow : null;
 
   return (
-    <div className={"un-game mode-" + v.rules.mode + " col-" + v.color} data-testid="un-game">
+    <div className={"un-game mode-" + v.rules.mode + " col-" + v.color + " side-" + v.side + (flipping ? " flipping" : "")} data-testid="un-game">
       <header className="un-top">
-        <span className="un-round">{v.rules.mode === "mercy" ? "无情版" : "经典版"}{v.rules.target ? ` · 第 ${v.round} 局` : ""}</span>
+        <span className="un-round">{v.rules.mode === "mercy" ? "无情版" : v.rules.mode === "flip" ? `Flip · ${v.side === "dark" ? "暗面" : "亮面"}` : "经典版"}{v.rules.target ? ` · 第 ${v.round} 局` : ""}</span>
         <div className="un-top-tools">
           <button className="un-btn un-mini" onClick={() => setRulesOpen(true)}>规则</button>
           <button className="un-btn un-mini" aria-pressed={sound} onClick={() => { setSoundOn(!sound); setSound(!sound); }}>{sound ? "音效开" : "音效关"}</button>
@@ -455,6 +491,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
               <span className="un-ocount"><i className="un-mini-back" aria-hidden="true" /><b key={p.count} className="un-bump">{p.out ? "出局" : p.count}</b></span>
               {p.uno && p.count === 1 && <em className="un-uno-tag">UNO</em>}
               {v.rules.target > 0 && <small className="un-oscore">{p.total} 分</small>}
+              {v.backs[i] && v.backs[i]!.length > 0 && <span className="un-backs" title="他手牌朝外的那一面">{v.backs[i]!.slice(0, 14).map((f, k) => <i key={k} className={"un-back-chip " + (f.c ? "c-" + f.c : "wild")}>{f.k === "n" ? f.v : SYMBOL[f.k] || "★"}</i>)}</span>}
               {catchable === i && <button className="un-btn un-catch" data-testid="un-catch" onClick={() => void send({ type: "CATCH", target: i })}>抓！</button>}
             </div>
           );
@@ -464,8 +501,8 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
       <section className="un-table">
         <div className={"un-dir " + (v.dir === 1 ? "cw" : "ccw")} aria-label={v.dir === 1 ? "顺时针" : "逆时针"} />
         <button ref={deckRef} className={"un-deck" + (myTurn && v.drawnId === null ? " ready" : "")} data-testid="un-draw-pile" disabled={!myTurn || v.drawnId !== null || busy} onClick={() => void send({ type: "DRAW" })} aria-label="摸牌堆">
-          <CardFace card={null} size="lg" />
-          <small>{v.deckCount}</small>
+          <CardFace card={v.deckBack ? { id: -9, ...v.deckBack } : null} size="lg" />
+          <small>{v.deckCount}{v.deckBack ? " · 背面" : ""}</small>
         </button>
         <div className={"un-pile c-" + v.color} ref={pileRef}>
           <i className="un-pile-glow" aria-hidden="true" />
@@ -480,16 +517,16 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
 
       <section className="un-bar">
         {v.phase === "ROULETTE" && v.roulette?.victim === me ? (
-          <div className="un-prompt">颜色轮盘！选一种颜色，一直翻到这个颜色为止 <ColorRow onPick={(c) => void send({ type: "PICK", color: c })} /></div>
+          <div className="un-prompt">{v.roulette?.why === "flip" ? "翻过来是万能牌，你来选颜色" : "颜色轮盘！选一种颜色，一直翻到这个颜色为止"} <ColorRow dark={v.side === "dark"} onPick={(c) => void send({ type: "PICK", color: c })} /></div>
         ) : v.phase === "ROULETTE" ? (
           <div className="un-prompt">等 {name(v.roulette!.victim)} 选颜色…</div>
         ) : myTurn ? (
           <div className="un-actions">
-            <span key={String(v.pending) + v.drawnId} className="un-yourturn">{v.pending > 0 ? `被罚 +${v.pending}` : v.drawnId !== null ? "摸到一张能出的" : "轮到你"}</span>
-            {v.canChallenge && <button className="un-btn un-warn" data-testid="un-challenge" onClick={() => void send({ type: "CHALLENGE" })}>质疑 +4</button>}
+            <span key={String(v.pending) + v.drawnId + v.drawColor} className="un-yourturn">{v.drawColor ? `被抽${COLOR_CN[v.color]}` : v.pending > 0 ? `被罚 +${v.pending}` : v.drawnId !== null ? "摸到一张能出的" : "轮到你"}</span>
+            {v.canChallenge && <button className="un-btn un-warn" data-testid="un-challenge" onClick={() => void send({ type: "CHALLENGE" })}>质疑{v.top.k === "w4" ? " +4" : ""}</button>}
             {v.drawnId !== null
               ? <button className="un-btn" data-testid="un-pass" onClick={() => void send({ type: "PASS" })}>留着，不出</button>
-              : <button className="un-btn" data-testid="un-draw" disabled={busy} onClick={() => void send({ type: "DRAW" })}>{v.pending > 0 ? `摸 ${v.pending} 张` : v.rules.drawUntil ? "摸到能出" : "摸一张"}</button>}
+              : <button className="un-btn" data-testid="un-draw" disabled={busy} onClick={() => void send({ type: "DRAW" })}>{v.drawColor ? `摸到${COLOR_CN[v.color]}为止` : v.pending > 0 ? `摸 ${v.pending} 张` : v.rules.drawUntil ? "摸到能出" : "摸一张"}</button>}
           </div>
         ) : (
           <div className="un-prompt">{v.players[me]?.out ? "你已出局，看大家打完" : `等 ${name(v.turn)} 出牌…`}</div>
@@ -507,7 +544,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
 
       <FxLayer fx={fx} />
       {wildFor && <Modal onClose={() => setWildFor(null)} title="选一种颜色">
-        <ColorRow onPick={pickColor} />
+        <ColorRow dark={v.side === "dark"} onPick={pickColor} />
       </Modal>}
       {sevenFor && <Modal onClose={() => setSevenFor(null)} title="出 7：和谁换手牌？">
         <div className="un-targets">
@@ -521,10 +558,10 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   );
 }
 
-function ColorRow({ onPick }: { onPick: (c: Color) => void }) {
+function ColorRow({ onPick, dark }: { onPick: (c: Color) => void; dark?: boolean }) {
   return (
     <div className="un-colors" data-testid="un-colors">
-      {COLORS.map((c) => <button key={c} className={"un-color c-" + c} data-testid={"un-color-" + c} onClick={() => onPick(c)}><span>{COLOR_NAME[c]}</span></button>)}
+      {(dark ? DARK_COLORS : COLORS).map((c) => <button key={c} className={"un-color c-" + c} data-testid={"un-color-" + c} onClick={() => onPick(c)}><span>{COLOR_NAME[c]}</span></button>)}
     </div>
   );
 }
@@ -548,7 +585,7 @@ function RoundSheet({ net, snap, party, host, me }: { net: Net; snap: UNRoomSnap
   const r = v.results[v.results.length - 1];
   const done = v.phase === "FINISHED";
   const order = done && v.ranking ? v.ranking : v.players.map((_, i) => i).sort((a, b) => (a === r.winner ? -1 : b === r.winner ? 1 : 0));
-  const left = (i: number) => r.hands[i].reduce((t, c) => t + cardPoints(c), 0);
+  const left = (i: number) => r.hands[i].reduce((t, c) => t + cardPoints(c, v.rules.mode), 0);
   const [readyBusy, setReadyBusy] = useState(false);
   return (
     <div className="un-panel un-final" data-testid={done ? "un-final" : "un-round-end"}>
@@ -590,7 +627,7 @@ function RulesModal({ rules, onClose }: { rules: UNRules; onClose: () => void })
   return (
     <div className="un-modal" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="un-modal-card un-rules" onClick={(e) => e.stopPropagation()}>
-        <h3>{mercy ? "无情版规则" : "经典版规则"}</h3>
+        <h3>{mercy ? "无情版规则" : rules.mode === "flip" ? "Flip 翻转版规则" : "经典版规则"}</h3>
         <ol>
           <li>每人 7 张。轮到你时，出一张和桌面<b>同色</b>、<b>同数字</b>或<b>同符号</b>的牌；万能牌任何时候都能出，并指定下一种颜色。</li>
           <li>{mercy || rules.drawUntil ? "不能出就一直摸，直到摸到能出的牌（可以出也可以留着）。" : "不能出就摸一张：摸到的这张能出可以马上出，否则轮到下家。"}</li>
@@ -600,9 +637,12 @@ function RulesModal({ rules, onClose }: { rules: UNRules; onClose: () => void })
           {(mercy || rules.sevenZero) && <li><b>7</b>：和任选一个人换手牌；<b>0</b>：所有人按出牌方向把手牌传给下一位。</li>}
           {rules.jumpIn && <li><b>抢出</b>：手里有和桌面完全一样的牌（同色同数字/符号），不轮到你也能抢着出，从你接着往下走。</li>}
           {mercy && <li>无情版新牌：<b>弃同色</b>把手里同色的牌全部扔掉；<b>全员跳过</b>你再出一张；<b>万能反转+4</b>先反转方向再让下家摸 4；<b>+6 / +10</b>；<b>颜色轮盘</b>下家选一种颜色，一直翻牌直到翻到这个颜色，全部收进手里。</li>}
+          {rules.mode === "flip" && <li><b>双面牌</b>：每张牌都有亮面和暗面。你拿在手里看到的是自己这一面，<b>别人看得到你手牌朝外的另一面</b>（显示在每个人名字下面），摸牌堆顶上也露着另一面。</li>}
+          {rules.mode === "flip" && <li><b>翻转</b>：打出后所有牌（手牌、牌堆、弃牌堆）一起翻面，之后按另一面继续。翻过来顶上是万能牌时，由出翻转的人选颜色。</li>}
+          {rules.mode === "flip" && <li>亮面：<b>+1</b> 下家摸 1 张停一轮；<b>万能+2</b> 下家摸 2 张停一轮。暗面：<b>+5</b> 下家摸 5 张停一轮；<b>全员跳过</b> 你再出一张；<b>万能抽色</b> 你指定颜色，下家一直摸到这个颜色为止并停一轮。</li>}
           {mercy && <li><b>仁慈规则</b>：手牌达到 {MERCY_LIMIT} 张直接出局。只剩一个人时他赢。</li>}
           <li>剩 2 张出倒数第二张时要按 <b>UNO!</b>。没喊被别人抓到（在下家行动前），罚摸 2 张。</li>
-          <li>{rules.target ? `第一个出完的人拿走其他人手里的牌分（数字=面值，功能牌 20，万能 50${mercy ? "，每淘汰一人 250" : ""}），先到 ${rules.target} 分赢。` : "第一个出完手牌的人赢。"}</li>
+          <li>{rules.target ? (rules.mode === "flip" ? `第一个出完的人拿走其他人手里的牌分（按当时朝上那一面：数字=面值，+1 10，+5/反转/跳过/翻转 20，全员跳过 30，万能 40，万能+2 50，万能抽色 60），先到 ${rules.target} 分赢。` : `第一个出完的人拿走其他人手里的牌分（数字=面值，功能牌 20，万能 50${mercy ? "，每淘汰一人 250" : ""}），先到 ${rules.target} 分赢。`) : "第一个出完手牌的人赢。"}</li>
         </ol>
         <button className="un-btn un-primary" onClick={onClose}>知道了</button>
       </div>

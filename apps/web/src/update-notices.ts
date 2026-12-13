@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-14-un-flip-dev", dev: true, date: "2026-12-14", game: "UNO", title: "UNO Flip 翻转版（Claude，分支 claude/uno，未上线）", text: "规则引擎加 flip 模式：112 张双面牌（亮面 +1/万能+2，暗面 +5/全员跳过/万能抽色，两面都有翻转），按种子随机配对亮暗面；翻转时手牌、牌堆、弃牌堆一起翻面，顶牌翻成万能时由出翻转的人选色；万能+2、万能抽色可质疑；叠加只限同种罚牌；Flip 计分。视角下发别人手牌朝外的一面和牌堆顶的另一面。界面：版本选择、Flip 开关、对手背面色块条、暗面紫色桌面、翻转整桌翻面动画。Flip 专属牌面暂为占位，等 Codex 美术。测试 26 项含 300 局 Flip 全人机。" },
   { id: "2026-12-14-un", date: "2026-12-14", game: "UNO", title: "新游戏：UNO", text: "经典版和无情版都能玩！经典版可以开叠加、7 换 0 传、抢出等玩法；无情版 +6、+10 随便叠，手牌满 25 张出局。剩一张记得喊 UNO，没喊会被抓。人不够可以加人机。" },
   { id: "2026-12-14-un-dev", dev: true, date: "2026-12-14", game: "UNO", title: "UNO 第一阶段：经典版 + 无情版（Claude，分支 claude/uno，未上线）", text: "代号 un。新增 packages/uno（规则引擎：经典 108 张 / 无情 168 张；叠加、+4 质疑、7-0、抢出、摸到能出、单局/500/1000 分；无情版 25 张出局、弃同色、全员跳过、万能反转+4、+6、+10、颜色轮盘）+ 人机 bot.ts + 20 项测试（含 600 局全人机）、packages/shared/src/un-protocol.ts、apps/server/src/un-rooms.ts、party-adapters/un.ts、apps/web/src/un/（Uno.tsx、uno.css、sfx.ts 先合成音、un-net.ts）、大厅卡带 un（封面 /assets/hall/un-card.webp 待 Codex）。卡面现为占位版，等 Codex 复刻原版卡面后替换。Flip 版第二阶段做。" },
   { id: "2026-12-14-wm", date: "2026-12-14", game: "文字麻将", title: "文字麻将：更好凑句子，房主可选胡几个人", text: "· 每副牌都有「也 都 和 吗 呢 吧 啊 把 被 给 让 就 很 太 还 又」，凑句子容易多了\n· 主题里难搭配的单字换成了词，每个主题还自带能连起来的字（比如动物有「养、喂、一只」）\n· 主题调整：「情绪」并进「心情恋爱」；新主题：时间地点、上学上班、游戏、数字量词\n· 房间设置新增「胡几个」：多人胡（5 人胡 2 个、6 人胡 3 个……）或只胡一个" },

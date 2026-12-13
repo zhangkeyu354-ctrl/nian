@@ -360,3 +360,31 @@
   .un-opp { max-width: 150px; }
   .un-log { font-size: 16px; }
 }
+
+/* ---------- Flip ---------- */
+.un-world { --un-p: #e5007e; --un-t: #00a79d; --un-o: #f7941d; --un-u: #7b3f98; }
+.un-card.c-p { --cc: var(--un-p); } .un-card.c-t { --cc: var(--un-t); } .un-card.c-o { --cc: var(--un-o); } .un-card.c-u { --cc: var(--un-u); }
+.un-color.c-p { --dc: var(--un-p); } .un-color.c-t { --dc: var(--un-t); } .un-color.c-o { --dc: var(--un-o); } .un-color.c-u { --dc: var(--un-u); }
+.un-color-dot.c-p { --dc: var(--un-p); } .un-color-dot.c-t { --dc: var(--un-t); } .un-color-dot.c-o { --dc: var(--un-o); } .un-color-dot.c-u { --dc: var(--un-u); }
+.un-pile.c-p { --gc: #e5007eaa; } .un-pile.c-t { --gc: #00a79daa; } .un-pile.c-o { --gc: #f7941daa; } .un-pile.c-u { --gc: #7b3f98aa; }
+.un-burst.c-p { --bc: var(--un-p); } .un-burst.c-t { --bc: var(--un-t); } .un-burst.c-o { --bc: var(--un-o); } .un-burst.c-u { --bc: var(--un-u); }
+.un-shape.s-p, .un-shape.s-t, .un-shape.s-o, .un-shape.s-u { display: none; }
+/* 暗面：桌面压暗偏紫 */
+.un-game.side-dark { box-shadow: inset 0 0 0 100vmax #2a0d3a8c; transition: box-shadow .6s; }
+.un-game { transition: box-shadow .6s; }
+.un-game.side-dark .un-pile-glow { opacity: .75; }
+/* 别人手牌朝外的那一面 */
+.un-backs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 3px; max-width: 100%; }
+.un-back-chip { font-style: normal; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 3px; font-size: 9px; font-weight: 900; line-height: 15px; text-align: center; color: #fff; background: var(--bk, #1a1a1a); border: 1px solid #ffffff99; text-shadow: 0 1px 0 #0008; }
+.un-back-chip.c-r { --bk: var(--un-r); } .un-back-chip.c-y { --bk: var(--un-y); color: #1a1a1a; text-shadow: none; } .un-back-chip.c-g { --bk: var(--un-g); } .un-back-chip.c-b { --bk: var(--un-b); }
+.un-back-chip.c-p { --bk: var(--un-p); } .un-back-chip.c-t { --bk: var(--un-t); } .un-back-chip.c-o { --bk: var(--un-o); } .un-back-chip.c-u { --bk: var(--un-u); }
+.un-back-chip.wild { background: conic-gradient(var(--un-r) 0 25%, var(--un-b) 0 50%, var(--un-y) 0 75%, var(--un-g) 0); }
+.un-opps.compact .un-backs { justify-content: flex-start; }
+.un-opps.compact .un-back-chip { min-width: 12px; height: 12px; font-size: 8px; line-height: 12px; }
+/* 翻转特效：大字 + 整个牌桌翻一下 */
+.un-burst.k-flip b { font-size: 44px; color: #fff; background: linear-gradient(90deg, var(--un-r), var(--un-u)); padding: 6px 18px; border-radius: 16px; border: 3px solid #1a1a1a; -webkit-text-stroke: 0; text-shadow: 0 3px 0 #1a1a1a; box-shadow: 0 5px 0 #1a1a1a; }
+.un-game.flipping .un-table, .un-game.flipping .un-hand { animation: un-flipturn .7s var(--un-ease); }
+@keyframes un-flipturn { 45% { transform: perspective(600px) rotateY(90deg); } 55% { transform: perspective(600px) rotateY(-90deg); } }
+.un-world { overflow-x: clip; }
+.un-opp { min-width: 0; overflow: visible; }
+.un-backs { min-width: 0; overflow: hidden; max-height: 32px; }
