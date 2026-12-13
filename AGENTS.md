@@ -26,6 +26,11 @@
 - 新游戏必须同时交付两张大厅封面图，不要只靠 `GAMES` 里的内置 `art` 顶替（内置封面曾把派对房格子撑大、两列错位）。
 - 截图在 `docs/lobby-check/`（不入库），检查报错时打开看一眼再修。
 
+## 刷新重连不能多出人（2026-12-13 起）
+
+- 改派对房、座位、重连、昵称相关代码，或上线新游戏前，跑 `npm run verify:refresh`（脚本 `scripts/verify-refresh-rejoin.mts`，先 build 并在 3400 端口启动服务器）。它逐款模拟：普通刷新、微信「刷新回到最初链接」、微信清掉 localStorage，房主和客人都不能变成新玩家、不能出现「名字2」。
+- 派对房身份统一用 `apps/web/src/party-credentials.ts` 读写（localStorage + cookie 备份），不要直接写 `localStorage.setItem("party:" …)`。
+
 ## 新游戏必须接入派对房（2026-12-04 起，用户裁定）
 
 - 大厅 `GAMES` 里的每一款游戏都必须能在派对房里玩。新游戏上线时同时完成：① `apps/server/src/party-adapters/<代号>.ts` 写接入层（参考 `lobby.ts`、`versioned.ts`、`wt.ts`）；② 在 `apps/server/src/main.ts` 的 `attachParty([...])` 列表里注册；③ 在 `apps/web/src/main.tsx` 的 `renderPartyGame` 里加 `case`，游戏组件要能接收 `{ code, token }` 直接入座。

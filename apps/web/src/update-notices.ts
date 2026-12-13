@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-13-room-refresh", date: "2026-12-13", game: "全站", title: "首页「开派对房」改名「开房间」，刷新不再多出人", text: "· 首页按钮改叫「开房间」：开一个房间，大家进来后可以一款接一款换着玩\n· 修好了在微信里刷新后变成新玩家（名字后面多个 2）、房主刷新又开了一个新房的问题" },
+  { id: "2026-12-13-room-refresh-dev", dev: true, date: "2026-12-13", game: "全站", title: "派对房刷新重连加固（Claude，反馈 #482 与刷新多人）", text: "新增 party-credentials.ts：派对 token、昵称在 localStorage 之外存 cookie 备份（微信可能清 localStorage）。大厅 /?party=new 链接点击时带一次性 t，开房后记 t→房号（12 小时 cookie），微信刷新回到最初链接时回原房间不再新开。新增 npm run verify:refresh（38 款逐款：局中刷新、回最初链接、清 localStorage、房主刷新），改前房主刷新会新开房间，改后全部通过。" },
   { id: "2026-12-11-lt", date: "2026-12-12", game: "骗子酒馆", title: "新游戏：骗子酒馆", text: "2～8 人的吹牛卡牌游戏（5 人以上用两副牌）。每轮翻一张点单，大家轮流扣下 1–3 张牌，嘴上都说是点单的货。不信就揭穿上家：有假货他喝一杯，全是真的你喝。每人 6 杯酒里藏着 1 杯毒酒，最后还坐在桌上的人赢。还有恶魔牌模式：恶魔牌只能单独出，被揭穿时出它的人没事，其他人全都要喝。人不够可以拉人机，派对房也能玩。" },
   { id: "2026-12-11-lt-dev", dev: true, date: "2026-12-12", game: "骗子酒馆", title: "骗子酒馆上线（Claude）", text: "代号 lt。机制参考 Liar's Deck 公开规则整理（D 级），本站采用六杯罚酒。新增 packages/liars-tavern（引擎+测试）、packages/shared/src/lt-protocol.ts、apps/server/src/lt-rooms.ts、party-adapters/lt.ts、apps/web/src/lt/、封面原稿与排字脚本 art-originals/liars-tavern/（Codex 绘制）、验收脚本 scripts/verify-lt-browsers.ts（普通房整局+再来一局+刷新、派对房打完回房、4 人桌、8 人桌）。5～8 人用两副牌（HR-LT-09）。恶魔牌模式（mode=devil，3 人以上生效，HR-LT-07/08）。裁定见 docs/liars-tavern/RULES.md。" },
   { id: "2026-12-12-wm-8p", date: "2026-12-12", game: "文字麻将", title: "文字麻将：最多 8 人，开始算分", text: "· 最多 8 人一起玩，人多牌也多\n· 5 人以上一局能胡好几个：胡了的人先下桌，其他人接着打（5 人胡 2 个，8 人胡 5 个）\n· 开始算分：一句话 2 分、七小对 1 分；胡别人的牌由打出的人赔，自摸翻倍、桌上每人都赔\n· 每局打完，房主可以先换个牌库再开下一局" },

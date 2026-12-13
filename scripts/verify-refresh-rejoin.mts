@@ -1,0 +1,42 @@
+// 刷新 / 重连不该多出人（2026-12-13，玩家反馈刷新后变成「柚子2」、多出第二第三个用户）。
+// 模拟三种情况：普通刷新；微信「刷新回到最初链接」；微信清掉了 localStorage（只剩 cookie）。
+// 用法：先 npm run build 并启动服务器（PORT=3400），然后 npx tsx scripts/verify-refresh-rejoin.mts [游戏代号,…]
+import {chromium, type Page, type BrowserContext} from 'playwright';
+const base=process.env.ENTRY_TEST_URL??'http://127.0.0.1:3400', only=process.argv[2]?.split(',');
+const b=await chromium.launch({...(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:process.platform==='win32'?{}:{executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'}),args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
+const mk=async(name:string)=>{const c=await b.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true});await c.grantPermissions(['microphone']);await c.addInitScript(n=>{try{if(!localStorage.getItem('zl:nickname')&&!localStorage.getItem('party-name'))localStorage.setItem('party-name',n)}catch{}},name);const p=await c.newPage();p.setDefaultTimeout(9000);return {c,p}};
+const brief=async(p:Page)=>{try{await p.getByRole('button',{name:'我看懂了'}).click({timeout:5000})}catch{}};
+const members=async(p:Page)=>{try{const l=await p.locator('.party-people-toggle').first().getAttribute('aria-label',{timeout:8000});return Number(l?.split('/')[1]??-1)}catch{return -1}};
+const dup=async(p:Page)=>(await p.evaluate(()=>document.body.innerText)).match(/(客人乙|房主甲) ?[2-9]/g)??[];
+const wipeLocal=async(c:BrowserContext,p:Page)=>{await p.evaluate(()=>localStorage.clear());void c};
+let fails=0;
+const probe=await mk('探');await probe.p.goto(base+'/?party=new');await probe.p.locator('.party-lobby').waitFor();
+const games=only??await probe.p.$$eval('.party-games button[data-game]',bs=>bs.map(x=>x.getAttribute('data-game')!));await probe.c.close();
+for(const g of games){const r:string[]=[];let bad=false;const H=await mk('房主甲'),G=await mk('客人乙');
+ const check=async(step:string)=>{const n=await members(H.p),d=[...await dup(H.p),...await dup(G.p)],asked=await G.p.getByText(/已经有人在用|名字已经有人/).count();if(n!==2||d.length||asked){bad=true;r.push(`${step}✗(人数${n}${d.length?' '+[...new Set(d)].join(','):''}${asked?' 被问同名':''})`)}};
+ try{
+  // 房主在大厅点「开房间」（链接带一次性 t），记下最初的地址
+  await H.p.goto(base);await H.p.getByRole('link',{name:'开房间'}).click();await H.p.locator('.party-lobby').waitFor();
+  const firstUrl=await H.p.evaluate(()=>performance.getEntriesByType('navigation')[0]?.name??location.href);
+  const code=new URL(H.p.url()).searchParams.get('party')!;const invite=base+'/?party='+code;
+  await G.p.goto(invite);await G.p.locator('.party-lobby').waitFor({timeout:12000});await check('加入');
+  // 房主微信刷新：回到最初的 /?party=new&t=…，应回原房间
+  await H.p.goto(firstUrl);await H.p.locator('.party-lobby').waitFor();const again=new URL(H.p.url()).searchParams.get('party');
+  if(again!==code){bad=true;r.push(`房主刷新回最初链接✗(新开了 ${again})`)}else await check('房主刷新回最初链接');
+  const C=g==='sc'?await mk('丙'):null;if(C){await C.p.goto(invite);await C.p.locator('.party-lobby').waitFor()}
+  await H.p.locator('.party-games button[data-game="'+g+'"]').click();
+  const bots=H.p.locator('.party-detail input[type=checkbox]');if(await bots.count())await bots.first().check().catch(()=>{});
+  await H.p.locator('.party-detail .party-start-button').click();await Promise.all([brief(H.p),brief(G.p)]);
+  if(C){await C.p.locator('.sc-app').waitFor();for(const s of [H,G,C])await s.p.getByRole('button',{name:'我准备好了'}).click();await H.p.getByRole('button',{name:'开始游戏'}).click()}
+  await H.p.waitForTimeout(2000);
+  if(C){/* 3 人局人数按 3 算 */}
+  const expect=C?3:2;const chk=async(s:string)=>{const n=await members(H.p),d=[...await dup(H.p),...await dup(G.p)],asked=await G.p.getByText(/已经有人在用|名字已经有人/).count();if(n!==expect||d.length||asked){bad=true;r.push(`${s}✗(人数${n}${d.length?' '+[...new Set(d)].join(','):''}${asked?' 被问同名':''})`)}};
+  for(let i=0;i<2;i++){await G.p.reload();await brief(G.p);await G.p.waitForTimeout(1200)}await chk('局中刷新×2');
+  await G.p.goto(invite);await brief(G.p);await G.p.waitForTimeout(1500);await chk('局中回最初链接');
+  await wipeLocal(G.c,G.p);await G.p.goto(invite);await brief(G.p);await G.p.waitForTimeout(2000);await chk('清掉本地存储后回来');
+  await H.p.reload();await brief(H.p);await H.p.waitForTimeout(2000);await chk('房主局中刷新');
+  if(C)await C.c.close();
+ }catch(e){bad=true;r.push('出错:'+String(e).split('\n')[0].slice(0,140))}
+ if(bad)fails++;console.log((bad?'✗ ':'✓ ')+g.padEnd(5),r.join(' '));await H.c.close();await G.c.close()}
+await b.close();
+console.log(fails?`\n${fails} 款有问题`:'\n刷新重连检查全部通过');process.exit(fails?1:0);

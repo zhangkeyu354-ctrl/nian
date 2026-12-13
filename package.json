@@ -70,6 +70,7 @@
     "verify:party-public-browsers": "tsx scripts/verify-party-public-browsers.ts",
     "verify:itb-protocol": "vitest run packages/im-the-boss/test",
     "verify:itb-browsers": "tsx scripts/verify-itb-browsers.ts",
+    "verify:refresh": "tsx scripts/verify-refresh-rejoin.mts",
     "verify:lobby": "tsx scripts/verify-lobby-display.ts"
   },
   "devDependencies": {

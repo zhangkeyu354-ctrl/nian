@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createdPartyFor, forgetPartyToken, partyName, partyToken, rememberCreatedParty, savePartyName, savePartyToken } from "./party-credentials.ts";
 import { io } from "socket.io-client";
 import { roomSyncGuard } from "./room-sync-guard.ts";
 import { GAMES } from "./GameHall.tsx";
@@ -146,7 +147,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [partyConnected, setPartyConnected] = useState(socket.connected);
   const [token, setToken] = useState(""); const [memberId, setMemberId] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null), [entry, setEntry] = useState<Enter | null>(null);
-  const [error, setError] = useState(""), [name, setName] = useState(() => localStorage.getItem("party-name") ?? "");
+  const [error, setError] = useState(""), [name, setName] = useState(() => partyName() ?? "");
   const [message, setMessage] = useState(""), [spectating, setSpectating] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false), [voiceClosing, setVoiceClosing] = useState(false), [volumes, setVolumes] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<string | null>(null), [addBots, setAddBots] = useState(false);
@@ -180,11 +181,14 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       setPartyConnected(true);
       if (joining.current) return;
       joining.current = true;
+      let retryCreate = false;
       try {
       const route = new URLSearchParams(location.search).get("party")?.toUpperCase() ?? "";
-      const target = route === "NEW" ? "" : route;
-      const prior = target ? localStorage.getItem("party:" + target) : null;
-      const savedName = localStorage.getItem("party-name");
+      const stamp = new URLSearchParams(location.search).get("t") ?? "";
+      const created = route === "NEW" ? createdPartyFor(stamp) : null;
+      const target = route === "NEW" ? (created && partyToken(created) ? created : "") : route;
+      const prior = target ? partyToken(target) : null;
+      const savedName = partyName();
       const displayName = savedName || guestNames[Math.floor(Math.random() * guestNames.length)];
       setName(displayName);
       const result = await request(target ? "party:join" : "party:create", target ? { code: target, token: prior, name: displayName, generatedName: !savedName || joinMode.current === "rename", ...(joinMode.current === "reclaim" ? { reclaim: true } : {}) } : { name: displayName, publicRoom: new URLSearchParams(location.search).get("public") === "1" });
@@ -201,10 +205,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         setError("");
         return;
       }
+      if (!result.ok && route === "NEW" && target) { forgetPartyToken(target); retryCreate = true; return; }
       if (!result.ok || !result.code || !result.token || !result.memberId || !result.snapshot) { setError(result.error ?? "无法进入派对房"); return; }
-      localStorage.setItem("party:" + result.code, result.token);
+      savePartyToken(result.code, result.token);
+      if (route === "NEW" && !target) rememberCreatedParty(stamp, result.code);
       const joinedName = result.snapshot.members.find(m => m.id === result.memberId)?.name ?? displayName;
-      localStorage.setItem("party-name", joinedName);
+      savePartyName(joinedName);
       joinedCode.current = result.code;
       joinedMemberId.current = result.memberId;
       previous.current = result.snapshot;
@@ -213,6 +219,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       setEntry(result.enter ?? null); setSpectating(result.snapshot.status.type === "IN_GAME" && !result.enter ? "本局进行中，下一局一起玩" : ""); setError("");
       if (!result.enter) history.replaceState(null, "", "/?party=" + result.code);
       } finally { joining.current = false; }
+      if (retryCreate) void onConnect();
     };
     joinParty.current = () => void onConnect();
     const onReclaim = (result: { game: string; code: string; token?: string; error?: string }) => {
@@ -220,7 +227,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       pendingReclaim.current = "";
       setReclaimWaiting(false);
       if (!result.token) { setError(result.error ?? "房主未同意"); return; }
-      localStorage.setItem("party:" + result.code, result.token);
+      savePartyToken(result.code, result.token);
       void onConnect();
     };
     const onUpdate = (next: Snapshot) => {
@@ -240,11 +247,11 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     const onLaunch = (value: { game: string }) => { const card = document.querySelector(`[data-game="${value.game}"] .party-cover`)?.getBoundingClientRect(); const targetY = innerHeight / 2 - 100; setLaunch({ game: value.game, step: 1, x: card ? card.left + card.width / 2 - innerWidth / 2 : 0, y: card ? card.top + card.height / 2 - targetY : 100, scale: card ? Math.min(1, card.width / Math.min(350, innerWidth - 36)) : .7 }); setTimeout(() => setLaunch(current => current?.game === value.game ? { ...current, step: 0 } : current), 900); };
     const onEnter = (value: Enter) => { setSelected(value.game); if (entryTimer.current) clearTimeout(entryTimer.current); entryTimer.current = window.setTimeout(() => { setEntry(value); setSpectating(""); setLaunch(null); }, 1150); };
     const onSpectate = (value: { message: string }) => { setSpectating(value.message); setEntry(null); if (entryTimer.current) clearTimeout(entryTimer.current); entryTimer.current = window.setTimeout(() => setLaunch(null), 1150); };
-    const onKicked = () => { voice.leave(); localStorage.removeItem("party:" + joinedCode.current); if (entryTimer.current) clearTimeout(entryTimer.current); socket.disconnect(); setError("你已被房主移出派对房"); setSnapshot(null); setEntry(null); setLaunch(null); };
+    const onKicked = () => { voice.leave(); forgetPartyToken(joinedCode.current); if (entryTimer.current) clearTimeout(entryTimer.current); socket.disconnect(); setError("你已被房主移出派对房"); setSnapshot(null); setEntry(null); setLaunch(null); };
     const onReplaced = () => { voice.leave(); if (entryTimer.current) clearTimeout(entryTimer.current); socket.disconnect(); setError("此派对身份已在另一处打开"); setSnapshot(null); setEntry(null); setLaunch(null); };
     const onReclaimReplaced = (result: { game: string; code: string }) => {
       if (result.game !== "party" || result.code !== joinedCode.current) return;
-      localStorage.removeItem("party:" + result.code);
+      forgetPartyToken(result.code);
       onReplaced();
       setError("座位已在其他设备登录");
     };
@@ -259,7 +266,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     socket.on("party:swap-result", onSwapResult);
     const stopGuard = roomSyncGuard(socket, "party", () => joinedCode.current, () => previous.current?.version, async () => {
       const roomCode = joinedCode.current;
-      const credential = roomCode ? localStorage.getItem("party:" + roomCode) : null;
+      const credential = roomCode ? partyToken(roomCode) : null;
       if (!roomCode || !credential) return;
       const result = await request("party:sync", { code: roomCode, token: credential });
       if (!result.ok || !result.snapshot) { setError(result.error ?? "派对同步失败"); return; }
@@ -300,7 +307,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     } finally { starting.current = false; setStartPending(false); }
   };
   const sendChat = async () => { if (!message.trim()) return; const answer = await request("party:chat", { code, token, text: message }); if (answer.ok) setMessage(""); else setError(answer.error ?? "发送失败"); };
-  const rename = async () => { const clean = name.trim(); if (!clean) { setError("请填写昵称"); return; } if (snapshot?.members.some(m => m.id !== memberId && m.name === clean)) { setError("这个名字已经有人用了，换一个吧"); return; } const answer = await request("party:rename", { code, token, name }); if (answer.ok) localStorage.setItem("party-name", name); else setError(answer.error ?? "改名失败"); };
+  const rename = async () => { const clean = name.trim(); if (!clean) { setError("请填写昵称"); return; } if (snapshot?.members.some(m => m.id !== memberId && m.name === clean)) { setError("这个名字已经有人用了，换一个吧"); return; } const answer = await request("party:rename", { code, token, name }); if (answer.ok) savePartyName(name); else setError(answer.error ?? "改名失败"); };
   const saveSettings = async () => { const answer = await request("party:settings", { code, token, ...settingsDraft }); if (answer.ok) { setSettingsOpen(false); setError(""); } else setError(answer.error ?? "保存房间信息失败"); };
   const copyText = async (text: string) => {
     try { await navigator.clipboard.writeText(text); return true; } catch { /* 微信等环境可能禁止 */ }
@@ -312,7 +319,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const selectGame = (game: GameInfo) => { setSelected(game.game); setAddBots(game.bots && onlineCount < game.min); void request("party:looking", { code, token, game: game.game }); };
   const closeGame = () => { setSelected(null); void request("party:looking", { code, token, game: null }); };
   const cancelLaunch = () => { void back(); setLaunch(null); };
-  const leave = async () => { const answer = await request("party:leave", { code, token }); if (!answer.ok) { setError(answer.error ?? "离开失败"); return; } voice.leave(); localStorage.removeItem("party:" + code); location.assign("/"); };
+  const leave = async () => { const answer = await request("party:leave", { code, token }); if (!answer.ok) { setError(answer.error ?? "离开失败"); return; } voice.leave(); forgetPartyToken(code); location.assign("/"); };
   const transfer = async (id: string) => { const answer = await request("party:transfer-host", { code, token, memberId: id }); if (!answer.ok) setError(answer.error ?? "转让失败"); };
   const gameMode = snapshot?.status.type === "IN_GAME";
   useRoomErrorToast(error);
@@ -384,7 +391,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       <button type="button" onClick={() => { joinMode.current = "rename"; setNameTaken(""); joinParty.current(); }}>我是新玩家，换个名字加入</button>
       <button type="button" onClick={() => { joinMode.current = "reclaim"; setNameTaken(""); joinParty.current(); }}>那就是我，在新设备上接回座位</button>
     </section> : !error && <p>正在进入派对房…</p>}{error && <>
-      {partyConnected && <form className="party-card-rename" onSubmit={event => { event.preventDefault(); localStorage.setItem("party-name", name.trim()); joinParty.current(); }}>
+      {partyConnected && <form className="party-card-rename" onSubmit={event => { event.preventDefault(); savePartyName(name.trim()); joinParty.current(); }}>
         <label htmlFor="party-retry-name">昵称</label><div><input id="party-retry-name" value={name} onChange={event => setName(event.target.value)} maxLength={16} required /><button type="submit">加入派对房</button></div>
       </form>}
       <a href="/">回游戏大厅</a>
