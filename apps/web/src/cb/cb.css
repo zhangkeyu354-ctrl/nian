@@ -594,3 +594,14 @@
 @media (min-width: 1100px) and (min-height: 600px) {
   .cb-world .cb-row.mine.c7, .cb-world .cb-row.mine.c8 { display: grid; grid-template-columns: repeat(4, auto); justify-content: center; }
 }
+
+/* 结算缩略牌（2026-12-13 打磨）：不再用溢出牌边的圆点，整张牌做底色，数字一律清楚 */
+.cb-world .cb-card.xs { --w: 28px; background: #fbf5e7; color: var(--cb-ink); }
+.cb-world .cb-card.xs .cb-num { width: auto; font-size: 15px; color: var(--cb-ink); }
+.cb-world .cb-card.xs .cb-num i { display: none; }
+.cb-world .cb-card.xs.face.pw-peek { background: #f3d58a; }
+.cb-world .cb-card.xs.face.pw-spy { background: #bcd8d2; }
+.cb-world .cb-card.xs.face.pw-swap { background: #f1c1b3; }
+.cb-world .cb-card.xs.face.v0 { background: var(--cb-teal); }
+.cb-world .cb-card.xs.face.v13 { background: var(--cb-ink); border-color: #efe6d299; }
+.cb-world .cb-card.xs.face.v0 .cb-num, .cb-world .cb-card.xs.face.v13 .cb-num { color: var(--cb-paper); }

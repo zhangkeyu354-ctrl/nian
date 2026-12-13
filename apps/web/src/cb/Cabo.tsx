@@ -684,7 +684,6 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
           </div>
         </div>
       )}
-      {!party && null}
     </div>
   );
 }
@@ -726,7 +725,6 @@ function RoundSheet({ snap, v, r, me, busy, send }: { net: Net; snap: CBRoomSnap
         {v.players[me].ready
           ? <button className="cb-btn cb-primary" disabled>等{wait.join("、")}…</button>
           : <button className="cb-btn cb-primary" data-testid="cb-next" disabled={busy} onClick={() => send({ type: "READY" })}>继续下一局</button>}
-        {snap.players.length > 0 && null}
       </div>
     </div>
   );
@@ -738,7 +736,8 @@ function Final({ net, snap, party, me }: { net: Net; snap: CBRoomSnapshot; party
   const ranking = v.ranking ?? v.players.map((_, i) => i);
   const host = snap.players.find((p) => p.playerId === snap.mySeat)?.host;
   const best = v.players[ranking[0]].total;
-  const winners = ranking.filter((i) => v.players[i].total === best);
+  // 总分平局比最后一局得分（规则 2.7），和名次排序保持一致
+  const winners = ranking.filter((i) => v.players[i].total === best && r.scores[i] === r.scores[ranking[0]]);
   const [showLast, setShowLast] = useState(true);
   useEffect(() => { cbSound(winners.includes(me) ? "win" : "flip"); feel(winners.includes(me) ? "win" : "lose", { sound: false }); }, []);
   return (

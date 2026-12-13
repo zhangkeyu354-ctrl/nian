@@ -37,6 +37,12 @@ export function botMove(s: CBState, seat: number, rand: () => number): Command |
   }
   if (s.phase === "DRAWN" && s.drawn) {
     const v = s.drawn.c.v;
+    // 自己已知有两张以上同点数、且合起来比新牌大：一次换掉（官方「一次换多张」）
+    const groups = new Map<number, number[]>();
+    mine.forEach((x, i) => { if (x !== null) groups.set(x, [...(groups.get(x) ?? []), i]); });
+    let multi: number[] | null = null;
+    for (const [x, idx] of groups) if (idx.length >= 2 && x * idx.length > v + 2 && (!multi || x * idx.length > mine[multi[0]]! * multi.length)) multi = idx;
+    if (multi) return act({ type: "REPLACE", idx: multi });
     const better = worst >= 0 && mine[worst]! > v;
     if (s.drawn.from === "discard") return act({ type: "REPLACE", idx: [better || !unknown.length ? worst : unknown[0]] });
     if (better && mine[worst]! - v >= 2) return act({ type: "REPLACE", idx: [worst] });
