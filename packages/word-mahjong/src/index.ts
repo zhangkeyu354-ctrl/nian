@@ -36,7 +36,7 @@ export function deckSpec(players = 4): DeckSpec {
   return { size, specials: Math.ceil(size / 68), skeleton: Math.round(3 * f), maxCopies: Math.round(4 * f), packTiles: Math.round(16 * f) };
 }
 /** 一局最多胡几个人：4 人以下 1 个，之后每多 1 人多 1 个（胡了的人离场，其余人接着打） */
-export const huLimit = (players: number) => Math.max(1, players - 3);
+export const huLimit = (players: number, multi = true) => (multi ? Math.max(1, players - 3) : 1);
 /** 每种胡法的分数（点炮的人赔这么多；自摸翻倍，还在场的每人都赔） */
 export const MODE_POINTS: Record<"sentence" | "pairs" | "words32", number> = { sentence: 2, pairs: 1, words32: 1 };
 /** 别人打出牌后，大家决定胡/吃/过的时间 */
@@ -76,12 +76,14 @@ export interface WMRules {
   modes: Mode[];
   /** 主题字库（第 2 版配牌才生效），最多 MAX_PACKS 个 */
   packs: PackId[];
+  /** 多人胡：true=5 人以上能胡 n-3 个（默认）；false=一局只胡一个人 */
+  multiHu: boolean;
   /** 配牌版本：缺省=第 1 版（旧存档重放用），2=基础牌库（骨架字＋两字词）＋主题字库，3=换掉难搭配字的词表。只在开局快照里出现 */
   deck?: 2 | 3;
 }
 /** 新开的局用的配牌版本 */
 export const DECK_VERSION = 3 as const;
-export const DEFAULT_RULES: WMRules = { pool: "spoken", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"], packs: [] };
+export const DEFAULT_RULES: WMRules = { pool: "spoken", chi: "next", specials: true, modes: ["sentence", "pairs", "words32"], packs: [], multiHu: true };
 export const CHI_NAME: Record<ChiRule, string> = { next: "只吃上家", all: "谁的都能吃" };
 /** 规范化设置（旧房间、坏数据都按默认补齐） */
 export function normalizeRules(r: Partial<WMRules> | null | undefined): WMRules {
@@ -90,7 +92,7 @@ export function normalizeRules(r: Partial<WMRules> | null | undefined): WMRules 
   const specials = r?.specials === false ? false : true;
   const modes = MODES.filter((m) => Array.isArray(r?.modes) && r!.modes.includes(m));
   const packs = PACK_IDS.filter((p) => Array.isArray(r?.packs) && r!.packs.includes(p)).slice(0, MAX_PACKS);
-  return { pool, chi, specials, modes: modes.length ? modes : [...DEFAULT_RULES.modes], packs, ...(r?.deck === 2 || r?.deck === 3 ? { deck: r.deck } : {}) };
+  return { pool, chi, specials, modes: modes.length ? modes : [...DEFAULT_RULES.modes], packs, multiHu: r?.multiHu === false ? false : true, ...(r?.deck === 2 || r?.deck === 3 ? { deck: r.deck } : {}) };
 }
 
 /** 提出胡牌时交给大家看的排列 */
@@ -476,7 +478,7 @@ function finishVote(s: WMState, now: number) {
     s.hus.push({ who: v.who, from: v.from, decl: v.decl, tiles: v.tiles, text: v.text, points: pay[v.who], pay });
     s.vote = null;
     s.deadline = null;
-    const more = s.hus.length < huLimit(s.players.length);
+    const more = s.hus.length < huLimit(s.players.length, s.rules.multiHu);
     push(s, { t: "WIN", who: v.who, points: pay[v.who], more });
     if (more) {
       // 胡了的人离场，从他的下家接着打
@@ -645,7 +647,7 @@ export function viewForWM(s: WMState, seat: number): WMView {
     myRejected: seat >= 0 ? s.rejected[seat] : null,
     result: s.result,
     hus: s.hus,
-    huLimit: huLimit(s.players.length),
+    huLimit: huLimit(s.players.length, s.rules.multiHu),
     hands: s.phase === "FINISHED" ? s.players.map((p) => p.hand) : null,
     deadline: s.deadline,
     events: s.events,

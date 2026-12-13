@@ -151,7 +151,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
         <ol>
           <li>每人 13 张字牌，轮到你摸一张、打一张。手牌可以按住拖动排顺序。</li>
           <li>14 张凑成{snap.rules.modes.map((m, k) => <span key={m}>{k ? "、" : ""}<b>{MODE_NAME[m]}</b>（{MODE_HINT[m]}）</span>)}，就能喊胡。</li>
-          <li>算不算数全桌审判：准了不少于驳回，就胡了。{n > 4 ? `${n} 人局能胡 ${huLimit(n)} 个人，胡了的离场，其余人接着打。` : ""}</li>
+          <li>算不算数全桌审判：准了不少于驳回，就胡了。{n > 4 && snap.rules.multiHu ? `${n} 人局能胡 ${huLimit(n)} 个人，胡了的离场，其余人接着打。` : "有一个人胡了这局就结束。"}</li>
         </ol>
         <button className="wm-btn wm-ghost" onClick={() => setRules(true)}>完整规则</button>
       </section>
@@ -172,7 +172,7 @@ const fmtScore = (n: number) => (n > 0 ? "+" + n : String(n));
 /** 房间设置：主题字库、胡法、吃牌、特殊牌。房主可改，其他人只看 */
 function Settings({ snap, host, act, between = false }: { snap: WMRoomSnapshot; host: boolean; act: (a: Parameters<Net["lobby"]>[0]) => Promise<void>; between?: boolean }) {
   const r = snap.rules;
-  const setRules = (patch: Partial<Pick<WMRules, "chi" | "specials" | "modes" | "packs">>) => act({ type: "SET_RULES", rules: patch });
+  const setRules = (patch: Partial<Pick<WMRules, "chi" | "specials" | "modes" | "packs" | "multiHu">>) => act({ type: "SET_RULES", rules: patch });
   const togglePack = (id: PackId) => {
     const on = r.packs.includes(id);
     if (!on && r.packs.length >= MAX_PACKS) { toast(`主题字库最多选 ${MAX_PACKS} 个`, "warn", 1600); return; }
@@ -222,6 +222,16 @@ function Settings({ snap, host, act, between = false }: { snap: WMRoomSnapshot; 
         </div>
         <small className="wm-set-hint">{r.chi === "next" ? "只有下家能吃上家刚打的牌" : "谁都能吃刚打出的牌，离出牌人近的先吃"}</small>
       </div>
+      <div className="wm-set" data-testid="wm-multi-hu">
+        <span className="wm-set-label">胡几个</span>
+        <div className="wm-switch2" role="radiogroup">
+          {([true, false] as const).map((m) => (
+            <button key={String(m)} role="radio" aria-checked={r.multiHu === m} className={"wm-btn" + (r.multiHu === m ? " on" : "")} disabled={!host} data-testid={"wm-set-multihu-" + (m ? "on" : "off")}
+              onClick={() => { if (r.multiHu !== m) void setRules({ multiHu: m }); }}>{m ? "多人胡" : "只胡一个"}</button>
+          ))}
+        </div>
+        <small className="wm-set-hint">{r.multiHu ? "5 人局胡 2 个、6 人胡 3 个……胡了的离场，其余人接着打（4 人及以下只胡 1 个）" : "不管几个人，有一个人胡了这局就结束"}</small>
+      </div>
       <div className="wm-set" data-testid="wm-specials">
         <span className="wm-set-label">特殊牌</span>
         <div className="wm-switch2" role="radiogroup">
@@ -243,7 +253,7 @@ function RulesModal({ rules, players, onClose }: { rules: WMRules; players: numb
     <div className="wm-modal" role="dialog" aria-label="文字麻将规则" onClick={onClose}>
       <div className="wm-modal-card" onClick={(e) => e.stopPropagation()}>
         <h3>文字麻将规则</h3>
-        <p className="wm-hint">以下按本房间设置：{rules.packs.length ? "主题：" + rules.packs.map((p) => PACKS[p].name).join("、") : "基础牌库"} · {rules.modes.map((m) => MODE_NAME[m]).join("、")} · {CHI_NAME[rules.chi]} · {rules.specials ? "有特殊牌" : "无特殊牌"}</p>
+        <p className="wm-hint">以下按本房间设置：{rules.packs.length ? "主题：" + rules.packs.map((p) => PACKS[p].name).join("、") : "基础牌库"} · {rules.modes.map((m) => MODE_NAME[m]).join("、")} · {CHI_NAME[rules.chi]} · {rules.specials ? "有特殊牌" : "无特殊牌"} · {rules.multiHu ? "多人胡" : "只胡一个"}</p>
         <ul>
           <li>{n} 人局{rules.specials ? `一副 ${d.size} 张：汉字 ${d.size - 2 * d.specials} 张，白板 ${d.specials} 张，左箭头 ${d.specials} 张。` : `一副 ${d.size} 张全是汉字，没有特殊牌。`}4 人以下 136 张，每多 1 人加 34 张。每局重新配：「{SKELETON}」这 {SKELETON.length} 个常用字固定各 {d.skeleton} 张，{rules.packs.length ? `每个主题字库约 ${d.packTiles} 张，` : ""}其余按常用词成对放进去，同一个字最多 {d.maxCopies} 张。</li>
           <li>{MIN_PLAYERS}–{MAX_PLAYERS} 人。每人 13 张，庄家先摸。轮到你自动摸一张，然后可以胡，或打出一张。手牌随时可以按住拖动排顺序。</li>

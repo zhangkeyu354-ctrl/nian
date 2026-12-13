@@ -52,7 +52,7 @@ export type WMLobbyAction =
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
   | { type: "SET_POOL"; pool: CharPoolId }
-  | { type: "SET_RULES"; rules: Partial<Pick<WMRules, "chi" | "specials" | "modes" | "packs">> }
+  | { type: "SET_RULES"; rules: Partial<Pick<WMRules, "chi" | "specials" | "modes" | "packs" | "multiHu">> }
   | { type: "START" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面出牌 */

@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-14-wm-hu", date: "2026-12-14", game: "文字麻将", title: "文字麻将：房主可选胡几个人", text: "· 房间设置新增「胡几个」：多人胡（5 人胡 2 个、6 人胡 3 个……）或只胡一个\n· 选「只胡一个」时，有一个人胡了这局就结束" },
+  { id: "2026-12-14-wm-hu-dev", dev: true, date: "2026-12-14", game: "文字麻将", title: "文字麻将多人胡开关（Claude，玩家反馈）", text: "WMRules 加 multiHu（默认 true，旧房间按 true）；huLimit(players, multi) false 时恒为 1。服务端 SET_RULES 校验并保存 multiHu，房间设置加「胡几个」分段（wm-set-multihu-on/off），规则说明同步。单测补用例，word-mahjong+server 测试与 tsc 通过。" },
   { id: "2026-12-14-cb-open", date: "2026-12-14", game: "卡波", title: "卡波：新增明牌简单版", text: "· 房间设置里可选版本：记忆版（默认，全部扣着）或明牌简单版\n· 明牌简单版：从弃牌堆拿的牌明着放，换牌失败、拍错的牌翻开留在桌上" },
   { id: "2026-12-14-cb-open-dev", dev: true, date: "2026-12-14", game: "卡波", title: "卡波恢复明牌版作为可选版本（Claude，用户要求）", text: "normalizeRules expert 改为 r?.expert !== false（默认仍记忆版）。房间设置加「版本」分段：记忆版/明牌简单版（cb-mode-memory/cb-mode-open）。规则弹窗、顶栏、换牌失败提示按 expert 切换文字。engine.test 恢复明牌断言并加默认值测试，37 项通过，tsc 通过。" },
   { id: "2026-12-13-broadcast-dev", dev: true, date: "2026-12-13", game: "全站", title: "站长维护广播（Claude，用户要求）", text: "POST /api/admin/broadcast?key=（STATUS_KEY 或 FEEDBACK_KEY，没密钥一律 403），body {text≤200, minutes 1–180} 或 {clear:true}；只存内存，服务器重启自动消失。经 /site 频道推送，后进页面的人连上时补发。UpdateBanner 顶部黄条带倒计时，可收起；本地构建也连 /site。状态页输对密钥后出现「维护广播」卡片（预设 15 分钟维护文案、5/10/15/30 分钟、撤回）。不写玩家公告。" },

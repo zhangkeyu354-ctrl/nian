@@ -447,7 +447,7 @@ describe("房间设置", () => {
   });
   it("旧调用不传设置：保持旧规则", () => {
     const s = game(2);
-    expect(s.rules).toEqual({ pool: "written", chi: "next", specials: true, modes: ["sentence", "pairs"], packs: [] });
+    expect(s.rules).toEqual({ pool: "written", chi: "next", specials: true, modes: ["sentence", "pairs"], packs: [], multiHu: true });
   });
 });
 
@@ -485,7 +485,10 @@ describe("8 人版：牌库随人数扩大", () => {
 
 describe("算分与多人续胡", () => {
   it("可胡人数 = 人数 − 3，至少 1 个", () => {
-    expect([2, 3, 4, 5, 6, 7, 8].map(huLimit)).toEqual([1, 1, 1, 2, 3, 4, 5]);
+    expect([2, 3, 4, 5, 6, 7, 8].map((n) => huLimit(n))).toEqual([1, 1, 1, 2, 3, 4, 5]);
+    expect([2, 5, 8].map((n) => huLimit(n, false))).toEqual([1, 1, 1]);
+    expect(normalizeRules({}).multiHu).toBe(true);
+    expect(normalizeRules({ multiHu: false }).multiHu).toBe(false);
   });
   it("一句话自摸：在场每人赔 4 分", () => {
     let s = selfCall(4);
