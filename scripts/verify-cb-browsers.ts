@@ -76,6 +76,7 @@ async function step(p: Page, k: number): Promise<boolean> {
   if (await p.getByTestId("cb-look").count() && await p.getByTestId("cb-look").isVisible()) {
     const cards = p.locator(".cb-me .cb-card");
     for (let i = 0; i < 3 && !(await p.getByTestId("cb-look").isEnabled()); i++) await cards.nth(i).click();
+    await shot(p, "12-选中牌标识");
     await p.getByTestId("cb-look").click();
     return true;
   }

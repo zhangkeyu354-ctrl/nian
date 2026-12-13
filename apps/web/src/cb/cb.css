@@ -607,3 +607,23 @@
 .cb-world .cb-card.xs.face.v0 .cb-num, .cb-world .cb-card.xs.face.v13 .cb-num { color: var(--cb-paper); }
 .cb-world .cb-badge.cb-sum { background: var(--cb-ochre, #d9a441); color: var(--cb-ink); font-size: 13px; animation: cb-sum-in .4s .3s both cubic-bezier(.3,1.4,.5,1); }
 @keyframes cb-sum-in { from { transform: scale(.4); opacity: 0; } }
+
+/* 选中的牌（2026-12-13 用户反馈：不够清楚）：明黄粗框 + 抬高放大 + 右上角对勾，一眼看出选了哪几张 */
+.cb-world .cb-card.sel {
+  transform: translateY(-10px) scale(1.06); z-index: 3; outline: none;
+  border-color: #ffd54a;
+  box-shadow: 0 0 0 3px #ffd54a, 0 0 18px 4px #ffd54acc, 0 8px 0 var(--cb-ink);
+}
+.cb-world .cb-card.sm.sel { transform: translateY(-6px) scale(1.06); box-shadow: 0 0 0 2.5px #ffd54a, 0 0 12px 3px #ffd54acc; }
+.cb-world .cb-card.sel::after {
+  content: "✓"; position: absolute; top: -10px; right: -10px; z-index: 4;
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: #ffd54a; color: var(--cb-ink); font: 900 15px/1 system-ui, sans-serif;
+  border: 2px solid var(--cb-ink); animation: cb-sel-pop .22s cubic-bezier(.3,1.6,.5,1);
+}
+.cb-world .cb-card.sm.sel::after { width: 18px; height: 18px; font-size: 11px; top: -8px; right: -8px; }
+.cb-world .cb-card.sel .cb-tag { display: none; }
+@keyframes cb-sel-pop { from { transform: scale(0); } }
+/* 可点但没选的牌只留淡淡的虚线，和选中的亮黄框拉开差距 */
+.cb-world .cb-me.picking .cb-card.tap:not(.sel), .cb-world .cb-opp .cb-card.tap:not(.sel) { outline: 1.5px dashed #ffffff55; outline-offset: 3px; }
+.cb-world .cb-card.tap.sel { outline: none; }
