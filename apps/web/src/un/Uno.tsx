@@ -10,6 +10,7 @@ import { setSoundOn, soundOn } from "../drawing/feel.ts";
 import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { getNickname } from "../nickname.ts";
 import { unSound } from "./sfx.ts";
+import { cardArt, type UNColor, type UNFace } from "./card-art.ts";
 import { createUNRoom, useUNRoom } from "./un-net.ts";
 import "./uno.css";
 
@@ -60,7 +61,27 @@ const SYMBOL: Partial<Record<Card["k"], string>> = { skip: "⊘", rev: "⇄", d2
 const label = (c: Card) => (c.k === "n" ? String(c.v) : SYMBOL[c.k] ?? "");
 export const cardText = (c: Card) => (c.c ? COLOR_NAME[c.c] : "") + (c.k === "n" ? String(c.v) : KIND_NAME[c.k]);
 
+/** 经典牌用 Codex 复刻的 SVG；无情版专属牌暂用占位画法 */
+const COLOR_EN: Record<Color, UNColor> = { r: "red", y: "yellow", g: "green", b: "blue" };
+const FACE_OF: Partial<Record<Card["k"], UNFace>> = { skip: "skip", rev: "reverse", d2: "draw2", w: "wild", w4: "wild-draw4" };
+function artFor(card: Card | null): string | null {
+  if (!card) return cardArt(null, "back");
+  if (card.k === "n") return cardArt(COLOR_EN[card.c!], String(card.v) as UNFace);
+  const f = FACE_OF[card.k];
+  if (!f) return null;
+  return isWild(card.k) ? cardArt(null, f) : cardArt(COLOR_EN[card.c!], f);
+}
+
 function CardFace({ card, size = "md", dim, lift, onClick, tid }: { card: Card | null; size?: "sm" | "md" | "lg"; dim?: boolean; lift?: boolean; onClick?: () => void; tid?: string }) {
+  const art = artFor(card);
+  if (art) {
+    const cls = "un-card art " + size + (dim ? " dim" : "") + (lift ? " lift" : "") + (onClick ? " tap" : "");
+    const img = <img src={art} alt="" draggable={false} />;
+    const aria = card ? cardText(card) : "牌背";
+    return onClick
+      ? <button type="button" className={cls} data-tid={tid} aria-label={aria} onClick={onClick}>{img}</button>
+      : <span className={cls} aria-label={aria}>{img}</span>;
+  }
   if (!card) return <span className={"un-card back " + size} aria-label="牌背"><span className="un-back-oval"><b>UNO</b></span></span>;
   const wild = isWild(card.k);
   const t = label(card);
