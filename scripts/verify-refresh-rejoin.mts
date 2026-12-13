@@ -1,5 +1,5 @@
 // 刷新 / 重连不该多出人（2026-12-13，玩家反馈刷新后变成「柚子2」、多出第二第三个用户）。
-// 模拟三种情况：普通刷新；微信「刷新回到最初链接」；微信清掉了 localStorage（只剩 cookie）。
+// 模拟：普通刷新；微信「刷新回到最初链接」；微信清掉了 localStorage（只剩 cookie）；回首页后用游戏房号再进。
 // 用法：先 npm run build 并启动服务器（PORT=3400），然后 npx tsx scripts/verify-refresh-rejoin.mts [游戏代号,…]
 import {chromium, type Page, type BrowserContext} from 'playwright';
 const base=process.env.ENTRY_TEST_URL??'http://127.0.0.1:3400', only=process.argv[2]?.split(',');
@@ -34,6 +34,10 @@ for(const g of games){const r:string[]=[];let bad=false;const H=await mk('房主
   for(let i=0;i<2;i++){await G.p.reload();await brief(G.p);await G.p.waitForTimeout(1200)}await chk('局中刷新×2');
   await G.p.goto(invite);await brief(G.p);await G.p.waitForTimeout(1500);await chk('局中回最初链接');
   await wipeLocal(G.c,G.p);await G.p.goto(invite);await brief(G.p);await G.p.waitForTimeout(2000);await chk('清掉本地存储后回来');
+  // 微信刷新回到首页后，用游戏房号（不是派对房号）再进去：要回到派对房原座位，不能单独进游戏变成新玩家
+  const gameCode=new URL(G.p.url()).searchParams.get('room');
+  if(gameCode){await G.p.goto(base);await G.p.getByTestId('hall-code').fill(gameCode);await G.p.getByTestId('hall-join').click();await G.p.waitForTimeout(2500);await brief(G.p);
+   if(!new URL(G.p.url()).searchParams.get('party')){bad=true;r.push('用游戏房号再进✗(没回派对房)')}else await chk('用游戏房号再进')}
   await H.p.reload();await brief(H.p);await H.p.waitForTimeout(2000);await chk('房主局中刷新');
   if(C)await C.c.close();
  }catch(e){bad=true;r.push('出错:'+String(e).split('\n')[0].slice(0,140))}

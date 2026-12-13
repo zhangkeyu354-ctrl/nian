@@ -69,3 +69,35 @@ export function stampNewPartyLinks() {
     link.href = url.pathname + url.search;
   }, true);
 }
+
+/**
+ * 全站座位凭证备份（2026-12-13）：各游戏把座位 token 存在 localStorage（如 `lt-seat-ABCD`、`itb-token-ABCD`、`rk:ABCD`），
+ * 微信清掉 localStorage 后再进房间就会被当成新玩家，出现第二、第三个自己。
+ * 这里在 localStorage 层统一给这类键加一份 cookie 备份（1 天），读不到时从 cookie 找回；昵称也备份，免得变成随机名。
+ */
+const SEAT_KEY = /^(?:[a-z]{2,5}-(?:seat|token)-[A-Z0-9]{4,8}|party:[A-Z0-9]{4,8}|[a-z][a-z-]{1,11}:[A-Z0-9]{4,8}|zl:nickname)$/;
+const seatCookie = (key: string) => "zl_s_" + key.replace(/[^A-Za-z0-9]/g, "_");
+let seatBackupInstalled = false;
+export function installSeatBackup() {
+  if (seatBackupInstalled || typeof Storage === "undefined") return;
+  seatBackupInstalled = true;
+  let store: Storage;
+  try { store = localStorage; } catch { return; }
+  const proto = Object.getPrototypeOf(store) as Storage;
+  const get = proto.getItem, set = proto.setItem, remove = proto.removeItem;
+  proto.getItem = function (this: Storage, key: string) {
+    const value = get.call(this, key);
+    if (value !== null || this !== store || !SEAT_KEY.test(key)) return value;
+    const backup = readCookie(seatCookie(key));
+    if (backup) { try { set.call(this, key, backup); } catch { /* ignore */ } }
+    return backup;
+  };
+  proto.setItem = function (this: Storage, key: string, value: string) {
+    set.call(this, key, value);
+    if (this === store && SEAT_KEY.test(key)) writeCookie(seatCookie(key), String(value), key === "zl:nickname" ? 365 * DAY : DAY);
+  };
+  proto.removeItem = function (this: Storage, key: string) {
+    remove.call(this, key);
+    if (this === store && SEAT_KEY.test(key)) writeCookie(seatCookie(key), null);
+  };
+}

@@ -294,6 +294,14 @@ const http = createServer((req, res) => {
       ["wt", () => !!wtStore?.hasRoom(code)],
       ["ba", () => has(baStore.rooms)],
     ];
+    // 派对房里正在玩的游戏房号：带回派对房，不要单独进游戏（否则会被当成新玩家，多出第二、第三个自己）
+    for (const [partyCode, partyRoom] of partyStore.rooms as Map<string, { members: unknown[]; status: { type: string; code?: string } }>) {
+      if (partyRoom.members.length && partyRoom.status.type === "IN_GAME" && partyRoom.status.code === code) {
+        const viaParty = { kind: "party" as const, url: `/?party=${partyCode}` };
+        res.end(JSON.stringify({ code, matches: [viaParty], ...viaParty }));
+        return;
+      }
+    }
     const found = locateRoom(code, { party: c => { if (!partyStore.rooms.get(c)?.members.length) return false; if (!token) return true; try { partyStore.auth(c, token); return true; } catch { return false; } }, games });
     if (!found.matches.length) { res.statusCode = 404; res.end(JSON.stringify({ error: "没找到这个房间，可能已经结束了", code: found.code, matches: [] })); }
     else res.end(JSON.stringify(found));
