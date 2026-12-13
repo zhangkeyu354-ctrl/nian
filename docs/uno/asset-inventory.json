@@ -5,7 +5,7 @@
   },
   {
     "path": "apps/web/public/assets/un/cards/back.svg",
-    "bytes": 4227
+    "bytes": 2319
   },
   {
     "path": "apps/web/public/assets/un/cards/blue-0.svg",
@@ -49,7 +49,7 @@
   },
   {
     "path": "apps/web/public/assets/un/cards/blue-draw2.svg",
-    "bytes": 2890
+    "bytes": 1624
   },
   {
     "path": "apps/web/public/assets/un/cards/blue-reverse.svg",
@@ -101,7 +101,7 @@
   },
   {
     "path": "apps/web/public/assets/un/cards/green-draw2.svg",
-    "bytes": 2875
+    "bytes": 1609
   },
   {
     "path": "apps/web/public/assets/un/cards/green-reverse.svg",
@@ -110,6 +110,82 @@
   {
     "path": "apps/web/public/assets/un/cards/green-skip.svg",
     "bytes": 1783
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-color-roulette.svg",
+    "bytes": 5665
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-colored-draw4-blue.svg",
+    "bytes": 1882
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-colored-draw4-green.svg",
+    "bytes": 1867
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-colored-draw4-red.svg",
+    "bytes": 1868
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-colored-draw4-yellow.svg",
+    "bytes": 1877
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-colored-draw4.svg",
+    "bytes": 1864
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-discard-color-blue.svg",
+    "bytes": 4096
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-discard-color-green.svg",
+    "bytes": 4081
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-discard-color-red.svg",
+    "bytes": 4082
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-discard-color-yellow.svg",
+    "bytes": 4091
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-discard-color.svg",
+    "bytes": 4075
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-draw10.svg",
+    "bytes": 3597
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-draw6.svg",
+    "bytes": 2418
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-reverse-draw4.svg",
+    "bytes": 3684
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-skip-all-blue.svg",
+    "bytes": 1100
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-skip-all-green.svg",
+    "bytes": 1085
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-skip-all-red.svg",
+    "bytes": 1086
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-skip-all-yellow.svg",
+    "bytes": 1095
+  },
+  {
+    "path": "apps/web/public/assets/un/cards/no-mercy-skip-all.svg",
+    "bytes": 1082
   },
   {
     "path": "apps/web/public/assets/un/cards/red-0.svg",
@@ -153,7 +229,7 @@
   },
   {
     "path": "apps/web/public/assets/un/cards/red-draw2.svg",
-    "bytes": 2876
+    "bytes": 1610
   },
   {
     "path": "apps/web/public/assets/un/cards/red-reverse.svg",
@@ -165,7 +241,7 @@
   },
   {
     "path": "apps/web/public/assets/un/cards/wild-draw4.svg",
-    "bytes": 2392
+    "bytes": 1589
   },
   {
     "path": "apps/web/public/assets/un/cards/wild.svg",
@@ -213,7 +289,7 @@
   },
   {
     "path": "apps/web/public/assets/un/cards/yellow-draw2.svg",
-    "bytes": 2885
+    "bytes": 1619
   },
   {
     "path": "apps/web/public/assets/un/cards/yellow-reverse.svg",

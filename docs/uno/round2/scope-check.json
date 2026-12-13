@@ -1,0 +1,8 @@
+{
+  "base": "542c061b",
+  "branch": "codex/uno-art",
+  "protected_game_logic_server_main_entry_and_hall_unchanged": true,
+  "root_reference_has_only_readme_and_gitkeep": true,
+  "unchanged_accepted_cards": 49,
+  "unchanged_cover_sfx_background": true
+}

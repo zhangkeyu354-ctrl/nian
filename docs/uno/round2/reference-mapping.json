@@ -1,0 +1,242 @@
+[
+  {
+    "face": "back",
+    "file": "classic-wild4-photo.jpg",
+    "native_card_width_px": 1312.1,
+    "quad": [
+      [
+        363,
+        499
+      ],
+      [
+        1730,
+        474
+      ],
+      [
+        1818,
+        2439
+      ],
+      [
+        507,
+        2493
+      ]
+    ],
+    "sha256": "8e69e44bd6546c9e009b974e27f70b1b2a071e99f5a6f91dffc9e6e5be01d2a9"
+  },
+  {
+    "face": "draw2",
+    "file": "draw2-physical.jpg",
+    "native_card_width_px": 720.0,
+    "quad": [
+      [
+        242,
+        201
+      ],
+      [
+        962,
+        201
+      ],
+      [
+        1085,
+        1404
+      ],
+      [
+        137,
+        1413
+      ]
+    ],
+    "sha256": "2074c1ecd7b193d330ef57cbc163cfd653774c730bb2dfc9cce612591bde800b"
+  },
+  {
+    "face": "wild-draw4",
+    "file": "classic-wild4-front.jpg",
+    "native_card_width_px": 586.0,
+    "quad": [
+      [
+        4,
+        4
+      ],
+      [
+        590,
+        4
+      ],
+      [
+        590,
+        914
+      ],
+      [
+        4,
+        914
+      ]
+    ],
+    "sha256": "fef8bed4b0719f9d826168ab7c70109cba6f838173f7f1719b075800d6a1deff"
+  },
+  {
+    "face": "no-mercy-colored-draw4",
+    "file": "Draw-Four-Card.jpg",
+    "native_card_width_px": 423.0,
+    "quad": [
+      [
+        2,
+        3
+      ],
+      [
+        425,
+        3
+      ],
+      [
+        425,
+        672
+      ],
+      [
+        2,
+        672
+      ]
+    ],
+    "sha256": "6d64b3bfb4968b50e938716ad18b3e2276227b92bb2cc88b9ef77051a0e48e20"
+  },
+  {
+    "face": "no-mercy-draw6",
+    "file": "Wild-Draw-6-Card.jpg",
+    "native_card_width_px": 423.0,
+    "quad": [
+      [
+        2,
+        3
+      ],
+      [
+        425,
+        3
+      ],
+      [
+        425,
+        672
+      ],
+      [
+        2,
+        672
+      ]
+    ],
+    "sha256": "fb8c7900a1f3313ea7a4dee27be2ec839128006d20ae7d974d0579f8e90ade0d"
+  },
+  {
+    "face": "no-mercy-draw10",
+    "file": "Wild-Draw-10-Card.jpg",
+    "native_card_width_px": 423.0,
+    "quad": [
+      [
+        2,
+        3
+      ],
+      [
+        425,
+        3
+      ],
+      [
+        425,
+        672
+      ],
+      [
+        2,
+        672
+      ]
+    ],
+    "sha256": "77ad42c70810bc19184c249aac4606c3de72997735f323c2e6584f1be288460a"
+  },
+  {
+    "face": "no-mercy-discard-color",
+    "file": "Discard-All-Card.jpg",
+    "native_card_width_px": 423.0,
+    "quad": [
+      [
+        2,
+        3
+      ],
+      [
+        425,
+        3
+      ],
+      [
+        425,
+        672
+      ],
+      [
+        2,
+        672
+      ]
+    ],
+    "sha256": "5d9fcc6e49e59b012796e6916d9a0eb723d200d5a84921f0ec15744a78592457"
+  },
+  {
+    "face": "no-mercy-skip-all",
+    "file": "Skip-Everyone-Card.jpg",
+    "native_card_width_px": 423.0,
+    "quad": [
+      [
+        2,
+        3
+      ],
+      [
+        425,
+        3
+      ],
+      [
+        425,
+        672
+      ],
+      [
+        2,
+        672
+      ]
+    ],
+    "sha256": "3c376d0e308ef62a0242d359b100bb9eec6ba50fdadb0ff72c2ea677f5cc1f40"
+  },
+  {
+    "face": "no-mercy-reverse-draw4",
+    "file": "Wild-Reverse-Draw4-Card.jpg",
+    "native_card_width_px": 423.0,
+    "quad": [
+      [
+        2,
+        3
+      ],
+      [
+        425,
+        3
+      ],
+      [
+        425,
+        672
+      ],
+      [
+        2,
+        672
+      ]
+    ],
+    "sha256": "37061a37988957a88e7c8aa2b5d5ee3734b9919d6e55e3201c47da5170e3e305"
+  },
+  {
+    "face": "no-mercy-color-roulette",
+    "file": "nm-roulette-front.jpg",
+    "native_card_width_px": 423.0,
+    "quad": [
+      [
+        2,
+        3
+      ],
+      [
+        425,
+        3
+      ],
+      [
+        425,
+        672
+      ],
+      [
+        2,
+        672
+      ]
+    ],
+    "sha256": "122ff04e3ecb1bd29d0db8d983ef1e684fae03129b17e749f4e9127a37906c55"
+  }
+]

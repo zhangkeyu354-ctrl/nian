@@ -1,0 +1,34 @@
+
+> dbd-boardgame-private@0.2.2 test
+> vitest run
+
+
+ RUN  v5.0.5 C:/Users/Lenovo/.codex/worktrees/uno-art/nian
+
+ ❯ packages/night-ninja/test/engine.test.ts (27 tests | 1 failed) 46750ms
+   ❯ 人机整局 (5)
+     × 11 人人机打完整局 5023ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/night-ninja/test/engine.test.ts > 人机整局 > 11 人人机打完整局
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/night-ninja/test/engine.test.ts:149:5
+    147| describe("人机整局", () => {
+    148|   for (const n of [4, 5, 7, 11])
+    149|     it(`${n} 人人机打完整局`, () => {
+       |     ^
+    150|       for (let seed = 1; seed <= 25; seed++) {
+    151|         let s = createNN(NAMES(n), { seed });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 238 passed | 1 skipped (240)
+      Tests  1 failed | 2764 passed | 1 skipped (2766)
+   Start at  00:01:24
+   Duration  1028.10s (tests 98%, import 2%, transform 1%)
+
+    Isolate  240 workers spawned · ~255ms startup each (spawn + environment, per file)
+             at least ~61.05s faster with isolate: false — reuses workers across files instead of one per file

@@ -5,7 +5,7 @@ import { useId } from 'react';
 const art = import.meta.glob<string>('/public/assets/un/cards/*.svg', { query: '?raw', import: 'default', eager: true });
 export function ArtCard({ color = null, face, label }: { color?: UNColor | null; face: UNFace; label?: string }) {
   const prefix = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const raw = art[`/public${cardArt(color, face)}`]
+  const raw = art[`/public${cardArt(color, face).split('?')[0]}`]
     .replace(/id="([^"]+)"/g, `id="${prefix}-$1"`)
     .replace(/href="#([^"]+)"/g, `href="#${prefix}-$1"`)
     .replace(/url\(#([^\)]+)\)/g, `url(#${prefix}-$1)`);

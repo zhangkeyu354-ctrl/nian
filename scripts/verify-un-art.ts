@@ -71,7 +71,7 @@ try {
     await p.evaluate(async()=>Promise.all([...document.images].map(i=>i.decode())));
     evidence[`compare-${key}`]=await assertUiShot(p,`docs/uno/compare/${key}.png`);
   }
-  const files=readdirSync('apps/web/public/assets/un/cards').filter(f=>f.endsWith('.svg'));
+  const files=readdirSync('apps/web/public/assets/un/cards').filter(f=>f.endsWith('.svg')&&!f.startsWith('no-mercy-'));
   assert.equal(files.length,55);
   for(const file of files){
     const f=`apps/web/public/assets/un/cards/${file}`;

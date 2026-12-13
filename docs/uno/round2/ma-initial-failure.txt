@@ -1,0 +1,18 @@
+
+> dbd-boardgame-private@0.2.2 verify:ma-browsers
+> tsx scripts/verify-ma-browsers.ts
+
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('open-ma')
+
+    at <anonymous> (C:\Users\Lenovo\.codex\worktrees\uno-art\nian\scripts\verify-ma-browsers.ts:86:37) {
+  log: [ "  - waiting for getByTestId('open-ma')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.14.0
