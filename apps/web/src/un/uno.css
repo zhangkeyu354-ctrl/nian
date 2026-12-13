@@ -186,8 +186,6 @@
 .un-hand::-webkit-scrollbar { display: none; }
 .un-hand .un-card { --w: 62px; }
 .un-hand .un-card + .un-card { margin-left: calc(var(--show) - var(--w)); }
-.un-hand.tight { --show: 28px; }
-.un-hand.tighter { --show: 24px; }
 .un-mercy-warn { position: absolute; right: 12px; top: 0; font-size: 12px; font-weight: 900; color: #fff; background: var(--un-r); padding: 2px 8px; border-radius: 8px; }
 
 /* ---------- 弹窗 ---------- */
@@ -319,3 +317,46 @@
 .un-confetti { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
 .un-confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: un-fall linear both; }
 @keyframes un-fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+/* ---------- 人多时：对手栏紧凑成小条，整桌固定一屏 ---------- */
+.un-game { height: 100dvh; min-height: 0; overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; }
+.un-table { min-height: 0; }
+.un-opps.compact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 4px 8px; }
+.un-opps.compact.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.un-opps.compact .un-opp {
+  min-width: 0; max-width: none; padding: 4px 6px; border-radius: 10px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "av name cnt"; align-items: center; gap: 0 5px; justify-items: start;
+}
+.un-opps.compact .un-avatar { grid-area: av; width: 22px; height: 22px; font-size: 11px; border-width: 1.5px; }
+.un-opps.compact .un-oname { grid-area: name; font-size: 12px; }
+.un-opps.compact .un-ocount { grid-area: cnt; font-size: 15px; gap: 3px; }
+.un-opps.compact .un-mini-back { width: 9px; height: 13px; }
+.un-opps.compact .un-oscore { display: none; }
+.un-opps.compact .un-uno-tag { top: -7px; right: -3px; font-size: 10px; padding: 1px 4px; }
+.un-opps.compact .un-catch { inset: auto 4px -10px auto; min-height: 26px; font-size: 12px; }
+/* 屏幕矮的时候缩小桌面的牌 */
+@media (max-height: 700px) {
+  .un-table .un-card.lg { --w: 70px; }
+  .un-table { padding: 8px 0 2px; }
+  .un-pile-glow { top: 52px; width: 160px; height: 160px; }
+  .un-uno-btn { width: 58px; height: 58px; font-size: 16px; }
+  .un-bar { padding: 4px 12px; }
+  .un-hand { padding-top: 14px; }
+}
+/* 特效放在牌桌中间，不盖对手栏 */
+.un-burst { top: 48%; }
+
+/* 手牌间距按屏幕宽度自动收紧：放得下就全露出，太多时最少露 22px（左上角数字一直看得到），再多才横向滑 */
+.un-hand { --show: clamp(22px, calc((min(100vw, 720px) - 28px - var(--w, 62px)) / var(--n)), 40px); }
+.un-hand .un-card { --w: 62px; }
+@media (min-width: 720px) { .un-hand { --show: clamp(30px, calc((720px - 28px - 76px) / var(--n)), 56px); } }
+/* 电脑大屏：牌放大 */
+@media (min-width: 720px) and (min-height: 700px) {
+  .un-game { max-width: 900px; }
+  .un-table .un-card.lg { --w: 120px; }
+  .un-pile-glow { top: 90px; width: 280px; height: 280px; }
+  .un-hand .un-card { --w: 92px; }
+  .un-hand { --show: clamp(34px, calc((900px - 28px - 92px) / var(--n)), 70px); }
+  .un-opp { max-width: 150px; }
+  .un-log { font-size: 16px; }
+}

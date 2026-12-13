@@ -445,7 +445,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
         </div>
       </header>
 
-      <section className={"un-opps n" + Math.min(others.length, 9)}>
+      <section className={"un-opps n" + Math.min(others.length, 9) + (others.length >= 4 ? " compact" : "")}>
         {others.map((i) => {
           const p = v.players[i];
           return (
@@ -497,7 +497,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
         <button className={"un-uno-btn" + (canUno ? " ready" : "")} data-testid="un-uno" disabled={!canUno} onClick={() => void send({ type: "UNO" })}>UNO!</button>
       </section>
 
-      <section ref={handRef} className={"un-hand" + (myTurn ? " my-turn" : "") + (hand.length > 12 ? " tight" : "") + (hand.length > 20 ? " tighter" : "")} data-testid="un-hand">
+      <section ref={handRef} className={"un-hand" + (myTurn ? " my-turn" : "")} style={{ "--n": Math.max(hand.length - 1, 1) } as React.CSSProperties} data-testid="un-hand">
         {hand.map((c, k) => {
           const ok = v.playable.includes(c.id);
           return <CardFace key={c.id} card={c} tid={"un-card-" + c.id} fresh={fresh.has(c.id) ? k : undefined} dim={myTurn && !ok} lift={ok && (myTurn || v.rules.jumpIn)} onClick={(el) => tapCard(c, el)} />;
