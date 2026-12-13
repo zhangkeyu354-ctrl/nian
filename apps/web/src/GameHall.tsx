@@ -87,6 +87,7 @@ export const GROUP_QR_EXPIRES = "2026-12-16";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "cb", added: "2026-12-13", title: "卡波", en: "Cabo", min: 2, max: 5, tag: "纸牌 · 记忆", time: "20 分钟", blurb: "每人 4 张牌扣着放，开局只能偷看 2 张。摸牌换掉大牌、偷看、侦察、和别人盲换，觉得自己点数最小就喊「Cabo」。打到 100 分，总分最少的人赢。房主可开专家模式、抢拍等玩法。", art: img("/assets/hall/cb-card.webp"), bg: "#efe6d2", fill: true, online: "/?game=cb", join: (c) => "/?game=cb&room=" + c.toUpperCase() },
   { id: "lt", added: "2026-12-12", title: "骗子酒馆", en: "Liar’s Tavern", min: 2, max: 8, tag: "卡牌 · 吹牛", time: "10 分钟", blurb: "经典和恶魔牌用 A、K、Q 和万能小丑互相试探。也可玩叫骰，看谁先识破虚报。", art: <LiarsTavernCover />, bg: "#33241d", fill: true, online: "/?game=lt", join: (c) => "/?game=lt&room=" + c.toUpperCase() },
   { id: "wm", added: "2026-12-10", title: "文字麻将", en: "Word Mahjong", min: 2, max: 8, tag: "文字 · 麻将", time: "15 分钟", blurb: "麻将的玩法，牌上是汉字。摸一张打一张，凑齐 14 个字拼成一句话、凑成 7 个两字词，或凑成 4 个三字词加 1 个两字词，就能喊胡——算不算数，由其他人投票决定。最多 8 人，人多时能胡好几个，按分算输赢。房主可设字池、胡法、谁能吃牌、要不要特殊牌。", art: img("/assets/hall/wm-card.webp"), bg: "#f8f2e4", fill: true, online: "/?game=wm", join: (c) => "/?game=wm&room=" + c.toUpperCase() },
   { id: "hw", added: "2026-12-10", title: "画物语", en: "Hua Wu Yu", min: 3, max: 12, tag: "派对 · 看图说故事", time: "30 分钟", blurb: "说书人看着手里的一张图说一句话，大家各挑一张最像的图混进去，再投票找出说书人那张。说得太直白、太玄都拿不到分——要有人懂、有人不懂。支持打字或语音。", art: img("/assets/hall/hw-card.webp"), bg: "#1a2144", fill: true, online: "/?game=hw", join: (c) => "/?game=hw&room=" + c.toUpperCase() },

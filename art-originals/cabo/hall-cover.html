@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/src/fonts/zcool-xiaowei.css">
+<style>
+html,body{margin:0}
+body{width:var(--w);height:var(--h);overflow:hidden;background:#efe6d2;position:relative;font-family:'ZCOOL XiaoWei',serif;color:#1f2b44}
+.sea{position:absolute;left:0;right:0;bottom:0;height:34%;background:#2f6f6a}
+.sea::before{content:"";position:absolute;left:0;right:0;top:-14px;height:28px;background:radial-gradient(circle at 14px 28px,#2f6f6a 14px,transparent 15px) 0 0/28px 28px repeat-x}
+.cape{position:absolute;right:6%;bottom:30%;width:34%;height:30%;background:#1f2b44;clip-path:polygon(0 100%,30% 40%,55% 55%,100% 10%,100% 100%)}
+.light{position:absolute;right:7%;bottom:50%;width:4.2%;height:20%;background:#efe6d2;border:3px solid #1f2b44}
+.light::before{content:"";position:absolute;left:-30%;right:-30%;top:-22%;height:22%;background:#c8452d;border:3px solid #1f2b44}
+.sun{position:absolute;right:30%;top:14%;width:13%;aspect-ratio:1;border-radius:50%;background:#d9a441}
+.cards{position:absolute;left:9%;bottom:10%;display:flex;align-items:flex-end}
+.c{width:var(--cw);height:calc(var(--cw)*1.4);flex:none;border:3px solid #1f2b44;border-radius:10px;box-shadow:0 5px 0 #1f2b44;display:grid;place-items:center;margin-right:calc(var(--cw)*-.25);font-size:calc(var(--cw)*.55);font-weight:700}
+.b{background:#1f2b44}
+.b::after{content:"";width:38%;aspect-ratio:1;border-radius:50%;background:#efe6d2;border:3px solid #c8452d}
+.c:nth-child(1){transform:rotate(-14deg) translateY(10px)}
+.c:nth-child(2){transform:rotate(-4deg)}
+.c:nth-child(3){transform:rotate(6deg);background:#2f6f6a;color:#efe6d2}
+.c:nth-child(4){transform:rotate(16deg) translateY(12px)}
+.t{position:absolute;left:8%;top:10%;text-align:left;line-height:1}
+.t b{display:block;font-size:var(--ts);letter-spacing:6px}
+.t i{font-style:normal;font-size:calc(var(--ts)*.34);color:#c8452d;letter-spacing:4px}
+</style></head><body>
+<div class="sun"></div><div class="sea"></div><div class="cape"></div><div class="light"></div>
+<div class="cards"><div class="c b"></div><div class="c b"></div><div class="c">0</div><div class="c b"></div></div>
+<div class="t"><b>卡波</b><i>CABO</i></div>
+</body></html>
