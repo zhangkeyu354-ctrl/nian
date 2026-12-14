@@ -59,7 +59,8 @@ function synth(s: UNSound) {
     case "skip": tone(c, 440, t, 0.08, 0.12, "square", 330); break;
     case "wild": [523, 659, 784, 1047].forEach((f, i) => tone(c, f, t + i * 0.05, 0.14, 0.09, "triangle")); break;
     case "uno": tone(c, 660, t, 0.1, 0.16, "square"); tone(c, 990, t + 0.09, 0.18, 0.14, "square"); break;
-    case "caught": tone(c, 880, t, 0.08, 0.12, "triangle"); tone(c, 220, t + 0.09, 0.2, 0.14, "sawtooth", 160); break;
+    // 锤子：抡下来的风声 + 一记闷响 + 叮
+    case "caught": swish(c, t, 0.22, 0.3, 900); tone(c, 140, t + 0.3, 0.22, 0.28, "sine", 55); swish(c, t + 0.3, 0.08, 0.45, 300); tone(c, 1320, t + 0.36, 0.18, 0.07, "triangle"); break;
     case "penalty": tone(c, 120, t, 0.28, 0.22, "sine", 60); swish(c, t, 0.2, 0.3, 400); break;
     case "win": [523, 659, 784, 1047, 1319].forEach((f, i) => tone(c, f, t + i * 0.09, 0.3, 0.1, "triangle")); break;
     case "turn": tone(c, 880, t, 0.09, 0.06, "sine"); break;

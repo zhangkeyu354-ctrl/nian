@@ -425,3 +425,48 @@
 .un-pending { animation: un-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
 .un-deck:active:not(:disabled) .un-card { transform: translateY(2px) scale(.97); }
 .un-deck .un-card { transition: transform .12s ease, box-shadow .2s; }
+
+/* ---------- 出牌顺序 ---------- */
+.un-order { position: absolute; top: -7px; left: -5px; z-index: 1; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-style: normal; font-size: 11px; font-weight: 900; line-height: 15px; text-align: center; color: #1a1a1a; background: #fff; border: 1.5px solid #1a1a1a; box-shadow: 0 2px 0 #1a1a1a; }
+.un-order.next { background: var(--un-y); padding: 0 6px; }
+.un-opps.compact .un-order { top: -6px; left: -4px; height: 16px; min-width: 16px; font-size: 10px; line-height: 13px; }
+.un-opps { padding-top: 10px; }
+.un-eta { display: block; margin-top: 3px; font-size: 12px; color: #ffffffaa; }
+.un-opps:not(.compact) .un-opp { transition: transform .35s var(--un-ease); }
+
+/* ---------- 锤子：没喊 UNO 的人可以被锤，罚摸 2 张 ---------- */
+.un-catch-mark { position: absolute; right: -4px; bottom: -9px; font-style: normal; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 8px; background: var(--un-r); color: #fff; border: 1.5px solid #1a1a1a; animation: un-pulse .5s var(--un-ease) infinite alternate; z-index: 2; }
+.un-opp:has(.un-catch-mark) { border-color: var(--un-r); box-shadow: 0 0 0 3px #ed1c2444; }
+.un-hammer {
+  appearance: none; flex: none; display: inline-flex; align-items: center; gap: 4px; height: 58px; padding: 0 12px 0 6px; border-radius: 16px; cursor: pointer;
+  border: 2.5px solid #1a1a1a; background: linear-gradient(#ffe84d, var(--un-y)); color: #1a1a1a; box-shadow: 0 5px 0 #1a1a1a, inset 0 3px 0 #ffffff88;
+  animation: un-hammer-in .35s cubic-bezier(.3, 1.6, .5, 1) both, un-hammer-call 1s ease-in-out .35s infinite;
+}
+.un-hammer:active { transform: translateY(3px); box-shadow: 0 2px 0 #1a1a1a; }
+.un-hammer .un-hammer-icon { width: 40px; height: 40px; transform-origin: 50% 90%; animation: un-hammer-wiggle 1s ease-in-out infinite; }
+.un-hammer span { display: grid; text-align: left; line-height: 1.1; }
+.un-hammer b { font: 900 italic 17px/1 system-ui, sans-serif; }
+.un-hammer small { font-size: 11px; font-weight: 700; max-width: 5.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes un-hammer-in { from { transform: scale(.3) rotate(-20deg); opacity: 0; } }
+@keyframes un-hammer-call { 50% { box-shadow: 0 5px 0 #1a1a1a, 0 0 0 5px #ffde0066; } }
+@keyframes un-hammer-wiggle { 0%, 60%, 100% { rotate: 0deg; } 70% { rotate: -28deg; } 85% { rotate: 12deg; } }
+@media (max-width: 380px) { .un-hammer { height: 52px; padding: 0 8px 0 4px; } .un-hammer small { display: none; } .un-hammer .un-hammer-icon { width: 34px; height: 34px; } }
+
+/* 锤中特效：锤子从右上抡下来砸在那人头像上，冲击环 + 「+2」 */
+.un-hammer-fx { position: fixed; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.un-hammer-swing { position: absolute; left: -6px; top: -78px; width: 72px; height: 72px; transform-origin: 85% 95%; animation: un-hammer-swing .6s cubic-bezier(.5, 0, .7, 1) both; filter: drop-shadow(0 6px 8px #0008); }
+.un-hammer-swing .un-hammer-icon { width: 100%; height: 100%; }
+@keyframes un-hammer-swing {
+  0% { transform: rotate(70deg) translate(30px, -20px); opacity: 0; }
+  20% { opacity: 1; }
+  55% { transform: rotate(-38deg); }
+  64% { transform: rotate(-30deg); }
+  80% { transform: rotate(-36deg); opacity: 1; }
+  100% { transform: rotate(-36deg); opacity: 0; }
+}
+.un-hammer-ring { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--un-y); opacity: 0; animation: un-hammer-ring .5s ease-out .32s both; }
+@keyframes un-hammer-ring { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.un-hammer-plus { position: absolute; left: 6px; top: -30px; font: 900 italic 30px/1 system-ui, sans-serif; color: #fff; -webkit-text-stroke: 1.5px #1a1a1a; text-shadow: 0 3px 0 var(--un-r); opacity: 0; animation: un-hammer-plus .8s cubic-bezier(.3, 1.5, .5, 1) .36s both; }
+@keyframes un-hammer-plus { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; transform: scale(1.15); } 75% { opacity: 1; transform: translateY(-10px); } 100% { opacity: 0; transform: translateY(-22px); } }
+.un-hammer-fx.victim .un-hammer-swing { left: -36px; top: -96px; width: 88px; height: 88px; }
+.un-hammer-fx.victim .un-hammer-plus { font-size: 40px; left: -20px; top: -60px; }

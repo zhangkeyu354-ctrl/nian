@@ -152,7 +152,8 @@ export class UNRoom {
   botDelay(at = Date.now()) {
     const s = this.state;
     if (!s || s.phase === "FINISHED" || !this.connections.size) return null;
-    if (this.autoMove(at)) return s.phase === "ROUND_END" ? 1500 : 900 + randomInt(700);
+    // 有人剩一张没喊 UNO：人机多等一会儿，给真人留出抡锤子的时间
+    if (this.autoMove(at)) return s.phase === "ROUND_END" ? 1500 : s.unoWindow !== null ? 2400 + randomInt(800) : 900 + randomInt(700);
     let soonest: number | null = null;
     for (const [id, since] of this.awaySince) {
       if (!this.file.lineup.includes(id) || (this.connections.get(id) ?? 0) > 0) continue;

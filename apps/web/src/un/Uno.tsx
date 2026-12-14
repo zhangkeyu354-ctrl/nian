@@ -320,6 +320,7 @@ function useEventSounds(v: UNView, me: number) {
 type Pt = { x: number; y: number };
 type Fx =
   | { id: number; t: "fly"; from: Pt; to: Pt; card: Card | null; delay: number; mine?: boolean }
+  | { id: number; t: "hammer"; at: Pt; by: boolean; victim: boolean }
   | { id: number; t: "burst"; kind: "skip" | "reverse" | "plus" | "uno" | "color" | "swap" | "out" | "catch" | "flip"; text?: string; color?: Color };
 let fxSeq = 0;
 const center = (el: Element | null | undefined): Pt | null => {
@@ -365,7 +366,10 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
         if (e.by === me) refs.localDraw.current = false;
         if (from && to) for (let k = skipFirst ? 1 : 0; k < Math.min(e.n, 5); k++) add.push({ id: ++fxSeq, t: "fly", from, to, card: null, delay: k * 70 });
       } else if (e.t === "uno") add.push({ id: ++fxSeq, t: "burst", kind: "uno" });
-      else if (e.t === "catch") add.push({ id: ++fxSeq, t: "burst", kind: "catch", text: "抓到了！+2" });
+      else if (e.t === "catch") {
+        const at = seatPt(e.target);
+        if (at) add.push({ id: ++fxSeq, t: "hammer", at, by: e.by === me, victim: e.target === me });
+      }
       else if (e.t === "swap") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "换手牌" });
       else if (e.t === "rotate") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "全员传牌" });
       else if (e.t === "flip") add.push({ id: ++fxSeq, t: "burst", kind: "flip", text: e.side === "dark" ? "翻到暗面！" : "翻回亮面！" });
@@ -381,10 +385,30 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
   return { fx, push };
 }
 
+/** 锤子图标：木柄 + 铁锤头 */
+function HammerIcon() {
+  return (
+    <svg className="un-hammer-icon" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="29" y="22" width="8" height="38" rx="3" fill="#c98a4b" stroke="#1a1a1a" strokeWidth="3" />
+      <rect x="31" y="24" width="2.5" height="33" rx="1.2" fill="#e8b27a" />
+      <rect x="10" y="6" width="44" height="20" rx="5" fill="#9aa3ad" stroke="#1a1a1a" strokeWidth="3.5" />
+      <rect x="13" y="9" width="38" height="5" rx="2.5" fill="#d9dee3" />
+      <rect x="6" y="9" width="8" height="14" rx="2.5" fill="#7d8792" stroke="#1a1a1a" strokeWidth="3" />
+      <rect x="50" y="9" width="8" height="14" rx="2.5" fill="#7d8792" stroke="#1a1a1a" strokeWidth="3" />
+    </svg>
+  );
+}
+
 function FxLayer({ fx }: { fx: Fx[] }) {
   return (
     <div className="un-fx" aria-hidden="true">
-      {fx.map((f) => f.t === "fly" ? (
+      {fx.map((f) => f.t === "hammer" ? (
+        <div key={f.id} className={"un-hammer-fx" + (f.victim ? " victim" : "")} style={{ left: f.at.x + "px", top: f.at.y + "px" }}>
+          <i className="un-hammer-ring" />
+          <span className="un-hammer-swing"><HammerIcon /></span>
+          <b className="un-hammer-plus">+2</b>
+        </div>
+      ) : f.t === "fly" ? (
         <div key={f.id} className={"un-fly" + (f.mine ? " mine" : "")} style={{ "--sx": f.from.x + "px", "--sy": f.from.y + "px", "--ex": f.to.x + "px", "--ey": f.to.y + "px", animationDelay: f.delay + "ms" } as React.CSSProperties}>
           <CardFace card={f.card} size="md" />
         </div>
@@ -521,7 +545,10 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   if (ended && sheetReady) return <FlipSideCtx.Provider value={v.rules.mode === "flip" ? v.side : null}><RoundSheet net={net} snap={snap} party={party} host={host} me={me} /></FlipSideCtx.Provider>;
 
   const last = v.log[v.log.length - 1];
-  const others = v.players.map((_, i) => i).filter((i) => i !== me);
+  // 按出牌顺序排对手：从我的下家开始，顺着当前方向数
+  const n = v.players.length;
+  const others = Array.from({ length: n - 1 }, (_, k) => (((me + (k + 1) * v.dir) % n) + n) % n);
+  const nextAlive = others.find((i) => !v.players[i].out);
   const canUno = !v.players[me]?.uno && !v.players[me]?.out && (myCount === 1 || (myCount === 2 && myTurn));
   const catchable = v.unoWindow !== null && v.unoWindow !== me ? v.unoWindow : null;
 
@@ -537,17 +564,18 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
       </header>
 
       <section className={"un-opps n" + Math.min(others.length, 9) + (others.length >= 4 ? " compact" : "")}>
-        {others.map((i) => {
+        {others.map((i, k) => {
           const p = v.players[i];
           return (
             <div key={i} ref={(el) => { if (el) oppRefs.current.set(i, el); else oppRefs.current.delete(i); }} className={"un-opp" + (v.turn === i && !ended ? " turn" : "") + (p.out ? " out" : "") + (p.count === 1 ? " last" : "")} data-testid={"un-opp-" + i}>
+              <em className={"un-order" + (i === nextAlive ? " next" : "")} aria-label={"第 " + (k + 1) + " 个出牌"}>{i === nextAlive ? "下家" : k + 1}</em>
               <span className={"un-avatar a" + (i % 4)} aria-hidden="true">{[...p.name.replace(/^人机/, "") || p.name][0]}</span>
               <b className="un-oname">{p.name}</b>
               <span className="un-ocount"><i className="un-mini-back" aria-hidden="true" /><b key={p.count} className="un-bump">{p.out ? "出局" : p.count}</b></span>
               {p.uno && p.count === 1 && <em className="un-uno-tag">UNO</em>}
               {v.rules.target > 0 && <small className="un-oscore">{p.total} 分</small>}
               {v.backs[i] && v.backs[i]!.length > 0 && <span className="un-backs" title="他手牌朝外的那一面">{v.backs[i]!.slice(0, 14).map((f, k) => <i key={k} className={"un-back-chip " + (f.c ? "c-" + f.c : "wild")}>{f.k === "n" ? f.v : SYMBOL[f.k] || "★"}</i>)}</span>}
-              {catchable === i && <button className="un-btn un-catch" data-testid="un-catch" onClick={() => void send({ type: "CATCH", target: i })}>抓！</button>}
+              {catchable === i && <i className="un-catch-mark" aria-hidden="true">没喊UNO</i>}
             </div>
           );
         })}
@@ -584,9 +612,14 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
               : <button className="un-btn" data-testid="un-draw" disabled={busy} onClick={drawCard}>{v.drawColor ? `摸到${COLOR_CN[v.color]}为止` : v.pending > 0 ? `摸 ${v.pending} 张` : v.rules.drawUntil ? "摸到能出" : "摸一张"}</button>}
           </div>
         ) : (
-          <div className="un-prompt">{v.players[me]?.out ? "你已出局，看大家打完" : `等 ${name(v.turn)} 出牌…`}</div>
+          <div className="un-prompt">{v.players[me]?.out ? "你已出局，看大家打完" : <>等 {name(v.turn)} 出牌…{(() => { const k = others.indexOf(v.turn); const left = k < 0 ? 0 : n - 1 - k - 1; return <small className="un-eta">{left <= 0 ? "下一个就是你" : `再过 ${left} 人到你`}</small>; })()}</>}</div>
         )}
         {v.rules.mode === "mercy" && myCount >= 15 && <span className={"un-mercy-warn" + (myCount >= 21 ? " hot" : "")} title="手牌满 25 张出局">{myCount}<small>/{MERCY_LIMIT}</small></span>}
+        {catchable !== null && (
+          <button key={catchable} className="un-hammer" data-testid="un-catch" onClick={() => void send({ type: "CATCH", target: catchable })} aria-label={"锤 " + name(catchable) + "，罚他摸 2 张"}>
+            <HammerIcon /><span><b>锤他</b><small>{name(catchable)}</small></span>
+          </button>
+        )}
         <button className={"un-uno-btn" + (canUno ? " ready" : "")} data-testid="un-uno" disabled={!canUno} onClick={() => void send({ type: "UNO" })}><span>UNO!</span></button>
       </section>
 
