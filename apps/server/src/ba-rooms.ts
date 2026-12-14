@@ -43,7 +43,7 @@ export class BARoom {
   private player(token:unknown){const p=typeof token==='string'?this.file.players.find(p=>p.token===token):undefined;assert(p,'invalid seat token');return p;}
   seat(token:unknown){return this.file.players.indexOf(this.player(token));}
   hostId():string|null{return this.file.players.find(p=>!p.bot)?.id??null;}
-  isKicked(token:unknown):boolean{return typeof token==='string'&&(this.file.phase==='PLAY'||this.file.phase==='EXCHANGE')&&!!this.file.kicked?.includes(token);}
+  isKicked(token:unknown):boolean{return typeof token==='string'&&!!this.file.kicked?.includes(token);}
   private voteNeed(target:number):number{const humans=this.file.players.filter((p,i)=>i!==target&&!p.bot).length;return Math.max(1,Math.floor(humans/2)+1);}
   private pruneVote(now=Date.now()):boolean{const v=this.file.vote;if(!v)return false;if(now>=v.expiresAt||(this.file.phase!=='PLAY'&&this.file.phase!=='EXCHANGE')){this.file.vote=null;return true;}return false;}
   private doTakeover(target:number){
@@ -147,7 +147,7 @@ export class BARoom {
   private startNext(){
     if(this.file.phase==='RESULT'&&this.file.round?.result)this.file.history.push({roundId:this.file.roundId,options:{...this.file.options},result:this.file.round.result,finishedOrder:[...this.file.round.finishedOrder]});
     this.file.roundId++;this.file.players.forEach(p=>p.ready=false);
-    this.file.vote=null;this.file.kicked=[];
+    this.file.vote=null;
     this.file.round=null;this.file.exchange=null;this.file.exchangeLogs=[];
     const dealt=shuffleDeal();
     if(this.file.nextPlan&&this.file.options.advanceExchange){
