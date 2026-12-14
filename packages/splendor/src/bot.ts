@@ -3,7 +3,7 @@
  * 策略：能买就买最划算的；买不起就挑一张「差得少、分又高」的目标卡攒宝石；宝石快满时扣牌拿黄金。
  */
 import {
-  COLORS, TOKENS, HAND_LIMIT, bonuses, canTakeTwo, card, hasMove, noble, payment, reservable, shortBy, takeThreeCount, total,
+  COLORS, TOKENS, HAND_LIMIT, bonuses, canTakeTwo, card, hasMove, noble, payment, reservable, shortBy, blockedFor, fortMoves, fortsLeft, takeThreeCount, total,
   type Color, type Command, type DistOmit, type GMState, type Gems,
 } from "./index.ts";
 
@@ -13,6 +13,8 @@ export function botMove(s: GMState, seat: number, rand: () => number = Math.rand
   const act = (c: DistOmit<Command, "actor">) => ({ ...c, actor: seat }) as Command;
 
   if (s.phase === "NOBLE") return act({ type: "NOBLE", id: s.options[0] });
+  if (s.phase === "CONQUEST") return act({ type: "CONQUER", id: s.options[0] });
+  if (s.phase === "FORT") return fortMove(s, seat, act);
   const target = pickTarget(s, seat);
   const need = target === null ? null : missing(s, seat, target);
 
@@ -32,7 +34,7 @@ export function botMove(s: GMState, seat: number, rand: () => number = Math.rand
   }
 
   // 1) 能买就买：分数优先，其次能帮着拿贵族
-  const options = [...s.board.flat().filter((x): x is number => x !== null), ...me.reserved.map((r) => r.id)];
+  const options = [...s.board.flat().filter((x): x is number => x !== null && !blockedFor(s, seat, x)), ...me.reserved.map((r) => r.id)];
   const buyable = options.filter((id) => payment(me, id));
   if (buyable.length) {
     const best = buyable.sort((a, b) => worth(s, seat, b) - worth(s, seat, a))[0];
@@ -89,7 +91,7 @@ function worth(s: GMState, seat: number, id: number) {
 }
 function pickTarget(s: GMState, seat: number): number | null {
   const me = s.players[seat];
-  const ids = [...s.board.flat().filter((x): x is number => x !== null), ...me.reserved.map((r) => r.id)];
+  const ids = [...s.board.flat().filter((x): x is number => x !== null && !blockedFor(s, seat, x)), ...me.reserved.map((r) => r.id)];
   if (!ids.length) return null;
   const score = (id: number) => (card(id).points * 2 + 2 + (me.reserved.some((r) => r.id === id) ? 1.5 : 0)) / (shortBy(me, id) + 1);
   return ids.sort((a, b) => score(b) - score(a))[0];
@@ -100,7 +102,7 @@ function bestReserve(s: GMState, seat: number): [1 | 2 | 3, number | "deck"] | n
   for (let lv = 0; lv < 3; lv++)
     for (let i = 0; i < 4; i++) {
       const id = s.board[lv][i];
-      if (id === null) continue;
+      if (id === null || blockedFor(s, seat, id)) continue;
       const sc = card(id).points * 3 - shortBy(s.players[seat], id);
       if (sc > bestScore) {
         bestScore = sc;
@@ -112,3 +114,20 @@ function bestReserve(s: GMState, seat: number): [1 | 2 | 3, number | "deck"] | n
   return lv >= 0 ? [(lv + 1) as 1 | 2 | 3, "deck"] : null;
 }
 void TOKENS;
+
+/** 要塞：优先拔掉对手离征服最近的那座（只有 1 座才能拔），否则往自己最想要的高分牌上堆 */
+function fortMove(s: GMState, seat: number, act: (c: DistOmit<Command, "actor">) => Command): Command {
+  const m = fortMoves(s, seat);
+  const me = s.players[seat];
+  const want = (id: number) => card(id).points * 3 - shortBy(me, id) + (s.forts?.[id]?.seat === seat ? s.forts[id].n * 4 : 0);
+  const best = (ids: number[]) => [...ids].sort((a, b) => want(b) - want(a))[0];
+  if (m.place.length && fortsLeft(s, seat) > 0) return act({ type: "FORT", mode: "place", id: best(m.place) });
+  if (m.move.length) {
+    // 把散落的要塞往最想要的那张上挪
+    const [from, to] = [...m.move].sort((a, b) => want(b[1]) - want(a[1]) || want(a[0]) - want(b[0]))[0];
+    if (want(to) > want(from)) return act({ type: "FORT", mode: "move", from, id: to });
+  }
+  if (m.remove.length) return act({ type: "FORT", mode: "remove", id: m.remove[0] });
+  if (m.move.length) return act({ type: "FORT", mode: "move", from: m.move[0][0], id: m.move[0][1] });
+  return act({ type: "FORT", mode: "skip" });
+}

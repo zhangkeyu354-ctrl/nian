@@ -3,8 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { HostKickList } from "../KickButton.tsx";
 import {
   COLORS, COLOR_NAME, HAND_LIMIT, LEVEL_NAME, MAX_PLAYERS, MIN_PLAYERS, RESERVE_LIMIT, TOKENS, WIN_POINTS, GOLD,
-  card, gemsFor, noble, total,
-  type Color, type GMEvent, type GMView, type Gems, type Token, type ViewPlayer,
+  FORTS_PER_PLAYER, card, gemsFor, noble, total,
+  type Color, type Fort, type GMEvent, type GMView, type Gems, type Token, type ViewPlayer,
 } from "../../../../packages/splendor/src/index.ts";
 import { GM_EMOTES, type GMClientCommand, type GMRoomSnapshot } from "../../../../packages/shared/src/gm-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
@@ -127,7 +127,17 @@ function Chip({ c, n, size = "md", dim }: { c: Token; n?: number; size?: "sm" | 
 }
 const COST_ORDER: Color[] = ["white", "blue", "green", "red", "black"];
 /** 一张发展卡 */
-function DevCard({ id, size = "m", onClick, flash, dim, tag, can }: { id: number; size?: "s" | "m" | "l"; onClick?: () => void; flash?: boolean; dim?: boolean; tag?: string; can?: boolean }) {
+/** 要塞颜色跟座位走 */
+const SEAT_TONE = ["#f2c14e", "#5ab0f0", "#ef6f7a", "#8fd67c"];
+function FortBadge({ f, me }: { f: Fort; me: number }) {
+  return (
+    <span className={"gm-fort" + (f.seat === me ? " mine" : "")} style={{ ["--tone" as string]: SEAT_TONE[f.seat % 4] }} key={f.seat + "-" + f.n}
+      aria-label={`${f.seat === me ? "你" : ""}的要塞 ${f.n} 座`}>
+      {Array.from({ length: f.n }, (_, i) => <i key={i} />)}
+    </span>
+  );
+}
+function DevCard({ id, size = "m", onClick, flash, dim, tag, can, fort, me = -1, target }: { id: number; size?: "s" | "m" | "l"; onClick?: () => void; flash?: boolean; dim?: boolean; tag?: string; can?: boolean; fort?: Fort; me?: number; target?: boolean }) {
   const c = card(id);
   const cost = COST_ORDER.filter((k) => c.cost[k]);
   const inner = (
@@ -141,10 +151,11 @@ function DevCard({ id, size = "m", onClick, flash, dim, tag, can }: { id: number
         {cost.map((k) => <i key={k} className={"t-" + k}>{c.cost[k]}</i>)}
       </span>
       {tag && <em className="gm-card-tag">{tag}</em>}
+      {fort && <FortBadge f={fort} me={me} />}
     </>
   );
   const label = `${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡${c.points ? ` ${c.points} 分` : ""}，费用 ${cost.map((k) => COLOR_NAME[k] + c.cost[k]).join("、")}`;
-  const cls = `gm-card ${size} b-${c.bonus} l${c.level}${flash ? " flash" : ""}${dim ? " dim" : ""}${can ? " can" : ""}${onClick ? " tap" : ""}`;
+  const cls = `gm-card ${size} b-${c.bonus} l${c.level}${flash ? " flash" : ""}${dim ? " dim" : ""}${can ? " can" : ""}${target ? " fort-target" : ""}${fort && fort.seat !== me ? " held" : ""}${onClick ? " tap" : ""}`;
   return onClick
     ? <button type="button" className={cls} data-card={id} aria-label={label} onClick={onClick}>{inner}</button>
     : <span className={cls} data-card={id} title={label}>{inner}</span>;
@@ -258,6 +269,15 @@ function Lobby({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: bo
         {host && <button className="gm-btn gm-dashed" data-testid="gm-add-bot" disabled={n >= MAX_PLAYERS} onClick={() => act({ type: "ADD_BOT" })}>{n >= MAX_PLAYERS ? `最多 ${MAX_PLAYERS} 人` : "＋ 加一个人机"}</button>}
         {host && humans.length > 1 && <HostKickList players={humans.map((p) => ({ id: p.playerId, name: p.name }))} me={snap.mySeat} onKick={(id) => act({ type: "KICK", playerId: id })} />}
       </section>
+      <section className="gm-sec gm-mode">
+        <h4>玩法</h4>
+        <label className={"gm-switch" + (snap.rules.forts ? " on" : "")}>
+          <input type="checkbox" data-testid="gm-forts" checked={snap.rules.forts} disabled={!host}
+            onChange={(e) => void act({ type: "SET_RULES", rules: { forts: e.target.checked } })} />
+          <span className="gm-switch-knob" aria-hidden="true" />
+          <span><b>要塞模块</b><small>官方扩展：每人 3 座要塞，买牌后放到桌上的牌上占住它；3 座堆满一张牌就能直接征服。{host ? "" : "（房主来选）"}</small></span>
+        </label>
+      </section>
       <section className="gm-sec gm-howto">
         <h4>三句话学会</h4>
         <ol>
@@ -300,6 +320,7 @@ function RulesModal({ players, onClose }: { players: number; onClose: () => void
           <li><b>贵族</b>：回合结束时，某位贵族要求的各色牌你都够了，他自动来访 +3 分（只看买下的牌，不看宝石）。一回合最多来一位，同时够好几位时自己选。</li>
           <li><b>结束</b>：有人回合结束时到 {WIN_POINTS} 分，把这一轮打完（每人回合数一样），分最高的赢；同分时买的发展卡少的赢，还一样就并列。</li>
           <li><b>保留的牌</b>：桌上翻开扣下的大家都看过；从牌堆顶盲扣的只有自己知道是哪张。保留的牌只能自己买，不能弃掉。</li>
+          <li><b>要塞模块</b>（房主开启时）：每人 3 座要塞。每次买牌后（补牌前）必须二选一：把一座要塞放到 / 挪到桌上一张没有对手要塞的明牌上（可以叠自己的）；或者拿掉某张牌上<b>正好 1 座</b>的对手要塞还给他。有对手要塞的牌你不能买也不能扣。自己 3 座都在同一张牌上时，做完主行动后可以付钱<b>征服</b>它（额外买下，之后再放一座要塞）。牌被买走或扣走时上面的要塞回到主人手里。</li>
           <li>实在没有能做的行动时可以跳过（按官方赛事规则）。每回合 90 秒、退宝石和选贵族 30 秒，超时由人机替你走这一步；断线 25 秒后人机代打。</li>
         </ul>
         <button className="gm-btn gm-primary" onClick={onClose}>知道了</button>
@@ -326,7 +347,13 @@ function describe(e: GMEvent, v: GMView): string {
   switch (e.t) {
     case "take": return `${w(e.by)}拿了${gemText(e.gems)}`;
     case "reserve": return e.fromDeck ? `${w(e.by)}从${LEVEL_NAME[e.level]}牌堆盲扣一张${e.gold ? "，拿了黄金" : ""}` : `${w(e.by)}扣下${LEVEL_NAME[e.level]}${e.id !== null ? COLOR_NAME[card(e.id).bonus] : ""}卡${e.gold ? "，拿了黄金" : ""}`;
-    case "buy": { const c = card(e.id); return `${w(e.by)}买下${e.fromReserve ? "保留的" : ""}${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡${c.points ? `，+${c.points} 分` : ""}`; }
+    case "fort": {
+      const c = card(e.id); const nmc = `${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡`;
+      if (e.mode === "back") return `${nmc}上${w(e.by)}的 ${e.n} 座要塞回到手里`;
+      if (e.mode === "remove") return `${w(e.by)}拔掉了${w(e.owner!)}在${nmc}上的要塞`;
+      return `${w(e.by)}${e.mode === "move" ? "挪了一座要塞到" : "放了一座要塞到"}${nmc}${e.n! > 1 ? `（共 ${e.n} 座）` : ""}`;
+    }
+    case "buy": { const c = card(e.id); if (e.conquest) return `${w(e.by)}征服了${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡${c.points ? `，+${c.points} 分` : ""}！`; return `${w(e.by)}买下${e.fromReserve ? "保留的" : ""}${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡${c.points ? `，+${c.points} 分` : ""}`; }
     case "discard": return `${w(e.by)}退回${gemText(e.gems)}`;
     case "noble": return `贵族来拜访${w(e.by)}，+3 分`;
     case "pass": return `${w(e.by)}没有能做的行动，跳过`;
@@ -366,6 +393,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
     seen.current = v.log.at(-1)?.seq ?? seen.current;
     for (const e of fresh) {
       if (e.t === "noble") setBanner({ text: e.by === me ? "贵族来拜访你！+3 分" : `贵族拜访了${v.players[e.by].name}`, key: e.seq });
+      if (e.t === "buy" && e.conquest) setBanner({ text: e.by === me ? "征服成功！" : `${v.players[e.by].name}征服了一张牌`, key: e.seq });
       if (e.t === "last") setBanner({ text: `${e.by === me ? "你" : v.players[e.by].name}到 ${WIN_POINTS} 分了！最后一轮`, key: e.seq });
       if ("by" in e && e.by !== me && e.t !== "noble" && e.t !== "last") toast(describe(e, v), "info", 2000);
     }
@@ -480,6 +508,20 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
         setTimeout(() => { gmSound("buy"); if (e.by === me) feel("stamp", { sound: false }); bump(q(e.by === me ? `[data-mycol="${card(e.id).bonus}"]` : `[data-seat="${e.by}"]`)); }, delay + 560);
         if (card(e.id).points && to) popText("+" + card(e.id).points, to, "pts", delay + 600);
         delay += 520;
+      } else if (e.t === "fort" && e.mode !== "back") {
+        const cardNode = q(`.gm-market [data-card="${e.id}"]`);
+        const at = cardNode?.getBoundingClientRect();
+        const tower = (seat: number) => `<span class="gm-fort-fly" style="--tone:${SEAT_TONE[seat % 4]}"></span>`;
+        if (e.mode === "remove") {
+          const to = seatRect(e.owner!);
+          if (at && to) fly(tower(e.owner!), at, to, { delay, ms: 620, scaleTo: 0.6, arc: 80 });
+          setTimeout(() => gmSound("unpick"), delay);
+        } else {
+          const from = e.mode === "move" ? prev.table.cards.get(String(e.from))?.rect : seatRect(e.by);
+          if (at && from) fly(tower(e.by), from, at, { delay, ms: 560, scaleTo: 1, arc: 90 });
+          setTimeout(() => { gmSound("gem"); if (cardNode) bump(cardNode); }, delay + 520);
+        }
+        delay += 420;
       } else if (e.t === "noble") {
         const src = prev.table.nobles.get(String(e.id));
         const to = seatRect(e.by);
@@ -558,13 +600,28 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
     return { pay: { ...out, ...(gold ? { gold } : {}) } as Partial<Gems>, short: Math.max(0, gold - mine.gems.gold) };
   };
   const canAct = myTurn && v.phase === "TURN" && !busy;
-  const affordable = (id: number) => pay(id).short === 0;
+  const forts = v.forts;
+  const held = (id: number) => forts?.[id] && forts[id].seat !== me ? forts[id] : null;
+  const affordable = (id: number) => pay(id).short === 0 && !held(id);
+  const fortLeft = forts ? FORTS_PER_PLAYER - Object.values(forts).reduce((t, f) => t + (f.seat === me ? f.n : 0), 0) : 0;
+  const fortPhase = myTurn && v.phase === "FORT";
+  /** 放要塞这一步，这张牌能做什么 */
+  const fortOps = (id: number) => {
+    const f = forts?.[id];
+    const mineOn = Object.keys(forts ?? {}).map(Number).filter((x) => forts![x].seat === me && x !== id);
+    if (f && f.seat !== me) return f.n === 1 ? { remove: true, place: false, from: [] as number[] } : null;
+    return { remove: false, place: fortLeft > 0, from: mineOn };
+  };
+  const [fortSheet, setFortSheet] = useState<number | null>(null);
+  useEffect(() => { if (!fortPhase) setFortSheet(null); }, [fortPhase]);
 
   const others = v.players.map((_, i) => i).filter((i) => i !== me);
   const status = (() => {
     if (v.phase === "FINISHED") return "游戏结束！马上看结果…";
     if (v.phase === "DISCARD") return myTurn ? `宝石超过 ${HAND_LIMIT} 个，选 ${total(mine.gems) - HAND_LIMIT} 个退回` : `${nm(v, v.turn)}在退回多余的宝石…`;
     if (v.phase === "NOBLE") return myTurn ? "好几位贵族都想来，选一位" : `${nm(v, v.turn)}在选贵族…`;
+    if (v.phase === "FORT") return myTurn ? `放要塞：点桌上一张牌${fortLeft ? `（手里还有 ${fortLeft} 座）` : "（手里没有了，可以挪一座）"}` : `${nm(v, v.turn)}在放要塞…`;
+    if (v.phase === "CONQUEST") return myTurn ? "可以征服！" : `${nm(v, v.turn)}在考虑征服…`;
     if (myTurn) return pick.length ? pickNote : "轮到你：点宝石拿取，或点一张牌买下 / 扣下";
     return `等 ${v.players[v.turn].name} 行动…`;
   })();
@@ -601,9 +658,14 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
             <CardBack deck level={lv as 1 | 2 | 3} count={v.deckCount[lv - 1]} onClick={v.deckCount[lv - 1] ? () => { feel("tap"); setPick([]); setSheet({ kind: "deck", level: lv as 1 | 2 | 3 }); } : undefined} />
             {v.board[lv - 1].map((id, slot) => id === null
               ? <span key={"e" + slot} className="gm-card empty m" aria-label="空位" />
-              : <DevCard key={id} id={id} can={myTurn && v.phase === "TURN" && affordable(id)}
+              : <DevCard key={id} id={id} can={myTurn && v.phase === "TURN" && affordable(id)} fort={forts?.[id]} me={me}
+                  target={fortPhase && !!fortOps(id)}
                   tag={myTurn && v.phase === "TURN" && affordable(id) ? "买得起" : undefined}
-                  onClick={() => { feel("tap"); setPick([]); setSheet({ kind: "card", id, where: "board", level: lv as 1 | 2 | 3, slot }); }} />)}
+                  onClick={() => {
+                    feel("tap"); setPick([]);
+                    if (fortPhase) { if (fortOps(id)) setFortSheet(id); else { gmSound("deny"); toast("这张牌上有 2 座以上的对手要塞，动不了", "info", 2200); } return; }
+                    setSheet({ kind: "card", id, where: "board", level: lv as 1 | 2 | 3, slot });
+                  }} />)}
           </div>
         ))}
       </section>
@@ -648,7 +710,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
       </div>
 
       {sheet?.kind === "card" && (
-        <CardSheet id={sheet.id} where={sheet.where} v={v} canAct={canAct} pay={pay(sheet.id)} onClose={() => setSheet(null)}
+        <CardSheet id={sheet.id} where={sheet.where} v={v} canAct={canAct} pay={pay(sheet.id)} held={sheet.where === "board" ? held(sheet.id) : null} onClose={() => setSheet(null)}
           onBuy={async () => { feel("submit"); if (!(await send({ type: "BUY", id: sheet.id }))) setSheet(null); }}
           onReserve={async () => { feel("submit"); if (!(await send({ type: "RESERVE", level: sheet.level, slot: sheet.slot }))) setSheet(null); }} />
       )}
@@ -664,6 +726,38 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
       )}
       {sheet?.kind === "player" && <PlayerSheet v={v} seat={sheet.seat} onClose={() => setSheet(null)} />}
       {myTurn && v.phase === "DISCARD" && <DiscardPanel p={mine} busy={busy} onSend={(g) => void send({ type: "DISCARD", gems: g })} />}
+      {fortPhase && fortSheet !== null && fortOps(fortSheet) && (() => {
+        const id = fortSheet; const o = fortOps(id)!; const f = forts?.[id];
+        const go = async (c: Body) => { feel("submit"); setFortSheet(null); await send(c); };
+        return (
+          <Modal title="放要塞" onClose={() => setFortSheet(null)}>
+            <div className="gm-sheet-card"><DevCard id={id} size="l" fort={f} me={me} /></div>
+            {o.remove && <ActionButton ok why="" onClick={() => void go({ type: "FORT", mode: "remove", id })}>拔掉 {v.players[f!.seat].name} 的要塞，还给他</ActionButton>}
+            {o.place && <ActionButton ok why="" onClick={() => void go({ type: "FORT", mode: "place", id })}>放一座要塞{f ? `（叠成 ${f.n + 1} 座）` : ""} · 手里剩 {fortLeft - 1}</ActionButton>}
+            {o.from.length > 0 && <p className="gm-hint">或者从别的牌上挪一座过来：</p>}
+            {o.from.length > 0 && <div className="gm-fort-from">{o.from.map((from) => (
+              <button key={from} type="button" className="gm-btn gm-ghost" onClick={() => void go({ type: "FORT", mode: "move", from, id })}>
+                从{LEVEL_NAME[card(from).level]}{COLOR_NAME[card(from).bonus]}卡挪来（那里有 {forts![from].n} 座）
+              </button>))}</div>}
+            {!o.remove && !o.place && !o.from.length && <p className="gm-hint">这张牌现在放不了要塞，换一张。</p>}
+          </Modal>
+        );
+      })()}
+      {myTurn && v.phase === "CONQUEST" && (
+        <div className="gm-modal" role="dialog" aria-label="征服">
+          <div className="gm-modal-card">
+            <h3>征服！</h3>
+            <p className="gm-hint">你的 {FORTS_PER_PLAYER} 座要塞都在这张牌上，可以马上付钱把它买下（这一回合额外买一张），之后还能再放一座要塞。</p>
+            <div className="gm-sheet-card">{v.options.map((id) => <DevCard key={id} id={id} size="l" fort={forts?.[id]} me={me} />)}</div>
+            {v.options.map((id) => (
+              <ActionButton key={id} ok={!busy} why="" onClick={() => { feel("submit"); void send({ type: "CONQUER", id }); }}>
+                征服{total(pay(id).pay) ? `（付 ${gemText(pay(id).pay)}）` : "（不用付宝石）"}
+              </ActionButton>
+            ))}
+            <ActionButton ghost ok={!busy} why="" onClick={() => { feel("tap"); void send({ type: "CONQUER_SKIP" }); }}>先不征服</ActionButton>
+          </div>
+        </div>
+      )}
       {myTurn && v.phase === "NOBLE" && (
         <div className="gm-modal" role="dialog" aria-label="选贵族">
           <div className="gm-modal-card">
@@ -686,8 +780,8 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
 function noMove(v: GMView) {
   const p = v.players[v.me];
   if (COLORS.some((c) => v.bank[c] > 0)) return false;
-  if (p.reserved.length < RESERVE_LIMIT && (v.board.flat().some((x) => x !== null) || v.deckCount.some((n) => n > 0))) return false;
-  const ids = [...v.board.flat().filter((x): x is number => x !== null), ...p.reserved.map((r) => r.id).filter((x): x is number => x !== null)];
+  if (p.reserved.length < RESERVE_LIMIT && (v.board.flat().some((x) => x !== null && !(v.forts?.[x] && v.forts[x].seat !== v.me)) || v.deckCount.some((n) => n > 0))) return false;
+  const ids = [...v.board.flat().filter((x): x is number => x !== null && !(v.forts?.[x] && v.forts[x].seat !== v.me)), ...p.reserved.map((r) => r.id).filter((x): x is number => x !== null)];
   return !ids.some((id) => {
     const c = card(id);
     let gold = 0;
@@ -696,7 +790,7 @@ function noMove(v: GMView) {
   });
 }
 
-function ActionButton({ ok, why, onClick, children, ghost }: { ok: boolean; why: string; onClick: () => void; children: ReactNode; ghost?: boolean }) {
+export function ActionButton({ ok, why, onClick, children, ghost }: { ok: boolean; why: string; onClick: () => void; children: ReactNode; ghost?: boolean }) {
   return (
     <div className="gm-act">
       <button className={"gm-btn " + (ghost ? "gm-ghost" : "gm-primary")} disabled={!ok} onClick={onClick}>{children}</button>
@@ -705,7 +799,7 @@ function ActionButton({ ok, why, onClick, children, ghost }: { ok: boolean; why:
   );
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className="gm-modal" role="dialog" aria-label={title} onClick={onClose}>
       <div className="gm-modal-card" onClick={(e) => e.stopPropagation()}>
@@ -717,18 +811,19 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function CardSheet({ id, where, v, canAct, pay, onClose, onBuy, onReserve }: {
-  id: number; where: "board" | "reserve"; v: GMView; canAct: boolean; pay: { pay: Partial<Gems>; short: number };
+function CardSheet({ id, where, v, canAct, pay, held, onClose, onBuy, onReserve }: {
+  id: number; where: "board" | "reserve"; v: GMView; canAct: boolean; pay: { pay: Partial<Gems>; short: number }; held: Fort | null;
   onClose: () => void; onBuy: () => void; onReserve: () => void;
 }) {
   const c = card(id);
   const me = v.players[v.me];
   const myTurn = v.turn === v.me;
-  const notNow = !myTurn ? "还没轮到你" : v.phase !== "TURN" ? "先处理完这一步" : "";
+  const notNow = !myTurn ? "还没轮到你" : v.phase !== "TURN" ? "先处理完这一步" : held ? `${v.players[held.seat].name}的要塞占着这张牌` : "";
   const freeBy = COST_ORDER.filter((k) => c.cost[k]).map((k) => ({ k, need: c.cost[k]!, bonus: Math.min(me.bonus[k], c.cost[k]!) }));
   return (
     <Modal title={`${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡${where === "reserve" ? "（你保留的）" : ""}`} onClose={onClose}>
-      <div className="gm-sheet-card"><DevCard id={id} size="l" /></div>
+      <div className="gm-sheet-card"><DevCard id={id} size="l" fort={v.forts?.[id]} me={v.me} /></div>
+      {held && <p className="gm-hint gm-warn">上面有 {v.players[held.seat].name} 的要塞：只有他能买或扣这张牌。等他的要塞被拔掉才行。</p>}
       <ul className="gm-cost-table">
         {freeBy.map(({ k, need, bonus }) => (
           <li key={k}>

@@ -38,13 +38,17 @@ export interface GMRoomSnapshot {
   /** 当前这一步的截止时间（服务器时钟）；null = 没在等人 */
   deadline: number | null;
   match: number;
+  /** 等待区的规则选项 */
+  rules: GMRules;
   view: GMView | null;
 }
+export interface GMRules { forts: boolean }
 
 export type GMLobbyAction =
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
+  | { type: "SET_RULES"; rules: GMRules }
   | { type: "START" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面操作 */
@@ -55,4 +59,9 @@ export type GMClientCommand = { version: number } & (
   | { type: "DISCARD"; gems: Partial<Gems> }
   | { type: "NOBLE"; id: number }
   | { type: "PASS" }
+  | { type: "FORT"; mode: "place" | "remove"; id: number }
+  | { type: "FORT"; mode: "move"; from: number; id: number }
+  | { type: "FORT"; mode: "skip" }
+  | { type: "CONQUER"; id: number }
+  | { type: "CONQUER_SKIP" }
 );

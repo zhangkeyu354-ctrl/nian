@@ -46,6 +46,7 @@ const LiarsTavern = lazy(() => import("./lt/LiarsTavern.tsx").then(m => ({defaul
 const WordMahjong = lazy(() => import("./wm/WordMahjong.tsx").then(m => ({default:m.WordMahjong})));
 const Cabo = lazy(() => import("./cb/Cabo.tsx").then(m => ({default:m.Cabo})));
 const Splendor = lazy(() => import("./gm/Splendor.tsx").then(m => ({default:m.Splendor})));
+const SplendorDuel = lazy(() => import("./sd/Duel.tsx").then(m => ({default:m.SplendorDuel})));
 const Uno = lazy(() => import("./un/Uno.tsx").then(m => ({default:m.Uno})));
 const BlackA = lazy(() => import("./ba/BlackA.tsx").then(m => ({default:m.BlackA})));
 const WitsWagers = lazy(() => import("./ww/WitsWagers.tsx").then(m => ({default:m.WitsWagers})));
@@ -107,6 +108,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "wm": return <WordMahjong {...credentials} />;
     case "cb": return <Cabo {...credentials} />;
     case "gm": return <Splendor {...credentials} />;
+    case "sd": return <SplendorDuel {...credentials} />;
     case "un": return <Uno {...credentials} />;
     case "bf": return <BossFighters {...credentials} />;
     case "ta": return <Menace {...credentials} />;
@@ -189,6 +191,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><Cabo /></Suspense>
     ) : q.get("game") === "gm" ? (
       <Suspense fallback={null}><Splendor /></Suspense>
+    ) : q.get("game") === "sd" ? (
+      <Suspense fallback={null}><SplendorDuel /></Suspense>
     ) : q.get("game") === "un" ? (
       <Suspense fallback={null}><Uno /></Suspense>
     ) : q.get("game") === "ww" ? (

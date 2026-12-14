@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { MAX_PLAYERS, MIN_PLAYERS, createGM, reduceGM, rng, viewForGM, type Command, type GMState } from "../../../packages/splendor/src/index.ts";
 import { botMove } from "../../../packages/splendor/src/bot.ts";
-import { GM_EMOTES, GM_EVENTS, type GMClientCommand, type GMLobbyAction, type GMRoomSnapshot } from "../../../packages/shared/src/gm-protocol.ts";
+import { GM_EMOTES, GM_EVENTS, type GMRules, type GMClientCommand, type GMLobbyAction, type GMRoomSnapshot } from "../../../packages/shared/src/gm-protocol.ts";
 import type { Ack } from "../../../packages/shared/src/protocol.ts";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -13,7 +13,7 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const AWAY_MS = 25_000;
 /** 每一步的时限：自己的回合 90 秒，退宝石/选贵族 30 秒；超时由人机替他走一步 */
 export const GM_LIMITS = { turn: 90_000, quick: 30_000 };
-const PLAYER_COMMANDS = ["TAKE", "RESERVE", "BUY", "DISCARD", "NOBLE", "PASS"];
+const PLAYER_COMMANDS = ["TAKE", "RESERVE", "BUY", "DISCARD", "NOBLE", "PASS", "FORT", "CONQUER", "CONQUER_SKIP"];
 
 interface GMPlayerFile { playerId: string; token?: string; name: string; bot?: boolean }
 /** 存档：创建参数 + 命令列表，重启后确定性重放恢复 */
@@ -31,6 +31,10 @@ export interface GMRoomFile {
   wins: Record<string, number>;
   scored: boolean;
   commands: Command[];
+  /** 房主在等待区选的规则（下一局生效） */
+  rules?: GMRules;
+  /** 这一局开局时的规则（重放存档用） */
+  matchRules?: GMRules;
 }
 
 const fail = (code: string): never => { throw new Error(code); };
@@ -53,7 +57,7 @@ export class GMRoom {
   get code() { return this.file.code; }
   private create() {
     const names = this.file.lineup.map((id) => this.file.players.find((p) => p.playerId === id)?.name ?? "离开的玩家");
-    return createGM(names, { seed: this.file.seed, start: this.file.start });
+    return createGM(names, { seed: this.file.seed, start: this.file.start, forts: !!this.file.matchRules?.forts });
   }
   me(token: string) {
     return (token ? this.file.players.find((x) => x.token === token) : undefined) ?? fail("NOT_SEATED");
@@ -87,6 +91,8 @@ export class GMRoom {
       if (t === "REMOVE_BOT" && !this.file.players.some((p) => p.playerId === action.playerId && p.bot)) fail("BAD_ACTION");
       if (action.playerId === me.playerId) fail("BAD_ACTION");
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
+    } else if (t === "SET_RULES") {
+      this.file.rules = { forts: !!action.rules?.forts };
     } else if (t === "START") {
       const n = this.file.players.length;
       if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("GM_COUNT");
@@ -94,6 +100,7 @@ export class GMRoom {
       this.file.start = randomInt(n);
       this.file.seed = randomInt(2 ** 31);
       this.file.commands = [];
+      this.file.matchRules = { forts: !!this.file.rules?.forts };
       this.file.scored = false;
       this.file.match += 1;
       this.file.stage = "game";
@@ -188,6 +195,7 @@ export class GMRoom {
       serverNow: now,
       deadline: this.deadline(),
       match: this.file.match,
+      rules: { forts: !!this.file.rules?.forts },
       view: this.state ? viewForGM(this.state, this.file.stage === "game" ? seat : -1) : null,
     };
   }

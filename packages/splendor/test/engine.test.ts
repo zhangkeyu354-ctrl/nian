@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { botMove } from "../src/bot.ts";
 import {
-  CARDS, NOBLES, assertInvariants, bonuses, card, createGM, gemsFor, payment, points, reduceGM, rng, viewForGM,
+  CARDS, COLORS, NOBLES, fortsLeft, assertInvariants, bonuses, card, createGM, gemsFor, payment, points, reduceGM, rng, viewForGM,
   type Command, type GMState,
 } from "../src/index.ts";
 
@@ -239,5 +239,83 @@ describe("人机整局", () => {
     }
     // 人机水平不能太离谱：平均 35 轮以内打完
     expect(rounds / 40).toBeLessThan(35);
+  });
+});
+
+describe("要塞模块", () => {
+  const setup = () => {
+    const s = createGM(["甲", "乙"], { seed: 5, start: 0, forts: true });
+    s.players[0].gems = { white: 4, blue: 4, green: 4, red: 4, black: 4, gold: 0 };
+    s.players[1].gems = { white: 3, blue: 3, green: 3, red: 3, black: 3, gold: 0 };
+    for (const k of COLORS) s.bank[k] = 0;
+    s.bank.white = 0; // 两人 4 颗：0+4 = 4，下面再修正
+    for (const k of COLORS) s.bank[k] = 4 - 4; // 甲拿光了 4 颗
+    s.players[1].gems = { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 };
+    return s;
+  };
+  const cheap = (s: ReturnType<typeof createGM>) => s.board[0].find((id) => id !== null && payment(s.players[0], id))!;
+
+  it("买牌后先放要塞，放完才补牌", () => {
+    let s = setup();
+    const id = cheap(s);
+    const slot = s.board[0].indexOf(id);
+    s = reduceGM(s, { actor: 0, type: "BUY", id });
+    expect(s.phase).toBe("FORT");
+    expect(s.board[0][slot]).toBeNull();
+    const target = s.board[1][0]!;
+    s = reduceGM(s, { actor: 0, type: "FORT", mode: "place", id: target });
+    expect(s.forts![target]).toEqual({ seat: 0, n: 1 });
+    expect(s.board[0][slot]).not.toBeNull();
+    expect(s.phase).toBe("DISCARD"); // 手里宝石还超 10 颗：放完要塞再退宝石
+    assertInvariants(s);
+  });
+
+  it("别人有要塞的牌不能买也不能扣；单座可以被拔掉", () => {
+    let s = setup();
+    const target = s.board[1][0]!;
+    s.forts![target] = { seat: 0, n: 1 };
+    s.turn = 1;
+    expect(() => reduceGM(s, { actor: 1, type: "RESERVE", level: 2, slot: 0 })).toThrow(/要塞/);
+    s.players[1].gems = { ...s.players[0].gems };
+    s.players[0].gems = { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 };
+    const id = s.board[0].find((x) => x !== null && payment(s.players[1], x))!;
+    s = reduceGM(s, { actor: 1, type: "BUY", id });
+    expect(s.phase).toBe("FORT");
+    s = reduceGM(s, { actor: 1, type: "FORT", mode: "remove", id: target });
+    expect(s.forts![target]).toBeUndefined();
+    assertInvariants(s);
+  });
+
+  it("三座都在一张牌上：主行动后可以征服，征服后还能再放一座", () => {
+    let s = setup();
+    const target = s.board[0].find((x) => x !== null && payment(s.players[0], x))!;
+    s.forts![target] = { seat: 0, n: 3 };
+    s.bank.white = 4;
+    s.players[0].gems.white = 0;
+    // 拿 3 颗不同颜色以外的方式：直接 PASS 不行，就拿 2 颗白
+    s = reduceGM(s, { actor: 0, type: "TAKE", colors: ["white", "white"] });
+    expect(s.phase).toBe("CONQUEST");
+    s = reduceGM(s, { actor: 0, type: "CONQUER", id: target });
+    expect(s.players[0].cards).toContain(target);
+    expect(fortsLeft(s, 0)).toBe(3);
+    if (s.phase === "FORT") s = reduceGM(s, { actor: 0, type: "FORT", mode: "place", id: s.board[2][0]! });
+    expect(s.board.flat()).not.toContain(null);
+    assertInvariants(s);
+  });
+
+  it.each([2, 3, 4])("%i 人开要塞：人机各打 30 局都能正常结束", (n) => {
+    for (let g = 0; g < 30; g++) {
+      let s = createGM(Array.from({ length: n }, (_, i) => "机" + i), { seed: 500 * n + g, start: g % n, forts: true });
+      const rand = rng(g + 3);
+      let steps = 0;
+      while (s.phase !== "FINISHED") {
+        const c = botMove(s, s.turn, rand);
+        expect(c, `第 ${g} 局卡住：${s.phase}`).not.toBeNull();
+        s = reduceGM(s, c!);
+        assertInvariants(s);
+        if (++steps > 3000) throw Error("太长了");
+      }
+      expect(s.winners.length).toBeGreaterThan(0);
+    }
   });
 });

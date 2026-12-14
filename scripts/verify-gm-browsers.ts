@@ -4,7 +4,7 @@
 // 每一步检查：没有横向溢出、对局画面一屏放下（不用上下滚动）、底栏按钮在屏幕内；控制台零报错（PWA 图标 404 除外）。
 // GM_SHOTS=1 时截图存到 docs/splendor/screens/（房主和玩家分别截）。
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { openSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strict as assert } from "node:assert";
@@ -20,7 +20,8 @@ if (shots) mkdirSync(shotDir, { recursive: true });
 
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
   env: { ...process.env, PORT: String(PORT), DBD_DATA_DIR: join(data, "dbd"), GM_DATA_DIR: join(data, "gm") },
-  stdio: "ignore",
+  // GM_SERVER_LOG=文件 时把服务器输出留下来查崩溃
+  stdio: process.env.GM_SERVER_LOG ? ["ignore", openSync(process.env.GM_SERVER_LOG, "w"), openSync(process.env.GM_SERVER_LOG, "a")] : "ignore",
 });
 for (let i = 0; i < 80; i++) {
   try { if ((await fetch(base + "/api/health")).ok) break; } catch {}
@@ -84,6 +85,25 @@ async function step(p: Page, who: string, k: number): Promise<boolean> {
     done.push("选贵族");
     return true;
   }
+  if (v.phase === "FORT") {
+    const target = p.locator(".gm-market .gm-card.fort-target");
+    await target.first().waitFor({ timeout: 4000 });
+    await target.nth(k % Math.max(1, await target.count())).click();
+    await p.locator(".gm-modal").waitFor();
+    if (!seen.has("fort")) { seen.add("fort"); await shot(p, `${who}-09-放要塞`); }
+    const btn = p.locator(".gm-modal .gm-primary, .gm-modal .gm-fort-from button");
+    if (await btn.count()) await btn.first().click();
+    else { await p.locator(".gm-modal .gm-ghost:has-text('关闭')").click(); return false; }
+    done.push("放要塞");
+    return true;
+  }
+  if (v.phase === "CONQUEST") {
+    await p.locator(".gm-modal").waitFor();
+    if (!seen.has("conq")) { seen.add("conq"); await shot(p, `${who}-10-征服`); }
+    await p.locator(".gm-modal .gm-primary").first().click();
+    done.push("征服");
+    return true;
+  }
   await checkLayout(p, `${who} 对局`);
   if (!seen.has("game-" + who)) { seen.add("game-" + who); await shot(p, `${who}-03-对局`); }
   // 有买得起的牌：点开看面板再买
@@ -107,7 +127,7 @@ async function step(p: Page, who: string, k: number): Promise<boolean> {
   }
   // 偶尔扣牌（明牌 / 盲扣）
   if (mine.reserved.length < 3 && k % 7 === 2) {
-    await p.locator(".gm-market .gm-card:not(.back):not(.empty)").nth(k % 4).click();
+    await p.locator(".gm-market .gm-card:not(.back):not(.empty):not(.held)").nth(k % 4).click();
     await p.locator(".gm-modal").waitFor();
     await p.locator(".gm-modal button:has-text('扣下这张')").click();
     done.push("扣明牌");
@@ -159,6 +179,14 @@ try {
   await host.waitForTimeout(300);
   await shot(host, "房主-02-房间");
   await checkLayout(host, "房间");
+  if (process.env.GM_FORTS) {
+    await host.locator(".gm-switch").click();
+    await guest.locator(".gm-switch.on").waitFor();
+    await shot(guest, "玩家-02b-要塞已开");
+    await checkLayout(host, "房间（开要塞）");
+    await checkLayout(guest, "房间（开要塞，客人）");
+    done.push("开要塞模块");
+  }
   await host.getByTestId("gm-start").click();
   await host.getByTestId("gm-game").waitFor();
   await guest.getByTestId("gm-game").waitFor();

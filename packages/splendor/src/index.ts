@@ -37,11 +37,16 @@ export interface GMPlayer {
   reserved: Reserved[];
   nobles: number[];
 }
-export type Phase = "TURN" | "DISCARD" | "NOBLE" | "FINISHED";
+export type Phase = "TURN" | "FORT" | "CONQUEST" | "DISCARD" | "NOBLE" | "FINISHED";
+/** 要塞模块（官方扩展「日不落」）：每人 3 座 */
+export const FORTS_PER_PLAYER = 3;
+export interface Fort { seat: number; n: number }
+export interface GMOptions { forts?: boolean }
 export type GMEvent = { seq: number } & (
   | { t: "take"; by: number; gems: Partial<Gems> }
   | { t: "reserve"; by: number; level: 1 | 2 | 3; id: number | null; gold: boolean; fromDeck: boolean }
-  | { t: "buy"; by: number; id: number; fromReserve: boolean; paid: Partial<Gems> }
+  | { t: "buy"; by: number; id: number; fromReserve: boolean; paid: Partial<Gems>; conquest?: boolean }
+  | { t: "fort"; by: number; mode: "place" | "move" | "remove" | "back"; id: number; from?: number; owner?: number; n?: number }
   | { t: "discard"; by: number; gems: Partial<Gems> }
   | { t: "noble"; by: number; id: number; auto: boolean }
   | { t: "pass"; by: number }
@@ -71,6 +76,12 @@ export interface GMState {
   /** 结束时：名次（座位号），并列的按座位排 */
   ranking: number[] | null;
   winners: number[];
+  /** 要塞：牌 id → 谁的、几座；null = 没开要塞模块 */
+  forts: Record<number, Fort> | null;
+  /** 买走后等放完要塞再补牌的空位 [等级下标, 位置] */
+  refill: [number, number][];
+  /** 本回合已经征服过 */
+  conquered: boolean;
 }
 export type Command = { actor: number } & (
   | { type: "TAKE"; colors: Color[] }
@@ -79,6 +90,12 @@ export type Command = { actor: number } & (
   | { type: "DISCARD"; gems: Partial<Gems> }
   | { type: "NOBLE"; id: number }
   | { type: "PASS" }
+  | { type: "FORT"; mode: "place"; id: number }
+  | { type: "FORT"; mode: "move"; from: number; id: number }
+  | { type: "FORT"; mode: "remove"; id: number }
+  | { type: "FORT"; mode: "skip" }
+  | { type: "CONQUER"; id: number }
+  | { type: "CONQUER_SKIP" }
 );
 export type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -104,7 +121,7 @@ const emptyGems = (): Gems => ({ white: 0, blue: 0, green: 0, red: 0, black: 0, 
 export const total = (g: Partial<Gems>) => TOKENS.reduce((t, k) => t + (g[k] ?? 0), 0);
 const fail = (msg: string): never => { throw new Error(msg); };
 
-export function createGM(names: string[], opts: { seed: number; start?: number }): GMState {
+export function createGM(names: string[], opts: { seed: number; start?: number } & GMOptions): GMState {
   const n = names.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail(`璀璨宝石需要 ${MIN_PLAYERS}–${MAX_PLAYERS} 人`);
   const rand = rng(opts.seed);
@@ -118,7 +135,59 @@ export function createGM(names: string[], opts: { seed: number; start?: number }
     bank: { white: g, blue: g, green: g, red: g, black: g, gold: GOLD },
     decks, board, nobles, start, turn: start, phase: "TURN", round: 1, lastRound: false,
     options: [], log: [], seq: 0, ranking: null, winners: [],
+    forts: opts.forts ? {} : null, refill: [], conquered: false,
   };
+}
+
+/* ---------- 要塞 ---------- */
+export const fortsLeft = (s: GMState, seat: number) => FORTS_PER_PLAYER - Object.values(s.forts ?? {}).reduce((t, f) => t + (f.seat === seat ? f.n : 0), 0);
+const faceUp = (s: GMState) => s.board.flat().filter((x): x is number => x !== null);
+/** 有对手要塞的牌，这个人不能买也不能扣 */
+export const blockedFor = (s: GMState, seat: number, id: number) => !!s.forts?.[id] && s.forts[id].seat !== seat;
+/** 这一步能怎么放要塞 */
+export function fortMoves(s: GMState, seat: number) {
+  const f = s.forts ?? {};
+  const targets = faceUp(s).filter((id) => !f[id] || f[id].seat === seat);
+  const mine = Object.keys(f).map(Number).filter((id) => f[id].seat === seat);
+  return {
+    place: fortsLeft(s, seat) > 0 ? targets : [],
+    move: mine.flatMap((from) => targets.filter((to) => to !== from).map((to) => [from, to] as [number, number])),
+    remove: faceUp(s).filter((id) => f[id] && f[id].seat !== seat && f[id].n === 1),
+  };
+}
+const anyFortMove = (s: GMState, seat: number) => { const m = fortMoves(s, seat); return m.place.length + m.move.length + m.remove.length > 0; };
+/** 自己 3 座都在上面、还买得起的牌（征服） */
+export const conquerable = (s: GMState, seat: number) =>
+  s.forts && !s.conquered ? faceUp(s).filter((id) => s.forts![id]?.seat === seat && s.forts![id].n === FORTS_PER_PLAYER && payment(s.players[seat], id)) : [];
+/** 牌离开桌面时，上面的要塞回到主人手里 */
+function fortsBack(s: GMState, id: number) {
+  const f = s.forts?.[id];
+  if (!f) return;
+  delete s.forts![id];
+  emit(s, { t: "fort", by: f.seat, mode: "back", id, n: f.n });
+}
+function doRefill(s: GMState) {
+  for (const [lv, i] of s.refill) if (s.board[lv][i] === null) s.board[lv][i] = s.decks[lv].pop() ?? null;
+  s.refill = [];
+}
+/** 买完牌：开了要塞就先放要塞，再补牌 */
+function afterBuy(s: GMState, seat: number): GMState {
+  if (s.forts && anyFortMove(s, seat)) {
+    s.phase = "FORT";
+    return s;
+  }
+  doRefill(s);
+  return afterAction(s, seat);
+}
+/** 主行动（或征服）做完：看能不能征服，再检查宝石上限和贵族 */
+function afterAction(s: GMState, seat: number): GMState {
+  s.phase = "TURN";
+  if (conquerable(s, seat).length) {
+    s.phase = "CONQUEST";
+    s.options = conquerable(s, seat);
+    return s;
+  }
+  return afterTokens(s, seat);
 }
 
 /** 某人每种颜色的奖励（买下的发展卡张数） */
@@ -165,8 +234,8 @@ export const reservable = (s: GMState, seat: number) => s.players[seat].reserved
 export function hasMove(s: GMState, seat: number) {
   const p = s.players[seat];
   if (takeThreeCount(s) > 0) return true;
-  if (reservable(s, seat) && (s.board.some((row) => row.some((x) => x !== null)) || s.decks.some((d) => d.length))) return true;
-  const ids = [...s.board.flat().filter((x): x is number => x !== null), ...p.reserved.map((r) => r.id)];
+  if (reservable(s, seat) && (s.board.some((row) => row.some((x) => x !== null && !blockedFor(s, seat, x))) || s.decks.some((d) => d.length))) return true;
+  const ids = [...s.board.flat().filter((x): x is number => x !== null && !blockedFor(s, seat, x)), ...p.reserved.map((r) => r.id)];
   return ids.some((id) => payment(p, id));
 }
 
@@ -191,6 +260,51 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
       s.bank[k] += n;
     }
     emit(s, { t: "discard", by: seat, gems: clean(g) });
+    return afterTokens(s, seat);
+  }
+  if (s.phase === "FORT") {
+    if (cmd.type !== "FORT") return fail("先放一座要塞");
+    const f = s.forts!;
+    const m = fortMoves(s, seat);
+    if (cmd.mode === "skip") {
+      if (m.place.length + m.move.length + m.remove.length) fail("还有地方可以放要塞");
+    } else if (cmd.mode === "place") {
+      if (!m.place.includes(cmd.id)) fail("这张牌不能放要塞");
+      f[cmd.id] = { seat, n: (f[cmd.id]?.n ?? 0) + 1 };
+      emit(s, { t: "fort", by: seat, mode: "place", id: cmd.id, n: f[cmd.id].n });
+    } else if (cmd.mode === "move") {
+      if (!m.move.some(([a, b]) => a === cmd.from && b === cmd.id)) fail("要塞不能这样移动");
+      f[cmd.from].n--;
+      if (!f[cmd.from].n) delete f[cmd.from];
+      f[cmd.id] = { seat, n: (f[cmd.id]?.n ?? 0) + 1 };
+      emit(s, { t: "fort", by: seat, mode: "move", from: cmd.from, id: cmd.id, n: f[cmd.id].n });
+    } else if (cmd.mode === "remove") {
+      if (!m.remove.includes(cmd.id)) fail("只能拿掉正好 1 座对手要塞");
+      const owner = f[cmd.id].seat;
+      delete f[cmd.id];
+      emit(s, { t: "fort", by: seat, mode: "remove", id: cmd.id, owner });
+    } else return fail("要塞操作不对");
+    doRefill(s);
+    return s.conquered ? afterTokens(s, seat) : afterAction(s, seat);
+  }
+  if (s.phase === "CONQUEST") {
+    if (cmd.type === "CONQUER_SKIP") {
+      s.conquered = true;
+      s.options = [];
+      return afterTokens(s, seat);
+    }
+    if (cmd.type !== "CONQUER") return fail("先决定要不要征服");
+    if (!s.options.includes(cmd.id)) fail("这张牌不能征服");
+    const pay = payment(p, cmd.id) ?? fail("买不起");
+    for (const k of TOKENS) { const n = pay[k] ?? 0; p.gems[k] -= n; s.bank[k] += n; }
+    for (let lv = 0; lv < 3; lv++) { const i = s.board[lv].indexOf(cmd.id); if (i >= 0) { s.board[lv][i] = null; s.refill.push([lv, i]); } }
+    fortsBack(s, cmd.id);
+    p.cards.push(cmd.id);
+    s.conquered = true;
+    s.options = [];
+    emit(s, { t: "buy", by: seat, id: cmd.id, fromReserve: false, paid: clean(pay), conquest: true });
+    if (anyFortMove(s, seat)) { s.phase = "FORT"; return s; }
+    doRefill(s);
     return afterTokens(s, seat);
   }
   if (s.phase === "NOBLE") {
@@ -219,7 +333,7 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
         got[c] = (got[c] ?? 0) + 1;
       }
       emit(s, { t: "take", by: seat, gems: got });
-      return afterTokens(s, seat);
+      return afterAction(s, seat);
     }
     case "RESERVE": {
       if (!reservable(s, seat)) fail(`最多保留 ${RESERVE_LIMIT} 张`);
@@ -233,6 +347,8 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
         const slot = cmd.slot as number;
         if (!Number.isInteger(slot) || slot < 0 || slot > 3) fail("位置不对");
         id = s.board[lv - 1][slot] ?? fail("这个位置没有牌");
+        if (blockedFor(s, seat, id)) fail("这张牌上有别人的要塞，不能扣");
+        fortsBack(s, id);
         s.board[lv - 1][slot] = s.decks[lv - 1].pop() ?? null;
       }
       p.reserved.push({ id, hidden: fromDeck });
@@ -242,7 +358,7 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
         p.gems.gold++;
       }
       emit(s, { t: "reserve", by: seat, level: lv, id: fromDeck ? null : id, gold, fromDeck });
-      return afterTokens(s, seat);
+      return afterAction(s, seat);
     }
     case "BUY": {
       const id = cmd.id;
@@ -254,6 +370,7 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
           if (i >= 0) pos = [lv, i];
         }
         if (!pos) fail("这张牌不在桌上，也不在你的保留区");
+        if (blockedFor(s, seat, id)) fail("这张牌上有别人的要塞，只有他能买");
       }
       const pay = payment(p, id) ?? fail(`还差 ${shortBy(p, id)} 颗宝石，买不起`);
       for (const k of TOKENS) {
@@ -262,15 +379,16 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
         s.bank[k] += n;
       }
       if (r >= 0) p.reserved.splice(r, 1);
+      else if (s.forts) { s.board[pos![0]][pos![1]] = null; s.refill.push(pos!); fortsBack(s, id); }
       else s.board[pos![0]][pos![1]] = s.decks[pos![0]].pop() ?? null;
       p.cards.push(id);
       emit(s, { t: "buy", by: seat, id, fromReserve: r >= 0, paid: clean(pay) });
-      return afterTokens(s, seat);
+      return s.forts ? afterBuy(s, seat) : afterTokens(s, seat);
     }
     case "PASS": {
       if (hasMove(s, seat)) fail("还有能做的行动，不能跳过");
       emit(s, { t: "pass", by: seat });
-      return afterTokens(s, seat);
+      return afterAction(s, seat);
     }
     default:
       return fail("现在不能这样做");
@@ -306,6 +424,7 @@ function takeNoble(s: GMState, seat: number, id: number, auto: boolean) {
 function endTurn(s: GMState, seat: number): GMState {
   s.phase = "TURN";
   s.options = [];
+  s.conquered = false;
   if (!s.lastRound && points(s.players[seat]) >= WIN_POINTS) {
     s.lastRound = true;
     emit(s, { t: "last", by: seat });
@@ -350,6 +469,14 @@ export function assertInvariants(s: GMState) {
   for (const p of s.players) {
     if (p.reserved.length > RESERVE_LIMIT) fail("保留超过 3 张");
   }
+  if (s.forts) {
+    const up = new Set(s.board.flat());
+    for (const [id, f] of Object.entries(s.forts)) {
+      if (!up.has(Number(id))) fail(`要塞在不在桌上的牌 ${id} 上`);
+      if (f.n < 1 || f.n > FORTS_PER_PLAYER) fail("要塞数量不对");
+    }
+    for (let i = 0; i < n; i++) if (fortsLeft(s, i) < 0) fail("要塞超过 3 座");
+  }
 }
 
 /* ---------- 给某个座位看的画面（藏住别人盲扣的牌和牌堆顺序） ---------- */
@@ -379,6 +506,8 @@ export interface GMView {
   log: GMEvent[];
   ranking: number[] | null;
   winners: number[];
+  /** 要塞：牌 id → 谁的几座；null = 这局没开要塞 */
+  forts: Record<number, Fort> | null;
 }
 export function viewForGM(s: GMState, seat: number): GMView {
   const over = s.phase === "FINISHED";
@@ -404,6 +533,7 @@ export function viewForGM(s: GMState, seat: number): GMView {
     round: s.round,
     lastRound: s.lastRound,
     options: [...s.options],
+    forts: s.forts ? structuredClone(s.forts) : null,
     log: s.log.slice(-30).map((e) => (e.t === "reserve" && e.fromDeck && e.by !== seat && !over ? { ...e, id: null } : e)),
     ranking: s.ranking ? [...s.ranking] : null,
     winners: [...s.winners],
