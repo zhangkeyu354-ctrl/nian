@@ -28,6 +28,10 @@ export interface SKFile {
   players: Seat[];
   state: SKState | null;
   seq: Record<string, number>;
+  /** 挂机投票（2026-12-14）：target 座位、by 发起人座位、yes 已同意的玩家 id、endsAt 截止时间 */
+  vote?: { target: number; by: number; yes: string[]; endsAt: number } | null;
+  /** 已被移出本局的入座凭证，用来告诉他「你已被移出」 */
+  kicked?: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -36,9 +40,30 @@ function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw Error(msg);
 }
 const GAME = new Set(["BID", "SHOT", "PLAY", "ROSIE", "BENDT", "RASCAL", "JUANITA", "HARRY", "NEXT_ROUND"]);
+const VOTE_MS = 60_000;
 
 export class SKRoom {
   get code() { return this.file.code; }
+  /** 房主 = 第一个真人座位（原房主挂机被人机接替后，房主自动交给下一位真人） */
+  hostSeat() {
+    return this.file.players.findIndex((p) => !p.bot);
+  }
+  /** 对局中把某个座位交给人机接替，原玩家被移出本局 */
+  private takeover(target: number) {
+    const p = this.file.players[target];
+    (this.file.kicked ??= []).push(p.token);
+    if (this.file.kicked.length > 40) this.file.kicked.splice(0, this.file.kicked.length - 40);
+    delete this.file.seq[p.id];
+    p.token = "bot:" + randomBytes(16).toString("hex");
+    p.bot = true;
+    p.ready = true;
+    this.file.vote = null;
+  }
+  /** 投票需要的票数：除被投的人以外，真人数的一半以上（至少 1 票） */
+  private voteNeed(target: number) {
+    const humans = this.file.players.filter((p, i) => !p.bot && i !== target).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  }
   connections = new Map<string, number>();
   constructor(public file: SKFile, public directory: string, public options: Options = {}) {}
   static create(code: string, directory: string, options: Options = {}) {
@@ -86,11 +111,38 @@ export class SKRoom {
     ensure(seq === previous + 1, "操作序号不连续，请同步状态");
     ensure(version === this.file.version, "状态已更新，请重新同步");
     const seat = this.file.players.findIndex((p) => p.id === me.id);
-    if (["SET_SETTINGS", "START", "REMATCH", "ADD_BOT", "REMOVE_BOT", "KICK"].includes(c.type)) ensure(seat === 0, "只有房主可以操作");
+    if (["SET_SETTINGS", "START", "REMATCH", "ADD_BOT", "REMOVE_BOT", "KICK", "TAKEOVER"].includes(c.type)) ensure(seat === this.hostSeat(), "只有房主可以操作");
     return this.transaction(() => {
-      if (c.type === "REMATCH") {
+      if (c.type === "TAKEOVER" || c.type === "VOTE_KICK" || c.type === "VOTE_NO") {
+        // 挂机处理（2026-12-14）：房主可直接让人机接替；其他人可发起/同意投票，过半即接替
+        const st = this.file.state;
+        ensure(st && st.phase !== "FINISHED", "只能在对局进行中使用");
+        if (this.file.vote && Date.now() > this.file.vote.endsAt) this.file.vote = null;
+        if (c.type === "VOTE_NO") {
+          ensure(this.file.vote, "没有进行中的投票");
+          // 发起人撤回，或被投的人点「我还在」，投票取消
+          if (this.file.vote.by === seat || this.file.vote.target === seat) this.file.vote = null;
+          else this.file.vote.yes = this.file.vote.yes.filter((id) => id !== me.id);
+        } else {
+          const target = c.seat;
+          ensure(Number.isInteger(target) && this.file.players[target] && !this.file.players[target].bot, "这个座位不是真人玩家");
+          ensure(target !== seat, "不能移出自己");
+          if (c.type === "TAKEOVER") this.takeover(target);
+          else {
+            const v = this.file.vote;
+            if (!v || v.target !== target) {
+              ensure(!v, "已经有一个投票在进行");
+              this.file.vote = { target, by: seat, yes: [me.id], endsAt: Date.now() + VOTE_MS };
+            } else if (!v.yes.includes(me.id)) v.yes.push(me.id);
+            const cur = this.file.vote!;
+            const valid = cur.yes.filter((id) => this.file.players.some((p, i) => p.id === id && !p.bot && i !== cur.target));
+            if (valid.length >= this.voteNeed(cur.target)) this.takeover(cur.target);
+          }
+        }
+      } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
+        this.file.vote = null;
         this.file.players.forEach((p) => (p.ready = !!p.bot));
       } else if (this.file.state) {
         ensure(GAME.has(c.type), "对局进行中不能修改大厅设置");
@@ -161,7 +213,7 @@ export class SKRoom {
     else if (st.phase === "SHOT") seat = st.players.findIndex((p, i) => p.shot === null && this.file.players[i]?.bot);
     else if (st.phase === "ABILITY") seat = st.ability && this.file.players[st.ability.seat]?.bot ? st.ability.seat : -1;
     else if (st.phase === "PLAY") seat = this.file.players[st.order[st.trick.length]]?.bot ? st.order[st.trick.length] : -1;
-    else if (st.phase === "ROUND_END") seat = this.file.players[0]?.bot ? 0 : -1;
+    else if (st.phase === "ROUND_END") seat = this.hostSeat() < 0 ? 0 : -1;
     if (seat < 0) return false;
     // 一墩刚结束时多等一会，让大家看清结果
     const wait = st.phase === "PLAY" && st.trick.length === 0 && st.tricks.length ? 2700 : st.phase === "BID" ? 900 : 1100;
@@ -179,13 +231,20 @@ export class SKRoom {
       code: this.file.code,
       version: this.file.version,
       mySeat: me?.id ?? null,
-      hostId: this.file.players[0]?.id ?? null,
+      hostId: this.file.players[Math.max(0, this.hostSeat())]?.id ?? null,
       count: this.file.count,
       settings: this.file.settings,
       players: this.file.players.map((p, seat) => ({ id: p.id, name: p.name, seat, ready: p.ready, bot: !!p.bot, connected: (this.connections.get(p.id) ?? 0) > 0 })),
       view: me && this.file.state ? viewForSK(this.file.state, seat) : null,
       serverNow: now,
       ...(me ? { nextSeq: (this.file.seq[me.id] ?? 0) + 1 } : {}),
+      vote: (() => {
+        const v = this.file.vote;
+        if (!v || now > v.endsAt || !this.file.state) return null;
+        const votes = v.yes.filter((id) => this.file.players.some((p, i) => p.id === id && !p.bot && i !== v.target)).length;
+        return { target: v.target, by: v.by, votes, need: this.voteNeed(v.target), mine: !!me && v.yes.includes(me.id), endsAt: v.endsAt };
+      })(),
+      ...(!me && typeof token === "string" && this.file.kicked?.includes(token) ? { kicked: true } : {}),
     };
   }
   save() {

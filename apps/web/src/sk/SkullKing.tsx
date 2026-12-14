@@ -803,6 +803,11 @@ function Table({ room, v }: { room: Room; v: SKView }) {
   const handFit = useHandFit(hand.length);
   useEffect(() => setSel(null), [v.turn, v.phase, v.hand.length]);
   const seats = [...v.players.map((p, i) => ({ i, p })), ...(v.ghost ? [{ i: v.players.length, p: null }] : [])];
+  // 挂机处理（2026-12-14）：点别人的头像 → 房主「让人机接替」，其他人「发起投票」
+  const [afk, setAfk] = useState<number | null>(null);
+  const seatInfo = (i: number) => s.players[i];
+  const canAfk = (i: number) => v.phase !== "FINISHED" && i !== v.me && i < v.players.length && !!seatInfo(i) && !seatInfo(i)!.bot;
+  const vote = s.vote ?? null;
   const play = (as?: "pirate" | "escape", pick: number | null = sel) => {
     if (pick === null || room.pending) return;
     if (CARDS[pick].kind === "tigress" && !as) { setSel(pick); return setTig(true); }
@@ -873,15 +878,65 @@ function Table({ room, v }: { room: Room; v: SKView }) {
           </button>
         </div>
       </header>
+      {vote && (
+        <div className={`sk-vote${vote.target === v.me ? " me" : ""}`} data-testid="sk-vote">
+          {vote.target === v.me ? (
+            <>
+              <span>大家觉得你可能挂机了，{vote.votes}/{vote.need} 人同意让人机接替你</span>
+              <button className="sk-btn main" disabled={room.pending} onClick={() => room.act({ type: "VOTE_NO" })} data-testid="sk-vote-here">我还在！</button>
+            </>
+          ) : (
+            <>
+              <span>
+                {vote.by === v.me ? "你" : v.players[vote.by]?.name}发起投票：让人机接替 <b>{v.players[vote.target]?.name}</b>（{vote.votes}/{vote.need}）
+              </span>
+              {vote.by === v.me ? (
+                <button className="sk-btn" disabled={room.pending} onClick={() => room.act({ type: "VOTE_NO" })}>撤回</button>
+              ) : vote.mine ? (
+                <button className="sk-btn" disabled={room.pending} onClick={() => room.act({ type: "VOTE_NO" })}>改为不同意</button>
+              ) : (
+                <button className="sk-btn main" disabled={room.pending} onClick={() => room.act({ type: "VOTE_KICK", seat: vote.target })} data-testid="sk-vote-yes">同意</button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {afk !== null && canAfk(afk) && (
+        <Sheet title={`${v.players[afk].name} 好像挂机了？`} onClose={() => setAfk(null)}>
+          <p className="sk-afk-tip">
+            让人机接替后，人机会替他把这局打完，他会被移出本局（下一局可以重新加入）。
+            {!seatInfo(afk)!.connected && " 他现在已经离线。"}
+          </p>
+          {host ? (
+            <button className="sk-btn main wide" disabled={room.pending} data-testid="sk-takeover" onClick={() => { void room.act({ type: "TAKEOVER", seat: afk }); setAfk(null); }}>
+              让人机接替他
+            </button>
+          ) : vote && vote.target !== afk ? (
+            <p className="sk-afk-tip">已经有一个投票在进行，等它结束再发起。</p>
+          ) : (
+            <button className="sk-btn main wide" disabled={room.pending || (vote?.target === afk && vote.mine)} data-testid="sk-vote-start" onClick={() => { void room.act({ type: "VOTE_KICK", seat: afk }); setAfk(null); }}>
+              {vote?.target === afk ? (vote.mine ? "你已同意" : "同意投票") : "发起投票让人机接替"}（需要 {Math.max(1, Math.floor((s.players.filter((x, j) => !x.bot && j !== afk).length) / 2) + 1)} 票）
+            </button>
+          )}
+          <button className="sk-btn wide" onClick={() => setAfk(null)}>算了</button>
+        </Sheet>
+      )}
       <div className={`sk-seatbar n${seats.length}${seats.length >= 5 ? " compact" : ""}`}>
         {seats.map(({ i, p }) => {
           const turn = v.phase === "PLAY" && v.turn === i;
           const ghost = !p;
           return (
-            <div key={i} className={`sk-pl${turn ? " turn" : ""}${i === v.me ? " me" : ""}${ghost ? " ghost" : ""}`} data-testid={`sk-seat-${i}`}>
+            <div
+              key={i}
+              className={`sk-pl${turn ? " turn" : ""}${i === v.me ? " me" : ""}${ghost ? " ghost" : ""}${canAfk(i) ? " tappable" : ""}${vote?.target === i ? " voted" : ""}`}
+              data-testid={`sk-seat-${i}`}
+              onClick={canAfk(i) ? () => setAfk(i) : undefined}
+            >
               <div className="sk-pl-name">
                 {i === v.dealer && !ghost && <span className="sk-dealer" title="发牌人">庄</span>}
                 {ghost ? "灰胡子" : i === v.me ? "你" : p!.name}
+                {!ghost && seatInfo(i)?.bot && !p!.name.startsWith("🤖") && <span className="sk-tag-bot">托管</span>}
+                {!ghost && !seatInfo(i)?.bot && seatInfo(i) && !seatInfo(i)!.connected && <span className="sk-tag-off">离线</span>}
               </div>
               <div className="sk-pl-bid">
                 {ghost ? (
@@ -1097,7 +1152,13 @@ export function SkullKing(credentials: { code?: string; token?: string } = {}) {
   return tokenRoomView(room, "sk", !!credentials.code, "sk-btn", (
     <div className="sk-root">
       {!room.online && <div className="sk-offline">连接中…</div>}
-      {v ? <Table room={room} v={v} /> : <Lobby room={room} />}
+      {room.snapshot?.kicked ? (
+        <div className="sk-kicked" data-testid="sk-kicked">
+          <b>你已被移出本局</b>
+          <p>你太久没有操作，大家让人机接替了你的座位，这局会由人机替你打完。</p>
+          <a className="sk-btn main" href="/">回到大厅</a>
+        </div>
+      ) : v ? <Table room={room} v={v} /> : <Lobby room={room} />}
     </div>
   ));
 }

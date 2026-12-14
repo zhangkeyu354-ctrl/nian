@@ -440,3 +440,23 @@ button.sk-card { cursor: pointer; }
   .sk-play-info span { font-size: 12px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .sk-play-bar .sk-btn { padding: 10px 12px; }
 }
+
+/* ===== 2026-12-14 挂机处理：点头像接替/投票、投票条、被移出页 ===== */
+.sk-pl.tappable { cursor: pointer; }
+.sk-pl.tappable:active { transform: scale(0.97); }
+.sk-pl.voted { box-shadow: 0 0 0 2px #e0623f inset; animation: sk-voted 1.2s ease-in-out infinite alternate; }
+@keyframes sk-voted { to { box-shadow: 0 0 0 2px rgba(224, 98, 63, 0.35) inset; } }
+.sk-tag-bot, .sk-tag-off { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: 10.5px; line-height: 16px; vertical-align: 1px; letter-spacing: 0; }
+.sk-tag-bot { background: #3d5a73; color: #dfeaf4; }
+.sk-tag-off { background: #5a2a22; color: #f2c2b5; }
+.sk-vote { display: flex; align-items: center; gap: 10px; margin: 6px 10px 0; padding: 8px 10px; border-radius: 10px; background: rgba(40, 16, 10, 0.92); border: 1px solid #a8452c; color: #f4dcc6; font-size: 13px; line-height: 1.4; animation: sk-bar-in 0.2s ease-out; }
+.sk-vote > span { flex: 1; min-width: 0; }
+.sk-vote b { color: #ffd49a; }
+.sk-vote .sk-btn { flex-shrink: 0; padding: 8px 14px; min-height: 36px; }
+.sk-vote.me { background: rgba(70, 20, 12, 0.96); border-color: #e0623f; }
+.sk-afk-tip { margin: 0; color: #d8c4a4; font-size: 14px; line-height: 1.55; }
+.sk-kicked { min-height: calc(100 * var(--app-vh, 1dvh)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #f0dfc2; }
+.sk-kicked b { font-size: 22px; color: #ffd49a; }
+.sk-kicked p { margin: 0; max-width: 320px; line-height: 1.6; color: #d8c4a4; }
+.sk-kicked .sk-btn { text-decoration: none; padding: 12px 28px; }
+.sk-kicked .sk-btn, .sk-kicked b, .sk-vote, .sk-afk-tip { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
