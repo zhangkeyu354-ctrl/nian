@@ -1,3 +1,4 @@
+import { createChecker } from "./afk-assert.ts";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,6 +37,7 @@ async function phone(browser: Browser) {
 }
 
 async function main() {
+  const afk = createChecker();
   await waitServer();
   const browser = await chromium.launch();
   const allErrs: string[] = [];
@@ -74,10 +76,10 @@ async function main() {
     // 3. 房主甲点「我还在！」取消
     await p1.page.locator(".ps-afk-vote").waitFor({ timeout: 5000 });
     await p1.page.screenshot({ path: join(OUT, "02-vote-target.png") });
-    console.log("被投者看到我还在:", await p1.page.getByRole("button", { name: "我还在！" }).isVisible());
+    afk.check("被投者看到我还在", Boolean(await p1.page.getByRole("button", { name: "我还在！" }).isVisible()));
     await p1.page.getByRole("button", { name: "我还在！" }).click();
     await p1.page.locator(".ps-afk-vote").waitFor({ state: "detached", timeout: 5000 });
-    console.log("点我还在后投票取消:", true);
+    afk.check("点我还在后投票取消", Boolean(true));
 
     // 4. 投票接替房主甲 -> 房主交给玩家乙
     await p2.page.getByTestId("ps-seat-0").click();
@@ -89,20 +91,20 @@ async function main() {
     await p1.page.getByTestId("ps-kicked").waitFor({ timeout: 8000 });
     await p1.page.screenshot({ path: join(OUT, "04-kicked-normal.png") });
     const ktxt = await p1.page.getByTestId("ps-kicked").innerText();
-    console.log("被移出页显示正确:", ktxt.includes("你已被移出本局") && ktxt.includes("回到奥秘小队大厅"));
-    console.log("托管标签显示:", await p2.page.getByTestId("ps-seat-0").locator(".ps-tag-bot").isVisible());
+    afk.check("被移出页显示正确", Boolean(ktxt.includes("你已被移出本局") && ktxt.includes("回到奥秘小队大厅")));
+    afk.check("托管标签显示", Boolean(await p2.page.getByTestId("ps-seat-0").locator(".ps-tag-bot").isVisible()));
 
     // 5. 刷新 + 断网重连
     await p1.page.reload();
     await p1.page.getByTestId("ps-kicked").waitFor({ timeout: 8000 });
-    console.log("刷新后仍显示被移出:", true);
+    afk.check("刷新后仍显示被移出", Boolean(true));
     await p1.ctx.setOffline(true);
     await new Promise((r) => setTimeout(r, 600));
     await p1.ctx.setOffline(false);
     await new Promise((r) => setTimeout(r, 1500));
     const stillK = await p1.page.getByTestId("ps-kicked").isVisible();
     const bodyText = await p1.page.locator("body").innerText();
-    console.log("断网重连仍被移出且无顶号提示:", stillK && !bodyText.includes("其他设备"));
+    afk.check("断网重连仍被移出且无顶号提示", Boolean(stillK && !bodyText.includes("其他设备")));
 
     // 6. 换设备同名重进
     const p5 = await phone(browser);
@@ -110,16 +112,16 @@ async function main() {
     await p5.page.getByTestId("ps-name").fill("房主甲");
     await p5.page.getByTestId("ps-claim").click();
     await new Promise((r) => setTimeout(r, 1000));
-    console.log("换设备同名认领被拒:", (await p5.page.locator("body").innerText()).includes("人机在打"));
+    afk.check("换设备同名认领被拒", Boolean((await p5.page.locator("body").innerText()).includes("人机在打")));
 
     // 7. 新房主直接接替玩家丙
     await p2.page.getByTestId("ps-seat-2").click();
     await p2.page.getByRole("button", { name: "让人机接替他" }).click();
     await p3.page.getByTestId("ps-kicked").waitFor({ timeout: 8000 });
-    console.log("新房主直接接替生效:", true);
+    afk.check("新房主直接接替生效", Boolean(true));
 
     for (const p of [p1, p2, p3, p4, p5]) allErrs.push(...p.errs);
-    console.log("页面报错:", allErrs.length ? allErrs.join("; ") : "无");
+    afk.finish(allErrs);
   } finally {
     await browser.close();
     srv.kill();

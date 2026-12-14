@@ -1,3 +1,4 @@
+import { createChecker } from "./afk-assert.ts";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,6 +43,7 @@ async function joinRoom(page: Page, code: string, name: string) {
 }
 
 async function main() {
+  const afk = createChecker();
   await waitServer();
   const browser = await chromium.launch();
   const allErrs: string[] = [];
@@ -75,10 +77,10 @@ async function main() {
     await p1.page.locator(".ma-afk-vote").waitFor({ timeout: 5000 });
     await p1.page.screenshot({ path: join(OUT, "02-vote-target.png") });
     const hasStillHere = await p1.page.getByRole("button", { name: "我还在！" }).isVisible();
-    console.log("被投者看到我还在:", hasStillHere);
+    afk.check("被投者看到我还在", Boolean(hasStillHere));
     await p1.page.getByRole("button", { name: "我还在！" }).click();
     await p1.page.locator(".ma-afk-vote").waitFor({ state: "detached", timeout: 5000 });
-    console.log("点我还在后投票取消:", true);
+    afk.check("点我还在后投票取消", Boolean(true));
 
     // 4. 投票接替房主甲（p2 发起，p3 同意）-> 房主交给玩家乙
     await p2.page.locator(".ma-scores li", { hasText: "房主甲" }).click();
@@ -91,19 +93,19 @@ async function main() {
     await p1.page.locator(".ma-kicked-page").waitFor({ timeout: 8000 });
     await p1.page.screenshot({ path: join(OUT, "04-kicked-normal.png") });
     const kickedText = await p1.page.locator(".ma-kicked-page").innerText();
-    console.log("被移出页显示正确:", kickedText.includes("你已被移出本局") && kickedText.includes("回到魔法运动员大厅"));
+    afk.check("被移出页显示正确", Boolean(kickedText.includes("你已被移出本局") && kickedText.includes("回到魔法运动员大厅")));
 
     const hasBotTag = await p2.page.locator(".ma-scores li", { hasText: "房主甲" }).locator(".ma-tag-bot").isVisible();
-    console.log("托管标签显示:", hasBotTag);
+    afk.check("托管标签显示", Boolean(hasBotTag));
     await p2.page.screenshot({ path: join(OUT, "05-host-transferred.png") });
     const newHostHasDissolve = await p2.page.getByRole("button", { name: "解散房间" }).isVisible();
     const p3HasDissolve = await p3.page.getByRole("button", { name: "解散房间" }).isVisible();
-    console.log("新房主有解散按钮且他人无:", newHostHasDissolve && !p3HasDissolve);
+    afk.check("新房主有解散按钮且他人无", Boolean(newHostHasDissolve && !p3HasDissolve));
 
     // 6. 被移出的人刷新页面
     await p1.page.reload();
     await p1.page.locator(".ma-kicked-page").waitFor({ timeout: 8000 });
-    console.log("刷新后仍显示被移出:", true);
+    afk.check("刷新后仍显示被移出", Boolean(true));
 
     // 7. 被移出的人断网重连
     await p1.ctx.setOffline(true);
@@ -112,7 +114,7 @@ async function main() {
     await new Promise((r) => setTimeout(r, 1500));
     const stillKicked = await p1.page.locator(".ma-kicked-page").isVisible();
     const bodyAfterOffline = await p1.page.locator("body").innerText();
-    console.log("断网重连仍被移出且无顶号提示:", stillKicked && !bodyAfterOffline.includes("其他设备"));
+    afk.check("断网重连仍被移出且无顶号提示", Boolean(stillKicked && !bodyAfterOffline.includes("其他设备")));
 
     // 8. 换新手机同名重进 -> 提示人机在打
     const p5 = await phone(browser);
@@ -120,14 +122,14 @@ async function main() {
     await p5.page.getByRole("button", { name: "房主甲" }).click();
     await new Promise((r) => setTimeout(r, 1000));
     const reclaimMsg = await p5.page.locator("body").innerText();
-    console.log("换设备同名认领被拒:", reclaimMsg.includes("人机在打"));
+    afk.check("换设备同名认领被拒", Boolean(reclaimMsg.includes("人机在打")));
 
     // 9. 卡住测试：人机在 10 秒内替房主甲选秀（如果轮到他）或直接房主接替玩家丙看日志增长
     await p2.page.locator(".ma-scores li", { hasText: "玩家丙" }).click();
     await p2.page.getByRole("button", { name: "让人机接替他" }).click();
     await new Promise((r) => setTimeout(r, 2000));
     const logCount = await p2.page.locator(".ma-scores").innerText();
-    console.log("房主直接接替生效且不卡死:", logCount.includes("托管"));
+    afk.check("房主直接接替生效且不卡死", Boolean(logCount.includes("托管")));
 
     // 10. 派对房测试
     const pp1 = await phone(browser);
@@ -148,10 +150,10 @@ async function main() {
     await pp2.page.locator(".ma-kicked-page").waitFor({ timeout: 8000 });
     await pp2.page.screenshot({ path: join(OUT, "06-kicked-party.png") });
     const partyKickedText = await pp2.page.locator(".ma-kicked-page").innerText();
-    console.log("派对房被移出无大厅按钮:", partyKickedText.includes("语音不受影响") && !partyKickedText.includes("回到魔法运动员大厅"));
+    afk.check("派对房被移出无大厅按钮", Boolean(partyKickedText.includes("语音不受影响") && !partyKickedText.includes("回到魔法运动员大厅")));
 
     for (const p of [p1, p2, p3, p4, p5, pp1, pp2]) allErrs.push(...p.errs);
-    console.log("页面报错:", allErrs.length ? allErrs.join("; ") : "无");
+    afk.finish(allErrs);
   } finally {
     await browser.close();
     srv.kill();

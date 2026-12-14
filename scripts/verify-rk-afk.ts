@@ -1,3 +1,4 @@
+import { createChecker } from "./afk-assert.ts";
 /**
  * 浏览器端验证拉密挂机托管：4 部手机 + 派对房
  * 运行：npm run build && npx tsx scripts/verify-rk-afk.ts
@@ -29,6 +30,7 @@ async function joinRoom(page: Page, code: string, name: string) {
 }
 
 async function run() {
+  const afk = createChecker();
   const root = mkdtempSync(join(tmpdir(), "rk-afk-"));
   const srv = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
     env: { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1", RK_DATA_DIR: join(root, "rk"), PARTY_DATA_DIR: join(root, "party") },
@@ -79,7 +81,7 @@ async function run() {
     // 小明点「我还在！」取消投票
     await pages[0].getByTestId("rk-afk-here").click();
     await pages[2].getByTestId("rk-afk-vote").waitFor({ state: "detached", timeout: 5000 });
-    console.log("目标点我还在取消投票:", true);
+    afk.check("目标点我还在取消投票", Boolean(true));
 
     // 3. 再次投票接替房主（小明）→ 小明被移出，小红变新房主
     await pages[1].getByTestId("rk-seat-0").click();
@@ -90,23 +92,23 @@ async function run() {
     await pages[0].getByTestId("rk-kicked").waitFor({ timeout: 5000 });
     const hasLobbyBtn = await pages[0].getByRole("link", { name: "回到拉密大厅" }).isVisible();
     await pages[0].screenshot({ path: `${OUT}/04-kicked-normal.png` });
-    console.log("普通房被移出页与大厅按钮:", hasLobbyBtn);
+    afk.check("普通房被移出页与大厅按钮", Boolean(hasLobbyBtn));
 
     // 检查托管标签
     await pages[1].waitForTimeout(300);
     const botTagVisible = await pages[1].getByTestId("rk-seat-0").locator(".rk-tag-bot").isVisible();
     const offTagVisible = await pages[1].getByTestId("rk-seat-0").locator(".rk-tag-off").isVisible().catch(() => false);
     await pages[1].screenshot({ path: `${OUT}/05-bot-tag-and-newhost.png` });
-    console.log("托管标签显示且不显示离线:", botTagVisible && !offTagVisible);
+    afk.check("托管标签显示且不显示离线", Boolean(botTagVisible && !offTagVisible));
 
     // 4. 卡住测试：拉密先手是 seat 0（小明，已被人机接替），10 秒内应自动摸牌或出牌并切到 seat 1（小红）
     await pages[1].locator('[data-testid="rk-seat-1"].active').waitFor({ timeout: 10_000 });
-    console.log("接替后人机自动行动不卡住:", true);
+    afk.check("接替后人机自动行动不卡住", Boolean(true));
 
     // 5. 被移出者刷新仍显示被移出
     await pages[0].reload();
     await pages[0].getByTestId("rk-kicked").waitFor({ timeout: 8000 });
-    console.log("被移出者刷新仍显示被移出:", true);
+    afk.check("被移出者刷新仍显示被移出", Boolean(true));
 
     // 6. 断网再连上不弹顶号
     await ctxs[0].setOffline(true);
@@ -115,7 +117,7 @@ async function run() {
     await pages[0].waitForTimeout(1500);
     const stillKicked = await pages[0].getByTestId("rk-kicked").isVisible();
     const hasReplacedMsg = await pages[0].getByText("其他设备", { exact: false }).isVisible().catch(() => false);
-    console.log("被移出者断网重连不弹顶号:", stillKicked && !hasReplacedMsg);
+    afk.check("被移出者断网重连不弹顶号", Boolean(stillKicked && !hasReplacedMsg));
 
     // 7. 换设备同昵称重进 → 提示人机在打
     const ctx5 = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -124,13 +126,13 @@ async function run() {
     await p5.locator('input').first().fill("小明");
     await p5.getByRole("button", { name: /入座|加入/ }).first().click();
     const botMsg = await p5.getByText("人机在打", { exact: false }).waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
-    console.log("换设备同名重进提示人机在打:", botMsg);
+    afk.check("换设备同名重进提示人机在打", Boolean(botMsg));
 
     // 8. 新昵称中途加入被拒
     await p5.locator('input').first().fill("路人甲");
     await p5.getByRole("button", { name: /入座|加入/ }).first().click();
     const startedMsg = await p5.getByText(/已开始|已满/, { exact: false }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
-    console.log("新昵称中途加入被拒:", startedMsg);
+    afk.check("新昵称中途加入被拒", Boolean(startedMsg));
     await ctx5.close();
 
     // 9. 新房主（小红）菜单里可见解散房间，非房主（小刚）不可见
@@ -138,7 +140,7 @@ async function run() {
     const newHostDissolve = await pages[1].getByRole("button", { name: "解散房间" }).isVisible();
     await pages[2].locator(".rk-menu-toggle").click();
     const otherDissolve = await pages[2].getByRole("button", { name: "解散房间" }).isVisible().catch(() => false);
-    console.log("新房主可见解散房间且非房主不可见:", newHostDissolve && !otherDissolve);
+    afk.check("新房主可见解散房间且非房主不可见", Boolean(newHostDissolve && !otherDissolve));
 
     // 10. 派对房被移出测试
     const pCtx1 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -162,12 +164,11 @@ async function run() {
     const partyNoBtn = (await pp2.getByTestId("rk-kicked").locator("a").count()) === 0;
     const partyText = await pp2.getByText("语音不受影响", { exact: false }).isVisible();
     await pp2.screenshot({ path: `${OUT}/06-kicked-party.png` });
-    console.log("派对房被移出无大厅按钮且提示语音不受影响:", partyNoBtn && partyText);
+    afk.check("派对房被移出无大厅按钮且提示语音不受影响", Boolean(partyNoBtn && partyText));
     await pCtx1.close();
     await pCtx2.close();
 
-    console.log("页面报错:", errors.length ? errors.join("; ") : "无");
-    if (errors.length) process.exitCode = 1;
+    afk.finish(errors);
     await Promise.all(ctxs.map((c) => c.close()));
   } finally {
     await browser.close();

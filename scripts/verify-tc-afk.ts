@@ -1,3 +1,4 @@
+import { createChecker } from "./afk-assert.ts";
 /**
  * 浏览器端验证巨嘴鸟挂机托管：4 部手机 + 派对房
  * 运行：npm run build && npx tsx scripts/verify-tc-afk.ts
@@ -29,6 +30,7 @@ async function joinRoom(page: Page, code: string, name: string) {
 }
 
 async function run() {
+  const afk = createChecker();
   const root = mkdtempSync(join(tmpdir(), "tc-afk-"));
   const srv = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
     env: { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1", TC_DATA_DIR: join(root, "tc"), PARTY_DATA_DIR: join(root, "party") },
@@ -80,7 +82,7 @@ async function run() {
     // 小明点「我还在！」取消投票
     await pages[0].getByTestId("tc-afk-here").click();
     await pages[2].getByTestId("tc-afk-vote").waitFor({ state: "detached", timeout: 5000 });
-    console.log("目标点我还在取消投票:", true);
+    afk.check("目标点我还在取消投票", Boolean(true));
 
     // 3. 再次投票接替房主（小明）→ 小明被移出，小红变新房主
     await pages[1].getByTestId("tc-opp-head-0").click();
@@ -91,14 +93,14 @@ async function run() {
     await pages[0].getByTestId("tc-kicked").waitFor({ timeout: 5000 });
     const hasLobbyBtn = await pages[0].getByRole("link", { name: "回到巨嘴鸟大厅" }).isVisible();
     await pages[0].screenshot({ path: `${OUT}/04-kicked-normal.png` });
-    console.log("普通房被移出页与大厅按钮:", hasLobbyBtn);
+    afk.check("普通房被移出页与大厅按钮", Boolean(hasLobbyBtn));
 
     // 检查托管标签
     await pages[1].waitForTimeout(300);
     const botTagVisible = await pages[1].getByTestId("tc-opp-0").locator(".tc-tag-bot").isVisible();
     const offTagVisible = await pages[1].getByTestId("tc-opp-0").locator(".tc-off").isVisible().catch(() => false);
     await pages[1].screenshot({ path: `${OUT}/05-bot-tag-and-newhost.png` });
-    console.log("托管标签显示且不显示离线:", botTagVisible && !offTagVisible);
+    afk.check("托管标签显示且不显示离线", Boolean(botTagVisible && !offTagVisible));
 
     // 4. 卡住测试：如果当前轮到某个非新房主的真人，由新房主接替他，确认 10 秒内进度从 0/24 推进到 1/24
     const turnOpp = await pages[1].locator(".tc-opp.turn").first().getAttribute("data-testid").catch(() => null);
@@ -112,12 +114,12 @@ async function run() {
       await pages[1].locator(".tc-col").first().click();
     }
     await pages[1].locator(".tc-progress b", { hasText: "1/24" }).waitFor({ timeout: 10_000 });
-    console.log("接替后人机自动行动不卡住:", true);
+    afk.check("接替后人机自动行动不卡住", Boolean(true));
 
     // 5. 被移出者刷新仍显示被移出
     await pages[0].reload();
     await pages[0].getByTestId("tc-kicked").waitFor({ timeout: 8000 });
-    console.log("被移出者刷新仍显示被移出:", true);
+    afk.check("被移出者刷新仍显示被移出", Boolean(true));
 
     // 6. 断网再连上不弹顶号
     await ctxs[0].setOffline(true);
@@ -126,7 +128,7 @@ async function run() {
     await pages[0].waitForTimeout(1500);
     const stillKicked = await pages[0].getByTestId("tc-kicked").isVisible();
     const hasReplacedMsg = await pages[0].getByText("其他设备", { exact: false }).isVisible().catch(() => false);
-    console.log("被移出者断网重连不弹顶号:", stillKicked && !hasReplacedMsg);
+    afk.check("被移出者断网重连不弹顶号", Boolean(stillKicked && !hasReplacedMsg));
 
     // 7. 换设备同昵称重进 → 提示人机在打
     const ctx5 = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -135,22 +137,21 @@ async function run() {
     await p5.locator("input").first().fill("小明");
     await p5.getByRole("button", { name: /入座|加入/ }).first().click();
     const botMsg = await p5.getByText("人机在打", { exact: false }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
-    console.log("换设备同名重进提示人机在打:", botMsg);
+    afk.check("换设备同名重进提示人机在打", Boolean(botMsg));
 
     // 8. 新昵称中途加入被拒
     await p5.locator("input").first().fill("路人甲");
     await p5.getByRole("button", { name: /入座|加入/ }).first().click();
     const startedMsg = await p5.getByText(/已开始|已满/, { exact: false }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
-    console.log("新昵称中途加入被拒:", startedMsg);
+    afk.check("新昵称中途加入被拒", Boolean(startedMsg));
     await ctx5.close();
 
     // 9. 新房主（小红）可见解散房间，非房主（小刚）不可见
     const newHostDissolve = await pages[1].getByRole("button", { name: "解散房间" }).isVisible();
     const otherDissolve = await pages[2].getByRole("button", { name: "解散房间" }).isVisible().catch(() => false);
-    console.log("新房主可见解散房间且非房主不可见:", newHostDissolve && !otherDissolve);
+    afk.check("新房主可见解散房间且非房主不可见", Boolean(newHostDissolve && !otherDissolve));
 
-    console.log("页面报错:", errors.length ? errors.join("; ") : "无");
-    if (errors.length) process.exitCode = 1;
+    afk.finish(errors);
     await Promise.all(ctxs.map((c) => c.close()));
   } finally {
     await browser.close();

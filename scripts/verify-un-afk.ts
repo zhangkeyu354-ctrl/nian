@@ -1,3 +1,5 @@
+import { createChecker } from "./afk-assert.ts";
+const afk = createChecker();
 // UNO 挂机处理浏览器验证（2026-12-14）：4 部手机（390×844）+ 派对房验证，覆盖被移出者回来的全部 10 种情况与卡住测试。
 // 运行：npm run build 后 OUT=output/un-afk npx tsx scripts/verify-un-afk.ts
 import { chromium, type Page } from "playwright";
@@ -55,20 +57,20 @@ try {
   await h.screenshot({ path: `${OUT}/afk-1-host-sheet.png` });
   await h.getByTestId("un-takeover").click();
   await delay(1000);
-  console.log("房主接替→阿丙看到被移出", (await c.getByTestId("un-kicked").count()) === 1);
-  console.log("托管座位显示「托管」标签", (await h.getByTestId("un-opp-3").innerText()).includes("托管"));
+  afk.check("房主接替→阿丙看到被移出", Boolean((await c.getByTestId("un-kicked").count()) === 1));
+  afk.check("托管座位显示「托管」标签", Boolean((await h.getByTestId("un-opp-3").innerText()).includes("托管")));
   await c.screenshot({ path: `${OUT}/afk-2-kicked.png` });
   await h.screenshot({ path: `${OUT}/afk-3-host-after.png` });
 
   // 1b) 刷新 + 断网重连 + 换设备同名重进 + 新昵称重进
   await c.reload();
   await delay(1500);
-  console.log("刷新后仍是被移出", (await c.getByTestId("un-kicked").count()) === 1);
+  afk.check("刷新后仍是被移出", Boolean((await c.getByTestId("un-kicked").count()) === 1));
   await c.context().setOffline(true);
   await delay(1500);
   await c.context().setOffline(false);
   await delay(2500);
-  console.log("断网重连后仍是被移出且无手牌", (await c.getByTestId("un-kicked").count()) === 1 && (await c.getByTestId("un-hand").count()) === 0);
+  afk.check("断网重连后仍是被移出且无手牌", Boolean((await c.getByTestId("un-kicked").count()) === 1 && (await c.getByTestId("un-hand").count()) === 0));
 
   const c2 = await mk();
   c2.on("pageerror", (e) => errs.push(e.message));
@@ -77,7 +79,7 @@ try {
   await c2.getByTestId("un-claim").click();
   await delay(1000);
   await c2.screenshot({ path: `${OUT}/afk-2b-rejoin.png` });
-  console.log("换设备同名重进被拒且提示人机", (await c2.getByTestId("un-hand").count()) === 0 && (await c2.locator("body").innerText()).includes("人机"));
+  afk.check("换设备同名重进被拒且提示人机", Boolean((await c2.getByTestId("un-hand").count()) === 0 && (await c2.locator("body").innerText()).includes("人机")));
   await c2.context().close();
 
   const c3 = await mk();
@@ -86,7 +88,7 @@ try {
   await c3.getByTestId("un-name").fill("路人甲");
   await c3.getByTestId("un-claim").click();
   await delay(800);
-  console.log("新昵称对局中进不了", (await c3.getByTestId("un-hand").count()) === 0);
+  afk.check("新昵称对局中进不了", Boolean((await c3.getByTestId("un-hand").count()) === 0));
   await c3.context().close();
 
   // 2) 阿甲点房主(座位0) → 发起投票 → 房主点「我还在！」取消
@@ -99,7 +101,7 @@ try {
   await b.screenshot({ path: `${OUT}/afk-6-voter-banner.png` });
   await h.getByTestId("un-vote-here").click();
   await delay(800);
-  console.log("我还在→投票取消", (await b.getByTestId("un-vote").count()) === 0);
+  afk.check("我还在→投票取消", Boolean((await b.getByTestId("un-vote").count()) === 0));
 
   // 3) 再次投票并过半接替房主 → 房主交接给阿甲，新房主能看到「解散房间」
   await a.getByTestId("un-opp-0").click();
@@ -108,13 +110,13 @@ try {
   await delay(600);
   await b.getByTestId("un-vote-yes").click();
   await delay(1000);
-  console.log("投票通过→原房主被移出", (await h.getByTestId("un-kicked").count()) === 1);
+  afk.check("投票通过→原房主被移出", Boolean((await h.getByTestId("un-kicked").count()) === 1));
   await a.getByTestId("un-opp-2").click();
   await delay(300);
-  console.log("房主交接给阿甲", (await a.getByTestId("un-takeover").count()) === 1);
+  afk.check("房主交接给阿甲", Boolean((await a.getByTestId("un-takeover").count()) === 1));
   await a.getByRole("button", { name: "取消" }).click();
   await delay(300);
-  console.log("新房主看到解散房间且阿乙看不到", (await a.getByText("解散房间").count()) > 0 && (await b.getByText("解散房间").count()) === 0);
+  afk.check("新房主看到解散房间且阿乙看不到", Boolean((await a.getByText("解散房间").count()) > 0 && (await b.getByText("解散房间").count()) === 0));
   await a.screenshot({ path: `${OUT}/afk-7-newhost.png` });
 
   // 4) 卡住测试：如果当前轮到人机（0 或 3），10 秒内版本号必须推进
@@ -136,7 +138,7 @@ try {
     await delay(250);
     if ((await snapOf(a)).version > vCheck || (await snapOf(a)).version > vBefore) { progressed = true; break; }
   }
-  console.log("人机接替后 10 秒内自动继续不卡住", progressed);
+  afk.check("人机接替后 10 秒内自动继续不卡住", Boolean(progressed));
 
   // 5) 派对房被移出：不显示「回到大厅」按钮
   const p1 = await mk(), p2 = await mk();
@@ -158,11 +160,11 @@ try {
   await delay(1000);
   const partyKickedText = await p2.getByTestId("un-kicked").innerText();
   await p2.screenshot({ path: `${OUT}/afk-8-party-kicked.png` });
-  console.log("派对房被移出无回大厅按钮", (await p2.getByTestId("un-kicked").locator("a").count()) === 0 && partyKickedText.includes("语音不受影响"));
+  afk.check("派对房被移出无回大厅按钮", Boolean((await p2.getByTestId("un-kicked").locator("a").count()) === 0 && partyKickedText.includes("语音不受影响")));
 
-  console.log("页面报错", errs.length ? errs.join(" | ") : "无");
+  afk.finish(errs);
 } finally {
   await browser.close();
   child.kill();
 }
-process.exit(errs.length ? 1 : 0);
+process.exit(process.exitCode ?? 0);
