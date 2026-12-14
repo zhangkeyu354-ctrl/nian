@@ -437,3 +437,8 @@ button.wm-tile:active { transform: translateY(2px) scale(.96, 1.04); }
 .wm-crowd-centre .wm-centre {grid-template-columns:auto minmax(0,1fr);gap:8px;padding:4px 0}
 .wm-crowd-centre .wm-pile {display:none}
 .wm-crowd-centre .wm-spot {justify-self:start}
+
+/* 电脑端宽屏 P0 修复：使用 var(--app-h, 100dvh) 避免派对房顶栏把底部手牌与操作栏挤出屏外（>=860px 不影响手机） */
+@media (min-width: 860px) {
+  .wm-game { height: var(--app-h, 100dvh); min-height: 0; overflow: hidden; }
+}
