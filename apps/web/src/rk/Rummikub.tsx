@@ -83,6 +83,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   void globalHaptic; void setGlobalHaptic;
   const host = s?.mySeat === s?.hostId;
   const [name, setName] = useState(getNickname),
+    [afkTarget, setAfkTarget] = useState<number | null>(null),
     [room, setRoom] = useState(
       new URLSearchParams(location.search).get("room") ?? "",
     ),
@@ -479,24 +480,38 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
     return at > 0 ? { meld: m.id, at } : null;
   })();
   const openDraw = drawVisible && v?.phase === "PLAYING";
+  const voteNeedFor = (targetSeat: number) => {
+    const humans = (s?.players ?? []).filter((p, i) => i !== targetSeat && !p.bot).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (action: RKAction) => {
+    await send(action);
+    setAfkTarget(null);
+  };
   const playerStrip = (lobby = false) => (
     <div className={"rk-players " + (lobby ? "rk-seats" : "")}>
       {Array.from({ length: s?.count ?? 2 }, (_, i) => {
         const p = s?.players[i],
           vp = v?.players[i];
+        const isTakenOver = !!p?.bot && !p.name.startsWith("人机") && !p.name.startsWith("🤖");
+        const isOffline = !p?.bot && !!p && !p.connected;
+        const tappable = !lobby && !!v && v.phase !== "FINISHED" && !!p && !p.bot && p.id !== s?.mySeat;
         return (
           <div
             key={i}
-            className={"rk-player " + (v?.current === i ? "active" : "")}
+            className={"rk-player " + (v?.current === i ? "active " : "") + (tappable ? "tappable" : "")}
             data-testid={"rk-seat-" + i}
+            onClick={tappable ? () => setAfkTarget(i) : undefined}
           >
             <span className="rk-avatar">{p?.name.slice(0, 1) ?? "+"}</span>
             <div>
               <strong>
                 {i + 1}号 {p?.name ?? "等待朋友"}
+                {!lobby && isTakenOver && <em className="rk-tag-bot">托管</em>}
+                {!lobby && !isTakenOver && isOffline && <em className="rk-tag-off">离线</em>}
               </strong>
               <small>
-                {p?.bot ? `人机 · ${p.bot === "easy" ? "简单" : "普通"}` : lobby ? (
+                {p?.bot && !isTakenOver ? `人机 · ${p.bot === "easy" ? "简单" : "普通"}` : lobby ? (
                   p ? (
                     p.ready ? (
                       "已准备"
@@ -515,9 +530,9 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                 )}
               </small>
             </div>
-            {lobby && host && p && !p.bot && i > 0 && <KickButton name={p.name} onKick={() => void send({ type: "KICK", playerId: p.id })} />}
+            {lobby && host && p && !p.bot && p.id !== s?.mySeat && <KickButton name={p.name} onKick={() => void send({ type: "KICK", playerId: p.id })} />}
             {lobby && host && p?.bot && <button type="button" className="rk-offline" onClick={() => void send({ type: "REMOVE_BOT", playerId: p.id })} aria-label={`移除${p.name}`}>移除</button>}
-            {p && !p.connected && (
+            {lobby && p && !p.connected && (
               <span className="rk-offline" title="暂时离线">
                 ·
               </span>
@@ -607,7 +622,64 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
         )}
         {menuPanel}
         {!menu && <div className="rk-menu-actions" hidden />}
-        {!v ? (
+        {v && s?.vote && (
+          <div className="rk-afk-vote" data-testid="rk-afk-vote" role="status">
+            {s.vote.target === v.me ? (
+              <>
+                <span className="rk-afk-vote-msg">大家觉得你可能挂机了…</span>
+                <button className="rk-btn rk-afk-pri" data-testid="rk-afk-here" disabled={net.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>我还在！</button>
+              </>
+            ) : (
+              <>
+                <span className="rk-afk-vote-msg">
+                  {s.players[s.vote.by]?.name} 发起投票：让人机接替 {s.players[s.vote.target]?.name}（{s.vote.yes.length}/{s.vote.need}）
+                </span>
+                <div className="rk-afk-vote-acts">
+                  {s.vote.by === v.me ? (
+                    <button className="rk-btn" data-testid="rk-afk-cancel" disabled={net.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>撤回</button>
+                  ) : s.vote.yes.includes(v.me) ? (
+                    <button className="rk-btn" data-testid="rk-afk-no" disabled={net.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                  ) : (
+                    <button className="rk-btn rk-afk-pri" data-testid="rk-afk-yes" disabled={net.pending} onClick={() => void sendAfk({ type: "VOTE_KICK", seat: s.vote!.target })}>同意</button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {afkTarget !== null && s?.players[afkTarget] && (
+          <div className="rk-afk-modal" role="dialog" aria-label="挂机处理" data-testid="rk-afk-sheet" onClick={() => setAfkTarget(null)}>
+            <div className="rk-afk-card" onClick={(e) => e.stopPropagation()}>
+              <h3>{s.players[afkTarget].name} 好像挂机了？</h3>
+              <p className="rk-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+              <div className="rk-afk-acts">
+                {host ? (
+                  <button className="rk-btn rk-afk-pri" data-testid="rk-afk-takeover" disabled={net.pending} onClick={() => void sendAfk({ type: "TAKEOVER", seat: afkTarget })}>让人机接替他</button>
+                ) : (
+                  <button className="rk-btn rk-afk-pri" data-testid="rk-afk-vote-btn" disabled={net.pending} onClick={() => void sendAfk({ type: "VOTE_KICK", seat: afkTarget })}>
+                    发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+                  </button>
+                )}
+                <button className="rk-btn" onClick={() => setAfkTarget(null)}>取消</button>
+              </div>
+            </div>
+          </div>
+        )}
+        {s?.kicked ? (
+          <section className="rk-kicked" data-testid="rk-kicked">
+            <div className="rk-kicked-card">
+              <h2>你已被移出本局</h2>
+              {credentials.code ? (
+                <p className="rk-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+              ) : (
+                <>
+                  <p className="rk-kicked-note">你的座位已由人机接替继续完成本局。</p>
+                  <a className="rk-btn rk-afk-pri" href="/?game=rk">回到拉密大厅</a>
+                </>
+              )}
+            </div>
+          </section>
+        ) : !v ? (
           <section className="rk-lobby">
             <div className="rk-lobby-brand">
               <img

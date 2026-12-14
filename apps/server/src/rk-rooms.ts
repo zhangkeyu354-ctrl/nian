@@ -25,6 +25,7 @@ import {
   RK_EVENTS as E,
   type RKAction,
   type RKSnapshot,
+  type RKVoteState,
 } from "../../../packages/shared/src/rk-protocol.ts";
 interface Seat {
   id: string;
@@ -48,7 +49,10 @@ export interface RKFile {
   revisions: Record<string, number>;
   createdAt: number;
   updatedAt: number;
+  vote?: RKVoteState | null;
+  kicked?: string[];
 }
+const VOTE_MS = 60_000;
 interface Options {
   allowFixedSeed?: boolean;
 }
@@ -97,6 +101,41 @@ export class RKRoom {
     return typeof token === "string"
       ? this.file.players.find((p) => p.token === token)
       : undefined;
+  }
+  hostSeat(): number {
+    return this.file.players.findIndex((p) => !p.bot);
+  }
+  hostId(): string | null {
+    const i = this.hostSeat();
+    return i >= 0 ? this.file.players[i].id : null;
+  }
+  isKicked(token: unknown): boolean {
+    return typeof token === "string" && !!this.file.state && this.file.state.phase !== "FINISHED" && !!this.file.kicked?.includes(token);
+  }
+  private voteNeed(target: number): number {
+    const humans = this.file.players.filter((p, i) => i !== target && !p.bot).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  }
+  private pruneVote(now = Date.now()): boolean {
+    const v = this.file.vote;
+    if (!v) return false;
+    if (now >= v.expiresAt || !this.file.state || this.file.state.phase === "FINISHED") {
+      this.file.vote = null;
+      return true;
+    }
+    return false;
+  }
+  private doTakeover(target: number) {
+    const p = this.file.players[target];
+    ensure(p && !p.bot, "这个座位已经是人机了");
+    if (p.token) {
+      this.file.kicked = [...(this.file.kicked ?? []).filter((t) => t !== p.token), p.token].slice(-40);
+    }
+    p.bot = "normal";
+    p.token = null;
+    delete this.file.seq[p.id];
+    this.connections.delete(p.id);
+    this.file.vote = null;
   }
   private transaction<T>(fn: () => T): T {
     const previous = this.file;
@@ -147,12 +186,45 @@ export class RKRoom {
     ensure(!("seq" in c), "序号必须放在请求外层");
     ensure(version === this.file.version, "状态已更新，请重新同步");
     const seat = this.file.players.findIndex((p) => p.id === me.id);
-    const host = seat === 0;
-    if (["SET_SETTINGS", "START", "NEXT_GAME", "ADD_BOT", "REMOVE_BOT", "KICK"].includes(c.type))
+    const host = seat === this.hostSeat();
+    if (["SET_SETTINGS", "START", "NEXT_GAME", "ADD_BOT", "REMOVE_BOT", "KICK", "TAKEOVER"].includes(c.type))
       ensure(host, "只有房主可以操作");
     return this.transaction(() => {
       let scope: Change["scope"] = "public";
       let error: string | undefined;
+      if (c.type === "TAKEOVER" || c.type === "VOTE_KICK" || c.type === "VOTE_NO") {
+        ensure(this.file.state && this.file.state.phase !== "FINISHED", "请先开始对局");
+        this.pruneVote(now);
+        if (c.type === "TAKEOVER") {
+          ensure(Number.isInteger(c.seat) && c.seat >= 0 && c.seat < this.file.players.length && c.seat !== seat, "不能接替自己或无效座位");
+          this.doTakeover(c.seat);
+        } else if (c.type === "VOTE_KICK") {
+          ensure(Number.isInteger(c.seat) && c.seat >= 0 && c.seat < this.file.players.length && c.seat !== seat, "不能对自己投票");
+          ensure(!this.file.players[c.seat]?.bot, "不能对人机投票");
+          const cur = this.file.vote;
+          ensure(!cur || cur.target === c.seat, "现在已经有投票在进行中");
+          if (!cur) {
+            const need = this.voteNeed(c.seat);
+            if (need <= 1) this.doTakeover(c.seat);
+            else this.file.vote = { target: c.seat, by: seat, yes: [seat], need, expiresAt: now + VOTE_MS };
+          } else {
+            if (!cur.yes.includes(seat)) cur.yes.push(seat);
+            if (cur.yes.length >= cur.need) this.doTakeover(c.seat);
+          }
+        } else {
+          const cur = this.file.vote;
+          if (cur) {
+            if (cur.target === seat || cur.by === seat) this.file.vote = null;
+            else {
+              cur.yes = cur.yes.filter((s) => s !== seat);
+              if (!cur.yes.length) this.file.vote = null;
+            }
+          }
+        }
+        this.file.seq[me.id] = seq;
+        this.file.version++;
+        return { scope: "public" };
+      }
       if (this.file.state) {
         ensure(GAME.has(c.type), "对局进行中不能修改大厅设置");
         const state = this.file.state;
@@ -250,6 +322,8 @@ export class RKRoom {
               c.seed === undefined || this.options.allowFixedSeed,
               "生产房间不能指定随机种子",
             );
+            this.file.vote = null;
+            this.file.kicked = [];
             this.file.state = createRK(
               this.file.players.map((p) => p.name),
               {
@@ -264,7 +338,7 @@ export class RKRoom {
           }
           case "KICK": {
             const at = this.file.players.findIndex((p) => p.id === c.playerId);
-            ensure(at > 0, "不能移出这位玩家");
+            ensure(at >= 0 && at !== seat, "不能移出这位玩家");
             this.file.players.splice(at, 1);
             delete this.file.revisions[c.playerId];
             break;
@@ -290,9 +364,13 @@ export class RKRoom {
     });
   }
   botTick(now = Date.now()) {
+    if (this.file.vote && now >= this.file.vote.expiresAt) {
+      this.transaction(() => { this.file.vote = null; this.file.version++; });
+      return true;
+    }
     const s = this.file.state;
     const level = s?.phase === "PLAYING" ? this.file.players[s.current]?.bot : undefined;
-    if (!s || !level || ![...this.connections.values()].some(n => n > 0) ||
+    if (!s || !level || (![...this.connections.values()].some(n => n > 0) && this.hostSeat() >= 0) ||
       (s.deadline !== null && now >= s.deadline)) {
       this.botDue = undefined;
       return false;
@@ -326,12 +404,14 @@ export class RKRoom {
   }
   snapshot(token?: string, now = Date.now()): RKSnapshot {
     const me = this.me(token);
+    const kicked = !me && this.isKicked(token);
     const seat = me ? this.file.players.findIndex((p) => p.id === me.id) : -1;
+    const vote = this.file.vote && now < this.file.vote.expiresAt && this.file.state && this.file.state.phase !== "FINISHED" ? this.file.vote : null;
     return {
       code: this.file.code,
       version: this.file.version,
-      mySeat: me?.id ?? null,
-      hostId: this.file.players[0]?.id ?? null,
+      mySeat: kicked ? null : (me?.id ?? null),
+      hostId: this.hostId(),
       count: this.file.count,
       variant: this.file.variant ?? "classic",
       minutes: this.file.minutes,
@@ -344,9 +424,11 @@ export class RKRoom {
         connected: !!p.bot || (this.connections.get(p.id) ?? 0) > 0,
         ...(p.bot ? { bot: p.bot } : {}),
       })),
-      view: me && this.file.state ? viewForRK(this.file.state, seat) : null,
+      view: kicked ? null : (me && this.file.state ? viewForRK(this.file.state, seat) : null),
       serverNow: now,
-      ...(me
+      vote: kicked ? null : vote,
+      ...(kicked ? { kicked: true } : {}),
+      ...(me && !kicked
         ? {
             nextSeq: (this.file.seq[me.id] ?? 0) + 1,
             privateRevision: this.file.revisions[me.id] ?? 0,
@@ -415,7 +497,7 @@ export function attachRummikub(
     }
   }
   const channel = (code: string) => "rk:" + code;
-  const lifecycle = tokenRoomLifecycle(io, "rk", rooms, directory, channel);
+  const lifecycle = tokenRoomLifecycle(io, "rk", rooms, directory, channel, { hostId: (r) => r.hostId() });
   const broadcast = (r: RKRoom, onlyToken?: string) => {
     lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
@@ -504,6 +586,10 @@ export function attachRummikub(
     handle(E.join, (req) => {
       const r = find(req.code);
       if (req.token !== undefined && !r.me(req.token)) {
+        if (r.isKicked(req.token)) {
+          attach(r, req.token);
+          return { snapshot: r.snapshot(req.token, clock()) };
+        }
         attach(r);
         return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot(undefined, clock()) };
       }
