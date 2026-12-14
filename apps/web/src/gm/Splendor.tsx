@@ -11,7 +11,7 @@ import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
 import { RollingNumber, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createGMRoom, savedName, useGMRoom } from "./gm-net.ts";
 import { gmSound } from "./sfx.ts";
-import { bump, dealIn, fly, popText, snapshotBank, snapshotTable, type Shot, type TableShot } from "./fx.ts";
+import { bump, dealIn, dropIn, fly, gemRain, popText, snapshotBank, snapshotTable, type Shot, type TableShot } from "./fx.ts";
 import "./splendor.css";
 
 type Net = ReturnType<typeof useGMRoom>;
@@ -375,6 +375,37 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
   const root = useRef<HTMLDivElement>(null);
   const shot = useRef<{ table: TableShot; bank: Map<string, Shot> } | null>(null);
   const animSeen = useRef(v.log.at(-1)?.seq ?? 0);
+  // 开局入场：新开的一局（还没人行动），牌从牌堆依次翻出，贵族落下，筹码弹出
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || v.log.length || v.round !== 1) return;
+    const decks = new Map([1, 2, 3].map((lv) => [lv, el.querySelector(`[data-deck="${lv}"]`)?.getBoundingClientRect()]));
+    const cards = Array.from(el.querySelectorAll<HTMLElement>(".gm-market [data-card]"));
+    // 从一级（最下面）开始发
+    cards.reverse().forEach((node, k) => dealIn(node, decks.get(card(Number(node.dataset.card)).level), 200 + k * 85));
+    Array.from(el.querySelectorAll<HTMLElement>(".gm-nobles .gm-noble")).forEach((n, k) => dropIn(n, 1250 + k * 110));
+    Array.from(el.querySelectorAll<HTMLElement>(".gm-bank-gem")).forEach((n, k) => dropIn(n, 1500 + k * 70, 20));
+    const ids: number[] = [];
+    for (let k = 0; k < 12; k++) ids.push(window.setTimeout(() => gmSound("deal"), 220 + k * 85));
+    ids.push(window.setTimeout(() => gmSound("gems", 3), 1550));
+    ids.push(window.setTimeout(() => setBanner({ text: v.turn === me ? "你先手！" : `${v.players[v.turn].name} 先手`, key: -1 }), 1900));
+    return () => ids.forEach(clearTimeout);
+  }, []);
+  // 结束：宣布赢家 + 筹码雨（之后外层切到结算页）
+  useEffect(() => {
+    if (v.phase !== "FINISHED") return;
+    const win = v.winners.includes(me);
+    const names = v.winners.map((i) => (i === me ? "你" : v.players[i].name)).join("、");
+    setBanner({ text: win ? (v.winners.length > 1 ? "并列第一！" : "你赢了！") : `${names} 赢了`, key: -2 });
+    const htmls = Array.from(root.current?.querySelectorAll<HTMLElement>(".gm-bank .gm-chip") ?? []).map((n) => n.outerHTML);
+    const id = window.setTimeout(() => gemRain(htmls), 500);
+    gmSound(win ? "win" : "lose");
+    return () => clearTimeout(id);
+  }, [v.phase]);
+  /** 上一次画面的数据：数字要从旧值开始跳 */
+  const prevView = useRef<GMView | null>(null);
+  const latestView = useRef(v);
+  latestView.current = v;
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -383,6 +414,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
     animSeen.current = v.log.at(-1)?.seq ?? animSeen.current;
     if (prev && fresh.length) animate(el, prev, fresh);
     shot.current = { table: snapshotTable(el), bank: snapshotBank(el) };
+    prevView.current = v;
   });
   function animate(el: HTMLElement, prev: { table: TableShot; bank: Map<string, Shot> }, fresh: GMEvent[]) {
     const q = (sel: string) => el.querySelector<HTMLElement>(sel);
@@ -390,14 +422,32 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
     const colRect = (i: number, c: Token) => (i === me ? q(`[data-mycol="${c}"]`)?.getBoundingClientRect() : undefined) ?? seatRect(i);
     const bankRect = (c: Token) => q(`[data-bank="${c}"] .gm-chip`)?.getBoundingClientRect();
     const chipHtml = (c: Token) => prev.bank.get(c)?.html ?? q(`[data-bank="${c}"] .gm-chip`)?.outerHTML ?? "";
+    const old = prevView.current;
+    /** 某人某色宝石数字的元素（我的在底栏，别人的在对手条） */
+    const gemCount = (i: number, c: Token) => (i === me ? q(`[data-mycol="${c}"] .gm-chip b`) : q(`[data-seat="${i}"] [data-og="${c}"]`));
+    const bonusCount = (i: number, c: Color) => (i === me ? q(`[data-mycol="${c}"] .gm-col-card`) : q(`[data-seat="${i}"] [data-ob="${c}"]`));
+    /** 数字先停在旧值，东西飞到时再 +1 并弹一下 */
+    const held: [HTMLElement, () => number][] = [];
+    const hold = (el: HTMLElement | null, from: number, final: number, latest: () => number) => {
+      if (!el) return () => {};
+      held.push([el, latest]);
+      let cur = from;
+      el.textContent = String(cur);
+      if (from > 0) el.classList.remove("none");
+      return () => { cur = Math.min(final, latest(), cur + 1); el.textContent = String(cur); el.classList.remove("none"); bump(el, 0); };
+    };
     let delay = 0;
     for (const e of fresh) {
       if (e.t === "take" || e.t === "discard") {
         const list = TOKENS.flatMap((c) => Array.from({ length: e.gems[c] ?? 0 }, () => c));
+        const ticks = new Map<Token, () => void>();
+        if (e.t === "take" && old) for (const c of new Set(list)) ticks.set(c, hold(gemCount(e.by, c), old.players[e.by].gems[c], v.players[e.by].gems[c], () => latestView.current.players[e.by].gems[c]));
         list.forEach((c, k) => {
           const from = e.t === "take" ? prev.bank.get(c)?.rect : colRect(e.by, c);
           const to = e.t === "take" ? colRect(e.by, c) : bankRect(c);
-          if (from && to) fly(chipHtml(c), from, to, { delay: delay + k * 90, ms: 520, scaleTo: e.by === me || e.t === "discard" ? 0.7 : 0.45, fade: e.t !== "take" || e.by !== me });
+          const land = ticks.get(c);
+          if (from && to) fly(chipHtml(c), from, to, { delay: delay + k * 90, ms: 520, scaleTo: e.by === me || e.t === "discard" ? 0.7 : 0.45, fade: e.t !== "take" || e.by !== me, onLand: land });
+          else land?.();
         });
         gmSound(e.t === "take" ? "gems" : "gem", list.length);
         if (e.by === me && e.t === "take") feel("select", { sound: false });
@@ -411,7 +461,9 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
         if (e.gold) {
           const g = prev.bank.get("gold")?.rect;
           const gt = colRect(e.by, "gold");
-          if (g && gt) fly(chipHtml("gold"), g, gt, { delay: delay + 260, ms: 520, scaleTo: 0.6 });
+          const land = old ? hold(gemCount(e.by, "gold"), old.players[e.by].gems.gold, v.players[e.by].gems.gold, () => latestView.current.players[e.by].gems.gold) : undefined;
+          if (g && gt) fly(chipHtml("gold"), g, gt, { delay: delay + 260, ms: 520, scaleTo: 0.6, onLand: land });
+          else land?.();
           setTimeout(() => gmSound("gold"), delay + 300);
         }
         delay += 380;
@@ -419,7 +471,9 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
         const src = prev.table.cards.get(String(e.id));
         const from = src?.rect ?? seatRect(e.by);
         const to = colRect(e.by, card(e.id).bonus);
-        if (from && to && src) fly(src.html, from, to, { delay, ms: 680, scaleTo: 0.35, spin: e.by === me ? 0 : 6 });
+        const land = old ? hold(bonusCount(e.by, card(e.id).bonus), old.players[e.by].bonus[card(e.id).bonus], v.players[e.by].bonus[card(e.id).bonus], () => latestView.current.players[e.by].bonus[card(e.id).bonus]) : undefined;
+        if (from && to && src) fly(src.html, from, to, { delay, ms: 680, scaleTo: 0.35, spin: e.by === me ? 0 : 6, onLand: land });
+        else land?.();
         // 付出去的宝石飞回银行
         const paid = TOKENS.flatMap((c) => Array.from({ length: e.paid[c] ?? 0 }, () => c));
         paid.forEach((c, k) => { const a = colRect(e.by, c); const b = bankRect(c); if (a && b) fly(chipHtml(c), a, b, { delay: delay + 120 + k * 60, ms: 480, scaleTo: 1, fade: false }); });
@@ -445,10 +499,12 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
       setTimeout(() => gmSound("deal"), delay + 180 + dealt * 120);
       dealt++;
     }
+    // 保险：动画被打断或一次来了好几步，最后都把数字校正成真实值
+    if (held.length) setTimeout(() => { for (const [node, latest] of held) if (node.isConnected) { const n = latest(); node.textContent = String(n); node.classList.toggle("none", n === 0 && node.tagName === "U"); } }, delay + 1400);
   }
   useEffect(() => {
     if (!banner) return;
-    const id = setTimeout(() => setBanner(null), 1800);
+    const id = setTimeout(() => setBanner(null), banner.key === -2 ? 3400 : 1800);
     return () => clearTimeout(id);
   }, [banner?.key]);
 
@@ -617,7 +673,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
           </div>
         </div>
       )}
-      {banner && <div className="gm-banner" key={banner.key}>{banner.text}</div>}
+      {banner && <div className={"gm-banner" + (banner.key === -2 ? " long" : "")} key={banner.key}>{banner.text}</div>}
       {rules && <RulesModal players={v.players.length} onClose={() => setRules(false)} />}
       {showLog && <Modal title="出牌记录" onClose={() => setShowLog(false)}>
         <ol className="gm-log">{[...v.log].reverse().map((e) => <li key={e.seq}>{describe(e, v)}</li>)}</ol>
@@ -706,8 +762,8 @@ function OppChip({ p, seat, turn, auto, onClick }: { p: ViewPlayer; seat: number
         <strong className="gm-score"><RollingNumber value={p.points} /></strong>
       </span>
       <span className="gm-opp-row">
-        {COST_ORDER.map((c) => <i key={c} className={"gm-mini t-" + c + (p.bonus[c] || p.gems[c] ? "" : " zero")}><s>{p.bonus[c]}</s><u className={p.gems[c] ? "" : "none"}>{p.gems[c]}</u></i>)}
-        <i className={"gm-mini t-gold" + (p.gems.gold ? "" : " zero")}><s className="none" /><u>{p.gems.gold}</u></i>
+        {COST_ORDER.map((c) => <i key={c} className={"gm-mini t-" + c + (p.bonus[c] || p.gems[c] ? "" : " zero")}><s data-ob={c}>{p.bonus[c]}</s><u data-og={c} className={p.gems[c] ? "" : "none"}>{p.gems[c]}</u></i>)}
+        <i className={"gm-mini t-gold" + (p.gems.gold ? "" : " zero")}><s className="none" /><u data-og="gold">{p.gems.gold}</u></i>
       </span>
       <span className="gm-opp-foot">
         {p.reserved.length > 0 && <small>扣 {p.reserved.length}</small>}
@@ -804,7 +860,7 @@ function Final({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: bo
   const host = snap.players.find((p) => p.playerId === snap.mySeat)?.host;
   const ranking = v.ranking ?? v.players.map((_, i) => i);
   const win = v.winners.includes(me);
-  useEffect(() => { feel(win ? "win" : "lose"); }, []);
+  useEffect(() => { feel(win ? "win" : "lose", { sound: false }); }, []);
   return (
     <div className="gm-panel gm-final" data-testid="gm-final">
       <section className="gm-final-hero">

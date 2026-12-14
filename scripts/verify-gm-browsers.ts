@@ -162,6 +162,10 @@ try {
   await host.getByTestId("gm-start").click();
   await host.getByTestId("gm-game").waitFor();
   await guest.getByTestId("gm-game").waitFor();
+  await host.waitForTimeout(450);
+  await shot(host, "房主-025-开局发牌");
+  await host.waitForTimeout(1700);
+  await shot(host, "房主-026-开局先手");
   done.push("建房、加入、加人机、开局");
 
   let k = 0;
@@ -198,6 +202,8 @@ try {
     }
     if (!acted) await host.waitForTimeout(400);
   }
+  await host.waitForTimeout(700);
+  await shot(host, "房主-075-结束横幅");
   await host.getByTestId("gm-final").waitFor({ timeout: 15_000 });
   await guest.getByTestId("gm-final").waitFor({ timeout: 15_000 });
   await shot(host, "房主-08-结算");

@@ -440,3 +440,11 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 .gm-nb-need, .gm-noble.s .gm-nb-need { flex-direction: row; left: 3px; right: 3px; bottom: 3px; gap: 2px; }
 .gm-nb-pts { left: 5px; top: 1px; font-size: 17px; }
 .gm-chip.dim { opacity: .45; filter: grayscale(.35); }
+.gm-banner.long { font-size: 34px; animation: gm-banner 3.4s ease forwards; }
+.gm-rain { z-index: 72; }
+/* 结算页：名次一行行滑入 */
+.gm-final .gm-standings li { animation: gm-rise .45s cubic-bezier(.2, .9, .3, 1.1) backwards; }
+.gm-final .gm-standings li:nth-child(2) { animation-delay: .12s; }
+.gm-final .gm-standings li:nth-child(3) { animation-delay: .24s; }
+.gm-final .gm-standings li:nth-child(4) { animation-delay: .36s; }
+.gm-final .gm-result { animation: gm-rise .5s ease-out; }

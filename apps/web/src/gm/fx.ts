@@ -87,7 +87,7 @@ export function fly(html: string, from: DOMRect, to: DOMRect, opts: { delay?: nu
     { duration: ms, delay: opts.delay ?? 0, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" },
   );
   anim.onfinish = () => { box.remove(); opts.onLand?.(); };
-  anim.oncancel = () => box.remove();
+  anim.oncancel = () => { box.remove(); opts.onLand?.(); };
 }
 
 /** 落点处冒出「+3」这样的数字 */
@@ -137,4 +137,37 @@ export function dealIn(el: HTMLElement, deck: DOMRect | undefined, delay = 0) {
     ],
     { duration: 520, delay, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" },
   );
+}
+
+/** 落下：贵族、筹码开局入场 */
+export function dropIn(el: HTMLElement, delay = 0, from = -40) {
+  if (reduced()) return;
+  el.animate(
+    [{ transform: `translateY(${from}px) scale(.7)`, opacity: 0 }, { transform: "translateY(4px) scale(1.04)", opacity: 1, offset: 0.7 }, { transform: "none", opacity: 1 }],
+    { duration: 460, delay, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" },
+  );
+}
+
+/** 结束时的筹码雨 */
+export function gemRain(htmls: string[], count = 28) {
+  if (reduced() || !htmls.length) return;
+  const L = fxLayer();
+  for (let i = 0; i < count; i++) {
+    const box = document.createElement("div");
+    box.className = "gm-fly gm-rain";
+    box.innerHTML = htmls[i % htmls.length];
+    const size = 26 + Math.random() * 22;
+    const x = Math.random() * innerWidth;
+    Object.assign(box.style, { left: x - size / 2 + "px", top: -60 + "px", width: size + "px", height: size + "px" });
+    const inner = box.firstElementChild as HTMLElement | null;
+    if (inner) { inner.style.width = "100%"; inner.style.height = "100%"; }
+    L.appendChild(box);
+    const drift = (Math.random() - 0.5) * 120;
+    const a = box.animate(
+      [{ transform: "translate(0,0) rotate(0deg)", opacity: 1 }, { transform: `translate(${drift}px, ${innerHeight + 120}px) rotate(${(Math.random() - 0.5) * 720}deg)`, opacity: 0.9 }],
+      { duration: 1800 + Math.random() * 1300, delay: Math.random() * 900, easing: "cubic-bezier(.3,.0,.7,1)", fill: "both" },
+    );
+    a.onfinish = () => box.remove();
+    a.oncancel = () => box.remove();
+  }
 }
