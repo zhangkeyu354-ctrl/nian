@@ -908,3 +908,24 @@
 .kb-seatbtn em.me { left: -6px; right: auto; background: var(--kb-accent); color: #2a1406; }
 @media (max-width: 380px) { .kb-seatbtn { width: 74px; } .kb-seatname { font-size: 13px; max-width: 68px; } }
 .kb-seatbtn em:not(.me) { top: auto; bottom: -9px; right: 50%; translate: 50% 0; }
+
+/* 挂机处理（系统字体，匹配卡里巴湖草原暖棕配色） */
+.kb-seats li.tappable { cursor: pointer; }
+.kb-seats li.tappable:hover { filter: brightness(0.96); }
+.kb-seats em.kb-tag-bot { background: #15803d; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+.kb-seats em.kb-tag-off { background: #64748b; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+.kb-afk-vote {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 4px 10px 0; padding: 8px 12px; border-radius: 12px;
+  background: #fef9c3; border: 2px solid #ca8a04; color: #2b1d12;
+  font: 600 13px/1.35 system-ui, -apple-system, sans-serif;
+}
+.kb-afk-vote-msg { flex: 1; min-width: 150px; }
+.kb-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.kb-afk-card { font-family: system-ui, -apple-system, sans-serif; max-width: 380px; width: 100%; background: #172b24; border: 1.5px solid #2e5948; border-radius: 18px; padding: 18px 16px; color: #f6efe9; }
+.kb-afk-tip { margin: 0 0 14px; font-size: 13.5px; opacity: .82; line-height: 1.5; }
+.kb-afk-acts { display: flex; flex-direction: column; gap: 8px; }
+.kb-kicked { text-align: center; max-width: 340px; width: 100%; margin: 16vh auto 0; font-family: system-ui, -apple-system, sans-serif; }
+.kb-kicked h2 { margin: 0 0 10px; font-size: 22px; }
+.kb-kicked-note { margin: 0 0 18px; font-size: 14px; opacity: .82; line-height: 1.5; }
+.kb-kicked a.kb-btn { display: inline-block; text-decoration: none; }

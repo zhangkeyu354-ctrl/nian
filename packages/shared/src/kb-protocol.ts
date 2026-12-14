@@ -19,6 +19,14 @@ export interface KBRoomPlayer {
   auto?: boolean;
 }
 
+export interface KBVoteState {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
+
 export interface KBRoomSnapshot {
   code: string;
   stage: "lobby" | "game";
@@ -34,6 +42,8 @@ export interface KBRoomSnapshot {
   serverNow: number;
   round: number;
   view: KBView | null;
+  vote: KBVoteState | null;
+  kicked?: boolean;
 }
 
 export type KBLobbyAction =
@@ -45,7 +55,10 @@ export type KBLobbyAction =
   | { type: "SIT"; seat: number }
   | { type: "STAND" }
   | { type: "SHUFFLE" }
-  | { type: "START" };
+  | { type: "START" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面出牌 */
 export type KBClientCommand = { type: "PLAY"; cardIds: string[]; version: number };
