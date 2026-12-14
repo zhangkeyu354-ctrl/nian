@@ -279,3 +279,37 @@
   .tc-show { top: 48px; left: 26%; }
   .tc-mine .tc-card.sm { width: 38px; }
 }
+
+/* 挂机处理（系统字体，匹配巨嘴鸟热带绿+暖黄配色） */
+.tc-opp-head.tappable { cursor: pointer; border-radius: 8px; }
+.tc-opp-head.tappable:hover { background: rgba(0, 0, 0, 0.05); }
+.tc-tag-bot {
+  display: inline-block; padding: 1px 5px; border-radius: 5px;
+  background: #15803d; color: #fff; font: 700 10px/1.2 system-ui, -apple-system, sans-serif;
+}
+.tc-afk-vote {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 4px 10px 0; padding: 8px 12px; border-radius: 12px;
+  background: #fef9c3; border: 2px solid #ca8a04; color: #1c1917;
+  font: 600 13px/1.35 system-ui, -apple-system, sans-serif;
+}
+.tc-afk-vote-msg { flex: 1; min-width: 150px; }
+.tc-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.tc-afk-btn {
+  border: 1.5px solid #cbd5e1; background: #fff; color: #1c1917;
+  border-radius: 8px; padding: 5px 10px; font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif; cursor: pointer;
+}
+.tc-afk-btn.pri { background: #15803d; border-color: #15803d; color: #fff; }
+.tc-afk-modal { z-index: 80 !important; }
+.tc-afk-card { padding: 18px 16px 24px; font-family: system-ui, -apple-system, sans-serif; background: #fffdf7; color: #1c1917; }
+.tc-afk-card h3 { margin: 0 0 8px; font-size: 18px; }
+.tc-afk-tip { margin: 0 0 14px; font-size: 13.5px; color: #57534e; line-height: 1.5; }
+.tc-afk-acts { display: flex; flex-direction: column; gap: 8px; }
+.tc-kicked { min-height: 70dvh; display: grid; place-items: center; padding: 16px; font-family: system-ui, -apple-system, sans-serif; }
+.tc-kicked-card {
+  width: 100%; max-width: 340px; text-align: center; background: #fffdf7; color: #1c1917;
+  border-radius: 18px; padding: 24px 18px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+.tc-kicked-card h2 { margin: 0 0 10px; font-size: 22px; }
+.tc-kicked-note { margin: 0 0 18px; font-size: 14px; color: #57534e; line-height: 1.5; }
+.tc-kicked-card a.tc-btn { display: inline-block; text-decoration: none; }

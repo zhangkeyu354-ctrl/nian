@@ -646,6 +646,15 @@ function Table({ room, v }: { room: ReturnType<typeof useTCRoom>; v: TCView }) {
   const [showRes, setShowRes] = useState(true);
   const [queue, setQueue] = useState<{ k: string; e: LogEntry }[]>([]);
   const [emoteOpen, setEmoteOpen] = useState(false);
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const voteNeedFor = (targetSeat: number) => {
+    const humans = s.players.filter((p, idx) => idx !== targetSeat && !p.bot).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (action: Parameters<typeof room.act>[0]) => {
+    await room.act(action);
+    setAfkTarget(null);
+  };
   const boardRef = useRef<HTMLDivElement>(null);
   const [boardH, setBoardH] = useState(360);
   useEffect(() => {
@@ -768,12 +777,40 @@ function Table({ room, v }: { room: ReturnType<typeof useTCRoom>; v: TCView }) {
           ☰
         </button>
       </header>
+      {s.vote && (
+        <div className="tc-afk-vote" data-testid="tc-afk-vote" role="status">
+          {s.vote.target === v.me ? (
+            <>
+              <span className="tc-afk-vote-msg">大家觉得你可能挂机了…</span>
+              <button className="tc-afk-btn pri" data-testid="tc-afk-here" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span className="tc-afk-vote-msg">
+                {s.players[s.vote.by]?.name} 发起投票：让人机接替 {s.players[s.vote.target]?.name}（{s.vote.yes.length}/{s.vote.need}）
+              </span>
+              <div className="tc-afk-vote-acts">
+                {s.vote.by === v.me ? (
+                  <button className="tc-afk-btn" data-testid="tc-afk-cancel" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : s.vote.yes.includes(v.me) ? (
+                  <button className="tc-afk-btn" data-testid="tc-afk-no" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button className="tc-afk-btn pri" data-testid="tc-afk-yes" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_KICK", seat: s.vote!.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <section className="tc-opps" style={{ ["--n" as string]: n - 1 }}>
         {order.map((seat) => {
           const p = v.players[seat];
           const turn = v.turn === seat && v.phase !== "FINISHED";
           const sp = s.players[seat];
+          const isTakenOver = !!sp?.bot && !sp.name.startsWith("人机") && !sp.name.startsWith("🤖");
+          const isOffline = !sp?.bot && !!sp && !sp.connected;
+          const tappable = !sp?.bot && v.phase !== "FINISHED" && !oppTargetable;
           return (
             <div
               key={seat}
@@ -783,12 +820,17 @@ function Table({ room, v }: { room: ReturnType<typeof useTCRoom>; v: TCView }) {
               data-testid={`tc-opp-${seat}`}
               onClick={() => (oppTargetable ? setTarget(seat) : oppSelectable ? undefined : setLook(seat))}
             >
-              <div className="tc-opp-head">
+              <div
+                className={"tc-opp-head" + (tappable ? " tappable" : "")}
+                data-testid={tappable ? `tc-opp-head-${seat}` : undefined}
+                onClick={tappable ? (e) => { e.stopPropagation(); setAfkTarget(seat); } : undefined}
+              >
                 <span className="tc-avatar sm" style={{ background: SEAT_COLORS[seat] }}>
                   {p.name.replace(/^人机/, "").slice(0, 1)}
                 </span>
                 <b>{p.name}</b>
-                {sp && !sp.connected && !sp.bot && <small className="tc-off">离线</small>}
+                {isTakenOver && <small className="tc-tag-bot">托管</small>}
+                {!isTakenOver && isOffline && <small className="tc-off">离线</small>}
                 {turn && <span className="tc-turn-dot">思考中</span>}
                 {oppTargetable && <span className="tc-turn-dot gift">{target === seat ? "✓ 送给他" : "点这里送给他"}</span>}
               </div>
@@ -916,6 +958,24 @@ function Table({ room, v }: { room: ReturnType<typeof useTCRoom>; v: TCView }) {
           {v.players[look].downCount > 0 && <p className="tc-sub small">🔒 翻面的暗牌谁都不能看，终局才翻开。</p>}
         </Sheet>
       )}
+      {afkTarget !== null && s.players[afkTarget] && (
+        <div className="tc-sheet-bg tc-afk-modal" role="dialog" aria-label="挂机处理" data-testid="tc-afk-sheet" onClick={() => setAfkTarget(null)}>
+          <div className="tc-sheet tc-afk-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{s.players[afkTarget].name} 好像挂机了？</h3>
+            <p className="tc-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+            <div className="tc-afk-acts">
+              {host ? (
+                <button className="tc-btn main" data-testid="tc-afk-takeover" disabled={room.pending} onClick={() => void sendAfk({ type: "TAKEOVER", seat: afkTarget })}>让人机接替他</button>
+              ) : (
+                <button className="tc-btn main" data-testid="tc-afk-vote-btn" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_KICK", seat: afkTarget })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+                </button>
+              )}
+              <button className="tc-btn" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       {rules && (
         <Sheet title="巨嘴鸟 · 规则" onClose={() => setRules(false)}>
           {RULES}
@@ -1011,5 +1071,31 @@ export function Tucano(credentials: { code?: string; token?: string } = {}) {
   useTurnAlert(isMyTurn);
   const [hapticOn, setHapticOn] = useHapticSetting();
   void hapticOn; void setHapticOn;
-  return tokenRoomView(room, "tc", !!credentials.code, "tc-btn", <div className="tc-root">{v ? <Table room={room} v={v} /> : <Lobby room={room} />}</div>);
+  return tokenRoomView(
+    room,
+    "tc",
+    !!credentials.code,
+    "tc-btn",
+    <div className="tc-root">
+      {room.snapshot?.kicked ? (
+        <div className="tc-kicked" data-testid="tc-kicked">
+          <div className="tc-kicked-card">
+            <h2>你已被移出本局</h2>
+            {credentials.code ? (
+              <p className="tc-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+            ) : (
+              <>
+                <p className="tc-kicked-note">你的座位已由人机接替继续完成本局。</p>
+                <a className="tc-btn main" href="/?game=tc">回到巨嘴鸟大厅</a>
+              </>
+            )}
+          </div>
+        </div>
+      ) : v ? (
+        <Table room={room} v={v} />
+      ) : (
+        <Lobby room={room} />
+      )}
+    </div>,
+  );
 }
