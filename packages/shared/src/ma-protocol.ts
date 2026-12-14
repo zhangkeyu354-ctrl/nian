@@ -9,8 +9,22 @@ export const MA_EVENTS = {
   claim: "ma:claim",
   lobby: "ma:lobby",
   command: "ma:command",
+  afk: "ma:afk",
   update: "ma:update",
 } as const;
+
+export interface MAAfkVote {
+  target: string;
+  by: string;
+  yes: string[];
+  need: number;
+  expiresAt: number;
+}
+
+export type MAAfkAction =
+  | { type: "TAKEOVER"; target: string }
+  | { type: "VOTE_KICK"; target: string }
+  | { type: "VOTE_NO" };
 
 export interface MAPointsSetting {
   gold: number;
@@ -35,6 +49,8 @@ export interface MARoomSnapshot {
   /** 已执行命令数，提交时带上防止重复/过期 */
   version: number;
   view: MAView | null;
+  vote?: MAAfkVote | null;
+  kicked?: boolean;
 }
 
 export type MALobbyAction =

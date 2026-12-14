@@ -4,6 +4,7 @@ import { clearRoomCredential } from "../RoomDissolve.tsx";
 import { io, type Socket } from "socket.io-client";
 import {
   MA_EVENTS,
+  type MAAfkAction,
   type MAClientCommand,
   type MALobbyAction,
   type MARoomSnapshot,
@@ -152,5 +153,11 @@ export function useMARoom(code: string, credentials?: { token?: string }) {
     });
     return res.ok ? null : res.error;
   }
-  return { snap, error, connected, claim, lobby, send, socket: socket() };
+  async function afk(action: MAAfkAction) {
+    const token = credentials?.token ?? loadToken(code);
+    if (!token) return "请先加入房间";
+    const res = await call(MA_EVENTS.afk, { code, token, action });
+    return res.ok ? null : res.error;
+  }
+  return { snap, error, connected, claim, lobby, send, afk, socket: socket() };
 }
