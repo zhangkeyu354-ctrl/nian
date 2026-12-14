@@ -29,6 +29,7 @@ import { sixNimmtParty } from "./party-adapters/nm.ts";
 import { liarsTavernParty } from "./party-adapters/lt.ts";
 import { wordMahjongParty } from "./party-adapters/wm.ts";
 import { caboParty } from "./party-adapters/cb.ts";
+import { splendorParty } from "./party-adapters/gm.ts";
 import { unoParty } from "./party-adapters/un.ts";
 import { bossFightersParty } from "./party-adapters/bf.ts";
 import { menaceParty } from "./party-adapters/ta.ts";
@@ -82,6 +83,7 @@ import { attachSixNimmt } from "./nm-rooms.ts";
 import { attachLiarsTavern } from "./lt-rooms.ts";
 import { attachWordMahjong } from "./wm-rooms.ts";
 import { attachCabo } from "./cb-rooms.ts";
+import { attachSplendor } from "./gm-rooms.ts";
 import { attachUno } from "./un-rooms.ts";
 import { attachBlackA510K } from "./ba-rooms.ts";
 import { attachBossFighters } from "./bf-rooms.ts";
@@ -246,6 +248,7 @@ const http = createServer((req, res) => {
         ltRooms: ltStore.rooms.size,
         wmRooms: wmStore.rooms.size,
         cbRooms: cbStore.rooms.size,
+        gmRooms: gmStore.rooms.size,
         unRooms: unStore.rooms.size,
         baRooms: baStore.rooms.size,
         bfRooms: bfStore.rooms.size,
@@ -329,7 +332,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -358,7 +361,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -551,7 +554,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 44;
+const GAME_LISTENER_LIMIT = 46;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -597,6 +600,11 @@ const wmStore = attachWordMahjong(
 const cbStore = attachCabo(
   io,
   resolve(process.env.CB_DATA_DIR ?? join(DATA, "../cb-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
+);
+const gmStore = attachSplendor(
+  io,
+  resolve(process.env.GM_DATA_DIR ?? join(DATA, "../gm-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
 );
 const unStore = attachUno(
@@ -787,6 +795,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   liarsTavernParty(ltStore),
   wordMahjongParty(wmStore),
   caboParty(cbStore),
+  splendorParty(gmStore),
   unoParty(unStore),
   bossFightersParty(bfStore),
   menaceParty(taStore),

@@ -87,6 +87,7 @@ export const GROUP_QR_EXPIRES = "2026-12-21";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "gm", added: "2026-12-14", title: "璀璨宝石", en: "Splendor", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "扮演文艺复兴的宝石商人：拿宝石、买发展卡，买下的牌永久打折，越滚越快。攒够某几种颜色的牌，贵族会来拜访加分。先到 15 分的人触发最后一轮，分最高的赢。", art: img("/assets/hall/gm-card.webp"), bg: "#13252a", fill: true, online: "/?game=gm", join: (c) => "/?game=gm&room=" + c.toUpperCase() },
   { id: "un", added: "2026-12-14", title: "UNO", en: "UNO", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟", blurb: "出同色、同数字或同符号的牌，用跳过、反转、+2、万能+4 整下家，剩一张记得喊「UNO」，先出完的人赢。经典版可开叠加、7 换 0 传、抢出；无情版 +6 +10 随便叠，25 张直接出局。", art: img("/assets/hall/un-card.webp"), bg: "#d8262c", fill: true, online: "/?game=un", join: (c) => "/?game=un&room=" + c.toUpperCase() },
   { id: "cb", added: "2026-12-13", title: "卡波", en: "Cabo", min: 2, max: 5, tag: "纸牌 · 记忆", time: "20 分钟", blurb: "每人 4 张牌扣着放，开局只能偷看 2 张。摸牌换掉大牌、偷看、侦察、和别人盲换，觉得自己点数最小就喊「Cabo」。打到 100 分，总分最少的人赢。房主可开专家模式、抢拍等玩法。", art: img("/assets/hall/cb-card.webp"), bg: "#efe6d2", fill: true, online: "/?game=cb", join: (c) => "/?game=cb&room=" + c.toUpperCase() },
   { id: "lt", added: "2026-12-12", title: "骗子酒馆", en: "Liar’s Tavern", min: 2, max: 8, tag: "卡牌 · 吹牛", time: "10 分钟", blurb: "经典和恶魔牌用 A、K、Q 和万能小丑互相试探。也可玩叫骰，看谁先识破虚报。", art: <LiarsTavernCover />, bg: "#33241d", fill: true, online: "/?game=lt", join: (c) => "/?game=lt&room=" + c.toUpperCase() },
