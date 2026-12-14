@@ -1,0 +1,81 @@
+{
+  "00-hall": {
+    "id": "00-hall",
+    "title": "大厅整页长截图（共 39 款游戏）",
+    "video": "recordings/00-hall-full.png",
+    "keyframe": "keyframes/00-hall.png",
+    "note": "390×844 @3x 长截图，实测 39 张游戏卡带"
+  },
+  "01-lt": {
+    "id": "01-lt",
+    "title": "骗子酒馆：翻牌揭穿瞬间",
+    "video": "recordings/01-lt.webm",
+    "keyframe": "keyframes/01-lt.png",
+    "durationMs": 11377,
+    "keyframeAtMs": 9419,
+    "note": "4 真人入座，上家扣假牌后揭穿翻牌"
+  },
+  "02-dbd": {
+    "id": "02-dbd",
+    "title": "黎明杀机：全景→掷骰→屠夫挂钩反馈",
+    "video": "recordings/02-dbd.webm",
+    "keyframe": "keyframes/02-dbd.png",
+    "durationMs": 20477,
+    "keyframeAtMs": 17453,
+    "note": "5 人联机真实回放 83-86 步"
+  },
+  "03-ma": {
+    "id": "03-ma",
+    "title": "魔法运动员：连续掷骰、技能触发与冲线",
+    "video": "recordings/03-ma.webm",
+    "keyframe": "keyframes/03-ma.png",
+    "durationMs": 35508,
+    "keyframeAtMs": 31519,
+    "note": "4 人联机第 1 场冲线阶段"
+  },
+  "04-wm": {
+    "id": "04-wm",
+    "title": "文字麻将：拖动排牌→喊胡→全票通过",
+    "video": "recordings/04-wm.webm",
+    "keyframe": "keyframes/04-wm.png",
+    "durationMs": 15030,
+    "keyframeAtMs": 13742,
+    "note": "7 个真实双字词：给你 说好 一个 还是 出现 你们 题是"
+  },
+  "07-cb": {
+    "id": "07-cb",
+    "title": "卡波：偷看→盲换→喊Cabo→翻牌结算",
+    "video": "recordings/07-cb.webm",
+    "keyframe": "keyframes/07-cb.png",
+    "durationMs": 14517,
+    "keyframeAtMs": 13084,
+    "note": "完整呈现偷看、盲换、喊 Cabo 与全桌翻牌"
+  },
+  "08-party": {
+    "id": "08-party",
+    "title": "派对房：多人入座语音跳动→选游戏全员进入",
+    "video": "recordings/08-party.webm",
+    "keyframe": "keyframes/08-party.png",
+    "durationMs": 13412,
+    "keyframeAtMs": 9966,
+    "note": "4 人 WebRTC 语音实时跳动 + 带大家进入游戏转场"
+  },
+  "05-dc": {
+    "id": "05-dc",
+    "title": "截码战：提交密码→截获揭晓瞬间",
+    "video": "recordings/05-dc.webm",
+    "keyframe": "keyframes/05-dc.png",
+    "durationMs": 7550,
+    "keyframeAtMs": 5187,
+    "note": "第 2 轮破译对手密码并触发双队揭晓"
+  },
+  "06-un": {
+    "id": "06-un",
+    "title": "UNO：连续出牌→叠+4变+8→喊UNO!",
+    "video": "recordings/06-un.webm",
+    "keyframe": "keyframes/06-un.png",
+    "durationMs": 7042,
+    "keyframeAtMs": 5132,
+    "note": "阿猫剩 2 张牌喊 UNO 并反手叠 +4 到 +8"
+  }
+}
