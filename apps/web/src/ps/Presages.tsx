@@ -426,6 +426,7 @@ function logText(e: LogEntry, names: string[]) {
 
 /* ---------- 牌桌 ---------- */
 function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
   const s = room.snapshot!;
   const v = s.view!;
   const [sel, setSel] = useState<number | null>(null);
@@ -494,12 +495,30 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
   const pickTask = task && (task.kind === "SECRET" || task.kind === "ABSOLUTE" || task.kind === "CHANCE");
 
   /** 对手条：除自己外按出牌顺序（从自己下一位开始） */
+  const finished = v.phase === "FINISHED";
+  const vote = s.vote ?? null;
+  const afkPlayer = afkTarget !== null && !finished && s.players[afkTarget] && !s.players[afkTarget].bot ? s.players[afkTarget] : null;
+  const voteNeedFor = (targetSeat: number) => {
+    const others = s.players.filter((p, idx) => !p.bot && idx !== targetSeat).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  };
+  const doAfk = (a: Parameters<typeof room.act>[0]) => {
+    room.act(a);
+    setAfkTarget(null);
+  };
   const seatBox = (i: number) => {
     const t = TEAM[v.teamOf[i]];
     const turn = v.waiting.includes(i);
     const p = s.players[i];
+    const isTakenOver = !!p?.bot && !/^人机|^🤖/.test(p.name);
+    const tappable = !finished && i !== v.me && !!p && !p.bot;
     return (
-      <div key={i} className={`ps-pl${turn ? " turn" : ""}${v.teamOf[i] === myTeam ? " mate" : ""}`} data-testid={"ps-seat-" + i}>
+      <div
+        key={i}
+        className={`ps-pl${turn ? " turn" : ""}${v.teamOf[i] === myTeam ? " mate" : ""}${tappable ? " tappable" : ""}`}
+        data-testid={"ps-seat-" + i}
+        onClick={tappable ? () => setAfkTarget(i) : undefined}
+      >
         <span className="ps-pl-av" style={{ ["--team" as string]: t.color }}>
           {t.mark}
           <span className="ps-pl-count">{v.handCounts[i]}</span>
@@ -508,6 +527,7 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
         <span className="ps-pl-sub">
           {v.teamOf[i] === myTeam ? <small className="mate">队友</small> : null}
           {i === v.leader && v.phase === "PLAY" ? <small className="lead">先手</small> : null}
+          {isTakenOver ? <small className="ps-tag-bot">托管</small> : null}
           {p && !p.connected && !p.bot ? <small className="off">离线</small> : null}
         </span>
       </div>
@@ -560,6 +580,47 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
           </button>
         </div>
       </header>
+      {vote && (
+        <div className="ps-afk-vote" role="status">
+          {vote.target === v.me ? (
+            <>
+              <span>大家觉得你可能挂机了…</span>
+              <button type="button" className="ps-afk-btn-primary" onClick={() => doAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span>{s.players[vote.by]?.name ?? ""} 发起投票：让人机接替 {s.players[vote.target]?.name ?? ""}（{vote.yes.length}/{vote.need}）</span>
+              <div className="ps-afk-vote-acts">
+                {vote.by === v.me ? (
+                  <button type="button" onClick={() => doAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : vote.yes.includes(v.me) ? (
+                  <button type="button" onClick={() => doAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button type="button" className="ps-afk-btn-primary" onClick={() => doAfk({ type: "VOTE_KICK", seat: vote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {afkPlayer && (
+        <div className="ps-afk-backdrop" onClick={() => setAfkTarget(null)}>
+          <div className="ps-afk-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <h3>{afkPlayer.name} 好像挂机了？</h3>
+            <p className="ps-afk-desc">{host ? "接替后，人机会替他打完这局。" : "发起投票并过半后，人机会替他打完这局。"}</p>
+            <div className="ps-afk-actions">
+              {host ? (
+                <button type="button" className="ps-afk-btn-danger" onClick={() => doAfk({ type: "TAKEOVER", seat: afkPlayer.seat })}>让人机接替他</button>
+              ) : (
+                <button type="button" className="ps-afk-btn-danger" onClick={() => doAfk({ type: "VOTE_KICK", seat: afkPlayer.seat })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkPlayer.seat)} 票）
+                </button>
+              )}
+              <button type="button" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="ps-round">
         第 {v.round} 轮 · 第 {v.turnNo} 回合 · 已弃 {v.spent.length} 张
       </div>
@@ -747,6 +808,19 @@ export function Presages(credentials: { code?: string; token?: string } = {}) {
     document.body.classList.add("ps-body");
     return () => document.body.classList.remove("ps-body");
   }, []);
+  if (room.snapshot?.kicked) {
+    return (
+      <div className="ps-root">
+        <div className="ps-lobby ps-kicked-page">
+          <div className="ps-kicked-card" data-testid="ps-kicked">
+            <h2>你已被移出本局</h2>
+            <p className="ps-sub">{credentials.code ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+            {!credentials.code && <a className="ps-btn main" href="/?game=ps">回到奥秘小队大厅</a>}
+          </div>
+        </div>
+      </div>
+    );
+  }
   const showTeams = !!v && v.round === 1 && v.turnNo === 1 && v.slots.every((x) => !x) && seenTeams !== key && storage.get("ps:teams") !== key;
   return tokenRoomView(room, "ps", !!credentials.code, "ps-btn", (
     <div className="ps-root">

@@ -1,0 +1,85 @@
+
+/* ── 挂机处理 ── */
+.ps-pl.tappable { cursor: pointer; }
+.ps-tag-bot {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #fde68a;
+  color: #78350f;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.ps-afk-vote {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 4px 10px;
+  border-radius: 10px;
+  background: #231b30;
+  border: 1px solid #a855f7;
+  color: #f3e8ff;
+  font-size: 13px;
+}
+.ps-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.ps-afk-vote button {
+  font-family: inherit;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #9333ea;
+  background: #171122;
+  color: #e9d5ff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ps-afk-vote .ps-afk-btn-primary { background: #dc2626; border-color: #dc2626; color: #fff; }
+.ps-afk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+}
+.ps-afk-sheet {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  width: 100%;
+  max-width: 420px;
+  background: #1d1629;
+  color: #f8fafc;
+  border-radius: 14px;
+  padding: 18px 16px;
+  border: 1px solid #a855f7;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.ps-afk-sheet h3 { margin: 0 0 6px; font-size: 17px; }
+.ps-afk-desc { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; }
+.ps-afk-actions { display: flex; flex-direction: column; gap: 8px; }
+.ps-afk-actions button {
+  font-family: inherit;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid #475569;
+  background: #2b223b;
+  color: #f1f5f9;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ps-afk-actions .ps-afk-btn-danger { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.ps-kicked-page {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+.ps-kicked-card { text-align: center; padding: 28px 18px; width: 100%; max-width: 360px; }
+.ps-kicked-card h2 { margin: 0 0 10px; font-size: 20px; }
+.ps-kicked-card a.ps-btn { display: inline-block; margin-top: 14px; text-decoration: none; }
