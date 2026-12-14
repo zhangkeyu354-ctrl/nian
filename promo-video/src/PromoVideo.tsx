@@ -176,10 +176,10 @@ const HallScrollScene: React.FC = () => {
   const velocity = Math.sin(scrollProgress * Math.PI);
   const blurPx = velocity * 3.2;
 
-  const badgeFrame = Math.max(0, frame - 150);
-  const badgeSpring = spring({ frame: badgeFrame, fps, config: { damping: 12, stiffness: 140 } });
-  const badgeOpacity = interpolate(frame, [148, 162], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const dimBg = interpolate(frame, [148, 168], [0, 0.56], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const badgeFrame = Math.max(0, frame - 146);
+  const badgeSpring = spring({ frame: badgeFrame, fps, config: { damping: 11, stiffness: 150 } });
+  const badgeOpacity = interpolate(frame, [144, 158], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const dimBg = interpolate(frame, [144, 164], [0, 0.76], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const enterOpacity = interpolate(frame, [0, 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const exitX = interpolate(frame, [198, duration], [0, -1080], {
     extrapolateLeft: "clamp",
@@ -226,10 +226,10 @@ const HallScrollScene: React.FC = () => {
         </div>
       </div>
 
-      {/* 滑到底时「39 款桌游」冲到屏幕中央 */}
+      {/* 滑到底时「39 款桌游」又大又醒目地冲到屏幕中央 */}
       <AbsoluteFill
         style={{
-          backgroundColor: `rgba(22, 14, 9, ${dimBg})`,
+          backgroundColor: `rgba(14, 9, 6, ${dimBg})`,
           justifyContent: "center",
           alignItems: "center",
           opacity: badgeOpacity,
@@ -237,37 +237,60 @@ const HallScrollScene: React.FC = () => {
       >
         <div
           style={{
-            padding: "44px 76px",
-            borderRadius: 36,
-            background: "linear-gradient(155deg, rgba(58, 39, 25, 0.96), rgba(33, 22, 14, 0.96))",
-            border: "2px solid rgba(238, 190, 108, 0.55)",
-            boxShadow: "0 30px 80px rgba(0,0,0,0.65)",
-            transform: `scale(${0.65 + badgeSpring * 0.35})`,
+            padding: "58px 88px",
+            borderRadius: 44,
+            background: "linear-gradient(155deg, rgba(64, 41, 24, 0.98), rgba(28, 18, 11, 0.98))",
+            border: "3px solid #f3c46b",
+            boxShadow: "0 36px 100px rgba(0,0,0,0.85)",
+            transform: `scale(${0.6 + badgeSpring * 0.4})`,
             textAlign: "center",
+            minWidth: 780,
           }}
         >
           <div
             style={{
-              fontFamily: FONT_TITLE,
-              fontSize: 112,
-              fontWeight: 700,
-              color: "#f8e4bc",
-              letterSpacing: "0.06em",
-              lineHeight: 1.1,
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "center",
+              gap: 18,
+              lineHeight: 1,
             }}
           >
-            39 款桌游
+            <span
+              style={{
+                fontFamily: FONT_TITLE,
+                fontSize: 256,
+                fontWeight: 900,
+                color: "#ffd578",
+                textShadow: "0 14px 36px rgba(0,0,0,0.65)",
+              }}
+            >
+              39
+            </span>
+            <span
+              style={{
+                fontFamily: FONT_TITLE,
+                fontSize: 118,
+                fontWeight: 700,
+                color: "#fff5e0",
+                letterSpacing: "0.06em",
+                textShadow: "0 10px 28px rgba(0,0,0,0.6)",
+              }}
+            >
+              款桌游
+            </span>
           </div>
           <div
             style={{
-              marginTop: 18,
+              marginTop: 26,
               fontFamily: FONT_BODY,
-              fontSize: 44,
-              fontWeight: 700,
-              color: "#e6b86a",
+              fontSize: 52,
+              fontWeight: 800,
+              color: "#f5cb78",
+              letterSpacing: "0.08em",
             }}
           >
-            持续更新，打开即玩
+            打开浏览器就能玩
           </div>
         </div>
       </AbsoluteFill>
@@ -288,6 +311,8 @@ interface GameClipSpec {
   /** 推镜焦点（百分比） */
   focusX: number;
   focusY: number;
+  /** 1=原始录屏已满屏；3=Playwright 录屏在左上角 1/3×1/3，需 300% 铺满 */
+  fillScale: 1 | 3;
   transition: "slide" | "flip";
 }
 
@@ -303,6 +328,7 @@ const GAME_CLIPS: GameClipSpec[] = [
     zoomScale: 1.44,
     focusX: 50,
     focusY: 48,
+    fillScale: 3,
     transition: "slide",
   },
   {
@@ -316,6 +342,7 @@ const GAME_CLIPS: GameClipSpec[] = [
     zoomScale: 1.38,
     focusX: 50,
     focusY: 42,
+    fillScale: 1,
     transition: "flip",
   },
   {
@@ -324,11 +351,12 @@ const GAME_CLIPS: GameClipSpec[] = [
     tagline: "神仙打架，胡闹冲线",
     file: "recordings/03-ma.webm",
     durationFrames: 150, // 5.0s
-    startSec: 81.2,
-    zoomStartFrame: 72,
-    zoomScale: 1.42,
+    startSec: 75.5,
+    zoomStartFrame: 65,
+    zoomScale: 1.38,
     focusX: 50,
     focusY: 36,
+    fillScale: 3,
     transition: "slide",
   },
   {
@@ -337,11 +365,12 @@ const GAME_CLIPS: GameClipSpec[] = [
     tagline: "凑词造句，全桌判胡",
     file: "recordings/04-wm.webm",
     durationFrames: 150, // 5.0s
-    startSec: 5.2,
-    zoomStartFrame: 72,
-    zoomScale: 1.45,
+    startSec: 8.4,
+    zoomStartFrame: 78,
+    zoomScale: 1.34,
     focusX: 50,
-    focusY: 48,
+    focusY: 38,
+    fillScale: 3,
     transition: "flip",
   },
   {
@@ -355,6 +384,7 @@ const GAME_CLIPS: GameClipSpec[] = [
     zoomScale: 1.4,
     focusX: 50,
     focusY: 52,
+    fillScale: 1,
     transition: "slide",
   },
   {
@@ -368,6 +398,7 @@ const GAME_CLIPS: GameClipSpec[] = [
     zoomScale: 1.5,
     focusX: 50,
     focusY: 47,
+    fillScale: 1,
     transition: "flip",
   },
   {
@@ -381,6 +412,7 @@ const GAME_CLIPS: GameClipSpec[] = [
     zoomScale: 1.38,
     focusX: 50,
     focusY: 58,
+    fillScale: 3,
     transition: "slide",
   },
 ];
@@ -523,18 +555,31 @@ const GameClipScene: React.FC<{ clip: GameClipSpec; index: number }> = ({ clip, 
               position: "relative",
             }}
           >
-            <OffthreadVideo
-              src={staticFile(clip.file)}
-              startFrom={Math.round(clip.startSec * FPS)}
-              muted
+            <div
               style={{
                 width: "100%",
                 height: "100%",
-                objectFit: "cover",
+                position: "relative",
                 transform: `scale(${mediaScale})`,
                 transformOrigin: `${clip.focusX}% ${clip.focusY}%`,
               }}
-            />
+            >
+              {/* Playwright 在 390×844 @3x 下录制 1170×2532 webm 时，有效画面位于左上角 1/3×1/3，用 300%×300% 精准铺满手机屏 */}
+              <OffthreadVideo
+                src={staticFile(clip.file)}
+                startFrom={Math.round(clip.startSec * FPS)}
+                muted
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: `${clip.fillScale * 100}%`,
+                  height: `${clip.fillScale * 100}%`,
+                  maxWidth: "none",
+                  objectFit: "fill",
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -614,19 +659,31 @@ const PartyScene: React.FC = () => {
             boxShadow: "0 44px 100px rgba(0,0,0,0.68)",
           }}
         >
-          <div style={{ width: "100%", height: "100%", borderRadius: 52, overflow: "hidden", background: "#120d0a" }}>
-            <OffthreadVideo
-              src={staticFile("recordings/08-party.webm")}
-              startFrom={Math.round(6.2 * FPS)}
-              muted
+          <div style={{ width: "100%", height: "100%", borderRadius: 52, overflow: "hidden", background: "#120d0a", position: "relative" }}>
+            <div
               style={{
                 width: "100%",
                 height: "100%",
-                objectFit: "cover",
+                position: "relative",
                 transform: `scale(${zoomP})`,
                 transformOrigin: "50% 24%",
               }}
-            />
+            >
+              <OffthreadVideo
+                src={staticFile("recordings/08-party.webm")}
+                startFrom={Math.round(6.2 * FPS)}
+                muted
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  maxWidth: "none",
+                  objectFit: "fill",
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
