@@ -43,7 +43,7 @@ function WMRoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="wm" code={code} host={!token && host} buttonClass="wm-btn wm-host-btn" tokenKey={"wm-seat-" + code} actionTarget=".wm-top, .wm-lobby .wm-lobby-head, .wm-final-tools">
       <div className="wm-world" data-testid="wm-root">
         {!net.connected && <div className="wm-reconnect" role="status">网络断了，正在重连…</div>}
-        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : snap.view.me < 0 ? <p className="wm-note">已入座，等房主开下一局…</p> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
+        {snap.kicked ? <KickedView party={!!token} /> : !snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : snap.view.me < 0 ? <p className="wm-note">已入座，等房主开下一局…</p> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="wm-emote-pops" aria-live="polite">
           {net.emotes.map((e) => <div key={e.at + e.name} className="wm-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
@@ -76,6 +76,19 @@ function TileView({ t, size = "md", shown, selected, fresh, onClick, tid, i, dim
 }
 
 const tileName = (t: Tile) => (t.k === "c" ? `「${t.ch}」` : t.k === "b" ? "白板" : "左箭头");
+
+function KickedView({ party }: { party: boolean }) {
+  return (
+    <div className="wm-panel wm-kicked" data-testid="wm-kicked">
+      <div className="wm-sheet">
+        <h2>你已被移出本局</h2>
+        {party
+          ? <p className="wm-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+          : <><p className="wm-kicked-note">你的座位已由人机接替继续完成本局。</p><a className="wm-btn wm-primary" href="/?game=wm">回到文字麻将大厅</a></>}
+      </div>
+    </div>
+  );
+}
 
 /* ---------- 进房 ---------- */
 
@@ -458,6 +471,27 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
   }
 
   const showArrange = arranging || (arrange === "self" && myTurn);
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const [afkBusy, setAfkBusy] = useState(false);
+  const isHost = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
+  const afkVote = snap.vote;
+  const voteNeedFor = (targetSeat: number) => {
+    let humans = 0;
+    for (let i = 0; i < snap.seats.length; i++) {
+      if (i === targetSeat) continue;
+      const rp = snap.players.find((x) => x.playerId === snap.seats[i]);
+      if (rp && !rp.bot) humans++;
+    }
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (action: { type: "TAKEOVER"; seat: number } | { type: "VOTE_KICK"; seat: number } | { type: "VOTE_NO" }) => {
+    if (afkBusy) return;
+    setAfkBusy(true);
+    const err = await net.lobby(action);
+    setAfkBusy(false);
+    if (err) toast(err, "warn");
+    else setAfkTarget(null);
+  };
   return (
     <div className="wm-game" data-testid="wm-game" data-phase={v.phase} ref={root}>
       <header className="wm-top">
@@ -468,7 +502,32 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
         <button className="wm-btn wm-mini" aria-label={sound ? "关闭音效" : "打开音效"} onClick={() => { setSoundOn(!sound); setSound(!sound); feel("tap"); }}>{sound ? "有声" : "静音"}</button>
         <button className="wm-btn wm-mini" onClick={() => { feel("tap"); setLog(true); }}>记录</button>
       </header>
-      <Table v={v} snap={snap} />
+      {afkVote && (
+        <div className="wm-afk-vote" data-testid="wm-afk-vote" role="status">
+          {afkVote.target === v.me ? (
+            <>
+              <span className="wm-afk-vote-msg">大家觉得你可能挂机了…</span>
+              <button className="wm-btn wm-mini wm-primary" data-testid="wm-afk-here" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span className="wm-afk-vote-msg">
+                {v.players[afkVote.by]?.name} 发起投票：让人机接替 {v.players[afkVote.target]?.name}（{afkVote.yes.length}/{afkVote.need}）
+              </span>
+              <div className="wm-afk-vote-acts">
+                {afkVote.by === v.me ? (
+                  <button className="wm-btn wm-mini" data-testid="wm-afk-cancel" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : afkVote.yes.includes(v.me) ? (
+                  <button className="wm-btn wm-mini" data-testid="wm-afk-no" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button className="wm-btn wm-mini wm-primary" data-testid="wm-afk-yes" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_KICK", seat: afkVote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      <Table v={v} snap={snap} onPickAfk={setAfkTarget} />
       {v.hus.length > 0 && (
         <div className="wm-hus" data-testid="wm-hus">
           {v.hus.map((h, k) => <span key={k}><b>{who(v, h.who)}</b>「{h.text}」<em>+{h.points}</em></span>)}
@@ -513,6 +572,24 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
       )}
       {v.phase === "VOTE" && v.vote && !stamp && <VotePanel v={v} net={net} busy={busy} send={send} />}
       {stamp && <Stamp key={stamp.key} text={stamp.text} kind={stamp.kind} sub={stamp.sub} />}
+      {afkTarget !== null && v.players[afkTarget] && (
+        <div className="wm-modal wm-afk-modal" role="dialog" aria-label="挂机处理" data-testid="wm-afk-sheet" onClick={() => setAfkTarget(null)}>
+          <div className="wm-modal-card wm-afk-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{v.players[afkTarget].name} 好像挂机了？</h3>
+            <p className="wm-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+            <div className="wm-afk-acts">
+              {isHost ? (
+                <button className="wm-btn wm-primary" data-testid="wm-afk-takeover" disabled={afkBusy} onClick={() => sendAfk({ type: "TAKEOVER", seat: afkTarget })}>让人机接替他</button>
+              ) : (
+                <button className="wm-btn wm-primary" data-testid="wm-afk-vote-btn" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_KICK", seat: afkTarget })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+                </button>
+              )}
+              <button className="wm-btn" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       {log && <LogModal v={v} onClose={() => setLog(false)} />}
     </div>
   );
@@ -521,7 +598,7 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
 const sortTiles = (tiles: Tile[]) => [...tiles].sort((a, b) => (a.k === b.k ? a.ch.localeCompare(b.ch, "zh-Hans-CN-u-co-pinyin") : a.k === "c" ? -1 : b.k === "c" ? 1 : a.k.localeCompare(b.k)));
 
 /** 对手与弃牌区：从下家开始，自己最后 */
-function Table({ v, snap }: { v: WMView; snap: WMRoomSnapshot }) {
+function Table({ v, snap, onPickAfk }: { v: WMView; snap: WMRoomSnapshot; onPickAfk: (seat: number) => void }) {
   const n = v.players.length;
   const seats = Array.from({ length: n }, (_, k) => (v.me + 1 + k) % n);
   return (
@@ -534,14 +611,18 @@ function Table({ v, snap }: { v: WMView; snap: WMRoomSnapshot }) {
         const active = (v.phase === "TURN" && v.turn === i) || (v.phase === "ARRANGE" && v.arrange?.who === i) || (v.phase === "VOTE" && v.vote?.who === i);
         const answered = v.phase === "CLAIM" && v.claimed.includes(i);
         const hu = v.hus.find((h) => h.who === i);
+        const isTakenOver = !!rp?.bot && !rp.name.startsWith("人机") && !rp.name.startsWith("🤖");
+        const isNativeBot = !!rp?.bot && !isTakenOver;
+        const tappable = i !== v.me && !rp?.bot && v.phase !== "FINISHED";
         return (
           <div key={i} className={"wm-seat" + (i === v.me ? " me" : "") + (active ? " active" : "") + (hu ? " out" : "")} data-seat={i} data-testid={"wm-seat-" + i}>
-            <div className="wm-seat-head">
+            <div className={"wm-seat-head" + (tappable ? " tappable" : "")} data-testid={tappable ? `wm-seat-head-${i}` : undefined} onClick={tappable ? () => onPickAfk(i) : undefined}>
               <span className="wm-name">{i === v.me ? "我" : p.name}</span>
               {v.dealer === i && <em className="dealer">庄</em>}
-              {rp?.bot && <em>人机</em>}
-              {rp?.auto && <em className="off">代打</em>}
-              {rp && !rp.connected && !rp.bot && <em className="off">离线</em>}
+              {isTakenOver && <em className="wm-tag-bot">托管</em>}
+              {isNativeBot && <em>人机</em>}
+              {!isTakenOver && !isNativeBot && rp?.auto && <em className="off">代打</em>}
+              {!isTakenOver && !isNativeBot && rp && !rp.connected && <em className="off">离线</em>}
               {answered && <em className="ok">已表态</em>}
               {active && <em className="turn">{v.phase === "TURN" ? "出牌中" : v.phase === "ARRANGE" ? "摆牌中" : "等投票"}</em>}
               {hu && <em className="won">已胡 +{hu.points}</em>}

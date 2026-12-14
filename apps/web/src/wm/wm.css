@@ -437,3 +437,23 @@ button.wm-tile:active { transform: translateY(2px) scale(.96, 1.04); }
 .wm-crowd-centre .wm-centre {grid-template-columns:auto minmax(0,1fr);gap:8px;padding:4px 0}
 .wm-crowd-centre .wm-pile {display:none}
 .wm-crowd-centre .wm-spot {justify-self:start}
+
+/* 挂机处理（系统字体，匹配文字麻将温暖米纸+竹绿配色） */
+.wm-seat-head.tappable { cursor: pointer; border-radius: 8px; padding: 2px 4px; margin: -2px -4px; }
+.wm-seat-head.tappable:hover { background: rgba(0, 0, 0, 0.06); }
+.wm-seat-head em.wm-tag-bot { background: #1f7a5c; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+.wm-afk-vote {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 6px; padding: 8px 12px; border-radius: 12px;
+  background: #fff8e7; border: 2px solid #c9862b; color: #2b2319;
+  font: 600 13px/1.35 system-ui, -apple-system, sans-serif;
+}
+.wm-afk-vote-msg { flex: 1; min-width: 160px; }
+.wm-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.wm-afk-card { font-family: system-ui, -apple-system, sans-serif; }
+.wm-afk-tip { margin: 0 0 14px; font-size: 13.5px; color: #5c5042; line-height: 1.5; }
+.wm-afk-acts { display: flex; flex-direction: column; gap: 8px; }
+.wm-kicked { min-height: 70dvh; display: grid; place-items: center; font-family: system-ui, -apple-system, sans-serif; }
+.wm-kicked .wm-sheet { text-align: center; max-width: 340px; width: 100%; }
+.wm-kicked h2 { margin: 0 0 10px; font-size: 22px; }
+.wm-kicked-note { margin: 0 0 18px; font-size: 14px; opacity: .82; line-height: 1.5; }
