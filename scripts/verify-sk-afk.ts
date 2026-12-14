@@ -41,6 +41,16 @@ const kicked = await c.locator('[data-testid="sk-kicked"]').count();
 await c.screenshot({ path: `${OUT}/afk-2-kicked.png` });
 await h.screenshot({ path: `${OUT}/afk-3-host-after.png` });
 console.log("房主接替→阿丙看到被移出", kicked === 1);
+// 1b) 被移出的人：刷新页面、断网重连、用房间号重新加入
+await c.reload(); await delay(1500);
+console.log("刷新后仍是被移出", (await c.locator('[data-testid="sk-kicked"]').count()) === 1);
+await c.context().setOffline(true); await delay(1500); await c.context().setOffline(false); await delay(3000);
+console.log("断网重连后仍是被移出", (await c.locator('[data-testid="sk-kicked"]').count()) === 1, "没有手牌", (await c.locator('[data-testid="sk-hand"]').count()) === 0);
+const c2 = await mk(); c2.on("pageerror", (e) => errs.push(e.message));
+await c2.goto(base + "/?game=sk"); await c2.fill('[data-testid="sk-name"]', "阿丙"); await c2.fill('[data-testid="sk-code"]', code); await c2.click('[data-testid="sk-join"]'); await delay(1200);
+const claim2 = c2.locator('[data-testid="sk-claim"]'); if (await claim2.count()) { await claim2.click(); await delay(1000); }
+await c2.screenshot({ path: `${OUT}/afk-2b-rejoin.png` });
+console.log("换设备同名重进：进不了对局", (await c2.locator('[data-testid="sk-hand"]').count()) === 0);
 // 2) 阿甲点房主(座位0) → 发起投票
 await a.click('[data-testid="sk-seat-0"]'); await delay(300);
 await a.screenshot({ path: `${OUT}/afk-4-vote-sheet.png` });
@@ -57,6 +67,10 @@ console.log("投票通过→房主被移出", (await h.locator('[data-testid="sk
 // 阿甲现在是房主：点阿乙应看到「让人机接替他」
 await a.click('[data-testid="sk-seat-2"]'); await delay(300);
 console.log("房主交接给阿甲", (await a.locator('[data-testid="sk-takeover"]').count()) === 1);
+await a.keyboard.press("Escape").catch(() => {});
+const close = a.locator('.sk-sheet .sk-x'); if (await close.count()) await close.click();
+await delay(300);
+console.log("新房主能看到解散房间", (await a.getByText("解散房间").count()) > 0, "阿乙看不到", (await b.getByText("解散房间").count()) === 0);
 await a.screenshot({ path: `${OUT}/afk-7-newhost.png` });
 // 游戏继续推进：等人机行动
 await delay(4000);

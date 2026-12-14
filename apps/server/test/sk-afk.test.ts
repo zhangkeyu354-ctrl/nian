@@ -73,4 +73,39 @@ describe("骷髅王挂机处理", () => {
     act(toks[1], { type: "VOTE_NO" } as SKAction);
     expect(r.snapshot(toks[1]).vote).toBeNull();
   });
+  it("被移出的人：用旧凭证操作被拒、刷新后仍看到被移出、对局中不能重新入座", () => {
+    const { r, toks, act } = setup(4);
+    act(toks[0], { type: "TAKEOVER", seat: 2 } as SKAction);
+    // 旧凭证任何操作都被拒（包括再发起投票）
+    expect(() => r.action(toks[2], r.file.version, 99, { type: "VOTE_KICK", seat: 1 } as SKAction)).toThrow();
+    // 多次刷新（同一凭证重新拿快照）一直是「被移出」，拿不到手牌
+    for (let i = 0; i < 3; i++) {
+      const snap = r.snapshot(toks[2]);
+      expect(snap.kicked).toBe(true);
+      expect(snap.view).toBeNull();
+      expect(snap.mySeat).toBeNull();
+    }
+    // 对局中用同一个名字或新名字重新入座都不行
+    expect(() => r.claim("玩家2")).toThrow();
+    expect(() => r.claim("新名字")).toThrow();
+    // 人机座位的凭证不会泄露给任何人：快照里没有 token
+    expect(JSON.stringify(r.snapshot(toks[0]))).not.toContain(r.file.players[2].token);
+  });
+  it("这局结束后：房主可以移除托管人机，被移出的人用房间号重新加入正常玩", () => {
+    const { r, toks, act } = setup(4);
+    act(toks[0], { type: "TAKEOVER", seat: 2 } as SKAction);
+    act(toks[1], { type: "VOTE_KICK", seat: 0 } as SKAction); // 进行中的投票
+    (r.file.state as { phase: string }).phase = "FINISHED"; // 直接跳到本局结束
+    expect(() => act(toks[1], { type: "VOTE_KICK", seat: 0 } as SKAction)).toThrow(); // 结束后不能再投
+    act(toks[0], { type: "REMATCH" } as SKAction);
+    expect(r.file.vote).toBeNull();
+    expect(r.file.players[2].bot).toBe(true); // 托管座位保留为人机
+    act(toks[0], { type: "REMOVE_BOT", seat: 2 } as SKAction);
+    const back = r.claim("玩家2") as { token: string };
+    expect(r.snapshot(back.token).kicked).toBeFalsy();
+    expect(r.snapshot(back.token).mySeat).not.toBeNull();
+    // 旧凭证不会顶掉新座位；新一局后也不再显示「被移出」
+    expect(r.snapshot(toks[2]).mySeat).toBeNull();
+    expect(r.snapshot(toks[2]).kicked).toBeFalsy();
+  });
 });

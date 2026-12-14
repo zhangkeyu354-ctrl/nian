@@ -99,7 +99,7 @@ it("returns to waiting when the last approver disconnects", () => {
 
 it("rejects robot seats and drops a pending request when the original player comes back", () => {
   const { reclaim, host, owner, requesting, approving, asSocket, rotate } = setup();
-  expect(() => reclaim.request("Bot", asSocket(requesting))).toThrow("机器人");
+  expect(() => reclaim.request("Bot", asSocket(requesting))).toThrow("人机");
   host.online = true;
   reclaim.request("RJ", asSocket(requesting));
   const id = approving.emit.mock.calls[0][1].id;

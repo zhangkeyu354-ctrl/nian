@@ -143,6 +143,7 @@ export class SKRoom {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
         this.file.vote = null;
+        this.file.kicked = []; // 新的一局：被移出的人可以用房间号重新加入
         this.file.players.forEach((p) => (p.ready = !!p.bot));
       } else if (this.file.state) {
         ensure(GAME.has(c.type), "对局进行中不能修改大厅设置");
@@ -244,7 +245,7 @@ export class SKRoom {
         const votes = v.yes.filter((id) => this.file.players.some((p, i) => p.id === id && !p.bot && i !== v.target)).length;
         return { target: v.target, by: v.by, votes, need: this.voteNeed(v.target), mine: !!me && v.yes.includes(me.id), endsAt: v.endsAt };
       })(),
-      ...(!me && typeof token === "string" && this.file.kicked?.includes(token) ? { kicked: true } : {}),
+      ...(!me && this.file.state && typeof token === "string" && this.file.kicked?.includes(token) ? { kicked: true } : {}),
     };
   }
   save() {
@@ -271,7 +272,8 @@ export function attachSkullKing(io: Server, directory: string, opts: { maxRooms:
     }
   }
   const channel = (code: string) => "sk:" + code;
-  const lifecycle = tokenRoomLifecycle(io, "sk", rooms, directory, channel);
+  // 房主挂机被人机接替后，解散房间/踢人/换设备确认都交给新房主（第一个真人座位）
+  const lifecycle = tokenRoomLifecycle(io, "sk", rooms, directory, channel, { hostId: (room) => room.file.players[Math.max(0, room.hostSeat())]?.id ?? null });
   const broadcast = (r: SKRoom) => {
     lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
@@ -342,6 +344,11 @@ export function attachSkullKing(io: Server, directory: string, opts: { maxRooms:
     });
     handle(E.join, (req) => {
       const r = find(req.code);
+      // 被人机接替的人刷新/重连：只能旁观，继续显示「你已被移出本局」（不当成「在其他设备登录」）
+      if (typeof req.token === "string" && !r.me(req.token) && r.file.kicked?.includes(req.token) && r.file.state) {
+        attach(r);
+        return { snapshot: r.snapshot(req.token) };
+      }
       if (req.token !== undefined && !r.me(req.token)) {
         attach(r);
         return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot() };

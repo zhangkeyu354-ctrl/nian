@@ -53,7 +53,7 @@ export class SeatReclaim {
     if (matches.length === 0) return false;
     if (matches.length !== 1) throw new Error("房间内有多个同名座位");
     const target = matches[0];
-    if (target.bot || !target.token) throw new Error("不能认领机器人座位");
+    if (target.bot || !target.token) throw new Error("这个座位现在由人机在打，等这局结束后再用房间号加入");
     this.validateTarget?.(target.id, target.token);
     if (this.requests.has(target.id)) throw new Error("这个座位已有等待确认的请求");
     if (target.online) throw new Error(`「${target.name}」正在线上，这个名字已经有人在用。如果是你本人换设备，请先关掉原来设备上的页面，过半分钟再试；不是的话请换个名字。`);
