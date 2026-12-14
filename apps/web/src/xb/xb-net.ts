@@ -77,7 +77,7 @@ export function useXB(code: string, partyToken?: string) {
         setError("");
       }).catch(error => setError(error.message));
     }, setError, replaced);
-    s.on("connect", () => {
+    const onConnect = () => {
       const token = partyToken ?? safeGet("local", key);
       setError("");
       if (code && token) {
@@ -92,7 +92,9 @@ export function useXB(code: string, partyToken?: string) {
             setConnected(false);
           });
       } else setConnected(true);
-    });
+    };
+    s.on("connect", onConnect);
+    if (s.connected) onConnect();
     s.on("disconnect", () => setConnected(false));
     s.on(E.update, update);
     const stopGuard = roomSyncGuard(s, "xb", () => code, () => latest.current?.version, sync);

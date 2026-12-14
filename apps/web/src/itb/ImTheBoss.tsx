@@ -216,14 +216,16 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       setSnap(v);
     };
     s.on("itb:snapshot", update);
-    s.on("connect", () => {
+    const onConnect = () => {
       const t = stored(`itb-token-${code}`);
       if (code && t) {
         s.emit("itb:join", { code, token: t }, (a: Ack) => {
           if (!a.ok) setMessage(a.error ?? "重连失败");
         });
       }
-    });
+    };
+    s.on("connect", onConnect);
+    if (s.connected) onConnect();
     return () => {
       s.off("itb:snapshot", update);
       s.disconnect();

@@ -68,10 +68,12 @@ export function useSCRoom(credentials?: { code?: string; token?: string }) {
   useEffect(() => {
     const s = io({ transports: ["websocket", "polling"] });
     socket.current = s;
-    s.on("connect", () => {
+    const onConnect = () => {
       setOnline(true);
       void sync();
-    });
+    };
+    s.on("connect", onConnect);
+    if (s.connected) onConnect();
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);

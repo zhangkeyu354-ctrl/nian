@@ -79,10 +79,12 @@ export function useWWRoom(credentials?: { code?: string; token?: string }) {
       void sync();
       setError("座位已在其他设备登录");
     });
-    s.on("connect", () => {
+    const onConnect = () => {
       setOnline(true);
       void sync();
-    });
+    };
+    s.on("connect", onConnect);
+    if (s.connected) onConnect();
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);

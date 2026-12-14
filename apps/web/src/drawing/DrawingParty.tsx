@@ -145,6 +145,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
       }),
     );
     socket.connect();
+    if (socket.connected) onConnect();
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => {
       stopGuard();

@@ -130,11 +130,13 @@ export default function CrimeScene(credentials: { code?: string; token?: string 
       const token = credentials.token ?? (roomCode ? localStorage.getItem(storageKey(roomCode)) : null);
       if (roomCode && token) await run(() => resume(roomCode, token));
     });
-    socket.on("connect", () => {
+    const onConnect = () => {
       const roomCode = codeRef.current;
       const token = credentials.token ?? (roomCode ? localStorage.getItem(storageKey(roomCode)) : null);
       if (roomCode && token) void run(() => resume(roomCode, token));
-    });
+    };
+    socket.on("connect", onConnect);
+    if (socket.connected) onConnect();
     socket.on("connect_error", () => setError("无法连接游戏服务器"));
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => { stopGuard(); clearInterval(timer); socket.disconnect(); socketRef.current = null; };

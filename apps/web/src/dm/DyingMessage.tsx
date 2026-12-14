@@ -233,6 +233,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
       void join().then(() => setError("座位已在其他设备登录"));
     });
     socket.connect();
+    if (socket.connected) void join();
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       stopGuard();
