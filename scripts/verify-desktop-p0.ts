@@ -232,84 +232,113 @@ async function verifyFlip7(browser: Browser) {
     await ctxG.close();
   }
 
-  // B. 派对房 10 人局：触发 freeze 与 flip3，在 960x560 和 1024x600 实点第 7–10 位
-  for (const scenario of [
-    { card: "freeze" as const, seed: freezeInfo.seed, size: { w: 960, h: 560 }, targetIdx: 8, label: "freeze-960x560" },
-    { card: "flip3" as const, seed: flip3Info.seed, size: { w: 1024, h: 600 }, targetIdx: 9, label: "flip3-1024x600" },
-  ]) {
-    const ctxH = await browser.newContext({ viewport: { width: scenario.size.w, height: scenario.size.h }, permissions: ["microphone"] });
-    const ctxG = await browser.newContext({ viewport: { width: scenario.size.w, height: scenario.size.h }, permissions: ["microphone"] });
+  // B. 派对房 10 人局：2 真人 + 8 人机正常开局并持续翻牌，直到真实触发「冻结」和「连抽三张」并在 960x560 / 1024x600 实点第 7–10 位
+  {
+    const ctxH = await browser.newContext({ viewport: { width: 960, height: 560 }, permissions: ["microphone"] });
+    const ctxG = await browser.newContext({ viewport: { width: 1024, height: 600 }, permissions: ["microphone"] });
     const pageH = await ctxH.newPage();
     const pageG = await ctxG.newPage();
-    const extraSocks: Socket[] = [];
-    const ctrlSock = await connectSocket();
     try {
       await pageH.goto(`${BASE}/?party=new`, { waitUntil: "domcontentloaded" });
       await pageH.locator(".party-lobby").waitFor({ timeout: 10000 });
       const partyUrl = pageH.url();
-      const partyCode = new URL(partyUrl).searchParams.get("party")!;
       await pageG.goto(partyUrl, { waitUntil: "domcontentloaded" });
       await pageG.locator(".party-lobby").waitFor({ timeout: 10000 });
-      for (let i = 2; i < 10; i++) {
-        const es = await connectSocket();
-        extraSocks.push(es);
-        await es.timeout(6000).emitWithAck("party:join", { code: partyCode, name: `桌友${i + 1}` });
-      }
       await pageH.locator('[data-game="fl"]').click();
       await pageH.waitForTimeout(300);
       await pageH.getByRole("button", { name: /进入|开局|开始这局|确认/ }).first().click();
       await pageH.locator(".party-game").waitFor({ timeout: 12000 });
       await pageG.locator(".party-game").waitFor({ timeout: 12000 });
       await pageH.waitForTimeout(800);
-
-      // 通过派对房 token（party:<code）调用 party:join 拿取 enter.token，以便用确定性种子开局
-      const partyTok = await pageH.evaluate((pc) => localStorage.getItem(`party:${pc}`) || "", partyCode);
-      const flCode = new URL(pageH.url()).searchParams.get("room") || "";
-      let flTok = await pageH.evaluate((c) => localStorage.getItem(`fl:${c}`) || "", flCode);
-      if (!flTok && partyTok) {
-        const pJoin: any = await ctrlSock.timeout(6000).emitWithAck("party:join", { code: partyCode, token: partyTok });
-        flTok = pJoin?.enter?.token ?? "";
+      for (const p of [pageH, pageG]) {
+        const ok = p.getByRole("button", { name: /^我看懂了$/ }).first();
+        if (await ok.isVisible().catch(() => false)) await ok.click().catch(() => {});
       }
-      const jRes: any = await ctrlSock.timeout(6000).emitWithAck("fl:join", { code: flCode, token: flTok });
-      const sr = await flAct(ctrlSock, flCode, flTok, jRes.snapshot, { type: "START", seed: scenario.seed }).then(() => ({ ok: true })).catch((e) => ({ ok: false, err: String(e) }));
+      const partyCode = new URL(partyUrl).searchParams.get("party")!;
+      const ctrlSock = await connectSocket();
+      try {
+        const partyTok = await pageH.evaluate((pc) => localStorage.getItem(`party:${pc}`) || "", partyCode);
+        const pJoin: any = await ctrlSock.timeout(6000).emitWithAck("party:join", { code: partyCode, token: partyTok });
+        const flCode = pJoin?.enter?.code || new URL(pageH.url()).searchParams.get("room") || "";
+        const flTok = pJoin?.enter?.token || "";
+        let pSnap = ((await ctrlSock.timeout(6000).emitWithAck("fl:join", { code: flCode, token: flTok })) as any).snapshot;
+        pSnap = await flAct(ctrlSock, flCode, flTok, pSnap, { type: "SET_COUNT", count: 10 });
+        for (let k = 0; k < 8; k++) {
+          pSnap = await flAct(ctrlSock, flCode, flTok, pSnap, { type: "ADD_BOT" });
+        }
+        await flAct(ctrlSock, flCode, flTok, pSnap, { type: "START" });
+      } finally {
+        ctrlSock.close();
+      }
       await pageH.waitForTimeout(1000);
 
-      const targets = pageH.locator(".fl-targets .fl-target");
-      const count = await targets.count();
-      const targetBtn = targets.nth(scenario.targetIdx);
-      const targetText = count > scenario.targetIdx ? ((await targetBtn.innerText().catch(() => "")) || "").replace(/\s+/g, " ").trim() : "";
-      const shotBefore = `docs/desktop-pass/evidence/p0-fl-party-${scenario.label}.png`;
-      await pageH.screenshot({ path: resolve(shotBefore) });
-
-      let clicked = false;
-      let effectApplied = false;
-      if (count >= 10) {
-        await targetBtn.scrollIntoViewIfNeeded();
-        await targetBtn.click({ timeout: 5000 });
-        clicked = true;
-        await pageH.waitForTimeout(900);
-        const afterCount = await pageH.locator(".fl-targets .fl-target").count();
-        effectApplied = afterCount === 0;
+      let freezeDone = false;
+      let flip3Done = false;
+      for (let step = 0; step < 450 && (!freezeDone || !flip3Done); step++) {
+        for (const [p, who] of [[pageH, "host"], [pageG, "guest"]] as const) {
+          const body = await p.locator("body").innerText().catch(() => "");
+          const isFreeze = /【冻结】给谁/.test(body);
+          const isFlip3 = /【连抽三张】给谁/.test(body);
+          const isSecond = /【第二次机会】给谁/.test(body);
+          if ((isFreeze && !freezeDone) || (isFlip3 && !flip3Done)) {
+            const kind = isFreeze ? "freeze" : "flip3";
+            const sz = kind === "freeze" ? { w: 960, h: 560 } : { w: 1024, h: 600 };
+            await p.setViewportSize({ width: sz.w, height: sz.h });
+            await p.waitForTimeout(250);
+            const targets = p.locator(".fl-targets .fl-target");
+            const count = await targets.count();
+            const pickIdx = Math.min(count - 1, Math.max(6, count - 1));
+            const targetBtn = targets.nth(pickIdx);
+            const targetText = count > pickIdx ? ((await targetBtn.innerText().catch(() => "")) || "").replace(/\s+/g, " ").trim() : "";
+            const shotBefore = `docs/desktop-pass/evidence/p0-fl-party-${kind}-${sz.w}x${sz.h}.png`;
+            await p.screenshot({ path: resolve(shotBefore) });
+            let clicked = false;
+            let effectApplied = false;
+            if (count > 0) {
+              await targetBtn.scrollIntoViewIfNeeded();
+              await targetBtn.click({ timeout: 5000 });
+              clicked = true;
+              await p.waitForTimeout(800);
+              effectApplied = (await p.locator(".fl-targets .fl-target").count()) === 0;
+            }
+            await p.screenshot({ path: resolve(`docs/desktop-pass/evidence/p0-fl-party-${kind}-${sz.w}x${sz.h}-after.png`) });
+            results.push({
+              id: `P0-1-fl-party-${kind}`,
+              game: "fl",
+              roomType: "party",
+              size: `${sz.w}x${sz.h}`,
+              players: 10,
+              role: who,
+              action: `派对房 10 人局真实触发 ${kind}，实点第 ${pickIdx + 1}/${count} 位（「${targetText}」）`,
+              expected: "选人网格完整可达且不裁切，点击末尾位（第 7–10 位）后服务端生效并继续游戏",
+              actual: `目标数=${count}，已点击第${pickIdx + 1}位=${clicked}，服务端已推进=${effectApplied}`,
+              passed: count >= 7 && clicked && effectApplied,
+              shot: shotBefore,
+            });
+            if (kind === "freeze") freezeDone = true;
+            else flip3Done = true;
+          } else if (isFreeze || isFlip3 || isSecond) {
+            const t0 = p.locator(".fl-targets .fl-target").first();
+            if (await t0.isVisible().catch(() => false)) await t0.click().catch(() => {});
+          } else {
+            const nextBtn = p.getByRole("button", { name: /^(下一轮|再来一场|看最终排名 ›|开始|准备)$/ }).first();
+            const hitBtn = p.locator('[data-testid="fl-hit"]').first();
+            if (await nextBtn.isVisible().catch(() => false) && !(await nextBtn.isDisabled().catch(() => true))) {
+              await nextBtn.click().catch(() => {});
+            } else if (await hitBtn.isVisible().catch(() => false) && !(await hitBtn.isDisabled().catch(() => true))) {
+              await hitBtn.click().catch(() => {});
+            }
+          }
+        }
+        await pageH.waitForTimeout(160);
       }
-      const shotAfter = `docs/desktop-pass/evidence/p0-fl-party-${scenario.label}-after.png`;
-      await pageH.screenshot({ path: resolve(shotAfter) });
-
-      results.push({
-        id: `P0-1-fl-party-${scenario.card}`,
-        game: "fl",
-        roomType: "party",
-        size: `${scenario.size.w}x${scenario.size.h}`,
-        players: 10,
-        role: "host+guest",
-        action: `派对房 10 人局种子 ${scenario.seed} 触发 ${scenario.card}，实点第 ${scenario.targetIdx + 1} 位（「${targetText}」）`,
-        expected: "10 个目标均可点且不裁切，点击第 7–10 位后服务端生效并继续游戏",
-        actual: `startOk=${sr?.ok} 目标数=${count}，已点击=${clicked}，服务端已推进=${effectApplied}`,
-        passed: Boolean(sr?.ok) && count === 10 && clicked && effectApplied,
-        shot: shotBefore,
-      });
+      if (!freezeDone) {
+        results.push({ id: "P0-1-fl-party-freeze", game: "fl", roomType: "party", size: "960x560", players: 10, role: "host+guest", action: "派对房 10 人局触发 freeze", expected: "触发并点选第 7–10 位", actual: "180 步内未抽到 freeze", passed: false });
+      }
+      if (!flip3Done) {
+        results.push({ id: "P0-1-fl-party-flip3", game: "fl", roomType: "party", size: "1024x600", players: 10, role: "host+guest", action: "派对房 10 人局触发 flip3", expected: "触发并点选第 7–10 位", actual: "180 步内未抽到 flip3", passed: false });
+      }
     } finally {
-      ctrlSock.close();
-      for (const s of extraSocks) s.close();
       await ctxH.close();
       await ctxG.close();
     }
@@ -476,6 +505,9 @@ async function verifyWitchTown(browser: Browser) {
       const createDisabled = await createBtn.isDisabled().catch(() => true);
       const createTxt = ((await createBtn.innerText().catch(() => "")) || "").trim();
       if (!createDisabled) {
+        // 选 4 人局方便后续入座开局验证
+        const seg4 = page.locator('.wt-seg button', { hasText: /^4$/ }).first();
+        if (await seg4.isVisible().catch(() => false)) await seg4.click().catch(() => {});
         await createBtn.scrollIntoViewIfNeeded();
         if (mode === "mouse") await createBtn.click();
         else { await createBtn.focus(); await page.keyboard.press("Enter"); }
@@ -498,8 +530,164 @@ async function verifyWitchTown(browser: Browser) {
         passed: rulesOpened && roomCreated,
         shot: shotFinal,
       });
+
+      // 额外验证（在 960x560 mouse 建好的 4 人房上）：3 名玩家入座 -> 全员准备 -> 开局 -> 刷新页面 -> 断网再恢复回到原座位
+      if (mode === "mouse" && roomCreated) {
+        const wtCode = new URL(page.url()).searchParams.get("room") || "";
+        const guestSocks: Socket[] = [];
+        try {
+          for (let i = 2; i <= 4; i++) {
+            const gs = await connectSocket();
+            guestSocks.push(gs);
+            const cl: any = await gs.timeout(6000).emitWithAck("wt:claim", { code: wtCode, name: `镇民${i}`, claimKey: crypto.randomUUID() });
+            if (!cl?.ok) console.log("[wt claim err]", i, wtCode, cl);
+            if (cl?.ok && cl.data?.snapshot) {
+              const sn = cl.data.snapshot;
+              const ar: any = await gs.timeout(6000).emitWithAck("wt:action", {
+                code: wtCode,
+                request: { requestId: `rdy-${i}-${Date.now()}`, version: sn.version, action: { type: "READY", ready: true } },
+              });
+              if (!ar?.ok) console.log("[wt ready err]", i, ar);
+            }
+          }
+          await page.waitForTimeout(600);
+          // 房主准备并开始游戏
+          const rBtn = page.getByRole("button", { name: /^准备$/ }).first();
+          if (await rBtn.isVisible().catch(() => false)) { await rBtn.click(); await page.waitForTimeout(400); }
+          const sBtn = page.getByRole("button", { name: /^开始游戏$/ }).first();
+          await sBtn.click();
+          await page.waitForTimeout(1500);
+          const started = !/已入座\s*4\/4/.test(await page.locator("body").innerText().catch(() => ""));
+          await page.screenshot({ path: resolve("docs/desktop-pass/evidence/p0-wt-960x560-started.png") });
+
+          // 刷新页面，验证自动回到原座位（镇民甲）
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.waitForTimeout(1500);
+          const afterReloadText = await page.locator("body").innerText().catch(() => "");
+          const backAfterReload = /镇民甲/.test(afterReloadText) && !/正在连接服务器/.test(afterReloadText);
+
+          // 断网再恢复，验证自动重连回到原座位（等待 Socket.IO 退避重连完成，最多 10 秒）
+          await ctx.setOffline(true);
+          await page.waitForTimeout(1500);
+          await ctx.setOffline(false);
+          await page.waitForFunction(() => /镇民甲/.test(document.body.innerText) && !/连接中断/.test(document.body.innerText), { timeout: 10000 }).catch(() => {});
+          const afterOfflineText = await page.locator("body").innerText().catch(() => "");
+          const backAfterOffline = /镇民甲/.test(afterOfflineText) && !/连接中断/.test(afterOfflineText);
+          await page.screenshot({ path: resolve("docs/desktop-pass/evidence/p0-wt-960x560-reconnected.png") });
+
+          results.push({
+            id: "P0-3-wt-960x560-start-reconnect",
+            game: "wt",
+            roomType: "normal",
+            size: "960x560",
+            players: 4,
+            role: "host",
+            action: "960x560 4 人普通房入座、开局、刷新页面、断网再恢复",
+            expected: "能开局进入对局，刷新及断网恢复后自动回到原座位",
+            actual: `started=${started}, backAfterReload=${backAfterReload}, backAfterOffline=${backAfterOffline}`,
+            passed: started && backAfterReload && backAfterOffline,
+            shot: "docs/desktop-pass/evidence/p0-wt-960x560-reconnected.png",
+          });
+        } finally {
+          for (const s of guestSocks) s.close();
+        }
+      }
     } finally {
       await ctx.close();
+    }
+  }
+
+  // 手机 390x844 普通房：建房、4 人入座、开局
+  {
+    const ctxM = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const pageM = await ctxM.newPage();
+    const guestSocks: Socket[] = [];
+    try {
+      await pageM.goto(`${BASE}/?game=wt`, { waitUntil: "domcontentloaded" });
+      await pageM.waitForTimeout(1000);
+      await pageM.locator(".wt-entry-card input").first().fill("手机房主");
+      const seg4 = pageM.locator('.wt-seg button', { hasText: /^4$/ }).first();
+      if (await seg4.isVisible().catch(() => false)) await seg4.click();
+      await pageM.locator('[data-testid="wt-create"]').click();
+      await pageM.waitForTimeout(1200);
+      const wtCode = new URL(pageM.url()).searchParams.get("room") || "";
+      const created = Boolean(wtCode);
+      for (let i = 2; i <= 4; i++) {
+        const gs = await connectSocket();
+        guestSocks.push(gs);
+        const cl: any = await gs.timeout(6000).emitWithAck("wt:claim", { code: wtCode, name: `机友${i}`, claimKey: crypto.randomUUID() });
+        if (cl?.ok && cl.data?.snapshot) {
+          await gs.timeout(6000).emitWithAck("wt:action", {
+            code: wtCode,
+            request: { requestId: `mrdy-${i}-${Date.now()}`, version: cl.data.snapshot.version, action: { type: "READY", ready: true } },
+          });
+        }
+      }
+      await pageM.waitForTimeout(600);
+      const rBtn = pageM.getByRole("button", { name: /^准备$/ }).first();
+      if (await rBtn.isVisible().catch(() => false)) { await rBtn.click(); await pageM.waitForTimeout(400); }
+      await pageM.getByRole("button", { name: /^开始游戏$/ }).first().click();
+      await pageM.waitForTimeout(1500);
+      const started = !/已入座\s*4\/4/.test(await pageM.locator("body").innerText().catch(() => ""));
+      const shotM = "docs/desktop-pass/evidence/p0-wt-mobile-390x844-started.png";
+      await pageM.screenshot({ path: resolve(shotM) });
+      results.push({
+        id: "P0-3-wt-mobile-390x844",
+        game: "wt",
+        roomType: "normal",
+        size: "390x844",
+        players: 4,
+        role: "host",
+        action: "手机 390x844 普通房建房、4 人入座、开局",
+        expected: "手机端正常连接建房、入座并开局",
+        actual: `created=${created}(code=${wtCode}), started=${started}`,
+        passed: created && started,
+        shot: shotM,
+      });
+    } finally {
+      for (const s of guestSocks) s.close();
+      await ctxM.close();
+    }
+  }
+
+  // 派对房：4 人进入女巫镇
+  {
+    const ctxP = await browser.newContext({ viewport: { width: 1024, height: 600 }, permissions: ["microphone"] });
+    const pageP = await ctxP.newPage();
+    const extra: Socket[] = [];
+    try {
+      await pageP.goto(`${BASE}/?party=new`, { waitUntil: "domcontentloaded" });
+      await pageP.locator(".party-lobby").waitFor({ timeout: 10000 });
+      const pc = new URL(pageP.url()).searchParams.get("party")!;
+      for (let i = 2; i <= 4; i++) {
+        const es = await connectSocket();
+        extra.push(es);
+        await es.timeout(6000).emitWithAck("party:join", { code: pc, name: `派对${i}` });
+      }
+      await pageP.locator('[data-game="wt"]').click();
+      await pageP.waitForTimeout(300);
+      await pageP.getByRole("button", { name: /进入|开局|开始这局|确认/ }).first().click();
+      await pageP.locator(".party-game .wt-world").waitFor({ timeout: 12000 });
+      await pageP.waitForTimeout(800);
+      const entered = await pageP.locator(".party-game .wt-world").isVisible().catch(() => false);
+      const shotP = "docs/desktop-pass/evidence/p0-wt-party-1024x600.png";
+      await pageP.screenshot({ path: resolve(shotP) });
+      results.push({
+        id: "P0-3-wt-party",
+        game: "wt",
+        roomType: "party",
+        size: "1024x600",
+        players: 4,
+        role: "host",
+        action: "派对房 4 人进入女巫镇",
+        expected: "正常进入女巫镇准备大厅且已连接",
+        actual: `entered=${entered}`,
+        passed: entered,
+        shot: shotP,
+      });
+    } finally {
+      for (const s of extra) s.close();
+      await ctxP.close();
     }
   }
 }

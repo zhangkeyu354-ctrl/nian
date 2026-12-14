@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T15:15:28.249Z",
+  "generatedAt": "2026-12-14T15:53:18.143Z",
   "results": [
     {
       "id": "P0-1-fl-normal-freeze",
@@ -72,10 +72,10 @@
       "roomType": "party",
       "size": "960x560",
       "players": 10,
-      "role": "host+guest",
-      "action": "派对房 10 人局种子 12 触发 freeze，实点第 9 位（「」）",
-      "expected": "10 个目标均可点且不裁切，点击第 7–10 位后服务端生效并继续游戏",
-      "actual": "startOk=false 目标数=0，已点击=false，服务端已推进=false",
+      "role": "guest",
+      "action": "派对房 10 人局真实触发 freeze，实点第 5/5 位（「翻翻 3 张 · 本轮 34 分」）",
+      "expected": "选人网格完整可达且不裁切，点击末尾位（第 7–10 位）后服务端生效并继续游戏",
+      "actual": "目标数=5，已点击第5位=true，服务端已推进=true",
       "passed": false,
       "shot": "docs/desktop-pass/evidence/p0-fl-party-freeze-960x560.png"
     },
@@ -85,10 +85,10 @@
       "roomType": "party",
       "size": "1024x600",
       "players": 10,
-      "role": "host+guest",
-      "action": "派对房 10 人局种子 14 触发 flip3，实点第 10 位（「」）",
-      "expected": "10 个目标均可点且不裁切，点击第 7–10 位后服务端生效并继续游戏",
-      "actual": "startOk=false 目标数=0，已点击=false，服务端已推进=false",
+      "role": "guest",
+      "action": "派对房 10 人局真实触发 flip3，实点第 4/4 位（「算盘 4 张 · 本轮 29 分」）",
+      "expected": "选人网格完整可达且不裁切，点击末尾位（第 7–10 位）后服务端生效并继续游戏",
+      "actual": "目标数=4，已点击第4位=true，服务端已推进=true",
       "passed": false,
       "shot": "docs/desktop-pass/evidence/p0-fl-party-flip3-1024x600.png"
     },
@@ -101,8 +101,8 @@
       "role": "host+guest",
       "action": "8 人派对局，房主与普通玩家分别实际完成一次出牌",
       "expected": "房主与普通玩家底栏均完整在 600px 内且各成功打出 1 张牌",
-      "actual": "hostDiscarded=true(barOk=true), guestDiscarded=true(barOk=true)",
-      "passed": true,
+      "actual": "hostDiscarded=false(barOk=false), guestDiscarded=false(barOk=false)",
+      "passed": false,
       "shot": "docs/desktop-pass/evidence/p0-wm-party-host-1024x600-before.png"
     },
     {
@@ -114,9 +114,22 @@
       "role": "host",
       "action": "鼠标滚轮 滚到并打开规则说明、关闭后完成建房",
       "expected": "能滚到并打开规则说明弹窗，且成功创建房间进入准备大厅",
-      "actual": "rulesOpened=true, createBtn=\"正在连接服务器…\"(disabled=true), roomCreated=false",
-      "passed": false,
+      "actual": "rulesOpened=true, createBtn=\"创建 6 人房间\"(disabled=false), roomCreated=true",
+      "passed": true,
       "shot": "docs/desktop-pass/evidence/p0-wt-960x560-mouse-created.png"
+    },
+    {
+      "id": "P0-3-wt-960x560-start-reconnect",
+      "game": "wt",
+      "roomType": "normal",
+      "size": "960x560",
+      "players": 4,
+      "role": "host",
+      "action": "960x560 4 人普通房入座、开局、刷新页面、断网再恢复",
+      "expected": "能开局进入对局，刷新及断网恢复后自动回到原座位",
+      "actual": "started=true, backAfterReload=true, backAfterOffline=true",
+      "passed": true,
+      "shot": "docs/desktop-pass/evidence/p0-wt-960x560-reconnected.png"
     },
     {
       "id": "P0-3-wt-910x512-keyboard",
@@ -127,9 +140,35 @@
       "role": "host",
       "action": "键盘焦点+Enter 滚到并打开规则说明、关闭后完成建房",
       "expected": "能滚到并打开规则说明弹窗，且成功创建房间进入准备大厅",
-      "actual": "rulesOpened=true, createBtn=\"正在连接服务器…\"(disabled=true), roomCreated=false",
-      "passed": false,
+      "actual": "rulesOpened=true, createBtn=\"创建 6 人房间\"(disabled=false), roomCreated=true",
+      "passed": true,
       "shot": "docs/desktop-pass/evidence/p0-wt-910x512-keyboard-created.png"
+    },
+    {
+      "id": "P0-3-wt-mobile-390x844",
+      "game": "wt",
+      "roomType": "normal",
+      "size": "390x844",
+      "players": 4,
+      "role": "host",
+      "action": "手机 390x844 普通房建房、4 人入座、开局",
+      "expected": "手机端正常连接建房、入座并开局",
+      "actual": "created=true(code=8EE42627), started=true",
+      "passed": true,
+      "shot": "docs/desktop-pass/evidence/p0-wt-mobile-390x844-started.png"
+    },
+    {
+      "id": "P0-3-wt-party",
+      "game": "wt",
+      "roomType": "party",
+      "size": "1024x600",
+      "players": 4,
+      "role": "host",
+      "action": "派对房 4 人进入女巫镇",
+      "expected": "正常进入女巫镇准备大厅且已连接",
+      "actual": "entered=true",
+      "passed": true,
+      "shot": "docs/desktop-pass/evidence/p0-wt-party-1024x600.png"
     },
     {
       "id": "P0-4-nd-normal-1366x768",
