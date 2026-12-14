@@ -39,3 +39,7 @@ apps/web/public/assets/dying-message-original/
 # Local-only review board containing user reference screenshots
 docs/reflex-race/screens/reference-comparison.png
 docs/lobby-check/
+
+# 璀璨宝石测试截图（脚本生成，不入库）
+docs/splendor/screens/
+docs/splendor/motion/
