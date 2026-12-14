@@ -231,7 +231,8 @@ export class BARoom {
       if(this.file.phase==='PLAY'){
         const s=this.file.round!,actor=s.currentActor!;
         const pick=botTurn?chooseBotAction(s,actor,s.rules):null;
-        const action=botTurn?(pick?{kind:'PLAY' as const,actor,cards:pick}:{kind:'PASS' as const,actor}):s.lastPlay?{kind:'PASS' as const,actor}:{kind:'PLAY' as const,actor,cards:[timeoutLeadCard(s.hands[actor],s.firstLeadPending&&s.options.firstLead==='CONTAINS_D3')]};
+        const leadCard=timeoutLeadCard(s.hands[actor],s.firstLeadPending&&s.options.firstLead==='CONTAINS_D3');
+        const action=botTurn?(pick?{kind:'PLAY' as const,actor,cards:pick}:s.lastPlay?{kind:'PASS' as const,actor}:{kind:'PLAY' as const,actor,cards:[leadCard]}):s.lastPlay?{kind:'PASS' as const,actor}:{kind:'PLAY' as const,actor,cards:[leadCard]};
         this.file.round=applyAction(s,action);
         if(this.file.round.phase==='RESULT'){
           this.file.phase='RESULT';const result=this.file.round.result!;
