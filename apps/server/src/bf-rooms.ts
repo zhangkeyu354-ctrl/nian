@@ -130,7 +130,7 @@ export class BFRoom {
   }
   private takeover(target: string) {
     const s = this.file.seats.find((x) => x.id === target);
-    if (!s || s.bot) fail("BAD_ACTION");
+    if (!s || s.bot) throw new Error("BAD_ACTION");
     const p = this.file.players.find((x) => x.playerId === target);
     if (p) {
       this.file.kicked = [...(this.file.kicked ?? []), p.token].slice(-40);

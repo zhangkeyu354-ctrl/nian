@@ -41,7 +41,7 @@ export class TARoom {
   }
   private takeover(target: string) {
     const p = this.file.players.find((x) => x.playerId === target);
-    if (!p || p.bot) fail("BAD");
+    if (!p || p.bot) throw new Error("BAD");
     this.file.kicked = [...(this.file.kicked ?? []), p.token].slice(-40);
     p.bot = true;
     p.token = randomBytes(18).toString("base64url");

@@ -119,7 +119,7 @@ export class WMRoom {
   takeover(targetSeat: number) {
     const id = this.file.lineup[targetSeat];
     const p = id ? this.file.players.find((x) => x.playerId === id) : undefined;
-    if (!p || p.bot) fail("BAD_ACTION");
+    if (!p || p.bot) throw new Error("BAD_ACTION");
     if (p.token) {
       this.file.kicked = [...(this.file.kicked ?? []).filter((t) => t !== p.token), p.token].slice(-40);
     }

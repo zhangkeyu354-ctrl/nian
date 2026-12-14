@@ -14,7 +14,7 @@ interface Player {id:string;token:string;name:string;ready:boolean;bot?:boolean}
 interface Options extends RoundOptions {advanceExchange:boolean;turnSeconds:0|15|30|45|60;returnSeconds:30|45|60}
 interface Receipt {digest:string;version:number}
 interface BAVoteState {target:number;by:number;yes:number[];need:number;expiresAt:number}
-interface BAFile {
+export interface BAFile {
   schema:1;game:'black-a-510k';code:string;seriesId:string;roundId:number;version:number;
   phase:'LOBBY'|'PLAY'|'EXCHANGE'|'RESULT'|'ABORTED';hostId:string|null;
   players:Player[];options:Options;round:RoundState|null;exchange:ExchangeState|null;

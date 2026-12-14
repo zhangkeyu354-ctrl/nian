@@ -71,7 +71,7 @@ export class UNRoom {
   private takeover(targetSeat: number) {
     const targetId = this.file.lineup[targetSeat];
     const p = this.file.players.find((x) => x.playerId === targetId);
-    if (!p || p.bot) fail("BAD_ACTION");
+    if (!p || p.bot) throw new Error("BAD_ACTION");
     if (p.token) {
       (this.file.kicked ??= []).push(p.token);
       if (this.file.kicked.length > 40) this.file.kicked.splice(0, this.file.kicked.length - 40);
@@ -158,12 +158,13 @@ export class UNRoom {
     const seat = this.file.lineup.indexOf(me);
     if (seat < 0) fail("NOT_SEATED");
     if (cmd.type === "TAKEOVER" || cmd.type === "VOTE_KICK" || cmd.type === "VOTE_NO") {
-      if (this.state.phase === "FINISHED") fail("只能在对局进行中使用");
+      if (!this.state || this.state.phase === "FINISHED") fail("只能在对局进行中使用");
       if (this.file.vote && at > this.file.vote.endsAt) this.file.vote = null;
       if (cmd.type === "VOTE_NO") {
-        if (!this.file.vote) fail("没有进行中的投票");
-        if (this.file.vote.by === seat || this.file.vote.target === seat) this.file.vote = null;
-        else this.file.vote.yes = this.file.vote.yes.filter((id) => id !== me);
+        const cur = this.file.vote;
+        if (!cur) throw new Error("没有进行中的投票");
+        if (cur.by === seat || cur.target === seat) this.file.vote = null;
+        else cur.yes = cur.yes.filter((id) => id !== me);
         return;
       }
       const target = cmd.seat;
