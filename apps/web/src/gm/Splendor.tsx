@@ -1,5 +1,5 @@
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
   COLORS, COLOR_NAME, HAND_LIMIT, LEVEL_NAME, MAX_PLAYERS, MIN_PLAYERS, RESERVE_LIMIT, TOKENS, WIN_POINTS, GOLD,
@@ -10,6 +10,8 @@ import { GM_EMOTES, type GMClientCommand, type GMRoomSnapshot } from "../../../.
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
 import { RollingNumber, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createGMRoom, savedName, useGMRoom } from "./gm-net.ts";
+import { gmSound } from "./sfx.ts";
+import { bump, dealIn, fly, popText, snapshotBank, snapshotTable, type Shot, type TableShot } from "./fx.ts";
 import "./splendor.css";
 
 type Net = ReturnType<typeof useGMRoom>;
@@ -109,7 +111,7 @@ function Chip({ c, n, size = "md", dim }: { c: Token; n?: number; size?: "sm" | 
 }
 const COST_ORDER: Color[] = ["white", "blue", "green", "red", "black"];
 /** 一张发展卡 */
-function DevCard({ id, size = "m", onClick, flash, dim, tag }: { id: number; size?: "s" | "m" | "l"; onClick?: () => void; flash?: boolean; dim?: boolean; tag?: string }) {
+function DevCard({ id, size = "m", onClick, flash, dim, tag, can }: { id: number; size?: "s" | "m" | "l"; onClick?: () => void; flash?: boolean; dim?: boolean; tag?: string; can?: boolean }) {
   const c = card(id);
   const cost = COST_ORDER.filter((k) => c.cost[k]);
   const inner = (
@@ -127,13 +129,13 @@ function DevCard({ id, size = "m", onClick, flash, dim, tag }: { id: number; siz
     </>
   );
   const label = `${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡${c.points ? ` ${c.points} 分` : ""}，费用 ${cost.map((k) => COLOR_NAME[k] + c.cost[k]).join("、")}`;
-  const cls = `gm-card ${size} b-${c.bonus} l${c.level}${flash ? " flash" : ""}${dim ? " dim" : ""}${onClick ? " tap" : ""}`;
+  const cls = `gm-card ${size} b-${c.bonus} l${c.level}${flash ? " flash" : ""}${dim ? " dim" : ""}${can ? " can" : ""}${onClick ? " tap" : ""}`;
   return onClick
     ? <button type="button" className={cls} data-card={id} aria-label={label} onClick={onClick}>{inner}</button>
     : <span className={cls} data-card={id} title={label}>{inner}</span>;
 }
 /** 牌背（牌堆、别人盲扣的牌） */
-function CardBack({ level, size = "m", count, onClick, label }: { level: 1 | 2 | 3; size?: "s" | "m"; count?: number; onClick?: () => void; label?: string }) {
+function CardBack({ level, size = "m", count, onClick, label, deck }: { level: 1 | 2 | 3; size?: "s" | "m"; count?: number; onClick?: () => void; label?: string; deck?: boolean }) {
   const inner = (
     <>
       <span className="gm-back-mark" aria-hidden="true">{"●".repeat(level)}</span>
@@ -142,10 +144,10 @@ function CardBack({ level, size = "m", count, onClick, label }: { level: 1 | 2 |
   );
   const cls = `gm-card back ${size} l${level}${onClick ? " tap" : ""}`;
   return onClick
-    ? <button type="button" className={cls} aria-label={label ?? `${LEVEL_NAME[level]}牌堆，剩 ${count} 张`} onClick={onClick}>{inner}</button>
-    : <span className={cls} title={label ?? `${LEVEL_NAME[level]}牌`}>{inner}</span>;
+    ? <button type="button" className={cls} data-deck={deck ? level : undefined} aria-label={label ?? `${LEVEL_NAME[level]}牌堆，剩 ${count} 张`} onClick={onClick}>{inner}</button>
+    : <span className={cls} data-deck={deck ? level : undefined} title={label ?? `${LEVEL_NAME[level]}牌`}>{inner}</span>;
 }
-function NobleTile({ id, size = "m", onClick, mine }: { id: number; size?: "s" | "m" | "l"; onClick?: () => void; mine?: Record<Color, number> }) {
+function NobleTile({ id, size = "m", onClick, mine, table }: { id: number; size?: "s" | "m" | "l"; onClick?: () => void; mine?: Record<Color, number>; table?: boolean }) {
   const nb = noble(id);
   const need = COST_ORDER.filter((k) => nb.need[k]);
   const inner = (
@@ -161,7 +163,7 @@ function NobleTile({ id, size = "m", onClick, mine }: { id: number; size?: "s" |
   );
   const label = `贵族 3 分，需要 ${need.map((k) => COLOR_NAME[k] + "卡 " + nb.need[k] + " 张").join("、")}`;
   const cls = `gm-noble ${size}${onClick ? " tap" : ""}`;
-  return onClick ? <button type="button" className={cls} aria-label={label} onClick={onClick}>{inner}</button> : <span className={cls} title={label}>{inner}</span>;
+  return onClick ? <button type="button" className={cls} aria-label={label} onClick={onClick}>{inner}</button> : <span className={cls} data-noble={table ? id : undefined} title={label}>{inner}</span>;
 }
 
 function Logo({ small = false }: { small?: boolean }) {
@@ -334,7 +336,6 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
   const [showLog, setShowLog] = useState(false);
   const [emotes, setEmotes] = useState(false);
   const [sound, setSound] = useState(soundOn());
-  const [flash, setFlash] = useState<{ ids: Set<number>; seq: number }>({ ids: new Set(), seq: 0 });
   const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
   const seen = useRef(v.log.at(-1)?.seq ?? 0);
   const dock = useRef<HTMLDivElement>(null);
@@ -342,29 +343,96 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
   const left = snap.deadline ? Math.max(0, Math.ceil((snap.deadline - now) / 1000)) : null;
 
   useTurnAlert(myTurn && v.phase === "TURN", { sound: false, bannerRef: dock });
-  useEffect(() => { if (myTurn && v.phase === "TURN") feel("turn"); }, [v.turn, v.round]);
+  useEffect(() => { if (myTurn && v.phase === "TURN") { gmSound("turn"); feel("turn", { sound: false }); } }, [v.turn, v.round]);
   // 回合变了就清掉选择
   useEffect(() => { setPick([]); setSheet((s) => (s?.kind === "player" ? s : null)); }, [v.turn, v.phase, snap.version]);
 
-  // 新事件：提示、音效、刚变化的牌闪一下
+  // 新事件：提示与大字横幅（音效、动画在下面的 useLayoutEffect 里）
   useEffect(() => {
     const fresh = v.log.filter((e) => e.seq > seen.current);
     seen.current = v.log.at(-1)?.seq ?? seen.current;
-    const ids = new Set<number>();
     for (const e of fresh) {
-      if (e.t === "buy") { ids.add(e.id); feel(e.by === me ? "stamp" : "page"); }
-      if (e.t === "take") feel(e.by === me ? "select" : "tick");
-      if (e.t === "reserve") feel("page");
-      if (e.t === "noble") { feel("win", { sound: e.by === me }); setBanner({ text: e.by === me ? "贵族来拜访你！+3 分" : `贵族拜访了${v.players[e.by].name}`, key: e.seq }); }
+      if (e.t === "noble") setBanner({ text: e.by === me ? "贵族来拜访你！+3 分" : `贵族拜访了${v.players[e.by].name}`, key: e.seq });
       if (e.t === "last") setBanner({ text: `${e.by === me ? "你" : v.players[e.by].name}到 ${WIN_POINTS} 分了！最后一轮`, key: e.seq });
-      if ("by" in e && e.by !== me && e.t !== "noble" && e.t !== "last") toast(describe(e, v), "info", 2200);
+      if ("by" in e && e.by !== me && e.t !== "noble" && e.t !== "last") toast(describe(e, v), "info", 2000);
     }
-    // 补到桌上的新牌也闪一下
-    if (fresh.some((e) => e.t === "buy" || e.t === "reserve")) for (const row of v.board) for (const id of row) if (id !== null && !prevBoard.current.has(id)) ids.add(id);
-    prevBoard.current = new Set(v.board.flat().filter((x): x is number => x !== null));
-    if (ids.size) setFlash({ ids, seq: v.log.at(-1)!.seq });
   }, [v.log.at(-1)?.seq]);
-  const prevBoard = useRef(new Set(v.board.flat().filter((x): x is number => x !== null)));
+
+  // 动画：宝石、卡牌、贵族从原来的位置飞到新位置；补上桌的新牌从牌堆翻进来
+  const root = useRef<HTMLDivElement>(null);
+  const shot = useRef<{ table: TableShot; bank: Map<string, Shot> } | null>(null);
+  const animSeen = useRef(v.log.at(-1)?.seq ?? 0);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const prev = shot.current;
+    const fresh = v.log.filter((e) => e.seq > animSeen.current);
+    animSeen.current = v.log.at(-1)?.seq ?? animSeen.current;
+    if (prev && fresh.length) animate(el, prev, fresh);
+    shot.current = { table: snapshotTable(el), bank: snapshotBank(el) };
+  });
+  function animate(el: HTMLElement, prev: { table: TableShot; bank: Map<string, Shot> }, fresh: GMEvent[]) {
+    const q = (sel: string) => el.querySelector<HTMLElement>(sel);
+    const seatRect = (i: number) => q(`[data-seat="${i}"]`)?.getBoundingClientRect();
+    const colRect = (i: number, c: Token) => (i === me ? q(`[data-mycol="${c}"]`)?.getBoundingClientRect() : undefined) ?? seatRect(i);
+    const bankRect = (c: Token) => q(`[data-bank="${c}"] .gm-chip`)?.getBoundingClientRect();
+    const chipHtml = (c: Token) => prev.bank.get(c)?.html ?? q(`[data-bank="${c}"] .gm-chip`)?.outerHTML ?? "";
+    let delay = 0;
+    for (const e of fresh) {
+      if (e.t === "take" || e.t === "discard") {
+        const list = TOKENS.flatMap((c) => Array.from({ length: e.gems[c] ?? 0 }, () => c));
+        list.forEach((c, k) => {
+          const from = e.t === "take" ? prev.bank.get(c)?.rect : colRect(e.by, c);
+          const to = e.t === "take" ? colRect(e.by, c) : bankRect(c);
+          if (from && to) fly(chipHtml(c), from, to, { delay: delay + k * 90, ms: 520, scaleTo: e.by === me || e.t === "discard" ? 0.7 : 0.45, fade: e.t !== "take" || e.by !== me });
+        });
+        gmSound(e.t === "take" ? "gems" : "gem", list.length);
+        if (e.by === me && e.t === "take") feel("select", { sound: false });
+        delay += list.length * 90 + 120;
+      } else if (e.t === "reserve") {
+        const from = e.fromDeck ? prev.table.decks.get(String(e.level)) : prev.table.cards.get(String(e.id))?.rect;
+        const html = e.fromDeck || e.id === null ? `<span class="gm-card back m l${e.level}"></span>` : prev.table.cards.get(String(e.id))?.html ?? "";
+        const to = (e.by === me ? q("[data-myres]")?.getBoundingClientRect() : undefined) ?? seatRect(e.by);
+        if (from && to && html) fly(html, from, to, { delay, ms: 620, spin: e.by === me ? 0 : -8 });
+        gmSound("card");
+        if (e.gold) {
+          const g = prev.bank.get("gold")?.rect;
+          const gt = colRect(e.by, "gold");
+          if (g && gt) fly(chipHtml("gold"), g, gt, { delay: delay + 260, ms: 520, scaleTo: 0.6 });
+          setTimeout(() => gmSound("gold"), delay + 300);
+        }
+        delay += 380;
+      } else if (e.t === "buy") {
+        const src = prev.table.cards.get(String(e.id));
+        const from = src?.rect ?? seatRect(e.by);
+        const to = colRect(e.by, card(e.id).bonus);
+        if (from && to && src) fly(src.html, from, to, { delay, ms: 680, scaleTo: 0.35, spin: e.by === me ? 0 : 6 });
+        // 付出去的宝石飞回银行
+        const paid = TOKENS.flatMap((c) => Array.from({ length: e.paid[c] ?? 0 }, () => c));
+        paid.forEach((c, k) => { const a = colRect(e.by, c); const b = bankRect(c); if (a && b) fly(chipHtml(c), a, b, { delay: delay + 120 + k * 60, ms: 480, scaleTo: 1, fade: false }); });
+        setTimeout(() => { gmSound("buy"); if (e.by === me) feel("stamp", { sound: false }); bump(q(e.by === me ? `[data-mycol="${card(e.id).bonus}"]` : `[data-seat="${e.by}"]`)); }, delay + 560);
+        if (card(e.id).points && to) popText("+" + card(e.id).points, to, "pts", delay + 600);
+        delay += 520;
+      } else if (e.t === "noble") {
+        const src = prev.table.nobles.get(String(e.id));
+        const to = seatRect(e.by);
+        if (src && to) fly(src.html, src.rect, to, { delay: delay + 200, ms: 820, scaleTo: 0.5, arc: 120, spin: 10 });
+        setTimeout(() => gmSound("noble"), delay + 200);
+        if (to) popText("+3", to, "noble", delay + 950);
+        delay += 700;
+      }
+    }
+    // 补上桌的新牌：从对应牌堆翻进来
+    let dealt = 0;
+    for (const node of Array.from(el.querySelectorAll<HTMLElement>(".gm-market [data-card]"))) {
+      const id = node.dataset.card!;
+      if (prev.table.cards.has(id)) continue;
+      const lv = card(Number(id)).level;
+      dealIn(node, el.querySelector(`[data-deck="${lv}"]`)?.getBoundingClientRect(), delay + 150 + dealt * 120);
+      setTimeout(() => gmSound("deal"), delay + 180 + dealt * 120);
+      dealt++;
+    }
+  }
   useEffect(() => {
     if (!banner) return;
     const id = setTimeout(() => setBanner(null), 1800);
@@ -376,7 +444,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
     setBusy(true);
     const err = await net.send({ ...b, version: snap.version } as GMClientCommand);
     setBusy(false);
-    if (err) { toast(err, "warn"); feel("lose", { sound: false }); }
+    if (err) { toast(err, "warn"); gmSound("deny"); feel("lose", { sound: false }); }
     return err;
   };
 
@@ -386,8 +454,9 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
   const pickTwo = pick.length === 2 && pick[0] === pick[1];
   const tapBank = (c: Token) => {
     if (!myTurn || v.phase !== "TURN" || busy) return;
-    if (c === "gold") { toast("黄金不能直接拿：扣一张牌时才能拿 1 个", "info", 2200); return; }
-    feel("tap");
+    if (c === "gold") { gmSound("deny"); toast("黄金不能直接拿：扣一张牌时才能拿 1 个", "info", 2200); return; }
+    feel("tap", { sound: false });
+    gmSound(pick.includes(c as Color) && !(pick.length === 1 && v.bank[c] >= 4) ? "unpick" : "pick");
     setSheet(null);
     setPick((cur) => {
       if (cur.length === 1 && cur[0] === c) {
@@ -432,7 +501,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
   })();
 
   return (
-    <div className={"gm-game" + (myTurn ? " my-turn" : "")} data-testid="gm-game">
+    <div className={"gm-game" + (myTurn ? " my-turn" : "")} data-testid="gm-game" ref={root}>
       <header className="gm-top">
         <div className="gm-top-title">
           <b>第 {v.round} 轮</b>
@@ -449,21 +518,21 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
       {emotes && <div className="gm-emote-bar">{GM_EMOTES.map((e) => <button key={e} className="gm-btn gm-emote" onClick={() => { net.emote(e); setEmotes(false); }}>{e}</button>)}</div>}
 
       <section className="gm-opps" aria-label="对手">
-        {others.map((i) => <OppChip key={i} p={v.players[i]} turn={v.turn === i} auto={!!snap.players.find((x) => x.playerId === snap.seats[i])?.auto} onClick={() => { feel("tap"); setSheet({ kind: "player", seat: i }); }} />)}
+        {others.map((i) => <OppChip key={i} seat={i} p={v.players[i]} turn={v.turn === i} auto={!!snap.players.find((x) => x.playerId === snap.seats[i])?.auto} onClick={() => { feel("tap"); setSheet({ kind: "player", seat: i }); }} />)}
       </section>
 
       <section className="gm-nobles" aria-label="贵族">
-        {v.nobles.map((id) => <NobleTile key={id} id={id} mine={mine.bonus} />)}
+        {v.nobles.map((id) => <NobleTile key={id} id={id} mine={mine.bonus} table />)}
         {!v.nobles.length && <span className="gm-hint">贵族都已经被请走了</span>}
       </section>
 
       <section className="gm-market" aria-label="发展卡">
         {[3, 2, 1].map((lv) => (
           <div key={lv} className={"gm-row l" + lv}>
-            <CardBack level={lv as 1 | 2 | 3} count={v.deckCount[lv - 1]} onClick={v.deckCount[lv - 1] ? () => { feel("tap"); setPick([]); setSheet({ kind: "deck", level: lv as 1 | 2 | 3 }); } : undefined} />
+            <CardBack deck level={lv as 1 | 2 | 3} count={v.deckCount[lv - 1]} onClick={v.deckCount[lv - 1] ? () => { feel("tap"); setPick([]); setSheet({ kind: "deck", level: lv as 1 | 2 | 3 }); } : undefined} />
             {v.board[lv - 1].map((id, slot) => id === null
               ? <span key={"e" + slot} className="gm-card empty m" aria-label="空位" />
-              : <DevCard key={id} id={id} flash={flash.ids.has(id)} dim={myTurn && v.phase === "TURN" && !affordable(id) && pick.length > 0}
+              : <DevCard key={id} id={id} can={myTurn && v.phase === "TURN" && affordable(id)}
                   tag={myTurn && v.phase === "TURN" && affordable(id) ? "买得起" : undefined}
                   onClick={() => { feel("tap"); setPick([]); setSheet({ kind: "card", id, where: "board", level: lv as 1 | 2 | 3, slot }); }} />)}
           </div>
@@ -474,7 +543,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
         {TOKENS.map((c) => {
           const chosen = pick.filter((x) => x === c).length;
           return (
-            <button key={c} type="button" className={`gm-bank-gem t-${c}${chosen ? " on" : ""}${v.bank[c] === 0 ? " out" : ""}`} data-testid={"gm-bank-" + c}
+            <button key={c} type="button" className={`gm-bank-gem t-${c}${chosen ? " on" : ""}${v.bank[c] === 0 ? " out" : ""}`} data-testid={"gm-bank-" + c} data-bank={c}
               aria-label={`${COLOR_NAME[c]}，剩 ${v.bank[c]} 个${chosen ? `，已选 ${chosen}` : ""}`} onClick={() => tapBank(c)}>
               <Chip c={c} size="lg" />
               <b>{v.bank[c]}</b>
@@ -485,11 +554,19 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
       </section>
 
       <div className={"gm-dock" + (myTurn ? " mine" : "")} ref={dock} data-testid="gm-dock">
-        <MyArea p={mine} onReserved={(id) => { feel("tap"); setPick([]); setSheet({ kind: "card", id, where: "reserve", level: card(id).level, slot: -1 }); }} />
-        <div className="gm-status" role="status">
+        <MyArea p={mine} seat={me} onReserved={(id) => { feel("tap"); setPick([]); setSheet({ kind: "card", id, where: "reserve", level: card(id).level, slot: -1 }); }} />
+        <div className="gm-status" role="status" hidden={canAct && pick.length > 0}>
           <span>{status}</span>
           {left !== null && <em className={"gm-clock" + (left <= 10 ? " hurry" : "")}>{left}s</em>}
         </div>
+        {canAct && pick.length > 0 && (
+          <div className="gm-tray" aria-label="已选的宝石">
+            {Array.from({ length: pickTwo ? 2 : Math.max(want3, 1) }, (_, k) => pick[k]
+              ? <button key={k + pick[k]} type="button" className="gm-slot on" aria-label={`取消${COLOR_NAME[pick[k]]}`} onClick={() => tapBank(pick[k])}><Chip c={pick[k]} size="md" /></button>
+              : <span key={"e" + k} className="gm-slot" aria-hidden="true" />)}
+            <small>{pickTwo ? "两个同色" : `三种不同颜色 · 已选 ${pick.length}/${want3}`}</small>
+          </div>
+        )}
         {canAct && pick.length > 0 && (
           <div className="gm-actions">
             <button className="gm-btn gm-ghost" onClick={() => setPick([])}>重选</button>
@@ -606,17 +683,18 @@ function CardSheet({ id, where, v, canAct, pay, onClose, onBuy, onReserve }: {
   );
 }
 
-function OppChip({ p, turn, auto, onClick }: { p: ViewPlayer; turn: boolean; auto: boolean; onClick: () => void }) {
+function OppChip({ p, seat, turn, auto, onClick }: { p: ViewPlayer; seat: number; turn: boolean; auto: boolean; onClick: () => void }) {
   return (
-    <button type="button" className={"gm-opp" + (turn ? " turn" : "")} onClick={onClick} aria-label={`${p.name}，${p.points} 分，点开看详情`}>
+    <button type="button" className={"gm-opp" + (turn ? " turn" : "")} data-seat={seat} onClick={onClick} aria-label={`${p.name}，${p.points} 分，点开看详情`}>
       <span className="gm-opp-head">
         <b className="gm-name">{p.name}</b>
+        {turn && <em className="gm-acting">行动中</em>}
         {auto && <em className="gm-auto">代打</em>}
         <strong className="gm-score"><RollingNumber value={p.points} /></strong>
       </span>
       <span className="gm-opp-row">
-        {COST_ORDER.map((c) => <i key={c} className={"gm-mini t-" + c}><s>{p.bonus[c]}</s>{p.gems[c] ? <u>{p.gems[c]}</u> : null}</i>)}
-        <i className="gm-mini t-gold"><u>{p.gems.gold}</u></i>
+        {COST_ORDER.map((c) => <i key={c} className={"gm-mini t-" + c + (p.bonus[c] || p.gems[c] ? "" : " zero")}><s>{p.bonus[c]}</s><u className={p.gems[c] ? "" : "none"}>{p.gems[c]}</u></i>)}
+        <i className={"gm-mini t-gold" + (p.gems.gold ? "" : " zero")}><s className="none" /><u>{p.gems.gold}</u></i>
       </span>
       <span className="gm-opp-foot">
         {p.reserved.length > 0 && <small>扣 {p.reserved.length}</small>}
@@ -627,9 +705,9 @@ function OppChip({ p, turn, auto, onClick }: { p: ViewPlayer; turn: boolean; aut
   );
 }
 
-function MyArea({ p, onReserved }: { p: ViewPlayer; onReserved: (id: number) => void }) {
+function MyArea({ p, seat, onReserved }: { p: ViewPlayer; seat: number; onReserved: (id: number) => void }) {
   return (
-    <section className="gm-me" aria-label="我的">
+    <section className="gm-me" aria-label="我的" data-seat={seat}>
       <div className="gm-me-head">
         <b>你</b>
         <strong className="gm-score big"><RollingNumber value={p.points} /><small> / {WIN_POINTS}</small></strong>
@@ -638,17 +716,17 @@ function MyArea({ p, onReserved }: { p: ViewPlayer; onReserved: (id: number) => 
       </div>
       <div className="gm-me-cols">
         {COST_ORDER.map((c) => (
-          <span key={c} className={"gm-col t-" + c} aria-label={`${COLOR_NAME[c]}：牌 ${p.bonus[c]} 张，宝石 ${p.gems[c]} 个`}>
+          <span key={c} className={"gm-col t-" + c} data-mycol={c} aria-label={`${COLOR_NAME[c]}：牌 ${p.bonus[c]} 张，宝石 ${p.gems[c]} 个`}>
             <i className="gm-col-card">{p.bonus[c]}</i>
             <Chip c={c} n={p.gems[c]} size="sm" dim={!p.gems[c]} />
           </span>
         ))}
-        <span className="gm-col t-gold" aria-label={`黄金 ${p.gems.gold} 个`}>
+        <span className="gm-col t-gold" data-mycol="gold" aria-label={`黄金 ${p.gems.gold} 个`}>
           <i className="gm-col-card none" />
           <Chip c="gold" n={p.gems.gold} size="sm" dim={!p.gems.gold} />
         </span>
       </div>
-      <div className="gm-me-reserved">
+      <div className="gm-me-reserved" data-myres="1">
         <small>保留 {p.reserved.length}/{RESERVE_LIMIT}</small>
         {p.reserved.map((r, i) => r.id !== null ? <DevCard key={r.id} id={r.id} size="s" tag={r.hidden ? "暗" : undefined} onClick={() => onReserved(r.id!)} /> : <CardBack key={"h" + i} level={r.level} size="s" />)}
       </div>

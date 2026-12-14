@@ -54,8 +54,9 @@ async function checkLayout(p: Page, where: string) {
       if (r.width && (r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push("底栏按钮出界：" + b.textContent);
     }
     for (const c of Array.from(document.querySelectorAll<HTMLElement>(".gm-market .gm-card:not(.back)"))) {
-      const r = c.getBoundingClientRect();
-      if (r.width && r.width < 52) { out.push(`牌太小（${Math.round(r.width)}px 宽）`); break; }
+      // 用 offsetWidth 量真实尺寸（新牌翻入动画中途会缩放，不算）
+      const w = c.offsetWidth;
+      if (w && w < 52) { out.push(`牌太小（${w}px 宽）`); break; }
     }
     return out;
   });
