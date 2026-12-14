@@ -29,6 +29,8 @@ import {
 } from "../../../packages/boss-fighters/src/index.ts";
 import {
   BF_EVENTS,
+  type BFAfkAction,
+  type BFAfkVote,
   type BFClientCommand,
   type BFLobbyAction,
   type BFMode,
@@ -64,6 +66,8 @@ export interface BFRoomFile {
   setup: SetupOptions | null;
   recorded: boolean;
   commands: Command[];
+  vote?: { target: string; by: string; yes: string[]; expiresAt: number } | null;
+  kicked?: string[];
 }
 
 const fail = (code: string): never => {
@@ -106,6 +110,71 @@ export class BFRoom {
   }
   idByToken(token: string | null | undefined) {
     return token ? (this.file.players.find((p) => p.token === token)?.playerId ?? null) : null;
+  }
+  hostId(): string | null {
+    return this.file.seats.find((s) => !s.bot)?.id ?? this.file.players[0]?.playerId ?? null;
+  }
+  isKicked(token: string | null | undefined): boolean {
+    return !!token && !!this.file.kicked?.includes(token);
+  }
+  voteNeed(target: string): number {
+    const others = this.file.seats.filter((s) => !s.bot && s.id !== target).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  }
+  expireVote(now = Date.now()): boolean {
+    if (this.file.vote && now >= this.file.vote.expiresAt) {
+      this.file.vote = null;
+      return true;
+    }
+    return false;
+  }
+  private takeover(target: string) {
+    const s = this.file.seats.find((x) => x.id === target);
+    if (!s || s.bot) fail("BAD_ACTION");
+    const p = this.file.players.find((x) => x.playerId === target);
+    if (p) {
+      this.file.kicked = [...(this.file.kicked ?? []), p.token].slice(-40);
+      p.token = randomBytes(18).toString("base64url");
+    }
+    s.bot = true;
+    this.file.vote = null;
+    this.file.hostId = this.hostId();
+  }
+  afk(token: string, action: BFAfkAction, now = Date.now()) {
+    this.expireVote(now);
+    const me = this.me(token).playerId;
+    if (this.file.stage !== "game" || !this.state || this.over) fail("BAD_ACTION");
+    if (action?.type === "TAKEOVER") {
+      if (me !== this.hostId()) fail("HOST_ONLY");
+      const target = String(action.target ?? "");
+      if (!target || target === me) fail("BAD_ACTION");
+      this.takeover(target);
+      return;
+    }
+    if (action?.type === "VOTE_KICK") {
+      const target = String(action.target ?? "");
+      if (!target || target === me) fail("BAD_ACTION");
+      const ts = this.file.seats.find((s) => s.id === target);
+      if (!ts || ts.bot) fail("BAD_ACTION");
+      const v = this.file.vote;
+      if (v) {
+        if (v.target !== target) fail("VOTE_ACTIVE");
+        if (!v.yes.includes(me)) v.yes.push(me);
+      } else {
+        this.file.vote = { target, by: me, yes: [me], expiresAt: now + 60_000 };
+      }
+      if (this.file.vote && this.file.vote.yes.length >= this.voteNeed(target)) this.takeover(target);
+      return;
+    }
+    if (action?.type === "VOTE_NO") {
+      const v = this.file.vote;
+      if (!v) return;
+      if (v.target === me || v.by === me) { this.file.vote = null; return; }
+      v.yes = v.yes.filter((id) => id !== me);
+      if (!v.yes.length) this.file.vote = null;
+      return;
+    }
+    fail("BAD_ACTION");
   }
   seatOf(id: string | null) {
     return id ? this.file.seats.findIndex((s) => s.id === id) : -1;
@@ -176,8 +245,10 @@ export class BFRoom {
       this.botLoot();
       return;
     }
-    if (me.playerId !== f.hostId) fail("HOST_ONLY");
+    if (me.playerId !== this.hostId()) fail("HOST_ONLY");
     if (t === "BACK_TO_LOBBY") {
+      f.vote = null;
+      f.kicked = [];
       if (!this.over) fail("BF_NOT_OVER");
       f.stage = "lobby";
       return;
@@ -321,9 +392,14 @@ export class BFRoom {
     const t = this.awaySince.get(id);
     return t !== undefined && (this.connections.get(id) ?? 0) === 0 && this.now() - t >= AWAY_MS;
   }
-  snapshot(me: string | null): BFRoomSnapshot {
+  snapshot(me: string | null, now = Date.now(), token?: string | null): BFRoomSnapshot {
+    this.expireVote(now);
     const f = this.file;
-    const seat = this.seatOf(me);
+    const kicked = !me && this.isKicked(token);
+    const host = this.hostId();
+    const seat = !kicked ? this.seatOf(me) : -1;
+    const v = f.vote && f.stage === "game" && this.state && !this.over ? f.vote : null;
+    const vote: BFAfkVote | null = !kicked && v ? { target: v.target, by: v.by, yes: [...v.yes], need: this.voteNeed(v.target), expiresAt: v.expiresAt } : null;
     return {
       code: this.code,
       stage: f.stage,
@@ -335,10 +411,10 @@ export class BFRoom {
         bot: s.bot,
         connected: s.bot || (this.connections.get(s.id) ?? 0) > 0,
         auto: !s.bot && this.isAway(s.id),
-        host: s.id === f.hostId,
+        host: s.id === host,
       })),
-      me,
-      mySeat: this.state ? seat : -1,
+      me: kicked ? null : me,
+      mySeat: !kicked && this.state ? seat : -1,
       mode: f.mode,
       bossId: f.bossId,
       difficulty: f.difficulty,
@@ -346,7 +422,9 @@ export class BFRoom {
       campaignCode: f.campaignCode ?? null,
       version: f.commands.length,
       round: f.round,
-      view: this.state ? viewFor(this.state, seat >= 0 ? seat : null) : null,
+      view: !kicked && this.state ? viewFor(this.state, seat >= 0 ? seat : null) : null,
+      vote,
+      ...(kicked ? { kicked: true } : {}),
     };
   }
 }
@@ -445,6 +523,7 @@ export function bfErrorText(e: unknown): { error: string; code: string } {
     BF_CAMPAIGN_SIZE: "房间里的真人比存档里的英雄多，请先移出多余的人。",
     BF_NOT_OVER: "战斗还没结束。",
     TOO_MANY_ROOMS: "服务器上的房间太多了，请稍后再试。",
+    VOTE_ACTIVE: "当前已有正在进行的托管投票。",
     BAD_ACTION: "操作无效。",
   };
   // 引擎的报错本身就是中文原因，直接给用户
@@ -464,6 +543,7 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
 
   const lifecycle = tokenRoomLifecycle(io, "bf", store.rooms, dataDir, sockRoom, {
     seatSession: true,
+    hostId: room => room.hostId(),
     save: room => store.save(room),
     remove: room => {
       rmSync(join(dataDir, room.code + ".json"), { force: true });
@@ -473,11 +553,22 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
   });
   const broadcast = (room: BFRoom) => {
     lifecycle.refresh(room);
+    const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
-      if (sock) sock.emit(BF_EVENTS.update, room.snapshot(sock.data.bfSeat ?? null));
+      if (!sock) continue;
+      const tok: string | null = sock.data.bfToken ?? null;
+      const seat = tok ? room.idByToken(tok) : (sock.data.bfSeat ?? null);
+      sock.data.bfSeat = seat;
+      sock.emit(BF_EVENTS.update, room.snapshot(seat, now, tok));
     }
   };
+  setInterval(() => {
+    const now = Date.now();
+    for (const room of store.rooms.values()) {
+      if (room.expireVote(now)) { store.save(room); broadcast(room); }
+    }
+  }, 1000).unref();
   /** 机器人一步一步出手，留出时间给画面播放 */
   const runBots = (room: BFRoom) => {
     if (room.botTimer) return;
@@ -554,9 +645,11 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
     socket.on(BF_EVENTS.join, guarded((req: { code: string; token?: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       const me = room.idByToken(req.token);
+      socket.data.bfToken = req.token ?? null;
       attach(room, me);
       broadcast(room);
-      return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
+      const snap = room.snapshot(me, Date.now(), req.token ?? null);
+      return { snapshot: snap, replaced: !!req.token && !me && !snap.kicked };
     }));
     socket.on(BF_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
@@ -564,9 +657,18 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
       store.save(room);
+      socket.data.bfToken = token;
       attach(room, room.idByToken(token));
       broadcast(room);
       return { token };
+    }));
+    socket.on(BF_EVENTS.afk, guarded((req: { code: string; token: string; action: BFAfkAction }) => {
+      const room = find(req?.code) ?? fail("NO_ROOM");
+      room.afk(req.token, req.action);
+      store.save(room);
+      broadcast(room);
+      runBots(room);
+      return {};
     }));
     socket.on(BF_EVENTS.lobby, guarded((req: { code: string; token: string; action: BFLobbyAction }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");

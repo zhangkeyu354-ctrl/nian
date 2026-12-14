@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
   BF_EVENTS,
+  type BFAfkAction,
   type BFClientCommand,
   type BFLobbyAction,
   type BFRoomSnapshot,
@@ -119,5 +120,11 @@ export function useBFRoom(code: string, credentials?: { token?: string }) {
     const res = await call(BF_EVENTS.command, { code, token, command });
     return res.ok ? null : res.error;
   }
-  return { snap, error, connected, socket: socket(), claim, lobby, send };
+  async function afk(action: BFAfkAction) {
+    const token = credentials?.token ?? store.get(tokenKey(code));
+    if (!token) return "请先加入房间";
+    const res = await call(BF_EVENTS.afk, { code, token, action });
+    return res.ok ? null : res.error;
+  }
+  return { snap, error, connected, socket: socket(), claim, lobby, send, afk };
 }

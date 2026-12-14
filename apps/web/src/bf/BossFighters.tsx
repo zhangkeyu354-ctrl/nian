@@ -250,6 +250,17 @@ function RoomView({ code, token }: { code: string; token?: string }) {
   }, [bossNow]);
   if (net.error && !snap) return <div className="bf-world bf-center">{net.error}<a className="bf-btn" href="/">回大厅</a></div>;
   if (!snap) return <div className="bf-world bf-center">正在进入房间…</div>;
+  if (snap.kicked) {
+    return (
+      <div className="bf-world bf-center bf-kicked-page">
+        <div className="bf-card bf-kicked-card" data-testid="bf-kicked">
+          <h2>你已被移出本局</h2>
+          <p>{token ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+          {!token && <a className="bf-btn" href="/?game=bf">回到魔王试炼大厅</a>}
+        </div>
+      </div>
+    );
+  }
   const seated = snap.seats.some((s) => s.id === snap.me);
   const known = !!snap.me;
   return (
@@ -841,6 +852,7 @@ function flyCard() {
 // ———————————————————— 战斗 ————————————————————
 
 function Battle({ net, snap }: { net: Net; snap: BFRoomSnapshot }) {
+  const [afkTarget, setAfkTarget] = useState<string | null>(null);
   const v = snap.view!;
   const me = v.heroes.find((h) => h.seat === snap.mySeat) ?? null;
   const [sel, setSel] = useState<string | null>(null);
@@ -930,14 +942,75 @@ function Battle({ net, snap }: { net: Net; snap: BFRoomSnapshot }) {
   const mustDiscard = me && v.phase === "discard" && !me.discardDone ? Math.max(0, me.hand.length - limit) : 0;
   const decision = v.phase === "decision" ? v.decisions[0] : null;
 
+  const finished = v.phase === "won" || v.phase === "lost";
+  const vote = snap.vote ?? null;
+  const afkSeat = afkTarget && !finished ? snap.seats.find((s) => s.id === afkTarget && !s.bot) : null;
+  const voteNeedFor = (targetId: string) => {
+    const others = snap.seats.filter((s) => !s.bot && s.id !== targetId).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  };
+  const nameOf = (id: string) => snap.seats.find((s) => s.id === id)?.name ?? "";
+  const doAfk = async (a: Parameters<Net["afk"]>[0]) => {
+    const e = await net.afk(a);
+    if (e) setMsg(e);
+    else setAfkTarget(null);
+  };
+
   return (
     <div className={"bf-battle" + (myTurn ? " my-turn" : "")}>
       <TopBar snap={snap} onLog={() => setShowLog(true)} onRules={() => setShowRules(true)} />
+      {vote && (
+        <div className="bf-afk-vote" role="status">
+          {vote.target === snap.me ? (
+            <>
+              <span>大家觉得你可能挂机了…</span>
+              <button type="button" className="bf-afk-btn-primary" onClick={() => void doAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span>{nameOf(vote.by)} 发起投票：让人机接替 {nameOf(vote.target)}（{vote.yes.length}/{vote.need}）</span>
+              <div className="bf-afk-vote-acts">
+                {vote.by === snap.me ? (
+                  <button type="button" onClick={() => void doAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : vote.yes.includes(snap.me ?? "") ? (
+                  <button type="button" onClick={() => void doAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button type="button" className="bf-afk-btn-primary" onClick={() => void doAfk({ type: "VOTE_KICK", target: vote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <BossPanel v={v} />
       <Taunt v={v} />
       <EventBanner v={v} />
       <Attacks v={v} canRetarget={v.phase === "chooseStarter" && snap.mySeat >= 0} onRetarget={(attack, target) => send({ type: "RETARGET", attack, target })} />
-      <Heroes v={v} mySeat={snap.mySeat} autos={snap.seats.map((x) => !!x.auto)} />
+      <Heroes
+        v={v}
+        mySeat={snap.mySeat}
+        seats={snap.seats}
+        autos={snap.seats.map((x) => !!x.auto || (x.bot && !x.name.startsWith("机器人")))}
+        onTapAfk={!finished && snap.mySeat >= 0 ? (id) => setAfkTarget(id) : undefined}
+      />
+      {afkSeat && (
+        <div className="bf-afk-backdrop" onClick={() => setAfkTarget(null)}>
+          <div className="bf-afk-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <h3>{afkSeat.name} 好像挂机了？</h3>
+            <p className="bf-afk-desc">{host ? "接替后，人机会替他打完这局。" : "发起投票并过半后，人机会替他打完这局。"}</p>
+            <div className="bf-afk-actions">
+              {host ? (
+                <button type="button" className="bf-afk-btn-danger" onClick={() => void doAfk({ type: "TAKEOVER", target: afkSeat.id })}>让人机接替他</button>
+              ) : (
+                <button type="button" className="bf-afk-btn-danger" onClick={() => void doAfk({ type: "VOTE_KICK", target: afkSeat.id })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkSeat.id)} 票）
+                </button>
+              )}
+              <button type="button" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       <Coach v={v} mySeat={snap.mySeat} myTurn={myTurn} />
 
       <div className="bf-dock">
@@ -1226,17 +1299,31 @@ function Attacks({ v, canRetarget, onRetarget }: { v: BFView; canRetarget: boole
   );
 }
 
-function Heroes({ v, mySeat, autos }: { v: BFView; mySeat: number; autos: boolean[] }) {
+function Heroes({ v, mySeat, autos, seats, onTapAfk }: { v: BFView; mySeat: number; autos: boolean[]; seats: BFRoomSnapshot["seats"]; onTapAfk?: (id: string) => void }) {
   return (
     <section className="bf-heroes">
-      {v.heroes.map((h) => (
-        <HeroCard key={h.seat} h={h} auto={autos[h.seat]} active={v.actor === h.seat} me={h.seat === mySeat} incoming={v.planned.filter((a) => a.target === h.seat && a.value > 0).reduce((t, a) => t + Math.max(0, a.value - a.reducedBy), 0)} />
-      ))}
+      {v.heroes.map((h) => {
+        const rs = seats[h.seat];
+        const tappable = !!onTapAfk && h.seat !== mySeat && !!rs && !rs.bot;
+        const offline = !!rs && !rs.bot && !rs.connected;
+        return (
+          <HeroCard
+            key={h.seat}
+            h={h}
+            auto={autos[h.seat]}
+            offline={offline}
+            active={v.actor === h.seat}
+            me={h.seat === mySeat}
+            incoming={v.planned.filter((a) => a.target === h.seat && a.value > 0).reduce((t, a) => t + Math.max(0, a.value - a.reducedBy), 0)}
+            onTapAfk={tappable ? () => onTapAfk(rs.id) : undefined}
+          />
+        );
+      })}
     </section>
   );
 }
 
-function HeroCard({ h, active, me, incoming, auto }: { h: ViewHero; active: boolean; me: boolean; incoming: number; auto?: boolean }) {
+function HeroCard({ h, active, me, incoming, auto, offline, onTapAfk }: { h: ViewHero; active: boolean; me: boolean; incoming: number; auto?: boolean; offline?: boolean; onTapAfk?: () => void }) {
   const [open, setOpen] = useState(false);
   const [hurt, setHurt] = useState(0);
   const fx = useFx();
@@ -1245,7 +1332,12 @@ function HeroCard({ h, active, me, incoming, auto }: { h: ViewHero; active: bool
     if (name === "boss-claw") setHurt((x) => x + 1);
   });
   return (
-    <div className={`bf-hero${active ? " active" : ""}${me ? " me" : ""}${hurt ? " hurt" : ""}`} key={hurt} onClick={() => setOpen(!open)}>
+    <div
+      className={`bf-hero${active ? " active" : ""}${me ? " me" : ""}${hurt ? " hurt" : ""}${onTapAfk ? " tappable" : ""}`}
+      key={hurt}
+      data-testid={`bf-seat-${h.seat}`}
+      onClick={() => (onTapAfk ? onTapAfk() : setOpen(!open))}
+    >
       <div className="bf-hero-head">
         <span className="bf-hero-art">
           <img src={avatarUrl(h.race, h.cls)} alt="" />
@@ -1254,6 +1346,7 @@ function HeroCard({ h, active, me, incoming, auto }: { h: ViewHero; active: bool
         </span>
         <b>{h.name}</b>
         {auto && <em className="bf-auto">托管</em>}
+        {offline && !auto && <em className="bf-off">离线</em>}
         {active && <em className="bf-turn">行动中</em>}
       </div>
       <Bar hp={h.health} max={h.maxHealth} cls="hero" />
