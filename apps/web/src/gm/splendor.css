@@ -410,3 +410,33 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 /* 飞行层挂在 body 上，在游戏区域外面：同样的颜色变量要再给一份 */
 .gm-fx-layer { --gold: #e8c25a; --card: #fbf6ea; --card-edge: #d9ccb0; --w: #eef2f6; --u: #2f6fd8; --g: #22a35a; --r: #d6402f; --k: #3a322d; --y: #f0b81c; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
 .gm-fx-layer * { box-sizing: border-box; }
+
+/* ================= 正式美术（Codex 交付）接入 ================= */
+/* 发展卡：插画铺满整张，上方颜色带半透明压在天空上，左下加暗角托住费用圆点 */
+.gm-card:not(.back):not(.empty) { background: #2b2219; }
+.gm-card-art { position: absolute; inset: 0; opacity: 1; background-size: cover; background-position: center; display: block; }
+.gm-card-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 8, 6, .55), rgba(10, 8, 6, 0) 42%), linear-gradient(0deg, rgba(10, 8, 6, .35), transparent 35%); }
+.gm-card:not(.back):not(.empty)::before { z-index: 1; opacity: .9; height: 22%; }
+.gm-card-top { z-index: 2; height: 22%; }
+.gm-cost, .gm-card-tag { z-index: 2; }
+.gm-card { border-color: #c9a865; }
+.gm-card.b-white { --band: linear-gradient(135deg, rgba(255, 255, 255, .95), rgba(201, 211, 222, .9)); }
+.gm-card.s .gm-card-art { display: block; }
+.gm-card.l .gm-card-art::after { background: linear-gradient(90deg, rgba(10, 8, 6, .5), rgba(10, 8, 6, 0) 38%); }
+/* 牌背 */
+.gm-card.back { background-size: cover !important; background-position: center; border-color: #c9a865; }
+.gm-deck-n { bottom: auto; top: 50%; transform: translateY(-50%); font-size: 15px; font-weight: 900; color: #fff4c8; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+/* 贵族：肖像铺底，左侧浅色区放分数和需求 */
+.gm-noble { background-size: cover !important; background-position: center; border-color: #a5803a; }
+.gm-nb-pts { color: #6b4206; text-shadow: 0 1px 0 rgba(255, 246, 214, .9); }
+.gm-nb-need { flex-direction: column; left: 4px; right: auto; bottom: 4px; gap: 2px; }
+.gm-noble.s .gm-nb-need { flex-direction: column; gap: 1px; }
+/* 宝石筹码：用筹码图 */
+.gm-chip { background-size: contain; background-repeat: no-repeat; background-position: center; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45)); }
+.gm-chip::before { display: none; }
+.gm-bank-gem.on .gm-chip { filter: drop-shadow(0 0 6px rgba(241, 207, 110, .95)) drop-shadow(0 0 2px #f1cf6e); }
+.gm-chip.dim { opacity: .32; filter: grayscale(.5); }
+/* 贵族：分数在左上，需求一行排在底部，不盖分数 */
+.gm-nb-need, .gm-noble.s .gm-nb-need { flex-direction: row; left: 3px; right: 3px; bottom: 3px; gap: 2px; }
+.gm-nb-pts { left: 5px; top: 1px; font-size: 17px; }
+.gm-chip.dim { opacity: .45; filter: grayscale(.35); }

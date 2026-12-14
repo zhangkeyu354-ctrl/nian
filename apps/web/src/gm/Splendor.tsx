@@ -33,6 +33,7 @@ export function Splendor(credentials: { code?: string; token?: string } = {}) {
 }
 
 function RoomView({ code, token }: { code: string; token?: string }) {
+  useEffect(preloadArt, []);
   const net = useGMRoom(code, { token });
   useRoomErrorToast(net.error);
   const { snap } = net;
@@ -101,10 +102,25 @@ export function Gem({ c, size = 20 }: { c: Token; size?: number }) {
   );
 }
 /** 圆形宝石筹码（银行、我的宝石） */
+/** 美术素材（Codex 2026-12-14 交付，apps/web/public/assets/gm/） */
+const ART = "/assets/gm/";
+const cardArt = (id: number) => { const c = card(id); return `${ART}card-l${c.level}-${c.bonus}-${(id % 2) + 1}.webp`; };
+let artLoaded = false;
+/** 进房就预载全部 49 张图（共约 1.8MB），翻牌、飞牌时不闪白 */
+function preloadArt() {
+  if (artLoaded || typeof Image === "undefined") return;
+  artLoaded = true;
+  const names = [
+    ...[1, 2, 3].flatMap((l) => COLORS.flatMap((c) => [1, 2].map((v) => `card-l${l}-${c}-${v}`))),
+    ...Array.from({ length: 10 }, (_, i) => "noble-" + i),
+    ...TOKENS.map((c) => "token-" + c),
+    "back-l1", "back-l2", "back-l3",
+  ];
+  for (const n of names) { const im = new Image(); im.decoding = "async"; im.src = ART + n + ".webp"; }
+}
 function Chip({ c, n, size = "md", dim }: { c: Token; n?: number; size?: "sm" | "md" | "lg"; dim?: boolean }) {
   return (
-    <span className={`gm-chip ${size} t-${c}${dim ? " dim" : ""}`}>
-      <Gem c={c} size={size === "lg" ? 26 : size === "md" ? 20 : 14} />
+    <span className={`gm-chip ${size} t-${c}${dim ? " dim" : ""}`} style={{ backgroundImage: `url(${ART}token-${c}.webp)` }}>
       {n !== undefined && <b>{n}</b>}
     </span>
   );
@@ -120,11 +136,10 @@ function DevCard({ id, size = "m", onClick, flash, dim, tag, can }: { id: number
         <b className="gm-pts">{c.points || ""}</b>
         <Gem c={c.bonus} size={size === "l" ? 34 : size === "m" ? 22 : 15} />
       </span>
-      <span className="gm-card-art" aria-hidden="true"><Gem c={c.bonus} size={size === "l" ? 120 : 64} /></span>
+      <span className="gm-card-art" aria-hidden="true" style={{ backgroundImage: `url(${cardArt(id)})` }} />
       <span className="gm-cost">
         {cost.map((k) => <i key={k} className={"t-" + k}>{c.cost[k]}</i>)}
       </span>
-      <span className="gm-lv" aria-hidden="true">{"●".repeat(c.level)}</span>
       {tag && <em className="gm-card-tag">{tag}</em>}
     </>
   );
@@ -138,14 +153,14 @@ function DevCard({ id, size = "m", onClick, flash, dim, tag, can }: { id: number
 function CardBack({ level, size = "m", count, onClick, label, deck }: { level: 1 | 2 | 3; size?: "s" | "m"; count?: number; onClick?: () => void; label?: string; deck?: boolean }) {
   const inner = (
     <>
-      <span className="gm-back-mark" aria-hidden="true">{"●".repeat(level)}</span>
       {count !== undefined && <b className="gm-deck-n">{count}</b>}
     </>
   );
   const cls = `gm-card back ${size} l${level}${onClick ? " tap" : ""}`;
+  const style = { backgroundImage: `url(${ART}back-l${level}.webp)` };
   return onClick
-    ? <button type="button" className={cls} data-deck={deck ? level : undefined} aria-label={label ?? `${LEVEL_NAME[level]}牌堆，剩 ${count} 张`} onClick={onClick}>{inner}</button>
-    : <span className={cls} data-deck={deck ? level : undefined} title={label ?? `${LEVEL_NAME[level]}牌`}>{inner}</span>;
+    ? <button type="button" className={cls} style={style} data-deck={deck ? level : undefined} aria-label={label ?? `${LEVEL_NAME[level]}牌堆，剩 ${count} 张`} onClick={onClick}>{inner}</button>
+    : <span className={cls} style={style} data-deck={deck ? level : undefined} title={label ?? `${LEVEL_NAME[level]}牌`}>{inner}</span>;
 }
 function NobleTile({ id, size = "m", onClick, mine, table }: { id: number; size?: "s" | "m" | "l"; onClick?: () => void; mine?: Record<Color, number>; table?: boolean }) {
   const nb = noble(id);
@@ -153,9 +168,6 @@ function NobleTile({ id, size = "m", onClick, mine, table }: { id: number; size?
   const inner = (
     <>
       <b className="gm-nb-pts">3</b>
-      <span className="gm-nb-crest" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M4 17h16l1.5-9-5 3.5L12 5l-4.5 6.5-5-3.5z" fill="currentColor" /><rect x="4" y="18.5" width="16" height="2.5" rx="1" fill="currentColor" /></svg>
-      </span>
       <span className="gm-nb-need">
         {need.map((k) => <i key={k} className={"t-" + k + (mine && mine[k] >= nb.need[k]! ? " ok" : "")}>{nb.need[k]}</i>)}
       </span>
@@ -163,7 +175,8 @@ function NobleTile({ id, size = "m", onClick, mine, table }: { id: number; size?
   );
   const label = `贵族 3 分，需要 ${need.map((k) => COLOR_NAME[k] + "卡 " + nb.need[k] + " 张").join("、")}`;
   const cls = `gm-noble ${size}${onClick ? " tap" : ""}`;
-  return onClick ? <button type="button" className={cls} aria-label={label} onClick={onClick}>{inner}</button> : <span className={cls} data-noble={table ? id : undefined} title={label}>{inner}</span>;
+  const style = { backgroundImage: `url(${ART}noble-${id}.webp)` };
+  return onClick ? <button type="button" className={cls} style={style} aria-label={label} onClick={onClick}>{inner}</button> : <span className={cls} style={style} data-noble={table ? id : undefined} title={label}>{inner}</span>;
 }
 
 function Logo({ small = false }: { small?: boolean }) {
@@ -665,7 +678,7 @@ function CardSheet({ id, where, v, canAct, pay, onClose, onBuy, onReserve }: {
           <li key={k}>
             <Gem c={k} size={18} />
             <span>{COLOR_NAME[k]} {need}</span>
-            <small>{bonus ? `牌抵 ${bonus}` : ""}{(pay.pay[k] ?? 0) ? `${bonus ? " · " : ""}付 ${pay.pay[k]}` : ""}{need - bonus - (pay.pay[k] ?? 0) > 0 ? ` · 缺 ${need - bonus - (pay.pay[k] ?? 0)}` : ""}</small>
+            <small>{bonus ? `牌抵 ${bonus}` : ""}{(pay.pay[k] ?? 0) ? `${bonus ? " · " : ""}付 ${pay.pay[k]}` : ""}{need - bonus - (pay.pay[k] ?? 0) > 0 ? ` · ${pay.short === 0 ? "金补" : "缺"} ${need - bonus - (pay.pay[k] ?? 0)}` : ""}</small>
           </li>
         ))}
       </ul>
