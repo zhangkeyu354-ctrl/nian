@@ -191,7 +191,7 @@ export function useFavorites() {
 declare const __HALL_COVER_V__: Record<string, string>;
 /** 封面地址带内容指纹：换了图地址就变，手机不会继续显示缓存的旧封面 */
 /** 打赏入口开关：爱发电创作者认证通过前先关闭（用户 2026-12-02），通过后改回 true 即可。 */
-const TIP_ENABLED = false;
+const TIP_ENABLED = true;
 const coverUrl = (name: string) => {
   const v = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__[name] : undefined;
   return `/assets/hall/${name}.webp` + (v ? `?v=${v}` : "");
@@ -375,6 +375,10 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           再来一局
         </span>
         <span className="hall2-actions">
+        {TIP_ENABLED && <button className="hall2-bell hall2-tip-btn" onClick={() => tip.current?.showModal()} aria-label="支持我们" data-testid="hall-tip-top">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z"/></svg>
+          支持
+        </button>}
         <button className="hall2-bell hall2-group-btn" onClick={() => group.current?.showModal()} aria-label="加入玩家群" data-testid="hall-group">
           加群
         </button>
@@ -406,7 +410,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </button>
       </form>
       </section>
-      {TIP_ENABLED && <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
+      {false && <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
         <span className="hall2-tipbar-cup" aria-hidden="true">🧋</span>
         <span>网站免费，喜欢就请我们喝杯奶茶吧</span>
         <span className="hall2-tipbar-go" aria-hidden="true">›</span>
@@ -485,7 +489,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </header>
         <div className="hall-group-body">
           <p>打赏完全自愿，只用来支付服务器费用。打不打赏，所有游戏都一样免费玩。</p>
-          <a className="hall2-tip-link" href="https://afdian.com/u/6b8ab612ede211f1b2125254001e7c00" target="_blank" rel="noopener noreferrer">打开爱发电页面</a>
+          <a className="hall2-tip-link" href="https://afdian.com/a/xiaonianlai" target="_blank" rel="noopener noreferrer">打开爱发电页面</a>
           <img src="/assets/brand/afdian-tip.webp" alt="爱发电「再来一局开发者」二维码" width={320} height={418} loading="lazy" />
           <ol>
             <li>
