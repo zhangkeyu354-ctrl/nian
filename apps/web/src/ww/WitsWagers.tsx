@@ -53,6 +53,17 @@ export function WitsWagers(credentials: { code?: string; token?: string } = {}) 
   const [name, setName] = useState(() => storage.get("ww:name"));
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("ww:name", n); };
+  if (s?.kicked) {
+    return (
+      <main className="ww-app ww-entry ww-kicked-page">
+        <section className="ww-card ww-kicked-card" data-testid="ww-kicked">
+          <h2>你已被移出本局</h2>
+          <p>{credentials.code ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+          {!credentials.code && <a className="ww-primary" href="/?game=ww">回到一智千金大厅</a>}
+        </section>
+      </main>
+    );
+  }
   if (!s || s.mySeat === null) {
     return tokenRoomView(room, "ww", !!credentials.code, "ww-primary", (
       <main className="ww-app ww-entry">
@@ -151,6 +162,7 @@ function Countdown({ deadline, offset }: { deadline: number | null; offset: numb
 }
 
 function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
   const me = s.mySeat!;
   const name = (i: number) => v.players[i]?.name ?? "";
   const host = s.hostId === s.players[me]?.id;
@@ -165,6 +177,16 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
     prevPhase.current = v.phase;
   }, [v.phase]);
   if (v.phase === "FINISHED") return <Final room={room} v={v} me={me} host={host} name={name} />;
+  const vote = s.vote ?? null;
+  const afkPlayer = afkTarget !== null && s.players[afkTarget] && !s.players[afkTarget].bot ? s.players[afkTarget] : null;
+  const voteNeedFor = (targetSeat: number) => {
+    const others = s.players.filter((p, idx) => !p.bot && idx !== targetSeat).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  };
+  const doAfk = (a: Parameters<Room["act"]>[0]) => {
+    room.act(a);
+    setAfkTarget(null);
+  };
   return (
     <main className={"ww-app ww-game phase-" + v.phase.toLowerCase()}>
       <header ref={topRef} className={"ww-top" + (turnFlash ? " feel-turn-flash" : "")}>
@@ -172,17 +194,71 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
         <div className="ww-qno">第 <b>{v.qn + 1}</b> / {v.total} 题</div>
         <div className="ww-mine"><i className="ww-chip-ico" /><Rolling value={v.chips[me]} /></div>
       </header>
+      {vote && (
+        <div className="ww-afk-vote" role="status">
+          {vote.target === me ? (
+            <>
+              <span>大家觉得你可能挂机了…</span>
+              <button type="button" className="ww-afk-btn-primary" onClick={() => doAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span>{name(vote.by)} 发起投票：让人机接替 {name(vote.target)}（{vote.yes.length}/{vote.need}）</span>
+              <div className="ww-afk-vote-acts">
+                {vote.by === me ? (
+                  <button type="button" onClick={() => doAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : vote.yes.includes(me) ? (
+                  <button type="button" onClick={() => doAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button type="button" className="ww-afk-btn-primary" onClick={() => doAfk({ type: "VOTE_KICK", seat: vote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <ol className="ww-scores">
-        {v.players.map((_, i) => (
-          <li key={i} className={i === me ? "me" : ""}>
-            <span className="ww-chip-dot" style={{ background: COLORS[i] }} />
-            <span className="ww-score-name">{name(i)}</span>
-            <b><Rolling value={v.chips[i]} /></b>
-            {v.phase === "ANSWER" && v.answered[i] && <em>✓</em>}
-            {v.phase === "BET" && v.done[i] && <em>✓</em>}
-          </li>
-        ))}
+        {v.players.map((_, i) => {
+          const sp = s.players[i];
+          const isTakenOver = !!sp?.bot && !/^人机|^🤖/.test(sp.name);
+          const isOffline = !!sp && !sp.bot && !sp.connected;
+          const tappable = i !== me && !!sp && !sp.bot;
+          return (
+            <li
+              key={i}
+              data-testid={`ww-seat-${i}`}
+              className={(i === me ? "me" : "") + (tappable ? " tappable" : "")}
+              onClick={tappable ? () => setAfkTarget(i) : undefined}
+            >
+              <span className="ww-chip-dot" style={{ background: COLORS[i] }} />
+              <span className="ww-score-name">{name(i)}</span>
+              {isTakenOver && <span className="ww-tag-bot">托管</span>}
+              {isOffline && <span className="ww-tag-off">离线</span>}
+              <b><Rolling value={v.chips[i]} /></b>
+              {v.phase === "ANSWER" && v.answered[i] && <em>✓</em>}
+              {v.phase === "BET" && v.done[i] && <em>✓</em>}
+            </li>
+          );
+        })}
       </ol>
+      {afkPlayer && (
+        <div className="ww-afk-backdrop" onClick={() => setAfkTarget(null)}>
+          <div className="ww-afk-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <h3>{afkPlayer.name} 好像挂机了？</h3>
+            <p className="ww-afk-desc">{host ? "接替后，人机会替他打完这局。" : "发起投票并过半后，人机会替他打完这局。"}</p>
+            <div className="ww-afk-actions">
+              {host ? (
+                <button type="button" className="ww-afk-btn-danger" onClick={() => doAfk({ type: "TAKEOVER", seat: afkPlayer.seat })}>让人机接替他</button>
+              ) : (
+                <button type="button" className="ww-afk-btn-danger" onClick={() => doAfk({ type: "VOTE_KICK", seat: afkPlayer.seat })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkPlayer.seat)} 票）
+                </button>
+              )}
+              <button type="button" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       {room.error && <p className="ww-error" onClick={() => room.setError("")}>{room.error}</p>}
       <section className="ww-question">
         <span className="ww-q-tag">Q{v.qn + 1}</span>

@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { createWW, reduceWW, timeoutWW, viewForWW, MIN_PLAYERS, MAX_PLAYERS, QUESTIONS, qid, type WWState, type WWCommand } from "../../../packages/wits-wagers/src/index.ts";
-import { WW_EVENTS, type WWAction, type WWSettings, type WWSnapshot, type WWAck } from "../../../packages/shared/src/ww-protocol.ts";
+import { WW_EVENTS, type WWAction, type WWAfkVote, type WWSettings, type WWSnapshot, type WWAck } from "../../../packages/shared/src/ww-protocol.ts";
 
 interface WWSeat { id: string; token: string; name: string; ready: boolean; bot?: boolean }
 export interface WWFile {
@@ -24,6 +24,8 @@ export interface WWFile {
   /** 猜词、判断、发霉运卡、结算页的截止时间（有人掉线也不会卡住） */
   deadline?: number | null;
   deadlineKey?: string;
+  vote?: { target: number; by: number; yes: number[]; expiresAt: number } | null;
+  kicked?: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -43,6 +45,7 @@ const gameFields: Record<string, string[]> = {
 const fields: Record<string, string[]> = {
   ...gameFields,
   READY: [], ADD_BOT: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  TAKEOVER: ["seat"], VOTE_KICK: ["seat"], VOTE_NO: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -61,6 +64,40 @@ export class WWRoom {
   }
   me(token: unknown) {
     return typeof token === "string" ? this.file.players.find((p) => p.token === token) : undefined;
+  }
+  hostSeat() {
+    return this.file.players.findIndex((p) => !p.bot);
+  }
+  hostId() {
+    const s = this.hostSeat();
+    return s >= 0 ? this.file.players[s].id : null;
+  }
+  isKicked(token: unknown) {
+    return typeof token === "string" && !!this.file.kicked?.includes(token);
+  }
+  voteNeed(target: number) {
+    const others = this.file.players.filter((p, i) => !p.bot && i !== target).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  }
+  expireVote(now = this.options.clock?.() ?? Date.now()) {
+    if (this.file.vote && now >= this.file.vote.expiresAt) {
+      return this.transaction(now, () => {
+        this.file.vote = null;
+        this.file.version++;
+        return true;
+      });
+    }
+    return false;
+  }
+  private takeover(target: number) {
+    const p = this.file.players[target];
+    ensure(p && !p.bot, "这个座位不能托管");
+    this.file.kicked = [...(this.file.kicked ?? []), p.token].slice(-40);
+    p.bot = true;
+    p.token = "bot:" + randomBytes(16).toString("hex");
+    delete this.file.seq[p.id];
+    this.file.vote = null;
+    this.file.hostId = this.hostId() ?? undefined;
   }
   private transaction<T>(now: number, fn: () => T): T {
     const previous = structuredClone(this.file);
@@ -107,14 +144,41 @@ export class WWRoom {
     if (seq <= this.file.seq[me.id]) return { changed: false };
     ensure(seq === this.file.seq[me.id] + 1, "命令序号不连续，请同步状态");
     const seat = this.file.players.findIndex((p) => p.id === me.id);
-    const hostId = this.file.hostId ?? this.file.players[0]?.id;
-    if (["SET_SETTINGS", "START", "REMATCH", "KICK", "ADD_BOT"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
+    const hostId = this.hostId();
+    if (["SET_SETTINGS", "START", "REMATCH", "KICK", "ADD_BOT", "TAKEOVER"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
     return this.transaction(now, () => {
-      if (c.type === "SEEN") {
+      if (this.file.vote && now >= this.file.vote.expiresAt) this.file.vote = null;
+      if (c.type === "TAKEOVER") {
+        ensure(this.file.state && this.file.state.phase !== "FINISHED", "当前不能托管");
+        ensure(Number.isInteger(c.seat) && c.seat !== seat && this.file.players[c.seat] && !this.file.players[c.seat].bot, "不能托管这个座位");
+        this.takeover(c.seat);
+      } else if (c.type === "VOTE_KICK") {
+        ensure(this.file.state && this.file.state.phase !== "FINISHED", "当前不能发起投票");
+        ensure(Number.isInteger(c.seat) && c.seat !== seat && this.file.players[c.seat] && !this.file.players[c.seat].bot, "不能对这个座位投票");
+        const v = this.file.vote;
+        if (v) {
+          ensure(v.target === c.seat, "当前已有正在进行的托管投票");
+          if (!v.yes.includes(seat)) v.yes.push(seat);
+        } else {
+          this.file.vote = { target: c.seat, by: seat, yes: [seat], expiresAt: now + 60_000 };
+        }
+        if (this.file.vote && this.file.vote.yes.length >= this.voteNeed(c.seat)) this.takeover(c.seat);
+      } else if (c.type === "VOTE_NO") {
+        const v = this.file.vote;
+        if (v) {
+          if (v.target === seat || v.by === seat) this.file.vote = null;
+          else {
+            v.yes = v.yes.filter((s) => s !== seat);
+            if (!v.yes.length) this.file.vote = null;
+          }
+        }
+      } else if (c.type === "SEEN") {
         storeSeen(this.file, me.id, (c as { ids: unknown }).ids);
       } else if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
+        this.file.vote = null;
+        this.file.kicked = [];
         this.file.players.forEach((p) => (p.ready = !!p.bot));
       } else if (this.file.state) {
         ensure(Object.hasOwn(gameFields, c.type), "对局中不能修改大厅设置或退出座位");
@@ -149,6 +213,8 @@ export class WWRoom {
           case "START": {
             ensure(this.file.players.length === this.file.settings.count && this.file.players.every((p) => p.ready), "人数未满或有人尚未准备");
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定种子");
+            this.file.vote = null;
+            this.file.kicked = [];
             this.file.state = createWW(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), avoid: [...(this.file.usedQuestions ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
             this.remember();
             break;
@@ -258,18 +324,22 @@ export class WWRoom {
     this.file.usedQuestions = used.size > QUESTIONS.length - 20 ? mine : [...used];
   }
   snapshot(token?: string, now = this.options.clock?.() ?? Date.now()): WWSnapshot {
-    const me = this.me(token), seat = me ? this.file.players.findIndex((p) => p.id === me.id) : null;
+    const me = this.me(token), kicked = !me && this.isKicked(token), seat = !kicked && me ? this.file.players.findIndex((p) => p.id === me.id) : null;
+    const v = this.file.vote && this.file.state && this.file.state.phase !== "FINISHED" && now < this.file.vote.expiresAt ? this.file.vote : null;
+    const vote: WWAfkVote | null = !kicked && v ? { target: v.target, by: v.by, yes: [...v.yes], need: this.voteNeed(v.target), expiresAt: v.expiresAt } : null;
     return structuredClone({
       code: this.file.code,
       version: this.file.version,
-      mySeat: seat,
-      hostId: this.file.hostId ?? this.file.players[0]?.id ?? null,
+      mySeat: kicked ? null : seat,
+      hostId: this.hostId(),
       settings: this.file.settings,
       players: this.file.players.map((p, i) => ({ id: p.id, name: p.name, seat: i, ready: p.ready, bot: !!p.bot, connected: (this.connections.get(p.id) ?? 0) > 0 })),
-      view: seat !== null && this.file.state ? viewForWW(this.file.state, seat) : null,
-      ...(me ? { nextSeq: this.file.seq[me.id] + 1 } : {}),
+      view: !kicked && seat !== null && this.file.state ? viewForWW(this.file.state, seat) : null,
+      ...(me && !kicked ? { nextSeq: this.file.seq[me.id] + 1 } : {}),
       serverNow: now,
       deadline: this.file.deadline ?? null,
+      vote,
+      ...(kicked ? { kicked: true } : {}),
     });
   }
 }
@@ -295,7 +365,7 @@ export function attachWitsWagers(
     }
   }
   const channel = (code: string) => "ww:" + code;
-  const lifecycle = tokenRoomLifecycle(io, "ww", rooms, directory, channel);
+  const lifecycle = tokenRoomLifecycle(io, "ww", rooms, directory, channel, { hostId: (r) => r.hostId() });
   const broadcast = (r: WWRoom) => {
     lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
@@ -308,7 +378,7 @@ export function attachWitsWagers(
     const now = clock();
     for (const [code, r] of rooms) {
       try {
-        if (r.tick(now)) broadcast(r);
+        if (r.expireVote(now) || r.tick(now)) broadcast(r);
         if (
           now - r.file.updatedAt > opts.idleMs &&
           !io.sockets.adapter.rooms.get(channel(code))?.size
@@ -346,7 +416,7 @@ export function attachWitsWagers(
       leave();
       const me = r.me(token);
       socket.data.wwRoom = r;
-      socket.data.wwToken = me ? token : undefined;
+      socket.data.wwToken = me || r.isKicked(token) ? token : undefined;
       socket.data.wwPlayerId = me?.id;
       if (me) r.connections.set(me.id, (r.connections.get(me.id) ?? 0) + 1);
       socket.join(channel(r.file.code));
@@ -399,6 +469,10 @@ export function attachWitsWagers(
     handle(WW_EVENTS.join, ["code", "token"], (req) => {
       const r = find(req.code);
       if (req.token !== undefined && !r.me(req.token)) {
+        if (r.isKicked(req.token)) {
+          attach(r, req.token);
+          return { snapshot: r.snapshot(req.token, clock()) };
+        }
         attach(r);
         return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot(undefined, clock()) };
       }
