@@ -217,7 +217,7 @@
 .sd-mycf { margin-left: auto; min-height: 28px; padding: 2px 8px; font-size: 12px; gap: 4px; border-radius: 8px; flex: none; }
 .sd-mycf b { min-width: 16px; height: 16px; border-radius: 8px; background: #a7803d; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
 /* 开了赝品商：多一排卡，棋盘和赝品商排都收紧一点 */
-.sd-game.cf .sd-board { --cell: min(38px, calc((100cqw - 110px) / 5), calc(100cqh * .068)); gap: 2px; padding: 5px; }
+.sd-game.cf .sd-board { --cell: min(38px, calc((100cqw - 110px) / 5), calc(100cqh * .072)); gap: 2px; padding: 5px; }
 .sd-game.cf .sd-cf.m { height: 38px; padding: 3px 5px; }
 .sd-game.cf .sd-cf-name { font-size: 11px; }
 .sd-game.cf .sd-cf-cost i { width: 13px; height: 13px; font-size: 9px; }

@@ -3,7 +3,7 @@
  * 策略：能买就买最划算的；买不起就挑一张「差得少、分又高」的目标卡攒宝石；宝石快满时扣牌拿黄金。
  */
 import {
-  COLORS, TOKENS, HAND_LIMIT, bonuses, canTakeTwo, card, hasMove, noble, payment, reservable, shortBy, blockedFor, fortMoves, fortsLeft, takeThreeCount, total,
+  COLORS, TOKENS, HAND_LIMIT, bonuses, canTakeTwo, card, hasMove, noble, payment, reservable, shortBy, blockedFor, fortMoves, fortsLeft, hasPost, takeThreeCount, total,
   type Color, type Command, type DistOmit, type GMState, type Gems,
 } from "./index.ts";
 
@@ -15,6 +15,12 @@ export function botMove(s: GMState, seat: number, rand: () => number = Math.rand
   if (s.phase === "NOBLE") return act({ type: "NOBLE", id: s.options[0] });
   if (s.phase === "CONQUEST") return act({ type: "CONQUER", id: s.options[0] });
   if (s.phase === "FORT") return fortMove(s, seat, act);
+  if (s.phase === "POST_GEM") {
+    const t0 = pickTarget(s, seat);
+    const need0 = t0 === null ? null : missing(s, seat, t0);
+    const col = COLORS.filter((c) => s.bank[c] > 0).sort((a, b) => (need0?.[b] ?? 0) - (need0?.[a] ?? 0) || s.bank[b] - s.bank[a])[0];
+    return act({ type: "POST_GEM", color: col });
+  }
   const target = pickTarget(s, seat);
   const need = target === null ? null : missing(s, seat, target);
 
@@ -56,7 +62,12 @@ export function botMove(s: GMState, seat: number, rand: () => number = Math.rand
     const want = need ?? { white: 0, blue: 0, green: 0, red: 0, black: 0 };
     const two = COLORS.filter((c) => want[c] >= 2 && canTakeTwo(s, c)).sort((a, b) => want[b] - want[a]);
     const missingColors = COLORS.filter((c) => want[c] > 0 && s.bank[c] > 0).length;
-    if (two.length && (missingColors <= 1 || n < 3)) return act({ type: "TAKE", colors: [two[0], two[0]] });
+    if (two.length && (missingColors <= 1 || n < 3)) {
+      // 贸易站「2 白」：顺手再拿一个别的颜色
+      const extra = hasPost(me, 1) ? COLORS.filter((c) => c !== two[0] && s.bank[c] > 0).sort((a, b) => want[b] - want[a])[0] : undefined;
+      if (extra && total(me.gems) + 3 <= HAND_LIMIT) return act({ type: "TAKE", colors: [two[0], two[0], extra] });
+      return act({ type: "TAKE", colors: [two[0], two[0]] });
+    }
     if (n > 0) {
       const avail = COLORS.filter((c) => s.bank[c] > 0);
       const sorted = avail.sort((a, b) => want[b] - want[a] || s.bank[b] - s.bank[a] || rand() - 0.5);

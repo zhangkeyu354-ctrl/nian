@@ -476,3 +476,27 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 .gm-switch b { display: block; color: var(--ink); }
 .gm-switch small { display: block; color: var(--ink-dim); font-size: 12px; line-height: 1.5; margin-top: 2px; }
 @media (prefers-reduced-motion: reduce) { .gm-fort, .gm-card.fort-target { animation: none; } }
+.gm-me-forts { display: inline-flex; gap: 2px; align-items: flex-end; }
+.gm-me-forts i { display: block; width: 9px; height: 12px; background: var(--tone);
+  clip-path: polygon(0 0, 25% 0, 25% 22%, 40% 22%, 40% 0, 60% 0, 60% 22%, 75% 22%, 75% 0, 100% 0, 100% 100%, 0 100%); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
+.gm-me-forts small { font-size: 10px; color: var(--ink-dim); }
+
+/* ---------- 贸易站模块 ---------- */
+.gm-posts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.gm-post { appearance: none; font: inherit; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 2px; border-radius: 9px; min-width: 0; cursor: pointer;
+  background: linear-gradient(rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)); border: 1px solid rgba(232, 194, 90, .25); }
+.gm-post.mine { border-color: var(--gold); box-shadow: 0 0 10px rgba(232, 194, 90, .3); }
+.gm-post b { font-size: 10px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.gm-post-need { display: flex; gap: 1px; }
+.gm-post-need i { font-style: normal; width: 13px; height: 13px; border-radius: 3px; display: grid; place-items: center; font-size: 9px; font-weight: 900; color: #fff; background: var(--c); }
+.gm-post-need i.t-white { color: #2a2118; }
+.gm-post-need i.noble { background: #7a5cb0; }
+.gm-post-coats { display: flex; gap: 2px; min-height: 7px; }
+.gm-post-coats i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
+.gm-post-list { list-style: none; padding: 0 !important; display: grid !important; gap: 6px !important; }
+.gm-post-list li { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 10px; background: rgba(0, 0, 0, .2); }
+.gm-post-list li.mine { box-shadow: 0 0 0 1px var(--gold) inset; }
+.gm-post-list li > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.gm-post-list small { color: var(--ink-dim); font-size: 12px; line-height: 1.4; }
+.gm-post-gems { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 8px; }
+.gm-post-gem { flex-direction: column; gap: 4px; min-height: 76px; }

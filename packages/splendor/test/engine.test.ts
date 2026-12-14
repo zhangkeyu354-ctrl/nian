@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { botMove } from "../src/bot.ts";
 import {
-  CARDS, COLORS, NOBLES, fortsLeft, assertInvariants, bonuses, card, createGM, gemsFor, payment, points, reduceGM, rng, viewForGM,
-  type Command, type GMState,
+  CARDS, COLORS, NOBLES, fortsLeft, postReady, postPoints, assertInvariants, bonuses, card, createGM, gemsFor, payment, points, reduceGM, rng, viewForGM,
+  type Color, type Command, type GMState,
 } from "../src/index.ts";
 
 const run = (s: GMState, ...cmds: Command[]) => cmds.reduce(reduceGM, s);
@@ -317,5 +317,65 @@ describe("要塞模块", () => {
       }
       expect(s.winners.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("贸易站模块", () => {
+  const mk = () => createGM(["甲", "乙"], { seed: 31, start: 0, posts: true });
+  it("条件满足就在回合结束自动插家徽；5 绿 + 贵族 = 5 分，3 黑 = 每个家徽 1 分", () => {
+    const s = mk();
+    const p = s.players[0];
+    expect(postReady(p, 1)).toBe(false);
+    p.cards.push(...CARDS.filter((c) => c.bonus === "white" && c.level === 1).slice(0, 2).map((c) => c.id));
+    expect(postReady(p, 1)).toBe(true);
+    p.posts = [3, 4];
+    expect(postPoints(p)).toBe(5 + 2);
+  });
+  it("插了「2 白」后，拿 2 个同色可以再拿 1 个别的颜色", () => {
+    let s = mk();
+    expect(() => reduceGM(s, { actor: 0, type: "TAKE", colors: ["red", "red", "blue"] })).toThrow();
+    s.players[0].posts = [1];
+    s = reduceGM(s, { actor: 0, type: "TAKE", colors: ["red", "red", "blue"] });
+    expect(s.players[0].gems.red).toBe(2);
+    expect(s.players[0].gems.blue).toBe(1);
+    assertInvariants(s);
+  });
+  it("「3 蓝 1 黑」：每个黄金抵 2 个同色", () => {
+    const s = mk();
+    const p = s.players[0];
+    const id = CARDS.find((c) => c.level === 1 && Object.keys(c.cost).length === 1 && Object.values(c.cost)[0] === 4)!.id;
+    p.gems.gold = 2;
+    expect(payment(p, id)).toBeNull();
+    p.posts = [2];
+    expect(payment(p, id)).toEqual({ gold: 2 });
+  });
+  it("「3 红 1 白」：买牌后拿 1 个宝石", () => {
+    let s = mk();
+    s.players[0].posts = [0];
+    const id = s.board[0].find((x) => x !== null)!;
+    const c = card(id);
+    for (const [k, n] of Object.entries(c.cost)) { s.bank[k as Color] -= n!; s.players[0].gems[k as Color] += n!; }
+    s = reduceGM(s, { actor: 0, type: "BUY", id });
+    expect(s.phase).toBe("POST_GEM");
+    s = reduceGM(s, { actor: 0, type: "POST_GEM", color: "green" });
+    expect(s.players[0].gems.green).toBeGreaterThan(0);
+    assertInvariants(s);
+  });
+  it.each([2, 3, 4])("%i 人开贸易站：人机各打 30 局都能正常结束，家徽会被插上", (n) => {
+    let placed = 0;
+    for (let g = 0; g < 30; g++) {
+      let s = createGM(Array.from({ length: n }, (_, i) => "机" + i), { seed: 800 * n + g, start: g % n, posts: true });
+      const rand = rng(g + 5);
+      let steps = 0;
+      while (s.phase !== "FINISHED") {
+        const c = botMove(s, s.turn, rand);
+        expect(c, `第 ${g} 局卡住：${s.phase}`).not.toBeNull();
+        s = reduceGM(s, c!);
+        assertInvariants(s);
+        if (++steps > 3000) throw Error("太长了");
+      }
+      placed += s.log.filter((e) => e.t === "post").length;
+    }
+    expect(placed).toBeGreaterThan(30);
   });
 });

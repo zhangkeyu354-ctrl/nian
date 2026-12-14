@@ -97,6 +97,12 @@ async function step(p: Page, who: string, k: number): Promise<boolean> {
     done.push("放要塞");
     return true;
   }
+  if (v.phase === "POST_GEM") {
+    if (!seen.has("postgem")) { seen.add("postgem"); await shot(p, `${who}-11-贸易站送宝石`); }
+    await p.locator("[data-testid^=gm-postgem-]").first().click();
+    done.push("贸易站送宝石");
+    return true;
+  }
   if (v.phase === "CONQUEST") {
     await p.locator(".gm-modal").waitFor();
     if (!seen.has("conq")) { seen.add("conq"); await shot(p, `${who}-10-征服`); }
@@ -179,6 +185,13 @@ try {
   await host.waitForTimeout(300);
   await shot(host, "房主-02-房间");
   await checkLayout(host, "房间");
+  if (process.env.GM_POSTS) {
+    await host.locator(".gm-switch").nth(1).click();
+    await guest.locator(".gm-switch.on").waitFor();
+    await checkLayout(host, "房间（开贸易站）");
+    await shot(guest, "玩家-02c-贸易站已开");
+    done.push("开贸易站模块");
+  }
   if (process.env.GM_FORTS) {
     await host.locator(".gm-switch").click();
     await guest.locator(".gm-switch.on").waitFor();

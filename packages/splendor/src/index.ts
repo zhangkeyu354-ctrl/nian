@@ -36,14 +36,34 @@ export interface GMPlayer {
   cards: number[];
   reserved: Reserved[];
   nobles: number[];
+  /** 贸易站模块：已经插上家徽的能力（0~4） */
+  posts?: number[];
 }
-export type Phase = "TURN" | "FORT" | "CONQUEST" | "DISCARD" | "NOBLE" | "FINISHED";
+export type Phase = "TURN" | "FORT" | "CONQUEST" | "POST_GEM" | "DISCARD" | "NOBLE" | "FINISHED";
+/**
+ * 贸易站模块（官方扩展「璀璨之城」）：回合结束（贵族之后）满足条件就自动插 1 个家徽，此后一直有效。
+ *  0：3 红 + 1 白 —— 每买 1 张牌，拿 1 个宝石（插家徽的那回合不算）
+ *  1：2 白 —— 拿 2 个同色时，再拿 1 个别的颜色
+ *  2：3 蓝 + 1 黑 —— 买牌时每个黄金当 2 个同色宝石（上限仍按 1 个算）
+ *  3：5 绿 + 1 位贵族 —— 5 分
+ *  4：3 黑 —— 你插了几个家徽就几分
+ */
+export const POSTS: { need: Partial<Record<Color, number>>; noble?: boolean }[] = [
+  { need: { red: 3, white: 1 } },
+  { need: { white: 2 } },
+  { need: { blue: 3, black: 1 } },
+  { need: { green: 5 }, noble: true },
+  { need: { black: 3 } },
+];
+export const hasPost = (p: { posts?: number[] }, i: number) => !!p.posts?.includes(i);
+export const postPoints = (p: GMPlayer) => (hasPost(p, 3) ? 5 : 0) + (hasPost(p, 4) ? p.posts!.length : 0);
 /** 要塞模块（官方扩展「日不落」）：每人 3 座 */
 export const FORTS_PER_PLAYER = 3;
 export interface Fort { seat: number; n: number }
-export interface GMOptions { forts?: boolean }
+export interface GMOptions { forts?: boolean; posts?: boolean }
 export type GMEvent = { seq: number } & (
-  | { t: "take"; by: number; gems: Partial<Gems> }
+  | { t: "take"; by: number; gems: Partial<Gems>; post?: boolean }
+  | { t: "post"; by: number; i: number }
   | { t: "reserve"; by: number; level: 1 | 2 | 3; id: number | null; gold: boolean; fromDeck: boolean }
   | { t: "buy"; by: number; id: number; fromReserve: boolean; paid: Partial<Gems>; conquest?: boolean }
   | { t: "fort"; by: number; mode: "place" | "move" | "remove" | "back"; id: number; from?: number; owner?: number; n?: number }
@@ -82,6 +102,8 @@ export interface GMState {
   refill: [number, number][];
   /** 本回合已经征服过 */
   conquered: boolean;
+  /** 贸易站模块开没开（和要塞二选一） */
+  posts?: boolean;
 }
 export type Command = { actor: number } & (
   | { type: "TAKE"; colors: Color[] }
@@ -96,6 +118,7 @@ export type Command = { actor: number } & (
   | { type: "FORT"; mode: "skip" }
   | { type: "CONQUER"; id: number }
   | { type: "CONQUER_SKIP" }
+  | { type: "POST_GEM"; color: Color }
 );
 export type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -131,11 +154,11 @@ export function createGM(names: string[], opts: { seed: number; start?: number }
   const g = gemsFor(n);
   const start = opts.start ?? 0;
   return {
-    players: names.map((name) => ({ name, gems: emptyGems(), cards: [], reserved: [], nobles: [] })),
+    players: names.map((name) => ({ name, gems: emptyGems(), cards: [], reserved: [], nobles: [], posts: [] })),
     bank: { white: g, blue: g, green: g, red: g, black: g, gold: GOLD },
     decks, board, nobles, start, turn: start, phase: "TURN", round: 1, lastRound: false,
     options: [], log: [], seq: 0, ranking: null, winners: [],
-    forts: opts.forts ? {} : null, refill: [], conquered: false,
+    forts: opts.forts ? {} : null, refill: [], conquered: false, posts: !!opts.posts && !opts.forts,
   };
 }
 
@@ -191,24 +214,26 @@ function afterAction(s: GMState, seat: number): GMState {
 }
 
 /** 某人每种颜色的奖励（买下的发展卡张数） */
-export function bonuses(p: GMPlayer): Record<Color, number> {
+export function bonuses(p: Pick<GMPlayer, "cards">): Record<Color, number> {
   const b = { white: 0, blue: 0, green: 0, red: 0, black: 0 };
   for (const id of p.cards) b[card(id).bonus]++;
   return b;
 }
-export const points = (p: GMPlayer) => p.cards.reduce((t, id) => t + card(id).points, 0) + p.nobles.reduce((t, id) => t + noble(id).points, 0);
+export const points = (p: GMPlayer) => p.cards.reduce((t, id) => t + card(id).points, 0) + p.nobles.reduce((t, id) => t + noble(id).points, 0) + postPoints(p);
 
 /** 买这张牌要付的宝石（先用宝石、不够补黄金）；付不起返回 null */
-export function payment(p: GMPlayer, id: number): Partial<Gems> | null {
+export function payment(p: Pick<GMPlayer, "gems" | "cards" | "posts">, id: number): Partial<Gems> | null {
   const c = card(id);
   const b = bonuses(p);
   const pay: Partial<Gems> = {};
+  // 贸易站「黄金翻倍」：每个黄金抵 2 个同色
+  const per = hasPost(p, 2) ? 2 : 1;
   let gold = 0;
   for (const col of COLORS) {
     const need = Math.max(0, (c.cost[col] ?? 0) - b[col]);
     const own = Math.min(need, p.gems[col]);
     if (own) pay[col] = own;
-    gold += need - own;
+    gold += Math.ceil((need - own) / per);
   }
   if (gold > p.gems.gold) return null;
   if (gold) pay.gold = gold;
@@ -219,9 +244,16 @@ export function shortBy(p: GMPlayer, id: number) {
   const c = card(id);
   const b = bonuses(p);
   let miss = 0;
-  for (const col of COLORS) miss += Math.max(0, (c.cost[col] ?? 0) - b[col] - p.gems[col]);
+  const per = hasPost(p, 2) ? 2 : 1;
+  for (const col of COLORS) miss += Math.ceil(Math.max(0, (c.cost[col] ?? 0) - b[col] - p.gems[col]) / per);
   return Math.max(0, miss - p.gems.gold);
 }
+/** 某个贸易站能力的条件满足了吗 */
+export const postReady = (p: GMPlayer, i: number) => {
+  const b = bonuses(p);
+  const r = POSTS[i];
+  return COLORS.every((c) => b[c] >= (r.need[c] ?? 0)) && (!r.noble || p.nobles.length > 0);
+};
 const qualifies = (p: GMPlayer, id: number) => {
   const b = bonuses(p);
   return COLORS.every((c) => b[c] >= (noble(id).need[c] ?? 0));
@@ -307,6 +339,15 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
     doRefill(s);
     return afterTokens(s, seat);
   }
+  if (s.phase === "POST_GEM") {
+    if (cmd.type !== "POST_GEM") return fail("先拿贸易站给的 1 个宝石");
+    if (!(COLORS as readonly string[]).includes(cmd.color) || s.bank[cmd.color] <= 0) fail("这种颜色没有了");
+    s.bank[cmd.color]--;
+    p.gems[cmd.color]++;
+    emit(s, { t: "take", by: seat, gems: { [cmd.color]: 1 }, post: true });
+    s.phase = "TURN";
+    return afterTokens(s, seat);
+  }
   if (s.phase === "NOBLE") {
     if (cmd.type !== "NOBLE") return fail("先选一位来拜访的贵族");
     if (!s.options.includes(cmd.id)) fail("这位贵族不能选");
@@ -318,8 +359,12 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
       const cs = cmd.colors;
       if (!Array.isArray(cs) || !cs.every((c) => (COLORS as readonly string[]).includes(c))) fail("宝石颜色不对");
       const two = cs.length === 2 && cs[0] === cs[1];
-      if (two) {
+      // 贸易站「2 白」：拿 2 个同色时可以再拿 1 个别的颜色
+      const twoPlus = cs.length === 3 && cs[0] === cs[1] && cs[2] !== cs[0];
+      if (two || twoPlus) {
         if (!canTakeTwo(s, cs[0])) fail("这种颜色剩下不到 4 个，不能拿两个同色");
+        if (twoPlus && !hasPost(p, 1)) fail("要拿三种不同颜色");
+        if (twoPlus && s.bank[cs[2]] <= 0) fail("这种颜色已经拿完了");
       } else {
         if (new Set(cs).size !== cs.length) fail("要拿三种不同颜色");
         const want = takeThreeCount(s);
@@ -383,7 +428,10 @@ export function reduceGM(state: GMState, cmd: Command): GMState {
       else s.board[pos![0]][pos![1]] = s.decks[pos![0]].pop() ?? null;
       p.cards.push(id);
       emit(s, { t: "buy", by: seat, id, fromReserve: r >= 0, paid: clean(pay) });
-      return s.forts ? afterBuy(s, seat) : afterTokens(s, seat);
+      if (s.forts) return afterBuy(s, seat);
+      // 贸易站「3 红 1 白」：买牌后拿 1 个宝石
+      if (s.posts && hasPost(p, 0) && COLORS.some((c) => s.bank[c] > 0)) { s.phase = "POST_GEM"; return s; }
+      return afterTokens(s, seat);
     }
     case "PASS": {
       if (hasMove(s, seat)) fail("还有能做的行动，不能跳过");
@@ -425,6 +473,11 @@ function endTurn(s: GMState, seat: number): GMState {
   s.phase = "TURN";
   s.options = [];
   s.conquered = false;
+  if (s.posts) {
+    const p = s.players[seat];
+    p.posts ??= [];
+    for (let i = 0; i < POSTS.length; i++) if (!p.posts.includes(i) && postReady(p, i)) { p.posts.push(i); emit(s, { t: "post", by: seat, i }); }
+  }
   if (!s.lastRound && points(s.players[seat]) >= WIN_POINTS) {
     s.lastRound = true;
     emit(s, { t: "last", by: seat });
@@ -489,6 +542,7 @@ export interface ViewPlayer {
   points: number;
   reserved: ViewReserved[];
   nobles: number[];
+  posts: number[];
 }
 export interface GMView {
   me: number;
@@ -508,6 +562,8 @@ export interface GMView {
   winners: number[];
   /** 要塞：牌 id → 谁的几座；null = 这局没开要塞 */
   forts: Record<number, Fort> | null;
+  /** 这局开了贸易站 */
+  posts: boolean;
 }
 export function viewForGM(s: GMState, seat: number): GMView {
   const over = s.phase === "FINISHED";
@@ -522,6 +578,7 @@ export function viewForGM(s: GMState, seat: number): GMView {
       // 盲扣的牌只有自己看得到；结束后全部公开
       reserved: p.reserved.map((r) => ({ id: r.hidden && i !== seat && !over ? null : r.id, level: card(r.id).level, hidden: r.hidden })),
       nobles: [...p.nobles],
+      posts: [...(p.posts ?? [])],
     })),
     bank: { ...s.bank },
     deckCount: s.decks.map((d) => d.length),
@@ -534,6 +591,7 @@ export function viewForGM(s: GMState, seat: number): GMView {
     lastRound: s.lastRound,
     options: [...s.options],
     forts: s.forts ? structuredClone(s.forts) : null,
+    posts: !!s.posts,
     log: s.log.slice(-30).map((e) => (e.t === "reserve" && e.fromDeck && e.by !== seat && !over ? { ...e, id: null } : e)),
     ranking: s.ranking ? [...s.ranking] : null,
     winners: [...s.winners],

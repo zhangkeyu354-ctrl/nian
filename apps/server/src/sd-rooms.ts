@@ -302,7 +302,14 @@ export function attachSplendorDuel(io: Server, dataDir: string, opts: { maxRooms
     room.timer = null;
     const s = room.state;
     if (!s || s.phase === "FINISHED") return;
-    const delay = room.botDelay(Date.now());
+    let delay: number | null;
+    try {
+      delay = room.botDelay(Date.now());
+    } catch (e) {
+      // 人机算不出下一步也不能把整个服务器带崩：记下来，这一桌等真人操作
+      console.warn("人机出错", room.code, e instanceof Error ? e.stack ?? e.message : e);
+      return;
+    }
     if (delay === null) return;
     const version = room.file.commands.length;
     const match = room.file.match;

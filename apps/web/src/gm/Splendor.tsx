@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { HostKickList } from "../KickButton.tsx";
 import {
   COLORS, COLOR_NAME, HAND_LIMIT, LEVEL_NAME, MAX_PLAYERS, MIN_PLAYERS, RESERVE_LIMIT, TOKENS, WIN_POINTS, GOLD,
-  FORTS_PER_PLAYER, card, gemsFor, noble, total,
+  FORTS_PER_PLAYER, POSTS, card, gemsFor, noble, payment, shortBy, total,
   type Color, type Fort, type GMEvent, type GMView, type Gems, type Token, type ViewPlayer,
 } from "../../../../packages/splendor/src/index.ts";
 import { GM_EMOTES, type GMClientCommand, type GMRoomSnapshot } from "../../../../packages/shared/src/gm-protocol.ts";
@@ -127,6 +127,23 @@ function Chip({ c, n, size = "md", dim }: { c: Token; n?: number; size?: "sm" | 
 }
 const COST_ORDER: Color[] = ["white", "blue", "green", "red", "black"];
 /** 一张发展卡 */
+/** 贸易站 5 个能力（官方扩展「璀璨之城」） */
+const POST_TEXT: { name: string; text: string }[] = [
+  { name: "买牌送宝石", text: "以后每买 1 张发展卡，再拿 1 个宝石（插家徽的那回合不算）。" },
+  { name: "多拿一个", text: "拿 2 个同色宝石时，再拿 1 个别的颜色。" },
+  { name: "黄金翻倍", text: "买牌时每个黄金抵 2 个同色宝石（手上上限仍按 1 个算）。" },
+  { name: "+5 分", text: "直接得 5 分。" },
+  { name: "家徽计分", text: "你插了几个家徽，就得几分。" },
+];
+function PostNeed({ i }: { i: number }) {
+  const r = POSTS[i];
+  return (
+    <span className="gm-post-need">
+      {COST_ORDER.filter((c) => r.need[c]).map((c) => <i key={c} className={"t-" + c}>{r.need[c]}</i>)}
+      {r.noble && <i className="noble">贵</i>}
+    </span>
+  );
+}
 /** 要塞颜色跟座位走 */
 const SEAT_TONE = ["#f2c14e", "#5ab0f0", "#ef6f7a", "#8fd67c"];
 function FortBadge({ f, me }: { f: Fort; me: number }) {
@@ -273,9 +290,15 @@ function Lobby({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: bo
         <h4>玩法</h4>
         <label className={"gm-switch" + (snap.rules.forts ? " on" : "")}>
           <input type="checkbox" data-testid="gm-forts" checked={snap.rules.forts} disabled={!host}
-            onChange={(e) => void act({ type: "SET_RULES", rules: { forts: e.target.checked } })} />
+            onChange={(e) => void act({ type: "SET_RULES", rules: { forts: e.target.checked, posts: false } })} />
           <span className="gm-switch-knob" aria-hidden="true" />
           <span><b>要塞模块</b><small>官方扩展：每人 3 座要塞，买牌后放到桌上的牌上占住它；3 座堆满一张牌就能直接征服。{host ? "" : "（房主来选）"}</small></span>
+        </label>
+        <label className={"gm-switch" + (snap.rules.posts ? " on" : "")}>
+          <input type="checkbox" data-testid="gm-posts" checked={!!snap.rules.posts} disabled={!host}
+            onChange={(e) => void act({ type: "SET_RULES", rules: { forts: false, posts: e.target.checked } })} />
+          <span className="gm-switch-knob" aria-hidden="true" />
+          <span><b>贸易站模块</b><small>官方扩展：买够特定颜色的牌，就在贸易站插家徽，解锁买牌送宝石、黄金翻倍、额外加分等能力。和要塞二选一。{host ? "" : "（房主来选）"}</small></span>
         </label>
       </section>
       <section className="gm-sec gm-howto">
@@ -321,6 +344,7 @@ function RulesModal({ players, onClose }: { players: number; onClose: () => void
           <li><b>结束</b>：有人回合结束时到 {WIN_POINTS} 分，把这一轮打完（每人回合数一样），分最高的赢；同分时买的发展卡少的赢，还一样就并列。</li>
           <li><b>保留的牌</b>：桌上翻开扣下的大家都看过；从牌堆顶盲扣的只有自己知道是哪张。保留的牌只能自己买，不能弃掉。</li>
           <li><b>要塞模块</b>（房主开启时）：每人 3 座要塞。每次买牌后（补牌前）必须二选一：把一座要塞放到 / 挪到桌上一张没有对手要塞的明牌上（可以叠自己的）；或者拿掉某张牌上<b>正好 1 座</b>的对手要塞还给他。有对手要塞的牌你不能买也不能扣。自己 3 座都在同一张牌上时，做完主行动后可以付钱<b>征服</b>它（额外买下，之后再放一座要塞）。牌被买走或扣走时上面的要塞回到主人手里。</li>
+          <li><b>贸易站模块</b>（房主开启时，和要塞二选一）：回合结束时（贵族之后），你买下的牌满足条件就自动在贸易站插 1 个家徽，此后一直有效：① 3 红 + 1 白：以后每买 1 张牌再拿 1 个宝石（插的那回合不算）；② 2 白：拿 2 个同色时再拿 1 个别的颜色；③ 3 蓝 + 1 黑：买牌时每个黄金抵 2 个同色；④ 5 绿 + 1 位贵族：+5 分；⑤ 3 黑：插了几个家徽就几分。加分也可能触发最后一轮。</li>
           <li>实在没有能做的行动时可以跳过（按官方赛事规则）。每回合 90 秒、退宝石和选贵族 30 秒，超时由人机替你走这一步；断线 25 秒后人机代打。</li>
         </ul>
         <button className="gm-btn gm-primary" onClick={onClose}>知道了</button>
@@ -345,7 +369,7 @@ const gemText = (g: Partial<Gems>) => TOKENS.filter((k) => (g[k] ?? 0) > 0).map(
 function describe(e: GMEvent, v: GMView): string {
   const w = (i: number) => nm(v, i);
   switch (e.t) {
-    case "take": return `${w(e.by)}拿了${gemText(e.gems)}`;
+    case "take": return e.post ? `${w(e.by)}用贸易站拿了${gemText(e.gems)}` : `${w(e.by)}拿了${gemText(e.gems)}`;
     case "reserve": return e.fromDeck ? `${w(e.by)}从${LEVEL_NAME[e.level]}牌堆盲扣一张${e.gold ? "，拿了黄金" : ""}` : `${w(e.by)}扣下${LEVEL_NAME[e.level]}${e.id !== null ? COLOR_NAME[card(e.id).bonus] : ""}卡${e.gold ? "，拿了黄金" : ""}`;
     case "fort": {
       const c = card(e.id); const nmc = `${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡`;
@@ -356,6 +380,7 @@ function describe(e: GMEvent, v: GMView): string {
     case "buy": { const c = card(e.id); if (e.conquest) return `${w(e.by)}征服了${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡${c.points ? `，+${c.points} 分` : ""}！`; return `${w(e.by)}买下${e.fromReserve ? "保留的" : ""}${LEVEL_NAME[c.level]}${COLOR_NAME[c.bonus]}卡${c.points ? `，+${c.points} 分` : ""}`; }
     case "discard": return `${w(e.by)}退回${gemText(e.gems)}`;
     case "noble": return `贵族来拜访${w(e.by)}，+3 分`;
+    case "post": return `${w(e.by)}在贸易站插上家徽：${POST_TEXT[e.i].name}`;
     case "pass": return `${w(e.by)}没有能做的行动，跳过`;
     case "last": return `${w(e.by)}达到 ${WIN_POINTS} 分！打完这一轮就结束`;
     case "end": return "游戏结束";
@@ -373,6 +398,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
   const [pick, setPick] = useState<Color[]>([]);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [rules, setRules] = useState(false);
+  const [showPosts, setShowPosts] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [emotes, setEmotes] = useState(false);
   const [sound, setSound] = useState(soundOn());
@@ -562,7 +588,8 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
   /* 拿宝石：点银行里的宝石组合 */
   const colorsLeft = COLORS.filter((c) => v.bank[c] > 0);
   const want3 = Math.min(3, colorsLeft.length);
-  const pickTwo = pick.length === 2 && pick[0] === pick[1];
+  const postTwo = (mine.posts ?? []).includes(1);
+  const pickTwo = (pick.length === 2 || (pick.length === 3 && postTwo && pick[2] !== pick[0])) && pick[0] === pick[1];
   const tapBank = (c: Token) => {
     if (!myTurn || v.phase !== "TURN" || busy) return;
     if (c === "gold") { gmSound("deny"); toast("黄金不能直接拿：扣一张牌时才能拿 1 个", "info", 2200); return; }
@@ -575,7 +602,13 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
         toast(`${COLOR_NAME[c]}只剩 ${v.bank[c]} 个，要 4 个以上才能拿两个同色`, "info", 2200);
         return [];
       }
-      if (cur.length === 2 && cur[0] === cur[1]) return cur[0] === c ? [] : [c];
+      if (cur.length === 2 && cur[0] === cur[1]) {
+        if (cur[0] === c) return [];
+        // 贸易站「2 白」：两个同色之外再加 1 个别的颜色
+        if (postTwo && v.bank[c] > 0) return [...cur, c as Color];
+        return [c];
+      }
+      if (cur.length === 3 && cur[0] === cur[1] && postTwo) return cur[2] === c ? cur.slice(0, 2) : cur[0] === c ? [] : [cur[0], cur[1], c as Color];
       if (cur.includes(c)) return cur.filter((x) => x !== c);
       if (v.bank[c] <= 0) return cur;
       if (cur.length >= 3) return [...cur.slice(1), c];
@@ -583,21 +616,13 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
     });
   };
   const pickOk = pickTwo || (pick.length === want3 && new Set(pick).size === pick.length && pick.length > 0);
-  const pickNote = !pick.length ? "" : pickTwo ? `拿 2 个${COLOR_NAME[pick[0]]}` : pick.length < want3 ? `再选 ${want3 - pick.length} 种颜色（不能重复）；同一颜色点两下 = 拿 2 个同色` : `拿 ${pick.map((c) => COLOR_NAME[c]).join("、")}`;
+  const pickNote = !pick.length ? "" : pickTwo ? `拿 2 个${COLOR_NAME[pick[0]]}${pick[2] ? `和 1 个${COLOR_NAME[pick[2]]}` : postTwo ? "（贸易站：还可以再点 1 个别的颜色）" : ""}` : pick.length < want3 ? `再选 ${want3 - pick.length} 种颜色（不能重复）；同一颜色点两下 = 拿 2 个同色` : `拿 ${pick.map((c) => COLOR_NAME[c]).join("、")}`;
   const afterTake = total(mine.gems) + pick.length;
 
   /* 买得起吗：先用宝石，不够用黄金 */
   const pay = (id: number) => {
-    const c = card(id);
-    const out: Partial<Gems> = {};
-    let gold = 0;
-    for (const k of COLORS) {
-      const need = Math.max(0, (c.cost[k] ?? 0) - mine.bonus[k]);
-      const own = Math.min(need, mine.gems[k]);
-      if (own) out[k] = own;
-      gold += need - own;
-    }
-    return { pay: { ...out, ...(gold ? { gold } : {}) } as Partial<Gems>, short: Math.max(0, gold - mine.gems.gold) };
+    const p = payment(mine, id);
+    return { pay: p ?? {}, short: p ? 0 : Math.max(1, shortBy({ ...mine, reserved: [] }, id)) };
   };
   const canAct = myTurn && v.phase === "TURN" && !busy;
   const forts = v.forts;
@@ -620,6 +645,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
     if (v.phase === "FINISHED") return "游戏结束！马上看结果…";
     if (v.phase === "DISCARD") return myTurn ? `宝石超过 ${HAND_LIMIT} 个，选 ${total(mine.gems) - HAND_LIMIT} 个退回` : `${nm(v, v.turn)}在退回多余的宝石…`;
     if (v.phase === "NOBLE") return myTurn ? "好几位贵族都想来，选一位" : `${nm(v, v.turn)}在选贵族…`;
+    if (v.phase === "POST_GEM") return myTurn ? "贸易站：选 1 个宝石" : `${nm(v, v.turn)}在拿贸易站送的宝石…`;
     if (v.phase === "FORT") return myTurn ? `放要塞：点桌上一张牌${fortLeft ? `（手里还有 ${fortLeft} 座）` : "（手里没有了，可以挪一座）"}` : `${nm(v, v.turn)}在放要塞…`;
     if (v.phase === "CONQUEST") return myTurn ? "可以征服！" : `${nm(v, v.turn)}在考虑征服…`;
     if (myTurn) return pick.length ? pickNote : "轮到你：点宝石拿取，或点一张牌买下 / 扣下";
@@ -651,6 +677,19 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
         {v.nobles.map((id) => <NobleTile key={id} id={id} mine={mine.bonus} table />)}
         {!v.nobles.length && <span className="gm-hint">贵族都已经被请走了</span>}
       </section>
+
+      {v.posts && (
+        <section className="gm-posts" aria-label="贸易站">
+          {POSTS.map((_, i) => (
+            <button key={i} type="button" className={"gm-post" + ((mine.posts ?? []).includes(i) ? " mine" : "")} data-post={i} onClick={() => { feel("tap"); setShowPosts(true); }}
+              aria-label={`贸易站「${POST_TEXT[i].name}」：${POST_TEXT[i].text}`}>
+              <PostNeed i={i} />
+              <b>{POST_TEXT[i].name}</b>
+              <span className="gm-post-coats">{v.players.map((p, seat) => (p.posts ?? []).includes(i) ? <i key={seat} style={{ background: SEAT_TONE[seat % 4] }} title={p.name} /> : null)}</span>
+            </button>
+          ))}
+        </section>
+      )}
 
       <section className="gm-market" aria-label="发展卡">
         {[3, 2, 1].map((lv) => (
@@ -685,17 +724,17 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
       </section>
 
       <div className={"gm-dock" + (myTurn ? " mine" : "")} ref={dock} data-testid="gm-dock">
-        <MyArea p={mine} seat={me} onReserved={(id) => { feel("tap"); setPick([]); setSheet({ kind: "card", id, where: "reserve", level: card(id).level, slot: -1 }); }} />
+        <MyArea p={mine} seat={me} forts={forts ? fortLeft : null} onReserved={(id) => { feel("tap"); setPick([]); setSheet({ kind: "card", id, where: "reserve", level: card(id).level, slot: -1 }); }} />
         <div className="gm-status" role="status" hidden={canAct && pick.length > 0}>
           <span>{status}</span>
           {left !== null && <em className={"gm-clock" + (left <= 10 ? " hurry" : "")}>{left}s</em>}
         </div>
         {canAct && pick.length > 0 && (
           <div className="gm-tray" aria-label="已选的宝石">
-            {Array.from({ length: pickTwo ? 2 : Math.max(want3, 1) }, (_, k) => pick[k]
+            {Array.from({ length: pickTwo ? (postTwo ? 3 : 2) : Math.max(want3, 1) }, (_, k) => pick[k]
               ? <button key={k + pick[k]} type="button" className="gm-slot on" aria-label={`取消${COLOR_NAME[pick[k]]}`} onClick={() => tapBank(pick[k])}><Chip c={pick[k]} size="md" /></button>
               : <span key={"e" + k} className="gm-slot" aria-hidden="true" />)}
-            <small>{pickTwo ? "两个同色" : `三种不同颜色 · 已选 ${pick.length}/${want3}`}</small>
+            <small>{pickTwo ? (postTwo ? "两个同色 + 1 个别色（可不拿）" : "两个同色") : `三种不同颜色 · 已选 ${pick.length}/${want3}`}</small>
           </div>
         )}
         {canAct && pick.length > 0 && (
@@ -732,6 +771,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
         return (
           <Modal title="放要塞" onClose={() => setFortSheet(null)}>
             <div className="gm-sheet-card"><DevCard id={id} size="l" fort={f} me={me} /></div>
+            <p className="gm-hint">{o.remove ? "这张牌上正好 1 座对手的要塞，可以拔掉还给他。" : "放上要塞后，这张牌只有你能买或扣；3 座都堆在同一张上，就能在行动后直接征服它。"}</p>
             {o.remove && <ActionButton ok why="" onClick={() => void go({ type: "FORT", mode: "remove", id })}>拔掉 {v.players[f!.seat].name} 的要塞，还给他</ActionButton>}
             {o.place && <ActionButton ok why="" onClick={() => void go({ type: "FORT", mode: "place", id })}>放一座要塞{f ? `（叠成 ${f.n + 1} 座）` : ""} · 手里剩 {fortLeft - 1}</ActionButton>}
             {o.from.length > 0 && <p className="gm-hint">或者从别的牌上挪一座过来：</p>}
@@ -755,6 +795,35 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
               </ActionButton>
             ))}
             <ActionButton ghost ok={!busy} why="" onClick={() => { feel("tap"); void send({ type: "CONQUER_SKIP" }); }}>先不征服</ActionButton>
+          </div>
+        </div>
+      )}
+      {showPosts && (
+        <Modal title="贸易站" onClose={() => setShowPosts(false)}>
+          <p className="gm-hint">回合结束时（贵族之后），你买下的牌满足条件就自动插上家徽，从此一直有效。</p>
+          <ul className="gm-post-list">
+            {POSTS.map((_, i) => (
+              <li key={i} className={(mine.posts ?? []).includes(i) ? "mine" : ""}>
+                <PostNeed i={i} />
+                <div><b>{POST_TEXT[i].name}</b><small>{POST_TEXT[i].text}</small></div>
+                <span className="gm-post-coats">{v.players.map((p, seat) => (p.posts ?? []).includes(i) ? <i key={seat} style={{ background: SEAT_TONE[seat % 4] }} title={p.name} /> : null)}</span>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+      {myTurn && v.phase === "POST_GEM" && (
+        <div className="gm-modal" role="dialog" aria-label="贸易站送的宝石">
+          <div className="gm-modal-card">
+            <h3>贸易站：拿 1 个宝石</h3>
+            <p className="gm-hint">你买了一张牌，「买牌送宝石」给你 1 个（不能拿黄金）。</p>
+            <div className="gm-post-gems">
+              {COST_ORDER.filter((c) => v.bank[c] > 0).map((c) => (
+                <button key={c} type="button" className="gm-btn gm-post-gem" data-testid={"gm-postgem-" + c} disabled={busy} onClick={() => { feel("submit"); void send({ type: "POST_GEM", color: c }); }}>
+                  <Chip c={c} n={v.bank[c]} size="lg" /><span>{COLOR_NAME[c]}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -869,12 +938,13 @@ function OppChip({ p, seat, turn, auto, onClick }: { p: ViewPlayer; seat: number
   );
 }
 
-function MyArea({ p, seat, onReserved }: { p: ViewPlayer; seat: number; onReserved: (id: number) => void }) {
+function MyArea({ p, seat, forts, onReserved }: { p: ViewPlayer; seat: number; forts: number | null; onReserved: (id: number) => void }) {
   return (
     <section className="gm-me" aria-label="我的" data-seat={seat}>
       <div className="gm-me-head">
         <b>你</b>
         <strong className="gm-score big"><RollingNumber value={p.points} /><small> / {WIN_POINTS}</small></strong>
+        {forts !== null && <span className="gm-me-forts" title={`手里还有 ${forts} 座要塞`} style={{ ["--tone" as string]: SEAT_TONE[seat % 4] }}>{Array.from({ length: forts }, (_, i) => <i key={i} />)}{!forts && <small>要塞都在桌上</small>}</span>}
         <span className="gm-me-count">宝石 {total(p.gems)}/{HAND_LIMIT}</span>
         {p.nobles.length > 0 && <span className="gm-me-nobles">{p.nobles.map((id) => <NobleTile key={id} id={id} size="s" />)}</span>}
       </div>

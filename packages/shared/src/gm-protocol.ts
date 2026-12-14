@@ -42,7 +42,8 @@ export interface GMRoomSnapshot {
   rules: GMRules;
   view: GMView | null;
 }
-export interface GMRules { forts: boolean }
+/** 扩展模块：要塞、贸易站（二选一） */
+export interface GMRules { forts: boolean; posts?: boolean }
 
 export type GMLobbyAction =
   | { type: "ADD_BOT" }
@@ -64,4 +65,5 @@ export type GMClientCommand = { version: number } & (
   | { type: "FORT"; mode: "skip" }
   | { type: "CONQUER"; id: number }
   | { type: "CONQUER_SKIP" }
+  | { type: "POST_GEM"; color: Color }
 );
