@@ -313,6 +313,7 @@ interface GameClipSpec {
   focusY: number;
   /** 1=原始录屏已满屏；3=Playwright 录屏在左上角 1/3×1/3，需 300% 铺满 */
   fillScale: 1 | 3;
+  playbackRate?: number;
   transition: "slide" | "flip";
 }
 
@@ -342,7 +343,7 @@ const GAME_CLIPS: GameClipSpec[] = [
     zoomScale: 1.38,
     focusX: 50,
     focusY: 42,
-    fillScale: 1,
+    fillScale: 3,
     transition: "flip",
   },
   {
@@ -384,7 +385,7 @@ const GAME_CLIPS: GameClipSpec[] = [
     zoomScale: 1.4,
     focusX: 50,
     focusY: 52,
-    fillScale: 1,
+    fillScale: 3,
     transition: "slide",
   },
   {
@@ -398,7 +399,7 @@ const GAME_CLIPS: GameClipSpec[] = [
     zoomScale: 1.5,
     focusX: 50,
     focusY: 47,
-    fillScale: 1,
+    fillScale: 3,
     transition: "flip",
   },
   {
@@ -568,6 +569,7 @@ const GameClipScene: React.FC<{ clip: GameClipSpec; index: number }> = ({ clip, 
               <OffthreadVideo
                 src={staticFile(clip.file)}
                 startFrom={Math.round(clip.startSec * FPS)}
+                playbackRate={clip.playbackRate ?? 1}
                 muted
                 style={{
                   position: "absolute",
@@ -677,8 +679,8 @@ const PartyScene: React.FC = () => {
                   position: "absolute",
                   top: 0,
                   left: 0,
-                  width: "100%",
-                  height: "100%",
+                  width: "300%",
+                  height: "300%",
                   maxWidth: "none",
                   objectFit: "fill",
                 }}
