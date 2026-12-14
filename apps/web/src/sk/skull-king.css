@@ -390,3 +390,32 @@ button.sk-card { cursor: pointer; }
 .sk-suggest { text-align: center; font-size: 13px; color: var(--sk-mute); margin-top: -4px; }
 .sk-banner { pointer-events: none; }
 .sk-reveal { pointer-events: none; }
+
+/* ===== 2026-12-14 手牌按桌面宽度排开（修电脑/横屏两边被切）+ 特殊牌角标 + 手感 ===== */
+.sk-hand.fit { justify-content: safe center; overflow-x: auto; overflow-y: visible; scrollbar-width: none; padding: 20px 8px 4px; scroll-padding: 8px; }
+.sk-hand.fit::-webkit-scrollbar { display: none; }
+.sk-hand.fit .sk-card.sk-lg { --w: inherit; --h: inherit; }
+.sk-hand.fit .sk-card + .sk-card, .sk-hand.fit.n8 .sk-card + .sk-card, .sk-hand.fit.n9 .sk-card + .sk-card, .sk-hand.fit.n10 .sk-card + .sk-card { margin-left: var(--gap); }
+.sk-hand.fit .sk-card { transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.3, 1.2), box-shadow 0.16s, opacity 0.2s, filter 0.2s; }
+.sk-hand.fit .sk-card.sel { z-index: 3; transform: translateY(-16px) scale(1.04); }
+@media (hover: hover) {
+  .sk-hand-wrap.active .sk-hand.fit button.sk-card:not(.dim):not(.sel):hover { z-index: 2; transform: translateY(-8px); }
+}
+.sk-hand.fit button.sk-card:not(.dim):active { transform: translateY(-4px) scale(0.98); }
+/* 叠起来时也能看清：名字条只在选中/不叠时出现，角标永远在左上角 */
+.sk-hand.fit .sk-name { display: none; }
+.sk-hand.fit .sk-card.sel .sk-name, .sk-hand.fit.n1 .sk-name, .sk-hand.fit.n2 .sk-name, .sk-hand.fit.n3 .sk-name, .sk-hand.fit.n4 .sk-name { display: block; }
+.sk-card .sk-badge.sp { font-size: calc(var(--w) * 0.27); padding: 2px 3px; min-width: calc(var(--w) * 0.36); color: #fff; }
+.sk-card.kind-escape .sk-badge.sp { background: #4d5f73; }
+.sk-card.kind-pirate .sk-badge.sp { background: #9b2b22; }
+.sk-card.kind-tigress .sk-badge.sp { background: #b8601a; }
+.sk-card.kind-king .sk-badge.sp { background: #111; color: #f3d27a; box-shadow: 0 0 0 1px #c79a45; }
+.sk-card.kind-mermaid .sk-badge.sp { background: #13788a; }
+.sk-card.kind-kraken .sk-badge.sp { background: #5e1f55; }
+.sk-card.kind-whale .sk-badge.sp { background: #2f6390; }
+.sk-card.kind-loot .sk-badge.sp { background: #8c5e00; }
+/* 桌面/横屏：游戏区加宽，牌桌不再是窄条 */
+@media (min-width: 700px) and (min-height: 560px) {
+  .sk-table { max-width: 680px; }
+  .sk-trick .sk-card.sk-md { --w: 88px; --h: 128px; }
+}

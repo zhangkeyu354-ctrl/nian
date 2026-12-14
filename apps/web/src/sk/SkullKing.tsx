@@ -40,6 +40,43 @@ const storage = {
 };
 
 const SUIT_ICON: Record<Suit, string> = { green: "🦜", purple: "🗺️", yellow: "💰", black: "☠️" };
+/** 特殊牌左上角的单字角标：手牌叠在一起时也能一眼认出是什么（2026-12-14） */
+const SP_TAG: Record<string, string> = { escape: "逃", pirate: "盗", tigress: "虎", king: "王", mermaid: "鱼", kraken: "章", whale: "鲸", loot: "宝" };
+/**
+ * 手牌按「桌面实际宽度」排开（2026-12-14 修：原来按整个屏幕宽度算，电脑和横屏上桌面只有 560px，10 张牌两边被切掉还滑不动）。
+ * 每张牌至少露出 46%（够看清左上角的数字或角标）；地方够就不叠、还能放大。
+ */
+function useHandFit(n: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ w: number; gap: number }>({ w: 74, gap: 6 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const calc = () => {
+      const avail = el.clientWidth - 16;
+      if (avail <= 0) return;
+      const vh = window.innerHeight;
+      const maxW = el.clientWidth >= 520 ? (vh >= 760 ? 96 : 84) : vh >= 800 ? 80 : vh >= 700 ? 74 : 66;
+      const k = Math.max(1, n);
+      const w = Math.max(44, Math.min(maxW, k === 1 ? maxW : avail / (1 + 0.46 * (k - 1))));
+      const gap = k === 1 ? 0 : Math.min(6, (avail - k * w) / (k - 1));
+      setFit((f) => (Math.abs(f.w - w) < 0.5 && Math.abs(f.gap - gap) < 0.5 ? f : { w, gap }));
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    window.addEventListener("resize", calc);
+    // 万一还是放不下（极窄屏），手牌可以左右滑；电脑上滚轮也能左右滚
+    const wheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 1 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => { ro.disconnect(); window.removeEventListener("resize", calc); el.removeEventListener("wheel", wheel); };
+  }, [n]);
+  return { ref, style: { ["--w" as string]: fit.w + "px", ["--h" as string]: Math.round(fit.w * 1.46) + "px", ["--gap" as string]: fit.gap + "px" } };
+}
 const KIND_ICON: Record<string, string> = { escape: "🏳️", pirate: "🏴‍☠️", tigress: "🐯", king: "👑", mermaid: "🧜‍♀️", kraken: "🐙", whale: "🐋", loot: "🪙" };
 
 /* ---------------- 动画帧 ---------------- */
@@ -159,6 +196,7 @@ export function SKCard({ id, as, size = "md", selected, dim, onClick, testid }: 
       )}
       {art && <img className="sk-art" src={`/assets/skullking/cards/${c.key}.webp`} alt="" onError={() => setArt(false)} />}
       {art && c.kind === "suit" && <span className="sk-badge">{c.n}</span>}
+      {art && c.kind !== "suit" && <span className="sk-badge sp">{SP_TAG[c.kind]}</span>}
       {art && <span className="sk-name">{shortName(id)}</span>}
       {as && <span className={`sk-as ${as}`}>{as === "pirate" ? "当海盗" : "当逃跑"}</span>}
     </El>
@@ -746,6 +784,7 @@ function Table({ room, v }: { room: Room; v: SKView }) {
     return { kind: "bad", text: `多吃了 ${-need} 墩，这轮猜错了` };
   })();
   const hand = sortHand(v.hand);
+  const handFit = useHandFit(hand.length);
   useEffect(() => setSel(null), [v.turn, v.phase, v.hand.length]);
   const seats = [...v.players.map((p, i) => ({ i, p })), ...(v.ghost ? [{ i: v.players.length, p: null }] : [])];
   const play = (as?: "pirate" | "escape") => {
@@ -899,7 +938,7 @@ function Table({ room, v }: { room: Room; v: SKView }) {
             </button>
           </div>
         )}
-        <div className={`sk-hand n${Math.min(hand.length, 10)}`} style={{ ["--n" as string]: Math.max(hand.length, 1) }} data-testid="sk-hand">
+        <div ref={handFit.ref} className={`sk-hand fit n${Math.min(hand.length, 10)}`} style={{ ["--n" as string]: Math.max(hand.length, 1), ...handFit.style }} data-testid="sk-hand">
           {hand.map((id) => {
             const ok = !myTurn || v.legal.includes(id);
             return (
