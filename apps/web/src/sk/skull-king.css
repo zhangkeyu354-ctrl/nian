@@ -419,3 +419,13 @@ button.sk-card { cursor: pointer; }
   .sk-table { max-width: 680px; }
   .sk-trick .sk-card.sk-md { --w: 88px; --h: 128px; }
 }
+/* 上划出牌：竖直手势交给页面处理，横向仍可滑动手牌 */
+.sk-hand.fit { touch-action: pan-x; }
+.sk-hand-wrap.active .sk-hand.fit button.sk-card:not(.dim) { cursor: grab; }
+/* 打出按钮和金币按下的回弹 */
+.sk-bid-btn { transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.3, 1.4); }
+.sk-bid-btn:active { transform: scale(0.9); }
+.sk-bid-btn.on { transform: scale(1.1); }
+.sk-play-bar { animation: sk-bar-in 0.18s ease-out; }
+@keyframes sk-bar-in { from { opacity: 0; transform: translateY(8px); } }
+.sk-play-info .sk-tip { font-size: 11.5px; color: #b9a27a; opacity: 0.85; }

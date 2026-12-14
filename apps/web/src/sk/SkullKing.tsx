@@ -1,5 +1,5 @@
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import "../fonts/zcool-xiaowei.css";
 import "./skull-king.css";
@@ -772,6 +772,22 @@ function Table({ room, v }: { room: Room; v: SKView }) {
   const me = v.players[v.me];
   const myTurn = v.phase === "PLAY" && v.turn === v.me;
   const [peek, setPeek] = useState<number | null>(null);
+  // 出牌飞行：记下这张牌在手里的位置，桌上出现后从原位置飞过去
+  const flyFrom = useRef<{ id: number; rect: DOMRect } | null>(null);
+  useLayoutEffect(() => {
+    const f = flyFrom.current;
+    if (!f) return;
+    const el = document.querySelector(`.sk-trick [data-testid="sk-card-${f.id}"]`) as HTMLElement | null;
+    if (!el) return;
+    flyFrom.current = null;
+    const to = el.getBoundingClientRect();
+    const dx = f.rect.left + f.rect.width / 2 - (to.left + to.width / 2), dy = f.rect.top + f.rect.height / 2 - (to.top + to.height / 2);
+    const sc = f.rect.width / Math.max(1, to.width);
+    el.animate(
+      [{ transform: `translate(${dx}px, ${dy}px) scale(${sc})`, zIndex: 20 }, { transform: "translate(0,0) scale(1.08) rotate(-2deg)", offset: 0.8 }, { transform: "none" }],
+      { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" },
+    );
+  });
   const [tut, setTut] = useState(() => storage.get("sk:tut") !== "1");
   const best = v.trick.length ? resolveTrick(v.trick).winner : null;
   const wouldWin = sel !== null && myTurn ? resolveTrick([...v.trick, { seat: v.me, id: sel }]).winner === v.me : false;
@@ -787,11 +803,32 @@ function Table({ room, v }: { room: Room; v: SKView }) {
   const handFit = useHandFit(hand.length);
   useEffect(() => setSel(null), [v.turn, v.phase, v.hand.length]);
   const seats = [...v.players.map((p, i) => ({ i, p })), ...(v.ghost ? [{ i: v.players.length, p: null }] : [])];
-  const play = (as?: "pirate" | "escape") => {
-    if (sel === null) return;
-    if (CARDS[sel].kind === "tigress" && !as) return setTig(true);
+  const play = (as?: "pirate" | "escape", pick: number | null = sel) => {
+    if (pick === null || room.pending) return;
+    if (CARDS[pick].kind === "tigress" && !as) { setSel(pick); return setTig(true); }
     setTig(false);
-    void room.act({ type: "PLAY", id: sel, ...(as ? { as } : {}) });
+    const handEl = document.querySelector(`[data-testid="sk-hand"] [data-testid="sk-card-${pick}"]`);
+    if (handEl) flyFrom.current = { id: pick, rect: handEl.getBoundingClientRect() };
+    void room.act({ type: "PLAY", id: pick, ...(as ? { as } : {}) });
+  };
+  // 手牌往上一划 = 直接打出（点选 + 「打出」按钮照旧可用）
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const swipedAt = useRef(0);
+  const onHandDown = (e: React.PointerEvent) => {
+    const card = (e.target as HTMLElement).closest("button.sk-card") as HTMLElement | null;
+    const id = Number(card?.dataset.testid?.replace("sk-card-", ""));
+    swipe.current = card && Number.isFinite(id) ? { id, x: e.clientX, y: e.clientY } : null;
+  };
+  const onHandUp = (e: React.PointerEvent) => {
+    const sw = swipe.current;
+    swipe.current = null;
+    if (!sw || !myTurn) return;
+    const dy = e.clientY - sw.y, dx = Math.abs(e.clientX - sw.x);
+    if (dy > -50 || dx > 70) return;
+    if (!v.legal.includes(sw.id)) { return room.setError(`有${SUIT_NAME[v.lead!]}必须先跟${SUIT_NAME[v.lead!]}（特殊牌可以随时出）`); }
+    e.preventDefault();
+    swipedAt.current = Date.now();
+    play(undefined, sw.id);
   };
   const slotFor = (seat: number): Played | undefined => v.trick.find((p) => p.seat === seat);
   const status = (() => {
@@ -886,15 +923,19 @@ function Table({ room, v }: { room: Room; v: SKView }) {
         {v.phase === "BID" && !me.bidDone && (
           <div className="sk-panel bid" data-testid="sk-bid-panel">
             <div className="sk-hint">这一轮你能吃几墩？</div>
-            <div className="sk-suggest">按你这手牌，大概能吃 {estimateBid(v.hand, v.players.length)} 墩（仅供参考）</div>
+            <div className="sk-suggest">按你这手牌，大概能吃 {estimateBid(v.hand, v.players.length)} 墩（仅供参考）· 金币点两下直接确认</div>
             <div className="sk-bid-grid">
               {Array.from({ length: v.cards + 1 }, (_, k) => (
-                <button key={k} className={`sk-bid-btn${bid === k ? " on" : ""}`} onClick={() => setBid(k)} data-testid={`sk-bid-${k}`} aria-label={`${k} 墩`}>
+                <button key={k} className={`sk-bid-btn${bid === k ? " on" : ""}`} onClick={() => {
+                    // 再点一次已选中的金币 = 直接确认（少点一下）
+                    if (bid === k && !room.pending) { void room.act({ type: "BID", bid: k }); return; }
+                    setBid(k);
+                  }} data-testid={`sk-bid-${k}`} aria-label={`${k} 墩`}>
                   <img src={`/assets/skullking/ui/bid-${k}.webp`} alt="" />
                 </button>
               ))}
             </div>
-            <button className="sk-btn main wide" disabled={bid === null || room.pending} onClick={() => bid !== null && room.act({ type: "BID", bid })} data-testid="sk-bid-go">
+            <button className="sk-btn main wide" disabled={bid === null || room.pending} onClick={() => { if (bid === null) return; void room.act({ type: "BID", bid }); }} data-testid="sk-bid-go">
               {bid === null ? "先选个数" : `就猜 ${bid} 墩`}
             </button>
           </div>
@@ -931,6 +972,7 @@ function Table({ room, v }: { room: Room; v: SKView }) {
             <div className="sk-play-info">
               <b>{cardName(sel)}</b>
               <span>{explain(sel)}</span>
+              <small className="sk-tip">再点一下这张牌，或把牌往上一划，也能直接打出</small>
               <em className={wouldWin ? "win" : "lose"}>{CARDS[sel].kind === "tigress" ? "可以选当海盗或当逃跑" : wouldWin ? "打出去：现在是最大" : "打出去：压不过桌上的牌"}</em>
             </div>
             <button className={"sk-btn main tap" + (!room.pending ? " feel-can-act" : "")} disabled={room.pending} onClick={() => play()} data-testid="sk-play">
@@ -938,7 +980,7 @@ function Table({ room, v }: { room: Room; v: SKView }) {
             </button>
           </div>
         )}
-        <div ref={handFit.ref} className={`sk-hand fit n${Math.min(hand.length, 10)}`} style={{ ["--n" as string]: Math.max(hand.length, 1), ...handFit.style }} data-testid="sk-hand">
+        <div ref={handFit.ref} className={`sk-hand fit n${Math.min(hand.length, 10)}`} onPointerDown={onHandDown} onPointerUp={onHandUp} onPointerCancel={() => (swipe.current = null)} style={{ ["--n" as string]: Math.max(hand.length, 1), ...handFit.style }} data-testid="sk-hand">
           {hand.map((id) => {
             const ok = !myTurn || v.legal.includes(id);
             return (
@@ -951,9 +993,10 @@ function Table({ room, v }: { room: Room; v: SKView }) {
                 onClick={
                   myTurn
                     ? () => {
-                        if (!ok) return room.setError(`有${SUIT_NAME[v.lead!]}必须先跟${SUIT_NAME[v.lead!]}（特殊牌可以随时出）`);
+                        if (Date.now() - swipedAt.current < 500) return; // 上划出牌后浏览器补发的点击，忽略
+                        if (!ok) { return room.setError(`有${SUIT_NAME[v.lead!]}必须先跟${SUIT_NAME[v.lead!]}（特殊牌可以随时出）`); }
                         if (sel === id) play();
-                        else setSel(id);
+                        else { setSel(id); }
                       }
                     : undefined
                 }
