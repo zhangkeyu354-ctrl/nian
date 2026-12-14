@@ -434,3 +434,17 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
   .hall2-search { flex: 0 1 320px; }
   .hall2-people { flex: 0 1 420px; }
 }
+/* 顶栏「支持」：爱发电紫，和「加群」同一套立体按钮 */
+.hall2-tip-btn { display: inline-flex; align-items: center; gap: 4px; background: linear-gradient(180deg, #a07ae8, #8459d6) !important; color: #fff !important; }
+.hall2-tip-btn svg { color: #ffd6e4; }
+.hall2-top .hall2-brand { white-space: nowrap; flex-shrink: 0; }
+.hall2-actions { flex-shrink: 1; min-width: 0; }
+.hall2-actions .hall2-bell { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 430px) {
+  .hall2-actions { gap: 6px; }
+  .hall2-actions .hall2-bell { padding: 0 10px; }
+}
+@media (max-width: 360px) {
+  .hall2-actions .hall2-bell { padding: 0 8px; font-size: 12px; }
+  .hall2-tip-btn svg { display: none; }
+}
