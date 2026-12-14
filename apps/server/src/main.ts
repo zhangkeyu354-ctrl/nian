@@ -44,6 +44,7 @@ import { witchTownParty } from "./party-adapters/wt.ts";
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
+import { createStats } from "./stats.ts";
 import { extname, join, normalize, resolve } from "node:path";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -112,6 +113,9 @@ const PUBLIC_URL = (
 /** 长时间无人操作的房间自动清理（默认 24 小时）；同时存在的房间上限 */
 const ROOM_IDLE_MS = Number(process.env.DBD_ROOM_IDLE_HOURS ?? 24) * 3600_000;
 const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, "../feedback.jsonl")));
+// 每日访问统计：只存每天的汇总数字，不存任何个人信息（见 stats.ts）
+const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY);
+void stats.load();
 const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
 
@@ -273,6 +277,19 @@ const http = createServer((req, res) => {
         res.end(JSON.stringify({ ok: true, broadcast: siteBroadcast }));
       } catch { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: "格式不对" })); }
     });
+    return;
+  }
+  if (url.pathname === "/api/ping") {
+    void stats.handlePing(req, res);
+    return;
+  }
+  if (url.pathname === "/api/stats") {
+    if (!adminKeyOk(url)) {
+      res.statusCode = 403;
+      res.end("{}");
+      return;
+    }
+    stats.handleRead(res);
     return;
   }
   if (url.pathname === "/api/feedback") {
@@ -1049,10 +1066,27 @@ function livePlaying() {
   return out.sort((a, b) => b.players - a.players);
 }
 
+// 每日统计：每分钟看一眼哪些房间 2 分钟内有人操作、且至少 2 人在场，算作「这一局真正开玩了」；每 10 分钟存一次
+setInterval(() => {
+  const now = Date.now();
+  const active: Array<{ game: string; room: string }> = [];
+  for (const [name, members] of io.sockets.adapter.rooms) {
+    if (io.sockets.sockets.has(name) || members.size < 2) continue;
+    const t = lastActive.get(name);
+    if (!t || now - t > 2 * 60_000) continue;
+    const m = /^([a-z]{2,3}):/.exec(name);
+    const game = m ? (m[1] === "itb" ? "我是大老板" : GAME_PREFIX[m[1]]) : name.includes(":") ? undefined : "黎明杀机";
+    if (game) active.push({ game, room: name });
+  }
+  stats.sample(active, io.of("/").sockets.size);
+}, 60_000).unref();
+setInterval(() => void stats.save(), 10 * 60_000).unref();
+
 // 部署新版本时 Render 会给旧服务器发 SIGTERM，再等约 30 秒才强制关掉：
 // 先通过 /site 频道（每个页面都连着，不算进在线人数）推送「网站正在更新」，15 秒后再退出
 process.on("SIGTERM", () => {
   io.of("/site").emit("notice", "网站正在更新新版本，马上会断开，当前对局会中断；稍等 1 分钟后刷新页面即可");
   console.log("收到 SIGTERM：已提示玩家，15 秒后退出");
+  void stats.save();
   setTimeout(() => process.exit(0), 15000);
 });

@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-14-daily-stats-dev", dev: true, date: "2026-12-14", game: "全站", title: "每日统计（Claude，用户要求）", text: "新增 apps/server/src/stats.ts：POST /api/ping {d}（浏览器随机设备编号，localStorage site:device），服务端 HMAC(密钥+当天日期) 取前 12 位去重，只累加当天设备数；每分钟取 2 分钟内有操作且≥2 人的 socket 房间按游戏计开局数、记同时在线峰值。只存每日汇总，不存 IP/昵称/编号；单 IP 每分钟最多 20 次。GET /api/stats?key=（管理密钥，否则 403）。有 FEEDBACK_GITHUB_TOKEN/REPO 时每 10 分钟及 SIGTERM 写入私有仓库 Issue「网站每日统计」，启动时读回。状态页新增「每日统计」卡片：今天设备/开局/峰值、近 30 天柱状图、各游戏近 7/30 天开局排行。不写玩家公告。" },
   { id: "2026-12-14-un-polish-dev", dev: true, date: "2026-12-14", game: "UNO", title: "UNO 手感与界面修复（Claude）", text: "出牌乐观更新：点下即飞向弃牌堆、手牌按 FLIP 动画合拢，失败回滚；摸牌即时飞牌；style.css 全站按钮规则排除 .un-world（修 UNO 按钮超框、手机点后按钮停在悬停灰色）；无情版手牌计数移到操作栏不挡牌；三条玩家公告合并为一条「新游戏：UNO」。" },
   { id: "2026-12-14-un-flip-dev", dev: true, date: "2026-12-14", game: "UNO", title: "UNO Flip 翻转版（Claude）", text: "规则引擎加 flip 模式：112 张双面牌（亮面 +1/万能+2，暗面 +5/全员跳过/万能抽色，两面都有翻转），按种子随机配对亮暗面；翻转时手牌、牌堆、弃牌堆一起翻面，顶牌翻成万能时由出翻转的人选色；万能+2、万能抽色可质疑；叠加只限同种罚牌；Flip 计分。视角下发别人手牌朝外的一面和牌堆顶的另一面。界面：版本选择、Flip 开关、对手背面色块条、暗面紫色桌面、翻转整桌翻面动画。Flip 专属牌面暂为占位，等 Codex 美术。测试 26 项含 300 局 Flip 全人机。" },
   { id: "2026-12-14-un", date: "2026-12-14", game: "UNO", title: "新游戏：UNO", text: "经典版、无情版、Flip 翻转版三个版本都能玩！经典版可以开叠加、7 换 0 传、抢出等玩法；无情版 +6、+10 随便叠，手牌满 25 张出局；Flip 版打出翻转所有牌一起翻到更狠的暗面，还能看到别人手牌朝外的那一面。剩一张记得喊 UNO，没喊会被抓。人不够可以加人机。" },

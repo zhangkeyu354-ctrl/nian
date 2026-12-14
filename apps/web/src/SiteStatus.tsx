@@ -80,6 +80,7 @@ export function SiteStatus() {
                 : "现在没人在玩（有新版本会在 10 分钟内自动更新）"}
             </span>
           </section>
+          <DailyStats adminKey={key} />
           {hasActive && (
             <section className="status-card">
               <h2>谁在哪里</h2>
@@ -166,6 +167,77 @@ function BroadcastCard({ adminKey }: { adminKey: string }) {
         <button type="button" onClick={() => void post({ clear: true })}>撤回</button>
       </p>
       {msg && <p>{msg}</p>}
+    </section>
+  );
+}
+
+
+type Day = { day: string; devices: number; peak: number; rooms: Record<string, number> };
+/** 每日统计（2026-12-14）：近 30 天每天来了多少台设备、开了多少局、各游戏局数。只有汇总数字，没有个人信息 */
+function DailyStats({ adminKey }: { adminKey: string }) {
+  const [data, setData] = useState<{ days: Day[]; saved: boolean } | null>(null);
+  const [range, setRange] = useState<7 | 30>(7);
+  useEffect(() => {
+    fetch("/api/stats?key=" + encodeURIComponent(adminKey), { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setData(d))
+      .catch(() => {});
+  }, [adminKey]);
+  if (!data) return null;
+  const days = data.days.slice(-30);
+  const today = days[days.length - 1];
+  const yesterday = days[days.length - 2];
+  const shown = days.slice(-range);
+  const max = Math.max(1, ...days.map((d) => d.devices));
+  const total = (d?: Day) => (d ? Object.values(d.rooms).reduce((a, b) => a + b, 0) : 0);
+  const games: Record<string, number> = {};
+  for (const d of shown) for (const [g, n] of Object.entries(d.rooms)) games[g] = (games[g] ?? 0) + n;
+  const ranked = Object.entries(games).sort((a, b) => b[1] - a[1]);
+  const top = ranked[0]?.[1] ?? 1;
+  const bar = { height: 8, borderRadius: 4, background: "currentColor", opacity: 0.75 } as const;
+  return (
+    <section className="status-card">
+      <h2>每日统计</h2>
+      {days.length === 0 ? (
+        <p>从这次更新开始统计，明天就能看到第一天的数字。</p>
+      ) : (
+        <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, textAlign: "center", margin: "6px 0 12px" }}>
+            <div><b style={{ fontSize: 26 }}>{today?.devices ?? 0}</b><br /><small>今天来访设备</small></div>
+            <div><b style={{ fontSize: 26 }}>{total(today)}</b><br /><small>今天开局</small></div>
+            <div><b style={{ fontSize: 26 }}>{today?.peak ?? 0}</b><br /><small>同时在线最高</small></div>
+          </div>
+          {yesterday && <p style={{ margin: "0 0 10px" }}>昨天：{yesterday.devices} 台设备 · {total(yesterday)} 局 · 最高 {yesterday.peak} 人同时在线</p>}
+          <p style={{ margin: "0 0 6px" }}><b>近 30 天来访设备</b></p>
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: 2, height: 90 }} aria-label="近 30 天每天来访设备数">
+            {days.map((d) => (
+              <div key={d.day} title={`${d.day}：${d.devices} 台设备，${total(d)} 局`} style={{ flex: 1, minWidth: 3, maxWidth: 16, height: `${Math.max(2, (d.devices / max) * 100)}%`, borderRadius: "3px 3px 0 0", background: "currentColor", opacity: d === today ? 0.9 : 0.45 }} />
+            ))}
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, opacity: 0.7, margin: "4px 0 12px" }}>
+            <span>{days[0].day.slice(5)}</span><span>最高 {max}</span><span>{today?.day.slice(5)}</span>
+          </div>
+          <p style={{ margin: "0 0 6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <b>各游戏开局数</b>
+            <span>
+              {([7, 30] as const).map((r) => (
+                <button key={r} type="button" onClick={() => setRange(r)} style={{ marginLeft: 6, padding: "4px 10px", borderRadius: 8, fontWeight: range === r ? 700 : 400, opacity: range === r ? 1 : 0.6 }}>近 {r} 天</button>
+              ))}
+            </span>
+          </p>
+          {ranked.length === 0 ? <p>这段时间还没有开局</p> : ranked.map(([g, n]) => (
+            <div key={g} style={{ display: "grid", gridTemplateColumns: "6.5em 1fr 2.5em", alignItems: "center", gap: 8, margin: "4px 0" }}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g}</span>
+              <div style={{ ...bar, width: `${Math.max(3, (n / top) * 100)}%` }} />
+              <span style={{ textAlign: "right" }}>{n}</span>
+            </div>
+          ))}
+        </>
+      )}
+      <small>
+        只存每天的汇总数字，不存昵称、IP 或任何个人信息。「来访设备」按浏览器算，同一个人换手机或清空浏览器数据会多算一台；「开局」是至少 2 人在场并有操作的房间。
+        {!data.saved && " 注意：服务器没配置永久保存，网站重启后数字会清零。"}
+      </small>
     </section>
   );
 }

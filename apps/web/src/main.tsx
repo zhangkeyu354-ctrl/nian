@@ -59,6 +59,16 @@ const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({defa
 const ImTheBoss = lazy(() => import("./itb/ImTheBoss.tsx").then(m => ({default:m.ImTheBoss})));
 import { resumeIfDropped, watchRoom } from "./resume-guard.ts";
 const q = new URLSearchParams(location.search);
+// 每日统计（只数「今天有多少台设备打开过网站」）：浏览器里存一个随机编号，不含任何个人信息；失败不影响任何功能
+try {
+  let d = localStorage.getItem("site:device");
+  if (!d || !/^[a-z0-9]{16,40}$/i.test(d)) {
+    d = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("site:device", d);
+  }
+  const body = JSON.stringify({ d });
+  if (!navigator.sendBeacon?.("/api/ping", body)) void fetch("/api/ping", { method: "POST", body, keepalive: true }).catch(() => {});
+} catch {}
 const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:m.Xiabaiwang})));
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { HallNav } from "./HallNav.tsx";
