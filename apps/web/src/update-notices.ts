@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-14-hw-dock", date: "2026-12-14", game: "画物语", title: "画物语：修好电脑上人多时输入框和提交键看不见", text: "电脑或平板上 9 人以上时，左边分数栏太长把底部的线索输入框和提交键挤出了屏幕，现在分数栏可以自己滚动，输入框和按钮一直在。" },
+  { id: "2026-12-14-hw-dock-dev", dev: true, date: "2026-12-14", game: "画物语", title: "画物语宽屏底栏被挤出（Claude，玩家反馈）", text: "≥960×560 宽屏布局 grid-template-rows 为 auto 1fr，1fr 的最小值是内容高度，9–12 人时 .hw-players 竖排把第二行撑高超过 100dvh，.hw-game overflow:hidden 把 .hw-main 底部的 .hw-dock（线索输入+提交）切掉。改为 minmax(0,1fr)，.hw-players overflow-y:auto、.hw-main min-height:0。" },
   { id: "2026-12-14-un-fx-dev", dev: true, date: "2026-12-14", game: "UNO", title: "UNO 验收与特效升级（Claude）", text: "修：派对房顶栏把牌桌挤出屏幕（按实际剩余高度排）；Flip 暗面手牌不按颜色分组。特效：跳过/罚牌/UNO/出局在对应玩家头像上盖章，被锤被罚头像闪红晃动、自己被罚手牌区泛红，反转时方向环转一圈，万能选色和翻转从牌堆炸开颜色波，中央大字加暗色光晕。派对房进入/刷新/回房/局中加入检查通过。" },
   { id: "2026-12-14-un-hammer", date: "2026-12-14", game: "UNO", title: "UNO：锤子、出牌顺序和新特效", text: "有人剩一张没喊 UNO 时会亮红框，你这边出现「锤他」按钮，锤中罚他摸 2 张；每个对手头上标了出牌顺序（下家、2、3…），等待时也会提示还有几个人到你。跳过、罚牌、喊 UNO 的效果会直接打在那个人头上；修好派对房里手牌被挤出屏幕的问题。" },
   { id: "2026-12-14-un-hammer-dev", dev: true, date: "2026-12-14", game: "UNO", title: "UNO 锤子与出牌顺序（Claude）", text: "对手栏按出牌方向从下家排起并标序号；等待提示显示再过几人到你；CATCH 改为操作栏大号锤子按钮，锤中在目标头像播放抡锤动画、冲击环、+2 和新音效；有人可被锤时人机延迟 2.4–3.2 秒出手，给真人留出时间。" },

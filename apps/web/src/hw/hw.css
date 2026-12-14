@@ -331,13 +331,13 @@
 
 /* ---------- 电脑 / 平板宽屏：同屏，分数在左 ---------- */
 @media (min-width: 960px) and (min-height: 560px) {
-  .hw-game { display: grid; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 20px; padding: 10px 24px 0; }
+  .hw-game { display: grid; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 20px; padding: 10px 24px 0; }
   .hw-top { grid-column: 1 / -1; }
-  .hw-players { grid-row: 2; flex-direction: column; overflow: visible; margin-top: 10px; }
+  .hw-players { grid-row: 2; flex-direction: column; overflow-x: hidden; overflow-y: auto; min-height: 0; margin-top: 2px; padding: 10px 2px 12px; }
   .hw-players li { flex: none; max-width: none; padding: 8px 12px 10px; }
   .hw-pname { font-size: 14px; }
   .hw-players b { font-size: 20px; }
-  .hw-main { grid-row: 2; grid-column: 2; }
+  .hw-main { grid-row: 2; grid-column: 2; min-height: 0; }
   .hw-clue { max-width: 720px; }
   .hw-clue q { font-size: 28px; }
   .hw-grid { --cols: 6; max-width: min(1100px, calc((100dvh - 290px) / 1.5 * 6 + 40px)); gap: 14px; }
