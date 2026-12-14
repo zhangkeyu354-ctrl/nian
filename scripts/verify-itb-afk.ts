@@ -1,0 +1,131 @@
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, type Browser } from "playwright";
+
+const PORT = 3780 + Math.floor(Math.random() * 100);
+const BASE = `http://127.0.0.1:${PORT}`;
+const OUT = join("output", "itb-afk");
+mkdirSync(OUT, { recursive: true });
+const dataDir = mkdtempSync(join(tmpdir(), "itb-afk-e2e-"));
+const partyDir = mkdtempSync(join(tmpdir(), "itb-afk-party-"));
+
+const srv = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
+  env: { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1", ITB_DATA_DIR: dataDir, PARTY_DATA_DIR: partyDir },
+  stdio: "ignore",
+});
+
+async function waitServer() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const r = await fetch(`${BASE}/api/health`);
+      if (r.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error("server did not start");
+}
+
+async function phone(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const errs: string[] = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  return { ctx, page, errs };
+}
+
+async function main() {
+  await waitServer();
+  const browser = await chromium.launch();
+  const allErrs: string[] = [];
+  try {
+    const p1 = await phone(browser);
+    const p2 = await phone(browser);
+    const p3 = await phone(browser);
+    const p4 = await phone(browser);
+
+    await p1.page.goto(`${BASE}/?game=itb`);
+    await p1.page.locator("input").first().fill("房主甲");
+    await p1.page.getByRole("button", { name: "创建私人房间" }).click();
+    await p1.page.waitForURL(/room=[A-Z0-9]{5}/);
+    const code = new URL(p1.page.url()).searchParams.get("room")!;
+
+    for (const [p, nm] of [[p2, "玩家乙"], [p3, "玩家丙"], [p4, "玩家丁"]] as const) {
+      await p.page.goto(`${BASE}/?game=itb&room=${code}`);
+      await p.page.locator("input").first().fill(nm);
+      await p.page.getByRole("button", { name: "加入房间" }).click();
+      await p.page.getByRole("button", { name: /准备/ }).waitFor({ timeout: 8000 });
+      await p.page.getByRole("button", { name: /准备/ }).click();
+    }
+    await p1.page.getByRole("button", { name: /开始/ }).click();
+    await p1.page.locator(".itb-game").waitFor({ timeout: 10000 });
+    await p2.page.locator(".itb-game").waitFor({ timeout: 10000 });
+
+    // 2. 非房主点房主甲 -> 发起投票
+    await p2.page.locator(".itb-hand-counts span", { hasText: "房主甲" }).click();
+    await p2.page.locator(".itb-afk-sheet").waitFor({ timeout: 5000 });
+    await p2.page.screenshot({ path: join(OUT, "01-sheet-nonhost.png") });
+    await p2.page.getByRole("button", { name: /发起投票/ }).click();
+
+    // 3. 房主甲点「我还在！」取消
+    await p1.page.locator(".itb-afk-vote").waitFor({ timeout: 5000 });
+    await p1.page.screenshot({ path: join(OUT, "02-vote-target.png") });
+    console.log("被投者看到我还在:", await p1.page.getByRole("button", { name: "我还在！" }).isVisible());
+    await p1.page.getByRole("button", { name: "我还在！" }).click();
+    await p1.page.locator(".itb-afk-vote").waitFor({ state: "detached", timeout: 5000 });
+    console.log("点我还在后投票取消:", true);
+
+    // 4. 投票接替房主甲 -> 房主交给玩家乙
+    await p2.page.locator(".itb-hand-counts span", { hasText: "房主甲" }).click();
+    await p2.page.getByRole("button", { name: /发起投票/ }).click();
+    await p3.page.locator(".itb-afk-vote").waitFor({ timeout: 5000 });
+    await p3.page.screenshot({ path: join(OUT, "03-vote-bar.png") });
+    await p3.page.getByRole("button", { name: "同意" }).click();
+
+    await p1.page.getByTestId("itb-kicked").waitFor({ timeout: 8000 });
+    await p1.page.screenshot({ path: join(OUT, "04-kicked-normal.png") });
+    const ktxt = await p1.page.getByTestId("itb-kicked").innerText();
+    console.log("被移出页显示正确:", ktxt.includes("你已被移出本局") && ktxt.includes("回到我是大老板大厅"));
+    console.log("托管标签显示:", await p2.page.locator(".itb-hand-counts span", { hasText: "房主甲" }).locator(".itb-tag-bot").isVisible());
+
+    // 5. 刷新 + 断网重连
+    await p1.page.reload();
+    await p1.page.getByTestId("itb-kicked").waitFor({ timeout: 8000 });
+    console.log("刷新后仍显示被移出:", true);
+    await p1.ctx.setOffline(true);
+    await new Promise((r) => setTimeout(r, 600));
+    await p1.ctx.setOffline(false);
+    await new Promise((r) => setTimeout(r, 1500));
+    const stillK = await p1.page.getByTestId("itb-kicked").isVisible();
+    console.log("断网重连仍被移出:", stillK);
+
+    // 6. 换设备同名重进
+    const p5 = await phone(browser);
+    await p5.page.goto(`${BASE}/?game=itb&room=${code}`);
+    await p5.page.locator("input").first().fill("房主甲");
+    await p5.page.getByRole("button", { name: "加入房间" }).click();
+    await new Promise((r) => setTimeout(r, 1000));
+    console.log("换设备同名认领被拒:", (await p5.page.locator("body").innerText()).includes("人机在打"));
+
+    // 7. 新房主直接接替玩家丙
+    await p2.page.locator(".itb-hand-counts span", { hasText: "玩家丙" }).click();
+    await p2.page.getByRole("button", { name: "让人机接替他" }).click();
+    await p3.page.getByTestId("itb-kicked").waitFor({ timeout: 8000 });
+    console.log("新房主直接接替生效:", true);
+
+    for (const p of [p1, p2, p3, p4, p5]) allErrs.push(...p.errs);
+    console.log("页面报错:", allErrs.length ? allErrs.join("; ") : "无");
+  } finally {
+    await browser.close();
+    srv.kill();
+    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(partyDir, { recursive: true, force: true });
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  srv.kill();
+  process.exit(1);
+});

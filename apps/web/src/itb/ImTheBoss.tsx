@@ -14,16 +14,19 @@ import {
 } from "../../../../packages/im-the-boss/src/index.ts";
 import "./itb.css";
 
+interface ITBAfkVote { target: string; by: string; yes: string[]; need: number; expiresAt: number }
 interface Snap {
   code: string;
   version: number;
   host: string;
-  players: { id: string; name: string; ready: boolean; bot?: boolean }[];
+  players: { id: string; name: string; ready: boolean; bot?: boolean; connected?: boolean }[];
   self: string | null;
   state: State | null;
   started: boolean;
   pendingDeadline?: number | null;
   negotiationDeadline?: number | null;
+  vote?: ITBAfkVote | null;
+  kicked?: boolean;
 }
 interface Ack {
   ok: boolean;
@@ -134,6 +137,7 @@ function nextSixSpaces(marker: number, closed: number[]): { step: number; space:
 
 /** 派对房会传入 code/token；单独打开时从网址和本机存储读取。 */
 export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
+  const [afkTarget, setAfkTarget] = useState<string | null>(null);
   const query = new URLSearchParams(location.search);
   const code = (credentials.code ?? query.get("room") ?? "").toUpperCase();
   const inParty = !!credentials.code;
@@ -682,6 +686,21 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     );
   }
 
+  // 被移出页
+  if (snap?.kicked) {
+    return (
+      <main className="itb-wrap itb-entry itb-kicked-page">
+        <div className="itb-kicked-card" data-testid="itb-kicked">
+          <h2>你已被移出本局</h2>
+          <p className="itb-muted">
+            {credentials.code ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}
+          </p>
+          {!credentials.code && <a className="itb-primary" href="/?game=itb">回到我是大老板大厅</a>}
+        </div>
+      </main>
+    );
+  }
+
   // 加入房间页
   if (!snap || !self) {
     return (
@@ -942,25 +961,49 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   );
 
   /** 电脑宽屏右栏：所有玩家的投资人、手牌数、回合/老板标记。 */
+  const doAfk = async (action: { type: "TAKEOVER"; target: string } | { type: "VOTE_KICK"; target: string } | { type: "VOTE_NO" }) => {
+    const a = await call("itb:afk", { code, token, action });
+    if (!a.ok) setMessage(a.error ?? "操作失败");
+    else setAfkTarget(null);
+  };
+  const isHost = snap.host === self.id;
+  const finished = state.phase === "finished";
+  const vote = snap.vote ?? null;
+  const afkPlayer = afkTarget && !finished ? snap.players.find(p => p.id === afkTarget && !p.bot) : null;
+  const voteNeedFor = (targetId: string) => {
+    const others = snap.players.filter(p => !p.bot && p.id !== targetId).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  };
+  const nameOf = (id: string) => snap.players.find(p => p.id === id)?.name ?? "";
+
   const colorOf = (id?: string) => SEAT_COLORS[Math.max(0, state.seats.findIndex(p => p.id === id)) % SEAT_COLORS.length];
   const playersPanel = (
     <section className="itb-side-players">
       <h3>玩家</h3>
-      {state.seats.map(p => (
-        <div
-          key={p.id}
-          className={`itb-side-player ${p.id === self.id ? "me" : ""} ${(state.phase === "negotiation" ? p.id === state.boss : p.id === state.turn) ? "acting" : ""}`}
-          style={{ ["--pc" as string]: colorOf(p.id) }}
-        >
-          <b>
-            {p.id === state.boss ? "👑 " : p.id === state.turn && state.phase !== "negotiation" ? "▶ " : ""}
-            {p.name}
-            {p.id === self.id ? "（你）" : ""}
-          </b>
-          <span className="itb-side-fams">{p.investors.map(f => showFamily(f, "sm"))}</span>
-          <small>🃏 {p.id === self.id ? p.hand.length : (p.handCount ?? "?")}</small>
-        </div>
-      ))}
+      {state.seats.map(p => {
+        const rp = snap.players.find(x => x.id === p.id);
+        const isTakenOver = !!rp?.bot && !/^🤖|^人机/.test(rp.name);
+        const isOffline = !!rp && !rp.bot && rp.connected === false;
+        const tappable = !finished && p.id !== self.id && !!rp && !rp.bot;
+        return (
+          <div
+            key={p.id}
+            className={`itb-side-player ${p.id === self.id ? "me" : ""} ${tappable ? "tappable" : ""} ${(state.phase === "negotiation" ? p.id === state.boss : p.id === state.turn) ? "acting" : ""}`}
+            style={{ ["--pc" as string]: colorOf(p.id) }}
+            onClick={tappable ? () => setAfkTarget(p.id) : undefined}
+          >
+            <b>
+              {p.id === state.boss ? "👑 " : p.id === state.turn && state.phase !== "negotiation" ? "▶ " : ""}
+              {p.name}
+              {p.id === self.id ? "（你）" : ""}
+              {isTakenOver && <span className="itb-tag-bot">托管</span>}
+              {isOffline && <span className="itb-tag-off">离线</span>}
+            </b>
+            <span className="itb-side-fams">{p.investors.map(f => showFamily(f, "sm"))}</span>
+            <small>🃏 {p.id === self.id ? p.hand.length : (p.handCount ?? "?")}</small>
+          </div>
+        );
+      })}
       {state.publicInvestors.length > 0 && (
         <div className="itb-side-player">
           <b>公共（未分发）</b>
@@ -974,6 +1017,29 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     <main className={`itb-wrap itb-game ${wide ? "is-wide" : ""}`} style={{ ["--itb-dock-h" as string]: `${dockH}px`, ["--itb-head-h" as string]: `${headH}px` }}>
       {/* 顶栏和状态条一起吸顶，滚动时状态条不会被顶栏压住 */}
       <div className="itb-head-stick" ref={headRef}>
+      {vote && (
+        <div className="itb-afk-vote" role="status">
+          {vote.target === self.id ? (
+            <>
+              <span>大家觉得你可能挂机了…</span>
+              <button type="button" className="itb-afk-btn-primary" onClick={() => void doAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span>{nameOf(vote.by)} 发起投票：让人机接替 {nameOf(vote.target)}（{vote.yes.length}/{vote.need}）</span>
+              <div className="itb-afk-vote-acts">
+                {vote.by === self.id ? (
+                  <button type="button" onClick={() => void doAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : vote.yes.includes(self.id) ? (
+                  <button type="button" onClick={() => void doAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button type="button" className="itb-afk-btn-primary" onClick={() => void doAfk({ type: "VOTE_KICK", target: vote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {/* 极简顶栏 */}
       <header className="itb-top">
         <a href="/" aria-label="返回大厅">←</a>
@@ -1230,12 +1296,43 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
           <div className="itb-strip-head">
             <h3>六大家族归属</h3>
             <div className="itb-hand-counts">
-              {state.seats.map(p => (
-                <span key={p.id} className={p.id === state.turn ? "active" : ""}>
-                  {p.name} 🃏{p.id === self.id ? p.hand.length : (p.handCount ?? "?")}
-                </span>
-              ))}
+              {state.seats.map((p, idx) => {
+                const rp = snap.players.find(x => x.id === p.id);
+                const isTakenOver = !!rp?.bot && !/^🤖|^人机/.test(rp.name);
+                const isOffline = !!rp && !rp.bot && rp.connected === false;
+                const tappable = !finished && p.id !== self.id && !!rp && !rp.bot;
+                return (
+                  <span
+                    key={p.id}
+                    data-testid={`itb-seat-${idx}`}
+                    className={(p.id === state.turn ? "active" : "") + (tappable ? " tappable" : "")}
+                    onClick={tappable ? () => setAfkTarget(p.id) : undefined}
+                  >
+                    {p.name} 🃏{p.id === self.id ? p.hand.length : (p.handCount ?? "?")}
+                    {isTakenOver && <em className="itb-tag-bot">托管</em>}
+                    {isOffline && <em className="itb-tag-off">离线</em>}
+                  </span>
+                );
+              })}
             </div>
+            {afkPlayer && (
+              <div className="itb-afk-backdrop" onClick={() => setAfkTarget(null)}>
+                <div className="itb-afk-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
+                  <h3>{afkPlayer.name} 好像挂机了？</h3>
+                  <p className="itb-afk-desc">{isHost ? "接替后，人机会替他打完这局。" : "发起投票并过半后，人机会替他打完这局。"}</p>
+                  <div className="itb-afk-actions">
+                    {isHost ? (
+                      <button type="button" className="itb-afk-btn-danger" onClick={() => void doAfk({ type: "TAKEOVER", target: afkPlayer.id })}>让人机接替他</button>
+                    ) : (
+                      <button type="button" className="itb-afk-btn-danger" onClick={() => void doAfk({ type: "VOTE_KICK", target: afkPlayer.id })}>
+                        发起投票让人机接替（需要 {voteNeedFor(afkPlayer.id)} 票）
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setAfkTarget(null)}>取消</button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
           <div className="itb-portrait-strip">
             {FAMILIES.map(f => {
