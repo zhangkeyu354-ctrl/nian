@@ -423,3 +423,46 @@
 .du-fan { gap: 6px; }
 .du-fan + .du-fan { margin-top: 8px; }
 .du-hand .du-card.sel { transform: translateY(calc(var(--hw, 58px) * -.28)); }
+
+/* 挂机处理（系统字体，匹配反转王牌紫蓝配色） */
+.du-opp-head.tappable { cursor: pointer; border-radius: 10px; }
+.du-opp-head.tappable:hover { background: rgba(255, 255, 255, 0.08); }
+.du-tag-bot, .du-tag-off {
+  display: inline-block; margin-left: 3px; padding: 1px 4px; border-radius: 5px;
+  font: 700 9.5px/1.2 system-ui, -apple-system, sans-serif; font-style: normal; vertical-align: middle;
+}
+.du-tag-bot { background: #22c55e; color: #052e16; }
+.du-tag-off { background: #64748b; color: #fff; }
+.du-afk-vote {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 4px 10px 0; padding: 8px 12px; border-radius: 12px;
+  background: #fef3c7; border: 2px solid #d97706; color: #1f2937;
+  font: 600 13px/1.35 system-ui, -apple-system, sans-serif; position: relative; z-index: 20;
+}
+.du-afk-vote-msg { flex: 1; min-width: 150px; }
+.du-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.du-afk-btn {
+  border: 1.5px solid #cbd5e1; background: #fff; color: #1f2937;
+  border-radius: 8px; padding: 5px 10px; font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif; cursor: pointer;
+}
+.du-afk-btn.pri { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.du-afk-modal {
+  position: fixed; inset: 0; z-index: 80; background: rgba(15, 12, 30, 0.62);
+  display: flex; align-items: flex-end; justify-content: center; padding: 12px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.du-afk-card {
+  width: 100%; max-width: 400px; background: #1e1b33; color: #f8fafc;
+  border: 1.5px solid #4c3f7a; border-radius: 18px; padding: 18px 16px 22px;
+}
+.du-afk-card h3 { margin: 0 0 8px; font-size: 18px; }
+.du-afk-tip { margin: 0 0 14px; font-size: 13.5px; color: #cbd5e1; line-height: 1.5; }
+.du-afk-acts { display: flex; flex-direction: column; gap: 8px; }
+.du-kicked { min-height: 70dvh; display: grid; place-items: center; padding: 16px; font-family: system-ui, -apple-system, sans-serif; }
+.du-kicked-card {
+  width: 100%; max-width: 340px; text-align: center; background: #1e1b33; color: #f8fafc;
+  border: 1.5px solid #4c3f7a; border-radius: 18px; padding: 24px 18px;
+}
+.du-kicked-card h2 { margin: 0 0 10px; font-size: 22px; }
+.du-kicked-note { margin: 0 0 18px; font-size: 14px; color: #cbd5e1; line-height: 1.5; }
+.du-kicked-card a.du-btn { display: inline-block; text-decoration: none; }
