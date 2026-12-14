@@ -337,13 +337,22 @@ def athlete(b, t):
             )
     elif t < 154:
         line("四张原版地图", 188, 63, t - 51)
-        slide = smooth((t - 96) / 16)
+        # Keep both boards fully legible between the staggered passes.
         for i, board in enumerate(boards):
-            x = 193 + 334 * (i % 2) + 750 * (i // 2 - slide)
-            if -190 < x < 910:
-                y = 697 + 130 * (1 - ease((t - 54 - i % 2 * 3) / 14))
-                put(board, x, y, board.width, (-1) ** i * 1.3)
-                line(tracks[i][1], 1180, 49, t - 55, gold, x=x)
+            pair, side = divmod(i, 2)
+            sign = 1 - 2 * side
+            phase = t - 54 - 50 * pair - side * 2
+            slide = smooth((t - 94 - side * 3) / 17)
+            x = 193 + 334 * side + 760 * (pair - slide)
+            if not -200 < x < 920:
+                continue
+            entrance = 1 - ease((phase + 5 * pair) / 16)
+            beat = sin(pi * clamp(phase / 49))
+            y = 693 + sign * (118 * entrance - 14 * sin(phase * 0.125))
+            angle = sign * (6 * entrance + 2.6 * cos(phase * 0.095))
+            zoom = 0.90 + 0.11 * beat + 0.09 * pair - 0.12 * entrance
+            put(board, x, y, board.width * zoom, angle)
+            line(tracks[i][1], 1180, 49, phase + pair * 8, gold, x=x)
     else:
         u = t - 154
         line("要跟我单挑？", 230, 78, u)
@@ -356,6 +365,27 @@ def athlete(b, t):
         flash(u - 57)
     flash(t - 54)
     flash(t - 154)
+
+
+@lru_cache(60)
+def map_mask(h):
+    # Feather the edges where the phone viewport cuts through adjacent rooms.
+    y, x = np.ogrid[:h, :720]
+    v = np.clip(np.minimum(y, h - 1 - y) / 54, 0, 1)
+    u = np.clip((np.minimum(x, 719 - x) - 26) / 96, 0, 1)
+    center = np.clip((np.abs(y - h * 0.365) - h * 0.123) / 36, 0, 1)
+    fade = (1 - center + center * u) * v
+    # Fade partial room names already clipped in the phone viewport.
+    for level, edge, reach in [
+        (0.071, x, 139),
+        (0.095, 719 - x, 88),
+        (0.44, x, 34),
+        (0.72, x, 98),
+    ]:
+        vertical = np.clip((np.abs(y - h * level) - 32) / 42, 0, 1)
+        horizontal = np.clip((edge - reach) / 42, 0, 1)
+        fade = np.minimum(fade, np.maximum(vertical, horizontal))
+    return Image.fromarray((255 * fade * fade * (3 - 2 * fade)).astype("uint8"))
 
 
 def draw(f):
@@ -453,13 +483,16 @@ def draw(f):
     elif j == 6:
         athlete(b, t)
     elif j == 7:
-        line("黎明杀机", 115, 52, t, "#ecab78")
-        line("等我来救你！", 247, 78, t - 2)
-        if t < 69:
-            show(b, (21, 251, 369, 391), 640, 536, t, 1)
-        else:
-            show(b, (79, 157, 313, 291), 612, 536, t - 54, -1)
-        show(b, (116, 473, 273, 613), 340, 893, t - 7 if t > 7 else 0, -3)
+        # The game itself draws both result messages on this continuous map.
+        board = detail(b, (0, 146, 390, 626))
+        w = 720 + round(28 * smooth(t / 119))
+        h = round(w * board.height / board.width)
+        board = board.resize((w, h), Image.Resampling.LANCZOS)
+        left = (w - 720) // 2
+        board = board.crop((left, 0, left + 720, h))
+        im.paste(board, (0, 665 - h // 2), map_mask(h))
+        line("黎明杀机", 77, 52, t, "#ecab78")
+        line("等我来救你！", 172, 78, t - 2)
         line("晚了，挂上了。", 1156, 70, t - 72, "#ff8063")
         flash(t - 69)
     elif j == 8:
