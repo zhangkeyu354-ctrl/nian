@@ -204,6 +204,7 @@ export function WitchTown(party: { code?: string; token?: string } = {}) {
       say("座位已在其他设备登录");
     });
     socket.connect();
+    if (socket.connected) { setConn("online"); void rejoin(); }
     const back = () => { if (document.visibilityState === "visible" && !socket.connected) socket.connect(); };
     document.addEventListener("visibilitychange", back);
     return () => { stopGuard(); socket.removeAllListeners(); socket.disconnect(); document.removeEventListener("visibilitychange", back); };
