@@ -1,0 +1,7 @@
+brotli==1.2.1
+fonttools==4.63.0
+imageio-ffmpeg==0.8.2
+numpy==2.4.6
+opencv-python-headless==5.1.0.95
+pillow==12.2.0
+resvg_py==0.5.0
