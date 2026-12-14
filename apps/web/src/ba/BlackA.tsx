@@ -50,7 +50,9 @@ function CountUp({to}:{to:number}){const [v,setV]=useState(0);useEffect(()=>{if(
 function Result({snap,ready}: {snap:BASnapshot;ready:(v:boolean)=>Promise<string|null>}){const [error,setError]=useState(''),[busy,setBusy]=useState(false);const result=snap.round?.result;if(!result)return null;const black=result.blackTeam,other=result.otherTeam;const teamScore=(ids:readonly number[])=>ids.reduce((n,id)=>n+result.ledger[id].finalScore,0);const loserIndex=result.winningTeam==='BLACK_A'?1:0;const shaved=result.shavedPenalty[loserIndex];return <section className="ba-result feel-phase-in"><span className="ba-eyebrow">本局结算 · 第 {snap.roundId} 局</span><h2>{result.winningTeam==='BLACK_A'?'黑A队获胜':'普通队获胜'}</h2><div className="ba-team-scores"><div className={result.winningTeam==='BLACK_A'?'ba-win feel-win-celebrate':''}>黑A队<strong><CountUp to={teamScore(black)}/></strong></div><div className={result.winningTeam!=='BLACK_A'?'ba-win feel-win-celebrate':''}>普通队<strong><CountUp to={teamScore(other)}/></strong></div></div><p>胜负依据：{result.reason==='BLACK_LEAD_30'?'黑A队领先至少30分':result.reason==='OTHER_HOLDS'?'黑A队未领先30分':result.reason==='SOLO_30'?'独狼达到30分且非末游':'独狼未满足获胜条件'}</p><div className="ba-ledger feel-stagger"><div className="ba-ledger-head"><span>玩家</span><span>实抓</span><span>余牌</span><span>转移</span><span>最终</span></div>{result.ledger.map((x,i)=><div key={i} style={staggerStyle(i)}><span>{snap.players[i]?.name} · {black.includes(i)?'黑A':'普通'} · 第{snap.round?.finishedOrder.indexOf(i)!+1}名</span><span>{x.capturedScore}</span><span>{x.remainderScore}</span><span>{x.transferIn-x.transferOut>0?'+':''}{x.transferIn-x.transferOut}</span><strong><RollingNumber value={x.finalScore}/></strong></div>)}</div><div className="ba-result-audit">{result.earlyEnd?<p>同队两人都已出完，本局立即结束。最后一墩归 {snap.players[snap.round?.finishedOrder[1]??0]?.name}；{(result.remainderRecipients??[]).map(r=>`${snap.players[r.from]?.name}的余牌${r.to===r.from?'压得过，归自己':`压不过，归 ${snap.players[r.to]?.name}`}`).join('；')}。末游按剩余牌数判定（剩得多者为末游）。</p>:<p>最后一墩归三游 {snap.players[snap.round?.finishedOrder[2]??2]?.name}；末游余牌归 {snap.players[result.remainderRecipient]?.name}。</p>}<p>败方实抓 {result.teamZeroCaptured[loserIndex]?"0 分":"有分"}；基础 {result.teamZeroBase[loserIndex]?"0 分":"有分"}。{shaved?"本局被剃光头，下局每笔抽 4 张。":snap.options.advanceExchange?"下局每笔抽 2 张。":"本房关闭跨局交换。"}</p><p>基础总分 100；头游收 30，末游缴 30。{black.length===1?`独狼门槛按${snap.options.soloScoreBasis==='BASE'?'基础分':'最终分'}计算。`:""}</p></div>{snap.self===null?<p className="ba-note">正在观战，等待四位玩家开启下一局。</p>:<button className="ba-result-next" disabled={busy||snap.players[snap.self]?.ready} onClick={async()=>{setBusy(true);const nextError=await ready(true);setBusy(false);setError(nextError??'')}}>{snap.players[snap.self]?.ready?"已准备，等待其他玩家":"准备下一局"}</button>}{error&&<p role="alert" className="ba-error">{error}</p>}</section>}
 function GameRoom({code,token}:{code:string;token?:string}){
   const {theme,toggle:toggleTheme}=useBATheme();
-  const {snap,error,connected,socket,claim,ready,configure,addBot,kick,action,leave}=useBARoom(code,{token});
+  const {snap,error,connected,socket,claim,ready,configure,addBot,kick,action,afk,leave}=useBARoom(code,{token});
+  const [afkTarget,setAfkTarget]=useState<number|null>(null);
+  const [afkBusy,setAfkBusy]=useState(false);
   const [selected,setSelected]=useState<string[]>([]),[drawIndices,setDrawIndices]=useState<number[]>([]),[descending,setDescending]=useState(false),[group,setGroup]=useState(savedGroup),[busy,setBusy]=useState(false),[localError,setLocalError]=useState(''),[seconds,setSeconds]=useState(0),[hintIndex,setHintIndex]=useState(0),[soundOn,setSoundOn]=useState(soundEnabled());
   const previous=useRef<BASnapshot|null>(null);
   const [fx,setFx]=useState<{key:number;type:string;label:string;from:string}|null>(null),[gain,setGain]=useState<{key:number;text:string}|null>(null),[shake,setShake]=useState(0);
@@ -95,8 +97,83 @@ function GameRoom({code,token}:{code:string;token?:string}){
   const exchangeLogs=snap?.exchangeLogs?.length?snap.exchangeLogs:exchange?.logs??[];
   const drawnSources=useMemo(()=>{const m:Record<string,string>={};for(const log of exchange?.logs??[])for(const id of log.drawn??[])m[id]=Array.from(snap?.players[log.loser]?.name??'').slice(0,2).join('');return m},[exchange?.logs,snap?.players]);
   if(!snap)return <main className="ba-app"><a href="/">← 游戏大厅</a><p>{error||'正在连接房间…'}</p></main>;
-  return <TokenRoomLifecycle socket={socket} game="ba" code={code} host={!token && self !== null && snap.players[self]?.id === snap.hostId} buttonClass="ba-leave" tokenKey={"ba-seat-" + code}><main className={`ba-app ba-theme-${theme}`}><header className="ba-top"><a href="/" aria-label="返回游戏大厅">←</a><div><small>双黑A五十K · 网站规则 V1.1</small><strong>房间 {snap.code} · 第 {snap.roundId||1} 局</strong></div><button className="ba-theme-toggle" aria-label={theme==='dark'?'切换明亮配色':'切换深绿配色'} onClick={toggleTheme}>{theme==='dark'?'☼':'☾'}</button><button className="ba-sound-toggle" aria-label={soundOn?'关闭音效':'开启音效'} aria-pressed={soundOn} onClick={()=>{const next=!soundOn;setSoundOn(next);setSoundEnabled(next);unlockSound()}}>{soundOn?'♪':'♪̸'}</button><span>{connected?'● 在线':'○ 重连中'}</span></header>{(snap.phase==='LOBBY'||self===null)?<Lobby snap={snap} claim={claim} ready={ready} configure={configure} addBot={addBot} kick={kick}/>:snap.phase==='RESULT'?<Result snap={snap} ready={ready}/>:<>
-    <div className="ba-opponents">{snap.players.filter(p=>p.seat!==self).map(p=><div key={p.id} className={`ba-opponent ${round?.currentActor===p.seat?'ba-turn':''}`}>{snap.phase==='PLAY'&&round?.currentActor===p.seat&&<span className={`ba-clock ${snap.deadline&&seconds<=10?'ba-clock-urgent':''}`} aria-label="正在出牌">{snap.deadline?seconds:'出牌中'}</span>}<span>{p.name}</span>{snap.phase==='PLAY'&&(round?.handCounts[p.seat]??99)>0&&(round?.handCounts[p.seat]??99)<=5&&<em className="ba-low">报牌</em>}<strong><img src="/assets/black-a-510k/cards/back.webp" alt=""/> {snap.phase==='EXCHANGE'?exchange?.handCounts[p.seat]:round?.handCounts[p.seat]} 张</strong><small>实抓 {round?.capturedScores[p.seat]??0}分</small>{snap.phase==='PLAY'&&round&&<div className="ba-opponent-recent"><RecentPlayBadge play={round.recentPlays?.[p.seat]}/></div>}</div>)}</div>
+  const isHost = self !== null && snap.players[self]?.id === snap.hostId;
+  const voteNeedFor = (targetSeat: number) => {
+    const humans = snap.players.filter((p, idx) => idx !== targetSeat && !p.bot).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (a: { type: 'TAKEOVER'; seat: number } | { type: 'VOTE_KICK'; seat: number } | { type: 'VOTE_NO' }) => {
+    if (afkBusy) return;
+    setAfkBusy(true);
+    const e = await afk(a);
+    setAfkBusy(false);
+    if (e) setLocalError(e);
+    else setAfkTarget(null);
+  };
+  return <TokenRoomLifecycle socket={socket} game="ba" code={code} host={!token && isHost} buttonClass="ba-leave" tokenKey={"ba-seat-" + code}><main className={`ba-app ba-theme-${theme}`}><header className="ba-top"><a href="/" aria-label="返回游戏大厅">←</a><div><small>双黑A五十K · 网站规则 V1.1</small><strong>房间 {snap.code} · 第 {snap.roundId||1} 局</strong></div><button className="ba-theme-toggle" aria-label={theme==='dark'?'切换明亮配色':'切换深绿配色'} onClick={toggleTheme}>{theme==='dark'?'☼':'☾'}</button><button className="ba-sound-toggle" aria-label={soundOn?'关闭音效':'开启音效'} aria-pressed={soundOn} onClick={()=>{const next=!soundOn;setSoundOn(next);setSoundEnabled(next);unlockSound()}}>{soundOn?'♪':'♪̸'}</button><span>{connected?'● 在线':'○ 重连中'}</span></header>{snap.kicked ? (
+    <section className="ba-kicked" data-testid="ba-kicked">
+      <div className="ba-kicked-card">
+        <h2>你已被移出本局</h2>
+        {token ? (
+          <p className="ba-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+        ) : (
+          <>
+            <p className="ba-kicked-note">你的座位已由人机接替继续完成本局。</p>
+            <a className="ba-primary" href="/?game=ba">回到双黑A五十K大厅</a>
+          </>
+        )}
+      </div>
+    </section>
+  ) : (snap.phase==='LOBBY'||self===null)?<Lobby snap={snap} claim={claim} ready={ready} configure={configure} addBot={addBot} kick={kick}/>:snap.phase==='RESULT'?<Result snap={snap} ready={ready}/>:<>
+    {snap.vote && (
+      <div className="ba-afk-vote" data-testid="ba-afk-vote" role="status">
+        {snap.vote.target === self ? (
+          <>
+            <span className="ba-afk-vote-msg">大家觉得你可能挂机了…</span>
+            <button className="ba-afk-btn pri" data-testid="ba-afk-here" disabled={afkBusy} onClick={() => void sendAfk({ type: 'VOTE_NO' })}>我还在！</button>
+          </>
+        ) : (
+          <>
+            <span className="ba-afk-vote-msg">
+              {snap.players[snap.vote.by]?.name} 发起投票：让人机接替 {snap.players[snap.vote.target]?.name}（{snap.vote.yes.length}/{snap.vote.need}）
+            </span>
+            <div className="ba-afk-vote-acts">
+              {snap.vote.by === self ? (
+                <button className="ba-afk-btn" data-testid="ba-afk-cancel" disabled={afkBusy} onClick={() => void sendAfk({ type: 'VOTE_NO' })}>撤回</button>
+              ) : snap.vote.yes.includes(self) ? (
+                <button className="ba-afk-btn" data-testid="ba-afk-no" disabled={afkBusy} onClick={() => void sendAfk({ type: 'VOTE_NO' })}>改为不同意</button>
+              ) : (
+                <button className="ba-afk-btn pri" data-testid="ba-afk-yes" disabled={afkBusy} onClick={() => void sendAfk({ type: 'VOTE_KICK', seat: snap.vote!.target })}>同意</button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    )}
+    <div className="ba-opponents">{snap.players.filter(p=>p.seat!==self).map(p=>{
+      const isTakenOver = !!p.bot && !p.name.startsWith('人机') && !p.name.startsWith('🤖');
+      const isOffline = !p.bot && !p.online;
+      const tappable = !p.bot && (snap.phase==='PLAY'||snap.phase==='EXCHANGE');
+      return <div key={p.id} data-testid={`ba-seat-${p.seat}`} className={`ba-opponent ${round?.currentActor===p.seat?'ba-turn':''} ${tappable?'tappable':''}`} onClick={tappable?()=>setAfkTarget(p.seat):undefined}>{snap.phase==='PLAY'&&round?.currentActor===p.seat&&<span className={`ba-clock ${snap.deadline&&seconds<=10?'ba-clock-urgent':''}`} aria-label="正在出牌">{snap.deadline?seconds:'出牌中'}</span>}<span>{p.name}{isTakenOver&&<em className="ba-tag-bot">托管</em>}{!isTakenOver&&isOffline&&<em className="ba-tag-off">离线</em>}</span>{snap.phase==='PLAY'&&(round?.handCounts[p.seat]??99)>0&&(round?.handCounts[p.seat]??99)<=5&&<em className="ba-low">报牌</em>}<strong><img src="/assets/black-a-510k/cards/back.webp" alt=""/> {snap.phase==='EXCHANGE'?exchange?.handCounts[p.seat]:round?.handCounts[p.seat]} 张</strong><small>实抓 {round?.capturedScores[p.seat]??0}分</small>{snap.phase==='PLAY'&&round&&<div className="ba-opponent-recent"><RecentPlayBadge play={round.recentPlays?.[p.seat]}/></div>}</div>;
+    })}</div>
+    {afkTarget !== null && snap.players[afkTarget] && (
+      <div className="ba-afk-modal" role="dialog" aria-label="挂机处理" data-testid="ba-afk-sheet" onClick={() => setAfkTarget(null)}>
+        <div className="ba-afk-card" onClick={(e) => e.stopPropagation()}>
+          <h3>{snap.players[afkTarget].name} 好像挂机了？</h3>
+          <p className="ba-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+          <div className="ba-afk-acts">
+            {isHost ? (
+              <button className="ba-primary" data-testid="ba-afk-takeover" disabled={afkBusy} onClick={() => void sendAfk({ type: 'TAKEOVER', seat: afkTarget })}>让人机接替他</button>
+            ) : (
+              <button className="ba-primary" data-testid="ba-afk-vote-btn" disabled={afkBusy} onClick={() => void sendAfk({ type: 'VOTE_KICK', seat: afkTarget })}>
+                发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+              </button>
+            )}
+            <button onClick={() => setAfkTarget(null)}>取消</button>
+          </div>
+        </div>
+      </div>
+    )}
     {snap.phase==='PLAY'&&round?<>
       {exchangeLogs.length>0&&round.trickId<=2&&<div className="ba-exchange-logs">{exchangeLogs.map((log,i)=><div key={i} className="ba-exchange-log-row"><span>{snap.players[log.winner]?.name} ↔ {snap.players[log.loser]?.name}：</span>{log.drawn?<><span>抽</span>{log.drawn.map(id=><MiniCard key={'d'+id} id={id}/>)}{log.returned&&log.returned.length>0&&<><span>还</span>{log.returned.map(id=><MiniCard key={'r'+id} id={id}/>)}</>}</>:<span>抽 {log.drawnCount} 张、还 {log.returnedCount} 张</span>}</div>)}</div>}
       <div className={`ba-table ${shake?"ba-shake":""}`} key={shake||undefined} onClick={e=>{if(!(e.target as HTMLElement).closest(".ba-card"))setSelected([])}}>{fx&&fx.label&&<div key={fx.key} className={`ba-fx ba-fx-${fx.type}`} aria-hidden="true"><span>{fx.label}</span></div>}{gain&&<div key={gain.key} className="ba-gain" aria-hidden="true">{gain.text}</div>}<div className="ba-table-label">{round.lastPlay?`${snap.players[round.lastPlay.actor]?.name} · ${typeName[classify(round.lastPlay.cards)?.type??'']??'出牌'}`:'新墩 · 请领出'}<span>本墩 {round.tableScore} 分</span></div><div className={`ba-table-cards ba-from-${fx?.from??"opp"}`} key={(round.lastPlay?.cards??[]).join()}>{(round.lastPlay?.cards??[]).map((id,i)=><span key={id} className="ba-fly" style={{animationDelay:`${i*28}ms`}}><Card id={id}/></span>)}</div><div className="ba-table-foot">{canPlay?'轮到你出牌':`等待 ${snap.players[round.currentActor??0]?.name??'结算'}`}{snap.deadline?` · ${seconds}秒`:''}</div></div>

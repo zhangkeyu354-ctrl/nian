@@ -139,3 +139,46 @@
 .ba-app .ba-card-drawn.ba-selected{box-shadow:0 0 0 2.5px #d9483b,0 8px 15px #061e1f}
 .ba-app .ba-drawn-tag{background:#d9483b;color:#fff;font-size:8.5px;max-width:calc(100% - 4px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ba-batch-note{font-style:normal;font-size:12px;color:var(--ba-accent)}
+
+/* 挂机处理（系统字体，匹配双黑A五十K深绿牌桌配色） */
+.ba-opponent.tappable { cursor: pointer; }
+.ba-opponent.tappable:hover { filter: brightness(1.08); }
+.ba-tag-bot, .ba-tag-off {
+  display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 5px;
+  font: 700 10px/1.2 system-ui, -apple-system, sans-serif; font-style: normal; vertical-align: middle;
+}
+.ba-tag-bot { background: #16a34a; color: #fff; }
+.ba-tag-off { background: #64748b; color: #fff; }
+.ba-afk-vote {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 4px 10px; padding: 8px 12px; border-radius: 12px;
+  background: #fef9c3; border: 2px solid #ca8a04; color: #1c1917;
+  font: 600 13px/1.35 system-ui, -apple-system, sans-serif;
+}
+.ba-afk-vote-msg { flex: 1; min-width: 150px; }
+.ba-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.ba-afk-btn {
+  border: 1.5px solid #cbd5e1; background: #fff; color: #1c1917;
+  border-radius: 8px; padding: 5px 10px; font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif; cursor: pointer;
+}
+.ba-afk-btn.pri { background: #15803d; border-color: #15803d; color: #fff; }
+.ba-afk-modal {
+  position: fixed; inset: 0; z-index: 80; background: rgba(6, 20, 14, 0.65);
+  display: flex; align-items: flex-end; justify-content: center; padding: 12px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.ba-afk-card {
+  width: 100%; max-width: 400px; background: #102a1f; color: #f0fdf4;
+  border: 1.5px solid #2a5e47; border-radius: 18px; padding: 18px 16px 22px;
+}
+.ba-afk-card h3 { margin: 0 0 8px; font-size: 18px; }
+.ba-afk-tip { margin: 0 0 14px; font-size: 13.5px; color: #bbf7d0; line-height: 1.5; }
+.ba-afk-acts { display: flex; flex-direction: column; gap: 8px; }
+.ba-kicked { min-height: 70dvh; display: grid; place-items: center; padding: 16px; font-family: system-ui, -apple-system, sans-serif; }
+.ba-kicked-card {
+  width: 100%; max-width: 340px; text-align: center; background: #102a1f; color: #f0fdf4;
+  border: 1.5px solid #2a5e47; border-radius: 18px; padding: 24px 18px;
+}
+.ba-kicked-card h2 { margin: 0 0 10px; font-size: 22px; }
+.ba-kicked-note { margin: 0 0 18px; font-size: 14px; color: #bbf7d0; line-height: 1.5; }
+.ba-kicked-card a.ba-primary { display: inline-block; text-decoration: none; padding: 10px 20px; border-radius: 10px; font-weight: 700; }

@@ -6,6 +6,7 @@ import type { Settlement } from '../../../../packages/black-a-510k/src/settlemen
 
 export type BARecentPlay = { kind: 'PLAY'; cards: string[]; trickId: number } | { kind: 'PASS'; trickId: number } | null;
 export interface BAExchangeLog { winner:number; loser:number; count:number; drawnCount:number; returnedCount:number; drawn:string[]|null; returned:string[]|null }
+export interface BAVoteState { target:number; by:number; yes:number[]; need:number; expiresAt:number }
 export interface BASnapshot {
   code:string;seriesId:string;roundId:number;version:number;phase:'LOBBY'|'PLAY'|'EXCHANGE'|'RESULT'|'ABORTED';
   self:number|null;hostId:string|null;players:{id:string;name:string;seat:number;ready:boolean;online:boolean;bot:boolean}[];
@@ -14,6 +15,8 @@ export interface BASnapshot {
   round:{phase:'PLAY'|'RESULT';version:number;turnId:number;trickId:number;currentActor:number|null;hand:string[]|null;handCounts:number[];capturedScores:number[];tableCards:string[];tableScore:number;lastPlay:{actor:number;cards:string[]}|null;recentPlays:BARecentPlay[];finishedOrder:number[];result:Settlement|null}|null;
   exchange:{phase:'DRAW_PENDING'|'RETURN_PENDING'|'COMPLETE';transactionIndex:number;transactionCount:number;pair:{winner:number;loser:number;count:number}|null;completed:number;hand:string[]|null;handCounts:number[];returnCount:number|null;drawCount:number|null;faceDownCount:number;drawnIds:string[]|null;batch?:boolean;logs:BAExchangeLog[]}|null;
   exchangeLogs?:BAExchangeLog[];
+  vote?:BAVoteState|null;
+  kicked?:boolean;
 }
 type Ack<T>={ok:true}&T|{ok:false;error:string};
 const tokenKey=(code:string)=>'ba-seat-'+code;
@@ -58,5 +61,6 @@ export function useBARoom(code:string, credentials?: { token?: string }){
     const r=await callAction<{snapshot:BASnapshot}>({code,token:credentials?.token ?? get(tokenKey(code)),roundId:snap.roundId,actionId:crypto.randomUUID(),expectedVersion:snap.version,turnId:snap.round?.turnId,transactionIndex:snap.exchange?.transactionIndex,action:a});
     if(r.ok)accept(r.snapshot);return r.ok?null:r.error;
   };
-  return {snap,error,connected,socket:socket(),claim,ready,configure,addBot,kick,action,leave};
+  const afk=async(a:{type:'TAKEOVER';seat:number}|{type:'VOTE_KICK';seat:number}|{type:'VOTE_NO'})=>{const r=await call<{snapshot:BASnapshot}>('ba:afk',{code,token:credentials?.token ?? get(tokenKey(code)),action:a});if(r.ok)accept(r.snapshot);return r.ok?null:r.error};
+  return {snap,error,connected,socket:socket(),claim,ready,configure,addBot,kick,action,afk,leave};
 }
