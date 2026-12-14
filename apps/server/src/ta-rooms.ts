@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wri
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { autoMove, botMove, waitingFor, createGame, reduce, viewFor, type Command, type State } from "../../../packages/menace/src/index.ts";
-import { TA_EVENTS, type TAClientCommand, type TALobbyAction, type TARoomSnapshot } from "../../../packages/shared/src/ta-protocol.ts";
+import { TA_EVENTS, type TAAfkAction, type TAAfkVote, type TAClientCommand, type TALobbyAction, type TARoomSnapshot } from "../../../packages/shared/src/ta-protocol.ts";
 import type { Ack } from "../../../packages/shared/src/protocol.ts";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -12,10 +12,10 @@ const MAX_PLAYERS = 8;
 const fail = (c: string): never => { throw new Error(c); };
 const TEXT: Record<string, string> = {
   NO_ROOM: "房间不存在，请检查房间号。", NOT_SEATED: "请先加入房间。", ROOM_FULL: "房间已满（最多 8 人）。", ALREADY_STARTED: "游戏已经开始了。", HOST_ONLY: "只有房主可以这样做。", NOT_STARTED: "游戏还没开始。", NAME_REQUIRED: "请填写昵称。", TA_COUNT: "需要 4–8 人。", TOO_MANY_ROOMS: "服务器房间太多，请稍后再试。",
-  NOT_YOUR_TURN: "还没轮到你。", MUST_ACT: "你还有可执行的行动，不能跳过。", BRAIN_DAMAGE: "脑损伤：你必须重复上一名船员的行动类型。", CANNOT_PLAY: "你现在不能打出行动牌。", BAD_TARGET: "这个目标不合法。", BAD_ABILITY: "现在不能使用这个能力。", NEED_DISCARD: "需要先选一张要弃的牌。", VETO_FORCED: "这是最后一张牌，否决必须在此使用。", WAITING: "请等待其他玩家完成选择。", BAD: "操作无效。",
+  NOT_YOUR_TURN: "还没轮到你。", MUST_ACT: "你还有可执行的行动，不能跳过。", BRAIN_DAMAGE: "脑损伤：你必须重复上一名船员的行动类型。", CANNOT_PLAY: "你现在不能打出行动牌。", BAD_TARGET: "这个目标不合法。", BAD_ABILITY: "现在不能使用这个能力。", NEED_DISCARD: "需要先选一张要弃的牌。", VETO_FORCED: "这是最后一张牌，否决必须在此使用。", WAITING: "请等待其他玩家完成选择。", VOTE_ACTIVE: "当前已有正在进行的托管投票。", BAD: "操作无效。",
 };
 interface PlayerFile { playerId: string; token: string; name: string; bot?: boolean }
-export interface TARoomFile { game: "menace"; code: string; createdAt: string; stage: "lobby" | "game"; hostId: string | null; players: PlayerFile[]; mode: "basic" | "advanced"; round: number; seed: number; lineup: string[]; commands: Command[]; snapshot?: State; version?: number }
+export interface TARoomFile { game: "menace"; code: string; createdAt: string; stage: "lobby" | "game"; hostId: string | null; players: PlayerFile[]; mode: "basic" | "advanced"; round: number; seed: number; lineup: string[]; commands: Command[]; snapshot?: State; version?: number; vote?: { target: string; by: string; yes: string[]; expiresAt: number } | null; kicked?: string[] }
 
 export class TARoom {
   state: State | null = null;
@@ -26,6 +26,64 @@ export class TARoom {
   get code() { return this.file.code; }
   private me(token: string) { return (token ? this.file.players.find((x) => x.token === token) : undefined) ?? fail("NOT_SEATED"); }
   idByToken(token: string | null | undefined) { return token ? (this.file.players.find((p) => p.token === token)?.playerId ?? null) : null; }
+  hostId(): string | null { return this.file.players.find((p) => !p.bot)?.playerId ?? null; }
+  isKicked(token: string | null | undefined): boolean { return !!token && !!this.file.kicked?.includes(token); }
+  voteNeed(target: string): number {
+    const others = this.file.players.filter((p) => !p.bot && p.playerId !== target).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  }
+  expireVote(now = Date.now()): boolean {
+    if (this.file.vote && now >= this.file.vote.expiresAt) {
+      this.file.vote = null;
+      return true;
+    }
+    return false;
+  }
+  private takeover(target: string) {
+    const p = this.file.players.find((x) => x.playerId === target);
+    if (!p || p.bot) fail("BAD");
+    this.file.kicked = [...(this.file.kicked ?? []), p.token].slice(-40);
+    p.bot = true;
+    p.token = randomBytes(18).toString("base64url");
+    this.file.vote = null;
+    this.file.hostId = this.hostId();
+  }
+  afk(token: string, action: TAAfkAction, now = Date.now()) {
+    this.expireVote(now);
+    const me = this.me(token).playerId;
+    if (this.file.stage !== "game" || !this.state || this.state.phase === "over") fail("BAD");
+    if (action?.type === "TAKEOVER") {
+      if (me !== this.hostId()) fail("HOST_ONLY");
+      const target = String(action.target ?? "");
+      if (!target || target === me) fail("BAD");
+      this.takeover(target);
+      return;
+    }
+    if (action?.type === "VOTE_KICK") {
+      const target = String(action.target ?? "");
+      if (!target || target === me) fail("BAD");
+      const tp = this.file.players.find((p) => p.playerId === target);
+      if (!tp || tp.bot) fail("BAD");
+      const v = this.file.vote;
+      if (v) {
+        if (v.target !== target) fail("VOTE_ACTIVE");
+        if (!v.yes.includes(me)) v.yes.push(me);
+      } else {
+        this.file.vote = { target, by: me, yes: [me], expiresAt: now + 60_000 };
+      }
+      if (this.file.vote && this.file.vote.yes.length >= this.voteNeed(target)) this.takeover(target);
+      return;
+    }
+    if (action?.type === "VOTE_NO") {
+      const v = this.file.vote;
+      if (!v) return;
+      if (v.target === me || v.by === me) { this.file.vote = null; return; }
+      v.yes = v.yes.filter((id) => id !== me);
+      if (!v.yes.length) this.file.vote = null;
+      return;
+    }
+    fail("BAD");
+  }
   claim(name: string) {
     const clean = name.trim().slice(0, 12); if (!clean) fail("NAME_REQUIRED");
     if (this.file.stage === "game") fail("ALREADY_STARTED");
@@ -35,7 +93,7 @@ export class TARoom {
     this.file.players.push({ playerId, token, name: clean }); this.file.hostId ??= playerId; return token;
   }
   lobby(token: string, a: TALobbyAction) {
-    const me = this.me(token); if (me.playerId !== this.file.hostId) fail("HOST_ONLY");
+    const me = this.me(token); if (me.playerId !== this.hostId()) fail("HOST_ONLY");
     const over = this.state?.phase === "over"; if (this.file.stage === "game" && !over) fail("ALREADY_STARTED");
     if (a?.type === "SET_MODE") { if (a.mode !== "basic" && a.mode !== "advanced") fail("BAD"); this.file.mode = a.mode; }
     else if (a?.type === "ADD_BOT") { if (this.file.players.length >= MAX_PLAYERS) fail("ROOM_FULL"); const n = this.file.players.filter((p) => p.bot).length + 1; this.file.players.push({ playerId: "bot" + randomBytes(3).toString("hex"), token: randomBytes(18).toString("base64url"), name: "人机" + n, bot: true }); }
@@ -44,15 +102,15 @@ export class TARoom {
       const n = this.file.players.length; if (n < 4 || n > 8) fail("TA_COUNT");
       const ids = this.file.players.map((p) => p.playerId);
       for (let i = n - 1; i > 0; i--) { const j = randomInt(i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-      this.file.lineup = ids; this.file.seed = randomInt(2 ** 31); this.file.commands = []; delete this.file.snapshot; this.file.round += 1; this.file.stage = "game";
+      this.file.lineup = ids; this.file.seed = randomInt(2 ** 31); this.file.commands = []; delete this.file.snapshot; this.file.vote = null; this.file.kicked = []; this.file.round += 1; this.file.stage = "game";
       this.state = createGame(n, this.file.seed, this.file.mode);
     } else fail("BAD");
   }
   apply(token: string, cmd: TAClientCommand) {
     const me = this.me(token).playerId; const s = this.state ?? fail("NOT_STARTED");
     const seat = this.file.lineup.indexOf(me); if (seat < 0) fail("NOT_SEATED");
-    if (cmd?.t === "force" && me !== this.file.hostId) fail("HOST_ONLY");
-    if (cmd?.t === "auto") { if (me !== this.file.hostId) fail("HOST_ONLY"); const target = this.file.lineup.indexOf(String(cmd.player)); const st = s as State; if (target < 0 || (this.connections.get(String(cmd.player)) ?? 0) > 0 || !waitingFor(st).includes(target)) fail("BAD"); const before = st; const next = autoMove(before, target); this.state = next; this.file.commands = this.file.commands; this.autos(before, next); return; }
+    if (cmd?.t === "force" && me !== this.hostId()) fail("HOST_ONLY");
+    if (cmd?.t === "auto") { if (me !== this.hostId()) fail("HOST_ONLY"); const target = this.file.lineup.indexOf(String(cmd.player)); const st = s as State; if (target < 0 || (this.connections.get(String(cmd.player)) ?? 0) > 0 || !waitingFor(st).includes(target)) fail("BAD"); const before = st; const next = autoMove(before, target); this.state = next; this.file.commands = this.file.commands; this.autos(before, next); return; }
     const c = { ...cmd, seat } as Command; this.state = reduce(s as State, c); if (this.file.snapshot) this.file.snapshot = this.state; else this.file.commands.push(c);
   }
   private discussionTried: State | undefined;
@@ -75,11 +133,16 @@ export class TARoom {
   botDelay() { return this.state?.phase === "review" ? 2000 : this.state?.phase === "accuse" ? 5000 : this.state?.phase === "resolve" ? 150 : 600; }
   /** 代操作不进命令重放：存档改存整局快照 */
   private autos(_a: State, b: State) { this.file.snapshot = b; }
-  snapshot(me: string | null): TARoomSnapshot {
-    const seat = me ? this.file.lineup.indexOf(me) : -1;
-    return { code: this.code, stage: this.file.stage, hostId: this.file.hostId, mySeat: me, mode: this.file.mode, round: this.file.round, version: this.file.version ?? 0,
-      players: this.file.players.map((p) => ({ playerId: p.playerId, name: p.name, connected: !!p.bot || (this.connections.get(p.playerId) ?? 0) > 0, host: p.playerId === this.file.hostId })),
-      seats: this.file.lineup, view: this.state && seat >= 0 ? viewFor(this.state, seat) : null };
+  snapshot(me: string | null, now = Date.now(), token?: string | null): TARoomSnapshot {
+    this.expireVote(now);
+    const kicked = !me && this.isKicked(token);
+    const host = this.hostId();
+    const seat = !kicked && me ? this.file.lineup.indexOf(me) : -1;
+    const v = this.file.vote && this.file.stage === "game" && this.state && this.state.phase !== "over" ? this.file.vote : null;
+    const vote: TAAfkVote | null = !kicked && v ? { target: v.target, by: v.by, yes: [...v.yes], need: this.voteNeed(v.target), expiresAt: v.expiresAt } : null;
+    return { code: this.code, stage: this.file.stage, hostId: host, mySeat: kicked ? null : me, mode: this.file.mode, round: this.file.round, version: this.file.version ?? 0,
+      players: this.file.players.map((p) => ({ playerId: p.playerId, name: p.name, connected: !!p.bot || (this.connections.get(p.playerId) ?? 0) > 0, host: p.playerId === host, ...(p.bot ? { bot: true } : {}) })),
+      seats: this.file.lineup, view: !kicked && this.state && seat >= 0 ? viewFor(this.state, seat) : null, vote, ...(kicked ? { kicked: true } : {}) };
   }
 }
 
@@ -161,12 +224,12 @@ export function attachMenace(io: Server, dataDir: string, opts: { maxRooms: numb
       gates.set(room, (room.file.version ?? 0) + 1);
     }
   };
-  const snapshot = (room: TARoom, seat: string | null): TARoomSnapshot => {
+  const snapshot = (room: TARoom, seat: string | null, tok?: string | null): TARoomSnapshot => {
     const version = gates.get(room);
-    if (version === undefined) return room.snapshot(seat);
+    if (version === undefined) return room.snapshot(seat, Date.now(), tok);
     const clients = viewers(room);
     const ready = clients.filter(id => (sceneVersions.get(id) ?? -1) >= version).length;
-    return { ...room.snapshot(seat), sceneGate: { version, ready, total: clients.length } };
+    return { ...room.snapshot(seat, Date.now(), tok), sceneGate: { version, ready, total: clients.length } };
   };
   const drive = (room: TARoom) => {
     if (gates.has(room) || pending.has(room.code)) return;
@@ -209,6 +272,7 @@ export function attachMenace(io: Server, dataDir: string, opts: { maxRooms: numb
   };
   const lifecycle = tokenRoomLifecycle(io, "ta", store.rooms, dataDir, sockRoom, {
     seatSession: true,
+    hostId: room => room.hostId(),
     save: room => store.save(room),
     remove: room => {
       rmSync(join(dataDir, room.code + ".json"), { force: true });
@@ -226,9 +290,19 @@ export function attachMenace(io: Server, dataDir: string, opts: { maxRooms: numb
     }
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
-      if (sock) sock.emit(TA_EVENTS.update, snapshot(room, sock.data.taSeat ?? null));
+      if (!sock) continue;
+      const tok: string | null = sock.data.taToken ?? null;
+      const seat = tok ? room.idByToken(tok) : (sock.data.taSeat ?? null);
+      sock.data.taSeat = seat;
+      sock.emit(TA_EVENTS.update, snapshot(room, seat, tok));
     }
   };
+  setInterval(() => {
+    const now = Date.now();
+    for (const room of store.rooms.values()) {
+      if (room.expireVote(now)) broadcast(room);
+    }
+  }, 1000).unref();
   const find = (code: unknown) => store.rooms.get(String(code ?? "").toUpperCase());
 
   io.on("connection", (socket: Socket) => {
@@ -274,16 +348,19 @@ export function attachMenace(io: Server, dataDir: string, opts: { maxRooms: numb
     socket.on(TA_EVENTS.join, guarded((req: { code: string; token?: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       const me = room.idByToken(req.token);
+      socket.data.taToken = req.token ?? null;
       attach(room, me);
       broadcast(room);
       drive(room);
-      return { snapshot: snapshot(room, me), replaced: !!req.token && !me };
+      const snap = snapshot(room, me, req.token ?? null);
+      return { snapshot: snap, replaced: !!req.token && !me && !snap.kicked };
     }));
     socket.on(TA_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       const name = String(req.name ?? "").trim().slice(0, 12);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
+      socket.data.taToken = token;
       attach(room, room.idByToken(token));
       broadcast(room);
       return { token };
@@ -302,6 +379,13 @@ export function attachMenace(io: Server, dataDir: string, opts: { maxRooms: numb
       const previous = room.state;
       room.apply(req.token, req.command);
       gateTransition(room, previous);
+      drive(room);
+      broadcast(room);
+      return {};
+    }));
+    socket.on(TA_EVENTS.afk, guarded((req: { code: string; token: string; action: TAAfkAction }) => {
+      const room = find(req?.code) ?? fail("NO_ROOM");
+      room.afk(req.token, req.action);
       drive(room);
       broadcast(room);
       return {};

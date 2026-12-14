@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
   TA_EVENTS,
+  type TAAfkAction,
   type TALobbyAction,
   type TARoomSnapshot,
 } from "../../../../packages/shared/src/ta-protocol.ts";
@@ -119,8 +120,14 @@ export function useTARoom(code: string, credentials?: { token?: string }) {
     const res = await call(TA_EVENTS.command, { code, token, command });
     return res.ok ? null : res.error;
   }
+  async function afk(action: TAAfkAction) {
+    const token = credentials?.token ?? store.get(tokenKey(code));
+    if (!token) return "请先加入房间";
+    const res = await call(TA_EVENTS.afk, { code, token, action });
+    return res.ok ? null : res.error;
+  }
   const sceneDone = useCallback((version: number) => {
     socket().emit(TA_EVENTS.sceneDone, { code, version });
   }, [code]);
-  return { snap, error, connected, socket: socket(), claim, lobby, command, sceneDone, takeScenes };
+  return { snap, error, connected, socket: socket(), claim, lobby, command, afk, sceneDone, takeScenes };
 }
