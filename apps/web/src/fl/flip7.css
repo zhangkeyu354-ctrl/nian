@@ -304,7 +304,7 @@
 .fl-opps.n5 .fl-opp-pts b, .fl-opps.n6 .fl-opp-pts b, .fl-opps.n7 .fl-opp-pts b, .fl-opps.n8 .fl-opp-pts b, .fl-opps.n9 .fl-opp-pts b { font-size: 17px; }
 
 /* 电脑端宽屏 P0 修复：10 人局翻出冻结/连抽三张等选人目标网格时，防止被 overflow:hidden 裁切并避免盖住 .fl-me（>=860px 覆盖 150% 缩放且不影响 390x844/844x390 手机） */
-@media (min-width: 860px) {
+@media (min-width: 860px) and (min-height: 500px) {
   .fl-game { overflow-y: auto; }
   .fl-actbar { position: static; background: none; padding: 8px 0 12px; }
   .fl-targets { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; max-height: min(220px, calc(32 * var(--app-vh, 1dvh))); }

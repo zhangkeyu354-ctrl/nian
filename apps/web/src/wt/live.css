@@ -310,6 +310,6 @@
 .wt-world .wt-dock-buttons > button.wt-primary:not(:disabled) { background:linear-gradient(180deg,#f6e7c3 0,#e2b75a 48%,#b98a35 100%) !important; color:#2a2118 !important; border-color:#f3d9a0 !important; }
 
 /* 电脑端宽屏 P0 修复：960×560 及 150% 缩放矮屏下入口页允许纵向滚动，不再裁切顶部与底部按钮（>=860px 不影响手机） */
-@media (min-width: 860px) {
+@media (min-width: 860px) and (min-height: 500px) {
   .wt-world.wt-entrance .wt-entry-stage { justify-content:safe center; overflow-y:auto; overscroll-behavior:contain; }
 }
