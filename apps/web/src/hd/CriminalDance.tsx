@@ -48,6 +48,17 @@ export function CriminalDance(credentials: { code?: string; token?: string } = {
   const remember = (n: string) => { setName(n); storage.set("hd:name", n); };
   useEffect(() => { document.title = "犯人在跳舞 · 再来一局"; }, []);
   const approval = room.socket && <SeatReclaimDialog socket={room.socket} game="hd" code={s?.code ?? code} />;
+  if (s?.kicked) {
+    return (
+      <main className="hd-app hd-kicked-page">
+        <section className="hd-panel hd-kicked-card" data-testid="hd-kicked">
+          <h2>你已被移出本局</h2>
+          <p>{room.managedByParty ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+          {!room.managedByParty && <a className="hd-primary" href="/?game=hd">回到犯人在跳舞大厅</a>}
+        </section>
+      </main>
+    );
+  }
   if (!s || s.mySeat === null) {
     return (<>
       {approval}
@@ -202,6 +213,7 @@ const PICK_HINT: Record<string, string> = {
 
 /* ---------------- 对局 ---------------- */
 function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [sheet, setSheet] = useState<"notes" | "log" | "rules" | "menu" | null>(null);
   const [zoom, setZoom] = useState<Kind | null>(null);
@@ -327,6 +339,19 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
       </div>
     );
 
+  const isHost = s.hostId === s.mySeat;
+  const vote = s.vote ?? null;
+  const finished = v.phase === "FINISHED";
+  const afkPlayer = afkTarget !== null && !finished && s.players[afkTarget] && !s.players[afkTarget].bot ? s.players[afkTarget] : null;
+  const voteNeedFor = (targetSeat: number) => {
+    const others = s.players.filter((p, idx) => !p.bot && idx !== targetSeat).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  };
+  const doAfk = (a: Parameters<Room["act"]>[0]) => {
+    room.act(a);
+    setAfkTarget(null);
+  };
+
   return (
     <main className={"hd-app hd-game" + (acting ? " acting" : "")}>
       <header className="hd-topbar">
@@ -337,20 +362,57 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
         </div>
         <button className="hd-tb" onClick={() => setSheet("notes")} aria-label="我的笔记"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg><span>笔记</span>{v.notes.length > 0 && <i>{v.notes.length}</i>}</button>
       </header>
+      {vote && (
+        <div className="hd-afk-vote" role="status">
+          {vote.target === me ? (
+            <>
+              <span>大家觉得你可能挂机了…</span>
+              <button type="button" className="hd-afk-btn-primary" onClick={() => doAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span>{short(s.players[vote.by]?.name ?? "")} 发起投票：让人机接替 {short(s.players[vote.target]?.name ?? "")}（{vote.yes.length}/{vote.need}）</span>
+              <div className="hd-afk-vote-acts">
+                {vote.by === me ? (
+                  <button type="button" onClick={() => doAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : vote.yes.includes(me) ? (
+                  <button type="button" onClick={() => doAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button type="button" className="hd-afk-btn-primary" onClick={() => doAfk({ type: "VOTE_KICK", seat: vote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <section className="hd-ring" aria-label="其他玩家">
         {seats.filter((i) => i !== me).map((i) => {
           const p = v.players[i];
+          const sp = s.players[i];
           const live = v.waiting.includes(i) && v.phase === "PLAY";
           const can = targets.includes(i);
+          const isTakenOver = !!sp?.bot && !/^🤖|^人机/.test(sp.name);
+          const isOffline = !!sp && !sp.bot && !sp.connected;
+          const tappable = !can && !finished && !!sp && !sp.bot;
           const e = room.emotes.filter((x) => x.seat === i).at(-1);
           return (
-            <button key={i} type="button" data-seat={i} className={"hd-av" + (live ? " live" : "") + (can ? " can" : "") + (p.count === 0 ? " empty" : "")} disabled={!can} onClick={() => can && act({ type: "TARGET", target: i })} data-testid={"hd-seat-" + i}>
+            <button
+              key={i}
+              type="button"
+              data-seat={i}
+              className={"hd-av" + (live ? " live" : "") + (can ? " can" : "") + (tappable ? " tappable" : "") + (p.count === 0 ? " empty" : "")}
+              disabled={!can && !tappable}
+              onClick={() => (can ? act({ type: "TARGET", target: i }) : tappable ? setAfkTarget(i) : undefined)}
+              data-testid={"hd-seat-" + i}
+            >
               {e && <span className="hd-emo" key={e.at}>{e.emoji}</span>}
               <span className="hd-av-face" style={{ "--c": AV_COLORS[i % AV_COLORS.length] } as React.CSSProperties}>
                 {short(p.name).slice(0, 1)}
                 <span className="hd-av-cards">{p.count}</span>
                 {p.accomplice && <span className="hd-av-acc">共犯</span>}
+                {isTakenOver && <span className="hd-tag-bot">托管</span>}
+                {isOffline && <span className="hd-tag-off">离线</span>}
               </span>
               <span className="hd-av-name">{short(p.name)}</span>
               <span className="hd-av-score"><RollingNumber value={p.score} suffix=" 分" /></span>
@@ -358,6 +420,24 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
           );
         })}
       </section>
+      {afkPlayer && (
+        <div className="hd-afk-backdrop" onClick={() => setAfkTarget(null)}>
+          <div className="hd-afk-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <h3>{short(afkPlayer.name)} 好像挂机了？</h3>
+            <p className="hd-afk-desc">{isHost ? "接替后，人机会替他打完这局。" : "发起投票并过半后，人机会替他打完这局。"}</p>
+            <div className="hd-afk-actions">
+              {isHost ? (
+                <button type="button" className="hd-afk-btn-danger" onClick={() => doAfk({ type: "TAKEOVER", seat: afkPlayer.seat })}>让人机接替他</button>
+              ) : (
+                <button type="button" className="hd-afk-btn-danger" onClick={() => doAfk({ type: "VOTE_KICK", seat: afkPlayer.seat })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkPlayer.seat)} 票）
+                </button>
+              )}
+              <button type="button" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <section className="hd-floor" ref={floorRef}>
         <div className="hd-spot" aria-hidden="true" />
