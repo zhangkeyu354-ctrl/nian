@@ -38,6 +38,18 @@ export function Uno(credentials: { code?: string; token?: string } = {}) {
 
 function RoomView({ code, token }: { code: string; token?: string }) {
   const net = useUNRoom(code, { token });
+  // 派对房顶上有语音栏：牌桌按实际剩余高度排，手牌不会被挤出屏幕
+  const worldRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = worldRef.current;
+      if (el) el.style.setProperty("--un-top", Math.max(0, el.getBoundingClientRect().top + window.scrollY) + "px");
+    };
+    fit();
+    const t = setInterval(fit, 1000);
+    window.addEventListener("resize", fit);
+    return () => { clearInterval(t); window.removeEventListener("resize", fit); };
+  }, []);
   useRoomErrorToast(net.error);
   const { snap } = net;
   if (net.error && !snap) return <div className="un-world un-center">{net.error}<a className="un-btn" href="/">回大厅</a></div>;
@@ -45,7 +57,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
   const host = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
   return (
     <TokenRoomLifecycle socket={net.socket} game="un" code={code} host={!token && host} buttonClass="un-btn un-host-btn" tokenKey={"un-seat-" + code} actionTarget=".un-top-tools, .un-lobby-head, .un-final-tools">
-      <div className="un-world" data-testid="un-root">
+      <div className="un-world" data-testid="un-root" ref={worldRef}>
         {!net.connected && <div className="un-reconnect" role="status">网络断了，正在重连…</div>}
         {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="un-emote-pops" aria-live="polite">
@@ -321,6 +333,8 @@ type Pt = { x: number; y: number };
 type Fx =
   | { id: number; t: "fly"; from: Pt; to: Pt; card: Card | null; delay: number; mine?: boolean }
   | { id: number; t: "hammer"; at: Pt; by: boolean; victim: boolean }
+  | { id: number; t: "stamp"; at: Pt; text: string; tone: "red" | "yellow" | "dark" | "white"; delay?: number }
+  | { id: number; t: "ring"; at: Pt; color?: Color; big?: boolean }
   | { id: number; t: "burst"; kind: "skip" | "reverse" | "plus" | "uno" | "color" | "swap" | "out" | "catch" | "flip"; text?: string; color?: Color };
 let fxSeq = 0;
 const center = (el: Element | null | undefined): Pt | null => {
@@ -334,7 +348,7 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
   const push = (add: Fx[]) => {
     setFx((cur) => [...cur, ...add].slice(-16));
     const ids = new Set(add.map((f) => f.id));
-    setTimeout(() => setFx((cur) => cur.filter((f) => !ids.has(f.id))), 1300);
+    setTimeout(() => setFx((cur) => cur.filter((f) => !ids.has(f.id))), 1700);
   };
   const last = useRef(v.log.length ? v.log[v.log.length - 1].seq : 0);
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -351,6 +365,8 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
         const to = center(refs.pile.current);
         if (from && to && e.by !== me) add.push({ id: ++fxSeq, t: "fly", from, to, card: e.card, delay: 0 });
         if (e.by === me) refs.tapFrom.current = null;
+        const pileAt = center(refs.pile.current);
+        if (pileAt && (isWild(e.card.k) || e.card.k === "rev" || e.card.k === "flip")) add.push({ id: ++fxSeq, t: "ring", at: pileAt, color: isWild(e.card.k) ? e.color : undefined, big: e.card.k === "flip" });
         if (e.card.k === "skip") add.push({ id: ++fxSeq, t: "burst", kind: "skip" });
         else if (e.card.k === "skall") add.push({ id: ++fxSeq, t: "burst", kind: "skip", text: "全员跳过" });
         else if (e.card.k === "rev") add.push({ id: ++fxSeq, t: "burst", kind: "reverse" });
@@ -358,14 +374,23 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
         else if (["d1", "d2", "wd2", "d4", "w4", "wr4", "d5", "w6", "w10"].includes(e.card.k)) add.push({ id: ++fxSeq, t: "burst", kind: "plus", text: "+" + ({ d1: 1, d2: 2, wd2: 2, d4: 4, w4: 4, wr4: 4, d5: 5, w6: 6, w10: 10 } as Record<string, number>)[e.card.k] });
         else if (e.card.k === "wdc") add.push({ id: ++fxSeq, t: "burst", kind: "color", text: "抽" + COLOR_NAME[e.color] + "！", color: e.color });
         else if (isWild(e.card.k)) add.push({ id: ++fxSeq, t: "burst", kind: "color", text: COLOR_NAME[e.color], color: e.color });
+      } else if (e.t === "skip" && !e.all) {
+        const at = seatPt(e.by);
+        if (at) add.push({ id: ++fxSeq, t: "stamp", at, text: "⊘ 跳过", tone: "dark", delay: 250 });
       } else if (e.t === "draw") {
+        const at = seatPt(e.by);
+        if (at && e.why !== "turn" && e.why !== "uno" && e.n >= 1) add.push({ id: ++fxSeq, t: "stamp", at, text: "+" + e.n, tone: "red", delay: 300 });
         const from = center(refs.deck.current);
         const to = seatPt(e.by);
         // 自己点摸牌时第一张已经先飞了，这里只补后面的
         const skipFirst = e.by === me && e.why === "turn" && refs.localDraw.current;
         if (e.by === me) refs.localDraw.current = false;
         if (from && to) for (let k = skipFirst ? 1 : 0; k < Math.min(e.n, 5); k++) add.push({ id: ++fxSeq, t: "fly", from, to, card: null, delay: k * 70 });
-      } else if (e.t === "uno") add.push({ id: ++fxSeq, t: "burst", kind: "uno" });
+      } else if (e.t === "uno") {
+        add.push({ id: ++fxSeq, t: "burst", kind: "uno" });
+        const at = seatPt(e.by);
+        if (at) add.push({ id: ++fxSeq, t: "stamp", at, text: "UNO!", tone: "yellow" });
+      }
       else if (e.t === "catch") {
         const at = seatPt(e.target);
         if (at) add.push({ id: ++fxSeq, t: "hammer", at, by: e.by === me, victim: e.target === me });
@@ -373,13 +398,13 @@ function useFx(v: UNView, me: number, refs: { pile: React.RefObject<HTMLDivEleme
       else if (e.t === "swap") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "换手牌" });
       else if (e.t === "rotate") add.push({ id: ++fxSeq, t: "burst", kind: "swap", text: "全员传牌" });
       else if (e.t === "flip") add.push({ id: ++fxSeq, t: "burst", kind: "flip", text: e.side === "dark" ? "翻到暗面！" : "翻回亮面！" });
-      else if (e.t === "out") add.push({ id: ++fxSeq, t: "burst", kind: "out", text: "出局" });
+      else if (e.t === "out") { add.push({ id: ++fxSeq, t: "burst", kind: "out", text: "出局" }); const at = seatPt(e.by); if (at) add.push({ id: ++fxSeq, t: "stamp", at, text: "出局", tone: "dark", delay: 200 }); }
       else if (e.t === "challenge") add.push({ id: ++fxSeq, t: "burst", kind: e.ok ? "catch" : "out", text: e.ok ? "质疑成功" : "质疑失败" });
     }
     if (!add.length) return;
     setFx((cur) => [...cur, ...add].slice(-16));
     const ids = new Set(add.map((f) => f.id));
-    const t = setTimeout(() => setFx((cur) => cur.filter((f) => !ids.has(f.id))), 1300);
+    const t = setTimeout(() => setFx((cur) => cur.filter((f) => !ids.has(f.id))), 1700);
     return () => clearTimeout(t);
   }, [v.log]);
   return { fx, push };
@@ -402,7 +427,11 @@ function HammerIcon() {
 function FxLayer({ fx }: { fx: Fx[] }) {
   return (
     <div className="un-fx" aria-hidden="true">
-      {fx.map((f) => f.t === "hammer" ? (
+      {fx.map((f) => f.t === "stamp" ? (
+        <div key={f.id} className={"un-stamp t-" + f.tone} style={{ left: f.at.x + "px", top: f.at.y + "px", animationDelay: (f.delay ?? 0) + "ms" }}><b>{f.text}</b></div>
+      ) : f.t === "ring" ? (
+        <div key={f.id} className={"un-ring" + (f.color ? " c-" + f.color : "") + (f.big ? " big" : "")} style={{ left: f.at.x + "px", top: f.at.y + "px" }}><i /><i /></div>
+      ) : f.t === "hammer" ? (
         <div key={f.id} className={"un-hammer-fx" + (f.victim ? " victim" : "")} style={{ left: f.at.x + "px", top: f.at.y + "px" }}>
           <i className="un-hammer-ring" />
           <span className="un-hammer-swing"><HammerIcon /></span>
@@ -446,6 +475,18 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   // 出牌即时反馈：点下去牌马上飞向弃牌堆、从手里消失，不等服务器回来；失败再放回
   const [ghost, setGhost] = useState<number | null>(null);
   useEffect(() => { if (ghost !== null && !v.hand.some((c) => c.id === ghost)) setGhost(null); }, [v.hand, ghost]);
+  // 被锤 / 被罚：那个人的头像闪红晃一下；反转：方向环快速转一圈
+  const lastHit = [...v.log].reverse().find((e) => e.t === "catch" || (e.t === "draw" && e.why !== "turn" && e.n >= 2) || e.t === "reverse");
+  const hitSeen = useRef(lastHit?.seq ?? 0);
+  const [hit, setHit] = useState<{ seat: number | null; spin: boolean; key: number } | null>(null);
+  useEffect(() => {
+    if (!lastHit || lastHit.seq === hitSeen.current) return;
+    hitSeen.current = lastHit.seq;
+    const seat = lastHit.t === "catch" ? lastHit.target : lastHit.t === "draw" ? lastHit.by : null;
+    setHit({ seat, spin: lastHit.t === "reverse", key: lastHit.seq });
+    const t = setTimeout(() => setHit(null), 900);
+    return () => clearTimeout(t);
+  }, [lastHit?.seq]);
   // Flip：翻转时整桌翻一下
   const lastFlip = [...v.log].reverse().find((e) => e.t === "flip")?.seq ?? 0;
   const flipSeen = useRef(lastFlip);
@@ -520,7 +561,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
 
   // 手牌排序：按颜色、再按点数；万能放最后
   const hand = useMemo(() => {
-    const order = (c: Card) => (c.c ? COLORS.indexOf(c.c) : 4) * 100 + (c.k === "n" ? c.v : 20 + Object.keys(KIND_NAME).indexOf(c.k));
+    const order = (c: Card) => (c.c ? [...COLORS, ...DARK_COLORS].indexOf(c.c) % 4 : 4) * 100 + (c.k === "n" ? c.v : 20 + Object.keys(KIND_NAME).indexOf(c.k));
     return [...v.hand].filter((c) => c.id !== ghost).sort((a, b) => order(a) - order(b));
   }, [v.hand, ghost]);
   // 手牌增减时，其余的牌平滑滑到新位置（而不是瞬间跳过去）
@@ -567,7 +608,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
         {others.map((i, k) => {
           const p = v.players[i];
           return (
-            <div key={i} ref={(el) => { if (el) oppRefs.current.set(i, el); else oppRefs.current.delete(i); }} className={"un-opp" + (v.turn === i && !ended ? " turn" : "") + (p.out ? " out" : "") + (p.count === 1 ? " last" : "")} data-testid={"un-opp-" + i}>
+            <div key={i} ref={(el) => { if (el) oppRefs.current.set(i, el); else oppRefs.current.delete(i); }} className={"un-opp" + (hit?.seat === i ? " hit" : "") + (v.turn === i && !ended ? " turn" : "") + (p.out ? " out" : "") + (p.count === 1 ? " last" : "")} data-testid={"un-opp-" + i}>
               <em className={"un-order" + (i === nextAlive ? " next" : "")} aria-label={"第 " + (k + 1) + " 个出牌"}>{i === nextAlive ? "下家" : k + 1}</em>
               <span className={"un-avatar a" + (i % 4)} aria-hidden="true">{[...p.name.replace(/^人机/, "") || p.name][0]}</span>
               <b className="un-oname">{p.name}</b>
@@ -582,7 +623,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
       </section>
 
       <section className="un-table">
-        <div className={"un-dir " + (v.dir === 1 ? "cw" : "ccw")} aria-label={v.dir === 1 ? "顺时针" : "逆时针"} />
+        <div className={"un-dir " + (v.dir === 1 ? "cw" : "ccw") + (hit?.spin ? " spin" : "")} aria-label={v.dir === 1 ? "顺时针" : "逆时针"} />
         <button ref={deckRef} className={"un-deck" + (myTurn && v.drawnId === null ? " ready" : "")} data-testid="un-draw-pile" disabled={!myTurn || v.drawnId !== null || busy} onClick={drawCard} aria-label="摸牌堆">
           <FlipSideCtx.Provider value={v.deckBack ? (v.side === "light" ? "dark" : "light") : null}><CardFace card={v.deckBack ? { id: -9, ...v.deckBack } : null} size="lg" /></FlipSideCtx.Provider>
           <small>{v.deckCount}{v.deckBack ? " · 背面" : ""}</small>
@@ -623,7 +664,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
         <button className={"un-uno-btn" + (canUno ? " ready" : "")} data-testid="un-uno" disabled={!canUno} onClick={() => void send({ type: "UNO" })}><span>UNO!</span></button>
       </section>
 
-      <section ref={handRef} className={"un-hand" + (myTurn ? " my-turn" : "")} style={{ "--n": Math.max(hand.length - 1, 1) } as React.CSSProperties} data-testid="un-hand">
+      <section ref={handRef} className={"un-hand" + (myTurn ? " my-turn" : "") + (hit?.seat === me ? " hit" : "")} style={{ "--n": Math.max(hand.length - 1, 1) } as React.CSSProperties} data-testid="un-hand">
         {hand.map((c, k) => {
           const ok = v.playable.includes(c.id);
           return <CardFace key={c.id} card={c} tid={"un-card-" + c.id} fresh={fresh.has(c.id) ? k : undefined} dim={myTurn && !ok} lift={ok && (myTurn || v.rules.jumpIn)} onClick={(el) => tapCard(c, el)} />;

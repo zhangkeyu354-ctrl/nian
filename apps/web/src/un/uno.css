@@ -470,3 +470,40 @@
 @keyframes un-hammer-plus { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; transform: scale(1.15); } 75% { opacity: 1; transform: translateY(-10px); } 100% { opacity: 0; transform: translateY(-22px); } }
 .un-hammer-fx.victim .un-hammer-swing { left: -36px; top: -96px; width: 88px; height: 88px; }
 .un-hammer-fx.victim .un-hammer-plus { font-size: 40px; left: -20px; top: -60px; }
+
+/* 派对房：减去顶部语音栏的高度 */
+.un-game { height: calc(100dvh - var(--un-top, 0px)); }
+.un-world:has(.un-game) { min-height: calc(100dvh - var(--un-top, 0px)); }
+
+/* ---------- 特效升级 ---------- */
+/* 桌面中央大字：加一层暗色光晕，压在牌上也看得清 */
+.un-burst::before { content: ""; position: absolute; inset: -30px -50px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, #000000b0, #0000 100%); }
+.un-burst b { letter-spacing: .02em; }
+/* 打到具体某个人身上的小章：跳过、+N、UNO!、出局 */
+.un-stamp { position: fixed; width: 0; height: 0; z-index: 4; pointer-events: none; animation: un-stamp-life 1.3s ease both; }
+.un-stamp b { position: absolute; left: 0; top: 0; translate: -50% -50%; white-space: nowrap; padding: 4px 12px; border-radius: 12px; border: 2.5px solid #1a1a1a; box-shadow: 0 4px 0 #1a1a1a, 0 6px 16px #0007; font: 900 italic 22px/1 system-ui, sans-serif; animation: un-stamp-in .45s cubic-bezier(.3, 1.7, .5, 1) both; animation-delay: inherit; }
+.un-stamp.t-red b { background: var(--un-r); color: #fff; text-shadow: 0 2px 0 #8f0f14; font-size: 26px; }
+.un-stamp.t-yellow b { background: var(--un-y); color: #1a1a1a; rotate: -6deg; }
+.un-stamp.t-dark b { background: #1a1a1a; color: #fff; border-color: #fff; box-shadow: 0 4px 0 #0008; font-size: 18px; }
+@keyframes un-stamp-in { from { transform: scale(2.2) rotate(-12deg); opacity: 0; } 60% { opacity: 1; } }
+@keyframes un-stamp-life { 0%, 70% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-18px); } }
+/* 从牌堆炸开的颜色波（万能选色、反转、翻转） */
+.un-ring { position: fixed; width: 0; height: 0; z-index: 1; pointer-events: none; }
+.un-ring i { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; border: 6px solid var(--rc, #fff); opacity: 0; animation: un-ring .7s cubic-bezier(.2, .7, .3, 1) both; }
+.un-ring i + i { animation-delay: .14s; border-width: 3px; }
+.un-ring.big i { animation-duration: .9s; }
+.un-ring.c-r { --rc: var(--un-r); } .un-ring.c-y { --rc: var(--un-y); } .un-ring.c-g { --rc: var(--un-g); } .un-ring.c-b { --rc: var(--un-b); }
+.un-ring.c-p { --rc: var(--un-p); } .un-ring.c-t { --rc: var(--un-t); } .un-ring.c-o { --rc: var(--un-o); } .un-ring.c-u { --rc: var(--un-u); }
+@keyframes un-ring { from { transform: scale(.4); opacity: .95; } to { transform: scale(2.6); opacity: 0; } }
+.un-ring.big i { border-color: #fff; }
+@keyframes un-ring-big { to { transform: scale(4); opacity: 0; } }
+/* 反转：方向环快速转一圈 */
+.un-dir.spin { animation: un-dir-spin .8s cubic-bezier(.3, .9, .3, 1); }
+.un-dir.ccw.spin { animation-name: un-dir-spin-r; }
+@keyframes un-dir-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes un-dir-spin-r { from { rotate: 0deg; } to { rotate: -360deg; } }
+/* 被锤 / 被罚：头像闪红、晃一下（只晃头像，不晃牌） */
+.un-opp.hit { animation: un-hit .55s ease both; border-color: var(--un-r) !important; }
+@keyframes un-hit { 0% { background: #ed1c2466; } 15% { transform: translateX(-5px) rotate(-2deg); } 30% { transform: translateX(5px) rotate(2deg); } 45% { transform: translateX(-3px); } 60% { transform: translateX(2px); } 100% { transform: none; } }
+.un-hand.hit::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 100%, #ed1c2466, transparent 70%); animation: un-fadeout .8s ease both; }
+@keyframes un-fadeout { from { opacity: 1; } to { opacity: 0; } }
