@@ -583,7 +583,7 @@
     grid-template-rows: auto auto auto 1fr;
     grid-template-areas: "top top" "opps opps" "table me" "mid me";
   }
-  .cb-world .cb-top { grid-area: top; }
+  .cb-world .cb-top-wrap { grid-area: top; }
   .cb-world .cb-opps { grid-area: opps; }
   .cb-world .cb-opps.k1 { grid-template-columns: minmax(0, 1fr); }
   .cb-world .cb-table { grid-area: table; width: auto; margin: 0 !important; align-self: stretch; align-items: center; }
@@ -627,3 +627,26 @@
 /* 可点但没选的牌只留淡淡的虚线，和选中的亮黄框拉开差距 */
 .cb-world .cb-me.picking .cb-card.tap:not(.sel), .cb-world .cb-opp .cb-card.tap:not(.sel) { outline: 1.5px dashed #ffffff55; outline-offset: 3px; }
 .cb-world .cb-card.tap.sel { outline: none; }
+
+/* ==========================================================================
+   挂机处理（系统字体，匹配卡波深蓝+明黄配色）
+   ========================================================================== */
+.cb-top-wrap { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.cb-opp-head.tappable { cursor: pointer; border-radius: 8px; padding: 2px 4px; margin: -2px -4px; }
+.cb-opp-head.tappable:hover { background: #ffffff14; }
+.cb-world .cb-badge.cb-tag-bot { background: var(--cb-teal); color: var(--cb-ink); font-family: system-ui, -apple-system, sans-serif; }
+.cb-world .cb-badge.cb-tag-off { background: #4a5588; color: #dbe2ff; font-family: system-ui, -apple-system, sans-serif; }
+.cb-vote {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 12px; border-radius: 12px; background: #1e2d72; border: 2px solid var(--cb-ochre);
+  color: var(--cb-foam); font: 600 13px/1.35 system-ui, -apple-system, sans-serif;
+}
+.cb-vote-msg { flex: 1; min-width: 160px; }
+.cb-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.cb-afk-card { font-family: system-ui, -apple-system, sans-serif; }
+.cb-afk-tip { margin: 0 0 14px; font-size: 13.5px; color: var(--cb-ink-2); line-height: 1.5; }
+.cb-afk-acts { display: flex; flex-direction: column; gap: 8px; }
+.cb-kicked { min-height: 70dvh; display: grid; place-items: center; font-family: system-ui, -apple-system, sans-serif; }
+.cb-kicked .cb-sheet { text-align: center; max-width: 340px; width: 100%; }
+.cb-kicked h2 { margin: 0 0 10px; font-size: 22px; color: var(--cb-foam); }
+.cb-kicked-note { margin: 0 0 18px; font-size: 14px; color: var(--cb-ink-2); line-height: 1.5; }

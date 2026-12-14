@@ -25,6 +25,14 @@ export interface CBRoomPlayer {
   wins: number;
 }
 
+export interface CBVoteState {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
+
 export interface CBRoomSnapshot {
   code: string;
   stage: "lobby" | "game";
@@ -38,6 +46,8 @@ export interface CBRoomSnapshot {
   match: number;
   rules: CBRules;
   view: CBView | null;
+  vote: CBVoteState | null;
+  kicked?: boolean;
 }
 
 export type CBLobbyAction =
@@ -45,7 +55,10 @@ export type CBLobbyAction =
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
   | { type: "SET_RULES"; rules: Partial<CBRules> }
-  | { type: "START" };
+  | { type: "START" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面操作 */
 export type CBClientCommand = { version: number } & (
