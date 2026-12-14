@@ -194,7 +194,7 @@ export function SKCard({ id, as, size = "md", selected, dim, onClick, testid }: 
           {c.kind === "pirate" && <span className="sk-sub">海盗</span>}
         </>
       )}
-      {art && <img className="sk-art" src={`/assets/skullking/cards/${c.key}.webp`} alt="" onError={() => setArt(false)} />}
+      {art && <img className="sk-art" draggable={false} src={`/assets/skullking/cards/${c.key}.webp`} alt="" onError={() => setArt(false)} />}
       {art && c.kind === "suit" && <span className="sk-badge">{c.n}</span>}
       {art && c.kind !== "suit" && <span className="sk-badge sp">{SP_TAG[c.kind]}</span>}
       {art && <span className="sk-name">{shortName(id)}</span>}
@@ -814,21 +814,35 @@ function Table({ room, v }: { room: Room; v: SKView }) {
   // 手牌往上一划 = 直接打出（点选 + 「打出」按钮照旧可用）
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const swipedAt = useRef(0);
+  const myTurnRef = useRef(myTurn); myTurnRef.current = myTurn;
+  const legalRef = useRef(v.legal); legalRef.current = v.legal;
+  const leadRef = useRef(v.lead); leadRef.current = v.lead;
+  const playRef = useRef(play); playRef.current = play;
+  // 手指/鼠标往上划出手牌区才松开时，松开事件落在手牌区外面，所以在整个页面上听这一次松开
   const onHandDown = (e: React.PointerEvent) => {
     const card = (e.target as HTMLElement).closest("button.sk-card") as HTMLElement | null;
     const id = Number(card?.dataset.testid?.replace("sk-card-", ""));
-    swipe.current = card && Number.isFinite(id) ? { id, x: e.clientX, y: e.clientY } : null;
-  };
-  const onHandUp = (e: React.PointerEvent) => {
-    const sw = swipe.current;
-    swipe.current = null;
-    if (!sw || !myTurn) return;
-    const dy = e.clientY - sw.y, dx = Math.abs(e.clientX - sw.x);
-    if (dy > -50 || dx > 70) return;
-    if (!v.legal.includes(sw.id)) { return room.setError(`有${SUIT_NAME[v.lead!]}必须先跟${SUIT_NAME[v.lead!]}（特殊牌可以随时出）`); }
-    e.preventDefault();
-    swipedAt.current = Date.now();
-    play(undefined, sw.id);
+    if (!card || !Number.isFinite(id)) return void (swipe.current = null);
+    swipe.current = { id, x: e.clientX, y: e.clientY };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      const sw = swipe.current;
+      swipe.current = null;
+      if (!sw || !myTurnRef.current) return;
+      const dy = ev.clientY - sw.y, dx = Math.abs(ev.clientX - sw.x);
+      if (dy > -50 || dx > 70) return;
+      swipedAt.current = Date.now();
+      if (!legalRef.current.includes(sw.id)) return room.setError(`有${SUIT_NAME[leadRef.current!]}必须先跟${SUIT_NAME[leadRef.current!]}（特殊牌可以随时出）`);
+      playRef.current(undefined, sw.id);
+    };
+    const cancel = () => {
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      swipe.current = null;
+    };
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
   };
   const slotFor = (seat: number): Played | undefined => v.trick.find((p) => p.seat === seat);
   const status = (() => {
@@ -980,7 +994,7 @@ function Table({ room, v }: { room: Room; v: SKView }) {
             </button>
           </div>
         )}
-        <div ref={handFit.ref} className={`sk-hand fit n${Math.min(hand.length, 10)}`} onPointerDown={onHandDown} onPointerUp={onHandUp} onPointerCancel={() => (swipe.current = null)} style={{ ["--n" as string]: Math.max(hand.length, 1), ...handFit.style }} data-testid="sk-hand">
+        <div ref={handFit.ref} className={`sk-hand fit n${Math.min(hand.length, 10)}`} onPointerDown={onHandDown} style={{ ["--n" as string]: Math.max(hand.length, 1), ...handFit.style }} data-testid="sk-hand">
           {hand.map((id) => {
             const ok = !myTurn || v.legal.includes(id);
             return (
