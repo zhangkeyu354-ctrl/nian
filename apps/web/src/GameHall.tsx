@@ -412,7 +412,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       </section>
       {false && <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
         <span className="hall2-tipbar-cup" aria-hidden="true">🧋</span>
-        <span>网站免费，喜欢就请我们喝杯奶茶吧</span>
+        <span>觉得好玩？可以支持我们一下</span>
         <span className="hall2-tipbar-go" aria-hidden="true">›</span>
       </button>}
       {joinMsg && <p className="hall2-msg" role="alert">{joinMsg}</p>}
@@ -478,17 +478,17 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       <button className="hall2-fbfoot tap" data-testid="hall-haptic-toggle" onClick={() => setHapticOn(!hapticOn)}>
         震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
       </button>
-      {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">网站免费，觉得好玩可以请我们喝杯奶茶 🧋</button>}
+      {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">觉得好玩？可以支持我们一下 ♥</button>}
 
       <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>
         <header className="hall-updates-head">
-          <h2 id="hall2-tip-title">请我们喝杯奶茶</h2>
+          <h2 id="hall2-tip-title">支持我们</h2>
           <button onClick={() => tip.current?.close()} aria-label="关闭">
             ✕
           </button>
         </header>
         <div className="hall-group-body">
-          <p>打赏完全自愿，只用来支付服务器费用。打不打赏，所有游戏都一样免费玩。</p>
+          <p>所有游戏都免费玩，打赏完全自愿。<br />收到的每一笔打赏都会用在网站的持续更新和维护上，谢谢你的支持！</p>
           <a className="hall2-tip-link" href="https://afdian.com/a/xiaonianlai" target="_blank" rel="noopener noreferrer">打开爱发电页面</a>
           <img src="/assets/brand/afdian-tip.webp" alt="爱发电「再来一局开发者」二维码" width={320} height={418} loading="lazy" />
           <ol>
