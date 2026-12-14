@@ -29,18 +29,18 @@
     "title": "魔法运动员：连续掷骰、技能触发与冲线",
     "video": "recordings/03-ma.webm",
     "keyframe": "keyframes/03-ma.png",
-    "durationMs": 35508,
-    "keyframeAtMs": 31519,
-    "note": "4 人联机第 1 场冲线阶段"
+    "durationMs": 86479,
+    "keyframeAtMs": 85795,
+    "note": "4 人联机第 1 场冲线领奖台"
   },
   "04-wm": {
     "id": "04-wm",
-    "title": "文字麻将：拖动排牌→喊胡→全票通过",
+    "title": "文字麻将：拖动排牌→喊胡盖章→全票通过",
     "video": "recordings/04-wm.webm",
     "keyframe": "keyframes/04-wm.png",
-    "durationMs": 15030,
-    "keyframeAtMs": 13742,
-    "note": "7 个真实双字词：给你 说好 一个 还是 出现 你们 题是"
+    "durationMs": 13444,
+    "keyframeAtMs": 8515,
+    "note": "7 个常用双字词：这时 出去 只有 人们 太好 一个 起来"
   },
   "07-cb": {
     "id": "07-cb",

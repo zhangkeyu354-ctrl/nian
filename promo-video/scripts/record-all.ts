@@ -585,32 +585,35 @@ async function recordMA(browser: Browser) {
     const activePages = [rec.page, helpers[1].page, helpers[2].page, helpers[3].page];
     let recOpts = 0;
     let kfAt = 0;
+    const isCleanFrame = async () =>
+      rec.page.evaluate(() => {
+        const txt = document.body.innerText || "";
+        return !txt.includes("动画播放中") && !txt.includes("点屏幕跳过动画") && !document.querySelector(".ma-ov-die");
+      });
     const recLoopStart = Date.now();
-    for (let guard = 0; guard < 300; guard++) {
-      const finished = await rec.page.locator(".ma-ov-stats").isVisible().catch(() => false);
-      if (finished) {
-        if (!kfAt) kfAt = await rec.captureKeyframe("03-ma");
-        await delay(1100);
-        break;
+    for (let guard = 0; guard < 360; guard++) {
+      const podium = await rec.page.locator(".ma-ov-podium").isVisible().catch(() => false);
+      const stats = await rec.page.locator(".ma-ov-stats").isVisible().catch(() => false);
+      if (podium || stats) {
+        await delay(350);
+        if (!kfAt && (await isCleanFrame())) kfAt = await rec.captureKeyframe("03-ma");
+        if (stats) {
+          await delay(900);
+          break;
+        }
       }
       const res = await stepMA(activePages);
       if (res === "opt") {
         recOpts++;
-        await delay(380); // 留出骰子弹出、棋子跳跃与技能横幅动画时间
-        if (!kfAt && recOpts >= 3) {
-          kfAt = await rec.captureKeyframe("03-ma");
-        }
+        await delay(380);
       } else {
         await delay(150);
       }
-      if (Date.now() - recLoopStart > 9000 && recOpts >= 4) {
-        if (!kfAt) kfAt = await rec.captureKeyframe("03-ma");
-        break;
-      }
+      if (Date.now() - recLoopStart > 16000 && kfAt) break;
     }
 
     if (!kfAt) kfAt = await rec.captureKeyframe("03-ma");
-    await rec.finish("03-ma", "魔法运动员：连续掷骰、技能触发与冲线", kfAt, "4 人联机第 1 场冲线阶段");
+    await rec.finish("03-ma", "魔法运动员：连续掷骰、技能触发与冲线", kfAt, "4 人联机第 1 场冲线领奖台");
   } finally {
     for (const h of helpers) await h.ctx.close().catch(() => {});
   }
@@ -639,9 +642,9 @@ async function recordWM(browser: Browser) {
 
     await host.getByTestId("wm-set-specials-off").click();
     await delay(250);
-    // 已按 DECK_VERSION=4 实测锁定的真词种子 seed=1297
-    const wmSeed = 1297;
-    const wmWords = ["给你", "说好", "一个", "还是", "出现", "你们", "题是"];
+    // 已按 DECK_VERSION=4 实测锁定的 7/7 全常用真词种子 seed=13997
+    const wmSeed = 13997;
+    const wmWords = ["这时", "出去", "只有", "人们", "太好", "一个", "起来"];
 
     setNextSeed({ seed: wmSeed, start: 0, players: 4 });
     await host.getByTestId("wm-start").click();
@@ -696,20 +699,23 @@ async function recordWM(browser: Browser) {
     await delay(450);
     await rec.page.getByTestId("wm-declare").click();
 
-    // 「胡」字大红印章砸下 + 震屏！其余三位朋友依次投票「准了」
-    await delay(750);
+    // 「胡」字大红印章砸下瞬间截关键帧！
+    await rec.page.locator(".wm-stamp").waitFor({ timeout: 5000 }).catch(() => {});
+    await delay(240);
+    const kfAt = await rec.captureKeyframe("04-wm");
+
+    // 其余三位朋友依次投票「准了」
+    await delay(450);
     for (let i = 1; i < 4; i++) {
       await helpers[i].page.getByTestId("wm-vote-yes").waitFor({ timeout: 10000 });
       await helpers[i].page.getByTestId("wm-vote-yes").click();
       await delay(260);
     }
 
-    // 「准了」印章盖下 → 进入作文本「优」字结算完整亮出 14 个字后截关键帧
+    // 「准了」印章盖下 → 进入作文本「优」字结算完整亮出 14 个字
     await rec.page.getByTestId("wm-final").waitFor({ timeout: 10000 });
     await delay(2350);
-    const kfAt = await rec.captureKeyframe("04-wm");
-    await delay(800);
-    await rec.finish("04-wm", "文字麻将：拖动排牌→喊胡→全票通过", kfAt, `7 个真实双字词：${wmWords.join(" ")}`);
+    await rec.finish("04-wm", "文字麻将：拖动排牌→喊胡盖章→全票通过", kfAt, `7 个常用双字词：${wmWords.join(" ")}`);
   } finally {
     clearNextSeed();
     for (const h of helpers) await h.ctx.close().catch(() => {});
