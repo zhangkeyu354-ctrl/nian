@@ -48,12 +48,25 @@ function NMRoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="nm" code={code} host={!token && host} buttonClass="nm-btn nm-host-btn" tokenKey={"nm-seat-" + code} actionTarget=".nm-top, .nm-lobby .nm-lobby-head">
       <div className="nm-world" data-testid="nm-root">
         {!net.connected && <div className="nm-reconnect" role="status">网络断了，正在重连…</div>}
-        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
+        {snap.kicked ? <KickedView party={!!token} /> : !snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="nm-emote-pops" aria-live="polite">
           {net.emotes.map((e) => <div key={e.at + e.name} className="nm-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
       </div>
     </TokenRoomLifecycle>
+  );
+}
+
+function KickedView({ party }: { party: boolean }) {
+  return (
+    <div className="nm-panel nm-kicked" data-testid="nm-kicked">
+      <div className="nm-sheet">
+        <h2>你已被移出本局</h2>
+        {party
+          ? <p className="nm-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+          : <><p className="nm-kicked-note">你的座位已由人机接替继续完成本局。</p><a className="nm-btn nm-primary" href="/?game=nm">回到牛头王大厅</a></>}
+      </div>
+    </div>
   );
 }
 
@@ -531,6 +544,27 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const handActive = (v.phase === "SELECT" || v.phase === "PASS") || sp?.special === "REPLACE";
   const rowsClickable = !staging && (myPending || (!!sp && (sp.special === "TAKE7" || sp.special === "STOP" || (sp.special === "INSERT" && sp.who !== undefined) || (sp.special === "SHIFT" && sp.card !== undefined))));
   const endInfo = v.options.end.kind === "score" ? `第 ${v.round} 轮 · ${v.options.end.target}分止` : v.options.end.kind === "rounds" ? `第 ${v.round} / ${v.options.end.rounds} 轮` : `锦标赛 ${v.round} / 3`;
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const [afkBusy, setAfkBusy] = useState(false);
+  const isHost = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
+  const afkVote = snap.vote;
+  const voteNeedFor = (targetSeat: number) => {
+    let humans = 0;
+    for (let i = 0; i < snap.seats.length; i++) {
+      if (i === targetSeat) continue;
+      const rp = snap.players.find((x) => x.playerId === snap.seats[i]);
+      if (rp && !rp.bot) humans++;
+    }
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (action: { type: "TAKEOVER"; seat: number } | { type: "VOTE_KICK"; seat: number } | { type: "VOTE_NO" }) => {
+    if (afkBusy) return;
+    setAfkBusy(true);
+    const err = await net.lobby(action);
+    setAfkBusy(false);
+    if (err) toast(err, "warn");
+    else setAfkTarget(null);
+  };
 
   return (
     <div ref={gameRef} data-fit={fit} className={"nm-game" + (urgent ? " my-turn" : "") + (coop ? " coop" : "") + (staging ? " staging" : "") + (n > 5 ? " many" : "")} data-testid="nm-game" data-phase={v.phase}>
@@ -556,12 +590,37 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
           </div>
         )}
       </header>
+      {afkVote && (
+        <div className="nm-afk-vote" data-testid="nm-afk-vote" role="status">
+          {afkVote.target === me ? (
+            <>
+              <span className="nm-afk-vote-msg">大家觉得你可能挂机了…</span>
+              <button className="nm-btn nm-mini nm-primary" data-testid="nm-afk-here" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span className="nm-afk-vote-msg">
+                {v.players[afkVote.by]?.name} 发起投票：让人机接替 {v.players[afkVote.target]?.name}（{afkVote.yes.length}/{afkVote.need}）
+              </span>
+              <div className="nm-afk-vote-acts">
+                {afkVote.by === me ? (
+                  <button className="nm-btn nm-mini" data-testid="nm-afk-cancel" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : afkVote.yes.includes(me) ? (
+                  <button className="nm-btn nm-mini" data-testid="nm-afk-no" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button className="nm-btn nm-mini nm-primary" data-testid="nm-afk-yes" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_KICK", seat: afkVote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="nm-trick" aria-label={`第 ${v.trick} 张，共 10 张`}>
         {Array.from({ length: 10 }, (_, i) => <i key={i} className={i < v.trick - 1 ? "done" : i === v.trick - 1 ? "now" : ""} />)}
       </div>
 
-      <Players v={v} heads={disp?.heads} />
+      <Players v={v} snap={snap} heads={disp?.heads} onPickAfk={setAfkTarget} />
 
       <div className={"nm-status " + tone} data-testid="nm-status" role="status">
         <span key={status} className="nm-status-txt">{status}</span>
@@ -656,28 +715,56 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
       </div>
 
       {v.phase === "ROUND_END" && showRound && <RoundEnd v={v} busy={busy} mustContinue={mustContinue} onContinue={() => void send({ type: "CONTINUE" })} net={net} />}
+      {afkTarget !== null && v.players[afkTarget] && (
+        <div className="nm-modal nm-afk-modal" role="dialog" aria-label="挂机处理" data-testid="nm-afk-sheet" onClick={() => setAfkTarget(null)}>
+          <div className="nm-modal-card nm-afk-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{v.players[afkTarget].name} 好像挂机了？</h3>
+            <p className="nm-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+            <div className="nm-afk-acts">
+              {isHost ? (
+                <button className="nm-btn nm-primary" data-testid="nm-afk-takeover" disabled={afkBusy} onClick={() => sendAfk({ type: "TAKEOVER", seat: afkTarget })}>让人机接替他</button>
+              ) : (
+                <button className="nm-btn nm-primary" data-testid="nm-afk-vote-btn" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_KICK", seat: afkTarget })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+                </button>
+              )}
+              <button className="nm-btn" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       {rules && <RulesModal variant={variant} onClose={() => setRules(false)} />}
       {logOpen && <LogModal log={log} onClose={() => setLogOpen(false)} />}
     </div>
   );
 }
 
-function Players({ v, heads }: { v: NMView; heads?: number[] }) {
+function Players({ v, snap, heads, onPickAfk }: { v: NMView; snap: NMRoomSnapshot; heads?: number[]; onPickAfk: (seat: number) => void }) {
   const choosing = v.phase === "SELECT" || v.phase === "PASS";
   return (
     <ul className="nm-seats" data-testid="nm-seats" style={{ ["--cols" as string]: Math.min(v.players.length, 5) }}>
       {v.players.map((p, i) => {
+        const rp = snap.players.find((x) => x.playerId === snap.seats[i]);
+        const isTakenOver = !!rp?.bot && !rp.name.startsWith("人机") && !rp.name.startsWith("🤖");
+        const isOffline = !rp?.bot && rp && !rp.connected;
+        const tappable = i !== v.me && !rp?.bot && v.phase !== "FINISHED";
         const done = (v.phase === "SELECT" && p.picked) || (v.phase === "PASS" && p.passed);
         const drafting = v.phase === "DRAFT" && v.draft?.turn === i;
         const h = heads?.[i] ?? p.heads;
         const total = v.phase === "ROUND_END" || v.phase === "FINISHED" ? p.total : p.total + h;
         return (
-          <li key={i} data-seat={i} className={(i === v.me ? "me " : "") + (choosing ? (done ? "done" : "thinking") : "") + (drafting ? "thinking" : "")}>
+          <li key={i} data-seat={i} data-testid={`nm-seat-${i}`}
+            className={(i === v.me ? "me " : "") + (tappable ? "tappable " : "") + (choosing ? (done ? "done" : "thinking") : "") + (drafting ? "thinking" : "")}
+            onClick={tappable ? () => onPickAfk(i) : undefined}>
             <Avatar name={p.name} seat={i} size={28}>
               {choosing && done && <CardBack className="nm-ava-card" />}
             </Avatar>
             <span className="nm-seat-info">
-              <span className="nm-name">{i === v.me ? "我" : p.name}</span>
+              <span className="nm-name">
+                {i === v.me ? "我" : p.name}
+                {isTakenOver && <em className="nm-tag-bot">托管</em>}
+                {!isTakenOver && isOffline && <em className="nm-tag-off">离线</em>}
+              </span>
               {!v.coop ? (
                 <span className="nm-score" title={`这一轮 ${h} 牛头，累计 ${total}`}>
                   <BullIcon size={12} /><RollingNumber value={h} /><small>/{total}</small>

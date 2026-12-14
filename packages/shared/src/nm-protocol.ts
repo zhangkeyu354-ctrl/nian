@@ -23,6 +23,14 @@ export interface NMRoomPlayer {
   auto?: boolean;
 }
 
+export interface NMVoteState {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
+
 export interface NMRoomSnapshot {
   code: string;
   stage: "lobby" | "game";
@@ -38,6 +46,8 @@ export interface NMRoomSnapshot {
   /** 第几场（再来一局 +1） */
   match: number;
   view: NMView | null;
+  vote: NMVoteState | null;
+  kicked?: boolean;
 }
 
 export type NMLobbyAction =
@@ -47,7 +57,10 @@ export type NMLobbyAction =
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
-  | { type: "START" };
+  | { type: "START" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面出牌 */
 export type NMClientCommand = { version: number } & (

@@ -661,3 +661,32 @@
 /* 行李箱 */
 .nm-luggage { position: absolute; right: 3px; top: -5px; font-style: normal; line-height: 0; animation: nm-pop-in .45s var(--nm-spring) both; filter: drop-shadow(0 2px 3px #0007); }
 .nm-delta .nm-pic { vertical-align: -3px; margin-left: 2px; }
+
+/* 挂机处理（系统字体，匹配牛头王暖红+米白配色） */
+.nm-seats li { position: relative; }
+.nm-seats li.tappable { cursor: pointer; }
+.nm-seats li.tappable:hover { filter: brightness(1.06); }
+.nm-tag-bot, .nm-tag-off {
+  position: absolute; top: -6px; right: 2px; z-index: 2;
+  padding: 1px 4px; border-radius: 5px;
+  font: 700 9.5px/1.15 system-ui, -apple-system, sans-serif; font-style: normal;
+}
+.nm-tag-bot { background: #1e7c5a; color: #fff; }
+.nm-tag-off { background: #6b5d54; color: #f6efe9; }
+.nm-afk-vote {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 2px 8px; padding: 7px 10px; border-radius: 12px;
+  background: #fff7e6; border: 2px solid #d97706; color: #2b1d12;
+  font: 600 13px/1.35 system-ui, -apple-system, sans-serif;
+}
+.nm-afk-vote-msg { flex: 1; min-width: 160px; }
+.nm-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.nm-afk-card { font-family: system-ui, -apple-system, sans-serif; background: #142c20; border: 1.5px solid #2e5d46; border-radius: 18px; padding: 18px 16px; color: #f6efe9; }
+.nm-afk-card h3 { margin: 0 0 8px; color: #f6efe9; }
+.nm-afk-card .nm-btn:not(.nm-primary) { background: rgba(255,255,255,0.12); color: #f6efe9; }
+.nm-afk-tip { margin: 0 0 14px; font-size: 13.5px; opacity: .82; line-height: 1.5; }
+.nm-afk-acts { display: flex; flex-direction: column; gap: 8px; }
+.nm-kicked { min-height: 70dvh; display: grid; place-items: center; font-family: system-ui, -apple-system, sans-serif; }
+.nm-kicked .nm-sheet { text-align: center; max-width: 340px; width: 100%; }
+.nm-kicked h2 { margin: 0 0 10px; font-size: 22px; }
+.nm-kicked-note { margin: 0 0 18px; font-size: 14px; opacity: .82; line-height: 1.5; }
