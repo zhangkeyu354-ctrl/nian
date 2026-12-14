@@ -79,3 +79,40 @@ export const ROYALS: RoyalCard[] = [
   { id: 2, points: 2, ab: ["privilege"] },
   { id: 3, points: 3, ab: [] },
 ];
+
+/* ---------- 扩展「赝品商」：17 张赝品商卡 + 8 张新皇室卡（BGA 官方实现 thoun/splendorduel CounterfeiterCard.php、Game.php） ---------- */
+export type CfCost = Partial<Record<Color | "pearl" | "glass" | "gold", number>>;
+/** 换算：付 from 个玻璃，抵 n 个某色费用；any = 任选一种颜色；最多用 times 次 */
+export interface Conversion { glass: number; to: Color | "pearl" | "any"; n: number; times: number }
+export interface CounterfeiterCard { id: number; cost: CfCost; crowns: number; conv: Conversion | null }
+export const COUNTERFEITERS: CounterfeiterCard[] = [
+  { id: 0, cost: { glass: 1, green: 2 }, crowns: 0, conv: { glass: 1, to: "green", n: 2, times: 2 } },
+  { id: 1, cost: { glass: 1, red: 2 }, crowns: 0, conv: { glass: 1, to: "red", n: 2, times: 2 } },
+  { id: 2, cost: { glass: 1, blue: 2 }, crowns: 0, conv: { glass: 1, to: "blue", n: 2, times: 2 } },
+  { id: 3, cost: { glass: 1, white: 2 }, crowns: 0, conv: { glass: 1, to: "white", n: 2, times: 2 } },
+  { id: 4, cost: { glass: 1, black: 2 }, crowns: 0, conv: { glass: 1, to: "black", n: 2, times: 2 } },
+  { id: 5, cost: { glass: 2, pearl: 1 }, crowns: 0, conv: { glass: 2, to: "any", n: 3, times: 1 } },
+  { id: 6, cost: { glass: 1, pearl: 1 }, crowns: 0, conv: { glass: 1, to: "pearl", n: 1, times: 1 } },
+  { id: 7, cost: { glass: 1, blue: 1, black: 1 }, crowns: 0, conv: { glass: 1, to: "any", n: 1, times: 2 } },
+  { id: 8, cost: { glass: 3, gold: 1 }, crowns: 0, conv: null },
+  { id: 9, cost: { glass: 2, black: 1, red: 1 }, crowns: 0, conv: null },
+  { id: 10, cost: { glass: 2, pearl: 1 }, crowns: 0, conv: null },
+  { id: 11, cost: { glass: 2, white: 1, pearl: 1 }, crowns: 0, conv: null },
+  { id: 12, cost: { glass: 2, green: 1, blue: 1 }, crowns: 0, conv: null },
+  { id: 13, cost: { glass: 2, gold: 1 }, crowns: 2, conv: null },
+  { id: 14, cost: { glass: 1, green: 1, pearl: 1 }, crowns: 0, conv: null },
+  { id: 15, cost: { glass: 1, red: 1, white: 1 }, crowns: 0, conv: null },
+  { id: 16, cost: { glass: 2 }, crowns: 0, conv: null },
+];
+/** 扩展皇室卡的能力 */
+export type RoyalAbility = Ability | "reserve" | "win9color" | "win9crowns" | "takeKind" | "takeCf" | "bag2" | "takeGold" | "take3";
+export const ROYALS_EXPANSION: { id: number; points: number; ab: RoyalAbility[] }[] = [
+  { id: 4, points: 2, ab: ["reserve"] },
+  { id: 5, points: 1, ab: ["win9color"] },
+  { id: 6, points: 1, ab: ["win9crowns"] },
+  { id: 7, points: 1, ab: ["takeKind"] },
+  { id: 8, points: 1, ab: ["takeCf"] },
+  { id: 9, points: 1, ab: ["bag2"] },
+  { id: 10, points: 1, ab: ["takeGold"] },
+  { id: 11, points: 0, ab: ["take3"] },
+];

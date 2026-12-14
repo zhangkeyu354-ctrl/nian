@@ -77,7 +77,9 @@
 .sd-opp .gm-opp-row { align-items: flex-end; }
 .sd-opp-meta { flex: none; font-size: 10px; color: var(--ink-dim); align-self: center; margin-left: 2px; white-space: nowrap; }
 
-.sd-table { flex: 1 1 0 !important; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+/* 桌面 + 棋盘一起吃掉剩下的高度：棋盘格按这块的高度缩放，金字塔拿剩下的 */
+.sd-mid { flex: 1 1 0 !important; min-height: 0; container-type: size; display: flex; flex-direction: column; gap: clamp(4px, .8dvh, 8px); }
+.sd-table { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
 /* 皇室卡放在三级那排右边（那排只有 3 张，空着的地方正好） */
 .sd-royals { flex: none; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; margin-left: 4px; align-content: center; }
 .sd-royals .sd-royal.s { width: min(32px, 22cqh); }
@@ -99,7 +101,7 @@
 /* 棋盘 */
 .sd-boardwrap { display: flex; gap: 8px; align-items: stretch; justify-content: center; }
 .sd-board {
-  --cell: min(40px, calc((100vw - 110px) / 5), 5dvh);
+  --cell: min(40px, calc((100cqw - 110px) / 5), calc(100cqh * .075));
   display: grid; grid-template-columns: repeat(5, var(--cell)); grid-auto-rows: var(--cell); gap: 3px; padding: 6px; border-radius: 14px;
   background:
     radial-gradient(circle at 50% 50%, rgba(232, 194, 90, .16), transparent 60%),
@@ -126,7 +128,8 @@
 .sd-supply small { font-size: 10px; color: var(--ink-dim); text-align: center; line-height: 1.2; }
 .sd-side-btn { min-height: 0; flex: 1; padding: 4px; flex-direction: column; gap: 0; font-size: 14px; line-height: 1.15; }
 .sd-side-btn small { font-size: 9px; font-weight: 600; opacity: .85; }
-.sd-priv-btn { flex: 1 !important; width: auto !important; }
+.sd-priv-btn { flex: none; min-height: 30px; padding: 2px 10px; font-size: 13px; gap: 6px; border-radius: 10px; margin-left: auto; border-color: rgba(233, 211, 160, .6); background: linear-gradient(#4a3a1c, #2d2410); }
+.gm-status .sd-priv-btn + .gm-clock { margin-left: 6px; }
 
 /* 我的区域 */
 .sd-me-cols { grid-template-columns: repeat(7, 1fr) !important; }
@@ -149,4 +152,80 @@
 
 @media (prefers-reduced-motion: reduce) { .sd-pickable, .sd-cell.hint .sd-tok { animation: none; } }
 .sd-me .gm-me-reserved .gm-card { width: 32px; }
-@media (max-height: 700px) { .sd-board { --cell: min(36px, calc((100vw - 110px) / 5), 4.6dvh); } }
+/* 矮屏：对手条压成一行 */
+@media (max-height: 780px) {
+  .sd-opp { padding: 4px 7px; gap: 2px; }
+  .sd-opp .gm-opp-row .gm-mini s { height: 12px; line-height: 12px; }
+  .sd-opp .gm-opp-row .gm-mini u { height: 12px; line-height: 12px; }
+  .sd-me { padding: 6px 8px; gap: 4px; }
+  .sd-game .gm-status { min-height: 18px; font-size: 13px; }
+}
+
+/* ===== 赝品商扩展 ===== */
+/* 玻璃筹码：半透明的青色多边形（美术交付后换图） */
+.sd-tok.t-glass, .gm-mini.t-glass, .gm-col.t-glass { --chip: #5fb9b4; --c: #4aa7a2; }
+.sd-tok.t-glass { background: none; }
+.gm-chip.sd-tok.t-glass::before {
+  display: block; content: ""; position: absolute; inset: 0; border-radius: 0;
+  background: linear-gradient(135deg, rgba(220, 255, 250, .95), rgba(112, 205, 198, .85) 45%, rgba(40, 128, 124, .9));
+  box-shadow: none; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+.sd-tok.t-glass::after { content: ""; position: absolute; left: 22%; top: 16%; width: 34%; height: 22%; border-radius: 50%; background: rgba(255, 255, 255, .75); transform: rotate(-25deg); }
+.gm-cost i.t-glass, .sd-cf-cost i.t-glass { background: linear-gradient(135deg, #dcfffa, #4aa7a2); color: #0f3b39; text-shadow: none; border-radius: 30%; }
+.sd-cf-cost i.t-gold { background: radial-gradient(circle at 35% 30%, #fff2a8, #d9a01c); color: #4a2c00; text-shadow: none; }
+.gm-mini.t-glass u { color: #0f3b39; }
+.sd-me-cols.cf { grid-template-columns: repeat(8, 1fr) !important; }
+.sd-me-cols.cf .gm-chip.sm { width: 23px; height: 23px; }
+
+/* 赝品商卡：像一张小票据 */
+.sd-cf { position: relative; display: flex; flex-direction: column; justify-content: space-between; flex: none; overflow: hidden; padding: 4px 5px; border-radius: 8px; font: inherit; text-align: left; color: #2b1d0c;
+  background: linear-gradient(160deg, #f6ead0, #e2cf9f); border: 1px solid #a7803d; box-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 4px 8px rgba(0, 0, 0, .3); }
+.sd-cf::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(120, 80, 20, .06) 0 6px, transparent 6px 12px); pointer-events: none; }
+.sd-cf.m { flex: 1 1 0; min-width: 0; max-width: 110px; height: 46px; }
+.sd-cf.s { width: 46px; height: 30px; padding: 2px 3px; border-radius: 5px; }
+.sd-cf.l { width: 200px; min-height: 120px; padding: 10px 12px; border-radius: 12px; gap: 8px; }
+.sd-cf.empty { background: rgba(0, 0, 0, .2); border: 1px dashed rgba(255, 255, 255, .15); box-shadow: none; }
+.sd-cf.tap { cursor: pointer; }
+.sd-cf.tap:active { transform: scale(.97); }
+.sd-cf.can { box-shadow: 0 0 0 2px #3cc274, 0 4px 10px rgba(0, 0, 0, .35); }
+.sd-cf-name { position: relative; font-size: 12px; font-weight: 900; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-cf.s .sd-cf-name { font-size: 8px; }
+.sd-cf.l .sd-cf-name { font-size: 18px; }
+.sd-cf-cost { position: relative; display: flex; gap: 2px; }
+.sd-cf-cost i { font-style: normal; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 900; color: #fff; background: var(--c, #555); text-shadow: 0 1px 1px rgba(0, 0, 0, .6); box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
+.sd-cf-cost i.t-white { color: #2a2118; text-shadow: none; }
+.sd-cf-cost i.t-pearl { background: radial-gradient(circle at 35% 30%, #fffaf4, #dccbd8 60%, #9c889a); color: #3a2a38; text-shadow: none; }
+.sd-cf.s .sd-cf-cost { display: none; }
+.sd-cf.l .sd-cf-cost i { width: 24px; height: 24px; font-size: 14px; }
+.sd-cf-text { position: relative; font-size: 13px; line-height: 1.45; color: #3b2a14; }
+.sd-cf .sd-crown { top: auto; bottom: 4px; left: auto; right: 6px; transform: none; }
+.sd-cf .gm-card-tag { top: 3px; right: 3px; }
+.sd-cfrow { flex: none; display: flex; gap: 5px; align-items: stretch; justify-content: center; }
+.sd-cfdeck { flex: none; width: 40px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: linear-gradient(160deg, #6b4b1f, #3c2a10); border: 1px solid #a7803d; color: #f6ead0; }
+.sd-cfdeck b { font-size: 10px; }
+.sd-cfdeck small { font-size: 14px; font-weight: 900; }
+.sd-mycf { display: flex; gap: 3px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.sd-mycf small { font-size: 10px; color: var(--ink-dim); align-self: center; }
+.sd-ps-cf { flex-wrap: wrap; }
+.sd-cf-pick { display: grid; gap: 8px; justify-items: center; }
+.sd-cf-opt { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; }
+.sd-peek-decks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sd-peek-deck { appearance: none; border: 1px solid rgba(232, 194, 90, .35); border-radius: 12px; background: rgba(0, 0, 0, .2); padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink); font: inherit; cursor: pointer; }
+.sd-peek-deck .gm-card { width: 64px; }
+.sd-peek-deck:disabled { opacity: .4; }
+.sd-peek-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sd-mycf { margin-left: auto; min-height: 28px; padding: 2px 8px; font-size: 12px; gap: 4px; border-radius: 8px; flex: none; }
+.sd-mycf b { min-width: 16px; height: 16px; border-radius: 8px; background: #a7803d; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+/* 开了赝品商：多一排卡，棋盘和赝品商排都收紧一点 */
+.sd-game.cf .sd-board { --cell: min(38px, calc((100cqw - 110px) / 5), calc(100cqh * .068)); gap: 2px; padding: 5px; }
+.sd-game.cf .sd-cf.m { height: 38px; padding: 3px 5px; }
+.sd-game.cf .sd-cf-name { font-size: 11px; }
+.sd-game.cf .sd-cf-cost i { width: 13px; height: 13px; font-size: 9px; }
+.sd-game.cf .sd-side-btn { font-size: 13px; }
+@media (max-width: 380px) {
+  .sd-me-cols.cf { gap: 2px; }
+  .sd-me-cols.cf .gm-col { gap: 1px; }
+  .sd-me-cols.cf .gm-col-card { width: 16px; height: 23px; font-size: 11px; }
+  .sd-me-cols.cf .gm-chip.sm { width: 20px; height: 20px; }
+  .sd-me-cols.cf .gm-chip b { right: -6px; bottom: -6px; min-width: 15px; height: 15px; font-size: 10px; line-height: 13px; }
+}

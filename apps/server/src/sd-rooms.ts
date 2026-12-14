@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { MAX_PLAYERS, MIN_PLAYERS, createDuel, reduceDuel, rng, viewForDuel, type Command, type DuelState } from "../../../packages/splendor-duel/src/index.ts";
 import { botMove } from "../../../packages/splendor-duel/src/bot.ts";
-import { SD_EMOTES, SD_EVENTS, type SDClientCommand, type SDLobbyAction, type SDRoomSnapshot } from "../../../packages/shared/src/sd-protocol.ts";
+import { SD_EMOTES, SD_EVENTS, type SDRules, type SDClientCommand, type SDLobbyAction, type SDRoomSnapshot } from "../../../packages/shared/src/sd-protocol.ts";
 import type { Ack } from "../../../packages/shared/src/protocol.ts";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -13,7 +13,7 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const AWAY_MS = 25_000;
 /** 每一步的时限：自己的回合 90 秒，退宝石/选贵族 30 秒；超时由人机替他走一步 */
 export const SD_LIMITS = { turn: 90_000, quick: 30_000 };
-const PLAYER_COMMANDS = ["PRIVILEGE", "REFILL", "TAKE", "RESERVE", "BUY", "JOKER", "MATCH", "STEAL", "ROYAL", "DISCARD", "PASS"];
+const PLAYER_COMMANDS = ["PRIVILEGE", "REFILL", "TAKE", "RESERVE", "BUY", "BUY_CF", "JOKER", "MATCH", "TAKE_BOARD", "STEAL", "ROYAL", "TAKE_CF", "ENDPOWER", "END_PASS", "PEEK_DECK", "PEEK_CARD", "DISCARD", "PASS"];
 
 interface SDPlayerFile { playerId: string; token?: string; name: string; bot?: boolean }
 /** 存档：创建参数 + 命令列表，重启后确定性重放恢复 */
@@ -31,6 +31,10 @@ export interface SDRoomFile {
   wins: Record<string, number>;
   scored: boolean;
   commands: Command[];
+  /** 房主在等待区选的规则（下一局生效） */
+  rules?: SDRules;
+  /** 这一局开局时的规则（重放存档用） */
+  matchRules?: SDRules;
 }
 
 const fail = (code: string): never => { throw new Error(code); };
@@ -53,7 +57,7 @@ export class SDRoom {
   get code() { return this.file.code; }
   private create() {
     const names = this.file.lineup.map((id) => this.file.players.find((p) => p.playerId === id)?.name ?? "离开的玩家");
-    return createDuel(names, { seed: this.file.seed, start: this.file.start });
+    return createDuel(names, { seed: this.file.seed, start: this.file.start, counterfeiters: !!this.file.matchRules?.counterfeiters });
   }
   me(token: string) {
     return (token ? this.file.players.find((x) => x.token === token) : undefined) ?? fail("NOT_SEATED");
@@ -87,6 +91,8 @@ export class SDRoom {
       if (t === "REMOVE_BOT" && !this.file.players.some((p) => p.playerId === action.playerId && p.bot)) fail("BAD_ACTION");
       if (action.playerId === me.playerId) fail("BAD_ACTION");
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
+    } else if (t === "SET_RULES") {
+      this.file.rules = { counterfeiters: !!action.rules?.counterfeiters };
     } else if (t === "START") {
       const n = this.file.players.length;
       if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("SD_COUNT");
@@ -94,6 +100,7 @@ export class SDRoom {
       this.file.start = randomInt(n);
       this.file.seed = randomInt(2 ** 31);
       this.file.commands = [];
+      this.file.matchRules = { counterfeiters: !!this.file.rules?.counterfeiters };
       this.file.scored = false;
       this.file.match += 1;
       this.file.stage = "game";
@@ -188,6 +195,7 @@ export class SDRoom {
       serverNow: now,
       deadline: this.deadline(),
       match: this.file.match,
+      rules: { counterfeiters: !!this.file.rules?.counterfeiters },
       view: this.state ? viewForDuel(this.state, this.file.stage === "game" ? seat : -1) : null,
     };
   }

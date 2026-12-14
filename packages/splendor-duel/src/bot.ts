@@ -3,8 +3,8 @@
  * 策略：能买就买最划算的；否则挑一张目标卡，拿对它最有用的一条直线；宝石快满时拿黄金扣牌。
  */
 import {
-  COLORS, HAND_LIMIT, ROYALS, bonuses, buyable, canRefill, canReserve, canUsePrivilege, card, colorPoints, crowns, inLine, mustRefill,
-  payment, points, shortBy, stuck, total,
+  CF, COLORS, HAND_LIMIT, TOKENS, bonuses, buyable, buyableCf, canRefill, canReserve, canUsePrivilege, card, cfCard, colorPoints, crowns, endPowers,
+  handLimitCount, hasCf, inLine, mustRefill, payFor, payment, points, privilegeMax, royal, shortBy, stuck,
   type Color, type Command, type DuelState, type Gem, type Gems, type Token,
 } from "./index.ts";
 
@@ -43,13 +43,15 @@ export function botMove(s: DuelState, seat: number, rand: () => number = Math.ra
   const act = (c: Body) => ({ ...c, actor: seat }) as Command;
   const target = pickTarget(s, seat);
   const need = target === null ? null : missing(s, seat, target);
-  const want = (g: Gem) => (need?.[g] ?? 0) + (g === "pearl" ? 0.6 : 0.3);
+  const glassUse = s.cf && me.cf.some((id) => cfCard(id).conv || id === CF.ROYAL || id === CF.AGAIN || id === CF.STEAL || id === CF.PEEK);
+  const want = (g: Gem) => (need?.[g] ?? 0) + (g === "pearl" ? 0.6 : g === "glass" ? (glassUse ? 0.8 : 0.35) : 0.3);
 
   switch (s.phase) {
     case "DISCARD": {
-      let over = total(me.gems) - HAND_LIMIT;
+      let over = handLimitCount(me) - HAND_LIMIT;
       const back: Partial<Gems> = {};
-      const order = ([...COLORS, "pearl"] as Token[]).sort((a, b) => want(a as Gem) - want(b as Gem) || me.gems[b] - me.gems[a]);
+      const free = hasCf(me, CF.GLASS_FREE);
+      const order = (["white", "blue", "green", "red", "black", "pearl", ...(free ? [] : ["glass"])] as Token[]).sort((a, b) => want(a as Gem) - want(b as Gem) || me.gems[b] - me.gems[a]);
       order.push("gold");
       for (const k of order) while (over > 0 && me.gems[k] - (back[k] ?? 0) > 0) { back[k] = (back[k] ?? 0) + 1; over--; }
       return act({ type: "DISCARD", gems: back });
@@ -66,15 +68,50 @@ export function botMove(s: DuelState, seat: number, rand: () => number = Math.ra
     }
     case "MATCH": {
       const col = card(s.pending!).bonus!;
-      return act({ type: "MATCH", cell: s.board.indexOf(col) });
+      const cells = s.board.map((t, i) => (t === col ? i : -1)).filter((i) => i >= 0);
+      if (hasCf(me, CF.MATCH) && cells.length >= 2) return act({ type: "MATCH", cells: cells.slice(0, 2) });
+      if (cells.length) return act({ type: "MATCH", cells: [cells[0]] });
+      const any = s.board.findIndex((t) => t !== null && t !== "gold");
+      return act({ type: "MATCH", cells: [any] });
     }
     case "STEAL": {
-      const gems = ([...COLORS, "pearl"] as Gem[]).filter((g) => them.gems[g] > 0).sort((a, b) => want(b) - want(a) || them.gems[b] - them.gems[a]);
+      const gems = (TOKENS.filter((g) => g !== "gold") as Gem[]).filter((g) => them.gems[g] > 0).sort((a, b) => want(b) - want(a) || them.gems[b] - them.gems[a]);
       return act({ type: "STEAL", gem: gems[0] });
     }
     case "ROYAL": {
-      const id = [...s.royals].sort((a, b) => ROYALS[b].points + ROYALS[b].ab.length - ROYALS[a].points - ROYALS[a].ab.length)[0];
+      const v = (id: number) => royal(id).points + royal(id).ab.length * 0.8;
+      const id = [...s.royals].sort((a, b) => v(b) - v(a))[0];
       return act({ type: "ROYAL", id });
+    }
+    case "TAKE_BOARD": {
+      if (s.takeMode === "gold") return act({ type: "TAKE_BOARD", cells: [s.board.indexOf("gold")] });
+      if (s.takeMode === "three") {
+        const cells = s.board.map((t, i) => [t, i] as const).filter(([t]) => t !== null && t !== "gold").sort((a, b) => want(b[0] as Gem) - want(a[0] as Gem)).slice(0, 3).map(([, i]) => i);
+        return act({ type: "TAKE_BOARD", cells });
+      }
+      const kinds = [...new Set(s.board.filter((t): t is Gem => t !== null && t !== "gold"))];
+      const kind = kinds.sort((a, b) => want(b) * s.board.filter((t) => t === b).length - want(a) * s.board.filter((t) => t === a).length)[0];
+      return act({ type: "TAKE_BOARD", cells: s.board.map((t, i) => (t === kind ? i : -1)).filter((i) => i >= 0) });
+    }
+    case "TAKE_CF": {
+      const id = s.cfRow.find((x) => x !== null);
+      return act({ type: "TAKE_CF", id: id ?? "deck" });
+    }
+    case "ENDPOWER": {
+      const ps = endPowers(s, seat);
+      if (ps.includes(CF.ROYAL)) return act({ type: "ENDPOWER", power: CF.ROYAL });
+      if (ps.includes(CF.AGAIN) && rand() < 0.7) return act({ type: "ENDPOWER", power: CF.AGAIN });
+      if (ps.includes(CF.STEAL) && rand() < 0.7) return act({ type: "ENDPOWER", power: CF.STEAL });
+      if (ps.includes(CF.PEEK) && me.reserved.length < 2 && rand() < 0.5) return act({ type: "ENDPOWER", power: CF.PEEK });
+      return act({ type: "END_PASS" });
+    }
+    case "PEEK_DECK": {
+      const lv = [2, 1, 0].find((l) => s.decks[l].length)!;
+      return act({ type: "PEEK_DECK", level: (lv + 1) as 1 | 2 | 3 });
+    }
+    case "PEEK_CARD": {
+      const ids = s.peek!.ids;
+      return act({ type: "PEEK_CARD", id: [...ids].sort((a, b) => worth(s, seat, b) - worth(s, seat, a))[0] });
     }
   }
 
@@ -86,29 +123,40 @@ export function botMove(s: DuelState, seat: number, rand: () => number = Math.ra
   if (can.length) {
     const best = can.sort((a, b) => worth(s, seat, b) - worth(s, seat, a))[0];
     const pay = payment(me, best)!;
-    if (card(best).points + card(best).crowns > 0 || (pay.gold ?? 0) === 0 || total(me.gems) >= 8) return act({ type: "BUY", id: best });
+    if (card(best).points + card(best).crowns > 0 || (pay.gold ?? 0) === 0 || handLimitCount(me) >= 8) return act({ type: "BUY", id: best });
   }
+
+  // 1.5) 赝品商卡：买得起又没有好牌可买时，偶尔买一张
+  const cfCan = buyableCf(s, seat);
+  if (cfCan.length && rand() < 0.35) return act({ type: "BUY_CF", id: cfCan[0] });
 
   // 2) 特权：棋盘上有目标卡缺的东西就用 1 张（补充之前）
   if (need && canUsePrivilege(s, seat) && me.privileges > 0) {
     const cell = s.board.findIndex((t) => t !== null && t !== "gold" && (need[t as Gem] ?? 0) > 0 && (t === "pearl" || (need[t as Gem] ?? 0) >= 2));
-    if (cell >= 0 && total(me.gems) < HAND_LIMIT - 1) return act({ type: "PRIVILEGE", cells: [cell] });
+    if (cell >= 0 && handLimitCount(me) < HAND_LIMIT - 1) {
+      // 赝品商：第一次用特权可以多拿 1 枚
+      if (privilegeMax(s, seat) > me.privileges) {
+        const more = s.board.findIndex((t, i) => i !== cell && t !== null && t !== "gold");
+        if (more >= 0) return act({ type: "PRIVILEGE", cells: [cell, more] });
+      }
+      return act({ type: "PRIVILEGE", cells: [cell] });
+    }
   }
 
   // 3) 宝石快满或者目标卡差得多：拿黄金扣牌
   const goldCell = s.board.indexOf("gold");
-  if (goldCell >= 0 && canReserve(s, seat) && (total(me.gems) >= 8 || (target !== null && shortBy(me, target) >= 6 && rand() < 0.3))) {
+  if (goldCell >= 0 && canReserve(s, seat) && (handLimitCount(me) >= 8 || (target !== null && shortBy(me, card(target).cost) >= 6 && rand() < 0.3))) {
     return act({ type: "TAKE", cells: [goldCell] });
   }
 
   // 4) 拿一条最有用的直线
-  const room = HAND_LIMIT - total(me.gems);
+  const room = HAND_LIMIT - handLimitCount(me);
   const all = lines(s.board);
   if (all.length) {
     const score = (cells: number[]) => {
       const got = cells.map((i) => s.board[i] as Gem);
       let v = got.reduce((t, g) => t + want(g), 0);
-      if (got.filter((g) => g === "pearl").length >= 2 || COLORS.some((c) => got.filter((g) => g === c).length >= 3)) v -= 1.2;
+      if (got.filter((g) => g === "pearl").length >= 2 || [...COLORS, "glass"].some((c) => got.filter((g) => g === c).length >= 3)) v -= 1.2;
       if (cells.length > room) v -= (cells.length - room) * 1.5;
       return v + rand() * 0.1;
     };
@@ -117,6 +165,7 @@ export function botMove(s: DuelState, seat: number, rand: () => number = Math.ra
   }
   if (goldCell >= 0 && canReserve(s, seat)) return act({ type: "TAKE", cells: [goldCell] });
   if (can.length) return act({ type: "BUY", id: can[0] });
+  if (cfCan.length) return act({ type: "BUY_CF", id: cfCan[0] });
   if (canRefill(s)) return act({ type: "REFILL" });
   return stuck(s, seat) ? act({ type: "PASS" }) : null;
 }
@@ -125,8 +174,8 @@ function missing(s: DuelState, seat: number, id: number): Record<Gem, number> {
   const me = s.players[seat];
   const b = bonuses(me);
   const c = card(id);
-  const out = {} as Record<Gem, number>;
-  for (const k of [...COLORS, "pearl"] as Gem[]) out[k] = Math.max(0, (c.cost[k] ?? 0) - (k === "pearl" ? 0 : b[k as Color]) - me.gems[k]);
+  const out = { glass: 0 } as Record<Gem, number>;
+  for (const k of [...COLORS, "pearl"] as (Color | "pearl")[]) out[k] = Math.max(0, (c.cost[k] ?? 0) - (k === "pearl" ? 0 : b[k as Color]) - me.gems[k]);
   return out;
 }
 function worth(s: DuelState, seat: number, id: number) {
@@ -143,7 +192,7 @@ function pickTarget(s: DuelState, seat: number): number | null {
   const ids = [...s.pyramid.flat().filter((x): x is number => x !== null), ...me.reserved.map((r) => r.id)]
     .filter((id) => !card(id).wild || me.cards.some((o) => o.col));
   if (!ids.length) return null;
-  const score = (id: number) => (worth(s, seat, id) + 2 + (me.reserved.some((r) => r.id === id) ? 1.5 : 0)) / (shortBy(me, id) + 1);
+  const score = (id: number) => (worth(s, seat, id) + 2 + (me.reserved.some((r) => r.id === id) ? 1.5 : 0)) / (shortBy(me, card(id).cost) + 1);
   return ids.sort((a, b) => score(b) - score(a))[0];
 }
 function bestReserve(s: DuelState, seat: number): [1 | 2 | 3, number | "deck"] {
@@ -152,7 +201,7 @@ function bestReserve(s: DuelState, seat: number): [1 | 2 | 3, number | "deck"] {
   for (let lv = 0; lv < 3; lv++)
     s.pyramid[lv].forEach((id, i) => {
       if (id === null) return;
-      const sc = worth(s, seat, id) * 1.5 - shortBy(s.players[seat], id) * 0.5;
+      const sc = worth(s, seat, id) * 1.5 - shortBy(s.players[seat], card(id).cost) * 0.5;
       if (sc > bestScore) { bestScore = sc; best = [(lv + 1) as 1 | 2 | 3, i]; }
     });
   if (best) return best;

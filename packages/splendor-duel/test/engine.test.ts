@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { botMove } from "../src/bot.ts";
 import {
+  CF, COUNTERFEITERS, endPowers, payFor, handLimitCount,
   CARDS, COLORS, ROYALS, SPIRAL, assertInvariants, bonuses, card, colorPoints, createDuel, crowns, inLine, payment, points, reduceDuel, viewForDuel, zero,
   type Command, type DuelState, type Token,
 } from "../src/index.ts";
@@ -36,7 +37,8 @@ describe("数据", () => {
   it("67 张珠宝卡、4 张皇室卡，总分 92、皇冠 28", () => {
     expect(CARDS.length).toBe(67);
     expect([1, 2, 3].map((l) => CARDS.filter((c) => c.level === l).length)).toEqual([30, 24, 13]);
-    expect(ROYALS.length).toBe(4);
+    expect(createDuel(["a", "b"], { seed: 1 }).royals.length).toBe(4);
+    expect(ROYALS.length).toBe(12);
     expect(CARDS.reduce((t, c) => t + c.points, 0)).toBe(92);
     expect(CARDS.reduce((t, c) => t + c.crowns, 0)).toBe(28);
   });
@@ -172,7 +174,7 @@ describe("能力与皇室卡", () => {
     const t = reduceDuel(s, { actor: 0, type: "BUY", id });
     expect(crowns(t.players[0])).toBe(3);
     expect(t.phase).toBe("ROYAL");
-    const scroll = ROYALS.find((r) => r.ab.includes("privilege"))!.id;
+    const scroll = ROYALS.find((r: { ab: string[] }) => r.ab.includes("privilege"))!.id;
     const u = reduceDuel(t, { actor: 0, type: "ROYAL", id: scroll });
     expect(u.players[0].privileges).toBe(1);
     expect(points(u.players[0])).toBe(2);
@@ -214,5 +216,71 @@ describe("人机整局", () => {
     // 三种胜利方式都会出现
     expect(by.points).toBeGreaterThan(0);
     expect(by.crowns + by.color).toBeGreaterThan(0);
+  }, 120_000);
+});
+
+describe("扩展：赝品商", () => {
+  it("开局：袋子多 4 枚玻璃（棋盘 25 格放满、袋里剩 4 枚），3 张赝品商卡，皇室卡 12 选 4", () => {
+    const s = createDuel(["甲", "乙"], { seed: 21, start: 0, counterfeiters: true });
+    expect(s.board.every((x) => x !== null)).toBe(true);
+    expect(s.bag.length).toBe(4);
+    expect(s.cfRow.length).toBe(3);
+    expect(s.royals.length).toBe(4);
+    expect(s.royalBox.length).toBe(8);
+    expect(COUNTERFEITERS.length).toBe(17);
+    assertInvariants(s);
+  });
+  it("玻璃换算：付 1 枚玻璃抵 2 个绿色；玻璃不够可以用黄金补", () => {
+    const p = { gems: { ...zero(), glass: 1, green: 2 }, cards: [], cf: [0] };
+    expect(payFor(p, { green: 4 })).toEqual({ green: 2, glass: 1 });
+    const q = { gems: { ...zero(), gold: 1, green: 2 }, cards: [], cf: [0] };
+    expect(payFor(q, { green: 4 })).toEqual({ green: 2, gold: 1 });
+    const r = { gems: { ...zero(), green: 2 }, cards: [], cf: [0] };
+    expect(payFor(r, { green: 4 })).toBeNull();
+    // 「任选一色 −3」只能用一次
+    const any3 = { gems: { ...zero(), glass: 4 }, cards: [], cf: [5] };
+    expect(payFor(any3, { red: 3 })).toEqual({ glass: 2 });
+    expect(payFor(any3, { red: 3, blue: 3 })).toBeNull();
+  });
+  it("玻璃不算 10 枚上限（有那张赝品商时）", () => {
+    const p = { gems: { ...zero(), glass: 3, red: 9 }, cards: [], cf: [CF.GLASS_FREE] };
+    expect(handLimitCount(p)).toBe(9);
+    expect(handLimitCount({ ...p, cf: [] })).toBe(12);
+  });
+  it("回合结束能力：付 1 玻璃 + 1 特权再来一回合", () => {
+    let s = createDuel(["甲", "乙"], { seed: 22, start: 0, counterfeiters: true });
+    // 把「再来一回合」赝品商给甲，借 1 枚玻璃（从袋子拿，守恒）
+    for (const arr of [s.cfDeck, s.cfRow]) { const i = arr.indexOf(CF.AGAIN); if (i >= 0) arr.splice(i, 1, ...(arr === s.cfRow ? [s.cfDeck.pop()!] : [])); }
+    s.players[0].cf.push(CF.AGAIN);
+    const gi = s.bag.indexOf("glass");
+    if (gi >= 0) { s.bag.splice(gi, 1); } else { s.board[s.board.indexOf("glass")] = null; }
+    s.players[0].gems.glass = 1;
+    s.players[0].privileges = 1;
+    s.players[1].privileges = 0;
+    assertInvariants(s);
+    const line = [0, 1, 2].filter((i) => s.board[i] && s.board[i] !== "gold");
+    s = reduceDuel(s, { actor: 0, type: "TAKE", cells: [line[0]] });
+    expect(s.phase).toBe("ENDPOWER");
+    expect(endPowers(s, 0)).toContain(CF.AGAIN);
+    s = reduceDuel(s, { actor: 0, type: "ENDPOWER", power: CF.AGAIN });
+    expect(s.turn).toBe(0);
+    expect(s.players[0].privileges).toBe(0);
+    expect(s.players[0].gems.glass).toBe(0);
+    assertInvariants(s);
+  });
+  it.each([0, 1, 2])("人机开赝品商对打 60 局（第 %i 组）都能正常结束，所有东西守恒", (k) => {
+    for (let g = 0; g < 60; g++) {
+      let s = createDuel(["机甲", "机乙"], { seed: 9100 + k * 100 + g, start: g % 2, counterfeiters: true });
+      const rand = rng(g * 7 + k);
+      let steps = 0;
+      while (s.phase !== "FINISHED") {
+        const c = botMove(s, s.turn, rand);
+        expect(c, `第 ${g} 局卡住：${s.phase}`).not.toBeNull();
+        s = reduceDuel(s, c!);
+        assertInvariants(s);
+        if (++steps > 4000) throw Error(`第 ${g} 局太长了`);
+      }
+      expect(s.winner).not.toBeNull();
+    }
   }, 120_000);
 });

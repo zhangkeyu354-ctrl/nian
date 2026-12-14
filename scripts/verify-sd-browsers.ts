@@ -102,9 +102,36 @@ async function step(p: Page, who: string, k: number): Promise<boolean> {
     case "MATCH":
       await once(p, "match", `${who}-13-能力拿同色`);
       await p.locator(".sd-cell.hint").first().click();
+      if (await p.getByTestId("sd-pick").isVisible()) await p.getByTestId("sd-pick").click();
       done.push("能力拿同色");
       return true;
+    case "TAKE_BOARD":
+      await once(p, "takeboard", `${who}-14-皇室卡拿筹码`);
+      await p.locator(".sd-cell.hint").first().click();
+      if (await p.getByTestId("sd-pick").isVisible()) await p.getByTestId("sd-pick").click();
+      done.push("皇室卡拿筹码");
+      return true;
+    case "TAKE_CF":
+      await once(p, "takecf", `${who}-15-拿赝品商`);
+      await p.locator("[data-testid^=sd-takecf-]").first().click();
+      done.push("免费拿赝品商卡");
+      return true;
+    case "ENDPOWER":
+      await once(p, "endpower", `${who}-16-回合结束能力`);
+      await p.locator(".gm-modal .gm-act button").first().click();
+      done.push("回合结束能力");
+      return true;
+    case "PEEK_DECK":
+      await p.locator("[data-testid^=sd-peekdeck-]:enabled").last().click();
+      done.push("偷看牌堆");
+      return true;
+    case "PEEK_CARD":
+      await once(p, "peek", `${who}-17-偷看选牌`);
+      await p.locator(".sd-peek-cards .gm-card").first().click();
+      done.push("偷看后扣牌");
+      return true;
     case "RESERVE":
+      if (await p.getByTestId("sd-reserve-one").isVisible()) { await p.getByTestId("sd-reserve-one").click(); done.push("一次扣 2 张时只扣 1 张"); return true; }
       await p.locator(".sd-pyr .gm-card.sd-pickable:not(.back)").first().click();
       await modal.waitFor();
       await p.locator(".gm-modal .gm-primary").click();
@@ -127,6 +154,16 @@ async function step(p: Page, who: string, k: number): Promise<boolean> {
     await once(p, "priv", `${who}-08-用特权`);
     await p.getByTestId("sd-take").click();
     done.push("用特权");
+    return true;
+  }
+  // 买赝品商卡
+  const cfBuy = p.locator(".sd-cfrow .sd-cf.can");
+  if ((await cfBuy.count()) && k % 3 === 0) {
+    await cfBuy.first().click();
+    await modal.waitFor();
+    await once(p, "cfsheet", `${who}-18-赝品商面板`);
+    await p.locator(".gm-modal .gm-primary").click();
+    done.push("买赝品商卡");
     return true;
   }
   // 偶尔补充
@@ -208,6 +245,13 @@ try {
   await host.waitForTimeout(300);
   await shot(host, "房主-02-房间");
   await checkLayout(host, "房间");
+  if (process.env.SD_CF) {
+    await host.locator(".gm-switch").click();
+    await guest.locator(".gm-switch.on").waitFor();
+    await checkLayout(host, "房间（开赝品商）");
+    await shot(guest, "玩家-02b-赝品商已开");
+    done.push("开赝品商扩展");
+  }
   await host.getByTestId("sd-start").click();
   await host.getByTestId("sd-game").waitFor();
   await guest.getByTestId("sd-game").waitFor();
