@@ -1,5 +1,0 @@
-
-> dbd-boardgame-private@0.2.2 verify:lobby
-> tsx scripts/verify-lobby-display.ts
-
-大厅与派对房显示检查通过（41 款游戏）。截图在 docs/lobby-check/
