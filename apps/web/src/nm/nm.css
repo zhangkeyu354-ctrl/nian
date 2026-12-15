@@ -451,7 +451,7 @@
     max-width: 1180px;
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto 1fr auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       "top top"
       "trick seats"
@@ -661,3 +661,13 @@
 /* 行李箱 */
 .nm-luggage { position: absolute; right: 3px; top: -5px; font-style: normal; line-height: 0; animation: nm-pop-in .45s var(--nm-spring) both; filter: drop-shadow(0 2px 3px #0007); }
 .nm-delta .nm-pic { vertical-align: -3px; margin-left: 2px; }
+
+/* 电脑端矮屏（如 960×560、1024×600）：底栏取消 sticky 遮挡并收紧手牌间距，确保两排手牌与出牌键互不压盖 */
+@media (min-width: 720px) and (max-height: 700px) {
+  .nm-game { row-gap: 4px; }
+  .nm-game > .nm-top { padding-top: 4px; }
+  .nm-game > .nm-seats li { padding: 3px 6px; }
+  .nm-game > .nm-hand { padding: 6px 2px 4px; gap: 6px 5px; align-self: start; }
+  .nm-game > .nm-hand .nm-handcard .nm-card { --w: clamp(42px, calc((var(--app-h, 100dvh) - 310px) / 3.1), 54px); }
+  .nm-game > .nm-dock { position: static; min-height: 46px; padding: 4px 0 6px; }
+}
