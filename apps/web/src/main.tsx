@@ -91,10 +91,10 @@ const MagicalAthlete = lazy(() =>
     default: m.MagicalAthlete,
   })),
 );
-function renderPartyGame(game: string, credentials: { code: string; token: string }): React.ReactNode {
+function renderPartyGame(game: string, credentials: { code: string; token: string }, partyHost: boolean): React.ReactNode {
   switch (game) {
     case "dbd": return <Online {...credentials} />;
-    case "ma": return <MagicalAthlete {...credentials} />;
+    case "ma": return <MagicalAthlete {...credentials} partyHost={partyHost} />;
     case "cn": return <Codenames {...credentials} />;
     case "dm": return <DyingMessage {...credentials} />;
     case "rr": return <ReflexRace {...credentials} />;

@@ -69,6 +69,7 @@ export function useMARoom(code: string, credentials?: { token?: string }) {
         token: credentials?.token ?? loadToken(code),
       });
       if (res.ok) {
+        if (latest.current?.code === code && res.snapshot.version < latest.current.version) return;
         latest.current = res.snapshot;
         setSnap(res.snapshot);
         if (res.replaced) clearRoomCredential("ma", code, tokenKey(code));
@@ -77,7 +78,7 @@ export function useMARoom(code: string, credentials?: { token?: string }) {
     };
     const onUpdate = (v: MARoomSnapshot) => {
       if (v.code !== code) return;
-      if (latest.current && v.version < latest.current.version && v.stage === latest.current.stage)
+      if (latest.current?.code === code && v.version < latest.current.version)
         return;
       latest.current = v;
       setSnap(v);

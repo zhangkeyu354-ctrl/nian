@@ -55,6 +55,7 @@ export interface MARoomSnapshot {
 
 export type MALobbyAction =
   | { type: "START" }
+  | { type: "REOPEN" }
   | { type: "SET_POINTS"; points: MAPointsSetting[] }
   | { type: "SET_SCHEDULE"; schedule: TrackId[] }
   | { type: "SHUFFLE_SCHEDULE" }

@@ -65,6 +65,7 @@ export interface MARoomFile {
   swapMeetDeadline?: number;
   seed: number;
   commands: MACommand[];
+  versionBase?: number;
   vote?: { target: string; by: string; yes: string[]; expiresAt: number } | null;
   kicked?: string[];
 }
@@ -81,6 +82,7 @@ export class MARoom {
         file.swapMeetDeadline = Date.now() + SWAP_MEET_TIMEOUT_MS;
     }
   }
+  get version() { return (this.file.versionBase ?? 0) + this.file.commands.length; }
   get code() {
     return this.file.code;
   }
@@ -193,8 +195,18 @@ export class MARoom {
   lobby(token: string, action: MALobbyAction) {
     const me = this.idByToken(token);
     if (!me) throw new Error("NOT_SEATED");
-    if (this.file.stage !== "lobby") throw new Error("ALREADY_STARTED");
     if (me !== this.hostId()) throw new Error("HOST_ONLY");
+    if (action?.type === "REOPEN") {
+      if (this.file.stage !== "game" || this.state?.phase !== "over") throw new Error("BAD_ACTION");
+      this.file.versionBase = this.version + 1;
+      this.file.stage = "lobby";
+      this.file.commands = [];
+      this.file.vote = null;
+      delete this.file.swapMeetDeadline;
+      this.state = null;
+      return;
+    }
+    if (this.file.stage !== "lobby") throw new Error("ALREADY_STARTED");
     if (action?.type === "SET_POINTS") {
       const pts = action.points;
       if (!Array.isArray(pts) || pts.length !== RACES) throw new Error("BAD_ACTION");
@@ -252,7 +264,7 @@ export class MARoom {
     const me = this.idByToken(token);
     if (!me) throw new Error("NOT_SEATED");
     if (!this.state) throw new Error("NOT_STARTED");
-    if (version !== this.file.commands.length) throw new Error("STALE");
+    if (version !== this.version) throw new Error("STALE");
     let full: MACommand;
     if (cmd?.type === "DRAFT") full = { type: "DRAFT", player: me, racer: String(cmd.racer) };
     else if (cmd?.type === "CHOOSE")
@@ -329,7 +341,7 @@ export class MARoom {
       deal: this.file.deal ?? "draft",
       secondWind: this.file.secondWind === true,
       secondWindOnly: this.file.secondWind === true && this.file.secondWindOnly === true,
-      version: this.file.commands.length,
+      version: this.version,
       view: kicked ? null : (this.state ? viewForMA(this.state, me) : null),
       vote,
       ...(kicked ? { kicked: true } : {}),
@@ -535,7 +547,7 @@ export function attachMagicalAthlete(
     socket.on("room:version:ma", guarded((req: { code: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       if (socket.data.maRoom !== room) throw new Error("请重新连接房间");
-      return { version: room.file.commands.length };
+      return { version: room.version };
     }));
     socket.on(
       MA_EVENTS.claim,

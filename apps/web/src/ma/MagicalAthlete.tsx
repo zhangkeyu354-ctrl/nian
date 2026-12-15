@@ -47,7 +47,7 @@ const goRoom = (code: string) => {
   dispatchEvent(new PopStateEvent("popstate"));
 };
 
-export function MagicalAthlete(credentials: { code?: string; token?: string } = {}) {
+export function MagicalAthlete(credentials: { code?: string; token?: string; partyHost?: boolean } = {}) {
   const [room, setRoom] = useState(roomFromUrl);
   useEffect(() => {
     document.title = "魔法运动员 · 桌游合集";
@@ -56,7 +56,7 @@ export function MagicalAthlete(credentials: { code?: string; token?: string } = 
     addEventListener("popstate", on);
     return () => removeEventListener("popstate", on);
   }, []);
-  return <div className="ma-app">{(credentials.code ?? room) ? <Room code={(credentials.code ?? room)!} token={credentials.token} /> : <Home />}</div>;
+  return <div className="ma-app">{(credentials.code ?? room) ? <Room code={(credentials.code ?? room)!} token={credentials.token} partyHost={credentials.partyHost} /> : <Home />}</div>;
 }
 
 function Masthead({ small }: { small?: boolean }) {
@@ -146,7 +146,7 @@ function useShareUrl(code: string) {
   return url;
 }
 
-function Room({ code, token }: { code: string; token?: string }) {
+function Room({ code, token, partyHost }: { code: string; token?: string; partyHost?: boolean }) {
   const net = useMARoom(code, { token });
   useRoomErrorToast(net.error);
   const dissolve = useRoomDissolve(net.socket, "ma", code, "ma-seat-" + code);
@@ -198,7 +198,7 @@ function Room({ code, token }: { code: string; token?: string }) {
     return withReclaim(<JoinForm snap={snap} claim={net.claim} reclaimError={net.error} onWatch={snap.stage === "game" ? () => setWatching(true) : undefined} />);
   return withReclaim(snap.stage === "lobby" || !snap.view
     ? <Lobby snap={snap} lobby={net.lobby} />
-    : <Game snap={snap} view={snap.view} send={net.send} afk={net.afk} connected={net.connected} />);
+    : <Game snap={snap} view={snap.view} send={net.send} afk={net.afk} connected={net.connected} partyHost={partyHost} replay={token ? undefined : () => net.lobby({ type: "REOPEN" })} />);
 }
 
 function JoinForm({
@@ -490,7 +490,7 @@ function RacerCard({
   );
 }
 
-function Game({ snap, view, send, afk, connected }: { snap: MARoomSnapshot; view: MAView; send: Send; afk: (a: MAAfkAction) => Promise<string | null>; connected: boolean }) {
+function Game({ snap, view, send, afk, connected, replay, partyHost }: { snap: MARoomSnapshot; view: MAView; send: Send; afk: (a: MAAfkAction) => Promise<string | null>; connected: boolean; replay?: () => Promise<string | null>; partyHost?: boolean }) {
   const [afkTarget, setAfkTarget] = useState<string | null>(null);
   // 进入比赛播放背景音乐，离开就停
   useEffect(() => {
@@ -642,7 +642,7 @@ function Game({ snap, view, send, afk, connected }: { snap: MARoomSnapshot; view
       {showRace && (
         <Race view={view} me={me} name={name} colorOf={colorOf} act={act} pb={pb} openCard={setCard} />
       )}
-      {view.phase === "over" && <Final view={view} />}
+      {view.phase === "over" && <Final view={view} replay={replay} isHost={partyHost ?? isHost} connected={connected} />}
       <Log view={view} />
       {afkPlayer && (
         <div className="ma-afk-backdrop" onClick={() => setAfkTarget(null)}>
@@ -1592,7 +1592,18 @@ function RollingDie({ seat, value, rolling }: { seat: number; value: number; rol
   );
 }
 
-function Final({ view }: { view: MAView }) {
+function Final({ view, replay, isHost, connected }: { view: MAView; replay?: () => Promise<string | null>; isHost: boolean; connected: boolean }) {
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const reopen = async () => {
+    if (!replay || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try { setError((await replay()) ?? ""); }
+    finally { pending.current = false; setBusy(false); }
+  };
   const rows = [...view.players].sort((a, b) => total(b.chips) - total(a.chips));
   const max = total(rows[0].chips);
   return (
@@ -1608,7 +1619,11 @@ function Final({ view }: { view: MAView }) {
           </li>
         ))}
       </ol>
-      <a className="ma-go tap" href="/?game=ma">再开一局</a>
+      {isHost
+        ? <button type="button" className="ma-go tap" data-testid="ma-replay" data-ma-party-replay={!replay || undefined}
+            disabled={busy || !connected} onClick={() => void reopen()}>{busy ? "正在重开…" : "再开一局"}</button>
+        : <p className="ma-muted">等待房主再开一局</p>}
+      {error && <p className="ma-error" role="alert">{error}</p>}
     </section>
   );
 }

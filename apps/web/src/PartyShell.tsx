@@ -128,7 +128,7 @@ function PartyGame({ partyCode, entry, children }: { partyCode: string; entry: E
   return ready ? <div ref={frame} className="party-game-frame">{children}</div> : <p>正在进入游戏…</p>;
 }
 
-export function PartyShell({ renderGame }: { renderGame: (game: string, credentials: { code: string; token: string }) => React.ReactNode }) {
+export function PartyShell({ renderGame }: { renderGame: (game: string, credentials: { code: string; token: string }, host: boolean) => React.ReactNode }) {
   const socket = useMemo(() => io({ transports: ["websocket", "polling"] }), []);
   const joining = useRef(false);
   const joinParty = useRef<() => void>(() => {});
@@ -287,9 +287,22 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const moveSeat = async (seat: number) => { const answer = await request("party:seat-move", { code, token, seat }); if (!answer.ok) setError(answer.error ?? "换座失败"); };
   const askSwap = async (memberId: string) => { const answer = await request("party:swap-request", { code, token, memberId }); if (!answer.ok) setError(answer.error ?? "无法发起换座"); else setToast("已向对方发出换座请求，30 秒内有效"); };
   const decideSwap = async (allow: boolean) => { if (!swapOffer) return; const answer = await request("party:swap-decide", { code, token, id: swapOffer.id, allow }); if (!answer.ok) setError(answer.error ?? "换座请求已失效"); setSwapOffer(null); };
+  const replaying = useRef(false);
+  const again = async () => {
+    if (replaying.current || !host) return;
+    replaying.current = true;
+    try {
+      const result = await request("party:again", { code, token });
+      if (!result.ok) setError(result.error ?? "开局失败");
+    } finally { replaying.current = false; }
+  };
   const captureReturn = (event: React.MouseEvent) => {
     if (!entry) return;
     const target = (event.target as HTMLElement).closest("a,button"); if (!target) return;
+    if (entry.game === "ma" && target.hasAttribute("data-ma-party-replay")) {
+      event.preventDefault(); event.stopPropagation(); void again();
+      return;
+    }
     const href = target instanceof HTMLAnchorElement ? target.getAttribute("href") : null;
     const label = target.textContent?.trim() ?? "";
     if (href === "/" || /^(返回|回|离开|‹|←).*(大厅|首页|游戏|房间)|^离开$/.test(label)) {
@@ -373,10 +386,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         <summary>这局结束了 <span>查看派对积分</span></summary>
         <div className="party-result-content">
         <ul>{snapshot.members.map(member => <li key={member.id}>{member.name}<span key={member.points}>+{awards[member.id] ?? 0} · 今晚 {member.points} 分</span></li>)}</ul>
-        <button className="party-start-button" disabled={!host || !partyConnected} onClick={async () => {
-          const result = await request("party:again", { code, token });
-          if (!result.ok) setError(result.error ?? "开局失败");
-        }}>{host ? "同一批人再来" : "等房主再开一局"}</button>
+        <button className="party-start-button" disabled={!host || !partyConnected} onClick={() => void again()}>{host ? "同一批人再来" : "等房主再开一局"}</button>
         <div className="party-result-actions"><button className="party-ghost" onClick={back}>换一款</button><button className="party-ghost" onClick={leave}>今晚就到这</button></div>
         </div>
       </details>;
@@ -396,7 +406,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       </form>}
       <a href="/">回游戏大厅</a>
     </>}</main> : gameMode ? (
-      entry ? <div className="party-game" onClickCapture={captureReturn}><PartyGame key={entry.game + entry.code + entry.token} partyCode={code} entry={entry}>{renderGame(entry.game, { code: entry.code, token: entry.token })}</PartyGame></div> : <main className="party-wait"><span className="party-eyebrow">派对候场 · {code}</span><PartyCover game={snapshot.status.type === "IN_GAME" ? snapshot.status.game : ""} wide /><h1>{nameFor(snapshot.status.type === "IN_GAME" ? snapshot.status.game : "")}</h1><p>{spectating || "正在进入游戏…"}</p><div className="party-wait-members">{snapshot.members.map((m, i) => <span key={m.id} className={m.online && !m.away ? "" : "offline"}><b>{i + 1}</b>{m.name}{m.away ? " · 暂离" : ""}{m.id === snapshot.hostId ? " ★" : ""}</span>)}</div><section className="party-wait-chat"><h2>派对聊天</h2><div>{snapshot.chat.slice(-8).map(c => <p key={c.id}><b>{snapshot.members.find(m => m.id === c.memberId)?.name ?? "朋友"}</b>：{c.text}</p>)}</div><form onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={message} onChange={e => setMessage(e.target.value)} maxLength={300} placeholder="边聊边等下一局…" /><button>发送</button></form></section><small>这局结束后会自动回到派对房</small>{me?.away && <button onClick={() => void resume()}>回到原座位</button>}{host && <button onClick={back}>带大家回派对房</button>}</main>
+      entry ? <div className="party-game" onClickCapture={captureReturn}><PartyGame key={entry.game + entry.code + entry.token} partyCode={code} entry={entry}>{renderGame(entry.game, { code: entry.code, token: entry.token }, host)}</PartyGame></div> : <main className="party-wait"><span className="party-eyebrow">派对候场 · {code}</span><PartyCover game={snapshot.status.type === "IN_GAME" ? snapshot.status.game : ""} wide /><h1>{nameFor(snapshot.status.type === "IN_GAME" ? snapshot.status.game : "")}</h1><p>{spectating || "正在进入游戏…"}</p><div className="party-wait-members">{snapshot.members.map((m, i) => <span key={m.id} className={m.online && !m.away ? "" : "offline"}><b>{i + 1}</b>{m.name}{m.away ? " · 暂离" : ""}{m.id === snapshot.hostId ? " ★" : ""}</span>)}</div><section className="party-wait-chat"><h2>派对聊天</h2><div>{snapshot.chat.slice(-8).map(c => <p key={c.id}><b>{snapshot.members.find(m => m.id === c.memberId)?.name ?? "朋友"}</b>：{c.text}</p>)}</div><form onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={message} onChange={e => setMessage(e.target.value)} maxLength={300} placeholder="边聊边等下一局…" /><button>发送</button></form></section><small>这局结束后会自动回到派对房</small>{me?.away && <button onClick={() => void resume()}>回到原座位</button>}{host && <button onClick={back}>带大家回派对房</button>}</main>
     ) : <main className="party-lobby feel-phase-in">
       <div className="party-intro"><div className="party-intro-top"><span className="party-eyebrow">再来一局 · 派对</span><span className="party-visibility">{snapshot.publicRoom ? "公开" : "私密"} · {snapshot.mode === "voice" ? "语音房" : "文字房"}</span></div><h1>派对房 · <button className="party-intro-code" onClick={copyCode} title="复制房间号">{code}</button></h1><p>{onlineCount} 人在线 · {host ? "选择游戏，大家直接入座" : "等房主选游戏"}{snapshot.description ? ` · ${snapshot.description}` : ""}</p><div className="party-seat-strip" aria-label="座位与语音状态">{Array.from({ length: Math.max(4, ...snapshot.members.map(m => m.seat + 1)) }, (_, i) => { const m = snapshot.members.find(p => p.seat === i); return m ? <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} onTap={() => setCardFor(m.id)} /> : <button key={"empty" + i} className="party-empty-seat" onClick={() => void moveSeat(i)} aria-label={`换到 ${i + 1} 号空座位`}><Icon name="plus" size={16} /></button>; })}</div><p className="party-seat-hint">点空位直接换座；点朋友头像可以请求交换座位</p><div className="party-invite"><button className={copied ? "copied" : ""} onClick={copy}><span className="party-flip" key={copied ? "y" : "n"}><Icon name={copied ? "check" : "link"} />{copied ? "已复制，去群里粘贴" : wechat ? "复制后发到群里" : "复制邀请链接"}</span></button><button onClick={() => setQrOpen(true)}><Icon name="qr" />二维码</button></div>{host && <button className="party-settings-toggle" onClick={() => setSettingsOpen(v => !v)} aria-expanded={settingsOpen}>房间设置 <span>⌄</span></button>}{settingsOpen && host && <form className="party-settings" onSubmit={e => { e.preventDefault(); void saveSettings(); }}><label className="party-settings-check"><input type="checkbox" checked={settingsDraft.publicRoom} onChange={e => setSettingsDraft(d => ({ ...d, publicRoom: e.target.checked }))} />在大厅公开此房间</label><label>房间类型 <select value={settingsDraft.mode} onChange={e => setSettingsDraft(d => ({ ...d, mode: e.target.value as "voice" | "text" }))}><option value="voice">语音房 · 自动连麦</option><option value="text">文字房 · 语音可选</option></select></label><label>房间简介 <input value={settingsDraft.description} maxLength={80} placeholder="例如：周五晚上的语音房" onChange={e => setSettingsDraft(d => ({ ...d, description: e.target.value }))} /></label><button type="submit">保存房间信息</button></form>}</div>
       <div className="party-section-title"><div><h2>选一款游戏</h2></div><span>{snapshot.games.length} 款</span></div>{!host && looking && <p className="party-looking">房主正在看：{nameFor(looking)}</p>}
