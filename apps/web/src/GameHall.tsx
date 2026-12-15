@@ -265,6 +265,28 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
   const [czBusy, setCzBusy] = useState(false);
   const [czError, setCzError] = useState("");
   const czOpening = useRef(false);
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = sheet.current;
+    if (g.id !== "cz" || !panel) return;
+    const origin = document.activeElement;
+    panel.querySelector<HTMLElement>(".hall-primary")?.focus({ preventScroll: true });
+    const cycle = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const items = panel.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)");
+      const first = items[0], last = items[items.length - 1];
+      if (!first || !last) return;
+      if (!panel.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    window.addEventListener("keydown", cycle);
+    return () => {
+      window.removeEventListener("keydown", cycle);
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true });
+    };
+  }, [g.id]);
   // Only the actual CTA creates a room. A copied/previewed link or a page reload
   // still opens the manual entry page and cannot silently spawn a second room.
   const openGame = async (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -313,6 +335,8 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
   return (
     <div className={`hall-sheet-bg${closing ? " out" : ""}`} onClick={close}>
       <div
+        ref={sheet}
+        aria-modal={g.id === "cz" || undefined}
         className="hall-sheet"
         style={{
           "--tint": g.bg,
