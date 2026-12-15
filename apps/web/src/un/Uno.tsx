@@ -1,5 +1,5 @@
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
   COLOR_NAME, COLORS, DARK_COLORS, KIND_NAME, MAX_PLAYERS, MERCY_LIMIT, MIN_PLAYERS, cardPoints, isWild,
@@ -473,6 +473,14 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   const [sound, setSound] = useState(soundOn());
   const [rulesOpen, setRulesOpen] = useState(false);
   const [afk, setAfk] = useState<number | null>(null);
+  const afkTrigger = useRef<HTMLElement | null>(null);
+  const afkConfirmed = useRef(false);
+  const rulesButton = useRef<HTMLButtonElement>(null);
+  const openAfk = (seat: number, trigger: HTMLElement) => {
+    afkTrigger.current = trigger;
+    afkConfirmed.current = false;
+    setAfk(seat);
+  };
   const seatPlayer = (i: number) => snap.players.find((x) => x.playerId === snap.seats[i]);
   const canAfk = (i: number) => v.phase !== "FINISHED" && i !== me && !!seatPlayer(i) && !seatPlayer(i)!.bot;
   const vote = snap.vote ?? null;
@@ -614,7 +622,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
         <header className="un-top">
           <span className="un-round">{v.rules.mode === "mercy" ? "无情版" : v.rules.mode === "flip" ? `Flip · ${v.side === "dark" ? "暗面" : "亮面"}` : "经典版"}{v.rules.target ? ` · 第 ${v.round} 局` : ""}</span>
           <div className="un-top-tools">
-            <button className="un-btn un-mini" onClick={() => setRulesOpen(true)}>规则</button>
+            <button ref={rulesButton} className="un-btn un-mini" onClick={() => setRulesOpen(true)}>规则</button>
             <button className="un-btn un-mini" aria-pressed={sound} onClick={() => { setSoundOn(!sound); setSound(!sound); }}>{sound ? "音效开" : "音效关"}</button>
           </div>
         </header>
@@ -654,11 +662,11 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
               role={canAfk(i) ? "button" : undefined}
               tabIndex={canAfk(i) ? 0 : undefined}
               aria-label={canAfk(i) ? `处理 ${p.name} 的托管` : undefined}
-              onClick={canAfk(i) ? () => setAfk(i) : undefined}
+              onClick={canAfk(i) ? (e) => openAfk(i, e.currentTarget) : undefined}
               onKeyDown={canAfk(i) ? (e) => {
                 if (e.key !== "Enter" && e.key !== " ") return;
                 e.preventDefault();
-                if (!e.repeat) setAfk(i);
+                if (!e.repeat) openAfk(i, e.currentTarget);
               } : undefined}
             >
               <em className={"un-order" + (i === nextAlive ? " next" : "")} aria-label={"第 " + (k + 1) + " 个出牌"}>{i === nextAlive ? "下家" : k + 1}</em>
@@ -739,14 +747,22 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
         </div>
       </Modal>}
       {afk !== null && canAfk(afk) && (
-        <Modal onClose={() => setAfk(null)} title={`${name(afk)} 好像挂机了？`}>
+        <Modal
+          onClose={() => setAfk(null)}
+          title={`${name(afk)} 好像挂机了？`}
+          restoreFocus={() => {
+            const trigger = afkTrigger.current;
+            return !afkConfirmed.current && trigger?.isConnected && trigger.tabIndex >= 0
+              ? trigger : rulesButton.current;
+          }}
+        >
           <div className="un-afk-sheet">
             <p className="un-afk-tip">
               让人机接替后，人机会替他把这局打完，他会被移出本局（下一局可以重新加入）。
               {!seatPlayer(afk)?.connected && " 他现在已经离线。"}
             </p>
             {host ? (
-              <button className="un-btn un-primary" disabled={busy} data-testid="un-takeover" onClick={() => { void send({ type: "TAKEOVER", seat: afk }); setAfk(null); }}>
+              <button className="un-btn un-primary" disabled={busy} data-testid="un-takeover" onClick={() => { afkConfirmed.current = true; void send({ type: "TAKEOVER", seat: afk }); setAfk(null); }}>
                 让人机接替他
               </button>
             ) : vote && vote.target !== afk ? (
@@ -756,7 +772,7 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
                 className="un-btn un-primary"
                 disabled={busy || (vote?.target === afk && vote.mine)}
                 data-testid="un-vote-start"
-                onClick={() => { void send({ type: "VOTE_KICK", seat: afk }); setAfk(null); }}
+                onClick={() => { afkConfirmed.current = true; void send({ type: "VOTE_KICK", seat: afk }); setAfk(null); }}
               >
                 {vote?.target === afk ? (vote.mine ? "你已同意" : "同意投票") : "发起投票让人机接替"}（需要 {Math.max(1, Math.floor(snap.seats.filter((id, j) => { if (j === afk) return false; const x = snap.players.find((p) => p.playerId === id); return !!x && !x.bot; }).length / 2) + 1)} 票）
               </button>
@@ -778,15 +794,66 @@ function ColorRow({ onPick, dark }: { onPick: (c: Color) => void; dark?: boolean
   );
 }
 
-function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+const UNO_MODAL_FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]';
+
+function Modal({ title, children, onClose, restoreFocus }: {
+  title: string;
+  children: React.ReactNode;
+  onClose: () => void;
+  restoreFocus?: () => HTMLElement | null;
+}) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const restoreRef = useRef(restoreFocus);
+  restoreRef.current = restoreFocus;
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!dialog.open) dialog.showModal();
+    // Never put initial keyboard focus on a destructive takeover.
+    cancelRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (dialog.open) dialog.close();
+      // Run after React removes this dialog (and after any native focus restoration).
+      queueMicrotask(() => {
+        if (dialog.isConnected || document.querySelector(".un-modal[open]")) return;
+        const preferred = restoreRef.current?.() ?? opener;
+        if (preferred?.isConnected && preferred.tabIndex >= 0 && !preferred.matches(":disabled")) preferred.focus();
+      });
+    };
+  }, []);
+
   return (
-    <div className="un-modal" role="dialog" aria-modal="true" onClick={onClose}>
-      <div className="un-modal-card" onClick={(e) => e.stopPropagation()}>
-        <h3>{title}</h3>
+    <dialog
+      ref={dialogRef}
+      className="un-modal"
+      aria-labelledby={titleId}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onKeyDown={(e) => {
+        if (e.key !== "Tab") return;
+        const focusable = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(UNO_MODAL_FOCUSABLE))
+          .filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length);
+        const first = focusable[0], last = focusable.at(-1);
+        if (!first || !last) return;
+        if (e.shiftKey && (document.activeElement === first || !e.currentTarget.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !e.currentTarget.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
+    >
+      <div className="un-modal-card">
+        <h3 id={titleId}>{title}</h3>
         {children}
-        <button className="un-btn un-ghost" onClick={onClose}>取消</button>
+        <button ref={cancelRef} className="un-btn un-ghost" onClick={onClose}>取消</button>
       </div>
-    </div>
+    </dialog>
   );
 }
 
