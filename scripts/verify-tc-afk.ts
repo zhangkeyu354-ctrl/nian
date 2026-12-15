@@ -157,7 +157,7 @@ async function run() {
       waitReady: '[data-testid^="tc-opp-head-"]',
       startGame: async (pps) => {
         await pps[0].getByTestId("tc-start").click({ timeout: 10_000 });
-        await Promise.all(pps.map((p) => p.locator('[data-testid="tc-tutorial"] button').first().click({ timeout: 4000 }).catch(() => {})));
+        await Promise.all(pps.map((p) => p.getByRole("button", { name: "跳过" }).click({ timeout: 6000 }).catch(() => {})));
       },
       tapSeat: async (hp) => { await hp.getByTestId("tc-opp-head-1").click(); },
       takeoverBtn: '[data-testid="tc-afk-takeover"]',

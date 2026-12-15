@@ -181,7 +181,7 @@ async function run() {
       players: 2,
       waitReady: ".kb-seats",
       startGame: async (pps) => { await pps[0].getByTestId("kb-start").click({ timeout: 8000 }).catch(async () => { await pps[0].getByRole("button", { name: /开始/ }).first().click({ timeout: 6000 }); }); },
-      tapSeat: async (hp) => { await hp.locator(".kb-seats li.tappable").first().click(); },
+      tapSeat: async (hp) => { await hp.waitForTimeout(400); await hp.locator(".kb-seats li.tappable").first().click(); },
       takeoverBtn: 'button:has-text("让人机接替他")',
       kickedSelector: '[data-testid="kb-kicked"]',
       outPath: `${OUT}/06-kicked-party.png`,

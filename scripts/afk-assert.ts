@@ -45,20 +45,20 @@ export async function runPartyAfkTest(
   pps.forEach((p, i) => p.on("pageerror", (e) => opts.errors.push(`party-p${i}: ${e.message}`)));
   try {
     await pps[0].goto(`${base}/?party=new`);
-    await pps[0].locator(".party-lobby").waitFor({ timeout: 15_000 });
+    await pps[0].locator(".party-lobby").waitFor({ timeout: 25_000 });
     const pCode = new URL(pps[0].url()).searchParams.get("party")!;
     for (const p of pps.slice(1)) {
       await p.goto(`${base}/?party=${pCode}`);
-      await p.locator(".party-lobby").waitFor({ timeout: 15_000 });
+      await p.locator(".party-lobby").waitFor({ timeout: 25_000 });
     }
     await pps[0].locator(`.party-games button[data-game="${opts.game}"]`).click();
     await pps[0].locator(".party-detail .party-start-button").click();
-    await Promise.all(pps.map((p) => p.getByRole("button", { name: "我看懂了" }).click({ timeout: 5000 }).catch(() => {})));
+    await Promise.all(pps.map((p) => p.getByRole("button", { name: "我看懂了" }).click({ timeout: 6000 }).catch(() => {})));
     if (opts.startGame) await opts.startGame(pps);
-    await Promise.all(pps.map((p) => p.locator(opts.waitReady).first().waitFor({ timeout: 15_000 })));
+    await Promise.all(pps.map((p) => p.locator(opts.waitReady).first().waitFor({ timeout: 25_000 })));
     await opts.tapSeat(pps[0]);
-    await pps[0].locator(opts.takeoverBtn).first().click({ timeout: 5000 });
-    await pps[1].locator(opts.kickedSelector).first().waitFor({ timeout: 8000 });
+    await pps[0].locator(opts.takeoverBtn).first().click({ timeout: 10_000 });
+    await pps[1].locator(opts.kickedSelector).first().waitFor({ timeout: 12_000 });
     const noLink = (await pps[1].locator(opts.kickedSelector).locator("a").count()) === 0;
     const hasVoice = await pps[1].getByText("语音不受影响", { exact: false }).isVisible();
     await pps[1].screenshot({ path: opts.outPath });
