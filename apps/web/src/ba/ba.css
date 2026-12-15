@@ -149,7 +149,8 @@
   .ba-opponent-recent { min-height: 26px; }
   .ba-opponent-recent .ba-mini-card, .ba-self-recent .ba-mini-card { width: 22px; height: 32px; margin-left: -10px; }
   .ba-table { height: clamp(106px, calc(var(--app-h, 100dvh) - 420px), 192px); padding: 8px 14px; margin: 4px 0; }
-  .ba-table-cards { min-height: 58px; }
+  .ba-table-label span { display: inline; margin: 0 0 0 8px; }
+  .ba-table-cards { min-height: 58px; padding: 2px; }
   .ba-table-cards .ba-card { width: 42px; min-width: 42px; height: 62px; }
   .ba-your-turn { margin: 4px 0; padding: 4px 10px; font-size: 14px; }
   .ba-your-turn strong { font-size: 18px; }
