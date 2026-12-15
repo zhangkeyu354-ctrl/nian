@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T00:48:57.180Z",
+  "generatedAt": "2026-12-15T01:31:41.946Z",
   "baseUrl": "http://127.0.0.1:3361",
   "total": 23,
   "passed": 23,
@@ -116,7 +116,7 @@
       "role": "房主",
       "action": "10 人局局中检查手牌与出牌底栏位置关系",
       "expected": "10 张手牌完整呈现，底栏不压盖手牌，无横向溢出",
-      "actual": "cards=10, maxCardBottom=345, dockTop=536, overlapCount=0, hOverflow=0, errs=0",
+      "actual": "cards=10, maxCardBottom=346, dockTop=536, overlapCount=0, hOverflow=0, errs=0",
       "passed": true,
       "shot": "docs/desktop-pass/p1-evidence/nm-10p-1024x600.png"
     },
@@ -129,7 +129,7 @@
       "role": "房主",
       "action": "10 人局局中检查手牌与出牌底栏位置关系",
       "expected": "10 张手牌完整呈现，底栏不压盖手牌，无横向溢出",
-      "actual": "cards=10, maxCardBottom=613, dockTop=621, overlapCount=0, hOverflow=0, errs=0",
+      "actual": "cards=10, maxCardBottom=351, dockTop=496, overlapCount=0, hOverflow=0, errs=0",
       "passed": true,
       "shot": "docs/desktop-pass/p1-evidence/nm-10p-960x560.png"
     },
@@ -142,7 +142,7 @@
       "role": "房主",
       "action": "10 人局局中检查手牌与出牌底栏位置关系",
       "expected": "10 张手牌完整呈现，底栏不压盖手牌，无横向溢出",
-      "actual": "cards=10, maxCardBottom=767, dockTop=774, overlapCount=0, hOverflow=0, errs=0",
+      "actual": "cards=10, maxCardBottom=769, dockTop=774, overlapCount=0, hOverflow=0, errs=0",
       "passed": true,
       "shot": "docs/desktop-pass/p1-evidence/nm-10p-390x844.png"
     },
