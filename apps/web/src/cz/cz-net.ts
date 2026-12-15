@@ -1,3 +1,4 @@
+import { czFeedback, unlockCzSound } from "./feedback.ts";
 import { roomSyncGuard } from "../room-sync-guard.ts";
 import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
@@ -58,6 +59,15 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
       latest.current = v;
       offset.current = v.serverNow - Date.now();
       setSnap(v);
+      if (!cur || cur.code !== v.code || !v.mySeat || v.mySeat !== cur.mySeat || !v.view) return;
+      const phase = v.view.phase;
+      if (cur.match === v.match && cur.view?.phase === phase && cur.view.round === v.view.round) return;
+      if (phase === "CLUES") czFeedback("deal");
+      if (phase === "GUESS") czFeedback("reveal");
+      if (phase === "ROUND_END") {
+        const mine = v.players.findIndex((p) => p.playerId === v.mySeat);
+        czFeedback((v.view.result?.gained[mine] ?? 0) > 0 ? "score" : "reveal");
+      }
     };
     const clearSeat = () => { try { localStorage.removeItem(tokenKey(code)); } catch {} };
     const join = async () => {
@@ -92,6 +102,9 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
     const stopGuard = roomSyncGuard(s, "cz", () => code, () => latest.current?.version, join);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
+    // iOS/WeChat may require activating Web Audio synchronously from a local gesture.
+    window.addEventListener("pointerup", unlockCzSound, { passive: true });
+    window.addEventListener("keydown", unlockCzSound);
     if (s.connected) onConnect();
     return () => {
       stopGuard();
@@ -100,6 +113,8 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
       s.off(CZ_EVENTS.emoted, onEmote);
       s.off("connect", onConnect);
       s.off("disconnect", onDisconnect);
+      window.removeEventListener("pointerup", unlockCzSound);
+      window.removeEventListener("keydown", unlockCzSound);
     };
   }, [code, credentials?.token]);
 
@@ -123,9 +138,12 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
     return res.ok ? null : res.error;
   }
   async function send(command: CzCommand) {
+    unlockCzSound();
     const token = credentials?.token ?? store.get(tokenKey(code));
     if (!token) return "请先加入房间";
     const res = await call(CZ_EVENTS.command, { code, token, command });
+    if (!res.ok) czFeedback("error");
+    else if (command.type !== "CONTINUE") czFeedback("lock");
     return res.ok ? null : res.error;
   }
   const now = () => Date.now() + offset.current;
