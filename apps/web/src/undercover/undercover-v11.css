@@ -1,0 +1,117 @@
+/* V11 上线打磨：老绘本套色感。少色平涂（纸色、墨色、紫版、黄版、朱红一点），不用渐变和发光；
+   桌面撑满手机竖屏；翻词、发言、投票、出局各有一下克制的手感反馈，关动效或系统减少动态时全部静止。 */
+.uc.uc-v11{
+  --sheet:#f5ecd8;--paper:#fbf4e4;--ink:#251c3d;--muted:#5a4d6b;--rule:#b9a98f;
+  --punch:#45358c;--table:#4a3c8c;--table-edge:#221a40;--sun:#f2c35c;--rose:#ee9c8a;--ice:#9fd3bb;--vermilion:#cf4b32;
+  --light-copy:#fbf1dc;--secondary-copy:#e3d9ef;
+  background:var(--sheet);color:var(--ink);
+}
+/* 顶栏：按钮变成同一组纸片 */
+.uc-v11 .uc-header{border-bottom:2px solid var(--ink);padding-bottom:8px}
+.uc-v11 .uc-header-actions{gap:6px}
+.uc-v11 .uc-header-actions button,.uc-v11 .uc-header-actions .uc-tool{background:var(--paper);border:1.5px solid var(--ink);border-radius:6px;color:var(--ink);box-shadow:0 2px 0 var(--ink);font-weight:750}
+.uc-v11 .uc-header-actions button[aria-pressed=true]{background:#e6def0;color:var(--ink);border-color:var(--ink)}
+.uc-v11 .uc-header-actions .uc-clock{background:var(--ink);color:var(--sun);border:0;border-radius:5px;font-variant-numeric:tabular-nums}
+
+/* 状态条 */
+.uc-v11 .uc-v8-marker span:nth-child(2){background:var(--ink);color:var(--sun);border-radius:3px}
+
+/* 桌子：一块平涂紫版，墨线描边，错版阴影 */
+.uc.uc-v11 .uc-round-table{background:var(--table);border:2px solid var(--table-edge);box-shadow:5px 6px 0 var(--table-edge)}
+.uc.uc-v11 .uc-round-table::before{border:1.5px dashed #d9cdef66}
+
+/* 座位牌：统一纸色，左边一条套色色带区分座位；状态用填色和印章说话 */
+.uc.uc-v11 .uc-seat-slot .uc-seat-piece,.uc.uc-v11 .uc-seat-slot:nth-child(2n) .uc-seat-piece{
+  background:var(--paper);
+  border:2px solid var(--table-edge);box-shadow:inset 7px 0 0 var(--suit),0 3px 0 var(--table-edge);color:var(--ink);
+  position:relative;transition:transform .16s ease,background-color .16s ease
+}
+.uc.uc-v11 .uc-seat-slot .uc-rail-number{padding-left:4px}
+.uc.uc-v11 .uc-seat-slot.is-mine .uc-seat-piece strong{text-decoration:underline 2px var(--sun);text-underline-offset:3px}
+.uc.uc-v11 .uc-seat-slot.is-speaking .uc-seat-piece{background:var(--sun);outline:none;animation:uc11-nod .42s ease-out}
+.uc.uc-v11 .uc-seat-slot.is-picked .uc-seat-piece{background:#fff;outline:3px solid var(--vermilion);outline-offset:1px;transform:rotate(0) translateY(-3px)}
+.uc.uc-v11 .uc-seat-slot.is-out .uc-seat-piece{opacity:1;background:#d8d0dc;color:#5f566e}
+.uc.uc-v11 .uc-seat-slot.is-out .uc-seat-piece::after,
+.uc.uc-v11 .uc-seat-slot[data-role] .uc-seat-piece::after{
+  content:"出局";position:absolute;right:8px;top:50%;translate:0 -50%;rotate:-12deg;
+  padding:1px 6px;border:2px solid var(--vermilion);border-radius:4px;color:var(--vermilion);
+  font-weight:900;font-size:.78rem;letter-spacing:.12em;background:#fbf4e4d9;pointer-events:none;animation:uc11-stamp .3s cubic-bezier(.3,1.6,.5,1) both
+}
+.uc.uc-v11 .uc-seat-slot[data-role] .uc-seat-piece::after{content:"平民";color:#3e6a57;border-color:#3e6a57}
+.uc.uc-v11 .uc-seat-slot[data-role=undercover] .uc-seat-piece::after{content:"卧底";color:var(--vermilion);border-color:var(--vermilion)}
+.uc.uc-v11 .uc-seat-slot[data-role=white] .uc-seat-piece::after{content:"白板";color:var(--ink);border-color:var(--ink)}
+.uc.uc-v11 .uc-seat-slot[data-role] .uc-v8-face,.uc.uc-v11 .uc-seat-slot.is-out .uc-v8-face{visibility:hidden}
+
+/* 桌中间的面板 */
+.uc.uc-v11 .uc-table-core :is(.uc-reveal,.uc-result){background:var(--table-edge)!important;border-radius:8px}
+.uc.uc-v11 .uc-result-grid section{background:var(--paper);color:var(--muted);border:2px solid var(--table-edge);box-shadow:3px 3px 0 var(--sun)}
+.uc.uc-v11 .uc-result .uc-word{color:var(--sun)}
+.uc.uc-v11 .uc-table-core .uc-role-seal{background:none!important;color:var(--sun)!important;border:2px solid var(--sun)!important;border-radius:4px;rotate:-6deg;animation:uc11-stamp .34s cubic-bezier(.3,1.6,.5,1) both}
+.uc.uc-v11 .uc-table-core .uc-reveal .uc-actions .uc-seat{background:none;border:1px solid #c9bde0;color:var(--light-copy)}
+.uc.uc-v11 .uc-v11-roles-hint{color:var(--secondary-copy);font-size:.8rem}
+.uc.uc-v11 .uc-table-core .uc-secret.uc-face{background:var(--paper);box-shadow:4px 4px 0 var(--sun),4px 4px 0 2px var(--table-edge)}
+.uc.uc-v11 .uc-table-core .uc-secret.uc-face .uc-word{color:var(--ink);letter-spacing:.06em}
+.uc.uc-v11 .uc-desk-listening{background:none;border:0;border-top:1px dashed #d9cdef88;border-radius:0;padding:8px 2px 0}
+.uc.uc-v11 .uc-desk-listening p{color:var(--secondary-copy);margin:0;font-size:.9rem}
+
+/* 这一轮大家说的：一叠小纸条，最新一张落下来 */
+.uc-v11 .uc-v11-pile{list-style:none;margin:0;padding:0;display:grid;gap:5px;width:100%;max-height:min(30dvh,220px);overflow-y:auto;overscroll-behavior:contain}
+.uc-v11 .uc-v11-pile li{display:grid;grid-template-columns:minmax(3.2em,auto) minmax(0,1fr);gap:8px;align-items:baseline;padding:6px 10px;background:var(--paper);color:var(--ink);border:1.5px solid var(--table-edge);border-radius:4px;font-size:.88rem;line-height:1.3;rotate:-.6deg}
+.uc-v11 .uc-v11-pile li:nth-child(2n){rotate:.5deg}
+.uc-v11 .uc-v11-pile li b{font-size:.75rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-v11 .uc-v11-pile li[data-new]{background:#fff;box-shadow:3px 3px 0 var(--sun);animation:uc11-drop .26s ease-out}
+
+/* 投票：确认勾盖章 */
+.uc.uc-v11 .uc-v4-receipt>span{background:var(--sun);color:var(--ink);animation:uc11-stamp .3s cubic-bezier(.3,1.6,.5,1) both}
+
+/* 等人页、入口：收紧大卡，纸片化 */
+.uc.uc-v11 .uc-waiting-room :is(.uc-card,.uc-panel,.uc-ledger),.uc.uc-v11 .uc-stage :is(.uc-card,.uc-panel){background:var(--paper);border:2px solid var(--ink);border-radius:8px;box-shadow:4px 4px 0 var(--ink)}
+.uc.uc-v11 .uc-waiting-room .uc-card{min-height:0;padding:14px 16px;grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;column-gap:12px;row-gap:2px}
+.uc.uc-v11 .uc-waiting-room .uc-card .uc-hero-mark{grid-row:span 2;width:40px;height:34px;color:var(--punch)}
+.uc.uc-v11 .uc-waiting-room .uc-card :is(h2,p){margin:0}
+.uc.uc-v11 .uc-waiting-room .uc-seat{background:var(--sheet);border:1.5px solid var(--ink);border-radius:6px;color:var(--ink)}
+.uc.uc-v11 .uc-waiting-room .uc-seat-no{background:var(--ink);color:var(--sun)}
+.uc.uc-v11 .uc-waiting-room button:not(.uc-primary):not(.uc-danger){background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.uc.uc-v11 .uc-waiting-room button.uc-selected{background:var(--sun)}
+.uc.uc-v11 .uc-panel :is(input,select){border:1.5px solid var(--ink);border-radius:6px;background:#fff}
+
+/* 页脚：规则和回大厅收成一行小字 */
+.uc.uc-v11>.uc-rules{margin-top:14px;border-top:1px dashed var(--rule);padding-top:4px;color:var(--muted)}
+.uc.uc-v11>a{display:inline-block;margin-top:2px;padding:8px 0;color:var(--muted);text-underline-offset:3px}
+
+/* 手机竖屏：桌子撑满一屏，底下只露出「刚才他们说了什么」 */
+@media(max-width:700px) and (min-height:540px){
+  .uc.uc-v11 .uc-round-table:not([data-dense]){min-height:max(513px,calc(100dvh - 196px))}
+  .uc.uc-v11.uc-v2-party .uc-round-table:not([data-dense]){min-height:max(470px,calc(100dvh - 250px))}
+}
+@media(max-width:700px){
+  .uc.uc-v11 .uc-seat-slot.is-out .uc-seat-piece::after,.uc.uc-v11 .uc-seat-slot[data-role] .uc-seat-piece::after{right:5px;font-size:.68rem;padding:0 4px;letter-spacing:.06em}
+  .uc-v11 .uc-v11-pile{max-height:min(26dvh,190px)}
+}
+
+@keyframes uc11-nod{0%{transform:rotate(var(--lean)) translateY(0)}35%{transform:rotate(0) translateY(-4px)}100%{transform:rotate(var(--lean)) translateY(0)}}
+@keyframes uc11-stamp{0%{opacity:0;scale:1.6}100%{opacity:1;scale:1}}
+@keyframes uc11-drop{0%{opacity:0;transform:translateY(-8px) rotate(-3deg)}100%{opacity:1;transform:none}}
+@keyframes uc11-flip{0%{transform:perspective(600px) rotateY(80deg)}100%{transform:perspective(600px) rotateY(0)}}
+.uc.uc-v11 .uc-table-core .uc-secret.uc-face{animation:uc11-flip .28s ease-out}
+
+.uc.uc-v11[data-motion=off] *,.uc.uc-v11[data-motion=off] *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.uc.uc-v11 *,.uc.uc-v11 *::after{animation:none!important;transition:none!important}}
+
+/* 翻开的词卡和下面的标题留出距离；「瞄一眼手牌」用纸色，不另起一个颜色 */
+.uc.uc-v11 .uc-table-core .uc-secret.uc-face{margin-bottom:12px}
+.uc.uc-v11 .uc-table-core .uc-secret .uc-v8-peek{background:var(--paper);color:var(--ink);border:1.5px solid var(--table-edge);box-shadow:0 2px 0 var(--table-edge)}
+.uc.uc-v11 .uc-table-core .uc-secret .uc-v8-peek:active{box-shadow:none}
+
+/* 手机一排三张座位牌时，表情脸让位给名字和状态，印章更小 */
+@media(max-width:700px){
+  .uc.uc-v11 .uc-rail[data-count="3"] .uc-v8-face{display:none}
+  .uc.uc-v11 .uc-rail[data-count="3"] .uc-seat-piece{grid-template-columns:17px minmax(0,1fr) 12px}
+  .uc.uc-v11 .uc-rail[data-count="3"] .uc-seat-piece small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .uc.uc-v11 .uc-rail[data-count="3"] .uc-seat-piece::after{right:3px;font-size:.6rem;padding:0 3px}
+}
+.uc-v11 .uc-v11-pile li{grid-template-columns:4.6em minmax(0,1fr)}
+@media(max-width:700px){
+  .uc.uc-v11 .uc-round-table[data-dense] .uc-seat-piece small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .uc.uc-v11 .uc-round-table[data-dense] .uc-seat-piece::after{right:2px;font-size:.58rem;padding:0 2px;letter-spacing:0}
+}

@@ -6,6 +6,7 @@ import { TokenRoomLifecycle, bindTokenReclaim } from "../TokenRoomLifecycle.tsx"
 import { roomSyncGuard } from "../room-sync-guard.ts";
 import "./undercover.css";
 import "./undercover-v8.css";
+import "./undercover-v11.css";
 
 const title="谁是卧底";
 const roles: Record<UcRole,string>={civilian:"平民",undercover:"卧底",white:"白板"};
@@ -88,7 +89,7 @@ function Entry({direct=false,launchNonce=""}:{direct?:boolean;launchNonce?:strin
     lock.current=false;setBusy(false);setError(r.error);
   };
   useEffect(()=>{if(direct)void create();},[direct]);
-  return <main className="uc uc-v2 uc-v3 uc-v4 uc-v5 uc-v8 uc-v9 uc-v10 uc-entry"><section className="uc-stage"><article className="uc-card"><Mark/><h1 className="uc-title">{title}</h1></article><section className="uc-panel"><button className="uc-primary" data-testid="uc-create" disabled={busy} onClick={create}>{busy?"正在开房…":"创建房间"}</button><form className="uc-lane" onKeyDown={ignoreIme} onSubmit={e=>{e.preventDefault();if(validCode(join)) location.assign(route(join));else setError("请输入有效的房间号。");}}><label>已有房间号<input aria-label="房间号" value={join} onChange={e=>setJoin(e.target.value.trim().toUpperCase().slice(0,8))} autoCapitalize="characters" /></label><button>进入房间</button></form>{error&&<p role="alert" className="uc-error">{error}</p>}</section><Rules/><a href="/">回大厅</a></section></main>;
+  return <main className="uc uc-v2 uc-v3 uc-v4 uc-v5 uc-v8 uc-v9 uc-v10 uc-v11 uc-entry"><section className="uc-stage"><article className="uc-card"><Mark/><h1 className="uc-title">{title}</h1></article><section className="uc-panel"><button className="uc-primary" data-testid="uc-create" disabled={busy} onClick={create}>{busy?"正在开房…":"创建房间"}</button><form className="uc-lane" onKeyDown={ignoreIme} onSubmit={e=>{e.preventDefault();if(validCode(join)) location.assign(route(join));else setError("请输入有效的房间号。");}}><label>已有房间号<input aria-label="房间号" value={join} onChange={e=>setJoin(e.target.value.trim().toUpperCase().slice(0,8))} autoCapitalize="characters" /></label><button>进入房间</button></form>{error&&<p role="alert" className="uc-error">{error}</p>}</section><Rules/><a href="/">回大厅</a></section></main>;
 }
 function useRoom(code:string,partyToken?:string){
   const [snap,setSnap]=useState<UcSnapshot|null>(null),[synced,setSynced]=useState(false),[error,setError]=useState("");
@@ -230,7 +231,7 @@ function Board({code,token}:{code:string;token?:string}){
     return run(checking=>net.act(a as UcAction,checking));
   };
   const closeLink=()=>{setInvite("hidden");inviteButton.current?.focus();};
-  return <TokenRoomLifecycle socket={net.socket} game="uc" code={code} host={!token&&!!me?.host} party={!!token} tokenKey={seatKey(code)} buttonClass="uc-tool" actionTarget=".uc-room-tools"><main className={"uc uc-v2 uc-v3 uc-v4 uc-v5 uc-v8 uc-v9 uc-v10"+(token?" uc-v2-party":"")} data-motion={still?"off":undefined} onPointerDown={arm} data-testid="uc-room">
+  return <TokenRoomLifecycle socket={net.socket} game="uc" code={code} host={!token&&!!me?.host} party={!!token} tokenKey={seatKey(code)} buttonClass="uc-tool" actionTarget=".uc-room-tools"><main className={"uc uc-v2 uc-v3 uc-v4 uc-v5 uc-v8 uc-v9 uc-v10 uc-v11"+(token?" uc-v2-party":"")} data-motion={still?"off":undefined} onPointerDown={arm} data-testid="uc-room">
     <header className="uc-header"><div className="uc-brand"><Mark/><div><h1 className="uc-title">{title}</h1><div className="uc-id">{token?"派对房":"房间 "+code}{!s?"　／　接入中":""}</div></div></div><div className="uc-header-actions">{s?.deadline!=null&&<time className="uc-clock" aria-label="剩余时间">{clock(Math.max(0,Math.ceil((s.deadline-now)/1000)))}</time>}<button aria-pressed={mute} aria-label="静音" onClick={()=>{setMute(!mute);write("uc-muted",mute?"":"yes");}}>{mute?"音效关":"音效开"}</button><button aria-label="减少动态效果" aria-pressed={still} onClick={()=>{setStill(!still);write("uc-still",still?"":"yes");}}>{still?"简动画":"动效开"}</button><div className="uc-room-tools"/></div></header>
     {!net.synced&&<div className="uc-notice" role="status">正在连接，确认原座位后可操作。{net.error&&<button onClick={()=>void net.retry()}>重试连接</button>}</div>}
     {net.error&&<p role="alert" className="uc-error">{net.error}</p>}
@@ -252,11 +253,12 @@ function SeatRail({s,indexes,mark,revealMask,blocked,choose}:{s:UcSnapshot;index
   return <ul className="uc-rail" aria-label={choose?"选择要投票的席位":"圆桌席位"} data-count={indexes.length}>{indexes.map(i=>{
     const p=s.players[i]!, mine=p.id===s.mySeat, on=s.turn===p.id, voted=s.voted.includes(p.id);
     const active=p.alive||p.id===revealMask, selectable=!!choose&&!mine&&s.candidates.includes(p.id);
-    const label=!active?"已离席":!p.online?"离线":on?"正在发言":voted?"已封票":s.phase==="deal"&&s.ready.includes(p.id)?"密信已读":mine?"你":"在席";
+    const role=s.phase==="finished"?s.outcome?.roles.find(r=>r.id===p.id)?.role:undefined;
+    const label=role?roles[role]:!active?"出局":!p.online?"离线":on?"正在发言":voted?"已封票":s.phase==="deal"&&s.ready.includes(p.id)?"密信已读":mine?"你":"在席";
     const selected=mark===p.id;
     const mood=!active?"out":on?"turn":selected?"picked":voted?"voted":"idle";
     const piece=<><span className="uc-rail-number">{String(i+1).padStart(2,"0")}</span><SeatFace i={i} mood={mood}/><strong title={p.name}>{p.name}</strong><small>{label}</small>{selectable&&<span className="uc-seat-symbol" aria-hidden="true">{selected?"✓":"＋"}</span>}</>;
-    return <li key={p.id} data-suit={i%3} className={"uc-seat-slot"+(on?" is-speaking":"")+(selected?" is-picked":"")+(!active?" is-out":"")+(mine?" is-mine":"")}>
+    return <li key={p.id} data-suit={i%3} data-role={role} className={"uc-seat-slot"+(on?" is-speaking":"")+(selected?" is-picked":"")+(!active?" is-out":"")+(mine?" is-mine":"")}>
       {selectable?<button type="button" className="uc-seat-piece" data-testid="uc-vote-option" aria-label={p.name} aria-pressed={selected} disabled={blocked} onClick={()=>choose?.(p.id)}>{piece}</button>:<div className="uc-seat-piece">{piece}</div>}
     </li>;
   })}</ul>;
@@ -272,6 +274,10 @@ function TablePiece({phase,picked,vote,settled,role}:{phase:UcSnapshot["phase"];
  if(phase==="vote")return <div className="uc-v8-drop" data-picked={picked||undefined} data-locked={vote||undefined} aria-hidden="true"><span className="uc-v8-cast"/><span className="uc-v8-slot"><Mark/></span></div>;
  if(phase==="reveal"||phase==="white-guess")return <div className={"uc-v8-identity"+(settled||phase!=="reveal"?" uc-v8-show":"")} aria-hidden="true"><span className="uc-v8-role-back"><Mark/></span><span className="uc-v8-role-front"><Mark/><b>{phase==="white-guess"?"白板":settled&&role?roles[role]:"无人出局"}</b></span></div>;
  return null;
+}
+function CluePile({s,names}:{s:UcSnapshot;names:(id:string|null)=>string}){
+  if(!s.clues.length)return null;
+  return <ol className="uc-v11-pile" aria-label="这一轮大家说的">{s.clues.map((x,i)=><li key={x.id+":"+i} data-new={i===s.clues.length-1||undefined}><b>{names(x.id)}</b><span>{x.text?"「"+x.text+"」":"这轮没说"}</span></li>)}</ol>;
 }
 type Act=(a:ActionInput)=>Promise<string|null|undefined>|undefined;
 function Round({s,error,checking,blocked,synchronized,busy,party,still,act,effect}:{s:UcSnapshot;error:string;checking:boolean;blocked:boolean;synchronized:boolean;busy:boolean;party:boolean;still:boolean;act:Act;effect:(name:string)=>void}){
@@ -310,7 +316,6 @@ function Round({s,error,checking,blocked,synchronized,busy,party,still,act,effec
   const choose=s.phase==="vote"&&seated&&!s.myVote?(id:string)=>{if(selected!==id)effect("ticket");setSelected(id);}:undefined;
   const mark=s.phase==="vote"?(s.myVote??selected):null;
   const current=s.players.find(p=>p.id===s.turn);
-  const newest=s.clues.at(-1);
   const step=s.phase==="deal"?0:s.phase==="clue"?1:s.phase==="vote"?2:3;
   const revealMask=s.phase==="reveal"&&!settled?s.reveal?.eliminated??null:null;
   useEffect(()=>{
@@ -341,8 +346,10 @@ function Round({s,error,checking,blocked,synchronized,busy,party,still,act,effec
       </div>}
       {s.phase==="clue"&&<section className="uc-panel uc-talking">
         <div className="uc-stage-heading"><div className="uc-field-number" aria-hidden="true">{String(s.players.findIndex(p=>p.id===s.turn)+1).padStart(2,"0")}</div><div><p className="uc-kicker">{s.turn===s.mySeat?"你的回合":"正在发言"}</p><h2>{s.turn===s.mySeat?"该你说了":current?.name??"等待发言"}</h2></div></div>
-        {s.turn===s.mySeat?<form className="uc-clue-desk" onSubmit={e=>submit(e,false)} onKeyDown={ignoreIme}><label><span className="uc-sr-only">给一条线索</span><input data-testid="uc-clue-input" value={draft} onChange={e=>setDraft(e.target.value)} maxLength={46} readOnly={busy&&synchronized} placeholder="说一个特征，别直接说词" autoComplete="off"/></label><button data-testid="uc-send-clue" className="uc-primary" aria-busy={busy} disabled={blocked||!draft.trim()}>{busy?"发送中…":"送出线索"}<span aria-hidden="true">↗</span></button></form>:<div className="uc-desk-listening">{newest?.text?<><small>{names(newest.id)} 刚才说</small><p>「{newest.text}」</p></>:<p>等 {current?.name??"本席"} 给出第一条线索。</p>}</div>}
+        {s.turn===s.mySeat?<form className="uc-clue-desk" onSubmit={e=>submit(e,false)} onKeyDown={ignoreIme}><label><span className="uc-sr-only">给一条线索</span><input data-testid="uc-clue-input" value={draft} onChange={e=>setDraft(e.target.value)} maxLength={46} readOnly={busy&&synchronized} placeholder="说一个特征，别直接说词" autoComplete="off"/></label><button data-testid="uc-send-clue" className="uc-primary" aria-busy={busy} disabled={blocked||!draft.trim()}>{busy?"发送中…":"送出线索"}<span aria-hidden="true">↗</span></button></form>:<div className="uc-desk-listening">{s.clues.length?<p>{current?.name??"本席"} 正在想怎么说…</p>:<p>等 {current?.name??"本席"} 先开口。</p>}</div>}
+        <CluePile s={s} names={names}/>
       </section>}
+      {s.phase==="vote"&&<CluePile s={s} names={names}/>}
       {s.phase==="vote"&&<section className="uc-panel uc-ballot" aria-label="封票"><div className="uc-v8-ballot-title"><h2>{s.myVote?"这票投了。":"谁有点不对劲？"}</h2><small>{s.voted.length} / {s.players.filter(p=>p.alive).length} 人已投</small></div>
         {s.myVote?<div className="uc-v4-receipt" role="status" tabIndex={-1} ref={receipt}><span aria-hidden="true">✓</span><div><strong>已锁票给 {names(s.myVote)}</strong><small>已签收。只对你可见。</small></div></div>:seated&&s.candidates.some(id=>id!==s.mySeat)?
         <div className="uc-vote-submit" data-vote-state={checking?"checking":busy?"pending":error?"error":selected?"selected":"empty"}>
@@ -351,14 +358,14 @@ function Round({s,error,checking,blocked,synchronized,busy,party,still,act,effec
         </div>
         :<p className="uc-caption">{seated?"没有可投对象，等其他人封票。":"你已离席，可以继续旁观揭晓。"}</p>}
       </section>}
-      {s.phase==="reveal"&&s.reveal&&<section className={"uc-panel uc-reveal"+(settled?" uc-revealed":" uc-sealed")} aria-live="polite"><p className="uc-kicker">第 {s.round} 轮　／　开票</p>{!settled?<div className="uc-sealed-fold"><h2>正在开票</h2></div>:<>{s.reveal.eliminated?<><h2>{names(s.reveal.eliminated)} 出局</h2><span className="uc-role-seal" data-role={s.reveal.role??undefined}>{s.reveal.role?roles[s.reveal.role]:"身份未明"}</span></>:<h2>本次无人出局</h2>}<div className="uc-actions" aria-label="票数">{s.reveal.counts.map(x=><span key={x.id} className="uc-seat">{names(x.id)} · {x.votes} 票</span>)}</div><p className="uc-caption">{s.reveal.role==="white"?"白板接着猜词。":"全桌马上进入下一步。"}</p></>}</section>}
+      {s.phase==="reveal"&&s.reveal&&<section className={"uc-panel uc-reveal"+(settled?" uc-revealed":" uc-sealed")} aria-live="polite"><p className="uc-kicker">第 {s.round} 轮　／　开票</p>{!settled?<div className="uc-sealed-fold"><h2>正在开票</h2></div>:<>{s.reveal.eliminated?<><h2>{names(s.reveal.eliminated)} 出局</h2><span className="uc-role-seal" data-role={s.reveal.role??undefined}>{s.reveal.role?roles[s.reveal.role]:"身份未明"}</span></>:<h2>本次无人出局</h2>}<div className="uc-actions" aria-label="票数">{s.reveal.counts.filter(x=>x.votes>0).map(x=><span key={x.id} className="uc-seat">{names(x.id)} · {x.votes} 票</span>)}</div><p className="uc-caption">{s.reveal.role==="white"?"白板接着猜词。":"全桌马上进入下一步。"}</p></>}</section>}
       {s.phase==="white-guess"&&<section className="uc-panel uc-reveal uc-counter"><span className="uc-counter-mark" aria-hidden="true">?</span><h2>白板反击</h2>{s.whiteGuesser===s.mySeat?<form className="uc-lane" onSubmit={e=>submit(e,true)} onKeyDown={ignoreIme}><label>猜一个平民词<input data-testid="uc-white-input" maxLength={20} value={draft} readOnly={busy&&synchronized} onChange={e=>setDraft(e.target.value)} autoComplete="off"/></label><button data-testid="uc-white-guess" className="uc-primary" aria-busy={busy} disabled={blocked||!draft.trim()}>{busy?"确认中…":"锁定最后一猜"}</button></form>:<p className="uc-caption">等待 {names(s.whiteGuesser)} 猜平民词。只有白板本人能提交。</p>}</section>}
-      {s.phase==="finished"&&result&&<section className="uc-panel uc-result"><Mark/><h2 className="uc-word">{roles[result.winner]}获胜</h2><div className="uc-result-grid"><section>平民词<b>{result.civilian}</b></section><section>卧底词<b>{result.undercover}</b></section></div>{result.whiteGuess&&<p className="uc-caption">白板最后猜的是「{result.whiteGuess}」</p>}<div className="uc-actions">{result.roles.map(r=><span className="uc-seat" key={r.id}>{names(r.id)} · {roles[r.role]}</span>)}</div>{own?.host&&!party&&<button data-testid="uc-restart" className="uc-primary" aria-busy={busy} disabled={blocked} onClick={()=>void act({type:"RESTART"})}>{busy?"正在重开…":"再开一局"}</button>}</section>}
+      {s.phase==="finished"&&result&&<section className="uc-panel uc-result"><Mark/><h2 className="uc-word">{roles[result.winner]}获胜</h2><div className="uc-result-grid"><section>平民词<b>{result.civilian}</b></section><section>卧底词<b>{result.undercover}</b></section></div>{result.whiteGuess&&<p className="uc-caption">白板最后猜的是「{result.whiteGuess}」</p>}<p className="uc-caption uc-v11-roles-hint">每个人的身份已经翻在座位牌上。</p>{own?.host&&!party&&<button data-testid="uc-restart" className="uc-primary" aria-busy={busy} disabled={blocked} onClick={()=>void act({type:"RESTART"})}>{busy?"正在重开…":"再开一局"}</button>}</section>}
       {error&&!(s.phase==="vote"&&seated&&s.candidates.some(id=>id!==s.mySeat)&&!s.myVote)&&<p role="alert" className="uc-error uc-action-error">{error}</p>}
       </div></div>
       {!dense&&<div className="uc-gallery uc-v5-gallery-second"><SeatRail s={s} indexes={indexes.slice(split)} mark={mark} revealMask={revealMask} blocked={blocked} choose={choose}/></div>}
     </div>
-    {s.clues.length>0&&<details className="uc-ledger uc-transcript" aria-label="本轮线索"><summary className="uc-kicker">刚才他们说了什么？ <span>{s.clues.length} 条</span></summary><div className="uc-transcript-list">{s.clues.map((x,i)=><div className="uc-ledger-entry" key={x.id}><span className="uc-seat-no">{String(i+1).padStart(2,"0")}</span><div><strong>{names(x.id)}</strong><p>{x.text||"本次略过"}</p></div></div>)}</div></details>}
+    {s.clues.length>0&&s.phase!=="clue"&&s.phase!=="vote"&&<details className="uc-ledger uc-transcript" aria-label="本轮线索"><summary className="uc-kicker">刚才他们说了什么？ <span>{s.clues.length} 条</span></summary><div className="uc-transcript-list">{s.clues.map((x,i)=><div className="uc-ledger-entry" key={x.id}><span className="uc-seat-no">{String(i+1).padStart(2,"0")}</span><div><strong>{names(x.id)}</strong><p>{x.text||"本次略过"}</p></div></div>)}</div></details>}
   </section>;
 }
 export function Undercover({code,token}:{code?:string;token?:string}={}){
