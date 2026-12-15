@@ -394,8 +394,8 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </button>
         </span>
       </header>
-      <section className="hall2-party-entry" aria-label="语音派对房">
-        <a href="/?party=new"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/></svg>开派对房</a>
+      <section className="hall2-party-entry" aria-label="开房间，在房间里换着玩">
+        <a href="/?party=new"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/></svg>开房间</a>
       <form className="hall2-join" onSubmit={join}>
         <span className="hall2-key" aria-hidden="true">#</span>
         <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="输入房号加入" maxLength={8} aria-label="房间号" data-testid="hall-code" />
@@ -403,6 +403,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           {busy ? "…" : "加入"}
         </button>
       </form>
+      <p className="hall2-party-hint" data-testid="hall-room-hint">一个房间能换着玩所有游戏，玩完一款直接选下一款，不用重新邀请</p>
       </section>
       {TIP_ENABLED && <button className="hall2-tipbar" onClick={() => tip.current?.showModal()} data-testid="hall-tip-bar">
         <span className="hall2-tipbar-cup" aria-hidden="true">🧋</span>
@@ -416,7 +417,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <span>这个房间号在几个游戏里都有，选一个：</span>
           {choices.map((g) => (
             <a key={g.url} href={g.url} onClick={() => { if (g.game) remember(g.game); }}>
-              {g.kind === "party" ? "派对房" : GAMES.find(item => item.id === g.game)?.title ?? g.game}
+              {g.kind === "party" ? "房间（可换游戏）" : GAMES.find(item => item.id === g.game)?.title ?? g.game}
             </a>
           ))}
         </div>
@@ -590,7 +591,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         ) : (
           <div className="me-name">
             <b data-testid="me-name">{nick}</b>
-            <small>{saved ? "已保存 ✓" : "进任何游戏和派对房都会自动用这个名字"}</small>
+            <small>{saved ? "已保存 ✓" : "进任何游戏和房间都会自动用这个名字"}</small>
           </div>
         )}
         {!editing && <button className="me-edit tap" onClick={() => { setDraft(nick); setEditing(true); }} data-testid="me-name-edit">修改</button>}

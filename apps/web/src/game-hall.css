@@ -359,6 +359,8 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .hall-cover-placeholder b{font-size:16px;opacity:.72}
 .hall2-party-entry>a.hall2-public-link{background:linear-gradient(180deg,#2c2520,#352c25)!important;color:#f0dcc0!important;border:1px solid #5d4c3e!important;box-shadow:inset 0 2px 4px #0007,inset 0 -1px 0 #ffffff12!important}
 .hall2-party-entry>a.hall2-public-link::before{display:none}
+.hall2-party-entry{flex-wrap:wrap}
+.hall2-party-hint{flex:0 0 100%;margin:2px 2px 0;color:#c9b79e;font-size:12px;line-height:1.5}
 .hall2-party-entry>a.hall2-public-link:active{transform:scale(.96)!important}
 
 /* ===== 电脑端宽屏布局（仅 >= 960px 生效，手机端保持完全不变） ===== */
