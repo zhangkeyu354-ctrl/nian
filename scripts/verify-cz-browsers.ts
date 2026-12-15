@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import type { CzSnapshot } from "../packages/shared/src/cz-protocol.ts";
 
 const fixture=process.env.CZ_E2E_HINT_FILE;
@@ -29,6 +29,7 @@ const browser=await chromium.launch(process.env.PW_CHROME?{executablePath:proces
 const errors:string[]=[];
 const sizes=[{width:375,height:667},{width:1366,height:768},{width:390,height:844},
   {width:960,height:560},{width:430,height:932},{width:1280,height:720}];
+const clueFrames = new WeakMap<Page, number>();
 const phases=["CLUES","GUESS","ROUND_END"] as const;
 const fallback=["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
 const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -52,6 +53,10 @@ async function pages(n:number){
     await ctx.addInitScript(name=>localStorage.setItem("zl:nickname",name),"棋友"+(i+1));
     const p=await ctx.newPage();
     p.on("pageerror",e=>errors.push(e.message));
+    p.on("websocket",sock=>sock.on("framesent",({payload})=>{
+      if(typeof payload==="string" && payload.includes('"cz:command"') && payload.includes('"CLUES"'))
+        clueFrames.set(p,(clueFrames.get(p)??0)+1);
+    }));
     return p;
   }));
 }
@@ -59,6 +64,16 @@ async function screenshot(p:Page,n:string){
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),
     n+": 页面横向溢出");
   await p.screenshot({path:join(out,n+".png"),animations:"disabled"});
+}
+// Test the true pointer target, not just the presence of a locator behind a sheet.
+async function hittable(control:Locator,label:string,scroll=false){
+  if(scroll)await control.click({trial:true});
+  const hit=await control.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const x=r.left+r.width/2, y=r.top+r.height/2;
+    return el.contains(document.elementFromPoint(x,y));
+  });
+  assert(hit,label+": 控件被覆盖或在视口外");
 }
 async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
   const deals=new Set<string>();
@@ -95,7 +110,23 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
       const pair=w?.playerExamples.map(x=>x.hint)??fallback.filter(x=>!seats.includes(x)).slice(0,2);
       await p.getByTestId("cz-clue-1").fill(pair[0]);
       await p.getByTestId("cz-clue-2").fill(pair[1]);
-      await p.getByTestId("cz-lock-clues").click();
+      const lockClues=p.getByTestId("cz-lock-clues");
+      if(r===1){
+        await hittable(lockClues,mode+" 提交提示",true);
+        if(i===0){
+          const before=clueFrames.get(p)??0;
+          const rect=(await lockClues.boundingBox())!;
+          await p.mouse.dblclick(rect.x+rect.width/2,rect.y+rect.height/2);
+          await p.waitForFunction(()=>{
+            const v=JSON.parse((window as unknown as {render_game_to_text?:()=>string}).render_game_to_text?.()??"null");
+            const i=v?.players?.findIndex((x:{playerId:string})=>x.playerId===v.mySeat);
+            return v?.view?.phase==="GUESS" || (v?.view?.phase==="CLUES" && v?.view?.locked?.[i]);
+          });
+          assert.equal((clueFrames.get(p)??0)-before,1,mode+" 真实连续双击只应发送一次锁定");
+          return;
+        }
+      }
+      await lockClues.click();
     }));
     await Promise.all(pp.map(p=>waitPhase(p,"GUESS",r)));
     views=await Promise.all(pp.map(state));
@@ -103,6 +134,7 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
     if(r===1){
       for(const q of ranges)await screenshot(pp[q.index],mode+"-"+q.size+"-guess");
       const skipPage=pp[0];
+      await hittable(skipPage.getByTestId("cz-lock-guess"),mode+" 小屏首屏猜字主操作");
       await skipPage.getByTestId("cz-lock-guess").click();
       await skipPage.getByTestId("cz-confirm-skip").waitFor();
       assert.equal((await state(skipPage)).view!.locked[0],false,"首次『本轮不猜』不应锁定");
@@ -115,6 +147,7 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
       for(const id of ["cz-center-guess","cz-lock-guess"]){
         const box=await pp[0].getByTestId(id).boundingBox();
         assert(box&&box.y>=0&&box.y+box.height<=481,id+": 超出缩短的手机视口");
+        await hittable(pp[0].getByTestId(id),mode+" 模拟键盘 "+id);
       }
       const spacing=await pp[0].getByTestId("cz-center-guess").evaluate(el=>{
         const input=el as HTMLInputElement;
@@ -133,6 +166,7 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
       const shuffled=seats.slice(0,n).filter((_,j)=>i!==j).reverse();
       for(const [j,g]of shuffled.entries())await p.getByTestId("cz-guess-"+(j+1)).fill(g);
       await p.getByTestId("cz-center-guess").fill(center);
+      if(r===1)await hittable(p.getByTestId("cz-lock-guess"),mode+" 锁定猜测",true);
       await p.getByTestId("cz-lock-guess").click();
     }));
     await Promise.all(pp.map(p=>waitPhase(p,"ROUND_END",r)));
@@ -142,6 +176,7 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
     const perfect=2*(n-1)+3;
     assert(views[0].view!.result!.gained.every(x=>x===perfect));
     if(r===1||r===5)for(const q of ranges)await screenshot(pp[q.index],mode+"-"+q.size+"-round-"+r);
+    if(r===1)await Promise.all(pp.map(p=>hittable(p.getByTestId("cz-continue"),mode+" 揭牌继续",true)));
     await Promise.all(pp.map(p=>p.getByTestId("cz-continue").click()));
   }
   assert.equal(deals.size,5);
@@ -162,11 +197,18 @@ try{
   await health();
   if(process.env.CZ_E2E_MODE!=="party"){
     const ordinary=await pages(5);
-    await ordinary[0].goto(base+"/?game=cz");
-    await ordinary[0].getByRole("button",{name:"创建新房间",exact:true}).waitFor();
+    await ordinary[0].goto(base+"/");
+    const gameCard=ordinary[0].getByTestId("cart-cz").first();
+    await hittable(gameCard,"大厅《猜字解底》卡片",true);
+    await gameCard.click();
+    const open=ordinary[0].getByTestId("open-cz");
+    await hittable(open,"大厅详情开房间",true);
+    await ordinary[0].getByTestId("hall-detail").locator('img.ready[src*="cz-wide.webp"]').waitFor();
+    await screenshot(ordinary[0],"ordinary-375x667-hall-detail");
+    await open.click();
+    await ordinary[0].waitForURL(/game=cz&room=[A-Z2-9]{4}/);
+    await ordinary[0].getByTestId("cz-claim").waitFor();
     await screenshot(ordinary[0],"ordinary-375x667-entry");
-    await ordinary[0].getByRole("button",{name:"创建新房间",exact:true}).click();
-    await ordinary[0].waitForURL(/room=[A-Z2-9]{4}/);
     const url=ordinary[0].url();
     for(const [i,p]of ordinary.entries()){
       if(i)await p.goto(url);
@@ -182,7 +224,10 @@ try{
   }
   if(process.env.CZ_E2E_MODE!=="ordinary"){
     const pp=await pages(6);
-    await pp[0].goto(base+"/?party=new");
+    await pp[0].goto(base+"/");
+    const partyOpen=pp[0].locator('.hall2-party-entry a[href="/?party=new"]');
+    await hittable(partyOpen,"大厅开派对房",true);
+    await partyOpen.click();
     await pp[0].locator(".party-lobby").waitFor({timeout:15000});
     const pc=new URL(pp[0].url()).searchParams.get("party");
     assert(pc&&pc!=="new");
