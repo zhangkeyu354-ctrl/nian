@@ -13,14 +13,17 @@ import { viewExchange,viewExchangeLogs,viewRound } from '../../../packages/black
 interface Player {id:string;token:string;name:string;ready:boolean;bot?:boolean}
 interface Options extends RoundOptions {advanceExchange:boolean;turnSeconds:0|15|30|45|60;returnSeconds:30|45|60}
 interface Receipt {digest:string;version:number}
-interface BAFile {
+interface BAVoteState {target:number;by:number;yes:number[];need:number;expiresAt:number}
+export interface BAFile {
   schema:1;game:'black-a-510k';code:string;seriesId:string;roundId:number;version:number;
   phase:'LOBBY'|'PLAY'|'EXCHANGE'|'RESULT'|'ABORTED';hostId:string|null;
   players:Player[];options:Options;round:RoundState|null;exchange:ExchangeState|null;
   nextPlan:ExchangePair[]|null;exchangeLogs?:ExchangeLogEntry[];receipts:Record<string,Receipt>;deadline:number|null;
   history:{roundId:number;options:Options;result:NonNullable<RoundState['result']>;finishedOrder:number[]}[];
+  vote?:BAVoteState|null;kicked?:string[];
   createdAt:number;updatedAt:number;
 }
+const VOTE_MS=60_000;
 type GameRequest={roundId:number;actionId:string;expectedVersion:number;turnId?:number;transactionIndex?:number;action:{kind:'PLAY';cards:string[]}|{kind:'PASS'}|{kind:'DRAW';indices:number[]}|{kind:'RETURN';cards:string[]}};
 const validCode=(code:string)=>/^[A-Z2-9]{4}$/.test(code);
 function assert(ok:unknown,msg:string):asserts ok{if(!ok)throw new Error(msg)}
@@ -39,6 +42,47 @@ export class BARoom {
   }
   private player(token:unknown){const p=typeof token==='string'?this.file.players.find(p=>p.token===token):undefined;assert(p,'invalid seat token');return p;}
   seat(token:unknown){return this.file.players.indexOf(this.player(token));}
+  hostId():string|null{return this.file.players.find(p=>!p.bot)?.id??null;}
+  isKicked(token:unknown):boolean{return typeof token==='string'&&!!this.file.kicked?.includes(token);}
+  private voteNeed(target:number):number{const humans=this.file.players.filter((p,i)=>i!==target&&!p.bot).length;return Math.max(1,Math.floor(humans/2)+1);}
+  private pruneVote(now=Date.now()):boolean{const v=this.file.vote;if(!v)return false;if(now>=v.expiresAt||(this.file.phase!=='PLAY'&&this.file.phase!=='EXCHANGE')){this.file.vote=null;return true;}return false;}
+  private doTakeover(target:number){
+    const p=this.file.players[target];assert(p&&!p.bot,'already bot');
+    if(p.token)this.file.kicked=[...(this.file.kicked??[]).filter(t=>t!==p.token),p.token].slice(-40);
+    p.bot=true;p.token='bot:'+randomBytes(16).toString('hex');
+    this.connections.delete(p.id);this.file.vote=null;this.file.hostId=this.hostId();
+  }
+  afk(token:string,action:{type:'TAKEOVER';seat:number}|{type:'VOTE_KICK';seat:number}|{type:'VOTE_NO'},now=Date.now()){
+    return this.mutate(()=>{
+      const p=this.player(token);const seat=this.file.players.indexOf(p);
+      assert(this.file.phase==='PLAY'||this.file.phase==='EXCHANGE','not in game');
+      this.pruneVote(now);
+      if(action.type==='TAKEOVER'){
+        assert(p.id===this.hostId(),'host only');
+        assert(Number.isInteger(action.seat)&&action.seat>=0&&action.seat<this.file.players.length&&action.seat!==seat,'bad seat');
+        this.doTakeover(action.seat);
+      }else if(action.type==='VOTE_KICK'){
+        assert(Number.isInteger(action.seat)&&action.seat>=0&&action.seat<this.file.players.length&&action.seat!==seat,'bad seat');
+        assert(!this.file.players[action.seat]?.bot,'cannot vote bot');
+        const cur=this.file.vote;assert(!cur||cur.target===action.seat,'vote busy');
+        if(!cur){
+          const need=this.voteNeed(action.seat);
+          if(need<=1)this.doTakeover(action.seat);
+          else this.file.vote={target:action.seat,by:seat,yes:[seat],need,expiresAt:now+VOTE_MS};
+        }else{
+          if(!cur.yes.includes(seat))cur.yes.push(seat);
+          if(cur.yes.length>=cur.need)this.doTakeover(action.seat);
+        }
+      }else{
+        const cur=this.file.vote;
+        if(cur){
+          if(cur.target===seat||cur.by===seat)this.file.vote=null;
+          else{cur.yes=cur.yes.filter(s=>s!==seat);if(!cur.yes.length)this.file.vote=null;}
+        }
+      }
+      this.file.version++;
+    });
+  }
   save(){this.file.updatedAt=Date.now();mkdirSync(this.directory,{recursive:true});const path=join(this.directory,this.file.code+'.json');writeFileSync(path+'.tmp',JSON.stringify(this.file),{mode:0o600});renameSync(path+'.tmp',path);}
   private mutate<T>(fn:()=>T):T{const old=structuredClone(this.file);try{const x=fn();this.save();return x}catch(error){this.file=old;throw error}}
   claim(name:string){return this.mutate(()=>{
@@ -103,6 +147,7 @@ export class BARoom {
   private startNext(){
     if(this.file.phase==='RESULT'&&this.file.round?.result)this.file.history.push({roundId:this.file.roundId,options:{...this.file.options},result:this.file.round.result,finishedOrder:[...this.file.round.finishedOrder]});
     this.file.roundId++;this.file.players.forEach(p=>p.ready=false);
+    this.file.vote=null;
     this.file.round=null;this.file.exchange=null;this.file.exchangeLogs=[];
     const dealt=shuffleDeal();
     if(this.file.nextPlan&&this.file.options.advanceExchange){
@@ -177,6 +222,7 @@ export class BARoom {
     return receipt;
   })}
   tick(now=Date.now()){
+    if(this.file.vote&&now>=this.file.vote.expiresAt){return this.mutate(()=>{this.file.vote=null;this.file.version++;return true;});}
     const botTurn=this.file.phase==='PLAY'&&this.file.round?.currentActor!==null&&!!this.file.players[this.file.round!.currentActor!]?.bot;
     const pair=this.file.phase==='EXCHANGE'?this.file.exchange?.plan[this.file.exchange.transactionIndex]:null;
     const botExchange=!!pair&&!!this.file.players[pair.winner]?.bot;
@@ -185,7 +231,8 @@ export class BARoom {
       if(this.file.phase==='PLAY'){
         const s=this.file.round!,actor=s.currentActor!;
         const pick=botTurn?chooseBotAction(s,actor,s.rules):null;
-        const action=botTurn?(pick?{kind:'PLAY' as const,actor,cards:pick}:{kind:'PASS' as const,actor}):s.lastPlay?{kind:'PASS' as const,actor}:{kind:'PLAY' as const,actor,cards:[timeoutLeadCard(s.hands[actor],s.firstLeadPending&&s.options.firstLead==='CONTAINS_D3')]};
+        const leadCard=timeoutLeadCard(s.hands[actor],s.firstLeadPending&&s.options.firstLead==='CONTAINS_D3');
+        const action=botTurn?(pick?{kind:'PLAY' as const,actor,cards:pick}:s.lastPlay?{kind:'PASS' as const,actor}:{kind:'PLAY' as const,actor,cards:[leadCard]}):s.lastPlay?{kind:'PASS' as const,actor}:{kind:'PLAY' as const,actor,cards:[leadCard]};
         this.file.round=applyAction(s,action);
         if(this.file.round.phase==='RESULT'){
           this.file.phase='RESULT';const result=this.file.round.result!;
@@ -213,18 +260,22 @@ export class BARoom {
       this.file.version++;return true;
     });
   }
-  snapshot(token:string|null){
+  snapshot(token:string|null,now=Date.now()){
     const p=token?this.file.players.find(x=>x.token===token):null;const seat=p?this.file.players.indexOf(p):null;
+    const kicked=!p&&this.isKicked(token);
+    const vote=this.file.vote&&now<this.file.vote.expiresAt&&(this.file.phase==='PLAY'||this.file.phase==='EXCHANGE')?this.file.vote:null;
     return {code:this.file.code,seriesId:this.file.seriesId,roundId:this.file.roundId,version:this.file.version,phase:this.file.phase,
-      self:seat,hostId:this.file.hostId,players:this.file.players.map((x,i)=>({id:x.id,name:x.name,seat:i,ready:x.ready,online:!!x.bot||(this.connections.get(x.id)??0)>0,bot:!!x.bot})),
-      options:{...this.file.options},deadline:this.file.deadline,serverNow:Date.now(),
-      round:this.file.round?viewRound(this.file.round,seat):null,exchange:this.file.exchange?viewExchange(this.file.exchange,seat):null,
-      exchangeLogs:viewExchangeLogs(this.file.exchangeLogs??[],seat),
-      history:this.file.history??[]};
+      self:kicked?null:seat,hostId:this.hostId(),players:this.file.players.map((x,i)=>({id:x.id,name:x.name,seat:i,ready:x.ready,online:!!x.bot||(this.connections.get(x.id)??0)>0,bot:!!x.bot})),
+      options:{...this.file.options},deadline:this.file.deadline,serverNow:now,
+      round:kicked?null:(this.file.round?viewRound(this.file.round,seat):null),exchange:kicked?null:(this.file.exchange?viewExchange(this.file.exchange,seat):null),
+      exchangeLogs:kicked?[]:viewExchangeLogs(this.file.exchangeLogs??[],seat),
+      history:this.file.history??[],
+      vote:kicked?null:vote,
+      ...(kicked?{kicked:true}:{})};
   }
 }
 
-export const BA_EVENTS={create:'ba:create',join:'ba:join',claim:'ba:claim',ready:'ba:ready',configure:'ba:configure',addBot:'ba:add-bot',kick:'ba:kick',action:'ba:action',leave:'ba:leave',update:'ba:update',kicked:'ba:kicked'} as const;
+export const BA_EVENTS={create:'ba:create',join:'ba:join',claim:'ba:claim',ready:'ba:ready',configure:'ba:configure',addBot:'ba:add-bot',kick:'ba:kick',action:'ba:action',afk:'ba:afk',leave:'ba:leave',update:'ba:update',kicked:'ba:kicked'} as const;
 export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:number;idleMs:number}){
   mkdirSync(directory,{recursive:true});const rooms=new Map<string,BARoom>();
   for(const name of readdirSync(directory)){
@@ -236,7 +287,7 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
     }catch{console.warn('black A room recovery failed',name)}
   }
   const channel=(code:string)=>'ba:'+code;
-  const lifecycle = tokenRoomLifecycle(io, "ba", rooms, directory, channel);
+  const lifecycle = tokenRoomLifecycle(io, "ba", rooms, directory, channel, { hostId: (r) => r.hostId() });
   const broadcast=(r:BARoom)=>{lifecycle.refresh(r);for(const id of io.sockets.adapter.rooms.get(channel(r.file.code))??[]){const s=io.sockets.sockets.get(id);if(s)s.emit(BA_EVENTS.update,r.snapshot(s.data.baToken??null));}};
   const timer=setInterval(()=>{for(const r of rooms.values()){try{if(r.tick())broadcast(r)}catch(e){console.warn('black A room timer failed',r.file.code,e instanceof Error?e.message:'error')}}},250);timer.unref();
   onEngineClose(io,()=>clearInterval(timer));
@@ -247,7 +298,7 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
     const find=(code:unknown)=>{const r=typeof code==='string'?rooms.get(code.toUpperCase()):undefined;assert(r,'room not found');return r};
     handle(BA_EVENTS.create,()=>{assert(rooms.size<opts.maxRooms,'room limit');let code='';do{code=Array.from({length:4},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')}while(rooms.has(code));const r=BARoom.create(code,directory);r.save();rooms.set(code,r);return {code}});
     lifecycle.attach(socket, broadcast);
-    handle(BA_EVENTS.join,req=>{const r=find(req.code);const token=typeof req.token==='string'&&r.file.players.some(p=>p.token===req.token)?req.token:undefined;attach(r,token);broadcast(r);return {snapshot:r.snapshot(token??null),replaced:!!req.token&&!token}});
+    handle(BA_EVENTS.join,req=>{const r=find(req.code);const token=typeof req.token==='string'&&r.file.players.some(p=>p.token===req.token)?req.token:undefined;const raw=typeof req.token==='string'?req.token:undefined;const isK=!token&&r.isKicked(raw);attach(r,isK?raw:token);broadcast(r);return {snapshot:r.snapshot((isK?raw:token)??null),replaced:!!req.token&&!token&&!isK}});
     handle(BA_EVENTS.claim, req => {
       const room = find(req.code);
       const name = String(req.name ?? "").trim().slice(0, 16);
@@ -264,6 +315,7 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
     handle(BA_EVENTS.kick,req=>{const r=authenticated(req);const targetId=r.kick(req.token,req.playerId);r.connections.delete(targetId);for(const id of io.sockets.adapter.rooms.get(channel(r.file.code))??[]){const peer=io.sockets.sockets.get(id);if(peer?.data.baToken&&peer.data.baToken!==req.token&&!r.file.players.some(p=>p.token===peer.data.baToken)){peer.data.baToken=undefined;peer.data.baRoom=undefined;peer.leave(channel(r.file.code));peer.emit(BA_EVENTS.kicked,{code:r.file.code})}}broadcast(r);return {snapshot:r.snapshot(req.token),targetId}});
     handle(BA_EVENTS.leave,req=>{const r=authenticated(req);const result=r.leavePermanent(req.token);attach(r);broadcast(r);return {result,snapshot:r.snapshot(null)}});
     handle(BA_EVENTS.action,req=>{const r=authenticated(req);const result=r.act(req.token,req);broadcast(r);return {...result,snapshot:r.snapshot(req.token)}});
+    handle(BA_EVENTS.afk,req=>{const r=authenticated(req);r.afk(req.token,req.action);broadcast(r);return {snapshot:r.snapshot(req.token)}});
     socket.on('disconnect',leave);
   });
   return {rooms,close:()=>clearInterval(timer)};

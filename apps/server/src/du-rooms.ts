@@ -12,7 +12,7 @@ import {
   type Command,
 } from "../../../packages/dnup/src/index.ts";
 import { botMove } from "../../../packages/dnup/src/bot.ts";
-import { DU_EVENTS as E, DU_EMOTES, type DUAction, type DUSnapshot } from "../../../packages/shared/src/du-protocol.ts";
+import { DU_EVENTS as E, DU_EMOTES, type DUAction, type DUSnapshot, type DUVoteState } from "../../../packages/shared/src/du-protocol.ts";
 
 interface Seat { id: string; name: string; token: string; ready: boolean; bot?: boolean }
 export interface DUFile {
@@ -27,7 +27,10 @@ export interface DUFile {
   seq: Record<string, number>;
   createdAt: number;
   updatedAt: number;
+  vote?: DUVoteState | null;
+  kicked?: string[];
 }
+const VOTE_MS = 60_000;
 interface Options { allowFixedSeed?: boolean }
 function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw Error(msg);
@@ -48,6 +51,41 @@ export class DURoom {
   }
   me(token: unknown) {
     return typeof token === "string" ? this.file.players.find((p) => p.token === token) : undefined;
+  }
+  hostSeat(): number {
+    return this.file.players.findIndex((p) => !p.bot);
+  }
+  hostId(): string | null {
+    const i = this.hostSeat();
+    return i >= 0 ? this.file.players[i].id : null;
+  }
+  isKicked(token: unknown): boolean {
+    return typeof token === "string" && !!this.file.state && this.file.state.phase !== "FINISHED" && !!this.file.kicked?.includes(token);
+  }
+  private voteNeed(target: number): number {
+    const humans = this.file.players.filter((p, i) => i !== target && !p.bot).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  }
+  private pruneVote(now = Date.now()): boolean {
+    const v = this.file.vote;
+    if (!v) return false;
+    if (now >= v.expiresAt || !this.file.state || this.file.state.phase === "FINISHED") {
+      this.file.vote = null;
+      return true;
+    }
+    return false;
+  }
+  private doTakeover(target: number) {
+    const p = this.file.players[target];
+    ensure(p && !p.bot, "这个座位已经是人机了");
+    if (p.token) {
+      this.file.kicked = [...(this.file.kicked ?? []).filter((t) => t !== p.token), p.token].slice(-40);
+    }
+    p.bot = true;
+    p.token = "bot:" + randomBytes(16).toString("hex");
+    delete this.file.seq[p.id];
+    this.connections.delete(p.id);
+    this.file.vote = null;
   }
   private transaction<T>(fn: () => T): T {
     const previous = this.file;
@@ -83,11 +121,47 @@ export class DURoom {
     ensure(seq === previous + 1, "操作序号不连续，请同步状态");
     ensure(version === this.file.version, "状态已更新，请重新同步");
     const seat = this.file.players.findIndex((p) => p.id === me.id);
-    if (["SET_SETTINGS", "START", "REMATCH", "NEXT_ROUND", "ADD_BOT", "REMOVE_BOT", "KICK"].includes(c.type)) ensure(seat === 0, "只有房主可以操作");
+    const isHost = seat === this.hostSeat();
+    if (["SET_SETTINGS", "START", "REMATCH", "NEXT_ROUND", "ADD_BOT", "REMOVE_BOT", "KICK", "TAKEOVER"].includes(c.type)) ensure(isHost, "只有房主可以操作");
     return this.transaction(() => {
+      if (c.type === "TAKEOVER" || c.type === "VOTE_KICK" || c.type === "VOTE_NO") {
+        ensure(this.file.state && this.file.state.phase !== "FINISHED", "请先开始对局");
+        this.pruneVote(now);
+        if (c.type === "TAKEOVER") {
+          ensure(Number.isInteger(c.seat) && c.seat >= 0 && c.seat < this.file.players.length && c.seat !== seat, "不能接替自己或无效座位");
+          this.doTakeover(c.seat);
+        } else if (c.type === "VOTE_KICK") {
+          ensure(Number.isInteger(c.seat) && c.seat >= 0 && c.seat < this.file.players.length && c.seat !== seat, "不能对自己投票");
+          ensure(!this.file.players[c.seat]?.bot, "不能对人机投票");
+          const cur = this.file.vote;
+          ensure(!cur || cur.target === c.seat, "现在已经有投票在进行中");
+          if (!cur) {
+            const need = this.voteNeed(c.seat);
+            if (need <= 1) this.doTakeover(c.seat);
+            else this.file.vote = { target: c.seat, by: seat, yes: [seat], need, expiresAt: now + VOTE_MS };
+          } else {
+            if (!cur.yes.includes(seat)) cur.yes.push(seat);
+            if (cur.yes.length >= cur.need) this.doTakeover(c.seat);
+          }
+        } else {
+          const cur = this.file.vote;
+          if (cur) {
+            if (cur.target === seat || cur.by === seat) this.file.vote = null;
+            else {
+              cur.yes = cur.yes.filter((s) => s !== seat);
+              if (!cur.yes.length) this.file.vote = null;
+            }
+          }
+        }
+        this.file.seq[me.id] = seq;
+        this.file.version++;
+        return { changed: true };
+      }
       if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
+        this.file.vote = null;
+        this.file.kicked = [];
         this.file.players.forEach((p) => (p.ready = !!p.bot));
       } else if (this.file.state) {
         ensure(GAME.has(c.type), "对局进行中不能修改大厅设置");
@@ -121,10 +195,12 @@ export class DURoom {
           case "START":
             ensure(this.file.players.length === this.file.count && this.file.players.every((p) => p.ready), "人数未满或有人尚未准备");
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定随机种子");
+            this.file.vote = null;
+            this.file.kicked = [];
             this.file.state = createDU(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), target: this.file.target });
             break;
           case "KICK": {
-            ensure(Number.isInteger(c.seat) && c.seat > 0 && this.file.players[c.seat], "不能移出这个座位");
+            ensure(Number.isInteger(c.seat) && c.seat >= 0 && c.seat !== seat && this.file.players[c.seat], "不能移出这个座位");
             const gone = this.file.players.splice(c.seat, 1)[0];
             delete this.file.seq[gone.id];
             break;
@@ -142,6 +218,10 @@ export class DURoom {
   }
   /** 轮到人机时自动行动；返回是否有变化 */
   botTick(now = Date.now()) {
+    if (this.file.vote && now >= this.file.vote.expiresAt) {
+      this.transaction(() => { this.file.vote = null; this.file.version++; });
+      return true;
+    }
     const st = this.file.state;
     if (!st || st.phase !== "PLAY") return false;
     const seat = this.file.players[st.turn];
@@ -154,18 +234,22 @@ export class DURoom {
   }
   snapshot(token?: string, now = Date.now()): DUSnapshot {
     const me = this.me(token);
+    const kicked = !me && this.isKicked(token);
     const seat = me ? this.file.players.findIndex((p) => p.id === me.id) : -1;
+    const vote = this.file.vote && now < this.file.vote.expiresAt && this.file.state && this.file.state.phase !== "FINISHED" ? this.file.vote : null;
     return {
       code: this.file.code,
       version: this.file.version,
-      mySeat: me?.id ?? null,
-      hostId: this.file.players[0]?.id ?? null,
+      mySeat: kicked ? null : (me?.id ?? null),
+      hostId: this.hostId(),
       count: this.file.count,
       target: this.file.target,
-      players: this.file.players.map((p, seat) => ({ id: p.id, name: p.name, seat, ready: p.ready, bot: !!p.bot, connected: (this.connections.get(p.id) ?? 0) > 0 })),
-      view: me && this.file.state ? viewForDU(this.file.state, seat) : null,
+      players: this.file.players.map((p, seat) => ({ id: p.id, name: p.name, seat, ready: p.ready, bot: !!p.bot, connected: !!p.bot || (this.connections.get(p.id) ?? 0) > 0 })),
+      view: kicked ? null : (me && this.file.state ? viewForDU(this.file.state, seat) : null),
       serverNow: now,
-      ...(me ? { nextSeq: (this.file.seq[me.id] ?? 0) + 1 } : {}),
+      vote: kicked ? null : vote,
+      ...(kicked ? { kicked: true } : {}),
+      ...(me && !kicked ? { nextSeq: (this.file.seq[me.id] ?? 0) + 1 } : {}),
     };
   }
   save() {
@@ -192,7 +276,7 @@ export function attachDnup(io: Server, directory: string, opts: { maxRooms: numb
     }
   }
   const channel = (code: string) => "du:" + code;
-  const lifecycle = tokenRoomLifecycle(io, "du", rooms, directory, channel);
+  const lifecycle = tokenRoomLifecycle(io, "du", rooms, directory, channel, { hostId: (r) => r.hostId() });
   const broadcast = (r: DURoom) => {
     lifecycle.refresh(r);
     for (const id of io.sockets.adapter.rooms.get(channel(r.file.code)) ?? []) {
@@ -264,6 +348,10 @@ export function attachDnup(io: Server, directory: string, opts: { maxRooms: numb
     handle(E.join, (req) => {
       const r = find(req.code);
       if (req.token !== undefined && !r.me(req.token)) {
+        if (r.isKicked(req.token)) {
+          attach(r, req.token);
+          return { snapshot: r.snapshot(req.token) };
+        }
         attach(r);
         return { ok: false, replaced: true, error: "座位已在其他设备登录", snapshot: r.snapshot() };
       }

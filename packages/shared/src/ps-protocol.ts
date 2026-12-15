@@ -19,7 +19,17 @@ export type PSAction =
   | { type: "START"; seed?: number }
   | { type: "LEAVE" }
   | { type: "KICK"; seat: number }
-  | { type: "REMATCH" };
+  | { type: "REMATCH" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
+export interface PSAfkVote {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
 export interface PSSnapshot {
   code: string;
   version: number;
@@ -30,6 +40,8 @@ export interface PSSnapshot {
   view: PSView | null;
   serverNow: number;
   nextSeq?: number;
+  vote?: PSAfkVote | null;
+  kicked?: boolean;
 }
 export interface PSAck {
   ok: boolean;

@@ -12,7 +12,7 @@ import {
   type TrackId,
   type MAView,
 } from "../../../../packages/magical-athlete/src/index.ts";
-import type { MARoomSnapshot } from "../../../../packages/shared/src/ma-protocol.ts";
+import type { MAAfkAction, MARoomSnapshot } from "../../../../packages/shared/src/ma-protocol.ts";
 import { racerArtId } from "../../../../packages/magical-athlete/src/second-wind-preview.ts";
 import { createMARoom, savedName, useMARoom } from "./ma-net.ts";
 import { ART, PLAYER_COLORS, Track, useVerticalBoard } from "./Track.tsx";
@@ -177,11 +177,28 @@ function Room({ code, token }: { code: string; token?: string }) {
         </section>
       </main>
     );
+  if (snap.kicked)
+    return (
+      <main className="ma-home ma-kicked-page">
+        <Masthead small />
+        <section className="ma-panel ma-kicked-card">
+          <h2>你已被移出本局</h2>
+          <p className="ma-muted">
+            {token ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}
+          </p>
+          {!token && (
+            <a className="ma-go" href="/?game=ma">
+              回到魔法运动员大厅
+            </a>
+          )}
+        </section>
+      </main>
+    );
   if (!snap.mySeat && !watching && (snap.stage === "lobby" || snap.players.length > 0))
     return withReclaim(<JoinForm snap={snap} claim={net.claim} reclaimError={net.error} onWatch={snap.stage === "game" ? () => setWatching(true) : undefined} />);
   return withReclaim(snap.stage === "lobby" || !snap.view
     ? <Lobby snap={snap} lobby={net.lobby} />
-    : <Game snap={snap} view={snap.view} send={net.send} connected={net.connected} />);
+    : <Game snap={snap} view={snap.view} send={net.send} afk={net.afk} connected={net.connected} />);
 }
 
 function JoinForm({
@@ -473,7 +490,8 @@ function RacerCard({
   );
 }
 
-function Game({ snap, view, send, connected }: { snap: MARoomSnapshot; view: MAView; send: Send; connected: boolean }) {
+function Game({ snap, view, send, afk, connected }: { snap: MARoomSnapshot; view: MAView; send: Send; afk: (a: MAAfkAction) => Promise<string | null>; connected: boolean }) {
+  const [afkTarget, setAfkTarget] = useState<string | null>(null);
   // 进入比赛播放背景音乐，离开就停
   useEffect(() => {
     wantMusic(true);
@@ -548,6 +566,20 @@ function Game({ snap, view, send, connected }: { snap: MARoomSnapshot; view: MAV
   const [card, setCard] = useState<string | null>(null);
   // 比赛刚结束时，等动画（冲线、颁奖）播完再切到下一场的选人界面
   const showRace = !!view.race && (view.phase === "race" || view.phase === "over" || (view.phase === "choose" && pb.busy));
+  const isHost = snap.players.some((p) => p.playerId === me && p.host);
+  const canAfk = !!me && view.phase !== "over";
+  const vote = snap.vote ?? null;
+  const runAfk = async (action: MAAfkAction) => {
+    setError("");
+    const err = await afk(action);
+    if (err) setError(err);
+    else setAfkTarget(null);
+  };
+  const afkPlayer = afkTarget ? snap.players.find((p) => p.playerId === afkTarget && !p.bot) : null;
+  const voteNeedFor = (targetId: string) => {
+    const others = snap.players.filter((p) => !p.bot && p.playerId !== targetId).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  };
   return (
     <main ref={gameRoot} className={"ma-game phase-" + view.phase + (sending ? " is-sending" : "")} onPointerDownCapture={onPress}>
       {pb.twistShow && <TwistReveal card={pb.twistShow.card} racer={pb.twistShow.racer} onDone={pb.dismissTwist} />}
@@ -561,6 +593,29 @@ function Game({ snap, view, send, connected }: { snap: MARoomSnapshot; view: MAV
         <MusicToggle />
         <SoundToggle />
       </div>
+      {vote && (
+        <div className="ma-afk-vote" role="status">
+          {vote.target === me ? (
+            <>
+              <span>大家觉得你可能挂机了…</span>
+              <button type="button" className="ma-afk-btn-primary" onClick={() => void runAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span>{name(vote.by)} 发起投票：让人机接替 {name(vote.target)}（{vote.yes.length}/{vote.need}）</span>
+              <div className="ma-afk-vote-acts">
+                {vote.by === me ? (
+                  <button type="button" onClick={() => void runAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : vote.yes.includes(me ?? "") ? (
+                  <button type="button" onClick={() => void runAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : me ? (
+                  <button type="button" className="ma-afk-btn-primary" onClick={() => void runAfk({ type: "VOTE_KICK", target: vote.target })}>同意</button>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {toast && !pb.show && (
         <button
           type="button"
@@ -573,7 +628,14 @@ function Game({ snap, view, send, connected }: { snap: MARoomSnapshot; view: MAV
           👉 轮到你了！
         </button>
       )}
-      <Scores view={view} me={me} colorOf={colorOf} compact={showRace} />
+      <Scores
+        view={view}
+        me={me}
+        colorOf={colorOf}
+        compact={showRace}
+        roomPlayers={snap.players}
+        onTapPlayer={canAfk ? (id) => setAfkTarget(id) : undefined}
+      />
       {error && <p className="ma-error" role="alert">{error}</p>}
       {view.phase === "draft" && <Draft view={view} me={me} name={name} act={act} />}
       {view.phase === "choose" && !showRace && <Choose view={view} me={me} act={act} />}
@@ -582,6 +644,28 @@ function Game({ snap, view, send, connected }: { snap: MARoomSnapshot; view: MAV
       )}
       {view.phase === "over" && <Final view={view} />}
       <Log view={view} />
+      {afkPlayer && (
+        <div className="ma-afk-backdrop" onClick={() => setAfkTarget(null)}>
+          <div className="ma-afk-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <h3>{afkPlayer.name} 好像挂机了？</h3>
+            <p className="ma-afk-desc">
+              {isHost ? "接替后，人机会替他打完这局。" : "发起投票并过半后，人机会替他打完这局。"}
+            </p>
+            <div className="ma-afk-actions">
+              {isHost ? (
+                <button type="button" className="ma-afk-btn-danger" onClick={() => void runAfk({ type: "TAKEOVER", target: afkPlayer.playerId })}>
+                  让人机接替他
+                </button>
+              ) : (
+                <button type="button" className="ma-afk-btn-danger" onClick={() => void runAfk({ type: "VOTE_KICK", target: afkPlayer.playerId })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkPlayer.playerId)} 票）
+                </button>
+              )}
+              <button type="button" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
@@ -683,7 +767,21 @@ function SoundToggle() {
   );
 }
 
-function Scores({ view, me, colorOf, compact }: { view: MAView; me: string | null; colorOf: (id: string) => string; compact?: boolean }) {
+function Scores({
+  view,
+  me,
+  colorOf,
+  compact,
+  roomPlayers,
+  onTapPlayer,
+}: {
+  view: MAView;
+  me: string | null;
+  colorOf: (id: string) => string;
+  compact?: boolean;
+  roomPlayers?: MARoomSnapshot["players"];
+  onTapPlayer?: (id: string) => void;
+}) {
   // 得分变化时：分数跳一下，旁边弹出「+N」
   const prev = useRef<Map<string, number> | null>(null);
   const [bump, setBump] = useState<Map<string, { id: number; d: number }>>(new Map());
@@ -709,10 +807,22 @@ function Scores({ view, me, colorOf, compact }: { view: MAView; me: string | nul
     <ul className={"ma-scores" + (compact ? " compact" : "")}>
       {view.players.map((p) => {
         const runners = view.race && !view.race.over ? view.race.tokens.filter((t) => t.owner === p.id) : [];
+        const rp = roomPlayers?.find((x) => x.playerId === p.id);
+        const isTakenOver = !!rp?.bot && !rp.name.startsWith("人机");
+        const isOffline = !!rp && !rp.bot && !rp.connected;
+        const tappable = !!onTapPlayer && p.id !== me && !!rp && !rp.bot;
         return (
-          <li key={p.id} className={p.id === me ? "me" : ""} style={{ borderColor: colorOf(p.id) }}>
+          <li
+            key={p.id}
+            data-seat={p.id}
+            className={(p.id === me ? "me" : "") + (tappable ? " tappable" : "")}
+            style={{ borderColor: colorOf(p.id) }}
+            onClick={tappable ? () => onTapPlayer(p.id) : undefined}
+          >
             <span className="ma-dot" style={{ background: colorOf(p.id) }} />
             <span className="ma-pname">{p.name}</span>
+            {isTakenOver && <span className="ma-tag-bot">托管</span>}
+            {isOffline && <span className="ma-tag-off">离线</span>}
             <b className={"ma-total" + (bump.has(p.id) ? " bump" : "")}>
               <RollingScore value={total(p.chips)}/>
             </b>

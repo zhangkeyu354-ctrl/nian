@@ -15,6 +15,8 @@ import type { TrackId } from "../../../packages/magical-athlete/src/track-regist
 import type { MACommand, MAState } from "../../../packages/magical-athlete/src/types.ts";
 import {
   MA_EVENTS,
+  type MAAfkAction,
+  type MAAfkVote,
   type MAClientCommand,
   type MALobbyAction,
   type MAPointsSetting,
@@ -63,6 +65,8 @@ export interface MARoomFile {
   swapMeetDeadline?: number;
   seed: number;
   commands: MACommand[];
+  vote?: { target: string; by: string; yes: string[]; expiresAt: number } | null;
+  kicked?: string[];
 }
 
 export class MARoom {
@@ -102,6 +106,78 @@ export class MARoom {
   idByToken(token: string | null | undefined) {
     return token ? (this.file.players.find((p) => p.token === token)?.playerId ?? null) : null;
   }
+  hostId(): string | null {
+    return this.file.players.find((p) => !p.bot)?.playerId ?? null;
+  }
+  isKicked(token: string | null | undefined): boolean {
+    return !!token && !!this.file.kicked?.includes(token);
+  }
+  voteNeed(target: string): number {
+    const others = this.file.players.filter((p) => !p.bot && p.playerId !== target).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  }
+  expireVote(now = Date.now()): boolean {
+    if (this.file.vote && now >= this.file.vote.expiresAt) {
+      this.file.vote = null;
+      return true;
+    }
+    return false;
+  }
+  private takeover(target: string) {
+    const p = this.file.players.find((x) => x.playerId === target);
+    if (!p || p.bot) throw new Error("BAD_ACTION");
+    if (p.token) {
+      this.file.kicked = [...(this.file.kicked ?? []), p.token].slice(-40);
+    }
+    p.bot = true;
+    p.token = randomBytes(18).toString("base64url");
+    this.file.vote = null;
+    this.file.hostId = this.hostId();
+  }
+  afk(token: string, action: MAAfkAction, now = Date.now()) {
+    this.expireVote(now);
+    const me = this.idByToken(token);
+    if (!me) throw new Error("NOT_SEATED");
+    if (this.file.stage !== "game" || !this.state || this.state.phase === "over") throw new Error("BAD_ACTION");
+    if (action?.type === "TAKEOVER") {
+      if (me !== this.hostId()) throw new Error("HOST_ONLY");
+      const target = String(action.target ?? "");
+      if (!target || target === me) throw new Error("BAD_ACTION");
+      const tp = this.file.players.find((p) => p.playerId === target);
+      if (!tp || tp.bot) throw new Error("BAD_ACTION");
+      this.takeover(target);
+      return;
+    }
+    if (action?.type === "VOTE_KICK") {
+      const target = String(action.target ?? "");
+      if (!target || target === me) throw new Error("BAD_ACTION");
+      const tp = this.file.players.find((p) => p.playerId === target);
+      if (!tp || tp.bot) throw new Error("BAD_ACTION");
+      const v = this.file.vote;
+      if (v) {
+        if (v.target !== target) throw new Error("VOTE_ACTIVE");
+        if (!v.yes.includes(me)) v.yes.push(me);
+      } else {
+        this.file.vote = { target, by: me, yes: [me], expiresAt: now + 60_000 };
+      }
+      if (this.file.vote && this.file.vote.yes.length >= this.voteNeed(target)) {
+        this.takeover(target);
+      }
+      return;
+    }
+    if (action?.type === "VOTE_NO") {
+      const v = this.file.vote;
+      if (!v) return;
+      if (v.target === me || v.by === me) {
+        this.file.vote = null;
+        return;
+      }
+      v.yes = v.yes.filter((id) => id !== me);
+      if (v.yes.length === 0) this.file.vote = null;
+      return;
+    }
+    throw new Error("BAD_ACTION");
+  }
   claim(name: string) {
     const clean = name.trim().slice(0, 12);
     if (!clean) throw new Error("NAME_REQUIRED");
@@ -118,7 +194,7 @@ export class MARoom {
     const me = this.idByToken(token);
     if (!me) throw new Error("NOT_SEATED");
     if (this.file.stage !== "lobby") throw new Error("ALREADY_STARTED");
-    if (me !== this.file.hostId) throw new Error("HOST_ONLY");
+    if (me !== this.hostId()) throw new Error("HOST_ONLY");
     if (action?.type === "SET_POINTS") {
       const pts = action.points;
       if (!Array.isArray(pts) || pts.length !== RACES) throw new Error("BAD_ACTION");
@@ -164,6 +240,8 @@ export class MARoom {
       this.file.seed = randomInt(2 ** 31);
       this.file.stage = "game";
       this.file.commands = [];
+      this.file.vote = null;
+      this.file.kicked = [];
       this.file.bananaBackwardPass = true;
       this.file.independentMasterminds = true;
       this.file.twistMatchDeck = true;
@@ -228,7 +306,12 @@ export class MARoom {
     this.syncSwapMeetDeadline();
     return true;
   }
-  snapshot(me: string | null): MARoomSnapshot {
+  snapshot(me: string | null, now = Date.now(), token?: string | null): MARoomSnapshot {
+    this.expireVote(now);
+    const kicked = !me && this.isKicked(token);
+    const host = this.hostId();
+    const v = this.file.vote && this.file.stage === "game" && this.state && this.state.phase !== "over" ? this.file.vote : null;
+    const vote: MAAfkVote | null = !kicked && v ? { target: v.target, by: v.by, yes: [...v.yes], need: this.voteNeed(v.target), expiresAt: v.expiresAt } : null;
     return {
       code: this.code,
       stage: this.file.stage,
@@ -237,9 +320,9 @@ export class MARoom {
         name: p.name,
         connected: !!p.bot || (this.connections.get(p.playerId) ?? 0) > 0,
         ...(p.bot ? { bot: true } : {}),
-        host: p.playerId === this.file.hostId,
+        host: p.playerId === host,
       })),
-      mySeat: me,
+      mySeat: kicked ? null : me,
       points: this.file.points,
       schedule: this.file.schedule ?? [...DEFAULT_SCHEDULE],
       variant: "standard",
@@ -247,7 +330,9 @@ export class MARoom {
       secondWind: this.file.secondWind === true,
       secondWindOnly: this.file.secondWind === true && this.file.secondWindOnly === true,
       version: this.file.commands.length,
-      view: this.state ? viewForMA(this.state, me) : null,
+      view: kicked ? null : (this.state ? viewForMA(this.state, me) : null),
+      vote,
+      ...(kicked ? { kicked: true } : {}),
     };
   }
 }
@@ -322,6 +407,7 @@ export function maErrorText(e: unknown): { error: string; code: string } {
     NAME_REQUIRED: "请填写昵称。",
     MA_NEED_PLAYERS: "至少需要 2 人才能开始。",
     TOO_MANY_ROOMS: "服务器上的房间太多了，请稍后再试。",
+    VOTE_ACTIVE: "当前已有正在进行的托管投票。",
     BAD_ACTION: "操作无效。",
   };
   return { code, error: map[code] ?? "当前操作不合法。" };
@@ -343,12 +429,17 @@ export function attachMagicalAthlete(
   }, 30 * 60_000).unref();
 
   const reclaims = attachedRoomReclaim<MARoom>(io, "ma", sockRoom, room => store.save(room), {
-    host: room => room.file.hostId, find: code => store.rooms.get(code), isPartySeat: opts.isPartySeat,
+    host: room => room.hostId(), find: code => store.rooms.get(code), isPartySeat: opts.isPartySeat,
   });
   const broadcast = (room: MARoom) => {
+    const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
-      if (sock) sock.emit(MA_EVENTS.update, room.snapshot(sock.data.maSeat ?? null));
+      if (!sock) continue;
+      const tok: string | null = sock.data.maToken ?? null;
+      const seat = tok ? room.idByToken(tok) : (sock.data.maSeat ?? null);
+      sock.data.maSeat = seat;
+      sock.emit(MA_EVENTS.update, room.snapshot(seat, now, tok));
     }
     reclaims.refresh(room);
     kickBots(room);
@@ -376,7 +467,7 @@ export function attachMagicalAthlete(
     const now = Date.now();
     for (const room of store.rooms.values()) {
       try {
-        if (room.expireSwapMeet(now)) {
+        if (room.expireSwapMeet(now) || room.expireVote(now)) {
           store.save(room);
           broadcast(room);
         }
@@ -434,9 +525,11 @@ export function attachMagicalAthlete(
       guarded((req: { code: string; token?: string }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
         const me = room.idByToken(req.token);
+        socket.data.maToken = req.token ?? null;
         attach(room, me);
         broadcast(room);
-        return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
+        const snap = room.snapshot(me, Date.now(), req.token ?? null);
+        return { snapshot: snap, replaced: !!req.token && !me && !snap.kicked };
       }),
     );
     socket.on("room:version:ma", guarded((req: { code: string }) => {
@@ -456,6 +549,7 @@ export function attachMagicalAthlete(
         }
         const token = room.claim(name);
         store.save(room);
+        socket.data.maToken = token;
         attach(room, room.idByToken(token));
         broadcast(room);
         return { token };
@@ -463,7 +557,7 @@ export function attachMagicalAthlete(
     );
     socket.on("room:dissolve:ma", guarded((req: { code: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
-      if (socket.data.maRoom !== room || !room.file.hostId || socket.data.maSeat !== room.file.hostId) throw new Error("HOST_ONLY");
+      if (socket.data.maRoom !== room || !room.hostId() || socket.data.maSeat !== room.hostId()) throw new Error("HOST_ONLY");
       if (opts.belongsToParty?.(room.code)) throw new Error("PARTY_ROOM");
       rmSync(join(dataDir, room.code + ".json"), { force: true });
       store.rooms.delete(room.code);
@@ -496,6 +590,16 @@ export function attachMagicalAthlete(
       guarded((req: { code: string; token: string; version: number; command: MAClientCommand }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
         room.apply(req.token, req.version, req.command);
+        store.save(room);
+        broadcast(room);
+        return {};
+      }),
+    );
+    socket.on(
+      MA_EVENTS.afk,
+      guarded((req: { code: string; token: string; action: MAAfkAction }) => {
+        const room = find(req?.code) ?? fail("NO_ROOM");
+        room.afk(req.token, req.action);
         store.save(room);
         broadcast(room);
         return {};

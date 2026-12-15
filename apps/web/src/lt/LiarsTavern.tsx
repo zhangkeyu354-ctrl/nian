@@ -49,12 +49,25 @@ function LTRoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="lt" code={code} host={!token && host} buttonClass="lt-btn lt-host-btn" tokenKey={"lt-seat-" + code} actionTarget=".lt-top, .lt-lobby .lt-lobby-head">
       <div className="lt-world" data-testid="lt-root" data-own-click-sound="" onPointerDownCapture={unlockTableAudio} onKeyDownCapture={unlockTableAudio}>
         {!net.connected && <div className="lt-reconnect" role="status">网络断了，正在重连…</div>}
-        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : snap.view.me < 0 ? <p className="lt-note">已入座，等房主开下一局…</p> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
+        {snap.kicked ? <KickedView party={!!token} /> : !snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : snap.view.me < 0 ? <p className="lt-note">已入座，等房主开下一局…</p> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="lt-emote-pops" aria-live="polite">
           {net.emotes.filter((e) => e.emoji && (e.seat < 0 || !snap.view || snap.stage === "lobby")).map((e) => <div key={e.at + e.name} className="lt-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
       </div>
     </TokenRoomLifecycle>
+  );
+}
+
+function KickedView({ party }: { party: boolean }) {
+  return (
+    <div className="lt-panel lt-kicked" data-testid="lt-kicked">
+      <div className="lt-sheet">
+        <h2>你已被移出本局</h2>
+        {party
+          ? <p className="lt-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+          : <><p className="lt-kicked-note">你的座位已由人机接替继续完成本局。</p><a className="lt-btn lt-primary" href="/?game=lt">回到骗子酒馆大厅</a></>}
+      </div>
+    </div>
   );
 }
 
@@ -358,10 +371,32 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
   const nearLeft = Math.floor((Math.ceil(n/2)-1)/2);
   const far = others.slice(nearLeft, nearLeft+Math.floor(n/2));
   const near = [...others.slice(0,nearLeft).reverse(),me,...others.slice(nearLeft+far.length).reverse()];
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const [afkBusy, setAfkBusy] = useState(false);
+  const isHost = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
+  const afkVote = snap.vote;
+  const voteNeedFor = (targetSeat: number) => {
+    let humans = 0;
+    for (let i = 0; i < snap.seats.length; i++) {
+      if (i === targetSeat) continue;
+      const rp = snap.players.find((x) => x.playerId === snap.seats[i]);
+      if (rp && !rp.bot) humans++;
+    }
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (action: { type: "TAKEOVER"; seat: number } | { type: "VOTE_KICK"; seat: number } | { type: "VOTE_NO" }) => {
+    if (afkBusy) return;
+    setAfkBusy(true);
+    const err = await net.lobby(action);
+    setAfkBusy(false);
+    if (err) toast(err, "warn");
+    else setAfkTarget(null);
+  };
   const row = (seats:number[], side:string) => (
     <div className={"lt-bench "+side} aria-label={side==="near"?"近侧座位":"对面座位"}>
-      {seats.map(i=><Seat key={i} v={v} i={i} flash={flash?.who===i?flash:null}
+      {seats.map(i=><Seat key={i} v={v} snap={snap} i={i} flash={flash?.who===i?flash:null}
         talk={talkOf(net.emotes,i)} poked={pokedAt(net.emotes,i)}
+        onPickAfk={setAfkTarget}
         onPoke={me===i || v.players[me].out || v.players[i].out ? undefined : () => {
           feel("tap"); net.poke(i);
         }}/>)}
@@ -403,6 +438,31 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
           </div>
         )}
       </header>
+      {afkVote && (
+        <div className="lt-afk-vote" data-testid="lt-afk-vote" role="status">
+          {afkVote.target === me ? (
+            <>
+              <span className="lt-afk-vote-msg">大家觉得你可能挂机了…</span>
+              <button className="lt-btn lt-mini lt-primary" data-testid="lt-afk-here" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span className="lt-afk-vote-msg">
+                {v.players[afkVote.by]?.name} 发起投票：让人机接替 {v.players[afkVote.target]?.name}（{afkVote.yes.length}/{afkVote.need}）
+              </span>
+              <div className="lt-afk-vote-acts">
+                {afkVote.by === me ? (
+                  <button className="lt-btn lt-mini" data-testid="lt-afk-cancel" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : afkVote.yes.includes(me) ? (
+                  <button className="lt-btn lt-mini" data-testid="lt-afk-no" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button className="lt-btn lt-mini lt-primary" data-testid="lt-afk-yes" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_KICK", seat: afkVote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <section className={"lt-scene n" + others.length} aria-label="酒馆">
         {row(far,"far")}
@@ -473,6 +533,24 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       </div>
 
       {v.phase === "REVEAL" && v.reveal && <RevealStage v={v} now={net.now} sound={sound} />}
+      {afkTarget !== null && v.players[afkTarget] && (
+        <div className="lt-modal lt-afk-modal" role="dialog" aria-label="挂机处理" data-testid="lt-afk-sheet" onClick={() => setAfkTarget(null)}>
+          <div className="lt-modal-card lt-afk-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{v.players[afkTarget].name} 好像挂机了？</h3>
+            <p className="lt-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+            <div className="lt-afk-acts">
+              {isHost ? (
+                <button className="lt-btn lt-primary" data-testid="lt-afk-takeover" disabled={afkBusy} onClick={() => sendAfk({ type: "TAKEOVER", seat: afkTarget })}>让人机接替他</button>
+              ) : (
+                <button className="lt-btn lt-primary" data-testid="lt-afk-vote-btn" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_KICK", seat: afkTarget })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+                </button>
+              )}
+              <button className="lt-btn" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       {rules && <RulesModal onClose={() => setRules(false)} />}
       {logOpen && <LogModal log={log} onClose={() => setLogOpen(false)} />}
     </div>
@@ -541,18 +619,32 @@ function flyFrom(others: number[], me: number, who: number): [number, number] {
 }
 
 /** 桌边每位酒客面前的位置：名字、扣着的牌、一排酒杯 */
-function Seat({v,i,flash,talk,poked,onPoke}: {
-  v:LTView; i:number; flash:{n:number;key:number}|null;
-  talk:Emotes[number]|null; poked:number; onPoke?:()=>void;
+function Seat({v,snap,i,flash,talk,poked,onPoke,onPickAfk}: {
+  v:LTView; snap:LTRoomSnapshot; i:number; flash:{n:number;key:number}|null;
+  talk:Emotes[number]|null; poked:number; onPoke?:()=>void; onPickAfk:(seat:number)=>void;
 }) {
   const p = v.players[i];
+  const rp = snap.players.find((x) => x.playerId === snap.seats[i]);
+  const isTakenOver = !!rp?.bot && !rp.name.startsWith("人机") && !rp.name.startsWith("🤖");
+  const isOffline = !rp?.bot && rp && !rp.connected;
+  const tappable = i !== v.me && !rp?.bot && v.phase !== "FINISHED";
   const turn = v.phase === "PLAY" && v.turn === i;
   const last = v.pile[v.pile.length - 1];
   return (
     <div className={"lt-seat lt-guest"+(turn?" turn":"")+(p.out?" out":"")+(last?.who===i?" last":"")}
-      data-self={i===v.me} data-testid="lt-seat">
+      data-seat={i} data-self={i===v.me} data-testid="lt-seat">
       <PatronSpot v={v} i={i} size={72} talk={talk} poked={poked} onPoke={onPoke}/>
-      <span className="lt-seat-name">{i===v.me && <em>我</em>}{p.name}</span>
+      {tappable ? (
+        <button type="button" className="lt-seat-name tappable" data-testid={`lt-seat-name-${i}`} onClick={() => onPickAfk(i)}>
+          {p.name}{isOffline && <em className="lt-tag-off">离线</em>}
+        </button>
+      ) : (
+        <span className="lt-seat-name">
+          {i===v.me && <em>我</em>}{p.name}
+          {isTakenOver && <em className="lt-tag-bot">托管</em>}
+          {!isTakenOver && isOffline && <em className="lt-tag-off">离线</em>}
+        </span>
+      )}
       <div className="lt-counts">
         {p.out ? <span>已出局</span> : <>
           {!v.dice && <b>{p.handCount}张</b>}

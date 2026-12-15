@@ -27,6 +27,14 @@ export interface WMRoomPlayer {
   score: number;
 }
 
+export interface WMVoteState {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
+
 export interface WMRoomSnapshot {
   code: string;
   stage: "lobby" | "game";
@@ -45,6 +53,8 @@ export interface WMRoomSnapshot {
   /** 房间设置（含字池） */
   rules: WMRules;
   view: WMView | null;
+  vote: WMVoteState | null;
+  kicked?: boolean;
 }
 
 export type WMLobbyAction =
@@ -53,7 +63,10 @@ export type WMLobbyAction =
   | { type: "KICK"; playerId: string }
   | { type: "SET_POOL"; pool: CharPoolId }
   | { type: "SET_RULES"; rules: Partial<Pick<WMRules, "chi" | "specials" | "modes" | "packs" | "multiHu">> }
-  | { type: "START" };
+  | { type: "START" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面出牌 */
 export type WMClientCommand = { version: number } & (

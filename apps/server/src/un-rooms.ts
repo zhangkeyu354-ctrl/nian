@@ -17,8 +17,9 @@ export const UN_MAX_PLAYERS = MAX_PLAYERS;
 /** 断线多久后由人机代打 */
 const AWAY_MS = 25_000;
 const PLAYER_COMMANDS = ["PLAY", "DRAW", "PASS", "CHALLENGE", "PICK", "UNO", "CATCH", "READY"];
-/** 不看版本号的操作：喊 UNO、抓人、抢出都是大家同时抢的 */
-const RACE_COMMANDS = ["UNO", "CATCH"];
+/** 不看版本号的操作：喊 UNO、抓人、抢出、挂机投票都是大家同时抢的 */
+const RACE_COMMANDS = ["UNO", "CATCH", "TAKEOVER", "VOTE_KICK", "VOTE_NO"];
+const VOTE_MS = 60_000;
 
 interface UNPlayerFile { playerId: string; token?: string; name: string; bot?: boolean }
 /** 存档：创建参数 + 命令列表，重启后确定性重放恢复 */
@@ -40,6 +41,10 @@ export interface UNRoomFile {
   gameRules?: UNRules;
   scored: boolean;
   commands: Command[];
+  /** 挂机投票：target 座位号、by 发起人座位号、yes 已同意的玩家 playerId、endsAt 截止时间 */
+  vote?: { target: number; by: number; yes: string[]; endsAt: number } | null;
+  /** 已被移出本局的入座凭证，用来告诉他「你已被移出」 */
+  kicked?: string[];
 }
 
 const fail = (code: string): never => { throw new Error(code); };
@@ -58,6 +63,35 @@ export class UNRoom {
     }
   }
   get code() { return this.file.code; }
+  /** 房主 = 第一个真人玩家（原房主挂机被人机接替后，房主自动交给下一位真人） */
+  hostId(): string | null {
+    const firstHuman = this.file.players.find((p) => !p.bot);
+    return firstHuman?.playerId ?? this.file.hostId;
+  }
+  private takeover(targetSeat: number) {
+    const targetId = this.file.lineup[targetSeat];
+    const p = this.file.players.find((x) => x.playerId === targetId);
+    if (!p || p.bot) throw new Error("BAD_ACTION");
+    if (p.token) {
+      (this.file.kicked ??= []).push(p.token);
+      if (this.file.kicked.length > 40) this.file.kicked.splice(0, this.file.kicked.length - 40);
+    }
+    p.token = "bot:" + randomBytes(16).toString("hex");
+    p.bot = true;
+    this.connections.delete(p.playerId);
+    this.awaySince.delete(p.playerId);
+    this.file.vote = null;
+    this.file.hostId = this.hostId();
+  }
+  private voteNeed(targetSeat: number) {
+    const targetId = this.file.lineup[targetSeat];
+    const humans = this.file.lineup.filter((id) => {
+      if (id === targetId) return false;
+      const p = this.file.players.find((x) => x.playerId === id);
+      return !!p && !p.bot;
+    }).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  }
   private create() {
     const names = this.file.lineup.map((id) => this.file.players.find((p) => p.playerId === id)?.name ?? "离开的玩家");
     return createUN(names, { seed: this.file.seed, start: this.file.start, rules: this.file.gameRules ?? this.file.rules });
@@ -81,7 +115,7 @@ export class UNRoom {
   }
   lobby(token: string, action: UNLobbyAction) {
     const me = this.me(token);
-    if (me.playerId !== this.file.hostId) fail("HOST_ONLY");
+    if (me.playerId !== this.hostId()) fail("HOST_ONLY");
     const over = this.state?.phase === "FINISHED";
     if (this.file.stage === "game" && !over) fail("ALREADY_STARTED");
     const t = action?.type;
@@ -109,6 +143,8 @@ export class UNRoom {
       this.file.gameRules = { ...this.file.rules };
       this.file.commands = [];
       this.file.scored = false;
+      this.file.vote = null;
+      this.file.kicked = [];
       this.file.match += 1;
       this.file.stage = "game";
       this.state = this.create();
@@ -121,6 +157,42 @@ export class UNRoom {
     // 抢拍是大家同时抢的，不看版本号；其他操作防重复点击
     const seat = this.file.lineup.indexOf(me);
     if (seat < 0) fail("NOT_SEATED");
+    if (cmd.type === "TAKEOVER" || cmd.type === "VOTE_KICK" || cmd.type === "VOTE_NO") {
+      if (!this.state || this.state.phase === "FINISHED") fail("只能在对局进行中使用");
+      if (this.file.vote && at > this.file.vote.endsAt) this.file.vote = null;
+      if (cmd.type === "VOTE_NO") {
+        const cur = this.file.vote;
+        if (!cur) throw new Error("没有进行中的投票");
+        if (cur.by === seat || cur.target === seat) this.file.vote = null;
+        else cur.yes = cur.yes.filter((id) => id !== me);
+        return;
+      }
+      const target = cmd.seat;
+      const targetId = this.file.lineup[target];
+      const targetPlayer = targetId ? this.file.players.find((p) => p.playerId === targetId) : undefined;
+      if (!Number.isInteger(target) || !targetPlayer || targetPlayer.bot) fail("这个座位不是真人玩家");
+      if (target === seat) fail("不能移出自己");
+      if (cmd.type === "TAKEOVER") {
+        if (me !== this.hostId()) fail("HOST_ONLY");
+        this.takeover(target);
+      } else {
+        const v = this.file.vote;
+        if (!v || v.target !== target) {
+          if (v) fail("已经有一个投票在进行");
+          this.file.vote = { target, by: seat, yes: [me], endsAt: at + VOTE_MS };
+        } else if (!v.yes.includes(me)) {
+          v.yes.push(me);
+        }
+        const cur = this.file.vote!;
+        const valid = cur.yes.filter((id) => {
+          const idx = this.file.lineup.indexOf(id);
+          const p = this.file.players.find((x) => x.playerId === id);
+          return idx >= 0 && idx !== cur.target && !!p && !p.bot;
+        });
+        if (valid.length >= this.voteNeed(cur.target)) this.takeover(cur.target);
+      }
+      return;
+    }
     const race = RACE_COMMANDS.includes(cmd.type) || (cmd.type === "PLAY" && seat !== this.state!.turn);
     if (!race && cmd.version !== this.file.commands.length) fail("UN_STALE");
     const { version: _v, ...body } = cmd;
@@ -178,9 +250,10 @@ export class UNRoom {
       this.file.wins[id] = (this.file.wins[id] ?? 0) + 1;
     }
   }
-  snapshot(who: string | null, now = Date.now()): UNRoomSnapshot {
-    const me = who && this.file.players.some((p) => p.playerId === who) ? who : null;
+  snapshot(who: string | null, now = Date.now(), rawToken?: string | null): UNRoomSnapshot {
+    const me = who && this.file.players.some((p) => p.playerId === who && !p.bot) ? who : null;
     const seat = me ? this.file.lineup.indexOf(me) : -1;
+    const curHost = this.hostId();
     return {
       code: this.code,
       stage: this.file.stage,
@@ -190,7 +263,7 @@ export class UNRoom {
         connected: !!p.bot || (this.connections.get(p.playerId) ?? 0) > 0,
         ...(p.bot ? { bot: true } : {}),
         ...(this.isAway(p.playerId, now) && this.file.stage === "game" ? { auto: true } : {}),
-        host: p.playerId === this.file.hostId,
+        host: p.playerId === curHost,
         wins: this.file.wins[p.playerId] ?? 0,
       })),
       mySeat: me,
@@ -199,7 +272,18 @@ export class UNRoom {
       serverNow: now,
       match: this.file.match,
       rules: this.file.rules,
-      view: this.state ? viewForUN(this.state, this.file.stage === "game" ? seat : -1) : null,
+      view: me && this.state ? viewForUN(this.state, this.file.stage === "game" ? seat : -1) : null,
+      vote: (() => {
+        const v = this.file.vote;
+        if (!v || now > v.endsAt || !this.state || this.state.phase === "FINISHED") return null;
+        const votes = v.yes.filter((id) => {
+          const idx = this.file.lineup.indexOf(id);
+          const p = this.file.players.find((x) => x.playerId === id);
+          return idx >= 0 && idx !== v.target && !!p && !p.bot;
+        }).length;
+        return { target: v.target, by: v.by, votes, need: this.voteNeed(v.target), mine: !!me && v.yes.includes(me), endsAt: v.endsAt };
+      })(),
+      ...(!me && this.file.stage === "game" && this.state && typeof rawToken === "string" && this.file.kicked?.includes(rawToken) ? { kicked: true } : {}),
     };
   }
 }
@@ -285,6 +369,7 @@ export function attachUno(io: Server, dataDir: string, opts: { maxRooms: number;
 
   const lifecycle = tokenRoomLifecycle(io, "un", store.rooms, dataDir, sockRoom, {
     seatSession: true,
+    hostId: (room) => room.hostId(),
     save: (room) => store.save(room),
     remove: (room) => {
       rmSync(join(dataDir, room.code + ".json"), { force: true });
@@ -297,7 +382,11 @@ export function attachUno(io: Server, dataDir: string, opts: { maxRooms: number;
     const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
-      if (sock) sock.emit(UN_EVENTS.update, room.snapshot(sock.data.unSeat ?? null, now));
+      if (!sock) continue;
+      const curSeat: string | null = sock.data.unSeat ?? null;
+      const validSeat = curSeat && room.file.players.some((p) => p.playerId === curSeat && !p.bot) ? curSeat : null;
+      if (curSeat && !validSeat) sock.data.unSeat = null;
+      sock.emit(UN_EVENTS.update, room.snapshot(validSeat, now, sock.data.unToken ?? null));
     }
   };
   const schedule = (room: UNRoom) => {
@@ -371,18 +460,25 @@ export function attachUno(io: Server, dataDir: string, opts: { maxRooms: number;
     lifecycle.attach(socket, broadcast);
     socket.on(UN_EVENTS.join, guarded((req: { code: string; token?: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
+      socket.data.unToken = typeof req.token === "string" ? req.token : null;
       const me = room.idByToken(req.token);
-      attach(room, me);
+      const validMe = me && room.file.players.some((p) => p.playerId === me && !p.bot) ? me : null;
+      if (!validMe && typeof req.token === "string" && room.file.stage === "game" && room.state && room.file.kicked?.includes(req.token)) {
+        attach(room, null);
+        return { snapshot: room.snapshot(null, Date.now(), req.token), replaced: false };
+      }
+      attach(room, validMe);
       broadcast(room);
-      return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
+      return { snapshot: room.snapshot(validMe, Date.now(), req.token), replaced: !!req.token && !validMe };
     }));
     socket.on(UN_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       const name = String(req.name ?? "").trim().slice(0, 12);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
-      if (room.file.stage === "game") { room.file.stage = "lobby"; room.state = null; }
+      if (room.file.stage === "game") { room.file.stage = "lobby"; room.state = null; room.file.vote = null; room.file.kicked = []; }
       store.save(room);
+      socket.data.unToken = token;
       attach(room, room.idByToken(token));
       broadcast(room);
       return { token };

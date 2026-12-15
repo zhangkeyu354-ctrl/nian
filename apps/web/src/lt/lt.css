@@ -492,3 +492,31 @@ img.lt-patron { display: block; object-fit: contain; filter: drop-shadow(0 3px 0
   .n4 .lt-guest .lt-spot .lt-patron-wrap, .n5 .lt-guest .lt-spot .lt-patron-wrap, .n6 .lt-guest .lt-spot .lt-patron-wrap, .n7 .lt-guest .lt-spot .lt-patron-wrap { height: 58px; }
   .n4 .lt-guest .lt-patron, .n5 .lt-guest .lt-patron, .n6 .lt-guest .lt-patron, .n7 .lt-guest .lt-patron { width: 50px; height: 56px; }
 }
+
+/* 挂机处理（系统字体，匹配骗子酒馆暗木+暖金配色） */
+.lt-seat-name.tappable {
+  border: 0; background: rgba(255, 214, 140, 0.14); color: inherit; cursor: pointer;
+  padding: 2px 7px; border-radius: 999px; font: inherit;
+}
+.lt-seat-name.tappable:hover { background: rgba(255, 214, 140, 0.28); }
+.lt-tag-bot, .lt-tag-off {
+  display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 6px;
+  font: 700 10px/1.2 system-ui, -apple-system, sans-serif; font-style: normal; vertical-align: middle;
+}
+.lt-tag-bot { background: #d4a03a; color: #1a1109; }
+.lt-tag-off { background: #5a4636; color: #f1dcc0; }
+.lt-afk-vote {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 4px 10px 0; padding: 8px 12px; border-radius: 12px;
+  background: #2b1d12; border: 1.5px solid #d4a03a; color: #f6e7cf;
+  font: 600 13px/1.35 system-ui, -apple-system, sans-serif;
+}
+.lt-afk-vote-msg { flex: 1; min-width: 160px; }
+.lt-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.lt-afk-card { font-family: system-ui, -apple-system, sans-serif; background: #231810; border: 1.5px solid #59412b; border-radius: 18px 18px 0 0; padding: 18px 16px 24px; color: #f6e7cf; }
+.lt-afk-tip { margin: 0 0 14px; font-size: 13.5px; color: #d6c1a3; line-height: 1.5; }
+.lt-afk-acts { display: flex; flex-direction: column; gap: 8px; }
+.lt-kicked { min-height: 70dvh; display: grid; place-items: center; font-family: system-ui, -apple-system, sans-serif; }
+.lt-kicked .lt-sheet { text-align: center; max-width: 340px; width: 100%; }
+.lt-kicked h2 { margin: 0 0 10px; font-size: 22px; color: #f6e7cf; }
+.lt-kicked-note { margin: 0 0 18px; font-size: 14px; color: #d6c1a3; line-height: 1.5; }

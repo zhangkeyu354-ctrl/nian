@@ -16,7 +16,87 @@ import {
 
 interface Player { id: string; name: string; token: string; ready: boolean; bot?: boolean }
 
-export interface Room { code: string; host: string; players: Player[]; state: State | null; version: number; receipts: Record<string, string>; updated: number }
+export interface ITBAfkVote { target: string; by: string; yes: string[]; need: number; expiresAt: number }
+export type ITBAfkAction = { type: "TAKEOVER"; target: string } | { type: "VOTE_KICK"; target: string } | { type: "VOTE_NO" };
+export interface Room {
+  code: string;
+  host: string;
+  players: Player[];
+  state: State | null;
+  version: number;
+  receipts: Record<string, string>;
+  updated: number;
+  vote?: { target: string; by: string; yes: string[]; expiresAt: number } | null;
+  kicked?: string[];
+}
+export function itbHostId(r: Room): string | null {
+  return r.players.find(p => !p.bot)?.id ?? null;
+}
+export function itbVoteNeed(r: Room, target: string): number {
+  const others = r.players.filter(p => !p.bot && p.id !== target).length;
+  return Math.max(1, Math.floor(others / 2) + 1);
+}
+export function itbIsKicked(r: Room, tok: unknown): boolean {
+  return typeof tok === "string" && !!r.kicked?.includes(tok);
+}
+export function itbExpireVote(r: Room, now = Date.now()): boolean {
+  if (r.vote && now >= r.vote.expiresAt) {
+    r.vote = null;
+    r.version++;
+    return true;
+  }
+  return false;
+}
+export function itbTakeover(r: Room, target: string) {
+  const p = r.players.find(x => x.id === target);
+  ensure(p && !p.bot, "这个座位不能托管");
+  r.kicked = [...(r.kicked ?? []), p.token].slice(-40);
+  p.bot = true;
+  p.token = token();
+  r.vote = null;
+  r.host = itbHostId(r) ?? r.host;
+}
+export function itbApplyAfk(r: Room, tok: unknown, action: ITBAfkAction, now = Date.now()) {
+  if (r.vote && now >= r.vote.expiresAt) r.vote = null;
+  ensure(typeof tok === "string", "请先加入房间");
+  const me = r.players.find(x => x.token === tok);
+  ensure(me, "座位凭证无效");
+  ensure(r.state && r.state.phase !== "finished", "当前不能托管");
+  const host = itbHostId(r);
+  if (action?.type === "TAKEOVER") {
+    ensure(me.id === host, "只有房主可以操作");
+    ensure(action.target && action.target !== me.id, "不能托管自己");
+    itbTakeover(r, action.target);
+    r.version++;
+    return;
+  }
+  if (action?.type === "VOTE_KICK") {
+    ensure(action.target && action.target !== me.id, "不能对自己投票");
+    const tp = r.players.find(x => x.id === action.target);
+    ensure(tp && !tp.bot, "不能对这个座位投票");
+    if (r.vote) {
+      ensure(r.vote.target === action.target, "当前已有正在进行的托管投票");
+      if (!r.vote.yes.includes(me.id)) r.vote.yes.push(me.id);
+    } else {
+      r.vote = { target: action.target, by: me.id, yes: [me.id], expiresAt: now + 60_000 };
+    }
+    if (r.vote && r.vote.yes.length >= itbVoteNeed(r, action.target)) itbTakeover(r, action.target);
+    r.version++;
+    return;
+  }
+  if (action?.type === "VOTE_NO") {
+    if (r.vote) {
+      if (r.vote.target === me.id || r.vote.by === me.id) r.vote = null;
+      else {
+        r.vote.yes = r.vote.yes.filter(id => id !== me.id);
+        if (!r.vote.yes.length) r.vote = null;
+      }
+      r.version++;
+    }
+    return;
+  }
+  throw Error("无效操作");
+}
 /** 有人打出出差/老板/雇佣牌后，其他人有 3 秒决定是否打停止牌（用户 2026-12-09 裁定）。 */
 export const STOP_WINDOW_MS = 3_000;
 /** 谈判中 3 分钟没有任何操作，视为谈崩，避免老板离开后整局卡住。 */
@@ -223,19 +303,30 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
     ensure(p, "座位凭证无效");
     return p;
   }
-  function snapshot(r: Room, id?: string) {
-    const self = r.players.find(x => x.id === id);
+  function snapshot(r: Room, id?: string, tok?: string) {
+    const kicked = !id && itbIsKicked(r, tok);
+    const self = kicked ? undefined : r.players.find(x => x.id === id);
+    const host = itbHostId(r) ?? r.host;
+    const onlineIds = new Set<string>();
+    for (const sock of io.sockets.sockets.values()) {
+      const d = (sock.data.itb ?? {}) as { code?: string; id?: string };
+      if (d.code === r.code && d.id) onlineIds.add(d.id);
+    }
+    const v = r.vote && r.state && r.state.phase !== "finished" && Date.now() < r.vote.expiresAt ? r.vote : null;
+    const vote: ITBAfkVote | null = !kicked && v ? { target: v.target, by: v.by, yes: [...v.yes], need: itbVoteNeed(r, v.target), expiresAt: v.expiresAt } : null;
     return {
       code: r.code,
       version: r.version,
-      host: r.host,
-      players: r.players.map(x => ({ id: x.id, name: x.name, ready: x.ready, bot: !!x.bot })),
-      self: id ?? null,
-      state: r.state ? viewFor(r.state, id ?? "") : null,
+      host,
+      players: r.players.map(x => ({ id: x.id, name: x.name, ready: x.ready, bot: !!x.bot, connected: !!x.bot || onlineIds.has(x.id) })),
+      self: kicked ? null : (id ?? null),
+      state: !kicked && r.state ? viewFor(r.state, id ?? "") : null,
       started: !!r.state,
       pendingDeadline: r.state?.pending ? (pendingDeadlines.get(r.code) ?? null) : null,
       negotiationDeadline: r.state?.phase === "negotiation" ? (idleDeadlines.get(r.code) ?? null) : null,
       token: self?.token,
+      vote,
+      ...(kicked ? { kicked: true } : {}),
     };
   }
   function schedulePendingTimeout(r: Room) {
@@ -299,8 +390,12 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
     schedulePendingTimeout(r);
     scheduleNegotiationIdle(r);
     for (const sock of io.sockets.sockets.values()) {
-      const data = (sock.data.itb ?? {}) as { code?: string; id?: string };
-      if (data.code === r.code) sock.emit("itb:snapshot", snapshot(r, data.id));
+      const data = (sock.data.itb ?? {}) as { code?: string; id?: string; token?: string };
+      if (data.code === r.code) {
+        const cur = data.token ? r.players.find(x => x.token === data.token) : undefined;
+        data.id = cur?.id;
+        sock.emit("itb:snapshot", snapshot(r, cur?.id, data.token));
+      }
     }
     scheduleBot(r);
   }
@@ -360,11 +455,20 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
   function startGame(r: Room) {
     ensure(!r.state, "对局已经开始");
     ensure(r.players.length >= 3 && r.players.length <= 6 && r.players.every(x => x.ready), "需 3–6 名玩家且全部准备");
+    r.vote = null;
+    r.kicked = [];
     r.state = createGame(r.players.map(x => ({ id: x.id, name: x.name })), fixedSeed ?? randomInt(0x100000000));
     r.version++;
     save(r);
     emit(r);
   }
+  const voteTick = setInterval(() => {
+    const now = Date.now();
+    for (const r of rooms.values()) {
+      if (itbExpireVote(r, now)) { save(r); emit(r); }
+    }
+  }, 1000);
+  voteTick.unref();
   const sweep = setInterval(() => {
     for (const [c, r] of rooms) {
       const online = [...io.sockets.sockets.values()].some(x => (x.data.itb as { code?: string } | undefined)?.code === c);
@@ -381,17 +485,30 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
     socket.on("itb:create", (input: { name?: unknown } | undefined, ack?: Ack) =>
       reply(() => {
         const { r, p } = newRoom(input?.name as string);
-        socket.data.itb = { code: r.code, id: p.id };
+        socket.data.itb = { code: r.code, id: p.id, token: p.token };
         socket.join(`itb:${r.code}`);
-        socket.emit("itb:snapshot", snapshot(r, p.id));
+        socket.emit("itb:snapshot", snapshot(r, p.id, p.token));
         return { code: r.code, id: p.id, token: p.token };
       }, ack),
     );
     socket.on("itb:join", (input: { code?: unknown; name?: unknown; token?: unknown } | undefined, ack?: Ack) =>
       reply(() => {
         const r = get(input?.code);
-        const p = r.players.find(x => x.token === input?.token) ?? claim(r, input?.name);
-        socket.data.itb = { code: r.code, id: p.id };
+        if (typeof input?.token === "string" && !r.players.find(x => x.token === input.token) && itbIsKicked(r, input.token)) {
+          socket.data.itb = { code: r.code, id: undefined, token: input.token };
+          socket.join(`itb:${r.code}`);
+          socket.emit("itb:snapshot", snapshot(r, undefined, input.token));
+          return { code: r.code, token: input.token };
+        }
+        const byTok = r.players.find(x => x.token === input?.token);
+        if (!byTok && typeof input?.name === "string") {
+          const clean = input.name.trim();
+          if (r.players.some(x => x.bot && x.name === clean)) {
+            throw Error("这个座位现在由人机在打，等这局结束后再用房间号加入");
+          }
+        }
+        const p = byTok ?? claim(r, input?.name);
+        socket.data.itb = { code: r.code, id: p.id, token: p.token };
         socket.join(`itb:${r.code}`);
         emit(r);
         return { code: r.code, id: p.id, token: p.token };
@@ -401,7 +518,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       reply(() => {
         const r = get(input?.code);
         const p = seat(r, input?.token);
-        ensure(p.id === r.host, "只有房主能添加人机");
+        ensure(p.id === itbHostId(r), "只有房主能添加人机");
         addBot(r);
         emit(r);
         return {};
@@ -411,7 +528,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       reply(() => {
         const r = get(input?.code);
         const p = seat(r, input?.token);
-        ensure(p.id === r.host, "只有房主能移除人机");
+        ensure(p.id === itbHostId(r), "只有房主能移除人机");
         ensure(!r.state, "对局已经开始");
         r.players = r.players.filter(x => !(x.id === input?.botId && x.bot));
         save(r);
@@ -435,8 +552,17 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       reply(() => {
         const r = get(input?.code);
         const p = seat(r, input?.token);
-        ensure(p.id === r.host, "只有房主能开始");
+        ensure(p.id === itbHostId(r), "只有房主能开始");
         startGame(r);
+        return { version: r.version };
+      }, ack),
+    );
+    socket.on("itb:afk", (input: { code?: unknown; token?: unknown; action?: ITBAfkAction } | undefined, ack?: Ack) =>
+      reply(() => {
+        const r = get(input?.code);
+        itbApplyAfk(r, input?.token, input?.action as ITBAfkAction);
+        save(r);
+        emit(r);
         return { version: r.version };
       }, ack),
     );
@@ -462,8 +588,10 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       reply(() => {
         const r = get(input?.code);
         const p = seat(r, input?.token);
-        ensure(p.id === r.host, "只有房主能开启再来一局");
+        ensure(p.id === itbHostId(r), "只有房主能开启再来一局");
         ensure(r.state?.phase === "finished", "当前对局尚未结束");
+        r.vote = null;
+        r.kicked = [];
         r.state = createGame(r.players.map(x => ({ id: x.id, name: x.name })), randomInt(0x100000000));
         r.version++;
         r.receipts = {};

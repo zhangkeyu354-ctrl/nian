@@ -26,6 +26,14 @@ export interface LTRoomPlayer {
   auto?: boolean;
 }
 
+export interface LTVoteState {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
+
 export interface LTRoomSnapshot {
   code: string;
   stage: "lobby" | "game";
@@ -40,6 +48,8 @@ export interface LTRoomSnapshot {
   /** 第几场（再来一局 +1） */
   match: number;
   view: LTView | null;
+  vote: LTVoteState | null;
+  kicked?: boolean;
 }
 
 export type LTLobbyAction =
@@ -48,7 +58,10 @@ export type LTLobbyAction =
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
-  | { type: "START" };
+  | { type: "START" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
 
 /** version = 客户端看到的 snapshot.version，防止重复点击/旧画面出牌 */
 export type LTClientCommand = { version: number } & ({ type: "BID"; count:number; face:number } | { type: "PLAY"; cards: number[] } | { type: "CALL" });

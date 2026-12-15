@@ -9,7 +9,7 @@ import {
   MAX_PLAYERS, MIN_PLAYERS, botDiscard, createWM, isOut, nextDealer, nextSeat, reduceWM, viewForWM,
   type Command, type WMState,
 } from "../../../packages/word-mahjong/src/index.ts";
-import { WM_EMOTES, WM_EVENTS, type WMClientCommand, type WMLobbyAction, type WMRoomSnapshot } from "../../../packages/shared/src/wm-protocol.ts";
+import { WM_EMOTES, WM_EVENTS, type WMClientCommand, type WMLobbyAction, type WMRoomSnapshot, type WMVoteState } from "../../../packages/shared/src/wm-protocol.ts";
 import type { Ack } from "../../../packages/shared/src/protocol.ts";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -47,7 +47,11 @@ export interface WMRoomFile {
   /** 本局结果已经记进累计 */
   scored: boolean;
   commands: Command[];
+  vote?: WMVoteState | null;
+  kicked?: string[];
 }
+
+const VOTE_MS = 60_000;
 
 const fail = (code: string): never => { throw new Error(code); };
 
@@ -77,6 +81,55 @@ export class WMRoom {
   idByToken(token: string | null | undefined) {
     return token ? (this.file.players.find((p) => p.token === token)?.playerId ?? null) : null;
   }
+  hostId(): string | null {
+    if (this.file.stage === "game" && this.file.lineup.length) {
+      for (const id of this.file.lineup) {
+        const p = this.file.players.find((x) => x.playerId === id);
+        if (p && !p.bot) return p.playerId;
+      }
+    }
+    const first = this.file.players.find((p) => !p.bot);
+    return first ? first.playerId : null;
+  }
+  hostSeat(): number {
+    if (!this.file.lineup.length) return -1;
+    return this.file.lineup.findIndex((id) => {
+      const p = this.file.players.find((x) => x.playerId === id);
+      return !!p && !p.bot;
+    });
+  }
+  voteNeed(targetSeat: number): number {
+    let humans = 0;
+    for (let i = 0; i < this.file.lineup.length; i++) {
+      if (i === targetSeat) continue;
+      const p = this.file.players.find((x) => x.playerId === this.file.lineup[i]);
+      if (p && !p.bot) humans++;
+    }
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  }
+  pruneVote(now = Date.now()): boolean {
+    const v = this.file.vote;
+    if (!v) return false;
+    if (now >= v.expiresAt || this.file.stage !== "game" || this.state?.phase === "FINISHED") {
+      this.file.vote = null;
+      return true;
+    }
+    return false;
+  }
+  takeover(targetSeat: number) {
+    const id = this.file.lineup[targetSeat];
+    const p = id ? this.file.players.find((x) => x.playerId === id) : undefined;
+    if (!p || p.bot) throw new Error("BAD_ACTION");
+    if (p.token) {
+      this.file.kicked = [...(this.file.kicked ?? []).filter((t) => t !== p.token), p.token].slice(-40);
+    }
+    p.bot = true;
+    p.token = "bot:" + randomBytes(16).toString("hex");
+    this.connections.delete(p.playerId);
+    this.awaySince.delete(p.playerId);
+    this.file.vote = null;
+    this.file.hostId = this.hostId();
+  }
   claim(name: string) {
     const clean = [...name.trim()].slice(0, 12).join("");
     if (!clean) fail("NAME_REQUIRED");
@@ -85,15 +138,54 @@ export class WMRoom {
     const playerId = "p" + (this.file.players.length + 1) + randomBytes(2).toString("hex");
     const token = randomBytes(18).toString("base64url");
     this.file.players.push({ playerId, token, name: clean });
-    this.file.hostId ??= playerId;
+    this.file.hostId = this.hostId();
     return token;
   }
-  lobby(token: string, action: WMLobbyAction) {
+  lobby(token: string, action: WMLobbyAction, now = Date.now()) {
     const me = this.me(token);
-    if (me.playerId !== this.file.hostId) fail("HOST_ONLY");
-    const over = this.state?.phase === "FINISHED";
-    if (this.file.stage === "game" && !over) fail("ALREADY_STARTED");
     const t = action?.type;
+    const over = this.state?.phase === "FINISHED";
+    if (t === "TAKEOVER" || t === "VOTE_KICK" || t === "VOTE_NO") {
+      if (this.file.stage !== "game" || !this.state || over) fail("NOT_STARTED");
+      this.pruneVote(now);
+      const mySeat = this.file.lineup.indexOf(me.playerId);
+      if (mySeat < 0) fail("NOT_SEATED");
+      if (t === "TAKEOVER") {
+        if (me.playerId !== this.hostId()) fail("HOST_ONLY");
+        const target = action.seat;
+        if (!Number.isInteger(target) || target < 0 || target >= this.file.lineup.length || target === mySeat) fail("BAD_ACTION");
+        this.takeover(target);
+        return;
+      }
+      if (t === "VOTE_KICK") {
+        const target = action.seat;
+        if (!Number.isInteger(target) || target < 0 || target >= this.file.lineup.length || target === mySeat) fail("BAD_ACTION");
+        const tp = this.file.players.find((x) => x.playerId === this.file.lineup[target]);
+        if (!tp || tp.bot) fail("BAD_ACTION");
+        const cur = this.file.vote;
+        if (cur && cur.target !== target) fail("VOTE_BUSY");
+        if (!cur) {
+          const need = this.voteNeed(target);
+          if (need <= 1) { this.takeover(target); return; }
+          this.file.vote = { target, by: mySeat, yes: [mySeat], need, expiresAt: now + VOTE_MS };
+          return;
+        }
+        if (!cur.yes.includes(mySeat)) cur.yes.push(mySeat);
+        if (cur.yes.length >= cur.need) this.takeover(target);
+        return;
+      }
+      const cur = this.file.vote;
+      if (!cur) return;
+      if (cur.target === mySeat || cur.by === mySeat) {
+        this.file.vote = null;
+        return;
+      }
+      cur.yes = cur.yes.filter((s) => s !== mySeat);
+      if (!cur.yes.length) this.file.vote = null;
+      return;
+    }
+    if (me.playerId !== this.hostId()) fail("HOST_ONLY");
+    if (this.file.stage === "game" && !over) fail("ALREADY_STARTED");
     if (t === "ADD_BOT") {
       if (this.file.players.length >= WM_MAX_PLAYERS) fail("ROOM_FULL");
       let n = 1;
@@ -132,6 +224,8 @@ export class WMRoom {
       this.file.gameRules = { ...this.rules(), deck: DECK_VERSION };
       this.file.commands = [];
       this.file.scored = false;
+      this.file.vote = null;
+      this.file.kicked = [];
       this.file.match += 1;
       this.file.stage = "game";
       this.state = this.create();
@@ -181,7 +275,8 @@ export class WMRoom {
   }
   botDelay(at = Date.now()) {
     const s = this.state;
-    if (!s || s.phase === "FINISHED" || !this.connections.size) return null;
+    if (!s || s.phase === "FINISHED") return null;
+    if (!this.connections.size && this.hostSeat() >= 0) return null;
     if (this.autoMove(at)) return 600 + randomInt(600);
     let soonest: number | null = null;
     for (const [id, since] of this.awaySince) {
@@ -189,13 +284,18 @@ export class WMRoom {
       const wait = since + AWAY_MS - at;
       if (wait > 0 && (soonest === null || wait < soonest)) soonest = wait + 50;
     }
+    if (this.file.vote) {
+      const vw = Math.max(50, this.file.vote.expiresAt - at + 50);
+      if (soonest === null || vw < soonest) soonest = vw;
+    }
     return soonest;
   }
   botTick(at = Date.now()) {
+    const expired = this.pruneVote(at);
     const s = this.state;
-    if (!s || (s.deadline !== null && at >= s.deadline)) return false;
+    if (!s || (s.deadline !== null && at >= s.deadline)) return expired;
     const c = this.autoMove(at);
-    if (!c) return false;
+    if (!c) return expired;
     this.commit(c);
     return true;
   }
@@ -221,10 +321,13 @@ export class WMRoom {
       this.file.dealerId = this.file.lineup[nextDealer(s)];
     }
   }
-  snapshot(who: string | null, now = Date.now()): WMRoomSnapshot {
+  snapshot(who: string | null, now = Date.now(), rawToken?: string | null): WMRoomSnapshot {
+    this.pruneVote(now);
     // 被移出的人：连接还在，但已经没有座位
     const me = who && this.file.players.some((p) => p.playerId === who) ? who : null;
+    const isKicked = !me && !!rawToken && this.file.stage === "game" && this.state?.phase !== "FINISHED" && !!this.file.kicked?.includes(rawToken);
     const seat = me ? this.file.lineup.indexOf(me) : -1;
+    const hostId = this.hostId();
     return {
       code: this.code,
       stage: this.file.stage,
@@ -234,11 +337,11 @@ export class WMRoom {
         connected: !!p.bot || (this.connections.get(p.playerId) ?? 0) > 0,
         ...(p.bot ? { bot: true } : {}),
         ...(this.isAway(p.playerId, now) && this.file.stage === "game" ? { auto: true } : {}),
-        host: p.playerId === this.file.hostId,
+        host: p.playerId === hostId,
         wins: this.file.wins[p.playerId] ?? 0,
         score: this.file.scores?.[p.playerId] ?? 0,
       })),
-      mySeat: me,
+      mySeat: isKicked ? null : me,
       seats: this.file.lineup,
       version: this.file.commands.length,
       serverNow: now,
@@ -246,7 +349,9 @@ export class WMRoom {
       exhausts: this.file.exhausts,
       pool: this.file.pool ?? "mixed",
       rules: this.rules(),
-      view: this.state ? viewForWM(this.state, this.file.stage === "game" ? seat : -1) : null,
+      view: isKicked ? null : (this.state ? viewForWM(this.state, this.file.stage === "game" ? seat : -1) : null),
+      vote: isKicked ? null : (this.file.vote ?? null),
+      ...(isKicked ? { kicked: true } : {}),
     };
   }
 }
@@ -316,6 +421,7 @@ export function wmErrorText(e: unknown): { error: string; code: string } {
     BAD_ACTION: "操作无效。",
     BAD_EMOTE: "表情无效。",
     EMOTE_FAST: "发太快了。",
+    VOTE_BUSY: "现在已经有投票在进行中。",
   };
   // 引擎的报错本身就是中文原因，直接给用户
   return { code, error: map[code] ?? code };
@@ -333,6 +439,7 @@ export function attachWordMahjong(io: Server, dataDir: string, opts: { maxRooms:
 
   const lifecycle = tokenRoomLifecycle(io, "wm", store.rooms, dataDir, sockRoom, {
     seatSession: true,
+    hostId: (room) => room.hostId(),
     save: (room) => store.save(room),
     remove: (room) => {
       rmSync(join(dataDir, room.code + ".json"), { force: true });
@@ -345,7 +452,11 @@ export function attachWordMahjong(io: Server, dataDir: string, opts: { maxRooms:
     const now = Date.now();
     for (const id of io.sockets.adapter.rooms.get(sockRoom(room.code)) ?? []) {
       const sock = io.sockets.sockets.get(id);
-      if (sock) sock.emit(WM_EVENTS.update, room.snapshot(sock.data.wmSeat ?? null, now));
+      if (sock) {
+        const tok: string | null = sock.data.wmToken ?? null;
+        const seat = tok ? room.idByToken(tok) : (sock.data.wmSeat ?? null);
+        sock.emit(WM_EVENTS.update, room.snapshot(seat, now, tok));
+      }
     }
   };
   const schedule = (room: WMRoom) => {
@@ -422,9 +533,11 @@ export function attachWordMahjong(io: Server, dataDir: string, opts: { maxRooms:
     socket.on(WM_EVENTS.join, guarded((req: { code: string; token?: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
       const me = room.idByToken(req.token);
+      socket.data.wmToken = req.token ?? null;
       attach(room, me);
+      const snap = room.snapshot(me, Date.now(), req.token);
       broadcast(room);
-      return { snapshot: room.snapshot(me), replaced: !!req.token && !me };
+      return { snapshot: snap, replaced: !!req.token && !me && !snap.kicked };
     }));
     socket.on(WM_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
@@ -432,6 +545,7 @@ export function attachWordMahjong(io: Server, dataDir: string, opts: { maxRooms:
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
       store.save(room);
+      socket.data.wmToken = token;
       attach(room, room.idByToken(token));
       broadcast(room);
       return { token };

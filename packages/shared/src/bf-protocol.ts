@@ -7,8 +7,12 @@ export const BF_EVENTS = {
   claim: "bf:claim",
   lobby: "bf:lobby",
   command: "bf:command",
+  afk: "bf:afk",
   update: "bf:update",
 } as const;
+
+export interface BFAfkVote { target: string; by: string; yes: string[]; need: number; expiresAt: number }
+export type BFAfkAction = { type: "TAKEOVER"; target: string } | { type: "VOTE_KICK"; target: string } | { type: "VOTE_NO" };
 
 export type BFView = ReturnType<typeof viewFor>;
 export type BFMode = "single" | "campaign";
@@ -42,6 +46,8 @@ export interface BFRoomSnapshot {
   version: number;
   round: number;
   view: BFView | null;
+  vote?: BFAfkVote | null;
+  kicked?: boolean;
 }
 
 export type BFLobbyAction =

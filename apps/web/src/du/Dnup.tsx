@@ -559,6 +559,17 @@ function Table({ room, v }: { room: ReturnType<typeof useDURoom>; v: DUView }) {
   const [flash, setFlash] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const snap = room.snapshot!;
+  const isHost = snap.hostId === snap.mySeat;
+  const voteNeedFor = (targetSeat: number) => {
+    const humans = snap.players.filter((p, idx) => idx !== targetSeat && !p.bot).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (action: Parameters<typeof room.act>[0]) => {
+    await room.act(action);
+    setAfkTarget(null);
+  };
   useEffect(() => {
     if (!myTurn) return;
     setFlash(true);
@@ -594,11 +605,40 @@ function Table({ room, v }: { room: ReturnType<typeof useDURoom>; v: DUView }) {
           <button className="du-btn sm" onClick={() => setRules(true)}>规则</button>
         </span>
       </header>
+      {snap.vote && (
+        <div className="du-afk-vote" data-testid="du-afk-vote" role="status">
+          {snap.vote.target === v.me ? (
+            <>
+              <span className="du-afk-vote-msg">大家觉得你可能挂机了…</span>
+              <button className="du-afk-btn pri" data-testid="du-afk-here" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span className="du-afk-vote-msg">
+                {snap.players[snap.vote.by]?.name} 发起投票：让人机接替 {snap.players[snap.vote.target]?.name}（{snap.vote.yes.length}/{snap.vote.need}）
+              </span>
+              <div className="du-afk-vote-acts">
+                {snap.vote.by === v.me ? (
+                  <button className="du-afk-btn" data-testid="du-afk-cancel" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : snap.vote.yes.includes(v.me) ? (
+                  <button className="du-afk-btn" data-testid="du-afk-no" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button className="du-afk-btn pri" data-testid="du-afk-yes" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_KICK", seat: snap.vote!.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <section className={`du-ring n${order.length}`} data-testid="du-ring">
         <div className="du-oval" aria-hidden="true" />
         {order.map((seat, i) => {
           const p = v.players[seat];
+          const sp = snap.players[seat];
+          const isTakenOver = !!sp?.bot && !sp.name.startsWith("人机") && !sp.name.startsWith("🤖");
+          const isOffline = !sp?.bot && !!sp && !sp.connected;
+          const tappable = !sp?.bot && v.phase !== "FINISHED";
           const active = v.turn === seat && v.phase === "PLAY";
           const n = order.length;
           const span = n <= 2 ? 120 : n === 3 ? 160 : 210;
@@ -614,14 +654,22 @@ function Table({ room, v }: { room: ReturnType<typeof useDURoom>; v: DUView }) {
               data-testid={`du-opp-${seat}`}
               data-du-seat={seat}
             >
-              <div className="du-opp-head">
+              <div
+                className={"du-opp-head" + (tappable ? " tappable" : "")}
+                data-testid={tappable ? `du-opp-head-${seat}` : undefined}
+                onClick={tappable ? () => setAfkTarget(seat) : undefined}
+              >
                 <span className="du-avatar" style={{ background: SEAT_COLORS[seat % SEAT_COLORS.length] }}>
                   {avatarChar(p.name)}
                   {active && <span className="du-avatar-ring" />}
                   {p.place && <span className={`du-avatar-badge place-${p.place}`}>{p.place}</span>}
                 </span>
                 {emo && <span className="du-emote-bubble" key={emo.at}>{emo.emoji}</span>}
-                <b>{p.name}</b>
+                <b>
+                  {p.name}
+                  {isTakenOver && <em className="du-tag-bot">托管</em>}
+                  {!isTakenOver && isOffline && <em className="du-tag-off">离线</em>}
+                </b>
                 <span className="du-opp-line">
                   {p.place ? <span className={`du-place place-${p.place}`}>第{p.place}名</span> : <span className="du-count">🂠{p.handCount}</span>}
                   <Score score={p.score} />
@@ -765,6 +813,24 @@ function Table({ room, v }: { room: ReturnType<typeof useDURoom>; v: DUView }) {
         </div>
       ) : (
         flash && <div className="du-flash" aria-hidden="true">轮到你了</div>
+      )}
+      {afkTarget !== null && snap.players[afkTarget] && (
+        <div className="du-afk-modal" role="dialog" aria-label="挂机处理" data-testid="du-afk-sheet" onClick={() => setAfkTarget(null)}>
+          <div className="du-afk-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{snap.players[afkTarget].name} 好像挂机了？</h3>
+            <p className="du-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+            <div className="du-afk-acts">
+              {isHost ? (
+                <button className="du-btn main" data-testid="du-afk-takeover" disabled={room.pending} onClick={() => void sendAfk({ type: "TAKEOVER", seat: afkTarget })}>让人机接替他</button>
+              ) : (
+                <button className="du-btn main" data-testid="du-afk-vote-btn" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_KICK", seat: afkTarget })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+                </button>
+              )}
+              <button className="du-btn" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
       )}
       {tutorial && (
         <Tutorial
@@ -946,7 +1012,21 @@ export function Dnup(credentials: { code?: string; token?: string } = {}) {
   return tokenRoomView(room, "du", !!credentials.code, "du-btn", (
     <div className="du-root">
       {!room.online && <div className="du-offline">连接中…</div>}
-      {v ? <Table room={room} v={v} /> : <Lobby room={room} />}
+      {room.snapshot?.kicked ? (
+        <div className="du-kicked" data-testid="du-kicked">
+          <div className="du-kicked-card">
+            <h2>你已被移出本局</h2>
+            {credentials.code ? (
+              <p className="du-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+            ) : (
+              <>
+                <p className="du-kicked-note">你的座位已由人机接替继续完成本局。</p>
+                <a className="du-btn main" href="/?game=du">回到反转王牌大厅</a>
+              </>
+            )}
+          </div>
+        </div>
+      ) : v ? <Table room={room} v={v} /> : <Lobby room={room} />}
     </div>
   ));
 }

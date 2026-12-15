@@ -19,7 +19,17 @@ export type TCAction =
   | { type: "START"; seed?: number }
   | { type: "LEAVE" }
   | { type: "KICK"; seat: number }
-  | { type: "REMATCH" };
+  | { type: "REMATCH" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
+export interface TCVoteState {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
 export interface TCSnapshot {
   code: string;
   version: number;
@@ -30,6 +40,8 @@ export interface TCSnapshot {
   view: TCView | null;
   serverNow: number;
   nextSeq?: number;
+  vote: TCVoteState | null;
+  kicked?: boolean;
 }
 export interface TCAck {
   ok: boolean;

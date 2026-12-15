@@ -51,7 +51,19 @@ function KBRoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="kb" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="kb-btn" tokenKey={"kb-seat-" + code} actionTarget=".kb-top, .kb-lobby .kb-logo">
     <div className="kb-world" data-testid="kb-root">
       {!net.connected && <div className="kb-reconnect" role="status">重连中…</div>}
-      {!snap.mySeat ? (
+      {snap.kicked ? (
+        <div className="kb-panel kb-kicked" data-testid="kb-kicked">
+          <h2>你已被移出本局</h2>
+          {token ? (
+            <p className="kb-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+          ) : (
+            <>
+              <p className="kb-kicked-note">你的座位已由人机接替继续完成本局。</p>
+              <a className="kb-btn kb-primary" href="/?game=kb">回到卡里巴湖大厅</a>
+            </>
+          )}
+        </div>
+      ) : !snap.mySeat ? (
         <Join net={net} snap={snap} />
       ) : snap.stage === "lobby" || !snap.view ? (
         <Lobby net={net} snap={snap} />
@@ -418,10 +430,32 @@ function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
   const sortedHand = useMemo(() => v.hand.slice().sort((a, b) => valueOf(a) - valueOf(b) || a.localeCompare(b)), [v.hand]);
   const cur = v.players[v.turn];
 
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const [afkBusy, setAfkBusy] = useState(false);
+  const isHost = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
+  const afkVote = snap.vote;
+  const voteNeedFor = (targetSeat: number) => {
+    let humans = 0;
+    for (let i = 0; i < snap.seats.length; i++) {
+      if (i === targetSeat) continue;
+      const rp = snap.players.find((x) => x.playerId === snap.seats[i]);
+      if (rp && !rp.bot) humans++;
+    }
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (action: { type: "TAKEOVER"; seat: number } | { type: "VOTE_KICK"; seat: number } | { type: "VOTE_NO" }) => {
+    if (afkBusy) return;
+    setAfkBusy(true);
+    const err = await net.lobby(action);
+    setAfkBusy(false);
+    if (err) setShake(err);
+    else setAfkTarget(null);
+  };
+
   if (v.phase === "FINISHED" && showFinal) return <Final snap={snap} net={net} />;
 
   return (
-    <div className={"kb-game" + (myTurn ? " my-turn" : "")}>
+    <div className={"kb-game" + (myTurn ? " my-turn" : "")} data-testid="kb-game">
       <header className="kb-top">
         <span className="kb-code">房间 {snap.code}</span>
         <span className="kb-deck" data-testid="kb-deck">库 {v.deck}{v.lastRound ? " · 最后一圈" : ""}</span>
@@ -435,6 +469,31 @@ function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
           </div>
         )}
       </header>
+      {afkVote && (
+        <div className="kb-afk-vote" data-testid="kb-afk-vote" role="status">
+          {afkVote.target === seat ? (
+            <>
+              <span className="kb-afk-vote-msg">大家觉得你可能挂机了…</span>
+              <button className="kb-btn kb-primary" data-testid="kb-afk-here" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span className="kb-afk-vote-msg">
+                {v.players[afkVote.by]?.name} 发起投票：让人机接替 {v.players[afkVote.target]?.name}（{afkVote.yes.length}/{afkVote.need}）
+              </span>
+              <div className="kb-afk-vote-acts">
+                {afkVote.by === seat ? (
+                  <button className="kb-btn" data-testid="kb-afk-cancel" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : afkVote.yes.includes(seat) ? (
+                  <button className="kb-btn" data-testid="kb-afk-no" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button className="kb-btn kb-primary" data-testid="kb-afk-yes" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_KICK", seat: afkVote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {rules && (
         <div className="kb-modal" role="dialog" aria-label="规则" onClick={() => setRules(false)}>
@@ -485,8 +544,16 @@ function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
       </div>
 
       <ol className="kb-seats" data-testid="kb-seats">
-        {v.players.map((p, i) => (
-          <li key={i} data-kb-seat={i} className={(i === v.turn ? "cur " : "") + (i === seat ? "me " : "") + (team ? "t" + p.team : "")}>
+        {v.players.map((p, i) => {
+          const rp = snap.players.find((x) => x.playerId === snap.seats[i]);
+          const isTakenOver = !!rp?.bot && !rp.name.startsWith("人机") && !rp.name.startsWith("🤖");
+          const isNativeBot = !!rp?.bot && !isTakenOver;
+          const isOffline = !rp?.bot && !!rp && !rp.connected;
+          const tappable = i !== seat && !rp?.bot && v.phase !== "FINISHED";
+          return (
+          <li key={i} data-kb-seat={i} data-testid={`kb-seat-${i}`}
+            className={(i === v.turn ? "cur " : "") + (i === seat ? "me " : "") + (tappable ? "tappable " : "") + (team ? "t" + p.team : "")}
+            onClick={tappable ? () => setAfkTarget(i) : undefined}>
             {team && <span className="kb-team">{TEAM[p.team]}</span>}
             <span className="kb-name">{p.name}</span>
             <span className="kb-score" title={team ? `本人 ${p.score} · 队伍 ${p.teamScore}` : undefined}>
@@ -499,11 +566,13 @@ function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
               ))}
             </span>
             {i === seat && <em>我</em>}
-            {snap.players.find((x) => x.playerId === snap.seats[i])?.bot && <em>人机</em>}
-            {snap.players.find((x) => x.playerId === snap.seats[i])?.auto ? <em>托管中</em> :
-              !snap.players.find((x) => x.playerId === snap.seats[i])?.connected && <em>🔌</em>}
+            {isTakenOver && <em className="kb-tag-bot">托管</em>}
+            {isNativeBot && <em>人机</em>}
+            {!isTakenOver && !isNativeBot && rp?.auto ? <em>托管中</em> :
+              !isTakenOver && !isNativeBot && isOffline && <em className="kb-tag-off">离线</em>}
           </li>
-        ))}
+          );
+        })}
       </ol>
 
       <div className="kb-hand" data-testid="kb-hand">
@@ -545,6 +614,24 @@ function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
           <button className="kb-btn kb-primary kb-wait" disabled><span>等待 {v.turn + 1}号 {cur.name}…</span></button>
         )}
       </div>
+      {afkTarget !== null && v.players[afkTarget] && (
+        <div className="kb-modal kb-afk-modal" role="dialog" aria-label="挂机处理" data-testid="kb-afk-sheet" onClick={() => setAfkTarget(null)}>
+          <div className="kb-panel kb-afk-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{v.players[afkTarget].name} 好像挂机了？</h3>
+            <p className="kb-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+            <div className="kb-afk-acts">
+              {isHost ? (
+                <button className="kb-btn kb-primary" data-testid="kb-afk-takeover" disabled={afkBusy} onClick={() => sendAfk({ type: "TAKEOVER", seat: afkTarget })}>让人机接替他</button>
+              ) : (
+                <button className="kb-btn kb-primary" data-testid="kb-afk-vote-btn" disabled={afkBusy} onClick={() => sendAfk({ type: "VOTE_KICK", seat: afkTarget })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+                </button>
+              )}
+              <button className="kb-btn" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       {shake && <p className="kb-error" role="alert">{shake}</p>}
       </div>
     </div>

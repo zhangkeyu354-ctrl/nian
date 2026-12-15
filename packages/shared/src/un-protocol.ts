@@ -38,6 +38,10 @@ export interface UNRoomSnapshot {
   match: number;
   rules: UNRules;
   view: UNView | null;
+  /** 进行中的「投票移出」：target 是座位号（lineup 索引） */
+  vote?: { target: number; by: number; votes: number; need: number; mine: boolean; endsAt: number } | null;
+  /** 我已被移出本局（挂机被人机接替） */
+  kicked?: boolean;
 }
 
 export type UNLobbyAction =
@@ -57,4 +61,7 @@ export type UNClientCommand = { version: number } & (
   | { type: "UNO" }
   | { type: "CATCH"; target: number }
   | { type: "READY" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" }
 );

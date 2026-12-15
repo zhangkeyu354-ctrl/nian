@@ -21,7 +21,17 @@ export type DUAction =
   | { type: "START"; seed?: number }
   | { type: "LEAVE" }
   | { type: "KICK"; seat: number }
-  | { type: "REMATCH" };
+  | { type: "REMATCH" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
+export interface DUVoteState {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
 export interface DUSnapshot {
   code: string;
   version: number;
@@ -33,6 +43,8 @@ export interface DUSnapshot {
   view: DUView | null;
   serverNow: number;
   nextSeq?: number;
+  vote: DUVoteState | null;
+  kicked?: boolean;
 }
 export interface DUAck {
   ok: boolean;

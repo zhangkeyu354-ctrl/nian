@@ -516,3 +516,71 @@
 .ta-world .ta-table .ta-seat:active{transform:translate(-50%,-50%) scale(.96)}
 .ta-game:not(.ph-accuse):not(.ph-vote) .ta-table .ta-seat:active,.ph-review .ta-table .ta-seat:active{transform:scale(.96)}
 .ta-world .ta-table .ta-seat.turn{animation:none}
+
+/* ── 挂机处理 ── */
+.ta-tag-bot, .ta-tag-off {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  margin-left: 3px;
+  border-radius: 4px;
+}
+.ta-tag-bot { background: #fde68a; color: #78350f; }
+.ta-tag-off { background: #475569; color: #e2e8f0; }
+.ta-afk-vote {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-top: 4px;
+  border-radius: 8px;
+  background: #2b1d14;
+  border: 1px solid #f59e0b;
+  color: #fef3c7;
+  font-size: 12px;
+}
+.ta-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.ta-afk-vote button {
+  font-family: inherit;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #b45309;
+  background: #1a120c;
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ta-afk-vote .ta-afk-btn-primary { background: #dc2626; border-color: #dc2626; color: #fff; }
+.ta-afk-box {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+.ta-afk-box h4 { margin: 0 0 8px; font-size: 15px; }
+.ta-afk-btn-danger {
+  font-family: inherit;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 0;
+  background: #dc2626;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ta-kicked-page {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+.ta-kicked-card { text-align: center; padding: 28px 18px; width: 100%; max-width: 360px; }
+.ta-kicked-card h2 { margin: 0 0 10px; font-size: 20px; }
+.ta-kicked-card a.ta-primary { display: inline-block; margin-top: 14px; text-decoration: none; padding: 10px 18px; border-radius: 10px; }

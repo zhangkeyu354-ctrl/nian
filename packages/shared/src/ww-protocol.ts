@@ -20,7 +20,11 @@ export type WWAction =
   | { type: "SWAP_SEAT"; target: number }
   | { type: "LEAVE" }
   | { type: "KICK"; target: number }
-  | { type: "REMATCH" };
+  | { type: "REMATCH" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
+export interface WWAfkVote { target: number; by: number; yes: number[]; need: number; expiresAt: number }
 export interface WWSnapshot {
   code: string;
   version: number;
@@ -32,6 +36,8 @@ export interface WWSnapshot {
   nextSeq?: number;
   serverNow: number;
   deadline: number | null;
+  vote?: WWAfkVote | null;
+  kicked?: boolean;
 }
 export interface WWAck {
   ok: boolean;

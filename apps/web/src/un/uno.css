@@ -507,3 +507,22 @@
 @keyframes un-hit { 0% { background: #ed1c2466; } 15% { transform: translateX(-5px) rotate(-2deg); } 30% { transform: translateX(5px) rotate(2deg); } 45% { transform: translateX(-3px); } 60% { transform: translateX(2px); } 100% { transform: none; } }
 .un-hand.hit::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 100%, #ed1c2466, transparent 70%); animation: un-fadeout .8s ease both; }
 @keyframes un-fadeout { from { opacity: 1; } to { opacity: 0; } }
+
+/* ===== 2026-12-14 挂机处理：点头像接替/投票、投票条、被移出页 ===== */
+.un-opp.tappable { cursor: pointer; }
+.un-opp.tappable:active { transform: scale(0.97); }
+.un-opp.voted { box-shadow: 0 0 0 2px #ff5a5f inset; }
+.un-tag-bot, .un-tag-off { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 4px; font-style: normal; font-size: 10px; line-height: 15px; vertical-align: 1px; font-weight: 700; }
+.un-tag-bot { background: #265c7a; color: #e2f3ff; }
+.un-tag-off { background: #6b2428; color: #ffd4d6; }
+.un-vote { display: flex; align-items: center; gap: 10px; margin: 4px 10px 0; padding: 8px 10px; border-radius: 12px; background: rgba(14, 34, 28, 0.94); border: 1.5px solid #e05a47; color: #f4f7f2; font-size: 13px; line-height: 1.4; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.un-vote > span { flex: 1; min-width: 0; }
+.un-vote b { color: #ffe066; }
+.un-vote .un-btn { flex-shrink: 0; padding: 7px 12px; min-height: 34px; font-size: 13px; }
+.un-vote.me { background: rgba(58, 18, 22, 0.96); border-color: #ff6b6b; }
+.un-afk-sheet { display: flex; flex-direction: column; gap: 10px; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.un-afk-tip { margin: 0; color: #4a5550; font-size: 14px; line-height: 1.55; }
+.un-kicked { min-height: calc(100 * var(--app-vh, 1dvh)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #eef5f0; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.un-kicked b { font-size: 22px; color: #ffe066; }
+.un-kicked p { margin: 0; max-width: 320px; line-height: 1.6; color: #cfe0d6; }
+.un-kicked .un-btn { text-decoration: none; padding: 12px 28px; }

@@ -21,7 +21,17 @@ export type NNAction =
   | { type: "START"; seed?: number }
   | { type: "LEAVE" }
   | { type: "KICK"; seat: number }
-  | { type: "REMATCH" };
+  | { type: "REMATCH" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
+export interface NNAfkVote {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
 export interface NNSnapshot {
   code: string;
   version: number;
@@ -33,6 +43,8 @@ export interface NNSnapshot {
   serverNow: number;
   deadline: number | null;
   nextSeq?: number;
+  vote?: NNAfkVote | null;
+  kicked?: boolean;
 }
 export interface NNAck {
   ok: boolean;

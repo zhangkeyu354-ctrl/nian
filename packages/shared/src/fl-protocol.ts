@@ -21,7 +21,17 @@ export type FLAction =
   | { type: "START"; seed?: number }
   | { type: "LEAVE" }
   | { type: "KICK"; seat: number }
-  | { type: "REMATCH" };
+  | { type: "REMATCH" }
+  | { type: "TAKEOVER"; seat: number }
+  | { type: "VOTE_KICK"; seat: number }
+  | { type: "VOTE_NO" };
+export interface FLVoteState {
+  target: number;
+  by: number;
+  yes: number[];
+  need: number;
+  expiresAt: number;
+}
 export interface FLSnapshot {
   code: string;
   version: number;
@@ -34,6 +44,8 @@ export interface FLSnapshot {
   serverNow: number;
   deadline: number | null;
   nextSeq?: number;
+  vote: FLVoteState | null;
+  kicked?: boolean;
 }
 export interface FLAck {
   ok: boolean;

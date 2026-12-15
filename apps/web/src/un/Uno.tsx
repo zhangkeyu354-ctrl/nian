@@ -59,7 +59,17 @@ function RoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="un" code={code} host={!token && host} buttonClass="un-btn un-host-btn" tokenKey={"un-seat-" + code} actionTarget=".un-top-tools, .un-lobby-head, .un-final-tools">
       <div className="un-world" data-testid="un-root" ref={worldRef}>
         {!net.connected && <div className="un-reconnect" role="status">网络断了，正在重连…</div>}
-        {!snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
+        {snap.kicked ? (
+          <div className="un-kicked" data-testid="un-kicked">
+            <b>你已被移出本局</b>
+            <p>你太久没有操作，大家让人机接替了你的座位，这局会由人机替你打完。</p>
+            {token ? (
+              <p>这局结束后会自动回到派对房，语音不受影响，等一下就好。</p>
+            ) : (
+              <a className="un-btn un-primary" href="/?game=un">回到 UNO 大厅</a>
+            )}
+          </div>
+        ) : !snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="un-emote-pops" aria-live="polite">
           {net.emotes.map((e) => <div key={e.at + e.name} className="un-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
@@ -462,6 +472,10 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   const [sheetReady, setSheetReady] = useState(v.phase === "PLAY" || v.phase === "ROULETTE");
   const [sound, setSound] = useState(soundOn());
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [afk, setAfk] = useState<number | null>(null);
+  const seatPlayer = (i: number) => snap.players.find((x) => x.playerId === snap.seats[i]);
+  const canAfk = (i: number) => v.phase !== "FINISHED" && i !== me && !!seatPlayer(i) && !seatPlayer(i)!.bot;
+  const vote = snap.vote ?? null;
   useTurnAlert(myTurn, { sound: false });
   useEventSounds(v, me);
   useEffect(() => { if (myTurn) unSound("turn"); }, [myTurn]);
@@ -596,22 +610,56 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   return (
     <FlipSideCtx.Provider value={v.rules.mode === "flip" ? v.side : null}>
     <div className={"un-game mode-" + v.rules.mode + " col-" + v.color + " side-" + v.side + (flipping ? " flipping" : "")} data-testid="un-game">
-      <header className="un-top">
-        <span className="un-round">{v.rules.mode === "mercy" ? "无情版" : v.rules.mode === "flip" ? `Flip · ${v.side === "dark" ? "暗面" : "亮面"}` : "经典版"}{v.rules.target ? ` · 第 ${v.round} 局` : ""}</span>
-        <div className="un-top-tools">
-          <button className="un-btn un-mini" onClick={() => setRulesOpen(true)}>规则</button>
-          <button className="un-btn un-mini" aria-pressed={sound} onClick={() => { setSoundOn(!sound); setSound(!sound); }}>{sound ? "音效开" : "音效关"}</button>
-        </div>
-      </header>
+      <div className="un-top-wrap">
+        <header className="un-top">
+          <span className="un-round">{v.rules.mode === "mercy" ? "无情版" : v.rules.mode === "flip" ? `Flip · ${v.side === "dark" ? "暗面" : "亮面"}` : "经典版"}{v.rules.target ? ` · 第 ${v.round} 局` : ""}</span>
+          <div className="un-top-tools">
+            <button className="un-btn un-mini" onClick={() => setRulesOpen(true)}>规则</button>
+            <button className="un-btn un-mini" aria-pressed={sound} onClick={() => { setSoundOn(!sound); setSound(!sound); }}>{sound ? "音效开" : "音效关"}</button>
+          </div>
+        </header>
+        {vote && (
+          <div className={"un-vote" + (vote.target === me ? " me" : "")} data-testid="un-vote">
+            {vote.target === me ? (
+              <>
+                <span>大家觉得你可能挂机了，{vote.votes}/{vote.need} 人同意让人机接替你</span>
+                <button className="un-btn un-primary" disabled={busy} data-testid="un-vote-here" onClick={() => void send({ type: "VOTE_NO" })}>我还在！</button>
+              </>
+            ) : (
+              <>
+                <span>{vote.by === me ? "你" : name(vote.by)}发起投票：让人机接替 <b>{name(vote.target)}</b>（{vote.votes}/{vote.need}）</span>
+                {vote.by === me ? (
+                  <button className="un-btn" disabled={busy} onClick={() => void send({ type: "VOTE_NO" })}>撤回</button>
+                ) : vote.mine ? (
+                  <button className="un-btn" disabled={busy} onClick={() => void send({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button className="un-btn un-primary" disabled={busy} data-testid="un-vote-yes" onClick={() => void send({ type: "VOTE_KICK", seat: vote.target })}>同意</button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
 
       <section className={"un-opps n" + Math.min(others.length, 9) + (others.length >= 4 ? " compact" : "")}>
         {others.map((i, k) => {
           const p = v.players[i];
+          const sp = seatPlayer(i);
           return (
-            <div key={i} ref={(el) => { if (el) oppRefs.current.set(i, el); else oppRefs.current.delete(i); }} className={"un-opp" + (hit?.seat === i ? " hit" : "") + (v.turn === i && !ended ? " turn" : "") + (p.out ? " out" : "") + (p.count === 1 ? " last" : "")} data-testid={"un-opp-" + i}>
+            <div
+              key={i}
+              ref={(el) => { if (el) oppRefs.current.set(i, el); else oppRefs.current.delete(i); }}
+              className={"un-opp" + (hit?.seat === i ? " hit" : "") + (v.turn === i && !ended ? " turn" : "") + (p.out ? " out" : "") + (p.count === 1 ? " last" : "") + (canAfk(i) ? " tappable" : "") + (vote?.target === i ? " voted" : "")}
+              data-testid={"un-opp-" + i}
+              onClick={canAfk(i) ? () => setAfk(i) : undefined}
+            >
               <em className={"un-order" + (i === nextAlive ? " next" : "")} aria-label={"第 " + (k + 1) + " 个出牌"}>{i === nextAlive ? "下家" : k + 1}</em>
               <span className={"un-avatar a" + (i % 4)} aria-hidden="true">{[...p.name.replace(/^人机/, "") || p.name][0]}</span>
-              <b className="un-oname">{p.name}</b>
+              <b className="un-oname">
+                {p.name}
+                {sp?.bot && !p.name.startsWith("人机") && <em className="un-tag-bot">托管</em>}
+                {sp && !sp.bot && !sp.connected && <em className="un-tag-off">离线</em>}
+              </b>
               <span className="un-ocount"><i className="un-mini-back" aria-hidden="true" /><b key={p.count} className="un-bump">{p.out ? "出局" : p.count}</b></span>
               {p.uno && p.count === 1 && <em className="un-uno-tag">UNO</em>}
               {v.rules.target > 0 && <small className="un-oscore">{p.total} 分</small>}
@@ -682,6 +730,32 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
           ))}
         </div>
       </Modal>}
+      {afk !== null && canAfk(afk) && (
+        <Modal onClose={() => setAfk(null)} title={`${name(afk)} 好像挂机了？`}>
+          <div className="un-afk-sheet">
+            <p className="un-afk-tip">
+              让人机接替后，人机会替他把这局打完，他会被移出本局（下一局可以重新加入）。
+              {!seatPlayer(afk)?.connected && " 他现在已经离线。"}
+            </p>
+            {host ? (
+              <button className="un-btn un-primary" disabled={busy} data-testid="un-takeover" onClick={() => { void send({ type: "TAKEOVER", seat: afk }); setAfk(null); }}>
+                让人机接替他
+              </button>
+            ) : vote && vote.target !== afk ? (
+              <p className="un-afk-tip">已经有一个投票在进行，等它结束再发起。</p>
+            ) : (
+              <button
+                className="un-btn un-primary"
+                disabled={busy || (vote?.target === afk && vote.mine)}
+                data-testid="un-vote-start"
+                onClick={() => { void send({ type: "VOTE_KICK", seat: afk }); setAfk(null); }}
+              >
+                {vote?.target === afk ? (vote.mine ? "你已同意" : "同意投票") : "发起投票让人机接替"}（需要 {Math.max(1, Math.floor(snap.seats.filter((id, j) => { if (j === afk) return false; const x = snap.players.find((p) => p.playerId === id); return !!x && !x.bot; }).length / 2) + 1)} 票）
+              </button>
+            )}
+          </div>
+        </Modal>
+      )}
       {rulesOpen && <RulesModal rules={v.rules} onClose={() => setRulesOpen(false)} />}
     </div>
     </FlipSideCtx.Provider>

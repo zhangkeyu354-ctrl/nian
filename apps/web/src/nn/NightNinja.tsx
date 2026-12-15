@@ -69,6 +69,17 @@ export function NightNinja(credentials: { code?: string; token?: string } = {}) 
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("nn:name", n); };
   useEffect(() => { document.title = "忍者之夜 · 再来一局"; }, []);
+  if (s?.kicked) {
+    return (
+      <main className="nn-app nn-kicked-page">
+        <section className="nn-panel nn-kicked-card" data-testid="nn-kicked">
+          <h2>你已被移出本局</h2>
+          <p>{credentials.code ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+          {!credentials.code && <a className="nn-primary" href="/?game=nn">回到忍者之夜大厅</a>}
+        </section>
+      </main>
+    );
+  }
   if (!s || s.mySeat === null) {
     return (
       <main className="nn-app">
@@ -238,12 +249,19 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
     if (v.phase === "FINISHED" && p.phase !== "FINISHED") feel(v.winners.includes(v.me) ? "win" : "lose");
   }, [v]);
 
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
   const targets = mine && pd?.type === "TARGET" ? pd.targets ?? [] : null;
   const need = mine && pd?.type === "TARGET" && CARDS[pd.card].trick === "shapeshifter" ? 2 : 1;
   const tapPlayer = (i: number) => {
-    if (!targets || !targets.includes(i)) return;
-    feel("select");
-    setSel((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : need === 1 ? [i] : [...cur, i].slice(-2)));
+    if (targets) {
+      if (!targets.includes(i)) return;
+      feel("select");
+      setSel((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : need === 1 ? [i] : [...cur, i].slice(-2)));
+      return;
+    }
+    if (v.phase !== "FINISHED" && i !== v.me && s.players[i] && !s.players[i].bot) {
+      setAfkTarget(i);
+    }
   };
   const actingSeat = pd?.seat ?? null;
   const myAction = mine || (v.deciding && v.playable.length > 0) || (v.phase === "DRAFT" && v.picked === null);
@@ -263,6 +281,17 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
   const seenNotes = useRef(0);
   useEffect(() => { if (sheet) seenNotes.current = unread; }, [sheet, unread]);
   const finished = v.phase === "FINISHED";
+  const isHost = s.hostId === s.mySeat;
+  const vote = s.vote ?? null;
+  const afkPlayer = afkTarget !== null && !finished && s.players[afkTarget] && !s.players[afkTarget].bot ? s.players[afkTarget] : null;
+  const voteNeedFor = (targetSeat: number) => {
+    const others = s.players.filter((p, idx) => !p.bot && idx !== targetSeat).length;
+    return Math.max(1, Math.floor(others / 2) + 1);
+  };
+  const doAfk = (a: Parameters<Room["act"]>[0]) => {
+    room.act(a);
+    setAfkTarget(null);
+  };
 
   return (
     <main className={"nn-app nn-table" + (finished ? " finished" : "")}>
@@ -274,6 +303,29 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
         <span className="nn-bag">{s.code}</span>
         {!finished && <Timer deadline={s.deadline} offset={room.offset.current} />}
       </div>
+      {vote && (
+        <div className="nn-afk-vote" role="status">
+          {vote.target === v.me ? (
+            <>
+              <span>大家觉得你可能挂机了…</span>
+              <button type="button" className="nn-afk-btn-primary" onClick={() => doAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span>{s.players[vote.by]?.name ?? ""} 发起投票：让人机接替 {s.players[vote.target]?.name ?? ""}（{vote.yes.length}/{vote.need}）</span>
+              <div className="nn-afk-vote-acts">
+                {vote.by === v.me ? (
+                  <button type="button" onClick={() => doAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : vote.yes.includes(v.me) ? (
+                  <button type="button" onClick={() => doAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button type="button" className="nn-afk-btn-primary" onClick={() => doAfk({ type: "VOTE_KICK", seat: vote.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {!finished && (
         <div className="nn-stages">
           {STAGES.map((k, i) => {
@@ -295,11 +347,15 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
             const seen = v.seen[i];
             const pub = p.house;
             const isT = targets?.includes(i);
+            const sp = s.players[i];
+            const isTakenOver = !!sp?.bot && !/^🤖|^人机/.test(sp.name);
+            const isOffline = !!sp && !sp.bot && !sp.connected;
+            const tappable = !targets && !finished && i !== v.me && !!sp && !sp.bot;
             return (
               <button
                 key={i}
                 type="button"
-                className={["nn-player", i === v.me && "me", !p.alive && "dead", targets && (isT ? "target" : "not-target"), sel.includes(i) && "picked", actingSeat === i && "acting"].filter(Boolean).join(" ")}
+                className={["nn-player", i === v.me && "me", !p.alive && "dead", targets && (isT ? "target" : "not-target"), sel.includes(i) && "picked", actingSeat === i && "acting", tappable && "tappable"].filter(Boolean).join(" ")}
                 onClick={() => tapPlayer(i)}
                 aria-label={`${i + 1}号 ${p.name}${p.alive ? "" : "（已死亡）"}`}
                 data-testid={`nn-seat-${i}`}
@@ -307,7 +363,11 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
                 <div className="nn-prow">
                   <Seal no={i + 1} side={(pub ?? (i !== v.me ? seen : undefined))?.side} dead={!p.alive} />
                   <div className="nn-pmain">
-                    <div className="nn-pname">{p.name.replace(/^🤖/, "")}</div>
+                    <div className="nn-pname">
+                      {p.name.replace(/^🤖/, "")}
+                      {isTakenOver && <span className="nn-tag-bot">托管</span>}
+                      {isOffline && <span className="nn-tag-off">离线</span>}
+                    </div>
                     <div className="nn-psub">
                       {i === v.me && <em className="me">我</em>}
                       {pub ? <span className={"nn-house-txt " + pub.side}>{houseName(pub)}</span> : seen && i !== v.me ? <span className={"nn-house-txt seen " + seen.side}>👁 {houseName(seen)}</span> : /^🤖/.test(p.name) ? <em>人机</em> : null}
@@ -332,6 +392,24 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
         </section>
       )}
 
+      {afkPlayer && (
+        <div className="nn-afk-backdrop" onClick={() => setAfkTarget(null)}>
+          <div className="nn-afk-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <h3>{afkPlayer.name} 好像挂机了？</h3>
+            <p className="nn-afk-desc">{isHost ? "接替后，人机会替他打完这局。" : "发起投票并过半后，人机会替他打完这局。"}</p>
+            <div className="nn-afk-actions">
+              {isHost ? (
+                <button type="button" className="nn-afk-btn-danger" onClick={() => doAfk({ type: "TAKEOVER", seat: afkPlayer.seat })}>让人机接替他</button>
+              ) : (
+                <button type="button" className="nn-afk-btn-danger" onClick={() => doAfk({ type: "VOTE_KICK", seat: afkPlayer.seat })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkPlayer.seat)} 票）
+                </button>
+              )}
+              <button type="button" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
       {!finished && <StageBar v={v} stageKind={stageKind} />}
 
       <section ref={actionRef} className={"nn-action" + (myAction ? " mine" : "")} data-testid="nn-action">

@@ -962,3 +962,89 @@
 .itb-offer-badge.ok { background: #4caf7a33; color: #9be3b8; }
 .itb-send-offer.sent { animation: itb-sent .6s ease-out; background: linear-gradient(135deg, #7fd8a0, #3f9e6c) !important; color: #0d2116 !important; }
 @keyframes itb-sent { 30% { transform: scale(1.08); } 100% { transform: none; } }
+
+/* ── 挂机处理 ── */
+.itb-hand-counts span.tappable, .itb-side-player.tappable { cursor: pointer; }
+.itb-tag-bot, .itb-tag-off {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  margin-left: 4px;
+  border-radius: 4px;
+}
+.itb-tag-bot { background: #fde68a; color: #78350f; }
+.itb-tag-off { background: #cbd5e1; color: #334155; }
+.itb-afk-vote {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #2b2112;
+  border-bottom: 1px solid #d97706;
+  color: #fef3c7;
+  font-size: 13px;
+}
+.itb-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.itb-afk-vote button {
+  font-family: inherit;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #b45309;
+  background: #1a140c;
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.itb-afk-vote .itb-afk-btn-primary { background: #dc2626; border-color: #dc2626; color: #fff; }
+.itb-afk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+}
+.itb-afk-sheet {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  width: 100%;
+  max-width: 420px;
+  background: #1a2220;
+  color: #f8fafc;
+  border-radius: 14px;
+  padding: 18px 16px;
+  border: 1px solid #d97706;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.itb-afk-sheet h3 { margin: 0 0 6px; font-size: 17px; }
+.itb-afk-desc { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; }
+.itb-afk-actions { display: flex; flex-direction: column; gap: 8px; }
+.itb-afk-actions button {
+  font-family: inherit;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid #475569;
+  background: #25302d;
+  color: #f1f5f9;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.itb-afk-actions .itb-afk-btn-danger { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.itb-kicked-page {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+.itb-kicked-card { text-align: center; padding: 28px 18px; width: 100%; max-width: 360px; }
+.itb-kicked-card h2 { margin: 0 0 10px; font-size: 20px; }
+.itb-kicked-card a.itb-primary { display: inline-block; margin-top: 14px; text-decoration: none; }

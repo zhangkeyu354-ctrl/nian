@@ -47,6 +47,23 @@ export function Flip7(credentials: { code?: string; token?: string } = {}) {
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); storage.set("fl:name", n); };
   useEffect(() => { document.title = "Flip 7 · 再来一局"; }, []);
+  if (s?.kicked) {
+    return (
+      <main className="fl-app fl-kicked" data-testid="fl-kicked">
+        <div className="fl-kicked-card">
+          <h2>你已被移出本局</h2>
+          {credentials.code ? (
+            <p className="fl-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+          ) : (
+            <>
+              <p className="fl-kicked-note">你的座位已由人机接替继续完成本局。</p>
+              <a className="fl-primary" href="/?game=fl">回到 Flip 7 大厅</a>
+            </>
+          )}
+        </div>
+      </main>
+    );
+  }
   if (!s || s.mySeat === null) {
     return (
       <main className="fl-app fl-entry">
@@ -167,7 +184,7 @@ function Ring({ left, total, hurry }: { left: number; total: number; hurry: bool
 }
 
 /* ---------------- 一名对手 ---------------- */
-function Opponent({ v, i, can, onPick, emo }: { v: FLView; i: number; can: boolean; onPick: () => void; emo?: string }) {
+function Opponent({ v, rp, i, can, onPick, onAfk, emo }: { v: FLView; rp?: FLSnapshot["players"][number]; i: number; can: boolean; onPick: () => void; onAfk: () => void; emo?: string }) {
   const p = v.players[i];
   const live = v.waiting.includes(i) && v.phase === "PLAY";
   const f3 = v.flip3?.seat === i;
@@ -175,8 +192,11 @@ function Opponent({ v, i, can, onPick, emo }: { v: FLView; i: number; can: boole
   const ref = useRef<HTMLButtonElement>(null);
   // 人多时列表会滚动：轮到谁 / 谁在翻牌，就把他滚到看得见的地方
   useEffect(() => { if ((live || f3 || flipped) && ref.current) ref.current.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [live, f3, flipped]);
+  const isTakenOver = !!rp?.bot && !rp.name.startsWith("人机") && !rp.name.startsWith("🤖");
+  const isOffline = !rp?.bot && !!rp && !rp.connected;
+  const tappable = !can && !rp?.bot && v.phase !== "FINISHED";
   return (
-    <button ref={ref} type="button" className={`fl-opp st-${p.status}${live ? " live" : ""}${can ? " can" : ""}${f3 ? " f3" : ""}`} disabled={!can} onClick={onPick} data-seat={i} data-testid={"fl-seat-" + i}>
+    <button ref={ref} type="button" className={`fl-opp st-${p.status}${live ? " live" : ""}${can ? " can" : ""}${f3 ? " f3" : ""}${tappable ? " tappable" : ""}`} disabled={!can && !tappable} onClick={can ? onPick : tappable ? onAfk : undefined} data-seat={i} data-testid={"fl-seat-" + i}>
       {emo && <span className="fl-emo">{emo}</span>}
       <span className="fl-av" style={{ "--c": AV[i % AV.length] } as React.CSSProperties}>
         {short(p.name).slice(0, 1)}
@@ -185,6 +205,8 @@ function Opponent({ v, i, can, onPick, emo }: { v: FLView; i: number; can: boole
       <span className="fl-opp-main">
         <span className="fl-opp-top">
           <b className="fl-opp-name">{short(p.name)}</b>
+          {isTakenOver && <em className="fl-tag-bot">托管</em>}
+          {!isTakenOver && isOffline && <em className="fl-tag-off">离线</em>}
           <span className={"fl-chip s-" + p.status}>{STATUS[p.status]}</span>
           {p.second && <span className="fl-heart" title="有第二次机会">♥</span>}
           <span className="fl-opp-total"><RollingNumber value={p.score} /></span>
@@ -216,6 +238,7 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
   const name = (i: number) => (i === me ? "你" : short(v.players[i].name));
   const left = useLeft(s.deadline, room.offset.current);
   const [sheet, setSheet] = useState<"log" | "rules" | "menu" | "odds" | null>(null);
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
   const [emo, setEmo] = useState(false);
   const [fx, setFx] = useState<{ id: number; kind: string; title: string; sub?: string; card?: Card } | null>(null);
   const prev = useRef<FLView | null>(null);
@@ -273,6 +296,15 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
 
   const lastP = v.last ? v.players[v.last.seat] : null;
   const slots = Array.from({ length: SEVEN }, (_, k) => sortLine(mine.line)[k]);
+  const isHost = s.mySeat === s.hostId;
+  const voteNeedFor = (targetSeat: number) => {
+    const humans = s.players.filter((p, idx) => idx !== targetSeat && !p.bot).length;
+    return Math.max(1, Math.floor(humans / 2) + 1);
+  };
+  const sendAfk = async (action: Parameters<Room["act"]>[0]) => {
+    await room.act(action);
+    setAfkTarget(null);
+  };
 
   return (
     <main className={"fl-app fl-game" + (myTurn || choosing ? " acting" : "")}>
@@ -281,10 +313,35 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
         <div className="fl-tb-mid"><b>第 {v.round} 轮</b><span>先到 {v.target} 分</span></div>
         <button className="fl-tb" onClick={() => setSheet("log")} aria-label="记录"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg><span>记录</span></button>
       </header>
+      {s.vote && (
+        <div className="fl-afk-vote" data-testid="fl-afk-vote" role="status">
+          {s.vote.target === me ? (
+            <>
+              <span className="fl-afk-vote-msg">大家觉得你可能挂机了…</span>
+              <button className="fl-afk-btn pri" data-testid="fl-afk-here" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>我还在！</button>
+            </>
+          ) : (
+            <>
+              <span className="fl-afk-vote-msg">
+                {short(s.players[s.vote.by]?.name ?? "")} 发起投票：让人机接替 {short(s.players[s.vote.target]?.name ?? "")}（{s.vote.yes.length}/{s.vote.need}）
+              </span>
+              <div className="fl-afk-vote-acts">
+                {s.vote.by === me ? (
+                  <button className="fl-afk-btn" data-testid="fl-afk-cancel" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>撤回</button>
+                ) : s.vote.yes.includes(me) ? (
+                  <button className="fl-afk-btn" data-testid="fl-afk-no" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_NO" })}>改为不同意</button>
+                ) : (
+                  <button className="fl-afk-btn pri" data-testid="fl-afk-yes" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_KICK", seat: s.vote!.target })}>同意</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <section className={"fl-opps n" + Math.min(n - 1, 9)} aria-label="其他玩家">
         {others.map((i) => (
-          <Opponent key={i} v={v} i={i} can={targets.includes(i)} onPick={() => act({ type: "TARGET", target: i })} emo={room.emotes.filter((x) => x.seat === i).at(-1)?.emoji} />
+          <Opponent key={i} v={v} rp={s.players[i]} i={i} can={targets.includes(i)} onPick={() => act({ type: "TARGET", target: i })} onAfk={() => setAfkTarget(i)} emo={room.emotes.filter((x) => x.seat === i).at(-1)?.emoji} />
         ))}
       </section>
 
@@ -392,6 +449,24 @@ function Game({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
           {fx.kind === "flip7" && <div className="fl-rays" />}
           {fx.card && <CardFace card={fx.card} size="lg" />}
           <div><b>{fx.title}</b>{fx.sub && <span>{fx.sub}</span>}</div>
+        </div>
+      )}
+      {afkTarget !== null && s.players[afkTarget] && (
+        <div className="fl-sheet-wrap fl-afk-modal" role="dialog" aria-label="挂机处理" data-testid="fl-afk-sheet" onClick={() => setAfkTarget(null)}>
+          <div className="fl-sheet fl-afk-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{short(s.players[afkTarget].name)} 好像挂机了？</h3>
+            <p className="fl-afk-tip">接替后，人机会替他把这局打完，他会被移出本局。</p>
+            <div className="fl-afk-acts">
+              {isHost ? (
+                <button className="fl-primary" data-testid="fl-afk-takeover" disabled={room.pending} onClick={() => void sendAfk({ type: "TAKEOVER", seat: afkTarget })}>让人机接替他</button>
+              ) : (
+                <button className="fl-primary" data-testid="fl-afk-vote-btn" disabled={room.pending} onClick={() => void sendAfk({ type: "VOTE_KICK", seat: afkTarget })}>
+                  发起投票让人机接替（需要 {voteNeedFor(afkTarget)} 票）
+                </button>
+              )}
+              <button className="fl-secondary" onClick={() => setAfkTarget(null)}>取消</button>
+            </div>
+          </div>
         </div>
       )}
       {sheet && <Sheet room={room} v={v} tab={sheet} setTab={setSheet} />}
