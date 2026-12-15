@@ -13,6 +13,8 @@ import {
   type State,
 } from "../../../../packages/im-the-boss/src/index.ts";
 import "./itb.css";
+import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
+import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 
 interface ITBAfkVote { target: string; by: string; yes: string[]; need: number; expiresAt: number }
 interface Snap {
@@ -34,6 +36,7 @@ interface Ack {
   code?: string;
   token?: string;
   id?: string;
+  pending?: boolean;
 }
 
 function stored(k: string) {
@@ -175,6 +178,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   const [headH, setHeadH] = useState(0);
   const headRef = useRef<HTMLDivElement | null>(null);
   const sock = useRef<Socket | null>(null);
+  const [liveSock, setLiveSock] = useState<Socket | null>(null);
   const latest = useRef<Snap | null>(null);
   const prevMarkerRef = useRef<number | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
@@ -230,7 +234,19 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     };
     s.on("connect", onConnect);
     if (s.connected) onConnect();
+    setLiveSock(s);
+    // 同名换设备接回座位：房主同意后拿到新凭证；原设备会被告知座位已换到别处
+    const unbind = bindTokenReclaim(s, "itb", () => code, fresh => {
+      persist(`itb-token-${code}`, fresh);
+      setMessage("");
+      s.emit("itb:join", { code, token: fresh }, (a: Ack) => { if (!a.ok) setMessage(a.error ?? "重连失败"); });
+    }, error => setMessage(error), () => {
+      try { localStorage.removeItem(`itb-token-${code}`); } catch { /* 隐私模式 */ }
+      setMessage("座位已在其他设备登录");
+    });
     return () => {
+      unbind();
+      setLiveSock(null);
       s.off("itb:snapshot", update);
       s.disconnect();
       sock.current = null;
@@ -302,6 +318,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
     }
     persist("itb-name", name.trim());
     const a = await call("itb:join", { code, name: name.trim(), token });
+    if (a.ok && a.pending) setMessage(`房里已经有「${name.trim()}」了，正在等房主确认是你本人；不是本人请换个名字`);
     if (a.ok && a.token) persist(`itb-token-${code}`, a.token);
   };
 
@@ -777,6 +794,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
         )}
         <p className="itb-muted">需 3–6 人全部准备。手上投资人字母最靠前（C→D→G→L→S→W）的玩家先手，其右侧玩家选起点。</p>
         {message && <p role="alert" className="itb-error">{message}</p>}
+        {liveSock && <SeatReclaimDialog socket={liveSock} game="itb" code={code} />}
       </main>
     );
   }
@@ -1830,6 +1848,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
           {message} ×
         </div>
       )}
+      {liveSock && <SeatReclaimDialog socket={liveSock} game="itb" code={code} />}
     </main>
   );
 }

@@ -2,6 +2,8 @@ import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
+import { SeatReclaim, seatName } from "./reclaim.ts";
+import { partyOwnsRoom } from "./token-room-lifecycle.ts";
 import {
   BOARD,
   SHARE_VALUE,
@@ -474,6 +476,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
       const online = [...io.sockets.sockets.values()].some(x => (x.data.itb as { code?: string } | undefined)?.code === c);
       if (!online && Date.now() - r.updated > idleMs) {
         rooms.delete(c);
+        reclaims.get(c)?.cancel(); reclaims.delete(c);
         for (const m of [botTimers, pendingTimers, idleTimers]) { const t = m.get(c); if (t) clearTimeout(t); m.delete(c); }
         rmSync(join(directory, `${c}.json`), { force: true });
       }
@@ -481,7 +484,47 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
   }, 60_000);
   sweep.unref();
 
+  /** 同名换设备接回座位：和其他游戏共用同一套规则（本人在线直接拒绝，离线问房主）。 */
+  const socketsOf = (r: Room, id: string) => [...io.sockets.sockets.values()].filter(sock => {
+    const d = (sock.data.itb ?? {}) as { code?: string; id?: string };
+    return d.code === r.code && d.id === id;
+  });
+  const reclaims = new Map<string, SeatReclaim>();
+  const reclaimFor = (r: Room) => {
+    let reclaim = reclaims.get(r.code);
+    if (!reclaim) {
+      reclaim = new SeatReclaim({ game: "itb", code: r.code },
+        () => r.players.map(p => ({ id: p.id, name: p.name, token: p.token, bot: !!p.bot, online: !p.bot && socketsOf(r, p.id).length > 0 })),
+        () => itbHostId(r),
+        id => socketsOf(r, id),
+        (id, previous) => {
+          const p = r.players.find(x => x.id === id && x.token === previous && !x.bot);
+          ensure(p, "座位信息已变化，请重试");
+          const old = socketsOf(r, id);
+          p.token = token();
+          save(r);
+          for (const sock of old) {
+            sock.data.itb = { code: r.code, id: undefined, token: undefined };
+            sock.emit("seat:reclaim-replaced", { game: "itb", code: r.code });
+          }
+          emit(r);
+          return p.token;
+        });
+      reclaims.set(r.code, reclaim);
+    }
+    return reclaim;
+  };
+
   io.on("connection", (socket: Socket) => {
+    socket.on("seat:reclaim-decide:itb", (req: { code?: unknown; id?: unknown; allow?: unknown } | undefined, ack?: (value: object) => void) => {
+      if (typeof ack !== "function") return;
+      const r = typeof req?.code === "string" ? rooms.get(req.code.toUpperCase()) : undefined;
+      ack({ ok: !!r && typeof req?.id === "string" && typeof req?.allow === "boolean" && (reclaims.get(r.code)?.decide(req.id, socket, req.allow) ?? false) });
+    });
+    socket.on("disconnect", () => {
+      const d = (socket.data.itb ?? {}) as { code?: string };
+      if (d.code) setTimeout(() => reclaims.get(d.code!)?.refresh(), 0);
+    });
     socket.on("itb:create", (input: { name?: unknown } | undefined, ack?: Ack) =>
       reply(() => {
         const { r, p } = newRoom(input?.name as string);
@@ -507,8 +550,15 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
             throw Error("这个座位现在由人机在打，等这局结束后再用房间号加入");
           }
         }
+        // 凭证不对但名字和房里的人一样：绝不再开一个同名座位（刷新/丢凭证会被算成第二个人），
+        // 走统一的「换设备接回」：本人在线直接提示名字被占用，离线由房主确认。
+        if (!byTok && typeof input?.name === "string" && r.players.some(x => !x.bot && seatName(x.name) === seatName(input.name as string))) {
+          ensure(!partyOwnsRoom(io, "itb", r.code), "这是派对房里的对局，请回派对房用原来的设备进入");
+          if (reclaimFor(r).request(input.name, socket)) return { pending: true };
+        }
         const p = byTok ?? claim(r, input?.name);
         socket.data.itb = { code: r.code, id: p.id, token: p.token };
+        reclaims.get(r.code)?.refresh();
         socket.join(`itb:${r.code}`);
         emit(r);
         return { code: r.code, id: p.id, token: p.token };
