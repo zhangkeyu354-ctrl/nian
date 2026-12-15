@@ -120,10 +120,15 @@ function Room({ code, token }: { code: string; token?: string }) {
   const net = useCzRoom(code, { token }),
     snap = net.snap;
   const [name, setName] = useState(savedName),
-    [err, setErr] = useState(""),
-    [busy, setBusy] = useState(false),
+    [action, setAction] = useState<{ scope: string; busy: boolean; err: string }>(),
     [copied, setCopied] = useState(false);
-  const lock = useRef(false);
+  const stage = snap?.view
+    ? `${snap.match}:${snap.view.round}:${snap.view.phase}`
+    : snap?.mySeat ? "lobby" : "claim";
+  const scope = `${code}:${snap?.mySeat ?? ""}:${stage}`;
+  const busy = action?.scope === scope && action.busy;
+  const err = action?.scope === scope ? action.err : "";
+  const lock = useRef<{ scope: string } | null>(null);
   const [copyError, setCopyError] = useState(false);
   const invite = async () => {
     setCopied(false);
@@ -166,15 +171,18 @@ function Room({ code, token }: { code: string; token?: string }) {
   }, [snap?.view?.phase, snap?.view?.round]);
   const [soundOn, setSoundOn] = useCzSound();
   const run = async (fn: () => Promise<string | null>) => {
-    if (lock.current || !net.connected) return;
-    lock.current = true;
-    setBusy(true);
-    setErr("");
+    if (lock.current?.scope === scope || !net.connected) return;
+    const intent = { scope };
+    lock.current = intent;
+    setAction({ scope, busy: true, err: "" });
+    let err = "";
     try {
-      setErr((await fn()) ?? "");
+      err = (await fn()) ?? "";
     } finally {
-      lock.current = false;
-      setBusy(false);
+      if (lock.current === intent) {
+        lock.current = null;
+        setAction({ scope, busy: false, err });
+      }
     }
   };
   const host = !!snap?.players.some(
@@ -376,7 +384,7 @@ function Room({ code, token }: { code: string; token?: string }) {
           </section>
         ) : (
           <Board
-            key={snap.match + ":" + snap.view.round + ":" + snap.view.phase}
+            key={scope}
             snap={snap}
             view={snap.view}
             net={net}
@@ -596,7 +604,7 @@ function HanInput({
   id,
   v,
   set,
-  blocked,
+  readOnly,
   issue,
   slot,
 }: {
@@ -604,7 +612,7 @@ function HanInput({
   id: string;
   v: string;
   set: (v: string) => void;
-  blocked: boolean;
+  readOnly: boolean;
   issue?: string;
   slot?: string;
 }) {
@@ -623,7 +631,7 @@ function HanInput({
         <input
           data-testid={id}
           value={v}
-          disabled={blocked}
+          readOnly={readOnly}
           autoComplete="off"
           spellCheck={false}
           inputMode="text"
@@ -688,6 +696,7 @@ function Board({
   }, [view.deadline]);
   const locked = !!view.locked[me],
     pending = busy && !locked,
+    editBlocked = busy && net.connected,
     blocked = busy || !net.connected || locked;
   const waiting = view.locked.filter((x) => !x).length;
   const base = { round: view.round, match: snap.match };
@@ -934,7 +943,7 @@ function Board({
                     id="cz-clue-1"
                     v={a}
                     set={setA}
-                    blocked={blocked}
+                    readOnly={editBlocked}
                     issue={aIssue}
                   />
                   <HanInput
@@ -942,7 +951,7 @@ function Board({
                     id="cz-clue-2"
                     v={b}
                     set={setB}
-                    blocked={blocked}
+                    readOnly={editBlocked}
                     issue={bIssue}
                   />
                 </div>
@@ -954,7 +963,7 @@ function Board({
                 <div className="cz-action-strip">
                   <span>
                     {!net.connected
-                      ? "连接恢复后可提交"
+                      ? "可继续填写，连接恢复后可提交"
                       : aIssue ||
                         bIssue ||
                         (!cluesOk ? "两格都填好才能锁定" : "锁定后不能更改")}
@@ -1010,7 +1019,7 @@ function Board({
                             p.map((l, j) => (j === i ? word : l)),
                           );
                         }}
-                        blocked={blocked}
+                        readOnly={editBlocked}
                         issue={guessIssues[i]}
                       />
                     ))}
@@ -1024,7 +1033,7 @@ function Board({
                         setSkipAsk(false);
                         setCenter(word);
                       }}
-                      blocked={blocked}
+                      readOnly={editBlocked}
                       issue={centerIssue}
                       slot="?"
                     />
@@ -1083,7 +1092,7 @@ function Board({
                   <div className="cz-action-strip">
                     <span>
                       {!net.connected
-                        ? "连接恢复后可提交"
+                        ? "可继续填写，连接恢复后可提交"
                         : guessIssues.find(Boolean) ||
                           centerIssue ||
                           (guesses.length

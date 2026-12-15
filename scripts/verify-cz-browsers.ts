@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Locator, type Page } from "playwright";
+import { chromium, type Locator, type Page, type WebSocketRoute } from "playwright";
 import type { CzSnapshot } from "../packages/shared/src/cz-protocol.ts";
 
 const fixture=process.env.CZ_E2E_HINT_FILE;
@@ -30,6 +30,7 @@ const errors:string[]=[];
 const sizes=[{width:375,height:667},{width:1366,height:768},{width:390,height:844},
   {width:960,height:560},{width:430,height:932},{width:1280,height:720}];
 const clueFrames = new WeakMap<Page, number>();
+const interruption = new WeakMap<Page, { socket?: WebSocketRoute; holdJoin: boolean; holdClueAck?: boolean; heldClueAck?: boolean; release?: () => void }>();
 const phases=["CLUES","GUESS","ROUND_END"] as const;
 const fallback=["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
 const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -52,6 +53,32 @@ async function pages(n:number){
     const ctx=await browser.newContext({viewport,isMobile:i===0||i===2||i===4,hasTouch:i===0||i===2||i===4,deviceScaleFactor:1});
     await ctx.addInitScript(name=>localStorage.setItem("zl:nickname",name),"棋友"+(i+1));
     const p=await ctx.newPage();
+    if (i === 0 && process.env.CZ_RECONNECT_CHECK) {
+      const link: NonNullable<ReturnType<typeof interruption.get>> = { holdJoin: false };
+      interruption.set(p, link);
+      await p.routeWebSocket("**/socket.io/**", socket => {
+        const server = socket.connectToServer();
+        let clueAckPrefix = "";
+        server.onMessage(data => {
+          if (clueAckPrefix && typeof data === "string" && data.startsWith(clueAckPrefix)) {
+            link.heldClueAck = true;
+          } else socket.send(data);
+        });
+        socket.onMessage(data => {
+          if (typeof data==="string" && data.includes('"cz:join"')) link.socket=socket;
+          if (link.holdJoin && typeof data === "string" && data.includes('"cz:join"')) {
+            link.release = () => server.send(data);
+          } else {
+            if(link.holdClueAck && typeof data==="string" && data.includes('"cz:command"') && data.includes('"CLUES"')) {
+              const id=data.match(/^42(\d+)\[/)?.[1];
+              if(id) clueAckPrefix="43"+id+"[";
+              link.holdClueAck=false;
+            }
+            server.send(data);
+          }
+        });
+      });
+    }
     p.on("pageerror",e=>errors.push(e.message));
     p.on("websocket",sock=>sock.on("framesent",({payload})=>{
       if(typeof payload==="string" && payload.includes('"cz:command"') && payload.includes('"CLUES"'))
@@ -99,6 +126,32 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
       const prevented=await p.getByTestId("cz-clue-2").evaluate(el=>!el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",isComposing:true,bubbles:true,cancelable:true})));
       assert(prevented,"中文输入法选字 Enter 未拦截");
       assert.equal((await state(p)).view!.locked[0],false);
+      const link = interruption.get(p);
+      if (link && !process.env.CZ_ACK_ONLY) {
+        const second = p.getByTestId("cz-clue-2");
+        await second.focus();
+        link.holdJoin = true;
+        assert(link.socket);
+        link.socket.close({code: 1001, reason: "temporary test interruption"});
+        const submit = p.getByTestId("cz-lock-clues");
+        await p.getByText("连接恢复后可提交",{exact:false}).waitFor();
+        assert(await submit.isDisabled(),"断线期间不得提交");
+        assert.equal(await second.evaluate(el => document.activeElement === el),true,"断线导致正在写的提示格丢失焦点");
+        assert.equal(await second.inputValue(),pair[1],"断线导致丢失提示草稿");
+        assert(await second.isEditable(),"断线期间提示草稿应可继续编辑");
+        for(let i=0;i<100 && !link.release;i++) await pause(50);
+        assert(link.release,"未观察到重连后的入座请求");
+        assert(await submit.isDisabled(),"收到重新入座结果前不得提交");
+        await second.press("Enter");
+        assert.equal(clueFrames.get(p)??0,0,"回到原座位前发出过旧命令");
+        link.holdJoin=false;
+        link.release();
+        await p.waitForFunction(() => !document.querySelector<HTMLButtonElement>('[data-testid="cz-lock-clues"]')?.disabled);
+        assert.equal((await state(p)).mySeat,savedSeats[0]);
+        assert.equal(await second.inputValue(),pair[1]);
+        assert.equal(await second.evaluate(el => document.activeElement === el),true);
+        console.log(mode+": socket interruption retained focused editable draft; network recovery kept send disabled until seat sync");
+      }
       // Check the real cookie backup on a reload after a WeChat-style localStorage wipe.
       await pp[1].evaluate(()=>localStorage.clear());
       await pp[1].reload();
@@ -114,6 +167,8 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
       if(r===1){
         await hittable(lockClues,mode+" 提交提示",true);
         if(i===0){
+          const link=interruption.get(p);
+          if(link)link.holdClueAck=true;
           const before=clueFrames.get(p)??0;
           const rect=(await lockClues.boundingBox())!;
           await p.mouse.dblclick(rect.x+rect.width/2,rect.y+rect.height/2);
@@ -134,6 +189,12 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
     if(r===1){
       for(const q of ranges)await screenshot(pp[q.index],mode+"-"+q.size+"-guess");
       const skipPage=pp[0];
+      const intercepted=interruption.get(skipPage);
+      if(intercepted){
+        assert(intercepted.heldClueAck,"未拦截上阶段的 ACK");
+        assert(await skipPage.getByTestId("cz-lock-guess").isEnabled(),"上阶段 ACK 丢失阻塞当前阶段猜字");
+        console.log(mode+": lost CLUES acknowledgement did not block new GUESS phase");
+      }
       await hittable(skipPage.getByTestId("cz-lock-guess"),mode+" 小屏首屏猜字主操作");
       await skipPage.getByTestId("cz-lock-guess").click();
       await skipPage.getByTestId("cz-confirm-skip").waitFor();
@@ -216,6 +277,18 @@ try{
       await p.getByTestId("cz-name").fill("棋友"+(i+1));
       await p.getByTestId("cz-claim").click();
       await p.waitForFunction(()=>!!JSON.parse((window as unknown as {render_game_to_text?:()=>string}).render_game_to_text?.()??"null")?.mySeat);
+    }
+    if(process.env.CZ_RECONNECT_CHECK){
+      const p=ordinary[0];
+      await p.evaluate(() => Object.defineProperty(navigator,"clipboard",{value:undefined,configurable:true}));
+      const copy=p.getByRole("button",{name:"复制邀请链接",exact:true});
+      await copy.click();
+      const manual=p.getByRole("textbox",{name:"邀请链接",exact:true});
+      assert.equal(await manual.inputValue(),url);
+      assert(await manual.evaluate((el:HTMLInputElement)=>el.readOnly&&document.activeElement===el&&el.selectionStart===0&&el.selectionEnd===el.value.length));
+      await manual.press("Escape");
+      assert(await copy.evaluate(el=>document.activeElement===el),"Escape 未将焦点还给复制邀请按钮");
+      console.log("ordinary: manual invite selected readonly public URL; Escape restored copy button focus");
     }
     await screenshot(ordinary[0],"ordinary-375x667-lobby");
     await ordinary[0].getByTestId("cz-start").click();

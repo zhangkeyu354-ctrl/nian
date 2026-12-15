@@ -33,12 +33,13 @@ export const savedName = () => store.get("cz-name") ?? "";
 
 let shared: Socket | null = null;
 const socket = () => (shared ??= io({ transports: ["websocket", "polling"] }));
+const TIMEOUT = "连接服务器超时，请检查网络。";
 const call = <T>(ev: string, payload: unknown) =>
   new Promise<Ack<T>>((ok) =>
     socket()
       .timeout(8000)
       .emit(ev, payload, (err: unknown, res: Ack<T>) =>
-        ok(err ? { ok: false, error: "连接服务器超时，请检查网络。" } : res),
+        ok(err ? { ok: false, error: TIMEOUT } : res),
       ),
   );
 
@@ -85,19 +86,41 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
       }
     };
     const clearSeat = () => { try { localStorage.removeItem(tokenKey(code)); } catch {} };
-    const join = async () => {
-      const res = await call<{ snapshot: CzSnapshot; replaced?: boolean }>(CZ_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
-      if (!res.ok) return setError(res.error);
-      if (res.replaced) clearSeat();
-      setError(res.replaced ? "座位已在其他设备登录" : "");
-      accept(res.snapshot);
+    let joinEpoch = 0;
+    let mounted = true;
+    let pendingJoin: { token: string | null; task: Promise<void> } | undefined;
+    const join = () => {
+      if (!s.connected) return Promise.resolve();
+      const token = credentials?.token ?? store.get(tokenKey(code));
+      if (pendingJoin?.token === token) return pendingJoin.task;
+      const epoch = ++joinEpoch;
+      const task = (async () => {
+        const request = () => call<{ snapshot: CzSnapshot; replaced?: boolean }>(CZ_EVENTS.join, { code, token });
+        const current = () => mounted && epoch === joinEpoch && s.connected;
+        let res = await request();
+        // A lost ACK should not strand the room with a live socket and a stale snapshot.
+        if (current() && !res.ok && res.error === TIMEOUT) res = await request();
+        if (!current()) return;
+        if (!res.ok) return setError(res.error);
+        if (res.replaced) clearSeat();
+        setError(res.replaced ? "座位已在其他设备登录" : "");
+        accept(res.snapshot);
+        setConnected(true);
+      })().finally(() => {
+        if (epoch === joinEpoch) pendingJoin = undefined;
+      });
+      pendingJoin = { token, task };
+      return task;
     };
     const onUpdate = (v: CzSnapshot) => v.code === code && accept(v);
     const onConnect = () => {
-      setConnected(true);
       void join();
     };
-    const onDisconnect = () => setConnected(false);
+    const onDisconnect = () => {
+      ++joinEpoch;
+      pendingJoin = undefined;
+      setConnected(false);
+    };
     const unbind = bindTokenReclaim(s, "cz", () => code, fresh => {
       store.set(tokenKey(code), fresh);
       void join();
@@ -122,6 +145,7 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
     window.addEventListener("keydown", unlockCzSound);
     if (s.connected) onConnect();
     return () => {
+      mounted = false;
       stopGuard();
       unbind();
       s.off(CZ_EVENTS.update, onUpdate);
