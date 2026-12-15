@@ -65,3 +65,9 @@ html[data-motion="off"] .cz-world *,html[data-motion="off"] .cz-world *:before,h
 }
 
 .cz-world .cz-action-error{padding:7px 9px;margin:7px 0 0;background:#f9e4d8;color:#75261f;border-inline-start:3px solid #a1483b;border-radius:4px;font-size:13px;line-height:1.4}
+/* Keep the complete keyboard focus indicator inside the answer tile.
+   The help text remains a separate line on both normal and short viewports. */
+.cz-world .cz-entry-tile input:focus-visible{outline:2px solid #9b3d25;outline-offset:-3px}
+.cz-guess-center{gap:10px}
+.cz-world .cz-entry-tile input{min-height:0;max-height:100%;box-shadow:none}
+.cz-guess-center>small{margin-block-start:8px}

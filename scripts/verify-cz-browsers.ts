@@ -116,7 +116,17 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
         const box=await pp[0].getByTestId(id).boundingBox();
         assert(box&&box.y>=0&&box.y+box.height<=481,id+": 超出缩短的手机视口");
       }
+      const spacing=await pp[0].getByTestId("cz-center-guess").evaluate(el=>{
+        const input=el as HTMLInputElement;
+        const help=input.closest(".cz-guess-center")?.querySelector(":scope > small");
+        if(!help)return -Infinity;
+        const css=getComputedStyle(input);
+        const outset=Math.max(0,(parseFloat(css.outlineWidth)||0)+(parseFloat(css.outlineOffset)||0));
+        return help.getBoundingClientRect().top-input.getBoundingClientRect().bottom-outset;
+      });
       await screenshot(pp[0],mode+"-375x480-simulated-keyboard");
+      assert(spacing>=5,`中心字帮助文字与可见焦点轮廓只隔 ${spacing.toFixed(1)}px`);
+      console.log(mode+" center focus clearance: "+spacing.toFixed(1)+"px");
       await pp[0].setViewportSize(sizes[0]);
     }
     await Promise.all(pp.map(async(p,i)=>{
