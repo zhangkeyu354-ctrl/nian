@@ -202,6 +202,7 @@ export class GMRoom {
 }
 
 export class GMRoomStore {
+  onWaitingHostChanged?: (room: GMRoom) => void;
   rooms = new Map<string, GMRoom>();
   touched = new Map<string, number>();
   constructor(private dir: string) {
@@ -233,6 +234,17 @@ export class GMRoomStore {
     const target = join(this.dir, room.code + ".json");
     writeFileSync(target + ".tmp", JSON.stringify(room.file));
     renameSync(target + ".tmp", target);
+  }
+  syncWaitingHost(code: string, seat: {playerId: string; token: string}) {
+    const room = this.rooms.get(code);
+    if (!room || room.file.stage !== "lobby" || room.state ||
+        !room.file.players.some(p => !p.bot && p.token === seat.token && p.playerId === seat.playerId) ||
+        room.file.hostId === seat.playerId) return;
+    const previous = room.file.hostId;
+    room.file.hostId = seat.playerId;
+    try { this.save(room); }
+    catch (error) { room.file.hostId = previous; throw error; }
+    this.onWaitingHostChanged?.(room);
   }
   prune(maxIdleMs: number, busy: (code: string) => boolean, now = Date.now()) {
     let n = 0;
@@ -297,6 +309,7 @@ export function attachSplendor(io: Server, dataDir: string, opts: { maxRooms: nu
       if (sock) sock.emit(GM_EVENTS.update, room.snapshot(sock.data.gmSeat ?? null, now));
     }
   };
+  store.onWaitingHostChanged = broadcast;
   const schedule = (room: GMRoom) => {
     if (room.timer) clearTimeout(room.timer);
     room.timer = null;

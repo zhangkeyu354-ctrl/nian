@@ -14,6 +14,7 @@ export function lobbyParty<R extends LobbyRoom>(config: {
   addBot?: (room: R, hostToken: string) => void;
   configure?: (room: R, hostToken: string, settings?: unknown) => void;
   deferStart?: boolean;
+  syncWaitingHost?: NonNullable<PartyAdapter["syncWaitingHost"]>;
   prepare?: (room: R, opts: { deckScope?: string }) => void;
   ranking: (room: R) => number[] | null;
   points?: (room: R) => number[];
@@ -26,12 +27,16 @@ export function lobbyParty<R extends LobbyRoom>(config: {
       try {
         const seats = members.map(m => { const token = room.claim(m.name); const playerId = room.idByToken(token); if (!playerId) throw Error("游戏房间入座失败"); return { token, playerId }; });
         config.prepare?.(room, opts);
-        config.configure?.(room, seats[0].token, opts.settings);
+        // Only adapters that explicitly synchronize Party hosts opt into this.
+        // Seat order remains unchanged for Party credential and scoring maps.
+        const host = config.syncWaitingHost ? (seats[opts.hostIndex ?? -1] ?? seats[0]) : seats[0];
+        config.syncWaitingHost?.(room.code, {game: config.game, code: room.code, ...host});
+        config.configure?.(room, host.token, opts.settings);
         for (let i = 0; i < opts.addBots; i++) {
           if (!config.addBot) throw Error("该游戏没有人机补位接口");
-          config.addBot(room, seats[0].token);
+          config.addBot(room, host.token);
         }
-        if (!config.deferStart && !opts.short) room.lobby(seats[0].token, { type: "START" } as never);
+        if (!config.deferStart && !opts.short) room.lobby(host.token, { type: "START" } as never);
         config.store.save(room);
         return { code: room.code, seats };
       } catch (error) {
@@ -40,6 +45,7 @@ export function lobbyParty<R extends LobbyRoom>(config: {
         throw error;
       }
     },
+    ...(config.syncWaitingHost ? { syncWaitingHost: config.syncWaitingHost } : {}),
     join(code, name) {
       const room = config.store.rooms.get(code); if (!room) return null;
       const token = room.claim(name); const playerId = room.idByToken(token); if (!playerId) return null; config.store.save(room); return { token, playerId };

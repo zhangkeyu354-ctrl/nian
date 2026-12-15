@@ -29,6 +29,8 @@ export interface UNRoomFile {
   createdAt: string;
   stage: "lobby" | "game";
   hostId: string | null;
+  /** Present only for UNO child rooms with an assigned Party host. */
+  partyHostId?: string;
   players: UNPlayerFile[];
   match: number;
   seed: number;
@@ -63,8 +65,10 @@ export class UNRoom {
     }
   }
   get code() { return this.file.code; }
-  /** 房主 = 第一个真人玩家（原房主挂机被人机接替后，房主自动交给下一位真人） */
+  /** 派对子房优先用有真人席位的派对房主；普通房或该席失效时保持原有首位真人算法。 */
   hostId(): string | null {
+    const assigned = this.file.partyHostId;
+    if (assigned && this.file.players.some(p => p.playerId === assigned && !p.bot)) return assigned;
     const firstHuman = this.file.players.find((p) => !p.bot);
     return firstHuman?.playerId ?? this.file.hostId;
   }
@@ -289,6 +293,7 @@ export class UNRoom {
 }
 
 export class UNRoomStore {
+  onWaitingHostChanged?: (room: UNRoom) => void;
   rooms = new Map<string, UNRoom>();
   touched = new Map<string, number>();
   constructor(private dir: string) {
@@ -320,6 +325,17 @@ export class UNRoomStore {
     const target = join(this.dir, room.code + ".json");
     writeFileSync(target + ".tmp", JSON.stringify(room.file));
     renameSync(target + ".tmp", target);
+  }
+  syncWaitingHost(code: string, seat: {playerId: string; token: string}) {
+    const room = this.rooms.get(code);
+    if (!room || room.file.stage !== "lobby" || room.state ||
+        !room.file.players.some(p => !p.bot && p.token === seat.token && p.playerId === seat.playerId) ||
+        room.file.partyHostId === seat.playerId) return;
+    const previous = room.file.partyHostId;
+    room.file.partyHostId = seat.playerId;
+    try { this.save(room); }
+    catch (error) { room.file.partyHostId = previous; throw error; }
+    this.onWaitingHostChanged?.(room);
   }
   prune(maxIdleMs: number, busy: (code: string) => boolean, now = Date.now()) {
     let n = 0;
@@ -389,6 +405,7 @@ export function attachUno(io: Server, dataDir: string, opts: { maxRooms: number;
       sock.emit(UN_EVENTS.update, room.snapshot(validSeat, now, sock.data.unToken ?? null));
     }
   };
+  store.onWaitingHostChanged = broadcast;
   const schedule = (room: UNRoom) => {
     if (room.timer) clearTimeout(room.timer);
     room.timer = null;

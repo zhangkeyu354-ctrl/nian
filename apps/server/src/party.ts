@@ -147,13 +147,13 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
   const lastViews = new Map<string, Record<string, unknown>>();
   const publish = (room: PartyFile) => {
     const status = room.status;
-    if (status.type === "IN_GAME" && status.game === "cz" && status.seatMemberIds.includes(room.hostId)) {
+    if (status.type === "IN_GAME" && status.seatMemberIds.includes(room.hostId)) {
       const seat = room.members.find(m => m.id === room.hostId)?.activeSeat;
       if (seat?.game === status.game && seat.code === status.code) {
         try { store.adapters.get(status.game)?.syncWaitingHost?.(status.code, seat); }
         catch (error) {
           // Party ownership is already persisted; retry the child update next publish.
-          console.warn("猜字解底候场房主同步失败", status.code, error);
+          console.warn("派对候场房主同步失败", status.game, status.code, error);
         }
       }
     }
@@ -297,7 +297,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         }
         deckScope = room.czDeckKey;
       }
-      const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short, ...(deckScope ? { deckScope, hostIndex: playing.findIndex(m => m.id === room.hostId) } : {}) });
+      const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short, ...(deckScope ? { deckScope } : {}), ...(adapter.syncWaitingHost ? { hostIndex: playing.findIndex(m => m.id === room.hostId) } : {}) });
       if (result.seats.length !== playing.length) throw Error("游戏适配器返回的座位数不符");
       io.to("party:" + room.code).emit("party:launch", { game: adapter.game, at: Date.now() });
       room.nextPriority = waiting.map(m => m.id); room.status = { type: "IN_GAME", game: adapter.game, code: result.code, seatMemberIds: playing.map(m => m.id) };
