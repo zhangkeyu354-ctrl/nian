@@ -651,7 +651,15 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
               ref={(el) => { if (el) oppRefs.current.set(i, el); else oppRefs.current.delete(i); }}
               className={"un-opp" + (hit?.seat === i ? " hit" : "") + (v.turn === i && !ended ? " turn" : "") + (p.out ? " out" : "") + (p.count === 1 ? " last" : "") + (canAfk(i) ? " tappable" : "") + (vote?.target === i ? " voted" : "")}
               data-testid={"un-opp-" + i}
+              role={canAfk(i) ? "button" : undefined}
+              tabIndex={canAfk(i) ? 0 : undefined}
+              aria-label={canAfk(i) ? `处理 ${p.name} 的托管` : undefined}
               onClick={canAfk(i) ? () => setAfk(i) : undefined}
+              onKeyDown={canAfk(i) ? (e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                if (!e.repeat) setAfk(i);
+              } : undefined}
             >
               <em className={"un-order" + (i === nextAlive ? " next" : "")} aria-label={"第 " + (k + 1) + " 个出牌"}>{i === nextAlive ? "下家" : k + 1}</em>
               <span className={"un-avatar a" + (i % 4)} aria-hidden="true">{[...p.name.replace(/^人机/, "") || p.name][0]}</span>

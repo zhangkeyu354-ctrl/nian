@@ -63,10 +63,10 @@ export function useCBRoom(code: string, credentials?: { token?: string }) {
     };
     const clearSeat = () => { try { localStorage.removeItem(tokenKey(code)); } catch {} };
     const join = async () => {
-      const res = await call<{ snapshot: CBRoomSnapshot; replaced?: boolean }>(CB_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
+      const res = await call<{ snapshot: CBRoomSnapshot; replaced?: boolean; releasedTakeover?: boolean }>(CB_EVENTS.join, { code, token: credentials?.token ?? store.get(tokenKey(code)) });
       if (!res.ok) return setError(res.error);
-      if (res.replaced) clearSeat();
-      setError(res.replaced ? "座位已在其他设备登录" : "");
+      if (res.replaced || res.releasedTakeover) clearSeat();
+      setError(res.releasedTakeover ? "上一场座位已由人机接替，可在房间允许加入时重新入座。" : res.replaced ? "座位已在其他设备登录" : "");
       accept(res.snapshot);
     };
     const onUpdate = (v: CBRoomSnapshot) => v.code === code && accept(v);
