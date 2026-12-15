@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540" viewBox="0 0 720 540">
+<title>谁是卧底 · 夜间档案</title>
+<defs>
+  <linearGradient id="night" x2="0.8" y2="1"><stop stop-color="#274257"/><stop offset=".55" stop-color="#15273a"/><stop offset="1" stop-color="#0b1829"/></linearGradient>
+  <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fff3d2"/><stop offset="1" stop-color="#e8c998"/></linearGradient>
+  <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 17.5H18M17.5 0V18" fill="none" stroke="#83a0b8" stroke-width=".5" opacity=".2"/></pattern>
+  <pattern id="dot" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".55" fill="#783b32" opacity=".25"/></pattern>
+  <g id="reg" fill="none" stroke="#91a9bb"><path d="M-6 0H6M0-6V6"/><circle r="12" opacity=".35"/></g>
+</defs>
+<rect width="720" height="540" fill="url(#night)"/>
+<rect width="720" height="540" fill="url(#grid)"/>
+<path d="M24 75V25H74 M646 25H696V75 M696 465V515H646 M74 515H24V465" fill="none" stroke="#91a9bb" stroke-width="1.2" opacity=".6"/>
+<path d="M52 115H668M52 449H668" stroke="#a4b2ba" opacity=".44" stroke-dasharray="2 8"/>
+<text x="56" y="52" fill="#d4a376" font-family="monospace" font-size="13" letter-spacing="3">NIGHT FILES</text>
+<text x="665" y="52" fill="#a9bcc9" text-anchor="end" font-family="monospace" font-size="13" letter-spacing="2">CASE / 01</text>
+<g transform="translate(58 0)">
+<text x="4" y="113" fill="#e4a187" font-family="Noto Sans CJK SC,sans-serif" font-size="17" font-weight="bold" letter-spacing="9">午夜密档</text>
+<text x="0" y="198" fill="#f2d7a8" font-family="Noto Serif CJK SC,serif" font-size="86" font-weight="bold" letter-spacing="1">谁是</text>
+<text x="0" y="292" fill="#fff0d0" font-family="Noto Serif CJK SC,serif" font-size="94" font-weight="bold" letter-spacing="3">卧底</text>
+<path d="M4 314H147" stroke="#e89176" stroke-width="3"/>
+<text x="4" y="349" fill="#bbc9cb" font-family="monospace" font-size="17" letter-spacing="4">UNDERCOVER</text>
+<text x="4" y="406" fill="#cad3d2" font-family="Noto Sans CJK SC,sans-serif" font-size="15" letter-spacing="4">同桌不同词</text>
+</g>
+<g transform="translate(478 109) rotate(9)">
+  <rect x="-9" y="8" width="168" height="290" rx="11" fill="#162130"/>
+  <rect width="168" height="287" rx="10" fill="#cb6558"/>
+  <rect width="168" height="287" rx="10" fill="url(#dot)"/>
+  <path d="M12 22H156V266H12Z" fill="none" stroke="#ffd2b0" opacity=".68"/>
+  <path d="M22 42h124m-124 202h124" stroke="#ffd2b0" stroke-dasharray="3 4"/>
+  <path d="M27 70h21m-10-10v20M128 212h21m-10-10v20" stroke="#ffb799"/>
+  <text x="84" y="181" text-anchor="middle" fill="#4c2630" opacity=".85" font-size="89" font-family="Georgia,serif">?</text>
+</g>
+<g transform="translate(368 137) rotate(-10)">
+  <rect x="-6" y="8" width="170" height="286" rx="10" fill="#000b14" opacity=".55"/>
+  <rect width="169" height="284" rx="10" fill="url(#paper)"/>
+  <path d="M13 20H156V262H13Z" fill="none" stroke="#785845" opacity=".7"/>
+  <path d="M12 53h145M12 216h145" stroke="#785845" opacity=".8" stroke-dasharray="3 5"/>
+  <use href="#reg" x="84" y="134" opacity=".9"/>
+  <path d="M31 137Q84 67 139 137Q84 198 31 137Z" fill="#293c4e"/>
+  <circle cx="85" cy="135" r="23" fill="#ecce9a"/>
+  <circle cx="85" cy="135" r="12" fill="#213446"/>
+  <circle cx="90" cy="131" r="4" fill="#fff0ce"/>
+  <path d="M28 40v-7h7m106 7v-7h-7M28 233v7h7m106-7v7h-7" fill="none" stroke="#ab5447" stroke-width="1.6"/>
+  <text x="84" y="251" font-family="monospace" text-anchor="middle" font-size="13" letter-spacing="2" fill="#7a4939">CLASSIFIED</text>
+  <circle cx="0" cy="216" r="9" fill="#21374a"/><circle cx="169" cy="216" r="9" fill="#c96558"/>
+</g>
+<use href="#reg" x="663" y="461"/>
+<text x="57" y="490" fill="#9caeb7" font-family="monospace" font-size="12" letter-spacing="3">PRIVATE WORD • SECRET BALLOT</text>
+</svg>

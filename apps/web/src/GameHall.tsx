@@ -87,6 +87,7 @@ export const GROUP_QR_EXPIRES = "2026-12-21";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "uc", added: "2026-12-15", title: "谁是卧底", en: "Undercover", min: 4, max: 12, tag: "派对 · 隐藏身份", time: "10–20 分钟", blurb: "人人拿到一张私密词卡，轮流描述，再秘密投票找出混进来的卧底。可选择多个原创主题词库，也可开白板局：没拿到词的人，要靠别人的线索藏好自己。", art: img("/assets/hall/uc-card.webp"), bg: "#142437", fill: true, online: "/?game=uc", join: (c) => "/?game=uc&room=" + c.toUpperCase() },
   { id: "cz", title: "猜字解底", min: 5, max: 6, tag: "聚会 · 猜字", time: "约 15 分钟", isBeta: true, blurb: "每人拿到一个隐藏字，各给两个能组词的提示。猜中别人的字能得分，再找出能和每个人的字分别组词的中央谜底。5–6 人测试版，含 200 张原创题。", art: img("/assets/hall/cz-card.webp"), bg: "#163835", fill: true, online: "/?game=cz", join: (c) => "/?game=cz&room=" + c.toUpperCase() },
   { id: "sd", added: "2026-12-15", title: "璀璨宝石·对决", en: "Splendor Duel", min: 2, max: 2, tag: "策略 · 双人", time: "30 分钟", blurb: "两个人的璀璨宝石：宝石摆在 5×5 的棋盘上，一次拿一条直线；用特权卷轴插队，买卡触发再来一回合、偷对手宝石等能力。先到 20 分、10 个皇冠或一种颜色 10 分就赢。可开「赝品商」扩展。", art: img("/assets/hall/sd-card.webp"), bg: "#2a1d10", fill: true, online: "/?game=sd", join: (c) => "/?game=sd&room=" + c.toUpperCase() },
   { id: "gm", added: "2026-12-14", title: "璀璨宝石", en: "Splendor", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "扮演文艺复兴的宝石商人：拿宝石、买发展卡，买下的牌永久打折，越滚越快。攒够某几种颜色的牌，贵族会来拜访加分。先到 15 分的人触发最后一轮，分最高的赢。", art: img("/assets/hall/gm-card.webp"), bg: "#13252a", fill: true, online: "/?game=gm", join: (c) => "/?game=gm&room=" + c.toUpperCase() },
@@ -291,6 +292,17 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
   // still opens the manual entry page and cannot silently spawn a second room.
   const openGame = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     remember(g.id);
+    if (g.id === "uc" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+      const link = event.currentTarget;
+      if (!new URL(link.href).searchParams.has("t")) {
+        const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+        const launch = new URL(link.href);
+        launch.searchParams.set("new", "1");
+        launch.searchParams.set("t", nonce);
+        link.href = launch.href;
+      }
+      return;
+    }
     if (g.id !== "cz" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
     if (czOpening.current || closing) return;

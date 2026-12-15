@@ -57,6 +57,7 @@ const Spots = lazy(() => import("./sp/Spots.tsx").then(m => ({default:m.Spots}))
 const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins})));
 const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
 const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.SoClover})));
+const Undercover = lazy(() => import("./undercover/Undercover.tsx").then(m => ({default:m.Undercover})));
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
 const ImTheBoss = lazy(() => import("./itb/ImTheBoss.tsx").then(m => ({default:m.ImTheBoss})));
@@ -118,6 +119,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "sk": return <SkullKing {...credentials} />;
     case "cs": return <CrimeScene {...credentials} />;
     case "ba": return <BlackA {...credentials} />;
+    case "uc": return <Undercover {...credentials} />;
     case "jx": return <JinxO {...credentials} />;
     case "md": return <MiaoDian {...credentials} />;
     case "hw": return <HuaWuYu {...credentials} />;
@@ -213,6 +215,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><Spots /></Suspense>
     ) : q.get("game") === "tw" ? (
       <Suspense fallback={null}><Twins /></Suspense>
+    ) : q.get("game") === "uc" ? (
+      <Suspense fallback={null}><Undercover /></Suspense>
     ) : q.get("game") === "jx" ? (
       <Suspense fallback={null}><JinxO /></Suspense>
     ) : q.get("game") === "nd" ? (
