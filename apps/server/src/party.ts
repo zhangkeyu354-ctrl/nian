@@ -16,6 +16,7 @@ export interface PartyAdapter {
   /** 人不够先开房：后进派对的人自动坐进这个还没开局的游戏房间；失败（满了/已开局）返回 null */
   join?(code: string, name: string): { token: string; playerId: string } | null;
   result(code: string): null | { finished: true; ranking: number[]; points?: number[] };
+  syncWaitingHost?(code: string, seat: PartyGameSeat): void;
 }
 interface Member { id: string; name: string; token: string; online: boolean; away?: boolean; seat?: number; offlineAt?: number; points: number; activeSeat?: PartyGameSeat }
 interface PartyFile { czDeckKey?: string; selectedGame?: string | null; code: string; members: Member[]; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; seatMemberIds: string[]; awards?: Record<string, number>; briefed?: string[] }; updatedAt: number; version?: number; nextPriority: string[]; publicRoom: boolean; description: string; mode: "voice" | "text" }
@@ -145,6 +146,17 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
   };
   const lastViews = new Map<string, Record<string, unknown>>();
   const publish = (room: PartyFile) => {
+    const status = room.status;
+    if (status.type === "IN_GAME" && status.game === "cz" && status.seatMemberIds.includes(room.hostId)) {
+      const seat = room.members.find(m => m.id === room.hostId)?.activeSeat;
+      if (seat?.game === status.game && seat.code === status.code) {
+        try { store.adapters.get(status.game)?.syncWaitingHost?.(status.code, seat); }
+        catch (error) {
+          // Party ownership is already persisted; retry the child update next publish.
+          console.warn("猜字解底候场房主同步失败", status.code, error);
+        }
+      }
+    }
     reclaims.get(room)?.refresh();
     const next = store.publicView(room);
     const prev = lastViews.get(room.code);

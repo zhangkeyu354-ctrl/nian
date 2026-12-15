@@ -26,6 +26,27 @@ describe("CZ-only Party compatibility",()=>{
     expect(room.state?.phase).toBe("CLUES");
     expect(adapter.join!(entry.code,"局中迟到")).toBe(null);
   }));
+  it("broadcasts a verified waiting-room host transfer, not a stale credential or a change mid-game",()=>fixture(store=>{
+    const adapter=czParty(store);
+    const people=Array.from({length:5},(_,i)=>({name:"玩家"+i}));
+    const entry=adapter.start(people,{addBots:0,short:true,hostIndex:0});
+    const room=store.rooms.get(entry.code)!;
+    const version=room.file.version;
+    let updates=0;
+    store.onWaitingHostChanged=()=>updates++;
+    adapter.syncWaitingHost!(entry.code,{game:"cz",code:entry.code,token:entry.seats[0].token,playerId:entry.seats[1].playerId});
+    expect(updates).toBe(0);
+    adapter.syncWaitingHost!(entry.code,{game:"cz",code:entry.code,...entry.seats[1]});
+    expect(updates).toBe(1);
+    expect(room.file.version).toBe(version+1);
+    expect(room.snapshot(entry.seats[0].playerId).players[1].host).toBe(true);
+    expect(()=>room.lobby(entry.seats[0].token,{type:"START"})).toThrow();
+    room.lobby(entry.seats[1].token,{type:"START"});
+    adapter.syncWaitingHost!(entry.code,{game:"cz",code:entry.code,...entry.seats[2]});
+    expect(updates).toBe(1);
+    expect(room.file.hostId).toBe(entry.seats[1].playerId);
+    expect(room.state?.phase).toBe("CLUES");
+  }));
   it("keeps first seated player when Party host waits off-table and keeps ordinary name limit",()=>fixture(store=>{
     const adapter=czParty(store);
     const launch=adapter.start([{name:"玩家甲"},{name:"玩家乙"}],{addBots:0,short:true,hostIndex:-1});

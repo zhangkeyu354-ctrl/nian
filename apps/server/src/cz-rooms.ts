@@ -104,6 +104,7 @@ export class CzRoomStore{
     return selected;
   };
   onSaved?:(r:CzRoom)=>void;
+  onWaitingHostChanged?:(r:CzRoom)=>void;
   rooms=new Map<string,CzRoom>();
   touched=new Map<string,number>();
   constructor(private dir:string){
@@ -139,6 +140,21 @@ export class CzRoomStore{
   save(r:CzRoom){
     const path=join(this.dir,r.code+".json");
     writeFileSync(path+".tmp",JSON.stringify(r.file));renameSync(path+".tmp",path);this.touched.set(r.code,Date.now());this.onSaved?.(r);
+  }
+  syncWaitingHost(code: string, seat: {playerId: string; token: string}) {
+    const room = this.rooms.get(code);
+    if (!room || room.state || room.file.hostId === seat.playerId || room.idByToken(seat.token) !== seat.playerId)
+      return;
+    const previous = room.file.hostId;
+    room.file.hostId = seat.playerId;
+    room.file.version++;
+    try { this.save(room); }
+    catch (error) {
+      room.file.hostId = previous;
+      room.file.version--;
+      throw error;
+    }
+    this.onWaitingHostChanged?.(room);
   }
   remove(r:CzRoom){
     if(r.timer)clearTimeout(r.timer);
@@ -176,6 +192,7 @@ export function attachCz(io:Server,dataDir:string,opts:{maxRooms:number;idleMs:n
     },Math.max(0,deadline-Date.now())).unref();
   };
   store.onSaved=schedule;
+  store.onWaitingHostChanged=broadcast;
   const update=(r:CzRoom)=>{store.save(r);broadcast(r);};
   for(const r of store.rooms.values())schedule(r);
   const find=(code:unknown)=>store.rooms.get(typeof code==="string"?code.toUpperCase():"")??fail("没有找到这个房间，请检查房号。");

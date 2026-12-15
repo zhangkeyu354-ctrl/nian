@@ -39,6 +39,7 @@ export const czParty = (store: CzRoomStore): PartyAdapter => ({
     store.save(room);
     return seat;
   },
+  syncWaitingHost: (code, seat) => store.syncWaitingHost(code, seat),
   result(code) {
     const room = store.rooms.get(code);
     if (room?.state?.phase !== "FINISHED") return null;
