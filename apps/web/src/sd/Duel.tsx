@@ -87,13 +87,17 @@ function preloadArt() {
   const names = [
     ...[1, 2, 3].flatMap((l) => COLORS.flatMap((c) => [1, 2].map((v) => `${ART}card-l${l}-${c}-${v}`))),
     ...COLORS.map((c) => `${ART}token-${c}`), `${ART}token-gold`, `${ART}back-l1`, `${ART}back-l2`, `${ART}back-l3`,
+    ...[1, 2, 3].flatMap((l) => ["wild", "plain"].map((f) => `${SD_ART}card-l${l}-${f}`)),
+    ...Array.from({ length: 12 }, (_, id) => `${SD_ART}royal-${id}`),
+    ...["token-pearl", "token-glass", "scroll", "bag", "crown", "board", "cf-card", "cf-back"].map((n) => SD_ART + n),
   ];
   for (const n of names) { const im = new Image(); im.decoding = "async"; im.src = n + ".webp"; }
 }
-/** 筹码：五色和黄金用经典版的图，珍珠用 CSS 画 */
+/** 筹码与飞行动画共用美术路径。 */
+const tokenArt = (c: Token) => `${c === "pearl" || c === "glass" ? SD_ART : ART}token-${c}.webp`;
 function Tok({ c, n, size = "md", dim }: { c: Token; n?: number; size?: "xs" | "sm" | "md" | "lg"; dim?: boolean }) {
   return (
-    <span className={`gm-chip sd-tok ${size} t-${c}${dim ? " dim" : ""}`} style={c === "pearl" || c === "glass" ? undefined : { backgroundImage: `url(${ART}token-${c}.webp)` }}>
+    <span className={`gm-chip sd-tok ${size} t-${c}${dim ? " dim" : ""}`} style={{ backgroundImage: `url(${tokenArt(c)})` }}>
       {n !== undefined && <b>{n}</b>}
     </span>
   );
@@ -185,7 +189,7 @@ function Royal({ id, size = "m", onClick }: { id: number; size?: "s" | "m" | "l"
   const r = ROYALS[id];
   const inner = (
     <>
-      <span className="sd-royal-art" style={{ backgroundImage: `url(${ART}noble-${[1, 4, 6, 9, 0, 2, 3, 5, 7, 8, 1, 4][id]}.webp)` }} />
+      <span className="sd-royal-art" style={{ backgroundImage: `url(${SD_ART}royal-${id}.webp)` }} />
       <b className="gm-pts">{r.points}</b>
       {r.ab.length > 0 && <span className="sd-ab">{r.ab.map((a) => <i key={a}>{AB_ICON[a]}</i>)}</span>}
     </>
@@ -492,7 +496,7 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
     const gemSlot = (i: number, g: Token) => q(i === me ? `[data-mygem="${g}"]` : `[data-seat="${i}"] [data-og="${g}"]`);
     const gemRect = (i: number, g: Token) => gemSlot(i, g)?.getBoundingClientRect() ?? seatRect(i);
     const bagRect = () => rectOf("[data-bag]") ?? prev.bag;
-    const tokHtml = (g: Token) => `<span class="gm-chip sd-tok md t-${g}" style="${g === "pearl" || g === "glass" ? "" : `background-image:url(${ART}token-${g}.webp)`}"></span>`;
+    const tokHtml = (g: Token) => `<span class="gm-chip sd-tok md t-${g}" style="background-image:url(${tokenArt(g)})"></span>`;
     let delay = 0;
     for (const e of fresh) {
       if (e.t === "take" || e.t === "privilege") {

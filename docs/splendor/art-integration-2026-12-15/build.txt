@@ -1,0 +1,137 @@
+
+> dbd-boardgame-private@0.2.2 build
+> vite build --config apps/web/vite.config.ts
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 687 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/web/index.html                               9.45 kB │ gzip:   3.61 kB
+dist/web/assets/FeelDemo-CI_Uspc5.css             2.86 kB │ gzip:   1.03 kB
+dist/web/assets/MobilePreview-BbSlgr20.css        4.64 kB │ gzip:   1.54 kB
+dist/web/assets/ArtPreview-BoneXbeS.css           7.03 kB │ gzip:   2.29 kB
+dist/web/assets/App-z63YWmRB.css                  9.59 kB │ gzip:   3.15 kB
+dist/web/assets/BoardFx-C11DJmD_.css              9.98 kB │ gzip:   2.54 kB
+dist/web/assets/Duel-DXRkRoz9.css                14.02 kB │ gzip:   3.77 kB
+dist/web/assets/ReflexRace-D1AF1AEs.css          17.55 kB │ gzip:   4.80 kB
+dist/web/assets/Tucano-xSgtZySH.css              18.70 kB │ gzip:   4.92 kB
+dist/web/assets/Codenames-CaeJmCXV.css           19.87 kB │ gzip:   5.13 kB
+dist/web/assets/Flip7-CnrWY2Yk.css               21.23 kB │ gzip:   5.50 kB
+dist/web/assets/MiaoDian-z8QZ3Afm.css            22.36 kB │ gzip:   5.48 kB
+dist/web/assets/BlackA-D5o2YjdE.css              22.50 kB │ gzip:   5.93 kB
+dist/web/assets/WitsWagers-Clqip52b.css          22.50 kB │ gzip:   5.30 kB
+dist/web/assets/Presages-Cm7sa1X3.css            22.83 kB │ gzip:   6.14 kB
+dist/web/assets/CriminalDance-SKWu9oPx.css       23.22 kB │ gzip:   6.09 kB
+dist/web/assets/SoClover-Cmgf9NyS.css            26.75 kB │ gzip:   6.62 kB
+dist/web/assets/DoodleDash-DndBbc-d.css          26.91 kB │ gzip:   6.46 kB
+dist/web/assets/JinxO-BAKLUy9k.css               28.21 kB │ gzip:   6.32 kB
+dist/web/assets/Twins-Uva_HJC-.css               28.25 kB │ gzip:   7.06 kB
+dist/web/assets/Dnup-sFDlOSbO.css                29.16 kB │ gzip:   7.49 kB
+dist/web/assets/WitchTown-CSwOuwW2.css           29.34 kB │ gzip:   6.21 kB
+dist/web/assets/WordMahjong-DiisW_Vv.css         29.44 kB │ gzip:   7.03 kB
+dist/web/assets/Uno-DJSJSUwD.css                 29.56 kB │ gzip:   7.40 kB
+dist/web/assets/Splendor-DlTr0HM0.css            29.72 kB │ gzip:   7.13 kB
+dist/web/assets/SkullKing-BcLn0rvm.css           30.86 kB │ gzip:   7.44 kB
+dist/web/assets/Decrypto-Cqt1HOVi.css            32.35 kB │ gzip:   7.65 kB
+dist/web/assets/HuaWuYu-DJGXL09o.css             34.28 kB │ gzip:   8.17 kB
+dist/web/assets/BossFighters-DwLkDTX1.css        35.13 kB │ gzip:   8.43 kB
+dist/web/assets/ImTheBoss-lBUioWCz.css           36.04 kB │ gzip:   8.44 kB
+dist/web/assets/Spots-SN8iiaf9.css               36.06 kB │ gzip:   8.51 kB
+dist/web/assets/NightNinja-cL_42ro_.css          36.16 kB │ gzip:   8.46 kB
+dist/web/assets/Rummikub-Cz_H2VX_.css            36.72 kB │ gzip:   8.95 kB
+dist/web/assets/Cabo-A9VXkM2k.css                37.71 kB │ gzip:   8.14 kB
+dist/web/assets/DyingMessage-Bu-04PQR.css        40.81 kB │ gzip:   9.82 kB
+dist/web/assets/SixNimmt-v5iltfi_.css            42.32 kB │ gzip:  10.09 kB
+dist/web/assets/Kariba-lETKubIL.css              44.36 kB │ gzip:  10.46 kB
+dist/web/assets/SodaSmugglers-B8XzB7J3.css       45.19 kB │ gzip:   9.85 kB
+dist/web/assets/LiarsTavern-DYDzxWkZ.css         47.55 kB │ gzip:  11.31 kB
+dist/web/assets/nd-BYCgBr9-.css                  56.30 kB │ gzip:  11.40 kB
+dist/web/assets/Menace-BLhpCV2J.css              58.04 kB │ gzip:  13.02 kB
+dist/web/assets/CrimeScene-j13HQxma.css          60.84 kB │ gzip:  14.61 kB
+dist/web/assets/MagicalAthlete-qtE6VhLJ.css      61.61 kB │ gzip:  13.69 kB
+dist/web/assets/Xiabaiwang-BHQnFfN3.css          63.32 kB │ gzip:  13.66 kB
+dist/web/assets/data-gEMhPN2B.css                63.48 kB │ gzip:  11.91 kB
+dist/web/assets/zcool-xiaowei-Bq1oI6jV.css       88.06 kB │ gzip:  31.18 kB
+dist/web/assets/zcool-kuaile-C0cB8FFH.css        88.69 kB │ gzip:  31.49 kB
+dist/web/assets/DrawingParty-g1RRlnXr.css        98.07 kB │ gzip:  20.86 kB
+dist/web/assets/index-xl2-LkVX.css              206.48 kB │ gzip:  45.23 kB
+dist/web/assets/seen-WrLpn7ax.js                  0.79 kB │ gzip:   0.47 kB
+dist/web/assets/KickButton-yIyloHiC.js            0.88 kB │ gzip:   0.53 kB
+dist/web/assets/MotionIcon-BphxhV7y.js            0.89 kB │ gzip:   0.57 kB
+dist/web/assets/feel-CGJmmT18.js                  1.49 kB │ gzip:   0.87 kB
+dist/web/assets/card-art-Cyivi-ia.js              1.53 kB │ gzip:   0.66 kB
+dist/web/assets/Gallery-CPga4tvf.js               1.91 kB │ gzip:   0.88 kB
+dist/web/assets/vfx-meta-Csr8sj6f.js              2.00 kB │ gzip:   0.78 kB
+dist/web/assets/feel-Bv2WE3vD.js                  2.98 kB │ gzip:   1.39 kB
+dist/web/assets/TokenRoomLifecycle-BGfUlXHD.js    5.03 kB │ gzip:   2.01 kB
+dist/web/assets/Polish-DTnRYvuh.js                7.03 kB │ gzip:   3.12 kB
+dist/web/assets/FeelDemo-C3t68B2H.js              8.26 kB │ gzip:   3.17 kB
+dist/web/assets/jsx-runtime-Wy9s6hX0.js           8.91 kB │ gzip:   3.39 kB
+dist/web/assets/GameLobby-C-dLkvu8.js            11.05 kB │ gzip:   4.85 kB
+dist/web/assets/SiteStatus-CWubrAoJ.js           11.39 kB │ gzip:   4.93 kB
+dist/web/assets/ReflexRace-CW228cI1.js           17.78 kB │ gzip:   6.52 kB
+dist/web/assets/data-Boo1XzuN.js                 17.96 kB │ gzip:   5.18 kB
+dist/web/assets/WitsWagers-C7b1gvYS.js           24.09 kB │ gzip:   8.21 kB
+dist/web/assets/SoClover-DTvodQgL.js             25.62 kB │ gzip:   9.33 kB
+dist/web/assets/BoardFx-CoKA8UAL.js              26.68 kB │ gzip:   9.58 kB
+dist/web/assets/JinxO-CsL-DcQj.js                27.53 kB │ gzip:   9.26 kB
+dist/web/assets/Presages-BPEagROw.js             28.73 kB │ gzip:   9.72 kB
+dist/web/assets/Flip7-8ExVSper.js                29.15 kB │ gzip:   9.44 kB
+dist/web/assets/Kariba-DnpNvYdt.js               30.35 kB │ gzip:  11.33 kB
+dist/web/assets/Codenames-54IdUvBp.js            30.50 kB │ gzip:  10.83 kB
+dist/web/assets/Decrypto-DjaoHyad.js             32.19 kB │ gzip:  10.52 kB
+dist/web/assets/Mock-BHklZQ_E.js                 32.36 kB │ gzip:  10.89 kB
+dist/web/assets/CriminalDance-B4x47Lkw.js        32.66 kB │ gzip:  11.23 kB
+dist/web/assets/BlackA-QknkJED0.js               33.21 kB │ gzip:  11.74 kB
+dist/web/assets/Rummikub-DQlqgVW2.js             33.26 kB │ gzip:  11.74 kB
+dist/web/assets/MiaoDian-nzs6rDA6.js             33.28 kB │ gzip:  10.67 kB
+dist/web/assets/NaodongScale-BTGFQT2N.js         33.43 kB │ gzip:  11.59 kB
+dist/web/assets/Tucano-BOFEBLlL.js               33.65 kB │ gzip:  11.77 kB
+dist/web/assets/Dnup-BL5GKbsH.js                 33.76 kB │ gzip:  11.66 kB
+dist/web/assets/LiarsTavern-DDa9OYhy.js          36.85 kB │ gzip:  13.09 kB
+dist/web/assets/Uno-BFd8eD1a.js                  40.34 kB │ gzip:  14.11 kB
+dist/web/assets/SkullKing-Br0zRgOJ.js            45.15 kB │ gzip:  15.39 kB
+dist/web/assets/SixNimmt-DQxenaL0.js             45.42 kB │ gzip:  15.56 kB
+dist/web/assets/DyingMessage-DMOu_sqo.js         46.48 kB │ gzip:  14.39 kB
+dist/web/assets/Cabo-DAW2W5UE.js                 47.54 kB │ gzip:  16.30 kB
+dist/web/assets/ImTheBoss-o_q0gq_0.js            48.78 kB │ gzip:  14.97 kB
+dist/web/assets/SodaSmugglers-BGFamqcv.js        50.29 kB │ gzip:  15.75 kB
+dist/web/assets/NightNinja-BcVphH4X.js           54.55 kB │ gzip:  17.58 kB
+dist/web/assets/WitchTown-BHO_1k8J.js            56.38 kB │ gzip:  18.64 kB
+dist/web/assets/Spots-DuKlPskM.js                56.62 kB │ gzip:  20.02 kB
+dist/web/assets/Menace-rJYXYrwY.js               57.75 kB │ gzip:  20.16 kB
+dist/web/assets/Splendor-3QvYKnLn.js             62.65 kB │ gzip:  20.80 kB
+dist/web/assets/Twins-BZ8oetTQ.js                63.00 kB │ gzip:  14.77 kB
+dist/web/assets/Xiabaiwang-HJcSlXZ-.js           63.15 kB │ gzip:  22.35 kB
+dist/web/assets/MobilePreview-hnVR-bTW.js        66.22 kB │ gzip:   7.11 kB
+dist/web/assets/DoodleDash-DqVbunvO.js           66.51 kB │ gzip:  28.03 kB
+dist/web/assets/Duel-D2HyT1n4.js                 73.69 kB │ gzip:  21.71 kB
+dist/web/assets/DrawingParty-B7XBwdi5.js         74.01 kB │ gzip:  24.07 kB
+dist/web/assets/CrimeScene-CNKfNems.js           78.54 kB │ gzip:  25.11 kB
+dist/web/assets/WordMahjong-DvCsDT0G.js          91.34 kB │ gzip:  36.07 kB
+dist/web/assets/MagicalAthlete-DlpnDuAw.js      109.42 kB │ gzip:  39.26 kB
+dist/web/assets/HuaWuYu-BwxPL1Of.js             117.66 kB │ gzip:  35.73 kB
+dist/web/assets/Token-5ADAN0vO.js               138.89 kB │ gzip:  22.92 kB
+dist/web/assets/App-D4p70NHG.js                 151.88 kB │ gzip:  46.60 kB
+dist/web/assets/BossFighters-CyHQCG5C.js        220.82 kB │ gzip:  86.73 kB
+dist/web/assets/src-C9M5nXlZ.js                 369.18 kB │ gzip:  44.19 kB
+dist/web/assets/ArtPreview-DPgd6rjD.js          482.25 kB │ gzip:  55.00 kB
+dist/web/assets/index-DCOcddkY.js               594.40 kB │ gzip: 203.09 kB
+
+[INEFFECTIVE_DYNAMIC_IMPORT] apps/web/src/SiteFeedback.tsx is dynamically imported by apps/web/src/main.tsx but also statically imported by apps/web/src/GameHall.tsx, dynamic import will not move module into another chunk.
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 25.58s
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 24.7s of this 25.6s build (97%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin vite:prepare-out-dir renderStart (68%, 17.3s, 1 call)
+Additional callback time came from the callbacks below and from callbacks under 1s.
+2 callbacks are listed without a time. Their calls overlapped, so the time inside one call includes work from other calls. To find their cost, profile the build with `node --cpu-prof`:
+  - plugin vite:asset load (182 calls)
+  - plugin @tailwindcss/vite:generate:build transform (77 calls)
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.

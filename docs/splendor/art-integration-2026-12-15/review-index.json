@@ -1,0 +1,961 @@
+{
+  "total_screenshots": 93,
+  "screenshots": [
+    {
+      "file": "docs/splendor/screens-duel/cf-390/单人-03-对局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "2c68d4f6dbdc110c46a247ef2207903e408e7afcb18f50d1632497b7ae8a233a",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/单人-人机行动后.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "16c9752f1cfda455be1ac690ea85a531aa4c2b074cb83d6ac91bded1498a694b",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-01-进房.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "9ca95d65353e6e538389f423ea1cfadc6b294781a3bc2ee847ffa94b872ddb46",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-02-房间.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "46dc45a620756fac5ef8b6273f0e6b06b158e86a20c1995a91e991aaf9e53599",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-025-开局发牌.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "3d5c1e7e9d4803c05d4b09db3889dcc69f34a40b2e4dbe4a03e1460a81207dc2",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-026-开局先手.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "cdeafe7fad4af7025a117f5b8d83847be6b721556b43d8cb7bfb659c27d5831f",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-03-对局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "97c6da30b3be6b72ee0987fa15db41a5bbc6a1f54f347d29c06367657f41d2d8",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-05-买牌面板.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "7d11a6ca1f623b421036574cccae482727cfd3bf952be1ee1186755cd31a2eb1",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-06-盲扣牌堆.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "2b37e78660408ae22f0b90e4f0ef470e9f796b54656b8bbc7e0675adf7a50b1c",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-075-结束横幅.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "cf1070eadbbf40f7ab2b9293b181b87795e157e2205e91522d4468bd2b1d152f",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-08-用特权.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "1246b96afef1caafd1c070c5b2b0628047fd298fa66a183c82647432216e8ed0",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-08-结算.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "ff3d147563912000148f5853f080c6beadce5691005f0c69387117131e3e3889",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-10-百搭放列.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "66cde57d89d8785365edf305c9b03927e2e1e2fee003cc5f6c66eafe2146ac04",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-12-皇室卡.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "905bde829306686ffaa60b53612de956c23dd0f212938d5da97433f4d72425b1",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/房主-18-赝品商面板.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "27ceafa4be1ec14bb257cd0e0a3c8d4af0b486740d53967747c9b1a830cb28f2",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-026-开局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "437de0f8dad2fb9178d6d964400b8aa124bf44fd267aa7d703043f7362686cf6",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-02b-赝品商已开.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "ba2f2b87931a67b53aba023131d173cc34e2c3cb3f5997184b2bef45bbbc3281",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-03-对局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "cd943c0885f397ef4690cff1f3ae8503d4deb1f8a16cbe115c5880520455e571",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-04-选直线.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "2df7aea40484d3f067f08296348047bd007998ce519c22d15a977bb1591aed1d",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-07-退回筹码.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "7768b2f3273cd7752f37e98e2fbc5b2b6efb49a7bb26d9ed690ddaac2e67be11",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-08-结算.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "77c3d0f7242d9b9d36208e1940c031befb8b289d3ef980f3eb69a713ac32ee58",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-11-拿对手宝石.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "429b850bcd637cb503ebc661d1ba934c0253fd47bb6e461d80304555872f9b73",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-13-能力拿同色.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "654ffd2fde86cd3970f266f9813cdb9ca80fa88077cefa9cbfaa18de129a78f8",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-16-回合结束能力.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "bd20f26a79aeb51f928b494a8b81c78503db9c4d26c31e88a958873ce9392bb3",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-390/玩家-17-偷看选牌.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "3d51d29d04d1bdfbff292468db2fb0607fca47c9bccc0821291461c5c2c0ad94",
+      "case": "cf390",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/单人-03-对局.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "37b80cad40802e51c9da9d09f789ee138c2cdee73a3e4b421172765689ccbe6c",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/单人-人机行动后.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "750066d0feb1318c54276083ef80986cc96302808268f4ce00f19ce1825faccc",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-01-进房.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "3b1cb6cb88ed193648fd3ee573139bf375c2a9413d47d320fb9a33b7919e99ae",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-02-房间.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "8187c955649a33f9c499c10dfc879597b2c907d84131af3167d4ed8619314ece",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-025-开局发牌.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "dac12c8bad7065bf6d94ade263271d076296205cf2ce769af44d3ec26048d630",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-026-开局先手.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "22568f3be9dffc3ce7cc7d7f0bc86d6d9fb57b5081bdf5b13da8757e9baa1c5e",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-03-对局.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "a05c7b2f9d750f94a1c364c219a3e42568ab2fca1e06aaa087a829531bed54f5",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-04-选直线.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "06a8f427cec236c5985fba9ce15622e86c33f7ecbed385fc659a04b15fa1e896",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-06-盲扣牌堆.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "7a8419c8d80d9cd0a20c0cffb7718c925e91d79529d7593450c0a70a570b4f10",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-075-结束横幅.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "f9daa1c4ddafbab4f57aad70a0d61231c51df5ac134368ee1ea0e4b2d3360895",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-08-结算.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "cc6a332a989c7799b32c343faf2f70d41e601fbbc9a185b7f3c1ffb3cdae2233",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-10-百搭放列.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "1460f226f313fbb442c16ff5d4e04b40d0c6ee0b7b78f34f64e74b0fed7b08e0",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-13-能力拿同色.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "211fb722f77e42cc7927153b1a0f7485be45b8098c3137ac38802c78134a0a93",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-15-拿赝品商.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "65c239ed4298098339e0ec842088faa44492fa3a4bf476b974bd535dade50b07",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/房主-18-赝品商面板.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "71b93b1cbc8a5b47c990c0bbc463286c83585bd563df0762626c4714831c279e",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-026-开局.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "68aa8e9a7f22e83de28e36013d21037d8ee432f029d33099a1b07ddce918a0a3",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-02b-赝品商已开.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "fe00e71c46d80632d2fc7c8c4e49e0a01ee195f9f4d739fbbab896a7566be5bd",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-03-对局.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "7ef49d433c6220df4cbea3bc1bceff5dadc17edae3f9b9fac8f70e870e7e5946",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-05-买牌面板.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "b6a6f3714e36180e5c0f47f45020d04e84956d2274fbddc8c16ee3dfce4d300c",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-07-退回筹码.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "e84fd93452ce9c95d6da7167359658e0a3405547aad4006c52dd435edd3e5286",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-08-用特权.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "a00a290b6f6fa2a31c2e4470ab0f40758b9c298788d2d44d74958461b0f687bf",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-08-结算.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "df47a0687dd117b0528e62acf551b533bd777a190db7b7fd519431cf4fa71da0",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-11-拿对手宝石.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "e52232a23a4439e40859f2662cd730fa7ac2377d2ae5f6d49ea6730208ffe9f9",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-12-皇室卡.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "1470f09e47a5eb276b642aab4560c50d030e0cb4369150cb1c0f6602f51a9c81",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/cf-360/玩家-16-回合结束能力.png",
+      "size": [
+        720,
+        1480
+      ],
+      "sha256": "f6bb7c30192ef5dfb0b6a96d2f2d4958cb680d57d83a8191b61d0dff3d441947",
+      "case": "cf360",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/单人-03-对局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "61177cfc824a20f0aea3fee22892a8b7971ca902e1789e8f799292990be471ea",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/单人-人机行动后.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "8f639c2cc66bde7fcef9d58aa977a96b12b9f5e8c4ad4b9cce16641a9abe4b3b",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-01-进房.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "dc9c0f2fdeca220c0288b7214463236f3e9d60626f1fd7f372eda6e94d3be774",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-02-房间.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "6c9a99299184d0bd43057984791d8fcdcee42a4073f4c01740b09c102dbb8915",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-025-开局发牌.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "e2a4e58421d037ed21cbbafc6d3276dde111d0f50044c1e16973f551d1377219",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-026-开局先手.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "41b5f91c4e0aaa34182f879971d65372eb0984520bd21f839d0cc6d1806669d2",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-03-对局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "7eb3dab6dea7c20507f8d73834ffbba3dea18d21b12a81f0b63c3f55d7a0d33d",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-06-盲扣牌堆.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "e58fa4b6b536068a2b5019f923cc1d049b02395ce6323f25d7dc17097c9f7f0d",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-075-结束横幅.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "2c53033eaed52ee328a3067f9cd0adde5dad460d816f5be1d15b5a8a263a4918",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-08-结算.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "5683a3c8d568acb16eda377fc9bbeb797454405b56a1a8fcc7865da9364f1eda",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-11-拿对手宝石.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "f81a621018097061156d097e9ae2330ff74ac32b565edbd050a8946828bfa0cc",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-12-皇室卡.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "f5e11c1f71b4b44606c0f38035331b38319adc83eaedf51d44838322831a918f",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/房主-13-能力拿同色.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "651429be374ec7a65e90ad1258b64a15eb7f8555067e6003db1eeea781ff4cc2",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/玩家-026-开局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "25a91605dccc0b81ed1c0c1126826829ec6218b96666b217367ac1a9b665b554",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/玩家-03-对局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "6f016101639e48cbf587f3d55706e4ed9044e27b020f173b245c27c15e0ddd90",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/玩家-04-选直线.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "4f6bbdb391869f2a06c9fcb66f1aee3029faab985b277ba0c69b00d9e2e983bb",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/玩家-05-买牌面板.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "1b7195344bcae3a5dcd3612888f8e7df3c7b0b5a83ca87f1255db4e9f39535ab",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/玩家-07-退回筹码.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "c9f30d3c22606bd3e5aa9badc5db930c776de533e7a2c9bd46d2307ce69ade9b",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/玩家-08-用特权.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "ae75ec0c696c2906406cb3abf9c57c49b5eb01caab266ab9a7f106e4054ec679",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/玩家-08-结算.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "cbf1dc1c233c03df0ae65c771f593ed99d9115fb7b6b7dd353e48faaeb6a3814",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens-duel/base/玩家-10-百搭放列.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "4f51f8da3236e58afb3e704db2e4be9bbe2737c234b5597756507c4d7f3ef06b",
+      "case": "base",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-01-进房.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "1a2497c03c11abe40515ead079fb17734f67db38240c2cadd699ff12428df9be",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-02-房间.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "dbcaa930e6fd754918c9ab2d2ed543522721a4eacfd63bf853db3b75632cbe95",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-025-开局发牌.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "80027b9a056898fcb58e991fe2cf8ba72c98f08e484079253069d4c133b9ae70",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-026-开局先手.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "12495b5d7b7877cd6f197d682bd51ee3e8ad372bc092943ef3eae1ff04bb3309",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-03-对局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "4686e998ed40abd236777ceee65b9f3de6e59dcc8680a6161500c9957e927a7d",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-04-选宝石.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "5ecfb2d65ccb63561f3ec8da7eb6f53c3ad256fa1f0ef4caa31a37939567b42e",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-05-买牌面板.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "31d6e0f26edcd6e52ae38e4f8e613032fecdbdee6ede00820f4c34d06bbdd1ba",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-06-盲扣面板.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "f14d701f2ed6cc80e4598d91d50c05568203a7373c9a84bb3fc0cff814ce2a95",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-07-退回宝石.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "09e43984e1889e2ff4c8543c6d0a27c762eef4c9f7132a1f0f5be98df143004d",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-075-结束横幅.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "29fa0b9a6a74eb78d0061d2e6abe0e7e5d72a083f21fcf07c46b90ec9410507e",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-08-结算.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "8fc3e30c9a79c917fcf6695c35f059dc89fc9558f39b5c56f5b4985ae19b190e",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/房主-09-放要塞.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "78e3fede28d81491a55894f0287016b428dfa41c38ca9b4ce141a4ee9ec075fb",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/旁人-局中打开链接.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "e961223403dd0c195c6d55710965762b88f380c072149f34471f07e28d1b9bbb",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-02b-要塞已开.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "133c1de3c6767f2fb50f220873abdb2f6687f1e0f664c745cd10a747dd2aef0a",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-03-对局.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "d39e877bbd3ff08a5d8e7ff4856296f558fdedb7a4c22200544fcb2497b5a359",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-04-选宝石.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "fdca1c51ef17178472dea4b9b7ead9a0ff1e6a100cfb9ce371ce3c0faeb8acbd",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-05-买牌面板.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "db2d8460f1d2208f1fbd67b12050c14257f0ea5689ed4336fe6248ea36afe5d2",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-06-盲扣面板.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "7ec24e532277b0ade067418c119723436a16498ed76fba864c255d239d4f9d05",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-07-退回宝石.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "c6c571b0038faa982c77c65ae8c214f913479c40ea2a2f68b1cb447c99fbc15c",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-08-结算.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "3bc3938561a5b135da25d8f5f6e17d51f056337a230367d0a48ff2048d621fff",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-09-放要塞.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "da9199c80e55bc365bd03bc56ffa0a91dc6e99ee0781d502bbff026b0f2c5a99",
+      "case": "gm",
+      "visually_reviewed": true
+    },
+    {
+      "file": "docs/splendor/screens/玩家-10-征服.png",
+      "size": [
+        780,
+        1688
+      ],
+      "sha256": "289552d7158e2fe4b1f6d17ea51063b1d3eab4ff49f378c1921c4c52b7a8a2cb",
+      "case": "gm",
+      "visually_reviewed": true
+    }
+  ],
+  "representatives": [
+    {
+      "file": "docs/splendor/art-integration-2026-12-15/01-duel-360.png",
+      "sha256": "a05c7b2f9d750f94a1c364c219a3e42568ab2fca1e06aaa087a829531bed54f5",
+      "bytes": 1068229,
+      "source": "docs/splendor/screens-duel/cf-360/房主-03-对局.png"
+    },
+    {
+      "file": "docs/splendor/art-integration-2026-12-15/02-counterfeiter.png",
+      "sha256": "27ceafa4be1ec14bb257cd0e0a3c8d4af0b486740d53967747c9b1a830cb28f2",
+      "bytes": 454166,
+      "source": "docs/splendor/screens-duel/cf-390/房主-18-赝品商面板.png"
+    },
+    {
+      "file": "docs/splendor/art-integration-2026-12-15/03-royals.png",
+      "sha256": "905bde829306686ffaa60b53612de956c23dd0f212938d5da97433f4d72425b1",
+      "bytes": 568224,
+      "source": "docs/splendor/screens-duel/cf-390/房主-12-皇室卡.png"
+    },
+    {
+      "file": "docs/splendor/art-integration-2026-12-15/04-forts.png",
+      "sha256": "289552d7158e2fe4b1f6d17ea51063b1d3eab4ff49f378c1921c4c52b7a8a2cb",
+      "bytes": 514607,
+      "source": "docs/splendor/screens/玩家-10-征服.png"
+    }
+  ]
+}

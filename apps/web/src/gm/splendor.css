@@ -452,8 +452,7 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 /* ---------- 要塞模块 ---------- */
 .gm-fort { position: absolute; left: 3px; bottom: 22%; z-index: 3; display: flex; gap: 1px; padding: 2px 3px; border-radius: 6px;
   background: rgba(10, 18, 20, .78); box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 0 0 1px var(--tone); animation: gm-fort-in .32s cubic-bezier(.2, 1.6, .4, 1); }
-.gm-fort i, .gm-fort-fly { display: block; width: 8px; height: 10px; background: var(--tone);
-  clip-path: polygon(0 0, 25% 0, 25% 22%, 40% 22%, 40% 0, 60% 0, 60% 22%, 75% 22%, 75% 0, 100% 0, 100% 100%, 0 100%); }
+.gm-fort i, .gm-fort-fly { display: block; width: 8px; height: 10px; background: center / contain no-repeat; }
 .gm-card.l .gm-fort { left: 6px; padding: 4px 6px; gap: 3px; }
 .gm-card.l .gm-fort i { width: 16px; height: 20px; }
 .gm-fort-fly { width: 16px; height: 20px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
@@ -477,8 +476,7 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 .gm-switch small { display: block; color: var(--ink-dim); font-size: 12px; line-height: 1.5; margin-top: 2px; }
 @media (prefers-reduced-motion: reduce) { .gm-fort, .gm-card.fort-target { animation: none; } }
 .gm-me-forts { display: inline-flex; gap: 2px; align-items: flex-end; }
-.gm-me-forts i { display: block; width: 9px; height: 12px; background: var(--tone);
-  clip-path: polygon(0 0, 25% 0, 25% 22%, 40% 22%, 40% 0, 60% 0, 60% 22%, 75% 22%, 75% 0, 100% 0, 100% 100%, 0 100%); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
+.gm-me-forts i { display: block; width: 9px; height: 12px; background: center / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
 .gm-me-forts small { font-size: 10px; color: var(--ink-dim); }
 
 /* ---------- 贸易站模块 ---------- */

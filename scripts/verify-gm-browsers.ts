@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strict as assert } from "node:assert";
 import { chromium, type Page } from "playwright";
+import { assertUiShot } from "./screenshot-check.ts";
 
 const SIZE = { width: 390, height: 844 };
 const PORT = 3391;
@@ -34,11 +35,21 @@ const done: string[] = [];
 const shot = async (p: Page, name: string) => {
   if (!shots) return;
   await p.waitForTimeout(450);
-  await p.screenshot({ path: `${shotDir}/${name}.png` });
+  await p.evaluate(async () => {
+    const urls = new Set<string>();
+    for (const el of document.querySelectorAll("*")) {
+      const bg = getComputedStyle(el).backgroundImage;
+      for (const m of bg.matchAll(/url\(["']?([^"')]+)["']?\)/g)) urls.add(m[1]);
+    }
+    await Promise.all([...urls].map(async (src) => { const im = new Image(); im.src = src; await im.decode(); }));
+  });
+  await assertUiShot(p, `${shotDir}/${name}.png`);
 };
 async function phone() {
   const ctx = await browser.newContext({ viewport: SIZE, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const p = await ctx.newPage();
+  p.setDefaultTimeout(5000);
+  p.on("response", (r) => { if (r.status() >= 400 && !r.url().endsWith("/assets/pwa-lantern-192.png")) errors.push(`HTTP ${r.status()}: ${r.url()}`); });
   p.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/status of 404/.test(m.text())) errors.push("console: " + m.text()); });
   return p;
@@ -76,7 +87,7 @@ async function step(p: Page, who: string, k: number): Promise<boolean> {
     const modal = p.locator(".gm-modal .gm-discard");
     await modal.waitFor({ timeout: 4000 });
     if (!seen.has("discard")) { seen.add("discard"); await shot(p, `${who}-07-退回宝石`); done.push("退回多余宝石"); }
-    for (let i = 0; i < 10 && !(await p.getByTestId("gm-discard").isEnabled()); i++) await p.locator(".gm-step button:has-text('＋')").first().click();
+    for (let i = 0; i < 10 && !(await p.getByTestId("gm-discard").isEnabled()); i++) await p.locator(".gm-step button:enabled:has-text('＋')").first().click();
     await p.getByTestId("gm-discard").click();
     return true;
   }
@@ -186,15 +197,15 @@ try {
   await shot(host, "房主-02-房间");
   await checkLayout(host, "房间");
   if (process.env.GM_POSTS) {
-    await host.locator(".gm-switch").nth(1).click();
-    await guest.locator(".gm-switch.on").waitFor();
+    await host.locator(".gm-switch").filter({ hasText: "贸易站模块" }).click();
+    await guest.locator(".gm-switch.on").filter({ hasText: "贸易站模块" }).waitFor();
     await checkLayout(host, "房间（开贸易站）");
     await shot(guest, "玩家-02c-贸易站已开");
     done.push("开贸易站模块");
   }
   if (process.env.GM_FORTS) {
-    await host.locator(".gm-switch").click();
-    await guest.locator(".gm-switch.on").waitFor();
+    await host.locator(".gm-switch").filter({ hasText: "要塞模块" }).click();
+    await guest.locator(".gm-switch.on").filter({ hasText: "要塞模块" }).waitFor();
     await shot(guest, "玩家-02b-要塞已开");
     await checkLayout(host, "房间（开要塞）");
     await checkLayout(guest, "房间（开要塞，客人）");
@@ -212,6 +223,7 @@ try {
   let k = 0;
   let refreshed = false;
   let spectated = false;
+  let retries = 0;
   const t0 = Date.now();
   while (Date.now() - t0 < 8 * 60_000) {
     const hs = await snapOf(host);
@@ -221,7 +233,11 @@ try {
       try {
         if (await step(p, who, k++)) { acted = true; await p.waitForTimeout(250); }
       } catch (e) {
-        // 画面刚好更新导致点空：重新同步再来
+        if (++retries > 40) throw e;
+        if (retries <= 3) console.log("界面重试：", String(e).split("\n")[0]);
+        await p.keyboard.press("Escape").catch(() => {});
+        const close = p.locator(".gm-modal .gm-ghost:has-text('关闭')");
+        if (await close.count()) await close.first().click().catch(() => {});
         await p.waitForTimeout(300);
       }
     }

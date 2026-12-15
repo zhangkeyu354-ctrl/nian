@@ -145,12 +145,13 @@ function PostNeed({ i }: { i: number }) {
   );
 }
 /** 要塞颜色跟座位走 */
+const towerArt = (seat: number) => `${ART}tower-${seat % 4}.webp`;
 const SEAT_TONE = ["#f2c14e", "#5ab0f0", "#ef6f7a", "#8fd67c"];
 function FortBadge({ f, me }: { f: Fort; me: number }) {
   return (
     <span className={"gm-fort" + (f.seat === me ? " mine" : "")} style={{ ["--tone" as string]: SEAT_TONE[f.seat % 4] }} key={f.seat + "-" + f.n}
       aria-label={`${f.seat === me ? "你" : ""}的要塞 ${f.n} 座`}>
-      {Array.from({ length: f.n }, (_, i) => <i key={i} />)}
+      {Array.from({ length: f.n }, (_, i) => <i key={i} style={{ backgroundImage: `url(${towerArt(f.seat)})` }} />)}
     </span>
   );
 }
@@ -537,7 +538,7 @@ function Game({ net, snap, party }: { net: Net; snap: GMRoomSnapshot; party: boo
       } else if (e.t === "fort" && e.mode !== "back") {
         const cardNode = q(`.gm-market [data-card="${e.id}"]`);
         const at = cardNode?.getBoundingClientRect();
-        const tower = (seat: number) => `<span class="gm-fort-fly" style="--tone:${SEAT_TONE[seat % 4]}"></span>`;
+        const tower = (seat: number) => `<span class="gm-fort-fly" style="background-image:url(${towerArt(seat)})"></span>`;
         if (e.mode === "remove") {
           const to = seatRect(e.owner!);
           if (at && to) fly(tower(e.owner!), at, to, { delay, ms: 620, scaleTo: 0.6, arc: 80 });
@@ -944,7 +945,7 @@ function MyArea({ p, seat, forts, onReserved }: { p: ViewPlayer; seat: number; f
       <div className="gm-me-head">
         <b>你</b>
         <strong className="gm-score big"><RollingNumber value={p.points} /><small> / {WIN_POINTS}</small></strong>
-        {forts !== null && <span className="gm-me-forts" title={`手里还有 ${forts} 座要塞`} style={{ ["--tone" as string]: SEAT_TONE[seat % 4] }}>{Array.from({ length: forts }, (_, i) => <i key={i} />)}{!forts && <small>要塞都在桌上</small>}</span>}
+        {forts !== null && <span className="gm-me-forts" title={`手里还有 ${forts} 座要塞`} style={{ ["--tone" as string]: SEAT_TONE[seat % 4] }}>{Array.from({ length: forts }, (_, i) => <i key={i} style={{ backgroundImage: `url(${towerArt(seat)})` }} />)}{!forts && <small>要塞都在桌上</small>}</span>}
         <span className="gm-me-count">宝石 {total(p.gems)}/{HAND_LIMIT}</span>
         {p.nobles.length > 0 && <span className="gm-me-nobles">{p.nobles.map((id) => <NobleTile key={id} id={id} size="s" />)}</span>}
       </div>

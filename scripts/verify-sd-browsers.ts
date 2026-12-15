@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strict as assert } from "node:assert";
 import { chromium, type Page } from "playwright";
+import { assertUiShot } from "./screenshot-check.ts";
 import { lines } from "../packages/splendor-duel/src/bot.ts";
 import type { DuelView, Token } from "../packages/splendor-duel/src/index.ts";
 
@@ -17,7 +18,7 @@ const PORT = 3393;
 const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "sd-verify-"));
 const shots = process.env.SD_SHOTS === "1";
-const shotDir = "docs/splendor/screens-duel";
+const shotDir = process.env.SD_SHOT_DIR ?? "docs/splendor/screens-duel";
 if (shots) mkdirSync(shotDir, { recursive: true });
 
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
@@ -35,11 +36,21 @@ const done: string[] = [];
 const shot = async (p: Page, name: string) => {
   if (!shots) return;
   await p.waitForTimeout(450);
-  await p.screenshot({ path: `${shotDir}/${name}.png` });
+  await p.evaluate(async () => {
+    const urls = new Set<string>();
+    for (const el of document.querySelectorAll("*")) {
+      const bg = getComputedStyle(el).backgroundImage;
+      for (const m of bg.matchAll(/url\(["']?([^"')]+)["']?\)/g)) urls.add(m[1]);
+    }
+    await Promise.all([...urls].map(async (src) => { const im = new Image(); im.src = src; await im.decode(); }));
+  });
+  await assertUiShot(p, `${shotDir}/${name}.png`);
 };
 async function phone() {
   const ctx = await browser.newContext({ viewport: SIZE, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const p = await ctx.newPage();
+  p.setDefaultTimeout(5000);
+  p.on("response", (r) => { if (r.status() >= 400 && !r.url().endsWith("/assets/pwa-lantern-192.png")) errors.push(`HTTP ${r.status()}: ${r.url()}`); });
   p.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/status of 404/.test(m.text())) errors.push("console: " + m.text()); });
   return p;
@@ -80,7 +91,7 @@ async function step(p: Page, who: string, k: number): Promise<boolean> {
     case "DISCARD":
       await p.locator(".gm-discard").waitFor({ timeout: 4000 });
       await once(p, "discard", `${who}-07-退回筹码`);
-      for (let i = 0; i < 10 && !(await p.getByTestId("sd-discard").isEnabled()); i++) await p.locator(".gm-step button:has-text('＋')").first().click();
+      for (let i = 0; i < 10 && !(await p.getByTestId("sd-discard").isEnabled()); i++) await p.locator(".gm-step button:enabled:has-text('＋')").first().click();
       await p.getByTestId("sd-discard").click();
       done.push("退回多余筹码");
       return true;
@@ -276,6 +287,7 @@ try {
         if (await step(p, who, k++)) { acted = true; await p.waitForTimeout(250); }
       } catch (e) {
         fails++;
+        if (fails <= 3) console.log("界面重试：", String(e).split("\n")[0]);
         if (fails > 40) throw e;
         await p.keyboard.press("Escape").catch(() => {});
         const close = p.locator(".gm-modal .gm-ghost:has-text('关闭')");
