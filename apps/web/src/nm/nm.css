@@ -446,7 +446,7 @@
 .nm-game.coop .nm-coop { gap: 5px; padding: 6px; }
 
 /* 宽屏与横屏手机：左边牌桌，右边玩家、手牌和操作 */
-@media (min-width: 1000px), (orientation: landscape) and (max-height: 540px) {
+@media (min-width: 1000px), (orientation: landscape) and (max-height: 540px), (min-width: 860px) and (orientation: landscape) and (max-height: 700px) {
   .nm-game {
     max-width: 1180px;
     display: grid;
