@@ -1,19 +1,23 @@
-# 每天凌晨 5 点（日本时间）自动上线（用户 2026-12-15 要求，取代原来的「攒满 6 小时」规则）：
-# 1. 找出 main 上「ci 通过」的最新提交（合在一起后测试 + 构建都成功的版本）；
-# 2. 它比线上新、改动不只是文档，就用 Render Deploy Hook 部署这个提交。凌晨 5 点有人在玩也照样部署（用户 2026-12-15 要求）。
+# 每天上线一次（用户 2026-12-15/16 决定，取代原来的「攒满 6 小时」规则）：
+# 日本时间每天凌晨 5 点算新的一天。当天第一次「main 上测试通过」之后（或 5 点的定时检查跑到时），
+# 只要 main 上通过 ci 的最新版本比线上新、改动不只是文档，就用 Render Deploy Hook 部署它，有人在玩也照样部署。
+# 当天已经自动上线过一次，就不再自动上线，等第二天 5 点以后。
+# 为什么不只靠 5 点定时：GitHub 的定时任务在本仓库经常被整次跳过（2026-12-16 5 点那次就没跑），
+# 所以加上「测试通过就检查」，每天第一个推送一到就会上线。
 # 最新提交没通过 ci 时，不会上线它，而是上线它之前最近一个通过的版本。
-# 6:33 再检查一次，只为防 GitHub 定时任务漏跑；5 点已经上线的版本不会重复部署（构建约 10 分钟，6:33 时早已完成）。
-# 只改了 docs/ 或 .md 文件的不触发上线。
-# 用户自己随时可以上线：Actions 页手动运行本流程（手动运行时默认没人在玩才部署；勾 force 有人在玩也部署），
-# 或者在 Render 控制台手动部署。推 main 不再自动触发上线，提交说明里的 [急] 也不再起作用。
+# 用户自己随时可以上线：Actions 页手动运行本流程（默认没人在玩才部署；勾 force 有人在玩也部署；
+# 手动运行不受「一天一次」限制，也不占用当天名额），或者在 Render 控制台手动部署。
 # 需要仓库 Secret：RENDER_DEPLOY_HOOK（Render 服务 Settings → Deploy Hook 的网址）。
 # 规矩：没准备好上线的东西不要推到 main，放在单独分支。
 name: deploy-when-idle
 on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
   schedule:
-    # UTC 20:03 = 日本时间 05:03；UTC 21:33 = 06:33 补跑
+    # UTC 20:03 = 日本时间 05:03（GitHub 可能跳过，靠上面的 workflow_run 兜底）
     - cron: "3 20 * * *"
-    - cron: "33 21 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -27,16 +31,33 @@ concurrency:
   group: deploy-when-idle
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 200
+      # 「今天」= 日本时间（UTC+9）减 5 小时 = UTC+4 的日期，所以日本时间 0:00–4:59 还算前一天
+      - name: Which day
+        id: day
+        run: echo "key=daily-deploy-$(date -u -d '+4 hours' +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - name: Already deployed today?
+        id: done
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v4
+        with:
+          path: .daily-deploy
+          key: ${{ steps.day.outputs.key }}
+          lookup-only: true
       - name: Check and deploy
+        id: deploy
+        if: steps.done.outputs.cache-hit != 'true'
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
           GH_TOKEN: ${{ github.token }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          FORCE: ${{ inputs.force == true }}
         run: |
           if [ -z "$HOOK" ]; then echo "RENDER_DEPLOY_HOOK 未设置，跳过"; exit 0; fi
           GREEN=$(gh run list --workflow ci.yml --branch main --status success -L 1 --json headSha -q '.[0].headSha')
@@ -51,11 +72,25 @@ jobs:
           if [ -z "$V" ]; then echo "网站没响应，等下次"; exit 0; fi
           if [ "$V" = "${GREEN:0:7}" ]; then echo "已是最新的通过版本"; exit 0; fi
           if git cat-file -e "$V^{commit}" 2>/dev/null && ! git merge-base --is-ancestor "$V" "$GREEN"; then echo "线上版本比通过版本还新（或不在同一条线上），不动"; exit 0; fi
-          if [ "${{ github.event_name }}" = "schedule" ]; then echo "凌晨定时上线：不管在线人数（${ON:-?} 人）"; elif [ "${{ inputs.force }}" = "true" ]; then echo "强制部署：不管在线人数（${ON:-?} 人）"; elif [ -z "$ON" ] || [ "$ON" != "0" ]; then echo "有 ${ON:-?} 人在玩（30 分钟内有操作），等下次再部署"; exit 0; fi
           if git cat-file -e "$V^{commit}" 2>/dev/null; then
             CHANGED=$(git diff --name-only "$V" "$GREEN" | grep -v -E '^docs/|\.md$' || true)
             if [ -z "$CHANGED" ]; then echo "只改了文档，不需要上线"; exit 0; fi
           fi
-          echo "部署 ${GREEN:0:7}"
+          if [ "$MANUAL" = "true" ] && [ "$FORCE" != "true" ] && [ "${ON:-1}" != "0" ]; then
+            echo "手动运行：有 ${ON:-?} 人在玩，没勾 force，不部署"; exit 0
+          fi
+          echo "部署 ${GREEN:0:7}（在线 ${ON:-?} 人）"
           SEP="?"; case "$HOOK" in *\?*) SEP="&";; esac
-          curl -s -m 30 -X POST "${HOOK}${SEP}ref=${GREEN}" -o /dev/null -w "deploy hook HTTP %{http_code}\n"
+          CODE=$(curl -s -m 30 -X POST "${HOOK}${SEP}ref=${GREEN}" -o /dev/null -w "%{http_code}")
+          echo "deploy hook HTTP $CODE"
+          case "$CODE" in 2*) echo "deployed=true" >> "$GITHUB_OUTPUT";; esac
+      # 自动上线成功后记下「今天已上线」；手动运行不占名额
+      - name: Mark today as deployed
+        if: steps.deploy.outputs.deployed == 'true' && github.event_name != 'workflow_dispatch'
+        run: mkdir -p .daily-deploy && date > .daily-deploy/at
+      - name: Save mark
+        if: steps.deploy.outputs.deployed == 'true' && github.event_name != 'workflow_dispatch'
+        uses: actions/cache/save@v4
+        with:
+          path: .daily-deploy
+          key: ${{ steps.day.outputs.key }}
