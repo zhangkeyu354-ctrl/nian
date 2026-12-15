@@ -351,7 +351,7 @@
     width: 100%; min-height: 100dvh; display: grid; gap: 6px 12px;
     padding: 0 max(12px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     grid-template-areas: "top top" "opps table" "opps mid" "opps me";
   }
   .cb-top { grid-area: top; padding: 6px 0 0; }
@@ -580,7 +580,7 @@
   .cb-world .cb-game {
     display: grid; width: min(100%, 1320px); align-content: start; column-gap: 16px;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     grid-template-areas: "top top" "opps opps" "table me" "mid me";
   }
   .cb-world .cb-top { grid-area: top; }
@@ -623,6 +623,16 @@
 }
 .cb-world .cb-card.sm.sel::after { width: 18px; height: 18px; font-size: 11px; top: -8px; right: -8px; }
 .cb-world .cb-card.sel .cb-tag { display: none; }
+
+/* 电脑端矮屏（如 960×560、1024×600）：牌堆文字留出间距不与牌面重叠，手牌框不溢出 */
+@media (min-width: 720px) and (max-height: 660px) {
+  .cb-world .cb-game { gap: 6px; padding-bottom: 84px; }
+  .cb-world .cb-table { padding: 10px 18px 8px; gap: 18px; }
+  .cb-world .cb-pile, .cb-world .cb-drawn { gap: 8px; }
+  .cb-world .cb-pile small, .cb-world .cb-drawn small { position: relative; z-index: 2; line-height: 1.25; }
+  .cb-world .cb-me { padding: 8px 12px 10px; overflow: hidden; }
+  .cb-world .cb-row.mine { padding-top: 6px; gap: 10px; }
+}
 @keyframes cb-sel-pop { from { transform: scale(0); } }
 /* 可点但没选的牌只留淡淡的虚线，和选中的亮黄框拉开差距 */
 .cb-world .cb-me.picking .cb-card.tap:not(.sel), .cb-world .cb-opp .cb-card.tap:not(.sel) { outline: 1.5px dashed #ffffff55; outline-offset: 3px; }
