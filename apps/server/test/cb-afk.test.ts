@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CBRoomStore } from "../src/cb-rooms.ts";
+import { CBRoom, CBRoomStore, CB_MAX_PLAYERS } from "../src/cb-rooms.ts";
 
 const dirs: string[] = [];
 function makeRoom(n = 4) {
@@ -106,20 +106,34 @@ describe("卡波 挂机接替与投票", () => {
     expect(JSON.stringify(hostSnap)).not.toContain(r.file.players[2].token!);
   });
 
-  it("7. 终局后清空 kicked，移除托管人机后原玩家可重新加入下一局", () => {
-    const { r, tokens } = makeRoom(4);
+  it("7. 满房终局释放托管位，重启后旧凭证仍无效、原玩家可同房重新加入", () => {
+    const { r, tokens } = makeRoom(CB_MAX_PLAYERS);
+    const code = r.code;
+    const hostId = r.hostId()!;
+    r.file.wins[hostId] = 2;
     const oldTok = tokens[2];
     r.lobby(tokens[0], { type: "TAKEOVER", seat: 2 });
     // 模拟终局
     (r.state as { phase: string }).phase = "FINISHED";
+    expect(r.hasTakenOverToken(oldTok)).toBe(true);
+    expect(r.snapshot(null, Date.now(), oldTok).kicked).toBeUndefined();
+    expect(() => r.claim("玩家3")).toThrow("ROOM_FULL");
     // 移除托管人机
     const botId = r.file.players[2].playerId;
     r.lobby(tokens[0], { type: "REMOVE_BOT", playerId: botId });
-    // 原玩家重新加入
-    const newTok = r.claim("玩家3");
-    r.lobby(tokens[0], { type: "START" });
-    expect(r.file.kicked).toEqual([]);
-    expect(r.snapshot(null, Date.now(), oldTok).kicked).toBeUndefined();
-    expect(r.idByToken(newTok)).toBeTruthy();
+    expect(r.file.stage).toBe("lobby");
+    expect(r.state).toBeNull();
+    const restored = new CBRoom(JSON.parse(JSON.stringify(r.file)));
+    expect(restored.code).toBe(code);
+    expect(restored.file.wins[hostId]).toBe(2);
+    expect(restored.hasTakenOverToken(oldTok)).toBe(true);
+    expect(restored.idByToken(oldTok)).toBeNull();
+    const newTok = restored.claim("玩家3");
+    restored.lobby(tokens[0], { type: "START" });
+    expect(restored.file.kicked).toEqual([]);
+    expect(restored.snapshot(null, Date.now(), oldTok).kicked).toBeUndefined();
+    expect(restored.hasTakenOverToken(oldTok)).toBe(true);
+    expect(restored.idByToken(oldTok)).toBeNull();
+    expect(restored.idByToken(newTok)).toBeTruthy();
   });
 });

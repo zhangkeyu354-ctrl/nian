@@ -148,8 +148,8 @@ function Join({ net, snap }: { net: Net; snap: CBRoomSnapshot }) {
           {busy ? "加入中…" : name.trim() ? "加入房间" : "先填昵称"}
         </button>
         <button className="cb-btn cb-ghost" onClick={() => setRules(true)}>看看怎么玩</button>
-        {snap.stage === "game" && <p className="cb-note">这一场已经开始，等这场结束就能加入。</p>}
-        {(net.error || msg) && <p className="cb-error">{net.error || msg}</p>}
+        {snap.stage === "game" && snap.view?.phase !== "FINISHED" && <p className="cb-note">这一场已经开始，等这场结束就能加入。</p>}
+        {(msg || net.error) && <p className="cb-error">{msg || net.error}</p>}
       </div>
       {rules && <RulesModal rules={snap.rules} players={snap.players.length} onClose={() => setRules(false)} />}
     </div>
@@ -829,6 +829,15 @@ function Final({ net, snap, party, me }: { net: Net; snap: CBRoomSnapshot; party
   // 总分平局比最后一局得分（规则 2.7），和名次排序保持一致
   const winners = ranking.filter((i) => v.players[i].total === best && r.scores[i] === r.scores[ranking[0]]);
   const [showLast, setShowLast] = useState(true);
+  const [releasing, setReleasing] = useState(false);
+  const handledBots = !party && host ? snap.players.filter((p) => p.bot) : [];
+  async function release(playerId: string) {
+    setReleasing(true);
+    try {
+      const err = await net.lobby({ type: "REMOVE_BOT", playerId });
+      if (err) toast(err, "warn");
+    } finally { setReleasing(false); }
+  }
   useEffect(() => { cbSound(winners.includes(me) ? "win" : "flip"); feel(winners.includes(me) ? "win" : "lose", { sound: false }); }, []);
   return (
     <div className="cb-panel cb-final" data-testid="cb-final">
@@ -861,10 +870,16 @@ function Final({ net, snap, party, me }: { net: Net; snap: CBRoomSnapshot; party
         ))}
       </section>
       {!party && <a className="cb-btn cb-ghost" href="/">回大厅</a>}
+      {handledBots.length > 0 && <section className="cb-sec" aria-label="调整下一场座位">
+        <h4>调整下一场座位</h4>
+        <p className="cb-hint">释放座位会回到本房等待区，房号不变。</p>
+        {handledBots.map((p) => <button type="button" className="cb-btn cb-mini" key={p.playerId}
+          data-testid="cb-release-bot" disabled={releasing} onClick={() => void release(p.playerId)}>释放 {p.name} 的座位</button>)}
+      </section>}
       <div className="cb-final-tools" />
       <div className="cb-dock">
         {host
-          ? <button className="cb-btn cb-primary" data-testid="cb-again" onClick={() => { feel("submit"); void net.lobby({ type: "START" }); }}>再来一场</button>
+          ? <button className="cb-btn cb-primary" data-testid="cb-again" disabled={releasing} onClick={() => { feel("submit"); void net.lobby({ type: "START" }); }}>再来一场</button>
           : <button className="cb-btn cb-primary" disabled>等房主开下一场…</button>}
       </div>
     </div>

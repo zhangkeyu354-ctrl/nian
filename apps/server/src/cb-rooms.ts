@@ -40,6 +40,7 @@ export interface CBRoomFile {
   commands: Command[];
   vote?: CBVoteState | null;
   kicked?: string[];
+  formerKicked?: string[];
 }
 
 const VOTE_MS = 60_000;
@@ -119,6 +120,9 @@ export class CBRoom {
     this.file.vote = null;
     this.file.hostId = this.hostId();
   }
+  hasTakenOverToken(token: string): boolean {
+    return !!(this.file.kicked?.includes(token) || this.file.formerKicked?.includes(token));
+  }
   claim(name: string) {
     const clean = [...name.trim()].slice(0, 12).join("");
     if (!clean) fail("NAME_REQUIRED");
@@ -185,6 +189,15 @@ export class CBRoom {
       if (t === "REMOVE_BOT" && !this.file.players.some((p) => p.playerId === action.playerId && p.bot)) fail("BAD_ACTION");
       if (action.playerId === me.playerId) fail("BAD_ACTION");
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
+      if (t === "REMOVE_BOT" && over) {
+        // Reopen the same room without trying to rebuild a finished lineup with a missing seat.
+        this.file.stage = "lobby";
+        this.file.lineup = [];
+        this.file.commands = [];
+        this.file.vote = null;
+        this.state = null;
+        this.file.hostId = this.hostId();
+      }
     } else if (t === "SET_RULES") {
       const r = action.rules ?? {};
       for (const k of ["expert", "snap", "swapAny", "six"] as const) if (r[k] !== undefined && typeof r[k] !== "boolean") fail("BAD_ACTION");
@@ -203,6 +216,7 @@ export class CBRoom {
       this.file.commands = [];
       this.file.scored = false;
       this.file.vote = null;
+      this.file.formerKicked = [...new Set([...(this.file.formerKicked ?? []), ...(this.file.kicked ?? [])])].slice(-40);
       this.file.kicked = [];
       this.file.match += 1;
       this.file.stage = "game";
@@ -492,7 +506,9 @@ export function attachCabo(io: Server, dataDir: string, opts: { maxRooms: number
       attach(room, me);
       const snap = room.snapshot(me, Date.now(), req.token);
       broadcast(room);
-      return { snapshot: snap, replaced: !!req.token && !me && !snap.kicked };
+      const invalidSeat = !!req.token && !me && !snap.kicked;
+      const releasedTakeover = invalidSeat && room.hasTakenOverToken(req.token!);
+      return { snapshot: snap, replaced: invalidSeat && !releasedTakeover, ...(releasedTakeover ? { releasedTakeover: true } : {}) };
     }));
     socket.on(CB_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
