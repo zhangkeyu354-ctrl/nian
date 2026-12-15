@@ -44,7 +44,7 @@ const MAX_PEOPLE = 8; // 含观战
 const DIFFS: Difficulty[] = ["beginner", "advanced", "pro", "insane"];
 const BOT_NAMES = ["机器人·阿铁", "机器人·小橡", "机器人·灰灰", "机器人·琥珀"];
 
-interface BFPlayerFile { playerId: string; token: string; name: string }
+interface BFPlayerFile { playerId: string; token: string; name: string; bot?: boolean }
 interface BFSeatFile { id: string; name: string; race: string | null; cls: string | null; bot: boolean }
 
 /** 存档：开局参数 + 命令列表，重启后确定性重放 */
@@ -135,6 +135,7 @@ export class BFRoom {
     if (p) {
       this.file.kicked = [...(this.file.kicked ?? []), p.token].slice(-40);
       p.token = randomBytes(18).toString("base64url");
+      p.bot = true;
     }
     s.bot = true;
     this.file.vote = null;

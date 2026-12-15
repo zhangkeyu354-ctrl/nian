@@ -150,7 +150,7 @@ async function run() {
     const partyOk = await runPartyAfkTest(browser, BASE, {
       game: "ba",
       players: 4,
-      waitReady: ".ba-seats",
+      waitReady: '[data-testid^="ba-seat-"]',
       tapSeat: async (hp) => { await hp.getByTestId("ba-seat-1").click(); },
       takeoverBtn: '[data-testid="ba-afk-takeover"]',
       kickedSelector: '[data-testid="ba-kicked"]',

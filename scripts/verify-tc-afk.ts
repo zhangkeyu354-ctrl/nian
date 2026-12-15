@@ -154,9 +154,12 @@ async function run() {
     const partyOk = await runPartyAfkTest(browser, BASE, {
       game: "tc",
       players: 2,
-      waitReady: '[data-testid="tc-table"]',
-      startGame: async (pps) => { await pps[0].getByRole("button", { name: /开始/ }).first().click({ timeout: 6000 }).catch(() => {}); },
-      tapSeat: async (hp) => { await hp.getByTestId("tc-seat-1").click(); },
+      waitReady: '[data-testid^="tc-opp-head-"]',
+      startGame: async (pps) => {
+        await pps[0].getByTestId("tc-start").click({ timeout: 10_000 });
+        await Promise.all(pps.map((p) => p.locator('[data-testid="tc-tutorial"] button').first().click({ timeout: 4000 }).catch(() => {})));
+      },
+      tapSeat: async (hp) => { await hp.getByTestId("tc-opp-head-1").click(); },
       takeoverBtn: '[data-testid="tc-afk-takeover"]',
       kickedSelector: '[data-testid="tc-kicked"]',
       outPath: `${OUT}/06-kicked-party.png`,

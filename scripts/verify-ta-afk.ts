@@ -118,8 +118,8 @@ async function main() {
     const partyOk = await runPartyAfkTest(browser, BASE, {
       game: "ta",
       players: 4,
-      waitReady: ".ta-table",
-      startGame: async (pps) => { await pps[0].getByRole("button", { name: /开始/ }).first().click({ timeout: 6000 }).catch(() => {}); },
+      waitReady: ".ta-seat.tappable",
+      startGame: async (pps) => { await pps[0].getByRole("button", { name: /开始/ }).first().click({ timeout: 8000 }).catch(() => {}); },
       tapSeat: async (hp) => { await hp.locator(".ta-seat.tappable").first().click(); },
       takeoverBtn: 'button:has-text("让人机接替他")',
       kickedSelector: '[data-testid="ta-kicked"]',
