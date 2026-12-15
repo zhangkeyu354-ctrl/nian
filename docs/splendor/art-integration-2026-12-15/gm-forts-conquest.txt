@@ -1,0 +1,6 @@
+界面重试： TimeoutError: locator.click: Timeout 5000ms exceeded.
+界面重试： TimeoutError: locator.click: Timeout 5000ms exceeded.
+界面重试： TimeoutError: locator.click: Timeout 5000ms exceeded.
+完成：开要塞模块、建房、加入、加人机、开局、拿两个同色、拿三色、刷新回到座位、局中有人打开链接被挡住、买牌、放要塞、扣明牌、退回多余宝石、盲扣牌堆、征服、打到结算、再来一局
+布局：没有问题
+控制台：零报错

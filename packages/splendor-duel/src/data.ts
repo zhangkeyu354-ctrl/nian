@@ -1,0 +1,118 @@
+// 对决版数据：67 张珠宝卡 + 4 张皇室卡。来源 al-jshen/games，已与 BGA 官方实现 thoun/splendorduel 逐字段核对（总分 92、皇冠 28）。
+// 由 splendor_duel.json 生成，不要手改。
+export type Color = "white" | "blue" | "green" | "red" | "black";
+export type Ability = "again" | "wild" | "steal" | "privilege" | "match";
+export interface DuelCard { id: number; level: 1 | 2 | 3; points: number; crowns: number; bonus: Color | null; n: number; wild: boolean; cost: Partial<Record<Color | "pearl", number>>; ab: Ability[] }
+export interface RoyalCard { id: number; points: number; ab: Ability[] }
+export const CARDS: DuelCard[] = [
+  { id: 0, level: 1, points: 0, crowns: 0, bonus: "white", n: 1, wild: false, cost: { blue: 1, green: 1, red: 1, black: 1 }, ab: [] },
+  { id: 1, level: 1, points: 0, crowns: 1, bonus: "white", n: 1, wild: false, cost: { blue: 3 }, ab: [] },
+  { id: 2, level: 1, points: 0, crowns: 0, bonus: "white", n: 1, wild: false, cost: { blue: 2, green: 2, pearl: 1 }, ab: ["again"] },
+  { id: 3, level: 1, points: 0, crowns: 0, bonus: "white", n: 1, wild: false, cost: { red: 2, black: 2 }, ab: ["match"] },
+  { id: 4, level: 1, points: 1, crowns: 0, bonus: "white", n: 1, wild: false, cost: { green: 2, red: 3 }, ab: [] },
+  { id: 5, level: 1, points: 0, crowns: 0, bonus: "blue", n: 1, wild: false, cost: { white: 1, green: 1, red: 1, black: 1 }, ab: [] },
+  { id: 6, level: 1, points: 0, crowns: 1, bonus: "blue", n: 1, wild: false, cost: { green: 3 }, ab: [] },
+  { id: 7, level: 1, points: 0, crowns: 0, bonus: "blue", n: 1, wild: false, cost: { green: 2, red: 2, pearl: 1 }, ab: ["again"] },
+  { id: 8, level: 1, points: 0, crowns: 0, bonus: "blue", n: 1, wild: false, cost: { white: 2, black: 2 }, ab: ["match"] },
+  { id: 9, level: 1, points: 1, crowns: 0, bonus: "blue", n: 1, wild: false, cost: { red: 2, black: 3 }, ab: [] },
+  { id: 10, level: 1, points: 0, crowns: 0, bonus: "green", n: 1, wild: false, cost: { white: 1, blue: 1, red: 1, black: 1 }, ab: [] },
+  { id: 11, level: 1, points: 0, crowns: 1, bonus: "green", n: 1, wild: false, cost: { red: 3 }, ab: [] },
+  { id: 12, level: 1, points: 0, crowns: 0, bonus: "green", n: 1, wild: false, cost: { red: 2, black: 2, pearl: 1 }, ab: ["again"] },
+  { id: 13, level: 1, points: 0, crowns: 0, bonus: "green", n: 1, wild: false, cost: { white: 2, blue: 2 }, ab: ["match"] },
+  { id: 14, level: 1, points: 1, crowns: 0, bonus: "green", n: 1, wild: false, cost: { white: 3, black: 2 }, ab: [] },
+  { id: 15, level: 1, points: 0, crowns: 0, bonus: "black", n: 1, wild: false, cost: { white: 1, blue: 1, green: 1, red: 1 }, ab: [] },
+  { id: 16, level: 1, points: 0, crowns: 1, bonus: "black", n: 1, wild: false, cost: { white: 3 }, ab: [] },
+  { id: 17, level: 1, points: 0, crowns: 0, bonus: "black", n: 1, wild: false, cost: { white: 2, blue: 2, pearl: 1 }, ab: ["again"] },
+  { id: 18, level: 1, points: 0, crowns: 0, bonus: "black", n: 1, wild: false, cost: { green: 2, red: 2 }, ab: ["match"] },
+  { id: 19, level: 1, points: 1, crowns: 0, bonus: "black", n: 1, wild: false, cost: { blue: 2, green: 3 }, ab: [] },
+  { id: 20, level: 1, points: 0, crowns: 0, bonus: "red", n: 1, wild: false, cost: { white: 1, blue: 1, green: 1, black: 1 }, ab: [] },
+  { id: 21, level: 1, points: 0, crowns: 1, bonus: "red", n: 1, wild: false, cost: { black: 3 }, ab: [] },
+  { id: 22, level: 1, points: 0, crowns: 0, bonus: "red", n: 1, wild: false, cost: { white: 2, black: 2, pearl: 1 }, ab: ["again"] },
+  { id: 23, level: 1, points: 0, crowns: 0, bonus: "red", n: 1, wild: false, cost: { blue: 2, green: 2 }, ab: ["match"] },
+  { id: 24, level: 1, points: 1, crowns: 0, bonus: "red", n: 1, wild: false, cost: { white: 2, blue: 3 }, ab: [] },
+  { id: 25, level: 1, points: 1, crowns: 0, bonus: null, n: 1, wild: true, cost: { black: 4, pearl: 1 }, ab: ["wild"] },
+  { id: 26, level: 1, points: 0, crowns: 1, bonus: null, n: 1, wild: true, cost: { white: 4, pearl: 1 }, ab: ["wild"] },
+  { id: 27, level: 1, points: 3, crowns: 0, bonus: null, n: 0, wild: false, cost: { red: 4, pearl: 1 }, ab: [] },
+  { id: 28, level: 1, points: 1, crowns: 0, bonus: null, n: 1, wild: true, cost: { blue: 2, red: 2, black: 1, pearl: 1 }, ab: ["wild"] },
+  { id: 29, level: 1, points: 1, crowns: 0, bonus: null, n: 1, wild: true, cost: { white: 2, green: 2, black: 1, pearl: 1 }, ab: ["wild"] },
+  { id: 30, level: 2, points: 2, crowns: 1, bonus: "white", n: 1, wild: false, cost: { green: 2, red: 2, black: 2, pearl: 1 }, ab: [] },
+  { id: 31, level: 2, points: 1, crowns: 0, bonus: "white", n: 1, wild: false, cost: { blue: 4, red: 3 }, ab: ["steal"] },
+  { id: 32, level: 2, points: 2, crowns: 0, bonus: "white", n: 1, wild: false, cost: { white: 4, black: 2, pearl: 1 }, ab: ["privilege"] },
+  { id: 33, level: 2, points: 1, crowns: 0, bonus: "white", n: 2, wild: false, cost: { blue: 5, green: 2 }, ab: [] },
+  { id: 34, level: 2, points: 2, crowns: 1, bonus: "blue", n: 1, wild: false, cost: { white: 2, red: 2, black: 2, pearl: 1 }, ab: [] },
+  { id: 35, level: 2, points: 1, crowns: 0, bonus: "blue", n: 1, wild: false, cost: { green: 4, black: 3 }, ab: ["steal"] },
+  { id: 36, level: 2, points: 2, crowns: 0, bonus: "blue", n: 1, wild: false, cost: { white: 2, blue: 4, pearl: 1 }, ab: ["privilege"] },
+  { id: 37, level: 2, points: 1, crowns: 0, bonus: "blue", n: 2, wild: false, cost: { green: 5, red: 2 }, ab: [] },
+  { id: 38, level: 2, points: 2, crowns: 1, bonus: "green", n: 1, wild: false, cost: { white: 2, blue: 2, black: 2, pearl: 1 }, ab: [] },
+  { id: 39, level: 2, points: 1, crowns: 0, bonus: "green", n: 1, wild: false, cost: { white: 3, red: 4 }, ab: ["steal"] },
+  { id: 40, level: 2, points: 2, crowns: 0, bonus: "green", n: 1, wild: false, cost: { blue: 2, green: 4, pearl: 1 }, ab: ["privilege"] },
+  { id: 41, level: 2, points: 1, crowns: 0, bonus: "green", n: 2, wild: false, cost: { red: 5, black: 2 }, ab: [] },
+  { id: 42, level: 2, points: 2, crowns: 1, bonus: "black", n: 1, wild: false, cost: { blue: 2, green: 2, red: 2, pearl: 1 }, ab: [] },
+  { id: 43, level: 2, points: 1, crowns: 0, bonus: "black", n: 1, wild: false, cost: { white: 4, green: 3 }, ab: ["steal"] },
+  { id: 44, level: 2, points: 2, crowns: 0, bonus: "black", n: 1, wild: false, cost: { red: 2, black: 4, pearl: 1 }, ab: ["privilege"] },
+  { id: 45, level: 2, points: 1, crowns: 0, bonus: "black", n: 2, wild: false, cost: { white: 5, blue: 2 }, ab: [] },
+  { id: 46, level: 2, points: 2, crowns: 1, bonus: "red", n: 1, wild: false, cost: { white: 2, blue: 2, green: 2, pearl: 1 }, ab: [] },
+  { id: 47, level: 2, points: 1, crowns: 0, bonus: "red", n: 1, wild: false, cost: { blue: 3, black: 4 }, ab: ["steal"] },
+  { id: 48, level: 2, points: 2, crowns: 0, bonus: "red", n: 1, wild: false, cost: { green: 2, red: 4, pearl: 1 }, ab: ["privilege"] },
+  { id: 49, level: 2, points: 1, crowns: 0, bonus: "red", n: 2, wild: false, cost: { white: 2, black: 5 }, ab: [] },
+  { id: 50, level: 2, points: 2, crowns: 0, bonus: null, n: 1, wild: true, cost: { green: 6, pearl: 1 }, ab: ["wild"] },
+  { id: 51, level: 2, points: 0, crowns: 2, bonus: null, n: 1, wild: true, cost: { green: 6, pearl: 1 }, ab: ["wild"] },
+  { id: 52, level: 2, points: 0, crowns: 2, bonus: null, n: 1, wild: true, cost: { blue: 6, pearl: 1 }, ab: ["wild"] },
+  { id: 53, level: 2, points: 5, crowns: 0, bonus: null, n: 0, wild: false, cost: { blue: 6, pearl: 1 }, ab: [] },
+  { id: 54, level: 3, points: 3, crowns: 2, bonus: "white", n: 1, wild: false, cost: { blue: 3, red: 5, black: 3, pearl: 1 }, ab: [] },
+  { id: 55, level: 3, points: 4, crowns: 0, bonus: "white", n: 1, wild: false, cost: { white: 6, blue: 2, black: 2 }, ab: [] },
+  { id: 56, level: 3, points: 3, crowns: 2, bonus: "blue", n: 1, wild: false, cost: { white: 3, green: 3, black: 5, pearl: 1 }, ab: [] },
+  { id: 57, level: 3, points: 4, crowns: 0, bonus: "blue", n: 1, wild: false, cost: { white: 2, blue: 6, green: 2 }, ab: [] },
+  { id: 58, level: 3, points: 3, crowns: 2, bonus: "green", n: 1, wild: false, cost: { white: 5, blue: 3, red: 3, pearl: 1 }, ab: [] },
+  { id: 59, level: 3, points: 4, crowns: 0, bonus: "green", n: 1, wild: false, cost: { blue: 2, green: 6, red: 2 }, ab: [] },
+  { id: 60, level: 3, points: 3, crowns: 2, bonus: "black", n: 1, wild: false, cost: { white: 3, green: 5, red: 3, pearl: 1 }, ab: [] },
+  { id: 61, level: 3, points: 4, crowns: 0, bonus: "black", n: 1, wild: false, cost: { white: 2, red: 2, black: 6 }, ab: [] },
+  { id: 62, level: 3, points: 3, crowns: 2, bonus: "red", n: 1, wild: false, cost: { blue: 5, green: 3, black: 3, pearl: 1 }, ab: [] },
+  { id: 63, level: 3, points: 4, crowns: 0, bonus: "red", n: 1, wild: false, cost: { green: 2, red: 6, black: 2 }, ab: [] },
+  { id: 64, level: 3, points: 3, crowns: 0, bonus: null, n: 1, wild: true, cost: { red: 8 }, ab: ["again", "wild"] },
+  { id: 65, level: 3, points: 0, crowns: 3, bonus: null, n: 1, wild: true, cost: { black: 8 }, ab: ["wild"] },
+  { id: 66, level: 3, points: 6, crowns: 0, bonus: null, n: 0, wild: false, cost: { white: 8 }, ab: [] },
+];
+export const ROYALS: RoyalCard[] = [
+  { id: 0, points: 2, ab: ["steal"] },
+  { id: 1, points: 2, ab: ["again"] },
+  { id: 2, points: 2, ab: ["privilege"] },
+  { id: 3, points: 3, ab: [] },
+];
+
+/* ---------- 扩展「赝品商」：17 张赝品商卡 + 8 张新皇室卡（BGA 官方实现 thoun/splendorduel CounterfeiterCard.php、Game.php） ---------- */
+export type CfCost = Partial<Record<Color | "pearl" | "glass" | "gold", number>>;
+/** 换算：付 from 个玻璃，抵 n 个某色费用；any = 任选一种颜色；最多用 times 次 */
+export interface Conversion { glass: number; to: Color | "pearl" | "any"; n: number; times: number }
+export interface CounterfeiterCard { id: number; cost: CfCost; crowns: number; conv: Conversion | null }
+export const COUNTERFEITERS: CounterfeiterCard[] = [
+  { id: 0, cost: { glass: 1, green: 2 }, crowns: 0, conv: { glass: 1, to: "green", n: 2, times: 2 } },
+  { id: 1, cost: { glass: 1, red: 2 }, crowns: 0, conv: { glass: 1, to: "red", n: 2, times: 2 } },
+  { id: 2, cost: { glass: 1, blue: 2 }, crowns: 0, conv: { glass: 1, to: "blue", n: 2, times: 2 } },
+  { id: 3, cost: { glass: 1, white: 2 }, crowns: 0, conv: { glass: 1, to: "white", n: 2, times: 2 } },
+  { id: 4, cost: { glass: 1, black: 2 }, crowns: 0, conv: { glass: 1, to: "black", n: 2, times: 2 } },
+  { id: 5, cost: { glass: 2, pearl: 1 }, crowns: 0, conv: { glass: 2, to: "any", n: 3, times: 1 } },
+  { id: 6, cost: { glass: 1, pearl: 1 }, crowns: 0, conv: { glass: 1, to: "pearl", n: 1, times: 1 } },
+  { id: 7, cost: { glass: 1, blue: 1, black: 1 }, crowns: 0, conv: { glass: 1, to: "any", n: 1, times: 2 } },
+  { id: 8, cost: { glass: 3, gold: 1 }, crowns: 0, conv: null },
+  { id: 9, cost: { glass: 2, black: 1, red: 1 }, crowns: 0, conv: null },
+  { id: 10, cost: { glass: 2, pearl: 1 }, crowns: 0, conv: null },
+  { id: 11, cost: { glass: 2, white: 1, pearl: 1 }, crowns: 0, conv: null },
+  { id: 12, cost: { glass: 2, green: 1, blue: 1 }, crowns: 0, conv: null },
+  { id: 13, cost: { glass: 2, gold: 1 }, crowns: 2, conv: null },
+  { id: 14, cost: { glass: 1, green: 1, pearl: 1 }, crowns: 0, conv: null },
+  { id: 15, cost: { glass: 1, red: 1, white: 1 }, crowns: 0, conv: null },
+  { id: 16, cost: { glass: 2 }, crowns: 0, conv: null },
+];
+/** 扩展皇室卡的能力 */
+export type RoyalAbility = Ability | "reserve" | "win9color" | "win9crowns" | "takeKind" | "takeCf" | "bag2" | "takeGold" | "take3";
+export const ROYALS_EXPANSION: { id: number; points: number; ab: RoyalAbility[] }[] = [
+  { id: 4, points: 2, ab: ["reserve"] },
+  { id: 5, points: 1, ab: ["win9color"] },
+  { id: 6, points: 1, ab: ["win9crowns"] },
+  { id: 7, points: 1, ab: ["takeKind"] },
+  { id: 8, points: 1, ab: ["takeCf"] },
+  { id: 9, points: 1, ab: ["bag2"] },
+  { id: 10, points: 1, ab: ["takeGold"] },
+  { id: 11, points: 0, ab: ["take3"] },
+];

@@ -1,0 +1,228 @@
+/* 璀璨宝石·对决：在经典版样式（../gm/splendor.css）上加对决专属的部分 */
+.sd-world, .gm-fx-layer { --pearl-hi: #fffaf4; --pearl: #efe2ea; --pearl-lo: #b9a6b6; --scroll: #e9d3a0; --scroll-lo: #a7803d; }
+
+/* 珍珠筹码图片；费用色与数字角标保留。 */
+.sd-tok.t-pearl, .gm-mini.t-pearl, .gm-col.t-pearl { --chip: #d9cbd6; --c: #c9b7c6; }
+.gm-mini.t-pearl u { color: #3a2a38; }
+.gm-chip.xs { width: 18px; height: 18px; }
+.gm-chip.xs b { display: none; }
+
+/* 特权卷轴 */
+.sd-scroll {
+  position: relative; display: inline-block; flex: none; border-radius: 4px;
+  background: url("/assets/sd/scroll.webp") center / contain no-repeat;
+}
+.sd-scroll b { position: absolute; right: -8px; bottom: -6px; min-width: 15px; height: 15px; border-radius: 8px; background: #0b1416; border: 1px solid rgba(255, 255, 255, .3); color: #fff; font-size: 10px; line-height: 13px; text-align: center; padding: 0 3px; z-index: 1; }
+
+/* 皇冠 */
+.sd-crown { position: absolute; z-index: 3; left: 50%; top: 23%; transform: translateX(-50%); display: flex; gap: 1px; }
+.sd-crown i { display: block; width: 12px; height: 9px; background: url("/assets/sd/crown.webp") center / contain no-repeat; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .6)); }
+.gm-card.l .sd-crown i { width: 22px; height: 17px; }
+.gm-card.s .sd-crown i { width: 8px; height: 6px; }
+.sd-crowns-n { font-weight: 800; color: #f3cf66; font-size: 13px; display: inline-flex; align-items: baseline; gap: 1px; }
+.sd-crowns-n small { color: var(--ink-dim); font-size: 10px; font-weight: 600; }
+
+/* 卡面：多枚折扣、百搭、能力角标 */
+.sd-bonus { display: flex; gap: 1px; }
+.sd-wild { width: 18px; height: 18px; border-radius: 50%;
+  background: conic-gradient(#ffffff, #2f6fd8, #22a35a, #d6402f, #3a322d, #ffffff); box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(0, 0, 0, .6); }
+.gm-card.l .sd-wild { width: 30px; height: 30px; }
+.gm-card.s .sd-wild { width: 12px; height: 12px; }
+.gm-card.b-wild { --band: linear-gradient(90deg, #eef2f6, #5d95ee, #4cc47c, #f06a55, #6b605a); }
+.gm-card.b-none { --band: linear-gradient(135deg, #b9a37a, #6f5a38); }
+.sd-ab { position: absolute; z-index: 3; right: 4%; bottom: 4%; display: flex; gap: 2px; }
+.sd-ab i { font-style: normal; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font-size: 10px; font-weight: 900;
+  background: radial-gradient(circle at 35% 30%, #fff4cf, #d8a93a); color: #4a2c00; box-shadow: 0 0 0 1px rgba(90, 60, 10, .6), 0 1px 2px rgba(0, 0, 0, .5); }
+.gm-card.l .sd-ab i { width: 28px; height: 28px; font-size: 15px; }
+.gm-card.s .sd-ab i { width: 11px; height: 11px; font-size: 7px; }
+.gm-cost i.t-pearl { background: radial-gradient(circle at 35% 30%, #fffaf4, #dccbd8 60%, #9c889a); color: #3a2a38; text-shadow: none; }
+.sd-ab-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.sd-ab-list li { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 6px 8px; border-radius: 10px; background: rgba(232, 194, 90, .1); }
+.sd-ab-list b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff4cf, #d8a93a); color: #4a2c00; flex: none; }
+
+/* 对决专属皇室肖像 */
+.sd-royal { position: relative; display: block; flex: none; aspect-ratio: 1; border-radius: 9px; overflow: hidden; border: 1px solid #c9a865; padding: 0; background: #2b2219;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 4px 10px rgba(0, 0, 0, .35); }
+.sd-royal.s { width: 34px; border-radius: 6px; }
+.sd-royal.m { width: 56px; }
+.sd-royal.l { width: 96px; border-radius: 12px; }
+.sd-royal-art { position: absolute; inset: 0; background-size: cover; background-position: center top; }
+.sd-royal-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(10, 8, 6, .55), transparent 45%); }
+.sd-royal .gm-pts { position: absolute; z-index: 2; left: 8%; top: 5%; font-size: 18px; }
+.sd-royal.s .gm-pts { font-size: 12px; }
+.sd-royal.l .gm-pts { font-size: 30px; }
+.sd-royal .sd-ab { right: 5%; bottom: 5%; }
+.sd-royal.s .sd-ab i { width: 11px; height: 11px; font-size: 7px; }
+.sd-royal.l .sd-ab i { width: 26px; height: 26px; font-size: 14px; }
+.sd-royal::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: 0 0 0 2px rgba(243, 207, 102, .55) inset; pointer-events: none; }
+
+/* ===== 对局布局：一屏放下 ===== */
+.sd-game { gap: clamp(4px, .8dvh, 8px); }
+.sd-opp .gm-opp-head { gap: 6px; }
+.sd-stats { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.sd-stats .gm-score { margin: 0; }
+.sd-stats .gm-score small { font-size: 10px; margin-left: 1px; }
+.sd-best { font-size: 11px; color: var(--ink-dim); display: inline-flex; gap: 2px; align-items: baseline; }
+.sd-best > * { color: var(--ink); font-weight: 800; font-size: 13px; }
+.sd-opp .gm-opp-row { align-items: flex-end; }
+.sd-opp-meta { flex: none; font-size: 10px; color: var(--ink-dim); align-self: center; margin-left: 2px; white-space: nowrap; }
+
+/* 桌面 + 棋盘一起吃掉剩下的高度：棋盘格按这块的高度缩放，金字塔拿剩下的 */
+.sd-mid { flex: 1 1 0 !important; min-height: 0; container-type: size; display: flex; flex-direction: column; gap: clamp(4px, .8dvh, 8px); }
+.sd-table { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+/* 皇室卡放在三级那排右边（那排只有 3 张，空着的地方正好） */
+.sd-royals { flex: none; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; margin-left: 4px; align-content: center; }
+.sd-royals .sd-royal.s { width: min(32px, 22cqh); }
+.sd-royals > small { grid-column: 1 / -1; font-size: 9px; color: var(--ink-dim); text-align: center; line-height: 1.2; }
+.sd-pyr { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: clamp(4px, .7dvh, 7px); }
+.sd-row { container-type: size; min-height: 0; height: 100%; display: flex; gap: 5px; align-items: center; justify-content: center; }
+.sd-row .gm-card { flex: none; width: min(calc((100cqw - 25px) / 6), calc(100cqh * 63 / 88)); }
+.sd-row .gm-card.back { width: min(calc((100cqw - 25px) / 6 * .86), calc(100cqh * 63 / 88 * .86)); margin-right: 4px; }
+.sd-row .gm-card.m .gm-pts { font-size: clamp(13px, 9cqh, 20px); }
+.sd-row .gm-card.m .gm-cost i { width: clamp(11px, 9.5cqh, 16px); height: clamp(11px, 9.5cqh, 16px); font-size: clamp(8px, 6.4cqh, 11px); }
+.sd-row .gm-card.m .sd-ab i { width: clamp(11px, 9cqh, 16px); height: clamp(11px, 9cqh, 16px); font-size: clamp(7px, 6cqh, 10px); }
+.sd-row .gm-card.m .sd-crown i { width: clamp(7px, 7cqh, 11px); height: clamp(5px, 5.4cqh, 8px); }
+.sd-row .gm-card-tag { font-size: 8px; padding: 0 3px; }
+
+/* 扣牌阶段：能扣的牌一起呼吸 */
+.sd-pickable { animation: sd-pick 1.2s ease-in-out infinite; }
+@keyframes sd-pick { 50% { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(232, 194, 90, .55); } }
+
+/* 棋盘 */
+.sd-boardwrap { display: flex; gap: 8px; align-items: stretch; justify-content: center; }
+.sd-board {
+  --board-gap: 3px;
+  --board-pad: 6px;
+  --cell: min(40px, calc((100cqw - 110px) / 5), calc(100cqh * .075));
+  display: grid; grid-template-columns: repeat(5, var(--cell)); grid-auto-rows: var(--cell); gap: var(--board-gap); padding: var(--board-pad); border-radius: 14px;
+  background: url("/assets/sd/board.webp") center / cover no-repeat;
+  box-shadow: 0 0 0 1px rgba(232, 194, 90, .35) inset, 0 0 0 3px rgba(0, 0, 0, .35), 0 6px 14px rgba(0, 0, 0, .4);
+}
+.sd-cell { appearance: none; border: 0; padding: 0; margin: 0; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  background: transparent; transition: transform .12s ease; }
+.sd-cell:disabled { cursor: default; }
+.sd-cell .sd-tok { width: 88%; height: 88%; transition: transform .14s ease, filter .14s ease; }
+.sd-cell.on .sd-tok { transform: translateY(-3px) scale(1.06); filter: drop-shadow(0 0 6px rgba(241, 207, 110, .95)) drop-shadow(0 0 2px #f1cf6e); }
+.sd-cell.on::after { content: ""; position: absolute; }
+/* 保持棋盘外框、格子尺寸不变，将筹码中心对准底图的 14/32/50/68/86% 凹槽。 */
+.sd-cell { position: relative;
+  --slot-offset: calc(var(--cell) * .2 + var(--board-gap) * .56 - var(--board-pad) * .72);
+  translate: calc(var(--slot-x, 0) * var(--slot-offset)) calc(var(--slot-y, 0) * var(--slot-offset)); }
+.sd-cell:nth-child(5n + 1) { --slot-x: 1; }
+.sd-cell:nth-child(5n + 2) { --slot-x: .5; }
+.sd-cell:nth-child(5n + 4) { --slot-x: -.5; }
+.sd-cell:nth-child(5n) { --slot-x: -1; }
+.sd-cell:nth-child(-n + 5) { --slot-y: 1; }
+.sd-cell:nth-child(n + 6):nth-child(-n + 10) { --slot-y: .5; }
+.sd-cell:nth-child(n + 16):nth-child(-n + 20) { --slot-y: -.5; }
+.sd-cell:nth-child(n + 21) { --slot-y: -1; }
+.sd-cell.on { box-shadow: 0 0 0 2px var(--gold); }
+.sd-cell.hint .sd-tok { animation: sd-hint 1s ease-in-out infinite; }
+@keyframes sd-hint { 50% { transform: scale(1.12); filter: drop-shadow(0 0 8px rgba(241, 207, 110, .95)); } }
+.sd-board.priv { box-shadow: 0 0 0 2px #d9b45a inset, 0 0 18px rgba(233, 211, 160, .35); }
+.sd-side { display: flex; flex-direction: column; gap: 6px; justify-content: space-between; width: 74px; }
+.sd-bag { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.sd-bag-ico { width: 24px; height: 26px; background: url("/assets/sd/bag.webp") center / contain no-repeat; position: relative; }
+.sd-bag b { font-size: 15px; }
+.sd-supply { display: flex; flex-wrap: wrap; gap: 4px 6px; justify-content: center; align-items: center; min-height: 30px; padding: 4px; border-radius: 10px; background: rgba(0, 0, 0, .18); }
+.sd-supply small { font-size: 10px; color: var(--ink-dim); text-align: center; line-height: 1.2; }
+.sd-side-btn { min-height: 0; flex: 1; padding: 4px; flex-direction: column; gap: 0; font-size: 14px; line-height: 1.15; }
+.sd-side-btn small { font-size: 9px; font-weight: 600; opacity: .85; }
+.sd-priv-btn { flex: none; min-height: 30px; padding: 2px 10px; font-size: 13px; gap: 6px; border-radius: 10px; margin-left: auto; border-color: rgba(233, 211, 160, .6); background: linear-gradient(#4a3a1c, #2d2410); }
+.gm-status .sd-priv-btn + .gm-clock { margin-left: 6px; }
+
+/* 我的区域 */
+.sd-me-cols { grid-template-columns: repeat(7, 1fr) !important; }
+.sd-me-cols .gm-col { position: relative; }
+.sd-colpts { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 9px; font-weight: 800; color: #fff3c4; background: rgba(0, 0, 0, .6); padding: 0 3px; border-radius: 5px; white-space: nowrap; }
+.gm-col.hot .gm-col-card { box-shadow: 0 0 0 1px #fff3c4 inset, 0 0 10px rgba(243, 207, 102, .8); }
+.sd-me .gm-me-head { flex-wrap: nowrap; }
+.sd-me .gm-me-nobles .sd-royal.s { width: 24px; }
+
+/* 弹窗里的选择 */
+.sd-joker-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.sd-joker { flex-direction: column; gap: 2px; min-height: 76px; }
+.sd-joker small { font-size: 11px; color: var(--ink-dim); font-weight: 600; }
+.sd-steal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sd-steal-btn { flex-direction: column; gap: 6px; min-height: 84px; }
+.sd-royal-pick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.sd-royal-opt { appearance: none; border: 1px solid rgba(232, 194, 90, .35); border-radius: 14px; background: rgba(0, 0, 0, .2); padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--ink); font: inherit; cursor: pointer; }
+.sd-royal-opt:active { transform: scale(.97); }
+.sd-royal-opt small { font-size: 12px; color: var(--ink-dim); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) { .sd-pickable, .sd-cell.hint .sd-tok { animation: none; } }
+.sd-me .gm-me-reserved .gm-card { width: 32px; }
+/* 矮屏：对手条压成一行 */
+@media (max-height: 780px) {
+  .sd-opp { padding: 4px 7px; gap: 2px; }
+  .sd-opp .gm-opp-row .gm-mini s { height: 12px; line-height: 12px; }
+  .sd-opp .gm-opp-row .gm-mini u { height: 12px; line-height: 12px; }
+  .sd-me { padding: 6px 8px; gap: 4px; }
+  .sd-game .gm-status { min-height: 18px; font-size: 13px; }
+}
+
+/* ===== 赝品商扩展 ===== */
+/* 玻璃筹码图片；费用色保留。 */
+.sd-tok.t-glass, .gm-mini.t-glass, .gm-col.t-glass { --chip: #5fb9b4; --c: #4aa7a2; }
+.gm-cost i.t-glass, .sd-cf-cost i.t-glass { background: linear-gradient(135deg, #dcfffa, #4aa7a2); color: #0f3b39; text-shadow: none; border-radius: 30%; }
+.sd-cf-cost i.t-gold { background: radial-gradient(circle at 35% 30%, #fff2a8, #d9a01c); color: #4a2c00; text-shadow: none; }
+.gm-mini.t-glass u { color: #0f3b39; }
+.sd-me-cols.cf { grid-template-columns: repeat(8, 1fr) !important; }
+.sd-me-cols.cf .gm-chip.sm { width: 23px; height: 23px; }
+
+/* 赝品商卡：像一张小票据 */
+.sd-cf { position: relative; display: flex; flex-direction: column; justify-content: space-between; flex: none; overflow: hidden; padding: 4px 5px; border-radius: 8px; font: inherit; text-align: left; color: #2b1d0c;
+  background: url("/assets/sd/cf-card.webp") center / cover no-repeat; border: 1px solid #a7803d; box-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 4px 8px rgba(0, 0, 0, .3); }
+.sd-cf.m { flex: 1 1 0; min-width: 0; max-width: 110px; height: 46px; }
+.sd-cf.s { width: 46px; height: 30px; padding: 2px 3px; border-radius: 5px; }
+.sd-cf.l { width: 200px; min-height: 120px; padding: 10px 12px; border-radius: 12px; gap: 8px; }
+.sd-cf.empty { background: rgba(0, 0, 0, .2); border: 1px dashed rgba(255, 255, 255, .15); box-shadow: none; }
+.sd-cf.tap { cursor: pointer; }
+.sd-cf.tap:active { transform: scale(.97); }
+.sd-cf.can { box-shadow: 0 0 0 2px #3cc274, 0 4px 10px rgba(0, 0, 0, .35); }
+.sd-cf-name { position: relative; font-size: 12px; font-weight: 900; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-cf.s .sd-cf-name { font-size: 8px; }
+.sd-cf.l .sd-cf-name { font-size: 18px; }
+.sd-cf-cost { position: relative; display: flex; gap: 2px; }
+.sd-cf-cost i { font-style: normal; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 900; color: #fff; background: var(--c, #555); text-shadow: 0 1px 1px rgba(0, 0, 0, .6); box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
+.sd-cf-cost i.t-white { color: #2a2118; text-shadow: none; }
+.sd-cf-cost i.t-pearl { background: radial-gradient(circle at 35% 30%, #fffaf4, #dccbd8 60%, #9c889a); color: #3a2a38; text-shadow: none; }
+.sd-cf.s .sd-cf-cost { display: none; }
+.sd-cf.l .sd-cf-cost i { width: 24px; height: 24px; font-size: 14px; }
+.sd-cf-text { position: relative; font-size: 13px; line-height: 1.45; color: #3b2a14; }
+.sd-cf .sd-crown { top: auto; bottom: 4px; left: auto; right: 6px; transform: none; }
+.sd-cf .gm-card-tag { top: 3px; right: 3px; }
+.sd-cfrow { flex: none; display: flex; gap: 5px; align-items: stretch; justify-content: center; }
+.sd-cfdeck { flex: none; width: 40px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: url("/assets/sd/cf-back.webp") center / cover no-repeat; border: 1px solid #a7803d; color: #f6ead0; }
+.sd-cfdeck b { font-size: 10px; }
+.sd-cfdeck small { font-size: 14px; font-weight: 900; }
+.sd-mycf { display: flex; gap: 3px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.sd-mycf small { font-size: 10px; color: var(--ink-dim); align-self: center; }
+.sd-ps-cf { flex-wrap: wrap; }
+.sd-cf-pick { display: grid; gap: 8px; justify-items: center; }
+.sd-cf-opt { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; }
+.sd-peek-decks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sd-peek-deck { appearance: none; border: 1px solid rgba(232, 194, 90, .35); border-radius: 12px; background: rgba(0, 0, 0, .2); padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink); font: inherit; cursor: pointer; }
+.sd-peek-deck .gm-card { width: 64px; }
+.sd-peek-deck:disabled { opacity: .4; }
+.sd-peek-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sd-mycf { margin-left: auto; min-height: 28px; padding: 2px 8px; font-size: 12px; gap: 4px; border-radius: 8px; flex: none; }
+.sd-mycf b { min-width: 16px; height: 16px; border-radius: 8px; background: #a7803d; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+/* 开了赝品商：多一排卡，棋盘和赝品商排都收紧一点 */
+.sd-game.cf .sd-board { --cell: min(38px, calc((100cqw - 110px) / 5), calc(100cqh * .072)); --board-gap: 2px; --board-pad: 5px; }
+.sd-game.cf .sd-cf.m { height: 38px; padding: 3px 5px; }
+.sd-game.cf .sd-cf-name { font-size: 11px; }
+.sd-game.cf .sd-cf-cost i { width: 13px; height: 13px; font-size: 9px; }
+.sd-game.cf .sd-side-btn { font-size: 13px; }
+@media (max-width: 380px) {
+  .sd-me-cols.cf { gap: 2px; }
+  .sd-me-cols.cf .gm-col { gap: 1px; }
+  .sd-me-cols.cf .gm-col-card { width: 16px; height: 23px; font-size: 11px; }
+  .sd-me-cols.cf .gm-chip.sm { width: 20px; height: 20px; }
+  .sd-me-cols.cf .gm-chip b { right: -6px; bottom: -6px; min-width: 15px; height: 15px; font-size: 10px; line-height: 13px; }
+}
+
+/* 票据文字仍由界面绘制，浅底保证对比度。 */
+.sd-cf-name, .sd-cf-text { background: rgba(255, 246, 221, .88); border-radius: 3px; }
+.sd-cf-cost { background: rgba(255, 246, 221, .72); border-radius: 3px; width: fit-content; }
+.sd-cfdeck b, .sd-cfdeck small { background: rgba(20, 12, 5, .78); border-radius: 3px; }
