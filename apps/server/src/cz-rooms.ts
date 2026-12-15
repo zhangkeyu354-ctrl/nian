@@ -18,10 +18,10 @@ export class CzRoom {
   get code(){return this.file.code;}
   get state(){return this.file.state;}
   idByToken(token?:unknown){return typeof token==="string"&&token?this.file.players.find(p=>p.token===token)?.playerId??null:null;}
-  claim(names:unknown){
+  claim(names:unknown, partySeat=false){
     if(this.state&&this.state.phase!=="FINISHED")fail("游戏已开始，请等待下一场。");
     if(this.file.players.length>=CZ_MAX)fail("房间已满。");
-    const name=Array.from(typeof names==="string"?names.trim():"").slice(0,12).join("");
+    const name=Array.from(typeof names==="string"?names.trim():"").slice(0,partySeat?16:12).join("");
     if(!name)fail("请输入昵称。");
     if(this.file.players.some(p=>p.name===name))fail("昵称已有人使用，请换一个。");
     const playerId=randomBytes(8).toString("hex"), token=randomBytes(24).toString("hex");
@@ -204,7 +204,7 @@ export function attachCz(io:Server,dataDir:string,opts:{maxRooms:number;idleMs:n
       socket.on(event,(raw:unknown,ack:unknown)=>{
         if(typeof ack!=="function")return;
         try{ack({ok:true,...fn(raw&&typeof raw==="object"?raw as Record<string,unknown>:{})});}
-        catch(e){const message=e instanceof Error?e.message:"操作未完成，请重试。";ack({ok:false,error:/^[\p{Script=Han}]/u.test(message)?message:"操作未完成，请重试。"});}
+        catch(e){const message=e instanceof Error?e.message:"操作未完成，请重试。";ack({ok:false,error:/^(?:\p{Script=Han}|「[^」]{1,16}」正在线上)/u.test(message)?message:"操作未完成，请重试。"});}
       });
     };
     life.attach(socket,broadcast);

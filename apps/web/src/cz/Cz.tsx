@@ -235,7 +235,14 @@ function Room({ code, token }: { code: string; token?: string }) {
           </div>
         </header>
         {!net.connected && (
-          <p role="status">连接中，网络恢复后会回到原座位。</p>
+          <div className="cz-reconnect">
+            <p role="status">连接中，网络恢复后会回到原座位。</p>
+            {net.error && net.transportReady && (
+              <button className="cz-secondary" type="button" onClick={() => void net.retry()}>
+                重试连接
+              </button>
+            )}
+          </div>
         )}
         {(net.error || (!snap?.view && err)) && (
           <p role="alert" className="cz-error">

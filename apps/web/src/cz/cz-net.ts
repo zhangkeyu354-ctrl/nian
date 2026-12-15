@@ -67,8 +67,10 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
   const [emotes, setEmotes] = useState<{ name: string; emoji: string; at: number }[]>([]);
   const offset = useRef(0);
   const latest = useRef<CzSnapshot | null>(null);
+  const requestJoin = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     const s = socket();
+    setConnected(false);
     const accept = (v: CzSnapshot) => {
       const cur = latest.current;
       if (cur?.code === v.code && v.version < cur.version) return;
@@ -89,22 +91,45 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
     let joinEpoch = 0;
     let mounted = true;
     let pendingJoin: { token: string | null; task: Promise<void> } | undefined;
-    const join = () => {
-      if (!s.connected) return Promise.resolve();
-      const token = credentials?.token ?? store.get(tokenKey(code));
+    let retryTimer: number | undefined;
+    let backgroundRetry = true;
+    let ready = false;
+    const clearRetry = () => {
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      retryTimer = undefined;
+    };
+    const seatToken = () => credentials?.token ?? store.get(tokenKey(code));
+    const join = (maxAttempts = 2): Promise<void> => {
+      if (!mounted || !s.connected) return Promise.resolve();
+      const token = seatToken();
       if (pendingJoin?.token === token) return pendingJoin.task;
+      clearRetry();
       const epoch = ++joinEpoch;
+      const current = () => mounted && epoch === joinEpoch && s.connected && seatToken() === token;
       const task = (async () => {
         const request = () => call<{ snapshot: CzSnapshot; replaced?: boolean }>(CZ_EVENTS.join, { code, token });
-        const current = () => mounted && epoch === joinEpoch && s.connected;
         let res = await request();
-        // A lost ACK should not strand the room with a live socket and a stale snapshot.
-        if (current() && !res.ok && res.error === TIMEOUT) res = await request();
+        if (maxAttempts > 1 && current() && !res.ok && res.error === TIMEOUT) res = await request();
         if (!current()) return;
-        if (!res.ok) return setError(res.error);
-        if (res.replaced) clearSeat();
+        if (!res.ok) {
+          setError(res.error);
+          // Version probes repair stale snapshots, not missing membership ACKs.
+          // Try one additional synchronization on this connection; later failures
+          // can be retried by the player without creating a room or a new seat.
+          if (res.error === TIMEOUT && !ready && backgroundRetry) {
+            backgroundRetry = false;
+            retryTimer = window.setTimeout(() => {
+              retryTimer = undefined;
+              if (current() && !ready) void join(1);
+            }, 1600);
+          }
+          return;
+        }
+        if (res.replaced && !credentials?.token) clearSeat();
         setError(res.replaced ? "座位已在其他设备登录" : "");
         accept(res.snapshot);
+        ready = true;
+        clearRetry();
         setConnected(true);
       })().finally(() => {
         if (epoch === joinEpoch) pendingJoin = undefined;
@@ -112,6 +137,7 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
       pendingJoin = { token, task };
       return task;
     };
+    requestJoin.current = () => join();
     const onUpdate = (v: CzSnapshot) => v.code === code && accept(v);
     const onConnect = () => {
       void join();
@@ -119,6 +145,9 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
     const onDisconnect = () => {
       ++joinEpoch;
       pendingJoin = undefined;
+      clearRetry();
+      backgroundRetry = true;
+      ready = false;
       setConnected(false);
     };
     const unbind = bindTokenReclaim(s, "cz", () => code, fresh => {
@@ -146,6 +175,8 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
     if (s.connected) onConnect();
     return () => {
       mounted = false;
+      clearRetry();
+      requestJoin.current = async () => {};
       stopGuard();
       unbind();
       s.off(CZ_EVENTS.update, onUpdate);
@@ -163,11 +194,7 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
     if (res.pending) return "等待房主确认是你本人";
     store.set(tokenKey(code), res.token);
     store.set("cz-name", name);
-    const again = await call<{ snapshot: CzSnapshot }>(CZ_EVENTS.join, { code, token: res.token });
-    if (again.ok) {
-      latest.current = again.snapshot;
-      setSnap(again.snapshot);
-    }
+    await requestJoin.current();
     return null;
   }
   async function lobby(action: CzLobby) {
@@ -187,5 +214,5 @@ export function useCzRoom(code: string, credentials?: { token?: string }) {
   }
   const now = () => Date.now() + offset.current;
   const emote = (emoji: string) => { void call(CZ_EVENTS.emote, { emoji }); };
-  return { snap, error, connected, socket: socket(), now, claim, lobby, send, emotes, emote };
+  return { snap, error, connected, transportReady: socket().connected, retry: () => requestJoin.current(), socket: socket(), now, claim, lobby, send, emotes, emote };
 }

@@ -12,7 +12,7 @@ export interface PartyAdapter {
   min: number;
   max: number;
   bots: boolean;
-  start(members: { name: string }[], opts: { addBots: number; settings?: unknown; short?: boolean; deckScope?: string }): { code: string; seats: { token: string; playerId: string }[] };
+  start(members: { name: string }[], opts: { addBots: number; settings?: unknown; short?: boolean; deckScope?: string; hostIndex?: number }): { code: string; seats: { token: string; playerId: string }[] };
   /** 人不够先开房：后进派对的人自动坐进这个还没开局的游戏房间；失败（满了/已开局）返回 null */
   join?(code: string, name: string): { token: string; playerId: string } | null;
   result(code: string): null | { finished: true; ranking: number[]; points?: number[] };
@@ -285,7 +285,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         }
         deckScope = room.czDeckKey;
       }
-      const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short, ...(deckScope ? { deckScope } : {}) });
+      const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short, ...(deckScope ? { deckScope, hostIndex: playing.findIndex(m => m.id === room.hostId) } : {}) });
       if (result.seats.length !== playing.length) throw Error("游戏适配器返回的座位数不符");
       io.to("party:" + room.code).emit("party:launch", { game: adapter.game, at: Date.now() });
       room.nextPriority = waiting.map(m => m.id); room.status = { type: "IN_GAME", game: adapter.game, code: result.code, seatMemberIds: playing.map(m => m.id) };
