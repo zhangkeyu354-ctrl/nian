@@ -263,6 +263,16 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
     setClosing(true);
     setTimeout(onClose, 180);
   };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <div className={`hall-sheet-bg${closing ? " out" : ""}`} onClick={close}>
       <div

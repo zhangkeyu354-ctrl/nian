@@ -19,6 +19,22 @@ export function FeedbackSheet({ games, onClose, defaultGame = "" }: { games: str
   });
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [err, setErr] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const hasDraft = state !== "done" && text.trim().length > 0;
+  const requestClose = () => {
+    if (hasDraft) setConfirmDiscard(true);
+    else onClose();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      if (hasDraft) setConfirmDiscard(true);
+      else onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hasDraft, onClose]);
   const send = async () => {
     setErr("");
     setState("sending");
@@ -41,7 +57,7 @@ export function FeedbackSheet({ games, onClose, defaultGame = "" }: { games: str
   const placeholder =
     type === "bug" ? "发生了什么？在哪一步？比如：骷髅王第 3 轮出牌后卡住不动" : type === "game" ? "想玩什么游戏？可以写名字或者大概玩法" : "哪里可以更好？想要什么功能？";
   return (
-    <div className="hall-sheet-bg" onClick={onClose}>
+    <div className="hall-sheet-bg" onClick={requestClose}>
       <div className="hall-sheet fb-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="反馈" data-testid="fb-sheet">
         <span className="hall-grab" />
         {state === "done" ? (
@@ -78,13 +94,22 @@ export function FeedbackSheet({ games, onClose, defaultGame = "" }: { games: str
             )}
             <label className="fb-field">
               <span>内容</span>
-              <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} maxLength={1000} rows={5} data-testid="fb-text" />
+              <textarea value={text} onChange={(e) => { setText(e.target.value); if (confirmDiscard) setConfirmDiscard(false); }} placeholder={placeholder} maxLength={1000} rows={5} data-testid="fb-text" />
               <small>{text.length}/1000</small>
             </label>
             <label className="fb-field">
               <span>怎么称呼你（可不填，方便我们问细节）</span>
               <input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="昵称 / 微信 / LINE" data-testid="fb-contact" />
             </label>
+            {confirmDiscard && (
+              <div className="fb-discard-bar" role="alert" data-testid="fb-discard-confirm">
+                <span>还有未提交的内容，确定放弃吗？</span>
+                <div>
+                  <button type="button" onClick={() => setConfirmDiscard(false)} data-testid="fb-discard-keep">继续编辑</button>
+                  <button type="button" className="danger" onClick={onClose} data-testid="fb-discard-yes">放弃并关闭</button>
+                </div>
+              </div>
+            )}
             {err && <p className="fb-err">{err}</p>}
             <button className="hall-primary fb-btn" disabled={state === "sending" || text.trim().length < 2} onClick={send} data-testid="fb-send">
               {state === "sending" ? "提交中…" : "提交"}

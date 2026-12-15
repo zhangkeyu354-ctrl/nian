@@ -244,8 +244,14 @@ export function Studio(p: Props) {
           }
           value={p.input}
           onChange={(e) => p.setInput(e.target.value)}
+          onCompositionStart={(e) => {
+            e.currentTarget.dataset.ime = "1";
+          }}
+          onCompositionEnd={(e) => {
+            e.currentTarget.dataset.ime = "";
+          }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.currentTarget.dataset.ime !== "1" && e.keyCode !== 229) {
               e.preventDefault();
               e.currentTarget.form?.requestSubmit();
             }

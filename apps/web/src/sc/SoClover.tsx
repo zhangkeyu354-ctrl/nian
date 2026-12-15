@@ -365,7 +365,7 @@ function Leaf({
       className={"sc-leaf leaf-" + index + (active ? " active" : "")}
       style={{ left: `${zone.left / 10}%`, top: `${zone.top / 10}%`, width: `${zone.width / 10}%`, height: `${zone.height / 10}%`, "--sc-writing-width": `${BOARD_GEOMETRY.writing[0].width / BOARD_GEOMETRY.writing[0].height * 100}%`, "--sc-writing-height": `${BOARD_GEOMETRY.writing[0].height / BOARD_GEOMETRY.writing[0].width * 100}%` } as CSSProperties}
     >
-      {editing ? <input autoFocus maxLength={8} value={draft ?? ""} onChange={(e) => onDraft?.(e.target.value)} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} onBlur={onCommit} aria-label={`第 ${index + 1} 片叶子的提示词`} />
+      {editing ? <input autoFocus maxLength={8} value={draft ?? ""} onChange={(e) => onDraft?.(e.target.value)} onCompositionStart={(e) => { e.currentTarget.dataset.ime = "1"; }} onCompositionEnd={(e) => { e.currentTarget.dataset.ime = ""; }} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.dataset.ime !== "1" && e.keyCode !== 229) e.currentTarget.blur(); }} onBlur={onCommit} aria-label={`第 ${index + 1} 片叶子的提示词`} />
         : <button className={hasClue ? "written" : "empty"} disabled={!onClick} onClick={onClick}>{hasClue ? clue : <><small>✎</small><em>写提示词</em></>}</button>}
     </div>
   );
