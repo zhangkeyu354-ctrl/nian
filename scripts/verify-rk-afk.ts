@@ -101,9 +101,28 @@ async function run() {
     await pages[1].screenshot({ path: `${OUT}/05-bot-tag-and-newhost.png` });
     afk.check("托管标签显示且不显示离线", Boolean(botTagVisible && !offTagVisible));
 
-    // 4. 卡住测试：拉密先手是 seat 0（小明，已被人机接替），10 秒内应自动摸牌或出牌并切到 seat 1（小红）
-    await pages[1].locator('[data-testid="rk-seat-1"].active').waitFor({ timeout: 10_000 });
-    afk.check("接替后人机自动行动不卡住", Boolean(true));
+    // 4. 卡住测试：拉密先手随机；若当前轮到 seat 0（已托管）直接等其行动，否则把当前行动的真人托管并等 10 秒内推进回合
+    const activeSeat = async () => {
+      for (let i = 0; i < 4; i++) {
+        if (await pages[1].locator(`[data-testid="rk-seat-${i}"].active`).isVisible().catch(() => false)) return i;
+      }
+      return -1;
+    };
+    let cur = await activeSeat();
+    if (cur === 1) {
+      // 当前轮到新房主（小红），先摸一张牌结束回合，让下一位行动
+      await pages[1].getByRole("button", { name: /摸牌/ }).first().click({ timeout: 5000 }).catch(() => {});
+      await pages[1].waitForTimeout(600);
+      cur = await activeSeat();
+    }
+    if (cur === 2 || cur === 3) {
+      await pages[1].getByTestId(`rk-seat-${cur}`).click();
+      await pages[1].getByTestId("rk-afk-takeover").click();
+    }
+    if (cur >= 0) {
+      await pages[1].locator(`[data-testid="rk-seat-${cur}"].active`).waitFor({ state: "detached", timeout: 10_000 });
+    }
+    afk.check("接替后人机自动行动不卡住", Boolean(cur >= 0));
 
     // 5. 被移出者刷新仍显示被移出
     await pages[0].reload();

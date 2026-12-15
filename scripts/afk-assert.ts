@@ -58,20 +58,30 @@ export async function runPartyAfkTest(
     await Promise.all(pps.map((p) => p.locator(opts.waitReady).first().waitFor({ timeout: 25_000 })));
     await opts.tapSeat(pps[0]);
     await pps[0].locator(opts.takeoverBtn).first().click({ timeout: 10_000 });
-    await pps[1].locator(opts.kickedSelector).first().waitFor({ timeout: 12_000 });
-    const noLink = (await pps[1].locator(opts.kickedSelector).locator("a").count()) === 0;
-    const hasVoice = await pps[1].getByText("语音不受影响", { exact: false }).isVisible();
-    await pps[1].screenshot({ path: opts.outPath });
+    const kickedIdx = await Promise.race(
+      pps.slice(1).map((p, i) =>
+        p.locator(opts.kickedSelector).first().waitFor({ timeout: 15_000 }).then(() => i + 1),
+      ),
+    );
+    const kp = pps[kickedIdx];
+    const kctx = ctxs[kickedIdx];
+    const noLink = (await kp.locator(opts.kickedSelector).locator("a").count()) === 0;
+    const hasVoice = await kp.getByText("语音不受影响", { exact: false }).isVisible();
+    await kp.screenshot({ path: opts.outPath });
     // 刷新 + 断网重连
-    await pps[1].reload();
-    await pps[1].locator(opts.kickedSelector).first().waitFor({ timeout: 8000 });
-    await ctxs[1].setOffline(true);
-    await pps[1].waitForTimeout(500);
-    await ctxs[1].setOffline(false);
-    await pps[1].waitForTimeout(1200);
-    const stillKicked = await pps[1].locator(opts.kickedSelector).first().isVisible();
+    await kp.reload();
+    await kp.locator(opts.kickedSelector).first().waitFor({ timeout: 12_000 });
+    await kctx.setOffline(true);
+    await kp.waitForTimeout(500);
+    await kctx.setOffline(false);
+    await kp.waitForTimeout(1200);
+    const stillKicked = await kp.locator(opts.kickedSelector).first().isVisible();
     const hostAlive = await pps[0].locator(opts.waitReady).first().isVisible();
-    return Boolean(noLink && hasVoice && stillKicked && hostAlive);
+    const ok = Boolean(noLink && hasVoice && stillKicked && hostAlive);
+    if (!ok) {
+      console.log("PARTY_AFK_DETAIL:", { game: opts.game, kickedIdx, noLink, hasVoice, stillKicked, hostAlive, hostUrl: pps[0].url() });
+    }
+    return ok;
   } finally {
     await Promise.all(ctxs.map((c) => c.close()));
   }

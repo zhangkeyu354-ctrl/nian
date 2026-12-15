@@ -151,7 +151,7 @@ async function run() {
     const partyOk = await runPartyAfkTest(browser, BASE, {
       game: "du",
       players: 2,
-      waitReady: '[data-testid^="du-opp-head-"]',
+      waitReady: ".du-opp-head",
       startGame: async (pps) => {
         await pps[0].getByTestId("du-start").click({ timeout: 10_000 });
         await Promise.all(pps.map((p) => p.getByRole("button", { name: "跳过" }).click({ timeout: 6000 }).catch(() => {})));
