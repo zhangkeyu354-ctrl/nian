@@ -116,6 +116,21 @@ export class CzRoomStore{
       }catch(e){console.warn("跳过无法恢复的猜字解底房间",f,e);}
     }
   }
+  // Store only an opaque creation intent; never a player token. Legacy callers
+  // and the Party adapter continue creating fresh unnamed rooms as before.
+  private creationIds = new Map<string, CzRoom>();
+  createOnce(requestId:unknown, maxRooms:number, prune:()=>void) {
+    if (requestId !== undefined && (typeof requestId !== "string" || !/^[a-f0-9]{32}$/.test(requestId)))
+      fail("开房标识无效，请刷新后重试。");
+    const key = typeof requestId === "string" ? requestId : "";
+    const prior = key && this.creationIds.get(key);
+    if (prior && this.rooms.get(prior.code) === prior) return prior;
+    if (this.rooms.size >= maxRooms) prune();
+    if (this.rooms.size >= maxRooms) fail("房间数量已满，请稍后再试。");
+    const room = this.create();
+    if (key) this.creationIds.set(key, room);
+    return room;
+  }
   create(){
     let code:string;do{code=Array.from({length:4},()=>chars[randomInt(chars.length)]).join("");}while(this.rooms.has(code));
     const r=new CzRoom({game:"cz",schema:1,code,hostId:null,players:[],match:0,version:0,used:[],state:null},deck,this.drawPartyCard);
@@ -128,6 +143,7 @@ export class CzRoomStore{
   remove(r:CzRoom){
     if(r.timer)clearTimeout(r.timer);
     this.touched.delete(r.code);this.rooms.delete(r.code);
+    for (const [key, room] of this.creationIds) if (r === room) this.creationIds.delete(key);
     rmSync(join(this.dir,r.code+".json"),{force:true});
   }
   prune(ms:number,busy:(code:string)=>boolean){
@@ -192,11 +208,9 @@ export function attachCz(io:Server,dataDir:string,opts:{maxRooms:number;idleMs:n
       });
     };
     life.attach(socket,broadcast);
-    on(CZ_EVENTS.create,()=>{
-      if(store.rooms.size>=opts.maxRooms)store.prune(opts.idleMs,busy);
-      if(store.rooms.size>=opts.maxRooms)fail("房间数量已满，请稍后再试。");
-      return {code:store.create().code};
-    });
+    on(CZ_EVENTS.create,req=>({
+      code:store.createOnce(req.requestId,opts.maxRooms,()=>store.prune(opts.idleMs,busy)).code
+    }));
     on(CZ_EVENTS.join,req=>{
       const r=find(req.code), id=r.idByToken(req.token);
       attach(r,id?req.token as string:null);

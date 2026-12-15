@@ -42,7 +42,22 @@ const call = <T>(ev: string, payload: unknown) =>
       ),
   );
 
-export const createCzRoom = () => call<{ code: string }>(CZ_EVENTS.create, {});
+let pendingCreation: Promise<Ack<{ code: string }>> | undefined;
+let creationId = "";
+export function createCzRoom() {
+  if (pendingCreation) return pendingCreation;
+  // Reuse the intent on timeout: the server may have created a room while
+  // the acknowledgement was lost. No private credential enters the URL.
+  creationId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
+  pendingCreation = call<{code:string}>(CZ_EVENTS.create,{requestId:creationId})
+    .then(answer => {
+      if (answer.ok) creationId = "";
+      return answer;
+    })
+    .finally(() => { pendingCreation = undefined; });
+  return pendingCreation;
+}
 
 export function useCzRoom(code: string, credentials?: { token?: string }) {
   const [snap, setSnap] = useState<CzSnapshot | null>(null);

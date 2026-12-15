@@ -262,6 +262,40 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
   const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
   const [closing, setClosing] = useState(false);
   const fav = useFavorites().includes(g.id);
+  const [czBusy, setCzBusy] = useState(false);
+  const [czError, setCzError] = useState("");
+  const czOpening = useRef(false);
+  // Only the actual CTA creates a room. A copied/previewed link or a page reload
+  // still opens the manual entry page and cannot silently spawn a second room.
+  const openGame = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    remember(g.id);
+    if (g.id !== "cz" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    if (czOpening.current || closing) return;
+    const link = event.currentTarget;
+    const active = () => link.isConnected && !link.closest(".hall-sheet-bg.out");
+    czOpening.current = true;
+    setCzBusy(true);
+    setCzError("");
+    try {
+      const { createCzRoom } = await import("./cz/cz-net.ts");
+      if (!active()) return;
+      const result = await createCzRoom();
+      if (!active()) return;
+      if (result.ok) { location.assign(g.join(result.code)); return; }
+      setCzError(result.error);
+    } catch {
+      if (active()) setCzError("开房暂时失败，请重试或从游戏入口进入。");
+    }
+    czOpening.current = false;
+    setCzBusy(false);
+  };
+  useEffect(() => {
+    if (g.id !== "cz") return;
+    const reset = () => { czOpening.current = false; setCzBusy(false); };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, [g.id]);
   const close = () => {
     setClosing(true);
     setTimeout(onClose, 180);
@@ -306,13 +340,15 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
         </div>
         <p className="hall-blurb">{g.blurb}</p>
         <div className="hall-primary-row">
-          <a className="hall-primary" href={g.online} onClick={() => remember(g.id)} data-testid={"open-" + g.id}>
-            开房间
+          <a className="hall-primary" href={g.online} onClick={openGame} data-testid={"open-" + g.id}
+            aria-busy={czBusy || undefined} aria-disabled={czBusy || undefined}>
+            {czBusy ? "开房中…" : "开房间"}
           </a>
           <button type="button" className={"hall-fav tap" + (fav ? " on" : "")} aria-pressed={fav} aria-label={fav ? "取消收藏" : "收藏"} data-testid={"fav-" + g.id} onClick={() => { haptic("tap"); toggleFavorite(g.id); }}>
             <span aria-hidden="true">{fav ? "★" : "☆"}</span>{fav ? "已收藏" : "收藏"}
           </button>
         </div>
+        {czError && <p role="alert" className="hall2-msg">{czError} <a href={g.online}>游戏入口</a></p>}
         {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
         <p className="hall-note">房间里随时可以看规则和教学</p>
