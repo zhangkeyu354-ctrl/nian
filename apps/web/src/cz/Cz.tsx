@@ -37,6 +37,14 @@ function Room({code,token}:{code:string;token?:string}){
   const net=useCzRoom(code,{token}),snap=net.snap;
   const [name,setName]=useState(savedName),[err,setErr]=useState(""),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false);
   const lock=useRef(false);
+  const surface=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    if(snap?.view?.phase!=="FINISHED")return;
+    // The Party shell retains its own scroll position. Reset only this game's pane
+    // after switching to the shorter final screen; don't move the Party controls.
+    const frame=surface.current?.closest(".party-game-frame");
+    if(frame)frame.scrollTop=0;
+  },[snap?.view?.phase]);
   const [soundOn,setSoundOn]=useCzSound();
   const run=async(fn:()=>Promise<string|null>)=>{
     if(lock.current||!net.connected)return;
@@ -49,10 +57,10 @@ function Room({code,token}:{code:string;token?:string}){
   const start=()=>void run(()=>net.lobby({type:"START"}));
   return <TokenRoomLifecycle socket={net.socket} game="cz" code={code} host={!party&&host}
     buttonClass="cz-secondary" tokenKey={"cz-seat-"+code} actionTarget=".cz-room-tools">
-    <main className="cz-world" data-own-click-sound>
+    <main className="cz-world" data-own-click-sound ref={surface}>
       <header className="cz-room-header"><div><p className="cz-kicker">房号 {code}</p><h1>猜字解底</h1></div><div className="cz-top-actions"><button type="button" className="cz-secondary cz-icon-button" aria-pressed={soundOn} aria-label="游戏音效" title={soundOn?"关闭音效":"开启音效"} onClick={()=>setSoundOn(!soundOn)}>{soundOn?"音效开":"音效关"}</button><div className="cz-room-tools"/></div></header>
       {!net.connected&&<p role="status">连接中，网络恢复后会回到原座位。</p>}
-      {(err||net.error)&&<p role="alert" className="cz-error">{err||net.error}</p>}
+      {(net.error||(!snap?.view&&err))&&<p role="alert" className="cz-error">{net.error||err}</p>}
       {!snap?<p>正在进入房间…</p>:!snap.mySeat?
         <section className="cz-panel" data-testid="cz-lobby">
           {snap.stage==="game"||party?<p>正在对局，请等待下一场。派对玩家请使用派对房里的游戏入口。</p>:
@@ -66,7 +74,7 @@ function Room({code,token}:{code:string;token?:string}){
           <button type="button" className="cz-secondary" onClick={()=>void navigator.clipboard?.writeText(location.href).then(()=>setCopied(true)).catch(()=>setErr("请从地址栏复制邀请链接。"))}>{copied?"已复制邀请链接":"复制邀请链接"}</button>
           <p>{snap.players.length<CZ_MIN?`还差 ${CZ_MIN-snap.players.length} 人。`:host?"现在可以开始。":"等待房主开局。"}</p>
           {host&&<button type="button" data-testid="cz-start" disabled={!canStart} onClick={start}>{busy?"开桌中…":"开始五轮游戏"}</button>}
-        </section>:<Board key={snap.match+":"+snap.view.round+":"+snap.view.phase} snap={snap} view={snap.view} net={net} party={party} host={host} start={start} send={c=>void run(()=>net.send(c))} busy={busy}/>}
+        </section>:<Board key={snap.match+":"+snap.view.round+":"+snap.view.phase} snap={snap} view={snap.view} net={net} party={party} host={host} start={start} send={c=>void run(()=>net.send(c))} busy={busy} error={err}/>}
       <Rules/>{!party&&<a href="/">回大厅</a>}
     </main>
   </TokenRoomLifecycle>;
@@ -93,11 +101,12 @@ function HanInput({name,id,v,set,blocked,issue,slot}:{name:string;id:string;v:st
   </label>;
 }
 const phases={CLUES:"写提示",GUESS:"看线索，猜字",ROUND_END:"翻牌与计分",FINISHED:"终局成绩"};
-function Board({snap,view,net,party,host,start,send,busy}:{snap:CzSnapshot;view:View;net:Net;party:boolean;host:boolean;start:()=>void;send:(c:CzCommand)=>void;busy:boolean}){
+function Board({snap,view,net,party,host,start,send,busy,error}:{snap:CzSnapshot;view:View;net:Net;party:boolean;host:boolean;start:()=>void;send:(c:CzCommand)=>void;busy:boolean;error:string}){
   const me=snap.players.findIndex(p=>p.playerId===snap.mySeat);
   const [a,setA]=useState(""),[b,setB]=useState(""),[letters,setLetters]=useState(snap.players.slice(1).map(()=>"")),[center,setCenter]=useState("");
   const [time,setTime]=useState(()=>net.now());
   const [details,setDetails]=useState(false);
+  const [skipAsk,setSkipAsk]=useState(false);
   useEffect(()=>{if(view.deadline===null)return;const t=setInterval(()=>setTime(net.now()),250);return ()=>clearInterval(t);},[view.deadline]);
   const locked=!!view.locked[me], pending=busy&&!locked, blocked=busy||!net.connected||locked;
   const waiting=view.locked.filter(x=>!x).length;
@@ -107,6 +116,7 @@ function Board({snap,view,net,party,host,start,send,busy}:{snap:CzSnapshot;view:
   const aIssue=singleIssue(x),bIssue=singleIssue(y)||(x&&y===x?"两个字不能相同":"");
   const cluesOk=!!x&&!!y&&!aIssue&&!bIssue;
   const guesses=letters.map(x=>x.trim()).filter(Boolean);
+  const hasGuess=guesses.length>0||!!centerWord;
   const guessIssues=letters.map((value,i)=>singleIssue(value.trim())||(value.trim()&&letters.slice(0,i).some(t=>t.trim()===value.trim())?"这个字已填过":""));
   const centerIssue=singleIssue(centerWord), guessOk=!guessIssues.some(Boolean)&&!centerIssue;
   const result=view.result, max=Math.max(...view.totals);
@@ -147,17 +157,30 @@ function Board({snap,view,net,party,host,start,send,busy}:{snap:CzSnapshot;view:
           {locked?receipts("CLUES"):<form onKeyDown={composing} onSubmit={e=>submit(e,cluesOk,{...base,type:"CLUES",clues:[x,y]})}>
             <div className="cz-tile-tray clue-tray"><HanInput name="提示一" id="cz-clue-1" v={a} set={setA} blocked={blocked} issue={aIssue}/>
             <HanInput name="提示二" id="cz-clue-2" v={b} set={setB} blocked={blocked} issue={bIssue}/></div>
+            {error&&<p role="alert" className="cz-action-error">{error}</p>}
             <div className="cz-action-strip"><span>{!net.connected?"连接恢复后可提交":aIssue||bIssue||(!cluesOk?"两格都填好才能锁定":"锁定后不能更改")}</span>
             <button type="submit" data-testid="cz-lock-clues" disabled={blocked||!cluesOk}>{pending?"锁定中…":"锁定两个提示字"}</button></div>
           </form>}
         </>}
         {view.phase==="GUESS"&&<>
           <h2>猜隐藏字</h2><p>上方只公开提示。猜到哪个字就写哪个，不用猜它是谁的。</p>
-          {locked?receipts("GUESS"):<form onKeyDown={composing} onSubmit={e=>submit(e,guessOk,{...base,type:"GUESS",guess:{letters:guesses,center:centerWord||null}})}>
-            <div className="cz-guess-grid"><div className="cz-tile-tray guess-tray">{letters.map((v,i)=><HanInput key={i} name={`猜测 ${i+1}`} id={`cz-guess-${i+1}`} v={v} set={word=>setLetters(p=>p.map((l,j)=>j===i?word:l))} blocked={blocked} issue={guessIssues[i]}/>)}</div>
-            <div className="cz-guess-center"><HanInput name="猜中心字" id="cz-center-guess" v={center} set={setCenter} blocked={blocked} issue={centerIssue} slot="?"/><small>选填 · 命中 +3</small></div></div>
-            <div className="cz-action-strip"><span>{!net.connected?"连接恢复后可提交":guessIssues.find(Boolean)||centerIssue||(guesses.length?`已写 ${guesses.length} 个猜测`:"可以少填或留空")}</span>
-            <button type="submit" data-testid="cz-lock-guess" disabled={blocked||!guessOk}>{pending?"提交中…":guesses.length||centerWord?"锁定猜测":"本轮不猜"}</button></div>
+          {locked?receipts("GUESS"):<form onKeyDown={composing} onSubmit={e=>{e.preventDefault();if(blocked||!guessOk)return;if(!hasGuess){setSkipAsk(true);return;}send({...base,type:"GUESS",guess:{letters:guesses,center:centerWord||null}});}}>
+            <div className="cz-guess-grid"><div className="cz-tile-tray guess-tray">{letters.map((v,i)=><HanInput key={i} name={`猜测 ${i+1}`} id={`cz-guess-${i+1}`} v={v} set={word=>{setSkipAsk(false);setLetters(p=>p.map((l,j)=>j===i?word:l));}} blocked={blocked} issue={guessIssues[i]}/>)}</div>
+            <div className="cz-guess-center"><HanInput name="猜中心字" id="cz-center-guess" v={center} set={word=>{setSkipAsk(false);setCenter(word);}} blocked={blocked} issue={centerIssue} slot="?"/><small>选填 · 命中 +3</small></div></div>
+            {error&&<p role="alert" className="cz-action-error">{error}</p>}
+            {skipAsk&&!hasGuess?<div className="cz-skip-ask" role="group" aria-labelledby="cz-skip-label">
+              <p id="cz-skip-label" role="status">这一轮不猜任何字？</p>
+              <div className="cz-skip-actions">
+                <button type="button" className="cz-secondary" disabled={blocked} onClick={e=>{
+                  const first=e.currentTarget.form?.querySelector<HTMLInputElement>('input[data-testid="cz-guess-1"]');
+                  setSkipAsk(false);first?.focus();
+                }}>继续填写</button>
+                <button type="button" className="cz-secondary" data-testid="cz-confirm-skip" disabled={blocked} onClick={()=>{
+                  if(!blocked)send({...base,type:"GUESS",guess:{letters:[],center:null}});
+                }}>{pending?"提交中…":"确认不猜"}</button>
+              </div>
+            </div>:<div className="cz-action-strip"><span>{!net.connected?"连接恢复后可提交":guessIssues.find(Boolean)||centerIssue||(guesses.length?`已写 ${guesses.length} 个猜测`:"可以少填或留空")}</span>
+            <button type="submit" className={!hasGuess?"cz-secondary":undefined} aria-expanded={!hasGuess?false:undefined} data-testid="cz-lock-guess" disabled={blocked||!guessOk}>{pending?"提交中…":hasGuess?"锁定猜测":"本轮不猜"}</button></div>}
           </form>}
         </>}
         {view.phase==="ROUND_END"&&result&&<div data-testid="cz-round-end">
@@ -175,10 +198,12 @@ function Board({snap,view,net,party,host,start,send,busy}:{snap:CzSnapshot;view:
           <ul className="cz-reveal-list">{snap.players.map((p,i)=><li key={p.playerId}><SeatMark p={p} i={i}/><b>{p.name}</b><span className="cz-answer-stamp">{result.letters[i]}</span><strong className={result.gained[i]>0?"scored":""}>+{result.gained[i]}</strong></li>)}</ul>
           <button type="button" className="cz-text-btn" aria-expanded={details} onClick={()=>setDetails(d=>!d)}>{details?"收起计分来由":"查看每笔分数"}</button>
           {details&&(result.matches.length||result.centerHits.length?<ul className="cz-score-log">{result.matches.map(m=><li key={m.from+":"+m.to}>{snap.players[m.from]?.name} 猜中「{m.letter}」，双方各 +1。</li>)}{result.centerHits.map(i=><li key={"c"+i}>{snap.players[i]?.name} 猜中中心字，+3。</li>)}</ul>:<p>本轮无人猜中。</p>)}
+          {error&&<p role="alert" className="cz-action-error">{error}</p>}
           <div className="cz-action-strip"><span>{locked?`已准备，等 ${waiting} 位`:"全员准备后继续"}</span>
           <button type="button" data-testid="cz-continue" disabled={blocked} onClick={()=>send({...base,type:"CONTINUE"})}>{locked?"已准备":pending?"确认中…":view.round===CZ_ROUNDS?"看五轮总成绩":"继续下一轮"}</button></div>
         </div>}
         {view.phase==="FINISHED"&&<div className="cz-final-paper"><Seal tone="confirmed">终局</Seal><h2>五轮结算</h2><p>{snap.players.filter((_,i)=>view.totals[i]===max).map(p=>p.name).join("、")} · {max} 分</p>
+          {error&&<p role="alert" className="cz-action-error">{error}</p>}
           {party?<p>本局结束，可通过派对房控件返回。</p>:host?<button type="button" disabled={busy||!net.connected} onClick={start}>{busy?"开桌中…":"原房开始新一场"}</button>:<p>等待房主开始下一场。</p>}</div>}
       </section>
     </div>

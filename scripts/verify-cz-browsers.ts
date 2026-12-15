@@ -102,6 +102,12 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
     assert(views.every(v=>v.view?.result===null&&v.view?.clues?.filter(Boolean).length===n));
     if(r===1){
       for(const q of ranges)await screenshot(pp[q.index],mode+"-"+q.size+"-guess");
+      const skipPage=pp[0];
+      await skipPage.getByTestId("cz-lock-guess").click();
+      await skipPage.getByTestId("cz-confirm-skip").waitFor();
+      assert.equal((await state(skipPage)).view!.locked[0],false,"首次『本轮不猜』不应锁定");
+      await skipPage.getByRole("button",{name:"继续填写",exact:true}).click();
+      await skipPage.waitForFunction(()=>document.activeElement?.getAttribute("data-testid")==="cz-guess-1");
       // Short visual viewport simulates less room while the software keyboard is visible.
       await pp[0].setViewportSize({width:375,height:480});
       await pp[0].getByTestId("cz-center-guess").focus();
@@ -135,9 +141,10 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
   }else{
     await Promise.all(pp.map(p=>p.locator(".party-result").waitFor({timeout:25000})));
     await pp[0].locator(".party-result summary").click();
-    await screenshot(pp[0],"party-390x844-settlement");
+    await screenshot(pp[0],"party-375x667-settlement");
     await pp[0].getByRole("button",{name:"换一款",exact:true}).click();
     await Promise.all(pp.map(p=>p.locator(".party-lobby").waitFor({timeout:25000})));
+    await screenshot(pp[0],"party-375x667-back-to-lobby");
   }
   console.log("PASS",mode,pp.length+" real browser seats / five complete rounds / privacy / same-seat reload / scoring",fixture?"using reviewed clue examples":"using transport test clues");
 }
@@ -146,6 +153,7 @@ try{
   if(process.env.CZ_E2E_MODE!=="party"){
     const ordinary=await pages(5);
     await ordinary[0].goto(base+"/?game=cz");
+    await ordinary[0].getByRole("button",{name:"创建新房间",exact:true}).waitFor();
     await screenshot(ordinary[0],"ordinary-375x667-entry");
     await ordinary[0].getByRole("button",{name:"创建新房间",exact:true}).click();
     await ordinary[0].waitForURL(/room=[A-Z2-9]{4}/);

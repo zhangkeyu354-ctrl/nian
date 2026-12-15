@@ -25,3 +25,43 @@
 
 .cz-top-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:end}.cz-ticket{display:grid;gap:10px}.cz-panel>.cz-print-title{margin-bottom:8px;padding-inline:0}.cz-lobby-seats{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;gap:5px}.cz-lobby-seats>li{display:flex;gap:4px;align-items:center;min-width:0;padding:6px 4px;border:1px solid #c8b796;border-radius:4px;background:#fbf0d7;font-size:12px}.cz-lobby-seats>li small{margin-left:auto;color:#49614b;font-size:9px}.cz-lobby-seats>.empty{border-style:dashed;color:#78654a;background:transparent}.cz-lobby-seats>.empty .cz-avatar{color:#604a34;background:#eadabf;border-color:#b5a181}.cz-mine-guess{display:flex;gap:4px;flex-wrap:wrap;font-size:11px}.cz-mine-guess span{border:1px solid #cbaa8d;padding:2px 4px;border-radius:3px}.cz-mine-guess .hit{background:#e3eed6;color:#245240;border-color:#8ba47b}.cz-mine-guess .miss{background:#f5e3d6;color:#734335}.cz-entry-tile input{scroll-margin-block:54px}.cz-action-strip{scroll-margin-block-end:calc(18px + env(safe-area-inset-bottom))}.cz-avatar{font-variant-numeric:tabular-nums}
 html[data-motion="off"] .cz-world *,html[data-motion="off"] .cz-world *:before,html[data-motion="off"] .cz-world *:after{animation:none!important;transition:none!important}
+
+/* R2: keep option help outside the focus ring, regardless of global line heights. */
+.cz-guess-center{align-self:start;align-content:start;min-width:max-content;gap:8px;padding-inline:9px 5px;padding-bottom:2px}
+.cz-guess-center>small{display:block;position:static;margin:0;line-height:1.3;font-size:10px;white-space:nowrap}
+.cz-guess-center .cz-entry-tile{gap:6px}
+.cz-guess-center .cz-entry-tile:focus-within .cz-square{position:relative;z-index:1}
+.cz-seat-rail{align-self:start}
+.cz-seat-status{font-size:10px;line-height:1.25;color:#60503a}
+.is-locked .cz-seat-status{color:#205b43;font-weight:800}
+.cz-seat-rail .cz-print-title{font-size:11px}
+@media(min-width:1100px) and (min-height:650px){
+  .cz-felt{min-height:174px;gap:clamp(36px,7vw,94px)}
+  .cz-card-stack{width:111px;height:132px;box-shadow:0 4px #8d764f,0 8px 13px #091d16}
+  .cz-center{box-shadow:0 4px #6e3024,0 8px 13px #091d16}
+  .cz-card-stack strong{font-size:55px}
+  .cz-card-label,.cz-card-foot{font-size:11px}
+  .cz-table-caption{font-size:12px;gap:8px}
+  .cz-table-caption i{width:52px}
+  .cz-seat-list{padding:6px;gap:6px}
+  .cz-seat-list li{padding:6px}
+  .cz-seat-status{font-size:11px}
+}
+@media(max-width:420px){
+  .cz-guess-center{gap:8px;padding-inline:8px 4px}
+  .cz-guess-center>small{font-size:10px}
+  .cz-seat-status{font-size:9px}
+  .cz-seat-rail .cz-print-title{font-size:10px}
+}
+
+.cz-skip-ask{margin-top:8px;border-top:1px solid #d0bb98;padding-top:6px;display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+.cz-skip-ask>p{font-size:13px;color:#654934;font-weight:800}
+.cz-skip-actions{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.cz-skip-actions button{min-height:44px;font-size:13px;padding:6px 10px}
+@media(max-width:600px){
+  .cz-world .cz-action-strip button,.cz-world .cz-room-header .cz-secondary{min-height:44px}
+  .cz-world .cz-room-header .cz-secondary{min-width:44px}
+  .cz-world .cz-social button{min-width:44px;min-height:44px;padding:5px}
+}
+
+.cz-world .cz-action-error{padding:7px 9px;margin:7px 0 0;background:#f9e4d8;color:#75261f;border-inline-start:3px solid #a1483b;border-radius:4px;font-size:13px;line-height:1.4}
