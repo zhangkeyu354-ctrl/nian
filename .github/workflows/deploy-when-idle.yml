@@ -1,27 +1,23 @@
-# 没人在玩时自动部署（用户 2026-11-20 同意）。每 10 分钟：
+# 每天凌晨 5 点（日本时间）自动上线（用户 2026-12-15 要求，取代原来的「攒满 6 小时」规则）：
 # 1. 找出 main 上「ci 通过」的最新提交（合在一起后测试 + 构建都成功的版本）；
-# 2. 它比线上新，而且 /api/health 的 online（连着游戏的人数）为 0，就用 Render Deploy Hook 部署这个提交。
+# 2. 它比线上新、改动不只是文档，而且 /api/health 的 active（30 分钟内有操作的人数）为 0，就用 Render Deploy Hook 部署这个提交。
 # 最新提交没通过 ci 时，不会上线它，而是上线它之前最近一个通过的版本。
+# 5:03 起每半小时再试一次，到 7:33 为止：有人在玩就等下一次；7:33 还有人在玩，当天不上线，第二天 5 点再来。
+# GitHub 的定时任务可能晚跑，多试几次也是为了这个。已经上线过的版本不会重复部署。
+# 只改了 docs/ 或 .md 文件的不触发上线。
+# 用户自己随时可以上线：Actions 页手动运行本流程（没人在玩就立刻部署；勾 force 有人在玩也部署），
+# 或者在 Render 控制台手动部署。推 main 不再自动触发上线，提交说明里的 [急] 也不再起作用。
 # 需要仓库 Secret：RENDER_DEPLOY_HOOK（Render 服务 Settings → Deploy Hook 的网址）。
 # 规矩：没准备好上线的东西不要推到 main，放在单独分支。
-# 合并上线（用户 2026-12-01 同意）：Render 每月免费构建时间只有 500 分钟，每次上线都要构建。
-# 所以不再每推一次就上线，而是等「还没上线的最早那次提交」满 BATCH_HOURS 小时，把这段时间的改动一起上线。
-# 只改了 docs/ 或 .md 文件的不触发上线。手动运行时勾 force：有人在玩也照样部署（用户 2026-12-14 要求定时强制上线）。
-#急着上线：提交说明里写 [急]，或在 Actions 页手动运行本流程。
 name: deploy-when-idle
-# GitHub 的定时任务在本仓库实际经常几小时才跑一次（2026-11-21 观察到约每 5 小时），
-# 所以 ci 一通过就立刻检查一次；有人在玩时，再靠定时任务稍后重试。
 on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
   schedule:
-    - cron: "3-59/10 * * * *"
+    # UTC 20:03–22:33 = 日本时间 05:03–07:33
+    - cron: "3,33 20-22 * * *"
   workflow_dispatch:
     inputs:
       force:
-        description: "有人在玩也照样部署（用户定时强制上线用）"
+        description: "有人在玩也照样部署"
         type: boolean
         default: false
 permissions:
@@ -31,11 +27,8 @@ concurrency:
   group: deploy-when-idle
 jobs:
   deploy:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      BATCH_HOURS: "6"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,13 +55,7 @@ jobs:
           if git cat-file -e "$V^{commit}" 2>/dev/null; then
             CHANGED=$(git diff --name-only "$V" "$GREEN" | grep -v -E '^docs/|\.md$' || true)
             if [ -z "$CHANGED" ]; then echo "只改了文档，不需要上线"; exit 0; fi
-            FIRST=$(git rev-list --reverse "$V..$GREEN" | head -1)
-            AGE=$(( ( $(date +%s) - $(git log -1 --format=%ct "$FIRST") ) / 3600 ))
-            URGENT=$(git log --format=%s "$V..$GREEN" | grep -c '\[急\]' || true)
-            if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ "$URGENT" = "0" ] && [ "$AGE" -lt "$BATCH_HOURS" ]; then
-              echo "合并上线：最早的未上线改动才 ${AGE} 小时，满 ${BATCH_HOURS} 小时后一起上线"; exit 0
-            fi
           fi
-          echo "没人在玩，部署 ${GREEN:0:7}"
+          echo "部署 ${GREEN:0:7}"
           SEP="?"; case "$HOOK" in *\?*) SEP="&";; esac
           curl -s -m 30 -X POST "${HOOK}${SEP}ref=${GREEN}" -o /dev/null -w "deploy hook HTTP %{http_code}\n"

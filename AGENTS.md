@@ -3,13 +3,13 @@
 > **多个 AI 共用本仓库：开工前先读 `docs/handoff/协作规则_多个AI共用仓库.md`。**
 > **做新游戏或大改界面：交付前逐条过 `docs/新游戏界面验收清单.md`（遮挡、按钮说明、结算不卡死、质感）。**
 
-> **⚠️ 上线规则（2026-11-20 起，所有 AI 必读）：推到 `main` = 自动上线。**
-> GitHub Actions（`.github/workflows/deploy-when-idle.yml`）每 10 分钟检查一次：`main` 比线上新、且没有人在玩（`/api/health` 的 `online` 为 0）时，自动让 Render 部署。
+> **⚠️ 上线规则（2026-12-15 起，所有 AI 必读）：推到 `main` = 第二天凌晨 5 点（日本时间）自动上线。**
+> GitHub Actions（`.github/workflows/deploy-when-idle.yml`）每天日本时间 5:03 检查：`main` 上通过 ci 的最新版本比线上新、改动不只是文档、且没有人在玩（`/api/health` 的 `active` 为 0）时，让 Render 部署。有人在玩就每半小时重试，到 7:33 为止；还有人在玩，当天不上线，第二天再来。
 > - **换大厅封面（2026-12-01）**：直接替换 `apps/web/public/assets/hall/<id>-card.webp` / `-wide.webp` 即可，构建时会自动给地址加内容指纹（`?v=`），玩家手机不会继续显示缓存的旧图。别的会被替换的图片也要用带指纹或改名的地址。
 > - **省流量（2026-12-01）**：大厅封面 card 用 720×540、wide 用 1120×630（不要再放 1200×900 / 1600×900）。不在网页里用到的原图、高清原稿放仓库根目录 `art-originals/`，不要放进 `apps/web/public`（那里的东西都会发布）。字体用 woff2 子集，不用整包 ttf。
-> - **合并上线（2026-12-01 起）**：Render 每月免费构建只有 500 分钟。最早一次未上线的提交满 6 小时后才把这段时间的改动一起上线；只改 `docs/` 或 `.md` 不上线。真急的修复在提交说明里写 `[急]`，或手动运行该流程。
+> - **每天一次合并上线（2026-12-15 起，取代原来的「满 6 小时」和 `[急]`）**：Render 每月免费构建只有 500 分钟，所以一天只在凌晨 5 点把攒下的改动一起上线；只改 `docs/` 或 `.md` 不上线。**只有用户本人决定提前上线**：在 GitHub Actions 页手动运行 deploy-when-idle（没人在玩就立刻部署，勾 force 有人在玩也部署），或在 Render 控制台手动部署。AI 不要自己去手动部署，除非用户明确要求。
 > - 没做完、没测完、用户没确认的东西，**只能推到自己的分支**（如 `codex/xxx`），**不要推到 `main`**。
-> - 推 `main` 前必须跑完测试。推之后不需要、也不要去 Render 手动部署。
+> - 推 `main` 前必须跑完测试。推之后不需要、也不要自己去 Render 手动部署（那是用户的权力）。
 > - 图片/音效（`apps/web/public/assets`）会自动发布到 GitHub Pages，由网站转发；Render 只负责网页程序和联机。
 > - 叫醒服务（`keepalive.yml`）每 10 分钟访问网站，防止 Render 免费版休眠。
 
@@ -212,7 +212,7 @@ tests/
 
 ## 19. 上线（Phase 5，2026-10-20）
 
-- 正式网址 https://dbd-boardgame-8qky.onrender.com 。部署到 Render 免费网页服务（Blueprint `render.yaml`，新加坡），GitHub 仓库 `zhangkeyu354-ctrl/nian` 的 `main` 推送即自动部署。方案见 `docs/phase5/上线方案.md`。
+- 正式网址 https://dbd-boardgame-8qky.onrender.com 。部署到 Render 免费网页服务（Blueprint `render.yaml`，新加坡），GitHub 仓库 `zhangkeyu354-ctrl/nian` 推到 `main` 后，每天日本时间凌晨 5 点自动部署（见文件开头的上线规则）。方案见 `docs/phase5/上线方案.md`。
 - 用户 2026-10-20 明确表示仓库**公开没事**，第 8 节"仓库必须私有"按用户决定放宽；`reference/` 原版扫描/照片仍不得提交（`.gitignore` 已排除）。
 - 推送前必须跑全部测试；对局进行中推送会让房间断开，尽量在没人玩时推送。
 
