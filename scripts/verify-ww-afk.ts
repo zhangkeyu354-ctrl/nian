@@ -1,4 +1,4 @@
-import { createChecker } from "./afk-assert.ts";
+import { createChecker, runPartyAfkTest } from "./afk-assert.ts";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -116,6 +116,19 @@ async function main() {
     await p2.page.getByRole("button", { name: "让人机接替他" }).click();
     await p3.page.getByTestId("ww-kicked").waitFor({ timeout: 8000 });
     afk.check("新房主直接接替生效", Boolean(true));
+
+    const partyOk = await runPartyAfkTest(browser, BASE, {
+      game: "ww",
+      players: 4,
+      waitReady: ".ww-scores",
+      startGame: async (pps) => { await pps[0].getByRole("button", { name: /开始/ }).first().click({ timeout: 6000 }).catch(() => {}); },
+      tapSeat: async (hp) => { await hp.getByTestId("ww-seat-1").click(); },
+      takeoverBtn: 'button:has-text("让人机接替他")',
+      kickedSelector: '[data-testid="ww-kicked"]',
+      outPath: join(OUT, "06-kicked-party.png"),
+      errors: allErrs,
+    });
+    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", partyOk);
 
     for (const p of [p1, p2, p3, p4, p5]) allErrs.push(...p.errs);
     afk.finish(allErrs);

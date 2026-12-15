@@ -1,4 +1,4 @@
-import { createChecker } from "./afk-assert.ts";
+import { createChecker, runPartyAfkTest } from "./afk-assert.ts";
 /**
  * 浏览器端验证卡里巴湖挂机托管：4 部手机
  * 运行：npm run build && npx tsx scripts/verify-kb-afk.ts
@@ -175,6 +175,19 @@ async function run() {
     const startedMsg = await p5.getByText(/已经开始|已满/, { exact: false }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
     afk.check("新昵称中途加入被拒", Boolean(startedMsg));
     await ctx5.close();
+
+    const partyOk = await runPartyAfkTest(browser, BASE, {
+      game: "kb",
+      players: 2,
+      waitReady: ".kb-seats",
+      startGame: async (pps) => { await pps[0].getByRole("button", { name: /开始/ }).first().click({ timeout: 6000 }).catch(() => {}); },
+      tapSeat: async (hp) => { await hp.locator(".kb-seats li.tappable").first().click(); },
+      takeoverBtn: '[data-testid="kb-afk-takeover"]',
+      kickedSelector: '[data-testid="kb-kicked"]',
+      outPath: `${OUT}/06-kicked-party.png`,
+      errors,
+    });
+    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", partyOk);
 
     afk.finish(errors);
     await Promise.all(ctxs.map((c) => c.close()));

@@ -150,9 +150,8 @@ async function run() {
     }
     await pps[0].locator('.party-games button[data-game="fl"]').click();
     await pps[0].locator(".party-detail .party-start-button").click();
-    await Promise.all(pps.map((p) => p.getByRole("button", { name: "我看懂了" }).click({ timeout: 4000 }).catch(() => {})));
-    await Promise.all(pps.map((p) => p.getByRole("button", { name: /准备/ }).first().click({ timeout: 5000 }).catch(() => {})));
-    await pps[0].getByRole("button", { name: /开始/ }).first().click({ timeout: 5000 }).catch(() => {});
+    await Promise.all(pps.map((p) => p.getByRole("button", { name: "我看懂了" }).click({ timeout: 6000 }).catch(() => {})));
+    await pps[0].getByRole("button", { name: "开始", exact: true }).click({ timeout: 8000 });
     await Promise.all(pps.map((p) => p.getByTestId("fl-status").waitFor({ timeout: 15_000 })));
     await pps[0].getByTestId("fl-seat-1").click();
     await pps[0].getByTestId("fl-afk-takeover").click();
@@ -160,7 +159,14 @@ async function run() {
     const partyNoBtn = (await pps[1].getByTestId("fl-kicked").locator("a").count()) === 0;
     const partyText = await pps[1].getByText("语音不受影响", { exact: false }).isVisible();
     await pps[1].screenshot({ path: `${OUT}/06-kicked-party.png` });
-    afk.check("派对房被移出无大厅按钮且提示语音不受影响", Boolean(partyNoBtn && partyText));
+    await pps[1].reload();
+    await pps[1].getByTestId("fl-kicked").waitFor({ timeout: 8000 });
+    await pCtxs[1].setOffline(true);
+    await pps[1].waitForTimeout(500);
+    await pCtxs[1].setOffline(false);
+    await pps[1].waitForTimeout(1200);
+    const partyStillKicked = await pps[1].getByTestId("fl-kicked").isVisible();
+    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", Boolean(partyNoBtn && partyText && partyStillKicked));
     await Promise.all(pCtxs.map((c) => c.close()));
 
     afk.finish(errors);

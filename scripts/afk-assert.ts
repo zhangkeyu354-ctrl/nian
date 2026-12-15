@@ -1,3 +1,5 @@
+import type { Browser, Page } from "playwright";
+
 export function createChecker() {
   const failed: string[] = [];
   let count = 0;
@@ -17,4 +19,60 @@ export function createChecker() {
       }
     },
   };
+}
+
+export async function runPartyAfkTest(
+  browser: Browser,
+  base: string,
+  opts: {
+    game: string;
+    players: number;
+    waitReady: string;
+    startGame?: (pps: Page[]) => Promise<void>;
+    tapSeat: (hostPage: Page) => Promise<void>;
+    takeoverBtn: string;
+    kickedSelector: string;
+    outPath: string;
+    errors: string[];
+  },
+): Promise<boolean> {
+  const ctxs = await Promise.all(
+    Array.from({ length: opts.players }, () =>
+      browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }),
+    ),
+  );
+  const pps = await Promise.all(ctxs.map((c) => c.newPage()));
+  pps.forEach((p, i) => p.on("pageerror", (e) => opts.errors.push(`party-p${i}: ${e.message}`)));
+  try {
+    await pps[0].goto(`${base}/?party=new`);
+    await pps[0].locator(".party-lobby").waitFor({ timeout: 15_000 });
+    const pCode = new URL(pps[0].url()).searchParams.get("party")!;
+    for (const p of pps.slice(1)) {
+      await p.goto(`${base}/?party=${pCode}`);
+      await p.locator(".party-lobby").waitFor({ timeout: 15_000 });
+    }
+    await pps[0].locator(`.party-games button[data-game="${opts.game}"]`).click();
+    await pps[0].locator(".party-detail .party-start-button").click();
+    await Promise.all(pps.map((p) => p.getByRole("button", { name: "我看懂了" }).click({ timeout: 5000 }).catch(() => {})));
+    if (opts.startGame) await opts.startGame(pps);
+    await Promise.all(pps.map((p) => p.locator(opts.waitReady).first().waitFor({ timeout: 15_000 })));
+    await opts.tapSeat(pps[0]);
+    await pps[0].locator(opts.takeoverBtn).first().click({ timeout: 5000 });
+    await pps[1].locator(opts.kickedSelector).first().waitFor({ timeout: 8000 });
+    const noLink = (await pps[1].locator(opts.kickedSelector).locator("a").count()) === 0;
+    const hasVoice = await pps[1].getByText("语音不受影响", { exact: false }).isVisible();
+    await pps[1].screenshot({ path: opts.outPath });
+    // 刷新 + 断网重连
+    await pps[1].reload();
+    await pps[1].locator(opts.kickedSelector).first().waitFor({ timeout: 8000 });
+    await ctxs[1].setOffline(true);
+    await pps[1].waitForTimeout(500);
+    await ctxs[1].setOffline(false);
+    await pps[1].waitForTimeout(1200);
+    const stillKicked = await pps[1].locator(opts.kickedSelector).first().isVisible();
+    const hostAlive = await pps[0].locator(opts.waitReady).first().isVisible();
+    return Boolean(noLink && hasVoice && stillKicked && hostAlive);
+  } finally {
+    await Promise.all(ctxs.map((c) => c.close()));
+  }
 }

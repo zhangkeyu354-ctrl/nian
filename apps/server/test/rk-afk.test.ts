@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { RKRoom } from "../src/rk-rooms.ts";
+import { SeatReclaim } from "../src/reclaim.ts";
 
 const dirs: string[] = [];
 function makeRoom(n = 4) {
@@ -129,5 +130,18 @@ describe("拉密 挂机接替与投票", () => {
     expect(r.file.kicked).toEqual([]);
     expect(r.snapshot(oldTok).kicked).toBeUndefined();
     expect(r.me(cNew.token)).toBeTruthy();
+  });
+
+  it("8. 换设备同名认领托管座位时提示人机在打", () => {
+    const { r, tokens, act } = makeRoom(4);
+    act(tokens[0], { type: "TAKEOVER", seat: 2 });
+    const reclaim = new SeatReclaim(
+      { game: "rk", code: r.code },
+      () => r.file.players.map((p) => ({ id: p.id, name: p.name, token: p.token, online: false, bot: !!p.bot })),
+      () => r.hostId(),
+      () => [],
+      () => "unused",
+    );
+    expect(() => reclaim.request("玩家3", { connected: true } as any)).toThrow("这个座位现在由人机在打");
   });
 });

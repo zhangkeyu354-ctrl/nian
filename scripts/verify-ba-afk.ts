@@ -1,4 +1,4 @@
-import { createChecker } from "./afk-assert.ts";
+import { createChecker, runPartyAfkTest } from "./afk-assert.ts";
 /**
  * 浏览器端验证双黑A五十K挂机托管：4 部手机
  * 运行：npm run build && npx tsx scripts/verify-ba-afk.ts
@@ -146,6 +146,18 @@ async function run() {
     const newHostDissolve = await pages[1].getByRole("button", { name: "解散房间" }).isVisible();
     const otherDissolve = await pages[2].getByRole("button", { name: "解散房间" }).isVisible().catch(() => false);
     afk.check("新房主可见解散房间且非房主不可见", Boolean(newHostDissolve && !otherDissolve));
+
+    const partyOk = await runPartyAfkTest(browser, BASE, {
+      game: "ba",
+      players: 4,
+      waitReady: ".ba-seats",
+      tapSeat: async (hp) => { await hp.getByTestId("ba-seat-1").click(); },
+      takeoverBtn: '[data-testid="ba-afk-takeover"]',
+      kickedSelector: '[data-testid="ba-kicked"]',
+      outPath: `${OUT}/06-kicked-party.png`,
+      errors,
+    });
+    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", partyOk);
 
     afk.finish(errors);
     await Promise.all(ctxs.map((c) => c.close()));

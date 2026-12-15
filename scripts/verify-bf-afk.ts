@@ -1,4 +1,4 @@
-import { createChecker } from "./afk-assert.ts";
+import { createChecker, runPartyAfkTest } from "./afk-assert.ts";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -116,6 +116,45 @@ async function main() {
     await p2.page.getByRole("button", { name: "让人机接替他" }).click();
     await p3.page.getByTestId("bf-kicked").waitFor({ timeout: 8000 });
     afk.check("新房主直接接替生效", Boolean(true));
+
+    // 换设备同名重进
+    const p5 = await phone(browser);
+    await p5.page.goto(`${BASE}/?game=bf&room=${code}`);
+    await p5.page.locator("input").first().fill("房主甲");
+    await p5.page.getByRole("button", { name: /加入|入座/ }).first().click();
+    await new Promise((r) => setTimeout(r, 1000));
+    const bfReclaimMsg = (await p5.page.locator("body").innerText()).includes("人机在打");
+    afk.check("换设备同名认领被拒", Boolean(bfReclaimMsg));
+    await p5.ctx.close();
+
+    const partyOk = await runPartyAfkTest(browser, BASE, {
+      game: "bf",
+      players: 2,
+      waitReady: ".bf-heroes",
+      startGame: async (pps) => {
+        for (const [idx, p] of pps.entries()) {
+          await p.getByTestId("bf-hero-picker").waitFor({ timeout: 8000 });
+          for (let k = 0; k < 10; k++) {
+            const done = p.getByTestId("bf-scene-done");
+            if (await done.isVisible().catch(() => false)) { await done.click(); break; }
+            const sc = p.getByTestId("bf-scene-before");
+            if (!(await sc.isVisible().catch(() => false))) break;
+            await sc.click({ force: true, timeout: 1000 }).catch(() => {});
+            await p.waitForTimeout(150);
+          }
+          const picker = p.getByTestId("bf-hero-picker");
+          await picker.locator(".bf-picker").nth(0).locator("button:not([disabled])").first().click();
+          await picker.locator(".bf-picker").nth(1).locator("button:not([disabled])").nth(idx % 4).click();
+        }
+        await pps[0].getByTestId("bf-start").click();
+      },
+      tapSeat: async (hp) => { await hp.getByTestId("bf-seat-1").click(); },
+      takeoverBtn: 'button:has-text("让人机接替他")',
+      kickedSelector: '[data-testid="bf-kicked"]',
+      outPath: join(OUT, "06-kicked-party.png"),
+      errors: allErrs,
+    });
+    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", partyOk);
 
     for (const p of [p1, p2, p3, p4]) allErrs.push(...p.errs);
     afk.finish(allErrs);

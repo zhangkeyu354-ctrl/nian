@@ -1,4 +1,4 @@
-import { createChecker } from "./afk-assert.ts";
+import { createChecker, runPartyAfkTest } from "./afk-assert.ts";
 /**
  * 浏览器端验证反转王牌挂机托管：4 部手机
  * 运行：npm run build && npx tsx scripts/verify-du-afk.ts
@@ -147,6 +147,19 @@ async function run() {
     const newHostDissolve = await pages[1].getByRole("button", { name: "解散房间" }).isVisible();
     const otherDissolve = await pages[2].getByRole("button", { name: "解散房间" }).isVisible().catch(() => false);
     afk.check("新房主可见解散房间且非房主不可见", Boolean(newHostDissolve && !otherDissolve));
+
+    const partyOk = await runPartyAfkTest(browser, BASE, {
+      game: "du",
+      players: 2,
+      waitReady: '[data-testid="du-table"]',
+      startGame: async (pps) => { await pps[0].getByRole("button", { name: /开始/ }).first().click({ timeout: 6000 }).catch(() => {}); },
+      tapSeat: async (hp) => { await hp.getByTestId("du-seat-1").click(); },
+      takeoverBtn: '[data-testid="du-afk-takeover"]',
+      kickedSelector: '[data-testid="du-kicked"]',
+      outPath: `${OUT}/06-kicked-party.png`,
+      errors,
+    });
+    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", partyOk);
 
     afk.finish(errors);
     await Promise.all(ctxs.map((c) => c.close()));

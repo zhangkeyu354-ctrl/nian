@@ -125,7 +125,7 @@ async function run() {
     await p5.goto(`${BASE}/?game=rk&room=${code}`);
     await p5.locator('input').first().fill("小明");
     await p5.getByRole("button", { name: /入座|加入/ }).first().click();
-    const botMsg = await p5.getByText("人机在打", { exact: false }).waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+    const botMsg = await p5.getByText("人机在打", { exact: false }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
     afk.check("换设备同名重进提示人机在打", Boolean(botMsg));
 
     // 8. 新昵称中途加入被拒
