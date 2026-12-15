@@ -1,19 +1,19 @@
 # 每天凌晨 5 点（日本时间）自动上线（用户 2026-12-15 要求，取代原来的「攒满 6 小时」规则）：
 # 1. 找出 main 上「ci 通过」的最新提交（合在一起后测试 + 构建都成功的版本）；
-# 2. 它比线上新、改动不只是文档，而且 /api/health 的 active（30 分钟内有操作的人数）为 0，就用 Render Deploy Hook 部署这个提交。
+# 2. 它比线上新、改动不只是文档，就用 Render Deploy Hook 部署这个提交。凌晨 5 点有人在玩也照样部署（用户 2026-12-15 要求）。
 # 最新提交没通过 ci 时，不会上线它，而是上线它之前最近一个通过的版本。
-# 5:03 起每半小时再试一次，到 7:33 为止：有人在玩就等下一次；7:33 还有人在玩，当天不上线，第二天 5 点再来。
-# GitHub 的定时任务可能晚跑，多试几次也是为了这个。已经上线过的版本不会重复部署。
+# 6:33 再检查一次，只为防 GitHub 定时任务漏跑；5 点已经上线的版本不会重复部署（构建约 10 分钟，6:33 时早已完成）。
 # 只改了 docs/ 或 .md 文件的不触发上线。
-# 用户自己随时可以上线：Actions 页手动运行本流程（没人在玩就立刻部署；勾 force 有人在玩也部署），
+# 用户自己随时可以上线：Actions 页手动运行本流程（手动运行时默认没人在玩才部署；勾 force 有人在玩也部署），
 # 或者在 Render 控制台手动部署。推 main 不再自动触发上线，提交说明里的 [急] 也不再起作用。
 # 需要仓库 Secret：RENDER_DEPLOY_HOOK（Render 服务 Settings → Deploy Hook 的网址）。
 # 规矩：没准备好上线的东西不要推到 main，放在单独分支。
 name: deploy-when-idle
 on:
   schedule:
-    # UTC 20:03–22:33 = 日本时间 05:03–07:33
-    - cron: "3,33 20-22 * * *"
+    # UTC 20:03 = 日本时间 05:03；UTC 21:33 = 06:33 补跑
+    - cron: "3 20 * * *"
+    - cron: "33 21 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -51,7 +51,7 @@ jobs:
           if [ -z "$V" ]; then echo "网站没响应，等下次"; exit 0; fi
           if [ "$V" = "${GREEN:0:7}" ]; then echo "已是最新的通过版本"; exit 0; fi
           if git cat-file -e "$V^{commit}" 2>/dev/null && ! git merge-base --is-ancestor "$V" "$GREEN"; then echo "线上版本比通过版本还新（或不在同一条线上），不动"; exit 0; fi
-          if [ "${{ inputs.force }}" = "true" ]; then echo "强制部署：不管在线人数（${ON:-?} 人）"; elif [ -z "$ON" ] || [ "$ON" != "0" ]; then echo "有 ${ON:-?} 人在玩（30 分钟内有操作），等下次再部署"; exit 0; fi
+          if [ "${{ github.event_name }}" = "schedule" ]; then echo "凌晨定时上线：不管在线人数（${ON:-?} 人）"; elif [ "${{ inputs.force }}" = "true" ]; then echo "强制部署：不管在线人数（${ON:-?} 人）"; elif [ -z "$ON" ] || [ "$ON" != "0" ]; then echo "有 ${ON:-?} 人在玩（30 分钟内有操作），等下次再部署"; exit 0; fi
           if git cat-file -e "$V^{commit}" 2>/dev/null; then
             CHANGED=$(git diff --name-only "$V" "$GREEN" | grep -v -E '^docs/|\.md$' || true)
             if [ -z "$CHANGED" ]; then echo "只改了文档，不需要上线"; exit 0; fi
