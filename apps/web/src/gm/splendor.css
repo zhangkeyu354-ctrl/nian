@@ -69,7 +69,11 @@
 .gm-field input { min-height: 48px; border-radius: 12px; border: 1px solid rgba(232, 194, 90, .35); background: #0d1b1e; color: var(--ink); font-size: 17px; padding: 0 14px; }
 .gm-join-meta { margin: 0; color: var(--ink-dim); }
 .gm-code-big { font-size: 26px; letter-spacing: .18em; color: var(--gold); font-family: ui-monospace, Menlo, monospace; }
-.gm-invite { flex-direction: row; align-items: center; justify-content: space-between; }
+.gm-invite-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.gm-invite-manual { min-width: 0; padding-top: 8px; border-top: 1px solid rgba(232, 194, 90, .24); }
+.gm-invite-manual input { width: 100%; min-width: 0; box-sizing: border-box; font-size: 16px; }
+.gm-invite-help { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.gm-invite-help .gm-btn { min-height: 44px; }
 .gm-invite small { display: block; color: var(--ink-dim); font-size: 12px; }
 .gm-players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .gm-players li { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border-radius: 10px; background: rgba(0, 0, 0, .18); }

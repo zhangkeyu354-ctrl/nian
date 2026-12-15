@@ -1,3 +1,4 @@
+import { SplendorInvite } from "../gm/Invite.tsx";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
@@ -247,7 +248,6 @@ function Lobby({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: bo
   const host = !!me?.host;
   const n = snap.players.length;
   const [msg, setMsg] = useState("");
-  const [copied, setCopied] = useState(false);
   const [rules, setRules] = useState(false);
   const need = n < 2 ? "还差 1 人才能开始（可以加人机）" : "";
   const act = async (a: Parameters<Net["lobby"]>[0]) => { feel("tap"); setMsg((await net.lobby(a)) ?? ""); };
@@ -255,12 +255,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: bo
   return (
     <div className="gm-panel gm-lobby" data-testid="sd-lobby">
       <div className="gm-lobby-head"><Logo small /></div>
-      {!party && <section className="gm-sec gm-invite">
-        <div><small>房间号</small><b className="gm-code-big">{snap.code}</b></div>
-        <button className="gm-btn" onClick={() => { feel("tap"); void navigator.clipboard?.writeText(location.href).then(() => { setCopied(true); toast("邀请链接已复制，发给朋友就能加入", "success", 2200); }, () => toast("复制失败，请手动复制地址栏", "warn")); }}>
-          {copied ? "已复制链接" : "复制邀请链接"}
-        </button>
-      </section>}
+      {!party && <SplendorInvite code={snap.code} game="sd" />}
       <section className="gm-sec">
         <h4>玩家 <small>{n} / 2 人</small></h4>
         <ul className="gm-players">
