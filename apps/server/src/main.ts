@@ -31,6 +31,7 @@ import { wordMahjongParty } from "./party-adapters/wm.ts";
 import { caboParty } from "./party-adapters/cb.ts";
 import { splendorParty } from "./party-adapters/gm.ts";
 import { splendorDuelParty } from "./party-adapters/sd.ts";
+import { czParty } from "./party-adapters/cz.ts";
 import { unoParty } from "./party-adapters/un.ts";
 import { bossFightersParty } from "./party-adapters/bf.ts";
 import { menaceParty } from "./party-adapters/ta.ts";
@@ -86,6 +87,7 @@ import { attachWordMahjong } from "./wm-rooms.ts";
 import { attachCabo } from "./cb-rooms.ts";
 import { attachSplendor } from "./gm-rooms.ts";
 import { attachSplendorDuel } from "./sd-rooms.ts";
+import { attachCz } from "./cz-rooms.ts";
 import { attachUno } from "./un-rooms.ts";
 import { attachBlackA510K } from "./ba-rooms.ts";
 import { attachBossFighters } from "./bf-rooms.ts";
@@ -252,6 +254,7 @@ const http = createServer((req, res) => {
         cbRooms: cbStore.rooms.size,
         gmRooms: gmStore.rooms.size,
         sdRooms: sdStore.rooms.size,
+        czRooms: czStore.rooms.size,
         unRooms: unStore.rooms.size,
         baRooms: baStore.rooms.size,
         bfRooms: bfStore.rooms.size,
@@ -335,7 +338,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -364,7 +367,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -615,6 +618,11 @@ const sdStore = attachSplendorDuel(
   resolve(process.env.SD_DATA_DIR ?? join(DATA, "../sd-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
 );
+const czStore = attachCz(
+  io,
+  resolve(process.env.CZ_DATA_DIR ?? join(DATA, "../cz-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
+);
 const unStore = attachUno(
   io,
   resolve(process.env.UN_DATA_DIR ?? join(DATA, "../un-rooms")),
@@ -805,6 +813,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   caboParty(cbStore),
   splendorParty(gmStore),
   splendorDuelParty(sdStore),
+  czParty(czStore),
   unoParty(unStore),
   bossFightersParty(bfStore),
   menaceParty(taStore),

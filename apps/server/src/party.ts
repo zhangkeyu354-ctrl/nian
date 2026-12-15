@@ -12,13 +12,13 @@ export interface PartyAdapter {
   min: number;
   max: number;
   bots: boolean;
-  start(members: { name: string }[], opts: { addBots: number; settings?: unknown; short?: boolean }): { code: string; seats: { token: string; playerId: string }[] };
+  start(members: { name: string }[], opts: { addBots: number; settings?: unknown; short?: boolean; deckScope?: string }): { code: string; seats: { token: string; playerId: string }[] };
   /** 人不够先开房：后进派对的人自动坐进这个还没开局的游戏房间；失败（满了/已开局）返回 null */
   join?(code: string, name: string): { token: string; playerId: string } | null;
   result(code: string): null | { finished: true; ranking: number[]; points?: number[] };
 }
 interface Member { id: string; name: string; token: string; online: boolean; away?: boolean; seat?: number; offlineAt?: number; points: number; activeSeat?: PartyGameSeat }
-interface PartyFile { selectedGame?: string | null; code: string; members: Member[]; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; seatMemberIds: string[]; awards?: Record<string, number>; briefed?: string[] }; updatedAt: number; version?: number; nextPriority: string[]; publicRoom: boolean; description: string; mode: "voice" | "text" }
+interface PartyFile { czDeckKey?: string; selectedGame?: string | null; code: string; members: Member[]; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; seatMemberIds: string[]; awards?: Record<string, number>; briefed?: string[] }; updatedAt: number; version?: number; nextPriority: string[]; publicRoom: boolean; description: string; mode: "voice" | "text" }
 interface Chat { id: string; memberId: string; text: string; at: number }
 type Ack = (value: Record<string, unknown>) => void;
 
@@ -276,7 +276,16 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       // 人不够也能开：先把大家带进游戏房间等人，人齐后在游戏里开始（后进派对的人会自动坐进来）
       // 不再自动开局：所有游戏都先进各自的准备界面，大家看完规则、房主在游戏里点开始才开局（人不够时也在这里等人）
       const short = true;
-      const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short });
+      let deckScope: string | undefined;
+      if (adapter.game === "cz") {
+        if (!room.czDeckKey) {
+          room.czDeckKey = randomBytes(16).toString("hex");
+          // Persist the envelope key before a child room could consume a card.
+          store.save(room);
+        }
+        deckScope = room.czDeckKey;
+      }
+      const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short, ...(deckScope ? { deckScope } : {}) });
       if (result.seats.length !== playing.length) throw Error("游戏适配器返回的座位数不符");
       io.to("party:" + room.code).emit("party:launch", { game: adapter.game, at: Date.now() });
       room.nextPriority = waiting.map(m => m.id); room.status = { type: "IN_GAME", game: adapter.game, code: result.code, seatMemberIds: playing.map(m => m.id) };

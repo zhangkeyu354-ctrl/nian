@@ -14,6 +14,7 @@ export function lobbyParty<R extends LobbyRoom>(config: {
   addBot?: (room: R, hostToken: string) => void;
   configure?: (room: R, hostToken: string, settings?: unknown) => void;
   deferStart?: boolean;
+  prepare?: (room: R, opts: { deckScope?: string }) => void;
   ranking: (room: R) => number[] | null;
   points?: (room: R) => number[];
 }): PartyAdapter {
@@ -24,6 +25,7 @@ export function lobbyParty<R extends LobbyRoom>(config: {
       const room = config.store.create();
       try {
         const seats = members.map(m => { const token = room.claim(m.name); const playerId = room.idByToken(token); if (!playerId) throw Error("游戏房间入座失败"); return { token, playerId }; });
+        config.prepare?.(room, opts);
         config.configure?.(room, seats[0].token, opts.settings);
         for (let i = 0; i < opts.addBots; i++) {
           if (!config.addBot) throw Error("该游戏没有人机补位接口");

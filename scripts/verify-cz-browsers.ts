@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, type Page } from "playwright";
+import type { CzSnapshot } from "../packages/shared/src/cz-protocol.ts";
+
+const fixture=process.env.CZ_E2E_HINT_FILE;
+type Witness={id:string;seats:{character:string;playerExamples:{hint:string}[]}[]};
+const witnesses=new Map<string,Witness>((fixture?JSON.parse(readFileSync(fixture,"utf8")).cards:[]).map((x:Witness)=>[x.id,x]));
+const dir=mkdtempSync(join(tmpdir(),"cz-playwright-"));
+const out=process.env.CZ_E2E_OUTPUT??join(dir,"output");
+mkdirSync(out,{recursive:true});
+const reserve=createServer();
+reserve.listen(0,"127.0.0.1");
+await once(reserve,"listening");
+const port=(reserve.address() as {port:number}).port;
+reserve.close();await once(reserve,"close");
+const base="http://127.0.0.1:"+port;
+const child=spawn(process.execPath,["--import","tsx","apps/server/src/main.ts"],{
+  env:{...process.env,PORT:String(port),HOST:"127.0.0.1",WT_DISABLE:"1",
+    DBD_DATA_DIR:join(dir,"dbd"),CZ_DATA_DIR:join(dir,"cz"),PARTY_DATA_DIR:join(dir,"party")},
+  stdio:["ignore","ignore","inherit"],
+});
+const browser=await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{});
+const errors:string[]=[];
+const sizes=[{width:375,height:667},{width:1366,height:768},{width:390,height:844},
+  {width:960,height:560},{width:430,height:932},{width:1280,height:720}];
+const phases=["CLUES","GUESS","ROUND_END"] as const;
+const fallback=["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
+const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
+const state=async(p:Page)=>{
+  const snap=await p.evaluate(()=>JSON.parse((window as unknown as {render_game_to_text?:()=>string}).render_game_to_text?.()??"null"));
+  assert(snap);return snap as CzSnapshot;
+};
+async function waitPhase(p:Page,phase:string,round:number){
+  await p.waitForFunction(({phase,round})=>{
+    const v=JSON.parse((window as unknown as {render_game_to_text?:()=>string}).render_game_to_text?.()??"null");
+    return v?.view?.phase===phase&&v.view.round===round;
+  },{phase,round});
+}
+async function health(){
+  for(let i=0;i<130;i++){try{if((await fetch(base+"/api/health")).ok)return;}catch{} await pause(100);}
+  throw Error("测试服务器未就绪");
+}
+async function pages(n:number){
+  return await Promise.all(sizes.slice(0,n).map(async(viewport,i)=>{
+    const ctx=await browser.newContext({viewport,isMobile:i===0||i===2||i===4,hasTouch:i===0||i===2||i===4,deviceScaleFactor:1});
+    await ctx.addInitScript(name=>localStorage.setItem("zl:nickname",name),"棋友"+(i+1));
+    const p=await ctx.newPage();
+    p.on("pageerror",e=>errors.push(e.message));
+    return p;
+  }));
+}
+async function screenshot(p:Page,n:string){
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),
+    n+": 页面横向溢出");
+  await p.screenshot({path:join(out,n+".png"),animations:"disabled"});
+}
+async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
+  const deals=new Set<string>();
+  let savedSeats:string[]=[];
+  for(let r=1;r<=5;r++){
+    await Promise.all(pp.map(p=>waitPhase(p,phases[0],r)));
+    let views=await Promise.all(pp.map(state));
+    const code=views[0].code;
+    const file=JSON.parse(readFileSync(join(dir,"cz",code+".json"),"utf8"));
+    const {id,center,seats}: {id:string;center:string;seats:string[]}=file.state.card;
+    assert(!deals.has(id));deals.add(id);
+    const n=pp.length;
+    assert.deepEqual(views.map(v=>v.view!.mine),seats.slice(0,n));
+    assert(views.every(v=>v.view?.phase==="CLUES"&&v.view?.clues===null&&v.view?.result===null&&!Object.hasOwn(v.view,"card")));
+    if(r===1){
+      savedSeats=views.map(v=>v.mySeat!);
+      for(const q of ranges)await screenshot(pp[q.index],mode+"-"+q.size+"-clues");
+      // IME Enter should not submit even when fields are otherwise complete.
+      const p=pp[0]; const w=witnesses.get(id)?.seats.find(s=>s.character===seats[0]);
+      const pair=w?.playerExamples.map(x=>x.hint)??fallback.filter(x=>!seats.includes(x)).slice(0,2);
+      await p.getByTestId("cz-clue-1").fill(pair[0]);
+      await p.getByTestId("cz-clue-2").fill(pair[1]);
+      const prevented=await p.getByTestId("cz-clue-2").evaluate(el=>!el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",isComposing:true,bubbles:true,cancelable:true})));
+      assert(prevented,"中文输入法选字 Enter 未拦截");
+      assert.equal((await state(p)).view!.locked[0],false);
+      // Check the real cookie backup on a reload after a WeChat-style localStorage wipe.
+      await pp[1].evaluate(()=>localStorage.clear());
+      await pp[1].reload();
+      await waitPhase(pp[1],"CLUES",r);
+      assert.equal((await state(pp[1])).mySeat,savedSeats[1]);
+    }
+    await Promise.all(pp.map(async(p,i)=>{
+      const w=witnesses.get(id)?.seats.find(s=>s.character===seats[i]);
+      const pair=w?.playerExamples.map(x=>x.hint)??fallback.filter(x=>!seats.includes(x)).slice(0,2);
+      await p.getByTestId("cz-clue-1").fill(pair[0]);
+      await p.getByTestId("cz-clue-2").fill(pair[1]);
+      await p.getByTestId("cz-lock-clues").click();
+    }));
+    await Promise.all(pp.map(p=>waitPhase(p,"GUESS",r)));
+    views=await Promise.all(pp.map(state));
+    assert(views.every(v=>v.view?.result===null&&v.view?.clues?.filter(Boolean).length===n));
+    if(r===1){
+      for(const q of ranges)await screenshot(pp[q.index],mode+"-"+q.size+"-guess");
+      // Short visual viewport simulates less room while the software keyboard is visible.
+      await pp[0].setViewportSize({width:375,height:480});
+      await pp[0].getByTestId("cz-center-guess").focus();
+      await pp[0].getByTestId("cz-lock-guess").scrollIntoViewIfNeeded();
+      for(const id of ["cz-center-guess","cz-lock-guess"]){
+        const box=await pp[0].getByTestId(id).boundingBox();
+        assert(box&&box.y>=0&&box.y+box.height<=481,id+": 超出缩短的手机视口");
+      }
+      await screenshot(pp[0],mode+"-375x480-simulated-keyboard");
+      await pp[0].setViewportSize(sizes[0]);
+    }
+    await Promise.all(pp.map(async(p,i)=>{
+      const shuffled=seats.slice(0,n).filter((_,j)=>i!==j).reverse();
+      for(const [j,g]of shuffled.entries())await p.getByTestId("cz-guess-"+(j+1)).fill(g);
+      await p.getByTestId("cz-center-guess").fill(center);
+      await p.getByTestId("cz-lock-guess").click();
+    }));
+    await Promise.all(pp.map(p=>waitPhase(p,"ROUND_END",r)));
+    views=await Promise.all(pp.map(state));
+    assert(views.every(v=>v.view!.result?.center===center));
+    assert.deepEqual(views[0].view!.result!.letters,seats.slice(0,n));
+    const perfect=2*(n-1)+3;
+    assert(views[0].view!.result!.gained.every(x=>x===perfect));
+    if(r===1||r===5)for(const q of ranges)await screenshot(pp[q.index],mode+"-"+q.size+"-round-"+r);
+    await Promise.all(pp.map(p=>p.getByTestId("cz-continue").click()));
+  }
+  assert.equal(deals.size,5);
+  if(mode==="ordinary"){
+    await waitPhase(pp[0],"FINISHED",5);
+    await screenshot(pp[0],"ordinary-375x667-finished");
+  }else{
+    await Promise.all(pp.map(p=>p.locator(".party-result").waitFor({timeout:25000})));
+    await pp[0].locator(".party-result summary").click();
+    await screenshot(pp[0],"party-390x844-settlement");
+    await pp[0].getByRole("button",{name:"换一款",exact:true}).click();
+    await Promise.all(pp.map(p=>p.locator(".party-lobby").waitFor({timeout:25000})));
+  }
+  console.log("PASS",mode,pp.length+" real browser seats / five complete rounds / privacy / same-seat reload / scoring",fixture?"using reviewed clue examples":"using transport test clues");
+}
+try{
+  await health();
+  if(process.env.CZ_E2E_MODE!=="party"){
+    const ordinary=await pages(5);
+    await ordinary[0].goto(base+"/?game=cz");
+    await screenshot(ordinary[0],"ordinary-375x667-entry");
+    await ordinary[0].getByRole("button",{name:"创建新房间",exact:true}).click();
+    await ordinary[0].waitForURL(/room=[A-Z2-9]{4}/);
+    const url=ordinary[0].url();
+    for(const [i,p]of ordinary.entries()){
+      if(i)await p.goto(url);
+      await p.getByTestId("cz-claim").waitFor();
+      await p.getByTestId("cz-name").fill("棋友"+(i+1));
+      await p.getByTestId("cz-claim").click();
+      await p.waitForFunction(()=>!!JSON.parse((window as unknown as {render_game_to_text?:()=>string}).render_game_to_text?.()??"null")?.mySeat);
+    }
+    await screenshot(ordinary[0],"ordinary-375x667-lobby");
+    await ordinary[0].getByTestId("cz-start").click();
+    await play(ordinary,"ordinary",[{size:"375x667",index:0},{size:"1366x768",index:1},{size:"960x560",index:3}]);
+    await Promise.all(ordinary.map(p=>p.context().close()));
+  }
+  if(process.env.CZ_E2E_MODE!=="ordinary"){
+    const pp=await pages(6);
+    await pp[0].goto(base+"/?party=new");
+    await pp[0].locator(".party-lobby").waitFor({timeout:15000});
+    const pc=new URL(pp[0].url()).searchParams.get("party");
+    assert(pc&&pc!=="new");
+    for(const p of pp.slice(1)){
+      await p.goto(base+"/?party="+pc);
+      await p.locator(".party-lobby").waitFor({timeout:15000});
+    }
+    await pp[0].locator('.party-games button[data-game="cz"]').click();
+    await pp[0].locator(".party-detail .party-start-button").click();
+    await Promise.all(pp.map(async p=>{
+      const intro=p.getByRole("button",{name:"我看懂了"});
+      try{await intro.click({timeout:3200});}catch{ /* intro can be already skipped */ }
+    }));
+    await pp[0].getByTestId("cz-start").click();
+    await play(pp,"party",[{size:"390x844",index:2},{size:"1366x768",index:1}]);
+    await Promise.all(pp.map(p=>p.context().close()));
+  }
+  assert.deepEqual(errors,[]);
+}finally{
+  await browser.close();if(child.exitCode===null){const done=once(child,"exit");child.kill("SIGTERM");await done;}
+  if(process.env.CZ_E2E_OUTPUT)rmSync(dir,{recursive:true,force:true});
+}
