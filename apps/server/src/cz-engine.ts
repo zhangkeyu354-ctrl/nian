@@ -7,6 +7,8 @@ export type CzState={
   /** Public per-round score summary for the final screen; absent in rooms saved before it existed. */
   log?:CzRoundLog[];
 };
+/** Rulebook setup: with fewer than 5 players one unused hidden letter is revealed to everyone as a public clue. */
+export const czOpenLetter=(card:CzCard,n:number):string|null=>n<5?card.seats[n]??null:null;
 export const CZ_TIME={ CLUES:90000, GUESS:120000, ROUND_END:30000 } as const;
 export function validateDeck(input:unknown): CzCard[] {
   if(!Array.isArray(input)||input.length!==200) throw Error("猜字解底：题库必须有 200 张");
@@ -38,7 +40,7 @@ function settle(s:CzState,now:number){
     if(g.center===s.card.center){gained[from]+=3;centerHits.push(from);}
   }
   s.totals=s.totals.map((t,i)=>t+gained[i]);
-  s.result={center:s.card.center,letters,guesses:s.guesses,gained,matches,centerHits};
+  s.result={center:s.card.center,letters,open:czOpenLetter(s.card,n),guesses:s.guesses,gained,matches,centerHits};
   (s.log??=[]).push({gained:[...gained],
     made:gained.map((_,i)=>matches.filter(m=>m.from===i).length),
     given:gained.map((_,i)=>matches.filter(m=>m.to===i).length),
@@ -82,7 +84,7 @@ export function actCz(s:CzState,seat:number,cmd:CzCommand,now:number,draw:()=>Cz
   return s;
 }
 export function viewCz(s:CzState,seat:number){
-  return { phase:s.phase, round:s.round, deadline:s.deadline, mine:s.card.seats[seat]??null,
+  return { phase:s.phase, round:s.round, deadline:s.deadline, mine:s.card.seats[seat]??null, open:czOpenLetter(s.card,s.totals.length),
     locked:s.phase==="CLUES"?s.clues.map(Boolean):s.phase==="GUESS"?s.guesses.map(Boolean):[...s.continued],
     clues:s.phase==="CLUES"?null:s.clues, mineClues:s.clues[seat]??null, totals:[...s.totals],result:s.result, log:s.log??[] };
 }

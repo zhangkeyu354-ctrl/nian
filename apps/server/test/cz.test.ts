@@ -35,6 +35,22 @@ describe("猜字解底",()=>{
   }
   expect(JSON.stringify(log)).not.toMatch(/字|句|火|坡|山/);
  });
+ it.each([3,4])("%i 人局：多翻一个公开字给所有人看，计分不变",n=>{
+  let s=newCzRound(card,1,Array.from({length:n},()=>0),0);
+  const open=card.seats[n];
+  for(let i=0;i<n;i++)expect(viewCz(s,i).open).toBe(open);
+  expect(viewCz(s,-1).open).toBe(open);
+  for(let i=0;i<n;i++)s=act(s,i,{type:"CLUES",clues:["字","句"],round:1,match:1});
+  // 猜公开字不算猜中任何人；猜别人的字、猜中心字照常计分
+  s=act(s,0,{type:"GUESS",guess:{letters:["坡",open],center:"山"},round:1,match:1});
+  for(let i=1;i<n;i++)s=act(s,i,{type:"GUESS",guess:{letters:[],center:null},round:1,match:1});
+  expect(s.result?.gained).toEqual(Array.from({length:n},(_,i)=>i===0?4:i===1?1:0));
+  expect(s.result?.letters).toEqual(card.seats.slice(0,n));
+  expect(s.result?.open).toBe(open);
+ });
+ it("5–6 人没有公开字",()=>{
+  for(const n of [5,6])expect(viewCz(newCzRound(card,1,Array.from({length:n},()=>0),0),0).open).toBeNull();
+ });
  it("旧存档没有每轮记录时照常结算并补上",()=>{
   const s=newCzRound(card,1,[0,0,0,0,0],0);
   delete s.log;

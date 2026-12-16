@@ -46,7 +46,7 @@ export class CzRoom {
     if(!this.file.hostId||this.idByToken(token)!==this.file.hostId)fail("只有房主可以这样做。");
     if(this.state&&this.state.phase!=="FINISHED")fail("游戏已开始，请等待下一场。");
     if(action?.type==="START"){
-      if(this.file.players.length<CZ_MIN||this.file.players.length>CZ_MAX)fail("本模式需要 5–6 人。");
+      if(this.file.players.length<CZ_MIN||this.file.players.length>CZ_MAX)fail("本模式需要 3–6 人。");
       const card=this.draw(this.state?.card.id);
       this.file.state=newCzRound(card,1,this.file.players.map(()=>0),now);this.file.match++;
     }else if(action?.type==="KICK"){

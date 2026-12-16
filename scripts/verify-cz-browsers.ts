@@ -102,7 +102,8 @@ async function hittable(control:Locator,label:string,scroll=false){
   });
   assert(hit,label+": 控件被覆盖或在视口外");
 }
-async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
+async function play(pp:Page[],mode:string,allRanges:{size:string;index:number}[]){
+  const ranges=allRanges.filter(q=>q.index<pp.length);
   const deals=new Set<string>();
   let savedSeats:string[]=[];
   for(let r=1;r<=5;r++){
@@ -114,6 +115,10 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
     assert(!deals.has(id));deals.add(id);
     const n=pp.length;
     assert.deepEqual(views.map(v=>v.view!.mine),seats.slice(0,n));
+    // 原版规则：不足 5 人时多翻开一个所有人都看得见的公开字
+    assert(views.every(v=>(v.view!.open??null)===(n<5?seats[n]:null)),"公开字与人数不符");
+    if(n<5)for(const p of pp)assert.equal(await p.getByTestId("cz-open-word").locator("strong").textContent(),seats[n]);
+    else assert.equal(await pp[0].getByTestId("cz-open-word").count(),0);
     assert(views.every(v=>v.view?.phase==="CLUES"&&v.view?.clues===null&&v.view?.result===null&&!Object.hasOwn(v.view,"card")));
     if(r===1){
       savedSeats=views.map(v=>v.mySeat!);
@@ -257,7 +262,7 @@ async function play(pp:Page[],mode:string,ranges:{size:string;index:number}[]){
 try{
   await health();
   if(process.env.CZ_E2E_MODE!=="party"){
-    const ordinary=await pages(5);
+    const ordinary=await pages(Number(process.env.CZ_ORDINARY_N??5));
     await ordinary[0].goto(base+"/");
     const gameCard=ordinary[0].getByTestId("cart-cz").first();
     await hittable(gameCard,"大厅《猜字解底》卡片",true);
@@ -296,7 +301,7 @@ try{
     await Promise.all(ordinary.map(p=>p.context().close()));
   }
   if(process.env.CZ_E2E_MODE!=="ordinary"){
-    const pp=await pages(6);
+    const pp=await pages(Number(process.env.CZ_PARTY_N??6));
     await pp[0].goto(base+"/");
     const partyOpen=pp[0].locator('.hall2-party-entry a[href="/?party=new"]');
     await hittable(partyOpen,"大厅开派对房",true);

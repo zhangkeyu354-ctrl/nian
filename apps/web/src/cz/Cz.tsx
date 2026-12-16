@@ -31,7 +31,7 @@ function Rules() {
     <details className="cz-rules">
       <summary>规则说明</summary>
       <ol>
-        <li>5–6 人玩 5 轮。中心字没有人能看见，每人只看见自己的隐藏字。</li>
+        <li>3–6 人玩 5 轮。中心字没有人能看见，每人只看见自己的隐藏字。不足 5 人时，多翻开一个所有人都能看见的公开字，它也能和中心字组词，帮大家猜中心字。</li>
         <li>
           选两个不同的提示字，各自与自己的字能组成日常词语，前后都可以。锁定后不能改；所有人选完才同时公布。
         </li>
@@ -65,7 +65,7 @@ function Entry() {
       <header className="cz-hero">
         <Landscape />
         <Fan mine="字" hero />
-        <p className="cz-kicker">联机派对 · 5–6 人</p>
+        <p className="cz-kicker">联机派对 · 3–6 人</p>
         <h1>猜字解底</h1>
         <p>写下两个提示，一起猜出藏在中间的字。</p>
       </header>
@@ -298,7 +298,7 @@ function Room({ code, token }: { code: string; token?: string }) {
         ) : !snap.view ? (
           <section className="cz-panel" data-testid="cz-lobby">
             <div className="cz-print-title">
-              <span>5–6 人 · 五轮</span>
+              <span>3–6 人 · 五轮</span>
               <span>
                 {snap.players.length}/{CZ_MAX} 已入座
               </span>
@@ -556,20 +556,29 @@ function Landscape() {
 function Fan({
   mine,
   center,
+  open,
   hero = false,
 }: {
   mine?: string | null;
   center?: string;
+  open?: string | null;
   hero?: boolean;
 }) {
   return (
-    <div className={"cz-fan" + (hero ? " cz-hero-fan" : "")}>
+    <div className={"cz-fan" + (hero ? " cz-hero-fan" : "") + (open ? " has-open" : "")}>
       <i className="cz-orbit" aria-hidden="true" />
       <div className="cz-card-stack cz-mine">
         <span>{hero ? "隐藏字" : "我的字"}</span>
         <strong data-testid={hero ? undefined : "cz-my-word"}>{mine}</strong>
         <small>{hero ? "两字作引" : "仅你可见"}</small>
       </div>
+      {open && (
+        <div className="cz-card-stack cz-open" data-testid="cz-open-word">
+          <span>公开字</span>
+          <strong>{open}</strong>
+          <small>大家可见</small>
+        </div>
+      )}
       <div
         className={"cz-card-stack cz-center" + (center ? " is-revealed" : "")}
       >
@@ -943,7 +952,7 @@ function Board({
           )}
         </header>
         <div className="cz-arena">
-          <Fan mine={view.mine} center={result?.center} />
+          <Fan mine={view.mine} center={result?.center} open={view.open} />
           <ul
             className={"cz-seat-list count-" + snap.players.length}
             aria-label="桌上席位"

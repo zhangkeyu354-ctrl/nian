@@ -1897,3 +1897,58 @@ html[data-motion="off"] .cz-world *::after {
     border-color: #f8d18199;
   }
 }
+
+/* 3–4 人局：桌面中央公开的那个字 */
+.cz-fan.has-open {
+  --card: clamp(80px, 11vw, 128px);
+}
+.cz-fan.has-open .cz-orbit {
+  width: calc(var(--card) * 2.9);
+}
+.cz-open {
+  --angle: 0deg;
+  margin-top: calc(var(--card) * -0.18);
+  color: #f1fbf6;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 4px, #0d3d331a 4px 5px),
+    linear-gradient(120deg, #3f8f78, #23614f);
+  box-shadow:
+    0 2px #2a6a57,
+    0 4px #184437,
+    0 13px 15px -3px #011e1ad4,
+    0 2px 12px #05191673;
+}
+.cz-open:before {
+  border-color: #c8f0dd8a;
+}
+.cz-open strong {
+  font-family: var(--song);
+}
+@media (min-width: 760px) {
+  .cz-seat-list.count-3,
+  .cz-seat-list.count-4 {
+    grid-template-rows: repeat(6, 1fr);
+  }
+  .cz-seat-list.count-3 .seat-0,
+  .cz-seat-list.count-4 .seat-0 {
+    grid-area: 1/1/4/2;
+  }
+  .cz-seat-list.count-3 .seat-1,
+  .cz-seat-list.count-4 .seat-1 {
+    grid-area: 4/1/7/2;
+  }
+  .cz-seat-list.count-3 .seat-2 {
+    grid-area: 2/3/6/4;
+  }
+  .cz-seat-list.count-4 .seat-2 {
+    grid-area: 1/3/4/4;
+  }
+  .cz-seat-list.count-4 .seat-3 {
+    grid-area: 4/3/7/4;
+  }
+}
+@media (max-width: 759px) {
+  .cz-seat-list.count-4 .seat-3 {
+    grid-column: 3/5;
+  }
+}

@@ -1,4 +1,4 @@
-export const CZ_MIN = 5, CZ_MAX = 6, CZ_ROUNDS = 5;
+export const CZ_MIN = 3, CZ_MAX = 6, CZ_ROUNDS = 5;
 export const CZ_EMOTES = ["👏", "🤔", "👍", "😄"] as const;
 export const CZ_EVENTS = {
   create:"cz:create", join:"cz:join", claim:"cz:claim", lobby:"cz:lobby",
@@ -12,7 +12,7 @@ export type CzCommand = { round: number; match:number } & (
 );
 export type CzLobby = { type:"START" } | { type:"KICK"; playerId: string };
 export type CzResult = {
-  center: string; letters: string[]; guesses: Array<CzGuess|null>; gained: number[];
+  center: string; letters: string[]; open?: string|null; guesses: Array<CzGuess|null>; gained: number[];
   matches: Array<{from:number; to:number; letter:string}>; centerHits: number[];
 };
 /** One settled round: points gained, letters this seat guessed right, times this seat's letter was guessed, center hit. */
@@ -22,6 +22,7 @@ export interface CzSnapshot {
   players: Array<{playerId:string; name:string; host:boolean}>;
   stage:"lobby"|"game"; serverNow:number;
   view: null | { phase:CzPhase; round:number; deadline:number|null; mine:string|null;
+    /** 3–4 players: the extra public letter everyone sees (absent in older saves). */ open?:string|null;
     locked:boolean[]; clues:Array<CzPair|null>|null;
     mineClues:CzPair|null; totals:number[]; result:CzResult|null; log?:CzRoundLog[] };
 }
