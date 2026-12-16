@@ -126,4 +126,14 @@ describe("Coffee Rush · Piece of Cake",()=>{
   const s=place(cake(3));const me=s.turn,p=s.seats[me];p.pawns=[6];s.seats.forEach((q,i)=>{if(i!==me)q.pawns=[i===0?12:13];});
   p.upgrades=["destination"];expect(preview(s,0,[7,6,7]).tray).toEqual({water:3,ice:1});
  });
+ it("2 players: two Helping Hands cannot pin both own meeples before moving",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[0,5];s.seats[1-me].pawns=[14,13];
+  hand(s,me,"help","help","help");
+  apply(s,me,{type:"CAKE",uid:900,cell:5});
+  expect(()=>apply(s,me,{type:"CAKE",uid:901,cell:0})).toThrow();expect(s.cake!.fx.held).toBe(1);
+  apply(s,me,{type:"CAKE",uid:901,cell:5});expect(s.cake!.fx.bonus).toEqual({milk:2});
+  expect(()=>apply(s,me,{type:"ROUTE",pawn:1,cells:[6]})).toThrow();
+  apply(s,me,{type:"ROUTE",pawn:0,cells:[1]});
+  expect(()=>apply(s,me,{type:"CAKE",uid:902,cell:1})).toThrow();
+ });
 });

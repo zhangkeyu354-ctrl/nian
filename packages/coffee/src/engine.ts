@@ -273,7 +273,8 @@ function playCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"CAKE"}>){
     invariant(validCell(a.cell!)&&(s.seats.some((q,i)=>i!==s.turn&&q.pawns.includes(a.cell!))||own>=0),s.seats.length===2?"请选有别人店员、或自己本回合不动的店员所在的格":"请选一个有别人店员的格");
     if(own>=0&&!s.seats.some((q,i)=>i!==s.turn&&q.pawns.includes(a.cell!))){
       // 移动前用：这名店员就定为本回合不动。只剩它能动时不允许。
-      if(s.phase==="route"){invariant(p.pawns.length>1,"至少要留一名店员移动");fx.held=own;}
+      // 移动前用：这名店员就定为本回合不动。另一名已经被定住时不能再定（总要有一名店员走）。
+      if(s.phase==="route"){invariant(p.pawns.length>1&&(fx.held===undefined||fx.held===own),"另一名店员已用来帮手，至少要留一名店员移动");fx.held=own;}
     }
     gain(grid[a.cell!]);break;
   }
