@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { io, type Socket } from "socket.io-client";
 import { randomUUID } from "node:crypto";
 import type { RoomSnapshot, LobbyAction } from "../packages/shared/src/protocol.ts";
+import type { LLSnapshot } from "../packages/love-letter/src/protocol.ts";
 import type { ScoutSnapshot } from "../packages/shared/src/scout-protocol.ts";
 import type { CrSnapshot } from "../packages/coffee/src/protocol.ts";
 
@@ -52,7 +53,7 @@ const { snapshot } = ok(await ack(indexSocket, "party:create", { name: "矩阵�
 disconnectAll();
 for (const game of snapshot.games) {
   if (process.env.ENTRY_GAME && !process.env.ENTRY_GAME.split(",").includes(game.game)) continue;
-  const counts = (game.game === "di" || game.game === "scout") ? Array.from({length:game.max+1},(_,i)=>i+1)
+  const counts = (game.game === "di" || game.game === "scout" || game.game === "ll") ? Array.from({length:game.max+1},(_,i)=>i+1)
     : [...new Set([1, game.min - 1, game.min, Math.floor((game.min + game.max) / 2), game.max, game.max + 1])].filter(n => n > 0);
   for (const people of counts) for (const addBots of [false, true]) {
     if (addBots && !game.bots) {
@@ -104,6 +105,33 @@ for (const game of snapshot.games) {
           const current=ok(await ack(host,"di:enter",{code:owner.code,token:owner.token}));
           const snap=current.snapshot as unknown as {view:{actors:unknown[]; phase:string}};
           assert.equal(snap.view.phase,"ROLE"); assert.equal(snap.view.actors.length,Math.min(people,game.max));
+        }
+      }
+      if (game.game === "ll") {
+        cell.step = "情书准备房、牌数与按座位投影";
+        const owner=entered.get(host)!;
+        const read=async (socket:Socket,p:Seat)=>{
+          const s=ok(await ack(socket,"ll:join",{code:p.code,token:p.token})).snapshot as unknown as LLSnapshot;
+          assert.equal(s.players[s.mySeat]?.id,p.playerId);return s;
+        };
+        for(const [socket,p] of entered)assert.equal((await read(socket,p)).table,null);
+        const before=await read(host,owner);
+        const started=await ack(host,"ll:act",{code:owner.code,token:owner.token,version:before.version,action:{type:"START"}});
+        if(people<game.min){assert.equal(started.ok,false);assert.match(started.error??"",/2–6/);}
+        else{
+          ok(started);
+          for(const [socket,p] of entered){
+            const s=await read(socket,p),table=s.table;
+            assert(table&&s.self);assert.equal(table.seats.length,Math.min(people,game.max));
+            assert.equal(s.edition,people>6?"big":"modern");
+            assert.equal(table.deckCount,(people<=6?21:people===7?28:30)-Math.min(people,8)-2-(people===2?3:0));
+            assert.equal(table.exposed.length,people===2?3:0);
+            assert.equal(s.self.hand.length,s.mySeat===table.turn?2:1);
+            assert(table.seats.every(seat=>!("hand" in seat)&&!("intel" in seat)));
+            assert(!("reserve" in table)&&!("deck" in table));
+          }
+          const spectator=await connect(),view=ok(await ack(spectator,"ll:join",{code:owner.code})).snapshot as unknown as LLSnapshot;
+          assert.equal(view.mySeat,-1);assert.equal(view.self,null);
         }
       }
       if (game.game === "scout") {

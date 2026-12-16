@@ -1,0 +1,34 @@
+import type {PartyAdapter} from "../party.ts";
+import {editions,isEdition,type Edition} from "../../../../packages/love-letter/src/modes.ts";
+import type {LoveLetterRoom} from "../ll-rooms.ts";
+export function loveLetterParty(
+ rooms:Map<string,LoveLetterRoom>,create:(edition:Edition)=>LoveLetterRoom,
+ discard:(r:LoveLetterRoom)=>void,publish:(r:LoveLetterRoom)=>void,expire:(r:LoveLetterRoom,target?:string)=>void,
+):PartyAdapter{
+ return {game: "ll",min:2,max:8,bots:false,
+  start(members,opts){
+   if(!members.length||members.length>8||opts.addBots||!opts.short&&members.length<2)throw Error("情书最多 8 位真人");
+   const requested=opts.settings&&typeof opts.settings==="object"&&"edition" in opts.settings?opts.settings.edition:undefined;
+   if(requested!==undefined&&!isEdition(requested))throw Error("情书版本无效");
+   const edition:Edition=isEdition(requested)?requested:members.length>6?"big":"modern";
+   if(members.length>editions[edition].max)throw Error("这个版本容纳不了现有座位，请先调整人数");
+   const room=create(edition);try{return {code:room.code,seats:members.map(p=>room.claim(p.name))};}catch(e){discard(room);throw e;}
+  },
+  join(code,name){const r=rooms.get(code);return r&&!r.file.state&&r.file.players.length<editions[r.edition].max?r.claim(name):null;},
+  replaySettings(code){return {edition:rooms.get(code)?.edition};},
+  syncHostSeat(code,id){const r=rooms.get(code);if(id&&r?.syncHost(id))publish(r);},
+  preparePartyKick(seat){
+   const r=rooms.get(seat.code);if(!r)return {commit(){},rollback(){}};
+   if(r.file.state)return {returnToLobby:true,commit(){expire(r);discard(r);},rollback(){}};
+   const previous=structuredClone(r.file);
+   r.change(d=>{d.players=d.players.filter(p=>p.id!==seat.playerId);if(d.hostId===seat.playerId)d.hostId=d.players[0]?.id??null;});
+   return {commit(){expire(r,seat.playerId);publish(r);},rollback(){r.file=previous;r.save();}};
+  },
+  result(code){
+   const g=rooms.get(code)?.file.state;if(!g||g.phase!=="finished"||!g.result)return null;
+   const scores=g.seats.map(p=>p.favor),winners=new Set(g.result.winners);
+   return {finished:true,ranking:scores.map((_,i)=>i).sort((a,b)=>Number(winners.has(b))-Number(winners.has(a))||scores[b]-scores[a]||a-b),
+    points:scores.map((s,i)=>winners.has(i)?scores.length:Math.max(0,scores.length-scores.filter(x=>x>=s).length))};
+  },
+ };
+}

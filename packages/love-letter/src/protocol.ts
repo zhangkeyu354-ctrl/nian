@@ -1,0 +1,7 @@
+import type {Game,Move,OwnView,TableView} from "./engine.ts";
+import type {Edition} from "./modes.ts";
+import type {PremiumGame,PremiumMove,premiumOwnView,premiumPublicView} from "./premium.ts";
+export const llEvents={create:"ll:create",join:"ll:join",claim:"ll:claim",act:"ll:act",update:"ll:update",removed:"ll:removed"} as const;
+export type LLAction=Move|PremiumMove|{type:"START";starter?:number}|{type:"EDITION";edition:Edition}|{type:"NEXT";starter?:number}|{type:"REMATCH"}|{type:"TRANSFER"|"KICK";target:string};
+export type LLSnapshot={code:string;version:number;match:number;party:boolean;mySeat:number;host:number;edition:Edition;players:{id:string;name:string;online:boolean}[];table:TableView|ReturnType<typeof premiumPublicView>|null;self:OwnView|ReturnType<typeof premiumOwnView>|null};
+export type LLRoomData={schema:1;code:string;version:number;match:number;updatedAt:number;party:boolean;hostId:string|null;edition?:Edition;players:{id:string;name:string;token:string}[];state:Game|PremiumGame|null};
