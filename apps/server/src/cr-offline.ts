@@ -5,7 +5,9 @@ export const CR_OFFLINE_MS=90_000;
 
 function freeRoute(s:CoffeeState):Extract<Move,{type:"ROUTE"}>|null{
  const order=grid.map((_,i)=>i), pawns=s.seats[s.turn]?.pawns??[];
- let options=pawns.map((_,pawn)=>({pawn,cells:[] as number[]}));
+ // 蛋糕扩展：用「帮手」定住的店员本回合不能动，托管也要跳过它，否则会一直选它卡住回合。
+ const held=s.cake?.fx.held;
+ let options=pawns.map((_,pawn)=>({pawn,cells:[] as number[]})).filter(o=>o.pawn!==held);
  for(let steps=1;steps<=3;steps++){
   const next:typeof options=[];
   for(const {pawn,cells} of options)for(const cell of order){

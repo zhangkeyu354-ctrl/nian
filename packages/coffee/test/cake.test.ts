@@ -2,6 +2,7 @@ import {describe,it,expect} from "vitest";
 import {setup,apply,readState,preview,type CoffeeState,type Order,type CakeCard} from "../src/engine.ts";
 import {RETAIL_TOTAL} from "../src/menu.ts";
 import {cakeOrders,cakeDeck,CAKE_TOKENS} from "../src/cake.ts";
+import {playCrOffline} from "../../../apps/server/src/cr-offline.ts";
 const cake=(n=2,opt={})=>setup(n,false,k=>k-1,0,{pairs:false,long:false,slots:4,...opt});
 const place=(s:CoffeeState)=>{let cell=0;while(s.phase==="place")apply(s,s.turn,{type:"PLACE",cell:cell++,cup:1});return s;};
 const order=(uid:number,needs={milk:1},extra:Partial<Order>={}):Order=>({uid,name:"试单",needs,feature:false,...extra});
@@ -125,5 +126,30 @@ describe("Coffee Rush · Piece of Cake",()=>{
  it("destination doubles only the final step, not earlier visits to the same cell",()=>{
   const s=place(cake(3));const me=s.turn,p=s.seats[me];p.pawns=[6];s.seats.forEach((q,i)=>{if(i!==me)q.pawns=[i===0?12:13];});
   p.upgrades=["destination"];expect(preview(s,0,[7,6,7]).tray).toEqual({water:3,ice:1});
+ });
+ it("2 players: two Helping Hands cannot pin both own meeples before moving",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[0,5];s.seats[1-me].pawns=[14,13];
+  hand(s,me,"help","help","help");
+  apply(s,me,{type:"CAKE",uid:900,cell:5});
+  expect(()=>apply(s,me,{type:"CAKE",uid:901,cell:0})).toThrow();expect(s.cake!.fx.held).toBe(1);
+  apply(s,me,{type:"CAKE",uid:901,cell:5});expect(s.cake!.fx.bonus).toEqual({milk:2});
+  expect(()=>apply(s,me,{type:"ROUTE",pawn:1,cells:[6]})).toThrow();
+  apply(s,me,{type:"ROUTE",pawn:0,cells:[1]});
+  expect(()=>apply(s,me,{type:"CAKE",uid:902,cell:1})).toThrow();
+ });
+ it("offline autoplay skips the meeple pinned by Helping Hand and finishes the turn",()=>{
+  for(const pinned of [0,1]){
+   const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[0,5];s.seats[1-me].pawns=[14,13];
+   hand(s,me,"help");apply(s,me,{type:"CAKE",uid:900,cell:p.pawns[pinned]});
+   expect(playCrOffline(s)).toBe("turn");expect(s.turn).not.toBe(me);
+   expect(p.pawns[pinned]).toBe(pinned===0?0:5);
+  }
+ });
+ it("a teleported meeple counts as moved and cannot be used for Helping Hand",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[0,5];s.seats[1-me].pawns=[14,13];
+  hand(s,me,"teleport","help");
+  apply(s,me,{type:"CAKE",uid:900,pawn:0,cell:10});
+  apply(s,me,{type:"ROUTE",pawn:1,cells:[6]});
+  expect(()=>apply(s,me,{type:"CAKE",uid:901,cell:10})).toThrow();
  });
 });

@@ -106,11 +106,11 @@ function Picker({k,card,game,p,tray,go,done}:{k:CakeKind;card:CakeCard;game:CrVi
  const total=(b:Count)=>ingredients.reduce((n,x)=>n+count(b,x),0);
  const fx=game.cake!.fx;
  // 双人局：自己本回合不动的那名店员所在格也能帮手（移动前用的话，它这回合就不能动了）。
- const mine=game.seats.length===2?p.pawns.flatMap((c,i)=>i!==fx.moved&&p.pawns.length>1?[{c,i}]:[]):[];
+ const mine=game.seats.length===2?p.pawns.flatMap((c,i)=>i!==fx.moved&&i!==fx.teleportedPawn&&p.pawns.length>1&&(game.phase!=="route"||fx.held===undefined||fx.held===i)?[{c,i}]:[]):[];
  const others=game.seats.flatMap((q,i)=>i===game.turn?[]:q.pawns);
  const used=new Set(game.seats.flatMap(q=>q.pawns));
  if(k==="any")return <div className="cr-cake-pick" role="group" aria-label="选一种原料">{ingredients.map(x=><button type="button" key={x} onClick={()=>use({ingredient:x})}>{names[x]}</button>)}</div>;
- if(k==="help")return <div className="cr-cake-pick" role="group" aria-label="选一个有别人店员的格">{[...new Set(others)].map(c=><button type="button" key={c} onClick={()=>use({cell:c})}>{names[grid[c]]} · 别人的店员</button>)}{mine.filter(m=>!others.includes(m.c)).map(m=><button type="button" key={"m"+m.c} onClick={()=>use({cell:m.c})}>{names[grid[m.c]]} · 我的店员 {m.i+1}{game.phase==="route"?"（本回合不动）":""}</button>)}</div>;
+ if(k==="help")return <div className="cr-cake-pick" role="group" aria-label={game.seats.length===2?"选有别人店员、或自己本回合不动的店员所在的格":"选一个有别人店员的格"}>{[...new Set(others)].map(c=><button type="button" key={c} onClick={()=>use({cell:c})}>{names[grid[c]]} · 别人的店员</button>)}{mine.filter(m=>!others.includes(m.c)).map(m=><button type="button" key={"m"+m.c} onClick={()=>use({cell:m.c})}>{names[grid[m.c]]} · 我的店员 {m.i+1}{game.phase==="route"?"（本回合不动）":""}</button>)}</div>;
  if(k==="bloom")return <div className="cr-cake-pick" role="group" aria-label="选要提前的订单">{p.orders.flatMap((t,i)=>i?t.map(o=><button type="button" key={o.uid} onClick={()=>use({order:o.uid})}>{o.name} · 第 {i+1} 格</button>):[])}</div>;
  if(k==="teleport")return <div className="cr-cake-pick">{p.pawns.length>1&&<div className="cr-cake-pawns">{p.pawns.map((_,i)=><button type="button" key={i} aria-pressed={pawn===i} onClick={()=>setPawn(i)}>店员 {i+1}</button>)}</div>}<div className="cr-cake-grid" role="group" aria-label="选一个空格">{grid.map((x,c)=><button type="button" key={c} disabled={used.has(c)} onClick={()=>use({pawn,cell:c})}>{names[x]}</button>)}</div></div>;
  if(k==="rush"){
