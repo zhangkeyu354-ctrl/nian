@@ -55,7 +55,7 @@ export function attachVoice(io: Server, parties: PartyStore) {
     });
     socket.on("voice:signal", (req: { to: string; data: unknown }, ack?: (v: unknown) => void) => {
       const from = peers.get(socket.id), to = peers.get(req?.to);
-      const members = parties.rooms.get(from?.code ?? "")?.members;
+      const room = parties.rooms.get(from?.code ?? ""), members = room?.members;
       if (!from || !to || from.code !== to.code || !members?.some(m => m.id === from.memberId && m.online) || !members.some(m => m.id === to.memberId && m.online)) return ack?.({ ok: false, error: "不能跨频道发送信令" });
       io.to(req.to).emit("voice:signal", { from: socket.id, memberId: from.memberId, data: req.data }); ack?.({ ok: true });
     });

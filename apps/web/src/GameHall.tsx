@@ -58,10 +58,10 @@ export const PLAYER_STEPS = [2, 3, 4, 5, 6, 7, 8] as const;
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
-  { key: "party", label: "派对聚会", games: ["uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
-  { key: "role", label: "身份推理", games: ["uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
+  { key: "party", label: "派对聚会", games: ["di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "role", label: "身份推理", games: ["di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
-  { key: "draw", label: "画画看图", games: ["hw", "tp", "tw", "dd", "fa", "dm"] },
+  { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
@@ -104,6 +104,7 @@ export const GROUP_QR_EXPIRES = "2026-12-21";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "di", added: "2026-12-16", title: "画里有鬼", en: "Drawing Impostor", min: 3, max: 12, tag: "画画 · 隐藏身份", time: "约 10 分钟", isBeta: true, blurb: "大家各画一幅，偏有人只知道一半题目。画着画着偷学两笔，摊开就能看出是谁在装懂。3–12 人，含夜间淘汰和逐笔回放。", art: img("/assets/hall/di-card.webp"), bg: "#ccb6e6", fill: true, online: "/?game=di", join: (c) => "/?game=di&room=" + c.toUpperCase() },
   { id: "uc", added: "2026-12-15", title: "谁是卧底", en: "Undercover", min: 4, max: 12, tag: "派对 · 隐藏身份", time: "10–20 分钟", blurb: "人人拿到一张私密词卡，轮流描述，再秘密投票找出混进来的卧底。可选择多个原创主题词库，也可开白板局：没拿到词的人，要靠别人的线索藏好自己。", art: img("/assets/hall/uc-card.webp"), bg: "#142437", fill: true, online: "/?game=uc", join: (c) => "/?game=uc&room=" + c.toUpperCase() },
   { id: "cz", title: "猜字解底", min: 3, max: 6, tag: "聚会 · 猜字", time: "约 15 分钟", isBeta: true, blurb: "每人拿到一个隐藏字，各给两个能组词的提示。猜中别人的字能得分，再找出能和每个人的字分别组词的中央谜底。3–6 人测试版，含 200 张原创题。", art: img("/assets/hall/cz-card.webp"), bg: "#163835", fill: true, online: "/?game=cz", join: (c) => "/?game=cz&room=" + c.toUpperCase() },
   { id: "sd", added: "2026-12-15", title: "璀璨宝石·对决", en: "Splendor Duel", min: 2, max: 2, tag: "策略 · 双人", time: "30 分钟", blurb: "两个人的璀璨宝石：宝石摆在 5×5 的棋盘上，一次拿一条直线；用特权卷轴插队，买卡触发再来一回合、偷对手宝石等能力。先到 20 分、10 个皇冠或一种颜色 10 分就赢。可开「赝品商」扩展。", art: img("/assets/hall/sd-card.webp"), bg: "#2a1d10", fill: true, online: "/?game=sd", join: (c) => "/?game=sd&room=" + c.toUpperCase() },

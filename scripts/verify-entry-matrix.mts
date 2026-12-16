@@ -37,10 +37,12 @@ function disconnectAll() {
   for (const socket of clients) socket.disconnect();
   clients.clear();
 }
-async function locate(code: string, kind: string, game?: string) {
+async function locate(code: string, kind: string, game?: string, parent?: string) {
   const response = await fetch(base + "/api/locate?code=" + encodeURIComponent(code));
   const body = await response.json();
-  assert(body.matches.some((entry: {kind: string;game?: string}) => entry.kind === kind && entry.game === game));
+  assert(body.matches.some((entry: {kind: string;game?: string;url:string}) =>
+    entry.kind === kind && entry.game === game && (parent === undefined || entry.url === "/?party=" + parent)), JSON.stringify(body));
+  if (parent) assert.equal(body.matches.length,1,"同一个子房号只返回原派对入口，不能另造身份");
 }
 
 const indexSocket = await connect();
@@ -48,7 +50,8 @@ const { snapshot } = ok(await ack(indexSocket, "party:create", { name: "矩阵�
 disconnectAll();
 for (const game of snapshot.games) {
   if (process.env.ENTRY_GAME && !process.env.ENTRY_GAME.split(",").includes(game.game)) continue;
-  const counts = [...new Set([1, game.min - 1, game.min, Math.floor((game.min + game.max) / 2), game.max, game.max + 1])].filter(n => n > 0);
+  const counts = game.game === "di" ? Array.from({length:game.max+1},(_,i)=>i+1)
+    : [...new Set([1, game.min - 1, game.min, Math.floor((game.min + game.max) / 2), game.max, game.max + 1])].filter(n => n > 0);
   for (const people of counts) for (const addBots of [false, true]) {
     if (addBots && !game.bots) {
       cells.push({ game: game.game, people, mode: "补人机", outcome: "不适用", step: "适配器未提供人机" });
@@ -80,8 +83,27 @@ for (const game of snapshot.games) {
       const selected = players[Math.min(1, entered.size - 1)];
       const seat = entered.get(selected.socket)!;
       cell.step = "定位派对房和游戏房";
-      await locate(party.code, "party");
-      await locate(seat.code, "game", game.game === "cs" ? "crime-scene" : game.game);
+      await locate(party.code, "party", undefined, party.code);
+      // The 2026-12-13 anti-duplicate rule intentionally routes an active game code back through its parent Party.
+      await locate(seat.code, "party", undefined, party.code);
+      if(game.game === "di") {
+        cell.step = "画里有鬼开局与人数门槛";
+        for (const [socket, member] of entered) {
+          const reply = ok(await ack(socket, "di:enter", {code:member.code, token:member.token}));
+          const snap = reply.snapshot as unknown as {me:string;view:unknown};
+          assert.equal(snap.me,member.playerId); assert.equal(snap.view,null);
+          if(socket!==host) ok(await ack(socket,"di:action",{code:member.code, token:member.token, action:{type:"READY",ready:true}}));
+        }
+        const owner=entered.get(host)!;
+        const started=await ack(host,"di:action", {code:owner.code, token:owner.token, action:{type:"START"}});
+        if(people<game.min) { assert.equal(started.ok,false,"少于三人不能开经典"); assert(started.error); }
+        else {
+          ok(started);
+          const current=ok(await ack(host,"di:enter",{code:owner.code,token:owner.token}));
+          const snap=current.snapshot as unknown as {view:{actors:unknown[]; phase:string}};
+          assert.equal(snap.view.phase,"ROLE"); assert.equal(snap.view.actors.length,Math.min(people,game.max));
+        }
+      }
       if (game.game === "ba") {
         cell.step = "确认自动发牌状态";
         const hostSeat = entered.get(host)!;
@@ -225,6 +247,16 @@ for (const game of snapshot.games) {
     }
     console.log(JSON.stringify(cell));
   }
+}
+if (!process.env.ENTRY_GAME || process.env.ENTRY_GAME.split(",").includes("di")) {
+  const cell:Cell={game:"di",people:1,mode:"独立房",outcome:"通过",step:"普通房号直达普通画室"};
+  try {
+    const socket=await connect();
+    const ordinary=ok(await ack(socket,"di:create",{name:"普通画室房主"})).snapshot as unknown as {code:string};
+    await locate(ordinary.code,"game","di");
+  } catch(error) { cell.outcome="失败";cell.detail=error instanceof Error?error.message:String(error); }
+  finally { disconnectAll();cells.push(cell); }
+  console.log(JSON.stringify(cell));
 }
 for (const game of snapshot.games.filter(game => ["dd", "rk", "rr", "sc"].includes(game.game))) {
   if (process.env.ENTRY_GAME && !process.env.ENTRY_GAME.split(",").includes(game.game)) continue;

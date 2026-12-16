@@ -349,3 +349,11 @@
 .party-shell.in-game:has(.party-game :is(.un-lobby, .gm-lobby)) .party-bar.compact .party-people-toggle {
   display: flex;
 }
+
+/* Keep the original member/mute control manageable for the DI host on the compact bar. */
+.party-shell.party-di-voice-host .party-bar.compact .party-people-toggle{display:inline-flex;padding-inline:6px!important}
+.party-shell.party-di-voice-host .party-bar.compact .party-people-toggle .party-avatar-stack{display:none}
+@media(max-width:370px){
+ .party-shell.party-di-voice-host .party-bar-right>small{display:none}
+ .party-shell:has(.di-in-party) .party-bar.compact .party-voice-trigger{max-width:82px;white-space:nowrap;overflow:hidden;font-size:11px!important}
+}

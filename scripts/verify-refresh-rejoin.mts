@@ -3,6 +3,8 @@
 // 用法：先 npm run build 并启动服务器（PORT=3400），然后 npx tsx scripts/verify-refresh-rejoin.mts [游戏代号,…]
 import {chromium, type Page, type BrowserContext} from 'playwright';
 const base=process.env.ENTRY_TEST_URL??'http://127.0.0.1:3400', only=process.argv[2]?.split(',');
+if(!['127.0.0.1','localhost','[::1]'].includes(new URL(base).hostname)) throw Error('只对本地测试服务器跑完整刷新验收');
+const workers=Math.max(1,Math.min(4, Math.floor(Number(process.env.ENTRY_REFRESH_CONCURRENCY))||1));
 const b=await chromium.launch({...(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:process.platform==='win32'?{}:{executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'}),args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
 const mk=async(name:string)=>{const c=await b.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true});await c.grantPermissions(['microphone']);await c.addInitScript(n=>{try{if(!localStorage.getItem('zl:nickname')&&!localStorage.getItem('party-name'))localStorage.setItem('party-name',n)}catch{}},name);const p=await c.newPage();p.setDefaultTimeout(9000);return {c,p}};
 const brief=async(p:Page)=>{try{await p.getByRole('button',{name:'我看懂了'}).click({timeout:5000})}catch{}};
@@ -12,7 +14,7 @@ const wipeLocal=async(c:BrowserContext,p:Page)=>{await p.evaluate(()=>localStora
 let fails=0;
 const probe=await mk('探');await probe.p.goto(base+'/?party=new');await probe.p.locator('.party-lobby').waitFor();
 const games=only??await probe.p.$$eval('.party-games button[data-game]',bs=>bs.map(x=>x.getAttribute('data-game')!));await probe.c.close();
-for(const g of games){const r:string[]=[];let bad=false;const H=await mk('房主甲'),G=await mk('客人乙');
+async function checkGame(g:string){const r:string[]=[];let bad=false;const H=await mk('房主甲'),G=await mk('客人乙');
  const check=async(step:string)=>{const n=await members(H.p),d=[...await dup(H.p),...await dup(G.p)],asked=await G.p.getByText(/已经有人在用|名字已经有人/).count();if(n!==2||d.length||asked){bad=true;r.push(`${step}✗(人数${n}${d.length?' '+[...new Set(d)].join(','):''}${asked?' 被问同名':''})`)}};
  try{
   // 房主在大厅点「开房间」（链接带一次性 t），记下最初的地址
@@ -42,5 +44,9 @@ for(const g of games){const r:string[]=[];let bad=false;const H=await mk('房主
   if(C)await C.c.close();
  }catch(e){bad=true;r.push('出错:'+String(e).split('\n')[0].slice(0,140))}
  if(bad)fails++;console.log((bad?'✗ ':'✓ ')+g.padEnd(5),r.join(' '));await H.c.close();await G.c.close()}
+// One invocation and one result for the entire list; workers do not drop any game's original checks.
+let next=0;
+console.log(`刷新重连验收：${games.length} 款，${workers} 并发${only ? '（定向）' : '（全站）'}`);
+await Promise.all(Array.from({length:workers},async()=>{while(next<games.length){const g=games[next++]!;await checkGame(g)}}));
 await b.close();
-console.log(fails?`\n${fails} 款有问题`:'\n刷新重连检查全部通过');process.exit(fails?1:0);
+console.log(fails?`\n${fails} / ${games.length} 款有问题`:`\n刷新重连检查全部通过（${games.length} 款）`);process.exit(fails?1:0);

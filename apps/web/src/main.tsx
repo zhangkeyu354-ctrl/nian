@@ -33,6 +33,7 @@ const CriminalDance = lazy(() => import("./hd/CriminalDance.tsx").then(m => ({de
 const Flip7 = lazy(() => import("./fl/Flip7.tsx").then(m => ({default:m.Flip7})));
 const SkullKing = lazy(() => import("./sk/SkullKing.tsx").then(m => ({default:m.SkullKing})));
 const DoodleDash = lazy(() => import("./dd/DoodleDash.tsx").then(m => ({default:m.DoodleDash})));
+const DrawingImpostor = lazy(() => import("./di/DrawingImpostor.tsx").then(m => ({default:m.DrawingImpostor})));
 const Tucano = lazy(() => import("./tc/Tucano.tsx").then(m => ({default:m.Tucano})));
 const Presages = lazy(() => import("./ps/Presages.tsx").then(m => ({default:m.Presages})));
 const Dnup = lazy(() => import("./du/Dnup.tsx").then(m => ({default:m.Dnup})));
@@ -130,6 +131,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "hd": return <CriminalDance {...credentials} />;
     case "fl": return <Flip7 {...credentials} />;
     case "dd": return <DoodleDash {...credentials} />;
+    case "di": return <DrawingImpostor {...credentials} />;
     case "dc": return <Decrypto {...credentials} />;
     case "sc": return <SoClover {...credentials} />;
     case "tw": return <Twins {...credentials} />;
@@ -233,6 +235,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><SkullKing /></Suspense>
     ) : q.get("game") === "ps" ? (
       <Suspense fallback={null}><Presages /></Suspense>
+    ) : q.get("game") === "di" ? (
+      <Suspense fallback={null}><DrawingImpostor /></Suspense>
     ) : q.get("game") === "dd" ? (
       <Suspense fallback={null}><DoodleDash /></Suspense>
     ) : q.get("game") === "tc" ? (

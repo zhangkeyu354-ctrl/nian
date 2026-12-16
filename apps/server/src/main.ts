@@ -63,6 +63,9 @@ import { attachDnup } from "./du-rooms.ts";
 import { attachTucano } from "./tc-rooms.ts";
 import { attachSpots } from "./sp-rooms.ts";
 import { attachDoodleDash } from "./dd-rooms.ts";
+import { attachDrawingImpostor } from "./di-rooms.ts";
+import { diPreviewOrigins } from "../../../packages/shared/src/di-invite.ts";
+import { drawingImpostorParty } from "./party-adapters/di.ts";
 import { attachPresages } from "./ps-rooms.ts";
 import { attachSkullKing } from "./sk-rooms.ts";
 import { attachNightNinja } from "./nn-rooms.ts";
@@ -108,6 +111,7 @@ import {
 const root = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? "0.0.0.0";
+const diInviteOrigins = HOST === "0.0.0.0" ? diPreviewOrigins(process.env.DI_PREVIEW_LAN_IPS, PORT) : [];
 const PUBLIC_ASSETS = resolve(join(root, "apps/web/public/assets"));
 const WEB = resolve(process.env.DBD_WEB_DIR ?? join(root, "dist/web"));
 const DATA = resolve(process.env.DBD_DATA_DIR ?? join(root, "data/rooms"));
@@ -194,6 +198,12 @@ const http = createServer((req, res) => {
   }
   // 只私下分享给朋友：不让搜索引擎收录
   res.setHeader("x-robots-tag", "noindex, nofollow");
+  if (url.pathname === "/api/di/lan-invite" && req.method === "GET") {
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    res.end(JSON.stringify({ origins: diInviteOrigins }));
+    return;
+  }
   if (url.pathname === "/api/health" && url.searchParams.has("lite")) {
     // 页面每分钟检查新版本只需要版本号；完整健康信息约 3～4 KB，在线人多时很费流量
     res.setHeader("content-type", "application/json; charset=utf-8");
@@ -241,6 +251,7 @@ const http = createServer((req, res) => {
         rrRooms: rrStore.rooms.size,
         xbRooms: xbStore.rooms.size,
         dpRooms: dpStore.rooms.size,
+        diRooms: diStore.rooms.size,
         ndRooms: ndStore.rooms.size,
         ucRooms: ucStore.rooms.size,
         jxRooms: jxStore.rooms.size,
@@ -346,6 +357,7 @@ const http = createServer((req, res) => {
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
       ["ba", () => has(baStore.rooms)],
+      ["di", () => has(diStore.rooms)],
     ];
     // 派对房里正在玩的游戏房号：带回派对房，不要单独进游戏（否则会被当成新玩家，多出第二、第三个自己）
     for (const [partyCode, partyRoom] of partyStore.rooms as Map<string, { members: unknown[]; status: { type: string; code?: string } }>) {
@@ -376,6 +388,7 @@ const http = createServer((req, res) => {
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
     if (dp) games.push(dp.file?.mode === "fa" ? "fa" : "tp");
     if (wtStore?.hasRoom(code)) games.push("wt");
+    if (has(diStore.rooms)) games.push("di");
     res.end(JSON.stringify({ code: up, games }));
     return;
   }
@@ -575,6 +588,7 @@ const wtStore = process.env.WT_DISABLE !== "1"
     )
   : null;
 const dpStore = attachDrawingParty(io, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms")));
+const diStore = attachDrawingImpostor(io, resolve(process.env.DI_DATA_DIR ?? join(DATA, "../di-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 /** 第二款游戏：魔法运动员（独立房间与存档，事件名带 ma: 前缀） */
 const dmStore = attachDyingMessage(
   io,
@@ -789,6 +803,7 @@ const rrStore = attachReflexRace(
 const xbStore = attachXiabaiwang(io, resolve(process.env.XB_DATA_DIR ?? join(DATA, '../xb-rooms')), {maxRooms:MAX_ROOMS,idleMs:ROOM_IDLE_MS});
 const itbStore = attachImTheBoss(io, resolve(process.env.ITB_DATA_DIR ?? join(DATA, '../itb-rooms')), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
+  drawingImpostorParty(diStore),
   doodleDashParty(ddStore.rooms, resolve(process.env.DD_DATA_DIR ?? join(DATA, "../dd-rooms"))),
   twinsParty(twStore.rooms, resolve(process.env.TW_DATA_DIR ?? join(DATA, "../tw-rooms"))),
   dnupParty(duStore.rooms, resolve(process.env.DU_DATA_DIR ?? join(DATA, "../du-rooms"))),
@@ -893,7 +908,7 @@ io.on("connection", (socket) => {
   let windowStart = Date.now(),
     count = 0;
   socket.use((_packet, next) => {
-    if (_packet[0] === "dp:stroke") return next(); // Drawing endpoint has independent limits
+    if (_packet[0] === "dp:stroke" || _packet[0] === "di:ink") return next(); // Drawing endpoint has independent limits
     const now = Date.now();
     if (now - windowStart > 10_000) ((windowStart = now), (count = 0));
     if (++count > 120) return next(new Error("RATE_LIMIT"));
@@ -1081,6 +1096,7 @@ http.listen(PORT, HOST, async () => {
 const STARTED_AT = Date.now();
 // 健康检查用：按 Socket.IO 房间统计「哪个游戏的房间里连着几个人」
 const GAME_PREFIX: Record<string, string> = {
+  di: "画里有鬼",
   ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "骗子酒馆", wm: "文字麻将", cb: "卡波", un: "UNO",
   ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
   xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",

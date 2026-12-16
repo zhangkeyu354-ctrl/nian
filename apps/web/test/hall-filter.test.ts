@@ -30,7 +30,9 @@ describe("大厅筛选", () => {
     for (const g of GAMES) expect(CATEGORIES.some((c) => c.games.includes(g.id)), `${g.title} 没有分类`).toBe(true);
   });
   it("按分类筛选，可以和人数一起用", () => {
-    expect(filterGames(GAMES, null, "", "draw").map((g) => g.id).sort()).toEqual(["dd", "dm", "fa", "hw", "tp", "tw"]);
+    expect(filterGames(GAMES, null, "", "draw").map((g) => g.id).sort()).toEqual(["dd", "di", "dm", "fa", "hw", "tp", "tw"]);
+    expect(filterGames(GAMES, 12, "Drawing Impostor", "draw").map((g) => g.id)).toEqual(["di"]);
+    expect(filterGames(GAMES, 2, "画里有鬼", "draw")).toEqual([]);
     const duo2 = filterGames(GAMES, 2, "", "duo");
     expect(duo2.length).toBeGreaterThan(0);
     expect(duo2.every((g) => g.min <= 2)).toBe(true);
