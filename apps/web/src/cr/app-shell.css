@@ -238,3 +238,55 @@ main.cr-app.cr-app.cr-app .cr-counter .cr-actions{margin-top:6px}
 }
 /* 不是自己取料或分杯时，托盘那一栏没有可操作内容，收起 */
 main.cr-app.cr-app.cr-app .cr-work>.cr-tray[data-idle]{display:none}
+
+/* ====== 第二轮 ====== */
+/* 顶栏：返回键在最左；手机上去掉小杯徽标 */
+main.cr-app.cr-app.cr-app .cr-head .cr-back{order:0;flex:none}
+@media(max-width:600px){main.cr-app.cr-app.cr-app .cr-head>div:first-child>svg{display:none}}
+/* 回合横幅左侧一道当值玩家的颜色 */
+main.cr-app.cr-app.cr-app .cr-status{border-left:8px solid var(--turn,var(--green))}
+/* 原料格：人偶挪到右上角，步数牌挪到左上角，名字永远露出来 */
+main.cr-app.cr-app.cr-app .cr-board .cr-cell{position:relative}
+main.cr-app.cr-app.cr-app .cr-board .cr-cell .mc-apron{width:auto!important;height:52%!important;max-height:44px!important;top:2px;right:2px!important;bottom:auto!important;left:auto!important}
+main.cr-app.cr-app.cr-app .cr-board .cr-cell .mc-pawn-mark{right:8%!important;left:auto!important;top:-6px}
+main.cr-app.cr-app.cr-app .cr-board .cr-cell>b{left:3px;right:auto;top:3px;bottom:auto}
+main.cr-app.cr-app.cr-app .cr-board .cr-cell .mc-vessel-label{position:relative;z-index:3}
+main.cr-app.cr-app.cr-app .cr-table .cr-work .cr-board .cr-cell.available{background:#fbf4e633;box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 5px #fbf4e633}
+main.cr-app.cr-app.cr-app .cr-board .cr-cell:disabled{cursor:default}
+@media(max-height:500px) and (orientation:landscape){
+ main.cr-app.cr-app.cr-app .cr-board .cr-cell .mc-apron{height:100%!important;top:0;right:auto!important;left:30%!important}
+}
+/* 小票：手机上一屏完整放两张 */
+@media(max-width:600px) and (orientation:portrait){
+ main.cr-app.cr-app.cr-app .cr-orders:not(.cr-full) .cr-tickets .cr-ticket{flex:0 0 calc(50% - 4px);grid-template-columns:38px minmax(0,1fr);gap:0 5px;padding:5px 6px}
+ main.cr-app.cr-app.cr-app .cr-orders:not(.cr-full) .cr-tickets .cr-ticket .mc-drink-proof{width:38px!important;height:34px!important}
+ main.cr-app.cr-app.cr-app .cr-orders .cr-ticket .cr-ticket-copy strong{font-size:14px}
+ main.cr-app.cr-app.cr-app .cr-orders .cr-ticket .cr-recipe{gap:4px}
+ main.cr-app.cr-app.cr-app .cr-orders .cr-ticket .cr-recipe>span{font-size:11px}
+ main.cr-app.cr-app.cr-app .cr-orders .cr-ticket .cr-recipe svg{width:14px;height:14px}
+ main.cr-app.cr-app.cr-app .mc-rail-hint{display:block;position:absolute;left:84px;top:6px;font-size:11px;color:#7a6650}
+ main.cr-app.cr-app.cr-app .cr-orders{position:relative}
+}
+/* 规则：底部弹出面板 */
+main.cr-app.cr-app.cr-app .cr-sheet-backdrop{position:fixed;inset:0;z-index:60;background:#2e2a2466;animation:app-fade .2s ease both}
+main.cr-app.cr-app.cr-app .cr-rule-panel{position:fixed!important;z-index:61;left:0!important;right:0!important;top:auto!important;bottom:0;margin:0 auto!important;width:min(100%,560px);max-height:72dvh;overflow:auto;border-radius:20px 20px 0 0!important;border:2px solid var(--ink);border-bottom:0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))!important;box-shadow:none!important;animation:app-sheet .28s cubic-bezier(.2,.8,.3,1) both;box-sizing:border-box}
+main.cr-app.cr-app.cr-app .cr-rule-panel::before{content:"";position:absolute;left:50%;top:7px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#cdbb98}
+main.cr-app.cr-app.cr-app .cr-sheet-close{float:right;min-height:30px;padding:0 12px;border-radius:15px;border:2px solid var(--ink);background:var(--paper-2);font-weight:800;font-size:12px}
+main.cr-app.cr-app.cr-app .cr-rule-panel summary{font-size:17px;font-weight:900;color:var(--ink);list-style:none}
+main.cr-app.cr-app.cr-app .cr-rule-panel p{font-size:14px;line-height:1.75}
+@keyframes app-sheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes app-fade{from{opacity:0}to{opacity:1}}
+/* 结算：深绿店招 + 纸质账单 + 名次 */
+main.cr-app.cr-app.cr-app .cr-close.mc-closing{background:transparent;border:0;box-shadow:none;padding:0;margin:12px auto 0;gap:0}
+main.cr-app.cr-app.cr-app .mc-closing-wall{background:var(--green);border:2px solid var(--ink);border-radius:18px 18px 0 0;border-bottom:0;box-shadow:none}
+main.cr-app.cr-app.cr-app .mc-closing-bill{margin:0;background:var(--paper);border:2px solid var(--ink);border-radius:0 0 18px 18px;box-shadow:0 4px 0 #00000026;padding:14px 16px 16px}
+main.cr-app.cr-app.cr-app .mc-closing-bill h3{font-size:18px;font-weight:900;border-bottom:2px dashed var(--line)}
+main.cr-app.cr-app.cr-app .mc-closing-bill .cr-result{display:flex;align-items:center;gap:10px;padding:10px 8px;border-radius:12px;border:0;margin-top:6px;background:var(--paper-2)}
+main.cr-app.cr-app.cr-app .mc-closing-bill .cr-result[data-winner=true]{background:#e6efdd;border:2px solid var(--green)}
+main.cr-app.cr-app.cr-app .mc-closing-bill .cr-result>span{flex:1;min-width:0}
+main.cr-app.cr-app.cr-app .mc-closing-bill .cr-result>b{font-size:22px;font-weight:900}
+main.cr-app.cr-app.cr-app .cr-rank{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);color:#fff;font-style:normal;font-weight:900;font-size:15px}
+main.cr-app.cr-app.cr-app .cr-close .mc-service-bar{display:none}
+@media(prefers-reduced-motion:reduce){main.cr-app.cr-app.cr-app :is(.cr-rule-panel,.cr-sheet-backdrop){animation:none}}
+main.cr-app.cr-app.cr-app .cr-counter .cr-cups{padding-bottom:6px}
+main.cr-app.cr-app.cr-app .cr-board .cr-cell :is(.mc-still-figure,.mc-arrive){position:absolute;inset:0;pointer-events:none}
