@@ -18,6 +18,12 @@ export interface PartyAdapter {
   syncHostSeat?(code:string, playerId:string|null):void;
   result(code: string): null | { finished: true; ranking: number[]; points?: number[] };
   syncWaitingHost?(code: string, seat: PartyGameSeat): void;
+  /** Optional: a game with fixed human seats can reject a live kick or prepare a waiting/result cleanup. */
+  preparePartyKick?(seat: PartyGameSeat, awardsRecorded: boolean): {
+    returnToLobby?: boolean;
+    commit(): void;
+    rollback(): void;
+  };
 }
 interface Member { id: string; name: string; token: string; online: boolean; away?: boolean; seat?: number; offlineAt?: number; points: number; activeSeat?: PartyGameSeat }
 interface PartyFile { czDeckKey?: string; selectedGame?: string | null; code: string; members: Member[]; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; seatMemberIds: string[]; awards?: Record<string, number>; briefed?: string[] }; updatedAt: number; version?: number; nextPriority: string[]; publicRoom: boolean; description: string; mode: "voice" | "text" }
@@ -265,7 +271,53 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       const room = attached && store.rooms.get(attached.code);
       ack({ ok: !!room && room.code === req?.code && typeof req?.id === "string" && typeof req?.allow === "boolean" && (reclaims.get(room)?.decide(req.id, socket, req.allow) ?? false) });
     });
-    handle("party:kick", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以踢人"); const target = room.members.find(m => m.id === req.memberId); if (!target || target.id === member.id) throw Error("成员无效"); const targetSocket = sockets.get(target.id); targetSocket?.emit("party:kicked"); (targetSocket?.data.voiceLeave as (() => void) | undefined)?.(); targetSocket?.leave("party:" + room.code); sockets.delete(target.id); room.members = room.members.filter(m => m !== target); store.save(room); publish(room); return {}; });
+    handle("party:kick", req => {
+      const { room, member } = auth(req);
+      if (room.hostId !== member.id) throw Error("只有房主可以踢人");
+      const target = room.members.find(m => m.id === req.memberId);
+      if (!target || target.id === member.id) throw Error("成员无效");
+      const status = room.status;
+      const seat = target.activeSeat;
+      const hook = status.type === "IN_GAME" && seat?.game === status.game && seat.code === status.code
+        ? store.adapters.get(status.game)?.preparePartyKick : undefined;
+      const dismissSocket = () => {
+        const targetSocket = sockets.get(target.id);
+        targetSocket?.emit("party:kicked");
+        (targetSocket?.data.voiceLeave as (() => void) | undefined)?.();
+        targetSocket?.leave("party:" + room.code);
+        sockets.delete(target.id);
+      };
+      if (!hook || !seat || status.type !== "IN_GAME") {
+        // Keep existing game and plain party behaviour when no adapter opted in.
+        dismissSocket();
+        room.members = room.members.filter(m => m !== target);
+        store.save(room);
+        publish(room);
+        return {};
+      }
+      settle(room);
+      const settled = room.status as typeof status;
+      const before = { members: room.members, status: room.status, version: room.version, updatedAt: room.updatedAt };
+      const transaction = hook(seat, !!settled.awards);
+      const updated = room.members.filter(m => m !== target);
+      if (transaction.returnToLobby) {
+        room.members = updated.map(m => {const {activeSeat, ...member} = m;return member});
+        room.status = { type: "LOBBY" };
+      } else {
+        room.members = updated;
+        room.status = { ...settled, seatMemberIds: settled.seatMemberIds.filter(id => id !== target.id), briefed: settled.briefed?.filter(id => id !== target.id) };
+      }
+      try { store.save(room); }
+      catch (error) {
+        Object.assign(room, before);
+        transaction.rollback();
+        throw error;
+      }
+      transaction.commit();
+      dismissSocket();
+      publish(room);
+      return {};
+    });
     handle("party:transfer-host", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以转让房主"); const target = room.members.find(m => m.id === req.memberId && m.online); if (!target || target.id === member.id) throw Error("请选择在线的其他成员"); room.hostId = target.id; store.save(room); publish(room); return {}; });
     handle("party:settings", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以修改派对设置"); if (typeof req.publicRoom !== "boolean" || !["voice", "text"].includes(req.mode) || typeof req.description !== "string") throw Error("派对设置无效"); room.publicRoom = req.publicRoom; room.mode = req.mode; room.description = req.description.trim().slice(0, 80); store.save(room); publish(room); return {}; });
     handle("party:looking", req => { const { room, member } = auth(req); if (room.hostId !== member.id || room.status.type !== "LOBBY") throw Error("只有房主可以选游戏"); if (req.game !== null && !store.adapters.has(req.game)) throw Error("游戏尚未接入派对房"); room.selectedGame = req.game; store.save(room); socket.to("party:" + room.code).emit("party:looking", { game: req.game }); return {}; });

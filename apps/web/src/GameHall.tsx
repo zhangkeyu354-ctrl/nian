@@ -62,11 +62,11 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "role", label: "身份推理", games: ["di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
-  { key: "card", label: "纸牌出牌", games: ["un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "card", label: "纸牌出牌", games: ["scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "strategy", label: "策略烧脑", games: ["scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -104,6 +104,7 @@ export const GROUP_QR_EXPIRES = "2026-12-21";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "scout", added: "2026-12-16", title: "马戏星探", min: 2,max: 5, tag:"纸牌 · 组牌", time:"约 20 分钟", blurb:"手牌顺序不能改，靠演出压过对手，或从舞台两端挖走一张牌，把新团员插进正好的位置。支持双人独立规则和 3–5 人完整局。", art:null, bg:"#813f70", fill:true, online:"/?game=scout",join:code=>"/?game=scout&room="+code,isBeta:true },
   { id: "di", added: "2026-12-16", title: "画里有鬼", en: "Drawing Impostor", min: 3, max: 12, tag: "画画 · 隐藏身份", time: "约 10 分钟", isBeta: true, blurb: "大家各画一幅，偏有人只知道一半题目。画着画着偷学两笔，摊开就能看出是谁在装懂。3–12 人，含夜间淘汰和逐笔回放。", art: img("/assets/hall/di-card.webp"), bg: "#ccb6e6", fill: true, online: "/?game=di", join: (c) => "/?game=di&room=" + c.toUpperCase() },
   { id: "uc", added: "2026-12-15", title: "谁是卧底", en: "Undercover", min: 4, max: 12, tag: "派对 · 隐藏身份", time: "10–20 分钟", blurb: "人人拿到一张私密词卡，轮流描述，再秘密投票找出混进来的卧底。可选择多个原创主题词库，也可开白板局：没拿到词的人，要靠别人的线索藏好自己。", art: img("/assets/hall/uc-card.webp"), bg: "#142437", fill: true, online: "/?game=uc", join: (c) => "/?game=uc&room=" + c.toUpperCase() },
   { id: "cz", title: "猜字解底", min: 3, max: 6, tag: "聚会 · 猜字", time: "约 15 分钟", isBeta: true, blurb: "每人拿到一个隐藏字，各给两个能组词的提示。猜中别人的字能得分，再找出能和每个人的字分别组词的中央谜底。3–6 人测试版，含 200 张原创题。", art: img("/assets/hall/cz-card.webp"), bg: "#163835", fill: true, online: "/?game=cz", join: (c) => "/?game=cz&room=" + c.toUpperCase() },
@@ -263,7 +264,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
         <Cover g={g} kind="card" eager={eager || small} />
         {isNewGame(g) && <span className="cart-new">新</span>}
         {isUpdatedGame(g) && <span className="cart-new cart-updated">更新</span>}
-        {g.isBeta && <span className="cart-beta">Beta</span>}
+        {g.isBeta && <span className="cart-beta">{g.id === "scout" ? "测试版" : "Beta"}</span>}
       </span>
       <span className="cart-label">
         <b>{g.title}</b>
@@ -389,7 +390,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
         <div className="hall-chips">
           <span>👥 {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人</span>
           <span>{g.tag}</span>
-          {g.isBeta && <span>Beta 测试版</span>}
+          {g.isBeta && <span>{g.id === "scout" ? "测试版" : "Beta 测试版"}</span>}
           {g.time && <span>⏱ {g.time}</span>}
         </div>
         <p className="hall-blurb">{g.blurb}</p>
