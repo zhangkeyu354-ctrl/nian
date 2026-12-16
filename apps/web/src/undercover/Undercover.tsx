@@ -365,6 +365,7 @@ function Round({s,error,checking,blocked,synchronized,busy,party,still,act,effec
       </div></div>
       {!dense&&<div className="uc-gallery uc-v5-gallery-second"><SeatRail s={s} indexes={indexes.slice(split)} mark={mark} revealMask={revealMask} blocked={blocked} choose={choose}/></div>}
     </div>
+    {(s.pastClues?.length??0)>0&&<details className="uc-ledger uc-transcript uc-past-clues" data-testid="uc-past-clues" aria-label="往轮描述"><summary className="uc-kicker">前几轮都说了什么？ <span>{s.pastClues.length} 轮</span></summary><div className="uc-transcript-list">{s.pastClues.map(r=><section key={r.round} className="uc-past-round"><h3 className="uc-kicker">第 {r.round} 轮</h3>{r.clues.map((x,i)=><div className="uc-ledger-entry" key={x.id+":"+i}><span className="uc-seat-no">{String(i+1).padStart(2,"0")}</span><div><strong>{names(x.id)}</strong><p>{x.text||"本次略过"}</p></div></div>)}</section>)}</div></details>}
     {s.clues.length>0&&s.phase!=="clue"&&s.phase!=="vote"&&<details className="uc-ledger uc-transcript" aria-label="本轮线索"><summary className="uc-kicker">刚才他们说了什么？ <span>{s.clues.length} 条</span></summary><div className="uc-transcript-list">{s.clues.map((x,i)=><div className="uc-ledger-entry" key={x.id}><span className="uc-seat-no">{String(i+1).padStart(2,"0")}</span><div><strong>{names(x.id)}</strong><p>{x.text||"本次略过"}</p></div></div>)}</div></details>}
   </section>;
 }

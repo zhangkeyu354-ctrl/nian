@@ -115,3 +115,10 @@
   .uc.uc-v11 .uc-round-table[data-dense] .uc-seat-piece small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .uc.uc-v11 .uc-round-table[data-dense] .uc-seat-piece::after{right:2px;font-size:.58rem;padding:0 2px;letter-spacing:0}
 }
+
+/* 往轮描述：每轮一个小节，标题占满一行 */
+.uc-v11 .uc-past-clues .uc-transcript-list{display:block}
+.uc-v11 .uc-past-clues:not([open])>.uc-transcript-list{display:none}
+.uc-v11 .uc-past-round{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 15px;margin-bottom:8px}
+.uc-v11 .uc-past-round>h3{grid-column:1/-1;margin:10px 0 2px;font-size:.82rem}
+@media(max-width:700px){.uc-v11 .uc-past-round{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}}

@@ -77,6 +77,19 @@ describe("Undercover authoritative rounds",()=>{
     timeout(s);
     expect(s.cursor).toBe(2);
   });
+  it("keeps earlier rounds' clues so later rounds can look back",()=>{
+    const s=start(false,6);timeout(s);
+    const first=s.order[0];turn(s,first,{type:"CLUE",text:"很常见"});
+    toVote(s);
+    const civilian=s.alive.find(id=>s.roles[id]==="civilian")!;
+    remove(s,civilian);timeout(s);
+    expect(s.phase).toBe("clue");expect(s.round).toBe(2);expect(s.clues).toEqual([]);
+    expect(s.pastClues).toHaveLength(1);
+    expect(s.pastClues![0].round).toBe(1);
+    expect(s.pastClues![0].clues).toHaveLength(6);
+    expect(s.pastClues![0].clues[0]).toEqual({id:first,text:"很常见"});
+    expect(startUc(s,ids.slice(0,6),pair,0,k=>k-1).pastClues).toEqual([]);
+  });
   it("hides individual votes, rejects double and self vote, and resolves one runoff without random elimination",()=>{
     const s=start(false,4);toVote(s);
     expect(()=>turn(s,"one",{type:"VOTE",target:"one"})).toThrow(/其他玩家/);

@@ -16,7 +16,7 @@ export type UcSnapshot = {
   phase:UcPhase; settings:UcSettings; match:number; round:number; step:number;
   canRedraw:boolean; redrawUsed:boolean;
   deadline:number|null; turn:string|null; order:string[]; ready:string[];
-  clues:{id:string;text:string}[]; candidates:string[]; voted:string[];
+  clues:{id:string;text:string}[]; pastClues:{round:number;clues:{id:string;text:string}[]}[]; candidates:string[]; voted:string[];
   myVote:string|null; whiteGuesser:string|null;
   mine:{word:string|null;white:boolean}|null;
   reveal:{counts:{id:string;votes:number}[];eliminated:string|null;role:UcRole|null;tied:boolean}|null;

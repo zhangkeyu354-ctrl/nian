@@ -102,7 +102,7 @@ export class UcRoom{
       code:f.code,version:f.version,serverNow:this.now(),mySeat,
       players:f.players.map(x=>({id:x.id,name:x.name,online:!!this.connections.get(x.id),host:x.id===f.hostId,alive:!active||s.alive.includes(x.id)})),
       phase:s.phase,settings:s.settings,canRedraw:!!mySeat&&mySeat===(party?this.partyHostId:f.hostId)&&canRedrawUc(s),redrawUsed:s.redrawFromStep!==undefined,match:s.match,round:s.round,step:s.step,deadline:s.deadline,
-      turn:s.phase==="clue"?s.order[s.cursor]:null,order:s.order,ready:s.ready,clues:s.clues,candidates:s.candidates,
+      turn:s.phase==="clue"?s.order[s.cursor]:null,order:s.order,ready:s.ready,clues:s.clues,pastClues:s.pastClues??[],candidates:s.candidates,
       voted:s.phase==="vote"?Object.keys(s.ballot):[],reveal:s.phase==="reveal"||s.phase==="white-guess"||s.phase==="finished"?s.reveal:null,
       ...privateView(s,mySeat),
     };

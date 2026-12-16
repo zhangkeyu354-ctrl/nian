@@ -4,12 +4,12 @@ export type UcPair = {id:string; theme:Exclude<UcSettings["theme"],"mixed">; a:s
 export type UcState= {
   settings:UcSettings; phase:UcPhase; match:number;round:number;step:number; deadline:number|null;
   ids:string[];alive:string[];roles:Record<string,UcRole>;pair:UcPair|null;civilian:string;undercover:string;whiteGuess:string|null;
-  redrawFromStep?:number; winner:UcRole|null; startId:string|null; order:string[];cursor:number;ready:string[];clues:UcSnapshot["clues"];
+  redrawFromStep?:number; winner:UcRole|null; startId:string|null; order:string[];cursor:number;ready:string[];clues:UcSnapshot["clues"];pastClues?:UcSnapshot["pastClues"];
   ballot:Record<string,string>; candidates:string[]; runoff:boolean; reveal:UcSnapshot["reveal"];
 };
 export const lobby=(settings:UcSettings={white:false,theme:"mixed"},match=0):UcState=>({
   settings,phase:"lobby",match,round:0,step:0,deadline:null,ids:[],alive:[],roles:{},pair:null,civilian:"",undercover:"",whiteGuess:null,
-  winner:null,startId:null,order:[],cursor:0,ready:[],clues:[],ballot:{},candidates:[],runoff:false,reveal:null
+  winner:null,startId:null,order:[],cursor:0,ready:[],clues:[],pastClues:[],ballot:{},candidates:[],runoff:false,reveal:null
 });
 export const check=(ok:unknown,message:string):asserts ok=>{if(!ok) throw new Error(message);};
 const requireCheck: (ok:unknown,message:string)=>asserts ok = check;
@@ -74,6 +74,7 @@ function resolution(s:UcState,now:number){
     const candidate=s.ids[(last+d)%s.ids.length];
     if(s.alive.includes(candidate)){s.startId=candidate;break;}
   }
+  (s.pastClues??=[]).push({round:s.round,clues:[...s.clues]});
   s.round++;clues(s,now);
 }
 function advance(s:UcState,now:number){
