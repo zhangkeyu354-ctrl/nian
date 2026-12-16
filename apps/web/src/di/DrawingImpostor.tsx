@@ -15,6 +15,7 @@ import { diSound } from "./sound.ts";
 import { Discussion, NightWaiting, useTallyReading } from "./Judging.tsx";
 import "./di.css";
 import "./atelier.css";
+import "./mobile-paper.css";
 
 const names = { ROLE: "秘密题卡", DRAW: "作画", VOTE: "讨论并投票", DAY: "公布白天票", NIGHT: "夜幕降临", DAWN: "夜间结果", RESULT: "结算" };
 const roleName = (role: "crew" | "impostor" | null) => role === "impostor" ? "内鬼" : role === "crew" ? "船员" : "观众";
@@ -518,14 +519,59 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
   const chatInput = useChatInput(room,v);
   const chatPanel = chat && !tallyStillReading && !phoneChat && <ChatBox room={room} view={v} input={chatInput} close={closeChat}/>;
   const chatLayer = chat && !tallyStillReading && phoneChat && <ChatDrawer room={room} view={v} input={chatInput} close={closeChat} returnTo={talk.current}/>;
-  const avatarStrip = v.phase === "DRAW" && <div className="di-mobile-avatars" role="group" aria-label="切换在看的画">
-    {v.actors.map(a => <button key={a.id} className={((useWatch?.id ?? me?.id) === a.id ? "active " : "") + (isAlly(a.id) ? "ally" : "")}
+  const [avatarPage, setAvatarPage] = useState(0);
+  const swipeAvatars = useRef<{x:number,y:number} | null>(null);
+  const suppressAvatarTap = useRef(0);
+  const [fitPaper, setFitPaper] = useState(false);
+  const [paperPan, setPaperPan] = useState(50);
+  const pageTotal = Math.max(1, Math.ceil(v.actors.length / 5));
+  const page = Math.min(avatarPage, pageTotal - 1);
+  const pageActors = v.actors.slice(page * 5, (page + 1) * 5);
+  const remaining = Math.max(0, v.actors.length - (page + 1) * 5);
+  const movePage = (next:number) => setAvatarPage(Math.max(0, Math.min(next, pageTotal - 1)));
+  const returnPaper = () => {
+    setWatch(null);
+    const own = v.actors.findIndex(a => a.id === s.me);
+    if (own >= 0) movePage(Math.floor(own/5));
+  };
+  const avatarStrip = v.phase === "DRAW" && <div className="di-player-rail" role="group" aria-label="切换在看的画"
+    onKeyDown={e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); movePage(page + (e.key==="ArrowRight"?1:-1)); } }}>
+    <div className="di-mobile-avatars"
+      onTouchStart={e => {suppressAvatarTap.current = 0; swipeAvatars.current = e.touches.length === 1 ? {x:e.touches[0]!.clientX,y:e.touches[0]!.clientY}:null}}
+      onTouchCancel={() => {swipeAvatars.current = null}}
+      onTouchEnd={e => {
+        const from = swipeAvatars.current, touch = e.changedTouches[0];
+        swipeAvatars.current = null;
+        if (!from || !touch) return;
+        const dx = touch.clientX-from.x;
+        if (Math.abs(dx)>32 && Math.abs(dx)>Math.abs(touch.clientY-from.y)*1.3) {
+          suppressAvatarTap.current = Date.now()+350;
+          movePage(page + (dx<0?1:-1));
+        } else if (Math.abs(dx)<11 && Math.abs(touch.clientY-from.y)<11) {
+          // Do not depend on a compatibility click after a touch swipe.
+          // Only accept touch-up within the same avatar; keep click for mouse/keyboard.
+          const start = e.target instanceof Element ? e.target.closest("button[data-testid]") : null;
+          const end = document.elementFromPoint(touch.clientX,touch.clientY)?.closest("button[data-testid]");
+          const picked = start && start === end && pageActors.find(a => start.getAttribute("data-testid") === "di-watch-"+a.id);
+          if (picked) {
+            suppressAvatarTap.current = Date.now()+350;
+            selectWatch(picked);
+          }
+        }
+      }}>
+    {pageActors.map(a => <button key={a.id} className={((useWatch?.id ?? me?.id) === a.id ? "active " : "") + (isAlly(a.id) ? "ally" : "")}
       data-testid={"di-watch-" + a.id} aria-label={a.id === s.me ? "切回我的画板" : "查看 " + a.name + " 的画"}
-      aria-description={isAlly(a.id) ? "内鬼同伴" : undefined} aria-pressed={(useWatch?.id ?? me?.id) === a.id} onClick={() => selectWatch(a)}>
+      aria-description={isAlly(a.id) ? "内鬼同伴" : undefined} aria-pressed={(useWatch?.id ?? me?.id) === a.id} onClick={e => { if (e.detail===0 || Date.now()>=suppressAvatarTap.current) selectWatch(a); }}>
       <Avatar style={a.style} size={39}/><span>{a.id === s.me ? "自己" : a.name}</span>
       {a.out ? <i className="di-rail-out" aria-label="已出局"/> : tablePaper(a.id).length > 0 && <i className="di-rail-drew" aria-label="已落笔"/>}
       {isAlly(a.id) && <small className="di-avatar-ally" aria-hidden="true">同伴</small>}
     </button>)}
+    </div>
+    {pageTotal>1 && <div className="di-player-pages">
+      <button type="button" onClick={() => movePage(page-1)} disabled={page===0} aria-label="上一页头像">‹</button>
+      <span aria-live="polite">{page*5+1}–{page*5+pageActors.length} / {v.actors.length} 人</span>
+      <button type="button" onClick={() => movePage(page+1)} disabled={remaining===0} aria-label={remaining ? "下一页头像，还有 "+ remaining +" 人" : "下一页头像"}>{remaining ? "还有 "+remaining+" 人 ›" : "末页"}</button>
+    </div>}
   </div>;
   const exitText = s.party ? "回派对房请用上方的按钮。" : "你的座位仍可从这个房号返回，时钟不会暂停。";
   return <main ref={table} className={"di-table" + (phaseDark ? " dark" : "") + (replayOpen ? " di-archive-review" : "")} data-phase={v.phase.toLowerCase()}>
@@ -558,15 +604,23 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
         <div className="di-stage-caption"><div>
           <h2>{useWatch && <Avatar style={useWatch.style} size={24}/>}{stageName}{useWatch && isAlly(useWatch.id) && <span className="di-mate di-stage-ally" aria-label="内鬼同伴">同伴</span>}</h2>
         </div>
-          {useWatch && me ? <span className="di-watch-actions"><button onClick={e => zoomDrawing(useWatch.id,e.currentTarget)} aria-label="查看放大画纸"><Icon name="zoom"/></button><button onClick={() => setWatch(null)}><Icon name="back"/>回我的画板</button></span> :
+          {useWatch && me ? <span className="di-watch-actions"><button onClick={e => zoomDrawing(useWatch.id,e.currentTarget)} aria-label="查看放大画纸"><Icon name="zoom"/></button><button onClick={returnPaper}><Icon name="back"/>回我的画板</button></span> :
             playable ? <span className={"di-live" + (room.connected && !room.optimism.length ? "" : " syncing")}><i/>{!room.connected ? "未连线" : room.inkStatus ? "画纸已满" : room.optimism.length ? "同步中" : "实时画室"}</span> : <span className="di-badge">观战中</span>}
         </div>
-        <div className="di-own-frame">
+        {playable && !useWatch && <div className="di-paper-nav">
+          <button type="button" aria-pressed={fitPaper} onClick={() => setFitPaper(f => !f)}>{fitPaper ? "放大画纸" : "查看全图"}</button>
+          {!fitPaper && <label><span>左右移纸</span><input aria-label="左右移纸" type="range" min={0} max={100} value={paperPan}
+            onChange={e => setPaperPan(+e.target.value)}/></label>}
+        </div>}
+        <div className={"di-own-frame" + (playable && !useWatch && !fitPaper ? " di-expanded-paper" : "")}
+          style={{"--di-pan":paperPan / 100} as React.CSSProperties}>
+          <div className="di-paper-viewport">
           <div className="di-board-mat">
             {edit && room.connected && !tablePaper(s.me).length && !room.optimism.length && <span aria-hidden="true" className="di-start-sketch"><Icon name="pen" size={30}/>在这里画</span>}
             {stage ? <StillPaper ops={tablePaper(stage.id)} label={stage.name + " 的实时画纸"}/> :
               <Paper key={v.match + ":" + v.round} ops={tablePaper(s.me)} local={room.optimism}
                 label="我的画纸" editable={edit} blocked={!room.connected || !!room.inkStatus} pen={pen} color={color} width={width} submit={room.submitInk}/>}
+          </div>
           </div>
           {v.actors.find(a => a.id === (stage?.id ?? s.me))?.out && <span className="di-own-stamp">已出局 · 观战中</span>}
         </div>

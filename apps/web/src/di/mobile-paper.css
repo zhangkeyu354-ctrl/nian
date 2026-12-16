@@ -1,0 +1,39 @@
+.di-player-rail,.di-paper-nav{display:none}
+@media(max-width:740px){
+ .di-player-rail{display:block}
+ .di-app .di-player-rail .di-mobile-avatars{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;
+  overflow:visible;padding:4px 1px;touch-action:pan-y
+ }
+ .di-app .di-player-rail .di-mobile-avatars button{
+  width:100%;min-width:0;min-height:53px;max-height:58px;padding:4px 2px;gap:0
+ }
+ .di-app .di-player-rail .di-mobile-avatars button>svg{width:30px;height:30px}
+ .di-app .di-player-rail .di-mobile-avatars button>span{max-width:100%;font-size:11px}
+ .di-player-pages{display:grid;grid-template-columns:40px minmax(0,1fr) 93px;align-items:center;gap:5px;padding-block:3px;text-align:center;font-size:11px;color:#4b365e}
+ .di-app .di-player-pages button{justify-content:center;min-height:33px;padding:0 6px;font-size:12px;background:#f7efff;box-shadow:0 2px #735b8d4a}
+ .di-app .di-player-pages button:disabled{opacity:.42;box-shadow:none}
+ .di-app .di-stage-caption:has(+.di-paper-nav){align-items:center}
+}
+@media(max-width:740px) and (min-height:724px){
+ .di-app .di-paper-nav{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+ .di-app .di-paper-nav button{min-height:32px;padding:0 8px;font-size:12px;box-shadow:none}
+ .di-paper-nav label{display:flex;align-items:center;flex:1;gap:9px;color:#4b365e;font-size:12px;white-space:nowrap}
+ .di-paper-nav input{margin:0;min-height:30px;min-width:0;width:100%;accent-color:#634090;touch-action:none}
+ .di-paper-viewport{overflow:hidden;border-radius:inherit}
+ .di-app .di-table[data-phase=draw] .di-expanded-paper{
+  --di-paper-height:clamp(300px,calc(var(--di-frame-height,100dvh) - 440px - env(safe-area-inset-bottom,0px)),590px);
+  --di-paper-width:max(100%,calc(var(--di-paper-height) * 1.28));
+  border-radius:12px;
+ }
+ .di-app .di-table[data-phase=draw] .di-expanded-paper .di-board-mat{
+  max-width:none;width:var(--di-paper-width);margin:0;
+  left:calc((100% - var(--di-paper-width)) * var(--di-pan,.5));border-radius:0
+ }
+ .di-app .di-expanded-paper .di-paper-surface{width:100%;height:auto;max-width:none;aspect-ratio:768/600}
+ .di-app .di-rail-help{display:none!important}
+}
+@media(max-width:740px) and (max-height:620px){
+ .di-app .di-player-rail .di-player-pages{padding-block:2px}
+ .di-app .di-table[data-phase=draw] .di-own-frame{width:calc(var(--di-board-width) - 12px)}
+}
