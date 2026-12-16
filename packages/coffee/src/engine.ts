@@ -7,7 +7,7 @@ export const upgrades=["occupied","diagonal","corners","special"] as const;
 export type Upgrade=(typeof upgrades)[number];
 export type Order={uid:number;name:string;needs:Count;feature:boolean;easy?:boolean};
 export type Seat={pawns:number[];cups:Count[];orders:Order[][];done:Order[];lost:number;rush:number;upgrades:Upgrade[]};
-export type CoffeeState={phase:"place"|"route"|"pour"|"order"|"finished";turn:number;startingSeat?:number;placeQueue:number[];seats:Seat[];deck:Order[];discard:Order[];supply:Count;bank:number;tray:Count;closed:null|"deck"|"penalty";round:number;locked:boolean;last:string;turnReport?:{source:number;round:number;served:number;dispatch:{seat:number;count:number}[];refill:number;expired:number};outcomes:{score:number;done:number;rush:number}[]};
+export type CoffeeState={phase:"place"|"route"|"pour"|"order"|"finished";turn:number;startingSeat?:number;placeQueue:number[];seats:Seat[];deck:Order[];discard:Order[];supply:Count;bank:number;tray:Count;closed:null|"deck"|"penalty";round:number;locked:boolean;last:string;turnReport?:{source:number;round:number;served:number;dispatch:{seat:number;count:number}[];refill:number;expired:number;rescue?:number};outcomes:{score:number;done:number;rush:number}[]};
 export type Move={type:"PLACE";cell:number;cup:number}|{type:"UPGRADE";pick:Upgrade}|{type:"ROUTE";pawn:number;cells:number[]}|{type:"POUR";plan:Count[];empty:boolean[]}|{type:"SERVE";orders:(number|null)[]}|{type:"END"};
 export const count=(bag:Count,key:Ingredient)=>bag[key]??0;
 export const score=(s:Seat)=>s.done.length+2*s.upgrades.length-s.lost;
@@ -77,6 +77,12 @@ function advance(s:CoffeeState,p:Seat,served:number,dispatch:{seat:number;count:
   if(next===start)s.round++;
   s.turn=next;
   s.phase="route";s.locked=false;
+  // 房规兜底（2026-12-16 用户选定，官方规则未写）：3–4 人局所有人都没有小票时没人能出单、牌堆也不会再动，游戏会卡死。
+  // 只在这种情况下，轮到的人从牌堆摸 1 张到第 1 格；平时完全按官方规则。
+  if(s.seats.length>2&&s.deck.length&&s.seats.every(x=>x.orders.every(t=>!t.length))){
+    const rescue=draw(s,1,next);
+    s.turnReport={...s.turnReport!,rescue};s.last="大家都没有小票，轮到的人从牌堆补 1 单";
+  }
 }
 function validBag(v:unknown):v is Count {
  if(!v||typeof v!=="object"||Array.isArray(v))return false;

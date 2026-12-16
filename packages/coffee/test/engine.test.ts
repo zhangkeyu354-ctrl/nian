@@ -25,6 +25,16 @@ describe("Coffee Rush · original base mechanics",()=>{
  expect(s.turnReport?.refill).toBe(1);expect(s.turn).toBe(0);expect(s.phase).toBe("route");
  s.phase="order";apply(s,0,{type:"END"});expect(s.phase).toBe("finished");
  });
+ it("house fallback: 3–4 players with no tickets anywhere draw 1 for the next barista, otherwise untouched",()=>{
+ const s=place(init(3));const actor=s.turn,next=(actor+1)%3;
+ s.seats.forEach(p=>p.orders=[[],[],[],[]]);s.seats[actor].orders[3]=[newOrder(9001)];const deck=s.deck.length;
+ s.phase="order";apply(s,actor,{type:"END"});
+ expect(s.seats.every(p=>p.orders.every(o=>!o.length))).toBe(false);
+ expect(s.turn).toBe(next);expect(s.turnReport?.rescue).toBe(1);expect(s.seats[next].orders[0]).toHaveLength(1);expect(s.deck.length).toBe(deck-1);
+ const q=place(init(3));const a=q.turn;q.seats.forEach((p,i)=>p.orders=i===a?[[],[],[],[]]:[[newOrder(9100+i)],[],[],[]]);const d=q.deck.length;
+ q.phase="order";apply(q,a,{type:"END"});expect(q.turnReport?.rescue).toBeUndefined();expect(q.deck.length).toBe(d);
+ const w=place(init(2));w.seats.forEach(p=>p.orders=[[],[],[],[]]);w.phase="order";apply(w,w.turn,{type:"END"});expect(w.turnReport?.rescue).toBeUndefined();expect(w.turnReport?.refill).toBe(1);
+ });
  it("fair opening produces one of four designated starters for each player",()=>{const s=setup(3,true,k=>k-1);expect(s.seats.every(p=>p.orders[0][0].easy)).toBe(true);expect(s.deck.some(o=>o.easy)).toBe(false);expect(s.discard).toHaveLength(3)});
  it("occupancy, diagonal upgrade, revisit, and no bonus for stationary piece",()=>{const s=place(init(2));s.seats[0].pawns=[1,0];s.seats[1].pawns=[14,15];expect(()=>preview(s,0,[6])).toThrow();s.seats[0].upgrades=["diagonal","occupied","corners"];expect(preview(s,0,[0]).blocked).toBe(true);expect(preview(s,0,[0]).tray.ice).toBe(4);s.supply.ice=1;expect(preview(s,0,[0,1,0,1].slice(0,3)).tray.ice).toBe(1);s.seats[0].rush=1;expect(preview(s,0,[0,1,0,1]).cost).toBe(1);expect(()=>apply(s,0,{type:"ROUTE",pawn:0,cells:[0]})).toThrow();});
  it.each([3,4])("surge in %i seats: first downstream takes two before the second downstream; depletion ends round",deck=>{const s=place(init());s.deck=s.deck.slice(0,deck);const p=s.seats[0];p.orders=[[newOrder(200),newOrder(201)],[],[],[]];p.cups=[{milk:1},{milk:1},{}];s.phase="order";apply(s,0,{type:"SERVE",orders:[200,201,null]});expect(s.seats.slice(1).map(x=>x.orders[0].length)).toEqual([3,deck-1,1]);expect(s.phase).toBe("route");expect(s.closed).toBe("deck");for(const seat of [1,2,3]){s.phase="order";apply(s,seat,{type:"END"});}expect(s.phase).toBe("finished");});
