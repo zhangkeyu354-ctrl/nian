@@ -1,9 +1,11 @@
-import { CZ_ROUNDS, isCzHan, type CzCommand, type CzGuess, type CzPair, type CzPhase, type CzResult } from "../../../packages/shared/src/cz-protocol.ts";
+import { CZ_ROUNDS, isCzHan, type CzCommand, type CzGuess, type CzPair, type CzPhase, type CzResult, type CzRoundLog } from "../../../packages/shared/src/cz-protocol.ts";
 export type CzCard={id:string;center:string;seats:string[]};
 export type CzState={
   phase:CzPhase; round:number; deadline:number|null; card:CzCard;
   clues:Array<CzPair|null>; guesses:Array<CzGuess|null>; continued:boolean[];
   totals:number[]; result:CzResult|null;
+  /** Public per-round score summary for the final screen; absent in rooms saved before it existed. */
+  log?:CzRoundLog[];
 };
 export const CZ_TIME={ CLUES:90000, GUESS:120000, ROUND_END:30000 } as const;
 export function validateDeck(input:unknown): CzCard[] {
@@ -17,8 +19,8 @@ export function validateDeck(input:unknown): CzCard[] {
   }
   return input as CzCard[];
 }
-export function newCzRound(card:CzCard,round:number,totals:number[],now:number):CzState{
-  return {card,round,totals:[...totals],phase:"CLUES",deadline:now+CZ_TIME.CLUES,
+export function newCzRound(card:CzCard,round:number,totals:number[],now:number,log:CzRoundLog[]=[]):CzState{
+  return {card,round,totals:[...totals],log:[...log],phase:"CLUES",deadline:now+CZ_TIME.CLUES,
     clues:totals.map(()=>null), guesses:totals.map(()=>null), continued:totals.map(()=>false),result:null};
 }
 function settle(s:CzState,now:number){
@@ -37,13 +39,17 @@ function settle(s:CzState,now:number){
   }
   s.totals=s.totals.map((t,i)=>t+gained[i]);
   s.result={center:s.card.center,letters,guesses:s.guesses,gained,matches,centerHits};
+  (s.log??=[]).push({gained:[...gained],
+    made:gained.map((_,i)=>matches.filter(m=>m.from===i).length),
+    given:gained.map((_,i)=>matches.filter(m=>m.to===i).length),
+    center:gained.map((_,i)=>centerHits.includes(i))});
   s.phase="ROUND_END";s.deadline=now+CZ_TIME.ROUND_END;
 }
 function advance(s:CzState,now:number,draw:()=>CzCard):CzState{
   if(s.phase==="CLUES"){s.phase="GUESS";s.deadline=now+CZ_TIME.GUESS;}
   else if(s.phase==="GUESS"){settle(s,now);}
   else if(s.phase==="ROUND_END"){
-    if(s.round<CZ_ROUNDS)return newCzRound(draw(),s.round+1,s.totals,now);
+    if(s.round<CZ_ROUNDS)return newCzRound(draw(),s.round+1,s.totals,now,s.log);
     s.phase="FINISHED";s.deadline=null;
   }
   return s;
@@ -78,5 +84,5 @@ export function actCz(s:CzState,seat:number,cmd:CzCommand,now:number,draw:()=>Cz
 export function viewCz(s:CzState,seat:number){
   return { phase:s.phase, round:s.round, deadline:s.deadline, mine:s.card.seats[seat]??null,
     locked:s.phase==="CLUES"?s.clues.map(Boolean):s.phase==="GUESS"?s.guesses.map(Boolean):[...s.continued],
-    clues:s.phase==="CLUES"?null:s.clues, mineClues:s.clues[seat]??null, totals:[...s.totals],result:s.result };
+    clues:s.phase==="CLUES"?null:s.clues, mineClues:s.clues[seat]??null, totals:[...s.totals],result:s.result, log:s.log??[] };
 }

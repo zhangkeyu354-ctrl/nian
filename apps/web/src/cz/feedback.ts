@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { haptic } from "../feel/haptic.ts";
 
-type Cue = "lock" | "deal" | "reveal" | "score" | "error";
+type Cue = "lock" | "deal" | "reveal" | "score" | "error" | "warn" | "tick";
 const KEY = "cz:sound";
 let ac: AudioContext | undefined;
 let bus: GainNode | undefined;
@@ -72,6 +72,7 @@ function paper(c: AudioContext, out: AudioNode, at: number, length: number, volu
 /** Local cues: do not infer success from a click. Call only after a confirmed response or phase update. */
 export function czFeedback(cue: Cue) {
   if (document.hidden) return;
+  if (cue === "warn" || cue === "tick") return countdown(cue);
   const now = performance.now();
   if (cue === "lock" && now - lastAt < 110) return; // final submit may also advance the phase
   lastAt = now;
@@ -98,4 +99,16 @@ export function czFeedback(cue: Cue) {
   } else {
     tone(c, out, 242, 195, t, .11, .045, "triangle");
   }
+}
+
+/** Countdown reminders: ten seconds left (sound + one vibration), then a soft tick for the last three seconds. */
+function countdown(cue: "warn" | "tick") {
+  if (cue === "warn") haptic("turn");
+  const c = ac, out = bus;
+  if (!c || !out || c.state !== "running" || muted() || !siteSoundOn()) return;
+  const t = c.currentTime + .012;
+  if (cue === "warn") {
+    tone(c, out, 880, 860, t, .11, .05, "triangle");
+    tone(c, out, 880, 860, t + .16, .11, .05, "triangle");
+  } else tone(c, out, 1046.5, 1000, t, .06, .03, "sine");
 }

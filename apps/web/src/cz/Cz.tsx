@@ -13,10 +13,11 @@ import {
   CZ_EMOTES,
   isCzHan,
   type CzCommand,
+  type CzRoundLog,
   type CzSnapshot,
 } from "../../../../packages/shared/src/cz-protocol.ts";
 import { createCzRoom, savedName, useCzRoom } from "./cz-net.ts";
-import { useCzSound } from "./feedback.ts";
+import { czFeedback, useCzSound } from "./feedback.ts";
 import "./cz.css";
 
 type Net = ReturnType<typeof useCzRoom>;
@@ -602,6 +603,36 @@ function Speaker({ on }: { on: boolean }) {
   );
 }
 
+function Awards({ log, names }: { log: CzRoundLog[]; names: string[] }) {
+  if (!log.length) return null;
+  const sum = (pick: (r: CzRoundLog, i: number) => number) =>
+    names.map((_, i) => log.reduce((a, r) => a + pick(r, i), 0));
+  const list = [
+    { title: "最佳出题人", unit: "次被猜中", vals: sum((r, i) => r.given[i] ?? 0) },
+    { title: "火眼金睛", unit: "个字猜中", vals: sum((r, i) => r.made[i] ?? 0) },
+    { title: "中心神算", unit: "次中心字", vals: sum((r, i) => (r.center[i] ? 1 : 0)) },
+  ]
+    .map((a) => {
+      const top = Math.max(...a.vals);
+      return { ...a, top, who: names.filter((_, i) => top > 0 && a.vals[i] === top) };
+    })
+    // An award everyone shares says nothing; keep it only when it singles someone out.
+    .filter((a) => a.top > 0 && a.who.length < names.length);
+  if (!list.length) return null;
+  return (
+    <ul className="cz-honors" aria-label="本场奖项" data-testid="cz-honors">
+      {list.map((a) => (
+        <li key={a.title}>
+          <span className="cz-honor-title">{a.title}</span>
+          <b>{a.who.length > 2 ? a.who.length + " 人并列" : a.who.join("、")}</b>
+          <small>
+            {a.top} {a.unit}
+          </small>
+        </li>
+      ))}
+    </ul>
+  );
+}
 const ringNo = (i: number) => String(i + 1).padStart(2, "0");
 function Seal({ children, tone = "" }: { children: string; tone?: string }) {
   return <span className={"cz-seal " + tone}>{children}</span>;
@@ -614,6 +645,7 @@ function HanInput({
   readOnly,
   issue,
   slot,
+  hint,
 }: {
   name: string;
   id: string;
@@ -622,6 +654,7 @@ function HanInput({
   readOnly: boolean;
   issue?: string;
   slot?: string;
+  hint?: React.ReactNode;
 }) {
   const [composingNow, setComposing] = useState(false);
   const bad = !composingNow && !!issue;
@@ -634,6 +667,7 @@ function HanInput({
       }
     >
       <span className="cz-input-name">{name}</span>
+      {hint}
       <span className="cz-square">
         <input
           data-testid={id}
@@ -649,8 +683,18 @@ function HanInput({
           onCompositionEnd={(e) => {
             setComposing(false);
             set(e.currentTarget.value);
+            hop(e.currentTarget, 1);
           }}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => {
+            set(e.target.value);
+            if (!(e.nativeEvent as InputEvent).isComposing && !composingNow) hop(e.target, 1);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace" && !e.currentTarget.value && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              hop(e.currentTarget, -1);
+            }
+          }}
         />
       </span>
       {bad && (
@@ -660,6 +704,24 @@ function HanInput({
       )}
     </label>
   );
+}
+/** After one Chinese character is written, move to the next empty box in the same form (Backspace on an empty box goes back). */
+function hop(el: HTMLInputElement, dir: 1 | -1) {
+  if (dir === 1 && !isCzHan(el.value.trim())) return;
+  const boxes = Array.from(el.form?.querySelectorAll<HTMLInputElement>("input[data-testid]") ?? []).filter(
+    (x) => !x.readOnly && !x.disabled,
+  );
+  const at = boxes.indexOf(el);
+  if (at < 0) return;
+  const next =
+    dir === 1
+      ? boxes.slice(at + 1).find((x) => !x.value.trim())
+      : boxes[at - 1];
+  if (!next) return;
+  // Let the IME finish committing into this box before focus moves.
+  window.setTimeout(() => {
+    if (document.activeElement === el) next.focus();
+  }, 0);
 }
 const phases = {
   CLUES: "写提示",
@@ -734,11 +796,22 @@ function Board({
     guessOk = !guessIssues.some(Boolean) && !centerIssue;
   const result = view.result,
     max = Math.max(...view.totals);
+  const opponents = snap.players.map((_, i) => i).filter((i) => i !== me);
   const secs =
     view.deadline === null
       ? null
       : Math.max(0, Math.ceil((view.deadline - time) / 1000));
   const step = view.phase === "CLUES" ? 0 : view.phase === "GUESS" ? 1 : 2;
+  // Last-ten-seconds reminder, only while this seat still has something to lock.
+  const cued = useRef("");
+  useEffect(() => {
+    if (secs === null || locked || (view.phase !== "CLUES" && view.phase !== "GUESS")) return;
+    const cue = secs === 10 ? "warn" : secs >= 1 && secs <= 3 ? "tick" : null;
+    const key = view.phase + view.round + ":" + secs;
+    if (!cue || cued.current === key) return;
+    cued.current = key;
+    czFeedback(cue);
+  }, [secs, locked, view.phase, view.round]);
   const submit = (e: FormEvent, valid: boolean, cmd: CzCommand) => {
     e.preventDefault();
     if (valid && !blocked) send(cmd);
@@ -776,14 +849,24 @@ function Board({
             <b>{max}</b>
           </p>
         </div>
+        <Awards log={view.log ?? []} names={snap.players.map((p) => p.name)} />
         <ol>
           {ranked.map(({ p, i, total }) => (
             <li key={p.playerId} className={total === max ? "winner" : ""}>
               <span>{ringNo(ranked.findIndex((a) => a.total === total))}</span>
               <Portrait i={i} />
               <b>
-                {p.name}
-                {i === me && <small> · 你</small>}
+                <span>
+                  {p.name}
+                  {i === me && <small> · 你</small>}
+                </span>
+                {!!view.log?.length && (
+                  <span className="cz-round-gains" aria-label={"每轮得分 " + view.log.map((r) => r.gained[i]).join("、")}>
+                    {view.log.map((r, k) => (
+                      <i key={k}>+{r.gained[i]}</i>
+                    ))}
+                  </span>
+                )}
               </b>
               <strong>{total} 分</strong>
             </li>
@@ -887,7 +970,18 @@ function Board({
                     "seat-" +
                     i +
                     (mine ? " is-mine" : "") +
-                    (isLocked ? " is-locked" : "")
+                    (isLocked ? " is-locked" : "") +
+                    (view.phase === "GUESS" && !locked && !mine ? " can-pick" : "")
+                  }
+                  onClick={
+                    view.phase === "GUESS" && !locked && !mine
+                      ? () =>
+                          document
+                            .querySelector<HTMLInputElement>(
+                              `[data-testid="cz-guess-${opponents.indexOf(i) + 1}"]`,
+                            )
+                            ?.focus()
+                      : undefined
                   }
                 >
                   <div className="cz-seat-top">
@@ -914,10 +1008,30 @@ function Board({
                       <span>+{result.gained[i]}</span>
                     </div>
                   )}
-                  <span className="cz-seat-status">
-                    <i aria-hidden="true" />
-                    {stateText}
-                  </span>
+                  {result ? (
+                    <span
+                      className="cz-seat-status cz-seat-pair"
+                      data-testid={"cz-reveal-clues-" + i}
+                      aria-label={(clues ? "提示 " + clues.join("、") : "未交提示") + "，" + stateText}
+                    >
+                      <i aria-hidden="true" />
+                      {clues ? (
+                        <>
+                          提示
+                          {clues.map((c, j) => (
+                            <b key={j}>{c}</b>
+                          ))}
+                        </>
+                      ) : (
+                        "未交提示"
+                      )}
+                    </span>
+                  ) : (
+                    <span className="cz-seat-status">
+                      <i aria-hidden="true" />
+                      {stateText}
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -991,7 +1105,7 @@ function Board({
           <>
             <div className="cz-prompt">
               <h2>猜隐藏字</h2>
-              <p>看提示猜字，不用对应座位。</p>
+              <p>对着每家的提示写，写错位置也照样算分。</p>
             </div>
             {locked ? (
               receipts("GUESS")
@@ -1014,10 +1128,24 @@ function Board({
               >
                 <div className="cz-guess-grid">
                   <div className="cz-tile-tray guess-tray">
-                    {letters.map((v, i) => (
+                    {letters.map((v, i) => {
+                      const who = opponents[i];
+                      const pair = who === undefined ? null : view.clues?.[who];
+                      return (
                       <HanInput
                         key={i}
-                        name={`猜测 ${i + 1}`}
+                        name={who === undefined ? `猜测 ${i + 1}` : snap.players[who].name}
+                        hint={
+                          who !== undefined && (
+                            <span
+                              className={"cz-guess-hint" + (pair ? "" : " empty")}
+                              aria-label={pair ? "提示 " + pair.join("、") : "未交提示"}
+                            >
+                              <Portrait i={who} />
+                              {pair ? pair.map((c, j) => <i key={j}>{c}</i>) : <em>未交</em>}
+                            </span>
+                          )
+                        }
                         id={`cz-guess-${i + 1}`}
                         v={v}
                         set={(word) => {
@@ -1029,7 +1157,8 @@ function Board({
                         readOnly={editBlocked}
                         issue={guessIssues[i]}
                       />
-                    ))}
+                      );
+                    })}
                   </div>
                   <div className="cz-guess-center">
                     <HanInput

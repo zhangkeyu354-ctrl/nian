@@ -1766,3 +1766,134 @@ html[data-motion="off"] .cz-world *::after {
 .party-shell.in-game:has(.party-game .cz-world.cz-wait) .party-bar.compact .party-people-toggle {
   display: flex;
 }
+
+/* 2026-12-16 打磨：揭晓时每家的两个提示字（替换「看结算」那一行） */
+.cz-seat-list li .cz-seat-pair {
+  grid-column: 1 / -1;
+  justify-self: start;
+  gap: 4px;
+  color: #b0cfc2;
+}
+.cz-seat-pair b {
+  font: 800 15px/1 var(--song);
+  color: #fff3d4;
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: #ffffff14;
+}
+/* 猜字时每个格子上方标出对应那家的提示 */
+.cz-guess-grid {
+  align-items: flex-end;
+}
+.cz-guess-grid .guess-tray {
+  align-items: flex-end;
+}
+.cz-guess-hint {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 38px;
+  align-content: end;
+}
+.cz-guess-hint .cz-portrait {
+  width: 17px;
+  height: 17px;
+}
+.cz-guess-hint > span,
+.cz-guess-hint {
+  font: 800 15px/1 var(--song);
+  color: #2d4a40;
+}
+.cz-guess-hint i {
+  font-style: normal;
+}
+.cz-guess-hint i + i {
+  margin-inline-start: 1px;
+}
+.cz-guess-hint.empty em {
+  font: 11px/1 system-ui, sans-serif;
+  font-style: normal;
+  color: #9a8f78;
+}
+.cz-guess-hint {
+  grid-template-columns: repeat(2, auto);
+}
+.cz-guess-hint .cz-portrait,
+.cz-guess-hint.empty em {
+  grid-column: 1 / -1;
+}
+
+/* 终局奖项与每轮得分 */
+.cz-honors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: -6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cz-final .cz-honors li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 0;
+  min-width: 0;
+  flex: 1 1 150px;
+  max-width: 200px;
+  padding: 10px 10px 9px;
+  background: #0b332f;
+  border: 1px solid #d8b58355;
+  text-align: center;
+}
+.cz-honor-title {
+  font: 800 13px/1 var(--song);
+  color: var(--gold);
+  border: 1px solid #ffdb9488;
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.cz-honors b {
+  font-size: 15px;
+  color: #fff3d4;
+  overflow-wrap: anywhere;
+}
+.cz-honors small {
+  font-size: 12px;
+  color: #b9d2c4;
+}
+.cz-final li > b {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.cz-round-gains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font: 600 11px/1 ui-monospace, monospace;
+  opacity: .78;
+}
+.cz-round-gains i {
+  font-style: normal;
+}
+@media (max-width: 759px) {
+  .cz-final .cz-honors li {
+    flex-basis: 100px;
+    padding: 8px 6px;
+  }
+  .cz-honors b {
+    font-size: 14px;
+  }
+}
+
+/* 猜字阶段点座位卡直接跳到对应那家的格子 */
+.cz-seat-list li.can-pick {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .cz-seat-list li.can-pick:hover {
+    border-color: #f8d18199;
+  }
+}
