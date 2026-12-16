@@ -59,6 +59,7 @@ const Spots = lazy(() => import("./sp/Spots.tsx").then(m => ({default:m.Spots}))
 const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins})));
 const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
 const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.SoClover})));
+const CoffeeRush = lazy(() => import("./cr/CoffeeRush.tsx").then(m=>({default:m.CoffeeRush})));
 const Undercover = lazy(() => import("./undercover/Undercover.tsx").then(m => ({default:m.Undercover})));
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
@@ -121,6 +122,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "sk": return <SkullKing {...credentials} />;
     case "cs": return <CrimeScene {...credentials} />;
     case "ba": return <BlackA {...credentials} />;
+    case "cr": return <CoffeeRush {...credentials} />;
     case "uc": return <Undercover {...credentials} />;
     case "jx": return <JinxO {...credentials} />;
     case "md": return <MiaoDian {...credentials} />;
@@ -219,6 +221,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><Spots /></Suspense>
     ) : q.get("game") === "tw" ? (
       <Suspense fallback={null}><Twins /></Suspense>
+    ) : q.get("game") === "cr" ? (
+      <Suspense fallback={null}><CoffeeRush /></Suspense>
     ) : q.get("game") === "uc" ? (
       <Suspense fallback={null}><Undercover /></Suspense>
     ) : q.get("game") === "jx" ? (

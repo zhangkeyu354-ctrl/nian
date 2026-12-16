@@ -5,6 +5,7 @@ import { io, type Socket } from "socket.io-client";
 import { randomUUID } from "node:crypto";
 import type { RoomSnapshot, LobbyAction } from "../packages/shared/src/protocol.ts";
 import type { ScoutSnapshot } from "../packages/shared/src/scout-protocol.ts";
+import type { CrSnapshot } from "../packages/coffee/src/protocol.ts";
 
 const base = process.env.ENTRY_TEST_URL ?? "http://127.0.0.1:3210";
 if (!["127.0.0.1", "localhost", "[::1]"].includes(new URL(base).hostname)) {
@@ -133,6 +134,32 @@ for (const game of snapshot.games) {
           const audience=await connect();
           const visible=ok(await ack(audience,"scout:join",{code:owner.code})).snapshot as unknown as ScoutSnapshot;
           assert.equal(visible.mySeat,null);assert.deepEqual(visible.view?.hand,[]);
+        }
+      }
+      if (game.game === "cr") {
+        cell.step = "咖啡厅人数边界、原座、授权、牌堆隔离";
+        const owner = entered.get(host)!;
+        const read = async (socket:Socket, player:Seat, includeToken=true) =>
+          ok(await ack(socket,"cr:join",{code:player.code,...(includeToken?{token:player.token}:{})})).snapshot as unknown as CrSnapshot;
+        for (const [socket, member] of entered) assert.equal((await read(socket,member)).mySeat,member.playerId);
+        const current=await read(host,owner);
+        if (entered.size>1){
+          const [g, member]=[...entered].find(([socket])=>socket!==host)!;
+          const rejected=await ack(g,"cr:act",{code:member.code,token:member.token,version:current.version,action:{type:"START"}});
+          assert.equal(rejected.ok,false);assert.match(rejected.error??"",/仅房主/);
+        }
+        const started=await ack(host,"cr:act",{code:owner.code,token:owner.token,version:current.version,action:{type:"START"}});
+        if (people<game.min){assert.equal(started.ok,false);assert(started.error);}
+        else{
+          ok(started);
+          for(const [socket,member] of entered){
+            const s=await read(socket,member);
+            assert.equal(s.mySeat,member.playerId);assert.equal(s.view?.seats.length,Math.min(game.max,people));assert.equal(s.view?.phase,"place");
+            assert(!Object.hasOwn(s.view!,"deck")&&!Object.hasOwn(s.view!,"discard")&&!Object.hasOwn(s.view!,"placeQueue"));
+            assert(!Object.hasOwn(s.players[0],"token"));
+          }
+          const observer=await connect();
+          assert.equal((await read(observer,owner,false)).mySeat,null);
         }
       }
       if (game.game === "ba") {

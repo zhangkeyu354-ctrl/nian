@@ -1,3 +1,5 @@
+import { coffeeParty } from "./party-adapters/cr.ts";
+import { attachCr } from "./cr-rooms.ts";
 import { undercoverParty } from "./party-adapters/uc.ts";
 import { attachUc } from "./uc-rooms.ts";
 import { attachedRoomReclaim } from "./reclaim.ts";
@@ -255,6 +257,7 @@ const http = createServer((req, res) => {
         scoutRooms: scoutStore.rooms.size,
         diRooms: diStore.rooms.size,
         ndRooms: ndStore.rooms.size,
+        crRooms: crStore.rooms.size,
         ucRooms: ucStore.rooms.size,
         jxRooms: jxStore.rooms.size,
         twRooms: twStore.rooms.size,
@@ -354,7 +357,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["uc",ucStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["uc",ucStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -385,7 +388,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["uc", ucStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["uc", ucStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -580,7 +583,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 48;
+const GAME_LISTENER_LIMIT = 52;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -665,6 +668,7 @@ const bfStore = attachBossFighters(
   resolve(process.env.BF_DATA_DIR ?? join(DATA, "../bf-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
 );
+const crStore = attachCr(io, resolve(process.env.CR_DATA_DIR ?? join(DATA, "../cr-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const ucStore = attachUc(io, resolve(process.env.UC_DATA_DIR ?? join(DATA, "../uc-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const jxStore = attachJinxO(
   io,
@@ -821,6 +825,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   flip7Party(flStore.rooms, resolve(process.env.FL_DATA_DIR ?? join(DATA, "../fl-rooms"))),
   skullKingParty(skStore.rooms, resolve(process.env.SK_DATA_DIR ?? join(DATA, "../sk-rooms"))),
   imTheBossParty(itbStore),
+  coffeeParty(crStore),
   undercoverParty(ucStore),
   jinxOParty(jxStore.rooms, resolve(process.env.JX_DATA_DIR ?? join(DATA, "../jx-rooms"))),
   miaoDianParty(mdStore.rooms, resolve(process.env.MD_DATA_DIR ?? join(DATA, "../md-rooms"))),

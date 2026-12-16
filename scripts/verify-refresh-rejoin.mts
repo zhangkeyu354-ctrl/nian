@@ -30,6 +30,11 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
   const bots=H.p.locator('.party-detail input[type=checkbox]');if(await bots.count())await bots.first().check().catch(()=>{});
   await H.p.locator('.party-detail .party-start-button').click();await Promise.all([brief(H.p),brief(G.p)]);
   if(C){await C.p.locator('.sc-app').waitFor();for(const s of [H,G,C])await s.p.getByRole('button',{name:'我准备好了'}).click();await H.p.getByRole('button',{name:'开始游戏'}).click()}
+  if(g==='cr'){
+   await Promise.all([H,G].map(x=>x.p.locator('[data-cr-stage=lobby] .cr-lobby').waitFor()));
+   await H.p.getByRole('button',{name:'开门营业'}).click();
+   await Promise.all([H,G].map(x=>x.p.locator('[data-cr-stage=place]').waitFor()));
+  }
   if(g==='scout'){
    await H.p.locator('.mc-lobby').waitFor();await G.p.getByRole('button',{name:'我准备好了'}).click();
    await H.p.getByRole('button',{name:'开始演出'}).click();

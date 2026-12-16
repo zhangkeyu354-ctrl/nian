@@ -1,0 +1,90 @@
+import {afterEach,describe,expect,it} from "vitest";
+import {createServer} from "node:http";
+import {mkdtempSync,rmSync} from "node:fs";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {Server} from "socket.io";
+import {io as client,type Socket} from "socket.io-client";
+import type {CrSnapshot} from "../../../packages/coffee/src/protocol.ts";
+import {attachCr} from "../src/cr-rooms.ts";
+import {coffeeParty} from "../src/party-adapters/cr.ts";
+import {registerPartyOwnership} from "../src/token-room-lifecycle.ts";
+const cleanup:(()=>void|Promise<void>)[]=[];
+afterEach(async()=>{while(cleanup.length)await cleanup.pop()!()});
+async function fixture(){
+ const dir=mkdtempSync(join(tmpdir(),"coffee-script-")), http=createServer(),io=new Server(http);
+ cleanup.push(()=>{rmSync(dir,{recursive:true,force:true});});
+ const store=attachCr(io,dir);
+ await new Promise<void>(res=>http.listen(0,"127.0.0.1",res));
+ cleanup.push(async()=>{await io.close();});
+ const addr=http.address();if(!addr||typeof addr==="string")throw Error("no test address");
+ const open=async()=>{const s=client("http://127.0.0.1:"+addr.port,{forceNew:true,transports:["websocket"]});cleanup.push(()=>{s.disconnect()});await new Promise<void>((res,rej)=>{s.once("connect",res);s.once("connect_error",rej)});return s;};
+ const api=(s:Socket,e:string,p:object)=>s.timeout(2500).emitWithAck("cr:"+e,p);
+ return {store,open,api,io};
+}
+describe("咖啡厅真实 Socket.IO 房间",()=>{
+ it("四个玩家都看到派单规则，刷新原座，未发余牌，旧版本和旁观动作被拒绝",async()=>{
+  const f=await fixture(),clients=await Promise.all(Array.from({length:4},f.open));
+  const {code}=await f.api(clients[0],"create",{requestId:"2".repeat(32)});
+  const seats=[await f.api(clients[0],"claim",{code,name:"店员1"}),...await Promise.all(clients.slice(1).map((s,i)=>f.api(s,"claim",{code,name:"店员"+(i+2)})))];
+  expect(seats.every(x=>x.ok&&x.token)).toBe(true);
+  const view:CrSnapshot=(await f.api(clients[0],"join",{code,token:seats[0].token})).snapshot;
+  const host=clients[view.players.findIndex(p=>p.id===view.mySeat)]??clients[0];
+  // The first actor is deterministic in this process; use explicit host acknowledgement.
+  const ver=f.store.get(code)!.file.version;
+  expect((await f.api(host,"act",{code,token:seats[0].token,version:ver,action:{type:"START"}})).ok).toBe(true);
+  expect((await f.api(host,"act",{code,token:seats[0].token,version:ver,action:{type:"START"}})).ok).toBe(false);
+  const reopened=await f.open();
+  const same=(await f.api(reopened,"join",{code,token:seats[0].token})).snapshot as CrSnapshot;
+  expect(same.mySeat).toBe(view.mySeat);expect(same.view?.remaining).toBe(71);
+  expect(same.view).not.toHaveProperty("deck");expect(same.players.some(p=>"token" in p)).toBe(false);
+  const stranger=await f.open();await f.api(stranger,"join",{code});
+  expect((await f.api(stranger,"act",{code,token:seats[0].token,version: same.version,action:{type:"PLACE",cell:0,cup:0}})).ok).toBe(false);
+  expect((await f.api(stranger,"claim",{code,name:"未入座玩家"})).ok).toBe(false);
+ });
+ it("普通房只允许房主转给在线席、旧房主无权开局，新房主可移出离线席和解散",async()=>{
+  const f=await fixture(),a=await f.open(),b=await f.open(),off=await f.open(),observer=await f.open();
+  const {code}=await f.api(a,"create",{});
+  const seatA=await f.api(a,"claim",{code,name:"店长"}),seatB=await f.api(b,"claim",{code,name:"店员"});
+  const seatOff=await f.api(off,"claim",{code,name:"离线店员"});
+  const store=f.store.get(code)!;
+  const action=(s:Socket,token:string,data:object)=>f.api(s,"act",{code,token,version:store.file.version,action:data});
+  const transfer={type:"TRANSFER_HOST",target:store.me(seatB.token)!.id};
+  expect((await action(b,seatB.token,{...transfer,target:store.me(seatA.token)!.id})).ok).toBe(false);
+  off.disconnect();
+  await new Promise<void>((resolve,reject)=>{
+   const t=setInterval(()=>{if(!store.connections.get(store.me(seatOff.token)!.id)){clearInterval(t);clearTimeout(d);resolve();}},10);
+   const d=setTimeout(()=>{clearInterval(t);reject(new Error("离线席未解除连接"));},1500);
+  });
+  expect((await action(a,seatA.token,{...transfer,target:store.me(seatOff.token)!.id})).ok).toBe(false);
+  expect((await action(observer,seatA.token,transfer)).ok).toBe(false);
+  expect((await action(a,seatA.token,transfer)).ok).toBe(true);
+  expect((await action(a,seatA.token,{type:"START"})).ok).toBe(false);
+  expect((await action(b,seatB.token,{type:"KICK_OFFLINE",target:store.me(seatOff.token)!.id})).ok).toBe(true);
+  const snap=(await f.api(b,"join",{code,token:seatB.token})).snapshot as CrSnapshot;
+  expect(snap.players.find(s=>s.host)?.id).toBe(snap.mySeat);expect(snap.players).toHaveLength(2);
+  expect((await a.timeout(2500).emitWithAck("room:dissolve:cr",{code})).ok).toBe(false);
+  expect((await b.timeout(2500).emitWithAck("room:dissolve:cr",{code})).ok).toBe(true);
+  expect(f.store.get(code)).toBeUndefined();
+ });
+ it("派对少人先入准备，补位后房主开局、拒绝通过普通入口抢座",async()=>{
+  const f=await fixture(),adapter=coffeeParty(f.store);
+  const a=adapter.start([{name:"派对房主"}],{addBots:0,short:true,hostIndex:0});
+  registerPartyOwnership(f.io,(game,code)=>game==="cr"&&code===a.code);
+  const later=adapter.join!(a.code,"稍后来的人")!;
+  adapter.syncHostSeat!(a.code,a.seats[0].playerId);
+  const [host,guest]=await Promise.all([f.open(),f.open()]);
+  await f.api(host,"join",{code:a.code,token:a.seats[0].token});await f.api(guest,"join",{code:a.code,token:later.token});
+  expect((await f.api(guest,"claim",{code:a.code,name:"越过派对权限"})).ok).toBe(false);
+  let version=f.store.get(a.code)!.file.version;
+  const settings={type:"SETTINGS",fair:true,starterId:later.playerId};
+  expect((await f.api(guest,"act",{code:a.code,token:later.token,version,action:settings})).ok).toBe(false);
+  expect((await f.api(host,"act",{code:a.code,token:a.seats[0].token,version,action:{...settings,starterId:"spectator"}})).ok).toBe(false);
+  expect((await f.api(host,"act",{code:a.code,token:a.seats[0].token,version,action:settings})).ok).toBe(true);
+  version=f.store.get(a.code)!.file.version;
+  expect((await f.api(host,"act",{code:a.code,token:a.seats[0].token,version,action:{type:"START"}})).ok).toBe(true);
+  expect(f.store.get(a.code)!.file.state?.startingSeat).toBe(1);
+  expect(adapter.join!(a.code,"开局后候补")).toBeNull();
+  expect(adapter.result(a.code)).toBeNull();
+ });
+});

@@ -1,0 +1,42 @@
+import {apply,grid,preview,type CoffeeState,type Move} from "../../../packages/coffee/src/engine.ts";
+
+/** Site house rule: no timer for connected humans. Only a fully observed offline turn. */
+export const CR_OFFLINE_MS=90_000;
+
+function freeRoute(s:CoffeeState):Extract<Move,{type:"ROUTE"}>|null{
+ const order=grid.map((_,i)=>i), pawns=s.seats[s.turn]?.pawns??[];
+ let options=pawns.map((_,pawn)=>({pawn,cells:[] as number[]}));
+ for(let steps=1;steps<=3;steps++){
+  const next:typeof options=[];
+  for(const {pawn,cells} of options)for(const cell of order){
+   const path=[...cells,cell];
+   let route:ReturnType<typeof preview>;
+   try{route=preview(s,pawn,path);}catch{continue;}
+   if(!route.blocked&&route.cost===0)return {type:"ROUTE",pawn,cells:path};
+   next.push({pawn,cells:path});
+  }
+  options=next;
+ }
+ return null;
+}
+
+/** Caller must persist these ordinary engine transitions as a single transaction. */
+export function playCrOffline(s:CoffeeState):"place"|"turn"|null{
+ const seat=s.turn;
+ if(s.phase==="place"){
+  const used=new Set(s.seats.flatMap(p=>p.pawns));
+  const cell=grid.findIndex((_,i)=>!used.has(i));
+  if(cell<0)return null;
+  apply(s,seat,{type:"PLACE",cell,cup:0});
+  return "place";
+ }
+ if(s.phase==="finished")return null;
+ if(s.phase==="route"){
+  const route=freeRoute(s);
+  if(!route)return null;
+  apply(s,seat,route);
+ }
+ if(s.phase==="pour")apply(s,seat,{type:"POUR",plan:[{},{},{}],empty:[false,false,false]});
+ if(s.phase==="order"){apply(s,seat,{type:"END"});return "turn";}
+ return null;
+}
