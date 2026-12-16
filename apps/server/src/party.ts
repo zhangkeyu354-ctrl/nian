@@ -16,6 +16,7 @@ export interface PartyAdapter {
   /** 人不够先开房：后进派对的人自动坐进这个还没开局的游戏房间；失败（满了/已开局）返回 null */
   join?(code: string, name: string): { token: string; playerId: string } | null;
   syncHostSeat?(code:string, playerId:string|null):void;
+  replaySettings?(previousCode:string):unknown;
   result(code: string): null | { finished: true; ranking: number[]; points?: number[] };
   syncWaitingHost?(code: string, seat: PartyGameSeat): void;
   /** Optional: a game with fixed human seats can reject a live kick or prepare a waiting/result cleanup. */
@@ -395,7 +396,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       const oldSeats = room.members.map(m => m.activeSeat);
       room.status = { type: "LOBBY" };
       room.members.forEach(m => { delete m.activeSeat; });
-      try { return start(room, member, { game: last.game, addBots: true }, last.seatMemberIds); }
+      try { return start(room, member, { game: last.game, addBots: true, settings: store.adapters.get(last.game)?.replaySettings?.(last.code) }, last.seatMemberIds); }
       catch (error) {
         room.status = last;
         room.members.forEach((m, i) => { m.activeSeat = oldSeats[i]; });

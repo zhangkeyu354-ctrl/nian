@@ -59,14 +59,14 @@ export const PLAYER_STEPS = [2, 3, 4, 5, 6, 7, 8] as const;
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "party", label: "派对聚会", games: ["di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
-  { key: "role", label: "身份推理", games: ["di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
+  { key: "role", label: "身份推理", games: ["ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
-  { key: "card", label: "纸牌出牌", games: ["scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "card", label: "纸牌出牌", games: ["ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -104,6 +104,7 @@ export const GROUP_QR_EXPIRES = "2026-12-21";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与派对房都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code,isBeta:true },
   { id: "cr", added: "2026-12-16", title: "胡闹咖啡厅", en: "Coffee Rush", isBeta: true, min: 2, max: 4, tag: "策略 · 路线与订单", time: "约 30 分钟", blurb: "在共享备料格上挑路线，把食材装进三只杯子，在客人转身前送出去。合作演示，使用原创菜单。", art: img("/assets/hall/cr-card.webp"), bg: "#315a4b", fill: true, online: "/?game=cr", join: c=>"/?game=cr&room="+c.toUpperCase() },
   { id: "scout", added: "2026-12-16", title: "马戏星探", min: 2,max: 5, tag:"纸牌 · 组牌", time:"约 20 分钟", blurb:"手牌顺序不能改，靠演出压过对手，或从舞台两端挖走一张牌，把新团员插进正好的位置。支持双人独立规则和 3–5 人完整局。", art:null, bg:"#813f70", fill:true, online:"/?game=scout",join:code=>"/?game=scout&room="+code,isBeta:true },
   { id: "di", added: "2026-12-16", title: "画里有鬼", en: "Drawing Impostor", min: 3, max: 12, tag: "画画 · 隐藏身份", time: "约 10 分钟", isBeta: true, blurb: "大家各画一幅，偏有人只知道一半题目。画着画着偷学两笔，摊开就能看出是谁在装懂。3–12 人，含夜间淘汰和逐笔回放。", art: img("/assets/hall/di-card.webp"), bg: "#ccb6e6", fill: true, online: "/?game=di", join: (c) => "/?game=di&room=" + c.toUpperCase() },
@@ -312,7 +313,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
   // still opens the manual entry page and cannot silently spawn a second room.
   const openGame = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     remember(g.id);
-    if (g.id === "uc" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+    if ((g.id === "uc" || g.id === "ll") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
       const link = event.currentTarget;
       if (!new URL(link.href).searchParams.has("t")) {
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");

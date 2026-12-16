@@ -65,6 +65,7 @@ import { attachDnup } from "./du-rooms.ts";
 import { attachTucano } from "./tc-rooms.ts";
 import { attachSpots } from "./sp-rooms.ts";
 import { attachDoodleDash } from "./dd-rooms.ts";
+import { attachLoveLetter } from "./ll-rooms.ts";
 import { attachScout } from "./scout-rooms.ts";
 import { attachDrawingImpostor } from "./di-rooms.ts";
 import { diPreviewOrigins } from "../../../packages/shared/src/di-invite.ts";
@@ -254,6 +255,7 @@ const http = createServer((req, res) => {
         rrRooms: rrStore.rooms.size,
         xbRooms: xbStore.rooms.size,
         dpRooms: dpStore.rooms.size,
+        llRooms: llStore.rooms.size,
         scoutRooms: scoutStore.rooms.size,
         diRooms: diStore.rooms.size,
         ndRooms: ndStore.rooms.size,
@@ -363,6 +365,7 @@ const http = createServer((req, res) => {
       ["wt", () => !!wtStore?.hasRoom(code)],
       ["ba", () => has(baStore.rooms)],
       ["di", () => has(diStore.rooms)],
+      ["ll", () => has(llStore.rooms)],
       ["scout", () => has(scoutStore.rooms)],
     ];
     // 派对房里正在玩的游戏房号：带回派对房，不要单独进游戏（否则会被当成新玩家，多出第二、第三个自己）
@@ -395,6 +398,7 @@ const http = createServer((req, res) => {
     if (dp) games.push(dp.file?.mode === "fa" ? "fa" : "tp");
     if (wtStore?.hasRoom(code)) games.push("wt");
     if (has(diStore.rooms)) games.push("di");
+    if (has(llStore.rooms)) games.push("ll");
     if(has(scoutStore.rooms)) games.push("scout");
     res.end(JSON.stringify({ code: up, games }));
     return;
@@ -583,7 +587,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 52;
+const GAME_LISTENER_LIMIT = 54;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -595,6 +599,7 @@ const wtStore = process.env.WT_DISABLE !== "1"
     )
   : null;
 const dpStore = attachDrawingParty(io, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms")));
+const llStore = attachLoveLetter(io, resolve(process.env.LL_DATA_DIR ?? join(DATA, "../ll-rooms")), {maxRooms: MAX_ROOMS,idleMs: ROOM_IDLE_MS});
 const scoutStore = attachScout(io, resolve(process.env.SCOUT_DATA_DIR ?? join(DATA, "../scout-rooms")), {maxRooms: MAX_ROOMS,idleMs: ROOM_IDLE_MS});
 const diStore = attachDrawingImpostor(io, resolve(process.env.DI_DATA_DIR ?? join(DATA, "../di-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 /** 第二款游戏：魔法运动员（独立房间与存档，事件名带 ma: 前缀） */
@@ -813,6 +818,7 @@ const xbStore = attachXiabaiwang(io, resolve(process.env.XB_DATA_DIR ?? join(DAT
 const itbStore = attachImTheBoss(io, resolve(process.env.ITB_DATA_DIR ?? join(DATA, '../itb-rooms')), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   drawingImpostorParty(diStore),
+  llStore.adapter,
   scoutStore.adapter,
   doodleDashParty(ddStore.rooms, resolve(process.env.DD_DATA_DIR ?? join(DATA, "../dd-rooms"))),
   twinsParty(twStore.rooms, resolve(process.env.TW_DATA_DIR ?? join(DATA, "../tw-rooms"))),
