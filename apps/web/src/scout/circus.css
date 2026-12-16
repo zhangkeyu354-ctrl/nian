@@ -273,7 +273,7 @@
 .mc-stage{
  border:1px solid #c47c54;border-radius:12px 12px 5px 5px;
  background:repeating-linear-gradient(90deg,#61333b08 0 1px,transparent 1px 5px),
-  repeating-conic-gradient(from 6deg at 47% 92%,#fff0bd17 0 7.5deg,transparent 7.5deg 15deg),
+  repeating-conic-gradient(from 6deg at 47% 92%,#fff0bd0e 0 7.5deg,transparent 7.5deg 15deg),
   radial-gradient(ellipse at 50% 72%,#ffdb90 0%,#efb365 64%,#cb875e 100%);
  box-shadow:inset 0 0 0 2px #ffecbf4d,inset 0 0 40px #7a3e3230;
 }
@@ -295,7 +295,7 @@
 .mc-backfan:has(i:nth-child(5)){width:36px;}
 
 .mc-card{
- color:#311e32;background-color:var(--mc-up);background-image:repeating-linear-gradient(125deg,#4e323813 0 1px,transparent 1px 5px);
+ color:#311e32;background-color:var(--mc-up);background-image:repeating-linear-gradient(125deg,#4e323807 0 1px,transparent 1px 6px);
  clip-path:polygon(5% 0,95% 0,100% 5%,100% 49%,94% 54%,100% 60%,100% 95%,95% 100%,5% 100%,0 95%,0 60%,6% 54%,0 49%,0 5%);
  border:1px solid #fff5ca;border-radius:3px;box-shadow:inset 0 0 0 2px #5d3c4f27;
 }
@@ -384,3 +384,12 @@
   width:clamp(142px,min(11.5vw,20.5svh),160px);
  }
 }
+
+/* Seat badges, dealer tokens and score receipt share the ticket's dark ink. */
+.mc-avatar{box-shadow:inset 0 0 0 2px #6543543c;letter-spacing:.015em}
+.mc-inventory>i,.mc-ticket-flight>span{border-color:#865340}
+.mc-score{background:repeating-linear-gradient(0deg,#743c2608 0 1px,transparent 1px 5px),radial-gradient(ellipse at 50% 54%,#ffe1a4,#f0b76d 72%,#cc895e);}
+.mc-score-table{position:relative;border-radius:7px;border-color:#7b4d53;padding:5px;background:#fff2d1;}
+.mc-score table thead th{border-bottom:1px dashed #865748ac;font-weight:850;}
+.mc-score table td:last-child{font-variant-numeric:tabular-nums;}
+.mc-score table th:first-child{letter-spacing:.012em;}
