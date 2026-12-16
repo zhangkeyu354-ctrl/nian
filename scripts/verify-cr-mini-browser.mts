@@ -57,7 +57,7 @@ try{
  if(!short){await mobile.getByRole("button",{name:/^杯 3/}).click();await tap(mobile,"加一份水");}
  await snap(mobile,"02_390_分杯预览");
  await tap(mobile,"完成分杯");await phase(mobile,"order");
- const serve=mobile.getByRole("button",{name:"送出 1 杯",exact:true});
+ const serve=mobile.getByRole("button",{name:/^送出 杯\d · /});
  assert.equal(await serve.evaluate(e=>e.classList.contains("primary")),true);
  assert.equal(await mobile.getByRole("button",{name:"不出单并结束回合",exact:true}).evaluate(e=>e.classList.contains("mc-secondary")),true);
  const box=await serve.boundingBox();assert.ok(box&&box.height>=44&&box.y+box.height<=844);
@@ -94,7 +94,9 @@ try{
   assert.deepEqual(delivered,["1","2"]);
   const animated=await p.locator('.mc-service-slot[data-live-slip="true"]').evaluateAll(nodes=>nodes.map(e=>e.getAttribute('data-service-seat')));
   assert.deepEqual(animated,["1","2"],"only actual adjacent recipients animate at the live turn boundary");
-  assert.equal(await p.locator('.mc-delivered-slips').isVisible(),!process.env.CR_REDUCED,"reduced motion keeps the receipt but removes flying slips");
+  assert.equal(await p.locator('.mc-delivery-slip[data-live]').count(),2,"live slips land on the two real recipients' name cards");
+  const moving=await p.locator('.mc-delivery-slip[data-live]').first().evaluate(e=>getComputedStyle(e).animationName);
+  assert.equal(moving==="none",!!process.env.CR_REDUCED,"reduced motion keeps the receipt but removes the flying slip");
  }
  await snap(g1,"04_390_对家实际收到");
  if(process.env.CR_RECORD)await g1.waitForTimeout(900);
@@ -102,6 +104,7 @@ try{
  await g2.locator(expected).waitFor();
  assert.equal(await g2.locator('.mc-service-slot[data-delivered]').count(),2);
  assert.equal(await g2.locator('.mc-service-slot[data-live-slip="true"]').count(),0,"reload shows the receipt without replaying its animation");
+ assert.equal(await g2.locator('.mc-delivery-slip[data-live]').count(),0,"reload does not replay the slip");
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({players:4,legalServePrimary:true,keyboardEnter:true,clockwiseRecipients:2,noReplayAfterReload:true,reducedMotion:!!process.env.CR_REDUCED,serverAcknowledged:true,mobileArrivalTray:true,ticketClickLinksMatchingCup:true,ticketClickDoesNotSubmit:true,mismatchReasonOnTicket:true,errors}));
 }finally{for(const ctx of b.contexts())await ctx.close();await b.close();}

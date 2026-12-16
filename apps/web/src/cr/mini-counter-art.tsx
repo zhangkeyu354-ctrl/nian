@@ -1,4 +1,4 @@
-import type {ReactNode} from "react";
+import {useId,type ReactNode} from "react";
 import type {Ingredient,Count} from "../../../../packages/coffee/src/engine.ts";
 
 const art:Record<Ingredient,ReactNode>={
@@ -18,15 +18,38 @@ export function ApronPiece({tone,number}:{tone:string;number?:number}){
  return <svg viewBox="0 0 38 45" className="mc-apron" style={{color:tone}} aria-hidden="true">
  <ellipse cx="19" cy="39" rx="16" ry="5.6" fill="#4e392b" opacity=".3"/><path d="M4 33h30v5a15 6 0 1 1-30 0Z" fill="#4f4230"/><ellipse cx="19" cy="33" rx="15" ry="5" fill="#d3b88f"/><path d="m13 17-7 6 1 9 5 1 1-4h12l1 4 5-1 1-9-7-6Z" fill="currentColor" stroke="#39312a" strokeWidth="1.2"/><path d="M14 18h10l2 13q-7 3-14 0Z" fill="#fff0c9"/><path d="m16 27 6-1v4h-6z" fill="currentColor"/><ellipse cx="19" cy="13" rx="6" ry="6.8" fill="#cca279" stroke="#47382e" strokeWidth="1"/><path d="M10 11c0-5 1-7 5-7h9c4 0 5 3 5 6-4 3-11 3-19 1Z" fill="currentColor" stroke="#443528" strokeWidth="1.1"/>{number!==undefined&&<text x="19" y="40" textAnchor="middle" fill="#fff0cc" fontWeight="800" fontSize="7">{number}</text>}</svg>;
 }
-export function DrinkProof({needs}:{needs:Count}){
- const cold=!!needs.ice, milk=!!needs.milk, tea=!!needs.tea;
- return <svg className="mc-drink-proof" viewBox="0 0 59 57" aria-hidden="true">
- <ellipse cx="28" cy="47" rx="24" ry="5" fill="#534033" opacity=".18"/>
- {cold?<><path d="M15 12h28l-5 34H21z" fill={tea?"#c4a95b":"#a56a48"} stroke="#605548" strokeWidth="1.2"/><path d="m17 15 4 27m7-30 4-10h6" stroke="#fff2d6" strokeWidth="1.6" fill="none"/><path d="m22 22 7-2 3 6-7 3m7 1 6-2 2 7-5 1" fill="#d4e1d0" opacity=".8"/><ellipse cx="29" cy="13" rx="14" ry="3" fill="#f4dab2" opacity=".7"/></>:<>
- <path d="M43 23h7a5 5 0 0 1-3 10h-6" stroke="#8e7c63" strokeWidth="2.5" fill="none"/>
- <path d={milk?"M9 21h38l-5 17-10 6h-9l-9-5Z":"M12 24h33l-5 15-8 4H23l-6-5Z"} fill={milk?"#d9be91":"#b88660"} stroke="#745b44" strokeWidth="1.2"/><ellipse cx="28" cy={milk?21:24} rx={milk?18:16} ry="5" fill={milk?"#7e5439":"#4c3024"} stroke="#e9d4a4" strokeWidth="1.6"/>{milk&&<path d="M18 21q11-5 21 0-8 5-20 1 8-2 14-1" fill="none" stroke="#fbebbe" strokeWidth="1.3"/>}<path d="M23 14q-3-3 1-7m8 8q-4-3 0-8" stroke="#98775c" strokeWidth=".9" fill="none" opacity=".7"/>
- </>}
+/** Stacking order inside a cup, bottom to top. Ice floats on top as countable cubes. */
+const liquidOrder:Ingredient[]=["coffee","chocolate","caramel","tea","water","milk","steam"];
+const liquidTone:Record<Ingredient,string>={coffee:"#5a3522",chocolate:"#7b4a2c",caramel:"#d39a3a",tea:"#8c9f57",water:"#a9cbd6",milk:"#fffdf7",steam:"#e6d3ad",ice:"#dcecef"};
+/** Flat white porcelain cup. Each ingredient unit is one visible band, so the contents can be counted. */
+export function LayeredCup({bag,fresh,className="mc-layered-cup"}:{bag:Count;fresh?:{key:number;k:Ingredient};className?:string}){
+ const clip=useId().replace(/[^a-zA-Z0-9_-]/g,"");
+ const amount=(k:Ingredient)=>Math.max(0,bag[k]??0);
+ const units=liquidOrder.flatMap(k=>Array.from({length:amount(k)},()=>k));
+ const ice=amount("ice");
+ const unit=units.length?Math.min(10,52/units.length):0;
+ let y=80;
+ const lastIndex=fresh&&fresh.k!=="ice"?units.lastIndexOf(fresh.k):-1;
+ return <svg className={className} viewBox="0 0 112 92" aria-hidden="true">
+  <ellipse cx="52" cy="84" rx="46" ry="6.5" fill="#efe2c6" stroke="#2e2a24" strokeWidth="2.2"/>
+  <path d="M82 32q20-2 18 17-2 14-21 12" fill="none" stroke="#2e2a24" strokeWidth="6" strokeLinecap="round"/>
+  <path d="M82 32q20-2 18 17-2 14-21 12" fill="none" stroke="#fbf6ea" strokeWidth="2.6" strokeLinecap="round"/>
+  <clipPath id={clip}><path d="M18 22h68l-7 52q-1 8-10 8H35q-9 0-10-8Z"/></clipPath>
+  <path d="M18 22h68l-7 52q-1 8-10 8H35q-9 0-10-8Z" fill="#e7d9bb"/>
+  <g clipPath={`url(#${clip})`}>
+   {units.map((k,i)=>{const top=y-unit;y=top;return <g key={i} className={i===lastIndex?"mc-band-new":undefined} data-band={k}>
+    <rect x="10" y={top} width="84" height={unit+.4} fill={liquidTone[k]}/>
+    {i>0&&units[i-1]!==k?<path d={`M10 ${top+unit}h84`} stroke="#2e2a24" strokeOpacity=".28" strokeWidth="1"/>:<path d={`M10 ${top+unit}h84`} stroke="#2e2a24" strokeOpacity=".1" strokeWidth=".8"/>}
+    {k==="steam"&&i===units.length-1?<path d={`M10 ${top+1}q8-5 16 0t16 0 16 0 16 0 16 0 16 0`} fill="#f4e7c8" stroke="#2e2a24" strokeOpacity=".3"/>:null}
+   </g>;})}
+   {Array.from({length:Math.min(ice,6)},(_,i)=>{const col=i%3,row=Math.floor(i/3),top=Math.max(26,y-12)-row*12;return <rect key={"ice"+i} className={fresh?.k==="ice"&&i===Math.min(ice,6)-1?"mc-band-new":undefined} data-band="ice" x={30+col*16+(row%2)*7} y={top} width="12" height="12" rx="2" fill={liquidTone.ice} stroke="#2e2a24" strokeWidth="1.6" transform={`rotate(${(i%2?8:-6)} ${36+col*16} ${top+6})`}/>;})}
+  </g>
+  <path d="M18 22h68l-7 52q-1 8-10 8H35q-9 0-10-8Z" fill="none" stroke="#2e2a24" strokeWidth="2.8" strokeLinejoin="round"/>
+  <path d="M16 22h72" stroke="#2e2a24" strokeWidth="3" strokeLinecap="round"/>
  </svg>;
+}
+export function DrinkProof({needs}:{needs:Count}){
+ return <LayeredCup bag={needs} className="mc-drink-proof"/>;
 }
 
 export function CounterMachine(){return <svg className="mc-machine" viewBox="0 0 216 108" aria-hidden="true">

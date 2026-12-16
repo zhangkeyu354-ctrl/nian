@@ -60,7 +60,7 @@ try{
  await a.locator('[data-cr-stage="order"]').waitFor();
  let deliveries=0;
  const easy=a.locator(".cr-ticket").filter({hasText:"晨雾浓缩"});
- if(await easy.count()){if(!await easy.first().isVisible())await tap(a,"查看全部");await easy.first().click();await tap(a,"送出 1 杯");await g.locator('.cr-service-note[data-source="0"][data-served="1"]').waitFor();deliveries=1;}
+ if(await easy.count()){if(!await easy.first().isVisible())await tap(a,"查看全部");await easy.first().click();await a.getByRole("button",{name:/^送出 杯\d · /}).click();await g.locator('.cr-service-note[data-source="0"][data-served="1"]').waitFor();deliveries=1;}
  else{
   // With a fair two-player start the host could have the second easy recipe. Keep the cup and retry a delivery on the next turn after obtaining water.
   await tap(a,"不出单并结束回合");
@@ -99,7 +99,7 @@ try{
   if(act===a&&deliveries===0&&await short.count()){
    if(!await short.first().isVisible())await tap(act,"查看全部");
    await short.first().click();
-   if(await btn(act,"送出 1 杯").count()){await tap(act,"送出 1 杯");deliveries++;await shot("07-delivered");}
+   if(await act.getByRole("button",{name:/^送出 杯\d · /}).count()){await act.getByRole("button",{name:/^送出 杯\d · /}).click();deliveries++;await shot("07-delivered");}
    else await tap(act,"不出单并结束回合");
   }else await tap(act,"不出单并结束回合");
  }

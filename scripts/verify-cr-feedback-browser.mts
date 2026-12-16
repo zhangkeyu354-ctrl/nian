@@ -23,7 +23,7 @@ try{
  if(await a.locator(".cr-ticket").filter({hasText:"吧台短萃"}).count())await tap(a,"加一份水");
  await tap(a,"完成分杯");await stage(a,"order");
  await a.locator(".cr-ticket").filter({hasText:/晨雾浓缩|吧台短萃/}).first().click();
- await tap(a,"送出 1 杯");
+ await a.getByRole("button",{name:/^送出 杯\d · /}).click();
  await c.locator('.cr-service-note[data-source="1"][data-served="1"][data-dispatch="2"][data-refill="0"]').waitFor();
  await owner.locator('.cr-service-note[data-source="1"][data-dispatch="2"]').waitFor();
  const before=await total(owner);
