@@ -39,6 +39,9 @@ function CardFace({card,selected=false}:{card:Card;selected?:boolean}){
   </svg>
   <span className="mc-card-mark"><Emblem n={a}/></span>
   <span className="mc-card-foot"><strong>{words[a]}</strong><small>{words[b]}</small></span>
+  <svg className="mc-card-ink" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+   <path d="M5.5 .8H94.5L99.2 5.6V48.5L93.1 54l6.1 6.4V94.5L94.5 99.2H5.5L.8 94.5V60.4L6.9 54 .8 48.5V5.6Z" vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>
+  </svg>
  </span>
 }
 function Badge({name,num}: {name:string;num:number}){

@@ -356,8 +356,8 @@
 .mc-shelf{container-type:inline-size}
 @media(min-width:761px) and (min-height:631px){
  .mc-stage:not(.compressed-draft) .mc-table-well[data-stage-density=short] .mc-stage-card{width:clamp(86px,10.5vw,144px)}
- .mc-stage .mc-table-well[data-stage-density=many] .mc-stage-card{width:clamp(62px,calc((100cqw - 28px) / var(--mc-stage-n)),108px)}
- .mc-layout[data-phase=play]:not([data-scout-draft]) .mc-table-cards{padding-inline-start:clamp(8px,5vw,70px)}
+ .mc-stage .mc-table-well[data-stage-density=many] .mc-stage-card{width:clamp(62px,calc((100cqw - 14px - (var(--mc-stage-n) - 1)*3px) / var(--mc-stage-n)),108px)}
+ .mc-layout[data-phase=play]:not([data-scout-draft]) .mc-table-well[data-stage-density=short] .mc-table-cards{padding-inline-start:clamp(8px,5vw,70px)}
  .mc-app .mc-hand-card{width:clamp(68px,calc((100cqw - 7px - (var(--mc-hand-n) - 1)*5px)/var(--mc-hand-n)),111px)}
  .mc-layout[data-scout-draft] .mc-hand-card{width:clamp(65px,6.15vw,84px)}
 }
@@ -374,4 +374,13 @@
 }
 @media(max-width:760px){
  .mc-layout[data-scout-draft] .mc-stage .mc-table-well .mc-stage-card{width:55px}
+}
+
+/* A thin printed edge follows the actual cut, including the two notches. */
+.mc-card-ink{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;fill:none;stroke:#593449;stroke-width:1.15px;opacity:.94;}
+.mc-stage-card .mc-card-ink{stroke:#65394a;stroke-width:1.4px;}
+@media(min-width:1100px) and (min-height:760px){
+ .mc-layout[data-phase=play]:not([data-scout-draft]) .mc-stage .mc-table-well[data-stage-density=short] .mc-stage-card{
+  width:clamp(142px,min(11.5vw,20.5svh),160px);
+ }
 }
