@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { grid, ingredients, count, type Count, type Ingredient, type CakeCard, type Upgrade } from "../../../../packages/coffee/src/engine.ts";
 import { cakeNames, cakeText, type CakeKind } from "../../../../packages/coffee/src/cake.ts";
 import type { CrAction, CrCakeSettings, CrSettings, CrView } from "../../../../packages/coffee/src/protocol.ts";
 import "./cake.css";
+import {MiniIngredient} from "./mini-counter-art.tsx";
 
 const names:Record<Ingredient,string>={coffee:"咖啡豆",milk:"牛奶",steam:"蒸汽",ice:"冰块",chocolate:"巧克力",caramel:"焦糖",tea:"茶叶",water:"水"};
 const fxNames={corners:"四角×2",special:"特色料×2",coffee:"咖啡豆×2",occupied:"同格×2"} as const;
@@ -17,7 +19,7 @@ export function CakeSettings({settings,disabled,set}:{settings:CrSettings;disabl
  const c=settings.cake;
  const patch=(v:Partial<CrCakeSettings>)=>set({pairs:false,long:false,slots:4,...c,...v});
  return <fieldset className="cr-cake-settings" data-on={!!c||undefined}>
-  <label><input type="checkbox" checked={!!c} disabled={disabled} onChange={e=>set(e.currentTarget.checked?{pairs:false,long:false,slots:4}:null)}/> <CakeGlyph/> 蛋糕扩展：加 30 张新订单、蛋糕卡和新升级</label>
+  <label><input type="checkbox" checked={!!c} disabled={disabled} onChange={e=>set(e.currentTarget.checked?{pairs:false,long:false,slots:4}:null)}/> 蛋糕扩展：加 30 张新订单、蛋糕卡和新升级</label>
   {c&&<div>
    <label><input type="checkbox" checked={c.pairs} disabled={disabled} onChange={e=>patch({pairs:e.currentTarget.checked})}/> 两杯一蛋糕（第 1 格收到第 2、4、6 单时放蛋糕）</label>
    <label><input type="checkbox" checked={c.long} disabled={disabled} onChange={e=>patch({long:e.currentTarget.checked})}/> 长局（不移出基础订单）</label>
@@ -47,6 +49,27 @@ export function payText(pay:NonNullable<ReturnType<typeof cakePayment>>){
  return [pay.orders?pay.orders+" 单":"",pay.triples.length?"三拼"+(pay.triples.length>1?"×"+pay.triples.length:""):"",pay.assorted.length?"拼盘"+(pay.assorted.length>1?"×"+pay.assorted.length:""):""].filter(Boolean).join("+");
 }
 
+/** 卡面分类：色条 + 时机标签，一眼看出这张卡什么时候用。 */
+const family=(k:CakeKind):{tone:string;tag:string;when:string}=>
+ (gainKindsOnly as string[]).includes(k)||k==="any"||k==="help"?{tone:"gain",tag:"原料",when:"分杯前"}
+ :k==="swap"?{tone:"gain",tag:"换料",when:"分杯时"}
+ :k.startsWith("x-")?{tone:"double",tag:"加倍",when:"移动前"}
+ :k==="diagonal"||k==="teleport"?{tone:"move",tag:"移动",when:"移动前"}
+ :k==="bloom"?{tone:"order",tag:"订单",when:"出单前"}
+ :k==="review"||k==="rush"?{tone:"rush",tag:"冲刺",when:"出单前"}
+ :{tone:"up",tag:"升级",when:"升级时"};
+const gainKindsOnly=["tea","chocolate","caramel","water","milk","steam","ice","coffee"];
+const doubleOf:Partial<Record<CakeKind,Ingredient>>={"x-coffee":"coffee","x-special":"caramel"};
+/** 卡面小图：原料卡画原料，加倍卡写 ×2，其余用简单符号。全部平涂。 */
+export function CakeArt({kind}:{kind:CakeKind}){
+ const f=family(kind);
+ const body=(gainKindsOnly as string[]).includes(kind)?<MiniIngredient kind={kind as Ingredient}/>
+  :kind.startsWith("x-")?<>{doubleOf[kind]?<MiniIngredient kind={doubleOf[kind]!}/>:null}<b>×2</b></>
+  :kind==="any"?<b>任选</b>:kind==="help"?<b>借</b>:kind==="swap"?<b>3→2</b>
+  :kind==="diagonal"?<b>斜</b>:kind==="teleport"?<b>瞬移</b>:kind==="bloom"?<b>插队</b>
+  :kind==="review"?<b>+2</b>:kind==="rush"?<b>币</b>:<CakeGlyph size={24}/>;
+ return <span className="cr-cake-art" data-tone={f.tone} aria-hidden="true">{body}</span>;
+}
 const routeOnly:CakeKind[]=["x-corners","x-special","x-coffee","x-occupied","diagonal","teleport"];
 const gainKinds:CakeKind[]=["tea","chocolate","caramel","water","milk","steam","ice","coffee","any","help"];
 function blocked(k:CakeKind,game:CrView,p:Seat,tray:Count){
@@ -94,8 +117,8 @@ export function CakeHand({game,me,live,busy,go,tray}:{game:CrView;me:number;live
  const active=[...fx.x.map(x=>fxNames[x]),fx.diagonal?"可斜走":"",...ingredients.flatMap(k=>count(fx.bonus,k)?[names[k]+"+"+count(fx.bonus,k)]:[])].filter(Boolean);
  const close=()=>{setOpen(false);setPick(null);setTrade(null);};
  return <>
-  <button type="button" className="cr-cake-dock" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(!open)}><CakeGlyph/><span>蛋糕卡</span><b>{hand.length}</b>{active.length>0&&<i>{active.join(" ")}</i>}</button>
-  {open&&<><div className="cr-sheet-backdrop" aria-hidden="true" onClick={close}/><section className="cr-cake-sheet" role="dialog" aria-label="我的蛋糕卡">
+  <button type="button" className="cr-cake-dock" data-empty={!hand.length&&!active.length||undefined} aria-label={"我的蛋糕卡 "+hand.length+" 张"} aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(!open)}><CakeGlyph/><span>蛋糕卡</span><b>{hand.length}</b>{active.length>0&&<i>{active.join(" ")}</i>}</button>
+  {open&&<Sheet><div className="cr-sheet-backdrop" aria-hidden="true" onClick={close}/><section className="cr-cake-sheet" role="dialog" aria-label="我的蛋糕卡">
    <header><b>我的蛋糕卡 · {hand.length} 张</b><small>回合结束最多留 3 张 · 剩 {game.cake.deckCount} 张可抽</small><button type="button" className="cr-sheet-close" onClick={close}>收起</button></header>
    {active.length>0&&<p className="cr-cake-fx">本回合已生效：{active.join("、")}</p>}
    {!hand.length&&<p className="cr-cake-empty">完成带蛋糕的订单就能抽蛋糕卡。</p>}
@@ -103,15 +126,21 @@ export function CakeHand({game,me,live,busy,go,tray}:{game:CrView;me:number;live
     const why=live?blocked(c.kind,game,p,tray):"轮到你时才能用";
     const needsPick=["any","help","bloom","teleport","rush","swap"].includes(c.kind);
     const choosing=trade!==null;
-    return <li key={c.uid} data-kind={c.kind} aria-pressed={choosing?trade.includes(c.uid):undefined}>
-     <CakeGlyph size={26}/><span><strong>{cakeNames[c.kind]}</strong><small>{cakeText[c.kind]}</small>{why&&!choosing&&<em className="cr-cake-why">{why}</em>}</span>
+    const f=family(c.kind);
+    return <li key={c.uid} data-kind={c.kind} data-tone={f.tone} aria-pressed={choosing?trade.includes(c.uid):undefined}>
+     <CakeArt kind={c.kind}/><span><strong>{cakeNames[c.kind]}<i>{f.tag} · {f.when}</i></strong><small>{cakeText[c.kind]}</small>{why&&!choosing&&<em className="cr-cake-why">{why}</em>}</span>
      {choosing?<button type="button" aria-pressed={trade.includes(c.uid)} disabled={busy} onClick={()=>setTrade(t=>t!.includes(c.uid)?t!.filter(u=>u!==c.uid):[...t!,c.uid].slice(-2))}>{trade.includes(c.uid)?"已选":"选"}</button>
       :why?null:<button type="button" className="primary" disabled={busy} aria-expanded={needsPick?pick===c.uid:undefined} onClick={()=>needsPick?setPick(pick===c.uid?null:c.uid):(go({type:"CAKE",uid:c.uid}),close())}>{needsPick&&pick===c.uid?"收起":"使用"}</button>}
      {pick===c.uid&&!why&&<Picker k={c.kind} card={c} game={game} p={p} tray={tray} go={go} done={close}/>}
     </li>;})}</ul>
    {live&&hand.length>=2&&["route","pour","order"].includes(game.phase)&&<footer>{trade===null?<button type="button" disabled={busy} onClick={()=>{setTrade([]);setPick(null);}}>弃 2 张换 1 个冲刺币</button>:<><button type="button" onClick={()=>setTrade(null)}>取消</button><button type="button" className="primary" disabled={busy||trade.length!==2} onClick={()=>{go({type:"CAKE_RUSH",uids:trade});close();}}>弃这 2 张 · 得 1 冲刺币</button></>}</footer>}
-  </section></>}
+  </section></Sheet>}
  </>;
+}
+/** 面板挂到 main 下面，免得被回合横幅里的样式（比如矮屏隐藏 small）影响。 */
+function Sheet({children}:{children:ReactNode}){
+ const host=typeof document!=="undefined"?document.querySelector("main.cr-app"):null;
+ return host?createPortal(children,host):<>{children}</>;
 }
 
 export function CakeDiscard({game,me,busy,go}:{game:CrView;me:number;busy:boolean;go:(a:CrAction)=>void}){
@@ -120,7 +149,7 @@ export function CakeDiscard({game,me,busy,go}:{game:CrView;me:number;busy:boolea
  const need=p.cakes.length-3;
  return <><div className="cr-sheet-backdrop" aria-hidden="true"/><section className="cr-cake-sheet" role="dialog" aria-label="弃蛋糕卡">
   <header><b>手里最多留 3 张</b><small>选 {need} 张弃掉（已选 {sel.length}）</small></header>
-  <ul>{p.cakes.map(c=><li key={c.uid} aria-pressed={sel.includes(c.uid)}><CakeGlyph size={26}/><span><strong>{cakeNames[c.kind]}</strong><small>{cakeText[c.kind]}</small></span><button type="button" aria-pressed={sel.includes(c.uid)} onClick={()=>setSel(s=>s.includes(c.uid)?s.filter(u=>u!==c.uid):[...s,c.uid].slice(-need))}>{sel.includes(c.uid)?"弃":"留"}</button></li>)}</ul>
+  <ul>{p.cakes.map(c=><li key={c.uid} data-tone={family(c.kind).tone} aria-pressed={sel.includes(c.uid)}><CakeArt kind={c.kind}/><span><strong>{cakeNames[c.kind]}</strong><small>{cakeText[c.kind]}</small></span><button type="button" aria-pressed={sel.includes(c.uid)} onClick={()=>setSel(s=>s.includes(c.uid)?s.filter(u=>u!==c.uid):[...s,c.uid].slice(-need))}>{sel.includes(c.uid)?"弃":"留"}</button></li>)}</ul>
   <footer><button type="button" className="primary" disabled={busy||sel.length!==need} onClick={()=>go({type:"DISCARD",uids:sel})}>弃掉 {need} 张 · 结束回合</button></footer>
  </section></>;
 }

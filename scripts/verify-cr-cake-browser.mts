@@ -26,7 +26,7 @@ try{
  await a.locator(".cr-cake-dock").click();await a.locator(".cr-cake-sheet").waitFor();await a.waitForTimeout(400);
  await shot(a,"03_蛋糕卡面板");
  const card=a.locator(".cr-cake-sheet li").first();const kind=await card.getAttribute("data-kind");
- const use=card.locator("button");const label=await use.innerText();console.log("hand",kind,label);
+ const use=card.locator("button");const label=await use.count()?await use.innerText():"（"+await card.locator(".cr-cake-why").innerText()+"）";console.log("hand",kind,label);
  if(label==="使用"){
   await use.click();
   const pick=card.locator(".cr-cake-pick");

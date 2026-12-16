@@ -24,8 +24,6 @@ main.cr-app.cr-app.cr-app .cr-cake-sheet li[aria-pressed=true]{border-color:var(
 main.cr-app.cr-app.cr-app .cr-cake-sheet li>span strong{display:block;font-size:14px}
 main.cr-app.cr-app.cr-app .cr-cake-sheet li>span small{display:block;font-size:12px;line-height:1.45;color:#5b4933}
 main.cr-app.cr-app.cr-app .cr-cake-sheet li>button{min-height:34px;padding:0 12px;border-radius:17px;border:2px solid var(--ink);background:var(--paper);font-size:12px;font-weight:800;white-space:nowrap}
-main.cr-app.cr-app.cr-app .cr-cake-why{display:inline-block;margin-top:3px;font-style:normal;font-size:11px;font-weight:800;color:var(--line);border:1.5px solid #cdbb98;border-radius:8px;padding:0 6px}
-main.cr-app.cr-app.cr-app .cr-cake-sheet li:has(.cr-cake-why){opacity:.82}
 main.cr-app.cr-app.cr-app .cr-cake-sheet li>button.primary,main.cr-app.cr-app.cr-app .cr-cake-sheet footer .primary,main.cr-app.cr-app.cr-app .cr-cake-pick .primary{background:var(--green);color:var(--paper);box-shadow:0 2px 0 var(--ink)}
 main.cr-app.cr-app.cr-app .cr-cake-sheet footer{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 main.cr-app.cr-app.cr-app .cr-cake-sheet footer button{min-height:42px;border-radius:12px;border:2px solid var(--ink);padding:0 14px;font-weight:800}
@@ -63,3 +61,28 @@ main.cr-app.cr-app.cr-app .cr-upgrades button u{text-decoration:none;font-size:1
 /* 已拿到的升级：墨绿实底，和还没拿的空心标签分开 */
 main.cr-app.cr-app.cr-app .cr-upgrades button[data-owned]{background:var(--green);color:var(--paper);border-color:var(--ink);opacity:1}
 main.cr-app.cr-app.cr-app .cr-upgrades button[data-owned] span{color:#cfe0d4}
+
+/* —— 打磨：卡面分类色、卡面小图、时机标签 —— */
+main.cr-app.cr-app.cr-app{--c-gain:#e8b4a4;--c-double:#d9a441;--c-move:#8fb39a;--c-order:#c98a6e;--c-rush:#b8a6cf;--c-up:#a7b8c4}
+main.cr-app.cr-app.cr-app .cr-cake-sheet li{grid-template-columns:44px minmax(0,1fr) auto;border-left-width:2px;padding:8px 10px 8px 8px;background:var(--paper)}
+main.cr-app.cr-app.cr-app .cr-cake-sheet li:has(.cr-cake-why){opacity:1;background:var(--paper-2)}
+main.cr-app.cr-app.cr-app .cr-cake-sheet li:has(.cr-cake-why) .cr-cake-art{filter:saturate(.35)}
+main.cr-app.cr-app.cr-app .cr-cake-art{display:grid;place-items:center;grid-auto-flow:column;gap:0;width:44px;height:44px;border-radius:10px;border:2px solid var(--ink);background:var(--c-gain);color:var(--ink);font-style:normal;overflow:hidden}
+main.cr-app.cr-app.cr-app .cr-cake-art .cr-icon{width:30px;height:30px}
+main.cr-app.cr-app.cr-app .cr-cake-art b{font-size:13px;font-weight:900;letter-spacing:-.02em;line-height:1}
+main.cr-app.cr-app.cr-app .cr-cake-art:has(.cr-icon) b{font-size:11px;margin-left:-6px;background:var(--paper);border:1.5px solid var(--ink);border-radius:6px;padding:1px 2px;align-self:end;margin-bottom:2px}
+main.cr-app.cr-app.cr-app .cr-cake-art:has(.cr-icon+b) .cr-icon{width:26px;height:26px}
+main.cr-app.cr-app.cr-app .cr-cake-art[data-tone=double]{background:var(--c-double)}
+main.cr-app.cr-app.cr-app .cr-cake-art[data-tone=move]{background:var(--c-move)}
+main.cr-app.cr-app.cr-app .cr-cake-art[data-tone=order]{background:var(--c-order)}
+main.cr-app.cr-app.cr-app .cr-cake-art[data-tone=rush]{background:var(--c-rush)}
+main.cr-app.cr-app.cr-app .cr-cake-art[data-tone=up]{background:var(--c-up)}
+main.cr-app.cr-app.cr-app .cr-cake-sheet li>span strong{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+main.cr-app.cr-app.cr-app .cr-cake-sheet li>span strong i{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--line);border:1.5px solid #cdbb98;border-radius:7px;padding:0 5px;line-height:15px}
+main.cr-app.cr-app.cr-app .cr-cake-why{display:block;margin-top:2px;font-style:normal;font-weight:800;border:0;padding:0;color:var(--brick);font-size:11px}
+main.cr-app.cr-app.cr-app .cr-cake-why::before{content:"· "}
+/* 入口：没牌时退成浅色 */
+main.cr-app.cr-app.cr-app .cr-cake-dock[data-empty]{background:var(--paper-2);border-color:var(--line);box-shadow:none;color:var(--line)}
+main.cr-app.cr-app.cr-app .cr-cake-dock[data-empty] .cr-cake-glyph{opacity:.55}
+/* 小票上的蛋糕章：与「特色」章同一种形状 */
+main.cr-app.cr-app.cr-app .cr-cake-stamp{display:inline-flex;width:auto;height:auto;gap:2px;align-items:center;margin-left:4px;padding:0 5px 0 3px;border-radius:8px;font-size:10px;font-weight:800;line-height:16px;color:var(--ink);background:var(--berry);border:1.5px solid var(--ink)}
