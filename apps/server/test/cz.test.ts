@@ -25,6 +25,22 @@ describe("猜字解底",()=>{
    for(let i=0;i<n;i++)s=act(s,i,{type:"CONTINUE",round,match:1});
   }
   expect(s.phase).toBe("FINISHED");expect(s.totals[0]).toBe(25);
+  const log=viewCz(s,2).log!;
+  expect(log).toHaveLength(CZ_ROUNDS);
+  for(const r of log){
+   expect(r.gained).toEqual(Array.from({length:n},(_,i)=>i===0?5:i===1||i===3?1:0));
+   expect(r.made).toEqual(Array.from({length:n},(_,i)=>i===0?2:0));
+   expect(r.given).toEqual(Array.from({length:n},(_,i)=>i===1||i===3?1:0));
+   expect(r.center).toEqual(Array.from({length:n},(_,i)=>i===0));
+  }
+  expect(JSON.stringify(log)).not.toMatch(/字|句|火|坡|山/);
+ });
+ it("旧存档没有每轮记录时照常结算并补上",()=>{
+  const s=newCzRound(card,1,[0,0,0,0,0],0);
+  delete s.log;
+  for(let i=0;i<5;i++)act(s,i,{type:"CLUES",clues:["字","句"],round:1,match:1});
+  for(let i=0;i<5;i++)act(s,i,{type:"GUESS",guess:{letters:[],center:null},round:1,match:1});
+  expect(s.phase).toBe("ROUND_END");expect(viewCz(s,0).log).toHaveLength(1);
  });
  it("超时不伪造线索，未提交提示者不产生座位匹配",()=>{
   const s=newCzRound(card,1,[0,0,0,0,0],0);
