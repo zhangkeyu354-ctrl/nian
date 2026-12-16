@@ -239,3 +239,10 @@
  .mc-main:has(.mc-shelf){grid-template-rows:minmax(132px,1fr) auto}
  .mc-layout .mc-stage,.mc-layout .mc-orient{min-height:132px}
 }
+
+/* PartyShell reserves real space for its own toolbar, quick rules and score UI. */
+.mc-app.mc-party{min-height:calc(100svh - 42px)}
+@supports(height:1cqh){
+ .party-game-frame:has(.mc-app.mc-party){container-type:size}
+ .mc-app.mc-party{min-height:100cqh}
+}

@@ -66,9 +66,12 @@ async function run(n:number,party:boolean){
    const a=document.querySelector(".mc-app")!,h=document.querySelector(".mc-hand")!;
    const btn=document.querySelector<HTMLButtonElement>(".mc-actions button")?.getBoundingClientRect();
    const card=document.querySelector(".mc-hand-card")?.getBoundingClientRect();
-   return {w:innerWidth,doc:document.documentElement.scrollWidth,app:a.scrollWidth,hand:h.scrollWidth,client:h.clientWidth,btn:btn?.height,card:card?.width}
+   const frame=a.closest(".party-game-frame")?.getBoundingClientRect();
+   return {w:innerWidth,doc:document.documentElement.scrollWidth,app:a.scrollWidth,hand:h.scrollWidth,client:h.clientWidth,btn:btn?.height,card:card?.width,buttonTop:btn?.top,buttonBottom:btn?.bottom,bottom:Math.min(innerHeight,frame?.bottom??innerHeight),top:Math.max(0,frame?.top??0)}
   });
-  assert(r.doc<=r.w+1&&r.app<=r.w+1,JSON.stringify(r));assert((r.card??0)>=44,JSON.stringify(r));assert((r.btn??44)>=44,JSON.stringify(r));return r
+  assert(r.doc<=r.w+1&&r.app<=r.w+1,JSON.stringify(r));assert((r.card??0)>=44,JSON.stringify(r));assert((r.btn??44)>=44,JSON.stringify(r));
+  if(r.w>=768){assert((r.buttonTop??r.top)>=r.top-1&&(r.buttonBottom??r.bottom)<=r.bottom+1,JSON.stringify(r))}
+  return r
  };
  async function lock(round:number){
   const incoming=await numbers(m,".mc-hand-card");
@@ -87,6 +90,8 @@ async function run(n:number,party:boolean){
  };
  async function verifyRecall(p:Page){
   const initial=await numbers(p,".mc-hand-card");await p.reload();await hand(p).first().waitFor();
+  const brief=button(p,"我看懂了");
+  if(await brief.isVisible())await click(p,brief);
   assert.deepEqual(await numbers(p,".mc-hand-card"),initial);
   if(!party){await p.evaluate(()=>localStorage.clear());await p.reload();await hand(p).first().waitFor();assert.deepEqual(await numbers(p,".mc-hand-card"),initial)}
  }
