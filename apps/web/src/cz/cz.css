@@ -1898,7 +1898,7 @@ html[data-motion="off"] .cz-world *::after {
   }
 }
 
-/* 3–4 人局：桌面中央公开的那个字 */
+/* 3–5 人局：桌面中央公开的那个字 */
 .cz-fan.has-open {
   --card: clamp(80px, 11vw, 128px);
 }

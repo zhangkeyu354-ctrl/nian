@@ -7,8 +7,8 @@ export type CzState={
   /** Public per-round score summary for the final screen; absent in rooms saved before it existed. */
   log?:CzRoundLog[];
 };
-/** Rulebook setup: with fewer than 5 players one unused hidden letter is revealed to everyone as a public clue. */
-export const czOpenLetter=(card:CzCard,n:number):string|null=>n<5?card.seats[n]??null:null;
+/** With fewer than 6 players one unused hidden letter is revealed to everyone as a public clue (user ruling 2026-12-16: follow the rules video, not the rulebook's "fewer than 5"). */
+export const czOpenLetter=(card:CzCard,n:number):string|null=>n<6?card.seats[n]??null:null;
 export const CZ_TIME={ CLUES:90000, GUESS:120000, ROUND_END:30000 } as const;
 export function validateDeck(input:unknown): CzCard[] {
   if(!Array.isArray(input)||input.length!==200) throw Error("猜字解底：题库必须有 200 张");

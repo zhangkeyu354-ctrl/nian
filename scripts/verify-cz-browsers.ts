@@ -115,9 +115,9 @@ async function play(pp:Page[],mode:string,allRanges:{size:string;index:number}[]
     assert(!deals.has(id));deals.add(id);
     const n=pp.length;
     assert.deepEqual(views.map(v=>v.view!.mine),seats.slice(0,n));
-    // 原版规则：不足 5 人时多翻开一个所有人都看得见的公开字
-    assert(views.every(v=>(v.view!.open??null)===(n<5?seats[n]:null)),"公开字与人数不符");
-    if(n<5)for(const p of pp)assert.equal(await p.getByTestId("cz-open-word").locator("strong").textContent(),seats[n]);
+    // 用户裁定（照规则视频）：不足 6 人时多翻开一个所有人都看得见的公开字
+    assert(views.every(v=>(v.view!.open??null)===(n<6?seats[n]:null)),"公开字与人数不符");
+    if(n<6)for(const p of pp)assert.equal(await p.getByTestId("cz-open-word").locator("strong").textContent(),seats[n]);
     else assert.equal(await pp[0].getByTestId("cz-open-word").count(),0);
     assert(views.every(v=>v.view?.phase==="CLUES"&&v.view?.clues===null&&v.view?.result===null&&!Object.hasOwn(v.view,"card")));
     if(r===1){

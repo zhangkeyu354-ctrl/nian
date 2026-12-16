@@ -35,7 +35,7 @@ describe("猜字解底",()=>{
   }
   expect(JSON.stringify(log)).not.toMatch(/字|句|火|坡|山/);
  });
- it.each([3,4])("%i 人局：多翻一个公开字给所有人看，计分不变",n=>{
+ it.each([3,4,5])("%i 人局：多翻一个公开字给所有人看，计分不变",n=>{
   let s=newCzRound(card,1,Array.from({length:n},()=>0),0);
   const open=card.seats[n];
   for(let i=0;i<n;i++)expect(viewCz(s,i).open).toBe(open);
@@ -48,8 +48,8 @@ describe("猜字解底",()=>{
   expect(s.result?.letters).toEqual(card.seats.slice(0,n));
   expect(s.result?.open).toBe(open);
  });
- it("5–6 人没有公开字",()=>{
-  for(const n of [5,6])expect(viewCz(newCzRound(card,1,Array.from({length:n},()=>0),0),0).open).toBeNull();
+ it("6 人没有公开字",()=>{
+  for(const n of [6])expect(viewCz(newCzRound(card,1,Array.from({length:n},()=>0),0),0).open).toBeNull();
  });
  it("旧存档没有每轮记录时照常结算并补上",()=>{
   const s=newCzRound(card,1,[0,0,0,0,0],0);
