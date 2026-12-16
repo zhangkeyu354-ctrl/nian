@@ -13,6 +13,7 @@ import "./letterpress.css";
 import "./correspondence.css";
 import courtDesk from "./props/court-desk.webp";
 import "./desk-surface.css";
+import "./finish.css";
 
 function DeskSurface(){
  const [loaded,setLoaded]=useState(false);
@@ -181,7 +182,7 @@ function CourtTable({s,busy,send,error}:{s:LLSnapshot;busy:boolean;send:(action:
  const nextMove=opt?meta(opt.card).rule:"";
  const status=reply?reply.kind==="bishop"?"你可以留下原手牌，也可以换一张。":"两人已经交换。你可以秘密查看其中一手。":g.phase==="chancellor"?"选一位留下，余牌压到牌堆底。":choice===null?"选一张牌，看看会发生什么。":!validTargets?"先选收到牌效的对象。":opt?.guess&&guess===null?(mode==="premium"?"请选择要猜的点数。":"请选择要猜的角色。"):chosenTargets.length?"确认交给选中的玩家。":nextMove||"不用选人，可以直接打出。";
  return <section className="ll-table" ref={tableRef} data-testid="ll-table" data-phase={g.phase} data-edition={mode} data-own-turn={!!mine} data-aim-step={opt?.guess&&validTargets?"guess":opt?"letter":"idle"} data-version={s.version} data-testid-turn={g.turn}>
-  <header className="ll-turn" role="status"><span className="ll-round-counter">第 {g.round}{mode==="big"?" / "+BIG_ROUNDS:""} 轮</span><div><h2>{ended?"信笺已揭晓":publicReply?(isTurn?"轮到你回应":whom(s,g.turn)+" 正在回应"):isTurn?"轮到你送信":whom(s,g.turn)+" 的回合"}</h2><p>{ended?"先看这一轮的回执":mine?status:pendingText}</p></div></header>
+  <header className="ll-turn" role="status"><span className="ll-round-counter">第 {g.round}{mode==="big"?" / "+BIG_ROUNDS:""} 轮</span><div><h2>{ended?"信笺已揭晓":publicReply?(isTurn?"轮到你回应":whom(s,g.turn)+"正在回应"):isTurn?"轮到你送信":whom(s,g.turn)+"的回合"}</h2><p>{ended?"先看这一轮的回执":mine?status:pendingText}</p></div></header>
   <section className="ll-rail" data-players={people} aria-label="玩家与好感">
    {s.players.map((p,i)=>{
     const a=g.seats[i],aiming=!!mine&&!!opt&&toPick.length>0,legal=aiming&&toPick.includes(i),selected=chosenTargets.includes(i);
@@ -216,16 +217,16 @@ function CourtTable({s,busy,send,error}:{s:LLSnapshot;busy:boolean;send:(action:
    <section className="ll-round-result" aria-label="本轮开牌与获心" data-testid="ll-round-result">
     <div className="ll-result-prop ll-open-letter" aria-hidden="true"><LetterSeal/><span className="ll-opening-flap"/><WaxToken filled/></div>
     <span className="ll-result-kicker">第 {g.round} 轮 · 开牌与获心</span>
-    {g.result.roundWinners.length>0?<h3>{g.result.roundWinners.map(i=>whom(s,i)).join("、")+" 赢了这轮"}</h3>:<h3>本轮提前结束</h3>}
+    {g.result.roundWinners.length>0?<h3>{g.result.roundWinners.map(i=>whom(s,i)).join("、")+"赢了这轮"}</h3>:<h3>本轮提前结束</h3>}
     <p>{g.result.reason==="bonus"?"角色效果送来了赢得比赛的最后一枚好感。":g.result.reason==="last"?"只剩一位送信人仍在场。":"牌堆用尽，仍留场的人公开手牌。"}</p>
     {g.result.revealed.some(r=>g.result!.roundWinners.includes(r.seat))&&<div className="ll-winning-cards" aria-label="公开的本轮胜牌">{g.result.revealed.filter(r=>g.result!.roundWinners.includes(r.seat)).map(r=><div key={r.seat} className="ll-win-mini"><CourtPortrait rank={meta(r.card).art} variant={r.card>=10?r.card:undefined}/><b>{role(r.card)} · {value(r.card)}</b></div>)}</div>}
     <RevealReceipt rows={g.result.revealed} winners={g.result.roundWinners} comparison={"comparison" in g.result?g.result.comparison:undefined} who={i=>whom(s,i)} meta={meta}/>
-    {g.result.spyWinner!==null&&<p>{whom(s,g.result.spyWinner)} 因间谍额外得到一枚好感。</p>}
+    {g.result.spyWinner!==null&&<p>{whom(s,g.result.spyWinner)}因间谍额外得到一枚好感。</p>}
    </section>
    {endResult&&<section className="ll-match-result" aria-label="整局总结" data-testid="ll-match-result">
     <div className="ll-result-prop"><LetterSeal/><WaxToken filled/></div>
     <span className="ll-result-kicker">整局总结 · {mode==="big"?"八轮总好感":g.round+" 轮总好感"}</span>
-    <h3>{endResult.winners.map(i=>whom(s,i)).join("、")+" 获胜"}</h3>
+    <h3>{endResult.winners.map(i=>whom(s,i)).join("、")+"获胜"}</h3>
     {mode==="big"&&<p>八轮的好感加总决定整局赢家。同分时按房主确认的座位裁定。</p>}
     <ul className="ll-scoreboard" aria-label="累计好感">{overall.map(p=><li key={p.seat} data-winner={endResult.winners.includes(p.seat)}><b>{whom(s,p.seat)}</b><span>{p.favor} 枚</span></li>)}</ul>
    </section>}
@@ -264,7 +265,7 @@ function CourtTable({s,busy,send,error}:{s:LLSnapshot;busy:boolean;send:(action:
 function Room({code,token}:{code:string;token?:string}){
  const net=useLoveLetter(code,token),s=net.snap,host=s&&s.mySeat>=0&&s.mySeat===s.host;
  const [name,setName]=useState(()=>llStore.get("zl:nickname")),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[starter,setStarter]=useState("");
- const [muted,setMuted]=useState(()=>llStore.get("ll-muted")==="1"),[showRule,setShowRule]=useState(false),[copied,setCopied]=useState(false);
+ const [muted,setMuted]=useState(()=>llStore.get("ll-muted")==="1"),[showRule,setShowRule]=useState(false),[copied,setCopied]=useState(false),[manualCopy,setManualCopy]=useState(false);
  const lock=useRef(false),audio=useRef<AudioContext|null>(null),roomRoot=useRef<HTMLElement|null>(null);
  const muteCurrent=useRef(muted);muteCurrent.current=muted;
  const viewKey=s?s.table?s.match+":table":"lobby":"loading";
@@ -291,7 +292,7 @@ function Room({code,token}:{code:string;token?:string}){
   }catch{setErr("操作没完成，请检查当前牌桌。");}finally{lock.current=false;setBusy(false);}
  }
  const send=(a:LLAction)=>void run(()=>net.action(a),a.type==="PLAY"||a.type==="PREMIUM_REPLY"||a.type==="KEEP"?"card":a.type==="START"||a.type==="NEXT"||a.type==="REMATCH"?"round":undefined),seated=(s?.mySeat??-1)>=0;
- const copy=async()=>{try{await navigator.clipboard.writeText(location.href);setCopied(true);}catch{setCopied(false);document.querySelector<HTMLInputElement>(".ll-invite-url")?.select();}};
+ const copy=async()=>{try{await navigator.clipboard.writeText(location.href);setCopied(true);}catch{setCopied(false);setManualCopy(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(".ll-invite-url")?.select());}};
  if(net.removed)return <main className="ll-app"><h1>席位已结束</h1><p>请返回原大厅或派对房。</p>{!token&&<a href="/">返回大厅</a>}</main>;
  return <TokenRoomLifecycle socket={net.socket} game="ll" code={code} host={!!host&&!token} party={!!token} tokenKey={seatKey(code)} buttonClass="ll-tool" actionTarget=".ll-room-tools">
  <main className="ll-app" data-testid="ll-room" data-room-stage={s?.table?"play":"waiting"} ref={roomRoot}><header className="ll-top"><div><LetterSeal/><span><small>{token?"派对邮局":"房间 "+code}</small><h1>情书</h1>{s&&<small className="ll-mode-tag">{editionName(s.edition)} · {validSizes(s.edition)}</small>}</span></div>
@@ -300,13 +301,14 @@ function Room({code,token}:{code:string;token?:string}){
  {(!net.connected||net.error)&&<p className="ll-network" role="status">{net.error||"正在接回原牌桌。"} <button onClick={net.retry}>重新连接</button></p>}
  {err&&(!s?.table||s.table.phase==="round-end"||s.table.phase==="finished")&&<p className="ll-network" role="alert">{err}</p>}
  {s?.table?<CourtTable key={s.match+":"+s.table.round} s={s} busy={busy||!net.connected} send={send} error={err}/>:s&&<section className="ll-lobby" data-testid="ll-lobby" data-edition={s.edition}><div className="ll-invitation-art" aria-hidden="true"><DeskEtching/></div>
-   <LetterSeal/><aside>候信厅</aside><h2>今夜谁来送信？</h2><p>已就位 {s.players.length} 人 · {editionName(s.edition)}适合 {validSizes(s.edition)}</p>
-   <ul>{s.players.map((p,i)=><li key={p.id}><b>{whom(s,i)}</b><small>{i===s.host?"房主":"送信人"}{p.online?"":" · 离线"}</small>{host&&!token&&i!==s.mySeat&&<><button disabled={busy||!p.online} onClick={()=>send({type:"TRANSFER",target:p.id})}>让此人接任</button><button disabled={busy} onClick={()=>send({type:"KICK",target:p.id})}>移出</button></>}</li>)}</ul>
+   <LetterSeal/><aside>候信厅</aside><h2>{!seated&&!token?"写下昵称入座":host?"人齐就能开局":"已入座，等房主开局"}</h2><p>已就位 {s.players.length} 人 · {editionName(s.edition)}适合 {validSizes(s.edition)}</p>
+   <ul>{s.players.map((p,i)=><li key={p.id} style={seatPlace(i,s.players.length,-1)}><b><span className="ll-avatar" aria-hidden="true">{Array.from(p.name)[0]}</span>{p.name}{i===s.mySeat&&<small>（你）</small>}</b><small>{i===s.host?"房主":"送信人"}{p.online?"":" · 离线"}</small>{host&&!token&&i!==s.mySeat&&<><button disabled={busy||!p.online} onClick={()=>send({type:"TRANSFER",target:p.id})}>让此人接任</button><button disabled={busy} onClick={()=>send({type:"KICK",target:p.id})}>移出</button></>}</li>)}</ul>
    {!seated&&!token&&<form onSubmit={e=>{e.preventDefault();if(name.trim())void run(()=>net.seat(name));}}><label>昵称<input value={name} onChange={e=>setName(e.target.value)} maxLength={12}/></label><button className="ll-primary" disabled={busy||!net.connected||!name.trim()}>入座</button></form>}
    {host&&<section className="ll-editions" aria-label="游戏版本"><h3>选择版本</h3><div>{editionIds.map(x=><button key={x} data-ll-edition={x} aria-pressed={s.edition===x} disabled={busy||s.players.length>editions[x].max} type="button" onClick={()=>send({type:"EDITION",edition:x})}>{editionName(x)}<small>{validSizes(x)}</small></button>)}</div><p>{editions[s.edition].hint}</p></section>}
    {host&&<div><label>首轮先手<select value={starter} onChange={e=>setStarter(e.target.value)}><option value="">默认房主</option>{s.players.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button className="ll-primary" disabled={!net.connected||busy||!eligible(s.edition,s.players.length)||s.players.some(p=>!p.online)} onClick={()=>{const i=s.players.findIndex(p=>p.id===starter);send({type:"START",starter:i>=0?i:undefined});}}>开始送信</button>{!eligible(s.edition,s.players.length)?<small>这个版本需要 {validSizes(s.edition)} 才能发牌。</small>:s.players.some(p=>!p.online)?<small>等大家回到牌桌。</small>:null}</div>}
-   {seated&&!host&&<p>等待房主开启牌桌。</p>}
-   {!token&&<div className="ll-invite"><button onClick={()=>void copy()}>{copied?"已复制邀请":"复制邀请链接"}</button><input className="ll-invite-url" readOnly value={location.href} aria-label="手动复制邀请链接" onFocus={e=>e.currentTarget.select()}/></div>}
+   {seated&&!host&&<p className="ll-waiting-note">等待房主开启牌桌。</p>}
+   {!host&&<ol className="ll-lobby-howto" aria-label="玩法速览"><li>每人手里一张秘密角色牌。</li><li>轮到你时摸一张，再从两张里打出一张，发动它的效果。</li><li>只剩你在场，或牌堆摸完时你手牌点数最大，就赢下这一轮，得一枚好感。</li><li>先攒够好感的人赢得整局。</li></ol>}
+   {!token&&<div className="ll-invite"><span className="ll-invite-code"><small>房间号</small><b>{code}</b></span><button onClick={()=>void copy()}>{copied?"已复制邀请":"复制邀请链接"}</button><input className="ll-invite-url" readOnly hidden={!manualCopy} value={location.href} aria-label="手动复制邀请链接" onFocus={e=>e.currentTarget.select()}/></div>}
  </section>}
  </main></TokenRoomLifecycle>;
 }
