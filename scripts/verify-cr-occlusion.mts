@@ -1,0 +1,66 @@
+// 胡闹咖啡厅遮挡检查：9 种屏幕 × 各阶段，逐个检查按钮和关键文字的中点和两侧是否被别的元素盖住、是否超出屏幕。
+import {chromium,type Page} from "playwright";
+const base=process.env.CR_TEST_URL??"http://127.0.0.1:3493";
+const sizes=[[390,844],[360,640],[375,667],[414,896],[844,390],[740,360],[1366,768],[768,1024],[1024,768]];
+const b=await chromium.launch({executablePath:process.env.CHROMIUM??"/usr/bin/chromium",args:["--no-sandbox"]});
+const tap=(p:Page,t:string)=>p.getByRole("button",{name:t,exact:true}).click();
+// checks: every visible button/label text: sample 5 points; covered if topmost element not inside it (ignoring pointer-events:none overlays). Also text overflow clipped.
+const check=async(p:Page,tag:string)=>{
+ return p.evaluate((tag)=>{
+  const out:string[]=[];
+  const vw=innerWidth,vh=innerHeight;
+  const els=[...document.querySelectorAll<HTMLElement>("main.cr-app button, main.cr-app a, .cr-cell .mc-vessel-label, .cr-ticket strong, .cr-cup>strong, .cr-status h2, .cr-guests strong, .cr-tray b, .mc-pickup-action>span, .cr-actions p")];
+  const name=(e:HTMLElement)=>(e.getAttribute("aria-label")||e.innerText||e.className).replace(/\s+/g," ").slice(0,24);
+  for(const e of els){
+   const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;
+   const cs=getComputedStyle(e);if(cs.visibility==="hidden"||cs.display==="none")continue;
+   if(r.bottom<=0||r.top>=vh||r.right<=0||r.left>=vw)continue; // offscreen (scroll) ignore
+   const rail=e.closest(".cr-tickets");
+   if(!rail&&(r.left<-1||r.right>vw+1))out.push(`${tag} 超出屏幕左右: ${name(e)}`);
+   // inside a horizontally scrolling rail? skip partial
+   const pts=[[.5,.5],[.15,.5],[.85,.5]];
+   let bad=0;const by=new Set<string>();
+   for(const [fx,fy] of pts){
+     const x=r.left+r.width*fx,y=r.top+r.height*fy;if(x<0||x>=vw||y<0||y>=vh)continue;
+     if(rail){const rr=rail.getBoundingClientRect();if(x<rr.left||x>rr.right)continue;}
+     const t=document.elementFromPoint(x,y) as HTMLElement|null;
+     if(t&&!e.contains(t)&&!t.contains(e)){bad++;by.add((t.className&&typeof t.className==="string"?t.className:t.tagName).slice(0,40));}
+   }
+   if(bad)out.push(`${tag} 被挡(${bad}/3): ${name(e)} ← ${[...by].join(",")}`);
+   if(e.scrollWidth>e.clientWidth+2&&cs.textOverflow!=="ellipsis"&&cs.overflow!=="visible"&&!rail)out.push(`${tag} 文字被截: ${name(e)}`);
+  }
+  if(document.documentElement.scrollWidth>vw+1)out.push(`${tag} 页面横向溢出 ${document.documentElement.scrollWidth}`);
+  return out;
+ },tag);
+};
+const all:string[]=[];
+for(const [w,h] of sizes){
+ const mob=w<900;
+ const mk=async()=>{const c=await b.newContext({viewport:{width:w,height:h},isMobile:mob,hasTouch:mob});await c.addInitScript("window.__name=(f)=>f");const p=await c.newPage();p.setDefaultTimeout(15000);return p;};
+ const a=await mk(),g=await mk();const T=`${w}x${h}`;
+ try{
+ await a.goto(base+"/?game=cr");await tap(a,"创建普通房");await a.waitForURL(/room=/);const url=a.url();
+ await a.getByLabel("昵称",{exact:true}).fill("阿央长名字");await tap(a,"加入房间");
+ await g.goto(url);await g.getByLabel("昵称",{exact:true}).fill("小满也很长");await tap(g,"加入房间");
+ await a.getByText("门铃响了。").waitFor();await a.getByRole("checkbox").click();await a.waitForTimeout(400);
+ all.push(...await check(a,T+" 门厅房主"),...await check(g,T+" 门厅玩家"));
+ await tap(a,"开门营业");await a.locator("[data-cr-stage='place']").waitFor();await a.waitForTimeout(400);
+ all.push(...await check(g,T+" 放棋(轮到)"),...await check(a,T+" 放棋(等待)"));
+ for(const [p,c] of [[g,15],[a,4],[g,12],[a,1]] as const){await p.locator("[data-cr-stage='place']").waitFor();await p.waitForTimeout(250);if(p===a&&c===1)await a.getByRole("button",{name:/^杯 2/}).click();await p.locator(".cr-cell").nth(c).click();}
+ await a.locator("[data-cr-stage='route']").waitFor();await a.waitForTimeout(400);
+ all.push(...await check(a,T+" 取料空"),...await check(g,T+" 等待"));
+ await tap(a,"2");await a.locator(".cr-cell").nth(2).click();await a.locator(".cr-cell").nth(3).click();await a.waitForTimeout(300);
+ all.push(...await check(a,T+" 取料已规划"));
+ await tap(a,"走这条路");await a.locator("[data-cr-stage='pour']").waitFor();await a.waitForTimeout(3000);
+ all.push(...await check(a,T+" 分杯"),...await check(g,T+" 对手分杯时"));
+ await a.getByRole("button",{name:/^杯 1/}).click();await tap(a,"加一份蒸汽");await tap(a,"完成分杯");await a.locator("[data-cr-stage='order']").waitFor();await a.waitForTimeout(400);
+ all.push(...await check(a,T+" 出单"));
+ await a.locator(".cr-ticket").filter({hasText:/芮斯崔朵|意式浓缩/}).first().click();await a.waitForTimeout(300);
+ all.push(...await check(a,T+" 出单已选"));
+ await a.getByRole("button",{name:/^送出 杯\d · /}).click();await g.locator("[data-cr-stage='route']").waitFor();await g.waitForTimeout(6000);
+ all.push(...await check(g,T+" 收单后"));
+ }catch(e:any){all.push(T+" 脚本出错 "+e.message.split("\n")[0]);}
+ await a.context().close();await g.context().close();
+}
+console.log(all.join("\n")||"无遮挡");if(all.length)process.exitCode=1;
+await b.close();
