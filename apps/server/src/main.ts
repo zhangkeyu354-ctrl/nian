@@ -63,6 +63,7 @@ import { attachDnup } from "./du-rooms.ts";
 import { attachTucano } from "./tc-rooms.ts";
 import { attachSpots } from "./sp-rooms.ts";
 import { attachDoodleDash } from "./dd-rooms.ts";
+import { attachScout } from "./scout-rooms.ts";
 import { attachDrawingImpostor } from "./di-rooms.ts";
 import { diPreviewOrigins } from "../../../packages/shared/src/di-invite.ts";
 import { drawingImpostorParty } from "./party-adapters/di.ts";
@@ -251,6 +252,7 @@ const http = createServer((req, res) => {
         rrRooms: rrStore.rooms.size,
         xbRooms: xbStore.rooms.size,
         dpRooms: dpStore.rooms.size,
+        scoutRooms: scoutStore.rooms.size,
         diRooms: diStore.rooms.size,
         ndRooms: ndStore.rooms.size,
         ucRooms: ucStore.rooms.size,
@@ -358,6 +360,7 @@ const http = createServer((req, res) => {
       ["wt", () => !!wtStore?.hasRoom(code)],
       ["ba", () => has(baStore.rooms)],
       ["di", () => has(diStore.rooms)],
+      ["scout", () => has(scoutStore.rooms)],
     ];
     // 派对房里正在玩的游戏房号：带回派对房，不要单独进游戏（否则会被当成新玩家，多出第二、第三个自己）
     for (const [partyCode, partyRoom] of partyStore.rooms as Map<string, { members: unknown[]; status: { type: string; code?: string } }>) {
@@ -389,6 +392,7 @@ const http = createServer((req, res) => {
     if (dp) games.push(dp.file?.mode === "fa" ? "fa" : "tp");
     if (wtStore?.hasRoom(code)) games.push("wt");
     if (has(diStore.rooms)) games.push("di");
+    if(has(scoutStore.rooms)) games.push("scout");
     res.end(JSON.stringify({ code: up, games }));
     return;
   }
@@ -588,6 +592,7 @@ const wtStore = process.env.WT_DISABLE !== "1"
     )
   : null;
 const dpStore = attachDrawingParty(io, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms")));
+const scoutStore = attachScout(io, resolve(process.env.SCOUT_DATA_DIR ?? join(DATA, "../scout-rooms")), {maxRooms: MAX_ROOMS,idleMs: ROOM_IDLE_MS});
 const diStore = attachDrawingImpostor(io, resolve(process.env.DI_DATA_DIR ?? join(DATA, "../di-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 /** 第二款游戏：魔法运动员（独立房间与存档，事件名带 ma: 前缀） */
 const dmStore = attachDyingMessage(
@@ -804,6 +809,7 @@ const xbStore = attachXiabaiwang(io, resolve(process.env.XB_DATA_DIR ?? join(DAT
 const itbStore = attachImTheBoss(io, resolve(process.env.ITB_DATA_DIR ?? join(DATA, '../itb-rooms')), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   drawingImpostorParty(diStore),
+  scoutStore.adapter,
   doodleDashParty(ddStore.rooms, resolve(process.env.DD_DATA_DIR ?? join(DATA, "../dd-rooms"))),
   twinsParty(twStore.rooms, resolve(process.env.TW_DATA_DIR ?? join(DATA, "../tw-rooms"))),
   dnupParty(duStore.rooms, resolve(process.env.DU_DATA_DIR ?? join(DATA, "../du-rooms"))),
@@ -1096,7 +1102,7 @@ http.listen(PORT, HOST, async () => {
 const STARTED_AT = Date.now();
 // 健康检查用：按 Socket.IO 房间统计「哪个游戏的房间里连着几个人」
 const GAME_PREFIX: Record<string, string> = {
-  di: "画里有鬼",
+  di: "画里有鬼", scout:"马戏星探",
   ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "骗子酒馆", wm: "文字麻将", cb: "卡波", un: "UNO",
   ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
   xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",
@@ -1106,7 +1112,7 @@ function livePlaying() {
   const now = Date.now();
   for (const [name, members] of io.sockets.adapter.rooms) {
     if (io.sockets.sockets.has(name)) continue; // 每个连接自带的私有房间
-    const m = /^([a-z]{2}):/.exec(name);
+    const m = /^(scout|[a-z]{2}):/.exec(name);
     // 服务器重启后还没人操作过的房间，从重启时刻算起
     const idleMinutes = Math.floor((now - (lastActive.get(name) ?? STARTED_AT)) / 60000);
     out.push({ game: m ? GAME_PREFIX[m[1]] ?? m[1] : "黎明杀机", players: members.size, idleMinutes });
@@ -1122,7 +1128,7 @@ setInterval(() => {
     if (io.sockets.sockets.has(name) || members.size < 2) continue;
     const t = lastActive.get(name);
     if (!t || now - t > 2 * 60_000) continue;
-    const m = /^([a-z]{2,3}):/.exec(name);
+    const m = /^(scout|[a-z]{2,3}):/.exec(name);
     const game = m ? (m[1] === "itb" ? "我是大老板" : GAME_PREFIX[m[1]]) : name.includes(":") ? undefined : "黎明杀机";
     if (game) active.push({ game, room: name });
   }

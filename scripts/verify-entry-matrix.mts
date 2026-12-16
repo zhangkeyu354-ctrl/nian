@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { io, type Socket } from "socket.io-client";
 import { randomUUID } from "node:crypto";
 import type { RoomSnapshot, LobbyAction } from "../packages/shared/src/protocol.ts";
+import type { ScoutSnapshot } from "../packages/shared/src/scout-protocol.ts";
 
 const base = process.env.ENTRY_TEST_URL ?? "http://127.0.0.1:3210";
 if (!["127.0.0.1", "localhost", "[::1]"].includes(new URL(base).hostname)) {
@@ -50,7 +51,7 @@ const { snapshot } = ok(await ack(indexSocket, "party:create", { name: "矩阵�
 disconnectAll();
 for (const game of snapshot.games) {
   if (process.env.ENTRY_GAME && !process.env.ENTRY_GAME.split(",").includes(game.game)) continue;
-  const counts = game.game === "di" ? Array.from({length:game.max+1},(_,i)=>i+1)
+  const counts = (game.game === "di" || game.game === "scout") ? Array.from({length:game.max+1},(_,i)=>i+1)
     : [...new Set([1, game.min - 1, game.min, Math.floor((game.min + game.max) / 2), game.max, game.max + 1])].filter(n => n > 0);
   for (const people of counts) for (const addBots of [false, true]) {
     if (addBots && !game.bots) {
@@ -102,6 +103,36 @@ for (const game of snapshot.games) {
           const current=ok(await ack(host,"di:enter",{code:owner.code,token:owner.token}));
           const snap=current.snapshot as unknown as {view:{actors:unknown[]; phase:string}};
           assert.equal(snap.view.phase,"ROLE"); assert.equal(snap.view.actors.length,Math.min(people,game.max));
+        }
+      }
+      if (game.game === "scout") {
+        cell.step = "马戏星探开局、私有手牌与人数门槛";
+        const owner = entered.get(host)!;
+        const read = async (socket:Socket, player:Seat) =>
+          ok(await ack(socket,"scout:join",{code:player.code,token:player.token})).snapshot as unknown as ScoutSnapshot;
+        const act = async (socket:Socket, player:Seat, type:"READY_LOBBY"|"START") => {
+          const s = await read(socket,player);
+          assert.notEqual(s.mySeat,null);
+          assert.equal(s.players[s.mySeat!]?.id,player.playerId);
+          return ack(socket,"scout:action",{code:player.code,token:player.token,version:s.version,seq:s.nextSeq,epoch:s.gameEpoch,round:s.view?.round??0,action:{type}});
+        };
+        for(const [socket,player] of entered) if(socket!==host)ok(await act(socket,player,"READY_LOBBY"));
+        const started=await act(host,owner,"START");
+        if(people<game.min){assert.equal(started.ok,false);assert.match(started.error??"",/至少需要两位/)}
+        else{
+          ok(started);
+          const dealt = new Set<string>();
+          for(const [socket,player] of entered){
+            const s=await read(socket,player);
+            const v=s.view!;
+            assert.equal(v.phase,"orient"); assert.equal(v.n,Math.min(game.max,people));
+            assert.equal(v.hand.length,v.n===3?12:v.n===5?9:11);
+            assert(!Object.hasOwn(v,"hands")&&!Object.hasOwn(v,"seed")&&!Object.hasOwn(v,"reserved"));
+            for(const c of v.hand){assert(!dealt.has(c.id));dealt.add(c.id)}
+          }
+          const audience=await connect();
+          const visible=ok(await ack(audience,"scout:join",{code:owner.code})).snapshot as unknown as ScoutSnapshot;
+          assert.equal(visible.mySeat,null);assert.deepEqual(visible.view?.hand,[]);
         }
       }
       if (game.game === "ba") {

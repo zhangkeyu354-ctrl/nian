@@ -30,6 +30,11 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
   const bots=H.p.locator('.party-detail input[type=checkbox]');if(await bots.count())await bots.first().check().catch(()=>{});
   await H.p.locator('.party-detail .party-start-button').click();await Promise.all([brief(H.p),brief(G.p)]);
   if(C){await C.p.locator('.sc-app').waitFor();for(const s of [H,G,C])await s.p.getByRole('button',{name:'我准备好了'}).click();await H.p.getByRole('button',{name:'开始游戏'}).click()}
+  if(g==='scout'){
+   await H.p.locator('.mc-lobby').waitFor();await G.p.getByRole('button',{name:'我准备好了'}).click();
+   await H.p.getByRole('button',{name:'开始演出'}).click();
+   await Promise.all([H,G].map(x=>x.p.locator('.mc-layout[data-phase="orient"]').waitFor()));
+  }
   await H.p.waitForTimeout(2000);
   if(C){/* 3 人局人数按 3 算 */}
   const expect=C?3:2;const chk=async(s:string)=>{const n=await members(H.p),d=[...await dup(H.p),...await dup(G.p)],asked=await G.p.getByText(/已经有人在用|名字已经有人/).count();if(n!==expect||d.length||asked){bad=true;r.push(`${s}✗(人数${n}${d.length?' '+[...new Set(d)].join(','):''}${asked?' 被问同名':''})`)}};

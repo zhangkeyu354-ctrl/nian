@@ -2,7 +2,7 @@ import {chromium, type Page} from 'playwright';import {readFileSync, appendFileS
 const base=process.env.ENTRY_TEST_URL??'http://127.0.0.1:3400', out=process.argv[2], js=readFileSync(process.argv[3],'utf8'), only=process.argv[4]?.split(',');
 mkdirSync(out,{recursive:true});
 const log=(s:string)=>{console.log(s);appendFileSync(out+'/entry-browsers.log',s+'\n')};
-const b=await chromium.launch({...(process.platform==='win32'?{}:{executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'}),args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
+const b=await chromium.launch({...(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:process.platform==='win32'?{}:{executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'}),args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
 const mk=async()=>{const c=await b.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true});await c.grantPermissions(['microphone']);const p=await c.newPage();p.setDefaultTimeout(9000);const errs:string[]=[];p.on('pageerror',e=>errs.push(e.message.slice(0,80)));return {c,p,errs}};
 const brief=async(p:Page)=>{const btn=p.getByRole('button',{name:'我看懂了'});try{await btn.click({timeout:12000})}catch{}};
 const inGame=async(p:Page,t=12000)=>{try{await p.locator('.party-game, .party-wait').first().waitFor({timeout:t});return true}catch{return false}};
@@ -24,6 +24,11 @@ for(const g of games){
   await H.p.locator('.party-detail .party-start-button').click();
   await Promise.all([brief(H.p),brief(G.p)]);
   if(C){await C.p.locator('.sc-app').waitFor();for(const seat of [H,G,C])await seat.p.getByRole('button',{name:'我准备好了'}).click();await H.p.getByRole('button',{name:'开始游戏'}).click()}
+  if(g==='scout'){
+   await H.p.locator('.mc-lobby').waitFor();await G.p.getByRole('button',{name:'我准备好了'}).click();
+   await H.p.getByRole('button',{name:'开始演出'}).click();
+   await Promise.all([H,G].map(x=>x.p.locator('.mc-layout[data-phase="orient"]').waitFor()));
+  }
   r.push(await inGame(H.p)&&await inGame(G.p)?'进游戏✓':'进游戏✗');
   await H.p.waitForTimeout(1500);
   const low=await H.p.evaluate(js) as string[];if(low.length)r.push('低对比['+low.join('|')+']');
