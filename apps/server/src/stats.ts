@@ -96,13 +96,35 @@ export function createStats(secret: string | undefined) {
   const BEGIN = "<!--stats-json\n";
   const END = "\n-->";
 
-  async function load() {
+  /** 启动时是否已确认过仓库里有没有统计 Issue；没确认前不新建，免得网络一抖就多出一个空 Issue、把历史分成两半 */
+  let checked = false;
+
+  /** 按标题找统计 Issue：从最早的开始翻（统计 Issue 通常是最早建的），最多翻 10 页 */
+  async function findIssue(g: { token: string; repo: string }) {
+    for (let page = 1; page <= 10; page++) {
+      const r = await fetch(`https://api.github.com/repos/${g.repo}/issues?state=all&sort=created&direction=asc&per_page=100&page=${page}`, { headers: headers(g.token) });
+      if (!r.ok) throw new Error(`GitHub ${r.status}`);
+      const list = (await r.json()) as Array<{ number: number; title: string; body: string | null; pull_request?: unknown }>;
+      const hit = list.find((i) => i.title === TITLE && !i.pull_request);
+      if (hit) return hit;
+      if (list.length < 100) return null;
+    }
+    return null;
+  }
+
+  let loading: Promise<void> | null = null;
+  /** 同一时间只读一次，避免启动读取和保存时补读叠在一起、把旧数字加两遍 */
+  function load() {
+    loading ??= doLoad().finally(() => { loading = null; });
+    return loading;
+  }
+
+  async function doLoad() {
     const g = gh();
-    if (!g) return;
+    if (!g || checked) return;
     try {
-      const r = await fetch(`https://api.github.com/repos/${g.repo}/issues?state=all&per_page=50&creator=@me`, { headers: headers(g.token) }).catch(() => null);
-      const list: Array<{ number: number; title: string; body: string | null }> = r?.ok ? await r.json() : [];
-      const hit = list.find((i) => i.title === TITLE);
+      const hit = await findIssue(g);
+      checked = true;
       if (!hit) return;
       issueNumber = hit.number;
       const body = hit.body ?? "";
@@ -137,6 +159,9 @@ export function createStats(secret: string | undefined) {
   async function save() {
     const g = gh();
     if (!g || !dirty) return;
+    // 启动时没读成功（比如 GitHub 一时连不上）：先再读一次，确认没有旧 Issue 才新建
+    if (!checked) await load();
+    if (!checked) return;
     dirty = false;
     try {
       const body = JSON.stringify({ title: TITLE, body: render() });
