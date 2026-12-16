@@ -30,7 +30,7 @@ try{
  if(label==="使用"){
   await use.click();
   const pick=card.locator(".cr-cake-pick");
-  if(await pick.count()){await shot(a,"04_蛋糕卡选择");const first=pick.locator("button:not([disabled])").first();await first.click();}
+  if(await pick.count()){await shot(a,"04_蛋糕卡选择");const grid=pick.locator(".cr-cake-grid button:not([disabled])");const first=await grid.count()?grid.first():pick.locator("button:not([disabled])").first();await first.click();}
   await a.waitForTimeout(500);
   assert.equal(await a.locator(".cr-cake-dock b").innerText(),"0");
  }else{await tap(a,"收起");}

@@ -10,7 +10,7 @@ export const cakeUpgrades=["break","storage","destination"] as const;
 export type Upgrade=(typeof upgrades)[number]|(typeof cakeUpgrades)[number];
 export type CakeCard={uid:number;kind:CakeKind};
 /** moved：本回合移动过的店员；held：双人局「帮手」用过的自己店员（本回合不能再动）。 */
-export type CakeFx={x:("corners"|"special"|"coffee"|"occupied")[];diagonal:boolean;teleported:boolean;bonus:Count;moved?:number;held?:number;teleportedPawn?:number};
+export type CakeFx={x:("corners"|"special"|"coffee"|"occupied")[];diagonal:boolean;teleported:boolean;bonus:Count;moved?:number;held?:number;teleportedPawns?:number[]};
 /** 扩展规则书：原料不限量。给一个用不完的数，分杯也按这个上限校验。 */
 export const CAKE_SUPPLY=9999;
 export type CakeOptions={long?:boolean;pairs?:boolean;slots?:4|5};
@@ -259,7 +259,7 @@ function playCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"CAKE"}>){
     invariant(s.phase==="route","要在移动前用");
     invariant(Number.isInteger(a.pawn)&&p.pawns[a.pawn!]!==undefined&&validCell(a.cell!)&&!occupied(s,s.turn,-1,a.cell!),"请选一个空格");
     invariant(a.pawn!==fx.held,"这名店员本回合用来帮手，不能移动");
-    p.pawns[a.pawn!]=a.cell!;fx.teleported=true;fx.moved=a.pawn;fx.teleportedPawn=a.pawn;break;
+    p.pawns[a.pawn!]=a.cell!;fx.teleported=true;fx.moved=a.pawn;fx.teleportedPawns=[...(fx.teleportedPawns??[]),a.pawn!];break;
   }
   case "bloom":{
     const tab=p.orders.findIndex((t,i)=>i>0&&t.some(o=>o.uid===a.order));
@@ -270,7 +270,7 @@ function playCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"CAKE"}>){
   case "help":{
     // 规则书第 4 页：双人局也可以从自己本回合不移动的那名店员所在格拿。
     // 传送也算移动：传送过、或已经走过的店员都不能当帮手。
-    const own=s.seats.length===2?p.pawns.findIndex((c,i)=>c===a.cell&&i!==fx.moved&&i!==fx.teleportedPawn):-1;
+    const own=s.seats.length===2?p.pawns.findIndex((c,i)=>c===a.cell&&i!==fx.moved&&!fx.teleportedPawns?.includes(i)):-1;
     invariant(validCell(a.cell!)&&(s.seats.some((q,i)=>i!==s.turn&&q.pawns.includes(a.cell!))||own>=0),s.seats.length===2?"请选有别人店员、或自己本回合不动的店员所在的格":"请选一个有别人店员的格");
     if(own>=0&&!s.seats.some((q,i)=>i!==s.turn&&q.pawns.includes(a.cell!))){
       // 移动前用：这名店员就定为本回合不动。只剩它能动时不允许。

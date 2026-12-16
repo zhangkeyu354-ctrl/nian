@@ -152,4 +152,11 @@ describe("Coffee Rush · Piece of Cake",()=>{
   apply(s,me,{type:"ROUTE",pawn:1,cells:[6]});
   expect(()=>apply(s,me,{type:"CAKE",uid:901,cell:10})).toThrow();
  });
+ it("two teleports then Helping Hand: both teleported meeples count as moved",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[1,5];s.seats[1-me].pawns=[14,13];
+  hand(s,me,"teleport","teleport","help");
+  apply(s,me,{type:"CAKE",uid:900,pawn:0,cell:0});apply(s,me,{type:"CAKE",uid:901,pawn:1,cell:4});
+  apply(s,me,{type:"ROUTE",pawn:1,cells:[8]});
+  expect(()=>apply(s,me,{type:"CAKE",uid:902,cell:0})).toThrow();
+ });
 });
