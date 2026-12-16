@@ -45,6 +45,19 @@ export function cakePayment(p:Seat,cardsFirst:boolean){
  if(cardsFirst)orders=useOrders();
  return need>0?null:{orders,triples,assorted};
 }
+/** 升级能怎么付：常规 3 张完成单、能顶就顶、先用完成单再补卡，去掉重复。 */
+export function payOptions(p:Seat){
+ const list=[p.done.length>=3?{orders:3,triples:[] as number[][],assorted:[] as number[]}:null,cakePayment(p,false),cakePayment(p,true)].filter((x):x is NonNullable<typeof x>=>!!x);
+ const seen=new Set<string>();
+ return list.filter(x=>{const k=JSON.stringify([x.orders,x.triples.length,x.assorted.length]);if(seen.has(k))return false;seen.add(k);return true;});
+}
+export function UpgradePay({name,p,busy,pay,close}:{name:string;p:Seat;busy:boolean;pay:(x:NonNullable<ReturnType<typeof cakePayment>>)=>void;close:()=>void}){
+ const opts=payOptions(p);
+ return <Sheet><div className="cr-sheet-backdrop" aria-hidden="true" onClick={close}/><section className="cr-cake-sheet" role="dialog" aria-label={"升级"+name+"怎么付"}>
+  <header><b>升级「{name}」怎么付？</b><small>完成单每张 1 分；蛋糕卡、冲刺币不计分</small><button type="button" className="cr-sheet-close" onClick={close}>收起</button></header>
+  <ul>{opts.map((x,i)=>{const cards=x.triples.length*3+x.assorted.length;return <li key={i} data-tone={cards?"up":"order"}><span className="cr-cake-art" data-tone={cards?"up":"order"} aria-hidden="true"><b>{x.orders?x.orders+"单":"卡"}</b></span><span><strong>{payText(x)}</strong><small>{"交出 "+x.orders+" 张完成单（-"+x.orders+" 分）"+(cards?"、"+cards+" 张蛋糕卡":"")+(x.assorted.length?"、"+x.assorted.length+" 个冲刺币":"")}</small></span><button type="button" className="primary" disabled={busy} onClick={()=>{pay(x);close();}}>这样付</button></li>;})}</ul>
+ </section></Sheet>;
+}
 export function payText(pay:NonNullable<ReturnType<typeof cakePayment>>){
  return [pay.orders?pay.orders+" 单":"",pay.triples.length?"三拼"+(pay.triples.length>1?"×"+pay.triples.length:""):"",pay.assorted.length?"拼盘"+(pay.assorted.length>1?"×"+pay.assorted.length:""):""].filter(Boolean).join("+");
 }
@@ -83,7 +96,7 @@ function blocked(k:CakeKind,game:CrView,p:Seat,tray:Count){
  if(k==="review"&&p.rush<1)return "需要 1 个冲刺币";
  if(k==="rush"&&(p.cakes?.length??0)<3)return "还要另外 2 张蛋糕卡";
  if(k==="bloom"&&!p.orders.slice(1).some(t=>t.length))return "第 2–4 格没有订单";
- if(k==="help"&&!game.seats.some((q,i)=>i!==game.turn&&q.pawns.length))return "没有别人的店员";
+ if(k==="help"&&!game.seats.some((q,i)=>i!==game.turn&&q.pawns.length)&&game.seats.length!==2)return "没有别人的店员";
  return "";
 }
 
@@ -91,10 +104,13 @@ function Picker({k,card,game,p,tray,go,done}:{k:CakeKind;card:CakeCard;game:CrVi
  const [give,setGive]=useState<Count>({}),[get,setGet]=useState<Count>({}),[pawn,setPawn]=useState(0),[with_,setWith]=useState<number[]>([]);
  const use=(extra:object)=>{go({type:"CAKE",uid:card.uid,...extra} as CrAction);done();};
  const total=(b:Count)=>ingredients.reduce((n,x)=>n+count(b,x),0);
+ const fx=game.cake!.fx;
+ // 双人局：自己本回合不动的那名店员所在格也能帮手（移动前用的话，它这回合就不能动了）。
+ const mine=game.seats.length===2?p.pawns.flatMap((c,i)=>i!==fx.moved&&p.pawns.length>1?[{c,i}]:[]):[];
  const others=game.seats.flatMap((q,i)=>i===game.turn?[]:q.pawns);
  const used=new Set(game.seats.flatMap(q=>q.pawns));
  if(k==="any")return <div className="cr-cake-pick" role="group" aria-label="选一种原料">{ingredients.map(x=><button type="button" key={x} onClick={()=>use({ingredient:x})}>{names[x]}</button>)}</div>;
- if(k==="help")return <div className="cr-cake-pick" role="group" aria-label="选一个有别人店员的格">{[...new Set(others)].map(c=><button type="button" key={c} onClick={()=>use({cell:c})}>{names[grid[c]]} · {Math.floor(c/4)+1} 行 {c%4+1} 列</button>)}</div>;
+ if(k==="help")return <div className="cr-cake-pick" role="group" aria-label="选一个有别人店员的格">{[...new Set(others)].map(c=><button type="button" key={c} onClick={()=>use({cell:c})}>{names[grid[c]]} · 别人的店员</button>)}{mine.filter(m=>!others.includes(m.c)).map(m=><button type="button" key={"m"+m.c} onClick={()=>use({cell:m.c})}>{names[grid[m.c]]} · 我的店员 {m.i+1}{game.phase==="route"?"（本回合不动）":""}</button>)}</div>;
  if(k==="bloom")return <div className="cr-cake-pick" role="group" aria-label="选要提前的订单">{p.orders.flatMap((t,i)=>i?t.map(o=><button type="button" key={o.uid} onClick={()=>use({order:o.uid})}>{o.name} · 第 {i+1} 格</button>):[])}</div>;
  if(k==="teleport")return <div className="cr-cake-pick">{p.pawns.length>1&&<div className="cr-cake-pawns">{p.pawns.map((_,i)=><button type="button" key={i} aria-pressed={pawn===i} onClick={()=>setPawn(i)}>店员 {i+1}</button>)}</div>}<div className="cr-cake-grid" role="group" aria-label="选一个空格">{grid.map((x,c)=><button type="button" key={c} disabled={used.has(c)} onClick={()=>use({pawn,cell:c})}>{names[x]}</button>)}</div></div>;
  if(k==="rush"){
@@ -155,4 +171,4 @@ export function CakeDiscard({game,me,busy,go}:{game:CrView;me:number;busy:boolea
 }
 
 export const cakeImprove:Record<Upgrade,string>={occupied:"同格加倍",diagonal:"可斜走",corners:"四角加倍",special:"特色料加倍",break:"休息时间",storage:"储物格",destination:"终点加倍"};
-export const cakeRules="蛋糕扩展：拿订单时如果牌堆下一张是蛋糕背，就在刚拿的订单上放蛋糕；做完带蛋糕的订单抽 1 张蛋糕卡，蛋糕回到供给。自己回合出单前随时可以打蛋糕卡，也可以弃 2 张换 1 个冲刺币；回合结束最多留 3 张。升级从开局随机的几种里选，三拼和冲刺拼盘可以顶已完成的订单。原料不限量。";
+export const cakeRules=(pairs:boolean)=>"蛋糕扩展："+(pairs?"本局用「两杯一蛋糕」：第 1 格每收到第 2、4、6 张订单时，在这张上放蛋糕；":"拿订单时如果牌堆下一张是蛋糕背，就在刚拿的订单上放蛋糕；")+"做完带蛋糕的订单抽 1 张蛋糕卡，蛋糕回到供给。自己回合出单前随时可以打蛋糕卡，也可以弃 2 张换 1 个冲刺币；回合结束最多留 3 张。升级从开局随机的几种里选，三拼和冲刺拼盘可以顶已完成的订单，付法自己选。原料不限量。";

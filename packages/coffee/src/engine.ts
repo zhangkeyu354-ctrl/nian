@@ -9,7 +9,10 @@ export const upgrades=["occupied","diagonal","corners","special"] as const;
 export const cakeUpgrades=["break","storage","destination"] as const;
 export type Upgrade=(typeof upgrades)[number]|(typeof cakeUpgrades)[number];
 export type CakeCard={uid:number;kind:CakeKind};
-export type CakeFx={x:("corners"|"special"|"coffee"|"occupied")[];diagonal:boolean;teleported:boolean;bonus:Count};
+/** moved：本回合移动过的店员；held：双人局「帮手」用过的自己店员（本回合不能再动）。 */
+export type CakeFx={x:("corners"|"special"|"coffee"|"occupied")[];diagonal:boolean;teleported:boolean;bonus:Count;moved?:number;held?:number};
+/** 扩展规则书：原料不限量。给一个用不完的数，分杯也按这个上限校验。 */
+export const CAKE_SUPPLY=9999;
 export type CakeOptions={long?:boolean;pairs?:boolean;slots?:4|5};
 export type CakeState={deck:CakeCard[];discard:CakeCard[];tokens:number;tiles:Upgrade[];slots:number;pairs:boolean;long:boolean;fx:CakeFx};
 export type Order={uid:number;name:string;needs:Count;feature:boolean;easy?:boolean;exp?:boolean;cake?:boolean};
@@ -45,7 +48,7 @@ export function setup(n:number,fair:boolean,pick:(max:number)=>number,startingSe
     const tiles=shuffle<Upgrade>([...upgrades,...cakeUpgrades]).slice(0,slots);
     s.cake={deck:cards,discard:[],tokens:CAKE_TOKENS,tiles,slots,pairs:!!cake.pairs,long:!!cake.long,fx:freshFx()};
     // 扩展规则书：原料不限量（用完可拿别的东西代替）。
-    s.supply=Object.fromEntries(ingredients.map(k=>[k,99]));
+    s.supply=Object.fromEntries(ingredients.map(k=>[k,CAKE_SUPPLY]));
   }
   s.seats.forEach((p,i)=>{
     give(s,i,fair?easy[i]:s.deck.pop()!,0);
@@ -85,7 +88,7 @@ export function preview(s:Pick<CoffeeState,"seats"|"supply"|"turn">&{cake?:{fx:C
   invariant(Array.isArray(cells)&&cells.length<=3+p.rush,"步数超过可用冲刺");
   const supply={...s.supply}, tray:Count={};
   let prev=p.pawns[pawn];
-  for(const c of cells){
+  for(const [step,c] of cells.entries()){
     invariant(validCell(c),"位置无效");
     const dx=Math.abs(c%4-prev%4),dy=Math.abs(Math.floor(c/4)-Math.floor(prev/4));
     invariant(dx+dy===1||(diagonal&&dx===1&&dy===1),"只能移动到相邻原料格");
@@ -96,7 +99,8 @@ export function preview(s:Pick<CoffeeState,"seats"|"supply"|"turn">&{cake?:{fx:C
     if(corner){if(p.upgrades.includes("corners"))n*=2;n*=extra("corners");}
     if(special){if(p.upgrades.includes("special"))n*=2;n*=extra("special");}
     if(key==="coffee")n*=extra("coffee");
-    if(c===cells.at(-1)&&p.upgrades.includes("destination"))n*=2;
+    // 终点加倍只算最后停下的那一步（路线中途经过同一格不算）。
+    if(step===cells.length-1&&p.upgrades.includes("destination"))n*=2;
     const actual=Math.min(n,count(supply,key));sum(supply,key,-actual);sum(tray,key,actual);prev=c;
   }
   return {supply,tray,cost:Math.max(0,cells.length-3),blocked:occupied(s,s.turn,pawn,prev)};
@@ -138,10 +142,11 @@ function finish(s:CoffeeState){
     s.turnReport={...s.turnReport!,rescue};s.last="大家都没有小票，轮到的人从牌堆补 1 单";
   }
 }
-function validBag(v:unknown):v is Count {
+function validBag(v:unknown,max=18):v is Count {
  if(!v||typeof v!=="object"||Array.isArray(v))return false;
- return Object.entries(v).every(([k,n])=>ingredients.includes(k as Ingredient)&&typeof n==="number"&&Number.isInteger(n)&&n>=0&&n<=18);
+ return Object.entries(v).every(([k,n])=>ingredients.includes(k as Ingredient)&&typeof n==="number"&&Number.isInteger(n)&&n>=0&&n<=max);
 }
+const bagMax=(s:CoffeeState)=>s.cake?CAKE_SUPPLY:18;
 export function apply(s:CoffeeState,seat:number,a:Move){
  invariant(seat===s.turn&&s.phase!=="finished","现在不是你的回合");
  invariant(a&&typeof a==="object","操作无效");
@@ -160,18 +165,19 @@ p.pawns.push(a.cell);take(s,p.cups[a.cup],grid[a.cell],1);
   p.upgrades.push(a.pick);s.discard.push(...p.done.splice(0,3));s.locked=true;s.last="完成三单换取了新能力";return;
  case "ROUTE":{
   invariant(s.phase==="route"&&Array.isArray(a.cells)&&a.cells.length>=1,"至少移动一步");
+  invariant(!s.cake||s.cake.fx.held!==a.pawn,"这名店员本回合用来帮手，不能移动");
   const result=preview(s,a.pawn,a.cells);
   invariant(!result.blocked,"可以经过其他棋子，但不能停在上面");
   p.pawns[a.pawn]=a.cells.at(-1)!;p.rush-=result.cost;s.bank+=result.cost;
   s.tray=result.tray;s.supply=result.supply;
-  if(s.cake){for(const k of ingredients)sum(s.tray,k,count(s.cake.fx.bonus,k));s.cake.fx.bonus={};s.tray=tidy(s.tray);}s.phase="pour";s.last="原料已放上托盘";return;
+  if(s.cake){s.cake.fx.moved=a.pawn;for(const k of ingredients)sum(s.tray,k,count(s.cake.fx.bonus,k));s.cake.fx.bonus={};s.tray=tidy(s.tray);}s.phase="pour";s.last="原料已放上托盘";return;
  }
  case "POUR":
-  invariant(s.phase==="pour"&&Array.isArray(a.plan)&&Array.isArray(a.empty)&&a.plan.length===3&&a.empty.length===3&&a.plan.every(validBag)&&a.empty.every(x=>typeof x==="boolean"),"分杯数据无效");
+  invariant(s.phase==="pour"&&Array.isArray(a.plan)&&Array.isArray(a.empty)&&a.plan.length===3&&a.empty.length===3&&a.plan.every(b=>validBag(b,bagMax(s)))&&a.empty.every(x=>typeof x==="boolean"),"分杯数据无效");
   {
   // 储物升级：托盘和储物格里的原料一起分，剩下最多 2 份可以留进储物格，其余丢回供给。
   const store=a.store??{}, stored=p.storage??{};
-  invariant(validBag(store),"储物数据无效");
+  invariant(validBag(store,bagMax(s)),"储物数据无效");
   const keep=ingredients.reduce((n,k)=>n+count(store,k),0);
   invariant(keep===0||p.upgrades.includes("storage")&&keep<=2,"储物格最多存 2 份原料");
   invariant(ingredients.every(k=>a.plan.reduce((n,b)=>n+count(b,k),0)+count(store,k)<=count(s.tray,k)+count(stored,k)),"托盘没有这么多原料");
@@ -239,7 +245,7 @@ function playCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"CAKE"}>){
   case "any": gain(ing(a.ingredient));break;
   case "swap":{
     invariant(s.phase==="pour","在分杯时，从托盘弃 3 份原料");
-    invariant(validBag(a.give)&&validBag(a.get),"请选要弃和要换的原料");
+    invariant(validBag(a.give,CAKE_SUPPLY)&&validBag(a.get,CAKE_SUPPLY),"请选要弃和要换的原料");
     const out=ingredients.reduce((n,x)=>n+count(a.give!,x),0), inn=ingredients.reduce((n,x)=>n+count(a.get!,x),0);
     invariant(out===3&&inn===2,"弃 3 份，换 2 份");
     invariant(ingredients.every(x=>count(a.give!,x)<=count(s.tray,x)),"托盘没有这些原料");
@@ -252,7 +258,8 @@ function playCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"CAKE"}>){
   case "teleport":{
     invariant(s.phase==="route","要在移动前用");
     invariant(Number.isInteger(a.pawn)&&p.pawns[a.pawn!]!==undefined&&validCell(a.cell!)&&!occupied(s,s.turn,-1,a.cell!),"请选一个空格");
-    p.pawns[a.pawn!]=a.cell!;fx.teleported=true;break;
+    invariant(a.pawn!==fx.held,"这名店员本回合用来帮手，不能移动");
+    p.pawns[a.pawn!]=a.cell!;fx.teleported=true;fx.moved=a.pawn;break;
   }
   case "bloom":{
     const tab=p.orders.findIndex((t,i)=>i>0&&t.some(o=>o.uid===a.order));
@@ -261,7 +268,13 @@ function playCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"CAKE"}>){
     p.orders[tab]=p.orders[tab].filter(x=>x!==o);p.orders[0].push(o);break;
   }
   case "help":{
-    invariant(validCell(a.cell!)&&s.seats.some((q,i)=>i!==s.turn&&q.pawns.includes(a.cell!)),"请选一个有别人店员的格");
+    // 规则书第 4 页：双人局也可以从自己本回合不移动的那名店员所在格拿。
+    const own=s.seats.length===2?p.pawns.findIndex((c,i)=>c===a.cell&&i!==fx.moved):-1;
+    invariant(validCell(a.cell!)&&(s.seats.some((q,i)=>i!==s.turn&&q.pawns.includes(a.cell!))||own>=0),s.seats.length===2?"请选有别人店员、或自己本回合不动的店员所在的格":"请选一个有别人店员的格");
+    if(own>=0&&!s.seats.some((q,i)=>i!==s.turn&&q.pawns.includes(a.cell!))){
+      // 移动前用：这名店员就定为本回合不动。只剩它能动时不允许。
+      if(s.phase==="route"){invariant(p.pawns.length>1,"至少要留一名店员移动");fx.held=own;}
+    }
     gain(grid[a.cell!]);break;
   }
   case "review":

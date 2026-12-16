@@ -102,4 +102,28 @@ describe("Coffee Rush · Piece of Cake",()=>{
   expect(p.storage).toEqual({ice:1});
   const cards=p.cakes!.length;apply(s,me,{type:"END"});expect(p.cakes!.length).toBe(cards+1);
  });
+ it("2 players: Helping Hand may use your own meeple that does not move this turn (rulebook p4)",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[0,5];s.seats[1-me].pawns=[14,13];
+  hand(s,me,"help","help");
+  apply(s,me,{type:"CAKE",uid:900,cell:5});expect(s.cake!.fx.bonus).toEqual({milk:1});expect(s.cake!.fx.held).toBe(1);
+  expect(()=>apply(s,me,{type:"ROUTE",pawn:1,cells:[6]})).toThrow();
+  apply(s,me,{type:"ROUTE",pawn:0,cells:[1]});
+  expect(()=>apply(s,me,{type:"CAKE",uid:901,cell:1})).toThrow();
+  apply(s,me,{type:"CAKE",uid:901,cell:5});expect(s.tray).toMatchObject({milk:2});
+  const three=place(cake(3));const q=three.seats[three.turn];q.pawns=[5];hand(three,three.turn,"help");
+  expect(()=>apply(three,three.turn,{type:"CAKE",uid:900,cell:5})).toThrow();
+ });
+ it("stacked doubles can take 32 coffee and pour them into one cup (rulebook p4)",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[2,1];s.seats[1-me].pawns=[14,13];
+  p.upgrades=["corners","destination"];hand(s,me,"x-corners","x-coffee","x-corners");
+  s.seats[me].pawns=[2,7];
+  for(const uid of [900,901,902])apply(s,me,{type:"CAKE",uid});
+  apply(s,me,{type:"ROUTE",pawn:0,cells:[3]});expect(s.tray).toEqual({coffee:32});
+  apply(s,me,{type:"POUR",plan:[{coffee:32},{},{}],empty:[true,false,false]});
+  expect(p.cups[0]).toMatchObject({coffee:32});
+ });
+ it("destination doubles only the final step, not earlier visits to the same cell",()=>{
+  const s=place(cake(3));const me=s.turn,p=s.seats[me];p.pawns=[6];s.seats.forEach((q,i)=>{if(i!==me)q.pawns=[i===0?12:13];});
+  p.upgrades=["destination"];expect(preview(s,0,[7,6,7]).tray).toEqual({water:3,ice:1});
+ });
 });
