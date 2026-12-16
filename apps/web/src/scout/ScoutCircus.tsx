@@ -8,7 +8,6 @@ import "./circus.css";
 type Conn=ReturnType<typeof useScoutRoom>;
 const themes=["#f1aa78","#f0cf78","#9fd9c2","#70bacb","#bcace8","#ef9aa2","#d87899","#afca86","#ffca85","#f0926f"];
 const words=["转伞","巡鼓","抛铃","走索","旋帽","小丑","飞环","暖场","彩带","群星"];
-const marks=["◒","∴","✦","⚑","◈","◐","◎","⁕","✶","✷"];
 function Icon({kind}:{kind:"arrow"|"cards"|"ticket"|"rotate"|"sound"|"close"|"show"|"scout"|"rules"|"left"|"right"|"team"}){
  const p={arrow:"M5 12h13m-5-5 5 5-5 5",cards:"M6 4h11v15H6zM11 2h9v14",ticket:"M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM15 7v10",rotate:"M4 9a8 8 0 1 1 0 6M4 4v5h5",sound:"M3 9h4l5-4v14l-5-4H3zm12-1a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14",close:"m6 6 12 12M18 6 6 18",show:"m12 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2zm7 15v5m-2.5-2.5h5",scout:"m3 15 7-4m4-4 7-4M10 7h4v4h-4zM4 19h16",rules:"M4 5h7c2 0 2 2 2 2s1-2 3-2h4v14h-5c-2 0-2 1-2 1s-1-1-3-1H4zm9 2v13",left:"m15 5-7 7 7 7",right:"m9 5 7 7-7 7",team:"M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3 3 0 1 0-1-6M2 20c0-8 12-8 12 0m2-6c4 0 6 2 6 6"};
  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={p[kind]}/></svg>
@@ -34,13 +33,33 @@ function BackFan({count}:{count:number}){
 function CardFace({card,selected=false}:{card:Card;selected?:boolean}){
  const a=card.up-1,b=card.down-1;
  return <span className={"mc-card"+(selected?" chosen":"")} style={{"--mc-up":themes[a],"--mc-down":themes[b]} as React.CSSProperties} aria-hidden="true">
-  <span className="mc-card-head"><strong>{card.up}</strong><small>{words[a]}</small><i>{marks[a]}</i></span>
-  <svg className="mc-seam" viewBox="0 0 84 100" preserveAspectRatio="none"><path d="M0 58C21 58 26 43 45 42 61 40 67 26 84 27V100H0Z" fill="var(--mc-down)"/><path d="M0 61c22 0 27-15 46-16 20-3 22-14 38-15" fill="none" stroke="currentColor" opacity=".14" strokeWidth="1"/></svg>
-  <span className="mc-card-mark"><Emblem n={a}/></span><span className="mc-card-foot"><b>{card.down}</b><small>{words[b]}</small></span>
+  <span className="mc-card-numbers"><strong>{card.up}</strong><span><small>备</small><b>{card.down}</b></span></span>
+  <svg className="mc-seam" viewBox="0 0 84 100" preserveAspectRatio="none" aria-hidden="true">
+   <path d="M0 61L84 46V100H0Z" fill="var(--mc-down)"/><path d="M0 64L84 49" fill="none" stroke="currentColor" opacity=".25" strokeWidth="1" strokeDasharray="2 2"/>
+  </svg>
+  <span className="mc-card-mark"><Emblem n={a}/></span>
+  <span className="mc-card-foot"><strong>{words[a]}</strong><small>{words[b]}</small></span>
  </span>
 }
 function Badge({name,num}: {name:string;num:number}){
  return <span className="mc-avatar" style={{"--mc-badge":themes[(num*2+1)%10]} as React.CSSProperties}>{name.trim().at(0)||"席"}</span>
+}
+type XY={x:number;y:number};
+const runningCues=new WeakMap<HTMLElement,Animation>();
+function cue(node:HTMLElement|null|undefined,kind:string,keyframes:Keyframe[],ms:number){
+ if(!node||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ runningCues.get(node)?.cancel();
+ node.dataset.scoutFx=kind;
+ const a=node.animate(keyframes,{duration:ms,easing:"cubic-bezier(.21,.68,.21,1)"});
+ runningCues.set(node,a);
+}
+function fly(node:HTMLElement|null,kind:string,from:XY,to:XY,ms=295){
+ const p=(x:number,y:number,k:number,r:number)=>`translate(${x}px,${y}px) translate(-50%,-50%) rotate(${r}deg) scale(${k})`;
+ cue(node,kind,[
+  {visibility:"visible",opacity:.94,transform:p(from.x,from.y,1,-7)},
+  {visibility:"visible",opacity:.88,offset:.72,transform:p(from.x+(to.x-from.x)*.78,from.y+(to.y-from.y)*.68-15,.84,7)},
+  {visibility:"visible",opacity:0,transform:p(to.x,to.y,.57,0)},
+ ],ms)
 }
 let audio:AudioContext|null=null;
 function tone(kind:string,enabled:boolean){
@@ -76,11 +95,17 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const s=room.snapshot!,v=s.view!,me=s.mySeat,host=me!==null&&s.players[me]?.id===s.hostId;
  const yours=me===v.active&&v.phase==="play",enabled=yours&&room.online&&!room.pending;
  const [flip,setFlip]=useState(false),[focus,setFocus]=useState<number|null>(null);
- const [range,pick]=useState<[number,number]|null>(null);
+ const [picked,pick]=useState<[number,number]|null>(null);
+ const range: [number,number]|null=picked?[Math.min(...picked),Math.max(...picked)]:null;
  const [storedDraft,rememberDraft]=useState<{kind:"scout"|"both";end?:"left"|"right";flip:boolean;slot?:number;revision?:number}|null>(null);
  const draft=storedDraft?.revision===v.revision&&yours?storedDraft:null;
  const setDraft=(next:typeof storedDraft)=>rememberDraft(next?{...next,revision:v.revision}:null);
- const tableRef=useRef<HTMLDivElement>(null); const flightRef=useRef<HTMLDivElement>(null); const motionRevision=useRef(v.revision);const previous=useRef(v.revision);const eventPhase=useRef(v.phase);
+ const tableRef=useRef<HTMLDivElement>(null);const flightRef=useRef<HTMLDivElement>(null);
+ const entryFlight=useRef<HTMLDivElement>(null);const collectFlight=useRef<HTMLDivElement>(null);const coinFlight=useRef<HTMLDivElement>(null);
+ const stageStripRef=useRef<HTMLDivElement>(null);
+ const tableMemory=useRef<{rev:number;cards:{id:string;pt:XY}[]}|null>(null);
+ const [publicEdge,setPublicEdge]=useState<{rev:number;side:"左端"|"右端"}|null>(null);
+ const previous=useRef(v.revision);const eventPhase=useRef(v.phase);
  const scrollRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{
   // Qualified author/round updates also close any positional preview, never preserve a stale slot.
@@ -93,27 +118,47 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
   previous.current=v.revision;eventPhase.current=v.phase
  },[v.revision,v.phase,sound]);
  useLayoutEffect(()=>{
+  const table=tableRef.current,layout=table?.closest<HTMLElement>(".mc-layout");
+  const before=tableMemory.current;
+  if(!table||!layout||v.phase!=="play"){
+   for(const node of [flightRef.current,entryFlight.current,collectFlight.current,coinFlight.current])if(node)runningCues.get(node)?.cancel();
+   return;
+  }
+  const box=layout.getBoundingClientRect();
+  const center=(item:Element):XY=>{
+   const a=item.getBoundingClientRect();
+   return {x:a.left+a.width/2-box.left,y:a.top+a.height/2-box.top};
+  };
+  tableMemory.current={rev:v.revision,cards:[...table.querySelectorAll<HTMLElement>("[data-id]")].map(card=>({id:card.dataset.id!,pt:center(card)}))};
   const e=v.event;
-  if(v.revision===motionRevision.current)return;
-  motionRevision.current=v.revision;
-  if(v.phase!=="play"||!e||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  const obj=flightRef.current,stage=tableRef.current;
-  const animateRecruit=e.kind!=="show";
-  const actorIsMine=e.actor===me;
-  const refTable=stage?.closest<HTMLElement>(".mc-layout");
-  const aim=e.card&&actorIsMine?scrollRef.current?.querySelector<HTMLElement>('.mc-hand-card[data-id="'+e.card.id+'"]')??scrollRef.current:
-    refTable?.querySelector<HTMLElement>('.mc-seat[data-seat="'+e.actor+'"]');
-  if(!obj||!stage||!refTable||!aim||(!animateRecruit&&!e.captured))return;
-  const layout=refTable.getBoundingClientRect(),src=stage.getBoundingClientRect(),dst=aim.getBoundingClientRect(),shelf=scrollRef.current?.getBoundingClientRect();
-  const tx=e.card&&actorIsMine&&shelf?Math.max(shelf.left+22,Math.min(shelf.right-22,dst.left+dst.width/2)):dst.left+dst.width/2;
-  const sx=src.left+src.width/2,sy=src.top+src.height/2;
-  const x=sx-layout.left,y=sy-layout.top,dx=tx-sx,dy=dst.top+dst.height/2-sy;
-  const a=obj.animate([
-   {visibility:"visible",opacity:.96,transform:`translate(${x}px,${y}px) translate(-50%,-50%) rotate(-12deg) scale(1)`},
-   {visibility:"visible",opacity:.88,offset:.7,transform:`translate(${x+dx*.82}px,${y+dy*.63-26}px) translate(-50%,-50%) rotate(10deg) scale(.86)`},
-   {visibility:"visible",opacity:0,transform:`translate(${x+dx}px,${y+dy}px) translate(-50%,-50%) rotate(0) scale(.44)`}
-  ],{duration:315,easing:"cubic-bezier(.21,.65,.22,1)"});
-  return ()=>a.cancel();
+  if(!e||!before||before.rev===v.revision)return;
+  const actorIsMine=e.actor===me,scouted=e.kind!=="show";
+  const seat=(i:number)=>layout.querySelector<HTMLElement>('.mc-seat[data-seat="'+i+'"]');
+  const fromStage=center(table), actorSeat=seat(e.actor);
+  const known=before.rev+1===v.revision?before.cards:[];
+  // Only infer a public end from two successive, public stage lists. A combined show replaces that list,
+  // so for observers it deliberately stays neutral. The participant can animate their own full receipt.
+  const missing=e.kind==="scout"?known.filter(c=>!v.stage.some(next=>next.id===c.id)):[];
+  const sole=missing.length===1?missing[0]:undefined;
+  if(sole&&known.length>1){
+   if(sole.id===known[0]!.id)setPublicEdge({rev:v.revision,side:"左端"});
+   else if(sole.id===known.at(-1)!.id)setPublicEdge({rev:v.revision,side:"右端"});
+  }
+  const taken=e.card&&actorIsMine?known.find(c=>c.id===e.card!.id):sole;
+  if(scouted){
+   const chosen=e.card&&actorIsMine?scrollRef.current?.querySelector<HTMLElement>('.mc-hand-card[data-id="'+e.card.id+'"]')??scrollRef.current:actorSeat;
+   if(chosen){
+    const dest=center(chosen),rail=actorIsMine?scrollRef.current?.getBoundingClientRect():undefined;
+    if(rail)dest.x=Math.min(rail.right-box.left-19,Math.max(rail.left-box.left+19,dest.x));
+    fly(flightRef.current,actorIsMine?"recruit-own":"recruit-public",taken?.pt??fromStage,dest,283);
+   }
+   const paid=e.original===undefined?undefined:seat(e.original);
+   if(paid&&v.n>2)fly(coinFlight.current,"ticket-earned",taken?.pt??fromStage,center(paid),266);
+  }
+  if(e.kind!=="scout"){
+   if(actorSeat)fly(entryFlight.current,"show-from-seat",center(actorSeat),fromStage,225);
+   if(e.captured&&actorSeat)fly(collectFlight.current,"collect-old-show",fromStage,center(actorSeat),300);
+  }
  },[v.revision,me,v.phase]);
  const possible=!!v.stage.length&&v.owner!==me&&(v.n>2||me!==null&&v.tickets[me]!>0);
  const edge=draft?.end&&v.stage[draft.end==="left"?0:v.stage.length-1];
@@ -126,14 +171,18 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
   if(b.left<a.left+6||b.right>a.right-6){
    rail.scrollLeft+=b.left+b.width/2-a.left-a.width/2;
   }
+  cue(inserted.querySelector<HTMLElement>(".mc-card"),"slot-preview",[{transform:"translateY(-3px)",opacity:.78},{transform:"none",opacity:1}],167);
  },[draft?.slot,preview?.card.id]);
+ useLayoutEffect(()=>{if(draft?.end&&scrollRef.current)scrollRef.current.scrollLeft=0},[draft?.end]);
  const hand=v.phase==="orient"&&flip&&me!==null&&!v.ready[me]?turnHand(v.hand):preview?.hand??v.hand;
  const selected=range?hand.slice(range[0],range[1]+1):[];
  const valid=selected.length>0&&beats(selected,preview?.rest??v.stage);
- const verdict=range?!rank(selected)?"选中的牌须同点数，或按顺序连续":valid?("可演出 "+selected.length+" 张"):"压不过当前舞台":draft?.kind==="both"&&preview?"选一个演出区间，或改为只挖角":"先点一张牌，再点另一端选出整组";
- const choose=(i:number,extend=false)=>{
+ const verdict=range?!rank(selected)?"选中的牌须同点数，或按顺序连续":valid?("可演出 "+selected.length+" 张"):"压不过当前舞台":
+  draft?!draft.end?"先点舞台的左端或右端":!preview?"点手牌间的 ＋，也可以用左右按钮选插位":draft.kind==="scout"?"检查新牌的朝向和位次，再确认挖角":"选相邻手牌演出，或改为只挖角":
+  "先点一张牌，再点另一端选出整组";
+ const choose=(i:number,extend=false,from=i)=>{
   if(!enabled||draft?.kind==="scout"||draft?.kind==="both"&&!preview)return;
-  pick(r=>r?(r[0]===r[1]||extend?[Math.min(r[0],i),Math.max(r[0],i)]:[i,i]):[i,i])
+  pick(r=>extend?[r?.[0]??from,i]:r&&r[0]===r[1]?[r[0],i]:[i,i])
  };
  const act=(a:ScoutAction)=>void room.act(a);
  const finishScout=(both:boolean)=>{
@@ -145,18 +194,29 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const setSlot=(i:number)=>{
   if(!draft)return;const slot=Math.max(0,Math.min(v.hand.length,i));
   setDraft({...draft,slot});pick(null);
-  const target=scrollRef.current?.querySelector<HTMLElement>('[data-gap="'+slot+'"]');target?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"})
  };
- const loading=room.pending?"正在送牌…":!room.online?"正在恢复连接":null;
+ const loading=room.pending?"动作已发送 · 等牌桌确认…":!room.online?"正在恢复连接":null;
+ const focusEdge=draft?.end&&edge;
+ const twist=()=>{
+  if(!draft)return;
+  setDraft({...draft,flip:!draft.flip});pick(null);
+  cue(stageStripRef.current?.querySelector<HTMLElement>(".mc-strip-value")??tableRef.current?.querySelector<HTMLElement>(".mc-stage-card.marked .mc-card"),"recruit-flip",[{transform:"rotateY(-32deg)",opacity:.75},{transform:"none",opacity:1}],190);
+ };
+ const roleReady=()=>{
+  setFlip(x=>!x);
+  cue(scrollRef.current,"whole-hand-flip",[{transform:"perspective(600px) rotateX(-15deg)",opacity:.78},{transform:"none",opacity:1}],225);
+ };
  const result=v.history.at(-1);
  const chair=(n:number)=>s.players[n]?.name??"空座";
  const stageRank=rank(v.stage);
- return <div className="mc-layout" data-phase={v.phase} data-round={v.round} data-revision={v.revision}>
+ return <div className="mc-layout" data-phase={v.phase} data-scout-draft={draft?.end?(preview?"preview":"slot"):draft?"edge":undefined} onKeyDown={e=>{
+  if(e.key==="Escape"&&yours&&(draft||range)){e.preventDefault();setDraft(null);pick(null)}
+ }} data-round={v.round} data-revision={v.revision}>
   <aside className="mc-roster" aria-label="玩家席位">
    <div className="mc-side-label"><Icon kind="team"/> 演出名单</div>
    {s.players.map((p,i)=><button type="button" key={p.id} data-seat={i} aria-expanded={focus===i} onClick={()=>setFocus(old=>old===i?null:i)} className={"mc-seat"+(v.active===i&&v.phase==="play"?" turn":"")+(i===me?" mine":"")} aria-label={p.name+"，"+v.counts[i]+"张牌，"+v.points[i]+"分"}>
     <Badge name={p.name} num={i}/><span><strong>{p.name}{i===me&&<em>你</em>}</strong><small>{!p.connected?"暂离":v.phase==="orient"?v.ready[i]?"已就绪":"选方向":i===v.active&&v.phase==="play"?"轮到演出":i===v.owner?"当前组主":"候场"}</small></span>
-    <span className="mc-seat-num"><b>{v.points[i]}</b><small>{v.counts[i]} 张</small></span>
+    <span className="mc-seat-num"><b>{v.points[i]}</b><small>{v.counts[i]} 张</small><span className="mc-inventory"><BackFan count={v.counts[i]!}/><i aria-hidden="true" title="挖角券">{v.tickets[i]}</i></span></span>
    </button>)}
    {focus!==null&&<div className="mc-seat-detail"><strong>{chair(focus)}</strong><span>手牌 {v.counts[focus]} · 收牌 {v.takes[focus]} · 券 {v.tickets[focus]} · 总分 {v.points[focus]}</span><button onClick={()=>setFocus(null)} aria-label="关闭席位详情"><Icon kind="close"/></button></div>}
   </aside>
@@ -166,20 +226,19 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     <h1>今晚，用哪一面登台？</h1>
     <p>整叠转过来，手牌从另一端排起。确定后，本轮不能再翻整手或改序。</p>
     <div className="mc-orient-controls">
-     {me!==null&&!v.ready[me]?<><button className="mc-dark-btn" onClick={()=>setFlip(x=>!x)}><Icon kind="rotate"/> 整手掉转</button><button className="mc-primary" disabled={!room.online||room.pending} onClick={()=>act({type:"LOCK",flip})}>锁定方向 <Icon kind="arrow"/></button></>:<span role="status">等演员检查好手牌 · {v.ready.filter(Boolean).length}/{v.n}</span>}
+     {me!==null&&!v.ready[me]?<><button className="mc-dark-btn" onClick={roleReady}><Icon kind="rotate"/> 整手掉转</button><button className="mc-primary" disabled={!room.online||room.pending} onClick={()=>act({type:"LOCK",flip})}>锁定方向 <Icon kind="arrow"/></button></>:<span role="status">等演员检查好手牌 · {v.ready.filter(Boolean).length}/{v.n}</span>}
     </div>
    </div>}
-   {v.phase==="play"&&<div className={"mc-stage"+(yours?" yours":"")}>
+   {v.phase==="play"&&<div className={"mc-stage"+(yours?" yours":"")+(focusEdge?" compressed-draft":"")}>
+    {focusEdge&&draft&&<div className="mc-draft-stage-strip" ref={stageStripRef}>
+     <div><small>已选舞台{draft.end==="left"?"左端":"右端"}</small><b className="mc-strip-value">主 {draft.flip?focusEdge.down:focusEdge.up} · 备 {draft.flip?focusEdge.up:focusEdge.down}</b></div>
+     <button className="mc-dark-btn" type="button" onClick={()=>{setDraft({kind:draft.kind,flip:false});pick(null)}}>重选牌端</button>
+    </div>}
     <div className="mc-stage-meta">
      <div><small>台上演出</small><h2>{v.stage.length&&v.owner!==null?chair(v.owner):"舞台等开场"}</h2></div>
-     <span className={"mc-turn"+(yours?" self":"")}>{yours?"轮到你":chair(v.active)+" 的回合"}</span>
+     <span className={"mc-turn"+(yours?" self":"")} key={v.active}>{yours?"轮到你":chair(v.active)+" 的回合"}</span>
     </div>
-    <div className="mc-companions" aria-label="对手手牌数量">
-     {s.players.map((p,i)=>i!==me&&<button type="button" key={p.id} className={"mc-companion"+(i===v.active?" turn":"")} onClick={()=>setFocus(old=>old===i?null:i)} aria-label={p.name+"还有 "+v.counts[i]+" 张"}>
-      <BackFan count={v.counts[i]!}/><span>{p.name}</span><i aria-hidden="true">{v.tickets[i]}</i>
-     </button>)}
-    </div>
-    <div className="mc-table-well">
+    <div className="mc-table-well" data-stage-density={v.stage.length>3?"many":"short"} style={{"--mc-stage-n":Math.max(1,v.stage.length)} as React.CSSProperties}>
     <div className="mc-table-cards" ref={tableRef} aria-label="当前演出组合">
      {v.stage.length?v.stage.map((card,i)=>{
       const side=i===0?"left":i===v.stage.length-1?"right":undefined;
@@ -191,7 +250,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     {stageRank&&<span className="mc-rank">{stageRank.n} 张{stageRank.n>1?" · "+(stageRank.same?"同点":"顺连"):"单牌"}</span>}
     </div>
     {v.event&&<div className="mc-event" key={v.revision} aria-live="polite">
-     {v.event.kind==="show"?"演出":v.event.kind==="scout"?"挖角":"挖角并演出"} · {chair(v.event.actor)} {v.event.played?.length?"上台 "+v.event.played.length+" 张":v.n===2?"花 1 券，还是同一人":v.event.original!==undefined?chair(v.event.original)+" +1 券":""}
+     {v.event.kind==="show"?"演出":v.event.kind==="scout"?"挖角":"挖角并演出"} · {chair(v.event.actor)} {publicEdge?.rev===v.revision?"从"+publicEdge.side+"取牌 · ":""}{v.event.played?.length?"上台 "+v.event.played.length+" 张":v.n===2?"花 1 券，还是同一人":v.event.original!==undefined?chair(v.event.original)+" +1 券":""}
      {!!v.event.captured&&<span className="mc-collect"><Icon kind="cards"/> 收下 {v.event.captured} 张</span>}
     </div>}
    </div>}
@@ -199,8 +258,11 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     {v.event?.card&&v.event.actor===me?<CardFace card={v.event.card}/>:v.event&&v.event.kind!=="show"?
       <span className="mc-flight-back" data-motion="public-recruit">✦</span>:<Icon kind="cards"/>}
    </div>
+   <div className="mc-flight mc-show-flight" ref={entryFlight} aria-hidden="true"><span>✶</span></div>
+   <div className="mc-flight mc-collect-flight" ref={collectFlight} aria-hidden="true"><Icon kind="cards"/></div>
+   <div className="mc-flight mc-ticket-flight" ref={coinFlight} aria-hidden="true"><span>+1</span></div>
    {(v.phase==="score"||v.phase==="over")&&result&&<div className="mc-score" data-testid="scout-score">
-    <span className="mc-kicker">谢幕 · {v.round}/{v.n}</span>
+    <span className="mc-kicker"><span aria-hidden="true">✦</span> 谢幕 · {v.round}/{v.n}</span>
     <h1>{v.phase==="over"?(winners(v.points).length>1?"并列冠军":"今晚的冠军"):"第 "+v.round+" 幕落幕"}</h1>
     {v.phase==="over"&&<strong className="mc-winner">{winners(v.points).map(chair).join("、")}</strong>}
     <p>{chair(result.by)}{result.why==="wentOut"?"演完了手中最后一张牌":"的演出没有被压过，本轮免扣余牌"}</p>
@@ -212,21 +274,30 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     :host&&v.phase==="over"&&!s.party?<button className="mc-primary" disabled={room.pending||!room.online} onClick={()=>act({type:"REMATCH"})}>原房号再来一局 <Icon kind="arrow"/></button>
     :<small>{v.phase==="score"?"等房主发下一轮":s.party?"可点上方「派对房」返回，再开始一局":"这桌演出已经结束"}</small>}
    </div>}
-   {me!==null&&(v.phase==="play"||v.phase==="orient")&&<div className="mc-shelf">
+   {me!==null&&(v.phase==="play"||v.phase==="orient")&&<div className="mc-shelf" style={{"--mc-hand-n":Math.max(1,hand.length)} as React.CSSProperties}>
     {draft&&<div className="mc-draft">
       <div><strong>{draft.kind==="both"?"挖角并演出":"挖角预览"}</strong><small>{!edge?"点舞台左端或右端":draft.slot===undefined?"可换朝向，接着点手牌间隔":"位置 "+(draft.slot+1)+" · 尚未提交"}{edge&&"　"+(draft.flip?edge.down:edge.up)+"／"+(draft.flip?edge.up:edge.down)}</small></div>
-      {edge&&<button className="mc-dark-btn" onClick={()=>{setDraft({...draft,flip:!draft.flip});pick(null)}}><Icon kind="rotate"/>换面</button>}
+      {edge&&<button className="mc-dark-btn" onClick={twist}><Icon kind="rotate"/>换面</button>}
       <button className="mc-dark-btn" aria-label="取消挖角" onClick={()=>{setDraft(null);pick(null)}}><Icon kind="close"/>取消</button>
     </div>}
     {draft?.end&&<div className="mc-gap-nav"><button aria-label="前一个插位" onClick={()=>setSlot((draft.slot??1)-1)}><Icon kind="left"/></button><span>插在第 {draft.slot===undefined?"–":draft.slot+1} / {v.hand.length+1} 个间隔</span><button aria-label="后一个插位" onClick={()=>setSlot((draft.slot??-1)+1)}><Icon kind="right"/></button></div>}
-    <div className="mc-hand-tag"><span><Icon kind="cards"/> 我的手牌 <b>{hand.length}</b></span><small>左右滑看牌序 <span aria-hidden="true">⇆</span></small></div>
+    <div className="mc-hand-tag"><span><Icon kind="cards"/> 我的手牌 <b>{hand.length}</b></span>{range?
+     <small className={"mc-picked-count"+(valid?" legal":"")}>已选 {selected.length} 张</small>:
+     <small>左右滑看牌序 <span aria-hidden="true">⇆</span></small>}</div>
     <div className="mc-hand" ref={scrollRef} aria-label="我的手牌" data-testid="scout-hand">
      {(draft?.end&&!preview?v.hand:hand).map((card,i)=><React.Fragment key={card.id}>
       {draft?.end&&!preview&&<button className="mc-slot" type="button" data-gap={i} aria-label={"插在第 "+(i+1)+" 个间隔"} onClick={()=>setSlot(i)}>＋</button>}
       <button type="button" className={"mc-hand-card"+(range&&i>=range[0]&&i<=range[1]?" selected":"")+(preview?.card.id===card.id?" inserted":"")}
-       aria-label={"手牌 "+(i+1)+"："+card.up+"／"+card.down} data-id={card.id} data-up={card.up} data-down={card.down}
+       aria-label={"手牌 "+(i+1)+"：主数 "+card.up+"，备用 "+card.down} data-id={card.id} data-up={card.up} data-down={card.down}
        aria-pressed={!!range&&i>=range[0]&&i<=range[1]} onClick={e=>choose(i,e.shiftKey)}
-       onKeyDown={e=>{if(e.shiftKey&&(e.key==="ArrowRight"||e.key==="ArrowLeft")){e.preventDefault();choose(Math.max(0,Math.min(hand.length-1,i+(e.key==="ArrowRight"?1:-1))),true)}}}>
+       onKeyDown={e=>{
+        if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+        e.preventDefault();
+        const next=Math.max(0,Math.min(hand.length-1,i+(e.key==="ArrowRight"?1:-1)));
+        if(e.shiftKey)choose(next,true,i);
+        const target=scrollRef.current?.querySelectorAll<HTMLButtonElement>(".mc-hand-card")[next];
+        target?.focus({preventScroll:true});target?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+       }}>
        <CardFace card={card}/></button></React.Fragment>)}
      {draft?.end&&!preview&&<button className="mc-slot" type="button" data-gap={v.hand.length} aria-label={"插在第 "+(v.hand.length+1)+" 个间隔"} onClick={()=>setSlot(v.hand.length)}>＋</button>}
     </div>
@@ -237,7 +308,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
       <strong>插在第 {draft.slot!+1} 个间隔</strong>
       <span>主数 {preview.card.up} · 备数 {preview.card.down}</span>
      </div>}
-     <p role="status">{loading??(yours?draft?.kind==="scout"&&preview?"将新团员加入此位置":verdict:chair(v.active)+" 正在操作")}</p>
+     <p role="status">{loading??(yours?verdict:chair(v.active)+" 正在操作")}</p>
      {draft? <div className="mc-actions">
       {!!preview&&draft.kind==="both"&&<button className="mc-dark-btn" disabled={!enabled} onClick={()=>finishScout(false)}>改为只挖角</button>}
       {!!preview&&<button className="mc-dark-btn" onClick={()=>{setDraft({...draft,slot:undefined});pick(null)}}>重选插位</button>}

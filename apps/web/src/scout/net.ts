@@ -57,7 +57,7 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
         .timeout(8000)
         .emit(event, data, (err: Error | null, ack: ScoutAck) => {
           if (ack?.snapshot) apply(ack.snapshot);
-          resolve(err ? { ok: false, error: "连接超时，请重试" } : ack);
+          resolve(err ? { ok: false, error: "网络超时 · 正在核对牌桌" } : ack ?? {ok:false,error:"没有收到牌桌确认"});
         });
     });
   const connectToRoom = async () => {
@@ -187,10 +187,16 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
           seq: s.nextSeq,
           action,
         });
-        if (!a.ok) {
-          setError(a.error ?? "操作失败");
-          if (!a.snapshot) await sync();
+        if(!a.ok&&!a.snapshot){
+          await sync();
+          const latestSeat=latest.current;
+          if(latestSeat?.code===s.code&&latestSeat.mySeat===s.mySeat&&s.nextSeq!==undefined&&latestSeat.nextSeq!==undefined&&latestSeat.nextSeq>s.nextSeq){
+            setError("");return true;
+          }
+          setError("牌桌尚未确认这次操作。请检查连接，再决定是否重试。");
+          return false;
         }
+        if(!a.ok)setError(a.error??"操作失败");
         return a.ok;
       }),
   };

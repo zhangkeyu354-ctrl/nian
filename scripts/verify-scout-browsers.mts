@@ -1,7 +1,7 @@
 import {chromium,type BrowserContext,type Page,type Locator} from "playwright";
 import assert from "node:assert/strict";
 import {mkdirSync,writeFileSync} from "node:fs";
-import {shows,type Card} from "../packages/scout/src/index.ts";
+import {rank,shows,type Card} from "../packages/scout/src/index.ts";
 const base=process.env.ENTRY_TEST_URL!, out=process.env.SCOUT_EVIDENCE!;
 assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(base)); mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.PW_CHROME,args:["--no-sandbox","--disable-background-timer-throttling","--disable-audio-output","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream"]});
@@ -32,6 +32,11 @@ async function boot(n:number,party:boolean){
    localStorage.setItem("party-name",name);localStorage.setItem("zl:nickname",name);localStorage.setItem("scout-sound","off");
    const original=Element.prototype.animate;
    Element.prototype.animate=function(...args){
+    if((this as HTMLElement).dataset.scoutFx){
+     const w=window as Window&{__scoutFx?:{fx:string;duration:number;at:number}[]};
+     const configured=args[1];
+     (w.__scoutFx??=[]).push({fx:(this as HTMLElement).dataset.scoutFx!,duration:typeof configured==="number"?configured:Number(configured?.duration),at:Math.round(performance.now())});
+    }
     if(this.matches(".mc-flight")&&this.querySelector('[data-motion="public-recruit"]')){
      const d=document.documentElement.dataset;d.scoutPublicFlights=String(Number(d.scoutPublicFlights??"0")+1);
     }
@@ -117,6 +122,71 @@ async function run(n:number,party:boolean){
   }
   await p.setViewportSize(own);
  }
+ let slotOpensChecked=false,touchTripletChecked=false,keyRangeChecked=false,invalidReasonChecked=false;
+ const railReceipts:any[]=[];let publicEnds=0;
+ async function firstGapWithoutScrolling(p:Page){
+  const pos=await p.evaluate(()=>{
+   const rail=document.querySelector(".mc-hand")!,gap=rail.querySelector('[data-gap="0"]')!;
+   const f=document.querySelector<HTMLElement>(".party-game-frame");
+   if(f)f.scrollTop=0;else window.scrollTo(0,0);
+   const g=gap.getBoundingClientRect(),r=rail.getBoundingClientRect(),d=document.querySelector(".mc-command")!.getBoundingClientRect();
+   const hits=[g.top+3,g.top+g.height/2,g.bottom-3].map(y=>gap.contains(document.elementFromPoint(g.left+g.width/2,y)));
+   return {w:innerWidth,h:innerHeight,top:g.top,bottom:g.bottom,railBottom:r.bottom,dockTop:d.top,hit:hits,scrollTop:f?.scrollTop??scrollY,x:g.left+g.width/2,y:g.top+g.height/2};
+  });
+  assert(pos.scrollTop===0&&pos.hit.every(Boolean)&&pos.railBottom<=pos.dockTop+1,JSON.stringify(pos));
+  return pos
+ }
+ async function probeFirstSlots(p:Page){
+  const own=p.viewportSize()!;
+  for(const size of [{width:320,height:568},{width:375,height:667},{width:390,height:844},{width:960,height:540}]){
+   await p.setViewportSize(size);
+   const pos=await firstGapWithoutScrolling(p);railReceipts.push({phase:"first-offered-slot",...pos});
+   if(party&&n===2)await shot(p,label+"-slot-firstscreen-"+size.width);
+   if(await touch(p))await p.touchscreen.tap(pos.x,pos.y);else await p.mouse.click(pos.x,pos.y);
+   await p.getByTestId("scout-command").getByText("插在第 1 个间隔",{exact:true}).waitFor();
+   await click(p,button(p,"重选插位"));
+  }
+  await p.setViewportSize(own);
+ }
+ async function probe320TouchTriplet(p:Page,size:number){
+  const old=p.viewportSize()!, revision=await desk(p).getAttribute("data-revision");await p.setViewportSize({width:320,height:568});
+  await firstGapWithoutScrolling(p);
+  const rail=p.getByTestId("scout-hand"),cdp=await p.context().newCDPSession(p);
+  const target=(i:number)=>rail.locator('[data-gap="'+i+'"]');
+  const swipe=async(delta:number)=>{
+   const r=await rail.boundingBox();assert(r);
+   const sign=Math.sign(delta),distance=Math.min(r.width-52,Math.max(28,Math.abs(delta)));
+   const y=r.y+r.height/2,x=sign>0?r.x+r.width-26:r.x+26;
+   await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+   for(let i=1;i<=8;i++){
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x-sign*i*distance/8,y}]});
+    await p.waitForTimeout(18);
+   }
+   await p.waitForTimeout(120);await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+   await p.waitForTimeout(180);
+  };
+  try{
+   for(const i of [0,Math.floor(size/2),size]){
+    for(let tries=0;tries<12;tries++){
+     const t=await target(i).boundingBox(),r=await rail.boundingBox();assert(t&&r);
+     if(t.x>=r.x-1&&t.x+t.width<=r.x+r.width+1)break;
+     await swipe((t.x+t.width/2)-(r.x+r.width/2));
+    }
+    const hit=await target(i).evaluate(el=>{
+     const b=el.getBoundingClientRect(),d=document.querySelector(".mc-command")!.getBoundingClientRect(),f=document.querySelector<HTMLElement>(".party-game-frame");
+     const x=b.x+b.width/2,y=b.y+b.height/2;
+     return {x,y,width:b.width,height:b.height,hit:el.contains(document.elementFromPoint(x,y)),bottom:b.bottom,dockTop:d.top,scrollTop:f?.scrollTop??scrollY};
+    });
+    assert(hit.hit&&hit.width>=44&&hit.height>=44&&hit.bottom<=hit.dockTop+1&&hit.scrollTop===0,JSON.stringify(hit));
+    await p.touchscreen.tap(hit.x,hit.y);
+    await p.getByTestId("scout-command").getByText("插在第 "+(i+1)+" 个间隔",{exact:true}).waitFor();
+    assert.equal(await desk(p).getAttribute("data-revision"),revision,"挖角预览不能提前提交");
+    railReceipts.push({phase:"actual-320-touch",index:i+1,...hit});
+    if(i===size)await shot(p,label+"-320-actual-touch-tail");
+    await click(p,button(p,"重选插位"));
+   }
+  }finally{await cdp.detach();await p.setViewportSize(old)}
+ }
  const pick=async(p:Page,from:number,to:number)=>{
   await click(p,hand(p).nth(from));if(from!==to)await click(p,hand(p).nth(to))
  };
@@ -143,8 +213,26 @@ async function run(n:number,party:boolean){
    const player=seat(+active!);
    await player.getByText("轮到你",{exact:true}).waitFor();
    const handNow=await numbers(player,".mc-hand-card");const table=await numbers(player,".mc-stage-card");
+   if(!keyRangeChecked&&player===h&&handNow.length>=4){
+    await hand(player).first().focus();
+    await player.keyboard.press("Shift+ArrowRight");await player.keyboard.press("Shift+ArrowRight");
+    assert.equal(await player.locator(".mc-hand-card[aria-pressed=true]").count(),3);
+    await player.keyboard.press("Shift+ArrowLeft");
+    assert.equal(await player.locator(".mc-hand-card[aria-pressed=true]").count(),2);
+    await player.keyboard.press("Escape");
+    assert.equal(await player.locator(".mc-hand-card[aria-pressed=true]").count(),0);keyRangeChecked=true;
+   }
+   if(!invalidReasonChecked&&player===h){
+    const bad=handNow.findIndex((_,i)=>i<handNow.length-1&&!rank(handNow.slice(i,i+2)));
+    if(bad>=0){
+     await pick(player,bad,bad+1);
+     await player.getByText("选中的牌须同点数，或按顺序连续",{exact:true}).waitFor();
+     assert.equal(await button(player,"演出").isEnabled(),false);
+     await player.keyboard.press("Escape");invalidReasonChecked=true;
+    }
+   }
    const curr=shows(handNow,table), canScout=await button(player,/^挖角(?:\s*\d+券)?$/).isEnabled();
-   let action="show";
+   let action="show",expectedPublicEnd:"左端"|"右端"|null=null;
    const oldVersion=await desk(h).getAttribute("data-revision");
    const watcher=player===h?m:h;
    const previousFlights=await watcher.evaluate(()=>Number(document.documentElement.dataset.scoutPublicFlights??"0"));
@@ -159,7 +247,12 @@ async function run(n:number,party:boolean){
     }
     await click(player,button(player,isBoth?"挖角并演出":/^挖角(?:\s*\d+券)?$/));
     await click(player,player.locator(".mc-stage-card[data-end]:enabled").nth(end==="right"&&table.length>1?1:0));
-    await click(player,button(player,"换面"));await click(player,button(player,"插在第 "+(slot+1)+" 个间隔"));
+    await click(player,button(player,"换面"));
+    if(!slotOpensChecked){await probeFirstSlots(player);slotOpensChecked=true}
+    if(!touchTripletChecked&&await touch(player)){
+     await probe320TouchTriplet(player,handNow.length);touchTripletChecked=true;
+    }
+    await click(player,button(player,"插在第 "+(slot+1)+" 个间隔"));
     const inserted=await player.locator(".mc-hand-card.inserted").boundingBox();
     const railBox=await player.getByTestId("scout-hand").boundingBox();
     assert(inserted&&railBox&&inserted.x>=railBox.x-1&&inserted.x+inserted.width<=railBox.x+railBox.width+1,
@@ -172,7 +265,7 @@ async function run(n:number,party:boolean){
      await alternateShot(player,label+"-scout-"+(wides?"mobile":"pc"),wides?{width:390,height:844}:{width:1366,height:768});
     }
     if(isBoth&&bothPlay){await pick(player,...bothPlay);await click(player,button(player,"确认挖角并演出"));both++;action="both"}
-    else{await click(player,button(player,"确认挖角"));scouts++;action="scout"}
+    else{await click(player,button(player,"确认挖角"));scouts++;action="scout";if(table.length>1)expectedPublicEnd=end==="left"?"左端":"右端"}
    }else{
     assert(curr.length>0,"no legal play");
     const row=t%3===0?curr.reduce((a,b)=>a[1]-a[0]>b[1]-b[0]?a:b):curr[0]!;
@@ -185,6 +278,7 @@ async function run(n:number,party:boolean){
    if(action!=="show"&&await desk(watcher).getAttribute("data-phase")==="play"){
     const current=await watcher.evaluate(()=>Number(document.documentElement.dataset.scoutPublicFlights??"0"));
     assert(current>previousFlights,"看台对手没见到公开挖角动效");publicFlights++;
+    if(expectedPublicEnd){assert((await watcher.locator(".mc-event").innerText()).includes("从"+expectedPublicEnd+"取牌"));publicEnds++}
    }
    if(round===1&&t===0){await shot(h,label+"-show-pc");await shot(m,label+"-show-mobile")}
    if(t===249)throw Error("round did not terminate ("+action+")")
@@ -210,7 +304,8 @@ async function run(n:number,party:boolean){
   if(await mark.isVisible())await mark.click();
   await lobby.waitFor();
  }
- const row={n,party,turns,scouts,both,geometry,placements,publicFlights,firstRoom,previousParty};reports.push(row);console.log("PASS",JSON.stringify(row))
+ const motion=await Promise.all(pages.map(p=>p.evaluate(()=>(window as Window&{__scoutFx?:unknown[]}).__scoutFx??[])));
+ const row={n,party,turns,scouts,both,geometry,placements,railReceipts,publicFlights,publicEnds,keyRangeChecked,invalidReasonChecked,motion,firstRoom,previousParty};reports.push(row);console.log("PASS",JSON.stringify(row))
  }catch(e){await shot(h,label+"-failed-pc");await shot(m,label+"-failed-mobile");console.error(n,party,await body(h),await body(m));throw e}
  finally{await Promise.all(ctx.map(c=>c.close()))}
 }
