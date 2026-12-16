@@ -29,7 +29,8 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
   const [snapshot, setSnapshot] = useState<ScoutSnapshot | null>(null),
     [online, setOnline] = useState(false),
     [pending, setPending] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
   const socket = useRef<Socket | null>(null),
     latest = useRef<ScoutSnapshot | null>(null),
     busy = useRef(false),
@@ -130,6 +131,7 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
     busy.current = true;
     setPending(true);
     setError("");
+    setNotice("");
     try {
       return await fn();
     } finally {
@@ -158,6 +160,8 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
     pending,
     error,
     setError,
+    notice,
+    setNotice,
     offset,
     create: (name: string) =>
       lock(async () => {
@@ -201,7 +205,7 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
           token.current="";storage.remove("scout-seat-"+s.code);
           code.current="";latest.current=null;setSnapshot(null);
           history.replaceState(null,"","/?game=scout");
-          setError("");
+          setError("");setNotice("已让出座位，可以重新开房或按房号入场。");
           return true;
         };
         leaving.current=isLeave;
@@ -220,6 +224,11 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
               const proof=fresh.snapshot;
               if(fresh.ok&&oldPlayer&&proof?.code===s.code&&!proof.party&&proof.version>s.version&&
                 proof.mySeat===null&&!proof.players.some(player=>player.id===oldPlayer))return finishLeave();
+              // The fresh read proves the request never took effect: same player still holds this seat.
+              if(fresh.ok&&oldPlayer&&proof?.code===s.code&&proof.mySeat!==null&&proof.players[proof.mySeat]?.id===oldPlayer){
+                setError("让座没有送到，你还在座位上，可以再试一次。");
+                return false;
+              }
               setError("还不能确认是否已让座。请检查连接，再决定是否重试。");
               return false;
             }

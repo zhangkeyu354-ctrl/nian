@@ -8,7 +8,8 @@ const browser=await chromium.launch({executablePath:process.env.PW_CHROME,args:[
 const reports:any[]=[],errors:string[]=[];
 const names=["阿锦","小栗","木瓜","小麦","豆沙"];
 const button=(p:Page,n:string|RegExp)=>p.getByRole("button",{name:n,exact:typeof n==="string"});
-const touch=(p:Page)=>p.evaluate(()=>navigator.maxTouchPoints>0);
+const touchPages=new WeakSet<Page>();
+const touch=async(p:Page)=>touchPages.has(p);
 const click=async (p:Page,l:Locator)=>{
  if(await touch(p))await l.tap();
  else await l.click();
@@ -44,7 +45,7 @@ async function boot(n:number,party:boolean){
     return original.apply(this,args);
    };
   },names[i]);
-  const p=await c.newPage();p.on("pageerror",e=>errors.push(e.message));p.setDefaultTimeout(7800);ctx.push(c);pages.push(p)
+  const p=await c.newPage();if(i>0&&i<4)touchPages.add(p);p.on("pageerror",e=>errors.push(e.message));p.setDefaultTimeout(7800);ctx.push(c);pages.push(p)
  }
  const h=pages[0]!,g=pages[1]!,label=n+(party?"-party":"-room");
  try{

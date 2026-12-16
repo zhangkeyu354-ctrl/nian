@@ -440,3 +440,78 @@
 .mc-room-panel .mc-room-note{padding:8px 10px;border-radius:7px;background:#652e43;color:#fff1cf;border:1px solid #cc927f}
 
 .mc-app:has(.mc-room-panel[open])>.mc-error{display:none}
+
+/* ── 质感打磨：按下 / 选中 / 成功 / 失败的反馈，套色纸片感，不发光 ── */
+.mc-app .mc-hand-card .mc-card{transition:transform .14s cubic-bezier(.2,.8,.3,1)}
+.mc-app .mc-hand-card:active .mc-card{transform:translateY(1px) scale(.97)}
+.mc-app .mc-hand-card.selected{transition:transform .14s cubic-bezier(.2,.8,.3,1)}
+/* 选中的区间下方连成一条色带：能出是青绿，不成组是砖红 */
+.mc-hand-card.selected::after{content:"";position:absolute;left:-4px;right:-4px;bottom:-7px;height:4px;border-radius:2px;background:#ffe091}
+.mc-hand[data-pick=ok] .mc-hand-card.selected::after{background:#8fd9b6}
+.mc-hand[data-pick=bad] .mc-hand-card.selected::after{background:#e98f7c}
+.mc-hand[data-pick=bad] .mc-hand-card.selected{outline-color:#f0a08c}
+.mc-command .mc-status{font-weight:700;transition:color .15s}
+.mc-command .mc-status.ok{color:#a9ecc9}
+.mc-command .mc-status.bad{color:#ffb49f}
+/* 挖角插位：虚线框的空位，悬停/按下时补色 */
+.mc-app .mc-slot{border-style:dashed!important;background:#5a3d55;color:#ffe2a3;transition:background-color .12s,transform .12s}
+.mc-app .mc-slot:hover,.mc-app .mc-slot:focus-visible{background:#7a5a52}
+.mc-app .mc-slot:active{transform:scale(.94)}
+.mc-hand-card.inserted::before{content:"新";position:absolute;z-index:3;top:-8px;left:50%;transform:translateX(-50%);padding:1px 6px;border-radius:4px;background:#8ce6bf;color:#2f2533;font-size:10px;font-weight:900;line-height:1.4}
+/* 「本幕已用」：按钮禁用也要看得清原因 */
+.mc-app .mc-dark-btn:disabled:has(#mc-both-used){opacity:1;color:#cdb6c3}
+.mc-app .mc-dark-btn:disabled:has(#mc-both-used) svg{opacity:.55}
+#mc-both-used{padding:1px 6px;border-radius:4px;border:1px solid #d7a77f;background:#2f2232;color:#ffe2b0;font-size:11px;font-weight:850;letter-spacing:.02em}
+/* 音效关闭时图标划掉 */
+.mc-app .mc-flat[data-off]{color:#c9aebb}
+.mc-app .mc-flat[data-off] svg{opacity:.5}
+/* 分数变化时轻轻一跳 */
+.mc-pop{display:inline-block;animation:mc-pop .36s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes mc-pop{0%{transform:scale(1.4);color:#fff6d8}100%{transform:none}}
+.mc-error{animation:mc-shake .26s ease-out both}
+@keyframes mc-shake{0%{transform:translateX(0)}30%{transform:translateX(-5px)}60%{transform:translateX(4px)}100%{transform:none}}
+.mc-notice{padding:7px 10px;border-radius:7px;background:#36463f;border:1px solid #8fc9a9;color:#e6fbe9!important;font-size:13px!important;font-weight:750}
+/* 落幕与谢幕：逐行揭晓，名次印章 */
+.mc-score>*{animation:mc-reveal .3s cubic-bezier(.2,.75,.35,1) both}
+.mc-score>:nth-child(2){animation-delay:.06s}.mc-score>:nth-child(3){animation-delay:.12s}.mc-score>:nth-child(4){animation-delay:.16s}.mc-score>:nth-child(5){animation-delay:.2s}.mc-score>:nth-child(n+6){animation-delay:.3s}
+@keyframes mc-reveal{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+.mc-score tbody tr{animation:mc-reveal .28s cubic-bezier(.2,.75,.35,1) both;animation-delay:calc(.18s + var(--i,0) * 70ms)}
+.mc-score td.up{color:#2f6b4f!important}.mc-score td.down{color:#9a3b3b!important}
+.mc-score-key{display:block;padding:4px 2px 1px;color:#7a5560;font-size:11px;text-align:right}
+.mc-stamp{animation:mc-stamp .34s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes mc-stamp{0%{transform:scale(1.25) rotate(-3deg);opacity:0}60%{opacity:1}100%{transform:none}}
+.mc-final-board th:first-child.mc-place-h{width:13%}
+.mc-final-board table th:nth-child(2){text-align:left;width:auto}
+.mc-final-board .mc-place span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid #9c675e;color:#5b3346;font-weight:900;background:#fff7e3}
+.mc-final-board tr.champion .mc-place span{background:#4e2d55;color:#ffe2a0;border-color:#4e2d55}
+.mc-final-board tr.champion th{color:#4e2d55}
+@media(max-width:420px){.mc-final-board table{font-size:12px}.mc-final-board :is(th,td){padding:4px 1px}}
+
+/* 横屏矮屏（如 844×390）：整桌收进一屏，行动条不再压住手牌 */
+@media(min-width:761px) and (max-height:500px){
+ .mc-app:has(.mc-layout[data-phase=play]){height:100dvh;min-height:0}
+ .mc-app.mc-party:has(.mc-layout[data-phase=play]){height:100cqh;min-height:0}
+ .mc-layout[data-phase=play]{min-height:0;align-items:stretch;padding-block:4px}
+ .mc-layout[data-phase=play] .mc-main{min-height:0;grid-template-rows:minmax(0,1fr) auto auto;align-content:stretch}
+ .mc-layout[data-phase=play] .mc-stage{min-height:0;padding:3px 8px 4px}
+ .mc-layout[data-phase=play] .mc-stage-meta h2{font-size:14px}
+ .mc-layout[data-phase=play] .mc-stage-meta small{display:none}
+ .mc-layout[data-phase=play] .mc-turn{padding:3px 8px}
+ .mc-layout[data-phase=play] .mc-table-well{margin-block:2px;min-height:0}
+ .mc-layout[data-phase=play] .mc-table-cards{min-height:0;padding-block:6px 3px}
+ .mc-layout[data-phase=play] .mc-stage .mc-table-well .mc-stage-card{width:54px}
+ .mc-layout[data-phase=play] .mc-rank{display:none}
+ .mc-layout[data-phase=play] .mc-event{margin-top:2px;min-height:20px;padding-block:2px}
+ .mc-layout[data-phase=play] .mc-shelf{padding:3px 5px}
+ .mc-layout[data-phase=play] .mc-hand-tag{font-size:11px}
+ .mc-layout[data-phase=play] .mc-hand{padding-block:7px 6px}
+ .mc-layout[data-phase=play] .mc-hand-card{width:50px}
+ .mc-layout[data-phase=play] .mc-command{position:static;display:flex;align-items:center;gap:8px;padding:4px 6px}
+ .mc-layout[data-phase=play] .mc-command>p{flex:0 1 38%;min-width:0}
+ .mc-layout[data-phase=play] .mc-command>.mc-dock-preview{flex:0 1 30%;border-bottom:0}
+ .mc-layout[data-phase=play] .mc-command>.mc-actions{flex:1}
+}
+/* 「挖角并演出」已用时把小签放到文字下面，窄屏不再挤出按钮 */
+.mc-app .mc-actions button:has(#mc-both-used){flex-direction:column;gap:2px;line-height:1.05;padding-block:3px}
+.mc-app .mc-actions button:has(#mc-both-used) svg{display:none}
+@media(min-width:761px) and (max-height:500px){.mc-layout[data-phase=play] .mc-actions button:has(#mc-both-used){min-height:44px}}

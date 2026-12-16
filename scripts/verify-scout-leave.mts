@@ -5,6 +5,8 @@ const base=new URL(process.env.ENTRY_TEST_URL!);assert.equal(base.hostname,"127.
 const out=process.env.SCOUT_EVIDENCE!;mkdirSync(out,{recursive:true});
 const b=await chromium.launch({executablePath:process.env.PW_CHROME,args:["--no-sandbox"]});
 const btn=(p:Page,name:string)=>p.getByRole("button",{name,exact:true});
+const expected={dropSend:"让座没有送到，你还在座位上，可以再试一次。",dropAck:"已让出座位，可以重新开房或按房号入场。",dropAckAndRead:"还不能确认是否已让座。请检查连接，再决定是否重试。"} as const;
+const seen:Record<string,string>={};
 try{
  for(const mode of ["dropSend","dropAck","dropAckAndRead"] as const){
   const host=await b.newContext({viewport:{width:1366,height:768}});
@@ -45,13 +47,20 @@ try{
    if(mode==="dropAck"){
     await listed.waitFor({state:"hidden"});await dialog.waitFor({state:"hidden",timeout:23000});
     await btn(g,"创建马戏房").waitFor();
+    seen[mode]=(await g.getByTestId("scout-notice").innerText()).trim();
+    assert.equal(seen[mode],expected.dropAck);
+    await g.screenshot({path:out+"/退出-"+mode+".png"});
     assert.equal(new URL(g.url()).searchParams.has("room"),false);
     assert.deepEqual(await credential(),[false,false]);
     await g.goto(base.origin+"/?game=scout&room="+code);
     await g.getByLabel("入座昵称").waitFor();
    }else{
     if(mode==="dropAckAndRead")await listed.waitFor({state:"hidden"});
-    await dialog.getByRole("alert").filter({hasText:"还不能确认是否已让座"}).waitFor({timeout:24000});
+    const alert=dialog.getByRole("alert");
+    await alert.filter({hasText:expected[mode]}).waitFor({timeout:24000});
+    seen[mode]=(await alert.innerText()).trim();
+    assert.equal(seen[mode],expected[mode]);
+    assert.equal(await g.getByRole("alert").count(),1,"只应有一份可读提示");
     assert.equal(new URL(g.url()).searchParams.get("room"),code);
     assert(await dialog.isVisible());assert.deepEqual(await credential(),[true,true]);
     if(mode==="dropSend")await listed.waitFor();
@@ -62,4 +71,6 @@ try{
    console.log(JSON.stringify({mode,sendLost,ackLost,readLost,credentialCleared:mode==="dropAck",dialogClosed:mode==="dropAck",roomActuallyStillSeated:mode==="dropSend"}));
   }finally{await Promise.all([host.close(),guest.close()])}
  }
+ assert.equal(new Set(Object.values(seen)).size,3,"三种让座结果的提示必须互不相同");
+ console.log(JSON.stringify({distinctMessages:seen}));
 }finally{await b.close()}
