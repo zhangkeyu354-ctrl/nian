@@ -53,16 +53,15 @@ try{
    await g.screenshot({path:out+"/03-board-"+v.width+"x"+v.height+".png",fullPage:true});
  }
  await g.setViewportSize(sizes[1]);
- // Cup one starts with coffee. The second pawn (on caramel) walks steam → coffee; steam always goes to cup one, so a fair start can serve 芮斯崔朵 or 双份浓缩 on turn one.
+ // Cup one starts with coffee. The second pawn (on caramel) walks steam → coffee; steam always goes to cup one, so a fair start can serve 芮斯崔朵 or 意式浓缩 (coffee + steam) on turn one.
  await tap(a,"2");await a.locator(".cr-cell").nth(2).click();await a.locator(".cr-cell").nth(3).click();await shot("04-route");
  await tap(a,"走这条路");await btn(a,"完成分杯").waitFor();
- const doppio=await a.locator(".cr-ticket").filter({hasText:"双份浓缩"}).count();
  await a.getByRole("button",{name:/^杯 1/}).click();await tap(a,"加一份蒸汽");
- if(!doppio)await a.getByRole("button",{name:/^杯 2/}).click();
+ await a.getByRole("button",{name:/^杯 2/}).click();
  await tap(a,"加一份咖啡豆");await shot("05-cups");await tap(a,"完成分杯");
  await a.locator('[data-cr-stage="order"]').waitFor();
  let deliveries=0;
- const easy=a.locator(".cr-ticket").filter({hasText:/芮斯崔朵|双份浓缩/});
+ const easy=a.locator(".cr-ticket").filter({hasText:/芮斯崔朵|意式浓缩/});
  if(!await easy.first().isVisible())await tap(a,"查看全部");
  await easy.first().click();await a.getByRole("button",{name:/^送出 杯\d · /}).click();await g.locator('.cr-service-note[data-source="0"][data-served="1"]').waitFor();deliveries++;
  await shot("06-after-first");

@@ -36,7 +36,7 @@ describe("咖啡厅真实 Socket.IO 房间",()=>{
   expect((await f.api(host,"act",{code,token:seats[0].token,version:ver,action:{type:"START"}})).ok).toBe(false);
   const reopened=await f.open();
   const same=(await f.api(reopened,"join",{code,token:seats[0].token})).snapshot as CrSnapshot;
-  expect(same.mySeat).toBe(view.mySeat);expect(same.view?.remaining).toBe(69);
+  expect(same.mySeat).toBe(view.mySeat);expect(same.view?.remaining).toBe(71);
   expect(same.view).not.toHaveProperty("deck");expect(same.players.some(p=>"token" in p)).toBe(false);
   const stranger=await f.open();await f.api(stranger,"join",{code});
   expect((await f.api(stranger,"act",{code,token:seats[0].token,version: same.version,action:{type:"PLACE",cell:0,cup:0}})).ok).toBe(false);

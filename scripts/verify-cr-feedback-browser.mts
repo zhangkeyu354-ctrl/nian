@@ -20,9 +20,9 @@ try{
  await stage(a,"route");await a.getByText("轮到你了").waitFor();
  for(const k of [2,3,7])await cell(a,k);
  await tap(a,"走这条路");await stage(a,"pour");
- await tap(a,"加一份蒸汽");if(await a.locator(".cr-ticket").filter({hasText:"双份浓缩"}).count())await tap(a,"加一份咖啡豆");
+ await tap(a,"加一份蒸汽");
  await tap(a,"完成分杯");await stage(a,"order");
- await a.locator(".cr-ticket").filter({hasText:/芮斯崔朵|双份浓缩/}).first().click();
+ await a.locator(".cr-ticket").filter({hasText:/芮斯崔朵|意式浓缩/}).first().click();
  await a.getByRole("button",{name:/^送出 杯\d · /}).click();
  await c.locator('.cr-service-note[data-source="1"][data-served="1"][data-dispatch="2"][data-refill="0"]').waitFor();
  await owner.locator('.cr-service-note[data-source="1"][data-dispatch="2"]').waitFor();

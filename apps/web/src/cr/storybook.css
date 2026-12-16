@@ -143,6 +143,9 @@
  .cr-app.cr-app .cr-cell{height:40px}
  .cr-app.cr-app .mc-cup-stage{max-width:60px}
  .cr-app.cr-app .cr-cup{padding-top:12px}
+ /* 横屏格子矮：人偶放到图标和名字中间，不挡字 */
+ .cr-app.cr-app .cr-cell .mc-apron{width:auto;height:100%;max-height:none;right:auto;left:30%}
+ .cr-app.cr-app .mc-pawn-mark{right:auto;left:38%}
 }
 @media(prefers-reduced-motion:reduce){.cr-app.cr-app .mc-band-new,.cr-app.cr-app .mc-delivery-slip[data-live]{animation:none}}
 

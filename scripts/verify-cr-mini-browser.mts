@@ -50,12 +50,9 @@ try{
  assert.match(await mobileArrival.innerText(),/路线已确认.*托盘收到 3 份/s);
  assert.deepEqual(await mobileArrival.locator(".mc-arrival-steps i").allTextContents(),["1","2","3"]);
  if(process.env.CR_RECORD)await mobile.waitForTimeout(800);
- const doppio=await mobile.locator(".cr-ticket").filter({hasText:"双份浓缩"}).count();
  await tap(mobile,"加一份蒸汽");
- if(doppio)await tap(mobile,"加一份咖啡豆");
  await mobile.getByRole("button",{name:/^杯 3/}).click();
- if(!doppio)await tap(mobile,"加一份咖啡豆");
- await tap(mobile,"加一份水");
+ await tap(mobile,"加一份咖啡豆");await tap(mobile,"加一份水");
  await snap(mobile,"02_390_分杯预览");
  await tap(mobile,"完成分杯");await phase(mobile,"order");
  const serve=mobile.getByRole("button",{name:/^送出 杯\d · /});

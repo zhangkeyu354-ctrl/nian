@@ -1,18 +1,18 @@
 import type { Count } from "./engine.ts";
 type Recipe={name:string;needs:Count;copies:number;feature?:boolean;easy?:boolean};
 /**
- * Coffee Rush 基础版订单卡（配方、张数、特色单）。
- * 来源：TTS 创意工坊模组 3218783580（作者 hanul）里每张订单卡的配方编码与 special 标签，
- * 再对照模组卡图核对卡名；张数与 namu.wiki「커피 러시」주문 카드 목록一致。
- * 零售版 80 张，其中「에스프레소 / Espresso」2 张在该模组里缺失，配方未知：CHECK_REQUIRED，暂不收录，所以这里是 78 张。
- * 官方「开局均衡」用 Ristretto + Espresso；Espresso 缺失期间，用 Ristretto 2 张 + 双份浓缩 4 张作为简单卡池，
- * 每人一张，其余移出本局（与规则书「多余的移出游戏」一致）。
+ * Coffee Rush 基础版订单卡（配方、张数、特色单），共 80 张。
+ * 来源：TTS 创意工坊模组 3218783580（作者 hanul）里每张订单卡的配方编码与 special 标签，再对照模组卡图核对卡名；
+ * 张数与 namu.wiki「커피 러시」주문 카드 목록一致。该模组缺「Espresso」2 张，其配方（咖啡豆 1、蒸汽 1）取自官方英文规则书第 7 页
+ * 「Optional Rules」配图；规则书没写它是不是特色单，按同页简单卡处理为普通单。
+ * 官方「开局均衡」：Ristretto 2 + Espresso 2 共 4 张，每人一张放第 1 格，其余移出本局。
  * 只录入游戏数据（饮品名与配方），不含官方卡图。
  */
-export const RETAIL_TOTAL=78;
+export const RETAIL_TOTAL=80;
 export const demoMenu:Recipe[]=[
  {name:"芮斯崔朵",needs:{coffee:1,steam:1},copies:2,easy:true},
- {name:"双份浓缩",needs:{coffee:2,steam:1},copies:4,easy:true},
+ {name:"意式浓缩",needs:{coffee:1,steam:1},copies:2,easy:true},
+ {name:"双份浓缩",needs:{coffee:2,steam:1},copies:4},
  {name:"美式咖啡",needs:{coffee:1,water:1,steam:1},copies:3},
  {name:"冰美式",needs:{coffee:1,water:1,ice:1},copies:3},
  {name:"冷萃咖啡",needs:{coffee:1,water:1,ice:1},copies:2},
