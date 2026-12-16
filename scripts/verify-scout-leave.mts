@@ -51,7 +51,7 @@ try{
     await g.getByLabel("入座昵称").waitFor();
    }else{
     if(mode==="dropAckAndRead")await listed.waitFor({state:"hidden"});
-    await g.locator(".mc-error").filter({hasText:"还不能确认是否已让座"}).waitFor({state:"attached",timeout:24000});
+    await dialog.getByRole("alert").filter({hasText:"还不能确认是否已让座"}).waitFor({timeout:24000});
     assert.equal(new URL(g.url()).searchParams.get("room"),code);
     assert(await dialog.isVisible());assert.deepEqual(await credential(),[true,true]);
     if(mode==="dropSend")await listed.waitFor();

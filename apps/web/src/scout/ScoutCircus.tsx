@@ -460,7 +460,6 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
      </div>}
     </section>}
     <div id="mc-shared-room-actions" />
-    {room.error&&<p role="alert">{room.error}</p>}
    </article>
   </dialog>}
   {rules&&<Rules close={()=>setRules(false)}/>}

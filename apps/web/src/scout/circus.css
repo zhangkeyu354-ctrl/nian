@@ -438,3 +438,5 @@
 .mc-invite-dialog header{gap:10px}.mc-invite-dialog header button{min-width:60px}
 
 .mc-room-panel .mc-room-note{padding:8px 10px;border-radius:7px;background:#652e43;color:#fff1cf;border:1px solid #cc927f}
+
+.mc-app:has(.mc-room-panel[open])>.mc-error{display:none}
