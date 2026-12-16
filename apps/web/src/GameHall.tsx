@@ -53,11 +53,28 @@ const DAY = 86_400_000;
 
 /** 大厅筛选的人数档：8 表示「8 人及以上」。 */
 export const PLAYER_STEPS = [2, 3, 4, 5, 6, 7, 8] as const;
+/**
+ * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
+ * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
+ */
+export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
+  { key: "party", label: "派对聚会", games: ["uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "role", label: "身份推理", games: ["uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
+  { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
+  { key: "draw", label: "画画看图", games: ["hw", "tp", "tw", "dd", "fa", "dm"] },
+  { key: "card", label: "纸牌出牌", games: ["un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "strategy", label: "策略烧脑", games: ["gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
+  { key: "team", label: "合作组队", games: ["sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
+  { key: "duo", label: "两人也好玩", games: ["sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
-/** 按人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
-export function filterGames<T extends Pick<Game, "title" | "en" | "tag" | "min" | "max">>(list: T[], players: number | null, query: string): T[] {
+/** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
+export function filterGames<T extends Pick<Game, "id" | "title" | "en" | "tag" | "min" | "max">>(list: T[], players: number | null, query: string, category: string | null = null): T[] {
   const q = norm(query);
+  const inCat = category ? CATEGORIES.find((c) => c.key === category)?.games ?? [] : null;
   return list.filter((g) => {
+    if (inCat && !inCat.includes(g.id)) return false;
     if (players != null && !(players >= 8 ? g.max >= 8 : g.min <= players && players <= g.max)) return false;
     return !q || [g.title, g.en ?? "", g.tag].some((f) => norm(f).includes(q));
   });
@@ -400,8 +417,9 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const favGames = favs.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
   const [query, setQuery] = useState("");
   const [players, setPlayers] = useState<number | null>(null);
-  const shown = useMemo(() => filterGames(GAMES, players, query), [players, query]);
-  const filtering = players != null || query.trim() !== "";
+  const [category, setCategory] = useState<string | null>(null);
+  const shown = useMemo(() => filterGames(GAMES, players, query, category), [players, query, category]);
+  const filtering = players != null || query.trim() !== "" || category != null;
   const openCard = (g: Game, rect?: DOMRect) => {
     const origin = rect && typeof window !== "undefined"
       ? {
@@ -542,11 +560,19 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
               </button>
             ))}
           </div>
+          <div className="hall2-cats" role="group" aria-label="按分类筛选">
+            <button type="button" className={category == null ? "on" : ""} aria-pressed={category == null} data-testid="hall-cat-all" onClick={() => { haptic("tap"); setCategory(null); }}>全部</button>
+            {CATEGORIES.map((c) => (
+              <button key={c.key} type="button" className={category === c.key ? "on" : ""} aria-pressed={category === c.key} data-testid={"hall-cat-" + c.key} onClick={() => { haptic("tap"); setCategory(category === c.key ? null : c.key); }}>
+                {c.label}
+              </button>
+            ))}
+          </div>
         </div>
         {shown.length === 0 && (
           <p className="hall2-empty">
             没有符合的游戏
-            <button type="button" onClick={() => { setQuery(""); setPlayers(null); }}>清除筛选</button>
+            <button type="button" onClick={() => { setQuery(""); setPlayers(null); setCategory(null); }}>清除筛选</button>
           </p>
         )}
         <div className="hall2-grid">

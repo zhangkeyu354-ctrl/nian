@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GAMES, filterGames } from "../src/GameHall.tsx";
+import { CATEGORIES, GAMES, filterGames } from "../src/GameHall.tsx";
 
 describe("大厅筛选", () => {
   it("按人数：只留能容纳这么多人的游戏", () => {
@@ -23,5 +23,17 @@ describe("大厅筛选", () => {
   it("人数和搜索同时生效；没结果时返回空", () => {
     expect(filterGames(GAMES, 2, "犯罪现场")).toEqual([]);
     expect(filterGames(GAMES, null, "").length).toBe(GAMES.length);
+  });
+  it("每款游戏至少在一个分类里，分类里没有不存在的游戏", () => {
+    const ids = new Set(GAMES.map((g) => g.id));
+    for (const c of CATEGORIES) for (const id of c.games) expect(ids.has(id), `${c.label} 里的 ${id}`).toBe(true);
+    for (const g of GAMES) expect(CATEGORIES.some((c) => c.games.includes(g.id)), `${g.title} 没有分类`).toBe(true);
+  });
+  it("按分类筛选，可以和人数一起用", () => {
+    expect(filterGames(GAMES, null, "", "draw").map((g) => g.id).sort()).toEqual(["dd", "dm", "fa", "hw", "tp", "tw"]);
+    const duo2 = filterGames(GAMES, 2, "", "duo");
+    expect(duo2.length).toBeGreaterThan(0);
+    expect(duo2.every((g) => g.min <= 2)).toBe(true);
+    expect(filterGames(GAMES, 2, "", "role").some((g) => g.id === "wt")).toBe(false);
   });
 });
