@@ -269,7 +269,7 @@ function Table({s,me,go,busy,walk,sound,receipt,recentService}:{s:CrSnapshot;me:
  {live&&order&&<div><button type="button" className={potential.length?"mc-secondary":"primary"} disabled={busy} onClick={()=>go({type:"SERVE",orders:[null,null,null]})}>不出单并结束回合</button>{potential.length>0&&<button type="button" className="primary" disabled={busy} onClick={propose}>{busy?"出单中…":orderButton}</button>}</div>}</div></section>}</div></>;
 }
 
-function Rules({open=false}:{open?:boolean}={}){return <details open={open} className="cr-rules"><summary>怎么经营咖啡厅</summary><p>按路线取原料，把它们放进三只透明杯。出单时杯里的原料和数量必须正好相同。出单越多，后面的咖啡师收到的订单越多。仅自己的回合结束时订单变老，第 4 格没做完会逾期。</p><p>双人各有两名店员，每回合只能走一个；自己回合结束还会多拿一单。牌堆用尽或有人拿到五张罚单就打烊，先完成当前这一轮。</p><p>本站房规：在线不限时；仅当值玩家断线且同桌还有人时才计 90 秒，满时只代当前一次落棋或回合，不花冲刺币、不升级、不出餐。</p></details>}
+function Rules({open=false}:{open?:boolean}={}){return <details open={open} className="cr-rules"><summary>怎么经营咖啡厅</summary><p>按路线取原料，把它们放进自己的三只杯子，每放一份杯里就多一层。出单时杯里的原料和数量必须正好相同。出单越多，后面的咖啡师收到的订单越多。仅自己的回合结束时订单变老，第 4 格没做完会逾期。</p><p>双人各有两名店员，每回合只能走一个；自己回合结束还会多拿一单。牌堆用尽或有人拿到五张罚单就打烊，先完成当前这一轮。</p><p>本站房规：在线不限时；仅当值玩家断线且同桌还有人时才计 90 秒，满时只代当前一次落棋或回合，不花冲刺币、不升级、不出餐。</p></details>}
 function Entry({direct=false,launchNonce=""}:{direct?:boolean;launchNonce?:string}){
  const [code,setCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const lock=useRef(false);
