@@ -8,6 +8,9 @@ const ownership = new WeakMap<Server, PartyOwnership>();
 export function registerPartyOwnership(io: Server, lookup: PartyOwnership) {
   ownership.set(io, lookup);
 }
+export function partyOwnsSeat(io: Server, game: string, code: string, playerId: string, token: string) {
+  return ownership.get(io)?.(game, code, playerId, token) ?? false;
+}
 export function partyOwnsRoom(io: Server, game: string, code: string) {
   return ownership.get(io)?.(game, code) ?? false;
 }

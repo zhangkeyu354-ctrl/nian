@@ -3,22 +3,51 @@ import {mkdirSync,readdirSync,readFileSync,renameSync,rmSync,writeFileSync} from
 import {join} from "node:path";
 import type {Server,Socket} from "socket.io";
 import {apply,start,privateView,type Match} from "../../../packages/scout/src/index.ts";
-import {SCOUT_EVENTS as E,type ScoutAction,type ScoutSnapshot} from "../../../packages/shared/src/scout-protocol.ts";
+import {SCOUT_EVENTS as E,type ScoutAction,type ScoutSnapshot,type ScoutAutoNotice} from "../../../packages/shared/src/scout-protocol.ts";
 import {onEngineClose} from "./engine-close.ts";
-import {tokenRoomLifecycle} from "./token-room-lifecycle.ts";
+import {partyOwnsRoom,partyOwnsSeat,tokenRoomLifecycle} from "./token-room-lifecycle.ts";
 import { scoutParty } from "./party-adapters/scout.ts";
+import {scoutOfflineMove,scoutOfflineWaits,type ArmedScoutWait} from "./scout-offline.ts";
+import type {PartyGameSeat} from "./reclaim.ts";
 
 type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null}
-type Saved={schema:1;code:string;version:number;gameEpoch:number;party:boolean;hostId?:string;players:Seat[];state:Match|null;seq:Record<string,number>;updatedAt:number}
+type Saved={schema:1;code:string;version:number;gameEpoch:number;party:boolean;hostId?:string;players:Seat[];state:Match|null;seq:Record<string,number>;updatedAt:number;automatic?:ScoutAutoNotice}
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern=/^[A-HJ-NP-Z2-9]{4}$/;
 function ensure(v:unknown,why:string):asserts v{if(!v)throw Error(why)}
 const fields:Record<ScoutAction["type"],string[]>={
- READY_LOBBY:[],START:[],REMATCH:[],LEAVE:[],NEXT:[],LOCK:["flip"],SHOW:["from","to"],
+ READY_LOBBY:[],START:[],REMATCH:[],LEAVE:[],TRANSFER:["target"],REMOVE:["target"],NEXT:[],LOCK:["flip"],SHOW:["from","to"],
  SCOUT:["end","slot","flip"],BOTH:["end","slot","flip","from","to"]
 };
 export class ScoutRoom{
  connections=new Map<string,number>();
+ private waits:ArmedScoutWait[]=[];
+ private online(i:number){return (this.connections.get(this.file.players[i]?.id??"")??0)>0}
+ syncWaits(now=Date.now()){
+  this.waits=scoutOfflineWaits(this.file.state,this.file.gameEpoch,i=>this.online(i),this.waits,now);
+ }
+ tickOffline(now=Date.now()){
+  this.syncWaits(now);
+  const due=this.waits.filter(w=>w.deadline<=now);
+  let didPlay=false;
+  for(const pending of due){
+   // Re-check at commit for a new connection, round/phase, or a newly advanced turn.
+   this.syncWaits(now);
+   const w=this.waits.find(x=>x.key===pending.key&&x.deadline<=now);
+   const current=this.file.state;
+   if(!w||!current||this.online(w.seat))continue;
+   const action=scoutOfflineMove(current,w);
+   if(!action)continue;
+   this.change(()=>{
+    const state=apply(current,w.seat,action);
+    this.file.state=state;
+    this.file.automatic={epoch:this.file.gameEpoch,round:state.round,revision:state.revision,seat:w.seat,kind:action.type as ScoutAutoNotice["kind"]};
+   });
+   didPlay=true;
+  }
+  this.syncWaits(now);
+  return didPlay;
+ }
  constructor(public file:Saved,public dir:string){}
  get code(){return this.file.code}
  static create(code:string,dir:string,party=false){
@@ -37,6 +66,24 @@ export class ScoutRoom{
   if(!id||id===this.file.hostId||!this.file.players.some(p=>p.id===id))return false;
   return this.change(()=>{this.file.hostId=id;return true})
  }
+ private cutSeat(id:string){
+  const f=this.file,index=f.players.findIndex(p=>p.id===id);
+  ensure(index>=0,"这个座位已改变");
+  f.players.splice(index,1);delete f.seq[id];
+  if(f.hostId===id)f.hostId=f.players[0]?.id;
+ }
+ preparePartyKick(seat:PartyGameSeat,awardsRecorded:boolean){
+  ensure(this.file.party&&seat.code===this.code&&this.me(seat.token)?.id===seat.playerId,"派对座位已变化");
+  const phase=this.file.state?.phase;
+  ensure(!phase||phase==="over","马戏正在演出，不能移出本局玩家；请先结束或返回派对房");
+  if(phase==="over"){
+   ensure(awardsRecorded,"正在同步结算，等分数入账后再移出");
+   return {returnToLobby:true,rollback:()=>{}};
+  }
+  const before=structuredClone(this.file);
+  this.change(()=>this.cutSeat(seat.playerId));
+  return {returnToLobby:false,rollback:()=>{this.file=before;this.save()}};
+ }
  me(token:unknown){return typeof token==="string"?this.file.players.find(p=>p.token===token):undefined}
  claim(name:unknown){
   ensure(typeof name==="string"&&name.trim(),"请输入昵称");
@@ -53,7 +100,10 @@ export class ScoutRoom{
   const me=this.me(token),seat=me?this.file.players.indexOf(me):-1;
   return {code:this.code,version:this.file.version,gameEpoch:this.file.gameEpoch,party:this.file.party,hostId:this.file.hostId??null,mySeat:seat>=0?seat:null,serverNow:Date.now(),
    players:this.file.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready,connected:(this.connections.get(p.id)??0)>0})),
-   view:this.file.state?privateView(this.file.state,seat):null,...(me?{nextSeq:this.file.seq[me.id]!+1}:{})}
+   view:this.file.state?privateView(this.file.state,seat):null,
+   waits:this.waits.map(({seat,mode,deadline})=>({seat,mode,deadline})),
+   automatic:this.file.automatic?.revision===this.file.state?.revision&&this.file.automatic?.epoch===this.file.gameEpoch?(this.file.automatic??null):null,
+   ...(me?{nextSeq:this.file.seq[me.id]!+1}:{})}
  }
  action(p:Seat,seq:unknown,version:unknown,epoch:unknown,round:unknown,raw:ScoutAction){
   ensure(Number.isSafeInteger(seq)&&(seq as number)>0,"操作序号无效");
@@ -70,7 +120,20 @@ export class ScoutRoom{
    switch(raw.type){
     case "LEAVE":{
      ensure(!f.party&&!f.state,"对局已开始或请从派对离开");
-     f.players.splice(seat,1);delete f.seq[p.id];if(host)f.hostId=f.players[0]?.id;return true
+     this.cutSeat(p.id);return true
+    }
+    case "TRANSFER":{
+     ensure(host&&!f.party,"只有普通房房主可以转让；派对房请用派对成员菜单");
+     const target=f.players.find(x=>x.id===raw.target&&x.id!==p.id);
+     ensure(target&&(this.connections.get(target.id)??0)>0,"请选择在线的其他成员");
+     f.hostId=target.id;break
+    }
+    case "REMOVE":{
+     ensure(host&&!f.party,"只有普通房房主可以移出成员");
+     ensure(!f.state||f.state.phase==="over","马戏正在演出，不能移出本局玩家");
+     ensure(typeof raw.target==="string"&&raw.target!==p.id,"不能移出自己的座位");
+     if(f.state){f.state=null;f.gameEpoch++;for(const x of f.players)x.ready=false}
+     this.cutSeat(raw.target);break
     }
     case "READY_LOBBY":ensure(!f.state,"对局已经开始");p.ready=!p.ready;break;
     case "START":{
@@ -109,17 +172,40 @@ export function attachScout(io:Server,dir:string,opts:{idleMs:number;maxRooms:nu
  };
  const channel=(code:string)=>"scout:"+code;
  const lifecycle=tokenRoomLifecycle(io,"scout",rooms,dir,channel);
+ const credential=(r:ScoutRoom,token:unknown)=>{
+  const p=r.me(token);
+  return p&&(!r.file.party||partyOwnsSeat(io,"scout",r.code,p.id,p.token))?p:undefined;
+ };
  const broadcast=(r:ScoutRoom)=>{
-  lifecycle.refresh(r);
+  r.syncWaits();lifecycle.refresh(r);
   for(const id of io.sockets.adapter.rooms.get(channel(r.code))??[]){
    const s=io.sockets.sockets.get(id);
-   if(s)s.emit(E.update,r.snap(s.data.scoutToken))
+   if(s)s.emit(E.update,r.snap(credential(r,s.data.scoutToken)?.token))
   }
+ };
+ const expired=(r:ScoutRoom,playerId?:string)=>{
+  for(const sid of [...(io.sockets.adapter.rooms.get(channel(r.code))??[])]){
+   const socket=io.sockets.sockets.get(sid);
+   if(!socket||playerId&&socket.data.scoutPlayerId!==playerId)continue;
+   socket.emit(E.removed,{code:r.code,party:r.file.party});
+   delete socket.data.scoutRoom;delete socket.data.scoutPlayerId;delete socket.data.scoutToken;
+   socket.leave(channel(r.code));
+  }
+  if(playerId)r.connections.delete(playerId);else r.connections.clear();
  };
  const tick=()=>{for(const [code,r] of rooms)if(Date.now()-r.file.updatedAt>opts.idleMs&&!io.sockets.adapter.rooms.get(channel(code))?.size){
   try{rmSync(join(dir,code+".json"),{force:true});rooms.delete(code)}catch{console.warn("马戏星探：旧房清理失败")}
  }};
- const timer=setInterval(tick,15000);timer.unref();onEngineClose(io,()=>clearInterval(timer));
+ const timer=setInterval(tick,15000);timer.unref();
+ const autoTimer=setInterval(()=>{
+  const now=Date.now();
+  for(const room of rooms.values()){
+   if(room.file.party&&!partyOwnsRoom(io,"scout",room.code)||!room.file.state)continue;
+   try{if(room.tickOffline(now))broadcast(room)}
+   catch(e){console.warn("马戏星探：断线代行动作未能保存",e instanceof Error?e.message:"未知问题");}
+  }
+ },250);
+ autoTimer.unref();onEngineClose(io,()=>{clearInterval(timer);clearInterval(autoTimer)});
  io.on("connection",(s:Socket)=>{
   lifecycle.attach(s,broadcast);
   const leave=()=>{
@@ -141,15 +227,16 @@ export function attachScout(io:Server,dir:string,opts:{idleMs:number;maxRooms:nu
   };
   const find=(code:unknown)=>{
    ensure(typeof code==="string"&&codePattern.test(code.toUpperCase()),"房号不正确");
-   const r=rooms.get(code.toUpperCase());ensure(r,"这个房间已不存在");return r
+   const r=rooms.get(code.toUpperCase());ensure(r,"这个房间已不存在");
+   ensure(!r.file.party||partyOwnsRoom(io,"scout",r.code),"原派对牌桌已结束，请回派对房");return r
   };
   const listen=(event:string,fn:(e:any)=>object)=>s.on(event,(req:unknown,ack:unknown)=>{
    if(typeof ack!=="function")return;
    try{ensure(req&&typeof req==="object"&&!Array.isArray(req),"操作参数无效");ack({ok:true,...fn(req)})}
-   catch(e){const r=s.data.scoutRoom as ScoutRoom|undefined;ack({ok:false,error:e instanceof Error?e.message:"操作失败",...(r?{snapshot:r.snap(s.data.scoutToken)}:{})})}
+   catch(e){const r=s.data.scoutRoom as ScoutRoom|undefined;ack({ok:false,error:e instanceof Error?e.message:"操作失败",...(r?{snapshot:r.snap(credential(r,s.data.scoutToken)?.token)}:{})})}
   });
   listen(E.create,()=>({code:create().code}));
-  listen(E.join,req=>{const r=find(req.code),p=r.me(req.token);ensure(req.token===undefined||p,"入座凭证已失效，请回原房号接回座位");connect(r,p);broadcast(r);return {snapshot:r.snap(p?.token)}});
+  listen(E.join,req=>{const r=find(req.code),p=credential(r,req.token);ensure(req.token===undefined||p,"入座凭证已失效，请回原房号接回座位");connect(r,p);broadcast(r);return {snapshot:r.snap(p?.token)}});
   listen(E.claim,req=>{
    const r=find(req.code);ensure(!(s.data.scoutRoom===r&&r.me(s.data.scoutToken)),"已经入座");
    const name=typeof req.name==="string"?req.name.trim().slice(0,16):"";
@@ -158,14 +245,18 @@ export function attachScout(io:Server,dir:string,opts:{idleMs:number;maxRooms:nu
    const seat=r.claim(name);connect(r,r.me(seat.token));broadcast(r);return {...seat,snapshot:r.snap(seat.token)}
   });
   listen(E.action,req=>{
-   const r=find(req.code),p=r.me(req.token);
+   const r=find(req.code),p=credential(r,req.token);
    ensure(p&&s.data.scoutRoom===r&&s.data.scoutToken===req.token,"请以原席位回到牌桌");
    const changed=r.action(p,req.seq,req.version,req.epoch,req.round,req.action);
-   if(!r.me(req.token))leave();else if(changed)broadcast(r);
+   if(!r.me(req.token))leave();
+   else if(changed){
+    if(req.action.type==="REMOVE")expired(r,req.action.target);
+    broadcast(r);
+   }
    return {changed,snapshot:r.snap(req.token)}
   });
   s.on("disconnect",leave)
  });
  const discard=(r:ScoutRoom)=>{rooms.delete(r.code);rmSync(join(dir,r.code+".json"),{force:true})};
- return {rooms,adapter:scoutParty(rooms,()=>create(true),discard,broadcast)}
+ return {rooms,adapter:scoutParty(rooms,()=>create(true),discard,broadcast,expired)}
 }

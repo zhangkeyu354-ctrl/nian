@@ -385,6 +385,29 @@
  }
 }
 
+.mc-room-panel .mc-host-menu{display:grid;gap:6px;border:1px solid #a77986;border-radius:8px;padding:8px;background:#3f3049}
+.mc-room-panel .mc-host-names,.mc-room-panel .mc-host-confirm{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.mc-host-confirm small{flex:1 0 100%;color:#f0c9a6}
+.mc-app .mc-danger{background:#783c4d;border-color:#c47978;color:#ffebe0;border-radius:10px;padding:5px 9px}
+.mc-app .mc-danger:disabled{opacity:.55}
+.mc-room-panel #mc-shared-room-actions{min-width:0}
+.mc-offline-clock{display:block;font-size:10px;white-space:nowrap;}
+.mc-offline-note{font-weight:850}
+@media(max-width:760px){.mc-head .mc-flat{gap:2px}}
+.party-shell:has(.mc-party) .party-bar.compact .party-people-toggle{display:inline-flex;padding-inline:5px!important}
+.party-shell:has(.mc-party) .party-bar.compact .party-avatar-stack{display:none}
+@media(max-width:380px){
+ .party-shell:has(.mc-party) .party-bar.compact .party-bar-right{gap:3px}
+ .party-shell:has(.mc-party) .party-bar.compact .party-voice-trigger{max-width:66px;white-space:nowrap;overflow:hidden}
+}
+@media(min-width:761px) and (max-height:450px){
+ .mc-layout:is([data-scout-draft=slot],[data-scout-draft=preview]) .mc-shelf{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:3px;align-items:stretch;
+ }
+ .mc-layout:is([data-scout-draft=slot],[data-scout-draft=preview]) .mc-shelf :is(.mc-hand,.mc-hand-tag){grid-column:1/-1}
+ .mc-roster{max-height:calc(100dvh - 98px);overflow-y:auto;}
+}
+
 /* Seat badges, dealer tokens and score receipt share the ticket's dark ink. */
 .mc-avatar{box-shadow:inset 0 0 0 2px #6543543c;letter-spacing:.015em}
 .mc-inventory>i,.mc-ticket-flight>span{border-color:#865340}
@@ -393,3 +416,12 @@
 .mc-score table thead th{border-bottom:1px dashed #865748ac;font-weight:850;}
 .mc-score table td:last-child{font-variant-numeric:tabular-nums;}
 .mc-score table th:first-child{letter-spacing:.012em;}
+
+.mc-app .mc-low-reedge{display:none}
+@media(min-width:761px) and (max-height:450px){
+ .mc-layout:is([data-scout-draft=slot],[data-scout-draft=preview]){padding-top:3px}
+ .mc-layout:is([data-scout-draft=slot],[data-scout-draft=preview]) .mc-stage.compressed-draft,
+ .mc-layout:is([data-scout-draft=slot],[data-scout-draft=preview]) .mc-hand-tag{display:none;}
+ .mc-layout:is([data-scout-draft=slot],[data-scout-draft=preview]) .mc-draft{padding-block:2px}
+ .mc-layout:is([data-scout-draft=slot],[data-scout-draft=preview]) .mc-low-reedge{display:inline-flex}
+}

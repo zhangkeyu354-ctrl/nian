@@ -18,6 +18,7 @@ const alternateShot=async(p:Page,file:string,size:{width:number;height:number})=
  const old=p.viewportSize()!;await p.setViewportSize(size);
  try{await shot(p,file)}finally{await p.setViewportSize(old)}
 };
+const shotPhone=(p:Page,file:string)=>p.viewportSize()?.width===390&&p.viewportSize()?.height===844?shot(p,file):alternateShot(p,file,{width:390,height:844});
 const desk=(p:Page)=>p.locator(".mc-layout");
 const hand=(p:Page)=>p.locator(".mc-hand-card");
 const stage=(p:Page)=>p.locator(".mc-stage-card");
@@ -45,13 +46,15 @@ async function boot(n:number,party:boolean){
   },names[i]);
   const p=await c.newPage();p.on("pageerror",e=>errors.push(e.message));p.setDefaultTimeout(7800);ctx.push(c);pages.push(p)
  }
- const h=pages[0]!;
+ const h=pages[0]!,g=pages[1]!,label=n+(party?"-party":"-room");
  try{
   if(party){
    await h.goto(base+"/?party=new");await h.locator(".party-lobby").waitFor();
    const code=new URL(h.url()).searchParams.get("party")!;
    for(let i=1;i<n;i++){await pages[i]!.goto(base+"/?party="+code);await pages[i]!.locator(".party-lobby").waitFor()}
-   await h.locator('.party-games button[data-game="scout"]').click();await h.locator(".party-start-button").click();
+   await h.locator('.party-games button[data-game="scout"]').click();
+   if(n===2){await shotPhone(h,label+"-390-entry-host");await shotPhone(g,label+"-390-entry-guest")}
+   await h.locator(".party-start-button").click();
    for(const p of pages){
     const mark=button(p,"我看懂了"),lobby=p.locator(".mc-lobby");
     await lobby.or(mark).first().waitFor();
@@ -60,13 +63,17 @@ async function boot(n:number,party:boolean){
    }
   }else{
    await h.goto(base+"/");await button(h,/马戏星探/).first().click();await h.getByRole("dialog").getByRole("link",{name:"开房间"}).click();
+   if(n===2){await h.getByLabel("你的昵称").waitFor();await shotPhone(h,label+"-390-entry-host")}
    await h.getByLabel("你的昵称").fill(names[0]!);await button(h,"创建马戏房").click();
    const code=(await h.getByTestId("scout-code").innerText()).trim();
    for(let i=1;i<n;i++){
-    const p=pages[i]!;await p.goto(base+"/?game=scout&room="+code);await p.getByLabel("入座昵称").fill(names[i]!);await button(p,"加入本桌").click()
+    const p=pages[i]!;await p.goto(base+"/?game=scout&room="+code);
+    if(n===2){await p.getByLabel("入座昵称").waitFor();await shotPhone(p,label+"-390-entry-guest")}
+    await p.getByLabel("入座昵称").fill(names[i]!);await button(p,"加入本桌").click()
    }
   }
   for(let i=1;i<n;i++){await button(pages[i]!,"我准备好了").click()}
+  if(n===2){await shotPhone(h,label+"-390-room-host");await shotPhone(g,label+"-390-room-guest")}
   await button(h,"开始演出").click(); for(const p of pages)await p.locator('.mc-layout[data-phase="orient"]').waitFor();
   return {h,pages,ctx}
  }catch(e){console.error("boot",n,party,await Promise.all(pages.map(body)));await Promise.all(ctx.map(c=>c.close()));throw e}
@@ -103,7 +110,7 @@ async function run(n:number,party:boolean){
  let publicFlights=0;
  async function testVisibleDock(p:Page,tail:number){
   const own=p.viewportSize()!;
-  for(const size of [{width:320,height:568},{width:375,height:667},{width:390,height:844},{width:960,height:540},{width:1366,height:768}]){
+  for(const size of [{width:320,height:568},{width:360,height:640},{width:375,height:667},{width:390,height:844},{width:844,height:390},{width:960,height:540},{width:1366,height:768}]){
    await p.setViewportSize(size);
    const rect=await p.evaluate(()=>{
     const dock=document.querySelector(".mc-command")!;
@@ -118,7 +125,7 @@ async function run(n:number,party:boolean){
    });
    assert(rect.canHit&&rect.previewVisible&&rect.height>=44&&rect.bottom<=rect.frameBottom+1&&rect.previewText?.includes("第 "+tail+" 个间隔"),JSON.stringify(rect));
    placements.push(rect);
-   if(party&&n===2&&[320,375,960].includes(size.width))await shot(p,label+"-sticky-confirm-"+size.width);
+   if(party&&n===2&&[320,360,375,844,960].includes(size.width))await shot(p,label+"-sticky-confirm-"+size.width);
   }
   await p.setViewportSize(own);
  }
@@ -138,7 +145,7 @@ async function run(n:number,party:boolean){
  }
  async function probeFirstSlots(p:Page){
   const own=p.viewportSize()!;
-  for(const size of [{width:320,height:568},{width:375,height:667},{width:390,height:844},{width:960,height:540}]){
+  for(const size of [{width:320,height:568},{width:360,height:640},{width:375,height:667},{width:390,height:844},{width:844,height:390},{width:960,height:540}]){
    await p.setViewportSize(size);
    const pos=await firstGapWithoutScrolling(p);railReceipts.push({phase:"first-offered-slot",...pos});
    if(party&&n===2)await shot(p,label+"-slot-firstscreen-"+size.width);
@@ -280,12 +287,23 @@ async function run(n:number,party:boolean){
     assert(current>previousFlights,"看台对手没见到公开挖角动效");publicFlights++;
     if(expectedPublicEnd){assert((await watcher.locator(".mc-event").innerText()).includes("从"+expectedPublicEnd+"取牌"));publicEnds++}
    }
-   if(round===1&&t===0){await shot(h,label+"-show-pc");await shot(m,label+"-show-mobile")}
+   if(round===1&&t===0){
+    await shot(h,label+"-show-pc");await shot(m,label+"-show-mobile");
+    if(n===2){await shotPhone(h,label+"-390-play-host");await shotPhone(m,label+"-390-play-guest")}
+   }
    if(t===249)throw Error("round did not terminate ("+action+")")
   }
   assert(turns>beforeRoundTurn);
   await h.getByTestId("scout-score").waitFor();
   if(round===1||round===n){await shot(h,label+"-score-"+round+"-pc");await shot(m,label+"-score-"+round+"-mobile")}
+  if(n===2&&round===1){await shotPhone(h,label+"-390-round-score-host");await shotPhone(m,label+"-390-round-score-guest")}
+  if(round===n){
+   assert.equal(await h.getByRole("columnheader",{name:"总分",exact:true}).count(),0);
+   if(n===2){await shotPhone(h,label+"-390-last-round-host");await shotPhone(m,label+"-390-last-round-guest")}
+   await Promise.all(pages.map(p=>click(p,button(p,"看整局结果"))));
+   await h.getByRole("columnheader",{name:"总分",exact:true}).waitFor();
+   if(n===2){await shotPhone(h,label+"-390-summary-host");await shotPhone(m,label+"-390-summary-guest")}
+  }
   if(round<n){await button(h,"开下一幕").click();await Promise.all(pages.map(p=>p.locator('.mc-layout[data-phase="orient"]').waitFor()))}
  }
  assert.equal(await desk(h).getAttribute("data-phase"),"over");

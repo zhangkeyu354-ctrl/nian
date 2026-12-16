@@ -89,6 +89,16 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
+    s.on("room:dissolved:scout", (result:{code:string}) => {
+      if(result.code!==code.current)return;
+      token.current="";storage.remove("scout-seat-"+code.current);
+    });
+    s.on(E.removed, (result:{code:string;party:boolean})=>{
+      if(result.code!==code.current||result.party)return;
+      token.current="";storage.remove("scout-seat-"+code.current);code.current="";
+      latest.current=null;setSnapshot(null);
+      history.replaceState(null,"","/?game=scout");setError("你已被移出这张牌桌，原座位凭证已失效。");
+    });
     const stopGuard = roomSyncGuard(s, "scout", () => code.current, () => latest.current?.version, sync);
     // 换设备接回座位：原设备 / 房主同意后发来新凭证；本设备的座位被别处接走时清掉旧凭证
     const stopReclaim = bindTokenReclaim(s, "scout", () => code.current, (fresh) => {
@@ -195,6 +205,11 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
           }
           setError("牌桌尚未确认这次操作。请检查连接，再决定是否重试。");
           return false;
+        }
+        if(a.ok&&action.type==="LEAVE"){
+          token.current="";storage.remove("scout-seat-"+code.current);
+          code.current="";latest.current=null;setSnapshot(null);
+          history.replaceState(null,"","/?game=scout");
         }
         if(!a.ok)setError(a.error??"操作失败");
         return a.ok;

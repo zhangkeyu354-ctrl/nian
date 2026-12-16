@@ -90,6 +90,7 @@ function Rules({close}:{close:()=>void}){
    <p><strong>挖角。</strong> 从舞台两端取一张，选择朝向，再插进手牌任意位置。三到五人时，原团长领一券，你可每轮一次挖完立刻演出。</p>
    <p><strong>双人。</strong> 两轮各发11张。每轮每人三张挖角券，自付一券，可继续挖或演出。没花完的券每张加一分。</p>
    <p><strong>分数。</strong> 收下的旧牌和得分券各加1，手中余牌每张扣1。若其他人只挖不出让本轮结束，最后演出者免余牌扣分。整局总分最高获胜，同分共享。</p>
+   <p><strong>本站断线处理。</strong> 在线不限时。等待断线席满 90 秒才代一次动作：选向保留发牌方向；手番先试最小合法演出，不行才普通挖角。全桌没人在线时暂停，重新有人入座才重新等候。</p>
    <button className="mc-primary" onClick={close}>回到舞台 <Icon kind="arrow"/></button>
   </article>
  </dialog>
@@ -98,6 +99,17 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const s=room.snapshot!,v=s.view!,me=s.mySeat,host=me!==null&&s.players[me]?.id===s.hostId;
  const yours=me===v.active&&v.phase==="play",enabled=yours&&room.online&&!room.pending;
  const [flip,setFlip]=useState(false),[focus,setFocus]=useState<number|null>(null);
+ const [showFinal,setShowFinal]=useState(false),[wallTime,setWallTime]=useState(Date.now());
+ const waitList=s.waits??[];
+ useEffect(()=>{
+  if(!waitList.length)return;
+  const tick=()=>setWallTime(Date.now());tick();
+  const timer=window.setInterval(tick,250);return()=>window.clearInterval(timer);
+ },[waitList.length]);
+ const left=(deadline:number)=>Math.max(0,Math.ceil((deadline-wallTime-room.offset.current)/1000));
+ const autoNotice=s.automatic;
+ const turnWait=waitList.find(w=>w.mode==="play");
+ const directionWait=waitList.find(w=>w.mode==="orient");
  const [picked,pick]=useState<[number,number]|null>(null);
  const range: [number,number]|null=picked?[Math.min(...picked),Math.max(...picked)]:null;
  const [storedDraft,rememberDraft]=useState<{kind:"scout"|"both";end?:"left"|"right";flip:boolean;slot?:number;revision?:number}|null>(null);
@@ -114,7 +126,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
   // Qualified author/round updates also close any positional preview, never preserve a stale slot.
   setDraft(null);pick(null)
  },[v.revision,s.gameEpoch,s.mySeat]);
- useEffect(()=>{setFlip(false);setFocus(null);if(scrollRef.current)scrollRef.current.scrollLeft=0},[v.round,s.gameEpoch]);
+ useEffect(()=>{setFlip(false);setFocus(null);setShowFinal(false);if(scrollRef.current)scrollRef.current.scrollLeft=0},[v.round,s.gameEpoch]);
  useEffect(()=>{
   if(v.phase!==eventPhase.current&&(v.phase==="over"||v.phase==="score"))tone("score",sound);
   else if(v.revision!==previous.current&&v.event)tone(v.event.kind==="show"?"show":"scout",sound);
@@ -210,6 +222,8 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
   cue(scrollRef.current,"whole-hand-flip",[{transform:"perspective(600px) rotateX(-15deg)",opacity:.78},{transform:"none",opacity:1}],225);
  };
  const result=v.history.at(-1);
+ const finalView=v.phase==="over"&&showFinal;
+ const lastRoundView=v.phase==="over"&&!showFinal;
  const chair=(n:number)=>s.players[n]?.name??"空座";
  const stageRank=rank(v.stage);
  return <div className="mc-layout" data-phase={v.phase} data-scout-draft={draft?.end?(preview?"preview":"slot"):draft?"edge":undefined} onKeyDown={e=>{
@@ -228,6 +242,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     <span className="mc-kicker">第 {v.round} 幕 · 朝向选择</span>
     <h1>今晚，用哪一面登台？</h1>
     <p>整叠转过来，手牌从另一端排起。确定后，本轮不能再翻整手或改序。</p>
+    {directionWait&&<p className="mc-offline-note" role="status">{chair(directionWait.seat)} 断线 · {left(directionWait.deadline)} 秒后保留发牌方向</p>}
     <div className="mc-orient-controls">
      {me!==null&&!v.ready[me]?<><button className="mc-dark-btn" onClick={roleReady}><Icon kind="rotate"/> 整手掉转</button><button className="mc-primary" disabled={!room.online||room.pending} onClick={()=>act({type:"LOCK",flip})}>锁定方向 <Icon kind="arrow"/></button></>:<span role="status">等演员检查好手牌 · {v.ready.filter(Boolean).length}/{v.n}</span>}
     </div>
@@ -239,7 +254,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     </div>}
     <div className="mc-stage-meta">
      <div><small>台上演出</small><h2>{v.stage.length&&v.owner!==null?chair(v.owner):"舞台等开场"}</h2></div>
-     <span className={"mc-turn"+(yours?" self":"")} key={v.active}>{yours?"轮到你":chair(v.active)+" 的回合"}</span>
+     <span className={"mc-turn"+(yours?" self":"")} key={v.active}>{yours?"轮到你":chair(v.active)+" 的回合"}{turnWait&&<small className="mc-offline-clock">断线 · {left(turnWait.deadline)} 秒</small>}</span>
     </div>
     <div className="mc-table-well" data-stage-density={v.stage.length>3?"many":"short"} style={{"--mc-stage-n":Math.max(1,v.stage.length)} as React.CSSProperties}>
     <div className="mc-table-cards" ref={tableRef} aria-label="当前演出组合">
@@ -253,7 +268,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     {stageRank&&<span className="mc-rank">{stageRank.n} 张{stageRank.n>1?" · "+(stageRank.same?"同点":"顺连"):"单牌"}</span>}
     </div>
     {v.event&&<div className="mc-event" key={v.revision} aria-live="polite">
-     {v.event.kind==="show"?"演出":v.event.kind==="scout"?"挖角":"挖角并演出"} · {chair(v.event.actor)} {publicEdge?.rev===v.revision?"从"+publicEdge.side+"取牌 · ":""}{v.event.played?.length?"上台 "+v.event.played.length+" 张":v.n===2?"花 1 券，还是同一人":v.event.original!==undefined?chair(v.event.original)+" +1 券":""}
+     {autoNotice&&autoNotice.kind!=="LOCK"?"断线代行动 · ":""}{v.event.kind==="show"?"演出":v.event.kind==="scout"?"挖角":"挖角并演出"} · {chair(v.event.actor)} {publicEdge?.rev===v.revision?"从"+publicEdge.side+"取牌 · ":""}{v.event.played?.length?"上台 "+v.event.played.length+" 张":v.n===2?"花 1 券，还是同一人":v.event.original!==undefined?chair(v.event.original)+" +1 券":""}
      {!!v.event.captured&&<span className="mc-collect"><Icon kind="cards"/> 收下 {v.event.captured} 张</span>}
     </div>}
    </div>}
@@ -266,21 +281,22 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
    <div className="mc-flight mc-ticket-flight" ref={coinFlight} aria-hidden="true"><span>+1</span></div>
    {(v.phase==="score"||v.phase==="over")&&result&&<div className="mc-score" data-testid="scout-score">
     <span className="mc-kicker"><span aria-hidden="true">✦</span> 谢幕 · {v.round}/{v.n}</span>
-    <h1>{v.phase==="over"?(winners(v.points).length>1?"并列冠军":"今晚的冠军"):"第 "+v.round+" 幕落幕"}</h1>
-    {v.phase==="over"&&<strong className="mc-winner">{winners(v.points).map(chair).join("、")}</strong>}
+    <h1>{finalView?(winners(v.points).length>1?"并列冠军":"今晚的冠军"):"第 "+v.round+" 幕落幕"}</h1>
+    {finalView&&<strong className="mc-winner">{winners(v.points).map(chair).join("、")}</strong>}
     <p>{chair(result.by)}{result.why==="wentOut"?"演完了手中最后一张牌":"的演出没有被压过，本轮免扣余牌"}</p>
     <div className="mc-score-table" role="region" aria-label="本轮记分">
-     <table><thead><tr><th>玩家</th><th>收牌</th><th>{v.n===2?"余券":"领券"}</th><th>手罚</th><th>本轮</th><th>总分</th></tr></thead>
-     <tbody>{result.rows.map((x,i)=><tr key={i} className={i===me?"mine":""}><th>{chair(i)}</th><td>+{x.takes}</td><td>+{x.chips}</td><td>{x.penalty?"−"+x.penalty:"0"}</td><td>{x.delta>=0?"+":""}{x.delta}</td><td>{x.total}</td></tr>)}</tbody></table>
+     <table><thead><tr><th>玩家</th><th>收牌</th><th>{v.n===2?"余券":"领券"}</th><th>手罚</th><th>本轮</th>{!lastRoundView&&<th>总分</th>}</tr></thead>
+     <tbody>{result.rows.map((x,i)=><tr key={i} className={i===me?"mine":""}><th>{chair(i)}</th><td>+{x.takes}</td><td>+{x.chips}</td><td>{x.penalty?"−"+x.penalty:"0"}</td><td>{x.delta>=0?"+":""}{x.delta}</td>{!lastRoundView&&<td>{x.total}</td>}</tr>)}</tbody></table>
     </div>
-    {host&&v.phase==="score"?<button className="mc-primary" disabled={room.pending||!room.online} onClick={()=>act({type:"NEXT"})}>开下一幕 <Icon kind="arrow"/></button>
+    {lastRoundView?<button className="mc-primary" onClick={()=>setShowFinal(true)}>看整局结果 <Icon kind="arrow"/></button>:host&&v.phase==="score"?<button className="mc-primary" disabled={room.pending||!room.online} onClick={()=>act({type:"NEXT"})}>开下一幕 <Icon kind="arrow"/></button>
     :host&&v.phase==="over"&&!s.party?<button className="mc-primary" disabled={room.pending||!room.online} onClick={()=>act({type:"REMATCH"})}>原房号再来一局 <Icon kind="arrow"/></button>
-    :<small>{v.phase==="score"?"等房主发下一轮":s.party?"可点上方「派对房」返回，再开始一局":"这桌演出已经结束"}</small>}
+    :<small>{v.phase==="score"?(s.players.find(p=>p.id===s.hostId)?.connected?"等房主发下一轮":"房主暂离，回来后可开下一幕"):s.party?"可点上方「派对房」返回，再开始一局":"这桌演出已经结束"}</small>}
    </div>}
    {me!==null&&(v.phase==="play"||v.phase==="orient")&&<div className="mc-shelf" style={{"--mc-hand-n":Math.max(1,hand.length)} as React.CSSProperties}>
     {draft&&<div className="mc-draft">
       <div><strong>{draft.kind==="both"?"挖角并演出":"挖角预览"}</strong><small>{!edge?"点舞台左端或右端":draft.slot===undefined?"可换朝向，接着点手牌间隔":"位置 "+(draft.slot+1)+" · 尚未提交"}{edge&&"　"+(draft.flip?edge.down:edge.up)+"／"+(draft.flip?edge.up:edge.down)}</small></div>
       {edge&&<button className="mc-dark-btn" onClick={twist}><Icon kind="rotate"/>换面</button>}
+      {edge&&<button className="mc-dark-btn mc-low-reedge" aria-label="重选牌端" onClick={()=>{setDraft({kind:draft.kind,flip:false});pick(null)}}>牌端</button>}
       <button className="mc-dark-btn" aria-label="取消挖角" onClick={()=>{setDraft(null);pick(null)}}><Icon kind="close"/>取消</button>
     </div>}
     {draft?.end&&<div className="mc-gap-nav"><button aria-label="前一个插位" onClick={()=>setSlot((draft.slot??1)-1)}><Icon kind="left"/></button><span>插在第 {draft.slot===undefined?"–":draft.slot+1} / {v.hand.length+1} 个间隔</span><button aria-label="后一个插位" onClick={()=>setSlot((draft.slot??-1)+1)}><Icon kind="right"/></button></div>}
@@ -328,17 +344,25 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
 export function ScoutCircus(credentials:{code?:string;token?:string}={}){
  const room=useScoutRoom(credentials),s=room.snapshot;
  const [name,changeName]=useState(getNickname()||""),[invite,setInvite]=useState("");
+ const roomPanel=useRef<HTMLDialogElement>(null);
+ const [roomMember,setRoomMember]=useState<string|null>(null);
  const [rules,setRules]=useState(false),[sound,setSound]=useState(()=>{try{return localStorage.getItem("scout-sound")!=="off"}catch{return true}});
  const host=s?.mySeat!==null&&s?.mySeat!==undefined&&s.players[s.mySeat]?.id===s.hostId;
  const chosen=()=>{setNickname(name);return name};
- return <TokenRoomLifecycle socket={room.socketRef.current} game="scout" code={s?.code??""} host={!!host&&!s?.party} party={s?.party} tokenKey={"scout-seat-"+(s?.code??"")} buttonClass="mc-flat" mySeatId={s?.mySeat!=null?s.players[s.mySeat]?.id:null} players={s?.players} inGame={!!s?.view}><div className={"mc-app"+(credentials.code?" mc-party":"")}>
+ const roomTarget=s?.players.find(p=>p.id===roomMember&&p.seat!==s.mySeat);
+ const admin=async(type:"TRANSFER"|"REMOVE",target:string)=>{
+  if(await room.act({type,target}))setRoomMember(null);
+ };
+ return <TokenRoomLifecycle socket={room.socketRef.current} game="scout" code={s?.code??""} host={!!host&&!s?.party} party={s?.party} tokenKey={"scout-seat-"+(s?.code??"")} buttonClass="mc-flat" actionTarget="#mc-shared-room-actions" mySeatId={s?.mySeat!=null?s.players[s.mySeat]?.id:null} players={s?.players} inGame={!!s?.view}><div className={"mc-app"+(credentials.code?" mc-party":"")}>
   <header className="mc-head">
-   <div className="mc-brand"><span className="mc-star">✶</span><div><strong>马戏星探</strong><small>今夜演出 · CIRCUS NIGHT</small></div></div>
+   <div className="mc-brand"><span className="mc-star">✶</span><div><strong>马戏星探</strong><small>暖金剧场 · 今夜演出</small></div></div>
    {s?.view&&<span className="mc-round">第 <b>{s.view.round}</b> / {s.view.n} 幕</span>}
    <nav>
-    <button className="mc-flat" aria-label={sound?"关闭音效":"开启音效"} aria-pressed={!sound} onClick={()=>{setSound(x=>!x);try{localStorage.setItem("scout-sound",sound?"off":"on")}catch{}}}><Icon kind="sound"/></button>
+    <button className="mc-flat" aria-label={sound?"关闭音效":"开启音效"} aria-pressed={!sound} onClick={()=>{setSound(x=>!x);try{localStorage.setItem("scout-sound",sound?"off":"on")}catch{}}}><Icon kind="sound"/>音效</button>
     <button className="mc-flat" onClick={()=>setRules(true)}><Icon kind="rules"/>规则</button>
-    {!credentials.code&&<a className="mc-flat" href="/" aria-label="返回大厅"><Icon kind="left"/></a>}
+    {!credentials.code&&(s?.mySeat!==null&&s?.mySeat!==undefined?
+      <button className="mc-flat" type="button" aria-label="房间管理" onClick={()=>{setRoomMember(null);roomPanel.current?.showModal()}}>房间</button>:
+      <a className="mc-flat" href="/" aria-label="返回大厅">大厅</a>)}
    </nav>
   </header>
   {s?.view&&s.mySeat===null&&!s.party&&<section className="mc-spectator">
@@ -362,10 +386,29 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
    <section className="mc-lobby-seats"><h2>已到场 <span>{s.players.length}/5</span></h2>
     {s.players.map((p,i)=><div className="mc-lobby-person" key={p.id}><Badge name={p.name} num={i}/><b>{p.name}</b><small>{p.id===s.hostId?"房主":p.ready?"已就绪":"等准备"}</small></div>)}
     {s.mySeat===null?<><label>入座昵称<input value={name} maxLength={NICKNAME_MAX} onChange={e=>changeName(e.target.value)}/></label><button className="mc-primary" disabled={!name.trim()||room.pending||!room.online||s.party} onClick={()=>void room.claim(chosen())}>加入本桌</button></>
-    :host?<button className="mc-primary" disabled={room.pending||!room.online||s.players.length<2||s.players.some(p=>p.id!==s.hostId&&(!p.ready||!p.connected))} onClick={()=>void room.act({type:"START"})}>开始演出 <Icon kind="arrow"/></button>
+    :host?<><small role="status">{s.players.length<2?"至少两位真人才能开场":s.players.some(p=>!p.connected)?"等所有人回桌，或在房间管理移出空座":s.players.some(p=>p.id!==s.hostId&&!p.ready)?"等其他演员准备":"可以开始演出"}</small><button className="mc-primary" disabled={room.pending||!room.online||s.players.length<2||s.players.some(p=>p.id!==s.hostId&&(!p.ready||!p.connected))} onClick={()=>void room.act({type:"START"})}>开始演出 <Icon kind="arrow"/></button></>
     :<button className="mc-primary" disabled={room.pending||!room.online} onClick={()=>void room.act({type:"READY_LOBBY"})}>{s.players[s.mySeat].ready?"取消准备":"我准备好了"}</button>}
    </section>
   </main>}
+  {!credentials.code&&<dialog className="mc-rules mc-room-panel" ref={roomPanel} aria-label="房间管理">
+   <article>
+    <header><h2>房间管理</h2><button className="mc-flat" onClick={()=>roomPanel.current?.close()}>关闭</button></header>
+    <a className="mc-flat" href="/">回大厅（保留座位）</a>
+    {s?.mySeat!=null&&!s.view&&<button className="mc-dark-btn" disabled={room.pending||!room.online} onClick={()=>{if(window.confirm("退出候场并让出座位？"))void room.act({type:"LEAVE"}).then(ok=>{if(ok)roomPanel.current?.close()})}}>退出候场并让座</button>}
+    {host&&s&&!s.party&&s.players.length>1&&<section className="mc-host-menu">
+     <strong>管理座位</strong>
+     <div className="mc-host-names">{s.players.filter(p=>p.seat!==s.mySeat).map(p=><button key={p.id} className="mc-dark-btn" type="button" aria-pressed={p.id===roomMember} onClick={()=>setRoomMember(p.id)}>{p.name}</button>)}</div>
+     {roomTarget&&<div className="mc-host-confirm">
+      <button className="mc-dark-btn" disabled={room.pending||!room.online||!roomTarget.connected} onClick={()=>{if(window.confirm("把房主交给「"+roomTarget.name+"」？座次与手牌不变。"))void admin("TRANSFER",roomTarget.id)}}>转让房主</button>
+      <button className="mc-danger" disabled={room.pending||!room.online||!!s.view&&s.view.phase!=="over"} onClick={()=>{if(window.confirm("移出「"+roomTarget.name+"」？旧座位不能恢复。"+(s.view?"旧局将关闭并回到候场。":"")))void admin("REMOVE",roomTarget.id)}}>移出玩家</button>
+      {!!s.view&&s.view.phase!=="over"&&<small>进行中不能移出玩家，以免破坏这场演出。</small>}
+      {!roomTarget.connected&&<small>只能把房主交给在线玩家。</small>}
+     </div>}
+    </section>}
+    <div id="mc-shared-room-actions" />
+    {room.error&&<p role="alert">{room.error}</p>}
+   </article>
+  </dialog>}
   {rules&&<Rules close={()=>setRules(false)}/>}
  </div></TokenRoomLifecycle>
 }

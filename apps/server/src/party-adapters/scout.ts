@@ -8,6 +8,7 @@ export function scoutParty(
   create: () => ScoutRoom,
   discard: (room: ScoutRoom) => void,
   publish: (room: ScoutRoom) => void,
+  expire: (room: ScoutRoom, playerId?: string) => void,
 ): PartyAdapter {
   return {
     game: "scout", min: 2, max: 5, bots: false,
@@ -30,6 +31,19 @@ export function scoutParty(
     syncHostSeat(code, id) {
       const room = rooms.get(code);
       if (room?.syncHost(id)) publish(room);
+    },
+    preparePartyKick(seat, awardsRecorded) {
+      const room=rooms.get(seat.code);
+      if(!room)return {commit:()=>{},rollback:()=>{}};
+      const staged=room.preparePartyKick(seat,awardsRecorded);
+      return {
+        returnToLobby:staged.returnToLobby,
+        rollback:staged.rollback,
+        commit(){
+          if(staged.returnToLobby){expire(room);try{discard(room)}catch{console.warn("马戏星探：已封禁的派对子房暂不能清理")}}
+          else{expire(room,seat.playerId);publish(room)}
+        },
+      };
     },
     result(code) {
       const match = rooms.get(code)?.file.state;
