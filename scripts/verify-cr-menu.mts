@@ -1,9 +1,10 @@
-import { demoMenu } from "../packages/coffee/src/menu.ts";
+import { demoMenu,RETAIL_TOTAL } from "../packages/coffee/src/menu.ts";
 import { grid,ingredients,setup,preview,count } from "../packages/coffee/src/engine.ts";
 import assert from "node:assert/strict";
-assert.equal(demoMenu.reduce((n,r)=>n+r.copies,0),80);
+assert.equal(demoMenu.reduce((n,r)=>n+r.copies,0),RETAIL_TOTAL);
+assert.equal(demoMenu.filter(r=>r.feature).reduce((n,r)=>n+r.copies,0),30);
 assert.equal(new Set(demoMenu.map(r=>r.name)).size,demoMenu.length);
-assert.equal(demoMenu.filter(r=>r.easy).reduce((n,r)=>n+r.copies,0),4);
+assert.equal(demoMenu.filter(r=>r.easy).reduce((n,r)=>n+r.copies,0),6);
 const map=Object.fromEntries(ingredients.map(k=>[k,0]));
 const lengths:Record<number,number>={};
 for(const r of demoMenu){
@@ -44,4 +45,4 @@ for(const n of [2,3,4]){
  }
  results.push({players:n,normalFirstHandCeiling:normal+"/500",fairFirstHandCeiling:easy+"/500"});
 }
-console.log(JSON.stringify({notRetail:true,recipes:demoMenu.length,total:80,copiesBySize:lengths,weightedIngredients:map,results},null,2));
+console.log(JSON.stringify({retailRecipesFromTTS:true,missing:"Espresso x2",recipes:demoMenu.length,total:RETAIL_TOTAL,copiesBySize:lengths,weightedIngredients:map,results},null,2));

@@ -1,25 +1,46 @@
 import type { Count } from "./engine.ts";
 type Recipe={name:string;needs:Count;copies:number;feature?:boolean;easy?:boolean};
-/** Original author demonstration deck, NOT the retail deck. Unrelated expansions live in separate data modules. */
+/**
+ * Coffee Rush 基础版订单卡（配方、张数、特色单）。
+ * 来源：TTS 创意工坊模组 3218783580（作者 hanul）里每张订单卡的配方编码与 special 标签，
+ * 再对照模组卡图核对卡名；张数与 namu.wiki「커피 러시」주문 카드 목록一致。
+ * 零售版 80 张，其中「에스프레소 / Espresso」2 张在该模组里缺失，配方未知：CHECK_REQUIRED，暂不收录，所以这里是 78 张。
+ * 官方「开局均衡」用 Ristretto + Espresso；Espresso 缺失期间，用 Ristretto 2 张 + 双份浓缩 4 张作为简单卡池，
+ * 每人一张，其余移出本局（与规则书「多余的移出游戏」一致）。
+ * 只录入游戏数据（饮品名与配方），不含官方卡图。
+ */
+export const RETAIL_TOTAL=78;
 export const demoMenu:Recipe[]=[
- {name:"晨雾浓缩",needs:{coffee:1},copies:2,easy:true},
- {name:"吧台短萃",needs:{coffee:1,water:1},copies:2,easy:true},
- {name:"小杯热牛奶",needs:{milk:1,steam:1},copies:4},
- {name:"冰井清茶",needs:{tea:1,water:1,ice:1},copies:4},
- {name:"松露可可",needs:{chocolate:1,milk:1,steam:1},copies:4},
- {name:"蜜糖冰乳",needs:{caramel:1,ice:1,milk:1},copies:4},
- {name:"街角黑咖",needs:{coffee:1,water:1,steam:1},copies:6},
- {name:"深烘拿铁",needs:{coffee:2,milk:1},copies:4},
- {name:"雪顶摩卡",needs:{coffee:1,chocolate:1,ice:1},copies:4},
- {name:"小满青茶",needs:{tea:1,water:1},copies:4},
- {name:"晚风冷萃",needs:{coffee:1,ice:1,water:1},copies:6},
- {name:"琥珀烤奶",needs:{caramel:1,milk:1,steam:1},copies:4},
- {name:"茶野云朵",needs:{tea:1,milk:1,steam:1},copies:4},
- {name:"可可布丁杯",needs:{chocolate:1,caramel:1,milk:1},copies:4},
- {name:"双冰美式",needs:{coffee:1,ice:2,water:1},copies:4,feature:true},
- {name:"深夜巧咖",needs:{coffee:1,chocolate:1,milk:1,steam:1},copies:4,feature:true},
- {name:"金糖厚乳",needs:{caramel:2,milk:1,steam:1},copies:4,feature:true},
- {name:"泉水冷茶",needs:{tea:2,water:1,ice:1},copies:4,feature:true},
- {name:"焙焦奶霜",needs:{caramel:1,coffee:1,milk:1,ice:1},copies:4,feature:true},
- {name:"薄雾冷巧",needs:{chocolate:1,water:1,milk:1,ice:1},copies:4,feature:true},
+ {name:"芮斯崔朵",needs:{coffee:1,steam:1},copies:2,easy:true},
+ {name:"双份浓缩",needs:{coffee:2,steam:1},copies:4,easy:true},
+ {name:"美式咖啡",needs:{coffee:1,water:1,steam:1},copies:3},
+ {name:"冰美式",needs:{coffee:1,water:1,ice:1},copies:3},
+ {name:"冷萃咖啡",needs:{coffee:1,water:1,ice:1},copies:2},
+ {name:"拿铁",needs:{coffee:1,milk:1,steam:1},copies:2},
+ {name:"冰拿铁",needs:{coffee:1,milk:1,ice:1},copies:2},
+ {name:"维也纳咖啡",needs:{coffee:1,milk:1,steam:1},copies:2},
+ {name:"冰维也纳咖啡",needs:{coffee:1,milk:1,ice:1},copies:2},
+ {name:"康宝蓝",needs:{coffee:1,milk:1,steam:1},copies:2},
+ {name:"拿铁玛奇朵",needs:{coffee:1,milk:1,steam:1},copies:2},
+ {name:"摩卡",needs:{coffee:1,chocolate:1,milk:1,steam:1},copies:2,feature:true},
+ {name:"冰摩卡",needs:{coffee:1,chocolate:1,milk:1,ice:1},copies:2,feature:true},
+ {name:"摩卡奇诺",needs:{coffee:1,chocolate:1,milk:1,steam:1},copies:2,feature:true},
+ {name:"冰摩卡奇诺",needs:{coffee:1,chocolate:1,milk:1,ice:1},copies:2,feature:true},
+ {name:"焦糖玛奇朵",needs:{coffee:1,caramel:1,milk:1,steam:1},copies:2,feature:true},
+ {name:"冰焦糖玛奇朵",needs:{coffee:1,caramel:1,milk:1,ice:1},copies:2,feature:true},
+ {name:"焦糖拿铁",needs:{coffee:1,caramel:1,milk:1,steam:1},copies:2,feature:true},
+ {name:"冰焦糖拿铁",needs:{coffee:1,caramel:1,milk:1,ice:1},copies:2,feature:true},
+ {name:"焦糖冰咖啡",needs:{coffee:1,caramel:1,ice:1},copies:6},
+ {name:"焦糖冰沙",needs:{coffee:1,caramel:1,milk:1,ice:1},copies:2,feature:true},
+ {name:"巧克力奶昔",needs:{chocolate:1,milk:1,ice:1},copies:2},
+ {name:"巧克力拿铁",needs:{chocolate:1,milk:1,steam:1},copies:2},
+ {name:"冰巧克力拿铁",needs:{chocolate:1,milk:1,ice:1},copies:2},
+ {name:"热可可",needs:{chocolate:1,milk:1,steam:1},copies:2},
+ {name:"冰可可",needs:{chocolate:1,milk:1,ice:1},copies:2},
+ {name:"绿茶",needs:{tea:1,water:1,steam:1},copies:3,feature:true},
+ {name:"冰绿茶",needs:{tea:1,water:1,ice:1},copies:3,feature:true},
+ {name:"红茶",needs:{tea:1,water:1,steam:1},copies:3,feature:true},
+ {name:"冰红茶",needs:{tea:1,water:1,ice:1},copies:3,feature:true},
+ {name:"奶茶",needs:{tea:1,milk:1,steam:1},copies:3},
+ {name:"冰奶茶",needs:{tea:1,milk:1,ice:1},copies:3},
 ];

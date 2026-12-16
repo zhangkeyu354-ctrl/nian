@@ -53,18 +53,18 @@ try{
    await g.screenshot({path:out+"/03-board-"+v.width+"x"+v.height+".png",fullPage:true});
  }
  await g.setViewportSize(sizes[1]);
- // Start with coffee in cup one; pick another coffee with the pawn on caramel along a two-step path, then put it in cup two.
+ // Cup one starts with coffee. The second pawn (on caramel) walks steam → coffee; steam always goes to cup one, so a fair start can serve 芮斯崔朵 or 双份浓缩 on turn one.
  await tap(a,"2");await a.locator(".cr-cell").nth(2).click();await a.locator(".cr-cell").nth(3).click();await shot("04-route");
- await tap(a,"走这条路");await btn(a,"完成分杯").waitFor();await a.getByRole("button",{name:/^杯 2/}).click();await tap(a,"加一份咖啡豆");await shot("05-cups");await tap(a,"完成分杯");
- await a.getByRole("button",{name:/^杯 1/}).click();
+ await tap(a,"走这条路");await btn(a,"完成分杯").waitFor();
+ const doppio=await a.locator(".cr-ticket").filter({hasText:"双份浓缩"}).count();
+ await a.getByRole("button",{name:/^杯 1/}).click();await tap(a,"加一份蒸汽");
+ if(!doppio)await a.getByRole("button",{name:/^杯 2/}).click();
+ await tap(a,"加一份咖啡豆");await shot("05-cups");await tap(a,"完成分杯");
  await a.locator('[data-cr-stage="order"]').waitFor();
  let deliveries=0;
- const easy=a.locator(".cr-ticket").filter({hasText:"晨雾浓缩"});
- if(await easy.count()){if(!await easy.first().isVisible())await tap(a,"查看全部");await easy.first().click();await a.getByRole("button",{name:/^送出 杯\d · /}).click();await g.locator('.cr-service-note[data-source="0"][data-served="1"]').waitFor();deliveries=1;}
- else{
-  // With a fair two-player start the host could have the second easy recipe. Keep the cup and retry a delivery on the next turn after obtaining water.
-  await tap(a,"不出单并结束回合");
- }
+ const easy=a.locator(".cr-ticket").filter({hasText:/芮斯崔朵|双份浓缩/});
+ if(!await easy.first().isVisible())await tap(a,"查看全部");
+ await easy.first().click();await a.getByRole("button",{name:/^送出 杯\d · /}).click();await g.locator('.cr-service-note[data-source="0"][data-served="1"]').waitFor();deliveries++;
  await shot("06-after-first");
  if(mode){
    const spectator=await (await b.newContext({viewport:{width:360,height:640}})).newPage();
@@ -80,10 +80,6 @@ try{
   await act.getByText("轮到你了",{exact:false}).or(act.locator(".cr-close")).first().waitFor({timeout:8000});
   if(await act.locator(".cr-close").isVisible())break;
   let cell: number|undefined;
-  if(act===a&&deliveries===0){
-   await tap(act,"2");
-   for(const c of [7,6,2,0,5,8,9])if(await act.locator(".cr-cell").nth(c).isEnabled()){cell=c;break;}
-  }
   const board=act.locator(".cr-cell");
   if(cell===undefined){for(let i=0;i<16;i++)if(await board.nth(i).isEnabled()&&!await board.nth(i).locator(".cr-meeple").count()){cell=i;break;}}
   assert.notEqual(cell,undefined);
@@ -92,16 +88,8 @@ try{
    for(let i=0;i<16;i++)if(await board.nth(i).isEnabled()&&!await board.nth(i).locator(".cr-meeple").count()){await board.nth(i).click();break;}
   }
   await tap(act,"走这条路");await btn(act,"完成分杯").waitFor();
-  const water=act.getByRole("button",{name:"加一份水",exact:true});
-  if(act===a&&deliveries===0&&await water.count())await water.click();
   await tap(act,"完成分杯");await act.locator('[data-cr-stage="order"]').waitFor();
-  const short=act.locator(".cr-ticket").filter({hasText:"吧台短萃"});
-  if(act===a&&deliveries===0&&await short.count()){
-   if(!await short.first().isVisible())await tap(act,"查看全部");
-   await short.first().click();
-   if(await act.getByRole("button",{name:/^送出 杯\d · /}).count()){await act.getByRole("button",{name:/^送出 杯\d · /}).click();deliveries++;await shot("07-delivered");}
-   else await tap(act,"不出单并结束回合");
-  }else await tap(act,"不出单并结束回合");
+  await tap(act,"不出单并结束回合");
  }
  await a.locator(".cr-close").waitFor({timeout:6000});await g.locator(".cr-close").waitFor({timeout:6000});await shot("08-settlement");
  assert.ok(deliveries>0,"must actually deliver a drink");

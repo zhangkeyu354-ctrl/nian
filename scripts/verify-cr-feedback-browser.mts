@@ -16,13 +16,13 @@ try{
  await owner.getByRole("combobox",{name:"先手咖啡师"}).selectOption({label:"指定先手阿澄"});
  await owner.waitForFunction(()=>document.querySelector(".cr-start-picker select")?.value!=="");
  await tap(owner,"开门营业");await stage(owner,"place");
- for(const [p,v] of [[owner,0],[c,12],[a,4]] as const)await cell(p,v);
+ for(const [p,v] of [[owner,0],[c,12],[a,3]] as const)await cell(p,v);
  await stage(a,"route");await a.getByText("轮到你了").waitFor();
- for(const k of [5,6,7])await cell(a,k);
+ for(const k of [2,3,7])await cell(a,k);
  await tap(a,"走这条路");await stage(a,"pour");
- if(await a.locator(".cr-ticket").filter({hasText:"吧台短萃"}).count())await tap(a,"加一份水");
+ await tap(a,"加一份蒸汽");if(await a.locator(".cr-ticket").filter({hasText:"双份浓缩"}).count())await tap(a,"加一份咖啡豆");
  await tap(a,"完成分杯");await stage(a,"order");
- await a.locator(".cr-ticket").filter({hasText:/晨雾浓缩|吧台短萃/}).first().click();
+ await a.locator(".cr-ticket").filter({hasText:/芮斯崔朵|双份浓缩/}).first().click();
  await a.getByRole("button",{name:/^送出 杯\d · /}).click();
  await c.locator('.cr-service-note[data-source="1"][data-served="1"][data-dispatch="2"][data-refill="0"]').waitFor();
  await owner.locator('.cr-service-note[data-source="1"][data-dispatch="2"]').waitFor();

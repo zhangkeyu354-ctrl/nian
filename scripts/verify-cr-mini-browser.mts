@@ -33,15 +33,15 @@ try{
  await owner.waitForFunction(()=>!!document.querySelector<HTMLFormElement>(".cr-lobby input[type=checkbox]")?.checked);
  const mobile=await mk(true,await owner.context().storageState());await mobile.goto(url,{waitUntil:"domcontentloaded"});await mobile.getByText("门铃响了。").waitFor();
  await tap(owner,"开门营业");
- for(const [p,v] of [[g3,0],[g2,13],[g1,12],[owner,4]] as const){await phase(p,"place");await cell(p,v);}
+ for(const [p,v] of [[g3,0],[g2,13],[g1,12],[owner,3]] as const){await phase(p,"place");await cell(p,v);}
  await phase(owner,"route");
- for(const v of [5,6,7])await cell(owner,v);
+ for(const v of [2,3,7])await cell(owner,v);
  assert.equal(await owner.locator(".mc-apron").count(),4);
  await snap(owner,"01_1366_四人取料");
 
  await phase(mobile,"route");
- for(const v of [5,6,7])await cell(mobile,v);
- assert.match(await mobile.locator("#cr-pickup-detail").innerText(),/取 牛奶、冰块、水/);
+ for(const v of [2,3,7])await cell(mobile,v);
+ assert.match(await mobile.locator("#cr-pickup-detail").innerText(),/取 咖啡豆、蒸汽、水/);
  await snap(mobile,"00_390_取料和预计托盘");
  if(process.env.CR_RECORD)await mobile.waitForTimeout(900);
  await tap(mobile,"走这条路");await phase(mobile,"pour");
@@ -50,11 +50,12 @@ try{
  assert.match(await mobileArrival.innerText(),/路线已确认.*托盘收到 3 份/s);
  assert.deepEqual(await mobileArrival.locator(".mc-arrival-steps i").allTextContents(),["1","2","3"]);
  if(process.env.CR_RECORD)await mobile.waitForTimeout(800);
- const short=await mobile.locator(".cr-ticket").filter({hasText:"吧台短萃"}).count();
- if(short)await tap(mobile,"加一份水");
- await mobile.getByRole("button",{name:/^杯 2/}).click();
- await tap(mobile,"加一份牛奶");await tap(mobile,"加一份冰块");
- if(!short){await mobile.getByRole("button",{name:/^杯 3/}).click();await tap(mobile,"加一份水");}
+ const doppio=await mobile.locator(".cr-ticket").filter({hasText:"双份浓缩"}).count();
+ await tap(mobile,"加一份蒸汽");
+ if(doppio)await tap(mobile,"加一份咖啡豆");
+ await mobile.getByRole("button",{name:/^杯 3/}).click();
+ if(!doppio)await tap(mobile,"加一份咖啡豆");
+ await tap(mobile,"加一份水");
  await snap(mobile,"02_390_分杯预览");
  await tap(mobile,"完成分杯");await phase(mobile,"order");
  const serve=mobile.getByRole("button",{name:/^送出 杯\d · /});

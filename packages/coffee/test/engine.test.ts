@@ -1,10 +1,11 @@
 import {describe,it,expect} from "vitest";
 import {ingredients,setup,apply,readState,preview,compare,score,type CoffeeState,type Order,type Move,type Count} from "../src/engine.ts";
+import {RETAIL_TOTAL} from "../src/menu.ts";
 const init=(n=4)=>setup(n,false,k=>k-1);
 const place=(s:CoffeeState)=>{let cell=0;while(s.phase==="place")apply(s,s.turn,{type:"PLACE",cell:cell++,cup:1});return s;};
 const newOrder=(uid:number,needs:Count={milk:1}):Order=>({uid,name:"试单",needs,feature:false});
 describe("Coffee Rush · original base mechanics",()=>{
- it.each([2,3,4])("setup with %i and bounded public snapshot",n=>{const s=init(n);expect(s.deck.length).toBe(80-(n*2+1));expect(s.seats.map(p=>p.orders.map(o=>o.length))).toEqual([[2,1,0,0],...new Array(n-1).fill([1,1,0,0])]);place(s);expect(s.seats.flatMap(p=>p.pawns)).toHaveLength(n===2?4:n);expect(readState(s)).not.toHaveProperty("deck");expect(readState(s)).not.toHaveProperty("discard");});
+ it.each([2,3,4])("setup with %i and bounded public snapshot",n=>{const s=init(n);expect(s.deck.length).toBe(RETAIL_TOTAL-(n*2+1));expect(s.seats.map(p=>p.orders.map(o=>o.length))).toEqual([[2,1,0,0],...new Array(n-1).fill([1,1,0,0])]);place(s);expect(s.seats.flatMap(p=>p.pawns)).toHaveLength(n===2?4:n);expect(readState(s)).not.toHaveProperty("deck");expect(readState(s)).not.toHaveProperty("discard");});
  it("chooses a non-zero starting seat, prepares counterclockwise and closes before that seat's next turn",()=>{
  const s=setup(4,false,k=>k-1,2);
  expect(s.turn).toBe(1);expect(s.placeQueue).toEqual([1,0,3,2]);
@@ -24,7 +25,7 @@ describe("Coffee Rush · original base mechanics",()=>{
  expect(s.turnReport?.refill).toBe(1);expect(s.turn).toBe(0);expect(s.phase).toBe("route");
  s.phase="order";apply(s,0,{type:"END"});expect(s.phase).toBe("finished");
  });
- it("fair opening produces one of four designated starters for each player",()=>{const s=setup(3,true,k=>k-1);expect(s.seats.every(p=>p.orders[0][0].easy)).toBe(true);expect(s.deck.some(o=>o.easy)).toBe(false);expect(s.discard).toHaveLength(1)});
+ it("fair opening produces one of four designated starters for each player",()=>{const s=setup(3,true,k=>k-1);expect(s.seats.every(p=>p.orders[0][0].easy)).toBe(true);expect(s.deck.some(o=>o.easy)).toBe(false);expect(s.discard).toHaveLength(3)});
  it("occupancy, diagonal upgrade, revisit, and no bonus for stationary piece",()=>{const s=place(init(2));s.seats[0].pawns=[1,0];s.seats[1].pawns=[14,15];expect(()=>preview(s,0,[6])).toThrow();s.seats[0].upgrades=["diagonal","occupied","corners"];expect(preview(s,0,[0]).blocked).toBe(true);expect(preview(s,0,[0]).tray.ice).toBe(4);s.supply.ice=1;expect(preview(s,0,[0,1,0,1].slice(0,3)).tray.ice).toBe(1);s.seats[0].rush=1;expect(preview(s,0,[0,1,0,1]).cost).toBe(1);expect(()=>apply(s,0,{type:"ROUTE",pawn:0,cells:[0]})).toThrow();});
  it.each([3,4])("surge in %i seats: first downstream takes two before the second downstream; depletion ends round",deck=>{const s=place(init());s.deck=s.deck.slice(0,deck);const p=s.seats[0];p.orders=[[newOrder(200),newOrder(201)],[],[],[]];p.cups=[{milk:1},{milk:1},{}];s.phase="order";apply(s,0,{type:"SERVE",orders:[200,201,null]});expect(s.seats.slice(1).map(x=>x.orders[0].length)).toEqual([3,deck-1,1]);expect(s.phase).toBe("route");expect(s.closed).toBe("deck");for(const seat of [1,2,3]){s.phase="order";apply(s,seat,{type:"END"});}expect(s.phase).toBe("finished");});
  it("a later zero-service hand clears the previous dispatch and does not add orders",()=>{
