@@ -33,6 +33,7 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
   const socket = useRef<Socket | null>(null),
     latest = useRef<ScoutSnapshot | null>(null),
     busy = useRef(false),
+    leaving = useRef(false),
     code = useRef(
       credentials?.code ??
         new URLSearchParams(location.search).get("room")?.toUpperCase() ??
@@ -66,8 +67,12 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
       ...(token.current ? { token: token.current } : {}),
     });
     if(!a.ok&&!credentials?.token&&token.current&&a.error?.includes("入座凭证已失效")){
-      token.current="";
-      storage.remove("scout-seat-"+code.current);
+      // While resolving a possibly acknowledged leave, only a fresh public
+      // view can prove the old player is really gone. Do not clear it here.
+      if(!leaving.current){
+        token.current="";
+        storage.remove("scout-seat-"+code.current);
+      }
       return request(E.join,{code:code.current});
     }
     return a;
@@ -189,30 +194,47 @@ export function useScoutRoom(credentials?: { code?: string; token?: string }) {
       lock(async () => {
         const s = latest.current;
         if (!s || !token.current) return false;
-        const a = await request(E.action, {
-          code: s.code,
-          token: token.current,
-          version: s.version,
-          epoch:s.gameEpoch,round:s.view?.round??0,
-          seq: s.nextSeq,
-          action,
-        });
-        if(!a.ok&&!a.snapshot){
-          await sync();
-          const latestSeat=latest.current;
-          if(latestSeat?.code===s.code&&latestSeat.mySeat===s.mySeat&&s.nextSeq!==undefined&&latestSeat.nextSeq!==undefined&&latestSeat.nextSeq>s.nextSeq){
-            setError("");return true;
-          }
-          setError("牌桌尚未确认这次操作。请检查连接，再决定是否重试。");
-          return false;
-        }
-        if(a.ok&&action.type==="LEAVE"){
-          token.current="";storage.remove("scout-seat-"+code.current);
+        const isLeave=action.type==="LEAVE";
+        const oldPlayer=s.mySeat===null?undefined:s.players[s.mySeat]?.id;
+        const finishLeave=()=>{
+          if(code.current!==s.code)return false;
+          token.current="";storage.remove("scout-seat-"+s.code);
           code.current="";latest.current=null;setSnapshot(null);
           history.replaceState(null,"","/?game=scout");
-        }
-        if(!a.ok)setError(a.error??"操作失败");
-        return a.ok;
+          setError("");
+          return true;
+        };
+        leaving.current=isLeave;
+        try{
+          const a = await request(E.action, {
+            code: s.code,
+            token: token.current,
+            version: s.version,
+            epoch:s.gameEpoch,round:s.view?.round??0,
+            seq: s.nextSeq,
+            action,
+          });
+          if(!a.ok&&!a.snapshot){
+            if(isLeave){
+              const fresh=await connectToRoom();
+              const proof=fresh.snapshot;
+              if(fresh.ok&&oldPlayer&&proof?.code===s.code&&!proof.party&&proof.version>s.version&&
+                proof.mySeat===null&&!proof.players.some(player=>player.id===oldPlayer))return finishLeave();
+              setError("还不能确认是否已让座。请检查连接，再决定是否重试。");
+              return false;
+            }
+            await sync();
+            const latestSeat=latest.current;
+            if(latestSeat?.code===s.code&&latestSeat.mySeat===s.mySeat&&s.nextSeq!==undefined&&latestSeat.nextSeq!==undefined&&latestSeat.nextSeq>s.nextSeq){
+              setError("");return true;
+            }
+            setError("牌桌尚未确认这次操作。请检查连接，再决定是否重试。");
+            return false;
+          }
+          if(a.ok&&isLeave)return finishLeave();
+          if(!a.ok)setError(a.error??"操作失败");
+          return a.ok;
+        }finally{leaving.current=false}
       }),
   };
 }

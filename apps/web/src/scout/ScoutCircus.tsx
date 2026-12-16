@@ -4,6 +4,7 @@ import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
 import {getNickname,setNickname,NICKNAME_MAX} from "../nickname.ts";
 import {rank,beats,turnHand,turnCard,scoutPreview,winners,type Card} from "../../../../packages/scout/src/index.ts";
 import type {ScoutAction} from "../../../../packages/shared/src/scout-protocol.ts";
+import {scoutInvitation} from "./invitation.ts";
 import "./circus.css";
 type Conn=ReturnType<typeof useScoutRoom>;
 const themes=["#f1aa78","#f0cf78","#9fd9c2","#70bacb","#bcace8","#ef9aa2","#d87899","#afca86","#ffca85","#f0926f"];
@@ -335,11 +336,63 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
      </div>:<div className="mc-actions">
       <button className="mc-primary" disabled={!enabled||!valid} onClick={()=>range&&act({type:"SHOW",from:range[0],to:range[1]})}><Icon kind="show"/>演出</button>
       <button className="mc-dark-btn" disabled={!enabled||!possible} onClick={()=>{setDraft({kind:"scout",flip:false});pick(null)}}><Icon kind="scout"/>挖角{v.n===2&&<small>{v.tickets[me]}券</small>}</button>
-      {v.n>2&&<button className="mc-dark-btn" disabled={!enabled||!possible||!v.both[me]} onClick={()=>{setDraft({kind:"both",flip:false});pick(null)}}><Icon kind="ticket"/>挖角并演出</button>}
+      {v.n>2&&<button className="mc-dark-btn" aria-label="挖角并演出" aria-describedby={!v.both[me]?"mc-both-used":undefined} disabled={!enabled||!possible||!v.both[me]} onClick={()=>{setDraft({kind:"both",flip:false});pick(null)}}><Icon kind="ticket"/>挖角并演出{!v.both[me]&&<small id="mc-both-used">本幕已用</small>}</button>}
      </div>}
    </div>}
   </main>
  </div>
+}
+function ScoutInvite({code,party}:{code:string;party:boolean}) {
+ const [manual,setManual]=useState<ReturnType<typeof scoutInvitation>|null>(null);
+ const [status,setStatus]=useState("");
+ const [copying,setCopying]=useState(false);
+ const dialog=useRef<HTMLDialogElement>(null);
+ const value=useRef<HTMLInputElement>(null);
+ const trigger=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{
+  if(!manual)return;
+  const d=dialog.current;d?.showModal();
+  // iOS can select a read-only input through the explicit selection button or long press.
+  return ()=>{if(d?.open)d.close()};
+ },[manual]);
+ const select=()=>{
+  const input=value.current;if(!input)return;
+  input.focus({preventScroll:true});input.select();input.setSelectionRange(0,input.value.length);
+ };
+ const dismiss=()=>dialog.current?.close();
+ async function share(){
+  const item=scoutInvitation(location.href,code,party);
+  if(item.kind==="link"){
+   setCopying(true);setStatus("");
+   try{
+    const clipboard=navigator.clipboard;
+    if(typeof clipboard?.writeText==="function"){
+     await clipboard.writeText(item.value);
+     setStatus("入场链接已复制");return;
+    }
+   }catch{/* Restricted clipboard: offer the same safe link for manual copying. */}
+   finally{setCopying(false)}
+  }
+  setStatus(item.kind==="link"?"无法自动复制，请手动复制":item.kind==="code"?"本机地址不能分享，请发送房号":"请使用派对房的邀请入口");
+  setManual(item);
+ }
+ return <div className="mc-invite">
+  <small>马戏房号</small><b data-testid="scout-code">{code}</b>
+  <button ref={trigger} className="mc-dark-btn" type="button" disabled={copying} onClick={()=>void share()}>{copying?"正在复制…":"复制入场链接"}</button>
+  <small className="mc-invite-status" role="status">{status}</small>
+  {manual&&<dialog className="mc-rules mc-invite-dialog" ref={dialog} aria-label="手动分享邀请"
+   onClose={()=>{setManual(null);setStatus("已关闭手动分享");trigger.current?.focus()}}
+   onClick={e=>{if(e.currentTarget===e.target)dismiss()}}>
+   <article><header><h2>手动分享邀请</h2><button type="button" className="mc-flat" onClick={dismiss} autoFocus>关闭</button></header>
+    <p>{manual.kind==="link"?"此浏览器不能自动复制。可以先选中文本，再用 Ctrl／⌘ + C 或手机长按复制。":
+        manual.kind==="code"?(party?"这个网址只在本机可用。请朋友用可访问的本站地址打开派对房，再输入下面的派对房号。":"这个网址只在本机可用。请朋友用可访问的本站地址打开，再在大厅输入下面的房号。"):
+        "当前页面没有可供分享的派对房号。请回派对房，通过那里的邀请入口发送给朋友。"}</p>
+    {manual.kind!=="party-help"&&<><label>{manual.kind==="link"?"入场链接":party?"派对房号":"房号"}
+      <input ref={value} type="text" readOnly autoComplete="off" value={manual.value}/></label>
+      <button type="button" className="mc-primary" onClick={select}>选中文本</button></>}
+   </article>
+  </dialog>}
+ </div>;
 }
 export function ScoutCircus(credentials:{code?:string;token?:string}={}){
  const room=useScoutRoom(credentials),s=room.snapshot;
@@ -380,7 +433,7 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
    </section>
   </main>:s.view?<Stage key={s.gameEpoch} room={room} sound={sound}/>:<main className="mc-lobby">
    <section className="mc-callboard"><span className="mc-kicker">候场区</span><h1>今晚的马戏团</h1>
-    <div className="mc-invite"><small>马戏房号</small><b data-testid="scout-code">{s.code}</b><button className="mc-dark-btn" onClick={()=>void navigator.clipboard?.writeText(s.party?location.href:location.origin+"/?game=scout&room="+s.code).then(()=>room.setError("入场链接已复制"),()=>room.setError("不能复制，请手动发送房号"))}>复制入场链接</button></div>
+    <ScoutInvite key={s.code} code={s.code} party={s.party}/>
     <p>2 人：双人挖角；3–5 人：经典演出。完整局每人做一次开场首家。</p>
    </section>
    <section className="mc-lobby-seats"><h2>已到场 <span>{s.players.length}/5</span></h2>
@@ -393,6 +446,7 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
   {!credentials.code&&<dialog className="mc-rules mc-room-panel" ref={roomPanel} aria-label="房间管理">
    <article>
     <header><h2>房间管理</h2><button className="mc-flat" onClick={()=>roomPanel.current?.close()}>关闭</button></header>
+    {room.pending?<p role="status">正在等待牌桌确认…</p>:room.error&&<p className="mc-room-note" role="alert">{room.error}</p>}
     <a className="mc-flat" href="/">回大厅（保留座位）</a>
     {s?.mySeat!=null&&!s.view&&<button className="mc-dark-btn" disabled={room.pending||!room.online} onClick={()=>{if(window.confirm("退出候场并让出座位？"))void room.act({type:"LEAVE"}).then(ok=>{if(ok)roomPanel.current?.close()})}}>退出候场并让座</button>}
     {host&&s&&!s.party&&s.players.length>1&&<section className="mc-host-menu">
