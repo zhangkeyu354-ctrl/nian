@@ -87,4 +87,24 @@ describe("咖啡厅真实 Socket.IO 房间",()=>{
   expect(adapter.join!(a.code,"开局后候补")).toBeNull();
   expect(adapter.result(a.code)).toBeNull();
  });
+ it("蛋糕扩展：房主开关选项，开局后每人只看得到自己的蛋糕卡",async()=>{
+  const f=await fixture(),adapter=coffeeParty(f.store);
+  const a=adapter.start([{name:"甲"},{name:"乙"}],{addBots:0,short:false,hostIndex:0});
+  registerPartyOwnership(f.io,(game,code)=>game==="cr"&&code===a.code);
+  adapter.syncHostSeat!(a.code,a.seats[0].playerId);
+  const [host,guest]=await Promise.all([f.open(),f.open()]);
+  await f.api(host,"join",{code:a.code,token:a.seats[0].token});await f.api(guest,"join",{code:a.code,token:a.seats[1].token});
+  let version=f.store.get(a.code)!.file.version;
+  const bad={type:"SETTINGS",fair:false,cake:{pairs:true,long:false,slots:6}};
+  expect((await f.api(host,"act",{code:a.code,token:a.seats[0].token,version,action:bad})).ok).toBe(false);
+  const ok={type:"SETTINGS",fair:false,cake:{pairs:true,long:true,slots:5}};
+  expect((await f.api(host,"act",{code:a.code,token:a.seats[0].token,version,action:ok})).ok).toBe(true);
+  version=f.store.get(a.code)!.file.version;
+  expect((await f.api(host,"act",{code:a.code,token:a.seats[0].token,version,action:{type:"START"}})).ok).toBe(true);
+  const room=f.store.get(a.code)!;
+  expect(room.file.state?.cake?.tiles).toHaveLength(5);expect(room.file.state?.cake?.pairs).toBe(true);
+  const mine=room.snapshot(room.file.players[1]).view!;
+  expect(mine.seats[1].cakes).toHaveLength(1);expect(mine.seats[0].cakes).toBeUndefined();expect(mine.seats[0].cakeCount).toBe(1);
+  expect(JSON.stringify(mine)).not.toContain('"discard"');
+ });
 });

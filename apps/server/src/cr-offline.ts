@@ -37,6 +37,9 @@ export function playCrOffline(s:CoffeeState):"place"|"turn"|null{
   apply(s,seat,route);
  }
  if(s.phase==="pour")apply(s,seat,{type:"POUR",plan:[{},{},{}],empty:[false,false,false]});
- if(s.phase==="order"){apply(s,seat,{type:"END"});return "turn";}
+ if(s.phase==="order")apply(s,seat,{type:"END"});
+ // 蛋糕扩展：离线托管时手牌超过 3 张，弃最早拿到的几张。
+ if(s.phase==="discard"){const hand=s.seats[seat].cakes??[];apply(s,seat,{type:"DISCARD",uids:hand.slice(0,hand.length-3).map(c=>c.uid)});}
+ if(s.turn!==seat||(s.phase as string)==="finished")return "turn";
  return null;
 }

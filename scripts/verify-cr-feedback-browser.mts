@@ -12,7 +12,7 @@ const total=(p:Page)=>p.locator(".cr-aging b").allTextContents().then(v=>v.reduc
 try{
  await owner.goto(base+"/?game=cr",{waitUntil:"domcontentloaded"});await tap(owner,"创建普通房");await owner.waitForURL(/room=/);
  const url=owner.url();for(const [p,name] of [[owner,"房主安"],[a,"指定先手阿澄"],[c,"小星"]] as const){if(p!==owner)await p.goto(url,{waitUntil:"domcontentloaded"});await p.getByLabel("昵称",{exact:true}).fill(name);await tap(p,"加入房间");await stage(p,"lobby");}
- await owner.getByRole("checkbox").click();await owner.waitForFunction(()=>document.querySelector(".cr-lobby input[type=checkbox]")?.checked);
+ await owner.getByRole("checkbox",{name:/公平起手/}).click();await owner.waitForFunction(()=>document.querySelector(".cr-lobby input[type=checkbox]")?.checked);
  await owner.getByRole("combobox",{name:"先手咖啡师"}).selectOption({label:"指定先手阿澄"});
  await owner.waitForFunction(()=>document.querySelector(".cr-start-picker select")?.value!=="");
  await tap(owner,"开门营业");await stage(owner,"place");

@@ -1,0 +1,105 @@
+import {describe,it,expect} from "vitest";
+import {setup,apply,readState,preview,type CoffeeState,type Order,type CakeCard} from "../src/engine.ts";
+import {RETAIL_TOTAL} from "../src/menu.ts";
+import {cakeOrders,cakeDeck,CAKE_TOKENS} from "../src/cake.ts";
+const cake=(n=2,opt={})=>setup(n,false,k=>k-1,0,{pairs:false,long:false,slots:4,...opt});
+const place=(s:CoffeeState)=>{let cell=0;while(s.phase==="place")apply(s,s.turn,{type:"PLACE",cell:cell++,cup:1});return s;};
+const order=(uid:number,needs={milk:1},extra:Partial<Order>={}):Order=>({uid,name:"试单",needs,feature:false,...extra});
+const hand=(s:CoffeeState,seat:number,...kinds:CakeCard["kind"][])=>{s.seats[seat].cakes=kinds.map((kind,i)=>({uid:900+i,kind}));};
+const tokens=(s:CoffeeState)=>s.cake!.tokens+s.seats.flatMap(p=>p.orders.flat()).filter(o=>o.cake).length+s.deck.filter(o=>o.cake).length;
+describe("Coffee Rush · Piece of Cake",()=>{
+ it("data: 30 expansion orders, 60 cake cards",()=>{
+  expect(cakeOrders.reduce((n,o)=>n+o.copies,0)).toBe(30);
+  expect(cakeDeck.reduce((n,o)=>n+o.copies,0)).toBe(60);
+ });
+ it.each([[2,30],[3,20],[4,10]])("setup %i players removes %i base orders and shuffles in 30, one cake card each",(n,removed)=>{
+  const s=cake(n);
+  const dealt=s.seats.flatMap(p=>p.orders.flat()).length;
+  expect(s.deck.length+dealt).toBe(RETAIL_TOTAL-removed+30);
+  expect(s.seats.every(p=>p.cakes!.length===1)).toBe(true);
+  expect(tokens(s)).toBe(CAKE_TOKENS);
+  expect(s.cake!.tiles).toHaveLength(4);
+  const long=cake(n,{long:true});expect(long.deck.length+dealt).toBe(RETAIL_TOTAL+30);
+  expect(cake(n,{slots:5}).cake!.tiles).toHaveLength(5);
+ });
+ it("puts a cake on a taken order when the next deck card has a cake back",()=>{
+  const s=place(cake(2));const me=s.turn;
+  s.deck=[order(1,{milk:1},{exp:true}),order(2),order(3,{milk:1},{exp:true}),order(4)];
+  s.seats[me].orders=[[],[],[],[]];s.phase="order";apply(s,me,{type:"END"});
+  // 两人局回合末补 1 张：拿到 order 4，下一张 order 3 是蛋糕背 → 放蛋糕
+  expect(s.seats[me].orders[0][0]).toMatchObject({uid:4,cake:true});
+ });
+ it("pairs variant puts cakes on the 2nd, 4th, 6th order in tab 1",()=>{
+  const s=place(cake(3,{pairs:true}));const me=s.turn;
+  s.seats[me].orders=[[],[],[],[]];s.seats[me].orders[0]=[order(50)];
+  s.deck=Array.from({length:6},(_,i)=>order(60+i));
+  s.seats[me].cups=[{milk:1},{},{}];s.seats[(me+2)%3].orders[0]=[order(70)];s.seats[(me+2)%3].cups=[{milk:1},{},{}];
+  s.turn=(me+2)%3;s.phase="order";apply(s,s.turn,{type:"SERVE",orders:[70,null,null]});
+  expect(s.seats[me].orders[0].map(o=>!!o.cake)).toEqual([false,true]);
+ });
+ it("serving a cake order draws a cake card and returns the cake; expiry returns it too",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];
+  p.orders=[[order(1,{milk:1},{cake:true})],[],[],[order(2,{milk:1},{cake:true})]];s.cake!.tokens+=CAKE_TOKENS-tokens(s);
+  p.cups=[{milk:1},{},{}];s.phase="order";const before=p.cakes!.length,t=s.cake!.tokens;
+  apply(s,me,{type:"SERVE",orders:[1,null,null]});
+  expect(p.cakes!.length).toBe(before+1);expect(tokens(s)).toBe(CAKE_TOKENS);expect(p.done[0].cake).toBe(false);expect(s.cake!.discard).toHaveLength(0);
+ });
+ it("hides other players' cake hands",()=>{
+  const s=cake(3);const v=readState(s,1);
+  expect(v.seats[1].cakes).toHaveLength(1);expect(v.seats[0].cakes).toBeUndefined();expect(v.seats[0].cakeCount).toBe(1);
+  expect(v.cake).not.toHaveProperty("deck");expect(readState(s).seats.every(p=>p.cakes===undefined)).toBe(true);
+ });
+ it("gain cards add to the tray after moving; multipliers and diagonal last one turn",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[5,15];s.seats[1-me].pawns=[14,13];
+  hand(s,me,"tea","x-corners","diagonal","any");
+  apply(s,me,{type:"CAKE",uid:900});apply(s,me,{type:"CAKE",uid:901});apply(s,me,{type:"CAKE",uid:902});apply(s,me,{type:"CAKE",uid:903,ingredient:"ice"});
+  expect(preview(s,0,[0]).tray).toEqual({ice:2});
+  apply(s,me,{type:"ROUTE",pawn:0,cells:[0]});
+  expect(s.tray).toEqual({ice:3,tea:1});
+  expect(p.cakes).toHaveLength(0);expect(s.cake!.discard).toHaveLength(4);
+  s.phase="order";apply(s,me,{type:"END"});expect(s.cake!.fx).toEqual({x:[],diagonal:false,teleported:false,bonus:{}});
+ });
+ it("multipliers stack multiplicatively with upgrades and destination",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[1,15];s.seats[1-me].pawns=[14,13];
+  p.upgrades=["corners","destination"];hand(s,me,"x-corners");apply(s,me,{type:"CAKE",uid:900});
+  expect(preview(s,0,[0]).tray).toEqual({ice:8});
+ });
+ it("teleport, help, bloom, review, rush and swap",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.pawns=[0,1];s.seats[1-me].pawns=[14,13];p.rush=1;
+  p.orders=[[],[order(5)],[],[]];
+  hand(s,me,"teleport","help","bloom","review");
+  expect(()=>apply(s,me,{type:"CAKE",uid:900,pawn:0,cell:14})).toThrow();
+  apply(s,me,{type:"CAKE",uid:900,pawn:0,cell:10});expect(p.pawns[0]).toBe(10);
+  apply(s,me,{type:"CAKE",uid:901,cell:14});expect(s.cake!.fx.bonus).toEqual({chocolate:1});
+  apply(s,me,{type:"CAKE",uid:902,order:5});expect(p.orders[0].map(o=>o.uid)).toEqual([5]);
+  apply(s,me,{type:"CAKE",uid:903});expect(p.rush).toBe(0);expect(p.cakes).toHaveLength(2);
+  hand(s,me,"rush","tea","milk");const bank=s.bank;
+  apply(s,me,{type:"CAKE",uid:900,with:[901,902]});expect(p.rush).toBe(2);expect(s.bank).toBe(bank-2);
+  hand(s,me,"swap");apply(s,me,{type:"ROUTE",pawn:0,cells:[11]});s.tray={coffee:3};
+  apply(s,me,{type:"CAKE",uid:900,give:{coffee:3},get:{tea:1,water:1}});expect(s.tray).toEqual({tea:1,water:1});
+ });
+ it("discard 2 cake cards for 1 rush; hand limit 3 at end of turn",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];
+  hand(s,me,"tea","milk","ice","coffee","steam","water");
+  apply(s,me,{type:"CAKE_RUSH",uids:[900,901]});expect(p.rush).toBe(1);
+  s.phase="order";apply(s,me,{type:"END"});
+  expect(s.phase).toBe("discard");expect(s.turn).toBe(me);
+  expect(()=>apply(s,me,{type:"DISCARD",uids:[]})).toThrow();
+  apply(s,me,{type:"DISCARD",uids:[902]});expect(s.phase).toBe("route");expect(s.turn).not.toBe(me);expect(p.cakes).toHaveLength(3);
+ });
+ it("upgrades: only the drawn tiles, triple and assorted cards stand in for orders",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];s.cake!.tiles=["break","storage","destination","corners"];
+  p.done=[order(1)];p.rush=1;hand(s,me,"triple","tea","milk","assorted");
+  expect(()=>apply(s,me,{type:"UPGRADE",pick:"diagonal"})).toThrow();
+  apply(s,me,{type:"UPGRADE",pick:"storage",triples:[[900,901,902]],assorted:[903]});
+  expect(p.upgrades).toEqual(["storage"]);expect(p.done).toHaveLength(0);expect(p.rush).toBe(0);expect(p.cakes).toHaveLength(0);
+ });
+ it("storage keeps up to 2 ingredients between turns; break draws when 0–1 served",()=>{
+  const s=place(cake(2));const me=s.turn,p=s.seats[me];p.upgrades=["storage","break"];p.pawns=[1,15];s.seats[1-me].pawns=[14,13];
+  apply(s,me,{type:"ROUTE",pawn:0,cells:[0]});
+  expect(()=>apply(s,me,{type:"POUR",plan:[{},{},{}],empty:[false,false,false],store:{ice:2}})).toThrow();
+  apply(s,me,{type:"POUR",plan:[{},{},{}],empty:[false,false,false],store:{ice:1}});
+  expect(p.storage).toEqual({ice:1});
+  const cards=p.cakes!.length;apply(s,me,{type:"END"});expect(p.cakes!.length).toBe(cards+1);
+ });
+});

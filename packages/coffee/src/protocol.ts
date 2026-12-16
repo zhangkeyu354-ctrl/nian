@@ -1,5 +1,9 @@
-import type { CoffeeState, Move } from "./engine.ts";
+import type { Move, readState } from "./engine.ts";
 export const CR_EVENTS={create:"cr:create",join:"cr:join",claim:"cr:claim",act:"cr:act",update:"cr:update"} as const;
-export type CrAction=Move|{type:"START"|"RESTART"}|{type:"SETTINGS";fair:boolean;starterId?:string|null}|{type:"KICK_OFFLINE"|"TRANSFER_HOST";target:string};
+export type CrAction=Move|{type:"START"|"RESTART"}|{type:"SETTINGS";fair:boolean;starterId?:string|null;cake?:CrCakeSettings|null}|{type:"KICK_OFFLINE"|"TRANSFER_HOST";target:string};
 export type CrOffline={waiting:true;seat:number;seconds:number}|{waiting:false;seat:number;kind:"place"|"turn"};
-export type CrSnapshot={offline?:CrOffline;code:string;version:number;mySeat:string|null;match:number;settings:{fair:boolean;starterId?:string|null};players:{id:string;name:string;online:boolean;host:boolean}[];view:(Omit<CoffeeState,"deck"|"discard"|"placeQueue">&{remaining:number})|null};
+/** 蛋糕扩展开局选项：两杯一蛋糕、长局（不移出基础订单）、升级格 4 或 5。 */
+export type CrCakeSettings={pairs:boolean;long:boolean;slots:4|5};
+export type CrSettings={fair:boolean;starterId?:string|null;cake?:CrCakeSettings|null};
+export type CrView=ReturnType<typeof readState>;
+export type CrSnapshot={offline?:CrOffline;code:string;version:number;mySeat:string|null;match:number;settings:CrSettings;players:{id:string;name:string;online:boolean;host:boolean}[];view:CrView|null};

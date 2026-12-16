@@ -38,7 +38,7 @@ try{
    for(const [p,name] of [[a,"阿央"],[g,"小满"]] as const){await p.getByLabel("昵称",{exact:true}).fill(name);await tap(p,"加入房间");}
  }
  await shot("02-lobby");
- await a.getByRole("checkbox").click();
+ await a.getByRole("checkbox",{name:/公平起手/}).click();
  await a.waitForFunction(()=>document.querySelector(".cr-lobby input[type=checkbox]")?.checked);
  await tap(a,"开门营业");
  const occupied=new Set<number>();

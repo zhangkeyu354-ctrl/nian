@@ -9,7 +9,8 @@ const check=async(p:Page,tag:string)=>{
  return p.evaluate((tag)=>{
   const out:string[]=[];
   const vw=innerWidth,vh=innerHeight;
-  const els=[...document.querySelectorAll<HTMLElement>("main.cr-app button, main.cr-app a, .cr-cell .mc-vessel-label, .cr-ticket strong, .cr-cup>strong, .cr-status h2, .cr-guests strong, .cr-tray b, .mc-pickup-action>span, .cr-actions p")];
+  const sheet=document.querySelector<HTMLElement>(".cr-cake-sheet");const sr=sheet?.getBoundingClientRect();
+  const els=sheet?[...sheet.querySelectorAll<HTMLElement>("button, strong, small, b")].filter(e=>{const r=e.getBoundingClientRect();return r.top>=sr!.top&&r.bottom<=sr!.bottom;}):[...document.querySelectorAll<HTMLElement>("main.cr-app button, main.cr-app a, .cr-cell .mc-vessel-label, .cr-ticket strong, .cr-cup>strong, .cr-status h2, .cr-guests strong, .cr-tray b, .mc-pickup-action>span, .cr-actions p")];
   const name=(e:HTMLElement)=>(e.getAttribute("aria-label")||e.innerText||e.className).replace(/\s+/g," ").slice(0,24);
   for(const e of els){
    const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;
@@ -33,7 +34,7 @@ const check=async(p:Page,tag:string)=>{
   return out;
  },tag);
 };
-const all:string[]=[];
+const all:string[]=[];const cake=!!process.env.CR_CAKE;
 for(const [w,h] of sizes){
  const mob=w<900;
  const mk=async()=>{const c=await b.newContext({viewport:{width:w,height:h},isMobile:mob,hasTouch:mob});await c.addInitScript("window.__name=(f)=>f");const p=await c.newPage();p.setDefaultTimeout(15000);return p;};
@@ -42,13 +43,15 @@ for(const [w,h] of sizes){
  await a.goto(base+"/?game=cr");await tap(a,"创建普通房");await a.waitForURL(/room=/);const url=a.url();
  await a.getByLabel("昵称",{exact:true}).fill("阿央长名字");await tap(a,"加入房间");
  await g.goto(url);await g.getByLabel("昵称",{exact:true}).fill("小满也很长");await tap(g,"加入房间");
- await a.getByText("门铃响了。").waitFor();await a.getByRole("checkbox").click();await a.waitForTimeout(400);
+ await a.getByText("门铃响了。").waitFor();await a.getByRole("checkbox",{name:/公平起手/}).click();await a.waitForTimeout(400);
+ if(cake){await a.getByRole("checkbox",{name:/蛋糕扩展/}).click();await a.getByRole("checkbox",{name:/两杯一蛋糕/}).waitFor();await a.waitForTimeout(300);}
  all.push(...await check(a,T+" 门厅房主"),...await check(g,T+" 门厅玩家"));
  await tap(a,"开门营业");await a.locator("[data-cr-stage='place']").waitFor();await a.waitForTimeout(400);
  all.push(...await check(g,T+" 放棋(轮到)"),...await check(a,T+" 放棋(等待)"));
  for(const [p,c] of [[g,15],[a,4],[g,12],[a,1]] as const){await p.locator("[data-cr-stage='place']").waitFor();await p.waitForTimeout(250);if(p===a&&c===1)await a.getByRole("button",{name:/^杯 2/}).click();await p.locator(".cr-cell").nth(c).click();}
  await a.locator("[data-cr-stage='route']").waitFor();await a.waitForTimeout(400);
  all.push(...await check(a,T+" 取料空"),...await check(g,T+" 等待"));
+ if(cake){await a.locator(".cr-cake-dock").click();await a.locator(".cr-cake-sheet").waitFor();await a.waitForTimeout(400);all.push(...await check(a,T+" 蛋糕卡面板"));await a.getByRole("button",{name:"收起"}).click();await a.waitForTimeout(300);}
  await tap(a,"2");await a.locator(".cr-cell").nth(2).click();await a.locator(".cr-cell").nth(3).click();await a.waitForTimeout(300);
  all.push(...await check(a,T+" 取料已规划"));
  await tap(a,"走这条路");await a.locator("[data-cr-stage='pour']").waitFor();await a.waitForTimeout(3000);

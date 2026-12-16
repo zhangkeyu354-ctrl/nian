@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, rmSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { setup, apply, readState, compare, type CoffeeState, type Move } from "../../../packages/coffee/src/engine.ts";
-import { CR_EVENTS, type CrAction, type CrSnapshot } from "../../../packages/coffee/src/protocol.ts";
+import { CR_EVENTS, type CrAction, type CrSnapshot, type CrSettings, type CrCakeSettings } from "../../../packages/coffee/src/protocol.ts";
 const CR_MAX=4;
 import { onEngineClose } from "./engine-close.ts";
 import { tokenRoomLifecycle, partyOwnsRoom } from "./token-room-lifecycle.ts";
@@ -12,7 +12,7 @@ import { CR_OFFLINE_MS, playCrOffline } from "./cr-offline.ts";
 type Seat={id:string;name:string;token:string};
 type OfflineWait={id:string;key:string;at:number};
 type OfflineResult={seat:number;match:number;version:number;kind:"place"|"turn"};
-type CrFile={schema:1;code:string;createdAt:number;updatedAt:number;version:number;hostId:string|null;players:Seat[];state:CoffeeState|null;settings:{fair:boolean;starterId?:string|null};match:number;offlineLast?:OfflineResult};
+type CrFile={schema:1;code:string;createdAt:number;updatedAt:number;version:number;hostId:string|null;players:Seat[];state:CoffeeState|null;settings:CrSettings;match:number;offlineLast?:OfflineResult};
 type Options={clock?:()=>number;maxRooms?:number;idleMs?:number};
 const CHARS="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE=/^[A-HJ-NP-Z2-9]{4}$/;
@@ -62,7 +62,7 @@ export class CrRoom{
         if(f.players.some(p=>!this.connections.get(p.id)))fail("请等所有玩家进入房间再开局");
         const selected=f.settings.starterId==null?0:f.players.findIndex(p=>p.id===f.settings.starterId);
         if(selected<0)fail("起始玩家不在房间，请重新选择");
-        f.state=setup(f.players.length,f.settings.fair,randomInt,selected);
+        f.state=setup(f.players.length,f.settings.fair,randomInt,selected,f.settings.cake??null);
         f.match++;
       }else if(action.type==="RESTART"){
         if(party)fail("请回到派对房开始下一局");
@@ -82,7 +82,8 @@ export class CrRoom{
         if(!isHost||this.phase!=="lobby"||typeof action.fair!=="boolean")fail("仅房主可调整开局选项");
         const starterId=action.starterId===undefined?f.settings.starterId:action.starterId;
         if(starterId!=null&&(typeof starterId!=="string"||!f.players.some(p=>p.id===starterId)))fail("只能选择已经入座的咖啡师");
-        f.settings={fair:action.fair,starterId:starterId??null};
+        const cake=action.cake===undefined?f.settings.cake??null:cleanCake(action.cake);
+        f.settings={fair:action.fair,starterId:starterId??null,cake};
       }else{
         if(!f.state)fail("请先开局");
         apply(f.state!,f.players.findIndex(p=>p.id===id),action as Move);
@@ -118,12 +119,18 @@ export class CrRoom{
   }
   snapshot(p?:Seat):CrSnapshot{
     const f=this.file;
-    const view=f.state?readState(f.state):null,wait=this.offlineWait;
+    const view=f.state?readState(f.state,p?f.players.findIndex(x=>x.id===p.id):-1):null,wait=this.offlineWait;
     const last=f.offlineLast;
     const offline=wait?{waiting:true as const,seat: f.players.findIndex(x=>x.id===wait.id),seconds:Math.max(0,Math.ceil((wait.at-this.now())/1000))}:last&&last.match===f.match&&last.version===f.version?{waiting:false as const,seat:last.seat,kind:last.kind}:undefined;
     return {code:f.code,version:f.version,mySeat:p?.id??null,match:f.match,settings:f.settings,offline,
       players:f.players.map(x=>({id:x.id,name:x.name,online:!!this.connections.get(x.id),host:x.id===(this.partyHostId??f.hostId)})),view};
   }
+}
+function cleanCake(v:unknown):CrCakeSettings|null{
+  if(v==null)return null;
+  const c=v as Partial<CrCakeSettings>;
+  if(typeof v!=="object"||typeof c.pairs!=="boolean"||typeof c.long!=="boolean"||(c.slots!==4&&c.slots!==5))fail("蛋糕扩展选项无效");
+  return {pairs:c.pairs!,long:c.long!,slots:c.slots!};
 }
 export class CrRooms{
   readonly rooms=new Map<string,CrRoom>();

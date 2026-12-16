@@ -29,7 +29,7 @@ try{
    await p.getByLabel("昵称",{exact:true}).fill(name);
    await tap(p,"加入房间");await p.getByText("门铃响了。").waitFor();
  }
- await owner.getByRole("checkbox").click();
+ await owner.getByRole("checkbox",{name:/公平起手/}).click();
  await owner.waitForFunction(()=>!!document.querySelector<HTMLFormElement>(".cr-lobby input[type=checkbox]")?.checked);
  const mobile=await mk(true,await owner.context().storageState());await mobile.goto(url,{waitUntil:"domcontentloaded"});await mobile.getByText("门铃响了。").waitFor();
  await tap(owner,"开门营业");

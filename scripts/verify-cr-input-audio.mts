@@ -35,7 +35,7 @@ try{
  }
  await button("音效开").click();assert.equal(await button("音效关").getAttribute("aria-pressed"),"true");
  const mutedCount=await sounds();
- await a.getByRole("checkbox").click();await a.waitForFunction(()=>document.querySelector<HTMLInputElement>(".cr-lobby input[type=checkbox]")?.checked);await button("开门营业").click();
+ await a.getByRole("checkbox",{name:/公平起手/}).click();await a.waitForFunction(()=>document.querySelector<HTMLInputElement>(".cr-lobby input[type=checkbox]")?.checked);await button("开门营业").click();
  for(const [p,id] of [[g,15],[a,4],[g,12],[a,1]] as const){
    await phase(p,"place");await p.locator(".cr-cell").nth(id).click();
  }
