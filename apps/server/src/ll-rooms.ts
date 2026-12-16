@@ -89,7 +89,7 @@ export class LoveLetterRoom{
   });
  }
 }
-export function attachLoveLetter(io:Server,dir:string,opts:{maxRooms:number;idleMs:number}){
+export function attachLoveLetter(io:Server,dir:string,opts:{maxRooms:number;idleMs:number;hostGraceMs?:number}){
  mkdirSync(dir,{recursive:true});
  const rooms=new Map<string,LoveLetterRoom>(),recent=new Map<string,{code:string;at:number}>();
  for(const file of readdirSync(dir))if(file.endsWith(".json")&&codePattern.test(file.slice(0,-5))){
@@ -125,6 +125,20 @@ export function attachLoveLetter(io:Server,dir:string,opts:{maxRooms:number;idle
   }
   if(target)r.connections.delete(target);else r.connections.clear();
  };
+ // 普通房房主离线超过宽限期，自动交给第一位在线玩家，免得其他人卡在「等待房主发下一轮」。派对房由派对房自己管房主。
+ const hostGrace=opts.hostGraceMs??45_000,hostAway=new Map<string,number>();
+ const handover=(r:LoveLetterRoom,now=Date.now())=>{
+  const h=r.file.hostId;if(r.file.party||!h)return false;
+  const key=r.code+":"+h;
+  if((r.connections.get(h)??0)>0){hostAway.delete(key);return false;}
+  const since=hostAway.get(key);if(since===undefined){hostAway.set(key,now);return false;}
+  if(now-since<hostGrace)return false;
+  const next=r.file.players.find(p=>p.id!==h&&(r.connections.get(p.id)??0)>0);if(!next)return false;
+  r.change(d=>{d.hostId=next.id;});hostAway.delete(key);return true;
+ };
+ const handoverTimer=setInterval(()=>{
+  for(const r of rooms.values()){try{if(handover(r))broadcast(r);}catch{console.warn("情书：房主接任失败");}}
+ },Math.max(100,Math.min(5_000,Math.floor(hostGrace/3))));handoverTimer.unref();onEngineClose(io,()=>clearInterval(handoverTimer));
  const timer=setInterval(()=>{
    const now=Date.now();
    for(const [k,v] of recent)if(now-v.at>45_000||!rooms.has(v.code))recent.delete(k);
@@ -138,13 +152,13 @@ export function attachLoveLetter(io:Server,dir:string,opts:{maxRooms:number;idle
    const r=s.data.llRoom as LoveLetterRoom|undefined,p=s.data.llPlayerId as string|undefined;
    delete s.data.llRoom;delete s.data.llPlayerId;delete s.data.llToken;
    if(!r)return;
-   if(p){const n=(r.connections.get(p)??1)-1;if(n>0)r.connections.set(p,n);else r.connections.delete(p);}
+   if(p){const n=(r.connections.get(p)??1)-1;if(n>0)r.connections.set(p,n);else{r.connections.delete(p);if(p===r.file.hostId)hostAway.set(r.code+":"+p,Date.now());}}
    s.leave(channel(r.code));broadcast(r);
   };
   const connect=(r:LoveLetterRoom,p?:Player)=>{
    if(s.data.llRoom===r&&s.data.llToken===p?.token)return;
    leave();s.data.llRoom=r;s.data.llPlayerId=p?.id;s.data.llToken=p?.token;
-   if(p)r.connections.set(p.id,(r.connections.get(p.id)??0)+1);s.join(channel(r.code));
+   if(p){r.connections.set(p.id,(r.connections.get(p.id)??0)+1);hostAway.delete(r.code+":"+p.id);}s.join(channel(r.code));
   };
   const listen=(name:string,act:(req:Record<string,unknown>)=>object)=>{
    s.on(name,(raw:unknown,ack:unknown)=>{

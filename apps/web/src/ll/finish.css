@@ -4,7 +4,7 @@
 /* —— 顶栏：规则 / 音效 / 大厅 / 解散 统一成同一种小按钮 —— */
 .ll-app.ll-app .ll-room-tools{gap:6px;flex-wrap:nowrap}
 .ll-app.ll-app .ll-room-tools :is(.ll-tool,a){
- display:inline-grid;place-items:center;min-height:36px;padding:0 11px;border-radius:999px;
+ display:inline-grid;place-items:center;min-height:44px;padding:0 11px;border-radius:999px;
  font-size:12px;font-weight:650;letter-spacing:.04em;white-space:nowrap;text-decoration:none;
  background:#3a272f;border:1px solid #a37b6452;color:#f3dcb8;box-shadow:none;
  transition:background .15s,transform .1s;
@@ -13,7 +13,7 @@
 .ll-app.ll-app .ll-room-tools .ll-tool[aria-pressed=true]{color:#bfa38f;border-style:dashed}
 @media(max-width:445px){
  .ll-app.ll-app .ll-room-tools{gap:4px}
- .ll-app.ll-app .ll-room-tools :is(.ll-tool,a){min-height:34px;padding:0 9px;font-size:12px}
+ .ll-app.ll-app .ll-room-tools :is(.ll-tool,a){min-height:44px;padding:0 9px;font-size:12px}
 }
 
 /* —— 候信厅（等人页） —— */
@@ -31,7 +31,7 @@
 }
 .ll-app.ll-app .ll-lobby li>b>small{font-size:12px;font-weight:500;color:#9a7a82}
 .ll-app.ll-app .ll-lobby li>small{flex:none;font-size:12px;padding:3px 8px;border-radius:999px;background:#ead7bb;color:#6d4a55}
-.ll-app.ll-app .ll-lobby li>button{min-height:34px;padding:0 10px;font-size:12px;border-radius:999px}
+.ll-app.ll-app .ll-lobby li>button{min-height:44px;padding:0 10px;font-size:12px;border-radius:999px}
 .ll-app.ll-app .ll-lobby .ll-editions button{border-radius:12px}
 .ll-app.ll-app .ll-lobby>div:has(>.ll-primary){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .ll-app.ll-app .ll-lobby>div:has(>.ll-primary)>label{display:flex;align-items:center;gap:10px}
@@ -97,3 +97,5 @@
  .ll-app.ll-app .ll-exposed>span:last-child{flex-wrap:wrap;max-width:100%}
  .ll-app.ll-app .ll-exposed i{font-size:10px;padding:0 4px}
 }
+
+.ll-app.ll-app .ll-host-away{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:#f6e2c6;color:#7a3a2c;font-size:13px;line-height:1.45;text-align:left}
