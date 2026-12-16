@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import type { InkAction } from "../../../../packages/drawing-impostor/src/ink.ts";
 import type { MatchView } from "../../../../packages/drawing-impostor/src/rules.ts";
 import { countAt, tallyBeats } from "../../../../packages/drawing-impostor/src/reveal.ts";
-import { Avatar, Icon } from "./Art.tsx";
+import { Avatar, Icon, Mascot } from "./Art.tsx";
 import { StillPaper } from "./Paper.tsx";
 import { diSound } from "./sound.ts";
 import "./judging.css";
@@ -154,7 +154,7 @@ export function Discussion({ view:v, self, book, reading, connected, sendingVote
   const status = vote ? "谁在装懂？" : playing ? "正在计票…" : candidate ?
     ownOut ? "你出局了" : candidate.name + " 出局" : night ? "平安天亮" : "本轮无人出局";
   const explain = vote
-    ? v.spectator ? "你在观战，只能看画、比较和聊天。" : "比一比，再选嫌疑人。比较、放大都不会投票。"
+    ? v.spectator ? "你在观战，只能看画、比较和聊天。" : "点画放大，比较后再预选。"
     : playing ? "票数只在投票截止后公开。" : candidate
       ? (night ? "夜间淘汰" : "被投出") + (candidate.role ? " · " + roleName(candidate.role) : " · 身份留到终局") + (ownOut ? "。你仍可看画与观众聊天。" : "。")
       : night ? "今晚无人出局。" : verdict?.reason==="tie" ? "最高票打平，无人被投出。" :
@@ -168,7 +168,7 @@ export function Discussion({ view:v, self, book, reading, connected, sendingVote
     data-view={layout} data-counting={playing?"yes":"no"} data-testid="di-discussion-bench">
     <div className={"di-judging-top" + (!vote ? " di-day-scene di-judging-report" : "")}>
       <div className="di-judging-title">
-        <span className="di-eyebrow">{vote ? "现场画作 · 讨论" : night ? "窗边天亮 · 夜间结果" : "票数公布 · 本轮证据"}</span>
+        {!vote && <span className="di-eyebrow">{night?"夜间结果":"白天票数"}</span>}
         <h1 data-testid={vote ? "di-discussion-title" : "di-reading-title"}>{status}
           {day && <span className="di-read-progress" data-testid="di-count-progress">{shown}/{counting.length}</span>}
         </h1>
@@ -181,7 +181,7 @@ export function Discussion({ view:v, self, book, reading, connected, sendingVote
     </div>
     {layout === "pair" && <div className="di-evidence-pair" aria-label="两幅并排的证据" data-testid="di-evidence-pair">
       {[first, second].map((a,i)=> a && <article className={"di-pinned-paper" + (stamped===a.id?" sealed":"")+(hot===a.id?" receiving":"")}
-        key={"bench-"+i} data-seat={a.id}>
+        key={"bench-"+i} data-seat={a.id} data-focus={vote && i===side}>
         <header>
           <Avatar style={a.style} size={24}/><strong title={a.name}>{a.name}</strong>
           {a.id===self && <small className="di-paper-you">你</small>}
@@ -200,7 +200,7 @@ export function Discussion({ view:v, self, book, reading, connected, sendingVote
       </article>)}
     </div>}
     <div className="di-evidence-rail-head">
-      <div><b>全桌画作</b><small>{vote ? "点纸放大 · 图钉换到"+(side===0?"左":"右")+"幅" : "原来画作不收走"}</small></div>
+      <div><b>全桌画作</b><small>{vote ? "点「比较」换到"+(side===0?"左":"右")+"幅" : "原来画作不收走"}</small></div>
       {vote ? <span className="di-vote-state">{v.voted??0}/{v.alive} 人已确认</span> :
         day && <span className="di-vote-state">跳过 / 未投 {skips}</span>}
     </div>
@@ -250,7 +250,7 @@ export function NightWaiting({ view:v }: { view:MatchView }) {
   const lastOut = v.actors.find(a=>a.id===v.day?.seat);
   return <section className="di-night-watch" data-testid="di-night-waiting" aria-label="独立夜间等待">
     <div className="di-night-window" aria-hidden="true">
-      <div className="di-night-orb"><Icon name="moon" size={60}/></div><i/><i/><i/>
+      <Mascot kind="night"/><i/><i/><i/>
     </div>
     <div className="di-night-watch-copy">
       <span className="di-eyebrow">第 {v.round} 轮 · 灯光熄灭</span>

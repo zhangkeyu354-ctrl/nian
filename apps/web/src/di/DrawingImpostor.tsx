@@ -8,12 +8,13 @@ import type { Chat, ReplayRound, RoomSettings, RoomSnapshot } from "../../../../
 import { diInvitation, isDILanOrigin, isDILoopbackPage } from "../../../../packages/shared/src/di-invite.ts";
 import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import { getNickname, setNickname } from "../nickname.ts";
-import { Avatar, Icon, Mascot } from "./Art.tsx";
+import { Avatar, Icon, Mascot, Medal } from "./Art.tsx";
 import { diId, getLocal, setLocal, useDiRoom } from "./net.ts";
 import { EmptyOps, Paper, StillPaper } from "./Paper.tsx";
 import { diSound } from "./sound.ts";
 import { Discussion, NightWaiting, useTallyReading } from "./Judging.tsx";
 import "./di.css";
+import "./atelier.css";
 
 const names = { ROLE: "秘密题卡", DRAW: "作画", VOTE: "讨论并投票", DAY: "公布白天票", NIGHT: "夜幕降临", DAWN: "夜间结果", RESULT: "结算" };
 const roleName = (role: "crew" | "impostor" | null) => role === "impostor" ? "内鬼" : role === "crew" ? "船员" : "观众";
@@ -268,23 +269,23 @@ function Lobby({ room, rules, onExit }: { room: Connection; rules: () => void; o
       <span className="di-eyebrow">画里有鬼 · 经典</span>
       <button onClick={rules}><Icon name="rules"/>怎么玩</button>
     </header>
-    <h1>你的画室<span>.</span></h1>
+    <h1><Icon name="pen" size={30}/>你的画室</h1>
     <div className="di-lobby-grid">
       <div className="di-wait-column">
-        <section className="di-invite">
-          <div className="di-section-top"><span className="di-eyebrow">画室号码</span><span className="di-badge">{s.party ? "派对专桌" : s.settings.publicRoom ? "公开" : "私人"}</span></div>
-          <strong data-testid="di-code">{s.code}</strong>
-          {s.party ? <p>邀请朋友先加入上方派对房，游戏会自动为他们安排座位。</p> : <InviteFriend code={s.code}/>}
-        </section>
         <section className="di-room-members">
           <div className="di-section-top"><h2>谁来了？</h2><b>{online} / {s.settings.capacity} 人在线</b></div>
-          <div className="di-seat-grid">
+          <div className="di-seat-grid" data-size={s.seats.length}>
             {s.seats.map(p => <div key={p.id} className={"di-seat" + (p.online ? "" : " offline") + (p.ready ? " ready" : "")}>
-              <Avatar style={p.style} size={38}/><span><strong>{p.name}</strong><small>{p.id === s.hostId ? "房主" : p.online ? p.ready ? "已就绪" : "准备中" : "暂离"}</small></span>
+              <Avatar style={p.style} size={38}/>{p.id===s.hostId && <span className="di-seat-crown" aria-hidden="true"><Icon name="crown" size={15}/></span>}<span><strong>{p.name}</strong><small>{p.id === s.hostId ? "房主" : p.online ? p.ready ? "已就绪" : "准备中" : "暂离"}</small></span>
               {host && !s.party && p.id !== s.me && <button className="di-seat-remove" aria-label={"移出 " + p.name} onClick={() => setKick(p)}><Icon name="close" size={15}/></button>}
             </div>)}
             {s.seats.length < s.settings.capacity && <div className="di-seat unclaimed"><span className="di-empty-seat">+</span><span><strong>等朋友</strong><small>分享给他们</small></span></div>}
           </div>
+        </section>
+        <section className="di-invite">
+          <div className="di-section-top"><span className="di-eyebrow">画室号码</span><span className="di-badge">{s.party ? "派对专桌" : s.settings.publicRoom ? "公开" : "私人"}</span></div>
+          <strong data-testid="di-code">{s.code}</strong>
+          {s.party ? <p>邀请朋友先加入上方派对房，游戏会自动为他们安排座位。</p> : <InviteFriend code={s.code}/>}
         </section>
         {me && !s.party && <div className="di-lobby-tools"><button onClick={() => setProfile({ name: me.name, style: me.style })}><Icon name="pen" size={16}/>编辑名字和头像</button></div>}
         {!s.me && !s.party && <form className="di-claim" onSubmit={e => { e.preventDefault(); setNickname(name.trim()); setLocal("di-name", name.trim()); void room.claim(name.trim()); }}>
@@ -293,8 +294,8 @@ function Lobby({ room, rules, onExit }: { room: Connection; rules: () => void; o
         </form>}
       </div>
       <section className="di-settings">
-        <div className="di-section-top"><div><span className="di-eyebrow">一局的节奏</span><h2>房间规则</h2></div><Icon name="rules" size={23}/></div>
-        <p>经典模式。独立画纸、同时作画，最后比比谁最可疑。</p>
+        <div className="di-section-top"><div><span className="di-eyebrow">经典模式</span><h2>房间规则</h2></div><Icon name="rules" size={23}/></div>
+        <p>一起画，找出不知道完整题目的人。</p>
         <div className="di-form-grid">
           <label>最多人数<select aria-label="最多人数" value={s.settings.capacity} disabled={!host} onChange={e => {
             const capacity = +e.target.value; update({ capacity, impostors: Math.min(s.settings.impostors, maxImpostors(capacity)) });
@@ -345,9 +346,10 @@ function GalleryCard({ actor, self, ops, peek, setVote, picked = false, disabled
     <header><Avatar style={actor.style} size={29}/><strong>{actor.name}{self && <small>（你）</small>}</strong>
       {friend && <span className="di-mate">同伴</span>}
       {actor.role && <span className={"di-role " + actor.role}>{roleName(actor.role)}</span>}
+      {peek && <span className="di-paper-lens" aria-hidden="true"><Icon name="zoom" size={15}/></span>}
     </header>
     {peek ? <button type="button" className="di-zoom-paper" aria-label={"放大 " + actor.name + " 的画"} onClick={peek}>
-      <StillPaper ops={ops} label={actor.name + " 的画纸"}/><span><Icon name="zoom" size={15}/></span>
+      <StillPaper ops={ops} label={actor.name + " 的画纸"}/>
     </button> : <StillPaper ops={ops} label={actor.name + " 的画纸"}/>}
     {actor.out && <span className="di-out-stamp">{actor.out.method === "vote" ? "已被投出" : "夜间出局"}</span>}
     {setVote && <button className="di-card-select" aria-label={"选择 " + actor.name + " 为嫌疑人"} aria-pressed={picked} disabled={disabled} onClick={setVote}>
@@ -390,9 +392,9 @@ function Toolbox({ pen, setPen, color, setColor, width, setWidth, blocked, undo,
     <div className="di-tool-line">
       <div className="di-pen-group">
         {([["brush", "pen", "画笔"], ["eraser", "eraser", "橡皮"], ["fill", "fill", "填色"]] as const).map(([p, icon, name]) =>
-          <button key={p} className={pen === p ? "chosen" : ""} aria-pressed={pen === p} title={name} aria-label={name} onClick={() => setPen(p)}><Icon name={icon} size={18}/><span>{name}</span></button>)}
+          <button key={p} className={pen === p ? "chosen" : ""} aria-pressed={pen === p} title={name} aria-label={name} onClick={() => setPen(p)}><Icon name={icon} size={18}/><span>{name}</span><kbd aria-hidden="true">{p==="brush"?"P":p==="eraser"?"E":"F"}</kbd></button>)}
       </div>
-      <div className="di-width-group" aria-label="笔粗">{INK_WIDTHS.map((w, i) => <button key={w} className={width === w ? "chosen" : ""} aria-pressed={width === w} aria-label={["细笔", "中笔", "粗笔"][i]} onClick={() => setWidth(w)}><i style={{ width: 5 + i * 4, height: 5 + i * 4 }}/></button>)}</div>
+      <div className="di-width-group" aria-label="笔粗" style={{"--di-tip":pen==="eraser"?"#877990":color} as React.CSSProperties}>{INK_WIDTHS.map((w, i) => <button key={w} className={width === w ? "chosen" : ""} aria-pressed={width === w} aria-label={["细笔", "中笔", "粗笔"][i]} onClick={() => setWidth(w)}><i style={{ width: 5 + i * 4, height: 5 + i * 4 }}/></button>)}</div>
       <button onClick={undoClick} disabled={blocked} aria-label="撤销上一笔"
         onPointerDown={e=>{if(e.pointerType==="touch") { fallbackUsed.current=-1000; touchUndo.current={id:e.pointerId,x:e.clientX,y:e.clientY}; }}} onPointerUp={undoTouchEnd}
         onPointerCancel={()=>{touchUndo.current=null;clearUndoClock();}}><Icon name="undo"/><span>撤销</span></button>
@@ -521,6 +523,7 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
       data-testid={"di-watch-" + a.id} aria-label={a.id === s.me ? "切回我的画板" : "查看 " + a.name + " 的画"}
       aria-description={isAlly(a.id) ? "内鬼同伴" : undefined} aria-pressed={(useWatch?.id ?? me?.id) === a.id} onClick={() => selectWatch(a)}>
       <Avatar style={a.style} size={39}/><span>{a.id === s.me ? "自己" : a.name}</span>
+      {a.out ? <i className="di-rail-out" aria-label="已出局"/> : tablePaper(a.id).length > 0 && <i className="di-rail-drew" aria-label="已落笔"/>}
       {isAlly(a.id) && <small className="di-avatar-ally" aria-hidden="true">同伴</small>}
     </button>)}
   </div>;
@@ -540,7 +543,8 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
       </div>
     </header>{avatarStrip}</div>}
     {v.phase === "ROLE" && <section className={"di-scene di-role-scene " + (ghost ? "ghost" : "")}>
-      <Mascot kind={ghost ? "night" : "brush"}/><span className="di-eyebrow">这张卡只有你能看见</span>
+      <span className="di-eyebrow">这张卡只有你能看见</span>
+      <Mascot kind={ghost ? "night" : "brush"}/>
       <h1 data-testid="di-role">{roleName(v.role)}</h1>
       <div className="di-private-prompt"><Hint view={v} hidden={conceal}/></div>
       {ghost && v.team.length > 0 && <ul className="di-role-team" aria-label="你的内鬼同伴">
@@ -552,13 +556,14 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
     {v.phase === "DRAW" && <div className={"di-drawing-layout" + (chat && !phoneChat ? " chat-open" : "")}>
       <section className="di-main-board">
         <div className="di-stage-caption"><div>
-          <span className="di-eyebrow">{useWatch ? "正在旁看 · 只读" : "LIVE STUDIO · 同时画画"}</span><h2>{stageName}{useWatch && isAlly(useWatch.id) && <span className="di-mate di-stage-ally" aria-label="内鬼同伴">同伴</span>}</h2>
+          <h2>{useWatch && <Avatar style={useWatch.style} size={24}/>}{stageName}{useWatch && isAlly(useWatch.id) && <span className="di-mate di-stage-ally" aria-label="内鬼同伴">同伴</span>}</h2>
         </div>
           {useWatch && me ? <span className="di-watch-actions"><button onClick={e => zoomDrawing(useWatch.id,e.currentTarget)} aria-label="查看放大画纸"><Icon name="zoom"/></button><button onClick={() => setWatch(null)}><Icon name="back"/>回我的画板</button></span> :
             playable ? <span className={"di-live" + (room.connected && !room.optimism.length ? "" : " syncing")}><i/>{!room.connected ? "未连线" : room.inkStatus ? "画纸已满" : room.optimism.length ? "同步中" : "实时画室"}</span> : <span className="di-badge">观战中</span>}
         </div>
         <div className="di-own-frame">
           <div className="di-board-mat">
+            {edit && room.connected && !tablePaper(s.me).length && !room.optimism.length && <span aria-hidden="true" className="di-start-sketch"><Icon name="pen" size={30}/>在这里画</span>}
             {stage ? <StillPaper ops={tablePaper(stage.id)} label={stage.name + " 的实时画纸"}/> :
               <Paper key={v.match + ":" + v.round} ops={tablePaper(s.me)} local={room.optimism}
                 label="我的画纸" editable={edit} blocked={!room.connected || !!room.inkStatus} pen={pen} color={color} width={width} submit={room.submitInk}/>}
@@ -568,14 +573,15 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
         {playable && !useWatch ? <Toolbox pen={pen} setPen={tool} color={color} setColor={mixed} width={width} setWidth={setWidth}
           blocked={!room.connected || !!room.inkStatus || (!tablePaper(s.me).length && !room.optimism.length)} undo={undo} wipe={e => { wipeAnchor.current=e.currentTarget; setWipe(true); }}/> :
           <div className="di-read-only-bar"><Icon name="eye" size={16}/>{useWatch ? "这里只看，不会改动对方的画，也不会替你投票。" : "观战只看画。派对或微信语音不分组，出局后不要给活人提示。"}</div>}
-        {playable && v.role === "crew" && !conceal && <div className="di-clue-note">内鬼已看到：{v.clue.map(g => g ?? "＿").join(" ")}</div>}
+        {playable && v.role === "crew" && !conceal && <div className="di-clue-note"><Icon name="eye" size={15}/>内鬼已看到：{v.clue.map(g => g ?? "＿").join(" ")}</div>}
+        {playable && !useWatch && <div className="di-rail-help"><Icon name="eye" size={17}/>点上方头像，看看朋友的画</div>}
       </section>
       <section className="di-watching" aria-label="朋友的实时画作">
-        <div className="di-section-top"><div><span className="di-eyebrow">THE OTHER SIDE</span><h2>朋友的画</h2></div>
+        <div className="di-section-top"><div><h2>朋友的画 <span className="di-friend-number">{v.actors.filter(a => a.id!==s.me).length}</span></h2></div>
           <button className="di-all-trigger" type="button" onClick={e=>{ atlasAnchor.current=e.currentTarget; setAllDrawings(true); }}><Icon name="grid" size={16}/>全部画作</button>
         </div>
-        <p>想知道他在画什么？点一张放大细看。</p>
-        <div className={"di-gallery-di" + (v.actors.length >= 8 ? " roomy" : "")}>
+        <p>点一幅画，放大看看。</p>
+        <div className={"di-gallery-di" + (v.actors.length >= 8 ? " roomy" : "")} data-count={v.actors.filter(a=>a.id!==s.me).length}>
           {v.actors.filter(a => a.id !== s.me).map(a => <GalleryCard key={a.id} actor={a} ops={tablePaper(a.id)}
             friend={isAlly(a.id)} peek={e => zoomDrawing(a.id,e.currentTarget)} picked={a.id === zoom}/>)}
         </div>
@@ -603,18 +609,19 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
     </section> : <NightWaiting view={v}/>)}
     {v.phase === "RESULT" && (replayOpen ? <Replay room={room} onClose={() => setReplayOpen(false)} sound={sound}/> :
       <section className="di-scene di-finale">
-        <Mascot kind="award"/><span className="di-eyebrow">对局揭晓 · {v.round} 轮</span><h1 data-testid="di-winner">{v.winner === "crew" ? "船员获胜" : v.winner === "impostor" ? "内鬼获胜" : "本桌平局"}</h1>
+        <span className="di-eyebrow">对局揭晓 · {v.round} 轮</span><h1 data-testid="di-winner">{v.winner === "crew" ? "船员获胜" : v.winner === "impostor" ? "内鬼获胜" : "本桌平局"}</h1>
+        <Mascot kind="award"/>
         <p>{v.winner === "crew" ? "最后一名内鬼被大家找到了。" : v.winner === "impostor" ? "内鬼已经占了在场人数的一半。" : "本桌未能再淘汰玩家，结束这一局。"}</p>
         <div className="di-actions di-finale-actions">
           {me && <button className="di-primary" onClick={() => { setChat(false); setReplayOpen(true); }}><Icon name="paper"/>翻开整局画册</button>}
           {!s.party && s.hostId === s.me && <button onClick={() => void room.act({ type: "REMATCH" })}><Icon name="undo"/>原房号再来一局</button>}
           {!s.party && <button onClick={exit}><Icon name="back"/>离开画室</button>}
         </div>
-        <div className="di-final-avatars">{v.actors.map(a => <article key={a.id}><Avatar style={a.style} size={43}/><strong>{a.name}</strong><span className={"di-role " + (a.role ?? "")}>{roleName(a.role ?? null)}</span></article>)}</div>
+        <div className="di-final-avatars">{v.actors.map(a => <article key={a.id} data-role={a.role} data-self={a.id===s.me}><Avatar style={a.style} size={43}/><strong>{a.name}</strong><span className={"di-role " + (a.role ?? "")}>{roleName(a.role ?? null)}</span></article>)}</div>
         {s.awards && Object.values(s.awards).some(Boolean) && <section className="di-awards"><h2>今晚的颁奖</h2>
-          <div>{([["hunter", "火眼金睛", "次投中内鬼", "eye"], ["blamed", "最大嫌疑船员", "票被误认", "vote"], ["unnoticed", "悄悄混过去", "轮没人投", "moon"]] as const).map(([type, title, tail, icon]) => {
+          <div>{([["hunter", "火眼金睛", "次投中内鬼"], ["blamed", "最大嫌疑船员", "票被误认"], ["unnoticed", "悄悄混过去", "轮没人投"]] as const).map(([type, title, tail]) => {
             const a = s.awards?.[type];
-            return a && <article key={type}><Icon name={icon} size={26}/><h3>{title}</h3><strong>{a.name}</strong><small>{a.value} {tail}</small></article>;
+            return a && <article key={type}><Medal kind={type}/><h3>{title}</h3><strong>{a.name}</strong><small>{a.value} {tail}</small></article>;
           })}</div>
         </section>}
         {s.party && <p>{exitText}</p>}
@@ -682,7 +689,7 @@ function Replay({ room, sound, onClose }: { room: Connection; sound: boolean; on
   const name = (id: string | null) => id ? m.actors.find(a => a.id === id)?.name ?? "玩家" : "跳过";
   return <section className={"di-replay" + (compare ? " pair-mode" : "")}>
     <div className="di-section-top">
-      <div><span className="di-eyebrow">SCRAPBOOK · 散场之后</span><h1>本局画册</h1></div>
+      <div><span className="di-eyebrow">逐笔回放</span><h1>本局画册</h1></div>
       <button onClick={onClose}><Icon name="back"/>回结算</button>
     </div>
     <div className="di-replay-meta">

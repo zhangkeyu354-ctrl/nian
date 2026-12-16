@@ -28,20 +28,46 @@ const icons: Record<IconName, React.ReactNode> = {
 };
 export const Icon = ({ name, size = 18 }: { name: IconName; size?: number }) =>
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>;
-const colors = ["#f0b264", "#80c8ad", "#df89ac", "#a599ee", "#92bee6", "#f29a83", "#c2d78c", "#e4c5f1", "#edb3a5", "#85ced0", "#f1cc77", "#b4a0c7"];
+// Small original nameplate sketches. Each one has a distinct silhouette even at 20px.
+const motifs = [
+  <><path fill="#ffad62" d="M6 28 8 9l10 6q6-2 12 0l10-6 2 19c0 17-36 17-36 0Z"/><path d="m19 15 1 5m5-6v5m5-4-1 5M5 28l6 1m-5 4 5-1m26-3 6-1m-6 4 5 1"/></>,
+  <><path fill="#8ec88a" d="M23 16Q10 16 10 5q11-2 14 9Q28 3 38 5q-1 10-15 11Z"/><path fill="#e4efb4" d="M6 28c0-18 36-18 36 0 0 16-36 16-36 0Z"/></>,
+  <path fill="#ffe5ed" d="M12 20C3 1 18-3 21 17l6-1C31-4 44 3 36 20 51 45-2 45 12 20Z"/>,
+  <><path fill="#ffc751" d="m22 4 6 6 8-2 1 8 8 4-5 7 2 8-8 1-5 7-7-4-8 2-2-7-8-3 4-8-3-7 8-2 3-8Z"/><circle cx="24" cy="25" r="13" fill="#fff0a6"/></>,
+  <><path fill="#a5dcfb" d="M9 34C1 33 1 20 10 20c1-12 18-15 23-3 10-2 15 14 5 17Z"/><path d="m16 39-1 3m11-3-1 3m10-3-1 3" stroke="#538cb5"/></>,
+  <><path fill="#85d0a3" d="M6 27Q2 11 15 11q6 0 9 5 11-12 16 1c9 30-41 28-34 10Z"/><path fill="#f9f2c2" d="M12 34q11-5 24 0-11 11-24 0Z"/></>,
+  <><path fill="#ff98a2" d="M7 22c1-14 33-14 34 0 0 9-11 20-17 20S6 31 7 22Z"/><path fill="#80c583" d="M13 8q8 0 11 5 1-6 10-7l-4 7 7 4-10 1-4 5-4-6-9-1 7-3Z"/></>,
+  <><path fill="#8274aa" d="M24 6c16 0 21 29 12 33s-19 4-25 0S8 6 24 6Z"/><path fill="#f9f0de" d="M10 31c0-8 4-16 14-10 12-6 17 6 13 15-7 7-24 6-27-5Z"/></>,
+  <><path fill="#fff3d7" d="M14 20h20l3 15c0 9-25 9-25 0Z"/><path fill="#fc8061" d="M5 23C2 8 24 1 35 10q9 6 8 13Z"/><path stroke="white" strokeWidth="5" d="M15 16v.3m11-5v.3m8 6v.3"/></>,
+  <><path fill="#e8a863" d="M9 23c-13-20 40-20 30 0v15H9Z"/><path d="M14 21c-9-13 30-13 20 0v13H14Z" fill="#fff2cc" stroke="none"/></>,
+  <path fill="#fbd45e" d="M21 8q3-6 6 0l4 9 10 1q7 1 2 6l-8 7 2 9q0 5-5 2l-8-5-9 5q-4 2-4-3l2-9-8-7q-3-4 2-5l10-1Z"/>,
+  <><path fill="#ffe782" d="M32 6C-2 1-3 44 27 42q14-1 16-18Q27 29 32 6Z"/><path fill="#ffc278" d="m39 5 2 5 5 2-5 1-2 5-2-5-4-1 4-2Z"/></>,
+];
 export function Avatar({ style, size = 36 }: { style: number; size?: number }) {
-  const variant = style % 4;
+  const i = style % motifs.length;
+  const dy = i===8 ? 4 : i===5 ? -5 : i===4 ? -2 : 0;
   return <svg className="di-avatar" width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-    <rect x="1.3" y="1.3" width="45.4" height="45.4" rx="13" fill={colors[style % colors.length]} stroke="#352844" strokeOpacity=".13" strokeWidth="2"/>
-    <g stroke="#352844" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      {variant === 0 ? <path d="M12 25V17l7 4 10-1 7-5 1 10c2 8-4 12-13 13-8 0-14-4-12-13Z" fill="#fff1cc"/>
-        : variant === 1 ? <path d="M11 23c0-5 4-8 8-9l-1-5 5 2 3 3c6 0 10 4 10 9v6c0 7-4 10-12 10-8 0-13-3-13-10Z" fill="#eaf6e3"/>
-          : variant === 2 ? <path d="M13 15c7-5 17-5 23 2l1 16c-5 5-16 6-24 2l-2-9 2-11Z" fill="#fff2e3"/>
-            : <path d="M10 25c0-9 7-14 14-14s14 5 14 14-7 13-14 13-14-4-14-13Z" fill="#f6e4ff"/>}
-      <path d={variant === 3 ? "m18 24 2 1m8-1 2-1m-9 8 3 2 3-2" : "M19 25v1m10-1v1m-8 5c2 2 4 2 6 0"}/>
+    <g stroke="#382e43" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+      {motifs[i]}
+      <g transform={"translate("+(i===11 ? -4 : 0)+" "+dy+")"}>
+        <path stroke="#f59089" strokeWidth="3.3" d="M13 29h2m17 0h2"/>
+        <path strokeWidth="2.8" d={i%4===2 ? "M16 26v1m12-1 4-1" : i%4===3 ? "M15 26q2-4 4 0m9 0q2-4 4 0" : "M17 25v2m13-2v2"}/>
+        <path d={i%3===0 ? "M20 30q2 3 4 0 2 3 4 0" : i%3===1 ? "M21 30q3 4 6 0" : "M22 31q2-2 4 0"}/>
+      </g>
     </g>
-    <path d="M15 30h3m12 0h3" stroke="#ef957e" strokeWidth="2.4" strokeLinecap="round"/>
-    <path d="M8 11v4m-2-2h4m27 23v3m-1.5-1.5h3" stroke="#fff8e4" strokeWidth="1.6" strokeLinecap="round"/>
+  </svg>;
+}
+
+/** Three collectible enamel pins for the post-game awards. */
+export function Medal({kind}:{kind:"hunter"|"blamed"|"unnoticed"}) {
+  return <svg className="di-medal" viewBox="0 0 88 62" fill="none" aria-hidden="true">
+    <g stroke="#21192e" strokeWidth="2.8" strokeLinejoin="round" strokeLinecap="round">
+      <path fill="#f8aa86" d="m27 30 13 6-7 22-5-9-10 1Zm33 0-13 6 7 22 5-9 10 1Z"/>
+      <circle cx="44" cy="27" r="22" fill="#ffc35f"/><circle cx="44" cy="27" r="17" fill="#fff4cc" stroke="#a86231" strokeWidth="1.8"/>
+      {kind==="hunter" ? <><circle cx="41" cy="24" r="8" fill="#a6deeb"/><path d="m48 30 7 7m-18-12 3-4" /></> :
+      kind==="blamed" ? <><path d="m34 20 6-2m8 0 6 2M38 25v2m12-2v2m-10 8q4-5 8 0"/><path d="M32 28q-6 8 0 8t0-8Z" fill="#a6deeb"/></> :
+      <><path fill="#8d7bb3" d="m31 24 13 2 13-2-3 9-10-2-10 2Z"/><path d="M37 28h2m10 0h2" stroke="white"/></>}
+    </g><path d="M9 16v9m-4-5h8m62 13h8m-4-4v8M16 8l3 3m56 0-3 3" stroke="#ffd992" strokeWidth="2.5" strokeLinecap="round"/>
   </svg>;
 }
 export function Mascot({ kind = "brush" }: { kind?: "brush" | "night" | "award" }) {
