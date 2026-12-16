@@ -159,4 +159,28 @@ describe("Coffee Rush · Piece of Cake",()=>{
   apply(s,me,{type:"ROUTE",pawn:1,cells:[8]});
   expect(()=>apply(s,me,{type:"CAKE",uid:902,cell:0})).toThrow();
  });
+ it("Different Upgrades variant: each player secretly picks their own tiles before placing",()=>{
+  const s=cake(3,{choose:true,slots:5});
+  expect(s.cake!.tiles).toHaveLength(7);expect(s.cake!.choose).toEqual([0,1,2]);expect(s.turn).toBe(0);
+  expect(()=>apply(s,0,{type:"PLACE",cell:0,cup:0})).toThrow();
+  expect(()=>apply(s,1,{type:"TILES",picks:["break","storage","destination","corners","special"]})).toThrow();
+  expect(()=>apply(s,0,{type:"TILES",picks:["break","storage","destination","corners"]})).toThrow();
+  expect(()=>apply(s,0,{type:"TILES",picks:["break","break","destination","corners","special"]})).toThrow();
+  apply(s,0,{type:"TILES",picks:["break","storage","destination","corners","special"]});
+  expect(readState(s,1).seats[0].tiles).toEqual([]);expect(readState(s,0).seats[0].tiles).toHaveLength(5);
+  apply(s,1,{type:"TILES",picks:["occupied","diagonal","corners","special","storage"]});
+  apply(s,2,{type:"TILES",picks:["occupied","diagonal","corners","special","destination"]});
+  expect(s.cake!.choose).toBeUndefined();expect(readState(s,1).seats[0].tiles).toHaveLength(5);
+  expect(s.turn).toBe(s.placeQueue[0]);
+  place(s);const me=s.turn,p=s.seats[me];p.done=[order(1),order(2),order(3)];
+  const notMine=(["occupied","diagonal","corners","special","break","storage","destination"] as const).find(u=>!p.tiles!.includes(u))!;
+  expect(()=>apply(s,me,{type:"UPGRADE",pick:notMine})).toThrow();
+  apply(s,me,{type:"UPGRADE",pick:p.tiles![0]});expect(p.upgrades).toEqual([p.tiles![0]]);
+ });
+ it("Different Upgrades variant: offline autoplay picks tiles so the game never stalls",()=>{
+  const s=cake(2,{choose:true});
+  expect(playCrOffline(s)).toBe("place");expect(playCrOffline(s)).toBe("place");
+  expect(s.seats.every(p=>p.tiles?.length===4)).toBe(true);expect(s.phase).toBe("place");
+  expect(playCrOffline(s)).toBe("place");
+ });
 });

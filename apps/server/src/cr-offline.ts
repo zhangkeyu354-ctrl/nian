@@ -25,6 +25,8 @@ function freeRoute(s:CoffeeState):Extract<Move,{type:"ROUTE"}>|null{
 /** Caller must persist these ordinary engine transitions as a single transaction. */
 export function playCrOffline(s:CoffeeState):"place"|"turn"|null{
  const seat=s.turn;
+ // 自选升级：离线托管就拿前几块（原版四种 + 新升级），算作开局准备的一步。
+ if(s.cake?.choose?.length){apply(s,seat,{type:"TILES",picks:s.cake.tiles.slice(0,s.cake.slots)});return "place";}
  if(s.phase==="place"){
   const used=new Set(s.seats.flatMap(p=>p.pawns));
   const cell=grid.findIndex((_,i)=>!used.has(i));

@@ -64,3 +64,4 @@ main.cr-app.cr-app.cr-app :is(.cr-special-stamp,.cr-cake-stamp){white-space:nowr
  /* 分杯、出单时不能升级：收起升级行，把高度还给原料台 */
  main.cr-app.cr-app.cr-app:is([data-cr-stage=pour],[data-cr-stage=order]) .cr-upgrades[data-ready]{display:none}
 }
+main.cr-app.cr-app.cr-app .cr-tile-sheet li>button[aria-pressed=true]{background:var(--green);color:var(--paper);border-color:var(--ink)}

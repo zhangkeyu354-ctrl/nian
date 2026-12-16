@@ -86,3 +86,7 @@ main.cr-app.cr-app.cr-app .cr-cake-dock[data-empty]{background:var(--paper-2);bo
 main.cr-app.cr-app.cr-app .cr-cake-dock[data-empty] .cr-cake-glyph{opacity:.55}
 /* 小票上的蛋糕章：与「特色」章同一种形状 */
 main.cr-app.cr-app.cr-app .cr-cake-stamp{display:inline-flex;width:auto;height:auto;gap:2px;align-items:center;margin-left:4px;padding:0 5px 0 3px;border-radius:8px;font-size:10px;font-weight:800;line-height:16px;color:var(--ink);background:var(--berry);border:1.5px solid var(--ink)}
+/* 自选升级 */
+main.cr-app.cr-app.cr-app .cr-tile-sheet li{grid-template-columns:minmax(0,1fr) auto;border-left-color:var(--green)}
+main.cr-app.cr-app.cr-app .cr-tile-sheet li[aria-pressed=true]{background:#dfe8d2}
+main.cr-app.cr-app.cr-app .cr-tile-wait{position:fixed;left:50%;bottom:calc(132px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;max-width:calc(100vw - 32px);margin:0;padding:10px 16px;border:2px solid var(--ink);border-radius:14px;background:var(--paper);font-size:14px;font-weight:700;text-align:center;box-shadow:0 3px 0 var(--ink)}

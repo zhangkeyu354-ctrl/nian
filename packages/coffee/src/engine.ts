@@ -13,14 +13,14 @@ export type CakeCard={uid:number;kind:CakeKind};
 export type CakeFx={x:("corners"|"special"|"coffee"|"occupied")[];diagonal:boolean;teleported:boolean;bonus:Count;moved?:number;held?:number;teleportedPawns?:number[]};
 /** 扩展规则书：原料不限量。给一个用不完的数，分杯也按这个上限校验。 */
 export const CAKE_SUPPLY=9999;
-export type CakeOptions={long?:boolean;pairs?:boolean;slots?:4|5};
-export type CakeState={deck:CakeCard[];discard:CakeCard[];tokens:number;tiles:Upgrade[];slots:number;pairs:boolean;long:boolean;fx:CakeFx};
+export type CakeOptions={long?:boolean;pairs?:boolean;slots?:4|5;choose?:boolean};
+export type CakeState={deck:CakeCard[];discard:CakeCard[];tokens:number;tiles:Upgrade[];slots:number;pairs:boolean;long:boolean;fx:CakeFx;choose?:number[]};
 export type Order={uid:number;name:string;needs:Count;feature:boolean;easy?:boolean;exp?:boolean;cake?:boolean};
-export type Seat={pawns:number[];cups:Count[];orders:Order[][];done:Order[];lost:number;rush:number;upgrades:Upgrade[];cakes?:CakeCard[];cakeCount?:number;storage?:Count};
+export type Seat={pawns:number[];cups:Count[];orders:Order[][];done:Order[];lost:number;rush:number;upgrades:Upgrade[];tiles?:Upgrade[];cakes?:CakeCard[];cakeCount?:number;storage?:Count};
 export type CoffeeState={cake?:CakeState;phase:"place"|"route"|"pour"|"order"|"discard"|"finished";turn:number;startingSeat?:number;placeQueue:number[];seats:Seat[];deck:Order[];discard:Order[];supply:Count;bank:number;tray:Count;closed:null|"deck"|"penalty";round:number;locked:boolean;last:string;turnReport?:{source:number;round:number;served:number;dispatch:{seat:number;count:number}[];refill:number;expired:number;rescue?:number};outcomes:{score:number;done:number;rush:number}[]};
 export type Move={type:"PLACE";cell:number;cup:number}|{type:"UPGRADE";pick:Upgrade;triples?:number[][];assorted?:number[]}|{type:"ROUTE";pawn:number;cells:number[]}|{type:"POUR";plan:Count[];empty:boolean[];store?:Count}|{type:"SERVE";orders:(number|null)[]}|{type:"END"}
  |{type:"CAKE";uid:number;ingredient?:Ingredient;give?:Count;get?:Count;cell?:number;pawn?:number;order?:number;with?:number[]}
- |{type:"CAKE_RUSH";uids:number[]}|{type:"DISCARD";uids:number[]};
+ |{type:"CAKE_RUSH";uids:number[]}|{type:"DISCARD";uids:number[]}|{type:"TILES";picks:Upgrade[]};
 export const count=(bag:Count,key:Ingredient)=>bag[key]??0;
 export const score=(s:Seat)=>s.done.length+2*s.upgrades.length-s.lost;
 export const equal=(a:Count,b:Count)=>ingredients.every(k=>count(a,k)===count(b,k));
@@ -45,8 +45,14 @@ export function setup(n:number,fair:boolean,pick:(max:number)=>number,startingSe
   if(cake){
     const cards=shuffle(cakeDeck.flatMap(d=>Array.from({length:d.copies},()=>d.kind)).map((kind,i)=>({uid:i+1,kind})));
     const slots=cake.slots===5?5:4;
-    const tiles=shuffle<Upgrade>([...upgrades,...cakeUpgrades]).slice(0,slots);
+    // 变体「自选升级」：开局每人自己从 7 块里挑；否则起始玩家随机放，大家照抄。
+    const tiles=cake.choose?[...upgrades,...cakeUpgrades]:shuffle<Upgrade>([...upgrades,...cakeUpgrades]).slice(0,slots);
     s.cake={deck:cards,discard:[],tokens:CAKE_TOKENS,tiles,slots,pairs:!!cake.pairs,long:!!cake.long,fx:freshFx()};
+    if(cake.choose){
+      // 本站裁定：规则书没说怎么选，按起始玩家起顺时针轮流暗选，全员选完才翻开。
+      s.cake.choose=Array.from({length:n},(_,i)=>(startingSeat+i)%n);
+      s.turn=s.cake.choose[0];s.last="每人先自选升级板块";
+    }
     // 扩展规则书：原料不限量（用完可拿别的东西代替）。
     s.supply=Object.fromEntries(ingredients.map(k=>[k,CAKE_SUPPLY]));
   }
@@ -61,8 +67,10 @@ export function setup(n:number,fair:boolean,pick:(max:number)=>number,startingSe
 export function readState(s:CoffeeState,viewer=-1){
   const {deck,discard,placeQueue,cake,...pub}=s;
   // 蛋糕卡是暗手牌：别人只看得到张数。
-  const seats=s.seats.map((p,i)=>p.cakes&&i!==viewer?{...p,cakes:undefined,cakeCount:p.cakes.length}:{...p,cakeCount:p.cakes?.length});
-  const cakeView=cake?{tokens:cake.tokens,tiles:cake.tiles,slots:cake.slots,pairs:cake.pairs,long:cake.long,fx:cake.fx,deckCount:cake.deck.length,lastDiscard:cake.discard.at(-1)?.kind??null}:undefined;
+  // 自选升级：全员选完前，别人选了什么看不到。
+  const choosing=!!cake?.choose?.length;
+  const seats=s.seats.map((p,i)=>{const q=p.cakes&&i!==viewer?{...p,cakes:undefined,cakeCount:p.cakes.length}:{...p,cakeCount:p.cakes?.length};return choosing&&i!==viewer?{...q,tiles:q.tiles?[]:undefined}:q;});
+  const cakeView=cake?{tokens:cake.tokens,tiles:cake.tiles,choose:cake.choose??null,slots:cake.slots,pairs:cake.pairs,long:cake.long,fx:cake.fx,deckCount:cake.deck.length,lastDiscard:cake.discard.at(-1)?.kind??null}:undefined;
   return {...pub,seats,cake:cakeView,remaining:deck.length};
 }
 export type CakeView=NonNullable<ReturnType<typeof readState>["cake"]>;
@@ -152,7 +160,17 @@ export function apply(s:CoffeeState,seat:number,a:Move){
  invariant(a&&typeof a==="object","操作无效");
  const p=s.seats[seat];
  switch(a.type){
+ case "TILES":{
+  invariant(s.cake?.choose?.[0]===seat,"现在不用选升级");
+  const c=s.cake!,queue=c.choose!;
+  invariant(Array.isArray(a.picks)&&a.picks.length===c.slots&&new Set(a.picks).size===a.picks.length&&a.picks.every(u=>c.tiles.includes(u)),"要选 "+c.slots+" 块不同的升级板块");
+  p.tiles=[...a.picks];queue.shift();
+  if(queue.length){s.turn=queue[0];s.last="下一位自选升级板块";}
+  else{delete c.choose;s.turn=s.placeQueue[0];s.last="升级选好了，后手先选择起始格";}
+  return;
+ }
  case "PLACE":
+  invariant(!s.cake?.choose?.length,"请先选好升级板块");
   invariant(s.phase==="place"&&validCell(a.cell)&&!occupied(s,seat,-1,a.cell),"这里不能放棋");
   invariant(Number.isInteger(a.cup)&&a.cup>=0&&a.cup<3,"请选择一只杯子");
 p.pawns.push(a.cell);take(s,p.cups[a.cup],grid[a.cell],1);
@@ -294,7 +312,7 @@ function playCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"CAKE"}>){
 }
 function upgradeCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"UPGRADE"}>){
   const c=s.cake!;
-  invariant(s.phase==="route"&&!s.locked&&c.tiles.includes(a.pick)&&!p.upgrades.includes(a.pick),"当前不能升级");
+  invariant(s.phase==="route"&&!s.locked&&(p.tiles??c.tiles).includes(a.pick)&&!p.upgrades.includes(a.pick),"当前不能升级");
   const triples=a.triples??[], assorted=a.assorted??[];
   invariant(Array.isArray(triples)&&Array.isArray(assorted)&&triples.every(t=>Array.isArray(t)&&t.length===3),"蛋糕卡选择无效");
   const uids=[...triples.flat(),...assorted];

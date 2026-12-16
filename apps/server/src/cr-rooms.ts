@@ -129,8 +129,8 @@ export class CrRoom{
 function cleanCake(v:unknown):CrCakeSettings|null{
   if(v==null)return null;
   const c=v as Partial<CrCakeSettings>;
-  if(typeof v!=="object"||typeof c.pairs!=="boolean"||typeof c.long!=="boolean"||(c.slots!==4&&c.slots!==5))fail("蛋糕扩展选项无效");
-  return {pairs:c.pairs!,long:c.long!,slots:c.slots!};
+  if(typeof v!=="object"||typeof c.pairs!=="boolean"||typeof c.long!=="boolean"||(c.slots!==4&&c.slots!==5)||c.choose!==undefined&&typeof c.choose!=="boolean")fail("蛋糕扩展选项无效");
+  return {pairs:c.pairs!,long:c.long!,slots:c.slots!,choose:!!c.choose};
 }
 export class CrRooms{
   readonly rooms=new Map<string,CrRoom>();

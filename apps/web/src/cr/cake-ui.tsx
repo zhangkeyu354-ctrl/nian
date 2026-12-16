@@ -17,13 +17,14 @@ export function CakeGlyph({size=18}:{size?:number}){
 
 export function CakeSettings({settings,disabled,set}:{settings:CrSettings;disabled:boolean;set:(cake:CrCakeSettings|null)=>void}){
  const c=settings.cake;
- const patch=(v:Partial<CrCakeSettings>)=>set({pairs:false,long:false,slots:4,...c,...v});
+ const patch=(v:Partial<CrCakeSettings>)=>set({pairs:false,long:false,slots:4,choose:false,...c,...v});
  return <fieldset className="cr-cake-settings" data-on={!!c||undefined}>
-  <label><input type="checkbox" checked={!!c} disabled={disabled} onChange={e=>set(e.currentTarget.checked?{pairs:false,long:false,slots:4}:null)}/> 蛋糕扩展：加 30 张新订单、蛋糕卡和新升级</label>
+  <label><input type="checkbox" checked={!!c} disabled={disabled} onChange={e=>set(e.currentTarget.checked?{pairs:false,long:false,slots:4,choose:false}:null)}/> 蛋糕扩展：加 30 张新订单、蛋糕卡和新升级</label>
   {c&&<div>
    <label><input type="checkbox" checked={c.pairs} disabled={disabled} onChange={e=>patch({pairs:e.currentTarget.checked})}/> 两杯一蛋糕（第 1 格收到第 2、4、6 单时放蛋糕）</label>
    <label><input type="checkbox" checked={c.long} disabled={disabled} onChange={e=>patch({long:e.currentTarget.checked})}/> 长局（不移出基础订单）</label>
    <label className="cr-start-picker">升级格<select value={c.slots} disabled={disabled} onChange={e=>patch({slots:Number(e.currentTarget.value)===5?5:4})}><option value={4}>4 格（正面）</option><option value={5}>5 格（背面）</option></select></label>
+   <label><input type="checkbox" checked={!!c.choose} disabled={disabled} onChange={e=>patch({choose:e.currentTarget.checked})}/> 自选升级（开局每人自己挑升级板块）</label>
   </div>}
  </fieldset>;
 }
@@ -170,5 +171,18 @@ export function CakeDiscard({game,me,busy,go}:{game:CrView;me:number;busy:boolea
  </section></>;
 }
 
+const tileText:Record<Upgrade,string>={occupied:"走到有别人店员的格，这格原料翻倍",diagonal:"可以斜着走",corners:"四个角格的原料翻倍",special:"特色原料翻倍",break:"本回合只完成 0–1 单时，回合末抽 1 张蛋糕卡",storage:"分杯时最多存 2 份原料到下回合",destination:"停下的那一格原料翻倍"};
+/** 变体「自选升级」：轮到自己时从 7 块里挑满升级格；别人在选时只显示等待。 */
+export function TilePicker({game,me,busy,go,names:who}:{game:CrView;me:number;busy:boolean;go:(a:CrAction)=>void;names:string[]}){
+ const c=game.cake;const [sel,setSel]=useState<Upgrade[]>([]);
+ if(!c?.choose?.length)return null;
+ const turn=c.choose[0],need=c.slots;
+ if(turn!==me)return <p className="cr-tile-wait" role="status">{who[turn]??"对方"} 正在自选升级板块（大家选完一起翻开）</p>;
+ return <Sheet><div className="cr-sheet-backdrop" aria-hidden="true"/><section className="cr-cake-sheet cr-tile-sheet" role="dialog" aria-label="自选升级">
+  <header><b>自选升级板块</b><small>挑 {need} 块放进你的升级格（已选 {sel.length}）。别人看不到，全员选完一起翻开。</small></header>
+  <ul>{c.tiles.map(u=><li key={u} aria-pressed={sel.includes(u)}><span><strong>{cakeImprove[u]}</strong><small>{tileText[u]}</small></span><button type="button" aria-pressed={sel.includes(u)} onClick={()=>setSel(s=>s.includes(u)?s.filter(x=>x!==u):s.length<need?[...s,u]:s)}>{sel.includes(u)?"已选":"选"}</button></li>)}</ul>
+  <footer><button type="button" className="primary" disabled={busy||sel.length!==need} onClick={()=>go({type:"TILES",picks:sel})}>{sel.length===need?"就选这 "+need+" 块":"还差 "+(need-sel.length)+" 块"}</button></footer>
+ </section></Sheet>;
+}
 export const cakeImprove:Record<Upgrade,string>={occupied:"同格加倍",diagonal:"可斜走",corners:"四角加倍",special:"特色料加倍",break:"休息时间",storage:"储物格",destination:"终点加倍"};
-export const cakeRules=(pairs:boolean)=>"蛋糕扩展："+(pairs?"本局用「两杯一蛋糕」：第 1 格每收到第 2、4、6 张订单时，在这张上放蛋糕；":"拿订单时如果牌堆下一张是蛋糕背，就在刚拿的订单上放蛋糕；")+"做完带蛋糕的订单抽 1 张蛋糕卡，蛋糕回到供给。自己回合出单前随时可以打蛋糕卡，也可以弃 2 张换 1 个冲刺币；回合结束最多留 3 张。升级从开局随机的几种里选，三拼和冲刺拼盘可以顶已完成的订单，付法自己选。原料不限量。";
+export const cakeRules=(pairs:boolean,choose=false)=>"蛋糕扩展："+(pairs?"本局用「两杯一蛋糕」：第 1 格每收到第 2、4、6 张订单时，在这张上放蛋糕；":"拿订单时如果牌堆下一张是蛋糕背，就在刚拿的订单上放蛋糕；")+"做完带蛋糕的订单抽 1 张蛋糕卡，蛋糕回到供给。自己回合出单前随时可以打蛋糕卡，也可以弃 2 张换 1 个冲刺币；回合结束最多留 3 张。"+(choose?"本局用「自选升级」：开局每人自己从 7 种升级里挑满升级格（本站做法：从起始玩家起轮流暗选，全员选完一起翻开）；":"升级从开局随机的几种里选，")+"三拼和冲刺拼盘可以顶已完成的订单，付法自己选。原料不限量。";
