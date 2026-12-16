@@ -106,7 +106,7 @@ function Picker({k,card,game,p,tray,go,done}:{k:CakeKind;card:CakeCard;game:CrVi
  const total=(b:Count)=>ingredients.reduce((n,x)=>n+count(b,x),0);
  const fx=game.cake!.fx;
  // 双人局：自己本回合不动的那名店员所在格也能帮手（移动前用的话，它这回合就不能动了）。
- const mine=game.seats.length===2?p.pawns.flatMap((c,i)=>i!==fx.moved&&i!==fx.teleportedPawn&&p.pawns.length>1&&(game.phase!=="route"||fx.held===undefined||fx.held===i)?[{c,i}]:[]):[];
+ const mine=game.seats.length===2?p.pawns.flatMap((c,i)=>i!==fx.moved&&!fx.teleportedPawns?.includes(i)&&p.pawns.length>1&&(game.phase!=="route"||fx.held===undefined||fx.held===i)?[{c,i}]:[]):[];
  const others=game.seats.flatMap((q,i)=>i===game.turn?[]:q.pawns);
  const used=new Set(game.seats.flatMap(q=>q.pawns));
  if(k==="any")return <div className="cr-cake-pick" role="group" aria-label="选一种原料">{ingredients.map(x=><button type="button" key={x} onClick={()=>use({ingredient:x})}>{names[x]}</button>)}</div>;
