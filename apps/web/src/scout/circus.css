@@ -188,7 +188,7 @@
 @media(prefers-reduced-motion:reduce){.mc-app *, .mc-rules *{animation:none!important;transition:none!important}}
 
 
-.mc-flight{position:fixed;z-index:26;left:0;top:0;width:46px;min-height:38px;visibility:hidden;pointer-events:none;display:grid;place-items:center;filter:drop-shadow(0 5px 7px #281a3a80);color:#623650}
+.mc-flight{position:absolute;z-index:26;left:0;top:0;width:46px;min-height:38px;visibility:hidden;pointer-events:none;display:grid;place-items:center;filter:drop-shadow(0 5px 7px #281a3a80);color:#623650}
 .mc-flight>.mc-card{width:54px}.mc-flight>svg{width:38px;height:38px;padding:7px;border:2px solid #91544f;border-radius:9px;background:#ffe2a3}
 .mc-spectator{width:min(calc(100% - 24px),620px);margin:12px auto 0;display:flex;align-items:end;gap:9px;padding:9px 12px;border:1px solid #9a6b7d;border-radius:9px;background:#4e3b53}
 .mc-spectator label{min-width:0;flex:1}
@@ -245,4 +245,27 @@
 @supports(height:1cqh){
  .party-game-frame:has(.mc-app.mc-party){container-type:size}
  .mc-app.mc-party{min-height:100cqh}
+}
+
+/* The dock belongs to the whole stage, not the hand rail. The party frame remains the scroller. */
+.mc-app:has(.mc-command){padding-bottom:0}
+.mc-command{
+ position:sticky;bottom:0;z-index:4;margin:0;isolation:isolate;
+ padding:6px 7px max(6px,env(safe-area-inset-bottom));
+ border:1px solid #9c748a;border-radius:10px;
+ background:#3f3046;box-shadow:0 -5px 14px #2b1d3150;
+}
+.mc-dock-preview{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;color:#f5d9b8;font-size:11px}
+.mc-dock-preview strong{color:#ffebb0;font-size:12px}
+.mc-preview-pair{display:inline-flex;align-items:baseline;gap:2px;padding:2px 4px;border:1px solid #8eddbc;border-radius:4px;background:#4f665d;color:#fff3cb;font-variant-numeric:tabular-nums}
+.mc-preview-pair b{font-size:14px;line-height:1.1}
+.mc-preview-pair small{border-radius:3px;padding:0 2px;color:#3c263c;background:#ffe0a5;font-size:10px;font-weight:900}
+.mc-flight-back{display:grid;place-items:center;width:30px;height:43px;border:2px solid #edc3a6;border-radius:5px;background:repeating-linear-gradient(60deg,#634672 0 5px,#94618d 5px 7px);color:#fbe29e}
+@media(min-width:761px) and (max-height:630px){
+ .mc-party .mc-head{padding-block:3px}
+ .mc-party .mc-layout{padding-block:5px 4px}
+}
+@media(max-width:760px){
+ .mc-layout:has(.mc-command){padding-bottom:5px}
+ .mc-command{padding-inline:5px;border-radius:8px}
 }

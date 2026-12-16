@@ -98,13 +98,16 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
   motionRevision.current=v.revision;
   if(v.phase!=="play"||!e||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const obj=flightRef.current,stage=tableRef.current;
-  const aim=e.card&&e.actor===me?scrollRef.current?.querySelector<HTMLElement>('.mc-hand-card[data-id="'+e.card.id+'"]')??scrollRef.current:
-    stage?.closest(".mc-layout")?.querySelector<HTMLElement>('.mc-seat[data-seat="'+e.actor+'"]');
-  if(!obj||!stage||!aim)return;
-  if((!e.card||e.actor!==me)&&!e.captured)return;
-  const src=stage.getBoundingClientRect(),dst=aim.getBoundingClientRect(),shelf=scrollRef.current?.getBoundingClientRect();
-  const tx=e.card&&e.actor===me&&shelf?Math.max(shelf.left+22,Math.min(shelf.right-22,dst.left+dst.width/2)):dst.left+dst.width/2;
-  const x=src.left+src.width/2,y=src.top+src.height/2,dx=tx-x,dy=dst.top+dst.height/2-y;
+  const animateRecruit=e.kind!=="show";
+  const actorIsMine=e.actor===me;
+  const refTable=stage?.closest<HTMLElement>(".mc-layout");
+  const aim=e.card&&actorIsMine?scrollRef.current?.querySelector<HTMLElement>('.mc-hand-card[data-id="'+e.card.id+'"]')??scrollRef.current:
+    refTable?.querySelector<HTMLElement>('.mc-seat[data-seat="'+e.actor+'"]');
+  if(!obj||!stage||!refTable||!aim||(!animateRecruit&&!e.captured))return;
+  const layout=refTable.getBoundingClientRect(),src=stage.getBoundingClientRect(),dst=aim.getBoundingClientRect(),shelf=scrollRef.current?.getBoundingClientRect();
+  const tx=e.card&&actorIsMine&&shelf?Math.max(shelf.left+22,Math.min(shelf.right-22,dst.left+dst.width/2)):dst.left+dst.width/2;
+  const sx=src.left+src.width/2,sy=src.top+src.height/2;
+  const x=sx-layout.left,y=sy-layout.top,dx=tx-sx,dy=dst.top+dst.height/2-sy;
   const a=obj.animate([
    {visibility:"visible",opacity:.96,transform:`translate(${x}px,${y}px) translate(-50%,-50%) rotate(-12deg) scale(1)`},
    {visibility:"visible",opacity:.88,offset:.7,transform:`translate(${x+dx*.82}px,${y+dy*.63-26}px) translate(-50%,-50%) rotate(10deg) scale(.86)`},
@@ -193,7 +196,8 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     </div>}
    </div>}
    <div className="mc-flight" ref={flightRef} aria-hidden="true">
-    {v.event?.card&&v.event.actor===me?<CardFace card={v.event.card}/>:<Icon kind="cards"/>}
+    {v.event?.card&&v.event.actor===me?<CardFace card={v.event.card}/>:v.event&&v.event.kind!=="show"?
+      <span className="mc-flight-back" data-motion="public-recruit">✦</span>:<Icon kind="cards"/>}
    </div>
    {(v.phase==="score"||v.phase==="over")&&result&&<div className="mc-score" data-testid="scout-score">
     <span className="mc-kicker">谢幕 · {v.round}/{v.n}</span>
@@ -226,7 +230,13 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
        <CardFace card={card}/></button></React.Fragment>)}
      {draft?.end&&!preview&&<button className="mc-slot" type="button" data-gap={v.hand.length} aria-label={"插在第 "+(v.hand.length+1)+" 个间隔"} onClick={()=>setSlot(v.hand.length)}>＋</button>}
     </div>
-    {v.phase==="play"&&<div className="mc-command">
+   </div>}
+   {me!==null&&v.phase==="play"&&<div className="mc-command" data-testid="scout-command">
+     {draft&&preview&&<div className="mc-dock-preview" aria-live="polite">
+      <span className="mc-preview-pair" aria-hidden="true"><b>{preview.card.up}</b><small>{preview.card.down}</small></span>
+      <strong>插在第 {draft.slot!+1} 个间隔</strong>
+      <span>主数 {preview.card.up} · 备数 {preview.card.down}</span>
+     </div>}
      <p role="status">{loading??(yours?draft?.kind==="scout"&&preview?"将新团员加入此位置":verdict:chair(v.active)+" 正在操作")}</p>
      {draft? <div className="mc-actions">
       {!!preview&&draft.kind==="both"&&<button className="mc-dark-btn" disabled={!enabled} onClick={()=>finishScout(false)}>改为只挖角</button>}
@@ -237,7 +247,6 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
       <button className="mc-dark-btn" disabled={!enabled||!possible} onClick={()=>{setDraft({kind:"scout",flip:false});pick(null)}}><Icon kind="scout"/>挖角{v.n===2&&<small>{v.tickets[me]}券</small>}</button>
       {v.n>2&&<button className="mc-dark-btn" disabled={!enabled||!possible||!v.both[me]} onClick={()=>{setDraft({kind:"both",flip:false});pick(null)}}><Icon kind="ticket"/>挖角并演出</button>}
      </div>}
-    </div>}
    </div>}
   </main>
  </div>

@@ -27,8 +27,17 @@ async function boot(n:number,party:boolean){
  const ctx:BrowserContext[]=[],pages:Page[]=[];
  for(let i=0;i<n;i++){
   const vp=i===0?{width:1366,height:768}:i===1?{width:390,height:844}:i===2?{width:320,height:568}:i===3?{width:375,height:667}:{width:960,height:540};
-  const c=await browser.newContext({viewport:vp,isMobile:i>0&&i<4,hasTouch:i>0&&i<4,reducedMotion:"reduce"});
-  await c.addInitScript(name=>{localStorage.setItem("party-name",name);localStorage.setItem("zl:nickname",name);localStorage.setItem("scout-sound","off")},names[i]);
+  const c=await browser.newContext({viewport:vp,isMobile:i>0&&i<4,hasTouch:i>0&&i<4,reducedMotion:"no-preference"});
+  await c.addInitScript(name=>{
+   localStorage.setItem("party-name",name);localStorage.setItem("zl:nickname",name);localStorage.setItem("scout-sound","off");
+   const original=Element.prototype.animate;
+   Element.prototype.animate=function(...args){
+    if(this.matches(".mc-flight")&&this.querySelector('[data-motion="public-recruit"]')){
+     const d=document.documentElement.dataset;d.scoutPublicFlights=String(Number(d.scoutPublicFlights??"0")+1);
+    }
+    return original.apply(this,args);
+   };
+  },names[i]);
   const p=await c.newPage();p.on("pageerror",e=>errors.push(e.message));p.setDefaultTimeout(7800);ctx.push(c);pages.push(p)
  }
  const h=pages[0]!;
@@ -85,6 +94,29 @@ async function run(n:number,party:boolean){
   await Promise.all(pages.map(p=>click(p,button(p,"锁定方向"))));
   await Promise.all(pages.map(p=>p.locator('.mc-layout[data-phase="play"]').waitFor()))
  }
+ const placements:{w:number;h:number;bottom:number;frameBottom:number}[]=[];
+ let publicFlights=0;
+ async function testVisibleDock(p:Page,tail:number){
+  const own=p.viewportSize()!;
+  for(const size of [{width:320,height:568},{width:375,height:667},{width:390,height:844},{width:960,height:540},{width:1366,height:768}]){
+   await p.setViewportSize(size);
+   const rect=await p.evaluate(()=>{
+    const dock=document.querySelector(".mc-command")!;
+    const preview=dock.querySelector(".mc-dock-preview");
+    const frame=document.querySelector<HTMLElement>(".party-game-frame");
+    if(frame)frame.scrollTop=0;else window.scrollTo(0,0);
+    const button=dock.querySelector<HTMLButtonElement>(".mc-actions .mc-primary")!;
+    const b=button.getBoundingClientRect(),q=preview?.getBoundingClientRect();
+    const r=frame?.getBoundingClientRect(),bottom=Math.min(innerHeight,r?.bottom??innerHeight),top=Math.max(r?.top??0,0);
+    const hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
+    return {w:innerWidth,h:innerHeight,bottom:b.bottom,frameBottom:bottom,top,height:b.height,canHit:button.contains(hit),previewVisible:!!q&&q.top>=top-1&&q.bottom<=bottom+1,previewText:preview?.textContent};
+   });
+   assert(rect.canHit&&rect.previewVisible&&rect.height>=44&&rect.bottom<=rect.frameBottom+1&&rect.previewText?.includes("第 "+tail+" 个间隔"),JSON.stringify(rect));
+   placements.push(rect);
+   if(party&&n===2&&[320,375,960].includes(size.width))await shot(p,label+"-sticky-confirm-"+size.width);
+  }
+  await p.setViewportSize(own);
+ }
  const pick=async(p:Page,from:number,to:number)=>{
   await click(p,hand(p).nth(from));if(from!==to)await click(p,hand(p).nth(to))
  };
@@ -114,8 +146,10 @@ async function run(n:number,party:boolean){
    const curr=shows(handNow,table), canScout=await button(player,/^挖角(?:\s*\d+券)?$/).isEnabled();
    let action="show";
    const oldVersion=await desk(h).getAttribute("data-revision");
+   const watcher=player===h?m:h;
+   const previousFlights=await watcher.evaluate(()=>Number(document.documentElement.dataset.scoutPublicFlights??"0"));
    if(canScout&&table.length&&(!curr.length||t%4===1||round===1&&scouts===0)){
-    const end=t%2?"right":"left",slot=Math.min(3,handNow.length);
+    const end=t%2?"right":"left",slot=!scoutedFrame?handNow.length:Math.min(3,handNow.length);
     let isBoth=false, bothPlay:[number,number]|undefined;
     if(n>2&&await button(player,"挖角并演出").isEnabled()&&(t%3===0||scouts===0)){
      const c=table[end==="left"?0:table.length-1]!;
@@ -132,6 +166,7 @@ async function run(n:number,party:boolean){
       JSON.stringify({inserted,railBox}));
     if(!scoutedFrame){
      scoutedFrame=true;
+     await testVisibleDock(player,handNow.length+1);
      const wides=player.viewportSize()!.width>=768;
      await shot(player,label+"-scout-"+(wides?"pc":"mobile"));
      await alternateShot(player,label+"-scout-"+(wides?"mobile":"pc"),wides?{width:390,height:844}:{width:1366,height:768});
@@ -147,6 +182,10 @@ async function run(n:number,party:boolean){
    }
    await Promise.all(pages.map(p=>p.waitForFunction(r=>document.querySelector(".mc-layout")?.getAttribute("data-revision")!==r,oldVersion)));
    turns++;
+   if(action!=="show"&&await desk(watcher).getAttribute("data-phase")==="play"){
+    const current=await watcher.evaluate(()=>Number(document.documentElement.dataset.scoutPublicFlights??"0"));
+    assert(current>previousFlights,"看台对手没见到公开挖角动效");publicFlights++;
+   }
    if(round===1&&t===0){await shot(h,label+"-show-pc");await shot(m,label+"-show-mobile")}
    if(t===249)throw Error("round did not terminate ("+action+")")
   }
@@ -171,7 +210,7 @@ async function run(n:number,party:boolean){
   if(await mark.isVisible())await mark.click();
   await lobby.waitFor();
  }
- const row={n,party,turns,scouts,both,geometry,firstRoom,previousParty};reports.push(row);console.log("PASS",JSON.stringify(row))
+ const row={n,party,turns,scouts,both,geometry,placements,publicFlights,firstRoom,previousParty};reports.push(row);console.log("PASS",JSON.stringify(row))
  }catch(e){await shot(h,label+"-failed-pc");await shot(m,label+"-failed-mobile");console.error(n,party,await body(h),await body(m));throw e}
  finally{await Promise.all(ctx.map(c=>c.close()))}
 }
