@@ -104,12 +104,12 @@ export const GROUP_QR_EXPIRES = "2026-12-21";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
-  { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与派对房都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code,isBeta:true },
-  { id: "cr", added: "2026-12-16", title: "胡闹咖啡厅", en: "Coffee Rush", isBeta: true, min: 2, max: 4, tag: "策略 · 路线与订单", time: "约 30 分钟", blurb: "在共享备料格上挑路线，把食材装进三只杯子，在客人转身前送出去。合作演示，使用原创菜单。", art: img("/assets/hall/cr-card.webp"), bg: "#315a4b", fill: true, online: "/?game=cr", join: c=>"/?game=cr&room="+c.toUpperCase() },
-  { id: "scout", added: "2026-12-16", title: "马戏星探", min: 2,max: 5, tag:"纸牌 · 组牌", time:"约 20 分钟", blurb:"手牌顺序不能改，靠演出压过对手，或从舞台两端挖走一张牌，把新团员插进正好的位置。支持双人独立规则和 3–5 人完整局。", art:null, bg:"#813f70", fill:true, online:"/?game=scout",join:code=>"/?game=scout&room="+code,isBeta:true },
-  { id: "di", added: "2026-12-16", title: "画里有鬼", en: "Drawing Impostor", min: 3, max: 12, tag: "画画 · 隐藏身份", time: "约 10 分钟", isBeta: true, blurb: "大家各画一幅，偏有人只知道一半题目。画着画着偷学两笔，摊开就能看出是谁在装懂。3–12 人，含夜间淘汰和逐笔回放。", art: img("/assets/hall/di-card.webp"), bg: "#ccb6e6", fill: true, online: "/?game=di", join: (c) => "/?game=di&room=" + c.toUpperCase() },
+  { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与派对房都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },
+  { id: "cr", added: "2026-12-16", title: "胡闹咖啡厅", en: "Coffee Rush", min: 2, max: 4, tag: "策略 · 路线与订单", time: "约 30 分钟", blurb: "在共享备料格上挑路线，把食材装进三只杯子，在客人转身前送出去。合作演示，使用原创菜单。", art: img("/assets/hall/cr-card.webp"), bg: "#315a4b", fill: true, online: "/?game=cr", join: c=>"/?game=cr&room="+c.toUpperCase() },
+  { id: "scout", added: "2026-12-16", title: "马戏星探", min: 2,max: 5, tag:"纸牌 · 组牌", time:"约 20 分钟", blurb:"手牌顺序不能改，靠演出压过对手，或从舞台两端挖走一张牌，把新团员插进正好的位置。支持双人独立规则和 3–5 人完整局。", art:null, bg:"#813f70", fill:true, online:"/?game=scout",join:code=>"/?game=scout&room="+code },
+  { id: "di", added: "2026-12-16", title: "画里有鬼", en: "Drawing Impostor", min: 3, max: 12, tag: "画画 · 隐藏身份", time: "约 10 分钟", blurb: "大家各画一幅，偏有人只知道一半题目。画着画着偷学两笔，摊开就能看出是谁在装懂。3–12 人，含夜间淘汰和逐笔回放。", art: img("/assets/hall/di-card.webp"), bg: "#ccb6e6", fill: true, online: "/?game=di", join: (c) => "/?game=di&room=" + c.toUpperCase() },
   { id: "uc", added: "2026-12-15", title: "谁是卧底", en: "Undercover", min: 4, max: 12, tag: "派对 · 隐藏身份", time: "10–20 分钟", blurb: "人人拿到一张私密词卡，轮流描述，再秘密投票找出混进来的卧底。可选择多个原创主题词库，也可开白板局：没拿到词的人，要靠别人的线索藏好自己。", art: img("/assets/hall/uc-card.webp"), bg: "#142437", fill: true, online: "/?game=uc", join: (c) => "/?game=uc&room=" + c.toUpperCase() },
-  { id: "cz", title: "猜字解底", min: 3, max: 6, tag: "聚会 · 猜字", time: "约 15 分钟", isBeta: true, blurb: "每人拿到一个隐藏字，各给两个能组词的提示。猜中别人的字能得分，再找出能和每个人的字分别组词的中央谜底。3–6 人测试版，含 200 张原创题。", art: img("/assets/hall/cz-card.webp"), bg: "#163835", fill: true, online: "/?game=cz", join: (c) => "/?game=cz&room=" + c.toUpperCase() },
+  { id: "cz", title: "猜字解底", min: 3, max: 6, tag: "聚会 · 猜字", time: "约 15 分钟", blurb: "每人拿到一个隐藏字，各给两个能组词的提示。猜中别人的字能得分，再找出能和每个人的字分别组词的中央谜底。3–6 人，含 200 张原创题。", art: img("/assets/hall/cz-card.webp"), bg: "#163835", fill: true, online: "/?game=cz", join: (c) => "/?game=cz&room=" + c.toUpperCase() },
   { id: "sd", added: "2026-12-15", title: "璀璨宝石·对决", en: "Splendor Duel", min: 2, max: 2, tag: "策略 · 双人", time: "30 分钟", blurb: "两个人的璀璨宝石：宝石摆在 5×5 的棋盘上，一次拿一条直线；用特权卷轴插队，买卡触发再来一回合、偷对手宝石等能力。先到 20 分、10 个皇冠或一种颜色 10 分就赢。可开「赝品商」扩展。", art: img("/assets/hall/sd-card.webp"), bg: "#2a1d10", fill: true, online: "/?game=sd", join: (c) => "/?game=sd&room=" + c.toUpperCase() },
   { id: "gm", added: "2026-12-14", title: "璀璨宝石", en: "Splendor", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "扮演文艺复兴的宝石商人：拿宝石、买发展卡，买下的牌永久打折，越滚越快。攒够某几种颜色的牌，贵族会来拜访加分。先到 15 分的人触发最后一轮，分最高的赢。", art: img("/assets/hall/gm-card.webp"), bg: "#13252a", fill: true, online: "/?game=gm", join: (c) => "/?game=gm&room=" + c.toUpperCase() },
   { id: "un", added: "2026-12-14", title: "UNO", en: "UNO", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟", blurb: "出同色、同数字或同符号的牌，用跳过、反转、+2、万能+4 整下家，剩一张记得喊「UNO」，先出完的人赢。经典版可开叠加、7 换 0 传、抢出；无情版 +6 +10 随便叠，25 张直接出局。", art: img("/assets/hall/un-card.webp"), bg: "#d8262c", fill: true, online: "/?game=un", join: (c) => "/?game=un&room=" + c.toUpperCase() },
@@ -133,7 +133,7 @@ export const GAMES: Game[] = [
   { id: "ww", added: "2026-11-30", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: null, bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
   { id: "md", added: "2026-11-30", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: null, bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
   { id: "jx", added: "2026-11-30", title: "JinxO", en: "JinxO", min: 4, max: 8, tag: "派对 · 文字联想", time: "30 分钟", blurb: "同一个话题，每人写三个答案填进 3×3 答题板。和别人想到一块就得分，正好只和一个人撞上就是 JinxO！", art: img("/assets/jinxo/cover.webp"), bg: "#e8407a", fill: true, online: "/?game=jx", join: (c) => "/?game=jx&room=" + c.toUpperCase() },
-  { id: "ba", added: "2026-11-24", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", isBeta: true, blurb: "Beta 测试版，目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{display:"grid",placeItems:"center",width:"100%",height:"100%",fontSize:"clamp(30px,11vw,54px)",fontWeight:800,color:"#f8edce",letterSpacing:2,textShadow:"0 3px 10px #0007"}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
+  { id: "ba", added: "2026-11-24", title: "双黑A五十K", en: "Black A 510K", min: 4, max: 4, tag: "纸牌 · 隐藏阵营", blurb: "目前只支持 4 人局。四人抢分，边打牌边寻找队友。遇到问题或知道 6 人、8 人两副牌的具体规则，欢迎点首页「反馈」告诉我们。", art: <span style={{display:"grid",placeItems:"center",width:"100%",height:"100%",fontSize:"clamp(30px,11vw,54px)",fontWeight:800,color:"#f8edce",letterSpacing:2,textShadow:"0 3px 10px #0007"}}>A♠ A♣</span>, bg: "#174f3e", online: "/?game=ba", join: (c) => "/?game=ba&room=" + c.toUpperCase() },
   { id: "crime-scene", added: "2026-11-21", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },
   { id: "ma", title: "魔法运动员", en: "Magical Athlete", min: 2, max: 8, tag: "赛跑 · 选秀", blurb: "选秀怪咖选手，每场派上场比赛。香蕉让人滑倒、巨婴挡住整条跑道。", art: img("/assets/magical-athlete/lobby/cover.webp"), bg: "#2c6a3a", fill: true, online: "/?game=ma", join: (c) => `/?game=ma&room=${c}` },
   { id: "sk", added: "2026-11-19", title: "骷髅王", en: "Skull King", min: 2, max: 8, tag: "猜墩 · 卡牌", time: "30 分钟", blurb: "每轮先猜自己能赢几墩，正好猜中才得分。海盗压数字、骷髅王压海盗、美人鱼诱捕骷髅王。", art: img("/assets/skullking/board/cover.webp"), bg: "#2a1a10", fill: true, online: "/?game=sk", join: (c) => "/?game=sk&room=" + c.toUpperCase() },
@@ -266,7 +266,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
         <Cover g={g} kind="card" eager={eager || small} />
         {isNewGame(g) && <span className="cart-new">新</span>}
         {isUpdatedGame(g) && <span className="cart-new cart-updated">更新</span>}
-        {g.isBeta && <span className="cart-beta">{g.id === "scout" ? "测试版" : "Beta"}</span>}
+        {g.isBeta && <span className="cart-beta">Beta</span>}
       </span>
       <span className="cart-label">
         <b>{g.title}</b>
@@ -392,7 +392,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
         <div className="hall-chips">
           <span>👥 {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人</span>
           <span>{g.tag}</span>
-          {g.isBeta && <span>{g.id === "scout" ? "测试版" : "Beta 测试版"}</span>}
+          {g.isBeta && <span>Beta 测试版</span>}
           {g.time && <span>⏱ {g.time}</span>}
         </div>
         <p className="hall-blurb">{g.blurb}</p>

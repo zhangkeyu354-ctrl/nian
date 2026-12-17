@@ -6,10 +6,9 @@ try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto(base+'/');
   const card=page.getByTestId('cart-ba');
-  await card.locator('.cart-beta').getByText('Beta').waitFor();
+  if(await card.locator('.cart-beta').count()) throw new Error('双黑A不应再显示 Beta');
   await card.click();
   const detail=page.getByTestId('hall-detail');
-  await detail.getByText('Beta 测试版',{exact:true}).waitFor();
   await detail.getByText(/目前只支持 4 人局/).waitFor();
   await detail.getByText(/6 人、8 人两副牌/).waitFor();
   await page.screenshot({path:'docs/black-a-510k/research/hall-beta-detail-390.png',fullPage:true});
