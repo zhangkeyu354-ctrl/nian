@@ -11,6 +11,7 @@ import {
 } from "./ek-net.ts";
 import "./ek-preview.css";
 import { EkTable } from "./EkTable.tsx";
+import { EkFx } from "./ek-fx.tsx";
 import {
   EkCard,
   EkDialog,
@@ -530,6 +531,7 @@ function Room({
               <Ready v={v} can={allowed} send={(x) => void net.act(x)} />
             </div>
           )}
+          {(playing || v.phase === "finished") && <EkFx key={"fx" + v.match} v={v} />}
           {playing && (
             <EkTable
               key={v.match}
