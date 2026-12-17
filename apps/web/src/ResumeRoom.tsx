@@ -10,7 +10,7 @@ export function ResumeRoom() {
     async function find() {
       const credentials = Object.keys(localStorage).reverse();
       for (const key of credentials) {
-        const parsed = /^party:([A-Z0-9]{4})$/.exec(key) ?? /^([a-z]{2,3}|crime-scene)(?:-seat-|-token[-:]|:)([A-Z0-9]{4,8})$/.exec(key);
+        const parsed = /^party:([A-Z0-9]{4})$/.exec(key) ?? /^([a-z]{2,3}|crime-scene|scout)(?:-seat-|-token[-:]|:)([A-Z0-9]{4,8})$/.exec(key);
         if (!parsed || !localStorage.getItem(key) || localStorage.getItem("hall:hide-resume:" + key)) continue;
         const party = parsed.length === 2;
         const code = party ? parsed[1] : parsed[2];
