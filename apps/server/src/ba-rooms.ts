@@ -1,7 +1,7 @@
 import { onEngineClose } from "./engine-close.ts";
-import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes,randomInt,randomUUID } from 'node:crypto';
-import { mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync } from 'node:fs';
+import { mkdirSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Server,Socket } from 'socket.io';
 import { createDeck,enumerateLegalPlays } from '../../../packages/black-a-510k/src/rules.js';
@@ -290,13 +290,35 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
   const lifecycle = tokenRoomLifecycle(io, "ba", rooms, directory, channel, { hostId: (r) => r.hostId() });
   const broadcast=(r:BARoom)=>{lifecycle.refresh(r);for(const id of io.sockets.adapter.rooms.get(channel(r.file.code))??[]){const s=io.sockets.sockets.get(id);if(s)s.emit(BA_EVENTS.update,r.snapshot(s.data.baToken??null));}};
   const timer=setInterval(()=>{for(const r of rooms.values()){try{if(r.tick())broadcast(r)}catch(e){console.warn('black A room timer failed',r.file.code,e instanceof Error?e.message:'error')}}},250);timer.unref();
-  onEngineClose(io,()=>clearInterval(timer));
+  // 仅清到期的候场/结束房；不能因短暂掉线或派对停留在规则页而丢桌。
+  const detached = new WeakMap<BARoom, number>();
+  const prune = () => {
+    const now = Date.now();
+    if (!Number.isFinite(opts.idleMs) || opts.idleMs <= 0) return;
+    for (const [code, room] of rooms) {
+      if (room.file.phase === 'PLAY' || room.file.phase === 'EXCHANGE') continue;
+      const last = Math.max(room.file.updatedAt, detached.get(room) ?? 0);
+      if (!Number.isFinite(last) || now - last < opts.idleMs) continue;
+      if (io.sockets.adapter.rooms.get(channel(code))?.size || partyOwnsRoom(io, "ba", code)) continue;
+      try {
+        rmSync(join(directory, code + ".json"), { force: true });
+        rooms.delete(code);
+      } catch { console.warn("双黑A：清理过期房间失败", code); }
+    }
+  };
+  const cleanup = setInterval(prune, 60_000);
+  cleanup.unref();
+  const close = () => { clearInterval(timer); clearInterval(cleanup); };
+  onEngineClose(io, close);
   io.on('connection',(socket:Socket)=>{
-    const leave=()=>{const r=socket.data.baRoom as BARoom|undefined;if(r){const token=socket.data.baToken as string|undefined;const p=r.file.players.find(p=>p.token===token);if(p){r.connections.set(p.id,Math.max(0,(r.connections.get(p.id)??1)-1));r.protectDisconnectedTurn(p.id)}socket.leave(channel(r.file.code));broadcast(r)}socket.data.baRoom=undefined;socket.data.baToken=undefined};
+    const leave=()=>{const r=socket.data.baRoom as BARoom|undefined;if(r){const token=socket.data.baToken as string|undefined;const p=r.file.players.find(p=>p.token===token);if(p){r.connections.set(p.id,Math.max(0,(r.connections.get(p.id)??1)-1));r.protectDisconnectedTurn(p.id)}socket.leave(channel(r.file.code));detached.set(r,Date.now());broadcast(r)}socket.data.baRoom=undefined;socket.data.baToken=undefined};
     const attach=(r:BARoom,token?:string)=>{leave();socket.data.baRoom=r;socket.data.baToken=token;const p=r.file.players.find(p=>p.token===token);if(p)r.connections.set(p.id,(r.connections.get(p.id)??0)+1);socket.join(channel(r.file.code))};
     const handle=(event:string,fn:(req:any)=>object)=>socket.on(event,(req:any,ack:any)=>{if(typeof ack!=='function')return;try{ack({ok:true,...fn(req??{})})}catch(e){ack({ok:false,error:e instanceof Error?e.message:'action failed'})}});
     const find=(code:unknown)=>{const r=typeof code==='string'?rooms.get(code.toUpperCase()):undefined;assert(r,'room not found');return r};
-    handle(BA_EVENTS.create,()=>{assert(rooms.size<opts.maxRooms,'room limit');let code='';do{code=Array.from({length:4},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')}while(rooms.has(code));const r=BARoom.create(code,directory);r.save();rooms.set(code,r);return {code}});
+    handle(BA_EVENTS.create,()=>{
+      if (rooms.size >= opts.maxRooms) prune();
+      assert(rooms.size < opts.maxRooms, '房间已满，请稍后再试');
+      let code='';do{code=Array.from({length:4},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')}while(rooms.has(code));const r=BARoom.create(code,directory);r.save();rooms.set(code,r);return {code}});
     lifecycle.attach(socket, broadcast);
     handle(BA_EVENTS.join,req=>{const r=find(req.code);const token=typeof req.token==='string'&&r.file.players.some(p=>p.token===req.token)?req.token:undefined;const raw=typeof req.token==='string'?req.token:undefined;const isK=!token&&r.isKicked(raw);attach(r,isK?raw:token);broadcast(r);return {snapshot:r.snapshot((isK?raw:token)??null),replaced:!!req.token&&!token&&!isK}});
     handle(BA_EVENTS.claim, req => {
@@ -318,5 +340,5 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
     handle(BA_EVENTS.afk,req=>{const r=authenticated(req);r.afk(req.token,req.action);broadcast(r);return {snapshot:r.snapshot(req.token)}});
     socket.on('disconnect',leave);
   });
-  return {rooms,close:()=>clearInterval(timer)};
+  return {rooms,close};
 }
