@@ -93,7 +93,7 @@ for (const game of snapshot.games) {
         cell.step = "炸弹猫预览牌量、旁观、原派对子房与人数门槛";
         type Ek = {
           code: string; version: number; me: number; phase: string;
-          seats: { id: string; name: string; online: boolean }[];
+          seats: { id: string; name: string; online: boolean; bot?: boolean }[];
           privateZone: { cards: string[]; known: string[] } | null;
           info: { remaining: number; edition: string; counts: number[] } | null;
         };
@@ -122,7 +122,12 @@ for (const game of snapshot.games) {
         const rejected = await act(host, owner, before.version, "journal");
         assert.equal(rejected.ok, false);
         const started = await act(host, owner, before.version, "party120");
-        const n = Math.min(people, game.max);
+        // 派对只向真人分发座位凭证；勾选补人机时，子桌会先补到最低开局人数。
+        const humans = Math.min(people, game.max);
+        const bots = addBots && game.bots ? Math.max(0, game.min - humans) : 0;
+        const n = humans + bots;
+        assert.equal(before.seats.length, n, "炸弹猫候场席数不符");
+        assert.equal(before.seats.filter(s => s.bot).length, bots, "炸弹猫补人机数不符");
         if (n < game.min) {
           assert.equal(started.ok, false);
           assert.equal((await watcher()).phase, "waiting");
