@@ -215,8 +215,8 @@ export function useFavorites() {
 
 declare const __HALL_COVER_V__: Record<string, string>;
 /** 封面地址带内容指纹：换了图地址就变，手机不会继续显示缓存的旧封面 */
-/** 打赏入口开关：爱发电创作者认证通过前先关闭（用户 2026-12-02），通过后改回 true 即可。 */
-const TIP_ENABLED = true;
+/** 打赏入口开关（顶栏「支持」、底部小字、爱发电弹窗）：用户 2026-12-17 要求暂时下架，恢复时改回 true 即可。 */
+const TIP_ENABLED = false;
 const coverUrl = (name: string) => {
   const v = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__[name] : undefined;
   return `/assets/hall/${name}.webp` + (v ? `?v=${v}` : "");
@@ -595,7 +595,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       </button>
       {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">觉得好玩？可以支持我们一下 ♥</button>}
 
-      <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>
+      {TIP_ENABLED && <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>
         <header className="hall-updates-head">
           <h2 id="hall2-tip-title">支持我们</h2>
           <button onClick={() => tip.current?.close()} aria-label="关闭">
@@ -615,7 +615,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
             </li>
           </ol>
         </div>
-      </dialog>
+      </dialog>}
 
       <dialog className="hall-updates hall-group" ref={group} aria-labelledby="hall2-group-title" onClick={(e) => e.target === e.currentTarget && group.current?.close()}>
         <header className="hall-updates-head">

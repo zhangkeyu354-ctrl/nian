@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-17-tip-off-dev", dev: true, date: "2026-12-17", game: "全站", title: "爱发电「支持」入口暂时下架（Claude）", text: "按用户要求，GameHall.tsx 的 TIP_ENABLED 改为 false：顶栏紫色「♥ 支持」按钮、底部「觉得好玩？可以支持我们一下」和爱发电弹窗（链接+二维码）都不再显示。恢复时改回 true。" },
   { id: "2026-12-17-bots-ll-cr-scout", date: "2026-12-17", game: "全站", title: "情书、胡闹咖啡厅、马戏星探可以加人机了", text: "· 房主在等人时点「＋ 加一个人机」，人不够也能开局；开局前可以移除\n· 派对房人数不够时，勾选「用人机补位」就会自动补上" },
   { id: "2026-12-17-bots-ll-cr-scout-dev", dev: true, date: "2026-12-17", game: "全站", title: "三款新游戏补人机（Claude）", text: "新增 packages/love-letter/src/bot.ts（四个版本，含大臣留牌、豪华版回应）、packages/coffee/src/bot.ts（走位枚举+三杯分配搜索，不打蛋糕卡）、packages/scout/src/bot.ts。三个房间加 ADD_BOT/REMOVE_BOT（仅房主、仅开局前），人机座位 bot:true、token 不能认领、不能当房主；每步间隔 1.0–1.3 秒，真人全离开时人机停手。派对适配器 bots:true，人机排在真人之后，不进派对积分。全由人机整局模拟：情书各版本、咖啡厅 2–4 人含蛋糕、星探 2–5 人均能打完。" },
   { id:"2026-12-17-ll-host-dev", dev:true, date:"2026-12-17", game:"情书", title:"情书 · 普通房房主掉线自动接任", text:"普通房房主断线 45 秒未回，服务端把房主交给第一位在线玩家（ll-rooms.ts handover，派对房不受影响）；其他玩家在候信厅和结算页看到离线提示。顶栏按钮、候信厅移出/接任按钮最小高度提到 44px。新增 apps/server/test/ll-host-handover.test.ts。" },
