@@ -436,6 +436,9 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
   const lastEvents = v.events.slice(-3).map((e) => describe(e, v));
   const blockedSelf = v.myRejected !== null && v.myRejected === handKey(v.hand.map((t) => t.id));
 
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const [afkBusy, setAfkBusy] = useState(false);
+
   if (v.phase === "FINISHED") return <Final net={net} snap={snap} party={party} />;
 
   let status: React.ReactNode;
@@ -471,8 +474,6 @@ function Game({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boo
   }
 
   const showArrange = arranging || (arrange === "self" && myTurn);
-  const [afkTarget, setAfkTarget] = useState<number | null>(null);
-  const [afkBusy, setAfkBusy] = useState(false);
   const isHost = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
   const afkVote = snap.vote;
   const voteNeedFor = (targetSeat: number) => {
