@@ -1,4 +1,4 @@
-import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -109,7 +109,7 @@ export class TCRoom {
       return { token: p.token, playerId: p.id };
     });
   }
-  action(token: string, version: number, seq: number, c: TCAction, now = Date.now()) {
+  action(token: string, version: number, seq: number, c: TCAction, now = Date.now(), partyManaged = false) {
     const me = this.me(token);
     ensure(me, "入座凭证无效");
     ensure(c && typeof c === "object" && typeof c.type === "string", "无效操作");
@@ -158,6 +158,8 @@ export class TCRoom {
       }
       if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
+        // 派对用新子桌逐局记分，不能覆盖同一子桌已经结束的赛果。
+        ensure(!partyManaged, "请用派对房的「同一批人再来」。");
         this.file.state = null;
         this.file.vote = null;
         this.file.kicked = [];
@@ -369,7 +371,8 @@ export function attachTucano(io: Server, directory: string, opts: { maxRooms: nu
       const r = find(req.code);
       ensure(socket.data.tcRoom === r && socket.data.tcToken === req.token && r.me(req.token), "请重新连接房间");
       try {
-        const change = r.action(req.token, req.version, req.seq, req.action);
+        const partyManaged = req.action?.type === "REMATCH" && partyOwnsRoom(io, "tc", r.code);
+        const change = r.action(req.token, req.version, req.seq, req.action, Date.now(), partyManaged);
         if (change.changed) {
           if (!r.me(req.token)) attach(r);
           broadcast(r);

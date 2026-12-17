@@ -552,7 +552,9 @@ function Columns({
 }
 
 /** 终局结算：揭晓暗牌、逐种水果计分、总分累加、排名 */
-function Results({ v, names, onClose, host, rematch, pending }: { v: TCView; names: string[]; onClose: () => void; host: boolean; rematch: () => void; pending: boolean }) {
+function Results({ v, names, onClose, host, rematch, pending, party }: {
+  v: TCView; names: string[]; onClose: () => void; host: boolean; rematch: () => void; pending: boolean; party: boolean;
+}) {
   const scores = [...(v.scores ?? [])].sort((a, b) => b.total - a.total);
   const best = scores[0]?.total;
   const fast = reduced();
@@ -576,7 +578,7 @@ function Results({ v, names, onClose, host, rematch, pending }: { v: TCView; nam
         {done && (
           <div className="tc-res-actions">
             {host ? (
-              <button className="tc-btn main grow" disabled={pending} onClick={rematch} data-testid="tc-rematch">
+              <button className="tc-btn main grow" disabled={pending} onClick={party ? undefined : rematch} data-testid="tc-rematch" data-tc-party-replay={party ? "" : undefined}>
                 再来一局
               </button>
             ) : (
@@ -629,7 +631,7 @@ function ResultRow({ s, rank, name, shown, win, down }: { s: FinalScore; rank: n
   );
 }
 
-function Table({ room, v }: { room: ReturnType<typeof useTCRoom>; v: TCView }) {
+function Table({ room, v, party }: { room: ReturnType<typeof useTCRoom>; v: TCView; party: boolean }) {
   const s = room.snapshot!;
   const names = v.players.map((p) => p.name);
   const host = s.hostId === s.mySeat;
@@ -950,7 +952,7 @@ function Table({ room, v }: { room: ReturnType<typeof useTCRoom>; v: TCView }) {
       )}
       {v.phase === "JOKER" && <JokerPick v={v} names={names} room={room} />}
       {v.phase === "FINISHED" && showRes && v.scores && (
-        <Results v={v} names={names} onClose={() => setShowRes(false)} host={host} rematch={() => room.act({ type: "REMATCH" })} pending={room.pending} />
+        <Results v={v} names={names} onClose={() => setShowRes(false)} host={host} rematch={() => room.act({ type: "REMATCH" })} pending={room.pending} party={party} />
       )}
       {look !== null && (
         <Sheet title={`${names[look]} 的水果`} onClose={() => setLook(null)}>
@@ -1092,7 +1094,7 @@ export function Tucano(credentials: { code?: string; token?: string } = {}) {
           </div>
         </div>
       ) : v ? (
-        <Table room={room} v={v} />
+        <Table room={room} v={v} party={!!credentials.code} />
       ) : (
         <Lobby room={room} />
       )}

@@ -396,7 +396,8 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     if (!entry) return;
     const target = (event.target as HTMLElement).closest("a,button"); if (!target) return;
     if ((entry.game === "ma" && target.hasAttribute("data-ma-party-replay")) ||
-        (entry.game === "rr" && target.hasAttribute("data-rr-party-replay"))) {
+        (entry.game === "rr" && target.hasAttribute("data-rr-party-replay")) ||
+        (entry.game === "tc" && target.hasAttribute("data-tc-party-replay"))) {
       event.preventDefault(); event.stopPropagation(); void again();
       return;
     }
