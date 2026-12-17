@@ -10,6 +10,7 @@ import {
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { registerPartyGameRotation, SeatReclaim, seatName } from "./reclaim.ts";
+import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom } from "./token-room-lifecycle.ts";
 import { tickWitchTown } from "../../../packages/witch-town/src/events.ts";
 import {
@@ -62,11 +63,14 @@ interface WTStoreOptions {
 export class WTRoomStore {
   dispose = () => {};
   private rooms = new Map<string, RoomFile>();
+  private detached = new Map<string, number>();
   readonly connections = new Map<string, Map<string, number>>();
   readonly loadErrors: string[] = [];
   constructor(
     private dir: string,
     private options: WTStoreOptions = {},
+    private protectedRoom: (code: string) => boolean = () => false,
+    private onExpired?: (code: string) => void,
   ) {
     mkdirSync(dir, { recursive: true });
     for (const name of readdirSync(dir).filter((n) =>
@@ -132,11 +136,30 @@ export class WTRoomStore {
     renameSync(temp, file);
     this.rooms.set(r.code, r);
   }
+  markDetached(code: string) {
+    if (this.rooms.has(code)) this.detached.set(code, Date.now());
+  }
+  prune(now = Date.now()) {
+    const idleMs = this.options.idleMs ?? 24 * 3600_000;
+    if (!Number.isFinite(idleMs) || idleMs <= 0) return;
+    for (const [code, room] of this.rooms) {
+      // 不动进行中/待裁定的对局。非玩家的旁观连接和派对子桌同样受保护。
+      if (room.state && room.state.phase !== "over") continue;
+      const last = Math.max(room.updatedAt, this.detached.get(code) ?? 0);
+      if (!Number.isFinite(last) || now - last < idleMs) continue;
+      if (this.protectedRoom(code) || [...(this.connections.get(code)?.values() ?? [])].some(n => n > 0)) continue;
+      try {
+        this.dissolve(code);
+        this.onExpired?.(code);
+      } catch { console.warn("女巫镇：清理过期房间失败", code); }
+    }
+  }
   create(capacity: number) {
     if (!Number.isInteger(capacity) || capacity < 4 || capacity > 12)
       fail("BAD_CAPACITY");
-    if (this.rooms.size >= (this.options.maxRooms ?? 200))
-      fail("TOO_MANY_ROOMS");
+    const maxRooms = this.options.maxRooms ?? 200;
+    if (this.rooms.size >= maxRooms) this.prune();
+    if (this.rooms.size >= maxRooms) fail("TOO_MANY_ROOMS");
     let code: string;
     do {
       code = randomBytes(4).toString("hex").toUpperCase();
@@ -369,6 +392,7 @@ export class WTRoomStore {
     rmSync(join(this.dir, this.room(code).code + ".json"), { force: true });
     this.rooms.delete(code);
     this.connections.delete(code);
+    this.detached.delete(code);
   }
 }
 
@@ -377,12 +401,15 @@ export function attachWitchTown(
   dir: string,
   options: WTStoreOptions = {},
 ) {
-  const store = new WTRoomStore(dir, options);
   const bindings = new Map<
     string,
     { code: string; token: string | null; playerId: string | null }
   >();
   const reclaim = new Map<string, SeatReclaim>();
+  const store = new WTRoomStore(dir, options,
+    code => [...bindings.values()].some(b => b.code === code) || partyOwnsRoom(io, "wt", code),
+    code => { reclaim.get(code)?.cancel(); reclaim.delete(code); },
+  );
   const rotate = (code: string, id: string, previous: string, saveParty?: (token: string) => void) => {
     if (!saveParty && partyOwnsRoom(io, "wt", code)) throw Error("请从派对房认领座位");
     const token = store.rotateSeat(code, id, previous, saveParty);
@@ -426,6 +453,7 @@ export function attachWitchTown(
       const b = bindings.get(socket.id);
       if (b) {
         bindings.delete(socket.id);
+        store.markDetached(b.code);
         if (b.playerId) store.connected(b.code, b.playerId, -1);
         broadcast(b.code);
       }
@@ -532,6 +560,9 @@ export function attachWitchTown(
     }
   }, 250);
   timer.unref();
-  store.dispose = () => clearInterval(timer);
+  const cleanup = setInterval(() => store.prune(), 60_000);
+  cleanup.unref();
+  store.dispose = () => { clearInterval(timer); clearInterval(cleanup); };
+  onEngineClose(io, store.dispose);
   return store;
 }

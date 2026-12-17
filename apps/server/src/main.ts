@@ -604,7 +604,7 @@ const wtStore = process.env.WT_DISABLE !== "1"
   ? attachWitchTown(
       io,
       resolve(process.env.WT_DATA_DIR ?? join(DATA, "../wt-rooms")),
-      { maxRooms: MAX_ROOMS, allowCandidateCounts: process.env.WT_ALLOW_CANDIDATE_COUNTS !== "0" },
+      { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowCandidateCounts: process.env.WT_ALLOW_CANDIDATE_COUNTS !== "0" },
     )
   : null;
 const dpStore = attachDrawingParty(io, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms")));
