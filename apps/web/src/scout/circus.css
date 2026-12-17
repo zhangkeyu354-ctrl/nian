@@ -541,3 +541,87 @@
 .mc-app button.mc-picked-count.legal{border-color:#5f9b86}
 /* 压不过时提示「再连选这几张就能压」：虚线框，不抬起 */
 .mc-hand-card.suggest{outline:2px dashed #8fd9b6;outline-offset:2px}
+
+/* ── 演出升级（2026-12-18）：真牌飞行、横幅、落幕幕布、谢幕纸屑。套色平涂，不发光 ── */
+.mc-fx{position:absolute;inset:0;z-index:27;pointer-events:none;overflow:visible}
+.mc-ghost{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;filter:drop-shadow(0 5px 4px #2a183066)}
+.mc-ghost>.mc-card{width:100%}
+.mc-app .mc-recruit-flight{width:56px;display:block;min-height:0}
+.mc-flight-slot{display:block;width:100%}
+.mc-flight-slot>.mc-card{width:100%}
+.mc-flight-slot>.mc-flight-back{width:100%;height:auto;aspect-ratio:.715;border-radius:4px}
+.mc-float{position:absolute;z-index:2;padding:1px 7px;border-radius:6px;border:1px solid #8d5a3e;background:#ffe08a;color:#4a2b3e;font-size:13px;font-weight:950;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.mc-float[data-tone=spend]{background:#f3d6cb;color:#7a3040;border-color:#b0716c}
+
+/* 横幅：一条带缺口的纸绶带，压在舞台上方，不挡手牌和按钮 */
+.mc-banner{position:absolute;left:50%;top:clamp(38px,16%,64px);z-index:6;display:grid;justify-items:center;gap:1px;width:max-content;max-width:92%;box-sizing:border-box;
+ padding:5px 26px 6px;background:#4b2a4c;color:#ffe7a8;white-space:nowrap;pointer-events:none;
+ clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);
+ box-shadow:inset 0 2px #ffe7a833,inset 0 -2px #00000026;
+ animation:mc-banner 1.25s cubic-bezier(.2,.8,.3,1) both}
+.mc-banner b{font-size:17px;font-weight:950;letter-spacing:.06em;line-height:1.2;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mc-banner small{font-size:11px;font-weight:800;color:#f2cfa6;letter-spacing:.04em}
+.mc-banner[data-tone=beat]{background:#8a3244}
+.mc-banner[data-tone=scout]{background:#2f5a55;color:#e9fbe6}
+.mc-banner[data-tone=scout] small{color:#c6e8d6}
+.mc-banner[data-tone=end]{background:#3a2239;padding:7px 30px 8px;animation:mc-banner-end 1.6s cubic-bezier(.2,.8,.3,1) both}
+.mc-banner[data-tone=end] b{font-size:20px}
+@keyframes mc-banner{
+ 0%{transform:translateX(-50%) rotate(-4deg) scaleX(.2);opacity:0}
+ 14%{transform:translateX(-50%) rotate(-2deg) scaleX(1.06);opacity:1}
+ 24%{transform:translateX(-50%) rotate(-2deg) scaleX(1)}
+ 80%{transform:translateX(-50%) rotate(-2deg);opacity:1}
+ 100%{transform:translateX(-50%) translateY(-8px) rotate(-2deg);opacity:0}}
+@keyframes mc-banner-end{
+ 0%{transform:translateX(-50%) translateY(-18px) scale(1.2);opacity:0}
+ 12%{transform:translateX(-50%) scale(.97);opacity:1}
+ 20%{transform:translateX(-50%) scale(1)}
+ 100%{transform:translateX(-50%);opacity:1}}
+.mc-owner{animation:mc-owner .34s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes mc-owner{from{transform:translateY(5px);opacity:.3}to{transform:none;opacity:1}}
+.mc-stage.ending .mc-event{opacity:.55}
+
+/* 幕布：一幕结束时从上落下，进结算时向两边拉开 */
+.mc-curtain{position:absolute;inset:0;z-index:8;display:flex;pointer-events:none}
+.mc-curtain i{flex:1;background:repeating-linear-gradient(90deg,#7c2f46 0 13px,#6a2740 13px 21px,#87374d 21px 30px);border-bottom:7px solid #e2a94f;box-shadow:inset 0 -9px 0 #5d1f36}
+.mc-curtain i:first-child{box-shadow:inset 0 -9px 0 #5d1f36,inset -5px 0 0 #4f1a2e}
+.mc-curtain i:last-child{box-shadow:inset 0 -9px 0 #5d1f36,inset 5px 0 0 #4f1a2e}
+.mc-curtain.drop{animation:mc-curtain-drop .5s cubic-bezier(.5,0,.75,.2) 1.2s both}
+@keyframes mc-curtain-drop{0%{transform:translateY(-104%)}86%{transform:translateY(1.5%)}100%{transform:none}}
+.mc-score>.mc-curtain{animation:none}
+.mc-curtain.open i{animation:mc-curtain-l .75s cubic-bezier(.55,.05,.3,1) .12s both}
+.mc-curtain.open i:last-child{animation-name:mc-curtain-r}
+@keyframes mc-curtain-l{from{transform:none}to{transform:translateX(-104%)}}
+@keyframes mc-curtain-r{from{transform:none}to{transform:translateX(104%)}}
+/* 幕布拉开时，结算内容稍晚一点再逐行出现 */
+.mc-score.curtained>*{animation-delay:.45s}
+.mc-score.curtained>:nth-child(2){animation-delay:.51s}.mc-score.curtained>:nth-child(3){animation-delay:.57s}.mc-score.curtained>:nth-child(4){animation-delay:.61s}.mc-score.curtained>:nth-child(5){animation-delay:.65s}.mc-score.curtained>:nth-child(n+6){animation-delay:.75s}
+.mc-score.curtained tbody tr{animation-delay:calc(.63s + var(--i,0) * 70ms)}
+
+/* 谢幕纸屑：一次落完 */
+.mc-score>.mc-confetti{animation:none}
+.mc-confetti{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden;container-type:size}
+.mc-confetti i{position:absolute;top:-14px;left:var(--x);width:7px;height:11px;background:var(--c);border:1px solid #4a2b3e40;border-radius:1px;
+ animation:mc-fall 2.5s cubic-bezier(.3,.55,.55,1) var(--d) both}
+.mc-confetti i:nth-child(3n){width:9px;height:6px}
+.mc-confetti i:nth-child(4n+1){border-radius:50%;width:8px;height:8px}
+@keyframes mc-fall{
+ 0%{transform:translate(0,-10px) rotate(0);opacity:1}
+ 35%{transform:translate(14px,32cqh) rotate(calc(var(--r) * 2))}
+ 70%{transform:translate(-10px,70cqh) rotate(calc(var(--r) * 4));opacity:1}
+ 100%{transform:translate(6px,104cqh) rotate(calc(var(--r) * 6));opacity:0}}
+
+/* 轮到谁：席位和「轮到你」都轻轻一跳 */
+.mc-app .mc-seat.turn{animation:mc-seat-turn .38s cubic-bezier(.3,1.5,.5,1)}
+@keyframes mc-seat-turn{0%{transform:scale(1.07)}100%{transform:none}}
+.mc-turn.self{animation:mc-turn-self .42s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes mc-turn-self{0%{transform:scale(1.35) rotate(-6deg);opacity:0}60%{opacity:1}100%{transform:none}}
+
+/* 手感：选中时其余手牌压暗；桌面悬停微抬；能出时「演出」按钮弹一下 */
+.mc-app .mc-hand-card .mc-card{transition:transform .1s ease-out,filter .15s}
+.mc-hand[data-pick] .mc-hand-card:not(.selected):not(.suggest):not(.inserted) .mc-card{filter:brightness(.8) saturate(.82)}
+@media(hover:hover) and (pointer:fine){.mc-app .mc-hand-card:not(.selected):hover .mc-card{transform:translateY(-3px)}}
+.mc-app .mc-actions .mc-primary[data-ready]{animation:mc-ready .36s cubic-bezier(.3,1.6,.5,1)}
+@keyframes mc-ready{0%{transform:scale(.94)}60%{transform:scale(1.05)}100%{transform:none}}
+/* 电脑上台面牌大，横幅放到顶栏中间，不压牌 */
+@media(min-width:761px){.mc-banner{top:6px}}

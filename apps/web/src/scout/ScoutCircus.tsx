@@ -6,6 +6,7 @@ import {rank,beats,shows,turnHand,turnCard,scoutPreview,winners,type Card} from 
 import type {ScoutAction} from "../../../../packages/shared/src/scout-protocol.ts";
 import {scoutInvitation} from "./invitation.ts";
 import {scoutSound} from "./sfx.ts";
+import {boxOf,ghost,floatText,hideUntil,slideFrom,type Box} from "./fx.ts";
 import "./circus.css";
 type Conn=ReturnType<typeof useScoutRoom>;
 const themes=["#f1aa78","#f0cf78","#9fd9c2","#70bacb","#bcace8","#ef9aa2","#d87899","#afca86","#ffca85","#f0926f"];
@@ -67,6 +68,21 @@ function fly(node:HTMLElement|null,kind:string,from:XY,to:XY,ms=295){
  ],ms)
 }
 const calm=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** 落幕停留：看完最后一手 → 横幅 → 幕布落下，再进结算 */
+const HOLD_MS=1700;
+/** 挖角飞牌：整张牌从台上飞进手牌（自己，翻面时转半圈）或对手座位（看台） */
+function flyCard(node:HTMLElement|null,kind:string,from:Box,to:Box,o:{dur:number;k1:number;flip:boolean}){
+ if(!node)return;
+ const w=parseFloat(node.style.width)||to.w,h=node.getBoundingClientRect().height||w*1.4;
+ const p=(x:number,y:number,k:number,r:number)=>`translate(${x-w/2}px,${y-h/2}px) rotate(${r}deg) scale(${k})`;
+ const k0=from.w/w,end=o.flip?180:0;
+ cue(node,kind,[
+  {visibility:"visible",opacity:1,transform:p(from.x,from.y,k0,0)},
+  {visibility:"visible",opacity:1,offset:.25,transform:p(from.x,from.y-14,k0*1.08,o.flip?20:-5)},
+  {visibility:"visible",opacity:1,offset:.75,transform:p(from.x+(to.x-from.x)*.85,from.y+(to.y-from.y)*.8-16,o.k1*1.05,end*.85)},
+  {visibility:"visible",opacity:o.k1<1?.2:1,transform:p(to.x,to.y,o.k1,end)},
+ ],o.dur)
+}
 /** 数字从 from 滚到 to（约 420ms）；减少动态时直接显示终值。 */
 function Count({to,from=0,sign=false,delay=0}:{to:number;from?:number;sign?:boolean;delay?:number}){
  const [shown,setShown]=useState(()=>calm()?to:from);
@@ -99,6 +115,13 @@ function Rules({close}:{close:()=>void}){
  </dialog>
 }
 type History={rows:{delta:number}[]}[];
+/** 整局谢幕：套色纸片从幕顶落下（一次，不循环） */
+function Confetti({mine}:{mine:boolean}){
+ if(calm())return null;
+ return <div className="mc-confetti" data-mine={mine||undefined} aria-hidden="true">
+  {Array.from({length:30},(_,i)=><i key={i} style={{"--k":i,"--c":themes[(i*3)%10],"--x":((i*37)%100)+"%","--d":((i*53)%9)*70+"ms","--r":((i*71)%5-2)*40+"deg"} as React.CSSProperties}/>)}
+ </div>
+}
 /** 整局结算：按总分排名次（同分同名次），每幕得分逐列列出。 */
 function FinalBoard({points,history,chair,me}:{points:number[];history:History;chair:(n:number)=>string;me:number|null}){
  const order=points.map((p,i)=>({p,i})).sort((a,b)=>b.p-a.p||a.i-b.i);
@@ -132,9 +155,19 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const draft=storedDraft?.revision===v.revision&&yours?storedDraft:null;
  const setDraft=(next:typeof storedDraft)=>rememberDraft(next?{...next,revision:v.revision}:null);
  const tableRef=useRef<HTMLDivElement>(null);const flightRef=useRef<HTMLDivElement>(null);
- const entryFlight=useRef<HTMLDivElement>(null);const collectFlight=useRef<HTMLDivElement>(null);const coinFlight=useRef<HTMLDivElement>(null);
+ const coinFlight=useRef<HTMLDivElement>(null);const fxRef=useRef<HTMLDivElement>(null);
  const stageStripRef=useRef<HTMLDivElement>(null);
- const tableMemory=useRef<{rev:number;cards:{id:string;pt:XY}[]}|null>(null);
+ const snap=useRef<{rev:number;stage:(Box&Card&{face:HTMLElement})[];hand:Map<string,Box>}|null>(null);
+ const [banner,setBanner]=useState<{id:number;text:string;sub?:string;tone:"show"|"beat"|"scout"|"end"}|null>(null);
+ useEffect(()=>{if(!banner)return;const t=window.setTimeout(()=>setBanner(null),banner.tone==="end"?1600:1250);return()=>window.clearTimeout(t)},[banner]);
+ // 一幕刚结束：先留在舞台上看完最后一手和「落幕」，再拉幕布进结算（刷新进来的直接看结算）
+ const lastPlayRev=useRef<number|null>(null);
+ const [heldRev,setHeldRev]=useState<number|null>(null);
+ const justEnded=(v.phase==="score"||v.phase==="over")&&lastPlayRev.current===v.revision-1&&!calm();
+ const hold=justEnded&&heldRev!==v.revision;
+ const playing=v.phase==="play"||hold;
+ useEffect(()=>{if(v.phase==="play")lastPlayRev.current=v.revision},[v.revision,v.phase]);
+ useEffect(()=>{if(!hold)return;const t=window.setTimeout(()=>setHeldRev(v.revision),HOLD_MS);return()=>window.clearTimeout(t)},[hold,v.revision]);
  const [publicEdge,setPublicEdge]=useState<{rev:number;side:"左端"|"右端"}|null>(null);
  const previous=useRef(v.revision);const eventPhase=useRef(v.phase);
  const scrollRef=useRef<HTMLDivElement>(null);
@@ -150,18 +183,24 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  useEffect(()=>{setFlip(false);setFocus(null);setShowFinal(false);if(scrollRef.current)scrollRef.current.scrollLeft=0},[v.round,s.gameEpoch]);
  useEffect(()=>{
   const timers:number[]=[];const later=(ms:number,f:()=>void)=>timers.push(window.setTimeout(f,ms));
-  if(v.phase!==eventPhase.current&&(v.phase==="over"||v.phase==="score"))scoutSound(v.phase==="over"?"final":"round",sound);
-  else if(v.revision!==previous.current&&v.event){
-   const e=v.event;
-   scoutSound(e.kind==="show"?"show":"scout",sound);
-   if(e.kind==="both")later(200,()=>scoutSound("show",sound));
-   if(e.captured)later(e.kind==="both"?380:200,()=>scoutSound("collect",sound));
-   else if(e.kind!=="show"&&e.original!==undefined&&v.n>2)later(170,()=>scoutSound("ticket",sound));
-   if(v.phase==="play"&&v.active===me&&e.actor!==me)later(430,()=>{
-    scoutSound("turn",sound);
+  const ended=v.phase!==eventPhase.current&&(v.phase==="over"||v.phase==="score");
+  if(v.revision!==previous.current&&v.event&&(v.phase==="play"||ended)){
+   const e=v.event,t=e.kind==="both"?380:0;
+   if(e.kind!=="show")scoutSound("scout",sound);
+   // 演出声等牌落到台上再响
+   if(e.kind!=="scout")later(t+250,()=>scoutSound("show",sound));
+   if(e.captured)later(t+640,()=>scoutSound("collect",sound));
+   else if(e.kind!=="show"&&e.original!==undefined&&v.n>2)later(260,()=>scoutSound("ticket",sound));
+   if(v.phase==="play"&&v.active===me&&e.actor!==me)later(t+560,()=>{
+    scoutSound("turn",sound);buzz(20);
     // 轮到你：手牌整排轻轻抬一下，不用盯着状态行也知道
-    scrollRef.current?.querySelectorAll<HTMLElement>(".mc-hand-card .mc-card").forEach((card,i)=>cue(card,"turn-wave",[{transform:"none"},{transform:"translateY(-4px)",offset:.45},{transform:"none"}],260,Math.min(i,12)*22));
+    scrollRef.current?.querySelectorAll<HTMLElement>(".mc-hand-card .mc-card").forEach((card,i)=>cue(card,"turn-wave",[{transform:"none"},{transform:"translateY(-5px)",offset:.45},{transform:"none"}],280,Math.min(i,12)*24));
    });
+  }
+  if(ended){
+   const r=v.history.at(-1);
+   if(justEnded&&r)later(700,()=>setBanner({id:-v.revision,tone:"end",text:r.why==="wentOut"?(r.by===me?"你":chair(r.by))+" 出完了手牌":(r.by===me?"你":chair(r.by))+"的演出没人压得过",sub:"第 "+v.round+" 幕落幕"}));
+   later(justEnded?HOLD_MS-480:0,()=>scoutSound(v.phase==="over"?"final":"round",sound));
   }
   previous.current=v.revision;eventPhase.current=v.phase;
   return()=>timers.forEach(t=>window.clearTimeout(t));
@@ -170,60 +209,101 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const [settled,setSettled]=useState(true);
  useEffect(()=>{
   if(v.phase!=="score")return;
-  setSettled(false);const t=window.setTimeout(()=>setSettled(true),1600);return()=>window.clearTimeout(t);
- },[v.phase,v.round]);
+  setSettled(false);const t=window.setTimeout(()=>setSettled(true),hold?HOLD_MS+1600:1600);return()=>window.clearTimeout(t);
+ },[v.phase,v.round,hold]);
+ // ── 演出：比较上一帧画面（台上牌、手牌位置）和这一帧，用真牌的复制件演出牌的去向 ──
  useLayoutEffect(()=>{
-  const table=tableRef.current,layout=table?.closest<HTMLElement>(".mc-layout");
-  const before=tableMemory.current;
-  if(!table||!layout||v.phase!=="play"){
-   for(const node of [flightRef.current,entryFlight.current,collectFlight.current,coinFlight.current])if(node)runningCues.get(node)?.cancel();
+  const table=tableRef.current,layout=table?.closest<HTMLElement>(".mc-layout"),layer=fxRef.current;
+  const before=snap.current;
+  if(!table||!layout||!playing){
+   for(const node of [flightRef.current,coinFlight.current])if(node)runningCues.get(node)?.cancel();
    return;
   }
-  const box=layout.getBoundingClientRect();
-  const center=(item:Element):XY=>{
-   const a=item.getBoundingClientRect();
-   return {x:a.left+a.width/2-box.left,y:a.top+a.height/2-box.top};
-  };
-  tableMemory.current={rev:v.revision,cards:[...table.querySelectorAll<HTMLElement>("[data-id]")].map(card=>({id:card.dataset.id!,pt:center(card)}))};
   const e=v.event;
   if(!e||!before||before.rev===v.revision)return;
+  const frame=layout.getBoundingClientRect();
+  const at=(el:Element)=>boxOf(el,frame);
   const actorIsMine=e.actor===me,scouted=e.kind!=="show";
   const seat=(i:number)=>layout.querySelector<HTMLElement>('.mc-seat[data-seat="'+i+'"]');
-  const fromStage=center(table), actorSeat=seat(e.actor);
-  const known=before.rev+1===v.revision?before.cards:[];
-  // Only infer a public end from two successive, public stage lists. A combined show replaces that list,
-  // so for observers it deliberately stays neutral. The participant can animate their own full receipt.
-  const missing=e.kind==="scout"?known.filter(c=>!v.stage.some(next=>next.id===c.id)):[];
+  const actorSeat=seat(e.actor),stageBox=at(table),seatBox=actorSeat?at(actorSeat):stageBox;
+  const fresh=before.rev+1===v.revision;
+  const nowCards=[...table.querySelectorAll<HTMLElement>(".mc-stage-card[data-id]")];
+  const nowIds=new Set(nowCards.map(n=>n.dataset.id!));
+  const known=fresh?before.stage:[];
+  // 只从相邻两版公开台面推断取了哪一端；挖角并演出会整组换掉台面，看台的人保持中性。
+  const missing=e.kind==="scout"?known.filter(c=>!nowIds.has(c.id)):[];
   const sole=missing.length===1?missing[0]:undefined;
   if(sole&&known.length>1){
    if(sole.id===known[0]!.id)setPublicEdge({rev:v.revision,side:"左端"});
    else if(sole.id===known.at(-1)!.id)setPublicEdge({rev:v.revision,side:"右端"});
   }
   const taken=e.card&&actorIsMine?known.find(c=>c.id===e.card!.id):sole;
+  const name=actorIsMine?"你":chair(e.actor);
+  let t=0;// 下一段演出的起点（毫秒）
   if(scouted){
-   const chosen=e.card&&actorIsMine?scrollRef.current?.querySelector<HTMLElement>('.mc-hand-card[data-id="'+e.card.id+'"]')??scrollRef.current:actorSeat;
-   if(chosen){
-    const dest=center(chosen),rail=actorIsMine?scrollRef.current?.getBoundingClientRect():undefined;
-    if(rail)dest.x=Math.min(rail.right-box.left-19,Math.max(rail.left-box.left+19,dest.x));
-    fly(flightRef.current,actorIsMine?"recruit-own":"recruit-public",taken?.pt??fromStage,dest,283);
+   const rail=scrollRef.current;
+   const mineNode=e.card&&actorIsMine?rail?.querySelector<HTMLElement>('.mc-hand-card[data-id="'+e.card.id+'"]'):null;
+   const dest=mineNode?at(mineNode):seatBox;
+   if(mineNode&&rail){const r=rail.getBoundingClientRect();dest.x=Math.min(r.right-frame.left-dest.w/2,Math.max(r.left-frame.left+dest.w/2,dest.x))}
+   const from=taken??{x:stageBox.x,y:stageBox.y,w:dest.w,h:dest.h};
+   const slot=flightRef.current?.querySelector<HTMLElement>(".mc-flight-slot");
+   if(slot&&flightRef.current){
+    slot.replaceChildren();
+    const face=taken?.face.cloneNode(true) as HTMLElement|undefined;
+    if(face&&(actorIsMine||e.kind==="scout"))slot.appendChild(face);
+    else{const back=document.createElement("span");back.className="mc-flight-back";slot.appendChild(back)}
+    const w=mineNode?dest.w:Math.max(40,from.w);
+    flightRef.current.style.width=w+"px";
+    flyCard(flightRef.current,actorIsMine?"recruit-own":"recruit-public",from,dest,{dur:actorIsMine?420:460,k1:mineNode?1:.42,flip:actorIsMine&&!!e.flipped});
    }
+   if(mineNode){
+    hideUntil(mineNode.querySelector(".mc-card"),400);
+    cue(mineNode.querySelector<HTMLElement>(".mc-card"),"recruit-settle",[{transform:"translateY(-10px)"},{transform:"translateY(2px)",offset:.6},{transform:"none"}],220,400);
+   }
+   // 台上剩下的牌顺势靠拢
+   for(const n of nowCards){const old=known.find(c=>c.id===n.dataset.id);if(old){const b=at(n);slideFrom(n,old.x-b.x,old.y-b.y,300,120)}}
    const paid=e.original===undefined?undefined:seat(e.original);
    if(paid&&v.n>2){
-    fly(coinFlight.current,"ticket-earned",taken?.pt??fromStage,center(paid),266);
-    cue(paid.querySelector<HTMLElement>(".mc-inventory>i")??paid,"ticket-bump",[{transform:"scale(1)"},{transform:"scale(1.45)",offset:.4},{transform:"scale(1)"}],260,240);
-   }
+    fly(coinFlight.current,"ticket-earned",taken??stageBox,at(paid),300);
+    cue(paid.querySelector<HTMLElement>(".mc-inventory>i")??paid,"ticket-bump",[{transform:"scale(1)"},{transform:"scale(1.45)",offset:.4},{transform:"scale(1)"}],260,260);
+   }else if(v.n===2)floatText(layer,seatBox,"−1 券","spend",120);
+   if(e.kind==="scout")setBanner({id:v.revision,tone:"scout",text:name+" 挖走"+(taken?" "+(actorIsMine&&e.flipped?taken.down:taken.up):"一张"),sub:v.n===2?"花 1 券":e.original!==undefined?chair(e.original)+" 领 1 券":undefined});
+   t=e.kind==="both"?380:0;
   }
   if(e.kind!=="scout"){
-   if(actorSeat)fly(entryFlight.current,"show-from-seat",center(actorSeat),fromStage,225);
+   // 旧演出被压下：先被顶起，再飞进出牌人的座位
+   const capturedCards=known.filter(c=>!nowIds.has(c.id)&&!(actorIsMine&&e.card&&c.id===e.card.id));
+   capturedCards.forEach((c,i)=>ghost(layer,c.face.cloneNode(true),c,seatBox,{kind:"collect-old-show",knock:true,dur:620,delay:t+150+i*50,to1:.34,rot:[i%2?7:-7,i%2?14:-14],fadeOut:true}));
+   const landEnd=t+300+nowCards.length*55;
+   // 新演出：真牌从手里（自己）或出牌人座位（别人）飞上台，一张接一张落下
+   nowCards.forEach((n,i)=>{
+    const face=n.querySelector(".mc-card");const dest=at(n);
+    const own=actorIsMine?before.hand.get(n.dataset.id!):undefined;
+    const from=own??seatBox;
+    ghost(layer,face?.cloneNode(true),from,dest,{kind:"show-land",dur:actorIsMine?340:420,delay:t+i*55,from0:own?own.w/dest.w:.4,rot:[actorIsMine?-4:(i%2?-12:10),0],arc:actorIsMine?26:18});
+    hideUntil(n,t+i*55+(actorIsMine?340:420));
+   });
+   cue(table.closest<HTMLElement>(".mc-table-well"),"stage-thump",[{transform:"none"},{transform:"scale(1.012,.982)",offset:.35},{transform:"none"}],240,landEnd-40);
    if(e.captured&&actorSeat){
-    fly(collectFlight.current,"collect-old-show",fromStage,center(actorSeat),300);
-    cue(actorSeat,"seat-collect",[{transform:"none"},{transform:"translateY(-2px) scale(1.035)",offset:.35},{transform:"none"}],300,280);
+    cue(actorSeat,"seat-collect",[{transform:"none"},{transform:"translateY(-2px) scale(1.04)",offset:.35},{transform:"none"}],320,t+640);
+    floatText(layer,seatBox,"+"+e.captured,"gain",t+600);
    }
-   // 新上台的牌一张张落下
-   table.querySelectorAll<HTMLElement>(".mc-stage-card .mc-card").forEach((card,i)=>cue(card,"show-land",[
-    {transform:"translateY(-14px) rotate(-3deg) scale(1.06)",opacity:.2},{transform:"translateY(1px) rotate(0) scale(.99)",opacity:1,offset:.7},{transform:"none",opacity:1}],260,140+i*45));
+   const r=rank(v.stage);
+   const what=r?r.n+" 张"+(r.n>1?(r.same?"同点":"顺连"):""):"";
+   setBanner({id:v.revision,tone:e.captured?"beat":"show",text:e.kind==="both"?name+" 挖角并演出":e.captured?name+" 压过！":name+" 登台",sub:e.captured?what+" · 收下 "+e.captured+" 张":what});
+   // 自己的手牌：剩下的牌合拢
+   if(actorIsMine)scrollRef.current?.querySelectorAll<HTMLElement>(".mc-hand-card[data-id]").forEach(n=>{const old=before.hand.get(n.dataset.id!);if(old){const b=at(n);slideFrom(n,old.x-b.x,0,280,t+40)}});
   }
- },[v.revision,me,v.phase]);
+ },[v.revision,me,playing]);
+ // 每次画完都记下台面牌面和手牌位置，下一次变化时用来演出（放在演出之后执行）
+ useLayoutEffect(()=>{
+  const table=tableRef.current,layout=table?.closest<HTMLElement>(".mc-layout");
+  if(!table||!layout||!playing){snap.current=null;return}
+  const frame=layout.getBoundingClientRect();
+  snap.current={rev:v.revision,
+   stage:[...table.querySelectorAll<HTMLElement>(".mc-stage-card[data-id]")].map(n=>({id:n.dataset.id!,up:+n.dataset.up!,down:+n.dataset.down!,face:n.querySelector(".mc-card")!.cloneNode(true) as HTMLElement,...boxOf(n,frame)})),
+   hand:new Map([...scrollRef.current?.querySelectorAll<HTMLElement>(".mc-hand-card[data-id]")??[]].map(n=>[n.dataset.id!,boxOf(n,frame)]))};
+ });
  const possible=!!v.stage.length&&v.owner!==me&&(v.n>2||me!==null&&v.tickets[me]!>0);
  const edge=draft?.end&&v.stage[draft.end==="left"?0:v.stage.length-1];
  const preview=draft&&draft.end&&v.stage.length&&draft.slot!==undefined?scoutPreview(v.hand,v.stage,draft.end,draft.slot,draft.flip):null;
@@ -273,6 +353,8 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
   const shrank=!!range&&hi-lo<range[1]-range[0];
   scoutSound(shrank?"unpick":rank(group)?"pick":"deny",sound);buzz(rank(group)?8:18);
   pick(next);
+  // 连不成组：选中的牌轻轻摇一下
+  if(!rank(group))requestAnimationFrame(()=>scrollRef.current?.querySelectorAll<HTMLElement>(".mc-hand-card.selected .mc-card").forEach(c=>cue(c,"deny-shake",[{transform:"none"},{transform:"translateX(-3px) rotate(-2deg)"},{transform:"translateX(3px) rotate(2deg)"},{transform:"none"}],220)));
  };
  const buzz=(ms:number)=>{if(sound)try{navigator.vibrate?.(ms)}catch{}};
  const statusRef=useRef<HTMLParagraphElement>(null);
@@ -325,13 +407,13 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
      {me!==null&&!v.ready[me]?<><button className="mc-dark-btn" onClick={roleReady}><Icon kind="rotate"/> 整手掉转</button><button className="mc-primary" disabled={!room.online||room.pending} onClick={()=>act({type:"LOCK",flip})}>锁定方向 <Icon kind="arrow"/></button></>:<span role="status">等演员检查好手牌 · {v.ready.filter(Boolean).length}/{v.n}</span>}
     </div>
    </div>}
-   {v.phase==="play"&&<div className={"mc-stage"+(yours?" yours":"")+(focusEdge?" compressed-draft":"")}>
+   {playing&&<div className={"mc-stage"+(yours?" yours":"")+(focusEdge?" compressed-draft":"")+(hold?" ending":"")}>
     {focusEdge&&draft&&<div className="mc-draft-stage-strip" ref={stageStripRef}>
      <div><small>已选舞台{draft.end==="left"?"左端":"右端"}</small><b className="mc-strip-value">主 {draft.flip?focusEdge.down:focusEdge.up} · 备 {draft.flip?focusEdge.up:focusEdge.down}</b></div>
      <button className="mc-dark-btn" type="button" onClick={()=>{setDraft({kind:draft.kind,flip:false});pick(null)}}>重选牌端</button>
     </div>}
     <div className="mc-stage-meta">
-     <div><small>台上演出</small><h2>{v.stage.length&&v.owner!==null?chair(v.owner):"舞台等开场"}</h2></div>
+     <div><small>台上演出</small><h2 key={v.owner??"none"} className="mc-owner">{v.stage.length&&v.owner!==null?chair(v.owner):"舞台等开场"}</h2></div>
      <span className={"mc-turn"+(yours?" self":"")} key={v.active}>{yours?"轮到你":chair(v.active)+" 的回合"}{turnWait&&<small className="mc-offline-clock">断线 · {left(turnWait.deadline)} 秒</small>}</span>
     </div>
     <div className="mc-table-well" data-stage-density={v.stage.length>3?"many":"short"} style={{"--mc-stage-n":Math.max(1,v.stage.length)} as React.CSSProperties}>
@@ -349,29 +431,32 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
      {autoNotice&&autoNotice.kind!=="LOCK"?"断线代行动 · ":""}{v.event.kind==="show"?"演出":v.event.kind==="scout"?"挖角":"挖角并演出"} · {chair(v.event.actor)} {publicEdge?.rev===v.revision?"从"+publicEdge.side+"取牌 · ":""}{v.event.played?.length?"上台 "+v.event.played.length+" 张":v.n===2?"花 1 券，还是同一人":v.event.original!==undefined?chair(v.event.original)+" +1 券":""}
      {!!v.event.captured&&<span className="mc-collect"><Icon kind="cards"/> 收下 {v.event.captured} 张</span>}
     </div>}
+    {banner&&<div className="mc-banner" key={"banner"+banner.id} data-tone={banner.tone} aria-hidden="true"><b>{banner.text}</b>{banner.sub&&<small>{banner.sub}</small>}</div>}
+    {hold&&<div className="mc-curtain drop" aria-hidden="true"><i/><i/></div>}
    </div>}
-   <div className="mc-flight" ref={flightRef} aria-hidden="true">
-    {v.event?.card&&v.event.actor===me?<CardFace card={v.event.card}/>:v.event&&v.event.kind!=="show"?
-      <span className="mc-flight-back" data-motion="public-recruit">✦</span>:<Icon kind="cards"/>}
+   <div className="mc-flight mc-recruit-flight" ref={flightRef} aria-hidden="true">
+    {/* 牌面复制件由演出代码放进来；React 不管这个格子的内容 */}
+    <span className="mc-flight-slot" data-motion={v.event&&v.event.kind!=="show"&&v.event.actor!==me?"public-recruit":undefined}/>
    </div>
-   <div className="mc-flight mc-show-flight" ref={entryFlight} aria-hidden="true"><span>✶</span></div>
-   <div className="mc-flight mc-collect-flight" ref={collectFlight} aria-hidden="true"><Icon kind="cards"/></div>
+   <div className="mc-fx" ref={fxRef} aria-hidden="true"/>
    <div className="mc-flight mc-ticket-flight" ref={coinFlight} aria-hidden="true"><span>+1</span></div>
-   {(v.phase==="score"||v.phase==="over")&&result&&<div className="mc-score" data-testid="scout-score">
+   {(v.phase==="score"||v.phase==="over")&&!hold&&result&&<div className={"mc-score"+(justEnded?" curtained":"")} data-testid="scout-score">
     <span className="mc-kicker"><span aria-hidden="true">✦</span> 谢幕 · {v.round}/{v.n}</span>
     <h1 className={finalView?"mc-stamp":undefined} key={finalView?"final":"round"}>{finalView?(winners(v.points).length>1?"并列冠军":"今晚的冠军"):"第 "+v.round+" 幕落幕"}</h1>
     {finalView&&<strong className="mc-winner">{winners(v.points).map(chair).join("、")}</strong>}
     <p>{chair(result.by)}{result.why==="wentOut"?"演完了手中最后一张牌":"的演出没有被压过，本轮免扣余牌"}</p>
     {finalView?<FinalBoard points={v.points} history={v.history} chair={chair} me={me}/>:<div className="mc-score-table" role="region" aria-label="本轮记分">
      <table><thead><tr><th>玩家</th><th>收牌</th><th>{v.n===2?"余券":"领券"}</th><th>手罚</th><th>本轮</th>{!lastRoundView&&<th>总分</th>}</tr></thead>
-     <tbody>{result.rows.map((x,i)=><tr key={i} className={i===me?"mine":""} style={{"--i":i} as React.CSSProperties}><th>{chair(i)}</th><td>+{x.takes}</td><td>+{x.chips}</td><td>{x.penalty?"−"+x.penalty:"0"}</td><td className={x.delta>0?"up":x.delta<0?"down":undefined}><Count to={x.delta} sign delay={120+i*60}/></td>{!lastRoundView&&<td><Count from={x.total-x.delta} to={x.total} delay={220+i*60}/></td>}</tr>)}</tbody></table>
+     <tbody>{result.rows.map((x,i)=><tr key={i} className={i===me?"mine":""} style={{"--i":i} as React.CSSProperties}><th>{chair(i)}</th><td>+{x.takes}</td><td>+{x.chips}</td><td>{x.penalty?"−"+x.penalty:"0"}</td><td className={x.delta>0?"up":x.delta<0?"down":undefined}><Count to={x.delta} sign delay={(justEnded?560:120)+i*60}/></td>{!lastRoundView&&<td><Count from={x.total-x.delta} to={x.total} delay={(justEnded?660:220)+i*60}/></td>}</tr>)}</tbody></table>
      <small className="mc-score-key">收牌、券各 +1 · 手中余牌每张 −1</small>
     </div>}
     {lastRoundView?<button className="mc-primary" onClick={()=>setShowFinal(true)}>看整局结果 <Icon kind="arrow"/></button>:host&&v.phase==="score"?<button className="mc-primary" disabled={room.pending||!room.online||!settled} onClick={()=>act({type:"NEXT"})}>开下一幕 <Icon kind="arrow"/></button>
     :host&&v.phase==="over"&&!s.party?<button className="mc-primary" disabled={room.pending||!room.online} onClick={()=>act({type:"REMATCH"})}>原房号再来一局 <Icon kind="arrow"/></button>
     :<small>{v.phase==="score"?(s.players.find(p=>p.id===s.hostId)?.connected?"等房主发下一轮":"房主暂离，回来后可开下一幕"):s.party?"可点上方「派对房」返回，再开始一局":"这桌演出已经结束"}</small>}
+    {justEnded&&<div className="mc-curtain open" aria-hidden="true"><i/><i/></div>}
+    {finalView&&<Confetti mine={me!==null&&winners(v.points).includes(me)}/>}
    </div>}
-   {me!==null&&(v.phase==="play"||v.phase==="orient")&&<div className="mc-shelf" style={{"--mc-hand-n":Math.max(1,hand.length)} as React.CSSProperties}>
+   {me!==null&&(playing||v.phase==="orient")&&<div className="mc-shelf" style={{"--mc-hand-n":Math.max(1,hand.length)} as React.CSSProperties}>
     {draft&&<div className="mc-draft">
       <div><strong>{draft.kind==="both"?"挖角并演出":"挖角预览"}</strong><small>{!edge?"点舞台左端或右端":draft.slot===undefined?"可换朝向，接着点手牌间隔":"位置 "+(draft.slot+1)+" · 尚未提交"}{edge&&"　"+(draft.flip?edge.down:edge.up)+"／"+(draft.flip?edge.up:edge.down)}</small></div>
       {edge&&<button className="mc-dark-btn" onClick={twist}><Icon kind="rotate"/>换面</button>}
@@ -412,7 +497,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
       {!!preview&&<button className="mc-dark-btn" onClick={()=>{setDraft({...draft,slot:undefined});pick(null)}}>重选插位</button>}
       <button className="mc-primary" disabled={!enabled||!preview||draft.kind==="both"&&!valid} onClick={()=>finishScout(draft.kind==="both")}>{draft.kind==="both"?"确认挖角并演出":"确认挖角"}</button>
      </div>:<div className="mc-actions">
-      <button className="mc-primary" disabled={!enabled||!valid} onClick={()=>range&&act({type:"SHOW",from:range[0],to:range[1]})}><Icon kind="show"/>演出</button>
+      <button className="mc-primary" data-ready={enabled&&valid?"":undefined} disabled={!enabled||!valid} onClick={()=>range&&act({type:"SHOW",from:range[0],to:range[1]})}><Icon kind="show"/>演出</button>
       <button className="mc-dark-btn" disabled={!enabled||!possible} onClick={()=>{setDraft({kind:"scout",flip:false});pick(null)}}><Icon kind="scout"/>挖角{v.n===2&&<small>{v.tickets[me]}券</small>}</button>
       {v.n>2&&<button className="mc-dark-btn" aria-label="挖角并演出" aria-describedby={!v.both[me]?"mc-both-used":undefined} disabled={!enabled||!possible||!v.both[me]} onClick={()=>{setDraft({kind:"both",flip:false});pick(null)}}><Icon kind="ticket"/>挖角并演出{!v.both[me]&&<small id="mc-both-used">本幕已用</small>}</button>}
      </div>}
@@ -477,7 +562,7 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
  const [name,changeName]=useState(getNickname()||""),[invite,setInvite]=useState("");
  const roomPanel=useRef<HTMLDialogElement>(null);
  const [roomMember,setRoomMember]=useState<string|null>(null);
- const [rules,setRules]=useState(false),[sound,setSound]=useState(()=>{try{return localStorage.getItem("scout-sound")!=="off"}catch{return true}});
+ const [rules,setRules]=useState(false),[sound,setSound]=useState(()=>{try{const own=localStorage.getItem("scout-sound");return own?own!=="off":localStorage.getItem("dp-sound")!=="0"}catch{return true}});
  const host=s?.mySeat!==null&&s?.mySeat!==undefined&&s.players[s.mySeat]?.id===s.hostId;
  const chosen=()=>{setNickname(name);return name};
  useEffect(()=>{if(room.error)scoutSound("deny",sound)},[room.error]);
