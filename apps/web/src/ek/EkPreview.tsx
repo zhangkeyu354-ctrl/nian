@@ -240,10 +240,10 @@ function Ready({
       <div className="ek-bot-controls">
         <button type="button" className="ek-action" data-testid="ek-add-bot" disabled={!can || n >= 10}
           onClick={() => send({ type: "ADD_BOT" })}>＋ 添加人机</button>
-        {bots.map(b => (
-          <button key={b.id} type="button" className="ek-action" data-testid="ek-remove-bot" disabled={!can}
-            onClick={() => send({ type: "REMOVE_BOT", playerId: b.id })}>移除{b.name}</button>
-        ))}
+        {bots.length > 0 && (
+          <button type="button" className="ek-action" data-testid="ek-remove-bot" disabled={!can}
+            onClick={() => send({ type: "REMOVE_BOT", playerId: bots[bots.length - 1].id })}>－ 移除人机（{bots.length}）</button>
+        )}
       </div>
       <label>
         规则{" "}
@@ -547,12 +547,17 @@ function Room({
                 <div>
                   <small>本局结束</small>
                   <h2>胜者：{v.seats[v.ranking[0]]?.name}</h2>
-                  <p>留在牌桌的最后一只猫</p>
+                  <p>最后一个没被炸到的人</p>
+                  {v.ranking.length > 1 && (
+                    <p className="ek-result-last">
+                      最后出局：{v.seats[v.ranking[1]]?.name}
+                    </p>
+                  )}
                 </div>
               </div>
               <ol className="ek-ranks">
                 {v.ranking.map((i, place) => (
-                  <li key={i}>
+                  <li key={i} style={{ "--ek-rank-delay": `${0.5 + (v.ranking!.length - 1 - place) * 0.18}s` } as React.CSSProperties}>
                     <span>{place + 1}</span>
                     <b>{v.seats[i]?.name}</b>
                     {i === v.me && <small>你</small>}
