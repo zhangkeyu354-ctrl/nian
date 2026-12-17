@@ -1,0 +1,207 @@
+/* 入口放在原有开房、收藏、开始按钮之外；资料弹层通过 portal 隔开各游戏的主题。 */
+.hall-catalog { display: flex; gap: 10px; align-items: center; margin: -6px 0 4px; }
+.hall-catalog h3 { flex: 1; min-width: 0; margin-bottom: 0; }
+button.rules-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  margin: 8px auto 0;
+  padding: 7px 14px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  color: #f3ca80;
+  background: transparent;
+  font: 600 14px/1.3 "PingFang SC", system-ui, sans-serif;
+  cursor: pointer;
+}
+.hall-catalog .rules-open { margin: 0; padding: 7px; }
+.hall-sheet .rules-open + .hall-note { margin-top: 0; }
+button.rules-open:hover, button.rules-open:focus-visible { color: #ffe3ac; background: #f3ca8010; border-color: #f3ca8030; }
+button.rules-open:active { transform: scale(.96); }
+
+html:has(.rules-reader[open]) { overflow: hidden; }
+dialog.rules-reader {
+  --paper: #29231f;
+  --gold: #efc681;
+  --line: #f5e2bd24;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  width: min(100% - 24px, 590px);
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  color: #fff3df;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font: 15px/1.65 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+.rules-reader::backdrop { background: rgb(9 6 4 / 72%); }
+.rules-paper {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88vh, 820px);
+  max-height: min(88dvh, 820px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: 0 12px 44px #0007;
+}
+.rules-paper header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #332b24;
+}
+.rules-paper h2 { flex: 1; font: inherit; font-weight: 700; font-size: 21px; line-height: 1.35; }
+.rules-paper h2 small { display: block; font-size: 12px; color: var(--gold); letter-spacing: 2px; margin-bottom: 3px; }
+.rules-paper header button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  color: #f5e6ce;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #463a30;
+  font-size: 14px;
+}
+.rules-paper button:active, .rules-paper a:active { background: #f6ce841a; }
+.rules-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 14px;
+  scrollbar-color: #89765e transparent;
+}
+.rules-message, .rules-empty { padding: 24px 20px; color: #dbc9b0; text-align: center; }
+.rules-directory { display: flex; min-height: 0; height: min(73dvh, 710px); flex-direction: column; }
+.rules-directory input {
+  flex: none;
+  margin: 14px 18px 4px;
+  min-width: 0;
+  width: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #1f1a16;
+  color: #fff3df;
+  font-size: 16px;
+  padding: 10px 12px;
+}
+.rules-directory input::placeholder { color: #c3b39f; }
+.rules-directory .rules-scroll button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 11px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: 16px;
+}
+.rules-directory .rules-scroll button:is(:hover, :focus-visible, :active) { color: var(--gold); background: #f6ce840a; }
+.rules-directory button span:last-child { color: var(--gold); font-size: 21px; line-height: 1; }
+.rules-directory button small { display: block; color: #c6b59f; font-size: 13px; }
+.rules-empty:not(:only-child) { display: none; }
+.rules-scroll h3 { margin: 20px 0 10px; font-size: 18px; color: var(--gold); }
+.rules-scroll article { margin: 0 0 16px; }
+.rules-scroll article + article { border-top: 1px solid var(--line); padding-top: 15px; }
+.rules-scroll h4 { font-size: 16px; font-weight: 700; }
+.rules-scroll [data-kind] {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #454149;
+  color: #eee1f8;
+  vertical-align: 2px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.rules-scroll [data-kind="official"] { color: #bcf1d8; background: #24463d; }
+.rules-scroll [data-kind="site"] { color: #ffe3ae; background: #574125; }
+.rules-scroll [data-kind="unverified"] { color: #ffcebc; background: #653d33; }
+.rules-scroll p { margin: 6px 0 0; color: #e2d5c3; }
+.rules-scroll a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  color: #ffe0a7;
+  background: #392f26;
+  line-height: 1.48;
+  font-size: 14px;
+  text-decoration: none;
+}
+.rules-scroll a:hover { text-decoration: underline; }
+.rules-scroll a small { display: block; margin-top: 3px; font-size: 13px; color: #d9c5ad; }
+.rules-scroll a span:last-child { font-size: 18px; }
+.rules-reader :is(button, input, a):focus-visible { outline: 2px solid #ffdfac; outline-offset: 2px; }
+@media (max-height: 460px) {
+  .rules-paper { max-height: calc(100dvh - 20px); }
+  .rules-paper header { padding-block: 5px; }
+  .rules-paper h2 { font-size: 17px; }
+}
+.rules-paper [hidden] { display: none; }
+.rules-switch {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin: 12px 16px 0;
+  padding: 3px;
+  border-radius: 14px;
+  background: #1c1713;
+}
+.rules-switch button {
+  flex: 1;
+  padding: 6px 2px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  color: #dbcab6;
+  font-weight: 600;
+  background: transparent;
+}
+.rules-switch button[aria-pressed="true"] { background: #ecc47f; color: #312319; }
+.rules-guide h3 { margin: 14px 0 7px; }
+.rules-guide ol, .rules-guide ul {
+  padding-left: 1.4em;
+  margin: 0;
+  list-style: disc;
+  color: #e2d5c3;
+}
+.rules-guide ol { list-style: decimal; }
+.rules-guide li::marker { color: var(--gold); font-weight: 600; }
+.rules-guide li + li { margin-top: 6px; }
+.rules-scroll article[data-match] { scroll-margin-top: 8px; }
+.rules-scroll article[data-match] h4 { color: #ffda8e; }
+.party-shell .party-detail button.rules-open, .party-shell .party-brief-body button.rules-open {
+  display: flex;
+  margin-inline: auto;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+  color: #f3ca80;
+}
+.hall-box button.rules-open { background: #332c25; color: #ffe0a7; }
+@media (max-height: 460px) {
+  .rules-switch { margin-top: 4px; }
+}

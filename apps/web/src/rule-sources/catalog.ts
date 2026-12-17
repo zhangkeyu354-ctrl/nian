@@ -1,0 +1,1609 @@
+export interface Entry {
+  section: "base" | "variant" | "house";
+  name: string;
+  kind: "official" | "physical" | "community" | "secondary" | "site" | "unverified";
+  note: string;
+  sources: Array<{ title: string; url: string; locator?: string }>;
+}
+
+export type Catalog = Record<string, Entry[]>;
+
+// 键与 GameHall.GAMES 保持一致。每项引用只说明其对应的版本或变体，不代表其他裁定也来自这个来源。
+export const catalog: Catalog = {
+  ll: [
+    {
+      section: "base", name: "现代标准", kind: "official",
+      note: "2–6 人使用 21 张牌，含间谍和大臣。结算好感时按人数确定获胜门槛。",
+      sources: [
+        { title: "Z-Man Games《Love Letter》英文规则", url: "https://cdn.svc.asmodee.net/production-zman/uploads/2026/04/LL_Rulebook_with_Bag.pdf#page=2", locator: "第 2–13 页" },
+      ],
+    },
+    {
+      section: "variant", name: "官方经典", kind: "official",
+      note: "2–4 人移去两张间谍、两张大臣和一张侍卫；余下 16 张仍按现代版计分。",
+      sources: [
+        { title: "Z-Man Games《Love Letter》英文规则", url: "https://cdn.svc.asmodee.net/production-zman/uploads/2026/04/LL_Rulebook_with_Bag.pdf#page=14", locator: "第 14 页 · Classic Version" },
+      ],
+    },
+    {
+      section: "variant", name: "多人版", kind: "physical",
+      note: "5–8 人按人数调整牌量。本站采用八轮后比较好感的玩法，不另加轮。",
+      sources: [
+        { title: "Pegasus《Big Love Letter》多人规则卡（存档）", url: "https://die-besten-familienspiele-gesellschaftsspiele.de/wp-content/uploads/2017/03/Love-Letter-Big-Love-letter.pdf#page=2", locator: "第 2 页 · 牌量表及 Spielende" },
+        { title: "Pegasus《Love Letter》德文规则（存档）", url: "https://www.mikes-gaming.net/anleitungen/pegasus/Love_Letter_Anleitung.pdf#page=4", locator: "第 4–7 页 · 基础流程" },
+      ],
+    },
+    {
+      section: "variant", name: "豪华版", kind: "official",
+      note: "2–4 人用豪华版的 16 张基础牌，5–8 人用 32 张。牌面点数、角色及胜利门槛独立于现代版。",
+      sources: [
+        { title: "AEG《Love Letter Premium》英文规则", url: "https://alderac.com/wp-content/uploads/2017/11/Love-Letter-Premium_Rulebook.pdf#page=3", locator: "第 3–7 页 · 两套牌组与胜利条件" },
+      ],
+    },
+    {
+      section: "house", name: "先手与豪华版判例", kind: "site",
+      note: "需要按年龄等条件定先手时由房主点选。豪华版主教不能选自己或猜 1；并列决胜沿用原牌组，仅并列者继续。",
+      sources: [],
+    },
+  ],
+  cr: [
+    {
+      section: "base", name: "基础版", kind: "official",
+      note: "按路线取料、分杯、出单、分派新单及结算。已进杯的原料不能直接换到另一杯。",
+      sources: [
+        { title: "Korea Boardgames《Coffee Rush》英文规则", url: "https://cdnfile.koreaboardgames.com/_data/QR/Rules_EN/CoffeeRush_Rules_EN_web.pdf#page=2", locator: "第 2–7 页" },
+      ],
+    },
+    {
+      section: "base", name: "订单配方", kind: "community",
+      note: "基础配方参考玩家整理的桌游模拟器模组，意式浓缩另对照规则书卡图。个别特色标记尚未逐张核实。",
+      sources: [
+        { title: "Steam 创意工坊 · Coffee Rush + Expansion", url: "https://steamcommunity.com/sharedfiles/filedetails/?id=3218783580", locator: "玩家模组 3218783580" },
+        { title: "Korea Boardgames《Coffee Rush》英文规则", url: "https://cdnfile.koreaboardgames.com/_data/QR/Rules_EN/CoffeeRush_Rules_EN_web.pdf#page=7", locator: "第 7 页 · 卡图" },
+      ],
+    },
+    {
+      section: "variant", name: "双人规则", kind: "official",
+      note: "每人两名店员，回合结束还要给自己补单。",
+      sources: [
+        { title: "Korea Boardgames《Coffee Rush》英文规则", url: "https://cdnfile.koreaboardgames.com/_data/QR/Rules_EN/CoffeeRush_Rules_EN_web.pdf#page=8", locator: "第 8 页 · 2 Player Rules" },
+      ],
+    },
+    {
+      section: "variant", name: "公平起手", kind: "official",
+      note: "开局第一格用芮斯崔朵或意式浓缩，减少首单的难度差。",
+      sources: [
+        { title: "Korea Boardgames《Coffee Rush》英文规则", url: "https://cdnfile.koreaboardgames.com/_data/QR/Rules_EN/CoffeeRush_Rules_EN_web.pdf#page=7", locator: "第 7 页 · Optional Rules" },
+      ],
+    },
+    {
+      section: "variant", name: "蛋糕扩展", kind: "official",
+      note: "加入蛋糕订单、蛋糕卡和三种新升级。可选 4 或 5 个升级格，默认大家使用同一组随机升级。",
+      sources: [
+        { title: "Korea Boardgames《Piece of Cake》扩展规则", url: "https://cdnfile.koreaboardgames.com/_data/QR/Rules_EN/Coffee%20Rush%20Piece%20Of%20Cake_Rules_EN_web.pdf", locator: "第 1–3 页 · Setup、Activate Upgrades" },
+      ],
+    },
+    {
+      section: "variant", name: "两杯一蛋糕", kind: "official",
+      note: "第一格接到第 2、4、6 张订单时放蛋糕，不再按牌堆顶判断。",
+      sources: [
+        { title: "Korea Boardgames《Piece of Cake》扩展规则", url: "https://cdnfile.koreaboardgames.com/_data/QR/Rules_EN/Coffee%20Rush%20Piece%20Of%20Cake_Rules_EN_web.pdf#page=4", locator: "第 4 页 · A Cake for 2 Drinks" },
+      ],
+    },
+    {
+      section: "variant", name: "长局", kind: "official",
+      note: "开局不按人数抽掉部分订单，蛋糕订单出现得更少。",
+      sources: [
+        { title: "Korea Boardgames《Piece of Cake》扩展规则", url: "https://cdnfile.koreaboardgames.com/_data/QR/Rules_EN/Coffee%20Rush%20Piece%20Of%20Cake_Rules_EN_web.pdf#page=4", locator: "第 4 页 · Long Game" },
+      ],
+    },
+    {
+      section: "variant", name: "自选升级", kind: "official",
+      note: "每位玩家自行选择升级。轮流暗选、选齐一起揭晓是本站的线上流程。",
+      sources: [
+        { title: "Korea Boardgames《Piece of Cake》扩展规则", url: "https://cdnfile.koreaboardgames.com/_data/QR/Rules_EN/Coffee%20Rush%20Piece%20Of%20Cake_Rules_EN_web.pdf#page=4", locator: "第 4 页 · Different Upgrades" },
+      ],
+    },
+    {
+      section: "house", name: "开局、补单与蛋糕卡", kind: "site",
+      note: "落棋时立即取料；三四人局全桌无单且牌堆有牌时，当值玩家补一张。蛋糕卡用完不洗回，终点加倍只算最后停下的一步。",
+      sources: [],
+    },
+  ],
+  scout: [
+    {
+      section: "base", name: "标准局", kind: "official",
+      note: "3–5 人在开局决定整手方向，之后不能重排。从相邻牌中选组合演出，或从舞台两端挖角。",
+      sources: [
+        { title: "Oink Games《SCOUT》游戏介绍与勘误", url: "https://oinkgames.com/en/games/analog/scout/", locator: "SCOUT for the show!、Errata Notice" },
+        { title: "One More Game《SCOUT!》日文规则 v3.0", url: "https://onemoregame.cloud-line.com/files/SCOUT%21_v3%2C0_Japanese_20210427.pdf", locator: "第 1 页 · 组牌与挖角" },
+      ],
+    },
+    {
+      section: "variant", name: "双人局", kind: "official",
+      note: "共两幕，每人每幕有三张挖角券。挖角要用自己的券，未用的券可计分。",
+      sources: [
+        { title: "One More Game《SCOUT!》日文规则 v3.0", url: "https://onemoregame.cloud-line.com/files/SCOUT%21_v3%2C0_Japanese_20210427.pdf", locator: "第 1–2 页 · 双人准备、挖角及得分计算" },
+      ],
+    },
+    {
+      section: "house", name: "断线与幕间", kind: "site",
+      note: "在线行动不限时。有真人在线时，轮到离线席满 90 秒才代操作一次；幕间由房主推进。",
+      sources: [],
+    },
+  ],
+  di: [
+    {
+      section: "base", name: "经典局的玩法参考", kind: "official",
+      note: "大家同时画同一题，内鬼只看到部分提示。讨论投票后进入夜晚；内鬼达到存活人数的一半就获胜。",
+      sources: [
+        { title: "开发团队在 Steam 发布的《Drawing Impostor Demo》", url: "https://store.steampowered.com/app/5711670/Drawing_Impostor_Demo/", locator: "About This Demo · Everyone draws、Spot the fake" },
+      ],
+    },
+    {
+      section: "variant", name: "身份揭晓与题库", kind: "site",
+      note: "可选淘汰时亮身份或局末揭晓。本站使用中文题库，支持自拟题；出题者当内鬼时排除其题目。",
+      sources: [],
+    },
+    {
+      section: "house", name: "露字和票数", kind: "site",
+      note: "画到 40% 和 72% 时追加提示。日间最高票须唯一且至少两票；夜间平票从并列者中随机选一人，连续两轮无人出局则平局。",
+      sources: [],
+    },
+  ],
+  uc: [
+    {
+      section: "base", name: "标准版的玩法参考", kind: "official",
+      note: "拿相近词的两方轮流描述，再投票找出异类。拿到词时不会直接知道自己是哪一方。",
+      sources: [
+        { title: "Undercover™ 开发团队 · Game Rules", url: "https://www.yanstarstudio.com/undercover-how-to-play", locator: "Gameplay、Description、Elimination" },
+      ],
+    },
+    {
+      section: "variant", name: "白板反击", kind: "official",
+      note: "参考 Mr. White：白板没有词，被投出后可猜一次平民词。本站从 5 人起可开，猜中则白板单独获胜。",
+      sources: [
+        { title: "Undercover™ 开发团队 · Game Rules", url: "https://www.yanstarstudio.com/undercover-how-to-play", locator: "Mr. White、Elimination、Victory" },
+      ],
+    },
+    {
+      section: "house", name: "阵营胜利与平票", kind: "site",
+      note: "本站把白板作为独立身份。卧底人数追平其余存活者即胜；卧底全出局后，白板与一人独处也能赢。平票复投一次，仍平则无人出局。",
+      sources: [],
+    },
+    {
+      section: "house", name: "房主换词", kind: "site",
+      note: "首轮发言前可以换一次词，保留身份和座位。词库和主题由本站整理。",
+      sources: [],
+    },
+  ],
+  cz: [
+    {
+      section: "base", name: "游卡零售版", kind: "physical",
+      note: "依据游卡零售版说明书「游戏玩法」页。3–6 人各给两个能与自己隐藏字组词的提示，再猜别人的字和中心字。",
+      sources: [
+        { title: "B 站 · HALA 新德里桌游《猜字解底》教学", url: "https://www.bilibili.com/video/BV1v9SnB6Ezu/", locator: "第 447 期 · 基础玩法参考" },
+      ],
+    },
+    {
+      section: "house", name: "不足 6 人时的公开字", kind: "site",
+      note: "纸本写少于 5 人；小红书「桌游鼠王」教学中的流程卡写不足 6 人。本站采用后者：3–5 人公开一个辅助字，猜它不得分。",
+      sources: [],
+    },
+    {
+      section: "house", name: "线上题库与计时", kind: "site",
+      note: "本站用自编题卡，每场五轮。提示 90 秒、猜字 120 秒；超时按未提交处理，结算 30 秒后继续。",
+      sources: [],
+    },
+  ],
+  sd: [
+    {
+      section: "base", name: "双人基础版", kind: "official",
+      note: "在棋盘上连线取宝石、用特权、购买或保留牌。回合末达到 20 声望、10 皇冠或单色 10 声望，任一即可获胜。",
+      sources: [
+        { title: "Space Cowboys《Splendor Duel》英文规则", url: "https://cdn.svc.asmodee.net/production-spacecowboys/uploads/2025/11/SCSPL2P01EN_Rules_Planche_BD.pdf#page=2", locator: "第 2–5 页 · Game Setup、End of the Game" },
+      ],
+    },
+    {
+      section: "variant", name: "赝品商", kind: "official",
+      note: "加入玻璃、17 张赝品商卡与 8 张新皇室卡。出版社列明扩展内容，具体卡效另参考数字版。",
+      sources: [
+        { title: "Space Cowboys《Los Falsificadores》西语扩展规则", url: "https://cdn.svc.asmodee.net/production-asmodeees/uploads/2026/05/SCSPL2P02ES-reglamento.pdf#page=2", locator: "第 2 页 · 组件与强制行动" },
+        { title: "Asmodee 西班牙 · Los Falsificadores", url: "https://www.asmodee.es/product/splendor-duel-los-falsificadores/", locator: "Contenido" },
+      ],
+    },
+    {
+      section: "variant", name: "卡效与付款换算", kind: "community",
+      note: "赝品商和皇室卡参考 thoun 的数字版实现。自动比较可行付法、尽量保留黄金等筹码是本站操作方式。",
+      sources: [
+        { title: "thoun · Splendor Duel 数字版公开实现", url: "https://github.com/thoun/splendorduel", locator: "CounterfeiterCard 与 Game" },
+      ],
+    },
+  ],
+  gm: [
+    {
+      section: "base", name: "经典版", kind: "official",
+      note: "2–4 人收集宝石、买发展卡、吸引贵族。有人达到 15 声望时打完本轮，再比较总分。",
+      sources: [
+        { title: "Space Cowboys《Splendor》英文规则", url: "https://cdn.svc.asmodee.net/production-asmodeeca/uploads/2022/01/SCSPL01EN_SPLENDOR_RULES_LIGHT.pdf", locator: "第 1–2 页 · Game Overview、End of the Game" },
+      ],
+    },
+    {
+      section: "variant", name: "要塞", kind: "physical",
+      note: "参考《璀璨宝石：城市》中的要塞模块。在发展卡上部署要塞能限制对手购买或保留，三座集中后可额外征服。",
+      sources: [
+        { title: "《Cities of Splendor》英文规则（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/ba/bd/d3-cities-of-splendor-rulebook.pdf", locator: "第 1 页 · Strongholds" },
+        { title: "RulesPal · Cities of Splendor 规则转录", url: "https://www.rulespal.com/splendor-cities-of-splendor/rulebook", locator: "Strongholds" },
+      ],
+    },
+    {
+      section: "variant", name: "贸易站", kind: "physical",
+      note: "满足条件时在回合结束、贵族来访之后放家徽，获得相应能力或加分。本站与要塞二选一。",
+      sources: [
+        { title: "《Cities of Splendor》英文规则（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/ba/bd/d3-cities-of-splendor-rulebook.pdf#page=2", locator: "第 2、4 页 · Trading Posts" },
+        { title: "RulesPal · Cities of Splendor 规则转录", url: "https://www.rulespal.com/splendor-cities-of-splendor/rulebook", locator: "Trading Posts" },
+      ],
+    },
+    {
+      section: "house", name: "自动支付与余量不足", kind: "site",
+      note: "付款先用同色宝石再补黄金；可拿的颜色不足三种时，拿剩余颜色。确实无行动可做才允许跳过。",
+      sources: [],
+    },
+  ],
+  un: [
+    {
+      section: "base", name: "经典版", kind: "official",
+      note: "按 108 张经典牌组。同色、同数字或同符号可以接牌，剩最后一张时要喊 UNO。",
+      sources: [
+        { title: "Mattel · UNO 108 张版英文说明书", url: "https://service.mattel.com/instruction_sheets/W2085-Eng.pdf", locator: "第 1–2 页 · 牌组、出牌与计分" },
+      ],
+    },
+    {
+      section: "variant", name: "翻转版", kind: "official",
+      note: "翻面牌使手牌、抽牌堆和弃牌堆一起翻面，暗面使用另一套功能牌。",
+      sources: [
+        { title: "Mattel · UNO Flip! 说明书", url: "https://service.mattel.com/instruction-sheets/files/GDR44%20UNO%20Flip%5BEnglish_French_German_Spanish_Portuguese%5D%5B5LG%5D.pdf", locator: "UNO Flip in a Nutshell" },
+      ],
+    },
+    {
+      section: "variant", name: "无情版", kind: "official",
+      note: "累积罚牌可用不低于上一档的罚牌接续。固定启用 7 换手、0 传手及摸到能出，手牌达到 25 张淘汰。",
+      sources: [
+        { title: "Mattel · UNO Show ’em No Mercy 英文说明书", url: "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf", locator: "第 1 页 · Stacking、Mercy 及特殊规则" },
+      ],
+    },
+    {
+      section: "variant", name: "罚牌质疑", kind: "official",
+      note: "经典版 +4 可质疑出牌者是否有匹配颜色，翻转版另按对应牌面判断。关闭质疑是本站选项。",
+      sources: [
+        { title: "Mattel · UNO 108 张版英文说明书", url: "https://service.mattel.com/instruction_sheets/W2085-Eng.pdf#page=2", locator: "第 2 页 · Wild Draw Four" },
+        { title: "Mattel · UNO Flip! 说明书", url: "https://service.mattel.com/instruction-sheets/files/GDR44%20UNO%20Flip%5BEnglish_French_German_Spanish_Portuguese%5D%5B5LG%5D.pdf", locator: "Wild Draw Two、Wild Draw Color" },
+      ],
+    },
+    {
+      section: "variant", name: "同类叠罚（数字版房规）", kind: "official",
+      note: "经典版的 +2 接 +2、+4 接 +4 参考 Ubisoft 数字版房规，不是经典纸本的默认规则。",
+      sources: [
+        { title: "Ubisoft · UNO 数字版可选房规", url: "https://news.ubisoft.com/en-us/article/24Ki6Wct851vIEWkqoKwzy/uno-is-now-compatible-with-playlink-for-ps4", locator: "House Rules · Stacking" },
+      ],
+    },
+    {
+      section: "variant", name: "混叠和翻转叠罚", kind: "site",
+      note: "经典版可另开 +2 上接 +4。翻转版只能接同种罚牌，这两种组合按本站设置执行。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "7 换手、0 传手（数字版房规）", kind: "official",
+      note: "经典版参考数字版可选房规。翻转版不启用；无情版按该版规则固定生效。",
+      sources: [
+        { title: "Ubisoft · UNO 数字版可选房规", url: "https://news.ubisoft.com/en-us/article/24Ki6Wct851vIEWkqoKwzy/uno-is-now-compatible-with-playlink-for-ps4", locator: "House Rules · 7-0" },
+        { title: "Mattel · UNO Show ’em No Mercy 英文说明书", url: "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf", locator: "第 1 页" },
+      ],
+    },
+    {
+      section: "variant", name: "抢出（数字版房规）", kind: "official",
+      note: "手里有与刚打出的牌完全相同的牌时可插队。参考数字版房规，本站可给不同版本另开。",
+      sources: [
+        { title: "Ubisoft · UNO 数字版可选房规", url: "https://news.ubisoft.com/en-us/article/24Ki6Wct851vIEWkqoKwzy/uno-is-now-compatible-with-playlink-for-ps4", locator: "House Rules · Jump-In" },
+      ],
+    },
+    {
+      section: "variant", name: "摸到能出（数字版房规）", kind: "official",
+      note: "没牌可接时持续摸，直到摸到可打的牌。经典版为可选房规，不是默认纸本流程。",
+      sources: [
+        { title: "Ubisoft · UNO 数字版可选房规", url: "https://news.ubisoft.com/en-us/article/24Ki6Wct851vIEWkqoKwzy/uno-is-now-compatible-with-playlink-for-ps4", locator: "House Rules · Draw-To-Match" },
+      ],
+    },
+    {
+      section: "variant", name: "单局与累积分", kind: "site",
+      note: "本站可选打一局、500 分或 1000 分。经典说明书使用 500 分，无情版的可选计分目标为 1000 分；跨版本自选是本站设置。",
+      sources: [
+        { title: "Mattel · UNO 108 张版英文说明书", url: "https://service.mattel.com/instruction_sheets/W2085-Eng.pdf", locator: "Scoring" },
+        { title: "Mattel · UNO Show ’em No Mercy 英文说明书", url: "https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf#page=2", locator: "第 2 页 · 计分" },
+      ],
+    },
+    {
+      section: "house", name: "默认叠罚与翻面配对", kind: "site",
+      note: "经典房默认开启叠罚和混叠。想按经典纸本玩，请先关掉叠罚。翻转房每轮随机配对正反两面，不沿用实体牌的固定背面。",
+      sources: [],
+    },
+  ],
+  cb: [
+    {
+      section: "base", name: "明牌简单版", kind: "secondary",
+      note: "以第二版为基础：拿弃牌要明放；喊停者并列最低也记 0 分，否则另罚 10 分。本站人数上限参考五人版。",
+      sources: [
+        { title: "RulesPal ·《CABO》第二版规则转录", url: "https://www.rulespal.com/cabo/rulebook", locator: "Scoring、Expert Variant" },
+        { title: "CABO · 单副牌人数说明", url: "https://www.cabogame.com/how-to-play", locator: "Cabo FAQs · How many players can play?" },
+      ],
+    },
+    {
+      section: "variant", name: "记忆版（默认）", kind: "official",
+      note: "采用出版社的专家变体，连从弃牌堆换来的牌也扣放。换牌失败或拍错时，本站短暂亮牌再扣回。",
+      sources: [
+        { title: "Bézier Games · CABO Expert Variant", url: "https://beziergames.com/pages/cabo", locator: "CABO Expert Variant" },
+      ],
+    },
+    {
+      section: "variant", name: "固定四局", kind: "official",
+      note: "打完四局按累计分比较。出版社列为可选短赛制；本站不触发正好 100 降至 50 分。",
+      sources: [
+        { title: "Bézier Games · CABO Expert Variant", url: "https://beziergames.com/pages/cabo", locator: "CABO Expert Variant" },
+      ],
+    },
+    {
+      section: "variant", name: "两人六张", kind: "secondary",
+      note: "只在双人局可选，每人摆六张，看其中三张。参考德语版说明书的可选规则。",
+      sources: [
+        { title: "Boardgamez · Smiling Monster 德语版规则整理", url: "https://www.boardgamez.de/spiele/cabo", locator: "第 4 页可选规则整理 · Mehr als 4 Karten" },
+      ],
+    },
+    {
+      section: "variant", name: "两个对手互换", kind: "secondary",
+      note: "三人以上可用 11、12 换两位对手各一张牌，不必涉及自己。",
+      sources: [
+        { title: "Boardgamez · Smiling Monster 德语版规则整理", url: "https://www.boardgamez.de/spiele/cabo", locator: "第 4 页可选规则整理 · Swap über Kreuz" },
+      ],
+    },
+    {
+      section: "variant", name: "抢拍", kind: "community",
+      note: "借鉴民间 Cambio 的同点抢拍。本站为抢拍预留 2.5 秒，拍错默认罚一张。",
+      sources: [
+        { title: "Cambio · Snap 玩法", url: "https://cambio-game.com/rules/", locator: "Snap" },
+      ],
+    },
+    {
+      section: "variant", name: "拍别人的牌", kind: "community",
+      note: "开启抢拍后可拍对手的同点牌，成功就从自己手里给对方一张补位。",
+      sources: [
+        { title: "Cambio · Snap 玩法", url: "https://cambio-game.com/rules/", locator: "What a successful snap does" },
+      ],
+    },
+    {
+      section: "variant", name: "拍错罚两张", kind: "site",
+      note: "把抢拍失败改成罚两张。未核到对应 Kaboo 版本的原说明，按本站设置处理。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "喊停锁牌", kind: "community",
+      note: "参考 Cambio 的喊停保护。本站保护喊停者的牌不被其他人交换或代拍。",
+      sources: [
+        { title: "Cambio · How to Play", url: "https://cambiogame.com/instructions", locator: "Calling Cambio" },
+      ],
+    },
+    {
+      section: "variant", name: "平局算喊的人输", kind: "community",
+      note: "参考玩家版 Cambio 的平局处理。开启后喊停者必须独自最低，和第二版的默认计分不同。",
+      sources: [
+        { title: "evanbrierton · Cambio 玩家版规则", url: "https://github.com/evanbrierton/cambio", locator: "README · 判胜与平分" },
+      ],
+    },
+    {
+      section: "variant", name: "短局 50 分", kind: "site",
+      note: "超过 50 分即结束，不再使用正好 100 降到 50 的规则。未把这档短局当作第二版规则。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "喊错罚分", kind: "site",
+      note: "第二版另加 10 分。本站可改为 5、20 或 25 分，这三档没有统一的出版版依据。",
+      sources: [
+        { title: "RulesPal ·《CABO》第二版规则转录", url: "https://www.rulespal.com/cabo/rulebook", locator: "Scoring" },
+      ],
+    },
+  ],
+  lt: [
+    {
+      section: "base", name: "经典牌局的玩法参考", kind: "secondary",
+      note: "参考《Liar’s Bar》的虚张声势玩法及玩家整理：暗出目标牌，或揭穿上家。小丑算真牌。",
+      sources: [
+        { title: "Curve Animation · Steam《Liar’s Bar》", url: "https://store.steampowered.com/app/3097560/Liars_Bar/", locator: "About This Game" },
+        { title: "Guillaume Fortin-Debigaré · Liar’s Deck 玩法整理", url: "https://www.debigare.com/how-to-play-liars-deck-from-liars-bar-full-rules-and-variants/", locator: "Liar’s Deck" },
+      ],
+    },
+    {
+      section: "variant", name: "恶魔牌", kind: "secondary",
+      note: "参考玩家整理的 Devil 变体。至少三人在场时，有一张当轮目标牌只能单出，被揭穿会连带其他仍有手牌的玩家。",
+      sources: [
+        { title: "Guillaume Fortin-Debigaré · Liar’s Deck 玩法整理", url: "https://www.debigare.com/how-to-play-liars-deck-from-liars-bar-full-rules-and-variants/", locator: "Devil variant" },
+      ],
+    },
+    {
+      section: "variant", name: "叫骰", kind: "site",
+      note: "本站独立玩法：每人暗摇五颗骰子，轮流提高数量或同数量下提高点数，1 只算 1。",
+      sources: [],
+    },
+    {
+      section: "house", name: "人数与惩罚", kind: "site",
+      note: "纸牌局支持 2–8 人，每轮按剩余人数调整牌组，每人五张正好发完。杯子惩罚、下一轮先手及超时代打均按本站规则。",
+      sources: [],
+    },
+  ],
+  wm: [
+    {
+      section: "base", name: "本站文字麻将", kind: "site",
+      note: "摸打和吃牌参考破竹版，牌量参考「以字会友」。整句和按结构组词的思路也见于《胡来！文字麻将》；本站把不同玩法组合成 2–8 人规则。",
+      sources: [
+        { title: "破竹 · 文字麻将完整规则", url: "https://pozhu.net/games/word-mahjong/rules", locator: "开局与发牌、吃牌、特殊牌、自摸与十四字" },
+        { title: "文字麻将 · 以字会友", url: "https://text-mahjong.com/", locator: "文字组词玩法参考" },
+        { title: "《胡来！文字麻将》开发者游戏介绍", url: "https://store.steampowered.com/app/5135870/", locator: "More Than One Way to Win" },
+      ],
+    },
+    {
+      section: "variant", name: "一句话", kind: "site",
+      note: "把 14 字连成一句，可另加不占牌的标点。参考破竹版的整句胡法，本站由其他玩家投票确认。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "七小对", kind: "site",
+      note: "用 14 张牌拼出七个两字词，其他玩家投票判断。具体分组和分值按本站规则。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "三二胡", kind: "site",
+      note: "用四个三字词加一个两字词胡牌，不能用左箭头作任一词的开头。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "吃牌范围", kind: "site",
+      note: "默认只有下家能吃；也能改成谁都能吃，多人要吃时按座次先后，胡牌优先。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "特殊牌与主题字库", kind: "site",
+      note: "白板替任意字、左箭头重复前一个字的设计参考破竹版。可关闭特殊牌，也可按主题加字。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "多人续胡", kind: "site",
+      note: "5 人以上可让多位玩家陆续胡牌，名额为人数减三；已胡者仍参与投票。也可改为首位胡牌即结束。",
+      sources: [],
+    },
+    {
+      section: "house", name: "计分", kind: "site",
+      note: "一句话 2 分，其他两种各 1 分。点炮由出牌者赔；自摸翻倍，由尚在场的其他玩家各赔一次。",
+      sources: [],
+    },
+    {
+      section: "house", name: "胡牌表决", kind: "site",
+      note: "申请胡牌的人不投票，其他人同意票不少于反对票就通过。平票算通过，20 秒没投也算同意。",
+      sources: [],
+    },
+  ],
+  hw: [
+    {
+      section: "base", name: "经典", kind: "official",
+      note: "3–8 人，参考《Dixit》的说书、交图、投票和计分。三人局每人七张手牌，非说书人各交两张。",
+      sources: [
+        { title: "Libellud《Dixit》英文规则", url: "https://cdn.svc.asmodee.net/production-libellud/uploads/2022/03/DIXIT_REFRESH_RULES_US-UK-AU_BD.pdf", locator: "说书人、投票及三人规则" },
+      ],
+    },
+    {
+      section: "variant", name: "双票", kind: "official",
+      note: "3–12 人，参考《Dixit Odyssey》。每人可把两票分投两张牌，也可押在同一张上。",
+      sources: [
+        { title: "Libellud《Dixit Odyssey》英文规则", url: "https://cdn.svc.asmodee.net/production-libellud/uploads/2024/04/ODYSSEY_REFRESH_RULES_EN.pdf#page=2", locator: "第 2 页 · Voting" },
+      ],
+    },
+    {
+      section: "variant", name: "派对", kind: "official",
+      note: "6–12 人。说书人先给线索再看牌，大家猜哪张图最受欢迎，另有一张陷阱牌。",
+      sources: [
+        { title: "Libellud《Dixit Odyssey》两种变体", url: "https://cdn.svc.asmodee.net/production-libellud/uploads/2024/07/ODYSSEY_REFRESH_RULES_DECLI_EN.pdf", locator: "第 1–2 页 · Dixit Party" },
+      ],
+    },
+    {
+      section: "variant", name: "组队", kind: "official",
+      note: "8、10 或 12 人，两人一队。队友分工交牌与投票，共用分数。",
+      sources: [
+        { title: "Libellud《Dixit Odyssey》两种变体", url: "https://cdn.svc.asmodee.net/production-libellud/uploads/2024/07/ODYSSEY_REFRESH_RULES_DECLI_EN.pdf#page=3", locator: "第 3–4 页 · Dixit for Teams" },
+      ],
+    },
+    {
+      section: "house", name: "图库与结束分", kind: "site",
+      note: "本站使用自己的图库。原书按 30 分结束，本站可选 20、30 或 40 分；派对模式允许投自己交的图。",
+      sources: [],
+    },
+  ],
+  nm: [
+    {
+      section: "base", name: "经典", kind: "official",
+      note: "同时暗出、从小到大接排。放第六张的人收前五张；有人达到 66 个牛头时结束，总牛头最少者获胜。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》基础规则 04910", url: "https://blog.amigo-spiele.de/content/ap/rule/04910-GB-AmigoRule.pdf", locator: "第 1–2 页" },
+      ],
+    },
+    {
+      section: "variant", name: "自定结束分", kind: "official",
+      note: "基础说明允许事先约定其他分数。本站可选范围为 10–200。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》基础规则 04910", url: "https://blog.amigo-spiele.de/content/ap/rule/04910-GB-AmigoRule.pdf#page=2", locator: "第 2 页 · 游戏结束" },
+      ],
+    },
+    {
+      section: "variant", name: "固定轮数", kind: "official",
+      note: "基础说明允许约定轮数。本站可选 1–20 轮。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》基础规则 04910", url: "https://blog.amigo-spiele.de/content/ap/rule/04910-GB-AmigoRule.pdf#page=2", locator: "第 2 页 · 游戏结束" },
+      ],
+    },
+    {
+      section: "variant", name: "锦标赛", kind: "official",
+      note: "采用 2025 赛事的固定三轮，不按 66 分结束。本站只玩单桌，不包含多桌编排和晋级。",
+      sources: [
+        { title: "AMIGO 2025 锦标赛规则", url: "https://blog.amigo-spiele.de/wp-content/uploads/2025/08/6-nimmt_Turnierregeln_2025.pdf", locator: "第 1 页 · 参赛人数与轮数" },
+      ],
+    },
+    {
+      section: "variant", name: "专家", kind: "official",
+      note: "2–6 人公开挑牌，使用从 1 到人数乘十加四的牌。谁先挑按本站约定：首轮随机，之后顺延。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》基础规则 04910", url: "https://blog.amigo-spiele.de/content/ap/rule/04910-GB-AmigoRule.pdf#page=2", locator: "第 2 页 · Pro Variant for 2–6 Players" },
+      ],
+    },
+    {
+      section: "variant", name: "传牌", kind: "official",
+      note: "来源为 Gigamic《6 qui prend !》法文扩展所附基础变体一。每次出牌前暗传一张给下家，最后一张不传。",
+      sources: [
+        { title: "Gigamic《6 qui prend !》法文扩展规则", url: "https://www.gigamic.com/index.php?controller=attachment&id_attachment=177#page=2", locator: "第 2 页 · Faites passer !" },
+        { title: "Gigamic 官方扩展页", url: "https://www.gigamic.com/plus-de-cinq-joueurs/474-extension-6-qui-prend-3421272101320.html", locator: "Règles & liens utiles" },
+      ],
+    },
+    {
+      section: "variant", name: "可变排长", kind: "official",
+      note: "Gigamic 法文扩展所附基础变体二：每排首张多牛头牌决定后面还能接几张。",
+      sources: [
+        { title: "Gigamic《6 qui prend !》法文扩展规则", url: "https://www.gigamic.com/index.php?controller=attachment&id_attachment=177#page=2", locator: "第 2–4 页 · Des rangées à longueur variable" },
+        { title: "Gigamic 官方扩展页", url: "https://www.gigamic.com/plus-de-cinq-joueurs/474-extension-6-qui-prend-3421272101320.html", locator: "Règles & liens utiles" },
+      ],
+    },
+    {
+      section: "variant", name: "奇偶", kind: "official",
+      note: "指定排只能接对应奇偶的牌。若只剩该排可接而奇偶不合，本站按低牌处理。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》30 周年英文规则 02401", url: "https://blog.amigo-spiele.de/content/ap/rule/02401-GB-AmigoRule.pdf#page=10", locator: "第 10–11 页 · Even/Odd" },
+      ],
+    },
+    {
+      section: "variant", name: "登山", kind: "official",
+      note: "登山牌所在排改为降序接牌，收排后标记依箭头移动。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》30 周年英文规则 02401", url: "https://blog.amigo-spiele.de/content/ap/rule/02401-GB-AmigoRule.pdf#page=12", locator: "第 12–13 页 · Mountain Climbing" },
+      ],
+    },
+    {
+      section: "variant", name: "跳跃奶牛", kind: "official",
+      note: "奶牛占一个位置，往所在排接牌后会跳去另一排，可能连带收排。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》30 周年英文规则 02401", url: "https://blog.amigo-spiele.de/content/ap/rule/02401-GB-AmigoRule.pdf#page=14", locator: "第 14–15 页 · The Jumping Cow" },
+      ],
+    },
+    {
+      section: "variant", name: "数字反转", kind: "official",
+      note: "每人有一次机会反转所出牌的两位数字。本站不开放个位数反转。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》30 周年英文规则 02401", url: "https://blog.amigo-spiele.de/content/ap/rule/02401-GB-AmigoRule.pdf#page=16", locator: "第 16–17 页 · Flippin’ Digits" },
+      ],
+    },
+    {
+      section: "variant", name: "合作：击败水牛", kind: "official",
+      note: "1–6 人一起用特殊牌对抗水牛。移动牌导致目标排满时，本站把该排记给全队。",
+      sources: [
+        { title: "AMIGO《6 nimmt!》30 周年英文规则 02401", url: "https://blog.amigo-spiele.de/content/ap/rule/02401-GB-AmigoRule.pdf#page=18", locator: "第 18 页起 · Beat the Buffalo" },
+      ],
+    },
+    {
+      section: "variant", name: "行李箱", kind: "official",
+      note: "采用 AMIGO 博客的起手和传递方式：洗进最上面 20 张，持有人收排就把箱子传给左边。",
+      sources: [
+        { title: "AMIGO · 特殊牌介绍", url: "https://blog.amigo-spiele.de/2019/10/11/6nimmt-sonderkarten/", locator: "Einzelne Sonderkarte · Kofferkarte" },
+      ],
+    },
+    {
+      section: "house", name: "行李箱的计分差异", kind: "site",
+      note: "本站每轮持箱者固定多算 10 个牛头，下轮重新洗入。独立规则书则让整轮没收排的持箱者得 10 正分，下轮把箱子传给左边。",
+      sources: [
+        { title: "AMIGO · 行李箱独立规则", url: "https://blog.amigo-spiele.de/wp-content/uploads/2020/10/Kofferkarte_Regel_WEB.pdf", locator: "第 1–2 页 · Spielvorbereitung、Ende eines Durchgangs" },
+      ],
+    },
+  ],
+  tp: [
+    {
+      section: "base", name: "绘画传话", kind: "site",
+      note: "以画图、猜句子、继续传给下一人的派对玩法为基础。可对照《Telestrations》了解这类机制，本站不照搬该盒的分组或计分。",
+      sources: [
+        { title: "The Op · Telestrations 绘画传话玩法", url: "https://theop.games/products/telestrations-8-player-the-original-2nd-edition", locator: "游戏介绍" },
+      ],
+    },
+    {
+      section: "variant", name: "主题和自拟题", kind: "site",
+      note: "大家先投主题，再各自出题；主题只提供灵感，词库和出题方式按本站设计。",
+      sources: [],
+    },
+    {
+      section: "house", name: "逐本揭晓与公开投票", kind: "site",
+      note: "每本先投是否传成功，再公开投 MVP 和坑货。判断票平票标为意见不一，未投按弃权算。",
+      sources: [],
+    },
+  ],
+  itb: [
+    {
+      section: "base", name: "棋盘标准版", kind: "physical",
+      note: "采用 3–6 人谈判、组建投资团队和分红的棋盘玩法。第十笔成交起检查是否终局，第十五笔后一定结束。",
+      sources: [
+        { title: "Eagle-Gryphon Games · I’m the Boss!", url: "https://www.eagle-gryphon.com/products/im-the-boss-1", locator: "游戏说明" },
+        { title: "《I’m the Boss!》棋盘版英文规则（Gamers HQ 存档）", url: "https://gamers-hq.de/media/pdf/26/0e/cf/ITB-Rules-public.pdf", locator: "第 1–2 页及第 5 页 · End of the Game" },
+      ],
+    },
+    {
+      section: "base", name: "中文版棋盘", kind: "physical",
+      note: "交易位置、家族和分红份数按中文版实物棋盘与交易牌核对。不是双人或纯卡牌版。",
+      sources: [],
+    },
+    {
+      section: "house", name: "停止牌与谈判限时", kind: "site",
+      note: "出差、老板或雇佣牌打出后，其他人有 3 秒打停止牌。谈判持续 3 分钟无操作时按谈崩处理。",
+      sources: [],
+    },
+  ],
+  sc: [
+    {
+      section: "base", name: "标准合作", kind: "official",
+      note: "每人写四个提示，加入一张干扰卡，其他玩家合作还原摆法。首次全对额外加 2 分；否则有第二次机会。",
+      sources: [
+        { title: "Repos Production《So Clover!》英文规则", url: "https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/so-clover/sc-en01-rules-16197761427wP8d.pdf", locator: "第 1–5 页 · Association、Resolution" },
+      ],
+    },
+    {
+      section: "variant", name: "两张干扰卡", kind: "official",
+      note: "原书允许全桌统一增加干扰卡数量。本站提供一张和两张两档。",
+      sources: [
+        { title: "Repos Production《So Clover!》英文规则", url: "https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/so-clover/sc-en01-rules-16197761427wP8d.pdf#page=6", locator: "第 6 页 · Add a Challenge" },
+      ],
+    },
+    {
+      section: "house", name: "中文提示与断线", kind: "site",
+      note: "中文提示最多 8 字且不能有空格。写提示时离线满 60 秒，房主可跳过该玩家的题板，满分相应减 6 分。",
+      sources: [],
+    },
+  ],
+  fl: [
+    {
+      section: "base", name: "标准 200 分", kind: "official",
+      note: "翻到重复数字会爆牌，凑齐七个不同数字另加 15 分。乘二只翻倍数字之和。达到目标分而最高分并列时，全员加赛。",
+      sources: [
+        { title: "The Op · Flip 7（94 张版）", url: "https://theop.games/products/flip-7", locator: "游戏介绍与组件" },
+        { title: "The Op · Flip 7 官方常见问题", url: "https://theop.games/pages/flip-7-faqs", locator: "计分顺序、爆牌与平分" },
+      ],
+    },
+    {
+      section: "variant", name: "短局和长局", kind: "site",
+      note: "本站可把目标分改为 100 或 300，翻牌和行动牌处理不变。",
+      sources: [],
+    },
+    {
+      section: "house", name: "双人桌与计时", kind: "site",
+      note: "本站支持 2–10 人。超时未决定要牌或停牌时，系统替该玩家停牌。",
+      sources: [],
+    },
+  ],
+  hd: [
+    {
+      section: "base", name: "爱乐事繁中版", kind: "secondary",
+      note: "参考 2016 中文版，犯人牌随手牌转移。神犬指定的玩家自己选择弃一张；不是犯人牌时，神犬转到对方手中。",
+      sources: [
+        { title: "疯桌游 · 爱乐事繁中版开箱与规则", url: "https://phantasiatw.pixnet.net/blog/posts/7114626111", locator: "卡牌说明 · 神犬" },
+        { title: "すごろくや《犯人は踊る》游戏介绍与版次变化", url: "https://sugorokuya.jp/p/hannin-ha-odoru", locator: "日版机制与版次对照" },
+      ],
+    },
+    {
+      section: "base", name: "牌组数量", kind: "unverified",
+      note: "本站按 32 张基础牌配置，其中情报交换按 4 张处理。中文实物的这项数量仍待核对。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "进阶牌「少年」", kind: "secondary",
+      note: "替换一张目击者。开局少年与犯人私下互认，打出时没有额外效果。本站未同时加入警部。",
+      sources: [
+        { title: "疯桌游 · 爱乐事繁中版开箱与规则", url: "https://phantasiatw.pixnet.net/blog/posts/7114626111", locator: "扩充卡 · 少年" },
+        { title: "すごろくや《犯人は踊る》游戏介绍与版次变化", url: "https://sugorokuya.jp/p/hannin-ha-odoru", locator: "少年加入的版次说明" },
+      ],
+    },
+    {
+      section: "variant", name: "累计计分", kind: "secondary",
+      note: "侦探破案得 2 分、神犬破案得 3 分，犯人一方获胜时犯人与共犯各得 2 分。中文版实玩资料有 10 分赛制。",
+      sources: [
+        { title: "疯桌游 · 爱乐事繁中版开箱与规则", url: "https://phantasiatw.pixnet.net/blog/posts/7114626111", locator: "游戏结束与胜利条件" },
+        { title: "高雄庞奇 · 爱乐事繁中版开箱与计分", url: "https://punchboardgame.pixnet.net/blog/posts/9439177456", locator: "计分介绍" },
+      ],
+    },
+    {
+      section: "variant", name: "短局与单局", kind: "site",
+      note: "房主可选 5 分、10 分或只打一局。本站默认 3–5 人打到 5 分，6–8 人打到 10 分。",
+      sources: [],
+    },
+  ],
+  sp: [
+    {
+      section: "base", name: "基础版", kind: "physical",
+      note: "做把戏或给已填满的狗计分；院子里的骰点超过 7 会爆院。最先完成六只狗获胜。",
+      sources: [
+        { title: "CMYK · Spots 游戏介绍", url: "https://www.cmyk.games/collections/games/products/spots", locator: "游戏介绍" },
+        { title: "CMYK《Spots》英文说明书（存档）", url: "https://a.storyblok.com/f/166498/x/e2b57da09a/spelregels-spots.pdf#page=6", locator: "第 6–16 页 · Setup、Rolling and Placing Dice、Scoring" },
+      ],
+    },
+    {
+      section: "base", name: "狗卡与把戏判定", kind: "secondary",
+      note: "本站按 BGA 数字版整理狗卡和把戏效果，卡面文字用本站中文说明。",
+      sources: [
+        { title: "Board Game Arena · Spots 数字版规则", url: "https://en.boardgamearena.com/gamepanel?game=spots", locator: "把戏说明及数字版" },
+      ],
+    },
+    {
+      section: "variant", name: "新手组合", kind: "physical",
+      note: "采用推荐组合：固定嚎叫、打滚，再配散步、奔跑、捡球和讨食。",
+      sources: [
+        { title: "CMYK《Spots》英文说明书（存档）", url: "https://a.storyblok.com/f/166498/x/e2b57da09a/spelregels-spots.pdf#page=17", locator: "第 17–18 页 · Adoption Event" },
+      ],
+    },
+    {
+      section: "variant", name: "随机组合", kind: "physical",
+      note: "保留嚎叫和打滚，再从四种颜色各随机选一块把戏板。",
+      sources: [
+        { title: "CMYK《Spots》英文说明书（存档）", url: "https://a.storyblok.com/f/166498/x/e2b57da09a/spelregels-spots.pdf#page=17", locator: "第 17 页 · 把戏板搭配" },
+      ],
+    },
+    {
+      section: "variant", name: "单人模式", kind: "secondary",
+      note: "参考 BGA 版的虚拟对手 Aila：掷骰选择把戏板，按板面与骨头数量决定得分。和多人桌添加人机是两种玩法。",
+      sources: [
+        { title: "Board Game Arena · Spots 数字版规则", url: "https://en.boardgamearena.com/gamepanel?game=spots", locator: "Solo mode" },
+      ],
+    },
+    {
+      section: "house", name: "先手与翻板", kind: "site",
+      note: "纸本以开局埋骰比较先手，本站随机选先手。单人局若玩家用掉最后一块正面板，全部翻回且不额外放骨头。",
+      sources: [
+        { title: "CMYK《Spots》英文说明书（存档）", url: "https://a.storyblok.com/f/166498/x/e2b57da09a/spelregels-spots.pdf#page=7", locator: "第 7 页 · 步骤 5" },
+      ],
+    },
+  ],
+  dc: [
+    {
+      section: "base", name: "双队标准局", kind: "official",
+      note: "只用 4–8 人分队玩法。每队围绕四个关键词写线索，从第二轮起可尝试截获对方密码。两次截获获胜，两次失误落败。",
+      sources: [
+        { title: "Le Scorpion Masqué《Decrypto》英文规则", url: "https://www.scorpionmasque.com/sites/scorpionmasque.com/files/decrypto_en_rules_20sep2019.pdf", locator: "第 1–3 页 · 分队、线索、截获和终局" },
+        { title: "Le Scorpion Masqué · Decrypto 玩法与规则下载", url: "https://www.scorpionmasque.com/en/decrypto", locator: "游戏说明与 Download the rules" },
+      ],
+    },
+    {
+      section: "variant", name: "进阶词库", kind: "site",
+      note: "本站另编的中文词库，加入抽象概念、成语和典故。不属于实体扩展。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "混合词库", kind: "site",
+      note: "把标准词和进阶词放在一起抽取，获胜规则不变。",
+      sources: [],
+    },
+    {
+      section: "house", name: "同步解码", kind: "site",
+      note: "原书分队依次处理；本站两队同时写线索，随后同步提交本队解码和对手截获答案。",
+      sources: [],
+    },
+  ],
+  tw: [
+    {
+      section: "base", name: "图片配对", kind: "official",
+      note: "对应 Stephen Glenn 的《Qui paire gagne》。每轮用 90 秒把 11 张图配成五对，剩下一张是烂苹果；共四轮。",
+      sources: [
+        { title: "Le Scorpion Masqué《Qui paire gagne》官方介绍", url: "https://www.scorpionmasque.com/fr/qui-paire-gagne", locator: "11 张照片与 90 秒配对" },
+        { title: "《Qui paire gagne》法文规则", url: "https://www.scorpionmasque.com/sites/scorpionmasque.com/files/qpg_reglesv5_logo2016.pdf", locator: "Déroulement、Points、Pomme pourrie" },
+      ],
+    },
+    {
+      section: "house", name: "烂苹果与超时", kind: "site",
+      note: "本站至少两人选中同一张烂苹果才按人数双倍给分。时间到保留已配好的对；未完成五对时没有烂苹果分。",
+      sources: [],
+    },
+    {
+      section: "house", name: "本站图库", kind: "site",
+      note: "使用本站整理的图片池，不把本站图片数量或题材分类当作原盒配置。",
+      sources: [],
+    },
+  ],
+  dd: [
+    {
+      section: "base", name: "标准抢画", kind: "official",
+      note: "3–7 人，猜词者选号，其余人同时画。四人以上先后完成的两人分拿圆柱和骰子，按组揭画。",
+      sources: [
+        { title: "Asmodee 西班牙《Doodle Dash》规则书", url: "https://cdn.svc.asmodee.net/production-asmodeees/uploads/2023/06/Doodle_Dash_Reglamento_ES.pdf", locator: "第 1–3 页 · 准备、作画与猜词" },
+      ],
+    },
+    {
+      section: "base", name: "绘画限制", kind: "official",
+      note: "按西语说明书，不能写文字或数字，可以画箭头、音符和数学符号。",
+      sources: [
+        { title: "Asmodee 西班牙《Doodle Dash》规则书", url: "https://cdn.svc.asmodee.net/production-asmodeees/uploads/2023/06/Doodle_Dash_Reglamento_ES.pdf#page=4", locator: "第 4 页 · Símbolos" },
+      ],
+    },
+    {
+      section: "variant", name: "三人局", kind: "official",
+      note: "不用圆柱。第一名画完的玩家直接拿骰子，掷出停止面就停笔。",
+      sources: [
+        { title: "Asmodee 西班牙《Doodle Dash》规则书", url: "https://cdn.svc.asmodee.net/production-asmodeees/uploads/2023/06/Doodle_Dash_Reglamento_ES.pdf", locator: "第 1–2 页 · Partidas de 3 jugadores" },
+      ],
+    },
+    {
+      section: "variant", name: "家庭模式", kind: "official",
+      note: "把原书建议的跳过星号难词做成开关，开启后不能选星号词。",
+      sources: [
+        { title: "Asmodee 西班牙《Doodle Dash》规则书", url: "https://cdn.svc.asmodee.net/production-asmodeees/uploads/2023/06/Doodle_Dash_Reglamento_ES.pdf#page=2", locator: "第 2 页 · 面向低龄玩家的提示" },
+      ],
+    },
+    {
+      section: "house", name: "先后次序与判词", kind: "site",
+      note: "首位猜词者随机，同时抢物件按服务器收到顺序。写法不同的答案由画手投票，过半才算猜中。",
+      sources: [],
+    },
+  ],
+  nn: [
+    {
+      section: "base", name: "标准局", kind: "official",
+      note: "4–11 人轮抽忍者牌，按阶段行动。每轮存活者中位阶最高的一方获胜，荣誉累计到 10 分触发终局。",
+      sources: [
+        { title: "Brotherwise Games《Night of the Ninja》英文规则", url: "https://www.brotherwisegames.com/s/NightoftheNinjaCoreRulebook.pdf", locator: "第 1–4 页 · Setup、夜晚流程与计分" },
+        { title: "Brotherwise Games · Night of the Ninja", url: "https://www.brotherwisegames.com/night-of-the-ninja", locator: "游戏介绍与 Rulebook" },
+      ],
+    },
+    {
+      section: "base", name: "隐士与百变者", kind: "official",
+      note: "隐士遇到对手有两张未出忍者牌时随机看一张；被百变者换牌后，不能随意偷看新的流派。",
+      sources: [
+        { title: "Brotherwise Games · 官方常见问题", url: "https://www.brotherwisegames.com/s/NightOftheNinjaFAQ.pdf", locator: "第 1 页 · Mystic、Shapeshifter" },
+      ],
+    },
+    {
+      section: "variant", name: "奇数人数的浪人", kind: "official",
+      note: "奇数人数加入浪人，不隶属两派。通常只要撑过本轮就能拿一枚荣誉标记。",
+      sources: [
+        { title: "Brotherwise Games《Night of the Ninja》英文规则", url: "https://www.brotherwisegames.com/s/NightoftheNinjaCoreRulebook.pdf", locator: "第 1、4 页 · Ronin" },
+        { title: "Brotherwise Games · Night of the Ninja", url: "https://www.brotherwisegames.com/night-of-the-ninja", locator: "Rulebook" },
+      ],
+    },
+    {
+      section: "house", name: "亮牌和反应", kind: "site",
+      note: "同一阶段大家同时决定是否亮牌，统一揭晓后按数字结算。被选中时无论有没有反应牌都要确认，避免泄露手牌。",
+      sources: [],
+    },
+  ],
+  ps: [
+    {
+      section: "base", name: "奥秘小队 · 4–6 人", kind: "official",
+      note: "按《Présages》分组和出牌。回合结束时有队员只剩一张手牌，其队有机会赢下这一轮；先赢两轮的小队获胜。",
+      sources: [
+        { title: "Spiral Éditions · Présages", url: "https://www.spiraleditions.com/jeux/presages/", locator: "Les règles de Présages → 法文说明书，第 1–2 页" },
+      ],
+    },
+    {
+      section: "variant", name: "人数与分队", kind: "official",
+      note: "4 人各拿 5 张；5 人局三人队各 5 张、两人队各 4 张；6 人配成三队，各 4 张。含起始的「绝对」牌。",
+      sources: [
+        { title: "Spiral Éditions · Présages", url: "https://www.spiraleditions.com/jeux/presages/", locator: "第 1 页 Mise en place、Distribuez un nombre de cartes" },
+      ],
+    },
+    {
+      section: "house", name: "5 号「宴会」", kind: "secondary",
+      note: "有蓝牌在场时弃掉宴会。依据英文评测对牌效的说明，未以这篇评测的人数分牌表为准。",
+      sources: [
+        { title: "GeekDad · Omens 评测", url: "https://geekdad.com/2026/11/master-your-fate-in-omens/", locator: "Feast 牌例" },
+      ],
+    },
+    {
+      section: "house", name: "16 号「正义」", kind: "unverified",
+      note: "牌面未完整核实。本站按同系列牌的规律，暂作弃掉数值最低的黄色牌处理。",
+      sources: [],
+    },
+    {
+      section: "house", name: "指定出牌与交换", kind: "site",
+      note: "「梦」只指定尚未出牌且有手牌的人；「愤怒」不能退掉别人放到你面前的牌；「嫉妒」换位置不换所有者。",
+      sources: [],
+    },
+  ],
+  tc: [
+    {
+      section: "base", name: "巨嘴鸟 · 2–4 人", kind: "official",
+      note: "从三列中整列拿牌，按水果组合计分。巨嘴鸟只在牌堆后半段出现；只剩一列时结束。",
+      sources: [
+        { title: "Helvetiq · Tucano 英文说明书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/76/15/93-tucano-regle.pdf", locator: "第 1 页，准备、回合、终局和计分示例" },
+      ],
+    },
+    {
+      section: "house", name: "万能牌与水果分值", kind: "secondary",
+      note: "各类水果的计分表及万能牌处理参考 BGA 数字版。万能牌可加入尚未收集的品种，不能加入已集满的品种。",
+      sources: [
+        { title: "Board Game Arena · Tucano", url: "https://boardgamearena.com/gamepanel?game=tucano", locator: "教学与牌面；万能牌、计分表" },
+      ],
+    },
+    {
+      section: "house", name: "先手与暗牌", kind: "site",
+      note: "本站随机先手。翻成暗牌后连本人也不能查看，终局一起揭开计分。",
+      sources: [],
+    },
+  ],
+  ww: [
+    {
+      section: "base", name: "一智千金 · 2007 年第二版", kind: "official",
+      note: "七题数字估算。答案不超过正确值且最接近者胜出；全部过大时由对应的特殊格胜出。按版面赔率结算，写中胜出答案另得 3 分。",
+      sources: [
+        { title: "North Star Games · Wits & Wagers（规则书镜像）", url: "https://world-of-board-games.com.sg/docs/Wits-Wagers.pdf", locator: "第 1–3 页，答题、下注与结算" },
+      ],
+    },
+    {
+      section: "house", name: "个人赛、三人局与计时", kind: "site",
+      note: "本站为 3–7 人个人赛，3 人是本站扩展（2007 年版标示 4–20 人，可组队）。采用中文题库，作答与下注各 60 秒；终局同分并列。作答阶段每人每局最多换两题，换题后所有人重新作答。",
+      sources: [],
+    },
+  ],
+  md: [
+    {
+      section: "base", name: "喵电感应 · 3–6 人", kind: "official",
+      note: "选秘密词，争取在指定的第几条提示让人猜中。提前猜中只给猜中者分；每人轮流出题两次。",
+      sources: [
+        { title: "Cocktail Games · Maudit Mot Dit", url: "https://www.cocktailgames.com/wp-content/uploads/2022/02/Maudit_mot_dit_regles_0122_BD.pdf", locator: "法文说明书，第 1–4 页" },
+      ],
+    },
+    {
+      section: "variant", name: "猜测名额与特殊标记", kind: "official",
+      note: "5–6 人时每条提示最多 3 人猜。一条提示命中的奖励、霉运和诅咒，按说明书的特殊情形处理。",
+      sources: [
+        { title: "Cocktail Games · Maudit Mot Dit", url: "https://www.cocktailgames.com/wp-content/uploads/2022/02/Maudit_mot_dit_regles_0122_BD.pdf#page=2", locator: "第 2–4 页，猜测、特殊符号和诅咒" },
+      ],
+    },
+    {
+      section: "house", name: "打字或语音", kind: "site",
+      note: "打字时同时揭晓，字面相同自动判对，同义答案由出题人判断；语音时由出题人点选答对者。选「不猜」不占名额。",
+      sources: [],
+    },
+    {
+      section: "house", name: "中文词库与投票", kind: "site",
+      note: "本站另配中文词库、提示条数和霉运标记。「提示跑题」在揭晓后投票，每题一次；「想太久」可在题中提出。出题人挑词时可更换两个候选词，每人每局最多两次。",
+      sources: [],
+    },
+  ],
+  jx: [
+    {
+      section: "base", name: "JinxO · 九宫格", kind: "official",
+      note: "三个话题各填三个答案，轮流喊答案。恰好两个人相同有额外奖励，整行或整列还能加分。",
+      sources: [
+        { title: "Tabletoys · JinxO", url: "https://games.tabletoys.id/products/jinxo", locator: "Download Rulebook JinxO；原盒标示 4–7 人" },
+        { title: "RulesPal · JinxO 规则转录", url: "https://www.rulespal.com/jinxo/rulebook", locator: "Game Start、Bonus Points、Game End" },
+      ],
+    },
+    {
+      section: "house", name: "第八人和中文题卡", kind: "site",
+      note: "原盒标示 4–7 人，本站可到 8 人。中文题库为本站另编的 500 张卡，每卡三题；每人每局可换题卡两次。",
+      sources: [],
+    },
+    {
+      section: "house", name: "同义答案判定", kind: "site",
+      note: "字面相同自动认领，叫法不同可以自行认领。有人质疑就投票，平票按相同处理。",
+      sources: [],
+    },
+  ],
+  ba: [
+    {
+      section: "base", name: "四人版 · V1.1 Final", kind: "site",
+      note: "按本站《双黑A五十K V1.1 Final》规则稿。四人使用 52 张无王牌，持 ♦3 的人首出。默认首手必须含 ♦3，房主也可允许该玩家任意首出。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "两队与独狼", kind: "site",
+      note: "两张黑 A 分属两人，黑 A 队的最终分须比对方高至少 30 分。两张都在一人手中时为独狼，须至少得 30 分且不能末游。独狼默认看最终分，也可改看基础分。",
+      sources: [],
+    },
+    {
+      section: "house", name: "结算、连续局与计时", kind: "site",
+      note: "末游向头游缴 30 分。连续局默认开启抽牌交换，可关闭；按上局结果抽 2 张，输方基础分为 0 时抽 4 张，再等量还牌。独狼获胜时先抽完三家再依次还。出牌倒计时可关闭或设 15、30、45、60 秒，默认 45 秒。",
+      sources: [],
+    },
+  ],
+  "crime-scene": [
+    {
+      section: "base", name: "犯罪现场 · 4–12 人", kind: "official",
+      note: "参考 Deception: Murder in Hong Kong。鉴证专家用场景板给提示，调查员从公开牌中锁定一张线索和一张手段，最多三轮。",
+      sources: [
+        { title: "Grey Fox Games · Deception", url: "https://greyfoxgames.com/collections/current-games/products/deception-murder-in-hong-kong", locator: "角色及游戏概述" },
+        { title: "Deception: Murder in Hong Kong 英文规则书（RulesPal 存档）", url: "https://www.rulespal.com/rulebooks/deception-murder-hong-kong.pdf", locator: "准备、调查、简报及胜负" },
+      ],
+    },
+    {
+      section: "variant", name: "帮凶与目击者", kind: "official",
+      note: "原版 6 人起可加入帮凶和目击者。本站 4–5 人不加，6–12 人固定两者都加；破案后凶手方仍可指认目击者。",
+      sources: [
+        { title: "Grey Fox Games · 身份说明", url: "https://greyfoxgames.com/collections/current-games/products/deception-murder-in-hong-kong", locator: "The Accomplice、The Witness" },
+      ],
+    },
+    {
+      section: "variant", name: "每类发 3、4 或 5 张", kind: "official",
+      note: "标准各发 4 张，改为 3 张对调查员更容易，改为 5 张更难。",
+      sources: [
+        { title: "Deception: Murder in Hong Kong 英文规则书（RulesPal 存档）", url: "https://www.rulespal.com/rulebooks/deception-murder-hong-kong.pdf#page=5", locator: "第 5 页 · Adjusting the Difficulty" },
+        { title: "RulesPal · 犯罪现场英文规则转录", url: "https://www.rulespal.com/deception-murder-hong-kong/rulebook", locator: "Adjusting the Difficulty" },
+      ],
+    },
+    {
+      section: "variant", name: "六块特殊事件板", kind: "official",
+      note: "默认关闭。开启后，在第一轮搜证后把事件板洗入场景牌堆，第二、三轮才可能出现。",
+      sources: [
+        { title: "Deception: Murder in Hong Kong 英文规则书（RulesPal 存档）", url: "https://www.rulespal.com/rulebooks/deception-murder-hong-kong.pdf#page=5", locator: "第 5 页 · Event Tiles" },
+        { title: "RulesPal · 犯罪现场英文规则转录", url: "https://www.rulespal.com/deception-murder-hong-kong/rulebook", locator: "Components 与 Event Tiles" },
+      ],
+    },
+    {
+      section: "variant", name: "六种事件效果", kind: "secondary",
+      note: "秘密证供、有据可寻、扭转局势、错误信息、证据排除、倒数计时可对照中文玩家整理。扭转局势的额外机会给上局破案者；倒数计时仍允许本轮简报时破案。",
+      sources: [
+        { title: "童教桌遊研究院 · 犯罪現場", url: "https://mj9981168.pixnet.net/blog/posts/8229053053", locator: "特殊事件图板效果；具体线上执行另按本站裁定" },
+      ],
+    },
+    {
+      section: "house", name: "专家、夜晚与反杀", kind: "site",
+      note: "房主可指定鉴证专家。无帮凶时凶手选牌限 60 秒；有帮凶时限 3 分钟，两人可私聊并推荐牌，由凶手确认。反杀限 60 秒。",
+      sources: [],
+    },
+    {
+      section: "house", name: "简报与破案机会", kind: "site",
+      note: "从专家左侧顺时针简报，每人 120 秒，可延长一次 30 秒。好人徽章用完立即结束；被排除的线索不能指认，坏人提交真实答案会被私下拦截。",
+      sources: [],
+    },
+  ],
+  ma: [
+    {
+      section: "base", name: "魔法运动员 · 四场赛", kind: "official",
+      note: "按 CMYK 新版规则蛇形选秀、掷骰移动、结算选手能力和名次，四场后比较总分。",
+      sources: [
+        { title: "CMYK · Magical Athlete 英文说明书（玩家站镜像）", url: "https://johnnlds.github.io/Magical-Athlete-Racers/officialrules.pdf#page=11", locator: "第 11–19、22–27 页" },
+        { title: "CMYK · Magical Athlete", url: "https://www.cmyk.games/products/magical-athlete", locator: "基础版介绍及人数" },
+      ],
+    },
+    {
+      section: "variant", name: "一代、二代与混合选手池", kind: "official",
+      note: "Second Wind 可独立玩，也能和一代合用。本站可选仅一代、仅二代或混合，每代 36 名。",
+      sources: [
+        { title: "CMYK · Second Wind", url: "https://www.cmyk.games/products/magical-athlete-second-wind", locator: "组合说明" },
+        { title: "CMYK · Magical Athlete 英文说明书（玩家站镜像）", url: "https://johnnlds.github.io/Magical-Athlete-Racers/officialrules.pdf#page=20", locator: "第 20 页 Combining Boxes" },
+      ],
+    },
+    {
+      section: "variant", name: "二代选手能力", kind: "community",
+      note: "二代角色的技能文字依据玩家整理的 Second Wind 分类，疑难互动另按本站裁定。未将玩家自创 Extra Mile 算进二代。",
+      sources: [
+        { title: "Magical Athlete Racers · 选手资料库", url: "https://johnnlds.github.io/Magical-Athlete-Racers/?v=13", locator: "Second Wind 分类" },
+      ],
+    },
+    {
+      section: "variant", name: "扭扭赛道与螺旋世界", kind: "physical",
+      note: "赛道名称和组合方式见说明书；格位、捷径与 13 张扭扭事件另按实物照片及本站逐项裁定。可在开局前自选四场地图，也可重复。",
+      sources: [
+        { title: "CMYK · Magical Athlete 英文说明书（玩家站镜像）", url: "https://johnnlds.github.io/Magical-Athlete-Racers/officialrules.pdf#page=20", locator: "第 20 页，组合赛道示例" },
+      ],
+    },
+    {
+      section: "variant", name: "同时到达的能力", kind: "community",
+      note: "项目按设计师在 BGG 发布的 2026 年 8 月修订处理：多名选手同时到达时，不触发特定的停格能力。",
+      sources: [
+        { title: "Alex Hague · 规则更新（BGG 论坛）", url: "https://boardgamegeek.com/thread/3754599/a-couple-august-2026-rules-updates/page/1", locator: "首帖第 1 项及补充回复；原站可能要求验证或登录" },
+      ],
+    },
+    {
+      section: "variant", name: "双人、扩至八人和随机发选手", kind: "site",
+      note: "实体版标示 2–6 人。本站支持 2–8 人，每人每场只派一名，双人也如此；不开放两人及三人双选手规则。可跳过选秀，随机发每人四名不同选手。",
+      sources: [
+        { title: "CMYK · Magical Athlete 英文说明书（玩家站镜像）", url: "https://johnnlds.github.io/Magical-Athlete-Racers/officialrules.pdf#page=28", locator: "第 28 页，双人与三人双选手规则对照" },
+      ],
+    },
+    {
+      section: "variant", name: "随机赛程和自定奖牌分值", kind: "site",
+      note: "四场可以随机安排，允许重复赛道。每场默认金牌 3 分、银牌 1 分。房主可在开局前逐场调整，金银牌均可设为 0–20 分。",
+      sources: [],
+    },
+    {
+      section: "house", name: "连锁与事件裁定", kind: "site",
+      note: "扭扭事件按本局牌堆不放回；多名军师各自预测。后退经过香蕉也会触发香蕉，不套用到其他选手的经过能力。僵局只在完整状态重复且没有可解选择时结束，保留已得分和已冲线者名次。",
+      sources: [],
+    },
+  ],
+  sk: [
+    {
+      section: "base", name: "骷髅王 · 经典计分", kind: "official",
+      note: "按 2021 版规则，每轮先报墩数，再按吃到的墩和奖励计分。标准赛程从每人 1 张增至 10 张。",
+      sources: [
+        { title: "Grandpa Beck’s Games · Skull King", url: "https://www.grandpabecksgames.com/pages/skull-king", locator: "Rulebooks → English；Card Hierarchy、Bonus Points" },
+      ],
+    },
+    {
+      section: "variant", name: "双人及 7–8 人", kind: "official",
+      note: "双人多发一手给灰胡子幽灵，不计它的分。多人局牌不够时，用能平均发出的最大张数继续。",
+      sources: [
+        { title: "Grandpa Beck’s Games · Skull King", url: "https://www.grandpabecksgames.com/pages/skull-king", locator: "英文规则书，Two Players、7–8 Players" },
+      ],
+    },
+    {
+      section: "variant", name: "无赖计分与霰弹／炮弹", kind: "official",
+      note: "无赖计分另有差一墩的规则；开启炮弹后每轮可选霰弹或炮弹。战利品奖励仍要求双方都猜中。",
+      sources: [
+        { title: "Grandpa Beck’s Games · Skull King", url: "https://www.grandpabecksgames.com/pages/skull-king", locator: "Rascal Scoring 与 FAQ 的 Loot、Cannonball 条目" },
+      ],
+    },
+    {
+      section: "variant", name: "克拉肯、白鲸、战利品", kind: "official",
+      note: "三种牌可分别启用。两只巨兽同墩以后出的为准；战利品按结盟规则结算。",
+      sources: [
+        { title: "Grandpa Beck’s Games · Skull King", url: "https://www.grandpabecksgames.com/pages/skull-king", locator: "Advanced Rules；FAQ 巨兽相遇、战利品" },
+      ],
+    },
+    {
+      section: "variant", name: "五名海盗的专属能力", kind: "official",
+      note: "用指定海盗赢墩后才能立即发动。最后一墩按出版社 FAQ，只允许巨人哈利发动。",
+      sources: [
+        { title: "Grandpa Beck’s Games · Skull King", url: "https://www.grandpabecksgames.com/pages/skull-king", locator: "Pirate Abilities 与 FAQ 第一问" },
+      ],
+    },
+    {
+      section: "variant", name: "另外五种赛程", kind: "official",
+      note: "四平八稳、直接开打、速战速决、全舷齐射、漩涡分别调整每轮发牌数与轮数，来自规则书的替代赛程。",
+      sources: [
+        { title: "Grandpa Beck’s Games · Skull King", url: "https://www.grandpabecksgames.com/pages/skull-king", locator: "英文规则书，Even Keeled 至 Whirlpool" },
+        { title: "2021 版规则书存档（第三方托管）", url: "https://www.scribd.com/document/748148182/Sk-Rulebook-Optimized-1", locator: "Even Keeled / Skip to the Brawl / Swift-n-Salty Skirmish / Broadside Barrage / Whirlpool" },
+      ],
+    },
+    {
+      section: "house", name: "边界判定", kind: "site",
+      note: "白鲸生效时只保留 14 号奖励；幽灵领牌后由本轮先手再出。终局同分并列，不加赛。",
+      sources: [],
+    },
+  ],
+  du: [
+    {
+      section: "base", name: "反转王牌 · 3–5 人", kind: "official",
+      note: "按人数选牌，组合被压时收回并转向。先出完者得 2 分，第二名得 1 分；标准目标是 4 分。",
+      sources: [
+        { title: "Asmodee · dnup 意大利语说明书", url: "https://cdn.svc.asmodee.net/production-asmodeeit/uploads/2026/05/Dnup_ITA.pdf", locator: "第 1–2 页，按人数选牌、行动及结算" },
+        { title: "dnup · 官方教学与问答", url: "https://www.dnup.game/en/how-to-play/", locator: "How to play、FAQ 终局" },
+      ],
+    },
+    {
+      section: "variant", name: "双人对局", kind: "official",
+      note: "使用 26 张，每人 13 张，两个区域共用一手牌。依次处理两个区域，先赢两轮者胜。",
+      sources: [
+        { title: "Asmodee · dnup 意大利语说明书", url: "https://cdn.svc.asmodee.net/production-asmodeeit/uploads/2026/05/Dnup_ITA.pdf#page=2", locator: "第 2 页，Partite con 2 giocatori" },
+      ],
+    },
+    {
+      section: "variant", name: "六人局与短局", kind: "site",
+      note: "六人局沿用四人牌组，36 张每人 6 张。3–6 人可把目标改为 3 分；六人和 3 分目标都是本站加的。",
+      sources: [],
+    },
+    {
+      section: "house", name: "出完后的牌与朝向", kind: "site",
+      note: "每张牌发出时独立随机朝向。出完者留下的组合若被压就直接弃掉，不回到本轮；有人达标立即结束。",
+      sources: [],
+    },
+  ],
+  bf: [
+    {
+      section: "base", name: "魔王试炼 · 2–4 人合作", kind: "official",
+      note: "按 Boss Fighters QR 基础盒的战斗和战役流程。教学关后还有 10 关；本站没有把扩展和季节魔王算入基础盒。",
+      sources: [
+        { title: "Pegasus Spiele · Boss Fighters QR 英文规则书", url: "https://pegasus.de/en/NetiMedia/download?mediaId=01992eb4634a7c1393b36968b0944a73", locator: "第 1–3 页，战役开始；第 4–9 页，战斗与物品" },
+      ],
+    },
+    {
+      section: "variant", name: "战役", kind: "official",
+      note: "通关后解锁下一关，升级英雄并选战利品。本站以冒险团存档码延续战役。",
+      sources: [
+        { title: "Pegasus Spiele · Boss Fighters QR 英文规则书", url: "https://pegasus.de/en/NetiMedia/download?mediaId=01992eb4634a7c1393b36968b0944a73", locator: "战役进展、战斗间准备与战利品章节" },
+      ],
+    },
+    {
+      section: "variant", name: "自由挑战与难度", kind: "site",
+      note: "自由挑战可直接选关。新手、进阶、专业、疯狂四档在本站分别调整生命、攻击和护盾；倍率是本站平衡设置。",
+      sources: [],
+    },
+    {
+      section: "house", name: "魔王数值与卡牌细节", kind: "unverified",
+      note: "实体版需要配套应用。部分生命值依据实玩画面，其他伤害、护盾、部分卡牌与技能按本站测试调整或尚未核全，不等同原应用。",
+      sources: [
+        { title: "Pegasus Spiele · Boss Fighters QR 英文规则书", url: "https://pegasus.de/en/NetiMedia/download?mediaId=01992eb4634a7c1393b36968b0944a73", locator: "第 3 页，配套应用说明" },
+      ],
+    },
+  ],
+  ta: [
+    {
+      section: "base", name: "我们之中的威胁 · 4–8 人", kind: "official",
+      note: "按英文规则书的飞船资源、暗置行动、结算、放逐和胜负流程。伤害牌使用规则书所列的 15 张，不沿用中文模组的重复牌。",
+      sources: [
+        { title: "The Menace Among Us · 英文规则书 v1（BGG 存档）", url: "https://boardgamegeek.com/filepage/179652/menace-rulebook-v1", locator: "第 3–8 页；原站可能要求验证或登录" },
+        { title: "Steam 创意工坊 · 中文卡牌及脚本翻译", url: "https://steamcommunity.com/sharedfiles/filedetails/?id=2632676385", locator: "玩家整理的 TTS 模组，仅用于交叉核对" },
+      ],
+    },
+    {
+      section: "variant", name: "身份与角色配置", kind: "community",
+      note: "4 人有一名内鬼，5–8 人有两名；6 人起加入圣人，7 人起再加入胆小鬼。各人数的起始氧气不同，角色和伤害牌另对照中文模组。",
+      sources: [
+        { title: "The Menace Among Us · 英文规则书 v1（BGG 存档）", url: "https://boardgamegeek.com/filepage/179652/menace-rulebook-v1", locator: "第 3–8 页；原站可能要求验证或登录" },
+        { title: "Steam 创意工坊 · 中文卡牌及脚本翻译", url: "https://steamcommunity.com/sharedfiles/filedetails/?id=2632676385", locator: "玩家整理的 TTS 模组，仅用于交叉核对" },
+      ],
+    },
+    {
+      section: "variant", name: "基础与进阶", kind: "community",
+      note: "基础按阵营结算；进阶还要核对身份牌上的个人目标。胆小鬼的目标变化按身份卡与本站裁定处理。",
+      sources: [
+        { title: "The Menace Among Us 中文模组", url: "https://steamcommunity.com/sharedfiles/filedetails/?id=2632676385", locator: "身份牌个人目标；英文规则书第 8 页胜负条件另作对照" },
+        { title: "The Menace Among Us · 英文规则书 v1（BGG 存档）", url: "https://boardgamegeek.com/filepage/179652/menace-rulebook-v1", locator: "第 3–8 页；原站可能要求验证或登录" },
+      ],
+    },
+    {
+      section: "house", name: "伤害与冲突结算", kind: "site",
+      note: "第二处伤的应对先结算，轮末再按顺序判定死亡。脑震荡由本人选弃至两张；辐射灼伤仅在持有者担任领袖时触发。",
+      sources: [],
+    },
+  ],
+  kb: [
+    {
+      section: "base", name: "卡里巴湖 · 个人战", kind: "official",
+      note: "桌面同种动物达到三张时赶走最接近的较小动物，老鼠只赶大象。本站按单局比较收牌数，不打建议的三局累计赛。",
+      sources: [
+        { title: "Helvetiq · Kariba 英文规则书（镜像）", url: "https://majlis-shabab.qa/wp-content/uploads/2024/11/Kariba_Rules_EN.pdf", locator: "第 1 页，个人战" },
+        { title: "Helvetiq · Kariba", url: "https://helvetiq.com/products/kariba", locator: "当前商品页标示 2–4 人" },
+      ],
+    },
+    {
+      section: "variant", name: "五人个人战", kind: "secondary",
+      note: "人数资料有差异：现行商品页标 2–4 人，另一份规则整理标 2–5 人。本站采用后者上限。",
+      sources: [
+        { title: "RulesPal · Kariba 规则转录", url: "https://www.rulespal.com/kariba/rulebook", locator: "Game Info：2–5 人" },
+        { title: "Helvetiq · Kariba", url: "https://helvetiq.com/products/kariba", locator: "Key facts" },
+      ],
+    },
+    {
+      section: "variant", name: "4、6、8 人组队", kind: "site",
+      note: "本站双人一队，队友交叉入座，4、6、8 人分别用 64、96、128 张牌。队友合计分，终局补完当前一圈。5 人只能个人战，7 人无对应配置。",
+      sources: [],
+    },
+    {
+      section: "house", name: "计时与平分", kind: "site",
+      note: "可选不限时、30 秒或 60 秒。超时自动打出数值最小的一张，最高分相同者并列获胜。",
+      sources: [],
+    },
+  ],
+  nd: [
+    {
+      section: "base", name: "脑洞量表 · 合作玩法", kind: "official",
+      note: "按法语版 Top Ten 基础规则，4–8 人每人有一个秘密数字，按主题作答并排序。全队合玩五轮，不排个人名次。",
+      sources: [
+        { title: "Cocktail Games · Top Ten 法文规则", url: "https://www.cocktailgames.com/wp-content/uploads/2020/01/Top_ten_regles_BD.pdf", locator: "第 1–3 页，基础规则和例子" },
+      ],
+    },
+    {
+      section: "variant", name: "九人规则", kind: "official",
+      note: "仍用 8 枚标记；队长不拿数字、不作答，只判断其余八人的顺序。",
+      sources: [
+        { title: "Cocktail Games · Top Ten 法文规则", url: "https://www.cocktailgames.com/wp-content/uploads/2020/01/Top_ten_regles_BD.pdf#page=3", locator: "第 3 页 Règle à 9 joueurs" },
+      ],
+    },
+    {
+      section: "variant", name: "专家变体", kind: "official",
+      note: "队长改猜每位队友的确切数字，最后队友一起猜队长的数字。本站仅为 4–8 人提供，默认关闭。",
+      sources: [
+        { title: "Cocktail Games · Top Ten 法文规则", url: "https://www.cocktailgames.com/wp-content/uploads/2020/01/Top_ten_regles_BD.pdf#page=4", locator: "第 4 页 Variante experts" },
+      ],
+    },
+    {
+      section: "house", name: "先排序再揭晓", kind: "site",
+      note: "纸面规则逐个指定、立即翻开。本站基础玩法先锁定完整顺序，再依次揭晓，不能根据上一张结果重新排序。",
+      sources: [
+        { title: "Cocktail Games · Top Ten 法文规则", url: "https://www.cocktailgames.com/wp-content/uploads/2020/01/Top_ten_regles_BD.pdf", locator: "第 1 页，第 4 步对照" },
+      ],
+    },
+    {
+      section: "variant", name: "中文题目、尺度与提醒", kind: "site",
+      note: "题库按中文口头作答另编。「普通／放开」是本站筛选方式。房主可指定首任队长，并选择不限时或 60／120 秒提醒，到时仍能操作。队长选题时可一次换掉两道候选题，每人每局最多两次。",
+      sources: [],
+    },
+  ],
+  ss: [
+    {
+      section: "base", name: "汽水走私犯 · 3–8 人", kind: "official",
+      note: "按 Bitewing Games 版本秘密装箱、出示贿赂、检查和逮捕。3–4 人每人当两次警长，5–8 人各一次。",
+      sources: [
+        { title: "Bitewing Games · Soda Smugglers", url: "https://bitewinggames.com/soda-smugglers/", locator: "游戏介绍与 Download the Rulebook Here" },
+        { title: "Bitewing Games · Soda Smugglers（零售商存档）", url: "https://gamers-hq.de/media/pdf/6c/4e/7b/Soda_Smugglers_Rules_Small.pdf#page=2", locator: "第 2–7 页" },
+      ],
+    },
+    {
+      section: "variant", name: "随机事件", kind: "official",
+      note: "可选八张事件牌，默认关闭。开启后每轮一张，仅当轮有效，不放回。",
+      sources: [
+        { title: "Bitewing Games · Soda Smugglers（规则书镜像）", url: "https://gamers-hq.de/media/pdf/6c/4e/7b/Soda_Smugglers_Rules_Small.pdf#page=7", locator: "第 7 页，随机事件与 FAQ" },
+      ],
+    },
+    {
+      section: "variant", name: "八张事件的具体效果", kind: "physical",
+      note: "生日礼物、假日狂欢、领导视察、破釜沉舟、贪得无厌、铁面无私、起早贪黑、缉私犬长依据中文版实物卡面；部分例外另参英语说明书。",
+      sources: [
+        { title: "英文规则书（镜像）", url: "https://gamers-hq.de/media/pdf/6c/4e/7b/Soda_Smugglers_Rules_Small.pdf#page=7", locator: "第 7 页 Birthday、Holiday Season、Sniffer Dog；其余据中文实物卡" },
+      ],
+    },
+    {
+      section: "house", name: "支付不足与事件边界", kind: "site",
+      note: "瓶盖不够时有多少付多少，不记负分。贪得无厌只能在受贿阶段开始时选；缉私犬长沿用同一旅客只能检查一次的限制。",
+      sources: [],
+    },
+    {
+      section: "house", name: "首任警长与计时", kind: "site",
+      note: "房主可指定首任警长或随机选，代替现场确认谁最近喝过汽水。可选不限时、60 秒或 120 秒。",
+      sources: [],
+    },
+  ],
+  rk: [
+    {
+      section: "base", name: "拉密 · 经典 106 张", kind: "official",
+      note: "2–4 人，首次破冰只用手牌凑足 30 分，之后可以重组桌面。回合末所有牌组必须合法。",
+      sources: [
+        { title: "Rummikub · 英文规则书", url: "https://rummikub.com/wp-content/uploads/2019/12/2600-English.pdf", locator: "第 1–4 页，Classic 准备、破冰、重组和计分" },
+        { title: "Rummikub Classic · 另一版英文说明书", url: "https://rummikub.com/wp-content/uploads/2025/06/4600-0236-0013-EN-_rummikub-Classic.pdf", locator: "破冰与百搭牌章节" },
+      ],
+    },
+    {
+      section: "variant", name: "XP · 160 张", kind: "official",
+      note: "5–6 人用 XP 牌组，每种数字每色三张，另有四张百搭牌。不是 Twist 版。",
+      sources: [
+        { title: "Rummikub XP · 官方版本介绍", url: "https://rummikub.com/product/rummikub-xp/", locator: "人数说明" },
+        { title: "Rummikub · 英文规则书", url: "https://rummikub.com/wp-content/uploads/2019/12/2600-English.pdf", locator: "第 1 页，Contents for Rummikub XP/Mini XP" },
+      ],
+    },
+    {
+      section: "house", name: "回合计时与罚摸", kind: "site",
+      note: "可选不限时、100 秒或 200 秒。本站超时或确认非法均还原桌面并罚摸 3 张；纸质版普通超时只摸 1 张。",
+      sources: [
+        { title: "Rummikub · 英文规则书", url: "https://rummikub.com/wp-content/uploads/2019/12/2600-English.pdf", locator: "第 4 页，Time Limit 与 Penalties 对照" },
+      ],
+    },
+    {
+      section: "house", name: "约定局数", kind: "site",
+      note: "本站直接按小局数设置赛程，先比较胜局数，再比较累计分。同一回合释放的百搭牌须用回新组合，并打出至少一张自己的手牌。",
+      sources: [
+        { title: "Rummikub · 英文规则书", url: "https://rummikub.com/wp-content/uploads/2019/12/2600-English.pdf", locator: "第 1、3–4 页，轮次、Joker 与排名" },
+      ],
+    },
+  ],
+  xb: [
+    {
+      section: "base", name: "瞎掰王 · 台湾繁体版", kind: "official",
+      note: "参考《9upper 瞎掰王》。一位「想想」负责判断，一位老实人看真实解释，其他人即兴编答案。不采用《看图掰》的玩法。",
+      sources: [
+        { title: "狗吠火车 · 台湾版发行说明", url: "https://www.zeczec.com/projects/TW-9upper", locator: "「這款遊戲怎麼玩」及步骤图" },
+      ],
+    },
+    {
+      section: "variant", name: "初始分与指认得分", kind: "secondary",
+      note: "台湾版公开开箱资料记载每人 3 分起步。题目分 1、2、3 分。认出老实人则双方得分；指错则仅被指认的瞎掰人得分。计分依据为玩家整理。",
+      sources: [
+        { title: "龐奇桌遊 · 9 upper 繁体中文版", url: "https://punchboardgame.blogspot.com/2023/06/9-upper-by.html", locator: "开箱与规则介绍" },
+        { title: "2E 愛玩芝麻事 · 瞎掰王", url: "https://joaoio.pixnet.net/blog/posts/17340213389", locator: "指证、得分与质疑" },
+      ],
+    },
+    {
+      section: "variant", name: "第十人与局数", kind: "site",
+      note: "台湾版资料为 3–9 人，本站扩至 10 人。每人轮流当「想想」一次，房主可改为两圈；并列最高分共同获胜。",
+      sources: [
+        { title: "龐奇桌遊 · 台湾版开箱", url: "https://punchboardgame.blogspot.com/2023/06/9-upper-by.html", locator: "实体版人数对照；十人和局数设置为本站规则" },
+      ],
+    },
+    {
+      section: "house", name: "质疑与禁言", kind: "site",
+      note: "每轮仅可质疑一次。猜中瞎掰人，想想加 1、对方减 1；误中老实人，想想减 3。可为负分，和指认分叠加。禁言不公开身份，仍能被指认。",
+      sources: [],
+    },
+    {
+      section: "house", name: "题目与提醒", kind: "site",
+      note: "房主可选择题目分类。认识词条时可申请换词，由房主确认；身份和积分不变。发言可选不提醒、30 秒或 60 秒提醒；娱乐互动不计分。",
+      sources: [],
+    },
+  ],
+  wt: [
+    {
+      section: "base", name: "女巫镇 · 标准版第 15 次印刷", kind: "official",
+      note: "依据 Salem 1692 标准版，不混用豪华版。由系统主持黎明、白天审判、阴谋和夜晚；人物公开，审判牌隐藏。",
+      sources: [
+        { title: "Façade Games · Salem 1692 标准版", url: "https://www.facadegames.com/files/rulebooks/salem-1692-rulebook-english.pdf#page=3", locator: "第 3–7 页，准备、白天、阴谋及夜晚" },
+      ],
+    },
+    {
+      section: "variant", name: "4–12 人配牌", kind: "official",
+      note: "4–7 人每人 5 张审判牌，8–9 人各 4 张，10–12 人各 3 张。4–5 人放 1 张女巫牌，6 人起放 2 张；各一张警长牌。",
+      sources: [
+        { title: "Façade Games · Salem 1692 标准版", url: "https://www.facadegames.com/files/rulebooks/salem-1692-rulebook-english.pdf#page=3", locator: "第 3 页，人数与审判牌配置表" },
+      ],
+    },
+    {
+      section: "variant", name: "行动牌的具体配比", kind: "community",
+      note: "标准版确认共 59 张行动牌，但书中未逐类列数。本站暂按 2020 年社区整理分配，其中指控 35 张、证据 5 张；不是第 15 印逐项确认值。",
+      sources: [
+        { title: "Façade Games · Salem 1692 标准版", url: "https://www.facadegames.com/files/rulebooks/salem-1692-rulebook-english.pdf#page=2", locator: "第 2 页，配件总数；第 16 页，情侣牌" },
+        { title: "Mafiascum · Salem 1692 论坛整理", url: "https://forum.mafiascum.net/viewtopic.php?f=63&t=84271", locator: "2020 年帖子，行动牌清单" },
+      ],
+    },
+    {
+      section: "house", name: "自动主持与身份流转", kind: "site",
+      note: "系统随机派一名人物，不开两选一。阴谋时系统从左邻的暗牌中随机取一张；多名玩家同时成为最后感染者时，个人都判负，阵营胜负另计。",
+      sources: [],
+    },
+    {
+      section: "house", name: "人物与牌堆裁定", kind: "site",
+      note: "裁缝每种能力的限额单独计；女仆保留黑猫或情侣牌但免除其不利效果。牌堆不够时只抽现有牌，夜晚仍照常处理。",
+      sources: [],
+    },
+  ],
+  fa: [
+    {
+      section: "base", name: "纽约伪画家 · 轮流一笔", kind: "official",
+      note: "参考 Oink Games 的实体版：每人每次只画一笔，共两圈，之后投票。伪画家被抓后仍可猜题翻盘。",
+      sources: [
+        { title: "Oink Games · A Fake Artist Goes to New York", url: "https://oinkgames.com/en/games/analog/a-fake-artist-goes-to-new-york/", locator: "5–10 人版，玩法步骤 1–6" },
+      ],
+    },
+    {
+      section: "variant", name: "3–10 人自动主持", kind: "site",
+      note: "原版为 5–10 人，含真人出题者。本站由大家投票选分类，系统抽词，不设和伪画家同队的真人主持，因而可从 3 人开局。",
+      sources: [
+        { title: "Oink Games · A Fake Artist Goes to New York", url: "https://oinkgames.com/en/games/analog/a-fake-artist-goes-to-new-york/", locator: "5–10 人版，玩法步骤 1–6" },
+      ],
+    },
+    {
+      section: "house", name: "落笔、平票和翻盘", kind: "site",
+      note: "每笔限 30 秒，抬手即结束。伪画家必须单独获最高票才算被抓；平票算逃脱。被抓后可先看画，再从备选词中猜题。",
+      sources: [],
+    },
+  ],
+  rr: [
+    {
+      section: "base", name: "眼疾手快 · 2–6 人", kind: "site",
+      note: "依据本站 2026 年 10 月 21 日规则稿。先找颜色与物品匹配的目标；没有匹配项时，点颜色和形状都没出现的那个。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "目标分与连续抢答", kind: "site",
+      note: "房主设置 1–50 分，默认 5 分。每图最多 15 秒，第一个答对者加 1 分；每次点错扣 1 分，可扣到负分并继续抢答。",
+      sources: [],
+    },
+  ],
+  dm: [
+    {
+      section: "base", name: "请留遗言 · 推理流程", kind: "official",
+      note: "以心火 GAMES 的 Dying Message 规则及实物说明为依据。通过真、假遗言推理，经过投票、辩解与再投票决定处决对象。实体说明列 4–15 人，本站开放 4–10 人。",
+      sources: [
+        { title: "心火 GAMES · ダイイングメッセージ 日文规则", url: "https://www.synkagames.jp/_files/ugd/7f318b_121e099419c545d5a0ca7287d2b67f91.pdf", locator: "第 1–5 页，人数、流程与胜负" },
+        { title: "心火 GAMES · 游戏介绍", url: "https://www.synkagames.jp/dyingmessage", locator: "盒内组成与说明书" },
+      ],
+    },
+    {
+      section: "variant", name: "角色配置与证据牌", kind: "physical",
+      note: "本站按实物规则资料及已有牌库配置，房主可在同类中换角色，开局随机分配。本站证据库与日文说明书标示的数量不同，未认定是同一印次。",
+      sources: [
+        { title: "心火 GAMES · ダイイングメッセージ 日文规则", url: "https://www.synkagames.jp/_files/ugd/7f318b_121e099419c545d5a0ca7287d2b67f91.pdf#page=2", locator: "第 2、5–8 页，配件、角色与问答" },
+      ],
+    },
+    {
+      section: "house", name: "人数与阵营名额", kind: "site",
+      note: "4–7 人有 1 名杀手，8–10 人有 2 名；6、7、9、10 人局另加 1 名有罪同伙。换角色不能改变杀手和有罪阵营总人数。",
+      sources: [],
+    },
+    {
+      section: "house", name: "多人死亡的真遗言", kind: "site",
+      note: "连环杀手同轮杀死多人时按顺序分别选，不合选一张。人质与连带死亡的邻座同组，灵魂伴侣连带死亡者不选。",
+      sources: [
+        { title: "心火 GAMES · ダイイングメッセージ 日文规则", url: "https://www.synkagames.jp/_files/ugd/7f318b_121e099419c545d5a0ca7287d2b67f91.pdf#page=3", locator: "第 3、6–7 页，多人死亡及角色能力对照" },
+      ],
+    },
+    {
+      section: "house", name: "同组悄悄话", kind: "site",
+      note: "杀手选目标或假遗言、同组死者选真遗言时可私下商量。每人每阶段最多 2 句，每句 20 字。",
+      sources: [],
+    },
+  ],
+  dbd: [
+    {
+      section: "base", name: "黎明杀机 · 实体桌游基础版", kind: "official",
+      note: "依据 Level 99 Games 的桌游，非电子游戏。采用人物板上的固有技能与基础版地图，角色和道具另核对中文零售实物。",
+      sources: [
+        { title: "Level 99 Games · Dead by Daylight 桌游规则", url: "https://cdn.shopify.com/s/files/1/0277/6724/2855/files/DBD_Board_Game_Rulebook.pdf#page=3", locator: "第 3–18 页，组件、准备、行动与问答；第 19 页 Adept" },
+        { title: "Level 99 Games · 基础盒", url: "https://www.level99games.com/products/dead-by-daylight-the-board-game", locator: "Standard Edition 组件和人数" },
+      ],
+    },
+    {
+      section: "variant", name: "3–5 人兼控", kind: "official",
+      note: "始终是一名杀手对四名逃生者。4 人时一位玩家兼控两名；3 人时两位逃生者玩家各控两名。同一玩家兼控的角色共用移动牌。",
+      sources: [
+        { title: "Level 99 Games · Dead by Daylight 桌游规则", url: "https://cdn.shopify.com/s/files/1/0277/6724/2855/files/DBD_Board_Game_Rulebook.pdf#page=19", locator: "第 19 页，3–4 Player Game" },
+      ],
+    },
+    {
+      section: "house", name: "选边、地图与选角", kind: "site",
+      note: "房主可指定地图或随机。多人想当杀手时从报名者中抽取，没人报名时全员抽。杀手三选一；每个逃生者名额二选一。",
+      sources: [],
+    },
+    {
+      section: "house", name: "开局不预翻道具", kind: "site",
+      note: "本站跳过纸质版开局由逃生者依次翻开地图道具的步骤，直接依序掷出生骰。",
+      sources: [
+        { title: "Level 99 Games · Dead by Daylight 桌游规则", url: "https://cdn.shopify.com/s/files/1/0277/6724/2855/files/DBD_Board_Game_Rulebook.pdf#page=6", locator: "第 6 页 Setup，原版步骤对照" },
+      ],
+    },
+    {
+      section: "house", name: "物品响应与技能信息", kind: "site",
+      note: "只询问当前能用物品的人。幽灵、妖巫弃掉的移动牌不公开，首次封住移动时才公开封锁颜色。具体技能时点按本站裁定，不当作官方问答。",
+      sources: [],
+    },
+  ],
+  cn: [
+    {
+      section: "base", name: "行动代号 · 经典双队", kind: "official",
+      note: "采用 2015 英文版的 25 个词、双队一词加数字提示、身份分布与胜负判断。本站为 4–16 人，每队至少两人；未开放两人和三人玩法。",
+      sources: [
+        { title: "CGE · Codenames 2015 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/89/5e/99-codenames-rule.pdf#page=2", locator: "第 2–5 页，开局与回合" },
+        { title: "CGE · Codenames", url: "https://www.codenamesgame.com/boardgames/codenames", locator: "实体版概览与规则入口" },
+      ],
+    },
+    {
+      section: "variant", name: "0 和无限提示", kind: "official",
+      note: "普通数字最多翻 N＋1 张；报 0 表示没有一个己方词符合提示，报 ∞ 不透露数量。这两种都不限制猜测次数，仍须遵守房间计时。",
+      sources: [
+        { title: "CGE · Codenames 2015 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/89/5e/99-codenames-rule.pdf#page=7", locator: "第 7 页，Expert Clue: Zero / Unlimited" },
+      ],
+    },
+    {
+      section: "variant", name: "随机队长或自选队长", kind: "site",
+      note: "本站使用另编中文词库。每队可由系统随机选一名队长，也可由玩家报名；本局固定，再来一局保留队伍、重定队长。",
+      sources: [
+        { title: "Codenames Online", url: "https://codenames.game/", locator: "线上房间流程参考；两种选队长方式为本站设置" },
+      ],
+    },
+    {
+      section: "house", name: "翻牌、计时和加时", kind: "site",
+      note: "队员先做标记，由可接任的操作员确认翻牌。提示和猜词各 180 秒；每队每局猜词阶段可加时一次 60 秒，不增加猜测次数。",
+      sources: [],
+    },
+    {
+      section: "house", name: "违规提示", kind: "site",
+      note: "未翻开的桌面词若出现在提示中，系统先拦截。其他违规由对方猜词者举报，经被举报方猜词者确认后结束回合，不额外翻牌。",
+      sources: [
+        { title: "CGE · Codenames 2015 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/89/5e/99-codenames-rule.pdf#page=5", locator: "第 5–6 页，纸质版无效线索对照" },
+      ],
+    },
+  ],
+};
+
+export { guides } from "./guides.ts";

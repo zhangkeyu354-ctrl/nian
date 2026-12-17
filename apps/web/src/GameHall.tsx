@@ -1,3 +1,4 @@
+import { RuleSources } from "./rule-sources/RuleSources.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "./PublicLobby.tsx";
 import { ResumeRoom } from "./ResumeRoom.tsx";
@@ -408,6 +409,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
         {czError && <p role="alert" className="hall2-msg">{czError} <a href={g.online}>游戏入口</a></p>}
         {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
+        <RuleSources game={g} />
         <p className="hall-note">房间里随时可以看规则和教学</p>
       </div>
     </div>
@@ -547,9 +549,10 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       )}
 
       <section className="hall2-sec">
-        <h3>
-          全部游戏 <span data-testid="hall-count">{filtering ? `${shown.length} / ${GAMES.length}` : GAMES.length}</span>
-        </h3>
+        <div className="hall-catalog">
+          <h3>全部游戏 <span data-testid="hall-count">{filtering ? `${shown.length} / ${GAMES.length}` : GAMES.length}</span></h3>
+          <RuleSources games={GAMES} />
+        </div>
         <div className="hall2-filter">
           <label className="hall2-search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>

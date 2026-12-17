@@ -1,3 +1,4 @@
+import { RuleSources } from "./rule-sources/RuleSources.tsx";
 import React, { useEffect, useRef, useState } from "react";
 import "./game-lobby.css";
 import "./nd/nd.css";
@@ -196,6 +197,7 @@ function GameBox(props: {
         />
         <button type="submit">加入</button>
       </form>
+      <RuleSources game={props} />
       {props.extra && <p className="box-extra">{props.extra}</p>}
     </section>
   );
