@@ -40,6 +40,23 @@ export const czParty = (store: CzRoomStore): PartyAdapter => ({
     return seat;
   },
   syncWaitingHost: (code, seat) => store.syncWaitingHost(code, seat),
+  prepareWaitingLeave(seat) {
+    const room = store.rooms.get(seat.code);
+    if (!room || room.state || room.idByToken(seat.token) !== seat.playerId) return;
+    const previous = room.file;
+    const players = previous.players.filter(p => p.playerId !== seat.playerId);
+    const hostId = previous.hostId === seat.playerId ? players[0]?.playerId ?? null : previous.hostId;
+    room.file = { ...previous, players, hostId, version: previous.version + 1 };
+    try { store.save(room); }
+    catch (error) { room.file = previous; throw error; }
+    return {
+      commit() {
+        room.connections.delete(seat.playerId);
+        store.onWaitingHostChanged?.(room);
+      },
+      rollback() { room.file = previous; store.save(room); },
+    };
+  },
   result(code) {
     const room = store.rooms.get(code);
     if (room?.state?.phase !== "FINISHED") return null;

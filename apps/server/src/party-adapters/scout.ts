@@ -34,6 +34,11 @@ export function scoutParty(
       const room = rooms.get(code);
       if (room?.syncHost(id)) publish(room);
     },
+    prepareWaitingLeave(seat) {
+      const room = rooms.get(seat.code);
+      if (!room || room.file.state || room.me(seat.token)?.id !== seat.playerId) return;
+      return this.preparePartyKick!(seat, false);
+    },
     preparePartyKick(seat, awardsRecorded) {
       const room=rooms.get(seat.code);
       if(!room)return {commit:()=>{},rollback:()=>{}};

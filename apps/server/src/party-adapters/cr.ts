@@ -11,6 +11,24 @@ export function coffeeParty(store: CrRooms): PartyAdapter {
     },
     join: (code, name) => store.joinParty(code, name),
     syncHostSeat:(code,id)=>store.setPartyHost(code,id),
+    prepareWaitingLeave(seat) {
+      const room = store.get(seat.code);
+      if (!room || room.file.state || room.me(seat.token)?.id !== seat.playerId) return;
+      const previous = structuredClone(room.file);
+      room.transact(() => {
+        const f = room.file;
+        f.players = f.players.filter(p => p.id !== seat.playerId);
+        if (f.settings.starterId === seat.playerId) f.settings.starterId = null;
+        if (f.hostId === seat.playerId) f.hostId = f.players.find(p => !p.bot)?.id ?? null;
+      });
+      return {
+        commit() {
+          room.connections.delete(seat.playerId);
+          store.onPartyHostChanged?.(room);
+        },
+        rollback() { room.file = previous; room.save(); },
+      };
+    },
     result(code) {
       const room = store.get(code);
       if (!room || room.phase !== "finished") return null;

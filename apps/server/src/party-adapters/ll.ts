@@ -18,6 +18,11 @@ export function loveLetterParty(
   join(code,name){const r=rooms.get(code);return r&&!r.file.state&&r.file.players.length<editions[r.edition].max?r.claim(name):null;},
   replaySettings(code){return {edition:rooms.get(code)?.edition};},
   syncHostSeat(code,id){const r=rooms.get(code);if(id&&r?.syncHost(id))publish(r);},
+  prepareWaitingLeave(seat) {
+    const room = rooms.get(seat.code);
+    if (!room || room.file.state || room.me(seat.token)?.id !== seat.playerId) return;
+    return this.preparePartyKick!(seat, false);
+  },
   preparePartyKick(seat){
    const r=rooms.get(seat.code);if(!r)return {commit(){},rollback(){}};
    if(r.file.state)return {returnToLobby:true,commit(){expire(r);discard(r);},rollback(){}};
