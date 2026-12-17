@@ -175,7 +175,8 @@ export class CrRooms{
   onPartyHostChanged?:(room:CrRoom)=>void;
   setPartyHost(code:string,id:string|null){const room=this.get(code);if(!room||room.partyHostId===id)return;room.partyHostId=id;this.onPartyHostChanged?.(room);}
   private intents=new Map<string,{code:string;at:number}>();
-  constructor(readonly directory:string,readonly now:()=>number=Date.now,readonly maxRooms=300,readonly idleMs=6*60*60*1000){
+  constructor(readonly directory:string,readonly now:()=>number=Date.now,readonly maxRooms=300,readonly idleMs=6*60*60*1000,
+    private readonly protectedRoom: (code: string) => boolean = () => false){
     mkdirSync(directory,{recursive:true});
     for(const file of readdirSync(directory)){
       if(!CODE.test(file.replace(/\.json$/,""))||!file.endsWith(".json"))continue;
@@ -191,7 +192,7 @@ export class CrRooms{
   prune(){
     const now=this.now();
     for(const [k,v] of this.intents)if(now-v.at>600000||!this.get(v.code))this.intents.delete(k);
-    for(const [code,room] of this.rooms)if(!room.connections.size&&now-room.file.updatedAt>this.idleMs)this.drop(code);
+    for(const [code,room] of this.rooms)if(!room.connections.size&&now-room.file.updatedAt>this.idleMs&&!this.protectedRoom(code))this.drop(code);
   }
   create(requestId?:unknown){
     const intent=typeof requestId==="string"&&/^[a-f0-9]{32}$/.test(requestId)?requestId:null;
@@ -200,7 +201,7 @@ export class CrRooms{
     if(this.rooms.size>=this.maxRooms){
       // 还是满：腾出没人连着、10 分钟没动过的旧房（最久没动的先走），不让废弃房间把新房堵死。
       const now=this.now();
-      const idle=[...this.rooms.values()].filter(r=>!r.connections.size&&now-r.file.updatedAt>=10*60_000).sort((a,b)=>a.file.updatedAt-b.file.updatedAt);
+      const idle=[...this.rooms.values()].filter(r=>!r.connections.size&&now-r.file.updatedAt>=10*60_000&&!this.protectedRoom(r.code)).sort((a,b)=>a.file.updatedAt-b.file.updatedAt);
       for(const r of idle){if(this.rooms.size<this.maxRooms)break;this.drop(r.file.code);}
     }
     if(this.rooms.size>=this.maxRooms)fail("房间已满，请稍后再试");
@@ -229,7 +230,9 @@ export class CrRooms{
   }
 }
 export function attachCr(io:Server,directory:string,options:Options={}){
-  const store=new CrRooms(directory,options.clock,options.maxRooms,options.idleMs);
+  // 正在选座的连接和还没打开子桌的派对成员不在座位连接计数中。
+  const store=new CrRooms(directory,options.clock,options.maxRooms,options.idleMs,
+    code => !!io.sockets.adapter.rooms.get(channel(code))?.size || partyOwnsRoom(io, "cr", code));
   const life=tokenRoomLifecycle(io,"cr",store.rooms,directory,channel,{socketPrefix:"cr",remove:r=>store.drop(r.code)});
   const broadcast=(r:CrRoom)=>{
     r.observeOffline();
