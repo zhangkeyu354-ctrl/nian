@@ -520,3 +520,22 @@
 .mc-app .mc-lobby-person .mc-bot-remove{min-height:44px;padding:0 12px;font-size:13px;background:transparent;color:#ffdeaa;border:1px solid #a7829a;border-radius:7px}
 .mc-app .mc-add-bot{min-height:46px;width:100%;background:transparent;color:#ffe4a5;border:1.5px dashed #b48c9d;border-radius:8px;font-weight:800;font-size:14px}
 .mc-app .mc-add-bot:disabled{opacity:.5}
+
+/* ── 手感：选牌抬起/放下都有过渡，按下不再先往下跳一下，长按不弹系统菜单 ── */
+.mc-app .mc-hand-card{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+ transition:transform .2s cubic-bezier(.3,1.45,.5,1),outline-color .12s,filter .15s,opacity .15s}
+.mc-app .mc-hand-card:not(:disabled):active{transform:none}
+.mc-app .mc-hand-card.selected,.mc-app .mc-hand-card.selected:not(:disabled):active{transform:translateY(-9px);transition:transform .2s cubic-bezier(.3,1.45,.5,1),outline-color .12s,filter .15s,opacity .15s}
+.mc-app .mc-hand-card .mc-card{transition:transform .1s ease-out}
+.mc-app .mc-hand-card:not(:disabled):active .mc-card{transform:scale(.94)}
+.mc-hand-card.selected::after{transition:background-color .15s}
+/* 给抬起的牌留出头顶空间 */
+.mc-layout[data-phase=play] .mc-hand{padding-top:13px}
+/* 发出去等确认时，选中的牌先往上送一点、变淡，表示「已经出手」 */
+.mc-hand[data-sending] .mc-hand-card.selected{transform:translateY(-16px);opacity:.55}
+/* 没轮到你时手牌稍微压暗，但照样可以挑 */
+.mc-hand[data-waiting] .mc-hand-card:not(.selected) .mc-card{filter:saturate(.82) brightness(.93)}
+/* 「已选 N 张 ×」可以一下全部取消 */
+.mc-app button.mc-picked-count{min-block-size:26px;min-inline-size:0;padding:2px 4px 2px 8px;gap:2px;font-size:12px;border:1px solid #8a6478;border-radius:7px}
+.mc-app button.mc-picked-count svg{width:15px;height:15px}
+.mc-app button.mc-picked-count.legal{border-color:#5f9b86}

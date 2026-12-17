@@ -140,8 +140,13 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const scrollRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{
   // Qualified author/round updates also close any positional preview, never preserve a stale slot.
-  setDraft(null);pick(null)
+  setDraft(null);
+  // 自己刚出过手（包括挖来又立刻打出、手牌看起来没变的情况）也清掉旧选择
+  if(v.event?.actor===me)pick(null)
  },[v.revision,s.gameEpoch,s.mySeat]);
+ // 预选的牌只在自己手牌变了（出牌、挖角、换幕）时清掉，别人出牌不打断你提前挑好的组合。
+ const handKey=v.hand.map(c=>c.id).join(",");
+ useEffect(()=>{pick(null)},[handKey,v.round,v.phase,s.gameEpoch,s.mySeat]);
  useEffect(()=>{setFlip(false);setFocus(null);setShowFinal(false);if(scrollRef.current)scrollRef.current.scrollLeft=0},[v.round,s.gameEpoch]);
  useEffect(()=>{
   const timers:number[]=[];const later=(ms:number,f:()=>void)=>timers.push(window.setTimeout(f,ms));
@@ -152,7 +157,11 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
    if(e.kind==="both")later(200,()=>scoutSound("show",sound));
    if(e.captured)later(e.kind==="both"?380:200,()=>scoutSound("collect",sound));
    else if(e.kind!=="show"&&e.original!==undefined&&v.n>2)later(170,()=>scoutSound("ticket",sound));
-   if(v.phase==="play"&&v.active===me&&e.actor!==me)later(430,()=>scoutSound("turn",sound));
+   if(v.phase==="play"&&v.active===me&&e.actor!==me)later(430,()=>{
+    scoutSound("turn",sound);
+    // 轮到你：手牌整排轻轻抬一下，不用盯着状态行也知道
+    scrollRef.current?.querySelectorAll<HTMLElement>(".mc-hand-card .mc-card").forEach((card,i)=>cue(card,"turn-wave",[{transform:"none"},{transform:"translateY(-4px)",offset:.45},{transform:"none"}],260,Math.min(i,12)*22));
+   });
   }
   previous.current=v.revision;eventPhase.current=v.phase;
   return()=>timers.forEach(t=>window.clearTimeout(t));
@@ -234,18 +243,33 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const valid=selected.length>0&&beats(selected,preview?.rest??v.stage);
  const verdict=range?!rank(selected)?"选中的牌须同点数，或按顺序连续":valid?("可演出 "+selected.length+" 张"):"压不过当前舞台":
   draft?!draft.end?"先点舞台的左端或右端":!preview?"点手牌间的 ＋，也可以用左右按钮选插位":draft.kind==="scout"?"检查新牌的朝向和位次，再确认挖角":"选相邻手牌演出，或改为只挖角":
-  "先点一张牌，再点另一端选出整组"+(possible?"":!v.stage.length?" · 台上还没有牌，先演出":v.owner===me?" · 台上是你的演出，这回不能挖角":" · 挖角券用完了，只能演出");
+  "点牌选中，再点一下取消；点另一张连成一组"+(possible?"":!v.stage.length?" · 台上还没有牌，先演出":v.owner===me?" · 台上是你的演出，这回不能挖角":" · 挖角券用完了，只能演出");
+ // 没轮到自己也能先挑牌，轮到时直接按「演出」；挖角流程里仍按原规则限制。
+ const canPick=me!==null&&v.phase==="play"&&!room.pending&&(yours?!(draft?.kind==="scout"||draft?.kind==="both"&&!preview):!draft);
  const choose=(i:number,extend=false,from=i)=>{
-  if(!enabled||draft?.kind==="scout"||draft?.kind==="both"&&!preview){
+  if(!canPick){
    // 不能选时也给一点回应，原因写在下方状态行
-   if(me!==null&&v.phase==="play"){scoutSound("deny",sound);nudge()}
+   if(me!==null&&v.phase==="play"){scoutSound("deny",sound);buzz(18);nudge()}
    return;
   }
-  const next:[number,number]=extend?[picked?.[0]??from,i]:picked&&picked[0]===picked[1]?[picked[0],i]:[i,i];
+  // 点选规则（和常见卡牌游戏一致）：
+  // 没选时点一张 = 选中；点已选的牌 = 取消它（区间两端直接缩短，中间则保留较长的一侧）；
+  // 点区间外的牌 = 把整组延伸到那张。Shift/方向键仍按锚点扩选。
+  let next:[number,number]|null;
+  if(extend)next=[picked?.[0]??from,i];
+  else if(!range)next=[i,i];
+  else if(i>=range[0]&&i<=range[1]){
+   const [lo,hi]=range;
+   next=lo===hi?null:i===lo?[lo+1,hi]:i===hi?[lo,hi-1]:hi-i>i-lo?[i+1,hi]:[lo,i-1];
+  }
+  else next=[Math.min(range[0],i),Math.max(range[1],i)];
+  if(!next){scoutSound("unpick",sound);buzz(6);pick(null);return}
   const lo=Math.min(...next),hi=Math.max(...next),group=hand.slice(lo,hi+1);
-  scoutSound(rank(group)?"pick":"deny",sound);
+  const shrank=!!range&&hi-lo<range[1]-range[0];
+  scoutSound(shrank?"unpick":rank(group)?"pick":"deny",sound);buzz(rank(group)?8:18);
   pick(next);
  };
+ const buzz=(ms:number)=>{if(sound)try{navigator.vibrate?.(ms)}catch{}};
  const statusRef=useRef<HTMLParagraphElement>(null);
  const nudge=()=>cue(statusRef.current,"status-nudge",[{transform:"none"},{transform:"translateX(-4px)"},{transform:"translateX(3px)"},{transform:"none"}],220);
  const act=(a:ScoutAction)=>void room.act(a);
@@ -276,7 +300,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const chair=(n:number)=>s.players[n]?.name??"空座";
  const stageRank=rank(v.stage);
  return <div className="mc-layout" data-phase={v.phase} data-scout-draft={draft?.end?(preview?"preview":"slot"):draft?"edge":undefined} onKeyDown={e=>{
-  if(e.key==="Escape"&&yours&&(draft||range)){e.preventDefault();setDraft(null);pick(null)}
+  if(e.key==="Escape"&&(yours&&draft||range)){e.preventDefault();setDraft(null);pick(null)}
  }} data-round={v.round} data-revision={v.revision}>
   <aside className="mc-roster" aria-label="玩家席位">
    <div className="mc-side-label"><Icon kind="team"/> 演出名单</div>
@@ -351,9 +375,9 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     </div>}
     {draft?.end&&<div className="mc-gap-nav"><button aria-label="前一个插位" onClick={()=>setSlot((draft.slot??1)-1)}><Icon kind="left"/></button><span>插在第 {draft.slot===undefined?"–":draft.slot+1} / {v.hand.length+1} 个间隔</span><button aria-label="后一个插位" onClick={()=>setSlot((draft.slot??-1)+1)}><Icon kind="right"/></button></div>}
     <div className="mc-hand-tag"><span><Icon kind="cards"/> 我的手牌 <b>{hand.length}</b></span>{range?
-     <small className={"mc-picked-count"+(valid?" legal":"")}>已选 {selected.length} 张</small>:
+     <button type="button" className={"mc-picked-count"+(valid?" legal":"")} aria-label={"已选 "+selected.length+" 张，点此全部取消"} onClick={()=>{pick(null);scoutSound("unpick",sound);buzz(6)}}>已选 {selected.length} 张 <Icon kind="close"/></button>:
      <small>左右滑看牌序 <span aria-hidden="true">⇆</span></small>}</div>
-    <div className="mc-hand" ref={scrollRef} aria-label="我的手牌" data-testid="scout-hand" data-pick={range?(valid?"ok":"bad"):undefined}>
+    <div className="mc-hand" ref={scrollRef} aria-label="我的手牌" data-testid="scout-hand" data-pick={range?(valid?"ok":"bad"):undefined} data-sending={room.pending&&range?"":undefined} data-waiting={!yours&&v.phase==="play"?"":undefined}>
      {(draft?.end&&!preview?v.hand:hand).map((card,i)=><React.Fragment key={card.id}>
       {draft?.end&&!preview&&<button className="mc-slot" type="button" data-gap={i} aria-label={"插在第 "+(i+1)+" 个间隔"} onClick={()=>setSlot(i)}>＋</button>}
       <button type="button" className={"mc-hand-card"+(range&&i>=range[0]&&i<=range[1]?" selected":"")+(preview?.card.id===card.id?" inserted":"")}
@@ -377,7 +401,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
       <strong>插在第 {draft.slot!+1} 个间隔</strong>
       <span>主数 {preview.card.up} · 备数 {preview.card.down}</span>
      </div>}
-     <p role="status" ref={statusRef} className={"mc-status"+(!loading&&yours&&range?(valid?" ok":" bad"):"")}>{loading??(yours?verdict:chair(v.active)+" 正在操作 · 轮到你时再出牌")}</p>
+     <p role="status" ref={statusRef} className={"mc-status"+(!loading&&range?(valid?" ok":" bad"):"")}>{loading??(yours?verdict:range?verdict+" · 等轮到你":chair(v.active)+" 正在操作 · 可以先挑好牌")}</p>
      {draft? <div className="mc-actions">
       {!!preview&&draft.kind==="both"&&<button className="mc-dark-btn" disabled={!enabled} onClick={()=>finishScout(false)}>改为只挖角</button>}
       {!!preview&&<button className="mc-dark-btn" onClick={()=>{setDraft({...draft,slot:undefined});pick(null)}}>重选插位</button>}
