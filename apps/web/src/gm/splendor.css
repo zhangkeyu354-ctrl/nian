@@ -269,9 +269,9 @@ button.gm-noble { cursor: pointer; }
 .gm-bank-gem.out { opacity: .3; }
 .gm-bank-gem:active { transform: scale(.94); }
 
-/* 我的区域：底栏随内容排列，极矮的内嵌浏览器可滚动，不遮掉最后一排牌 */
+/* 我的区域：贴在页面流里的底栏（sticky，不用 fixed） */
 .gm-dock {
-  position: relative; margin: auto -10px 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); z-index: 5;
+  position: sticky; bottom: 0; margin: auto -10px 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); z-index: 5;
   background: linear-gradient(rgba(11, 23, 27, .0), rgba(11, 23, 27, .96) 14px, #0b171b);
   display: flex; flex-direction: column; gap: 6px;
 }
@@ -425,7 +425,8 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 .gm-game .gm-row { container-type: size; min-height: 0; height: 100%; align-items: center; }
 .gm-game .gm-row .gm-card { width: min(100%, calc(100cqh * 63 / 88)); justify-self: center; }
 .gm-game .gm-row .gm-card.back { width: min(100%, calc(100cqh * 63 / 88 * .86)); }
-.gm-game > .gm-dock { margin-top: 0; }
+/* 仅对局底栏随内容排列，等候房仍固定开始按钮。 */
+.gm-game > .gm-dock { position: relative; bottom: auto; margin-top: 0; }
 /* 飞行层挂在 body 上，在游戏区域外面：同样的颜色变量要再给一份 */
 .gm-fx-layer { --gold: #e8c25a; --card: #fbf6ea; --card-edge: #d9ccb0; --w: #eef2f6; --u: #2f6fd8; --g: #22a35a; --r: #d6402f; --k: #3a322d; --y: #f0b81c; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
 .gm-fx-layer * { box-sizing: border-box; }
