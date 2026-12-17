@@ -726,14 +726,15 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
   // 等候室
   if (!state) {
     return (
-      <main className="itb-wrap itb-entry">
+      <main className="itb-wrap itb-entry" data-testid="itb-lobby">
         <a href="/" className="itb-back">← 游戏大厅</a>
         <div className="itb-brand">
-          <span className="itb-brand-small">私人房间</span>
+          <span className="itb-brand-small">{credentials.code ? "派对子桌" : "私人房间"}</span>
           <h1>{code}</h1>
-          <button className="itb-copy" onClick={copyInvite}>{copied ? "已复制链接 ✓" : "复制邀请链接"}</button>
+          {!credentials.code && <button className="itb-copy" onClick={copyInvite}>{copied ? "已复制链接 ✓" : "复制邀请链接"}</button>}
         </div>
         <h2>入座玩家（{snap.players.length}/6）</h2>
+        {credentials.code && snap.players.length < 3 && <p className="itb-muted" role="status">还差 {3 - snap.players.length} 人。朋友用派对房号加入后会自动入座。</p>}
         <div className="itb-players">
           {snap.players.map(p => (
             <div key={p.id} className="itb-player">
@@ -759,7 +760,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
           <div style={{ display: "grid", gap: 8 }}>
             {snap.players.length < 6 && (
               <button disabled={busy} onClick={() => call("itb:add-bot", { code, token })}>
-                + 添加人机（单人试玩）
+                {credentials.code ? "添加人机" : "+ 添加人机（单人试玩）"}
               </button>
             )}
             <button

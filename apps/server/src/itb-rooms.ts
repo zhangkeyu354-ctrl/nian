@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
+import type { PartyGameSeat } from "./reclaim.ts";
 import {
   BOARD,
   SHARE_VALUE,
@@ -21,6 +22,7 @@ export type ITBAfkAction = { type: "TAKEOVER"; target: string } | { type: "VOTE_
 export interface Room {
   code: string;
   host: string;
+  party?: true;
   players: Player[];
   state: State | null;
   version: number;
@@ -30,6 +32,7 @@ export interface Room {
   kicked?: string[];
 }
 export function itbHostId(r: Room): string | null {
+  if (r.party && r.players.some(p => p.id === r.host && !p.bot)) return r.host;
   return r.players.find(p => !p.bot)?.id ?? null;
 }
 export function itbVoteNeed(r: Room, target: string): number {
@@ -426,12 +429,12 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
     try { ack?.({ ok: true, ...fn() }); } catch (e) { ack?.({ ok: false, error: err(e) }); }
   }
 
-  function newRoom(hostName: string) {
+  function newRoom(hostName: string, party = false) {
     ensure(rooms.size < maxRooms, "房间数已达上限，请稍后再试");
     let c = code();
     while (rooms.has(c)) c = code();
     const p: Player = { id: randomBytes(8).toString("hex"), name: cleanName(hostName), token: token(), ready: true };
-    const r: Room = { code: c, host: p.id, players: [p], state: null, version: 0, receipts: {}, updated: Date.now() };
+    const r: Room = { code: c, host: p.id, ...(party ? { party: true } : {}), players: [p], state: null, version: 0, receipts: {}, updated: Date.now() };
     rooms.set(c, r);
     save(r);
     return { r, p };
@@ -507,6 +510,8 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
             throw Error("这个座位现在由人机在打，等这局结束后再用房间号加入");
           }
         }
+        // 派对子桌只能用派对分配的座位进房，不能绕过派对成员和积分座次另行入座。
+        if (!byTok && r.party) throw Error("请从原派对房进入这桌");
         const p = byTok ?? claim(r, input?.name);
         socket.data.itb = { code: r.code, id: p.id, token: p.token };
         socket.join(`itb:${r.code}`);
@@ -604,20 +609,61 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
   return {
     rooms,
     count: () => rooms.size,
-    /** 派对房接入：建房、入座、补人机、开局。 */
     party: {
-      create(names: string[], bots: number) {
-        const { r, p } = newRoom(names[0]);
+      create(names: string[], bots: number, options?: { waiting?: boolean; hostIndex?: number }) {
+        const { r, p } = newRoom(names[0], true);
         try {
           const seats = [p, ...names.slice(1).map(n => claim(r, n, true))];
           for (let i = 0; i < bots; i++) addBot(r);
-          startGame(r);
+          if (options?.waiting) {
+            // 未凑到三席先候场。已有足够席位的派对沿用直接开局。
+            r.host = seats[options.hostIndex ?? 0]?.id ?? r.host;
+            save(r);
+          } else startGame(r);
           return { code: r.code, seats: seats.map(x => ({ token: x.token, playerId: x.id })) };
         } catch (e) {
           rooms.delete(r.code);
           rmSync(join(directory, `${r.code}.json`), { force: true });
           throw e;
         }
+      },
+      join(c: string, name: string) {
+        const r = rooms.get(c);
+        if (!r?.party || r.state || r.players.length >= 6) return null;
+        const before = { players: r.players, host: r.host, version: r.version, updated: r.updated };
+        r.players = [...r.players];
+        r.version++;
+        let p: Player;
+        try { p = claim(r, name, true); }
+        catch (error) { Object.assign(r, before); throw error; }
+        emit(r);
+        return { token: p.token, playerId: p.id };
+      },
+      syncWaitingHost(c: string, seat: PartyGameSeat) {
+        const r = rooms.get(c);
+        if (!r?.party || r.state || seat.game !== "itb" || seat.code !== c || seat.playerId === r.host) return;
+        if (!r.players.some(p => !p.bot && p.id === seat.playerId && p.token === seat.token)) return;
+        const before = { host: r.host, version: r.version, updated: r.updated };
+        r.host = seat.playerId;
+        r.version++;
+        try { save(r); }
+        catch (error) { Object.assign(r, before); throw error; }
+        emit(r);
+      },
+      prepareWaitingLeave(seat: PartyGameSeat) {
+        const r = rooms.get(seat.code);
+        if (!r?.party || r.state || seat.game !== "itb") return;
+        if (!r.players.some(p => !p.bot && p.id === seat.playerId && p.token === seat.token)) return;
+        const before = { players: r.players, host: r.host, version: r.version, updated: r.updated };
+        r.players = r.players.filter(p => p.id !== seat.playerId);
+        r.host = itbHostId(r) ?? "";
+        r.version++;
+        try { save(r); }
+        catch (error) { Object.assign(r, before); throw error; }
+        return {
+          commit() { emit(r); },
+          rollback() { Object.assign(r, before); save(r); },
+        };
       },
       /** 终局名次：按座位（玩家加入顺序）给出名次，1 为第一。 */
       ranking(c: string) {
