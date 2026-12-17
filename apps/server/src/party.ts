@@ -88,7 +88,10 @@ export class PartyStore {
   transfer(room: PartyFile, now = Date.now()) {
     const host = room.members.find(m => m.id === room.hostId);
     if (host && (host.online || now - (host.offlineAt ?? now) < 60_000)) return;
-    room.hostId = room.members.find(m => m.online)?.id ?? room.hostId;
+    const next = room.members.find(m => m.online);
+    // 全员离线时不能保存：每次轮询都会重置无人房的两小时清理期。
+    if (!next) return;
+    room.hostId = next.id;
     this.save(room);
   }
   prune(now = Date.now()) {
