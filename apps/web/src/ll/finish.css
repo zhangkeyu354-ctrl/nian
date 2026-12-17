@@ -99,3 +99,6 @@
 }
 
 .ll-app.ll-app .ll-host-away{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:#f6e2c6;color:#7a3a2c;font-size:13px;line-height:1.45;text-align:left}
+/* 人机座位 */
+.ll-app.ll-app .ll-lobby .ll-add-bot{width:100%;min-height:48px;margin-block:0 10px;border:1.5px dashed #a4505f;border-radius:14px;background:transparent;color:#7a3646;font-size:15px;font-weight:650;letter-spacing:.06em}
+.ll-app.ll-app .ll-lobby .ll-add-bot:disabled{opacity:.5}

@@ -11,14 +11,16 @@ export function scoutParty(
   expire: (room: ScoutRoom, playerId?: string) => void,
 ): PartyAdapter {
   return {
-    game: "scout", min: 2, max: 5, bots: false,
+    game: "scout", min: 2, max: 5, bots: true,
     start(members, opts) {
-      if (opts.addBots || members.length === 0 || members.length > 5 || !opts.short && members.length < 2) {
-        throw Error("马戏星探支持 2–5 位真人");
+      if (members.length === 0 || members.length + opts.addBots > 5 || !opts.short && members.length + opts.addBots < 2) {
+        throw Error("马戏星探支持 2–5 位玩家");
       }
       const room = create();
       try {
-        return { code: room.code, seats: members.map(member => room.claim(member.name)) };
+        const seats = members.map(member => room.claim(member.name));
+        room.addBots(opts.addBots);
+        return { code: room.code, seats };
       } catch (e) {
         discard(room);
         throw e;

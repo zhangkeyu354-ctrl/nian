@@ -5,14 +5,15 @@ export function loveLetterParty(
  rooms:Map<string,LoveLetterRoom>,create:(edition:Edition)=>LoveLetterRoom,
  discard:(r:LoveLetterRoom)=>void,publish:(r:LoveLetterRoom)=>void,expire:(r:LoveLetterRoom,target?:string)=>void,
 ):PartyAdapter{
- return {game: "ll",min:2,max:8,bots:false,
+ return {game: "ll",min:2,max:8,bots:true,
   start(members,opts){
-   if(!members.length||members.length>8||opts.addBots||!opts.short&&members.length<2)throw Error("情书最多 8 位真人");
+   const total=members.length+opts.addBots;
+   if(!members.length||total>8||!opts.short&&total<2)throw Error("情书最多 8 位玩家");
    const requested=opts.settings&&typeof opts.settings==="object"&&"edition" in opts.settings?opts.settings.edition:undefined;
    if(requested!==undefined&&!isEdition(requested))throw Error("情书版本无效");
-   const edition:Edition=isEdition(requested)?requested:members.length>6?"big":"modern";
-   if(members.length>editions[edition].max)throw Error("这个版本容纳不了现有座位，请先调整人数");
-   const room=create(edition);try{return {code:room.code,seats:members.map(p=>room.claim(p.name))};}catch(e){discard(room);throw e;}
+   const edition:Edition=isEdition(requested)?requested:total>6?"big":"modern";
+   if(total>editions[edition].max)throw Error("这个版本容纳不了现有座位，请先调整人数");
+   const room=create(edition);try{const seats=members.map(p=>room.claim(p.name));room.addBots(opts.addBots);return {code:room.code,seats};}catch(e){discard(room);throw e;}
   },
   join(code,name){const r=rooms.get(code);return r&&!r.file.state&&r.file.players.length<editions[r.edition].max?r.claim(name):null;},
   replaySettings(code){return {edition:rooms.get(code)?.edition};},

@@ -299,3 +299,9 @@ main.cr-app.cr-app.cr-app .cr-board .cr-cell :is(.mc-still-figure,.mc-arrive){po
  main.cr-app.cr-app.cr-app .cr-orders:not(.cr-full) .cr-tickets .cr-ticket .cr-match-line{grid-column:1/-1;grid-row:3}
  main.cr-app.cr-app.cr-app .cr-aging{display:none}
 }
+/* 人机座位 */
+main.cr-app.cr-app.cr-app .cr-lobby>aside>p[data-bot]{background:var(--paper-2);border-style:dashed}
+main.cr-app.cr-app.cr-app .cr-lobby>aside>p>button.cr-bot-remove{min-height:44px;padding:0 10px}
+main.cr-app.cr-app.cr-app .cr-lobby>aside>.cr-add-bot{grid-column:1/-1;min-height:48px;width:100%;background:transparent;border:2px dashed var(--ink);border-radius:12px;font-size:15px;font-weight:800;color:var(--ink);box-shadow:none}
+main.cr-app.cr-app.cr-app .cr-lobby>aside>p[data-bot]{white-space:nowrap}
+main.cr-app.cr-app.cr-app .cr-lobby>aside>p>button.cr-bot-remove{flex:none;width:auto;min-width:0;padding:0 12px;font-size:13px}

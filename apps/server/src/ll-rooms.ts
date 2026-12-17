@@ -7,6 +7,9 @@ import {llEvents as E,type LLAction,type LLRoomData,type LLSnapshot} from "../..
 import {editions,eligible,isEdition,validSizes,type Edition} from "../../../packages/love-letter/src/modes.ts";
 import {premiumApply,premiumNextRound,premiumOwnView,premiumPublicView,premiumSetup,type PremiumMove} from "../../../packages/love-letter/src/premium.ts";
 import {onEngineClose} from "./engine-close.ts";
+import {loveLetterBotMove,premiumBotMove} from "../../../packages/love-letter/src/bot.ts";
+/** 人机出牌前停一下，让真人看清上一张牌。 */
+export const LL_BOT_MS=1_300;
 import {partyOwnsRoom,partyOwnsSeat,tokenRoomLifecycle} from "./token-room-lifecycle.ts";
 import {loveLetterParty} from "./party-adapters/ll.ts";
 const codePattern=/^[A-HJ-NP-Z2-9]{4}$/;
@@ -15,6 +18,31 @@ type Player=LLRoomData["players"][number];
 function ensure(ok:unknown,msg:string): asserts ok{if(!ok)throw Error(msg);}
 export class LoveLetterRoom{
  readonly connections=new Map<string,number>();
+ private botClock:{key:string;at:number}|null=null;
+ live(p:Player|undefined){return !!p&&(!!p.bot||(this.connections.get(p.id)??0)>0);}
+ humansHere(){return this.file.players.some(p=>!p.bot&&(this.connections.get(p.id)??0)>0);}
+ private static newBot(d:LLRoomData){
+  let n=1;while(d.players.some(p=>p.name==="人机"+n))n++;
+  d.players.push({id:"bot-"+randomBytes(8).toString("hex"),name:"人机"+n,token:randomBytes(24).toString("base64url"),bot:true});
+ }
+ /** 派对房开局时补人机。 */
+ addBots(n:number){for(let i=0;i<n&&this.file.players.length<editions[this.edition].max;i++)this.change(d=>LoveLetterRoom.newBot(d));}
+ /** 轮到人机（出牌、大臣留牌、豪华版回应）就替它走一步；真人都不在时先停着。 */
+ tickBots(now=Date.now(),delay=LL_BOT_MS){
+  const g=this.file.state;
+  const seat=!g?-1:g.mode==="premium"?(g.phase==="reply"?g.reply?.seat??-1:g.phase==="play"?g.turn:-1):g.phase==="play"||g.phase==="chancellor"?g.turn:-1;
+  if(!g||seat<0||!this.file.players[seat]?.bot||!this.humansHere()){this.botClock=null;return false;}
+  const key=this.file.match+":"+this.file.version;
+  if(this.botClock?.key!==key)this.botClock={key,at:now+(g.phase==="chancellor"?Math.min(delay,700):delay)};
+  if(now<this.botClock.at)return false;
+  this.botClock=null;
+  this.change(d=>{
+   const s=d.state!;
+   if(s.mode==="premium"){const m=premiumBotMove(s,seat,randomInt);ensure(m,"人机没有可走的牌");premiumApply(s,seat,m);}
+   else{const m=loveLetterBotMove(s,seat,randomInt);ensure(m,"人机没有可走的牌");apply(s,seat,m);}
+  });
+  return true;
+ }
  constructor(public file:LLRoomData,private directory:string){}
  get code(){return this.file.code;}
  get edition(){return this.file.edition??this.file.state?.mode??"modern";}
@@ -23,7 +51,7 @@ export class LoveLetterRoom{
   writeFileSync(path+".tmp",JSON.stringify(this.file),{mode:0o600});
   renameSync(path+".tmp",path);
  }
- me(token:unknown){return typeof token==="string"&&token?this.file.players.find(p=>p.token===token):undefined;}
+ me(token:unknown){return typeof token==="string"&&token?this.file.players.find(p=>p.token===token&&!p.bot):undefined;}
  change(fn:(d:LLRoomData)=>void){
   const old=this.file,n=structuredClone(old);fn(n);n.version++;n.updatedAt=Date.now();this.file=n;
   try{this.save();}catch(e){this.file=old;throw e;}
@@ -44,7 +72,7 @@ export class LoveLetterRoom{
   const me=this.me(token),d=this.file;
   const mySeat=d.players.findIndex(p=>p.id===me?.id);
   return {code:this.code,version:d.version,match:d.match,party:d.party,mySeat,host:d.players.findIndex(p=>p.id===d.hostId),edition:this.edition,
-   players:d.players.map(({id,name})=>({id,name,online:(this.connections.get(id)??0)>0})),
+   players:d.players.map(p=>({id:p.id,name:p.name,online:this.live(p),...(p.bot?{bot:true}:{})})),
    table:d.state?d.state.mode==="premium"?premiumPublicView(d.state):publicView(d.state):null,
    self:d.state&&mySeat>=0?d.state.mode==="premium"?premiumOwnView(d.state,mySeat):ownView(d.state,mySeat):null};
  }
@@ -65,6 +93,16 @@ export class LoveLetterRoom{
     return;
    }
    ensure(host,"此操作仅房主可用");
+   if(a.type==="ADD_BOT"){
+    ensure(!g,"开局后不能再加人机");
+    ensure(d.players.length<editions[this.edition].max,"当前版本最多 "+editions[this.edition].max+" 位玩家");
+    LoveLetterRoom.newBot(d);return;
+   }
+   if(a.type==="REMOVE_BOT"){
+    ensure(!g,"请等比赛结束并回到准备区后再移出人机");
+    const i=d.players.findIndex(p=>p.id===a.target&&p.bot);ensure(i>=0,"这个座位不是人机");
+    d.players.splice(i,1);return;
+   }
    if(a.type==="EDITION"){
     ensure(!g&&isEdition(a.edition),"只能在候场切换可用版本");
     ensure(d.players.length<=editions[a.edition].max,"该版本最多 "+editions[a.edition].max+" 人，先调整座位再切换");
@@ -73,7 +111,7 @@ export class LoveLetterRoom{
    if(a.type==="START"){
     const edition=this.edition;
     ensure(!g&&eligible(edition,d.players.length),"这个版本需要 "+validSizes(edition)+"才能发牌");
-    ensure(d.players.every(p=>(this.connections.get(p.id)??0)>0),"等所有玩家回到牌桌再开始");
+    ensure(d.players.every(p=>this.live(p)),"等所有玩家回到牌桌再开始");
     ensure(a.starter===undefined||Number.isInteger(a.starter)&&a.starter>=0&&a.starter<d.players.length,"先手必须已入座");
     d.match++;d.state=edition==="premium"?premiumSetup(d.players.length,a.starter??who,randomInt):setup(d.players.length,a.starter??who,randomInt,undefined,edition);return;
    }
@@ -82,7 +120,7 @@ export class LoveLetterRoom{
    if(a.type==="TRANSFER"||a.type==="KICK"){
     ensure(!d.party,"请从派对房管理玩家");
     const i=d.players.findIndex(p=>p.id===a.target);ensure(i>=0&&i!==who,"不能操作这个座位");
-    if(a.type==="TRANSFER"){ensure((this.connections.get(a.target)??0)>0,"接手房主的人须在线");d.hostId=a.target;return;}
+    if(a.type==="TRANSFER"){ensure(!d.players[i].bot&&(this.connections.get(a.target)??0)>0,"接手房主的人须在线");d.hostId=a.target;return;}
     ensure(!g,"请等比赛结束并回到准备区后再移除座位");d.players.splice(i,1);return;
    }
    throw Error("操作无效");
@@ -133,12 +171,18 @@ export function attachLoveLetter(io:Server,dir:string,opts:{maxRooms:number;idle
   if((r.connections.get(h)??0)>0){hostAway.delete(key);return false;}
   const since=hostAway.get(key);if(since===undefined){hostAway.set(key,now);return false;}
   if(now-since<hostGrace)return false;
-  const next=r.file.players.find(p=>p.id!==h&&(r.connections.get(p.id)??0)>0);if(!next)return false;
+  const next=r.file.players.find(p=>p.id!==h&&!p.bot&&(r.connections.get(p.id)??0)>0);if(!next)return false;
   r.change(d=>{d.hostId=next.id;});hostAway.delete(key);return true;
  };
  const handoverTimer=setInterval(()=>{
   for(const r of rooms.values()){try{if(handover(r))broadcast(r);}catch{console.warn("情书：房主接任失败");}}
  },Math.max(100,Math.min(5_000,Math.floor(hostGrace/3))));handoverTimer.unref();onEngineClose(io,()=>clearInterval(handoverTimer));
+ const botTimer=setInterval(()=>{
+  for(const r of rooms.values()){
+   if(r.file.party&&!partyOwnsRoom(io,"ll",r.code))continue;
+   try{if(r.tickBots())broadcast(r);}catch(e){console.warn("情书：人机出牌失败",r.code,e instanceof Error?e.message:"");}
+  }
+ },250);botTimer.unref();onEngineClose(io,()=>clearInterval(botTimer));
  const timer=setInterval(()=>{
    const now=Date.now();
    for(const [k,v] of recent)if(now-v.at>45_000||!rooms.has(v.code))recent.delete(k);

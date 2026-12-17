@@ -3,11 +3,11 @@ import type { CrRooms } from "../cr-rooms.ts";
 
 export function coffeeParty(store: CrRooms): PartyAdapter {
   return {
-    game: "cr", min: 2, max: 4, bots: false,
+    game: "cr", min: 2, max: 4, bots: true,
     start(members, opts) {
-      if (!members.length || (!opts.short && members.length < 2) || members.length > 4 || opts.addBots)
-        throw Error("胡闹咖啡厅需要 2–4 名真人玩家");
-      return store.createParty(members.map(m => m.name), opts.hostIndex ?? 0);
+      if (!members.length || (!opts.short && members.length + opts.addBots < 2) || members.length + opts.addBots > 4)
+        throw Error("胡闹咖啡厅需要 2–4 名玩家");
+      return store.createParty(members.map(m => m.name), opts.hostIndex ?? 0, opts.addBots);
     },
     join: (code, name) => store.joinParty(code, name),
     syncHostSeat:(code,id)=>store.setPartyHost(code,id),

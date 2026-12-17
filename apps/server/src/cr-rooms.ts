@@ -8,8 +8,11 @@ const CR_MAX=4;
 import { onEngineClose } from "./engine-close.ts";
 import { tokenRoomLifecycle, partyOwnsRoom } from "./token-room-lifecycle.ts";
 import { CR_OFFLINE_MS, playCrOffline } from "./cr-offline.ts";
+import { coffeeBotMove } from "../../../packages/coffee/src/bot.ts";
+/** 人机每一步之间停一下，让真人看清它走了哪、配了什么。 */
+export const CR_BOT_MS=1_000;
 
-type Seat={id:string;name:string;token:string};
+type Seat={id:string;name:string;token:string;bot?:true};
 type OfflineWait={id:string;key:string;at:number};
 type OfflineResult={seat:number;match:number;version:number;kind:"place"|"turn"};
 type CrFile={schema:1;code:string;createdAt:number;updatedAt:number;version:number;hostId:string|null;players:Seat[];state:CoffeeState|null;settings:CrSettings;match:number;offlineLast?:OfflineResult};
@@ -23,6 +26,32 @@ export class CrRoom{
   connections=new Map<string,number>();
   partyHostId:string|null=null;
   private offlineWait:OfflineWait|null=null;
+  private botClock:{key:string;at:number}|null=null;
+  live(p:Seat|undefined){return !!p&&(!!p.bot||!!this.connections.get(p.id));}
+  humansHere(){return this.file.players.some(p=>!p.bot&&!!this.connections.get(p.id));}
+  private newBot(){
+    let n=1;while(this.file.players.some(p=>p.name==="人机"+n))n++;
+    this.file.players.push({id:"bot-"+randomBytes(10).toString("hex"),token:randomBytes(24).toString("hex"),name:"人机"+n,bot:true});
+  }
+  /** 派对房开局时补人机。 */
+  addBots(n:number){for(let i=0;i<n&&this.playerCount<CR_MAX;i++)this.transact(()=>this.newBot());}
+  /** 轮到人机就替它走一步；真人都不在时先停着。 */
+  tickBots(delay=CR_BOT_MS){
+    const f=this.file,s=f.state,seat=s&&(s.cake?.choose?.length?f.players[s.cake.choose[0]]:f.players[s.turn]);
+    if(!s||s.phase==="finished"||!seat?.bot||!this.humansHere()){this.botClock=null;return false;}
+    const key=f.match+":"+f.version;
+    if(this.botClock?.key!==key)this.botClock={key,at:this.now()+delay};
+    if(this.now()<this.botClock.at)return false;
+    const index=f.players.indexOf(seat),move=coffeeBotMove(s,index);
+    this.botClock=null;
+    if(!move){
+      // 理论上不会走到这里；万一人机想不出合法步，用断线托管兜底，免得整桌卡住。
+      const trial=structuredClone(s);if(!playCrOffline(trial))return false;
+      this.transact(()=>{f.state=trial;});return true;
+    }
+    this.transact(()=>apply(f.state!,index,move));
+    return true;
+  }
   constructor(public file:CrFile,readonly directory:string,readonly now:()=>number){}
   get code(){return this.file.code;}
   get phase(){return this.file.state?.phase??"lobby";}
@@ -32,7 +61,7 @@ export class CrRoom{
     const best=[...outcomes].sort(compare)[0];
     return best?outcomes.flatMap((o,i)=>compare(o,best)===0?[i]:[]):[];
   }
-  me(token:unknown){return typeof token==="string"?this.file.players.find(x=>x.token===token):undefined;}
+  me(token:unknown){return typeof token==="string"?this.file.players.find(x=>x.token===token&&!x.bot):undefined;}
   save(){
     const f=this.file, target=join(this.directory,f.code+".json");
     f.updatedAt=this.now();mkdirSync(this.directory,{recursive:true});
@@ -59,7 +88,7 @@ export class CrRoom{
     this.transact(()=>{
       if(action.type==="START"){
         if(!isHost||this.phase!=="lobby")fail("仅房主可以开局");
-        if(f.players.some(p=>!this.connections.get(p.id)))fail("请等所有玩家进入房间再开局");
+        if(f.players.some(p=>!this.live(p)))fail("请等所有玩家进入房间再开局");
         const selected=f.settings.starterId==null?0:f.players.findIndex(p=>p.id===f.settings.starterId);
         if(selected<0)fail("起始玩家不在房间，请重新选择");
         f.state=setup(f.players.length,f.settings.fair,randomInt,selected,f.settings.cake??null);
@@ -68,9 +97,18 @@ export class CrRoom{
         if(party)fail("请回到派对房开始下一局");
         if(!isHost||this.phase!=="finished")fail("仅房主可以重开");
         f.state=null;
+      }else if(action.type==="ADD_BOT"){
+        if(!isHost||this.phase!=="lobby")fail("只有房主可以在开局前加人机");
+        if(this.playerCount>=CR_MAX)fail("房间座位已满");
+        this.newBot();
+      }else if(action.type==="REMOVE_BOT"){
+        if(!isHost||this.phase!=="lobby")fail("开局后不能移出人机");
+        if(!f.players.some(p=>p.id===action.target&&p.bot))fail("这个座位不是人机");
+        f.players=f.players.filter(p=>p.id!==action.target);
+        if(f.settings.starterId===action.target)f.settings.starterId=null;
       }else if(action.type==="TRANSFER_HOST"){
         if(party||!isHost||(this.phase!=="lobby"&&this.phase!=="finished"))fail("只可在普通房候场或结算时转让房主");
-        if(action.target===id||!f.players.some(p=>p.id===action.target)||!this.connections.get(action.target))fail("只能转给在线的其他座位");
+        if(action.target===id||!f.players.some(p=>p.id===action.target&&!p.bot)||!this.connections.get(action.target))fail("只能转给在线的其他座位");
         f.hostId=action.target;
       }else if(action.type==="KICK_OFFLINE"){
         if(party||!isHost||this.phase!=="lobby"||action.target===id)fail("只能在普通房准备阶段移出离线成员");
@@ -93,8 +131,8 @@ export class CrRoom{
   /** Any reconnection/current-turn transition invalidates a previous offline deadline. */
   observeOffline(){
     const f=this.file,s=f.state,seat=s&&f.players[s.turn];
-    if(!s||!seat||s.phase==="finished"||this.connections.get(seat.id)||
-      !f.players.some(p=>p.id!==seat.id&&!!this.connections.get(p.id))){
+    if(!s||!seat||seat.bot||s.phase==="finished"||this.connections.get(seat.id)||
+      !f.players.some(p=>p.id!==seat.id&&!p.bot&&!!this.connections.get(p.id))){
       this.offlineWait=null;return null;
     }
     const key=[f.match,f.version,s.round,s.turn,s.phase,s.placeQueue.length].join(":");
@@ -123,7 +161,7 @@ export class CrRoom{
     const last=f.offlineLast;
     const offline=wait?{waiting:true as const,seat: f.players.findIndex(x=>x.id===wait.id),seconds:Math.max(0,Math.ceil((wait.at-this.now())/1000))}:last&&last.match===f.match&&last.version===f.version?{waiting:false as const,seat:last.seat,kind:last.kind}:undefined;
     return {code:f.code,version:f.version,mySeat:p?.id??null,match:f.match,settings:f.settings,offline,
-      players:f.players.map(x=>({id:x.id,name:x.name,online:!!this.connections.get(x.id),host:x.id===(this.partyHostId??f.hostId)})),view};
+      players:f.players.map(x=>({id:x.id,name:x.name,online:this.live(x),host:x.id===(this.partyHostId??f.hostId),...(x.bot?{bot:true}:{})})),view};
   }
 }
 function cleanCake(v:unknown):CrCakeSettings|null{
@@ -167,10 +205,11 @@ export class CrRooms{
     if(intent)this.intents.set(intent,{code,at:now});
     return room;
   }
-  createParty(names:string[],hostIndex:number){
+  createParty(names:string[],hostIndex:number,bots=0){
     const room=this.create();
     try{
       const seats=names.map(n=>room.claim(n));
+      room.addBots(bots);
       room.file.hostId=seats[hostIndex]?.playerId??seats[0]?.playerId??null;room.save();
       return { code:room.code, seats,tokens:seats.map(p=>p.token) };
     }catch(e){this.drop(room.code);throw e;}
@@ -197,7 +236,7 @@ export function attachCr(io:Server,directory:string,options:Options={}){
   let nextPrune=0;
   const loop=setInterval(()=>{
     for(const r of store.rooms.values()){
-      try{if(r.tickOffline())broadcast(r);}
+      try{if(r.tickOffline()||r.tickBots())broadcast(r);}
       catch(error){console.error("cr offline turn",error instanceof Error?error.message:"offline turn failed");}
     }
     try{

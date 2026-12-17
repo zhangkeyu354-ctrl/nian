@@ -8,23 +8,44 @@ import {onEngineClose} from "./engine-close.ts";
 import {partyOwnsRoom,partyOwnsSeat,tokenRoomLifecycle} from "./token-room-lifecycle.ts";
 import { scoutParty } from "./party-adapters/scout.ts";
 import {scoutOfflineMove,scoutOfflineWaits,type ArmedScoutWait} from "./scout-offline.ts";
+import {scoutBotMove} from "../../../packages/scout/src/bot.ts";
 import type {PartyGameSeat} from "./reclaim.ts";
 
-type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null}
+type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null;bot?:true}
+/** 人机每步之间停一下，让真人看得清。 */
+export const SCOUT_BOT_MS=1_100;
 type Saved={schema:1;code:string;version:number;gameEpoch:number;party:boolean;hostId?:string;players:Seat[];state:Match|null;seq:Record<string,number>;updatedAt:number;automatic?:ScoutAutoNotice}
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern=/^[A-HJ-NP-Z2-9]{4}$/;
 function ensure(v:unknown,why:string):asserts v{if(!v)throw Error(why)}
 const fields:Record<ScoutAction["type"],string[]>={
- READY_LOBBY:[],START:[],REMATCH:[],LEAVE:[],TRANSFER:["target"],REMOVE:["target"],NEXT:[],LOCK:["flip"],SHOW:["from","to"],
+ READY_LOBBY:[],ADD_BOT:[],REMOVE_BOT:["target"],START:[],REMATCH:[],LEAVE:[],TRANSFER:["target"],REMOVE:["target"],NEXT:[],LOCK:["flip"],SHOW:["from","to"],
  SCOUT:["end","slot","flip"],BOTH:["end","slot","flip","from","to"]
 };
 export class ScoutRoom{
  connections=new Map<string,number>();
  private waits:ArmedScoutWait[]=[];
- private online(i:number){return (this.connections.get(this.file.players[i]?.id??"")??0)>0}
+ private botClock:{key:string;at:number}|null=null;
+ private live(p:Seat|undefined){return !!p&&(!!p.bot||(this.connections.get(p.id)??0)>0)}
+ private online(i:number){return this.live(this.file.players[i])}
+ private humansHere(){return this.file.players.some(p=>!p.bot&&(this.connections.get(p.id)??0)>0)}
+ /** 轮到人机就按节奏替它出一步；返回是否动过。 */
+ tickBots(now=Date.now(),delay=SCOUT_BOT_MS){
+  const s=this.file.state;
+  if(!s||!this.file.players.some(p=>p.bot)||!this.humansHere()){this.botClock=null;return false}
+  const seat=s.phase==="orient"?this.file.players.findIndex((p,i)=>p.bot&&!s.ready[i]):s.phase==="play"&&this.file.players[s.active]?.bot?s.active:-1;
+  if(seat<0){this.botClock=null;return false}
+  const key=[this.file.gameEpoch,s.revision,seat].join(":");
+  if(this.botClock?.key!==key)this.botClock={key,at:now+(s.phase==="orient"?Math.min(delay,400):delay)};
+  if(now<this.botClock.at)return false;
+  const move=scoutBotMove(s,seat);
+  if(!move){this.botClock=null;return false}
+  this.change(()=>{this.file.state=apply(s,seat,move)});
+  this.botClock=null;return true
+ }
  syncWaits(now=Date.now()){
-  this.waits=scoutOfflineWaits(this.file.state,this.file.gameEpoch,i=>this.online(i),this.waits,now);
+  // 真人全都不在时不托管、人机也停手，等有人回来再继续。
+  this.waits=this.humansHere()?scoutOfflineWaits(this.file.state,this.file.gameEpoch,i=>this.online(i),this.waits,now):[];
  }
  tickOffline(now=Date.now()){
   this.syncWaits(now);
@@ -70,7 +91,7 @@ export class ScoutRoom{
   const f=this.file,index=f.players.findIndex(p=>p.id===id);
   ensure(index>=0,"这个座位已改变");
   f.players.splice(index,1);delete f.seq[id];
-  if(f.hostId===id)f.hostId=f.players[0]?.id;
+  if(f.hostId===id)f.hostId=(f.players.find(x=>!x.bot)??f.players[0])?.id;
  }
  preparePartyKick(seat:PartyGameSeat,awardsRecorded:boolean){
   ensure(this.file.party&&seat.code===this.code&&this.me(seat.token)?.id===seat.playerId,"派对座位已变化");
@@ -84,7 +105,15 @@ export class ScoutRoom{
   this.change(()=>this.cutSeat(seat.playerId));
   return {returnToLobby:false,rollback:()=>{this.file=before;this.save()}};
  }
- me(token:unknown){return typeof token==="string"?this.file.players.find(p=>p.token===token):undefined}
+ me(token:unknown){return typeof token==="string"?this.file.players.find(p=>p.token===token&&!p.bot):undefined}
+ /** 派对房开局时补人机。 */
+ addBots(n:number){
+  for(let i=0;i<n&&this.file.players.length<5;i++)this.change(()=>{
+   let k=1;while(this.file.players.some(x=>x.name==="人机"+k))k++;
+   const id="bot-"+randomBytes(10).toString("hex");
+   this.file.players.push({id,token:randomBytes(32).toString("hex"),name:"人机"+k,ready:true,disconnectedAt:null,bot:true});this.file.seq[id]=0;
+  })
+ }
  claim(name:unknown){
   ensure(typeof name==="string"&&name.trim(),"请输入昵称");
   const n=name.trim().slice(0,16);
@@ -99,7 +128,7 @@ export class ScoutRoom{
  snap(token?:string):ScoutSnapshot{
   const me=this.me(token),seat=me?this.file.players.indexOf(me):-1;
   return {code:this.code,version:this.file.version,gameEpoch:this.file.gameEpoch,party:this.file.party,hostId:this.file.hostId??null,mySeat:seat>=0?seat:null,serverNow:Date.now(),
-   players:this.file.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready,connected:(this.connections.get(p.id)??0)>0})),
+   players:this.file.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready||!!p.bot,connected:this.live(p),...(p.bot?{bot:true}:{})})),
    view:this.file.state?privateView(this.file.state,seat):null,
    waits:this.waits.map(({seat,mode,deadline})=>({seat,mode,deadline})),
    automatic:this.file.automatic?.revision===this.file.state?.revision&&this.file.automatic?.epoch===this.file.gameEpoch?(this.file.automatic??null):null,
@@ -124,7 +153,7 @@ export class ScoutRoom{
     }
     case "TRANSFER":{
      ensure(host&&!f.party,"只有普通房房主可以转让；派对房请用派对成员菜单");
-     const target=f.players.find(x=>x.id===raw.target&&x.id!==p.id);
+     const target=f.players.find(x=>x.id===raw.target&&x.id!==p.id&&!x.bot);
      ensure(target&&(this.connections.get(target.id)??0)>0,"请选择在线的其他成员");
      f.hostId=target.id;break
     }
@@ -136,15 +165,27 @@ export class ScoutRoom{
      this.cutSeat(raw.target);break
     }
     case "READY_LOBBY":ensure(!f.state,"对局已经开始");p.ready=!p.ready;break;
+    case "ADD_BOT":{
+     ensure(host&&!f.state,"只有房主可以在开局前加人机");ensure(f.players.length<5,"这桌已坐满");
+     let n=1;while(f.players.some(x=>x.name==="人机"+n))n++;
+     const id="bot-"+randomBytes(10).toString("hex");
+     f.players.push({id,token:randomBytes(32).toString("hex"),name:"人机"+n,ready:true,disconnectedAt:null,bot:true});f.seq[id]=0;break
+    }
+    case "REMOVE_BOT":{
+     ensure(host&&(!f.state||f.state.phase==="over"),"开局后不能移出人机");
+     const target=f.players.find(x=>x.id===raw.target&&x.bot);ensure(target,"这个座位不是人机");
+     if(f.state){f.state=null;f.gameEpoch++;for(const x of f.players)x.ready=false}
+     this.cutSeat(target.id);break
+    }
     case "START":{
      ensure(!f.state&&host,"请房主开场");ensure(f.players.length>=2,"至少需要两位玩家");
-     ensure(f.players.every(x=>x===p||x.ready),"请等所有玩家准备");
-     ensure(f.players.every(x=>(this.connections.get(x.id)??0)>0),"请等玩家回到牌桌");
+     ensure(f.players.every(x=>x===p||x.ready||x.bot),"请等所有玩家准备");
+     ensure(f.players.every(x=>this.live(x)),"请等玩家回到牌桌");
      f.state=start(f.players.length,randomInt(0x100000000),randomInt(f.players.length));f.gameEpoch++;break
     }
     case "REMATCH":{
      ensure(host&&f.state?.phase==="over"&&!f.party,"普通房房主可以在整局后重开");
-     f.state=null;for(const x of f.players)x.ready=false;break
+     f.state=null;for(const x of f.players)x.ready=!!x.bot;break
     }
     default:{
      ensure(f.state,"对局尚未开始");if(raw.type==="NEXT")ensure(host,"请房主发下一轮");
@@ -201,7 +242,7 @@ export function attachScout(io:Server,dir:string,opts:{idleMs:number;maxRooms:nu
   const now=Date.now();
   for(const room of rooms.values()){
    if(room.file.party&&!partyOwnsRoom(io,"scout",room.code)||!room.file.state)continue;
-   try{if(room.tickOffline(now))broadcast(room)}
+   try{if(room.tickOffline(now)||room.tickBots(now))broadcast(room)}
    catch(e){console.warn("马戏星探：断线代行动作未能保存",e instanceof Error?e.message:"未知问题");}
   }
  },250);

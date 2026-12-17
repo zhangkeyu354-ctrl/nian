@@ -488,9 +488,10 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
     <p>2 人：双人挖角；3–5 人：经典演出。完整局每人做一次开场首家。</p>
    </section>
    <section className="mc-lobby-seats"><h2>已到场 <span>{s.players.length}/5</span></h2>
-    {s.players.map((p,i)=><div className="mc-lobby-person" key={p.id}><Badge name={p.name} num={i}/><b>{p.name}</b><small>{p.id===s.hostId?"房主":p.ready?"已就绪":"等准备"}</small></div>)}
+    {s.players.map((p,i)=><div className="mc-lobby-person" key={p.id} data-bot={p.bot?"":undefined}><Badge name={p.name} num={i}/><b>{p.name}</b>{p.bot&&<em className="mc-bot-tag">人机</em>}<small>{p.id===s.hostId?"房主":p.bot?"随时可开":p.ready?"已就绪":"等准备"}</small>{host&&p.bot&&<button type="button" className="mc-bot-remove" disabled={room.pending||!room.online} onClick={()=>void room.act({type:"REMOVE_BOT",target:p.id})}>移除</button>}</div>)}
+    {host&&s.players.length<5&&<button type="button" className="mc-add-bot" data-testid="scout-add-bot" disabled={room.pending||!room.online} onClick={()=>void room.act({type:"ADD_BOT"})}>＋ 加一个人机</button>}
     {s.mySeat===null?<><label>入座昵称<input value={name} maxLength={NICKNAME_MAX} onChange={e=>changeName(e.target.value)}/></label><button className="mc-primary" disabled={!name.trim()||room.pending||!room.online||s.party} onClick={()=>void room.claim(chosen())}>加入本桌</button></>
-    :host?<><small role="status">{s.players.length<2?"至少两位真人才能开场":s.players.some(p=>!p.connected)?"等所有人回桌，或在房间管理移出空座":s.players.some(p=>p.id!==s.hostId&&!p.ready)?"等其他演员准备":"可以开始演出"}</small><button className="mc-primary" disabled={room.pending||!room.online||s.players.length<2||s.players.some(p=>p.id!==s.hostId&&(!p.ready||!p.connected))} onClick={()=>void room.act({type:"START"})}>开始演出 <Icon kind="arrow"/></button></>
+    :host?<><small role="status">{s.players.length<2?"至少两位玩家才能开场，可以加人机":s.players.some(p=>!p.connected)?"等所有人回桌，或在房间管理移出空座":s.players.some(p=>p.id!==s.hostId&&!p.ready)?"等其他演员准备":"可以开始演出"}</small><button className="mc-primary" disabled={room.pending||!room.online||s.players.length<2||s.players.some(p=>p.id!==s.hostId&&!p.bot&&(!p.ready||!p.connected))} onClick={()=>void room.act({type:"START"})}>开始演出 <Icon kind="arrow"/></button></>
     :<button className="mc-primary" disabled={room.pending||!room.online} onClick={()=>void room.act({type:"READY_LOBBY"})}>{s.players[s.mySeat].ready?"取消准备":"我准备好了"}</button>}
    </section>
   </main>}
@@ -500,9 +501,9 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
     {room.pending?<p role="status">正在等待牌桌确认…</p>:room.error&&<p className="mc-room-note" role="alert">{room.error}</p>}
     <a className="mc-flat" href="/">回大厅（保留座位）</a>
     {s?.mySeat!=null&&!s.view&&<button className="mc-dark-btn" disabled={room.pending||!room.online} onClick={()=>{if(window.confirm("退出候场并让出座位？"))void room.act({type:"LEAVE"}).then(ok=>{if(ok)roomPanel.current?.close()})}}>退出候场并让座</button>}
-    {host&&s&&!s.party&&s.players.length>1&&<section className="mc-host-menu">
+    {host&&s&&!s.party&&s.players.some(p=>p.seat!==s.mySeat&&!p.bot)&&<section className="mc-host-menu">
      <strong>管理座位</strong>
-     <div className="mc-host-names">{s.players.filter(p=>p.seat!==s.mySeat).map(p=><button key={p.id} className="mc-dark-btn" type="button" aria-pressed={p.id===roomMember} onClick={()=>setRoomMember(p.id)}>{p.name}</button>)}</div>
+     <div className="mc-host-names">{s.players.filter(p=>p.seat!==s.mySeat&&!p.bot).map(p=><button key={p.id} className="mc-dark-btn" type="button" aria-pressed={p.id===roomMember} onClick={()=>setRoomMember(p.id)}>{p.name}</button>)}</div>
      {roomTarget&&<div className="mc-host-confirm">
       <button className="mc-dark-btn" disabled={room.pending||!room.online||!roomTarget.connected} onClick={()=>{if(window.confirm("把房主交给「"+roomTarget.name+"」？座次与手牌不变。"))void admin("TRANSFER",roomTarget.id)}}>转让房主</button>
       <button className="mc-danger" disabled={room.pending||!room.online||!!s.view&&s.view.phase!=="over"} onClick={()=>{if(window.confirm("移出「"+roomTarget.name+"」？旧座位不能恢复。"+(s.view?"旧局将关闭并回到候场。":"")))void admin("REMOVE",roomTarget.id)}}>移出玩家</button>
