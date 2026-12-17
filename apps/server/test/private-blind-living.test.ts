@@ -5,6 +5,8 @@ import {
   type Card,
 } from "../../../packages/threshold/src/engine.ts";
 const rules = selectedEditionRules();
+// 房间层先按 canAct 拦下不在窗口内的操作，引擎层再拦其余非法输入；两种拒绝都算对。
+const REJECT = /回合或操作无效|现在不能进行该操作/;
 type Hand = ReturnType<typeof rules.deal>["privateZones"][number];
 type Internal = {
   pile: Card[];
@@ -170,7 +172,7 @@ for (const party of [false, true]) {
           { op: action, index: 0, unexpected: 1 },
           { op: op === "idle" ? "watch" : "play", index: 0 },
         ])
-          expect(() => x.act(a)).toThrow("回合或操作无效");
+          expect(() => x.act(a)).toThrow(REJECT);
         expect(x.version()).toBe(v);
         x.act({ op: action, index: 0 });
         x.resume();
@@ -190,7 +192,7 @@ for (const party of [false, true]) {
           for (const index of [0, 1])
             expect(() =>
               x.act({ op: op === "idle" ? "play" : "watch", index }),
-            ).toThrow("回合或操作无效");
+            ).toThrow(REJECT);
           x.resume();
           x.privacy();
           expect(x.version()).toBe(v);
@@ -221,9 +223,7 @@ for (const party of [false, true]) {
       const x = build(party, "gift", ["hazard", "hold"]);
       const v = x.version();
       x.privacy();
-      expect(() => x.act({ op: "contribute", index: 0 }, 2)).toThrow(
-        "回合或操作无效",
-      );
+      expect(() => x.act({ op: "contribute", index: 0 }, 2)).toThrow(REJECT);
       expect(() => x.act({ op: "contribute", index: -1 })).toThrow();
       expect(x.version()).toBe(v);
       x.act({ op: "contribute", index: 0 });
@@ -308,9 +308,7 @@ for (const party of [false, true]) {
       expect(() => own.act({ op: "play", index: 0 })).toThrow("尚无出局玩家");
       expect(own.raw()).toEqual(["grave"]);
       const x = build(party, "turn", ["cat1", "cat1"]);
-      expect(() => x.act({ op: "combo", indices: [0, 1], target: 1 })).toThrow(
-        "回合或操作无效",
-      );
+      expect(() => x.act({ op: "combo", indices: [0, 1], target: 1 })).toThrow(REJECT);
       expect(x.raw()).toEqual(["cat1", "cat1"]);
     },
   );

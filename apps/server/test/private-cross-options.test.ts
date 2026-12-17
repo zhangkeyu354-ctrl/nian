@@ -197,7 +197,8 @@ for (const party of [false, true]) {
     for (const id of ["goodEvil", "good-streaking", "good-barking"]) {
       const x = room(party, 0, false, id);
       const values = x.own(0).mimics;
-      if (id === "goodEvil") expect(values).toBeUndefined();
+      // 2025 独立善恶：上帝猫可当本盒适用的功能牌，但不能当末日（good-evil-2025.test.ts 同口径）。
+      if (id === "goodEvil") { expect(Array.isArray(values)).toBe(true); expect(values).not.toContain("armageddon"); }
       else
         expect(values).toContain(id === "good-barking" ? "potluck" : "garbage");
       for (const k of actions) expect(values || []).not.toContain(k);
