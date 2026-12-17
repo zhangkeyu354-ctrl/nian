@@ -12,10 +12,19 @@ import { attachParty } from "../src/party.ts";
 import { coffeeParty } from "../src/party-adapters/cr.ts";
 import { czParty } from "../src/party-adapters/cz.ts";
 import { attachScout } from "../src/scout-rooms.ts";
+import { attachSplendor } from "../src/gm-rooms.ts";
+import { attachFlip7 } from "../src/fl-rooms.ts";
+import { attachWitsWagers } from "../src/ww-rooms.ts";
+import { attachDoodleDash } from "../src/dd-rooms.ts";
+import { splendorParty } from "../src/party-adapters/gm.ts";
+import { flip7Party } from "../src/party-adapters/fl.ts";
+import { witsWagersParty } from "../src/party-adapters/ww.ts";
+import { doodleDashParty } from "../src/party-adapters/dd.ts";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.useRealTimers(); for (const fn of cleanups.splice(0)) await fn(); });
-type Game = "cr" | "scout" | "ll" | "cz";
+const games = ["cr", "scout", "ll", "cz", "gm", "fl", "ww", "dd"] as const;
+type Game = (typeof games)[number];
 const emit = (s: Socket, event: string, data: object) => s.timeout(3000).emitWithAck(event, data);
 
 async function table(game: Game) {
@@ -29,9 +38,27 @@ async function table(game: Game) {
   const child = join(dir, game), opts = { maxRooms: 200, idleMs: 86_400_000 };
   // 这些断言只针对单次请求的事务；不要让后台轮询恰好替测试清掉遗留座位。
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  const adapter = game === "cr" ? coffeeParty(attachCr(io, child, opts)) :
-    game === "ll" ? attachLoveLetter(io, child, opts).adapter :
-    game === "scout" ? attachScout(io, child, opts).adapter : czParty(attachCz(io, child, opts));
+  const adapter = (() => {
+    switch (game) {
+      case "gm": return splendorParty(attachSplendor(io, child, opts));
+      case "fl": {
+        const table = attachFlip7(io, child, opts);
+        return flip7Party(table.rooms, child, table.broadcast);
+      }
+      case "ww": {
+        const table = attachWitsWagers(io, child, opts);
+        return witsWagersParty(table.rooms, child, table.broadcast);
+      }
+      case "dd": {
+        const table = attachDoodleDash(io, child, opts);
+        return doodleDashParty(table.rooms, child, table.broadcast);
+      }
+      case "cr": return coffeeParty(attachCr(io, child, opts));
+      case "ll": return attachLoveLetter(io, child, opts).adapter;
+      case "scout": return attachScout(io, child, opts).adapter;
+      case "cz": return czParty(attachCz(io, child, opts));
+    }
+  })();
   const store = attachParty(io, join(dir, "party"), [adapter]);
   vi.useRealTimers();
   await new Promise<void>(resolve => http.listen(0, "127.0.0.1", resolve));
@@ -55,18 +82,22 @@ async function table(game: Game) {
   const seats = await Promise.all(people.map(async p => {
     const { enter } = await emit(p.parent, "party:sync", p.auth);
     const socket = await open();
-    const view = async () => (await emit(socket, game + ":join", enter)).snapshot;
+    const auth = { code: enter.code, token: enter.token };
+    const updates: number[] = [];
+    socket.on(game + ":update", snapshot => updates.push(snapshot.players?.length));
+    const view = async () => (await emit(socket, game + ":join", auth)).snapshot;
     const act = async (type: string) => {
       const s = await view();
-      const event = game === "scout" ? "scout:action" : game === "cz" ? "cz:lobby" : game + ":act";
-      return emit(socket, event, { ...enter, version: s.version, seq: s.nextSeq, epoch: s.gameEpoch, round: 0, action: { type } });
+      const route = { cr: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", ww: "action", dd: "action" };
+      const scout = game === "scout" ? { epoch: s.gameEpoch, round: 0 } : {};
+      return emit(socket, game + ":" + route[game], { ...auth, version: s.version, seq: s.nextSeq, ...scout, action: { type } });
     };
-    return { ...p, view, act };
+    return { ...p, view, act, updates };
   }));
   return { store, code, seats };
 }
 
-describe.each(["cr", "scout", "ll", "cz"] as const)("%s 派对候场主动离开", game => {
+describe.each(games)("%s 派对候场主动离开", game => {
   it.each([1, 0])("席位 %i 离开后只保留其余玩家，仍能开局且积分座次一一对应", async index => {
     const { seats } = await table(game);
     const gone = seats[index], retained = seats.filter(p => p !== gone);
@@ -78,6 +109,10 @@ describe.each(["cr", "scout", "ll", "cz"] as const)("%s 派对候场主动离开
     const party = await sync();
     expect(party.hostId).toBe(host.id);
     expect.soft(party.status.seatMemberIds).toEqual(retained.map(p => p.id));
+    if (["gm", "fl", "ww", "dd"].includes(game)) {
+      // 已打开的子桌要收到新人数和权限，不能依靠重进房间刷新。
+      await vi.waitFor(() => expect(host.updates).toContain(retained.length));
+    }
     const lobby = await host.view();
     expect.soft(lobby.players.map((p: { name: string }) => p.name)).toEqual(retained.map(p => p.name));
     if (game === "scout") expect((await guest.act("READY_LOBBY")).ok).toBe(true);

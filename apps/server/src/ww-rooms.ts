@@ -510,7 +510,7 @@ export function attachWitsWagers(
     );
     socket.on("disconnect", leave);
   });
-  return { rooms, tick, close };
+  return { rooms, broadcast, tick, close };
 }
 
 const WW_BOT_NAMES = ["人机老算", "人机估估", "人机千金", "人机赌神", "人机稳稳", "人机多多"];

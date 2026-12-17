@@ -386,7 +386,7 @@ export function attachDoodleDash(io: Server, directory: string, opts: { maxRooms
     });
     socket.on("disconnect", leave);
   });
-  return { rooms, close: () => (clearInterval(timer), clearInterval(botTimer)) };
+  return { rooms, broadcast, close: () => (clearInterval(timer), clearInterval(botTimer)) };
 }
 
 /** 人机的涂鸦：几笔随机曲线 */

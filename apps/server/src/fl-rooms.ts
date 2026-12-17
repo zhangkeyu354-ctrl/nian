@@ -437,5 +437,5 @@ export function attachFlip7(io: Server, directory: string, opts: { maxRooms: num
     });
     socket.on("disconnect", leave);
   });
-  return { rooms, close: () => (clearInterval(timer), clearInterval(botTimer)) };
+  return { rooms, broadcast, close: () => (clearInterval(timer), clearInterval(botTimer)) };
 }
