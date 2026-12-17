@@ -357,3 +357,11 @@
  .party-shell.party-di-voice-host .party-bar-right>small{display:none}
  .party-shell:has(.di-in-party) .party-bar.compact .party-voice-trigger{max-width:82px;white-space:nowrap;overflow:hidden;font-size:11px!important}
 }
+
+/* Explicit termination of a live EK child. Other party actions are unchanged. */
+.party-shell .ek-party-end{color:#ffbead}
+.party-shell .ek-end-dialog{background:#29231e;color:#f5e1be;border:1px solid #ab7b61;border-radius:16px;width:min(calc(100% - 28px),390px);max-height:92dvh;overflow:auto}
+.party-shell .ek-end-dialog::backdrop{background:#090807ac}
+.party-shell .ek-end-dialog button{min-height:44px}
+.party-shell .ek-end-dialog button:last-child{color:#fff2de;background:#9d402d;border:1px solid #e7a080}
+.party-shell .party-ek-table-menu{min-width:42px;min-height:38px;white-space:nowrap;padding-inline:5px;font-size:11px}

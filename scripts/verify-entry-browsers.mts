@@ -29,6 +29,11 @@ for(const g of games){
    await H.p.getByRole('button',{name:'开门营业'}).click();
    await Promise.all([H,G].map(x=>x.p.locator('[data-cr-stage=place]').waitFor()));
   }
+  if(g==='ek'){
+   await H.p.getByTestId("ek-start").waitFor();
+   await H.p.getByTestId("ek-start").click();
+   await Promise.all([H,G].map(x=>x.p.getByTestId("ek-hand").waitFor()));
+  }
   if(g==='ll'){
    await H.p.getByTestId("ll-lobby").waitFor();
    await H.p.getByRole("button",{name:"开始送信",exact:true}).click();

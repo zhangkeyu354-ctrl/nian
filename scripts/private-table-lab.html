@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>联机组件测试台</title>
+  <style>
+    body {
+      font: 16px/1.5 system-ui;
+      margin: auto;
+      max-width: 610px;
+      padding: 14px;
+      color: #192f2d;
+      background: #f3f6f4;
+    }
+    h1 {
+      font-size: 20px;
+    }
+    label,
+    button,
+    select,
+    input {
+      font: inherit;
+      max-width: 100%;
+      margin: 4px 0;
+    }
+    button,
+    select,
+    input {
+      min-height: 44px;
+      box-sizing: border-box;
+      padding: 5px 10px;
+      border: 1px solid #657a79;
+      border-radius: 8px;
+    }
+    button {
+      background: #e1eeeb;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      color: white;
+      background: #16473f;
+    }
+    label {
+      display: block;
+    }
+    #error {
+      color: #a42f15;
+    }
+    #context {
+      font-weight: 650;
+    }
+  </style>
+  <h1>房间联调 · 合成数据</h1>
+  <section id="joinArea">
+    <label>席位名 <input id="name" /></label
+    ><label>房号 <input id="code" maxlength="4" /></label>
+    <button id="create">建普通房</button><button id="join">进普通房</button>
+    <button id="pCreate">建派对</button><button id="pJoin">进派对</button>
+  </section>
+  <div id="context"></div>
+  <button id="launch" hidden>初始化派对子房</button>
+  <p role="status" id="error"></p>
+  <div id="bench"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      ioClient = io();
+    let view,
+      party,
+      choice = [];
+    const call = async (event, data) => {
+      const r = await ioClient.timeout(5000).emitWithAck(event, data);
+      if (!r.ok || r.nameTaken) throw Error(r.error || "请换个席位名");
+      return r;
+    };
+    function wire(id, fn) {
+      if ($(id))
+        $(id).onclick = async () => {
+          try {
+            $("error").textContent = "";
+            await fn();
+          } catch (e) {
+            $("error").textContent = e.message;
+          }
+        };
+    }
+    async function startParty(method) {
+      const q = await call("party:" + method, {
+        name: $("name").value,
+        code: $("code").value,
+      });
+      party = { code: q.code, token: q.token };
+      $("joinArea").hidden = true;
+      $("context").textContent = q.code;
+      $("launch").hidden = q.memberId !== q.snapshot.hostId;
+      if (q.enter) await call("lab:seat", q.enter);
+    }
+    wire("pCreate", () => startParty("create"));
+    wire("pJoin", () => startParty("join"));
+    wire("launch", () => call("party:start", { ...party, game: "lab" }));
+    wire("create", () => call("lab:create", { name: $("name").value }));
+    wire("join", () =>
+      call("lab:seat", { name: $("name").value, code: $("code").value }),
+    );
+    ioClient.on("party:enter", (s) => call("lab:seat", s));
+    ioClient.on("lab:view", (v) => {
+      choice = [];
+      view = v;
+      draw();
+    });
+    const lab = (type, input, options) =>
+      call("lab:act", {
+        version: view.version,
+        command: { type, input, options },
+      });
+    function draw() {
+      const v = view,
+        host = v.me >= 0 && v.seats[v.me].id === v.hostId,
+        d = v.info;
+      $("joinArea").hidden = $("launch").hidden = true;
+      $("context").textContent = party?.code || v.code;
+      const ui = $("bench");
+      ui.innerHTML = '<div id="members">' + v.seats.length + " 席</div>";
+      if (v.phase === "waiting") {
+        if (!host) {
+          ui.insertAdjacentHTML("beforeend", "等待配置");
+          return;
+        }
+        const choices = Array.from(
+          { length: v.seats.length - 1 },
+          (_, i) => "<option>" + (i + 1) + "</option>",
+        ).join("");
+        ui.insertAdjacentHTML(
+          "beforeend",
+          '<label>服务器抽样 <select id="sample"><option value="normal">原样</option><option value="first">分配前精简</option><option value="later">分配后精简</option></select></label><label>交换件数 <select id="cost"><option>0</option><option>2</option><option>3</option></select></label><label>初始名额 <select id="cutoff">' +
+            choices +
+            '</select></label><label>复归后名额 <select id="after">' +
+            choices +
+            '</select></label><label><input type="checkbox" id="returns"> 允许一次复归</label><button id="start">应用配置</button>',
+        );
+        wire("start", () =>
+          lab("START", undefined, {
+            sample: $("sample").value,
+            cost: Number($("cost").value),
+            cutoff: Number($("cutoff").value),
+            after: Number($("after").value),
+            returnsAllowed: $("returns").checked,
+          }),
+        );
+        return;
+      }
+      if (v.phase === "finished") {
+        ui.insertAdjacentHTML(
+          "beforeend",
+          '<p id="result">晋级席位：' +
+            d.winners.map((i) => i + 1).join("、") +
+            "</p>",
+        );
+        if (host) {
+          ui.insertAdjacentHTML(
+            "beforeend",
+            '<button id="again">再测一次</button>',
+          );
+          wire("again", () =>
+            party ? call("party:again", party) : lab("REMATCH"),
+          );
+        }
+        return;
+      }
+      ui.insertAdjacentHTML(
+        "beforeend",
+        '<p>库存 <b id="remaining">' +
+          d.remaining +
+          "</b> · 第 " +
+          (v.turn + 1) +
+          " 席轮值</p>",
+      );
+      if (v.privateZone) {
+        const tray = document.createElement("div");
+        tray.id = "tray";
+        ui.append(tray);
+        for (const p of v.privateZone.items) {
+          const el = document.createElement("button");
+          el.textContent = p.family;
+          el.disabled = v.me !== v.turn || !d.cost || d.spent;
+          el.setAttribute("aria-pressed", "false");
+          el.onclick = () => {
+            choice = choice.includes(p.id)
+              ? choice.filter((id) => id !== p.id)
+              : [...choice, p.id];
+            el.setAttribute("aria-pressed", String(choice.includes(p.id)));
+          };
+          tray.append(el);
+        }
+      }
+      if (v.me !== v.turn) return;
+      if (d.cost && !d.spent) {
+        const options = d.pool
+          .map(
+            (p, i) =>
+              '<option value="' +
+              i +
+              '">' +
+              p.family +
+              " " +
+              (i + 1) +
+              "</option>",
+          )
+          .join("");
+        ui.insertAdjacentHTML(
+          "beforeend",
+          '<label>取回件 <select id="pick">' +
+            options +
+            '</select></label><button id="trade">交换选中物件</button>',
+        );
+        wire("trade", () =>
+          lab("ACT", {
+            op: "trade",
+            payment: choice,
+            target: d.pool[Number($("pick").value)].id,
+          }),
+        );
+      }
+      if (d.canReturn && d.retired.length) {
+        ui.insertAdjacentHTML(
+          "beforeend",
+          '<label>复归席位 <select id="slot">' +
+            d.retired
+              .map((i) => '<option value="' + i + '">' + (i + 1) + "</option>")
+              .join("") +
+            '</select></label><button id="restore">确认复归</button>',
+        );
+        wire("restore", () =>
+          lab("ACT", { op: "restore", slot: Number($("slot").value) }),
+        );
+      }
+      ui.insertAdjacentHTML(
+        "beforeend",
+        '<button id="retire">标记本席退赛</button>',
+      );
+      wire("retire", () => lab("ACT", { op: "retire" }));
+    }
+  </script>
+</html>

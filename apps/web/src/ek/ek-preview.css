@@ -1,0 +1,1706 @@
+/* Original cats, cream cards, and flat petrol felt. Scoped to the local EK preview. */
+.ek-site {
+  --ink: #171b24;
+  --cream: #fff1cb;
+  --light: #fff6de;
+  --soft: #c0dccc;
+  --felt: #1a5a52;
+  --felt-edge: #165049;
+  --tray: #103c37;
+  --seam: #5f9789;
+  --amber: #ffd14d;
+  --amber-side: #b57b25;
+  --pink: #ffb99f;
+  --ek-head: 54px;
+  --ek-inset: max(10px, env(safe-area-inset-left));
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  color: var(--light);
+  background: var(--felt-edge);
+  min-height: var(--app-h, 100dvh);
+  width: 100%;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ek-site :is(button, select, input) {
+  min-height: 44px;
+  max-width: 100%;
+  font: inherit;
+}
+.ek-site button {
+  border-radius: 10px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ek-site :is(button, select, a):focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 3px;
+  z-index: 3;
+}
+.ek-site :is(button, .ek-action) {
+  transition:
+    transform 0.1s ease,
+    background-color 0.16s,
+    box-shadow 0.1s ease;
+}
+.ek-site button:disabled {
+  cursor: default;
+}
+.ek-site button:not(:disabled):active,
+.ek-site a.ek-action:active {
+  transform: translateY(2px);
+}
+.ek-site button,
+.ek-site a.ek-action,
+.ek-dialog button {
+  border: 1px solid #79a398;
+  background: #245b52;
+  color: var(--light);
+  padding: 6px 10px;
+  font-weight: 750;
+}
+.ek-site a {
+  color: var(--cream);
+  text-underline-offset: 3px;
+}
+.ek-site :is(input, select) {
+  border: 1px solid #74a392;
+  border-radius: 9px;
+  color: var(--light);
+  background: #16483f;
+  padding: 5px 9px;
+}
+.ek-site .ek-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #61958a;
+  border-radius: 9px 18px 9px 18px;
+  background: var(--tray);
+}
+.ek-site .ek-panel label {
+  display: grid;
+  grid-template-columns: minmax(46px, auto) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+.ek-site .ek-panel label:has(input[type="checkbox"]) {
+  display: flex;
+  min-height: 44px;
+}
+.ek-site input[type="checkbox"] {
+  min-height: auto;
+  accent-color: var(--amber);
+}
+.ek-site :is(.ek-row, .ek-targets) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ek-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ek-site .ek-icon,
+.ek-dialog .ek-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  filter: brightness(0) invert(95%) sepia(42%) saturate(741%) hue-rotate(305deg)
+    brightness(109%);
+}
+.ek-site .ek-utility {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  color: var(--cream);
+  background: transparent;
+  border-radius: 8px;
+  display: inline-flex;
+  gap: 4px;
+  justify-content: center;
+  align-items: center;
+  white-space: nowrap;
+  padding: 3px 5px;
+  font-size: 13px;
+}
+.ek-site .ek-utility .ek-icon {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+}
+.ek-site .ek-utility:hover,
+.ek-site .ek-hand-actions button:not(:disabled):hover {
+  background: #255a50;
+  border-color: #65a393;
+}
+.ek-site .ek-mast {
+  height: var(--ek-head);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding-inline: var(--ek-inset) max(8px, env(safe-area-inset-right));
+  background: var(--tray);
+}
+.ek-brand,
+.ek-tools {
+  display: flex;
+  align-items: center;
+}
+.ek-brand {
+  min-width: 105px;
+  gap: 8px;
+}
+.ek-brand h1 {
+  width: clamp(66px, 21vw, 96px);
+  margin: 0;
+  flex: none;
+}
+.ek-brand h1 img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ek-room-id {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-left: 1px solid #6b9d8e;
+  padding-left: 7px;
+  white-space: nowrap;
+}
+.ek-room-id small {
+  font-size: 10px;
+  color: var(--soft);
+}
+.ek-room-id b {
+  font:
+    900 12px ui-sans-serif,
+    sans-serif;
+  color: var(--cream);
+}
+.ek-tools {
+  gap: 3px;
+}
+.ek-link-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  gap: 8px;
+  background: #254840;
+  color: var(--cream);
+  line-height: 1.3;
+  font-size: 13px;
+}
+.ek-link-status p {
+  min-width: 0;
+}
+.ek-link-status button {
+  flex: none;
+}
+.ek-play-layout {
+  min-height: max(280px, calc(var(--app-h, 100dvh) - var(--ek-head)));
+  display: grid;
+  grid-template-rows: minmax(245px, 1fr) auto;
+  align-items: stretch;
+  width: 100%;
+}
+.ek-table {
+  --seat-size: 52px;
+  --table-card: clamp(73px, calc(var(--app-vh, 1dvh) * 12.8), 109px);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+  background: var(--felt) url("/assets/ek/felt-compact.svg") center / 100% 100%
+    no-repeat;
+  padding: 6px max(4px, env(safe-area-inset-right)) 0
+    max(4px, env(safe-area-inset-left));
+}
+.ek-table::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  width: 100%;
+  height: 30px;
+  z-index: -1;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: var(--tray);
+  border-top: 1px solid #5f9a88;
+  pointer-events: none;
+}
+.ek-roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  justify-items: center;
+  gap: 2px 3px;
+  min-width: 0;
+}
+.ek-roster[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ek-roster[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ek-roster[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ek-roster[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ek-seat {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+  padding-inline: 2px;
+}
+.ek-seat.is-out {
+  color: var(--soft);
+}
+.ek-avatar-wrap {
+  position: relative;
+  width: var(--seat-size, 64px);
+  isolation: isolate;
+}
+.ek-avatar {
+  display: block;
+  object-fit: contain;
+  width: 100%;
+  height: auto;
+}
+.ek-seat.is-out .ek-avatar {
+  opacity: 0.58;
+}
+.ek-seat.is-current .ek-avatar-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border: 2px solid var(--amber);
+  border-radius: 50%;
+  background: #2d503a;
+}
+.ek-count {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  transform: rotate(6deg);
+  color: var(--cream);
+  background: #ca3d29;
+  border: 1.5px solid var(--cream);
+  border-radius: 3px;
+  padding: 1px 3px;
+  box-shadow: -2px 1px #965c42;
+  font:
+    900 12px/1 ui-sans-serif,
+    sans-serif;
+}
+.ek-seat-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.ek-seat-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--amber);
+}
+.ek-seat-tag.ek-away {
+  color: #ffd2b9;
+}
+.ek-opponent-cards {
+  display: none;
+}
+.ek-public-note {
+  min-width: 0;
+  text-align: center;
+  margin: 8px 0 2px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.ek-public-note p {
+  display: inline-block;
+  padding: 3px 8px;
+  max-width: min(92%, 600px);
+  background: var(--felt);
+  border-radius: 6px;
+}
+.ek-public-note :is(b, strong) {
+  color: var(--cream);
+}
+.ek-public-note strong {
+  color: var(--amber);
+}
+.ek-piles {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(28px, 8vw, 47px);
+  padding: 9px 0 4px;
+  min-width: 0;
+}
+.ek-pile {
+  width: var(--table-card);
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+.ek-pile figcaption {
+  margin-top: 11px;
+  font-size: 13px;
+  color: var(--soft);
+  font-weight: 750;
+  white-space: nowrap;
+}
+.ek-pile figcaption b {
+  color: var(--amber);
+  font-family: ui-sans-serif, sans-serif;
+  font-size: 17px;
+}
+.ek-deck-stack,
+.ek-discard-stack {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5/7;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  transform: rotate(-3deg);
+}
+.ek-deck-stack::before,
+.ek-discard-stack::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 7%;
+}
+.ek-deck-stack::before {
+  box-shadow:
+    0 4px #c39c73,
+    0 7px #eed7ae,
+    0 10px #936b51,
+    0 12px #0d352f;
+  background: #f8dfb7;
+}
+.ek-discard-stack {
+  transform: rotate(5deg);
+}
+.ek-discard-stack::before {
+  transform: rotate(-11deg) translateY(2px);
+  background: #8b7785;
+  border: 2px solid #e4c198;
+  box-shadow: 0 3px #0d352f;
+}
+.ek-discard-stack img {
+  animation: ek-arrive 0.2s ease-out;
+}
+.ek-pile img {
+  width: 100%;
+  height: auto;
+  border-radius: 7%;
+  display: block;
+}
+.ek-empty-discard {
+  width: 100%;
+  aspect-ratio: 5/7;
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  justify-items: center;
+  border: 1.5px dashed #7caf9f;
+  border-radius: 8px;
+  color: var(--soft);
+  font-size: 11px;
+  padding: 5px;
+}
+.ek-empty-discard .ek-icon {
+  width: 26px;
+  height: 26px;
+}
+.ek-card-missing {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 5/7;
+  border-radius: 7%;
+  background: #f6e5b9;
+  border: 1px solid #ffe9c2;
+  color: var(--ink);
+  font-weight: 800;
+}
+.ek-turn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 11px;
+  padding: 7px 6px 15px;
+  font-size: clamp(18px, 5.5vw, 24px);
+  line-height: 1.25;
+}
+.ek-turn div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-width: 0;
+}
+.ek-turn strong {
+  color: var(--cream);
+  font-weight: 900;
+}
+.ek-turn small {
+  color: var(--amber);
+  font-weight: 800;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.ek-turn > span {
+  width: 10px;
+  height: 8px;
+  flex: 0 0 10px;
+  background: var(--amber);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.ek-turn > span:last-child {
+  transform: scaleX(-1);
+}
+.ek-turn[data-waiting="true"] > span {
+  background: #a8cab9;
+}
+.ek-viewer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  min-height: 123px;
+  padding: 12px 13px max(16px, env(safe-area-inset-bottom));
+  background: var(--tray);
+  color: var(--soft);
+}
+.ek-viewer img {
+  width: 53px;
+  height: 53px;
+  flex: none;
+}
+.ek-viewer h2 {
+  font-size: 1.24rem;
+  color: var(--cream);
+  font-weight: 850;
+}
+
+.ek-dock {
+  z-index: 1;
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 6px;
+  padding: 0 max(8px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: var(--tray);
+}
+.ek-hand-area {
+  min-width: 0;
+}
+.ek-hand-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+.ek-hand-title {
+  color: var(--soft);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+  font-weight: 800;
+}
+.ek-hand-title strong {
+  color: var(--cream);
+  font:
+    900 16px ui-sans-serif,
+    sans-serif;
+}
+.ek-selected {
+  color: #ffe3a0;
+  background: #604e30;
+  border-radius: 4px;
+  padding: 2px 4px;
+  font-size: 10px;
+}
+.ek-hand-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.ek-hand-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  white-space: nowrap;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 1px 4px;
+  font-size: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--soft);
+}
+.ek-hand-actions button .ek-icon {
+  width: 15px;
+  height: 15px;
+  flex-basis: 15px;
+}
+.ek-hand-rail {
+  container-type: inline-size;
+  overflow-x: auto;
+  padding: 13px 2px 5px;
+  scrollbar-width: thin;
+  scrollbar-color: #60998b transparent;
+  outline-offset: -1px;
+}
+.ek-hand {
+  --hand-width: clamp(44px, calc((100cqw - 23px) / 8), 95px);
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 3px;
+  width: max-content;
+  min-width: 100%;
+}
+.ek-site .ek-card-button {
+  position: relative;
+  flex: 0 0 var(--hand-width);
+  width: var(--hand-width);
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  isolation: isolate;
+  border-radius: 7%;
+}
+.ek-site .ek-card-button img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5/7;
+  pointer-events: none;
+  user-select: none;
+  border-radius: 7%;
+  box-shadow: 0 3px #0a302a;
+}
+.ek-site .ek-card-button[aria-pressed="true"] {
+  transform: translateY(-8px);
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+  z-index: 1;
+}
+.ek-site .ek-card-button:disabled {
+  opacity: 1;
+}
+.ek-site .ek-card-button:disabled img {
+  opacity: 0.82;
+}
+.ek-site .ek-card-button[aria-pressed="true"]:disabled {
+  outline-style: dashed;
+}
+.ek-site .ek-card-button:enabled:hover {
+  opacity: 1;
+  background: none;
+}
+.ek-tick {
+  display: none;
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 15px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  background: var(--amber);
+  border: 1.5px solid var(--tray);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--amber);
+  font:
+    900 10px ui-sans-serif,
+    sans-serif;
+}
+.ek-card-button[aria-pressed="true"] .ek-tick {
+  display: flex;
+}
+.ek-controls {
+  display: grid;
+  gap: 7px;
+  align-content: center;
+  min-width: 0;
+}
+.ek-feedback {
+  --line: #5a9586;
+  --pane: #18483e;
+  --tone: var(--soft);
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  min-height: 50px;
+  color: var(--light);
+  background: var(--pane);
+  border: 1px solid var(--line);
+  border-radius: 5px 10px 5px 10px;
+  line-height: 1.32;
+}
+.ek-feedback[data-tone="ready"] {
+  --tone: var(--amber);
+  --line: #a17f3f;
+}
+.ek-feedback[data-tone="ok"] {
+  --tone: #a9e5c1;
+  --pane: #215641;
+}
+.ek-feedback[data-tone="busy"] {
+  --tone: var(--amber);
+  --pane: #284e40;
+}
+.ek-feedback[data-tone="fail"] {
+  --tone: #ffc7af;
+  --pane: #563a34;
+  --line: #b67965;
+}
+.ek-feedback b {
+  display: block;
+  font-size: 13px;
+  font-weight: 850;
+}
+.ek-feedback small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #d9ede2;
+}
+.ek-feedback[data-tone="fail"] small {
+  color: #ffe0d1;
+}
+.ek-notice-mark {
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--tone);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font:
+    800 11px/1 ui-sans-serif,
+    sans-serif;
+}
+.ek-feedback[data-tone="busy"] .ek-notice-mark {
+  border-bottom-color: #799687;
+  animation: ek-spinner 0.8s linear infinite;
+}
+@keyframes ek-spinner {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes ek-arrive {
+  from {
+    opacity: 0.45;
+    transform: scale(0.96) translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ek-commit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+.ek-commit:empty {
+  display: none;
+}
+.ek-inline-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--soft);
+  font-size: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ek-inline-label select {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+}
+.ek-site .ek-action,
+.ek-dialog .ek-action {
+  --push: #092c26;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 5px;
+  border: 1px solid #76aa9a;
+  border-radius: 11px;
+  background: #245e53;
+  color: var(--light);
+  box-shadow: 0 3px var(--push);
+  min-height: 46px;
+  padding: 5px 7px;
+  font-size: 14px;
+  line-height: 1.23;
+  text-decoration: none;
+}
+.ek-site .ek-primary,
+.ek-dialog .ek-primary {
+  --push: var(--amber-side, #b57b25);
+  background: var(--amber, #ffd14d);
+  color: #171b24;
+  border-color: var(--amber, #ffd14d);
+  font-weight: 900;
+}
+.ek-site .ek-risk,
+.ek-dialog .ek-risk,
+.ek-site .ek-retry {
+  --push: #974d39;
+  color: #301c15;
+  background: #ffb595;
+  border-color: #ffb595;
+}
+.ek-primary .ek-icon,
+.ek-retry .ek-icon {
+  filter: none;
+}
+.ek-site .ek-action:not(:disabled):active,
+.ek-dialog .ek-action:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: 0 1px var(--push);
+}
+.ek-site .ek-action:disabled,
+.ek-dialog .ek-action:disabled {
+  opacity: 1;
+  color: #b9d4c8;
+  background: #194940;
+  border-color: #638e81;
+  --push: #0a342e;
+}
+.ek-action:disabled .ek-icon {
+  filter: brightness(0) invert(82%) sepia(14%) saturate(394%) hue-rotate(102deg);
+  opacity: 0.88;
+}
+.ek-action .ek-icon {
+  width: 17px;
+  height: 17px;
+  flex-basis: 17px;
+}
+
+.ek-entry-head,
+.ek-entry-hero,
+.ek-entry-card,
+.ek-wait-table,
+.ek-result {
+  width: min(calc(100% - 24px), 560px);
+  margin-inline: auto;
+}
+.ek-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+.ek-entry-head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 750;
+}
+.ek-entry-hero img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+  border-radius: 10px 22px 10px 22px;
+  border-bottom: 4px solid #a53529;
+}
+.ek-entry-card {
+  margin: 12px auto 0;
+}
+.ek-entry-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--cream);
+}
+.ek-entry-caption small {
+  text-transform: none;
+  color: var(--soft);
+}
+.ek-entry-card form {
+  display: grid;
+  gap: 8px;
+}
+.ek-entry-card > a,
+.ek-menu > a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+}
+.ek-error,
+.ek-resume-note {
+  color: #ffe0cf;
+  background: #57392f;
+  padding: 8px;
+  border-radius: 8px;
+}
+.ek-wait-table {
+  display: grid;
+  gap: 13px;
+  align-content: start;
+  padding: 14px 0 22px;
+}
+.ek-wait-illustration {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 3px;
+  background: var(--felt);
+  border: 1px solid #669487;
+  border-radius: 10px 19px 10px 19px;
+  padding: 10px;
+}
+.ek-wait-illustration img {
+  width: 64px;
+  height: 64px;
+}
+.ek-wait-illustration h2 {
+  color: var(--cream);
+  font-weight: 880;
+  font-size: 23px;
+}
+.ek-wait-illustration p,
+.ek-feel-status,
+.ek-ready-config small {
+  color: var(--soft);
+  font-size: 13px;
+}
+.ek-feel-status {
+  padding: 5px 0;
+  text-align: center;
+}
+.ek-seats {
+  background: #134940;
+  border-radius: 9px;
+  padding: 9px;
+}
+.ek-seats .ek-seat {
+  justify-self: stretch;
+}
+.ek-result {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding-block: 19px;
+}
+.ek-result-hero {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 15px 18px;
+  min-height: 164px;
+  background: #ffe0a3;
+  color: #181f23;
+  border-radius: 11px 24px 11px 24px;
+  border-bottom: 4px solid #bb8243;
+}
+.ek-result-hero img {
+  width: 72px;
+  height: auto;
+  transform: rotate(-8deg);
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #be874b;
+  flex: none;
+}
+.ek-result-hero small {
+  color: #854128;
+  font-weight: 800;
+}
+.ek-result-hero h2 {
+  font-size: clamp(22px, 6vw, 36px);
+  font-weight: 900;
+  line-height: 1.18;
+  margin: 5px 0;
+}
+.ek-result-hero p {
+  font-size: 13px;
+}
+.ek-ranks {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.ek-ranks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 5px 9px;
+  background: #12463d;
+  border: 1px solid #629386;
+  border-radius: 6px;
+}
+.ek-ranks li span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: #c06337;
+  color: var(--cream);
+  font:
+    900 14px ui-sans-serif,
+    sans-serif;
+}
+.ek-ranks li:first-child span {
+  background: var(--amber);
+  color: var(--ink);
+}
+.ek-result-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 8px;
+}
+.ek-result-actions:empty {
+  display: none;
+}
+
+.ek-dialog {
+  --light: #fff6de;
+  --cream: #fff1cb;
+  --amber: #ffd14d;
+  --amber-side: #b57b25;
+  width: min(92%, 480px);
+  max-height: min(82dvh, 730px);
+  padding: 0;
+  margin: auto;
+  position: fixed;
+  inset: 0;
+  color: var(--light);
+  background: #13443a;
+  border: 2px solid #79a391;
+  border-radius: 10px 22px 10px 22px;
+  box-shadow: 0 6px #092d26;
+  overflow: auto;
+}
+.ek-dialog::backdrop {
+  background: #071d19bc;
+}
+.ek-dialog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 12px;
+  min-height: 54px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #103b34;
+  border-bottom: 1px solid #73a092;
+}
+.ek-dialog-bar h2 {
+  font-size: 19px;
+  font-weight: 880;
+  color: var(--cream);
+}
+.ek-dialog button {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 9px;
+}
+.ek-dialog-content {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+.ek-dialog-content a {
+  color: var(--cream);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ek-menu,
+.ek-rules {
+  display: grid;
+  gap: 10px;
+}
+.ek-rules h3 {
+  color: var(--amber);
+  font-size: 16px;
+  font-weight: 850;
+  margin-bottom: 5px;
+}
+.ek-rules p,
+.ek-rules li,
+.ek-dialog-content > p {
+  color: #d7ece1;
+  line-height: 1.56;
+  font-size: 14px;
+}
+.ek-rules ul,
+.ek-notes {
+  display: grid;
+  gap: 7px;
+  padding-left: 22px;
+  margin: 0;
+}
+.ek-dialog label {
+  color: #d7ece1;
+}
+.ek-menu output {
+  overflow-wrap: anywhere;
+}
+.ek-private-list {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+.ek-private-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ek-private-list img {
+  width: 61px;
+  height: auto;
+  border-radius: 7%;
+  flex: none;
+}
+
+@media (max-width: 390px) {
+  .ek-tools {
+    gap: 0;
+  }
+  .ek-brand {
+    gap: 4px;
+  }
+  .ek-brand h1 {
+    width: 73px;
+  }
+  .ek-room-id small {
+    display: none;
+  }
+}
+@media (max-width: 345px) {
+  .ek-site .ek-utility {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .ek-site .ek-utility .ek-icon {
+    display: none;
+  }
+}
+@media (max-height: 660px) and (max-width: 550px) {
+  .ek-site {
+    --ek-head: 48px;
+  }
+  .ek-table {
+    --seat-size: 45px;
+    padding-top: 4px;
+  }
+  .ek-public-note {
+    margin-block: 2px;
+  }
+  .ek-turn {
+    padding-bottom: 10px;
+  }
+  .ek-table::after {
+    height: 23px;
+  }
+}
+@media (min-width: 780px) and (min-height: 520px) {
+  .ek-site {
+    --ek-head: 60px;
+  }
+  .ek-mast {
+    padding-inline: 22px;
+  }
+  .ek-brand h1 {
+    width: 113px;
+  }
+  .ek-room-id small {
+    font-size: 12px;
+  }
+  .ek-room-id b {
+    font-size: 14px;
+  }
+  .ek-tools {
+    gap: 8px;
+  }
+  .ek-site .ek-utility {
+    font-size: 14px;
+    padding-inline: 7px;
+    gap: 6px;
+  }
+  .ek-table {
+    --seat-size: 67px;
+    --table-card: clamp(95px, calc(var(--app-vh, 1dvh) * 16.2), 135px);
+    background-image: url("/assets/ek/felt-wide.svg");
+    padding: 7px 14px 0;
+  }
+  .ek-opponents {
+    --seat-size: 69px;
+    max-width: 100%;
+    width: min(100%, 850px);
+    justify-self: center;
+    gap: 3px 9px;
+  }
+  .ek-opponents[data-count="6"],
+  .ek-opponents[data-count="7"],
+  .ek-opponents[data-count="8"],
+  .ek-opponents[data-count="9"],
+  .ek-opponents[data-count="10"] {
+    grid-template-columns: repeat(auto-fit, minmax(63px, 1fr));
+  }
+  .ek-opponents[data-count="1"] .ek-seat,
+  .ek-opponents[data-count="2"] .ek-seat,
+  .ek-opponents[data-count="3"] .ek-seat {
+    flex-direction: row;
+    gap: 7px;
+  }
+  .ek-opponents[data-count="1"] .ek-opponent-cards,
+  .ek-opponents[data-count="2"] .ek-opponent-cards,
+  .ek-opponents[data-count="3"] .ek-opponent-cards {
+    display: flex;
+    padding-left: 4px;
+  }
+  .ek-opponent-cards img {
+    width: 30px;
+    height: auto;
+    margin-left: -4px;
+    transform: rotate(-7deg);
+    border-radius: 5px;
+  }
+  .ek-opponent-cards img:nth-child(even) {
+    transform: rotate(7deg);
+  }
+  .ek-dock {
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 0.28fr);
+    align-items: center;
+    gap: 14px;
+    padding-inline: clamp(12px, 3vw, 45px);
+    padding-bottom: 16px;
+  }
+  .ek-hand {
+    --hand-width: clamp(62px, calc((100cqw - 69px) / 8), 124px);
+    gap: 9px;
+  }
+  .ek-hand-actions button {
+    font-size: 13px;
+  }
+  .ek-feedback b {
+    font-size: 14px;
+  }
+  .ek-feedback small {
+    font-size: 12px;
+  }
+  .ek-commit {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 133px), 1fr));
+  }
+}
+@media (min-width: 680px) and (max-height: 519px) and (orientation: landscape) {
+  .ek-site {
+    --ek-head: 47px;
+  }
+  .ek-play-layout {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+    grid-template-rows: minmax(263px, 1fr);
+  }
+  .ek-table {
+    --seat-size: 45px;
+    --table-card: 74px;
+  }
+  .ek-table::after {
+    display: none;
+  }
+  .ek-dock {
+    position: static;
+    align-content: center;
+    border-left: 1px solid #69a295;
+    padding: 4px max(10px, env(safe-area-inset-right)) 9px 7px;
+  }
+  .ek-viewer {
+    border-left: 1px solid #69a295;
+  }
+  .ek-public-note {
+    margin-block: 2px;
+  }
+  .ek-turn {
+    font-size: 19px;
+    padding-bottom: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ek-site *,
+  .ek-site *::before,
+  .ek-site *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+.ek-scroll-label {
+  display: none;
+  font-size: 10px;
+  color: var(--soft);
+  font-weight: 650;
+}
+.ek-site .ek-action[aria-busy="true"]:disabled {
+  color: #fff1cb;
+  background: #55492d;
+  border-color: #a18746;
+  --push: #493728;
+}
+@media (max-width: 380px) {
+  .ek-scroll-label {
+    display: inline;
+  }
+}
+@media (min-width: 381px) and (max-width: 550px) {
+  .ek-hand {
+    gap: 2.5px;
+    --hand-width: clamp(44px, calc((100cqw - 19px) / 8), 95px);
+  }
+  .ek-hand[data-size="9"] .ek-card-button,
+  .ek-hand[data-size="10"] .ek-card-button {
+    flex-basis: 44px;
+  }
+  .ek-hand-area:has(.ek-hand:is([data-size="9"], [data-size="10"]))
+    .ek-scroll-label {
+    display: inline;
+  }
+}
+
+.ek-pile .ek-exposed-tag {
+  display: block;
+  width: max-content;
+  margin: 0.25rem auto 0;
+  padding: 0.18rem 0.46rem;
+  border-radius: 7px;
+  background: #eed7a1;
+  color: #163f38;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.ek-mark-summary,
+.ek-private-extra {
+  color: #f6dda0;
+  font-weight: 650;
+}
+.ek-card-button[data-ek-marked] {
+  outline: 2px dashed #ffe4a6;
+  outline-offset: -4px;
+}
+.ek-private-extra {
+  margin: 0.2rem 0;
+  font-size: 0.82rem;
+}
+.ek-private-extra .ek-icon {
+  width: 1rem;
+  height: 1rem;
+  vertical-align: -0.15em;
+}
+
+/* Reading rail. A wide image/label view is local and never changes card indices. */
+.ek-site .ek-zoom-trigger {
+  color: #f0dcab;
+  border-color: #6c8d79;
+  border-radius: 9px 4px 9px 4px;
+  min-height: 44px;
+  justify-content: center;
+  margin-block: 2px;
+}
+.ek-site .ek-zoom-trigger[aria-pressed="true"] {
+  background: #3c4d3b;
+  color: var(--cream);
+  border-color: #c2a46a;
+}
+.ek-hand-rail[data-large="true"] .ek-hand {
+  --hand-width: clamp(68px, calc((100cqw - 36px) / 4.45), 141px);
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.ek-hand-rail[data-large="true"] .ek-card-button {
+  align-self: start;
+  background: transparent;
+}
+.ek-hand-rail[data-large="true"] .ek-card-button .ek-tick {
+  bottom: 21px;
+  right: 1px;
+}
+.ek-card-name {
+  display: block;
+  padding: 5px 1px 2px;
+  color: var(--cream);
+  font-size: 12px;
+  line-height: 1.27;
+  font-weight: 800;
+  text-align: center;
+}
+.ek-site .ek-hand-rail:focus-visible {
+  outline: 2px solid #dcc388;
+  outline-offset: -2px;
+}
+.ek-hand-rail[data-large="true"]:focus-within {
+  scrollbar-color: #c7ad71 #143f38;
+}
+.ek-hand-top:has(.ek-hand-actions > button:nth-child(4))
+  .ek-hand-actions
+  .ek-icon {
+  display: none;
+}
+
+/* Portrait: two rows of distinct silhouettes replace idle table space. */
+@media (min-width: 340px) and (max-width: 560px) and (min-height: 620px) and (orientation: portrait) {
+  .ek-table {
+    --table-card: clamp(67px, calc(var(--app-vh, 1dvh) * 11.7), 104px);
+  }
+  .ek-public-note {
+    margin-top: 3px;
+    margin-bottom: 1px;
+  }
+  .ek-piles {
+    padding-block: 4px 1px;
+    gap: 33px;
+  }
+  .ek-turn {
+    padding-top: 4px;
+    padding-bottom: 10px;
+  }
+  .ek-hand-rail[data-large="false"] .ek-hand[data-layout="spread"] {
+    --hand-width: clamp(53px, calc(var(--app-vh, 1dvh) * 8.35), 69px);
+    display: grid;
+    grid-template-columns: repeat(var(--ek-hand-cols), var(--hand-width));
+    grid-auto-flow: row;
+    align-items: start;
+    gap: 12px 11px;
+  }
+  .ek-hand-rail[data-large="false"] .ek-hand[data-layout="single"] {
+    --hand-width: clamp(47px, calc((100cqw - 35px) / 5), 74px);
+    gap: 6px;
+  }
+  .ek-hand-top:has(+ .ek-hand-rail[data-large="false"] .ek-hand[data-size="8"])
+    .ek-scroll-label {
+    display: none;
+  }
+  .ek-hand-top:has(+ .ek-hand-rail[data-large="true"]) .ek-scroll-label,
+  .ek-hand-top:has(
+      + .ek-hand-rail .ek-hand:is([data-size="9"], [data-size="10"])
+    )
+    .ek-scroll-label {
+    display: inline;
+  }
+}
+@media (max-height: 719px) and (max-width: 560px) {
+  /* The party chrome also consumes physical screen height. Keep its private
+     game frame and action footer out of each other's way. */
+  .party-game-frame
+    .ek-hand-rail[data-large="false"]
+    .ek-hand[data-layout="spread"] {
+    display: flex;
+    --hand-width: 44px;
+    gap: 3px;
+  }
+  .party-game-frame
+    .ek-hand-top:has(+ .ek-hand-rail .ek-hand[data-size="8"])
+    .ek-scroll-label {
+    display: inline;
+  }
+  .ek-site .ek-zoom-trigger {
+    margin-block: 0;
+  }
+}
+@media (max-width: 380px) {
+  .ek-hand-actions button {
+    padding-inline: 4px;
+  }
+  .ek-hand-actions button .ek-icon {
+    width: 13px;
+    height: 13px;
+    flex-basis: 13px;
+  }
+  .ek-hand-title {
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 680px) and (max-height: 519px) and (orientation: landscape) {
+  .ek-hand-rail[data-large="true"] .ek-hand {
+    --hand-width: clamp(65px, 11vw, 78px);
+  }
+  .ek-card-name {
+    font-size: 11px;
+  }
+}
+
+/* Small physical feedback: draw sinks, play lifts the icon; ACK alone colors
+   confirmed/failed states. No glow, bounce loops or extra gameplay overlay. */
+.ek-site .ek-action.ek-draw:not(:disabled):active {
+  transform: translateY(2px) scale(0.982);
+}
+.ek-site .ek-action.ek-draw:not(:disabled):active .ek-icon {
+  transform: translateY(1px);
+}
+.ek-site .ek-action.ek-primary:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: 0 0 var(--push);
+}
+.ek-site .ek-action.ek-primary:not(:disabled):active .ek-icon {
+  transform: translateY(-1px);
+}
+.ek-table[data-prompt="response"] + .ek-dock .ek-feedback[data-tone="ready"] {
+  --pane: #2b4c40;
+  --tone: #ffcf91;
+  --line: #ad8960;
+  border-inline-start-width: 3px;
+}
+.ek-table[data-prompt="danger"] + .ek-dock .ek-feedback[data-tone="fail"] {
+  border-inline-start-width: 3px;
+}
+.ek-feedback[data-tone="ok"] {
+  border-inline-start: 3px solid #91c5a7;
+  animation: ek-feedback-in 0.18s ease-out;
+}
+.ek-feedback[data-tone="fail"] {
+  border-inline-start-width: 3px;
+}
+.ek-turn[data-waiting="false"] > span {
+  animation: ek-turn-in 0.2s ease-out;
+}
+@keyframes ek-feedback-in {
+  from {
+    transform: translateY(2px);
+    opacity: 0.91;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes ek-turn-in {
+  from {
+    opacity: 0.62;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ek-site .ek-turn > span,
+  .ek-site .ek-feedback[data-tone="ok"] {
+    animation: none !important;
+  }
+  .ek-site .ek-action:active .ek-icon {
+    transform: none !important;
+  }
+}
+
+/* The compact status must remain above the sticky rail, including when text
+   wraps in a live response window. Spend the limited height on the hand. */
+@media (min-width: 340px) and (max-width: 560px) and (min-height: 620px) and (max-height: 699px) and (orientation: portrait) {
+  .ek-play-layout {
+    grid-template-rows: minmax(219px, 1fr) auto;
+  }
+  .ek-table {
+    --seat-size: 40px;
+    --table-card: 64px;
+  }
+  .ek-public-note p {
+    padding-block: 2px;
+  }
+  .ek-pile figcaption {
+    margin-top: 8px;
+  }
+  .ek-turn {
+    font-size: 17px;
+    padding-block: 3px 8px;
+  }
+  .ek-hand-rail {
+    padding-block: 10px 4px;
+  }
+  .ek-hand-rail[data-large="false"] .ek-hand[data-layout="spread"] {
+    --hand-width: 51px;
+    gap: 10px;
+  }
+  .ek-hand-rail[data-large="false"] .ek-card-button[aria-pressed="true"] {
+    transform: translateY(-6px);
+  }
+}
+
+@media (max-width: 560px) and (max-height: 719px) and (orientation: portrait) {
+  /* A decision can add a destination, a receipt and a confirm control.
+     Keep the actual turn visible; trade the second card row for a scroll
+     rail only in these denser standalone reversal phases. */
+  .ek-table:is([data-edition="zombie"], [data-edition="fourth"]):is(
+      [data-prompt="recover"],
+      [data-prompt="revive"],
+      [data-prompt="dig"],
+      [data-prompt="garbage"],
+      [data-prompt="danger"]
+    )
+    + .ek-dock,
+  .ek-table:is([data-edition="zombie"], [data-edition="fourth"])
+    + .ek-dock:has(.ek-targets) {
+    padding-top: 2px;
+  }
+  .ek-table:is([data-edition="zombie"], [data-edition="fourth"]):is(
+      [data-prompt="recover"],
+      [data-prompt="revive"],
+      [data-prompt="dig"],
+      [data-prompt="garbage"],
+      [data-prompt="danger"]
+    )
+    + .ek-dock
+    .ek-hand-rail[data-large="false"]
+    .ek-hand,
+  .ek-table:is([data-edition="zombie"], [data-edition="fourth"])
+    + .ek-dock:has(.ek-targets)
+    .ek-hand-rail[data-large="false"]
+    .ek-hand {
+    display: flex;
+    --hand-width: 49px;
+    gap: 4px;
+  }
+  .ek-table:is([data-edition="zombie"], [data-edition="fourth"]):is(
+      [data-prompt="recover"],
+      [data-prompt="revive"],
+      [data-prompt="dig"],
+      [data-prompt="garbage"],
+      [data-prompt="danger"]
+    )
+    + .ek-dock
+    .ek-hand-top
+    .ek-scroll-label {
+    display: inline;
+  }
+}
+
+.ek-mat,
+.ek-revealed {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  color: #eedab0;
+  font-size: 12px;
+}
+.ek-mat-pair {
+  display: flex;
+  gap: 3px;
+}
+.ek-mat-pair img {
+  width: 21px;
+  height: auto;
+  border-radius: 3px;
+}
+.ek-mat strong,
+.ek-revealed span {
+  background: #2d5847;
+  border: 1px solid #7b9f80;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.ek-god-choice {
+  min-height: 44px;
+}
+.ek-god-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: #e2a942;
+}
+@media (max-width: 560px) and (max-height: 719px) and (orientation: portrait) {
+  .ek-table[data-edition="goodEvil"] {
+    --table-card: 57px;
+  }
+  .ek-table[data-edition="goodEvil"]:is(
+      [data-prompt="armAssign"],
+      [data-prompt="armChoose"],
+      [data-prompt="raise"],
+      [data-prompt="recover"],
+      [data-prompt="danger"]
+    )
+    + .ek-dock
+    .ek-hand-rail[data-large="false"]
+    .ek-hand,
+  .ek-table[data-edition="goodEvil"]
+    + .ek-dock:has(.ek-targets)
+    .ek-hand-rail[data-large="false"]
+    .ek-hand {
+    display: flex;
+    --hand-width: 49px;
+    gap: 4px;
+  }
+}
+@media (max-width: 560px) and (max-height: 719px) and (orientation: portrait) {
+  .ek-table:is(
+      [data-edition="partySlapReverse"],
+      [data-edition="partySlapNoReverse"],
+      [data-edition="party122Attack"]
+    )[data-prompt="reclaim"]
+    + .ek-dock
+    .ek-hand-rail[data-large="false"]
+    .ek-hand {
+    display: flex;
+    --hand-width: 49px;
+    gap: 4px;
+  }
+}

@@ -25,6 +25,7 @@ const bad = (s: string) => problems.push(s);
 // ---------- 1、2：封面文件 ----------
 const hallSrc = readFileSync("apps/web/src/GameHall.tsx", "utf8");
 const ids = [...hallSrc.matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)].map(m => m[1]);
+if (process.env.EK_LOCAL_PREVIEW === "1" && process.env.NODE_ENV !== "production") ids.push("ek");
 const hallDir = "apps/web/public/assets/hall";
 function webpSize(file: string): [number, number] | null {
   const b = readFileSync(file);

@@ -212,7 +212,12 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       const previous = sockets.get(member.id);
       if (previous && previous !== socket) { previous.emit("party:replaced"); previous.leave("party:" + room.code); }
       attached = { code: room.code, id: member.id }; sockets.set(member.id, socket);
-      socket.join("party:" + room.code); member.online = true; delete member.away; delete member.offlineAt;
+      socket.join("party:" + room.code); member.online = true;
+      // Refresh does not implicitly end an explicit EK pause on this child.
+      if (!(room.status.type === "IN_GAME" && room.status.game === "ek" &&
+            member.activeSeat?.code === room.status.code))
+        delete member.away;
+      delete member.offlineAt;
       store.save(room); publish(room);
     };
     const auth = (req: { code: string; token: string }) => {
@@ -265,7 +270,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         try { seat = adapter?.join?.(status.code, member.name) ?? null; } catch { seat = null; }
         if (seat) { member.activeSeat = { game: status.game, code: status.code, ...seat }; status.seatMemberIds.push(member.id); store.save(room); }
       }
-      bind(room, member); return { code: room.code, token: member.token, memberId: member.id, snapshot: store.publicView(room), enter: room.status.type === "IN_GAME" ? member.activeSeat ?? null : null };
+      bind(room, member); return { code: room.code, token: member.token, memberId: member.id, snapshot: store.publicView(room), enter: room.status.type === "IN_GAME" && !(room.status.game === "ek" && member.away) ? member.activeSeat ?? null : null };
     });
     socket.on("seat:reclaim-decide:party", (req, ack) => {
       if (typeof ack !== "function") return;
@@ -323,8 +328,18 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     handle("party:settings", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以修改派对设置"); if (typeof req.publicRoom !== "boolean" || !["voice", "text"].includes(req.mode) || typeof req.description !== "string") throw Error("派对设置无效"); room.publicRoom = req.publicRoom; room.mode = req.mode; room.description = req.description.trim().slice(0, 80); store.save(room); publish(room); return {}; });
     handle("party:looking", req => { const { room, member } = auth(req); if (room.hostId !== member.id || room.status.type !== "LOBBY") throw Error("只有房主可以选游戏"); if (req.game !== null && !store.adapters.has(req.game)) throw Error("游戏尚未接入派对房"); room.selectedGame = req.game; store.save(room); socket.to("party:" + room.code).emit("party:looking", { game: req.game }); return {}; });
     handle("party:chat", req => { const { room, member } = auth(req); if (room.status.type === "IN_GAME" && room.status.game === "di") throw Error("画里有鬼本局请使用分组聊天"); const value = String(req.text ?? "").trim().slice(0, 300); if (!value) throw Error("消息为空"); const list = store.chats.get(room.code) ?? []; list.push({ id: randomBytes(8).toString("hex"), memberId: member.id, text: value, at: Date.now() }); store.chats.set(room.code, list.slice(-50)); store.save(room); publish(room); return {}; });
-    handle("party:pause", req => { const { room, member } = auth(req); if (room.status.type !== "IN_GAME" || !member.activeSeat) throw Error("当前没有可暂离的座位"); member.away = true; store.save(room); publish(room); return {}; });
-    handle("party:resume", req => { const { room, member } = auth(req); if (room.status.type !== "IN_GAME" || !member.activeSeat) throw Error("原座位已经关闭"); delete member.away; store.save(room); publish(room); return { enter: member.activeSeat }; });
+    handle("party:pause", req => {
+      const { room, member } = auth(req);
+      if (room.status.type !== "IN_GAME" || !member.activeSeat) throw Error("当前没有可暂离的座位");
+      if (room.status.game === "ek" && req.gameCode !== room.status.code) throw Error("原牌桌已变更，没有暂离新对局");
+      member.away = true; store.save(room); publish(room); return {};
+    });
+    handle("party:resume", req => {
+      const { room, member } = auth(req);
+      if (room.status.type !== "IN_GAME" || !member.activeSeat) throw Error("原座位已经关闭");
+      if (room.status.game === "ek" && req.gameCode !== room.status.code) throw Error("原牌桌已变更，没有进入新对局");
+      delete member.away; store.save(room); publish(room); return { enter: member.activeSeat };
+    });
     handle("party:seat-move", req => { const { room, member } = auth(req); if (room.status.type !== "LOBBY") throw Error("只能在开局前换座位"); const seat = Number(req?.seat); if (!Number.isInteger(seat) || seat < 0 || seat >= store.capacity) throw Error("座位无效"); if (room.members.some(m => m.seat === seat)) throw Error("这个座位有人，请发起交换请求"); member.seat = seat; room.members.sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0)); store.save(room); publish(room); return {}; });
     handle("party:swap-request", req => { const { room, member } = auth(req); if (room.status.type !== "LOBBY") throw Error("只能在开局前交换座位"); const target = room.members.find(m => m.id === req?.memberId && m.id !== member.id); if (!target || !target.online || !sockets.get(target.id)) throw Error("对方不在线"); if ([...swaps.values()].some(s => s.room === room && [s.requester, s.target].some(id => id === member.id || id === target.id))) throw Error("已有等待确认的换座请求"); const id = randomBytes(12).toString("hex"), deadline = Date.now() + 30_000; const timer = setTimeout(() => { swaps.delete(id); sockets.get(member.id)?.emit("party:swap-result", { id, ok: false, error: "交换座位请求已超时" }); sockets.get(target.id)?.emit("party:swap-result", { id, ok: false, error: "交换座位请求已超时" }); }, 30_000); timer.unref?.(); swaps.set(id, { room, requester: member.id, target: target.id, deadline, timer }); sockets.get(target.id)?.emit("party:swap-offer", { id, from: member.name, deadline }); return { id }; });
     handle("party:swap-decide", req => { const { room, member } = auth(req); const swap = swaps.get(String(req?.id ?? "")); if (!swap || swap.room !== room || swap.target !== member.id) throw Error("换座请求已失效"); clearTimeout(swap.timer); swaps.delete(String(req.id)); if (!req?.allow) { sockets.get(swap.requester)?.emit("party:swap-result", { id: req.id, ok: false, error: "对方没有同意换座" }); return {}; } if (room.status.type !== "LOBBY") throw Error("对局已开始，不能换座位"); const requester = room.members.find(m => m.id === swap.requester); if (!requester || !requester.online) throw Error("申请人已离线"); const seat = requester.seat; requester.seat = member.seat; member.seat = seat; room.members.sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0)); store.save(room); publish(room); sockets.get(requester.id)?.emit("party:swap-result", { id: req.id, ok: true }); return {}; });
@@ -360,7 +375,11 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       if (result.seats.length !== playing.length) throw Error("游戏适配器返回的座位数不符");
       io.to("party:" + room.code).emit("party:launch", { game: adapter.game, at: Date.now() });
       room.nextPriority = waiting.map(m => m.id); room.status = { type: "IN_GAME", game: adapter.game, code: result.code, seatMemberIds: playing.map(m => m.id) };
-      playing.forEach((m, i) => { m.activeSeat = { game: adapter.game, code: result.code, ...result.seats[i] }; sockets.get(m.id)?.emit("party:enter", m.activeSeat); });
+      playing.forEach((m, i) => {
+        if (adapter.game === "ek") delete m.away;
+        m.activeSeat = { game: adapter.game, code: result.code, ...result.seats[i] };
+        sockets.get(m.id)?.emit("party:enter", m.activeSeat);
+      });
       waiting.forEach(m => sockets.get(m.id)?.emit("party:spectate", { game: adapter.game, code: result.code, message: "本局人满，你在观战，下局优先" }));
       store.save(room);
       publish(room);
@@ -379,10 +398,15 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     });
     handle("party:back", req => {
       const { room, member } = auth(req);
+      if (req.endEkCode !== undefined && (
+        room.status.type !== "IN_GAME" || room.status.game !== "ek" || req.endEkCode !== room.status.code
+      )) throw Error("原牌桌已变更，没有结束新对局");
       if (room.status.type !== "IN_GAME") return {};
       settle(room);
+      const ek = room.status.game === "ek";
       if (member.id !== room.hostId && !room.status.awards) throw Error("对局尚未结束，只有房主能返回派对房");
-      room.members.forEach(m => { delete m.activeSeat; });
+      if (ek && !room.status.awards && req.endEkCode !== room.status.code) throw Error("请先确认结束整桌炸弹猫，或选择暂离保座");
+      room.members.forEach(m => { delete m.activeSeat; if (ek) delete m.away; });
       room.status = { type: "LOBBY" };
       store.save(room); publish(room);
       return {};

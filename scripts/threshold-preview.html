@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>私牌牌桌 · 测试台</title
+  ><style>
+    :root {
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+      color: #233436;
+      background: #eef1e9;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    main {
+      width: min(100%, 52rem);
+      margin: auto;
+      padding: clamp(14px, 4vw, 36px);
+    }
+    h1 {
+      font-size: clamp(26px, 7vw, 42px);
+      margin: 0;
+    }
+    small {
+      color: #3e5556;
+    }
+    header {
+      border-bottom: 2px solid #b7c6b7;
+      padding-bottom: 12px;
+    }
+    section {
+      margin: 16px 0;
+      padding: 16px;
+      background: #fbf8ee;
+      border-radius: 18px;
+      border: 1px solid #bbc2a6;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid #698075;
+      padding: 8px;
+      background: #fff;
+      color: #233436;
+    }
+    button {
+      background: #dce5d1;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    label {
+      display: block;
+    }
+    input {
+      width: min(100%, 20rem);
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+    .primary {
+      background: #204845;
+      color: #fff;
+    }
+    .cards button {
+      min-width: 90px;
+      min-height: 60px;
+      background: #f5e3a9;
+      border: 2px solid #82602d;
+    }
+    .cards .selected {
+      border-color: #234d4b;
+      background: #c8e0cc;
+    }
+    ul {
+      padding-inline-start: 24px;
+    }
+    #error {
+      min-height: 24px;
+      color: #8c2b26;
+    }
+    #workshop { min-width: 0; width: 100%; overflow-wrap: anywhere; }
+    #workshop label.workTrimPick { display:inline-flex; min-height:44px; align-items:center; gap:6px; cursor:pointer; }
+    #workshop .workTrimPick input { width:22px; min-height:22px; margin:0; flex:none; }
+    #workshop select, #workshop label, #workshop button { min-width:0; max-width:100%; }
+    .reply {
+      border-left: 4px solid #b37b40;
+      padding: 8px;
+    }
+    .badge {
+      display: inline-block;
+      margin-right: 8px;
+      padding: 3px 7px;
+      background: #dce5d1;
+      border-radius: 7px;
+    }
+  </style>
+  <main>
+    <header>
+      <small>隔离验证 / 不对外发布</small>
+      <h1>私牌牌桌</h1>
+      <small>分版规则 · 原创界面 · 不混牌</small>
+    </header>
+    <p id="error" role="status"></p>
+    <div id="welcome">
+      <section>
+        <label>昵称 <input id="name" maxlength="16" autocomplete="off" /></label
+        ><label
+          >房号 <input id="code" maxlength="4" autocomplete="off"
+        /></label>
+        <div class="row">
+          <button id="create">创建普通房</button
+          ><button id="join">加入普通房</button
+          ><button id="partyCreate">创建派对房</button
+          ><button id="partyJoin">加入派对房</button>
+          <button id="resumeSeat" hidden>回到上次普通房座位</button>
+        </div>
+      </section>
+    </div>
+    <section id="parent" hidden>
+      <div id="partyState"></div>
+      <small id="partyHint" role="status"></small>
+      <div class="row">
+        <button id="launch">从派对开牌桌</button
+        ><button id="again" hidden>同一批人再开</button>
+        <button id="back" hidden>返回派对房</button>
+      </div>
+      <div id="partyManage"></div>
+    </section>
+    <div id="table"></div>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/threshold-workshop.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      socket = io();
+    const names = {
+      scan: "看牌",
+      arrange: "换顺序",
+      mix: "洗牌",
+      request: "要牌",
+      advance: "跳过",
+      pressure: "追加回合",
+      block: "抵消",
+      recover: "保护",
+      hazard: "风险",
+      plain: "普通",
+      wild: "百搭猫",
+      god: "神猫",
+      devil: "恶猫",
+      armageddon: "善恶对决",
+      raise: "查看并移动牌底",
+      reveal3: "公开牌顶三张",
+      zombie: "复归",
+      dig: "深挖",
+      shuffleNow: "即时洗牌",
+      clair: "看暗放位置",
+      grave: "亡者回牌",
+      feed: "给亡者送牌",
+      deadAttack: "亡者追加",
+      clone: "复制",
+      bark: "吠叫",
+      tower: "护塔",
+      now3: "即时改序",
+      share3: "与下家共享改序",
+      takeThat: "拦截下次抽牌",
+      potluck: "轮流叠牌",
+      bury: "摸看后埋牌",
+      personal: "本人追加三手",
+      hidden: "暗牌",
+      hold: "潜行保护",
+      wipe: "风险聚顶",
+      mark: "标记",
+      blind: "盲手",
+      super: "跳过全部",
+      scan5: "看五张",
+      arrange5: "排五张",
+      swap: "交换顶底",
+      garbage: "每人回收一张",
+      reverse: "反向",
+      implodeDown: "暗置内爆",
+      implodeUp: "明置内爆",
+      targeted: "指定追加回合",
+      targeted3: "指定追加三手",
+      bottom: "抽牌底",
+      cat1: "白袜猫",
+      cat2: "窗沿猫",
+      cat3: "纸箱猫",
+      cat4: "躲雨猫",
+      cat5: "晒背猫",
+      splinter: "暗刺",
+      sample: "暗示两张",
+      toll: "弃二或让取",
+      backdraft: "回风追加",
+      round: "绕桌一圈",
+    };
+    const sealRoom = document.documentElement.dataset.privateTrial === "seal";
+    const deckCheck = document.documentElement.dataset.deckCheck ?
+      JSON.parse(decodeURIComponent(document.documentElement.dataset.deckCheck)) : null;
+    let mode = sealRoom ? "fixture" : deckCheck ? deckCheck.edition : "original",
+      recipeId = "nope-sauce",
+      crossId = "zombie-imploding",
+      recipes = {};
+    fetch("/recipes.json")
+      .then((r) => r.json())
+      .then((r) => {
+        recipes = r;
+        if (view) render();
+      });
+    const editionNames = {
+      original: "基础版",
+      duel: "独立双人版",
+      party120: "派对版 120",
+      party122Attack: "派对版 122 · 顺位追加",
+      partyCall: deckCheck ? "验牌台 · 直行" : "点将台 · 直行",
+      partyBend: deckCheck ? "验牌台 · 折返" : "点将台 · 折返",
+      imploding: "基础版＋内爆",
+      streaking: "基础版＋裸奔",
+      barking: "基础版＋吠叫",
+      zombie: "独立丧尸版",
+      zombieCompanion: "复归双人 · 加入公共席",
+      apocalypse: "复归末日 · 基础底盒",
+      apocalypseParty: "复归末日 · 派对 120 底盒",
+      fourth: "第四扩展 · 基础底盒",
+      fourthParty: "第四扩展 · 派对 120 底盒",
+      goodEvil: "善恶版",
+      cross: "已知组合",
+      burglar: "猫盗版",
+      nsfwRules: "NSFW 规则（中性内容）",
+      recipe: "配方局",
+      streakImploding: "基础版＋内爆＋裸奔",
+      relay: "提灯接力 · 自制局",
+      journal: "旅程手帐 · 首局试验",
+      fixture: "收印演练 · 自制局",
+    };
+    let party,
+      game,
+      view,
+      selected = [];
+    const run = async (event, data) => {
+      const r = await socket.timeout(5000).emitWithAck(event, data);
+      if (r.ok === false) throw Error(r.error);
+      return r;
+    };
+    const doIt = (fn) => async () => {
+      try {
+        $("error").textContent = "";
+        await fn();
+      } catch (e) {
+        $("error").textContent = e.message;
+      }
+    };
+    const sessionKey="threshold";
+    const identityKey="private-room:v2:";
+    const remembered=identityKey+"active";
+    const memory=(key,value,local=true)=>{
+      try {
+        const store=local?localStorage:sessionStorage;
+        if (value===undefined) return JSON.parse(store.getItem(key)||"null");
+        if (value===null) store.removeItem(key);
+        else store.setItem(key,JSON.stringify(value));
+      }catch { return null; }
+    };
+    const save = () => {
+      const data=party ? {party:{code:party.code,token:party.token}} : {game:{code:game.code,token:game.token}};
+      memory(sessionKey,data,false);
+      const owner=party||game;
+      const kind=party?"party":owner.token?"room":"watch";
+      const url=new URL(location.href);url.search="";url.searchParams.set(kind,owner.code);
+      history.replaceState(null,"",url);
+      if (!owner.token) return;
+      const key=identityKey+kind+":"+owner.code;
+      memory(key,data);memory(remembered,key);
+    };
+    const restore=()=>{
+      const url=new URL(location.href);
+      const read=(kind)=>String(url.searchParams.get(kind)||"").toUpperCase();
+      const watch=read("watch");
+      if (watch) return {game:{code:watch}};
+      const tab=memory(sessionKey,undefined,false);
+      const room=read("room"),parent=read("party");
+      if(room||parent) {
+        const kind=parent?"party":"room", code=parent||room;
+        const current=parent?tab?.party:tab?.game;
+        $("code").value=code;
+        return current?.code===code ? tab : memory(identityKey+kind+":"+code);
+      }
+      if (tab) return tab;
+      const key=memory(remembered);
+      return typeof key==="string"&&key.startsWith(identityKey)?memory(key):null;
+    };
+    const resetSession=(message,keep=false)=>{
+      const old=party||game;
+      if(old?.token&&!keep) {
+        const key=identityKey+(party?"party":"room")+":"+old.code;
+        const saved=memory(key);
+        if((saved?.party||saved?.game)?.token===old.token){
+          memory(key,null);
+          if(memory(remembered)===key) memory(remembered,null);
+        }
+      }
+      memory(sessionKey,keep?{}:null,false);
+      party=game=view=undefined; selected=[];
+      $("partyState").textContent="";
+      $("table").replaceChildren();
+      history.replaceState(null,"",location.pathname);
+      render();
+      $("error").textContent=message;
+    };
+    const escape = (x) =>
+      String(x).replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[c],
+      );
+    const attach = async (data) => {
+      const r = await run("threshold:join", {code:data.code, token:data.token, name:data.name});
+      view = r.snapshot;
+      game = { code:r.code,token:r.token };
+      save();
+      selected = [];
+      render();
+    };
+    socket.on("threshold:view", (v) => {
+      // Ignore late broadcasts from a room we no longer occupy.
+      if (!game || game.code !== v.code) return;
+      if (view?.version !== v.version) selected = [];
+      view = v;
+      render();
+    });
+    socket.on("party:enter", (s) => void doIt(() => attach(s))());
+    socket.on("party:snapshot", (s) => {
+      if (party) {
+        party.snapshot = s;
+        render();
+      }
+    });
+    socket.on("party:member",(delta)=>{
+      if (!party) return;
+      const id=delta.action==="upsert" ? delta.member?.id : delta.id;
+      if (!id || !["upsert","remove"].includes(delta.action)) return;
+      const members=(party.snapshot.members ?? []).filter(m=>m.id!==id);
+      if (delta.action==="upsert") members.splice(delta.index,0,delta.member);
+      party.snapshot.members=members;
+      render();
+    });
+    socket.on("party:patch",patch=>{
+      if(!party) return;
+      const rerender=!!patch.status || !!patch.hostId || !!patch.members;
+      Object.assign(party.snapshot,patch);
+      if(!rerender) return;
+      if(patch.status?.type==="LOBBY"){
+        view=game=undefined;
+        $("table").replaceChildren();
+        save();
+      }
+      render();
+    });
+    socket.on("party:replaced",()=>resetSession("你已在另一个页面恢复座位。",true));
+    socket.on("party:kicked",()=>resetSession("你已离开派对房，请重新加入。"));
+    socket.on("room:dissolved:party",()=>resetSession("房主已解散派对房。"));
+    socket.on("threshold:detached",(s)=>{
+      if (!game || s.code!==game.code) return;
+      if (!party) return resetSession(s.reason);
+      game=view=undefined; selected=[];
+      $("table").replaceChildren();
+      save();
+      render();
+    });
+    const auth = () => ({ code: party.code, token: party.token });
+    async function joinParty(kind, data) {
+      const r = await run("party:" + kind, data);
+      if (r.nameTaken) {
+        $("name").focus();
+        $("name").select();
+        throw Error("昵称重复，请换个昵称再加入。");
+      }
+      if (!r.code||!r.token||!r.memberId||!r.snapshot) throw Error("尚未入座，请重试。");
+      party = {
+        code: r.code,
+        token: r.token,
+        memberId: r.memberId,
+        snapshot: r.snapshot,
+      };
+      save();
+      if (r.enter) await attach(r.enter);
+      render();
+    }
+    socket.on(
+      "connect",
+      doIt(async () => {
+        const s=restore();
+        try {
+          if(s?.party) await joinParty("join", {code:s.party.code,token:s.party.token});
+          else if(s?.game) await attach(s.game);
+        }catch(e){
+          if(s?.party)party=s.party;
+          else if(s?.game)game=s.game;
+          resetSession(e.message,!/房间不存在|派对房不存在|凭证无效|座位已关闭/.test(e.message));
+        }
+      }),
+    );
+    $("create").onclick = doIt(async () => {
+      const r = await run("threshold:create", { name: $("name").value });
+      await attach(r);
+    });
+    $("join").onclick = doIt(() =>
+      attach({
+        code: $("code").value.toUpperCase(),
+        token: undefined,
+        name: $("name").value,
+      }),
+    );
+    $("partyCreate").onclick = doIt(() =>
+      joinParty("create", { name: $("name").value }),
+    );
+    $("partyJoin").onclick = doIt(() =>
+      joinParty("join", {
+        name: $("name").value,
+        code: $("code").value.toUpperCase(),
+      }),
+    );
+    $("launch").onclick = doIt(() =>
+      run("party:start", { ...auth(), game: "threshold" }),
+    );
+    $("again").onclick = doIt(() => run("party:again", auth()));
+    $("back").onclick = doIt(async () => {
+      if (view?.phase==="playing" && !party?.snapshot.status?.awards &&
+          !confirm("正在进行的牌局会结束，确定返回派对房？")) return;
+      await run("party:back", auth());
+    });
+    const previousOrdinary = () => {
+      const key=memory(remembered);
+      return typeof key==="string"&&key.startsWith(identityKey+"room:") ? memory(key)?.game : null;
+    };
+    $("resumeSeat").onclick = doIt(async ()=>{
+      const old=previousOrdinary();
+      if (!old?.token) throw Error("没有可恢复的普通房座位");
+      try { await attach(old); }
+      catch(e) {
+        game=old;
+        resetSession(e.message,!/房间不存在|凭证无效/.test(e.message));
+      }
+    });
+    function command(type, input, options) {
+      return async () => {
+        await run("threshold:act", {
+          version: view.version,
+          command: { type, input, options },
+        });
+        selected = [];
+        render();
+      };
+    }
+    function render() {
+      $("welcome").hidden = !!party || !!view;
+      $("resumeSeat").hidden = !previousOrdinary()?.token;
+      $("parent").hidden = !party;
+      const selectedPartyMember=$("partyKickSeat")?.value;
+      $("partyManage").replaceChildren();
+      if (party) {
+        $("partyState").textContent = "派对房 " + party.code;
+        const owns=party.snapshot.hostId===party.memberId, busy=party.snapshot.status?.type==="IN_GAME";
+        $("launch").hidden = !!view || !owns || busy;
+        $("partyHint").textContent=view?"":busy?"本局已开始，你在候场，等待房主返回。":owns?"可以开桌等同伴加入。":"已加入，等待房主开桌。";
+        const ended = view?.phase==="finished" || !!party.snapshot.status?.awards;
+        $("again").hidden = !busy || !owns || !ended;
+        $("back").hidden = !busy || (!owns && !ended);
+        if (owns) {
+          const seated=party.snapshot.status?.seatMemberIds ?? [];
+          const candidates=(party.snapshot.members ?? []).filter(m=>m.id!==party.memberId &&
+            (view?.phase!=="playing" || !seated.includes(m.id)));
+          if (candidates.length) {
+            const chosen=document.createElement("select"); chosen.id="partyKickSeat";
+            chosen.setAttribute("aria-label","请选择要移出的派对成员");
+            for(const x of candidates) chosen.add(new Option(x.name,x.id));
+            if (candidates.some(m=>m.id===selectedPartyMember)) chosen.value=selectedPartyMember;
+            const kick=document.createElement("button"); kick.id="partyKick";
+            kick.textContent="移出成员";
+            kick.onclick=doIt(async ()=>{
+              if (!confirm("确定把这名成员移出派对房？")) return;
+              await run("party:kick",{...auth(),memberId:chosen.value});
+            });
+            $("partyManage").append(chosen,kick);
+          }
+        }
+      }
+      if (!view) return;
+      const v = view,
+        d = v.info,
+        me = v.me,
+        self = v.privateZone,
+        can = d?.actionSeat === me;
+      const seat = (i) => d?.companion?.seat === i ? "公共席" : v.seats[i]?.name ?? "玩家";
+      const choices =
+        v.seats.length > 6
+          ? ["party120", "party122Attack"]
+          : v.seats.length === 6
+            ? ["party120", "party122Attack", "imploding", "streakImploding", "cross"]
+            : v.seats.length === 2
+              ? [
+                  "original",
+                  "duel",
+                  "party120",
+                  "party122Attack",
+                  "imploding",
+                  "streaking",
+                  "barking",
+                  "zombie",
+                  "goodEvil",
+                  "cross",
+                  "burglar",
+                  "nsfwRules",
+                  "recipe",
+                  "streakImploding",
+                ]
+              : [
+                  "original",
+                  "party120",
+                  "party122Attack",
+                  "imploding",
+                  "streaking",
+                  "barking",
+                  "zombie",
+                  "goodEvil",
+                  "cross",
+                  "burglar",
+                  "nsfwRules",
+                  "recipe",
+                  "streakImploding",
+                ];
+      const n = v.seats.length;
+      const stockRow = deckCheck?.sizes.find(x => x.seats === n);
+      if (n >= 2 && n <= 10) choices.push("partyBend", "partyCall");
+      if (n === 2) choices.push("zombieCompanion");
+      if (n >= 2 && n <= 5) choices.push("fourth", "fourthParty", "relay", "journal");
+      if (n >= 2 && n <= 6) choices.push("apocalypse");
+      if (n >= 7 && n <= 9) choices.push("apocalypseParty");
+      if (sealRoom || deckCheck) choices.splice(0,choices.length,sealRoom ? "fixture" : deckCheck.edition);
+      if (!choices.includes(mode)) mode = choices[0];
+      const crossChoices = [
+        "zombie-imploding",
+        "zombie-streaking",
+        "zombie-barking",
+        "good-imploding",
+        "good-streaking",
+        "good-barking",
+        "original-imploding-barking",
+        "original-streaking-barking",
+        "original-all3",
+      ].filter(
+        (k) =>
+          v.seats.length <= 5 ||
+          (k.includes("imploding") && !k.startsWith("zombie")) ||
+          k === "original-all3",
+      );
+      if (!crossChoices.includes(crossId)) crossId = crossChoices[0];
+      const availableRecipes = Object.keys(recipes).filter((k) =>
+        recipes[k].includes(v.seats.length),
+      );
+      if (
+        mode === "recipe" &&
+        recipeId !== "custom" &&
+        !availableRecipes.includes(recipeId)
+      )
+        recipeId = availableRecipes[0] ?? "custom";
+      const gate = v.startGate;
+      const fourth = mode === "fourth" || mode === "fourthParty";
+      const shortAvailable =
+        (fourth && (mode === "fourthParty" || n <= 4)) ||
+        ([2, 3].includes(v.seats.length) &&
+          ["original", "goodEvil", "nsfwRules"].includes(mode)) ||
+        ["imploding", "streaking", "streakImploding", "barking"].includes(mode);
+      // Reconnecting seats and spectators trigger a full render. Keep the
+      // host's waiting-room picks, but never carry a short deal between modes.
+      const sameRoom = $("tableCode")?.textContent === v.code;
+      const showCheckProfile = sameRoom && $("checkProfile")?.open;
+      const oldStarter = sameRoom ? $("starter")?.selectedOptions?.[0]?.dataset.seat : undefined;
+      const starter = mode==="zombieCompanion" && oldStarter==="companion" ? 2 :
+        Math.max(0,v.seats.findIndex(s=>s.id===oldStarter));
+      const shortChecked =
+        sameRoom && $("short")?.dataset.mode === mode && $("short").checked;
+      const waitingReason = !gate
+        ? "正在确认房间状态…"
+        : gate.absent > 0
+          ? "有 " + gate.absent + " 人离线，等他们回到房间再开始。"
+          : gate.online < gate.minimum
+            ? "至少需要 " + gate.minimum + " 人，还差 " +
+              (gate.minimum - gate.online) + " 人。"
+            : "正在确认房主身份…";
+      // Blind hands must choose a physical index without inspecting its value.
+      const protection = d?.prompt === "danger" && can && self && !self.blind
+        ? ["zombie", "recover", "god", "clone"].find((k) => self.cards.includes(k))
+        : undefined;
+      const alsoGod = protection === "recover" && self.cards.includes("god");
+      const restrictedReturn = d?.edition === "cross" && ["good-barking","good-streaking"].includes(d.crossId);
+      const protectedPick = restrictedReturn && self?.cards[selected[0]] === "god";
+      const turnKit = d?.edition === "partyCall" || d?.edition === "partyBend";
+      const legacy = d?.edition === "party122Attack" || turnKit;
+      const revival = !!d?.dead;
+      const relay = d?.edition === "relay";
+      const journal = d?.edition === "journal";
+      const exactControls = legacy || revival || relay || journal || sealRoom;
+      const mark = v.firstWin;
+      const localWorkshop = journal && v.supplement?.completed !== undefined;
+      const workshopLocked = localWorkshop && v.supplement.waiting !== null;
+      // Changes in socket presence do not change the confirmed position. Retain
+      // only this seat's draft while the exact same offer remains current.
+      const workshopKey = localWorkshop && ((workshopLocked && v.supplement.own) ||
+        v.supplement.needsStamp || v.supplement.reprints)
+        ? [v.code, v.match, v.version, v.seats[me]?.id].join(":") : "";
+      const workshopDraft = workshopKey && $("workshop")?.dataset.draft === workshopKey
+        ? $("workshop") : null;
+      const progress = mark?.state === "saved" ? (v.supplement?.enabled ? "首胜已登记。工作坊为本地自制试验。" : "首胜已登记。没有解封或添加任何牌。") :
+        mark?.state === "expired" ? "上一场未登记，首胜窗口已关闭。" :
+        mark?.state === "offered" ? (mark.maySave ? "首胜待你确认。登记只保存记录，不打开任何包。" :
+          "等待首局胜者确认。") + " 未登记就重开将关闭本次入口。" : "";
+      const journalBadge = progress && (journal || (v.phase==="waiting" && mode==="journal" && v.seats[me]?.id===v.hostId))
+        ? '<small id="journalStatus">' + progress + '</small>' : "";
+      const relayHolder = relay && d.relaySeat === me && v.turn === me &&
+        !d.prompt && !selected.length && d.counts.some((count,i) => i!==me && !d.removed.includes(i) && count>0);
+      const mayCopyRescue = revival && d.prompt === "danger" && can && v.turn === me &&
+        !self.blind && self.cards.includes("clone") && ["zombie", "recover"].includes(d.discard);
+      const deadOptions = d?.dead?.map(({seat:i}) =>
+        '<option value="' + i + '">' + escape(seat(i)) + '</option>').join("") || "";
+      const canInterrupt = revival && self && !self.blind && v.phase === "playing" && !d.prompt && !can;
+      // The blind control depends on timing alone. Choosing a position in a
+      // valid window spends the card, even when it cannot take effect.
+      const attemptWindow = self?.blindWindow;
+      const blindTurn = can && !d?.prompt && self?.blind &&
+        d?.edition === "cross" && d?.crossId === "zombie-streaking";
+      const blindRecipient = (blindTurn || attemptWindow === "play") && deadOptions
+        ? '<label>若能送牌，送往 <select id="blindTarget">' + deadOptions + '</select></label>' : "";
+      const blindControl = attemptWindow ?
+        blindRecipient +
+        '<button id="blindAttempt" ' + (selected.length===1 ? "" : "disabled") + '>' +
+        (attemptWindow === "watch" ? "盲选旁观暗放" : "盲选即时行动") +
+        '</button><small>先选一张暗牌。确认后即使不能用，也会弃掉这张牌。</small>' : "";
+      const interrupt = (blindTurn ? blindRecipient + '<small>盲选确认后，不能用的牌也会弃掉。</small>' : "") + blindControl + (self?.mayWatch ? '<button id="watch">旁观暗放位置</button>' : "") +
+        (canInterrupt && self.cards.includes("shuffleNow") ? '<button id="shuffleNow">即时洗牌</button>' : "") +
+        (canInterrupt && self.cards.includes("feed") && deadOptions ?
+          '<label>退场席 <select id="feedSeat">' + deadOptions + '</select></label><button id="feedNow">即时送牌</button>' : "");
+      const actions =
+        v.phase === "waiting"
+          ? v.seats[me]?.id === v.hostId
+            ? '<label>版本 <select id="edition">' +
+              choices
+                .map(
+                  (k) =>
+                    '<option value="' +
+                    k +
+                    '" ' +
+                    (k === mode ? "selected" : "") +
+                    ">" +
+                    editionNames[k] +
+                    "</option>",
+                )
+                .join("") +
+              "</select></label>" +
+              (mode === "recipe"
+                ? '<label>选择配方 <select id="recipe">' +
+                  [...availableRecipes, "custom"]
+                    .map(
+                      (k) =>
+                        '<option value="' +
+                        k +
+                        '" ' +
+                        (recipeId === k ? "selected" : "") +
+                        ">" +
+                        k +
+                        "</option>",
+                    )
+                    .join("") +
+                  "</select></label>" +
+                  (recipeId === "custom"
+                    ? '<label>自组牌表 JSON <textarea id="recipeSpec" rows="3"></textarea></label>'
+                    : "")
+                : "") +
+              (mode === "cross"
+                ? '<label>组合 <select id="crossId">' +
+                  crossChoices
+                    .map(
+                      (k) =>
+                        '<option value="' +
+                        k +
+                        '" ' +
+                        (k === crossId ? "selected" : "") +
+                        ">" +
+                        k +
+                        "</option>",
+                    )
+                    .join("") +
+                  "</select></label>"
+                : "") +
+              (deckCheck ? '<small>牌表由启动时的验证文件锁定；仅能选择先手。</small>' :
+                mode === "partyCall" || mode === "partyBend" ?
+                '<small id="turnHint">自制点将：起手三张加保护。可让另一人接手，追加两手或三手。' +
+                (mode === "partyBend" ? (n >= 4 ? "折返会换方向，只抵一手。" : "少于四人不加入折返牌。") :
+                  "本局不换方向。") + "</small>" :
+                sealRoom ? '<small id="sealGuide">2–5 人。对方动作尚未结算时，可交一张普通牌收印，立即结束响应。</small>' :
+                mode === "journal" ? '<small id="kitHint">自制手帐：起手三张加保护。首局胜者可在结算时登记。' +
+                (v.supplement?.enabled ? "已启用独立工作坊，登记后可在下局探索。" : "本桌未启用工作坊。") +
+                (n===2 ? "双人自动缩短：发牌后、加入风险前缩减余牌。" : "") + "</small>" :
+                mode === "relay" ? '<small id="kitHint">自制接力：起手三张加保护。自己的回合可传灯取牌，抢到暗刺就要化解。' +
+                (n===2 ? "双人自动缩短：先发手牌，再随机移除约三分之一余牌。" : "") + "</small>" :
+                mode === "zombieCompanion" ? "<small>顺序：一号 → 公共席 → 二号。公共席只翻牌，不收手牌，也可能获胜。</small>" :
+                mode === "fourth" && n === 5 ? "<small>基础底盒发牌后不足 30 张，五人短局请选择派对底盒。</small>" :
+                ["apocalypse", "apocalypseParty"].includes(mode) ? "<small>自动按人数留牌，混入风险前留 " + Math.min(35, 5*n+5) + " 张。</small>" : "") +
+              '<label>先手 <select id="starter">' +
+              v.seats
+                .map(
+                  (s, i) =>
+                    '<option value="' + i + '" data-seat="' + escape(s.id) + '"' +
+                    (i === starter ? " selected" : "") + ">" + escape(s.name) + "</option>",
+                )
+                .join("") +
+              (mode === "zombieCompanion" ? '<option value="2" data-seat="companion"' + (starter === 2 ? " selected" : "") + '>公共席</option>' : "") +
+              "</select></label>" +
+              (shortAvailable
+                ? '<label><input type="checkbox" id="short" data-mode="' + mode +
+                  '"' + (shortChecked ? " checked" : "") +
+                  (fourth ? "> 短局：混入风险前留 " + (5*n+5) + " 张</label>" :
+                    "> 短局：发牌后随机移出约三分之一的余牌</label>")
+                : "") +
+              (v.seats.length === 2 && mode === "imploding"
+                ? '<label><input type="checkbox" id="dualRisk"> 双人双风险</label>'
+                : "") +
+              (gate?.ready
+                ? '<button class="primary" id="start">开始</button>'
+                : '<button class="primary" id="start" disabled aria-describedby="startHint">开始</button>' +
+                  '<small id="startHint" role="status">' + escape(waitingReason) + "</small>")
+            : "等待房主开始"
+          : v.phase === "finished"
+            ? '<p id="result">胜者：' +
+              escape(seat(d.winnerSeat ?? v.ranking[0])) +
+              "</p>" +
+              (journal && mark?.maySave ? '<button id="recordWin">登记首胜</button>' : "") +
+              (!v.party && v.seats[me]?.id === v.hostId
+                ? '<button id="rematch">同房再开</button>'
+                : "")
+            : d.prompt === "response"
+              ? (can
+                  ? '<button id="pass">不响应</button>'
+                  : sealRoom && (Number.isInteger(self?.sealIndex) || self?.cards.includes("block"))
+                    ? "当前询问 " + escape(seat(d.actionSeat)) + "，你也可以响应"
+                    : "等待 " + escape(seat(d.actionSeat))) +
+                (sealRoom && Number.isInteger(self?.sealIndex) ?
+                  '<button class="primary" id="seal">交一张普通牌收印，' +
+                  (d.reply.blocked ? "恢复" : "取消") + "原动作</button>" : "") +
+                (me >= 0 && (revival || !d.removed.includes(me)) &&
+                    (!exactControls || self.blind || self.cards.includes("block"))
+                  ? (exactControls && !self.blind
+                    ? '<button id="block">打出抵消</button>'
+                    : '<button id="block">用选中牌抵消</button>')
+                  : "")
+              : !can
+                ? "等待 " +
+                  escape(seat(d.actionSeat)) +
+                  (d.prompt === null && self?.cards.includes("now3")
+                    ? '<button id="now">即时改序</button>'
+                    : "")
+                : d.prompt === "offer"
+                  ? '<button id="offer" ' + (selected.length===Math.min(2,self.cards.length)?"":"disabled") +
+                    '>私下展示所选 ' + Math.min(2,self.cards.length) + ' 张</button>'
+                : d.prompt === "take"
+                  ? '<span id="samples">仅你可见，取一张：</span>' + self.samples.map((k,j) =>
+                    '<button id="take' + j + '">' + names[k] + '</button>').join("")
+                : d.prompt === "toll"
+                  ? '<button id="allow">让对方随机取一张</button>' +
+                    (self.cards.length>=2 ? '<button id="pay" ' + (selected.length===2 ? "" : "disabled") + '>弃掉选中的两张</button>' : "")
+                : d.prompt === "round"
+                  ? '<button id="roundDraw">抽一张</button>' +
+                    (self.cards.length ? '<button id="shed" ' + (selected.length===1 ? "" : "disabled") + '>弃掉选中的一张</button>' : "")
+                : d.prompt === "reclaim"
+                  ? '<label>取回一张弃牌 <select id="reclaimChoice">' +
+                    self.reclaimChoices.map((card) =>
+                      '<option value="' + card + '">' + names[card] + "</option>",
+                    ).join("") +
+                    '</select></label><button id="reclaim">确认取回</button>'
+                : d.prompt === "armAssign"
+                  ? "<p>只有你看到：第一张是" +
+                    (self.duelOrder ? "神猫" : "恶猫") +
+                    '</p><button id="armKeep">第一张留给我</button><button id="armSwap">第一张给对手</button>'
+                  : d.prompt === "armChoose"
+                    ? '<button id="chooseKeep">保持分配</button><button id="chooseSwap">交换暗牌</button>'
+                    : d.prompt === "raise"
+                      ? '<button id="keep">拿进手牌</button><button id="raiseTop">移到牌顶</button>'
+                      : d.prompt === "dig"
+                        ? '<button id="keep">保留首张</button><button id="next">归还首张并抽下张</button>'
+                        : d.prompt === "revive"
+                          ? '<label>复归目标 <select id="reviveTarget">' +
+                            d.dead
+                              .map(
+                                (x) =>
+                                  '<option value="' +
+                                  x.seat +
+                                  '">' +
+                                  escape(seat(x.seat)) +
+                                  "</option>",
+                              )
+                              .join("") +
+                            '</select></label><button id="revive">带回一位玩家</button>'
+                          : d.prompt === "danger"
+                            ? '<button id="protect">' +
+                              (self.blind ? "盲选一张化解" : protection === "god" ? "用神猫化解" :
+                                protection === "zombie" ? "用复归牌化解" :
+                                protection === "clone" ? "复制上一张化解" : "使用保护") +
+                              "</button>" +
+                              (alsoGod ? '<button id="protectGod">用神猫化解</button>' : "") +
+                              (protection === "zombie" && self.cards.includes("recover") ? '<button id="protectOrdinary">仅用普通保护</button>' : "") +
+                              (mayCopyRescue && protection !== "clone" ? '<button id="protectCopy">复制上一张化解</button>' : "") +
+                              '<button id="forfeit">不使用，退场</button>'
+                            : d.prompt === "garbage"
+                              ? self.maySkipReturn
+                                ? '<button id="skipReturn">无牌可放，继续</button>'
+                                : '<button id="contribute" ' +
+                                  (restrictedReturn && (selected.length!==1 || protectedPick) ? 'disabled' : '') +
+                                  '>暗放选中牌</button>' +
+                                  (protectedPick ? '<small>神猫不能放进牌堆，请另选一张。</small>' : '')
+                              : d.prompt === "give"
+                                ? '<button id="give">交出选中牌</button>'
+                                : d.prompt === "recover" ||
+                                    d.prompt === "implode" ||
+                                    d.prompt === "bury"
+                                  ? '<label>插入位置 <select id="depth">' +
+                                    Array.from(
+                                      { length: d.remaining + 1 },
+                                      (_, i) =>
+                                        '<option value="' +
+                                        i +
+                                        '">' +
+                                        (i === 0
+                                          ? "牌顶"
+                                          : i === d.remaining
+                                            ? "牌底"
+                                            : "从顶起 " + i) +
+                                        "</option>",
+                                    ).join("") +
+                                    '</select></label><button id="insert">秘密放回</button>'
+                                  : d.prompt === "arrange"
+                                    ? '<label>顺序（例如 3,2,1）<input id="order" value="' +
+                                      self.known
+                                        .map((_, i) => i + 1)
+                                        .join(",") +
+                                      '"></label><button id="arrange">确定顺序</button>'
+                                    : '<label>要牌目标 <select id="target">' +
+                                      v.seats
+                                        .map((s, i) =>
+                                          (i !== me ||
+                                            d.edition === "imploding") &&
+                                          !d.removed.includes(i)
+                                            ? '<option value="' +
+                                              i +
+                                              '">' +
+                                              escape(s.name) +
+                                              "</option>"
+                                            : "",
+                                        )
+                                        .join("") +
+                                      '</select></label><label>三同名索要 <select id="requested">' +
+                                      Object.entries(names)
+                                        .filter(
+                                          ([k]) =>
+                                            exactControls ? d.titles.includes(k) :
+                                              !["plain", "arrange", "targeted3", "splinter", "sample", "toll", "backdraft", "round"].includes(k),
+                                        )
+                                        .map(
+                                          ([k, v]) =>
+                                            '<option value="' +
+                                            k +
+                                            '">' +
+                                            v +
+                                            "</option>",
+                                        )
+                                        .join("") +
+                                      '</select></label><button id="burgle">猫盗指定索要</button><label>神猫模拟 <select id="asCard">' +
+                                      (self.mimics ?? [
+                                        "armageddon",
+                                        "recover",
+                                        "pressure",
+                                        "targeted",
+                                        "mix",
+                                        "raise",
+                                        "request",
+                                        "reveal3",
+                                        "wild",
+                                        "cat1",
+                                        "cat2",
+                                        "cat3",
+                                        "cat4",
+                                      ])
+                                        .map(
+                                          (k) =>
+                                            '<option value="' +
+                                            k +
+                                            '">' +
+                                            names[k] +
+                                            "</option>",
+                                        )
+                                        .join("") +
+                                      '</select></label><button id="play">用一张牌</button><button id="combo">使用同名组合</button><button id="bark">使用吠叫</button><button id="draw" class="primary">抽牌并结束该手</button>';
+      const baton = relayHolder ? '<button id="relay">传灯，随机取一张</button>' : "";
+      $("table").innerHTML =
+        '<section><strong id="tableCode">' +
+        v.code +
+        '</strong> <span class="badge">' +
+        (v.party ? "派对子房" : "普通房") +
+        (d?.edition ? " · " + editionNames[d.edition] : "") +
+        (d?.short ? " · 短局" : "") +
+        "</span>" +
+        (deckCheck ? '<details id="checkProfile"' + (showCheckProfile ? " open" : "") +
+          '><summary>自制测试牌表 · ' +
+          deckCheck.key.slice(0,12) + '</summary>' + (stockRow ?
+            '<p id="checkSizes">每人起手 ' + stockRow.starting +
+              ' 张（含一张保护），' + stockRow.hazards + ' 张风险，抽堆初始 ' +
+              stockRow.drawPile + ' 张' + ({single:"",marked:" · 小桌层",unmarked:" · 大桌层",combined:" · 两层合并"}[stockRow.band]) +
+              '</p><p>' + Object.entries(stockRow.counts).map(([id, count]) => names[id] + ' × ' + count).join('、') + '</p>' :
+            '<p>等待至少 2 人。</p>') + '</details>' : '') +
+        (relay ? '<p id="baton">持灯：' + escape(seat(d.relaySeat)) + '</p>' : "") +
+        (d?.edition === "imploding" || relay || (turnKit && d.titles.includes("reverse"))
+          ? "<p>方向：" +
+            (d.direction === 1 ? "顺时针" : "逆时针") +
+            (d.visibleTop ? " · 牌顶有明置内爆" : "") +
+            "</p>"
+          : "") +
+        "<ul>" +
+        v.seats
+          .map(
+            (s, i) =>
+              "<li>" +
+              escape(s.name) +
+              (i === me ? "（你）" : "") +
+              " · " +
+              (s.online ? "在线" : "离线") +
+              (d ? " · " + d.counts[i] + " 张" : "") +
+              (d?.marked?.[i]?.length
+                ? " · 标记：" + d.marked[i].map((c) => names[c]).join("、")
+                : "") +
+              (i === v.turn ? " · 当前回合" : "") +
+              (d?.removed.includes(i) ? " · 出局" : "") +
+              "</li>",
+          )
+          .join("") +
+        "</ul>" +
+        (v.phase === "playing" && d?.actionSeat !== undefined && v.seats[d.actionSeat]?.online === false ?
+          '<small id="seatReconnect" role="status">当前操作席 ' +
+            escape(seat(d.actionSeat)) + ' 已离线，等待恢复连接。</small>' : "") +
+        (d?.companion ? '<p id="companion">公共席 · ' +
+          (d.companion.dead ? "已退场" : d.companion.shield ? "持有复归牌" : "复归牌已用") +
+          (d.companion.flips.length ? " · 最近翻开：" + d.companion.flips.map(k => names[k]).join("、") : "") +
+          "</p>" : "") +
+        (d
+          ? "<p>剩余 " +
+            d.remaining +
+            " 张 · 本手起共 " +
+            d.credits +
+            " 手 · " +
+            escape(d.event) +
+            "</p>"
+          : "") +
+        (d?.reply
+          ? '<p id="responding">' + escape(seat(d.reply.actor)) + " · " +
+            ({ pair: "两张同名", trio: "三张同名", reclaim: "五种牌换弃牌" }[d.reply.kind] ||
+              names[d.reply.kind]) +
+            (d.reply.target === undefined ? "" : " → " + escape(seat(d.reply.target))) +
+            (d.reply.blocked ? " · 已被抵消" : " · 等待响应") +
+            (sealRoom && d.reply.latest !== undefined ? " · 最近出牌：" + escape(seat(d.reply.latest)) : "") + "</p>"
+          : "") +
+        '<div class="row reply">' +
+        journalBadge + (localWorkshop ? '<div id="workshop" aria-live="polite"></div>' : "") +
+        (workshopLocked ? "" : actions + baton + interrupt) +
+        "</div></section>" +
+        (self
+          ? '<section><strong>你的手牌</strong><div class="row cards">' +
+            self.cards
+              .map(
+                (c, i) =>
+                  '<button class="' +
+                  (selected.includes(i) ? "selected" : "") +
+                  '" data-card="' +
+                  i +
+                  '">' +
+                  names[c] +
+                  "</button>",
+              )
+              .join("") +
+            '</div><small id="known">' +
+            (self.known.length
+              ? "仅你可见牌顶：" + self.known.map((c) => names[c]).join("、")
+              : "") +
+            (self.seenDraw
+              ? " · 仅你可见交接牌：" + names[self.seenDraw]
+              : "") +
+            (self.observedDepths?.length ? '<span id="watched">仅你看到的暗放顺序（牌顶记作 0）：' +
+              self.observedDepths.join("、") + "</span>" : "") +
+            "</small></section>"
+          : "");
+      if (localWorkshop) {
+        if (workshopDraft) $("workshop").replaceWith(workshopDraft);
+        else {
+          if (workshopKey) $("workshop").dataset.draft = workshopKey;
+          renderWorkshop($("workshop"), v, names, async input => {
+            await run("threshold:act",{version:v.version,command:{type:"SUPPLEMENT",input}});
+          },doIt);
+        }
+        if(workshopLocked) document.querySelectorAll("[data-card]").forEach(el=>el.disabled=true);
+      }
+      // Only filter controls on the client's own, current projection.
+      // Never infer a concealed hand, inspect another seat, or enable a server action.
+      if ($("draw") && can && self) {
+        const picks = selected.map((i) => self.cards[i]);
+        const single = picks.length === 1;
+        const exactType = picks.find(k => k !== "wild");
+        const group = !self.blind && [2, 3].includes(picks.length) &&
+          (!turnKit || picks.every(k =>
+            (k === exactType && !["hazard","hold","bark","god"].includes(k)) ||
+            (k === "wild" && (!exactType || /^cat[1-5]$/.test(exactType)))));
+
+        const holder = d.edition === "burglar" && d.burglarHolder === me && v.turn === me && !picks.length;
+        const exposed = d.barkOwners || [];
+        const faceAction = exposed.length === 2 && exposed.includes(me)
+          && exposed.every((seat) => !d.removed.includes(seat));
+        const ownAction = !self.blind && single && picks[0] === "bark";
+        const simulate = !self.blind && d.godOwner === me && picks.includes("god");
+        const filter = (id,show) => {
+          const element=$(id);
+          if(element && !show) (element.closest("label") || element).remove();
+        };
+        filter("burgle",holder);
+        filter("bark",faceAction || ownAction);
+        filter("asCard",simulate);
+        const five = legacy && picks.length === 5;
+        const namedTurn = turnKit && ["targeted", "targeted3"].includes(picks[0]);
+        const legacySingle = namedTurn || (turnKit && picks[0] === "reverse") ||
+          ["request", "mix", "advance", "pressure", "scan", "arrange", "bottom"].includes(picks[0]);
+        const source = revival && picks[0] === "clone" ? d.discard : picks[0];
+        const hasOther = v.seats.some((_, i) => i !== me && !d.removed.includes(i));
+        const reviveSingle = self.blind || (source && !["cat1","cat2","cat3","cat4","cat5","wild","clone",
+          "zombie","recover","block","clair","hazard","hold"].includes(source) &&
+          (!["feed", "deadAttack", "grave"].includes(source) || !!deadOptions) &&
+          (!["request", "targeted"].includes(source) || hasOther || d.crossId === "zombie-imploding"));
+        const relayAim = (relay || journal || sealRoom) && single && ["sample","toll","request"].includes(source);
+        const journalAim = journal && single && source==="targeted";
+        const selectable = !(relay || journal || sealRoom) || !["plain","splinter","recover","block"].includes(source);
+        if (relayHolder || relayAim) {
+          for (const item of [...$("target").options]) if (!d.counts[Number(item.value)]) item.remove();
+        }
+        filter("play",single && !ownAction && (!legacy || legacySingle) && (!revival || reviveSingle) &&
+          selectable && (!relayAim || $("target").options.length));
+        if (relay && single && source==="splinter") {
+          const hint=document.createElement("small");
+          hint.textContent="留在手中安全；被对方夺走时触发。也可用作同名组合。";
+          $("draw").after(hint);
+        }
+        filter("combo",(group && (!revival || hasOther)) || five);
+        filter("target",holder || relayHolder || (relayAim && $("target").options.length) ||
+          journalAim || (!relay && !journal && !sealRoom && single && (!legacy || picks[0] === "request" || namedTurn) &&
+          (!revival || ["feed","request","targeted","mark","blind","takeThat"].includes(source))) ||
+          group || faceAction);
+        if (namedTurn && single && $("target")) {
+          $("target").closest("label").firstChild.textContent = "交给谁 ";
+          $("play").textContent = picks[0] === "targeted3" ? "追加三手" : "追加两手";
+        }
+        if (revival && single && $("target") && source === "feed") {
+          $("target").innerHTML = deadOptions;
+          $("target").closest("label").firstChild.textContent = "送往退场席 ";
+        }
+        filter("requested",holder || (group && (!(legacy || relay || journal || sealRoom) || picks.length === 3)));
+        if (five) {
+          const unique = new Set(picks).size === 5;
+          $("combo").textContent = unique ? "五种牌换一张弃牌" : "需要五种不同的牌";
+          $("combo").disabled = !unique;
+        }
+        if (legacy && !picks.length) {
+          const hint = document.createElement("small");
+          hint.textContent = "两张或三张同名可向对手取牌，五种不同的牌可换一张弃牌。";
+          $("draw").after(hint);
+        }
+        if (holder && $("requested")) {
+          const field=$("requested");
+          for (const item of [...field.options]) {
+            if(!/^cat[1-5]$/.test(item.value)) item.remove();
+          }
+          field.closest("label").firstChild.textContent="指定普通牌 ";
+        }
+        if (!picks.length && !legacy) {
+          const hint=document.createElement("small");
+          hint.textContent="点选自己的牌后查看可用操作。";
+          $("draw").after(hint);
+        }
+      }
+      if (localWorkshop && v.supplement.needsStamp && $("draw")) {
+        $("draw").disabled = true;
+        $("draw").textContent = "先出牌或弃牌才可抽牌";
+      }
+      const bind = (id, fn) => {
+        const el = $(id);
+        if (el) el.onclick = doIt(fn);
+      };
+      document.querySelectorAll("[data-card]").forEach(
+        (el) =>
+          (el.onclick = () => {
+            const id = Number(el.dataset.card),
+              t = $("target")?.value,
+              r = $("requested")?.value;
+            selected = selected.includes(id)
+              ? selected.filter((x) => x !== id)
+              : [...selected, id];
+            render();
+            if ($("target") && t !== undefined && [...$("target").options].some(o => o.value===t))
+              $("target").value = t;
+            if ($("requested") && r !== undefined && [...$("requested").options].some(o => o.value===r))
+              $("requested").value = r;
+          }),
+      );
+      if (!v.party) {
+        const local=document.createElement("section");
+        const leave=document.createElement("button");
+        leave.id="leaveTable";
+        leave.textContent=me>=0&&v.phase!=="waiting" ? "暂离，保留座位" : "离开普通房";
+        leave.onclick=doIt(async ()=>{
+          const outcome=await run("threshold:leave",{version:v.version});
+          resetSession(outcome.preserved ? "已暂离，回来可恢复原位。" : "已离开牌桌。", outcome.preserved);
+        });
+        local.append(leave);
+        if (v.seats[me]?.id===v.hostId) {
+          const dissolve=document.createElement("button"); dissolve.id="dissolveTable";
+          dissolve.textContent="解散普通房";
+          dissolve.onclick=doIt(async ()=>{
+            const prompt=v.phase==="playing" ? "本局仍在进行，确定关闭所有人的房间和座位？" :
+              "确定解散？本房号和座位将失效。";
+            if (confirm(prompt)) await run("threshold:dissolve",{version:v.version});
+          });
+          local.append(dissolve);
+          const offline=v.phase!=="playing" && v.seats.filter((s,i)=>!s.online&&i!==me);
+          if (offline?.length) {
+            const list=document.createElement("select");list.id="kickSeat";
+            list.setAttribute("aria-label","请选择要移出的离线玩家");
+            for(const seat of offline) list.add(new Option(seat.name,seat.id));
+            const kick=document.createElement("button");kick.id="kickOffline";
+            kick.textContent="移出离线玩家";
+            kick.onclick=doIt(async ()=>{
+              if (!confirm("确定移出这名离线玩家？")) return;
+              await run("threshold:act",{version:v.version,command:{type:"KICK_OFFLINE",playerId:list.value}});
+            });
+            local.append(list,kick);
+          }
+        }
+        $("table").append(local);
+      }
+      if (!v.party && v.seats[me]?.id===v.hostId) {
+        const targets=v.seats.filter((s,i)=>s.online&&i!==me);
+        if(targets.length){
+          const box=document.createElement("section");
+          const label=document.createElement("label");label.textContent="新房主 ";
+          const select=document.createElement("select");select.id="ownerTarget";
+          for(const seat of targets)select.add(new Option(seat.name,seat.id));
+          label.append(select);
+          const button=document.createElement("button");button.id="transfer";button.textContent="将房主转让给所选玩家";
+          box.append(label,button);$("table").append(box);
+          bind("transfer",async()=>{
+            const playerId=select.value;
+            await run("threshold:act",{version:v.version,command:{type:"TRANSFER",playerId}});
+          });
+        }
+      }
+      const modeBox = $("edition");
+      if (modeBox)
+        modeBox.onchange = () => {
+          mode = modeBox.value;
+          render();
+        };
+      if ($("recipe"))
+        $("recipe").onchange = () => {
+          recipeId = $("recipe").value;
+          render();
+        };
+      if ($("crossId"))
+        $("crossId").onchange = () => {
+          crossId = $("crossId").value;
+          render();
+        };
+      bind("start", () =>
+        command("START", undefined, (sealRoom || deckCheck) ? {starter:Number($("starter").value)} : {
+          edition: mode,
+          crossId: mode === "cross" ? crossId : undefined,
+          recipe: mode === "recipe" ? recipeId : undefined,
+          recipeSpec:
+            mode === "recipe" && recipeId === "custom"
+              ? JSON.parse($("recipeSpec").value)
+              : undefined,
+          starter: Number($("starter").value),
+          short: !!$("short")?.checked,
+          dualRisk: !!$("dualRisk")?.checked,
+        })(),
+      );
+      bind("recordWin", command("SAVE_FIRST_WIN"));
+      bind("rematch", command("REMATCH"));
+      bind("draw", command("ACT", { op: "draw" }));
+      bind("pass", command("ACT", { op: "pass" }));
+      bind("insert", () =>
+        command("ACT", { op: "insert", depth: Number($("depth").value) })(),
+      );
+      bind("arrange", () =>
+        command("ACT", {
+          op: "arrange",
+          order: $("order")
+            .value.split(",")
+            .map((x) => Number(x) - 1),
+        })(),
+      );
+      bind("play", () =>
+        command("ACT", {
+          op: "play",
+          index: selected[0],
+          target: blindTurn && $("blindTarget") ? Number($("blindTarget").value) :
+            $("target") ? Number($("target").value) : undefined,
+          as: $("asCard")?.value,
+        })(),
+      );
+      bind("now", () =>
+        command("ACT", {
+          op: "play",
+          index: view.privateZone.cards.indexOf("now3"),
+        })(),
+      );
+      bind("bark", () =>
+        command("ACT", {
+          op: "bark",
+          index: selected[0],
+          target: Number($("target")?.value),
+        })(),
+      );
+      bind("burgle", () =>
+        command("ACT", {
+          op: "burgle",
+          target: Number($("target")?.value),
+          requested: $("requested")?.value,
+        })(),
+      );
+      bind("combo", () =>
+        command("ACT", {
+          op: "combo",
+          indices: selected,
+          target: $("target") ? Number($("target").value) : undefined,
+          as: $("asCard")?.value,
+          requested: $("requested")?.value,
+        })(),
+      );
+      bind("relay", () => command("ACT", {op:"relay",target:Number($("target").value)})());
+      bind("offer", () => command("ACT", {op:"offer",indices:selected})());
+      bind("take0", command("ACT", {op:"take", index:0}));
+      bind("take1", command("ACT", {op:"take", index:1}));
+      bind("allow", command("ACT", {op:"allow"}));
+      bind("pay", () => command("ACT", {op:"pay",indices:selected})());
+      bind("shed", () => command("ACT", {op:"shed",index:selected[0]})());
+      bind("roundDraw", command("ACT", {op:"draw"}));
+      bind("reclaim", () =>
+        command("ACT", { op: "reclaim", requested: $("reclaimChoice").value })(),
+      );
+      const protect = (card) => command("ACT", {
+        op: "protect",
+        index: self.blind ? selected[0] : self.cards.indexOf(card),
+      })();
+      bind("protect", () => protect(protection));
+      bind("protectGod", () => protect("god"));
+      bind("protectOrdinary", () => protect("recover"));
+      bind("protectCopy", () => protect("clone"));
+      bind("blindAttempt", () => command("ACT", {
+        op: attemptWindow, index: selected[0],
+        ...(attemptWindow==="play" && $("blindTarget") ? {target:Number($("blindTarget").value)} : {}),
+      })());
+      bind("feedNow", () =>
+        command("ACT", { op: "play", index:self.cards.indexOf("feed"), target:Number($("feedSeat").value) })(),
+      );
+      bind("forfeit", () => command("ACT", { op: "forfeit" })());
+      bind("skipReturn", command("ACT", { op: "skipReturn" }));
+      bind("contribute", () =>
+        command("ACT", { op: "contribute", index: selected[0] })(),
+      );
+      bind("watch", () =>
+        command("ACT", {
+          op: "watch",
+          index: view.privateZone.cards.indexOf("clair"),
+        })(),
+      );
+      bind("shuffleNow", () =>
+        command("ACT", {
+          op: "play",
+          index: view.privateZone.cards.indexOf("shuffleNow"),
+        })(),
+      );
+      bind("revive", () =>
+        command("ACT", {
+          op: "revive",
+          target: Number($("reviveTarget").value),
+        })(),
+      );
+      bind("armKeep", command("ACT", { op: "assign", swap: false }));
+      bind("armSwap", command("ACT", { op: "assign", swap: true }));
+      bind("chooseKeep", command("ACT", { op: "choose", swap: false }));
+      bind("chooseSwap", command("ACT", { op: "choose", swap: true }));
+      bind("raiseTop", command("ACT", { op: "top" }));
+      bind("keep", command("ACT", { op: "keep" }));
+      bind("next", command("ACT", { op: "next" }));
+      bind("give", () => command("ACT", { op: "give", index: selected[0] })());
+      if (sealRoom && Number.isInteger(self?.sealIndex)) {
+        bind("seal", async () => {
+          await run("threshold:act", {version:v.version,
+            command:{type:"ACT",input:{op:"seal",index:self.sealIndex}}});
+          selected=[];
+          render();
+        });
+      }
+      bind("block", () =>
+        command("ACT", {
+          op: "block",
+          index: exactControls && !self.blind ? self.cards.indexOf("block") : selected[0],
+        })(),
+      );
+    }
+    render();
+  </script>
+</html>

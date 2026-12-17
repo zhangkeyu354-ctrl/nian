@@ -11,7 +11,7 @@ import { withWinnerPoints } from "../src/party-adapters/action.ts";
 const resources: Array<() => void | Promise<void>> = [];
 afterEach(async () => { for (const close of resources.splice(0).reverse()) await close(); });
 
-async function setup() {
+async function setup(overrides: Partial<PartyAdapter> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "party-test-"));
   const http = createServer();
   const io = new Server(http);
@@ -19,6 +19,7 @@ async function setup() {
     game: "test", min: 2, max: 2, bots: false,
     start(members) { return { code: "GAME", seats: members.map((_, i) => ({ token: `private-${i}`, playerId: `seat-${i}` })) }; },
     result() { return { finished: true, ranking: [0, 1] }; },
+    ...overrides,
   };
   const store = attachParty(io, dir, [adapter]);
   await new Promise<void>(resolve => http.listen(0, "127.0.0.1", resolve));
@@ -33,6 +34,7 @@ async function setup() {
 }
 
 const emit = (socket: Socket, event: string, data: unknown) => socket.timeout(2000).emitWithAck(event, data) as Promise<any>;
+type PartyMemberView = ReturnType<PartyStore["publicView"]>["members"][number];
 
 it("creates, joins, sends only each member's credential, and returns to lobby", async () => {
   const { client } = await setup(); const a = await client(), b = await client(), c = await client();
@@ -71,6 +73,36 @@ it("keeps the game seat while one party member steps away and resumes", async ()
   const after = await emit(b, "party:sync", { code: first.code, token: second.token });
   expect(after.snapshot.members[1].away).toBe(false);
   expect((await emit(a, "party:resume", { code: first.code, token: second.token })).ok).toBe(false);
+});
+
+it("preserves the exact EK child through pause and refresh; only a fresh host confirmation closes it", async () => {
+  const { client } = await setup({ game: "ek", result: () => null });
+  const host = await client(), guest = await client();
+  const a = await emit(host, "party:create", { name: "房主" });
+  const b = await emit(guest, "party:join", { code: a.code, name: "成员" });
+  const owner = { code: a.code, token: a.token }, player = { code: b.code, token: b.token };
+  expect((await emit(host, "party:start", {...owner, game: "ek"})).ok).toBe(true);
+  const old = await emit(guest, "party:sync", player);
+  const gameCode = old.enter.code;
+  expect((await emit(guest, "party:pause", {...player, gameCode: "OLDR"})).ok).toBe(false);
+  expect((await emit(guest, "party:pause", {...player, gameCode})).ok).toBe(true);
+  guest.disconnect();
+  const refreshed = await client();
+  const rejoined = await emit(refreshed, "party:join", player);
+  expect(rejoined.enter).toBeNull();
+  expect(rejoined.memberId).toBe(b.memberId);
+  expect(rejoined.snapshot.members.find((m: PartyMemberView) => m.id === b.memberId).away).toBe(true);
+  expect(rejoined.snapshot.status.code).toBe(gameCode);
+  expect((await emit(refreshed, "party:resume", {...player, gameCode})).enter).toEqual(old.enter);
+  expect((await emit(host, "party:back", owner)).ok).toBe(false);
+  expect((await emit(refreshed, "party:back", {...player, endEkCode: gameCode})).ok).toBe(false);
+  expect((await emit(host, "party:back", {...owner, endEkCode: "OLDR"})).ok).toBe(false);
+  expect((await emit(host, "party:sync", owner)).snapshot.status.code).toBe(gameCode);
+  expect((await emit(host, "party:back", {...owner, endEkCode: gameCode})).ok).toBe(true);
+  const ended = await emit(refreshed, "party:sync", player);
+  expect(ended.snapshot.status).toEqual({ type: "LOBBY" });
+  expect(ended.enter).toBeNull();
+  expect(ended.snapshot.members.every((m: PartyMemberView) => !m.away && m.points === 0)).toBe(true);
 });
 
 it("moves into an empty lobby seat and swaps occupied seats only after approval", async () => {

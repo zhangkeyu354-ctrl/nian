@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 336" role="img">
+  <rect width="240" height="336" rx="17" fill="#edd9aa"/>
+  <rect x="8" y="8" width="224" height="320" rx="14" fill="#d8a850" stroke="#143f3b" stroke-width="3"/>
+  <path d="M17 248C68 211 105 262 160 218s45-26 63-39v122H17z" fill="#cb754a"/>
+  <text x="24" y="52" font-family="sans-serif" font-size="29" font-weight="700" fill="#143f3b">内爆</text>
+  <circle cx="119" cy="166" r="61" fill="#17433f"/>
+  <path d="M77 143l-4-47 41 27m48 18 3-45-36 29" fill="#17433f" stroke="#17433f" stroke-linecap="round" stroke-width="8"/>
+  <path d="M89 150a14 14 0 1 1 28 0m14 0a14 14 0 1 1 28 0" fill="#f3e2bd" stroke="#f3e2bd" stroke-width="5"/>
+  <path d="M99 142v17m46-17v17" stroke="#17433f" stroke-width="5"/>
+  <path d="M111 177q9-12 18 0-9 12-18 0z" fill="#e49b80"/>
+  <path d="M68 228c26-23 86-26 123 0M61 246c30-26 94-29 130-6" fill="none" stroke="#f3e2bd" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="52" cy="284" r="7" fill="#f3e2bd"/><circle cx="120" cy="292" r="7" fill="#f3e2bd"/><circle cx="184" cy="284" r="7" fill="#f3e2bd"/>
+</svg>

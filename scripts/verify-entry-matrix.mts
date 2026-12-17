@@ -89,6 +89,61 @@ for (const game of snapshot.games) {
       await locate(party.code, "party", undefined, party.code);
       // The 2026-12-13 anti-duplicate rule intentionally routes an active game code back through its parent Party.
       await locate(seat.code, "party", undefined, party.code);
+      if (game.game === "ek") {
+        cell.step = "炸弹猫预览牌量、旁观、原派对子房与人数门槛";
+        type Ek = {
+          code: string; version: number; me: number; phase: string;
+          seats: { id: string; name: string; online: boolean }[];
+          privateZone: { cards: string[]; known: string[] } | null;
+          info: { remaining: number; edition: string; counts: number[] } | null;
+        };
+        const owner = entered.get(host)!;
+        const read = async (socket: Socket, member: Seat) => {
+          const reply = ok(await ack(socket, "ek:join", { code: member.code, token: member.token }));
+          const state = reply.snapshot as unknown as Ek;
+          assert.equal(state.seats[state.me]?.id, member.playerId);
+          return state;
+        };
+        const act = (socket: Socket, member: Seat, version: number, edition: string) =>
+          ack(socket, "ek:act", { code: member.code, version, command: {
+            type: "START", options: { edition, starter: 0, short: false },
+          } });
+        for (const [socket, member] of entered) assert.equal((await read(socket, member)).privateZone, null);
+        const before = await read(host, owner);
+        const observer = await connect();
+        const watcher = async () => {
+          const r = ok(await ack(observer, "ek:join", { code: owner.code, watch: true }));
+          const view = r.snapshot as unknown as Ek;
+          assert.equal(view.me, -1);
+          assert.equal(view.privateZone, null);
+          assert(view.seats.every(x => !("token" in x) && !("hand" in x)));
+          return view;
+        };
+        const rejected = await act(host, owner, before.version, "journal");
+        assert.equal(rejected.ok, false);
+        const started = await act(host, owner, before.version, "party120");
+        const n = Math.min(people, game.max);
+        if (n < game.min) {
+          assert.equal(started.ok, false);
+          assert.equal((await watcher()).phase, "waiting");
+        } else {
+          ok(started);
+          for (const [socket, member] of entered) {
+            const current = await read(socket, member);
+            assert.equal(current.phase, "playing");
+            assert.equal(current.seats.length, n);
+            assert.equal(current.info?.edition, "party120");
+            assert.equal(current.privateZone?.cards[0], "recover");
+            assert.equal(current.privateZone?.cards.length, 8);
+            assert.equal(current.info?.remaining, (n <= 3 ? 44 : n <= 7 ? 67 : 111) - 8*n + n - 1);
+          }
+          const publicState = await watcher();
+          assert.deepEqual(publicState.info?.counts, Array(n).fill(8));
+          assert(!("internal" in publicState) && !("privateZones" in publicState));
+          const reroute = ok(await ack(observer, "ek:join", { code: owner.code })) as Reply & {parent?: string};
+          assert.equal(reroute.parent, party.code);
+        }
+      }
       if(game.game === "di") {
         cell.step = "画里有鬼开局与人数门槛";
         for (const [socket, member] of entered) {

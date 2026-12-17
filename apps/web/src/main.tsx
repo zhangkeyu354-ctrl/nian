@@ -34,6 +34,8 @@ const Flip7 = lazy(() => import("./fl/Flip7.tsx").then(m => ({default:m.Flip7}))
 const SkullKing = lazy(() => import("./sk/SkullKing.tsx").then(m => ({default:m.SkullKing})));
 const DoodleDash = lazy(() => import("./dd/DoodleDash.tsx").then(m => ({default:m.DoodleDash})));
 const LoveLetter=lazy(()=>import("./ll/LoveLetter.tsx").then(m=>({default:m.LoveLetter})));
+import { ekLocalPreview } from "./ek/flag.ts";
+const EkPreview = lazy(() => import("./ek/EkPreview.tsx").then(m => ({ default: m.EkPreview })));
 const ScoutCircus=lazy(()=>import("./scout/ScoutCircus.tsx").then(m=>({default:m.ScoutCircus})));
 const DrawingImpostor = lazy(() => import("./di/DrawingImpostor.tsx").then(m => ({default:m.DrawingImpostor})));
 const Tucano = lazy(() => import("./tc/Tucano.tsx").then(m => ({default:m.Tucano})));
@@ -136,6 +138,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "fl": return <Flip7 {...credentials} />;
     case "dd": return <DoodleDash {...credentials} />;
     case "ll": return <LoveLetter {...credentials} />;
+    case "ek": return ekLocalPreview ? <EkPreview {...credentials} /> : <p>此游戏当前未开放。</p>;
     case "scout": return <ScoutCircus {...credentials} />;
     case "di": return <DrawingImpostor {...credentials} />;
     case "dc": return <Decrypto {...credentials} />;
@@ -243,6 +246,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><SkullKing /></Suspense>
     ) : q.get("game") === "ps" ? (
       <Suspense fallback={null}><Presages /></Suspense>
+    ) : q.get("game") === "ek" && ekLocalPreview ? (
+      <EkPreview />
     ) : q.get("game") === "ll" ? (
       <Suspense fallback={null}><LoveLetter /></Suspense>
     ) : q.get("game") === "scout" ? (

@@ -1,0 +1,725 @@
+import React, { useEffect, useRef, useState } from "react";
+import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
+import { useRoomDissolve } from "../RoomDissolve.tsx";
+import {
+  createEk,
+  keyForEk,
+  newEkRequestId,
+  useEkRoom,
+  type EkEdition,
+  type EkView,
+} from "./ek-net.ts";
+import "./ek-preview.css";
+import { EkTable } from "./EkTable.tsx";
+import {
+  EkCard,
+  EkDialog,
+  EkIcon,
+  EkRoster,
+  EkRules,
+  title,
+} from "./ek-visual.tsx";
+
+import {
+  allowsDoubleRisk,
+  allowsSeats,
+  allowsShort,
+  siteEditionIds,
+  siteEditions,
+} from "../../../../packages/threshold/src/site-editions.ts";
+
+import {
+  recipeMenu,
+  siteRecipesForSeats,
+  siteRecipeStock,
+  type SiteRecipe,
+} from "../../../../packages/threshold/src/site-recipes.ts";
+
+const gameHref = (code: string) =>
+  "/?game=ek" + (code ? "&room=" + encodeURIComponent(code) : "");
+const codeFrom = () => {
+  const value =
+    new URLSearchParams(location.search).get("room")?.trim().toUpperCase() ??
+    "";
+  return /^[A-Z0-9]{4}$/.test(value) ? value : "";
+};
+const storeForget = () => {
+  try {
+    localStorage.removeItem("resume:last");
+  } catch {}
+};
+function Entry({ onEnter }: { onEnter: (code: string) => void }) {
+  const [name, setName] = useState(getNickname);
+  const [room, setRoom] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const attempt = useRef<{ name: string; id: string } | null>(null);
+  const [rules, setRules] = useState(false);
+  const guard = useRef(false);
+  async function start() {
+    const nick = name.trim();
+    if (!nick) {
+      setError("先填写昵称再建房。");
+      return;
+    }
+    if (guard.current) return;
+    guard.current = true;
+    setBusy(true);
+    setError("");
+    if (attempt.current?.name !== nick)
+      attempt.current = { name: nick, id: newEkRequestId() };
+    try {
+      const r = await createEk(nick, attempt.current.id);
+      if (!r.ok) setError(r.error);
+      else {
+        setNickname(nick);
+        onEnter(r.code);
+      }
+    } finally {
+      guard.current = false;
+      setBusy(false);
+    }
+  }
+  async function go() {
+    const input = room.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(input)) {
+      setError("请输入四位房号。");
+      return;
+    }
+    if (guard.current) return;
+    guard.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch(
+        "/api/find-room?code=" + encodeURIComponent(input),
+        { cache: "no-store" },
+      );
+      const loc = (await r.json()) as { party?: string; games?: string[] };
+      if (loc.party && /^[A-Z0-9]{4,8}$/.test(loc.party))
+        location.assign("/?party=" + loc.party);
+      else if (loc.games?.includes("ek")) {
+        if (name.trim()) setNickname(name);
+        onEnter(input);
+      } else setError("没找到这张牌桌，请核对邀请码。");
+    } catch {
+      setError("现在找不到房间，请检查连接后再试。");
+    } finally {
+      guard.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="ek-site" data-testid="ek-entry">
+      <div className="ek-entry-head">
+        <a href="/">‹ 桌游大厅</a>
+        <button
+          type="button"
+          className="ek-utility"
+          onClick={() => setRules(true)}
+        >
+          <EkIcon of="book" />
+          规则
+        </button>
+      </div>
+      <header className="ek-entry-hero">
+        <h1 className="ek-sr">炸弹猫</h1>
+        <img
+          src="/assets/hall/ek-wide.webp"
+          alt="炸弹猫：黑猫和毛线球"
+          width="1120"
+          height="630"
+        />
+      </header>
+      <section className="ek-entry-card ek-panel">
+        <div className="ek-entry-caption">
+          <b>2–10 人 · {siteEditionIds.length} 种独立规则</b>
+          <small>本机联调</small>
+        </div>
+        <label>
+          昵称{" "}
+          <input
+            aria-label="昵称"
+            value={name}
+            maxLength={NICKNAME_MAX}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => void start()}
+          disabled={busy}
+          data-testid="ek-create"
+          className="ek-action ek-primary"
+        >
+          创建普通房
+        </button>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void go();
+          }}
+        >
+          <label>
+            房号{" "}
+            <input
+              aria-label="房号"
+              value={room}
+              maxLength={4}
+              onChange={(e) => setRoom(e.target.value.toUpperCase())}
+            />
+          </label>
+          <button disabled={busy} data-testid="ek-join-code">
+            前往房间
+          </button>
+        </form>
+        <a href="/?party=new">去站内派对开房</a>
+        {error && (
+          <p className="ek-error" role="status">
+            {error}
+          </p>
+        )}
+      </section>
+      {rules && (
+        <EkDialog label="规则与出处" onClose={() => setRules(false)}>
+          <EkRules />
+        </EkDialog>
+      )}
+    </main>
+  );
+}
+
+function Ready({
+  v,
+  can,
+  send,
+}: {
+  v: EkView;
+  can: boolean;
+  send: (x: object) => void;
+}) {
+  const n = v.seats.length;
+  const modes = siteEditionIds.filter((id) => allowsSeats(id, Math.max(n, 2)));
+  const [prefer, setPrefer] = useState<EkEdition>("original"),
+    [starter, setStarter] = useState(""),
+    [preferredRecipe, setPreferredRecipe] =
+      useState<SiteRecipe>("lightning-kittens"),
+    [setup, setSetup] = useState<"normal" | "short" | "dualRisk">("normal");
+  const mode = modes.includes(prefer) ? prefer : modes[0];
+  const mayShort = allowsShort(mode, n);
+  const mayDualRisk = allowsDoubleRisk(mode, n);
+  const gate = v.startGate;
+  const choices = mode === "recipe" ? siteRecipesForSeats(Math.max(n, 2)) : [];
+  const selected = choices.includes(preferredRecipe)
+    ? preferredRecipe
+    : choices[0];
+  const ingredients =
+    mode === "recipe" ? siteRecipeStock(selected, Math.max(n, 2)) : undefined;
+  if (v.me < 0 || v.seats[v.me]?.id !== v.hostId)
+    return (
+      <p className="ek-feel-status">
+        等待房主
+        {v.seats.find((seat) => seat.id === v.hostId)?.name
+          ? " " + v.seats.find((seat) => seat.id === v.hostId)?.name
+          : ""}{" "}
+        开始。
+      </p>
+    );
+  return (
+    <section className="ek-panel ek-ready-config">
+      <h3>开局设置</h3>
+      <label>
+        规则{" "}
+        <select
+          aria-label="规则"
+          data-testid="ek-edition"
+          value={mode}
+          onChange={(e) => {
+            setPrefer(e.target.value as EkEdition);
+            setSetup("normal");
+          }}
+        >
+          {modes.map((m) => (
+            <option key={m} value={m}>
+              {siteEditions[m].title}
+            </option>
+          ))}
+        </select>
+      </label>
+      {mode === "recipe" && (
+        <>
+          <label>
+            配方
+            <select
+              aria-label="配方"
+              data-testid="ek-recipe"
+              value={selected ?? ""}
+              onChange={(e) => setPreferredRecipe(e.target.value as SiteRecipe)}
+            >
+              {choices.map((id) => (
+                <option key={id} value={id}>
+                  {recipeMenu[id]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {ingredients && (
+            <p className="ek-feel-status" data-testid="ek-recipe-facts">
+              起手 {ingredients.start} 张
+              {ingredients.protection > 0
+                ? "，另发保护 " + ingredients.protection + " 张"
+                : "，不发保护"}
+              {"。牌堆加普通风险 " +
+                ingredients.hazards +
+                " 张、内爆 " +
+                ingredients.implodes +
+                " 张。"}
+            </p>
+          )}
+        </>
+      )}
+      <label>
+        先手{" "}
+        <select
+          aria-label="先手"
+          value={
+            v.seats.some((x) => x.id === starter)
+              ? starter
+              : (v.seats[0]?.id ?? "")
+          }
+          onChange={(e) => setStarter(e.target.value)}
+        >
+          {v.seats.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(mayShort || mayDualRisk) && (
+        <label>
+          开局玩法
+          <select
+            aria-label="开局玩法"
+            value={
+              (setup === "short" && !mayShort) ||
+              (setup === "dualRisk" && !mayDualRisk)
+                ? "normal"
+                : setup
+            }
+            onChange={(e) => setSetup(e.target.value as typeof setup)}
+          >
+            <option value="normal">标准</option>
+            {mayShort && <option value="short">短局</option>}
+            {mayDualRisk && <option value="dualRisk">双人双风险</option>}
+          </select>
+        </label>
+      )}
+      <button
+        data-testid="ek-start"
+        className="ek-action ek-primary"
+        type="button"
+        disabled={!can || !gate?.ready || (mode === "recipe" && !ingredients)}
+        aria-describedby="ek-start-note"
+        onClick={() =>
+          send({
+            type: "START",
+            options: {
+              edition: mode,
+              starter: Math.max(
+                0,
+                v.seats.findIndex((s) => s.id === starter),
+              ),
+              short: mayShort && setup === "short",
+              ...(mode === "recipe" && selected ? { recipe: selected } : {}),
+              ...(mayDualRisk && setup === "dualRisk"
+                ? { dualRisk: true }
+                : {}),
+            },
+          })
+        }
+      >
+        发牌开局
+      </button>
+      <small id="ek-start-note">
+        {gate?.absent
+          ? "有入座者离线，请等他们回房。"
+          : n < 2
+            ? "至少两位真人才能发牌。"
+            : "准备好就开始。"}
+      </small>
+    </section>
+  );
+}
+
+function Room({
+  code,
+  partyToken,
+  onLeave,
+}: {
+  code: string;
+  partyToken?: string;
+  onLeave: (notice?: string) => void;
+}) {
+  const net = useEkRoom(code, partyToken),
+    v = net.view;
+  const [name, setName] = useState(getNickname);
+  const [invite, setInvite] = useState("");
+  const [sheet, setSheet] = useState<"rules" | "room" | "notes" | null>(null);
+  const [manage, setManage] = useState("");
+  const [news, setNews] = useState<string[]>([]);
+  const dissolve = useRoomDissolve(net.socket, "ek", code, keyForEk(code));
+  const allowed = !!v && net.connected && !net.pending;
+  const host = !!v && v.seats[v.me]?.id === v.hostId;
+  const ordinary = !partyToken;
+  const closed = net.closed || dissolve.closed;
+  const playing = !!v?.info && v?.phase === "playing" && !closed;
+  const href = location.origin + gameHref(code);
+  useEffect(() => {
+    setNews([]);
+  }, [v?.match]);
+  useEffect(() => {
+    if (!v?.info) return;
+    const { event, reply } = v.info;
+    const line = reply
+      ? `${v.seats[reply.actor]?.name ?? "玩家"}打出「${title(reply.kind)}」${reply.blocked ? "，已被抵消" : ""}`
+      : event;
+    if (line)
+      setNews((old) => (old[0] === line ? old : [line, ...old].slice(0, 24)));
+  }, [v?.version]);
+  const seat = v?.seats.find((s) => s.id === manage);
+  return (
+    <main
+      className={`ek-site ek-room ${playing ? "ek-playing" : ""}`}
+      data-testid="ek-room"
+      data-version={v?.version}
+    >
+      <header className="ek-mast">
+        <div className="ek-brand">
+          <h1>
+            <img
+              src="/assets/ek/title.svg"
+              alt="炸弹猫"
+              width="666"
+              height="225"
+            />
+          </h1>
+          <div className="ek-room-id">
+            <small>{ordinary ? "房间" : "子房"}</small>
+            <b data-testid="ek-code">{code}</b>
+          </div>
+        </div>
+        <nav className="ek-tools" aria-label="牌桌辅助入口">
+          <button
+            className="ek-utility"
+            type="button"
+            onClick={() => setSheet("rules")}
+          >
+            <EkIcon of="book" />
+            规则
+          </button>
+          {playing && (
+            <button
+              className="ek-utility"
+              type="button"
+              onClick={() => setSheet("notes")}
+            >
+              <EkIcon of="history" />
+              消息
+            </button>
+          )}
+          {ordinary && !closed && (
+            <button
+              className="ek-utility"
+              type="button"
+              onClick={() => setSheet("room")}
+            >
+              <EkIcon of="more" />
+              房间
+            </button>
+          )}
+        </nav>
+      </header>
+      {(closed || !net.connected || (net.error && !playing)) && (
+        <section className="ek-link-status" aria-label="连接状态">
+          <p role="status">
+            {net.error ||
+              dissolve.error ||
+              (closed ? "这张桌已关闭。" : "正在连接 / 等待恢复网络")}
+          </p>
+          {closed && ordinary ? (
+            <button type="button" onClick={() => onLeave()}>
+              回到开房页
+            </button>
+          ) : !closed && !net.connected ? (
+            <button type="button" onClick={net.retry}>
+              重新连接
+            </button>
+          ) : null}
+        </section>
+      )}
+      {v && !closed && (
+        <>
+          {v.phase === "waiting" && (
+            <div className="ek-wait-table">
+              <section className="ek-wait-illustration" aria-label="等待开局">
+                <img
+                  src="/assets/ek/yarn.svg"
+                  alt=""
+                  width="100"
+                  height="100"
+                />
+                <h2>等待开局</h2>
+                <p>
+                  {v.startGate?.absent
+                    ? "有玩家暂离，还不能开始。"
+                    : `已就座 ${v.seats.length} 人 · 至少两人可开局`}
+                </p>
+              </section>
+              <EkRoster view={v} />
+              {v.me < 0 && (
+                <p className="ek-feel-status" data-testid="ek-watcher">
+                  {ordinary
+                    ? "还没入座，可以先看牌桌。"
+                    : "候场中，等派对分配座位。"}
+                </p>
+              )}
+              {ordinary && v.me < 0 && (
+                <form
+                  className="ek-panel ek-claim"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (await net.claim(name.trim())) setNickname(name);
+                  }}
+                >
+                  <label>
+                    昵称
+                    <input
+                      aria-label="昵称"
+                      value={name}
+                      maxLength={NICKNAME_MAX}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="ek-action ek-primary"
+                    disabled={!allowed || !name.trim()}
+                    data-testid="ek-sit"
+                  >
+                    加入牌桌
+                  </button>
+                </form>
+              )}
+              <Ready v={v} can={allowed} send={(x) => void net.act(x)} />
+            </div>
+          )}
+          {playing && (
+            <EkTable
+              key={v.match}
+              v={v}
+              connected={net.connected}
+              pending={net.pending}
+              send={net.actWithReceipt}
+              sync={net.retry}
+            />
+          )}
+          {v.phase === "finished" && v.ranking && (
+            <section className="ek-result" data-testid="ek-result">
+              <div className="ek-result-hero">
+                <EkCard card="back" />
+                <div>
+                  <small>本局结束</small>
+                  <h2>胜者：{v.seats[v.ranking[0]]?.name}</h2>
+                  <p>留在牌桌的最后一只猫</p>
+                </div>
+              </div>
+              <ol className="ek-ranks">
+                {v.ranking.map((i, place) => (
+                  <li key={i}>
+                    <span>{place + 1}</span>
+                    <b>{v.seats[i]?.name}</b>
+                    {i === v.me && <small>你</small>}
+                  </li>
+                ))}
+              </ol>
+              <div className="ek-result-actions">
+                {ordinary && (
+                  <a className="ek-action" href="/">
+                    回桌游大厅
+                  </a>
+                )}
+                {ordinary && host && (
+                  <button
+                    className="ek-action ek-primary"
+                    data-testid="ek-again"
+                    disabled={!allowed}
+                    onClick={() => void net.act({ type: "REMATCH" })}
+                  >
+                    {net.pending ? "正在准备…" : "同房再开"}
+                  </button>
+                )}
+              </div>
+              {ordinary && !host && (
+                <p className="ek-feel-status">等房主同房再开，也可以回大厅。</p>
+              )}
+              {!ordinary && (
+                <p className="ek-feel-status">
+                  用派对栏的「同一批人再来」，或回到派对房。
+                </p>
+              )}
+            </section>
+          )}
+        </>
+      )}
+      {sheet === "rules" && (
+        <EkDialog label="规则与出处" onClose={() => setSheet(null)}>
+          <EkRules />
+        </EkDialog>
+      )}
+      {sheet === "notes" && (
+        <EkDialog label="牌桌消息" onClose={() => setSheet(null)}>
+          <p>只记录本次进入后收到的公开消息。</p>
+          {news.length ? (
+            <ol className="ek-notes">
+              {news.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ol>
+          ) : (
+            <p>目前没有牌桌消息。</p>
+          )}
+        </EkDialog>
+      )}
+      {sheet === "room" && (
+        <EkDialog label="普通房" onClose={() => setSheet(null)}>
+          <div className="ek-menu">
+            {!!v && !closed && (
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(href);
+                      setInvite("已复制邀请链接");
+                    } catch {
+                      setInvite(href);
+                    }
+                  }}
+                >
+                  复制邀请链接
+                </button>
+                {invite && <output role="status">{invite}</output>}
+                <button
+                  type="button"
+                  disabled={!allowed}
+                  onClick={() =>
+                    void net.leave((p) =>
+                      onLeave(
+                        p ? "已保留座位，可用原房号回来。" : "已离开牌桌。",
+                      ),
+                    )
+                  }
+                >
+                  {v.me >= 0 && v.phase !== "waiting"
+                    ? "暂离并保留原座"
+                    : "离开普通房"}
+                </button>
+              </>
+            )}
+            <a href="/">返回桌游大厅</a>
+            {v && host && !closed && (
+              <section className="ek-host ek-panel" data-testid="ek-host">
+                <h3>房主管理</h3>
+                <label>
+                  其他玩家
+                  <select
+                    aria-label="指定其他玩家"
+                    value={manage}
+                    onChange={(e) => setManage(e.target.value)}
+                  >
+                    <option value="">先选一名玩家</option>
+                    {v.seats
+                      .filter((s) => s.id !== v.hostId)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} · {s.online ? "在线" : "暂离"}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <div className="ek-row">
+                  <button
+                    disabled={!allowed || !seat?.online}
+                    onClick={() => {
+                      if (seat && window.confirm(`转让房主给 ${seat.name}？`))
+                        void net.act({ type: "TRANSFER", playerId: manage });
+                    }}
+                  >
+                    转让房主
+                  </button>
+                  {v.phase !== "playing" && (
+                    <button
+                      disabled={!allowed || seat?.online !== false}
+                      onClick={() => {
+                        if (seat && window.confirm(`移出暂离的 ${seat.name}？`))
+                          void net.act({
+                            type: "KICK_OFFLINE",
+                            playerId: manage,
+                          });
+                      }}
+                    >
+                      移出离线玩家
+                    </button>
+                  )}
+                  <button
+                    className="ek-risk"
+                    disabled={dissolve.busy || !allowed}
+                    onClick={dissolve.dissolve}
+                  >
+                    解散普通房
+                  </button>
+                </div>
+              </section>
+            )}
+            {(net.error || dissolve.error) && (
+              <p className="ek-error" role="status">
+                {net.error || dissolve.error}
+              </p>
+            )}
+          </div>
+        </EkDialog>
+      )}
+    </main>
+  );
+}
+
+export function EkPreview(props: { code?: string; token?: string }) {
+  const [code, setCode] = useState(() => props.code ?? codeFrom());
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (props.code) setCode(props.code);
+  }, [props.code]);
+  const enter = (next: string, why = "") => {
+    setNotice(why);
+    setCode(next);
+    storeForget();
+    history.replaceState(null, "", gameHref(next));
+  };
+  return code ? (
+    <Room
+      key={code + ":" + (props.token ?? "")}
+      code={code}
+      partyToken={props.token}
+      onLeave={(why) => enter("", why)}
+    />
+  ) : (
+    <>
+      {notice && (
+        <p className="ek-resume-note" role="status">
+          {notice}
+        </p>
+      )}
+      <Entry onEnter={enter} />
+    </>
+  );
+}
