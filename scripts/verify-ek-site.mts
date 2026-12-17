@@ -1371,7 +1371,7 @@ try {
     const readVersion = async (x: Page) => Number(await ti(x, "ek-room").getAttribute("data-version"));
     const clock = (x: Page) => ti(x, "ek-clock");
     const deadline = async (x: Page) => Number(await clock(x).getAttribute("data-deadline"));
-    const hand = (x: Page) => ti(x, "ek-hand").locator("button").allTextContents();
+    const hand = (x: Page) => ti(x, "ek-hand").locator(".ek-card-button").allTextContents();
     await ordinaryEntry(bh);
     await ti(bh, "ek-create").click();
     await ti(bh, "ek-start").waitFor();
