@@ -181,12 +181,18 @@ export function EkTable({
   useEffect(() => {
     const el = dockRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = () => setDockTall(innerWidth <= 560 && el.offsetHeight > innerHeight * 0.5);
+    // 放到下一帧再改，避免在同一帧里改布局触发 ResizeObserver 循环告警。
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() =>
+        setDockTall(innerWidth <= 560 && el.offsetHeight > innerHeight * 0.5));
+    };
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     addEventListener("resize", measure);
     measure();
-    return () => { ro.disconnect(); removeEventListener("resize", measure); };
+    return () => { cancelAnimationFrame(frame); ro.disconnect(); removeEventListener("resize", measure); };
   });
   const blockedVersion = useRef<number | null>(null);
   const blocked = blockedVersion.current === v.version;
