@@ -1412,7 +1412,7 @@
 /* Portrait: two rows of distinct silhouettes replace idle table space. */
 @media (min-width: 340px) and (max-width: 560px) and (min-height: 620px) and (orientation: portrait) {
   .ek-table {
-    --table-card: clamp(67px, calc(var(--app-vh, 1dvh) * 11.7), 104px);
+    --table-card: clamp(60px, calc(var(--app-vh, 1dvh) * 10), 104px);
   }
   .ek-public-note {
     margin-top: 3px;
@@ -1426,17 +1426,32 @@
     padding-top: 4px;
     padding-bottom: 10px;
   }
+  /* 手牌两行铺满手牌栏宽度；矮屏按高度收小，免得把牌堆挤没。 */
   .ek-hand-rail[data-large="false"] .ek-hand[data-layout="spread"] {
-    --hand-width: clamp(53px, calc(var(--app-vh, 1dvh) * 8.35), 69px);
+    --hand-width: max(
+      51px,
+      min(
+        calc((100cqw - (var(--ek-hand-cols) - 1) * 10px) / var(--ek-hand-cols)),
+        calc(var(--app-vh, 1dvh) * 9.8),
+        92px
+      )
+    );
     display: grid;
     grid-template-columns: repeat(var(--ek-hand-cols), var(--hand-width));
     grid-auto-flow: row;
     align-items: start;
-    gap: 12px 11px;
+    gap: 10px 10px;
   }
   .ek-hand-rail[data-large="false"] .ek-hand[data-layout="single"] {
-    --hand-width: clamp(47px, calc((100cqw - 35px) / 5), 74px);
-    gap: 6px;
+    --hand-width: max(
+      47px,
+      min(
+        calc((100cqw - (var(--ek-hand-n) - 1) * 8px) / var(--ek-hand-n)),
+        calc(var(--app-vh, 1dvh) * 12),
+        96px
+      )
+    );
+    gap: 8px;
   }
   .ek-hand-top:has(+ .ek-hand-rail[data-large="false"] .ek-hand[data-size="8"])
     .ek-scroll-label {
@@ -1790,4 +1805,69 @@
   .ek-table:has(+ .ek-dock[data-tall]) {
     grid-template-rows: auto auto minmax(min-content, 1fr) auto;
   }
+}
+
+/* 选牌手感：按下微缩、选中弹起带落差阴影、轮到你时手牌依次轻抬一下。 */
+.ek-site .ek-hand-rail {
+  padding-top: 20px;
+  margin-top: -7px;
+}
+.ek-site .ek-card-button {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), outline-color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.ek-site .ek-card-button img {
+  transition: box-shadow 0.18s ease, filter 0.18s ease;
+}
+.ek-site .ek-card-button:enabled:active {
+  transform: translateY(1px) scale(0.95);
+  transition-duration: 0.08s;
+}
+.ek-site .ek-card-button[aria-pressed="true"] {
+  transform: translateY(-12px) scale(1.04);
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+  animation: ek-pick 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ek-site .ek-card-button[aria-pressed="true"] img {
+  box-shadow: 0 9px 0 #082722, 0 12px 14px rgba(4, 22, 19, 0.45);
+}
+.ek-site .ek-card-button[aria-pressed="true"]:enabled:active {
+  transform: translateY(-9px) scale(1);
+}
+/* 已有选中时，没选的牌稍微压暗，选中的更跳出来。 */
+.ek-hand:has(.ek-card-button[aria-pressed="true"]) .ek-card-button:not([aria-pressed="true"]):enabled img {
+  filter: saturate(0.8) brightness(0.88);
+}
+.ek-card-button[aria-pressed="true"] .ek-tick {
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+  animation: ek-tick-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ek-dock[data-my-turn] .ek-card-button:enabled:not([aria-pressed="true"]) {
+  animation: ek-hand-wake 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--ek-i, 0) * 35ms);
+}
+@keyframes ek-pick {
+  0% { transform: translateY(0) scale(0.96); }
+  60% { transform: translateY(-15px) scale(1.06); }
+  100% { transform: translateY(-12px) scale(1.04); }
+}
+@keyframes ek-tick-in {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+@keyframes ek-hand-wake {
+  0% { transform: translateY(0); }
+  45% { transform: translateY(-7px); }
+  100% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ek-site .ek-card-button,
+  .ek-site .ek-card-button img { transition: none; }
+  .ek-site .ek-card-button[aria-pressed="true"],
+  .ek-dock[data-my-turn] .ek-card-button,
+  .ek-card-button[aria-pressed="true"] .ek-tick { animation: none; }
 }

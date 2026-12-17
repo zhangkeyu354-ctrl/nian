@@ -8,6 +8,15 @@ import {
 } from "../../../../packages/threshold/src/site-editions.ts";
 import { recipeMenu } from "../../../../packages/threshold/src/site-recipes.ts";
 import { EkCard, EkDialog, EkIcon, EkRoster, title } from "./ek-visual.tsx";
+import { playFxSound } from "../game-sound.ts";
+
+// 选牌手感：轻声 + 轻震（尊重全站音效开关）。
+function pickFeedback(selecting: boolean) {
+  let sound = true;
+  try { sound = localStorage.getItem("dp-sound") !== "0"; } catch {}
+  playFxSound(selecting ? "card_slide" : "card_place", sound);
+  try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(selecting ? 12 : 6); } catch {}
+}
 
 type Fault = "offline" | "stale" | "rejected" | "timeout" | "busy";
 type Receipt = { ok: true } | { ok: false; kind: Fault; error: string };
@@ -399,6 +408,7 @@ export function EkTable({
 
   function choose(i: number) {
     if (!interactive || inFlight.current || !canSelectCard(cards[i])) return;
+    pickFeedback(!picks.includes(i));
     setLatest(null);
     setSelectionTip(null);
     if (picks.includes(i)) {
@@ -1305,7 +1315,7 @@ export function EkTable({
           </div>
         </section>
       ) : (
-        <section className="ek-dock" aria-label="你的牌和操作" ref={dockRef} data-tall={dockTall || undefined}>
+        <section className="ek-dock" aria-label="你的牌和操作" ref={dockRef} data-tall={dockTall || undefined} data-my-turn={ordinary || undefined}>
           <div className="ek-hand-area" data-testid="ek-hand">
             <div className="ek-hand-top">
               <div className="ek-hand-title">
@@ -1381,6 +1391,7 @@ export function EkTable({
                 style={
                   {
                     "--ek-hand-cols": Math.max(1, Math.ceil(cards.length / 2)),
+                    "--ek-hand-n": Math.max(1, cards.length),
                   } as React.CSSProperties
                 }
               >
@@ -1389,11 +1400,13 @@ export function EkTable({
                       .map((_, i) => i)
                       .sort((i, j) => cards[i].localeCompare(cards[j]) || i - j)
                   : cards.map((_, i) => i)
-                ).map((i) => (
+                ).map((i, at) => (
                   <button
                     className="ek-card-button"
                     key={i}
                     type="button"
+                    data-own-click-sound=""
+                    style={{ "--ek-i": at } as React.CSSProperties}
                     data-ek-marked={hand?.marked?.includes(i) || undefined}
                     aria-label={blind ? "暗牌 " + (i + 1) : title(cards[i])}
                     aria-pressed={picks.includes(i)}
