@@ -270,7 +270,7 @@ function Room({ code, token }: { code: string; token?: string }) {
     <>
       {!net.connected && <p className="rr-offline">连接中断，正在重新连接…</p>}
       {snap.stage === "game" && snap.view ? (
-        <Game snap={snap} view={snap.view} net={net} />
+        <Game snap={snap} view={snap.view} net={net} party={!!token} />
       ) : (
         <Lobby snap={snap} net={net} />
       )}
@@ -481,10 +481,12 @@ function Game({
   snap,
   view,
   net,
+  party,
 }: {
   snap: RRRoomSnapshot;
   view: RRView;
   net: Net;
+  party: boolean;
 }) {
   const t = useServerClock(net.now);
   const me = snap.mySeat;
@@ -775,15 +777,16 @@ function Game({
                 <button
                   className="rr-go"
                   data-testid="rr-again"
-                  onClick={() => void net.lobby({ type: "START" })}
+                  data-rr-party-replay={party ? "" : undefined}
+                  onClick={party ? undefined : () => void net.lobby({ type: "START" })}
                 >
                   再来一局
                 </button>
                 <button
                   className="rr-ghost"
-                  onClick={() => void net.lobby({ type: "NEXT" })}
+                  onClick={party ? undefined : () => void net.lobby({ type: "NEXT" })}
                 >
-                  回房间（改目标分 / 换人）
+                  {party ? "回派对房" : "回房间（改目标分 / 换人）"}
                 </button>
               </div>
             ) : (

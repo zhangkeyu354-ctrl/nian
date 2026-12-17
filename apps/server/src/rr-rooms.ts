@@ -1,4 +1,4 @@
-import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -116,10 +116,12 @@ export class RRRoom {
     this.file.hostId ??= playerId;
     return token;
   }
-  lobby(token: string, action: RRLobbyAction, at = Date.now()) {
+  lobby(token: string, action: RRLobbyAction, at = Date.now(), partyManaged = false) {
     const me = this.me(token);
     if (me.playerId !== this.file.hostId) fail("HOST_ONLY");
     const t = action?.type;
+    // 子桌的已结算回合不能复用；派对需要新子桌才能单独记下一局积分。
+    if (partyManaged && this.state?.phase === "over" && (t === "START" || t === "NEXT")) fail("RR_PARTY_REMATCH");
     if (t === "NEXT") {
       if (this.state?.phase !== "over") fail("RR_NOT_OVER");
       this.file.stage = "lobby";
@@ -329,6 +331,7 @@ export function rrErrorText(e: unknown): { error: string; code: string } {
     RR_NEED_PLAYERS: "至少 2 人才能开始。",
     RR_BAD_TARGET: `目标分需在 ${MIN_TARGET}–${MAX_TARGET} 之间。`,
     RR_NOT_OVER: "这一局还没结束。",
+    RR_PARTY_REMATCH: "请用派对房的「同一批人再来」。",
     RR_TOO_LATE: "这张图已经结束了。",
     TOO_MANY_ROOMS: "服务器上的房间太多了，请稍后再试。",
     BAD_ACTION: "操作无效。",
@@ -474,7 +477,8 @@ export function attachReflexRace(
       RR_EVENTS.lobby,
       guarded((req: { code: string; token: string; action: RRLobbyAction }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
-        room.lobby(req.token, req.action);
+        const partyManaged = room.state?.phase === "over" && partyOwnsRoom(io, "rr", room.code);
+        room.lobby(req.token, req.action, Date.now(), partyManaged);
         store.save(room);
         schedule(room);
         broadcast(room);
