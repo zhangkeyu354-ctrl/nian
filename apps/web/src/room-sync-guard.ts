@@ -7,6 +7,7 @@ export function roomSyncGuard(
   code: () => string,
   localVersion: () => number | undefined,
   sync: () => Promise<unknown>,
+  probeToken?: (roomCode: string) => string | null,
 ) {
   let lastResponse = Date.now();
   let probing = false;
@@ -17,10 +18,13 @@ export function roomSyncGuard(
     try { await sync(); } finally { syncing = false; }
   };
   const probe = async () => {
-    if (!socket.connected || !code() || probing) return;
+    const roomCode = code();
+    if (!socket.connected || !roomCode || probing) return;
+    const token = probeToken?.(roomCode);
+    if (probeToken && !token) return;
     probing = true;
     try {
-      const answer = await socket.timeout(4000).emitWithAck(`room:version:${game}`, { code: code() }) as { ok: boolean; version?: number };
+      const answer = await socket.timeout(4000).emitWithAck(`room:version:${game}`, { code: roomCode, ...(token ? { token } : {}) }) as { ok: boolean; version?: number };
       lastResponse = Date.now();
       if (answer.ok && typeof answer.version === "number" && (localVersion() ?? -1) < answer.version) await repair();
     } catch {

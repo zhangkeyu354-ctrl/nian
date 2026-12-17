@@ -296,7 +296,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         if (result.enter) setEntry(result.enter);
         else { setEntry(null); setSpectating(result.snapshot.members.find(m => m.id === joinedMemberId.current)?.away ? "你已暂离，座位与对局进度已保留" : "本局进行中，下一局一起玩"); }
       }
-    });
+    }, partyToken);
     if (socket.connected) void onConnect();
     return () => { stopGuard(); socket.off("seat:reclaim-result", onReclaim); socket.off("seat:reclaim-replaced", onReclaimReplaced); socket.off("party:swap-offer", onSwapOffer); socket.off("party:swap-result", onSwapResult); socket.off("connect", onConnect); socket.off("disconnect", onDisconnect); socket.off("party:update", onUpdate); socket.off("party:patch", onPatch); socket.off("party:member", onMember); socket.off("party:looking", onLooking); socket.off("party:launch", onLaunch); socket.off("party:enter", onEnter); socket.off("party:spectate", onSpectate); socket.off("party:kicked", onKicked); socket.off("party:replaced", onReplaced); socket.off("party:emote", onEmote); if (toastTimer.current) clearTimeout(toastTimer.current); if (entryTimer.current) clearTimeout(entryTimer.current); };
   }, [socket]);
