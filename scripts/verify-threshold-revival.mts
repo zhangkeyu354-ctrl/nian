@@ -239,7 +239,7 @@ async function scenario(party: boolean, kind: Case) {
         await b.waitForSelector("#draw");
         assert.match(
           (await b.textContent("#companion"))!,
-          /已退场.*风险、风险/,
+          /已退场.*炸弹猫、炸弹猫/,
         );
         await capture(b, tag + "-absent");
         // The first risk went to the bottom. The two humans must consume the

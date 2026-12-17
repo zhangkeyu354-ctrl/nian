@@ -78,7 +78,7 @@ async function scenario(party: boolean, direction: number) {
       const [a, b, c, d] = players,
         pages = [...players, watch];
       const dead = direction === 1 ? 1 : 3;
-      const secret = "风险、纸箱猫、深挖";
+      const secret = "炸弹猫、纸箱猫、深挖";
       await a.locator('[data-card="0"]').click();
       await a.click("#play");
       const pass = async () => {
@@ -88,7 +88,7 @@ async function scenario(party: boolean, direction: number) {
       await a.waitForSelector("#order");
       for (const p of [b, c, d])
         assert.equal(await p.textContent("#known"), "");
-      assert.match((await a.textContent("#known"))!, /纸箱猫、深挖、风险/);
+      assert.match((await a.textContent("#known"))!, /纸箱猫、深挖、炸弹猫/);
       await a.fill("#order", "3,1,2");
       await a.click("#arrange");
       await a.waitForSelector("#draw");

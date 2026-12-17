@@ -280,7 +280,7 @@ async function scenario(party: boolean) {
     assert.equal(await inspect(0, "early"), "response");
     await b.click("#block");
     await c.waitForSelector("#pass");
-    assert.match((await c.textContent("#responding"))!, /已被抵消/);
+    assert.match((await c.textContent("#responding"))!, /已被否决/);
     await c.click("#pass");
     await a.waitForSelector("#pass");
     await noPicker();
@@ -334,7 +334,7 @@ async function scenario(party: boolean) {
     await a.waitForSelector("#draw");
     await noPicker();
     assert.equal(await a.locator("[data-card]").count(), 3);
-    assert.equal(await a.locator("[data-card]").last().textContent(), "看牌");
+    assert.equal(await a.locator("[data-card]").last().textContent(), "预见未来");
     const result: Save = JSON.parse(readFileSync(file, "utf8"));
     assert.deepEqual(result.privateZones[0].cards, [
       "recover",
@@ -366,7 +366,7 @@ async function scenario(party: boolean) {
       const status = await next.textContent("#table");
       assert(status?.includes("剩余 18 张 · 本手起共 " + amount + " 手"));
     }
-    await use(a, "看牌", [b, c], a, 1);
+    await use(a, "预见未来", [b, c], a, 1);
     assert.match((await a.textContent("#known"))!, /仅你可见牌顶：/);
     for (const p of [b, c]) assert.equal(await p.textContent("#known"), "");
     assert.equal(await watch.locator("#known").count(), 0);

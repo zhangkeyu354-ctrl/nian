@@ -32,15 +32,15 @@ const descriptions: Record<string, string> = {
   arrange: "私下查看并调整牌顶顺序。",
   bottom: "从牌堆底部摸牌。",
   reverse: "结束这一手并反向；双人时等同跳过。",
-  wipe: "把牌堆里的风险都移到顶部，不摸牌结束这一手。",
+  wipe: "把牌堆里的炸弹猫都移到顶部，不摸牌结束这一手。",
   mark: "指定其他玩家，服务器随机公开标记其一张尚未标记的手牌。",
-  blind: "指定一位玩家，让其盲选手牌，直至安全摸牌或化解风险。",
+  blind: "指定一位玩家，让其盲选手牌，直至安全摸牌或化解炸弹猫。",
   super: "不摸牌，结束自己还欠的全部手数。",
   scan5: "秘密查看顶五张，不改顺序。",
   arrange5: "私下看顶五张并决定顺序。",
   swap: "不看牌，交换牌顶与牌底。",
   garbage: "各位有手牌者秘密交回一张，然后洗牌。",
-  bark: "配对吠叫时，目标需要保护，不在本次补进风险牌。",
+  bark: "配对吠叫时，目标需要拆除，不在本次补进炸弹猫。",
   tower: "抵挡索取手牌，从独立塔库随机取一张。",
   now3: "在其它动作开始前私下重排三张。",
   share3: "重排前三张，只让下一位知道新顺序。",
@@ -59,7 +59,7 @@ const descriptions: Record<string, string> = {
 };
 const publicNotes: Record<string, string> = {
   response: "回应",
-  danger: "处理风险",
+  danger: "处理炸弹猫",
   recover: "秘密放回",
   implode: "把内爆翻明并暗放",
   bury: "秘密埋回刚摸到的牌",
@@ -96,8 +96,8 @@ function EkCountdown({ timing }: { timing: EkView["timing"] }) {
   if (!timing) return null;
   const seconds = view.source === timing.serverAt ? view.seconds : Math.ceil(timing.left / 1000);
   return <span className="ek-turn-timer" data-testid="ek-clock" data-deadline={timing.deadline ?? "paused"}
-    data-clock={timing.kind} aria-live="off" aria-label={timing.kind === "response" ? "抵消倒计时" : "代操作倒计时"}>
-    {timing.deadline === null ? "已暂停" : (timing.kind === "response" ? "抵消 " : "代操作 ") + seconds + " 秒"}
+    data-clock={timing.kind} aria-live="off" aria-label={timing.kind === "response" ? "否决倒计时" : "代操作倒计时"}>
+    {timing.deadline === null ? "已暂停" : (timing.kind === "response" ? "否决 " : "代操作 ") + seconds + " 秒"}
   </span>;
 }
 
@@ -539,7 +539,7 @@ export function EkTable({
         head: ownTurn ? "轮到你回应" : `等待 ${publicActor || "其他人"} 回应`,
         description:
           canReplyWithBlock || canReplyWithClone
-            ? "可以使用手中的抵消；普通出牌和摸牌暂停。"
+            ? "可以使用手中的否决；普通出牌和摸牌暂停。"
             : ownTurn
               ? "不响应即可把机会交给下一位。"
               : "等回应完成后再继续普通回合。",
@@ -551,22 +551,22 @@ export function EkTable({
           head: devilThreat
             ? "对决遇到魔猫"
             : barkingThreat
-              ? "吠叫配对，需要保护"
-              : "摸到了风险",
+              ? "吠叫配对，需要拆除"
+              : "摸到了炸弹猫",
           description:
             devilThreat || barkingThreat
-              ? "可保护或退场；这次没有风险牌要放回。"
+              ? "可拆除或退场；这次没有炸弹猫要放回。"
               : blind
-                ? "选一张暗牌尝试保护。失败的牌会弃掉，也可确认退场。"
+                ? "选一张暗牌尝试拆除。失败的牌会弃掉，也可确认退场。"
                 : protectAt >= 0 ||
                     mayCloneProtection ||
                     (goodEdition && godAt >= 0)
                   ? revivalEdition
                     ? "可自行化解，也可放弃等待别人复归你。"
-                    : "可使用保护；也可在确认后退场。"
+                    : "可使用拆除；也可在确认后退场。"
                   : revivalEdition
                     ? "确认退场后保留手牌，其他玩家可使你复归。"
-                    : "没有保护牌，确认退场后本局只能旁观。",
+                    : "没有拆除牌，确认退场后本局只能旁观。",
         };
       if (inserting)
         return {
@@ -575,9 +575,9 @@ export function EkTable({
             ? "仅你可见：埋回刚摸到的牌"
             : placingFaceUp
               ? "内爆已翻明，选位置放回"
-              : "仅你可见：放回风险牌",
+              : "仅你可见：放回炸弹猫",
           description: placingFaceUp
-            ? "不用花保护。只有你知道它放在哪，翻明内爆被再次摸到时不能保护。"
+            ? "不用花拆除。只有你知道它放在哪，翻明内爆被再次摸到时不能拆除。"
             : revivalEdition
               ? `还要放回 ${d.returnCount ?? 1} 张。只有持窥察牌者可自行要求观察。`
               : "选好放回位置。其他人不会看到你放在哪。",
@@ -592,7 +592,7 @@ export function EkTable({
         return {
           tone: "ready",
           head: "不看牌，选择保留或交换",
-          description: "确认后同时翻开。神猫进手牌，另一位需要保护。",
+          description: "确认后同时翻开。神猫进手牌，另一位需要拆除。",
         };
       if (inspectingBottom)
         return {
@@ -605,13 +605,13 @@ export function EkTable({
           tone: "ready",
           head: "五张不同名已确认",
           description:
-            "只有你现在能从弃牌名单中取一张。若取风险，需要按通常规则化解。",
+            "只有你现在能从弃牌名单中取一张。若取炸弹猫，需要按通常规则化解。",
         };
       if (choosingRevival)
         return {
           tone: "ready",
           head: "必须选择一位复归者",
-          description: "选好后，你需要分开暗放两张风险；对方按原座次继续。",
+          description: "选好后，你需要分开暗放两张炸弹猫；对方按原座次继续。",
         };
       if (inspectingDig)
         return {
@@ -658,11 +658,11 @@ export function EkTable({
             ? `${publicActor} 正在${d.prompt ? (publicNotes[d.prompt] ?? "操作") : "操作"}`
             : "等待牌桌继续",
         description: hand?.mayWatch
-          ? "可用窥察牌私下看风险的放回位置。"
+          ? "可用窥察牌私下看炸弹猫的放回位置。"
           : interrupting
             ? "仅可选择当前可用的即时牌，不可摸牌。"
             : inGrave
-              ? "只参与可用的即时、抵消或交牌时机；等待复归。"
+              ? "只参与可用的即时、否决或交牌时机；等待复归。"
               : "轮到你时可操作，当前不能出牌或摸牌。",
       };
     if (selectedAction && one)
@@ -713,7 +713,7 @@ export function EkTable({
       return {
         tone: "hint",
         head: "选择神猫模拟的牌名",
-        description: "先选择牌名，再打出或组成同名组合。抵消和末日不可模拟。",
+        description: "先选择牌名，再打出或组成同名组合。否决和末日不可模拟。",
       };
     if (matMissing)
       return {
@@ -840,11 +840,11 @@ export function EkTable({
               disabled={!interactive}
               aria-describedby="ek-turn-feedback"
               onClick={() =>
-                void submit("抵消", { op: "block", index: blockAt })
+                void submit("否决", { op: "block", index: blockAt })
               }
             >
               <EkIcon of="slash" />
-              使用抵消
+              使用否决
             </button>
           )}
           {canReplyWithClone && (
@@ -853,10 +853,10 @@ export function EkTable({
               className="ek-action ek-primary"
               disabled={!interactive}
               onClick={() =>
-                void submit("复制抵消", { op: "block", index: cloneAt })
+                void submit("复制否决", { op: "block", index: cloneAt })
               }
             >
-              复制刚才的抵消
+              复制刚才的否决
             </button>
           )}
         </>
@@ -870,7 +870,7 @@ export function EkTable({
             aria-describedby="ek-turn-feedback"
             onClick={() => setOverlay("forfeit")}
           >
-            放弃保护，退场
+            放弃拆除，退场
           </button>
           {(protectAt >= 0 || blind) && (
             <button
@@ -879,14 +879,14 @@ export function EkTable({
               disabled={!interactive || (blind && picks.length !== 1)}
               aria-describedby="ek-turn-feedback"
               onClick={() =>
-                void submit(blind ? "盲试保护" : "保护", {
+                void submit(blind ? "盲试拆除" : "拆除", {
                   op: "protect",
                   index: blind ? picks[0] : protectAt,
                 })
               }
             >
               <EkIcon of="shield" />
-              {blind ? "盲试保护" : revivalEdition ? "使用复归牌" : "使用保护"}
+              {blind ? "盲试拆除" : revivalEdition ? "使用复归牌" : "使用拆除"}
             </button>
           )}
           {goodEdition && godAt >= 0 && (
@@ -898,7 +898,7 @@ export function EkTable({
                 void submit("神猫化解", { op: "protect", index: godAt })
               }
             >
-              用神猫代保护
+              用神猫代拆除
             </button>
           )}
           {mayCloneProtection && (
@@ -1153,7 +1153,7 @@ export function EkTable({
                 {d.reply.target != null && (
                   <span> → {v.seats[d.reply.target]?.name}</span>
                 )}
-                {d.reply.blocked && <span> · 已被抵消</span>}
+                {d.reply.blocked && <span> · 已被否决</span>}
               </>
             ) : (
               d.event
@@ -1247,7 +1247,7 @@ export function EkTable({
             </strong>
             {d.edition === "imploding" && (
               <small>
-                内爆{d.dualRisk ? " · 双风险" : ""} ·{" "}
+                内爆{d.dualRisk ? " · 双炸弹猫" : ""} ·{" "}
                 {d.direction === 1 ? "顺向" : "逆向"}
               </small>
             )}

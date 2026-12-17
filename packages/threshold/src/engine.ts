@@ -603,8 +603,8 @@ function finishCompanionTurn(x: Position<Hand>) {
       }
       d.event =
         who === undefined
-          ? "公共席用掉复归牌，风险放回牌底"
-          : "公共席带回退场玩家，两张风险放回牌底";
+          ? "公共席用掉复归牌，炸弹猫放回牌底"
+          : "公共席带回退场玩家，两张炸弹猫放回牌底";
       advance(s);
     } else {
       eliminate(s, companionSeat);
@@ -686,13 +686,13 @@ function draw(s: State, i: number, bottom: boolean, mayChoose: boolean) {
   ) {
     if (mayChoose) {
       d.pending = { type: "danger", seat: i };
-      d.event = "抽中了风险";
+      d.event = "抽中了炸弹猫";
     } else {
       d.out.push(
         spend(s, i, s.privateZones[i].cards.indexOf("recover"), "recover"),
       );
       d.pending = { type: "recover", seat: i };
-      d.event = "风险已化解，请秘密插回";
+      d.event = "炸弹猫已化解，请秘密插回";
     }
   } else eliminate(s, i);
 }
@@ -741,7 +741,7 @@ function resumeRisk(s: State) {
       (s.privateZones[i].blind && s.privateZones[i].cards.length)
     ) {
       d.pending = { type: "danger", seat: i };
-      d.event = "有一张风险牌失去保护";
+      d.event = "藏着的炸弹猫爆出来了，需要拆除";
       return;
     }
     eliminate(s, i);
@@ -897,7 +897,7 @@ function resolve(
   const d = s.internal;
   d.pending = null;
   if (blocked) {
-    d.event = "效果已抵消";
+    d.event = "效果已否决";
     return;
   }
   switch (play.kind) {
@@ -982,7 +982,7 @@ function resolve(
       clearKnown(s);
       advance(s);
       if (d.edition === "recipe") {
-        d.event = "公开移到牌顶的普通风险：" + hazards.length + " 张";
+        d.event = "公开移到牌顶的普通炸弹猫：" + hazards.length + " 张";
         return;
       }
       break;
@@ -1224,7 +1224,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
                 config.imploding &&
                 !config.streaking &&
                 n === 2))),
-        "双风险只适用于内爆扩展双人局",
+        "双炸弹猫只适用于内爆扩展双人局",
       );
       need(
         Number.isInteger(n) &&
@@ -1276,7 +1276,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
             recoveries <= n &&
             copies.recover === n - recoveries &&
             copies.zombie === recoveries,
-          "复归牌与普通保护配比无效",
+          "复归牌与普通拆除配比无效",
         );
       need(
         Number.isSafeInteger(hazard) &&
@@ -1773,7 +1773,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
           // Treat a chosen hazard as an immediate exposure, never as a safe hand card.
           if (canProtect(s, i)) {
             d.pending = { type: "danger", seat: i };
-            d.event = "需要化解取回的风险";
+            d.event = "需要化解取回的炸弹猫";
           } else eliminate(s, i);
         } else s.privateZones[i].cards.push(card);
         return s;
@@ -1872,7 +1872,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
             hand.includes("hold")
           ) {
             if (!restrictedGift(s, i) || !livingBlind(s, i))
-              throw Error("不能把受保护的风险牌给出局玩家");
+              throw Error("不能把已拆除的炸弹猫给出局玩家");
             // Local ruling: never identify a forbidden hidden position.
             // Substitute only in this case; a legal selection is kept as-is.
             const eligible = giftIndices(hand);
@@ -1979,7 +1979,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
           } else if (p.finish !== false) advance(s);
         }
         d.event = fellAgain
-          ? "复归者再次退场，请继续放回原来的风险牌"
+          ? "复归者再次退场，请继续放回原来的炸弹猫"
           : "出局玩家已复归";
         return s;
       }
@@ -2030,7 +2030,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
           resumeRisk(s);
           return s;
         }
-        need(a.op === "protect", "选择使用保护或接受退场");
+        need(a.op === "protect", "选择使用拆除或接受退场");
         const h = s.privateZones[i],
           chosen = typeof a.index === "number" ? h.cards[a.index] : undefined;
         const cloneAsZombie =
@@ -2109,7 +2109,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
           return s;
         }
         d.pending = { type: "recover", seat: i };
-        d.event = "风险已化解，请秘密插回";
+        d.event = "炸弹猫已化解，请秘密插回";
         return s;
       }
       if (p?.type === "recover" || p?.type === "implode") {
@@ -2146,7 +2146,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
         }
         clearKnown(s);
         d.pending = null;
-        d.event = "风险已放回牌堆";
+        d.event = "炸弹猫已放回牌堆";
         if (
           p.type === "recover" &&
           p.revived !== undefined &&
@@ -2186,7 +2186,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
       if (p?.type === "response") {
         need(a.op === "pass" || a.op === "block", "需要确认是否响应");
         if (a.op === "block") {
-          if (config.original) need(mayCounter(s, i), "不能抵消自己的这张牌");
+          if (config.original) need(mayCounter(s, i), "不能否决自己的这张牌");
           const h = s.privateZones[i];
           // On your own turn a Clone can mirror the opposing Nope.
           // The spent physical card stays a Clone in the discard.
@@ -2410,7 +2410,7 @@ export function createThreshold(config: Config): TableRules<Hand> {
             (k) =>
               k !== "hazard" && k !== "hold" && k !== "bark" && k !== "god",
           ),
-          "风险及随身保护不参与同名组合",
+          "炸弹猫及随身拆除不参与同名组合",
         );
         if (indices.length === 3)
           need(
@@ -3086,7 +3086,7 @@ export function recipeConfig(n: number, id: string, custom?: unknown): Config {
   }
   need(
     p.hazards + p.implodes - (copies.hold ?? 0) >= n - 1,
-    "总风险不足以结算",
+    "总炸弹猫不足以结算",
   );
   const safe = {
     start: p.start,

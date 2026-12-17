@@ -143,7 +143,7 @@ export function compileDeckCheck(input: unknown) {
     !within(input.opening, 2, 6) ||
     !within(input.spare, 0, 2)
   )
-    return err("验牌台座位、起手或备用保护配置无效");
+    return err("验牌台座位、起手或备用拆除配置无效");
   const { maxSeats, opening, spare } = input;
   const setup = { maxSeats, opening, spare };
   let edition: Edition = "partyBend";

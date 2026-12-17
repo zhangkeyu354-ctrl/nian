@@ -38,7 +38,7 @@ export const siteEditions = {
     doubleRisk: false,
   },
   party122Attack: {
-    title: "旧派对 122 · 顺位追加",
+    title: "旧派对 122 · 攻击",
     min: 2,
     max: 10,
     short: [],

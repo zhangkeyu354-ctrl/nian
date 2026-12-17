@@ -242,7 +242,7 @@ for (const party of [false, true]) {
       const x = build(party, "gift", ["hazard", "hold", "cat1"], blind);
       if (!blind)
         expect(() => x.act({ op: "contribute", index: 0 })).toThrow(
-          "不能把受保护的风险牌给出局玩家",
+          "不能把已拆除的炸弹猫给出局玩家",
         );
       x.act({ op: "contribute", index: 2 });
       x.resume();

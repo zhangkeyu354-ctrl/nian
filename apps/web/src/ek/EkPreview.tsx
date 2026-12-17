@@ -235,7 +235,7 @@ function Ready({
       <h3>开局设置</h3>
       <details className="ek-room-policy">
         <summary>本网站代操作与人机</summary>
-        <small>操作位 {siteTurnMs / 1000} 秒，抵消 {siteResponseMs / 1000} 秒。超时由服务器按当前步骤处理。无人在线时暂停。暗放与交牌不会向其他人公开。</small>
+        <small>操作位 {siteTurnMs / 1000} 秒，否决 {siteResponseMs / 1000} 秒。超时由服务器按当前步骤处理。无人在线时暂停。暗放与交牌不会向其他人公开。</small>
       </details>
       <div className="ek-bot-controls">
         <button type="button" className="ek-action" data-testid="ek-add-bot" disabled={!can || n >= 10}
@@ -284,9 +284,9 @@ function Ready({
             <p className="ek-feel-status" data-testid="ek-recipe-facts">
               起手 {ingredients.start} 张
               {ingredients.protection > 0
-                ? "，另发保护 " + ingredients.protection + " 张"
-                : "，不发保护"}
-              {"。牌堆加普通风险 " +
+                ? "，另发拆除 " + ingredients.protection + " 张"
+                : "，不发拆除"}
+              {"。牌堆加普通炸弹猫 " +
                 ingredients.hazards +
                 " 张、内爆 " +
                 ingredients.implodes +
@@ -328,7 +328,7 @@ function Ready({
           >
             <option value="normal">标准</option>
             {mayShort && <option value="short">短局</option>}
-            {mayDualRisk && <option value="dualRisk">双人双风险</option>}
+            {mayDualRisk && <option value="dualRisk">双人双炸弹猫</option>}
           </select>
         </label>
       )}
@@ -399,7 +399,7 @@ function Room({
     if (!v?.info) return;
     const { event, reply } = v.info;
     const line = reply
-      ? `${v.seats[reply.actor]?.name ?? "玩家"}打出「${title(reply.kind)}」${reply.blocked ? "，已被抵消" : ""}`
+      ? `${v.seats[reply.actor]?.name ?? "玩家"}打出「${title(reply.kind)}」${reply.blocked ? "，已被否决" : ""}`
       : event;
     if (line)
       setNews((old) => (old[0] === line ? old : [line, ...old].slice(0, 24)));

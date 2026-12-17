@@ -135,7 +135,7 @@ export const recipeMenu = {
   "attack-2-to-4-printable": "追加接力 · 2–4 人配方库",
   "black-hole-duo-printable": "全内爆 · 双人配方库",
   "black-hole": "全内爆 · 3–5 人",
-  "nope-sauce": "抵消加量 · 网页",
+  "nope-sauce": "否决加量 · 网页",
   "danger-mode": "危险加量 · 网页",
   "mind-games": "牌底猜心 · 网页",
   "card-hoarders": "囤牌长局 · 网页",

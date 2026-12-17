@@ -330,7 +330,7 @@ async function exercise(party: boolean) {
     await confirm(1);
     await owner.click("#workPeek");
     await owner.waitForSelector("#workBottom");
-    assert((await owner.textContent("#workBottom"))!.includes("风险"));
+    assert((await owner.textContent("#workBottom"))!.includes("炸弹猫"));
     assert.equal(await host.locator("#workPeek").count(), 0);
     assert.equal((await inspect(-1)).supplement.badges[0].id, "靛蓝");
     await inspect(1, extra({ choice: 0, to: 1 }), -1);

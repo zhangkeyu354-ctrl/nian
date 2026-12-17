@@ -122,7 +122,7 @@ async function scenario(party: boolean, edition: Kit, check?: Check) {
   const compiled = checked ? compileDeckCheck(profile) : undefined;
   const row = compiled?.summary.sizes.find((x) => x.seats === 4);
   const stockText = new RegExp(
-    "起手 5 张.*3 张风险.*初始 " + row?.drawPile + " 张",
+    "起手 5 张.*3 张炸弹猫.*初始 " + row?.drawPile + " 张",
   );
   const boot = () =>
     checked ? startDeckCheck(root, profile) : startThresholdPreview(root);
@@ -328,11 +328,11 @@ async function scenario(party: boolean, edition: Kit, check?: Check) {
     await b.waitForSelector("#pass");
     assert.match(
       (await b.textContent("#responding"))!,
-      /指定追加三手.*测试员3/,
+      /指定攻击三手.*测试员3/,
     );
     await b.click("#block");
     await c.waitForSelector("#pass");
-    assert.match((await c.textContent("#responding"))!, /已被抵消/);
+    assert.match((await c.textContent("#responding"))!, /已被否决/);
     await a.click("#block");
     await pass(b, c, d);
     await debt(c, 3);
@@ -404,7 +404,7 @@ async function scenario(party: boolean, edition: Kit, check?: Check) {
         await select(c, 1);
         await pass(d, a, b);
         await c.waitForSelector("#order");
-        assert.match((await c.textContent("#known"))!, /看牌、换顺序、风险/);
+        assert.match((await c.textContent("#known"))!, /看牌、换顺序、炸弹猫/);
         for (const p of [a, b, d])
           assert.equal((await p.textContent("#known"))?.trim(), "");
         assert.equal(await watch.locator("#known,#order").count(), 0);
@@ -428,7 +428,7 @@ async function scenario(party: boolean, edition: Kit, check?: Check) {
         await select(d, 1);
         await b.click("#block");
         await c.waitForSelector("#pass");
-        assert.match((await c.textContent("#responding"))!, /已被抵消/);
+        assert.match((await c.textContent("#responding"))!, /已被否决/);
         await pass(c, d, a);
         await debt(d, 1);
         assert.equal((await d.textContent("#known"))?.trim(), "");
@@ -474,7 +474,7 @@ async function scenario(party: boolean, edition: Kit, check?: Check) {
         await a.click("#play");
         await b.click("#block");
         await c.waitForSelector("#pass");
-        assert.match((await c.textContent("#responding"))!, /已被抵消/);
+        assert.match((await c.textContent("#responding"))!, /已被否决/);
         await pass(c, d, a);
         await debt(a, 1);
         assert.deepEqual(inventory(read()), before);

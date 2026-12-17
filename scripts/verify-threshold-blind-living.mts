@@ -168,7 +168,7 @@ async function run(party: boolean, mode: Mode) {
             await a.waitForFunction(() =>
               document
                 .querySelector("#error")
-                ?.textContent?.includes("不能把受保护"),
+                ?.textContent?.includes("不能把受拆除"),
             );
             assert.equal(snap().version, fixture.version);
             await a.reload();

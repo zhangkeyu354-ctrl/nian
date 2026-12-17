@@ -178,7 +178,7 @@ it("a printable Attack exposes the number of moved normal threats, not the remai
     "cat1",
   ]);
   expect(r.publicInfo!(s)).toMatchObject({
-    event: "公开移到牌顶的普通风险：2 张",
+    event: "公开移到牌顶的普通炸弹猫：2 张",
     actionSeat: 1,
   });
   expect(r.publicInfo!(s)).not.toHaveProperty("pile");

@@ -233,7 +233,7 @@ async function finish(players: Page[]) {
     let moved = false;
     for (const p of players) {
       const forfeit = p.getByRole("button", {
-        name: "放弃保护，退场",
+        name: "放弃拆除，退场",
         exact: true,
       });
       const draw = ti(p, "ek-draw");
@@ -437,7 +437,7 @@ try {
   const originalCards = (
     await ti(g, "ek-hand").locator("button").allTextContents()
   ).join("|");
-  assert(originalCards.includes("保护"));
+  assert(originalCards.includes("拆除"));
   await g.reload({ waitUntil: "domcontentloaded" });
   await ti(g, "ek-hand").waitFor();
   assert.equal(
@@ -586,7 +586,7 @@ try {
     await ti(g, "ek-draw").click();
     await ti(h, "ek-result").waitFor();
     assert.equal(
-      await g.getByRole("button", { name: "使用保护", exact: true }).count(),
+      await g.getByRole("button", { name: "使用拆除", exact: true }).count(),
       0,
     );
     await photo(g, "imploding-settlement");
@@ -684,13 +684,13 @@ try {
       p.getByRole("button", { name, exact: true });
     const hand = (p: Page) => ti(p, "ek-hand").locator(".ek-card-button");
     await ti(za, "ek-draw").click();
-    await exact(za, "放弃保护，退场").click();
+    await exact(za, "放弃拆除，退场").click();
     await ti(za, "ek-confirm-forfeit").click();
     await za.getByText("退场保留手牌", { exact: true }).waitFor();
     assert.equal(await hand(za).count(), 8);
     assert.equal(await ti(za, "ek-draw").count(), 0);
     assert.equal(await ti(zw, "ek-hand").count(), 0);
-    await zw.getByLabel("公开退场风险").waitFor();
+    await zw.getByLabel("公开退场炸弹猫").waitFor();
     await photo(za, zi + "-dead-retains-hand-360");
 
     await exact(za, "送牌给退场者").first().click();
@@ -761,7 +761,7 @@ try {
     await ti(zc, "ek-draw").waitFor();
     assert.equal(await ti(za, "ek-draw").count(), 0);
     assert.equal(await hand(za).count(), 9);
-    assert.equal(await zw.getByLabel("公开退场风险").count(), 0);
+    assert.equal(await zw.getByLabel("公开退场炸弹猫").count(), 0);
     await photo(zc, zi + "-watcher-only-observed-depths");
 
     stage = "Zombie real Dig and whole same-room settlement";
@@ -895,7 +895,7 @@ try {
     await button(g, "交换两张").click();
     await watcher.getByLabel("公开翻牌结果").waitFor();
     await h.getByText("对决遇到魔猫", { exact: true }).waitFor();
-    await button(h, "使用保护").click();
+    await button(h, "使用拆除").click();
     await ti(g, "ek-draw").waitFor();
     assert.equal(await h.getByLabel("放回位置").count(), 0);
     assert.equal(await pileText(h), beforeArms);
@@ -986,7 +986,7 @@ try {
     assert.equal(bad.ok, false);
     assert.match(bad.error, /人数不适用此配方/);
     await ti(h, "ek-recipe").selectOption("black-hole-duo-printable");
-    await waitTestText(h, "ek-recipe-facts", "起手 7 张，不发保护");
+    await waitTestText(h, "ek-recipe-facts", "起手 7 张，不发拆除");
     await photo(h, "recipe-printable-two-selection");
     await ti(h, "ek-start").click();
     await Promise.all([h, g].map((p) => ti(p, "ek-hand").waitFor()));
@@ -1164,7 +1164,7 @@ try {
 
     stage =
       "old targeted double, skipping one, transferring triple, reverse keeps debt";
-    await single(la, "指定追加", 2);
+    await single(la, "指定攻击", 2);
     await waitForCounterFrom([lb, lc, ld]);
     await lc.getByText("还需 2 手", { exact: true }).waitFor();
     await ti(lc, "ek-draw").waitFor();
@@ -1183,7 +1183,7 @@ try {
     await ti(la, "ek-draw").waitFor();
 
     stage = "old five distinct confirmed response and real sole claimant";
-    for (const title of ["看牌", "洗牌", "白袜猫", "要牌", "跳过"]) {
+    for (const title of ["预见未来", "洗牌", "白袜猫", "索要", "跳过"]) {
       await ti(la, "ek-hand")
         .getByRole("button", { name: title, exact: true })
         .first()
@@ -1245,14 +1245,14 @@ try {
       "real ordinary response responsibility while an unrelated seat disconnects";
     const oa = await page("回合发起人", on.base);
     const ob = await page("应答原座", on.base);
-    const oc = await page("抵消原座", on.base);
+    const oc = await page("否决原座", on.base);
     await ordinaryEntry(oa);
     await ti(oa, "ek-create").click();
     await ti(oa, "ek-room").waitFor();
     const current = (await ti(oa, "ek-code").textContent())!.trim();
     for (const [p, name] of [
       [ob, "应答原座"],
-      [oc, "抵消原座"],
+      [oc, "否决原座"],
     ] as const) {
       await hallJoin(p, on.base, current);
       await ti(p, "ek-sit").click();
@@ -1289,7 +1289,7 @@ try {
       p.getByRole("button", { name, exact: true });
     const version = async (p: Page) =>
       Number(await ti(p, "ek-room").getAttribute("data-version"));
-    await btn(oa, "看牌").first().click();
+    await btn(oa, "预见未来").first().click();
     await ti(oa, "ek-play").click();
     await btn(ob, "不响应").waitFor();
     await oa.goto(on.base, { waitUntil: "domcontentloaded" });
@@ -1307,10 +1307,10 @@ try {
     await ob.goto(on.base, { waitUntil: "domcontentloaded" });
     await oc.getByText("等待原座回房", { exact: true }).waitFor();
     await oc.getByText(/等 应答原座 回到原座/).waitFor();
-    assert.equal(await btn(oc, "使用抵消").isEnabled(), true);
+    assert.equal(await btn(oc, "使用否决").isEnabled(), true);
     await photo(oc, "qa-ordinary-required-seat-away-legal-counter");
     const beforeCounter = await version(oc);
-    await btn(oc, "使用抵消").click();
+    await btn(oc, "使用否决").click();
     await waitVersion(oc, beforeCounter);
     await oa.goto(url, { waitUntil: "domcontentloaded" });
     await btn(oa, "不响应").click();
@@ -1430,7 +1430,7 @@ try {
     assert.equal(await deadline(bg), startUntil);
     assert.equal(await deadline(observer), startUntil);
     async function favor() {
-      await button(bh, "要牌").first().click();
+      await button(bh, "索要").first().click();
       await bh.getByLabel("目标", { exact: true }).selectOption("2");
       await ti(bh, "ek-play").click();
       await button(bg, "不响应").waitFor();

@@ -219,9 +219,9 @@ function rules(): TableRules<Hand> {
         dualRisk === undefined ||
           (typeof dualRisk === "boolean" &&
             (!dualRisk || allowsDoubleRisk(edition, n))),
-        "双风险只适用于内爆扩展双人局",
+        "双炸弹猫只适用于内爆扩展双人局",
       );
-      need(!short || !dualRisk, "开发桌暂不叠加短局和双风险两项玩法");
+      need(!short || !dualRisk, "开发桌暂不叠加短局和双炸弹猫两项玩法");
       need(
         edition === "recipe"
           ? releaseRecipeStock(recipe, n)
