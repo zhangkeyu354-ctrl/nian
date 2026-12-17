@@ -6,6 +6,7 @@ import { attachedRoomReclaim } from "./reclaim.ts";
 import { createServer } from "node:http";
 import { attachParty } from "./party.ts";
 import { attachEkPreview } from "./ek-rooms.ts";
+import { ekParty } from "./party-adapters/ek.ts";
 import { locateRoom } from "./room-locator.ts";
 import { attachVoice, serveIce } from "./voice.ts";
 import { doodleDashParty } from "./party-adapters/dd.ts";
@@ -836,7 +837,7 @@ const ekStore = attachEkPreview(
   },
 );
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
-  ekStore.adapter,
+  ekParty(ekStore),
   drawingImpostorParty(diStore),
   llStore.adapter,
   scoutStore.adapter,

@@ -96,7 +96,6 @@ async function service(enabled: boolean, port?: number, root?: string) {
         HOST: "127.0.0.1",
         PORT: String(port),
         NODE_ENV: "development",
-        EK_LOCAL_PREVIEW: enabled ? "1" : "0",
         DBD_PUBLIC_URL: "",
         ASSET_CDN_BASE: "off",
         RENDER_EXTERNAL_URL: "",
@@ -369,37 +368,8 @@ const echo = async (base: string, code: string, token?: string) =>
       code +
       (token ? "&token=" + encodeURIComponent(token) : ""),
   );
-let stage = "gate disabled";
+let stage = "ordinary hall, guest and protected modes";
 try {
-  const off = await service(false);
-  const h0 = await page("关闭档", off.base);
-  assert.equal(await h0.locator("meta[name=ek-local-preview]").count(), 0);
-  await ti(h0, "hall2").waitFor();
-  assert.equal(await ti(h0, "cart-ek").count(), 0);
-  await h0.goto(off.base + "/?game=ek", { waitUntil: "domcontentloaded" });
-  assert.equal(await ti(h0, "ek-entry").count(), 0);
-  const oldList = (await rpc(off.base, async (s) =>
-    s.timeout(3000).emitWithAck("party:create", { name: "已关闭" }),
-  )) as { snapshot: { games: { game: string }[] } };
-  assert.equal(
-    oldList.snapshot.games.some((x) => x.game === "ek"),
-    false,
-  );
-  await rpc(off.base, async (s) => {
-    await assert.rejects(
-      s.timeout(600).emitWithAck("ek:create", {
-        name: "不应启用",
-        requestId: "aa".repeat(24),
-      }),
-    );
-  });
-  await h0.context().close();
-  await stop(off.proc);
-  console.log(
-    "PASS default gate: no hall card, route, party adapter or room handler",
-  );
-
-  stage = "ordinary hall, guest and protected modes";
   let on = await service(true);
   if (process.env.EK_TEST_TRACE === "1") {
     const check = (await rpc(on.base, (s) =>
@@ -421,7 +391,6 @@ try {
   }
   const h = await page("普房主", on.base),
     g = await page("普房客", on.base);
-  assert.equal(await h.locator("meta[name=ek-local-preview]").count(), 1);
   await ordinaryEntry(h);
   await photo(h, "ordinary-hall-entry");
   assert.equal(await h.getByLabel("昵称").inputValue(), "普房主");
