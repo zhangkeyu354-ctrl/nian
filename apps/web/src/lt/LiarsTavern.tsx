@@ -354,6 +354,9 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
     return () => clearTimeout(t);
   }, [flash]);
 
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const [afkBusy, setAfkBusy] = useState(false);
+
   if (v.phase === "FINISHED") return <Final net={net} snap={snap} log={log} party={party} />;
 
   const send = async (body: {type:"BID";count:number;face:number} | { type: "PLAY"; cards: number[] } | { type: "CALL" }) => {
@@ -371,8 +374,6 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
   const nearLeft = Math.floor((Math.ceil(n/2)-1)/2);
   const far = others.slice(nearLeft, nearLeft+Math.floor(n/2));
   const near = [...others.slice(0,nearLeft).reverse(),me,...others.slice(nearLeft+far.length).reverse()];
-  const [afkTarget, setAfkTarget] = useState<number | null>(null);
-  const [afkBusy, setAfkBusy] = useState(false);
   const isHost = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
   const afkVote = snap.vote;
   const voteNeedFor = (targetSeat: number) => {
