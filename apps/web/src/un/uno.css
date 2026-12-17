@@ -100,8 +100,8 @@
 .un-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .un-players li { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #fff; border-radius: 10px; min-height: 44px; }
 .un-players li.off { opacity: .55; }
-.un-pname { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9em; }
-.un-players em { font-style: normal; font-size: 12px; padding: 2px 6px; border-radius: 6px; background: #0000000f; }
+.un-pname { font-weight: 800; min-width: 0; max-width: 12em; overflow-wrap: anywhere; }
+.un-players em { flex: none; font-style: normal; font-size: 12px; padding: 2px 6px; border-radius: 6px; background: #0000000f; }
 .un-players em.host { background: var(--un-y); } .un-players em.me { background: var(--un-b); color: #fff; }
 .un-wins { margin-left: auto; font-size: 12px; color: #6b6b6b; }
 .un-players .un-mini { margin-left: auto; }
@@ -142,6 +142,7 @@
 .un-opp.out { opacity: .4; }
 .un-opp.last { box-shadow: 0 0 0 2px var(--un-r) inset; }
 .un-oname { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.un-opps:not(.compact) .un-oname { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .un-ocount { display: inline-flex; align-items: center; gap: 5px; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .un-mini-back { width: 12px; height: 17px; border-radius: 2px; background: var(--un-k); border: 1.5px solid #fff; box-shadow: inset 0 0 0 2px var(--un-r); }
 .un-oscore { font-size: 11px; color: var(--un-muted); }
