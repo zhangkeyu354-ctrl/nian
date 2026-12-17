@@ -1547,13 +1547,15 @@ try {
     await finish([bp]);
     await bp.locator("details.party-result > summary").waitFor();
     await photo(bp, "first-release-party-bot-finish-host-390");
-    const summary = (await rpc(on.base, s => s.timeout(4000).emitWithAck("party:sync", { code: mother, token: pToken }))) as {
-      ok: boolean, snapshot: { members: {name: string,id: string}[]; status: { awards: Record<string,number>; seatMemberIds: string[] } }
+    // Verify the actual persisted, synthetic parent once its award appears.
+    // A different socket cannot use sync without joining; don't evict the UI seat.
+    const summary = JSON.parse(readFileSync(join(on.root, "party-rooms", mother + ".json"), "utf8")) as {
+      members: {name: string,id: string}[]; status: { awards: Record<string,number>; seatMemberIds: string[] }
     };
-    assert(summary.ok && summary.snapshot.status.awards);
-    assert.equal(summary.snapshot.members.length, 1);
-    assert.deepEqual(summary.snapshot.status.seatMemberIds, summary.snapshot.members.map(x => x.id));
-    assert.deepEqual(Object.keys(summary.snapshot.status.awards), summary.snapshot.members.map(x => x.id));
+    assert(summary.status.awards);
+    assert.equal(summary.members.length, 1);
+    assert.deepEqual(summary.status.seatMemberIds, summary.members.map(x => x.id));
+    assert.deepEqual(Object.keys(summary.status.awards), summary.members.map(x => x.id));
     await bp.locator("details.party-result > summary").click();
     await button(bp, "同一批人再来").click();
     await brief(bp);
