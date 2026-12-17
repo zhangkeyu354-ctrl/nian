@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import type { PartyAdapter } from "./party.ts";
 
-type Seat = { id: string; name: string; token: string };
+type Seat = { id: string; name: string; token: string; bot?: true };
 export interface TableData<Private> {
   code: string;
   party: boolean;
@@ -22,6 +22,7 @@ export interface TableData<Private> {
   replayOnly?: true;
   // Private, opt-in local extension. No raw extension state in projections.
   supplement?: unknown;
+  systemMove?: { seat: number; source: "bot" | "timeout" };
 }
 function check(ok: unknown, reason: string): asserts ok {
   if (!ok) throw Error(reason);
@@ -60,6 +61,7 @@ export interface TableSupplement<P> {
 export class PrivateTable<P> {
   #data: TableData<P>;
   #connections = new Map<string, Set<symbol>>();
+  #gameRevision = 0;
   #missingHost?: { id: string; since: number };
   readonly limits: Readonly<Limits>;
   constructor(
@@ -70,6 +72,7 @@ export class PrivateTable<P> {
     private readonly persist: (snapshot: TableData<P>) => void,
     previous?: TableData<P>,
     private readonly supplement?: TableSupplement<P>,
+    private readonly allowBots = false,
   ) {
     check(/^[A-HJ-NP-Z2-9]{4}$/.test(code), "房间号无效");
     check(
@@ -113,8 +116,20 @@ export class PrivateTable<P> {
   get version() {
     return this.#data.version;
   }
+  get gameRevision() {
+    return this.#gameRevision;
+  }
   get size() {
     return this.#data.seats.length;
+  }
+  get humanCount() {
+    return this.#data.seats.filter(s => !s.bot).length;
+  }
+  get botCount() {
+    return this.size - this.humanCount;
+  }
+  get onlineHumans() {
+    return this.#data.seats.filter(s => !s.bot && this.#connections.has(s.id)).length;
   }
   get replayOnly() {
     return this.#data.replayOnly === true;
@@ -135,7 +150,9 @@ export class PrivateTable<P> {
     const n = d.seats.length;
     check(
       n <= this.limits.max &&
-        (n === 0 ? d.hostId === null : d.seats.some((s) => s.id === d.hostId)),
+        (n === 0 ? d.hostId === null : d.seats.some((s) => !s.bot && s.id === d.hostId)) &&
+        d.seats.every((s, i) => s.bot === undefined ||
+          (this.allowBots && s.bot === true && d.seats.slice(i + 1).every(next => next.bot))),
       "房主无效",
     );
     check(
@@ -151,6 +168,12 @@ export class PrivateTable<P> {
         new Set(d.seats.map((s) => s.token)).size === n,
       "座位凭证重复",
     );
+    if (d.systemMove !== undefined) {
+      check(this.allowBots && d.phase !== "waiting" &&
+        Number.isInteger(d.systemMove.seat) && d.systemMove.seat >= 0 && d.systemMove.seat < n &&
+        (d.systemMove.source === "bot") === !!d.seats[d.systemMove.seat].bot &&
+        (d.systemMove.source === "bot" || d.systemMove.source === "timeout"), "系统动作记录无效");
+    }
     check(Array.isArray(d.privateZones), "私有信息无效");
     if (d.phase === "waiting") {
       check(
@@ -205,7 +228,7 @@ export class PrivateTable<P> {
   sweepOrdinaryHost(now = Date.now()) {
     this.observeHost(now);
     if (this.party || !this.#missingHost || now - this.#missingHost.since < 45_000) return false;
-    const next = this.#data.seats.find(s => this.#connections.has(s.id));
+    const next = this.#data.seats.find(s => !s.bot && this.#connections.has(s.id));
     if (!next) return false;
     this.commit(d=>{ d.hostId = next.id; });
     return true;
@@ -222,12 +245,16 @@ export class PrivateTable<P> {
     d.privateZones = [];
     d.internal = undefined;
     d.ranking = null;
+    d.systemMove = undefined;
   }
   private cutWaitingSeat(d: TableData<P>, id: string) {
     check(d.phase==="waiting" && d.seats.some(s=>s.id===id), "候场座位已变化");
     d.seats = d.seats.filter(s=>s.id!==id);
-    if (d.hostId===id) d.hostId = d.seats.find(s=>this.#connections.has(s.id))?.id ??
-      d.seats[0]?.id ?? null;
+    if (d.hostId===id) {
+      d.hostId = d.seats.find(s=>!s.bot && this.#connections.has(s.id))?.id ??
+        d.seats.find(s=>!s.bot)?.id ?? null;
+      if (!d.hostId) d.seats = [];
+    }
   }
   // Parent and child both persist before the kicked seat is detached. The
   // caller runs a synchronous parent save between stage and commit.
@@ -254,27 +281,47 @@ export class PrivateTable<P> {
   }
   seat(token: unknown) {
     return typeof token === "string" && token.length > 0
-      ? this.#data.seats.findIndex((s) => s.token === token)
+      ? this.#data.seats.findIndex((s) => !s.bot && s.token === token)
       : -1;
   }
-  claim(raw: string) {
+  claim(raw: string, replaceBotAtCapacity = false) {
     const name =
       typeof raw === "string"
         ? Array.from(raw.trim()).slice(0, 16).join("")
         : "";
     check(name, "请填写昵称");
     check(
-      this.phase === "waiting" && this.size < this.limits.max,
+      this.phase === "waiting" && (this.size < this.limits.max ||
+        (replaceBotAtCapacity && this.allowBots && this.botCount > 0)),
       "不能加入当前牌桌",
     );
     check(!this.#data.seats.some((s) => s.name === name), "昵称重复");
     const playerId = randomBytes(12).toString("hex"),
       token = randomBytes(32).toString("base64url");
     this.commit((d) => {
-      d.seats.push({ name, id: playerId, token });
+      if (d.seats.length >= this.limits.max) {
+        check(replaceBotAtCapacity && d.seats.at(-1)?.bot, "没有可让出的机器席");
+        d.seats.pop();
+      }
+      const beforeBots = d.seats.findIndex(s => s.bot);
+      d.seats.splice(beforeBots < 0 ? d.seats.length : beforeBots, 0, { name, id: playerId, token });
       d.hostId ??= playerId;
     });
     return { playerId, token };
+  }
+  private fillBots(d: TableData<P>, count: number) {
+    check(this.allowBots && d.phase === "waiting" && d.seats.some(s => !s.bot) &&
+      Number.isInteger(count) && count >= 1 && d.seats.length + count <= this.limits.max, "当前不能加入人机");
+    for (let i = 0; i < count; i++) {
+      let n = 1;
+      while (d.seats.some(s => s.name === "人机" + n)) n++;
+      d.seats.push({ name: "人机" + n, bot: true,
+        id: "bot:" + randomBytes(12).toString("hex"), token: randomBytes(32).toString("base64url") });
+    }
+  }
+  /** Only the parent factory can call this before issuing human credentials. */
+  seedBots(count: number) {
+    if (count) this.commit(d => this.fillBots(d, count));
   }
   /** Bind independently to each socket; an old tab closing cannot disconnect a new tab. */
   connect(token: string) {
@@ -297,8 +344,9 @@ export class PrivateTable<P> {
   private startGate(d: TableData<P>, actor: number) {
     if (d.phase !== "waiting") return null;
     const minimum = this.limits.min;
-    const online = d.seats.filter((s) => this.#connections.has(s.id)).length;
-    const absent = d.seats.length - online;
+    const online = d.seats.filter((s) => !s.bot && this.#connections.has(s.id)).length;
+    const bots = d.seats.filter(s => s.bot).length;
+    const absent = d.seats.length - online - bots;
     return {
       minimum,
       online,
@@ -306,26 +354,27 @@ export class PrivateTable<P> {
       ready:
         actor >= 0 &&
         d.seats[actor]?.id === d.hostId &&
-        online >= minimum &&
+        online >= 1 && online + bots >= minimum &&
         absent === 0,
     };
   }
-  view(token?: string) {
-    const me = this.seat(token),
-      d = this.#data,
-      waiting = this.supplement?.waitingSeat?.(d) ??
-        (d.phase === "playing" ? this.rules.waitingSeat?.(d) : undefined) ??
-        d.turn;
+  private waitingSeat(d: TableData<P>) {
+    return this.supplement?.waitingSeat?.(d) ??
+      (d.phase === "playing" ? this.rules.waitingSeat?.(d) : undefined) ?? d.turn;
+  }
+  private projection(me: number) {
+    const d = this.#data, waiting = this.waitingSeat(d);
     return {
       code: d.code,
       phase: d.phase,
       version: d.version,
       match: d.match,
       party: d.party,
-      seats: d.seats.map(({ id, name }) => ({
+      seats: d.seats.map(({ id, name, bot }) => ({
         id,
         name,
-        online: this.#connections.has(id),
+        online: !!bot || this.#connections.has(id),
+        ...(bot ? { bot } : {}),
       })),
       hostId: d.hostId,
       me,
@@ -333,7 +382,8 @@ export class PrivateTable<P> {
       ...(this.supplement ? { supplement: structuredClone(this.supplement.view(d, me)) } : {}),
       turn: d.turn,
       waitingForReconnect:
-        waiting !== null && !this.#connections.has(d.seats[waiting].id),
+        waiting !== null && !d.seats[waiting].bot && !this.#connections.has(d.seats[waiting].id),
+      ...(d.systemMove ? { systemMove: { ...d.systemMove } } : {}),
       privateZone:
         me >= 0 && d.phase !== "waiting"
           ? structuredClone(this.rules.ownInfo ? this.rules.ownInfo(d, me) : d.privateZones[me])
@@ -348,6 +398,46 @@ export class PrivateTable<P> {
           ? null
           : structuredClone(this.rules.publicInfo?.(d, me) ?? null),
     };
+  }
+  view(token?: string) {
+    return this.projection(this.seat(token));
+  }
+  /** Internal-only and same redaction as the seat would receive over a link. */
+  automationView(i: number) {
+    check(this.allowBots && this.phase === "playing" && this.onlineHumans > 0 &&
+      i === this.waitingSeat(this.#data), "没有待处理的系统座位");
+    return this.projection(i);
+  }
+  private applyMove(d: TableData<P>, i: number, input: unknown) {
+    check(d.phase === "playing" &&
+      (this.rules.canAct?.(d, i, input) ?? d.turn === i), "现在不能进行该操作");
+    this.supplement?.beforeAct?.(d, i, input);
+    return this.rules.apply({
+      privateZones: d.privateZones, turn: d.turn, ranking: d.ranking, internal: d.internal,
+    }, i, input);
+  }
+  private installPosition(d: TableData<P>, p: Position<P>) {
+    d.privateZones = structuredClone(p.privateZones);
+    d.turn = p.turn;
+    d.ranking = structuredClone(p.ranking);
+    d.internal = structuredClone(p.internal);
+    d.phase = d.ranking === null ? "playing" : "finished";
+    if (d.phase === "finished" && !d.firstWin && this.rules.recordsFirstWin?.(d)) {
+      // Eligibility is not consent. Only an explicit, authenticated action saves it.
+      d.firstWin = "offered";
+    }
+  }
+  /** Server housekeeping; never exposed as an action or authenticated as another seat. */
+  automationAct(version: number, i: number, source: "bot" | "timeout", input: unknown) {
+    check(this.allowBots && version === this.version && this.phase === "playing" &&
+      this.onlineHumans > 0 && i === this.waitingSeat(this.#data) &&
+      (source === "bot") === !!this.#data.seats[i]?.bot && !this.supplement?.locked(this.#data),
+      "系统动作已失效");
+    this.commit(d => {
+      this.installPosition(d, this.applyMove(d, i, input));
+      d.systemMove = { seat: i, source };
+    });
+    this.#gameRevision++;
   }
   /** A fresh subroom can receive only the result of a trusted, completed predecessor. */
   resumeSeries(previous: PrivateTable<P>) {
@@ -365,7 +455,7 @@ export class PrivateTable<P> {
   }
   syncPartyHost(id: string) {
     check(
-      this.party && this.#data.seats.some((s) => s.id === id),
+      this.party && this.#data.seats.some((s) => !s.bot && s.id === id),
       "派对房主无效",
     );
     if (this.#data.hostId !== id)
@@ -395,7 +485,7 @@ export class PrivateTable<P> {
         : "playerId" in action ? action.playerId : undefined;
       check(typeof id==="string" && this.#data.seats.some(s=>s.id===id), "目标座位已变化");
       check(leaving || (this.normalOwner(token,version) && id!==this.#data.seats[i].id &&
-        !this.#connections.has(id)), "仅房主可移除其他离线玩家");
+        this.#data.seats.some(s => s.id === id && !s.bot) && !this.#connections.has(id)), "仅房主可移除其他离线玩家");
       this.commit(d => {
         if (d.phase==="finished") this.resetMatch(d);
         this.cutWaitingSeat(d,id);
@@ -405,6 +495,15 @@ export class PrivateTable<P> {
     }
     this.commit((d) => {
       const host = d.hostId === d.seats[i].id;
+      if (action.type === "ADD_BOT" || action.type === "REMOVE_BOT") {
+        check(this.allowBots && host && d.phase === "waiting", "只有真人房主可在开局前管理人机");
+        if (action.type === "ADD_BOT") this.fillBots(d, 1);
+        else {
+          check("playerId" in action && d.seats.some(s => s.bot && s.id === action.playerId), "这个人机席位不存在");
+          this.cutWaitingSeat(d, action.playerId as string);
+        }
+        return;
+      }
       if (action.type === "TRANSFER") {
         check(
           host &&
@@ -412,7 +511,7 @@ export class PrivateTable<P> {
             "playerId" in action &&
             action.playerId !== d.hostId &&
             d.seats.some(
-              (s) => s.id === action.playerId && this.#connections.has(s.id),
+              (s) => !s.bot && s.id === action.playerId && this.#connections.has(s.id),
             ),
           "无法转让房主",
         );
@@ -450,35 +549,13 @@ export class PrivateTable<P> {
         );
         d.match++;
       } else {
-        check(
-          action.type === "ACT" &&
-            d.phase === "playing" &&
-            "input" in action &&
-            (this.rules.canAct?.(d, i, action.input) ?? d.turn === i),
-          "回合或操作无效",
-        );
-        this.supplement?.beforeAct?.(d, i, action.input);
-        position = this.rules.apply(
-          {
-            privateZones: d.privateZones,
-            turn: d.turn,
-            ranking: d.ranking,
-            internal: d.internal,
-          },
-          i,
-          action.input,
-        );
+        check(action.type === "ACT" && "input" in action, "牌桌当前不接受该操作");
+        position = this.applyMove(d, i, action.input);
       }
-      d.privateZones = structuredClone(position.privateZones);
-      d.turn = position.turn;
-      d.ranking = structuredClone(position.ranking);
-      d.internal = structuredClone(position.internal);
-      d.phase = d.ranking === null ? "playing" : "finished";
-      if (d.phase === "finished" && !d.firstWin && this.rules.recordsFirstWin?.(d)) {
-        // Eligibility is not consent. Only an explicit, authenticated action saves it.
-        d.firstWin = "offered";
-      }
+      this.installPosition(d, position);
+      d.systemMove = undefined;
     });
+    if (action.type === "ACT" || action.type === "START") this.#gameRevision++;
   }
 }
 
@@ -490,6 +567,7 @@ export function privateTableParty<P>(
   create: () => PrivateTable<P>,
   drop: (room: PrivateTable<P>) => void,
   publish: (room: PrivateTable<P>) => void,
+  allowBots = false,
 ): PartyAdapter {
   // replaySettings and start are called synchronously in this process by the
   // parent party. A serialized lookalike from a client cannot serve as proof.
@@ -501,7 +579,7 @@ export function privateTableParty<P>(
   return {
     game,
     ...limits,
-    bots: false,
+    bots: allowBots,
     replaySettings(code) {
       const previous = owned(code);
       if (!previous || previous.phase !== "finished") return;
@@ -511,10 +589,10 @@ export function privateTableParty<P>(
     },
     start(members, opts) {
       check(
-        !opts.addBots &&
+        Number.isInteger(opts.addBots) && opts.addBots >= 0 && (allowBots || !opts.addBots) &&
           members.length > 0 &&
-          members.length <= limits.max &&
-          (opts.short || members.length >= limits.min),
+          members.length + opts.addBots <= limits.max &&
+          (opts.short || members.length + opts.addBots >= limits.min),
         "人数不符",
       );
       const room = create();
@@ -526,15 +604,18 @@ export function privateTableParty<P>(
             room.limits.max === limits.max,
           "派对配置错误",
         );
+        let botCount = opts.addBots;
         if (opts.settings && typeof opts.settings === "object") {
           const previous = series.get(opts.settings);
           if (previous) {
             series.delete(opts.settings);
             check(owned(previous.code) === previous, "上一桌已关闭");
             room.resumeSeries(previous);
+            botCount = Math.min(limits.max - members.length, Math.max(botCount, previous.botCount));
           }
         }
         const seats = members.map((m) => room.claim(m.name));
+        room.seedBots(botCount);
         // The current party host can be waiting outside these selected seats.
         // In that case child administration starts with its first real seat.
         if (opts.hostIndex !== undefined && opts.hostIndex!==-1) {
@@ -552,9 +633,9 @@ export function privateTableParty<P>(
     },
     join(code, name) {
       const room = owned(code);
-      if (!room || room.phase !== "waiting" || room.replayOnly || room.size >= limits.max)
+      if (!room || room.phase !== "waiting" || room.replayOnly || room.humanCount >= limits.max)
         return null;
-      const seat = room.claim(name);
+      const seat = room.claim(name, allowBots);
       publish(room);
       return seat;
     },
@@ -574,7 +655,7 @@ export function privateTableParty<P>(
         "派对座位无效",
       );
       if (room.phase==="playing") throw Error("牌局进行中，暂不能移除已入座玩家");
-      if (room.phase==="finished" || room.size===1) {
+      if (room.phase==="finished" || room.humanCount===1) {
         check(room.phase!=="finished" || awardsRecorded, "请等派对分数记完再移除");
         return {
           returnToLobby: true,
@@ -589,8 +670,16 @@ export function privateTableParty<P>(
       };
     },
     result(code) {
-      const ranking = owned(code)?.view().ranking;
-      return ranking ? { finished: true, ranking } : null;
+      const room = owned(code), view = room?.view();
+      const ranking = view?.ranking;
+      if (!room || !view || !ranking) return null;
+      if (!room.botCount) return { finished: true, ranking };
+      return {
+        finished: true,
+        ranking: ranking.filter(i => !view.seats[i].bot),
+        points: view.seats.map((seat, i) => seat.bot ? 0 :
+          Math.max(0, room.humanCount - ranking.indexOf(i))),
+      };
     },
   };
 }

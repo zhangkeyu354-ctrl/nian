@@ -29,7 +29,9 @@ export type EkView = {
   turn: number | null;
   waitingForReconnect: boolean;
   ranking: number[] | null;
-  seats: { id: string; name: string; online: boolean }[];
+  seats: { id: string; name: string; online: boolean; bot?: true }[];
+  timing?: { kind: "response" | "turn"; seat: number; deadline: number | null; left: number; serverAt: number };
+  systemMove?: { seat: number; source: "bot" | "timeout" };
   startGate: {
     ready: boolean;
     online: number;

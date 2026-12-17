@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import type { EkView } from "./ek-net.ts";
+import { siteTurnMs, siteResponseMs } from "../../../../packages/threshold/src/site-release.ts";
 
 export const cardNames: Record<string, string> = {
   hazard: "风险",
@@ -280,11 +281,11 @@ export function EkRoster({
               <span>{s.name}</span>
               {s.i === me ? "（你）" : ""}
             </b>
-            {(s.id === hostId || out || !s.online) && (
+            {(s.id === hostId || out || !s.online || s.bot) && (
               <small
                 className={`ek-seat-tag ${out || !s.online ? "ek-away" : ""}`}
               >
-                {dead ? "待复归" : out ? "已出局" : !s.online ? "暂离" : "房主"}
+                {dead ? "待复归" : out ? "已出局" : !s.online ? "暂离" : s.bot ? "人机" : "房主"}
               </small>
             )}
             {table && info?.godOwner === s.i && (
@@ -448,8 +449,8 @@ export function EkRules() {
         <h3>开局与版型</h3>
         <p>
           当前联调包含基础版（2–5 人）、独立双人版、现行派对版（2–10
-          人）、内爆（2–6 人）、2023 裸奔与吠叫、2025
-          独立复归。先按各档配保护和起手，再混入风险。基础及善恶的两三人、内爆、裸奔和吠叫可选短局。
+          人）、三种旧派对、内爆（2–6 人）、2024 小扩、2025
+          独立复归和善恶。也可选已独立核对的灾祸配方。先按各档配保护和起手，再混入风险；短局只按该档已核对的人数开放。
         </p>
       </section>
       <section>
@@ -471,40 +472,16 @@ export function EkRules() {
         </p>
       </section>
       <section>
-        <h3>裸奔扩展 · 2023 印次</h3>
-        <p>
-          风险与人数一样多。「藏险猫」在手里可暗藏一张风险，失去藏险猫时须处理手里那张风险。闭眼时看不到自己手牌，摸到安全牌或成功保护后才恢复；主动盲选一张先翻开，失效牌弃掉。
-        </p>
-        <p>
-          标记朝外，只让其他玩家看牌名；盲手的标记位置不等于牌面揭示。归牌或要牌后允许的私下看一张，不会打开整手。当前不启用尚无独立官例的轮外盲抵消。
-        </p>
-        <p>
-          <a
-            href="https://cdn.shopify.com/s/files/1/0345/9180/1483/files/EKG-2EXP_Instructions_3OCT2023-R2.pdf?v=1698873331"
-            target="_blank"
-            rel="noreferrer"
-          >
-            2023 裸奔官方说明
-          </a>
-        </p>
+        <h3>本站联机约定</h3>
+        <ul>
+          <li>普通操作、交牌及秘密放回等每次 {siteTurnMs / 1000} 秒。超时摸牌、随机暗放或随机交牌；其它强制选择由服务器代一步，不是纸本规则。</li>
+          <li>能抵消的行动统一给出 {siteResponseMs / 1000} 秒。不因是否握有抵消牌改变；有人抵消后重新计时，超时视为不响应。</li>
+          <li>途中暂离保留原座和手牌，仍可回来继续。所有真人离开时暂停，回来接着计时。人机不能当房主，只按自己的手牌和公开桌面决定。</li>
+        </ul>
       </section>
       <section>
-        <h3>吠叫扩展 · 2023 印次</h3>
-        <p>
-          吠叫配对时，目标可保护，不需放回风险；没有另一张时，自己的吠叫公开留桌，等另一张出现。吠叫配对不受抵消。护塔的六张密封牌独立存放；有索牌时随机从塔里拿，不把塔牌转成护塔者手牌。
-        </p>
-        <p>
-          截牌只拿被标记者下一次摸牌；两人都能暗看那张，其他人不能。埋牌不允许在自己被标记截牌时使用。即时重排在动作之间可轮外打出，分享只给下家看；顶叠从发起者沿桌次进行。
-        </p>
-        <p>
-          <a
-            href="https://cdn.shopify.com/s/files/1/0345/9180/1483/files/EKG-3EXP_Instructions_23FEB23_Web_1.pdf?v=1759766219"
-            target="_blank"
-            rel="noreferrer"
-          >
-            2023 吠叫官方说明
-          </a>
-        </p>
+        <h3>未开放</h3>
+        <p>裸奔、吠叫及未核全的组合不在本轮开局菜单。六人小扩和空牌堆补风险没有完整可照做的来源，不混入已核版本。</p>
       </section>
       <section>
         <h3>最容易弄混</h3>

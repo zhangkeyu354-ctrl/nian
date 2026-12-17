@@ -81,6 +81,26 @@ const readOnlyText = (isOut: boolean, party: boolean) =>
       ? "你未入座，可看公开牌桌。"
       : "你正在旁观，只能看到公开牌桌。";
 
+function EkCountdown({ timing }: { timing: EkView["timing"] }) {
+  const [view, setView] = useState({ seconds: 0, source: 0 });
+  useEffect(() => {
+    if (!timing) return;
+    const local = performance.now();
+    const update = () => setView({ source: timing.serverAt, seconds: Math.ceil(Math.max(0,
+      timing.left - (timing.deadline === null ? 0 : performance.now() - local)) / 1000) });
+    update();
+    if (timing.deadline === null) return;
+    const tick = window.setInterval(update, 250);
+    return () => window.clearInterval(tick);
+  }, [timing?.serverAt, timing?.deadline, timing?.left]);
+  if (!timing) return null;
+  const seconds = view.source === timing.serverAt ? view.seconds : Math.ceil(timing.left / 1000);
+  return <span className="ek-turn-timer" data-testid="ek-clock" data-deadline={timing.deadline ?? "paused"}
+    data-clock={timing.kind} aria-live="off" aria-label={timing.kind === "response" ? "抵消倒计时" : "代操作倒计时"}>
+    {timing.deadline === null ? "已暂停" : (timing.kind === "response" ? "抵消 " : "代操作 ") + seconds + " 秒"}
+  </span>;
+}
+
 export function EkTable({
   v,
   connected,
@@ -489,7 +509,7 @@ export function EkTable({
         tone: "wait",
         head: "等待原座回房",
         description: publicActor
-          ? `等 ${publicActor} 回到原座；你仍可使用现在显示的合法回应。`
+          ? `等 ${publicActor} 回到原座。牌桌会保留其座位，你仍可合法回应。`
           : "入座者连回后才能继续。",
       };
     if (selectionTip?.at === v.version)
@@ -1262,6 +1282,7 @@ export function EkTable({
           <div>
             <h2>{out ? "本局已出局" : v.party ? "候场中" : "旁观中"}</h2>
             <p>{readOnlyText(out, v.party)}</p>
+            <EkCountdown timing={v.timing} />
           </div>
         </section>
       ) : (
@@ -1463,7 +1484,11 @@ export function EkTable({
               <div>
                 <b>{notice.head}</b>
                 {notice.description && <small>{notice.description}</small>}
+                {v.systemMove?.source === "timeout" && <small>
+                  已替{v.seats[v.systemMove.seat]?.name ?? "玩家"}处理一步。
+                </small>}
               </div>
+              <EkCountdown timing={v.timing} />
             </div>
             {hasSelectedGod && (
               <label className="ek-inline-label">

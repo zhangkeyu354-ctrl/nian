@@ -111,7 +111,7 @@ const EK_LOCAL_GAME_ID = "ek";
 export const GAMES: Game[] = [
   ...(ekLocalPreview ? [{
     id: EK_LOCAL_GAME_ID, title: "炸弹猫", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟",
-    blurb: "先出牌再摸牌，遇到风险就化解。普通房和派对房可按人数选择独立版、旧派对、已核对的扩展和配方；暂不开放人机。", art: null, bg: "#46614d", fill: true,
+    blurb: "先出牌再摸牌，遇到风险就化解。普通房和派对房可选择已核对的版型，房主可在开局前用人机补位。", art: null, bg: "#46614d", fill: true,
     online: "/?game=ek", join: (code: string) => "/?game=ek&room=" + encodeURIComponent(code.toUpperCase()),
   }] : []),
   { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与派对房都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },

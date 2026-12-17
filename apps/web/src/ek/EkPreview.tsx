@@ -24,16 +24,17 @@ import {
   allowsDoubleRisk,
   allowsSeats,
   allowsShort,
-  siteEditionIds,
   siteEditions,
 } from "../../../../packages/threshold/src/site-editions.ts";
 
 import {
   recipeMenu,
-  siteRecipesForSeats,
-  siteRecipeStock,
   type SiteRecipe,
 } from "../../../../packages/threshold/src/site-recipes.ts";
+import {
+  releaseEditions, releaseRecipesForSeats, releaseRecipeStock,
+  siteTurnMs, siteResponseMs,
+} from "../../../../packages/threshold/src/site-release.ts";
 
 const gameHref = (code: string) =>
   "/?game=ek" + (code ? "&room=" + encodeURIComponent(code) : "");
@@ -133,7 +134,7 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
       </header>
       <section className="ek-entry-card ek-panel">
         <div className="ek-entry-caption">
-          <b>2–10 人 · {siteEditionIds.length} 种独立规则</b>
+          <b>2–10 人 · {releaseEditions.length} 种规则档</b>
           <small>本机联调</small>
         </div>
         <label>
@@ -199,7 +200,10 @@ function Ready({
   send: (x: object) => void;
 }) {
   const n = v.seats.length;
-  const modes = siteEditionIds.filter((id) => allowsSeats(id, Math.max(n, 2)));
+  const headcount = Math.max(n, 2);
+  const availableRecipes = releaseRecipesForSeats(headcount);
+  const modes: EkEdition[] = releaseEditions.filter(id =>
+    allowsSeats(id, headcount) && (id !== "recipe" || availableRecipes.length > 0));
   const [prefer, setPrefer] = useState<EkEdition>("original"),
     [starter, setStarter] = useState(""),
     [preferredRecipe, setPreferredRecipe] =
@@ -209,12 +213,13 @@ function Ready({
   const mayShort = allowsShort(mode, n);
   const mayDualRisk = allowsDoubleRisk(mode, n);
   const gate = v.startGate;
-  const choices = mode === "recipe" ? siteRecipesForSeats(Math.max(n, 2)) : [];
+  const bots = v.seats.filter(s => s.bot);
+  const choices = mode === "recipe" ? availableRecipes : [];
   const selected = choices.includes(preferredRecipe)
     ? preferredRecipe
     : choices[0];
   const ingredients =
-    mode === "recipe" ? siteRecipeStock(selected, Math.max(n, 2)) : undefined;
+    mode === "recipe" ? releaseRecipeStock(selected, headcount) : undefined;
   if (v.me < 0 || v.seats[v.me]?.id !== v.hostId)
     return (
       <p className="ek-feel-status">
@@ -228,6 +233,18 @@ function Ready({
   return (
     <section className="ek-panel ek-ready-config">
       <h3>开局设置</h3>
+      <details className="ek-room-policy">
+        <summary>本网站代操作与人机</summary>
+        <small>操作位 {siteTurnMs / 1000} 秒，抵消 {siteResponseMs / 1000} 秒。超时由服务器按当前步骤处理。无人在线时暂停。暗放与交牌不会向其他人公开。</small>
+      </details>
+      <div className="ek-bot-controls">
+        <button type="button" className="ek-action" data-testid="ek-add-bot" disabled={!can || n >= 10}
+          onClick={() => send({ type: "ADD_BOT" })}>＋ 添加人机</button>
+        {bots.map(b => (
+          <button key={b.id} type="button" className="ek-action" data-testid="ek-remove-bot" disabled={!can}
+            onClick={() => send({ type: "REMOVE_BOT", playerId: b.id })}>移除{b.name}</button>
+        ))}
+      </div>
       <label>
         规则{" "}
         <select
@@ -345,7 +362,7 @@ function Ready({
         {gate?.absent
           ? "有入座者离线，请等他们回房。"
           : n < 2
-            ? "至少两位真人才能发牌。"
+            ? "至少两席才能发牌，可以加人机补位。"
             : "准备好就开始。"}
       </small>
     </section>
@@ -387,7 +404,7 @@ function Room({
     if (line)
       setNews((old) => (old[0] === line ? old : [line, ...old].slice(0, 24)));
   }, [v?.version]);
-  const seat = v?.seats.find((s) => s.id === manage);
+  const seat = v?.seats.find((s) => !s.bot && s.id === manage);
   return (
     <main
       className={`ek-site ek-room ${playing ? "ek-playing" : ""}`}
@@ -539,6 +556,7 @@ function Room({
                     <span>{place + 1}</span>
                     <b>{v.seats[i]?.name}</b>
                     {i === v.me && <small>你</small>}
+                    {v.seats[i]?.bot && <small>人机</small>}
                   </li>
                 ))}
               </ol>
@@ -639,7 +657,7 @@ function Room({
                   >
                     <option value="">先选一名玩家</option>
                     {v.seats
-                      .filter((s) => s.id !== v.hostId)
+                      .filter((s) => !s.bot && s.id !== v.hostId)
                       .map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name} · {s.online ? "在线" : "暂离"}

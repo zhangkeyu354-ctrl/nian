@@ -1,5 +1,5 @@
 // Site wiring for the loopback-only development preview. No production
-// registration unless main opts in; no asset, sealed variant, or bot loading.
+// registration unless main opts in; no sealed variant or arbitrary deck loading.
 import { randomInt } from "node:crypto";
 import {
   existsSync,
@@ -20,6 +20,7 @@ import {
   privateTableParty,
 } from "./private-table.ts";
 import { partyOwnsRoom, partyOwnsSeat } from "./token-room-lifecycle.ts";
+import { ekClock, ekDefaultMove, type Clock, type TableInfo } from "./ek-assist.ts";
 import {
   barkingConfig,
   duelConfig,
@@ -43,14 +44,15 @@ import {
   allowsSeats,
   allowsShort,
   isHistoricalParty,
-  isSiteEdition,
   isSourcedSlap,
   siteEditions,
 } from "../../../packages/threshold/src/site-editions.ts";
 import {
   siteRecipeSave,
-  siteRecipeStock,
 } from "../../../packages/threshold/src/site-recipes.ts";
+import {
+  isReleaseEdition, releaseRecipeStock, releaseRecipeSave,
+} from "../../../packages/threshold/src/site-release.ts";
 
 const game = "ek";
 const limits = { min: 2, max: 10 };
@@ -94,13 +96,13 @@ function allowedSave(d: TableData<Hand>) {
     | undefined;
   return (
     !!stock &&
-    isSiteEdition(stock.edition) &&
+    isReleaseEdition(stock.edition) &&
     allowsSeats(stock.edition, d.seats.length) &&
     stock.sealTrial === undefined &&
     stock.deckCheckKey === undefined &&
     stock.crossId === undefined &&
     (stock.edition === "recipe"
-      ? siteRecipeSave(stock.recipe, d.seats.length)
+      ? releaseRecipeSave(stock.recipe, d.seats.length)
       : stock.recipe === undefined)
   );
 }
@@ -197,7 +199,7 @@ function rules(): TableRules<Hand> {
           Object.keys(raw).every((k) =>
             ["edition", "starter", "short", "dualRisk", "recipe"].includes(k),
           ) &&
-          isSiteEdition(raw.edition),
+          isReleaseEdition(raw.edition),
         "此开发桌只开放已核证的独立规则档",
       );
       const { edition, starter, short, dualRisk, recipe } = raw;
@@ -222,7 +224,7 @@ function rules(): TableRules<Hand> {
       need(!short || !dualRisk, "开发桌暂不叠加短局和双风险两项玩法");
       need(
         edition === "recipe"
-          ? siteRecipeStock(recipe, n)
+          ? releaseRecipeStock(recipe, n)
           : recipe === undefined,
         "该人数不适用此配方，或未选择已核证配方",
       );
@@ -248,6 +250,59 @@ export function attachEkPreview(
     { code: string; name: string; token: string; at: number }
   >();
   const tableRules = rules();
+  const clocks = new Map<string, Clock>();
+  const attempted = new Map<string, { key: string; seat: number; version: number }>();
+  function timing(r: PrivateTable<Hand>, now: number) {
+    if (r.phase !== "playing" || (r.party && !partyOwnsRoom(io, game, r.code))) {
+      clocks.delete(r.code);
+      return undefined;
+    }
+    const current = r.view();
+    const info = current.info as TableInfo | null;
+    if (!info || info.actionSeat === null) return;
+    const clock = ekClock({
+      match: current.match, revision: r.gameRevision,
+      info, staffed: r.onlineHumans > 0, bot: !!current.seats[info.actionSeat]?.bot,
+    }, clocks.get(r.code), now);
+    if (clock) clocks.set(r.code, clock);
+    return clock;
+  }
+  function snapshot(r: PrivateTable<Hand>, token?: string) {
+    const now = Date.now(), clock = timing(r, now);
+    return {
+      ...r.view(token),
+      ...(clock ? { timing: { kind: clock.kind, seat: clock.seat, deadline: clock.ends,
+        left: clock.left, serverAt: now } } : {}),
+    };
+  }
+  function settleDue(r: PrivateTable<Hand>, now: number) {
+    let changed = false;
+    // All still-pending passes at one deadline are a single scheduler sweep.
+    // An actual counter opens a new, full window rather than spending this one.
+    for (let pass = 0; pass <= limits.max; pass++) {
+      const clock = timing(r, now);
+      if (!clock || clock.ends === null) break;
+      const expiring = now >= clock.ends;
+      if (!expiring && (clock.botAt === null || now < clock.botAt)) break;
+      const publicView = r.view();
+      const bot = publicView.seats[clock.seat]?.bot === true;
+      const tries = attempted.get(r.code);
+      const prior = tries?.key === clock.key && tries?.seat === clock.seat && tries?.version === r.version;
+      // Allow one ordinary bot consideration per public action. A refusal to
+      // counter leaves the same fixed timer as on every other seat.
+      if (prior && !expiring) break;
+      const own = r.automationView(clock.seat);
+      if (!own.privateZone) break;
+      const info = own.info as TableInfo;
+      const move = ekDefaultMove(info, own.privateZone,
+        expiring && clock.kind === "response" ? "timeout" : bot ? "bot" : "timeout", n => randomInt(n));
+      attempted.set(r.code, { key: clock.key, seat: clock.seat, version: r.version });
+      if (!move) break;
+      r.automationAct(r.version, clock.seat, bot ? "bot" : "timeout", move);
+      changed = true;
+    }
+    return changed;
+  }
   const binding = (s: Socket) => s.data.ek as Binding | undefined;
   const codeChannel = (code: string) => game + ":" + code;
   function detach(s: Socket, expected?: string) {
@@ -269,13 +324,14 @@ export function attachEkPreview(
     );
   }
   function publish(r: PrivateTable<Hand>) {
+    timing(r, Date.now());
     for (const id of io.sockets.adapter.rooms.get(codeChannel(r.code)) ?? []) {
       const s = io.sockets.sockets.get(id);
       if (!s) continue;
       const b = binding(s);
       if (!b || b.code !== r.code) continue;
       if (entitled(r, b.token)) {
-        s.emit("ek:view", r.view(b.token));
+        s.emit("ek:view", snapshot(r, b.token));
       } else {
         detach(s, r.code);
         s.emit("ek:detached", {
@@ -289,6 +345,8 @@ export function attachEkPreview(
     rmSync(join(directory, r.code + ".json"), { force: true });
     rooms.delete(r.code);
     touched.delete(r.code);
+    clocks.delete(r.code);
+    attempted.delete(r.code);
     for (const id of io.sockets.adapter.rooms.get(codeChannel(r.code)) ?? []) {
       const s = io.sockets.sockets.get(id);
       if (!s || binding(s)?.code !== r.code) continue;
@@ -316,6 +374,8 @@ export function attachEkPreview(
         touched.set(code, savedAt);
       },
       data?.table,
+      undefined,
+      true,
     );
     if (data) for (const seat of data.table.seats) r.view(seat.token);
     touched.set(code, data?.savedAt ?? Date.now());
@@ -345,6 +405,7 @@ export function attachEkPreview(
     () => create(true),
     drop,
     publish,
+    true,
   );
   function room(code: unknown) {
     const r = rooms.get(roomCode(code));
@@ -355,7 +416,7 @@ export function attachEkPreview(
     need(entitled(r, token), "座位凭证无效");
     const old = binding(s);
     if (old?.code === r.code && old.token === token)
-      return { code: r.code, token, snapshot: r.view(token) };
+      return { code: r.code, token, snapshot: snapshot(r, token) };
     const leaving = detach(s);
     if (leaving && leaving !== r) publish(leaving);
     s.data.ek = {
@@ -365,7 +426,7 @@ export function attachEkPreview(
     };
     void s.join(codeChannel(r.code));
     publish(r);
-    return { code: r.code, token, snapshot: r.view(token) };
+    return { code: r.code, token, snapshot: snapshot(r, token) };
   }
   function attached(s: Socket, code: unknown, requireSeat: boolean) {
     const b = binding(s);
@@ -414,7 +475,7 @@ export function attachEkPreview(
       try {
         if (r.party && !partyOwnsRoom(io, game, id)) publish(r);
         if (
-          !r.view().seats.some((s) => s.online) &&
+          r.onlineHumans === 0 &&
           (!r.party || !partyOwnsRoom(io, game, id)) &&
           now - (touched.get(id) ?? now) >= config.idleMs
         )
@@ -428,6 +489,19 @@ export function attachEkPreview(
       if (a.at + 15 * 60_000 < now || !rooms.has(a.code)) created.delete(id);
   }, 1000);
   timer.unref();
+  const gameplay = setInterval(() => {
+    const now = Date.now();
+    for (const r of rooms.values()) {
+      if (r.phase !== "playing") continue;
+      try {
+        if (settleDue(r, now)) publish(r);
+      } catch {
+        // A transient save failure never commits the held action. The live
+        // timer may try the still-legal default again on a later tick.
+      }
+    }
+  }, 250);
+  gameplay.unref();
 
   io.on("connection", (s) => {
     const handle = (name: string, callback: (p: Input) => object) =>
@@ -493,9 +567,10 @@ export function attachEkPreview(
       const { r, b } = attached(s, p.code, true);
       need(plain(p.command) && p.command.type !== "LEAVE", "请按当前牌桌操作");
       need(typeof p.version === "number", "请重新核对牌桌");
+      if (p.command.type === "ACT" && settleDue(r, Date.now())) publish(r);
       r.dispatch(b.token!, p.version, p.command);
       publish(r);
-      return { snapshot: r.view(b.token) };
+      return { snapshot: snapshot(r, b.token) };
     });
     handle("ek:leave", (p) => {
       const { r, b } = attached(s, p.code, false);

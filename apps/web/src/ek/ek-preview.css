@@ -1704,3 +1704,23 @@
     gap: 4px;
   }
 }
+
+.ek-bot-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ek-bot-controls button { min-height: 44px; }
+.ek-room-policy summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; }
+.ek-feedback:has(.ek-turn-timer) { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.ek-turn-timer {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 390px) {
+  .ek-turn-timer { font-size: 11px; }
+}

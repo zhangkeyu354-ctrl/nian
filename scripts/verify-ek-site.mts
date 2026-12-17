@@ -628,213 +628,7 @@ try {
     );
   }
 
-  if (process.env.EK_VERIFY_STREAKING === "1") {
-    stage =
-      "real ordinary Streaking mark privacy, blind target selection and sealed delivery";
-    await ti(h, "ek-edition").selectOption("streaking");
-    await ti(h, "ek-start").click();
-    await Promise.all([h, g].map((x) => ti(x, "ek-hand").waitFor()));
-    await stop(on.proc);
-    const file = join(on.root, "ek-preview-rooms", code + ".json");
-    const saved = JSON.parse(readFileSync(file, "utf8"));
-    assert.equal(saved.table.internal.edition, "streaking");
-    const pile = saved.table.internal.pile as string[];
-    const [a, b] = saved.table.privateZones.map(
-      (x: { cards: string[] }) => x.cards,
-    ) as string[][];
-    assert.equal(pile.filter((c) => c === "hazard").length, 2);
-    // Put pre-existing unique cards into the hands needed for this test, by swapping
-    // equal quantities in/off the pile. Reorder safe first draw only inside this test.
-    function ensureCard(where: string[], wanted: string, idx: number) {
-      const other = [a, b, pile].find((z) => z.includes(wanted));
-      assert(other, "the regular dealt test stock must contain " + wanted);
-      const position = other.indexOf(wanted);
-      [where[idx], other[position]] = [other[position], where[idx]];
-    }
-    ensureCard(a, "mark", 1);
-    ensureCard(a, "blind", 2);
-    ensureCard(b, "request", 2);
-    const safe = pile.findIndex((c) => c !== "hazard");
-    assert(safe >= 0);
-    pile.unshift(...pile.splice(safe, 1));
-    assert(![...a, ...b].includes("hazard"));
-    writeFileSync(file, JSON.stringify(saved));
-    on = await service(true, on.port, on.root);
-    await Promise.all(
-      [h, g].map((x) => x.reload({ waitUntil: "domcontentloaded" })),
-    );
-    await Promise.all([h, g].map((x) => ti(x, "ek-hand").waitFor()));
-    async function targetCard(title: string) {
-      await h.getByRole("button", { name: title, exact: true }).click();
-      await h.getByLabel("目标", { exact: true }).selectOption("1");
-      const old = Number(await ti(h, "ek-room").getAttribute("data-version"));
-      await ti(h, "ek-play").click();
-      await g.getByRole("button", { name: "不响应", exact: true }).click();
-      await waitVersion(h, old + 1);
-    }
-    await targetCard("标记");
-    await targetCard("闭眼");
-    const guestToken = await g.evaluate(
-      (c) => localStorage.getItem("ek-seat-" + c),
-      code,
-    );
-    assert(guestToken);
-    type StreakReply = {
-      ok: boolean;
-      snapshot: {
-        privateZone: { cards: string[] } | null;
-        info: { marked: string[][] };
-      };
-    };
-    const projections = async (tokenValue?: string) =>
-      (await rpc(on.base, (s) =>
-        s.timeout(5000).emitWithAck("ek:join", { code, token: tokenValue }),
-      )) as StreakReply;
-    const guest = await projections(guestToken),
-      owner = await projections(token),
-      observer = await projections();
-    assert(guest.ok && owner.ok && observer.ok);
-    assert(guest.snapshot.privateZone?.cards.every((c) => c === "hidden"));
-    assert.deepEqual(guest.snapshot.info.marked[1], ["hidden"]);
-    assert.notEqual(owner.snapshot.info.marked[1][0], "hidden");
-    assert.deepEqual(
-      observer.snapshot.info.marked[1],
-      owner.snapshot.info.marked[1],
-    );
-    assert.equal(observer.snapshot.privateZone, null);
-    await photo(g, "streaking-owned-hidden-hand");
-    await ti(h, "ek-draw").click();
-    await ti(g, "ek-draw").waitFor();
-    const savedNow = JSON.parse(readFileSync(file, "utf8"));
-    const at = savedNow.table.privateZones[1].cards.indexOf("request");
-    assert(at >= 0);
-    await g
-      .getByRole("button", { name: "暗牌 " + (at + 1), exact: true })
-      .click();
-    await ti(g, "ek-play").click();
-    await g.getByLabel("目标", { exact: true }).selectOption("0");
-    await photo(g, "streaking-revealed-choose-target");
-    await g.getByRole("button", { name: "确认暗牌目标", exact: true }).click();
-    await h.getByRole("button", { name: "不响应", exact: true }).click();
-    await h.locator(".ek-card-button").last().click();
-    await h.getByRole("button", { name: "交出所选牌", exact: true }).click();
-    await g.getByLabel("仅自己可见的已查看牌").waitFor();
-    assert.equal(await h.getByLabel("仅自己可见的已查看牌").count(), 0);
-    assert(
-      (await projections(guestToken)).snapshot.privateZone?.cards.every(
-        (c) => c === "hidden",
-      ),
-    );
-    await photo(g, "streaking-single-private-favor");
-    await finish([h, g]);
-    await ti(h, "ek-again").click();
-    await ti(h, "ek-start").waitFor();
-    console.log(
-      "PASS real Streaking ordinary mode: only other seats see marked faces, cursed actor chooses target after reveal, recipient sees only one received card",
-    );
-  }
 
-  if (process.env.EK_VERIFY_BARKING === "1") {
-    stage =
-      "real ordinary Barking tower, immediate pair, intercept and secret bury";
-    await ti(h, "ek-edition").selectOption("barking");
-    await ti(h, "ek-start").click();
-    await Promise.all([h, g].map((x) => ti(x, "ek-hand").waitFor()));
-    await stop(on.proc);
-    const file = join(on.root, "ek-preview-rooms", code + ".json");
-    const saved = JSON.parse(readFileSync(file, "utf8"));
-    assert.equal(saved.table.internal.edition, "barking");
-    assert.equal(saved.table.internal.stash.length, 6);
-    const pile = saved.table.internal.pile as string[];
-    const reserve = saved.table.internal.stash as string[];
-    const [a, b] = saved.table.privateZones.map(
-      (x: { cards: string[] }) => x.cards,
-    ) as string[][];
-    assert.equal(pile.filter((c) => c === "hazard").length, 1);
-    const locked = new Map<string[], Set<number>>();
-    function put(source: string[], name: string, at: number) {
-      const src = [a, b, pile, reserve].find((z) =>
-        z.some((card, i) => card === name && !locked.get(z)?.has(i)),
-      );
-      assert(src, name + " is in the actual dealt stock");
-      const i = src.findIndex(
-        (card, j) => card === name && !locked.get(src)?.has(j),
-      );
-      [source[at], src[i]] = [src[i], source[at]];
-      if (!locked.has(source)) locked.set(source, new Set());
-      locked.get(source)!.add(at);
-    }
-    put(a, "tower", 1);
-    put(a, "bark", 2);
-    put(a, "bark", 3);
-    put(a, "takeThat", 4);
-    put(b, "bury", 1);
-    const safe = pile.filter((c) => c !== "hazard").slice(0, 4);
-    for (const [i, card] of safe.entries()) {
-      const at = pile.indexOf(card, i);
-      assert(at >= i);
-      pile.splice(i, 0, ...pile.splice(at, 1));
-    }
-    writeFileSync(file, JSON.stringify(saved));
-    on = await service(true, on.port, on.root);
-    await Promise.all(
-      [h, g].map((x) => x.reload({ waitUntil: "domcontentloaded" })),
-    );
-    await Promise.all([h, g].map((x) => ti(x, "ek-hand").waitFor()));
-    const turn = async (name: string, target?: string) => {
-      await h.getByRole("button", { name, exact: true }).first().click();
-      if (target !== undefined)
-        await h.getByLabel("目标", { exact: true }).selectOption(target);
-      await ti(h, "ek-play").click();
-    };
-    await turn("护塔");
-    await g.getByRole("button", { name: "不响应", exact: true }).click();
-    await h.getByText("护塔还剩 6 张。", { exact: true }).waitFor();
-    await photo(h, "barking-guarded-tower");
-    await turn("吠叫猫", "1");
-    await g.getByText("吠叫配对，需要保护", { exact: true }).waitFor();
-    assert.equal(
-      await g.getByRole("button", { name: "使用抵消", exact: true }).count(),
-      0,
-    );
-    await g.getByRole("button", { name: "使用保护", exact: true }).click();
-    await ti(h, "ek-draw").waitFor();
-    assert.equal(await g.getByLabel("放回位置").count(), 0);
-    await photo(g, "barking-pair-safe-receipt");
-    await turn("截牌", "1");
-    await g.getByRole("button", { name: "不响应", exact: true }).click();
-    await ti(h, "ek-draw").click();
-    await ti(g, "ek-draw").waitFor();
-    await g.getByRole("button", { name: "埋牌", exact: true }).click();
-    await g.getByText("本手有截牌标记", { exact: true }).waitFor();
-    assert.equal(await ti(g, "ek-play").isEnabled(), false);
-    await ti(g, "ek-draw").click();
-    await Promise.all(
-      [h, g].map((x) => x.getByLabel("仅自己可见的吠叫牌记录").waitFor()),
-    );
-    const intercepted = await h
-      .getByLabel("仅自己可见的吠叫牌记录")
-      .textContent();
-    await ti(h, "ek-draw").click();
-    await ti(g, "ek-draw").waitFor();
-    await g.getByRole("button", { name: "埋牌", exact: true }).click();
-    await ti(g, "ek-play").click();
-    await h.getByRole("button", { name: "不响应", exact: true }).click();
-    await g.getByLabel("放回位置").waitFor();
-    assert.equal(await h.getByLabel("放回位置").count(), 0);
-    assert.equal(
-      await h.getByLabel("仅自己可见的吠叫牌记录").textContent(),
-      intercepted,
-    );
-    await photo(g, "barking-private-bury");
-    await g.getByRole("button", { name: "秘密埋回", exact: true }).click();
-    await finish([h, g]);
-    await ti(h, "ek-again").click();
-    await ti(h, "ek-start").waitFor();
-    console.log(
-      "PASS real ordinary Barking: seal six, pair is uncounterable with no reinsert, draw intercepted; bury blocked while marked and private when legal",
-    );
-  }
 
   for (const [zi, enabled] of [
     ["zombie", process.env.EK_VERIFY_ZOMBIE],
@@ -1302,58 +1096,6 @@ try {
     );
   }
 
-  if (process.env.EK_VERIFY_RECIPE_FIVE === "1") {
-    stage =
-      "five real seats: compare independently sourced paper and web initial hands";
-    const names = ["配方甲", "配方乙", "配方丙", "配方丁", "配方戊"];
-    const tab = await Promise.all(names.map((name) => page(name, on.base)));
-    for (const p of [tab[0], tab[4]])
-      await p.setViewportSize({ width: 390, height: 844 });
-    const owner = tab[0];
-    await ordinaryEntry(owner);
-    await ti(owner, "ek-create").click();
-    await ti(owner, "ek-room").waitFor();
-    const fid = (await ti(owner, "ek-code").textContent())!.trim();
-    for (let i = 1; i < tab.length; i++) {
-      await hallJoin(tab[i], on.base, fid);
-      await ti(tab[i], "ek-sit").click();
-      await owner
-        .locator(".ek-seats")
-        .getByText(names[i], { exact: true })
-        .waitFor();
-    }
-    for (const [key, label, count] of [
-      ["sticky-five-paper", "五人纸册", 6],
-      ["sticky-fingers", "网页", 8],
-    ] as const) {
-      await ti(owner, "ek-edition").selectOption("recipe");
-      assert.equal(
-        await ti(owner, "ek-recipe")
-          .locator('option[value="attack-2-to-4-printable"]')
-          .count(),
-        0,
-      );
-      await ti(owner, "ek-recipe").selectOption(key);
-      await ti(owner, "ek-start").click();
-      await Promise.all(
-        tab.map((p) => waitTestText(p, "ek-active-recipe", label)),
-      );
-      for (const p of tab)
-        assert.equal(
-          await ti(p, "ek-hand").locator("button.ek-card-button").count(),
-          count,
-        );
-      await photo(tab[0], key + "-host-real");
-      await photo(tab[4], key + "-guest-real");
-      await finish(tab);
-      await ti(owner, "ek-again").click();
-      await ti(owner, "ek-start").waitFor();
-      assert.equal((await ti(owner, "ek-code").textContent())!.trim(), fid);
-    }
-    console.log(
-      "PASS true five-seat Sticky Fingers source split: paper six vs web eight, separately finished and replayed",
-    );
-  }
 
   if (process.env.EK_VERIFY_LEGACY === "1") {
     stage =
@@ -1621,6 +1363,218 @@ try {
     );
   }
 
+  if (process.env.EK_VERIFY_ASSIST === "1") {
+    stage = "first-release actual human, fixed response and bot";
+    const bh = await page("人机房主", on.base), bg = await page("计时房客", on.base);
+    for (const x of [bh, bg]) await x.setViewportSize({ width: 390, height: 844 });
+    const button = (x: Page, name: string) => x.getByRole("button", { name, exact: true });
+    const readVersion = async (x: Page) => Number(await ti(x, "ek-room").getAttribute("data-version"));
+    const clock = (x: Page) => ti(x, "ek-clock");
+    const deadline = async (x: Page) => Number(await clock(x).getAttribute("data-deadline"));
+    const hand = (x: Page) => ti(x, "ek-hand").locator("button").allTextContents();
+    await ordinaryEntry(bh);
+    await ti(bh, "ek-create").click();
+    await ti(bh, "ek-start").waitFor();
+    const id = (await ti(bh, "ek-code").textContent())!.trim();
+    const url = on.base + "/?game=ek&room=" + id;
+    await photo(bh, "first-release-bot-ordinary-lobby-host-390");
+    await ti(bh, "ek-add-bot").click();
+    await ti(bh, "ek-remove-bot").waitFor();
+    assert(await ti(bh, "ek-start").isEnabled());
+    await ti(bh, "ek-remove-bot").click();
+    await ti(bh, "ek-remove-bot").waitFor({ state: "detached" });
+    assert.equal(await ti(bh, "ek-start").isEnabled(), false);
+    await ti(bh, "ek-add-bot").click();
+    await ti(bh, "ek-remove-bot").waitFor();
+    await hallJoin(bg, on.base, id);
+    await ti(bg, "ek-sit").click();
+    await bh.locator(".ek-seats").getByText("计时房客", { exact: true }).waitFor();
+    assert.equal(await ti(bg, "ek-add-bot").count(), 0);
+    await photo(bg, "first-release-bot-ordinary-lobby-guest-390");
+    const modes = await ti(bh, "ek-edition").locator("option").evaluateAll(list => list.map(x => (x as HTMLOptionElement).value));
+    assert(!modes.includes("streaking") && !modes.includes("barking"));
+    await ti(bh, "ek-edition").selectOption("recipe");
+    assert.deepEqual(await ti(bh, "ek-recipe").locator("option").evaluateAll(list => list.map(x => (x as HTMLOptionElement).value)),
+      ["attack-2-to-4-printable", "lightning-kittens"]);
+    await ti(bh, "ek-edition").selectOption("original");
+    await ti(bh, "ek-start").click();
+    await Promise.all([bh, bg].map(x => ti(x, "ek-hand").waitFor()));
+
+    await stop(on.proc);
+    const path = join(on.root, "ek-preview-rooms", id + ".json");
+    const actual = JSON.parse(readFileSync(path, "utf8"));
+    const pile = actual.table.internal.pile as string[];
+    const [a, g, bot] = actual.table.privateZones.map((h: { cards: string[] }) => h.cards) as string[][];
+    const assets = [a, g, bot, pile];
+    const inventory = () => assets.flat().sort();
+    const stocks = inventory();
+    function moveCard(to: string[], at: number, card: string, skip: [string[], number][] = []) {
+      if (to[at] === card) return;
+      for (const from of assets) {
+        const i = from.findIndex((c, j) => c === card && !skip.some(([z, k]) => z === from && k === j));
+        if (i < 0) continue;
+        [to[at], from[i]] = [from[i], to[at]];
+        return;
+      }
+      assert.fail(card + " not in rightful inventory");
+    }
+    assert.deepEqual(actual.table.seats.map((seat: { bot?: boolean }) => !!seat.bot), [false, false, true]);
+    moveCard(a, 1, "request");
+    moveCard(a, 2, "request", [[a, 1]]);
+    moveCard(bot, 1, "block");
+    moveCard(bot, 2, "recover", [[bot, 0]]);
+    for (const i of bot.flatMap((c, i) => c === "block" && i !== 1 ? [i] : [])) {
+      const p = pile.findIndex(c => !["block", "hazard", "recover"].includes(c));
+      assert(p >= 0);
+      [bot[i], pile[p]] = [pile[p], bot[i]];
+    }
+    moveCard(pile, 2, "hazard");
+    const otherHazard = pile.findIndex((c, i) => i < 2 && c === "hazard");
+    if (otherHazard >= 0) {
+      const k = pile.findIndex((c, i) => i > 2 && c !== "hazard");
+      assert(k > 2);
+      [pile[otherHazard], pile[k]] = [pile[k], pile[otherHazard]];
+    }
+    assert.deepEqual(inventory(), stocks);
+    writeFileSync(path, JSON.stringify(actual));
+    on = await service(true, on.port, on.root);
+
+    let delayNextMs = 0, delayed = 0;
+    await bg.routeWebSocket("**/socket.io/**", ws => {
+      const remote = ws.connectToServer();
+      ws.onMessage(payload => {
+        if (typeof payload === "string" && payload.includes('"ek:act"') && delayNextMs) {
+          const delay = delayNextMs;
+          delayNextMs = 0; delayed++;
+          setTimeout(() => remote.send(payload), delay);
+        } else remote.send(payload);
+      });
+    });
+    await Promise.all([bh, bg].map(x => x.goto(url, { waitUntil: "domcontentloaded" })));
+    await Promise.all([bh, bg].map(x => ti(x, "ek-hand").waitFor()));
+    const observer = await page("只看时钟", url);
+    await clock(observer).waitFor();
+    assert.equal(await ti(observer, "ek-hand").count(), 0);
+    const startUntil = await deadline(bh);
+    await bg.reload({ waitUntil: "domcontentloaded" });
+    await clock(bg).waitFor();
+    assert.equal(await deadline(bg), startUntil);
+    assert.equal(await deadline(observer), startUntil);
+    async function favor() {
+      await button(bh, "要牌").first().click();
+      await bh.getByLabel("目标", { exact: true }).selectOption("2");
+      await ti(bh, "ek-play").click();
+      await button(bg, "不响应").waitFor();
+    }
+    await favor();
+    const firstUntil = await deadline(bh);
+    assert.equal(await deadline(bg), firstUntil);
+    assert.equal(await deadline(observer), firstUntil);
+    await button(bg, "不响应").click();
+    await button(bh, "不响应").waitFor();
+    assert((await deadline(bh)) > firstUntil);
+    await photo(bh, "first-release-bot-counter-390");
+    await button(bh, "不响应").click();
+    await button(bg, "不响应").click();
+    await ti(bh, "ek-draw").waitFor();
+
+    await favor();
+    const nextUntil = await deadline(bg);
+    assert.equal(await deadline(bh), nextUntil);
+    assert.equal(await deadline(observer), nextUntil);
+    await photo(bg, "first-release-responsive-countdown-390");
+    await bg.waitForFunction(until => Date.now() >= until - 1_100, nextUntil, { timeout: 19_000 });
+    delayNextMs = 2_100;
+    await button(bg, "不响应").click();
+    await bg.getByText("牌桌已更新", { exact: true }).waitFor({ timeout: 8_000 });
+    assert.equal(delayed, 1);
+    await ti(bh, "ek-draw").waitFor();
+    // A private donation changed the host's own count once; no spectator hand.
+    assert.equal((await hand(bh)).length, 7);
+    assert.equal((await hand(bg)).length, 8);
+    assert.equal(await ti(observer, "ek-hand").count(), 0);
+    assert.equal((await observer.locator("body").textContent())!.includes("秘密插入位置"), false);
+
+    const startMark = await readVersion(bh);
+    await ti(bh, "ek-draw").click();
+    await ti(bg, "ek-draw").click();
+    await bh.waitForFunction(ver => +(document.querySelector('[data-testid="ek-room"]')?.getAttribute("data-version") ?? 0) >= ver + 5,
+      startMark, { timeout: 12_000 });
+    await ti(bh, "ek-draw").waitFor();
+    assert.equal(await bh.getByLabel("放回位置").count(), 0);
+    assert.equal(await bg.getByLabel("放回位置").count(), 0);
+    assert.equal(await observer.getByLabel("放回位置").count(), 0);
+    assert.equal((await hand(bh)).length, 8);
+    await photo(bh, "first-release-bot-inserted-private-390");
+    const untouchedUntil = await deadline(bh);
+    const stableVersion = await readVersion(observer);
+    await Promise.all([bh, bg].map(x => x.goto(on.base, { waitUntil: "domcontentloaded" })));
+    await observer.waitForFunction(() => document.querySelector('[data-testid="ek-clock"]')?.getAttribute("data-deadline") === "paused");
+    await delays(1_600);
+    assert.equal(await readVersion(observer), stableVersion);
+    await bh.goto(url, { waitUntil: "domcontentloaded" });
+    await ti(bh, "ek-draw").waitFor();
+    assert.equal(await readVersion(bh), stableVersion);
+    assert((await deadline(bh)) >= untouchedUntil + 1_000);
+    assert((await deadline(bh)) <= Date.now() + 90_000);
+    assert((await bh.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)));
+    assert((await bg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)));
+    console.log("PASS real ordinary mobile: host-only bots, fixed shared response time, bot Nope + private give/defuse/reinsert, weak-network late pass once, observer privacy, all-humans pause and same-room refresh");
+
+    stage = "real PartyShell optional bot, same mother and no bot awards";
+    const bp = await page("仅一真人派对", on.base + "/?party=new");
+    await bp.setViewportSize({ width: 390, height: 844 });
+    await bp.locator(".party-lobby").waitFor();
+    const mother = new URL(bp.url()).searchParams.get("party")!;
+    const pToken = await bp.evaluate(c => localStorage.getItem("party:" + c), mother);
+    assert(pToken);
+    await bp.locator('.party-games button[data-game="ek"]').click();
+    const selector = bp.locator('.party-detail input[type="checkbox"]');
+    assert(await selector.isChecked());
+    await bp.locator(".party-start-button").click();
+    await brief(bp);
+    await ti(bp, "ek-start").waitFor();
+    const kid = (await ti(bp, "ek-code").textContent())!.trim();
+    assert(await ti(bp, "ek-start").isEnabled());
+    assert.equal(await ti(bp, "ek-remove-bot").count(), 1);
+    await photo(bp, "first-release-party-bot-lobby-host-390");
+    await ti(bp, "ek-edition").selectOption("recipe");
+    await ti(bp, "ek-recipe").selectOption("lightning-kittens");
+    await ti(bp, "ek-start").click();
+    await ti(bp, "ek-hand").waitFor();
+    assert.equal((await hand(bp)).length, 2);
+    await photo(bp, "first-release-party-bot-board-host-390");
+    await finish([bp]);
+    await bp.locator("details.party-result > summary").waitFor();
+    await photo(bp, "first-release-party-bot-finish-host-390");
+    const summary = (await rpc(on.base, s => s.timeout(4000).emitWithAck("party:sync", { code: mother, token: pToken }))) as {
+      ok: boolean, snapshot: { members: {name: string,id: string}[]; status: { awards: Record<string,number>; seatMemberIds: string[] } }
+    };
+    assert(summary.ok && summary.snapshot.status.awards);
+    assert.equal(summary.snapshot.members.length, 1);
+    assert.deepEqual(summary.snapshot.status.seatMemberIds, summary.snapshot.members.map(x => x.id));
+    assert.deepEqual(Object.keys(summary.snapshot.status.awards), summary.snapshot.members.map(x => x.id));
+    await bp.locator("details.party-result > summary").click();
+    await button(bp, "同一批人再来").click();
+    await brief(bp);
+    await ti(bp, "ek-start").waitFor();
+    assert.notEqual((await ti(bp, "ek-code").textContent())!.trim(), kid);
+    assert.equal(new URL(bp.url()).searchParams.get("party"), mother);
+    assert.equal(await ti(bp, "ek-remove-bot").count(), 1);
+    console.log("PASS actual PartyShell bot fill, human-only mother room awards, same-party replay, bot retained");
+    stage = "actual 90-second default draw and returning hand";
+    const liveUntil = await deadline(bh);
+    await bh.waitForFunction(ver => +(document.querySelector('[data-testid="ek-room"]')?.getAttribute("data-version") ?? 0) > ver,
+      stableVersion, { timeout: Math.max(10_000, liveUntil - Date.now() + 8_000) });
+    assert(Date.now() >= liveUntil - 1_000);
+    await bh.getByText(/已替人机房主处理一步/).waitFor();
+    await bg.goto(url, { waitUntil: "domcontentloaded" });
+    await ti(bg, "ek-hand").waitFor();
+    await photo(bh, "first-release-timeout-after-90s-host-390");
+    console.log("PASS actual unshortened 90-second human deadline executes one normal server draw");
+    await Promise.all([bh, bg, bp, observer].map(x => x.context().close()));
+  }
+
   stage = "party one-seat lobby and real child locator";
   const p = await page("派房主", on.base + "/?party=new");
   await p.locator(".party-lobby").waitFor();
@@ -1628,10 +1582,9 @@ try {
   assert(parent);
   await p.locator('.party-games button[data-game="ek"]').click();
   await p.locator(".party-detail").waitFor();
-  assert.equal(
-    await p.locator('.party-detail input[type="checkbox"]').count(),
-    0,
-  );
+  const optionalBot = p.locator('.party-detail input[type="checkbox"]');
+  assert.equal(await optionalBot.count(), 1);
+  await optionalBot.setChecked(false);
   await photo(p, "party-detail");
   await p.locator(".party-detail .party-start-button").click();
   await brief(p);
@@ -1709,41 +1662,7 @@ try {
     );
   }
 
-  if (process.env.EK_VERIFY_STREAKING === "1") {
-    stage = "real PartyShell independent Streaking mode";
-    await ti(p, "ek-edition").selectOption("streaking");
-    await ti(p, "ek-start").click();
-    await Promise.all([p, pg].map((x) => ti(x, "ek-hand").waitFor()));
-    await p.getByText("裸奔 · 2023", { exact: true }).waitFor();
-    await finish([p, pg]);
-    await p.locator("details.party-result > summary").click();
-    await p.getByRole("button", { name: "同一批人再来", exact: true }).click();
-    await brief(p);
-    await ti(p, "ek-start").waitFor();
-    assert.equal(new URL(p.url()).searchParams.get("party"), parent);
-    assert.equal(await ti(waiting, "ek-hand").count(), 0);
-    console.log(
-      "PASS real PartyShell Streaking mode deals rolls independently and settles in the same party",
-    );
-  }
 
-  if (process.env.EK_VERIFY_BARKING === "1") {
-    stage = "real PartyShell independent Barking mode";
-    await ti(p, "ek-edition").selectOption("barking");
-    await ti(p, "ek-start").click();
-    await Promise.all([p, pg].map((x) => ti(x, "ek-hand").waitFor()));
-    await p.getByText("吠叫 · 2023", { exact: true }).waitFor();
-    await finish([p, pg]);
-    await p.locator("details.party-result > summary").click();
-    await p.getByRole("button", { name: "同一批人再来", exact: true }).click();
-    await brief(p);
-    await ti(p, "ek-start").waitFor();
-    assert.equal(new URL(p.url()).searchParams.get("party"), parent);
-    assert.equal(await ti(waiting, "ek-hand").count(), 0);
-    console.log(
-      "PASS real PartyShell Barking mode deals, finishes, and replays independently",
-    );
-  }
 
   for (const [zi, enabled, badge] of [
     ["zombie", process.env.EK_VERIFY_ZOMBIE, "独立复归 · 2025"],
