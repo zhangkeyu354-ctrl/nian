@@ -100,6 +100,7 @@ async function service(enabled: boolean, port?: number, root?: string) {
         ASSET_CDN_BASE: "off",
         RENDER_EXTERNAL_URL: "",
         DBD_DATA_DIR: join(root, "rooms"),
+        EK_DATA_DIR: join(root, "ek-rooms"),
         DBD_WEB_DIR: join(process.cwd(), "dist/web"),
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -541,7 +542,7 @@ try {
       });
     })) as { ok: boolean; error: string };
     assert(!invalidSetup.ok);
-    assert.match(invalidSetup.error, /暂不叠加/);
+    assert.equal(invalidSetup.error, "短局和双炸弹猫暂不能同时选");
     await ti(h, "ek-edition").selectOption("imploding");
     await h.getByLabel("开局玩法").selectOption("dualRisk");
     await ti(h, "ek-start").click();
@@ -552,7 +553,7 @@ try {
     await stop(on.proc);
     // Reorder only an actual local QA match, after it was dealt normally and
     // while the server is closed. Inventory, seats, tokens and turn are intact.
-    const file = join(on.root, "ek-preview-rooms", code + ".json");
+    const file = join(on.root, "ek-rooms", code + ".json");
     const saved = JSON.parse(readFileSync(file, "utf8"));
     assert.equal(saved.table.internal.edition, "imploding");
     assert.equal(saved.table.internal.dualRisk, true);
@@ -630,7 +631,7 @@ try {
     const zw = await page("复归看客", on.base + "/?game=ek&room=" + zcode);
     await ti(zw, "ek-watcher").waitFor();
     await stop(on.proc);
-    const file = join(on.root, "ek-preview-rooms", zcode + ".json");
+    const file = join(on.root, "ek-rooms", zcode + ".json");
     const saved = JSON.parse(readFileSync(file, "utf8"));
     assert.equal(saved.table.internal.edition, zi);
     const pile = saved.table.internal.pile as string[];
@@ -807,7 +808,7 @@ try {
     await ti(h, "ek-start").click();
     await Promise.all([h, g].map((p) => ti(p, "ek-hand").waitFor()));
     await stop(on.proc);
-    const file = join(on.root, "ek-preview-rooms", code + ".json");
+    const file = join(on.root, "ek-rooms", code + ".json");
     const saved = JSON.parse(readFileSync(file, "utf8"));
     assert.equal(saved.table.internal.edition, "goodEvil");
     const pile = saved.table.internal.pile as string[];
@@ -998,7 +999,7 @@ try {
       );
     assert.equal(await ti(watcher, "ek-hand").count(), 0);
     await stop(on.proc);
-    const file = join(on.root, "ek-preview-rooms", code + ".json");
+    const file = join(on.root, "ek-rooms", code + ".json");
     const saved = JSON.parse(readFileSync(file, "utf8"));
     const pile = saved.table.internal.pile as string[];
     assert.equal(saved.table.internal.recipe.id, "black-hole-duo-printable");
@@ -1089,7 +1090,7 @@ try {
     await ti(la, "ek-start").click();
     await Promise.all(tabs.map((p) => ti(p, "ek-hand").waitFor()));
     await stop(on.proc);
-    const file = join(on.root, "ek-preview-rooms", legacyCode + ".json");
+    const file = join(on.root, "ek-rooms", legacyCode + ".json");
     const saved = JSON.parse(readFileSync(file, "utf8"));
     const pile = saved.table.internal.pile as string[];
     const hands = saved.table.privateZones.map(
@@ -1261,7 +1262,7 @@ try {
     await ti(oa, "ek-start").click();
     await Promise.all([oa, ob, oc].map((p) => ti(p, "ek-hand").waitFor()));
     await stop(on.proc);
-    const file = join(on.root, "ek-preview-rooms", current + ".json");
+    const file = join(on.root, "ek-rooms", current + ".json");
     const saved = JSON.parse(readFileSync(file, "utf8"));
     const pile = saved.table.internal.pile as string[];
     const [a, b, c] = saved.table.privateZones.map(
@@ -1370,7 +1371,7 @@ try {
     await Promise.all([bh, bg].map(x => ti(x, "ek-hand").waitFor()));
 
     await stop(on.proc);
-    const path = join(on.root, "ek-preview-rooms", id + ".json");
+    const path = join(on.root, "ek-rooms", id + ".json");
     const actual = JSON.parse(readFileSync(path, "utf8"));
     const pile = actual.table.internal.pile as string[];
     const [a, g, bot] = actual.table.privateZones.map((h: { cards: string[] }) => h.cards) as string[][];
