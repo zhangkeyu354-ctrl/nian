@@ -427,7 +427,28 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         throw error;
       }
     });
-    handle("party:leave", req => { const { room, member } = auth(req); room.members = room.members.filter(m => m !== member); if (room.hostId === member.id) room.hostId = room.members.find(m => m.online)?.id ?? room.members[0]?.id ?? ""; (socket.data.voiceLeave as (() => void) | undefined)?.(); sockets.delete(member.id); socket.leave("party:" + room.code); attached = null; store.save(room); publish(room); return {}; });
+    handle("party:leave", req => { const { room, member } = auth(req);
+      // 炸弹猫子桌还在候场时，主动退出派对要同时让出子桌座位，否则剩下的人因「有人不在」开不了局。
+      // 只对 ek 生效；牌局进行中退出仍按原样保留座位由系统代打。
+      const status = room.status, seat = member.activeSeat;
+      if (status.type === "IN_GAME" && status.game === "ek" && seat?.game === status.game && seat.code === status.code) {
+        const hook = store.adapters.get(status.game)?.preparePartyKick;
+        let transaction: ReturnType<NonNullable<typeof hook>> | undefined;
+        try { settle(room); transaction = hook?.(seat, !!(room.status as typeof status).awards); } catch { transaction = undefined; }
+        if (transaction) {
+          const settled = room.status as typeof status;
+          const before = { members: room.members, status: room.status, version: room.version, updatedAt: room.updatedAt };
+          const rest = room.members.filter(m => m !== member);
+          if (transaction.returnToLobby) { room.members = rest.map(m => { const { activeSeat, ...kept } = m; return kept; }); room.status = { type: "LOBBY" }; }
+          else { room.members = rest; room.status = { ...settled, seatMemberIds: settled.seatMemberIds.filter(id => id !== member.id), briefed: settled.briefed?.filter(id => id !== member.id) }; }
+          if (room.hostId === member.id) room.hostId = room.members.find(m => m.online)?.id ?? room.members[0]?.id ?? "";
+          try { store.save(room); } catch (error) { Object.assign(room, before); transaction.rollback(); throw error; }
+          transaction.commit();
+          (socket.data.voiceLeave as (() => void) | undefined)?.(); sockets.delete(member.id); socket.leave("party:" + room.code); attached = null;
+          publish(room); return {};
+        }
+      }
+      room.members = room.members.filter(m => m !== member); if (room.hostId === member.id) room.hostId = room.members.find(m => m.online)?.id ?? room.members[0]?.id ?? ""; (socket.data.voiceLeave as (() => void) | undefined)?.(); sockets.delete(member.id); socket.leave("party:" + room.code); attached = null; store.save(room); publish(room); return {}; });
     socket.on("disconnect", () => { if (!attached) return; const room = store.rooms.get(attached.code); const member = room?.members.find(m => m.id === attached!.id); if (room && member && sockets.get(member.id) === socket) { sockets.delete(member.id); member.online = false; member.offlineAt = Date.now(); store.save(room); publish(room); } });
   });
   return store;

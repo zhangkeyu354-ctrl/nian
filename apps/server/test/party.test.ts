@@ -233,3 +233,32 @@ it("同名加入先问本人：不自动发起认领，换名字加入或在线�
   await new Promise(resolve => setTimeout(resolve, 100));
   expect(offered).toBe(false);
 });
+
+it("leaving the party from a waiting EK child gives up that child seat so the rest can start", async () => {
+  const removed: string[] = [];
+  let live = false;
+  const { client, store } = await setup({
+    game: "ek", min: 2, max: 5, result: () => null,
+    start(members) { return { code: "EKCH", seats: members.map((_, i) => ({ token: `ek-${i}`, playerId: `ek-seat-${i}` })) }; },
+    preparePartyKick(seat) {
+      if (live) throw Error("牌局进行中，暂不能移除已入座玩家");
+      return { commit() { removed.push(seat.playerId); }, rollback() {} };
+    },
+  });
+  const a = await client(), b = await client(), c = await client();
+  const host = await emit(a, "party:create", { name: "甲" });
+  const second = await emit(b, "party:join", { code: host.code, name: "乙" });
+  const third = await emit(c, "party:join", { code: host.code, name: "丙" });
+  expect((await emit(a, "party:start", { code: host.code, token: host.token, game: "ek" })).ok).toBe(true);
+  expect((await emit(c, "party:pause", { code: host.code, token: third.token, gameCode: "EKCH" })).ok).toBe(true);
+  expect((await emit(c, "party:leave", { code: host.code, token: third.token })).ok).toBe(true);
+  expect(removed).toEqual(["ek-seat-2"]);
+  const room = store.get(host.code);
+  expect(room.members.map(m => m.name)).toEqual(["甲", "乙"]);
+  expect(room.status).toMatchObject({ type: "IN_GAME", game: "ek", code: "EKCH", seatMemberIds: [host.memberId, second.memberId] });
+  // 已开局：退出派对只离开派对，座位留给系统代打，不改子桌。
+  live = true;
+  expect((await emit(b, "party:leave", { code: host.code, token: second.token })).ok).toBe(true);
+  expect(removed).toEqual(["ek-seat-2"]);
+  expect(store.get(host.code).members.map(m => m.name)).toEqual(["甲"]);
+});
