@@ -96,6 +96,7 @@ type Saved = { name: string; claimKey: string; token?: string; playerId?: string
 const loadSeat = (code: string): Saved | null => { try { return JSON.parse(localStorage.getItem(`wt-seat-${code}`) ?? "null"); } catch { return null; } };
 const saveSeat = (code: string, s: Saved) => { try { localStorage.setItem(`wt-seat-${code}`, JSON.stringify(s)); } catch { /* private mode */ } };
 const ERR: Record<string, string> = {
+  TOO_MANY_ROOMS: "服务器上的房间太多了，请稍后再试。",
   ROOM_FULL: "房间已满", ALREADY_STARTED: "游戏已开始，只能观战", NOT_READY: "还有人没准备", NEED_FOUR_PLAYERS: "至少需要4人", HOST_ONLY: "只有房主可以开始",
   NOT_YOUR_TURN: "还没轮到你", DRAW_AFTER_PLAY: "出过牌后不能再抽牌", MUST_DRAW_OR_PLAY: "请先抽2张或至少出1张牌", ALIBI_LIMIT: "辩护最多移除3点指控",
   BAD_ALIBI_SELECTION: "请选择要移除的红牌", SELECT_ONE_BLUE_CARD: "请选择一张蓝牌", ALREADY_MATCHED: "对方已有情侣牌", NEED_THREE_LIVING_PLAYERS: "存活玩家不足3人，不能使用此牌",
