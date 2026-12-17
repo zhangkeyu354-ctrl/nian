@@ -370,6 +370,7 @@ const http = createServer((req, res) => {
       ["di", () => has(diStore.rooms)],
       ["ll", () => has(llStore.rooms)],
       ["scout", () => has(scoutStore.rooms)],
+      ["itb", () => has(itbStore.rooms)],
     ];
     games.push(["ek", c => ekStore.locate(c, token)]);
     // 派对房里正在玩的游戏房号：带回派对房，不要单独进游戏（否则会被当成新玩家，多出第二、第三个自己）
@@ -404,6 +405,7 @@ const http = createServer((req, res) => {
     if (has(diStore.rooms)) games.push("di");
     if (has(llStore.rooms)) games.push("ll");
     if(has(scoutStore.rooms)) games.push("scout");
+    if (has(itbStore.rooms)) games.push("itb");
     if (ekStore.findOrdinary(up)) games.push("ek");
     const ekParty = ekParent(up);
     res.end(JSON.stringify({ code: up, games,
