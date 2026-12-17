@@ -392,10 +392,11 @@ export function attachEkPreview(
     r.onlineHumans === 0 && (!r.party || !partyOwnsRoom(io, game, id));
   function create(party: boolean) {
     if (rooms.size >= config.maxRooms) {
-      // Full: reclaim the longest-untouched table that nobody is sitting at.
+      // 满房也不能提前丢掉暂离保座的牌局；进行中桌到期后由定时器清理。
       let oldest: PrivateTable<Hand> | undefined;
       for (const [id, r] of rooms)
-        if (disposable(id, r) && (!oldest || (touched.get(id) ?? 0) < (touched.get(oldest.code) ?? 0)))
+        if (r.phase !== "playing" && disposable(id, r) &&
+            (!oldest || (touched.get(id) ?? 0) < (touched.get(oldest.code) ?? 0)))
           oldest = r;
       if (oldest) drop(oldest);
     }

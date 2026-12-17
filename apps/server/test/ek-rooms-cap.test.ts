@@ -57,3 +57,43 @@ it("满员且每个房都有人在线时，提示房间已满而不是报错", a
   expect(third.r.ok).toBe(false);
   expect(third.r.error).toBe("房间已满，请稍后再开");
 });
+
+async function disconnectWhilePlaying(open: Awaited<ReturnType<typeof setup>>["open"]) {
+  const { s, r } = await open("保座玩家");
+  expect(r.ok).toBe(true);
+  const act = (version: number, command: object) =>
+    s.timeout(2000).emitWithAck("ek:act", { code: r.code, version, command });
+  const added = await act(r.snapshot.version, { type: "ADD_BOT" });
+  expect(added.ok).toBe(true);
+  const started = await act(added.snapshot.version, {
+    type: "START", options: { edition: "original", starter: 0 },
+  });
+  expect(started.snapshot.phase).toBe("playing");
+  s.disconnect();
+  await wait(100);
+  return { code: r.code, token: r.token, cards: started.snapshot.privateZone.cards };
+}
+
+it("满房先腾空候场，保留刚断线的进行中牌桌及手牌", async () => {
+  const { store, open } = await setup(2);
+  const playing = await disconnectWhilePlaying(open);
+  const waiting = await open("空候场");
+  waiting.s.disconnect();
+  await wait(100);
+  const newcomer = await open("新房主");
+  expect(newcomer.r.ok).toBe(true);
+  expect(store.rooms.has(waiting.r.code)).toBe(false);
+  const room = store.rooms.get(playing.code);
+  expect(room?.phase).toBe("playing");
+  expect(room?.view(playing.token).privateZone?.cards).toEqual(playing.cards);
+  expect(store.rooms.size).toBe(2);
+});
+
+it("没有可腾的席位时，满房不删除暂离保座的对局", async () => {
+  const { store, open } = await setup(1);
+  const playing = await disconnectWhilePlaying(open);
+  const newcomer = await open("新房主");
+  expect(newcomer.r.ok).toBe(false);
+  expect(newcomer.r.error).toBe("房间已满，请稍后再开");
+  expect(store.rooms.get(playing.code)?.phase).toBe("playing");
+});
