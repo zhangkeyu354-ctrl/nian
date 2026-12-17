@@ -430,7 +430,7 @@ try {
     });
   })) as { ok: boolean; error: string };
   assert.equal(denied.ok, false);
-  assert.match(denied.error, /只开放/);
+  assert.match(denied.error, /暂不开放/);
   await ti(h, "ek-start").click();
   await Promise.all([h, g].map((p) => ti(p, "ek-hand").waitFor()));
   assert.equal(await ti(watcher, "ek-hand").count(), 0);

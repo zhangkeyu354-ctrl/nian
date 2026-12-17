@@ -9,7 +9,11 @@ import { mkdirSync } from "node:fs";
 const base = process.env.ENTRY_TEST_URL ?? "http://127.0.0.1:3400";
 const out = process.env.EVIDENCE;
 if (out) mkdirSync(out, { recursive: true });
-const sizes: Array<[number, number]> = [[390, 844], [390, 753], [375, 603], [360, 640], [414, 896], [844, 390], [1366, 768]];
+const allSizes: Array<[number, number]> = [[390, 844], [390, 753], [375, 603], [360, 640], [414, 896], [844, 390], [1366, 768]];
+// EK_SIZES=390x753,360x640 只查指定尺寸
+const sizes = process.env.EK_SIZES
+  ? process.env.EK_SIZES.split(",").map(x => x.split("x").map(Number) as [number, number])
+  : allSizes;
 const edition = process.env.EK_EDITION;
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME, args: ["--no-sandbox"] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -79,9 +83,13 @@ async function check(tag: string) {
     // 手牌：每张牌的牌名角标不能被下一张盖住
     for (const c of document.querySelectorAll<HTMLElement>("[data-testid=ek-hand] button")) {
       const r = c.getBoundingClientRect(); if (r.right < 0 || r.left > vw || r.bottom < 0 || r.top > vh) continue;
+      // 横滑手牌栏里滑出可视范围的牌不算被挡
+      let sc = c.parentElement;
+      while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowX)) sc = sc.parentElement;
+      if (sc) { const b = sc.getBoundingClientRect(); if (r.left < b.left - 1 || r.right > b.right + 1) continue; }
       const x = r.left + Math.min(18, r.width * .2), y = r.top + Math.min(16, r.height * .1);
       const t = document.elementFromPoint(x, y);
-      if (t && !c.contains(t)) { res.push(`${tag} 手牌左上角被挡: ${name(c)}`); break; }
+      if (t && !c.contains(t)) { res.push(`${tag} 手牌左上角被挡: ${name(c)} ← ${t.className.toString().slice(0,30)}`); break; }
     }
     if (document.documentElement.scrollWidth > vw + 1) res.push(`${tag} 页面横向溢出 ${document.documentElement.scrollWidth}`);
     scrollTo(0, 0);
@@ -110,6 +118,7 @@ await ti("ek-room").waitFor();
 if (edition) { await ti("ek-edition").selectOption(edition); await p.waitForTimeout(300); }
 for (let i = 0; i < Number(process.env.EK_BOTS ?? 4); i++) { await ti("ek-add-bot").click(); await p.waitForTimeout(250); }
 await p.waitForTimeout(400);
+if (process.env.EK_RECIPE) { await ti("ek-recipe").selectOption(process.env.EK_RECIPE); await p.waitForTimeout(300); }
 await sweep("候场房主");
 await ti("ek-start").click();
 await ti("ek-hand").waitFor();
@@ -133,7 +142,7 @@ if (process.env.EK_PROBE) {
 }
 /** 当前提示的标题，作为「画面种类」。 */
 const head = () => p.evaluate(() => (document.querySelector(".ek-feedback b") as HTMLElement | null)?.innerText?.trim() ?? "");
-const deadline = Date.now() + 6 * 60_000;
+const deadline = Date.now() + Number(process.env.EK_MINUTES ?? 6) * 60_000;
 while (Date.now() < deadline) {
   if (await ti("ek-result").isVisible().catch(() => false)) break;
   const h = await head();
@@ -143,7 +152,9 @@ while (Date.now() < deadline) {
   const primary = p.locator(".ek-commit button.ek-primary:not([disabled]), .ek-commit button.ek-risk:not([disabled])");
   const draw = ti("ek-draw");
   try {
-    if (/摸到了炸弹猫|放回|交出|重排|底牌|顶牌|复归|弃牌/.test(h) && await primary.count()) {
+    const confirm = p.getByRole("dialog").getByRole("button", { name: /^确认/ });
+    if (await confirm.count() && await confirm.first().isVisible()) { await confirm.first().click(); await p.waitForTimeout(500); continue; }
+    if (await primary.count()) {
       // 放回位置等需要先选的，选第一个可选项
       const pick = p.locator(".ek-commit select").first();
       if (await pick.count()) { const v = await pick.locator("option").nth(1).getAttribute("value").catch(() => null); if (v !== null) await pick.selectOption(v); }
@@ -156,7 +167,7 @@ while (Date.now() < deadline) {
       let played = false;
       for (let i = 0; i < n && !played; i++) {
         const label = (await cards.nth(i).getAttribute("aria-label")) ?? "";
-        if (!/攻击|跳过|洗牌|预见未来|索要/.test(label)) continue;
+        if (!/攻击|跳过|洗牌|预见|索要|反转|从底部摸|深挖|复写|末日|底牌抉择|窥察|改变/.test(label)) continue;
         await cards.nth(i).click();
         await p.waitForTimeout(150);
         await sweep("已选-" + label.replace(/[^一-龥]/g, "").slice(0, 4));
@@ -174,7 +185,10 @@ while (Date.now() < deadline) {
   await p.waitForTimeout(700);
 }
 if (await ti("ek-result").isVisible().catch(() => false)) await sweep("结算");
-else found.push("6 分钟内没打完一局（可能卡住）");
+else {
+  found.push("6 分钟内没打完一局（可能卡住）：最后画面「" + await head() + "」");
+  if (out) await p.screenshot({ path: `${out}/未打完-最后画面.png` });
+}
 found.push(...errors);
 console.log("看过的画面：" + [...seen].join("、"));
 console.log(found.length ? found.join("\n") : "无遮挡、无截断、无溢出");

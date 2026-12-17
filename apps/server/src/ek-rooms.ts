@@ -106,7 +106,7 @@ function allowedSave(d: TableData<Hand>) {
       : stock.recipe === undefined)
   );
 }
-function rules(): TableRules<Hand> {
+export function ekRules(): TableRules<Hand> {
   return {
     ...base,
     waitingSeat: thresholdWaitingSeat,
@@ -200,7 +200,7 @@ function rules(): TableRules<Hand> {
             ["edition", "starter", "short", "dualRisk", "recipe"].includes(k),
           ) &&
           isReleaseEdition(raw.edition),
-        "此开发桌只开放已核证的独立规则档",
+        "这个版本暂不开放",
       );
       const { edition, starter, short, dualRisk, recipe } = raw;
       const { title, min, max } = siteEditions[edition];
@@ -221,7 +221,7 @@ function rules(): TableRules<Hand> {
             (!dualRisk || allowsDoubleRisk(edition, n))),
         "双炸弹猫只适用于内爆扩展双人局",
       );
-      need(!short || !dualRisk, "开发桌暂不叠加短局和双炸弹猫两项玩法");
+      need(!short || !dualRisk, "短局和双炸弹猫暂不能同时选");
       need(
         edition === "recipe"
           ? releaseRecipeStock(recipe, n)
@@ -233,6 +233,8 @@ function rules(): TableRules<Hand> {
   };
 }
 
+/** A waiting or finished table with nobody online is closed after this. */
+export const ABANDONED_MS = 30 * 60_000;
 export function attachEkPreview(
   io: Server,
   directory: string,
@@ -249,7 +251,7 @@ export function attachEkPreview(
     string,
     { code: string; name: string; token: string; at: number }
   >();
-  const tableRules = rules();
+  const tableRules = ekRules();
   const clocks = new Map<string, Clock>();
   const attempted = new Map<string, { key: string; seat: number; version: number }>();
   function timing(r: PrivateTable<Hand>, now: number) {
@@ -382,8 +384,22 @@ export function attachEkPreview(
     rooms.set(code, r);
     return r;
   }
+  // Nobody online: a table still in play keeps its seats for the full idle
+  // period, but a waiting or finished one is only an abandoned lobby.
+  const idleLimit = (r: PrivateTable<Hand>) =>
+    r.phase === "playing" ? config.idleMs : Math.min(config.idleMs, ABANDONED_MS);
+  const disposable = (id: string, r: PrivateTable<Hand>) =>
+    r.onlineHumans === 0 && (!r.party || !partyOwnsRoom(io, game, id));
   function create(party: boolean) {
-    need(rooms.size < config.maxRooms, "开发牌桌已满，请稍候");
+    if (rooms.size >= config.maxRooms) {
+      // Full: reclaim the longest-untouched table that nobody is sitting at.
+      let oldest: PrivateTable<Hand> | undefined;
+      for (const [id, r] of rooms)
+        if (disposable(id, r) && (!oldest || (touched.get(id) ?? 0) < (touched.get(oldest.code) ?? 0)))
+          oldest = r;
+      if (oldest) drop(oldest);
+    }
+    need(rooms.size < config.maxRooms, "房间已满，请稍后再开");
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let code: string;
     do {
@@ -460,7 +476,8 @@ export function attachEkPreview(
           !allowedSave(d.table) ||
           (d.table.party
             ? !partyOwnsRoom(io, game, code)
-            : Date.now() - d.savedAt > config.idleMs)
+            : Date.now() - d.savedAt >
+              (d.table.phase === "playing" ? config.idleMs : Math.min(config.idleMs, ABANDONED_MS)))
         )
           continue;
         build(code, d.table.party, d);
@@ -474,11 +491,7 @@ export function attachEkPreview(
     for (const [id, r] of rooms) {
       try {
         if (r.party && !partyOwnsRoom(io, game, id)) publish(r);
-        if (
-          r.onlineHumans === 0 &&
-          (!r.party || !partyOwnsRoom(io, game, id)) &&
-          now - (touched.get(id) ?? now) >= config.idleMs
-        )
+        if (disposable(id, r) && now - (touched.get(id) ?? now) >= idleLimit(r))
           drop(r);
         else if (r.sweepOrdinaryHost(now)) publish(r);
       } catch {

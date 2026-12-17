@@ -175,6 +175,19 @@ export function EkTable({
   } | null>(null);
   const [sending, setSending] = useState<Command | null>(null);
   const inFlight = useRef(false);
+  // 手牌栏超过半屏时不再吸底，否则会盖住牌堆张数；改为整页往下滑。
+  const dockRef = useRef<HTMLElement | null>(null);
+  const [dockTall, setDockTall] = useState(false);
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setDockTall(innerWidth <= 560 && el.offsetHeight > innerHeight * 0.5);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    addEventListener("resize", measure);
+    measure();
+    return () => { ro.disconnect(); removeEventListener("resize", measure); };
+  });
   const blockedVersion = useRef<number | null>(null);
   const blocked = blockedVersion.current === v.version;
 
@@ -1286,7 +1299,7 @@ export function EkTable({
           </div>
         </section>
       ) : (
-        <section className="ek-dock" aria-label="你的牌和操作">
+        <section className="ek-dock" aria-label="你的牌和操作" ref={dockRef} data-tall={dockTall || undefined}>
           <div className="ek-hand-area" data-testid="ek-hand">
             <div className="ek-hand-top">
               <div className="ek-hand-title">
