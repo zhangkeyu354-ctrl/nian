@@ -65,12 +65,7 @@ export class LTRoom {
     return token ? (this.file.players.find((p) => p.token === token)?.playerId ?? null) : null;
   }
   hostId(): string | null {
-    if (this.file.stage === "game" && this.file.lineup.length) {
-      for (const id of this.file.lineup) {
-        const p = this.file.players.find((x) => x.playerId === id);
-        if (p && !p.bot) return p.playerId;
-      }
-    }
+    // 房主固定是最早入座、仍是真人的玩家（通常就是建房的人）；开局洗座只改出牌顺序，不改房主。
     const first = this.file.players.find((p) => !p.bot);
     return first ? first.playerId : null;
   }

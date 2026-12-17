@@ -9,9 +9,15 @@ function makeRoom(n = 4) {
   const dir = mkdtempSync(join(tmpdir(), "nm-afk-"));
   dirs.push(dir);
   const store = new NMRoomStore(dir);
-  const r = store.create();
-  const rawTokens = Array.from({ length: n }, (_, i) => r.claim(`玩家${i + 1}`));
-  r.lobby(rawTokens[0], { type: "START" });
+  // 房主固定是建房的人（最早入座者）。洗座是随机的，这里重开到建房者恰好坐 0 号位，
+  // 让下面「tokens[0] 是房主」的用例保持成立。
+  let r = store.create();
+  for (let attempt = 0; ; attempt++) {
+    const rawTokens = Array.from({ length: n }, (_, i) => r.claim(`玩家${i + 1}`));
+    r.lobby(rawTokens[0], { type: "START" });
+    if (r.file.lineup[0] === r.file.players[0].playerId || attempt > 200) break;
+    r = store.create();
+  }
   const tokens = r.file.lineup.map((id) => r.file.players.find((p) => p.playerId === id)!.token!);
   const playerAt = (seat: number) => r.file.players.find((p) => p.playerId === r.file.lineup[seat])!;
   return { r, tokens, playerAt };
@@ -49,12 +55,15 @@ describe("牛头王 挂机接替与投票", () => {
     r.lobby(tokens[1], { type: "VOTE_KICK", seat: 0 }, 1000);
     r.lobby(tokens[2], { type: "VOTE_KICK", seat: 0 }, 2000);
     expect(playerAt(0).bot).toBe(true);
-    expect(r.hostId()).toBe(playerAt(1).playerId);
-    const snap1 = r.snapshot(playerAt(1).playerId);
-    expect(snap1.players.find((p) => p.playerId === playerAt(1).playerId)?.host).toBe(true);
+    const nextHost = r.file.players.find((p) => !p.bot)!.playerId;
+    expect(r.hostId()).toBe(nextHost);
+    const hs = r.file.lineup.indexOf(nextHost);
+    const other = [1, 2, 3].find((x) => x !== hs)!;
+    const snap1 = r.snapshot(nextHost);
+    expect(snap1.players.find((p) => p.playerId === nextHost)?.host).toBe(true);
     expect(snap1.players.find((p) => p.playerId === playerAt(0).playerId)?.host).toBe(false);
-    r.lobby(tokens[1], { type: "TAKEOVER", seat: 3 });
-    expect(playerAt(3).bot).toBe(true);
+    r.lobby(tokens[hs], { type: "TAKEOVER", seat: other });
+    expect(playerAt(other).bot).toBe(true);
   });
 
   it("4. 非法操作被拒（踢自己、踢人机、非房主直接接替、开局前、并发投票）", () => {
