@@ -539,3 +539,5 @@
 .mc-app button.mc-picked-count{min-block-size:26px;min-inline-size:0;padding:2px 4px 2px 8px;gap:2px;font-size:12px;border:1px solid #8a6478;border-radius:7px}
 .mc-app button.mc-picked-count svg{width:15px;height:15px}
 .mc-app button.mc-picked-count.legal{border-color:#5f9b86}
+/* 压不过时提示「再连选这几张就能压」：虚线框，不抬起 */
+.mc-hand-card.suggest{outline:2px dashed #8fd9b6;outline-offset:2px}

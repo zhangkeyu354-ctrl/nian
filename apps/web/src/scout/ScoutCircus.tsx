@@ -2,7 +2,7 @@ import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useScoutRoom} from "./net.ts";
 import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
 import {getNickname,setNickname,NICKNAME_MAX} from "../nickname.ts";
-import {rank,beats,turnHand,turnCard,scoutPreview,winners,type Card} from "../../../../packages/scout/src/index.ts";
+import {rank,beats,shows,turnHand,turnCard,scoutPreview,winners,type Card} from "../../../../packages/scout/src/index.ts";
 import type {ScoutAction} from "../../../../packages/shared/src/scout-protocol.ts";
 import {scoutInvitation} from "./invitation.ts";
 import {scoutSound} from "./sfx.ts";
@@ -241,7 +241,12 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
  const hand=v.phase==="orient"&&flip&&me!==null&&!v.ready[me]?turnHand(v.hand):preview?.hand??v.hand;
  const selected=range?hand.slice(range[0],range[1]+1):[];
  const valid=selected.length>0&&beats(selected,preview?.rest??v.stage);
- const verdict=range?!rank(selected)?"选中的牌须同点数，或按顺序连续":valid?("可演出 "+selected.length+" 张"):"压不过当前舞台":
+ // 压不过时帮玩家找出路：包含当前所选、最短的一组能压过的连续牌，在手牌上虚线标出来。
+ const target=v.phase==="play"&&!draft&&range&&!valid&&rank(selected)?shows(hand,v.stage).filter(([a,b])=>a<=range[0]&&b>=range[1]).sort((x,y)=>x[1]-x[0]-(y[1]-y[0]))[0]:undefined;
+ const anyShow=v.phase==="play"&&!draft&&range&&!valid?shows(hand,v.stage).length>0:false;
+ const verdict=range?!rank(selected)?"选中的牌须同点数，或按顺序连续":valid?("可演出 "+selected.length+" 张"):
+  target?"再点虚线框里的牌，连成 "+(target[1]-target[0]+1)+" 张就能压过":
+  anyShow?"这组压不过。张数多的赢，一样多时同点赢顺连，再比大小":"手里没有能压过的组合"+(possible?"，这回挖角吧":""):
   draft?!draft.end?"先点舞台的左端或右端":!preview?"点手牌间的 ＋，也可以用左右按钮选插位":draft.kind==="scout"?"检查新牌的朝向和位次，再确认挖角":"选相邻手牌演出，或改为只挖角":
   "点牌选中，再点一下取消；点另一张连成一组"+(possible?"":!v.stage.length?" · 台上还没有牌，先演出":v.owner===me?" · 台上是你的演出，这回不能挖角":" · 挖角券用完了，只能演出");
  // 没轮到自己也能先挑牌，轮到时直接按「演出」；挖角流程里仍按原规则限制。
@@ -380,7 +385,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     <div className="mc-hand" ref={scrollRef} aria-label="我的手牌" data-testid="scout-hand" data-pick={range?(valid?"ok":"bad"):undefined} data-sending={room.pending&&range?"":undefined} data-waiting={!yours&&v.phase==="play"?"":undefined}>
      {(draft?.end&&!preview?v.hand:hand).map((card,i)=><React.Fragment key={card.id}>
       {draft?.end&&!preview&&<button className="mc-slot" type="button" data-gap={i} aria-label={"插在第 "+(i+1)+" 个间隔"} onClick={()=>setSlot(i)}>＋</button>}
-      <button type="button" className={"mc-hand-card"+(range&&i>=range[0]&&i<=range[1]?" selected":"")+(preview?.card.id===card.id?" inserted":"")}
+      <button type="button" className={"mc-hand-card"+(range&&i>=range[0]&&i<=range[1]?" selected":target&&i>=target[0]&&i<=target[1]?" suggest":"")+(preview?.card.id===card.id?" inserted":"")}
        aria-label={"手牌 "+(i+1)+"：主数 "+card.up+"，备用 "+card.down} data-id={card.id} data-up={card.up} data-down={card.down}
        aria-pressed={!!range&&i>=range[0]&&i<=range[1]} onClick={e=>choose(i,e.shiftKey)}
        onKeyDown={e=>{
