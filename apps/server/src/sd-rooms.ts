@@ -1,4 +1,5 @@
-import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { reserveRoomSlot, RoomCapacityError, type RoomCapacity } from "./room-capacity.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -204,7 +205,7 @@ export class SDRoom {
 export class SDRoomStore {
   rooms = new Map<string, SDRoom>();
   touched = new Map<string, number>();
-  constructor(private dir: string) {
+  constructor(private dir: string, private capacity?: RoomCapacity) {
     mkdirSync(dir, { recursive: true });
     for (const f of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
       try {
@@ -217,6 +218,7 @@ export class SDRoomStore {
     }
   }
   create(): SDRoom {
+    reserveRoomSlot(this, this.capacity);
     let code: string;
     do code = Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
     while (this.rooms.has(code));
@@ -234,15 +236,19 @@ export class SDRoomStore {
     writeFileSync(target + ".tmp", JSON.stringify(room.file));
     renameSync(target + ".tmp", target);
   }
-  prune(maxIdleMs: number, busy: (code: string) => boolean, now = Date.now()) {
+  prune(maxIdleMs: number, busy: (code: string) => boolean, now = Date.now(), limit = Infinity) {
+    const codes = [...this.rooms.keys()];
+    const lastTouched = (code: string) => this.touched.get(code) ?? now;
+    if (Number.isFinite(limit)) codes.sort((a, b) => lastTouched(a) - lastTouched(b));
     let n = 0;
-    for (const code of [...this.rooms.keys()]) {
-      if (busy(code) || now - (this.touched.get(code) ?? now) < maxIdleMs) continue;
+    for (const code of codes) {
+      if (n >= limit) break;
+      if (now - lastTouched(code) < maxIdleMs || busy(code)) continue;
       const room = this.rooms.get(code)!;
+      rmSync(join(this.dir, code + ".json"), { force: true });
       if (room.timer) clearTimeout(room.timer);
       this.rooms.delete(code);
       this.touched.delete(code);
-      rmSync(join(this.dir, code + ".json"), { force: true });
       n++;
     }
     return n;
@@ -250,7 +256,7 @@ export class SDRoomStore {
 }
 
 export function sdErrorText(e: unknown): { error: string; code: string } {
-  const code = e instanceof Error ? e.message : "ERROR";
+  const code = e instanceof RoomCapacityError ? "TOO_MANY_ROOMS" : e instanceof Error ? e.message : "ERROR";
   const map: Record<string, string> = {
     NO_ROOM: "房间不存在，请检查房间号。",
     NOT_SEATED: "请先加入房间。",
@@ -273,8 +279,8 @@ export function sdErrorText(e: unknown): { error: string; code: string } {
 const sockRoom = (code: string) => "sd:" + code;
 
 export function attachSplendorDuel(io: Server, dataDir: string, opts: { maxRooms: number; idleMs: number }) {
-  const store = new SDRoomStore(dataDir);
-  const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0;
+  const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0 || partyOwnsRoom(io, "sd", code);
+  const store = new SDRoomStore(dataDir, { ...opts, isProtected: busy });
   setInterval(() => {
     const n = store.prune(opts.idleMs, busy);
     if (n) console.log(`清理闲置璀璨宝石对决房间 ${n} 个`);
@@ -365,13 +371,7 @@ export function attachSplendorDuel(io: Server, dataDir: string, opts: { maxRooms
           ack({ ok: false, ...sdErrorText(e) });
         }
       };
-    socket.on(SD_EVENTS.create, guarded(() => {
-      if (store.rooms.size >= opts.maxRooms) {
-        store.prune(opts.idleMs, busy);
-        if (store.rooms.size >= opts.maxRooms) fail("TOO_MANY_ROOMS");
-      }
-      return { code: store.create().code };
-    }));
+    socket.on(SD_EVENTS.create, guarded(() => ({ code: store.create().code })));
     lifecycle.attach(socket, broadcast);
     socket.on(SD_EVENTS.join, guarded((req: { code: string; token?: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
