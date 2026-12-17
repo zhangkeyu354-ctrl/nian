@@ -259,7 +259,8 @@
 /* 游戏中：外壳钉满可视区域（不依赖 :has / dvh，微信内核也稳），派对栏在上，游戏区占满剩余高度并自己滚动 */
 .party-shell.in-game{position:fixed;inset:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .party-shell.in-game .party-bar{position:relative;flex:none}
-.party-shell.in-game .party-game{flex:1 1 auto;min-height:0!important;height:auto}
+/* 子桌只取顶栏和提示条余下的高度。用 auto 会让子桌内按 --app-h 排版的内容反过来改变被观察的高度，触发重复测量。 */
+.party-shell.in-game .party-game{flex:1 1 0px;min-height:0!important;height:auto}
 .party-connection-dot{flex:none!important;display:inline-block;width:8px!important;height:8px!important;min-width:0!important;padding:0!important;border:0!important}
 .party-game{flex:1;min-height:0!important;height:auto;overflow:auto;-webkit-overflow-scrolling:touch;transform:translateZ(0);overscroll-behavior:contain}
 .party-manual-copy p{margin:0 0 12px;color:#c9b59c;font-size:13px;line-height:1.6}
