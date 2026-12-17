@@ -62,6 +62,6 @@ main.cr-app.cr-app.cr-app :is(.cr-special-stamp,.cr-cake-stamp){white-space:nowr
 @media(max-width:600px) and (orientation:portrait){
  main.cr-app.cr-app.cr-app .cr-orders:not(.cr-full) .cr-cake-stamp{font-size:0;gap:0;padding:0 3px}
  /* 分杯、出单时不能升级：收起升级行，把高度还给原料台 */
- main.cr-app.cr-app.cr-app:is([data-cr-stage=pour],[data-cr-stage=order]) .cr-upgrades[data-ready]{display:none}
+ main.cr-app.cr-app.cr-app:is([data-cr-stage=pour],[data-cr-stage=order]) .cr-upgrades{display:none}
 }
 main.cr-app.cr-app.cr-app .cr-tile-sheet li>button[aria-pressed=true]{background:var(--green);color:var(--paper);border-color:var(--ink)}

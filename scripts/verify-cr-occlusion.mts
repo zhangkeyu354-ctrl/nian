@@ -1,7 +1,7 @@
-// 胡闹咖啡厅遮挡检查：9 种屏幕 × 各阶段，逐个检查按钮和关键文字的中点和两侧是否被别的元素盖住、是否超出屏幕。
+// 胡闹咖啡厅遮挡检查：11 种屏幕（含微信内置浏览器常见的 390×753、375×603） × 各阶段，逐个检查按钮和关键文字的中点和两侧是否被别的元素盖住、是否超出屏幕。
 import {chromium,type Page} from "playwright";
 const base=process.env.CR_TEST_URL??"http://127.0.0.1:3493";
-const sizes=[[390,844],[360,640],[375,667],[414,896],[844,390],[740,360],[1366,768],[768,1024],[1024,768]];
+const sizes=[[390,844],[390,753],[375,603],[360,640],[375,667],[414,896],[844,390],[740,360],[1366,768],[768,1024],[1024,768]];
 const b=await chromium.launch({executablePath:process.env.CHROMIUM??"/usr/bin/chromium",args:["--no-sandbox"]});
 const tap=(p:Page,t:string)=>p.getByRole("button",{name:t,exact:true}).click();
 // checks: every visible button/label text: sample 5 points; covered if topmost element not inside it (ignoring pointer-events:none overlays). Also text overflow clipped.
@@ -16,7 +16,7 @@ const check=async(p:Page,tag:string)=>{
    const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;
    const cs=getComputedStyle(e);if(cs.visibility==="hidden"||cs.display==="none")continue;
    if(r.bottom<=0||r.top>=vh||r.right<=0||r.left>=vw)continue; // offscreen (scroll) ignore
-   const rail=e.closest(".cr-tickets");
+   const rail=e.closest(".cr-tickets,.cr-upgrades");
    if(!rail&&(r.left<-1||r.right>vw+1))out.push(`${tag} 超出屏幕左右: ${name(e)}`);
    // inside a horizontally scrolling rail? skip partial
    const pts=[[.5,.5],[.15,.5],[.85,.5]];
@@ -30,6 +30,10 @@ const check=async(p:Page,tag:string)=>{
    if(bad)out.push(`${tag} 被挡(${bad}/3): ${name(e)} ← ${[...by].join(",")}`);
    if(e.scrollWidth>e.clientWidth+2&&cs.textOverflow!=="ellipsis"&&cs.overflow!=="visible"&&!rail)out.push(`${tag} 文字被截: ${name(e)}`);
   }
+  // 一屏锁死时，按钮挤到屏幕下面又滑不动（微信里分杯按钮被切掉那次）
+  const se=document.scrollingElement!,main=document.querySelector<HTMLElement>("main.cr-app");
+  const canScroll=se.scrollHeight>vh+1||(!!main&&main.scrollHeight>main.clientHeight+1&&/(auto|scroll)/.test(getComputedStyle(main).overflowY));
+  if(!canScroll)for(const e of document.querySelectorAll<HTMLElement>("main.cr-app button")){const r=e.getBoundingClientRect();if(r.width>2&&r.bottom>vh+1&&!e.closest("details:not([open])")&&getComputedStyle(e).position!=="fixed")out.push(`${tag} 挤出屏幕且滑不动: ${name(e)}`);}
   if(document.documentElement.scrollWidth>vw+1)out.push(`${tag} 页面横向溢出 ${document.documentElement.scrollWidth}`);
   return out;
  },tag);
