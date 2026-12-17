@@ -260,13 +260,13 @@ export function WitchTown(party: { code?: string; token?: string } = {}) {
   const canDissolve = !party.code && !!snap?.mySeat && snap.players.some(player => player.id === snap.mySeat && player.host);
   const roomAction = canDissolve && <><button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>{dissolve.error && <p role="alert">{dissolve.error}</p>}</>;
   return <><SeatReclaimDialog socket={socket} game="wt" code={code} />
-    {!snap || !code || !snap.mySeat ? <Entrance name={name} setName={setName} code={code} setCode={setCode} create={create} claim={claim} conn={conn} toast={reclaimWaiting ? "等待房主确认是你本人" : toast} snap={snap}/> :
-      <Table snap={snap} act={act} busy={busy} conn={conn} toast={toast} say={say} name={name} setName={setName} claim={claim} roomAction={roomAction}/>}
+    {!snap || !code || !snap.mySeat ? <Entrance name={name} setName={setName} code={code} setCode={setCode} create={create} claim={claim} conn={conn} reclaimWaiting={reclaimWaiting} snap={snap}/> :
+      <Table snap={snap} act={act} busy={busy} conn={conn} say={say} name={name} setName={setName} claim={claim} roomAction={roomAction}/>}
   </>;
 }
 
 /* ---------------------------------------------------------- entrance */
-function Entrance({ name, setName, code, setCode, create, claim, conn, toast }: any) {
+function Entrance({ name, setName, code, setCode, create, claim, conn, reclaimWaiting }: any) {
   const [cap, setCap] = useState(6), [joinCode, setJoinCode] = useState(code);
   return <main className="wt-world wt-entrance" data-testid="wt-world">
     <RoomArt/>
@@ -284,14 +284,14 @@ function Entrance({ name, setName, code, setCode, create, claim, conn, toast }: 
         <p className="wt-entry-status">{conn === "online" ? "已连接服务器" : conn === "offline" ? "连接中断，正在重连…" : "正在连接…"}</p>
       </section>
     </div>
-    {toast && <div className="wt-toast" role="status">{toast}</div>}
+    {reclaimWaiting && <div className="wt-toast" role="status">等待房主确认是你本人</div>}
   </main>;
 }
 
 /* ============================================================== table */
 type Sel = { card: Card; witness?: boolean; step: "target" | "recipient" | "alibi" | "curse"; targetId?: string; recipientId?: string; removeIds: string[]; blueId?: string };
 
-function Table({ snap, act, busy, conn, toast, say, name, setName, claim, roomAction }: any) {
+function Table({ snap, act, busy, conn, say, name, setName, claim, roomAction }: any) {
   const v: AnyView | null = snap.view;
   const me: string | null = snap.mySeat;
   const priv = v?.private ?? null;
@@ -617,7 +617,6 @@ function Table({ snap, act, busy, conn, toast, say, name, setName, claim, roomAc
     {blackCard && <div key={blackCard.id} className="wt-fx-black" role="status"><div className="wt-fx-black-card"><CardFace card={{ id: "bk", kind: blackCard.kind }}/></div><p>{blackCard.who} 抽到了</p><strong>{cardInfo(blackCard.kind).name}</strong></div>}
     {reveal && <div key={reveal.id} className={`wt-fx-reveal ${reveal.kind === "witch" ? "is-witch" : ""}`} role="status"><p>{reveal.who} 的审判牌</p><div className="wt-fx-flip"><Tryal number={0} kind={reveal.kind} revealed/></div><strong>{tryalName(reveal.kind)}</strong>{reveal.kind === "witch" && <div className="wt-smoke-fx" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ "--wt-i": i } as CSSProperties}/>)}</div>}</div>}
     {banner && !reveal && !blackCard && <div key={banner.id} className={`wt-phase-banner ${banner.tone ? `wt-banner-${banner.tone}` : ""}`} role="status"><strong>{banner.text}</strong></div>}
-    {toast && <div className="wt-toast" role="status">{toast}</div>}
     {sheet && <div className="wt-modal-backdrop" onClick={() => { setSheet(null); setPeek(false); }}><section className={`wt-modal ${sheet.kind === "card" ? "wt-card-sheet" : ""}`} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
       <div className="wt-sheet-grip" aria-hidden="true"><i/></div><button className="wt-close" aria-label="关闭" onClick={() => { setSheet(null); setPeek(false); }}>×</button>
       <div className="wt-sheet-body">{sheetBody()}</div>
