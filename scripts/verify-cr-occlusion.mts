@@ -24,6 +24,9 @@ const check=async(p:Page,tag:string)=>{
    for(const [fx,fy] of pts){
      const x=r.left+r.width*fx,y=r.top+r.height*fy;if(x<0||x>=vw||y<0||y>=vh)continue;
      if(rail){const rr=rail.getBoundingClientRect();if(x<rr.left||x>rr.right)continue;}
+     // 在可上下滑的小票区里被滚出去的部分不算被挡
+     let sc=e.parentElement;while(sc&&sc!==document.body){const o=getComputedStyle(sc).overflowY;if(/(auto|scroll)/.test(o)&&sc.scrollHeight>sc.clientHeight+1)break;sc=sc.parentElement;}
+     if(sc&&sc!==document.body&&sc.tagName!=="MAIN"){const sr2=sc.getBoundingClientRect();if(y<sr2.top||y>sr2.bottom)continue;}
      const t=document.elementFromPoint(x,y) as HTMLElement|null;
      if(t&&!e.contains(t)&&!t.contains(e)){bad++;by.add((t.className&&typeof t.className==="string"?t.className:t.tagName).slice(0,40));}
    }
