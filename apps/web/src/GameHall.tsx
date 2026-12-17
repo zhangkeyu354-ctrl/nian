@@ -224,8 +224,12 @@ const coverUrl = (name: string) => {
   return `/assets/hall/${name}.webp` + (v ? `?v=${v}` : "");
 };
 /** Codex 统一绘制的大厅封面：/assets/hall/<id>-card.webp（4:3）与 <id>-wide.webp（16:9）。没有时退回原来的图。 */
-function Cover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
-  if (g.id === "crime-scene") return <CrimeSceneCover kind={kind} />;
+function Cover(props: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
+  if (props.g.id === "crime-scene") return <CrimeSceneCover kind={props.kind} />;
+  // 分成两个组件：不能在提前 return 之后再调用 hook（React #300）
+  return <ImageCover key={props.g.id} {...props} />;
+}
+function ImageCover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
   const id = `${g.id}-${kind}`;
   const c = useCoverImage(id);
   const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[id];

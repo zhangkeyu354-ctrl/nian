@@ -33,8 +33,8 @@ export function CakeSettings({settings,disabled,set}:{settings:CrSettings;disabl
 export function cakePayment(p:Seat,cardsFirst:boolean){
  const hand=[...(p.cakes??[])];let rush=p.rush,need=3;
  const triples:number[][]=[],assorted:number[]=[];
- const useOrders=()=>{const n=Math.min(need,p.done.length);need-=n;return n;};
- let orders=cardsFirst?0:useOrders();
+ const takeOrders=()=>{const n=Math.min(need,p.done.length);need-=n;return n;};
+ let orders=cardsFirst?0:takeOrders();
  for(const c of hand.filter(c=>c.kind==="assorted")){if(need<=0||rush<=0)break;assorted.push(c.uid);rush--;need--;}
  for(const t of hand.filter(c=>c.kind==="triple")){
   if(need<=0)break;
@@ -43,7 +43,7 @@ export function cakePayment(p:Seat,cardsFirst:boolean){
   if(others.length+spare.length<2)break;
   triples.push([t.uid,...[...others,...spare].map(c=>c.uid)]);need--;
  }
- if(cardsFirst)orders=useOrders();
+ if(cardsFirst)orders=takeOrders();
  return need>0?null:{orders,triples,assorted};
 }
 /** 升级能怎么付：常规 3 张完成单、能顶就顶、先用完成单再补卡，去掉重复。 */
