@@ -188,7 +188,7 @@ function Entry({ room, rules }: { room: Connection; rules: () => void }) {
         <p className="di-hook">有人画得可像了。<br/>可他根本没看到题。</p>
         <p className="di-blurb">一起画，偷偷看，再把画摊开。猜猜你桌上是谁在装懂？</p>
       </div>
-      <div className="di-hero-art"><div className="di-roll">PARTY / 01</div><Mascot/><span className="di-caption-stamp">画得越像，越可疑</span></div>
+      <div className="di-hero-art"><div className="di-roll">派对 / 01</div><Mascot/><span className="di-caption-stamp">画得越像，越可疑</span></div>
     </section>
     <div className="di-home-control">
       <form className="di-join-panel" onSubmit={e => {

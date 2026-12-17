@@ -604,7 +604,7 @@ function Game({
               location.href = "/?game=rr";
           }}
         >
-          EXIT
+          退出
         </button>
       </header>
       <p className="rr-goal">

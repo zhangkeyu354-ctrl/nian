@@ -687,7 +687,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                 src={assets + "box-classic.webp"}
                 alt="官方 Rummikub Classic 包装盒"
               />
-              <span>THE ORIGINAL</span>
+              <span>经典原版</span>
               <h1>
                 拉密 <small>Rummikub</small>
               </h1>
@@ -1470,13 +1470,13 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
             aria-label="拉密规则"
           >
             <section className="rk-dialog rk-rule-dialog">
-              <span className="rk-eyebrow">THE ORIGINAL RUMMIKUB</span>
+              <span className="rk-eyebrow">经典拉密</span>
               <h2>把手牌，组合成可能</h2>
               <ol>
                 <li>
                   {s?.variant === "xp"
-                    ? "本房间为 XP：5–6 人、160 张牌，每色数字 3 张、4 张 Joker。"
-                    : "本房间为原版：2–4 人、106 张牌，每色数字 2 张、2 张 Joker。"}
+                    ? "本房间为 XP：5–6 人、160 张牌，每色数字 3 张、4 张百搭牌。"
+                    : "本房间为原版：2–4 人、106 张牌，每色数字 2 张、2 张百搭牌。"}
                   每人起手 14 张。
                 </li>
                 <li>

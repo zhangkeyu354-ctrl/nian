@@ -57,7 +57,7 @@ export function OnAir({ phase }: { phase: string }) {
       }
     >
       <i />
-      ON AIR
+      {state === "off" ? "待开播" : state === "live" ? "直播中" : "揭晓中"}
     </span>
   );
 }

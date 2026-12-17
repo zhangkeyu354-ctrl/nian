@@ -236,7 +236,7 @@ export function TaleResult(p: {
         palette={["#83ffe3", "#c8a9ff", "#ffd36b", "#ff8fb1", "#ffffff"]}
       />
       <header className="rs-tp-head">
-        <small>THE END</small>
+        <small>全剧终</small>
         <h1>传话本全部翻完</h1>
         <p>
           {v.theme

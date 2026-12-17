@@ -673,7 +673,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       <main className="itb-wrap itb-entry">
         <a href="/" className="itb-back">← 游戏大厅</a>
         <div className="itb-brand">
-          <span className="itb-brand-small">SID SACKSON'S CLASSIC</span>
+          <span className="itb-brand-small">席德·萨克森经典桌游</span>
           <h1>我是大老板</h1>
           <p>一笔交易，六大家族，谁能拿走最多？</p>
         </div>
@@ -1121,7 +1121,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       {dealIntro && state.phase === "negotiation" && (
         <div className="itb-fx-mask passive" role="status">
           <div className="itb-intro-card">
-            <span className="itb-intro-kicker">DEAL #{dealIntro.deal} · 谈判开启</span>
+            <span className="itb-intro-kicker">第 {dealIntro.deal} 笔交易 · 谈判开启</span>
             <h2>「我们来谈谈吧！」</h2>
             <p>👑 老板 <b>{dealIntro.bossName}</b> 拍板开局</p>
             <strong className="itb-intro-money">{cashFull(dealIntro.total)}</strong>

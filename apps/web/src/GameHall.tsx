@@ -268,7 +268,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
         <Cover g={g} kind="card" eager={eager || small} />
         {isNewGame(g) && <span className="cart-new">新</span>}
         {isUpdatedGame(g) && <span className="cart-new cart-updated">更新</span>}
-        {g.isBeta && <span className="cart-beta">Beta</span>}
+        {g.isBeta && <span className="cart-beta">测试</span>}
       </span>
       <span className="cart-label">
         <b>{g.title}</b>

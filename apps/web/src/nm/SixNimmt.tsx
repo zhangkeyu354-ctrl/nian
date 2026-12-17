@@ -857,7 +857,7 @@ function CoopPanel({ v, disp, busy, sp, setSp, send }: { v: NMView; disp: Disp |
           <small>全队</small>
           <b><BullIcon size={14} /><RollingNumber value={team} />{v.players.length <= 2 && <em>×2</em>}</b>
         </span>
-        <span className="nm-vs">VS</span>
+        <span className="nm-vs">对阵</span>
         <span className="nm-side buffalo" data-buffalo>
           <Pic name="buffalo" size={34} />
           <span><small>水牛收了</small><b><RollingNumber value={pile} /> 张</b></span>
