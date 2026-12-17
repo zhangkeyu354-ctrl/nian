@@ -182,7 +182,7 @@ function CourtTable({s,busy,send,error}:{s:LLSnapshot;busy:boolean;send:(action:
  const nextMove=opt?meta(opt.card).rule:"";
  const status=reply?reply.kind==="bishop"?"你可以留下原手牌，也可以换一张。":"两人已经交换。你可以秘密查看其中一手。":g.phase==="chancellor"?"选一位留下，余牌压到牌堆底。":choice===null?"选一张牌，看看会发生什么。":!validTargets?"先选收到牌效的对象。":opt?.guess&&guess===null?(mode==="premium"?"请选择要猜的点数。":"请选择要猜的角色。"):chosenTargets.length?"确认交给选中的玩家。":nextMove||"不用选人，可以直接打出。";
  return <section className="ll-table" ref={tableRef} data-testid="ll-table" data-phase={g.phase} data-edition={mode} data-own-turn={!!mine} data-aim-step={opt?.guess&&validTargets?"guess":opt?"letter":"idle"} data-version={s.version} data-testid-turn={g.turn}>
-  <header className="ll-turn" role="status"><span className="ll-round-counter">第 {g.round}{mode==="big"?" / "+BIG_ROUNDS:""} 轮</span><div><h2>{ended?"信笺已揭晓":publicReply?(isTurn?"轮到你回应":whom(s,g.turn)+"正在回应"):isTurn?"轮到你送信":whom(s,g.turn)+"的回合"}</h2><p>{ended?"先看这一轮的回执":mine?status:pendingText}</p></div></header>
+  <header className="ll-turn" role="status"><span className="ll-round-counter">第 {g.round}{mode==="big"?" / "+BIG_ROUNDS:""} 轮</span><div><h2>{ended?"信笺已揭晓":publicReply?(isTurn?"轮到你回应":whom(s,g.turn)+"正在回应"):isTurn?"轮到你送信":whom(s,g.turn)+"的回合"}</h2><p>{ended?"先看这一轮的回执":mine?status:pendingText}</p>{!ended&&s.away&&s.away.seat!==my&&<p className="ll-host-away" data-testid="ll-away">{whom(s,s.away.seat)}已离线，约 {Math.max(1,Math.ceil((s.away.deadline-(s.serverNow??Date.now()))/1000))} 秒内没回来，系统会代为出牌。</p>}</div></header>
   <section className="ll-rail" data-players={people} aria-label="玩家与好感">
    {s.players.map((p,i)=>{
     const a=g.seats[i],aiming=!!mine&&!!opt&&toPick.length>0,legal=aiming&&toPick.includes(i),selected=chosenTargets.includes(i);

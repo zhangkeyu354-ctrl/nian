@@ -197,6 +197,12 @@ export class CrRooms{
     const intent=typeof requestId==="string"&&/^[a-f0-9]{32}$/.test(requestId)?requestId:null;
     if(intent){const old=this.intents.get(intent);if(old&&this.get(old.code))return this.get(old.code)!;}
     if(this.rooms.size>=this.maxRooms)this.prune();
+    if(this.rooms.size>=this.maxRooms){
+      // 还是满：腾出没人连着、10 分钟没动过的旧房（最久没动的先走），不让废弃房间把新房堵死。
+      const now=this.now();
+      const idle=[...this.rooms.values()].filter(r=>!r.connections.size&&now-r.file.updatedAt>=10*60_000).sort((a,b)=>a.file.updatedAt-b.file.updatedAt);
+      for(const r of idle){if(this.rooms.size<this.maxRooms)break;this.drop(r.file.code);}
+    }
     if(this.rooms.size>=this.maxRooms)fail("房间已满，请稍后再试");
     let code:string;
     do{code=Array.from({length:4},()=>CHARS[randomInt(CHARS.length)]).join("");}while(this.rooms.has(code));

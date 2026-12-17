@@ -206,7 +206,14 @@ export function attachScout(io:Server,dir:string,opts:{idleMs:number;maxRooms:nu
    rooms.set(f.code,new ScoutRoom(f,dir));
   }catch{console.warn("马戏星探：无法读房间存档",name)}
  }
+ // 房间满了就先腾出没人连着、10 分钟没动过的旧房（最久没动的先走），不让废弃房间把新房堵死。
+ const makeRoomFor=(now=Date.now())=>{
+  if(rooms.size<opts.maxRooms)return;
+  const idle=[...rooms.values()].filter(r=>now-r.file.updatedAt>=10*60_000&&!io.sockets.adapter.rooms.get(channel(r.code))?.size&&!(r.file.party&&partyOwnsRoom(io,"scout",r.code)&&now-r.file.updatedAt<2*3600_000)).sort((a,b)=>a.file.updatedAt-b.file.updatedAt);
+  for(const r of idle){if(rooms.size<opts.maxRooms)break;try{expired(r);rmSync(join(dir,r.code+".json"),{force:true});rooms.delete(r.code)}catch{console.warn("马戏星探：腾房失败",r.code)}}
+ };
  const create=(party=false)=>{
+  makeRoomFor();
   ensure(rooms.size<opts.maxRooms,"房间已满");let code:string;
   do{code=Array.from({length:4},()=>alphabet[randomInt(alphabet.length)]).join("")}while(rooms.has(code));
   const room=ScoutRoom.create(code,dir,party);room.save();rooms.set(code,room);return room
