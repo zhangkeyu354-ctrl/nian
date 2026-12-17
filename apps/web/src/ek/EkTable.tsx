@@ -22,20 +22,20 @@ type Feedback = {
   description?: string;
 };
 const descriptions: Record<string, string> = {
-  mix: "洗混摸牌堆。",
-  pressure: "结束这手，将追加的手数交给下家。",
-  advance: "结束当前这一手，不摸牌。",
-  scan: "牌顶仅你可见。等回应结束后查看。",
-  request: "请一名玩家选择一张牌交给你。",
-  targeted: "指定谁接追加的手数。",
-  targeted3: "指定一位其他玩家，接下还欠的手数，再加三手。",
-  arrange: "私下查看并调整牌顶顺序。",
-  bottom: "从牌堆底部摸牌。",
-  reverse: "结束这一手并反向；双人时等同跳过。",
-  wipe: "把牌堆里的炸弹猫都移到顶部，不摸牌结束这一手。",
+  mix: "把摸牌堆洗乱。",
+  pressure: "不摸牌结束回合，下家要连走两个回合；被攻击时打出，把自己剩下的回合再加两个交给下家。",
+  advance: "不摸牌，结束一个回合。被攻击时只抵掉其中一个。",
+  scan: "偷看牌堆顶三张，只有你看得到。等否决时间过了再看。",
+  request: "指定一名玩家，由他自己挑一张手牌给你。",
+  targeted: "和攻击一样，但由你指定谁来连走两个回合。",
+  targeted3: "指定一位其他玩家，接下还欠的回合数，再加三个回合。",
+  arrange: "偷看牌堆顶三张，按你想要的顺序放回。",
+  bottom: "从牌堆最底下摸一张来结束回合。",
+  reverse: "出牌顺序反过来，并结束一个回合；两人局等于跳过。",
+  wipe: "把牌堆里的炸弹猫都移到顶部，不摸牌结束这一回合。",
   mark: "指定其他玩家，服务器随机公开标记其一张尚未标记的手牌。",
   blind: "指定一位玩家，让其盲选手牌，直至安全摸牌或化解炸弹猫。",
-  super: "不摸牌，结束自己还欠的全部手数。",
+  super: "不摸牌，结束自己还欠的全部回合。",
   scan5: "秘密查看顶五张，不改顺序。",
   arrange5: "私下看顶五张并决定顺序。",
   swap: "不看牌，交换牌顶与牌底。",
@@ -46,16 +46,16 @@ const descriptions: Record<string, string> = {
   share3: "重排前三张，只让下一位知道新顺序。",
   takeThat: "指定一人，下次摸到的牌暗交给你。",
   potluck: "从你开始，各位依序暗放一张到顶。",
-  bury: "秘密看本次摸到的牌，把它放回任意位置再结束这一手。",
-  personal: "自己接三手；后续追加按余手累计。",
+  bury: "秘密看本次摸到的牌，把它放回任意位置再结束这一回合。",
+  personal: "自己再连走三个回合；之后被攻击时按剩余回合累加。",
   dig: "你先私下看顶牌，决定留下或摸下一张。",
   shuffleNow: "在下一步开始前洗牌，退场时也可使用。",
   grave: "仍有手牌的退场者各归回一张，然后洗牌。",
   feed: "指定一名退场者，其余在场者各暗交一张。退场者可选自己。",
-  deadAttack: "每名退场者增加三手，交给下一位在场者。",
+  deadAttack: "每名退场者增加三个回合，交给下一位在场者。",
   armageddon: "与一位其他玩家暗置、盲选善恶牌。对决结束后不用摸牌。",
   reveal3: "所有人看同一组顶三张，不改变它们的顺序。",
-  raise: "秘密看牌底，决定收下它，或把它移到牌顶。两种情况都结束这一手。",
+  raise: "秘密看牌底，决定收下它，或把它移到牌顶。两种情况都结束这一回合。",
 };
 const publicNotes: Record<string, string> = {
   response: "回应",
@@ -598,7 +598,7 @@ export function EkTable({
         return {
           tone: "ready",
           head: "仅你可见：这张底牌",
-          description: "收下，或把它移到牌顶；选完结束这一手。",
+          description: "收下，或把它移到牌顶；选完结束这一回合。",
         };
       if (choosingDiscard)
         return {
@@ -617,7 +617,7 @@ export function EkTable({
         return {
           tone: "ready",
           head: "仅你可见：这张顶牌",
-          description: "可留下它来结束这一手，或拒绝它并接受下一张。",
+          description: "可留下它来结束这一回合，或拒绝它并接受下一张。",
         };
       if (choosingBlindTarget)
         return {
@@ -745,7 +745,7 @@ export function EkTable({
     return {
       tone: "hint",
       head: "先选牌，也可以直接摸牌",
-      description: "再点一次已选牌可取消；摸牌结束这一手。",
+      description: "再点一次已选牌可取消；摸牌结束这一回合。",
     };
   }
   const notice = feedback();
