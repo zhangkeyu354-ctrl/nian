@@ -420,6 +420,9 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 
 /* 一屏自适应：整局正好一屏高，三排卡牌吃掉剩下的高度 */
 .gm-game { height: 100dvh; min-height: 0; overflow: hidden auto; }
+/* 派对子桌按扣掉公共顶栏后的空间排版；超短屏仍在桌内滚动。 */
+.party-shell.in-game .gm-world { min-height: var(--app-h, 100dvh); }
+.party-shell.in-game .gm-game { height: var(--app-h, 100dvh); }
 .gm-game > * { flex: none; }
 .gm-game > .gm-market { flex: 1 1 0; min-height: 208px; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); }
 .gm-game .gm-row { container-type: size; min-height: 0; height: 100%; align-items: center; }
