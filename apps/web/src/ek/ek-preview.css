@@ -316,14 +316,11 @@
     900 12px/1 ui-sans-serif,
     sans-serif;
 }
-/* 长昵称最多折两行显示全，不再被省略成「超级长…」（16 字以内基本都能放下）。 */
+/* 小屏多人桌每行可能只放下 5 个字，昵称按内容自然折行。 */
 .ek-seat-name {
   font-size: 12.5px;
   line-height: 1.2;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  display: block;
   word-break: break-all;
   text-align: center;
   max-width: 100%;
@@ -1764,11 +1761,6 @@
     font-size: 9px;
     line-height: 1.1;
   }
-}
-/* 候场座位行：昵称完整折行显示（最长 16 字）。 */
-.ek-seats .ek-seat-name {
-  display: block;
-  -webkit-line-clamp: unset;
 }
 /* 对手多、屏幕又矮（小屏手机、微信里的可见高度）：牌堆缩小，牌堆张数不被手牌栏盖住。 */
 @media (max-width: 560px) and (max-height: 780px) and (orientation: portrait) {
