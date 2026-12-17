@@ -1,5 +1,4 @@
 import { RuleSources } from "./rule-sources/RuleSources.tsx";
-import { ekLocalPreview } from "./ek/flag.ts";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "./PublicLobby.tsx";
 import { ResumeRoom } from "./ResumeRoom.tsx";
@@ -60,15 +59,15 @@ export const PLAYER_STEPS = [2, 3, 4, 5, 6, 7, 8] as const;
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
-  { key: "party", label: "派对聚会", games: [...(ekLocalPreview ? ["ek"] : []), "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "party", label: "派对聚会", games: ["ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
   { key: "role", label: "身份推理", games: ["ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
-  { key: "card", label: "纸牌出牌", games: [...(ekLocalPreview ? ["ek"] : []), "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "card", label: "纸牌出牌", games: ["ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: [...(ekLocalPreview ? ["ek"] : []), "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -105,15 +104,8 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 export const GROUP_QR_EXPIRES = "2026-12-21";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
-// This identifier is only for the private development listing. The
-// production cover audit scans literal records and does not ship this card.
-const EK_LOCAL_GAME_ID = "ek";
 export const GAMES: Game[] = [
-  ...(ekLocalPreview ? [{
-    id: EK_LOCAL_GAME_ID, title: "炸弹猫", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟",
-    blurb: "先出牌再摸牌，遇到风险就化解。普通房和派对房可选择已核对的版型，房主可在开局前用人机补位。", art: null, bg: "#46614d", fill: true,
-    online: "/?game=ek", join: (code: string) => "/?game=ek&room=" + encodeURIComponent(code.toUpperCase()),
-  }] : []),
+  { id: "ek", added: "2026-12-18", title: "炸弹猫", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟", blurb: "先出牌再摸牌，摸到炸弹猫就得拆除，拆不掉就出局，最后没炸的人赢。基础、双人、派对等 12 种版本可选，房主可在开局前用人机补位。", art: img("/assets/hall/ek-card.webp"), bg: "#46614d", fill: true, online: "/?game=ek", join: (code: string) => "/?game=ek&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与派对房都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },
   { id: "cr", added: "2026-12-16", title: "胡闹咖啡厅", en: "Coffee Rush", min: 2, max: 4, tag: "策略 · 路线与订单", time: "约 30 分钟", blurb: "在共享备料格上挑路线，把食材装进三只杯子，在客人转身前送出去。合作演示，使用原创菜单。", art: img("/assets/hall/cr-card.webp"), bg: "#315a4b", fill: true, online: "/?game=cr", join: c=>"/?game=cr&room="+c.toUpperCase() },
   { id: "scout", added: "2026-12-16", title: "马戏星探", min: 2,max: 5, tag:"纸牌 · 组牌", time:"约 20 分钟", blurb:"手牌顺序不能改，靠演出压过对手，或从舞台两端挖走一张牌，把新团员插进正好的位置。支持双人独立规则和 3–5 人完整局。", art:null, bg:"#813f70", fill:true, online:"/?game=scout",join:code=>"/?game=scout&room="+code },

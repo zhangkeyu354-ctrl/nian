@@ -127,11 +127,6 @@ const PUBLIC_URL = (
   process.env.RENDER_EXTERNAL_URL ??
   ""
 ).replace(/\/+$/, "");
-// Explicitly opt in on loopback only. A production/tunnel environment cannot
-// activate this experimental game even if the variable is set.
-const EK_LOCAL = process.env.EK_LOCAL_PREVIEW === "1" &&
-  HOST === "127.0.0.1" && process.env.NODE_ENV !== "production" &&
-  !process.env.DBD_PUBLIC_URL && !process.env.RENDER_EXTERNAL_URL;
 /** 长时间无人操作的房间自动清理（默认 24 小时）；同时存在的房间上限 */
 const ROOM_IDLE_MS = Number(process.env.DBD_ROOM_IDLE_HOURS ?? 24) * 3600_000;
 const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, "../feedback.jsonl")));
@@ -262,7 +257,7 @@ const http = createServer((req, res) => {
         xbRooms: xbStore.rooms.size,
         dpRooms: dpStore.rooms.size,
         llRooms: llStore.rooms.size,
-        ...(ekStore ? { ekPreviewRooms: ekStore.rooms.size } : {}),
+        ekRooms: ekStore.rooms.size,
         scoutRooms: scoutStore.rooms.size,
         diRooms: diStore.rooms.size,
         ndRooms: ndStore.rooms.size,
@@ -375,7 +370,7 @@ const http = createServer((req, res) => {
       ["ll", () => has(llStore.rooms)],
       ["scout", () => has(scoutStore.rooms)],
     ];
-    if (ekStore) games.push(["ek", c => ekStore.locate(c, token)]);
+    games.push(["ek", c => ekStore.locate(c, token)]);
     // 派对房里正在玩的游戏房号：带回派对房，不要单独进游戏（否则会被当成新玩家，多出第二、第三个自己）
     for (const [partyCode, partyRoom] of partyStore.rooms as Map<string, { members: unknown[]; status: { type: string; code?: string } }>) {
       if (partyRoom.members.length && partyRoom.status.type === "IN_GAME" && partyRoom.status.code === code) {
@@ -408,8 +403,8 @@ const http = createServer((req, res) => {
     if (has(diStore.rooms)) games.push("di");
     if (has(llStore.rooms)) games.push("ll");
     if(has(scoutStore.rooms)) games.push("scout");
-    if (ekStore?.findOrdinary(up)) games.push("ek");
-    const ekParty = ekStore && ekParent(up);
+    if (ekStore.findOrdinary(up)) games.push("ek");
+    const ekParty = ekParent(up);
     res.end(JSON.stringify({ code: up, games,
       ...(ekParty ? { party: ekParty, url: `/?party=${ekParty}` } : {}) }));
     return;
@@ -473,12 +468,6 @@ const http = createServer((req, res) => {
     "content-type",
     MIME[extname(file)] ?? "application/octet-stream",
   );
-  if (EK_LOCAL && file === join(WEB, "index.html")) {
-    res.setHeader("cache-control", "no-store");
-    const page = readFileSync(file, "utf8");
-    res.end(page.replace("</head>", '<meta name="ek-local-preview" content="1"></head>'));
-    return;
-  }
   // 省流量（Render 免费方案每月 5GB）：
   // - 构建产物文件名带哈希，长期缓存；美术等资源缓存 7 天；页面本身每次都检查新版
   // - ETag：文件没变时只回 304，不重传内容
@@ -839,15 +828,15 @@ function ekParent(child: string): string | undefined {
     if (room.members.length && status.type === "IN_GAME" && status.game === "ek" && status.code === child) return code;
   }
 }
-const ekStore = EK_LOCAL ? attachEkPreview(
-  io, resolve(join(DATA, "../ek-preview-rooms")), {
+const ekStore = attachEkPreview(
+  io, resolve(process.env.EK_DATA_DIR ?? join(DATA, "../ek-rooms")), {
     maxRooms: MAX_ROOMS,
     idleMs: ROOM_IDLE_MS,
     parentFor: ekParent,
   },
-) : undefined;
+);
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
-  ...(ekStore ? [ekStore.adapter] : []),
+  ekStore.adapter,
   drawingImpostorParty(diStore),
   llStore.adapter,
   scoutStore.adapter,
@@ -896,7 +885,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   soCloverParty(scStore.rooms, resolve(process.env.SC_DATA_DIR ?? join(DATA, "../sc-rooms"))),
   ...(wtStore ? [witchTownParty(wtStore)] : []),
 ]);
-ekStore?.restore();
+ekStore.restore();
 attachVoice(io, partyStore);
 
 const dbdBotTimers = new Map<string, ReturnType<typeof setTimeout>>();

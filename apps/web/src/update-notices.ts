@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-18-ek", date: "2026-12-18", game: "炸弹猫", title: "新游戏：炸弹猫", text: "· 2–10 人。轮流出牌再摸一张，摸到炸弹猫就得马上拆除，拆不掉就出局，最后没炸的人赢\n· 有基础、双人、派对等 12 种版本，房主在等人时选；人不够可以加人机\n· 普通房和派对房都能玩" },
+  { id: "2026-12-18-ek-dev", dev: true, date: "2026-12-18", game: "炸弹猫", title: "炸弹猫首发 12 档（外部 AI 开发，Claude 接手收尾）", text: "代号 ek，引擎 packages/threshold，界面 apps/web/src/ek，房间 apps/server/src/ek-rooms.ts + 通用 private-table.ts。底稿为外部 AI 中途存档 3bd6916（基线 53b81d0），Claude 合到最新 main、去掉仅本机预览开关（EK_LOCAL_PREVIEW）正式进大厅（派对聚会/纸牌出牌/两人也好玩）、修两份过期测试（private-blind-living 拒绝文案、private-cross-options 善恶上帝猫选项）。party.ts 对 ek 子房加了暂离保座与结束整桌确认。12 档：基础56、独立双人32、现行派对120、旧派对122三印、内爆2023、2024同规则盒、独立复归2025、2024第四小扩、独立善恶2025、灾祸三配方。" },
   { id: "2026-12-17-rule-sources", date: "2026-12-17", game: "全站", title: "游戏规则从哪里来？", text: "· 在「全部游戏」旁或点开游戏封面，选「规则与出处」就能查玩法、版本和变体\n· 点资料名可看原文。本站裁定和出处还没核实的部分会单独标明" },
   { id: "2026-12-17-rule-sources-dev", dev: true, date: "2026-12-17", game: "全站", title: "新增规则出处目录与逐款资料入口", text: "GameHall、旧大厅和 PartyShell 共用 rule-sources。资料按需加载，与房间、开局、读完规则事件分离。新增游戏时同步补录基础规则、变体出处和本站裁定。" },
   { id: "2026-12-17-bots-ll-cr-scout", date: "2026-12-17", game: "全站", title: "情书、胡闹咖啡厅、马戏星探可以加人机了", text: "· 房主在等人时点「＋ 加一个人机」，人不够也能开局；开局前可以移除\n· 派对房人数不够时，勾选「用人机补位」就会自动补上" },

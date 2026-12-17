@@ -10,6 +10,73 @@ export type Catalog = Record<string, Entry[]>;
 
 // 键与 GameHall.GAMES 保持一致。每项引用只说明其对应的版本或变体，不代表其他裁定也来自这个来源。
 export const catalog: Catalog = {
+  ek: [
+    {
+      section: "base", name: "基础版 56 张", kind: "official",
+      note: "2–5 人。每人 1 张拆除加 7 张手牌，剩余拆除最多放回 2 张，炸弹猫放人数减 1 张。2–3 人可选先抽掉约三分之一牌堆的短局。",
+      sources: [{ title: "Exploding Kittens 官方 2025 英文说明书", url: "https://cdn.shopify.com/s/files/1/0345/9180/1483/files/ekoe-instructions-english.pdf", locator: "第 1–2 页" }],
+    },
+    {
+      section: "variant", name: "独立双人版 32 张", kind: "official",
+      note: "只能两人。牌量按双人盒配，每人 1 张拆除加 7 张。",
+      sources: [{ title: "Exploding Kittens 官方双人版说明书", url: "https://cdn.shopify.com/s/files/1/0345/9180/1483/files/EKG-2PLAY_Instructions_21FEB2023_3.pdf", locator: "第 1–2 页" }],
+    },
+    {
+      section: "variant", name: "现行派对版 120 张", kind: "official",
+      note: "2–10 人，按牌角爪印挑牌：2–3 人只用有爪印的，4–7 人只用没爪印的，8–10 人全用。",
+      sources: [{ title: "Exploding Kittens 官方派对版说明书", url: "https://cdn.shopify.com/s/files/1/0345/9180/1483/files/ekpp-instructions-english.pdf", locator: "第 1–2 页" }],
+    },
+    {
+      section: "variant", name: "旧派对版 122 张（三种印次）", kind: "physical",
+      note: "早期派对版有带反转、无反转、普通攻击三种印次，牌量各不相同；只有这三档能用五张不同牌的组合。",
+      sources: [{ title: "Asmodee 加拿大 派对版说明书（普通攻击印次）", url: "https://cdn.svc.asmodee.net/production-asmodeeca/uploads/2023/04/EK_Party_Pack-Rules_wAttack.pdf" }],
+    },
+    {
+      section: "variant", name: "内爆扩展", kind: "official",
+      note: "基础版加内爆扩展，2–6 人。第一次摸到内爆猫不用拆除，翻成正面放回；再被摸到直接出局，不能拆除或否决。",
+      sources: [{ title: "Exploding Kittens 官方内爆扩展说明书", url: "https://cdn.shopify.com/s/files/1/0345/9180/1483/files/imploding-english.pdf", locator: "第 1–2 页" }],
+    },
+    {
+      section: "variant", name: "2024 同规则盒", kind: "official",
+      note: "玩法与基础版相同，只是另一盒的牌量；本站用统一的原创牌面。",
+      sources: [{ title: "Exploding Kittens 官方 2024 说明书", url: "https://cdn.shopify.com/s/files/1/0345/9180/1483/files/EKG-NSFW_Instructions_01FEB2024_Web.pdf", locator: "第 1–2 页" }],
+    },
+    {
+      section: "variant", name: "独立复归盒 2025", kind: "official",
+      note: "2–5 人。出局的人保留手牌，别人用复归牌可以把他带回来。",
+      sources: [{ title: "Exploding Kittens 官方复归版说明书", url: "https://cdn.shopify.com/s/files/1/0345/9180/1483/files/ek-zomb-english.pdf", locator: "第 1–2 页" }],
+    },
+    {
+      section: "variant", name: "2024 第四小扩", kind: "official",
+      note: "只和基础 56 张一起用，2–5 人；短局只开 2–4 人，五人牌不够不硬补。",
+      sources: [{ title: "Exploding Kittens 官方第四扩展说明书", url: "https://cdn.shopify.com/s/files/1/0345/9180/1483/files/EKG-4EXP_Instructions_14MAR2024_6c86c310-f4b6-4a4e-9da6-f3c03096027c.pdf", locator: "第 1–2 页" }],
+    },
+    {
+      section: "variant", name: "独立善恶盒 2025", kind: "physical",
+      note: "2–5 人，加入神猫和魔猫，以及双方盲选的对决。",
+      sources: [{ title: "善恶版 2025 年 4 月说明书（零售商存档）", url: "https://pakufuda.store/wp-content/uploads/2025/05/EKG-GVSE_Instructions_V1-4_04APR2025_Web2.pdf" }],
+    },
+    {
+      section: "variant", name: "灾祸配方（三种）", kind: "official",
+      note: "只开三份已核对的配方：双人全内爆、2–4 人追加攻击、2–4 人闪电局。",
+      sources: [{ title: "Exploding Kittens 官方配方页：闪电局", url: "https://www.explodingkittens.com/pages/recipes?name=lightning-kittens" }],
+    },
+    {
+      section: "house", name: "空手的人也能被索要或偷", kind: "site",
+      note: "说明书没写。本站允许选空手的人，结果什么也拿不到。",
+      sources: [],
+    },
+    {
+      section: "house", name: "否决等待时间", kind: "site",
+      note: "每次可被否决的出牌后，所有人都等同样 15 秒，不管手里有没有否决牌，不会泄露谁有。有人否决就重新计时。",
+      sources: [{ title: "BGA 论坛关于否决询问泄露手牌的讨论", url: "https://forum.boardgamearena.com/viewtopic.php?p=200437" }],
+    },
+    {
+      section: "house", name: "操作超时", kind: "site",
+      note: "轮到谁超过 90 秒没操作，服务器替他走默认：摸一张、随机放回、随机给一张。",
+      sources: [],
+    },
+  ],
   ll: [
     {
       section: "base", name: "现代标准", kind: "official",
