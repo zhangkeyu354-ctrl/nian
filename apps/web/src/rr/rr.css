@@ -117,6 +117,12 @@
   padding: 10px 14px;
   font-weight: 800;
 }
+/* 房主管理键采用独立的次要按钮样式，不继承答题图卡的尺寸和颜色。 */
+.rr-app .rr-room-action {
+  min-height: 44px;
+  margin: 0 0 8px 12px;
+  color: var(--ink);
+}
 .rr-join,
 .rr-claim {
   display: grid;

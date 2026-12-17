@@ -266,7 +266,7 @@ function Room({ code, token }: { code: string; token?: string }) {
       </main>
     );
   return (
-    <TokenRoomLifecycle socket={net.socket} game="rr" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="rr-btn" tokenKey={"rr-seat-" + code}>
+    <TokenRoomLifecycle socket={net.socket} game="rr" code={code} host={!token && (snap.players.some(player => player.playerId === snap.mySeat && player.host))} buttonClass="rr-ghost rr-room-action" tokenKey={"rr-seat-" + code}>
     <>
       {!net.connected && <p className="rr-offline">连接中断，正在重新连接…</p>}
       {snap.stage === "game" && snap.view ? (
