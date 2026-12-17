@@ -532,6 +532,8 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
     const t = setTimeout(() => setShowFinal(true), 1400);
     return () => clearTimeout(t);
   }, [v.phase, staging]);
+  const [afkTarget, setAfkTarget] = useState<number | null>(null);
+  const [afkBusy, setAfkBusy] = useState(false);
   if (v.phase === "FINISHED" && showFinal) return <Final net={net} snap={snap} log={log} party={party} />;
 
   const rows = disp?.rows ?? v.rows;
@@ -544,8 +546,6 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const handActive = (v.phase === "SELECT" || v.phase === "PASS") || sp?.special === "REPLACE";
   const rowsClickable = !staging && (myPending || (!!sp && (sp.special === "TAKE7" || sp.special === "STOP" || (sp.special === "INSERT" && sp.who !== undefined) || (sp.special === "SHIFT" && sp.card !== undefined))));
   const endInfo = v.options.end.kind === "score" ? `第 ${v.round} 轮 · ${v.options.end.target}分止` : v.options.end.kind === "rounds" ? `第 ${v.round} / ${v.options.end.rounds} 轮` : `锦标赛 ${v.round} / 3`;
-  const [afkTarget, setAfkTarget] = useState<number | null>(null);
-  const [afkBusy, setAfkBusy] = useState(false);
   const isHost = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
   const afkVote = snap.vote;
   const voteNeedFor = (targetSeat: number) => {
