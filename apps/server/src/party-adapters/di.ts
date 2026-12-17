@@ -27,7 +27,7 @@ export function drawingImpostorParty(store: DIStore): PartyAdapter {
     },
     syncWaitingHost(code, seat) {
       const r = store.rooms.get(code);
-      if (!r || r.file.game || !r.file.players.some(p => p.id === seat.playerId)) return;
+      if (!r || r.file.game || r.file.hostId === seat.playerId || !r.file.players.some(p => p.id === seat.playerId)) return;
       r.file.hostId = seat.playerId;
       r.save();
       store.broadcast(r);
