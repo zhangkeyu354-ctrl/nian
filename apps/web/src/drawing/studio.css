@@ -4803,6 +4803,36 @@
 .lb-seats li:has(> .lb-state) > b { grid-column: 2 / 4; }
 .lb-seats li:has(> .lb-state) > .lb-state { grid-column: 2; grid-row: 2; }
 
+/* 传情画意：昵称独占整行，身份与准备状态可分别换行。 */
+.lb-tp .lb-seats li:not(.is-empty) {
+  grid-template-rows: auto auto;
+  row-gap: 3px;
+}
+.lb-tp .lb-seats li:not(.is-empty) > .lb-face { grid-row: 1 / 3; }
+.lb-tp .lb-seats li > .lb-seat-name {
+  grid-column: 2 / -1;
+  grid-row: 1;
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  line-height: 1.25;
+}
+.lb-tp .lb-seats li > .lb-seat-meta {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  min-width: 0;
+}
+.lb-tp .lb-seats li:has(> .kick-btn) > .lb-seat-meta { grid-column: 2; }
+.lb-tp .lb-seat-self {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, white);
+}
+
 /* 揭晓页修复：长句不再把整页撑出屏幕（竖屏/派对房同样适用） */
 .st-album,
 .st-album-main {

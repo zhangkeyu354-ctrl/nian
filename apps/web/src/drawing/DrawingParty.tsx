@@ -37,6 +37,8 @@ interface Snapshot {
   serverNow: number;
   ephemeral: boolean;
 }
+const seatStatus = (seat: Snapshot["players"][number]) =>
+  seat.connected ? (seat.ready ? "已准备" : "等待准备") : "离线";
 const op = drawingId;
 const phaseNames: Record<string, string> = {
   PROMPT: "写下初始题目",
@@ -651,18 +653,20 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
                         <span className="lb-face">
                           <Portrait index={i} />
                         </span>
-                        <b>
+                        <b className={mode === "tp" ? "lb-seat-name" : undefined}>
                           {p.name}
-                          {p.id === snap.me ? "（我）" : ""}
-                          {p.id === snap.host && <em>房主</em>}
+                          {mode !== "tp" && p.id === snap.me ? "（我）" : ""}
+                          {mode !== "tp" && p.id === snap.host && <em>房主</em>}
                         </b>
-                        <span className="lb-state">
-                          {p.connected
-                            ? p.ready
-                              ? "已准备"
-                              : "等待准备"
-                            : "离线"}
-                        </span>
+                        {mode === "tp" ? (
+                          <span className="lb-seat-meta">
+                            {p.id === snap.me && <em className="lb-seat-self">我</em>}
+                            {p.id === snap.host && <em>房主</em>}
+                            <span className="lb-state">{seatStatus(p)}</span>
+                          </span>
+                        ) : (
+                          <span className="lb-state">{seatStatus(p)}</span>
+                        )}
                         {host && p.id !== snap.me && (
                           <KickButton
                             name={p.name}
