@@ -15,6 +15,7 @@ export type PkmEmote = keyof typeof PKM_EMOTES;
 export type PkmRoomAction =
   | {type:"SET_FAN_MODE";mode:FanMode}
   | { type: "SET_COUNT"; count: number }
+  | { type: "SET_TRAINER"; trainer: PkmTrainer }
   | { type: "READY" }
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; playerId: string }
@@ -37,13 +38,18 @@ export type PkmFinalAction = {
   reveal?: { card: PkmCard; from?: PkmCard; paid?: PkmTokens };
 };
 
+/** 实体盒里的四块训练家立牌；每桌至多 4 人，每人一位、不重复。 */
+export const PKM_TRAINERS = ["ash", "misty", "brock", "rocket"] as const;
+export type PkmTrainer = typeof PKM_TRAINERS[number];
+export const PKM_TRAINER_NAME: Record<PkmTrainer, string> = { ash: "小智", misty: "小霞", brock: "小刚", rocket: "火箭队" };
+
 export interface PkmRoomSnapshot {
   code: string;
   version: number;
   nextSeq?: number;
   mySeat: string | null;
   hostId: string | null;
-  players: { id: string; name: string; seat: number; connected: boolean; ready: boolean; bot: boolean }[];
+  players: { id: string; name: string; seat: number; connected: boolean; ready: boolean; bot: boolean; trainer: PkmTrainer }[];
   /** 最多座位数；坐满不是开局条件，2–4 名在座玩家均在线、均准备即可。 */
   count: number;
   match: number;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { FAN_OFF,fanRevision,isFanMode,requireFanMode,type FanMode } from "../../../packages/splendor-pokemon/src/index.ts";
 import { getPkmCard, PKM_BALLS, type PkmAction, type PkmGameState, type PkmGameView, type PkmTokens } from "../../../packages/splendor-pokemon/src/index.ts";
-import { PKM_EVENTS as E, PKM_EMOTES, type PkmEmote, type PkmFinalAction, type PkmNote, type PkmRoomAction, type PkmRoomSnapshot, type PkmTakeoverVote } from "../../../packages/shared/src/pkm-protocol.ts";
+import { PKM_EVENTS as E, PKM_EMOTES, PKM_TRAINERS, type PkmTrainer, type PkmEmote, type PkmFinalAction, type PkmNote, type PkmRoomAction, type PkmRoomSnapshot, type PkmTakeoverVote } from "../../../packages/shared/src/pkm-protocol.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { seatName, type PartyGameSeat } from "./reclaim.ts";
 import { reserveRoomSlot, type RoomCapacity } from "./room-capacity.ts";
@@ -23,7 +23,7 @@ export interface PkmRoomEngine {
   choosePkmAutoAction(state: PkmGameState, actor: string): PkmAction | null;
   assertPkmInvariants?(state: PkmGameState): void;
 }
-type Player = { id: string; name: string; token: string; ready: boolean; bot?: true; takenOver?: true };
+type Player = { id: string; name: string; token: string; ready: boolean; bot?: true; takenOver?: true; trainer?: PkmTrainer };
 type SavedFinalAction = Omit<PkmFinalAction, "reveal"> & {
   reveal?: { cardId: string; fromId?: string; paid?: PkmTokens };
 };
@@ -96,7 +96,8 @@ function assertSave(file: PkmRoomFile, code: string) {
       typeof p.token === "string" && p.token.length >= 24 &&
       typeof p.name === "string" && p.name.trim().length &&
       typeof p.ready === "boolean" && (p.bot === undefined || p.bot === true && p.ready) &&
-      (p.takenOver === undefined || p.takenOver === true && p.bot) && !ids.has(p.id) && !tokens.has(p.token) &&
+      (p.takenOver === undefined || p.takenOver === true && p.bot) &&
+      (p.trainer === undefined || (PKM_TRAINERS as readonly string[]).includes(p.trainer)) && !ids.has(p.id) && !tokens.has(p.token) &&
       !names.has(seatName(p.name)), "房间座位存档无效");
     ids.add(p.id); tokens.add(p.token); names.add(seatName(p.name));
   }
@@ -145,6 +146,20 @@ function assertSave(file: PkmRoomFile, code: string) {
         ids.has(state.turnPlayerId ?? "") && Number.isFinite(file.deadline), "行动存档无效");
     }
   }
+}
+
+/** Chosen trainers first (in seat order, first come keeps it), then everyone else gets the next free one. */
+function trainersOf(players: readonly { trainer?: PkmTrainer }[]): PkmTrainer[] {
+  const used = new Set<PkmTrainer>();
+  const out: (PkmTrainer | undefined)[] = players.map(p => {
+    if (p.trainer && !used.has(p.trainer)) { used.add(p.trainer); return p.trainer; }
+    return undefined;
+  });
+  return out.map(t => {
+    if (t) return t;
+    const free = PKM_TRAINERS.find(x => !used.has(x)) ?? PKM_TRAINERS[0];
+    used.add(free); return free;
+  });
 }
 
 export class PkmRoom {
@@ -331,6 +346,15 @@ export class PkmRoom {
           check(host && waiting && d.players.some(p => p.id === action.playerId && p.bot), "只有候场房主可以移走人机");
           this.cut(d, action.playerId);
           break;
+        case "SET_TRAINER": {
+          check(waiting, "只能在候场选择训练家");
+          check((PKM_TRAINERS as readonly string[]).includes(action.trainer), "没有这位训练家");
+          const mine = d.players.find(p => p.id === me.id)!;
+          check(d.players.every(p => p.id === me.id || p.trainer !== action.trainer), "这位训练家已经被选走了");
+          mine.trainer = action.trainer;
+          // Anyone whose automatic pick collided is re-seated on the next free trainer by trainersOf().
+          break;
+        }
         case "READY":
           check(waiting, "只在候场准备");
           d.players.find(p => p.id === me.id)!.ready = !me.ready;
@@ -443,7 +467,7 @@ export class PkmRoom {
     }
     return {
       code: this.code, version: file.version, mySeat: me?.id ?? null, hostId: file.hostId,
-      players: file.players.map((p, seat) => ({ id: p.id, name: p.name, seat, connected: this.isOnline(p.id), ready: p.ready, bot: !!p.bot })),
+      players: file.players.map((p, seat) => ({ id: p.id, name: p.name, seat, connected: this.isOnline(p.id), ready: p.ready, bot: !!p.bot, trainer: trainersOf(file.players)[seat]! })),
       count: file.count,...(fanRevision()&&me?{fanSettings:{mode:{...(file.fanMode??FAN_OFF)}}}:{}), match: file.match, party: file.party, phase: this.phase,
       view: me && file.state ? this.engine.viewPkmGame(file.state, me.id) : null,
       deadline: file.deadline, serverNow: this.clock(),

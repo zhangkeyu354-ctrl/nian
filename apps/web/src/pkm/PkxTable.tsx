@@ -7,8 +7,11 @@ import { BALLS, BALL_NAME, COLORS, STAGE, blindDecks, captureCost, costText, fit
 import type { PkmNet } from "./pkm-net.ts";
 import type { PkmBeat } from "./pkm-capture.ts";
 
+export const trainerSrc = (t: string) => "/assets/pkm/trainers/" + t + ".webp";
 const SHORT_NAME: Record<PkmBall, string> = { red: "精灵", blue: "超级", black: "高级", pink: "治愈", yellow: "先机", master: "大师" };
-const evoArtId = (dex: number) => "pkm-" + String(dex).padStart(3, "0") + "-1";
+/** First printed card art per Pokédex number (some species only have a later print, e.g. 075-2). */
+const ART_BY_DEX: Record<number, string> = {1: "pkm-001-1", 2: "pkm-002-1", 3: "pkm-003-1", 4: "pkm-004-1", 5: "pkm-005-1", 6: "pkm-006-1", 7: "pkm-007-1", 8: "pkm-008-1", 9: "pkm-009-1", 10: "pkm-010-1", 11: "pkm-011-1", 12: "pkm-012-1", 13: "pkm-013-1", 14: "pkm-014-1", 15: "pkm-015-1", 16: "pkm-016-1", 17: "pkm-017-1", 18: "pkm-018-1", 29: "pkm-029-1", 30: "pkm-030-1", 31: "pkm-031-1", 43: "pkm-043-1", 44: "pkm-044-1", 45: "pkm-045-1", 60: "pkm-060-1", 61: "pkm-061-1", 62: "pkm-062-1", 63: "pkm-063-1", 64: "pkm-064-1", 65: "pkm-065-1", 66: "pkm-066-1", 67: "pkm-067-1", 68: "pkm-068-1", 69: "pkm-069-1", 70: "pkm-070-1", 71: "pkm-071-1", 74: "pkm-074-1", 75: "pkm-075-1", 76: "pkm-076-1", 92: "pkm-092-1", 93: "pkm-093-1", 94: "pkm-094-1", 131: "pkm-131-1", 132: "pkm-132-1", 133: "pkm-133-1", 142: "pkm-142-1", 143: "pkm-143-1", 144: "pkm-144-1", 145: "pkm-145-1", 146: "pkm-146-1", 147: "pkm-147-1", 148: "pkm-148-1", 149: "pkm-149-1", 150: "pkm-150-1", 151: "pkm-151-1"};
+const evoArtId = (dex: number) => ART_BY_DEX[dex];
 
 export function Ball({ color, size }: { color: PkmBall; size?: number }) {
   return <img className="pkx-ball" src={ballSrc(color)} alt="" draggable={false} data-pkm-ball={color}
@@ -299,6 +302,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
         const v = view.players.find(x => x.id === p.id);
         return <button type="button" key={p.id} className="pkx-player" data-seat={p.id} data-pkx-seat={p.id} data-active={view.turnPlayerId === p.id}
           data-me={p.id === room.mySeat} data-receiving={beat?.playerId === p.id} onClick={() => showPlayer(p.id)}>
+          <img className="pkx-avatar" src={trainerSrc(p.trainer)} alt=""/>
           <span className="pkx-player-name">{p.id === room.mySeat ? "你" : p.name}{!p.connected && !p.bot && <em>暂离</em>}</span>
           {beat?.playerId === p.id && beat.card.points > 0 && <i className="pkx-plus" key={beat.version}>+{beat.card.points - (beat.from?.points ?? 0)}</i>}
           <span className="pkx-player-meta"><b>{v?.score ?? 0}</b><small>分</small>
@@ -315,7 +319,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
       </div>
       {view.fan && fan && <FanBoard view={view} mySeat={room.mySeat} fan={fan}/>}
       {me && <section className="pkx-myboard" data-pkx-team="" aria-label="我的训练家板">
-        <header><b>我的训练家板</b><small>队伍 {me.captured.length} 只 · 球 {total(me.balls)}/10 · 预订 {me.reservedCount}/3</small></header>
+        <header><img className="pkx-avatar pkx-avatar-lg" src={trainerSrc(room.players.find(p => p.id === room.mySeat)?.trainer ?? "ash")} alt=""/><b>我的训练家板</b><small>队伍 {me.captured.length} 只 · 球 {total(me.balls)}/10 · 预订 {me.reservedCount}/3</small></header>
         <div className="pkx-myboard-cols">
           {COLORS.map(c => <button type="button" key={c} className="pkx-mycol" data-color={c} onClick={() => room.mySeat && showPlayer(room.mySeat)}
             aria-label={BALL_NAME[c] + "：永久折扣 " + me.bonuses[c] + "，手里 " + me.balls[c] + " 颗"}>
@@ -324,6 +328,12 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
             <span className="pkx-mycol-cards">{me.captured.filter(x => x.bonus.color === c).map(x =>
               <img key={x.id} src={cardArtSrc(x.id, x.fanArt)} alt={x.name} title={x.name}/>)}</span>
           </button>)}
+          <div className="pkx-mycol pkx-mycol-res" aria-label={"我的预订 " + (view.own?.reserved.length ?? 0) + "/3"}>
+            <span className="pkx-mycol-head"><Ball color="master"/><b>留{view.own?.reserved.length ?? 0}/3</b></span>
+            <span className="pkx-mycol-held">点牌可捕捉</span>
+            <span className="pkx-mycol-cards">{view.own?.reserved.map(c => <button type="button" key={c.id} className="pkx-res-mini" data-eligible={eligibleIds.has(c.id)}
+              aria-pressed={selected?.id === c.id} onClick={() => pickCard(c)} aria-label={"已预订：" + c.name}><img src={cardArtSrc(c.id, c.fanArt)} alt=""/></button>)}</span>
+          </div>
         </div>
       </section>}
       <section className="pkx-log pkx-log-board" aria-label="战报">

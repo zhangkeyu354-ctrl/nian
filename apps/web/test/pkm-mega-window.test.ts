@@ -30,7 +30,7 @@ describe("宝可梦牌桌仅超级进化窗口", () => {
       const view = viewPkmGame(state, id);
       const room: PkmRoomSnapshot = { code: "GAME", count: 2, version: 1, match: 1, hostId: "a",
         mySeat: id, phase: "playing", party: false, notes: [], deadline: 0, serverNow: 0, view,
-        players: ["a", "b"].map((p, seat) => ({ id: p, seat, name: p === "a" ? "春山" : "青叶", connected: true, ready: true, bot: false })) };
+        players: ["a", "b"].map((p, seat) => ({ id: p, seat, name: p === "a" ? "春山" : "青叶", connected: true, ready: true, bot: false, trainer: seat ? "misty" as const : "ash" as const })) };
       return renderToStaticMarkup(createElement(PkxTable, { room, view, left: null, selected: null,
         select: noop, open: noop, openMore: noop, showPlayer: noop, inspectCard: noop, capture: noop,
         reserve: noop, take: noop, flash: "", beat: null, motion: true, net: { busy: false, online: true } as PkmNet }));

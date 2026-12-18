@@ -1,5 +1,5 @@
 import {FanWaiting,FanTable,FanEvolutions} from "./PkmFan.tsx";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import type { PkmBall, PkmCard, PkmClientAction, PkmEvolution, PkmGameView, PkmTokens } from "../../../../packages/splendor-pokemon/src/types.ts";
 import { PKM_POKEDEX } from "../../../../packages/splendor-pokemon/src/pokedex.ts";
 import type { PkmFinalAction, PkmRoomSnapshot } from "../../../../packages/shared/src/pkm-protocol.ts";
@@ -13,7 +13,8 @@ import { BallMark, Badge, BallList, FieldSketch } from "./PkmArt.tsx";
 import { BallPicker, CardTile, Info, Modal, Rules } from "./pkm-pieces.tsx";
 import { BALLS, BALL_NAME, COLOR, STAGE, blindDecks, captureCost, fits, marketCard, moveText, ownTarget, sameBalls, total, zeroBalls } from "./pkm-view.ts";
 import { forgetPkmSeat, PKM_EMOTES, PKM_TITLE, pkmHref, seatKey, usePkmNet, type PkmNet } from "./pkm-net.ts";
-import { PkxCard, PkxTable } from "./PkxTable.tsx";
+import { PkxCard, PkxTable, trainerSrc } from "./PkxTable.tsx";
+import { PKM_TRAINERS, PKM_TRAINER_NAME } from "../../../../packages/shared/src/pkm-protocol.ts";
 import { cardArtSrc } from "./PkmArt.tsx";
 import { confirmedBeat, type PkmBeat } from "./pkm-capture.ts";
 import "./pkm.css";
@@ -179,6 +180,18 @@ function Waiting({ net, room, flash }: { net: PkmNet; room: PkmRoomSnapshot; fla
         <button type="button" className={btn} disabled={net.busy || room.players.length >= room.count} onClick={() => void net.act({ type: "ADD_BOT" })}>添加人机</button>
       </div>}
     </article>
+    <article className="pkm-paper pkm-stack pkx-trainer-pick" aria-label="选你的训练家">
+      <h2>选你的训练家</h2>
+      <div className="pkx-trainer-grid">{PKM_TRAINERS.map(t => {
+        const owner = room.players.find(p => p.trainer === t);
+        const mineT = owner?.id === room.mySeat;
+        return <button type="button" key={t} className="pkx-trainer-opt" aria-pressed={mineT} data-taken={!!owner && !mineT}
+          disabled={!net.online || net.busy || (!!owner && !mineT)} onClick={() => void net.act({ type: "SET_TRAINER", trainer: t })}>
+          <img src={trainerSrc(t)} alt=""/><b>{PKM_TRAINER_NAME[t]}</b><small>{owner ? (mineT ? "你" : owner.name) : "可选"}</small>
+        </button>;
+      })}</div>
+      <p className="pkm-paper-hint">每人一位、不重复；不选的话按座位自动分配。</p>
+    </article>
     <article className="pkm-paper pkm-stack">
       <FanWaiting net={net} room={room}/>
       {host && <label className="pkm-field">先手玩家<select value={selected} onChange={e => setFirst(e.target.value)}>
@@ -321,10 +334,19 @@ function Summary({ net, room, view, openDex, partyHost }: { net: PkmNet; room: P
   const host = room.party ? partyHost : room.mySeat === room.hostId;
   return <section className="pkm-final pkm-paper" data-testid="pkm-final">
     <span className="pkm-kicker">等轮已结算 · 共 {view.round} 轮</span>
+    <div className="pkx-champ" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} className="pkx-confetti" style={{ "--i": i } as CSSProperties}/>)}</div>
     <h2>{view.winners.length > 1 ? "并列第一" : "本局冠军"}</h2>
-    <p>{view.winners.map(id => room.players.find(p => p.id === id)?.name ?? "玩家").join("、")}</p>
+    <div className="pkx-champ-row">{view.winners.map(id => {
+      const p = room.players.find(x => x.id === id);
+      const best = view.players.find(x => x.id === id)?.captured.toSorted((a, b) => b.points - a.points)[0];
+      return <div key={id} className="pkx-champ-card">
+        <img className="pkx-champ-trainer" src={trainerSrc(p?.trainer ?? "ash")} alt=""/>
+        <b>{p?.name ?? "玩家"}</b>
+        {best && <span className="pkx-champ-mvp"><img src={cardArtSrc(best.id, best.fanArt)} alt=""/><small>王牌 · {best.name}</small></span>}
+      </div>;
+    })}</div>
     <ol className="pkm-ranking">{view.ranking.map(e => <li className="pkm-ranked-player" key={e.id} data-place={e.rank}>
-      <b>{e.rank}</b><span><b>{room.players.find(p => p.id === e.id)?.name ?? "玩家"}</b><br />
+      <b>{e.rank}</b><span><img className="pkx-avatar" src={trainerSrc(room.players.find(p => p.id === e.id)?.trainer ?? "ash")} alt=""/><b>{room.players.find(p => p.id === e.id)?.name ?? "玩家"}</b><br />
         <small>进化 {e.evolutionCount} 次 · 桌面 {e.capturedCount} 张</small></span><strong>{e.score} 分</strong>
       <span className="pkx-team" aria-label="这位训练家的队伍">{view.players.find(p => p.id === e.id)?.captured.map((c, i) =>
         <img key={c.id} src={cardArtSrc(c.id, c.fanArt)} alt={c.name} title={c.name} style={{ animationDelay: (i * 60) + "ms" }}/>)}</span>
