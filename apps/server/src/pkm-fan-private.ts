@@ -3,7 +3,7 @@ import {existsSync,readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {installPrivateFanCatalog} from "../../../packages/splendor-pokemon/src/fan-catalog.ts";
 
-/** 同人扩展卡表（Ethan9123/pokemon-splendor 17670cb7，MIT 开源；作者同意自由使用）。
+/** 同人扩展卡表依据 Ethan9123/pokemon-splendor 17670cb7。卡表和美术的授权应按各自来源确认。
  * 只由服务器读取，不放进网页静态目录；玩家只看到桌面上明置的牌。 */
 const BUNDLED = fileURLToPath(new URL("../data/pkm-fan-catalog.json", import.meta.url));
 

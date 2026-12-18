@@ -108,7 +108,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
   const now = view.turnPlayerId === room.mySeat ? view.legal : null;
   const disable = net.busy || !net.online;
   const isDiscard = !!now?.discardCount;
-  const tryEvolution = !!now?.evolutions.length;
+  const tryEvolution = !!now && view.phase === "evolution";
   const canTake = !!now?.takes.length;
   const pay = selected ? now?.captures.find(c => c.cardId === selected.id)?.payment : undefined;
   const canReserve = !!selected && !!now?.reserves.some(s => s.kind === "market" && s.cardId === selected.id);
