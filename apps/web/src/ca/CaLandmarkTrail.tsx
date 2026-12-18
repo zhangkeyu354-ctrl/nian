@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import type { CaLastPlacement } from "../../../../packages/shared/src/ca-protocol.ts";
 import type { CaView, Habitat } from "../../../../packages/shared/src/ca/types.ts";
 import { corridorGroups } from "../../../../packages/shared/src/ca/landmark-scoring.ts";
@@ -34,9 +33,8 @@ export function LandmarkTrail({story}:{story:LandmarkFeedback}){
   const wildlife=animal+(story.receipt.wildlifeAt?"入住":"放归");
   const count=story.corridor.size;
   const intro=land+"连成 "+count+" 块";
-  const style=story.motion?{"--ca-stamp-after":story.motion.stamp+"ms","--ca-wildlife-after":story.motion.wildlife+"ms"} as CSSProperties:undefined;
   return <span className="ca-landmark-trail" data-ca-landmark-trail={story.receipt.turn}
-    data-animated={story.motion?true:undefined} style={style}
+    data-animated={story.motion?true:undefined}
     aria-label={intro+"，建成"+land+"地标，"+wildlife+(story.receipt.earnedNature?"，收获一枚松果":"")}>
     <span data-ca-beat="corridor">{intro}</span>
     <span data-ca-beat="stamp">建成地标</span>

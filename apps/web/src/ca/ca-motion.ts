@@ -58,8 +58,25 @@ export function usePlacedPieces(game:CaView,seat:string,matchKey:string,receipt:
  }}}
  const unpin=()=>{pinned.current=null;localLandmark.current=null};
  function allowed(actor:string){return allow.current&&!!root.current&&showing.current===actor&&!noMotion()&&!document.querySelector("dialog[open]")}
- function hold(el:Element|null|undefined,ms:number){if(!el)return;const a=el.animate([{opacity:0},{opacity:0}],{duration:ms,fill:"none"});
- const end=()=>{a.cancel();jobs.current.delete(end)};jobs.current.add(end);a.onfinish=end;a.oncancel=()=>jobs.current.delete(end)}
+ function hold(el:Element|null|undefined,ms?:number){
+  if(!el)return ()=>{};
+  const a=el.animate([{opacity:0},{opacity:0}],{duration:ms??1,fill:ms===undefined?"both":"none"});
+  const end=()=>{a.cancel();jobs.current.delete(end)};
+  jobs.current.add(end);if(ms!==undefined)a.onfinish=end;
+  a.oncancel=()=>jobs.current.delete(end);
+  return end;
+ }
+ function pulse(el:Element|null|undefined,frames:Keyframe[],duration:number){
+  if(!el)return;
+  const a=el.animate(frames,{duration,easing:"ease-out",fill:"backwards"});
+  const end=()=>{a.cancel();jobs.current.delete(end)};
+  jobs.current.add(end);a.onfinish=end;a.oncancel=()=>jobs.current.delete(end);
+ }
+ function cueText(desk:HTMLElement,part:"stamp"|"wildlife"){
+  pulse(desk.querySelector('[data-ca-beat="'+part+'"]'),[
+   {backgroundColor:"transparent"},{backgroundColor:"#dfce9e",offset:.36},{backgroundColor:"transparent"}
+  ],190);
+ }
  function fly(source:Sprite|undefined,target:Element|null|undefined,part:"tile"|"animal"|"release",who:CaLastPlacement,local:boolean){
  const dest=rect(target,part==="animal");if(!source||!dest||!allowed(who.seatId))return false;
  const f=source.box,sx=f.x+f.width/2,sy=f.y+f.height/2;if(sx<1||sy<1||sx>=innerWidth-1||sy>=innerHeight-1)return false;
@@ -97,19 +114,45 @@ export function usePlacedPieces(game:CaView,seat:string,matchKey:string,receipt:
  const at=(p:{q:number;r:number})=>desk.querySelector('[data-point="'+p.q+','+p.r+'"]');
  const targetTile=at(receipt.position),tileLanded=fly(tile,targetTile,"tile",receipt,!!pair);
  if(tileLanded)hold(targetTile?.querySelector("[data-ca-piece-face]"),215);
- const beats=story?(tileLanded?{stamp:218,wildlife:315}:{stamp:80,wildlife:155}):undefined;
- if(story&&beats){
-   setLandmarkFeedback(current=>current?.receipt===receipt?{...story,motion:beats}:current);
-   if(tileLanded)hold(targetTile?.querySelector(".ca-map-landmark"),beats.stamp);
-   later(()=>{if(allowed(actor))setRecent(receipt)},beats.stamp);
-   later(quietLandmark,560);
- }
  const targetAnimal=receipt.wildlifeAt?at(receipt.wildlifeAt)?.querySelector("[data-ca-board-token]"):null;
- if(animal&&targetAnimal&&rect(targetAnimal,true))hold(targetAnimal,beats?beats.wildlife+175:tileLanded?385:175);
- later(()=>{if(!allowed(actor))return;if(!beats)setRecent(receipt);
- if(receipt.wildlifeAt)fly(animal,targetAnimal,"animal",receipt,!!pair);
- else fly(animal,desk.querySelector("[data-release-anchor]"),"release",receipt,!!pair);
- later(()=>setRecent(null),beats?300:375)},beats?.wildlife??(tileLanded?180:0));
+ const animalVisible=animal&&targetAnimal&&rect(targetAnimal,true)?targetAnimal:null;
+ const sendAnimal=()=>receipt.wildlifeAt?fly(animal,targetAnimal,"animal",receipt,!!pair):
+  fly(animal,desk.querySelector("[data-release-anchor]"),"release",receipt,!!pair);
+ if(story){
+  const wood=targetTile?.querySelector(".ca-map-landmark"),woodFace=wood?.querySelector(".ca-landmark-pulse");
+  // If the important mark is offscreen, show the server result without a
+  // detached animal animation. No sprite should pretend to land by itself.
+  if(!wood||!woodFace||!rect(wood,true))return;
+  const beats=tileLanded?{stamp:218,wildlife:315}:{stamp:80,wildlife:155};
+  const began=performance.now();
+  setLandmarkFeedback(current=>current?.receipt===receipt?{...story,motion:beats}:current);
+  const revealWood=hold(wood),revealAnimal=hold(animalVisible);
+  later(()=>{
+   revealWood();
+   if(!allowed(actor)||!rect(wood,true)){revealAnimal();quietLandmark();return;}
+   // Reveal the real SVG and start its pulse in this task, not in a delayed
+   // React effect. The animal cannot start until the stamp has been revealed.
+   pulse(woodFace,[{opacity:.43},{opacity:.95,offset:.34},{opacity:0}],270);
+   cueText(desk,"stamp");
+   setRecent(receipt);
+   const launchAnimal=()=>{
+    if(!allowed(actor)){revealAnimal();quietLandmark();return;}
+    if(sendAnimal())later(revealAnimal,175);else revealAnimal();
+    cueText(desk,"wildlife");
+    later(quietLandmark,240);
+    later(()=>setRecent(null),300);
+   };
+   // Use the stamp's render opportunity; keep the normal cadence only if
+   // budget remains. Under load, co-display beats rather than stacking delays.
+   next(()=>{
+    const left=beats.wildlife-(performance.now()-began);
+    if(left>6)later(launchAnimal,left);else launchAnimal();
+   });
+  },beats.stamp);
+  return;
+ }
+ if(animalVisible)hold(animalVisible,tileLanded?385:175);
+ later(()=>{if(!allowed(actor))return;setRecent(receipt);sendAnimal();later(()=>setRecent(null),375)},tileLanded?180:0);
  }))}
  else {const chip=el?.closest(".ca-world")?.querySelector<HTMLElement>('[data-ca-seat="'+CSS.escape(actor)+'"]');if(chip&&rect(chip)&&!document.querySelector("dialog[open]")){
  const a=chip.animate([{boxShadow:"inset 0 -3px #a55e2e",offset:0},{boxShadow:"inset 0 -1px transparent",offset:1}],{duration:370});const stop=()=>a.cancel();jobs.current.add(stop);a.onfinish=()=>jobs.current.delete(stop);

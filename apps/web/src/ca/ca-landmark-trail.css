@@ -4,11 +4,9 @@
 .ca-landmark-trail > [data-ca-beat="stamp"] {font-weight:750;color:#654124}
 .ca-observation .ca-landmark-trail [data-release-anchor] {margin:0;font-size:inherit;border:0}
 @media(prefers-reduced-motion:no-preference) {
-  .ca-world[data-motion="on"] .ca-landmark-trail[data-animated] > [data-ca-beat] {
+  .ca-world[data-motion="on"] .ca-landmark-trail[data-animated] > [data-ca-beat="corridor"] {
     animation:ca-ground-beat .19s ease-out;
   }
-  .ca-world[data-motion="on"] .ca-landmark-trail[data-animated] > [data-ca-beat="stamp"] {animation-delay:var(--ca-stamp-after)}
-  .ca-world[data-motion="on"] .ca-landmark-trail[data-animated] > [data-ca-beat="wildlife"] {animation-delay:var(--ca-wildlife-after)}
   @keyframes ca-ground-beat {
     0%,100%{background-color:transparent}
     36%{background-color:#dfce9e}

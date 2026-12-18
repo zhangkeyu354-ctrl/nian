@@ -34,7 +34,7 @@ function MapFocus(){
 }
 
 /** An original map symbol, not card art. The tile remains the pointer target. */
-function MapLandmark({card,fresh,besideAnimal}:{card:Landmark;fresh:boolean;besideAnimal:boolean}){
+function MapLandmark({card,besideAnimal}:{card:Landmark;besideAnimal:boolean}){
  const shape=card.habitat==="mountain"?<>
   <path d="M-12 8-5-4-1 1 5-11 13 8z"/>
   <path className="ca-landmark-cut" d="m1-4 4-7 4 9-3-2-2 2-1-2z"/>
@@ -53,7 +53,7 @@ function MapLandmark({card,fresh,besideAnimal}:{card:Landmark;fresh:boolean;besi
   <path className="ca-landmark-cut" d="M-10-7h9l3 3-1 4-3 4h-3l4-4 1-4-3-1h-7z"/>
   <path className="ca-landmark-detail" d="M-11 9q3-2 6 0t6 0 6 0 5 0"/>
  </>;
- return <g className="ca-map-landmark" data-ca-landmark={card.habitat} data-ca-landmark-id={card.id} data-new={fresh||undefined} transform={besideAnimal?"translate(9 -13) scale(.49)":"translate(0 1)"} aria-hidden="true" pointerEvents="none">
+ return <g className="ca-map-landmark" data-ca-landmark={card.habitat} data-ca-landmark-id={card.id} transform={besideAnimal?"translate(9 -13) scale(.49)":"translate(0 1)"} aria-hidden="true" pointerEvents="none">
   <path className="ca-landmark-imprint" d="M0-21 16-12 19-2 14 14 0 20-14 14-19-2-16-12Z"/>
   <path className="ca-landmark-rim" d="M0-19 15-11 17-2 13 12 0 18-13 12-17-2-15-11Z"/>
   <path className="ca-landmark-inlay" d="M0-15 11-9 13-2 10 9 0 14-10 9-13-2-11-9Z"/>
@@ -73,7 +73,7 @@ type Cam={zoom:number;x:number;y:number};
 const HOME={zoom:1,x:0,y:0};
 const len=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mid=(a:XY,b:XY)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,stampSite,releaseCue=false,tabletop=false,trace,motion=false}:{tabletop?:boolean;trace?:LandTrace;motion?:boolean;seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;stampSite?:string;releaseCue?:boolean;board:readonly MapSite[];candidates:Point[];tokenSpots:Point[];ghost?:MapSite;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:ReactNode}){
+export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,releaseCue=false,tabletop=false,trace,motion=false}:{tabletop?:boolean;trace?:LandTrace;motion?:boolean;seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;releaseCue?:boolean;board:readonly MapSite[];candidates:Point[];tokenSpots:Point[];ghost?:MapSite;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:ReactNode}){
  const [expanded,setExpanded]=useState(false),[pickIndex,setPickIndex]=useState(0);
  const panel=useRef<HTMLDialogElement>(null),expander=useRef<HTMLButtonElement>(null);
  useLayoutEffect(()=>{if(!expanded||!panel.current)return;const el=panel.current;el.showModal();return()=>{el.close();requestAnimationFrame(()=>expander.current?.focus({preventScroll:true}))}},[expanded]);
@@ -154,7 +154,7 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  return <g key={k} transform={`translate(${c.x} ${c.y})`} role={can?"button":"img"} aria-label={(can?"放置动物：":"")+desc+`，坐标 ${p.q}，${p.r}`} tabIndex={can?0:undefined} data-point={k} data-ca-ghost={preview||undefined} data-target={can||undefined} data-ca-map-action={can?"animal":undefined} onClick={can?()=>hit(p):undefined} onKeyDown={can?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hit(p,true)}}:undefined}>
  <title>{desc}</title><g data-ca-piece-face=""><HexFace tile={face} rotation={p.rotation} animal={p.animal} emphasis={preview&&!tabletop} quietTokens={tabletop}/></g>
  {tabletop&&preview&&<polygon className="ca-table-trial-edge" points={hex} fill="none" aria-hidden="true"/>}
- {landmark&&<MapLandmark card={landmark} fresh={!preview&&stampSite===k} besideAnimal={!!p.animal}/>}
+ {landmark&&<MapLandmark card={landmark} besideAnimal={!!p.animal}/>}
  {highlight?.has(k)&&<polygon className="ca-corridor-outline" points={hex} fill="none" aria-hidden="true"/>}
  {seamSite===k&&seams.length>0&&<g className="ca-seams" data-kind={displaySeam} aria-hidden="true">{seams.map(j=><g key={j.side}><path d={seamPath(j.side)} className="ca-seam-ink"/><path d={seamPath(j.side)} className="ca-seam-light"/></g>)}</g>}
  {can&&<><polygon points={hex} className="ca-halo" data-cursor={expanded&&cursor&&k===keyOf(cursor)||undefined} fill="none"/><MapFocus/></>}{chosen&&<polygon points={hex} fill="none" stroke="#9f441f" strokeWidth="3"/>}</g>}

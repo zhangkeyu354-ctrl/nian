@@ -18,10 +18,3 @@
 .ca-map-focus-ink { stroke:#234535; stroke-width:2.6 }
 .ca-map-frame [data-ca-map-action]:focus-visible > .ca-map-focus,
 .ca-map-frame [data-ca-map-action]:active > .ca-map-focus { visibility:visible }
-
-@media (prefers-reduced-motion:no-preference) {
- .ca-world[data-motion="on"] .ca-map-landmark[data-new] .ca-landmark-pulse {
-  animation:ca-landmark-stamp .29s ease-out both;
- }
- @keyframes ca-landmark-stamp { 0%{opacity:.08} 32%{opacity:.92} 100%{opacity:0} }
-}
