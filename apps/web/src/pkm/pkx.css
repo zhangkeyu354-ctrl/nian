@@ -827,3 +827,8 @@ button.pkx-deck:active { transform:translate(1px,1px); }
   .pkx-board > .pkx-log-board { margin-bottom:calc(16px + env(safe-area-inset-bottom)); }
   .pkx-elite { margin-bottom:4px; }
 }
+/* 手机竖屏：顶栏固定在屏幕最上方（不随牌区滑走，也不会卡在中间） */
+@media (max-width:699px) and (orientation:portrait) {
+  .pkx-bar { position:fixed !important; top:0; left:0; right:0; z-index:40; }
+  .pkx { padding-top:50px; }
+}
