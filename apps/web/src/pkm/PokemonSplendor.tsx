@@ -637,7 +637,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
           capture={cardId => void send({ type: "capture", cardId })} reserve={cardId => void send({ type: "reserve", source: { kind: "market", cardId } })}
           take={balls => void send({ type: "take", balls })}
           fan={view.fan ? { openEntry: id => setFanReq(r => ({ id, n: (r?.n ?? 0) + 1 })), openTab: t => setFanReq(r => ({ tab: t, n: (r?.n ?? 0) + 1 })) } : undefined}
-          flash={flash} beat={beat}/>
+          flash={flash} beat={beat} motion={motion}/>
         : <p>在等服务器送回你的牌桌。</p>}
       {!showTerminal && overlay}
       {room && view?.fan && room.phase === "playing" && !showTerminal && <FanTable view={view} net={net} room={room} control={{ req: fanReq }}/>}

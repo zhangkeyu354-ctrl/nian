@@ -710,3 +710,12 @@ button.pkx-deck:active { transform:translate(1px,1px); }
   .pkx-bottom { overflow-y:auto; min-height:0; align-content:start; }
   .pkx-dock { position:sticky; bottom:0; z-index:3; padding-top:4px; background:linear-gradient(rgba(7,42,98,0), #072a62 12px); }
 }
+
+/* 矮横屏用顶栏里的小席位作为明确的队伍入口和动效落点。 */
+.pkx-land-seats { display:none; }
+@media (max-height:520px) and (orientation:landscape) {
+  .pkx-land-seats { display:flex; flex:none; gap:3px; align-items:center; }
+  .pkx-land-seat.pkx-more { min-width:44px; min-height:44px; padding:3px 5px; display:flex; justify-content:space-around; gap:3px; }
+  .pkx-land-seat[data-active="true"] { outline:1px solid var(--gold); outline-offset:-2px; }
+  .pkx-land-seat b { color:var(--gold); }
+}

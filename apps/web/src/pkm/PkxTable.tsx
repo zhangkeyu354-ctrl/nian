@@ -77,9 +77,30 @@ function BeatToast({ beat, who, mine }: { beat: PkmBeat; who: string; mine: bool
   </div>;
 }
 
-function flyNode(node: HTMLElement, from: DOMRect, to: DOMRect, delay = 0, ms = 560) {
+function visibleRect(el: Element | null | undefined) {
+  const r = el?.getBoundingClientRect();
+  if (!r || !r.width || !r.height) return undefined;
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  if (x <= 0 || x >= innerWidth || y <= 0 || y >= innerHeight) return undefined;
+  // A partly scrolled-away element may still have a non-zero DOMRect.
+  for (let a = el?.parentElement; a && a !== document.body; a = a.parentElement) {
+    const style = getComputedStyle(a);
+    if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+    const clip = a.getBoundingClientRect();
+    if (style.overflowX !== "visible" && (x <= clip.left || x >= clip.right)) return undefined;
+    if (style.overflowY !== "visible" && (y <= clip.top || y >= clip.bottom)) return undefined;
+  }
+  return r;
+}
+
+function tableMotionAllowed(enabled: boolean) {
+  return enabled && (typeof matchMedia === "undefined" || !matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function flyNode(flights: Set<Animation>, node: HTMLElement, from: DOMRect, to: DOMRect, delay = 0, ms = 560) {
+  if (typeof node.animate !== "function") return;
   Object.assign(node.style, { position: "fixed", left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px",
-    zIndex: "9998", pointerEvents: "none", margin: "0" });
+    zIndex: "9998", boxSizing: "border-box", pointerEvents: "none", margin: "0" });
   document.body.appendChild(node);
   const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
   const end = Math.max(.18, Math.min(1, to.height / from.height * .9));
@@ -88,86 +109,103 @@ function flyNode(node: HTMLElement, from: DOMRect, to: DOMRect, delay = 0, ms = 
     { transform: `translate(${dx * .45}px, ${dy * .45 - 50}px) scale(${(1 + end) / 2 + .08})`, opacity: 1, offset: .5 },
     { transform: `translate(${dx}px, ${dy}px) scale(${end})`, opacity: .15 },
   ], { duration: ms, delay, easing: "cubic-bezier(.35,.6,.35,1)", fill: "backwards" });
-  anim.onfinish = () => node.remove();
+  flights.add(anim);
+  const remove = () => { flights.delete(anim); node.remove(); };
+  anim.onfinish = remove;
+  anim.oncancel = remove;
 }
+const STAGES_ALL = [1, 2, 3, "rare", "legendary"] as const;
 
-/** Watches confirmed table changes and lets cards and balls travel to where they went: market → a player's team,
- * bank → a player, a player's payment → bank. Works for everyone's moves, so opponents' turns are readable. */
-function useTableMotion(view: PkmGameView, mySeat: string | null) {
+function useTableMotion(view: PkmGameView, mySeat: string | null, motion: boolean) {
+  const root = useRef<HTMLElement>(null);
+  const flights = useRef(new Set<Animation>());
   const prev = useRef<PkmGameView | null>(null);
   const rects = useRef(new Map<string, DOMRect>());
   useLayoutEffect(() => {
+    const current = flights.current;
+    const cancel = () => { for (const animation of current) animation.cancel(); };
+    const reduced = typeof matchMedia === "undefined" ? undefined : matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => { if (reduced?.matches) cancel(); };
+    reduced?.addEventListener?.("change", change);
+    return () => { reduced?.removeEventListener?.("change", change); cancel(); };
+  }, [motion]);
+
+  useLayoutEffect(() => {
     const old = prev.current;
     prev.current = view;
-    const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (old && !reduce && old.turnPlayerId) {
+    const board = root.current;
+    if (!board) return;
+    if (old && old !== view && tableMotionAllowed(motion) && old.turnPlayerId) {
       const actor = old.turnPlayerId;
-      const chip = document.querySelector<HTMLElement>(`.pkx-player[data-seat="${CSS.escape(actor)}"]`)?.getBoundingClientRect();
-      const mineTarget = actor === mySeat ? document.querySelector<HTMLElement>("[data-pkx-team]")?.getBoundingClientRect() : null;
-      const cardTarget = mineTarget ?? chip;
+      const chip = [...board.querySelectorAll<HTMLElement>(`[data-pkx-seat="${CSS.escape(actor)}"]`)]
+        .map(visibleRect).find(r => r !== undefined);
+      const mineTarget = actor === mySeat ? visibleRect(board.querySelector("[data-pkx-team]")) : undefined;
+      // The short landscape layout has a compact player row, but flies cards into the centre of its header.
+      const landscape = typeof matchMedia !== "undefined" && matchMedia("(max-height:520px) and (orientation: landscape)").matches;
+      const cardTarget = landscape ? visibleRect(board.querySelector(".pkx-bar")) : mineTarget ?? chip;
       const now = new Set(STAGES_ALL.flatMap(s => view.market[s]).filter(Boolean).map(c => c!.id));
+      const marketLeaving = STAGES_ALL.flatMap(s => old.market[s]).filter((c): c is PkmCard => !!c && !now.has(c.id));
+      const beforeCaptured = new Set(old.players.find(p => p.id === actor)?.captured.map(c => c.id));
+      const afterCaptured = new Set(view.players.find(p => p.id === actor)?.captured.map(c => c.id));
+      // Only our own reserved list is available; require a newly acquired card, not just a missing reservation.
+      const capturedReservation = actor === mySeat ? (old.own?.reserved ?? []).filter(c => afterCaptured.has(c.id) && !beforeCaptured.has(c.id)) : [];
       let i = 0;
-      for (const s of STAGES_ALL) for (const c of old.market[s]) {
-        if (!c || now.has(c.id)) continue;
+      for (const c of [...marketLeaving, ...capturedReservation]) {
         const from = rects.current.get(c.id);
         const reservedByMe = actor === mySeat && !!view.own?.reserved.some(r => r.id === c.id);
-        const target = reservedByMe ? document.querySelector<HTMLElement>(".pkx-reserved")?.getBoundingClientRect() ?? cardTarget : cardTarget;
+        const target = reservedByMe && !landscape ? visibleRect(board.querySelector(".pkx-reserved")) ?? cardTarget : cardTarget;
         if (!from || !target) continue;
         const img = document.createElement("img");
         img.src = cardArtSrc(c.id, c.fanArt); img.alt = ""; img.className = "pkx-fly-card";
-        flyNode(img, from, target, 80 * i++, 700);
+        flyNode(flights.current, img, from, target, 80 * i++, 700);
       }
       if (chip) {
         let k = 0;
         for (const b of BALLS) {
           const diff = view.supply[b] - old.supply[b];
-          const bank = document.querySelector<HTMLElement>(`.pkx-bank-ball[data-color="${b}"] img`)?.getBoundingClientRect();
+          const bank = visibleRect(board.querySelector(`.pkx-bank-ball[data-color="${b}"] img`));
           if (!bank || !diff) continue;
-          // My own takes already flew into the tray when tapped; only animate others' takes and everyone's payments.
           if (diff < 0 && actor === mySeat) continue;
+          const held = actor === mySeat ? visibleRect(board.querySelector(`.pkx-mine-cell[data-color="${b}"] img`)) : undefined;
+          const seat = held ?? new DOMRect(chip.left + chip.width / 2 - 12, chip.top + chip.height / 2 - 12, 24, 24);
           for (let n = 0; n < Math.min(Math.abs(diff), 4); n++) {
             const img = document.createElement("img"); img.src = ballSrc(b); img.alt = ""; img.className = "pkx-fly";
-            const small = new DOMRect(chip.left + chip.width / 2 - 12, chip.top + chip.height / 2 - 12, 24, 24);
-            if (diff < 0) flyNode(img, bank, small, 70 * k++, 520); else flyNode(img, small, bank, 90 * k++, 520);
+            if (diff < 0) flyNode(flights.current, img, bank, seat, 70 * k++, 520);
+            else flyNode(flights.current, img, seat, bank, 90 * k++, 520);
           }
         }
       }
     }
     const next = new Map<string, DOMRect>();
-    document.querySelectorAll<HTMLElement>(".pkx-board [data-pkm-card]").forEach(el => {
-      const id = el.dataset.pkmCard; const r = el.getBoundingClientRect(); if (id && r.width) next.set(id, r);
+    board.querySelectorAll<HTMLElement>(".pkx-board [data-pkm-card], [data-pkm-reserved]").forEach(el => {
+      const id = el.dataset.pkmCard ?? el.dataset.pkmReserved;
+      const r = visibleRect(el);
+      if (id && r) next.set(id, r);
     });
     rects.current = next;
   });
-}
-const STAGES_ALL = [1, 2, 3, "rare", "legendary"] as const;
 
-/** A short arc from the bank to the tray; purely decorative. */
-function flyBall(color: PkmBall, from: HTMLElement) {
-  if (typeof document === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const to = document.querySelector(".pkx-info")?.getBoundingClientRect();
-  const a = from.querySelector("img")?.getBoundingClientRect();
-  if (!to || !a) return;
-  const img = document.createElement("img");
-  img.src = ballSrc(color); img.className = "pkx-fly"; img.alt = "";
-  Object.assign(img.style, { left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px" });
-  document.body.appendChild(img);
-  const dx = to.left + 40 - a.left, dy = to.top + to.height / 2 - a.top - a.height / 2;
-  const anim = img.animate([
-    { transform: "translate(0,0) scale(1)", opacity: 1 },
-    { transform: `translate(${dx * .5}px, ${dy - 40}px) scale(1.15)`, opacity: 1, offset: .5 },
-    { transform: `translate(${dx}px, ${dy}px) scale(.9)`, opacity: .2 },
-  ], { duration: 380, easing: "cubic-bezier(.3,.7,.4,1)" });
-  anim.onfinish = () => img.remove();
+  function flyBall(color: PkmBall, from: HTMLElement) {
+    if (!tableMotionAllowed(motion)) return;
+    const to = visibleRect(root.current?.querySelector(".pkx-info"));
+    const a = visibleRect(from.querySelector("img"));
+    if (!to || !a) return;
+    const img = document.createElement("img");
+    img.src = ballSrc(color); img.className = "pkx-fly"; img.alt = "";
+    const tray = new DOMRect(to.left + 28, to.top + (to.height - a.height) / 2, a.width, a.height);
+    flyNode(flights.current, img, a, tray, 0, 380);
+  }
+  return { root, flyBall };
 }
 
-export function PkxTable({ net, room, view, left, selected, select, open, openMore, showPlayer, inspectCard, capture, reserve, take, flash, beat, fan }: {
+export function PkxTable({ net, room, view, left, selected, select, open, openMore, showPlayer, inspectCard, capture, reserve, take, flash, beat, fan, motion }: {
   net: PkmNet; room: PkmRoomSnapshot; view: PkmGameView; left: number | null; selected: PkmCard | null;
   select: (card: PkmCard | null) => void; open: (kind: TableOverlay) => void; openMore: () => void; showPlayer: (id: string) => void;
   inspectCard: (card: PkmCard) => void; capture: (id: string) => void; reserve: (id: string) => void;
-  take: (balls: PkmTokens) => void; flash: string; beat: PkmBeat | null;
+  take: (balls: PkmTokens) => void; flash: string; beat: PkmBeat | null; motion: boolean;
   fan?: { openEntry: (id: string) => void; openTab: (t: "mega" | "shop" | "guide") => void };
 }) {
+  const { root, flyBall } = useTableMotion(view, room.mySeat, motion);
   const me = view.players.find(p => p.id === room.mySeat);
   const turnName = room.players.find(p => p.id === view.turnPlayerId)?.name ?? "同桌";
   const now = view.turnPlayerId === room.mySeat ? view.legal : null;
@@ -206,22 +244,30 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
         : selected && !pay ? "球和折扣还不够捕捉这张，可以预订它。"
           : now ? (canTake ? "点下方的球拿球，或点一张亮起的牌捕捉。" : "点一张牌捕捉或预订。")
             : "轮到 " + turnName + "，等一下。";
-  useTableMotion(view, room.mySeat);
   const myHeld = me?.balls ?? zeroBalls();
   const myBonus = me?.bonuses ?? ({ red: 0, blue: 0, black: 0, pink: 0, yellow: 0 } as Record<PkmColor, number>);
 
-  return <section className="pkx" data-testid="pkm-table" data-myturn={!!now} data-fan={view.fan ? (view.fan.mode.mega !== "off" ? 1 : 0) + (view.fan.mode.shop ? 1 : 0) : 0}>
+  return <section ref={root} className="pkx" data-testid="pkm-table" data-myturn={!!now} data-fan={view.fan ? (view.fan.mode.mega !== "off" ? 1 : 0) + (view.fan.mode.shop ? 1 : 0) : 0}>
     <header className="pkx-bar">
       <span className="pkx-bar-title"><Ball color="red" size={20}/><b>宝可梦</b><small>房号 {room.code}</small></span>
       <span className="pkx-bar-round">{view.finalRound ? "最后一轮" : "第 " + view.round + " 轮"}
         {left !== null && <output className="pkx-clock" data-low={left <= 15 || undefined}>{left}s</output>}</span>
       {view.fan && fan && <button type="button" className="pkx-more pkx-fan-btn" onClick={() => fan.openTab(view.fan!.mode.mega !== "off" ? "mega" : "shop")} aria-label="扩展桌">扩展</button>}
+      <div className="pkx-land-seats" aria-label="训练家与队伍">
+        {room.players.map((p, i) => {
+          const mine = p.id === room.mySeat;
+          const points = view.players.find(v => v.id === p.id)?.score ?? 0;
+          return <button type="button" key={p.id} className="pkx-more pkx-land-seat" data-pkx-seat={p.id}
+            data-active={view.turnPlayerId === p.id} aria-label={(mine ? "我的队伍" : p.name + " 的队伍") + "，" + points + " 分"}
+            onClick={() => showPlayer(p.id)}>{mine ? "我" : i + 1}<b>{points}</b></button>;
+        })}
+      </div>
       <button type="button" className="pkx-more" onClick={openMore} aria-label="更多"><span aria-hidden="true">⋯ 更多</span></button>
     </header>
     <div className="pkx-players" style={{ "--n": room.players.length } as CSSProperties}>
       {room.players.map(p => {
         const v = view.players.find(x => x.id === p.id);
-        return <button type="button" key={p.id} className="pkx-player" data-seat={p.id} data-active={view.turnPlayerId === p.id}
+        return <button type="button" key={p.id} className="pkx-player" data-seat={p.id} data-pkx-seat={p.id} data-active={view.turnPlayerId === p.id}
           data-me={p.id === room.mySeat} data-receiving={beat?.playerId === p.id} onClick={() => showPlayer(p.id)}>
           <span className="pkx-player-name">{p.id === room.mySeat ? "你" : p.name}{!p.connected && !p.bot && <em>暂离</em>}</span>
           {beat?.playerId === p.id && beat.card.points > 0 && <i className="pkx-plus" key={beat.version}>+{beat.card.points - (beat.from?.points ?? 0)}</i>}

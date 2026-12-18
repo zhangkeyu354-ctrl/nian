@@ -33,7 +33,7 @@ describe("宝可梦牌桌仅超级进化窗口", () => {
         players: ["a", "b"].map((p, seat) => ({ id: p, seat, name: p === "a" ? "春山" : "青叶", connected: true, ready: true, bot: false })) };
       return renderToStaticMarkup(createElement(PkxTable, { room, view, left: null, selected: null,
         select: noop, open: noop, openMore: noop, showPlayer: noop, inspectCard: noop, capture: noop,
-        reserve: noop, take: noop, flash: "", beat: null, net: { busy: false, online: true } as PkmNet }));
+        reserve: noop, take: noop, flash: "", beat: null, motion: true, net: { busy: false, online: true } as PkmNet }));
     };
     expect(markup(actor)).toContain('data-pkm-main="evolution"');
     expect(markup(actor === "a" ? "b" : "a")).not.toContain('data-pkm-main="evolution"');
