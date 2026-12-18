@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
-import { fauna,lands,AnimalIcon,ink,ParkArt,type Beast } from "./ca-art.tsx";
+import { fauna,AnimalIcon,type Beast } from "./ca-art.tsx";
 import { CARD_TEXT,FAMILY_TEXT,RULE_SOURCES } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import type { CaView } from "../../../../packages/shared/src/ca/engine.ts";
 export const beasts=Object.keys(fauna) as Beast[];
@@ -20,12 +20,4 @@ export function Rules({game}:{game?:CaView|null}){
 }
 export function Goals({game}:{game:CaView}){
  return <section><h3 className="ca-section-title">{game.mode==="family"?"家庭计分":"本局动物计分卡"}</h3>{game.mode==="family"?<div className="ca-callout">{FAMILY_TEXT}</div>:<div className="ca-goals">{beasts.map(a=><div key={a}><AnimalIcon animal={a}/><div><b>{fauna[a]} <em>{game.cards[a]}</em></b><p>{CARD_TEXT[a][game.cards[a]]}</p></div></div>)}</div>}</section>;
-}
-export function Results({view,name,replay,host,party,pending,map}:{view:CaView;name:(id:string)=>string;replay:()=>void;host:boolean;party:boolean;pending:boolean;map:(id:string)=>void}){
- const data=[...(view.results??[])].sort((a,b)=>b.total-a.total||b.nature-a.nature);
- const winners=view.winners.map(name);return <main className="ca-result"><header className="ca-result-hero"><ParkArt/><div><small>保护地 · 最终记录</small><h1>{data.length===1?"探访完成":winners.length>1?"并列获胜":(winners[0]??"本局")+"获胜"}</h1><p>{winners.length>1?winners.join("、")+" 同享本局胜利。":"二十片新的栖息地，留下了一座独一无二的保护地。"}</p></div></header>
- <div className="ca-score-list">{data.map((s,i)=><details key={s.seatId} open={i===0||undefined}><summary><span>{view.winners.includes(s.seatId)?"优胜":"保护地"}</span><b>{name(s.seatId)}</b><strong>{s.total}<small> 分</small></strong></summary><div className="ca-score-detail">{view.mode==="family"?<div className="ca-score-row"><span>动物群合计</span><b>{Object.values(s.wildlife).reduce((x,y)=>x+y,0)}</b></div>:beasts.map(a=><div className="ca-score-row" key={a}><span><AnimalIcon animal={a}/>{fauna[a]}</span><b>{s.wildlife[a]}</b></div>)}
- <div className="ca-score-table"><header><span>栖息地</span><span>最大连片</span><span>多数奖励</span></header>{(Object.keys(lands) as (keyof typeof lands)[]).map(l=><div key={l}><span><i style={{background:ink[l]}}/>{lands[l]}</span><b>{s.corridors[l]}</b><b>{s.majorities[l]}</b></div>)}</div><div className="ca-score-row"><span>剩余自然标记</span><b>{s.nature}</b></div><button className="ca-link" type="button" onClick={()=>map(s.seatId)}>查看这座保护地</button></div></details>)}</div>
- <div className="ca-result-footer">{party?<p>从上方派对栏回到派对房，或由房主发起再来一局。</p>:host?<button type="button" className="ca-primary" disabled={pending} onClick={replay}>再来一局</button>:<p>等待房主开启下一局。</p>}</div>
- </main>;
 }

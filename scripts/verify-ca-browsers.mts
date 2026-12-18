@@ -27,7 +27,7 @@ async function play(mode:"普通"|"派对"){
  }
 
  async function capture(phase:string){for(const [w,h] of configs){await Promise.all(all.map(async (x,i)=>{await x.setViewportSize({width:w,height:h});await x.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const ui=await x.evaluate(()=>{
- const buttons=[...document.querySelectorAll<HTMLButtonElement>(".ca-world button")].filter(b=>b.getClientRects().length&&!b.closest("dialog:not([open])"));const short=buttons.filter(b=>b.getBoundingClientRect().height<43.95).map(b=>b.textContent?.trim());
+ const buttons=[...document.querySelectorAll<HTMLButtonElement>(".ca-world button")].filter(b=>b.getClientRects().length&&!b.closest("dialog:not([open])")&&(!b.closest("details:not([open])")||b.closest("details:not([open])")?.querySelector(":scope>summary")?.contains(b)));const short=buttons.filter(b=>b.getBoundingClientRect().height<43.95).map(b=>b.textContent?.trim());
  const board=document.querySelector(".ca-map-frame")?.getBoundingClientRect();const off=document.documentElement.scrollWidth>innerWidth+1;
  const hit=buttons.filter(b=>{if(b.disabled)return false;let t=b.getBoundingClientRect(),x=(t.left+t.right)/2,y=(t.top+t.bottom)/2;if(y<=0||y>=innerHeight||x<=0||x>=innerWidth)return false;const top=document.elementFromPoint(x,y);return !!top&&!b.contains(top)}).map(b=>b.textContent?.trim());
  return {off,short,hit,board:board&&{w:Math.round(board.width),h:Math.round(board.height)}}});const shot=mode+"-"+phase+"-"+(i?"玩家":"房主")+"-"+w+"x"+h+".png";await x.screenshot({path:join(dir,shot),timeout:10000});stages.push({phase,viewport:[w,h],seat:i,shot,...ui});
@@ -44,12 +44,20 @@ async function play(mode:"普通"|"派对"){
  while(made<40){const i=made%2;let turn=all[i];if(!(await turn.locator(".ca-offer:enabled").count())){const candidate=await Promise.any(all.map(async x=>{await x.locator(".ca-offer:enabled").first().waitFor({timeout:3500});return x}));turn=candidate}
  if([0,15,29].includes(made))await turn.setViewportSize({width:360,height:640});else if([12,30].includes(made))await turn.setViewportSize({width:844,height:390});
  await turn.locator(".ca-offer:enabled").nth(made%4).click();await choose(turn,"[data-open]",made,[0,15,29,30].includes(made));
- await turn.getByRole("button",{name:/顺时针旋转/}).click();await turn.getByRole("button",{name:"去放动物",exact:true}).click();const targets=turn.locator("[data-target=true]");
- if(await targets.count()){await choose(turn,"[data-target=true]",made,made%5===0);await turn.getByRole("button",{name:"确认安置",exact:true}).click();placed++}else{await turn.getByRole("button",{name:"放归动物",exact:true}).click();await turn.getByRole("button",{name:"确认放归",exact:true}).click();returned++}
+ await turn.getByRole("button",{name:/顺时针旋转/}).click();await turn.locator('[data-ca-next="animal"]').click();const targets=turn.locator("[data-target=true]");
+ if(await targets.count())await choose(turn,"[data-target=true]",made,made%5===0);
+ const send=turn.locator("[data-ca-submit]");await send.waitFor();const put=(await send.innerText()).includes("安置");await send.click();if(put)placed++;else returned++;
 
  made++;if(made===8)await capture("对局");
  }
  await Promise.all(all.map(x=>x.locator(".ca-result").waitFor()));const a=await p.locator(".ca-score-list summary").allTextContents(),b=await q.locator(".ca-score-list summary").allTextContents();assert.deepEqual(a,b);await capture("结算");
+ const card=p.locator(".ca-score-list > details").first();await card.locator("summary").click();const terrain=card.locator(".ca-result-terrain");await terrain.first().waitFor();
+ const info=await terrain.evaluateAll(nodes=>nodes.map((el,i)=>({i,desc:el.getAttribute("aria-label")??""})));
+ const records=info.map(row=>({...row,n:Number(row.desc.match(/最大连片 (\d+) 块/)?.[1]??0)})).sort((x,y)=>y.n-x.n);assert(records[0].n>0);
+ await terrain.nth(records[0].i).click();await p.locator(".ca-final-map").waitFor();const lit=await p.locator(".ca-final-map .ca-corridor-outline").count();assert.equal(lit,records[0].n,"最终地图中的真实高亮须逐块对应最大连片分数");
+ assert((await p.locator(".ca-final-map .ca-corridor-caption").innerText()).includes(String(lit)+" 块"));await p.getByLabel("关闭面板").click();
+ assert.match(await p.locator(".ca-result-last").innerText(),/最后一手：[\s\S]+(安置|放归)/);
+ gestures.push({kind:"从真实结算进入最大连片地图，逐块与得分相符（"+lit+"块）",ok:true});
  if(mode==="普通"){await p.getByRole("button",{name:"再来一局",exact:true}).click();await Promise.all(all.map(x=>x.locator(".ca-camp").waitFor()))}
  if(mode==="派对"){await p.locator(".party-result summary").click();await p.getByRole("button",{name:"同一批人再来",exact:true}).click();await Promise.all(all.map(async x=>{const brief=x.getByRole("button",{name:"我看懂了",exact:true});try{await brief.click({timeout:900})}catch{}await x.locator(".ca-camp").waitFor()}));assert.match(await p.locator(".ca-camp").innerText(),/家庭玩法/)}
  const bad=stages.filter(s=>s.off||s.short.length||s.hit.length);results.push({mode,made,placed,returned,ranking:a,measurements:stages,hitSizes,gestures,issues:bad});console.log(JSON.stringify({mode,made,placed,returned,ranking:a,minHex:Math.min(...hitSizes.map(x=>x.minW)),bad:bad.map(s=>[s.phase,s.viewport,s.seat,s.short,s.hit,s.off])}));assert.equal(bad.length,0,'控件被遮、小于44px或发生横向溢出');

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as PE } from "react";
 import { HexFace, hex, fauna, lands, type Beast, type Point, type Site } from "./ca-art.tsx";
 
+import {seamPath,type Join} from "./ca-experience.ts";
 export const STEPS:readonly Point[]=[{q:1,r:0},{q:0,r:1},{q:-1,r:1},{q:-1,r:0},{q:0,r:-1},{q:1,r:-1}];
 export const keyOf=(p:Point)=>p.q+","+p.r;
 export function border(board:readonly Point[]):Point[]{const used=new Set(board.map(keyOf)), spots=new Map<string,Point>();for(const p of board)for(const n of STEPS){const v={q:p.q+n.q,r:p.r+n.r};if(!used.has(keyOf(v)))spots.set(keyOf(v),v)}return [...spots.values()].sort((a,b)=>a.r-b.r||a.q-b.q)}
@@ -13,17 +14,13 @@ type Cam={zoom:number;x:number;y:number};
 const HOME={zoom:1,x:0,y:0};
 const len=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mid=(a:XY,b:XY)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note=""}:{board:readonly Site[];candidates:Point[];tokenSpots:Point[];ghost?:Site;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:string}){
+export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,releaseCue=false}:{seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;releaseCue?:boolean;board:readonly Site[];candidates:Point[];tokenSpots:Point[];ghost?:Site;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:string}){
  const [expanded,setExpanded]=useState(false),[pickIndex,setPickIndex]=useState(0);
  const panel=useRef<HTMLDialogElement>(null),expander=useRef<HTMLButtonElement>(null);
  useLayoutEffect(()=>{if(!expanded||!panel.current)return;const el=panel.current;el.showModal();return()=>{el.close();requestAnimationFrame(()=>expander.current?.focus({preventScroll:true}))}},[expanded]);
  useEffect(()=>{setPickIndex(0)},[stage,showBoard]);
  const frame=useRef<HTMLDivElement>(null), svg=useRef<SVGSVGElement>(null), pointers=useRef(new Map<number,XY>()), drag=useRef<{start:XY;cam:Cam;pinch:number;anchor:XY}|null>(null),suppress=useRef(false);
  const [box,setBox]=useState({w:620,h:480}),[cam,setCam]=useState<Cam>(HOME);const current=useRef(cam);current.current=cam;
- const last=useRef<{seat:string;sites:Map<string,Site>}>({seat:showBoard,sites:new Map()});
- const prev=last.current, changed=new Set<string>();
- if(prev.seat===showBoard&&prev.sites.size)for(const p of board){const old=prev.sites.get(keyOf(p));if(!old||p.animal!==old.animal)changed.add(keyOf(p))}
- useEffect(()=>{last.current={seat:showBoard,sites:new Map(board.map(s=>[keyOf(s),s]))}},[showBoard,board]);
  const tid=useId().replace(/:/g,""), sel=target&&keyOf(target);
  useLayoutEffect(()=>{if(!frame.current)return;const ro=new ResizeObserver(([e])=>{const r=e.contentRect;if(r.width>0&&r.height>0)setBox(old=>old.w===r.width&&old.h===r.height?old:{w:r.width,h:r.height})});ro.observe(frame.current);return()=>ro.disconnect()},[expanded]);
  useEffect(()=>{setCam(HOME);pointers.current.clear()},[showBoard]);
@@ -47,7 +44,9 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  function cell(p:Site,preview=false){const k=keyOf(p),c=center(p),can=stage==="animal"&&tokenSpots.some(s=>keyOf(s)===k),chosen=!!sel&&sel===k;
  const desc=(preview?"新拼块，":"")+[...new Set(p.tile.edges)].map(l=>lands[l]).join("和")+"，"+(p.animal?"住着"+fauna[p.animal]:"可住"+p.tile.allows.map(a=>fauna[a]).join("、"));
  return <g key={k} transform={`translate(${c.x} ${c.y})`} role={can?"button":"img"} aria-label={(can?"放置动物：":"")+desc+`，坐标 ${p.q}，${p.r}`} tabIndex={can?0:undefined} data-point={k} data-target={can||undefined} onClick={can?()=>hit(p):undefined} onKeyDown={can?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hit(p,true)}}:undefined}>
- <title>{desc}</title><g className={changed.has(k)?"ca-placement":undefined}><HexFace tile={p.tile} rotation={p.rotation} animal={p.animal} emphasis={preview}/></g>
+ <title>{desc}</title><g data-ca-piece-face=""><HexFace tile={p.tile} rotation={p.rotation} animal={p.animal} emphasis={preview}/></g>
+ {highlight?.has(k)&&<polygon className="ca-corridor-outline" points={hex} fill="none" aria-hidden="true"/>}
+ {seamSite===k&&seams.length>0&&<g className="ca-seams" data-kind={displaySeam} aria-hidden="true">{seams.map(j=><g key={j.side}><path d={seamPath(j.side)} className="ca-seam-ink"/><path d={seamPath(j.side)} className="ca-seam-light"/></g>)}</g>}
  {can&&<polygon points={hex} className="ca-halo" data-cursor={expanded&&cursor&&k===keyOf(cursor)||undefined} fill="none"/>}{chosen&&<polygon points={hex} fill="none" stroke="#9f441f" strokeWidth="3"/>}</g>}
  const map=<div className="ca-map">
  <div className="ca-map-head"><div><small>栖息地手记</small><strong>{focusName}的保护地</strong></div><span>{label}</span></div>
@@ -59,7 +58,7 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  {stage==="tile"&&candidates.map(p=>{const v=center(p);return <g key={keyOf(p)} transform={`translate(${v.x} ${v.y})`} tabIndex={0} role="button" data-open={keyOf(p)} aria-label={`拼块放到 ${p.q}，${p.r}`} onClick={()=>hit(p)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hit(p,true)}}}><polygon points={hex} className="ca-vacancy" data-cursor={expanded&&cursor&&keyOf(p)===keyOf(cursor)||undefined}/><path d="M-4 0h8m-4-4v8" stroke="#587966" strokeWidth="1.6" pointerEvents="none"/></g>})}
  {board.map(s=>cell(s))}{ghost&&cell(ghost,true)}
  </g></svg>
- </div><div className="ca-map-foot"><span className="ca-north"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 5 18-5-4-5 4z" fill="none" stroke="currentColor"/><path d="m12 2 5 18-5-4z" fill="currentColor"/></svg>北</span><span className="ca-observation" aria-live="polite">{note}</span><div className="ca-tools">{!expanded&&<button type="button" ref={expander} onClick={()=>setExpanded(true)} aria-label="展开大地图">展开</button>}
+ </div><div className="ca-map-foot"><span className="ca-north"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 5 18-5-4-5 4z" fill="none" stroke="currentColor"/><path d="m12 2 5 18-5-4z" fill="currentColor"/></svg>北</span><span className="ca-observation" aria-live="polite">{releaseCue?<><b data-release-anchor="">放归</b><span>{note}</span></>:note}</span><div className="ca-tools">{!expanded&&<button type="button" ref={expander} onClick={()=>setExpanded(true)} aria-label="展开大地图">展开</button>}
  <button type="button" aria-label="缩小地图" disabled={cam.zoom<=1.005} onClick={()=>magnify(.78)}>−</button><button type="button" onClick={()=>{setCam(HOME);setPickIndex(0);onReset?.()}}>{needPan?"居中":"全图"}</button><button type="button" aria-label="放大地图" disabled={cam.zoom>=3.99} onClick={()=>magnify(1.4)}>＋</button></div></div>
  </div>;
  if(!expanded)return map;

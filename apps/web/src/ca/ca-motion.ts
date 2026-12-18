@@ -1,0 +1,110 @@
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import type {CaView} from "../../../../packages/shared/src/ca/engine.ts";
+import type {CaLastPlacement} from "../../../../packages/shared/src/ca-protocol.ts";
+type Sprite={box:DOMRect;svg:SVGSVGElement};
+type Pair={tile?:Sprite;animal?:Sprite};
+type Stock={tiles:Map<string,Sprite>;animals:Map<string,Sprite>};
+const empty=():Stock=>({tiles:new Map(),animals:new Map()});
+const noMotion=()=>document.visibilityState==="hidden"||window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function rect(el:Element|null|undefined,ignoreHold=false){
+ if(!el||!el.isConnected)return;const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+ if(r.width<4||r.height<4||x<1||y<1||x>=innerWidth-1||y>=innerHeight-1)return;
+ for(let a:Element|null=el;a&&a!==document.body;a=a.parentElement){const s=getComputedStyle(a);
+ if(s.display==="none"||s.visibility==="hidden"||(!ignoreHold&&s.opacity==="0"))return;
+ if(a===el)continue;const clip=a.getBoundingClientRect();
+ if(s.overflowX!=="visible"&&(x<=clip.left||x>=clip.right))return;
+ if(s.overflowY!=="visible"&&(y<=clip.top||y>=clip.bottom))return;
+ }return r;
+}
+let serial=0;
+function picture(el:SVGSVGElement|null|undefined):Sprite|undefined{
+ const box=rect(el);if(!box||!el)return;
+ const svg=el.cloneNode(true) as SVGSVGElement;const ids=new Map<string,string>(),prefix="cafly"+(++serial)+"-";
+ for(const node of svg.querySelectorAll("[id]")){const old=node.id;ids.set(old,prefix+old);node.id=prefix+old}
+ for(const node of svg.querySelectorAll("*"))for(const att of [...node.attributes])if(att.value.includes("#")){
+ const value=att.value.replace(/url\(#([^)]+)\)/g,(all,id:string)=>ids.has(id)?"url(#"+ids.get(id)+")":all);
+ if(att.value!==value)node.setAttribute(att.name,value);
+ }svg.removeAttribute("class");return {box,svg};
+}
+function watchStock(el:HTMLElement|null):Stock{
+ const stock=empty();for(const offer of el?.querySelectorAll<HTMLElement>(".ca-offer[data-tile]")??[]){
+ const t=picture(offer.querySelector(".ca-offer-tile svg")),a=picture(offer.querySelector(".ca-offer-animal svg"));
+ if(t)stock.tiles.set(offer.dataset.tile!,t);if(a)stock.animals.set(offer.dataset.slot+"|"+offer.dataset.beast,a);
+ }return stock;
+}
+export function useMotionSetting(){
+ const [wanted,setWanted]=useState(()=>{try{return localStorage.getItem("ca:motion")!=="off"}catch{return true}});
+ const [reduced,setReduced]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+ useEffect(()=>{const mq=window.matchMedia("(prefers-reduced-motion: reduce)"),onChange=()=>setReduced(mq.matches);mq.addEventListener("change",onChange);return()=>mq.removeEventListener("change",onChange)},[]);
+ const toggle=()=>setWanted(w=>{try{localStorage.setItem("ca:motion",w?"off":"on")}catch{}return !w});
+ return {wanted,reduced,enabled:wanted&&!reduced,toggle};
+}
+export function usePlacedPieces(game:CaView,seat:string,matchKey:string,receipt:CaLastPlacement|undefined,enabled:boolean,online:boolean){
+ const root=useRef<HTMLDivElement>(null),pool=useRef<Stock>(empty()),pinned=useRef<{tileId:string;turn:number;pieces:Pair}|null>(null);
+ const last=useRef<{match:string;turn:number;stamp:number;online:boolean} | null>(null);
+ const jobs=useRef(new Set<()=>void>()),afterReconnect=useRef(false),showing=useRef(seat),allow=useRef(enabled&&online);
+ const [recent,setRecent]=useState<CaLastPlacement|null>(null);showing.current=seat;allow.current=enabled&&online;
+ const clear=()=>{for(const j of [...jobs.current])j();jobs.current.clear()};
+ function later(fn:()=>void,ms:number){const id=setTimeout(()=>{jobs.current.delete(stop);fn()},ms);const stop=()=>clearTimeout(id);jobs.current.add(stop)}
+ function next(fn:()=>void){const id=requestAnimationFrame(()=>{jobs.current.delete(stop);fn()});const stop=()=>cancelAnimationFrame(id);jobs.current.add(stop)}
+ function pin(tileId:string){const el=root.current?.querySelector(".ca-kept");pinned.current={tileId,turn:game.turn,pieces:{tile:picture(el?.querySelector(":scope > svg:nth-of-type(1)")),animal:picture(el?.querySelector(":scope > svg:nth-of-type(2)"))}}}
+ const unpin=()=>{pinned.current=null};
+ function allowed(actor:string){return allow.current&&!!root.current&&showing.current===actor&&!noMotion()&&!document.querySelector("dialog[open]")}
+ function hold(el:Element|null|undefined,ms:number){if(!el)return;const a=el.animate([{opacity:0},{opacity:0}],{duration:ms,fill:"none"});
+ const end=()=>{a.cancel();jobs.current.delete(end)};jobs.current.add(end);a.onfinish=end;a.oncancel=()=>jobs.current.delete(end)}
+ function fly(source:Sprite|undefined,target:Element|null|undefined,part:"tile"|"animal"|"release",who:CaLastPlacement,local:boolean){
+ const dest=rect(target,part==="animal");if(!source||!dest||!allowed(who.seatId))return false;
+ const f=source.box,sx=f.x+f.width/2,sy=f.y+f.height/2;if(sx<1||sy<1||sx>=innerWidth-1||sy>=innerHeight-1)return false;
+ const dx=dest.x+dest.width/2-sx,dy=dest.y+dest.height/2-sy;
+ const released=part==="release";const end=released?0.50:Math.max(.28,Math.min(3.2,Math.min(dest.width/f.width,dest.height/f.height)));
+ const node=document.createElement("span");node.className="ca-flight-piece";node.dataset.part=part;node.dataset.seat=who.seatId;node.dataset.owner=local?"self":"other";node.dataset.turn=String(who.turn);
+ const right=dest.x+dest.width/2,bottom=dest.y+dest.height/2;node.dataset.from=Math.round(sx)+","+Math.round(sy);node.dataset.to=Math.round(right)+","+Math.round(bottom);
+ node.setAttribute("aria-hidden","true");Object.assign(node.style,{left:f.left+"px",top:f.top+"px",width:f.width+"px",height:f.height+"px"});
+ node.append(source.svg);document.body.append(node);
+ const track=part==="tile"?235:released?200:193, bend=Math.min(released?17:12,Math.hypot(dx,dy)*.09);
+ const anim=node.animate([{transform:"translate(0,0) scale(1)",opacity:.97},
+ {transform:"translate("+dx*.53+"px,"+(dy*.53-bend)+"px) scale("+((1+end)/2)+")",opacity:1,offset:.53},
+ {transform:"translate("+dx+"px,"+dy+"px) scale("+end+")",opacity:released?0:.55}],
+ {duration:track,easing:"cubic-bezier(.22,.69,.28,1)",fill:"both"});
+ const stop=()=>{anim.cancel();node.remove();jobs.current.delete(stop)};jobs.current.add(stop);anim.onfinish=stop;anim.oncancel=()=>{node.remove();jobs.current.delete(stop)};
+ return true;
+ }
+ // Keep the last visible supply geometry. Do not "remember" an offscreen actor's board.
+ useLayoutEffect(()=>{const el=root.current;const prev=last.current,stamp=receipt?.turn??0;
+ const fresh=!!prev&&prev.match===matchKey&&prev.online&&online&&receipt?.turn===prev.turn&&receipt.turn>prev.stamp&&game.turn===prev.turn+1;
+ const pair=receipt&&pinned.current?.turn===receipt.turn&&pinned.current.tileId===receipt.tileId?pinned.current.pieces:undefined;
+ const stock=pool.current;const recovered=afterReconnect.current;
+ if(!online){afterReconnect.current=true;clear();pinned.current=null;setRecent(null)}
+ if(online&&prev?.online&&game.turn!==prev.turn)afterReconnect.current=false;
+ if(prev?.match!==matchKey){afterReconnect.current=false;clear();pinned.current=null}
+ if(fresh&&receipt){pinned.current=null;if(enabled&&!recovered&&!noMotion()){
+ clear();const actor=receipt.seatId;
+ if(seat===actor){const tile=pair?.tile??stock.tiles.get(receipt.tileId),animal=pair?.animal??stock.animals.get(receipt.tokenIndex+"|"+receipt.animal);
+ next(()=>next(()=>{if(!allowed(actor))return;const desk=root.current!;
+ const at=(p:{q:number;r:number})=>desk.querySelector('[data-point="'+p.q+','+p.r+'"]');
+ const targetTile=at(receipt.position),tileLanded=fly(tile,targetTile,"tile",receipt,!!pair);
+ if(tileLanded)hold(targetTile?.querySelector("[data-ca-piece-face]"),215);
+ const targetAnimal=receipt.wildlifeAt?at(receipt.wildlifeAt)?.querySelector("[data-ca-board-token]"):null;
+ if(animal&&targetAnimal&&rect(targetAnimal,true))hold(targetAnimal,tileLanded?385:175);
+ later(()=>{if(!allowed(actor))return;setRecent(receipt);
+ if(receipt.wildlifeAt)fly(animal,targetAnimal,"animal",receipt,!!pair);
+ else fly(animal,desk.querySelector("[data-release-anchor]"),"release",receipt,!!pair);
+ later(()=>setRecent(null),375)},tileLanded?180:0);
+ }))}
+ else {const chip=el?.closest(".ca-world")?.querySelector<HTMLElement>('[data-ca-seat="'+CSS.escape(actor)+'"]');if(chip&&rect(chip)&&!document.querySelector("dialog[open]")){
+ const a=chip.animate([{boxShadow:"inset 0 -3px #a55e2e",offset:0},{boxShadow:"inset 0 -1px transparent",offset:1}],{duration:370});const stop=()=>a.cancel();jobs.current.add(stop);a.onfinish=()=>jobs.current.delete(stop);
+ }}
+ }}
+ last.current={match:matchKey,turn:game.turn,stamp,online};
+ });
+ useLayoutEffect(()=>{const el=root.current;if(!el)return;let frame=0;const snap=()=>{pool.current=watchStock(el)};snap();
+ const changed=()=>{clear();pinned.current=null;setRecent(null);cancelAnimationFrame(frame);frame=requestAnimationFrame(snap)};
+ const ob=new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(snap)});ob.observe(el);
+ const visible=()=>{if(document.hidden){afterReconnect.current=true;changed()}};
+ const interrupt=(e:Event)=>{if(jobs.current.size&&e.target instanceof Element&&e.target.closest(".ca-map,.ca-field,.ca-players,.ca-top")){clear();setRecent(null)}};
+ addEventListener("resize",changed);document.addEventListener("pointerdown",interrupt,true);document.addEventListener("wheel",interrupt,true);document.addEventListener("scroll",changed,true);document.addEventListener("visibilitychange",visible);
+ return()=>{cancelAnimationFrame(frame);ob.disconnect();removeEventListener("resize",changed);document.removeEventListener("pointerdown",interrupt,true);document.removeEventListener("wheel",interrupt,true);document.removeEventListener("scroll",changed,true);document.removeEventListener("visibilitychange",visible)};
+ },[game.market,game.turn,seat]);
+ useEffect(()=>{clear();setRecent(null);pinned.current=null;return clear},[enabled,online,seat,matchKey]);
+ return {root,pin,unpin,recent};
+}

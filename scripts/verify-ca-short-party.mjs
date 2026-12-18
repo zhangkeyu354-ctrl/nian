@@ -30,7 +30,7 @@ async function shortParty(N){
  await a.screenshot({path:out+'/'+id+'.png'});}
  if(onboarding==='首次说明'){const clear=a.getByRole('button',{name:'我看懂了',exact:true});if(await clear.isVisible())await clear.tap();}}
  await a.setViewportSize({width:360,height:640});await a.getByRole('button',{name:'展开大地图'}).tap();await a.getByRole('dialog',{name:'保护地大地图'}).getByRole('button',{name:/选这里拼地/}).tap();}else await hitMap(a,'[data-open]',i);
- await a.getByRole('button',{name:'去放动物'}).tap();if(await a.locator('[data-target]').count()){await hitMap(a,'[data-target]',i);await a.getByRole('button',{name:'确认安置'}).tap()}else{await a.getByRole('button',{name:'放归动物'}).tap();await a.getByRole('button',{name:'确认放归'}).tap()}selected++}
+ await a.locator('[data-ca-next="animal"]').tap();if(await a.locator('[data-target]').count())await hitMap(a,'[data-target]',i);await a.locator('[data-ca-submit]').tap();selected++}
  ck('派对'+N+'人实走而非快照注入',selected===11,{humanTurns:selected});for(const z of ps)await z.context().close();
 }
 try{for(const n of [3,4])await shortParty(n)}catch(e){problems.push({test:'中断',error:e.stack});console.error(e);process.exitCode=1}finally{await B.close();fs.writeFileSync(out+'/short-party.json',JSON.stringify({record,problems},null,2));console.log(JSON.stringify({rows:record.length,problems}));if(problems.length)process.exitCode=1}

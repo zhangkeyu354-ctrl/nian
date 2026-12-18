@@ -1,0 +1,15 @@
+/* Paint only the pieces that actually moved. The world underneath remains live. */
+.ca-flight-piece{position:fixed;z-index:60;display:block;pointer-events:none;touch-action:none;transform-origin:center;contain:layout style;will-change:transform,opacity}
+.ca-flight-piece>svg{width:100%;height:100%;overflow:visible;display:block}
+.ca-seams{pointer-events:none;stroke-linecap:round;fill:none}
+.ca-seam-ink{stroke:#294b3c;stroke-width:4.1}
+.ca-seam-light{stroke:#fff0ac;stroke-width:2.2;stroke-dasharray:4.4 1.2}
+.ca-seams[data-kind=accepted]{animation:ca-edge-settle .36s ease-out both}
+@keyframes ca-edge-settle{0%{opacity:.18}32%{opacity:1}78%{opacity:1}100%{opacity:0}}
+.ca-corridor-outline{pointer-events:none;stroke:#fff1ad;stroke-width:3.1;stroke-dasharray:5 1.5;paint-order:stroke}
+.ca-corridor-caption{margin:0 0 6px;font-size:13px;color:#34543e}
+.ca-observation [data-release-anchor]{display:inline-block;font-size:10px;line-height:1.4;margin:0 4px 0 0;padding:0 4px;border:1px solid #8ba290;border-radius:4px;color:#345b49}
+.ca-world[data-motion=off] .ca-seams[data-kind=accepted]{display:none}
+@media(prefers-reduced-motion:reduce){.ca-flight-piece,.ca-seams[data-kind=accepted]{display:none!important}}
+
+.ca-final-map:has(.ca-corridor-caption){flex-direction:column;height:min(61dvh,470px)}.ca-final-map>.ca-map{min-height:0;flex:1}.ca-final-map>.ca-corridor-caption{flex:none}

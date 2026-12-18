@@ -54,7 +54,7 @@ try{
  await active.locator(".ca-offer:enabled").first().click();await active.getByRole("button",{name:"展开大地图"}).click();await active.getByRole("button",{name:/选这里拼地/}).click();
  const rotate=active.getByRole("button",{name:/顺时针旋转/});await rotate.click();
  const selected=()=>active.evaluate(()=>{const [map,piece,control]=[".ca-map-frame",".ca-kept",".ca-actions"].map(s=>{const b=document.querySelector(s)!.getBoundingClientRect();return [b.x,b.y,b.width,b.height]});return{map,piece,control,slot:document.querySelector('[data-point][aria-label^="新拼块"]')?.getAttribute("data-point"),hint:document.querySelector(".ca-kept")?.textContent,focus:document.activeElement?.getAttribute("aria-label"),overflow:document.documentElement.scrollWidth>innerWidth+1}});
- const choice=await selected();assert(choice.slot&&choice.hint&&choice.focus?.includes("旋转"));assert(await active.getByRole("button",{name:"去放动物"}).isEnabled());
+ const choice=await selected();assert(choice.slot&&choice.hint&&choice.focus?.includes("旋转"));assert(await active.locator('[data-ca-next="animal"]').isEnabled());
  release();if(!controlsOnly)await decoded(active);await active.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const after=await selected();
  const shift=Math.max(...choice.map.map((v,i)=>Math.abs(v-after.map[i])),...choice.piece.map((v,i)=>Math.abs(v-after.piece[i])),...choice.control.map((v,i)=>Math.abs(v-after.control[i])));
  assert(shift<=1,"绘图到达后排版偏移 "+shift);assert.equal(after.overflow,false);assert.equal(choice.slot,after.slot);assert.equal(choice.hint,after.hint);assert.equal(choice.focus,after.focus);
