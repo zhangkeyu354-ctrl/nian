@@ -73,7 +73,7 @@ type Cam={zoom:number;x:number;y:number};
 const HOME={zoom:1,x:0,y:0};
 const len=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mid=(a:XY,b:XY)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,stampSite,releaseCue=false,tabletop=false,trace}:{tabletop?:boolean;trace?:LandTrace;seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;stampSite?:string;releaseCue?:boolean;board:readonly MapSite[];candidates:Point[];tokenSpots:Point[];ghost?:MapSite;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:ReactNode}){
+export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,stampSite,releaseCue=false,tabletop=false,trace,motion=false}:{tabletop?:boolean;trace?:LandTrace;motion?:boolean;seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;stampSite?:string;releaseCue?:boolean;board:readonly MapSite[];candidates:Point[];tokenSpots:Point[];ghost?:MapSite;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:ReactNode}){
  const [expanded,setExpanded]=useState(false),[pickIndex,setPickIndex]=useState(0);
  const panel=useRef<HTMLDialogElement>(null),expander=useRef<HTMLButtonElement>(null);
  useLayoutEffect(()=>{if(!expanded||!panel.current)return;const el=panel.current;el.showModal();return()=>{el.close();requestAnimationFrame(()=>expander.current?.focus({preventScroll:true}))}},[expanded]);
@@ -81,6 +81,8 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  const frame=useRef<HTMLDivElement>(null), svg=useRef<SVGSVGElement>(null), pointers=useRef(new Map<number,XY>()), drag=useRef<{start:XY;cam:Cam;pinch:number;anchor:XY}|null>(null),suppress=useRef(false);
  const [box,setBox]=useState({w:620,h:480}),[cam,setCam]=useState<Cam>(HOME);const current=useRef(cam);current.current=cam;
  const tid=useId().replace(/:/g,""), sel=target&&keyOf(target);
+ const boardPivot=useRef<SVGGElement>(null),lensTween=useRef<Animation|null>(null);
+ const previousView=useRef<{show:string;stage:typeof stage;size:number;w:number;h:number;x:number;y:number;z:number}>(undefined);
  useLayoutEffect(()=>{if(!frame.current)return;const ro=new ResizeObserver(([e])=>{const r=e.contentRect;if(r.width>0&&r.height>0)setBox(old=>old.w===r.width&&old.h===r.height?old:{w:r.width,h:r.height})});ro.observe(frame.current);return()=>ro.disconnect()},[expanded]);
  useEffect(()=>{setCam(HOME);pointers.current.clear()},[showBoard]);
  // In the tabletop view the same actual-board envelope is used for the entire hand.
@@ -100,18 +102,41 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  const first=action&&lot.length?[...lot].sort((a,b)=>{const x=center(a),y=center(b);return Math.hypot(x.x-bx,x.y-by)-Math.hypot(y.x-bx,y.y-by)})[0]:null;
  const ordered=first?[first,...lot.filter(x=>keyOf(x)!==keyOf(first))]:[];
  const cursor=ordered.length?ordered[pickIndex%ordered.length]:null;
- const minScale=action ? .855 : 0,baseScale=Math.max(fit,minScale),scale=baseScale*cam.zoom,needPan=baseScale>fit+0.001;
- const chosen=cursor?center(cursor):null, ax=action&&needPan&&chosen?chosen.x:bx,ay=action&&needPan&&chosen?chosen.y:by;
+ const portraitTable=settledTable&&boxW<=560&&boxH>=boxW*.73;
  const near=settledTable?clamp((9-board.length)/6,0,1):0;
+ const closeLook=portraitTable&&stage==="choose"&&board.length<=5;
+ const settledPoints=closeLook?board.map(center):coords;
+ const left=closeLook?Math.min(...settledPoints.map(p=>p.x)):minX,right=closeLook?Math.max(...settledPoints.map(p=>p.x)):maxX;
+ const top=closeLook?Math.min(...settledPoints.map(p=>p.y)):minY,bottom=closeLook?Math.max(...settledPoints.map(p=>p.y)):maxY;
+ // A closer opening look makes the actual three pieces readable. As soon as a
+ // supply is taken, expose every legal fringe around the same focal point.
+ const closeFit=closeLook?Math.min(2.04,(boxW-30)/(right-left+58),(boxH-20)/(bottom-top+68)):fit;
+ const minScale=action ? .855 : 0,baseScale=Math.max(closeFit,minScale),scale=baseScale*cam.zoom,needPan=action&&baseScale>fit+0.001;
+ const chosen=cursor?center(cursor):null, ax=action&&needPan&&chosen?chosen.x:bx,ay=action&&needPan&&chosen?chosen.y:by;
  const start=board.slice(0,3).map(center);
  const sx=start.reduce((sum,p)=>sum+p.x,0)/(start.length||1),sy=start.reduce((sum,p)=>sum+p.y,0)/(start.length||1);
  function anchor(size:number,low:number,high:number,first:number,wanted:number){
   const lo=6-(low-32)*baseScale,hi=size-6-(high+32)*baseScale;
   return lo<=hi?clamp(wanted-first*baseScale,lo,hi):size/2-(low+high)/2*baseScale;
  }
- const homeX=settledTable&&!needPan?anchor(boxW,minX,maxX,sx,boxW*(.50+(boxW>=680?.12:.04)*near)):boxW/2-ax*baseScale;
- const homeY=settledTable&&!needPan?anchor(boxH,minY,maxY,sy,boxH*(.50+(boxW>=680?.025:-.065)*near)):boxH/2-ay*baseScale;
+ const homeX=settledTable&&!needPan?anchor(boxW,left,right,sx,boxW*(.50+(boxW>=680?.12:.01)*near)):boxW/2-ax*baseScale;
+ const homeY=settledTable&&!needPan?anchor(boxH,top,bottom,sy,boxH*(.50+(portraitTable?.22:boxW>=680?.025:-.04)*near)):boxH/2-ay*baseScale;
  const tx=boxW/2+(homeX-boxW/2)*cam.zoom+cam.x,ty=boxH/2+(homeY-boxH/2)*cam.zoom+cam.y;
+ useLayoutEffect(()=>{
+  const now={show:showBoard,stage,size:board.length,w:boxW,h:boxH,x:tx,y:ty,z:scale};
+  const prev=previousView.current;previousView.current=now;
+  if(!motion||!portraitTable||!boardPivot.current||document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+   lensTween.current?.cancel();return;
+  }
+  if(!prev||prev.stage===stage)return;
+  lensTween.current?.cancel();
+  const isHand=prev.stage==="choose"&&stage==="tile"||prev.stage==="tile"&&stage==="choose";
+  if(!isHand||prev.w!==boxW||prev.h!==boxH||prev.show!==showBoard||prev.size!==board.length||
+   (Math.abs(prev.z-scale)<.025&&Math.hypot(prev.x-tx,prev.y-ty)<3))return;
+  const pose=(v:{x:number;y:number;z:number})=>({transform:`translate(${v.x}px, ${v.y}px) scale(${v.z})`,transformOrigin:"0 0"});
+  lensTween.current=boardPivot.current.animate([pose(prev),pose(now)],{duration:155,easing:"cubic-bezier(.2,.72,.29,1)"});
+ },[motion,portraitTable,showBoard,stage,board.length,boxW,boxH,tx,ty,scale]);
+ useEffect(()=>()=>{lensTween.current?.cancel()},[]);
  const range=(nc:Cam):Cam=>{if(nc.zoom<=1&&!needPan)return HOME;const rx=(maxX-minX+70)*baseScale*nc.zoom,ry=(maxY-minY+70)*baseScale*nc.zoom;return {...nc,x:clamp(nc.x,-rx,rx),y:clamp(nc.y,-ry,ry)}};
  function magnify(factor:number,pos?:XY,start:Cam=current.current){const z=clamp(start.zoom*factor,1,4),ratio=z/start.zoom;const p=pos??{x:boxW/2,y:boxH/2};setCam(range({zoom:z,x:(p.x-boxW/2)*(1-ratio)+start.x*ratio,y:(p.y-boxH/2)*(1-ratio)+start.y*ratio}));}
  function local(e:{clientX:number;clientY:number}):XY{const b=svg.current!.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}}
@@ -162,7 +187,7 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  <svg role="group" aria-label={focusName+"的栖息地地图。"+(stage==="tile"?"点虚线格选择拼块位置。":stage==="animal"?"点高亮空格安置动物。":"")+"可双指缩放或用下方按钮。"} ref={svg} width="100%" height="100%" viewBox={`0 0 ${boxW} ${boxH}`} onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={e=>{if(!svg.current?.hasPointerCapture(e.pointerId))end(e)}} onWheel={e=>{if(e.ctrlKey||e.metaKey)magnify(e.deltaY>0?.88:1.12,local(e))}}>
  <defs><pattern id={tid+"grid"} width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 1h2M1 0v2" stroke="#628578" strokeWidth=".8" opacity=".36"/></pattern></defs>
  <rect width="100%" height="100%" fill={tabletop?"transparent":`url(#${tid}grid)`}/>
- <g transform={`translate(${tx} ${ty}) scale(${scale})`}>
+ <g ref={boardPivot} transform={`translate(${tx} ${ty}) scale(${scale})`}>
  {outline.length>0&&<path className="ca-table-footprint" transform="translate(0 1.6)" d={outline.join(" ")} aria-hidden="true" pointerEvents="none"/>}
  {stage==="tile"&&candidates.map(p=>{const v=center(p);return <g key={keyOf(p)} transform={`translate(${v.x} ${v.y})`} tabIndex={0} role="button" data-open={keyOf(p)} data-ca-map-action="tile" aria-label={`拼块放到 ${p.q}，${p.r}`} onClick={()=>hit(p)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hit(p,true)}}}><polygon points={hex} className="ca-vacancy" data-cursor={expanded&&cursor&&keyOf(p)===keyOf(cursor)||undefined}/><path d="M-4 0h8m-4-4v8" stroke="#587966" strokeWidth="1.6" pointerEvents="none"/><MapFocus/></g>})}
  {board.map(s=>cell(s))}{ghost&&cell(ghost,true)}
