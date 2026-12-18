@@ -17,7 +17,7 @@ function view(landmarks=false, board=[cell(0,0)],results=[score(),score("乙")],
  return {phase:"ended",activeSeatId:null,turn:39,market:[],mode:"standard",familyMajority:true,canClearTriple:false,
   cards:{bear:"A",elk:"A",salmon:"A",hawk:"A",fox:"A"},winners,results,
   players:results.map(s=>({seatId:s.seatId,board,nature:s.nature,turns:20})),
-  ...(landmarks?{expansionTiles:true,landmarks:{tokens:zero(),offers:[],setupTiles:null,firstSeatId:null}}:{})};
+  ...(landmarks?{expansionTiles:true,landmarks:{tokens:zero(),offers:[],setupTiles:null,firstSeatId:"甲"}}:{})};
 }
 const verify=(v:CaView,nums:string[])=>caAchievementRound(v,"甲",humans)!.checks.filter(x=>nums.includes(x.id)).map(x=>x.verdict);
 
