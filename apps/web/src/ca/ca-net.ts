@@ -25,9 +25,10 @@ function remember(code: string, token: string) {
   try { if (token) localStorage.setItem(key(code), token); else localStorage.removeItem(key(code)); } catch {}
   try { if (token) sessionStorage.setItem(key(code), token); else sessionStorage.removeItem(key(code)); } catch {}
 }
+const OFFLINE_HINT="还没连上服务器，请稍候。", RECONNECT_HINT="连接中断，正在尝试重新连线。";
 const fail = (error: string): CaAck => ({ ok: false, error });
 async function ask(socket: Socket, event: string, payload: object): Promise<CaAck> {
-  if (!socket.connected) return fail("还没连上服务器，请稍候。");
+  if (!socket.connected) return fail(OFFLINE_HINT);
   try { return await socket.timeout(7500).emitWithAck(event, payload) as CaAck; }
   catch { return fail("还没收到服务器回应，请先核对桌面再重试。"); }
 }
@@ -73,9 +74,9 @@ export function useCaNet(party?: CaCredentials) {
   }
 
   useEffect(() => {
-    const connected = () => setOnline(true);
+    const connected = () => { setOnline(true); setError(previous=>previous===OFFLINE_HINT||previous===RECONNECT_HINT?"":previous); };
     const disconnected = () => { setOnline(false); setPendingClaim(false); };
-    const connectError = () => { setOnline(false); setError("连接中断，正在尝试重新连线。"); };
+    const connectError = () => { setOnline(false); setError(RECONNECT_HINT); };
     const ended = (e: { code: string; reason?: string }) => {
       if (e.code !== current.current.code) return;
       if (!partyMode) remember(e.code, "");
