@@ -7,6 +7,7 @@ import { AnimalIcon, TileIcon, fauna, lands, type Point } from "./ca-art.tsx";
 import { CaMap, border, inhabit, keyOf } from "./CaMap.tsx";
 import { Sheet } from "./CaPanels.tsx";
 import { LandmarkCards } from "./CaLandmarkCards.tsx";
+import "./ca-quick-supply.css";
 
 const waitText: Record<QuickBlock, string> = {
   "no-seat": "旁观时只能查看。",
@@ -112,10 +113,12 @@ function SupplyEditor({game,own,supply,name,enabled,move,close}:EditorProps){
     {pair&&step!=="choose"&&step!=="swap"&&step!=="landmark"&&<>
       <p>{step==="tile"?"点虚线格试拼，可旋转。":step==="animal"?"为"+fauna[pair.animal]+"选一个合法空格，也可放归。":
         (at?"将安置":"将放归")+fauna[pair.animal]+(mark?"，并建成"+lands[mark.habitat]+"地标":"")}</p>
-      <CaMap board={board} candidates={border(player.board)} tokenSpots={targets} ghost={ghost} target={picked||null}
-        stage={can?step:"watch"} showBoard={player.seatId} focusName={name} label={describe(pair)}
-        onPoint={p=>{if(!can)return;if(step==="tile"){setLocation(p);setCard(null);setNotice("");}
-          if(step==="animal"&&targets.some(t=>keyOf(t)===keyOf(p))){setAt(p);stage("review");}}}/>
+      <div data-ca-quick-map>
+        <CaMap board={board} candidates={border(player.board)} tokenSpots={targets} ghost={ghost} target={picked||null}
+          stage={can?step:"watch"} showBoard={player.seatId} focusName={name} label={describe(pair)}
+          onPoint={p=>{if(!can)return;if(step==="tile"){setLocation(p);setCard(null);setNotice("");}
+            if(step==="animal"&&targets.some(t=>keyOf(t)===keyOf(p))){setAt(p);stage("review");}}}/>
+      </div>
       <div className="ca-actions">
         <button type="button" onClick={()=>step==="tile"?stage("choose"):stage("tile")}>{step==="tile"?"重选配对":"调整地块"}</button>
         {step==="tile"&&<>

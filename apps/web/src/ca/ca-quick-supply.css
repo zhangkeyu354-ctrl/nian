@@ -1,0 +1,5 @@
+/* The scrollable supply sheet has no stretched board row, and the SVG itself is absolute. */
+[data-ca-quick-map] > .ca-map > .ca-map-frame {
+  flex: none;
+  block-size: clamp(152px, 30dvh, 260px);
+}
