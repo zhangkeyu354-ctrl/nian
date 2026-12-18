@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { CARD_TEXT, FAMILY_TEXT } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import { ANIMALS, HABITATS, type CaView, type Cell, type Habitat, type Score } from "../../../../packages/shared/src/ca/types.ts";
 import { AnimalIcon, Cone, ParkArt, fauna, ink, lands } from "./ca-art.tsx";
@@ -7,6 +7,7 @@ import "./ca-result.css";
 
 type Props = {
   view: CaView;
+  mySeatId?: string | null;
   name: (id: string) => string;
   replay: () => void;
   host: boolean;
@@ -190,8 +191,12 @@ function ScoreDetail({ score, board, view, name, map }: {
   </div>;
 }
 
-export function Results({ view, name, replay, host, party, pending, map, motion, lastPlay }: Props) {
+export function Results({ view, mySeatId, name, replay, host, party, pending, map, motion, lastPlay }: Props) {
   const rows = standings(view);
+  const mine = rows.length > 1 && mySeatId ? rows.find(row => row.score.seatId === mySeatId) : undefined;
+  const myRank = mine ? (mine.tied ? "你并列第 " : "你第 ") + mine.rank + " 名" : "";
+  const personalDetailId = useId();
+  const personalDetail = useRef<HTMLDetailsElement>(null);
   const prefersReduced = useSyncExternalStore(watchMotion, reducedMotion, () => true);
   const [done, setDone] = useState(!motion);
   const revealHeading = useRef<HTMLHeadingElement>(null);
@@ -211,18 +216,35 @@ export function Results({ view, name, replay, host, party, pending, map, motion,
   }, [done, motion, prefersReduced, rows.length]);
   if (!rows.length) return <main className="ca-result ca-chronicle"><p role="status">等待服务器发来最终得分。</p></main>;
   const story = describeOutcome(rows, name, view);
+  function showMyDetail() {
+    const detail = personalDetail.current;
+    const summary = detail?.querySelector("summary");
+    if (!detail || !summary) return;
+    detail.open = true;
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({ block: "start", inline: "nearest", behavior: motion && !prefersReduced ? "smooth" : "instant" });
+  }
   return <main className="ca-result ca-chronicle" data-ca-reveal={revealing || undefined}>
-    <header className="ca-result-hero">
-      <ParkArt className="ca-chronicle-art" />
-      <div>
-        <small className="ca-result-kicker">
-          保护地战报 · {view.mode === "family" ? "家庭玩法" : "标准玩法"}{view.landmarks ? " · 地标" : ""}
-        </small>
-        <h1>{story.title}</h1>
-        <p className="ca-result-recap">{story.recap}</p>
-        <p className="ca-result-opening">{story.story}</p>
-      </div>
-    </header>
+    <div className="ca-result-lead">
+      <header className="ca-result-hero">
+        <ParkArt className="ca-chronicle-art" />
+        <div>
+          <small className="ca-result-kicker">
+            保护地战报 · {view.mode === "family" ? "家庭玩法" : "标准玩法"}{view.landmarks ? " · 地标" : ""}
+          </small>
+          <h1>{story.title}</h1>
+          <p className="ca-result-recap">{story.recap}</p>
+          <p className="ca-result-opening">{story.story}</p>
+        </div>
+      </header>
+      {mine && <button type="button" className="ca-result-self" data-ca-self-score=""
+        aria-controls={personalDetailId} onClick={showMyDetail}>
+        <span className="ca-result-self-standing">
+          {myRank}<span aria-hidden="true"> · </span><strong>{mine.score.total} 分</strong>
+        </span>
+        <span className="ca-result-self-action">查看我的明细 <Chevron right /></span>
+      </button>}
+    </div>
     <div className="ca-result-label">
       <div>
         <h2 ref={revealHeading} tabIndex={-1}>{rows.length === 1 ? "最终得分" : "最终名次"}</h2><small>展开一行，看得分的来处</small>
@@ -239,7 +261,10 @@ export function Results({ view, name, replay, host, party, pending, map, motion,
         const champion = row.winner && rows.length > 1;
         const top = strongest(score);
         const label = name(score.seatId);
-        return <details key={score.seatId} data-champion={champion || undefined}>
+        const isMine = score.seatId === mine?.score.seatId;
+        return <details key={score.seatId} data-champion={champion || undefined}
+          ref={isMine ? personalDetail : undefined} id={isMine ? personalDetailId : undefined}
+          data-ca-self-detail={isMine || undefined}>
           <summary>
             <span className="ca-result-rank">{rows.length === 1 ? "单人" : (row.tied ? "并列 " : "第 ") + row.rank + " 名"}</span>
             <span className="ca-result-person"><b>{label}</b>

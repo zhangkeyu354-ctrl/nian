@@ -1,6 +1,8 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Habitat } from "../../../../packages/shared/src/ca/types.ts";
 import type { LandmarkCard, LandmarkView } from "../../../../packages/shared/src/ca/landmark-types.ts";
 import { fauna, lands } from "./ca-art.tsx";
+import "./ca-landmark-drawer.css";
 
 const icons: Record<Habitat,string> = {
   mountain: "M3 26 11 12l5 7L22 7l8 19ZM18 16l4-4 4 6-4-2-2 2z",
@@ -30,28 +32,71 @@ export function landmarkRuleText(card:LandmarkCard){
   }
 }
 const label=(card:LandmarkCard)=>card.title??lands[card.habitat]+"地标";
-type Props={supply:LandmarkView; eligible?:LandmarkCard[]; owned?:LandmarkCard[]; disabled?:boolean; onChoose?:(card:LandmarkCard)=>void; onSkip?:()=>void};
-export function LandmarkCards({supply,eligible,owned=[],disabled=false,onChoose,onSkip}:Props){
+type Props={supply:LandmarkView; eligible?:LandmarkCard[]; owned?:LandmarkCard[]; selected?:string|null; disabled?:boolean; onChoose?:(card:LandmarkCard)=>void; onSkip?:()=>void};
+
+/** Keep the decision outside the scroll frame, and count only cards not fully visible below it. */
+export function LandmarkCards({supply,eligible,owned=[],selected,disabled=false,onChoose,onSkip}:Props){
   const picking=!!onChoose;
   const shown=picking?(eligible??[]):supply.offers;
   const habitats=[...new Set(shown.map(c=>c.habitat))];
+  const frame=useRef<HTMLDivElement>(null), list=useRef<HTMLDivElement>(null);
+  const [below,setBelow]=useState(0);
+  const shownKey=shown.map(c=>c.id).join("|");
+  useLayoutEffect(()=>{
+    const viewport=frame.current, content=list.current;
+    if(!viewport||!content)return;
+    let raf=0;
+    function measure(){
+      const visibleBottom=viewport!.getBoundingClientRect().top+viewport!.clientHeight;
+      const count=viewport!.scrollHeight-viewport!.scrollTop-viewport!.clientHeight>2
+        ? [...content!.querySelectorAll("[data-ca-landmark-option]")].filter(c=>c.getBoundingClientRect().bottom>visibleBottom+2).length
+        : 0;
+      setBelow(current=>current===count?current:count);
+    }
+    function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(measure)}
+    const ro=new ResizeObserver(schedule);
+    ro.observe(viewport);ro.observe(content);
+    viewport.addEventListener("scroll",schedule,{passive:true});
+    // Sheet.showModal runs after mount; the observer also updates once it becomes visible.
+    schedule();
+    return()=>{cancelAnimationFrame(raf);ro.disconnect();viewport.removeEventListener("scroll",schedule)};
+  },[shownKey]);
+  const more=below>0;
+  function scrollToNext(){
+    const el=frame.current;
+    if(!el)return;
+    const bottom=el.getBoundingClientRect().top+el.clientHeight;
+    const next=[...el.querySelectorAll<HTMLElement>("[data-ca-landmark-option]")]
+      .find(c=>c.getBoundingClientRect().bottom>bottom+2);
+    if(next){
+      const bounds=next.getBoundingClientRect(),top=el.getBoundingClientRect().top;
+      el.scrollTop+=Math.max(1,bounds.top-top-6);
+    }
+  }
   return <div className="ca-landmark-book" data-picking={picking||undefined}>
-    {picking ? <div className="ca-landmark-note"><b>新地块接成至少五块同色地形。</b><p>放地标还是留给动物？这里只能放一样。</p>
-      <button type="button" data-ca-landmark-skip="true" disabled={disabled} onClick={onSkip}>跳过地标，选动物落点</button>
-    </div> : <>
-      <p className="ca-landmark-note">新地块接成至少五块同地形时，可在新格建一座地标。每种地形最多建一座，可不建。</p>
-      {!!owned.length&&<section className="ca-landmark-set ca-landmark-collected" aria-label="这座保护地已建的地标">
-        <h3>这里已建成</h3>{owned.map(c=><div className="ca-landmark-card" key={c.id}><LandmarkStamp habitat={c.habitat}/><span><b>{label(c)}</b><small>{landmarkRuleText(c)}</small></span></div>)}
-      </section>}
-    </>}
-    {habitats.map(h=><section className="ca-landmark-set" aria-label={lands[h]+"地标"} key={h}>
-      <h3>{lands[h]}地标 <small>供应剩 {supply.tokens[h]} 枚</small></h3>
-      {shown.filter(c=>c.habitat===h).map(c=>{
-        const content=<><LandmarkStamp habitat={h}/><span><b>{label(c)}</b><small>{landmarkRuleText(c)}</small></span>{picking&&<i aria-hidden="true">选</i>}</>;
-        return onChoose?<button key={c.id} type="button" className="ca-landmark-card" data-ca-landmark-pick={c.id} disabled={disabled} onClick={()=>onChoose(c)}>{content}</button>
-          :<div key={c.id} className="ca-landmark-card">{content}</div>;
-      })}
-    </section>)}
-    {!shown.length&&<p className="ca-landmark-note">{picking?"目前没有可领取的地标。":"可领取的地标卡已用完。"}</p>}
+    {picking ? <div className="ca-landmark-note"><b>新地块接成至少五块同地形。</b><p>地标会占住新地块；动物可放在其他合适的空格。</p></div>
+      :<p className="ca-landmark-note">新地块接成至少五块同地形时，可在新格建一座地标。每种地形最多建一座，可不建。</p>}
+    <div className="ca-landmark-scroll" ref={frame} tabIndex={0} role="region" aria-label={picking?"可建的地标卡":"已经建成与仍可领取的地标卡"}>
+      <div className="ca-landmark-grid" ref={list}>
+        {!picking&&!!owned.length&&<section className="ca-landmark-set ca-landmark-collected" aria-label="这座保护地已建的地标">
+          <h3>这里已建成</h3>{owned.map(c=><div className="ca-landmark-card" key={c.id}><LandmarkStamp habitat={c.habitat}/><span><b>{label(c)}</b><small>{landmarkRuleText(c)}</small></span></div>)}
+        </section>}
+        {habitats.map(h=><section className="ca-landmark-set" aria-label={lands[h]+"地标"} key={h}>
+          <h3>{lands[h]}地标 <small>供应剩 {supply.tokens[h]} 枚</small></h3>
+          {shown.filter(c=>c.habitat===h).map(c=>{
+            const content=<><LandmarkStamp habitat={h}/><span><b>{label(c)}</b><small>{landmarkRuleText(c)}</small></span>{picking&&<i aria-hidden="true">{selected===c.id?"已选":"选"}</i>}</>;
+            return onChoose?<button key={c.id} type="button" className="ca-landmark-card" data-ca-landmark-option="" data-ca-landmark-pick={c.id} aria-pressed={selected===c.id} disabled={disabled} onClick={()=>onChoose(c)}>{content}</button>
+              :<div key={c.id} className="ca-landmark-card" data-ca-landmark-option="">{content}</div>;
+          })}
+        </section>)}
+        {!shown.length&&<p className="ca-landmark-note">{picking?"目前没有可领取的地标。":"可领取的地标卡已用完。"}</p>}
+      </div>
+    </div>
+    <footer className="ca-landmark-drawer-footer" data-ca-landmark-below={below}>
+      <div className="ca-landmark-drawer-count"><b>共 {shown.length} 张{picking?"可选":"在供应区"}</b>
+        {more&&<button type="button" className="ca-landmark-more" onClick={scrollToNext} aria-label={`查看下方还有的 ${below} 张地标卡`}>下方还有 {below} 张 <span aria-hidden="true">↓</span></button>}
+      </div>
+      {picking&&<button type="button" data-ca-landmark-skip="true" disabled={disabled} onClick={onSkip}>跳过地标，选动物落点</button>}
+    </footer>
   </div>;
 }

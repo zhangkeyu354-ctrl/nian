@@ -9,6 +9,7 @@
   margin: clamp(9px, 1.6vw, 20px) auto 0;
   padding: 0 clamp(8px, 2vw, 20px) max(24px, env(safe-area-inset-bottom));
 }
+.ca-chronicle .ca-result-lead { min-width: 0; }
 .ca-chronicle .ca-result-hero {
   background: #20483a;
   border-radius: 15px;
@@ -55,6 +56,47 @@
   line-height: 1.42;
   text-wrap: pretty;
 }
+/* Your seat is a shortcut to the existing standing, not a second tally. */
+.ca-chronicle button.ca-result-self {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 7px;
+  padding: 5px 11px;
+  color: #244b3b;
+  text-align: start;
+  background-color: #edf0d8;
+  border: 1px solid #acb696;
+  border-left: 3px solid #987040;
+  border-radius: 10px;
+}
+.ca-chronicle button.ca-result-self:hover:not(:disabled) { background-color: #e4e9cd; }
+.ca-chronicle button.ca-result-self:focus-visible {
+  outline: 2px solid #355e4b;
+  outline-offset: 2px;
+}
+.ca-chronicle .ca-result-self-standing {
+  font-size: 14px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ca-chronicle .ca-result-self-standing strong { color: #183d2f; }
+.ca-chronicle .ca-result-self-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: #385c47;
+  font-size: 12px;
+  font-weight: 730;
+  white-space: nowrap;
+}
+.ca-chronicle .ca-score-list [data-ca-self-detail] > summary { scroll-margin-block-start: 10px; }
 .ca-chronicle .ca-result-label {
   display: flex;
   align-items: center;
@@ -501,11 +543,8 @@
     align-items: start;
     column-gap: 12px;
   }
-  .ca-chronicle .ca-result-hero {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    min-height: 172px;
-  }
+  .ca-chronicle .ca-result-lead { grid-column: 1; grid-row: 1 / span 2; }
+  .ca-chronicle .ca-result-hero { min-height: 172px; }
   .ca-chronicle .ca-result-hero > svg.ca-chronicle-art {
     top: auto;
     bottom: 0;
@@ -514,6 +553,20 @@
     clip-path: polygon(0 25%, 100% 0, 100% 100%, 0 100%);
   }
   .ca-chronicle .ca-result-hero > div { width: 100%; padding: 11px 13px 59px; }
+  /* With the personal result, place the artwork to the side rather than reserving
+     a tall decorative footer. Keep the shortcut inside the short landscape screen. */
+  .ca-chronicle .ca-result-lead:has(> .ca-result-self) .ca-result-hero { min-height: 112px; }
+  .ca-chronicle .ca-result-lead:has(> .ca-result-self) .ca-chronicle-art {
+    top: 0;
+    bottom: auto;
+    width: 29%;
+    height: 100%;
+    clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .ca-chronicle .ca-result-lead:has(> .ca-result-self) .ca-result-hero > div {
+    width: 74%;
+    padding: 8px 11px;
+  }
   .ca-chronicle .ca-result-label { grid-column: 2; grid-row: 1; margin-top: 0; }
   .ca-chronicle .ca-score-list { grid-column: 2; grid-row: 2; }
   .ca-chronicle .ca-result-tie { grid-column: 2; grid-row: 3; }

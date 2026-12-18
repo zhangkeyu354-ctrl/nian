@@ -491,6 +491,8 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const caSelected = selectedInfo?.game === "ca";
   const caExpansionReady = caSelected && selectedInfo.max >= CA_EXPANSION_MAX;
   const selectedSeats = caSelected ? caSeatsFor(caSettings) : selectedInfo?.max;
+  const caBoarding = Math.min(onlineCount, caSeatsFor(caSettings));
+  const caStandby = onlineCount - caBoarding;
   const sortedGames = [...(snapshot?.games ?? [])].sort((a, b) => {
     const score = (g: GameInfo) => onlineCount >= g.min && onlineCount <= g.max ? 0 : g.bots && onlineCount < g.min ? 1 : onlineCount > g.max ? 2 : 3;
     return score(a) - score(b);
@@ -615,9 +617,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className={"party-detail" + (caSelected ? " party-detail-ca" : "")} role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{selectedInfo.min}–{selectedSeats} 人 · {selectedHall?.tag ?? "派对游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{caSelected && <>
         <CaRoomSettings value={caSettings} change={value=>{setCaSettings(value);setCaLaunchError("")}} disabled={startPending}
           expansionReady={caExpansionReady} expansionWildlifeReady />
-        {onlineCount > caSeatsFor(caSettings) && <p className="ca-rs-note">当前 {onlineCount} 人在线，这个玩法只分 {caSeatsFor(caSettings)} 席，其余伙伴候场。{caExpansionReady && caSeatsFor(caSettings) === CA_LIMITS.max ? "想让第 5、6 位一起玩，请先开启扩展地块或地标扩展。" : ""}</p>}
         {caLaunchError && <p className="ca-rs-note" role="alert">{caLaunchError}</p>}
-      </>}{!caSelected && selectedInfo.bots && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}{onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) && <p className="party-short-note"><Icon name="users" size={16} />现在 {onlineCount} 人，还差 {selectedInfo.min - onlineCount} 人。可以先进游戏房间等人：之后进派对房的朋友会自动坐进来，人齐了在游戏里点开始。</p>}<button className="party-start-button" disabled={startPending || !partyConnected} onClick={() => void start(selectedInfo)}>{startPending ? "正在集合大家…" : onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) ? "先进房间等人" : "带大家进入游戏"} <span>→</span></button>{selectedHall && <RuleSources game={selectedHall} />}</div></section></div>}
+      </>}{!caSelected && selectedInfo.bots && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}{onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) && <p className="party-short-note"><Icon name="users" size={16} />现在 {onlineCount} 人，还差 {selectedInfo.min - onlineCount} 人。可以先进游戏房间等人：之后进派对房的朋友会自动坐进来，人齐了在游戏里点开始。</p>}{caSelected ? <div className="ca-party-boarding">
+        <p data-ca-party-capacity aria-live="polite"><b>{caBoarding} 人入桌{caStandby>0?` · ${caStandby} 人候场`:""}</b>
+          <small>{!partyConnected?"正在连接派对":caStandby>0&&caExpansionReady&&selectedSeats===CA_LIMITS.max?"改用扩展地块可开到 6 席":"进桌后，房主再点开始"}</small></p>
+        <button className="party-start-button" disabled={startPending || !partyConnected || caBoarding===0} onClick={() => void start(selectedInfo)}>{startPending?"正在安排座位…":"进入候场"} <span aria-hidden="true">→</span></button>
+      </div> : <button className="party-start-button" disabled={startPending || !partyConnected} onClick={() => void start(selectedInfo)}>{startPending ? "正在集合大家…" : onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) ? "先进房间等人" : "带大家进入游戏"} <span>→</span></button>}{selectedHall && <RuleSources game={selectedHall} />}</div></section></div>}
 
     </main>}
   </div>;

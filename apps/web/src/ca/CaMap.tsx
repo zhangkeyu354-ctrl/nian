@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { PointerEvent as PE } from "react";
+import type { PointerEvent as PE, ReactNode } from "react";
 import type { Cell } from "../../../../packages/shared/src/ca/types.ts";
 import { HexFace, hex, fauna, lands, type Beast, type Point, type Site } from "./ca-art.tsx";
 
@@ -57,7 +57,7 @@ type Cam={zoom:number;x:number;y:number};
 const HOME={zoom:1,x:0,y:0};
 const len=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mid=(a:XY,b:XY)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,releaseCue=false}:{seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;releaseCue?:boolean;board:readonly MapSite[];candidates:Point[];tokenSpots:Point[];ghost?:MapSite;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:string}){
+export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,stampSite,releaseCue=false}:{seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;stampSite?:string;releaseCue?:boolean;board:readonly MapSite[];candidates:Point[];tokenSpots:Point[];ghost?:MapSite;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:ReactNode}){
  const [expanded,setExpanded]=useState(false),[pickIndex,setPickIndex]=useState(0);
  const panel=useRef<HTMLDialogElement>(null),expander=useRef<HTMLButtonElement>(null);
  useLayoutEffect(()=>{if(!expanded||!panel.current)return;const el=panel.current;el.showModal();return()=>{el.close();requestAnimationFrame(()=>expander.current?.focus({preventScroll:true}))}},[expanded]);
@@ -96,7 +96,7 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  const face=landmark&&!p.animal?{...p.tile,allows:[]}:p.tile;
  return <g key={k} transform={`translate(${c.x} ${c.y})`} role={can?"button":"img"} aria-label={(can?"放置动物：":"")+desc+`，坐标 ${p.q}，${p.r}`} tabIndex={can?0:undefined} data-point={k} data-ca-ghost={preview||undefined} data-target={can||undefined} data-ca-map-action={can?"animal":undefined} onClick={can?()=>hit(p):undefined} onKeyDown={can?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hit(p,true)}}:undefined}>
  <title>{desc}</title><g data-ca-piece-face=""><HexFace tile={face} rotation={p.rotation} animal={p.animal} emphasis={preview}/></g>
- {landmark&&<MapLandmark card={landmark} fresh={displaySeam==="accepted"&&seamSite===k} besideAnimal={!!p.animal}/>}
+ {landmark&&<MapLandmark card={landmark} fresh={!preview&&stampSite===k} besideAnimal={!!p.animal}/>}
  {highlight?.has(k)&&<polygon className="ca-corridor-outline" points={hex} fill="none" aria-hidden="true"/>}
  {seamSite===k&&seams.length>0&&<g className="ca-seams" data-kind={displaySeam} aria-hidden="true">{seams.map(j=><g key={j.side}><path d={seamPath(j.side)} className="ca-seam-ink"/><path d={seamPath(j.side)} className="ca-seam-light"/></g>)}</g>}
  {can&&<><polygon points={hex} className="ca-halo" data-cursor={expanded&&cursor&&k===keyOf(cursor)||undefined} fill="none"/><MapFocus/></>}{chosen&&<polygon points={hex} fill="none" stroke="#9f441f" strokeWidth="3"/>}</g>}

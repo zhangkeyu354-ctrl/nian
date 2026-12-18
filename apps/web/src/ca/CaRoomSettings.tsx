@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { CA_EXPANSION_MAX, CA_LIMITS } from "../../../../packages/shared/src/ca-protocol.ts";
 import { ANIMALS, BASE_LETTERS, LETTERS, type CaConfig } from "../../../../packages/shared/src/ca/types.ts";
 import { fauna } from "./ca-art.tsx";
@@ -9,6 +10,12 @@ export const caModeLabel = (v: CaConfig) => (v.mode === "family" ? "家庭玩法
   + (v.landmarks ? " · 地标扩展" : v.expansionTiles ? " · 扩展地块" : "")
   + (v.mode === "standard" && v.expansionWildlife ? " · 扩展动物卡" : "");
 
+const stocks = [
+  { id: "base", label: "基础地块", detail: "不加地标", max: CA_LIMITS.max },
+  { id: "expansionTiles", label: "只加扩展地块", detail: "原有玩法不变", max: CA_EXPANSION_MAX },
+  { id: "landmarks", label: "地标玩法", detail: "先选原生地，再争取地标", max: CA_EXPANSION_MAX },
+] as const;
+
 export function CaRoomSettings({ value, change, expansionReady, expansionWildlifeReady,
   expansionNotice, expansionWildlifeNotice, seated = 0, disabled = false }: {
     value: CaConfig; change: (v: CaConfig) => void; seated?: number; disabled?: boolean;
@@ -17,6 +24,8 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
 }) {
   const letters = value.expansionWildlife ? LETTERS : BASE_LETTERS;
   const lockTiles = seated > CA_LIMITS.max;
+  const group = useId();
+  const stock = value.landmarks ? "landmarks" : value.expansionTiles ? "expansionTiles" : "base";
   function chooseMode(mode: CaConfig["mode"]) {
     if (mode === value.mode) return;
     if (mode === "family") {
@@ -33,30 +42,32 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
     change({ ...value, expansionWildlife: enabled, cards });
   }
   return <fieldset className="ca-room-settings" disabled={disabled} aria-label="卡斯卡迪亚玩法设置">
-    <div className="ca-rs-modes" role="group" aria-label="计分玩法">
-      <button type="button" data-ca-mode="standard" aria-pressed={value.mode === "standard"} onClick={() => chooseMode("standard")}>标准玩法</button>
-      <button type="button" data-ca-mode="family" aria-pressed={value.mode === "family"} onClick={() => chooseMode("family")}>家庭玩法</button>
+    <div className="ca-rs-modes" role="group" aria-label="怎么计分">
+      <button type="button" data-ca-mode="standard" aria-label="标准玩法" aria-describedby={group+"-standard"} aria-pressed={value.mode === "standard"} onClick={() => chooseMode("standard")}>
+        <b>标准玩法</b><small id={group+"-standard"}>每种动物用自己的计分卡</small>
+      </button>
+      <button type="button" data-ca-mode="family" aria-label="家庭玩法" aria-describedby={group+"-family"} aria-pressed={value.mode === "family"} onClick={() => chooseMode("family")}>
+        <b>家庭玩法</b><small id={group+"-family"}>用同一套简化计分</small>
+      </button>
     </div>
     {value.mode === "family" && <label className="ca-rs-choice">
       <input type="checkbox" checked={value.familyMajority !== false} onChange={e => change({ ...value, familyMajority: e.target.checked })} />
       <span><b>栖息地多数奖励</b><small>保留连片最多的额外加分。</small></span>
     </label>}
-    <div className="ca-rs-cap" aria-live="polite"><b>本桌 {caSeatsFor(value)} 席</b><span>{lockTiles ? "已有 5 人以上入座，须保留扩展地块" : "基础 1–4 人，扩展地块 1–6 人"}</span></div>
-    <label className="ca-rs-choice">
-      <input data-ca-option="landmarks" type="checkbox" checked={!!value.landmarks} disabled={!expansionReady || lockTiles && !!value.landmarks && !value.expansionTiles}
-        onChange={e => change({ ...value, landmarks: e.target.checked })} />
-      <span><b>地标扩展</b><small>先反序选一块原生地；局中争取各类地标计分。包含扩展地块。</small></span>
-    </label>
-    <label className="ca-rs-choice">
-      <input data-ca-option="expansionTiles" type="checkbox" checked={!!(value.expansionTiles || value.landmarks)} disabled={!expansionReady || !!value.landmarks || lockTiles}
-        onChange={e => change({ ...value, expansionTiles: e.target.checked })} />
-      <span><b>扩展地块</b><small>可单独开启，不加入地标；5–6 人同桌必选。</small></span>
-    </label>
+    <div className="ca-rs-stock" role="radiogroup" aria-label="用哪些地块">
+      {stocks.map(({id,label,detail,max}) => <label key={id} className="ca-rs-preset">
+        <input data-ca-option={id} name={group+"-stock"} type="radio" checked={id===stock}
+          disabled={id==="base"?lockTiles:!expansionReady}
+          onChange={()=>change({...value,landmarks:id==="landmarks",expansionTiles:id!=="base"})} />
+        <span><b>{label}</b><small>{detail}</small></span><span className="ca-rs-stock-size">1–{max} 人</span>
+      </label>)}
+    </div>
+    <div className="ca-rs-cap" aria-live="polite"><b>本桌 {caSeatsFor(value)} 席</b><span>{lockTiles ? "已入座超过 4 人，需保留扩展地块" : value.landmarks ? "已包含扩展地块" : "不含地标计分"}</span></div>
     {!expansionReady && <small>{expansionNotice || "扩展地块与地标暂不可用。"}</small>}
     {value.mode === "standard" && <>
       <label className="ca-rs-choice">
         <input data-ca-option="expansionWildlife" type="checkbox" checked={!!value.expansionWildlife} disabled={!expansionWildlifeReady} onChange={e => wildlife(e.target.checked)} />
-        <span><b>扩展动物计分卡 E–G</b><small>解锁下方每种动物的其他卡面，不改变人数。</small></span>
+        <span><b>扩展动物计分卡 E–G</b><small>可单独加入标准玩法。下方按动物选 E–G，人数不变。</small></span>
       </label>
       {!expansionWildlifeReady && <small>{expansionWildlifeNotice || "扩展动物计分卡暂不可用。"}</small>}
       <details className="ca-rs-cards" open={value.expansionWildlife || undefined}>

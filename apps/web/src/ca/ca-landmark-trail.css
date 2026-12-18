@@ -1,0 +1,16 @@
+/* A receipt in the map's normal text area: no modal, blocked clicks or hidden copy. */
+.ca-landmark-trail {display:inline-flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:1px 3px;color:#365647;line-height:1.25}
+.ca-landmark-trail > [data-ca-beat] {display:inline-block;padding:1px 3px;border-radius:4px;white-space:nowrap}
+.ca-landmark-trail > [data-ca-beat="stamp"] {font-weight:750;color:#654124}
+.ca-observation .ca-landmark-trail [data-release-anchor] {margin:0;font-size:inherit;border:0}
+@media(prefers-reduced-motion:no-preference) {
+  .ca-world[data-motion="on"] .ca-landmark-trail[data-animated] > [data-ca-beat] {
+    animation:ca-ground-beat .19s ease-out;
+  }
+  .ca-world[data-motion="on"] .ca-landmark-trail[data-animated] > [data-ca-beat="stamp"] {animation-delay:var(--ca-stamp-after)}
+  .ca-world[data-motion="on"] .ca-landmark-trail[data-animated] > [data-ca-beat="wildlife"] {animation-delay:var(--ca-wildlife-after)}
+  @keyframes ca-ground-beat {
+    0%,100%{background-color:transparent}
+    36%{background-color:#dfce9e}
+  }
+}

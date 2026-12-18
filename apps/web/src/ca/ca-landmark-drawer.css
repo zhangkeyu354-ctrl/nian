@@ -1,0 +1,51 @@
+/* Only the objective drawer gets an internal scroll area; the guidance and actions remain in view. */
+.ca-sheet[open]:has(> .ca-sheet-body > .ca-landmark-book) {
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.ca-sheet:has(> .ca-sheet-body > .ca-landmark-book) > .ca-sheet-head {flex:none;position:static}
+.ca-sheet:has(> .ca-sheet-body > .ca-landmark-book) > .ca-sheet-body {
+  display:flex;flex:1 1 auto;min-height:0;overflow:hidden;padding:11px clamp(10px,3vw,17px) 9px;
+}
+.ca-sheet .ca-landmark-book {display:flex;flex-direction:column;width:100%;gap:8px;min-height:0}
+.ca-landmark-book > .ca-landmark-note {flex:none}
+.ca-landmark-book .ca-landmark-scroll {
+  flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+  scrollbar-width:thin;scrollbar-color:#9b9f7f #f7f0d9;
+}
+.ca-landmark-scroll:focus-visible {outline:2px solid #a66b3d;outline-offset:-2px;border-radius:6px}
+.ca-landmark-grid {display:grid;gap:9px;padding:2px}
+.ca-landmark-grid .ca-landmark-collected {grid-column:1/-1}
+.ca-landmark-drawer-footer {
+  flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:8px;padding:3px 0 0;border-top:1px solid #d6cfb7;
+}
+.ca-landmark-drawer-count {display:flex;align-items:center;flex-wrap:wrap;column-gap:6px}
+.ca-landmark-drawer-count b {font-size:12px;color:#47604e;line-height:1.2}
+.ca-sheet button.ca-landmark-more {
+  color:#64391e;text-align:left;border:0;background:transparent;min-height:44px;min-width:44px;
+  padding:3px 5px;font-size:12px;font-weight:780;line-height:1.2;
+}
+.ca-sheet button.ca-landmark-more:hover {background:#f0e6ce}
+.ca-sheet .ca-landmark-drawer-footer > button {min-height:44px;padding-inline:9px;font-size:13px;font-weight:760}
+@media (max-width:420px) and (orientation:portrait) {
+  .ca-landmark-drawer-count {column-gap:2px}
+  .ca-sheet button.ca-landmark-more {font-size:11px;padding-inline:3px}
+  .ca-sheet .ca-landmark-drawer-footer > button {padding-inline:6px;font-size:12px}
+}
+@media (min-width:720px) and (orientation:landscape) {
+  .ca-sheet[open]:has(> .ca-sheet-body > .ca-landmark-book) {width:min(90vw,720px)}
+  .ca-landmark-grid {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+  .ca-landmark-grid:has(> .ca-landmark-set:only-child) {grid-template-columns:minmax(0,1fr)}
+  .ca-landmark-grid:has(> .ca-landmark-set:only-child) > .ca-landmark-set {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ca-landmark-grid:has(> .ca-landmark-set:only-child) > .ca-landmark-set > h3 {grid-column:1/-1}
+}
+@media (min-width:720px) and (orientation:landscape) and (max-height:480px) {
+  .ca-sheet[open]:has(> .ca-sheet-body > .ca-landmark-book) {max-height:92dvh}
+  .ca-sheet:has(> .ca-sheet-body > .ca-landmark-book) > .ca-sheet-head {padding:3px 12px}
+  .ca-sheet:has(> .ca-sheet-body > .ca-landmark-book) > .ca-sheet-body {padding-block:6px}
+  .ca-sheet .ca-landmark-book {gap:5px}
+  .ca-landmark-book > .ca-landmark-note {display:flex;gap:6px;flex-wrap:wrap;padding-block:4px;font-size:12px}
+  .ca-landmark-grid {gap:7px 12px}
+  .ca-sheet .ca-landmark-grid .ca-landmark-card {min-height:47px;padding-block:3px}
+  .ca-landmark-grid .ca-landmark-card .ca-landmark-stamp {width:30px;height:30px}
+}
