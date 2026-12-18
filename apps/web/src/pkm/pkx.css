@@ -904,3 +904,64 @@ button.pkx-deck:active { transform:translate(1px,1px); }
 .pkx-res-mini { min-width:44px; min-height:44px; }
 .pkx-res-mini img { width:44px !important; height:44px !important; }
 .pkx-res-mini + .pkx-res-mini { margin-top:-18px; }
+
+/* ===== 进化演出：剪影闪烁 → 变身 → 揭晓（约 3 秒） ===== */
+.pkx-evolve { animation:pkx-beat-life 3.5s ease forwards !important; background:radial-gradient(circle at 50% 42%, rgba(255,255,255,.25), rgba(3,16,44,.88) 62%) !important; }
+.pkx-evo-stage { position:relative; width:min(46vw,200px); aspect-ratio:5 / 7.4; display:grid; place-items:center; }
+.pkx-evo-from, .pkx-evo-to { position:absolute; inset:0; }
+.pkx-evo-from .pkx-card, .pkx-evo-to .pkx-card { width:100%; height:100%; }
+.pkx-evo-from { animation:pkx-evo-out 3.2s ease-in-out both; }
+.pkx-evo-to { animation:pkx-evo-in 3.2s ease-in-out both; }
+@keyframes pkx-evo-out {
+  0% { filter:none; transform:scale(.9); opacity:0; }
+  8% { opacity:1; transform:scale(1); }
+  22% { filter:brightness(1); }
+  32% { filter:brightness(0) invert(1); transform:scale(1); }
+  38% { transform:scale(.92); } 44% { transform:scale(1.04); } 50% { transform:scale(.9); } 56% { transform:scale(1.06); opacity:1; }
+  62% { filter:brightness(0) invert(1); transform:scale(.6); opacity:0; }
+  100% { opacity:0; }
+}
+@keyframes pkx-evo-in {
+  0%, 56% { opacity:0; transform:scale(.6); filter:brightness(0) invert(1); }
+  62% { opacity:1; transform:scale(1.12); filter:brightness(0) invert(1); }
+  70% { transform:scale(.98); filter:brightness(0) invert(1); }
+  80% { transform:scale(1.03); filter:brightness(1.6); }
+  90%, 100% { opacity:1; transform:scale(1); filter:none; }
+}
+.pkx-evo-rays { position:absolute; inset:-60%; border-radius:50%; opacity:0;
+  background:repeating-conic-gradient(rgba(255,240,170,.55) 0 8deg, transparent 8deg 22deg);
+  mask-image:radial-gradient(circle, #000 20%, transparent 68%); -webkit-mask-image:radial-gradient(circle, #000 20%, transparent 68%);
+  animation:pkx-evo-rays 3.2s ease-out both; }
+@keyframes pkx-evo-rays { 0%, 50% { opacity:0; transform:rotate(0) scale(.6); } 64% { opacity:1; transform:rotate(40deg) scale(1); } 100% { opacity:.25; transform:rotate(110deg) scale(1.1); } }
+.pkx-evo-glow { position:absolute; inset:-20%; border-radius:50%; background:radial-gradient(circle, rgba(255,255,255,.95), rgba(255,240,170,.4) 40%, transparent 70%);
+  opacity:0; animation:pkx-evo-glow 3.2s ease both; }
+@keyframes pkx-evo-glow { 0%, 26% { opacity:0; } 40% { opacity:.5; } 50% { opacity:.3; } 60% { opacity:1; transform:scale(1.2); } 76% { opacity:.2; } 100% { opacity:0; } }
+.pkx-evo-spark { position:absolute; left:50%; top:50%; width:8px; height:8px; border-radius:50%; background:#fff8c8; box-shadow:0 0 10px #ffe48a; opacity:0;
+  animation:pkx-evo-spark 3.2s ease-out both; animation-delay:calc(1.85s + var(--i) * 25ms); --a:calc(var(--i) * 36deg); }
+@keyframes pkx-evo-spark { 0% { opacity:1; transform:rotate(var(--a)) translateX(0) scale(1); } 40% { opacity:0; transform:rotate(var(--a)) translateX(150px) scale(.3); } 100% { opacity:0; } }
+.pkx-evolve p { position:relative; margin:0; }
+.pkx-evo-line1 { animation:pkx-evo-t1 3.2s ease both; padding:6px 14px; border-radius:99px; background:rgba(6,32,77,.9); color:#dce8ff; font-size:14px; border:1.5px solid rgba(255,255,255,.3); }
+.pkx-evo-line2 { animation:pkx-evo-t2 3.2s ease both; margin-top:-40px !important; }
+@keyframes pkx-evo-t1 { 0%, 6% { opacity:0; } 12%, 52% { opacity:1; } 58%, 100% { opacity:0; } }
+@keyframes pkx-evo-t2 { 0%, 70% { opacity:0; transform:translateY(8px) scale(.95); } 80%, 100% { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) {
+  .pkx-evo-from, .pkx-evo-rays, .pkx-evo-glow, .pkx-evo-spark, .pkx-evo-line1 { display:none; }
+  .pkx-evo-to, .pkx-evo-line2 { animation:none !important; opacity:1; filter:none; transform:none; }
+}
+.pkm-world[data-pkm-motion="false"] .pkx-evo-from, .pkm-world[data-pkm-motion="false"] .pkx-evo-rays, .pkm-world[data-pkm-motion="false"] .pkx-evo-glow,
+.pkm-world[data-pkm-motion="false"] .pkx-evo-spark, .pkm-world[data-pkm-motion="false"] .pkx-evo-line1 { display:none; }
+.pkm-world[data-pkm-motion="false"] .pkx-evo-to, .pkm-world[data-pkm-motion="false"] .pkx-evo-line2 { animation:none !important; opacity:1; filter:none; transform:none; }
+/* 进化：只把宝可梦本身变成发光剪影（牌框不变），演出固定在屏幕中央 */
+.pkx > .pkx-beat { position:fixed !important; inset:0; }
+.pkx-evo-from { animation:pkx-evo-out2 3.2s ease-in-out both !important; }
+.pkx-evo-to { animation:pkx-evo-in2 3.2s ease-in-out both !important; }
+.pkx-evo-from .pkx-art img { animation:pkx-sil-out 3.2s ease-in-out both; }
+.pkx-evo-to .pkx-art img { animation:pkx-sil-in 3.2s ease-in-out both; }
+@keyframes pkx-evo-out2 { 0% { opacity:0; transform:scale(.9); } 8% { opacity:1; transform:scale(1); }
+  38% { transform:scale(.96); } 44% { transform:scale(1.03); } 50% { transform:scale(.95); } 56% { opacity:1; transform:scale(1.04); } 62%, 100% { opacity:0; transform:scale(.9); } }
+@keyframes pkx-evo-in2 { 0%, 56% { opacity:0; transform:scale(.9); } 62% { opacity:1; transform:scale(1.08); } 72% { transform:scale(.98); } 84%, 100% { opacity:1; transform:none; } }
+@keyframes pkx-sil-out { 0%, 20% { filter:none; } 28% { filter:grayscale(1) brightness(1.9) contrast(.9) drop-shadow(0 0 6px #fff); } 34% { filter:grayscale(.5) brightness(1.3); } 40%, 100% { filter:grayscale(1) brightness(1.9) contrast(.9) drop-shadow(0 0 6px #fff); } }
+@keyframes pkx-sil-in { 0%, 70% { filter:grayscale(1) brightness(1.9) contrast(.9) drop-shadow(0 0 6px #fff); } 82% { filter:brightness(1.35) saturate(1.2); } 92%, 100% { filter:none; } }
+.pkm-world[data-pkm-motion="false"] .pkx-evo-to .pkx-art img { animation:none; filter:none; }
+@media (prefers-reduced-motion:reduce) { .pkx-evo-to .pkx-art img { animation:none; filter:none; } }
+.pkx-evolve { background:radial-gradient(circle at 50% 42%, rgba(40,70,140,.55), rgba(3,14,40,.94) 60%) !important; }

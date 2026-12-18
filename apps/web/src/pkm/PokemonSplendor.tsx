@@ -496,7 +496,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
   }, [room?.phase, showTerminal, privateAfterRecap]);
   useEffect(() => {
     if (!beat) return;
-    const timer = setTimeout(() => setBeat(null), 3000);
+    const timer = setTimeout(() => setBeat(null), beat.from ? 3600 : 3000);
     return () => clearTimeout(timer);
   }, [beat]);
   useEffect(() => { if (myTurn && sound) playSoftTurnSound(); }, [myTurn, view?.turnNumber]);

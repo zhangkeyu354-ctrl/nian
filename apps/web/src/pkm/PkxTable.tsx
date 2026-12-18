@@ -76,12 +76,20 @@ function Tier({ stage, view, selected, pick, eligible, deck, short }: {
 }
 
 function BeatToast({ beat, who, mine }: { beat: PkmBeat; who: string; mine: boolean }) {
-  return <div className="pkx-beat" data-pkm-beat={beat.from ? "evolve" : "capture"} data-version={beat.version} role="status">
-    <div className="pkx-beat-cards">
-      {beat.from && <><div className="pkx-beat-from"><PkxCard card={beat.from}/></div><span className="pkx-beat-arrow">➜</span></>}
-      <div className="pkx-beat-to"><PkxCard card={beat.card}/></div>
+  const name = mine ? "你" : who;
+  if (beat.from) return <div className="pkx-beat pkx-evolve" data-pkm-beat="evolve" data-version={beat.version} role="status">
+    <div className="pkx-evo-stage" aria-hidden="true">
+      <i className="pkx-evo-rays"/><i className="pkx-evo-glow"/>
+      {Array.from({ length: 10 }, (_, i) => <i key={i} className="pkx-evo-spark" style={{ "--i": i } as CSSProperties}/>)}
+      <div className="pkx-evo-from"><PkxCard card={beat.from}/></div>
+      <div className="pkx-evo-to"><PkxCard card={beat.card}/></div>
     </div>
-    <p><b>{mine ? "你" : who}</b>{beat.from ? " 的" + beat.from.name + "进化成了" : " 捕捉了"}<b>{beat.card.name}</b>！</p>
+    <p className="pkx-evo-line1">咦？{beat.from.name}的样子……</p>
+    <p className="pkx-evo-line2"><b>{name}</b> 的{beat.from.name}进化成了<b>{beat.card.name}</b>！</p>
+  </div>;
+  return <div className="pkx-beat" data-pkm-beat="capture" data-version={beat.version} role="status">
+    <div className="pkx-beat-cards"><div className="pkx-beat-to"><PkxCard card={beat.card}/></div></div>
+    <p><b>{name}</b> 捕捉了<b>{beat.card.name}</b>！</p>
   </div>;
 }
 
