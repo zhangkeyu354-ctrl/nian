@@ -8,11 +8,11 @@ type Props = {
   tiles: readonly Tile[]; player: CaPlayer; activeSeatId: string; firstSeatId: string; seats: number;
   mine: string | null; name: (id: string) => string; changeSeat: (id: string) => void;
   move: (action: CaAction) => Promise<boolean>; pending: boolean; online: boolean; onCue: () => void;
-  offlineWait: string; controls?: ReactNode; onGoals: () => void;
+  offlineWait: string; controls?: ReactNode; firstTip?: ReactNode; onGoals: () => void;
 };
 const terrain = (tile: Tile) => [...new Set(tile.edges)].map(h => lands[h]).join("、");
 
-export function LandmarkSetup({tiles,player,activeSeatId,firstSeatId,seats,mine,name,changeSeat,move,pending,online,onCue,offlineWait,controls,onGoals}: Props) {
+export function LandmarkSetup({tiles,player,activeSeatId,firstSeatId,seats,mine,name,changeSeat,move,pending,online,onCue,offlineWait,controls,firstTip,onGoals}: Props) {
   const [tileIndex, select] = useState<number | null>(null);
   const [loc, setLoc] = useState<Point>();
   const [rotation, rotate] = useState(0);
@@ -50,7 +50,7 @@ export function LandmarkSetup({tiles,player,activeSeatId,firstSeatId,seats,mine,
     <CaMap board={board} candidates={choices} tokenSpots={[]} ghost={ghost}
       stage={stage} showBoard={player.seatId} onPoint={tap} focusName={name(player.seatId)}
       label={board.length + " 块地"} seamSite={ghost && keyOf(ghost)} seams={joins}
-      displaySeam="preview" note={ghost ? "确认后才算拼好" : "这一步不占回合"}/>
+      displaySeam="preview" note={ghost ? "确认后才算拼好" : firstTip ?? "这一步不占回合"}/>
     <aside className="ca-field">
       {controls}
       <div className="ca-field-head ca-setup-head">

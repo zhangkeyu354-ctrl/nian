@@ -24,9 +24,10 @@ export const ink:Record<Land,string>={forest:"#4f7643",mountain:"#abbdc5",river:
 const tokenFields:Record<Beast,string>={bear:"#81553c",elk:"#b78938",salmon:"#bb617b",hawk:"#558fa9",fox:"#d9803d"};
 const tokenPaper:Record<Beast,string>={bear:"#ead4b1",elk:"#f4e2ac",salmon:"#efd3db",hawk:"#d9ebef",fox:"#f3d29b"};
 const tones:Record<Beast,[string,string,string]>={bear:["#eadab8","#664941","#c18e59"],elk:["#e6c09b","#6b3d33","#bc714a"],salmon:["#f1c0a2","#385d63","#cb6b58"],hawk:["#c4d5d2","#354d5b","#a87d50"],fox:["#f3d29b","#9d452f","#e28f47"]};
-export function BeastMark({animal}:{animal:Beast}){
+const eligibilityInk:Record<Beast,string>={bear:"#49291d",elk:"#4a3219",salmon:"#203b37",hawk:"#263c41",fox:"#592e1e"};
+export function BeastMark({animal,eligibility=false}:{animal:Beast;eligibility?:boolean}){
  // Printed allowed-animal badges and the mini scoring table need the clearer small glyphs.
- const [,d,m]=tones[animal];return <g strokeLinejoin="round" strokeLinecap="round">
+ const [,baseInk,m]=tones[animal],d=eligibility?eligibilityInk[animal]:baseInk;return <g strokeLinejoin="round" strokeLinecap="round">
  {animal==="bear"&&<><path fill={d} d="M8 36q0-9 5-13 3-9 14-10 12-1 17 6l7 1q3-4 5-1l1 5 4 5-1 4-6 1-4-3-3 2-1 13h-6l-2-11-7 1-6 11h-6l3-13-5-2-3 9H9z"/><path fill={m} d="M12 27q6-14 17-13 8 0 12 4l-3 5-8 1-8 4-8 2zm37-5 6 2 3 3-6-1-4-1z"/><circle fill="#fcf2ce" cx="54" cy="26" r="1.15"/></>}
  {animal==="elk"&&<><path d="m44 24-2-8-8-6 7 1-3-6m5 12 1-10 4 4 2-8m2 19 3-7 5-3-2-5" fill="none" stroke={d} strokeWidth="2.2"/><path fill={d} d="m6 30 5-6 8-4 13 3 8-2 5-6 4 2 2 7 8 4-1 3-8 1-5-4-6 9 3 13h-4l-6-12-5 1-5 11h-4l3-13-3-3-5 14H8l2-13z"/><path fill={m} d="m9 26 10-4 14 2 8-3-5 10-12 1-8-4-6 2z"/><path fill="#f6dfb0" d="m45 17 4 3-5 2-4-1z"/><circle cx="52" cy="26" r="1" fill="#f9efcf"/></>}
  {animal==="salmon"&&<><path fill={d} d="M4 24q6 5 12 6 7-11 18-12l-2-6 11 5q10 2 17 10l-1 5q-9 8-22 7l-5 5-1-6-13-5-12 8 3-10z"/><path fill="#ccd0ae" d="M17 31q11 1 21 0t19-5l2 3q-11 9-25 7z"/><path fill={m} d="M16 30q15-10 34-8l6 3q-17 0-28 6l-8 1z"/><path d="m39 25 3 7-5 5m10-16-3 4 1 6" fill="none" stroke={d} strokeWidth="1.8"/><circle cx="53" cy="25.5" r="1.5" fill={d}/></>}
@@ -63,6 +64,16 @@ function Landscape({land}:{land:Land}){switch(land){
 }
 export const vertices=Array.from({length:6},(_,i)=>[Math.cos((i*60-30)*Math.PI/180)*32,Math.sin((i*60-30)*Math.PI/180)*32]);
 export const hex=vertices.map(([x,y])=>x.toFixed(2)+","+y.toFixed(2)).join(" ");
+// Printed eligibility is not an occupied animal. Use brighter stock and a darker,
+ // sharply printed silhouette without borrowing the large, illustrated token face.
+function EligibilityBadge({animal,x,y,size}:{animal:Beast;x:number;y:number;size:number}){
+ return <g data-ca-allowed-species={animal} transform={`translate(${x} ${y}) scale(${size/64})`}>
+  <circle r="29.3" cy="1.4" fill="#263a2c" opacity=".32"/>
+  <circle r="28.8" fill="#fff0cf" stroke={eligibilityInk[animal]} strokeWidth="3.7"/>
+  <circle r="24.5" fill={tokenPaper[animal]}/>
+  <g transform="translate(-30 -28) scale(.92)"><BeastMark animal={animal} eligibility/></g>
+ </g>;
+}
 export function HexFace({tile,rotation=0,animal,emphasis,quietTokens=false}:{tile:Face;rotation?:number;animal?:Beast|null;emphasis?:boolean;quietTokens?:boolean}){
  const uid="cahab"+useId().replace(/[^a-zA-Z0-9_-]/g,""),edges=Array.from({length:6},(_,i)=>tile.edges[(i-rotation+6)%6]);
  const kinds=[...new Set(edges)],paint=kinds.every(land=>availableLands.has(land));return <g data-ca-painted={paint||undefined}>
@@ -75,7 +86,14 @@ export function HexFace({tile,rotation=0,animal,emphasis,quietTokens=false}:{til
  {!paint&&edges.map((l,i)=>{if(i%2||kinds.length===1&&i===0)return null;const x=Math.cos(i*Math.PI/3)*23,y=Math.sin(i*Math.PI/3)*23;return <g key={"relief"+i} transform={`translate(${x} ${y}) scale(.31)`} opacity=".67">{l==="forest"?<><Pine x={-3} y={2} s={.8} fill="#527b55"/><Pine x={6} y={3} s={.62} fill="#79945d"/></>:l==="river"?<path d="M-10-2q5-3 10-1t10 0m-16 5q5-2 10 0" fill="none" stroke="#427b8d" strokeWidth="1.8"/>:l==="mountain"?<path d="m-11 4 7-8 3 2 4-7 9 13z" fill="#82949a"/>:l==="prairie"?<path d="m-7 3 1-5m0 4 3-4m4 8 1-9m0 5 3-3" stroke="#a5823d" strokeWidth="1.7"/>:<path d="m-8 6 5-1m4-3 1-10m-2 9-4-4m9 7 6-1" stroke="#638c73" strokeWidth="1.8"/>}</g>})}
  {!paint&&kinds.map(l=>{let x=0,y=0,k=0;edges.forEach((e,i)=>{if(e===l){x+=Math.cos(i*Math.PI/3);y+=Math.sin(i*Math.PI/3);k++}});const sign=kinds.length===1;return <g key={l} transform={`translate(${sign?0:x/k*22} ${sign?-11:y/k*22}) scale(${sign?.84:.62})`}><Landscape land={l}/></g>})}
  {tile.keystone&&<g transform={paint?"translate(-6 -26) scale(.5)":"translate(-8 16) scale(.65)"} color={paint?"#fff0c1":"#674826"}>{paint&&<circle cx="12" cy="13" r="14" fill="#36664b" stroke="#244b38" strokeWidth="1.5"/>}<Cone/></g>}
- {animal?<g data-ca-board-token=""><Token animal={animal} y={quietTokens?3:1.5} size={quietTokens?35:paint?42:41}/></g>:<g>{tile.allows.map((a,i)=>{const n=tile.allows.length;const s=quietTokens?(n===1?14:n===2?13:12):n===1?18:n===2?17:15;return <Token key={a} animal={a} x={(i-(n-1)/2)*(s-1)} y={quietTokens?16:paint?12:2} size={s}/>})}</g>}
+ {animal?<g data-ca-board-token=""><Token animal={animal} y={quietTokens?3:1.5} size={quietTokens?35:paint?42:41}/></g>:
+   <g data-ca-eligibility="" aria-hidden="true" pointerEvents="none">{tile.allows.map((a,i)=>{
+     const n=tile.allows.length,compact=quietTokens?1:0;
+     const size=(n===1?22:n===2?20.5:18.5)-compact*3.5;
+     const x=(i-(n-1)/2)*(n===3?18.55:22-compact*2);
+     const y=(paint?13.5:4)+(quietTokens?1:0)-(n===3&&i!==1?5:0);
+     return <EligibilityBadge key={a} animal={a} x={x} y={y} size={size}/>;
+   })}</g>}
  <polygon points={hex} fill="none" stroke={emphasis?"#e58140":"#657566"} strokeWidth={emphasis?2.8:1} strokeLinejoin="round"/>
  </g>
 }

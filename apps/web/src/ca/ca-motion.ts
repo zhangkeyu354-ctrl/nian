@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {CaView} from "../../../../packages/shared/src/ca/engine.ts";
+import {placementEcho,type PlacementEcho} from "./ca-placement-echo.ts";
 import type {CaLastPlacement} from "../../../../packages/shared/src/ca-protocol.ts";
 import {confirmLandmarkFeedback,type LandmarkDraftPin,type LandmarkFeedback} from "./CaLandmarkTrail.tsx";
 type Sprite={box:DOMRect;svg:SVGSVGElement};
@@ -40,12 +41,13 @@ export function useMotionSetting(){
  const toggle=()=>setWanted(w=>{try{localStorage.setItem("ca:motion",w?"off":"on")}catch{}return !w});
  return {wanted,reduced,enabled:wanted&&!reduced,toggle};
 }
-export function usePlacedPieces(game:CaView,seat:string,matchKey:string,receipt:CaLastPlacement|undefined,enabled:boolean,online:boolean){
+export function usePlacedPieces(game:CaView,seat:string,mine:string|null,matchKey:string,receipt:CaLastPlacement|undefined,enabled:boolean,online:boolean){
  const root=useRef<HTMLDivElement>(null),pool=useRef<Stock>(empty()),pinned=useRef<{tileId:string;turn:number;pieces:Pair}|null>(null);
  const localLandmark=useRef<(LandmarkDraftPin&{matchKey:string;turn:number;tileId:string})|null>(null);
- const last=useRef<{match:string;turn:number;stamp:number;online:boolean} | null>(null);
+ const last=useRef<{match:string;turn:number;stamp:number;online:boolean;own?:CaView["players"][number]["board"]} | null>(null);
  const jobs=useRef(new Set<()=>void>()),afterReconnect=useRef(false),showing=useRef(seat),allow=useRef(enabled&&online);
  const [recent,setRecent]=useState<CaLastPlacement|null>(null);
+ const [echo,setEcho]=useState<PlacementEcho|null>(null);
  const [landmarkFeedback,setLandmarkFeedback]=useState<LandmarkFeedback|null>(null);showing.current=seat;allow.current=enabled&&online;
  const quietLandmark=()=>setLandmarkFeedback(current=>current?.motion?{...current,motion:null}:current);
  const clear=()=>{for(const j of [...jobs.current])j();jobs.current.clear()};
@@ -99,9 +101,9 @@ export function usePlacedPieces(game:CaView,seat:string,matchKey:string,receipt:
  const fresh=!!prev&&prev.match===matchKey&&prev.online&&online&&receipt?.turn===prev.turn&&receipt.turn>prev.stamp&&game.turn===prev.turn+1;
  const pair=receipt&&pinned.current?.turn===receipt.turn&&pinned.current.tileId===receipt.tileId?pinned.current.pieces:undefined;
  const stock=pool.current;const recovered=afterReconnect.current;
- if(!online){afterReconnect.current=true;clear();unpin();setRecent(null);setLandmarkFeedback(null)}
+ if(!online){afterReconnect.current=true;clear();unpin();setRecent(null);setLandmarkFeedback(null);setEcho(null)}
  if(online&&prev?.online&&game.turn!==prev.turn)afterReconnect.current=false;
- if(prev?.match!==matchKey){afterReconnect.current=false;clear();unpin();setLandmarkFeedback(null)}
+ if(prev?.match!==matchKey){afterReconnect.current=false;clear();unpin();setLandmarkFeedback(null);setEcho(null)}
  if(fresh&&receipt){
  const intent=localLandmark.current;
  const story=intent&&!recovered&&seat===receipt.seatId&&intent.matchKey===matchKey&&intent.turn===receipt.turn&&intent.tileId===receipt.tileId
@@ -109,6 +111,7 @@ export function usePlacedPieces(game:CaView,seat:string,matchKey:string,receipt:
  unpin();setLandmarkFeedback(story??null);
  if(enabled&&!recovered&&!noMotion()){
  clear();const actor=receipt.seatId;
+
  if(seat===actor){const tile=pair?.tile??stock.tiles.get(receipt.tileId),animal=pair?.animal??stock.animals.get(receipt.tokenIndex+"|"+receipt.animal);
  next(()=>next(()=>{if(!allowed(actor))return;const desk=root.current!;
  const at=(p:{q:number;r:number})=>desk.querySelector('[data-point="'+p.q+','+p.r+'"]');
@@ -157,18 +160,27 @@ export function usePlacedPieces(game:CaView,seat:string,matchKey:string,receipt:
  else {const chip=el?.closest(".ca-world")?.querySelector<HTMLElement>('[data-ca-seat="'+CSS.escape(actor)+'"]');if(chip&&rect(chip)&&!document.querySelector("dialog[open]")){
  const a=chip.animate([{boxShadow:"inset 0 -3px #a55e2e",offset:0},{boxShadow:"inset 0 -1px transparent",offset:1}],{duration:370});const stop=()=>a.cancel();jobs.current.add(stop);a.onfinish=()=>jobs.current.delete(stop);
  }}
- }}
- last.current={match:matchKey,turn:game.turn,stamp,online};
+ }
+ // A fresh confirmed action pinned by this screen can play even after
+ // reconnect. Restoring the room has no local pin and cannot play it.
+ const current=seat===mine&&mine===receipt.seatId&&prev?.own&&pair&&allowed(receipt.seatId)
+   ?game.players.find(p=>p.seatId===receipt.seatId):undefined;
+ const nextEcho=current&&prev?.own?placementEcho(prev.own,current.board,receipt,game):null;
+ setEcho(nextEcho);
+ if(nextEcho)later(()=>setEcho(shown=>shown===nextEcho?null:shown),1100);
+ }
+ last.current={match:matchKey,turn:game.turn,stamp,online,own:online&&enabled&&mine===seat&&game.activeSeatId===mine?game.players.find(p=>p.seatId===mine)?.board:undefined};
  });
  useLayoutEffect(()=>{const el=root.current;if(!el)return;let frame=0;const snap=()=>{pool.current=watchStock(el)};snap();
- const changed=()=>{clear();pinned.current=null;setRecent(null);quietLandmark();cancelAnimationFrame(frame);frame=requestAnimationFrame(snap)};
+ const changed=()=>{clear();pinned.current=null;setRecent(null);setEcho(null);quietLandmark();cancelAnimationFrame(frame);frame=requestAnimationFrame(snap)};
  const ob=new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(snap)});ob.observe(el);
  const visible=()=>{if(document.hidden){afterReconnect.current=true;changed()}};
- const interrupt=(e:Event)=>{if(jobs.current.size&&e.target instanceof Element&&e.target.closest(".ca-map,.ca-field,.ca-players,.ca-top")){clear();setRecent(null);quietLandmark()}};
+ const interrupt=(e:Event)=>{if(jobs.current.size&&e.target instanceof Element&&e.target.closest(".ca-map,.ca-field,.ca-players,.ca-top")){clear();setRecent(null);setEcho(null);quietLandmark()}};
  addEventListener("resize",changed);document.addEventListener("pointerdown",interrupt,true);document.addEventListener("wheel",interrupt,true);document.addEventListener("scroll",changed,true);document.addEventListener("visibilitychange",visible);
  return()=>{cancelAnimationFrame(frame);ob.disconnect();removeEventListener("resize",changed);document.removeEventListener("pointerdown",interrupt,true);document.removeEventListener("wheel",interrupt,true);document.removeEventListener("scroll",changed,true);document.removeEventListener("visibilitychange",visible)};
  },[game.market,game.turn,seat]);
- useEffect(()=>{clear();setRecent(null);pinned.current=null;quietLandmark();return clear},[enabled,online,seat,matchKey]);
+ useEffect(()=>{clear();setRecent(null);setEcho(null);pinned.current=null;quietLandmark();return clear},[enabled,online,seat,mine,matchKey]);
  const story=online&&landmarkFeedback?.receipt.turn===receipt?.turn&&landmarkFeedback?.receipt.match===receipt?.match&&landmarkFeedback?.receipt.seatId===seat?landmarkFeedback:null;
- return {root,pin,unpin,recent,story};
+ const feedback=online&&enabled&&mine===seat&&receipt?.seatId===mine&&echo?.turn===receipt?.turn?echo:null;
+ return {root,pin,unpin,recent,story,feedback};
 }

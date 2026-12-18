@@ -5,6 +5,8 @@ import {caScenario,scenarioTitle} from "../../../../packages/shared/src/ca/scena
 import {MyScenarioRecord,ScenarioChecks} from "./CaScenarioUi.tsx";
 import { AnimalIcon, Cone, ParkArt, fauna, ink, lands } from "./ca-art.tsx";
 import { corridorCredit, describeLandmark, marginDetail, observeWildlife, parts, standings, strongest } from "./ca-score-story.ts";
+import { CaBoardMiniature } from "./CaBoardMiniature.tsx";
+import { settlementLedger } from "./ca-settlement-ledger.ts";
 import "./ca-result.css";
 
 type Props = {
@@ -42,6 +44,26 @@ function Chevron({ right = false }: { right?: boolean }) {
       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
   </svg>;
 }
+
+function Scorebook({ score, withLandmarks }: { score: Score; withLandmarks: boolean }) {
+  const ledger = settlementLedger(score, withLandmarks);
+  return <span className="ca-result-book" data-ca-scorebook>
+    <span className="ca-result-book-cells">
+      {ledger.cells.map(cell => <span key={cell.key} data-ca-score-kind={cell.key} data-ca-score-value={cell.value}>
+        <small>{cell.label}</small><b>{cell.value}</b>
+      </span>)}
+    </span>
+    <small className="ca-result-habitat-note">
+      栖息地：实连 {ledger.physical}{ledger.majority !== 0 && <> · 多数 {signed(ledger.majority)}</>}
+      {ledger.virtual !== 0 && <> · 地标计入 {signed(ledger.virtual)}</>}
+    </small>
+    {ledger.difference !== 0 && <small className="ca-result-score-remainder" data-ca-score-value={ledger.difference}>
+      未列明差额 {signed(ledger.difference)}
+    </small>}
+  </span>;
+}
+
+const signed=(points:number)=>points > 0 ? "+" + points : String(points);
 
 function describeSource(score: Score) {
   const top = strongest(score);
@@ -256,7 +278,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
     {scenario&&challenge&&typeof challengeScore==="number"&&<MyScenarioRecord key={scenario.id} id={scenario.id} passed={challenge.passed} points={challengeScore}/>}
     <div className="ca-result-label">
       <div>
-        <h2 ref={revealHeading} tabIndex={-1}>{rows.length === 1 ? "最终得分" : "最终名次"}</h2><small>展开一行，看得分的来处</small>
+        <h2 ref={revealHeading} tabIndex={-1}>{rows.length === 1 ? "最终得分" : "最终名次"}</h2><small>点开一行，查看计分明细</small>
         {lastPlay?.trim() && <p className="ca-result-last"><b>最后一手：</b>{lastPlay}</p>}
       </div>
       {revealing && <button type="button" className="ca-result-skip" ref={skipButton} onClick={() => {
@@ -268,21 +290,26 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
       {rows.map(row => {
         const { score } = row;
         const champion = row.winner && rows.length > 1;
-        const top = strongest(score);
         const label = name(score.seatId);
+        const board = view.players.find(p => p.seatId === score.seatId)?.board;
+        const passed = view.scenarioResults?.some(r => r.seatId === score.seatId && r.passed);
         const isMine = score.seatId === mine?.score.seatId;
         return <details key={score.seatId} data-champion={champion || undefined}
           ref={isMine ? personalDetail : undefined} id={isMine ? personalDetailId : undefined}
           data-ca-self-detail={isMine || undefined}>
           <summary>
-            <span className="ca-result-rank">{rows.length === 1 ? "单人" : (row.tied ? "并列 " : "第 ") + row.rank + " 名"}</span>
+            {board?.length ? <span className="ca-result-thumb" data-ca-result-map>
+              <CaBoardMiniature board={board} label={label + "的保护地地图，" + board.length + "块地"} />
+            </span> : <span className="ca-result-thumb ca-result-thumb-empty">无地图</span>}
             <span className="ca-result-person"><b>{label}</b>
-              <small>{champion ? "优胜 · " : ""}{view.scenarioResults?.some(r=>r.seatId===score.seatId&&r.passed)?"剧本通过 · ":""}{top.label}{top.keys.length > 1 ? "各" : ""} {top.points} 分</small>
+              <small>{rows.length === 1 ? "单人" : (row.tied ? "并列 " : "第 ") + row.rank + " 名"}
+                {champion && " · 优胜"}{passed && " · 剧本通过"}</small>
             </span>
-            <strong className="ca-result-score">{score.total} <small>分</small></strong>
+            <strong className="ca-result-score" data-ca-score-total={score.total}>{score.total} <small>分</small></strong>
             <Chevron />
+            <Scorebook score={score} withLandmarks={!!view.landmarks} />
           </summary>
-          <ScoreDetail score={score} board={view.players.find(p => p.seatId === score.seatId)?.board}
+          <ScoreDetail score={score} board={board}
             view={view} name={label} map={map} />
         </details>;
       })}

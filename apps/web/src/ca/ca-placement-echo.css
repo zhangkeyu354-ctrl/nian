@@ -1,0 +1,19 @@
+.ca-placement-regions,.ca-placement-labels{pointer-events:none}
+.ca-placement-region{
+ --ca-echo-ink:#dfae4d;
+ fill:var(--ca-echo-ink);stroke:var(--ca-echo-ink);stroke-width:1.4px;vector-effect:non-scaling-stroke;
+ stroke-linejoin:round;opacity:0;animation:ca-echo-region 700ms ease-out 225ms both;
+}
+.ca-placement-region[data-land="mountain"]{--ca-echo-ink:#eff2fa}
+.ca-placement-region[data-land="forest"]{--ca-echo-ink:#a2dbaf}
+.ca-placement-region[data-land="river"]{--ca-echo-ink:#a7e7f0}
+.ca-placement-region[data-land="wetland"]{--ca-echo-ink:#dbeaa1}
+.ca-placement-chip{opacity:0;animation:ca-echo-label 750ms ease-out 245ms both}
+.ca-placement-chip[data-kind="points"]{animation-delay:380ms;animation-duration:650ms}
+.ca-placement-chip rect{fill:#f8efd7;stroke:#5d725b;stroke-width:1.1px}
+.ca-placement-chip text{fill:#234f36;font:700 12px system-ui,sans-serif}
+.ca-placement-chip[data-negative] rect{fill:#fff2e5;stroke:#9e5437}
+.ca-placement-chip[data-negative] text{fill:#8a391f}
+@keyframes ca-echo-region{0%,100%{opacity:0}25%{opacity:.58}64%{opacity:.32}}
+@keyframes ca-echo-label{0%,100%{opacity:0}22%,72%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ca-placement-regions,.ca-placement-labels{display:none}}

@@ -12,6 +12,7 @@ import { CaMap } from "./CaMap.tsx";
 import {useMotionSetting} from "./ca-motion.ts";
 import {corridor} from "./ca-experience.ts";
 import {Results} from "./CaResults.tsx";
+import { CaFirstTip, useCaFirstTip } from "./CaFirstTip.tsx";
 import {lands,type Land} from "./ca-art.tsx";
 import "./ca-motion.css";
 import { Rules,Sheet,beasts } from "./CaPanels.tsx";
@@ -76,6 +77,7 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
  async function copyCode(){if(!r)return;try{await navigator.clipboard.writeText(r.code);setHint("房号已复制")}catch{setHint("房间号："+r.code)}}
  const resolvedMap=game?.players.find(p=>p.seatId===summaryMap?.id),highlight=resolvedMap&&summaryMap?.land?corridor(resolvedMap.board,summaryMap.land):undefined,lobby=phase==="waiting",observer=!!r&&r.me<0;
  const settingUp=game?.landmarks?.setupTiles != null;
+ const showFirstTip=useCaFirstTip(!!r?.party&&phase==="playing"&&game?.phase==="playing"&&!!me&&!me.bot&&!me.managed&&net.online);
  const absent=r?.startGate?.absent??0;
  const achievementRound=phase==="finished"&&game&&me&&!me.bot&&r?caAchievementRound(game,me.id,new Set(r.seats.filter(s=>!s.bot).map(s=>s.id))):null;
  const achievementKey=achievementRound&&me&&r?me.id+":"+r.match:undefined;
@@ -103,12 +105,12 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
  game&&<><div className="ca-players" aria-label="选择要查看的保护地">{game.players.map((p,i)=><button type="button" key={p.seatId} data-ca-seat={p.seatId} onClick={()=>setSeat(p.seatId)} aria-pressed={p.seatId===focus} data-turn={p.seatId===game.activeSeatId||undefined}>
  <span className="ca-person-icon"><AnimalIcon animal={beasts[i%5]}/></span><span className="ca-person-name">{name(p.seatId)}{p.seatId===me?.id&&<small>我</small>}</span>
  <span className="ca-cones"><svg viewBox="0 0 24 26" aria-label="自然标记"><Cone/></svg>{p.nature}</span></button>)}</div>
- <Table game={game} motion={motion.enabled} matchKey={r.code+":"+r.match} receipt={r.lastPlacement} mine={me?.managed?null:me?.id??null} name={name} viewSeat={focus} changeSeat={setSeat} pending={net.busy} online={net.online} onCue={cue} controls={<StewardBanner room={r} act={net.act} busy={net.busy} open={()=>open("members")}/>} beat={beat} offlineWait={r.waitingForReconnect?(countdown===null?"等待掉线伙伴回座":name(game.activeSeatId??"")+"掉线，"+countdown+"秒后"+(settingUp?"代选原生地":"自动代走")):""} move={async a=>{const res=await net.move(a,r);if(res.ok){if(a.type==="setup-keystone"){cue();log(name(me?.id??"")+"拼好了一块原生地")}else if(a.type==="quick-place"){cue();log(name(me?.id??"")+"从个人供应补放了一组")}else if(a.type==="quick-swap"){cue();log(name(me?.id??"")+"交换了个人供应中的两只动物")}else if(a.type!=="place"){cue();log("供应区的动物已更新")}}return res.ok}}/></>}
+ <Table game={game} firstTip={showFirstTip&&!panel?<CaFirstTip settingUp={settingUp}/>:undefined} motion={motion.enabled} matchKey={r.code+":"+r.match} receipt={r.lastPlacement} mine={me?.managed?null:me?.id??null} name={name} viewSeat={focus} changeSeat={setSeat} pending={net.busy} online={net.online} onCue={cue} controls={<StewardBanner room={r} act={net.act} busy={net.busy} open={()=>open("members")}/>} beat={beat} offlineWait={r.waitingForReconnect?(countdown===null?"等待掉线伙伴回座":name(game.activeSeatId??"")+"掉线，"+countdown+"秒后"+(settingUp?"代选原生地":"自动代走")):""} move={async a=>{const res=await net.move(a,r);if(res.ok){if(a.type==="setup-keystone"){cue();log(name(me?.id??"")+"拼好了一块原生地")}else if(a.type==="quick-place"){cue();log(name(me?.id??"")+"从个人供应补放了一组")}else if(a.type==="quick-swap"){cue();log(name(me?.id??"")+"交换了个人供应中的两只动物")}else if(a.type!=="place"){cue();log("供应区的动物已更新")}}return res.ok}}/></>}
  {(net.error||hint||(!net.online&&r))&&<div role="status" className="ca-toast">{net.error||hint||"正在重连，稍后会回到原座位。"}</div>}
  {r&&!r.party&&<SeatReclaimDialog socket={net.socket} game="ca" code={net.code}/>}
  {panel&&<Sheet title={{menu:"营地手册",maps:"查看哪座保护地？",rules:"玩法与出处",settings:"选择玩法",members:"营地成员",leave:"离开房间",close:"解散房间",notes:"行动记录",achievements:"成就手册"}[panel]} close={close}>
  {panel==="maps"&&game?<div className="ca-switch-list">{game.players.map((p,i)=><button type="button" key={p.seatId} aria-pressed={focus===p.seatId} onClick={()=>{setSeat(p.seatId);close()}}><AnimalIcon animal={beasts[i%5]}/><span><strong>{name(p.seatId)}{p.seatId===me?.id?" · 我":""}</strong><small>第{i+1}席 · 自然标记 {p.nature} · {game.activeSeatId===p.seatId?"正要行动":"观察中"}</small></span></button>)}</div>:panel==="achievements"?<CaAchievementNotebook round={achievementRound} matchKey={achievementKey}/>:panel==="rules"?<Rules game={game}/>:panel==="menu"?<div className="ca-menu-grid">
- <button onClick={()=>open("rules")}>玩法与出处</button><button onClick={()=>open("achievements")}>成就手册</button>{r&&<button onClick={()=>open("members")}>营地成员</button>}{game&&<button onClick={()=>open("notes")}>行动记录</button>}
+ <button onClick={()=>open("rules")}>规则速览</button><button onClick={()=>open("achievements")}>成就手册</button>{r&&<button onClick={()=>open("members")}>营地成员</button>}{game&&<button onClick={()=>open("notes")}>行动记录</button>}
  <button aria-pressed={motion.wanted} onClick={motion.toggle}>动作效果：{motion.wanted?"开":"关"}{motion.wanted&&motion.reduced?"（系统已减弱）":""}</button>
  <button aria-pressed={sound} onClick={()=>{const v=!sound;setSound(v);try{localStorage.setItem("ca:sound",v?"on":"off")}catch{}if(v&&hear())playFxSound("turn",true)}}>音效{sound?"：开":"：关"}</button>
  {r&&!r.party&&host&&<button className="ca-danger" onClick={()=>open("close")}>解散房间</button>}{r&&!r.party&&<button onClick={()=>open("leave")}>离开房间</button>}{!r&&<a href="/">回游戏大厅</a>}</div>:
