@@ -55,7 +55,7 @@
 /* —— 牌区 —— */
 .pkx-board { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px 6px 10px; scrollbar-width:thin; }
 .pkx-tier { margin-bottom:6px; }
-.pkx-tier > header { display:flex; align-items:baseline; gap:6px; padding:0 4px 3px; }
+.pkx-tier > header { display:flex; align-items:baseline; gap:6px; padding:0 4px 6px; }
 .pkx-tier > header b { font-size:12px; font-weight:900; color:var(--gold); letter-spacing:.08em; }
 .pkx-tier > header small { font-size:10px; color:#8fa9d6; }
 .pkx-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
@@ -116,7 +116,7 @@ button.pkx-card { cursor:pointer; }
 /* 能捕捉 / 选中 */
 .pkx[data-myturn="true"] .pkx-card[data-eligible="true"] { box-shadow:0 0 0 2px var(--gold), 0 0 14px rgba(245,201,63,.75), 0 3px 0 rgba(0,0,0,.25); }
 .pkx[data-myturn="true"] .pkx-card[data-eligible="true"] .pkx-name { background:var(--gold); border-color:#9c7408; }
-.pkx-card[aria-pressed="true"] { transform:translateY(-4px) scale(1.04); z-index:4; box-shadow:0 0 0 3px var(--gold), 0 10px 20px rgba(0,8,30,.55); }
+.pkx-card[aria-pressed="true"] { transform:scale(1.03); z-index:4; box-shadow:0 0 0 3px var(--gold), 0 10px 20px rgba(0,8,30,.55); }
 button.pkx-card:active { transform:scale(.96); }
 
 /* —— 底部 —— */
