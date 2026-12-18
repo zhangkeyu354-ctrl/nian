@@ -37,6 +37,41 @@ import {
   siteTurnMs, siteResponseMs,
 } from "../../../../packages/threshold/src/site-release.ts";
 
+const EASY: string[] = ["original", "duel", "party120"];
+const EDITION_HINT: Record<string, string> = {
+  original: "最经典的玩法，第一次玩选这个。2–5 人。",
+  duel: "专为两个人设计的版本。",
+  party120: "人多时用（2–10 人），牌多一些，加了指定攻击等新牌。",
+  imploding: "基础版 + 内爆猫：摸到第一次不炸、翻明放回，再摸到的人直接出局。",
+  nsfwRules: "与基础版规则相同的另一盒，牌名不同、玩法一样。",
+  partySlapReverse: "老版派对盒，多了「反转」（出牌顺序倒过来）。",
+  partySlapNoReverse: "老版派对盒，没有反转，多一张底抽、改变未来等。",
+  party122Attack: "老版派对盒的攻击版，规则最接近基础版。",
+  zombie: "复归扩展：出局的人还能被救回来。规则较复杂。",
+  fourth: "基础版 + 复归小扩展，出局后还能被救回。",
+  goodEvil: "善恶扩展：有神猫和魔猫，最后可以末日对决。规则较复杂。",
+  recipe: "官方「灾祸配方」：用特别的牌组搭配玩，适合想换口味的熟手。",
+};
+const GUIDE_KEY = "ek:guide-seen";
+// 自动化测试（navigator.webdriver）不弹，免得挡住其它脚本的点击
+function seenGuide() { if (typeof navigator !== "undefined" && navigator.webdriver) return true; try { return localStorage.getItem(GUIDE_KEY) === "1"; } catch { return true; } }
+function EkGuide({ onDone }: { onDone: () => void }) {
+  return (
+    <div className="ek-guide" role="dialog" aria-label="新手三步">
+      <div className="ek-guide-card">
+        <h2>三步学会炸弹猫</h2>
+        <ol>
+          <li><b>出牌（可不出）</b>点手牌看效果，点「打出」。</li>
+          <li><b>摸一张牌</b>点「摸牌并结束」，回合结束。</li>
+          <li><b>摸到炸弹猫</b>用「拆除」保命，再偷偷塞回牌堆；没拆除就出局。</li>
+        </ol>
+        <p>活到最后的人赢。随时点右上「怎么玩」看每张牌的作用。</p>
+        <button type="button" className="ek-action ek-primary" onClick={() => { try { localStorage.setItem(GUIDE_KEY, "1"); } catch { /* 无痕模式 */ } onDone(); }}>我看懂了</button>
+      </div>
+    </div>
+  );
+}
+
 const gameHref = (code: string) =>
   "/?game=ek" + (code ? "&room=" + encodeURIComponent(code) : "");
 const codeFrom = () => {
@@ -183,7 +218,7 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
         )}
       </section>
       {rules && (
-        <EkDialog label="规则与出处" onClose={() => setRules(false)}>
+        <EkDialog label="怎么玩" onClose={() => setRules(false)}>
           <EkRules />
         </EkDialog>
       )}
@@ -257,13 +292,25 @@ function Ready({
             setSetup("normal");
           }}
         >
-          {modes.map((m) => (
-            <option key={m} value={m}>
-              {siteEditions[m].title}
-            </option>
-          ))}
+          <optgroup label="推荐">
+            {modes.filter(m => EASY.includes(m)).map((m) => (
+              <option key={m} value={m}>
+                {siteEditions[m].title}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="扩展与旧版（熟手）">
+            {modes.filter(m => !EASY.includes(m)).map((m) => (
+              <option key={m} value={m}>
+                {siteEditions[m].title}
+              </option>
+            ))}
+          </optgroup>
         </select>
       </label>
+      {EDITION_HINT[mode] && (
+        <p className="ek-feel-status ek-edition-hint" data-testid="ek-edition-hint">{EDITION_HINT[mode]}</p>
+      )}
       {mode === "recipe" && (
         <>
           <label>
@@ -384,6 +431,7 @@ function Room({
   const [name, setName] = useState(getNickname);
   const [invite, setInvite] = useState("");
   const [sheet, setSheet] = useState<"rules" | "room" | "notes" | null>(null);
+  const [guide, setGuide] = useState(() => !seenGuide());
   const [manage, setManage] = useState("");
   const [news, setNews] = useState<string[]>([]);
   const dissolve = useRoomDissolve(net.socket, "ek", code, keyForEk(code));
@@ -423,7 +471,7 @@ function Room({
             />
           </h1>
           <div className="ek-room-id">
-            <small>{ordinary ? "房间" : "子房"}</small>
+            <small>{ordinary ? "房号" : "子房号"}</small>
             <b data-testid="ek-code">{code}</b>
           </div>
         </div>
@@ -434,7 +482,7 @@ function Room({
             onClick={() => setSheet("rules")}
           >
             <EkIcon of="book" />
-            规则
+            怎么玩
           </button>
           {playing && (
             <button
@@ -596,8 +644,9 @@ function Room({
           )}
         </>
       )}
+      {playing && guide && <EkGuide onDone={() => setGuide(false)} />}
       {sheet === "rules" && (
-        <EkDialog label="规则与出处" onClose={() => setSheet(null)}>
+        <EkDialog label="怎么玩" onClose={() => setSheet(null)}>
           <EkRules />
         </EkDialog>
       )}

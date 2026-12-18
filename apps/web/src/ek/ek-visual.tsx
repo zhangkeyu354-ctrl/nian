@@ -65,6 +65,45 @@ export const cardNames: Record<string, string> = {
   trio: "三张同名",
 };
 export const title = (c: string) => cardNames[c] ?? "牌";
+/** 玩家看的一句话效果（放大手牌、规则面板共用）。 */
+export const cardEffects: Record<string, string> = {
+  hazard: "摸到就要马上用「拆除」，没有拆除就出局。",
+  recover: "摸到炸弹猫时用它保命，再把炸弹猫偷偷塞回牌堆任意位置。",
+  block: "别人出牌后的几秒内打出，让那张牌作废。否决也能被否决。",
+  advance: "不摸牌，直接结束这一回合。",
+  pressure: "不摸牌结束回合，下家要连走两个回合。",
+  mix: "把牌堆洗乱。",
+  scan: "偷看牌堆顶三张，只有你看得到。",
+  request: "指定一人，由他自己挑一张手牌给你。",
+  targeted: "像攻击一样，但你指定谁连走两个回合。",
+  targeted3: "指定一人，让他再多走三个回合。",
+  arrange: "偷看牌堆顶三张，按你想要的顺序放回。",
+  bottom: "从牌堆最底下摸一张，结束回合。",
+  reverse: "出牌顺序反过来，并结束这一回合。",
+  cat1: "凑两张同名：随机抽对手一张；凑三张：点名要一张。",
+  cat2: "凑两张同名：随机抽对手一张；凑三张：点名要一张。",
+  cat3: "凑两张同名：随机抽对手一张；凑三张：点名要一张。",
+  cat4: "凑两张同名：随机抽对手一张；凑三张：点名要一张。",
+  cat5: "凑两张同名：随机抽对手一张；凑三张：点名要一张。",
+  wild: "可以当任意一种普通猫牌，凑成同名组合。",
+  implodeDown: "第一次摸到不用拆除，翻成明牌放回牌堆；下一个摸到的人直接出局。",
+  implodeUp: "已翻明的内爆，摸到直接出局，拆除和否决都没用。",
+};
+export const effectOf = (c: string) => cardEffects[c] ?? "";
+const ORDINARY_CARDS = ["hazard", "recover", "block", "advance", "pressure", "mix", "scan", "request", "arrange", "targeted", "bottom", "reverse", "cat1", "wild"];
+function EkCardGuide() {
+  return (
+    <ul className="ek-card-guide">
+      {ORDINARY_CARDS.map(c => (
+        <li key={c}>
+          <b>{c === "cat1" ? "各种猫牌" : title(c)}</b>
+          <span>{cardEffects[c]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const drawnCards = new Set([
   "back",
   "hazard",
@@ -334,6 +373,37 @@ export function EkRules() {
   return (
     <div className="ek-rules">
       <section>
+        <h3>怎么赢</h3>
+        <p>牌堆里藏着炸弹猫。谁摸到又拆不掉就出局，<b>最后没被炸的人赢</b>。</p>
+      </section>
+      <section>
+        <h3>轮到你时</h3>
+        <ol>
+          <li><b>想出牌就出</b>：点一张牌，再点「打出」。可以连出好几张，也可以一张不出。</li>
+          <li><b>最后摸一张牌</b>：点「摸牌并结束」，这一回合就结束了。</li>
+          <li>不想摸牌？打出「跳过」或「攻击」可以不摸就结束回合。</li>
+        </ol>
+      </section>
+      <section>
+        <h3>摸到炸弹猫怎么办</h3>
+        <p>手里有「拆除」就会让你拆掉，然后把炸弹猫<b>偷偷放回牌堆任意位置</b>（别人看不到放在哪）。没有拆除就出局。每人开局都有一张拆除，别乱丢。</p>
+      </section>
+      <section>
+        <h3>每张牌干什么</h3>
+        <EkCardGuide />
+      </section>
+      <section>
+        <h3>小提示</h3>
+        <ul>
+          <li>猫牌单张打不出，要凑两张或三张一样的。</li>
+          <li>别人出牌后会有几秒回应时间，这时可以打「否决」。</li>
+          <li>攻击是让对方多走回合，不是立刻多摸几张。</li>
+          <li>第一次玩建议房主选「基础版」。</li>
+        </ul>
+      </section>
+      <details className="ek-rules-more">
+        <summary>其他版本说明与出处（老玩家看）</summary>
+      <section>
         <h3>灾祸配方 · 分人数</h3>
         <p>
           在候场选配方，会显示这一档的起手数和炸弹猫数。先把备用拆除混入可发牌堆，发完才混入炸弹猫。网页和纸册若有不同，分开列，不静默修正。
@@ -440,12 +510,6 @@ export function EkRules() {
         </p>
       </section>
       <section>
-        <h3>怎么赢</h3>
-        <p>
-          活到最后。轮到你时，可以使用一张或多张牌，也可以不出；每个回合最终摸一张牌，除非用跳过或其他改回合的牌结束。
-        </p>
-      </section>
-      <section>
         <h3>开局与版型</h3>
         <p>
           当前联调包含基础版（2–5 人）、独立双人版、现行派对版（2–10
@@ -484,19 +548,6 @@ export function EkRules() {
         <p>裸奔、吠叫及未核全的组合不在本轮开局菜单。六人小扩和空牌堆补炸弹猫没有完整可照做的来源，不混入已核版本。</p>
       </section>
       <section>
-        <h3>最容易弄混</h3>
-        <ul>
-          <li>摸到炸弹猫时，可用拆除秘密放回；其他玩家不会看到放回位置。</li>
-          <li>
-            跳过只省掉当前回合，不摸牌。攻击会让目标多执行几个回合，不表示立刻连摸几张。
-          </li>
-          <li>否决发生在实际回应阶段，也可否决前一次否决。不响应不会弃牌。</li>
-          <li>
-            两张同名向目标随机取牌，三张同名还要指定牌名。单张普通猫牌不能直接打出；通配只代普通猫牌。
-          </li>
-        </ul>
-      </section>
-      <section>
         <h3>版本与出处</h3>
         <p>
           <a
@@ -519,6 +570,7 @@ export function EkRules() {
           本站使用原创牌面。本机预览没有混合扩展、人机或断线代打；派对的成员与语音由站内派对栏提供。
         </p>
       </section>
+      </details>
     </div>
   );
 }
