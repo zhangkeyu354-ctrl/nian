@@ -2,16 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CaAction, CaView } from "../../../../packages/shared/src/ca/engine.ts";
 import type { LandmarkCard } from "../../../../packages/shared/src/ca/landmark-types.ts";
 import { corridorGroups, eligibleLandmarks } from "../../../../packages/shared/src/ca/landmark-scoring.ts";
-import { fauna, lands, TileIcon, AnimalIcon, type Point } from "./ca-art.tsx";
+import { fauna, lands, TileIcon, AnimalIcon, type Point, type Land } from "./ca-art.tsx";
 import { CaMap,border,inhabit,keyOf } from "./CaMap.tsx";
 import type {CaLastPlacement} from "../../../../packages/shared/src/ca-protocol.ts";
 import {matchingSeams,describeSeams} from "./ca-experience.ts";
 import {usePlacedPieces} from "./ca-motion.ts";
 import { Sheet,Goals } from "./CaPanels.tsx";
 import { LandmarkSetup } from "./CaLandmarkSetup.tsx";
-import { LandmarkCards, LandmarkStamp } from "./CaLandmarkCards.tsx";
+import { LandmarkCards } from "./CaLandmarkCards.tsx";
 import { LandmarkTrail } from "./CaLandmarkTrail.tsx";
 import "./ca-landmark-table.css";
+import "./ca-map-priority.css";
 type Stage="choose"|"tile"|"animal"|"review";
 type Mutate=(a:CaAction)=>Promise<boolean>;
 export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,onCue,beat,offlineWait,controls,receipt,matchKey,motion}:{receipt?:CaLastPlacement;matchKey:string;motion:boolean;game:CaView;mine:string|null;name:(id:string)=>string;move:Mutate;pending:boolean;online:boolean;viewSeat:string;changeSeat:(id:string)=>void;onCue:()=>void;beat:string;offlineWait:string;controls?:ReactNode}){
@@ -34,6 +35,7 @@ export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,on
  const landmark=eligible.find(c=>c.id===landmarkId);
  const landmarkDecision=eligible.length>0&&(landmarkId===null||!!landmark);
  const ghost=place&&landmark?{...place,landmark}:place;
+ const drafted=stage==="tile"||stage==="animal"||stage==="review";
  const claimed=player.board.flatMap(c=>c.landmark?[c.landmark]:[]);
  const showAnimal=stage==="review"&&at;
  const rendered=sites.map(s=>showAnimal&&keyOf(s)===keyOf(at!)?{...s,animal}:s),drawGhost=ghost&&showAnimal&&keyOf(ghost)===keyOf(at!)?{...ghost,animal}:ghost,targets=ghost?inhabit([...myBoard,ghost],animal):[];
@@ -41,7 +43,15 @@ export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,on
  const acceptedSite=accepted&&player.board.find(c=>keyOf(c)===keyOf(accepted.position));
  const story=!ghost&&fx.story?.receipt.seatId===mine?fx.story:null;
  const stampSite=story?.motion&&accepted?.turn===story.receipt.turn?keyOf(story.receipt.position):undefined;
- const highlight=ghost&&landmark?new Set(corridorGroups([...myBoard,ghost],landmark.habitat).find(group=>group.some(c=>keyOf(c)===keyOf(ghost)))?.map(keyOf)):story?.corridor;
+ const offeredLands=[...new Set(eligible.map(c=>c.habitat))], touchingLands=[...new Set(joins.map(j=>j.land))];
+ const connect=(land:Land)=>ghost?corridorGroups([...myBoard,ghost],land).find(group=>group.some(c=>keyOf(c)===keyOf(ghost)))??[]:[];
+ const trialLand=landmark?.habitat??(offeredLands.length===1?offeredLands[0]:offeredLands.length===0&&touchingLands.length===1?touchingLands[0]:undefined);
+ const trialRoute=trialLand?connect(trialLand):[];
+ const highlight=ghost?(trialRoute.length>1?new Set(trialRoute.map(keyOf)):undefined):story?.corridor;
+ const reach=offeredLands.map(h=>lands[h]+" "+connect(h).length+" 块").join(" · ");
+ const mapNote=landmark?"试拼 · "+lands[landmark.habitat]+"地标未落地":
+   trialLand&&trialRoute.length>1?"试拼 · "+lands[trialLand]+"连成 "+trialRoute.length+" 块":
+   story?<LandmarkTrail key={story.receipt.turn} story={story}/>:beat;
  function enterAnimal(mark?:LandmarkCard){
   if(!can||!place)return;
   const next=inhabit([...myBoard,mark?{...place,landmark:mark}:place],animal!);
@@ -63,19 +73,43 @@ export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,on
  function nature(){setRefresh([]);setMixT(0);setMixA(0);setMethod("mix");setSheet("nature")}
  const watch=!active||!ownBoard;
  const retargetLandmark=stage==="tile"&&landmarkDecision&&can;
- const msg=offlineWait||(watch?(active?"正在看其他人的保护地":"等待"+name(game.activeSeatId??"")+"选择"):(step==="choose"?"挑一组栖息地和动物":step==="tile"?(loc?(eligible.length?[...new Set(eligible.map(c=>lands[c.habitat]))].join("、")+"接成至少五块，可以建地标":describeSeams(joins)):"点地图上的虚线格，先试拼"):step==="animal"?("为"+fauna[animal]+"挑一格；有 "+targets.length+" 处可住"):(at?(targets.length===1?"已预选唯一落点":"已选好落点")+"，确认后入住":targets.length?"这只"+fauna[animal]+"将放归":landmark?"新地块留给地标，其他空地不适合这只"+fauna[animal]+"。":"没有标着"+fauna[animal]+"的空地，可以放归")));
- return <div className="ca-desk" ref={fx.root} data-ca-expansion={!!game.landmarks||undefined} data-ca-landmark-draft={landmark?.id} data-ca-stage={stage} data-ca-options={ghost?targets.length:undefined}><CaMap highlight={highlight} stampSite={stampSite} seamSite={ghost?keyOf(ghost):acceptedSite?keyOf(acceptedSite):undefined} seams={ghost?joins:matchingSeams(sites,acceptedSite)} displaySeam={ghost?"preview":"accepted"} releaseCue={!story&&!!receipt&&!receipt.wildlifeAt&&receipt.seatId===player.seatId} board={rendered} candidates={choices} tokenSpots={targets} ghost={drawGhost} target={showAnimal||undefined} stage={stage} showBoard={player.seatId} onPoint={tap} note={landmark?"地标预览 · 确认后才建成":story?<LandmarkTrail key={story.receipt.turn} story={story}/>:beat} focusName={name(player.seatId)} label={player.board.length+" 块地 · "+player.board.filter(s=>s.animal).length+" 只动物"}/>
- <aside className="ca-field">{controls}<div className="ca-field-head"><div><small>野外补给</small><h2>{stage==="choose"||stage==="watch"?"今日可选":"本次选择"}</h2></div><span className="ca-field-keys">{game.landmarks&&<button className="ca-smallbtn" type="button" data-ready={eligible.length>0||undefined} aria-haspopup="dialog" onClick={()=>{setSheet(retargetLandmark?"claim":"landmarks");onCue()}}>{retargetLandmark?"改选地标":"地标"}</button>}<button className="ca-smallbtn" type="button" onClick={()=>setSheet("goals")}>计分卡</button></span></div>
- {(stage==="choose"||stage==="watch")?<div className="ca-offers">{game.market.map((p,i)=><button key={p.tile.id} type="button" className="ca-offer" data-tile={p.tile.id} data-slot={i} data-beast={p.animal} disabled={!can} onClick={()=>choose(i)} aria-label={"选择第"+(i+1)+"组："+[...new Set(p.tile.edges)].map(l=>lands[l]).join("、")+"与"+fauna[p.animal]}>
- <span className="ca-pair-num">0{i+1}</span><div className="ca-offer-tile"><TileIcon tile={p.tile}/></div><span className="ca-offer-animal"><AnimalIcon animal={p.animal}/><b>{fauna[p.animal]}</b></span></button>)}</div>:
- <div className="ca-kept"><TileIcon tile={pair.tile} rotation={rotation}/><span><small>第 {ti+1} 组 · {rotation*60}°</small><b>{[...new Set(pair.tile.edges)].map(l=>lands[l]).join(" · ")}</b></span><AnimalIcon animal={animal}/><span><small>第 {ai+1} 组动物</small><b>{fauna[animal]}</b></span></div>}
- {stage!=="choose"&&stage!=="watch"&&<div className="ca-allows">{landmark?<span className="ca-landmark-draft"><LandmarkStamp habitat={landmark.habitat}/><span><b>预览 · {lands[landmark.habitat]}地标</b> · 动物请另选空格</span></span>:<>地块可住：{pair.tile.allows.map(a=>fauna[a]).join("、")}{pair.tile.keystone?" · 入住得自然标记":""}</>}</div>}
- <div className="ca-instruction" aria-live="polite"><span>{watch?"观察中":step==="choose"?"第一步":step==="tile"?"第二步":step==="animal"?"第三步":"确认"}</span><strong>{msg}</strong></div>
+ const msg=offlineWait||(watch?(active?"正在看其他人的保护地":"等待"+name(game.activeSeatId??"")+"选择"):(step==="choose"?"挑一组栖息地和动物":step==="tile"?(loc?(eligible.length?reach+"，可建一座地标":describeSeams(joins)):"点地图上的虚线格，先试拼"):step==="animal"?("为"+fauna[animal]+"挑一格；有 "+targets.length+" 处可住"):(at?(targets.length===1?"已预选唯一落点":"已选好落点")+"，确认后入住":targets.length?"这只"+fauna[animal]+"将放归":landmark?"新地块留给地标，其他空地不适合这只"+fauna[animal]+"。":"没有标着"+fauna[animal]+"的空地，可以放归")));
+ return <div className="ca-desk ca-mapfirst" data-ca-mapfirst="true" ref={fx.root} data-ca-expansion={!!game.landmarks||undefined} data-ca-landmark-draft={landmark?.id} data-ca-stage={stage} data-ca-options={ghost?targets.length:undefined}><CaMap highlight={highlight} stampSite={stampSite} seamSite={ghost?keyOf(ghost):acceptedSite?keyOf(acceptedSite):undefined} seams={ghost?joins:matchingSeams(sites,acceptedSite)} displaySeam={ghost?"preview":"accepted"} releaseCue={!story&&!!receipt&&!receipt.wildlifeAt&&receipt.seatId===player.seatId} board={rendered} candidates={choices} tokenSpots={targets} ghost={drawGhost} target={showAnimal||undefined} stage={stage} showBoard={player.seatId} onPoint={tap} note={mapNote} focusName={name(player.seatId)} label={player.board.length+" 块地 · "+player.board.filter(s=>s.animal).length+" 只动物"}/>
+ <aside className="ca-field ca-mapfirst-field">
+  {controls}
+  <div className="ca-ridge-head">
+   <div className="ca-ridge-step">
+    <small className="ca-ridge-heading">保护地行动</small>
+    <div className="ca-instruction" aria-live="polite"><span>{watch?"观察":step==="choose"?"挑选":step==="tile"?"试拼":step==="animal"?"安置":"确认"}</span><strong>{msg}</strong></div>
+   </div>
+   <span className="ca-field-keys ca-ridge-reference">
+    {game.landmarks&&<button className="ca-smallbtn" type="button" data-ready={eligible.length>0||undefined} aria-haspopup="dialog" onClick={()=>{setSheet(retargetLandmark?"claim":"landmarks");onCue()}}>{retargetLandmark?"改选地标":"地标"}</button>}
+    <button className="ca-smallbtn" type="button" onClick={()=>setSheet("goals")}>计分卡</button>
+   </span>
+  </div>
+  <div className="ca-offers ca-ridge-market" aria-label="桌上四组供给">
+   {game.market.map((p,i)=>{
+    const hasTile=drafted&&ti===i,hasAnimal=drafted&&ai===i;
+    const label=[...new Set(p.tile.edges)].map(land=>lands[land]).join("、");
+    const picked=hasTile?(hasAnimal?"both":"terrain"):hasAnimal?"wildlife":undefined;
+    const detail=hasTile&&hasAnimal?"，已选此组":hasTile?"，已选地块":hasAnimal?"，已选动物":"";
+    return <button key={p.tile.id} type="button" className="ca-offer" data-tile={p.tile.id} data-slot={i}
+     data-beast={p.animal} data-picked={picked} disabled={!can||drafted} onClick={()=>choose(i)}
+     aria-label={"选择第"+(i+1)+"组："+label+"与"+fauna[p.animal]+detail}>
+      <span className="ca-offer-tile" data-ca-market-tile={hasTile||undefined}><TileIcon tile={p.tile} rotation={hasTile?rotation:0}/></span>
+      <span className="ca-offer-animal" data-ca-market-animal={hasAnimal||undefined}><AnimalIcon animal={p.animal}/></span>
+      <span className="ca-ridge-caption"><span>{label.replaceAll("、","·")}</span><b>{fauna[p.animal]}</b></span>
+    </button>;
+   })}
+  </div>
+  <div className="ca-ridge-action">
  {active&&!ownBoard&&<button className="ca-primary" onClick={()=>changeSeat(mine!)}>回我的保护地</button>}
- {!watch&&step==="choose"&&<div className="ca-options">{!!self?.nature&&<button type="button" onClick={nature} disabled={!can}>使用自然标记 · {self.nature}</button>}{game.canClearTriple&&<button type="button" disabled={!can} onClick={()=>void move({type:"clear-triple"})}>免费更换三只同类</button>}{!self?.nature&&!game.canClearTriple&&<span>同色边可以连成片；不同色也能拼。</span>}</div>}
+ {!watch&&step==="choose"&&<div className="ca-options">{!!self?.nature&&<button type="button" onClick={nature} disabled={!can}>使用自然标记 · {self.nature}</button>}{game.canClearTriple&&<button type="button" disabled={!can} onClick={()=>void move({type:"clear-triple"})}>免费更换三只同类</button>}{!self?.nature&&!game.canClearTriple&&<span>同类边才会连片，异色边也能拼。</span>}</div>}
  {!watch&&step==="tile"&&<div className="ca-actions"><button onClick={()=>{setLoc(undefined);setLandmarkId(undefined);setStep("choose")}}>重选</button><button disabled={!can} onClick={()=>{rotate((rotation+1)%6);setLandmarkId(undefined);onCue()}} aria-label={`顺时针旋转六十度，当前${rotation*60}度`}>↻ 旋转</button><button className="ca-primary" data-ca-next={eligible.length&&!landmarkDecision?"landmark":"animal"} disabled={!loc||!can} onClick={nextStep}>{!loc?"先选拼地位置":eligible.length&&!landmarkDecision?"选择或跳过地标":landmarkDecision&&targets.length>0?"继续安置动物":targets.length===0?"查看放归":targets.length===1?"预看唯一落点":"选择动物落点"}</button></div>}
  {!watch&&step==="animal"&&<div className="ca-actions"><button type="button" onClick={()=>setStep("tile")}>调整地块</button><button type="button" data-ca-release="true" onClick={wild}>放归动物</button></div>}
  {!watch&&step==="review"&&<div className="ca-actions"><button type="button" onClick={()=>{setAt(null);setStep(targets.length>1?"animal":"tile")}}>{targets.length>1?"更改落点":"调整地块"}</button>{at?<button type="button" data-ca-release="true" onClick={wild}>改为放归</button>:targets.length>0&&<button type="button" onClick={nextStep}>{targets.length===1?"恢复安置":"改为安置"}</button>}<button data-ca-submit="true" className="ca-primary" disabled={!can} onClick={()=>void submit()}>{pending?"正在记录…":landmark?(at?"建地标并安置":"建地标并放归"):at?"确认安置":"确认放归"}</button></div>}
+  {watch&&(!active||ownBoard)&&<small>可以查看地图；轮到自己时再挑供给。</small>}
+  </div>
  </aside>
  {sheet==="claim"&&game.landmarks&&<Sheet title="要在新地块建地标吗？" close={()=>setSheet(null)}><LandmarkCards supply={game.landmarks} eligible={eligible} selected={landmarkId} disabled={!can||watch} onChoose={chooseLandmark} onSkip={()=>chooseLandmark()}/></Sheet>}
  {sheet==="landmarks"&&game.landmarks&&<Sheet title="地标目标" close={()=>setSheet(null)}><LandmarkCards supply={game.landmarks} owned={claimed}/></Sheet>}

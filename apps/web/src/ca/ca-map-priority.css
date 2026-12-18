@@ -1,0 +1,168 @@
+/* The protection area is the tabletop; the supply stays on one fixed shelf all turn. */
+.ca-desk.ca-mapfirst {
+  --ca-ridge-line:#b7bda2;
+  --ca-ridge-text:#254a3c;
+  --ca-ridge-pick:#ebd7a3;
+  min-height:0;min-width:0;display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(270px,28%);
+  grid-template-rows:minmax(0,1fr);
+  gap:clamp(9px,1.65vw,22px);padding:clamp(9px,1.75vw,24px);
+  background:#eeeddf;
+}
+.ca-mapfirst > .ca-map {
+  align-self:stretch;min-height:0;min-width:0;
+  background-color:#e9ecda;border-color:#adba9e;
+}
+.ca-mapfirst > .ca-field.ca-mapfirst-field {
+  display:flex;flex-direction:column;align-self:stretch;gap:12px;min-height:0;
+  width:auto;max-height:none;overflow:auto;
+  padding:12px;border:1px solid var(--ca-ridge-line);border-radius:13px;background:#faf5e5;
+  scrollbar-gutter:stable;
+}
+.ca-ridge-head {display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.ca-ridge-head > div:first-child {display:grid;gap:2px}
+.ca-ridge-head small {color:#52684e;font-size:10px;font-weight:780;letter-spacing:.11em}
+.ca-ridge-head h2 {font:800 clamp(19px,1.8vw,27px)/1.2 Georgia,"Noto Serif CJK SC","Songti SC",serif;color:#244938}
+.ca-mapfirst .ca-ridge-reference {display:flex;align-items:center;gap:4px;flex:none}
+.ca-world .ca-mapfirst .ca-ridge-reference button {min-height:44px;min-width:44px;padding-inline:7px!important;font-size:12px}
+.ca-mapfirst .ca-ridge-head .ca-instruction {align-items:baseline}
+.ca-mapfirst .ca-instruction > strong {color:#244b39;font-size:14px;line-height:1.32}
+.ca-ridge-step {display:grid;gap:1px;flex:1;min-width:0}
+.ca-ridge-heading {align-items:baseline}
+.ca-mapfirst .ca-ridge-step .ca-instruction {gap:4px}
+.ca-mapfirst .ca-ridge-step .ca-instruction > span {color:#87451f;font-size:10px}
+.ca-offers.ca-ridge-market {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+  gap:7px;flex:none;
+}
+.ca-mapfirst .ca-field .ca-ridge-market .ca-offer {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto;
+  align-items:center;gap:1px 5px;min-width:0;height:104px;min-height:0;
+  padding:5px 7px;border:1px solid #b3b59a;border-radius:9px;
+  background:#f3edd8;color:var(--ca-ridge-text);text-align:center;
+  box-shadow:none;
+}
+.ca-mapfirst .ca-ridge-market .ca-offer:disabled {opacity:1}
+.ca-mapfirst .ca-ridge-market .ca-offer:disabled:not([data-picked]) {background:#ede9d8;color:#485a49}
+.ca-mapfirst .ca-ridge-market .ca-offer:hover:not(:disabled) {background:#f0e8c9;border-color:#8c916f}
+.ca-mapfirst .ca-ridge-market .ca-offer[data-picked] {background:#f3e7c6;border-color:#ad7946}
+.ca-mapfirst .ca-ridge-market .ca-offer[data-picked=both] {box-shadow:inset 0 0 0 1px #c38c54}
+.ca-mapfirst .ca-ridge-market .ca-offer-tile {
+  display:grid;place-items:center;justify-self:center;max-width:100%;max-height:none;
+  width:53px;height:59px;border-radius:7px;
+}
+.ca-mapfirst .ca-ridge-market .ca-offer-animal {
+  display:grid;place-items:center;justify-self:end;flex:none;
+  width:33px;height:33px;min-width:0;max-width:none;border-radius:50%;
+}
+.ca-mapfirst .ca-ridge-market [data-ca-market-tile],.ca-mapfirst .ca-ridge-market [data-ca-market-animal] {
+  outline:1.5px solid #aa602b;outline-offset:1px;
+}
+.ca-mapfirst .ca-ridge-market .ca-ridge-caption {grid-column:1/-1;display:grid;min-height:22px;align-content:end;gap:1px}
+.ca-mapfirst .ca-ridge-market .ca-ridge-caption > span {font-size:10px;line-height:1.15;color:#455d49}
+.ca-mapfirst .ca-ridge-market .ca-ridge-caption > b {font-size:12px;line-height:1.17;color:#244c3b}
+.ca-mapfirst .ca-ridge-action {
+  display:grid;align-content:end;gap:3px;margin-top:auto;min-height:58px;flex:none;
+  padding-top:5px;border-top:1px solid #d1cbb0;
+}
+.ca-mapfirst .ca-ridge-action > :is(.ca-actions,.ca-options) {width:100%;gap:5px}
+.ca-mapfirst .ca-ridge-action :is(.ca-actions,.ca-options) button {min-width:44px;min-height:44px;padding-inline:7px;font-size:13px}
+.ca-mapfirst .ca-ridge-action .ca-callout {padding:5px 7px;font-size:12px}
+.ca-mapfirst .ca-ridge-action small {display:block;color:#506650;font-size:11px;line-height:1.28}
+.ca-mapfirst .ca-field .ca-steward-alert {flex:none}
+.ca-mapfirst .ca-observation {text-wrap:balance}
+
+@media (min-width:1250px) {
+ .ca-desk.ca-mapfirst {grid-template-columns:minmax(0,1fr) 352px;padding:16px 24px 22px}
+ .ca-mapfirst > .ca-field.ca-mapfirst-field {padding:15px;gap:16px}
+ .ca-mapfirst .ca-field .ca-ridge-market .ca-offer {height:116px;padding:6px 11px}
+ .ca-mapfirst .ca-ridge-market .ca-offer-tile {width:65px;height:71px}
+ .ca-mapfirst .ca-ridge-market .ca-offer-animal {width:41px;height:41px}
+ .ca-mapfirst .ca-ridge-market .ca-ridge-caption > span {font-size:11px}
+ .ca-mapfirst .ca-ridge-market .ca-ridge-caption > b {font-size:14px}
+}
+@media (max-width:690px) and (orientation:portrait) {
+ .ca-desk.ca-mapfirst {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:5px;padding:5px 6px 7px}
+ .ca-mapfirst > .ca-field.ca-mapfirst-field {gap:4px;padding:5px 6px 6px;overflow:visible;scrollbar-gutter:auto;border-radius:10px}
+ .ca-mapfirst > .ca-map {border-radius:11px}
+ .ca-mapfirst .ca-ridge-head {gap:6px}
+ .ca-mapfirst .ca-ridge-heading {display:none}
+ .ca-mapfirst .ca-ridge-head > .ca-ridge-step {display:block}
+ .ca-mapfirst .ca-ridge-step .ca-instruction {min-height:30px;align-content:center;flex-wrap:wrap;gap:0 4px}
+ .ca-mapfirst .ca-ridge-step .ca-instruction > strong {font-size:13px}
+ .ca-mapfirst .ca-ridge-step .ca-instruction > span {font-size:9px}
+ .ca-offers.ca-ridge-market {grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .ca-mapfirst .ca-field .ca-ridge-market .ca-offer {height:87px;padding:3px 3px 5px;gap:1px 1px}
+ .ca-mapfirst .ca-ridge-market .ca-offer-tile {width:49px;height:51px}
+ .ca-mapfirst .ca-ridge-market .ca-offer-animal {width:25px;height:25px}
+ .ca-mapfirst .ca-ridge-market .ca-ridge-caption > span {font-size:9px}
+ .ca-mapfirst .ca-ridge-market .ca-ridge-caption > b {font-size:11px}
+ .ca-mapfirst .ca-ridge-action {min-height:49px;padding-top:3px}
+ .ca-mapfirst .ca-ridge-action > small {padding:1px 4px}
+}
+@media (max-width:690px) and (max-height:700px) and (orientation:portrait) {
+ .ca-world[data-phase=playing]:has(>.ca-mapfirst):not([data-compact-group=true]) {
+   display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:47px minmax(0,1fr);
+ }
+ .ca-world[data-phase=playing]:has(>.ca-mapfirst):not([data-compact-group=true]) > .ca-top {
+   grid-row:1;grid-column:2;padding:1px 4px;border-bottom:1px solid #b3bda6;
+ }
+ .ca-world[data-phase=playing]:has(>.ca-mapfirst):not([data-compact-group=true]) > .ca-top .ca-brand {display:none}
+ .ca-world[data-phase=playing]:has(>.ca-mapfirst):not([data-compact-group=true]) > .ca-players {
+   grid-row:1;grid-column:1;padding:1px 4px;overflow-x:auto;scrollbar-width:none;
+ }
+ .ca-world[data-phase=playing]:has(>.ca-mapfirst):not([data-compact-group=true]) > .ca-players button {min-width:72px}
+ .ca-world[data-phase=playing]:has(>.ca-mapfirst):not([data-compact-group=true]) > .ca-mapfirst {grid-row:2;grid-column:1/-1}
+ .ca-mapfirst .ca-field .ca-ridge-market .ca-offer {height:76px}
+ .ca-mapfirst .ca-ridge-market .ca-offer-tile {width:44px;height:46px}
+ .ca-mapfirst .ca-ridge-market .ca-offer-animal {width:23px;height:23px}
+}
+@media (orientation:landscape) and (max-height:540px) {
+ .ca-desk.ca-mapfirst {grid-template-columns:minmax(0,1fr) minmax(237px,34%);gap:6px;padding:4px 6px}
+ .ca-mapfirst > .ca-field.ca-mapfirst-field {gap:4px;padding:5px 7px}
+ .ca-mapfirst .ca-ridge-heading {display:none}
+ .ca-mapfirst .ca-field .ca-ridge-market .ca-offer {height:64px;padding:3px 5px}
+ .ca-mapfirst .ca-ridge-market .ca-offer-tile {width:41px;height:43px}
+ .ca-mapfirst .ca-ridge-market .ca-offer-animal {width:24px;height:24px}
+ .ca-mapfirst .ca-ridge-market .ca-ridge-caption {display:flex;justify-content:space-between;gap:2px;min-height:0}
+ .ca-mapfirst .ca-ridge-market .ca-ridge-caption > span {font-size:9px}
+ .ca-mapfirst .ca-ridge-market .ca-ridge-caption > b {font-size:10px}
+ .ca-mapfirst .ca-ridge-action {min-height:45px;padding-top:3px}
+}
+
+/* A qualifying landmark is chosen in a shallow hand tray, while the chosen hex stays visible. */
+.ca-world:has(>.ca-mapfirst) .ca-sheet[open]:has(.ca-landmark-book[data-picking=true]) {
+  margin:0 auto;inset:auto auto max(6px,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);
+  width:min(calc(100vw - 12px),520px);max-height:44dvh;border-radius:13px;
+}
+.ca-world:has(>.ca-mapfirst) .ca-sheet[open]:has(.ca-landmark-book[data-picking=true])::backdrop {
+  background:#1e3a2a35;
+}
+@media (min-width:720px) and (orientation:landscape) {
+ .ca-world:has(>.ca-mapfirst) .ca-sheet[open]:has(.ca-landmark-book[data-picking=true]) {
+   inset:auto clamp(7px,1.75vw,24px) max(8px,env(safe-area-inset-bottom)) auto;transform:none;
+   width:min(37vw,352px);max-height:min(70dvh,512px);
+ }
+ .ca-world:has(>.ca-mapfirst) .ca-sheet:has(.ca-landmark-book[data-picking=true]) .ca-landmark-grid {
+   grid-template-columns:minmax(0,1fr);
+ }
+ .ca-world:has(>.ca-mapfirst) .ca-sheet:has(.ca-landmark-book[data-picking=true]) .ca-landmark-grid > .ca-landmark-set {
+   grid-template-columns:minmax(0,1fr);
+ }
+}
+
+/* Use actual table surface rather than an empty enclosing desktop panel. */
+.ca-mapfirst .ca-ridge-action:has(>.ca-options:not(:has(button))) {align-content:center}
+@media (min-width:1250px) and (min-height:541px) {
+ .ca-mapfirst > .ca-field.ca-mapfirst-field {padding:4px 0 0;gap:15px;border:0;background:transparent;scrollbar-gutter:auto}
+ .ca-mapfirst .ca-ridge-market .ca-offer {background:#f6eed8}
+ .ca-mapfirst .ca-ridge-action {margin-top:0;min-height:58px;padding:6px 7px;border:1px solid #c2bea3;border-radius:9px;background:#f8f1db}
+}
+@media (max-width:690px) and (max-height:700px) and (orientation:portrait) {
+ .ca-desk.ca-mapfirst {gap:4px;padding-block:4px max(5px,env(safe-area-inset-bottom))}
+ .ca-mapfirst > .ca-field.ca-mapfirst-field {gap:3px;padding:4px 5px}
+ .ca-mapfirst .ca-field .ca-ridge-market .ca-offer {height:75px}
+ .ca-mapfirst .ca-ridge-action {min-height:48px}
+ .ca-mapfirst > .ca-map > .ca-map-foot {padding-block:0 2px}
+ .ca-world[data-phase=playing]:has(>.ca-mapfirst) > .ca-players .ca-person-icon {display:none}
+}

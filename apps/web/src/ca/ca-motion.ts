@@ -52,7 +52,10 @@ export function usePlacedPieces(game:CaView,seat:string,matchKey:string,receipt:
  function later(fn:()=>void,ms:number){const id=setTimeout(()=>{jobs.current.delete(stop);fn()},ms);const stop=()=>clearTimeout(id);jobs.current.add(stop)}
  function next(fn:()=>void){const id=requestAnimationFrame(()=>{jobs.current.delete(stop);fn()});const stop=()=>cancelAnimationFrame(id);jobs.current.add(stop)}
  function pin(tileId:string,landmark?:LandmarkDraftPin){
- localLandmark.current=landmark?{...landmark,matchKey,turn:game.turn,tileId}:null;const el=root.current?.querySelector(".ca-kept");pinned.current={tileId,turn:game.turn,pieces:{tile:picture(el?.querySelector(":scope > svg:nth-of-type(1)")),animal:picture(el?.querySelector(":scope > svg:nth-of-type(2)"))}}}
+ localLandmark.current=landmark?{...landmark,matchKey,turn:game.turn,tileId}:null;const el=root.current;pinned.current={tileId,turn:game.turn,pieces:{
+   tile:picture(el?.querySelector("[data-ca-market-tile] svg")),
+   animal:picture(el?.querySelector("[data-ca-market-animal] svg")),
+ }}}
  const unpin=()=>{pinned.current=null;localLandmark.current=null};
  function allowed(actor:string){return allow.current&&!!root.current&&showing.current===actor&&!noMotion()&&!document.querySelector("dialog[open]")}
  function hold(el:Element|null|undefined,ms:number){if(!el)return;const a=el.animate([{opacity:0},{opacity:0}],{duration:ms,fill:"none"});

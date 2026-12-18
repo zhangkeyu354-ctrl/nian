@@ -4,7 +4,13 @@ import illustrationIndex from "./ca-illustration-index.json" with {type:"json"};
 // Only files inspected and installed in the release tree appear in this manifest.
 // The logical edges and creature slots always come from the server tile, never the picture.
 const availableLands=new Set<string>(illustrationIndex.terrain), availableBeasts=new Set<string>(illustrationIndex.wildlife);
-const artUrl=(kind:"terrain"|"wildlife",id:string)=>"/assets/ca/"+kind+"/"+id+".webp";
+// Fingerprinted user-supplied terrain for the local landscape sample; no rule data lives here.
+const terrainVersions:Readonly<Partial<Record<string,string>>>=illustrationIndex.terrainVersions;
+const terrainBrightness:Readonly<Partial<Record<string,number>>>=illustrationIndex.terrainBrightness;
+const artUrl=(kind:"terrain"|"wildlife",id:string)=>{
+ const version=kind==="terrain"?terrainVersions[id]:undefined;
+ return "/assets/ca/"+kind+"/"+id+".webp"+(version?"?v="+version:"");
+};
 export type Beast="bear"|"elk"|"salmon"|"hawk"|"fox";
 export type Land="mountain"|"forest"|"prairie"|"wetland"|"river";
 export type Point={q:number;r:number};
@@ -49,7 +55,7 @@ export function HexFace({tile,rotation=0,animal,emphasis}:{tile:Face;rotation?:n
  <polygon points={hex} fill={ink[edges[0]]}/>
  {edges.map((l,i)=><path key={i} d={`M0 0 L${vertices[i]} L${vertices[(i+1)%6]}Z`} fill={ink[l]} stroke={ink[l]} strokeWidth=".38"/>)}
  {paint&&kinds.map(l=>{const clip=uid+"-"+l,outline=edges.flatMap((edge,i)=>edge===l?[`M0 0 L${vertices[i]} L${vertices[(i+1)%6]}Z`]:[]).join(" ");
- return <g key={l} data-ca-terrain={l}><defs><clipPath id={clip}><path d={outline}/></clipPath></defs><g clipPath={`url(#${clip})`}><image href={artUrl("terrain",l)} x="-32.5" y="-32.5" width="65" height="65" preserveAspectRatio="xMidYMid slice" transform={`rotate(${rotation*60})`}/></g></g>})}
+ return <g key={l} data-ca-terrain={l}><defs><clipPath id={clip}><path d={outline}/></clipPath></defs><g clipPath={`url(#${clip})`}><image href={artUrl("terrain",l)} style={terrainBrightness[l]!==undefined?{filter:"brightness("+terrainBrightness[l]+")"}:undefined} x="-32.5" y="-32.5" width="65" height="65" preserveAspectRatio="xMidYMid slice" transform={`rotate(${rotation*60})`}/></g></g>})}
  {paint&&edges.map((l,i)=><path key={"edge"+i} d={`M${vertices[i]} L${vertices[(i+1)%6]}`} stroke={ink[l]} strokeWidth="2.5" opacity=".92" pointerEvents="none"/>)}
  {!paint&&edges.map((l,i)=>{if(i%2||kinds.length===1&&i===0)return null;const x=Math.cos(i*Math.PI/3)*23,y=Math.sin(i*Math.PI/3)*23;return <g key={"relief"+i} transform={`translate(${x} ${y}) scale(.31)`} opacity=".67">{l==="forest"?<><Pine x={-3} y={2} s={.8} fill="#527b55"/><Pine x={6} y={3} s={.62} fill="#79945d"/></>:l==="river"?<path d="M-10-2q5-3 10-1t10 0m-16 5q5-2 10 0" fill="none" stroke="#427b8d" strokeWidth="1.8"/>:l==="mountain"?<path d="m-11 4 7-8 3 2 4-7 9 13z" fill="#82949a"/>:l==="prairie"?<path d="m-7 3 1-5m0 4 3-4m4 8 1-9m0 5 3-3" stroke="#a5823d" strokeWidth="1.7"/>:<path d="m-8 6 5-1m4-3 1-10m-2 9-4-4m9 7 6-1" stroke="#638c73" strokeWidth="1.8"/>}</g>})}
  {!paint&&kinds.map(l=>{let x=0,y=0,k=0;edges.forEach((e,i)=>{if(e===l){x+=Math.cos(i*Math.PI/3);y+=Math.sin(i*Math.PI/3);k++}});const sign=kinds.length===1;return <g key={l} transform={`translate(${sign?0:x/k*22} ${sign?-11:y/k*22}) scale(${sign?.84:.62})`}><Landscape land={l}/></g>})}
