@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CARD_TEXT, FAMILY_TEXT } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import { ANIMALS, HABITATS, type CaView, type Cell, type Habitat, type Score } from "../../../../packages/shared/src/ca/types.ts";
 import { AnimalIcon, Cone, ParkArt, fauna, ink, lands } from "./ca-art.tsx";
-import { marginDetail, observeWildlife, parts, standings, strongest } from "./ca-score-story.ts";
+import { corridorCredit, describeLandmark, marginDetail, observeWildlife, parts, standings, strongest } from "./ca-score-story.ts";
 import "./ca-result.css";
 
 type Props = {
@@ -49,10 +49,11 @@ function describeSource(score: Score) {
       (animals.length === 1 ? fauna[animals[0]] + "贡献最大（" + best + " 分）。" : animals.map(a => fauna[a]).join("、") + "各得 " + best + " 分。");
   }
   if (top.keys[0] === "corridors") {
+    const virtual = corridorCredit(score);
     const best = Math.max(...HABITATS.map(h => score.corridors[h]));
     const types = HABITATS.filter(h => score.corridors[h] === best);
-    return "连片拿下 " + top.points + " 分，" + types.map(h => lands[h]).join("、") +
-      (types.length === 1 ? "最长，连了 " : "都连了 ") + best + " 块。";
+    return "连片拿下 " + top.points + " 分" + (virtual ? "（含地标加成 " + virtual + " 分）" : "") + "，" +
+      types.map(h => lands[h]).join("、") + (types.length === 1 ? "最长，连了 " : "都连了 ") + best + " 块。";
   }
   return top.label + "拿下 " + top.points + " 分，是这局最大的得分项。";
 }
@@ -88,12 +89,44 @@ function describeOutcome(rows: ReturnType<typeof standings>, name: Props["name"]
   };
 }
 
+function LandmarkDetails({ score, board }: { score: Score; board: Cell[] | undefined }) {
+  const entries = score.landmarks;
+  return <section className="ca-result-landmarks" aria-label="地标分项">
+    <div className="ca-result-subhead">
+      <div className="ca-result-landmark-name"><h3>地标奖励</h3>{entries && <small>{entries.length} 座地标</small>}</div>
+      {entries && <strong>{entries.reduce((n, entry) => n + entry.points, 0)} <small>分</small></strong>}
+    </div>
+    {entries ? entries.length > 0
+      ? <>
+        {entries.some(entry => entry.corridorBonus) && <p className="ca-result-landmark-note">每座地标占一块地。标记为「计入连片」的分已经包含在栖息地分里。</p>}
+        <ul className="ca-result-landmark-list">
+          {entries.map(entry => {
+            const { title, detail } = describeLandmark(board, entry, lands[entry.habitat], a => fauna[a]);
+            const virtual = entry.corridorBonus?.points;
+            return <li key={entry.cardId} data-landmark-score={entry.cardId}>
+              <i aria-hidden="true" style={{ background: ink[entry.habitat] }} />
+              <div className="ca-result-landmark-copy"><b>{title}</b><p>{detail}</p></div>
+              <div className="ca-result-landmark-score" data-virtual={virtual !== undefined || undefined}>
+                <strong>{virtual !== undefined ? (virtual > 0 ? "+" : "") + virtual : entry.points} <small>分</small></strong>
+                <span>{virtual !== undefined ? "计入连片" : "计入地标"}</span>
+              </div>
+            </li>;
+          })}
+        </ul>
+      </>
+      : <p className="ca-result-landmark-note">这局没有建成地标，依旧按动物、栖息地和自然标记结算。</p>
+      : <p className="ca-result-landmark-note">还没有收到这座保护地的地标分项。</p>}
+  </section>;
+}
+
 function ScoreDetail({ score, board, view, name, map }: {
   score: Score; board: Cell[] | undefined; view: CaView; name: string; map: Props["map"];
 }) {
   const totals = parts(score);
   const isFamily = view.mode === "family";
+  const hasLandmarks = !!view.landmarks || score.landmarks !== undefined || score.corridorBonuses !== undefined;
   return <div className="ca-result-detail">
+    {hasLandmarks && <LandmarkDetails score={score} board={board} />}
     <div className="ca-result-explain">
       <section className="ca-result-wildlife" aria-label="动物计分">
         <div className="ca-result-subhead"><h3>动物</h3><strong>{totals.wildlife} <small>分</small></strong></div>
@@ -118,19 +151,28 @@ function ScoreDetail({ score, board, view, name, map }: {
       <section className="ca-result-land" aria-label="栖息地和自然标记计分">
         <div className="ca-result-subhead"><h3>栖息地</h3><strong>{totals.corridors + totals.majorities} <small>分</small></strong></div>
         <p className="ca-result-rule ca-result-map-hint">
-          每种地形只算最大的连片，每块 1 分。点地形，看看那片地连到了哪里。
+          {hasLandmarks ? "实际最大连片每块 1 分。点地形看地图，地标加成只用来计分，不是新增地块。" :
+            "每种地形只算最大的连片，每块 1 分。点地形，看看那片地连到了哪里。"}
           {isFamily && !view.familyMajority && " 本局不算多数奖励。"}
         </p>
-        <div className="ca-result-land-list">
-          <div className="ca-result-land-label" aria-hidden="true"><span>地形</span><span>连片</span><span>多数</span><span /></div>
+        <div className="ca-result-land-list" data-landmarks={hasLandmarks || undefined}>
+          <div className="ca-result-land-label" aria-hidden="true">
+            <span>地形</span><span>{hasLandmarks ? "实连" : "连片"}</span>
+            {hasLandmarks && <span>地标加分</span>}<span>多数</span><span />
+          </div>
           {HABITATS.map(h => {
             const n = score.corridors[h];
             const bonus = score.majorities[h];
+            const virtual = score.corridorBonuses?.[h] ?? 0;
             return <button key={h} type="button" className="ca-result-terrain"
-              aria-label={"在" + name + "的地图上查看" + lands[h] + "：最大连片 " + n + " 块、" + n + " 分；多数奖励 " + bonus + " 分"}
+              aria-label={"在" + name + "的地图上查看" + lands[h] + "：最大连片 " + n + " 块、" + n + " 分" +
+                (hasLandmarks ? "；地标加分 " + virtual + " 分，只用于计分" : "") + "；多数奖励 " + bonus + " 分"}
               onClick={() => map(score.seatId, h)}>
               <span><i aria-hidden="true" style={{ background: ink[h] }} /><b>{lands[h]}</b></span>
-              <span><b>{n}</b><small> 分</small></span>
+              <span><b>{n}</b><small>{hasLandmarks ? " 块" : " 分"}</small></span>
+              {hasLandmarks && <span className="ca-result-corridor-credit" data-plus={virtual > 0 || undefined}>
+                <b>{virtual > 0 ? "+" : ""}{virtual}</b><small> 分</small>
+              </span>}
               <span data-plus={bonus > 0 || undefined}><b>{bonus > 0 ? "+" : ""}{bonus}</b><small> 分</small></span>
               <Chevron right />
             </button>;
@@ -173,7 +215,9 @@ export function Results({ view, name, replay, host, party, pending, map, motion,
     <header className="ca-result-hero">
       <ParkArt className="ca-chronicle-art" />
       <div>
-        <small className="ca-result-kicker">保护地战报 · {view.mode === "family" ? "家庭玩法" : "标准玩法"}</small>
+        <small className="ca-result-kicker">
+          保护地战报 · {view.mode === "family" ? "家庭玩法" : "标准玩法"}{view.landmarks ? " · 地标" : ""}
+        </small>
         <h1>{story.title}</h1>
         <p className="ca-result-recap">{story.recap}</p>
         <p className="ca-result-opening">{story.story}</p>

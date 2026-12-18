@@ -9,6 +9,7 @@ import {loadPkmPrivateFan} from "./pkm-fan-private.ts";
 import { attachCascadia } from "./ca-rooms.ts";
 import { caParty } from "./party-adapters/ca.ts";
 import { BASE_CATALOG } from "../../../packages/shared/src/ca/ca-catalog.ts";
+import { LANDMARK_EXPANSION_CATALOG } from "../../../packages/shared/src/ca/landmark-catalog.ts";
 import { attachPkm } from "./pkm-rooms.ts";
 import { pkmParty } from "./party-adapters/pkm.ts";
 import * as pkmEngine from "../../../packages/splendor-pokemon/src/index.ts";
@@ -860,10 +861,11 @@ function caParent(child: string): string | undefined {
     if (r.members.length && r.status.type === "IN_GAME" && r.status.game === "ca" && r.status.code === child) return r.code;
   }
 }
-// Only a source-checked base-game catalog may be connected to this production entry.
+// Only source-checked catalogs are wired here; attachCascadia rejects invalid manifests.
 const caStore = attachCascadia(io, resolve(process.env.CA_DATA_DIR ?? join(DATA, "../ca-rooms")), {
   maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, parentFor: caParent,
-}, BASE_CATALOG);
+  allowExpansionWildlife: true,
+}, BASE_CATALOG, LANDMARK_EXPANSION_CATALOG);
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   caParty(caStore),
   ekParty(ekStore),

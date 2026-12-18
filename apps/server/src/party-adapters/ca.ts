@@ -10,14 +10,21 @@ export function caParty(store: CaStore): PartyAdapter {
     const r = store.rooms.get(code);
     return r?.file.party ? r : undefined;
   };
+  function settingsFrom(raw: unknown) {
+    const proof = raw && typeof raw === "object" ? raw : null;
+    const prior = proof ? replays.get(proof) : undefined;
+    const config = store.settings(prior?.config ?? raw ?? undefined);
+    return { proof, prior, config };
+  }
   return {
-    game: "ca", ...CA_LIMITS, bots: true,
+    game: "ca", min: CA_LIMITS.min, max: store.availableSeatLimit, bots: true,
+    seatLimit(raw) {
+      return store.seatLimitFor(settingsFrom(raw).config);
+    },
     start(members, opts) {
-      const proof = opts.settings && typeof opts.settings === "object" ? opts.settings : null;
-      const prior = proof ? replays.get(proof) : undefined;
-      const bots = prior ? Math.min(CA_LIMITS.max - members.length, Math.max(opts.addBots, prior.bots)) : opts.addBots;
-      const { room, seats } = store.create(true, members.map(m => m.name), bots, opts.hostIndex,
-        prior?.config ?? { mode: "standard" }, !!prior);
+      const { proof, prior, config } = settingsFrom(opts.settings);
+      const bots = prior ? Math.min(store.seatLimitFor(config) - members.length, Math.max(opts.addBots, prior.bots)) : opts.addBots;
+      const { room, seats } = store.create(true, members.map(m => m.name), bots, opts.hostIndex, config, !!prior);
       if (proof) replays.delete(proof);
       return { code: room.code, seats };
     },
@@ -25,12 +32,12 @@ export function caParty(store: CaStore): PartyAdapter {
       const r = roomFor(code);
       if (r?.phase !== "finished") return;
       const proof = Object.freeze({});
-      replays.set(proof, { config: r.file.config, bots: r.file.players.filter(s => s.bot).length });
+      replays.set(proof, { config: structuredClone(r.file.config), bots: r.file.players.filter(s => s.bot).length });
       return proof;
     },
     join(code, name) {
       const r = roomFor(code);
-      if (!r || r.phase !== "waiting" || r.file.replayOnly || r.file.players.filter(s => !s.bot).length >= CA_LIMITS.max) return null;
+      if (!r || r.phase !== "waiting" || r.file.replayOnly || r.file.players.filter(s => !s.bot).length >= r.seatLimit) return null;
       const seat = r.claim(name, true);
       store.broadcast(r); return seat;
     },

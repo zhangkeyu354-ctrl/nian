@@ -1,0 +1,27 @@
+/* Small cartographic badges; layers never capture a mouse or touch gesture. */
+.ca-map-landmark { --lm-ink:#2a4d41; --lm-line:#18382d; --lm-wash:#d6e1be; pointer-events:none }
+.ca-map-landmark[data-ca-landmark="mountain"] { --lm-ink:#3e5660; --lm-line:#243d48; --lm-wash:#dee5df }
+.ca-map-landmark[data-ca-landmark="forest"] { --lm-ink:#265744; --lm-line:#173f32; --lm-wash:#d6e2bf }
+.ca-map-landmark[data-ca-landmark="prairie"] { --lm-ink:#765020; --lm-line:#583a1b; --lm-wash:#f1dca3 }
+.ca-map-landmark[data-ca-landmark="wetland"] { --lm-ink:#4b612d; --lm-line:#324723; --lm-wash:#e0e6af }
+.ca-map-landmark[data-ca-landmark="river"] { --lm-ink:#28627b; --lm-line:#1c465e; --lm-wash:#cce6e4 }
+.ca-landmark-imprint { fill:var(--lm-line) }
+.ca-landmark-rim { fill:#fff8e4; stroke:var(--lm-line); stroke-width:1.1; stroke-linejoin:round }
+.ca-landmark-inlay { fill:var(--lm-wash); stroke:var(--lm-ink); stroke-width:.8; stroke-linejoin:round }
+.ca-landmark-symbol { fill:var(--lm-ink); stroke-linecap:round; stroke-linejoin:round }
+.ca-landmark-cut { fill:#fff8e4 }
+.ca-landmark-detail { fill:none; stroke:var(--lm-ink); stroke-width:1.25 }
+.ca-landmark-pulse { fill:none; stroke:#fff3ba; stroke-width:2.25; stroke-linejoin:round; opacity:0 }
+
+.ca-map-focus { visibility:hidden; pointer-events:none; fill:none; stroke-linejoin:round }
+.ca-map-focus-paper { stroke:#fff8d9; stroke-width:5.8 }
+.ca-map-focus-ink { stroke:#234535; stroke-width:2.6 }
+.ca-map-frame [data-ca-map-action]:focus-visible > .ca-map-focus,
+.ca-map-frame [data-ca-map-action]:active > .ca-map-focus { visibility:visible }
+
+@media (prefers-reduced-motion:no-preference) {
+ .ca-world[data-motion="on"] .ca-map-landmark[data-new] .ca-landmark-pulse {
+  animation:ca-landmark-stamp .29s ease-out both;
+ }
+ @keyframes ca-landmark-stamp { 0%{opacity:.08} 32%{opacity:.92} 100%{opacity:0} }
+}

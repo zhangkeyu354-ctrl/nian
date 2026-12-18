@@ -1,0 +1,64 @@
+/* The expansion follows the existing paper field guide: compact, readable, never on top of the map. */
+.ca-landmark-setup .ca-setup-head > div {display:grid;gap:1px}
+.ca-landmark-setup .ca-setup-head small {font-size:10px;line-height:1.25;letter-spacing:.045em}
+.ca-landmark-setup .ca-setup-status {padding:5px 7px;border-inline-start:3px solid #bc8950;border-radius:0 6px 6px 0;background:#f0ead5}
+.ca-landmark-setup .ca-setup-status strong {font-size:14px}
+.ca-setup-tiles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ca-world .ca-setup-tile {min-height:74px;display:grid;justify-items:center;align-content:center;gap:1px;padding:3px 2px;border-radius:9px;border-color:#b4ba9f;background:#f3ebd7;text-align:center}
+.ca-world .ca-setup-tile:disabled {color:#485c4a;background:#ede9d8}
+.ca-setup-tile svg {width:37px;height:37px;display:block}
+.ca-setup-tile b {font-size:11px;line-height:1.15}
+.ca-setup-tile small {font-size:10px;line-height:1.15;color:#53694e}
+.ca-world .ca-setup-guide {font-size:12px;color:#526854}
+.ca-setup-kept {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;background:#f0ead6;padding:4px 7px;border-radius:9px}
+.ca-setup-kept svg {width:40px;height:40px}
+.ca-setup-kept span {display:grid;gap:2px}
+.ca-setup-kept b {font-size:13px;line-height:1.15}
+.ca-setup-kept small {font-size:11px;line-height:1.15;color:#526854}
+.ca-world .ca-setup-actions button {min-height:44px;flex:1 1 auto;padding-inline:8px}
+@media (min-width:900px) {
+ .ca-world .ca-setup-tile {min-height:96px}
+ .ca-setup-tile svg {width:47px;height:47px}
+}
+@media (max-height:540px) and (orientation:landscape) {
+ .ca-landmark-setup .ca-field {align-self:stretch}
+}
+
+.ca-field-keys {display:flex;flex:none;align-items:center;gap:4px}
+.ca-world .ca-field-keys > button {min-height:44px;min-width:44px;padding-inline:8px!important}
+.ca-world .ca-field-keys > [data-ready] {color:#5f361d;background:#f2dab0;border-color:#bd8959}
+.ca-landmark-draft {display:flex;align-items:center;gap:5px;color:#634524;font-size:12px;line-height:1.28}
+.ca-landmark-draft .ca-landmark-stamp {width:21px;height:21px}
+.ca-landmark-draft b {color:#5a341f}
+.ca-landmark-book {display:grid;gap:12px}
+.ca-landmark-note {display:grid;gap:5px;background:#f1ead4;border-inline-start:3px solid #ba8650;border-radius:0 8px 8px 0;padding:8px 10px;color:#3d5747;font-size:13px}
+.ca-landmark-note b {color:#603b23}
+.ca-sheet .ca-landmark-note button {justify-self:start;min-height:44px;padding-inline:10px;font-weight:750;font-size:13px}
+.ca-landmark-set {display:grid;gap:5px}
+.ca-sheet .ca-landmark-set h3 {display:flex;align-items:center;justify-content:space-between;gap:8px;color:#344f3f;font:760 15px/1.28 system-ui,sans-serif}
+.ca-landmark-set h3 small {color:#51664f;font:650 11px/1.25 system-ui,sans-serif}
+.ca-landmark-card,.ca-sheet button.ca-landmark-card {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:58px;padding:6px 9px;border:1px solid #c2c3a5;border-radius:9px;background:#fbf6e6;text-align:left}
+.ca-sheet button.ca-landmark-card:hover:not(:disabled) {background:#e9ecd5}
+.ca-sheet button.ca-landmark-card:disabled {opacity:.68}
+.ca-landmark-card > span {display:grid;gap:2px}
+.ca-landmark-card b {font-size:14px;line-height:1.2;color:#294d3e}
+.ca-landmark-card small {font-size:12px;line-height:1.3;color:#50654f}
+.ca-landmark-card i {font:780 12px/1 system-ui,sans-serif;color:#634123;padding:6px 5px;border-radius:4px;background:#efe1c4}
+.ca-landmark-collected {border-block-end:1px solid #cccaab;padding-bottom:9px}
+.ca-landmark-stamp {display:block;flex:none;width:36px;height:36px;color:#37654a;--stamp-wash:#dedfba}
+.ca-landmark-stamp[data-land="mountain"] {color:#724934;--stamp-wash:#e9d6b4}
+.ca-landmark-stamp[data-land="prairie"] {color:#776020;--stamp-wash:#f3e0a4}
+.ca-landmark-stamp[data-land="wetland"] {color:#326355;--stamp-wash:#d4e6c8}
+.ca-landmark-stamp[data-land="river"] {color:#315f70;--stamp-wash:#d0e4df}
+.ca-stamp-bed {fill:#faf1d4;stroke:currentColor;stroke-width:1.2}
+.ca-stamp-inset {fill:var(--stamp-wash)}
+.ca-stamp-sign {fill:currentColor}
+@media(max-width:690px) and (orientation:portrait) {
+  .ca-desk[data-ca-expansion] .ca-field {gap:5px}
+  .ca-landmark-draft {font-size:11px}
+  .ca-landmark-book {gap:8px}
+  .ca-landmark-card,.ca-sheet button.ca-landmark-card {min-height:54px;gap:6px;padding:5px 7px}
+  .ca-landmark-card .ca-landmark-stamp {width:30px;height:30px}
+}
+.ca-desk[data-ca-landmark-draft] [data-ca-ghost] .ca-map-landmark {opacity:.78}
+.ca-desk[data-ca-landmark-draft] [data-ca-ghost] .ca-map-landmark .ca-landmark-rim {stroke-dasharray:2 1}

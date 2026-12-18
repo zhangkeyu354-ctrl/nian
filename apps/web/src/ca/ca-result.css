@@ -200,6 +200,78 @@
 .ca-chronicle .ca-score-list > details[open] > summary .ca-result-chevron {
   transform: rotate(180deg);
 }
+/* The field ledger separates a physical site and its scoring credit, without adding nested cards. */
+.ca-chronicle .ca-result-landmarks {
+  margin: 4px 0 12px;
+  border-block: 1px solid #c8cbb0;
+  padding: 2px 0 8px;
+}
+.ca-chronicle .ca-result-landmarks .ca-result-subhead {
+  min-height: 38px;
+}
+.ca-chronicle .ca-result-landmark-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.ca-chronicle .ca-result-landmark-name > small,
+.ca-chronicle .ca-result-landmark-note {
+  color: var(--result-mute);
+  font-size: 12px;
+}
+.ca-chronicle .ca-result-landmarks .ca-result-landmark-note {
+  margin: 1px 0 7px;
+  line-height: 1.48;
+}
+.ca-chronicle .ca-result-landmark-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 15px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.ca-chronicle .ca-result-landmark-list > li {
+  display: grid;
+  grid-template-columns: 13px minmax(0, 1fr) minmax(48px, auto);
+  gap: 7px;
+  align-items: start;
+  border-top: 1px solid #e4e2ce;
+  padding: 8px 3px 7px;
+  min-height: 52px;
+}
+.ca-chronicle .ca-result-landmark-list > li > i {
+  display: block;
+  width: 12px;
+  height: 13px;
+  margin-top: 3px;
+  border: 1px solid #728578;
+  clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%);
+}
+.ca-chronicle .ca-result-landmark-copy > b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ca-chronicle .ca-result-landmark-copy > p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--result-rule);
+}
+.ca-chronicle .ca-result-landmark-score {
+  color: #254b35;
+  white-space: nowrap;
+  text-align: right;
+  display: grid;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.ca-chronicle .ca-result-landmark-score strong { font-size: 15px; }
+.ca-chronicle .ca-result-landmark-score small { font-size: 11px; }
+.ca-chronicle .ca-result-landmark-score > span { color: var(--result-mute); font-size: 11px; }
+.ca-chronicle .ca-result-landmark-score[data-virtual] strong,
+.ca-chronicle .ca-result-landmark-score[data-virtual] > span { color: #765122; }
 .ca-chronicle .ca-result-detail {
   padding: 0 clamp(10px, 1.8vw, 17px) 13px;
 }
@@ -331,6 +403,17 @@
   clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%);
 }
 .ca-chronicle .ca-result-terrain > span[data-plus] { color: #765122; }
+.ca-chronicle .ca-result-land-list[data-landmarks] :is(.ca-result-land-label, button.ca-result-terrain) {
+  grid-template-columns: minmax(0, 1fr) minmax(35px, .58fr) minmax(55px, .81fr) minmax(35px, .58fr) 15px;
+  column-gap: 4px;
+}
+.ca-chronicle .ca-result-land-list[data-landmarks] :is(.ca-result-land-label, button.ca-result-terrain) > span {
+  white-space: nowrap;
+}
+.ca-chronicle .ca-result-corridor-credit[data-plus] {
+  color: #765122;
+  font-weight: 800;
+}
 .ca-chronicle .ca-result-terrain > span > small { color: var(--result-mute); font-size: 11px; }
 .ca-chronicle .ca-result-cones {
   display: grid;
@@ -401,6 +484,7 @@
   .ca-chronicle .ca-result-hero > div { width: 73%; padding: 12px 13px; }
   .ca-chronicle .ca-result-label > div { gap: 3px 8px; }
   .ca-chronicle .ca-result-explain { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .ca-chronicle .ca-result-landmark-list { grid-template-columns: minmax(0, 1fr); }
   .ca-chronicle .ca-result-land { border-top: 1px solid var(--result-line); }
   .ca-chronicle .ca-score-list > details > summary { grid-template-columns: 49px minmax(0, 1fr) minmax(46px, auto) 14px; gap: 7px; padding-inline: 8px; }
 }
@@ -435,6 +519,7 @@
   .ca-chronicle .ca-result-tie { grid-column: 2; grid-row: 3; }
   .ca-chronicle .ca-result-footer { grid-column: 2; grid-row: 4; }
   .ca-chronicle .ca-result-explain { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .ca-chronicle .ca-result-landmark-list { grid-template-columns: minmax(0, 1fr); }
   .ca-chronicle .ca-result-land { border-top: 1px solid var(--result-line); }
 }
 @media (prefers-reduced-motion: reduce) {

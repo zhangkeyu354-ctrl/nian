@@ -1,5 +1,8 @@
 import {ANIMALS,HABITATS,type Animal,type Letter,type Habitat,type Cell,type Point,type CaPlayer,type CaConfig,type Score} from './types.ts';
-import {key,neighbor,neighbors,distance,groups,edge} from './hex.ts';
+import {key,neighbor,neighbors,distance,groups} from './hex.ts';
+import {corridorGroups,scoreLandmarks} from './landmark-scoring.ts';
+import {scoreExtraWildlife} from './extra-wildlife.ts';
+import {bestDisjoint} from './scoring-packing.ts';
 
 function record<K extends string,T>(keys:readonly K[],fn:(key:K)=>T):Record<K,T>{
   return Object.fromEntries(keys.map(k=>[k,fn(k)])) as Record<K,T>;
@@ -7,33 +10,8 @@ function record<K extends string,T>(keys:readonly K[],fn:(key:K)=>T):Record<K,T>
 const sum=(numbers:number[])=>numbers.reduce((n,v)=>n+v,0);
 const at=(values:readonly number[],n:number)=>values[Math.min(n,values.length-1)];
 const size=(mask:number):number=>{let x=mask,c=0;while(x){x&=x-1;c++;}return c;};
-type Pattern={mask:number;points:number};
-/** Exact disjoint maximum, not a greedy longest-line/nearest-mate heuristic.
- * A player places at most 20 discs in a normal game. Pick a disc, either skip it
- * or choose any valid formation containing it, then memoize remaining discs. */
-function bestDisjoint(n:number,choices:Map<number,number>):number{
-  if(n>20) throw Error('动物数量超出本体上限');
-  const byDisc:Pattern[][]=Array.from({length:n},()=>[]);
-  for(const [mask,points] of choices){
-    if(points<=0) continue;
-    for(let i=0;i<n;i++) if(mask&(1<<i)) byDisc[i].push({mask,points});
-  }
-  const cache=new Map<number,number>([[0,0]]);
-  function visit(remaining:number):number{
-    const saved=cache.get(remaining);
-    if(saved!==undefined) return saved;
-    const bit=remaining&-remaining, i=31-Math.clz32(bit);
-    let best=visit(remaining^bit);
-    for(const {mask,points} of byDisc[i]){
-      if((mask&remaining)===mask) best=Math.max(best,points+visit(remaining^mask));
-    }
-    cache.set(remaining,best); return best;
-  }
-  return visit((1<<n)-1);
-}
 export function habitatScore(board:Cell[]):Record<Habitat,number>{
-  return record(HABITATS,h=>Math.max(0,...groups(board.filter(c=>c.tile.edges.includes(h)),
-    (from,d,to)=>edge(from,d)===h&&edge(to,(d+3)%6)===h).map(g=>g.length)));
+  return record(HABITATS,h=>Math.max(0,...corridorGroups(board,h).map(g=>g.length)));
 }
 const singles=(board:Cell[],animal:Animal)=>board.filter(c=>c.animal===animal);
 function bears(cells:Cell[],letter:Letter):number{
@@ -125,6 +103,7 @@ function foxes(cells:Cell[],letter:Letter,idx:Map<string,Cell>):number{
 export function wildlifeScore(board:Cell[],animal:Animal,letter:Letter,mode:CaConfig['mode']='standard'):number{
   const cells=singles(board,animal);
   if(mode==='family') return sum(groups(cells).map(g=>at([0,2,5,9],g.length)));
+  if(letter==='E'||letter==='F'||letter==='G') return scoreExtraWildlife(board,animal,letter);
   if(animal==='bear') return bears(cells,letter);
   if(animal==='elk') return elk(cells,letter);
   const idx=new Map(board.map(c=>[key(c),c]));
@@ -144,14 +123,28 @@ export function majorityBonuses(counts:number[]):number[]{
   }
   return awards;
 }
-export function scoreGame(players:CaPlayer[],cards:Record<Animal,Letter>,mode:CaConfig['mode'],familyMajority=true):Score[]{
-  const scores:Score[]=players.map(p=>({seatId:p.seatId,nature:p.nature,wildlife:record(ANIMALS,a=>wildlifeScore(p.board,a,cards[a],mode)),
-    corridors:habitatScore(p.board),majorities:record(HABITATS,()=>0),total:0}));
+export function scoreGame(
+  players:CaPlayer[],cards:Record<Animal,Letter>,mode:CaConfig['mode'],familyMajority=true,
+  usingLandmarks=players.some(p=>p.board.some(c=>c.landmark)),
+):Score[]{
+  const scores:Score[]=players.map(p=>{
+    const score:Score={seatId:p.seatId,nature:p.nature,wildlife:record(ANIMALS,a=>wildlifeScore(p.board,a,cards[a],mode)),
+      corridors:habitatScore(p.board),majorities:record(HABITATS,()=>0),total:0};
+    if(usingLandmarks){
+      const {breakdown,corridorBonuses}=scoreLandmarks(p.board);
+      score.landmarks=breakdown;
+      score.corridorBonuses=corridorBonuses;
+    }
+    return score;
+  });
   for(const h of HABITATS){
-    const bonus=mode==='family'&&!familyMajority?scores.map(()=>0):majorityBonuses(scores.map(s=>s.corridors[h]));
+    const bonus=mode==='family'&&!familyMajority?scores.map(()=>0):
+      majorityBonuses(scores.map(s=>s.corridors[h]+(s.corridorBonuses?.[h]??0)));
     scores.forEach((s,i)=>{s.majorities[h]=bonus[i];});
   }
-  for(const s of scores) s.total=sum(Object.values(s.wildlife))+sum(Object.values(s.corridors))+sum(Object.values(s.majorities))+s.nature;
+  for(const s of scores)
+    s.total=sum(Object.values(s.wildlife))+sum(Object.values(s.corridors))+sum(Object.values(s.majorities))+s.nature+
+      sum(Object.values(s.corridorBonuses??{}))+sum(s.landmarks?.map(r=>r.points)??[]);
   return scores;
 }
 export function winningSeats(scores:Score[]):string[]{

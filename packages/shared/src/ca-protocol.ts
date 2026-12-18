@@ -6,12 +6,14 @@ export const CA_EVENTS = {
   update: "ca:view", leave: "ca:leave", closed: "room:dissolved:ca", detached: "ca:detached",
 } as const;
 export const CA_LIMITS = { min: 1, max: 4 } as const;
+export const CA_EXPANSION_MAX = 6;
 export const CA_OFFLINE_MS = 90_000;
 export const CA_VOTE_MS = 60_000;
 export const CA_ONLINE_REPLY_MS = 20_000;
 
 export type CaCommand =
   | { type: "START"; options?: CaConfig }
+  | { type: "SET_CONFIG"; options: CaConfig }
   | { type: "ACT"; input: CaAction }
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT" | "KICK_OFFLINE" | "TRANSFER"; playerId: string }
@@ -47,10 +49,15 @@ export interface CaRoomView {
   phase: "waiting" | "playing" | "finished";
   hostId: string | null;
   seats: CaSeatView[];
+  seatLimit: number; // Pending/active mode: four without expanded habitat tiles, six with them.
   me: number; // -1 is an unseated viewer
   config: CaConfig;
-  readyToDeal: boolean;
+  readyToDeal: boolean; // Base stock readiness, independent of optional expansion flags.
   catalogNotice?: string;
+  expansionReady: boolean;
+  expansionNotice?: string;
+  expansionWildlifeReady: boolean;
+  expansionWildlifeNotice?: string;
   startGate: { minimum: number; online: number; absent: number; ready: boolean } | null;
   info: CaView | null;
   turn: number | null; // active index in seats, not the game turn number

@@ -5,11 +5,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
-  ANIMALS, applyAction, chooseAutoAction, createGame, publicView, validateCatalog,
+  ANIMALS, BASE_LETTERS, LETTERS, applyAction, chooseCaAutoAction, createGame, publicView, validateCatalog, validateExpansionCatalog,
   type CaAction, type CaConfig, type CaState, type CaView, type Catalog,
 } from "../../../packages/shared/src/ca/engine.ts";
+import type { LandmarkExpansionCatalog } from "../../../packages/shared/src/ca/landmark-types.ts";
 import {
-  CA_EVENTS as E, CA_LIMITS, CA_OFFLINE_MS, CA_VOTE_MS, CA_ONLINE_REPLY_MS,
+  CA_EVENTS as E, CA_LIMITS, CA_EXPANSION_MAX, CA_OFFLINE_MS, CA_VOTE_MS, CA_ONLINE_REPLY_MS,
   type CaCommand, type CaLastPlacement, type CaRoomView, type CaSeatView, type CaTakeoverNotice, type CaTakeoverVote,
 } from "../../../packages/shared/src/ca-protocol.ts";
 import { onEngineClose } from "./engine-close.ts";
@@ -23,6 +24,13 @@ const CODE = /^[A-HJ-NP-Z2-9]{4}$/;
 const FIRST_CARDS = { bear: "A", elk: "A", salmon: "A", hawk: "A", fox: "A" } as const;
 const DEFAULT: CaConfig = { mode: "standard", cards: FIRST_CARDS };
 const STOCK_NOTICE = "基础版栖息地与起始板块尚未核对齐全，暂不能开局（CHECK_REQUIRED）。";
+const EXPANSION_NOTICE = "官方扩展组件尚未核齐，暂不能开启地标或扩展地块（CHECK_REQUIRED）。";
+const WILDLIFE_NOTICE = "扩展动物计分卡尚未开放（CHECK_REQUIRED）。";
+const usesExpansionStock = (config: CaConfig) => config.landmarks === true || config.expansionTiles === true;
+const configuredLimit = (config: CaConfig) => usesExpansionStock(config) ? CA_EXPANSION_MAX : CA_LIMITS.max;
+type ExpansionSupport = Readonly<{ catalog: LandmarkExpansionCatalog | null; wildlife: boolean }>;
+const NO_EXPANSION: ExpansionSupport = { catalog: null, wildlife: false };
+const inKeystoneSetup = (view: CaView | null) => view?.landmarks?.setupTiles != null;
 export const CA_BOT_MS = 700, CA_HOST_MS = 45_000;
 const rng = () => randomInt(0x100000000) / 0x100000000;
 type Player = { id: string; name: string; token: string | null; bot?: true; managed?: true };
@@ -33,7 +41,12 @@ type File = {
   vote?: CaTakeoverVote; takeoverNotice?: CaTakeoverNotice;
   lastPlacement?: CaLastPlacement;
 };
-type Options = { maxRooms: number; idleMs: number; clock?: () => number; parentFor?: (code: string) => string | undefined };
+type Options = {
+  maxRooms: number; idleMs: number; clock?: () => number;
+  parentFor?: (code: string) => string | undefined;
+  /** Independent, trusted rollout switch for the 15 verified expansion wildlife scoring cards. */
+  allowExpansionWildlife?: boolean;
+};
 const cleanCode = (v: unknown) => typeof v === "string" ? v.trim().toUpperCase() : "";
 const object = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const integer = (x: unknown, min: number, max = Number.MAX_SAFE_INTEGER): x is number =>
@@ -57,17 +70,26 @@ const credentials = (p: Player) => {
   return { playerId: p.id, token: p.token };
 };
 function configFrom(raw: unknown): CaConfig {
+  const flags = ["landmarks", "expansionTiles", "expansionWildlife"] as const;
   need(object(raw) && (raw.mode === "standard" || raw.mode === "family") &&
-    Object.keys(raw).every(k => ["mode", "cards", "familyMajority"].includes(k)), "玩法设置无效");
+    Object.keys(raw).every(k => ["mode", "cards", "familyMajority", ...flags].includes(k)), "玩法设置无效");
+  need(flags.every(k => raw[k] === undefined || typeof raw[k] === "boolean"), "扩展玩法设置无效");
   need(raw.familyMajority === undefined || typeof raw.familyMajority === "boolean", "家庭版奖励选项无效");
   const out: CaConfig = { mode: raw.mode, ...(raw.mode === "standard" ? { cards: { ...FIRST_CARDS } } : {}) };
   if (raw.familyMajority !== undefined) out.familyMajority = raw.familyMajority;
+  for (const k of flags) if (typeof raw[k] === "boolean") out[k] = raw[k];
+  if (out.landmarks) out.expansionTiles = true; // Official Landmarks stock includes the expansion tiles.
   if (raw.cards !== undefined) {
+    const letters = out.expansionWildlife ? LETTERS : BASE_LETTERS;
     need(object(raw.cards) && Object.entries(raw.cards).every(([a, v]) =>
-      ["bear", "elk", "salmon", "hawk", "fox"].includes(a) && typeof v === "string" && ["A", "B", "C", "D"].includes(v)), "动物计分卡无效");
+      ANIMALS.some(x => x === a) && letters.some(letter => letter === v)), "动物计分卡无效");
     out.cards = { ...out.cards, ...raw.cards } as CaConfig["cards"];
   }
   return out;
+}
+function checkExpansion(config: CaConfig, expansion: ExpansionSupport) {
+  need(!usesExpansionStock(config) || expansion.catalog, EXPANSION_NOTICE);
+  need(!config.expansionWildlife || expansion.wildlife, WILDLIFE_NOTICE);
 }
 function moveFrom(raw: unknown): CaAction {
   need(object(raw), "请选择当前可做的行动");
@@ -77,13 +99,21 @@ function moveFrom(raw: unknown): CaAction {
       raw.indices.every(i => integer(i, 0, 3)) && new Set(raw.indices).size === raw.indices.length, "要替换的标记位置无效");
     return { type: "refresh", indices: [...raw.indices] };
   }
-  const coord = (x: unknown) => integer(x, -64, 64); // 20 placements can never approach this envelope.
-  const pos = raw.wildlifeAt;
+  const coord = (x: unknown): x is number => integer(x, -64, 64);
+  if (raw.type === "setup-keystone") {
+    need(integer(raw.tileIndex, 0, CA_EXPANSION_MAX - 1) && coord(raw.q) && coord(raw.r) &&
+      integer(raw.rotation, 0, 5), "起始原生板块、落点或方向无效");
+    return { type: "setup-keystone", tileIndex: raw.tileIndex, q: raw.q, r: raw.r, rotation: raw.rotation };
+  }
+  const pos = raw.wildlifeAt, landmarkCardId = raw.landmarkCardId;
   need(raw.type === "place" && integer(raw.tileIndex, 0, 3) && integer(raw.tokenIndex, 0, 3) &&
     coord(raw.q) && coord(raw.r) && integer(raw.rotation, 0, 5) &&
-    (pos === null || (object(pos) && coord(pos.q) && coord(pos.r))), "板块、方向或动物位置无效");
-  return { type: "place", tileIndex: raw.tileIndex, tokenIndex: raw.tokenIndex, q: raw.q as number, r: raw.r as number,
-    rotation: raw.rotation, wildlifeAt: pos === null ? null : { q: pos.q as number, r: pos.r as number } };
+    (pos === null || (object(pos) && coord(pos.q) && coord(pos.r))) &&
+    (landmarkCardId === undefined || (typeof landmarkCardId === "string" && landmarkCardId.length > 0 && landmarkCardId.length <= 96)),
+    "板块、方向、动物位置或地标计分卡无效");
+  return { type: "place", tileIndex: raw.tileIndex, tokenIndex: raw.tokenIndex, q: raw.q, r: raw.r,
+    rotation: raw.rotation, wildlifeAt: pos === null ? null : { q: pos.q as number, r: pos.r as number },
+    ...(landmarkCardId !== undefined ? { landmarkCardId } : {}) };
 }
 
 const otherHumans = (players: readonly Player[], target: string) => players.filter(p => !p.bot && p.id !== target);
@@ -96,8 +126,8 @@ function copyPlacement({ match, turn, seatId, tileId, tileIndex, tokenIndex, ani
 function validate(file: File, code: string) {
   need(file?.game === "cascadia" && file.schema === 1 && CODE.test(code) && file.code === code &&
     typeof file.party === "boolean" && Number.isFinite(file.updatedAt) && integer(file.match, 0) &&
-    integer(file.version, 0) && Array.isArray(file.players) && file.players.length <= CA_LIMITS.max, "房间存档无效");
-  configFrom(file.config);
+    integer(file.version, 0) && Array.isArray(file.players), "房间存档无效");
+  need(file.players.length <= configuredLimit(configFrom(file.config)), "房间存档人数与玩法不符");
   const ps = file.players;
   let human = true;
   const tokens = new Set<string>();
@@ -163,18 +193,20 @@ export class CaRoom {
   readonly connections = new Map<string, Set<string>>();
   lastPresence: number;
   private readonly offlineSince = new Map<string, number>();
-  private timer?: { seat: number; match: number; turn: number; source: "bot" | "timeout" | "managed"; ends: number };
+  private timer?: { seat: number; match: number; turn: number; setup: boolean; source: "bot" | "timeout" | "managed"; ends: number };
   private hostAway?: { id: string; since: number };
-  private idleClock?: { match: number; turn: number; seatId: string; since: number };
+  private idleClock?: { match: number; turn: number; setup: boolean; seatId: string; since: number };
   private memo?: { state: CaState; info: CaView };
 
   constructor(public file: File, private persist: (f: File) => void,
-    readonly catalog: Catalog | null, readonly clock: () => number) {
+    readonly catalog: Catalog | null, readonly clock: () => number,
+    private readonly expansion: ExpansionSupport = NO_EXPANSION) {
     validate(file, file.code);
     this.lastPresence = file.updatedAt;
     this.observe();
   }
   get code() { return this.file.code; }
+  get seatLimit() { return this.expansion.catalog ? configuredLimit(this.file.config) : CA_LIMITS.max; }
   get info(): CaView | null {
     const s = this.file.state;
     if (!s) return null;
@@ -217,15 +249,16 @@ export class CaRoom {
     if (!f.party && f.hostId && !this.online(f.hostId)) {
       if (this.hostAway?.id !== f.hostId) this.hostAway = { id: f.hostId, since: now };
     } else this.hostAway = undefined;
-    const t = this.info?.turn;
+    const view = this.info, t = view?.turn, setup = inKeystoneSetup(view);
     if (!active || t === undefined) this.idleClock = undefined;
-    else if (this.idleClock?.match !== f.match || this.idleClock.turn !== t || this.idleClock.seatId !== active.id)
-      this.idleClock = { match: f.match, turn: t, seatId: active.id, since: now };
+    else if (this.idleClock?.match !== f.match || this.idleClock.turn !== t || this.idleClock.setup !== setup || this.idleClock.seatId !== active.id)
+      this.idleClock = { match: f.match, turn: t, setup, seatId: active.id, since: now };
     const staffed = f.players.some(p => !p.bot && this.online(p.id));
     if (i === null || !active || t === undefined || !staffed || (!active.bot && !active.managed && this.online(active.id))) { this.timer = undefined; return; }
     const source = active.bot ? "bot" : active.managed ? "managed" : "timeout";
-    if (this.timer?.seat !== i || this.timer.match !== f.match || this.timer.turn !== t || this.timer.source !== source)
-      this.timer = { seat: i, match: f.match, turn: t, source, ends: now + (source === "timeout" ? CA_OFFLINE_MS : CA_BOT_MS) };
+    // The last reverse-order draft often has the same actor and turn number as the first regular turn.
+    if (this.timer?.seat !== i || this.timer.match !== f.match || this.timer.turn !== t || this.timer.setup !== setup || this.timer.source !== source)
+      this.timer = { seat: i, match: f.match, turn: t, setup, source, ends: now + (source === "timeout" ? CA_OFFLINE_MS : CA_BOT_MS) };
   }
 
   private endVote(f: File, kind: Exclude<CaTakeoverNotice["kind"], "managed" | "resumed">, now: number, by?: string) {
@@ -295,9 +328,9 @@ export class CaRoom {
     const timer = this.timer, s = this.file.state;
     if (s && timer && now >= timer.ends) {
       const p = this.file.players[timer.seat];
-      // A legally placed tile and token (or legal discard) is one complete turn. No two-step bot ownership.
-      const action = chooseAutoAction(this.info!);
-      need(action.type === "place", "当前没有可代打的完整回合");
+      // Setup drafts and ordinary turns are both atomic, but must never share a timeout.
+      const action = chooseCaAutoAction(this.info!);
+      need(action.type === (timer.setup ? "setup-keystone" : "place"), "当前没有可代打的完整操作");
       this.change(f => {
         this.applyGameMove(f, p.id, action);
         if (f.state!.phase === "ended") delete f.vote;
@@ -312,7 +345,7 @@ export class CaRoom {
     const clean = nick(name), p = makePlayer(clean);
     need(!this.file.players.some(s => seatName(s.name) === seatName(clean)), "昵称已有人使用");
     this.change(f => {
-      if (f.players.length >= CA_LIMITS.max) {
+      if (f.players.length >= this.seatLimit) {
         need(f.players.at(-1)?.bot, "座位已满");
         f.players.pop(); // A newcomer replaces a bot before the game starts.
       }
@@ -362,8 +395,17 @@ export class CaRoom {
           need(host && waiting && f.players.every(s => s.bot || this.online(s.id)), "只有在座房主可在全员在线时开局");
           need(this.catalog, STOCK_NOTICE);
           f.config = configFrom(command.options === undefined ? f.config : command.options);
-          f.state = createGame(f.players.map(s => s.id), f.config, this.catalog, rng);
+          checkExpansion(f.config, this.expansion);
+          need(f.players.length <= configuredLimit(f.config), "5–6 人开局必须开启扩展地块或地标玩法");
+          f.state = createGame(f.players.map(s => s.id), f.config, this.catalog, rng, this.expansion.catalog ?? undefined);
           f.match++; delete f.systemMove; delete f.vote; delete f.takeoverNotice; delete f.lastPlacement; break;
+        case "SET_CONFIG": {
+          need(host && waiting, "只有房主能在候场调整玩法");
+          const cfg = configFrom(command.options);
+          checkExpansion(cfg, this.expansion);
+          need(f.players.length <= configuredLimit(cfg), "请先将座位减至四席，再关闭扩展地块");
+          f.config = cfg; break;
+        }
         case "ACT":
           need(this.phase === "playing" && f.state && this.info?.activeSeatId === p.id, "还没轮到你");
           this.applyGameMove(f, p.id, moveFrom(command.input));
@@ -422,7 +464,7 @@ export class CaRoom {
           break;
         }
         case "ADD_BOT":
-          need(waiting && host && f.players.length < CA_LIMITS.max, "房主只能在候场有空位时加入人机");
+          need(waiting && host && f.players.length < this.seatLimit, "房主只能在候场有空位时加入人机");
           f.players.push(botSeat(f.players)); break;
         case "REMOVE_BOT":
           need(waiting && host && f.players.some(s => s.bot && s.id === command.playerId), "没有可移除的人机座位");
@@ -471,8 +513,12 @@ export class CaRoom {
     const absent = seats.filter(s => !s.online).length, now = this.clock();
     const vote = p && f.vote && !this.voteInterruption(f.vote, now) ? f.vote : undefined;
     return {
-      code: f.code, version: f.version, match: f.match, party: f.party, phase: this.phase, seats, hostId: f.hostId, me,
+      code: f.code, version: f.version, match: f.match, party: f.party, phase: this.phase, seats, seatLimit: this.seatLimit, hostId: f.hostId, me,
       config: f.config, readyToDeal: !!this.catalog, ...(!this.catalog ? { catalogNotice: STOCK_NOTICE } : {}),
+      expansionReady: !!this.catalog && !!this.expansion.catalog,
+      ...(!this.expansion.catalog ? { expansionNotice: EXPANSION_NOTICE } : {}),
+      expansionWildlifeReady: !!this.catalog && this.expansion.wildlife,
+      ...(!this.expansion.wildlife ? { expansionWildlifeNotice: WILDLIFE_NOTICE } : {}),
       startGate: this.phase === "waiting" ? {
         minimum: CA_LIMITS.min, online: seats.filter(s => !s.bot && s.online).length, absent,
         ready: !!this.catalog && p?.id === f.hostId && absent === 0 && seats.length >= CA_LIMITS.min,
@@ -488,9 +534,18 @@ export class CaRoom {
 }
 
 /** catalog=null is deliberate: an unresolved manifest cannot be replaced by a generated deck. */
-export function attachCascadia(io: Server, directory: string, opts: Options, catalog: Catalog | null) {
-  // A malformed future data update may disable this game's Start button, never the other site rooms.
+export function attachCascadia(io: Server, directory: string, opts: Options, catalog: Catalog | null,
+  expansionCatalog: LandmarkExpansionCatalog | null = null) {
+  // A malformed future data update may disable a feature, never the other site rooms.
   if (catalog) try { validateCatalog(catalog); } catch { catalog = null; }
+  if (expansionCatalog) try { validateExpansionCatalog(expansionCatalog); } catch { expansionCatalog = null; }
+  const expansion: ExpansionSupport = { catalog: catalog ? expansionCatalog : null, wildlife: !!catalog && opts.allowExpansionWildlife === true };
+  function settings(raw: unknown = DEFAULT) {
+    const cfg = configFrom(raw);
+    checkExpansion(cfg, expansion);
+    return cfg;
+  }
+  const availableSeatLimit = expansion.catalog ? CA_EXPANSION_MAX : CA_LIMITS.max;
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const rooms = new Map<string, CaRoom>(), clock = opts.clock ?? Date.now;
   const channel = (code: string) => "ca:" + code;
@@ -555,7 +610,9 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
   }
   function create(party: boolean, names: string[], addBots = 0, hostIndex = 0, settings: CaConfig = DEFAULT, replayOnly = false) {
     const clean = names.map(nick), cfg = configFrom(settings);
-    need(clean.length >= 1 && clean.length <= CA_LIMITS.max && integer(addBots, 0, CA_LIMITS.max - clean.length) &&
+    checkExpansion(cfg, expansion);
+    const seatLimit = configuredLimit(cfg);
+    need(clean.length >= 1 && clean.length <= seatLimit && integer(addBots, 0, seatLimit - clean.length) &&
       integer(hostIndex, -1, clean.length - 1) && new Set(clean.map(seatName)).size === clean.length, "人数、昵称或房主不符");
     reserveRoomSlot({ rooms, prune: (age, isBusy, _now, limit) => prune(age, isBusy, clock(), limit) },
       { maxRooms: opts.maxRooms, idleMs: opts.idleMs, isProtected: protectedRoom });
@@ -568,26 +625,40 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
       schema: 1, game: "cascadia", code, party, version: 0, match: 0, updatedAt: clock(), players,
       hostId: players[Math.max(0, hostIndex)].id, config: cfg, state: null, ...(replayOnly ? { replayOnly: true } : {}),
     };
-    const room = new CaRoom(file, persist, catalog, clock);
+    const room = new CaRoom(file, persist, catalog, clock, expansion);
     room.save(); rooms.set(code, room); return { room, seats };
   }
   // Reject a truncated/foreign save rather than publish a board that cannot legally draw to completion.
   // Count stock, not shuffled order; private identities are never included in an acknowledgement.
-  function validStock(s: CaState) {
-    if (!catalog || !Array.isArray(s.deck) || !Array.isArray(s.bag) || !Array.isArray(s.market) ||
+  function validStock(s: CaState, cfg: CaConfig) {
+    const expanded = usesExpansionStock(cfg), landmarks = cfg.landmarks === true, waiting = s.landmarks?.setupTiles;
+    if (!catalog || (expanded && !expansion.catalog) || (cfg.expansionWildlife && !expansion.wildlife) ||
+        !!s.landmarks !== landmarks || !!s.expansionTiles !== expanded || !!s.expansionWildlife !== !!cfg.expansionWildlife ||
+        s.mode !== cfg.mode || (landmarks && waiting === undefined) ||
+        (waiting != null && !Array.isArray(waiting)) ||
+        !Array.isArray(s.deck) || !Array.isArray(s.bag) || !Array.isArray(s.market) ||
         !Array.isArray(s.retiring?.animals) || !Array.isArray(s.retiring?.tiles) || !Array.isArray(s.players) ||
-        s.market.length !== (s.phase === "ended" ? 0 : 4)) return false;
-    const allowed = new Set(catalog.tiles.map(t => t.id));
-    if (!s.players.every(p => Array.isArray(p.board) && integer(p.turns, 0, 20) &&
-        p.board.length === p.turns + 3 && integer(p.nature, 0))) return false;
-    const placed = s.players.flatMap(p => p.board.slice(3));
-    const tiles = s.deck.concat(s.retiring.tiles, s.market.map(m => m.tile), placed.map(c => c.tile));
-    if (tiles.length !== 20 * Math.max(2, s.players.length) + 3 || !tiles.every(t => allowed.has(t.id)) ||
+        s.market.length !== (s.phase === "ended" || waiting != null ? 0 : 4)) return false;
+    if (waiting != null && (s.phase !== "playing" || s.turn !== 1 || !waiting.length || !waiting.every(t => t.keystone))) return false;
+    const allowed = new Set([
+      ...catalog.tiles,
+      ...(expanded ? expansion.catalog!.tiles : []),
+    ].map(t => t.id));
+    if (!s.players.every(p => Array.isArray(p.board) && integer(p.turns, 0, 20) && integer(p.nature, 0) &&
+        (waiting != null ? p.turns === 0 && (p.board.length === 3 || p.board.length === 4) :
+          p.board.length === p.turns + (landmarks ? 4 : 3)))) return false;
+    if (waiting != null && (waiting.length !== s.players.filter(p => p.board.length === 3).length ||
+        !s.players.some(p => p.seatId === s.activeSeatId && p.board.length === 3))) return false;
+    if (s.landmarks && !s.players.some(p => p.seatId === s.landmarks!.firstSeatId)) return false;
+    const placed = s.players.flatMap(p => p.board.slice(3).map(c => c.tile));
+    const tiles = s.deck.concat(s.retiring.tiles, s.market.map(m => m.tile), placed, waiting ?? []);
+    const tileCount = 20 * Math.max(2, s.players.length) + 3 + (landmarks ? s.players.length : 0);
+    if (tiles.length !== tileCount || !tiles.every(t => allowed.has(t.id)) ||
         new Set(tiles.map(t => t.id)).size !== tiles.length) return false;
     const animals = [...s.bag, ...s.retiring.animals, ...s.market.map(m => m.animal),
       ...s.players.flatMap(p => p.board.flatMap(c => c.animal ? [c.animal] : []))];
-    return animals.length === 100 && (["bear", "elk", "salmon", "hawk", "fox"] as const)
-      .every(a => animals.filter(x => x === a).length === 20);
+    const perAnimal = expanded ? 27 : 20;
+    return animals.length === ANIMALS.length * perAnimal && ANIMALS.every(a => animals.filter(x => x === a).length === perAnimal);
   }
   let restored = false;
   function restore() {
@@ -600,8 +671,9 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
         if (statSync(path).size > 1_000_000) continue;
         const f = JSON.parse(readFileSync(path, "utf8")) as File;
         if (f.code !== e.name.slice(0, -5) || !f.players.length || clock() - f.updatedAt >= opts.idleMs ||
-            f.party && !partyOwnsRoom(io, "ca", f.code) || f.state && !validStock(f.state) || rooms.has(f.code)) continue;
-        rooms.set(f.code, new CaRoom(f, persist, catalog, clock));
+            f.players.length > availableSeatLimit || f.party && !partyOwnsRoom(io, "ca", f.code) ||
+            f.state && !validStock(f.state, f.config) || rooms.has(f.code)) continue;
+        rooms.set(f.code, new CaRoom(f, persist, catalog, clock, expansion));
       } catch { /* A damaged/private file cannot publish a partial game or credentials. */ }
     }
   }
@@ -720,7 +792,8 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
     });
     s.on("disconnect", () => { const r = detach(s); if (r && rooms.has(r.code)) broadcast(r); });
   });
-  return { rooms, create, drop, broadcast, restore, prune, tick, close,
+  return { rooms, create, drop, broadcast, restore, prune, tick, close, availableSeatLimit,
+    settings, seatLimitFor(cfg?: CaConfig) { return configuredLimit(settings(cfg)); },
     findOrdinary(code: string) { const r = rooms.get(cleanCode(code)); return !!r && !r.file.party; },
     locate(code: string, token?: string | null) {
       const r = rooms.get(cleanCode(code));

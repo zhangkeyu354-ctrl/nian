@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { CA_EVENTS as E, type CaAck, type CaCommand, type CaRoomView } from "../../../../packages/shared/src/ca-protocol.ts";
+import type { CaAction } from "../../../../packages/shared/src/ca/types.ts";
 import { getNickname, setNickname } from "../nickname.ts";
 import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { roomSyncGuard } from "../room-sync-guard.ts";
 
 export type CaCredentials = { code: string; token: string };
+type CaTableStamp = Pick<CaRoomView, "code" | "match" | "version">;
 export const caHref = (code = "") => "/?game=ca" + (code ? "&room=" + encodeURIComponent(code) : "");
 const CODE = /^[A-HJ-NP-Z2-9]{4}$/;
 const normal = (code: string) => code.trim().toUpperCase();
@@ -175,9 +177,12 @@ export function useCaNet(party?: CaCredentials) {
       out.snapshot.seats.some(s => !s.bot && s.name.trim().toLowerCase() === name.trim().toLowerCase()))) return await doClaim(name);
     return out;
   });
-  const act = (command: CaCommand) => tracked(async () => {
+  const act = (command: CaCommand, from?: CaTableStamp) => tracked(async () => {
     const v = seen.current, who = current.current;
     if (!v || v.me < 0 || !who.token) return fail("请先坐回自己的座位。");
+    // Never apply a click rendered before a new setup picker, market or match.
+    if (from && (from.code !== v.code || from.match !== v.match || from.version !== v.version))
+      return fail("桌面已更新，请按最新状态重试。");
     const isBallot = command.type === "VOTE_KICK" || command.type === "VOTE_NO" || command.type === "CANCEL_VOTE";
     // Tie a click in the vote panel to that specific vote, never to a later proposal.
     const payload = isBallot && command.voteId === undefined && v.vote?.targetId === command.playerId
@@ -186,6 +191,7 @@ export function useCaNet(party?: CaCredentials) {
     if (who === current.current) install(out.snapshot);
     return out;
   });
+  const move = (input: CaAction, from: CaTableStamp) => act({ type: "ACT", input }, from);
   const leave = () => tracked(async () => {
     if (partyMode) return fail("请用派对栏返回。");
     const v = seen.current;
@@ -204,6 +210,6 @@ export function useCaNet(party?: CaCredentials) {
   });
 
   return { socket, code, room, online, busy, error, closed, pendingClaim, duplicateName, create, go, claim,
-    act, leave, dissolve, defaultName: getNickname };
+    act, move, leave, dissolve, defaultName: getNickname };
 }
 export type CaNet = ReturnType<typeof useCaNet>;

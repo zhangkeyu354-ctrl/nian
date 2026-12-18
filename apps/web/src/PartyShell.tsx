@@ -8,6 +8,9 @@ import { MicTest } from "./voice/MicTest.tsx";
 import { SeatReclaimDialog } from "./SeatReclaimDialog.tsx";
 import { useRoomDissolve } from "./RoomDissolve.tsx";
 import { coverSrcAt, useCoverImage } from "./cover-loader.ts";
+import { CA_EXPANSION_MAX, CA_LIMITS } from "../../../packages/shared/src/ca-protocol.ts";
+import type { CaConfig } from "../../../packages/shared/src/ca/types.ts";
+import { CA_DEFAULT_CONFIG, CaRoomSettings, caSeatsFor } from "./ca/CaRoomSettings.tsx";
 import { usePartyVoice } from "./voice/usePartyVoice.ts";
 import { haptic as feelHaptic, useRoomErrorToast } from "./feel/index.ts";
 import "./party.css";
@@ -157,6 +160,8 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [message, setMessage] = useState(""), [spectating, setSpectating] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false), [voiceClosing, setVoiceClosing] = useState(false), [volumes, setVolumes] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<string | null>(null), [addBots, setAddBots] = useState(false);
+  const [caSettings, setCaSettings] = useState<CaConfig>(CA_DEFAULT_CONFIG);
+  const [caLaunchError, setCaLaunchError] = useState("");
   const [connectionEpoch, setConnectionEpoch] = useState(0);
   const [clockNow, setClockNow] = useState(Date.now());
   const [emote, setEmote] = useState("");
@@ -428,8 +433,13 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     starting.current = true; setStartPending(true);
     let bots = addBots ? Math.max(0, game.min - onlineCount) : 0;
     if (game.game === "dbd") bots = onlineCount === 1 && addBots ? 4 : 0;
-    try { const answer = await request("party:start", { code, token, game: game.game, addBots: bots });
-      if (!answer.ok) setError(answer.error ?? "不能开始这款游戏");
+    const ca = game.game === "ca";
+    if (ca) setCaLaunchError("");
+    try { const answer = await request("party:start", { code, token, game: game.game, addBots: bots, ...(ca ? { settings: caSettings } : {}) });
+      if (!answer.ok) {
+        const failed = answer.error ?? "不能开始这款游戏";
+        if (ca) setCaLaunchError(failed); else setError(failed);
+      }
       else { setSelected(game.game); setError(""); }
     } finally { starting.current = false; setStartPending(false); }
   };
@@ -443,7 +453,10 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const copy = () => { const link = location.origin + "/?party=" + code; void copyText(link).then(ok => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2400); } else setManualLink(link); }); };
   const copyCode = () => void copyText(code).then(ok => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2400); } else setManualLink(code); });
   const closeVoice = () => { if (voiceClosing) return; setVoiceClosing(true); window.setTimeout(() => { setVoiceOpen(false); setVoiceClosing(false); }, 220); };
-  const selectGame = (game: GameInfo) => { setSelected(game.game); setAddBots(game.bots && onlineCount < game.min); void request("party:looking", { code, token, game: game.game }); };
+  const selectGame = (game: GameInfo) => {
+    if (game.game === "ca") { setCaSettings(CA_DEFAULT_CONFIG); setCaLaunchError(""); }
+    setSelected(game.game); setAddBots(game.bots && onlineCount < game.min); void request("party:looking", { code, token, game: game.game });
+  };
   const closeGame = () => { setSelected(null); void request("party:looking", { code, token, game: null }); };
   const cancelLaunch = () => {
     if (ekUnsettled && ekInGame) { setEkConfirmCode(ekInGame.code); return; }
@@ -475,6 +488,9 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   useEffect(() => { if (chatOpen && snapshot) setSeenChat(snapshot.chat.length); }, [chatOpen, snapshot?.chat.length]);
   const selectedInfo = snapshot?.games.find(g => g.game === selected);
   const selectedHall = GAMES.find(g => g.id === (selected === "cs" ? "crime-scene" : selected));
+  const caSelected = selectedInfo?.game === "ca";
+  const caExpansionReady = caSelected && selectedInfo.max >= CA_EXPANSION_MAX;
+  const selectedSeats = caSelected ? caSeatsFor(caSettings) : selectedInfo?.max;
   const sortedGames = [...(snapshot?.games ?? [])].sort((a, b) => {
     const score = (g: GameInfo) => onlineCount >= g.min && onlineCount <= g.max ? 0 : g.bots && onlineCount < g.min ? 1 : onlineCount > g.max ? 2 : 3;
     return score(a) - score(b);
@@ -538,7 +554,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     </section></div>; })()}
     {snapshot && !gameMode && <button className={`party-chat-fab${unread ? " has-unread" : ""}`} onClick={() => { setChatOpen(true); setSeenChat(snapshot.chat.length); }} aria-label="派对聊天"><Icon name="chat" size={22} />{unread > 0 && <b key={unread}>{unread > 9 ? "9+" : unread}</b>}</button>}
     {!isolatedDrawing && chatOpen && snapshot && <div className="party-modal-backdrop" onClick={() => setChatOpen(false)}><section className="party-chat party-chat-sheet" role="dialog" aria-label="派对聊天" onClick={e => e.stopPropagation()} {...sheetDrag(() => setChatOpen(false))}><span className="party-grab"/><div className="party-card-head chat"><strong>派对聊天</strong><button className="party-close" onClick={() => setChatOpen(false)} aria-label="关闭聊天"><Icon name="close" size={16} /></button></div><div className="party-messages">{snapshot.chat.map(c => <p key={c.id}><b>{snapshot.members.find(m => m.id === c.memberId)?.name ?? "朋友"}</b>：{c.text}</p>)}</div><form onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={message} onChange={e => setMessage(e.target.value)} maxLength={300} placeholder="说点什么…" /><button>发送</button></form><div className="party-emotes">{["👍", "👏", "😂", "❤️", "😮", "🤔", "🎉", "🙋"].map((emoji, index) => <button key={emoji} onClick={() => void request("party:emote", { code, token, index })}>{emoji}</button>)}</div></section></div>}
-    {entry && briefing === entry.game + entry.code && (() => { const g = GAMES.find(x => x.id === (entry.game === "cs" ? "crime-scene" : entry.game)); return <section className={"party-brief-bar" + (entry.game === "di" ? " di-party-quick-rules" : "")} aria-label="规则速览">{entry.game === "di" && <small className="di-brief-collapsed">已收起规则 · 局内菜单可再看</small>}<details><summary>规则速览</summary><div className="party-brief-body"><small>{g?.tag ?? "派对游戏"}{g?.time ? ` · 约 ${g.time}` : ""} · {g?.min}–{g?.max} 人</small><h2>{nameFor(entry.game)}</h2><p>{g?.blurb}</p>{g && <RuleSources game={g} />}<ol><li>先在下面的准备界面坐好，想看完整规则就点游戏里的「怎么玩 / 规则」。</li><li>{host ? "大家都看明白了，你在游戏里点「开始」才会正式开局。" : "等房主在游戏里点「开始」，不用着急。"}</li><li>人还没到齐也没关系，之后进派对房的朋友会自动坐进来。</li></ol><ul className="party-brief-readers" aria-label="规则阅读进度">{readers.map(m => { const ok = briefStatus?.briefed?.includes(m.id); return <li key={m.id} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10"/></svg> : <b />}</i>{m.name}<small>{ok ? "看好了" : "还在看"}</small></li>; })}</ul></div></details><button className="party-ghost" onClick={async () => {
+    {entry && briefing === entry.game + entry.code && (() => { const g = GAMES.find(x => x.id === (entry.game === "cs" ? "crime-scene" : entry.game)); return <section className={"party-brief-bar" + (entry.game === "di" ? " di-party-quick-rules" : "")} aria-label="规则速览">{entry.game === "di" && <small className="di-brief-collapsed">已收起规则 · 局内菜单可再看</small>}<details><summary>规则速览</summary><div className="party-brief-body"><small>{g?.tag ?? "派对游戏"}{g?.time ? ` · 约 ${g.time}` : ""} · {entry.game === "ca" ? "基础 1–4 人 · 扩展地块 1–6 人" : `${g?.min}–${g?.max} 人`}</small><h2>{nameFor(entry.game)}</h2><p>{g?.blurb}</p>{g && <RuleSources game={g} />}<ol><li>先在下面的准备界面坐好，想看完整规则就点游戏里的「怎么玩 / 规则」。</li><li>{host ? "大家都看明白了，你在游戏里点「开始」才会正式开局。" : "等房主在游戏里点「开始」，不用着急。"}</li><li>人还没到齐也没关系，之后进派对房的朋友会自动坐进来。</li></ol><ul className="party-brief-readers" aria-label="规则阅读进度">{readers.map(m => { const ok = briefStatus?.briefed?.includes(m.id); return <li key={m.id} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10"/></svg> : <b />}</i>{m.name}<small>{ok ? "看好了" : "还在看"}</small></li>; })}</ul></div></details><button className="party-ghost" onClick={async () => {
       setBriefing("");
       const answer = await request("party:briefed", { code, token, gameCode: entry.code });
       if (!answer.ok) setError(answer.error ?? "暂时不能确认规则");
@@ -593,9 +609,15 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         const possible = game.game === "dbd" ? onlineCount >= 3 && onlineCount <= 5 : onlineCount >= game.min && onlineCount <= game.max;
         const botsPossible = game.bots && onlineCount < game.min && (game.game !== "dbd" || onlineCount === 1);
         const over = onlineCount > game.max;
-        return <button key={game.game} data-game={game.game} className={(possible ? "ready" : botsPossible ? "bots" : "limited") + (selected === game.game ? " selected" : "") + (shake === game.game ? " shake" : "")} aria-disabled={!host} disabled={!host} onClick={() => selectGame(game)}><PartyCover game={game.game} eager={idx < eagerCount} /><span className="party-game-label"><strong>{nameFor(game.game)}</strong><small>{game.min === game.max ? `${game.min}` : `${game.min}–${game.max}`} 人 <span>·</span> {possible ? "人数合适" : botsPossible ? "可加人机" : over ? `最多 ${game.max} 人，其余观战` : `还差 ${game.min - onlineCount} 人`}</small></span></button>;
+        const caExpandable = game.game === "ca" && game.max >= CA_EXPANSION_MAX;
+        return <button key={game.game} data-game={game.game} className={(possible ? "ready" : botsPossible ? "bots" : "limited") + (selected === game.game ? " selected" : "") + (shake === game.game ? " shake" : "")} aria-disabled={!host} disabled={!host} onClick={() => selectGame(game)}><PartyCover game={game.game} eager={idx < eagerCount} /><span className="party-game-label"><strong>{nameFor(game.game)}</strong><small>{caExpandable ? "1–4 人，扩展 6 人" : (game.min === game.max ? game.min : `${game.min}–${game.max}`) + " 人"} <span>·</span> {caExpandable && onlineCount > CA_LIMITS.max && !over ? "需启用扩展地块" : possible ? "人数合适" : botsPossible ? "可加人机" : over ? `最多 ${game.max} 人，其余观战` : `还差 ${game.min - onlineCount} 人`}</small></span></button>;
       })}</section>
-      {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className="party-detail" role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{selectedInfo.min}–{selectedInfo.max} 人 · {selectedHall?.tag ?? "派对游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{selectedInfo.bots && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}{onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) && <p className="party-short-note"><Icon name="users" size={16} />现在 {onlineCount} 人，还差 {selectedInfo.min - onlineCount} 人。可以先进游戏房间等人：之后进派对房的朋友会自动坐进来，人齐了在游戏里点开始。</p>}<button className="party-start-button" disabled={startPending || !partyConnected} onClick={() => void start(selectedInfo)}>{startPending ? "正在集合大家…" : onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) ? "先进房间等人" : "带大家进入游戏"} <span>→</span></button>{selectedHall && <RuleSources game={selectedHall} />}</div></section></div>}
+      {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className={"party-detail" + (caSelected ? " party-detail-ca" : "")} role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{selectedInfo.min}–{selectedSeats} 人 · {selectedHall?.tag ?? "派对游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{caSelected && <>
+        <CaRoomSettings value={caSettings} change={value=>{setCaSettings(value);setCaLaunchError("")}} disabled={startPending}
+          expansionReady={caExpansionReady} expansionWildlifeReady />
+        {onlineCount > caSeatsFor(caSettings) && <p className="ca-rs-note">当前 {onlineCount} 人在线，这个玩法只分 {caSeatsFor(caSettings)} 席，其余伙伴候场。{caExpansionReady && caSeatsFor(caSettings) === CA_LIMITS.max ? "想让第 5、6 位一起玩，请先开启扩展地块或地标扩展。" : ""}</p>}
+        {caLaunchError && <p className="ca-rs-note" role="alert">{caLaunchError}</p>}
+      </>}{!caSelected && selectedInfo.bots && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}{onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) && <p className="party-short-note"><Icon name="users" size={16} />现在 {onlineCount} 人，还差 {selectedInfo.min - onlineCount} 人。可以先进游戏房间等人：之后进派对房的朋友会自动坐进来，人齐了在游戏里点开始。</p>}<button className="party-start-button" disabled={startPending || !partyConnected} onClick={() => void start(selectedInfo)}>{startPending ? "正在集合大家…" : onlineCount < selectedInfo.min && !(selectedInfo.bots && addBots) ? "先进房间等人" : "带大家进入游戏"} <span>→</span></button>{selectedHall && <RuleSources game={selectedHall} />}</div></section></div>}
 
     </main>}
   </div>;
