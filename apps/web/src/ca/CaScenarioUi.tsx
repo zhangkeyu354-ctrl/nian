@@ -1,4 +1,5 @@
-import {useEffect,useState} from "react";
+import {useEffect,useId,useState} from "react";
+import {QUICK_SCENARIO_NOTICE} from "../../../../packages/shared/src/ca/quick.ts";
 import {CA_SCENARIOS,CA_SCENARIO_SOURCES,scenarioTitle,type CaScenario,type CaScenarioId} from "../../../../packages/shared/src/ca/scenario-catalog.ts";
 import {describeScenarioGoal} from "../../../../packages/shared/src/ca/scenario-text.ts";
 import type {CaScenarioResult} from "../../../../packages/shared/src/ca/scenario-scoring.ts";
@@ -27,22 +28,24 @@ export function ScenarioTargets({scenario,record=false}:{scenario:CaScenario;rec
   <a href={CA_SCENARIO_SOURCES[scenario.edition]} target="_blank" rel="noopener noreferrer">查看官方剧本表</a>
  </section>;
 }
-export function ScenarioSelection({selected,choose,outOfScope}:{selected?:CaScenarioId;choose:(id:string)=>void;outOfScope:(s:CaScenario)=>boolean}){
- const records=readRecords();
- const completed=(edition:CaScenario["edition"])=>CA_SCENARIOS.filter(s=>s.edition===edition&&records[s.id]?.passed).length;
+export function ScenarioSelection({selected,choose,outOfScope,quickActive=false}:{selected?:CaScenarioId;choose:(id:string)=>void;outOfScope:(s:CaScenario)=>boolean;quickActive?:boolean}){
+ const records=readRecords(),notice=useId();
+ const available=CA_SCENARIOS.filter(s=>!s.checkRequired);
+ const group=(edition:CaScenario["edition"])=>available.filter(s=>s.edition===edition);
+ const progress=(edition:CaScenario["edition"])=>group(edition).filter(s=>records[s.id]?.passed).length+"/"+group(edition).length;
  return <details className="ca-scenario-picker" open={selected?true:undefined}>
-  <summary>官方剧本 <small>本机通过：本体 {completed("base")}/15 · 地标 {completed("landmarks")}/20</small></summary>
+  <summary>官方剧本 <small>本机通过：本体 {progress("base")} · 地标 {progress("landmarks")}</small></summary>
   <label>选择剧本
-   <select data-ca-scenario value={selected??""} onChange={e=>choose(e.target.value)}>
+   <select data-ca-scenario value={selected??""} disabled={quickActive} aria-describedby={notice} onChange={e=>choose(e.target.value)}>
     <option value="">普通对局（不指定剧本）</option>
     {(["base","landmarks"] as const).map(edition=><optgroup key={edition} label={edition==="base"?"本体剧本":"地标扩展剧本"}>
-     {CA_SCENARIOS.filter(s=>s.edition===edition).map(s=><option value={s.id} key={s.id} disabled={!!s.checkRequired||outOfScope(s)}>
-      {scenarioTitle(s)}{s.checkRequired?" · 待核对":records[s.id]?.passed?" · 已通过":""}
+     {group(edition).map(s=><option value={s.id} key={s.id} disabled={outOfScope(s)}>
+      {scenarioTitle(s)}{records[s.id]?.passed?" · 已通过":""}
      </option>)}
     </optgroup>)}
    </select>
   </label>
-  <small>每位玩家分别达标，不用拿第一。成绩只保存在这个浏览器。</small>
+  <small id={notice}>{quickActive?QUICK_SCENARIO_NOTICE+"。请先取消快速局。":"每位玩家分别达标，不用拿第一。成绩只保存在这个浏览器。"}</small>
   <details><summary>暂不能开的剧本</summary><ul>
    {CA_SCENARIOS.filter(s=>s.checkRequired).map(s=><li key={s.id}>{scenarioTitle(s)}：{s.checkRequired?.replace("CHECK_REQUIRED：","")}</li>)}
   </ul></details>

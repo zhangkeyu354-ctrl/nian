@@ -11,6 +11,7 @@ import {useTableGestures} from "./ca-table-gestures.ts";
 import { Sheet,Goals } from "./CaPanels.tsx";
 import { LandmarkSetup } from "./CaLandmarkSetup.tsx";
 import { LandmarkCards } from "./CaLandmarkCards.tsx";
+import { CaQuickSupply } from "./CaQuickSupply.tsx";
 import { LandmarkTrail } from "./CaLandmarkTrail.tsx";
 import "./ca-landmark-table.css";
 import "./ca-map-priority.css";
@@ -82,6 +83,7 @@ export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,on
  return <div className="ca-desk ca-mapfirst ca-natural-table" data-ca-mapfirst="true" ref={fx.root} data-ca-expansion={!!game.landmarks||undefined} data-ca-landmark-draft={landmark?.id} data-ca-stage={stage} data-ca-options={ghost?targets.length:undefined}><CaMap tabletop motion={motion&&online} drawerOpen={sheet==="claim"} trace={trace} highlight={highlight} seamSite={ghost?keyOf(ghost):acceptedSite?keyOf(acceptedSite):undefined} seams={ghost?joins:matchingSeams(sites,acceptedSite)} displaySeam={ghost?"preview":"accepted"} releaseCue={!story&&!!receipt&&!receipt.wildlifeAt&&receipt.seatId===player.seatId} board={rendered} candidates={choices} tokenSpots={targets} ghost={drawGhost} target={showAnimal||undefined} stage={stage} showBoard={player.seatId} onPoint={tap} note={mapNote} focusName={name(player.seatId)} label={player.board.length+" 块地 · "+player.board.filter(s=>s.animal).length+" 只动物"}/>
  <aside className="ca-field ca-mapfirst-field">
   {controls}
+  <CaQuickSupply game={game} mine={mine} focus={viewSeat} name={name} move={move} online={online} pending={pending}/>
   <div className="ca-ridge-head">
    <div className="ca-ridge-step">
     <small className="ca-ridge-heading">野外供给</small>

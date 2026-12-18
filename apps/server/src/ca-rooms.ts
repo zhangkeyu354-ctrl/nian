@@ -5,10 +5,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
-  ANIMALS, HABITATS, BASE_LETTERS, LETTERS, isCaMode, applyAction, chooseCaAutoAction, createGame, publicView, validateCatalog, validateExpansionCatalog,
+  ANIMALS, HABITATS, BASE_LETTERS, LETTERS, isCaMode, applyAction, chooseCaAutoAction, chooseCaQuickAutoAction, createGame, publicView, quickPosition, validateCatalog, validateExpansionCatalog,
   type CaAction, type CaConfig, type CaState, type CaView, type Catalog,
 } from "../../../packages/shared/src/ca/engine.ts";
 import { caScenario, configureCaScenario } from "../../../packages/shared/src/ca/scenario-catalog.ts";
+import { QUICK_MARKET_TURNS, QUICK_MIN_PLAYERS, QUICK_PAIRS, QUICK_SCENARIO_NOTICE, validateQuickStock } from "../../../packages/shared/src/ca/quick.ts";
 import type { LandmarkExpansionCatalog } from "../../../packages/shared/src/ca/landmark-types.ts";
 import {
   CA_EVENTS as E, CA_LIMITS, CA_EXPANSION_MAX, CA_OFFLINE_MS, CA_VOTE_MS, CA_ONLINE_REPLY_MS,
@@ -29,6 +30,7 @@ const EXPANSION_NOTICE = "官方扩展组件尚未核齐，暂不能开启地标
 const WILDLIFE_NOTICE = "扩展动物计分卡尚未开放（CHECK_REQUIRED）。";
 const usesExpansionStock = (config: CaConfig) => config.landmarks === true || config.expansionTiles === true;
 const configuredLimit = (config: CaConfig) => usesExpansionStock(config) ? CA_EXPANSION_MAX : CA_LIMITS.max;
+const configuredMinimum = (config: CaConfig) => config.quick ? QUICK_MIN_PLAYERS : CA_LIMITS.min;
 type ExpansionSupport = Readonly<{ catalog: LandmarkExpansionCatalog | null; wildlife: boolean }>;
 const NO_EXPANSION: ExpansionSupport = { catalog: null, wildlife: false };
 const inKeystoneSetup = (view: CaView | null) => view?.landmarks?.setupTiles != null;
@@ -71,16 +73,17 @@ const credentials = (p: Player) => {
   return { playerId: p.id, token: p.token };
 };
 function configFrom(raw: unknown): CaConfig {
-  const flags = ["landmarks", "expansionTiles", "expansionWildlife"] as const;
+  const flags = ["landmarks", "expansionTiles", "expansionWildlife", "quick"] as const;
   need(object(raw) && isCaMode(raw.mode) &&
     Object.keys(raw).every(k => ["mode", "cards", "familyMajority", "scenarioId", ...flags].includes(k)), "玩法设置无效");
-  if(raw.scenarioId !== undefined){
-    const scenario=caScenario(raw.scenarioId);
-    need(scenario,"未找到该官方剧本");
-    return configureCaScenario(scenario);
-  }
   need(flags.every(k => raw[k] === undefined || typeof raw[k] === "boolean"), "扩展玩法设置无效");
   need(raw.familyMajority === undefined || typeof raw.familyMajority === "boolean", "多数奖励选项无效");
+  if (raw.scenarioId !== undefined) {
+    need(raw.quick !== true, QUICK_SCENARIO_NOTICE);
+    const scenario = caScenario(raw.scenarioId);
+    need(scenario, "未找到该官方剧本");
+    return configureCaScenario(scenario);
+  }
   need(raw.mode !== "intermediate" || raw.expansionWildlife !== true, "中级玩法只用同一张动物计分卡");
   const out: CaConfig = { mode: raw.mode, ...(raw.mode === "standard" ? { cards: { ...FIRST_CARDS } } : {}) };
   if (raw.familyMajority !== undefined) out.familyMajority = raw.familyMajority;
@@ -113,10 +116,26 @@ function moveFrom(raw: unknown): CaAction {
     return { type: "setup-keystone", tileIndex: raw.tileIndex, q: raw.q, r: raw.r, rotation: raw.rotation };
   }
   const pos = raw.wildlifeAt, landmarkCardId = raw.landmarkCardId;
+  const validCard = landmarkCardId === undefined || (typeof landmarkCardId === "string" && landmarkCardId.length > 0 && landmarkCardId.length <= 96);
+  const validPosition = pos === null || (object(pos) && coord(pos.q) && coord(pos.r));
+  if (raw.type === "quick-place" || raw.type === "quick-swap") {
+    const t = raw.ticket, pairIdOK = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 96;
+    need(object(t) && integer(t.afterMarket, 1, QUICK_MARKET_TURNS - 1) && integer(t.revision, 0),
+      "个人供应的时段凭证无效");
+    const ticket = { afterMarket: t.afterMarket, revision: t.revision };
+    if (raw.type === "quick-swap") {
+      need(pairIdOK(raw.firstPairId) && pairIdOK(raw.secondPairId), "请选择个人供应的两组动物");
+      return { type: "quick-swap", ticket, firstPairId: raw.firstPairId, secondPairId: raw.secondPairId };
+    }
+    need(pairIdOK(raw.pairId) && coord(raw.q) && coord(raw.r) && integer(raw.rotation, 0, 5) && validPosition && validCard,
+      "个人配对、落点、方向或地标卡无效");
+    return { type: "quick-place", ticket, pairId: raw.pairId, q: raw.q, r: raw.r, rotation: raw.rotation,
+      wildlifeAt: pos === null ? null : { q: pos.q as number, r: pos.r as number },
+      ...(landmarkCardId !== undefined ? { landmarkCardId } : {}) };
+  }
   need(raw.type === "place" && integer(raw.tileIndex, 0, 3) && integer(raw.tokenIndex, 0, 3) &&
     coord(raw.q) && coord(raw.r) && integer(raw.rotation, 0, 5) &&
-    (pos === null || (object(pos) && coord(pos.q) && coord(pos.r))) &&
-    (landmarkCardId === undefined || (typeof landmarkCardId === "string" && landmarkCardId.length > 0 && landmarkCardId.length <= 96)),
+    validPosition && validCard,
     "板块、方向、动物位置或地标计分卡无效");
   return { type: "place", tileIndex: raw.tileIndex, tokenIndex: raw.tokenIndex, q: raw.q, r: raw.r,
     rotation: raw.rotation, wildlifeAt: pos === null ? null : { q: pos.q as number, r: pos.r as number },
@@ -165,7 +184,9 @@ function validate(file: File, code: string) {
       receipt.turn === state.turn - (state.phase === "playing" ? 1 : 0) &&
       integer(receipt.turn, 1) && integer(receipt.tileIndex, 0, 3) && integer(receipt.tokenIndex, 0, 3) &&
       ANIMALS.includes(receipt.animal), "上一手回执无效");
-    const board = state.players.find(p => p.seatId === receipt.seatId)?.board, last = board?.at(-1);
+    const board = state.players.find(p => p.seatId === receipt.seatId)?.board;
+    // A bonus can later append to the same board without replacing its accepted market receipt.
+    const last = state.quickStock ? board?.slice(3).find(c => c.tile.id === receipt.tileId) : board?.at(-1);
     const target = receipt.wildlifeAt && board?.find(c => c.q === receipt.wildlifeAt!.q && c.r === receipt.wildlifeAt!.r);
     need(board && board.length > 3 && last?.tile.id === receipt.tileId && last.rotation === receipt.rotation &&
       last.q === receipt.position?.q && last.r === receipt.position?.r &&
@@ -340,6 +361,10 @@ export class CaRoom {
       need(action.type === (timer.setup ? "setup-keystone" : "place"), "当前没有可代打的完整操作");
       this.change(f => {
         this.applyGameMove(f, p.id, action);
+        if (action.type === "place" && f.state!.quickStock && timer.source !== "timeout") {
+          const bonus = chooseCaQuickAutoAction(publicView(f.state!), p.id);
+          if (bonus) this.applyGameMove(f, p.id, bonus);
+        }
         if (f.state!.phase === "ended") delete f.vote;
         f.systemMove = { seat: timer.seat, source: timer.source };
       });
@@ -388,12 +413,17 @@ export class CaRoom {
     };
   }
 
-  act(p: Player, version: unknown, command: unknown) {
+  act(p: Player, version: unknown, command: unknown, match?: unknown) {
     const current = this.me(p.token);
     need(current?.id === p.id && this.online(p.id), "请先连回原座位");
     p = current;
-    need(this.file.version === version, "桌面已更新，请按最新状态重试");
     need(object(command), "请选择有效操作");
+    const quick = command.type === "ACT" && object(command.input) &&
+      (command.input.type === "quick-place" || command.input.type === "quick-swap");
+    // An unrelated player's bonus must not invalidate my button. The match plus
+    // per-seat window/revision guard a quick action even when its room version is stale.
+    if (quick) need(match === this.file.match && integer(version, 0, this.file.version), "这份个人供应凭证不属于当前对局");
+    else need(this.file.version === version, "桌面已更新，请按最新状态重试");
     need(!p.managed || command.type === "RESUME_CONTROL", "本座位正在托管，请先收回操作");
     const host = this.file.hostId === p.id, waiting = this.phase === "waiting", now = this.clock();
     this.change(f => {
@@ -404,6 +434,7 @@ export class CaRoom {
           f.config = configFrom(command.options === undefined ? f.config : command.options);
           checkExpansion(f.config, this.expansion);
           need(f.players.length <= configuredLimit(f.config), "5–6 人开局必须开启扩展地块或地标玩法");
+          need(f.players.length >= configuredMinimum(f.config), "快速局需要至少两席，单人请关闭快速局");
           f.state = createGame(f.players.map(s => s.id), f.config, this.catalog, rng, this.expansion.catalog ?? undefined);
           f.match++; delete f.systemMove; delete f.vote; delete f.takeoverNotice; delete f.lastPlacement; break;
         case "SET_CONFIG": {
@@ -414,8 +445,9 @@ export class CaRoom {
           f.config = cfg; break;
         }
         case "ACT":
-          need(this.phase === "playing" && f.state && this.info?.activeSeatId === p.id, "还没轮到你");
+          need(this.phase === "playing" && f.state && (quick || f.state.activeSeatId === p.id), "还没轮到你");
           this.applyGameMove(f, p.id, moveFrom(command.input));
+          if (quick) break; // not the current market actor's turn, timer or vote
           if (f.vote?.targetMode === "idle" && f.vote.targetId === p.id) this.endVote(f, "kept-control", now, p.id);
           if (f.state.phase === "ended") delete f.vote;
           delete f.systemMove; break;
@@ -517,7 +549,7 @@ export class CaRoom {
       return { id, name, online: !!bot || this.online(id), ...(bot ? { bot } : {}), ...(managed ? { managed } : {}),
         ...(eligibility ? { takeoverEligibleAt: eligibility.at, takeoverKind: eligibility.kind } : {}) };
     });
-    const absent = seats.filter(s => !s.online).length, now = this.clock();
+    const absent = seats.filter(s => !s.online).length, now = this.clock(), minimum = configuredMinimum(f.config);
     const vote = p && f.vote && !this.voteInterruption(f.vote, now) ? f.vote : undefined;
     return {
       code: f.code, version: f.version, match: f.match, party: f.party, phase: this.phase, seats, seatLimit: this.seatLimit, hostId: f.hostId, me,
@@ -527,8 +559,8 @@ export class CaRoom {
       expansionWildlifeReady: !!this.catalog && this.expansion.wildlife,
       ...(!this.expansion.wildlife ? { expansionWildlifeNotice: WILDLIFE_NOTICE } : {}),
       startGate: this.phase === "waiting" ? {
-        minimum: CA_LIMITS.min, online: seats.filter(s => !s.bot && s.online).length, absent,
-        ready: !!this.catalog && p?.id === f.hostId && absent === 0 && seats.length >= CA_LIMITS.min,
+        minimum, online: seats.filter(s => !s.bot && s.online).length, absent,
+        ready: !!this.catalog && p?.id === f.hostId && absent === 0 && seats.length >= minimum,
       } : null,
       info: this.info, ranking: this.standings()?.map(s => s.i) ?? null, turn: this.turn,
       waitingForReconnect: this.turn !== null && !seats[this.turn].online && !seats[this.turn].managed,
@@ -641,7 +673,8 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
     const expanded = usesExpansionStock(cfg), landmarks = cfg.landmarks === true, waiting = s.landmarks?.setupTiles;
     if (!catalog || (expanded && !expansion.catalog) || (cfg.expansionWildlife && !expansion.wildlife) ||
         !!s.landmarks !== landmarks || !!s.expansionTiles !== expanded || !!s.expansionWildlife !== !!cfg.expansionWildlife ||
-        s.mode !== cfg.mode || s.scenarioId!==cfg.scenarioId || (landmarks && waiting === undefined) ||
+        !!s.quickStock !== !!cfg.quick ||
+        s.mode !== cfg.mode || s.scenarioId !== cfg.scenarioId || (landmarks && waiting === undefined) ||
         (waiting != null && !Array.isArray(waiting)) ||
         !Array.isArray(s.deck) || !Array.isArray(s.bag) || !Array.isArray(s.market) ||
         !Array.isArray(s.retiring?.animals) || !Array.isArray(s.retiring?.tiles) || !Array.isArray(s.players) ||
@@ -657,18 +690,23 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
       ...catalog.tiles,
       ...(expanded ? expansion.catalog!.tiles : []),
     ].map(t => t.id));
-    if (!s.players.every(p => Array.isArray(p.board) && integer(p.turns, 0, 20) && integer(p.nature, 0) &&
+    if (s.quickStock) validateQuickStock(s.quickStock, quickPosition(s));
+    const reserve = s.quickStock?.seats.flatMap(q => [...q.pairs]) ?? [];
+    const added = (id:string) => s.quickStock ? QUICK_PAIRS - s.quickStock.seats.find(p => p.seatId === id)!.pairs.length : 0;
+    const maxTurns = s.quickStock ? QUICK_MARKET_TURNS : 20;
+    if (!s.players.every(p => Array.isArray(p.board) && integer(p.turns, 0, maxTurns) && integer(p.nature, 0) &&
         (waiting != null ? p.turns === 0 && (p.board.length === 3 || p.board.length === 4) :
-          p.board.length === p.turns + (landmarks ? 4 : 3)))) return false;
+          p.board.length === p.turns + added(p.seatId) + (landmarks ? 4 : 3)))) return false;
+    if (s.quickStock && s.phase === "ended" && s.players.some(p => p.turns !== maxTurns)) return false;
     if (waiting != null && (waiting.length !== s.players.filter(p => p.board.length === 3).length ||
         !s.players.some(p => p.seatId === s.activeSeatId && p.board.length === 3))) return false;
     if (s.landmarks && !s.players.some(p => p.seatId === s.landmarks!.firstSeatId)) return false;
     const placed = s.players.flatMap(p => p.board.slice(3).map(c => c.tile));
-    const tiles = s.deck.concat(s.retiring.tiles, s.market.map(m => m.tile), placed, waiting ?? []);
+    const tiles = s.deck.concat(s.retiring.tiles, s.market.map(m => m.tile), reserve.map(m => m.tile), placed, waiting ?? []);
     const tileCount = 20 * Math.max(2, s.players.length) + 3 + (landmarks ? s.players.length : 0);
     if (tiles.length !== tileCount || !tiles.every(t => allowed.has(t.id)) ||
         new Set(tiles.map(t => t.id)).size !== tiles.length) return false;
-    const animals = [...s.bag, ...s.retiring.animals, ...s.market.map(m => m.animal),
+    const animals = [...s.bag, ...s.retiring.animals, ...s.market.map(m => m.animal), ...reserve.map(m => m.animal),
       ...s.players.flatMap(p => p.board.flatMap(c => c.animal ? [c.animal] : []))];
     const perAnimal = expanded ? 27 : 20;
     return animals.length === ANIMALS.length * perAnimal && ANIMALS.every(a => animals.filter(x => x === a).length === perAnimal);
@@ -783,7 +821,7 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
     handle(E.act, req => {
       const r = attached(req.code), p = r.me(s.data.caToken);
       need(p && req.token === p.token, "请重新连接自己的座位");
-      try { r.act(p, req.version, req.command); broadcast(r); return { snapshot: r.view(p.token) }; }
+      try { r.act(p, req.version, req.command, req.match); broadcast(r); return { snapshot: r.view(p.token) }; }
       catch (e) { return { ok: false, error: e instanceof Error ? e.message : "操作未生效", snapshot: r.view(p.token) }; }
     });
     handle(E.leave, req => {

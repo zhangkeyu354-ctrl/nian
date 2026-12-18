@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { CA_EXPANSION_MAX, CA_LIMITS } from "../../../../packages/shared/src/ca-protocol.ts";
 import { ANIMALS, BASE_LETTERS, LETTERS, type CaConfig } from "../../../../packages/shared/src/ca/types.ts";
+import { QUICK_MIN_PLAYERS, QUICK_SCENARIO_NOTICE } from "../../../../packages/shared/src/ca/quick.ts";
 import { CA_MODE_LABELS } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import { caScenario, configureCaScenario, scenarioTitle, type CaScenario } from "../../../../packages/shared/src/ca/scenario-catalog.ts";
 import { ScenarioSelection, ScenarioTargets } from "./CaScenarioUi.tsx";
@@ -8,10 +9,12 @@ import { fauna } from "./ca-art.tsx";
 import "./ca-room-settings.css";
 
 export const CA_DEFAULT_CONFIG: CaConfig = { mode: "standard" };
+export const caMinimumFor = (v: CaConfig) => v.quick ? QUICK_MIN_PLAYERS : CA_LIMITS.min;
 export const caSeatsFor = (v: CaConfig) => v.landmarks || v.expansionTiles ? CA_EXPANSION_MAX : CA_LIMITS.max;
 export const caModeLabel = (v: CaConfig) => (v.scenarioId && caScenario(v.scenarioId) ? scenarioTitle(caScenario(v.scenarioId)!) : CA_MODE_LABELS[v.mode])
   + (v.landmarks ? " · 地标扩展" : v.expansionTiles ? " · 扩展地块" : "")
-  + (v.mode === "standard" && v.expansionWildlife ? " · 扩展动物卡" : "");
+  + (v.mode === "standard" && v.expansionWildlife ? " · 扩展动物卡" : "")
+  + (v.quick ? " · 快速局" : "");
 
 const stocks = [
   { id: "base", label: "基础地块", detail: "不加地标", max: CA_LIMITS.max },
@@ -47,14 +50,16 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
   }
   const outOfScope=(s:CaScenario)=>s.edition==="base"?lockTiles:!expansionReady||!expansionWildlifeReady;
   function chooseScenario(id:string) {
+    if(value.quick)return;
     if(!id){change(lockTiles?{...CA_DEFAULT_CONFIG,expansionTiles:true}:{...CA_DEFAULT_CONFIG});return;}
     const next=caScenario(id);
     if(next&&!next.checkRequired&&!outOfScope(next))change(configureCaScenario(next));
   }
   return <fieldset className="ca-room-settings" disabled={disabled} aria-label="卡斯卡迪亚玩法设置">
-    <ScenarioSelection selected={scenario?.id} choose={chooseScenario} outOfScope={outOfScope}/>
+    <ScenarioSelection selected={scenario?.id} choose={chooseScenario} outOfScope={outOfScope} quickActive={!!value.quick}/>
     {scenario ? <>
       <ScenarioTargets scenario={scenario} record/>
+      <small data-ca-variant-notice>{QUICK_SCENARIO_NOTICE}。要开快速局，请先切回普通对局。</small>
       <div className="ca-rs-cap"><b>本桌 {caSeatsFor(value)} 席</b><span>动物计分卡已由剧本指定{value.landmarks?" · 同一地标卡可由不同玩家选取":""}</span></div>
     </> : <>
     <div className="ca-rs-modes" role="group" aria-label="怎么计分">
@@ -72,6 +77,10 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
       <input type="checkbox" checked={value.familyMajority !== false} onChange={e => change({ ...value, familyMajority: e.target.checked })} />
       <span><b>栖息地多数奖励</b><small>保留连片最多的额外加分。</small></span>
     </label>}
+    <label className="ca-rs-choice">
+      <input data-ca-option="quick" type="checkbox" checked={!!value.quick} onChange={e=>change({...value,quick:e.target.checked})}/>
+      <span><b>快速局</b><small>至少两席。15 次公共市场行动，另有五组个人供应可在空档补放。{QUICK_SCENARIO_NOTICE}。</small></span>
+    </label>
     <div className="ca-rs-stock" role="radiogroup" aria-label="用哪些地块">
       {stocks.map(({id,label,detail,max}) => <label key={id} className="ca-rs-preset">
         <input data-ca-option={id} name={group+"-stock"} type="radio" checked={id===stock}

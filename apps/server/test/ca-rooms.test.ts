@@ -12,7 +12,7 @@ import { BASE_CATALOG } from "../../../packages/shared/src/ca/ca-catalog.ts";
 import { LANDMARK_CARDS } from "../../../packages/shared/src/ca/landmark-cards.ts";
 import { LANDMARK_EXPANSION_CATALOG } from "../../../packages/shared/src/ca/landmark-catalog.ts";
 import type { LandmarkExpansionCatalog } from "../../../packages/shared/src/ca/landmark-types.ts";
-import { HABITATS, chooseAutoAction, chooseCaAutoAction, createGame, winningSeats, type Catalog } from "../../../packages/shared/src/ca/engine.ts";
+import { HABITATS, chooseAutoAction, chooseCaAutoAction, chooseCaQuickAutoAction, createGame, winningSeats, type CaConfig, type Catalog } from "../../../packages/shared/src/ca/engine.ts";
 import { attachCascadia, CaRoom, CA_BOT_MS } from "../src/ca-rooms.ts";
 import { caParty } from "../src/party-adapters/ca.ts";
 import { attachParty } from "../src/party.ts";
@@ -66,7 +66,7 @@ const claim = async (s: Socket, code: string, name: string) => {
 };
 const view = async (s: Socket, p: Seat) => ok(await ack(s, E.join, p)).snapshot!;
 const act = async (s: Socket, p: Seat, command: CaCommand) => {
-  const v = await view(s, p); return ack(s, E.act, { ...p, version: v.version, command });
+  const v = await view(s, p); return ack(s, E.act, { ...p, version: v.version, match: v.match, command });
 };
 
 describe("卡斯卡迪亚 · 真实协议 / 保存 / 人机", () => {
@@ -158,6 +158,41 @@ describe("卡斯卡迪亚 · 真实协议 / 保存 / 人机", () => {
     }
     v=ok(await act(h,hp,{type:"REMATCH"})).snapshot!;
     expect(v.config.scenarioId).toBe("base-7");
+  });
+
+  it("普通房拒绝快速局与官方剧本同开，快速中级完整结算与再开", async () => {
+    const { dial } = await lab(), h = await dial(), g = await dial();
+    const hp = await create(h), gp = await claim(g, hp.code, "保护区伙伴");
+    const options = { mode: "intermediate", quick: true, familyMajority: false } as const;
+    const configured = ok(await act(h, hp, { type: "SET_CONFIG", options })).snapshot!;
+    const mixed = { ...options, scenarioId: "base-7" } as const;
+    for (const type of ["SET_CONFIG", "START"] as const) {
+      const denied = await act(h, hp, { type, options: mixed });
+      expect(denied.ok).toBe(false);
+      expect(denied.error).toBe("快速局与官方剧本不能同开");
+      expect(denied.snapshot).toMatchObject({ phase: "waiting", config: options, version: configured.version, match: 0 });
+    }
+    let v = ok(await act(h, hp, { type: "START" })).snapshot!;
+    expect(v.info?.mode).toBe("intermediate");
+    expect(v.info?.quick?.marketLimit).toBe(15);
+    while (v.phase === "playing") {
+      const actor = v.info!.activeSeatId === hp.playerId ? hp : gp, wire = actor === hp ? h : g;
+      v = ok(await act(wire, actor, { type: "ACT", input: chooseCaAutoAction(v.info!) })).snapshot!;
+      const bonus = chooseCaQuickAutoAction(v.info!, actor.playerId);
+      if (bonus) v = ok(await act(wire, actor, { type: "ACT", input: bonus })).snapshot!;
+    }
+    expect(v.info?.players.map(p => [p.turns, p.board.length])).toEqual([[15, 23], [15, 23]]);
+    expect(v.info!.results!.every(r => Object.values(r.majorities).every(n => n === 0))).toBe(true);
+    expect(v.info?.scenarioResults).toBeUndefined();
+    expect((await view(g, gp)).info?.results).toEqual(v.info?.results);
+    const old = v;
+    v = ok(await act(h, hp, { type: "REMATCH" })).snapshot!;
+    expect(v).toMatchObject({ phase: "waiting", info: null, config: options, match: old.match });
+    v = ok(await act(h, hp, { type: "START" })).snapshot!;
+    expect(v.match).toBe(old.match + 1);
+    expect(v.info?.mode).toBe("intermediate");
+    expect(v.info?.quick?.seats.map(s => s.pairs.length)).toEqual([5, 5]);
+    expect(v.info?.scenarioId).toBeUndefined();
   });
 
   it("一至四席范围、机器人能让位、候场转主/移离线/解散", async () => {
@@ -810,4 +845,67 @@ describe("卡斯卡迪亚 · 已核对扩展组件的五六人联机", () => {
     expect(replaySeats[5].code).not.toBe(seats[5].code);
     expect((await ack(resumed[5], E.join, seats[5])).ok).toBe(false);
   }, 14_000);
+});
+
+describe("卡斯卡迪亚 · 派对三路玩法入口与再开", () => {
+  it.each<{ name: string; options: CaConfig; turns: number; setup: number }>([
+    { name: "独立中级", options: { mode: "intermediate", familyMajority: false }, turns: 20, setup: 0 },
+    { name: "快速局", options: { mode: "standard", quick: true }, turns: 15, setup: 0 },
+    { name: "地标剧本", options: { mode: "standard", scenarioId: "landmarks-11" }, turns: 20, setup: 2 },
+  ])("$name：真实两真人子桌、结算及继承玩法", async ({ options, turns, setup }) => {
+    const { ca, party, dial } = await lab({ expansion: LANDMARK_EXPANSION_CATALOG, wildlife: true });
+    const people = await Promise.all([dial(), dial()]);
+    const h = people[0], parent = ok(await ack<PAck>(h, "party:create", { name: "树冠房主" }));
+    ok(await ack<PAck>(people[1], "party:join", { code: parent.code, name: "湿地伙伴" }));
+    const req = { code: parent.code, token: parent.token, game: "ca" };
+    const mixed = { mode: "standard", quick: true, scenarioId: "landmarks-11" };
+    const deny = await ack(h, "party:start", { ...req, settings: mixed });
+    expect(deny).toMatchObject({ ok: false, error: "快速局与官方剧本不能同开" });
+    expect(party.rooms.get(parent.code)?.status.type).toBe("LOBBY");
+    expect(ca.rooms.size).toBe(0);
+    const pending = people.map(s => new Promise<Seat>(r => s.once("party:enter", r)));
+    ok(await ack(h, "party:start", { ...req, settings: options }));
+    const seats = await Promise.all(pending);
+    const waitingViews = await Promise.all(people.map((s, i) => view(s, seats[i])));
+    const config = waitingViews[0].config;
+    expect(config).toMatchObject(options);
+    expect(waitingViews[0]).toMatchObject({ party: true, phase: "waiting", startGate: { minimum: options.quick ? 2 : 1 } });
+    expect(waitingViews[1].config).toEqual(config);
+    let v = ok(await act(h, seats[0], { type: "START" })).snapshot!;
+    expect(v.info?.mode).toBe(options.mode);
+    expect(v.info?.scenarioId).toBe(options.scenarioId);
+    let picked = 0, placements = 0, bonuses = 0;
+    while (v.phase === "playing") {
+      const i = seats.findIndex(s => s.playerId === v.info!.activeSeatId);
+      const input = chooseCaAutoAction(v.info!);
+      if (input.type === "setup-keystone") picked++;
+      else placements++;
+      expect(picked + placements).toBeLessThanOrEqual(setup + turns * 2);
+      v = ok(await act(people[i], seats[i], { type: "ACT", input })).snapshot!;
+      const bonus = chooseCaQuickAutoAction(v.info!, seats[i].playerId);
+      if (bonus) {
+        v = ok(await act(people[i], seats[i], { type: "ACT", input: bonus })).snapshot!;
+        bonuses++;
+      }
+    }
+    expect([picked, placements, bonuses]).toEqual([setup, turns * 2, options.quick ? 10 : 0]);
+    expect(v.info?.players.map(p => p.turns)).toEqual([turns, turns]);
+    expect(v.info?.scenarioResults?.length).toBe(options.scenarioId ? 2 : undefined);
+    expect((await view(people[1], seats[1])).info?.results).toEqual(v.info?.results);
+    const next = people.map(s => new Promise<Seat>(r => s.once("party:enter", r)));
+    // Parent accepts only trusted replay settings; options injected by clients cannot change this table.
+    ok(await ack(h, "party:again", { code: parent.code, token: parent.token, settings: mixed }));
+    const replay = await Promise.all(next);
+    expect(replay[0].code).not.toBe(seats[0].code);
+    expect((await ack(people[1], E.join, seats[1])).ok).toBe(false);
+    for (let i = 0; i < people.length; i++) {
+      const after = await view(people[i], replay[i]);
+      expect(after).toMatchObject({ party: true, phase: "waiting", config, info: null });
+    }
+    v = ok(await act(h, replay[0], { type: "START" })).snapshot!;
+    expect(v.info?.mode).toBe(options.mode);
+    expect(v.info?.scenarioId).toBe(options.scenarioId);
+    expect(v.info?.landmarks?.setupTiles?.length ?? 0).toBe(setup);
+    expect(v.info?.quick?.seats.map(p => p.pairs.length)).toEqual(options.quick ? [5, 5] : undefined);
+  }, 12_000);
 });

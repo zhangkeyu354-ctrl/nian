@@ -181,13 +181,14 @@ export function useCaNet(party?: CaCredentials) {
     const v = seen.current, who = current.current;
     if (!v || v.me < 0 || !who.token) return fail("请先坐回自己的座位。");
     // Never apply a click rendered before a new setup picker, market or match.
-    if (from && (from.code !== v.code || from.match !== v.match || from.version !== v.version))
+    const quick = command.type === "ACT" && (command.input.type === "quick-place" || command.input.type === "quick-swap");
+    if (from && (from.code !== v.code || from.match !== v.match || !quick && from.version !== v.version))
       return fail("桌面已更新，请按最新状态重试。");
     const isBallot = command.type === "VOTE_KICK" || command.type === "VOTE_NO" || command.type === "CANCEL_VOTE";
     // Tie a click in the vote panel to that specific vote, never to a later proposal.
     const payload = isBallot && command.voteId === undefined && v.vote?.targetId === command.playerId
       ? { ...command, voteId: v.vote.id } : command;
-    const out = await ask(socket, E.act, { code: v.code, token: who.token, version: v.version, command: payload });
+    const out = await ask(socket, E.act, { code: v.code, token: who.token, version: v.version, match: v.match, command: payload });
     if (who === current.current) install(out.snapshot);
     return out;
   });

@@ -1,7 +1,9 @@
-import {ANIMALS,HABITATS,BASE_LETTERS,LETTERS,isCaMode,type Animal,type Tile,type Catalog,type Point,type Cell,type CaAction,type CaState,type CaView,type CaConfig,type PlaceAction,type SetupKeystoneAction,type Letter} from './types.ts';
+import {ANIMALS,HABITATS,BASE_LETTERS,LETTERS,isCaMode,type Animal,type Tile,type Catalog,type Point,type Cell,type CaAction,type CaState,type CaView,type CaConfig,type CaPlayer,type PlaceAction,type SetupKeystoneAction,type Letter} from './types.ts';
 import {key,neighbor,neighbors,distance,frontier,edge} from './hex.ts';
 import {scoreGame,winningSeats} from './scoring.ts';
 import {eligibleLandmarks} from './landmark-scoring.ts';
+import {QUICK_MARKET_TURNS,QUICK_MIN_PLAYERS,QUICK_SCENARIO_NOTICE,dealQuickStock,planQuickPlacement,planQuickSwap,viewQuickStock,
+  type QuickPlace,type QuickPosition} from './quick.ts';
 import {validateExpansionCatalog} from './landmark-catalog-validation.ts';
 import type {LandmarkExpansionCatalog,LandmarkView} from './landmark-types.ts';
 import {caScenario,configureCaScenario} from './scenario-catalog.ts';
@@ -85,14 +87,15 @@ function dealMarket(s:CaState,rng:Random):void{
 export function createGame(
   seatIds:string[],config:CaConfig,catalog:Catalog,rng:Random=Math.random,expansionCatalog?:LandmarkExpansionCatalog,
 ):CaState{
-  const scenario=caScenario(config?.scenarioId);
-  if(config?.scenarioId!==undefined){
+  if(!config||!isCaMode(config.mode)||
+     [config.familyMajority,config.landmarks,config.expansionTiles,config.expansionWildlife,config.quick]
+       .some(value=>value!==undefined&&typeof value!=='boolean')) reject('玩法设置无效');
+  const scenario=caScenario(config.scenarioId);
+  if(config.scenarioId!==undefined){
+    if(config.quick) reject(QUICK_SCENARIO_NOTICE);
     if(!scenario)throw Error('未找到该官方剧本');
     config=configureCaScenario(scenario);
   }
-  if(!config||!isCaMode(config.mode)||
-     [config.familyMajority,config.landmarks,config.expansionTiles,config.expansionWildlife]
-       .some(value=>value!==undefined&&typeof value!=='boolean')) reject('玩法设置无效');
   if(config.mode==='intermediate'&&config.expansionWildlife===true) reject('中级玩法只用同一张动物计分卡');
   const hasExpandedTiles=config.landmarks===true||config.expansionTiles===true;
   const pool:readonly Letter[]=config.expansionWildlife===true?LETTERS:BASE_LETTERS;
@@ -102,6 +105,7 @@ export function createGame(
   if(!Array.isArray(seatIds)||seatIds.length<1||seatIds.length>maxPlayers||new Set(seatIds).size!==seatIds.length||
      seatIds.some(s=>typeof s!=='string'||!s.trim()))
     reject(hasExpandedTiles?'地标扩展需要一至六位不同的玩家':'本体需要一至四位不同的玩家；五至六人须使用扩展板块');
+  if(config.quick&&seatIds.length<QUICK_MIN_PLAYERS) reject('快速局需要至少两席；单人请用普通规则');
   validateCatalog(catalog);
   let starters=catalog.starters;
   let poolTiles=catalog.tiles;
@@ -152,8 +156,16 @@ export function createGame(
     ...(landmarks?{landmarks:structuredClone(landmarks)}:{}),
     ...(hasExpandedTiles?{expansionTiles:true as const}:{}),
     ...(config.expansionWildlife===true?{expansionWildlife:true as const}:{})};
+  if(config.quick){
+    // After any extra setup keystones were reserved, and before the main market.
+    const q=dealQuickStock(seatIds,s.deck,s.bag);
+    s.quickStock=q.stock;s.deck=q.deck;s.bag=q.bag;
+  }
   if(!landmarks) dealMarket(s,rng);
   return s;
+}
+export function quickPosition(s:Pick<CaState,'phase'|'activeSeatId'|'players'|'landmarks'>):QuickPosition{
+  return {phase:s.phase,activeSeatId:s.activeSeatId,players:s.players,setupInProgress:s.landmarks?.setupTiles!=null};
 }
 export function publicView(s:CaState):CaView{
   const {phase,activeSeatId,turn,market,players,mode,cards,familyMajority,results,winners,landmarks,expansionTiles,expansionWildlife,scenarioId}=s;
@@ -166,11 +178,52 @@ export function publicView(s:CaState):CaView{
   return structuredClone({phase,activeSeatId,turn,market,players,mode,cards,familyMajority,results,winners,
     ...(scenarioId?{scenarioId}:{}),...(scenarioResults?{scenarioResults}:{}),
     canClearTriple:phase==='playing'&&!s.tripleUsed&&trio(s).length===3,
-    ...(landmarks?{landmarks}:{}),...(expansionTiles?{expansionTiles}:{}),...(expansionWildlife?{expansionWildlife}:{})});
+    ...(landmarks?{landmarks}:{}),...(expansionTiles?{expansionTiles}:{}),...(expansionWildlife?{expansionWildlife}:{}),
+    ...(s.quickStock&&landmarks?.setupTiles==null?{quick:viewQuickStock(s.quickStock,quickPosition(s))}:{})});
+}
+function putTileAndWildlife(s:CaState,player:CaPlayer,tile:Tile,animal:Animal,action:Pick<PlaceAction,'q'|'r'|'rotation'|'wildlifeAt'|'landmarkCardId'>){
+  const {q,r,rotation,wildlifeAt,landmarkCardId}=action;
+  if(!rotationOK(rotation)||!pointOK({q,r})||(wildlifeAt!==null&&!pointOK(wildlifeAt)))
+    reject('位置、方向或动物落点无效');
+  if(player.board.some(c=>c.q===q&&c.r===r)||!player.board.some(c=>distance(c,{q,r})===1))
+    reject('新板块须空位落地，并和已有板块共边');
+  const cell:Cell={q,r,rotation,tile,animal:null};
+  if(landmarkCardId!==undefined){
+    // Only the caller, having authorized a market or bonus placement, may pick.
+    const card=typeof landmarkCardId==='string'?
+      eligibleLandmarks({...s,activeSeatId:player.seatId},player.seatId,tile,q,r,rotation).find(c=>c.id===landmarkCardId):undefined;
+    if(!card||!s.landmarks) throw Error('这张地标卡不可领取：请核对新连片、地形、库存和先前的地标');
+    cell.landmark=card;
+    s.landmarks.tokens[card.habitat]--;
+    // Landmarks rulebook p.9: scenarios 11–20 give all players access to the same printed cards.
+    if(!caScenario(s.scenarioId)?.landmarkCards)s.landmarks.offers=s.landmarks.offers.filter(c=>c.id!==card.id);
+  }
+  player.board.push(cell);
+  if(wildlifeAt===null){s.bag.push(animal);}
+  else{
+    const target=player.board.find(c=>c.q===wildlifeAt.q&&c.r===wildlifeAt.r);
+    if(!target||target.animal!==null||target.landmark||!target.tile.allows.includes(animal)) throw Error('目标格必须空着，并印有这种动物');
+    target.animal=animal;if(target.tile.keystone) player.nature++;
+  }
 }
 export function applyAction(old:CaState,seatId:string,action:CaAction,rng:Random=Math.random):CaState{
-  if(old.phase!=='playing'||old.activeSeatId!==seatId) reject('现在不是你的回合');
   if(!action||typeof action!=='object') reject('操作无效');
+  if(action.type==='quick-swap'||action.type==='quick-place'){
+    const s=structuredClone(old),player=s.players.find(p=>p.seatId===seatId),stock=s.quickStock;
+    if(!stock||!player) throw Error('本席没有快速局的个人供应');
+    const position=quickPosition(s);
+    if(action.type==='quick-swap'){
+      const next=planQuickSwap(stock,position,seatId,player.nature,action);
+      s.quickStock=next.stock;player.nature=next.nature;
+    }else{
+      const next=planQuickPlacement(stock,position,seatId,action);
+      putTileAndWildlife(s,player,next.pair.tile,next.pair.animal,action);
+      s.quickStock=next.stock;
+    }
+    // A bonus never refreshes the main market, changes its turn, or alters an inactivity deadline.
+    return s;
+  }
+  if(old.phase!=='playing'||old.activeSeatId!==seatId) reject('现在不是你的回合');
   const s=structuredClone(old), pi=s.players.findIndex(p=>p.seatId===seatId), player=s.players[pi];
   const setup=s.landmarks?.setupTiles;
   if(s.landmarks&&setup){
@@ -201,36 +254,16 @@ export function applyAction(old:CaState,seatId:string,action:CaAction,rng:Random
     player.nature--;wipe(s,a,rng);forcedWipes(s,rng);return s;
   }
   if(action.type!=='place') reject('未知操作');
-  const {tileIndex,tokenIndex,q,r,rotation,wildlifeAt,landmarkCardId}=action;
-  if(!idxOK(tileIndex)||!idxOK(tokenIndex)||!rotationOK(rotation)||!pointOK({q,r})||
-     (wildlifeAt!==null&&!pointOK(wildlifeAt))) reject('位置、方向或展示区编号无效');
+  const {tileIndex,tokenIndex}=action;
+  if(!idxOK(tileIndex)||!idxOK(tokenIndex)) reject('展示区编号无效');
   if(tileIndex!==tokenIndex&&player.nature<1) reject('跨组选择需要一枚自然标记');
-  if(player.board.some(c=>c.q===q&&c.r===r)||!player.board.some(c=>distance(c,{q,r})===1))
-    reject('新板块须空位落地，并和已有板块共边');
-  const tile=s.market[tileIndex].tile, animal=s.market[tokenIndex].animal;
-  const cell:Cell={q,r,rotation,tile,animal:null};
-  if(landmarkCardId!==undefined){
-    const card=typeof landmarkCardId==='string'?
-      eligibleLandmarks(s,seatId,tile,q,r,rotation).find(c=>c.id===landmarkCardId):undefined;
-    if(!card||!s.landmarks) throw Error('这张地标卡不可领取：请核对新连片、地形、库存和先前的地标');
-    cell.landmark=card;
-    s.landmarks.tokens[card.habitat]--;
-    // p9: in Landmarks scenarios 11–20 each player may choose the same printed card.
-    if(!caScenario(s.scenarioId)?.landmarkCards)s.landmarks.offers=s.landmarks.offers.filter(c=>c.id!==card.id);
-  }
-  player.board.push(cell);
+  putTileAndWildlife(s,player,s.market[tileIndex].tile,s.market[tokenIndex].animal,action);
   if(tileIndex!==tokenIndex) player.nature--;
-  if(wildlifeAt===null){s.bag.push(animal);}
-  else{
-    const target=player.board.find(c=>c.q===wildlifeAt.q&&c.r===wildlifeAt.r);
-    if(!target||target.animal!==null||target.landmark||!target.tile.allows.includes(animal)) throw Error('目标格必须空着，并印有这种动物');
-    target.animal=animal;if(target.tile.keystone) player.nature++;
-  }
   player.turns++;
   const solo=s.players.length===1, oldMarket=s.market;
   const tiles=oldMarket.map(p=>p.tile).filter((_,i)=>i!==tileIndex), animals=oldMarket.map(p=>p.animal).filter((_,i)=>i!==tokenIndex);
   if(solo){s.retiring.tiles.push(tiles.pop()!);s.retiring.animals.push(animals.pop()!);}
-  if(s.players.every(p=>p.turns===20)){
+  if(s.players.every(p=>p.turns===(s.quickStock?QUICK_MARKET_TURNS:20))){
     // Do not draw an artificial extra turn / resolve a meaningless replenishment at game end.
     s.retiring.tiles.push(...tiles);s.retiring.animals.push(...animals);s.market=[];
     s.phase='ended';s.activeSeatId=null;s.results=scoreGame(s.players,s.cards,s.mode,s.familyMajority,!!s.landmarks);
@@ -302,4 +335,23 @@ export function chooseCaAutoAction(
     return {...base,wildlifeAt:{q:substitute.q,r:substitute.r},landmarkCardId:landmark.id};
   }
   return {...base,landmarkCardId:landmark.id};
+}
+
+/** Face-up bonus planning uses the same Landmark eligibility and geometry as market placement. */
+export function eligibleQuickLandmarks(view:CaView,seatId:string,pairId:string,q:number,r:number,rotation:number){
+  const quick=view.quick?.seats.find(p=>p.seatId===seatId);
+  const pair=quick?.window.ticket&&quick.pairs.find(p=>p.tile.id===pairId);
+  return pair?eligibleLandmarks({...view,activeSeatId:seatId},seatId,pair.tile,q,r,rotation):[];
+}
+
+/** An existing bot/managed seat can choose a legal bonus; human 90s substitution stays one market move. */
+export function chooseCaQuickAutoAction(view:CaView,seatId:string):QuickPlace|null{
+  const p=view.quick?.seats.find(s=>s.seatId===seatId);
+  const ticket=p?.window.ticket;
+  if(!p||!ticket) return null;
+  const chosen=chooseCaAutoAction({...view,activeSeatId:seatId,market:p.pairs});
+  if(chosen.type!=='place') return null;
+  const {tileIndex,q,r,rotation,wildlifeAt,landmarkCardId}=chosen;
+  return {type:'quick-place',ticket,pairId:p.pairs[tileIndex].tile.id,q,r,rotation,wildlifeAt,
+    ...(landmarkCardId?{landmarkCardId}:{})};
 }
