@@ -9,7 +9,7 @@ import { io as openSocket, type Socket } from "socket.io-client";
 import { afterEach, describe, expect, it } from "vitest";
 import { CA_EVENTS as E, CA_OFFLINE_MS, CA_VOTE_MS, CA_ONLINE_REPLY_MS, type CaAck, type CaCommand } from "../../../packages/shared/src/ca-protocol.ts";
 import { BASE_CATALOG } from "../../../packages/shared/src/ca/ca-catalog.ts";
-import { chooseAutoAction, winningSeats, type Catalog } from "../../../packages/shared/src/ca/engine.ts";
+import { chooseAutoAction, createGame, winningSeats, type Catalog } from "../../../packages/shared/src/ca/engine.ts";
 import { attachCascadia, CaRoom, CA_BOT_MS } from "../src/ca-rooms.ts";
 import { caParty } from "../src/party-adapters/ca.ts";
 import { attachParty } from "../src/party.ts";
@@ -70,27 +70,39 @@ describe("卡斯卡迪亚 · 真实协议 / 保存 / 人机", () => {
     let v = ok(await act(h, p, { type: "START", options })).snapshot!;
     expect(v.info?.cards).toMatchObject(options.cards);
     expect(v.deadline).toBeNull();
+    expect(v.lastPlacement).toBeUndefined();
     const observer = await dial();
     const publicTable = ok(await ack(observer, E.join, { code: p.code })).snapshot!;
     expect(publicTable.me).toBe(-1);
     const wire = JSON.stringify(publicTable), secret = ca.rooms.get(p.code)!.file.state!.deck[0].id;
     for (const hidden of ['"deck":', '"bag":', '"retiring":', '"tripleUsed":', p.token, secret]) expect(wire).not.toContain(hidden);
     for (let i = 0; i < 20; i++) {
-      const command = { type: "ACT", input: chooseAutoAction(v.info!) };
+      const before = v.info!, input = chooseAutoAction(before), command = { type: "ACT", input };
       const packet = { ...p, version: v.version, command };
       v = ok(await ack(h, E.act, packet)).snapshot!;
+      const placed = input.wildlifeAt && v.info!.players[0].board.find(c => c.q === input.wildlifeAt!.q && c.r === input.wildlifeAt!.r);
+      expect(v.lastPlacement).toEqual({
+        match: v.match, turn: i + 1, seatId: p.playerId, tileId: before.market[input.tileIndex].tile.id,
+        tileIndex: input.tileIndex, tokenIndex: input.tokenIndex, animal: before.market[input.tokenIndex].animal,
+        position: { q: input.q, r: input.r }, rotation: input.rotation, wildlifeAt: input.wildlifeAt,
+        earnedNature: !!(placed && placed.tile.keystone),
+      });
       if (i === 0) {
         const again = await ack(h, E.act, packet);
         expect(again.ok).toBe(false); expect(again.snapshot?.version).toBe(v.version);
+        expect(again.snapshot?.lastPlacement).toEqual(v.lastPlacement);
+        const invalid = await ack(h, E.act, { ...p, version: v.version, command });
+        expect(invalid.ok).toBe(false); expect(invalid.snapshot?.lastPlacement).toEqual(v.lastPlacement);
+        expect(ok(await ack(observer, E.join, { code: p.code })).snapshot!.lastPlacement).toEqual(v.lastPlacement);
         expect(v.info!.players[0].board.length).toBe(4);
       }
     }
     expect(v.phase).toBe("finished"); expect(v.info?.players[0].turns).toBe(20);
     expect(v.info?.winners).toEqual([p.playerId]); expect(v.ranking).toEqual([0]); expect(v.info?.results?.[0].total).toBeGreaterThan(0);
     v = ok(await act(h, p, { type: "REMATCH" })).snapshot!;
-    expect(v.phase).toBe("waiting"); expect(v.seats.map(s => s.id)).toEqual([p.playerId]); expect(v.config.cards).toEqual({ bear: "B", salmon: "C", elk: "A", hawk: "A", fox: "A" });
+    expect(v.phase).toBe("waiting"); expect(v.lastPlacement).toBeUndefined(); expect(v.seats.map(s => s.id)).toEqual([p.playerId]); expect(v.config.cards).toEqual({ bear: "B", salmon: "C", elk: "A", hawk: "A", fox: "A" });
     v = ok(await act(h, p, { type: "START", options: { mode: "family", familyMajority: false } })).snapshot!;
-    expect(v.match).toBe(2); expect(v.info?.familyMajority).toBe(false);
+    expect(v.match).toBe(2); expect(v.info?.familyMajority).toBe(false); expect(v.lastPlacement).toBeUndefined();
   });
 
   it("一至四席范围、机器人能让位、候场转主/移离线/解散", async () => {
@@ -164,7 +176,8 @@ describe("卡斯卡迪亚 · 真实协议 / 保存 / 人机", () => {
     await first.shut();
     const second = await lab({ root: first.root }), back = await second.dial();
     const v = await view(back, p);
-    expect(v.info).toEqual(firstMove.info); expect(second.ca.rooms.get(p.code)!.file.state!.deck).toEqual(secret); expect(v.me).toBe(0);
+    expect(v.info).toEqual(firstMove.info); expect(v.lastPlacement).toEqual(firstMove.lastPlacement);
+    expect(second.ca.rooms.get(p.code)!.file.state!.deck).toEqual(secret); expect(v.me).toBe(0);
     expect((await act(back, p, { type: "ACT", input: chooseAutoAction(v.info!) })).ok).toBe(true);
     const corrupted = structuredClone(second.ca.rooms.get(p.code)!.file); corrupted.state!.bag.pop();
     await second.shut();
@@ -196,7 +209,33 @@ describe("卡斯卡迪亚 · 真实协议 / 保存 / 人机", () => {
     room.presence(p.playerId, "test", true);
     const before = structuredClone(room.file);
     expect(() => room.act(room.me(p.token)!, before.version, { type: "ACT", input: chooseAutoAction(room.info!) })).toThrow("测试保存失败");
-    expect(room.file).toEqual(before);
+    expect(room.file).toEqual(before); expect(room.view(p.token).lastPlacement).toBeUndefined();
+  });
+
+  it("上一手如实区分跨组支出和原生板块奖励，之后换动物不会重写回执", async () => {
+    const { ca, dial, clock } = await lab(), a = await dial(), p = await create(a);
+    const f = structuredClone(ca.rooms.get(p.code)!.file);
+    let seed = 1; // Test-local state, never client-controllable.
+    const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+    let s = createGame([p.playerId], f.config, BASE_CATALOG, rand);
+    const findAnchor = () => s.players[0].board.find(c => c.tile.keystone)!;
+    let tokenIndex = s.market.findIndex(m => m.animal === findAnchor().tile.allows[0]);
+    for (let attempt = 0; tokenIndex < 0 && attempt < 20; attempt++) {
+      s = createGame([p.playerId], f.config, BASE_CATALOG, rand);
+      tokenIndex = s.market.findIndex(m => m.animal === findAnchor().tile.allows[0]);
+    }
+    expect(tokenIndex).toBeGreaterThanOrEqual(0);
+    s.players[0].nature = 1; f.state = s; f.match = 1;
+    const room = new CaRoom(f, () => {}, BASE_CATALOG, () => clock.now), anchor = findAnchor();
+    room.presence(p.playerId, "test", true);
+    room.act(room.me(p.token)!, f.version, { type: "ACT", input: {
+      ...chooseAutoAction(room.info!), tileIndex: (tokenIndex + 1) % 4, tokenIndex, wildlifeAt: { q: anchor.q, r: anchor.r },
+    } });
+    const played = room.view(p.token);
+    expect(played.info!.players[0].nature).toBe(1);
+    expect(played.lastPlacement).toMatchObject({ earnedNature: true, tokenIndex, animal: s.market[tokenIndex].animal });
+    room.act(room.me(p.token)!, played.version, { type: "ACT", input: { type: "refresh", indices: [0] } });
+    expect(room.view(p.token).lastPlacement).toEqual(played.lastPlacement);
   });
 });
 
@@ -216,7 +255,10 @@ describe("卡斯卡迪亚 · 父派对 / 子桌", () => {
     const room = ca.rooms.get(ph.code)!;
     for (let i = 0; i < 60; i++) {
       const active = v.seats[v.turn!];
-      if (active.bot) { clock.now += CA_BOT_MS + 1; ca.tick(); v = await view(h, ph); }
+      if (active.bot) {
+        const turn = v.info!.turn; clock.now += CA_BOT_MS + 1; ca.tick(); v = await view(h, ph);
+        expect(v.lastPlacement).toMatchObject({ seatId: active.id, turn });
+      }
       else { const [socket, who] = active.id === ph.playerId ? [h, ph] as const : [g, gs] as const;
         v = ok(await ack(socket, E.act, { ...who, version: v.version, command: { type: "ACT", input: chooseAutoAction(v.info!) } })).snapshot!;
       }
@@ -289,6 +331,7 @@ describe("卡斯卡迪亚 · 挂机投票与保座托管（本站规则）", () 
     expect(v.info!.activeSeatId).toBe(guest.playerId); expect(v.deadline).toBe(clock.now + CA_BOT_MS);
     clock.now += CA_BOT_MS; ca.tick(); v = await view(back, guest);
     expect(v.systemMove).toEqual({ seat: 1, source: "managed" });
+    expect(v.lastPlacement?.seatId).toBe(guest.playerId);
     const acted = v.info!.players.find(p => p.seatId === guest.playerId)!.turns;
     v = ok(await act(back, guest, { type: "RESUME_CONTROL" })).snapshot!;
     expect(v.takeoverNotice?.kind).toBe("resumed"); expect(v.seats[1].managed).toBeUndefined();

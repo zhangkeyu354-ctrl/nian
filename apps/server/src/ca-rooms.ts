@@ -5,12 +5,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
-  applyAction, chooseAutoAction, createGame, publicView, validateCatalog,
+  ANIMALS, applyAction, chooseAutoAction, createGame, publicView, validateCatalog,
   type CaAction, type CaConfig, type CaState, type CaView, type Catalog,
 } from "../../../packages/shared/src/ca/engine.ts";
 import {
   CA_EVENTS as E, CA_LIMITS, CA_OFFLINE_MS, CA_VOTE_MS, CA_ONLINE_REPLY_MS,
-  type CaCommand, type CaRoomView, type CaSeatView, type CaTakeoverNotice, type CaTakeoverVote,
+  type CaCommand, type CaLastPlacement, type CaRoomView, type CaSeatView, type CaTakeoverNotice, type CaTakeoverVote,
 } from "../../../packages/shared/src/ca-protocol.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { attachedRoomReclaim, seatName, type PartyGameSeat } from "./reclaim.ts";
@@ -31,6 +31,7 @@ type File = {
   players: Player[]; version: number; match: number; updatedAt: number; config: CaConfig;
   state: CaState | null; systemMove?: CaRoomView["systemMove"]; replayOnly?: true;
   vote?: CaTakeoverVote; takeoverNotice?: CaTakeoverNotice;
+  lastPlacement?: CaLastPlacement;
 };
 type Options = { maxRooms: number; idleMs: number; clock?: () => number; parentFor?: (code: string) => string | undefined };
 const cleanCode = (v: unknown) => typeof v === "string" ? v.trim().toUpperCase() : "";
@@ -87,6 +88,11 @@ function moveFrom(raw: unknown): CaAction {
 
 const otherHumans = (players: readonly Player[], target: string) => players.filter(p => !p.bot && p.id !== target);
 const voteNeed = (players: readonly Player[], target: string) => Math.floor(otherHumans(players, target).length / 2) + 1;
+function copyPlacement({ match, turn, seatId, tileId, tileIndex, tokenIndex, animal,
+  position: { q, r }, rotation, wildlifeAt, earnedNature }: CaLastPlacement): CaLastPlacement {
+  return { match, turn, seatId, tileId, tileIndex, tokenIndex, animal, position: { q, r }, rotation,
+    wildlifeAt: wildlifeAt ? { q: wildlifeAt.q, r: wildlifeAt.r } : null, earnedNature };
+}
 function validate(file: File, code: string) {
   need(file?.game === "cascadia" && file.schema === 1 && CODE.test(code) && file.code === code &&
     typeof file.party === "boolean" && Number.isFinite(file.updatedAt) && integer(file.match, 0) &&
@@ -115,6 +121,19 @@ function validate(file: File, code: string) {
       view.players.every(p => ps.some(s => s.id === p.seatId)) &&
       (view.phase === "ended" ? view.activeSeatId === null && view.results?.length === ps.length :
         view.phase === "playing" && ps.some(p => p.id === view.activeSeatId)), "对局与座位不一致");
+  }
+  if (file.lastPlacement !== undefined) {
+    const receipt = file.lastPlacement, state = file.state;
+    need(receipt && state && receipt.match === file.match &&
+      receipt.turn === state.turn - (state.phase === "playing" ? 1 : 0) &&
+      integer(receipt.turn, 1) && integer(receipt.tileIndex, 0, 3) && integer(receipt.tokenIndex, 0, 3) &&
+      ANIMALS.includes(receipt.animal), "上一手回执无效");
+    const board = state.players.find(p => p.seatId === receipt.seatId)?.board, last = board?.at(-1);
+    const target = receipt.wildlifeAt && board?.find(c => c.q === receipt.wildlifeAt!.q && c.r === receipt.wildlifeAt!.r);
+    need(board && board.length > 3 && last?.tile.id === receipt.tileId && last.rotation === receipt.rotation &&
+      last.q === receipt.position?.q && last.r === receipt.position?.r &&
+      (receipt.wildlifeAt === null || target && target.animal === receipt.animal) &&
+      receipt.earnedNature === !!(target && target.tile.keystone), "上一手回执与公开棋盘不一致");
   }
   if (file.systemMove) {
     const m = file.systemMove;
@@ -251,6 +270,21 @@ export class CaRoom {
     f.takeoverNotice = { kind: "managed", targetId: target.id, by, at: now };
   }
 
+  private applyGameMove(f: File, seatId: string, action: CaAction) {
+    const before = f.state!, after = applyAction(before, seatId, action, rng);
+    f.state = after;
+    if (action.type !== "place") return;
+    const { tileIndex, tokenIndex, q, r, rotation, wildlifeAt } = action;
+    const target = wildlifeAt && after.players.find(p => p.seatId === seatId)?.board
+      .find(c => c.q === wildlifeAt.q && c.r === wildlifeAt.r);
+    // Use the market before the refill. Cross-pair spending can offset the earned nature in the total.
+    f.lastPlacement = {
+      match: f.match, turn: before.turn, seatId, tileId: before.market[tileIndex].tile.id,
+      tileIndex, tokenIndex, animal: before.market[tokenIndex].animal, position: { q, r }, rotation,
+      wildlifeAt, earnedNature: !!(target && target.tile.keystone),
+    };
+  }
+
   tick(now = this.clock()) {
     this.observe(now);
     let changed = this.sweepVote(now);
@@ -265,8 +299,8 @@ export class CaRoom {
       const action = chooseAutoAction(this.info!);
       need(action.type === "place", "当前没有可代打的完整回合");
       this.change(f => {
-        f.state = applyAction(f.state!, p.id, action, rng);
-        if (f.state.phase === "ended") delete f.vote;
+        this.applyGameMove(f, p.id, action);
+        if (f.state!.phase === "ended") delete f.vote;
         f.systemMove = { seat: timer.seat, source: timer.source };
       });
       changed = true;
@@ -329,10 +363,10 @@ export class CaRoom {
           need(this.catalog, STOCK_NOTICE);
           f.config = configFrom(command.options === undefined ? f.config : command.options);
           f.state = createGame(f.players.map(s => s.id), f.config, this.catalog, rng);
-          f.match++; delete f.systemMove; delete f.vote; delete f.takeoverNotice; break;
+          f.match++; delete f.systemMove; delete f.vote; delete f.takeoverNotice; delete f.lastPlacement; break;
         case "ACT":
           need(this.phase === "playing" && f.state && this.info?.activeSeatId === p.id, "还没轮到你");
-          f.state = applyAction(f.state, p.id, moveFrom(command.input), rng);
+          this.applyGameMove(f, p.id, moveFrom(command.input));
           if (f.vote?.targetMode === "idle" && f.vote.targetId === p.id) this.endVote(f, "kept-control", now, p.id);
           if (f.state.phase === "ended") delete f.vote;
           delete f.systemMove; break;
@@ -403,7 +437,7 @@ export class CaRoom {
           need(host && !f.party && this.phase === "finished", "请待结算后由房主再开一局");
           f.state = null;
           for (const seat of f.players) delete seat.managed;
-          delete f.systemMove; delete f.vote; delete f.takeoverNotice; break;
+          delete f.systemMove; delete f.vote; delete f.takeoverNotice; delete f.lastPlacement; break;
         default: throw Error("桌面不接受此操作");
       }
     });
@@ -448,6 +482,7 @@ export class CaRoom {
       deadline: this.timer?.ends ?? null, serverNow: now, ...(f.systemMove ? { systemMove: f.systemMove } : {}),
       ...(vote ? { vote: { ...vote, yes: [...vote.yes], no: [...vote.no] } } : {}),
       ...(p && f.takeoverNotice ? { takeoverNotice: { ...f.takeoverNotice } } : {}),
+      ...(f.lastPlacement ? { lastPlacement: copyPlacement(f.lastPlacement) } : {}),
     };
   }
 }

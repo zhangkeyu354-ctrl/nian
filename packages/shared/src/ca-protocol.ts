@@ -1,5 +1,5 @@
 // Web and server exchange public projections only; CaState/Catalog are never wire types.
-import type { CaAction, CaConfig, CaView } from "./ca/engine.ts";
+import type { Animal, CaAction, CaConfig, CaView, Point } from "./ca/engine.ts";
 
 export const CA_EVENTS = {
   create: "ca:create", join: "ca:join", claim: "ca:claim", act: "ca:act",
@@ -33,6 +33,12 @@ export type CaTakeoverNotice = {
   kind: "managed" | "resumed" | "vote-cancelled" | "vote-expired" | "target-returned" | "kept-control";
   targetId: string; by?: string; at: number;
 };
+/** Idempotent receipt, not a playback instruction. Clients key it by room code, match and turn. */
+export type CaLastPlacement = {
+  match: number; turn: number; seatId: string; tileId: string;
+  tileIndex: number; tokenIndex: number; animal: Animal; position: Point;
+  rotation: number; wildlifeAt: Point | null; earnedNature: boolean;
+};
 export interface CaRoomView {
   code: string;
   version: number;
@@ -54,6 +60,7 @@ export interface CaRoomView {
   vote?: CaTakeoverVote; // Authenticated seated players only.
   takeoverNotice?: CaTakeoverNotice;
   systemMove?: { seat: number; source: "bot" | "timeout" | "managed" };
+  lastPlacement?: CaLastPlacement;
   ranking: number[] | null; // stable seat indices; shared winners remain in info.winners
 }
 export interface CaAck {
