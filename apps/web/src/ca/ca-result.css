@@ -675,3 +675,39 @@
 @media (prefers-reduced-motion: reduce) {
   .ca-chronicle[data-ca-reveal] .ca-result-book-cells > span { animation: none !important; }
 }
+
+/* ===== 逐项揭晓（覆盖上面较快的旧揭晓）：行从最后一名往上出场 ===== */
+.ca-chronicle[data-ca-reveal] .ca-score-list > details {
+  animation: ca-row-arrive 420ms var(--ca-row-at, 0ms) cubic-bezier(.2,.75,.3,1) both;
+}
+.ca-chronicle[data-ca-reveal] .ca-score-list > details > summary .ca-result-score {
+  animation: ca-total-stamp 380ms calc(var(--ca-row-at, 0ms) + 760ms) cubic-bezier(.2,.8,.3,1.2) both;
+}
+.ca-chronicle[data-ca-reveal] .ca-result-book-cells > span {
+  animation: ca-cell-pop 360ms calc(var(--ca-row-at, 0ms) + var(--ca-cell-at, 220ms)) cubic-bezier(.2,.8,.3,1.25) both;
+}
+.ca-chronicle .ca-result-book-cells > span:nth-child(1) { --ca-cell-at: 220ms; }
+.ca-chronicle .ca-result-book-cells > span:nth-child(2) { --ca-cell-at: 400ms; }
+.ca-chronicle .ca-result-book-cells > span:nth-child(3) { --ca-cell-at: 580ms; }
+.ca-chronicle .ca-result-book-cells > span:nth-child(4) { --ca-cell-at: 700ms; }
+.ca-chronicle[data-ca-reveal] .ca-score-list > details[data-champion] {
+  animation: ca-row-arrive 420ms var(--ca-row-at, 0ms) cubic-bezier(.2,.75,.3,1) both,
+             ca-champion-glow 900ms calc(var(--ca-row-at, 0ms) + 1150ms) ease-out both;
+}
+@keyframes ca-row-arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ca-cell-pop {
+  0% { opacity: 0; transform: scale(.6); background-color: #e8cb8c; }
+  60% { opacity: 1; transform: scale(1.12); background-color: #efd79f; }
+  100% { opacity: 1; transform: none; background-color: transparent; }
+}
+@keyframes ca-total-stamp { 0% { opacity: .35; transform: scale(.8); } 70% { opacity: 1; transform: scale(1.14); } 100% { transform: none; } }
+@keyframes ca-champion-glow {
+  0% { box-shadow: 0 0 0 0 rgba(214,170,82,0); }
+  35% { box-shadow: 0 0 0 4px rgba(214,170,82,.55), 0 6px 22px rgba(176,128,40,.35); }
+  100% { box-shadow: 0 0 0 0 rgba(214,170,82,0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ca-chronicle[data-ca-reveal] .ca-score-list > details,
+  .ca-chronicle[data-ca-reveal] .ca-score-list > details > summary .ca-result-score,
+  .ca-chronicle[data-ca-reveal] .ca-result-book-cells > span { animation: none !important; }
+}

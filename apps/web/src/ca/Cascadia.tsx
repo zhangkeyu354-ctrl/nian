@@ -71,6 +71,33 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
  return()=>{for(const a of deal.current)a.cancel();deal.current=[]};
  },[phase,motion.enabled,net.online]);
  const viewport=useRef<HTMLDivElement>(null);
+ // 供给区补牌与动物重洗：新地块从“袋子”落下；地块没变而动物换了，就翻面换新并提示
+ const lastMarket=useRef<{key:string;offers:Map<string,string>}|null>(null),swaps=useRef<Animation[]>([]);
+ useLayoutEffect(()=>{
+  const market=game?.market,key=(r?.code??"")+"|"+(r?.match??"");
+  if(!market||phase!=="playing"){lastMarket.current=null;return}
+  const prev=lastMarket.current;lastMarket.current={key,offers:new Map(market.map(o=>[o.tile.id,o.animal]))};
+  if(!prev||prev.key!==key||!motion.enabled||!net.online||document.hidden)return;
+  const root=viewport.current;if(!root)return;
+  const fresh:number[]=[],turned:number[]=[];
+  market.forEach((o,i)=>{const was=prev.offers.get(o.tile.id);if(was===undefined)fresh.push(i);else if(was!==o.animal)turned.push(i)});
+  if(!fresh.length&&!turned.length)return;
+  const slot=(i:number,part:string)=>root.querySelector(`.ca-offer[data-slot="${i}"] ${part}`);
+  const run:Animation[]=[];
+  fresh.forEach((i,k)=>{
+   const t=slot(i,".ca-offer-tile"),a=slot(i,".ca-offer-animal"),d=300+k*60;
+   if(t)run.push(t.animate([{transform:"translateY(-26px) scale(.62) rotate(-14deg)",opacity:0},{transform:"translateY(3px) scale(1.06) rotate(2deg)",opacity:1,offset:.7},{transform:"none",opacity:1}],{duration:380,delay:d,easing:"cubic-bezier(.2,.75,.3,1)",fill:"backwards"}));
+   if(a)run.push(a.animate([{transform:"translateY(-18px) scale(.4)",opacity:0},{transform:"scale(1.15)",opacity:1,offset:.68},{transform:"none",opacity:1}],{duration:320,delay:d+120,easing:"ease-out",fill:"backwards"}));
+  });
+  turned.forEach((i,k)=>{
+   const a=slot(i,".ca-offer-animal");
+   if(a)run.push(a.animate([{transform:"rotateY(90deg) scale(.85)",opacity:.3},{transform:"rotateY(-12deg) scale(1.1)",opacity:1,offset:.65},{transform:"none",opacity:1}],{duration:360,delay:fresh.length?560+k*80:k*80,easing:"ease-out",fill:"backwards"}));
+  });
+  if(turned.length>=3)setHint(turned.length>=4?"四只动物相同，整批放回、重新抽":"三只同类放回，换了一批动物");
+  else if(turned.length)setHint("换了 "+turned.length+" 只动物");
+  swaps.current.push(...run);
+ },[game?.market,phase,r?.code,r?.match,motion.enabled,net.online]);
+ useEffect(()=>()=>{for(const a of swaps.current)a.cancel();swaps.current=[]},[]);
  useLayoutEffect(()=>{const el=viewport.current;if(!el||!r?.party||phase!=="playing")return;const frame=el.closest(".party-game-frame"),vv=window.visualViewport;let raf=0,prev=-1;const measure=()=>{const h=Math.floor(Math.min(vv?vv.height+vv.offsetTop:innerHeight,frame?.getBoundingClientRect().bottom??Infinity)-el.getBoundingClientRect().top);if(h>0&&h!==prev){el.style.setProperty("--ca-party-h",h+"px");prev=h}};const next=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(measure)};measure();const obs=new ResizeObserver(next);if(frame)obs.observe(frame);addEventListener("resize",next);vv?.addEventListener("resize",next);return()=>{cancelAnimationFrame(raf);obs.disconnect();removeEventListener("resize",next);vv?.removeEventListener("resize",next);el.style.removeProperty("--ca-party-h")}},[phase,r?.party]);
  useEffect(()=>{if(r?.vote&&me?.id===r.vote.targetId)open("members")},[r?.vote?.expiresAt,me?.id,r?.vote?.targetId]);
  const close=()=>open(null),name=(id:string)=>r?.seats.find(p=>p.id===id)?.name??"探访者",focus=game?.players.find(p=>p.seatId===seat)?.seatId??me?.id??game?.players[0]?.seatId??"";

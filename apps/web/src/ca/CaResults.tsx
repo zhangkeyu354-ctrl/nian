@@ -232,6 +232,38 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
   const revealHeading = useRef<HTMLHeadingElement>(null);
   const skipButton = useRef<HTMLButtonElement>(null);
   const revealing = !done && motion && !prefersReduced && rows.length > 0;
+  // 逐项揭晓：从最后一名往上，每行先亮动物、栖息地、松果，再数出总分；第一名最后出场
+  const ROW_GAP = 820;
+  const revealAt = (index: number) => Math.max(0, rows.length - 1 - index) * ROW_GAP;
+  const revealTotal = Math.min(5200, (rows.length - 1) * ROW_GAP + 1700);
+  useEffect(() => {
+    if (!revealing) return;
+    const frames: number[] = [], timers: number[] = [];
+    const list = Array.from(document.querySelectorAll<HTMLElement>(".ca-chronicle .ca-score-list > details"));
+    list.forEach((row, index) => {
+      const total = row.querySelector<HTMLElement>("[data-ca-score-total]");
+      const text = total?.firstChild;
+      const goal = Number(total?.dataset.caScoreTotal);
+      if (!total || !text || text.nodeType !== Node.TEXT_NODE || !Number.isFinite(goal)) return;
+      const original = text.textContent;
+      text.textContent = "0";
+      timers.push(window.setTimeout(() => {
+        const began = performance.now(), span = 560;
+        const tick = (now: number) => {
+          const t = Math.min(1, (now - began) / span), eased = 1 - Math.pow(1 - t, 3);
+          text.textContent = String(Math.round(goal * eased));
+          if (t < 1) frames.push(requestAnimationFrame(tick)); else text.textContent = original;
+        };
+        frames.push(requestAnimationFrame(tick));
+      }, revealAt(index) + 760));
+      timers.push(window.setTimeout(() => { text.textContent = original; }, revealTotal + 50));
+    });
+    return () => {
+      frames.forEach(cancelAnimationFrame); timers.forEach(clearTimeout);
+      list.forEach(row => { const total = row.querySelector<HTMLElement>("[data-ca-score-total]"); const text = total?.firstChild;
+        if (total && text && text.nodeType === Node.TEXT_NODE) text.textContent = total.dataset.caScoreTotal ?? ""; });
+    };
+  }, [revealing]);
   useEffect(() => {
     if (done || !rows.length) return;
     if (!motion || prefersReduced) {
@@ -241,7 +273,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
     const timer = window.setTimeout(() => {
       if (skipButton.current === document.activeElement) revealHeading.current?.focus({ preventScroll: true });
       setDone(true);
-    }, 740);
+    }, revealTotal);
     return () => window.clearTimeout(timer);
   }, [done, motion, prefersReduced, rows.length]);
   if (!rows.length) return <main className="ca-result ca-chronicle"><p role="status">等待服务器发来最终得分。</p></main>;
@@ -287,7 +319,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
       }}>跳过揭晓</button>}
     </div>
     <div className="ca-score-list">
-      {rows.map(row => {
+      {rows.map((row, rowIndex) => {
         const { score } = row;
         const champion = row.winner && rows.length > 1;
         const label = name(score.seatId);
@@ -295,6 +327,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
         const passed = view.scenarioResults?.some(r => r.seatId === score.seatId && r.passed);
         const isMine = score.seatId === mine?.score.seatId;
         return <details key={score.seatId} data-champion={champion || undefined}
+          style={{ "--ca-row-at": revealAt(rowIndex) + "ms" } as React.CSSProperties}
           ref={isMine ? personalDetail : undefined} id={isMine ? personalDetailId : undefined}
           data-ca-self-detail={isMine || undefined}>
           <summary>
