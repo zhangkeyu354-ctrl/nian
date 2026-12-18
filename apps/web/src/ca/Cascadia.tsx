@@ -26,22 +26,36 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
  const [beat,setBeat]=useState("");
  const histKey=r?"ca:field-notes:"+r.code+":"+r.match:"";
  function addNote(text:string){setHistory(rows=>{const next=[text,...rows].slice(0,30);if(histKey)try{sessionStorage.setItem(histKey,JSON.stringify(next))}catch{}return next})}
- useEffect(()=>{let rows:string[]=[];if(histKey)try{const v:unknown=JSON.parse(sessionStorage.getItem(histKey)??"[]");if(Array.isArray(v))rows=v.filter((x):x is string=>typeof x==="string").slice(0,30)}catch{}setHistory(rows);setBeat(rows[0]??"")},[histKey]);
+ useEffect(()=>{let rows:string[]=[];if(histKey)try{const v:unknown=JSON.parse(sessionStorage.getItem(histKey)??"[]");if(Array.isArray(v))rows=v.filter((x):x is string=>typeof x==="string").slice(0,30)}catch{}setHistory(rows);setBeat("")},[histKey]);
  const [countdown,setCountdown]=useState<number|null>(null);
  useEffect(()=>{if(!r?.waitingForReconnect||r.deadline==null){setCountdown(null);return}
  const start=performance.now(),duration=Math.max(0,r.deadline-r.serverNow),tick=()=>setCountdown(Math.max(0,Math.ceil((duration-(performance.now()-start))/1000)));tick();const t=setInterval(tick,400);return()=>clearInterval(t)},[r?.waitingForReconnect,r?.deadline,r?.serverNow]);
  const quietReconnect=useRef(false);useEffect(()=>{if(!net.online)quietReconnect.current=true},[net.online]);
- const trace=useRef<{match:string;players:Map<string,{turns:number;filled:number;nature:number}>}|null>(null);
- useEffect(()=>{if(!r||!game){trace.current=null;setBeat("");return}
- const match=r.code+":"+r.match, prev=trace.current;if(match!==prev?.match)quietReconnect.current=false;
- const counts=new Map(game.players.map(p=>[p.seatId,{turns:p.turns,filled:p.board.filter(c=>c.animal).length,nature:p.nature}]));
- if(prev?.match===match){const advanced=game.players.filter(p=>(prev.players.get(p.seatId)?.turns??p.turns)+1===p.turns);
- if(advanced.length===1){const p=advanced[0],old=prev.players.get(p.seatId)!,now=counts.get(p.seatId)!;
- const z=r.lastPlacement,valid=z?.seatId===p.seatId&&z.match===r.match;
- const places=valid&&z.wildlifeAt?p.board.find(c=>c.q===z.wildlifeAt!.q&&c.r===z.wildlifeAt!.r):null;
- const line=(r.seats.find(s=>s.id===p.seatId)?.name??"伙伴")+"："+(valid?(z.wildlifeAt?fauna[z.animal]+"入住"+(places?[...new Set(places.tile.edges)].map(l=>lands[l]).join("与"):"保护地"):"放归了"+fauna[z.animal])+(z.earnedNature?"，获得一枚松果":""):(now.filled>old.filled?"安置了一只动物":"拼起地块，放归了动物"));
- setBeat(line);addNote(line);if(sound&&hear()&&net.online&&!quietReconnect.current)playFxSound(valid&&!z.wildlifeAt?"card_slide":"card_place",true);quietReconnect.current=false}}trace.current={match,players:counts};
- },[r?.code,r?.match,game, sound]);
+ const trace=useRef<{match:string;view:NonNullable<typeof game>;players:Map<string,{turns:number;filled:number}>}|null>(null);
+ useEffect(()=>{
+  if(!r||!game){trace.current=null;setBeat("");return}
+  const match=r.code+":"+r.match,prev=trace.current;
+  if(prev?.match===match&&prev.view===game)return;
+  const reconnecting=!net.online||quietReconnect.current;
+  if(net.online)quietReconnect.current=false;
+  const counts=new Map(game.players.map(p=>[p.seatId,{turns:p.turns,filled:p.board.filter(c=>c.animal).length}]));
+  trace.current={match,view:game,players:counts};
+  // The first snapshot (also after reconnect) is a baseline, not a new move.
+  if(reconnecting||prev?.match!==match)return;
+  const advanced=game.players.filter(p=>(prev.players.get(p.seatId)?.turns??p.turns)+1===p.turns);
+  if(advanced.length!==1)return;
+  const p=advanced[0],old=prev.players.get(p.seatId)!,now=counts.get(p.seatId)!;
+  const z=r.lastPlacement;
+  const confirmed=z?.seatId===p.seatId&&z.match===r.match&&z.turn===prev.view.turn&&z.turn===game.turn-(game.phase==="ended"?0:1)?z:undefined;
+  const placed=confirmed&&p.board.find(c=>c.q===confirmed.position.q&&c.r===confirmed.position.r&&c.tile.id===confirmed.tileId);
+  const landmark=placed?.landmark;
+  const target=confirmed?.wildlifeAt;
+  const places=target&&p.board.find(c=>c.q===target.q&&c.r===target.r);
+  const wildlife=confirmed?(target?fauna[confirmed.animal]+"入住"+(places?[...new Set(places.tile.edges)].map(l=>lands[l]).join("与"):"保护地"):"放归了"+fauna[confirmed.animal]):(now.filled>old.filled?"安置了一只动物":"拼起地块，放归了动物");
+  const line=(r.seats.find(s=>s.id===p.seatId)?.name??"伙伴")+"："+(landmark?"建成"+lands[landmark.habitat]+"地标，":"")+wildlife+(confirmed?.earnedNature?"，获得一枚松果":"");
+  setBeat(line);addNote(line);
+  if(sound&&hear())playFxSound(confirmed&&!target?"card_slide":"card_place",true);
+ },[r?.code,r?.match,game,sound,net.online]);
  const previousPhase=useRef<string|undefined>(undefined),deal=useRef<Animation[]>([]);
  useLayoutEffect(()=>{const from=previousPhase.current;previousPhase.current=phase;
  if(from==="waiting"&&phase==="playing"&&motion.enabled&&net.online&&!document.hidden&&!document.querySelector("dialog[open]")){
