@@ -6,7 +6,7 @@ import {Badge,BallList} from "./PkmArt.tsx";
 import {Modal} from "./pkm-pieces.tsx";
 import {COLOR,BALL_NAME,STAGE} from "./pkm-view.ts";
 import "./pkm-fan.css";
-import {PkxCard,fanAsCard} from "./PkxTable.tsx";
+import {FanTile} from "./PkxTable.tsx";
 const effect={tm:"定下一种已有的折扣颜色，永久加一。",dex:"持有时不加折扣。购买前可弃掉，每本抵最多两颗大师球；剩余作废。",potion:"永久获得卡上颜色的两点折扣。",candy:"复制自己已有的一种折扣，再免费拿一张明置的一阶宝可梦或道具。",stone:"免费拿一张明置的二阶宝可梦或道具；拿到神奇糖果还能接着领赠牌。",spray:"弃掉两张符合指定颜色的不同场上牌。不会支付球，也不能用图鉴代替。"};
 export const fanModeName=(m:FanMode)=>[m.mega==="classic"?"经典超级进化":m.mega==="plus"?"超级进化加选":"",m.shop?"道具商店":""].filter(Boolean).join("＋")||"韩版原版";
 export function FanWaiting({net,room}:{net:PkmNet;room:PkmRoomSnapshot}){
@@ -60,7 +60,7 @@ export function FanTable({view,net,room,control}:{view:PkmGameView;net:PkmNet;ro
  {tab==="guide"&&<section className="pkf-guide"><h3>这不是韩版官方扩展</h3><p>参考作者的同人数字版（版本 17670cb7）。开启加选时，以蒂安希替换火焰鸟、捷拉奥拉替换急冻鸟，传说区亮两张牌。</p>
  {hasMega&&<p>共四枚超级进化代币，一人限持一枚，不计入十球。每回合只能进化一次。须同时有二十分、五色永久折扣和一只超级进化宝可梦才触发最后一轮。</p>}{f.mode.shop&&<p>同人商店分三阶，每阶十张、亮两张。普通牌道具共用三个预订位。一次购入的复制、弃牌、赠牌都以交易前的场面为准。</p>}
  <p>所有人一圈都只能跳过，或连续八圈无人拿牌，依同人数字版的防卡桌规则结算。<a href="https://github.com/Ethan9123/pokemon-splendor/tree/17670cb7d2fc04e8862f9e9930e9d7a3c297441f" rel="noreferrer" target="_blank">查看玩法出处</a></p></section>}</>:<>
- <button className="pkm-btn" onClick={()=>setId("")}>返回扩展桌</button><div className="pkf-detail"><div className="pkf-detail-card"><PkxCard card={fanAsCard(selected)} big kind={selected.kind} cost={{...selected.cost,master:selected.masterCost}}/></div><section><h3>{selected.name}</h3><p>{selected.points} 分 · {selected.effect==="dex"?"无永久折扣":selected.effect==="tm"||selected.effect==="candy"?"选一种已有折扣颜色 ×1":<Badge color={selected.bonus.color} count={selected.bonus.amount} label="永久折扣" showLabel/>}</p>
+ <button className="pkm-btn" onClick={()=>setId("")}>返回扩展桌</button><div className="pkf-detail"><div className="pkf-detail-card"><FanTile e={selected} big/></div><section><h3>{selected.name}</h3><p>{selected.points} 分 · {selected.effect==="dex"?"无永久折扣":selected.effect==="tm"||selected.effect==="candy"?"选一种已有折扣颜色 ×1":<Badge color={selected.bonus.color} count={selected.bonus.amount} label="永久折扣" showLabel/>}</p>
  <p>{selected.effect==="spray"?"弃牌颜色":selected.kind==="mega"?"变身球费":"购入球费"}：{selected.effect==="spray"?selected.sacrifice?.map(c=>COLOR[c]).join("、"):<BallList balls={{...selected.cost,master:selected.masterCost}}/>}</p>
  <p>{selected.kind==="mega"?"需要场上的指定宝可梦和一枚超级进化代币。":effect[selected.effect!]}</p></section></div>
  {selected.kind==="mega"&&<div className="pkf-payment"><b>超级进化支付</b><span>公用代币 ×1 · 我有 {mine.token?1:0} 枚</span>{evolve?<span>折扣后实付：<BallList balls={evolve.pay} none="不用付球" showLabel/></span>:<span>前置牌须在自己的队伍；缺代币或实球就不能变身。</span>}<small>普通进化只看永久折扣；超级进化要实际归还代币和球。</small></div>}

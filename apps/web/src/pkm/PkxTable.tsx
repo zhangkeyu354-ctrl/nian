@@ -236,8 +236,8 @@ export function fanAsCard(e: FanEntry): PkmCard {
     stage: e.kind === "alternate" ? "legendary" : (e.tier ?? 3), requiresMaster: e.masterCost > 0, evolution: null } as PkmCard;
 }
 const SHOP_BONUS: Partial<Record<string, string>> = { dex: "图鉴", tm: "选色+1", candy: "选色+1" };
-export function FanTile({ e, onPick, eligible }: { e: FanEntry; onPick: () => void; eligible?: boolean }) {
-  return <PkxCard card={fanAsCard(e)} kind={e.kind} eligible={eligible} onPick={onPick}
+export function FanTile({ e, onPick, eligible, big }: { e: FanEntry; onPick?: () => void; eligible?: boolean; big?: boolean }) {
+  return <PkxCard card={fanAsCard(e)} kind={e.kind} eligible={eligible} onPick={onPick} big={big}
     cost={{ ...e.cost, master: e.masterCost }} bonusNote={e.effect ? SHOP_BONUS[e.effect] : undefined}
     costNote={e.effect === "spray" ? "弃两张" : undefined}/>;
 }
