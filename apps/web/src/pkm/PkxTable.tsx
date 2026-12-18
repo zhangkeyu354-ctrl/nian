@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import type { FanEntry } from "../../../../packages/splendor-pokemon/src/fan-types.ts";
 import type { PkmBall, PkmCard, PkmColor, PkmGameView, PkmStage, PkmTokens } from "../../../../packages/splendor-pokemon/src/types.ts";
 import type { PkmRoomSnapshot } from "../../../../packages/shared/src/pkm-protocol.ts";
 import { cardArtSrc, ballSrc } from "./PkmArt.tsx";
@@ -19,15 +20,16 @@ function Num({ color, n, label }: { color: PkmBall; n: number; label?: string })
     <Ball color={color}/><b>{n}</b></span>;
 }
 
-export function PkxCard({ card, eligible, selected, onPick, big, deal }: {
+export function PkxCard({ card, eligible, selected, onPick, big, deal, cost: costIn, bonusNote, costNote, kind }: {
   card: PkmCard; eligible?: boolean; selected?: boolean; onPick?: (c: PkmCard) => void; big?: boolean; deal?: number;
+  cost?: Partial<PkmTokens>; bonusNote?: string; costNote?: string; kind?: "mega" | "shop" | "alternate";
 }) {
-  const cost = captureCost(card);
+  const cost = { ...zeroBalls(), ...(costIn ?? captureCost(card)) };
   const evo = card.evolution;
   const evoArt = evo ? evoArtId(evo.toDex) : undefined;
   const Tag = onPick ? "button" : "div";
   return <Tag {...(onPick ? { type: "button" as const, onClick: () => onPick(card), "aria-pressed": !!selected } : {})}
-    className="pkx-card" data-big={big || undefined} data-deal={deal === undefined ? undefined : ""}
+    className="pkx-card" data-big={big || undefined} data-kind={kind} data-deal={deal === undefined ? undefined : ""}
     style={deal === undefined ? undefined : { "--deal": deal } as CSSProperties} data-color={card.bonus.color} data-stage={card.stage}
     data-pkm-card={card.id} data-eligible={!!eligible}
     aria-label={card.name + "，" + STAGE[card.stage] + "，" + card.points + "分，捕捉后永久折扣" + BALL_NAME[card.bonus.color] + card.bonus.amount
@@ -38,11 +40,13 @@ export function PkxCard({ card, eligible, selected, onPick, big, deal }: {
         {evoArt ? <img src={cardArtSrc(evoArt)} alt=""/> : <i>{evo.toName.slice(0, 1)}</i>}
         <span className="pkx-evo-cost"><b>{evo.amount}</b><Ball color={evo.color}/></span>
       </span> : <span/>}
-      <span className="pkx-bonus">{Array.from({ length: card.bonus.amount }, (_, i) => <Ball key={i} color={card.bonus.color}/>)}</span>
+      <span className="pkx-bonus">{bonusNote ? <small className="pkx-note">{bonusNote}</small>
+        : Array.from({ length: card.bonus.amount }, (_, i) => <Ball key={i} color={card.bonus.color}/>)}</span>
     </span>
-    <span className="pkx-art"><img src={cardArtSrc(card.id)} alt="" decoding="async" draggable={false}/></span>
+    <span className="pkx-art"><img src={cardArtSrc(card.id, card.fanArt)} alt="" decoding="async" draggable={false}/></span>
     <span className="pkx-cost" aria-hidden="true">
-      {BALLS.map(c => cost[c] ? <span key={c} className="pkx-cost-chip" data-color={c}><b>{cost[c]}</b><Ball color={c}/></span> : null)}
+      {costNote ? <small className="pkx-note">{costNote}</small> : BALLS.every(c => !cost[c]) ? <small className="pkx-note">免费</small> : null}
+      {!costNote && BALLS.map(c => cost[c] ? <span key={c} className="pkx-cost-chip" data-color={c}><b>{cost[c]}</b><Ball color={c}/></span> : null)}
     </span>
     <span className="pkx-name" aria-hidden="true">{card.name}</span>
   </Tag>;
@@ -91,11 +95,12 @@ function flyBall(color: PkmBall, from: HTMLElement) {
   anim.onfinish = () => img.remove();
 }
 
-export function PkxTable({ net, room, view, left, selected, select, open, openMore, showPlayer, inspectCard, capture, reserve, take, flash, beat }: {
+export function PkxTable({ net, room, view, left, selected, select, open, openMore, showPlayer, inspectCard, capture, reserve, take, flash, beat, fan }: {
   net: PkmNet; room: PkmRoomSnapshot; view: PkmGameView; left: number | null; selected: PkmCard | null;
   select: (card: PkmCard | null) => void; open: (kind: TableOverlay) => void; openMore: () => void; showPlayer: (id: string) => void;
   inspectCard: (card: PkmCard) => void; capture: (id: string) => void; reserve: (id: string) => void;
   take: (balls: PkmTokens) => void; flash: string; beat: PkmBeat | null;
+  fan?: { openEntry: (id: string) => void; openTab: (t: "mega" | "shop" | "guide") => void };
 }) {
   const me = view.players.find(p => p.id === room.mySeat);
   const turnName = room.players.find(p => p.id === view.turnPlayerId)?.name ?? "同桌";
@@ -138,11 +143,12 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
   const myHeld = me?.balls ?? zeroBalls();
   const myBonus = me?.bonuses ?? ({ red: 0, blue: 0, black: 0, pink: 0, yellow: 0 } as Record<PkmColor, number>);
 
-  return <section className="pkx" data-testid="pkm-table" data-myturn={!!now}>
+  return <section className="pkx" data-testid="pkm-table" data-myturn={!!now} data-fan={view.fan ? (view.fan.mode.mega !== "off" ? 1 : 0) + (view.fan.mode.shop ? 1 : 0) : 0}>
     <header className="pkx-bar">
       <span className="pkx-bar-title"><Ball color="red" size={20}/><b>宝可梦</b><small>房号 {room.code}</small></span>
       <span className="pkx-bar-round">{view.finalRound ? "最后一轮" : "第 " + view.round + " 轮"}
         {left !== null && <output className="pkx-clock" data-low={left <= 15 || undefined}>{left}s</output>}</span>
+      {view.fan && fan && <button type="button" className="pkx-more pkx-fan-btn" onClick={() => fan.openTab(view.fan!.mode.mega !== "off" ? "mega" : "shop")} aria-label="扩展桌">扩展</button>}
       <button type="button" className="pkx-more" onClick={openMore} aria-label="更多"><span aria-hidden="true">⋯ 更多</span></button>
     </header>
     <div className="pkx-players" style={{ "--n": room.players.length } as CSSProperties}>
@@ -164,6 +170,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
       <div className="pkx-elite">
         {(["rare", "legendary"] as const).map(stage => <Tier key={stage} stage={stage} view={view} selected={selected} pick={pickCard} eligible={id => eligibleIds.has(id)}/>)}
       </div>
+      {view.fan && fan && <FanBoard view={view} mySeat={room.mySeat} fan={fan}/>}
     </div>
     <div className="pkx-bottom">
       <div className="pkx-bank" data-taking={takeOpen} aria-label="球库">
@@ -187,7 +194,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
         <small>预订</small>
         {view.own.reserved.map(card => <button type="button" key={card.id} className="pkx-res" data-pkm-reserved={card.id}
           aria-pressed={selected?.id === card.id} data-eligible={eligibleIds.has(card.id)} onClick={() => pickCard(card)}>
-          <img src={cardArtSrc(card.id)} alt=""/><span>{card.name}</span></button>)}
+          <img src={cardArtSrc(card.id, card.fanArt)} alt=""/><span>{card.name}</span></button>)}
       </div>}
       <div className="pkx-dock" aria-label="回合操作">
         <div className="pkx-info" role="status" aria-live="polite">
@@ -222,4 +229,40 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
     </div>
     {beat && <BeatToast key={beat.version} beat={beat} mine={room.mySeat === beat.playerId} who={room.players.find(p => p.id === beat.playerId)?.name ?? "同桌"}/>}
   </section>;
+}
+
+export function fanAsCard(e: FanEntry): PkmCard {
+  return { id: e.id, fanArt: e.artId, dex: e.dex, name: e.name, points: e.points, bonus: e.bonus, cost: e.cost,
+    stage: e.kind === "alternate" ? "legendary" : (e.tier ?? 3), requiresMaster: e.masterCost > 0, evolution: null } as PkmCard;
+}
+const SHOP_BONUS: Partial<Record<string, string>> = { dex: "图鉴", tm: "选色+1", candy: "选色+1" };
+export function FanTile({ e, onPick, eligible }: { e: FanEntry; onPick: () => void; eligible?: boolean }) {
+  return <PkxCard card={fanAsCard(e)} kind={e.kind} eligible={eligible} onPick={onPick}
+    cost={{ ...e.cost, master: e.masterCost }} bonusNote={e.effect ? SHOP_BONUS[e.effect] : undefined}
+    costNote={e.effect === "spray" ? "弃两张" : undefined}/>;
+}
+function FanBoard({ view, mySeat, fan }: { view: PkmGameView; mySeat: string | null; fan: { openEntry: (id: string) => void; openTab: (t: "mega" | "shop" | "guide") => void } }) {
+  const f = view.fan!;
+  const mine = f.seats.find(s => s.id === mySeat);
+  const evolvable = new Set(f.legal?.evolve.map(v => v.toId) ?? []);
+  const buyable = new Set(f.legal?.buys.map(v => v.id) ?? []);
+  return <>
+    {f.mode.mega !== "off" && <section className="pkx-fan-mega" aria-label="超级进化">
+      <header className="pkx-fan-head"><b>超级进化</b>
+        <span className="pkx-token-pool" aria-label={"公池代币 " + f.tokens + "，我有 " + (mine?.token ? 1 : 0)}>
+          {Array.from({ length: f.tokens }, (_, i) => <i key={i} className="pkx-token"/>)}<small>公池 {f.tokens}</small>
+          <small className="pkx-token-mine" data-has={!!mine?.token}>我{mine?.token ? "有 1 枚" : "没有"}</small></span>
+        {!!f.legal?.takeMega && <button type="button" className="pkx-chip-btn" onClick={() => fan.openTab("mega")}>拿代币</button>}
+      </header>
+      <div className="pkx-fan-strip">{f.mega.map(e => <FanTile key={e.id} e={e} eligible={evolvable.has(e.id)} onPick={() => fan.openEntry(e.id)}/>)}</div>
+    </section>}
+    {f.mode.shop && <section className="pkx-fan-shop" aria-label="道具柜台">
+      <header className="pkx-fan-head"><b>道具柜台</b><small>{f.ownReserved.length ? "我预订 " + f.ownReserved.length + " 张" : "三阶 · 每阶亮两张"}</small>
+        <button type="button" className="pkx-chip-btn" onClick={() => fan.openTab("shop")}>柜台详情</button></header>
+      <div className="pkx-fan-strip">{([1, 2, 3] as const).flatMap(t => f.shop[t].map((e, i) => e
+        ? <span key={e.id} className="pkx-fan-slot" data-tier={t}><FanTile e={e} eligible={buyable.has(e.id)} onPick={() => fan.openEntry(e.id)}/></span>
+        : <span key={t + "-" + i} className="pkx-fan-slot pkx-card pkx-empty">已空</span>))}
+        {f.ownReserved.map(e => <span key={e.id} className="pkx-fan-slot" data-own=""><FanTile e={e} eligible={buyable.has(e.id)} onPick={() => fan.openEntry(e.id)}/></span>)}</div>
+    </section>}
+  </>;
 }

@@ -63,12 +63,17 @@ function localPrintArt(id: string): LocalPrintArt | undefined {
   return { src: "/assets/pkm/cards/" + id + ".webp", width: 600, height: 720, source: "korean-crop" };
 }
 
-export function cardArtSrc(id: string): string { return "/assets/pkm/cards/" + id + ".webp"; }
+export function cardArtSrc(id: string, fanArt?: string | null): string { return fanArt ? "/assets/pkm/fan/" + fanArt + ".webp" : "/assets/pkm/cards/" + id + ".webp"; }
 export function ballSrc(color: PkmBall): string { return "/assets/pkm/balls/ball-" + color + ".webp"; }
 
-export function FieldSketch({ card }: { card: Pick<PkmCard, "id" | "bonus" | "dex" | "stage"> }) {
+export function FieldSketch({ card }: { card: Pick<PkmCard, "id" | "bonus" | "dex" | "stage" | "fanArt"> }) {
   const sample = localPrintArt(card.id);
   const [broken, setBroken] = useState("");
+  if(card.fanArt&&/^(mg-(0[1-9]|1[0-5])|lg-(dia|zer)|shop-(tm|dex|potion|candy|stone|spray))$/.test(card.fanArt)){
+    const src="/assets/pkm/fan/"+card.fanArt+".webp";
+    if(broken===src)return <span className="pkm-art-frame pkm-no-print">同人插画未载入</span>;
+    return <span className="pkm-art-frame pkm-art-fitted"><img className="pkm-print-sample" width={600} height={720} src={src} alt="同人扩展本机插画" onError={()=>setBroken(src)}/></span>;
+  }
   if (sample && sample.src !== broken) {
     return <span className="pkm-art-frame pkm-art-fitted">
       <img className="pkm-print-sample" src={sample.src} width={600} height={720} draggable={false} data-art-origin={sample.source}

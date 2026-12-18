@@ -5,6 +5,7 @@ import { attachUc } from "./uc-rooms.ts";
 import { attachedRoomReclaim } from "./reclaim.ts";
 import { createServer } from "node:http";
 import { attachParty } from "./party.ts";
+import {loadPkmPrivateFan} from "./pkm-fan-private.ts";
 import { attachPkm } from "./pkm-rooms.ts";
 import { pkmParty } from "./party-adapters/pkm.ts";
 import * as pkmEngine from "../../../packages/splendor-pokemon/src/index.ts";
@@ -143,6 +144,7 @@ const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
 
 export function lanAddresses() {
+  if(HOST==="127.0.0.1"&&process.env.PKM_PRIVATE_PREVIEW==="1")return []; // 环回私览没有可分享的局域网地址。
   return Object.values(networkInterfaces())
     .flat()
     .filter(
@@ -855,6 +857,7 @@ const ekStore = attachEkPreview(
     parentFor: ekParent,
   },
 );
+loadPkmPrivateFan(HOST, !!PUBLIC_URL);
 const pkmStore = attachPkm(io, resolve(process.env.PKM_DATA_DIR ?? join(DATA, "../pkm-rooms")), {
   maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS,
 }, pkmEngine);

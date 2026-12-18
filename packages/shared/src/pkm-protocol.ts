@@ -1,3 +1,4 @@
+import type {FanMode} from "../../splendor-pokemon/src/fan-types.ts";
 import type { PkmAction, PkmCard, PkmClientAction, PkmGameView, PkmTokens } from "../../splendor-pokemon/src/index.ts";
 
 export const PKM_EVENTS = {
@@ -12,6 +13,7 @@ export const PKM_EMOTES = { hello: "你好", bravo: "漂亮", think: "想一想"
 export type PkmEmote = keyof typeof PKM_EMOTES;
 
 export type PkmRoomAction =
+  | {type:"SET_FAN_MODE";mode:FanMode}
   | { type: "SET_COUNT"; count: number }
   | { type: "READY" }
   | { type: "ADD_BOT" }
@@ -42,6 +44,7 @@ export interface PkmRoomSnapshot {
   /** 最多座位数；坐满不是开局条件，2–4 名在座玩家均在线、均准备即可。 */
   count: number;
   match: number;
+  fanSettings?:{mode:FanMode};
   party: boolean;
   phase: "waiting" | "playing" | "finished";
   view: PkmGameView | null;

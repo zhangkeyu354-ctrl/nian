@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
+import { FAN_OFF,fanRevision,isFanMode,requireFanMode,type FanMode } from "../../../packages/splendor-pokemon/src/index.ts";
 import { getPkmCard, PKM_BALLS, type PkmAction, type PkmGameState, type PkmGameView, type PkmTokens } from "../../../packages/splendor-pokemon/src/index.ts";
 import { PKM_EVENTS as E, PKM_EMOTES, type PkmEmote, type PkmFinalAction, type PkmNote, type PkmRoomAction, type PkmRoomSnapshot } from "../../../packages/shared/src/pkm-protocol.ts";
 import { onEngineClose } from "./engine-close.ts";
@@ -16,7 +17,7 @@ const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 
 export interface PkmRoomEngine {
-  createPkmGame(ids: string[], options: { firstPlayerId: string }): PkmGameState;
+  createPkmGame(ids: string[], options: { firstPlayerId: string;fan?:FanMode }): PkmGameState;
   applyPkmAction(state: PkmGameState, actor: string, move: PkmAction): PkmGameState;
   viewPkmGame(state: PkmGameState, viewer: string): PkmGameView;
   choosePkmAutoAction(state: PkmGameState, actor: string): PkmAction | null;
@@ -28,6 +29,7 @@ type SavedFinalAction = Omit<PkmFinalAction, "reveal"> & {
 };
 interface PkmRoomFile {
   schema: 1;
+  fanMode?:FanMode;
   game: "splendor-pokemon";
   code: string;
   party: boolean;
@@ -72,7 +74,7 @@ const credentials = (p: Player) => ({ playerId: p.id, token: p.token });
 const deadlineFor = (file: PkmRoomFile, state: PkmGameState, now: number) =>
   state.phase === "finished" ? null : now + (file.players.some(p => p.bot && p.id === state.turnPlayerId) ? PKM_TIMERS.bot : PKM_TIMERS[state.phase]);
 function noteMove(file: PkmRoomFile, p: Player, move: PkmAction, at: number) {
-  const text = move.type === "capture" ? "捕捉了" + getPkmCard(move.cardId).name
+  const text = move.type==="takeMega"?"取得了超级进化代币":move.type==="megaEvolve"?"超级进化为"+getPkmCard(move.toId).name:move.type==="shopReserve"?"预订了一张道具":move.type==="shopBuy"?"购入了"+getPkmCard(move.pick.id).name:move.type==="dexCapture"?"使用图鉴捕捉了"+getPkmCard(move.cardId).name:move.type === "capture" ? "捕捉了" + getPkmCard(move.cardId).name
     : move.type === "evolve" ? "进化为" + getPkmCard(move.toId).name
     : move.type === "reserve" ? "预订了一张牌" : move.type === "take" ? "取了球"
     : move.type === "discard" ? "归还了多余的球" : move.type === "skipEvolution" ? "结束本回合，没有进化" : "没有可执行的主动作";
@@ -99,16 +101,17 @@ function assertSave(file: PkmRoomFile, code: string) {
   check(file.players.some(p => !p.bot) ? file.players.some(p => p.id === file.hostId && !p.bot) : file.hostId === null, "房主存档无效");
   if (file.lastAutomatic) check(ids.has(file.lastAutomatic.playerId) && (file.lastAutomatic.source === "timeout" || file.lastAutomatic.source === "bot"), "系统动作存档无效");
   if (file.notes !== undefined) check(Array.isArray(file.notes) && file.notes.length <= 48 && file.notes.every(n => n && integer(n.version, 1) && typeof n.who === "string" && typeof n.text === "string" && Number.isFinite(n.at)), "笔记存档无效");
+  if(file.fanMode!==undefined)check(isFanMode(file.fanMode)&&!!fanRevision(),"同人资料版本缺失，不能恢复该桌");
   const state = file.state;
   const final = file.finalAction;
   if (final) {
     const actor = state?.players.find(p => p.id === final.playerId);
     check(state?.phase === "finished" && actor && integer(final.version, 1, file.version)
-      && ["take", "capture", "reserve", "discard", "evolve", "skipEvolution", "pass"].includes(final.kind), "最后一步存档无效");
-    if (final.kind === "capture" || final.kind === "evolve") {
+      && ["take", "capture", "reserve", "discard", "evolve", "skipEvolution", "pass","takeMega","megaEvolve","shopBuy","shopReserve","dexCapture"].includes(final.kind), "最后一步存档无效");
+    if (final.kind === "capture" || final.kind === "evolve" || final.kind === "megaEvolve" || final.kind === "dexCapture") {
       const shown = final.reveal;
       check(shown && actor.captured.includes(shown.cardId), "最后一步未在桌面公开");
-      if (final.kind === "evolve") check(shown.fromId && actor.tucked.includes(shown.fromId) && shown.paid === undefined, "进化回执无效");
+      if (final.kind === "evolve"||final.kind==="megaEvolve") check(shown.fromId && actor.tucked.includes(shown.fromId) && (final.kind==="evolve"?shown.paid===undefined:shown.paid&&PKM_BALLS.every(ball=>integer(shown.paid?.[ball],0,10))), "进化回执无效");
       else check(shown.fromId === undefined && shown.paid && PKM_BALLS.every(ball => integer(shown.paid?.[ball], 0, 10)), "捕捉回执无效");
     } else check(final.reveal === undefined, "最后一步不应公开其他牌");
   }
@@ -232,13 +235,14 @@ export class PkmRoom {
     draft.deadline = deadlineFor(draft, next, now);
     if (next.phase === "finished") {
       const last: SavedFinalAction = { version: draft.version + 1, playerId: id, kind: move.type };
-      if (move.type === "capture") {
+      if (move.type === "capture" || move.type==="dexCapture") {
         const before = state.players.find(p => p.id === id)!.balls;
         const after = next.players.find(p => p.id === id)!.balls;
         const paid = Object.fromEntries(PKM_BALLS.map(ball => [ball, before[ball] - after[ball]])) as PkmTokens;
         last.reveal = { cardId: move.cardId, paid };
-      } else if (move.type === "evolve") {
+      } else if (move.type === "evolve"||move.type==="megaEvolve") {
         last.reveal = { cardId: move.toId, fromId: move.fromId };
+        if(move.type==="megaEvolve"){const old=state.players.find(p=>p.id===id)!.balls,now=next.players.find(p=>p.id===id)!.balls;last.reveal.paid=Object.fromEntries(PKM_BALLS.map(b=>[b,old[b]-now[b]])) as PkmTokens;}
       }
       // Blind reserve and all other terminal moves deliberately persist no card identities.
       draft.finalAction = last;
@@ -259,6 +263,9 @@ export class PkmRoom {
     let removed: string | undefined;
     this.transaction(d => {
       switch (action.type) {
+        case "SET_FAN_MODE":
+          check(host&&waiting&&!!fanRevision(),"已载入私有卡表时，只有候场房主能调整同人扩展");requireFanMode(action.mode); d.fanMode={...action.mode};
+          for(const p of d.players)if(!p.bot&&p.id!==me.id)p.ready=false; break;
         case "SET_COUNT":
           check(host && waiting, "只有房主可在候场调整人数");
           check(integer(action.count, PKM_LIMITS.min, PKM_LIMITS.max) && action.count >= d.players.length, "人数应为 2–4，且不少于已入座人数");
@@ -282,7 +289,7 @@ export class PkmRoom {
           check(d.players.every(p => p.ready && this.isOnline(p.id)), "请等所有玩家在线并准备");
           const ids = d.players.map(p => p.id);
           check(d.players.some(p => p.id === action.firstPlayerId && !p.bot), "请选在座的最年轻真人作为先手");
-          d.state = this.engine.createPkmGame(ids, { firstPlayerId: action.firstPlayerId });
+          d.state = this.engine.createPkmGame(ids, { firstPlayerId: action.firstPlayerId,...(d.fanMode?{fan:d.fanMode}:{}) });
           d.match++;
           d.deadline = deadlineFor(d, d.state, now);
           delete d.lastAutomatic;
@@ -358,7 +365,7 @@ export class PkmRoom {
     return {
       code: this.code, version: file.version, mySeat: me?.id ?? null, hostId: file.hostId,
       players: file.players.map((p, seat) => ({ id: p.id, name: p.name, seat, connected: this.isOnline(p.id), ready: p.ready, bot: !!p.bot })),
-      count: file.count, match: file.match, party: file.party, phase: this.phase,
+      count: file.count,...(fanRevision()&&me?{fanSettings:{mode:{...(file.fanMode??FAN_OFF)}}}:{}), match: file.match, party: file.party, phase: this.phase,
       view: me && file.state ? this.engine.viewPkmGame(file.state, me.id) : null,
       deadline: file.deadline, serverNow: this.clock(),
       notes: (file.notes ?? []).map(n => ({ ...n })),
@@ -439,7 +446,7 @@ export function attachPkm(io: Server, directory: string, opts: RoomOpts, engine:
     }
     return freed;
   };
-  function create(party: boolean, names: string[] = [], hostIndex = 0, addBots = 0) {
+  function create(party: boolean, names: string[] = [], hostIndex = 0, addBots = 0, replayFan?:FanMode) {
     const clean = names.map(nickname);
     check(integer(addBots, 0, PKM_LIMITS.max - clean.length) && clean.length <= PKM_LIMITS.max && (!party || clean.length > 0), "房间人数不符");
     check(new Set(clean.map(seatName)).size === clean.length, "房间里有重复昵称");
@@ -451,7 +458,7 @@ export function attachPkm(io: Server, directory: string, opts: RoomOpts, engine:
     const players = clean.map(s => player(s, party));
     for (let i = 0; i < addBots; i++) players.push(botSeat(players));
     const file: PkmRoomFile = {
-      schema: 1, game: "splendor-pokemon", code, party,
+      schema: 1, game: "splendor-pokemon", code, party, ...(party&&replayFan&&fanRevision()&&isFanMode(replayFan)?{fanMode:{...replayFan}}:{}),
       players, hostId: (players[hostIndex] && !players[hostIndex].bot ? players[hostIndex] : players.find(p => !p.bot))?.id ?? null, count: PKM_LIMITS.max,
       version: 0, seq: {}, match: 0, state: null, deadline: null, createdAt: now, updatedAt: now,
     };

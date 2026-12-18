@@ -1,3 +1,4 @@
+import {stagePkmFanArt} from "./pkm-fan-preview-stage.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -109,6 +110,7 @@ function copyTree(from: string, to: string) {
 }
 try {
   copyTree(build, web);
+  if(process.env.PKM_PRIVATE_FAN_ART)stagePkmFanArt(process.env.PKM_PRIVATE_FAN_ART,web,repo);
   const data = join(web, "__pkm-private", "fit");
   mkdirSync(data, { recursive: true, mode: 0o700 });
   for (const [name, bytes] of images) writeFileSync(join(data, name), bytes, { flag: "wx", mode: 0o600 });

@@ -30,7 +30,7 @@ function BeatRail({ beat, who, mine }: { beat: PkmBeat; who: string; mine: boole
       <span className="pkm-beat-arrow">→</span><FieldSketch card={beat.card}/>
     </span>
     <span className="pkm-beat-label"><b>{mine ? "你" : who}{beat.from ? "的" + beat.from.name + "进化成了" : "捕捉了"}{beat.card.name}</b>
-      <small>{beat.from ? "新牌入队，未扣球" : "已入队" + (total(beat.paid) ? " · 扣除" : " · 无须付球")}</small>
+      <small>{beat.from ? (beat.card.fanArt?.startsWith("mg-")?"超级进化 · 已归还代币"+(total(beat.paid)?"及球":""):"新牌入队，未扣球") : "已入队" + (total(beat.paid) ? " · 扣除" : " · 无须付球")}</small>
     </span>
     {total(beat.paid) > 0 && <BallList balls={beat.paid} showLabel={false}/>}
   </span>;
@@ -52,7 +52,8 @@ export function PkmCaptureTable({ net, room, view, left, selected, select, open,
   const canReserveBlind = !!now && blindDecks(view).length > 0;
   const canTake = !!now?.takes.length;
   const disable = net.busy || !net.online;
-  const tryEvolution = !!now?.evolutions.length;
+  const hasMegaChoice=!!view.fan?.legal?.evolve.length;
+  const tryEvolution = !!now?.evolutions.length || hasMegaChoice;
   const isDiscard = !!now?.discardCount;
   const [pick, setPick] = useState<PkmTokens>(zeroBalls);
   useEffect(() => { setPick(zeroBalls()); }, [view.turnNumber, view.turnPlayerId, view.phase]);
@@ -77,7 +78,7 @@ export function PkmCaptureTable({ net, room, view, left, selected, select, open,
     (view.phase === "evolution" ? name + "正在进化" : view.phase === "discard" ? name + "正在还球" : "轮到" + name);
   const choiceText = !net.online ? "连接断开，回来就能继续。" : net.busy ? "正在等牌桌确认……"
     : isDiscard ? "先把手里的球还到十个。"
-      : tryEvolution ? "选一张伙伴进化，不需要球。" : selected && !now ? "你可以看牌，等自己的回合再操作。"
+      : tryEvolution ? (hasMegaChoice?"普通进化免球；超级进化需代币和球。":"选一张伙伴进化，不需要球。") : selected && !now ? "你可以看牌，等自己的回合再操作。"
         : selected && !pay ? "手里的球或折扣还不够。" : now && !primary ? "先点一张你能够捕捉的牌。"
           : now ? (canTake ? "点上方球库里的球来取球，或点一张牌捕捉／预订。" : "点一张牌捕捉或预订。") : "可以先挑下一张想要的牌。";
   return <section className="pkm-table" data-testid="pkm-table">

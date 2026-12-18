@@ -1,3 +1,4 @@
+import {fanCard} from "./fan-catalog.ts";
 import { PKM_POKEDEX } from "./pokedex.ts";
 import type { PkmCard, PkmColor, PkmStage } from "./types.ts";
 
@@ -114,13 +115,13 @@ export const PKM_KOREAN_CARDS: readonly PkmCard[] = Object.freeze(
 const byId = new Map(PKM_KOREAN_CARDS.map((card) => [card.id, card]));
 
 export function getPkmCard(id: string): PkmCard {
-  const card = byId.get(id);
+  const card = byId.get(id) ?? fanCard(id);
   if (!card) throw new Error("找不到这张宝可梦牌。");
   return card;
 }
 
 /** All ninety physical entries share these two individually cross-checked source refs. */
 export function getPkmCardProvenance(id: string): typeof PKM_KOREAN_CARD_SOURCE {
-  getPkmCard(id);
+  if(!byId.has(id))throw Error("这不是韩版印刷卡。");
   return PKM_KOREAN_CARD_SOURCE;
 }

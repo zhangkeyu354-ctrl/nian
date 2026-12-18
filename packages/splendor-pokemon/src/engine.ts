@@ -1,3 +1,5 @@
+import {initFan,fanColor,fanItem,fanLegal,hasMegaEvolution,fanQualified,applyFan,exposeFan} from "./fan-rules.ts";
+import {fanEntry,allFanEntries,fanRevision} from "./fan-catalog.ts";
 import { getPkmCard, PKM_KOREAN_CARDS } from "./catalog.ts";
 import {
   PKM_BALLS, PKM_COLORS, PKM_STAGES, PKM_BALL_LIMIT, PKM_RESERVE_LIMIT, PKM_WIN_SCORE,
@@ -51,7 +53,7 @@ export function createPkmGame(playerIds: readonly string[], options: PkmOptions 
   const decks = byStage((stage) => shuffle(PKM_KOREAN_CARDS.filter((card) => card.stage === stage).map((card) => card.id), draw));
   const market = byStage((stage) => decks[stage].splice(0, typeof stage === "number" ? 4 : 1));
   const count = playerIds.length === 2 ? 4 : playerIds.length === 3 ? 5 : 7;
-  return {
+  const result:PkmGameState = {
     variant: "korean",
     phase: "action",
     players: playerIds.map((id) => ({ id, balls: tokens(), captured: [], reserved: [], tucked: [] })),
@@ -66,6 +68,8 @@ export function createPkmGame(playerIds: readonly string[], options: PkmOptions 
     winners: [],
     ranking: [],
   };
+  if(options.fan)initFan(result,options.fan,a=>shuffle(a,draw));
+  return result;
 }
 
 export function pkmBallCount(balls: Readonly<PkmTokens>): number {
@@ -89,7 +93,7 @@ function publicCardIds(state: PkmGameState): string[] {
 }
 
 function readableCard(state: PkmGameState, player: PkmPlayerState, id: string): PkmCard | undefined {
-  return player.reserved.includes(id) || publicCardIds(state).includes(id) ? getPkmCard(id) : undefined;
+  return !fanItem(id) && (player.reserved.includes(id) || publicCardIds(state).includes(id)) ? getPkmCard(id) : undefined;
 }
 
 function elevateOrBuy(state: PkmGameState, player: PkmPlayerState, card: PkmCard): void {
@@ -107,7 +111,7 @@ export function pkmBonuses(player: PkmPlayerState): PkmColorCounts {
   const out = colors();
   for (const id of player.captured) {
     const bonus = getPkmCard(id).bonus;
-    out[bonus.color] += bonus.amount;
+    const c=player.fan?fanColor(player,getPkmCard(id)):bonus.color;if(c)out[c] += bonus.amount;
   }
   return out;
 }
@@ -115,6 +119,9 @@ export function pkmBonuses(player: PkmPlayerState): PkmColorCounts {
 export function pkmScore(player: PkmPlayerState): number {
   return player.captured.reduce((sum, id) => sum + getPkmCard(id).points, 0);
 }
+
+const fanHooks={card:getPkmCard,bonuses:pkmBonuses};
+const normalReserve=(p:PkmPlayerState)=>p.fan?p.reserved.filter(id=>!fanItem(id)):p.reserved;
 
 function afterDiscount(player: PkmPlayerState, card: PkmCard): PkmColorCounts {
   const bonus = pkmBonuses(player);
@@ -187,7 +194,7 @@ function legalReserves(state: PkmGameState, player: PkmPlayerState): PkmReserveS
 
 function legalEvolutions(state: PkmGameState, player: PkmPlayerState): PkmEvolution[] {
   const bonus = pkmBonuses(player);
-  const candidates = [...publicCardIds(state), ...player.reserved].map(getPkmCard);
+  const candidates = [...publicCardIds(state), ...normalReserve(player)].map(getPkmCard);
   const out: PkmEvolution[] = [];
   for (const fromId of player.captured) {
     const from = getPkmCard(fromId);
@@ -203,7 +210,8 @@ function legalEvolutions(state: PkmGameState, player: PkmPlayerState): PkmEvolut
 function hasMainAction(state: PkmGameState, player: PkmPlayerState): boolean {
   if (PKM_COLORS.some((color) => state.supply[color] > 0)) return true;
   if (legalReserves(state, player).length > 0) return true;
-  return [...publicCardIds(state), ...player.reserved].some((id) => quotePkmCapture(player, getPkmCard(id)) !== null);
+  if(state.fan){const f=fanLegal(state,player,fanHooks);if(f.takeMega||f.buys.length||f.reserveIds.length||f.reserveTiers.length||f.dexCaptures.length)return true;}
+  return [...publicCardIds(state), ...normalReserve(player)].some((id) => quotePkmCapture(player, getPkmCard(id)) !== null);
 }
 
 export function getPkmLegalActions(state: PkmGameState, actorId: string): PkmLegalActions | null {
@@ -213,7 +221,7 @@ export function getPkmLegalActions(state: PkmGameState, actorId: string): PkmLeg
   return {
     takes: state.phase === "action" ? legalTakes(state.supply) : [],
     reserves: state.phase === "action" ? legalReserves(state, player) : [],
-    captures: state.phase === "action" ? [...publicCardIds(state), ...player.reserved].flatMap((id) => {
+    captures: state.phase === "action" ? [...publicCardIds(state), ...normalReserve(player)].flatMap((id) => {
       const payment = quotePkmCapture(player, getPkmCard(id));
       return payment ? [{ cardId: id, payment }] : [];
     }) : [],
@@ -222,9 +230,10 @@ export function getPkmLegalActions(state: PkmGameState, actorId: string): PkmLeg
   };
 }
 
-function pkmRanking(players: readonly PkmPlayerState[]): PkmRank[] {
+function pkmRanking(players: readonly PkmPlayerState[],state?:PkmGameState): PkmRank[] {
+  const eligible=new Set(state?.fan?.mode.mega!=="off"&&state?.fan ? players.filter(p=>fanQualified(state,p,pkmScore(p),fanHooks)).map(p=>p.id):[]);
   const compare = (a: PkmRank, b: PkmRank): number => (
-    b.score - a.score || b.evolutionCount - a.evolutionCount || b.capturedCount - a.capturedCount
+    Number(eligible.has(b.id))-Number(eligible.has(a.id)) || b.score - a.score || b.evolutionCount - a.evolutionCount || b.capturedCount - a.capturedCount
   );
   const ranking = players.map((p) => ({
     id: p.id, score: pkmScore(p), evolutionCount: p.tucked.length, capturedCount: p.captured.length, rank: 0,
@@ -236,13 +245,15 @@ function pkmRanking(players: readonly PkmPlayerState[]): PkmRank[] {
 }
 
 function finishTurn(state: PkmGameState, player: PkmPlayerState): void {
-  state.finalRound ||= pkmScore(player) >= PKM_WIN_SCORE;
+  state.finalRound ||= state.fan?fanQualified(state,player,pkmScore(player),fanHooks):pkmScore(player)>=PKM_WIN_SCORE;
+  if(state.fan){const f=state.fan;f.idle=f.gained?0:(f.idle??0)+1;f.gained=false;if((f.passStreak??0)>=state.players.length||f.idle>=8*state.players.length){
+    f.stalemate=true;state.finalRound=true;state.phase="finished";state.turnPlayerId=null;state.ranking=pkmRanking(state.players,state);state.winners=state.ranking.filter(e=>e.rank===1).map(e=>e.id);return;}}
   const next = state.players[(state.players.indexOf(player) + 1) % state.players.length];
   if (next.id === state.firstPlayerId) {
     if (state.finalRound) {
       state.phase = "finished";
       state.turnPlayerId = null;
-      state.ranking = pkmRanking(state.players);
+      state.ranking = pkmRanking(state.players,state);
       state.winners = state.ranking.filter((e) => e.rank === 1).map((e) => e.id);
       return;
     }
@@ -254,7 +265,7 @@ function finishTurn(state: PkmGameState, player: PkmPlayerState): void {
 }
 
 function checkEvolution(state: PkmGameState, player: PkmPlayerState): void {
-  if (legalEvolutions(state, player).length > 0) {
+  if (legalEvolutions(state, player).length > 0 || hasMegaEvolution(state,player,fanHooks)) {
     state.phase = "evolution";
   } else {
     finishTurn(state, player);
@@ -262,7 +273,7 @@ function checkEvolution(state: PkmGameState, player: PkmPlayerState): void {
 }
 
 function afterMainAction(state: PkmGameState, player: PkmPlayerState): void {
-  state.finalRound ||= pkmScore(player) >= PKM_WIN_SCORE;
+  if(!state.fan)state.finalRound ||= pkmScore(player)>=PKM_WIN_SCORE;
   if (pkmBallCount(player.balls) > PKM_BALL_LIMIT) {
     state.phase = "discard";
   } else {
@@ -276,7 +287,12 @@ export function applyPkmAction(input: PkmGameState, actorId: string, action: Pkm
   if (action === null || typeof action !== "object") throw new Error("没有这项操作。");
   const state = structuredClone(input);
   const player = state.players.find((p) => p.id === actorId)!;
+  if(state.fan&&state.phase==="action")state.fan.passStreak=action.type==="pass"?(state.fan.passStreak??0)+1:0;
   switch (action.type) {
+    case "takeMega":case "megaEvolve":case "shopReserve":case "shopBuy":case "dexCapture":{
+      const phase=applyFan(state,player,action,fanHooks);if(action.type==="shopBuy"||action.type==="dexCapture"||action.type==="megaEvolve"||action.type==="shopReserve")state.fan!.gained=true;
+      if(phase==="evolved")finishTurn(state,player);else afterMainAction(state,player);break;
+    }
     case "take": {
       if (state.phase !== "action") throw new Error("请先完成回合末操作。");
       const take = parseTokens(action.balls);
@@ -305,6 +321,7 @@ export function applyPkmAction(input: PkmGameState, actorId: string, action: Pkm
       } else {
         throw new Error("请选择可预订的场上牌或一至三阶牌堆。");
       }
+      if(state.fan)state.fan.gained=true;
       if (state.supply.master > 0) {
         state.supply.master -= 1;
         player.balls.master += 1;
@@ -322,7 +339,7 @@ export function applyPkmAction(input: PkmGameState, actorId: string, action: Pkm
         state.supply[ball] += pay[ball];
       }
       elevateOrBuy(state, player, card);
-      player.captured.push(card.id);
+      player.captured.push(card.id);if(state.fan)state.fan.gained=true;
       afterMainAction(state, player);
       break;
     }
@@ -346,7 +363,7 @@ export function applyPkmAction(input: PkmGameState, actorId: string, action: Pkm
       if (!eligible) throw new Error("进化条件未满足，或下一阶牌已不在可用位置。");
       elevateOrBuy(state, player, getPkmCard(action.toId));
       player.captured[player.captured.indexOf(action.fromId)] = action.toId;
-      player.tucked.push(action.fromId);
+      player.tucked.push(action.fromId);if(state.fan)state.fan.gained=true;
       finishTurn(state, player);
       break;
     }
@@ -368,6 +385,7 @@ export function viewPkmGame(state: PkmGameState, viewerId: string | null): PkmGa
   const player = state.players.find((p) => p.id === viewerId);
   return {
     variant: state.variant,
+    ...(state.fan?{fan:exposeFan(state,viewerId,fanHooks)}:{}),
     phase: state.phase,
     turnPlayerId: state.turnPlayerId,
     firstPlayerId: state.firstPlayerId,
@@ -378,12 +396,12 @@ export function viewPkmGame(state: PkmGameState, viewerId: string | null): PkmGa
     deckCounts: byStage((stage) => state.decks[stage].length),
     supply: { ...state.supply },
     players: state.players.map((p) => ({
-      id: p.id, balls: { ...p.balls }, captured: p.captured.map(getPkmCard), reservedCount: p.reserved.length,
+      id: p.id, balls: { ...p.balls }, captured:p.captured.map(id=>{const c=getPkmCard(id),link=p.fan?.links[id];return link?{...c,bonus:{color:link,amount:1}}:c;}), reservedCount: p.reserved.length,
       score: pkmScore(p), bonuses: pkmBonuses(p), evolutionCount: p.tucked.length,
     })),
     own: player ? {
-      reserved: player.reserved.map(getPkmCard),
-      pokedex: [...new Set([...player.captured, ...player.tucked].map((id) => getPkmCard(id).dex))].sort((a, b) => a - b),
+      reserved: normalReserve(player).map(getPkmCard),
+      pokedex: [...new Set([...player.captured, ...player.tucked].map((id) => getPkmCard(id).dex).filter(n=>n>0))].sort((a, b) => a - b),
     } : null,
     legal: player ? getPkmLegalActions(state, player.id) : null,
     winners: [...state.winners],
@@ -398,11 +416,13 @@ export function choosePkmAutoAction(state: PkmGameState, actorId: string): PkmAc
   const legal = getPkmLegalActions(state, actorId);
   if (!legal) return null;
   const player = state.players.find((p) => p.id === actorId)!;
+  const fan=state.fan?fanLegal(state,player,fanHooks):null;
+  if(fan?.evolve.length&&state.phase==="evolution"){const e=fan.evolve.toSorted((a,b)=>getPkmCard(b.toId).points-getPkmCard(a.toId).points)[0];return{type:"megaEvolve",fromId:e.fromId,toId:e.toId};}
   if (state.phase === "evolution") {
     const [best] = legal.evolutions.sort((a, b) => pointGain(b) - pointGain(a));
     return best ? { type: "evolve", ...best } : { type: "skipEvolution" };
   }
-  const candidates = [...publicCardIds(state), ...player.reserved].map(getPkmCard);
+  const candidates = [...publicCardIds(state), ...normalReserve(player)].map(getPkmCard);
   const discount = pkmBonuses(player);
   const need = (card: PkmCard, balls: Readonly<PkmTokens>): number => {
     const colored = PKM_COLORS.reduce((sum, color) => sum + Math.max(0, card.cost[color] - discount[color] - balls[color]), 0);
@@ -427,6 +447,9 @@ export function choosePkmAutoAction(state: PkmGameState, actorId: string): PkmAc
     }
     return { type: "discard", balls: discard };
   }
+  if(fan?.takeMega&&state.fan!.megaPool.some(id=>player.captured.includes(fanEntry(id)!.parent!)))return {type:"takeMega"};
+  if(fan?.buys.length){const pick=fan.buys.toSorted((a,b)=>getPkmCard(b.id).points-getPkmCard(a.id).points)[0];if(!legal.captures.length||state.turnNumber%3===0)return {type:"shopBuy",pick:pick.suggested,dexIds:pick.quote.burnDex};}
+  if(fan?.dexCaptures.length&&!legal.captures.length){const target=fan.dexCaptures.toSorted((a,b)=>getPkmCard(b.id).points-getPkmCard(a.id).points)[0];return {type:"dexCapture",cardId:target.id,dexIds:target.quote.burnDex};}
   if (legal.captures.length > 0) {
     const score = (pick: (typeof legal.captures)[number]): number => (
       appetite(getPkmCard(pick.cardId)) - pkmBallCount(pick.payment) * 0.11 - pick.payment.master * 0.17
@@ -444,6 +467,7 @@ export function choosePkmAutoAction(state: PkmGameState, actorId: string): PkmAc
   if (state.supply.master > 0 && normalFaceUp) return { type: "reserve", source: normalFaceUp };
   if (legal.takes.length > 0) return { type: "take", balls: legal.takes[0] };
   if (legal.reserves.length > 0) return { type: "reserve", source: legal.reserves[0] };
+  if(fan?.takeMega)return {type:"takeMega"}; if(fan?.reserveIds.length)return {type:"shopReserve",source:{cardId:fan.reserveIds[0]}}; if(fan?.reserveTiers.length)return {type:"shopReserve",source:{tier:fan.reserveTiers[0]}};
   return { type: "pass" };
 }
 
@@ -457,7 +481,7 @@ export function assertPkmInvariants(state: PkmGameState): void {
   insist(["action", "discard", "evolution", "finished"].includes(state.phase));
   insist(Number.isSafeInteger(state.round) && state.round >= 1 && Number.isSafeInteger(state.turnNumber));
   if (state.phase === "finished") {
-    insist(state.turnPlayerId === null && state.finalRound && state.turnNumber === state.round * seats.length);
+    insist(state.turnPlayerId === null && state.finalRound && (state.turnNumber === state.round * seats.length || !!state.fan?.stalemate));
   } else {
     insist(state.turnPlayerId !== null && seats.includes(state.turnPlayerId) && state.ranking.length === 0 && state.winners.length === 0);
     const offset = (seats.indexOf(state.turnPlayerId!) - seats.indexOf(state.firstPlayerId) + seats.length) % seats.length;
@@ -467,7 +491,7 @@ export function assertPkmInvariants(state: PkmGameState): void {
   for (const stage of PKM_STAGES) {
     const market = state.market[stage];
     const deck = state.decks[stage];
-    insist(Array.isArray(market) && market.length === (typeof stage === "number" ? 4 : 1) && Array.isArray(deck));
+    insist(Array.isArray(market) && market.length === (typeof stage === "number" ? 4 : stage==="legendary"&&state.fan?.mode.mega==="plus"?2:1) && Array.isArray(deck));
     insist(deck.length === 0 || market.every((id) => id !== null));
     const ids = [...deck, ...market.filter((id): id is string => id !== null)];
     insist(ids.every((id) => getPkmCard(id).stage === stage));
@@ -480,7 +504,7 @@ export function assertPkmInvariants(state: PkmGameState): void {
   for (const p of state.players) {
     insist(Array.isArray(p.captured) && Array.isArray(p.reserved) && Array.isArray(p.tucked));
     insist(p.reserved.length <= PKM_RESERVE_LIMIT && p.reserved.every((id) => typeof getPkmCard(id).stage === "number"));
-    insist(p.tucked.every((id) => getPkmCard(id).evolution !== null));
+    insist(p.tucked.every((id) => getPkmCard(id).evolution !== null || !!state.fan&&allFanEntries().some(f=>f.kind==="mega"&&f.parent===id)));
     all = all.concat(p.captured, p.reserved, p.tucked);
     const plain = parseTokens(p.balls);
     insist(PKM_BALLS.every((ball) => plain[ball] === p.balls[ball]));
@@ -489,13 +513,20 @@ export function assertPkmInvariants(state: PkmGameState): void {
     else insist(size <= PKM_BALL_LIMIT);
     for (const ball of PKM_BALLS) tokenTotal[ball] += plain[ball];
   }
-  const unique = new Set(all);
-  insist(all.length === PKM_KOREAN_CARDS.length && unique.size === all.length && PKM_KOREAN_CARDS.every((card) => unique.has(card.id)));
+  let expectedIds=PKM_KOREAN_CARDS.map(c=>c.id);
+  if(state.fan){const f=state.fan;insist(f.revision===fanRevision()&&f.mode&&["off","classic","plus"].includes(f.mode.mega)&&typeof f.mode.shop==="boolean"&&(f.mode.shop||f.mode.mega!=="off"));
+    const desired=allFanEntries().filter(e=>e.kind==="mega"?f.mode.mega!=="off"&&(f.mode.mega==="plus"||!e.plus):e.kind==="shop"?f.mode.shop:f.mode.mega==="plus");const replaced=new Set(desired.filter(e=>e.kind==="alternate").map(e=>e.replaces));
+    expectedIds=expectedIds.filter(id=>!replaced.has(id)).concat(desired.map(e=>e.id));insist(Array.isArray(f.removed)&&Array.isArray(f.megaPool)&&f.megaPool.every(id=>fanEntry(id)?.kind==="mega"));
+    insist(Number.isInteger(f.tokens)&&f.tokens>=0&&f.tokens+state.players.filter(p=>p.fan?.token).length===(f.mode.mega==="off"?0:4));
+    all=all.concat(f.removed,f.megaPool);for(const t of [1,2,3] as const){insist(f.shop[t].length===(f.mode.shop?2:0)&&(!f.stacks[t].length||f.shop[t].every(id=>id!==null)));const row=[...f.stacks[t],...f.shop[t].filter((x):x is string=>x!==null)];insist(row.every(id=>fanEntry(id)?.tier===t));all=all.concat(row);}
+    for(const p of state.players){insist(!!p.fan&&typeof p.fan.token==="boolean"&&!!p.fan.links);for(const [id,color] of Object.entries(p.fan!.links))insist(p.captured.includes(id)&&["tm","candy"].includes(fanEntry(id)?.effect??"")&&PKM_COLORS.includes(color));for(const id of p.captured)if(["tm","candy"].includes(fanEntry(id)?.effect??""))insist(!!p.fan!.links[id]);}
+  }else insist(state.players.every(p=>p.fan===undefined));
+  const unique=new Set(all);insist(all.length===expectedIds.length&&unique.size===all.length&&expectedIds.every(id=>unique.has(id)));
   for (const color of PKM_COLORS) insist(tokenTotal[color] === allowedPerColor);
   insist(tokenTotal.master === 5);
-  if (state.phase === "evolution") insist(legalEvolutions(state, state.players.find((p) => p.id === state.turnPlayerId)!).length > 0);
+  if(state.phase==="evolution"){const p=state.players.find(x=>x.id===state.turnPlayerId)!;insist(legalEvolutions(state,p).length>0||hasMegaEvolution(state,p,fanHooks));}
   if (state.phase === "finished") {
-    const expected = pkmRanking(state.players);
+    const expected = pkmRanking(state.players,state);
     insist(JSON.stringify(expected) === JSON.stringify(state.ranking));
     insist(JSON.stringify(expected.filter((e) => e.rank === 1).map((e) => e.id)) === JSON.stringify(state.winners));
   }

@@ -1,3 +1,4 @@
+import type {FanAction,FanMode,FanState,FanPlayerState,FanView} from "./fan-types.ts";
 export const PKM_COLORS = ["red", "blue", "black", "pink", "yellow"] as const;
 export const PKM_BALLS = [...PKM_COLORS, "master"] as const;
 export const PKM_STAGES = [1, 2, 3, "rare", "legendary"] as const;
@@ -13,6 +14,7 @@ export type PkmColorCounts = Record<PkmColor, number>;
 export type PkmTokens = Record<PkmBall, number>;
 export type PkmCard = Readonly<{
   id: string;
+  fanArt?:string;
   dex: number;
   name: string;
   stage: PkmStage;
@@ -26,7 +28,7 @@ export type PkmReserveSource = { kind: "market"; cardId: string } | { kind: "dec
 export type PkmEvolution = { fromId: string; toId: string };
 export type PkmPhase = "action" | "discard" | "evolution" | "finished";
 
-export type PkmClientAction =
+export type PkmClientAction = FanAction
   | { type: "take"; balls: Partial<PkmTokens> }
   | { type: "reserve"; source: PkmReserveSource }
   | { type: "capture"; cardId: string; payment?: Partial<PkmTokens> }
@@ -41,9 +43,11 @@ export type PkmOptions = {
   firstPlayerId?: string;
   seed?: number;
   variant?: "korean";
+  fan?: FanMode;
 };
 
 export type PkmPlayerState = {
+  fan?:FanPlayerState;
   id: string;
   balls: PkmTokens;
   captured: string[];
@@ -61,6 +65,7 @@ export type PkmRank = {
 
 /** Server state, never send this object over the network. */
 export type PkmGameState = {
+  fan?:FanState;
   variant: "korean";
   phase: PkmPhase;
   players: PkmPlayerState[];
@@ -96,6 +101,7 @@ export type PkmPublicPlayer = {
 };
 
 export type PkmGameView = {
+  fan?:FanView;
   variant: "korean";
   phase: PkmPhase;
   turnPlayerId: string | null;

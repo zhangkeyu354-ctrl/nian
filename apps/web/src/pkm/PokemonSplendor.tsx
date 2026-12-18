@@ -1,3 +1,4 @@
+import {FanWaiting,FanTable,FanEvolutions} from "./PkmFan.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PkmBall, PkmCard, PkmClientAction, PkmEvolution, PkmGameView, PkmTokens } from "../../../../packages/splendor-pokemon/src/types.ts";
 import { PKM_POKEDEX } from "../../../../packages/splendor-pokemon/src/pokedex.ts";
@@ -180,6 +181,7 @@ function Waiting({ net, room, flash }: { net: PkmNet; room: PkmRoomSnapshot; fla
       </div>}
     </article>
     <article className="pkm-paper pkm-stack">
+      <FanWaiting net={net} room={room}/>
       {host && <label className="pkm-field">先手玩家<select value={selected} onChange={e => setFirst(e.target.value)}>
         <option value="">请选择本桌最年轻的真人</option>
         {room.players.filter(p => !p.bot).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -276,7 +278,8 @@ function Evolution({ view, busy, send }: { view: PkmGameView; busy: boolean; sen
   };
   return <>
     <div className="pkm-modal-flow">
-      <p>只算已捕捉牌的永久折扣，不扣球；低阶放到板下，不再给分或折扣。</p>
+      <p>{view.fan?.legal?.evolve.length?"普通进化看永久折扣、不扣球。超级进化需实付代币和下方所示的球；两类合计限一次。":"只算已捕捉牌的永久折扣，不扣球；低阶放到板下，不再给分或折扣。"}</p>
+      {view.fan&&<FanEvolutions view={view} busy={busy} send={send}/>}
       <div className="pkm-evolution-list">{view.legal?.evolutions.map(render)}</div>
     </div>
     <div className="pkm-modal-actionbar">
@@ -291,7 +294,7 @@ function FinalReceipt({ room, action }: { room: PkmRoomSnapshot; action: PkmFina
   const reveal = action.reveal;
   const title = reveal ? (reveal.from ? who + "的" + reveal.from.name + "进化成了" + reveal.card.name : who + "捕捉了" + reveal.card.name)
     : who + ({ take: "取了球", discard: "归还了多出的球", reserve: "预订了一张牌", skipEvolution: "结束了回合，选择不进化",
-        pass: "没有可执行的主动作", evolve: "完成了进化", capture: "完成了捕捉" } as const)[action.kind];
+        takeMega:"取得了超级进化代币",megaEvolve:"完成了超级进化",shopReserve:"预订了道具",shopBuy:"买到了道具",dexCapture:"使用图鉴完成捕捉",pass: "没有可执行的主动作", evolve: "完成了进化", capture: "完成了捕捉" } as const)[action.kind];
   return <section className="pkm-end-receipt" data-testid="pkm-final-beat" data-pkm-beat={action.kind} data-version={action.version}
     aria-label="最后一步已确认" role="status" aria-live="polite">
     <p><b>最后一步</b> · 本轮已结束</p>
@@ -300,7 +303,7 @@ function FinalReceipt({ room, action }: { room: PkmRoomSnapshot; action: PkmFina
       <span>→</span><FieldSketch card={reveal.card}/>
     </div>}
     <h2>{title}</h2>
-    {reveal?.from ? <p>新牌已入队，不扣球。</p> : reveal?.paid &&
+    {reveal?.from ? <p>{action.kind==="megaEvolve"?<>超级进化已完成 · 已付一枚代币，实付球：<BallList balls={reveal.paid??{}} showLabel none="无需付球"/></>:"新牌已入队，不扣球。"}</p> : reveal?.paid &&
       <p>已入队 · <BallList balls={reveal.paid} showLabel none="折扣足够，不扣球"/></p>}
     <p className="pkm-end-caption">正在显示本局排名</p>
   </section>;
@@ -325,9 +328,9 @@ function Summary({ net, room, view, openDex, partyHost }: { net: PkmNet; room: P
       <b>{e.rank}</b><span><b>{room.players.find(p => p.id === e.id)?.name ?? "玩家"}</b><br />
         <small>进化 {e.evolutionCount} 次 · 桌面 {e.capturedCount} 张</small></span><strong>{e.score} 分</strong>
       <span className="pkx-team" aria-label="这位训练家的队伍">{view.players.find(p => p.id === e.id)?.captured.map((c, i) =>
-        <img key={c.id} src={cardArtSrc(c.id)} alt={c.name} title={c.name} style={{ animationDelay: (i * 60) + "ms" }}/>)}</span>
+        <img key={c.id} src={cardArtSrc(c.id, c.fanArt)} alt={c.name} title={c.name} style={{ animationDelay: (i * 60) + "ms" }}/>)}</span>
     </li>)}</ol>
-    <p className="pkm-paper-hint">同分先比进化次数，再比桌面宝可梦数量；仍一样就并列。</p>
+    <p className="pkm-paper-hint">{view.fan&&view.fan.mode.mega!=="off"?"通常先看二十分、五色折扣和超级形态是否集齐，再比分数与进化次数。":"同分先比进化次数，再比桌面牌数。"} 完全相同则本站并列。</p>
     <div className="pkm-button-row">
       <button type="button" className={btn} onClick={openDex}>查看本局图鉴</button>
       {host && (room.party ? <button type="button" data-pkm-party-replay="" className={primary} disabled={!net.online}>同一批人再来</button>
@@ -372,6 +375,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
     try { return localStorage.getItem("pkm:motion") !== "off"; } catch { return true; }
   });
   const [selectedId, setSelectedId] = useState("");
+  const [fanReq, setFanReq] = useState<{ id?: string; tab?: "mega" | "shop" | "guide"; n: number } | null>(null);
   const [beat, setBeat] = useState<PkmBeat | null>(null);
   const previousRoom = useRef<PkmRoomSnapshot | null>(null);
   const [heldTerminal, setHeldTerminal] = useState<string | null>(null);
@@ -487,7 +491,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
         : !credentials && <a className={btn} href="/">回大厅</a>}
     </div>
   </Modal>;
-  if (modal?.kind === "rules") overlay = <Modal title="怎么玩" close={close}><Rules /><RuleSources game={game}/></Modal>;
+  if (modal?.kind === "rules") overlay = <Modal title="怎么玩" close={close}>{view?.fan&&<section><h3>本局已开启同人扩展</h3><p>下方是韩版基础玩法。点桌面「扩展桌」→「玩法说明」查看本局的特殊胜利条件、代币费用和道具效果。<a href="https://github.com/Ethan9123/pokemon-splendor/tree/17670cb7d2fc04e8862f9e9930e9d7a3c297441f" target="_blank" rel="noreferrer">同人版规则出处</a></p></section>}<Rules /><RuleSources game={game}/></Modal>;
   if (modal?.kind === "notes" && room) overlay = <Modal title="牌桌笔记" close={close}>
     {!!privateNotes.length && <><h3>只有我知道</h3><ul className="pkm-log-list">{privateNotes.map((note, i) => <li key={i}>{note}</li>)}</ul></>}
     <h3>大家的行动</h3><ul className="pkm-log-list">{room.notes.length ? [...room.notes].reverse().map(note =>
@@ -553,8 +557,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
     <div className="pkm-wrap">
       <header className="pkm-masthead">
         <div className="pkm-brand"><BallMark color="red"/><div><h1>{PKM_TITLE}</h1>
-          <p className="pkm-meta">韩版 · {net.code ? "房号 " + net.code : "两至四人"}
-</p></div></div>
+          <p className="pkm-meta">{view?.fan?"同人扩展":"韩版"} · {net.code ? "房号 " + net.code : "两至四人"}</p></div></div>
         <div className="pkm-tools">
           <button type="button" className={btn + " pkm-more"} onClick={() => setModal({ kind: "more" })}><span className="pkm-more-dots" aria-hidden="true">⋯</span>更多</button>
         </div>
@@ -574,9 +577,11 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
           showPlayer={id => setModal({ kind: "player", id })} inspectCard={card => setModal({ kind: "card", card })}
           capture={cardId => void send({ type: "capture", cardId })} reserve={cardId => void send({ type: "reserve", source: { kind: "market", cardId } })}
           take={balls => void send({ type: "take", balls })}
+          fan={view.fan ? { openEntry: id => setFanReq(r => ({ id, n: (r?.n ?? 0) + 1 })), openTab: t => setFanReq(r => ({ tab: t, n: (r?.n ?? 0) + 1 })) } : undefined}
           flash={flash} beat={beat}/>
         : <p>在等服务器送回你的牌桌。</p>}
       {!showTerminal && overlay}
+      {room && view?.fan && room.phase === "playing" && !showTerminal && <FanTable view={view} net={net} room={room} control={{ req: fanReq }}/>}
       {!!net.code && !credentials && <SeatReclaimDialog socket={net.socket} game="pkm" code={net.code}/>}
     </div>
   </main>;

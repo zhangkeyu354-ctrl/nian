@@ -31,6 +31,6 @@ function comparePublic(old: PkmGameView, next: PkmGameView, version: number): Pk
   const evolved = after.evolutionCount === before.evolutionCount + 1;
   if ((evolved && removed.length !== 1) || (!evolved && removed.length !== 0)) return null;
   const paid = zeroBalls();
-  if (!evolved) for (const color of BALLS) paid[color] = Math.max(0, before.balls[color] - after.balls[color]);
+  if (!evolved || newCards[0]?.fanArt?.startsWith("mg-")) for (const color of BALLS) paid[color] = Math.max(0, before.balls[color] - after.balls[color]);
   return { version, playerId: after.id, card: newCards[0]!, from: evolved ? removed[0]! : null, paid };
 }
