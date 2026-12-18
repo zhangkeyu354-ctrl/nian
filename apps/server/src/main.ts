@@ -5,6 +5,9 @@ import { attachUc } from "./uc-rooms.ts";
 import { attachedRoomReclaim } from "./reclaim.ts";
 import { createServer } from "node:http";
 import { attachParty } from "./party.ts";
+import { attachPkm } from "./pkm-rooms.ts";
+import { pkmParty } from "./party-adapters/pkm.ts";
+import * as pkmEngine from "../../../packages/splendor-pokemon/src/index.ts";
 import { attachEkPreview } from "./ek-rooms.ts";
 import { ekParty } from "./party-adapters/ek.ts";
 import { locateRoom } from "./room-locator.ts";
@@ -54,7 +57,7 @@ import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { createStats } from "./stats.ts";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, join, normalize, resolve, sep } from "node:path";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Server } from "socket.io";
@@ -120,6 +123,8 @@ const HOST = process.env.HOST ?? "0.0.0.0";
 const diInviteOrigins = HOST === "0.0.0.0" ? diPreviewOrigins(process.env.DI_PREVIEW_LAN_IPS, PORT) : [];
 const PUBLIC_ASSETS = resolve(join(root, "apps/web/public/assets"));
 const WEB = resolve(process.env.DBD_WEB_DIR ?? join(root, "dist/web"));
+// Private art is mounted only by the explicit loopback owner launcher; it never ships with dist/web.
+const PKM_PRIVATE_WEB = join(WEB, "__pkm-private");
 const DATA = resolve(process.env.DBD_DATA_DIR ?? join(root, "data/rooms"));
 const allowFixedSeed = process.env.DBD_ALLOW_FIXED_SEED === "1";
 /** 外网链接（例如一键隧道生成的 https 地址）；设置后邀请二维码优先使用它 */
@@ -259,6 +264,7 @@ const http = createServer((req, res) => {
         dpRooms: dpStore.rooms.size,
         llRooms: llStore.rooms.size,
         ekRooms: ekStore.rooms.size,
+        pkmRooms: pkmStore.rooms.size,
         scoutRooms: scoutStore.rooms.size,
         diRooms: diStore.rooms.size,
         ndRooms: ndStore.rooms.size,
@@ -372,7 +378,7 @@ const http = createServer((req, res) => {
       ["scout", () => has(scoutStore.rooms)],
       ["itb", () => has(itbStore.rooms)],
     ];
-    games.push(["ek", c => ekStore.locate(c, token)]);
+    games.push(["ek", c => ekStore.locate(c, token)], ["pkm", c => pkmStore.locate(c, token)]);
     // 派对房里正在玩的游戏房号：带回派对房，不要单独进游戏（否则会被当成新玩家，多出第二、第三个自己）
     for (const [partyCode, partyRoom] of partyStore.rooms as Map<string, { members: unknown[]; status: { type: string; code?: string } }>) {
       if (partyRoom.members.length && partyRoom.status.type === "IN_GAME" && partyRoom.status.code === code) {
@@ -407,9 +413,11 @@ const http = createServer((req, res) => {
     if(has(scoutStore.rooms)) games.push("scout");
     if (has(itbStore.rooms)) games.push("itb");
     if (ekStore.findOrdinary(up)) games.push("ek");
-    const ekParty = ekParent(up);
+    if (pkmStore.findOrdinary(up)) games.push("pkm");
+    const pkmParent = [...partyStore.rooms.values()].find(r => r.members.length && r.status.type === "IN_GAME" && r.status.game === "pkm" && r.status.code === up)?.code;
+    const parent = ekParent(up) ?? pkmParent;
     res.end(JSON.stringify({ code: up, games,
-      ...(ekParty ? { party: ekParty, url: `/?party=${ekParty}` } : {}) }));
+      ...(parent ? { party: parent, url: `/?party=${parent}` } : {}) }));
     return;
   }
   if (url.pathname === "/robots.txt") {
@@ -444,6 +452,14 @@ const http = createServer((req, res) => {
   }
   // 静态文件：只允许读取前端构建目录，原版资料目录不会被提供
   let file = normalize(join(WEB, decodeURIComponent(url.pathname)));
+  const privatePkm = file === PKM_PRIVATE_WEB || file.startsWith(PKM_PRIVATE_WEB + sep);
+  if (privatePkm && (process.env.PKM_PRIVATE_PREVIEW !== "1" || HOST !== "127.0.0.1" || PUBLIC_URL
+    || !["127.0.0.1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "") || req.headers.host !== "127.0.0.1:" + PORT)) {
+    res.statusCode = 404;
+    res.setHeader("cache-control", "no-store");
+    res.end("not found");
+    return;
+  }
   const missing = !file.startsWith(WEB) || !existsSync(file) || statSync(file).isDirectory();
   // 带扩展名的资源找不到时返回 404，绝不能用页面顶替（旧页面请求已不存在的脚本会变成白屏）
   if (missing && extname(url.pathname)) {
@@ -480,7 +496,8 @@ const http = createServer((req, res) => {
   res.setHeader("etag", etag);
   // 页面本身不让任何浏览器留副本：微信内置浏览器会无视 no-cache，一直显示旧页面（2026-11-21 用户遇到）。
   // index.html 只有几 KB，脚本和样式文件名带哈希，仍然长期缓存，不影响流量。
-  if (file.endsWith(".html")) {
+  if (privatePkm) res.setHeader("cache-control", "no-store, max-age=0");
+  else if (file.endsWith(".html")) {
     res.setHeader("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
     res.setHeader("pragma", "no-cache");
     res.setHeader("expires", "0");
@@ -491,7 +508,7 @@ const http = createServer((req, res) => {
   else if (url.searchParams.has("v") && /^\/assets\//.test(url.pathname))
     res.setHeader("cache-control", "public, max-age=31536000, immutable");
   else res.setHeader("cache-control", "public, max-age=604800, stale-while-revalidate=86400");
-  if (req.headers["if-none-match"] === etag && !file.endsWith(".html")) {
+  if (!privatePkm && req.headers["if-none-match"] === etag && !file.endsWith(".html")) {
     res.statusCode = 304;
     res.end();
     return;
@@ -838,8 +855,12 @@ const ekStore = attachEkPreview(
     parentFor: ekParent,
   },
 );
+const pkmStore = attachPkm(io, resolve(process.env.PKM_DATA_DIR ?? join(DATA, "../pkm-rooms")), {
+  maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS,
+}, pkmEngine);
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   ekParty(ekStore),
+  pkmParty(pkmStore),
   drawingImpostorParty(diStore),
   llStore.adapter,
   scoutStore.adapter,

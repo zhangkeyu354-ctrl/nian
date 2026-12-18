@@ -10,6 +10,20 @@ export type Catalog = Record<string, Entry[]>;
 
 // 键与 GameHall.GAMES 保持一致。每项引用只说明其对应的版本或变体，不代表其他裁定也来自这个来源。
 export const catalog: Catalog = {
+  pkm: [
+    { section: "base", name: "韩版本体 · 90 张", kind: "official", note: "2–4 人。和原版《璀璨宝石》不是同一套牌；取球、捕捉、可选进化，18 分触发等轮结算。",
+      sources: [
+        { title: "韩国发行商：实体版商品页", url: "https://www.koreaboardgames.com/product/detail?prdCd=PD2024002338EAXR", locator: "人数、版次" },
+        { title: "英译规则 v1.1（玩家译本）", url: "https://boardgamegeek.com/filepage/286584/splendor-pokemon-english-rulebook-print-bifold", locator: "规则全文" },
+        { title: "英译规则 v1.1 文字存档", url: "https://cunlema.cn/rules/197_406291_seupeulrendeo-pokemon-splendor-pokemon.html", locator: "第二份资料" },
+      ] },
+    { section: "base", name: "逐张卡牌事实", kind: "community", note: "社区两份卡表的 90 张本体逐张对应，费用、胜点、折扣与进化一致。未逐张验看原版实体；站内牌面为原创示意。",
+      sources: [
+        { title: "玩家卡表一", url: "https://github.com/LeonJoeeee/splendor-pokemon/blob/8393c8cd081e8e9ffd96554850153d8c8d79192c/src/data/cards.ts" },
+        { title: "玩家卡表二", url: "https://github.com/Ethan9123/pokemon-splendor/blob/17670cb7d2fc04e8862f9e9930e9d7a3c297441f/data/cards.json" },
+      ] },
+    { section: "house", name: "本站联机流程", kind: "site", note: "线上用房主确认最年轻真人先手，不收集年龄。行动 90 秒、还球和进化 30 秒；超时走合法的服务器默认动作。没有任何合法主动作才自动续回合。三个官方比较项完全相同则并列。", sources: [] },
+  ],
   ek: [
     {
       section: "base", name: "基础版 56 张", kind: "official",

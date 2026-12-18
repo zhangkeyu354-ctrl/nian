@@ -361,6 +361,13 @@
   display: flex;
 }
 
+/* A PKM guest can give up a waiting seat; keep the playing bar unchanged. */
+.party-shell.party-pkm-waiting .party-bar.compact .party-people-toggle{display:inline-flex;min-width:44px;min-height:44px;white-space:nowrap}
+.party-pkm-waiting .party-bar.compact .party-back-mini,
+.party-pkm-waiting .party-pkm-leave,.party-pkm-waiting .party-people-heading>.party-close{min-width:44px;min-height:44px}
+.party-pkm-waiting .party-pkm-leave-hint{margin:10px 0 0;color:#ecd9c9;font-size:13px;line-height:1.45}
+@media(max-width:430px){.party-pkm-waiting .party-bar-right>small{display:none}}
+
 /* Keep the original member/mute control manageable for the DI host on the compact bar. */
 .party-shell.party-di-voice-host .party-bar.compact .party-people-toggle{display:inline-flex;padding-inline:6px!important}
 .party-shell.party-di-voice-host .party-bar.compact .party-people-toggle .party-avatar-stack{display:none}

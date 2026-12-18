@@ -29,6 +29,13 @@ for(const g of games){
    await H.p.getByRole('button',{name:'开门营业'}).click();
    await Promise.all([H,G].map(x=>x.p.locator('[data-cr-stage=place]').waitFor()));
   }
+  if(g==='pkm'){
+   await Promise.all([H,G].map(x=>x.p.getByTestId("pkm-waiting").waitFor()));
+   for(const s of [H,G]){const ready=s.p.getByRole("button",{name:"我准备好了",exact:true});if(await ready.count())await ready.click();}
+   await H.p.getByLabel("先手玩家").selectOption({index:1});
+   await H.p.getByRole("button",{name:"开始游戏",exact:true}).click();
+   await Promise.all([H,G].map(x=>x.p.getByTestId("pkm-table").waitFor()));
+  }
   if(g==='ek'){
    await H.p.getByTestId("ek-start").waitFor();
    await H.p.getByTestId("ek-start").click();
@@ -53,12 +60,14 @@ for(const g of games){
   // 关页后从大厅「回去」
   await G.p.close();const gp=await G.c.newPage();gp.setDefaultTimeout(9000);await gp.goto(base);
   try{await gp.locator('.hall-resume').click({timeout:10000});await brief(gp);r.push(await inGame(gp,15000)?'回房✓':'回房✗(进不去)')}catch{r.push('回房✗(没提示)')}
-  const G3=await mk();
+  const G3=g==="pkm" ? null : await mk(); // 宝可梦的晚入人数由协议测试覆盖，浏览器保持两真人。
+  if(G3){
   // 局中第三人用邀请链接加入
   await G3.p.goto(base+'/?party='+code);await brief(G3.p);
   const ok3=await inGame(G3.p,15000)||await G3.p.locator('.party-lobby').isVisible();r.push(ok3?'局中加入✓':'局中加入✗');
   if(G3.errs.length)r.push('G3报错:'+G3.errs.join('|'));
   await G3.c.close();
+  }
   if(C)await C.c.close();
  }catch(e){r.push('ERR '+String(e).split('\n')[0].slice(0,100));await H.p.screenshot({path:out+'/'+g+'-err.png'}).catch(()=>{})}
  if(H.errs.length)r.push('H报错:'+H.errs.join('|'));if(G.errs.length)r.push('G报错:'+G.errs.join('|'));

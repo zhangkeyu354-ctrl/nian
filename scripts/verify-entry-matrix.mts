@@ -7,6 +7,7 @@ import type { RoomSnapshot, LobbyAction } from "../packages/shared/src/protocol.
 import type { LLSnapshot } from "../packages/love-letter/src/protocol.ts";
 import type { ScoutSnapshot } from "../packages/shared/src/scout-protocol.ts";
 import type { CrSnapshot } from "../packages/coffee/src/protocol.ts";
+import type { PkmRoomSnapshot } from "../packages/shared/src/pkm-protocol.ts";
 
 const base = process.env.ENTRY_TEST_URL ?? "http://127.0.0.1:3210";
 if (!["127.0.0.1", "localhost", "[::1]"].includes(new URL(base).hostname)) {
@@ -89,6 +90,37 @@ for (const game of snapshot.games) {
       await locate(party.code, "party", undefined, party.code);
       // The 2026-12-13 anti-duplicate rule intentionally routes an active game code back through its parent Party.
       await locate(seat.code, "party", undefined, party.code);
+      if (game.game === "pkm") {
+        cell.step = "宝可梦候场座位、明确先手与人数门槛";
+        const enteredPlayers = [...entered];
+        const seats = await Promise.all(enteredPlayers.map(async ([socket, credentials]) => {
+          const reply = ok(await ack(socket, "pkm:join", { code: credentials.code, token: credentials.token }));
+          return { socket, credentials, s: reply.snapshot as unknown as PkmRoomSnapshot };
+        }));
+        const hostSeat = seats.find(s => s.socket === host)!;
+        assert.equal(hostSeat.s.phase, "waiting");
+        assert.equal(hostSeat.s.hostId, hostSeat.credentials.playerId);
+        const total = Math.min(people, game.max) + (addBots ? Math.max(0, game.min - people) : 0);
+        assert.equal(hostSeat.s.players.length, total);
+        assert.equal(hostSeat.s.players.filter(p => p.bot).length, total - entered.size);
+        const refreshed = ok(await ack(host, "pkm:join", { code: hostSeat.credentials.code, token: hostSeat.credentials.token }));
+        const current = refreshed.snapshot as unknown as PkmRoomSnapshot;
+        const start = await ack(host, "pkm:act", {
+          code: hostSeat.credentials.code, token: hostSeat.credentials.token, version: current.version, seq: current.nextSeq,
+          action: { type: "START", firstPlayerId: hostSeat.credentials.playerId },
+        });
+        if (total < 2) {
+          assert.equal(start.ok, false);
+          assert.match(start.error ?? "", /至少需要两位/);
+        } else {
+          const played = ok(start).snapshot as unknown as PkmRoomSnapshot;
+          assert.equal(played.phase, "playing");
+          assert.equal(played.view?.firstPlayerId, hostSeat.credentials.playerId);
+          assert.deepEqual(played.view?.deckCounts, { 1: 31, 2: 26, 3: 11, rare: 4, legendary: 4 });
+          assert.equal(played.view?.supply.master, 5);
+          assert.equal(played.view?.supply.red, total === 2 ? 4 : total === 3 ? 5 : 7);
+        }
+      }
       if (game.game === "ek") {
         cell.step = "炸弹猫预览牌量、旁观、原派对子房与人数门槛";
         type Ek = {

@@ -35,6 +35,13 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
    await H.p.getByRole('button',{name:'开门营业'}).click();
    await Promise.all([H,G].map(x=>x.p.locator('[data-cr-stage=place]').waitFor()));
   }
+  if(g==='pkm'){
+   await Promise.all([H,G].map(x=>x.p.getByTestId("pkm-waiting").waitFor()));
+   for(const s of [H,G]){const ready=s.p.getByRole("button",{name:"我准备好了",exact:true});if(await ready.count())await ready.click();}
+   await H.p.getByLabel("先手玩家").selectOption({index:1});
+   await H.p.getByRole("button",{name:"开始游戏",exact:true}).click();
+   await Promise.all([H,G].map(x=>x.p.getByTestId("pkm-table").waitFor()));
+  }
   if(g==='ek'){
    await H.p.getByTestId("ek-start").waitFor();
    await H.p.getByTestId("ek-start").click();

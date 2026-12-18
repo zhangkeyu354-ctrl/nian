@@ -1,8 +1,8 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 // 大厅封面的内容指纹：封面换图后地址自动变（…/nn-card.webp?v=指纹），
 // 手机不会再显示缓存了 7 天的旧图（2026-12-01 忍者之夜/奥秘小队换封面后用户看到旧图）。
@@ -28,9 +28,32 @@ const preloadHallCovers = {
     return html.replace("</head>", `<script>${js}</script></head>`);
   },
 };
+// 针对最终浏览器产物（含延迟加载 chunk）：避免图鉴误导入服务端整副牌。
+const pkmBrowserPayload: Plugin = {
+  name: "pkm-browser-payload-boundary",
+  apply: "build",
+  buildStart() {
+    if (existsSync(fileURLToPath(new URL("./public/__pkm-private/", import.meta.url)))) {
+      this.error("私览牌图不可放进公开构建目录");
+    }
+  },
+  generateBundle(_options, bundle) {
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== "chunk") continue;
+      for (const [id, mod] of Object.entries(chunk.modules)) {
+        const path = id.replaceAll(String.fromCharCode(92), "/").split("?")[0];
+        const key = "/packages/splendor-pokemon/src/";
+        const i = path.lastIndexOf(key);
+        if (i >= 0 && mod.renderedLength > 0 && path.slice(i + key.length) !== "pokedex.ts") {
+          this.error("宝可梦浏览器产物含服务端模块：" + path.slice(i + key.length));
+        }
+      }
+    }
+  },
+};
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [tailwindcss(), preloadHallCovers],
+  plugins: [tailwindcss(), preloadHallCovers, pkmBrowserPayload],
   // 版本号：Render 构建时取提交号，本地为 local（设置页面底部显示）
   define: {
     __HALL_COVER_V__: JSON.stringify(hallCoverVersions),

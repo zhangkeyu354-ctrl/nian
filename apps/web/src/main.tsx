@@ -15,6 +15,7 @@ import "./feel/feel.css";
 import { FeelToastHost } from "./feel/toast.tsx";
 import { SettingsProvider } from "./Settings.tsx";
 import { CrashGuard } from "./CrashGuard.tsx";
+import type { PkmPartyLobbyControls } from "./PartyShell.tsx";
 const Gallery = lazy(() => import("./Gallery.tsx").then(m => ({ default: m.Gallery })));
 const MobilePreview = lazy(() =>
   import("./MobilePreview.tsx").then((m) => ({ default: m.MobilePreview })),
@@ -34,6 +35,7 @@ const Flip7 = lazy(() => import("./fl/Flip7.tsx").then(m => ({default:m.Flip7}))
 const SkullKing = lazy(() => import("./sk/SkullKing.tsx").then(m => ({default:m.SkullKing})));
 const DoodleDash = lazy(() => import("./dd/DoodleDash.tsx").then(m => ({default:m.DoodleDash})));
 const LoveLetter=lazy(()=>import("./ll/LoveLetter.tsx").then(m=>({default:m.LoveLetter})));
+const PokemonSplendor = lazy(() => import("./pkm/PokemonSplendor.tsx").then(m => ({ default: m.PokemonSplendor })));
 const EkPreview = lazy(() => import("./ek/EkPreview.tsx").then(m => ({ default: m.EkPreview })));
 const ScoutCircus=lazy(()=>import("./scout/ScoutCircus.tsx").then(m=>({default:m.ScoutCircus})));
 const DrawingImpostor = lazy(() => import("./di/DrawingImpostor.tsx").then(m => ({default:m.DrawingImpostor})));
@@ -97,7 +99,7 @@ const MagicalAthlete = lazy(() =>
     default: m.MagicalAthlete,
   })),
 );
-function renderPartyGame(game: string, credentials: { code: string; token: string }, partyHost: boolean): React.ReactNode {
+function renderPartyGame(game: string, credentials: { code: string; token: string }, partyHost: boolean, pkmLobby?: PkmPartyLobbyControls): React.ReactNode {
   switch (game) {
     case "dbd": return <Online {...credentials} />;
     case "ma": return <MagicalAthlete {...credentials} partyHost={partyHost} />;
@@ -137,6 +139,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "fl": return <Flip7 {...credentials} />;
     case "dd": return <DoodleDash {...credentials} />;
     case "ll": return <LoveLetter {...credentials} />;
+    case "pkm": return <Suspense fallback={null}><PokemonSplendor {...credentials} partyHost={partyHost} partyLobby={pkmLobby} /></Suspense>;
     case "ek": return <Suspense fallback={null}><EkPreview {...credentials} /></Suspense>;
     case "scout": return <ScoutCircus {...credentials} />;
     case "di": return <DrawingImpostor {...credentials} />;
@@ -245,6 +248,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><SkullKing /></Suspense>
     ) : q.get("game") === "ps" ? (
       <Suspense fallback={null}><Presages /></Suspense>
+    ) : q.get("game") === "pkm" ? (
+      <Suspense fallback={null}><PokemonSplendor /></Suspense>
     ) : q.get("game") === "ek" ? (
       <Suspense fallback={null}><EkPreview /></Suspense>
     ) : q.get("game") === "ll" ? (

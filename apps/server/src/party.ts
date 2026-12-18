@@ -435,6 +435,11 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     handle("party:leave", req => {
       const { room, member } = auth(req);
       const status = room.status, seat = member.activeSeat;
+      const pkmWaitingCode = req.pkmWaitingCode;
+      // The explicit PKM waiting-room exit must not outlive that child or race its Start button.
+      if (pkmWaitingCode !== undefined && (
+        status.type !== "IN_GAME" || status.game !== "pkm" || status.code !== pkmWaitingCode || status.awards
+      )) throw Error("原牌桌已变化，你没有离开派对房");
       let transaction: ReturnType<NonNullable<PartyAdapter["preparePartyKick"]>> | undefined;
       if (status.type === "IN_GAME" && seat?.game === status.game && seat.code === status.code &&
           status.seatMemberIds.includes(member.id)) {
@@ -447,6 +452,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
           transaction = adapter?.prepareWaitingLeave?.(seat);
         }
       }
+      if (pkmWaitingCode !== undefined && !transaction) throw Error("本桌已开局或座位已变化，你没有离开派对房");
       const before = { members: room.members, status: room.status, version: room.version, updatedAt: room.updatedAt, hostId: room.hostId };
       room.members = room.members.filter(m => m !== member);
       if (transaction && room.status.type === "IN_GAME") {

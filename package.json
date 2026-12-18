@@ -75,7 +75,8 @@
     "verify:refresh": "tsx scripts/verify-refresh-rejoin.mts",
     "verify:lobby": "tsx scripts/verify-lobby-display.ts",
     "verify:ek-screens": "tsx scripts/verify-ek-screens.mts",
-    "verify:ek-site": "tsx scripts/verify-ek-site.mts"
+    "verify:ek-site": "tsx scripts/verify-ek-site.mts",
+    "verify:pkm-browsers": "node --import tsx scripts/verify-pkm-browsers.mts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",
