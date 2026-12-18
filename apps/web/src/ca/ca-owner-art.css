@@ -12,6 +12,9 @@
   background:linear-gradient(90deg,#172f27ef 0%,#1b342bc4 38%,#19332b20 76%,transparent);
 }
 @media (max-width:690px) and (orientation:portrait) {
+  .ca-world :is(.ca-entry,.ca-camp) .ca-poster:has(> svg[data-ca-park-paint]) { min-height:166px }
+  .ca-world .ca-poster:has(> svg[data-ca-park-paint]) > div { width:58%;max-width:58% }
+  .ca-world .ca-entry .ca-poster:has(> svg[data-ca-park-paint]) h1 { font-size:clamp(29px,8.25vw,33px) }
   .ca-world .ca-poster:has(> svg[data-ca-park-paint])::after {
     background:linear-gradient(90deg,#182f27f5 0%,#1c352bc4 34%,#17362b1c 76%,transparent);
   }
