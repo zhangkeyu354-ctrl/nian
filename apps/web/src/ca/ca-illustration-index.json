@@ -10,7 +10,8 @@
     "bear",
     "elk",
     "salmon",
-    "hawk"
+    "hawk",
+    "fox"
   ],
   "park": true,
   "terrainVersions": {
@@ -27,7 +28,8 @@
     "bear": "e116f5ad50f8",
     "elk": "5ab8d0f36462",
     "salmon": "7ed9cda56cab",
-    "hawk": "3e1fe79edb53"
+    "hawk": "3e1fe79edb53",
+    "fox": "df1368d85212"
   },
   "parkVersion": "989b8ed9ba94"
 }
