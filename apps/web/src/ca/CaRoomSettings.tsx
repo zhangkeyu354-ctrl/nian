@@ -8,7 +8,8 @@ export const CA_DEFAULT_CONFIG: CaConfig = { mode: "standard" };
 export const caSeatsFor = (v: CaConfig) => v.landmarks || v.expansionTiles ? CA_EXPANSION_MAX : CA_LIMITS.max;
 export const caModeLabel = (v: CaConfig) => (v.mode === "family" ? "家庭玩法" : "标准玩法")
   + (v.landmarks ? " · 地标扩展" : v.expansionTiles ? " · 扩展地块" : "")
-  + (v.mode === "standard" && v.expansionWildlife ? " · 扩展动物卡" : "");
+  + (v.mode === "standard" && v.expansionWildlife ? " · 扩展动物卡" : "")
+  + (v.quick ? " · 快速局" : "");
 
 const stocks = [
   { id: "base", label: "基础地块", detail: "不加地标", max: CA_LIMITS.max },
@@ -54,6 +55,10 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
       <input type="checkbox" checked={value.familyMajority !== false} onChange={e => change({ ...value, familyMajority: e.target.checked })} />
       <span><b>栖息地多数奖励</b><small>保留连片最多的额外加分。</small></span>
     </label>}
+    <label className="ca-rs-choice">
+      <input data-ca-option="quick" type="checkbox" checked={!!value.quick} onChange={e=>change({...value,quick:e.target.checked})}/>
+      <span><b>快速局</b><small>至少两席。15 次公共市场行动，另有五组个人供应可在空档补放。</small></span>
+    </label>
     <div className="ca-rs-stock" role="radiogroup" aria-label="用哪些地块">
       {stocks.map(({id,label,detail,max}) => <label key={id} className="ca-rs-preset">
         <input data-ca-option={id} name={group+"-stock"} type="radio" checked={id===stock}
