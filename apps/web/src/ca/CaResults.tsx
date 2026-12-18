@@ -10,6 +10,7 @@ import "./ca-result.css";
 type Props = {
   view: CaView;
   mySeatId?: string | null;
+  openAchievements?: () => void;
   name: (id: string) => string;
   replay: () => void;
   host: boolean;
@@ -195,7 +196,7 @@ function ScoreDetail({ score, board, view, name, map }: {
   </div>;
 }
 
-export function Results({ view, mySeatId, name, replay, host, party, pending, map, motion, lastPlay }: Props) {
+export function Results({ view, mySeatId, name, replay, host, party, pending, map, motion, lastPlay, openAchievements }: Props) {
   const rows = standings(view);
   const scenario=caScenario(view.scenarioId);
   const challenge=view.scenarioResults?.find(r=>r.seatId===mySeatId);
@@ -287,6 +288,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
       })}
     </div>
     {rows.length > 1 && <p className="ca-result-tie">总分相同，凭剩余自然标记判胜；仍相同就共享第一。其他同分并列显示。</p>}
+    {openAchievements&&<button className="ca-achievement-brief" type="button" onClick={openAchievements}>查看本局普通成就 <Chevron right /></button>}
     <footer className="ca-result-footer">
       {party ? <p>{host ? "可从上方派对栏返回，或从派对栏让同一批人再来一局。" : "可从上方派对栏返回，或等房主在派对栏开启下一局。"}</p>
         : host ? <button type="button" className="ca-primary" disabled={pending} onClick={replay}>
