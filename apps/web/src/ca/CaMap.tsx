@@ -5,6 +5,7 @@ import { HexFace, hex, vertices, fauna, lands, type Beast, type Point, type Site
 
 import {seamPath,type Join} from "./ca-experience.ts";
 import "./ca-landmark-map.css";
+import "./ca-field-composition.css";
 import {useDrawerClearance} from "./ca-drawer-clearance.ts";
 
 type MapSite = Site & Pick<Cell,"landmark">;
@@ -105,14 +106,24 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  const cursor=ordered.length?ordered[pickIndex%ordered.length]:null;
  const portraitTable=settledTable&&boxW<=560&&boxH>=boxW*.73;
  const near=settledTable?clamp((9-board.length)/6,0,1):0;
- const closeLook=portraitTable&&stage==="choose"&&board.length<=5;
- const settledPoints=closeLook?board.map(center):coords;
- const left=closeLook?Math.min(...settledPoints.map(p=>p.x)):minX,right=closeLook?Math.max(...settledPoints.map(p=>p.x)):maxX;
- const top=closeLook?Math.min(...settledPoints.map(p=>p.y)):minY,bottom=closeLook?Math.max(...settledPoints.map(p=>p.y)):maxY;
- // A closer opening look makes the actual three pieces readable. As soon as a
- // supply is taken, expose every legal fringe around the same focal point.
- const closeFit=closeLook?Math.min(2.04,(boxW-30)/(right-left+58),(boxH-20)/(bottom-top+68)):fit;
- const minScale=action ? .855 : 0,baseScale=Math.max(closeFit,minScale),scale=baseScale*cam.zoom,needPan=action&&baseScale>fit+0.001;
+ // The reserve can read close while nothing is being placed. Once drafting,
+ // the original fringe bounds take over immediately, before a cell is chosen.
+ // Use the real occupied bounds, not a fixed crop: a long, thin reserve still fits.
+ const idleTable=settledTable&&(stage==="choose"||stage==="watch");
+ const opening=idleTable?clamp((13-board.length)/8,0,1):0;
+ const weight=opening*opening*(3-2*opening);
+ const footprint=weight>0?board.map(center):[];
+ const mix=(x:number,y:number)=>x+(y-x)*weight;
+ const restLeft=footprint.length?Math.min(...footprint.map(p=>p.x)):minX;
+ const restRight=footprint.length?Math.max(...footprint.map(p=>p.x)):maxX;
+ const restTop=footprint.length?Math.min(...footprint.map(p=>p.y)):minY;
+ const restBottom=footprint.length?Math.max(...footprint.map(p=>p.y)):maxY;
+ const wide=boxW>=680;
+ const closeFit=Math.max(fit,Math.min(wide?3.24:2.48,
+   (boxW-(wide?88:38))/(restRight-restLeft+58),(boxH-(wide?64:34))/(restBottom-restTop+66)));
+ const left=mix(minX,restLeft),right=mix(maxX,restRight),top=mix(minY,restTop),bottom=mix(maxY,restBottom);
+ const minScale=action?.855:0,baseScale=Math.max(mix(fit,closeFit),minScale),scale=baseScale*cam.zoom;
+ const needPan=action&&baseScale>fit+.001;
  const chosen=cursor?center(cursor):null, ax=action&&needPan&&chosen?chosen.x:bx,ay=action&&needPan&&chosen?chosen.y:by;
  const start=board.slice(0,3).map(center);
  const sx=start.reduce((sum,p)=>sum+p.x,0)/(start.length||1),sy=start.reduce((sum,p)=>sum+p.y,0)/(start.length||1);
@@ -120,8 +131,10 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
   const lo=6-(low-32)*baseScale,hi=size-6-(high+32)*baseScale;
   return lo<=hi?clamp(wanted-first*baseScale,lo,hi):size/2-(low+high)/2*baseScale;
  }
- const homeX=settledTable&&!needPan?anchor(boxW,left,right,sx,boxW*(.50+(boxW>=680?.12:.01)*near)):boxW/2-ax*baseScale;
- const homeY=settledTable&&!needPan?anchor(boxH,top,bottom,sy,boxH*(.50+(portraitTable?.22:boxW>=680?.025:-.04)*near)):boxH/2-ay*baseScale;
+ const wantX=boxW*mix(.5+(wide?.12:.01)*near,.5+(wide?.055:.01)*near);
+ const wantY=boxH*mix(.5+(portraitTable?.22:wide?.025:-.04)*near,.51+.045*near);
+ const homeX=settledTable&&!needPan?anchor(boxW,left,right,sx,wantX):boxW/2-ax*baseScale;
+ const homeY=settledTable&&!needPan?anchor(boxH,top,bottom,sy,wantY):boxH/2-ay*baseScale;
  const tx=boxW/2+(homeX-boxW/2)*cam.zoom+cam.x,ty=boxH/2+(homeY-boxH/2)*cam.zoom+cam.y;
  useDrawerClearance(frame,svg,drawerShift,drawerOpen&&!expanded,motion,[ghost?.q,ghost?.r,tx,ty,scale,boxW,boxH].join("|"));
  useLayoutEffect(()=>{

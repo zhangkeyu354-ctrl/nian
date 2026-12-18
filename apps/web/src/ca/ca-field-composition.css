@@ -1,0 +1,28 @@
+/* A field chart set into the same continuous tabletop. The clear centre is
+   reserved for real terrain, wildlife and dashed placement targets. */
+.ca-desk.ca-natural-table > .ca-map > .ca-map-frame {
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:clamp(8px,1.7vw,24px);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 620' preserveAspectRatio='none' fill='none' stroke='%23818a68' stroke-width='1'%3E%3Cg opacity='.23'%3E%3Cpath d='M12 166c46-8 53-45 89-66C137 79 183 91 221 56c18-16 30-35 34-49M8 149c46-12 48-42 80-63 35-24 77-9 119-46 11-10 20-23 24-33M9 130c34-9 42-37 73-58 36-24 78-13 109-45 10-11 12-14 16-20M8 112c27-11 37-34 66-55C104 37 145 44 171 19l10-12M8 95c27-12 34-32 56-48 24-18 62-16 86-40M8 76c21-9 36-32 54-44 17-12 39-14 60-25M668 612c18-20 43-33 76-40 47-10 64-24 79-63 13-32 43-52 67-56m-183 159c25-19 54-25 78-32 33-10 45-25 58-55 14-31 26-41 47-47m-153 134c17-11 41-17 57-23 33-11 43-23 55-50 12-26 24-37 41-43m-118 116c43-21 71-20 89-66 6-16 16-28 29-33m-79 99c31-10 49-27 60-52 6-13 10-19 19-24'/%3E%3C/g%3E%3Cpath opacity='.29' d='M24 52V23h39m813 29V23h-39M24 568v29h39m813-29v29h-39M24 23h-7m7 0v-7m852 7h7m-7 0v-7M24 597h-7m7 0v7m852-7h7m-7 0v7'/%3E%3C/svg%3E") center/100% 100% no-repeat,
+    radial-gradient(ellipse at 51% 47%,#f7eed6 9%,#f2e7c9 49%,#e8dab9 100%);
+  box-shadow:inset 0 0 0 1px #8179581b;
+}
+/* Only slivers of the existing owner panorama, with a clean centre even in
+   browsers without CSS masks. They never overlap hit targets. */
+.ca-desk.ca-natural-table > .ca-map > .ca-map-frame::before,
+.ca-desk.ca-natural-table > .ca-map > .ca-map-frame::after {
+  content:"";position:absolute;inset:4% auto 4% 0;width:21%;z-index:-1;
+  pointer-events:none;opacity:.19;mix-blend-mode:multiply;
+  background:url("/assets/ca/park.webp?v=989b8ed9ba94") left 60%/auto 120% no-repeat;
+  mask-image:linear-gradient(90deg,#0008,#0004 46%,transparent 100%);
+}
+.ca-desk.ca-natural-table > .ca-map > .ca-map-frame::after {
+  left:auto;right:0;background-position:right 69%;
+  mask-image:linear-gradient(270deg,#0008,#0004 46%,transparent 100%);
+}
+@media (max-width:690px) and (orientation:portrait) {
+  .ca-desk.ca-natural-table > .ca-map > .ca-map-frame::before,
+  .ca-desk.ca-natural-table > .ca-map > .ca-map-frame::after {width:15%;opacity:.15}
+}
