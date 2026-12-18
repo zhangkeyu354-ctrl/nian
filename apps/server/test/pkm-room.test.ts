@@ -283,6 +283,135 @@ describe("宝可梦派对子桌", () => {
   });
 });
 
+describe("宝可梦局中挂机托管", () => {
+  async function ordinary(dial: Awaited<ReturnType<typeof lab>>["dial"], names: string[]) {
+    const clients = await Promise.all(names.map(() => dial()));
+    const h = seat(await ack(clients[0], "pkm:create", { name: names[0] }));
+    const seats = [h];
+    for (let i = 1; i < clients.length; i++) {
+      seats.push(seat(await ack(clients[i], "pkm:claim", { code: h.code, name: names[i] })));
+    }
+    for (let i = 0; i < clients.length; i++) okay(await move(clients[i], seats[i], { type: "READY" }));
+    return { clients, seats };
+  }
+
+  it("房主直接托管当前回合，保留原牌局但撤销被移出的凭证、暗牌及认领权限", async () => {
+    const { pkm, dial, clock } = await lab();
+    const { clients: [h, g], seats: [host, guest] } = await ordinary(dial, ["训练家", "暂离玩家"]);
+    expect((await move(h, host, { type: "TAKEOVER", playerId: guest.playerId })).ok).toBe(false);
+    okay(await move(h, host, { type: "START", firstPlayerId: guest.playerId }));
+    const reserved = okay(await move(g, guest, { type: "PLAY", move: { type: "reserve", source: { kind: "deck", stage: 1 } } })).snapshot!.view!.own!.reserved[0];
+    expect(reserved).toBeTruthy();
+    okay(await move(h, host, { type: "PLAY", move: { type: "take", balls: { red: 1, blue: 1, black: 1, pink: 0, yellow: 0, master: 0 } } }));
+    const room = pkm.rooms.get(host.code)!;
+    expect(room.state!.turnPlayerId).toBe(guest.playerId);
+    const updates = new Promise<NonNullable<PkmRoomAck["snapshot"]>>(resolve => {
+      g.on("pkm:update", value => { if (value.kicked) resolve(value); });
+    });
+    const set = okay(await move(h, host, { type: "TAKEOVER", playerId: guest.playerId })).snapshot!;
+    const deniedView = await updates;
+    expect(deniedView).toMatchObject({ mySeat: null, view: null, kicked: true });
+    expect(deniedView.nextSeq).toBeUndefined();
+    expect(JSON.stringify(deniedView)).not.toContain(reserved.id);
+    expect(set.players[1]).toMatchObject({ id: guest.playerId, bot: true });
+    expect(room.state!.players[1].reserved).toContain(reserved.id);
+    expect(room.connections.has(guest.playerId)).toBe(false);
+    expect(room.file.deadline).toBe(clock.now + PKM_TIMERS.bot);
+    const forced = await ack(g, "pkm:act", { ...guest, version: set.version, seq: 100, action: { type: "PLAY", move: { type: "reserve", source: { kind: "deck", stage: 1 } } } });
+    expect(forced).toMatchObject({ ok: false, error: "本局座位已交给人机，不能再次入座" });
+
+    const newDevice = await dial();
+    const restored = await status(newDevice, guest);
+    expect(restored).toMatchObject({ mySeat: null, view: null, kicked: true });
+    expect(restored.nextSeq).toBeUndefined();
+    expect(JSON.stringify(restored)).not.toContain(reserved.id);
+    expect((await ack(newDevice, "pkm:claim", { code: host.code, name: "暂离玩家", reclaim: true })).error).toContain("由人机在打");
+    clock.now += PKM_TIMERS.bot + 1;
+    pkm.tick();
+    expect((await status(h, host)).lastAutomatic).toEqual({ playerId: guest.playerId, source: "bot" });
+
+    for (let i = 0; i < 500 && room.phase !== "finished"; i++) {
+      clock.now = room.file.deadline! + 1;
+      pkm.tick();
+    }
+    expect(room.phase).toBe("finished");
+    okay(await move(h, host, { type: "REMATCH" }));
+    okay(await move(h, host, { type: "REMOVE_BOT", playerId: guest.playerId }));
+    const fresh = seat(await ack(newDevice, "pkm:claim", { code: host.code, name: "暂离玩家" }));
+    expect(fresh.playerId).not.toBe(guest.playerId);
+    expect(fresh.token).not.toBe(guest.token);
+    expect((await status(newDevice, fresh)).mySeat).toBe(fresh.playerId);
+    expect((await status(g, guest)).view).toBeNull();
+  });
+
+  it("真人过半、不可冒充房主、同一人不能重复计票、支持取消和一分钟过期", async () => {
+    const { pkm, dial, clock } = await lab();
+    const { clients: [h, a, b, c], seats: [host, one, two, three] } = await ordinary(dial, ["房主", "春山", "青叶", "海风"]);
+    okay(await move(h, host, { type: "START", firstPlayerId: host.playerId }));
+    expect((await move(a, one, { type: "TAKEOVER", playerId: host.playerId })).error).toContain("只有房主");
+    expect((await move(a, one, { type: "VOTE_KICK", playerId: one.playerId })).ok).toBe(false);
+    expect(okay(await move(a, one, { type: "VOTE_KICK", playerId: host.playerId })).snapshot?.vote?.need).toBe(2);
+    expect(okay(await move(a, one, { type: "VOTE_KICK", playerId: host.playerId })).snapshot?.vote?.yes).toEqual([one.playerId]);
+    expect((await move(b, two, { type: "VOTE_KICK", playerId: three.playerId })).error).toContain("已有一项投票");
+    expect(okay(await move(h, host, { type: "VOTE_NO" })).snapshot?.vote).toBeUndefined();
+
+    okay(await move(a, one, { type: "VOTE_KICK", playerId: host.playerId }));
+    clock.now += PKM_TIMERS.takeoverVote;
+    pkm.tick();
+    expect((await status(a, one)).vote).toBeUndefined();
+    expect((await status(a, one)).hostId).toBe(host.playerId);
+    okay(await move(a, one, { type: "VOTE_KICK", playerId: host.playerId }));
+    const passed = okay(await move(c, three, { type: "VOTE_KICK", playerId: host.playerId })).snapshot!;
+    expect(passed.vote).toBeUndefined();
+    expect(passed.hostId).toBe(one.playerId);
+    expect(passed.players[0]).toMatchObject({ id: host.playerId, bot: true });
+    expect((await status(h, host)).kicked).toBe(true);
+  });
+
+  it("派对子桌转托管不挪动原积分席，下一局正常重新发凭证", async () => {
+    const { pkm, party, dial, clock } = await lab();
+    type PartyInfo = { ok: boolean; code: string; token: string; memberId: string; enter?: Seat };
+    const entered = (socket: Socket) => new Promise<Seat>(resolve => socket.once("party:enter", resolve));
+    const [h, g, l] = await Promise.all([dial(), dial(), dial()]);
+    const [host, guests] = await (async () => {
+      const host = okay(await ack<PartyInfo>(h, "party:create", { name: "主持" }));
+      const middle = okay(await ack<PartyInfo>(g, "party:join", { code: host.code, name: "暂停训练家" }));
+      const last = okay(await ack<PartyInfo>(l, "party:join", { code: host.code, name: "后来训练家" }));
+      return [host, [middle, last]] as const;
+    })();
+    const hostAuth = { code: host.code, token: host.token };
+    const enteredAt = Promise.all([entered(h), entered(g), entered(l)]);
+    okay(await ack(h, "party:start", { ...hostAuth, game: "pkm" }));
+    const child = await enteredAt;
+    await status(h, child[0]); await status(g, child[1]); await status(l, child[2]);
+    okay(await move(h, child[0], { type: "ADD_BOT" }));
+    okay(await move(h, child[0], { type: "START", firstPlayerId: child[1].playerId }));
+    okay(await move(l, child[2], { type: "VOTE_KICK", playerId: child[1].playerId }));
+    okay(await move(h, child[0], { type: "VOTE_KICK", playerId: child[1].playerId }));
+    const secondTab = await dial();
+    expect(await status(secondTab, child[1])).toMatchObject({ kicked: true, view: null, mySeat: null });
+    expect((await ack<PartyInfo>(secondTab, "party:join", { code: host.code, token: guests[0].token })).enter).toEqual(child[1]);
+    expect((await status(secondTab, child[1])).nextSeq).toBeUndefined();
+    const r = pkm.rooms.get(child[0].code)!;
+    for (let i = 0; i < 500 && r.phase !== "finished"; i++) {
+      clock.now = r.file.deadline! + 1;
+      pkm.tick();
+    }
+    expect(r.phase).toBe("finished");
+    const standing = (await status(h, child[0])).view!.ranking;
+    const expectedPoints = child.map(seat => 5 - standing.find(line => line.id === seat.playerId)!.rank);
+    const result = r.partyResult()!;
+    expect(result.points).toEqual(expectedPoints);
+    expect(new Set(result.ranking)).toEqual(new Set([0, 1, 2]));
+    const newChild = Promise.all([entered(h), entered(secondTab), entered(l)]);
+    okay(await ack(h, "party:again", hostAuth));
+    const next = await newChild;
+    expect(next[1].token).not.toBe(child[1].token);
+    expect((await status(secondTab, next[1])).mySeat).toBe(next[1].playerId);
+    expect(party.rooms.get(host.code)?.members.map(p => p.points)).toEqual(expectedPoints);
+  });
+});
+
 describe("宝可梦两端同版本的末轮回执", () => {
   it.each([
     ["普通房捕捉", false, 12, "capture"],

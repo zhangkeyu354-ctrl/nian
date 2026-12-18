@@ -9,19 +9,18 @@ import { useRoomDissolve } from "../RoomDissolve.tsx";
 import type { PkmPartyLobbyControls } from "../PartyShell.tsx";
 import { playCue, playSoftTurnSound } from "../game-sound.ts";
 import { RuleSources } from "../rule-sources/RuleSources.tsx";
-import { BallMark, Badge, BallList, FieldSketch, hasLocalPrintArt } from "./PkmArt.tsx";
+import { BallMark, Badge, BallList, FieldSketch } from "./PkmArt.tsx";
 import { BallPicker, CardTile, Info, Modal, Rules } from "./pkm-pieces.tsx";
 import { BALLS, BALL_NAME, COLOR, STAGE, blindDecks, captureCost, fits, marketCard, moveText, ownTarget, sameBalls, total, zeroBalls } from "./pkm-view.ts";
 import { forgetPkmSeat, PKM_EMOTES, PKM_TITLE, pkmHref, seatKey, usePkmNet, type PkmNet } from "./pkm-net.ts";
 import { PkxCard, PkxTable } from "./PkxTable.tsx";
 import { cardArtSrc } from "./PkmArt.tsx";
-import { PkmCaptureTable } from "./PkmCaptureTable.tsx";
 import { confirmedBeat, type PkmBeat } from "./pkm-capture.ts";
 import "./pkm.css";
 import "./pkx.css";
 
 const game = { id: "pkm", title: PKM_TITLE };
-type ModalId = "more" | "rules" | "notes" | "pokedex" | "emotes" | "room-menu" | "take" | "discard" | "reserve" | "evolution";
+type ModalId = "more" | "rules" | "notes" | "pokedex" | "emotes" | "room-menu" | "takeover" | "take" | "discard" | "reserve" | "evolution";
 type ModalState = { kind: ModalId } | { kind: "card" | "seen"; card: PkmCard } | { kind: "player"; id: string };
 const btn = "pkm-btn";
 const primary = "pkm-btn pkm-primary";
@@ -355,6 +354,55 @@ function ClosedPkmRoom() {
   </main>;
 }
 
+function TakeoverOptions({ net, room }: { net: PkmNet; room: PkmRoomSnapshot }) {
+  const vote = room.vote, canSend = net.online && !net.busy;
+  const name = (id: string) => room.players.find(p => p.id === id)?.name ?? "同桌玩家";
+  const hadVoted = !!room.mySeat && vote?.yes.includes(room.mySeat);
+  const canCancel = !!vote && (vote.by === room.mySeat || vote.targetId === room.mySeat);
+  const others = room.players.filter(p => p.id !== room.mySeat && !p.bot);
+  return <>
+    <p>挂机玩家的座位可以交给人机。房主可直接处理；发起投票后，除被投的人外，其他真人过半同意才生效。</p>
+    {vote && <section aria-label="当前托管投票">
+      <p role="status">{name(vote.by)}提议由人机接手{vote.targetId === room.mySeat ? "你的座位" : name(vote.targetId) + "的座位"}。同意 {vote.yes.length}/{vote.need}，投票限时一分钟。</p>
+      <div className="pkm-button-row">
+        {vote.targetId !== room.mySeat && !hadVoted && <button type="button" className={primary} disabled={!canSend}
+          onClick={() => void net.act({ type: "VOTE_KICK", playerId: vote.targetId })}>同意交给人机</button>}
+        {(canCancel || hadVoted) && <button type="button" className={btn} disabled={!canSend}
+          onClick={() => void net.act({ type: "VOTE_NO" })}>{canCancel ? "取消这次投票" : "撤回我的同意"}</button>}
+      </div>
+    </section>}
+    {!net.online && <p>掉线了，重连后可操作。</p>}
+    {!others.length && !vote && <p>其他座位都由人机操作。</p>}
+    {others.map(target => <section key={target.id} aria-label={target.name}>
+      <h3>{target.name}{target.connected ? "" : " · 暂离"}</h3>
+      <div className="pkm-button-row">
+        {room.hostId === room.mySeat && <button type="button" className={btn + " pkm-warn"} disabled={!canSend}
+          onClick={() => { if (window.confirm("把" + target.name + "的座位交给人机？他本局不能重新入座。")) void net.act({ type: "TAKEOVER", playerId: target.id }); }}>交给人机</button>}
+        {!vote && <button type="button" className={btn} disabled={!canSend}
+          onClick={() => void net.act({ type: "VOTE_KICK", playerId: target.id })}>发起托管投票</button>}
+      </div>
+    </section>)}
+    {net.error && <p role="alert" className="pkm-reason">{net.error}</p>}
+  </>;
+}
+
+function TakenOverPkmSeat({ room }: { room: PkmRoomSnapshot }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  return <main className="pkm-world" data-pkm-phase="taken-over">
+    <section className="pkm-paper pkm-waiting" aria-labelledby="pkm-taken-over-title">
+      <h1 id="pkm-taken-over-title" ref={heading} tabIndex={-1}>本局座位已交给人机</h1>
+      {room.party
+        ? <p>本局不能重新入座。你仍在派对里，下一局重新分座时可以继续玩。</p>
+        : <><p>刷新或换设备不能回到本局。等房主重开并移除托管人机后，可以用同一个房号重新入座。</p>
+          <div className="pkm-button-row">
+            <a className={primary} href={pkmHref(room.code)} onClick={() => forgetPkmSeat(room.code)}>重新尝试入座</a>
+            <a className={btn} href="/">回桌游大厅</a>
+          </div></>}
+    </section>
+  </main>;
+}
+
 export function PokemonSplendor(props: Partial<{ code: string; token: string; partyHost: boolean; partyLobby: PkmPartyLobbyControls }>) {
   const credentials = props.code && props.token ? { code: props.code, token: props.token } : undefined;
   const net = usePkmNet(credentials);
@@ -430,6 +478,12 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
     return () => clearTimeout(timer);
   }, [beat]);
   useEffect(() => { if (myTurn && sound) playSoftTurnSound(); }, [myTurn, view?.turnNumber]);
+  const voteStarted = room?.vote?.expiresAt;
+  const voteBy = room?.vote?.by;
+  const viewer = room?.mySeat;
+  useEffect(() => {
+    if (voteStarted !== undefined && voteBy !== viewer) setFlash("有一项挂机托管投票，可在「更多」表态。");
+  }, [voteStarted, voteBy, viewer]);
   useEffect(() => {
     if (!flash) return;
     const timer = setTimeout(() => setFlash(""), 2700);
@@ -441,6 +495,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
 
   // Replace the entire room surface after the server confirms closure, including its native dialog.
   if (dissolve.closed) return <ClosedPkmRoom/>;
+  if (room?.kicked) return <TakenOverPkmSeat room={room}/>;
 
   async function send(move: PkmClientAction) {
     const visible = view;
@@ -473,6 +528,8 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
         <button type="button" className={btn} onClick={() => setModal({ kind: "pokedex" })}>我的图鉴</button>
         <button type="button" className={btn} onClick={() => setModal({ kind: "notes" })}>牌桌笔记</button>
         <button type="button" className={btn} onClick={() => setModal({ kind: "emotes" })}>表情</button>
+        {room.phase === "playing" && <button type="button" className={btn} onClick={() => setModal({ kind: "takeover" })}>
+          {room.vote ? "挂机托管 · 投票中" : "挂机托管"}</button>}
       </>}
       <button type="button" className={btn} aria-pressed={sound} onClick={() => {
         setSound(!sound);
@@ -491,7 +548,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
         : !credentials && <a className={btn} href="/">回大厅</a>}
     </div>
   </Modal>;
-  if (modal?.kind === "rules") overlay = <Modal title="怎么玩" close={close}>{view?.fan&&<section><h3>本局已开启同人扩展</h3><p>下方是韩版基础玩法。点桌面「扩展桌」→「玩法说明」查看本局的特殊胜利条件、代币费用和道具效果。<a href="https://github.com/Ethan9123/pokemon-splendor/tree/17670cb7d2fc04e8862f9e9930e9d7a3c297441f" target="_blank" rel="noreferrer">同人版规则出处</a></p></section>}<Rules /><RuleSources game={game}/></Modal>;
+  if (modal?.kind === "rules") overlay = <Modal title="怎么玩" close={close}>{view?.fan&&<section><h3>本局已开启同人扩展</h3><p>下方是韩版基础玩法。点顶栏「扩展」→「玩法说明」查看本局的特殊胜利条件、代币费用和道具效果。<a href="https://github.com/Ethan9123/pokemon-splendor/tree/17670cb7d2fc04e8862f9e9930e9d7a3c297441f" target="_blank" rel="noreferrer">同人版规则出处</a></p></section>}<Rules /><RuleSources game={game}/></Modal>;
   if (modal?.kind === "notes" && room) overlay = <Modal title="牌桌笔记" close={close}>
     {!!privateNotes.length && <><h3>只有我知道</h3><ul className="pkm-log-list">{privateNotes.map((note, i) => <li key={i}>{note}</li>)}</ul></>}
     <h3>大家的行动</h3><ul className="pkm-log-list">{room.notes.length ? [...room.notes].reverse().map(note =>
@@ -505,6 +562,8 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
     <div className="pkm-button-row">{Object.entries(PKM_EMOTES).map(([key, label]) => <button key={key} type="button" className={btn}
       disabled={!net.online || !net.emoteReady} onClick={() => { void net.sendEmote(key as keyof typeof PKM_EMOTES); close(); }}>{label}</button>)}</div>
   </Modal>;
+  if (modal?.kind === "takeover" && room?.phase === "playing" && room.mySeat) overlay =
+    <Modal title="挂机托管" close={close}><TakeoverOptions net={net} room={room}/></Modal>;
   if (modal?.kind === "room-menu" && room && !room.party) overlay = <Modal title="房间菜单" close={close}>
     <p>暂离会保留座位；候场退出会把座位让给别人。</p>
     <div className="pkm-button-row">

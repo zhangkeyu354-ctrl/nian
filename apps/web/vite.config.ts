@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 // 大厅封面的内容指纹：封面换图后地址自动变（…/nn-card.webp?v=指纹），
 // 手机不会再显示缓存了 7 天的旧图（2026-12-01 忍者之夜/奥秘小队换封面后用户看到旧图）。
@@ -32,11 +32,6 @@ const preloadHallCovers = {
 const pkmBrowserPayload: Plugin = {
   name: "pkm-browser-payload-boundary",
   apply: "build",
-  buildStart() {
-    if (existsSync(fileURLToPath(new URL("./public/__pkm-private/", import.meta.url)))) {
-      this.error("私览牌图不可放进公开构建目录");
-    }
-  },
   generateBundle(_options, bundle) {
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk") continue;

@@ -22,7 +22,10 @@ export type PkmRoomAction =
   | { type: "PLAY"; move: PkmClientAction }
   | { type: "REMATCH" }
   | { type: "LEAVE" }
-  | { type: "TRANSFER_HOST" | "KICK_OFFLINE"; playerId: string };
+  | { type: "TRANSFER_HOST" | "KICK_OFFLINE" | "TAKEOVER" | "VOTE_KICK"; playerId: string }
+  | { type: "VOTE_NO" };
+
+export type PkmTakeoverVote = { targetId: string; by: string; yes: string[]; need: number; expiresAt: number };
 
 export type PkmNote = { version: number; who: string; text: string; at: number };
 
@@ -53,6 +56,8 @@ export interface PkmRoomSnapshot {
   lastAutomatic?: { playerId: string; source: "timeout" | "bot" };
   notes: PkmNote[];
   finalAction?: PkmFinalAction;
+  vote?: PkmTakeoverVote;
+  kicked?: true;
 }
 
 export type PkmRoomRequest = { code: string; token?: string };

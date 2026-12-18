@@ -58,7 +58,7 @@ import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { createStats } from "./stats.ts";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { extname, join, normalize, resolve } from "node:path";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Server } from "socket.io";
@@ -125,7 +125,6 @@ const diInviteOrigins = HOST === "0.0.0.0" ? diPreviewOrigins(process.env.DI_PRE
 const PUBLIC_ASSETS = resolve(join(root, "apps/web/public/assets"));
 const WEB = resolve(process.env.DBD_WEB_DIR ?? join(root, "dist/web"));
 // Private art is mounted only by the explicit loopback owner launcher; it never ships with dist/web.
-const PKM_PRIVATE_WEB = join(WEB, "__pkm-private");
 const DATA = resolve(process.env.DBD_DATA_DIR ?? join(root, "data/rooms"));
 const allowFixedSeed = process.env.DBD_ALLOW_FIXED_SEED === "1";
 /** 外网链接（例如一键隧道生成的 https 地址）；设置后邀请二维码优先使用它 */
@@ -144,7 +143,6 @@ const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
 
 export function lanAddresses() {
-  if(HOST==="127.0.0.1"&&process.env.PKM_PRIVATE_PREVIEW==="1")return []; // 环回私览没有可分享的局域网地址。
   return Object.values(networkInterfaces())
     .flat()
     .filter(
@@ -454,14 +452,6 @@ const http = createServer((req, res) => {
   }
   // 静态文件：只允许读取前端构建目录，原版资料目录不会被提供
   let file = normalize(join(WEB, decodeURIComponent(url.pathname)));
-  const privatePkm = file === PKM_PRIVATE_WEB || file.startsWith(PKM_PRIVATE_WEB + sep);
-  if (privatePkm && (process.env.PKM_PRIVATE_PREVIEW !== "1" || HOST !== "127.0.0.1" || PUBLIC_URL
-    || !["127.0.0.1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "") || req.headers.host !== "127.0.0.1:" + PORT)) {
-    res.statusCode = 404;
-    res.setHeader("cache-control", "no-store");
-    res.end("not found");
-    return;
-  }
   const missing = !file.startsWith(WEB) || !existsSync(file) || statSync(file).isDirectory();
   // 带扩展名的资源找不到时返回 404，绝不能用页面顶替（旧页面请求已不存在的脚本会变成白屏）
   if (missing && extname(url.pathname)) {
@@ -498,8 +488,7 @@ const http = createServer((req, res) => {
   res.setHeader("etag", etag);
   // 页面本身不让任何浏览器留副本：微信内置浏览器会无视 no-cache，一直显示旧页面（2026-11-21 用户遇到）。
   // index.html 只有几 KB，脚本和样式文件名带哈希，仍然长期缓存，不影响流量。
-  if (privatePkm) res.setHeader("cache-control", "no-store, max-age=0");
-  else if (file.endsWith(".html")) {
+  if (file.endsWith(".html")) {
     res.setHeader("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
     res.setHeader("pragma", "no-cache");
     res.setHeader("expires", "0");
@@ -510,7 +499,7 @@ const http = createServer((req, res) => {
   else if (url.searchParams.has("v") && /^\/assets\//.test(url.pathname))
     res.setHeader("cache-control", "public, max-age=31536000, immutable");
   else res.setHeader("cache-control", "public, max-age=604800, stale-while-revalidate=86400");
-  if (!privatePkm && req.headers["if-none-match"] === etag && !file.endsWith(".html")) {
+  if (req.headers["if-none-match"] === etag && !file.endsWith(".html")) {
     res.statusCode = 304;
     res.end();
     return;

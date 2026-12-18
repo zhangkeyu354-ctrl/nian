@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { FAN_OFF,fanRevision,isFanMode,requireFanMode,type FanMode } from "../../../packages/splendor-pokemon/src/index.ts";
 import { getPkmCard, PKM_BALLS, type PkmAction, type PkmGameState, type PkmGameView, type PkmTokens } from "../../../packages/splendor-pokemon/src/index.ts";
-import { PKM_EVENTS as E, PKM_EMOTES, type PkmEmote, type PkmFinalAction, type PkmNote, type PkmRoomAction, type PkmRoomSnapshot } from "../../../packages/shared/src/pkm-protocol.ts";
+import { PKM_EVENTS as E, PKM_EMOTES, type PkmEmote, type PkmFinalAction, type PkmNote, type PkmRoomAction, type PkmRoomSnapshot, type PkmTakeoverVote } from "../../../packages/shared/src/pkm-protocol.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { seatName, type PartyGameSeat } from "./reclaim.ts";
 import { reserveRoomSlot, type RoomCapacity } from "./room-capacity.ts";
@@ -12,7 +12,7 @@ import { partyOwnsRoom, partyOwnsSeat, tokenRoomLifecycle } from "./token-room-l
 
 export const PKM_LIMITS = { min: 2, max: 4 } as const;
 /** 仅本站的联机等待机制，不是实体版规则。 */
-export const PKM_TIMERS = { action: 90_000, discard: 30_000, evolution: 30_000, hostHandover: 45_000, bot: 700 } as const;
+export const PKM_TIMERS = { action: 90_000, discard: 30_000, evolution: 30_000, hostHandover: 45_000, takeoverVote: 60_000, bot: 700 } as const;
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 
@@ -23,7 +23,7 @@ export interface PkmRoomEngine {
   choosePkmAutoAction(state: PkmGameState, actor: string): PkmAction | null;
   assertPkmInvariants?(state: PkmGameState): void;
 }
-type Player = { id: string; name: string; token: string; ready: boolean; bot?: true };
+type Player = { id: string; name: string; token: string; ready: boolean; bot?: true; takenOver?: true };
 type SavedFinalAction = Omit<PkmFinalAction, "reveal"> & {
   reveal?: { cardId: string; fromId?: string; paid?: PkmTokens };
 };
@@ -46,6 +46,8 @@ interface PkmRoomFile {
   lastAutomatic?: { playerId: string; source: "timeout" | "bot" };
   notes?: PkmNote[];
   finalAction?: SavedFinalAction;
+  vote?: PkmTakeoverVote;
+  revokedTokens?: string[];
 }
 type RoomOpts = { maxRooms: number; idleMs: number; clock?: () => number };
 type Transaction = { commit(): void; rollback(): void };
@@ -93,12 +95,28 @@ function assertSave(file: PkmRoomFile, code: string) {
     check(p && typeof p.id === "string" && /^[0-9a-f]{24}$/.test(p.id) &&
       typeof p.token === "string" && p.token.length >= 24 &&
       typeof p.name === "string" && p.name.trim().length &&
-      typeof p.ready === "boolean" && (p.bot === undefined || p.bot === true && p.ready) && !ids.has(p.id) && !tokens.has(p.token) &&
+      typeof p.ready === "boolean" && (p.bot === undefined || p.bot === true && p.ready) &&
+      (p.takenOver === undefined || p.takenOver === true && p.bot) && !ids.has(p.id) && !tokens.has(p.token) &&
       !names.has(seatName(p.name)), "房间座位存档无效");
     ids.add(p.id); tokens.add(p.token); names.add(seatName(p.name));
   }
   check(Object.entries(file.seq).every(([id, n]) => ids.has(id) && integer(n, 1)), "房间操作序号无效");
   check(file.players.some(p => !p.bot) ? file.players.some(p => p.id === file.hostId && !p.bot) : file.hostId === null, "房主存档无效");
+  if (file.revokedTokens !== undefined) {
+    check(Array.isArray(file.revokedTokens) && file.revokedTokens.length <= 40 &&
+      new Set(file.revokedTokens).size === file.revokedTokens.length &&
+      file.revokedTokens.every(token => typeof token === "string" && token.length >= 24 && !tokens.has(token)),
+    "托管凭证存档无效");
+  }
+  if (file.vote !== undefined) {
+    const vote = file.vote, humans = file.players.filter(p => !p.bot).map(p => p.id);
+    check(vote && file.state && file.state.phase !== "finished" && humans.includes(vote.targetId) &&
+      vote.by !== vote.targetId && humans.includes(vote.by) && Array.isArray(vote.yes) &&
+      new Set(vote.yes).size === vote.yes.length && vote.yes.includes(vote.by) &&
+      vote.yes.every(id => id !== vote.targetId && humans.includes(id)) &&
+      Number.isFinite(vote.expiresAt) && vote.need === Math.floor((humans.length - 1) / 2) + 1 &&
+      vote.yes.length < vote.need, "托管投票存档无效");
+  }
   if (file.lastAutomatic) check(ids.has(file.lastAutomatic.playerId) && (file.lastAutomatic.source === "timeout" || file.lastAutomatic.source === "bot"), "系统动作存档无效");
   if (file.notes !== undefined) check(Array.isArray(file.notes) && file.notes.length <= 48 && file.notes.every(n => n && integer(n.version, 1) && typeof n.who === "string" && typeof n.text === "string" && Number.isFinite(n.at)), "笔记存档无效");
   if(file.fanMode!==undefined)check(isFanMode(file.fanMode)&&!!fanRevision(),"同人资料版本缺失，不能恢复该桌");
@@ -146,6 +164,9 @@ export class PkmRoom {
   get phase(): PkmRoomSnapshot["phase"] { return !this.state ? "waiting" : this.state.phase === "finished" ? "finished" : "playing"; }
   hasName(name: string) { return this.file.players.some(p => seatName(p.name) === seatName(name)); }
   me(token: unknown) { return typeof token === "string" && token ? this.file.players.find(p => !p.bot && p.token === token) : undefined; }
+  wasTakenOver(token: unknown): token is string {
+    return typeof token === "string" && !!this.file.revokedTokens?.includes(token);
+  }
   isOnline(id: string) { return this.file.players.some(p => p.id === id && p.bot) || (this.connections.get(id) ?? 0) > 0; }
 
   save() { this.persist(this.file); } // 全站已批准的换设备凭证轮换。
@@ -244,10 +265,38 @@ export class PkmRoom {
         last.reveal = { cardId: move.toId, fromId: move.fromId };
         if(move.type==="megaEvolve"){const old=state.players.find(p=>p.id===id)!.balls,now=next.players.find(p=>p.id===id)!.balls;last.reveal.paid=Object.fromEntries(PKM_BALLS.map(b=>[b,old[b]-now[b]])) as PkmTokens;}
       }
+      delete draft.vote;
       // Blind reserve and all other terminal moves deliberately persist no card identities.
       draft.finalAction = last;
     }
     noteMove(draft, draft.players.find(p => p.id === id)!, move, now);
+  }
+  // Align with the site's Cabo/DU moderation: host takeover or a majority of
+  // the other real seats; never remove a live engine seat or change its cards.
+  private takeOver(draft: PkmRoomFile, target: Player, who: Player, now: number) {
+    draft.revokedTokens = [...(draft.revokedTokens ?? []), target.token].slice(-40);
+    target.token = randomBytes(32).toString("base64url");
+    target.bot = true;
+    target.takenOver = true;
+    target.ready = true;
+    delete draft.seq[target.id];
+    delete draft.vote;
+    if (draft.hostId === target.id) {
+      const humans = draft.players.filter(p => !p.bot);
+      draft.hostId = (humans.find(p => this.isOnline(p.id)) ?? humans[0]).id;
+    }
+    if (draft.state?.turnPlayerId === target.id && draft.deadline !== null) {
+      draft.deadline = Math.min(draft.deadline, now + PKM_TIMERS.bot);
+    }
+    draft.notes = [...(draft.notes ?? []).slice(-47), {
+      version: draft.version + 1, who: who.name, text: "让人机接手了" + target.name + "的座位", at: now,
+    }];
+    return target.id;
+  }
+  sweepVote(now = this.clock()) {
+    if (!this.file.vote || now < this.file.vote.expiresAt) return false;
+    this.transaction(d => { delete d.vote; }, now);
+    return true;
   }
   act(token: string, version: unknown, seq: unknown, action: PkmRoomAction, now = this.clock()) {
     const me = this.me(token);
@@ -261,10 +310,13 @@ export class PkmRoom {
     const host = this.file.hostId === me.id;
     const waiting = this.phase === "waiting";
     let removed: string | undefined;
+    let takenOver: string | undefined;
     this.transaction(d => {
       switch (action.type) {
         case "SET_FAN_MODE":
-          check(host&&waiting&&!!fanRevision(),"已载入私有卡表时，只有候场房主能调整同人扩展");requireFanMode(action.mode); d.fanMode={...action.mode};
+          check(host && waiting, "只有房主能在候场调整玩法版本");
+          check(fanRevision(), "本桌暂不能开启同人扩展");
+          requireFanMode(action.mode); d.fanMode={...action.mode};
           for(const p of d.players)if(!p.bot&&p.id!==me.id)p.ready=false; break;
         case "SET_COUNT":
           check(host && waiting, "只有房主可在候场调整人数");
@@ -312,6 +364,31 @@ export class PkmRoom {
           d.notes = [];
           delete d.finalAction;
           break;
+        case "TAKEOVER":
+        case "VOTE_KICK":
+        case "VOTE_NO": {
+          check(this.phase === "playing", "只有对局中可以处理挂机托管");
+          if (d.vote && now >= d.vote.expiresAt) delete d.vote;
+          if (action.type === "VOTE_NO") {
+            if (!d.vote) break;
+            if (d.vote.targetId === me.id || d.vote.by === me.id) delete d.vote;
+            else d.vote.yes = d.vote.yes.filter(id => id !== me.id);
+            break;
+          }
+          const target = d.players.find(p => p.id === action.playerId);
+          check(target && !target.bot && target.id !== me.id, "只能选择另一位真人玩家");
+          if (action.type === "TAKEOVER") {
+            check(host, "只有房主可以直接交给人机");
+            takenOver = this.takeOver(d, target, me, now);
+            break;
+          }
+          check(!d.vote || d.vote.targetId === target.id, "已有一项投票，请等它结束");
+          const need = Math.floor(d.players.filter(p => !p.bot && p.id !== target.id).length / 2) + 1;
+          d.vote ??= { targetId: target.id, by: me.id, yes: [], need, expiresAt: now + PKM_TIMERS.takeoverVote };
+          if (!d.vote.yes.includes(me.id)) d.vote.yes.push(me.id);
+          if (d.vote.yes.length >= need) takenOver = this.takeOver(d, target, me, now);
+          break;
+        }
         case "LEAVE":
         case "KICK_OFFLINE": {
           check(!d.party && waiting, "只可从普通房候场退出或移出；派对请用派对房菜单");
@@ -332,7 +409,8 @@ export class PkmRoom {
       if (removed !== me.id) d.seq[me.id] = seq;
     }, now);
     if (removed) this.connections.delete(removed);
-    if (action.type === "PLAY" || action.type === "START") this.autoRetryAt = 0;
+    if (takenOver) this.connections.delete(takenOver);
+    if (takenOver || action.type === "PLAY" || action.type === "START") this.autoRetryAt = 0;
     return true;
   }
   tick(now = this.clock()) {
@@ -353,6 +431,7 @@ export class PkmRoom {
   }
   snapshot(token?: string): PkmRoomSnapshot {
     const me = this.me(token), file = this.file;
+    const vote = me && file.vote && this.clock() < file.vote.expiresAt ? file.vote : undefined;
     let finalAction: PkmFinalAction | undefined;
     if (me && file.finalAction) {
       const { reveal, version, playerId, kind } = file.finalAction;
@@ -370,6 +449,8 @@ export class PkmRoom {
       deadline: file.deadline, serverNow: this.clock(),
       notes: (file.notes ?? []).map(n => ({ ...n })),
       ...(finalAction ? { finalAction } : {}),
+      ...(vote ? { vote: { ...vote, yes: [...vote.yes] } } : {}),
+      ...(!me && this.wasTakenOver(token) ? { kicked: true } as const : {}),
       ...(me ? { nextSeq: (file.seq[me.id] ?? 0) + 1 } : {}),
       ...(file.lastAutomatic ? { lastAutomatic: { ...file.lastAutomatic } } : {}),
     };
@@ -377,7 +458,9 @@ export class PkmRoom {
   partyResult() {
     if (!this.file.party || this.phase !== "finished" || !this.state) return null;
     const table = this.file.players;
-    const humans = table.filter(p => !p.bot);
+    // Only seats originally held by party members count, even if one was
+    // replaced mid-game. Never compress the indices and award the next member.
+    const humans = table.filter(p => !p.bot || p.takenOver);
     if (!humans.length) return null;
     const order = this.engine.viewPkmGame(this.state, humans[0].id).ranking;
     const ranking = order.map(p => humans.findIndex(s => s.id === p.id)).filter(i => i >= 0);
@@ -420,7 +503,7 @@ export function attachPkm(io: Server, directory: string, opts: RoomOpts, engine:
   }
   function snapshot(room: PkmRoom, token?: string) {
     const p = room.me(token);
-    return room.snapshot(p && owned(room, p) ? p.token : undefined);
+    return room.snapshot(p && owned(room, p) ? p.token : room.wasTakenOver(token) ? token : undefined);
   }
   function broadcast(room: PkmRoom) {
     lifecycle.refresh(room);
@@ -476,9 +559,10 @@ export function attachPkm(io: Server, directory: string, opts: RoomOpts, engine:
     for (const r of rooms.values()) {
       try {
         const reassigned = r.sweepHost(at);
+        const voteExpired = r.sweepVote(at);
         const mayResume = !r.file.party || r.file.players.some(p => !p.bot && r.isOnline(p.id) && owned(r, p));
         const moved = mayResume && r.tick(at);
-        if (reassigned || moved) broadcast(r);
+        if (reassigned || voteExpired || moved) broadcast(r);
       } catch {
         console.warn("宝可梦房间自动处理未成功，已保留当前状态", r.code);
       }
@@ -531,6 +615,10 @@ export function attachPkm(io: Server, directory: string, opts: RoomOpts, engine:
     });
     handle(E.join, req => {
       const room = find(req.code), p = room.me(req.token);
+      if (!p && room.wasTakenOver(req.token)) {
+        leave();
+        return { code: room.code, snapshot: snapshot(room, req.token) };
+      }
       if (room.file.party) check(p && owned(room, p), "请从原派对房进入子桌");
       else if (req.token !== undefined && req.token !== null && req.token !== "") check(p, "入座凭证已失效，请重新入座");
       bind(room, p?.token);
@@ -553,6 +641,7 @@ export function attachPkm(io: Server, directory: string, opts: RoomOpts, engine:
     lifecycle.attach(socket, broadcast);
     handle(E.act, req => {
       const room = find(req.code), p = room.me(req.token);
+      check(!room.wasTakenOver(req.token), "本局座位已交给人机，不能再次入座");
       check(p && owned(room, p) && socket.data.pkmRoom === room && socket.data.pkmToken === p.token, "请先连回你的座位");
       try {
         check(req.action, "请选择操作");

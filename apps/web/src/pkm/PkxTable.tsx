@@ -6,7 +6,6 @@ import { cardArtSrc, ballSrc } from "./PkmArt.tsx";
 import { BALLS, BALL_NAME, COLORS, STAGE, blindDecks, captureCost, costText, fits, sameBalls, total, zeroBalls } from "./pkm-view.ts";
 import type { PkmNet } from "./pkm-net.ts";
 import type { PkmBeat } from "./pkm-capture.ts";
-import type { TableOverlay } from "./PkmCaptureTable.tsx";
 
 const evoArtId = (dex: number) => "pkm-" + String(dex).padStart(3, "0") + "-1";
 
@@ -51,6 +50,8 @@ export function PkxCard({ card, eligible, selected, onPick, big, deal, cost: cos
     <span className="pkx-name" aria-hidden="true">{card.name}</span>
   </Tag>;
 }
+
+export type TableOverlay = "take" | "reserve" | "discard" | "evolution";
 
 function Tier({ stage, view, selected, pick, eligible, deck }: {
   stage: PkmStage; view: PkmGameView; selected: PkmCard | null; pick: (c: PkmCard) => void; eligible: (id: string) => boolean;
