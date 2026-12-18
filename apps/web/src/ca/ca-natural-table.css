@@ -66,7 +66,7 @@
 .ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players button {border-color:transparent;box-shadow:none;border-radius:22px}
 .ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players button[aria-pressed=true] {background:#f3e9cb}
 .ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players button[data-turn=true]::before {content:"";width:5px;height:5px;flex:none;border-radius:50%;background:#ac6037}
-@media (min-width:850px) and (min-height:560px) {
+@media (min-width:850px) and (min-height:560px), (min-width:700px) and (orientation:portrait) and (min-height:860px) {
   .ca-desk.ca-natural-table {grid-template-columns:minmax(0,1fr) clamp(303px,28vw,365px);gap:18px;padding-top:12px}
   .ca-natural-table > .ca-field.ca-mapfirst-field {padding:4px 0 2px;gap:11px}
   .ca-natural-table .ca-ridge-head {min-height:45px}
@@ -203,7 +203,7 @@
  .ca-natural-table .ca-ridge-market .ca-offer-animal {width:24px;height:24px}
  .ca-natural-table .ca-ridge-market .ca-ridge-caption > b {font-size:10.5px}
 }
-@media (min-width:850px) and (min-height:660px) {
+@media (min-width:850px) and (min-height:660px), (min-width:700px) and (orientation:portrait) and (min-height:860px) {
  .ca-natural-table .ca-ridge-market {
   grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:8px 10px 11px;
   background-image:linear-gradient(90deg,transparent calc(50% - 1px),#3b2b22ba 50%,#9b765659 calc(50% + 1px),transparent calc(50% + 2px)),linear-gradient(180deg,#624933,#503a2b 55%,#442f23);
@@ -221,4 +221,17 @@
  .ca-natural-table .ca-ridge-market .ca-ridge-caption > b {font-size:13px}
  .ca-natural-table .ca-ridge-action {align-content:center;min-height:44px}
  .ca-natural-table .ca-ridge-market .ca-offer[data-picked]::after {right:8px}
+}
+/* 手机横屏：供给格改为“地块在上、动物+名称在下”，避免文字被拆到两端，地块也放大 */
+@media (orientation:landscape) and (max-height:540px) {
+ .ca-natural-table .ca-ridge-market {gap:4px 6px;padding:5px 6px 7px}
+ .ca-natural-table .ca-field .ca-ridge-market .ca-offer {
+  height:80px;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) 26px;
+  gap:0 4px;padding:2px 4px;text-align:left;align-content:center;
+ }
+ .ca-natural-table .ca-ridge-market .ca-offer-tile {grid-row:1;grid-column:1/-1;width:48px;height:50px;justify-self:center}
+ .ca-natural-table .ca-ridge-market .ca-offer-animal {grid-row:2;grid-column:1;width:24px;height:24px;justify-self:start;align-self:center}
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption {grid-row:2;grid-column:2;justify-self:start;align-self:center;gap:1px;color:#f6ead0}
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption > span {font-size:9px;line-height:1.13}
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption > b {font-size:11px}
 }

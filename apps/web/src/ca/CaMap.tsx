@@ -121,7 +121,8 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  const restTop=footprint.length?Math.min(...footprint.map(p=>p.y)):minY;
  const restBottom=footprint.length?Math.max(...footprint.map(p=>p.y)):maxY;
  const wide=boxW>=680;
- const closeFit=Math.max(fit,Math.min(wide?3.24:2.48,
+ const big=boxW>=1200&&boxH>=760; // 1920 等大屏：开局地块别缩在中间一小块
+ const closeFit=Math.max(fit,Math.min(big?4.3:wide?3.24:2.48,
    (boxW-(wide?88:38))/(restRight-restLeft+58),(boxH-(wide?64:34))/(restBottom-restTop+66)));
  const left=mix(minX,restLeft),right=mix(maxX,restRight),top=mix(minY,restTop),bottom=mix(maxY,restBottom);
  const minScale=action?.855:0,baseScale=Math.max(mix(fit,closeFit),minScale),scale=baseScale*cam.zoom;

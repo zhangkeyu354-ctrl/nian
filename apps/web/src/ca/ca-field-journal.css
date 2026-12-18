@@ -20,7 +20,7 @@
 .ca-side-journal {display:contents}
 .ca-opponent-maps {display:none}
 
-@media (min-width:1024px) and (min-height:620px) {
+@media (min-width:1024px) and (min-height:620px), (min-width:700px) and (orientation:portrait) and (min-height:860px) {
   .ca-natural-table > .ca-mapfirst-field {gap:8px}
   .ca-natural-table .ca-ridge-action {min-height:44px;margin-top:0}
   .ca-natural-table .ca-side-journal {
