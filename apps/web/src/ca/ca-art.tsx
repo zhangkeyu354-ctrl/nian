@@ -40,8 +40,12 @@ export function Token({animal,x=0,y=0,size=38}:{animal:Beast;x?:number;y?:number
  const [loaded,setLoaded]=useState<Beast|null>(null),ready=paint&&loaded===animal;
  return <g transform={`translate(${x-size/2} ${y-size/2}) scale(${size/64})`} data-ca-wildlife={ready?animal:undefined}
   data-ca-fallback={!ready?animal:undefined} className={paint?"ca-owner-medallion":undefined}>
-  <circle cx="32" cy="33.4" r="29.3" fill="#364736" opacity=".32"/>
+  <ellipse cx="33" cy="36.6" rx="30" ry="28.6" fill="#1f2b20" opacity=".28"/>
+  {/* 木片厚度：侧边略深的木色，让圆章像放在地块上的实体木片 */}
+  <circle cx="32" cy="34.4" r="29" fill={d}/>
+  <circle cx="32" cy="34.4" r="29" fill="#2a1c10" opacity=".22"/>
   <circle cx="32" cy="31.3" r="29" fill={paint?tokenFields[animal]:p} stroke={d} strokeWidth="2.2"/>
+  <circle cx="32" cy="31.3" r="27.6" fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="1.2" strokeDasharray="7 3 13 4 5 6"/>
   {paint&&<>
     <defs><clipPath id={cid}><circle cx="32" cy="31.3" r="25.9"/></clipPath></defs>
     <circle cx="32" cy="31.3" r="26" fill={tokenPaper[animal]}/>
@@ -49,6 +53,7 @@ export function Token({animal,x=0,y=0,size=38}:{animal:Beast;x?:number;y?:number
       clipPath={`url(#${cid})`} opacity={ready?1:0} onLoad={()=>setLoaded(animal)} onError={()=>setLoaded(null)}/>
   </>}
   <circle cx="32" cy="31.3" r={paint?26:25.6} fill="none" stroke={d} strokeWidth=".75" opacity=".58"/>
+  <path d="M10.5 20.5A25 25 0 0 1 40 6.8" fill="none" stroke="#fff" strokeOpacity=".38" strokeWidth="1.6" strokeLinecap="round"/>
   {!ready&&<g transform="translate(3 6) scale(.9)"><BeastMark animal={animal}/></g>}
  </g>;
 }

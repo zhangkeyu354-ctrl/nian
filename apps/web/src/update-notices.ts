@@ -2,6 +2,7 @@
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
   { id: "2026-12-18-ca", date: "2026-12-18", game: "卡斯卡迪亚之旅", title: "一起拼一座保护地", text: "卡斯卡迪亚之旅加入大厅：挑地块和动物，连起山林湿地。可独自探访，也能约朋友玩标准或家庭玩法。" },
+  { id: "2026-12-19-ca-polish-dev", dev: true, date: "2026-12-19", game: "卡斯卡迪亚之旅", title: "卡斯卡迪亚打磨（Codex 0938a149 + Claude）", text: "Codex：首次提示只弹一次、拼连片/动物得分的落子回显、伙伴地图预览、结算地图缩略图与分项计分。Claude：动物圆章加木片厚度与高光（ca-art.tsx Token）；合并验收，两人普通房/派对房整局通过。" },
   { id: "2026-12-18-ca-dev", date: "2026-12-18", game: "卡斯卡迪亚之旅", title: "卡斯卡迪亚基础版", text: "接入普通房和派对子桌；栖息地放置、自然标记、动物目标和最终计分由服务器处理。标准/家庭/地标扩展/中级/快速局与 29 个官方剧本；五种动物与地形用站长提供的原画（WebP）。Codex 制作，Claude 合并验收。", dev: true },
   { id: "2026-12-18-status-counts-dev", dev: true, date: "2026-12-18", game: "全站", title: "状态页人数去重、房间统计补全（Claude）", text: "实时人数改为按连接去重：同一个人同时在派对房、语音和游戏房里只算 1 次（之前会算 2～3 次）；新增 people（房间里的总人数）。「谁在哪里」补全全部游戏中文名，派对房、宝可梦、我是大老板等不再被误显示成黎明杀机，语音信令房间不再单独计数。「有房间的游戏」改为覆盖全部游戏，并分成「有人的房间」和「共存着（含等待清理）」两个数。改动：apps/server/src/main.ts（GAME_NAMES、gameCodeOf、liveCounts、roomStats）、apps/web/src/SiteStatus.tsx。" },
   { id: "2026-12-18-pkm", date: "2026-12-18", game: "璀璨宝石：宝可梦", title: "新增《璀璨宝石：宝可梦》", text: "拿球、捕捉、进化。支持 2–4 人，普通房、派对房都能玩；人不够可以加练习搭档。房主也能开启同人扩展：超级进化、道具商店。" },
