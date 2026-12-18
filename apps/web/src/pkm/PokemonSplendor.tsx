@@ -549,7 +549,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
       <header className="pkm-masthead">
         <div className="pkm-brand"><BallMark color="red"/><div><h1>{PKM_TITLE}</h1>
           <p className="pkm-meta">韩版 · {net.code ? "房号 " + net.code : "两至四人"}
-            {hasLocalPrintArt() && <span className="pkm-private-marker"> · 私览牌图</span>}</p></div></div>
+</p></div></div>
         <div className="pkm-tools">
           <button type="button" className={btn + " pkm-more"} onClick={() => setModal({ kind: "more" })}><span className="pkm-more-dots" aria-hidden="true">⋯</span>更多</button>
         </div>

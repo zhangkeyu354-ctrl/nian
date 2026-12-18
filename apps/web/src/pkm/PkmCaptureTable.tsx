@@ -71,7 +71,7 @@ export function PkmCaptureTable({ net, room, view, left, selected, select, open,
       : selected && pay ? { label: "捕捉" + selected.name, run: () => capture(selected.id), type: "capture" }
         : picked ? { label: pickReady ? "确认取这 " + picked + " 颗球" : "再选一下（不同色 3 颗，或同色 2 颗）", run: () => { if (pickReady) take(pick); }, type: "take", wait: !pickReady }
           : selected && canReserve ? { label: "预订" + selected.name, run: () => reserve(selected.id), type: "reserve-card" }
-            : canReserveBlind ? { label: "从牌堆预订", run: () => open("reserve"), type: "reserve-deck" } : null;
+            : canReserveBlind && !canTake ? { label: "从牌堆预订", run: () => open("reserve"), type: "reserve-deck" } : null;
   const allowSide = !!now && !isDiscard && !tryEvolution;
   const heading = now ? (isDiscard ? "手里的球超出上限" : tryEvolution ? "你的进化机会" : "轮到你捕捉") :
     (view.phase === "evolution" ? name + "正在进化" : view.phase === "discard" ? name + "正在还球" : "轮到" + name);

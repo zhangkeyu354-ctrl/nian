@@ -39,10 +39,8 @@ export function CardTile({ card, stage, eligible, selected, open }: {
     onClick={() => open(card)}>
     <span className="pkm-card-head" data-pkm-card-region="bonus" aria-hidden="true">
       <span className="pkm-score-read"><strong className="pkm-card-score">{card.points}</strong><small>分</small></span>
-      <span className="pkm-card-reward">
-        <Badge color={card.bonus.color} count={card.bonus.amount} multiplier
-          label={BALL_NAME[card.bonus.color] + "永久折扣 " + card.bonus.amount}/>
-        <small>折扣</small>
+      <span className="pkm-card-reward" title={BALL_NAME[card.bonus.color] + "永久折扣 " + card.bonus.amount}>
+        {Array.from({ length: card.bonus.amount }, (_, i) => <BallMark key={i} color={card.bonus.color}/>)}
       </span>
     </span>
     <FieldSketch card={card}/>

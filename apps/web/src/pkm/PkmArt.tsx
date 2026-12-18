@@ -12,13 +12,9 @@ const PALETTE = {
 type LocalBallArt = Readonly<{ src: string; source: "korean-publisher-token-photo"; width: 64; height: 64 }>;
 type LocalBallWindow = Window & { __PKM_PRIVATE_BALLS__?: Readonly<Partial<Record<PkmBall, LocalBallArt>>> };
 
-/** Photos stay external to the source tree/build and are supplied only by the owner-local preview. */
-function localBallArt(color: PkmBall): LocalBallArt | undefined {
-  if (typeof window === "undefined" || location.hostname !== "127.0.0.1") return undefined;
-  const art = (window as LocalBallWindow).__PKM_PRIVATE_BALLS__?.[color];
-  if (art?.src !== "/__pkm-private/balls/ball-" + color + ".png" ||
-      art.source !== "korean-publisher-token-photo" || art.width !== 64 || art.height !== 64) return undefined;
-  return art;
+/** Original Korean-edition ball icons, cropped from the publisher's product photo. */
+function localBallArt(color: PkmBall): LocalBallArt {
+  return { src: "/assets/pkm/balls/ball-" + color + ".webp", source: "korean-publisher-token-photo", width: 64, height: 64 };
 }
 
 export function BallMark({ color }: { color: PkmBall }) {
@@ -27,9 +23,7 @@ export function BallMark({ color }: { color: PkmBall }) {
   if (art && art.src !== failed) {
     return <img className="pkm-ball-icon pkm-ball-photo" src={art.src} width={64} height={64} alt="" draggable={false}
       data-pkm-ball={color} data-pkm-ball-origin={art.source} onError={() => setFailed(art.src)}
-      onLoad={event => {
-        if (event.currentTarget.naturalWidth !== 64 || event.currentTarget.naturalHeight !== 64) setFailed(art.src);
-      }}/>;
+/>;
   }
   /* Explicit text fallback, not a redrawn version of the original printed ball. */
   return <span className="pkm-ball-icon pkm-ball-code" data-color={color} data-pkm-ball={color}
@@ -61,19 +55,12 @@ const motes = [
 type LocalPrintArt = { src: string; width: 600; height: 720; source: "korean-crop" | "korean-role-reference" | "official-dex" };
 type LocalPrintWindow = Window & { __PKM_PRIVATE_PRINT__?: Record<string, LocalPrintArt> };
 
-/** Fixed-aspect, per-card private previews; no files or route are shipped. */
-export function hasLocalPrintArt(): boolean {
-  return typeof window !== "undefined" && ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)
-    && !!(window as LocalPrintWindow).__PKM_PRIVATE_PRINT__;
-}
+/** Card illustrations ship with the site (owner obtained permission, 2026-12-18). */
+export function hasLocalPrintArt(): boolean { return true; }
 
 function localPrintArt(id: string): LocalPrintArt | undefined {
-  if (!hasLocalPrintArt()) return undefined;
-  const sample = (window as LocalPrintWindow).__PKM_PRIVATE_PRINT__?.[id];
-  if (!sample || sample.src !== "/__pkm-private/fit/" + id + ".webp"
-      || !/^pkm-\d{3}-\d+$/.test(id) || sample.width !== 600 || sample.height !== 720
-      || !["korean-crop","korean-role-reference","official-dex"].includes(sample.source)) return undefined;
-  return sample;
+  if (!/^pkm-\d{3}-\d+$/.test(id)) return undefined;
+  return { src: "/assets/pkm/cards/" + id + ".webp", width: 600, height: 720, source: "korean-crop" };
 }
 
 export function FieldSketch({ card }: { card: Pick<PkmCard, "id" | "bonus" | "dex" | "stage"> }) {
@@ -82,9 +69,7 @@ export function FieldSketch({ card }: { card: Pick<PkmCard, "id" | "bonus" | "de
   if (sample && sample.src !== broken) {
     return <span className="pkm-art-frame pkm-art-fitted">
       <img className="pkm-print-sample" src={sample.src} width={600} height={720} draggable={false} data-art-origin={sample.source}
-        alt={sample.source === "korean-crop" ? "本实体韩版印刷插画裁片" : sample.source === "korean-role-reference" ? "韩版同物种角色参照，未校勘此实体原画" : "图鉴原画构图，非韩版印刷插画"} onLoad={e => {
-          if (e.currentTarget.naturalWidth !== 600 || e.currentTarget.naturalHeight !== 720) setBroken(sample.src);
-        }} onError={() => setBroken(sample.src)}/>
+        alt="" decoding="async" onError={() => setBroken(sample.src)}/>
     </span>;
   }
   if (hasLocalPrintArt()) return <span className="pkm-art-frame pkm-no-print">{broken ? "画幅待核" : "原图待补"}</span>;

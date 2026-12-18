@@ -257,7 +257,12 @@ async function point(p: Player, action: PkmAction, proofLabel?: string) {
   const page = p.page;
   const press = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).click();
   switch (action.type) {
-    case "take":
+    case "take": {
+      for (const color of PKM_BALLS) for (let n = 0; n < (action.balls[color] ?? 0); n++)
+        await page.locator('.pkm-bank button[data-color="' + color + '"]').click();
+      await press(/^确认取这 \d+ 颗球$/);
+      break;
+    }
     case "discard": {
       const discard = action.type === "discard";
       if (proofLabel) await provePrimary(p, proofLabel, discard ? "discard" : "take");

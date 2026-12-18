@@ -988,3 +988,18 @@
   .pkm-world .pkm-bank button.pkm-bank-item .pkm-ball-icon { width:24px; height:24px; }
   .pkm-world[data-pkm-phase="playing"] .pkm-pocket { display:flex; align-items:center; gap:8px; border-top:1px solid #c3d6e8; padding:3px 2px 0; }
 }
+/* card head: bonus shown as original ball(s), like the printed card */
+.pkm-world .pkm-card-reward { padding:0; border:0; background:none; gap:0; }
+.pkm-world .pkm-card-reward .pkm-ball-icon { width:24px; height:24px; filter:drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.pkm-world .pkm-card-reward .pkm-ball-icon + .pkm-ball-icon { margin-left:-6px; }
+/* tier switch: light pills instead of heavy boxes */
+.pkm-world .pkm-compact-tiers { gap:4px; }
+.pkm-world .pkm-compact-tiers .pkm-btn {
+  min-height:44px; border-radius:99px; border-color:#2b5f96; background:#0f3f73; color:#cfe1f5; font-weight:750;
+  transition:background-color .15s ease, color .15s ease;
+}
+.pkm-world .pkm-compact-tiers .pkm-btn[aria-pressed="true"] { box-shadow:0 2px 0 #c9a33a; }
+/* ball photos on light surfaces */
+.pkm-world .pkm-ball-photo { filter:drop-shadow(0 1px 1px rgba(10,30,50,.3)); }
+.pkm-world button.pkm-bank-item .pkm-ball-photo { width:28px; height:28px; }
+.pkm-world .pkm-pick-token .pkm-ball-photo { width:30px; height:30px; }
