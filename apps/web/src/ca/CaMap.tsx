@@ -66,6 +66,6 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  function cycle(by:number){setCam(HOME);setPickIndex(index=>(index+by+ordered.length)%ordered.length)}
  return <dialog ref={panel} className="ca-immersive" aria-label="保护地大地图" onCancel={e=>{e.preventDefault();setExpanded(false)}}>
  <header><strong>{focusName}的保护地</strong><button type="button" onClick={()=>setExpanded(false)}>返回牌桌</button></header>{map}
- {action&&cursor&&<div className="ca-lens-choices"><button type="button" onClick={()=>cycle(-1)} aria-label="上一个可选位置">上一格</button><button type="button" className="ca-primary" onClick={()=>hit(cursor,true)}>{stage==="tile"?"选这里拼地":"选这里安置"} · {pickIndex%ordered.length+1}/{ordered.length}</button><button type="button" onClick={()=>cycle(1)} aria-label="下一个可选位置">下一格</button></div>}
+ {action&&cursor&&<div className="ca-lens-choices"><button type="button" disabled={ordered.length<=1} onClick={()=>cycle(-1)} aria-label="上一个可选位置">上一格</button><button type="button" className="ca-primary" onClick={()=>hit(cursor,true)}>{stage==="tile"?"选这里拼地":"选这里安置"} · {pickIndex%ordered.length+1}/{ordered.length}</button><button type="button" disabled={ordered.length<=1} onClick={()=>cycle(1)} aria-label="下一个可选位置">下一格</button></div>}
  </dialog>;
 }

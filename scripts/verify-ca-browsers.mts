@@ -9,10 +9,23 @@ const dir=resolve(process.env.CA_SCREEN_DIR??"docs/audit/screens/ca");mkdirSync(
 const configs:[[number,number],...[number,number][]]=[[390,844],[390,753],[360,640],[844,390],[1366,768]];
 const browser=await chromium.launch({executablePath:process.env.PW_CHROME,headless:true,args:["--no-sandbox","--no-zygote","--disable-dev-shm-usage"]});
 const errors:string[]=[], results:unknown[]=[];
-async function person(n:string){const context=await browser.newContext({viewport:{width:390,height:844},locale:"zh-CN",reducedMotion:"reduce"});await context.addInitScript(k=>{localStorage.setItem("zl:nickname",k);localStorage.setItem("ca:sound","off")},n);const page=await context.newPage();page.setDefaultTimeout(8000);page.on("pageerror",e=>errors.push(n+"："+e.message));return page;}
+async function person(n:string){const context=await browser.newContext({viewport:{width:390,height:844},locale:"zh-CN",reducedMotion:"reduce"});await context.addInitScript(k=>{localStorage.setItem("zl:nickname",k);localStorage.setItem("ca:sound","off")},n);const page=await context.newPage();page.setDefaultTimeout(8000);page.on("pageerror",e=>errors.push(n+"："+e.message));page.on("console",m=>{if(m.type()==="error")errors.push(n+"："+m.text()+" "+(m.location().url??""))});return page;}
 async function play(mode:"普通"|"派对"){
  const p=await person("松林"),q=await person("溪流");const all=[p,q];
- const stages:any[]=[];
+ const stages:any[]=[], hitSizes:{step:number;w:number;h:number;minW:number;minH:number}[]=[], gestures:{kind:string;ok:boolean}[]=[];
+ async function choose(page:typeof p,selector:string,step:number,forceLens:boolean){
+  const board=page.locator(".ca-map-frame>svg"),list=page.locator(selector);
+  await list.first().waitFor();
+  const cells=await list.evaluateAll(nodes=>nodes.map((n,i)=>{const b=n.getBoundingClientRect(),x=(b.left+b.right)/2,y=(b.top+b.bottom)/2;const top=document.elementFromPoint(x,y);const v=n.closest("svg[viewBox]")!.getBoundingClientRect();return {i,w:b.width,h:b.height,hit:!!top&&n.contains(top),d:Math.hypot(x-(v.left+v.right)/2,y-(v.top+v.bottom)/2)};}));
+  const viewport=page.viewportSize()!,minW=Math.min(...cells.map(c=>c.w)),minH=Math.min(...cells.map(c=>c.h));hitSizes.push({step,w:viewport.width,h:viewport.height,minW,minH});assert(minW>=44&&minH>=44,"点选栖息地不足44像素："+JSON.stringify({viewport,minW,minH}));
+  const pick=cells.filter(c=>c.hit).sort((a,b)=>a.d-b.d)[0];
+  if(pick&&!forceLens){await list.nth(pick.i).click();return}
+  await page.getByRole("button",{name:"展开大地图",exact:true}).click();const dialog=page.locator("dialog.ca-immersive[open]");await dialog.waitFor();
+  if(forceLens){const before=await board.locator(":scope > g[transform]").getAttribute("transform");await page.getByRole("button",{name:"放大地图",exact:true}).click();const zoomed=await board.locator(":scope > g[transform]").getAttribute("transform");assert.notEqual(zoomed,before);
+   const rect=await board.boundingBox();assert(rect);const x=rect.x+rect.width*.35,y=rect.y+rect.height*.48;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+39,y+18,{steps:6});await page.mouse.up();const dragged=await board.locator(":scope > g[transform]").getAttribute("transform");assert.notEqual(dragged,zoomed);gestures.push({kind:"大地图放大及实际指针拖动",ok:true});}
+  const next=dialog.getByRole("button",{name:"下一个可选位置"}),previous=dialog.getByRole("button",{name:"上一个可选位置"});if(cells.length===1){assert(await next.isDisabled()&&await previous.isDisabled(),"单个合法位置仍提示可以切换")}else await next.click();await dialog.getByRole("button",{name:selector==="[data-open]"?/选这里拼地/:/选这里安置/}).click();assert.equal(await dialog.count(),0);
+ }
+
  async function capture(phase:string){for(const [w,h] of configs){await Promise.all(all.map(async (x,i)=>{await x.setViewportSize({width:w,height:h});await x.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const ui=await x.evaluate(()=>{
  const buttons=[...document.querySelectorAll<HTMLButtonElement>(".ca-world button")].filter(b=>b.getClientRects().length&&!b.closest("dialog:not([open])"));const short=buttons.filter(b=>b.getBoundingClientRect().height<43.95).map(b=>b.textContent?.trim());
  const board=document.querySelector(".ca-map-frame")?.getBoundingClientRect();const off=document.documentElement.scrollWidth>innerWidth+1;
@@ -29,14 +42,17 @@ async function play(mode:"普通"|"派对"){
  await q.reload();await q.locator(".ca-desk").waitFor();await q.getByRole("button",{name:"计分卡",exact:true}).click();await q.locator("dialog[open]").waitFor();await q.getByRole("button",{name:"关闭面板"}).click();
  let made=0,placed=0,returned=0;
  while(made<40){const i=made%2;let turn=all[i];if(!(await turn.locator(".ca-offer:enabled").count())){const candidate=await Promise.any(all.map(async x=>{await x.locator(".ca-offer:enabled").first().waitFor({timeout:3500});return x}));turn=candidate}
- await turn.locator(".ca-offer:enabled").nth(made%4).click();const spots=turn.locator("[data-open]");await spots.first().waitFor();
- const pos=await spots.evaluateAll(els=>els.map((e,i)=>({i,part:e.getAttribute("data-open")!.split(",").map(Number)})).sort((a,b)=>Math.abs(a.part[0])+Math.abs(a.part[1])+Math.abs(a.part[0]+a.part[1])-Math.abs(b.part[0])-Math.abs(b.part[1])-Math.abs(b.part[0]+b.part[1]))[0].i);
- await spots.nth(pos).click();await turn.getByRole("button",{name:/顺时针旋转/}).click();await turn.getByRole("button",{name:"去放动物",exact:true}).click();const targets=turn.locator("[data-target=true]");if(await targets.count()){await targets.first().click();await turn.getByRole("button",{name:"确认安置",exact:true}).click();placed++}else{await turn.getByRole("button",{name:"放归动物",exact:true}).click();await turn.getByRole("button",{name:"确认放归",exact:true}).click();returned++}
+ if([0,15,29].includes(made))await turn.setViewportSize({width:360,height:640});else if([12,30].includes(made))await turn.setViewportSize({width:844,height:390});
+ await turn.locator(".ca-offer:enabled").nth(made%4).click();await choose(turn,"[data-open]",made,[0,15,29,30].includes(made));
+ await turn.getByRole("button",{name:/顺时针旋转/}).click();await turn.getByRole("button",{name:"去放动物",exact:true}).click();const targets=turn.locator("[data-target=true]");
+ if(await targets.count()){await choose(turn,"[data-target=true]",made,made%5===0);await turn.getByRole("button",{name:"确认安置",exact:true}).click();placed++}else{await turn.getByRole("button",{name:"放归动物",exact:true}).click();await turn.getByRole("button",{name:"确认放归",exact:true}).click();returned++}
+
  made++;if(made===8)await capture("对局");
  }
  await Promise.all(all.map(x=>x.locator(".ca-result").waitFor()));const a=await p.locator(".ca-score-list summary").allTextContents(),b=await q.locator(".ca-score-list summary").allTextContents();assert.deepEqual(a,b);await capture("结算");
  if(mode==="普通"){await p.getByRole("button",{name:"再来一局",exact:true}).click();await Promise.all(all.map(x=>x.locator(".ca-camp").waitFor()))}
- const bad=stages.filter(s=>s.off||s.short.length||s.hit.length);results.push({mode,made,placed,returned,ranking:a,measurements:stages,issues:bad});console.log(JSON.stringify({mode,made,placed,returned,ranking:a,bad:bad.map(s=>[s.phase,s.viewport,s.seat,s.short,s.hit,s.off])}));
+ if(mode==="派对"){await p.locator(".party-result summary").click();await p.getByRole("button",{name:"同一批人再来",exact:true}).click();await Promise.all(all.map(async x=>{const brief=x.getByRole("button",{name:"我看懂了",exact:true});try{await brief.click({timeout:900})}catch{}await x.locator(".ca-camp").waitFor()}));assert.match(await p.locator(".ca-camp").innerText(),/家庭玩法/)}
+ const bad=stages.filter(s=>s.off||s.short.length||s.hit.length);results.push({mode,made,placed,returned,ranking:a,measurements:stages,hitSizes,gestures,issues:bad});console.log(JSON.stringify({mode,made,placed,returned,ranking:a,minHex:Math.min(...hitSizes.map(x=>x.minW)),bad:bad.map(s=>[s.phase,s.viewport,s.seat,s.short,s.hit,s.off])}));assert.equal(bad.length,0,'控件被遮、小于44px或发生横向溢出');
  }catch(e){console.error(mode,await read(p),await read(q));await Promise.allSettled(all.map((x,i)=>x.screenshot({path:join(dir,"故障-"+mode+"-"+i+".png")})));throw e}finally{await Promise.all(all.map(x=>x.context().close()))}
 }
 try {const mode=process.env.CA_ROOM_MODE;if(mode!=="party")await play("普通");if(mode!=="ordinary")await play("派对");console.log("运行时异常",errors);assert.equal(errors.length,0)}finally{writeFileSync(join(dir,"结果.json"),JSON.stringify({results,errors},null,2));await browser.close()}
