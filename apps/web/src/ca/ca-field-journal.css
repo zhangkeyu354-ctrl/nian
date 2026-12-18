@@ -1,8 +1,22 @@
-/* The first visit uses the existing observation line; neither the chart nor the
-   Party shell reserves a row, and there is no overlay over the controls. */
-.ca-world .ca-first-tip {display:grid;gap:1px;color:#34483b;line-height:1.15;text-align:left;font-size:10.5px}
+/* A once-only prompt on the map's existing status strip. It never overlays
+   the chart or intercepts input to the market. */
+.ca-world .ca-map-foot:has([data-ca-first-tip]) > .ca-observation {min-width:0;max-width:100%}
+.ca-world .ca-first-tip {
+  display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0;
+  color:#34483b;text-align:left;font-size:11px;line-height:1.1;white-space:normal;
+  border-radius:7px;background:#f9efcf;box-shadow:inset 0 0 0 1px #d6c599,0 1px 2px #55432916;
+}
+.ca-world .ca-first-tip-copy {display:grid;gap:2px;padding-inline-start:5px;min-width:0}
 .ca-world .ca-first-tip b {font-size:10px;white-space:nowrap;color:#744224;letter-spacing:.01em}
-.ca-world .ca-first-tip span {text-wrap:pretty}
+.ca-world .ca-first-tip-copy > span {text-wrap:pretty}
+.ca-world .ca-first-tip > button {
+  flex:none;min-width:44px;min-height:44px;padding:0 3px;border:0;border-radius:7px;background:transparent;
+  font-size:10.5px;color:#315341;text-decoration:underline;text-underline-offset:2px;box-shadow:none;
+}
+@media (max-width:390px) {
+  .ca-world .ca-map-foot:has([data-ca-first-tip]) > .ca-north {display:none}
+  .ca-world .ca-first-tip {font-size:10.5px}
+}
 .ca-side-journal {display:contents}
 .ca-opponent-maps {display:none}
 

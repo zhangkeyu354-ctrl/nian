@@ -11,10 +11,12 @@ export type PlacementEcho = {
 };
 
 /** Visual observation, not an extra rule or a score award. Only accepted, contiguous board snapshots. */
-export function placementEcho(before:Cell[],after:Cell[],take:CaLastPlacement,rules:Pick<CaView,"cards"|"mode">):PlacementEcho|null{
+export function placementEcho(before:Cell[],after:Cell[],take:Pick<CaLastPlacement,"tileId"|"turn"|"position"|"rotation"|"wildlifeAt">&{animal?:Animal},rules:Pick<CaView,"cards"|"mode">):PlacementEcho|null{
  const at=key(take.position), latest=new Map(after.map(c=>[key(c),c])), placed=latest.get(at);
  if(after.length!==before.length+1||placed?.tile.id!==take.tileId||placed.rotation!==take.rotation||before.some(c=>key(c)===at))return null;
  const wildlifeAt=take.wildlifeAt&&key(take.wildlifeAt);
+ const species=take.animal;
+ if(wildlifeAt&&!species)return null;
  // Refuse a mixed snapshot (e.g. seat reconnect skipped a placement or two quick-supply moves).
  for(const c of before){
   const own=key(c),now=latest.get(own);
@@ -32,9 +34,9 @@ export function placementEcho(before:Cell[],after:Cell[],take:CaLastPlacement,ru
   // region at most once, even if that old region shares several sides.
   if(original.length)corridors.push({land,merged:original.length,cells});
  }
- const delta=take.wildlifeAt
-  ?wildlifeScore(after,take.animal,rules.cards[take.animal],rules.mode)
-   -wildlifeScore(before,take.animal,rules.cards[take.animal],rules.mode) : 0;
- const animal=delta&&take.wildlifeAt?{kind:take.animal,point:take.wildlifeAt,delta}:undefined;
+ const delta=take.wildlifeAt&&species
+  ?wildlifeScore(after,species,rules.cards[species],rules.mode)
+   -wildlifeScore(before,species,rules.cards[species],rules.mode) : 0;
+ const animal=delta&&take.wildlifeAt&&species?{kind:species,point:take.wildlifeAt,delta}:undefined;
  return corridors.length||animal?{turn:take.turn,corridors,...(animal?{animal}:{})}:null;
 }

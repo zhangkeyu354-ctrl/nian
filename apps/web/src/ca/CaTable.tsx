@@ -7,6 +7,7 @@ import { CaMap,border,inhabit,keyOf } from "./CaMap.tsx";
 import type {CaLastPlacement} from "../../../../packages/shared/src/ca-protocol.ts";
 import {matchingSeams,describeSeams} from "./ca-experience.ts";
 import {usePlacedPieces} from "./ca-motion.ts";
+import type {PlacementEcho} from "./ca-placement-echo.ts";
 import {useTableGestures} from "./ca-table-gestures.ts";
 import { Sheet,Goals } from "./CaPanels.tsx";
 import { LandmarkSetup } from "./CaLandmarkSetup.tsx";
@@ -20,7 +21,7 @@ import { CaOpponentMaps } from "./CaOpponentMaps.tsx";
 import "./ca-natural-table.css";
 type Stage="choose"|"tile"|"animal"|"review";
 type Mutate=(a:CaAction)=>Promise<boolean>;
-export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,onCue,beat,offlineWait,controls,receipt,matchKey,motion,firstTip}:{firstTip?:ReactNode;receipt?:CaLastPlacement;matchKey:string;motion:boolean;game:CaView;mine:string|null;name:(id:string)=>string;move:Mutate;pending:boolean;online:boolean;viewSeat:string;changeSeat:(id:string)=>void;onCue:()=>void;beat:string;offlineWait:string;controls?:ReactNode}){
+export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,onCue,beat,offlineWait,controls,receipt,matchKey,motion,firstTip,dismissFirstTip,auxFeedback}:{auxFeedback?:PlacementEcho|null;firstTip?:ReactNode;dismissFirstTip?:()=>void;receipt?:CaLastPlacement;matchKey:string;motion:boolean;game:CaView;mine:string|null;name:(id:string)=>string;move:Mutate;pending:boolean;online:boolean;viewSeat:string;changeSeat:(id:string)=>void;onCue:()=>void;beat:string;offlineWait:string;controls?:ReactNode}){
  const [step,setStep]=useState<Stage>("choose"),[ti,setTi]=useState(0),[ai,setAi]=useState(0),[rotation,rotate]=useState(0),[loc,setLoc]=useState<Point>(),[at,setAt]=useState<Point|null>(null),[sheet,setSheet]=useState<"nature"|"goals"|"claim"|"landmarks"|null>(null),[landmarkId,setLandmarkId]=useState<string|null>(),[refresh,setRefresh]=useState<number[]>([]),[method,setMethod]=useState<"mix"|"redraw">("mix"),[mixT,setMixT]=useState(0),[mixA,setMixA]=useState(0);
  const player=game.players.find(p=>p.seatId===viewSeat)??game.players[0],self=game.players.find(p=>p.seatId===mine),active=game.activeSeatId===mine&&!!self&&game.phase==="playing",can=active&&online&&!pending,ownBoard=player?.seatId===mine;
  const pair=game.market[ti],animal=game.market[ai]?.animal,sites=player?.board??[],myBoard=self?.board??[],stage=active&&ownBoard?step:"watch";
@@ -32,7 +33,7 @@ export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,on
  const setupKey=setup?.map(tile=>tile.id).join("|");
  useEffect(()=>{setStep("choose");setLoc(undefined);setAt(null);rotate(0);setLandmarkId(undefined);setSheet(null);setRefresh([])},[matchKey,game.turn,game.activeSeatId,revised,setupKey]);
  if(player&&setup&&game.landmarks&&game.activeSeatId)return <>
-  <LandmarkSetup key={matchKey+"|"+setupKey+"|"+game.activeSeatId} tiles={setup} player={player} activeSeatId={game.activeSeatId} firstSeatId={game.landmarks.firstSeatId} seats={game.players.length} mine={mine} name={name} changeSeat={changeSeat} move={move} pending={pending} online={online} onCue={onCue} offlineWait={offlineWait} controls={controls} firstTip={firstTip} onGoals={()=>setSheet("goals")}/>
+  <LandmarkSetup key={matchKey+"|"+setupKey+"|"+game.activeSeatId} tiles={setup} player={player} activeSeatId={game.activeSeatId} firstSeatId={game.landmarks.firstSeatId} seats={game.players.length} mine={mine} name={name} changeSeat={changeSeat} move={move} pending={pending} online={online} onCue={onCue} offlineWait={offlineWait} controls={controls} feedback={ownBoard?auxFeedback:null} motion={motion&&online} firstTip={firstTip} dismissFirstTip={dismissFirstTip} onGoals={()=>setSheet("goals")}/>
   {sheet==="goals"&&<Sheet title="本局计分" close={()=>setSheet(null)}><Goals game={game}/></Sheet>}
  </>;
  if(!player||!pair||!animal)return <div className="ca-empty">正在整理栖息地…</div>;
@@ -74,14 +75,14 @@ export function Table({game,mine,name,move,pending,online,viewSeat,changeSeat,on
   setLandmarkId(card?.id??null);setSheet(null);enterAnimal(card);
  }
  function wild(){setAt(null);setStep("review");onCue()}
- function choose(t:number,a=t){if(!can)return;setTi(t);setAi(a);setLoc(undefined);setAt(null);setLandmarkId(undefined);rotate(0);setStep("tile");changeSeat(mine!);setSheet(null);onCue();handFeel.take(t,a)}
+ function choose(t:number,a=t){if(!can)return;dismissFirstTip?.();setTi(t);setAi(a);setLoc(undefined);setAt(null);setLandmarkId(undefined);rotate(0);setStep("tile");changeSeat(mine!);setSheet(null);onCue();handFeel.take(t,a)}
  function tap(p:Point){if(!can||!ownBoard)return;if(step==="tile"&&choices.some(v=>keyOf(v)===keyOf(p))){if(!loc||keyOf(loc)!==keyOf(p))setLandmarkId(undefined);setLoc(p);onCue()}if(step==="animal"&&targets.some(v=>keyOf(v)===keyOf(p))){setAt(p);setStep("review");onCue()}}
  async function submit(){if(!can||!loc||sending.current)return;if(landmarkId&&!landmark){setLandmarkId(undefined);setAt(null);setStep("tile");return}sending.current=true;fx.pin(pair.tile.id,landmark?{...loc,seatId:mine!,cardId:landmark.id,rotation}:undefined);try{const ok=await move({type:"place",tileIndex:ti,tokenIndex:ai,...loc,rotation,wildlifeAt:at,...(landmark?{landmarkCardId:landmark.id}:{})});if(ok){setStep("choose");setLoc(undefined);setAt(null);setLandmarkId(undefined)}else{fx.unpin();handFeel.reject()}}finally{sending.current=false}}
  function nature(){setRefresh([]);setMixT(0);setMixA(0);setMethod("mix");setSheet("nature")}
  const watch=!active||!ownBoard;
  const retargetLandmark=stage==="tile"&&landmarkDecision&&can;
  const msg=offlineWait||(watch?(active?"正在看其他人的保护地":"等待"+name(game.activeSeatId??"")+"选择"):(step==="choose"?"挑一组栖息地和动物":step==="tile"?(loc?(eligible.length?reach+"，可建一座地标":describeSeams(joins)):"点地图上的虚线格，先试拼"):step==="animal"?("为"+fauna[animal]+"挑一格；有 "+targets.length+" 处可住"):(at?(targets.length===1?"已预选唯一落点":"已选好落点")+"，确认后入住":targets.length?"这只"+fauna[animal]+"将放归":landmark?"新地块留给地标，其他空地不适合这只"+fauna[animal]+"。":"没有标着"+fauna[animal]+"的空地，可以放归")));
- return <div className="ca-desk ca-mapfirst ca-natural-table" data-ca-mapfirst="true" ref={fx.root} data-ca-expansion={!!game.landmarks||undefined} data-ca-landmark-draft={landmark?.id} data-ca-stage={stage} data-ca-options={ghost?targets.length:undefined}><CaMap tabletop motion={motion&&online} drawerOpen={sheet==="claim"} feedback={fx.feedback} trace={trace} highlight={highlight} seamSite={ghost?keyOf(ghost):acceptedSite?keyOf(acceptedSite):undefined} seams={ghost?joins:matchingSeams(sites,acceptedSite)} displaySeam={ghost?"preview":"accepted"} releaseCue={!story&&!!receipt&&!receipt.wildlifeAt&&receipt.seatId===player.seatId} board={rendered} candidates={choices} tokenSpots={targets} ghost={drawGhost} target={showAnimal||undefined} stage={stage} showBoard={player.seatId} onPoint={tap} note={mapNote} focusName={name(player.seatId)} label={player.board.length+" 块地 · "+player.board.filter(s=>s.animal).length+" 只动物"}/>
+ return <div className="ca-desk ca-mapfirst ca-natural-table" data-ca-mapfirst="true" ref={fx.root} data-ca-expansion={!!game.landmarks||undefined} data-ca-landmark-draft={landmark?.id} data-ca-stage={stage} data-ca-options={ghost?targets.length:undefined}><CaMap tabletop motion={motion&&online} drawerOpen={sheet==="claim"} feedback={fx.feedback??(ownBoard?auxFeedback:null)} trace={trace} highlight={highlight} seamSite={ghost?keyOf(ghost):acceptedSite?keyOf(acceptedSite):undefined} seams={ghost?joins:matchingSeams(sites,acceptedSite)} displaySeam={ghost?"preview":"accepted"} releaseCue={!story&&!!receipt&&!receipt.wildlifeAt&&receipt.seatId===player.seatId} board={rendered} candidates={choices} tokenSpots={targets} ghost={drawGhost} target={showAnimal||undefined} stage={stage} showBoard={player.seatId} onPoint={tap} note={mapNote} focusName={name(player.seatId)} label={player.board.length+" 块地 · "+player.board.filter(s=>s.animal).length+" 只动物"}/>
  <aside className="ca-field ca-mapfirst-field">
   {controls}
   <CaQuickSupply game={game} mine={mine} focus={viewSeat} name={name} move={move} online={online} pending={pending}/>
