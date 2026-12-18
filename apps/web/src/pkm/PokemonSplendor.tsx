@@ -12,7 +12,8 @@ import { BallMark, Badge, BallList, FieldSketch, hasLocalPrintArt } from "./PkmA
 import { BallPicker, CardTile, Info, Modal, Rules } from "./pkm-pieces.tsx";
 import { BALLS, BALL_NAME, COLOR, STAGE, blindDecks, captureCost, fits, marketCard, moveText, ownTarget, sameBalls, total, zeroBalls } from "./pkm-view.ts";
 import { forgetPkmSeat, PKM_EMOTES, PKM_TITLE, pkmHref, seatKey, usePkmNet, type PkmNet } from "./pkm-net.ts";
-import { PkxTable } from "./PkxTable.tsx";
+import { PkxCard, PkxTable } from "./PkxTable.tsx";
+import { cardArtSrc } from "./PkmArt.tsx";
 import { PkmCaptureTable } from "./PkmCaptureTable.tsx";
 import { confirmedBeat, type PkmBeat } from "./pkm-capture.ts";
 import "./pkm.css";
@@ -205,7 +206,7 @@ function CardDetail({ card, view, send, busy, spectator, openDex }: {
   const isReserved = view.own?.reserved.some(c => c.id === card.id);
   return <>
     <div className="pkm-modal-flow">
-    <div className="pkm-card-hero"><FieldSketch card={card}/></div>
+    <div className="pkm-card-hero"><PkxCard card={card} big/></div>
     <dl className="pkm-stats">
       <dt>等级与分数</dt><dd>{STAGE[card.stage]}，{card.points} 分</dd>
       <dt>奖励（永久折扣）</dt><dd><Badge color={card.bonus.color} count={card.bonus.amount} showLabel/></dd>
@@ -266,9 +267,9 @@ function Evolution({ view, busy, send }: { view: PkmGameView; busy: boolean; sen
     return <button type="button" className={btn + " pkm-evolution-option"} key={fromId + ">" + toId} data-pkm-from={fromId} data-pkm-to={toId} disabled={busy}
       onClick={() => send({ type: "evolve", fromId, toId })}>
       <span className="pkm-evolution-line">
-        <span className="pkm-evolution-frame"><FieldSketch card={from}/><b>{from.name} · {from.points} 分</b></span>
+        <span className="pkx-evo-pick"><PkxCard card={from}/></span>
         <span className="pkm-evolution-arrow" aria-hidden="true">→</span>
-        <span className="pkm-evolution-frame"><FieldSketch card={to}/><b>{to.name} · {to.points} 分</b></span>
+        <span className="pkx-evo-pick"><PkxCard card={to}/></span>
       </span>
       <span className="pkm-evolution-cta">进化成{to.name}{marketCard(view,toId) ? "（场上第" + (view.market[to.stage].findIndex(c => c?.id === toId) + 1) + "张）" : "（预订）"}</span>
     </button>;
@@ -323,6 +324,8 @@ function Summary({ net, room, view, openDex, partyHost }: { net: PkmNet; room: P
     <ol className="pkm-ranking">{view.ranking.map(e => <li className="pkm-ranked-player" key={e.id} data-place={e.rank}>
       <b>{e.rank}</b><span><b>{room.players.find(p => p.id === e.id)?.name ?? "玩家"}</b><br />
         <small>进化 {e.evolutionCount} 次 · 桌面 {e.capturedCount} 张</small></span><strong>{e.score} 分</strong>
+      <span className="pkx-team" aria-label="这位训练家的队伍">{view.players.find(p => p.id === e.id)?.captured.map((c, i) =>
+        <img key={c.id} src={cardArtSrc(c.id)} alt={c.name} title={c.name} style={{ animationDelay: (i * 60) + "ms" }}/>)}</span>
     </li>)}</ol>
     <p className="pkm-paper-hint">同分先比进化次数，再比桌面宝可梦数量；仍一样就并列。</p>
     <div className="pkm-button-row">

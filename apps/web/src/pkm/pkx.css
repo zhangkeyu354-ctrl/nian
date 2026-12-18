@@ -159,7 +159,7 @@ button.pkx-card:active { transform:scale(.96); }
 .pkx-tray-ball { width:36px; height:36px; display:grid; place-items:center; padding:0; border:0; background:none; cursor:pointer; animation:pkx-drop .28s cubic-bezier(.3,1.5,.5,1); }
 .pkx-tray-ball .pkx-ball { width:30px; height:30px; }
 .pkx-actions { display:flex; gap:8px; }
-.pkx-btn { min-height:50px; border-radius:14px; font-size:16px; font-weight:900; cursor:pointer; transition:transform .12s, box-shadow .12s, filter .15s; }
+.pkx-btn { min-height:54px; border-radius:14px; font-size:16px; font-weight:900; cursor:pointer; transition:transform .12s, box-shadow .12s, filter .15s; }
 .pkx-go { flex:1; border:0; color:#3a2600; background:linear-gradient(#ffe27a,#f5c93f 55%,#e0ad1e); box-shadow:0 4px 0 #9c7408, 0 6px 14px rgba(0,0,0,.3); letter-spacing:.02em; }
 .pkx-go:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 #9c7408; }
 .pkx-go:disabled { filter:grayscale(.6) brightness(.85); cursor:default; }
@@ -240,7 +240,7 @@ button.pkx-card:active { transform:scale(.96); }
   .pkx-player-meta b { font-size:17px; }
   .pkx-bottom { gap:4px; padding-top:5px; }
   .pkx-info { min-height:26px; }
-  .pkx-btn { min-height:46px; }
+  .pkx-btn { min-height:52px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .pkx *, .pkx *::after { animation:none !important; transition:none !important; }
@@ -252,3 +252,53 @@ button.pkx-card:active { transform:scale(.96); }
   .pkx-links { gap:0 14px; }
   .pkx-info { min-height:24px; font-size:12.5px; }
 }
+
+/* ===== 统一主题：入口、候场、弹窗、结算全部换成深蓝金边 ===== */
+.pkm-world { background:radial-gradient(120% 60% at 50% 0%, #1552b0 0%, transparent 60%), linear-gradient(#0a3478, #062457) !important; color:#fff; min-height:100dvh; }
+.pkm-world .pkm-masthead { background:linear-gradient(#0c3a86,#082f70) !important; border-bottom:2px solid #f5c93f !important; color:#fff; }
+.pkm-world .pkm-masthead h1 { color:#f5c93f !important; text-shadow:0 1px 0 #6b4c00; }
+.pkm-world .pkm-meta { color:#b8cdf0 !important; }
+.pkm-world .pkm-paper, .pkm-world .pkm-end-receipt {
+  background:linear-gradient(#fffdf6,#f3f7ff) !important; color:#10223f !important; border:2px solid #f5c93f !important;
+  border-radius:16px !important; box-shadow:0 8px 24px rgba(0,8,30,.45) !important;
+}
+.pkm-world .pkm-paper h1, .pkm-world .pkm-paper h2 { color:#0a3478 !important; }
+.pkm-world .pkm-btn { min-height:46px; border-radius:12px !important; border:1.5px solid #9db9e3 !important; background:#fff !important; color:#0a3478 !important;
+  font-weight:850 !important; box-shadow:0 3px 0 #b9cde0; transition:transform .12s, box-shadow .12s; }
+.pkm-world .pkm-btn:active:not(:disabled) { transform:translateY(2px); box-shadow:0 1px 0 #b9cde0; }
+.pkm-world .pkm-btn.pkm-primary { border:0 !important; color:#3a2600 !important; background:linear-gradient(#ffe27a,#f5c93f 55%,#e0ad1e) !important; box-shadow:0 4px 0 #9c7408 !important; }
+.pkm-world .pkm-btn.pkm-warn { color:#fff !important; background:#d6474c !important; border-color:#a82e33 !important; box-shadow:0 3px 0 #8d2327 !important; }
+.pkm-world .pkm-btn:disabled { opacity:.55; box-shadow:none !important; }
+.pkm-world .pkm-modal { border:0; padding:0; background:transparent; }
+.pkm-world .pkm-modal::backdrop { background:rgba(2,12,34,.7); backdrop-filter:blur(3px); }
+.pkm-world .pkm-modal-main { background:linear-gradient(#fffdf6,#eef4ff) !important; color:#10223f !important; border:2.5px solid #f5c93f !important;
+  border-radius:18px !important; box-shadow:0 16px 40px rgba(0,0,0,.5) !important; animation:pkx-modal .22s cubic-bezier(.3,1.3,.5,1); }
+.pkm-world .pkm-title-row h2 { color:#0a3478 !important; font-size:18px; font-weight:900; }
+.pkm-world .pkm-modal-actionbar { background:transparent !important; border-top:1px solid #d8e3f3 !important; }
+.pkm-world .pkm-card-hero { display:flex; justify-content:center; padding:4px 0 8px; background:none !important; }
+.pkm-world .pkm-card-hero .pkx-card { width:min(58vw,220px); }
+.pkx-card[data-big] .pkx-top { height:40px; }
+.pkx-card[data-big] .pkx-score { font-size:32px; }
+.pkx-card[data-big] .pkx-bonus .pkx-ball { width:30px; height:30px; }
+.pkx-card[data-big] .pkx-evo > img { width:28px; height:28px; }
+.pkx-card[data-big] .pkx-evo small, .pkx-card[data-big] .pkx-evo-cost b { font-size:12px; }
+.pkx-card[data-big] .pkx-cost-chip { height:26px; } .pkx-card[data-big] .pkx-cost-chip .pkx-ball { width:24px; height:24px; }
+.pkx-card[data-big] .pkx-cost-chip b { font-size:15px; }
+.pkx-card[data-big] .pkx-name { font-size:14px; padding:2px 12px; }
+.pkm-world .pkm-stats dt { color:#5b6b86 !important; }
+.pkm-world .pkm-stats dd { color:#10223f !important; }
+.pkm-world .pkm-evolution-option { height:auto !important; padding:10px !important; background:linear-gradient(#fff,#f2f7ff) !important; }
+.pkm-world .pkm-evolution-option:hover:not(:disabled) { border-color:#f5c93f !important; }
+.pkm-world .pkm-evolution-frame { background:#e6f2fd !important; border-radius:10px; }
+.pkm-world .pkm-evolution-arrow { color:#e0ad1e !important; }
+.pkm-world .pkm-evolution-cta { color:#0a3478 !important; font-weight:900; }
+.pkm-world .pkm-ball-option { background:#fff !important; }
+.pkm-world[data-pkm-phase="entry"] .pkm-wrap, .pkm-world[data-pkm-phase="waiting"] .pkm-wrap { padding-inline:12px; }
+@keyframes pkx-modal { from { transform:translateY(16px); opacity:0; } }
+.pkm-world .pkm-ranked-player { flex-wrap:wrap; }
+.pkx-team { grid-column:1 / -1; flex:1 0 100%; display:flex; flex-wrap:wrap; gap:4px; padding-top:6px; }
+.pkx-team img { width:38px; height:38px; object-fit:cover; border-radius:8px; background:#e6f2fd; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.2);
+  animation:pkx-pop .35s cubic-bezier(.3,1.6,.5,1) both; }
+.pkm-world .pkm-final h2 { font-size:26px; background:linear-gradient(#f5c93f,#c99716); -webkit-background-clip:text; background-clip:text; color:transparent !important; }
+.pkx-evo-pick { display:block; width:min(30vw,120px); }
+.pkm-world .pkm-evolution-line { display:flex; align-items:center; justify-content:center; gap:8px; }

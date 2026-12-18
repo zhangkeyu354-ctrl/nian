@@ -35,9 +35,9 @@ export function PkxCard({ card, eligible, selected, onPick, big }: {
       <b className="pkx-score" data-zero={card.points === 0 || undefined}>{card.points}</b>
       <span className="pkx-bonus">{Array.from({ length: card.bonus.amount }, (_, i) => <Ball key={i} color={card.bonus.color}/>)}</span>
     </span>
-    <span className="pkx-art"><img src={cardArtSrc(card.id)} alt="" loading="lazy" decoding="async" draggable={false}/></span>
+    <span className="pkx-art"><img src={cardArtSrc(card.id)} alt="" decoding="async" draggable={false}/></span>
     {evo && <span className="pkx-evo" aria-hidden="true"><small>进化</small>
-      {evoArt ? <img src={cardArtSrc(evoArt)} alt="" loading="lazy"/> : <i>{evo.toName.slice(0, 1)}</i>}
+      {evoArt ? <img src={cardArtSrc(evoArt)} alt=""/> : <i>{evo.toName.slice(0, 1)}</i>}
       <span className="pkx-evo-cost"><b>{evo.amount}</b><Ball color={evo.color}/></span>
     </span>}
     <span className="pkx-cost" aria-hidden="true">
