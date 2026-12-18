@@ -685,3 +685,28 @@ button.pkx-deck:active { transform:translate(1px,1px); }
 .pkm-world .pkm-end-receipt b, .pkm-world .pkm-end-receipt h2 { color:#ffe48a !important; }
 .pkm-world .pkm-end-scene .pkm-art-frame { border-radius:10px; box-shadow:0 0 0 2px #f5c93f, 0 0 24px rgba(255,226,122,.6); }
 .pkm-world[data-pkm-phase="finished"] { overflow-y:auto; }
+
+/* ===== 打磨第三轮：我的队伍横排、飞牌 ===== */
+.pkx-team-row { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; padding:3px 8px; border:0; border-radius:10px; background:rgba(255,255,255,.07);
+  color:#fff; font:inherit; text-align:left; cursor:pointer; }
+.pkx-team-row > small { flex:none; font-size:11px; font-weight:900; color:var(--gold); white-space:nowrap; }
+.pkx-team-thumbs { flex:1; min-width:0; display:flex; gap:3px; overflow:hidden; }
+.pkx-team-thumbs img { flex:none; width:32px; height:32px; object-fit:cover; border-radius:7px; background:#e6f2fd; border:1.5px solid #fff; animation:pkx-pop .35s cubic-bezier(.3,1.6,.5,1) both; }
+.pkx-team-thumbs em { font-style:normal; font-size:11px; color:#9fb8e2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pkx-fly-card { border-radius:8px; object-fit:cover; background:#eef6ff; border:2px solid #fff; box-shadow:0 6px 16px rgba(0,0,0,.45); }
+@media (max-width:699px) {
+  .pkx { --cw:clamp(70px, min(calc((100vw - 54px) / 4), calc((var(--pkm-visible-height, 100dvh) - 378px) / 4 - 52px)), 120px); }
+  .pkx-team-row { min-height:44px; padding:2px 8px; }
+  .pkx-team-thumbs img { width:28px; height:28px; }
+}
+@media (min-width:1100px) {
+  .pkx-bottom { display:flex !important; flex-direction:column; gap:8px; }
+  .pkx-bottom > * { flex:none; }
+  .pkx-bottom > .pkx-log { flex:1 1 auto; min-height:0; }
+}
+@media (max-height:520px) and (orientation:landscape) { .pkx-turn, .pkx-players { display:none !important; } }
+@media (max-height:520px) and (orientation:landscape) {
+  .pkx-team-row { display:none; }
+  .pkx-bottom { overflow-y:auto; min-height:0; align-content:start; }
+  .pkx-dock { position:sticky; bottom:0; z-index:3; padding-top:4px; background:linear-gradient(rgba(7,42,98,0), #072a62 12px); }
+}
