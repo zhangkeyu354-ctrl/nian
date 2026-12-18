@@ -63,6 +63,9 @@ function localPrintArt(id: string): LocalPrintArt | undefined {
   return { src: "/assets/pkm/cards/" + id + ".webp", width: 600, height: 720, source: "korean-crop" };
 }
 
+export function cardArtSrc(id: string): string { return "/assets/pkm/cards/" + id + ".webp"; }
+export function ballSrc(color: PkmBall): string { return "/assets/pkm/balls/ball-" + color + ".webp"; }
+
 export function FieldSketch({ card }: { card: Pick<PkmCard, "id" | "bonus" | "dex" | "stage"> }) {
   const sample = localPrintArt(card.id);
   const [broken, setBroken] = useState("");

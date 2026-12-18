@@ -12,9 +12,11 @@ import { BallMark, Badge, BallList, FieldSketch, hasLocalPrintArt } from "./PkmA
 import { BallPicker, CardTile, Info, Modal, Rules } from "./pkm-pieces.tsx";
 import { BALLS, BALL_NAME, COLOR, STAGE, blindDecks, captureCost, fits, marketCard, moveText, ownTarget, sameBalls, total, zeroBalls } from "./pkm-view.ts";
 import { forgetPkmSeat, PKM_EMOTES, PKM_TITLE, pkmHref, seatKey, usePkmNet, type PkmNet } from "./pkm-net.ts";
+import { PkxTable } from "./PkxTable.tsx";
 import { PkmCaptureTable } from "./PkmCaptureTable.tsx";
 import { confirmedBeat, type PkmBeat } from "./pkm-capture.ts";
 import "./pkm.css";
+import "./pkx.css";
 
 const game = { id: "pkm", title: PKM_TITLE };
 type ModalId = "more" | "rules" | "notes" | "pokedex" | "emotes" | "room-menu" | "take" | "discard" | "reserve" | "evolution";
@@ -564,7 +566,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
         : room.phase === "waiting" ? <Waiting net={net} room={room} flash={setFlash}/>
         : showTerminal && room.finalAction ? <FinalReceipt room={room} action={room.finalAction}/>
         : view && room.phase === "finished" ? <Summary net={net} room={room} view={view} partyHost={!!props.partyHost} openDex={() => setModal({ kind: "pokedex" })}/>
-        : view ? <PkmCaptureTable net={net} room={room} view={view} left={left} selected={selected}
+        : view ? <PkxTable net={net} room={room} view={view} left={left} selected={selected} openMore={() => setModal({ kind: "more" })}
           select={c => { setBeat(null); setSelectedId(c?.id ?? ""); }} open={kind => setModal({ kind })}
           showPlayer={id => setModal({ kind: "player", id })} inspectCard={card => setModal({ kind: "card", card })}
           capture={cardId => void send({ type: "capture", cardId })} reserve={cardId => void send({ type: "reserve", source: { kind: "market", cardId } })}

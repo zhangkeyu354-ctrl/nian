@@ -77,7 +77,7 @@ async function screenshot(p: Player, label: string, all = true) {
         if (box.width < 1 || box.height < 1) continue;
         if (box.height < 43.75) bad.push("按钮/选择框低于44px：" + button.textContent?.trim());
       }
-      for (const el of Array.from(root.querySelectorAll<HTMLElement>(".pkm-card-name,.pkm-tier-cap h3,.pkm-score-name,.pkm-turn h2"))) {
+      for (const el of Array.from(root.querySelectorAll<HTMLElement>(".pkx-name,.pkx-tier > header b,.pkm-score-name,.pkm-turn h2"))) {
         if (el.getBoundingClientRect().width > 0 && el.scrollWidth > el.clientWidth + 2) bad.push("关键信息横向截断：" + el.textContent?.trim());
       }
       return [...new Set(bad)];
@@ -107,16 +107,16 @@ async function desktopShot(p: Player, label: string) {
       await settled(page);
       const assessed = await page.evaluate(() => {
         const find = { rect(s: string) { return document.querySelector<HTMLElement>(s)!.getBoundingClientRect(); } };
-        const board = find.rect(".pkm-board-scroll"), dock = find.rect(".pkm-action-dock"), root = find.rect(".pkm-world"),
+        const board = find.rect(".pkx-board"), dock = find.rect(".pkx-bottom"), root = find.rect(".pkm-world"),
           wrap = find.rect(".pkm-world .pkm-wrap");
-        const cards = [...document.querySelectorAll<HTMLElement>(".pkm-market .pkm-card")];
+        const cards = [...document.querySelectorAll<HTMLElement>(".pkx-board .pkx-card:not(.pkx-empty)")];
         const dimensions = cards.map(n => {
-          const cr = n.getBoundingClientRect(), reward = n.querySelector(".pkm-card-reward .pkm-ball-icon")!.getBoundingClientRect();
+          const cr = n.getBoundingClientRect(), reward = n.querySelector(".pkx-bonus .pkx-ball")!.getBoundingClientRect();
           return { width: cr.width, reward: reward.width, allVisible: cr.bottom <= board.bottom + .75 && cr.right <= board.right + .75 };
         });
         return { view: [innerWidth,innerHeight], visible: root.height, wrap: wrap.width, board: board.width,
           dock: dock.width, dockAtRight: board.right <= dock.left + .75, dimensions,
-          ballCount: document.querySelectorAll(".pkm-bank .pkm-ball-photo").length, touch: navigator.maxTouchPoints };
+          ballCount: document.querySelectorAll(".pkx-bank .pkx-ball").length, touch: navigator.maxTouchPoints };
       });
       assert.equal(assessed.touch, 0);
       assert.deepEqual(assessed.view, [width,height]);
@@ -191,12 +191,12 @@ async function provePrimary(p: Player, label: string, type: string, dialog = fal
       const action = nodes[0]!;
       const r = action.getBoundingClientRect(), vp = visualViewport;
       const top = vp?.offsetTop ?? 0, bottom = top + (vp?.height ?? innerHeight);
-      const board = document.querySelector(".pkm-board-scroll")?.getBoundingClientRect();
-      const dock = document.querySelector(".pkm-action-dock")?.getBoundingClientRect();
+      const board = document.querySelector(".pkx-board")?.getBoundingClientRect();
+      const dock = document.querySelector(".pkx-bottom")?.getBoundingClientRect();
       const dressedOverlap = board && dock && Math.min(board.right,dock.right)-Math.max(board.left,dock.left)>.75
         && Math.min(board.bottom,dock.bottom)-Math.max(board.top,dock.top)>.75;
-      const img = [...document.querySelectorAll<HTMLImageElement>(".pkm-market .pkm-print-sample")].filter(e => !!e.getBoundingClientRect().width);
-      const miss = [...document.querySelectorAll<HTMLElement>(".pkm-market .pkm-no-print")].filter(e => !!e.getBoundingClientRect().width);
+      const img = [...document.querySelectorAll<HTMLImageElement>(".pkx-board .pkx-art img")].filter(e => !!e.getBoundingClientRect().width);
+      const miss = [...document.querySelectorAll<HTMLElement>(".pkx-board .pkm-no-print")].filter(e => !!e.getBoundingClientRect().width);
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(selector) === action;
       return { top: r.top, bottom: r.bottom, height: r.height, vpTop: top, vpBottom: bottom,
         shown: r.top >= top - .75 && r.bottom <= bottom + .75 && hit,
@@ -245,10 +245,8 @@ function fromVisible(view: PkmGameView): PkmGameState {
   };
 }
 async function bringCard(page: Page, cardId: string) {
-  let tile = page.locator(".pkm-market [data-pkm-card='" + cardId + "']");
+  let tile = page.locator(".pkx-board [data-pkm-card='" + cardId + "']");
   if (!(await tile.isVisible())) {
-    const held = page.locator(".pkm-pocket-held");
-    if (await held.count() && (await held.getAttribute("open")) === null) await held.locator("summary").click();
     tile = page.locator("[data-pkm-reserved='" + cardId + "']");
   }
   await tile.click();
@@ -259,8 +257,8 @@ async function point(p: Player, action: PkmAction, proofLabel?: string) {
   switch (action.type) {
     case "take": {
       for (const color of PKM_BALLS) for (let n = 0; n < (action.balls[color] ?? 0); n++)
-        await page.locator('.pkm-bank button[data-color="' + color + '"]').click();
-      await press(/^确认取这 \d+ 颗球$/);
+        await page.locator('.pkx-bank button[data-color="' + color + '"]').click();
+      await press(/^确认拿这 \d+ 颗球$/);
       break;
     }
     case "discard": {
@@ -358,7 +356,7 @@ try {
     }
     // Tools stay easy to close without clearing a chosen card; the public Pokédex is names only.
     for (const p of [H,G]) {
-      const tile = p.page.locator(".pkm-market [data-pkm-card]").first();
+      const tile = p.page.locator(".pkx-board [data-pkm-card]").first();
       await tile.click();
       await p.page.getByRole("button", { name: "更多", exact: true }).click();
       await p.page.getByRole("button", { name: "我的图鉴", exact: true }).click();
