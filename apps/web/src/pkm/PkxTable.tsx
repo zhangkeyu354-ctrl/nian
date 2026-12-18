@@ -8,6 +8,7 @@ import type { PkmNet } from "./pkm-net.ts";
 import type { PkmBeat } from "./pkm-capture.ts";
 
 export const trainerSrc = (t: string) => "/assets/pkm/trainers/" + t + ".webp";
+export const trainerFull = (t: string) => "/assets/pkm/trainers/" + t + "-full.webp";
 const SHORT_NAME: Record<PkmBall, string> = { red: "精灵", blue: "超级", black: "高级", pink: "治愈", yellow: "先机", master: "大师" };
 /** First printed card art per Pokédex number (some species only have a later print, e.g. 075-2). */
 const ART_BY_DEX: Record<number, string> = {1: "pkm-001-1", 2: "pkm-002-1", 3: "pkm-003-1", 4: "pkm-004-1", 5: "pkm-005-1", 6: "pkm-006-1", 7: "pkm-007-1", 8: "pkm-008-1", 9: "pkm-009-1", 10: "pkm-010-1", 11: "pkm-011-1", 12: "pkm-012-1", 13: "pkm-013-1", 14: "pkm-014-1", 15: "pkm-015-1", 16: "pkm-016-1", 17: "pkm-017-1", 18: "pkm-018-1", 29: "pkm-029-1", 30: "pkm-030-1", 31: "pkm-031-1", 43: "pkm-043-1", 44: "pkm-044-1", 45: "pkm-045-1", 60: "pkm-060-1", 61: "pkm-061-1", 62: "pkm-062-1", 63: "pkm-063-1", 64: "pkm-064-1", 65: "pkm-065-1", 66: "pkm-066-1", 67: "pkm-067-1", 68: "pkm-068-1", 69: "pkm-069-1", 70: "pkm-070-1", 71: "pkm-071-1", 74: "pkm-074-1", 75: "pkm-075-1", 76: "pkm-076-1", 92: "pkm-092-1", 93: "pkm-093-1", 94: "pkm-094-1", 131: "pkm-131-1", 132: "pkm-132-1", 133: "pkm-133-1", 142: "pkm-142-1", 143: "pkm-143-1", 144: "pkm-144-1", 145: "pkm-145-1", 146: "pkm-146-1", 147: "pkm-147-1", 148: "pkm-148-1", 149: "pkm-149-1", 150: "pkm-150-1", 151: "pkm-151-1"};

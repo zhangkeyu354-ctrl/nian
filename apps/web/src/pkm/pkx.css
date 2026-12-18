@@ -891,6 +891,13 @@ button.pkx-deck:active { transform:translate(1px,1px); }
   .pkx { padding-top:0 !important; }
 }
 /* 训练家图暂时隐藏：等 Gemini 的正式立牌图到位再显示（现有截图头像太粗糙） */
-.pkx-avatar, .pkx-champ-trainer, .pkx-trainer-opt img { display:none !important; }
-.pkx-player { grid-template-columns:minmax(0,1fr) !important; }
-.pkx-trainer-opt { min-height:64px; justify-content:center; }
+
+
+/* 正式训练家立牌（Gemini 生成） */
+.pkx-trainer-opt img { width:100%; height:120px; border-radius:0; object-fit:contain; object-position:50% 100%; background:none; border:0; box-shadow:none;
+  filter:drop-shadow(0 4px 4px rgba(10,30,60,.25)); transition:transform .2s cubic-bezier(.3,1.4,.5,1); }
+.pkx-trainer-opt[aria-pressed="true"] img { transform:translateY(-4px) scale(1.05); }
+.pkx-trainer-opt { min-height:170px; }
+.pkx-champ-trainer { width:auto !important; height:180px !important; border-radius:0 !important; object-fit:contain !important; background:none !important; border:0 !important;
+  box-shadow:none !important; filter:drop-shadow(0 0 18px rgba(255,226,122,.85)); }
+.pkx-avatar { object-position:50% 30%; }

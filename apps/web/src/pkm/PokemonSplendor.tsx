@@ -13,7 +13,7 @@ import { BallMark, Badge, BallList, FieldSketch } from "./PkmArt.tsx";
 import { BallPicker, CardTile, Info, Modal, Rules } from "./pkm-pieces.tsx";
 import { BALLS, BALL_NAME, COLOR, STAGE, blindDecks, captureCost, fits, marketCard, moveText, ownTarget, sameBalls, total, zeroBalls } from "./pkm-view.ts";
 import { forgetPkmSeat, PKM_EMOTES, PKM_TITLE, pkmHref, seatKey, usePkmNet, type PkmNet } from "./pkm-net.ts";
-import { PkxCard, PkxTable, trainerSrc } from "./PkxTable.tsx";
+import { PkxCard, PkxTable, trainerFull, trainerSrc } from "./PkxTable.tsx";
 import { PKM_TRAINERS, PKM_TRAINER_NAME } from "../../../../packages/shared/src/pkm-protocol.ts";
 import { cardArtSrc } from "./PkmArt.tsx";
 import { confirmedBeat, type PkmBeat } from "./pkm-capture.ts";
@@ -187,7 +187,7 @@ function Waiting({ net, room, flash }: { net: PkmNet; room: PkmRoomSnapshot; fla
         const mineT = owner?.id === room.mySeat;
         return <button type="button" key={t} className="pkx-trainer-opt" aria-pressed={mineT} data-taken={!!owner && !mineT}
           disabled={!net.online || net.busy || (!!owner && !mineT)} onClick={() => void net.act({ type: "SET_TRAINER", trainer: t })}>
-          <img src={trainerSrc(t)} alt=""/><b>{PKM_TRAINER_NAME[t]}</b><small>{owner ? (mineT ? "你" : owner.name) : "可选"}</small>
+          <img src={trainerFull(t)} alt=""/><b>{PKM_TRAINER_NAME[t]}</b><small>{owner ? (mineT ? "你" : owner.name) : "可选"}</small>
         </button>;
       })}</div>
       <p className="pkm-paper-hint">每人一位、不重复；不选的话按座位自动分配。</p>
@@ -340,7 +340,7 @@ function Summary({ net, room, view, openDex, partyHost }: { net: PkmNet; room: P
       const p = room.players.find(x => x.id === id);
       const best = view.players.find(x => x.id === id)?.captured.toSorted((a, b) => b.points - a.points)[0];
       return <div key={id} className="pkx-champ-card">
-        <img className="pkx-champ-trainer" src={trainerSrc(p?.trainer ?? "ash")} alt=""/>
+        <img className="pkx-champ-trainer" src={trainerFull(p?.trainer ?? "ash")} alt=""/>
         <b>{p?.name ?? "玩家"}</b>
         {best && <span className="pkx-champ-mvp"><img src={cardArtSrc(best.id, best.fanArt)} alt=""/><small>王牌 · {best.name}</small></span>}
       </div>;
