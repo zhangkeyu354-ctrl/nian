@@ -901,3 +901,6 @@ button.pkx-deck:active { transform:translate(1px,1px); }
 .pkx-champ-trainer { width:auto !important; height:180px !important; border-radius:0 !important; object-fit:contain !important; background:none !important; border:0 !important;
   box-shadow:none !important; filter:drop-shadow(0 0 18px rgba(255,226,122,.85)); }
 .pkx-avatar { object-position:50% 30%; }
+.pkx-res-mini { min-width:44px; min-height:44px; }
+.pkx-res-mini img { width:44px !important; height:44px !important; }
+.pkx-res-mini + .pkx-res-mini { margin-top:-18px; }
