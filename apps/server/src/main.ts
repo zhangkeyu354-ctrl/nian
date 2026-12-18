@@ -227,7 +227,7 @@ const http = createServer((req, res) => {
     // 公开部分只留叫醒服务和自动部署要用的：版本号、在线人数。
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
-    res.end(JSON.stringify({ ok: true, version: VERSION, online: io.of("/").sockets.size, active: livePlaying().filter((p) => p.idleMinutes < 30).reduce((n, p) => n + p.players, 0), locked: true }));
+    res.end(JSON.stringify({ ok: true, version: VERSION, online: io.of("/").sockets.size, active: liveCounts().active, locked: true }));
     return;
   }
   if (url.pathname === "/api/health") {
@@ -241,7 +241,11 @@ const http = createServer((req, res) => {
         // 正在玩什么：每个有人连着的房间一行（只给游戏名和人数，不给房间号和昵称）
         playing: livePlaying(),
         // 30 分钟内有人操作过的房间里连着的人数：自动部署看这个，挂着不动的页面不再挡住更新
-        active: livePlaying().filter((p) => p.idleMinutes < 30).reduce((n, p) => n + p.players, 0),
+        active: liveCounts().active,
+        // 去重后：在任意房间里的连接数（不管多久没操作）
+        people: liveCounts().people,
+        // 每款游戏的房间数（全部游戏）
+        games: roomStats(),
         traffic: { since: TRAFFIC.since, http: TRAFFIC.http, ws: Object.entries(TRAFFIC.ws).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30) },
         assetCdn: { ok: ASSET_CDN.ok, local: ASSET_CDN.local.slice(0, 12), remote: ASSET_CDN.remote.slice(0, 12), error: ASSET_CDN.error },
         rooms: store.rooms.size,
@@ -1155,17 +1159,65 @@ const GAME_PREFIX: Record<string, string> = {
   ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
   xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",
 };
+/** 全部游戏代号 → 中文名（2026-12-18 补全；新游戏上线时在这里加一行） */
+const GAME_NAMES: Record<string, string> = {
+  ...GAME_PREFIX, dbd: "黎明杀机", party: "派对房", itb: "我是大老板", pkm: "璀璨宝石：宝可梦", ek: "炸弹猫", ll: "情书",
+  cr: "胡闹咖啡厅", uc: "谁是卧底", cz: "猜字解底", sd: "璀璨宝石·对决", gm: "璀璨宝石", un: "UNO", cb: "卡波", lt: "骗子酒馆",
+  wm: "文字麻将", hw: "画物语", nm: "牛头王", sc: "幸运四叶草", sp: "狗运当骰", dc: "截码战", tw: "双胞胎", ww: "一智千金",
+  md: "喵电感应", jx: "JinxO", dp: "传情画意 / 纽约伪画家", cs: "犯罪现场", ba: "双黑A五十K",
+};
+/** Socket.IO 房间名 → 游戏代号；每个连接自带的私有房间返回 null。语音信令房间也返回 null（和派对房是同一批人） */
+function gameCodeOf(name: string): string | null {
+  if (io.sockets.sockets.has(name)) return null;
+  const m = /^([a-z]+):/.exec(name);
+  if (!m) return name.includes(":") ? null : "dbd";
+  return m[1] === "voice" ? null : m[1];
+}
 function livePlaying() {
   const out: Array<{ game: string; players: number; idleMinutes: number }> = [];
   const now = Date.now();
   for (const [name, members] of io.sockets.adapter.rooms) {
-    if (io.sockets.sockets.has(name)) continue; // 每个连接自带的私有房间
-    const m = /^(scout|[a-z]{2}):/.exec(name);
+    const code = gameCodeOf(name);
+    if (!code) continue;
     // 服务器重启后还没人操作过的房间，从重启时刻算起
     const idleMinutes = Math.floor((now - (lastActive.get(name) ?? STARTED_AT)) / 60000);
-    out.push({ game: m ? GAME_PREFIX[m[1]] ?? m[1] : "黎明杀机", players: members.size, idleMinutes });
+    out.push({ game: GAME_NAMES[code] ?? code, players: members.size, idleMinutes });
   }
   return out.sort((a, b) => b.players - a.players);
+}
+/**
+ * 实时人数（2026-12-18 改为去重）：同一个连接同时在派对房、语音和游戏房里，只算 1 次。
+ * people：在任意游戏/派对房里的连接数；active：其中 30 分钟内所在房间有人操作过的。
+ */
+function liveCounts() {
+  const now = Date.now();
+  const all = new Set<string>(), active = new Set<string>();
+  for (const [name, members] of io.sockets.adapter.rooms) {
+    if (!gameCodeOf(name)) continue;
+    const fresh = now - (lastActive.get(name) ?? STARTED_AT) < 30 * 60_000;
+    for (const id of members) { all.add(id); if (fresh) active.add(id); }
+  }
+  return { people: all.size, active: active.size };
+}
+/** 每款游戏：服务器上存着几个房间（含没人、等待清理的）、其中几个现在有人连着 */
+function roomStats() {
+  const size = (s: any): number => (s ? (s.rooms?.size ?? s.size ?? 0) : 0);
+  const stores: Record<string, unknown> = {
+    dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, sp: spStore, dd: ddStore,
+    ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
+    pkm: pkmStore, scout: scoutStore, di: diStore, nd: ndStore, cr: crStore, uc: ucStore, jx: jxStore, tw: twStore, dc: dcStore,
+    sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
+    sd: sdStore, cz: czStore, un: unStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
+  };
+  const withPeople: Record<string, number> = {};
+  for (const [name] of io.sockets.adapter.rooms) {
+    const code = gameCodeOf(name);
+    if (code) withPeople[code] = (withPeople[code] ?? 0) + 1;
+  }
+  return Object.entries(stores)
+    .map(([code, s]) => ({ code, game: GAME_NAMES[code] ?? code, rooms: size(s), withPeople: withPeople[code] ?? 0 }))
+    .filter((g) => g.rooms > 0 || g.withPeople > 0)
+    .sort((a, b) => b.withPeople - a.withPeople || b.rooms - a.rooms);
 }
 
 // 每日统计：每分钟看一眼哪些房间 2 分钟内有人操作、且至少 2 人在场，算作「这一局真正开玩了」；每 10 分钟存一次

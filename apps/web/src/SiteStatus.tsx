@@ -55,6 +55,8 @@ export function SiteStatus() {
   // 新版服务器有 active（30 分钟内有操作的人数）和 playing（每个有人的房间）；旧版没有时退回 online
   const hasActive = typeof h?.active === "number";
   const active = hasActive ? Number(h.active) : online;
+  const people = typeof h?.people === "number" ? Number(h.people) : null;
+  const games: Array<{ code: string; game: string; rooms: number; withPeople: number }> | null = Array.isArray(h?.games) ? h.games : null;
   const playing: Array<{ game: string; players: number; idleMinutes: number }> = h?.playing ?? [];
   const idleText = (m: number) => (m < 1 ? "刚刚有操作" : m < 60 ? `${m} 分钟没操作` : `${Math.floor(m / 60)} 小时 ${m % 60} 分钟没操作`);
   return (
@@ -95,14 +97,17 @@ export function SiteStatus() {
                 ))
               )}
               <small>
-                共 {online} 个页面连着游戏。30 分钟内有人操作过的房间才算「正在玩」；挂着不动的页面不会挡住自动更新。一个人开两个页面会算 2 个。网站更新重启后，分钟数从重启时开始算。
+                {people !== null ? `房间里共 ${people} 人（同一个人同时在派对房、语音和游戏里只算 1 次），其中 ${active} 人所在的房间 30 分钟内有人操作过，算「正在玩」。` : ""}
+                共 {online} 个页面连着服务器。挂着不动的页面不会挡住自动更新。一个人开两个页面会算 2 个。网站更新重启后，分钟数从重启时开始算。
               </small>
             </section>
           )}
           <section className="status-card">
             <h2>有房间的游戏</h2>
-            {rooms.length === 0 ? <p>没有房间</p> : rooms.map(([n, c]) => <p key={n}>{n}：{c} 个房间</p>)}
-            <small>房间在没人之后还会保留一段时间，所以房间数不等于在玩的人数。</small>
+            {games
+              ? games.length === 0 ? <p>没有房间</p> : games.map((g) => <p key={g.code}>{g.game}：{g.withPeople} 个有人 · 共存着 {g.rooms} 个</p>)
+              : rooms.length === 0 ? <p>没有房间</p> : rooms.map(([n, c]) => <p key={n}>{n}：{c} 个房间</p>)}
+            <small>「有人」= 现在有人连着的房间；「共存着」还包括没人、等待自动清理的房间。</small>
           </section>
           {h.traffic && (
             <section className="status-card">
