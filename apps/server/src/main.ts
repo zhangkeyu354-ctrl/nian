@@ -6,6 +6,9 @@ import { attachedRoomReclaim } from "./reclaim.ts";
 import { createServer } from "node:http";
 import { attachParty } from "./party.ts";
 import {loadPkmPrivateFan} from "./pkm-fan-private.ts";
+import { attachCascadia } from "./ca-rooms.ts";
+import { caParty } from "./party-adapters/ca.ts";
+import { BASE_CATALOG } from "../../../packages/shared/src/ca/ca-catalog.ts";
 import { attachPkm } from "./pkm-rooms.ts";
 import { pkmParty } from "./party-adapters/pkm.ts";
 import * as pkmEngine from "../../../packages/splendor-pokemon/src/index.ts";
@@ -264,6 +267,7 @@ const http = createServer((req, res) => {
         dpRooms: dpStore.rooms.size,
         llRooms: llStore.rooms.size,
         ekRooms: ekStore.rooms.size,
+        caRooms: caStore.rooms.size,
         pkmRooms: pkmStore.rooms.size,
         scoutRooms: scoutStore.rooms.size,
         diRooms: diStore.rooms.size,
@@ -378,7 +382,7 @@ const http = createServer((req, res) => {
       ["scout", () => has(scoutStore.rooms)],
       ["itb", () => has(itbStore.rooms)],
     ];
-    games.push(["ek", c => ekStore.locate(c, token)], ["pkm", c => pkmStore.locate(c, token)]);
+    games.push(["ca", c => caStore.locate(c, token)], ["ek", c => ekStore.locate(c, token)], ["pkm", c => pkmStore.locate(c, token)]);
     // 派对房里正在玩的游戏房号：带回派对房，不要单独进游戏（否则会被当成新玩家，多出第二、第三个自己）
     for (const [partyCode, partyRoom] of partyStore.rooms as Map<string, { members: unknown[]; status: { type: string; code?: string } }>) {
       if (partyRoom.members.length && partyRoom.status.type === "IN_GAME" && partyRoom.status.code === code) {
@@ -412,10 +416,11 @@ const http = createServer((req, res) => {
     if (has(llStore.rooms)) games.push("ll");
     if(has(scoutStore.rooms)) games.push("scout");
     if (has(itbStore.rooms)) games.push("itb");
+    if (caStore.findOrdinary(up)) games.push("ca");
     if (ekStore.findOrdinary(up)) games.push("ek");
     if (pkmStore.findOrdinary(up)) games.push("pkm");
     const pkmParent = [...partyStore.rooms.values()].find(r => r.members.length && r.status.type === "IN_GAME" && r.status.game === "pkm" && r.status.code === up)?.code;
-    const parent = ekParent(up) ?? pkmParent;
+    const parent = ekParent(up) ?? pkmParent ?? caParent(up);
     res.end(JSON.stringify({ code: up, games,
       ...(parent ? { party: parent, url: `/?party=${parent}` } : {}) }));
     return;
@@ -850,7 +855,17 @@ loadPkmPrivateFan(HOST, !!PUBLIC_URL);
 const pkmStore = attachPkm(io, resolve(process.env.PKM_DATA_DIR ?? join(DATA, "../pkm-rooms")), {
   maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS,
 }, pkmEngine);
+function caParent(child: string): string | undefined {
+  for (const r of partyStore.rooms.values()) {
+    if (r.members.length && r.status.type === "IN_GAME" && r.status.game === "ca" && r.status.code === child) return r.code;
+  }
+}
+// Only a source-checked base-game catalog may be connected to this production entry.
+const caStore = attachCascadia(io, resolve(process.env.CA_DATA_DIR ?? join(DATA, "../ca-rooms")), {
+  maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, parentFor: caParent,
+}, BASE_CATALOG);
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
+  caParty(caStore),
   ekParty(ekStore),
   pkmParty(pkmStore),
   drawingImpostorParty(diStore),
@@ -902,6 +917,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   ...(wtStore ? [witchTownParty(wtStore)] : []),
 ]);
 ekStore.restore();
+caStore.restore();
 attachVoice(io, partyStore);
 
 const dbdBotTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1150,7 +1166,7 @@ http.listen(PORT, HOST, async () => {
 const STARTED_AT = Date.now();
 // 健康检查用：按 Socket.IO 房间统计「哪个游戏的房间里连着几个人」
 const GAME_PREFIX: Record<string, string> = {
-  di: "画里有鬼", scout:"马戏星探",
+  ca: "卡斯卡迪亚之旅", di: "画里有鬼", scout:"马戏星探",
   ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "骗子酒馆", wm: "文字麻将", cb: "卡波", un: "UNO",
   ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
   xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",

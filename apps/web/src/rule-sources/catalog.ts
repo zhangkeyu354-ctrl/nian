@@ -10,6 +10,14 @@ export type Catalog = Record<string, Entry[]>;
 
 // 键与 GameHall.GAMES 保持一致。每项引用只说明其对应的版本或变体，不代表其他裁定也来自这个来源。
 export const catalog: Catalog = {
+  ca: [
+    { section:"base",name:"卡斯卡迪亚基础版",kind:"official",note:"每人二十回合；拼接栖息地、安置野生动物，结算动物、地形、自然标记及适用的多数奖励。",
+      sources:[{title:"AEG · 基础版规则书",url:"https://www.alderac.com/wp-content/uploads/2025/02/Cascadia-Rulebook.pdf",locator:"组件、设置、回合与五种动物计分卡"}] },
+    { section:"variant",name:"单人和家庭玩法",kind:"official",note:"单人按规则移出远端供应；家庭玩法统一按相邻同类动物群计分。可在建房时选择是否计算地形多数奖励。",
+      sources:[{title:"AEG · 官方规则书",url:"https://www.alderac.com/wp-content/uploads/2025/02/Cascadia-Rulebook.pdf",locator:"Solo Mode；Family Variant"}] },
+    { section:"house",name:"鲑鱼 D · 失格鲑鱼算不算另一群的邻居",kind:"site",note:"本站只把非鲑鱼邻居计入 D 奖励。分岔个体失格有设计师说明，但作为另一条鱼群邻居的交叉情形未找到官方明示，待核实。",sources:[{title:"设计师答疑：分岔鲑鱼如何处理",url:"https://boardgamegeek.com/thread/2512694/clarification-on-scoring-salmon-run"}] },
+    { section:"house",name:"本站的联机处理",kind:"site",note:"练习搭档、掉线后的九十秒等待及座位托管都是本站做法，并非实体版规则。",sources:[] },
+  ],
   pkm: [
     { section: "base", name: "韩版本体 · 90 张", kind: "official", note: "2–4 人。和原版《璀璨宝石》不是同一套牌；取球、捕捉、可选进化，18 分触发等轮结算。",
       sources: [
