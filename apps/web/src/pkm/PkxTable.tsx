@@ -33,13 +33,13 @@ export function PkxCard({ card, eligible, selected, onPick, big }: {
       + "，捕捉费用：" + costText(card) + (evo ? "，进化成" + evo.toName + "需要" + BALL_NAME[evo.color] + "折扣" + evo.amount : "")}>
     <span className="pkx-top" aria-hidden="true">
       <b className="pkx-score" data-zero={card.points === 0 || undefined}>{card.points}</b>
+      {evo ? <span className="pkx-evo" title={"进化成" + evo.toName}><span className="pkx-evo-arrow">➜</span>
+        {evoArt ? <img src={cardArtSrc(evoArt)} alt=""/> : <i>{evo.toName.slice(0, 1)}</i>}
+        <span className="pkx-evo-cost"><b>{evo.amount}</b><Ball color={evo.color}/></span>
+      </span> : <span/>}
       <span className="pkx-bonus">{Array.from({ length: card.bonus.amount }, (_, i) => <Ball key={i} color={card.bonus.color}/>)}</span>
     </span>
     <span className="pkx-art"><img src={cardArtSrc(card.id)} alt="" decoding="async" draggable={false}/></span>
-    {evo && <span className="pkx-evo" aria-hidden="true"><small>进化</small>
-      {evoArt ? <img src={cardArtSrc(evoArt)} alt=""/> : <i>{evo.toName.slice(0, 1)}</i>}
-      <span className="pkx-evo-cost"><b>{evo.amount}</b><Ball color={evo.color}/></span>
-    </span>}
     <span className="pkx-cost" aria-hidden="true">
       {BALLS.map(c => cost[c] ? <span key={c} className="pkx-cost-chip" data-color={c}><b>{cost[c]}</b><Ball color={c}/></span> : null)}
     </span>
@@ -143,10 +143,11 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
       <div className="pkx-bank" data-taking={takeOpen} aria-label="球库">
         {BALLS.map(c => {
           const leftN = view.supply[c] - pick[c];
-          return <button type="button" key={c} className="pkx-bank-ball" data-color={c} data-picked={pick[c] || undefined}
+          return <span key={c} className="pkx-bank-cell"><button type="button" className="pkx-bank-ball" data-color={c} data-picked={pick[c] || undefined}
             disabled={!canPick(c)} onClick={() => tapBall(c)} aria-label={BALL_NAME[c] + "，球库剩 " + leftN + (canPick(c) ? "，点一下拿一颗" : "")}>
             <Ball color={c}/><b>{leftN}</b>{!!pick[c] && <i className="pkx-picked">+{pick[c]}</i>}
-          </button>;
+          </button><small className="pkx-own" aria-label={"我手里 " + myHeld[c] + (c !== "master" && myBonus[c as PkmColor] ? "，折扣 " + myBonus[c as PkmColor] : "")}>
+            我 <b>{myHeld[c]}</b>{c !== "master" && myBonus[c as PkmColor] > 0 && <em>+{myBonus[c as PkmColor]}</em>}</small></span>;
         })}
       </div>
       <div className="pkx-mine" aria-label="我的球与折扣">
@@ -180,11 +181,10 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
             disabled={disable || ("wait" in primary && !!primary.wait)} onClick={primary.run}>{net.busy ? "提交中…" : primary.label}</button>}
           {!primary && selected && <button type="button" className="pkx-btn pkx-ghost" onClick={() => select(null)}>取消选牌</button>}
         </div>
-        {now && !isDiscard && !tryEvolution && (canReserve && primary?.type !== "reserve-card" || canReserveBlind && primary?.type !== "reserve-deck" || selected) &&
+        {now && !isDiscard && !tryEvolution && (canReserve && primary?.type !== "reserve-card" || canReserveBlind && primary?.type !== "reserve-deck") &&
           <div className="pkx-links">
             {canReserve && primary?.type !== "reserve-card" && <button type="button" className="pkx-link" disabled={disable} onClick={() => reserve(selected!.id)}>预订{selected!.name}</button>}
             {canReserveBlind && primary?.type !== "reserve-deck" && <button type="button" className="pkx-link" disabled={disable} onClick={() => open("reserve")}>从牌堆预订</button>}
-            {selected && primary && <button type="button" className="pkx-link" onClick={() => select(null)}>取消选牌</button>}
           </div>}
         {net.error && <p className="pkx-err" role="alert">{net.error}</p>}
       </div>

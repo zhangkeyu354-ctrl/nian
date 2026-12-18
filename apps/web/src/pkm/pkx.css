@@ -86,7 +86,7 @@ button.pkx-card { cursor:pointer; }
   background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.5) 45%, transparent 60%) no-repeat;
   background-size:250% 100%; animation:pkx-shine 4.5s ease-in-out infinite; mix-blend-mode:soft-light;
 }
-.pkx-top { position:relative; flex:none; display:grid; grid-template-columns:auto 1fr; align-items:center; gap:2px;
+.pkx-top { position:relative; flex:none; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:1px;
   height:28px; padding:0 3px 0 5px; background:linear-gradient(var(--tc), color-mix(in srgb, var(--tc) 75%, #fff)); }
 .pkx-score { font:900 22px/1 "Arial Black",system-ui,sans-serif; color:#fff; letter-spacing:-.02em;
   -webkit-text-stroke:1.5px #1a2a48; paint-order:stroke fill; min-width:12px; }
@@ -94,9 +94,8 @@ button.pkx-card { cursor:pointer; }
 .pkx-bonus { display:flex; align-items:center; justify-self:end; }
 .pkx-bonus .pkx-ball { width:21px; height:21px; }
 .pkx-bonus .pkx-ball + .pkx-ball { margin-left:-6px; }
-.pkx-evo { flex:none; align-self:center; display:flex; align-items:center; gap:2px; margin-top:3px; padding:1px 5px 1px 4px; border-radius:99px;
-  background:rgba(255,255,255,.75); border:1px dashed color-mix(in srgb, var(--tc) 80%, #333); }
-.pkx-evo small { font-size:9px; font-weight:800; color:#4a5a74; }
+.pkx-evo { justify-self:center; display:flex; align-items:center; gap:0; padding:1px 3px 1px 1px; border-radius:99px; background:rgba(255,255,255,.82); }
+.pkx-evo-arrow { font-size:8px; color:#4a5a74; margin:0 1px 0 2px; }
 .pkx-evo > img, .pkx-evo > i { width:18px; height:18px; border-radius:5px; object-fit:cover; object-position:50% 45%; background:#eef6ff; font-style:normal; font-size:10px; display:grid; place-items:center; }
 .pkx-evo-cost { display:flex; align-items:center; }
 .pkx-evo-cost b { font-size:11px; font-weight:900; color:var(--ink); }
@@ -302,3 +301,71 @@ button.pkx-card:active { transform:scale(.96); }
 .pkm-world .pkm-final h2 { font-size:26px; background:linear-gradient(#f5c93f,#c99716); -webkit-background-clip:text; background-clip:text; color:transparent !important; }
 .pkx-evo-pick { display:block; width:min(30vw,120px); }
 .pkm-world .pkm-evolution-line { display:flex; align-items:center; justify-content:center; gap:8px; }
+
+/* ===== 手机竖屏：牌做短、阶级标签竖排在左侧，争取一屏放下全部牌 ===== */
+.pkx-bank-cell { display:flex; flex-direction:column; align-items:stretch; gap:2px; min-width:0; }
+.pkx-own { text-align:center; font-size:10px; color:#9fb8e2; white-space:nowrap; }
+.pkx-own b { font-size:12px; color:#fff; }
+.pkx-own em { font-style:normal; font-weight:900; color:var(--gold); margin-left:1px; }
+@media (max-width:699px) {
+  .pkx-mine { display:none; }
+  .pkx-players { padding:5px 8px 3px; }
+  .pkx-player { min-height:44px; padding:3px 9px; }
+  .pkx-player-meta b { font-size:17px; }
+  .pkx-board { padding:2px 6px 6px; }
+  .pkx-tier { display:grid; grid-template-columns:15px minmax(0,1fr); gap:3px; margin-bottom:5px; }
+  .pkx-tier > header { flex-direction:column; justify-content:center; align-items:center; padding:0; border-radius:6px; background:rgba(4,24,62,.55); }
+  .pkx-tier > header b { writing-mode:vertical-rl; font-size:11px; letter-spacing:.15em; }
+  .pkx-tier > header small { display:none; }
+  .pkx-row { gap:4px; }
+  .pkx-elite { gap:5px; }
+  .pkx-elite .pkx-tier { margin-bottom:0; }
+  .pkx-elite .pkx-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .pkx-card { border-width:2px; border-radius:8px; }
+  .pkx-top { height:22px; padding:0 2px 0 4px; }
+  .pkx-score { font-size:18px; -webkit-text-stroke-width:1.2px; }
+  .pkx-bonus .pkx-ball { width:18px; height:18px; }
+  .pkx-bonus .pkx-ball + .pkx-ball { margin-left:-5px; }
+  .pkx-evo > img, .pkx-evo > i { width:15px; height:15px; border-radius:4px; }
+  .pkx-evo-cost b { font-size:10px; }
+  .pkx-evo-cost .pkx-ball { width:11px; height:11px; }
+  .pkx-evo-arrow { display:none; }
+  .pkx-art { margin:0 2px; border-radius:5px; }
+  .pkx-cost { padding:2px 1px 1px; min-height:18px; gap:1px 2px; }
+  .pkx-cost-chip { height:16px; }
+  .pkx-cost-chip .pkx-ball { width:15px; height:15px; }
+  .pkx-cost-chip b { font-size:11px; }
+  .pkx-name { margin:0 2px 2px; padding:0 6px; font-size:10px; line-height:14px; }
+  .pkx-bottom { gap:4px; padding-top:5px; }
+  .pkx-bank { gap:4px; }
+  .pkx-bank-ball { min-height:44px; }
+  .pkx-bank-ball .pkx-ball { width:26px; height:26px; }
+  .pkx-dock { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 8px; }
+  .pkx-info { grid-column:1; min-height:44px; }
+  .pkx-links { grid-column:2; grid-row:1; flex-direction:column; align-items:flex-end; gap:0; }
+  .pkx-links .pkx-link { min-height:44px; font-size:12px; }
+  .pkx-actions, .pkx-err { grid-column:1 / -1; }
+}
+@media (max-width:699px) {
+  .pkx { --cw:clamp(64px, min(calc((100vw - 50px) / 4), calc((var(--pkm-visible-height, 100dvh) - 290px) / 4 - 62px)), 120px); }
+  .pkx-tier { grid-template-columns:15px auto; justify-content:center; }
+  .pkx-row { grid-template-columns:repeat(4, var(--cw)); align-items:start; }
+  .pkx-elite { display:flex; justify-content:center; gap:10px; }
+  .pkx-elite .pkx-row { grid-template-columns:var(--cw); }
+}
+@media (max-width:699px) {
+  .pkx { --cw:clamp(64px, min(calc((100vw - 50px) / 4), calc((var(--pkm-visible-height, 100dvh) - 300px) / 4 - 56px)), 120px); }
+  .pkx-cost { flex-wrap:nowrap; gap:2px; padding:2px 1px 1px; min-height:20px; }
+  .pkx-cost-chip { position:relative; height:19px; width:19px; padding:0; background:none; justify-content:center; }
+  .pkx-cost-chip .pkx-ball { width:18px; height:18px; }
+  .pkx-cost-chip b { position:absolute; right:-3px; bottom:-2px; min-width:12px; height:12px; padding:0 2px; border-radius:6px; background:#1a2a48; color:#fff;
+    font-size:9px; line-height:12px; text-align:center; box-shadow:0 0 0 1px #fff; }
+  .pkx-elite .pkx-row { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:var(--cw); }
+}
+@media (max-width:699px) {
+  .pkx-cost { flex-wrap:wrap; gap:1px 2px; }
+  .pkx-cost-chip { position:static; width:auto; height:17px; gap:0; }
+  .pkx-cost-chip b { position:static; order:0; min-width:0; height:auto; padding:0 1px 0 0; border-radius:0; background:none; box-shadow:none;
+    color:var(--ink); font-size:12px; line-height:17px; font-weight:900; }
+  .pkx-cost-chip .pkx-ball { width:15px; height:15px; }
+}
