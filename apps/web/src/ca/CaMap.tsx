@@ -16,7 +16,7 @@ const mid=(a:XY,b:XY)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note=""}:{board:readonly Site[];candidates:Point[];tokenSpots:Point[];ghost?:Site;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:string}){
  const [expanded,setExpanded]=useState(false),[pickIndex,setPickIndex]=useState(0);
  const panel=useRef<HTMLDialogElement>(null),expander=useRef<HTMLButtonElement>(null);
- useLayoutEffect(()=>{if(!expanded||!panel.current)return;const el=panel.current;el.showModal();return()=>{el.close();expander.current?.focus({preventScroll:true})}},[expanded]);
+ useLayoutEffect(()=>{if(!expanded||!panel.current)return;const el=panel.current;el.showModal();return()=>{el.close();requestAnimationFrame(()=>expander.current?.focus({preventScroll:true}))}},[expanded]);
  useEffect(()=>{setPickIndex(0)},[stage,showBoard]);
  const frame=useRef<HTMLDivElement>(null), svg=useRef<SVGSVGElement>(null), pointers=useRef(new Map<number,XY>()), drag=useRef<{start:XY;cam:Cam;pinch:number;anchor:XY}|null>(null),suppress=useRef(false);
  const [box,setBox]=useState({w:620,h:480}),[cam,setCam]=useState<Cam>(HOME);const current=useRef(cam);current.current=cam;
@@ -66,6 +66,6 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  function cycle(by:number){setCam(HOME);setPickIndex(index=>(index+by+ordered.length)%ordered.length)}
  return <dialog ref={panel} className="ca-immersive" aria-label="保护地大地图" onCancel={e=>{e.preventDefault();setExpanded(false)}}>
  <header><strong>{focusName}的保护地</strong><button type="button" onClick={()=>setExpanded(false)}>返回牌桌</button></header>{map}
- {action&&cursor&&<div className="ca-lens-choices"><button type="button" disabled={ordered.length<=1} onClick={()=>cycle(-1)} aria-label="上一个可选位置">上一格</button><button type="button" className="ca-primary" onClick={()=>hit(cursor,true)}>{stage==="tile"?"选这里拼地":"选这里安置"} · {pickIndex%ordered.length+1}/{ordered.length}</button><button type="button" disabled={ordered.length<=1} onClick={()=>cycle(1)} aria-label="下一个可选位置">下一格</button></div>}
+ {action&&cursor&&<div className="ca-lens-choices"><button type="button" disabled={ordered.length<=1} onClick={()=>cycle(-1)} aria-label="上一个可选位置">上一格</button><button type="button" className="ca-primary" onClick={()=>hit(cursor,true)}>{stage==="tile"?"选这里拼地":"选这里安置"}{ordered.length===1?<small>唯一落点 · {cursor.q}，{cursor.r}</small>:<> · {pickIndex%ordered.length+1}/{ordered.length}</>}</button><button type="button" disabled={ordered.length<=1} onClick={()=>cycle(1)} aria-label="下一个可选位置">下一格</button></div>}
  </dialog>;
 }
