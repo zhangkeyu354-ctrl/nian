@@ -1,5 +1,5 @@
 import type { CaAck, CaRoomView } from "../../../../packages/shared/src/ca-protocol.ts";
-import type { Animal, CaAction, Cell, Point } from "../../../../packages/shared/src/ca/types.ts";
+import type { Animal, CaAction, CaView, Cell, Point } from "../../../../packages/shared/src/ca/types.ts";
 import { placementEcho } from "./ca-placement-echo.ts";
 
 type AuxRoom = Pick<CaRoomView,"code"|"match"|"version"|"phase"|"me"|"seats"|"info">;
@@ -25,6 +25,14 @@ export function captureAuxPlacement(room:AuxRoom,focus:string,input:CaAction):Pe
  if(!ticket||ticket.afterMarket!==input.ticket.afterMarket||ticket.revision!==input.ticket.revision)return null;
  const pair=supply?.pairs.find(p=>p.tile.id===input.pairId);
  return pair?{...common,kind:input.type,tileId:pair.tile.id,animal:pair.animal,wildlifeAt:input.wildlifeAt}:null;
+}
+
+/** Setup map remounts after every reserve tile is taken; only the map at the
+ * precise ACK's setup stage may display this effect. Keep final setup ACKs
+ * in the main table's stage so the player who placed that tile still sees it. */
+export function auxPlacementStage(view:Pick<CaView,"landmarks"|"activeSeatId">|null|undefined):string {
+ const waiting=view?.landmarks?.setupTiles;
+ return waiting?JSON.stringify([view.activeSeatId,waiting.map(tile=>tile.id)]):"market";
 }
 
 /** A local accepted command, never the last public market receipt or a reconnect projection. */

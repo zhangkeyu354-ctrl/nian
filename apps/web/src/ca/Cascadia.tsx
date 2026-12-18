@@ -10,7 +10,7 @@ import { StewardBanner,StewardPanel } from "./CaSteward.tsx";
 import { Table } from "./CaTable.tsx";
 import { CaMap } from "./CaMap.tsx";
 import {useMotionSetting} from "./ca-motion.ts";
-import {captureAuxPlacement,confirmAuxPlacement} from "./ca-aux-placement-echo.ts";
+import {auxPlacementStage,captureAuxPlacement,confirmAuxPlacement} from "./ca-aux-placement-echo.ts";
 import type {CaAction} from "../../../../packages/shared/src/ca/types.ts";
 import type {PlacementEcho} from "./ca-placement-echo.ts";
 import {corridor} from "./ca-experience.ts";
@@ -100,14 +100,14 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
   ?r.code+":"+r.match+":"+focus:"";
  const auxScopeRef=useRef({key:auxScope});
  if(auxScopeRef.current.key!==auxScope)auxScopeRef.current={key:auxScope};
- const [aux,setAux]=useState<{scope:typeof auxScopeRef.current;feedback:PlacementEcho}|null>(null);
+ const [aux,setAux]=useState<{scope:typeof auxScopeRef.current;stage:string;feedback:PlacementEcho}|null>(null);
  useEffect(()=>{
   const hide=()=>{if(document.hidden){auxScopeRef.current={key:auxScopeRef.current.key};setAux(null)}};
   document.addEventListener("visibilitychange",hide);
   return()=>document.removeEventListener("visibilitychange",hide);
  },[]);
  useEffect(()=>{if(!aux)return;const id=setTimeout(()=>setAux(null),1100);return()=>clearTimeout(id)},[aux]);
- const auxFeedback=auxScope&&aux?.scope===auxScopeRef.current?aux.feedback:null;
+ const auxFeedback=auxScope&&aux?.scope===auxScopeRef.current&&aux.stage===auxPlacementStage(game)?aux.feedback:null;
  async function move(a:CaAction){
   if(!r)return false;
   const owner=auxScopeRef.current;
@@ -116,7 +116,7 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
   if(!res.ok)return false;
   if(intent&&auxScopeRef.current===owner&&!document.hidden){
    const feedback=confirmAuxPlacement(intent,res);
-   if(feedback)setAux({scope:owner,feedback});
+   if(feedback)setAux({scope:owner,stage:auxPlacementStage(res.snapshot?.info),feedback});
   }
   if(a.type==="setup-keystone"){cue();log(name(me?.id??"")+"拼好了一块原生地")}
   else if(a.type==="quick-place"){cue();log(name(me?.id??"")+"从个人供应补放了一组")}
