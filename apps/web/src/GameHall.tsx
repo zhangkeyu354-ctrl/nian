@@ -218,8 +218,8 @@ export function useFavorites() {
 
 declare const __HALL_COVER_V__: Record<string, string>;
 /** 封面地址带内容指纹：换了图地址就变，手机不会继续显示缓存的旧封面 */
-/** 打赏入口开关：爱发电创作者认证通过前先关闭（用户 2026-12-02），通过后改回 true 即可。 */
-const TIP_ENABLED = true;
+/** 打赏入口开关：用户 2026-12-18 要求先下架爱发电打赏，需要恢复时改回 true。 */
+const TIP_ENABLED = false;
 const coverUrl = (name: string) => {
   const v = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__[name] : undefined;
   return `/assets/hall/${name}.webp` + (v ? `?v=${v}` : "");
