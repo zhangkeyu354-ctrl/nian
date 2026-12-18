@@ -4,6 +4,8 @@ import {scoreGame,winningSeats} from './scoring.ts';
 import {eligibleLandmarks} from './landmark-scoring.ts';
 import {validateExpansionCatalog} from './landmark-catalog-validation.ts';
 import type {LandmarkExpansionCatalog,LandmarkView} from './landmark-types.ts';
+import {caScenario,configureCaScenario} from './scenario-catalog.ts';
+import {scoreScenario} from './scenario-scoring.ts';
 export * from './types.ts';
 export {frontier,edge,DIRECTIONS} from './hex.ts';
 export {eligibleLandmarks,corridorGroups,scoreLandmarks} from './landmark-scoring.ts';
@@ -83,6 +85,11 @@ function dealMarket(s:CaState,rng:Random):void{
 export function createGame(
   seatIds:string[],config:CaConfig,catalog:Catalog,rng:Random=Math.random,expansionCatalog?:LandmarkExpansionCatalog,
 ):CaState{
+  const scenario=caScenario(config?.scenarioId);
+  if(config?.scenarioId!==undefined){
+    if(!scenario)throw Error('未找到该官方剧本');
+    config=configureCaScenario(scenario);
+  }
   if(!config||!isCaMode(config.mode)||
      [config.familyMajority,config.landmarks,config.expansionTiles,config.expansionWildlife]
        .some(value=>value!==undefined&&typeof value!=='boolean')) reject('玩法设置无效');
@@ -123,14 +130,24 @@ export function createGame(
     }
     deck=shuffled([...deck,...revealButReturn],rng);
     const n=seatIds.length;
+    const fixed=scenario?.landmarkCards;
+    const offers=HABITATS.flatMap(h=>{
+      const available=expansionCatalog.cards.filter(c=>c.habitat===h);
+      if(!fixed)return shuffled(available,rng).slice(0,Math.max(2,n));
+      return fixed[h].map(l=>{
+        const target=available.find(c=>c.letter===l);
+        if(!target)throw Error('剧本指定地标卡缺失');
+        return target;
+      });
+    });
     landmarks={firstSeatId:seatIds[first],setupTiles:extra,
-      offers:HABITATS.flatMap(h=>shuffled(expansionCatalog.cards.filter(c=>c.habitat===h),rng).slice(0,Math.max(2,n))),
+      offers,
       tokens:Object.fromEntries(HABITATS.map(h=>[h,n])) as LandmarkView['tokens']};
   }
   const s:CaState={phase:'playing',activeSeatId:seatIds[landmarks?(first+seatIds.length-1)%seatIds.length:first],turn:1,
     market:[],mode:config.mode,cards,familyMajority:config.mode==='standard'||(config.familyMajority??true),
     players:seatIds.map((seatId,i)=>({seatId,nature:0,turns:0,board:starters[i].cells.map(c=>({...structuredClone(c),animal:null}))})),
-    results:null,winners:[],deck:structuredClone(deck),bag:ANIMALS.flatMap(a=>Array<Animal>(hasExpandedTiles?27:20).fill(a)),
+    results:null,winners:[],...(scenario?{scenarioId:scenario.id}:{}),deck:structuredClone(deck),bag:ANIMALS.flatMap(a=>Array<Animal>(hasExpandedTiles?27:20).fill(a)),
     retiring:{animals:[],tiles:[]},tripleUsed:false,
     ...(landmarks?{landmarks:structuredClone(landmarks)}:{}),
     ...(hasExpandedTiles?{expansionTiles:true as const}:{}),
@@ -139,8 +156,15 @@ export function createGame(
   return s;
 }
 export function publicView(s:CaState):CaView{
-  const {phase,activeSeatId,turn,market,players,mode,cards,familyMajority,results,winners,landmarks,expansionTiles,expansionWildlife}=s;
+  const {phase,activeSeatId,turn,market,players,mode,cards,familyMajority,results,winners,landmarks,expansionTiles,expansionWildlife,scenarioId}=s;
+  const scenario=caScenario(scenarioId);
+  const scenarioResults=phase==='ended'&&scenario&&results?results.map(score=>{
+    const board=players.find(p=>p.seatId===score.seatId)?.board;
+    if(!board)throw Error('剧本结算缺少对应地图');
+    return scoreScenario(scenario,board,score);
+  }):undefined;
   return structuredClone({phase,activeSeatId,turn,market,players,mode,cards,familyMajority,results,winners,
+    ...(scenarioId?{scenarioId}:{}),...(scenarioResults?{scenarioResults}:{}),
     canClearTriple:phase==='playing'&&!s.tripleUsed&&trio(s).length===3,
     ...(landmarks?{landmarks}:{}),...(expansionTiles?{expansionTiles}:{}),...(expansionWildlife?{expansionWildlife}:{})});
 }
@@ -191,7 +215,8 @@ export function applyAction(old:CaState,seatId:string,action:CaAction,rng:Random
     if(!card||!s.landmarks) throw Error('这张地标卡不可领取：请核对新连片、地形、库存和先前的地标');
     cell.landmark=card;
     s.landmarks.tokens[card.habitat]--;
-    s.landmarks.offers=s.landmarks.offers.filter(c=>c.id!==card.id);
+    // p9: in Landmarks scenarios 11–20 each player may choose the same printed card.
+    if(!caScenario(s.scenarioId)?.landmarkCards)s.landmarks.offers=s.landmarks.offers.filter(c=>c.id!==card.id);
   }
   player.board.push(cell);
   if(tileIndex!==tokenIndex) player.nature--;

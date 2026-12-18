@@ -5,9 +5,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
-  ANIMALS, BASE_LETTERS, LETTERS, isCaMode, applyAction, chooseCaAutoAction, createGame, publicView, validateCatalog, validateExpansionCatalog,
+  ANIMALS, HABITATS, BASE_LETTERS, LETTERS, isCaMode, applyAction, chooseCaAutoAction, createGame, publicView, validateCatalog, validateExpansionCatalog,
   type CaAction, type CaConfig, type CaState, type CaView, type Catalog,
 } from "../../../packages/shared/src/ca/engine.ts";
+import { caScenario, configureCaScenario } from "../../../packages/shared/src/ca/scenario-catalog.ts";
 import type { LandmarkExpansionCatalog } from "../../../packages/shared/src/ca/landmark-types.ts";
 import {
   CA_EVENTS as E, CA_LIMITS, CA_EXPANSION_MAX, CA_OFFLINE_MS, CA_VOTE_MS, CA_ONLINE_REPLY_MS,
@@ -72,7 +73,12 @@ const credentials = (p: Player) => {
 function configFrom(raw: unknown): CaConfig {
   const flags = ["landmarks", "expansionTiles", "expansionWildlife"] as const;
   need(object(raw) && isCaMode(raw.mode) &&
-    Object.keys(raw).every(k => ["mode", "cards", "familyMajority", ...flags].includes(k)), "玩法设置无效");
+    Object.keys(raw).every(k => ["mode", "cards", "familyMajority", "scenarioId", ...flags].includes(k)), "玩法设置无效");
+  if(raw.scenarioId !== undefined){
+    const scenario=caScenario(raw.scenarioId);
+    need(scenario,"未找到该官方剧本");
+    return configureCaScenario(scenario);
+  }
   need(flags.every(k => raw[k] === undefined || typeof raw[k] === "boolean"), "扩展玩法设置无效");
   need(raw.familyMajority === undefined || typeof raw.familyMajority === "boolean", "多数奖励选项无效");
   need(raw.mode !== "intermediate" || raw.expansionWildlife !== true, "中级玩法只用同一张动物计分卡");
@@ -147,7 +153,7 @@ function validate(file: File, code: string) {
   if (file.state !== null) {
     const view = publicView(file.state);
     // The engine may randomise player order. Match IDs, never use engine array indices as room seats.
-    need(view && ps.length >= 1 && view.players.length === ps.length &&
+    need(view && view.scenarioId === file.config.scenarioId && ps.length >= 1 && view.players.length === ps.length &&
       new Set(view.players.map(p => p.seatId)).size === ps.length &&
       view.players.every(p => ps.some(s => s.id === p.seatId)) &&
       (view.phase === "ended" ? view.activeSeatId === null && view.results?.length === ps.length :
@@ -635,11 +641,17 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
     const expanded = usesExpansionStock(cfg), landmarks = cfg.landmarks === true, waiting = s.landmarks?.setupTiles;
     if (!catalog || (expanded && !expansion.catalog) || (cfg.expansionWildlife && !expansion.wildlife) ||
         !!s.landmarks !== landmarks || !!s.expansionTiles !== expanded || !!s.expansionWildlife !== !!cfg.expansionWildlife ||
-        s.mode !== cfg.mode || (landmarks && waiting === undefined) ||
+        s.mode !== cfg.mode || s.scenarioId!==cfg.scenarioId || (landmarks && waiting === undefined) ||
         (waiting != null && !Array.isArray(waiting)) ||
         !Array.isArray(s.deck) || !Array.isArray(s.bag) || !Array.isArray(s.market) ||
         !Array.isArray(s.retiring?.animals) || !Array.isArray(s.retiring?.tiles) || !Array.isArray(s.players) ||
         s.market.length !== (s.phase === "ended" || waiting != null ? 0 : 4)) return false;
+    const scenario=caScenario(cfg.scenarioId);
+    if(scenario&&(ANIMALS.some(a=>s.cards[a]!==scenario.cards[a])||s.familyMajority!==true))return false;
+    const fixed=scenario?.landmarkCards;
+    if(fixed&&(!s.landmarks||s.landmarks.offers.length!==10||HABITATS.some(h=>
+      s.landmarks!.offers.filter(c=>c.habitat===h).map(c=>c.letter).sort().join("")!==[...fixed[h]].sort().join("")
+    )))return false;
     if (waiting != null && (s.phase !== "playing" || s.turn !== 1 || !waiting.length || !waiting.every(t => t.keystone))) return false;
     const allowed = new Set([
       ...catalog.tiles,

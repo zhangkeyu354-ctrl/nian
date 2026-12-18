@@ -2,12 +2,14 @@ import { useId } from "react";
 import { CA_EXPANSION_MAX, CA_LIMITS } from "../../../../packages/shared/src/ca-protocol.ts";
 import { ANIMALS, BASE_LETTERS, LETTERS, type CaConfig } from "../../../../packages/shared/src/ca/types.ts";
 import { CA_MODE_LABELS } from "../../../../packages/shared/src/ca/scoring-reference.ts";
+import { caScenario, configureCaScenario, scenarioTitle, type CaScenario } from "../../../../packages/shared/src/ca/scenario-catalog.ts";
+import { ScenarioSelection, ScenarioTargets } from "./CaScenarioUi.tsx";
 import { fauna } from "./ca-art.tsx";
 import "./ca-room-settings.css";
 
 export const CA_DEFAULT_CONFIG: CaConfig = { mode: "standard" };
 export const caSeatsFor = (v: CaConfig) => v.landmarks || v.expansionTiles ? CA_EXPANSION_MAX : CA_LIMITS.max;
-export const caModeLabel = (v: CaConfig) => CA_MODE_LABELS[v.mode]
+export const caModeLabel = (v: CaConfig) => (v.scenarioId && caScenario(v.scenarioId) ? scenarioTitle(caScenario(v.scenarioId)!) : CA_MODE_LABELS[v.mode])
   + (v.landmarks ? " · 地标扩展" : v.expansionTiles ? " · 扩展地块" : "")
   + (v.mode === "standard" && v.expansionWildlife ? " · 扩展动物卡" : "");
 
@@ -23,6 +25,7 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
     expansionReady: boolean; expansionWildlifeReady: boolean;
     expansionNotice?: string; expansionWildlifeNotice?: string;
 }) {
+  const scenario = caScenario(value.scenarioId);
   const letters = value.expansionWildlife ? LETTERS : BASE_LETTERS;
   const lockTiles = seated > CA_LIMITS.max;
   const group = useId();
@@ -42,7 +45,18 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
     }
     change({ ...value, expansionWildlife: enabled, cards });
   }
+  const outOfScope=(s:CaScenario)=>s.edition==="base"?lockTiles:!expansionReady||!expansionWildlifeReady;
+  function chooseScenario(id:string) {
+    if(!id){change(lockTiles?{...CA_DEFAULT_CONFIG,expansionTiles:true}:{...CA_DEFAULT_CONFIG});return;}
+    const next=caScenario(id);
+    if(next&&!next.checkRequired&&!outOfScope(next))change(configureCaScenario(next));
+  }
   return <fieldset className="ca-room-settings" disabled={disabled} aria-label="卡斯卡迪亚玩法设置">
+    <ScenarioSelection selected={scenario?.id} choose={chooseScenario} outOfScope={outOfScope}/>
+    {scenario ? <>
+      <ScenarioTargets scenario={scenario} record/>
+      <div className="ca-rs-cap"><b>本桌 {caSeatsFor(value)} 席</b><span>动物计分卡已由剧本指定{value.landmarks?" · 同一地标卡可由不同玩家选取":""}</span></div>
+    </> : <>
     <div className="ca-rs-modes" role="group" aria-label="怎么计分">
       <button type="button" data-ca-mode="standard" aria-label="标准玩法" aria-describedby={group+"-standard"} aria-pressed={value.mode === "standard"} onClick={() => chooseMode("standard")}>
         <b>标准玩法</b><small id={group+"-standard"}>每种动物用自己的计分卡</small>
@@ -83,6 +97,7 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
           }}>{letters.map(letter => <option key={letter} value={letter}>{letter} 卡</option>)}</select></label>)}
         </div>
       </details>
+    </>}
     </>}
   </fieldset>;
 }

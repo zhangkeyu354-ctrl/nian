@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { CARD_TEXT, CA_MODE_LABELS, GROUPED_SCORING_TEXT } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import { ANIMALS, HABITATS, type CaView, type Cell, type Habitat, type Score } from "../../../../packages/shared/src/ca/types.ts";
+import {caScenario,scenarioTitle} from "../../../../packages/shared/src/ca/scenario-catalog.ts";
+import {MyScenarioRecord,ScenarioChecks} from "./CaScenarioUi.tsx";
 import { AnimalIcon, Cone, ParkArt, fauna, ink, lands } from "./ca-art.tsx";
 import { corridorCredit, describeLandmark, marginDetail, observeWildlife, parts, standings, strongest } from "./ca-score-story.ts";
 import "./ca-result.css";
@@ -124,9 +126,11 @@ function ScoreDetail({ score, board, view, name, map }: {
   score: Score; board: Cell[] | undefined; view: CaView; name: string; map: Props["map"];
 }) {
   const totals = parts(score);
+  const scenarioResult=view.scenarioResults?.find(s=>s.seatId===score.seatId);
   const groupedText = view.mode === "standard" ? null : GROUPED_SCORING_TEXT[view.mode];
   const hasLandmarks = !!view.landmarks || score.landmarks !== undefined || score.corridorBonuses !== undefined;
   return <div className="ca-result-detail">
+    {scenarioResult&&<ScenarioChecks result={scenarioResult}/>}
     {hasLandmarks && <LandmarkDetails score={score} board={board} />}
     <div className="ca-result-explain">
       <section className="ca-result-wildlife" aria-label="动物计分">
@@ -193,6 +197,9 @@ function ScoreDetail({ score, board, view, name, map }: {
 
 export function Results({ view, mySeatId, name, replay, host, party, pending, map, motion, lastPlay }: Props) {
   const rows = standings(view);
+  const scenario=caScenario(view.scenarioId);
+  const challenge=view.scenarioResults?.find(r=>r.seatId===mySeatId);
+  const challengeScore=challenge&&rows.find(r=>r.score.seatId===challenge.seatId)?.score.total;
   const mine = rows.length > 1 && mySeatId ? rows.find(row => row.score.seatId === mySeatId) : undefined;
   const myRank = mine ? (mine.tied ? "你并列第 " : "你第 ") + mine.rank + " 名" : "";
   const personalDetailId = useId();
@@ -230,7 +237,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
         <ParkArt className="ca-chronicle-art" />
         <div>
           <small className="ca-result-kicker">
-            保护地战报 · {CA_MODE_LABELS[view.mode]}{view.landmarks ? " · 地标" : ""}
+            保护地战报 · {scenario?scenarioTitle(scenario):CA_MODE_LABELS[view.mode]}{!scenario&&view.landmarks ? " · 地标" : ""}
           </small>
           <h1>{story.title}</h1>
           <p className="ca-result-recap">{story.recap}</p>
@@ -245,6 +252,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
         <span className="ca-result-self-action">查看我的明细 <Chevron right /></span>
       </button>}
     </div>
+    {scenario&&challenge&&typeof challengeScore==="number"&&<MyScenarioRecord key={scenario.id} id={scenario.id} passed={challenge.passed} points={challengeScore}/>}
     <div className="ca-result-label">
       <div>
         <h2 ref={revealHeading} tabIndex={-1}>{rows.length === 1 ? "最终得分" : "最终名次"}</h2><small>展开一行，看得分的来处</small>
@@ -268,7 +276,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
           <summary>
             <span className="ca-result-rank">{rows.length === 1 ? "单人" : (row.tied ? "并列 " : "第 ") + row.rank + " 名"}</span>
             <span className="ca-result-person"><b>{label}</b>
-              <small>{champion ? "优胜 · " : ""}{top.label}{top.keys.length > 1 ? "各" : ""} {top.points} 分</small>
+              <small>{champion ? "优胜 · " : ""}{view.scenarioResults?.some(r=>r.seatId===score.seatId&&r.passed)?"剧本通过 · ":""}{top.label}{top.keys.length > 1 ? "各" : ""} {top.points} 分</small>
             </span>
             <strong className="ca-result-score">{score.total} <small>分</small></strong>
             <Chevron />

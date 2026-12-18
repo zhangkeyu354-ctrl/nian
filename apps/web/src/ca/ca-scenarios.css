@@ -1,0 +1,10 @@
+.ca-scenario-picker,.ca-scenario-targets,.ca-scenario-own{display:grid;gap:5px;margin:0;padding:6px 8px;border-inline-start:2px solid #9b9e76;background:#94814f13;color:inherit}
+.ca-scenario-picker summary{cursor:pointer;min-height:44px;align-content:center;font-weight:690}
+.ca-scenario-picker summary small,.ca-scenario-own small{display:block;margin:2px 0 0}
+.ca-scenario-picker label{display:grid;gap:3px}
+.ca-scenario-picker select{max-width:100%;min-height:44px;width:100%;border-radius:6px;font:inherit}
+.ca-scenario-picker ul,.ca-scenario-targets ul{margin:0;padding-inline-start:19px}
+.ca-scenario-picker li,.ca-scenario-targets li{font-size:.86em;line-height:1.4;margin:2px 0}
+.ca-scenario-targets li small{display:block;color:inherit;opacity:.86}
+.ca-scenario-targets a{justify-self:start;font-size:.82em;text-decoration:underline;text-underline-offset:3px;padding:10px 4px;min-height:44px;align-content:center}
+.ca-scenario-own{margin:8px 0}

@@ -135,6 +135,31 @@ describe("卡斯卡迪亚 · 真实协议 / 保存 / 人机", () => {
     expect(v.phase).toBe("waiting"); expect(v.config).toEqual(options);
   });
 
+  it("本体官方剧本双人走完，服务器锁实际卡面、保留挑战结果与复开选项", async () => {
+    const { dial } = await lab(), h = await dial(), g = await dial();
+    const hp = await create(h), gp = await claim(g, hp.code, "星河");
+    expect((await act(h, hp, { type: "SET_CONFIG", options: { mode: "standard", scenarioId: "base-11" } })).ok).toBe(false);
+    let v = ok(await act(h, hp, { type: "SET_CONFIG", options: { mode: "family", scenarioId: "base-7", cards: { hawk: "A" }, familyMajority: false } })).snapshot!;
+    expect(v.config).toEqual({mode:"standard",scenarioId:"base-7",cards:{bear:"B",elk:"C",salmon:"C",hawk:"D",fox:"C"}});
+    v = ok(await act(h, hp, { type: "START" })).snapshot!;
+    expect(v.info?.scenarioId).toBe("base-7");
+    expect(v.info?.familyMajority).toBe(true);
+    for(let i=0;i<40;i++){
+      const turn=v.info!,host=turn.activeSeatId===hp.playerId;
+      v=ok(await act(host?h:g,host?hp:gp,{type:"ACT",input:chooseAutoAction(turn)})).snapshot!;
+    }
+    expect(v.phase).toBe("finished");
+    const hv=await view(h,hp),gv=await view(g,gp);
+    expect(hv.info?.scenarioResults).toEqual(gv.info?.scenarioResults);
+    expect(hv.info?.scenarioResults).toHaveLength(2);
+    for(const check of hv.info!.scenarioResults!){
+      expect(check.checks).toHaveLength(2);
+      expect(check.passed).toBe(check.checks.every(x=>x.met));
+    }
+    v=ok(await act(h,hp,{type:"REMATCH"})).snapshot!;
+    expect(v.config.scenarioId).toBe("base-7");
+  });
+
   it("一至四席范围、机器人能让位、候场转主/移离线/解散", async () => {
     const { ca, dial } = await lab(), h = await dial(), g = await dial();
     const p = await create(h); for (let i = 0; i < 3; i++) ok(await act(h, p, { type: "ADD_BOT" }));
