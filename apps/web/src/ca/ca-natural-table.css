@@ -1,0 +1,224 @@
+/* One continuous, quiet tabletop. The only enclosed object is the shared supply tray. */
+.ca-desk.ca-natural-table {
+  --ca-mat:#e9dfc4;
+  --ca-wood:#513b2e;
+  --ca-felt-focus:#785945;
+  --ca-twilight:#234b3d;
+  background-color:var(--ca-mat);
+}
+.ca-natural-table > .ca-map {border:0;border-radius:0;background:none;isolation:isolate}
+.ca-natural-table > .ca-map::before {display:none}
+.ca-natural-table .ca-map-head {padding:5px 7px;gap:5px}
+.ca-natural-table .ca-map-head small {display:none}
+.ca-natural-table .ca-map-head strong {font-weight:740;color:#355240}
+.ca-natural-table .ca-map-head > span {color:#52604c}
+.ca-natural-table .ca-north {color:#52634e}
+.ca-natural-table .ca-map-foot {border:0;background:none}
+.ca-natural-table .ca-tools {border:0;border-radius:0;background:none;gap:0}
+.ca-world .ca-natural-table .ca-tools button {min-height:44px;min-width:44px;border:0;border-radius:50%;background:#f6edd277}
+.ca-world .ca-natural-table .ca-tools button:hover:not(:disabled) {background:#f5efd9}
+.ca-world .ca-natural-table .ca-tools button:disabled {color:#807c67;background:transparent}
+.ca-natural-table .ca-map-frame .ca-vacancy {fill:#f5ead3;fill-opacity:.35;stroke:#6d765a;stroke-opacity:.8;stroke-width:1.1;stroke-dasharray:4 5}
+.ca-natural-table .ca-map-frame g:hover > .ca-vacancy {fill:#e6bc77;fill-opacity:.68;stroke-opacity:1}
+.ca-natural-table .ca-map-frame .ca-halo {stroke:#ad6938;stroke-width:2.3}
+.ca-natural-table .ca-map-frame .ca-corridor-outline {stroke:#fff4cc;stroke-width:2.7;paint-order:stroke}
+.ca-natural-table > .ca-field.ca-mapfirst-field {background:none;border:0;border-radius:0;padding:0;gap:8px;scrollbar-gutter:auto}
+.ca-natural-table .ca-ridge-head {gap:5px;flex:none;padding-inline:2px}
+.ca-natural-table .ca-ridge-heading {color:#786344;font-weight:780;letter-spacing:.09em}
+.ca-natural-table .ca-ridge-step .ca-instruction {gap:5px}
+.ca-natural-table .ca-ridge-step .ca-instruction > span {color:#8b4e32}
+.ca-natural-table .ca-ridge-step .ca-instruction > strong {color:#284637;font-weight:730}
+.ca-natural-table .ca-ridge-reference {gap:2px}
+.ca-world .ca-natural-table .ca-ridge-reference button {
+  border:0;border-radius:18px;background:transparent;color:#365241;padding-inline:7px!important;text-decoration:underline;text-underline-offset:3px;
+}
+.ca-world .ca-natural-table .ca-ridge-reference button[data-ready] {color:#773e25;background:#f4dfad;text-decoration:none}
+.ca-world .ca-natural-table .ca-ridge-reference button:hover:not(:disabled) {background:#f5eacc}
+.ca-natural-table .ca-ridge-market {
+  position:relative;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;
+  border-radius:14px;padding:5px 5px 8px;margin:0;
+  background:var(--ca-wood);
+  box-shadow:inset 0 1px #9a7b5b,inset 0 -4px #38281f,0 2px 3px #39301d30;
+}
+.ca-natural-table .ca-field .ca-ridge-market .ca-offer {
+  height:87px;grid-template-rows:minmax(0,1fr) auto;gap:0 2px;padding:2px 3px 3px;
+  border:0;border-radius:8px;box-shadow:none;background:transparent;color:#f6edd5;
+}
+.ca-natural-table .ca-field .ca-ridge-market .ca-offer:disabled:not([data-picked]) {background:transparent;color:#f2e5c6;opacity:1}
+.ca-natural-table .ca-field .ca-ridge-market .ca-offer:hover:not(:disabled) {background:#644737}
+.ca-natural-table .ca-field .ca-ridge-market .ca-offer[data-picked] {background:var(--ca-felt-focus);box-shadow:none}
+.ca-natural-table .ca-ridge-market .ca-offer[data-picked]::after {content:"";position:absolute;bottom:3px;left:26%;right:26%;height:1.5px;border-radius:4px;background:#d99c5d}
+.ca-natural-table .ca-ridge-market .ca-offer-tile {width:47px;height:49px;filter:drop-shadow(0 2px 1px #21180f55)}
+.ca-natural-table .ca-ridge-market .ca-offer-animal {width:22px;height:22px;filter:drop-shadow(0 1px 1px #21180f54)}
+.ca-natural-table .ca-ridge-market [data-ca-market-tile],.ca-natural-table .ca-ridge-market [data-ca-market-animal] {outline:0}
+.ca-natural-table .ca-ridge-market .ca-ridge-caption {padding-bottom:1px;gap:1px;min-height:20px}
+.ca-natural-table .ca-ridge-market .ca-ridge-caption > span {color:#e6d7b4;font-size:9px}
+.ca-natural-table .ca-ridge-market .ca-ridge-caption > b {color:#fff3d9;font-size:11px}
+.ca-natural-table .ca-ridge-action {min-height:50px;padding:0;margin-top:0;border:0;border-radius:0;background:none}
+.ca-world .ca-natural-table .ca-ridge-action :is(.ca-actions,.ca-options) button:not(.ca-primary) {border:0;background:none;border-radius:20px;color:#315040}
+.ca-world .ca-natural-table .ca-ridge-action :is(.ca-actions,.ca-options) button:not(.ca-primary):hover:not(:disabled) {background:#f5eacf}
+.ca-world .ca-natural-table .ca-ridge-action button.ca-primary {background:#285140;border:0;border-radius:22px;padding-inline:13px;box-shadow:inset 0 -2px #153e31}
+.ca-world .ca-natural-table .ca-ridge-action button.ca-primary:disabled {background:#d4c9ac;box-shadow:none;color:#635e4c}
+.ca-natural-table .ca-ridge-action > small,.ca-natural-table .ca-ridge-action .ca-options > span {color:#62634d;padding-inline:6px}
+.ca-score-slip {display:none}
+.ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-top {border-bottom:0}
+.ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players {background:#e5d8b8;border:0;gap:4px}
+.ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players button {border-color:transparent;box-shadow:none;border-radius:22px}
+.ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players button[aria-pressed=true] {background:#f3e9cb}
+.ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players button[data-turn=true]::before {content:"";width:5px;height:5px;flex:none;border-radius:50%;background:#ac6037}
+@media (min-width:850px) and (min-height:560px) {
+  .ca-desk.ca-natural-table {grid-template-columns:minmax(0,1fr) clamp(303px,28vw,365px);gap:18px;padding-top:12px}
+  .ca-natural-table > .ca-field.ca-mapfirst-field {padding:4px 0 2px;gap:11px}
+  .ca-natural-table .ca-ridge-head {min-height:45px}
+  .ca-natural-table .ca-ridge-market {padding:7px 6px 9px;gap:4px}
+  .ca-natural-table .ca-field .ca-ridge-market .ca-offer {height:89px}
+  .ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players {padding:3px clamp(12px,2vw,30px);gap:8px}
+  .ca-world[data-phase=playing]:has(>.ca-natural-table) > .ca-players button {flex:0 1 158px}
+  .ca-score-slip {
+    display:block;margin:6px 1px 3px;padding:12px 11px 7px 14px;
+    background:#f3e8cb;color:#3d4c3e;
+    border-inline-start:2px solid #bd9b6a;border-block-end:1px solid #d6c598;
+    border-radius:2px 10px 3px 2px;
+  }
+  .ca-score-slip > header {display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .ca-world .ca-score-slip h2 {font-family:Georgia,"Noto Serif CJK SC","Songti SC",serif;font-size:18px;line-height:1.18;color:#354636;font-weight:800}
+  .ca-score-slip > header > span {color:#6d624a;font-size:11px;font-weight:700}
+  .ca-score-slip ul {list-style:none;margin:6px 0 0;padding:0;display:grid;gap:0}
+  .ca-score-slip li {display:grid;grid-template-columns:20px 46px minmax(0,1fr);align-items:baseline;gap:5px;padding:6px 0;border-block-start:1px solid #d9cda7}
+  .ca-score-slip li[data-current] {color:#543b24}
+  .ca-score-slip li[data-current] > strong {text-decoration:underline;text-underline-offset:2px}
+  .ca-score-slip svg {width:20px;height:17px;align-self:start}
+  .ca-score-slip strong {font-size:12px;line-height:1.3}
+  .ca-world .ca-score-slip strong small {font-size:10px;color:#844b2d}
+  .ca-world .ca-score-slip p {font-size:11px;color:#415144;line-height:1.4}
+  .ca-score-slip > p {padding-block:8px}
+}
+@media (max-width:690px) and (orientation:portrait) {
+  .ca-natural-table > .ca-field.ca-mapfirst-field {padding:0 3px 2px;gap:4px}
+  .ca-natural-table .ca-ridge-step .ca-instruction > span {display:none}
+  .ca-natural-table .ca-ridge-step .ca-instruction > strong {font-size:13px}
+  .ca-natural-table .ca-ridge-market {padding:4px 4px 7px}
+  .ca-natural-table .ca-field .ca-ridge-market .ca-offer {height:77px}
+  .ca-natural-table .ca-ridge-market .ca-offer-tile {width:45px;height:48px}
+  .ca-natural-table .ca-ridge-market .ca-offer-animal {width:21px;height:21px}
+}
+@media (max-width:690px) and (max-height:700px) and (orientation:portrait) {
+  .ca-natural-table .ca-field .ca-ridge-market .ca-offer {height:67px}
+  .ca-natural-table .ca-ridge-market .ca-offer-tile {width:40px;height:42px}
+  .ca-natural-table .ca-ridge-market .ca-offer-animal {width:19px;height:19px}
+  .ca-natural-table .ca-ridge-action {min-height:46px}
+}
+@media (orientation:landscape) and (max-height:540px) {
+  .ca-natural-table .ca-ridge-market {grid-template-columns:repeat(2,minmax(0,1fr));border-radius:9px;padding:3px 4px 6px}
+  .ca-natural-table .ca-field .ca-ridge-market .ca-offer {height:57px}
+  .ca-natural-table .ca-ridge-market .ca-offer-tile {width:36px;height:36px}
+  .ca-natural-table .ca-ridge-market .ca-offer-animal {width:21px;height:21px}
+  .ca-natural-table .ca-ridge-action {min-height:44px}
+}
+
+.ca-natural-table .ca-offer-tile svg,.ca-natural-table .ca-offer-animal svg,
+.ca-natural-table [data-ca-ghost] [data-ca-piece-face] {transform-box:fill-box;transform-origin:center}
+.ca-natural-table .ca-offer[data-picked=terrain] [data-ca-market-tile],
+.ca-natural-table .ca-offer[data-picked=both] [data-ca-market-tile],
+.ca-natural-table [data-ca-market-animal] {translate:0 -2px}
+.ca-live-stitches {pointer-events:none}
+.ca-live-stitch-bed,.ca-live-stitch-ink {fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ca-live-stitch-bed {stroke:#513a2b;stroke-width:3.6;opacity:.78}
+.ca-live-stitch-ink {stroke:#fff1b9;stroke-width:1.85}
+.ca-live-stitch-note rect {fill:#f9ebc2;stroke:#82674b;stroke-width:.75}
+.ca-live-stitch-note text {fill:#443825;font:750 11px system-ui,sans-serif}
+@media (prefers-reduced-motion:no-preference) {
+ .ca-world[data-motion=on] .ca-live-stitches[data-run] .ca-live-stitch-ink {
+  animation:ca-stitch-draw .14s ease-out backwards;
+ }
+ @keyframes ca-stitch-draw {from{stroke-dasharray:0 32;opacity:.35}to{stroke-dasharray:32 32;opacity:1}}
+}
+
+/* Bypass the former wide-card rule so the fourth physical token stays inside the tray. */
+.ca-natural-table .ca-ridge-market :is(.ca-offer-animal,.ca-offer-tile) > svg {width:100%;height:100%}
+.ca-natural-table .ca-map-frame .ca-vacancy {stroke-dasharray:3 5;stroke-opacity:.62;fill-opacity:.24}
+
+/* Light leaks through the uncovered paper; the only rim comes from the real hex footprint. */
+.ca-natural-table .ca-map-head strong {font-family:Georgia,"Noto Serif CJK SC","Songti SC",serif}
+.ca-table-footprint {fill:none;stroke:#8a7959;stroke-width:4.6;stroke-linecap:round;opacity:.22}
+.ca-table-trial-edge {stroke:#fff2cd;stroke-width:1.35;stroke-linejoin:round;pointer-events:none}
+.ca-natural-table .ca-ridge-market {gap:5px}
+.ca-natural-table .ca-ridge-market .ca-offer[data-picked]::after {
+  left:auto;bottom:auto;top:5px;right:4px;width:5px;height:8px;border-radius:0;
+  border-right:1.6px solid #ffddaf;border-bottom:1.6px solid #ffddaf;background:none;transform:rotate(42deg);
+}
+.ca-natural-table .ca-ridge-market :is([data-ca-market-tile],[data-ca-market-animal]) svg {
+  filter:drop-shadow(0 -1px 0 #d5b78a99) drop-shadow(0 2px 1px #24180f88);
+}
+@media(max-width:690px) and (orientation:portrait) {
+ .ca-natural-table .ca-ridge-market {gap:3px}
+ .ca-natural-table .ca-map-head strong {font-size:15px}
+}
+
+/* Near table: physical pieces and the reserve share a shallow reading distance.
+   Avoid a map panel or a permanent grid; the changing board supplies its contour. */
+.ca-desk.ca-natural-table {
+ background:radial-gradient(ellipse at 45% 51%,#f5ecd1 2%,#eee4c8 52%,#e5d9bc 100%);
+}
+.ca-natural-table > .ca-map > .ca-map-foot {padding:1px 6px 2px}
+.ca-natural-table .ca-tools {
+ background:#f6ecd33f;box-shadow:inset 0 1px #fffbec79;border-radius:23px;
+}
+.ca-world .ca-natural-table .ca-tools button {background:none}
+.ca-world .ca-natural-table .ca-tools button:not(:disabled):hover {background:#f8f0d9}
+.ca-natural-table .ca-table-footprint {stroke:#796643;stroke-width:5;opacity:.25}
+.ca-natural-table .ca-ridge-market {
+ background:linear-gradient(180deg,#5b422f,#493529 64%,#3f2c23);
+ border-radius:13px;box-shadow:inset 0 1px #b28c65,inset 0 -5px #33241c,0 2px 3px #43301946;
+}
+.ca-natural-table .ca-field .ca-ridge-market .ca-offer[data-picked=both] {background:#755540}
+.ca-natural-table .ca-ridge-market .ca-ridge-caption > b {font-weight:770}
+@media (max-width:690px) and (orientation:portrait) {
+ .ca-desk.ca-natural-table {
+  background:radial-gradient(ellipse at 50% 58%,#f6ebcf 1%,#ede1c3 56%,#e2d8bb 100%);
+ }
+ .ca-natural-table .ca-ridge-market {gap:4px;padding:5px 5px 8px}
+ .ca-natural-table .ca-field .ca-ridge-market .ca-offer {
+  height:104px;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) 30px;
+  gap:0 4px;padding:2px 3px 2px;text-align:left;align-content:center;
+ }
+ .ca-natural-table .ca-ridge-market .ca-offer-tile {
+  grid-row:1;grid-column:1/-1;width:59px;height:64px;justify-self:center;
+ }
+ .ca-natural-table .ca-ridge-market .ca-offer-animal {
+  grid-row:2;grid-column:1;width:27px;height:27px;justify-self:start;align-self:center;
+ }
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption {
+  grid-row:2;grid-column:2;justify-self:start;align-self:center;gap:1px;color:#f6ead0;
+ }
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption > span {font-size:9px;line-height:1.13}
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption > b {font-size:11.5px}
+ .ca-natural-table .ca-ridge-market .ca-offer[data-picked]::after {top:6px;right:7px}
+ .ca-natural-table .ca-map-head {padding-block:6px;box-shadow:inset 0 -1px #a88d601e}
+ .ca-natural-table .ca-ridge-head {padding-inline:4px}
+}
+@media (max-width:690px) and (max-height:700px) and (orientation:portrait) {
+ .ca-natural-table .ca-field .ca-ridge-market .ca-offer {height:84px;grid-template-rows:minmax(0,1fr) 26px}
+ .ca-natural-table .ca-ridge-market .ca-offer-tile {width:52px;height:54px}
+ .ca-natural-table .ca-ridge-market .ca-offer-animal {width:24px;height:24px}
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption > b {font-size:10.5px}
+}
+@media (min-width:850px) and (min-height:660px) {
+ .ca-natural-table .ca-ridge-market {
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:8px 10px 11px;
+  background-image:linear-gradient(90deg,transparent calc(50% - 1px),#3b2b22ba 50%,#9b765659 calc(50% + 1px),transparent calc(50% + 2px)),linear-gradient(180deg,#624933,#503a2b 55%,#442f23);
+ }
+ .ca-natural-table .ca-field .ca-ridge-market .ca-offer {
+  height:104px;grid-template-columns:minmax(0,1fr) 55px;grid-template-rows:minmax(0,1fr) 22px;
+  gap:1px;padding:3px 6px 3px;border-radius:7px;
+ }
+ .ca-natural-table .ca-ridge-market .ca-offer-tile {width:69px;height:73px}
+ .ca-natural-table .ca-ridge-market .ca-offer-animal {width:34px;height:34px;justify-self:center}
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption {
+  display:flex;align-items:center;justify-content:center;gap:8px
+ }
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption > span {font-size:11px}
+ .ca-natural-table .ca-ridge-market .ca-ridge-caption > b {font-size:13px}
+ .ca-natural-table .ca-ridge-action {align-content:center;min-height:44px}
+ .ca-natural-table .ca-ridge-market .ca-offer[data-picked]::after {right:8px}
+}

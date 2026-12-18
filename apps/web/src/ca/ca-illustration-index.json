@@ -1,0 +1,35 @@
+{
+  "terrain": [
+    "mountain",
+    "forest",
+    "prairie",
+    "wetland",
+    "river"
+  ],
+  "wildlife": [
+    "bear",
+    "elk",
+    "salmon",
+    "hawk",
+    "fox"
+  ],
+  "park": true,
+  "terrainVersions": {
+    "river": "5382bde36bea",
+    "wetland": "3ebd7c15b066",
+    "prairie": "e592d01cf620",
+    "mountain": "190a6e1e9c3c",
+    "forest": "19014177f6b5"
+  },
+  "terrainBrightness": {
+    "forest": 1.2
+  },
+  "wildlifeVersions": {
+    "bear": "e116f5ad50f8",
+    "elk": "5ab8d0f36462",
+    "salmon": "7ed9cda56cab",
+    "hawk": "3e1fe79edb53",
+    "fox": "df1368d85212"
+  },
+  "parkVersion": "989b8ed9ba94"
+}

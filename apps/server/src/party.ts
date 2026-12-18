@@ -11,6 +11,8 @@ export interface PartyAdapter {
   game: string;
   min: number;
   max: number;
+  /** Some games have different capacities by ruleset; adapters without this keep their original max. */
+  seatLimit?(settings: unknown): number;
   bots: boolean;
   start(members: { name: string }[], opts: { addBots: number; settings?: unknown; short?: boolean; deckScope?: string; hostIndex?: number }): { code: string; seats: { token: string; playerId: string }[] };
   /** 人不够先开房：后进派对的人自动坐进这个还没开局的游戏房间；失败（满了/已开局）返回 null */
@@ -361,7 +363,10 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         if (bi < 0) return -1;
         return ai - bi;
       });
-      const playing = ordered.slice(0, adapter.max), waiting = ordered.slice(adapter.max);
+      const seatLimit = adapter.seatLimit?.(req.settings) ?? adapter.max;
+      if (!Number.isInteger(seatLimit) || seatLimit < adapter.min || seatLimit > adapter.max)
+        throw Error("所选玩法的人数限制无效");
+      const playing = ordered.slice(0, seatLimit), waiting = ordered.slice(seatLimit);
       const addBots = req.addBots && adapter.bots ? adapter.game === "dbd" && playing.length === 1 ? 4 : Math.max(0, adapter.min - playing.length) : 0;
       if (!playing.length) throw Error("派对房里还没有在线的人");
       // 人不够也能开：先把大家带进游戏房间等人，人齐后在游戏里开始（后进派对的人会自动坐进来）

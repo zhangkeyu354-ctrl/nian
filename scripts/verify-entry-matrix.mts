@@ -7,6 +7,7 @@ import type { RoomSnapshot, LobbyAction } from "../packages/shared/src/protocol.
 import type { LLSnapshot } from "../packages/love-letter/src/protocol.ts";
 import type { ScoutSnapshot } from "../packages/shared/src/scout-protocol.ts";
 import type { CrSnapshot } from "../packages/coffee/src/protocol.ts";
+import type { CaRoomView } from "../packages/shared/src/ca-protocol.ts";
 import type { PkmRoomSnapshot } from "../packages/shared/src/pkm-protocol.ts";
 
 const base = process.env.ENTRY_TEST_URL ?? "http://127.0.0.1:3210";
@@ -54,7 +55,7 @@ const { snapshot } = ok(await ack(indexSocket, "party:create", { name: "矩阵�
 disconnectAll();
 for (const game of snapshot.games) {
   if (process.env.ENTRY_GAME && !process.env.ENTRY_GAME.split(",").includes(game.game)) continue;
-  const counts = (game.game === "di" || game.game === "scout" || game.game === "ll") ? Array.from({length:game.max+1},(_,i)=>i+1)
+  const counts = (game.game === "ca" || game.game === "di" || game.game === "scout" || game.game === "ll") ? Array.from({length:game.max+1},(_,i)=>i+1)
     : [...new Set([1, game.min - 1, game.min, Math.floor((game.min + game.max) / 2), game.max, game.max + 1])].filter(n => n > 0);
   for (const people of counts) for (const addBots of [false, true]) {
     if (addBots && !game.bots) {
@@ -90,6 +91,22 @@ for (const game of snapshot.games) {
       await locate(party.code, "party", undefined, party.code);
       // The 2026-12-13 anti-duplicate rule intentionally routes an active game code back through its parent Party.
       await locate(seat.code, "party", undefined, party.code);
+      if (game.game === "ca") {
+        cell.step = "卡斯卡迪亚实际开局、正确人数和原座身份";
+        const badges = async (socket: Socket, member: Seat) => {
+          const data = ok(await ack(socket, "ca:join", {code: member.code, token: member.token})).snapshot as unknown as CaRoomView;
+          assert.equal(data.seats[data.me]?.id, member.playerId);
+          return data;
+        };
+        for (const [sock,member] of entered) assert.equal((await badges(sock,member)).phase,"waiting");
+        const member = entered.get(host)!;
+        const before = await badges(host,member);
+        const started = ok(await ack(host,"ca:act",{code:member.code,token:member.token,version:before.version,command:{type:"START", options:{mode:"standard"}}})).snapshot as unknown as CaRoomView;
+        assert.equal(started.phase,"playing");
+        assert.equal(started.info?.players.length,Math.min(people,game.max));
+        assert.equal(started.info?.market.length,4);
+        for(const [sock,s] of entered) assert.equal((await badges(sock,s)).phase,"playing");
+      }
       if (game.game === "pkm") {
         cell.step = "宝可梦候场座位、明确先手与人数门槛";
         const enteredPlayers = [...entered];

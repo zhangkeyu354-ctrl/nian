@@ -64,10 +64,10 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "strategy", label: "策略烧脑", games: ["ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -105,6 +105,7 @@ export const GROUP_QR_EXPIRES = "2026-12-21";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
+  { id: "ca", added: "2026-12-18", title: "卡斯卡迪亚之旅", min: 1, max: 4, tag: "策略 · 拼图", time: "30–45 分钟", blurb: "每次挑一块栖息地和一只动物，把山川拼成自己的保护地。基础标准或家庭玩法 1–4 人，启用扩展地块后可到 6 人。", art: img("/assets/hall/ca-card.webp"), bg: "#305744", fill: true, online: "/?game=ca", join: (code: string) => "/?game=ca&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "pkm", added: "2026-12-18", title: "璀璨宝石：宝可梦", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "收集彩球、捕捉宝可梦，用它们的加成免费进化。率先到十八分的人触发最后一轮。韩版本体，少人可加练习搭档。可开同人扩展：超级进化、道具商店。", art: img("/assets/hall/pkm-card.webp"), bg: "#455d43", fill: true, online: "/?game=pkm", join: (code: string) => "/?game=pkm&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "ek", added: "2026-12-18", title: "炸弹猫", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟", blurb: "先出牌再摸牌，摸到炸弹猫就得拆除，拆不掉就出局，最后没炸的人赢。基础、双人、派对等 12 种版本可选，房主可在开局前用人机补位。", art: img("/assets/hall/ek-card.webp"), bg: "#46614d", fill: true, online: "/?game=ek", join: (code: string) => "/?game=ek&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与派对房都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },

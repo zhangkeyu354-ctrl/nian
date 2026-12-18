@@ -1,0 +1,166 @@
+{
+  "schema": "cascadia-base-inventory-audit-1",
+  "physicalCardsExcludingStarters": 85,
+  "individualStartingBoards": 5,
+  "startCells": 15,
+  "uniqueOrdinarySignatures": 75,
+  "terrainOrder": [
+    "mountain",
+    "forest",
+    "prairie",
+    "wetland",
+    "river"
+  ],
+  "animalOrder": [
+    "bear",
+    "elk",
+    "salmon",
+    "hawk",
+    "fox"
+  ],
+  "pairCounts": {
+    "M": 5,
+    "F": 5,
+    "P": 5,
+    "W": 5,
+    "R": 5,
+    "MF": 6,
+    "MP": 6,
+    "MW": 6,
+    "MR": 6,
+    "FP": 6,
+    "FW": 6,
+    "FR": 6,
+    "PW": 6,
+    "PR": 6,
+    "WR": 6
+  },
+  "tilesByAnimalIconCount": {
+    "1": 25,
+    "2": 45,
+    "3": 15
+  },
+  "iconsByTerrain": [
+    [
+      15,
+      13,
+      8,
+      8,
+      15
+    ],
+    [
+      14,
+      15,
+      14,
+      9,
+      7
+    ],
+    [
+      9,
+      8,
+      14,
+      16,
+      12
+    ],
+    [
+      14,
+      8,
+      8,
+      14,
+      15
+    ],
+    [
+      8,
+      14,
+      16,
+      12,
+      9
+    ]
+  ],
+  "keystoneByTerrain": [
+    [
+      1,
+      2,
+      0,
+      0,
+      2
+    ],
+    [
+      2,
+      1,
+      2,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      2,
+      2,
+      1
+    ],
+    [
+      2,
+      0,
+      0,
+      1,
+      2
+    ],
+    [
+      0,
+      2,
+      1,
+      2,
+      0
+    ]
+  ],
+  "animalCoOccurrence": [
+    [
+      32,
+      7,
+      11,
+      8,
+      11
+    ],
+    [
+      7,
+      32,
+      9,
+      10,
+      9
+    ],
+    [
+      11,
+      9,
+      32,
+      8,
+      8
+    ],
+    [
+      8,
+      10,
+      8,
+      32,
+      9
+    ],
+    [
+      11,
+      9,
+      8,
+      9,
+      32
+    ]
+  ],
+  "starterChecks": [
+    "15/15 cells: terrain and animal sets",
+    "10/10 two-terrain starter cells: fixed six-edge layouts match digital rotation convention and physical photos",
+    "5/5 keystone locations and animal species"
+  ],
+  "independentWholeInventory": {
+    "rawOrdinaryFactsCompared": 85,
+    "ordinaryLeftOnly": 0,
+    "ordinaryRightOnly": 0,
+    "fixedStarterGeometryAndAnimalsMatched": 15,
+    "fixedStarterTotal": 15
+  }
+}

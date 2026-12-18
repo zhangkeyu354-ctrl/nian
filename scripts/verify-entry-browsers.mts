@@ -29,6 +29,11 @@ for(const g of games){
    await H.p.getByRole('button',{name:'开门营业'}).click();
    await Promise.all([H,G].map(x=>x.p.locator('[data-cr-stage=place]').waitFor()));
   }
+  if(g==='ca'){
+   await Promise.all([H,G].map(x=>x.p.locator('.ca-camp').waitFor()));
+   await H.p.getByRole('button',{name:'开始探访',exact:true}).click();
+   await Promise.all([H,G].map(x=>x.p.locator('.ca-desk').waitFor()));
+  }
   if(g==='pkm'){
    await Promise.all([H,G].map(x=>x.p.getByTestId("pkm-waiting").waitFor()));
    for(const s of [H,G]){const ready=s.p.getByRole("button",{name:"我准备好了",exact:true});if(await ready.count())await ready.click();}
@@ -60,7 +65,7 @@ for(const g of games){
   // 关页后从大厅「回去」
   await G.p.close();const gp=await G.c.newPage();gp.setDefaultTimeout(9000);await gp.goto(base);
   try{await gp.locator('.hall-resume').click({timeout:10000});await brief(gp);r.push(await inGame(gp,15000)?'回房✓':'回房✗(进不去)')}catch{r.push('回房✗(没提示)')}
-  const G3=g==="pkm" ? null : await mk(); // 宝可梦的晚入人数由协议测试覆盖，浏览器保持两真人。
+  const G3=g==="pkm"||g==="ca" ? null : await mk(); // 宝可梦的晚入人数由协议测试覆盖，浏览器保持两真人。
   if(G3){
   // 局中第三人用邀请链接加入
   await G3.p.goto(base+'/?party='+code);await brief(G3.p);

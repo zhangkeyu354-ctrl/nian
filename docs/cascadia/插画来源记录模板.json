@@ -1,0 +1,135 @@
+{
+  "说明": "空模板，不证明已有成品。请复制到私有验收目录、填写13行。所有路径相对填好的记录；不要上传原稿、私有授权链接或令牌。",
+  "items": [
+    {
+      "release_asset": "ca/terrain/mountain.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/terrain/forest.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/terrain/prairie.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/terrain/wetland.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/terrain/river.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/wildlife/bear.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/wildlife/elk.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/wildlife/salmon.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/wildlife/hawk.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/wildlife/fox.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "ca/park.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "hall/ca-card.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    },
+    {
+      "release_asset": "hall/ca-wide.webp",
+      "source_file": "",
+      "art_origin": "",
+      "source_receipt": "",
+      "source_native_px": [],
+      "source_sha256": "",
+      "crop_xywh": [],
+      "release_sha256": ""
+    }
+  ]
+}

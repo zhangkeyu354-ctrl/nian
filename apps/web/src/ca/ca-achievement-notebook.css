@@ -1,0 +1,49 @@
+.ca-world .ca-achievement-brief {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  margin: .375rem 0;
+  padding: .2rem .8rem;
+  border: 1px solid #bbbea9;
+  border-radius: 7px;
+  text-align: left;
+  color: #244236;
+  background: #f2f3e7;
+  font-size: .88rem;
+  font-weight: 700;
+}
+.ca-achievement-book { color: #27382e; min-width: 0; }
+.ca-achievement-book header>span { color: #225c49; font-weight: 750; }
+.ca-achievement-book p { margin: .48rem 0; line-height: 1.5; }
+.ca-achievement-round {
+  margin: .8rem 0; border-inline-start: 3px solid #6c8a56; padding-inline-start: .7rem;
+}
+.ca-achievement-round h3 { margin: 0 0 .35rem; font-size: 1rem; line-height: 1.5; }
+.ca-achievement-options, .ca-achievement-pending { list-style: none; margin: .42rem 0; padding: 0; display: grid; gap: .3rem; }
+.ca-world .ca-achievement-options button {
+  display: block; width: 100%; min-height: 44px; font-weight: 650;
+  padding: .45rem .62rem; color: #27382e; background: #edf3e5;
+  border: 1px solid #8b9b7a; border-radius: 7px; text-align: start;
+}
+.ca-achievement-pending>li { padding: .38rem 0; color: #674321; display: grid; gap: .2rem; font-size: .88rem; }
+.ca-achievement-done, .ca-achievement-earned { color: #255b42; font-weight: 730; }
+.ca-achievement-catalog { border-top: 1px solid #ccd0bf; margin-top: .58rem; }
+.ca-achievement-catalog summary {
+  min-height: 44px; padding: .15rem 0; cursor: pointer; display: flex;
+  align-items: center; justify-content: space-between; gap: .55rem;
+}
+.ca-achievement-catalog summary>span { color: #39604f; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ca-achievement-catalog ol { margin: .4rem 0; padding: 0; list-style: none; }
+.ca-achievement-catalog li {
+  display: grid; grid-template-columns: 1.75em minmax(0, 1fr) auto;
+  font-size: .9rem; line-height: 1.4; padding: .36rem 0; gap: .35rem;
+}
+.ca-achievement-num { color: #6d705c; font-variant-numeric: tabular-nums; }
+.ca-achievement-catalog li small { display: block; color: #6d4824; }
+.ca-achievement-catalog>a { display: inline-flex; min-height: 44px; align-items: center; }
+.ca-achievement-catalog summary>span::after {
+  content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 .3rem .16rem .5rem;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.ca-achievement-catalog[open] summary>span::after { transform: rotate(225deg); margin-bottom: -.02rem; }
