@@ -363,7 +363,8 @@ try {
       assert.equal(await p.page.locator(".pkm-dex li").count(), 55);
       await p.page.getByRole("button", { name: "关闭我的图鉴", exact: true }).click();
       assert.equal(await tile.getAttribute("aria-pressed"), "true");
-      await p.page.getByRole("button", { name: "取消选牌", exact: true }).click();
+      await tile.click();
+      assert.equal(await tile.getAttribute("aria-pressed"), "false");
     }
     const opened = await until(() => H.read()?.view?.phase === "action" && H.read()?.view ? H.read() : undefined, tag + "等待牌桌投影");
     const restored = G.read()?.mySeat;
