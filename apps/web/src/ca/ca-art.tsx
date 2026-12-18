@@ -9,7 +9,7 @@ const availableLands=new Set<string>(illustrationIndex.terrain), availableBeasts
 const terrainVersions:Readonly<Partial<Record<string,string>>>=illustrationIndex.terrainVersions;
 const terrainBrightness:Readonly<Partial<Record<string,number>>>=illustrationIndex.terrainBrightness;
 const wildlifeVersions:Readonly<Partial<Record<string,string>>>=illustrationIndex.wildlifeVersions;
-const artUrl=(kind:"terrain"|"wildlife",id:string)=>{
+export const artUrl=(kind:"terrain"|"wildlife",id:string)=>{
  const version=(kind==="terrain"?terrainVersions:wildlifeVersions)[id];
  return "/assets/ca/"+kind+"/"+id+".webp"+(version?"?v="+version:"");
 };
@@ -21,7 +21,7 @@ export type Site=Point&{tile:Face;rotation:number;animal:Beast|null};
 export const fauna:Record<Beast,string>={bear:"灰熊",elk:"马鹿",salmon:"鲑鱼",hawk:"鵟鹰",fox:"赤狐"};
 export const lands:Record<Land,string>={forest:"森林",mountain:"山地",river:"河流",prairie:"草原",wetland:"湿地"};
 export const ink:Record<Land,string>={forest:"#4f7643",mountain:"#abbdc5",river:"#367ea1",prairie:"#e3bd51",wetland:"#adbd61"};
-const tokenFields:Record<Beast,string>={bear:"#81553c",elk:"#b78938",salmon:"#bb617b",hawk:"#558fa9",fox:"#d9803d"};
+export const tokenFields:Record<Beast,string>={bear:"#81553c",elk:"#b78938",salmon:"#bb617b",hawk:"#558fa9",fox:"#d9803d"};
 const tokenPaper:Record<Beast,string>={bear:"#ead4b1",elk:"#f4e2ac",salmon:"#efd3db",hawk:"#d9ebef",fox:"#f3d29b"};
 const tones:Record<Beast,[string,string,string]>={bear:["#eadab8","#664941","#c18e59"],elk:["#e6c09b","#6b3d33","#bc714a"],salmon:["#f1c0a2","#385d63","#cb6b58"],hawk:["#c4d5d2","#354d5b","#a87d50"],fox:["#f3d29b","#9d452f","#e28f47"]};
 const eligibilityInk:Record<Beast,string>={bear:"#49291d",elk:"#4a3219",salmon:"#203b37",hawk:"#263c41",fox:"#592e1e"};

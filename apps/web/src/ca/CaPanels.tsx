@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import {caScenario} from "../../../../packages/shared/src/ca/scenario-catalog.ts";
 import {ScenarioTargets} from "./CaScenarioUi.tsx";
+import { GoalCard } from "./CaScoringSlip.tsx";
 import { fauna,AnimalIcon,type Beast } from "./ca-art.tsx";
 import { CARD_TEXT,CA_MODE_LABELS,GROUPED_SCORING_TEXT,RULE_SOURCES } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import { QUICK_RULE_SOURCE,QUICK_SCENARIO_NOTICE } from "../../../../packages/shared/src/ca/quick.ts";
@@ -26,5 +27,5 @@ export function Rules({game}:{game?:CaView|null}){
 }
 export function Goals({game}:{game:CaView}){
  const scenario=caScenario(game.scenarioId);
- return <section>{scenario&&<ScenarioTargets scenario={scenario}/> }<h3 className="ca-section-title">{game.mode==="standard"?"本局动物计分卡":CA_MODE_LABELS[game.mode]}</h3>{game.mode!=="standard"?<div className="ca-callout">{GROUPED_SCORING_TEXT[game.mode]}</div>:<div className="ca-goals">{beasts.map(a=><div key={a}><AnimalIcon animal={a}/><div><b>{fauna[a]} <em>{game.cards[a]}</em></b><p>{CARD_TEXT[a][game.cards[a]]}</p></div></div>)}</div>}</section>;
+ return <section>{scenario&&<ScenarioTargets scenario={scenario}/> }<h3 className="ca-section-title">{game.mode==="standard"?"本局动物计分卡":CA_MODE_LABELS[game.mode]}</h3>{game.mode!=="standard"?<div className="ca-callout">{GROUPED_SCORING_TEXT[game.mode]}</div>:<div className="ca-goal-deck">{beasts.map(a=><GoalCard key={a} animal={a} letter={game.cards[a]} text={CARD_TEXT[a][game.cards[a]]}/>)}</div>}</section>;
 }

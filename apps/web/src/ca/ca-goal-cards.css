@@ -1,0 +1,38 @@
+/* 动物计分卡：做成原版实体卡的样子（左侧原画、米色卡纸、字母印章） */
+.ca-goal-deck{display:grid;gap:9px}
+.ca-goal-card{position:relative;display:grid;grid-template-columns:82px minmax(0,1fr);min-height:86px;
+  background:linear-gradient(180deg,#fdf8ea,#f6ecd2);border:1px solid color-mix(in srgb,var(--goal) 55%,#d8c9a2);
+  border-radius:10px;overflow:hidden;box-shadow:0 1px 0 #fff inset,0 3px 0 -1px color-mix(in srgb,var(--goal) 40%,#cdbb8f),0 6px 14px -8px rgba(40,50,30,.45)}
+.ca-goal-art{position:relative;background:color-mix(in srgb,var(--goal) 22%,#efe3c4);border-inline-end:1px solid color-mix(in srgb,var(--goal) 35%,#d8c9a2)}
+.ca-goal-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
+.ca-goal-art::after{content:"";position:absolute;inset:0;box-shadow:inset -10px 0 14px -12px rgba(40,30,10,.35)}
+.ca-goal-body{padding:9px 11px 10px 12px;min-width:0}
+.ca-goal-body header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.ca-goal-body strong{font-family:Georgia,"Noto Serif CJK SC","Songti SC",serif;font-size:16px;font-weight:800;color:#2f4232;letter-spacing:.02em}
+.ca-goal-seal{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--goal);color:#fffaf0;
+  font:800 14px/1 Georgia,serif;box-shadow:0 0 0 2px #fbf3df,0 0 0 3px color-mix(in srgb,var(--goal) 70%,#000)}
+.ca-goal-body p{margin:0;font-size:13.5px;line-height:1.5;color:#3d4f40}
+.ca-goal-card[data-current]{outline:2.5px solid var(--goal);outline-offset:1px}
+.ca-goal-card[data-current]::before{content:"本回合";position:absolute;inset-block-start:0;inset-inline-start:0;padding:2px 7px;border-end-end-radius:8px;
+  background:var(--goal);color:#fffaf0;font-size:10.5px;font-weight:800;z-index:1}
+/* 电脑右侧栏：卡头一排 + 展开一张 */
+.ca-goal-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:6px}
+.ca-goal-tabs button{position:relative;height:44px;padding:0;border-radius:7px;overflow:hidden;cursor:pointer;
+  border:1px solid color-mix(in srgb,var(--goal) 45%,#d8c9a2);background:color-mix(in srgb,var(--goal) 18%,#f7eed6);
+  box-shadow:0 2px 0 -1px color-mix(in srgb,var(--goal) 40%,#cdbb8f);transition:transform .15s,box-shadow .15s}
+.ca-goal-tabs img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;opacity:.78}
+.ca-goal-tabs span{position:absolute;right:3px;bottom:3px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;
+  background:var(--goal);color:#fffaf0;font:800 10px/1 Georgia,serif;box-shadow:0 0 0 1.5px #fbf3df}
+.ca-goal-tabs button[aria-selected=true]{outline:2px solid var(--goal);outline-offset:1px;transform:translateY(-1px)}
+.ca-goal-tabs button[aria-selected=true] img{opacity:1}
+.ca-goal-tabs button[data-current]::after{content:"";position:absolute;left:4px;top:4px;width:7px;height:7px;border-radius:50%;background:#e2663a;box-shadow:0 0 0 1.5px #fff}
+.ca-goal-deck-compact{margin-top:6px}
+.ca-goal-deck-compact .ca-goal-card{grid-template-columns:minmax(0,1fr);min-height:0}
+.ca-goal-deck-compact .ca-goal-art{display:none}
+.ca-goal-deck-compact .ca-goal-body{padding:7px 10px 8px}
+.ca-goal-deck-compact .ca-goal-body strong{font-size:14px}
+.ca-goal-deck-compact .ca-goal-seal{width:20px;height:20px;font-size:11.5px}
+.ca-world .ca-score-slip .ca-goal-deck-compact p{font-size:12px;line-height:1.48;color:#3d4f40;padding:0}
+.ca-goal-deck-compact .ca-goal-card[data-current]::before{content:none}
+.ca-world .ca-score-slip{min-height:0;overflow-y:auto;scrollbar-width:thin}
+.ca-world .ca-score-slip .ca-goal-deck-compact .ca-goal-body strong{font-size:14.5px;color:#2f4232}
