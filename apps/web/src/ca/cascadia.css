@@ -86,3 +86,22 @@
 .ca-halo[data-cursor]{stroke:#9a4b24;stroke-width:4.5;stroke-dasharray:none}
 
 .ca-lens-choices .ca-primary small{display:block;font:inherit;font-size:12px;line-height:1.25;font-weight:500}
+
+.ca-top .ca-compact-switch{display:none}
+.ca-switch-list{display:grid;gap:8px}.ca-switch-list button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px}
+.ca-switch-list button[aria-pressed=true]{background:#e2ecd6;border-color:#738e65}
+.ca-switch-list svg{width:36px;height:36px;flex:none}.ca-switch-list button>span,.ca-compact-switch>span{display:grid;gap:2px}
+.ca-switch-list strong{overflow-wrap:anywhere}.ca-switch-list small{font-size:12px;color:#526b53}
+@media(max-width:690px) and (max-height:760px) and (orientation:portrait){
+.ca-world[data-compact-group=true]>.ca-top .ca-brand,.ca-world[data-compact-group=true]>.ca-players,.ca-world[data-compact-group=true] .ca-map-head{display:none}
+.ca-world[data-compact-group=true]>.ca-top{min-height:46px;padding:0 6px;gap:5px}
+.ca-top .ca-compact-switch{display:flex;align-items:center;gap:6px;min-width:44px;min-height:44px;text-align:left;border:0;padding:2px 4px;background:transparent}
+.ca-compact-switch svg{height:33px;width:33px;flex:none}.ca-compact-switch strong{font-size:14px;color:#fcf7df}.ca-compact-switch small{font-size:11px;color:#d3ddbf}
+.ca-world[data-compact-group=true] .ca-map-foot{padding:0 5px}
+.ca-world[data-compact-group=true] .ca-field:has(>.ca-kept):not(:has(.ca-steward-alert)){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+.ca-world[data-compact-group=true] .ca-field:has(>.ca-kept):not(:has(.ca-steward-alert))>*{grid-column:1/-1}
+.ca-world[data-compact-group=true] .ca-field:has(>.ca-kept):not(:has(.ca-steward-alert))>.ca-field-head{grid-column:2;grid-row:1}
+.ca-world[data-compact-group=true] .ca-field:has(>.ca-kept) .ca-field-head>div{display:none}
+.ca-world[data-compact-group=true] .ca-field:has(>.ca-kept):not(:has(.ca-steward-alert))>.ca-kept{grid-column:1;grid-row:1;gap:5px}
+.ca-world[data-compact-group=true] .ca-kept>svg{width:32px;height:35px}.ca-world[data-compact-group=true] .ca-kept>svg:nth-of-type(2){width:29px}
+}

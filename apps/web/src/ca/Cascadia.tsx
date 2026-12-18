@@ -9,7 +9,7 @@ import { Table } from "./CaTable.tsx";
 import { CaMap } from "./CaMap.tsx";
 import { Rules,Results,Sheet,beasts } from "./CaPanels.tsx";
 import "./cascadia.css";
-type Tab="menu"|"rules"|"settings"|"members"|"leave"|"close"|"notes";
+type Tab="menu"|"rules"|"settings"|"members"|"leave"|"close"|"notes"|"maps";
 function Brand(){return <span className="ca-brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#da9a52" d="M20 2 36 11v18l-16 9-16-9V11z"/><path fill="#2c5845" d="m4 25 9-12 5 8 5-12 13 16v4l-16 9-16-9z"/><path fill="#f5e9c9" d="m23 9 6 9-4-2-2 2-2-3-2 2z"/><path d="m6 27 8-5 5 3 10-4 6 4" fill="none" stroke="#9dbca3" strokeWidth="2"/></svg><b>卡斯卡迪亚之旅</b></span>}
 function storedSound(){try{return localStorage.getItem("ca:sound")!=="off"}catch{return true}}
 export function Cascadia({code,token}:{code?:string;token?:string}){
@@ -40,9 +40,11 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
  const cue=()=>{if(sound)playFxSound("click",true)};
  async function copyCode(){if(!r)return;try{await navigator.clipboard.writeText(r.code);setHint("房号已复制")}catch{setHint("房间号："+r.code)}}
  const resolvedMap=game?.players.find(p=>p.seatId===summaryMap),lobby=phase==="waiting",observer=!!r&&r.me<0;
+ const compactGroup=!!r?.party&&phase==="playing"&&(game?.players.length??0)>=3;
+ const focusedIndex=game?.players.findIndex(p=>p.seatId===focus)??0,focusedPlayer=game?.players[focusedIndex];
  function log(text:string){addNote(text);setBeat(text)}
- return <div ref={viewport} data-own-click-sound="1" className="ca-world" data-party={r?.party||undefined} data-phase={phase??"entry"}>
- {(!r||phase!=="finished")&&<header className="ca-top"><Brand/><div className="ca-top-end">{game?.phase==="playing"&&<span className="ca-round">第 {Math.min(20,Math.min(...game.players.map(p=>p.turns))+1)} / 20 轮</span>}{r&&!game&&<button type="button" className="ca-code" onClick={copyCode}>{r.code} · 复制</button>}<button type="button" className="ca-menu" onClick={()=>open("menu")}>更多</button></div></header>}
+ return <div ref={viewport} data-own-click-sound="1" className="ca-world" data-compact-group={compactGroup||undefined} data-party={r?.party||undefined} data-phase={phase??"entry"}>
+ {(!r||phase!=="finished")&&<header className="ca-top"><Brand/>{compactGroup&&focusedPlayer&&<button type="button" className="ca-compact-switch" aria-haspopup="dialog" aria-label={"切换保护地，当前查看"+name(focus)} onClick={()=>open("maps")}><AnimalIcon animal={beasts[focusedIndex%5]}/><span><strong>{focus===me?.id?"我的保护地":"第"+(focusedIndex+1)+"席的保护地"} ▾</strong><small>{focusedPlayer.board.length} 块地 · {focusedPlayer.board.filter(s=>s.animal).length} 只动物</small></span></button>}<div className="ca-top-end">{game?.phase==="playing"&&<span className="ca-round">第 {Math.min(20,Math.min(...game.players.map(p=>p.turns))+1)} / 20 轮</span>}{r&&!game&&<button type="button" className="ca-code" onClick={copyCode}>{r.code} · 复制</button>}<button type="button" className="ca-menu" onClick={()=>open("menu")}>更多</button></div></header>}
  {!r&&!net.code?<main className="ca-entry"><div className="ca-poster"><ParkArt/><div><small>西北山野 · 栖息地拼图</small><h1>卡斯卡迪亚<br/>之旅</h1><p>拼起山川森林，让野生动物各得其所。</p></div></div><form className="ca-journey" onSubmit={e=>{e.preventDefault();void net.create(nickname)}}><small>准备出发</small><h2>开启你的保护地</h2><label>怎么称呼你<input maxLength={16} value={nickname} placeholder="输入昵称" onChange={e=>nick(e.target.value)}/></label><button type="submit" disabled={net.busy||!nickname.trim()} className="ca-primary">创建房间</button><div className="ca-join"><label>已有房间号<input maxLength={4} value={joinCode} autoCapitalize="characters" placeholder="四位房号" onChange={e=>setJoin(e.target.value.toUpperCase())}/></label><button type="button" disabled={net.busy||joinCode.trim().length!==4||!nickname.trim()} onClick={()=>void net.go(joinCode,nickname)}>加入房间</button></div><button type="button" className="ca-link" onClick={()=>open("rules")}>第一次玩？看看怎么玩</button></form></main>
  :!r?<div className="ca-empty" role="status">{net.error||"正在进入保护地…"}</div>
  :lobby?<main className="ca-camp"><div className="ca-poster"><ParkArt/><div><small>保护地 · 候场营地</small><h1>山谷集合</h1><p>{r.party?"这桌朋友来自同一个派对房。":"把房号告诉朋友，或一个人出发。"}</p></div></div>
@@ -58,8 +60,8 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
  <Table game={game} mine={me?.managed?null:me?.id??null} name={name} viewSeat={focus} changeSeat={setSeat} pending={net.busy} online={net.online} onCue={cue} controls={<StewardBanner room={r} act={net.act} busy={net.busy} open={()=>open("members")}/>} beat={beat} offlineWait={r.waitingForReconnect?(countdown===null?"等待掉线伙伴回座":name(game.activeSeatId??"")+"掉线，"+countdown+"秒后自动代走"):""} move={async a=>{const res=await net.act({type:"ACT",input:a});if(res.ok){if(a.type!=="place"){cue();log("供应区的动物已更新")}}return res.ok}}/></>}
  {(net.error||hint||(!net.online&&r))&&<div role="status" className="ca-toast">{net.error||hint||"正在重连，稍后会回到原座位。"}</div>}
  {r&&!r.party&&<SeatReclaimDialog socket={net.socket} game="ca" code={net.code}/>}
- {panel&&<Sheet title={{menu:"营地手册",rules:"玩法与出处",settings:"选择玩法",members:"营地成员",leave:"离开房间",close:"解散房间",notes:"行动记录"}[panel]} close={close}>
- {panel==="rules"?<Rules game={game}/>:panel==="menu"?<div className="ca-menu-grid">
+ {panel&&<Sheet title={{menu:"营地手册",maps:"查看哪座保护地？",rules:"玩法与出处",settings:"选择玩法",members:"营地成员",leave:"离开房间",close:"解散房间",notes:"行动记录"}[panel]} close={close}>
+ {panel==="maps"&&game?<div className="ca-switch-list">{game.players.map((p,i)=><button type="button" key={p.seatId} aria-pressed={focus===p.seatId} onClick={()=>{setSeat(p.seatId);close()}}><AnimalIcon animal={beasts[i%5]}/><span><strong>{name(p.seatId)}{p.seatId===me?.id?" · 我":""}</strong><small>第{i+1}席 · 自然标记 {p.nature} · {game.activeSeatId===p.seatId?"正要行动":"观察中"}</small></span></button>)}</div>:panel==="rules"?<Rules game={game}/>:panel==="menu"?<div className="ca-menu-grid">
  <button onClick={()=>open("rules")}>玩法与出处</button>{r&&<button onClick={()=>open("members")}>营地成员</button>}{game&&<button onClick={()=>open("notes")}>行动记录</button>}
  <button aria-pressed={sound} onClick={()=>{const v=!sound;setSound(v);try{localStorage.setItem("ca:sound",v?"on":"off")}catch{}if(v)playFxSound("turn",true)}}>音效{sound?"：开":"：关"}</button>
  {r&&!r.party&&host&&<button className="ca-danger" onClick={()=>open("close")}>解散房间</button>}{r&&!r.party&&<button onClick={()=>open("leave")}>离开房间</button>}{!r&&<a href="/">回游戏大厅</a>}</div>:
