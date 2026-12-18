@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { fauna,AnimalIcon,type Beast } from "./ca-art.tsx";
-import { CARD_TEXT,FAMILY_TEXT,RULE_SOURCES } from "../../../../packages/shared/src/ca/scoring-reference.ts";
+import { CARD_TEXT,CA_MODE_LABELS,GROUPED_SCORING_TEXT,RULE_SOURCES } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import type { CaView } from "../../../../packages/shared/src/ca/engine.ts";
 export const beasts=Object.keys(fauna) as Beast[];
 export function Sheet({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
@@ -19,5 +19,5 @@ export function Rules({game}:{game?:CaView|null}){
  <div className="ca-source"><b>规则出处</b>{RULE_SOURCES.map(s=><a key={s.url} target="_blank" rel="noopener noreferrer" href={s.url}><strong>{s.label} ↗</strong><small>{s.detail}</small></a>)}</div></>;
 }
 export function Goals({game}:{game:CaView}){
- return <section><h3 className="ca-section-title">{game.mode==="family"?"家庭计分":"本局动物计分卡"}</h3>{game.mode==="family"?<div className="ca-callout">{FAMILY_TEXT}</div>:<div className="ca-goals">{beasts.map(a=><div key={a}><AnimalIcon animal={a}/><div><b>{fauna[a]} <em>{game.cards[a]}</em></b><p>{CARD_TEXT[a][game.cards[a]]}</p></div></div>)}</div>}</section>;
+ return <section><h3 className="ca-section-title">{game.mode==="standard"?"本局动物计分卡":CA_MODE_LABELS[game.mode]}</h3>{game.mode!=="standard"?<div className="ca-callout">{GROUPED_SCORING_TEXT[game.mode]}</div>:<div className="ca-goals">{beasts.map(a=><div key={a}><AnimalIcon animal={a}/><div><b>{fauna[a]} <em>{game.cards[a]}</em></b><p>{CARD_TEXT[a][game.cards[a]]}</p></div></div>)}</div>}</section>;
 }

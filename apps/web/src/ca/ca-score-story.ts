@@ -343,8 +343,9 @@ export function observeWildlife(board: Cell[], species: Animal, letter: Letter, 
   if (!cells.length) return { count: 0, clue: "这座保护地没有这种动物。" };
   const at = new Map(board.map(c => [key(c), c]));
   let fact: string;
-  if (mode === "family") {
-    fact = describeGroups(groups(cells).map(g => g.length));
+  if (mode !== "standard") {
+    const sizes = groups(cells).map(g => g.length);
+    fact = describeGroups(sizes) + (mode === "intermediate" && sizes.includes(1) ? "；中级玩法的落单动物不计分" : "");
   } else if (letter === "E" || letter === "F" || letter === "G") {
     fact = observeExtension(cells, species, letter, at);
   } else if (species === "bear") {

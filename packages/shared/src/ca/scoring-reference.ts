@@ -1,7 +1,10 @@
-import type {Animal,Letter} from './types.ts';
+import type {Animal,CaMode,Letter} from './types.ts';
 import {EXTRA_WILDLIFE_TEXT} from './extra-wildlife.ts';
 /** Paraphrases; documented numeric provenance in docs/cascadia/规则引擎.md. */
 export const FAMILY_TEXT='连在一起的同种动物算一群。1 只得 2 分，2 只得 5 分，3 只或更多得 9 分。同一群不能拆开。';
+export const INTERMEDIATE_TEXT='连在一起的同种动物算一群，不能拆开。落单不得分，2 只得 5 分，3 只得 8 分，4 只或更多得 12 分。';
+export const CA_MODE_LABELS:Record<CaMode,string>={standard:'标准玩法',family:'家庭玩法',intermediate:'中级玩法'};
+export const GROUPED_SCORING_TEXT={family:FAMILY_TEXT,intermediate:INTERMEDIATE_TEXT};
 export const CARD_TEXT:Record<Animal,Record<Letter,string>>={
   bear:{
     ...EXTRA_WILDLIFE_TEXT.bear,

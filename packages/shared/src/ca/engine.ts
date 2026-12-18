@@ -1,4 +1,4 @@
-import {ANIMALS,HABITATS,BASE_LETTERS,LETTERS,type Animal,type Tile,type Catalog,type Point,type Cell,type CaAction,type CaState,type CaView,type CaConfig,type PlaceAction,type SetupKeystoneAction,type Letter} from './types.ts';
+import {ANIMALS,HABITATS,BASE_LETTERS,LETTERS,isCaMode,type Animal,type Tile,type Catalog,type Point,type Cell,type CaAction,type CaState,type CaView,type CaConfig,type PlaceAction,type SetupKeystoneAction,type Letter} from './types.ts';
 import {key,neighbor,neighbors,distance,frontier,edge} from './hex.ts';
 import {scoreGame,winningSeats} from './scoring.ts';
 import {eligibleLandmarks} from './landmark-scoring.ts';
@@ -83,9 +83,10 @@ function dealMarket(s:CaState,rng:Random):void{
 export function createGame(
   seatIds:string[],config:CaConfig,catalog:Catalog,rng:Random=Math.random,expansionCatalog?:LandmarkExpansionCatalog,
 ):CaState{
-  if(!config||!['standard','family'].includes(config.mode)||
+  if(!config||!isCaMode(config.mode)||
      [config.familyMajority,config.landmarks,config.expansionTiles,config.expansionWildlife]
        .some(value=>value!==undefined&&typeof value!=='boolean')) reject('玩法设置无效');
+  if(config.mode==='intermediate'&&config.expansionWildlife===true) reject('中级玩法只用同一张动物计分卡');
   const hasExpandedTiles=config.landmarks===true||config.expansionTiles===true;
   const pool:readonly Letter[]=config.expansionWildlife===true?LETTERS:BASE_LETTERS;
   if(config.cards!==undefined&&(!config.cards||typeof config.cards!=='object'||Array.isArray(config.cards)||

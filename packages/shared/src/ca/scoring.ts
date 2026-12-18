@@ -102,7 +102,11 @@ function foxes(cells:Cell[],letter:Letter,idx:Map<string,Cell>):number{
 }
 export function wildlifeScore(board:Cell[],animal:Animal,letter:Letter,mode:CaConfig['mode']='standard'):number{
   const cells=singles(board,animal);
-  if(mode==='family') return sum(groups(cells).map(g=>at([0,2,5,9],g.length)));
+  if(mode!=='standard') {
+    // AEG printed card: 2 / 3 / 4+ = 5 / 8 / 12. A lone animal has no row.
+    const table=mode==='intermediate'?[0,0,5,8,12]:[0,2,5,9];
+    return sum(groups(cells).map(g=>at(table,g.length)));
+  }
   if(letter==='E'||letter==='F'||letter==='G') return scoreExtraWildlife(board,animal,letter);
   if(animal==='bear') return bears(cells,letter);
   if(animal==='elk') return elk(cells,letter);
@@ -138,7 +142,7 @@ export function scoreGame(
     return score;
   });
   for(const h of HABITATS){
-    const bonus=mode==='family'&&!familyMajority?scores.map(()=>0):
+    const bonus=mode!=='standard'&&!familyMajority?scores.map(()=>0):
       majorityBonuses(scores.map(s=>s.corridors[h]+(s.corridorBonuses?.[h]??0)));
     scores.forEach((s,i)=>{s.majorities[h]=bonus[i];});
   }

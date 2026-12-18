@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import {
-  ANIMALS, BASE_LETTERS, LETTERS, applyAction, chooseCaAutoAction, createGame, publicView, validateCatalog, validateExpansionCatalog,
+  ANIMALS, BASE_LETTERS, LETTERS, isCaMode, applyAction, chooseCaAutoAction, createGame, publicView, validateCatalog, validateExpansionCatalog,
   type CaAction, type CaConfig, type CaState, type CaView, type Catalog,
 } from "../../../packages/shared/src/ca/engine.ts";
 import type { LandmarkExpansionCatalog } from "../../../packages/shared/src/ca/landmark-types.ts";
@@ -71,10 +71,11 @@ const credentials = (p: Player) => {
 };
 function configFrom(raw: unknown): CaConfig {
   const flags = ["landmarks", "expansionTiles", "expansionWildlife"] as const;
-  need(object(raw) && (raw.mode === "standard" || raw.mode === "family") &&
+  need(object(raw) && isCaMode(raw.mode) &&
     Object.keys(raw).every(k => ["mode", "cards", "familyMajority", ...flags].includes(k)), "玩法设置无效");
   need(flags.every(k => raw[k] === undefined || typeof raw[k] === "boolean"), "扩展玩法设置无效");
-  need(raw.familyMajority === undefined || typeof raw.familyMajority === "boolean", "家庭版奖励选项无效");
+  need(raw.familyMajority === undefined || typeof raw.familyMajority === "boolean", "多数奖励选项无效");
+  need(raw.mode !== "intermediate" || raw.expansionWildlife !== true, "中级玩法只用同一张动物计分卡");
   const out: CaConfig = { mode: raw.mode, ...(raw.mode === "standard" ? { cards: { ...FIRST_CARDS } } : {}) };
   if (raw.familyMajority !== undefined) out.familyMajority = raw.familyMajority;
   for (const k of flags) if (typeof raw[k] === "boolean") out[k] = raw[k];
@@ -83,7 +84,7 @@ function configFrom(raw: unknown): CaConfig {
     const letters = out.expansionWildlife ? LETTERS : BASE_LETTERS;
     need(object(raw.cards) && Object.entries(raw.cards).every(([a, v]) =>
       ANIMALS.some(x => x === a) && letters.some(letter => letter === v)), "动物计分卡无效");
-    out.cards = { ...out.cards, ...raw.cards } as CaConfig["cards"];
+    if (out.mode !== "intermediate") out.cards = { ...out.cards, ...raw.cards } as CaConfig["cards"];
   }
   return out;
 }

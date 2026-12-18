@@ -113,6 +113,28 @@ describe("卡斯卡迪亚 · 真实协议 / 保存 / 人机", () => {
     expect(v.match).toBe(2); expect(v.info?.familyMajority).toBe(false); expect(v.lastPlacement).toBeUndefined();
   });
 
+  it("中级玩法两真人候场→40手→两端同分→沿用原设置", async () => {
+    const { dial } = await lab(), h = await dial(), g = await dial();
+    const hp = await create(h), gp = await claim(g, hp.code, "雨后河岸");
+    const options = { mode: "intermediate", familyMajority: false } as const;
+    expect((await act(g, gp, { type: "SET_CONFIG", options })).ok).toBe(false);
+    expect((await act(h, hp, { type: "SET_CONFIG", options: { ...options, expansionWildlife: true } })).ok).toBe(false);
+    let v = ok(await act(h, hp, { type: "SET_CONFIG", options })).snapshot!;
+    expect(v.config).toEqual(options);
+    v = ok(await act(h, hp, { type: "START" })).snapshot!;
+    expect(v.info?.mode).toBe("intermediate");
+    for (let i = 0; i < 40; i++) {
+      const info = v.info!, hostMoves = info.activeSeatId === hp.playerId;
+      v = ok(await act(hostMoves ? h : g, hostMoves ? hp : gp, { type: "ACT", input: chooseAutoAction(info) })).snapshot!;
+    }
+    expect(v.phase).toBe("finished"); expect(v.info?.players.map(p => p.turns)).toEqual([20, 20]);
+    const hv = await view(h, hp), gv = await view(g, gp);
+    expect(hv.info?.results).toEqual(gv.info?.results);
+    expect(hv.info!.results!.every(r => Object.values(r.majorities).every(n => n === 0))).toBe(true);
+    v = ok(await act(h, hp, { type: "REMATCH" })).snapshot!;
+    expect(v.phase).toBe("waiting"); expect(v.config).toEqual(options);
+  });
+
   it("一至四席范围、机器人能让位、候场转主/移离线/解散", async () => {
     const { ca, dial } = await lab(), h = await dial(), g = await dial();
     const p = await create(h); for (let i = 0; i < 3; i++) ok(await act(h, p, { type: "ADD_BOT" }));

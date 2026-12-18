@@ -1,12 +1,13 @@
 import { useId } from "react";
 import { CA_EXPANSION_MAX, CA_LIMITS } from "../../../../packages/shared/src/ca-protocol.ts";
 import { ANIMALS, BASE_LETTERS, LETTERS, type CaConfig } from "../../../../packages/shared/src/ca/types.ts";
+import { CA_MODE_LABELS } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import { fauna } from "./ca-art.tsx";
 import "./ca-room-settings.css";
 
 export const CA_DEFAULT_CONFIG: CaConfig = { mode: "standard" };
 export const caSeatsFor = (v: CaConfig) => v.landmarks || v.expansionTiles ? CA_EXPANSION_MAX : CA_LIMITS.max;
-export const caModeLabel = (v: CaConfig) => (v.mode === "family" ? "家庭玩法" : "标准玩法")
+export const caModeLabel = (v: CaConfig) => CA_MODE_LABELS[v.mode]
   + (v.landmarks ? " · 地标扩展" : v.expansionTiles ? " · 扩展地块" : "")
   + (v.mode === "standard" && v.expansionWildlife ? " · 扩展动物卡" : "");
 
@@ -28,7 +29,7 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
   const stock = value.landmarks ? "landmarks" : value.expansionTiles ? "expansionTiles" : "base";
   function chooseMode(mode: CaConfig["mode"]) {
     if (mode === value.mode) return;
-    if (mode === "family") {
+    if (mode !== "standard") {
       const next = { ...value, mode };
       delete next.cards; delete next.expansionWildlife;
       change(next);
@@ -49,8 +50,11 @@ export function CaRoomSettings({ value, change, expansionReady, expansionWildlif
       <button type="button" data-ca-mode="family" aria-label="家庭玩法" aria-describedby={group+"-family"} aria-pressed={value.mode === "family"} onClick={() => chooseMode("family")}>
         <b>家庭玩法</b><small id={group+"-family"}>用同一套简化计分</small>
       </button>
+      <button type="button" data-ca-mode="intermediate" aria-label="中级玩法" aria-describedby={group+"-intermediate"} aria-pressed={value.mode === "intermediate"} onClick={() => chooseMode("intermediate")}>
+        <b>中级玩法</b><small id={group+"-intermediate"}>两只成群才得分</small>
+      </button>
     </div>
-    {value.mode === "family" && <label className="ca-rs-choice">
+    {value.mode !== "standard" && <label className="ca-rs-choice">
       <input type="checkbox" checked={value.familyMajority !== false} onChange={e => change({ ...value, familyMajority: e.target.checked })} />
       <span><b>栖息地多数奖励</b><small>保留连片最多的额外加分。</small></span>
     </label>}

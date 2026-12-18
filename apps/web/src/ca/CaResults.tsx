@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { CARD_TEXT, FAMILY_TEXT } from "../../../../packages/shared/src/ca/scoring-reference.ts";
+import { CARD_TEXT, CA_MODE_LABELS, GROUPED_SCORING_TEXT } from "../../../../packages/shared/src/ca/scoring-reference.ts";
 import { ANIMALS, HABITATS, type CaView, type Cell, type Habitat, type Score } from "../../../../packages/shared/src/ca/types.ts";
 import { AnimalIcon, Cone, ParkArt, fauna, ink, lands } from "./ca-art.tsx";
 import { corridorCredit, describeLandmark, marginDetail, observeWildlife, parts, standings, strongest } from "./ca-score-story.ts";
@@ -124,14 +124,14 @@ function ScoreDetail({ score, board, view, name, map }: {
   score: Score; board: Cell[] | undefined; view: CaView; name: string; map: Props["map"];
 }) {
   const totals = parts(score);
-  const isFamily = view.mode === "family";
+  const groupedText = view.mode === "standard" ? null : GROUPED_SCORING_TEXT[view.mode];
   const hasLandmarks = !!view.landmarks || score.landmarks !== undefined || score.corridorBonuses !== undefined;
   return <div className="ca-result-detail">
     {hasLandmarks && <LandmarkDetails score={score} board={board} />}
     <div className="ca-result-explain">
       <section className="ca-result-wildlife" aria-label="动物计分">
         <div className="ca-result-subhead"><h3>动物</h3><strong>{totals.wildlife} <small>分</small></strong></div>
-        {isFamily && <p className="ca-result-rule ca-result-family">{FAMILY_TEXT}</p>}
+        {groupedText && <p className="ca-result-rule ca-result-family">{groupedText}</p>}
         <ul className="ca-result-observations">
           {ANIMALS.map(a => {
             const clue = board ? observeWildlife(board, a, view.cards[a], view.mode) : null;
@@ -142,7 +142,7 @@ function ScoreDetail({ score, board, view, name, map }: {
                   <b>{fauna[a]}</b>{clue && <small>{clue.count} 只</small>}
                 </div>
                 <p>{clue?.clue ?? "此座位没有完整的地图记录。"}</p>
-                {!isFamily && <p className="ca-result-rule"><span>{view.cards[a]} 卡</span> {CARD_TEXT[a][view.cards[a]]}</p>}
+                {!groupedText && <p className="ca-result-rule"><span>{view.cards[a]} 卡</span> {CARD_TEXT[a][view.cards[a]]}</p>}
               </div>
               <strong>{score.wildlife[a]} <small>分</small></strong>
             </li>;
@@ -154,7 +154,7 @@ function ScoreDetail({ score, board, view, name, map }: {
         <p className="ca-result-rule ca-result-map-hint">
           {hasLandmarks ? "实际最大连片每块 1 分。点地形看地图，地标加成只用来计分，不是新增地块。" :
             "每种地形只算最大的连片，每块 1 分。点地形，看看那片地连到了哪里。"}
-          {isFamily && !view.familyMajority && " 本局不算多数奖励。"}
+          {groupedText && !view.familyMajority && " 本局不算多数奖励。"}
         </p>
         <div className="ca-result-land-list" data-landmarks={hasLandmarks || undefined}>
           <div className="ca-result-land-label" aria-hidden="true">
@@ -230,7 +230,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
         <ParkArt className="ca-chronicle-art" />
         <div>
           <small className="ca-result-kicker">
-            保护地战报 · {view.mode === "family" ? "家庭玩法" : "标准玩法"}{view.landmarks ? " · 地标" : ""}
+            保护地战报 · {CA_MODE_LABELS[view.mode]}{view.landmarks ? " · 地标" : ""}
           </small>
           <h1>{story.title}</h1>
           <p className="ca-result-recap">{story.recap}</p>

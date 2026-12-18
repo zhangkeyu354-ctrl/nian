@@ -1,6 +1,6 @@
 .ca-room-settings{display:grid;gap:8px;min-width:0;margin:0;padding:0;border:0;color:inherit}
 .ca-room-settings small{font-size:.77rem;line-height:1.4;opacity:.85}
-.ca-rs-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ca-rs-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .ca-rs-modes>button{min-width:0;min-height:44px;padding:4px 6px;border:1px solid #83917b7b;border-radius:8px;background:transparent;color:inherit;font-weight:700}
 .ca-rs-modes>button[aria-pressed="true"]{border-color:#658367;background:#dce8cf;color:#254432}
 .ca-rs-modes>button b,.ca-rs-modes>button small{display:block}
