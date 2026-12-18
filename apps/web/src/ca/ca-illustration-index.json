@@ -6,8 +6,13 @@
     "wetland",
     "river"
   ],
-  "wildlife": [],
-  "park": false,
+  "wildlife": [
+    "bear",
+    "elk",
+    "salmon",
+    "hawk"
+  ],
+  "park": true,
   "terrainVersions": {
     "river": "5382bde36bea",
     "wetland": "3ebd7c15b066",
@@ -17,5 +22,12 @@
   },
   "terrainBrightness": {
     "forest": 1.2
-  }
+  },
+  "wildlifeVersions": {
+    "bear": "e116f5ad50f8",
+    "elk": "5ab8d0f36462",
+    "salmon": "7ed9cda56cab",
+    "hawk": "3e1fe79edb53"
+  },
+  "parkVersion": "989b8ed9ba94"
 }
