@@ -214,6 +214,11 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
           </div>}
         {net.error && <p className="pkx-err" role="alert">{net.error}</p>}
       </div>
+      <div className="pkx-log" aria-label="最近的行动">
+        <h4>最近的行动</h4>
+        <ol>{room.notes.length ? [...room.notes].reverse().slice(0, 12).map(n => <li key={n.version}><b>{n.who}</b> {n.text}</li>)
+          : <li>刚开局，还没有人行动。</li>}</ol>
+      </div>
     </div>
     {beat && <BeatToast key={beat.version} beat={beat} mine={room.mySeat === beat.playerId} who={room.players.find(p => p.id === beat.playerId)?.name ?? "同桌"}/>}
   </section>;

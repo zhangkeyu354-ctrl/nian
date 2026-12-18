@@ -527,3 +527,80 @@ button.pkx-deck:active { transform:translate(1px,1px); }
   .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip, .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip .pkx-ball { width:20px; height:20px; }
   .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip b { font-size:13px; }
 }
+
+/* ===== 电脑：铺满。左边牌区按屏幕放大，右边一条信息栏（玩家、球库、操作）从上排到下 ===== */
+@media (min-width:1100px) {
+  .pkx { grid-template-columns:minmax(0,1fr) clamp(320px, 24vw, 400px); grid-template-rows:auto auto auto minmax(0,1fr);
+    grid-template-areas:"bar bar" "board players" "board turn" "board bottom";
+    --cw:clamp(100px, min(calc((var(--pkm-visible-height, 100dvh) - 96px) / 3 - 100px), calc((100vw - clamp(320px,24vw,400px) - 190px) / 6)), 220px); }
+  .pkx-players { grid-area:players; grid-template-columns:1fr !important; max-width:none; margin:0; width:auto; padding:12px 12px 6px;
+    border-left:2px solid var(--gold); background:rgba(4,22,58,.55); }
+  .pkx-turn { grid-area:turn; max-width:none; margin:0; width:auto; border-radius:0; border-left:2px solid var(--gold); }
+  .pkx-bottom { border-left:2px solid var(--gold); background:rgba(4,22,58,.55); box-shadow:none; }
+  .pkx-player { min-height:52px; flex-direction:row; align-items:center; padding:6px 14px; }
+  .pkx-player-name { flex:1; font-size:14px; }
+  .pkx-player-meta { width:auto; flex-direction:row-reverse; align-items:baseline; gap:8px; }
+  .pkx-player-meta b { font-size:24px; }
+  .pkx-player-sub { margin:0; font-size:11px; }
+  .pkx-board { display:grid; grid-template-columns:max-content max-content; grid-template-areas:"t3 el" "t2 el" "t1 el";
+    justify-content:center; align-content:center; gap:10px 36px; padding:12px 20px; }
+  .pkx-tier { grid-template-columns:40px auto; gap:10px; }
+  .pkx-row { gap:12px; }
+  .pkx-board > .pkx-elite { gap:10px; justify-content:start; }
+  .pkx-bank-ball { min-height:56px; }
+  .pkx-bank-ball .pkx-ball { width:34px; height:34px; }
+  .pkx-bank-ball::before { width:40px; height:40px; margin:-20px 0 0 -30px; }
+  .pkx-bank-ball b { font-size:17px; }
+  .pkx-info { min-height:48px; font-size:14px; }
+  .pkx-btn { min-height:58px; font-size:17px; }
+  /* 卡内元素随牌放大 */
+  .pkx-top { height:calc(var(--cw) * .25); padding:0 6px 0 8px; }
+  .pkx-score { font-size:calc(var(--cw) * .2); }
+  .pkx-bonus .pkx-ball { width:calc(var(--cw) * .19); height:calc(var(--cw) * .19); }
+  .pkx-evo > img { width:calc(var(--cw) * .17); height:calc(var(--cw) * .17); }
+  .pkx-evo-cost b { font-size:calc(var(--cw) * .09); } .pkx-evo-cost .pkx-ball { width:calc(var(--cw) * .1); height:calc(var(--cw) * .1); }
+  .pkx-cost { height:calc(var(--cw) * .2); }
+  .pkx-cost-chip, .pkx-cost-chip .pkx-ball, .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip, .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip .pkx-ball {
+    width:calc(var(--cw) * .16); height:calc(var(--cw) * .16); }
+  .pkx-cost-chip b, .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip b { font-size:calc(var(--cw) * .1); }
+  .pkx-name { font-size:calc(var(--cw) * .085); padding:1px 12px; margin-bottom:6px; }
+  .pkx-deck b { font-size:15px; }
+  .pkx-deck .pkx-deck-n { font-size:13px; }
+}
+/* 文字对齐：竖排阶级名、球库数字、按钮文字都居中 */
+.pkx-deck { align-items:center; text-align:center; }
+.pkx-deck b { display:block; margin-inline:auto; line-height:1.05; }
+.pkx-deck .pkx-deck-n { margin-inline:auto; text-align:center; }
+.pkx-bank-ball { justify-content:center; text-align:center; }
+.pkx-btn, .pkx-more, .pkx-link { text-align:center; display:inline-flex; align-items:center; justify-content:center; }
+.pkx-turn { display:flex; align-items:center; justify-content:center; }
+.pkx-name { text-align:center; }
+.pkx-own { display:block; text-align:center; }
+.pkm-world[data-pkm-phase="playing"] { padding:0 !important; margin:0 !important; }
+.pkm-world[data-pkm-phase="playing"] .pkm-wrap { margin:0 !important; }
+.pkx-tier > .pkx-deck { align-items:center !important; padding:5px 0 4px !important; }
+@media (min-width:1100px) {
+  .pkx { --cw:clamp(100px, min(calc((var(--pkm-visible-height, 100dvh) - 90px) / 3 - 92px), calc((100vw - clamp(320px,24vw,400px) - 200px) / 6)), 240px); }
+  .pkx-board { justify-content:center !important; justify-items:start; }
+}
+@media (min-width:700px) {
+  .pkx-elite .pkx-row { grid-template-columns:none !important; grid-auto-flow:column; grid-auto-columns:var(--cw); }
+}
+.pkx-log { display:none; }
+@media (min-width:1100px) {
+  .pkx-bottom { grid-template-rows:auto auto auto auto minmax(0,1fr); overflow:hidden; }
+  .pkx-log { display:flex; flex-direction:column; min-height:0; margin-top:6px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.06); }
+  .pkx-log h4 { margin:0 0 6px; font-size:12px; font-weight:900; letter-spacing:.1em; color:var(--gold); }
+  .pkx-log ol { margin:0; padding:0; list-style:none; overflow-y:auto; display:grid; gap:5px; align-content:start; }
+  .pkx-log li { font-size:12.5px; line-height:1.35; color:#c9d9f5; padding-bottom:5px; border-bottom:1px solid rgba(255,255,255,.07); }
+  .pkx-log li:first-child { color:#fff; }
+  .pkx-log li b { color:#ffe48a; font-weight:800; }
+  .pkx-player-meta { flex-direction:row; }
+  .pkx-player-sub { order:-1; margin-right:6px; }
+}
+@media (min-width:1100px) {
+  .pkx { --cw:clamp(100px, min(calc((var(--pkm-visible-height, 100dvh) - 140px) / 4.8), calc((100vw - clamp(320px,24vw,400px) - 200px) / 6)), 240px); }
+}
+@media (min-width:1100px) {
+  .pkx-bonus .pkx-ball { width:max(24px, calc(var(--cw) * .19)); height:max(24px, calc(var(--cw) * .19)); }
+}

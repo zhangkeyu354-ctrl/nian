@@ -135,6 +135,7 @@ async function settled(page: Page) {
     await document.fonts?.ready;
     await Promise.all([...document.querySelectorAll<HTMLImageElement>(".pkm-print-sample, .pkm-ball-photo")]
       .filter(i => i.getBoundingClientRect().width > 0).map(i => i.decode()));
+    await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   });
 }
