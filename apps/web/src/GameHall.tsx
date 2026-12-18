@@ -414,7 +414,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
           </button>
         </div>
         {czError && <p role="alert" className="hall2-msg">{czError} <a href={g.online}>游戏入口</a></p>}
-        {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
+        {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code + "&invite=1"}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
         <RuleSources game={g} />
         <p className="hall-note">房间里随时可以看规则和教学</p>

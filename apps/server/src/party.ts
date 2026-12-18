@@ -60,9 +60,9 @@ export class PartyStore {
     writeFileSync(path + ".tmp", JSON.stringify(room), { mode: 0o600 });
     renameSync(path + ".tmp", path);
   }
-  create(name: string, mode: PartyFile["mode"] = "text") {
+  create(name: string, mode: PartyFile["mode"] = "text", reserved?: (code:string)=>boolean) {
     let code: string;
-    do code = Array.from({ length: 4 }, () => CHARS[randomInt(CHARS.length)]).join(""); while (this.rooms.has(code));
+    do code = Array.from({ length: 4 }, () => CHARS[randomInt(CHARS.length)]).join(""); while (this.rooms.has(code) || reserved?.(code));
     const member = this.member(name);
     member.seat = 0;
     const room: PartyFile = { code, members: [member], hostId: member.id, status: { type: "LOBBY" }, updatedAt: Date.now(), nextPriority: [], publicRoom: false, description: "", mode };
@@ -210,11 +210,17 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
   const timer = setInterval(() => { store.prune(); for (const room of store.rooms.values()) { settle(room); publish(room); } for (const code of lastViews.keys()) if (!store.rooms.has(code)) lastViews.delete(code); }, 5_000);
   timer.unref();
   io.on("connection", socket => {
+    // A fresh invitation reserves only its public room code on this socket. It cannot
+    // be reissued to a different room while a mic consent button is still on screen.
+    let preview: PartyFile | null = null;
+    const forgetPreview = () => { if (preview) socket.leave("party-entry:" + preview.code); preview = null; };
+    const watchEntry = (room: PartyFile) => { forgetPreview(); preview = room; socket.join("party-entry:" + room.code); };
     let attached: { code: string; id: string } | null = null;
     const handle = (event: string, fn: (req: any) => Record<string, unknown> | void) => socket.on(event, (req: any, ack?: Ack) => {
       try { ack?.({ ok: true, ...fn(req) }); } catch (e) { ack?.({ ok: false, error: e instanceof Error ? e.message : "派对操作失败" }); }
     });
     const bind = (room: PartyFile, member: Member) => {
+      forgetPreview();
       if (attached) socket.leave("party:" + attached.code);
       const previous = sockets.get(member.id);
       if (previous && previous !== socket) { previous.emit("party:replaced"); previous.leave("party:" + room.code); }
@@ -237,6 +243,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       if (attached?.code !== room.code || attached.id !== room.hostId || sockets.get(attached.id) !== socket) throw Error("只有房主可以解散房间");
       if (room.status.type !== "LOBBY") throw Error("请先回到派对房再解散");
       rmSync(join(directory, room.code + ".json"), { force: true });
+      io.to("party-entry:" + room.code).emit("party:entry-closed", {code:room.code});
       store.rooms.delete(room.code);
       store.chats.delete(room.code);
       lastViews.delete(room.code);
@@ -251,14 +258,14 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       }
       return {};
     });
-    handle("party:create", req => { const { room, member } = store.create(String(req?.name ?? ""), req?.mode === "voice" ? "voice" : "text"); room.publicRoom = req?.publicRoom === true; bind(room, member); return { code: room.code, token: member.token, memberId: member.id, snapshot: store.publicView(room) }; });
+    handle("party:create", req => { const { room, member } = store.create(String(req?.name ?? ""), req?.mode === "voice" ? "voice" : "text", code=>io.sockets.adapter.rooms.has("party-entry:"+code)); room.publicRoom = req?.publicRoom === true; bind(room, member); return { code: room.code, token: member.token, memberId: member.id, snapshot: store.publicView(room) }; });
     // 邀请页只需要房型；不开座，不暴露成员、聊天或房间状态。
-    handle("party:entry-mode", req => ({ mode: store.get(String(req?.code ?? "")).mode }));
+    handle("party:entry-mode", req => { const room = store.get(String(req?.code ?? "")); watchEntry(room); return { mode:room.mode }; });
     handle("room:version:party", req => { const { room } = auth(req); return { version: room.version ?? 0 }; });
     handle("party:sync", req => { const { room, member } = auth(req); return { snapshot: store.publicView(room), enter: member.away ? null : member.activeSeat ?? null }; });
     handle("party:join", req => {
       const room = store.get(String(req?.code ?? ""));
-      if (!req?.token && req?.expectedMode && req.expectedMode !== room.mode) return { modeChanged: true, mode: room.mode };
+      if (!req?.token && req?.expectedMode && (req.expectedMode !== room.mode || preview !== room)) { watchEntry(room); return { modeChanged: true, mode: room.mode }; }
       const name = String(req?.name ?? "").trim().slice(0, 16);
       const taken = new Set(room.members.map(member => seatName(member.name)));
       let displayName = name;
@@ -335,13 +342,8 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       return {};
     });
     handle("party:transfer-host", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以转让房主"); const target = room.members.find(m => m.id === req.memberId && m.online); if (!target || target.id === member.id) throw Error("请选择在线的其他成员"); room.hostId = target.id; store.save(room); publish(room); return {}; });
-    handle("party:settings", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以修改派对设置"); if (typeof req.publicRoom !== "boolean" || !["voice", "text"].includes(req.mode) || typeof req.description !== "string") throw Error("派对设置无效"); room.publicRoom = req.publicRoom;
-      if (room.mode === "voice" && req.mode === "text") {
-        for (const socketId of io.sockets.adapter.rooms.get("voice:" + room.code) ?? []) {
-          io.sockets.sockets.get(socketId)?.data.voiceLeave?.();
-        }
-      }
-      room.mode = req.mode; room.description = req.description.trim().slice(0, 80); store.save(room); publish(room); return {}; });
+    handle("party:settings", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以修改派对设置"); if (typeof req.publicRoom !== "boolean" || !["voice", "text"].includes(req.mode) || typeof req.description !== "string") throw Error("派对设置无效"); if (req.mode !== room.mode) throw Error("房型在开房时确定。想换房型，请另开一桌。");
+      room.publicRoom = req.publicRoom; room.description = req.description.trim().slice(0, 80); store.save(room); publish(room); return {}; });
     handle("party:looking", req => { const { room, member } = auth(req); if (room.hostId !== member.id || room.status.type !== "LOBBY") throw Error("只有房主可以选游戏"); if (req.game !== null && !store.adapters.has(req.game)) throw Error("游戏尚未接入派对房"); room.selectedGame = req.game; store.save(room); socket.to("party:" + room.code).emit("party:looking", { game: req.game }); return {}; });
     handle("party:chat", req => { const { room, member } = auth(req); if (room.status.type === "IN_GAME" && room.status.game === "di") throw Error("画里有鬼本局请使用分组聊天"); const value = String(req.text ?? "").trim().slice(0, 300); if (!value) throw Error("消息为空"); const list = store.chats.get(room.code) ?? []; list.push({ id: randomBytes(8).toString("hex"), memberId: member.id, text: value, at: Date.now() }); store.chats.set(room.code, list.slice(-50)); store.save(room); publish(room); return {}; });
     handle("party:pause", req => {

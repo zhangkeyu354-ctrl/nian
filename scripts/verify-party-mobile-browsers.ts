@@ -5,15 +5,15 @@ import { resolve } from "node:path";
 
 const base = process.env.PARTY_TEST_URL ?? "http://127.0.0.1:3105";
 const out = resolve("output/playwright/party"); mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ headless: true, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const browser = await chromium.launch({ ...(process.env.PW_CHROME ? { executablePath:process.env.PW_CHROME } : {}), headless: true, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const contexts = await Promise.all([390, 360, 390, 390].map(width => browser.newContext({ viewport: { width, height: width === 360 ? 740 : 844 }, permissions: ["microphone"] })));
 const pages = await Promise.all(contexts.map(c => c.newPage()));
 try {
   const [host, guest, third, fourth] = pages;
-  await host.goto(base + "/?party=new"); await host.locator(".party-lobby").waitFor();
+  await host.goto(base + "/?party=new&choose=1"); await host.getByRole("radio",{name:/语音房/}).check(); await host.getByRole("button",{name:"开麦加入",exact:true}).click(); await host.locator(".party-lobby").waitFor();
   const code = new URL(host.url()).searchParams.get("party"); assert.match(code ?? "", /^[A-HJ-NP-Z2-9]{4}$/);
   await host.screenshot({ path: resolve(out, "lobby-390x844.png") });
-  for (const page of [guest, third, fourth]) { await page.goto(base + "/?party=" + code); await page.locator(".party-lobby").waitFor(); }
+  for (const page of [guest, third, fourth]) { await page.goto(base + "/?party=" + code); await page.getByRole("button",{name:"闭麦加入（只听）",exact:true}).click(); await page.locator(".party-lobby").waitFor(); }
   await host.locator(".party-toast").waitFor();
   const toastAboveContent = await host.evaluate(() => document.querySelector('.party-toast')!.getBoundingClientRect().bottom <= document.querySelector('.party-intro')!.getBoundingClientRect().top);
   assert.equal(toastAboveContent, true, "member change notice must not cover lobby text");

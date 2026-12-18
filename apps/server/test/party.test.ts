@@ -197,7 +197,9 @@ it("lists only opted-in online parties and limits settings to the host", async (
   expect(recovered.listPublic()).toEqual([]);
   expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
   expect(store.listPublic()[0].status).toBe("IN_GAME");
-  expect((await emit(a, "party:settings", { code: first.code, token: first.token, publicRoom: false, mode: "voice", description: "" })).ok).toBe(true);
+  expect((await emit(a, "party:settings", { code: first.code, token: first.token, publicRoom: false, mode: "voice", description: "" })).ok).toBe(false);
+  expect(store.get(first.code).mode).toBe("text");
+  expect((await emit(a, "party:settings", { code: first.code, token: first.token, publicRoom: false, mode: "text", description: "" })).ok).toBe(true);
   expect(store.listPublic()).toEqual([]);
 });
 

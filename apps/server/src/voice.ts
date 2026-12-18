@@ -34,22 +34,26 @@ export async function serveIce(_req: IncomingMessage, res: ServerResponse) {
 }
 
 export function attachVoice(io: Server, parties: PartyStore) {
-  const peers = new Map<string, { code: string; memberId: string }>();
+  type VoicePresence = "speaking" | "muted" | "listening";
+  const peers = new Map<string, { code: string; memberId: string; state: VoicePresence }>();
+  const presence = (code:string) => Object.fromEntries([...peers.values()].filter(p=>p.code===code).map(p=>[p.memberId,p.state]));
+  const publishPresence = (code:string) => io.to("party:"+code).emit("party:voice-presence",{code,states:presence(code)});
   io.on("connection", socket => {
     const leave = () => {
       const old = peers.get(socket.id); if (!old) return;
-      peers.delete(socket.id); socket.leave("voice:" + old.code);
+      peers.delete(socket.id); publishPresence(old.code); socket.leave("voice:" + old.code);
       io.to("voice:" + old.code).emit("voice:state", { peerId: socket.id, memberId: old.memberId, joined: false });
     };
     socket.data.voiceLeave = leave;
     socket.on("voice:join", (req: { code: string; token: string }, ack?: (v: unknown) => void) => {
       try {
         const { room, member } = parties.auth(req.code, req.token);
+        if (!socket.rooms.has("party:"+room.code)) throw Error("请先加入派对房");
         if (room.mode !== "voice") throw Error("文字房不使用麦克风");
         if (!member.online) throw Error("成员不在线");
         leave();
         const existing = [...peers].filter(([, p]) => p.code === room.code).map(([peerId, p]) => ({ peerId, memberId: p.memberId }));
-        peers.set(socket.id, { code: room.code, memberId: member.id }); socket.join("voice:" + room.code);
+        peers.set(socket.id, { code: room.code, memberId: member.id, state: "listening" }); publishPresence(room.code); socket.join("voice:" + room.code);
         ack?.({ ok: true, peers: existing });
         socket.to("voice:" + room.code).emit("voice:state", { peerId: socket.id, memberId: member.id, joined: true });
       } catch (e) { ack?.({ ok: false, error: e instanceof Error ? e.message : "无法加入语音" }); }
@@ -59,6 +63,14 @@ export function attachVoice(io: Server, parties: PartyStore) {
       const room = parties.rooms.get(from?.code ?? ""), members = room?.members;
       if (!from || !to || from.code !== to.code || room?.mode !== "voice" || !members?.some(m => m.id === from.memberId && m.online) || !members.some(m => m.id === to.memberId && m.online)) return ack?.({ ok: false, error: "不能跨频道发送信令" });
       io.to(req.to).emit("voice:signal", { from: socket.id, memberId: from.memberId, data: req.data }); ack?.({ ok: true });
+    });
+    socket.on("voice:presence", (state:VoicePresence) => {
+      const peer=peers.get(socket.id);
+      if (peer && ["speaking","muted","listening"].includes(state) && peer.state!==state) { peer.state=state; publishPresence(peer.code); }
+    });
+    socket.on("party:voice-presences",(req:{code:string;token:string},ack?:(value:unknown)=>void)=>{
+      try { const {room}=parties.auth(req.code,req.token); if (!socket.rooms.has("party:"+room.code) || room.mode!=="voice") throw Error(); ack?.({ok:true,states:presence(room.code)}); }
+      catch { ack?.({ok:false}); }
     });
     socket.on("voice:leave", leave);
     socket.on("disconnect", leave);

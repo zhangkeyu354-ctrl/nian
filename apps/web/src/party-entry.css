@@ -8,9 +8,11 @@
 .party-entry-gate label{display:flex;align-items:center;gap:.7rem;padding:.7rem .85rem;min-height:52px;border:1px solid #c6bca8;border-radius:.75rem;background:#fff;cursor:pointer}
 .party-entry-gate label:has(:checked){border-color:#5b6551;background:#edf2e7}
 .party-entry-gate input{accent-color:#465941}.party-entry-gate label span{display:grid;gap:.12rem}.party-entry-gate small,.party-entry-gate .entry-note{font-size:.84rem;line-height:1.5;color:#5c564b}
-.party-entry-gate>button{width:100%;min-height:48px;background:#354e40;color:white;border:0;border-radius:.7rem;font-weight:700;font-size:1rem;cursor:pointer}
+.party-entry-gate>button,.party-entry-gate .entry-actions button{width:100%;min-height:48px;background:#354e40;color:white;border:0;border-radius:.7rem;font-weight:700;font-size:1rem;cursor:pointer}
 .party-entry-gate>button:disabled{opacity:.65}.party-entry-gate>a{display:grid;place-items:center;min-height:44px;font-size:.85rem}
 .party-shell .party-bar .party-bar-right>button,.party-shell .party-bar.compact .party-bar-right>button,.party-shell .party-bar .party-code-button{min-width:44px;min-height:44px}
 .party-shell .party-bar-chat{position:relative;display:inline-grid;place-items:center;padding:0;border:0;background:transparent;color:inherit}
 .party-bar-chat small{position:absolute;right:0;top:0;font-size:10px}
 .party-shell .party-bar .party-voice-trigger{display:inline-flex;align-items:center;gap:3px}
+
+.party-entry-gate .entry-actions{display:grid;gap:8px}.party-entry-gate .entry-actions button+button{background:#eaeede;color:#354e40}

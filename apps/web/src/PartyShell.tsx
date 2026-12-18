@@ -170,17 +170,23 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [entryBusy, setEntryBusy] = useState(false);
   const entryChoice = useRef<{ target: string; mode: Snapshot["mode"] } | null>(null);
   const pendingMic = useRef<MicIntent | null>(null);
-  const discardMic = () => { pendingMic.current?.cancel(); pendingMic.current = null; };
-  const approveEntry = (gate: EntryGate, mode: Snapshot["mode"]) => {
+  const pendingListen = useRef(false);
+  const [peerModes,setPeerModes] = useState<Record<string,"speaking"|"muted"|"listening">>({});
+
+  const discardMic = () => { pendingListen.current=false; pendingMic.current?.cancel(); pendingMic.current = null; };
+  const approveEntry = (gate: EntryGate, mode: Snapshot["mode"], listen=false) => {
     if (joining.current || !socket.connected || entryChoice.current) return;
     entryChoice.current = { target: gate.target, mode };
     // A real click, with no intervening await or socket call (including on iPhone).
-    if (mode === "voice") pendingMic.current = requestPartyMic();
+    if (mode === "voice") {
+      voice.unlockAudio();
+      if (listen) pendingListen.current=true; else pendingMic.current=requestPartyMic();
+    }
     setEntryBusy(true); setError(""); joinParty.current();
   };
   const [clockNow, setClockNow] = useState(Date.now());
   const [emote, setEmote] = useState("");
-  const [peopleOpen, setPeopleOpen] = useState(false), [copied, setCopied] = useState(false), [showAllGames, setShowAllGames] = useState(true);
+  const [peopleOpen, setPeopleOpen] = useState(false), [copied, setCopied] = useState(false);
   const [pkmWaitingCode, setPkmWaitingCode] = useState<string | null>(null);
   const [pkmLeaveBusy, setPkmLeaveBusy] = useState(false);
   const pkmLeavePending = useRef(false);
@@ -194,7 +200,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [memberMenu, setMemberMenu] = useState<string | null>(null), [kickConfirm, setKickConfirm] = useState<string | null>(null), [qrOpen, setQrOpen] = useState(false);
   const [looking, setLooking] = useState<string | null>(null);
   const [briefing, setBriefing] = useState(""), [manualLink, setManualLink] = useState(""), [chatOpen, setChatOpen] = useState(false), [seenChat, setSeenChat] = useState(0);
-  const [cardFor, setCardFor] = useState<string | null>(null), [shake, setShake] = useState<string | null>(null);
+  const [cardFor, setCardFor] = useState<string | null>(null);
   const [swapOffer, setSwapOffer] = useState<{ id: string; from: string; deadline: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ekConfirmCode, setEkConfirmCode] = useState("");
@@ -206,6 +212,11 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const previous = useRef<Snapshot | null>(null);
   const toastTimer = useRef<number | null>(null);
   const voice = usePartyVoice(socket, code, token, snapshot?.members ?? []);
+  const enableMicrophone = () => {
+    if (snapshot?.mode !== "voice" || !partyConnected || !memberId) return;
+    if (voice.status === "connected" || voice.status === "connecting") { voice.unlockAudio(); void voice.startMicrophone(); return; }
+    voice.leave(); voice.unlockAudio(); const intent=requestPartyMic(); void voice.join(memberId, intent);
+  };
   const isolatedDrawing = snapshot?.status.type === "IN_GAME" && snapshot.status.game === "di";
   const ekInGame = snapshot?.status.type === "IN_GAME" && snapshot.status.game === "ek" ? snapshot.status : undefined;
   const ekUnsettled = !!ekInGame && !ekInGame.awards;
@@ -237,13 +248,14 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       const choice = entryChoice.current;
       let expectedMode: Snapshot["mode"] | undefined;
       if (!prior && !choice && !joinMode.current) {
+        // Older direct create links without a picker/stamp remain safe one-click text rooms.
         if (!target && (stamp || new URLSearchParams(location.search).get("choose") === "1")) {
           setEntryGate({target:"", create:true}); return;
         }
         if (target) {
           const lookup = await request("party:entry-mode", {code:target});
           if (!lookup.ok || !lookup.mode) { setError(lookup.error ?? "暂时查不到这个房间"); return; }
-          if (lookup.mode === "voice") { setEntryGate({target,create:false,mode:"voice"}); return; }
+          if (lookup.mode === "voice" || new URLSearchParams(location.search).has("invite")) { setEntryGate({target,create:false,mode:lookup.mode}); return; }
           expectedMode = "text";
         }
       }
@@ -256,7 +268,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       joinMode.current = "";
       if (result.ok && result.modeChanged && result.mode) {
         discardMic(); entryChoice.current = null; setEntryGate({target, create:false, mode:result.mode});
-        setError("房主刚修改了房型，请按新的房型加入。"); return;
+        setError("邀请状态已更新，请确认房型后再加入。"); return;
       }
       if (result.ok && result.nameTaken) {
         discardMic();
@@ -332,10 +344,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       onReplaced();
       setError("座位已在其他设备登录");
     };
-    const onDisconnect = () => { discardMic(); entryChoice.current=null; voice.leave(); setPartyConnected(false); pendingReclaim.current = ""; setReclaimWaiting(false); };
+    const onDisconnect = () => { setEntryGate(null); setPeerModes({}); discardMic(); entryChoice.current=null; voice.leave(); setPartyConnected(false); pendingReclaim.current = ""; setReclaimWaiting(false); };
     const onEmote = (value: { memberId: string; emoji: string }) => { setEmote(value.emoji); setTimeout(() => setEmote(""), 2200); };
     const onSwapOffer = (value: { id: string; from: string; deadline: number }) => setSwapOffer(value);
     const onSwapResult = (value: { id: string; ok: boolean; error?: string }) => { setSwapOffer(current => current?.id === value.id ? null : current); if (!value.ok) setError(value.error ?? "换座失败"); else { setToast("已经换到新座位"); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(""), 3200); } };
+    const onEntryClosed = (e:{code:string}) => { if (joinedMemberId.current || e.code!==joinedCode.current) return; discardMic(); entryChoice.current=null; setEntryGate(null); setError("这个派对房已经解散。"); };
+    socket.on("party:entry-closed",onEntryClosed);
     socket.on("connect", onConnect); socket.on("disconnect", onDisconnect); socket.on("party:update", onUpdate); socket.on("party:patch", onPatch); socket.on("party:member", onMember); socket.on("party:looking", onLooking); socket.on("party:launch", onLaunch); socket.on("party:enter", onEnter); socket.on("party:spectate", onSpectate); socket.on("party:kicked", onKicked); socket.on("party:replaced", onReplaced); socket.on("party:emote", onEmote);
     socket.on("seat:reclaim-result", onReclaim);
     socket.on("seat:reclaim-replaced", onReclaimReplaced);
@@ -354,16 +368,28 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       }
     }, partyToken);
     if (socket.connected) void onConnect();
-    return () => { stopGuard(); socket.off("seat:reclaim-result", onReclaim); socket.off("seat:reclaim-replaced", onReclaimReplaced); socket.off("party:swap-offer", onSwapOffer); socket.off("party:swap-result", onSwapResult); socket.off("connect", onConnect); socket.off("disconnect", onDisconnect); socket.off("party:update", onUpdate); socket.off("party:patch", onPatch); socket.off("party:member", onMember); socket.off("party:looking", onLooking); socket.off("party:launch", onLaunch); socket.off("party:enter", onEnter); socket.off("party:spectate", onSpectate); socket.off("party:kicked", onKicked); socket.off("party:replaced", onReplaced); socket.off("party:emote", onEmote); if (toastTimer.current) clearTimeout(toastTimer.current); if (entryTimer.current) clearTimeout(entryTimer.current); };
+    return () => { stopGuard(); socket.off("party:entry-closed",onEntryClosed); socket.off("seat:reclaim-result", onReclaim); socket.off("seat:reclaim-replaced", onReclaimReplaced); socket.off("party:swap-offer", onSwapOffer); socket.off("party:swap-result", onSwapResult); socket.off("connect", onConnect); socket.off("disconnect", onDisconnect); socket.off("party:update", onUpdate); socket.off("party:patch", onPatch); socket.off("party:member", onMember); socket.off("party:looking", onLooking); socket.off("party:launch", onLaunch); socket.off("party:enter", onEnter); socket.off("party:spectate", onSpectate); socket.off("party:kicked", onKicked); socket.off("party:replaced", onReplaced); socket.off("party:emote", onEmote); if (toastTimer.current) clearTimeout(toastTimer.current); if (entryTimer.current) clearTimeout(entryTimer.current); };
   }, [socket]);
   useEffect(() => {
     if (!memberId || !token || !code || !voiceMode) return;
-    if (voiceMode !== "voice") { discardMic(); setVoiceOpen(false); return; }
+    if (voiceMode !== "voice") { discardMic(); voice.leave(); setVoiceOpen(false); return; }
     const prepared = pendingMic.current;
-    if (!prepared) return; // refresh, mode switch and child-game transitions do not own a gesture
-    pendingMic.current = null;
+    if (!prepared && !pendingListen.current) return; // refresh, mode switch and child-game transitions do not own a gesture
+    pendingMic.current = null; pendingListen.current=false;
     void voice.join(memberId, prepared);
-  }, [code, memberId, token, voiceMode, voice.join]);
+  }, [code, memberId, token, voiceMode, voice.join,voice.leave]);
+  useEffect(() => {
+    if (voiceMode !== "voice" || !code || !token || !partyConnected) { setPeerModes({}); return; }
+    let live=true, changed=false;
+    const receive = (e:{ code:string;states:typeof peerModes }) => { if(live && e.code===code){ changed=true;setPeerModes(e.states); } };
+    socket.on("party:voice-presence",receive);
+    void socket.timeout(8000).emitWithAck("party:voice-presences",{code,token}).then(e=>{if(live&&!changed&&e.ok)setPeerModes(e.states);}).catch(()=>{});
+    return ()=>{live=false;socket.off("party:voice-presence",receive);};
+  }, [voiceMode,code,token,partyConnected,socket]);
+  useEffect(() => {
+    if (voiceMode==="voice" && (voice.status==="connected" || voice.status==="connecting") && partyConnected)
+      socket.emit("voice:presence",voice.listenOnly ? "listening" : voice.muted ? "muted" : "speaking");
+  }, [voiceMode,voice.status,voice.listenOnly,voice.muted,partyConnected,socket]);
   useEffect(() => { if (isolatedDrawing) { setVoiceOpen(false); setChatOpen(false); } }, [isolatedDrawing]);
   useLayoutEffect(() => {
     if (!isolatedDrawing || !voiceOpen || !drawingVoiceSheet.current) return;
@@ -478,7 +504,8 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     try { await navigator.clipboard.writeText(text); return true; } catch { /* 微信等环境可能禁止 */ }
     try { const t = document.createElement("textarea"); t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;opacity:0;top:0"; document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length); const ok = document.execCommand("copy"); t.remove(); return ok; } catch { return false; }
   };
-  const copy = () => { const link = location.origin + "/?party=" + code; void copyText(link).then(ok => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2400); } else setManualLink(link); }); };
+  const inviteLink=location.origin+"/?party="+code+"&invite=1";
+  const copy = () => { const link = inviteLink; void copyText(link).then(ok => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2400); } else setManualLink(link); }); };
   const copyCode = () => void copyText(code).then(ok => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2400); } else setManualLink(code); });
   const closeVoice = () => { if (voiceClosing) return; setVoiceClosing(true); window.setTimeout(() => { setVoiceOpen(false); setVoiceClosing(false); }, 220); };
   const selectGame = (game: GameInfo) => {
@@ -546,7 +573,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
               title={pkmWaiting && !host ? pkmGuestBackReason : undefined} onClick={back}><Icon name="back" size={15} />派对房</button>)}
         {pkmWaiting && !host && <span id="pkm-guest-back-reason" hidden>{pkmGuestBackReason}</span>}
       </div>
-      {peopleOpen && <section className="party-people" aria-label="派对成员"><div className="party-people-heading"><strong>房间成员</strong><button onClick={() => setPeopleOpen(false)} aria-label="关闭成员列表" className="party-close"><Icon name="close" size={16} /></button></div>{snapshot?.members.map((m, i) => <div className={`party-person${memberMenu === m.id ? " menu-open" : ""}`} key={m.id}><PartyAvatar member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} /><div><b>{m.name}{m.id === memberId ? " · 我" : ""}</b><small>{!m.online ? m.offlineAt && clockNow - m.offlineAt > 60_000 ? "已离开" : "重连中" : voiceMode !== "voice" ? "在线" : (m.id === memberId ? voice.speaking : voice.speakingMembers[m.id]) ? "正在说话" : m.id === memberId && voice.muted ? "已闭麦" : m.id === memberId && voice.listenOnly ? "只听" : m.id !== memberId && voice.peerStates[m.id] === "failed" ? "语音连不上" : voice.status === "off" ? "在线 · 未进语音" : "在线 · 语音已连"}{m.id === snapshot.hostId ? " · 房主" : ""}{m.points ? ` · 今晚 ${m.points} 分` : ""}</small></div>{host && m.id !== memberId && <div className="party-member-menu"><button aria-label={`管理${m.name}`} onClick={() => setMemberMenu(memberMenu === m.id ? null : m.id)}>⋯</button>{memberMenu === m.id && <div className="party-member-options">{voiceMode === "voice" && isolatedDrawing&&<button disabled={!m.online} onClick={async()=>{
+      {peopleOpen && <section className="party-people" aria-label="派对成员"><div className="party-people-heading"><strong>房间成员</strong><button onClick={() => setPeopleOpen(false)} aria-label="关闭成员列表" className="party-close"><Icon name="close" size={16} /></button></div>{snapshot?.members.map((m, i) => <div className={`party-person${memberMenu === m.id ? " menu-open" : ""}`} key={m.id}><PartyAvatar member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} /><div><b>{m.name}{m.id === memberId ? " · 我" : ""}</b><small>{!m.online ? m.offlineAt && clockNow - m.offlineAt > 60_000 ? "已离开" : "重连中" : voiceMode !== "voice" ? "在线" : ({speaking:"开麦",muted:"闭麦",listening:"只听"} as const)[peerModes[m.id]] ?? "在线 · 未进语音"}{m.id === snapshot.hostId ? " · 房主" : ""}{m.points ? ` · 今晚 ${m.points} 分` : ""}</small></div>{host && m.id !== memberId && <div className="party-member-menu"><button aria-label={`管理${m.name}`} onClick={() => setMemberMenu(memberMenu === m.id ? null : m.id)}>⋯</button>{memberMenu === m.id && <div className="party-member-options">{voiceMode === "voice" && isolatedDrawing&&<button disabled={!m.online} onClick={async()=>{
   const r=await request("party:mute",{code,token,memberId:m.id});
   setMemberMenu(null);
   if(!r.ok){setError(r.error??"没能闭麦");return;}
@@ -578,7 +605,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       {mine ? <form className="party-card-rename" onSubmit={async e => { e.preventDefault(); await rename(); close(); }}><label htmlFor="party-my-name">我的名字</label><div><input id="party-my-name" value={name} onChange={e => setName(e.target.value)} maxLength={16} autoComplete="off" /><button type="submit"><Icon name="check" size={16} />保存</button></div></form>
       : voiceMode === "voice" && <div className="party-card-volume"><label htmlFor={`vol-${m.id}`}><Icon name="volume" size={16} />听 TA 的音量</label><div><input id={`vol-${m.id}`} type="range" min="0" max="150" value={volumes[m.id] ?? 100} onChange={e => { const value = Number(e.target.value); setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value); }} /><span className="party-volume-pct">{volumes[m.id] ?? 100}%</span></div><button className="party-ghost" onClick={() => { const value = (volumes[m.id] ?? 100) === 0 ? 100 : 0; setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value); }}><Icon name={(volumes[m.id] ?? 100) === 0 ? "volume" : "mute"} size={15} />{(volumes[m.id] ?? 100) === 0 ? "解除屏蔽" : "屏蔽 TA"}</button></div>}
       {!mine && snapshot.status.type === "LOBBY" && <button className="party-ghost wide" onClick={() => { void askSwap(m.id); close(); }}>请求与 {m.name} 交换座位</button>}
-      {mine && voiceMode === "voice" && <button className="party-ghost wide" onClick={() => voice.status === "failed" ? voice.retry() : voice.status === "off" ? void voice.join(memberId) : voice.setMute(!voice.muted)}><Icon name={voice.muted ? "micOff" : "mic"} size={16} />{voice.status === "off" || voice.status === "failed" ? "开启麦克风" : voice.muted ? "开麦" : "闭麦"}</button>}
+      {mine && voiceMode === "voice" && <button disabled={voice.micPending} className="party-ghost wide" onClick={() => voice.listenOnly || voice.status === "failed" || voice.status === "off" ? enableMicrophone() : voice.setMute(!voice.muted)}><Icon name={voice.muted ? "micOff" : "mic"} size={16} />{voice.listenOnly || voice.status === "off" || voice.status === "failed" ? "开启麦克风" : voice.muted ? "开麦" : "闭麦"}</button>}
       {host && !mine && <div className="party-card-host">{voiceMode === "voice" && <button className="party-ghost" onClick={() => { void request("party:mute", { code, token, memberId: m.id }); setToast(`已让 ${m.name} 闭麦`); window.setTimeout(() => setToast(""), 2200); }}><Icon name="micOff" size={15} />让 TA 闭麦</button>}<button className="party-ghost" disabled={!m.online} onClick={() => { void transfer(m.id); close(); }}>转让房主</button><button className="party-ghost danger" onClick={() => { setKickConfirm(m.id); close(); }}>移出派对</button></div>}
     </section></div>; })()}
     {snapshot && !gameMode && <button className={`party-chat-fab${unread ? " has-unread" : ""}`} onClick={() => { setChatOpen(true); setSeenChat(snapshot.chat.length); }} aria-label="派对聊天"><Icon name="chat" size={22} />{unread > 0 && <b key={unread}>{unread > 9 ? "9+" : unread}</b>}</button>}
@@ -589,7 +616,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       if (!answer.ok) setError(answer.error ?? "暂时不能确认规则");
     }}>我看懂了</button></section>; })()}
     {manualLink && <div className="party-modal-backdrop" onClick={() => setManualLink("")}><section className="party-member-card party-manual-copy" role="dialog" aria-label="手动复制" onClick={e => e.stopPropagation()}><div className="party-card-head chat"><strong>长按下面的链接复制</strong><button className="party-close" onClick={() => setManualLink("")} aria-label="关闭"><Icon name="close" size={16} /></button></div><p>这个浏览器不允许自动复制。长按选中后点「复制」，再发到群里；或者用「二维码」让朋友扫码。</p><input readOnly value={manualLink} onFocus={e => e.currentTarget.select()} autoFocus /><button className="party-ghost wide" onClick={() => { setManualLink(""); setQrOpen(true); }}><Icon name="qr" size={16} />改用二维码</button></section></div>}
-    {qrOpen && <div className="party-modal-backdrop" onClick={() => setQrOpen(false)}><section role="dialog" aria-label="派对邀请二维码" className="party-qr" onClick={e => e.stopPropagation()}><button onClick={() => setQrOpen(false)} aria-label="关闭二维码" className="party-close"><Icon name="close" size={16} /></button><h2>扫码加入 {code}</h2><img src={`/api/qr?text=${encodeURIComponent(location.origin + "/?party=" + code)}`} alt="派对邀请二维码" width={220} height={220} /></section></div>}
+    {qrOpen && <div className="party-modal-backdrop" onClick={() => setQrOpen(false)}><section role="dialog" aria-label="派对邀请二维码" className="party-qr" onClick={e => e.stopPropagation()}><button onClick={() => setQrOpen(false)} aria-label="关闭二维码" className="party-close"><Icon name="close" size={16} /></button><h2>扫码加入 {code}</h2><img src={`/api/qr?text=${encodeURIComponent(inviteLink)}`} alt="派对邀请二维码" width={220} height={220} /></section></div>}
     {voiceMode === "voice" && voiceOpen && <div className={`party-voice-backdrop${voiceClosing ? " closing" : ""}`} onClick={closeVoice}><section className="party-voice-sheet" role="dialog" aria-label="语音控制" ref={drawingVoiceSheet}
       tabIndex={isolatedDrawing?-1:undefined} aria-modal={isolatedDrawing||undefined} onClick={e => e.stopPropagation()}
       onKeyDown={isolatedDrawing ? e=>{
@@ -600,7 +627,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         if(!first||!last){e.preventDefault();return;}
         if(e.shiftKey&&(at===first||!items.includes(at as HTMLElement))){e.preventDefault();last.focus();}
         if(!e.shiftKey&&(at===last||!items.includes(at as HTMLElement))){e.preventDefault();first.focus();}
-      }:undefined} {...sheetDrag(closeVoice)}><span className="party-grab"/><div className="party-voice-head"><div><strong>派对语音</strong><small>{voice.status === "connected" ? "已连接" : voice.status === "connecting" ? "连接中" : voice.status === "failed" ? "网络不通" : "已挂断"}</small></div><button className="party-hangup" onClick={() => voice.leave()}><Icon name="phone" size={16} />挂断</button></div>{voice.unsupported && <p className="party-mic-help">{voice.inWeChat ? "这个微信版本还不支持网页语音。可以先更新微信；或点右上角 ··· 选「在浏览器打开」。" : "这个浏览器不支持网页语音，换 Safari 或 Chrome 打开就能连上。"}</p>}{voice.listenOnly && <p className="party-mic-help">{voice.inWeChat && voice.isIOS ? "没拿到麦克风，现在只能听。去 iPhone「设置 → 微信 → 麦克风」打开，回来点「开启麦克风」。" : voice.inWeChat ? "没拿到麦克风，现在只能听。请在弹窗里允许微信使用麦克风，或到手机设置里给微信打开麦克风权限。" : "未取得麦克风权限，当前只能听。请在浏览器里允许麦克风后重试。"}<button onClick={() => { voice.leave(); void voice.join(memberId); }}>开启麦克风</button></p>}<div className="party-mic-level"><Icon name={voice.muted ? "micOff" : "mic"} size={17} /><span className="party-level-track"><i style={{ transform: `scaleX(${Math.max(.02, voice.localLevel)})` }} /></span><small>{voice.muted ? "麦克风已关闭" : voice.listenOnly ? "只听模式" : "我的声音"}</small></div><button className={`party-mute-main${voice.muted ? " muted" : ""}`} onClick={() => voice.status === "failed" ? voice.retry() : voice.status === "off" ? void voice.join(memberId) : voice.setMute(!voice.muted)}>{voice.status === "off" || voice.status === "failed" ? "开启麦克风" : voice.muted ? <><Icon name="micOff" size={20} />已闭麦 · 点击开麦</> : <><Icon name="mic" size={20} />闭麦</>}</button><div className="party-ptt-switch" role="group" aria-label="说话方式"><button className={!voice.pushToTalk ? "active" : ""} onClick={() => voice.setPtt(false)}>自由麦</button><button className={voice.pushToTalk ? "active" : ""} onClick={() => voice.setPtt(true)}>按住说话</button></div>{voice.pushToTalk && <button className="party-hold-talk" onPointerDown={() => voice.hold(true)} onPointerUp={() => voice.hold(false)} onPointerCancel={() => voice.hold(false)}>按住说话</button>}{voice.inWeChat && <p className="party-mic-help">声音太小或从听筒出来时，先调高通话音量，或接耳机。微信网页无法直接切换外放。</p>}<MicTest live={voice.getStream} /><details className="party-mic-help party-voice-details"><summary>连接情况</summary><ul>{snapshot?.members.filter(m => m.id !== memberId && m.online).map(m => <li key={m.id}>{m.name} · {voice.routes[m.id] ?? "路径待确认"} · {({ connected: "已连接", connecting: "连接中", disconnected: "已断开", failed: "连接失败" } as Record<string, string>)[voice.connectionFor(m.id) ?? ""] ?? "未连接"}</li>)}</ul></details><div className="party-voice-members">{snapshot?.members.filter(m => m.id !== memberId).map(m => <div className="party-voice-member" key={m.id}><PartyAvatar member={m} index={snapshot.members.indexOf(m)} host={m.id === snapshot.hostId} me={false} level={voice.levels[m.id]} small /><span className="party-voice-member-name">{m.name}</span><input aria-label={`${m.name} 音量`} type="range" min="0" max="150" value={volumes[m.id] ?? 100} onChange={e => { const value = Number(e.target.value); setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value / 100); }} /><span className="party-volume-pct">{volumes[m.id] ?? 100}%</span><button onClick={() => { const next = (volumes[m.id] ?? 100) === 0 ? 100 : 0; setVolumes(v => ({ ...v, [m.id]: next })); voice.volume(m.id, next / 100); }}>{(volumes[m.id] ?? 100) === 0 ? <><Icon name="volume" size={14} />解除</> : <><Icon name="mute" size={14} />屏蔽</>}</button></div>)}</div></section></div>}
+      }:undefined} {...sheetDrag(closeVoice)}><span className="party-grab"/><div className="party-voice-head"><div><strong>派对语音</strong><small>{voice.status === "connected" ? "已连接" : voice.status === "connecting" ? "连接中" : voice.status === "failed" ? "网络不通" : "已挂断"}</small></div><button className="party-hangup" onClick={() => voice.leave()}><Icon name="phone" size={16} />挂断</button></div>{voice.unsupported && <p className="party-mic-help">{voice.inWeChat ? "这个微信版本还不支持网页语音。可以先更新微信；或点右上角 ··· 选「在浏览器打开」。" : "这个浏览器不支持网页语音，换 Safari 或 Chrome 打开就能连上。"}</p>}{voice.listenOnly && !!voice.micError && <p className="party-mic-help">{voice.inWeChat && voice.isIOS ? "没拿到麦克风，现在只能听。去 iPhone「设置 → 微信 → 麦克风」打开，回来点「开启麦克风」。" : voice.inWeChat ? "没拿到麦克风，现在只能听。请在弹窗里允许微信使用麦克风，或到手机设置里给微信打开麦克风权限。" : "未取得麦克风权限，当前只能听。请在浏览器里允许麦克风后重试。"}</p>}<div className="party-mic-level"><Icon name={voice.muted ? "micOff" : "mic"} size={17} /><span className="party-level-track"><i style={{ transform: `scaleX(${Math.max(.02, voice.localLevel)})` }} /></span><small>{voice.listenOnly ? "只听模式" : voice.muted ? "麦克风已关闭" : "我的声音"}</small></div><button disabled={voice.micPending} className={`party-mute-main${voice.muted ? " muted" : ""}`} onClick={() => voice.listenOnly || voice.status === "failed" || voice.status === "off" ? enableMicrophone() : voice.setMute(!voice.muted)}>{voice.listenOnly || voice.status === "off" || voice.status === "failed" ? "开启麦克风" : voice.muted ? <><Icon name="micOff" size={20} />已闭麦 · 点击开麦</> : <><Icon name="mic" size={20} />闭麦</>}</button><div className="party-ptt-switch" role="group" aria-label="说话方式"><button className={!voice.pushToTalk ? "active" : ""} onClick={() => voice.setPtt(false)}>自由麦</button><button className={voice.pushToTalk ? "active" : ""} onClick={() => voice.setPtt(true)}>按住说话</button></div>{voice.pushToTalk && <button className="party-hold-talk" onPointerDown={() => voice.hold(true)} onPointerUp={() => voice.hold(false)} onPointerCancel={() => voice.hold(false)}>按住说话</button>}{voice.inWeChat && <p className="party-mic-help">声音太小或从听筒出来时，先调高通话音量，或接耳机。微信网页无法直接切换外放。</p>}<MicTest live={voice.getStream} /><details className="party-mic-help party-voice-details"><summary>连接情况</summary><ul>{snapshot?.members.filter(m => m.id !== memberId && m.online).map(m => <li key={m.id}>{m.name} · {voice.routes[m.id] ?? "路径待确认"} · {({ connected: "已连接", connecting: "连接中", disconnected: "已断开", failed: "连接失败" } as Record<string, string>)[voice.connectionFor(m.id) ?? ""] ?? "未连接"}</li>)}</ul></details><div className="party-voice-members">{snapshot?.members.filter(m => m.id !== memberId).map(m => <div className="party-voice-member" key={m.id}><PartyAvatar member={m} index={snapshot.members.indexOf(m)} host={m.id === snapshot.hostId} me={false} level={voice.levels[m.id]} small /><span className="party-voice-member-name">{m.name}</span><input aria-label={`${m.name} 音量`} type="range" min="0" max="150" value={volumes[m.id] ?? 100} onChange={e => { const value = Number(e.target.value); setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value / 100); }} /><span className="party-volume-pct">{volumes[m.id] ?? 100}%</span><button onClick={() => { const next = (volumes[m.id] ?? 100) === 0 ? 100 : 0; setVolumes(v => ({ ...v, [m.id]: next })); voice.volume(m.id, next / 100); }}>{(volumes[m.id] ?? 100) === 0 ? <><Icon name="volume" size={14} />解除</> : <><Icon name="mute" size={14} />屏蔽</>}</button></div>)}</div></section></div>}
     {snapshot?.status.type === "IN_GAME" && snapshot.status.awards && !launch && (() => {
       const awards = snapshot.status.awards;
       return <details key={snapshot.status.code} className="party-result" aria-label="派对结算">
@@ -631,7 +658,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
           ? <button className="ek-party-end" type="button" data-testid="ek-party-end-away" disabled={ekNavBusy || !partyConnected} onClick={() => setEkConfirmCode(ekInGame.code)}>结束全桌</button>
           : <button onClick={back}>带大家回派对房</button>)}</main>
     ) : <main className="party-lobby feel-phase-in">
-      <div className="party-intro"><div className="party-intro-top"><span className="party-eyebrow">再来一局 · 派对</span><span className="party-visibility">{snapshot.publicRoom ? "公开" : "私密"} · {snapshot.mode === "voice" ? "语音房" : "文字房"}</span></div><h1>派对房 · <button className="party-intro-code" onClick={copyCode} title="复制房间号">{code}</button></h1><p>{onlineCount} 人在线 · {host ? "选择游戏，大家直接入座" : "等房主选游戏"}{snapshot.description ? ` · ${snapshot.description}` : ""}</p><div className="party-seat-strip" aria-label={voiceMode === "voice" ? "座位与语音状态" : "座位"}>{Array.from({ length: Math.max(4, ...snapshot.members.map(m => m.seat + 1)) }, (_, i) => { const m = snapshot.members.find(p => p.seat === i); return m ? <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} onTap={() => setCardFor(m.id)} /> : <button key={"empty" + i} className="party-empty-seat" onClick={() => void moveSeat(i)} aria-label={`换到 ${i + 1} 号空座位`}><Icon name="plus" size={16} /></button>; })}</div><p className="party-seat-hint">点空位直接换座；点朋友头像可以请求交换座位</p><div className="party-invite"><button className={copied ? "copied" : ""} onClick={copy}><span className="party-flip" key={copied ? "y" : "n"}><Icon name={copied ? "check" : "link"} />{copied ? "已复制，去群里粘贴" : wechat ? "复制后发到群里" : "复制邀请链接"}</span></button><button onClick={() => setQrOpen(true)}><Icon name="qr" />二维码</button></div>{host && <button className="party-settings-toggle" onClick={() => setSettingsOpen(v => !v)} aria-expanded={settingsOpen}>房间设置 <span>⌄</span></button>}{settingsOpen && host && <form className="party-settings" onSubmit={e => { e.preventDefault(); void saveSettings(); }}><label className="party-settings-check"><input type="checkbox" checked={settingsDraft.publicRoom} onChange={e => setSettingsDraft(d => ({ ...d, publicRoom: e.target.checked }))} />在大厅公开此房间</label><label>房间类型 <select value={settingsDraft.mode} onChange={e => setSettingsDraft(d => ({ ...d, mode: e.target.value as "voice" | "text" }))}><option value="voice">语音房 · 可开麦</option><option value="text">文字房 · 不开麦</option></select></label><label>房间简介 <input value={settingsDraft.description} maxLength={80} placeholder="例如：周五晚上的语音房" onChange={e => setSettingsDraft(d => ({ ...d, description: e.target.value }))} /></label><button type="submit">保存房间信息</button></form>}</div>
+      <div className="party-intro"><div className="party-intro-top"><span className="party-eyebrow">再来一局 · 派对</span><span className="party-visibility">{snapshot.publicRoom ? "公开" : "私密"} · {snapshot.mode === "voice" ? "语音房" : "文字房"}</span></div><h1>派对房 · <button className="party-intro-code" onClick={copyCode} title="复制房间号">{code}</button></h1><p>{onlineCount} 人在线 · {host ? "选择游戏，大家直接入座" : "等房主选游戏"}{snapshot.description ? ` · ${snapshot.description}` : ""}</p><div className="party-seat-strip" aria-label={voiceMode === "voice" ? "座位与语音状态" : "座位"}>{Array.from({ length: Math.max(4, ...snapshot.members.map(m => m.seat + 1)) }, (_, i) => { const m = snapshot.members.find(p => p.seat === i); return m ? <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} onTap={() => setCardFor(m.id)} /> : <button key={"empty" + i} className="party-empty-seat" onClick={() => void moveSeat(i)} aria-label={`换到 ${i + 1} 号空座位`}><Icon name="plus" size={16} /></button>; })}</div><p className="party-seat-hint">点空位直接换座；点朋友头像可以请求交换座位</p><div className="party-invite"><button className={copied ? "copied" : ""} onClick={copy}><span className="party-flip" key={copied ? "y" : "n"}><Icon name={copied ? "check" : "link"} />{copied ? "已复制，去群里粘贴" : wechat ? "复制后发到群里" : "复制邀请链接"}</span></button><button onClick={() => setQrOpen(true)}><Icon name="qr" />二维码</button></div>{host && <button className="party-settings-toggle" onClick={() => setSettingsOpen(v => !v)} aria-expanded={settingsOpen}>房间设置 <span>⌄</span></button>}{settingsOpen && host && <form className="party-settings" onSubmit={e => { e.preventDefault(); void saveSettings(); }}><label className="party-settings-check"><input type="checkbox" checked={settingsDraft.publicRoom} onChange={e => setSettingsDraft(d => ({ ...d, publicRoom: e.target.checked }))} />在大厅公开此房间</label><label>房间类型 <select disabled title="房型在创建时确定" value={settingsDraft.mode} onChange={e => setSettingsDraft(d => ({ ...d, mode: e.target.value as "voice" | "text" }))}><option value="voice">语音房 · 可开麦</option><option value="text">文字房 · 不开麦</option></select></label><small>房型在创建时确定。想换房型，可以另开一桌。</small><label>房间简介 <input value={settingsDraft.description} maxLength={80} placeholder="例如：周五晚上的语音房" onChange={e => setSettingsDraft(d => ({ ...d, description: e.target.value }))} /></label><button type="submit">保存房间信息</button></form>}</div>
       <PartyPicker games={snapshot.games} onlineCount={onlineCount} host={host} selected={selected} looking={looking} onSelect={selectGame} cover={(id,eager)=><PartyCover game={id} eager={eager}/>} />
       {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className={"party-detail" + (caSelected ? " party-detail-ca" : "")} role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{caSelected?caMinimumFor(caSettings):selectedInfo.min}–{selectedSeats} 人 · {selectedHall?.tag ?? "派对游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{caSelected && <>
         <CaRoomSettings value={caSettings} change={value=>{setCaSettings(value);setCaLaunchError("")}} disabled={startPending}

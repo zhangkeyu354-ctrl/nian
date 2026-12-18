@@ -5,7 +5,7 @@ import { io } from "socket.io-client";
 import { solve, type Obj } from "../packages/reflex-race/src/engine.ts";
 
 const base = process.env.PARTY_TEST_URL ?? "http://127.0.0.1:3105";
-const browser = await chromium.launch({ headless: true, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const browser = await chromium.launch({ ...(process.env.PW_CHROME ? { executablePath:process.env.PW_CHROME } : {}), headless: true, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const first = await browser.newContext({ permissions: ["microphone"], viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 const second = await browser.newContext({ permissions: ["microphone"], viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
 const a = await first.newPage(), b = await second.newPage();
@@ -18,11 +18,13 @@ try {
     const server = route.connectToServer();
     guestTransport ??= { server, client: route };
   });
-  await a.goto(base + "/?party=new");
+  await a.goto(base + "/?party=new&choose=1");
+  await a.getByRole("radio",{name:/语音房/}).check(); await a.getByRole("button",{name:"开麦加入",exact:true}).click();
   await a.locator(".party-lobby").waitFor({ timeout: 15_000 });
   const code = new URL(a.url()).searchParams.get("party");
   assert.match(code ?? "", /^[A-HJ-NP-Z2-9]{4}$/);
   await b.goto(base + "/?party=" + code);
+  await b.getByRole("button",{name:"闭麦加入（只听）",exact:true}).click();
   await b.locator(".party-lobby").waitFor({ timeout: 15_000 });
   await a.waitForFunction(() => {
     const peers = (window as any).__partyVoicePeers as Map<string, any> | undefined;

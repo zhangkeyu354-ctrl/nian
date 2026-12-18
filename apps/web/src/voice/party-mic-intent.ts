@@ -7,7 +7,7 @@ export function requestPartyMic(): MicIntent {
   let cancelled = false, held: MediaStream | null = null;
   let requested: Promise<MediaStream>;
   try {
-    if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection !== "function") throw Error("NotSupportedError");
+    if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection !== "function") throw new DOMException("这个浏览器不能获取麦克风", "NotSupportedError");
     // Must execute in the actual click stack, before any await, navigation, or socket round trip.
     requested = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
   } catch (error) { requested = Promise.reject(error); }
