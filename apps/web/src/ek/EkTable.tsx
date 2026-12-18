@@ -7,7 +7,7 @@ import {
   isSourcedSlap,
 } from "../../../../packages/threshold/src/site-editions.ts";
 import { recipeMenu } from "../../../../packages/threshold/src/site-recipes.ts";
-import { EkCard, EkDialog, EkIcon, EkRoster, title } from "./ek-visual.tsx";
+import { EkCard, EkDialog, EkIcon, EkRoster, effectOf, title } from "./ek-visual.tsx";
 import { playFxSound } from "../game-sound.ts";
 
 // 选牌手感：轻声 + 轻震（尊重全站音效开关）。
@@ -736,7 +736,7 @@ export function EkTable({
       return {
         tone: "fail",
         head: "不能组成同名组合",
-        description: "请选择同名牌；通配只代普通猫牌。点已选牌可取消。",
+        description: "只有名字一样的猫牌能一起出（两张或三张）。点已选的牌可取消。",
       };
     if (hasSelectedGod && !mimic)
       return {
@@ -768,13 +768,17 @@ export function EkTable({
         head: `已选「${title(one)}」`,
         description:
           isOrdinaryCat(one) || one === "wild"
-            ? "单张不能直接打出，可继续选同名牌。"
-            : "不能作为单牌主动打出；可在对应时机使用。",
+            ? "猫牌要凑对：再选一张同名猫 → 随机抽对手一张牌；凑三张 → 点名要一张。"
+            : one === "recover"
+              ? "不用主动打。摸到炸弹猫时会自动让你用它拆除。"
+              : one === "block"
+                ? "现在不能打。别人出牌后的回应时间里点它，让那张牌作废。"
+                : "不能作为单牌主动打出；可在对应时机使用。",
       };
     return {
       tone: "hint",
       head: "先选牌，也可以直接摸牌",
-      description: "再点一次已选牌可取消；摸牌结束这一回合。",
+      description: "点手牌看效果，点「打出」使用；最后点「摸牌并结束」。不懂点右上「怎么玩」。",
     };
   }
   const notice = feedback();
@@ -1420,6 +1424,9 @@ export function EkTable({
                     >
                       {cards[i] === "hidden" ? "暗牌" : title(cards[i])}
                     </span>
+                    {largeHand && cards[i] !== "hidden" && effectOf(cards[i]) && (
+                      <span className="ek-card-effect" aria-hidden="true">{effectOf(cards[i])}</span>
+                    )}
                     <span className="ek-tick" aria-hidden="true">
                       ✓
                     </span>

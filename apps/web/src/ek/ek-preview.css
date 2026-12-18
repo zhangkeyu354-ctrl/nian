@@ -1136,7 +1136,7 @@
     width: 73px;
   }
   .ek-room-id small {
-    display: none;
+    font-size: 9px;
   }
 }
 @media (max-width: 345px) {
@@ -2048,3 +2048,43 @@
   .ek-fx-hazard, .ek-fx-banner, .ek-fx-stamp, .ek-fx-burst { animation-duration: 0.01s; animation-delay: 0s; }
   .ek-table.ek-shake, .ek-site .ek-deck-stack { animation: none; }
 }
+
+/* 放大手牌时显示一句话效果 */
+.ek-card-effect {
+  display: block;
+  padding: 0 2px 4px;
+  color: var(--soft);
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+.ek-edition-hint { margin: -2px 0 4px; }
+/* 规则面板：玩家版 */
+.ek-rules ol { padding-left: 1.4em; margin: 6px 0; list-style: decimal; }
+.ek-rules ol li { margin: 4px 0; }
+.ek-card-guide { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.ek-card-guide li { display: grid; grid-template-columns: 5.2em 1fr; gap: 8px; align-items: baseline; }
+.ek-card-guide b { color: #ffd65c; }
+.ek-rules-more { margin-top: 12px; border-top: 1px solid #6b9d8e55; padding-top: 10px; }
+.ek-rules-more > summary { cursor: pointer; color: var(--soft); font-size: 13px; padding: 4px 0; }
+/* 新手三步 */
+.ek-guide {
+  position: fixed; inset: 0; z-index: 60;
+  display: grid; place-items: center; padding: 16px;
+  background: rgb(6 20 16 / .72);
+  animation: ek-guide-in .22s ease-out;
+}
+.ek-guide-card {
+  width: min(360px, 100%);
+  background: #1f4a3f; color: var(--cream);
+  border: 1px solid #6b9d8e; border-radius: 18px;
+  padding: 20px 18px 16px; box-shadow: 0 18px 40px rgb(0 0 0 / .4);
+}
+.ek-guide-card h2 { margin: 0 0 10px; font-size: 20px; text-align: center; }
+.ek-guide-card ol { margin: 0 0 10px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; }
+.ek-guide-card li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; font-size: 14px; line-height: 1.45; }
+.ek-guide-card li::before { content: counter(s); grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; background: #ffd65c; color: #2a2a1a; font-weight: 900; display: grid; place-items: center; }
+.ek-guide-card li b { display: block; color: #ffd65c; }
+.ek-guide-card p { font-size: 13px; color: var(--soft); margin: 0 0 14px; }
+.ek-guide-card button { width: 100%; min-height: 46px; }
+@keyframes ek-guide-in { from { opacity: 0; } to { opacity: 1; } }
