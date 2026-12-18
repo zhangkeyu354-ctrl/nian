@@ -47,7 +47,7 @@ export function PkxCard({ card, eligible, selected, onPick, big, deal, cost: cos
       {costNote ? <small className="pkx-note">{costNote}</small> : BALLS.every(c => !cost[c]) ? <small className="pkx-note">免费</small> : null}
       {!costNote && BALLS.map(c => cost[c] ? <span key={c} className="pkx-cost-chip" data-color={c}><b>{cost[c]}</b><Ball color={c}/></span> : null)}
     </span>
-    <span className="pkx-name" aria-hidden="true">{card.name}</span>
+    <span className="pkx-name" aria-hidden="true" data-len={card.name.length >= 6 ? "6" : card.name.length >= 5 ? "5" : undefined}>{card.name}</span>
   </Tag>;
 }
 
