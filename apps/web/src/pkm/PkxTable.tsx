@@ -19,15 +19,16 @@ function Num({ color, n, label }: { color: PkmBall; n: number; label?: string })
     <Ball color={color}/><b>{n}</b></span>;
 }
 
-export function PkxCard({ card, eligible, selected, onPick, big }: {
-  card: PkmCard; eligible?: boolean; selected?: boolean; onPick?: (c: PkmCard) => void; big?: boolean;
+export function PkxCard({ card, eligible, selected, onPick, big, deal }: {
+  card: PkmCard; eligible?: boolean; selected?: boolean; onPick?: (c: PkmCard) => void; big?: boolean; deal?: number;
 }) {
   const cost = captureCost(card);
   const evo = card.evolution;
   const evoArt = evo ? evoArtId(evo.toDex) : undefined;
   const Tag = onPick ? "button" : "div";
   return <Tag {...(onPick ? { type: "button" as const, onClick: () => onPick(card), "aria-pressed": !!selected } : {})}
-    className="pkx-card" data-big={big || undefined} data-color={card.bonus.color} data-stage={card.stage}
+    className="pkx-card" data-big={big || undefined} data-deal={deal === undefined ? undefined : ""}
+    style={deal === undefined ? undefined : { "--deal": deal } as CSSProperties} data-color={card.bonus.color} data-stage={card.stage}
     data-pkm-card={card.id} data-eligible={!!eligible}
     aria-label={card.name + "，" + STAGE[card.stage] + "，" + card.points + "分，捕捉后永久折扣" + BALL_NAME[card.bonus.color] + card.bonus.amount
       + "，捕捉费用：" + costText(card) + (evo ? "，进化成" + evo.toName + "需要" + BALL_NAME[evo.color] + "折扣" + evo.amount : "")}>
@@ -47,13 +48,16 @@ export function PkxCard({ card, eligible, selected, onPick, big }: {
   </Tag>;
 }
 
-function Tier({ stage, view, selected, pick, eligible }: {
+function Tier({ stage, view, selected, pick, eligible, deck }: {
   stage: PkmStage; view: PkmGameView; selected: PkmCard | null; pick: (c: PkmCard) => void; eligible: (id: string) => boolean;
+  deck?: () => void;
 }) {
+  const head = <><b>{STAGE[stage]}</b><small className="pkx-deck-n">{view.deckCounts[stage]}</small></>;
   return <section className="pkx-tier" data-tier={stage} aria-label={STAGE[stage]}>
-    <header><b>{STAGE[stage]}</b><small>牌堆 {view.deckCounts[stage]}</small></header>
+    {deck ? <button type="button" className="pkx-deck" data-live="true" onClick={deck} aria-label={"从" + STAGE[stage] + "牌堆暗抽预订，剩 " + view.deckCounts[stage] + " 张"}>{head}</button>
+      : <header className="pkx-deck" aria-label={STAGE[stage] + "牌堆剩 " + view.deckCounts[stage] + " 张"}>{head}</header>}
     <div className="pkx-row">{view.market[stage].map((card, i) => card
-      ? <PkxCard key={card.id} card={card} selected={selected?.id === card.id} eligible={eligible(card.id)} onPick={pick}/>
+      ? <PkxCard key={card.id} card={card} selected={selected?.id === card.id} eligible={eligible(card.id)} onPick={pick} deal={i}/>
       : <div key={"e" + i} className="pkx-card pkx-empty">已空</div>)}</div>
   </section>;
 }
@@ -66,6 +70,25 @@ function BeatToast({ beat, who, mine }: { beat: PkmBeat; who: string; mine: bool
     </div>
     <p><b>{mine ? "你" : who}</b>{beat.from ? " 的" + beat.from.name + "进化成了" : " 捕捉了"}<b>{beat.card.name}</b>！</p>
   </div>;
+}
+
+/** A short arc from the bank to the tray; purely decorative. */
+function flyBall(color: PkmBall, from: HTMLElement) {
+  if (typeof document === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const to = document.querySelector(".pkx-info")?.getBoundingClientRect();
+  const a = from.querySelector("img")?.getBoundingClientRect();
+  if (!to || !a) return;
+  const img = document.createElement("img");
+  img.src = ballSrc(color); img.className = "pkx-fly"; img.alt = "";
+  Object.assign(img.style, { left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px" });
+  document.body.appendChild(img);
+  const dx = to.left + 40 - a.left, dy = to.top + to.height / 2 - a.top - a.height / 2;
+  const anim = img.animate([
+    { transform: "translate(0,0) scale(1)", opacity: 1 },
+    { transform: `translate(${dx * .5}px, ${dy - 40}px) scale(1.15)`, opacity: 1, offset: .5 },
+    { transform: `translate(${dx}px, ${dy}px) scale(.9)`, opacity: .2 },
+  ], { duration: 380, easing: "cubic-bezier(.3,.7,.4,1)" });
+  anim.onfinish = () => img.remove();
 }
 
 export function PkxTable({ net, room, view, left, selected, select, open, openMore, showPlayer, inspectCard, capture, reserve, take, flash, beat }: {
@@ -92,8 +115,9 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
   const canPick = (ball: PkmBall) => takeOpen && !!now?.takes.some(t => fits({ ...pick, [ball]: pick[ball] + 1 }, t));
   const eligibleIds = useMemo(() => new Set([...(now?.captures.map(c => c.cardId) ?? []), ...(now?.evolutions.map(e => e.toId) ?? [])]), [now]);
   const pickCard = (c: PkmCard) => { setPick(zeroBalls()); select(selected?.id === c.id ? null : c); };
-  const tapBall = (ball: PkmBall) => {
+  const tapBall = (ball: PkmBall, from?: HTMLElement) => {
     if (!canPick(ball)) return;
+    if (from) flyBall(ball, from);
     if (selected) select(null);
     setPick(prev => ({ ...prev, [ball]: prev[ball] + 1 }));
   };
@@ -127,6 +151,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
         return <button type="button" key={p.id} className="pkx-player" data-active={view.turnPlayerId === p.id}
           data-me={p.id === room.mySeat} data-receiving={beat?.playerId === p.id} onClick={() => showPlayer(p.id)}>
           <span className="pkx-player-name">{p.id === room.mySeat ? "你" : p.name}{!p.connected && !p.bot && <em>暂离</em>}</span>
+          {beat?.playerId === p.id && beat.card.points > 0 && <i className="pkx-plus" key={beat.version}>+{beat.card.points - (beat.from?.points ?? 0)}</i>}
           <span className="pkx-player-meta"><b>{v?.score ?? 0}</b><small>分</small>
             <span className="pkx-player-sub">{v?.captured.length ?? 0} 只 · {v ? total(v.balls) : 0} 球</span></span>
         </button>;
@@ -134,7 +159,8 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
     </div>
     <div className="pkx-turn" data-me={!!now}>{now ? (isDiscard ? "先还球" : tryEvolution ? "你可以进化" : "轮到你了") : "轮到 " + turnName}</div>
     <div className="pkx-board" aria-label="野外的宝可梦">
-      {([3, 2, 1] as const).map(stage => <Tier key={stage} stage={stage} view={view} selected={selected} pick={pickCard} eligible={id => eligibleIds.has(id)}/>)}
+      {([3, 2, 1] as const).map(stage => <Tier key={stage} stage={stage} view={view} selected={selected} pick={pickCard} eligible={id => eligibleIds.has(id)}
+        deck={canReserveBlind && blindDecks(view).includes(stage) && !disable ? () => open("reserve") : undefined}/>)}
       <div className="pkx-elite">
         {(["rare", "legendary"] as const).map(stage => <Tier key={stage} stage={stage} view={view} selected={selected} pick={pickCard} eligible={id => eligibleIds.has(id)}/>)}
       </div>
@@ -144,7 +170,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
         {BALLS.map(c => {
           const leftN = view.supply[c] - pick[c];
           return <span key={c} className="pkx-bank-cell"><button type="button" className="pkx-bank-ball" data-color={c} data-picked={pick[c] || undefined}
-            disabled={!canPick(c)} onClick={() => tapBall(c)} aria-label={BALL_NAME[c] + "，球库剩 " + leftN + (canPick(c) ? "，点一下拿一颗" : "")}>
+            disabled={!canPick(c)} onClick={e => tapBall(c, e.currentTarget)} aria-label={BALL_NAME[c] + "，球库剩 " + leftN + (canPick(c) ? "，点一下拿一颗" : "")}>
             <Ball color={c}/><b>{leftN}</b>{!!pick[c] && <i className="pkx-picked">+{pick[c]}</i>}
           </button><small className="pkx-own" aria-label={"我手里 " + myHeld[c] + (c !== "master" && myBonus[c as PkmColor] ? "，折扣 " + myBonus[c as PkmColor] : "")}>
             我 <b>{myHeld[c]}</b>{c !== "master" && myBonus[c as PkmColor] > 0 && <em>+{myBonus[c as PkmColor]}</em>}</small></span>;

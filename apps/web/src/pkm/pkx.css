@@ -394,3 +394,107 @@ button.pkx-card:active { transform:scale(.96); }
   .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip, .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip .pkx-ball { width:15.5px; height:15.5px; }
   .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip b { font-size:11px; }
 }
+
+/* ===== 质感第二轮 ===== */
+/* 牌桌：实体盒同款深蓝 + 金色星点 + 金色细框 */
+.pkx {
+  background:
+    radial-gradient(1.4px 1.4px at 12% 18%, #ffe48a 60%, transparent 70%),
+    radial-gradient(1px 1px at 78% 9%, #fff2bf 60%, transparent 70%),
+    radial-gradient(1.6px 1.6px at 64% 42%, #ffe48a 60%, transparent 70%),
+    radial-gradient(1px 1px at 30% 66%, #fff2bf 60%, transparent 70%),
+    radial-gradient(1.3px 1.3px at 90% 74%, #ffe48a 60%, transparent 70%),
+    radial-gradient(1px 1px at 45% 88%, #fff2bf 60%, transparent 70%),
+    radial-gradient(120% 60% at 50% 0%, #1857b8 0%, transparent 62%),
+    radial-gradient(90% 50% at 50% 100%, #0d3f93 0%, transparent 70%),
+    linear-gradient(#0a3478, #072a62);
+  background-size:220px 260px, 180px 200px, 260px 240px, 200px 230px, 240px 280px, 210px 190px, auto, auto, auto;
+}
+.pkx::before { content:""; position:absolute; inset:4px; border:1px solid rgba(245,201,63,.28); border-radius:10px; pointer-events:none; z-index:0; }
+.pkx > * { position:relative; z-index:1; }
+.pkx > .pkx-beat { position:absolute; z-index:30; }
+
+/* 卡面：印刷网点 + 厚度高光 */
+.pkx-top { background-image:radial-gradient(rgba(255,255,255,.28) 0.8px, transparent 1.1px), linear-gradient(var(--tc), color-mix(in srgb, var(--tc) 75%, #fff));
+  background-size:4px 4px, auto; box-shadow:inset 0 -1px 0 rgba(0,0,0,.08); }
+.pkx-art { background-image:radial-gradient(rgba(255,255,255,.55) 0.9px, transparent 1.2px), linear-gradient(#eef7ff, #d6ebfa); background-size:5px 5px, auto; }
+.pkx-card[data-color="red"] .pkx-art { background-image:radial-gradient(rgba(255,255,255,.55) .9px, transparent 1.2px), linear-gradient(#fff1ee,#fbd9d2); }
+.pkx-card[data-color="pink"] .pkx-art { background-image:radial-gradient(rgba(255,255,255,.55) .9px, transparent 1.2px), linear-gradient(#fff4f9,#f9dfea); }
+.pkx-card[data-color="yellow"] .pkx-art { background-image:radial-gradient(rgba(255,255,255,.55) .9px, transparent 1.2px), linear-gradient(#fffbe8,#fbedc0); }
+.pkx-card[data-color="black"] .pkx-art { background-image:radial-gradient(rgba(255,255,255,.55) .9px, transparent 1.2px), linear-gradient(#f7f7f9,#e1e3e8); }
+.pkx-art img { z-index:1; }
+.pkx-card { box-shadow:inset 0 0 0 1px rgba(0,0,0,.06), inset 0 1px 0 rgba(255,255,255,.9), 0 2px 0 rgba(0,0,0,.28), 0 5px 12px rgba(0,10,40,.38); }
+.pkx-card > .pkx-top::after { content:""; position:absolute; inset:0 0 auto 0; height:45%; background:linear-gradient(rgba(255,255,255,.35), transparent); pointer-events:none; }
+
+/* 稀有 / 传说：彩虹闪卡 */
+.pkx-card[data-stage="rare"]::after, .pkx-card[data-stage="legendary"]::after {
+  background:
+    linear-gradient(115deg, transparent 25%, rgba(255,255,255,.65) 42%, transparent 55%),
+    linear-gradient(125deg, rgba(255,80,160,.28), rgba(255,220,80,.28), rgba(80,255,190,.28), rgba(80,160,255,.28), rgba(200,90,255,.28));
+  background-size:260% 100%, 300% 300%; mix-blend-mode:color-dodge; opacity:.55; z-index:3;
+  animation:pkx-holo 5s ease-in-out infinite;
+}
+@keyframes pkx-holo { 0% { background-position:160% 0, 0% 50%; } 55% { background-position:-60% 0, 100% 50%; } 100% { background-position:-60% 0, 0% 50%; } }
+
+/* 新牌从牌堆翻进来 */
+.pkx-board .pkx-card[data-deal] { animation:pkx-deal .5s cubic-bezier(.2,1.1,.4,1) both; animation-delay:calc(var(--deal, 0) * 60ms); }
+@keyframes pkx-deal { 0% { transform:translateX(-40px) rotateY(80deg) scale(.85); opacity:0; } 60% { opacity:1; } 100% { transform:none; opacity:1; } }
+
+/* 牌堆：左侧做成一叠牌背 */
+.pkx-deck { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:4px 0; border:0; border-radius:7px; color:#fff;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,.9) 0 3px, #1a2a48 3.5px 4.5px, transparent 5px),
+    linear-gradient(#d8343f 0 48%, #1a2a48 48% 52%, #f2f4f8 52%);
+  box-shadow:1px 1px 0 #0b2350, 2px 2px 0 #f2f4f8, 3px 3px 0 #0b2350, 0 4px 8px rgba(0,0,0,.35); }
+.pkx-deck b { writing-mode:vertical-rl; font-size:11px; font-weight:900; letter-spacing:.15em; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.7); }
+.pkx-deck .pkx-deck-n { display:block !important; font-size:10px; font-weight:900; color:#10223f; background:#fff; border-radius:6px; padding:0 3px; line-height:14px; }
+button.pkx-deck { cursor:pointer; font:inherit; }
+button.pkx-deck[data-live="true"] { outline:2px solid rgba(245,201,63,.8); outline-offset:1px; }
+button.pkx-deck:active { transform:translate(1px,1px); }
+.pkx-elite .pkx-deck { background:linear-gradient(#5b3fa0,#2b1d5a); }
+.pkx-elite .pkx-tier[data-tier="rare"] .pkx-deck { background:linear-gradient(#2a8fc4,#174d86); }
+@media (min-width:700px) {
+  .pkx-tier { display:grid; grid-template-columns:34px auto; gap:8px; align-items:stretch; }
+  .pkx-deck b { font-size:13px; }
+  .pkx-board > .pkx-tier, .pkx-elite .pkx-tier { margin-bottom:8px; }
+}
+@media (max-width:699px) {
+  .pkx-tier { grid-template-columns:20px auto; }
+  .pkx-tier > .pkx-deck { padding:3px 0; }
+}
+
+/* 球库：圆形筹码底座 */
+.pkx-bank-ball .pkx-ball { position:relative; z-index:1; }
+.pkx-bank-ball::before { content:""; position:absolute; left:50%; top:50%; width:34px; height:34px; margin:-17px 0 0 -26px; border-radius:50%;
+  background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.18), rgba(0,0,0,.25)); box-shadow:inset 0 2px 4px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.12); }
+.pkx-bank-ball b { position:relative; z-index:1; }
+
+/* 主按钮：精灵球红白 */
+.pkx-go { color:#fff; text-shadow:0 1px 0 rgba(0,0,0,.35);
+  background:linear-gradient(#ff6a6a, #e43b45 48%, #c3222f 52%, #d22f3a); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 4px 0 #7d1119, 0 6px 14px rgba(0,0,0,.35); }
+.pkx-go:active:not(:disabled) { box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 1px 0 #7d1119; }
+.pkx-go:disabled { color:#f3dede; }
+
+/* 飞球、加分 */
+.pkx-fly { position:fixed; z-index:9999; pointer-events:none; filter:drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+.pkx-plus { position:absolute; right:10px; top:2px; font-style:normal; font:900 18px/1 "Arial Black",system-ui; color:var(--gold); text-shadow:0 2px 0 #6b4c00;
+  animation:pkx-plus 1.4s ease-out forwards; pointer-events:none; }
+@keyframes pkx-plus { 0% { transform:translateY(8px) scale(.5); opacity:0; } 20% { transform:translateY(-4px) scale(1.2); opacity:1; } 100% { transform:translateY(-22px); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .pkx-board .pkx-card[data-deal] { animation:none; } }
+/* 闪卡效果只在边框和色带上，不盖插画 */
+.pkx-art { z-index:4; }
+.pkx-top, .pkx-cost, .pkx-name { position:relative; z-index:4; }
+.pkx-card[data-stage="rare"]::after, .pkx-card[data-stage="legendary"]::after { z-index:2; opacity:.9; }
+.pkx-card[data-stage="rare"] .pkx-top, .pkx-card[data-stage="legendary"] .pkx-top {
+  background-image:linear-gradient(115deg, transparent 25%, rgba(255,255,255,.7) 42%, transparent 55%),
+    linear-gradient(110deg,#ff8ac0,#ffd86b,#7ff0c4,#7fb7ff,#c98bff,#ff8ac0);
+  background-size:260% 100%, 300% 100%; animation:pkx-holo 5s ease-in-out infinite; }
+/* 牌堆：上红下白，文字在红色区，张数在白色区 */
+.pkx-deck { justify-content:space-between; padding:5px 0 4px !important;
+  background:linear-gradient(#e2404b 0 64%, #1a2a48 64% 67%, #f2f4f8 67%) !important; }
+.pkx-elite .pkx-tier[data-tier="rare"] .pkx-deck { background:linear-gradient(#2a8fc4 0 64%, #1a2a48 64% 67%, #f2f4f8 67%) !important; }
+.pkx-elite .pkx-tier[data-tier="legendary"] .pkx-deck { background:linear-gradient(#6b48b8 0 64%, #1a2a48 64% 67%, #f2f4f8 67%) !important; }
+.pkx-deck .pkx-deck-n { background:none !important; color:#10223f !important; }
+@media (max-width:699px) {
+  .pkx { --cw:clamp(70px, min(calc((100vw - 54px) / 4), calc((var(--pkm-visible-height, 100dvh) - 330px) / 4 - 52px)), 120px); }
+}
