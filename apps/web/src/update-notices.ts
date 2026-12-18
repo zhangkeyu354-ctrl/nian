@@ -120,6 +120,7 @@ export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; tit
   { id: "2026-12-06-hall-sheet-fix", date: "2026-12-06", game: "全站", title: "手机弹窗按钮现在能点了", text: "修好了手机上反馈弹窗和游戏详情底部按钮被导航栏挡住的问题。" },
   { id: "2026-12-06-feel-polish", date: "2026-12-06", game: "全站", title: "全站手感升级", text: "全站手感升级：按钮按下有反馈、轮到你时会提醒（震动 / 提示音 / 标签页提示）、分数和阶段变化更顺滑。可在设置里关闭震动。" },
   { id: "2026-12-06-seat-sync-draft", date: "2026-12-06", game: "全站", title: "房间恢复与派对座位改进", text: "① 每轮结束后不用再刷新或重进房间：网络短暂中断、切到后台再回来，游戏会自动补上最新进度。② 对局中可以暂离，回来坐回原座位；开局前可以换到空座位，或经对方同意交换座位（派对房和普通房都可以）。③ 双胞胎：等大家的图片都加载好才开始倒计时。④ 电脑上打开，大厅排版更宽、封面加载更稳。" },
+  {id:"2026-12-18-tip-off-dev",dev:true,date:"2026-12-18",game:"全站",title:"爱发电打赏入口下架（Claude）",text:"按用户要求，GameHall.tsx 里 TIP_ENABLED 改为 false：顶栏「♥ 支持」按钮和大厅底部打赏入口都不再显示。弹窗代码和二维码保留，改回 true 即可恢复。"},
   {id:"2026-12-14-tip-top-dev",dev:true,date:"2026-12-14",game:"全站",title:"大厅顶栏加「支持」打赏按钮（Claude）",text:"TIP_ENABLED 改回 true；顶栏新增紫色「♥ 支持」按钮打开打赏弹窗，链接换成 https://afdian.com/a/xiaonianlai；大厅中间的奶茶横条不再显示，底部小字入口保留。顶栏四个按钮在 360–430px 宽度下改为不换行。感谢墙待爱发电 API 接入。"},
   {id:"2026-12-06-dp-full",date:"2026-12-06",game:"传情画意",title:"修复：传情画意/纽约伪画家有时提示「绘画房间已满」开不了房",text:"之前退出的空房间要占位一整天，房间一多新房就开不出来。现在没人的旧房间会自动让位，可以正常开房了。"},
   {id:"2026-12-06-dp-full-dev",dev:true,date:"2026-12-06",game:"传情画意",title:"绘画房间上限修复（Claude）",text:"drawing-rooms.ts 原来硬上限 20 间（传情画意+纽约伪画家共用），无人连接的房间要 24 小时才清理。改为上限 60（DRAWING_MAX_ROOMS），满时先清掉无人连接且闲置超过 15 分钟（DRAWING_IDLE_MS）的房间、最旧的先清。新增 drawing-room-limit.test.ts。"},
