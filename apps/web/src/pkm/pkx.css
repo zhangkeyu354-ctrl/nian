@@ -719,3 +719,111 @@ button.pkx-deck:active { transform:translate(1px,1px); }
   .pkx-land-seat[data-active="true"] { outline:1px solid var(--gold); outline-offset:-2px; }
   .pkx-land-seat b { color:var(--gold); }
 }
+
+/* ===== 饱满版：牌铺满宽度、筹码堆、我手里、训练家板、战报 ===== */
+/* 牌：去掉白边和画框留白，整张用属性色，插画占满牌宽（仍不压任何球） */
+.pkx-card { border:2px solid color-mix(in srgb, var(--tc) 70%, #10223f); border-radius:10px; background:var(--tc) !important; }
+.pkx-card .pkx-art { margin:0 !important; border-radius:0 !important; box-shadow:none; }
+.pkx-card .pkx-top { background-image:radial-gradient(rgba(255,255,255,.22) .8px, transparent 1.1px) !important; background-color:transparent; background-size:4px 4px !important; }
+.pkx-card[data-kind="mega"] .pkx-top, .pkx-card[data-stage="rare"] .pkx-top, .pkx-card[data-stage="legendary"] .pkx-top { background-size:260% 100%, 300% 100% !important; }
+.pkx-card .pkx-cost { background:rgba(255,255,255,.55); }
+.pkx-card .pkx-name { margin-top:0; }
+.pkx-card[data-color="black"] { --tc:#8a919c; }
+.pkx-short { position:absolute; z-index:5; right:2px; bottom:2px; padding:0 5px; border-radius:99px; background:#10223f; color:#fff; font:900 10px/16px system-ui; box-shadow:0 0 0 1.5px #fff; }
+@media (max-width:699px) {
+  .pkx { --cw:calc((100vw - 46px) / 4) !important; }
+  .pkx-board { padding:2px 4px 10px; }
+  .pkx-tier { grid-template-columns:18px auto; gap:3px; justify-content:stretch; }
+  .pkx-row { gap:3px; }
+  .pkx-name { font-size:10.5px; }
+  .pkx-short { font-size:9.5px; line-height:15px; }
+}
+
+/* 球库：一摞筹码 + 剩余数徽章 + 球名 */
+.pkx-bank-cell { gap:1px; }
+.pkx-bank-ball { min-height:52px !important; flex-direction:column; gap:0; padding-top:2px; }
+.pkx-bank-ball::before { display:none; }
+.pkx-bank-ball .pkx-ball { width:36px !important; height:36px !important;
+  filter:drop-shadow(0 2px 0 rgba(0,0,0,.35)) drop-shadow(0 2px 0 rgba(255,255,255,.25)) drop-shadow(0 2px 0 rgba(0,0,0,.35)) drop-shadow(0 3px 2px rgba(0,0,0,.4)); }
+.pkx-bank-ball > b { position:absolute; top:-6px; right:-2px; min-width:22px; height:22px; padding:0 5px; border-radius:11px; background:#fff; color:#10223f;
+  font:900 13px/22px system-ui; box-shadow:0 1px 3px rgba(0,0,0,.4); }
+.pkx-bank-ball[data-color="master"] > b { background:#f3e8ff; }
+.pkx-bank-ball .pkx-picked { top:auto; bottom:-6px; right:-2px; }
+.pkx-bank-name { display:block; text-align:center; font-size:11px; font-weight:900; color:#dce8ff; letter-spacing:.04em; }
+.pkx-bank-cell:has(button:disabled) .pkx-bank-name { opacity:.5; }
+.pkx-bank[data-taking="true"] .pkx-bank-ball:not(:disabled) { background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.18), transparent 70%), linear-gradient(#1a54a8,#0f3d84); }
+
+/* 我手里：始终显示，数量大字，折扣金色 */
+.pkx-mine { display:flex !important; align-items:stretch; gap:3px; padding:4px 5px; border-radius:12px; background:rgba(255,255,255,.1); border:1px solid rgba(245,201,63,.35); }
+.pkx-mine-label { flex:none; display:grid; place-items:center; writing-mode:vertical-rl; font-size:10px; font-weight:900; letter-spacing:.1em; color:var(--gold); padding:0 1px; }
+.pkx-mine-cell { flex-direction:column; gap:0 !important; padding:1px 0; }
+.pkx-mine-top { display:flex; align-items:center; gap:1px; }
+.pkx-mine-top .pkx-ball { width:22px !important; height:22px !important; }
+.pkx-mine-top b { font-size:15px; font-weight:900; color:#fff; font-variant-numeric:tabular-nums; }
+.pkx-mine-top b[data-zero] { color:#7f97c4; }
+.pkx-mine-cell > small { font-size:9.5px !important; font-weight:800; color:var(--gold) !important; white-space:nowrap; }
+.pkx-mine-cell > small[data-zero] { color:#7f97c4 !important; }
+.pkx-mine-total { align-self:center; }
+
+/* 训练家板（往下滑可见） */
+.pkx-myboard { margin:10px 0 8px; padding:8px; border-radius:14px; background:rgba(4,22,58,.6); border:1.5px solid rgba(245,201,63,.4); }
+.pkx-myboard > header { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; padding:0 2px 8px; }
+.pkx-myboard > header b { font-size:14px; font-weight:900; color:var(--gold); }
+.pkx-myboard > header small { font-size:11px; color:#b8cdf0; }
+.pkx-myboard-cols { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+.pkx-mycol { display:flex; flex-direction:column; align-items:center; gap:3px; min-height:120px; padding:6px 3px; border-radius:10px; border:1.5px dashed rgba(255,255,255,.22);
+  background:rgba(255,255,255,.05); color:#fff; font:inherit; cursor:pointer; }
+.pkx-mycol-head { display:flex; align-items:center; gap:2px; }
+.pkx-mycol-head .pkx-ball { width:24px; height:24px; }
+.pkx-mycol-head b { font-size:15px; font-weight:900; color:var(--gold); }
+.pkx-mycol-held { font-size:10px; color:#b8cdf0; }
+.pkx-mycol-cards { display:flex; flex-direction:column; align-items:center; }
+.pkx-mycol-cards img { width:44px; height:44px; object-fit:cover; border-radius:7px; border:1.5px solid #fff; background:#e6f2fd; box-shadow:0 2px 4px rgba(0,0,0,.35); }
+.pkx-mycol-cards img + img { margin-top:-26px; }
+.pkx-log-board { display:flex !important; flex-direction:column; margin:0 0 8px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.06); }
+.pkx-log-board h4 { margin:0 0 6px; font-size:13px; font-weight:900; color:var(--gold); }
+.pkx-log-board ol { margin:0; padding:0; list-style:none; display:grid; gap:5px; }
+.pkx-log-board li { font-size:12.5px; line-height:1.35; color:#c9d9f5; padding-bottom:5px; border-bottom:1px solid rgba(255,255,255,.07); }
+.pkx-log-board li b { color:#ffe48a; }
+@media (min-width:1100px) { .pkx-log-board { display:none !important; } .pkx-myboard { grid-column:1 / -1; } }
+@media (min-width:700px) { .pkx-myboard { width:0; min-width:100%; box-sizing:border-box; } }
+@media (min-width:1100px) {
+  .pkx-board { grid-template-areas:"t3 el" "t2 el" "t1 el" "fm fm" "fs fs" "mb mb" !important; }
+  .pkx-board > .pkx-myboard { grid-area:mb; }
+  .pkx-myboard-cols { gap:10px; }
+  .pkx-mycol { min-height:150px; }
+  .pkx-mycol-cards img { width:64px; height:64px; }
+  .pkx-mycol-cards img + img { margin-top:-40px; }
+  .pkx-mine-top .pkx-ball { width:28px !important; height:28px !important; }
+  .pkx-mine-top b { font-size:18px; }
+  .pkx-mine-cell > small { font-size:11px !important; }
+  .pkx-bank-ball .pkx-ball { width:42px !important; height:42px !important; }
+  .pkx-bank-ball { min-height:62px !important; }
+}
+.pkx-foot { position:relative; z-index:4; flex:none; display:flex; align-items:center; justify-content:center; gap:2px; margin:0 2px 3px; min-width:0; }
+.pkx-foot .pkx-name { margin:0 !important; min-width:0; }
+.pkx-short { position:static; flex:none; padding:0 4px; border-radius:99px; background:#10223f; color:#fff; font:900 10px/15px system-ui; box-shadow:0 0 0 1.5px #fff; }
+.pkx-foot:has(.pkx-short) .pkx-name { padding-inline:5px; }
+@media (max-width:699px) { .pkx-foot:has(.pkx-short) .pkx-name { font-size:9.5px; padding-inline:4px; } .pkx-foot:has(.pkx-short) .pkx-name[data-len] { font-size:8.5px; } }
+@media (min-width:700px) {
+  .pkx-mine { flex-wrap:wrap; row-gap:6px; padding:8px; }
+  .pkx-mine-label { flex:1 0 100%; writing-mode:horizontal-tb; place-items:start; font-size:12px; letter-spacing:.06em; }
+  .pkx-mine-cell { flex:0 0 calc((100% - 12px) / 3); }
+  .pkx-mine-total { position:absolute; right:8px; top:6px; }
+  .pkx-mine { position:relative; }
+}
+
+/* ===== 手机竖屏：整页上下滑，信息栏放在牌区下面，不再压住任何牌 ===== */
+@media (max-width:699px) and (orientation:portrait) {
+  .pkm-world[data-pkm-phase="playing"] { height:auto !important; min-height:100dvh; overflow:visible !important; }
+  .pkm-world[data-pkm-phase="playing"] .pkm-wrap { height:auto !important; overflow:visible !important; }
+  .pkx { height:auto !important; min-height:var(--pkm-visible-height, 100dvh); overflow:visible !important; }
+  .pkx-bar { position:sticky; top:0; z-index:20; }
+  .pkx-board { display:contents; }
+  .pkx-bar { order:0; } .pkx-players { order:1; } .pkx-turn { order:2; }
+  .pkx-board > .pkx-tier, .pkx-board > .pkx-elite { order:3; margin-left:4px; margin-right:4px; }
+  .pkx-bottom { order:4; margin-top:6px; border-top:2px solid var(--gold); box-shadow:none; }
+  .pkx-board > .pkx-fan-mega, .pkx-board > .pkx-fan-shop, .pkx-board > .pkx-myboard, .pkx-board > .pkx-log-board { order:5; margin-left:6px; margin-right:6px; }
+  .pkx-board > .pkx-log-board { margin-bottom:calc(16px + env(safe-area-inset-bottom)); }
+  .pkx-elite { margin-bottom:4px; }
+}

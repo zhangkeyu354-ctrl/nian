@@ -186,6 +186,9 @@ async function provePrimary(p: Player, label: string, type: string, dialog = fal
   for (const [width, height] of sizes) {
     await p.page.setViewportSize({ width, height });
     await settled(p.page);
+    // Portrait phones scroll the page: the action panel sits below the cards on purpose, and the table scrolls it into view.
+    if (!dialog) await p.page.locator(selector).first().evaluate(n => n.scrollIntoView({ block: "nearest" })).catch(() => {});
+    await settled(p.page);
     const data = await p.page.evaluate(({ selector, dialog, privatePreview }) => {
       const nodes = [...document.querySelectorAll<HTMLElement>(selector)].filter(n => n.getBoundingClientRect().height > 0);
       if (nodes.length !== 1) throw Error(selector + " 找不到唯一主键");
