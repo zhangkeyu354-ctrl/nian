@@ -210,7 +210,7 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
             前往房间
           </button>
         </form>
-        <a href="/?party=new">去站内派对开房</a>
+        <a href="/?party=new&choose=1">去站内派对开房</a>
         {error && (
           <p className="ek-error" role="status">
             {error}

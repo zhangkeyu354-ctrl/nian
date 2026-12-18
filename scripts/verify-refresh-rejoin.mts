@@ -18,7 +18,7 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
  const check=async(step:string)=>{const n=await members(H.p),d=[...await dup(H.p),...await dup(G.p)],asked=await G.p.getByText(/已经有人在用|名字已经有人/).count();if(n!==2||d.length||asked){bad=true;r.push(`${step}✗(人数${n}${d.length?' '+[...new Set(d)].join(','):''}${asked?' 被问同名':''})`)}};
  try{
   // 房主在大厅点「开房间」（链接带一次性 t），记下最初的地址
-  await H.p.goto(base);await H.p.getByRole('link',{name:'开房间'}).click();await H.p.locator('.party-lobby').waitFor();
+  await H.p.goto(base);await H.p.getByRole('link',{name:'开房间'}).click();await H.p.getByRole('button',{name:'创建文字房'}).click();await H.p.locator('.party-lobby').waitFor();
   const firstUrl=await H.p.evaluate(()=>performance.getEntriesByType('navigation')[0]?.name??location.href);
   const code=new URL(H.p.url()).searchParams.get('party')!;const invite=base+'/?party='+code;
   await G.p.goto(invite);await G.p.locator('.party-lobby').waitFor({timeout:12000});await check('加入');

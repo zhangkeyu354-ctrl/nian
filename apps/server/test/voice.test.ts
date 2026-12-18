@@ -46,8 +46,14 @@ it("denies nonmembers and cross-channel signaling", async () => {
   try {
     await Promise.all(clients.map(c => new Promise<void>(resolve => c.once("connect", resolve))));
     const emit = (i: number, event: string, payload: unknown) => clients[i].timeout(2000).emitWithAck(event, payload) as Promise<any>;
-    const a = await emit(0, "party:create", { name: "甲" });
-    const b = await emit(1, "party:create", { name: "乙" });
+    const text = await emit(0, "party:create", { name: "文字" });
+    expect(text.snapshot.mode).toBe("text");
+    expect(await emit(1, "party:entry-mode", { code: text.code })).toEqual({ ok: true, mode: "text" });
+    expect((await emit(0, "voice:join", { code: text.code, token: text.token })).ok).toBe(false);
+    expect(await emit(1, "party:join", { code: text.code, name: "客人", expectedMode: "voice" })).toEqual({ ok: true, modeChanged: true, mode: "text" });
+    expect((await emit(0, "party:sync", { code: text.code, token: text.token })).snapshot.members).toHaveLength(1);
+    const a = await emit(0, "party:create", { name: "甲", mode: "voice" });
+    const b = await emit(1, "party:create", { name: "乙", mode: "voice" });
     expect((await emit(2, "voice:join", { code: a.code, token: "invalid" })).ok).toBe(false);
     expect((await emit(0, "voice:join", { code: a.code, token: a.token })).ok).toBe(true);
     expect((await emit(1, "voice:join", { code: b.code, token: b.token })).ok).toBe(true);

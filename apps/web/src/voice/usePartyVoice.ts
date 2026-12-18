@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { requestPartyMic, type MicIntent } from "./party-mic-intent.ts";
 import type { Socket } from "socket.io-client";
 
 type Peer = { pc: RTCPeerConnection; memberId: string; sink?: HTMLAudioElement; gain?: GainNode; analyser?: AnalyserNode; speakingTimer?: number; retries: number; timer?: number; candidates: RTCIceCandidateInit[] };
 type Signal = { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 type Member = { id: string; name: string };
-const media = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false } as const;
+
 const inWeChat = /MicroMessenger/i.test(navigator.userAgent);
 const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 /** 能力检测代替 UA 拦截：iOS 14.3+ 的微信内置浏览器、安卓微信 XWeb 都有 getUserMedia + RTCPeerConnection */
@@ -117,16 +118,18 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     if (ours < 0 || theirs < 0 || ours >= theirs || pc.signalingState !== "stable") return;
     try { const offer = await pc.createOffer(); await pc.setLocalDescription(offer); emitSignal(peerId, { description: pc.localDescription?.toJSON() }); } catch { if (pc.connectionState !== "closed") setStatus("failed"); }
   }, [makePeer, emitSignal]);
-  const join = useCallback(async (memberId: string) => {
-    if (!socket || !code || !token || active.current) return;
-    if (!voiceSupported()) { setUnsupported(true); setStatus("failed"); return; }
+  const join = useCallback(async (memberId: string, prepared?: MicIntent) => {
+    if (!socket || !code || !token || active.current) { prepared?.cancel(); return; }
+    if (!voiceSupported()) { prepared?.cancel(); setUnsupported(true); setStatus("failed"); return; }
     const attempt = ++joinAttempt.current;
     const isCurrent = () => attempt === joinAttempt.current;
     active.current = true; setStatus("connecting");
     identity.current.tokenMemberId = memberId;
     try {
       try {
-        const microphone = await navigator.mediaDevices.getUserMedia(media);
+        const captured = await (prepared ?? requestPartyMic()).result;
+        if (!captured.stream) throw new DOMException("无法取得麦克风", captured.error ?? "AbortError");
+        const microphone = captured.stream;
         if (!isCurrent()) { microphone.getTracks().forEach(track => track.stop()); return; }
         stream.current = microphone; setListenOnly(false); applyTrack();
       } catch (err) {
@@ -148,7 +151,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const leave = useCallback(() => { joinAttempt.current++; active.current = false; socket?.emit("voice:leave"); peers.current.forEach((_, id) => closePeer(id)); stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; void context.current?.close(); context.current = null; setStatus("off"); }, [socket, closePeer]);
   useEffect(() => {
     if (!socket) return;
-    const onState = (value: { peerId: string; memberId: string; joined: boolean }) => { if (value.joined) void connectPeer(value.peerId, value.memberId); else closePeer(value.peerId); };
+    const onState = (value: { peerId: string; memberId: string; joined: boolean }) => { if (!active.current) return; if (value.joined) void connectPeer(value.peerId, value.memberId); else closePeer(value.peerId); };
     const onSignal = async (value: { from: string; memberId: string; data: Signal }) => {
       if (!active.current) return;
       const memberId = value.memberId;
@@ -170,7 +173,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       const audio = context.current;
       if (audio && audio.state !== "running") void audio.resume().then(() => setAudioLocked(audio.state !== "running")).catch(() => setAudioLocked(true));
       peers.current.forEach(peer => { void peer.sink?.play().catch(() => {}); });
-      if (stream.current?.getAudioTracks().some(track => track.readyState === "ended") || [...peers.current.values()].some(peer => ["disconnected", "failed"].includes(peer.pc.connectionState))) recover.current();
+      if (stream.current?.getAudioTracks().some(track => track.readyState === "ended")) { setStatus("failed"); } // 不在切回页面时自动索要权限；保留手动重试。
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onVisible);

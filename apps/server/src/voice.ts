@@ -45,6 +45,7 @@ export function attachVoice(io: Server, parties: PartyStore) {
     socket.on("voice:join", (req: { code: string; token: string }, ack?: (v: unknown) => void) => {
       try {
         const { room, member } = parties.auth(req.code, req.token);
+        if (room.mode !== "voice") throw Error("文字房不使用麦克风");
         if (!member.online) throw Error("成员不在线");
         leave();
         const existing = [...peers].filter(([, p]) => p.code === room.code).map(([peerId, p]) => ({ peerId, memberId: p.memberId }));
@@ -56,7 +57,7 @@ export function attachVoice(io: Server, parties: PartyStore) {
     socket.on("voice:signal", (req: { to: string; data: unknown }, ack?: (v: unknown) => void) => {
       const from = peers.get(socket.id), to = peers.get(req?.to);
       const room = parties.rooms.get(from?.code ?? ""), members = room?.members;
-      if (!from || !to || from.code !== to.code || !members?.some(m => m.id === from.memberId && m.online) || !members.some(m => m.id === to.memberId && m.online)) return ack?.({ ok: false, error: "不能跨频道发送信令" });
+      if (!from || !to || from.code !== to.code || room?.mode !== "voice" || !members?.some(m => m.id === from.memberId && m.online) || !members.some(m => m.id === to.memberId && m.online)) return ack?.({ ok: false, error: "不能跨频道发送信令" });
       io.to(req.to).emit("voice:signal", { from: socket.id, memberId: from.memberId, data: req.data }); ack?.({ ok: true });
     });
     socket.on("voice:leave", leave);
