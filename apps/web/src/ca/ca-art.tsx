@@ -48,7 +48,7 @@ function Landscape({land}:{land:Land}){switch(land){
 }
 export const vertices=Array.from({length:6},(_,i)=>[Math.cos((i*60-30)*Math.PI/180)*32,Math.sin((i*60-30)*Math.PI/180)*32]);
 export const hex=vertices.map(([x,y])=>x.toFixed(2)+","+y.toFixed(2)).join(" ");
-export function HexFace({tile,rotation=0,animal,emphasis}:{tile:Face;rotation?:number;animal?:Beast|null;emphasis?:boolean}){
+export function HexFace({tile,rotation=0,animal,emphasis,quietTokens=false}:{tile:Face;rotation?:number;animal?:Beast|null;emphasis?:boolean;quietTokens?:boolean}){
  const uid="cahab"+useId().replace(/[^a-zA-Z0-9_-]/g,""),edges=Array.from({length:6},(_,i)=>tile.edges[(i-rotation+6)%6]);
  const kinds=[...new Set(edges)],paint=kinds.every(land=>availableLands.has(land));return <g data-ca-painted={paint||undefined}>
  <polygon points={hex} transform="translate(0 1.6)" fill="#405f50" stroke="#405f50" strokeWidth="1.3" strokeLinejoin="round"/>
@@ -60,7 +60,7 @@ export function HexFace({tile,rotation=0,animal,emphasis}:{tile:Face;rotation?:n
  {!paint&&edges.map((l,i)=>{if(i%2||kinds.length===1&&i===0)return null;const x=Math.cos(i*Math.PI/3)*23,y=Math.sin(i*Math.PI/3)*23;return <g key={"relief"+i} transform={`translate(${x} ${y}) scale(.31)`} opacity=".67">{l==="forest"?<><Pine x={-3} y={2} s={.8} fill="#527b55"/><Pine x={6} y={3} s={.62} fill="#79945d"/></>:l==="river"?<path d="M-10-2q5-3 10-1t10 0m-16 5q5-2 10 0" fill="none" stroke="#427b8d" strokeWidth="1.8"/>:l==="mountain"?<path d="m-11 4 7-8 3 2 4-7 9 13z" fill="#82949a"/>:l==="prairie"?<path d="m-7 3 1-5m0 4 3-4m4 8 1-9m0 5 3-3" stroke="#a5823d" strokeWidth="1.7"/>:<path d="m-8 6 5-1m4-3 1-10m-2 9-4-4m9 7 6-1" stroke="#638c73" strokeWidth="1.8"/>}</g>})}
  {!paint&&kinds.map(l=>{let x=0,y=0,k=0;edges.forEach((e,i)=>{if(e===l){x+=Math.cos(i*Math.PI/3);y+=Math.sin(i*Math.PI/3);k++}});const sign=kinds.length===1;return <g key={l} transform={`translate(${sign?0:x/k*22} ${sign?-11:y/k*22}) scale(${sign?.84:.62})`}><Landscape land={l}/></g>})}
  {tile.keystone&&<g transform={paint?"translate(-6 -26) scale(.5)":"translate(-8 16) scale(.65)"} color={paint?"#fff0c1":"#674826"}>{paint&&<circle cx="12" cy="13" r="14" fill="#36664b" stroke="#244b38" strokeWidth="1.5"/>}<Cone/></g>}
- {animal?<g data-ca-board-token=""><Token animal={animal} y={1.5} size={paint?42:41}/></g>:<g>{tile.allows.map((a,i)=>{const n=tile.allows.length;const s=n===1?18:n===2?17:15;return <Token key={a} animal={a} x={(i-(n-1)/2)*(s-1)} y={paint?12:2} size={s}/>})}</g>}
+ {animal?<g data-ca-board-token=""><Token animal={animal} y={quietTokens?3:1.5} size={quietTokens?31:paint?42:41}/></g>:<g>{tile.allows.map((a,i)=>{const n=tile.allows.length;const s=quietTokens?(n===1?14:n===2?13:12):n===1?18:n===2?17:15;return <Token key={a} animal={a} x={(i-(n-1)/2)*(s-1)} y={quietTokens?16:paint?12:2} size={s}/>})}</g>}
  <polygon points={hex} fill="none" stroke={emphasis?"#e58140":"#657566"} strokeWidth={emphasis?2.8:1} strokeLinejoin="round"/>
  </g>
 }
