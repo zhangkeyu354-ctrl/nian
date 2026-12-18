@@ -1179,7 +1179,7 @@ const GAME_PREFIX: Record<string, string> = {
 };
 /** 全部游戏代号 → 中文名（2026-12-18 补全；新游戏上线时在这里加一行） */
 const GAME_NAMES: Record<string, string> = {
-  ...GAME_PREFIX, dbd: "黎明杀机", party: "派对房", itb: "我是大老板", pkm: "璀璨宝石：宝可梦", ek: "炸弹猫", ll: "情书",
+  ...GAME_PREFIX, dbd: "黎明杀机", party: "派对房", itb: "我是大老板", pkm: "璀璨宝石：宝可梦", ek: "炸弹猫", ca: "卡斯卡迪亚之旅", ll: "情书",
   cr: "胡闹咖啡厅", uc: "谁是卧底", cz: "猜字解底", sd: "璀璨宝石·对决", gm: "璀璨宝石", un: "UNO", cb: "卡波", lt: "骗子酒馆",
   wm: "文字麻将", hw: "画物语", nm: "牛头王", sc: "幸运四叶草", sp: "狗运当骰", dc: "截码战", tw: "双胞胎", ww: "一智千金",
   md: "喵电感应", jx: "JinxO", dp: "传情画意 / 纽约伪画家", cs: "犯罪现场", ba: "双黑A五十K",

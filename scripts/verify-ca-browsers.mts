@@ -21,8 +21,8 @@ async function play(mode:"普通"|"派对"){
   const pick=cells.filter(c=>c.hit).sort((a,b)=>a.d-b.d)[0];
   if(pick&&!forceLens){await list.nth(pick.i).click();return}
   await page.getByRole("button",{name:"展开大地图",exact:true}).click();const dialog=page.locator("dialog.ca-immersive[open]");await dialog.waitFor();
-  if(forceLens){const before=await board.locator(":scope > g[transform]").getAttribute("transform");await page.getByRole("button",{name:"放大地图",exact:true}).click();const zoomed=await board.locator(":scope > g[transform]").getAttribute("transform");assert.notEqual(zoomed,before);
-   const rect=await board.boundingBox();assert(rect);const x=rect.x+rect.width*.35,y=rect.y+rect.height*.48;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+39,y+18,{steps:6});await page.mouse.up();const dragged=await board.locator(":scope > g[transform]").getAttribute("transform");assert.notEqual(dragged,zoomed);gestures.push({kind:"大地图放大及实际指针拖动",ok:true});}
+  if(forceLens){const before=await board.locator(":scope > g.ca-map-drawer-clearance > g[transform]").getAttribute("transform");await page.getByRole("button",{name:"放大地图",exact:true}).click();const zoomed=await board.locator(":scope > g.ca-map-drawer-clearance > g[transform]").getAttribute("transform");assert.notEqual(zoomed,before);
+   const rect=await board.boundingBox();assert(rect);const x=rect.x+rect.width*.35,y=rect.y+rect.height*.48;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+39,y+18,{steps:6});await page.mouse.up();const dragged=await board.locator(":scope > g.ca-map-drawer-clearance > g[transform]").getAttribute("transform");assert.notEqual(dragged,zoomed);gestures.push({kind:"大地图放大及实际指针拖动",ok:true});}
   const next=dialog.getByRole("button",{name:"下一个可选位置"}),previous=dialog.getByRole("button",{name:"上一个可选位置"});if(cells.length===1){assert(await next.isDisabled()&&await previous.isDisabled(),"单个合法位置仍提示可以切换")}else await next.click();await dialog.getByRole("button",{name:selector==="[data-open]"?/选这里拼地/:/选这里安置/}).click();assert.equal(await dialog.count(),0);
  }
 
