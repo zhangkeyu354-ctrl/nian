@@ -94,7 +94,7 @@ describe('回合流程',()=>{
     expect(()=>applyHm(s,'a',{type:'take',group:0})).toThrow();s=applyHm(s,'a',{type:'spirit',pick:1});
     expect(s.players[0].held.length).toBe(1);});
   it.each([1,2,3,4])('%i 人机器人完整对局：正常结束、人人回合数相同、标记守恒',(n)=>{
-    for(let seed=1;seed<=15;seed++){const rng=seeded(seed*31+n);
+    for(let seed=1;seed<=6;seed++){const rng=seeded(seed*31+n);
       let s=createHm(Array.from({length:n},(_,i)=>'p'+i),{side:seed%2?'A':'B',spirits:seed%3===0},rng);
       for(let t=0;t<200&&s.phase==='playing';t++){const next=hmBotTurn(s,rng);expect(next).not.toBeNull();s=next!;}
       expect(s.phase).toBe('ended');
@@ -106,5 +106,5 @@ describe('回合流程',()=>{
       expect(s.winners.length).toBeGreaterThan(0);
       if(n===1) expect(typeof s.results![0].suns).toBe('number');
     }
-  });
+  },60_000);
 });

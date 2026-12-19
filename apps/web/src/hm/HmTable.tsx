@@ -1,0 +1,413 @@
+/** 自然和弦牌桌：一屏布局（手机竖屏不滚动），拖放/点选落子，飞行与得分反馈，观战小窗，事件记录。 */
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  HM_CARDS, HM_CELLS, HM_NEIGHBORS, canPlaceToken, settleCells, scorePlayer, riverLength,
+  type HmView, type HmPlayer, type HmScore, type HmLog,
+} from "../../../../packages/shared/src/hm/engine.ts";
+import { HM_EMOTES } from "../../../../packages/shared/src/hm-protocol.ts";
+import { Stack, Defs, LAYER } from "./tokens.tsx";
+import { Card } from "./HmCard.tsx";
+import type { useHMRoom } from "./hm-net.ts";
+
+type Room = ReturnType<typeof useHMRoom>;
+export const SEAT = ["#e0913a", "#4f86c6", "#c25a6b", "#6f9a4a"];
+const COLOR_NAME = ["", "水", "山", "树干", "树叶", "田野", "屋顶"];
+
+/* ---------- 版图几何 ---------- */
+const R = 30, W = R * 2, H = Math.sqrt(3) * R;
+const cx = (q: number) => 40 + q * W * 0.75;
+const cy = (q: number, r: number) => 40 + H * (r + q / 2);
+export const hexPath = (x: number, y: number, s = R - 1.5) =>
+  Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 3) * i; return `${(x + s * Math.cos(a)).toFixed(1)},${(y + s * Math.sin(a)).toFixed(1)}`; }).join(" ");
+const BOARD_W = cx(4) + 40, BOARD_H = cy(0, 4) + 38;
+const ORDER = HM_CELLS.map((c, i) => ({ ...c, i, x: cx(c.q), y: cy(c.q, c.r) })).sort((a, b) => a.y - b.y || a.x - b.x);
+
+export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
+  p: HmPlayer; side: string; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
+  compact?: boolean; dragOver?: number | null; label?: string;
+}) {
+  return (
+    <svg viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} className={`hm-board side-${side}${compact ? " compact" : ""}`} role="img" aria-label={label ?? "版图"}>
+      <Defs />
+      <defs>
+        <radialGradient id="hm-cellB" cx="50%" cy="40%" r="70%"><stop offset="0" stopColor="#f0f2d8" /><stop offset="1" stopColor="#d8dcb2" /></radialGradient>
+        <filter id="hm-inset"><feOffset dy="1.5" /><feGaussianBlur stdDeviation="1.4" result="b" /><feComposite in="SourceGraphic" in2="b" operator="over" /></filter>
+      </defs>
+      <path d={`M${BOARD_W / 2} 6 C ${BOARD_W - 4} 6 ${BOARD_W - 2} 30 ${BOARD_W - 4} ${BOARD_H / 2} S ${BOARD_W - 8} ${BOARD_H - 4} ${BOARD_W / 2} ${BOARD_H - 3} S 4 ${BOARD_H - 8} 4 ${BOARD_H / 2} S 8 6 ${BOARD_W / 2} 6Z`} className="hm-board-bg" />
+      {ORDER.map(({ x, y, i }) => {
+        const on = hot?.has(i);
+        return (
+          <g key={i} onClick={on && onCell ? () => onCell(i) : undefined} className={`hm-cell${on ? " hot" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i}>
+            <polygon points={hexPath(x, y)} fill={side === "B" ? "url(#hm-cellB)" : "url(#hm-cell)"} className="hm-cell-face" />
+            {on && <polygon points={hexPath(x, y, R - 5)} className="hm-hot-ring" />}
+          </g>
+        );
+      })}
+      {ORDER.map(({ x, y, i }) => p.board[i].length ? <Stack key={"s" + i} stack={p.board[i]} x={x} y={y + 4} drop={drops?.has(i)} /> : null)}
+      {ORDER.map(({ x, y, i }) => p.cube[i] !== null ? (
+        <g key={"c" + i + ":" + p.cube[i]} className="hm-cube-in" transform={`translate(${x},${y - 4 - (p.board[i].length - 1) * LAYER * 0.55})`}>
+          <g className="hm-cube-body">
+            <path d="M0 -12 L8 -8 L8 1 L0 5 L-8 1 L-8 -8Z" fill={HM_CARDS[p.cube[i]!].spirit ? "#f6f0e2" : "#ff9b3d"} />
+            <path d="M0 -12 L8 -8 L0 -4 L-8 -8Z" fill="#ffffff66" /><path d="M0 -4 L8 -8 L8 1 L0 5Z" fill="#00000022" />
+          </g>
+        </g>
+      ) : null)}
+    </svg>
+  );
+}
+
+/* ---------- 中央木盘 ---------- */
+function Central({ v, can, onTake, fromRef }: { v: HmView; can: boolean; onTake: (i: number) => void; fromRef: React.MutableRefObject<DOMRect[] | null> }) {
+  return (
+    <section className="hm-plate" aria-label="中央板">
+      {v.central.map((g, i) => (
+        <button key={i} className={`hm-slot${v.turn.group === i ? " taken" : ""}${g.length === 3 && can ? " live" : ""}`} disabled={!can || g.length !== 3}
+          data-group={i} aria-label={g.length === 3 ? `拿走这组：${g.map(c => COLOR_NAME[c]).join("、")}` : "空"}
+          onClick={e => { fromRef.current = [...e.currentTarget.querySelectorAll("svg")].map(n => n.getBoundingClientRect()); onTake(i); }}>
+          {g.map((c, k) => (
+            <svg key={k} viewBox="-15 -12 30 26" className={`hm-slot-tok t${k}`}><Defs /><Stack stack={[c]} x={0} y={0} size={12} /></svg>
+          ))}
+        </button>
+      ))}
+    </section>
+  );
+}
+
+/* ---------- 计分辅助：每类计分的格子（用于高亮） ---------- */
+function scoringCells(p: HmPlayer, side: string): Record<string, Set<number>> {
+  const top = p.board.map(st => st.at(-1) ?? 0), all = p.board.map((_, i) => i);
+  const groups = (cells: number[]) => { const set = new Set(cells), seen = new Set<number>(), out: number[][] = [];
+    for (const c of cells) { if (seen.has(c)) continue; const g = [c]; seen.add(c);
+      for (let i = 0; i < g.length; i++) for (const n of HM_NEIGHBORS[g[i]]) if (set.has(n) && !seen.has(n)) { seen.add(n); g.push(n); }
+      out.push(g); } return out; };
+  const water = all.filter(i => top[i] === 1);
+  return {
+    trees: new Set(all.filter(i => top[i] === 4)),
+    mountains: new Set(all.filter(i => top[i] === 2 && HM_NEIGHBORS[i].some(n => top[n] === 2))),
+    fields: new Set(groups(all.filter(i => top[i] === 5)).filter(g => g.length >= 2).flat()),
+    buildings: new Set(all.filter(i => p.board[i].length === 2 && top[i] === 6 && new Set(HM_NEIGHBORS[i].map(n => top[n]).filter(Boolean)).size >= 3)),
+    water: new Set(side === "A" ? water : all.filter(i => top[i] !== 1)),
+    animals: new Set(all.filter(i => p.cube[i] !== null)),
+  };
+}
+const CATS: [keyof HmScore, string][] = [["trees", "树"], ["mountains", "山"], ["fields", "田野"], ["buildings", "建筑"], ["water", "水"], ["animals", "动物"], ["spirit", "灵"]];
+
+/* ---------- 牌桌 ---------- */
+type Sel = { kind: "token"; hand: number } | { kind: "card"; id: number } | null;
+type Float = { id: number; x: number; y: number; text: string; tone: string };
+export function Table({ room, v, party, onRules, onResults }: { room: Room; v: HmView; party: boolean; onRules: () => void; onResults: () => void }) {
+  const s = room.snapshot!, meId = s.mySeat;
+  const names = useMemo(() => Object.fromEntries(s.players.map(p => [p.id, p.name])), [s.players]);
+  const meIdx = v.players.findIndex(p => p.seatId === meId), me = v.players[meIdx];
+  const active = v.players[v.active];
+  const myTurn = !!me && active?.seatId === meId && v.phase === "playing";
+  const needSpirit = myTurn && v.config.spirits && me.spiritId === null && me.spiritOffer.length === 2;
+  const [sel, setSel] = useState<Sel>(null);
+  const [look, setLook] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [detail, setDetail] = useState<number | null>(null);
+  const [floats, setFloats] = useState<Float[]>([]);
+  const [banner, setBanner] = useState<{ text: string; sub?: string; card?: number } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ hand: number; x: number; y: number; over: number | null } | null>(null);
+  const boardWrap = useRef<HTMLDivElement>(null), trayRef = useRef<HTMLDivElement>(null);
+  const flyFrom = useRef<DOMRect[] | null>(null);
+  const now = useNow(1000);
+  const solo = v.players.length === 1;
+
+  // 选中状态维护
+  useEffect(() => { if (!myTurn) setSel(null); }, [myTurn]);
+  useEffect(() => {
+    if (!myTurn) return;
+    if (v.turn.hand.length && (sel?.kind !== "token" || sel.hand >= v.turn.hand.length)) setSel({ kind: "token", hand: 0 });
+    if (!v.turn.hand.length && sel?.kind === "token") setSel(null);
+  }, [v.turn.hand.length, myTurn]);
+
+  // 标记从中央飞到手上（WAAPI，FLIP）
+  const handKey = v.turn.group + ":" + v.turn.hand.length;
+  useLayoutEffect(() => {
+    const from = flyFrom.current; flyFrom.current = null;
+    if (!from || !trayRef.current) return;
+    [...trayRef.current.querySelectorAll<HTMLElement>(".hm-tray-tok")].forEach((el, k) => {
+      const f = from[k]; if (!f) return; const t = el.getBoundingClientRect();
+      el.animate([{ transform: `translate(${f.left - t.left}px,${f.top - t.top}px) scale(${f.width / t.width})`, opacity: .9 }, { transform: "none", opacity: 1 }],
+        { duration: 520, delay: k * 70, easing: "cubic-bezier(.2,.8,.25,1.1)", fill: "backwards" });
+    });
+  }, [handKey]);
+
+  // 新事件：落子动画格、得分飘字、他人动作提示、完成卡、轮到你
+  const seen = useRef(v.log.length), prevScore = useRef<HmScore | null>(me ? scorePlayer(me, v.config.side) : null);
+  const [drops, setDrops] = useState<Set<number>>(new Set());
+  const [peerDrops, setPeerDrops] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    const fresh: HmLog[] = v.log.slice(Math.min(seen.current, v.log.length));
+    if (v.log.length < seen.current) { seen.current = v.log.length; prevScore.current = me ? scorePlayer(me, v.config.side) : null; return; } // 撤回
+    seen.current = v.log.length;
+    if (!fresh.length) return;
+    const mine = fresh.filter(e => e.seatId === meId), others = fresh.filter(e => e.seatId !== meId);
+    const placed = new Set(mine.filter(e => e.kind === "place" || e.kind === "settle").map(e => e.cell!));
+    if (placed.size) { setDrops(placed); setTimeout(() => setDrops(new Set()), 600); }
+    const op = new Set(others.filter(e => e.kind === "place" || e.kind === "settle").map(e => e.cell!));
+    if (op.size) { setPeerDrops(op); setTimeout(() => setPeerDrops(new Set()), 700); }
+    if (me && placed.size) {
+      const next = scorePlayer(me, v.config.side), before = prevScore.current;
+      prevScore.current = next;
+      if (before) {
+        const cell = [...placed].at(-1)!, el = boardWrap.current?.querySelector(`[data-cell="${cell}"]`) as SVGGElement | null;
+        const wrap = boardWrap.current?.getBoundingClientRect(), r = el?.getBoundingClientRect();
+        if (wrap && r) {
+          const items = CATS.map(([k, label]) => ({ d: (next[k] as number) - (before[k] as number), label, k })).filter(x => x.d !== 0);
+          const fl = items.map((x, n) => ({ id: Math.random(), x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top - n * 22, text: `${x.d > 0 ? "+" : ""}${x.d} ${x.label}`, tone: x.d > 0 ? x.k : "minus" }));
+          if (fl.length) { setFloats(f => [...f, ...fl]); setTimeout(() => setFloats(f => f.filter(z => !fl.includes(z))), 1500); }
+        }
+      }
+    }
+    const done = mine.find(e => e.kind === "settle" && me && me.done.some(d => d.id === e.card) && !me.held.some(h => h.id === e.card));
+    if (done && me) { const c = HM_CARDS[done.card!]; setBanner({ text: `${c.zh} 完成！`, sub: c.spirit ? "自然之灵将在终局计分" : `这张卡 ${c.points.at(-1)} 分`, card: c.id }); setTimeout(() => setBanner(null), 1800); }
+    const shown = others.find(e => e.kind === "settle") ?? others.find(e => e.kind === "draft") ?? others.find(e => e.kind === "end");
+    if (shown) {
+      const who = names[shown.seatId] ?? "";
+      const auto = others.some(e => e.auto) ? "（超时，已由人机代走）" : "";
+      setToast(shown.kind === "settle" ? `${who} 放下了 ${HM_CARDS[shown.card!].zh}` : shown.kind === "draft" ? `${who} 拿了动物卡 ${HM_CARDS[shown.card!].zh}` : `${who} 结束了回合${auto}`);
+      setTimeout(() => setToast(null), 2200);
+    }
+  }, [v.log.length]);
+  const wasMine = useRef(myTurn);
+  useEffect(() => { if (myTurn && !wasMine.current && !solo) { setBanner({ text: "轮到你了" }); setTimeout(() => setBanner(null), 1100); } wasMine.current = myTurn; }, [myTurn]);
+
+  // 合法格
+  const hot = useMemo(() => {
+    if (!myTurn || !sel || needSpirit) return new Set<number>();
+    if (sel.kind === "token") return new Set(HM_CELLS.map((_, i) => i).filter(i => canPlaceToken(me, v.turn.hand[sel.hand], i)));
+    return new Set(settleCells(me, sel.id));
+  }, [myTurn, sel, v, me, needSpirit]);
+  const settleable = useMemo(() => new Set(myTurn ? me.held.filter(h => settleCells(me, h.id).length).map(h => h.id) : []), [myTurn, v]);
+
+  const act = (a: Parameters<Room["act"]>[0]) => room.act(a);
+  const place = (hand: number, cell: number) => act({ type: "place", hand, cell });
+  const onCell = async (i: number) => {
+    if (!sel) return;
+    if (sel.kind === "token") await place(sel.hand, i);
+    else if (await act({ type: "settle", card: sel.id, cell: i })) setSel(null);
+  };
+
+  // 拖放
+  const cellAt = (x: number, y: number) => { const el = document.elementFromPoint(x, y)?.closest("[data-cell]"); return el ? Number(el.getAttribute("data-cell")) : null; };
+  const startDrag = (hand: number) => (e: React.PointerEvent) => {
+    if (!myTurn) return;
+    const x0 = e.clientX, y0 = e.clientY; let moved = false;
+    setSel({ kind: "token", hand });
+    const move = (m: PointerEvent) => {
+      if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 8) return;
+      moved = true; const c = cellAt(m.clientX, m.clientY);
+      setDrag({ hand, x: m.clientX, y: m.clientY, over: c });
+    };
+    const up = (u: PointerEvent) => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+      setDrag(null);
+      if (!moved) return;
+      const c = cellAt(u.clientX, u.clientY);
+      if (c !== null && canPlaceToken(me, v.turn.hand[hand], c)) void place(hand, c);
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  };
+
+  const mineScore = me ? scorePlayer(me, v.config.side) : null;
+  const canEnd = myTurn && v.turn.group !== null && v.turn.hand.length === 0;
+  const left = s.turnEndsAt ? Math.max(0, Math.ceil((s.turnEndsAt - (now + room.offset.current)) / 1000)) : null;
+  const status = needSpirit ? "先选一张自然之灵"
+    : myTurn ? (v.turn.group === null ? "选中央一组，拿走 3 枚标记" : v.turn.hand.length ? `放下 ${v.turn.hand.length} 枚标记：拖到格子上，或点亮起的格子` : settleable.size ? "有动物能入住了：点「可放」的卡" : "可以结束回合了")
+    : v.phase === "ended" ? "对局结束" : `${names[active.seatId] ?? ""} 正在布置风景…`;
+  const endLabel = !myTurn ? "等待中" : v.turn.group === null ? "先拿一组标记" : v.turn.hand.length ? `还要放 ${v.turn.hand.length} 枚` : "结束回合";
+  const viewed = look ? v.players.find(p => p.seatId === look) : null;
+  const peer = !myTurn && !solo && v.phase === "playing" ? active : null;
+  const emote = room.emotes.at(-1);
+
+  return (
+    <div className="hm-table">
+      <header className="hm-top">
+        <button className="hm-tbtn" onClick={() => setMenu(true)}>菜单</button>
+        <div className={`hm-players${v.players.length > 2 ? " many" : ""}`}>{v.players.map((p, i) => {
+          const turn = i === v.active && v.phase === "playing";
+          return (
+            <button key={p.seatId} className={`hm-pl${turn ? " turn" : ""}${p.seatId === meId ? " me" : ""}`} onClick={() => p.seatId !== meId && setLook(p.seatId)}
+              aria-label={p.seatId === meId ? "我" : `看 ${names[p.seatId]} 的版图`}>
+              <span className="hm-avatar sm" style={{ background: SEAT[i] }}>{(names[p.seatId] ?? "?").replace(/^人机小?/, "").slice(0, 1)}</span>
+              <span className="hm-pl-name">{p.seatId === meId ? "我" : names[p.seatId]}</span>
+              <span className="hm-pl-pts">{scorePlayer(p, v.config.side).total}</span>
+              {emote && Date.now() - emote.at < 2800 && s.players[emote.seat]?.id === p.seatId && <span className="hm-emote">{emote.emoji}</span>}
+            </button>);
+        })}</div>
+        <button className="hm-tbtn" onClick={onRules}>规则</button>
+      </header>
+      <div className={`hm-status${myTurn ? " mine" : ""}`} role="status">
+        <span>{status}</span>
+        {left !== null && v.phase === "playing" && <span className={`hm-clock${left <= 20 ? " low" : ""}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>}
+      </div>
+
+      <Central v={v} can={myTurn && v.turn.group === null && !needSpirit} onTake={i => act({ type: "take", group: i })} fromRef={flyFrom} />
+
+      <section className="hm-display" aria-label="动物卡（点卡拿取）">
+        {v.display.map((id, i) => id == null ? <div key={"g" + i} className="hm-card mini ghost" /> : (
+          <Card key={id} id={id} mini
+            label={`${HM_CARDS[id].zh}${myTurn && !v.turn.drafted && me.held.length < 4 ? "：点一下拿这张" : "：查看"}`}
+            onClick={() => (myTurn && !v.turn.drafted && me.held.length < 4 && !needSpirit) ? act({ type: "draft", slot: i }) : setDetail(id)} />
+        ))}
+        <span className="hm-display-note">{myTurn ? (v.turn.drafted ? "本回合已拿卡" : me.held.length >= 4 ? "手上已有 4 张未完成" : "点卡拿 1 张（可选）") : `牌堆 ${v.deckCount}`}</span>
+      </section>
+
+      <section className="hm-stage">
+        <aside className="hm-side left">
+          {peer ? (
+            <div className="hm-peer" aria-label={`${names[peer.seatId]} 的版图`}>
+              <b>{names[peer.seatId]}</b>
+              <Board p={peer} side={v.config.side} compact drops={peerDrops} label={`${names[peer.seatId]} 的版图`} />
+            </div>
+          ) : mineScore && (
+            <ul className="hm-mini-score" aria-label="我现在的分数">
+              {CATS.filter(([k]) => k !== "spirit" || v.config.spirits).map(([k, label]) => <li key={k} className={`k-${k}`}><span>{label}</span><b>{mineScore[k] as number}</b></li>)}
+              <li className="sum"><span>合计</span><b>{mineScore.total}</b></li>
+            </ul>
+          )}
+        </aside>
+        <div className="hm-board-wrap" ref={boardWrap}>
+          <Board p={me} side={v.config.side} hot={hot} onCell={onCell} drops={drops} dragOver={drag?.over ?? null} label="我的版图" />
+          {floats.map(f => <span key={f.id} className={`hm-float t-${f.tone}`} style={{ left: f.x, top: f.y }}>{f.text}</span>)}
+        </div>
+        <aside className="hm-side right">
+          <div className="hm-tray" ref={trayRef} aria-label="手上的标记">
+            {myTurn && v.turn.hand.map((c, i) => (
+              <button key={handKey + ":" + i} className={`hm-tray-tok${sel?.kind === "token" && sel.hand === i ? " on" : ""}${drag?.hand === i ? " lifting" : ""}`}
+                onPointerDown={startDrag(i)} onClick={() => setSel({ kind: "token", hand: i })} aria-label={`手上的标记：${COLOR_NAME[c]}`}>
+                <svg viewBox="-17 -13 34 30"><Defs /><Stack stack={[c]} x={0} y={0} size={14} /></svg>
+              </button>
+            ))}
+            {myTurn && v.turn.group !== null && !v.turn.hand.length && <span className="hm-tray-done">3 枚都放好了</span>}
+          </div>
+        </aside>
+      </section>
+
+      <section className="hm-held" aria-label="我的动物卡">
+        {me.held.length === 0 && <p className="hm-empty">还没有动物卡。拿一张，按卡上的图案摆好标记，就能让动物入住。</p>}
+        {me.held.map(h => (
+          <Card key={h.id} id={h.id} placed={h.placed} mini active={sel?.kind === "card" && sel.id === h.id} lit={settleable.has(h.id)}
+            hint={settleable.has(h.id) ? "可放" : undefined}
+            label={`${HM_CARDS[h.id].zh}${settleable.has(h.id) ? "：点一下，再点亮起的格子放动物" : ""}`}
+            onClick={() => myTurn && settleable.has(h.id) ? setSel(sel?.kind === "card" && sel.id === h.id ? null : { kind: "card", id: h.id }) : setDetail(h.id)} />
+        ))}
+        {me.done.length > 0 && <button className="hm-done" onClick={() => setLook(meId)}>已完成 {me.done.length} 张</button>}
+      </section>
+
+      <footer className="hm-bar">
+        {myTurn ? (<>
+          <button className="hm-btn" disabled={!v.canUndo || room.pending || v.turn.group === null && !v.turn.drafted} onClick={() => { setSel(null); act({ type: "undo" }); }}>撤回本回合</button>
+          {solo && canEnd && !v.turn.drafted && <SoloDiscard v={v} room={room} />}
+          <button className="hm-btn main" disabled={!canEnd || room.pending} onClick={() => act({ type: "end" })} data-testid="hm-end">{endLabel}</button>
+        </>) : v.phase === "ended" ? <button className="hm-btn main" onClick={onResults}>查看结算</button> : <span className="hm-wait">轮到 {names[active.seatId]}，你可以先看看动物卡</span>}
+      </footer>
+
+      {needSpirit && (
+        <div className="hm-modal" role="dialog" aria-label="选一张自然之灵">
+          <div className="hm-modal-card">
+            <h3>选一张自然之灵</h3>
+            <p className="hm-sub">另一张放回盒中。把它的方块放到版图上后，终局按卡上的规则额外加分。</p>
+            <div className="hm-spirit-pick">{me.spiritOffer.map((id, k) => <Card key={id} id={id} label={`选 ${HM_CARDS[id].zh}`} onClick={() => act({ type: "spirit", pick: k })} />)}</div>
+          </div>
+        </div>
+      )}
+      {detail !== null && <Sheet title={HM_CARDS[detail].zh} onClose={() => setDetail(null)}><div className="hm-detail"><Card id={detail} /></div>
+        <p className="hm-sub">按图案在版图上摆好标记（可以旋转，树和山的高度要一样），橙色方块所在的格子放动物。分数取卡上最上面一个露出来的数字。</p></Sheet>}
+      {viewed && <Sheet title={viewed.seatId === meId ? "我的版图" : `${names[viewed.seatId]} 的版图`} onClose={() => setLook(null)}>
+        <Board p={viewed} side={v.config.side} compact />
+        <ScoreLine sc={scorePlayer(viewed, v.config.side)} spirits={v.config.spirits} />
+        <div className="hm-held wrap">{[...viewed.held, ...viewed.done].map(h => <Card key={h.id} id={h.id} placed={h.placed} mini onClick={() => setDetail(h.id)} />)}</div>
+      </Sheet>}
+      {menu && <Sheet title="菜单" onClose={() => setMenu(false)}>
+        <div className="hm-emotes">{HM_EMOTES.map(e => <button key={e} onClick={() => { room.emote(e); setMenu(false); }} aria-label={`发表情 ${e}`}>{e}</button>)}</div>
+        <h4 className="hm-h4">记录</h4>
+        <ol className="hm-log">{[...v.log].reverse().filter(e => e.kind !== "place" && e.kind !== "take").slice(0, 30).map((e, k) => <li key={k}>{logText(e, names)}</li>)}</ol>
+        <h4 className="hm-h4">房间</h4>
+        <div className="hm-room-actions" />
+        {!party && <a className="hm-btn" href="/">回游戏大厅</a>}
+      </Sheet>}
+      {!menu && <div className="hm-room-actions" hidden />}
+      {drag && <div className="hm-ghost" style={{ left: drag.x, top: drag.y }}><svg viewBox="-17 -13 34 30"><Defs /><Stack stack={[v.turn.hand[drag.hand]]} x={0} y={0} size={14} /></svg></div>}
+      {banner && <div className="hm-banner" onClick={() => setBanner(null)}><div className="hm-banner-in">{banner.card !== undefined && <Card id={banner.card} />}<b>{banner.text}</b>{banner.sub && <span>{banner.sub}</span>}</div></div>}
+      {toast && <div className="hm-toast" role="status">{toast}</div>}
+    </div>
+  );
+}
+function logText(e: HmLog, names: Record<string, string>) {
+  const who = names[e.seatId] ?? "";
+  switch (e.kind) {
+    case "draft": return `${who} 拿了 ${HM_CARDS[e.card!].zh}`;
+    case "settle": return `${who} 让 ${HM_CARDS[e.card!].zh} 入住`;
+    case "spirit": return `${who} 选了自然之灵`;
+    case "end": return `${who} 结束回合${e.auto ? "（超时代走）" : ""}`;
+    default: return who;
+  }
+}
+function useNow(ms: number) { const [n, setN] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
+export function ScoreLine({ sc, spirits }: { sc: HmScore; spirits: boolean }) {
+  return <p className="hm-scoreline">{CATS.filter(([k]) => k !== "spirit" || spirits).map(([k, l]) => `${l} ${sc[k]}`).join(" · ")} · 合计 <b>{sc.total}</b></p>;
+}
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="hm-sheet-bg" onClick={onClose}>
+      <div className="hm-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label={title}>
+        <div className="hm-sheet-head"><b>{title}</b><button className="hm-x" onClick={onClose}>关闭</button></div>
+        <div className="hm-sheet-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+function SoloDiscard({ v, room }: { v: HmView; room: Room }) {
+  const [open, setOpen] = useState(false);
+  return (<>
+    <button className="hm-btn" onClick={() => setOpen(true)}>换一张卡再结束</button>
+    {open && <Sheet title="弃掉一张展示中的动物卡，再结束回合" onClose={() => setOpen(false)}>
+      <p className="hm-sub">单人规则：本回合没拿卡时，可以弃掉一张展示中的卡换新。</p>
+      <div className="hm-held wrap">{v.display.map((id, i) => id == null ? null : <Card key={id} id={id} mini label={`弃掉 ${HM_CARDS[id].zh} 并结束回合`} onClick={() => { setOpen(false); room.act({ type: "end", soloDiscard: i }); }} />)}</div>
+    </Sheet>}
+  </>);
+}
+
+/* ---------- 结算（整页） ---------- */
+export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmView; names: Record<string, string>; meId: string | null; host: boolean; party: boolean; room: Room; onBoard: () => void }) {
+  const rows = CATS.filter(([k]) => k !== "spirit" || v.config.spirits);
+  const [step, setStep] = useState(0);
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+  useEffect(() => { if (step <= rows.length) { const t = setTimeout(() => setStep(step + 1), step === 0 ? 700 : 900); return () => clearTimeout(t); } }, [step]);
+  const res = v.results!, done = step > rows.length;
+  const order = [...res].sort((a, b) => b.total - a.total || b.cubes - a.cubes);
+  const me = v.players.find(p => p.seatId === meId) ?? v.players[0];
+  const cells = useMemo(() => scoringCells(me, v.config.side), [me]);
+  const curKey = step >= 1 && step <= rows.length ? rows[step - 1][0] as string : null;
+  const river = me.board.map((_, i) => i).filter(i => me.board[i].at(-1) === 1);
+  const title = !done ? (curKey ? `${rows[step - 1][1]}计分` : "清点风景…") : res.length === 1 ? `获得 ${res[0].suns} 个太阳` : v.winners.includes(meId ?? "") ? "你赢了！" : `${v.winners.map(w => names[w]).join("、")} 获胜`;
+  return (
+    <div className="hm-result" data-testid="hm-result">
+      <h2 className={done ? "pop" : ""}>{title}</h2>
+      <div className="hm-result-board">
+        <Board p={me} side={v.config.side} compact glow={curKey && curKey !== "spirit" ? cells[curKey] : undefined} label="我的版图计分" />
+        {curKey === "water" && v.config.side === "A" && <span className="hm-chip-note">最长河流 {riverLength(river)} 格</span>}
+      </div>
+      <table className="hm-score">
+        <thead><tr><th />{order.map((r, i) => <th key={r.seatId} className={done && v.winners.includes(r.seatId) ? "win" : ""}>{done && i === 0 && res.length > 1 ? "🏆 " : ""}{names[r.seatId]}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(([k, label], i) => (
+            <tr key={k} className={`${step > i ? "in" : ""}${curKey === k ? " cur" : ""}`}><td>{label}</td>{order.map(r => <td key={r.seatId}>{step > i ? r[k] as number : ""}</td>)}</tr>
+          ))}
+          <tr className={`total${done ? " in" : ""}`}><td>总分</td>{order.map(r => <td key={r.seatId}>{done ? r.total : ""}</td>)}</tr>
+        </tbody>
+      </table>
+      {done && res.length > 1 && order[0].total === order[1]?.total && <p className="hm-sub">同分时比放下的动物数：{order.map(r => `${names[r.seatId]} ${r.cubes} 只`).join("，")}</p>}
+      {done && res.length === 1 && <div className="hm-suns" aria-label={`${res[0].suns} 个太阳`}>{Array.from({ length: res[0].suns ?? 0 }, (_, i) => <span key={i} style={{ animationDelay: i * 90 + "ms" }}>☀</span>)}</div>}
+      <div className="hm-result-btns">
+        {!done && <button className="hm-btn" onClick={() => setStep(rows.length + 1)}>直接看总分</button>}
+        {done && <button className="hm-btn" onClick={onBoard}>回到牌桌看版图</button>}
+        {done && !party && host && <button className="hm-btn main" onClick={() => room.act({ type: "REMATCH" })}>再来一局</button>}
+      </div>
+    </div>
+  );
+}

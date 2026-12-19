@@ -23,7 +23,8 @@ export type HmScore={seatId:string;trees:number;mountains:number;fields:number;b
   landscape:number;total:number;cubes:number;suns?:number};
 export type HmState={config:HmConfig;phase:'playing'|'ended';players:HmPlayer[];active:number;first:number;
   central:number[][];display:(number|null)[];deck:number[];bag:number[];turn:HmTurn;finalRound:boolean;
-  results:HmScore[]|null;winners:string[];snapshot:string|null;log:string[]};
+  results:HmScore[]|null;winners:string[];snapshot:string|null;log:HmLog[]};
+export type HmLog={seatId:string;kind:'take'|'place'|'draft'|'settle'|'spirit'|'end';color?:number;cell?:number;card?:number;group?:number;auto?:boolean};
 export type HmAction=
   |{type:'take';group:number}
   |{type:'place';hand:number;cell:number}
@@ -37,6 +38,7 @@ type Rng=()=>number;
 const fail=(m:string):never=>{throw new Error(m);};
 function shuffle<T>(a:T[],rng:Rng):T[]{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 const clone=(s:HmState):HmState=>structuredClone(s);
+const note=(s:HmState,e:HmLog)=>{s.log.push(e);if(s.log.length>80) s.log.splice(0,s.log.length-80);};
 export const card=(id:number):HmCard=>HM_CARDS[id]??fail('卡牌不存在');
 const isSolo=(s:HmState)=>s.players.length===1;
 
@@ -96,29 +98,29 @@ export function applyHm(prev:HmState,seatId:string,a:HmAction,rng:Rng=Math.rando
   switch(a.type){
     case 'spirit':{
       if(!needSpirit||(a.pick!==0&&a.pick!==1)) fail('现在不能选自然之灵');
-      p.spiritId=p.spiritOffer[a.pick];p.spiritOffer=[];p.held.push({id:p.spiritId,placed:0});
+      p.spiritId=p.spiritOffer[a.pick];p.spiritOffer=[];p.held.push({id:p.spiritId,placed:0});note(s,{seatId,kind:'spirit',card:p.spiritId});
       s.snapshot=JSON.stringify({...s,snapshot:null});return s;
     }
     case 'take':{
       if(s.turn.group!==null) fail('本回合已经拿过标记');
       const g=s.central[a.group];if(!g||g.length!==3) fail('这一格没有标记');
-      s.turn={group:a.group,hand:g.slice(),drafted:s.turn.drafted};s.central[a.group]=[];return s;
+      s.turn={group:a.group,hand:g.slice(),drafted:s.turn.drafted};s.central[a.group]=[];note(s,{seatId,kind:'take',group:a.group});return s;
     }
     case 'place':{
       const color=s.turn.hand[a.hand];if(color===undefined) fail('手上没有这枚标记');
       if(!canPlaceToken(p,color,a.cell)) fail(p.cube[a.cell]!==null?'有动物的格子不能再放标记':'这里不能这样叠放');
-      p.board[a.cell].push(color);s.turn.hand.splice(a.hand,1);return s;
+      p.board[a.cell].push(color);s.turn.hand.splice(a.hand,1);note(s,{seatId,kind:'place',color,cell:a.cell});return s;
     }
     case 'draft':{
       if(s.turn.drafted) fail('每回合只能拿 1 张动物卡');
       if(openSlots(p)>=4) fail('面前最多 4 张未完成的卡');
       const id=s.display[a.slot];if(id==null) return fail('这里没有卡');
-      p.held.push({id,placed:0});s.display[a.slot]=null;s.turn.drafted=true;return s;
+      p.held.push({id,placed:0});s.display[a.slot]=null;s.turn.drafted=true;note(s,{seatId,kind:'draft',card:id});return s;
     }
     case 'settle':{
       const h=p.held.find(x=>x.id===a.card);if(!h) return fail('你没有这张卡');
       if(!canSettle(p,a.card,a.cell)) fail('这里不符合这张卡的栖息地图案');
-      p.cube[a.cell]=a.card;h.placed++;
+      p.cube[a.cell]=a.card;h.placed++;note(s,{seatId,kind:'settle',card:a.card,cell:a.cell});
       if(cubesLeft(a.card,h)<=0){p.held=p.held.filter(x=>x!==h);p.done.push(h);}
       return s;
     }
@@ -134,6 +136,7 @@ export function applyHm(prev:HmState,seatId:string,a:HmAction,rng:Rng=Math.rando
         if(!isSolo(s)||s.turn.drafted||s.display[a.soloDiscard]==null) fail('现在不能弃卡');
         s.display[a.soloDiscard]=null;
       }
+      note(s,{seatId,kind:'end'});
       return endTurn(s,rng);
     }
   }

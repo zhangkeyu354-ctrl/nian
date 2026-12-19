@@ -23,8 +23,12 @@ export interface HMFile {
   updatedAt: number;
   vote?: HMVoteState | null;
   kicked?: string[];
+  turnKey?: string;
+  turnAt?: number;
 }
 const VOTE_MS = 60_000;
+/** 每回合限时：超时由人机替他把这一回合走完，防止整桌卡住。 */
+export const HM_TURN_MS = 120_000;
 interface Options { allowFixedSeed?: boolean }
 function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw Error(msg);
@@ -224,9 +228,17 @@ export class HMRoom {
     const st = this.file.state;
     if (!st || st.phase === "ended") return false;
     const seat = this.file.players[st.active];
-    if (!seat?.bot || now - this.file.updatedAt < 650) return false;
+    if (!seat) return false;
+    const key = st.active + ":" + st.players[st.active].turns;
+    if (this.file.turnKey !== key) {
+      return this.transaction(() => { this.file.turnKey = key; this.file.turnAt = now; this.file.version++; return true; });
+    }
+    const timedOut = !seat.bot && now - (this.file.turnAt ?? now) > HM_TURN_MS;
+    if (!seat.bot && !timedOut) return false;
+    if (now - this.file.updatedAt < (timedOut ? 350 : 650)) return false;
     return this.transaction(() => {
       this.file.state = applyHm(st, seat.id, hmBotStep(st));
+      if (timedOut) { const last = this.file.state.log.at(-1); if (last) last.auto = true; }
       this.file.version++;
       return true;
     });
@@ -246,6 +258,7 @@ export class HMRoom {
       view: kicked ? null : (this.file.state ? viewHm(this.file.state, me?.id ?? "") : null),
       side: this.file.side ?? "A",
       spirits: !!this.file.spirits,
+      turnEndsAt: this.file.state && this.file.state.phase === "playing" && this.file.turnAt ? this.file.turnAt + HM_TURN_MS : null,
       serverNow: now,
       vote: kicked ? null : vote,
       ...(kicked ? { kicked: true } : {}),

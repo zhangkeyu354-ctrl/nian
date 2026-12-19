@@ -38,6 +38,7 @@ export interface HMSnapshot {
   view: HmView | null;
   side: HmSide;
   spirits: boolean;
+  turnEndsAt: number | null;
   serverNow: number;
   nextSeq?: number;
   vote: HMVoteState | null;
