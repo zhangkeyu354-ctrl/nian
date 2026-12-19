@@ -444,6 +444,8 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   };
   const [fb, setFb] = useState(false);
   const tip = useRef<HTMLDialogElement>(null);
+  const roomHelp = useRef<HTMLDialogElement>(null);
+  const roomHelpButton = useRef<HTMLButtonElement>(null);
   const [code, setCode] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
   const [choices, setChoices] = useState<{kind: string; game?: string; url: string}[]>([]);
@@ -518,6 +520,17 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       </header>
       <section className="hall2-party-entry" aria-label="开房间">
         <a href="/?party=new&choose=1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/></svg>开房间</a>
+        <button
+          ref={roomHelpButton}
+          className="hall2-room-help-button"
+          type="button"
+          aria-label="开房间怎么用"
+          aria-haspopup="dialog"
+          aria-controls="hall-room-help"
+          onClick={() => roomHelp.current?.showModal()}
+        >
+          <span aria-hidden="true">?</span>
+        </button>
       <form className="hall2-join" onSubmit={join}>
         <span className="hall2-key" aria-hidden="true">#</span>
         <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="输入房号加入" maxLength={8} aria-label="房间号" data-testid="hall-code" />
@@ -604,6 +617,56 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
       </button>
       {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">觉得好玩？可以支持我们一下 ♥</button>}
+
+      <dialog
+        id="hall-room-help"
+        className="hall-updates hall-room-help"
+        ref={roomHelp}
+        aria-labelledby="hall-room-help-title"
+        onClick={(e) => e.target === e.currentTarget && roomHelp.current?.close()}
+        onClose={() => roomHelpButton.current?.focus({ preventScroll: true })}
+      >
+        <header className="hall-updates-head hall-room-help-head">
+          <h2 id="hall-room-help-title">开房间怎么用？</h2>
+          <button type="button" onClick={() => roomHelp.current?.close()}>关闭</button>
+        </header>
+        <div className="hall-room-help-body">
+          <section aria-label="怎么选房型">
+            <ul className="hall-room-help-choices">
+              <li>
+                <h3>只想打字，或正在用微信通话</h3>
+                <p>开<strong>文字房</strong>，用房内聊天。不会申请麦克风。</p>
+              </li>
+              <li>
+                <h3>想听大家说话，自己不开麦</h3>
+                <p>进语音房点<strong>「闭麦加入（只听）」</strong>。想说话时再点麦克风。</p>
+              </li>
+              <li>
+                <h3>想边玩边聊</h3>
+                <p>进语音房点<strong>「开麦加入」</strong>。允许使用麦克风才能说话；拒绝也能继续玩。</p>
+              </li>
+            </ul>
+          </section>
+          <section className="hall-room-help-questions" aria-label="开房后的常见问题">
+            <details>
+              <summary>怎么叫朋友进来？</summary>
+              <p>发房号、邀请链接或二维码。只想约熟人就用私密房：大厅不展示，但拿到邀请的人仍能加入。公开房会出现在大厅。</p>
+            </details>
+            <details>
+              <summary>怎么选游戏、接着玩？</summary>
+              <p>房主可以搜游戏名，也可以按人数筛选。结算后点「同一批人再来」继续，或点「换一款」回房选别的游戏，不用重发链接。晚到的朋友可以先进房等下一局。</p>
+            </details>
+            <details>
+              <summary>开到一半想换文字或语音？</summary>
+              <p>房主可以在房间设置里切换，不用重开，也不会换座。切到文字房会关掉房间语音；切到语音房后，每个人自己选开麦还是只听。</p>
+            </details>
+            <details>
+              <summary>听不到，或提示麦克风被占用？</summary>
+              <p>看到「点一下开启声音」就点它，不会开启麦克风。麦克风被占用时，可以先只听。要继续用微信语音通话，建议选文字房；网页和微信同时播放时，音量可能会变。</p>
+            </details>
+          </section>
+        </div>
+      </dialog>
 
       <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>
         <header className="hall-updates-head">
