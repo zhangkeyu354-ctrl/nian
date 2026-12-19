@@ -304,7 +304,7 @@ try{
     const pp=await pages(Number(process.env.CZ_PARTY_N??6));
     await pp[0].goto(base+"/");
     const partyOpen=pp[0].locator('.hall2-party-entry a[href="/?party=new"]');
-    await hittable(partyOpen,"大厅开派对房",true);
+    await hittable(partyOpen,"大厅开房间",true);
     await partyOpen.click();
     await pp[0].locator(".party-lobby").waitFor({timeout:15000});
     const pc=new URL(pp[0].url()).searchParams.get("party");

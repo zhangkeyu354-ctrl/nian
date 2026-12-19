@@ -325,12 +325,12 @@ try {
     await PH.getByTestId("lt-start").click();
     await PH.getByTestId("lt-game").waitFor(); await PG.getByTestId("lt-game").waitFor();
     const rp = await playToEnd(PH, PG, "party");
-    results.push(`派对房两人局打完：${rp.moves} 手`);
+    results.push(`房间两人局打完：${rp.moves} 手`);
     await PH.locator(".party-back-mini").click();
     await PH.locator(".party-lobby").waitFor({ timeout: 15000 });
     await PG.locator(".party-lobby").waitFor({ timeout: 15000 });
     await shot(PH, "party-back-host");
-    results.push("回到派对房 ✓");
+    results.push("回到房间 ✓");
   }
 
   // ③ 4 人桌（2 真人 + 2 人机）

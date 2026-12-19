@@ -94,7 +94,7 @@ export class CrRoom{
         f.state=setup(f.players.length,f.settings.fair,randomInt,selected,f.settings.cake??null);
         f.match++;
       }else if(action.type==="RESTART"){
-        if(party)fail("请回到派对房开始下一局");
+        if(party)fail("请回到房间开始下一局");
         if(!isHost||this.phase!=="finished")fail("仅房主可以重开");
         f.state=null;
       }else if(action.type==="ADD_BOT"){
@@ -288,7 +288,7 @@ export function attachCr(io:Server,directory:string,options:Options={}){
     on("cr:leave",req=>{if(socket.data.crRoom?.code===req.code)leave();return {};});
     on(CR_EVENTS.claim,req=>{
       const r=find(req.code);
-      if(partyOwnsRoom(io,"cr",r.code))fail("请从派对房进入");
+      if(partyOwnsRoom(io,"cr",r.code))fail("请从房间进入");
       const seated=socket.data.crRoom===r?r.me(socket.data.crToken):null;
       if(seated)return {token:seated.token};
       const name=cleanName(req.name);

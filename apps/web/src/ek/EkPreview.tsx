@@ -210,7 +210,7 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
             前往房间
           </button>
         </form>
-        <a href="/?party=new">去站内派对开房</a>
+        <a href="/?party=new&choose=1">去站内开房间</a>
         {error && (
           <p className="ek-error" role="status">
             {error}
@@ -547,7 +547,7 @@ function Room({
                 <p className="ek-feel-status" data-testid="ek-watcher">
                   {ordinary
                     ? "还没入座，可以先看牌桌。"
-                    : "候场中，等派对分配座位。"}
+                    : "候场中，等房间分配座位。"}
                 </p>
               )}
               {ordinary && v.me < 0 && (
@@ -637,7 +637,7 @@ function Room({
               )}
               {!ordinary && (
                 <p className="ek-feel-status">
-                  用派对栏的「同一批人再来」，或回到派对房。
+                  用房间顶栏的「同一批人再来」，或回到房间。
                 </p>
               )}
             </section>

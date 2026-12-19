@@ -112,7 +112,7 @@ export const GAMES: Game[] = [
   { id: "ca", added: "2026-12-19", title: "卡斯卡迪亚之旅", min: 1, max: 4, tag: "策略 · 拼图", time: "30–45 分钟", blurb: "每次挑一块栖息地和一只动物，把山川拼成自己的保护地。基础标准或家庭玩法 1–4 人，启用扩展地块后可到 6 人。", art: img("/assets/hall/ca-card.webp"), bg: "#305744", fill: true, online: "/?game=ca", join: (code: string) => "/?game=ca&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "pkm", added: "2026-12-18", title: "璀璨宝石：宝可梦", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "收集彩球、捕捉宝可梦，用它们的加成免费进化。率先到十八分的人触发最后一轮。韩版本体，少人可加练习搭档。可开同人扩展：超级进化、道具商店。", art: img("/assets/hall/pkm-card.webp"), bg: "#455d43", fill: true, online: "/?game=pkm", join: (code: string) => "/?game=pkm&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "ek", added: "2026-12-18", title: "炸弹猫", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟", blurb: "先出牌再摸牌，摸到炸弹猫就得拆除，拆不掉就出局，最后没炸的人赢。基础、双人、派对等 12 种版本可选，房主可在开局前用人机补位。", art: img("/assets/hall/ek-card.webp"), bg: "#46614d", fill: true, online: "/?game=ek", join: (code: string) => "/?game=ek&room=" + encodeURIComponent(code.toUpperCase()) },
-  { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与派对房都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },
+  { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与跨游戏房间都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },
   { id: "cr", added: "2026-12-16", title: "胡闹咖啡厅", en: "Coffee Rush", min: 2, max: 4, tag: "策略 · 路线与订单", time: "约 30 分钟", blurb: "在共享备料格上挑路线，把食材装进三只杯子，在客人转身前送出去。合作演示，使用原创菜单。", art: img("/assets/hall/cr-card.webp"), bg: "#315a4b", fill: true, online: "/?game=cr", join: c=>"/?game=cr&room="+c.toUpperCase() },
   { id: "scout", added: "2026-12-16", title: "马戏星探", min: 2,max: 5, tag:"纸牌 · 组牌", time:"约 20 分钟", blurb:"手牌顺序不能改，靠演出压过对手，或从舞台两端挖走一张牌，把新团员插进正好的位置。支持双人独立规则和 3–5 人完整局。", art:null, bg:"#813f70", fill:true, online:"/?game=scout",join:code=>"/?game=scout&room="+code },
   { id: "di", added: "2026-12-16", title: "画里有鬼", en: "Drawing Impostor", min: 3, max: 12, tag: "画画 · 隐藏身份", time: "约 10 分钟", blurb: "大家各画一幅，偏有人只知道一半题目。画着画着偷学两笔，摊开就能看出是谁在装懂。3–12 人，含夜间淘汰和逐笔回放。", art: img("/assets/hall/di-card.webp"), bg: "#ccb6e6", fill: true, online: "/?game=di", join: (c) => "/?game=di&room=" + c.toUpperCase() },
@@ -418,7 +418,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
           </button>
         </div>
         {czError && <p role="alert" className="hall2-msg">{czError} <a href={g.online}>游戏入口</a></p>}
-        {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
+        {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code + "&invite=1"}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
         <RuleSources game={g} />
         <p className="hall-note">房间里随时可以看规则和教学</p>
@@ -448,6 +448,8 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   };
   const [fb, setFb] = useState(false);
   const tip = useRef<HTMLDialogElement>(null);
+  const roomHelp = useRef<HTMLDialogElement>(null);
+  const roomHelpButton = useRef<HTMLButtonElement>(null);
   const [code, setCode] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
   const [choices, setChoices] = useState<{kind: string; game?: string; url: string}[]>([]);
@@ -521,7 +523,18 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </span>
       </header>
       <section className="hall2-party-entry" aria-label="开房间">
-        <a href="/?party=new"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/></svg>开房间</a>
+        <a href="/?party=new&choose=1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/></svg>开房间</a>
+        <button
+          ref={roomHelpButton}
+          className="hall2-room-help-button"
+          type="button"
+          aria-label="开房间怎么用"
+          aria-haspopup="dialog"
+          aria-controls="hall-room-help"
+          onClick={() => roomHelp.current?.showModal()}
+        >
+          <span aria-hidden="true">?</span>
+        </button>
       <form className="hall2-join" onSubmit={join}>
         <span className="hall2-key" aria-hidden="true">#</span>
         <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="输入房号加入" maxLength={8} aria-label="房间号" data-testid="hall-code" />
@@ -542,7 +555,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <span>这个房间号在几个游戏里都有，选一个：</span>
           {choices.map((g) => (
             <a key={g.url} href={g.url} onClick={() => { if (g.game) remember(g.game); }}>
-              {g.kind === "party" ? "派对房" : GAMES.find(item => item.id === g.game)?.title ?? g.game}
+              {g.kind === "party" ? "房间" : GAMES.find(item => item.id === g.game)?.title ?? g.game}
             </a>
           ))}
         </div>
@@ -608,6 +621,56 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
       </button>
       {TIP_ENABLED && <button className="hall2-fbfoot hall2-tipfoot" onClick={() => tip.current?.showModal()} data-testid="hall-tip">觉得好玩？可以支持我们一下 ♥</button>}
+
+      <dialog
+        id="hall-room-help"
+        className="hall-updates hall-room-help"
+        ref={roomHelp}
+        aria-labelledby="hall-room-help-title"
+        onClick={(e) => e.target === e.currentTarget && roomHelp.current?.close()}
+        onClose={() => roomHelpButton.current?.focus({ preventScroll: true })}
+      >
+        <header className="hall-updates-head hall-room-help-head">
+          <h2 id="hall-room-help-title">开房间怎么用？</h2>
+          <button type="button" onClick={() => roomHelp.current?.close()}>关闭</button>
+        </header>
+        <div className="hall-room-help-body">
+          <section aria-label="怎么选房型">
+            <ul className="hall-room-help-choices">
+              <li>
+                <h3>只想打字，或正在用微信通话</h3>
+                <p>开<strong>文字房</strong>，用房内聊天。不会申请麦克风。</p>
+              </li>
+              <li>
+                <h3>想听大家说话，自己不开麦</h3>
+                <p>进语音房点<strong>「闭麦加入（只听）」</strong>。想说话时再点麦克风。</p>
+              </li>
+              <li>
+                <h3>想边玩边聊</h3>
+                <p>进语音房点<strong>「开麦加入」</strong>。允许使用麦克风才能说话；拒绝也能继续玩。</p>
+              </li>
+            </ul>
+          </section>
+          <section className="hall-room-help-questions" aria-label="开房后的常见问题">
+            <details>
+              <summary>怎么叫朋友进来？</summary>
+              <p>发房号、邀请链接或二维码。只想约熟人就用私密房：大厅不展示，但拿到邀请的人仍能加入。公开房会出现在大厅。</p>
+            </details>
+            <details>
+              <summary>怎么选游戏、接着玩？</summary>
+              <p>房主可以搜游戏名，也可以按人数筛选。结算后点「同一批人再来」继续，或点「换一款」回房选别的游戏，不用重发链接。晚到的朋友可以先进房等下一局。</p>
+            </details>
+            <details>
+              <summary>开到一半想换文字或语音？</summary>
+              <p>房主可以在房间设置里切换，不用重开，也不会换座。切到文字房会关掉房间语音；切到语音房后，每个人自己选开麦还是只听。</p>
+            </details>
+            <details>
+              <summary>听不到，或提示麦克风被占用？</summary>
+              <p>看到「点一下开启声音」就点它，不会开启麦克风。麦克风被占用时，可以先只听。要继续用微信语音通话，建议选文字房；网页和微信同时播放时，音量可能会变。</p>
+            </details>
+          </section>
+        </div>
+      </dialog>
 
       <dialog className="hall-updates hall-group" ref={tip} aria-labelledby="hall2-tip-title" onClick={(e) => e.target === e.currentTarget && tip.current?.close()}>
         <header className="hall-updates-head">
@@ -720,7 +783,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         ) : (
           <div className="me-name">
             <b data-testid="me-name">{nick}</b>
-            <small>{saved ? "已保存 ✓" : "进任何游戏和派对房都会自动用这个名字"}</small>
+            <small>{saved ? "已保存 ✓" : "进任何游戏和房间都会自动用这个名字"}</small>
           </div>
         )}
         {!editing && <button className="me-edit tap" onClick={() => { setDraft(nick); setEditing(true); }} data-testid="me-name-edit">修改</button>}

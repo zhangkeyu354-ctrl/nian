@@ -330,7 +330,7 @@ describe("卡斯卡迪亚 · 真实协议 / 保存 / 人机", () => {
 });
 
 describe("卡斯卡迪亚 · 父派对 / 子桌", () => {
-  it("真实派对候场、受控入座、两真人一人机60步、稳定积分席次与再开", async () => {
+  it("真实房间候场、受控入座、两真人一人机60步、稳定积分席次与再开", async () => {
     const { ca, adapter, clock, dial } = await lab(), h = await dial(), g = await dial();
     const p = ok(await ack<PAck>(h, "party:create", { name: "松果" }));
     const next = new Promise<Seat>(r => h.once("party:enter", r));
@@ -376,7 +376,7 @@ describe("卡斯卡迪亚 · 父派对 / 子桌", () => {
     expect(adapter.join!(second.code, "候补")).toBeNull();
   });
 
-  it("派对候场退出同步移除子桌并归还席位；不会留一个无法开始的离线玩家", async () => {
+  it("房间候场退出同步移除子桌并归还席位；不会留一个无法开始的离线玩家", async () => {
     const { ca, dial } = await lab(), h = await dial(), g = await dial();
     const p = ok(await ack<PAck>(h, "party:create", { name: "青山" }));
     const guest = ok(await ack<PAck>(g, "party:join", { code: p.code, name: "白云" }));
@@ -521,7 +521,7 @@ describe("卡斯卡迪亚 · 挂机投票与保座托管（本站规则）", () 
     expect(room.file.players[1].managed).toBeUndefined();
   });
 
-  it("派对子桌不能直托管；投票通过后人机继续、原人席获结算积分、再次分座给原成员", async () => {
+  it("游戏子桌不能直托管；投票通过后人机继续、原人席获结算积分、再次分座给原成员", async () => {
     const { ca, adapter, clock, dial } = await lab(), h = await dial(), g = await dial();
     const parent = ok(await ack<PAck>(h, "party:create", { name: "楠木" }));
     const pg = ok(await ack<PAck>(g, "party:join", { code: parent.code, name: "枞杉" }));
@@ -533,7 +533,7 @@ describe("卡斯卡迪亚 · 挂机投票与保座托管（本站规则）", () 
     const room = ca.rooms.get(host.code)!;
     expect(v.seats).toHaveLength(2);
     g.disconnect(); await until(() => !room.online(guest.playerId)); clock.now += CA_OFFLINE_MS; ca.tick();
-    expect((await act(h, host, { type: "TAKEOVER", playerId: guest.playerId })).error).toContain("派对子桌请投票");
+    expect((await act(h, host, { type: "TAKEOVER", playerId: guest.playerId })).error).toContain("游戏子桌请投票");
     v = ok(await act(h, host, { type: "VOTE_KICK", playerId: guest.playerId })).snapshot!;
     expect(v.seats[1].managed).toBe(true);
     const resume = await dial(), joined = ok(await ack<PAck>(resume, "party:join", { code: parent.code, token: pg.token }));
@@ -756,8 +756,8 @@ describe("卡斯卡迪亚 · 已核对扩展组件的五六人联机", () => {
   it("同一派对先后传六人名单：未声明新钩子的璀璨宝石对决仍只分2席，基础卡斯卡迪亚只分4席", async () => {
     const { dial, ca, duel, party } = await lab({ expansion: LANDMARK_EXPANSION_CATALOG, includeDuel: true });
     const sockets = await Promise.all(Array.from({ length: 6 }, () => dial())), h = sockets[0];
-    const host = ok(await ack<PAck>(h, "party:create", { name: "派对房主" }));
-    for (let i = 1; i < sockets.length; i++) ok(await ack<PAck>(sockets[i], "party:join", { code: host.code, name: "派对成员" + i }));
+    const host = ok(await ack<PAck>(h, "party:create", { name: "房主" }));
+    for (let i = 1; i < sockets.length; i++) ok(await ack<PAck>(sockets[i], "party:join", { code: host.code, name: "房间成员" + i }));
     const membership = () => party.rooms.get(host.code)!;
     expect(party.adapters.get("sd")?.seatLimit).toBeUndefined();
     ok(await ack(h, "party:start", { code: host.code, token: host.token, game: "sd" }));

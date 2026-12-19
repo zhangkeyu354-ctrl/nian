@@ -63,7 +63,7 @@ function KickedView({ party }: { party: boolean }) {
       <div className="nm-sheet">
         <h2>你已被移出本局</h2>
         {party
-          ? <p className="nm-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+          ? <p className="nm-kicked-note">这局结束后会自动回到房间，语音不受影响。</p>
           : <><p className="nm-kicked-note">你的座位已由人机接替继续完成本局。</p><a className="nm-btn nm-primary" href="/?game=nm">回到牛头王大厅</a></>}
       </div>
     </div>

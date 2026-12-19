@@ -18,7 +18,7 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
  const check=async(step:string)=>{const n=await members(H.p),d=[...await dup(H.p),...await dup(G.p)],asked=await G.p.getByText(/已经有人在用|名字已经有人/).count();if(n!==2||d.length||asked){bad=true;r.push(`${step}✗(人数${n}${d.length?' '+[...new Set(d)].join(','):''}${asked?' 被问同名':''})`)}};
  try{
   // 房主在大厅点「开房间」（链接带一次性 t），记下最初的地址
-  await H.p.goto(base);await H.p.getByRole('link',{name:'开房间'}).click();await H.p.locator('.party-lobby').waitFor();
+  await H.p.goto(base);await H.p.getByRole('link',{name:'开房间'}).click();await H.p.getByRole('button',{name:'创建文字房'}).click();await H.p.locator('.party-lobby').waitFor();
   const firstUrl=await H.p.evaluate(()=>performance.getEntriesByType('navigation')[0]?.name??location.href);
   const code=new URL(H.p.url()).searchParams.get('party')!;const invite=base+'/?party='+code;
   await G.p.goto(invite);await G.p.locator('.party-lobby').waitFor({timeout:12000});await check('加入');
@@ -71,10 +71,10 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
   // 微信刷新回到首页后，用游戏房号（不是派对房号）再进去：要回到派对房原座位，不能单独进游戏变成新玩家
   const gameCode=new URL(G.p.url()).searchParams.get('room');
   if(gameCode){await G.p.goto(base);await G.p.getByTestId('hall-code').fill(gameCode);await G.p.getByTestId('hall-join').click();await G.p.waitForTimeout(2500);await brief(G.p);
-   if(!new URL(G.p.url()).searchParams.get('party')){bad=true;r.push('用游戏房号再进✗(没回派对房)')}else await chk('用游戏房号再进')}
+   if(!new URL(G.p.url()).searchParams.get('party')){bad=true;r.push('用游戏房号再进✗(没回房间)')}else await chk('用游戏房号再进')}
   await H.p.reload();await brief(H.p);await H.p.waitForTimeout(2000);await chk('房主局中刷新');
   if(C)await C.c.close();
- }catch(e){bad=true;r.push('出错:'+String(e).split('\n')[0].slice(0,140))}
+ }catch(e){bad=true;r.push('出错:'+String(e).split('\n')[0].slice(0,140));console.error(`[${g}] 完整错误：`,e)}
  if(bad)fails++;console.log((bad?'✗ ':'✓ ')+g.padEnd(5),r.join(' '));await H.c.close();await G.c.close()}
 // One invocation and one result for the entire list; workers do not drop any game's original checks.
 let next=0;

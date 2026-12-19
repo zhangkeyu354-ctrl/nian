@@ -138,7 +138,7 @@ export class PrivateTable<P> {
     check(Array.isArray(d.seats) && typeof d.party === "boolean" &&
       Number.isSafeInteger(d.version) && d.version >= 0 &&
       Number.isSafeInteger(d.match) && d.match >= 0, "房间存档无效");
-    check(d.replayOnly===undefined || (d.party && d.replayOnly===true), "派对接续标记无效");
+    check(d.replayOnly===undefined || (d.party && d.replayOnly===true), "房间接续标记无效");
     if (d.firstWin !== undefined) {
       check(!!this.rules.recordsFirstWin &&
         (d.firstWin === "saved" || d.firstWin === "expired" ||
@@ -261,7 +261,7 @@ export class PrivateTable<P> {
   prepareWaitingPartyKick(id: string, token: string) {
     const previous = this.#data;
     check(this.party && previous.phase==="waiting" &&
-      previous.seats[this.seat(token)]?.id===id, "派对候场座位无效");
+      previous.seats[this.seat(token)]?.id===id, "房间候场座位无效");
     const next=this.draft(d=>this.cutWaitingSeat(d,id));
     this.persist(structuredClone(next));
     let staged=true;
@@ -456,7 +456,7 @@ export class PrivateTable<P> {
   syncPartyHost(id: string) {
     check(
       this.party && this.#data.seats.some((s) => !s.bot && s.id === id),
-      "派对房主无效",
+      "房主无效",
     );
     if (this.#data.hostId !== id)
       this.commit((d) => {
@@ -602,7 +602,7 @@ export function privateTableParty<P>(
             room.size === 0 &&
             room.limits.min === limits.min &&
             room.limits.max === limits.max,
-          "派对配置错误",
+          "房间配置错误",
         );
         let botCount = opts.addBots;
         if (opts.settings && typeof opts.settings === "object") {
@@ -652,11 +652,11 @@ export function privateTableParty<P>(
       check(
         room.seat(seat.token) >= 0 &&
           room.view().seats[room.seat(seat.token)].id === seat.playerId,
-        "派对座位无效",
+        "房间座位无效",
       );
       if (room.phase==="playing") throw Error("牌局进行中，暂不能移除已入座玩家");
       if (room.phase==="finished" || room.humanCount===1) {
-        check(room.phase!=="finished" || awardsRecorded, "请等派对分数记完再移除");
+        check(room.phase!=="finished" || awardsRecorded, "请等房间分数记完再移除");
         return {
           returnToLobby: true,
           commit() { drop(room); },

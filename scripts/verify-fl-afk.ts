@@ -166,7 +166,7 @@ async function run() {
     await pCtxs[1].setOffline(false);
     await pps[1].waitForTimeout(1200);
     const partyStillKicked = await pps[1].getByTestId("fl-kicked").isVisible();
-    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", Boolean(partyNoBtn && partyText && partyStillKicked));
+    afk.check("房间被移出无大厅按钮且刷新断网仍被移出", Boolean(partyNoBtn && partyText && partyStillKicked));
     await Promise.all(pCtxs.map((c) => c.close()));
 
     afk.finish(errors);

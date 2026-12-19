@@ -260,7 +260,7 @@ export function useDiRoom(credentials: { code?: string; token?: string }) {
         if (!c.party) setLocal(tokenKey(proposed), null);
         c.token = "";
         c.replaced = true;
-        setError(c.party ? "派对座位需要重新连接，请回到派对房" : "原座位已转到别处，可以申请认领原座位或先观战");
+        setError(c.party ? "房间座位需要重新连接，请回到房间" : "原座位已转到别处，可以申请认领原座位或先观战");
       } else { c.replaced = false; setError(""); }
       c.attached = true;
       apply(res.snapshot, res.book);

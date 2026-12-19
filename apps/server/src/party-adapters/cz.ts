@@ -5,7 +5,7 @@ import { CZ_MIN, CZ_MAX } from "../../../../packages/shared/src/cz-protocol.ts";
 function claim(room: CzRoom, name: string) {
   const token = room.claim(name, true);
   const playerId = room.idByToken(token);
-  if (!playerId) throw Error("猜字派对房间入座失败");
+  if (!playerId) throw Error("猜字房间入座失败");
   return { token, playerId };
 }
 

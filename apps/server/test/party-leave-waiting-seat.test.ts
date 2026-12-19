@@ -97,7 +97,7 @@ async function table(game: Game) {
   return { store, code, seats };
 }
 
-describe.each(games)("%s 派对候场主动离开", game => {
+describe.each(games)("%s 房间候场主动离开", game => {
   it.each([1, 0])("席位 %i 离开后只保留其余玩家，仍能开局且积分座次一一对应", async index => {
     const { seats } = await table(game);
     const gone = seats[index], retained = seats.filter(p => p !== gone);

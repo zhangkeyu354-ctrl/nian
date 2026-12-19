@@ -53,7 +53,7 @@ export function CriminalDance(credentials: { code?: string; token?: string } = {
       <main className="hd-app hd-kicked-page">
         <section className="hd-panel hd-kicked-card" data-testid="hd-kicked">
           <h2>你已被移出本局</h2>
-          <p>{room.managedByParty ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+          <p>{room.managedByParty ? "这局结束后会自动回到房间，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
           {!room.managedByParty && <a className="hd-primary" href="/?game=hd">回到犯人在跳舞大厅</a>}
         </section>
       </main>

@@ -11,7 +11,7 @@ try {
   const code = new URL(host.url()).searchParams.get("party")!;
   await guest.goto(base + "/?party=" + code); await guest.locator(".party-lobby").waitFor();
   await host.getByRole("button", { name: "二维码" }).click();
-  const qr = host.getByRole("img", { name: "派对邀请二维码" });
+  const qr = host.getByRole("img", { name: "房间邀请二维码" });
   await qr.waitFor();
   await host.waitForFunction(() => { const img = document.querySelector<HTMLImageElement>('.party-qr img'); return !!img?.complete && img.naturalWidth > 0; });
   assert.equal(await qr.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), true);

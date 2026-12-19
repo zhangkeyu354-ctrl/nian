@@ -74,7 +74,7 @@ export function NightNinja(credentials: { code?: string; token?: string } = {}) 
       <main className="nn-app nn-kicked-page">
         <section className="nn-panel nn-kicked-card" data-testid="nn-kicked">
           <h2>你已被移出本局</h2>
-          <p>{credentials.code ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+          <p>{credentials.code ? "这局结束后会自动回到房间，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
           {!credentials.code && <a className="nn-primary" href="/?game=nn">回到忍者之夜大厅</a>}
         </section>
       </main>

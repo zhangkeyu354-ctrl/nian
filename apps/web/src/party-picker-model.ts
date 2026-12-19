@@ -1,0 +1,59 @@
+// Seat bounds and bot availability come from this running server's party:sync snapshot,
+// not the ordinary hall's advertised bounds. Never give spectators or bots human seats.
+import { CA_LIMITS, CA_EXPANSION_MAX } from "../../../packages/shared/src/ca-protocol.ts";
+
+export interface PartyPickerGame { game: string; min: number; max: number; bots: boolean }
+export interface PartyPickerName { title: string; en?: string; aliases?: readonly string[] }
+export type PartySeatFilter = "all" | "here" | 2 | 3 | 4 | "many";
+type Fit = { rank: 0 | 1 | 2 | 3; note: string; kind: "ready" | "bots" | "limited" };
+
+export function canSeatHumans(g: PartyPickerGame, n: number): boolean {
+  // Kariba solo seats 2–5; teams are exactly 4, 6 or 8 (kariba/src/index.ts, copiesFor).
+  return Number.isInteger(n) && n >= g.min && n <= g.max && !(g.game === "kb" && n === 7);
+}
+export function supportsSeatFilter(g: PartyPickerGame, f: PartySeatFilter, here: number): boolean {
+  if (f === "all") return true;
+  if (f !== "many") return canSeatHumans(g, f === "here" ? here : f);
+  for (let n = Math.max(5, g.min); n <= g.max; n++) if (canSeatHumans(g, n)) return true;
+  return false;
+}
+export function canFillWithBots(g: PartyPickerGame, humans: number): boolean {
+  return humans > 0 && humans < g.min && g.bots && (g.game !== "dbd" || humans === 1);
+}
+export function seatRange(g: PartyPickerGame): string {
+  if (g.game === "ca" && g.max === CA_EXPANSION_MAX) return `1–${CA_LIMITS.max} 人，扩展至 ${g.max} 人`;
+  if (g.game === "kb" && g.max === 8) return "2–5、6、8 人";
+  return (g.min === g.max ? String(g.min) : `${g.min}–${g.max}`) + " 人";
+}
+export function humanFit(g: PartyPickerGame, n: number, hypothetical = false): Fit {
+  if (canSeatHumans(g, n)) {
+    // Distinguish an option the host must enable from editions the adapter selects.
+    // See party-adapters/{ca,rk,ll,kb,hw}.ts, and threshold/src/site-editions.ts.
+    const variant = g.game === "ca" && n > CA_LIMITS.max ? "需开扩展地块"
+      : g.game === "rk" && n > 4 ? "自动选扩展版"
+      : g.game === "ll" && n > 6 ? "自动选多人版"
+      : g.game === "hw" && n > 8 ? "自动选双票玩法"
+      : g.game === "kb" && n > 5 ? "需玩组队模式"
+      : g.game === "ek" && n > 5 ? "可选派对版"
+      : undefined;
+    return { rank: 0, kind: "ready", note: variant ?? (hypothetical ? `${n} 人可玩` : "人数合适") };
+  }
+  if (g.game === "kb" && n === 7) return { rank: 3, kind: "limited", note: "7 人不能同时开局" };
+  if (n > g.max) return { rank: 2, kind: "limited", note: `余 ${n - g.max} 人候场` };
+  if (canFillWithBots(g, n)) return { rank: 1, kind: "bots", note: "可加人机" };
+  return { rank: 3, kind: "limited", note: `还差 ${Math.max(0, g.min - n)} 人` };
+}
+// Verified alternate names for titles without `en` in GameHall, from the site's
+// rule-sources/catalog.ts and splendor-pokemon package. Others use the existing catalogue.
+const names: Record<string, readonly string[]> = {
+ ca:["Cascadia"], ek:["Exploding Kittens"], ll:["Love Letter","情書"],
+ pkm:["Pokémon Splendor","Splendor Pokémon","宝可梦版璀璨宝石","寶可夢版璀璨寶石","璀璨宝石宝可梦版"],
+ scout:["SCOUT"], tp:["Telestrations","傳情畫意"], fa:["A Fake Artist Goes to New York"],
+ xb:["9upper","9upper 瞎掰王"], dbd:["Dead by Daylight"], cs:["Deception","犯罪現場"],
+ sd:["璀璨宝石对决版"], gm:["璀璨宝石经典版"],
+};
+const fold = (v: string) => v.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");
+export function matchPartyTitle(g: PartyPickerGame, name: PartyPickerName, query: string): boolean {
+  const q = fold(query);
+  return !query.trim() || !!q && [name.title, name.en ?? "", ...(name.aliases ?? []), ...(names[g.game] ?? []), g.game].some(v => fold(v).includes(q));
+}

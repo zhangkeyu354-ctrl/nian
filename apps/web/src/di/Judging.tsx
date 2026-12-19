@@ -238,7 +238,7 @@ export function Discussion({ view:v, self, book, reading, connected, sendingVote
         <strong data-testid="di-selected">{target ? (selected?.locked?"投给：":"预选：")+target.name : selected?.locked?"你选择跳过":"还没选嫌疑人"}</strong></div>
       <div><button type="button" disabled={!mayPick} onClick={()=>onPick(null,true)}>跳过投票</button>
         <button type="button" className="di-primary" aria-describedby="di-ballot-hint" disabled={!mayPick || !target} onClick={()=>onPick(selected?.target??null,true)}><Icon name="vote" size={16}/>{voteButtonLabel}</button></div>
-    </footer> : vote ? <p className="di-evidence-observer">观战 · 选票由还在场的人决定。派对或微信语音不会自动分组，出局后不要给活人提示。</p> : <footer className="di-outcome-dock">
+    </footer> : vote ? <p className="di-evidence-observer">观战 · 选票由还在场的人决定。房间语音或微信语音不会自动分组，出局后不要给活人提示。</p> : <footer className="di-outcome-dock">
       <span>{night?"天亮后进入下一步":resolved?"计票结束":"按桌上顺序翻出已公开的票数"}</span>
       {playing && <button type="button" onClick={reading.immediately}>直接看结果</button>}
       {self && <button type="button" className="di-primary" onClick={onContinue} disabled={v.approved||!connected}>{v.approved?"已确认，等继续":"继续"}<Icon name="arrow" size={15}/></button>}
@@ -255,7 +255,7 @@ export function NightWaiting({ view:v }: { view:MatchView }) {
     <div className="di-night-watch-copy">
       <span className="di-eyebrow">第 {v.round} 轮 · 灯光熄灭</span>
       <h1>{v.spectator?"观众席也安静了":"保持警惕"}</h1>
-      <p>{v.spectator?"夜间行动不向观众公开。派对或微信语音不会自动分组，出局后不要给活人提示。":"内鬼正在悄悄决定目标。等天亮，才知道这一晚发生了什么。"}</p>
+      <p>{v.spectator?"夜间行动不向观众公开。房间语音或微信语音不会自动分组，出局后不要给活人提示。":"内鬼正在悄悄决定目标。等天亮，才知道这一晚发生了什么。"}</p>
       <div className="di-night-last"><Icon name="paper" size={16}/><span>白天回顾</span><strong>{lastOut ? lastOut.name+" 被投出" : "无人被投出"}</strong></div>
       <div className="di-night-roster" aria-label={v.alive+" 人仍在场"}>{v.actors.filter(a=>!a.out).map(a=><Avatar key={a.id} style={a.style} size={26}/>)}</div>
     </div>

@@ -479,7 +479,7 @@ export class CaRoom {
           need(eligible && now >= eligible.at, "仅可选择连续离线满 90 秒，或当前回合已 90 秒无有效操作的玩家");
           need(!f.vote || f.vote.targetId === target.id, "已有一项投票，请等它结束");
           if (command.type === "TAKEOVER") {
-            need(host && !f.party, "仅普通房房主可以直接托管；派对子桌请投票");
+            need(host && !f.party, "仅普通房房主可以直接托管；游戏子桌请投票");
             need(eligible.kind === "offline", "在线玩家只能发起投票，本人可以保留操作");
             this.handToBot(f, target, p.id, now); break;
           }
@@ -757,7 +757,7 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
       catch (e) { ack({ ok: false, error: e instanceof Error ? e.message : "操作未完成" }); }
     });
     function bind(r: CaRoom, p?: Player) {
-      need(owned(r, p), "请从原派对房进入");
+      need(owned(r, p), "请从原房间进入");
       if (s.data.caRoom !== r || s.data.caToken !== p?.token) {
         const old = detach(s);
         if (old && old !== r && rooms.has(old.code)) broadcast(old);
@@ -794,7 +794,7 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
       const r = find(req.code), p = r.me(req.token);
       if (r.file.party && !p) {
         const parent = opts.parentFor?.(r.code);
-        need(!req.token && parent, "请从原派对房进入");
+        need(!req.token && parent, "请从原房间进入");
         return { parent };
       }
       if (req.token) need(p, "原座位凭证已失效");
@@ -802,7 +802,7 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
     });
     handle(E.claim, req => {
       const r = attached(req.code), name = nick(req.name), me = r.me(s.data.caToken);
-      need(!r.file.party, "请从派对房入座");
+      need(!r.file.party, "请从房间入座");
       if (me) { need(seatName(me.name) === seatName(name), "你已在自己的座位"); return { ...credentials(me), ...bind(r, me) }; }
       if (r.file.players.some(p => seatName(p.name) === seatName(name))) {
         if (req.reclaim !== true) return { nameTaken: name, snapshot: r.view() };
@@ -826,7 +826,7 @@ export function attachCascadia(io: Server, directory: string, opts: Options, cat
     });
     handle(E.leave, req => {
       const r = attached(req.code), p = r.me(s.data.caToken);
-      need(!r.file.party, "请用派对栏返回");
+      need(!r.file.party, "请用房间顶栏返回");
       const preserved = !!p && r.phase !== "waiting";
       if (p && !preserved && r.file.players.filter(s => !s.bot).length === 1) {
         need(r.file.version === req.version, "桌面已更新");

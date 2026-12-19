@@ -6,7 +6,7 @@ import { TCRoom } from "../src/tc-rooms.ts";
 import { botMove } from "../../../packages/tucano/src/bot.ts";
 import type { TCAction } from "../../../packages/shared/src/tc-protocol.ts";
 
-it("巨嘴鸟派对子桌保留已结束赛果，普通房的房主仍能复用原房号重开", () => {
+it("巨嘴鸟游戏子桌保留已结束赛果，普通房的房主仍能复用原房号重开", () => {
   const dir = mkdtempSync(join(tmpdir(), "tc-party-rematch-"));
   try {
     const room = TCRoom.create("TC22", dir, { allowFixedSeed: true });
@@ -26,7 +26,7 @@ it("巨嘴鸟派对子桌保留已结束赛果，普通房的房主仍能复用�
     expect(room.file.state?.takes).toBe(24);
     const before = structuredClone(room.file);
     expect(() => act(second, { type: "REMATCH" }, true)).toThrow("只有房主可以操作");
-    expect(() => act(first, { type: "REMATCH" }, true)).toThrow("请用派对房的「同一批人再来」。");
+    expect(() => act(first, { type: "REMATCH" }, true)).toThrow("请用房间的「同一批人再来」。");
     expect(room.file).toEqual(before);
     expect(act(first, { type: "REMATCH" })).toEqual({ changed: true });
     expect(room.file.code).toBe(before.code);

@@ -98,7 +98,7 @@ async function setup() {
   return { game, parties, adapter, parent, child };
 }
 
-describe("我是大老板：派对子桌先候场", () => {
+describe("我是大老板：游戏子桌先候场", () => {
   it("允许两人不加人机先入座，人数不足或有人未准备时不开始；第三人进原桌后可以开始", async () => {
     const { parent, child } = await setup();
     const a = await parent("甲"), b = await parent("乙", a.auth.code);

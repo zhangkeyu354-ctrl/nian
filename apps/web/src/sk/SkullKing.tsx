@@ -1157,7 +1157,7 @@ export function SkullKing(credentials: { code?: string; token?: string } = {}) {
           <b>你已被移出本局</b>
           <p>你太久没有操作，大家让人机接替了你的座位，这局会由人机替你打完。</p>
           {credentials.code ? (
-            <p>这局结束后会自动回到派对房，语音不受影响，等一下就好。</p>
+            <p>这局结束后会自动回到房间，语音不受影响，等一下就好。</p>
           ) : (
             <a className="sk-btn main" href="/?game=sk">回到骷髅王大厅</a>
           )}

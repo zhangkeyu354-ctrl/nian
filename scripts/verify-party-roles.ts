@@ -61,7 +61,7 @@ async function scan(p: Page): Promise<Scan> {
       if (hits.length && bad.length === hits.length) {
         const by = bad[0]!;
         const inParty = !frame.contains(by);
-        covered.push(`${name(t)} 被${inParty ? "【派对房】" : ""}${name(by)}挡住`);
+        covered.push(`${name(t)} 被${inParty ? "【房间】" : ""}${name(by)}挡住`);
       }
     }
     const buttons = [...new Set(targets.filter((t) => t.matches("button,[role=button]")).map((t) => (t.getAttribute("aria-label") || t.textContent || "").trim().replace(/\s+/g, " ").replace(/\d+/g, "#").slice(0, 16)).filter(Boolean))];

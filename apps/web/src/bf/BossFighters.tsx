@@ -255,7 +255,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
       <div className="bf-world bf-center bf-kicked-page">
         <div className="bf-card bf-kicked-card" data-testid="bf-kicked">
           <h2>你已被移出本局</h2>
-          <p>{token ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+          <p>{token ? "这局结束后会自动回到房间，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
           {!token && <a className="bf-btn" href="/?game=bf">回到魔王试炼大厅</a>}
         </div>
       </div>

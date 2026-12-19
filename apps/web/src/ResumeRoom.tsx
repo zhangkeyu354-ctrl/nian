@@ -39,7 +39,7 @@ export function ResumeRoom() {
     return () => controller.abort();
   }, []);
   if (!room) return null;
-  const label = room.kind === "party" ? "你的派对房" : (GAMES.find(game => game.id === room.game)?.title ?? "游戏") + "房间";
+  const label = room.kind === "party" ? "你的房间" : (GAMES.find(game => game.id === room.game)?.title ?? "游戏") + "房间";
   return <div className="hall-resume">
     <a className="hall-resume-link" href={room.url}><i aria-hidden="true" /><span><b>{label} {room.code} 还开着</b><small>{room.kind === "party" ? "朋友们可能还在里面" : "回去接着玩"}</small></span><em>回去</em></a>
     <button type="button" className="hall-resume-dismiss" aria-label="隐藏回房提示" title="隐藏回房提示" onClick={() => {

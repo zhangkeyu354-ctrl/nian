@@ -21,7 +21,7 @@ describe("眼疾手快人机", () => {
   });
 });
 
-it("派对子桌保留已结束赛果，普通房可以按原动作重开", () => {
+it("游戏子桌保留已结束赛果，普通房可以按原动作重开", () => {
   const r = new RRRoom({ game: "reflex-race", code: "ABCD", createdAt: "", stage: "lobby", hostId: null, players: [], target: 3, round: 0, seed: 1, startedAt: 0, lineup: [], commands: [] });
   const host = r.claim("测试房主");
   const player = r.claim("测试玩家");

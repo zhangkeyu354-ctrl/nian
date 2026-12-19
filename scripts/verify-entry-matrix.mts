@@ -47,7 +47,7 @@ async function locate(code: string, kind: string, game?: string, parent?: string
   const body = await response.json();
   assert(body.matches.some((entry: {kind: string;game?: string;url:string}) =>
     entry.kind === kind && entry.game === game && (parent === undefined || entry.url === "/?party=" + parent)), JSON.stringify(body));
-  if (parent) assert.equal(body.matches.length,1,"同一个子房号只返回原派对入口，不能另造身份");
+  if (parent) assert.equal(body.matches.length,1,"同一个子房号只返回原房间入口，不能另造身份");
 }
 
 const indexSocket = await connect();
@@ -62,13 +62,13 @@ for (const game of snapshot.games) {
       cells.push({ game: game.game, people, mode: "补人机", outcome: "不适用", step: "适配器未提供人机" });
       continue;
     }
-    const cell: Cell = { game: game.game, people, mode: addBots ? "补人机" : "不补", outcome: "通过", step: "建派对房" };
+    const cell: Cell = { game: game.game, people, mode: addBots ? "补人机" : "不补", outcome: "通过", step: "建房间" };
     try {
       const host = await connect();
       const party = ok(await ack(host, "party:create", { name: "矩阵房主" }));
       const players = [{ socket: host, reply: party }];
       for (let i = 1; i < people; i++) {
-        cell.step = `第 ${i + 1} 人加入派对`;
+        cell.step = `第 ${i + 1} 人加入房间`;
         const socket = await connect();
         players.push({ socket, reply: ok(await ack(socket, "party:join", { code: party.code, name: `矩阵玩家${i + 1}` })) });
       }
@@ -87,7 +87,7 @@ for (const game of snapshot.games) {
       assert.equal(waiting.size, Math.max(0, people - game.max));
       const selected = players[Math.min(1, entered.size - 1)];
       const seat = entered.get(selected.socket)!;
-      cell.step = "定位派对房和游戏房";
+      cell.step = "定位房间和游戏房";
       await locate(party.code, "party", undefined, party.code);
       // The 2026-12-13 anti-duplicate rule intentionally routes an active game code back through its parent Party.
       await locate(seat.code, "party", undefined, party.code);
@@ -139,7 +139,7 @@ for (const game of snapshot.games) {
         }
       }
       if (game.game === "ek") {
-        cell.step = "炸弹猫预览牌量、旁观、原派对子房与人数门槛";
+        cell.step = "炸弹猫预览牌量、旁观、原游戏子桌与人数门槛";
         type Ek = {
           code: string; version: number; me: number; phase: string;
           seats: { id: string; name: string; online: boolean; bot?: boolean }[];

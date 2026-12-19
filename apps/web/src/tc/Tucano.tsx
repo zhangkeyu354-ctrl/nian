@@ -1084,7 +1084,7 @@ export function Tucano(credentials: { code?: string; token?: string } = {}) {
           <div className="tc-kicked-card">
             <h2>你已被移出本局</h2>
             {credentials.code ? (
-              <p className="tc-kicked-note">这局结束后会自动回到派对房，语音不受影响。</p>
+              <p className="tc-kicked-note">这局结束后会自动回到房间，语音不受影响。</p>
             ) : (
               <>
                 <p className="tc-kicked-note">你的座位已由人机接替继续完成本局。</p>

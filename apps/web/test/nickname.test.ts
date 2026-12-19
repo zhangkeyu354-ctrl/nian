@@ -20,7 +20,7 @@ describe("全站昵称", () => {
     m = await import("../src/nickname.ts");
     m.installNicknameBridge();
   });
-  it("迁移旧名字：派对房的名字优先", () => {
+  it("迁移旧名字：房间的名字优先", () => {
     expect(m.getNickname()).toBe("派对小王");
   });
   it("任何游戏读名字都拿到全站昵称，包括没存过名字的游戏", () => {

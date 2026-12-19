@@ -110,7 +110,7 @@ try {
     await H.goto(base); await H.locator('.hall2-party-entry a[href="/?party=new"]').click(); await H.locator(".party-lobby").waitFor();
     const code = new URL(H.url()).searchParams.get("party")!;
     await H.locator('.party-games button[data-game="uc"]').click();
-    await shot(H, "派对房-01-选卧底");
+    await shot(H, "房间-01-选卧底");
     await H.locator(".party-detail .party-start-button").click();
     await H.getByRole("button", { name: "我看懂了" }).click({ timeout: 1800 }).catch(() => {});
     await tag(H, "start").waitFor();
@@ -119,7 +119,7 @@ try {
       await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 1800 }).catch(() => {});
       await tag(p, "room").waitFor();
     }
-    await play(pp, "派对房", "webMemes", true);
+    await play(pp, "房间", "webMemes", true);
     await Promise.all(pp.map(p => p.context().close()));
   }
   assert.deepEqual(errors, []);

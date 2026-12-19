@@ -278,8 +278,8 @@ try {
     const clients: Client[]=[];
     const errorCount=errors.length;
     try {
-      const host = await make(0,3,"派对房主"); clients.push(host);
-      await host.context.addInitScript(()=>localStorage.setItem("party-name","派对房主"));
+      const host = await make(0,3,"房主"); clients.push(host);
+      await host.context.addInitScript(()=>localStorage.setItem("party-name","房主"));
       await host.page.goto(base+"/?party=new");
       await host.page.locator(".party-lobby").waitFor();
       const code=new URL(host.page.url()).searchParams.get("party");
@@ -368,7 +368,7 @@ try {
       const scrub=desktop.page.getByLabel("回放进度",{exact:true}); await scrub.focus(); await scrub.press("Home");
       assert.equal(await scrub.inputValue(),"0","回放键盘 Seek 要可用");
       await desktop.page.getByRole("button",{name:"回结算"}).click();
-      await host.page.getByText("查看派对积分",{exact:true}).click();
+      await host.page.getByText("查看房间积分",{exact:true}).click();
       await host.page.getByRole("button",{name:"同一批人再来"}).click();
       await Promise.all(clients.map(c=>title(c).waitFor()));
       assert.notEqual(await host.page.getByTestId("di-code").innerText(),gameCode);

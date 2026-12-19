@@ -224,7 +224,7 @@ export function startThresholdPreview(
       if (r) publish(r);
     };
     function bind(r: PrivateTable<H>, token?: string) {
-      if (!canView(r,token)) throw Error(r.party ? "派对座位已关闭" : "入座凭证无效");
+      if (!canView(r,token)) throw Error(r.party ? "房间座位已关闭" : "入座凭证无效");
       leave();
       socket.data.threshold = {
         code: r.code,
@@ -262,12 +262,12 @@ export function startThresholdPreview(
     });
     handle("join", (p) => {
       const r = room(typeof p?.code==="string"?p.code.trim().toUpperCase():"");
-      if (!p.token && r.party && p.name) throw Error("请经派对入座");
+      if (!p.token && r.party && p.name) throw Error("请从房间入座");
       return bind(r, p.token ?? (p.name ? r.claim(p.name).token : undefined));
     });
     handle("leave", (p) => {
       const b=socket.data.threshold, r=room(b?.code);
-      if (r.party) throw Error("请通过派对返回");
+      if (r.party) throw Error("请从房间顶栏返回");
       if (!canView(r,b.token)) throw Error("原座位已关闭");
       if (!b.token || r.phase!=="waiting") {
         leave();

@@ -158,7 +158,7 @@ export function tokenRoomLifecycle<R extends {
       const owner = host(room);
       const credential = options?.seatSession ? idOf(owner) : owner?.token;
       if (!credential || owner?.bot || socket.data[roomKey] !== room || socket.data[sessionKey] !== credential) throw Error("只有房主可以解散房间");
-      if (ownership.get(io)?.(game, room.code)) throw Error("请先回到派对房");
+      if (ownership.get(io)?.(game, room.code)) throw Error("请先回到房间");
       if (options?.remove) options.remove(room);
       else rmSync(join(directory, room.code + ".json"), { force: true });
       rooms.delete(room.code);

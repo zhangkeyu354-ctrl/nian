@@ -24,7 +24,7 @@ const serverGames = new Set([
 const mainTs = read("apps/server/src/main.ts");
 const clientCases = new Set([...read("apps/web/src/main.tsx").matchAll(/case "([a-z]+)":/g)].map((m) => m[1]));
 
-describe("派对房覆盖全部游戏", () => {
+describe("房间覆盖全部游戏", () => {
   it("大厅能读到游戏列表", () => expect(hallIds.length).toBeGreaterThan(20));
   for (const id of hallIds.filter((g) => !NOT_IN_PARTY.includes(g))) {
     it(`${id} 有服务器接入层`, () => expect(serverGames.has(id), `${id} 缺 apps/server/src/party-adapters 接入层`).toBe(true));

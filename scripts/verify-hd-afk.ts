@@ -130,7 +130,7 @@ async function main() {
       outPath: join(OUT, "06-kicked-party.png"),
       errors: allErrs,
     });
-    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", partyOk);
+    afk.check("房间被移出无大厅按钮且刷新断网仍被移出", partyOk);
 
     for (const p of [p1, p2, p3, p4, p5]) allErrs.push(...p.errs);
     afk.finish(allErrs);
