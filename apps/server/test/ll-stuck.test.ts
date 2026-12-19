@@ -35,6 +35,31 @@ describe("情书：轮到的人离线", () => {
     const g = r.file.state!;
     expect(g.phase === "round-end" || g.turn === 0).toBe(true);
   });
+  it("离线代出大臣时，同一个回合的留牌不再多等一次", () => {
+    const r=room(), a=r.claim("甲"), b=r.claim("乙");
+    const host=r.me(a.token)!, guest=r.me(b.token)!;
+    r.connections.set(host.id,1); r.connections.set(guest.id,1);
+    r.action(host,r.file.version,{type:"START",starter:1});
+    const g=r.file.state!;
+    if(g.mode==="premium") throw Error("只测试新版大臣");
+    // 一套合法牌序。6 大臣和 9 公主在手，托管会先选择低阶的 6。
+    g.seats[0].hand=[2]; g.seats[1].hand=[6,9];
+    g.deck=[1,1,4,1,7,2,3,8,1,1,0,6,5,0];
+    g.reserve=4; g.exposed=[1,3,5];
+    r.connections.delete(guest.id);
+    const before=r.file.version;
+    expect(r.tickOffline(1_000)).toBe(false);
+    expect(r.awayWait()?.deadline).toBe(91_000);
+    expect(r.tickOffline(90_999)).toBe(false);
+    expect(r.tickOffline(91_000)).toBe(true);
+    expect(r.file.version).toBe(before+1);
+    expect(r.file.state?.phase).toBe("play");
+    expect(r.actingSeat()).toBe(0);
+    expect(r.file.state?.seats[1].hand).toEqual([9]);
+    expect(r.file.state?.seats[1].discard).toEqual([6]);
+    expect(r.tickOffline(91_250)).toBe(false);
+    expect(r.awayWait()).toBeNull();
+  });
   it("真人都不在时不代出", () => {
     const r = room(), a = r.claim("甲"), b = r.claim("乙");
     const host = r.me(a.token)!; r.connections.set(host.id, 1); r.connections.set(r.me(b.token)!.id, 1);

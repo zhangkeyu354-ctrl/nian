@@ -34,11 +34,17 @@ export class LoveLetterRoom{
   const g=this.file.state;
   return !g?-1:g.mode==="premium"?(g.phase==="reply"?g.reply?.seat??-1:g.phase==="play"?g.turn:-1):g.phase==="play"||g.phase==="chancellor"?g.turn:-1;
  }
- private robotStep(seat:number){
+ private robotStep(seat:number,completeOwnChancellor=false){
   this.change(d=>{
    const s=d.state!;
    if(s.mode==="premium"){const m=premiumBotMove(s,seat,randomInt);ensure(m,"人机没有可走的牌");premiumApply(s,seat,m);}
-   else{const m=loveLetterBotMove(s,seat,randomInt);ensure(m,"人机没有可走的牌");apply(s,seat,m);}
+   else{
+    const m=loveLetterBotMove(s,seat,randomInt);ensure(m,"人机没有可走的牌");apply(s,seat,m);
+    // 大臣的留牌是同一回合的必做动作，已超时的人不再让整桌多等一次。
+    if(completeOwnChancellor&&m.type==="PLAY"&&m.card===6&&s.phase==="chancellor"&&s.turn===seat){
+     const keep=loveLetterBotMove(s,seat,randomInt);ensure(keep?.type==="KEEP","人机无法保留大臣的牌");apply(s,seat,keep);
+    }
+   }
   });
  }
  /** 轮到人机（出牌、大臣留牌、豪华版回应）就替它走一步；真人都不在时先停着。 */
@@ -67,7 +73,7 @@ export class LoveLetterRoom{
   if(this.awayClock?.key!==key)this.awayClock={key,seat,at:now+wait};
   if(now<this.awayClock.at)return false;
   this.awayClock=null;
-  this.robotStep(seat);
+  this.robotStep(seat,true);
   return true;
  }
  /** 正在等的离线座位和代出时间，给牌桌提示用。 */
