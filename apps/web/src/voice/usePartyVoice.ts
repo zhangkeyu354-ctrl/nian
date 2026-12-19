@@ -159,8 +159,9 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       if (!current()) { intent.cancel(); return; }
       const microphone = capture.stream;
       const track = microphone?.getAudioTracks().find(t => t.readyState === "live");
-      if (!microphone || !track) { intent.cancel(); setMicError(capture.error ?? "NotFoundError"); return; }
+      if (!microphone || !track) { intent.cancel(); setListenOnly(true); setMicError(capture.error ?? "NotFoundError"); return; }
       stream.current = microphone;
+      if (pttRef.current && !held.current) { releaseMicrophone(); return; }
       const attached = [...peers.current.values()].map(async peer => {
         if (!peer.audio || peer.pc.signalingState === "closed") return;
         try { await peer.audio.sender.replaceTrack(track); }
@@ -284,8 +285,17 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     return () => { clearInterval(timer); source.disconnect(); analyser.disconnect(); };
   }, [status, listenOnly, muted]);
   const setMute = (value: boolean) => { if (value) releaseMicrophone(); else startMicrophone(); };
-  const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); savePreference("party-voice-ptt", value); applyTrack(); };
-  const hold = (value: boolean) => { held.current = value; applyTrack(); };
+  const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); savePreference("party-voice-ptt", value); if (value) releaseMicrophone(); else applyTrack(); };
+  const hold = (value: boolean) => {
+    if (!pttRef.current) return;
+    held.current = value;
+    if (value) startMicrophone(); else releaseMicrophone();
+  };
+  useEffect(() => {
+    const stopHeld = () => { if (pttRef.current && held.current) releaseMicrophone(); };
+    window.addEventListener("blur", stopHeld);
+    return () => window.removeEventListener("blur", stopHeld);
+  }, [releaseMicrophone]);
   const volume = (memberId: string, amount: number) => { const value = Math.max(0, Math.min(1.5, amount)); volumes.current[memberId] = value; for (const peer of peers.current.values()) if (peer.memberId === memberId && peer.gain) peer.gain.gain.value = value; };
   useEffect(() => {
     const unlock = () => { const c = context.current; if (c && c.state !== "running") void c.resume().then(() => setAudioLocked(c.state !== "running")); peers.current.forEach(p => { void p.sink?.play().catch(() => undefined); }); };
