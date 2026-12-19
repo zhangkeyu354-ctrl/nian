@@ -100,8 +100,8 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
   return d >= 0 && d < 7 * DAY;
 }
 
-/** 微信群二维码（apps/web/public/assets/brand/wechat-group-2026-12-21.jpg）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
-export const GROUP_QR_EXPIRES = "2026-12-21";
+/** 微信群二维码（apps/web/public/assets/brand/wechat-group-2026-12-26.jpg）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
+export const GROUP_QR_EXPIRES = "2026-12-26";
 const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
 
 export const GAMES: Game[] = [
@@ -638,7 +638,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           {groupQrValid() ? (
             <>
               <p>一起约局、提建议、第一时间知道新游戏。</p>
-              <img src="/assets/brand/wechat-group-2026-12-21.jpg" alt="微信群「再来一局」二维码" width={834} height={1280} loading="lazy" />
+              <img src="/assets/brand/wechat-group-2026-12-26.jpg" alt="微信群「再来一局」二维码" width={834} height={1279} loading="lazy" />
               <ol>
                 <li>
                   在电脑上看：直接用微信<b>扫一扫</b>
