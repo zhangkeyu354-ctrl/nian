@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, GAMES, filterGames } from "../src/GameHall.tsx";
+import { CATEGORIES, GAMES, filterGames, SOLO_GAMES } from "../src/GameHall.tsx";
 
 describe("大厅筛选", () => {
   it("按人数：只留能容纳这么多人的游戏", () => {
@@ -37,5 +37,13 @@ describe("大厅筛选", () => {
     expect(duo2.length).toBeGreaterThan(0);
     expect(duo2.every((g) => g.min <= 2)).toBe(true);
     expect(filterGames(GAMES, 2, "", "role").some((g) => g.id === "wt")).toBe(false);
+  });
+  it("1 人档只列出一个人能开的游戏", () => {
+    const solo = filterGames(GAMES, 1, "").map((g) => g.id);
+    expect(solo).toContain("nm");
+    expect(solo).toContain("dbd");
+    expect(solo).not.toContain("dc");
+    expect(solo).not.toContain("tp");
+    expect(SOLO_GAMES.every((id) => GAMES.some((g) => g.id === id))).toBe(true);
   });
 });

@@ -53,7 +53,12 @@ interface Game {
 const DAY = 86_400_000;
 
 /** 大厅筛选的人数档：8 表示「8 人及以上」。 */
-export const PLAYER_STEPS = [2, 3, 4, 5, 6, 7, 8] as const;
+export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+/**
+ * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
+ * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
+ */
+export const SOLO_GAMES = ["ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -76,7 +81,8 @@ export function filterGames<T extends Pick<Game, "id" | "title" | "en" | "tag" |
   const inCat = category ? CATEGORIES.find((c) => c.key === category)?.games ?? [] : null;
   return list.filter((g) => {
     if (inCat && !inCat.includes(g.id)) return false;
-    if (players != null && !(players >= 8 ? g.max >= 8 : g.min <= players && players <= g.max)) return false;
+    if (players === 1) { if (!SOLO_GAMES.includes(g.id)) return false; }
+    else if (players != null && !(players >= 8 ? g.max >= 8 : g.min <= players && players <= g.max)) return false;
     return !q || [g.title, g.en ?? "", g.tag].some((f) => norm(f).includes(q));
   });
 }
