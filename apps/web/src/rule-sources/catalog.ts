@@ -10,6 +10,18 @@ export type Catalog = Record<string, Entry[]>;
 
 // 键与 GameHall.GAMES 保持一致。每项引用只说明其对应的版本或变体，不代表其他裁定也来自这个来源。
 export const catalog: Catalog = {
+  hm: [
+    { section:"base",name:"自然和弦基础版 · 1–4 人",kind:"official",note:"每回合拿中央一格 3 枚标记全部放下，可拿 1 张动物卡、放动物方块；按树、山、田野、建筑、水和动物计分。布袋不足或有人空格 ≤2 时打完本轮结束。",
+      sources:[{title:"Libellud · 英文规则书（2024）",url:"https://cdn.svc.asmodee.net/production-libellud/uploads/2024/12/HARMONIES_Rules_EN.pdf",locator:"设置、回合、堆叠、计分、单人模式、自然之灵"},
+        {title:"Libellud · 官方 FAQ",url:"https://www.libellud.com/game/harmonies/",locator:"河流按两端最短路径计；动物方块不限量"}] },
+    { section:"base",name:"32 张动物卡与 10 张自然之灵",kind:"community",note:"逐张图案和分值由三份独立转录互相对照（含一份实卡转录），分值一致；站内卡面为自绘图示，不使用原版插画。",
+      sources:[{title:"实卡转录卡表",url:"https://github.com/ducktapegirl/game-scorer/blob/main/planning/harmonies-cards-reference.md"},
+        {title:"BGA 卡牌数据与卡图",url:"https://github.com/miles2542/harmonies-bot/tree/main/docs"},
+        {title:"独立实现的卡表",url:"https://github.com/a-poor/game-room/blob/main/src/game_room/_harmonies_data.py"}] },
+    { section:"variant",name:"白鹳灵 6 分",kind:"official",note:"旧版印刷的 4 分为错印，按 6 分计。",
+      sources:[{title:"Hobby Japan · 官方勘误",url:"https://hobbyjapan.co.jp/game/?p=21145"}] },
+    { section:"house",name:"本站的联机处理",kind:"site",note:"随机先手；回合结束前可整回合撤回；手上剩余标记在版图上已无处可放时允许弃掉以免卡死。",sources:[] },
+  ],
   ca: [
     { section:"base",name:"卡斯卡迪亚基础版",kind:"official",note:"每人二十回合；拼接栖息地、安置野生动物，结算动物、地形、自然标记及适用的多数奖励。",
       sources:[{title:"AEG · 基础版规则书",url:"https://www.alderac.com/wp-content/uploads/2025/02/Cascadia-Rulebook.pdf",locator:"组件、设置、回合与五种动物计分卡"}] },

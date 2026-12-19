@@ -41,6 +41,7 @@ const EkPreview = lazy(() => import("./ek/EkPreview.tsx").then(m => ({ default: 
 const ScoutCircus=lazy(()=>import("./scout/ScoutCircus.tsx").then(m=>({default:m.ScoutCircus})));
 const DrawingImpostor = lazy(() => import("./di/DrawingImpostor.tsx").then(m => ({default:m.DrawingImpostor})));
 const Tucano = lazy(() => import("./tc/Tucano.tsx").then(m => ({default:m.Tucano})));
+const Harmonies = lazy(() => import("./hm/Harmonies.tsx").then(m => ({default:m.Harmonies})));
 const Presages = lazy(() => import("./ps/Presages.tsx").then(m => ({default:m.Presages})));
 const Dnup = lazy(() => import("./du/Dnup.tsx").then(m => ({default:m.Dnup})));
 const SodaSmugglers = lazy(() => import("./ss/SodaSmugglers.tsx").then(m => ({default:m.SodaSmugglers})));
@@ -134,6 +135,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "hw": return <HuaWuYu {...credentials} />;
     case "ww": return <WitsWagers {...credentials} />;
     case "tc": return <Tucano {...credentials} />;
+    case "hm": return <Suspense fallback={null}><Harmonies {...credentials} /></Suspense>;
     case "ps": return <Presages {...credentials} />;
     case "nn": return <NightNinja {...credentials} />;
     case "hd": return <CriminalDance {...credentials} />;
@@ -264,6 +266,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><DrawingImpostor /></Suspense>
     ) : q.get("game") === "dd" ? (
       <Suspense fallback={null}><DoodleDash /></Suspense>
+    ) : q.get("game") === "hm" ? (
+      <Suspense fallback={null}><Harmonies /></Suspense>
     ) : q.get("game") === "tc" ? (
       <Suspense fallback={null}><Tucano /></Suspense>
     ) : q.get("game") === "du" ? (

@@ -11,6 +11,7 @@ import { PLAYER_NOTICES as UPDATE_NOTICES } from "./update-notices.ts";
 import { FeedbackSheet } from "./SiteFeedback.tsx";
 import { getNickname, setNickname, NICKNAME_MAX } from "./nickname.ts";
 import { TucanoCover } from "./tc/cards.tsx";
+import { HarmoniesCover } from "./hm/cover.tsx";
 import { DoodleDashCover } from "./dd/art.tsx";
 import { PresagesCover } from "./ps/cards.tsx";
 import { Flip7Cover } from "./fl/cards.tsx";
@@ -58,7 +59,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -69,7 +70,7 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "strategy", label: "策略烧脑", games: ["hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
   { key: "duo", label: "两人也好玩", games: ["ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
@@ -109,6 +110,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "hm", added: "2026-12-20", title: "自然和弦", en: "Harmonies", min: 1, max: 4, tag: "策略 · 拼图", time: "30 分钟", blurb: "每回合拿 3 枚彩色标记，叠出河流、山峦、树林和村庄，再按动物卡上的图案为它们安家。风景和动物都算分，单人也能挑战太阳数。", art: <HarmoniesCover />, bg: "#e9dcab", fill: true, online: "/?game=hm", join: (c) => "/?game=hm&room=" + c.toUpperCase() },
   { id: "ca", added: "2026-12-19", title: "卡斯卡迪亚之旅", min: 1, max: 4, tag: "策略 · 拼图", time: "30–45 分钟", blurb: "每次挑一块栖息地和一只动物，把山川拼成自己的保护地。基础标准或家庭玩法 1–4 人，启用扩展地块后可到 6 人。", art: img("/assets/hall/ca-card.webp"), bg: "#305744", fill: true, online: "/?game=ca", join: (code: string) => "/?game=ca&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "pkm", added: "2026-12-18", title: "璀璨宝石：宝可梦", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "收集彩球、捕捉宝可梦，用它们的加成免费进化。率先到十八分的人触发最后一轮。韩版本体，少人可加练习搭档。可开同人扩展：超级进化、道具商店。", art: img("/assets/hall/pkm-card.webp"), bg: "#455d43", fill: true, online: "/?game=pkm", join: (code: string) => "/?game=pkm&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "ek", added: "2026-12-18", title: "炸弹猫", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟", blurb: "先出牌再摸牌，摸到炸弹猫就得拆除，拆不掉就出局，最后没炸的人赢。基础、双人、派对等 12 种版本可选，房主可在开局前用人机补位。", art: img("/assets/hall/ek-card.webp"), bg: "#46614d", fill: true, online: "/?game=ek", join: (code: string) => "/?game=ek&room=" + encodeURIComponent(code.toUpperCase()) },
