@@ -28,7 +28,7 @@ try {
   await guest.locator(".party-voice-backdrop").click({ position: { x: 5, y: 5 } });
   for (const page of [host, guest]) assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   for (const page of [host, guest]) {
-    const overlap = await page.evaluate(() => { const a = document.querySelector('.party-code-button')!.getBoundingClientRect(), b = document.querySelector('.party-people-toggle')!.getBoundingClientRect(), c = document.querySelector('.party-voice-trigger')!.getBoundingClientRect(); return a.right > b.left || b.right > c.left; });
+    const overlap = await page.evaluate(() => { const a = document.querySelector('.party-code-button, .party-home')!.getBoundingClientRect(), b = document.querySelector('.party-people-toggle')!.getBoundingClientRect(), c = document.querySelector('.party-voice-trigger')!.getBoundingClientRect(); return a.right > b.left || b.right > c.left; });
     assert.equal(overlap, false, "party header controls must not overlap");
   }
   await host.getByRole("button", { name: /成员 4\/4/ }).click();

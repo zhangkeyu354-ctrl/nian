@@ -10,38 +10,46 @@ const engine = process.env.PARTY_TEST_ENGINE === "webkit" ? "webkit" : "chromium
 const out = resolve(process.env.OUT ?? "output/playwright/party-mode"); mkdirSync(out, { recursive: true });
 const browser = engine === "webkit" ? await webkit.launch({headless:true}) : await chromium.launch({
   ...(process.env.PW_CHROME ? { executablePath:process.env.PW_CHROME } : {}), headless:true, ignoreDefaultArgs:["--mute-audio"],
-  args:["--allow-loopback-in-peer-connection","--disable-features=WebRtcHideLocalIpsWithMdns","--force-webrtc-ip-handling-policy=default_public_and_private_interfaces"],
+  args:["--allow-loopback-in-peer-connection","--disable-features=WebRtcHideLocalIpsWithMdns","--force-webrtc-ip-handling-policy=default_public_and_private_interfaces","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"],
 });
 console.log(`浏览器 ${engine} ${browser.version()}；仅本地测试，对端音频来自可控测试音源`);
 const errors: string[] = [];
 let guestRoute: { client:WebSocketRoute; server:WebSocketRoute } | undefined;
 async function newPage(name:string, width=390, net=false) {
-  const ctx=await browser.newContext({viewport:{width,height:width===360?740:844},hasTouch:true,isMobile:true});
+  const ctx=await browser.newContext({viewport:{width,height:width===360?740:844},hasTouch:true,isMobile:true,permissions:["microphone"]});
   ctx.setDefaultTimeout(14000);
   if(ice) await ctx.route("**/api/voice/ice", r=>r.fulfill({json:JSON.parse(ice)}));
-  await ctx.addInitScript((nickname)=>{
-    localStorage.setItem("party-name",nickname);
-    const w=window as any; w.modeQA={calls:0,tracks:[],pcs:[],contexts:[],delay:false,resolve:null};
-    const q=w.modeQA;
-    const native=RTCPeerConnection;
-    w.RTCPeerConnection=new Proxy(native,{ construct(Target,args) { const pc=Reflect.construct(Target,args);q.pcs.push(pc);return pc; } });
-    const wrapper = () => {
+  // Pass plain script: tsx's helper variables do not exist inside a browser document.
+  await ctx.addInitScript(`(() => {
+    try { localStorage.setItem("party-name",${JSON.stringify(name)}); } catch {}
+    const q=window.modeQA={calls:0,tracks:[],pcs:[],contexts:[],delay:false,resolve:null};
+    const wrapper=()=>{
       q.calls++;
-      const ac=new AudioContext(), tone=ac.createOscillator(), volume=ac.createGain(), sink=ac.createMediaStreamDestination();
-      tone.frequency.value=435; volume.gain.value=.16; tone.connect(volume).connect(sink); tone.start(); void ac.resume();
-      q.tracks.push(...sink.stream.getAudioTracks()); q.contexts.push(ac);
-      return q.delay ? new Promise<MediaStream>(done=>q.resolve=()=>done(sink.stream)) : Promise.resolve(sink.stream);
+      const ac=new AudioContext(),tone=ac.createOscillator(),volume=ac.createGain(),sink=ac.createMediaStreamDestination();
+      tone.frequency.value=435;volume.gain.value=.16;tone.connect(volume).connect(sink);tone.start();void ac.resume();
+      q.tracks.push(...sink.stream.getAudioTracks());q.contexts.push(ac);
+      return q.delay ? new Promise(done=>q.resolve=()=>done(sink.stream)) : Promise.resolve(sink.stream);
     };
-    const hook=()=>{const md=navigator.mediaDevices;if(!md||md.getUserMedia===wrapper)return;Object.defineProperty(Object.getPrototypeOf(md),"getUserMedia",{value:wrapper,configurable:true,writable:true});if(md.getUserMedia!==wrapper)Object.defineProperty(md,"getUserMedia",{value:wrapper,configurable:true,writable:true});q.hooked=md.getUserMedia===wrapper;};
-    hook();document.addEventListener("DOMContentLoaded",hook);window.addEventListener("load",hook);
-  },name);
+    const hook=()=>{
+      try {
+        const md=navigator.mediaDevices;
+        if(!md){Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:wrapper},configurable:true});q.syntheticSurface=true;}
+        else if(md.getUserMedia!==wrapper){
+          try{Object.defineProperty(Object.getPrototypeOf(md),"getUserMedia",{value:wrapper,configurable:true,writable:true});}catch{}
+          if(md.getUserMedia!==wrapper)Object.defineProperty(md,"getUserMedia",{value:wrapper,configurable:true,writable:true});
+        }
+        q.hooked=navigator.mediaDevices?.getUserMedia===wrapper;
+      }catch(e){q.hookError=String(e);}
+    };hook();document.addEventListener("DOMContentLoaded",hook);window.addEventListener("load",hook);
+    const native=window.RTCPeerConnection;
+    if(native)window.RTCPeerConnection=new Proxy(native,{construct(Target,args){const pc=Reflect.construct(Target,args);q.pcs.push(pc);return pc;}});
+  })();`);
   const page=await ctx.newPage(); page.on("pageerror",e=>errors.push(e.message));
   if(net) await page.routeWebSocket(/\/socket\.io\/.*transport=websocket/,client=>{guestRoute={client,server:client.connectToServer()};});
   return page;
 }
 const roomType = (page:Page, voice:boolean) => page.locator(".party-visibility").filter({hasText:voice?"语音房":"文字房"}).waitFor();
-const shell=(p:Page)=>p.locator(".party-shell");
-const micCalls=(page:Page)=>page.evaluate(()=>{const w=window as any;assertHook();return w.modeQA.calls;function assertHook(){if(!w.modeQA.hooked)throw Error("采集探针未安装");}});
+const micCalls=(page:Page)=>page.evaluate(()=>{const w=window as any;assertHook();return w.modeQA.calls;function assertHook(){if(!w.modeQA.hooked)throw Error("采集探针未安装："+String(w.modeQA.hookError??"unknown"));}});
 const peerCount=(page:Page)=>page.evaluate(()=> (window as any).__partyVoicePeers?.size ?? 0);
 const connect=(page:Page,count=1)=>page.waitForFunction(n=>{const ps=[...(window as any).__partyVoicePeers.values()];return ps.length===n&&ps.every((p:any)=>p.pc.connectionState==="connected");},count,{timeout:20000});
 const choice=(p:Page)=>p.locator(".party-voice-choice-inline");
@@ -96,6 +104,7 @@ try {
   await listing.getByText("文字房",{exact:true}).waitFor();
   await guest.goto(`${base}/?party=${code}&invite=1`,{waitUntil:"domcontentloaded"});await guest.getByRole("button",{name:"加入文字房",exact:true}).click();await roomType(guest,false);
   await invite.goto(`${base}/?party=${code}&invite=1&mode=voice`,{waitUntil:"domcontentloaded"});await invite.getByText("朋友邀请你进文字房").waitFor();
+  console.log("PASS: server room mode, public listing, code and open invitation agree on text");
   assert.equal(await guest.getByRole("button",{name:"房间设置",exact:true}).count(),0);
   assert.equal(await micCalls(host),0);assert.equal(await micCalls(guest),0);
   await change(host,"voice");
