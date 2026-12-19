@@ -1,3 +1,4 @@
+import { clearPartyCapture, rememberPartyCapture } from "./party-mic-recovery.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestPartyMic, type MicIntent } from "./party-mic-intent.ts";
 import type { Socket } from "socket.io-client";
@@ -9,17 +10,15 @@ type Member = { id: string; name: string };
 const inWeChat = /MicroMessenger/i.test(navigator.userAgent);
 const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 /** 能力检测代替 UA 拦截：iOS 14.3+ 的微信内置浏览器、安卓微信 XWeb 都有 getUserMedia + RTCPeerConnection */
-const preference = (key: string) => { try { return localStorage.getItem(key) === "1"; } catch { return false; } };
-const savePreference = (key: string, value: boolean) => { try { localStorage.setItem(key, value ? "1" : "0"); } catch {} };
 const detachSink = (sink?: HTMLAudioElement) => {
   if (!sink) return;
   sink.pause(); sink.srcObject = null; sink.remove();
 };
 const voiceSupported = () => typeof window.RTCPeerConnection === "function";
 
-export function usePartyVoice(socket: Socket | null, code: string, token: string, members: Member[]) {
+export function usePartyVoice(socket: Socket | null, code: string, token: string, members: Member[], modeVersion?: number) {
   const [status, setStatus] = useState<"off" | "connecting" | "connected" | "failed">("off");
-  const [muted, setMuted] = useState(() => preference("party-voice-muted")), [pushToTalk, setPushToTalk] = useState(() => preference("party-voice-ptt"));
+  const [muted, setMuted] = useState(false), [pushToTalk, setPushToTalk] = useState(false);
   const [listenOnly, setListenOnly] = useState(false), [micPending, setMicPending] = useState(false), [speaking, setSpeaking] = useState(false);
   const [peerStates, setPeerStates] = useState<Record<string, string>>({});
   const [speakingMembers, setSpeakingMembers] = useState<Record<string, boolean>>({});
@@ -29,8 +28,11 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const peers = useRef(new Map<string, Peer>()), stream = useRef<MediaStream | null>(null), context = useRef<AudioContext | null>(null);
   const active = useRef(false), mutedRef = useRef(muted), pttRef = useRef(pushToTalk), held = useRef(false);
   const joinAttempt = useRef(0);
+  const channelMode = useRef<number | null>(null);
+  const channelAccepted = useRef(false);
+  const openingIntent = useRef<MicIntent | null>(null);
   const capturing = useRef<MicIntent | null>(null);
-  const identity = useRef<{ code: string; token: string; members: Member[]; tokenMemberId?: string }>({ code, token, members }); identity.current = { ...identity.current, code, token, members };
+  const identity = useRef<{ code: string; token: string; members: Member[]; tokenMemberId?: string; modeVersion?: number }>({ code, token, members }); identity.current = { ...identity.current, code, token, members, modeVersion };
   const ice = useRef<RTCIceServer[]>([{ urls: "stun:stun.cloudflare.com:3478" }]);
   const [routes, setRoutes] = useState<Record<string, string>>({});
   const reported = useRef(false);
@@ -47,7 +49,9 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const volumes = useRef<Record<string, number>>({});
   useEffect(() => { (window as Window & { __partyVoicePeers?: Map<string, Peer> }).__partyVoicePeers = peers.current; }, []);
   const applyTrack = useCallback(() => { stream.current?.getAudioTracks().forEach(t => { t.enabled = !mutedRef.current && (!pttRef.current || held.current); }); }, []);
-  const emitSignal = useCallback((to: string, data: Signal) => socket?.emit("voice:signal", { to, data }), [socket]);
+  const emitSignal = useCallback((to: string, data: Signal) => {
+    if (active.current && channelMode.current === identity.current.modeVersion) socket?.emit("voice:signal", { to, data, modeVersion: channelMode.current });
+  }, [socket]);
   const closePeer = useCallback((id: string) => {
     const p = peers.current.get(id); if (!p) return;
     if (p.timer) clearTimeout(p.timer);
@@ -146,6 +150,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   }, [socket, makePeer, prepareAudio, emitSignal]);
   // Stop the device immediately. Negotiation and the remote receiving track stay alive.
   const releaseMicrophone = useCallback(() => {
+    clearPartyCapture();
     const source = stream.current;
     const pending = capturing.current;
     if (!source && !pending) return;
@@ -162,7 +167,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   }, []);
   const activateMicrophone = useCallback(async (intent: MicIntent) => {
     const attempt = joinAttempt.current;
-    const current = () => active.current && attempt === joinAttempt.current && capturing.current === intent;
+    const current = () => active.current && channelAccepted.current && channelMode.current === identity.current.modeVersion && attempt === joinAttempt.current && capturing.current === intent;
     capturing.current = intent; setMicPending(true); setMicError("");
     try {
       const capture = await intent.result;
@@ -187,6 +192,8 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       // The user explicitly chose "开启麦克风"; only that choice changes the track.
       mutedRef.current = false; setMuted(false);
       applyTrack(); setListenOnly(false);
+      const scope = identity.current;
+      if (scope.tokenMemberId && scope.modeVersion !== undefined && !pttRef.current) rememberPartyCapture({ code: scope.code, memberId: scope.tokenMemberId, modeVersion: scope.modeVersion });
     } catch {
       if (!current()) return;
       releaseMicrophone(); setMicError("NotReadableError"); setListenOnly(true);
@@ -195,14 +202,15 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     }
   }, [applyTrack, releaseMicrophone]);
   const startMicrophone = useCallback(() => {
-    if (!active.current || capturing.current || stream.current?.getAudioTracks().some(t => t.readyState === "live")) return;
+    if (!active.current || !channelAccepted.current || channelMode.current !== identity.current.modeVersion || capturing.current || stream.current?.getAudioTracks().some(t => t.readyState === "live")) return;
     // Called in the click stack, never from signaling/reconnection effects.
     void activateMicrophone(requestPartyMic());
   }, [activateMicrophone]);
   const leave = useCallback(() => {
     joinAttempt.current++;
-    if (active.current && socket?.connected) socket.emit("voice:leave");
-    active.current = false; held.current = false;
+    if (active.current && socket?.connected) socket.emit("voice:leave", { modeVersion: channelMode.current });
+    active.current = false; channelMode.current = null; channelAccepted.current = false; held.current = false;
+    openingIntent.current?.cancel(); openingIntent.current = null;
     capturing.current?.cancel(); capturing.current = null; setMicPending(false);
     peers.current.forEach((_, id) => closePeer(id));
     stream.current?.getTracks().forEach(t => t.stop()); stream.current = null;
@@ -211,17 +219,17 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     setStatus("off"); setListenOnly(false); setMicError(""); setAudioLocked(false); setLocalLevel(0); setSpeaking(false);
   }, [socket, closePeer]);
   const join = useCallback(async (memberId: string, prepared?: MicIntent | null) => {
-    if (!socket?.connected || !code || !token || active.current) { prepared?.cancel(); return; }
+    const generation = identity.current.modeVersion;
+    if (!socket?.connected || !code || !token || generation === undefined || active.current) { prepared?.cancel(); return; }
     if (!voiceSupported()) { prepared?.cancel(); setUnsupported(true); setStatus("failed"); return; }
     const attempt = ++joinAttempt.current;
-    const isCurrent = () => active.current && attempt === joinAttempt.current;
-    active.current = true; setStatus("connecting"); setListenOnly(true); setMicError("");
+    const isCurrent = () => active.current && generation === identity.current.modeVersion && attempt === joinAttempt.current;
+    active.current = true; channelMode.current = generation; channelAccepted.current = false; openingIntent.current = prepared ?? null; setStatus("connecting"); setListenOnly(true); setMicError("");
     identity.current.tokenMemberId = memberId;
     // The permission dialog must not delay joining or prevent receive-only access.
     if (prepared) {
       // An explicit open-mic entry should not inherit a prior room's hold-to-talk mode.
-      pttRef.current = false; setPushToTalk(false); savePreference("party-voice-ptt", false);
-      void activateMicrophone(prepared);
+      pttRef.current = false; setPushToTalk(false);
     }
     try {
       try {
@@ -230,9 +238,11 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
         if (isCurrent() && body.iceServers?.length) ice.current = body.iceServers;
       } catch { /* STUN fallback, including older browsers without AbortSignal.timeout. */ }
       if (!isCurrent()) return;
-      const response = await socket.timeout(8000).emitWithAck("voice:join", { code, token }) as { ok: boolean; peers?: { peerId: string; memberId: string }[] };
+      const response = await socket.timeout(8000).emitWithAck("voice:join", { code, token, modeVersion: generation }) as { ok: boolean; modeVersion?: number; peers?: { peerId: string; memberId: string }[] };
       if (!isCurrent()) return;
-      if (!response.ok) throw Error("语音频道拒绝加入");
+      if (!response.ok || response.modeVersion !== generation) throw Error("语音频道拒绝加入");
+      channelAccepted.current = true; openingIntent.current = null;
+      if (prepared) void activateMicrophone(prepared);
       setStatus("connected");
       for (const peer of response.peers ?? []) {
         if (!isCurrent()) return;
@@ -242,9 +252,10 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   }, [socket, code, token, activateMicrophone, connectPeer, leave]);
   useEffect(() => {
     if (!socket) return;
-    const onState = (value: { peerId: string; memberId: string; joined: boolean }) => { if (!active.current) return; if (value.joined) void connectPeer(value.peerId, value.memberId); else closePeer(value.peerId); };
-    const onSignal = async (value: { from: string; memberId: string; data: Signal }) => {
-      if (!active.current) return;
+    const valid = (v: number) => active.current && v === channelMode.current && v === identity.current.modeVersion;
+    const onState = (value: { peerId: string; memberId: string; modeVersion: number; joined: boolean }) => { if (!valid(value.modeVersion)) return; if (value.joined) void connectPeer(value.peerId, value.memberId); else closePeer(value.peerId); };
+    const onSignal = async (value: { from: string; memberId: string; modeVersion: number; data: Signal }) => {
+      if (!valid(value.modeVersion)) return;
       const memberId = value.memberId;
       if (!memberId) return;
       const pc = makePeer(value.from, memberId);
@@ -260,17 +271,17 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
             if (peers.current.get(value.from) === peer) emitSignal(value.from, { description: pc.localDescription?.toJSON() });
           }
         }
-        if (value.data.candidate) { if (pc.remoteDescription) await pc.addIceCandidate(value.data.candidate); else peers.current.get(value.from)?.candidates.push(value.data.candidate); }
+        if (valid(value.modeVersion) && value.data.candidate) { if (pc.remoteDescription) await pc.addIceCandidate(value.data.candidate); else peers.current.get(value.from)?.candidates.push(value.data.candidate); }
       } catch { if (peers.current.get(value.from)?.pc === pc) setStatus("failed"); }
     };
-    const onMute = releaseMicrophone;
+    const onMute = (v: { modeVersion: number }) => { if (valid(v.modeVersion)) releaseMicrophone(); };
     socket.on("voice:state", onState); socket.on("voice:signal", onSignal); socket.on("voice:host-mute", onMute);
     return () => { socket.off("voice:state", onState); socket.off("voice:signal", onSignal); socket.off("voice:host-mute", onMute); };
   }, [socket, connectPeer, closePeer, makePeer, prepareAudio, emitSignal, releaseMicrophone]);
   recover.current = () => {
     const id = identity.current.tokenMemberId;
     if (!id || !socket?.connected) return;
-    if (!active.current) { void join(id, null); return; }
+    if (!active.current || channelMode.current !== identity.current.modeVersion) return;
     peers.current.forEach((peer, peerId) => {
       if (peer.pc.connectionState !== "failed" && peer.pc.connectionState !== "disconnected") return;
       peer.retries = 0;
@@ -299,7 +310,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     return () => { clearInterval(timer); source.disconnect(); analyser.disconnect(); };
   }, [status, listenOnly, muted]);
   const setMute = (value: boolean) => { if (value) releaseMicrophone(); else startMicrophone(); };
-  const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); savePreference("party-voice-ptt", value); if (value) releaseMicrophone(); else applyTrack(); };
+  const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); if (value) releaseMicrophone(); else applyTrack(); };
   const hold = (value: boolean) => {
     if (!pttRef.current) return;
     held.current = value;
