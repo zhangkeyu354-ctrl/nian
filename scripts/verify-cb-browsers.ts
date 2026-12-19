@@ -199,20 +199,20 @@ async function playParty() {
   await b.goto(base + "/?party=" + code);
   await b.locator(".party-lobby").waitFor();
   await a.locator('.party-games button[data-game="cb"]').click();
-  await shot(a, "20-派对房-房主选游戏");
+  await shot(a, "20-房间-房主选游戏");
   await a.locator(".party-detail .party-start-button").click();
   for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 8000 }).catch(() => {});
   await a.getByTestId("cb-lobby").waitFor({ timeout: 20000 });
   await b.getByTestId("cb-lobby").waitFor({ timeout: 20000 });
-  await shot(a, "21-派对房-房主房间"); await shot(b, "22-派对房-玩家房间");
-  await checkLayout(a, "派对房 房主房间"); await checkLayout(b, "派对房 玩家房间");
+  await shot(a, "21-房间-房主房间"); await shot(b, "22-房间-玩家房间");
+  await checkLayout(a, "房间 房主房间"); await checkLayout(b, "房间 玩家房间");
   await a.getByTestId("cb-target-50").click();
   await a.getByTestId("cb-start").click();
   for (const p of [a, b]) await p.getByTestId("cb-game").waitFor({ timeout: 20000 });
-  await shot(a, "23-派对房-房主对局"); await shot(b, "24-派对房-玩家对局");
-  await checkLayout(a, "派对房 房主对局"); await checkLayout(b, "派对房 玩家对局");
+  await shot(a, "23-房间-房主对局"); await shot(b, "24-房间-玩家对局");
+  await checkLayout(a, "房间 房主对局"); await checkLayout(b, "房间 玩家对局");
   let reloaded = false;
-  await drive([a, b], async () => (await a.locator(".party-result").count()) > 0, "派对房结算", async (n) => {
+  await drive([a, b], async () => (await a.locator(".party-result").count()) > 0, "房间结算", async (n) => {
     if (reloaded || n < 6) return;
     reloaded = true;
     await b.reload();
@@ -220,8 +220,8 @@ async function playParty() {
     await b.getByTestId("cb-game").waitFor({ timeout: 20000 });
   });
   await b.locator(".party-result").waitFor({ timeout: 30000 });
-  await shot(a, "25-派对房-房主结算"); await shot(b, "26-派对房-玩家结算");
-  results.push("派对房：选卡波开局、刷新回座位、打到整场结束、回到派对房结算");
+  await shot(a, "25-房间-房主结算"); await shot(b, "26-房间-玩家结算");
+  results.push("房间：选卡波开局、刷新回座位、打到整场结束、回到房间结算");
   await a.context().close(); await b.context().close();
 }
 

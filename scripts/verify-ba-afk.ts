@@ -157,7 +157,7 @@ async function run() {
       outPath: `${OUT}/06-kicked-party.png`,
       errors,
     });
-    afk.check("派对房被移出无大厅按钮且刷新断网仍被移出", partyOk);
+    afk.check("房间被移出无大厅按钮且刷新断网仍被移出", partyOk);
 
     afk.finish(errors);
     await Promise.all(ctxs.map((c) => c.close()));

@@ -107,7 +107,7 @@ try {
   assert.equal(await guest.getByRole("button",{name:"房间设置",exact:true}).count(),0);
   assert.equal(await micCalls(host),0);assert.equal(await micCalls(guest),0);
   await change(host,"voice");
-  await Promise.all([roomType(host,true),roomType(guest,true),listing.getByText("语音房",{exact:true}).waitFor(),invite.getByText("朋友邀请你进语音房").waitFor()]);
+  await Promise.all([roomType(host,true),roomType(guest,true),listing.getByText("语音房",{exact:true}).waitFor(),invite.getByText("朋友邀请你进语音房").waitFor(),invite.getByRole("status").filter({hasText:"房型已变"}).waitFor()]);
   for(const p of [host,guest])await choice(p).getByText("房主开启了语音",{exact:true}).waitFor();
   const styles=await choice(guest).getByRole("group",{name:"选择语音加入方式"}).getByRole("button").evaluateAll(nodes=>nodes.map(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return [s.color,s.backgroundColor,s.borderColor,s.fontWeight,r.height,document.activeElement===n];}));
   assert.equal(styles.length,2);assert.deepEqual(styles[0],styles[1]);assert(Number(styles[0][4])>=44);assert.equal(styles[0][5],false);

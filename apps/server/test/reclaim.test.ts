@@ -70,12 +70,12 @@ it("restricts approval to an authenticated approver and only rotates once", () =
 it("reports a failed seat rotation to the requester", () => {
   const { reclaim, host, requesting, approving, asSocket, rotate } = setup();
   host.online = true;
-  rotate.mockImplementation(() => { throw new Error("派对座位凭证同步失败"); });
+  rotate.mockImplementation(() => { throw new Error("房间座位凭证同步失败"); });
   reclaim.request("RJ", asSocket(requesting));
   const id = approving.emit.mock.calls[0][1].id;
   expect(reclaim.decide(id, asSocket(approving), true)).toBe(true);
-  expect(requesting.emit).toHaveBeenCalledWith("seat:reclaim-result", expect.objectContaining({ error: "派对座位凭证同步失败" }));
-  expect(approving.emit).toHaveBeenCalledWith("seat:reclaim-error", expect.objectContaining({ error: "派对座位凭证同步失败" }));
+  expect(requesting.emit).toHaveBeenCalledWith("seat:reclaim-result", expect.objectContaining({ error: "房间座位凭证同步失败" }));
+  expect(approving.emit).toHaveBeenCalledWith("seat:reclaim-error", expect.objectContaining({ error: "房间座位凭证同步失败" }));
 });
 
 it("returns to waiting when the last approver disconnects", () => {

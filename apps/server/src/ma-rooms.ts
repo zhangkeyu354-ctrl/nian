@@ -414,7 +414,7 @@ export function maErrorText(e: unknown): { error: string; code: string } {
     ALREADY_STARTED: "游戏已经开始了。如果你本来就在这局里，请点上面自己的名字接回位置。",
     NAME_TAKEN: "这个名字已经在房间里了。",
     HOST_ONLY: "只有房主可以这样做。",
-    PARTY_ROOM: "请先回到派对房。",
+    PARTY_ROOM: "请先回到房间。",
     NOT_STARTED: "游戏还没开始。",
     NAME_REQUIRED: "请填写昵称。",
     MA_NEED_PLAYERS: "至少需要 2 人才能开始。",

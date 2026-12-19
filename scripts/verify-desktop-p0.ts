@@ -309,7 +309,7 @@ async function verifyFlip7(browser: Browser) {
               size: `${sz.w}x${sz.h}`,
               players: 10,
               role: who,
-              action: `派对房 10 人局真实触发 ${kind}，实点第 ${pickIdx + 1}/${count} 位（「${targetText}」）`,
+              action: `房间 10 人局真实触发 ${kind}，实点第 ${pickIdx + 1}/${count} 位（「${targetText}」）`,
               expected: "选人网格完整可达且不裁切，点击末尾位（第 7–10 位）后服务端生效并继续游戏",
               actual: `目标数=${count}，已点击第${pickIdx + 1}位=${clicked}，服务端已推进=${effectApplied}`,
               passed: count >= 7 && clicked && effectApplied,
@@ -333,10 +333,10 @@ async function verifyFlip7(browser: Browser) {
         await pageH.waitForTimeout(160);
       }
       if (!freezeDone) {
-        results.push({ id: "P0-1-fl-party-freeze", game: "fl", roomType: "party", size: "960x560", players: 10, role: "host+guest", action: "派对房 10 人局触发 freeze", expected: "触发并点选第 7–10 位", actual: "180 步内未抽到 freeze", passed: false });
+        results.push({ id: "P0-1-fl-party-freeze", game: "fl", roomType: "party", size: "960x560", players: 10, role: "host+guest", action: "房间 10 人局触发 freeze", expected: "触发并点选第 7–10 位", actual: "180 步内未抽到 freeze", passed: false });
       }
       if (!flip3Done) {
-        results.push({ id: "P0-1-fl-party-flip3", game: "fl", roomType: "party", size: "1024x600", players: 10, role: "host+guest", action: "派对房 10 人局触发 flip3", expected: "触发并点选第 7–10 位", actual: "180 步内未抽到 flip3", passed: false });
+        results.push({ id: "P0-1-fl-party-flip3", game: "fl", roomType: "party", size: "1024x600", players: 10, role: "host+guest", action: "房间 10 人局触发 flip3", expected: "触发并点选第 7–10 位", actual: "180 步内未抽到 flip3", passed: false });
       }
     } finally {
       await ctxH.close();
@@ -679,7 +679,7 @@ async function verifyWitchTown(browser: Browser) {
         size: "1024x600",
         players: 4,
         role: "host",
-        action: "派对房 4 人进入女巫镇",
+        action: "房间 4 人进入女巫镇",
         expected: "正常进入女巫镇准备大厅且已连接",
         actual: `entered=${entered}`,
         passed: entered,

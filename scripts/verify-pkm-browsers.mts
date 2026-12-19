@@ -482,7 +482,7 @@ try {
       await Promise.all([H, G].map(brief));
       await Promise.all([H, G].map(p => p.page.getByTestId("pkm-waiting").waitFor()));
       await until(() => H.read()?.code && H.read()?.code !== opened.code && H.read()?.code === G.read()?.code
-        ? true : undefined, "双端原派对已进入同一个新子桌");
+        ? true : undefined, "双端原房间已进入同一个新子桌");
       log("派对同一批人再来成功，建立新子桌。");
     }
   }

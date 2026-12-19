@@ -51,7 +51,7 @@ function RulesCard({ close }: { close: () => void }) {
         <li><strong>夜里少一人。</strong> 白天同票或最高只有 1 票，不淘汰；夜里内鬼共同选择一个目标。其他人只收到结果。</li>
         <li><strong>开画册。</strong> 船员抓完内鬼则赢，内鬼达到存活半数则赢。退出舞台后可以观战；局后参赛者可以对照每一笔。</li>
       </ol>
-      <p>网页版测试规则 · 3–12 位真人。离线会保留座位，时钟不暂停。游戏文字分为本桌和观众。派对或微信语音不会自动隔开，出局后不要给活人提示。</p>
+      <p>网页版测试规则 · 3–12 位真人。离线会保留座位，时钟不暂停。游戏文字分为本桌和观众。房间语音或微信语音不会自动隔开，出局后不要给活人提示。</p>
       <button className="di-primary" onClick={close}><Icon name="check"/>回游戏</button>
     </section>
   </div></DiDialog>;
@@ -284,9 +284,9 @@ function Lobby({ room, rules, onExit }: { room: Connection; rules: () => void; o
           </div>
         </section>
         <section className="di-invite">
-          <div className="di-section-top"><span className="di-eyebrow">画室号码</span><span className="di-badge">{s.party ? "派对专桌" : s.settings.publicRoom ? "公开" : "私人"}</span></div>
+          <div className="di-section-top"><span className="di-eyebrow">画室号码</span><span className="di-badge">{s.party ? "房间专桌" : s.settings.publicRoom ? "公开" : "私人"}</span></div>
           <strong data-testid="di-code">{s.code}</strong>
-          {s.party ? <p>邀请朋友先加入上方派对房，游戏会自动为他们安排座位。</p> : <InviteFriend code={s.code}/>}
+          {s.party ? <p>邀请朋友先加入上方房间，游戏会自动为他们安排座位。</p> : <InviteFriend code={s.code}/>}
         </section>
         {me && !s.party && <div className="di-lobby-tools"><button onClick={() => setProfile({ name: me.name, style: me.style })}><Icon name="pen" size={16}/>编辑名字和头像</button></div>}
         {!s.me && !s.party && <form className="di-claim" onSubmit={e => { e.preventDefault(); setNickname(name.trim()); setLocal("di-name", name.trim()); void room.claim(name.trim()); }}>
@@ -573,7 +573,7 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
       <button type="button" onClick={() => movePage(page+1)} disabled={remaining===0} aria-label={remaining ? "下一页头像，还有 "+ remaining +" 人" : "下一页头像"}>{remaining ? "还有 "+remaining+" 人 ›" : "末页"}</button>
     </div>}
   </div>;
-  const exitText = s.party ? "回派对房请用上方的按钮。" : "你的座位仍可从这个房号返回，时钟不会暂停。";
+  const exitText = s.party ? "回房间请用上方的按钮。" : "你的座位仍可从这个房号返回，时钟不会暂停。";
   return <main ref={table} className={"di-table" + (phaseDark ? " dark" : "") + (replayOpen ? " di-archive-review" : "")} data-phase={v.phase.toLowerCase()}>
     {!replayOpen && <div className="di-header-dock"><header className="di-top">
       <div className="di-top-prompt"><small>{headingView.role && !headingView.spectator ? "你的秘密题卡 · " + roleName(headingView.role) : "观战 · " + s.code}</small><Hint view={headingView} hidden={conceal}/></div>
@@ -626,7 +626,7 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
         </div>
         {playable && !useWatch ? <Toolbox pen={pen} setPen={tool} color={color} setColor={mixed} width={width} setWidth={setWidth}
           blocked={!room.connected || !!room.inkStatus || (!tablePaper(s.me).length && !room.optimism.length)} undo={undo} wipe={e => { wipeAnchor.current=e.currentTarget; setWipe(true); }}/> :
-          <div className="di-read-only-bar"><Icon name="eye" size={16}/>{useWatch ? "这里只看，不会改动对方的画，也不会替你投票。" : "观战只看画。派对或微信语音不分组，出局后不要给活人提示。"}</div>}
+          <div className="di-read-only-bar"><Icon name="eye" size={16}/>{useWatch ? "这里只看，不会改动对方的画，也不会替你投票。" : "观战只看画。房间语音或微信语音不分组，出局后不要给活人提示。"}</div>}
         {playable && v.role === "crew" && !conceal && <div className="di-clue-note"><Icon name="eye" size={15}/>内鬼已看到：{v.clue.map(g => g ?? "＿").join(" ")}</div>}
         {playable && !useWatch && <div className="di-rail-help"><Icon name="eye" size={17}/>点上方头像，看看朋友的画</div>}
       </section>
@@ -790,7 +790,7 @@ export function DrawingImpostor({ code, token }: { code?: string; token?: string
     {!room.connected && s && <span className="di-reconnecting" role="status">连接中断，已确认的画留在桌上，正在续上…</span>}
     {s?.view ? <Table room={room} rules={rules} exit={exit} sound={sound} toggleSound={() => {
       setSound(!sound); setLocal("di-sound", sound ? "off" : "on"); diSound(!sound, "tap");
-    }}/> : s ? <Lobby room={room} rules={rules} onExit={exit}/> : code ? <section className="di-scene"><Mascot/><h2>正在坐回派对画室</h2></section> :
+    }}/> : s ? <Lobby room={room} rules={rules} onExit={exit}/> : code ? <section className="di-scene"><Mascot/><h2>正在坐回联机画室</h2></section> :
       <Entry room={room} rules={rules}/>}
     {showRules && <RulesCard close={() => setShowRules(false)}/>}
     {leave && <DiDialog label="离开画室" alert close={() => setLeave(false)}><div className="di-overlay" onClick={() => setLeave(false)}><section className="di-dialog di-small-dialog" onClick={e => e.stopPropagation()}>

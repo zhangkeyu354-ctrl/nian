@@ -47,7 +47,7 @@ export function scoutParty(
         returnToLobby:staged.returnToLobby,
         rollback:staged.rollback,
         commit(){
-          if(staged.returnToLobby){expire(room);try{discard(room)}catch{console.warn("马戏星探：已封禁的派对子房暂不能清理")}}
+          if(staged.returnToLobby){expire(room);try{discard(room)}catch{console.warn("马戏星探：已封禁的游戏子桌暂不能清理")}}
           else{expire(room,seat.playerId);publish(room)}
         },
       };

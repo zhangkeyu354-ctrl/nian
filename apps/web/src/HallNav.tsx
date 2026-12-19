@@ -46,7 +46,7 @@ export function HallNav() {
   return <div className="hall-with-nav">
     {tab === "public" ? <PublicLobby rooms={rooms} refresh={refresh} /> : tab === "me" ? <MyPage publicRooms={rooms ?? []} /> : <GameHall publicRooms={rooms ?? []} />}
     <nav className="hall-tabs" aria-label="大厅导航">
-      {([["游戏", "/", "grid", "games"], ["派对大厅", "/?view=public", "users", "public"], ["我的", "/?view=me", "me", "me"]] as const).map(([label, url, icon, key], index) => {
+      {([["游戏", "/", "grid", "games"], ["房间大厅", "/?view=public", "users", "public"], ["我的", "/?view=me", "me", "me"]] as const).map(([label, url, icon, key], index) => {
         const active = key === tab;
         return <button key={url} type="button" className={active ? "on" : ""} aria-current={active ? "page" : undefined} onClick={() => {
           if (active) return;

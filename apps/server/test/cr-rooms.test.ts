@@ -69,7 +69,7 @@ describe("咖啡厅真实 Socket.IO 房间",()=>{
  });
  it("派对少人先入准备，补位后房主开局、拒绝通过普通入口抢座",async()=>{
   const f=await fixture(),adapter=coffeeParty(f.store);
-  const a=adapter.start([{name:"派对房主"}],{addBots:0,short:true,hostIndex:0});
+  const a=adapter.start([{name:"房主"}],{addBots:0,short:true,hostIndex:0});
   registerPartyOwnership(f.io,(game,code)=>game==="cr"&&code===a.code);
   const later=adapter.join!(a.code,"稍后来的人")!;
   adapter.syncHostSeat!(a.code,a.seats[0].playerId);

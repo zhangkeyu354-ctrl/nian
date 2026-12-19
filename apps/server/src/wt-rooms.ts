@@ -411,7 +411,7 @@ export function attachWitchTown(
     code => { reclaim.get(code)?.cancel(); reclaim.delete(code); },
   );
   const rotate = (code: string, id: string, previous: string, saveParty?: (token: string) => void) => {
-    if (!saveParty && partyOwnsRoom(io, "wt", code)) throw Error("请从派对房认领座位");
+    if (!saveParty && partyOwnsRoom(io, "wt", code)) throw Error("请从房间认领座位");
     const token = store.rotateSeat(code, id, previous, saveParty);
     for (const [socketId, binding] of bindings) {
       if (binding.code !== code || binding.playerId !== id) continue;
@@ -489,7 +489,7 @@ export function attachWitchTown(
     });
     on(WT_EVENTS.claim, (r) => {
       if (typeof r.name === "string" && !store.isClaimReplay(r.code, r.claimKey) && store.reclaimMembers(r.code).some(player => seatName(player.name) === seatName(r.name))) {
-        if (partyOwnsRoom(io, "wt", r.code)) throw Error("请从派对房认领座位");
+        if (partyOwnsRoom(io, "wt", r.code)) throw Error("请从房间认领座位");
         if (forRoom(r.code).request(r.name, socket)) return { pending: true };
       }
       const seat = store.claim(r.code, r.name, r.claimKey);
@@ -508,7 +508,7 @@ export function attachWitchTown(
       const binding = bindings.get(socket.id);
       try {
         if (!binding?.playerId || binding.code !== req?.code || store.hostId(binding.code) !== binding.playerId) throw Error("只有房主可以解散房间");
-        if (partyOwnsRoom(io, "wt", binding.code)) throw Error("请先回到派对房");
+        if (partyOwnsRoom(io, "wt", binding.code)) throw Error("请先回到房间");
         const { code } = binding;
         store.dissolve(code);
         reclaim.get(code)?.cancel();

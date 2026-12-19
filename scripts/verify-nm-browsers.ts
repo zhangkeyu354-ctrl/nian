@@ -347,14 +347,14 @@ scenarios.party = async () => {
   await a.getByTestId("nm-lobby").waitFor({ timeout: 20000 });
   await b.getByTestId("nm-lobby").waitFor({ timeout: 20000 });
   await shot(a, "party-host-lobby"); await shot(b, "party-guest-lobby");
-  await checkLayout(a, "派对房 房主大厅"); await checkLayout(b, "派对房 客人大厅");
+  await checkLayout(a, "房间 房主大厅"); await checkLayout(b, "房间 客人大厅");
   await setEnd("rounds", "1")(a);
   await a.waitForTimeout(300);
   await a.getByTestId("nm-start").click();
   await a.getByTestId("nm-game").waitFor({ timeout: 20000 });
   await b.getByTestId("nm-game").waitFor({ timeout: 20000 });
   await shot(a, "party-host-game"); await shot(b, "party-guest-game");
-  await checkLayout(a, "派对房 房主"); await checkLayout(b, "派对房 客人");
+  await checkLayout(a, "房间 房主"); await checkLayout(b, "房间 客人");
   // 客人刷新后回到原座位
   await b.reload();
   await b.getByRole("button", { name: "我看懂了" }).click({ timeout: 8000 }).catch(() => {});
@@ -369,7 +369,7 @@ scenarios.party = async () => {
   await b.getByRole("button", { name: "换一款", exact: true }).click();
   await a.locator(".party-lobby").waitFor({ timeout: 15000 });
   await b.locator(".party-lobby").waitFor({ timeout: 15000 });
-  results.push(`派对房 2 人：进入、刷新回座位、打完 ${(await snap(a))?.view?.round ?? "?"} 轮到结算（选排 ${r.chose} 次）、回派对房结算、换一款回大厅`);
+  results.push(`房间 2 人：进入、刷新回座位、打完 ${(await snap(a))?.view?.round ?? "?"} 轮到结算（选排 ${r.chose} 次）、回房间结算、换一款回大厅`);
   await close(a, b);
 };
 for (const variant of ["mountain", "cow", "oddeven", "pass", "varlen", "flip", "expert", "luggage"]) {

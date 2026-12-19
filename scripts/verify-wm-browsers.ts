@@ -254,19 +254,19 @@ async function playParty() {
   await b.goto(base + "/?party=" + code);
   await b.locator(".party-lobby").waitFor();
   await a.locator('.party-games button[data-game="wm"]').click();
-  await shot(a, "10-派对房-房主选游戏");
+  await shot(a, "10-房间-房主选游戏");
   await a.locator(".party-detail .party-start-button").click();
   for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 8000 }).catch(() => {});
   // 派对房开出的游戏房先进房间页（和牛头王一样），房主点开始
   await a.getByTestId("wm-lobby").waitFor({ timeout: 20000 });
   await b.getByTestId("wm-lobby").waitFor({ timeout: 20000 });
-  await shot(a, "10b-派对房-房主房间"); await shot(b, "10c-派对房-玩家房间");
-  await checkLayout(a, "派对房 房主房间"); await checkLayout(b, "派对房 玩家房间");
+  await shot(a, "10b-房间-房主房间"); await shot(b, "10c-房间-玩家房间");
+  await checkLayout(a, "房间 房主房间"); await checkLayout(b, "房间 玩家房间");
   await a.getByTestId("wm-start").click();
   await a.getByTestId("wm-game").waitFor({ timeout: 20000 });
   await b.getByTestId("wm-game").waitFor({ timeout: 20000 });
-  await shot(a, "11-派对房-房主对局"); await shot(b, "12-派对房-玩家对局");
-  await checkLayout(a, "派对房 房主对局"); await checkLayout(b, "派对房 玩家对局");
+  await shot(a, "11-房间-房主对局"); await shot(b, "12-房间-玩家对局");
+  await checkLayout(a, "房间 房主对局"); await checkLayout(b, "房间 玩家对局");
   const pages = [a, b];
   await turn(pages);
   await turn(pages);
@@ -279,11 +279,11 @@ async function playParty() {
   await pages[k].getByTestId("wm-hu").click();
   await arrangeAndSubmit(pages[k], "sentence");
   await pages[1 - k].getByTestId("wm-vote").waitFor();
-  await shot(pages[1 - k], "13-派对房-投票");
+  await shot(pages[1 - k], "13-房间-投票");
   await pages[1 - k].getByTestId("wm-vote-yes").click();
   for (const p of pages) await p.locator(".party-result").waitFor({ timeout: 30000 });
-  await shot(a, "14-派对房-房主结算"); await shot(b, "15-派对房-玩家结算");
-  results.push("派对房：选文字麻将开局、出牌、刷新回座位、自摸一句话获同意、回到派对房结算");
+  await shot(a, "14-房间-房主结算"); await shot(b, "15-房间-玩家结算");
+  results.push("房间：选文字麻将开局、出牌、刷新回座位、自摸一句话获同意、回到房间结算");
   await a.context().close(); await b.context().close();
 }
 

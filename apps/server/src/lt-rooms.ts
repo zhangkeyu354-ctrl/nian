@@ -348,7 +348,7 @@ export function ltErrorText(e: unknown): { error: string; code: string } {
     NO_ROOM: "房间不存在，请检查房间号。",
     NOT_SEATED: "请先加入房间。",
     ROOM_FULL: `房间已满（最多 ${LT_MAX_PLAYERS} 人）。`,
-    PARTY_RESTART: "请回派对房开始下一局。",
+    PARTY_RESTART: "请回房间开始下一局。",
     ALREADY_STARTED: "游戏已经开始了。",
     HOST_ONLY: "只有房主可以这样做。",
     NOT_STARTED: "游戏还没开始。",

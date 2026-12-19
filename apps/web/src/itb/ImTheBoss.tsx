@@ -695,7 +695,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
         <div className="itb-kicked-card" data-testid="itb-kicked">
           <h2>你已被移出本局</h2>
           <p className="itb-muted">
-            {credentials.code ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}
+            {credentials.code ? "这局结束后会自动回到房间，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}
           </p>
           {!credentials.code && <a className="itb-primary" href="/?game=itb">回到我是大老板大厅</a>}
         </div>
@@ -729,12 +729,12 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
       <main className="itb-wrap itb-entry" data-testid="itb-lobby">
         <a href="/" className="itb-back">← 游戏大厅</a>
         <div className="itb-brand">
-          <span className="itb-brand-small">{credentials.code ? "派对子桌" : "私人房间"}</span>
+          <span className="itb-brand-small">{credentials.code ? "游戏子桌" : "私人房间"}</span>
           <h1>{code}</h1>
           {!credentials.code && <button className="itb-copy" onClick={copyInvite}>{copied ? "已复制链接 ✓" : "复制邀请链接"}</button>}
         </div>
         <h2>入座玩家（{snap.players.length}/6）</h2>
-        {credentials.code && snap.players.length < 3 && <p className="itb-muted" role="status">还差 {3 - snap.players.length} 人。朋友用派对房号加入后会自动入座。</p>}
+        {credentials.code && snap.players.length < 3 && <p className="itb-muted" role="status">还差 {3 - snap.players.length} 人。朋友用房间号加入后会自动入座。</p>}
         <div className="itb-players">
           {snap.players.map(p => (
             <div key={p.id} className="itb-player">
@@ -1503,7 +1503,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
                 );
               })()}
               {inParty ? (
-                <p className="itb-muted">本局结束，回到派对房继续。</p>
+                <p className="itb-muted">本局结束，回到房间继续。</p>
               ) : self.id === snap.host ? (
                 <button className="itb-primary" disabled={busy} onClick={() => call("itb:rematch", { code, token })}>
                   原班人马 · 再来一局

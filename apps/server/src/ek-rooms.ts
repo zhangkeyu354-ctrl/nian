@@ -338,7 +338,7 @@ export function attachEkPreview(
         detach(s, r.code);
         s.emit("ek:detached", {
           code: r.code,
-          reason: "该座位或派对子房已关闭",
+          reason: "该座位或游戏子桌已关闭",
         });
       }
     }
@@ -562,14 +562,14 @@ export function attachEkPreview(
         typeof p.token === "string" && p.token ? p.token : undefined;
       if (r.party && !token && p.watch !== true) {
         const parent = config.parentFor(r.code);
-        need(parent, "派对子房已关闭");
+        need(parent, "游戏子桌已关闭");
         return { parent };
       }
       return attach(s, r, token);
     });
     handle("ek:claim", (p) => {
       const { r } = attached(s, p.code, false);
-      need(!r.party, "请在原派对房入座");
+      need(!r.party, "请在原房间入座");
       need(!binding(s)?.token, "已在这个座位");
       return attach(s, r, r.claim(getName(p.name)).token);
     });
@@ -588,7 +588,7 @@ export function attachEkPreview(
     });
     handle("ek:leave", (p) => {
       const { r, b } = attached(s, p.code, false);
-      need(!r.party, "请用派对栏返回");
+      need(!r.party, "请用房间顶栏返回");
       const preserved = !!b.token && r.phase !== "waiting";
       if (b.token && !preserved) {
         need(typeof p.version === "number", "请重新核对牌桌");

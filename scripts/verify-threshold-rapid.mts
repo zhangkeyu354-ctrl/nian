@@ -124,7 +124,7 @@ async function scenario(mode: keyof typeof modes, n: number, party: boolean) {
       ),
     );
     if (party)
-      assert.equal(await p.textContent("#partyState"), "派对房 " + parent);
+      assert.equal(await p.textContent("#partyState"), "房间 " + parent);
   };
   const checkDeal = async (short: boolean, size: number) => {
     await Promise.all(

@@ -184,7 +184,7 @@ function Room({ code, token, partyHost }: { code: string; token?: string; partyH
         <section className="ma-panel ma-kicked-card">
           <h2>你已被移出本局</h2>
           <p className="ma-muted">
-            {token ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}
+            {token ? "这局结束后会自动回到房间，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}
           </p>
           {!token && (
             <a className="ma-go" href="/?game=ma">

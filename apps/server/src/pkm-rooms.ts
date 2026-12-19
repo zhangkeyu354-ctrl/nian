@@ -227,7 +227,7 @@ export class PkmRoom {
     return true;
   }
   claim(name: string, party = false) {
-    check(this.file.party === party, "请从派对房进入");
+    check(this.file.party === party, "请从房间进入");
     check(this.phase === "waiting", "本局已开始，请等下一局");
     check(this.file.players.length < this.file.count, "房间已满");
     check(!this.hasName(name), "房间里已有这个昵称");
@@ -380,7 +380,7 @@ export class PkmRoom {
           break;
         case "REMATCH":
           check(host && this.phase === "finished", "只有房主在结算后可以重开");
-          check(!d.party, "请从派对房的「同一批人再来」开启新桌");
+          check(!d.party, "请从房间的「同一批人再来」开启新桌");
           d.state = null;
           d.deadline = null;
           delete d.lastAutomatic;
@@ -415,7 +415,7 @@ export class PkmRoom {
         }
         case "LEAVE":
         case "KICK_OFFLINE": {
-          check(!d.party && waiting, "只可从普通房候场退出或移出；派对请用派对房菜单");
+          check(!d.party && waiting, "只可从普通房候场退出或移出；多人房请用房间菜单");
           const id = action.type === "LEAVE" ? me.id : action.playerId;
           check(typeof id === "string" && d.players.some(p => p.id === id), "该座位已变化");
           check(action.type === "LEAVE" || (host && id !== me.id && !this.isOnline(id)), "只有房主可以移出其他离线席位");
@@ -643,7 +643,7 @@ export function attachPkm(io: Server, directory: string, opts: RoomOpts, engine:
         leave();
         return { code: room.code, snapshot: snapshot(room, req.token) };
       }
-      if (room.file.party) check(p && owned(room, p), "请从原派对房进入子桌");
+      if (room.file.party) check(p && owned(room, p), "请从原房间进入子桌");
       else if (req.token !== undefined && req.token !== null && req.token !== "") check(p, "入座凭证已失效，请重新入座");
       bind(room, p?.token);
       broadcast(room);
@@ -651,7 +651,7 @@ export function attachPkm(io: Server, directory: string, opts: RoomOpts, engine:
     });
     handle(E.claim, req => {
       const room = find(req.code), name = nickname(req.name);
-      check(!room.file.party, "请先加入派对房，等待分配座位");
+      check(!room.file.party, "请先加入房间，等待分配座位");
       check(socket.data.pkmRoom !== room || !room.me(socket.data.pkmToken), "你已经在这个房间入座");
       if (room.hasName(name)) {
         if (req.reclaim !== true) return { nameTaken: name, snapshot: room.snapshot() };

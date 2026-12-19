@@ -94,9 +94,9 @@ export class ScoutRoom{
   if(f.hostId===id)f.hostId=(f.players.find(x=>!x.bot)??f.players[0])?.id;
  }
  preparePartyKick(seat:PartyGameSeat,awardsRecorded:boolean){
-  ensure(this.file.party&&seat.code===this.code&&this.me(seat.token)?.id===seat.playerId,"派对座位已变化");
+  ensure(this.file.party&&seat.code===this.code&&this.me(seat.token)?.id===seat.playerId,"房间座位已变化");
   const phase=this.file.state?.phase;
-  ensure(!phase||phase==="over","马戏正在演出，不能移出本局玩家；请先结束或返回派对房");
+  ensure(!phase||phase==="over","马戏正在演出，不能移出本局玩家；请先结束或返回房间");
   if(phase==="over"){
    ensure(awardsRecorded,"正在同步结算，等分数入账后再移出");
    return {returnToLobby:true,rollback:()=>{}};
@@ -148,11 +148,11 @@ export class ScoutRoom{
   return this.change(()=>{
    switch(raw.type){
     case "LEAVE":{
-     ensure(!f.party&&!f.state,"对局已开始或请从派对离开");
+     ensure(!f.party&&!f.state,"对局已开始或请从房间离开");
      this.cutSeat(p.id);return true
     }
     case "TRANSFER":{
-     ensure(host&&!f.party,"只有普通房房主可以转让；派对房请用派对成员菜单");
+     ensure(host&&!f.party,"只有普通房房主可以转让；房间请用房间成员菜单");
      const target=f.players.find(x=>x.id===raw.target&&x.id!==p.id&&!x.bot);
      ensure(target&&(this.connections.get(target.id)??0)>0,"请选择在线的其他成员");
      f.hostId=target.id;break
@@ -276,7 +276,7 @@ export function attachScout(io:Server,dir:string,opts:{idleMs:number;maxRooms:nu
   const find=(code:unknown)=>{
    ensure(typeof code==="string"&&codePattern.test(code.toUpperCase()),"房号不正确");
    const r=rooms.get(code.toUpperCase());ensure(r,"这个房间已不存在");
-   ensure(!r.file.party||partyOwnsRoom(io,"scout",r.code),"原派对牌桌已结束，请回派对房");return r
+   ensure(!r.file.party||partyOwnsRoom(io,"scout",r.code),"原房间牌桌已结束，请回房间");return r
   };
   const listen=(event:string,fn:(e:any)=>object)=>s.on(event,(req:unknown,ack:unknown)=>{
    if(typeof ack!=="function")return;
@@ -289,7 +289,7 @@ export function attachScout(io:Server,dir:string,opts:{idleMs:number;maxRooms:nu
    const r=find(req.code);ensure(!(s.data.scoutRoom===r&&r.me(s.data.scoutToken)),"已经入座");
    const name=typeof req.name==="string"?req.name.trim().slice(0,16):"";
    if(name&&lifecycle.forRoom(r).request(name,s))return {pending:true};
-   ensure(!r.file.party,"请从派对房入口入座");
+   ensure(!r.file.party,"请从房间入口入座");
    const seat=r.claim(name);connect(r,r.me(seat.token));broadcast(r);return {...seat,snapshot:r.snap(seat.token)}
   });
   listen(E.action,req=>{

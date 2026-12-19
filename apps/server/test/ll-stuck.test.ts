@@ -45,7 +45,7 @@ describe("情书：轮到的人离线", () => {
   });
 });
 
-it("派对房开局前有人退出派对，剩下的人不会卡在「等大家回到牌桌」", async () => {
+it("房间开局前有人退出房间，剩下的人不会卡在「等大家回到牌桌」", async () => {
   const dir = temp(), http = createServer(), io = new Server(http);
   const { adapter, rooms } = attachLoveLetter(io, join(dir, "ll"), { maxRooms: 4, idleMs: 60_000 });
   attachParty(io, join(dir, "party"), [adapter]);

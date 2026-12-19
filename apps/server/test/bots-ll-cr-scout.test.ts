@@ -98,7 +98,7 @@ describe("胡闹咖啡厅房间人机",()=>{
   expect(r.phase).toBe("finished");
   expect(r.file.state!.seats[1].done.length+r.file.state!.seats[1].upgrades.length).toBeGreaterThan(0);
  });
- it("派对房开局可以直接补人机",()=>{
+ it("房间开局可以直接补人机",()=>{
   const store=new CrRooms(temp()),made=store.createParty(["派对主人"],0,1);
   const r=store.get(made.code)!;
   expect(made.seats.length).toBe(1);

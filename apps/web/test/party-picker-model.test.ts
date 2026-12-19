@@ -3,7 +3,7 @@ import { canFillWithBots, canSeatHumans, humanFit, matchPartyTitle, seatRange, s
 
 const game = (id:string,min:number,max:number,bots=true):PartyPickerGame=>({game:id,min,max,bots});
 
-describe("派对选游戏：真实人数与候场信息", () => {
+describe("房间选游戏：真实人数与候场信息", () => {
   it("默认全部；精确人数既不补人机也不算候场", () => {
     const four=game("ba",4,4);
     expect(supportsSeatFilter(four,"all",1)).toBe(true);
@@ -37,6 +37,14 @@ describe("派对选游戏：真实人数与候场信息", () => {
     expect(canFillWithBots(dbd,2)).toBe(false);
     expect(humanFit(dbd,2).note).toBe("还差 1 人");
     expect(canFillWithBots(game("cn",4,16,false),2)).toBe(false);
+  });
+  it("能用发行名、站内简称和用户常用的中文顺序找到对应游戏", () => {
+    for (const [id,title,query] of [
+      ["xb","瞎掰王","9 Upper"], ["dbd","黎明杀机","Dead by Daylight"], ["ll","情书","情書"],
+      ["pkm","璀璨宝石：宝可梦","宝可梦版璀璨宝石"], ["tp","传情画意","傳情畫意"],
+      ["sd","璀璨宝石·对决","璀璨宝石对决版"],
+    ]) expect(matchPartyTitle(game(id,2,4),{title},query),query).toBe(true);
+    expect(matchPartyTitle(game("gm",2,4),{title:"璀璨宝石"},"宝可梦版璀璨宝石")).toBe(false);
   });
   it("搜中英文、带重音或空格的名称、已有代号及扩展别名", () => {
     const pkm=game("pkm",2,4);

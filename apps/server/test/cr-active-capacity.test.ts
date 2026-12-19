@@ -3,7 +3,7 @@ import { attachCr } from "../src/cr-rooms.ts";
 import { coffeeParty } from "../src/party-adapters/cr.ts";
 import { capacityTable, day } from "./idle-capacity-table.ts";
 
-it("胡闹咖啡厅满 200 间：保护尚未入座的连接和派对候场，先回收真正的空房", async () => {
+it("胡闹咖啡厅满 200 间：保护尚未入座的连接和房间候场，先回收真正的空房", async () => {
   const f = await capacityTable((io, dir) => {
     const store = attachCr(io, dir, { maxRooms: 200, idleMs: day });
     return { store, adapter: coffeeParty(store) };

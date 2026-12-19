@@ -160,7 +160,7 @@ try {
   await delay(1000);
   const partyKickedText = await p2.getByTestId("un-kicked").innerText();
   await p2.screenshot({ path: `${OUT}/afk-8-party-kicked.png` });
-  afk.check("派对房被移出无回大厅按钮", Boolean((await p2.getByTestId("un-kicked").locator("a").count()) === 0 && partyKickedText.includes("语音不受影响")));
+  afk.check("房间被移出无回大厅按钮", Boolean((await p2.getByTestId("un-kicked").locator("a").count()) === 0 && partyKickedText.includes("语音不受影响")));
 
   afk.finish(errs);
 } finally {

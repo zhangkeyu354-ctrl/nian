@@ -72,7 +72,7 @@ export class UcRoom{
         f.state=startUc(lobby(f.settings,f.match),f.players.map(p=>p.id),pair,this.now(),randomInt);
         f.match=f.state.match;f.used=used;
       }else if(action.type==="RESTART"){
-        if(party)fail("请回到派对房开始下一局");
+        if(party)fail("请回到房间开始下一局");
         if(!isHost||this.phase!=="finished")fail("仅房主可以重开");
         f.state=null;
       }else if(action.type==="KICK_OFFLINE"){
@@ -212,7 +212,7 @@ export function attachUc(io:Server,directory:string,options:Options={}){
     on("uc:leave",req=>{if(socket.data.ucRoom?.code===req.code)leave();return {};});
     on(UC_EVENTS.claim,req=>{
       const r=find(req.code);
-      if(partyOwnsRoom(io,"uc",r.code))fail("请从派对房进入");
+      if(partyOwnsRoom(io,"uc",r.code))fail("请从房间进入");
       const seated=socket.data.ucRoom===r?r.me(socket.data.ucToken):null;
       if(seated)return {token:seated.token};
       const name=cleanName(req.name);

@@ -52,7 +52,7 @@ export function attachVoice(io: Server, parties: PartyStore) {
     socket.on("voice:join", (req: { code: string; token: string; modeVersion: number }, ack?: (v: unknown) => void) => {
       try {
         const { room, member } = parties.auth(req.code, req.token);
-        if (!socket.rooms.has("party:" + room.code)) throw Error("请先加入派对房");
+        if (!socket.rooms.has("party:" + room.code)) throw Error("请先加入房间");
         if (room.mode !== "voice") throw Error("文字房不使用麦克风");
         if (req.modeVersion !== room.modeVersion) throw Error("语音状态已更新，请重新选择");
         if (!member.online) throw Error("成员不在线");

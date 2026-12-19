@@ -48,13 +48,13 @@ describe.each(cases)("$game 房间容量", ({ game, attach }) => {
       return s;
     };
     const emit = (s: Socket, event: string, payload: object = {}) => s.timeout(2500).emitWithAck(event, payload);
-    const party = async (s: Socket) => emit(s, "party:create", { name: "派对房主" });
+    const party = async (s: Socket) => emit(s, "party:create", { name: "房主" });
     const startParty = (s: Socket, room: { code: string; token: string }) => emit(s, "party:start", { code: room.code, token: room.token, game });
     const age = (code: string, n: number) => store.touched.set(code, Date.now() - minutes(n));
     return { store, gameDir, open, emit, party, startParty, age };
   }
 
-  it("200 间满后仅回收一间最旧的无连接房，保留在线房、派对子桌和新房", async () => {
+  it("200 间满后仅回收一间最旧的无连接房，保留在线房、游戏子桌和新房", async () => {
     const f = await fixture(200), a = await f.open(), p = await f.open();
     const active = await f.emit(a, game + ":create");
     expect((await f.emit(a, game + ":claim", { code: active.code, name: "在线玩家" })).ok).toBe(true);
@@ -80,7 +80,7 @@ describe.each(cases)("$game 房间容量", ({ game, attach }) => {
     expect((await f.emit(await f.open(), game + ":join", child)).ok).toBe(true);
   });
 
-  it("派对开子桌也遵守同一上限；满房不破坏派对状态，出现废弃房后可重试", async () => {
+  it("派对开子桌也遵守同一上限；满房不破坏房间状态，出现废弃房后可重试", async () => {
     const f = await fixture(1), p = await f.open(), party = await f.party(p);
     const old = f.store.create();
     expect(await f.startParty(p, party)).toMatchObject({ ok: false, error: "服务器上的房间太多了，请稍后再试。" });

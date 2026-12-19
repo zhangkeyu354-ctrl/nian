@@ -281,7 +281,7 @@ export class DIRoom {
       case "REMATCH":
         this.requireHost(p);
         if (!this.finished) throw Error("请先结束这局");
-        if (f.party) throw Error("派对房请走上方「派对房」或「同一批人再来」");
+        if (f.party) throw Error("房间请走上方「房间」或「同一批人再来」");
         f.game = null;
         f.books = {};
         f.prompts = {};
@@ -304,7 +304,7 @@ export class DIRoom {
         return;
       }
       case "LEAVE":
-        if (f.party) throw Error("派对房请使用上方的回房操作");
+        if (f.party) throw Error("房间请使用上方的回房操作");
         if (m && !this.finished) return; // Rejoinable until match ends; this is not a gameplay elimination.
         f.players = f.players.filter(s => s.id !== p.id);
         delete f.prompts[p.id];
@@ -469,7 +469,7 @@ export function attachDrawingImpostor(io: Server, directory: string, options: { 
     handle(DI.claim, req => {
       const r = attached(req);
       if (r.player(socket.data.diToken)) throw Error("你已经坐下了");
-      if (r.file.party) throw Error("请从派对房取得座位");
+      if (r.file.party) throw Error("请从房间取得座位");
       const name = typeof req.name === "string" ? req.name.trim() : "";
       if (name && r.file.players.some(p => p.name === name) && lifecycle.forRoom(r).request(name, socket)) {
         return { pending: true, snapshot: r.snapshot(), book: r.currentBook };

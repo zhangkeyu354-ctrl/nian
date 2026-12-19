@@ -511,7 +511,7 @@ export function attachImTheBoss(io: Server, directory: string, options?: { pendi
           }
         }
         // 派对子桌只能用派对分配的座位进房，不能绕过派对成员和积分座次另行入座。
-        if (!byTok && r.party) throw Error("请从原派对房进入这桌");
+        if (!byTok && r.party) throw Error("请从原房间进入这桌");
         const p = byTok ?? claim(r, input?.name);
         socket.data.itb = { code: r.code, id: p.id, token: p.token };
         socket.join(`itb:${r.code}`);

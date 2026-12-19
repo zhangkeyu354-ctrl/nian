@@ -19,7 +19,7 @@ async function scoutRoomMenuOpen(p:Page){
  return d;
 }
 async function partyMember(p:Page,name:string){
- const panel=p.getByRole("region",{name:"派对成员"});
+ const panel=p.getByRole("region",{name:"房间成员"});
  if(!(await panel.isVisible()))await p.getByRole("button",{name:/^成员 \d+\/\d+/}).tap();
  await p.getByRole("button",{name:"管理"+name,exact:true}).tap();
  return panel
@@ -63,14 +63,14 @@ try{
  await partyMember(h,"候场");await btn(h,"移出成员").tap();await btn(h,"确认移出").tap();
  await late.locator(".mc-app").waitFor({state:"hidden"});
  await h.locator(".mc-lobby-person").filter({hasText:"候场"}).waitFor({state:"hidden"});
- if(await h.getByRole("region",{name:"派对成员"}).isVisible())await btn(h,"关闭成员列表").tap();
+ if(await h.getByRole("region",{name:"房间成员"}).isVisible())await btn(h,"关闭成员列表").tap();
  await btn(m,"我准备好了").tap();await btn(h,"开始演出").tap();
  await Promise.all([h,m].map(p=>btn(p,"锁定方向").tap()));
  await h.locator('.mc-layout[data-phase="play"]').waitFor();
  await partyMember(h,"伙伴");await btn(h,"移出成员").tap();await btn(h,"确认移出").tap();
  await h.getByText(/马戏正在演出，不能移出本局玩家/).first().waitFor();
  await m.getByTestId("scout-hand").waitFor();
- if(await h.getByRole("region",{name:"派对成员"}).isVisible())await btn(h,"关闭成员列表").tap();
+ if(await h.getByRole("region",{name:"房间成员"}).isVisible())await btn(h,"关闭成员列表").tap();
  await partyMember(h,"伙伴");await btn(h,"转让房主").tap();
  await h.getByRole("button",{name:"管理伙伴",exact:true}).waitFor({state:"hidden"});
  await m.getByTestId("scout-hand").waitFor();

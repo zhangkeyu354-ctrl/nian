@@ -15,7 +15,7 @@ const evidence: unknown[] = [];
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
 const partyUrl = (code: string) => base + "/?party=" + code;
 const seats = (page: Page) => page.locator(".pkm-seat[data-open='false']");
-const partyMembers = (page: Page) => page.getByRole("region", { name: "派对成员", exact: true });
+const partyMembers = (page: Page) => page.getByRole("region", { name: "房间成员", exact: true });
 const audioOff = async (ctx: BrowserContext, name: string) => {
   await ctx.addInitScript(value => {
     localStorage.setItem("zl:nickname", value);
@@ -83,13 +83,13 @@ async function runWaitingScenario(width: number, height: number, replacement: "�
 
     // 房主退回的是原派对，两个真人仍在里面，不是把某一位散回大厅。
     if (width === 390) {
-      await button(h, "派对房").click();
+      await button(h, "房间").click();
       await Promise.all([h, g].map(p => p.locator(".party-lobby").waitFor()));
       assert.equal(parentCode(h), originalParty);
       assert.equal(parentCode(g), originalParty);
       assert.equal(childCode(h), null);
       assert.equal(childCode(g), null);
-      await shot(h, label + "-两人回原派对");
+      await shot(h, label + "-两人回原房间");
       await locateAndStartPkm(h, g);
       assert.notEqual(childCode(h), originalChild);
       originalChild = childCode(h);
@@ -108,24 +108,24 @@ async function runWaitingScenario(width: number, height: number, replacement: "�
     }
 
     await g.locator(".party-pkm-waiting").waitFor();
-    const guestBack = button(g, "派对房");
-    assert(await guestBack.isDisabled(), "客人不能结束包含其他人的派对子桌");
+    const guestBack = button(g, "房间");
+    assert(await guestBack.isDisabled(), "客人不能结束包含其他人的游戏子桌");
     const cannotBack = await g.locator("#pkm-guest-back-reason").textContent();
-    assert.match(cannotBack ?? "", /只有房主能带全桌回派对房/);
+    assert.match(cannotBack ?? "", /只有房主能带全桌回房间/);
     const memberButton = button(g, /^成员 /);
     const memberBounds = await checkTap(memberButton);
     await shot(g, label + "-客人候场");
 
     if (width === 360) {
       await button(g, "更多").click();
-      await button(g, "派对成员与退席").click();
+      await button(g, "房间成员与退席").click();
     } else {
       await memberButton.click();
     }
     const people = partyMembers(g);
     await people.waitFor();
-    await people.getByText(/只有房主能带全桌回派对房/).waitFor();
-    const exit = button(g, "离开派对房并让出座位");
+    await people.getByText(/只有房主能带全桌回房间/).waitFor();
+    const exit = button(g, "离开房间并让出座位");
     const exitBounds = await checkTap(exit);
     await shot(g, label + "-客人退席入口");
     await exit.click();
@@ -157,7 +157,7 @@ async function runWaitingScenario(width: number, height: number, replacement: "�
     assert.equal(await memberButton.isVisible(), false, "开局后不能继续沿候场入口退席");
     assert.equal(await h.locator(".party-people-toggle").isVisible(), false);
     await button(h, "更多").click();
-    assert.equal(await button(h, "派对成员与退席").count(), 0);
+    assert.equal(await button(h, "房间成员与退席").count(), 0);
     await button(h, "关闭更多").click();
     await shot(h, label + "-补" + replacement + "真的开局");
     await playFirstAction(h);

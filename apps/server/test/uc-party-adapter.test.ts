@@ -14,7 +14,7 @@ function setup() {
 }
 
 describe("谁是卧底派对接入", () => {
-  it("等待优先队列重排序时仍由真正派对房主开局", () => {
+  it("等待优先队列重排序时仍由真正房主开局", () => {
     const { adapter, createParty } = setup();
     adapter.start(members, { addBots: 0, hostIndex: 3 });
     expect(createParty).toHaveBeenCalledWith(members.map(m => m.name), 3);

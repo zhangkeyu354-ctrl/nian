@@ -255,7 +255,7 @@ function Room({ code, token }: { code: string; token?: string }) {
         ) : !snap.mySeat ? (
           <section className="cz-panel cz-claim" data-testid="cz-lobby">
             {snap.stage === "game" || party ? (
-              <p>正在对局，请等待下一场。派对玩家请使用派对房里的游戏入口。</p>
+              <p>正在对局，请等待下一场。从大厅开房间的玩家请使用房间里的游戏入口。</p>
             ) : (
               <>
                 <div className="cz-print-title">
@@ -887,7 +887,7 @@ function Board({
           </p>
         )}
         {party ? (
-          <p>在上方派对栏查看积分或选择下一局。</p>
+          <p>在上方房间顶栏查看积分或选择下一局。</p>
         ) : host ? (
           <button
             type="button"

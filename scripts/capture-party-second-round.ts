@@ -32,7 +32,7 @@ try {
   await host.screenshot({ path: resolve(out, "after-lobby-390x844.png") });
   await guest.screenshot({ path: resolve(out, "after-lobby-360x740.png") });
   await guest.getByRole("button", { name: "二维码" }).click();
-  await guest.getByRole("img", { name: "派对邀请二维码" }).waitFor();
+  await guest.getByRole("img", { name: "房间邀请二维码" }).waitFor();
   await guest.screenshot({ path: resolve(out, "after-qr-360x740.png") });
   await guest.getByRole("button", { name: "关闭二维码" }).click();
   await guest.getByRole("button", { name: "语音控制" }).click();

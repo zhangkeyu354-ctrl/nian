@@ -51,7 +51,7 @@ export function PartyPicker({ memory, games, onlineCount, host, selected, lookin
   // float bot/observer-only games to the top or silently enable an expansion.
   if (filter === "all") fits.sort((a,b) => humanFit(a,onlineCount).rank-humanFit(b,onlineCount).rank);
   const reset = () => { setQuery(""); setFilter("all"); };
-  return <section ref={panel} className="party-picker" aria-label="派对选游戏">
+  return <section ref={panel} className="party-picker" aria-label="房间选游戏">
     <header className="party-section-title"><h2>选一款游戏</h2><span aria-live="polite">{fits.length} 款</span></header>
     <div className="party-picker-tools">
       <label className="party-picker-search">

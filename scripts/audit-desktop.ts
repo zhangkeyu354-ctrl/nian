@@ -523,7 +523,7 @@ async function auditPartyGame(browser: Browser, g: GameSpec, players: number, si
 
     coverage.observedPlayers = await detectObservedPlayers(host);
     if (coverage.observedPlayers !== null && coverage.observedPlayers !== players) {
-      coverage.reasons.push(`派对房人数不符: 期望 ${players}，页面显示 ${coverage.observedPlayers}`);
+      coverage.reasons.push(`房间人数不符: 期望 ${players}，页面显示 ${coverage.observedPlayers}`);
     }
 
     findings.push(...(await sweepSizes(host, sizes, { game: g.id, roomType: "party", phase: "prep", role: "host", players }, `${g.id}-party-prep-h`)));
@@ -555,20 +555,20 @@ async function auditPartyGame(browser: Browser, g: GameSpec, players: number, si
     const hostStillPrep = await isStillInPrep(host);
     const guestStillPrep = await isStillInPrep(guest);
     if (hostStillPrep) {
-      coverage.reasons.push("派对房房主端未真正进入局中（仍停留在准备页）");
+      coverage.reasons.push("房间房主端未真正进入局中（仍停留在准备页）");
     } else {
       findings.push(...(await sweepSizes(host, sizes, { game: g.id, roomType: "party", phase: "mid", role: "host", players }, `${g.id}-party-mid-h`)));
       coverage.midHost = "已覆盖";
     }
     if (guestStillPrep) {
-      coverage.reasons.push("派对房普通玩家端未真正进入局中（仍停留在准备页）");
+      coverage.reasons.push("房间普通玩家端未真正进入局中（仍停留在准备页）");
     } else {
       findings.push(...(await sweepSizes(guest, CORE_SIZES, { game: g.id, roomType: "party", phase: "mid", role: "guest", players }, `${g.id}-party-mid-g`)));
       coverage.midGuest = "已覆盖";
     }
   } catch (err: any) {
-    coverage.reasons.push(`派对房流程异常: ${err?.message ?? String(err)}`);
-    findings.push({ severity: "P0", code: "RUN_ERROR", game: g.id, roomType: "party", phase: "flow", role: "host", players, size: "1440x900", detail: `派对房流程异常: ${err?.message ?? String(err)}` });
+    coverage.reasons.push(`房间流程异常: ${err?.message ?? String(err)}`);
+    findings.push({ severity: "P0", code: "RUN_ERROR", game: g.id, roomType: "party", phase: "flow", role: "host", players, size: "1440x900", detail: `房间流程异常: ${err?.message ?? String(err)}` });
   } finally {
     if (errors.length) {
       findings.push({ severity: "P0", code: "CONSOLE_ERROR", game: g.id, roomType: "party", phase: "all", role: "host", players, size: "all", detail: errors.slice(0, 5).join(" | ") });

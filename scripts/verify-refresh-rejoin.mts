@@ -71,10 +71,10 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
   // 微信刷新回到首页后，用游戏房号（不是派对房号）再进去：要回到派对房原座位，不能单独进游戏变成新玩家
   const gameCode=new URL(G.p.url()).searchParams.get('room');
   if(gameCode){await G.p.goto(base);await G.p.getByTestId('hall-code').fill(gameCode);await G.p.getByTestId('hall-join').click();await G.p.waitForTimeout(2500);await brief(G.p);
-   if(!new URL(G.p.url()).searchParams.get('party')){bad=true;r.push('用游戏房号再进✗(没回派对房)')}else await chk('用游戏房号再进')}
+   if(!new URL(G.p.url()).searchParams.get('party')){bad=true;r.push('用游戏房号再进✗(没回房间)')}else await chk('用游戏房号再进')}
   await H.p.reload();await brief(H.p);await H.p.waitForTimeout(2000);await chk('房主局中刷新');
   if(C)await C.c.close();
- }catch(e){bad=true;r.push('出错:'+String(e).split('\n')[0].slice(0,140))}
+ }catch(e){bad=true;r.push('出错:'+String(e).split('\n')[0].slice(0,140));console.error(`[${g}] 完整错误：`,e)}
  if(bad)fails++;console.log((bad?'✗ ':'✓ ')+g.padEnd(5),r.join(' '));await H.c.close();await G.c.close()}
 // One invocation and one result for the entire list; workers do not drop any game's original checks.
 let next=0;

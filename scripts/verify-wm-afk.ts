@@ -171,7 +171,7 @@ async function run() {
     const partyNoBtn = (await pp2.getByTestId("wm-kicked").locator("a").count()) === 0;
     const partyText = await pp2.getByText("语音不受影响", { exact: false }).isVisible();
     await pp2.screenshot({ path: `${OUT}/06-kicked-party.png` });
-    afk.check("派对房被移出无大厅按钮且提示语音不受影响", Boolean(partyNoBtn && partyText));
+    afk.check("房间被移出无大厅按钮且提示语音不受影响", Boolean(partyNoBtn && partyText));
     await pCtx1.close();
     await pCtx2.close();
 

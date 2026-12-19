@@ -311,7 +311,7 @@ async function run(n:number,party:boolean){
  if(!party){await button(h,"原房号再来一局").click();await h.locator(".mc-lobby").waitFor();assert.equal(new URL(h.url()).searchParams.get("room"),firstRoom)}
  else {
   assert.equal(new URL(h.url()).searchParams.get("party"),previousParty);
-  const returnButton=h.getByRole("button",{name:/^派对房(?:\s|$)/});
+  const returnButton=h.getByRole("button",{name:/^房间(?:\s|$)/});
   if(await returnButton.isVisible())await returnButton.click();
   else await h.locator(".party-game-back").click();
   await h.locator(".party-lobby").waitFor();

@@ -318,7 +318,7 @@ export function cnErrorText(e: unknown): { error: string; code: string } {
     ROOM_FULL: `房间已满（最多 ${MAX_PLAYERS} 人）。`,
     ALREADY_STARTED: "游戏已经开始了，等这局结束再换队。",
     HOST_ONLY: "只有房主可以这样做。",
-    PARTY_ROOM: "请先回到派对房。",
+    PARTY_ROOM: "请先回到房间。",
     NOT_STARTED: "游戏还没开始。",
     NAME_REQUIRED: "请填写昵称。",
     CN_NEED_PLAYERS: "每队至少 2 人（1 名队长 + 至少 1 名猜词队员）才能开始。",

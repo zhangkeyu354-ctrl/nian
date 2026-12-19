@@ -202,7 +202,7 @@ export function attachedRoomReclaim<R extends {
   const rotate = (room: R, id: string, previous: string, saveParty?: (token: string) => void) => {
     const player = room.file.players.find(item => idOf(item) === id && item.token === previous && !item.bot);
     if (!player) throw new Error("座位已经变化");
-    if (!saveParty && options.isPartySeat?.(room.code, id, previous)) throw new Error("请从派对房认领座位");
+    if (!saveParty && options.isPartySeat?.(room.code, id, previous)) throw new Error("请从房间认领座位");
     const token = randomBytes(18).toString("base64url");
     player.token = token;
     let saved = false;
@@ -244,7 +244,7 @@ export function attachedRoomReclaim<R extends {
       () => options.host(room), id => sessions(room, id, room.file.players.find(player => idOf(player) === id)?.token),
       (id, previous) => rotate(room, id, previous), undefined,
       (id, token) => {
-        if (options.isPartySeat?.(room.code, id, token)) throw new Error("请从派对房认领座位");
+        if (options.isPartySeat?.(room.code, id, token)) throw new Error("请从房间认领座位");
       });
     coordinators.set(room, coordinator);
     return coordinator;

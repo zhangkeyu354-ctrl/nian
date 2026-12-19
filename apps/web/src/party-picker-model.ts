@@ -46,8 +46,11 @@ export function humanFit(g: PartyPickerGame, n: number, hypothetical = false): F
 // Verified alternate names for titles without `en` in GameHall, from the site's
 // rule-sources/catalog.ts and splendor-pokemon package. Others use the existing catalogue.
 const names: Record<string, readonly string[]> = {
- ca:["Cascadia"], ek:["Exploding Kittens"], ll:["Love Letter"], pkm:["Pokémon Splendor","Splendor Pokémon"],
- scout:["SCOUT"], tp:["Telestrations"], fa:["A Fake Artist Goes to New York"],
+ ca:["Cascadia"], ek:["Exploding Kittens"], ll:["Love Letter","情書"],
+ pkm:["Pokémon Splendor","Splendor Pokémon","宝可梦版璀璨宝石","寶可夢版璀璨寶石","璀璨宝石宝可梦版"],
+ scout:["SCOUT"], tp:["Telestrations","傳情畫意"], fa:["A Fake Artist Goes to New York"],
+ xb:["9upper","9upper 瞎掰王"], dbd:["Dead by Daylight"], cs:["Deception","犯罪現場"],
+ sd:["璀璨宝石对决版"], gm:["璀璨宝石经典版"],
 };
 const fold = (v: string) => v.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");
 export function matchPartyTitle(g: PartyPickerGame, name: PartyPickerName, query: string): boolean {

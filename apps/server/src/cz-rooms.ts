@@ -31,7 +31,7 @@ export class CzRoom {
   }
   private draw(previous?:string){
     const selected=this.file.deckScope
-      ? (this.drawScoped??fail("无法读取本派对的题卡进度。"))(this.file.deckScope,this.cards)
+      ? (this.drawScoped??fail("无法读取本房间的题卡进度。"))(this.file.deckScope,this.cards)
       : drawCzCard(this.cards,this.file.used,previous);
     if(!this.file.deckScope) {
       if(this.file.used.length>=this.cards.length)this.file.used=[];
@@ -83,7 +83,7 @@ function drawCzCard(cards:CzCard[],used:string[],last?:string){
 }
 export class CzRoomStore{
   private drawPartyCard=(scope:string,cards:CzCard[]):CzCard=>{
-    if(!/^[a-f0-9]{32}$/.test(scope))fail("派对题卡标识无效。");
+    if(!/^[a-f0-9]{32}$/.test(scope))fail("房间题卡标识无效。");
     const dir=join(this.dir,"party-decks"),path=join(dir,scope+".json");
     mkdirSync(dir,{recursive:true});
     let used:string[]=[];
@@ -91,7 +91,7 @@ export class CzRoomStore{
       const raw:unknown=JSON.parse(readFileSync(path,"utf8"));
       const valid=new Set(cards.map(c=>c.id));
       if(!Array.isArray(raw)||raw.length>cards.length||new Set(raw).size!==raw.length||raw.some(id=>!valid.has(id)))
-        fail("派对题卡进度无法恢复。");
+        fail("房间题卡进度无法恢复。");
       used=raw as string[];
     }catch(e){
       if((e as NodeJS.ErrnoException)?.code!=="ENOENT")throw e;
@@ -236,14 +236,14 @@ export function attachCz(io:Server,dataDir:string,opts:{maxRooms:number;idleMs:n
     on(CZ_EVENTS.claim,req=>{
       const r=find(req.code);
       if(socket.data.czRoom===r&&r.idByToken(socket.data.czToken))return {token:socket.data.czToken as string};
-      if(partyOwnsRoom(io,"cz",r.code))fail("请在派对房中进入本局。");
+      if(partyOwnsRoom(io,"cz",r.code))fail("请在房间中进入本局。");
       const name=Array.from(typeof req.name==="string"?req.name.trim():"").slice(0,12).join("");
       if(life.forRoom(r).request(name,socket))return {pending:true};
       const token=r.claim(name);attach(r,token);update(r);return {token};
     });
     on(CZ_EVENTS.lobby,req=>{
       const r=find(req.code), token=own(r,req.token);
-      if(partyOwnsRoom(io,"cz",r.code)&&(req.action as CzLobby)?.type!=="START")fail("请回派对房管理本局。");
+      if(partyOwnsRoom(io,"cz",r.code)&&(req.action as CzLobby)?.type!=="START")fail("请回房间管理本局。");
       r.lobby(token,req.action as CzLobby);update(r);return {};
     });
     on(CZ_EVENTS.command,req=>{

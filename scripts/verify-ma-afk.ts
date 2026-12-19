@@ -150,7 +150,7 @@ async function main() {
     await pp2.page.locator(".ma-kicked-page").waitFor({ timeout: 8000 });
     await pp2.page.screenshot({ path: join(OUT, "06-kicked-party.png") });
     const partyKickedText = await pp2.page.locator(".ma-kicked-page").innerText();
-    afk.check("派对房被移出无大厅按钮", Boolean(partyKickedText.includes("语音不受影响") && !partyKickedText.includes("回到魔法运动员大厅")));
+    afk.check("房间被移出无大厅按钮", Boolean(partyKickedText.includes("语音不受影响") && !partyKickedText.includes("回到魔法运动员大厅")));
 
     for (const p of [p1, p2, p3, p4, p5, pp1, pp2]) allErrs.push(...p.errs);
     afk.finish(allErrs);

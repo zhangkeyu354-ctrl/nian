@@ -111,8 +111,8 @@ try {
 
   // 派对房
   await page.goto(base + "/?party=new"); await delay(4000); await scrollAll(page);
-  await checkOverflow(page, "派对房");
-  await checkCards(page, "派对房", ".party-games button", ".party-cover");
+  await checkOverflow(page, "房间");
+  await checkCards(page, "房间", ".party-games button", ".party-cover");
   await page.screenshot({ path: `${out}/party.png`, fullPage: true });
 
   // 派对房详情面板：随便点一款没有官方封面的/新游戏，确认面板封面正常
@@ -120,8 +120,8 @@ try {
   const first = page.locator(".party-games button").first();
   await first.click(); await delay(800);
   const sheet = await page.evaluate(() => { const c = document.querySelector(".party-detail .party-cover")?.getBoundingClientRect(); return c ? [c.width, c.height] : null; });
-  if (!sheet) bad("派对房：点游戏后详情面板没出现");
-  else if (Math.abs(sheet[0] / sheet[1] - 16 / 9) > 0.05) bad(`派对房详情面板封面比例异常：${Math.round(sheet[0])}×${Math.round(sheet[1])}`);
+  if (!sheet) bad("房间：点游戏后详情面板没出现");
+  else if (Math.abs(sheet[0] / sheet[1] - 16 / 9) > 0.05) bad(`房间详情面板封面比例异常：${Math.round(sheet[0])}×${Math.round(sheet[1])}`);
   await page.screenshot({ path: `${out}/party-detail.png` });
 
   for (const e of errors.filter(e => !/404/.test(e) || !problems.some(p => p.startsWith("缺少大厅封面"))).slice(0, 10)) bad(`控制台报错：${e}`);
@@ -136,4 +136,4 @@ if (problems.length) {
   console.log(`\n截图在 ${out}/，修完再跑一遍。`);
   process.exit(1);
 }
-console.log(`大厅与派对房显示检查通过（${ids.length} 款游戏）。截图在 ${out}/`);
+console.log(`大厅与房间显示检查通过（${ids.length} 款游戏）。截图在 ${out}/`);

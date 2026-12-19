@@ -108,7 +108,7 @@ export const GAMES: Game[] = [
   { id: "ca", added: "2026-12-19", title: "卡斯卡迪亚之旅", min: 1, max: 4, tag: "策略 · 拼图", time: "30–45 分钟", blurb: "每次挑一块栖息地和一只动物，把山川拼成自己的保护地。基础标准或家庭玩法 1–4 人，启用扩展地块后可到 6 人。", art: img("/assets/hall/ca-card.webp"), bg: "#305744", fill: true, online: "/?game=ca", join: (code: string) => "/?game=ca&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "pkm", added: "2026-12-18", title: "璀璨宝石：宝可梦", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "收集彩球、捕捉宝可梦，用它们的加成免费进化。率先到十八分的人触发最后一轮。韩版本体，少人可加练习搭档。可开同人扩展：超级进化、道具商店。", art: img("/assets/hall/pkm-card.webp"), bg: "#455d43", fill: true, online: "/?game=pkm", join: (code: string) => "/?game=pkm&room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "ek", added: "2026-12-18", title: "炸弹猫", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟", blurb: "先出牌再摸牌，摸到炸弹猫就得拆除，拆不掉就出局，最后没炸的人赢。基础、双人、派对等 12 种版本可选，房主可在开局前用人机补位。", art: img("/assets/hall/ek-card.webp"), bg: "#46614d", fill: true, online: "/?game=ek", join: (code: string) => "/?game=ek&room=" + encodeURIComponent(code.toUpperCase()) },
-  { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与派对房都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },
+  { id: "ll", added: "2026-12-16", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与跨游戏房间都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },
   { id: "cr", added: "2026-12-16", title: "胡闹咖啡厅", en: "Coffee Rush", min: 2, max: 4, tag: "策略 · 路线与订单", time: "约 30 分钟", blurb: "在共享备料格上挑路线，把食材装进三只杯子，在客人转身前送出去。合作演示，使用原创菜单。", art: img("/assets/hall/cr-card.webp"), bg: "#315a4b", fill: true, online: "/?game=cr", join: c=>"/?game=cr&room="+c.toUpperCase() },
   { id: "scout", added: "2026-12-16", title: "马戏星探", min: 2,max: 5, tag:"纸牌 · 组牌", time:"约 20 分钟", blurb:"手牌顺序不能改，靠演出压过对手，或从舞台两端挖走一张牌，把新团员插进正好的位置。支持双人独立规则和 3–5 人完整局。", art:null, bg:"#813f70", fill:true, online:"/?game=scout",join:code=>"/?game=scout&room="+code },
   { id: "di", added: "2026-12-16", title: "画里有鬼", en: "Drawing Impostor", min: 3, max: 12, tag: "画画 · 隐藏身份", time: "约 10 分钟", blurb: "大家各画一幅，偏有人只知道一半题目。画着画着偷学两笔，摊开就能看出是谁在装懂。3–12 人，含夜间淘汰和逐笔回放。", art: img("/assets/hall/di-card.webp"), bg: "#ccb6e6", fill: true, online: "/?game=di", join: (c) => "/?game=di&room=" + c.toUpperCase() },
@@ -538,7 +538,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <span>这个房间号在几个游戏里都有，选一个：</span>
           {choices.map((g) => (
             <a key={g.url} href={g.url} onClick={() => { if (g.game) remember(g.game); }}>
-              {g.kind === "party" ? "派对房" : GAMES.find(item => item.id === g.game)?.title ?? g.game}
+              {g.kind === "party" ? "房间" : GAMES.find(item => item.id === g.game)?.title ?? g.game}
             </a>
           ))}
         </div>
@@ -721,7 +721,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         ) : (
           <div className="me-name">
             <b data-testid="me-name">{nick}</b>
-            <small>{saved ? "已保存 ✓" : "进任何游戏和派对房都会自动用这个名字"}</small>
+            <small>{saved ? "已保存 ✓" : "进任何游戏和房间都会自动用这个名字"}</small>
           </div>
         )}
         {!editing && <button className="me-edit tap" onClick={() => { setDraft(nick); setEditing(true); }} data-testid="me-name-edit">修改</button>}

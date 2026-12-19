@@ -786,7 +786,7 @@ function Game({
                   className="rr-ghost"
                   onClick={party ? undefined : () => void net.lobby({ type: "NEXT" })}
                 >
-                  {party ? "回派对房" : "回房间（改目标分 / 换人）"}
+                  {party ? "回房间" : "回房间（改目标分 / 换人）"}
                 </button>
               </div>
             ) : (

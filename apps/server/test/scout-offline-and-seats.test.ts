@@ -129,7 +129,7 @@ describe("马戏星探：房主管理与恢复权限",()=>{
   expect(room.snap(removed.token).mySeat).toBe(null);
   expect(room.file.players.length).toBe(2);
  });
- it("派对候场移出可回滚；进行中不能移出子座",()=>{
+ it("房间候场移出可回滚；进行中不能移出子座",()=>{
   const {room,players}=setup(3,true),other=players[1]!;
   const seat={code:room.code,game:"scout",...other};
   const pending=room.preparePartyKick(seat,false);

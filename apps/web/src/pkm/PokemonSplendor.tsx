@@ -161,7 +161,7 @@ function Waiting({ net, room, flash }: { net: PkmNet; room: PkmRoomSnapshot; fla
   }
   return <section className="pkm-waiting" data-testid="pkm-waiting">
     <article className="pkm-paper pkm-stack">
-      <div className="pkm-title-row"><span className="pkm-kicker">准备桌 · {room.party ? "派对子桌" : "普通房"}</span><b className="pkm-room-code">{room.code}</b></div>
+      <div className="pkm-title-row"><span className="pkm-kicker">准备桌 · {room.party ? "游戏子桌" : "普通房"}</span><b className="pkm-room-code">{room.code}</b></div>
       <h2>选定谁先出发</h2>
       <p>牌已摆好。两人起开局，最多四人。实体规则由最年轻的玩家先手，不必填写年龄。</p>
       {!room.party && <button type="button" className={btn} onClick={copy}>复制邀请链接</button>}
@@ -360,7 +360,7 @@ function Summary({ net, room, view, openDex, partyHost }: { net: PkmNet; room: P
       {!room.party && <a className={btn} href="/">回大厅</a>}
     </div>
     {!room.party && !host && <p className="pkm-paper-hint">房主可以原房号再开一局。</p>}
-    {room.party && <p className="pkm-paper-hint">{host ? "也可用顶栏返回派对，换一款游戏。" : "等派对房主决定要不要再来一局。"}</p>}
+    {room.party && <p className="pkm-paper-hint">{host ? "也可用顶栏返回房间，换一款游戏。" : "等房主决定要不要再来一局。"}</p>}
   </section>;
 }
 
@@ -415,7 +415,7 @@ function TakenOverPkmSeat({ room }: { room: PkmRoomSnapshot }) {
     <section className="pkm-paper pkm-waiting" aria-labelledby="pkm-taken-over-title">
       <h1 id="pkm-taken-over-title" ref={heading} tabIndex={-1}>本局座位已交给人机</h1>
       {room.party
-        ? <p>本局不能重新入座。你仍在派对里，下一局重新分座时可以继续玩。</p>
+        ? <p>本局不能重新入座。你仍在房间里，下一局重新分座时可以继续玩。</p>
         : <><p>刷新或换设备不能回到本局。等房主重开并移除托管人机后，可以用同一个房号重新入座。</p>
           <div className="pkm-button-row">
             <a className={primary} href={pkmHref(room.code)} onClick={() => forgetPkmSeat(room.code)}>重新尝试入座</a>
@@ -565,7 +565,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
       {waitingCode && props.partyLobby && <button type="button" className={btn} onClick={() => {
         close();
         props.partyLobby?.openMembers();
-      }}>派对成员与退席</button>}
+      }}>房间成员与退席</button>}
       {room?.mySeat && !room.party ? <button type="button" className={btn} onClick={() => setModal({ kind: "room-menu" })}>房间菜单</button>
         : !credentials && <a className={btn} href="/">回大厅</a>}
     </div>

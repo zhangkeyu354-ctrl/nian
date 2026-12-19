@@ -194,7 +194,7 @@ export function useCaNet(party?: CaCredentials) {
   });
   const move = (input: CaAction, from: CaTableStamp) => act({ type: "ACT", input }, from);
   const leave = () => tracked(async () => {
-    if (partyMode) return fail("请用派对栏返回。");
+    if (partyMode) return fail("请用房间顶栏返回。");
     const v = seen.current;
     if (!v) return fail("未连接房间。");
     const out = await ask(socket, E.leave, { code: v.code, version: v.version });

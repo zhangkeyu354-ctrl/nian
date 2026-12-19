@@ -350,7 +350,7 @@ export function Results({ view, mySeatId, name, replay, host, party, pending, ma
     {rows.length > 1 && <p className="ca-result-tie">总分相同，凭剩余自然标记判胜；仍相同就共享第一。其他同分并列显示。</p>}
     {openAchievements&&<button className="ca-achievement-brief" type="button" onClick={openAchievements}>查看本局普通成就 <Chevron right /></button>}
     <footer className="ca-result-footer">
-      {party ? <p>{host ? "可从上方派对栏返回，或从派对栏让同一批人再来一局。" : "可从上方派对栏返回，或等房主在派对栏开启下一局。"}</p>
+      {party ? <p>{host ? "可从上方房间顶栏返回，或从房间顶栏让同一批人再来一局。" : "可从上方房间顶栏返回，或等房主在房间顶栏开启下一局。"}</p>
         : host ? <button type="button" className="ca-primary" disabled={pending} onClick={replay}>
           {pending ? "正在返回候场" : "再来一局"}
         </button>

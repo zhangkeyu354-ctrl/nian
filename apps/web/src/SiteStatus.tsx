@@ -17,8 +17,8 @@ const WS_GAME: Record<string, string> = {
 const fmtBytes = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : (n / 1e3).toFixed(0) + " KB");
 const wsLabel = (ev: string) => {
   const [g, k] = ev.split(":");
-  if (g === "party") return `派对房${k ? `（${k}）` : ""}`;
-  if (g === "voice") return `派对语音信令${k ? `（${k}）` : ""}`;
+  if (g === "party") return `房间${k ? `（${k}）` : ""}`;
+  if (g === "voice") return `房间语音信令${k ? `（${k}）` : ""}`;
   const name = WS_GAME[g];
   return name ? name + (k && k !== "update" ? `（${k}）` : "") : ev;
 };
@@ -97,7 +97,7 @@ export function SiteStatus() {
                 ))
               )}
               <small>
-                {people !== null ? `房间里共 ${people} 人（同一个人同时在派对房、语音和游戏里只算 1 次），其中 ${active} 人所在的房间 30 分钟内有人操作过，算「正在玩」。` : ""}
+                {people !== null ? `房间里共 ${people} 人（同一个人同时在房间、语音和游戏里只算 1 次），其中 ${active} 人所在的房间 30 分钟内有人操作过，算「正在玩」。` : ""}
                 共 {online} 个页面连着服务器。挂着不动的页面不会挡住自动更新。一个人开两个页面会算 2 个。网站更新重启后，分钟数从重启时开始算。
               </small>
             </section>
@@ -116,11 +116,11 @@ export function SiteStatus() {
               {Object.entries(h.traffic.http as Record<string, number>).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
                 <p key={k}>{k}：{fmtBytes(v)}</p>
               ))}
-              <p><b>游戏与派对实时数据（压缩前）</b></p>
+              <p><b>游戏与房间实时数据（压缩前）</b></p>
               {(h.traffic.ws as Array<[string, [number, number]]>).length === 0 ? <p>还没有</p> : (h.traffic.ws as Array<[string, [number, number]]>).map(([k, [b, c]]) => (
                 <p key={k}>{wsLabel(k)}：{fmtBytes(b)} · {c} 条</p>
               ))}
-              <small>网页请求是实际发出的字节；实时数据按事件记录压缩前大小。派对语音音频走点对点连接，不经过本站；这里的 voice 项只有信令。网站每次更新重启都会从零开始算。</small>
+              <small>网页请求是实际发出的字节；实时数据按事件记录压缩前大小。房间语音音频走点对点连接，不经过本站；这里的 voice 项只有信令。网站每次更新重启都会从零开始算。</small>
             </section>
           )}
           <section className="status-card">

@@ -413,7 +413,7 @@ export function attachCriminalDance(io: Server, directory: string, opts: { maxRo
       const hs = r.hostSeat();
       const owner = hs >= 0 ? r.file.players[hs] : undefined;
       ensure(owner && !owner.bot && socket.data.hdRoom === r && socket.data.hdToken === req.token && r.me(req.token) === owner, "只有房主可以解散房间");
-      ensure(!opts.belongsToParty?.(r.code), "请先回到派对房");
+      ensure(!opts.belongsToParty?.(r.code), "请先回到房间");
       rmSync(join(directory, r.code + ".json"), { force: true });
       rooms.delete(r.code);
       reclaims.detachDissolvedRoom(r, E.dissolved);

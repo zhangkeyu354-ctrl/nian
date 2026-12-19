@@ -171,7 +171,7 @@ describe("宝可梦普通房", () => {
   });
 });
 
-describe("宝可梦派对子桌", () => {
+describe("宝可梦游戏子桌", () => {
   type PartyReply = { ok: boolean; error?: string; code: string; token: string; memberId: string; enter?: Seat };
   function entered(socket: Socket) {
     return new Promise<Seat>(resolve => socket.once("party:enter", resolve));
@@ -226,14 +226,14 @@ describe("宝可梦派对子桌", () => {
     if (newGuestSeat) expect((await status(next, newGuestSeat)).phase).toBe("playing");
   });
 
-  it("点击退席后如果房主先开局或已切换牌桌则保留派对成员；房主仍可带全桌返回", async () => {
+  it("点击退席后如果房主先开局或已切换牌桌则保留房间成员；房主仍可带全桌返回", async () => {
     const { party, dial } = await lab();
     const { h, g, host, guest, hSeat, gSeat } = await twoPlayerWaiting(dial);
     const hostAuth = { code: host.code, token: host.token };
     const guestAuth = { code: host.code, token: guest.token };
     okay(await move(h, hSeat, { type: "START", firstPlayerId: hSeat.playerId }));
     const locked = await ack(g, "party:leave", { ...guestAuth, pkmWaitingCode: hSeat.code });
-    expect(locked).toMatchObject({ ok: false, error: "本桌已开局或座位已变化，你没有离开派对房" });
+    expect(locked).toMatchObject({ ok: false, error: "本桌已开局或座位已变化，你没有离开房间" });
     expect((await status(g, gSeat)).phase).toBe("playing");
     expect(party.rooms.get(host.code)?.members.map(p => p.id)).toEqual([host.memberId, guest.memberId]);
     okay(await ack(h, "party:back", hostAuth));
@@ -243,12 +243,12 @@ describe("宝可梦派对子桌", () => {
     const [nextHost, nextGuest] = await Promise.all([newHost, newGuest]);
     expect(nextHost.code).not.toBe(hSeat.code);
     const stale = await ack(g, "party:leave", { ...guestAuth, pkmWaitingCode: hSeat.code });
-    expect(stale).toMatchObject({ ok: false, error: "原牌桌已变化，你没有离开派对房" });
+    expect(stale).toMatchObject({ ok: false, error: "原牌桌已变化，你没有离开房间" });
     expect((await status(g, nextGuest)).phase).toBe("waiting");
     expect(party.rooms.get(host.code)?.members.map(p => p.id)).toEqual([host.memberId, guest.memberId]);
   });
 
-  it("先候场、补人机、晚到真人座序稳定，真人同分按名次取派对积分", async () => {
+  it("先候场、补人机、晚到真人座序稳定，真人同分按名次取房间积分", async () => {
     const { pkm, party, dial, clock } = await lab();
     const h = await dial(), g = await dial();
     type PReply = { ok: boolean; error?: string; code: string; token: string; memberId: string; enter?: Seat };
@@ -368,7 +368,7 @@ describe("宝可梦局中挂机托管", () => {
     expect((await status(h, host)).kicked).toBe(true);
   });
 
-  it("派对子桌转托管不挪动原积分席，下一局正常重新发凭证", async () => {
+  it("游戏子桌转托管不挪动原积分席，下一局正常重新发凭证", async () => {
     const { pkm, party, dial, clock } = await lab();
     type PartyInfo = { ok: boolean; code: string; token: string; memberId: string; enter?: Seat };
     const entered = (socket: Socket) => new Promise<Seat>(resolve => socket.once("party:enter", resolve));
@@ -416,8 +416,8 @@ describe("宝可梦两端同版本的末轮回执", () => {
   it.each([
     ["普通房捕捉", false, 12, "capture"],
     ["普通房进化", false, 145, "evolve"],
-    ["派对子桌捕捉", true, 12, "capture"],
-    ["派对子桌进化", true, 145, "evolve"],
+    ["游戏子桌捕捉", true, 12, "capture"],
+    ["游戏子桌进化", true, 145, "evolve"],
     ["末步预订不向其他座位公开", false, 53, "reserve"],
   ] as const)("%s", async (_label, inParty, gameSeed, endKind) => {
     const { pkm, dial } = await lab(20, 120_000, gameSeed);

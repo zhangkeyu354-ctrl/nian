@@ -331,7 +331,7 @@ export function rrErrorText(e: unknown): { error: string; code: string } {
     RR_NEED_PLAYERS: "至少 2 人才能开始。",
     RR_BAD_TARGET: `目标分需在 ${MIN_TARGET}–${MAX_TARGET} 之间。`,
     RR_NOT_OVER: "这一局还没结束。",
-    RR_PARTY_REMATCH: "请用派对房的「同一批人再来」。",
+    RR_PARTY_REMATCH: "请用房间的「同一批人再来」。",
     RR_TOO_LATE: "这张图已经结束了。",
     TOO_MANY_ROOMS: "服务器上的房间太多了，请稍后再试。",
     BAD_ACTION: "操作无效。",

@@ -452,7 +452,7 @@ function Stage({room,sound}:{room:Conn;sound:boolean}){
     </div>}
     {lastRoundView?<button className="mc-primary" onClick={()=>setShowFinal(true)}>看整局结果 <Icon kind="arrow"/></button>:host&&v.phase==="score"?<button className="mc-primary" disabled={room.pending||!room.online||!settled} onClick={()=>act({type:"NEXT"})}>开下一幕 <Icon kind="arrow"/></button>
     :host&&v.phase==="over"&&!s.party?<button className="mc-primary" disabled={room.pending||!room.online} onClick={()=>act({type:"REMATCH"})}>原房号再来一局 <Icon kind="arrow"/></button>
-    :<small>{v.phase==="score"?(s.players.find(p=>p.id===s.hostId)?.connected?"等房主发下一轮":"房主暂离，回来后可开下一幕"):s.party?"可点上方「派对房」返回，再开始一局":"这桌演出已经结束"}</small>}
+    :<small>{v.phase==="score"?(s.players.find(p=>p.id===s.hostId)?.connected?"等房主发下一轮":"房主暂离，回来后可开下一幕"):s.party?"可点上方「房间」返回，再开始一局":"这桌演出已经结束"}</small>}
     {justEnded&&<div className="mc-curtain open" aria-hidden="true"><i/><i/></div>}
     {finalView&&<Confetti mine={me!==null&&winners(v.points).includes(me)}/>}
    </div>}
@@ -536,7 +536,7 @@ function ScoutInvite({code,party}:{code:string;party:boolean}) {
    }catch{/* Restricted clipboard: offer the same safe link for manual copying. */}
    finally{setCopying(false)}
   }
-  setStatus(item.kind==="link"?"无法自动复制，请手动复制":item.kind==="code"?"本机地址不能分享，请发送房号":"请使用派对房的邀请入口");
+  setStatus(item.kind==="link"?"无法自动复制，请手动复制":item.kind==="code"?"本机地址不能分享，请发送房号":"请使用房间的邀请入口");
   setManual(item);
  }
  return <div className="mc-invite">
@@ -548,9 +548,9 @@ function ScoutInvite({code,party}:{code:string;party:boolean}) {
    onClick={e=>{if(e.currentTarget===e.target)dismiss()}}>
    <article><header><h2>手动分享邀请</h2><button type="button" className="mc-flat" onClick={dismiss} autoFocus>关闭</button></header>
     <p>{manual.kind==="link"?"此浏览器不能自动复制。可以先选中文本，再用 Ctrl／⌘ + C 或手机长按复制。":
-        manual.kind==="code"?(party?"这个网址只在本机可用。请朋友用可访问的本站地址打开派对房，再输入下面的派对房号。":"这个网址只在本机可用。请朋友用可访问的本站地址打开，再在大厅输入下面的房号。"):
-        "当前页面没有可供分享的派对房号。请回派对房，通过那里的邀请入口发送给朋友。"}</p>
-    {manual.kind!=="party-help"&&<><label>{manual.kind==="link"?"入场链接":party?"派对房号":"房号"}
+        manual.kind==="code"?(party?"这个网址只在本机可用。请朋友用可访问的本站地址打开房间，再输入下面的房间号。":"这个网址只在本机可用。请朋友用可访问的本站地址打开，再在大厅输入下面的房号。"):
+        "当前页面没有可供分享的房间号。请回房间，通过那里的邀请入口发送给朋友。"}</p>
+    {manual.kind!=="party-help"&&<><label>{manual.kind==="link"?"入场链接":party?"房间号":"房号"}
       <input ref={value} type="text" readOnly autoComplete="off" value={manual.value}/></label>
       <button type="button" className="mc-primary" onClick={select}>选中文本</button></>}
    </article>

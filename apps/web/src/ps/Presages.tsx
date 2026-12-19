@@ -814,7 +814,7 @@ export function Presages(credentials: { code?: string; token?: string } = {}) {
         <div className="ps-lobby ps-kicked-page">
           <div className="ps-kicked-card" data-testid="ps-kicked">
             <h2>你已被移出本局</h2>
-            <p className="ps-sub">{credentials.code ? "这局结束后会自动回到派对房，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
+            <p className="ps-sub">{credentials.code ? "这局结束后会自动回到房间，语音不受影响。" : "你的座位已由人机接替，本局无法再操作。"}</p>
             {!credentials.code && <a className="ps-btn main" href="/?game=ps">回到奥秘小队大厅</a>}
           </div>
         </div>

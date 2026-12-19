@@ -159,7 +159,7 @@ export class TCRoom {
       if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         // 派对用新子桌逐局记分，不能覆盖同一子桌已经结束的赛果。
-        ensure(!partyManaged, "请用派对房的「同一批人再来」。");
+        ensure(!partyManaged, "请用房间的「同一批人再来」。");
         this.file.state = null;
         this.file.vote = null;
         this.file.kicked = [];
