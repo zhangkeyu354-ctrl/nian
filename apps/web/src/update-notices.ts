@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-19-un-tap", date: "2026-12-19", game: "UNO", title: "修复快速连点出牌", text: "快速连点几张牌时，现在只会出第一张，不会再看起来像全出掉了。" },
+  { id: "2026-12-19-un-tap-dev", dev: true, date: "2026-12-19", game: "UNO", title: "出牌连点锁（Claude）", text: "玩家反馈同色快速连点几张「有概率全出掉」。服务器已验证会拒绝（同版本连发只成功第一张，其余「还没轮到你」），问题在客户端：busy 是 state，连点时闭包里还是 false，每下都播飞牌动画+出牌音效并发请求，看起来像全出了。Uno.tsx playCard 改用 useRef 锁，请求结束（含异常）才释放。" },
   { id: "2026-12-19-owner-qr-dev", dev: true, date: "2026-12-19", game: "全站", title: "加群改为站长个人微信码（Claude）", text: "群满 200 人不能扫码进：加群弹窗换成 apps/web/public/assets/brand/wechat-owner.jpg（个人码不过期），删掉 GROUP_QR_EXPIRES 过期逻辑和旧群码图，文案改为先加站长微信再拉进群。" },
   { id: "2026-12-19-solo-ps", date: "2026-12-19", game: "全站", title: "人数筛选加入「1 人」 · 奥秘小队修复", text: "大厅人数筛选新增「1」：列出一个人也能开的游戏（自带单人模式或能加人机）。另外修复了奥秘小队回合结束后卡住的问题，如果还卡请刷新页面。" },
   { id: "2026-12-19-solo-dev", dev: true, date: "2026-12-19", game: "全站", title: "大厅「1 人」筛选（Claude）", text: "GameHall.tsx：PLAYER_STEPS 加 1；新增 SOLO_GAMES（有 ADD_BOT/单人模式的 33 款），players===1 时按名单筛选；不支持人机的猜词/画画/语音类不列。hall-filter.test.ts 加用例。新游戏支持人机时要加进 SOLO_GAMES。" },

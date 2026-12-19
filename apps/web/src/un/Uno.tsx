@@ -546,17 +546,21 @@ function Game({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: boo
   };
   const sevenZeroOn = v.rules.mode === "mercy" || v.rules.sevenZero;
   const myCount = v.hand.length;
+  // 出牌锁：用 ref 而不是 state，快速连点时第二下能立刻看到「正在出」，不会再播飞牌动画、也不会再发一次
+  const playing = useRef(false);
   const playCard = (c: Card, color?: Color, target?: number) => {
+    if (playing.current || busy) return;
+    playing.current = true;
     const uno = myCount === 2 && v.players[me]?.uno;
     const from = tapFrom.current, to = center(pileRef.current);
     if (from && to) pushFx([{ id: ++fxSeq, t: "fly", from, to, card: c, delay: 0, mine: true }]);
     unSound("play");
     setGhost(c.id);
     void (async () => {
-      if (busy) return;
       setBusy(true);
-      const err = await net.send({ type: "PLAY", id: c.id, color, target, uno: uno || undefined, version: snap.version } as UNClientCommand);
-      setBusy(false);
+      let err: string | null = "网络不稳，请再点一次";
+      try { err = await net.send({ type: "PLAY", id: c.id, color, target, uno: uno || undefined, version: snap.version } as UNClientCommand); }
+      finally { setBusy(false); playing.current = false; }
       if (err) { setGhost(null); toast(err, "warn", 2200); }
     })();
   };
