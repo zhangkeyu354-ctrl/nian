@@ -1,7 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
-  { id: "2026-12-19-entry-gate-dev", dev: true, date: "2026-12-19", game: "房间", title: "开房选房型页面修样式（Claude）", text: "PartyEntryGate 被全局按钮/单选样式覆盖：按钮深底深字看不见、单选圈巨大把文字挤到右边、提示贴着按钮。party-entry.css 末尾加 .party-shell 前缀的高优先级样式：22px 自绘单选、文字左对齐、主按钮深绿白字、只听按钮白底绿边、统一间距。" },
+  { id: "2026-12-19-entry-gate-dev", dev: true, date: "2026-12-19", game: "房间", title: "开房选房型页面修样式（Claude）", text: "PartyEntryGate 被全局按钮/单选样式覆盖：按钮深底深字看不见、单选圈巨大把文字挤到右边、提示贴着按钮。party-entry.css 末尾加 .party-shell 前缀的高优先级样式：22px 自绘单选、文字左对齐、主按钮深绿白字、只听按钮白底绿边、统一间距；第二轮精致化：暖光背景、卡片入场动画与顶部色条、选项加图标、右侧勾选、提示加底色。" },
   { id: "2026-12-19-un-tap", date: "2026-12-19", game: "UNO", title: "修复快速连点出牌", text: "快速连点几张牌时，现在只会出第一张，不会再看起来像全出掉了。" },
   { id: "2026-12-19-un-tap-dev", dev: true, date: "2026-12-19", game: "UNO", title: "出牌连点锁（Claude）", text: "玩家反馈同色快速连点几张「有概率全出掉」。服务器已验证会拒绝（同版本连发只成功第一张，其余「还没轮到你」），问题在客户端：busy 是 state，连点时闭包里还是 false，每下都播飞牌动画+出牌音效并发请求，看起来像全出了。Uno.tsx playCard 改用 useRef 锁，请求结束（含异常）才释放。" },
   { id: "2026-12-19-owner-qr-dev", dev: true, date: "2026-12-19", game: "全站", title: "加群改为站长个人微信码（Claude）", text: "群满 200 人不能扫码进：加群弹窗换成 apps/web/public/assets/brand/wechat-owner.jpg（个人码不过期），删掉 GROUP_QR_EXPIRES 过期逻辑和旧群码图，文案改为先加站长微信再拉进群。" },

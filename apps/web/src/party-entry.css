@@ -53,3 +53,24 @@
 .party-shell .party-entry-gate :is(>button,.party-voice-choices button):active{transform:translateY(2px);box-shadow:0 1px 0 #1f2e24}
 .party-shell .party-entry-gate .party-voice-choices{gap:.6rem}
 .party-shell .party-entry-gate>a{min-height:40px;color:#6b6254;text-decoration:none}
+
+/* 2026-12-19 精致化：暖光背景、卡片层次、图标选项、右侧勾选 */
+.party-shell .party-entry-screen{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:center;padding-block:clamp(1.5rem,8vh,4rem)}
+.party-shell .party-entry-screen::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60% 40% at 50% 18%,#6b4a2a55,transparent 70%),radial-gradient(50% 35% at 80% 90%,#3f5a4640,transparent 70%),linear-gradient(#1d1712,#120e0b)}
+.party-shell .party-entry-screen>h1{color:#e9dcc5;opacity:.75;font-size:.8rem;letter-spacing:.32em;text-align:center;margin-bottom:1rem}
+.party-shell .party-entry-gate{position:relative;overflow:hidden;gap:1rem;padding:1.6rem 1.25rem 1.1rem;border:1px solid #fff6;border-radius:1.6rem;background:linear-gradient(180deg,#fffcf5,#f8f1e3);box-shadow:0 1px 0 #fff inset,0 24px 60px #0008,0 4px 14px #0004;animation:entryIn .35s cubic-bezier(.2,.8,.2,1)}
+.party-shell .party-entry-gate::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#c8915a,#e9c58f,#3f5a46)}
+@keyframes entryIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.party-shell .party-entry-gate .entry-kicker{display:inline-flex;align-self:start;justify-self:start;padding:.2rem .6rem;border-radius:99px;background:#efe4cf;color:#7a5a33;font-size:.74rem;font-weight:700;letter-spacing:.08em}
+.party-shell .party-entry-gate h2{font-size:1.65rem;font-weight:800;color:#26211b}
+.party-shell .party-entry-gate label.entry-opt{position:relative;gap:.9rem;padding:.9rem 3rem .9rem .9rem;min-height:72px;border:1.5px solid #e6dccb;background:#fffdf8}
+.party-shell .party-entry-gate .entry-ico{flex:0 0 44px;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#f3ead9;color:#8a6a40;transition:background .15s,color .15s}
+.party-shell .party-entry-gate .entry-ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.party-shell .party-entry-gate label.entry-opt:has(:checked) .entry-ico{background:#3f5a46;color:#fff}
+.party-shell .party-entry-gate label.entry-opt input[type=radio]{position:absolute;right:1rem;top:50%;transform:translateY(-50%)}
+.party-shell .party-entry-gate label.entry-opt input[type=radio]:checked{background:#3f5a46 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/14px no-repeat}
+.party-shell .party-entry-gate .entry-hint{position:relative;padding:.65rem .8rem .65rem 2rem;border-radius:.8rem;background:#f1eadc;color:#625846}
+.party-shell .party-entry-gate .entry-hint::before{content:"i";position:absolute;left:.7rem;top:.72rem;width:16px;height:16px;border-radius:50%;background:#a58a62;color:#fff;font:700 11px/16px Georgia,serif;text-align:center}
+.party-shell .party-entry-gate>button,.party-shell .party-entry-gate .party-voice-choices button:first-child{background:linear-gradient(180deg,#4b6a53,#3a5341)}
+.party-shell .party-entry-gate>a{margin-top:-.25rem}
+.party-shell .party-entry-gate label.entry-opt:has(:checked){border-color:#3f5a46;background:#eef4ea;box-shadow:0 0 0 3px #3f5a461f}
