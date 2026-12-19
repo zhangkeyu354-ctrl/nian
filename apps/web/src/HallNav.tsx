@@ -30,7 +30,8 @@ export function HallNav() {
     document.addEventListener("visibilitychange", refresh);
     void refresh();
     const watcher = io({ autoConnect: false });
-    watcher.on("connect", () => { watcher.emit("party:public-watch"); void refresh(); });
+    const subscribe = () => { watcher.emit("party:public-watch"); void refresh(); };
+    watcher.on("connect", subscribe);
     watcher.on("party:public-changed", refresh);
     watcher.connect();
     const timer = setInterval(refresh, 30_000);
@@ -38,6 +39,7 @@ export function HallNav() {
       removeEventListener("popstate", pop);
       document.removeEventListener("visibilitychange", refresh);
       clearInterval(timer);
+      watcher.off("connect", subscribe); watcher.off("party:public-changed", refresh); watcher.disconnect();
     };
   }, [refresh]);
   const waiting = rooms?.filter(room => isWaiting(room) && room.occupied < room.capacity).length ?? 0;
