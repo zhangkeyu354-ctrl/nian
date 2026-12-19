@@ -1,3 +1,4 @@
+import { io } from "socket.io-client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GameHall, MyPage } from "./GameHall.tsx";
 import { PublicLobby, isWaiting, type Room } from "./PublicLobby.tsx";
@@ -9,24 +10,29 @@ const tabOf = (): Tab => { const v = new URLSearchParams(location.search).get("v
 export function HallNav() {
   const [tab, setTab] = useState<Tab>(tabOf);
   const [rooms, setRooms] = useState<Room[] | null>(null);
-  const fetching = useRef(false);
+  const fetching = useRef(false), pendingRefresh = useRef(false);
   const refresh = useCallback(async () => {
-    if (document.hidden || fetching.current) return;
+    if (document.hidden) return;
+    if (fetching.current) { pendingRefresh.current = true; return; }
     fetching.current = true;
     try {
-      const response = await fetch("/api/party/public", { cache: "no-store" });
-      if (response.ok) setRooms((await response.json()).rooms);
-    } catch {
-      setRooms(current => current ?? []);
-    } finally {
-      fetching.current = false;
-    }
+      do {
+        pendingRefresh.current = false;
+        const response = await fetch("/api/party/public", { cache: "no-store" });
+        if (response.ok) setRooms((await response.json()).rooms);
+      } while (pendingRefresh.current && !document.hidden);
+    } catch { setRooms(current => current ?? []); }
+    finally { fetching.current = false; }
   }, []);
   useEffect(() => {
     const pop = () => setTab(tabOf());
     addEventListener("popstate", pop);
     document.addEventListener("visibilitychange", refresh);
     void refresh();
+    const watcher = io({ autoConnect: false });
+    watcher.on("connect", () => { watcher.emit("party:public-watch"); void refresh(); });
+    watcher.on("party:public-changed", refresh);
+    watcher.connect();
     const timer = setInterval(refresh, 30_000);
     return () => {
       removeEventListener("popstate", pop);
