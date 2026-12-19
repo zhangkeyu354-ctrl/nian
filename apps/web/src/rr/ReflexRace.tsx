@@ -1,5 +1,5 @@
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RRView } from "../../../../packages/reflex-race/src/engine.ts";
 import type { RRRoomSnapshot } from "../../../../packages/shared/src/rr-protocol.ts";
 import { ObjectArt } from "./Objects.tsx";
@@ -247,6 +247,11 @@ function Score({ score, id }: { score: number; id: string }) {
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useRRRoom(code, { token });
   const snap = net.snap;
+  const normalGameRound = !token && snap?.stage === "game" && snap.view ? snap.round : null;
+  useLayoutEffect(() => {
+    // 普通房候场的页面滚动不应带进这一局。
+    if (normalGameRound !== null && window.scrollY !== 0) window.scrollTo(0, 0);
+  }, [code, normalGameRound]);
   if (!snap)
     return (
       <main className="rr-home">
