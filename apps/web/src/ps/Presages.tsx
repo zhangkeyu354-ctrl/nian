@@ -447,10 +447,14 @@ function Game({ room }: { room: ReturnType<typeof usePSRoom> }) {
     if (k && k !== lastKey.current) {
       lastKey.current = k;
       setFlash(v.lastTurn);
-      const t = setTimeout(() => setFlash(null), 2600);
-      return () => clearTimeout(t);
     }
   }, [v.lastTurn, v.turnNo, v.round]);
+  // 计时器只跟 flash 绑定：中途收到新快照（表情、连线、托管等）不会清掉它
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2600);
+    return () => clearTimeout(t);
+  }, [flash]);
   useTurnAlert(!!task);
   useEffect(() => {
     if (task) playCue("turn", true, true);
