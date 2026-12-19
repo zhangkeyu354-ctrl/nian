@@ -534,3 +534,11 @@
 .di-app input.di-copy-link{font-family:ui-monospace,monospace;font-size:13px}
 .di-invite-origin{display:grid;gap:5px;text-align:left;margin-top:10px;font-size:12px;color:var(--di-dim)}
 .di-invite-origin select{min-height:36px;font-size:14px;}
+
+
+/* 语音回座还未选时，短横屏给并排回放的整条控制留出空间。 */
+@media(min-width:741px) and (max-height:680px){
+ .party-shell.in-game:has(>.party-voice-choice-compact) .di-in-party .di-replay.pair-mode{
+  --di-album-canvas-height:clamp(100px,calc(var(--di-frame-height,100dvh) - 320px),410px)
+ }
+}
