@@ -11,6 +11,10 @@ const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platfo
 /** 能力检测代替 UA 拦截：iOS 14.3+ 的微信内置浏览器、安卓微信 XWeb 都有 getUserMedia + RTCPeerConnection */
 const preference = (key: string) => { try { return localStorage.getItem(key) === "1"; } catch { return false; } };
 const savePreference = (key: string, value: boolean) => { try { localStorage.setItem(key, value ? "1" : "0"); } catch {} };
+const detachSink = (sink?: HTMLAudioElement) => {
+  if (!sink) return;
+  sink.pause(); sink.srcObject = null; sink.remove();
+};
 const voiceSupported = () => typeof window.RTCPeerConnection === "function";
 
 export function usePartyVoice(socket: Socket | null, code: string, token: string, members: Member[]) {
@@ -48,7 +52,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     const p = peers.current.get(id); if (!p) return;
     if (p.timer) clearTimeout(p.timer);
     if (p.speakingTimer) clearInterval(p.speakingTimer);
-    p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.onconnectionstatechange = null; p.pc.close(); p.source?.disconnect(); p.analyser?.disconnect(); p.gain?.disconnect(); p.sink?.remove(); peers.current.delete(id);
+    p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.onconnectionstatechange = null; p.pc.close(); p.source?.disconnect(); p.analyser?.disconnect(); p.gain?.disconnect(); detachSink(p.sink); peers.current.delete(id);
     setPeerStates(prev => { const next = { ...prev }; delete next[id]; return next; });
     setSpeakingMembers(prev => { const next = { ...prev }; delete next[p.memberId]; return next; });
     setLevels(prev => { const next = { ...prev }; delete next[p.memberId]; return next; });
@@ -64,7 +68,13 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       peer.source?.disconnect(); peer.analyser?.disconnect(); peer.gain?.disconnect();
       if (!context.current) context.current = new AudioContext();
       const remote = e.streams[0] ?? new MediaStream([e.track]);
-      if (isIOS) { peer.sink?.remove(); const sink = document.createElement("audio"); sink.muted = true; sink.autoplay = true; sink.setAttribute("playsinline", ""); sink.srcObject = remote; sink.style.display = "none"; document.body.appendChild(sink); void sink.play().catch(() => undefined); peer.sink = sink; }
+      // Chromium can receive RTP yet never decode audio into Web Audio until a media
+      // element pulls the remote stream. The element is muted; GainNode remains the only audible output.
+      detachSink(peer.sink);
+      const sink = document.createElement("audio");
+      sink.muted = true; sink.autoplay = true; sink.setAttribute("playsinline", "");
+      sink.srcObject = remote; sink.style.display = "none"; document.body.appendChild(sink);
+      peer.sink = sink; void sink.play().catch(() => undefined);
       const source = context.current.createMediaStreamSource(remote); peer.source = source;
       const gain = context.current.createGain(); gain.gain.value = volumes.current[memberId] ?? 1; source.connect(gain).connect(context.current.destination); peer.gain = gain;
       const analyser = context.current.createAnalyser(); analyser.fftSize = 256; source.connect(analyser); peer.analyser = analyser;
