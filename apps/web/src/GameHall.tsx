@@ -106,9 +106,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
   return d >= 0 && d < 7 * DAY;
 }
 
-/** 微信群二维码（apps/web/public/assets/brand/wechat-group-2026-12-26.jpg）。微信群码 7 天过期：换新图时同时改这个日期（过期当天起自动不显示）。 */
-export const GROUP_QR_EXPIRES = "2026-12-26";
-const groupQrValid = (now = Date.now()) => now < Date.parse(GROUP_QR_EXPIRES + "T00:00:00+09:00");
+/** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
   { id: "ca", added: "2026-12-19", title: "卡斯卡迪亚之旅", min: 1, max: 4, tag: "策略 · 拼图", time: "30–45 分钟", blurb: "每次挑一块栖息地和一只动物，把山川拼成自己的保护地。基础标准或家庭玩法 1–4 人，启用扩展地块后可到 6 人。", art: img("/assets/hall/ca-card.webp"), bg: "#305744", fill: true, online: "/?game=ca", join: (code: string) => "/?game=ca&room=" + encodeURIComponent(code.toUpperCase()) },
@@ -641,10 +639,9 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           </button>
         </header>
         <div className="hall-group-body">
-          {groupQrValid() ? (
-            <>
-              <p>一起约局、提建议、第一时间知道新游戏。</p>
-              <img src="/assets/brand/wechat-group-2026-12-26.jpg" alt="微信群「再来一局」二维码" width={834} height={1279} loading="lazy" />
+          <>
+              <p>一起约局、提建议、第一时间知道新游戏。群已超过 200 人不能扫码进，<b>先加站长微信</b>，备注「再来一局」，我拉你进群。</p>
+              <img src="/assets/brand/wechat-owner.jpg" alt="站长微信二维码" width={888} height={896} loading="lazy" />
               <ol>
                 <li>
                   在电脑上看：直接用微信<b>扫一扫</b>
@@ -653,11 +650,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
                   在手机上看：<b>长按图片保存</b>，再打开微信「扫一扫」，点右下角从相册选这张图
                 </li>
               </ol>
-              <small>二维码 {Number(GROUP_QR_EXPIRES.slice(5, 7))} 月 {Number(GROUP_QR_EXPIRES.slice(8))} 日前有效，过期后我们会换新的。</small>
             </>
-          ) : (
-            <p>群二维码正在更新，过一会儿再来看看；也可以先点「反馈」留言。</p>
-          )}
         </div>
       </dialog>
 

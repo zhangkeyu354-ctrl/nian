@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-19-owner-qr-dev", dev: true, date: "2026-12-19", game: "全站", title: "加群改为站长个人微信码（Claude）", text: "群满 200 人不能扫码进：加群弹窗换成 apps/web/public/assets/brand/wechat-owner.jpg（个人码不过期），删掉 GROUP_QR_EXPIRES 过期逻辑和旧群码图，文案改为先加站长微信再拉进群。" },
   { id: "2026-12-19-solo-ps", date: "2026-12-19", game: "全站", title: "人数筛选加入「1 人」 · 奥秘小队修复", text: "大厅人数筛选新增「1」：列出一个人也能开的游戏（自带单人模式或能加人机）。另外修复了奥秘小队回合结束后卡住的问题，如果还卡请刷新页面。" },
   { id: "2026-12-19-solo-dev", dev: true, date: "2026-12-19", game: "全站", title: "大厅「1 人」筛选（Claude）", text: "GameHall.tsx：PLAYER_STEPS 加 1；新增 SOLO_GAMES（有 ADD_BOT/单人模式的 33 款），players===1 时按名单筛选；不支持人机的猜词/画画/语音类不列。hall-filter.test.ts 加用例。新游戏支持人机时要加进 SOLO_GAMES。" },
   { id: "2026-12-19-ps-fix-dev", dev: true, date: "2026-12-19", game: "奥秘小队", title: "回合结果条卡住（Claude 9b6c9f3）", text: "Presages.tsx：结果条 flash 的 2.6 秒计时器原本挂在 lastTurn 的 effect 上，展示期间收到新快照（表情、连线、托管投票）会清掉计时器且不再重开，结果条永久不消失、桌面停在上一回合。改为单独 effect 只依赖 flash。规则引擎无问题。" },
