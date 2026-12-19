@@ -366,6 +366,12 @@ button.wm-tile:active { transform: translateY(2px) scale(.96, 1.04); }
 .wm-drag.on { z-index: 6; cursor: grabbing; }
 .wm-drag.on .wm-tile { transform: translateY(-10px) scale(1.14) rotate(-4deg) !important; box-shadow: inset 0 calc(var(--w) * -.05) 0 var(--wm-face-2), 0 var(--d) 0 var(--wm-body), 0 calc(var(--d) + 12px) calc(var(--w) * .45) #3b3a3540; transition: transform .16s var(--wm-spring), box-shadow .16s; }
 .wm-drag-tip { color: var(--wm-dim); font-size: 11.5px; white-space: nowrap; }
+/* 窄屏让操作说明可换行，表情按钮保留原大小和次序。 */
+@media (max-width: 380px) {
+  .wm-hand-tools { min-width: 0; column-gap: 4px; }
+  .wm-drag-tip { min-width: 0; white-space: normal; }
+  .wm-emotes { flex: 0 0 auto; }
+}
 @media (max-width: 340px) { .wm-drag-tip { display: none; } }
 
 /* 三二胡：四个三字词 + 一个两字词，按词换行 */
