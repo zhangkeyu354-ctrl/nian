@@ -63,12 +63,16 @@ try {
     await tutorial.click();
   }
   for (const page of [host, guest, third]) await page.getByTestId("dd-room-code").waitFor();
-  await guest.getByTestId("dd-count-3").click();
+  const childHosts = [];
+  for (const page of [host, guest, third]) if (await page.getByTestId("dd-count-3").isVisible()) childHosts.push(page);
+  assert.equal(childHosts.length,1,"秒懂候场只有一个通过真实可见控件识别出的子桌房主");
+  const [childHost] = childHosts;
+  await childHost.getByTestId("dd-count-3").click();
   for (const page of [host, guest, third]) {
     const ready = page.getByRole("button",{name:"准备",exact:true});
     if(await ready.isVisible()) await ready.click();
   }
-  await guest.getByTestId("dd-start").click();
+  await childHost.getByTestId("dd-start").click();
   for (const page of [host, guest, third]) await page.locator(".dd-main").waitFor({ timeout: 20000 });
   await guest.locator(".party-back-mini").click();
   for (const page of [host, guest, third]) await page.locator(".party-lobby").waitFor({ timeout: 15000 });
