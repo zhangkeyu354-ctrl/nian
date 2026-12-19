@@ -123,3 +123,42 @@ it("马戏星探房间数满了时，同样腾掉没人连着、10 分钟没动�
   expect(c.ok).toBe(true);
   expect([...store.rooms.keys()].sort()).toEqual([b.code, c.code].sort());
 });
+
+it("情书：回到原座后立即再断线，重新等满九十秒才代出", async () => {
+  const dir = temp(), http = createServer(), io = new Server(http);
+  const { adapter, rooms } = attachLoveLetter(io, join(dir, "ll"), { maxRooms: 4, idleMs: 60_000 });
+  attachParty(io, join(dir, "party"), [adapter]);
+  await new Promise<void>(done => http.listen(0, "127.0.0.1", done));
+  const port = (http.address() as {port:number}).port, clients: Socket[] = [];
+  cleanup.push(async () => { clients.forEach(s => s.disconnect()); await new Promise<void>(done => io.close(() => done())); });
+  const connect = async () => {
+    const s = clientIo(`http://127.0.0.1:${port}`, {transports:["websocket"]});
+    clients.push(s); await new Promise<void>(done => s.once("connect",done)); return s;
+  };
+  const call = (s:Socket,event:string,req:object) => s.timeout(2500).emitWithAck(event,req);
+  const host=await connect(), guest=await connect();
+  const parent=await call(host,"party:create",{name:"房主"});
+  const member=await call(guest,"party:join",{code:parent.code,name:"玩家"});
+  expect((await call(host,"party:start",{code:parent.code,token:parent.token,game:"ll"})).ok).toBe(true);
+  const a=(await call(host,"party:sync",{code:parent.code,token:parent.token})).enter;
+  const b=(await call(guest,"party:sync",{code:parent.code,token:member.token})).enter;
+  const childHost=await connect(), childGuest=await connect(), room=rooms.get(a.code)!;
+  const joinedA=await call(childHost,"ll:join",{code:a.code,token:a.token});
+  const joinedB=await call(childGuest,"ll:join",{code:b.code,token:b.token});
+  expect(joinedA.snapshot.mySeat).toBe(0); expect(joinedB.snapshot.mySeat).toBe(1);
+  expect((await call(childHost,"ll:act",{code:a.code,token:a.token,version:joinedB.snapshot.version,action:{type:"START",starter:1}})).ok).toBe(true);
+  expect(room.actingSeat()).toBe(1);
+  const tick=room.tickOffline.bind(room), before=room.file.version;
+  room.tickOffline=()=>false; // Drive the scheduler deterministically; the joins/disconnects are real sockets.
+  const absent=async()=>{for(let i=0;i<120&&room.live(room.file.players[1]);i++)await wait(10);expect(room.live(room.file.players[1])).toBe(false);};
+  childGuest.disconnect(); await absent();
+  expect(tick(1000)).toBe(false); expect(room.awayWait()?.deadline).toBe(91_000);
+  const quick=await connect();
+  const rejoined=await call(quick,"ll:join",{code:b.code,token:b.token});
+  expect(rejoined.ok).toBe(true); expect(rejoined.snapshot.mySeat).toBe(1); expect(rejoined.snapshot.version).toBe(before);
+  expect(room.live(room.file.players[1])).toBe(true);
+  quick.disconnect(); await absent();
+  expect(tick(3250)).toBe(false); expect(room.awayWait()?.deadline).toBe(93_250);
+  expect(tick(91_000)).toBe(false); expect(room.file.version).toBe(before);
+  expect(tick(93_249)).toBe(false); expect(tick(93_250)).toBe(true); expect(room.file.version).toBe(before+1);
+});

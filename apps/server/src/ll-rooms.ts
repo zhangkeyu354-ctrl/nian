@@ -53,6 +53,12 @@ export class LoveLetterRoom{
   return true;
  }
  private awayClock:{key:string;seat:number;at:number}|null=null;
+ playerConnected(playerId:string){
+  this.connections.set(playerId,(this.connections.get(playerId)??0)+1);
+  // Clear the old absence immediately on an authenticated rejoin, even when the next disconnect beats the timer.
+  const waiting=this.awayClock;
+  if(waiting&&this.file.players[waiting.seat]?.id===playerId)this.awayClock=null;
+ }
  /** 轮到的真人离线太久（关了页面、退出了派对房），就按人机的打法替他走一步，免得整桌卡死。 */
  tickOffline(now=Date.now(),wait=LL_OFFLINE_MS){
   const seat=this.actingSeat(),p=this.file.players[seat];
@@ -242,7 +248,7 @@ export function attachLoveLetter(io:Server,dir:string,opts:{maxRooms:number;idle
   const connect=(r:LoveLetterRoom,p?:Player)=>{
    if(s.data.llRoom===r&&s.data.llToken===p?.token)return;
    leave();s.data.llRoom=r;s.data.llPlayerId=p?.id;s.data.llToken=p?.token;
-   if(p){r.connections.set(p.id,(r.connections.get(p.id)??0)+1);hostAway.delete(r.code+":"+p.id);}s.join(channel(r.code));
+   if(p){r.playerConnected(p.id);hostAway.delete(r.code+":"+p.id);}s.join(channel(r.code));
   };
   const listen=(name:string,act:(req:Record<string,unknown>)=>object)=>{
    s.on(name,(raw:unknown,ack:unknown)=>{
