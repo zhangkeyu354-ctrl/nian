@@ -56,7 +56,12 @@ try {
   await guest.locator(".party-launch").waitFor();
   await guest.waitForTimeout(350);
   await guest.screenshot({ path: resolve(out, "launch-360x740.png") });
-  for (const page of [host, guest, third]) await page.getByRole("button", {name:"我看懂了",exact:true}).click();
+  await host.locator(".party-people").waitFor({ state:"hidden" });
+  for (const page of [host, guest, third]) {
+    const tutorial = page.getByRole("button", {name:"我看懂了",exact:true});
+    await tutorial.click({ trial:true });
+    await tutorial.click();
+  }
   for (const page of [host, guest, third]) await page.getByTestId("dd-room-code").waitFor();
   await guest.getByTestId("dd-count-3").click();
   for (const page of [host, guest, third]) {

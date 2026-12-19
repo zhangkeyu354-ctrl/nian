@@ -394,7 +394,14 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     const onMember = (change: { action: "upsert" | "remove"; id?: string; index?: number; member?: Member }) => { const current = previous.current; if (!current) return; const members = [...current.members]; if (change.action === "remove") { const index = members.findIndex(m => m.id === change.id); if (index >= 0) members.splice(index, 1); } else if (change.member) { const index = members.findIndex(m => m.id === change.member!.id); if (index >= 0) members[index] = change.member; else members.splice(change.index ?? members.length, 0, change.member); } members.sort((a, b) => a.seat - b.seat); onUpdate({ ...current, members }); };
     const onLooking = (value: { game: string | null }) => setLooking(value.game);
     const onLaunch = (value: { game: string }) => { const card = document.querySelector(`[data-game="${value.game}"] .party-cover`)?.getBoundingClientRect(); const targetY = innerHeight / 2 - 100; setLaunch({ game: value.game, step: 1, x: card ? card.left + card.width / 2 - innerWidth / 2 : 0, y: card ? card.top + card.height / 2 - targetY : 100, scale: card ? Math.min(1, card.width / Math.min(350, innerWidth - 36)) : .7 }); setTimeout(() => setLaunch(current => current?.game === value.game ? { ...current, step: 0 } : current), 900); };
-    const onEnter = (value: Enter) => { setSelected(value.game); if (entryTimer.current) clearTimeout(entryTimer.current); entryTimer.current = window.setTimeout(() => { setEntry(value); setSpectating(""); setLaunch(null); }, 1150); };
+    const onEnter = (value: Enter) => {
+      setSelected(value.game);
+      // 选桌前的成员面板是大厅浮层，不应盖住下一桌入门或准备按钮。
+      setPeopleOpen(false);
+      setMemberMenu(null);
+      if (entryTimer.current) clearTimeout(entryTimer.current);
+      entryTimer.current = window.setTimeout(() => { setEntry(value); setSpectating(""); setLaunch(null); }, 1150);
+    };
     const onSpectate = (value: { message: string }) => { setSpectating(value.message); setEntry(null); if (entryTimer.current) clearTimeout(entryTimer.current); entryTimer.current = window.setTimeout(() => setLaunch(null), 1150); };
     const onKicked = () => { clearPartyCapture(); receiverConsent.current = null; voice.leave(); forgetPartyToken(joinedCode.current); if (entryTimer.current) clearTimeout(entryTimer.current); socket.disconnect(); setError("你已被房主移出房间"); setSnapshot(null); setEntry(null); setLaunch(null); };
     const onReplaced = () => { clearPartyCapture(); receiverConsent.current = null; voice.leave(); if (entryTimer.current) clearTimeout(entryTimer.current); socket.disconnect(); setError("此房间身份已在另一处打开"); setSnapshot(null); setEntry(null); setLaunch(null); };

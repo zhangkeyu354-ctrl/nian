@@ -70,7 +70,7 @@ for (const game of selected.length ? selected : games) {
     assert.notEqual(player(snapshot), null, `${game}: host is seated`);
     const blocked = await call(host, game === "hd" ? "hd:dissolve" : `room:dissolve:${game}`, { code: hostSeat.code, token: hostSeat.token });
     assert.equal(blocked.ok, false, `${game}: party game must not dissolve`);
-    assert.match(blocked.error, /派对房/, game);
+    assert.match(blocked.error, /房间/, game);
     let previous = ok(await call(old, event, { code: oldSeat.code, token: oldSeat.token }), game);
     if (active) {
       await startGame(game, host, hostSeat, old, oldSeat, snapshot);

@@ -26,7 +26,7 @@ try {
   assert.equal(before.stage, "game");
   const direct = await call(probe, "ma:claim", { code: oldSeat.code, name: " guest " });
   assert.equal(direct.ok, false);
-  assert.match(direct.error, /从派对房认领/);
+  assert.match(direct.error, /从房间认领/);
 
   // 2026-12-12：本人在线时不弹框；原设备离线后要明确选择「接回」，由房主确认
   assert.equal(ok(await call(newDevice, "party:join", { code: party.code, name: " guest " })).nameTaken, "guest");

@@ -26,7 +26,7 @@ try {
 
   // 同名：先问本人，不给任何人弹框
   await newPage.goto(roomUrl);
-  const choice = newPage.getByRole("alertdialog").filter({ hasText: "派对房里已经有「guest」了" });
+  const choice = newPage.getByRole("alertdialog").filter({ hasText: "房间里已经有「guest」了" });
   await choice.waitFor();
   await choice.getByRole("button", { name: /那就是我/ }).tap();
   await newPage.getByRole("alert").filter({ hasText: "正在线上" }).waitFor();
@@ -37,7 +37,7 @@ try {
   // 原设备离线后接回，由房主确认
   await oldPage.close();
   await newPage.waitForTimeout(1500);
-  await newPage.getByRole("button", { name: "加入派对房" }).tap();
+  await newPage.getByRole("button", { name: "加入房间" }).tap();
   await choice.getByRole("button", { name: /那就是我/ }).tap();
   await newPage.getByRole("status").filter({ hasText: "等待房主确认是你本人" }).waitFor();
   const dialog = hostPage.getByRole("alertdialog");
