@@ -28,7 +28,7 @@ try {
   await guest.locator(".party-voice-backdrop").click({ position: { x: 5, y: 5 } });
   for (const page of [host, guest]) assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   for (const page of [host, guest]) {
-    const overlap = await page.evaluate(() => { const a = document.querySelector('.party-code-button')!.getBoundingClientRect(), b = document.querySelector('.party-people-toggle')!.getBoundingClientRect(), c = document.querySelector('.party-voice-trigger')!.getBoundingClientRect(); return a.right > b.left || b.right > c.left; });
+    const overlap = await page.evaluate(() => { const a = document.querySelector('.party-code-button, .party-home')!.getBoundingClientRect(), b = document.querySelector('.party-people-toggle')!.getBoundingClientRect(), c = document.querySelector('.party-voice-trigger')!.getBoundingClientRect(); return a.right > b.left || b.right > c.left; });
     assert.equal(overlap, false, "party header controls must not overlap");
   }
   await host.getByRole("button", { name: /成员 4\/4/ }).click();
@@ -45,6 +45,8 @@ try {
   await fourth.getByText("你已被房主移出派对房").waitFor();
   assert.equal(await fourth.evaluate(room => localStorage.getItem("party:" + room), code), null, "kicked member credential must be removed");
   await guest.reload(); await guest.locator(".party-lobby").waitFor();
+  assert.equal(await guest.evaluate(() => (window as any).__partyVoicePeers?.size), 0);
+  await guest.locator(".party-voice-choice-inline").getByRole("button", { name: "闭麦加入（只听）", exact: true }).click();
   await guest.waitForFunction(() => (window as any).__partyVoicePeers?.size === 2, undefined, { timeout: 20000 });
   await guest.locator(".party-games button").filter({ hasText: "秒懂" }).click();
   await guest.locator(".party-detail").waitFor();
@@ -57,7 +59,9 @@ try {
   for (const page of [host, guest, third]) await page.locator(".dd-main").waitFor({ timeout: 20000 });
   await guest.getByRole("button", { name: "回派对房", exact: true }).first().click();
   for (const page of [host, guest, third]) await page.locator(".party-lobby").waitFor({ timeout: 15000 });
-  await fourth.reload(); await fourth.locator(".party-lobby").waitFor({ timeout: 15000 });
+  await fourth.reload();
+  await fourth.getByRole("button", { name: "闭麦加入（只听）", exact: true }).click();
+  await fourth.locator(".party-lobby").waitFor({ timeout: 15000 });
   await guest.getByRole("button", { name: /成员 4\/4/ }).waitFor();
   const replacement = await contexts[3].newPage();
   await replacement.goto(base + "/?party=" + code);

@@ -191,7 +191,7 @@ it("lists only opted-in online parties and limits settings to the host", async (
   expect(store.listPublic()).toEqual([]);
   expect((await emit(b, "party:settings", { code: first.code, token: second.token, publicRoom: true, mode: "text", description: "文字房" })).ok).toBe(false);
   expect((await emit(a, "party:settings", { code: first.code, token: first.token, publicRoom: true, mode: "text", description: "文字房" })).ok).toBe(true);
-  expect(store.listPublic()).toEqual([{ code: first.code, description: "文字房", mode: "text", online: 2, occupied: 2, capacity: 10, status: "LOBBY", game: null }]);
+  expect(store.listPublic()).toEqual([{ code: first.code, description: "文字房", mode: "text", modeVersion: 1, online: 2, occupied: 2, capacity: 10, status: "LOBBY", game: null }]);
   const recovered = new PartyStore(store.directory, store.adapters);
   expect(recovered.get(first.code)).toMatchObject({ publicRoom: true, description: "文字房", mode: "text" });
   expect(recovered.listPublic()).toEqual([]);

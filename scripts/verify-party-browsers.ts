@@ -173,14 +173,14 @@ try {
   await bVoice.getByRole("button", { name: "挂断" }).click();
   await a.locator(".party-voice-trigger").click();
   await aVoice.getByRole("button", { name: "挂断" }).click();
-  await aVoice.getByRole("button", { name: "开启麦克风" }).click();
+  await aVoice.getByRole("button", { name: "开麦加入", exact: true }).click();
   const iceUrl = "**/api/voice/ice";
   let releaseIce!: () => void;
   const blockedIce = new Promise<void>(resolve => { releaseIce = resolve; });
   await b.route(iceUrl, async route => { await blockedIce; await route.continue(); }, { times: 1 });
   await Promise.all([
     b.waitForRequest(iceUrl, { timeout: 5000 }),
-    bVoice.getByRole("button", { name: "开启麦克风" }).click(),
+    bVoice.getByRole("button", { name: "开麦加入", exact: true }).click(),
   ]);
   await bVoice.getByRole("button", { name: "挂断" }).click();
   const iceResponse = b.waitForResponse(response => response.url().endsWith("/api/voice/ice"));
@@ -189,7 +189,7 @@ try {
   // Give the delayed join response time to reach the other peer, if it was sent.
   await a.waitForTimeout(600);
   assert.equal(await a.evaluate(() => (window as any).__partyVoicePeers.size), 0, "挂断后，未完成的语音加入不得让对端收到新成员");
-  await bVoice.getByRole("button", { name: "开启麦克风" }).click();
+  await bVoice.getByRole("button", { name: "开麦加入", exact: true }).click();
   await Promise.all([connectedVoice(a), connectedVoice(b)]);
   for (const page of [a, b]) await page.locator(".party-voice-backdrop").click({ position: { x: 5, y: 5 } });
   await b.locator(".party-voice-trigger").click();
@@ -211,7 +211,7 @@ try {
     const state = await b.evaluate(() => ({
       reconnecting: !!document.querySelector(".party-reconnecting"),
       header: document.querySelector(".party-voice-trigger")?.textContent,
-      muted: localStorage.getItem("party-voice-muted"),
+      micRecoveryHint: !!sessionStorage.getItem("party:mic-recovery"),
       peers: Array.from((window as any).__partyVoicePeers.values(), (value: any) => value.pc.connectionState),
     }));
     throw Error(`信令恢复失败 ${JSON.stringify(state)}`, { cause: error });

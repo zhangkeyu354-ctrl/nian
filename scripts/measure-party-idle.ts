@@ -21,10 +21,10 @@ try {
     clients.push(socket);
     socket.connect();
     await new Promise<void>(resolve => socket.once("connect", resolve));
-    const joined = await socket.timeout(8000).emitWithAck(n ? "party:join" : "party:create", n ? { code, name: `测量${n + 1}` } : { name: "测量1" }) as { ok: boolean; code: string; token: string };
+    const joined = await socket.timeout(8000).emitWithAck(n ? "party:join" : "party:create", n ? { code, name: `测量${n + 1}` } : { name: "测量1", mode: "voice" }) as { ok: boolean; code: string; token: string; snapshot: { modeVersion: number } };
     if (!joined.ok) throw Error("party join failed");
     code = joined.code;
-    const voice = await socket.timeout(8000).emitWithAck("voice:join", { code, token: joined.token }) as { ok: boolean };
+    const voice = await socket.timeout(8000).emitWithAck("voice:join", { code, token: joined.token, modeVersion: joined.snapshot.modeVersion }) as { ok: boolean };
     if (!voice.ok) throw Error("voice join failed");
   }
   setupWireBytes = inboundWireBytes; setupPackets = inboundPackets;
