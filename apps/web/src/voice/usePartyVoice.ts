@@ -90,7 +90,17 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   }, [refreshAudioLock]);
   const unlockAudio = useCallback(() => {
     // Do not await anything before calling both APIs: iOS may revoke activation.
-    try { resumePlayback(ensureAudio()); } catch { setAudioLocked(true); }
+    try {
+      const c = ensureAudio();
+      if (c.state !== "running" || resumeDenied.current ||
+        [...peers.current.values()].some(p => p.sinkBlocked)) {
+        // Keep an already-visible retry until the graph AND every extant sink
+        // finish this attempt (resume() can finish before a delayed play()).
+        resumeDenied.current = true;
+        peers.current.forEach(p => { if (p.sink) p.sinkBlocked = true; });
+      }
+      resumePlayback(c);
+    } catch { setAudioLocked(true); }
     peers.current.forEach(playRemote);
   }, [ensureAudio, playRemote, resumePlayback]);
   const closePeer = useCallback((id: string) => {
@@ -226,14 +236,14 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       track.addEventListener("ended", () => {
         if (stream.current !== microphone) return;
         releaseMicrophone();
-        setListenOnly(true); setMicError("NotReadableError"); setLocalLevel(0); setSpeaking(false);
+        setListenOnly(true); setMicError("TrackEnded"); setLocalLevel(0); setSpeaking(false);
       }, { once: true });
       // The user explicitly chose "开启麦克风"; only that choice changes the track.
       mutedRef.current = false; setMuted(false);
       applyTrack(); setListenOnly(false);
-    } catch {
+    } catch (error) {
       if (!current()) return;
-      releaseMicrophone(); setMicError("NotReadableError"); setListenOnly(true);
+      releaseMicrophone(); setMicError(error instanceof Error ? error.name : "Error"); setListenOnly(true);
     } finally {
       if (current()) { capturing.current = null; setMicPending(false); }
     }
