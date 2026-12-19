@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { requestPartyMic, type MicIntent } from "./party-mic-intent.ts";
 import type { Socket } from "socket.io-client";
 
-type Peer = { pc: RTCPeerConnection; memberId: string; audio?: RTCRtpTransceiver; sink?: HTMLAudioElement; source?: MediaStreamAudioSourceNode; gain?: GainNode; analyser?: AnalyserNode; speakingTimer?: number; retries: number; timer?: number; candidates: RTCIceCandidateInit[] };
+type Peer = { pc: RTCPeerConnection; memberId: string; audio?: RTCRtpTransceiver; sink?: HTMLAudioElement; sinkBlocked?: boolean; playAttempt?: number; source?: MediaStreamAudioSourceNode; gain?: GainNode; analyser?: AnalyserNode; speakingTimer?: number; retries: number; timer?: number; candidates: RTCIceCandidateInit[] };
 type Signal = { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 type Member = { id: string; name: string };
 
@@ -48,16 +48,61 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   useEffect(() => { (window as Window & { __partyVoicePeers?: Map<string, Peer> }).__partyVoicePeers = peers.current; }, []);
   const applyTrack = useCallback(() => { stream.current?.getAudioTracks().forEach(t => { t.enabled = !mutedRef.current && (!pttRef.current || held.current); }); }, []);
   const emitSignal = useCallback((to: string, data: Signal) => socket?.emit("voice:signal", { to, data }), [socket]);
+  // An element and its graph are independent autoplay gates. One success must not
+  // clear another element's failure; an abandoned track must not resurrect a lock.
+  const resumeSequence = useRef(0);
+  const resumeDenied = useRef(false);
+  const refreshAudioLock = useCallback(() => {
+    const c = context.current;
+    setAudioLocked(!!c && (c.state !== "running" || resumeDenied.current ||
+      [...peers.current.values()].some(peer => peer.sinkBlocked)));
+  }, []);
+  const ensureAudio = useCallback(() => {
+    if (!context.current) {
+      const c = new AudioContext();
+      context.current = c;
+      c.onstatechange = () => { if (context.current === c) refreshAudioLock(); };
+    }
+    return context.current;
+  }, [refreshAudioLock]);
+  const playRemote = useCallback((peer: Peer) => {
+    const sink = peer.sink;
+    if (!sink) return;
+    const attempt = peer.playAttempt = (peer.playAttempt ?? 0) + 1;
+    const finish = (failed: boolean) => {
+      if (peer.sink !== sink || peer.playAttempt !== attempt) return;
+      peer.sinkBlocked = failed; refreshAudioLock();
+    };
+    try { void Promise.resolve(sink.play()).then(() => finish(false), () => finish(true)); }
+    catch { finish(true); }
+  }, [refreshAudioLock]);
+  const resumePlayback = useCallback((c: AudioContext) => {
+    const sequence = ++resumeSequence.current;
+    const finish = (failed: boolean) => {
+      if (context.current !== c || sequence !== resumeSequence.current) return;
+      resumeDenied.current = failed; refreshAudioLock();
+    };
+    // Some implementations leave resume() pending until a gesture: publish the
+    // current state immediately, without waiting for its promise.
+    refreshAudioLock();
+    try { void Promise.resolve(c.resume()).then(() => finish(false), () => finish(true)); }
+    catch { finish(true); }
+  }, [refreshAudioLock]);
+  const unlockAudio = useCallback(() => {
+    // Do not await anything before calling both APIs: iOS may revoke activation.
+    try { resumePlayback(ensureAudio()); } catch { setAudioLocked(true); }
+    peers.current.forEach(playRemote);
+  }, [ensureAudio, playRemote, resumePlayback]);
   const closePeer = useCallback((id: string) => {
     const p = peers.current.get(id); if (!p) return;
     if (p.timer) clearTimeout(p.timer);
     if (p.speakingTimer) clearInterval(p.speakingTimer);
-    p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.onconnectionstatechange = null; p.pc.close(); p.source?.disconnect(); p.analyser?.disconnect(); p.gain?.disconnect(); detachSink(p.sink); peers.current.delete(id);
+    p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.onconnectionstatechange = null; p.pc.close(); p.source?.disconnect(); p.analyser?.disconnect(); p.gain?.disconnect(); detachSink(p.sink); p.sink = undefined; peers.current.delete(id); refreshAudioLock();
     setPeerStates(prev => { const next = { ...prev }; delete next[id]; return next; });
     setSpeakingMembers(prev => { const next = { ...prev }; delete next[p.memberId]; return next; });
     setLevels(prev => { const next = { ...prev }; delete next[p.memberId]; return next; });
     setRoutes(prev => { const next = { ...prev }; delete next[p.memberId]; return next; });
-  }, []);
+  }, [refreshAudioLock]);
   const makePeer = useCallback((peerId: string, memberId: string) => {
     const existing = peers.current.get(peerId); if (existing) return existing.pc;
     const pc = new RTCPeerConnection({ iceServers: ice.current });
@@ -66,7 +111,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     pc.ontrack = e => {
       if (peer.speakingTimer) clearInterval(peer.speakingTimer);
       peer.source?.disconnect(); peer.analyser?.disconnect(); peer.gain?.disconnect();
-      if (!context.current) context.current = new AudioContext();
+      const audio = ensureAudio();
       const remote = e.streams[0] ?? new MediaStream([e.track]);
       // Chromium can receive RTP yet never decode audio into Web Audio until a media
       // element pulls the remote stream. The element is muted; GainNode remains the only audible output.
@@ -74,14 +119,13 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       const sink = document.createElement("audio");
       sink.muted = true; sink.autoplay = true; sink.setAttribute("playsinline", "");
       sink.srcObject = remote; sink.style.display = "none"; document.body.appendChild(sink);
-      peer.sink = sink; void sink.play().catch(() => undefined);
-      const source = context.current.createMediaStreamSource(remote); peer.source = source;
-      const gain = context.current.createGain(); gain.gain.value = volumes.current[memberId] ?? 1; source.connect(gain).connect(context.current.destination); peer.gain = gain;
-      const analyser = context.current.createAnalyser(); analyser.fftSize = 256; source.connect(analyser); peer.analyser = analyser;
+      peer.sink = sink; peer.sinkBlocked = false; playRemote(peer);
+      const source = audio.createMediaStreamSource(remote); peer.source = source;
+      const gain = audio.createGain(); gain.gain.value = volumes.current[memberId] ?? 1; source.connect(gain).connect(audio.destination); peer.gain = gain;
+      const analyser = audio.createAnalyser(); analyser.fftSize = 256; source.connect(analyser); peer.analyser = analyser;
       const buffer = new Uint8Array(analyser.fftSize);
       peer.speakingTimer = window.setInterval(() => { analyser.getByteTimeDomainData(buffer); const level = Math.min(1, Math.sqrt(buffer.reduce((sum, value) => sum + (value - 128) ** 2, 0) / buffer.length) / 32); setLevels(prev => Math.abs((prev[memberId] ?? 0) - level) < .04 ? prev : { ...prev, [memberId]: level }); setSpeakingMembers(prev => prev[memberId] === (level > .13) ? prev : { ...prev, [memberId]: level > .13 }); }, 100);
-      const audio = context.current;
-      void audio.resume().then(() => { if (audio === context.current) setAudioLocked(audio.state !== "running"); }).catch(() => { if (audio === context.current) setAudioLocked(true); });
+      resumePlayback(audio);
     };
     pc.onconnectionstatechange = () => {
       setPeerStates(prev => ({ ...prev, [peerId]: pc.connectionState }));
@@ -114,7 +158,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       }
     };
     return pc;
-  }, [closePeer, emitSignal]);
+  }, [ensureAudio, playRemote, resumePlayback, emitSignal]);
   // Negotiate a two-way audio m-line even with no capture track. The caller
   // allocates it; the answerer adopts the transceiver created by the offer.
   // This avoids a duplicate m-line and lets the listener start sending later
@@ -206,7 +250,8 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     capturing.current?.cancel(); capturing.current = null; setMicPending(false);
     peers.current.forEach((_, id) => closePeer(id));
     stream.current?.getTracks().forEach(t => t.stop()); stream.current = null;
-    const audio = context.current; context.current = null;
+    const audio = context.current; context.current = null; resumeDenied.current = false;
+    if (audio) audio.onstatechange = null;
     if (audio && audio.state !== "closed") void audio.close().catch(() => {});
     setStatus("off"); setListenOnly(false); setMicError(""); setAudioLocked(false); setLocalLevel(0); setSpeaking(false);
   }, [socket, closePeer]);
@@ -281,23 +326,21 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   useEffect(() => {
     const onVisible = () => {
       if (document.hidden || !active.current) return;
-      const audio = context.current;
-      if (audio && audio.state !== "running") void audio.resume().then(() => setAudioLocked(audio.state !== "running")).catch(() => setAudioLocked(true));
-      peers.current.forEach(peer => { void peer.sink?.play().catch(() => {}); });
+      if (context.current) unlockAudio();
       // Do not request microphone permission again on foreground/reconnect.
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onVisible);
     return () => { document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("pageshow", onVisible); };
-  }, []);
+  }, [unlockAudio]);
   useEffect(() => {
     if (!stream.current || !active.current) return;
-    const audioContext = context.current ??= new AudioContext();
+    const audioContext = ensureAudio();
     const source = audioContext.createMediaStreamSource(stream.current), analyser = audioContext.createAnalyser(); analyser.fftSize = 256; source.connect(analyser);
     const buffer = new Uint8Array(analyser.fftSize);
     const timer = window.setInterval(() => { analyser.getByteTimeDomainData(buffer); const level = Math.min(1, Math.sqrt(buffer.reduce((sum, x) => sum + (x - 128) ** 2, 0) / buffer.length) / 32); setLocalLevel(previous => Math.abs(previous - level) < .04 ? previous : level); setSpeaking(previous => previous === (level > .13) ? previous : level > .13); }, 100);
     return () => { clearInterval(timer); source.disconnect(); analyser.disconnect(); };
-  }, [status, listenOnly, muted]);
+  }, [status, listenOnly, muted, ensureAudio]);
   const setMute = (value: boolean) => { if (value) releaseMicrophone(); else startMicrophone(); };
   const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); savePreference("party-voice-ptt", value); if (value) releaseMicrophone(); else applyTrack(); };
   const hold = (value: boolean) => {
@@ -311,17 +354,5 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     return () => window.removeEventListener("blur", stopHeld);
   }, [releaseMicrophone]);
   const volume = (memberId: string, amount: number) => { const value = Math.max(0, Math.min(1.5, amount)); volumes.current[memberId] = value; for (const peer of peers.current.values()) if (peer.memberId === memberId && peer.gain) peer.gain.gain.value = value; };
-  useEffect(() => {
-    const unlock = () => { const c = context.current; if (c && c.state !== "running") void c.resume().then(() => setAudioLocked(c.state !== "running")); peers.current.forEach(p => { void p.sink?.play().catch(() => undefined); }); };
-    window.addEventListener("pointerdown", unlock, true); window.addEventListener("touchend", unlock, true);
-    return () => { window.removeEventListener("pointerdown", unlock, true); window.removeEventListener("touchend", unlock, true); };
-  }, []);
-  const unlockAudio = useCallback(() => {
-    try {
-      const audio = context.current ??= new AudioContext();
-      void audio.resume().then(() => { if (audio === context.current) setAudioLocked(audio.state !== "running"); }).catch(() => { if (audio === context.current) setAudioLocked(true); });
-      peers.current.forEach(p => { void p.sink?.play().catch(() => undefined); });
-    } catch { setAudioLocked(true); }
-  }, []);
   return { status, muted, pushToTalk, listenOnly, micPending, speaking, speakingMembers, levels, localLevel, peerStates, routes, retry: () => recover.current(), connectionFor: (memberId: string) => [...peers.current.entries()].find(([, peer]) => peer.memberId === memberId)?.[1].pc.connectionState, join, startMicrophone, leave, setMute, setPtt, hold, volume, unsupported, audioLocked, unlockAudio, micError, inWeChat, isIOS, getStream: () => stream.current };
 }

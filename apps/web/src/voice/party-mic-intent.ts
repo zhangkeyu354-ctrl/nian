@@ -15,6 +15,20 @@ export function requestPartyMic(): MicIntent {
     if (cancelled) { stream.getTracks().forEach(t=>t.stop()); return { stream: null }; }
     held = stream; stream.getAudioTracks().forEach(t=>{ t.enabled=false; });
     return { stream };
-  }, e => ({stream:null, error:e instanceof Error ? e.name : "Error"}));
+  }, e => ({stream:null, error:e && typeof e.name === "string" ? e.name : "Error"}));
   return { result, cancel() { cancelled=true; held?.getTracks().forEach(t=>t.stop()); held=null; } };
+}
+
+/** Permission settings do not help when a different app owns the capture device. */
+export function micFailureHint(name: string, wechat: boolean, ios: boolean): string {
+  switch (name) {
+    case "NotAllowedError": case "SecurityError":
+      return wechat && ios ? "没拿到麦克风，现在只能听。去 iPhone「设置 → 微信 → 麦克风」打开，回来点「重试开麦」。"
+        : wechat ? "没拿到麦克风，现在只能听。请在弹窗里允许微信使用麦克风，或到手机设置里给微信打开麦克风权限。"
+        : "未取得麦克风权限，当前只能听。请在浏览器里允许麦克风后重试。";
+    case "NotReadableError": case "AbortError": case "TrackStartError":
+      return "麦克风正被其他应用占用（比如微信通话），先挂断或改用只听";
+    case "NotFoundError": return "没有找到麦克风";
+    default: return "麦克风暂时不可用，现在可以继续只听。";
+  }
 }
