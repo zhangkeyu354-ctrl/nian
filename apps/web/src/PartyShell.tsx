@@ -177,6 +177,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   // Live-document consent can restore receive-only after a short disconnect, not after a fresh entry.
   const receiverConsent = useRef<{ code: string; modeVersion: number } | null>(null);
   const [voiceNotice, setVoiceNotice] = useState(false), [voiceOfferHidden, setVoiceOfferHidden] = useState(false);
+  const [resumedVoiceOffer, setResumedVoiceOffer] = useState<{ room: string; table: string; modeVersion: number } | null>(null);
   const [peerModes,setPeerModes] = useState<Record<string,"speaking"|"muted"|"listening">>({});
 
   const discardMic = () => { pendingMic.current?.cancel(); pendingMic.current = null; };
@@ -262,8 +263,9 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       let retryCreate = false;
       const connection = socket.id;
       try {
-      const route = new URLSearchParams(location.search).get("party")?.toUpperCase() ?? "";
-      const stamp = new URLSearchParams(location.search).get("t") ?? "";
+      const params = new URLSearchParams(location.search);
+      const route = params.get("party")?.toUpperCase() ?? "";
+      const stamp = params.get("t") ?? "";
       const created = route === "NEW" ? createdPartyFor(stamp) : null;
       const target = route === "NEW" ? (created && partyToken(created) ? created : "") : route;
       const prior = target ? partyToken(target) : null;
@@ -320,10 +322,17 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       if (route === "NEW" && !target) rememberCreatedParty(stamp, result.code);
       const joinedName = result.snapshot.members.find(m => m.id === result.memberId)?.name ?? displayName;
       savePartyName(joinedName);
+      const firstJoinInDocument = !joinedMemberId.current;
       joinedCode.current = result.code;
       joinedMemberId.current = result.memberId;
       const seen = modeSeen.current;
       const next = seen?.code === result.code && seen.modeVersion > result.snapshot.modeVersion ? { ...result.snapshot, mode:seen.mode, modeVersion:seen.modeVersion } : result.snapshot;
+      // 仅缩短从已认证的同一子桌链接回座时的提示，不替玩家选语音。
+      if (firstJoinInDocument && route !== "NEW" && !params.has("invite") && !choice && prior === result.token &&
+          !seen && next.mode === "voice" && next.status.type === "IN_GAME" && result.enter &&
+          params.get("room")?.toUpperCase() === result.enter.code.toUpperCase()) {
+        setResumedVoiceOffer({ room: next.code, table: result.enter.code, modeVersion: next.modeVersion });
+      }
       if (next.mode === "text" || (seen?.code === next.code && seen.modeVersion !== next.modeVersion)) clearPartyCapture();
       if (choice?.mode === "voice" && entryChoice.current === choice && next.mode === "voice" && (!target || choice.modeVersion === next.modeVersion)) receiverConsent.current = {code:result.code, modeVersion:next.modeVersion};
       else discardMic();
@@ -625,6 +634,13 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const selectedSeats = caSelected ? caSeatsFor(caSettings) : selectedInfo?.max;
   const caBoarding = Math.min(onlineCount, caSeatsFor(caSettings));
   const caStandby = onlineCount - caBoarding;
+  const compactVoiceOffer = !voiceNotice && gameMode && !!entry && !!snapshot && !!resumedVoiceOffer &&
+    resumedVoiceOffer.room === snapshot.code && resumedVoiceOffer.modeVersion === snapshot.modeVersion &&
+    resumedVoiceOffer.table === entry.code;
+  const voiceChoiceHeading = offerResume ? "麦克风没有自动开启" : voiceNotice ? "房主开启了语音" : "房间语音由你选择";
+  const voiceChoiceHint = "正在用微信语音的话，请闭麦加入。";
+  const voiceChoiceButtons = <PartyVoiceChoices disabled={!partyConnected || voice.micPending} restore={offerResume} choose={chooseVoice} />;
+  const voiceChoiceSkip = <button type="button" className="party-voice-skip" onClick={() => setVoiceOfferHidden(true)}>暂不加入</button>;
   if (dissolve.closed) return <main className="party-shell"><section className="party-loading"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
   return <div className={"party-shell" + (gameMode ? " in-game" : "") + (pkmWaiting ? " party-pkm-waiting" : "") + (isolatedDrawing && host ? " party-di-voice-host" : "")} onPointerDown={e => { if ((e.target as HTMLElement).closest(".party-start-button,.party-mute-main,.party-invite button:first-child,.party-back-mini,.party-card-rename button,.party-launch-cancel")) haptic(); }}>
     <SeatReclaimDialog socket={socket} game="party" code={code} />
@@ -669,11 +685,17 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
           <Icon name="volume" size={16}/> 点一下开启声音
         </button>
       </div>}
-    {snapshot && voiceMode === "voice" && wantsChoice && !voiceOfferHidden && !voiceOpen && <section className="party-voice-choice-inline" aria-label="加入房间语音">
-      <h2>{offerResume ? "麦克风没有自动开启" : voiceNotice ? "房主开启了语音" : "房间语音由你选择"}</h2>
-      <PartyVoiceChoices disabled={!partyConnected || voice.micPending} restore={offerResume} choose={chooseVoice} />
-      <div className="party-voice-choice-note"><p>正在用微信语音的话，请闭麦加入。</p><button type="button" className="party-voice-skip" onClick={() => setVoiceOfferHidden(true)}>暂不加入</button></div>
-    </section>}
+    {snapshot && voiceMode === "voice" && wantsChoice && !voiceOfferHidden && !voiceOpen &&
+      <section className={"party-voice-choice-inline" + (compactVoiceOffer ? " party-voice-choice-compact" : "")} aria-label="加入房间语音">
+        {compactVoiceOffer ? <>
+          <div className="party-voice-choice-copy"><h2>{voiceChoiceHeading}</h2><p>{voiceChoiceHint}</p></div>
+          <div className="party-voice-choice-actions">{voiceChoiceButtons}{voiceChoiceSkip}</div>
+        </> : <>
+          <h2>{voiceChoiceHeading}</h2>
+          {voiceChoiceButtons}
+          <div className="party-voice-choice-note"><p>{voiceChoiceHint}</p>{voiceChoiceSkip}</div>
+        </>}
+      </section>}
     {snapshot && host && settingsOpen && <div className="party-modal-backdrop" onClick={()=>setSettingsOpen(false)}>
       <section className="party-member-card party-settings-dialog" role="dialog" aria-label="房间设置" aria-modal="true" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")setSettingsOpen(false);}}>
         <div className="party-card-head"><strong>房间设置</strong><button className="party-close" aria-label="关闭房间设置" onClick={()=>setSettingsOpen(false)}><Icon name="close" size={16} /></button></div>
