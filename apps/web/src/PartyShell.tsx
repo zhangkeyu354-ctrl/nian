@@ -623,7 +623,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const sharedBriefing = !!entry && entry.game !== "ca";
   const reading = readers.filter(m => !briefStatus?.briefed?.includes(m.id)).length;
   useEffect(() => {
-    if (entry) setBriefing(!sharedBriefing || (entry.game === "ek" && briefStatus?.code === entry.code && briefStatus.briefed?.includes(memberId)) ? "" : entry.game + entry.code);
+    if (!entry) return;
+    const sameResumedTable = resumedVoiceOffer?.room === snapshot?.code && resumedVoiceOffer?.table === entry.code;
+    const readThisTable = briefStatus?.code === entry.code && briefStatus.briefed?.includes(memberId);
+    // 已被服务器记为读过的同一语音桌，回原座时不用再次占一行。
+    const alreadyRead = (entry.game === "ek" || sameResumedTable) && readThisTable;
+    setBriefing(!sharedBriefing || alreadyRead ? "" : entry.game + entry.code);
   }, [entry?.game, entry?.code]);
   const unread = chatOpen ? 0 : Math.max(0, (snapshot?.chat.length ?? 0) - seenChat);
   useEffect(() => { if (chatOpen && snapshot) setSeenChat(snapshot.chat.length); }, [chatOpen, snapshot?.chat.length]);

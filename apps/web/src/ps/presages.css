@@ -483,3 +483,11 @@ body.ps-body { background: #17184a; }
 .ps-kicked-card { text-align: center; padding: 28px 18px; width: 100%; max-width: 360px; }
 .ps-kicked-card h2 { margin: 0 0 10px; font-size: 20px; }
 .ps-kicked-card a.ps-btn { display: inline-block; margin-top: 14px; text-decoration: none; }
+
+
+/* 矮横屏子桌短条待选时，牌局不能把溢出的手牌永久剪掉。 */
+@media(orientation:landscape) and (max-height:450px){
+ .party-shell.in-game:has(>.party-voice-choice-compact) .party-game-frame .ps-game{
+  height:auto;min-height:var(--app-h,100dvh);overflow:visible
+ }
+}

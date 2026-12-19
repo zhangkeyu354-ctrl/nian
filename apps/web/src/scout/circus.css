@@ -625,3 +625,9 @@
 @keyframes mc-ready{0%{transform:scale(.94)}60%{transform:scale(1.05)}100%{transform:none}}
 /* 电脑上台面牌大，横幅放到顶栏中间，不压牌 */
 @media(min-width:761px){.mc-banner{top:6px}}
+
+
+/* 极短语音子桌尚未选择时，选择插位优先，不能让未启用的确认栏遮住手牌。 */
+@media(max-width:760px) and (max-height:720px){
+ .party-shell.in-game:has(>.party-voice-choice-compact) .mc-app.mc-party .mc-layout[data-scout-draft=slot] .mc-command{position:static}
+}
