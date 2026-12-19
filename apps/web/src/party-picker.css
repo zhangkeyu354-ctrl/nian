@@ -11,8 +11,8 @@
 .party-shell .party-picker .party-picker-steps button,.party-shell .party-picker .party-picker-clear,.party-shell .party-picker .party-picker-empty button{min-width:44px;min-height:44px;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.2;padding:7px 10px;color:#ece0d0;border:1px solid #554c42;background:#292621;border-radius:10px;box-shadow:none;white-space:nowrap}
 .party-shell .party-picker .party-picker-steps button[aria-pressed=true]{background:#efd0a0;border-color:#efd0a0;color:#2c241b;font-weight:700}
 .party-picker .party-picker-note{color:#c6b6a4;font-size:12px;line-height:1.45;margin:7px 0 13px}
-.party-picker .party-games{align-items:start}
-.party-shell .party-picker .party-games button{box-sizing:border-box;min-width:0;padding:0!important;border:0!important;background:transparent!important;text-align:start;align-self:start}
+.party-picker .party-games{align-items:stretch;grid-auto-rows:1fr}
+.party-shell .party-picker .party-games button{box-sizing:border-box;min-width:0;padding:0!important;border:0!important;background:transparent!important;text-align:start;align-self:stretch;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
 .party-shell .party-picker .party-games button .party-cover{width:100%;aspect-ratio:4/3;height:auto;max-height:none;min-height:0;box-sizing:border-box;overflow:hidden;contain:size layout paint}
 .party-shell .party-picker .party-cover img{object-fit:contain!important}
 .party-shell .party-picker .party-game-label{display:block;padding:8px 1px 0}
