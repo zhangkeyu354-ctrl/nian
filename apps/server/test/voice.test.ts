@@ -64,3 +64,29 @@ it("denies nonmembers and cross-channel signaling", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("refreshing the same seat drops its old voice peer even if the previous tab has not disconnected yet", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "party-rejoin-audio-"));
+  const http = createServer(); const io = new Server(http);
+  const parties = attachParty(io, dir, []); const voice = attachVoice(io, parties);
+  await new Promise<void>(resolve => http.listen(0,"127.0.0.1",resolve));
+  const url = `http://127.0.0.1:${(http.address() as {port:number}).port}`;
+  const clients = [0,1,2].map(() => clientIo(url, {transports:["websocket"],forceNew:true,autoConnect:false}));
+  try {
+    await Promise.all(clients.map(c => new Promise<void>(resolve => { c.once("connect",resolve); c.connect(); })));
+    const emit = (i:number,event:string,payload:unknown) => clients[i].timeout(2000).emitWithAck(event,payload) as Promise<any>;
+    const host = await emit(0,"party:create",{name:"房主",mode:"voice"});
+    const code = host.code;
+    const original = await emit(1,"party:join",{code,name:"来客"});
+    expect((await emit(0,"voice:join",{code,token:host.token})).ok).toBe(true);
+    expect((await emit(1,"voice:join",{code,token:original.token})).ok).toBe(true);
+    const resumed = await emit(2,"party:join",{code,token:original.token,name:"来客"});
+    expect(resumed.memberId).toBe(original.memberId);
+    const result = await emit(2,"voice:join",{code,token:resumed.token});
+    expect(result.peers.map((p:{peerId:string}) => p.peerId)).toEqual([clients[0].id]);
+    expect([...voice.keys()].sort()).toEqual([clients[0].id,clients[2].id].sort());
+  } finally {
+    clients.forEach(c => c.disconnect()); await new Promise<void>(resolve => io.close(() => resolve()));
+    rmSync(dir, {recursive:true,force:true});
+  }
+});

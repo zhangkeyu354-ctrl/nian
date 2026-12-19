@@ -223,7 +223,12 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       forgetPreview();
       if (attached) socket.leave("party:" + attached.code);
       const previous = sockets.get(member.id);
-      if (previous && previous !== socket) { previous.emit("party:replaced"); previous.leave("party:" + room.code); }
+      if (previous && previous !== socket) {
+        // The resumed seat can arrive before the old TCP connection times out.
+        // Remove its voice peer on the server instead of trusting the replaced tab to acknowledge.
+        (previous.data.voiceLeave as (() => void) | undefined)?.();
+        previous.emit("party:replaced"); previous.leave("party:" + room.code);
+      }
       attached = { code: room.code, id: member.id }; sockets.set(member.id, socket);
       socket.join("party:" + room.code); member.online = true;
       // Refresh does not implicitly end an explicit EK pause on this child.
