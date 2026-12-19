@@ -76,8 +76,8 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     pc.onconnectionstatechange = () => {
       setPeerStates(prev => ({ ...prev, [peerId]: pc.connectionState }));
       if (pc.connectionState === "connected") {
-        if (peer.timer) clearTimeout(peer.timer);
-        peer.retries = 0;
+        if (peer.timer !== undefined) clearTimeout(peer.timer);
+        peer.timer = undefined; peer.retries = 0;
         setStatus("connected");
         void pc.getStats().then(stats => {
           let pair: RTCStats | undefined;
@@ -134,6 +134,22 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       if (peers.current.get(peerId) === peer) emitSignal(peerId, { description: pc.localDescription?.toJSON() });
     } catch { if (peers.current.get(peerId) === peer) setStatus("failed"); }
   }, [socket, makePeer, prepareAudio, emitSignal]);
+  // Stop the device immediately. Negotiation and the remote receiving track stay alive.
+  const releaseMicrophone = useCallback(() => {
+    const source = stream.current;
+    const pending = capturing.current;
+    if (!source && !pending) return;
+    stream.current = null;
+    capturing.current = null;
+    pending?.cancel();
+    source?.getTracks().forEach(track => track.stop());
+    for (const peer of peers.current.values()) {
+      if (peer.audio && peer.pc.signalingState !== "closed")
+        void peer.audio.sender.replaceTrack(null).catch(() => {}); // ended tracks cannot send even on a closing peer
+    }
+    mutedRef.current = true; held.current = false;
+    setMicPending(false); setMuted(true); setListenOnly(false); setLocalLevel(0); setSpeaking(false);
+  }, []);
   const activateMicrophone = useCallback(async (intent: MicIntent) => {
     const attempt = joinAttempt.current;
     const current = () => active.current && attempt === joinAttempt.current && capturing.current === intent;
@@ -154,8 +170,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       if (!current()) return;
       track.addEventListener("ended", () => {
         if (stream.current !== microphone) return;
-        stream.current = null;
-        microphone.getTracks().forEach(t => t.stop());
+        releaseMicrophone();
         setListenOnly(true); setMicError("NotReadableError"); setLocalLevel(0); setSpeaking(false);
       }, { once: true });
       // The user explicitly chose "开启麦克风"; only that choice changes the track.
@@ -163,11 +178,11 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
       applyTrack(); setListenOnly(false);
     } catch {
       if (!current()) return;
-      intent.cancel(); stream.current = null; setMicError("NotReadableError"); setListenOnly(true);
+      releaseMicrophone(); setMicError("NotReadableError"); setListenOnly(true);
     } finally {
       if (current()) { capturing.current = null; setMicPending(false); }
     }
-  }, [applyTrack]);
+  }, [applyTrack, releaseMicrophone]);
   const startMicrophone = useCallback(() => {
     if (!active.current || capturing.current || stream.current?.getAudioTracks().some(t => t.readyState === "live")) return;
     // Called in the click stack, never from signaling/reconnection effects.
@@ -192,7 +207,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     active.current = true; setStatus("connecting"); setListenOnly(true); setMicError("");
     identity.current.tokenMemberId = memberId;
     // The permission dialog must not delay joining or prevent receive-only access.
-    if (prepared !== null) void activateMicrophone(prepared ?? requestPartyMic());
+    if (prepared) void activateMicrophone(prepared);
     try {
       try {
         const response = await fetch("/api/voice/ice", { signal: AbortSignal.timeout(3500) });
@@ -233,10 +248,10 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
         if (value.data.candidate) { if (pc.remoteDescription) await pc.addIceCandidate(value.data.candidate); else peers.current.get(value.from)?.candidates.push(value.data.candidate); }
       } catch { if (peers.current.get(value.from)?.pc === pc) setStatus("failed"); }
     };
-    const onMute = () => { mutedRef.current = true; setMuted(true); applyTrack(); };
+    const onMute = releaseMicrophone;
     socket.on("voice:state", onState); socket.on("voice:signal", onSignal); socket.on("voice:host-mute", onMute);
     return () => { socket.off("voice:state", onState); socket.off("voice:signal", onSignal); socket.off("voice:host-mute", onMute); };
-  }, [socket, connectPeer, closePeer, makePeer, prepareAudio, emitSignal, applyTrack]);
+  }, [socket, connectPeer, closePeer, makePeer, prepareAudio, emitSignal, releaseMicrophone]);
   recover.current = () => {
     const id = identity.current.tokenMemberId;
     if (!id || !socket?.connected) return;
@@ -267,8 +282,8 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     const buffer = new Uint8Array(analyser.fftSize);
     const timer = window.setInterval(() => { analyser.getByteTimeDomainData(buffer); const level = Math.min(1, Math.sqrt(buffer.reduce((sum, x) => sum + (x - 128) ** 2, 0) / buffer.length) / 32); setLocalLevel(previous => Math.abs(previous - level) < .04 ? previous : level); setSpeaking(previous => previous === (level > .13) ? previous : level > .13); }, 100);
     return () => { clearInterval(timer); source.disconnect(); analyser.disconnect(); };
-  }, [status, listenOnly]);
-  const setMute = (value: boolean) => { mutedRef.current = value; setMuted(value); savePreference("party-voice-muted", value); applyTrack(); };
+  }, [status, listenOnly, muted]);
+  const setMute = (value: boolean) => { if (value) releaseMicrophone(); else startMicrophone(); };
   const setPtt = (value: boolean) => { pttRef.current = value; setPushToTalk(value); savePreference("party-voice-ptt", value); applyTrack(); };
   const hold = (value: boolean) => { held.current = value; applyTrack(); };
   const volume = (memberId: string, amount: number) => { const value = Math.max(0, Math.min(1.5, amount)); volumes.current[memberId] = value; for (const peer of peers.current.values()) if (peer.memberId === memberId && peer.gain) peer.gain.gain.value = value; };
