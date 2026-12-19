@@ -42,7 +42,7 @@ try {
   await guest.locator(".party-people .party-person").nth(3).getByRole("button", { name: "移出成员" }).click();
   await guest.getByRole("button", { name: "确认移出" }).click();
   await host.locator(".party-toast").filter({ hasText: "离开派对" }).waitFor();
-  await fourth.getByText("你已被房主移出派对房").waitFor();
+  await fourth.getByRole("alert").filter({hasText:"你已被房主移出派对房"}).waitFor();
   assert.equal(await fourth.evaluate(room => localStorage.getItem("party:" + room), code), null, "kicked member credential must be removed");
   await guest.reload(); await guest.locator(".party-lobby").waitFor();
   assert.equal(await guest.evaluate(() => (window as any).__partyVoicePeers?.size), 0);
@@ -66,7 +66,7 @@ try {
   const replacement = await contexts[3].newPage();
   await replacement.goto(base + "/?party=" + code);
   await replacement.locator(".party-lobby").waitFor({ timeout: 15000 });
-  await fourth.getByText("此派对身份已在另一处打开").waitFor();
+  await fourth.getByRole("alert").filter({hasText:"此派对身份已在另一处打开"}).waitFor();
   await replacement.waitForTimeout(1000);
   await replacement.locator(".party-lobby").waitFor();
   await guest.getByRole("button", { name: /成员 4\/4/ }).waitFor();
