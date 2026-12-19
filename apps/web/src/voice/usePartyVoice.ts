@@ -218,7 +218,11 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
     active.current = true; setStatus("connecting"); setListenOnly(true); setMicError("");
     identity.current.tokenMemberId = memberId;
     // The permission dialog must not delay joining or prevent receive-only access.
-    if (prepared) void activateMicrophone(prepared);
+    if (prepared) {
+      // An explicit open-mic entry should not inherit a prior room's hold-to-talk mode.
+      pttRef.current = false; setPushToTalk(false); savePreference("party-voice-ptt", false);
+      void activateMicrophone(prepared);
+    }
     try {
       try {
         const response = await fetch("/api/voice/ice", { signal: AbortSignal.timeout(3500) });
