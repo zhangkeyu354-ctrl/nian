@@ -466,3 +466,10 @@
 .du-kicked-card h2 { margin: 0 0 10px; font-size: 22px; }
 .du-kicked-note { margin: 0 0 18px; font-size: 14px; color: #cbd5e1; line-height: 1.5; }
 .du-kicked-card a.du-btn { display: inline-block; text-decoration: none; }
+
+/* 矮横屏放不下桌面与底栏时，让桌面纵向可滑；手牌至少留出一行完整牌面。 */
+@media (orientation: landscape) and (max-height: 480px) {
+  .du-table { overflow-y: auto; }
+  .du-hand { min-height: 88px; justify-content: flex-start; overflow-y: auto; }
+  .du-fan { flex: none; }
+}
