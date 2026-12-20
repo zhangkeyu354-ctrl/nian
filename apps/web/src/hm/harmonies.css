@@ -811,3 +811,8 @@
 }
 
 .hm-card .hm-card-pat .hm-pattern{height:100%;width:100%;max-height:100%;overflow:hidden;filter:drop-shadow(0 1px 1px #301b1280)}
+
+/* 房间顶栏占用的高度由房间容器给出；普通房不受影响。 */
+.party-game-frame .hm-root{min-height:var(--app-h,100dvh)}
+.party-game-frame .hm-root .hm-table{height:var(--app-h,100dvh)}
+.party-game-frame .hm-root .hm-result{min-height:var(--app-h,100dvh)}
