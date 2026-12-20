@@ -15,11 +15,13 @@ const COLOR_NAME = ["", "水", "山", "树干", "树叶", "田野", "屋顶"];
 
 /* ---------- 版图几何 ---------- */
 const R = 30, W = R * 2, H = Math.sqrt(3) * R;
-const cx = (q: number) => 40 + q * W * 0.75;
-const cy = (q: number, r: number) => 40 + H * (r + q / 2);
+const cx = (q: number) => 74 + q * W * 0.75;
+const cy = (q: number, r: number) => 48 + H * (r + q / 2);
 export const hexPath = (x: number, y: number, s = R - 1.5) =>
   Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 3) * i; return `${(x + s * Math.cos(a)).toFixed(1)},${(y + s * Math.sin(a)).toFixed(1)}`; }).join(" ");
-const BOARD_W = cx(4) + 40, BOARD_H = cy(0, 4) + 38;
+const BOARD_W = cx(4) + 74, BOARD_H = cy(0, 4) + 62;
+/** 个人版图外形：照实物——上边平直带圆角，下边大圆弧（U 形）。 */
+const BOARD_SHAPE = `M14 4 H${BOARD_W - 14} Q${BOARD_W - 2} 4 ${BOARD_W - 2} 16 V${BOARD_H * 0.52} C${BOARD_W - 2} ${BOARD_H - 2} ${BOARD_W * 0.72} ${BOARD_H - 2} ${BOARD_W / 2} ${BOARD_H - 2} C${BOARD_W * 0.28} ${BOARD_H - 2} 2 ${BOARD_H - 2} 2 ${BOARD_H * 0.52} V16 Q2 4 14 4Z`;
 const ORDER = HM_CELLS.map((c, i) => ({ ...c, i, x: cx(c.q), y: cy(c.q, c.r) })).sort((a, b) => a.y - b.y || a.x - b.x);
 
 export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
@@ -30,15 +32,32 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
     <svg viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} className={`hm-board side-${side}${compact ? " compact" : ""}`} role="img" aria-label={label ?? "版图"}>
       <Defs />
       <defs>
-        <radialGradient id="hm-cellB" cx="50%" cy="40%" r="70%"><stop offset="0" stopColor="#f0f2d8" /><stop offset="1" stopColor="#d8dcb2" /></radialGradient>
-        <filter id="hm-inset"><feOffset dy="1.5" /><feGaussianBlur stdDeviation="1.4" result="b" /><feComposite in="SourceGraphic" in2="b" operator="over" /></filter>
+        <linearGradient id="hm-boardA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ddd2b6" /><stop offset="1" stopColor="#cbbd9b" /></linearGradient>
+        <linearGradient id="hm-boardB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6fb0c0" /><stop offset="1" stopColor="#4d93a7" /></linearGradient>
+        <clipPath id="hm-board-clip"><path d={BOARD_SHAPE} /></clipPath>
       </defs>
-      <path d={`M${BOARD_W / 2} 6 C ${BOARD_W - 4} 6 ${BOARD_W - 2} 30 ${BOARD_W - 4} ${BOARD_H / 2} S ${BOARD_W - 8} ${BOARD_H - 4} ${BOARD_W / 2} ${BOARD_H - 3} S 4 ${BOARD_H - 8} 4 ${BOARD_H / 2} S 8 6 ${BOARD_W / 2} 6Z`} className="hm-board-bg" />
+      <path d={BOARD_SHAPE} transform="translate(2,4)" fill="#000" opacity=".35" />
+      <path d={BOARD_SHAPE} fill={side === "B" ? "url(#hm-boardB)" : "url(#hm-boardA)"} />
+      <g clipPath="url(#hm-board-clip)" fill="none" strokeLinecap="round">
+        {side === "B" ? (<>
+          <path d={`M-10 ${BOARD_H * 0.3} C ${BOARD_W * 0.3} ${BOARD_H * 0.2} ${BOARD_W * 0.5} ${BOARD_H * 0.45} ${BOARD_W + 10} ${BOARD_H * 0.35}`} stroke="#bfe3ea" strokeOpacity=".45" strokeWidth="1.5" />
+          <path d={`M-10 ${BOARD_H * 0.72} C ${BOARD_W * 0.3} ${BOARD_H * 0.62} ${BOARD_W * 0.6} ${BOARD_H * 0.86} ${BOARD_W + 10} ${BOARD_H * 0.7}`} stroke="#bfe3ea" strokeOpacity=".45" strokeWidth="1.5" />
+          <ellipse cx={BOARD_W / 2} cy={6} rx={BOARD_W * 0.18} ry={16} fill="#e6dcc2" opacity=".9" />
+          <ellipse cx={BOARD_W / 2} cy={BOARD_H - 4} rx={BOARD_W * 0.2} ry={18} fill="#e6dcc2" opacity=".9" />
+        </>) : (<>
+          <path d={`M${BOARD_W * 0.08} -5 C ${BOARD_W * 0.18} ${BOARD_H * 0.3} ${BOARD_W * 0.02} ${BOARD_H * 0.6} ${BOARD_W * 0.15} ${BOARD_H + 5}`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" />
+          <path d={`M${BOARD_W * 0.92} -5 C ${BOARD_W * 0.8} ${BOARD_H * 0.35} ${BOARD_W * 0.98} ${BOARD_H * 0.65} ${BOARD_W * 0.84} ${BOARD_H + 5}`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" />
+          <path d={`M${BOARD_W * 0.6} -5 C ${BOARD_W * 0.55} 20 ${BOARD_W * 0.7} 30 ${BOARD_W * 0.66} 50`} stroke="#b8ab8c" strokeOpacity=".6" strokeWidth="1.2" />
+          <path d={`M12 ${BOARD_H * 0.55} q10 -8 18 -2 q6 6 -4 10 q-12 2 -14 -8z`} fill="#77bcd0" opacity=".85" />
+          <path d={`M${BOARD_W - 30} ${BOARD_H * 0.62} q10 -8 18 -2 q4 8 -6 10 q-12 0 -12 -8z`} fill="#77bcd0" opacity=".85" />
+          {[0.25, 0.5, 0.75].map(t => <path key={t} d={`M${BOARD_W * t} 14 l3 5 l-6 0z`} fill="#a99c7e" opacity=".55" />)}
+        </>)}
+      </g>
       {ORDER.map(({ x, y, i }) => {
         const on = hot?.has(i);
         return (
           <g key={i} onClick={on && onCell ? () => onCell(i) : undefined} className={`hm-cell${on ? " hot" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i}>
-            <polygon points={hexPath(x, y)} fill={side === "B" ? "url(#hm-cellB)" : "url(#hm-cell)"} className="hm-cell-face" />
+            <polygon points={hexPath(x, y, R - 1)} fill="url(#hm-cell)" className="hm-cell-face" />
             {on && <polygon points={hexPath(x, y, R - 5)} className="hm-hot-ring" />}
           </g>
         );
@@ -47,8 +66,10 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
       {ORDER.map(({ x, y, i }) => p.cube[i] !== null ? (
         <g key={"c" + i + ":" + p.cube[i]} className="hm-cube-in" transform={`translate(${x},${y - 4 - (p.board[i].length - 1) * LAYER * 0.55})`}>
           <g className="hm-cube-body">
-            <path d="M0 -12 L8 -8 L8 1 L0 5 L-8 1 L-8 -8Z" fill={HM_CARDS[p.cube[i]!].spirit ? "#f6f0e2" : "#ff9b3d"} />
-            <path d="M0 -12 L8 -8 L0 -4 L-8 -8Z" fill="#ffffff66" /><path d="M0 -4 L8 -8 L8 1 L0 5Z" fill="#00000022" />
+            <ellipse cx="1" cy="4" rx="9" ry="4" fill="#000" opacity=".25" />
+            <path d="M0 -12 L8 -8 L8 1 L0 5 L-8 1 L-8 -8Z" fill={HM_CARDS[p.cube[i]!].spirit ? "#e9eef2" : "#f0a325"} fillOpacity=".93" />
+            <path d="M0 -12 L8 -8 L0 -4 L-8 -8Z" fill="#fff" fillOpacity=".45" /><path d="M0 -4 L8 -8 L8 1 L0 5Z" fill="#7a3d00" fillOpacity=".22" />
+            <path d="M-6 -7 L-2 -5 L-2 -1" stroke="#fff" strokeOpacity=".7" strokeWidth="1" fill="none" />
           </g>
         </g>
       ) : null)}
