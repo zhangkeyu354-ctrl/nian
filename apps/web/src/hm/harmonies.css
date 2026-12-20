@@ -422,3 +422,71 @@
 .hm-status.mine{box-shadow:0 1px 0 #fff6 inset,0 6px 16px #e9a93a40}
 .hm-btn.main{background:linear-gradient(#86bd53,#5f9a37 60%,#558c30)}
 @media (min-width:900px) and (min-height:600px){.hm-plate{padding:8px 4px 16px}.hm-slot{max-width:112px;height:86px;margin:0 -4px}}
+
+/* ================= 第三轮：版图占满、印刷感格子、桌面氛围（2026-12-20） ================= */
+/* 手机竖屏：版图占满宽度，分数改成版图下方一排小签，手上标记靠右 */
+@media (max-width:899px),(max-height:599px){
+  .hm-stage{grid-template-columns:minmax(0,1fr) 54px;grid-template-rows:minmax(0,1fr) auto;gap:2px 2px;padding:0}
+  .hm-side.left{grid-column:1/-1;grid-row:2;height:auto}
+  .hm-board-wrap{grid-column:1;grid-row:1}
+  .hm-side.right{grid-column:2;grid-row:1}
+  .hm-mini-score{flex-direction:row;justify-content:center;gap:4px;padding:4px 6px;border-radius:999px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .hm-mini-score li{flex-direction:column;align-items:center;gap:0;font-size:10px;min-width:28px;line-height:1.2}
+  .hm-mini-score b{font-size:14px}
+  .hm-mini-score .sum{border-top:0;border-left:1px solid #ffffff24;padding:0 0 0 8px;margin:0 0 0 2px}
+  .hm-mini-score .sum b{font-size:17px}
+  .hm-peer{display:flex;align-items:center;gap:8px;max-height:96px;padding:4px 10px}
+  .hm-peer .hm-board{height:86px;width:auto;max-width:150px}
+}
+/* 分数各项用自己的颜色点 */
+.hm-mini-score li span{display:inline-flex;align-items:center;gap:3px}
+.hm-mini-score li span::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dot,#ccc);box-shadow:0 0 0 1px #0003}
+.hm-mini-score .k-trees{--dot:#9cb041}.hm-mini-score .k-mountains{--dot:#9a9ca3}.hm-mini-score .k-fields{--dot:#f1c133}
+.hm-mini-score .k-buildings{--dot:#d23f6b}.hm-mini-score .k-water{--dot:#2f9bb4}.hm-mini-score .k-animals{--dot:#f0a325}.hm-mini-score .k-spirit{--dot:#9d8ad0}
+.hm-mini-score .sum span::before{display:none}
+.hm-mini-score b{transition:color .3s}
+
+/* 空手牌区：一个虚线卡位 + 两行说明，而不是一段灰字 */
+.hm-empty{display:flex;align-items:center;gap:10px;margin:2px 4px;font-size:13px}
+.hm-empty p{margin:0;line-height:1.45;color:var(--ink);font-weight:700}
+.hm-empty small{font-weight:400;color:var(--soft);font-size:11.5px}
+.hm-empty-slot{flex:none;width:44px;aspect-ratio:63/88;border-radius:7px;border:1.5px dashed #ffffff40;background:#ffffff08;position:relative}
+.hm-empty-slot::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;color:#ffffff60;font-size:20px;font-weight:300}
+
+/* 手上标记托盘：一块深色毛毡小托盘 */
+.hm-tray{padding:8px 3px;border-radius:999px;background:linear-gradient(#00000038,#00000020);box-shadow:inset 0 2px 6px #0008,0 1px 0 #ffffff14}
+.hm-tray:empty{display:none}
+.hm-tray-tok{width:48px;height:46px;background:transparent;box-shadow:none}
+.hm-tray-tok.on{background:#ffffff1c}
+.hm-tray-done{writing-mode:vertical-rl;letter-spacing:.15em;color:#cfe39a;padding:6px 0}
+
+/* 桌面氛围：花粉光点 + 偶尔一片叶子缓缓飘过 */
+.hm-ambient{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.hm-ambient i{position:absolute;bottom:-12px;width:calc(5px * var(--sz));height:calc(5px * var(--sz));border-radius:50%;
+  background:radial-gradient(circle,#fff6cf 0,#ffe7a0aa 40%,transparent 70%);opacity:0;animation:hm-mote linear infinite}
+.hm-ambient i.leaf{width:calc(12px * var(--sz));height:calc(7px * var(--sz));border-radius:0 100% 0 100%;background:linear-gradient(135deg,#a8bd52,#6f8a2a);
+  animation-name:hm-leaf;filter:blur(.3px)}
+@keyframes hm-mote{0%{transform:translate(0,0);opacity:0}12%{opacity:.7}50%{transform:translate(var(--sx),-55vh)}88%{opacity:.5}100%{transform:translate(calc(var(--sx) * -1),-108vh);opacity:0}}
+@keyframes hm-leaf{0%{transform:translate(0,-110vh) rotate(0);opacity:0}10%{opacity:.55}100%{transform:translate(calc(var(--sx) * 3),0) rotate(540deg);opacity:0}}
+.hm-ambient i.leaf{top:0;bottom:auto}
+.hm-table>*:not(.hm-ambient){position:relative;z-index:1}
+@media (prefers-reduced-motion:reduce){.hm-ambient{display:none}.hm-tray-tok svg{animation:none}}
+
+/* 动物卡展示区：像摆在桌上的一排实卡，加一条落地阴影 */
+.hm-display{padding-bottom:10px;background:radial-gradient(60% 12px at 50% 100%,#0006,transparent)}
+/* 手机上自己的动物卡缩成一排小卡（点开看大图），把高度让给版图 */
+@media (max-width:899px),(max-height:599px){
+  .hm-held{padding-top:4px}
+  .hm-held .hm-card.mini{width:60px}
+  .hm-held .hm-card.mini .hm-card-name{font-size:8.5px}
+  .hm-held .hm-card.mini .hm-strip span{font-size:7.5px;padding:1px 0}
+  .hm-display{padding-top:6px}
+}
+@media (max-width:899px),(max-height:599px){
+  .hm-table{gap:4px}
+  .hm-display{justify-content:center}
+  .hm-display .hm-card.mini{width:64px}
+  .hm-held .hm-card.mini{width:52px}
+  .hm-slot{height:54px}
+  .hm-plate{padding:2px 2px 8px}
+}

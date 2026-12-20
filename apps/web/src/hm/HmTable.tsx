@@ -15,13 +15,13 @@ const COLOR_NAME = ["", "水", "山", "树干", "树叶", "田野", "屋顶"];
 
 /* ---------- 版图几何 ---------- */
 const R = 30, W = R * 2, H = Math.sqrt(3) * R;
-const cx = (q: number) => 74 + q * W * 0.75;
+const cx = (q: number) => 60 + q * W * 0.75;
 /** 2.5D：版图按斜视角压扁（和木片的透视一致），V 是纵向压缩比。 */
 const V = 0.74;
-const cy = (q: number, r: number) => 40 + H * V * (r + q / 2);
+const cy = (q: number, r: number) => 36 + H * V * (r + q / 2);
 export const hexPath = (x: number, y: number, s = R - 1.5, v = V) =>
   Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 3) * i; return `${(x + s * Math.cos(a)).toFixed(1)},${(y + s * v * Math.sin(a)).toFixed(1)}`; }).join(" ");
-const BOARD_W = cx(4) + 74, BOARD_H = cy(0, 4) + 54, THICK = 11;
+const BOARD_W = cx(4) + 60, BOARD_H = cy(0, 4) + 50, THICK = 11;
 /** 个人版图外形：照实物——上边平直带圆角，下边大圆弧（U 形）。 */
 const BOARD_SHAPE = `M14 4 H${BOARD_W - 14} Q${BOARD_W - 2} 4 ${BOARD_W - 2} 16 V${BOARD_H * 0.52} C${BOARD_W - 2} ${BOARD_H - 2} ${BOARD_W * 0.72} ${BOARD_H - 2} ${BOARD_W / 2} ${BOARD_H - 2} C${BOARD_W * 0.28} ${BOARD_H - 2} 2 ${BOARD_H - 2} 2 ${BOARD_H * 0.52} V16 Q2 4 14 4Z`;
 const ORDER = HM_CELLS.map((c, i) => ({ ...c, i, x: cx(c.q), y: cy(c.q, c.r) })).sort((a, b) => a.y - b.y || a.x - b.x);
@@ -39,13 +39,23 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
         <clipPath id="hm-board-clip"><path d={BOARD_SHAPE} /></clipPath>
         <radialGradient id="hm-board-light" cx="30%" cy="15%" r="90%"><stop offset="0" stopColor="#fff" stopOpacity=".22" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".12" /></radialGradient>
         <filter id="hm-soft" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="5" /></filter>
+        <filter id="hm-paint" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14" /></filter>
+        <linearGradient id="hm-cell-inset" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5c4a1f" stopOpacity=".16" /><stop offset=".45" stopColor="#5c4a1f" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity=".18" /></linearGradient>
         <linearGradient id="hm-cell-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity=".22" /><stop offset="1" stopColor="#fff" stopOpacity=".5" /></linearGradient>
       </defs>
       <path d={BOARD_SHAPE} transform={`translate(5,${THICK + 8})`} fill="#000" opacity=".38" filter="url(#hm-soft)" />
       <path d={BOARD_SHAPE} transform={`translate(0,${THICK})`} fill={side === "B" ? "#2c6474" : "#8d7c5c"} />
       <path d={BOARD_SHAPE} transform={`translate(0,${THICK * 0.5})`} fill={side === "B" ? "#3a7a8c" : "#a8977a"} />
       <path d={BOARD_SHAPE} fill={side === "B" ? "url(#hm-boardB)" : "url(#hm-boardA)"} />
+      <g clipPath="url(#hm-board-clip)" filter="url(#hm-paint)">
+        {(side === "B"
+          ? [[0.2, 0.3, 0.32, "#9fd3d9", 0.55], [0.75, 0.65, 0.36, "#3f8a9f", 0.45], [0.5, 0.95, 0.4, "#c9e3c0", 0.35], [0.9, 0.1, 0.22, "#bfe6e8", 0.5]]
+          : [[0.15, 0.2, 0.3, "#d8e3b1", 0.55], [0.85, 0.35, 0.28, "#e9d8a0", 0.5], [0.45, 0.85, 0.42, "#c5d79a", 0.45], [0.7, 0.05, 0.2, "#f1e4bf", 0.6], [0.05, 0.8, 0.22, "#a9cfd6", 0.35]]
+        ).map(([fx, fy, fr, c, o], k) => <ellipse key={k} cx={BOARD_W * (fx as number)} cy={BOARD_H * (fy as number)} rx={BOARD_W * (fr as number)} ry={BOARD_H * (fr as number) * 0.8} fill={c as string} opacity={o as number} />)}
+      </g>
       <path d={BOARD_SHAPE} fill="url(#hm-board-light)" />
+      <path d={BOARD_SHAPE} fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.6" transform="translate(0,1)" />
+      <path d={BOARD_SHAPE} fill="none" stroke="#00000040" strokeWidth="1" />
       <g clipPath="url(#hm-board-clip)" fill="none" strokeLinecap="round">
         {side === "B" ? (<>
           <path d={`M-10 ${BOARD_H * 0.3} C ${BOARD_W * 0.3} ${BOARD_H * 0.2} ${BOARD_W * 0.5} ${BOARD_H * 0.45} ${BOARD_W + 10} ${BOARD_H * 0.35}`} stroke="#bfe3ea" strokeOpacity=".45" strokeWidth="1.5" />
@@ -65,8 +75,10 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
         const on = hot?.has(i);
         return (
           <g key={i} onClick={on && onCell ? () => onCell(i) : undefined} className={`hm-cell${on ? " hot" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i}>
-            <polygon points={hexPath(x, y + 1.5, R - 1)} fill="url(#hm-cell-rim)" />
-            <polygon points={hexPath(x, y, R - 1.6)} fill="url(#hm-cell)" className="hm-cell-face" />
+            <polygon points={hexPath(x, y + 1.2, R - 0.6)} fill="#fff" opacity=".55" />
+            <polygon points={hexPath(x, y - 0.8, R - 1.2)} fill="#5c4a1f" opacity=".32" />
+            <polygon points={hexPath(x, y, R - 1.8)} fill="url(#hm-cell)" className="hm-cell-face" />
+            <polygon points={hexPath(x, y + 2, R - 5)} fill="url(#hm-cell-inset)" pointerEvents="none" />
             {on && <polygon points={hexPath(x, y, R - 5)} className="hm-hot-ring" />}
           </g>
         );
@@ -125,6 +137,9 @@ const CATS: [keyof HmScore, string][] = [["trees", "树"], ["mountains", "山"],
 /* ---------- 牌桌 ---------- */
 type Sel = { kind: "token"; hand: number } | { kind: "card"; id: number } | null;
 type Float = { id: number; x: number; y: number; text: string; tone: string };
+/** 桌面上缓缓飘过的花粉光点和几片落叶，只做氛围，不挡操作。 */
+const AMBIENT = Array.from({ length: 14 }, (_, k) => ({ x: (k * 37) % 100, d: -((k * 5.3) % 22), t: 18 + (k * 7) % 14, sx: ((k * 29) % 60) - 30, z: 0.6 + ((k * 13) % 8) / 10, leaf: k % 5 === 2 }));
+
 export function Table({ room, v, party, onRules, onResults }: { room: Room; v: HmView; party: boolean; onRules: () => void; onResults: () => void }) {
   const s = room.snapshot!, meId = s.mySeat;
   const names = useMemo(() => Object.fromEntries(s.players.map(p => [p.id, p.name])), [s.players]);
@@ -255,6 +270,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
 
   return (
     <div className="hm-table">
+      <div className="hm-ambient" aria-hidden="true">{AMBIENT.map((a, k) => <i key={k} className={a.leaf ? "leaf" : undefined} style={{ left: a.x + "%", animationDelay: a.d + "s", animationDuration: a.t + "s", ["--sx" as string]: a.sx + "px", ["--sz" as string]: a.z }} />)}</div>
       <header className="hm-top">
         <button className="hm-tbtn" onClick={() => setMenu(true)}>菜单</button>
         <div className={`hm-players${v.players.length > 2 ? " many" : ""}`}>{v.players.map((p, i) => {
@@ -318,7 +334,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       </section>
 
       <section className="hm-held" aria-label="我的动物卡">
-        {me.held.length === 0 && <p className="hm-empty">还没有动物卡。拿一张，按卡上的图案摆好标记，就能让动物入住。</p>}
+        {me.held.length === 0 && <div className="hm-empty"><span className="hm-empty-slot" aria-hidden="true" /><p>还没有动物卡<br /><small>从上面拿一张，照卡上的图案摆好标记，动物就能入住</small></p></div>}
         {me.held.map(h => (
           <Card key={h.id} id={h.id} placed={h.placed} mini active={sel?.kind === "card" && sel.id === h.id} lit={settleable.has(h.id)}
             hint={settleable.has(h.id) ? "可放" : undefined}

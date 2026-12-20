@@ -80,7 +80,7 @@ export function Defs() {
       {Object.entries(SIDE).map(([c, [a, b]]) => (
         <linearGradient key={c} id={`hm-side-${c}`} x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor={b} /><stop offset=".35" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient>
       ))}
-      <radialGradient id="hm-cell" cx="50%" cy="40%" r="75%"><stop offset="0" stopColor="#f7f3ea" /><stop offset="1" stopColor="#e7dfcf" /></radialGradient>
+      <radialGradient id="hm-cell" cx="50%" cy="40%" r="75%"><stop offset="0" stopColor="#f3ead6" /><stop offset="1" stopColor="#dccfb1" /></radialGradient>
     </defs>
   );
 }
