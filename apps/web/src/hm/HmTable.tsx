@@ -31,7 +31,8 @@ const BOARD_W = cx(4) + 60, BOARD_H = cy(0, 4) + 50, THICK = 11;
 const BOARD_SHAPE = `M14 4 H${BOARD_W - 14} Q${BOARD_W - 2} 4 ${BOARD_W - 2} 16 V${BOARD_H * 0.52} C${BOARD_W - 2} ${BOARD_H - 2} ${BOARD_W * 0.72} ${BOARD_H - 2} ${BOARD_W / 2} ${BOARD_H - 2} C${BOARD_W * 0.28} ${BOARD_H - 2} 2 ${BOARD_H - 2} 2 ${BOARD_H * 0.52} V16 Q2 4 14 4Z`;
 const ORDER = HM_CELLS.map((c, i) => ({ ...c, i, x: cx(c.q), y: cy(c.q, c.r) })).sort((a, b) => a.y - b.y || a.x - b.x);
 
-export const Landscape = React.createContext(true);
+// 站长决定（2026-12-20）：不用地貌，版图只显示木片
+export const Landscape = React.createContext(false);
 const sprites = [11, 0, 0, 3, 4, 7, 8];
 function terrainIndex(stack: number[]) {
   const top = stack.at(-1)!;
@@ -287,7 +288,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     frame = requestAnimationFrame(sample);
     return () => cancelAnimationFrame(frame);
   }, [lite]);
-  const [terrain, setTerrain] = useState(() => safeGet("hm-terrain") !== "wood");
+  const terrain = false;
   const [audio, setAudio] = useState(soundOn);
   const [song, setSong] = useState(() => safeGet("hm-music") !== "off");
   const [guide, setGuide] = useState(() => { try { return localStorage.getItem("hm-intro") ? -1 : 0; } catch { return -1; } });
@@ -566,10 +567,6 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
               {emote && Date.now() - emote.at < 2800 && s.players[emote.seat]?.id === p.seatId && <span className="hm-emote">{emote.emoji}</span>}
             </button>);
         })}</div>
-        <button className="hm-tbtn" aria-label="地貌 / 木片" aria-pressed={terrain} onClick={() => {
-          safeSet("hm-terrain", terrain ? "wood" : "land");
-          setTerrain(!terrain);
-        }}>{terrain ? "木片" : "地貌"}</button>
         <button className="hm-tbtn" onClick={onRules}>规则</button>
       </header>
       <div className={`hm-status${myTurn ? " mine" : ""}`} role="status">
@@ -747,7 +744,7 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
       <div className={done ? "hm-result-board hm-champion" : "hm-result-board"}>
         {done && res.length > 1 && <div className="hm-confetti" aria-hidden="true">{Array.from({length:24},(_,i) =>
           <i key={i} style={{left:(i*37%100)+"%",background:SEAT[i%4],animationDelay:(i%7)*.07+"s"}}/>)}</div>}
-        <Landscape.Provider value={safeGet("hm-terrain") !== "wood"}>
+        <Landscape.Provider value={false}>
         <Board p={done ? v.players.find(player => player.seatId === order[0].seatId) ?? me : me} side={v.config.side} compact glow={curKey && curKey !== "spirit" ? cells[curKey] : undefined} label={done ? "冠军版图" : "我的版图计分"} />
         </Landscape.Provider>
         {curKey === "water" && v.config.side === "A" && <span className="hm-chip-note">最长河流 {riverLength(river)} 格</span>}
