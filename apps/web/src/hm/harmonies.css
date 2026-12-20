@@ -820,3 +820,11 @@
 /* 结算后可点分项重新高亮 */
 .hm-score tr.pickable{cursor:pointer}
 .hm-score tr.pickable:hover td{background:#00000008}
+
+/* 手机横屏（如 844×390）：我的动物卡只占一行、按格子高度缩放，不再折到第二行被底栏盖住 */
+@media (orientation:landscape) and (max-height:599px){
+  .hm-root .hm-table > .hm-held{min-height:0;overflow:hidden;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start}
+  .hm-root .hm-table > .hm-held .hm-zone-title{display:none}
+  .hm-root .hm-table > .hm-held > .hm-card.mini{height:100%;width:auto;max-width:none;aspect-ratio:63/88;flex:0 1 auto;min-width:0}
+  .hm-root .hm-table > .hm-held > .hm-done{flex:none;align-self:center}
+}

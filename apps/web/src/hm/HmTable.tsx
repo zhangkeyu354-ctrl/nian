@@ -182,6 +182,21 @@ function Central({ v, can, onTake, fromRef }: { v: HmView; can: boolean; onTake:
 }
 
 /* ---------- 计分辅助：每类计分的格子（用于高亮） ---------- */
+/** 自然之灵亮哪些格：照 scorePlayer 里每张灵的算分对象。 */
+function spiritCells(p: HmPlayer, side: HmSide, _adjacent: readonly (readonly number[])[], is: (i:number,c:number)=>boolean, groups: (cells:number[])=>number[][]): Set<number> {
+  const sp = p.spiritId; if (sp === null || !p.cube.includes(sp)) return new Set();
+  const all = p.board.map((_, i) => i), h = (i:number) => p.board[i].length;
+  const trees = all.filter(i => is(i,4)), mountains = all.filter(i => is(i,2)), water = all.filter(i => is(i,1));
+  const fields = groups(all.filter(i => is(i,5))), bld = groups(all.filter(i => is(i,6) && h(i) === 2));
+  const cells: Record<string, number[]> = {
+    "Lion Spirit": fields.flat(), "Butterfly Spirit": fields.flat(),
+    "Deer Spirit": trees.filter(i => h(i) >= 2), "Owl Spirit": trees,
+    "Raven Spirit": bld.flat(), "Stork Spirit": bld.filter(g => g.length >= 2).flat(),
+    "Ram Spirit": mountains.filter(i => h(i) >= 2), "Marmot Spirit": mountains,
+    "Dragonfly Spirit": groups(water).filter(g => g.length >= 2).flat(), "Turtle Spirit": water,
+  };
+  return new Set([...(cells[card(sp).en] ?? []), p.cube.indexOf(sp)]);
+}
 function scoringCells(p: HmPlayer, side: HmSide): Record<string, Set<number>> {
   const adjacent=adjacentCells(side), top=p.board.map(st=>st.at(-1)??0), all=p.board.map((_,i)=>i);
   const sanct=new Set((p.sanctuaries??[]).flatMap(t=>t.cell==null?[]:[t.cell]));
@@ -206,8 +221,10 @@ function scoringCells(p: HmPlayer, side: HmSide): Record<string, Set<number>> {
     mountains:new Set(all.filter(i=>is(i,2)&&adjacent[i].some(n=>is(n,2)))),
     fields:new Set(groups(all.filter(i=>is(i,5))).filter(g=>g.length>=2&&(side!=="D"||g.some(i=>!isDry(p,i)))).flat()),
     buildings:new Set(all.filter(i=>is(i,6)&&p.board[i].length===2&&new Set(adjacent[i].map(n=>top[n]).filter(Boolean)).size>=(side==="C"?4:3))),
-    water:new Set(side==="A"?river:side==="B"?all.filter(i=>!is(i,1)):water),
+    // B 面算岛；A、C、D 面都只算最长那条河（与 scorePlayer 一致）
+    water:new Set(side==="B"?all.filter(i=>!is(i,1)):river),
     animals:new Set(all.filter(i=>p.cube[i]!=null && !card(p.cube[i]!).spirit)),
+    spirit:spiritCells(p,side,adjacent,is,groups),
     sanctuaries:new Set((p.sanctuaries??[]).flatMap(t=>t.complete&&t.cell!=null?[t.cell]:[])),
     sprites:new Set(all.filter(i=>p.sprites?.[i]!=null)),
     trex:new Set(all.filter(i=>p.cube[i]===42)),
@@ -801,7 +818,7 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
         {done && res.length > 1 && <div className="hm-confetti" aria-hidden="true">{Array.from({length:24},(_,i) =>
           <i key={i} style={{left:(i*37%100)+"%",background:SEAT[i%4],animationDelay:(i%7)*.07+"s"}}/>)}</div>}
         <Landscape.Provider value={false}>
-        <Board p={shown} side={v.config.side} compact glow={curKey && curKey !== "spirit" ? cells[curKey] : undefined} label={done ? (pick ? "冠军版图：点分项看对应格子" : "冠军版图") : "我的版图计分"} />
+        <Board p={shown} side={v.config.side} compact glow={curKey ? cells[curKey] : undefined} label={done ? (pick ? "冠军版图：点分项看对应格子" : "冠军版图") : "我的版图计分"} />
         </Landscape.Provider>
         {curKey === "water" && v.config.side === "A" && <span className="hm-chip-note">最长河流 {riverLength(river)} 格</span>}
       </div>
