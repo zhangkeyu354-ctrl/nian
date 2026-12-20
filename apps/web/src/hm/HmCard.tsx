@@ -37,6 +37,25 @@ export function Pattern({ id, size = 9 }: { id: number; size?: number }) {
   );
 }
 
+/** 每张插画里动物的位置（占图宽、图高的比例）和放大倍数：取景时让动物正好落在卡面中间偏上。 */
+const FOCUS: Record<number, [number, number, number]> = {
+  0: [.55, .62, 1.3], 1: [.55, .45, 1.2], 2: [.55, .6, 1.3], 3: [.55, .6, 1.3], 4: [.62, .62, 1.5], 5: [.53, .72, 1.6], 6: [.26, .55, 1.2],
+  7: [.68, .5, 1.5], 8: [.3, .55, 1.5], 9: [.36, .6, 1.2], 10: [.42, .3, 1.3], 11: [.78, .78, 1.7], 12: [.35, .47, 1.6], 13: [.4, .6, 1.2],
+  14: [.48, .67, 1.4], 15: [.2, .4, 1.3], 16: [.44, .55, 1.4], 17: [.8, .25, 1.3], 18: [.3, .38, 1.3], 19: [.29, .31, 1.6], 20: [.32, .45, 1.25],
+  21: [.38, .45, 1.25], 22: [.4, .42, 1.3], 23: [.3, .45, 1.3], 24: [.2, .33, 1.4], 25: [.37, .44, 1.4], 26: [.29, .37, 1.4], 27: [.2, .47, 1.3],
+  28: [.71, .6, 1.5], 29: [.4, .55, 1.3], 30: [.67, .5, 1.6], 31: [.45, .52, 1.2], 32: [.62, .45, 1.1], 33: [.67, .27, 1.4], 34: [.3, .4, 1.2],
+  35: [.6, .38, 1.1], 36: [.4, .28, 1.05], 37: [.64, .38, 1.1], 38: [.62, .4, 1.3], 39: [.25, .46, 1.15], 40: [.58, .33, 1.1], 41: [.5, .53, 1.2],
+};
+/** 卡面 63:88；右侧分数条占 19%，所以动物对准左边 81% 的中线；纵向放在 38% 处，下面留给栖息地图案。 */
+export function artFrame(id: number): React.CSSProperties {
+  const [fx, fy, z0] = FOCUS[id] ?? [.5, .5, 1];
+  const a = 63 / 88, r = 4 / 3, ty = .4;
+  const z = Math.min(2.2, Math.max(z0, (1 - ty) / (1 - fy)));
+  const H = z, Wd = r * z;
+  const left = Math.min(0, Math.max(a - Wd, .405 * a - fx * Wd));
+  const top = Math.min(0, Math.max(1 - H, ty - fy * H));
+  return { position: "absolute", width: `${Wd / a * 100}%`, height: `${H * 100}%`, left: `${left / a * 100}%`, top: `${top * 100}%`, maxWidth: "none", objectFit: "fill" };
+}
 /** 插画区：有授权/临摹插画时显示图片；否则按方块颜色画一幅简化风景（远山、近坡、天光），不留空白。 */
 const SCENE: Record<number, [string, string, string, string]> = {
   1: ["#cfe9ee", "#7fbfd0", "#3f8ea8", "#24607a"], 2: ["#e6e6ea", "#b3b6c0", "#7f838f", "#555965"], 3: ["#f2dcc8", "#c99a7a", "#8f5a43", "#5e3527"],
@@ -56,7 +75,7 @@ function Scene({ id }: { id: number }) {
         <path d={`M0 70 Q22 62 40 70 T60 68 V90 H0Z`} fill={near} />
         {c.spirit && <g fill="#fff" opacity=".6">{[8, 22, 47, 52, 15].map((x, i) => <circle key={i} cx={x} cy={10 + i * 7} r=".9" />)}</g>}
       </svg>
-      {art && <img src={`/assets/hm/cards/${id}.webp`} alt="" loading="lazy" onError={() => setArt(false)} />}
+      {art && <img src={`/assets/hm/cards/${id}.webp`} alt="" loading="lazy" style={artFrame(id)} onError={() => setArt(false)} />}
     </span>
   );
 }

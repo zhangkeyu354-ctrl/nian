@@ -372,3 +372,4 @@
 .hm-art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(#0000,#0000004d);pointer-events:none}
 .hm-card-pat{top:auto;bottom:1%;height:30%;left:3%;right:22%;align-items:flex-end}
 .hm-root .hm-card.ghost{background:#ffffff08;box-shadow:inset 0 0 0 1.5px #ffffff18}
+.hm-art img{inset:auto}
