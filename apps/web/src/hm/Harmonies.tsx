@@ -32,6 +32,7 @@ const RULES = (
 function Hero() {
   return (
     <div className="hm-hero">
+      <div className="hm-collage" aria-hidden="true">{[13,19,32].map(id => <img key={id} src={`/assets/hm/cards/${id}.webp`} alt=""/>)}</div>
       <svg viewBox="0 0 220 96" className="hm-hero-art"><Defs />
         {[[30, 64, [1]], [62, 52, [2, 2, 2]], [96, 64, [3, 3, 4]], [130, 52, [5]], [162, 64, [3, 6]], [194, 52, [1]]].map(([x, y, st], i) =>
           <g key={i} style={{ animationDelay: i * 90 + "ms" }} className="hm-hero-tok"><Stack stack={st as number[]} x={x as number} y={y as number} size={15} /></g>)}

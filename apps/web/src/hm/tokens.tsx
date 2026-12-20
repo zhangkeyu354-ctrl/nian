@@ -10,13 +10,11 @@ export const SIDE: Record<number, [string, string]> = {
   1: ["#176579", "#0f4a5a"], 2: ["#686a71", "#4f5157"], 3: ["#5a3024", "#43231a"],
   4: ["#687a22", "#4e5c18"], 5: ["#b88412", "#93670c"], 6: ["#8f2045", "#701733"],
 };
-const INK: Record<number, string> = { 1: "#bfeaf3", 2: "#f1f1ef", 3: "#a8705a", 4: "#dbe8a2", 5: "#fbe7a6", 6: "#f7c0cf" };
-
 function Motif({ c, s }: { c: number; s: number }) {
-  const k = s / 20, ink = INK[c];
+  const k = s / 20, ink = SIDE[c][0];
   switch (c) {
     case 1: return (
-      <g stroke={ink} strokeWidth={1.5 * k} fill="none" strokeLinecap="round">
+      <g stroke={ink} strokeWidth={1.2 * k} fill="none" strokeLinecap="round">
         <path d={`M${-12 * k} ${-6 * k}c${4 * k} ${-4 * k} ${7 * k} ${4 * k} ${11 * k} 0s${7 * k} ${4 * k} ${11 * k} 0`} />
         <path d={`M${-14 * k} ${0}c${4 * k} ${-4 * k} ${7 * k} ${4 * k} ${11 * k} 0s${7 * k} ${4 * k} ${11 * k} 0s${5 * k} ${3 * k} ${6 * k} ${1 * k}`} />
         <path d={`M${-10 * k} ${6 * k}c${4 * k} ${-4 * k} ${7 * k} ${4 * k} ${11 * k} 0s${6 * k} ${3 * k} ${9 * k} ${0}`} />
@@ -50,21 +48,28 @@ function Motif({ c, s }: { c: number; s: number }) {
   return null;
 }
 /** 每层厚度（size=20 时的像素），木片明显有厚度，叠高一眼能看出层数。 */
-export const LAYER = 8.5;
+export const V = 0.74;
+export const LAYER = 6;
 export function Stack({ stack, x, y, size = 20, drop }: { stack: number[]; x: number; y: number; size?: number; drop?: boolean }) {
-  const h = LAYER * (size / 20), ry = size * 0.62;
+  const h = LAYER * (size / 20), ry = size * V;
   return (
-    <g className="hm-stack" transform={`translate(${x},${y + (stack.length - 1) * h * 0.4})`}>
-      <ellipse cx={size * 0.08} cy={h + size * 0.18} rx={size * 1.04} ry={ry * 0.95} fill="#1d1b18" opacity={0.28} />
+    <g className="hm-stack" transform={`translate(${x},${y})`}>
+      <ellipse className="hm-stack-base" cy={h} rx={size} ry={ry} fill="#1d1b18" opacity={0.28} />
       {stack.map((c, i) => {
         const yy = -i * h, last = i === stack.length - 1;
         return (
-          <g key={i} transform={`translate(0,${yy})`} className={last && drop ? "hm-drop" : undefined}>
+          <g key={i} transform={`translate(0,${yy})`} >
+            <g className={last && drop ? "hm-drop" : undefined}>
             <path d={`M${-size} 0 v${h} a${size} ${ry} 0 0 0 ${size * 2} 0 v${-h}`} fill={`url(#hm-side-${c})`} />
-            <path d={`M${-size} ${h - 0.6} a${size} ${ry} 0 0 0 ${size * 2} 0`} fill="none" stroke="#000" strokeOpacity=".18" strokeWidth="1" />
+            {[-0.72, -0.38, 0.6].map(f => (
+              <path key={f} d={`M${size*f} ${ry*Math.sqrt(1-f*f)} v${h}`} stroke="#432617" strokeOpacity=".11" strokeWidth=".65" />
+            ))}
+            <path d={`M${-size} ${h - 0.6} a${size} ${ry} 0 0 0 ${size * 2} 0`} fill="none" stroke="#000" strokeOpacity=".32" strokeWidth="1" />
             <ellipse rx={size} ry={ry} fill={`url(#hm-top-${c})`} />
-            {last && <g transform={`scale(1,${ry / size})`} opacity=".95"><Motif c={c} s={size} /></g>}
+            {last && <g transform={`scale(1,${ry / size})`} opacity=".82" style={{filter:"drop-shadow(0 .5px 0 #fff6)"}}><Motif c={c} s={size} /></g>}
+            <path d={`M${-size} 0 A${size} ${ry} 0 0 0 ${size} 0`} fill="none" stroke="#492a16" strokeOpacity=".28" strokeWidth="1"/>
             <ellipse rx={size - 0.6} ry={ry - 0.6} fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="1" />
+            </g>
           </g>
         );
       })}

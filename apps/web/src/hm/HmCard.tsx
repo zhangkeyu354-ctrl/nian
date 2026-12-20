@@ -104,15 +104,30 @@ function tilt(e: React.PointerEvent<HTMLButtonElement>) {
 }
 function untilt(e: React.PointerEvent<HTMLButtonElement>) { const el = e.currentTarget; el.classList.remove("tilting"); el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); }
 
-export function Card({ id, placed = 0, onClick, active, mini, hint, lit, label }: {
-  id: number; placed?: number; onClick?: () => void; active?: boolean; mini?: boolean; hint?: string; lit?: boolean; label?: string;
+export function Card({ id, placed = 0, onClick, active, mini, hint, lit, label, inspect }: {
+  id: number; placed?: number; onClick?: () => void; active?: boolean; mini?: boolean; hint?: string; lit?: boolean; label?: string; inspect?: () => void;
 }) {
+  const timer = React.useRef<number | undefined>(undefined);
+  const held = React.useRef(false);
+  const cancel = () => window.clearTimeout(timer.current);
+  React.useEffect(() => cancel, []);
   const c = HM_CARDS[id], band = TOP[cubeColor(id)];
   return (
     <button className={`hm-card${c.spirit ? " spirit" : ""}${active ? " active" : ""}${mini ? " mini" : ""}${lit ? " lit" : ""}`}
-      onPointerMove={tilt} onPointerLeave={untilt} onClick={onClick} disabled={!onClick} data-card={id} aria-label={label ?? `${c.zh}${c.spirit ? "（自然之灵）" : ""}`}
+      onPointerMove={tilt} onPointerLeave={e => { cancel(); untilt(e); }}
+      onPointerDown={() => {
+        held.current = false;
+        if (inspect) timer.current = window.setTimeout(() => { held.current = true; inspect(); }, 430);
+      }}
+      onContextMenu={e => inspect && e.preventDefault()} onPointerCancel={cancel} onPointerUp={cancel}
+      onClick={e => {
+        if (held.current && e.detail) return;
+        if (inspect && (e.target as Element).closest(".hm-peek")) inspect();
+        else onClick?.();
+      }} disabled={!onClick} data-card={id} aria-label={label ?? `${c.zh}${c.spirit ? "（自然之灵）" : ""}`}
       style={{ ["--band" as string]: band[1], ["--band2" as string]: band[0] }}>
       <Scene id={id} />
+      {inspect && <span className="hm-peek">看</span>}
       <span className="hm-strip">
         {c.spirit ? <span className="hm-strip-spirit">灵</span> : [...c.points].reverse().map((v, ri) => {
           const i = c.points.length - 1 - ri;

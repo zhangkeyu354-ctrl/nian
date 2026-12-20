@@ -490,3 +490,113 @@
   .hm-slot{height:54px}
   .hm-plate{padding:2px 2px 8px}
 }
+
+/* 自然之灵说明单独排在卡下，给插画和栖息地留出完整空间。 */
+.hm-card.spirit:not(.mini) { margin-bottom: 56px; overflow: visible; }
+.hm-card.spirit .hm-card-rule { top: calc(100% + 5px); bottom: auto; left: 0; right: 0; }
+
+.hm-card.spirit .hm-art { border-radius: inherit; overflow: hidden; }
+.hm-card.spirit .hm-strip { border-radius: 0 10px 10px 0; }
+.hm-table > .hm-sheet-bg,.hm-table > .hm-modal,.hm-table > .hm-banner,.hm-table > .hm-ghost {position:fixed;z-index:55}
+.hm-table > .hm-banner,.hm-table > .hm-ghost {pointer-events:none}
+.hm-table > .hm-guide {position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:65px;background:#fff2ce;color:#49331f;padding:8px;display:flex;align-items:center;gap:7px;border-radius:12px;white-space:nowrap;font-size:12px}
+.hm-guide button,.hm-peek {background:#254b40;color:white;border:none;border-radius:8px;padding:5px}
+.hm-peek {position:absolute;left:2px;bottom:3px;font-size:10px;z-index:3;line-height:1}
+.hm-detail .hm-card {view-transition-name:hm-focus}
+.hm-estimate {position:absolute;top:0;z-index:4;pointer-events:none;background:#214538;color:white;border-radius:16px;padding:4px 10px}
+.hm-tree,.hm-landform {filter:drop-shadow(1px 1px 1px #43250555)}
+.hm-tree {filter:hue-rotate(28deg) saturate(.78) drop-shadow(1px 1px 1px #43250544);transform-box:fill-box;transform-origin:bottom;animation:hm-sway 6s ease-in-out infinite alternate}
+.hm-ripple {animation:hm-water 4s ease-in-out infinite alternate}
+.hm-sprout-token {animation:hm-dissolve .4s both}
+.hm-sprout {animation:hm-grow .42s both}
+.hm-connect {animation:hm-connection .75s}
+.hm-step {animation:hm-fade .25s}
+.hm-status.mine {background:#f6e6be;color:#50391f;border-radius:12px}
+.hm-bar .hm-btn {background:#eddbb3;color:#513b22;box-shadow:inset 0 1px #fff8,0 3px #92704a}
+.hm-bar .hm-btn.main {background:#42725b;color:#fff9e8;box-shadow:inset 0 1px #fff6,0 3px #244936}
+.hm-bar .hm-btn:active {transform:translateY(2px);box-shadow:inset 0 2px 3px #31291244}
+.hm-slot:empty {opacity:1;box-shadow:inset 0 4px 8px #25180555,inset 0 -1px #fff7;background:#77522c55}
+.hm-pl.turn .hm-avatar {animation:hm-breathe 2s infinite alternate}
+.hm-lobby .hm-hero-art {display:none}
+.hm-collage {display:flex;justify-content:center;padding:12px 0}
+.hm-collage img {width:72px;border-radius:7px;box-shadow:0 3px 8px #31201545;transform:rotate(-12deg)}
+.hm-collage img:nth-child(2){transform:translateY(-8px);z-index:1;margin:0 -12px}
+.hm-collage img:last-child{transform:rotate(12deg)}
+.hm-lobby .hm-chip {box-shadow:inset 0 1px #fff8,0 2px #ac895d}
+.hm-lobby .hm-chip.on {transform:translateY(2px);box-shadow:inset 0 2px 4px #21301d50}
+@keyframes hm-grow {0%,30%{transform:scale(.1);opacity:0}85%{transform:scale(1.06)}}
+@keyframes hm-dissolve {0%{transform:translateY(-18px)}40%{opacity:1}100%{opacity:0}}
+@keyframes hm-sway {to{transform:rotate(1.5deg)}}
+@keyframes hm-water {to{opacity:.45;transform:translateX(3px)}}
+@keyframes hm-connection {45%{stroke:#ffe6a1}}
+@keyframes hm-breathe {to{box-shadow:0 0 9px #ffeab594}}
+@media(max-width:899px) and (orientation:portrait){
+.hm-stage .hm-side.left{display:none}
+.hm-stage{grid-template-rows:1fr;grid-template-columns:minmax(0,1fr) 44px}
+.hm-table .hm-stage{flex:1;padding:0}
+.hm-table .hm-board-wrap{width:100%}
+.hm-top .hm-tbtn{padding:4px;font-size:11px}
+.hm-players.many .hm-pl-name{display:none}
+}
+@media(min-width:1100px) and (min-height:700px){
+.hm-table{max-width:1680px;grid-template-columns:24% 50% 1fr;grid-template-rows:auto auto auto 1fr 1fr auto;grid-template-areas:"top top top" "status status status" "plate board score" "display board score" "held board tray" "bar bar bar"}
+.hm-stage{display:contents}
+.hm-stage .hm-side.left{grid-area:score}
+.hm-stage .hm-side.right{grid-area:tray}
+.hm-board-wrap{grid-area:board}
+.hm-display .hm-card.mini,.hm-held .hm-card.mini{width:min(6vw,9vh)}
+.hm-display,.hm-held{align-content:center;justify-content:center;gap:6px}
+.hm-tray{flex-direction:row}
+}
+@media(prefers-reduced-motion:reduce){
+.hm-root * {animation:none!important;transition:none!important}
+.hm-sprout-token{display:none}
+}
+.hm-lite .hm-ambient,.hm-lite .hm-sprout-token{display:none}
+.hm-lite .hm-tree,.hm-lite .hm-ripple{animation:none}
+.hm-lite .hm-board-wrap,.hm-lite .hm-landform{filter:none}
+.hm-preview{position:absolute;inset:0;width:100%;height:100%;opacity:.58;pointer-events:none}
+.hm-landing,.hm-leaf-burst{pointer-events:none;opacity:0;animation:hm-land .52s both}
+.hm-leaf-burst{animation-name:hm-burst}
+@keyframes hm-land{from{opacity:1;transform:scale(.65)}to{opacity:0;transform:scale(1.3)}}
+@keyframes hm-burst{from{opacity:1}to{transform:translateY(-30px);opacity:0}}
+.hm-champion{position:relative;animation:hm-grow .55s}
+.hm-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.hm-confetti i{position:absolute;width:5px;height:10px;animation:hm-fall 1.5s both}
+@keyframes hm-fall{from{top:-10%}to{top:105%;transform:rotate(520deg)}}
+.hm-display .hm-card,.hm-slot-tok{animation:hm-arrive .32s ease-out}
+@keyframes hm-arrive{from{opacity:0;transform:translate(15px,-18px) rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){.hm-confetti{display:none}}
+
+.hm-bag{display:grid;justify-items:center;align-self:center;font-size:10px;color:#f4dfba;min-width:24px}
+.hm-bag svg{width:22px}
+.hm-ready-cell{stroke:#94d75b;stroke-width:2;animation:hm-ready .45s alternate 4}
+@keyframes hm-ready{to{stroke:#fff6bc;stroke-width:4}}
+.hm-board .hm-stack:has(.hm-drop) > g:nth-child(2) > g:not(.hm-drop){animation:hm-press .35s}
+@keyframes hm-press{50%{transform:translateY(1px)}}
+.hm-table>.hm-toast{position:fixed;pointer-events:none}
+.hm-slot:empty{background:radial-gradient(ellipse at 50% 42%,#180f0a70,#432e2066);box-shadow:inset 1px 4px 8px #160a057a,0 1px #fff4}
+.hm-table .hm-ghost{opacity:.65}
+.hm-card.mini .hm-peek{left:0;bottom:0;padding:3px}
+@media(max-height:520px){
+.hm-modal-card{padding:6px}
+.hm-spirit-pick .hm-card{width:110px}
+.hm-modal-card .hm-sub{margin:2px}
+.hm-detail .hm-card{width:120px}
+.hm-sheet-body .hm-detail{float:left;margin-right:12px}
+}
+
+.hm-table .hm-guide button{color:white;font-size:12px}
+.hm-table .hm-slot{margin:0 1px}
+.hm-slot .hm-slot-tok{width:39%}
+.hm-board .hm-stack{pointer-events:none}
+.hm-champion .hm-board.compact{max-width:440px}
+.hm-table .hm-banner-in{pointer-events:none}
+.hm-root .hm-modal-card .hm-card.spirit {max-width:41vw}
+@media(max-width:420px){
+.hm-table .hm-tbtn{white-space:nowrap}
+.hm-table .hm-plate{gap:0}
+.hm-table .hm-status{font-size:11px;line-height:1.3}
+.hm-table .hm-slot{max-height:54px}
+.hm-table .hm-display{justify-content:center}
+}

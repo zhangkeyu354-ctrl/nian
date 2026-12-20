@@ -235,7 +235,7 @@ export class HMRoom {
     }
     const timedOut = !seat.bot && now - (this.file.turnAt ?? now) > HM_TURN_MS;
     if (!seat.bot && !timedOut) return false;
-    if (now - this.file.updatedAt < (timedOut ? 350 : 650)) return false;
+    if (now - this.file.updatedAt < (timedOut ? 350 : 1050)) return false;
     return this.transaction(() => {
       this.file.state = applyHm(st, seat.id, hmBotStep(st));
       if (timedOut) { const last = this.file.state.log.at(-1); if (last) last.auto = true; }
