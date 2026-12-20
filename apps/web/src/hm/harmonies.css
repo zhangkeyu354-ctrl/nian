@@ -839,3 +839,13 @@
   .hm-root .hm-table > .hm-held{min-height:70px}
   .hm-root .hm-table > .hm-held > .hm-card.mini{min-height:66px;min-width:47px}
 }
+
+/* 横屏可用高度变小（房间规则横条等）时：展示区和手牌按比例一起缩，两行各占自己的格子，不再互相叠 */
+@media (orientation:landscape) and (max-height:599px){
+  .hm-root .hm-table{grid-template-rows:auto auto minmax(0,1.35fr) minmax(64px,1fr) auto;height:100%;overflow:hidden}
+  .hm-root .hm-table > .hm-display:not(.hm-x-market){min-height:0;overflow:hidden;align-items:stretch;flex-wrap:nowrap}
+  .hm-root .hm-table > .hm-display:not(.hm-x-market) > .hm-card.mini{height:100%;width:auto;max-width:none;aspect-ratio:63/88;flex:0 1 auto;min-width:0}
+  .hm-root .hm-table > .hm-display.hm-x-market{min-height:0;overflow:hidden}
+  .hm-root .hm-table > .hm-held{min-height:64px}
+  .hm-root .hm-table > .hm-held > .hm-card.mini{min-height:60px}
+}
