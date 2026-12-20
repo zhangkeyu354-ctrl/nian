@@ -112,7 +112,9 @@ function Scene({ id }: { id: number }) {
 }
 
 // 正式竖图通过逐张验收后在此登记；没有成图的扩展不向网络请求占位资源。
-const EXPANSION_PORTRAITS: Readonly<Record<number,string>> = {};
+// 扩展卡竖版插画：霸王龙 42、律动 100–109、精灵 110–119（504×704 无字原画）
+const EXPANSION_PORTRAITS: Readonly<Record<number,string>> = Object.fromEntries(
+  [42, ...Array.from({ length: 20 }, (_, k) => 100 + k)].map(id => [id, `/assets/hm/cards/${id}.webp`]));
 function ExpansionScene({id}:{id:number}) {
   const src=EXPANSION_PORTRAITS[id];
   const [failed,setFailed]=useState(false);
