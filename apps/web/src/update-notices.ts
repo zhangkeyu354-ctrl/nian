@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-20-hm", date: "2026-12-20", game: "自然和弦", title: "新游戏：自然和弦", text: "· 1–4 人。每回合从中央拿 3 枚木片摆到自己的版图上，堆出山川、森林、田野和河流，再照动物卡的图案让动物入住\n· 有 A／B 两面版图和自然之灵；房主还能开启扩展：律动、霸王龙之灵、共鸣渐强（C／D 面版图、保护区、精灵）\n· 普通房和开房间都能玩，人不够可以加人机；结算后点各个分项，能看到是哪些格子得的分" },
   { id: "2026-12-20-cb-jitter", date: "2026-12-20", game: "卡波", title: "修复选牌时画面抽搐", text: "选牌、打牌时，其他人的牌不会再忽大忽小地抽动了。" },
   { id: "2026-12-20-cb-jitter-dev", dev: true, date: "2026-12-20", game: "卡波", title: "选牌时牌桌缩放抽搐（Claude，反馈 #3396）", text: "原因：进入/退出选牌时 React 改写 className 把 fit 类冲掉，fitTable 因此整套重算尺寸（此时底栏内容不同，算出的尺寸不同），animateTable 又把尺寸变化当成移动做 420ms 缩放飞牌，全桌牌一起抽。fx.ts：尺寸条件（屏幕、人数、牌数）没变就只补回 fit 类、不重算；fitTable 返回是否重算，Cabo.tsx 重算那一帧跳过飞牌动画。" },
   { id: "2026-12-20-hm-merge-dev", dev: true, date: "2026-12-20", game: "自然和弦", title: "扩展合入主分支 + 去地貌 + 大厅封面（Claude）", text: "hm-expansions 合并进 claude/harmonies：引擎/服务器自动合并；HmTable/HmCard 手工合并——保留基础版画面（木片、底图、入住动画、估分、新手引导、音乐、得分图标），叠加扩展（C/D 版图几何、干旱格、保护区与精灵、供应区切换、放大版图、扩展计分行）。站长决定不用地貌：去掉地貌渲染与切换。A 面水高亮只亮最长河流。大厅封面换为站长出的狮子图（assets/hall/hm-card、hm-wide）。" },
