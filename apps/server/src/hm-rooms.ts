@@ -18,6 +18,7 @@ export interface HMFile {
   state: HmState | null;
   side: HmSide;
   spirits: boolean;
+  pulse?: boolean; trex?: boolean; sanctuaries?: boolean; sprites?: boolean;
   seq: Record<string, number>;
   createdAt: number;
   updatedAt: number;
@@ -26,6 +27,11 @@ export interface HMFile {
   turnKey?: string;
   turnAt?: number;
 }
+const expansionKeys = ["pulse", "trex", "sanctuaries", "sprites"] as const;
+function roomConfig(f: HMFile) {
+  return { side: f.side ?? "A", spirits: !!f.spirits, pulse: !!f.pulse, trex: !!f.trex,
+    sanctuaries: !!f.sanctuaries, sprites: !!f.sprites };
+}
 const VOTE_MS = 60_000;
 /** 每回合限时：超时由人机替他把这一回合走完，防止整桌卡住。 */
 export const HM_TURN_MS = 120_000;
@@ -33,7 +39,7 @@ interface Options { allowFixedSeed?: boolean }
 function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw Error(msg);
 }
-const GAME = new Set(["take", "place", "draft", "settle", "spirit", "undo", "end"]);
+const GAME = new Set(["take", "place", "draft", "settle", "spirit", "sanctuary", "undo", "end"]);
 
 export class HMRoom {
   get code() { return this.file.code; }
@@ -172,8 +178,11 @@ export class HMRoom {
             const count = c.count ?? this.file.count;
             ensure(Number.isInteger(count) && count >= 1 && count <= 4 && count >= this.file.players.length, "人数须为1至4且不少于已入座人数");
             this.file.count = count;
-            if (c.side !== undefined) { ensure(c.side === "A" || c.side === "B", "版图面无效"); this.file.side = c.side; }
+            if (c.side !== undefined) { ensure(["A","B","C","D"].includes(c.side), "版图面无效"); this.file.side = c.side; }
             if (c.spirits !== undefined) this.file.spirits = !!c.spirits;
+            for (const k of expansionKeys) if (c[k] !== undefined) {
+              ensure(typeof c[k] === "boolean", "扩展开关无效"); this.file[k] = c[k];
+            }
             break;
           }
           case "ADD_BOT": {
@@ -199,7 +208,7 @@ export class HMRoom {
             {
               let seed = (c.seed ?? randomInt(0x100000000)) >>> 0;
               const rng = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
-              this.file.state = createHm(this.file.players.map((p) => p.id), { side: this.file.side ?? "A", spirits: !!this.file.spirits }, rng);
+              this.file.state = createHm(this.file.players.map((p) => p.id), roomConfig(this.file), rng);
             }
             break;
           case "KICK": {
@@ -256,8 +265,7 @@ export class HMRoom {
       count: this.file.count,
       players: this.file.players.map((p, seat) => ({ id: p.id, name: p.name, seat, ready: p.ready, bot: !!p.bot, connected: !!p.bot || (this.connections.get(p.id) ?? 0) > 0 })),
       view: kicked ? null : (this.file.state ? viewHm(this.file.state, me?.id ?? "") : null),
-      side: this.file.side ?? "A",
-      spirits: !!this.file.spirits,
+      ...roomConfig(this.file),
       turnEndsAt: this.file.state && this.file.state.phase === "playing" && this.file.turnAt ? this.file.turnAt + HM_TURN_MS : null,
       serverNow: now,
       vote: kicked ? null : vote,

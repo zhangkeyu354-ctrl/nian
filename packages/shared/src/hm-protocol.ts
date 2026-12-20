@@ -10,7 +10,7 @@ export const HM_EVENTS = {
 } as const;
 export type HMAction =
   | HmAction
-  | { type: "SET_SETTINGS"; count?: number; side?: HmSide; spirits?: boolean }
+  | { type: "SET_SETTINGS"; count?: number; side?: HmSide; spirits?: boolean; pulse?: boolean; trex?: boolean; sanctuaries?: boolean; sprites?: boolean }
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; seat: number }
   | { type: "READY" }
@@ -38,6 +38,7 @@ export interface HMSnapshot {
   view: HmView | null;
   side: HmSide;
   spirits: boolean;
+  pulse?: boolean; trex?: boolean; sanctuaries?: boolean; sprites?: boolean;
   turnEndsAt: number | null;
   serverNow: number;
   nextSeq?: number;

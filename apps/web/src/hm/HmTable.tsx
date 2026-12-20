@@ -1,11 +1,12 @@
 /** 自然和弦牌桌：一屏布局（手机竖屏不滚动），拖放/点选落子，飞行与得分反馈，观战小窗，事件记录。 */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  HM_CARDS, HM_CELLS, HM_NEIGHBORS, canPlaceToken, settleCells, scorePlayer, riverLength,
-  type HmView, type HmPlayer, type HmScore, type HmLog,
+  card, boardCells, adjacentCells, isDry, isSprite, openSlots, canPlaceToken, settleCells, scorePlayer, riverLength,
+  type HmSide, type HmConfig, type HmView, type HmPlayer, type HmScore, type HmLog,
 } from "../../../../packages/shared/src/hm/engine.ts";
 import { HM_EMOTES } from "../../../../packages/shared/src/hm-protocol.ts";
 import { Stack, Defs, LAYER } from "./tokens.tsx";
+import { PurpleCube, SanctuaryCard, detailText, hasExpansion, sanctuaryInfo, safeColor } from "./HmExpansion.tsx";
 import { Card } from "./HmCard.tsx";
 import type { useHMRoom } from "./hm-net.ts";
 
@@ -24,76 +25,107 @@ export const hexPath = (x: number, y: number, s = R - 1.5, v = V) =>
 const BOARD_W = cx(4) + 60, BOARD_H = cy(0, 4) + 50, THICK = 11;
 /** 个人版图外形：照实物——上边平直带圆角，下边大圆弧（U 形）。 */
 const BOARD_SHAPE = `M14 4 H${BOARD_W - 14} Q${BOARD_W - 2} 4 ${BOARD_W - 2} 16 V${BOARD_H * 0.52} C${BOARD_W - 2} ${BOARD_H - 2} ${BOARD_W * 0.72} ${BOARD_H - 2} ${BOARD_W / 2} ${BOARD_H - 2} C${BOARD_W * 0.28} ${BOARD_H - 2} 2 ${BOARD_H - 2} 2 ${BOARD_H * 0.52} V16 Q2 4 14 4Z`;
-const ORDER = HM_CELLS.map((c, i) => ({ ...c, i, x: cx(c.q), y: cy(c.q, c.r) })).sort((a, b) => a.y - b.y || a.x - b.x);
+function boardGeometry(side: HmSide) {
+  const order = boardCells(side).map((c, i) => ({ i, x: cx(c.q), y: cy(c.q,c.r) })).sort((a,b) => a.y-b.y || a.x-b.x);
+  if (side === "A" || side === "B") return { order, width: BOARD_W, height: BOARD_H, outline: BOARD_SHAPE };
+  // C、D 的轮廓比基础版宽。把扩展坐标的外接框平移入画，不改变格子的顺序与邻接。
+  const x0 = Math.min(...order.map(c=>c.x)), y0=Math.min(...order.map(c=>c.y));
+  const width=Math.max(...order.map(c=>c.x))-x0+82, height=Math.max(...order.map(c=>c.y))-y0+80;
+  order.forEach(c => { c.x += 41-x0; c.y += 46-y0; });
+  const outline = `M20 4H${width-20}Q${width-3} 4 ${width-3} 21V${height-23}Q${width-3} ${height-3} ${width-23} ${height-3}H23Q3 ${height-3} 3 ${height-23}V21Q3 4 20 4Z`;
+  return {order, width, height, outline};
+}
 
 export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
-  p: HmPlayer; side: string; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
+  p: HmPlayer; side: HmSide; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
   compact?: boolean; dragOver?: number | null; label?: string;
 }) {
+  const { order: ORDER, width, height, outline } = useMemo(() => boardGeometry(side), [side]);
+  const clip = React.useId().replace(/:/g,"");
+  const owned = new Map((p.sanctuaries ?? []).filter(t => t.cell !== null).map(t => [t.cell,t]));
   return (
-    <svg viewBox={`0 0 ${BOARD_W} ${BOARD_H + THICK + 16}`} className={`hm-board side-${side}${compact ? " compact" : ""}`} role="img" aria-label={label ?? "版图"}>
+    <svg viewBox={`0 0 ${width} ${height + THICK + 16}`} className={`hm-board side-${side}${compact ? " compact" : ""}`} role={onCell ? "group" : "img"} aria-label={label ?? "版图"}>
       <Defs />
       <defs>
         <linearGradient id="hm-boardA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ddd2b6" /><stop offset="1" stopColor="#cbbd9b" /></linearGradient>
         <linearGradient id="hm-boardB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6fb0c0" /><stop offset="1" stopColor="#4d93a7" /></linearGradient>
-        <clipPath id="hm-board-clip"><path d={BOARD_SHAPE} /></clipPath>
+        <clipPath id={clip}><path d={outline} /></clipPath>
         <radialGradient id="hm-board-light" cx="30%" cy="15%" r="90%"><stop offset="0" stopColor="#fff" stopOpacity=".22" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".12" /></radialGradient>
         <filter id="hm-soft" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="5" /></filter>
         <filter id="hm-paint" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14" /></filter>
         <linearGradient id="hm-cell-inset" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5c4a1f" stopOpacity=".16" /><stop offset=".45" stopColor="#5c4a1f" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity=".18" /></linearGradient>
         <linearGradient id="hm-cell-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity=".22" /><stop offset="1" stopColor="#fff" stopOpacity=".5" /></linearGradient>
       </defs>
-      <path d={BOARD_SHAPE} transform={`translate(5,${THICK + 8})`} fill="#000" opacity=".38" filter="url(#hm-soft)" />
-      <path d={BOARD_SHAPE} transform={`translate(0,${THICK})`} fill={side === "B" ? "#2c6474" : "#8d7c5c"} />
-      <path d={BOARD_SHAPE} transform={`translate(0,${THICK * 0.5})`} fill={side === "B" ? "#3a7a8c" : "#a8977a"} />
-      <path d={BOARD_SHAPE} fill={side === "B" ? "url(#hm-boardB)" : "url(#hm-boardA)"} />
-      <g clipPath="url(#hm-board-clip)" filter="url(#hm-paint)">
+      <path d={outline} transform={`translate(5,${THICK + 8})`} fill="#000" opacity=".38" filter="url(#hm-soft)" />
+      <path d={outline} transform={`translate(0,${THICK})`} fill={side === "B" ? "#2c6474" : "#8d7c5c"} />
+      <path d={outline} transform={`translate(0,${THICK * 0.5})`} fill={side === "B" ? "#3a7a8c" : "#a8977a"} />
+      <path d={outline} fill={side === "B" ? "url(#hm-boardB)" : "url(#hm-boardA)"} />
+      <g clipPath={`url(#${clip})`} filter="url(#hm-paint)">
         {(side === "B"
           ? [[0.2, 0.3, 0.32, "#9fd3d9", 0.55], [0.75, 0.65, 0.36, "#3f8a9f", 0.45], [0.5, 0.95, 0.4, "#c9e3c0", 0.35], [0.9, 0.1, 0.22, "#bfe6e8", 0.5]]
           : [[0.15, 0.2, 0.3, "#d8e3b1", 0.55], [0.85, 0.35, 0.28, "#e9d8a0", 0.5], [0.45, 0.85, 0.42, "#c5d79a", 0.45], [0.7, 0.05, 0.2, "#f1e4bf", 0.6], [0.05, 0.8, 0.22, "#a9cfd6", 0.35]]
-        ).map(([fx, fy, fr, c, o], k) => <ellipse key={k} cx={BOARD_W * (fx as number)} cy={BOARD_H * (fy as number)} rx={BOARD_W * (fr as number)} ry={BOARD_H * (fr as number) * 0.8} fill={c as string} opacity={o as number} />)}
+        ).map(([fx, fy, fr, c, o], k) => <ellipse key={k} cx={width * (fx as number)} cy={height * (fy as number)} rx={width * (fr as number)} ry={height * (fr as number) * 0.8} fill={c as string} opacity={o as number} />)}
       </g>
-      <path d={BOARD_SHAPE} fill="url(#hm-board-light)" />
-      <path d={BOARD_SHAPE} fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.6" transform="translate(0,1)" />
-      <path d={BOARD_SHAPE} fill="none" stroke="#00000040" strokeWidth="1" />
-      <g clipPath="url(#hm-board-clip)" fill="none" strokeLinecap="round">
+      <path d={outline} fill="url(#hm-board-light)" />
+      <path d={outline} fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.6" transform="translate(0,1)" />
+      <path d={outline} fill="none" stroke="#00000040" strokeWidth="1" />
+      <g clipPath={`url(#${clip})`} fill="none" strokeLinecap="round">
         {side === "B" ? (<>
-          <path d={`M-10 ${BOARD_H * 0.3} C ${BOARD_W * 0.3} ${BOARD_H * 0.2} ${BOARD_W * 0.5} ${BOARD_H * 0.45} ${BOARD_W + 10} ${BOARD_H * 0.35}`} stroke="#bfe3ea" strokeOpacity=".45" strokeWidth="1.5" />
-          <path d={`M-10 ${BOARD_H * 0.72} C ${BOARD_W * 0.3} ${BOARD_H * 0.62} ${BOARD_W * 0.6} ${BOARD_H * 0.86} ${BOARD_W + 10} ${BOARD_H * 0.7}`} stroke="#bfe3ea" strokeOpacity=".45" strokeWidth="1.5" />
-          <ellipse cx={BOARD_W / 2} cy={6} rx={BOARD_W * 0.18} ry={16} fill="#e6dcc2" opacity=".9" />
-          <ellipse cx={BOARD_W / 2} cy={BOARD_H - 4} rx={BOARD_W * 0.2} ry={18} fill="#e6dcc2" opacity=".9" />
+          <path d={`M-10 ${height * 0.3} C ${width * 0.3} ${height * 0.2} ${width * 0.5} ${height * 0.45} ${width + 10} ${height * 0.35}`} stroke="#bfe3ea" strokeOpacity=".45" strokeWidth="1.5" />
+          <path d={`M-10 ${height * 0.72} C ${width * 0.3} ${height * 0.62} ${width * 0.6} ${height * 0.86} ${width + 10} ${height * 0.7}`} stroke="#bfe3ea" strokeOpacity=".45" strokeWidth="1.5" />
+          <ellipse cx={width / 2} cy={6} rx={width * 0.18} ry={16} fill="#e6dcc2" opacity=".9" />
+          <ellipse cx={width / 2} cy={height - 4} rx={width * 0.2} ry={18} fill="#e6dcc2" opacity=".9" />
         </>) : (<>
-          <path d={`M${BOARD_W * 0.08} -5 C ${BOARD_W * 0.18} ${BOARD_H * 0.3} ${BOARD_W * 0.02} ${BOARD_H * 0.6} ${BOARD_W * 0.15} ${BOARD_H + 5}`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" />
-          <path d={`M${BOARD_W * 0.92} -5 C ${BOARD_W * 0.8} ${BOARD_H * 0.35} ${BOARD_W * 0.98} ${BOARD_H * 0.65} ${BOARD_W * 0.84} ${BOARD_H + 5}`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" />
-          <path d={`M${BOARD_W * 0.6} -5 C ${BOARD_W * 0.55} 20 ${BOARD_W * 0.7} 30 ${BOARD_W * 0.66} 50`} stroke="#b8ab8c" strokeOpacity=".6" strokeWidth="1.2" />
-          <path d={`M12 ${BOARD_H * 0.55} q10 -8 18 -2 q6 6 -4 10 q-12 2 -14 -8z`} fill="#77bcd0" opacity=".85" />
-          <path d={`M${BOARD_W - 30} ${BOARD_H * 0.62} q10 -8 18 -2 q4 8 -6 10 q-12 0 -12 -8z`} fill="#77bcd0" opacity=".85" />
-          {[0.25, 0.5, 0.75].map(t => <path key={t} d={`M${BOARD_W * t} 14 l3 5 l-6 0z`} fill="#a99c7e" opacity=".55" />)}
+          <path d={`M${width * 0.08} -5 C ${width * 0.18} ${height * 0.3} ${width * 0.02} ${height * 0.6} ${width * 0.15} ${height + 5}`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" />
+          <path d={`M${width * 0.92} -5 C ${width * 0.8} ${height * 0.35} ${width * 0.98} ${height * 0.65} ${width * 0.84} ${height + 5}`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" />
+          <path d={`M${width * 0.6} -5 C ${width * 0.55} 20 ${width * 0.7} 30 ${width * 0.66} 50`} stroke="#b8ab8c" strokeOpacity=".6" strokeWidth="1.2" />
+          <path d={`M12 ${height * 0.55} q10 -8 18 -2 q6 6 -4 10 q-12 2 -14 -8z`} fill="#77bcd0" opacity=".85" />
+          <path d={`M${width - 30} ${height * 0.62} q10 -8 18 -2 q4 8 -6 10 q-12 0 -12 -8z`} fill="#77bcd0" opacity=".85" />
+          {[0.25, 0.5, 0.75].map(t => <path key={t} d={`M${width * t} 14 l3 5 l-6 0z`} fill="#a99c7e" opacity=".55" />)}
         </>)}
       </g>
       {ORDER.map(({ x, y, i }) => {
         const on = hot?.has(i);
         return (
-          <g key={i} onClick={on && onCell ? () => onCell(i) : undefined} className={`hm-cell${on ? " hot" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i}>
+          <g key={i} role={on && onCell ? "button" : undefined} tabIndex={on && onCell ? 0 : undefined}
+            aria-label={on && onCell ? `放在第 ${i+1} 格` : undefined}
+            onKeyDown={on && onCell ? e=>{if(e.key==="Enter" || e.key===" "){e.preventDefault();onCell(i);}} : undefined}
+            onClick={on && onCell ? () => onCell(i) : undefined} className={`hm-cell${on ? " hot" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i} data-dry={side === "D" ? isDry(p,i) : undefined}>
             <polygon points={hexPath(x, y + 1.2, R - 0.6)} fill="#fff" opacity=".55" />
             <polygon points={hexPath(x, y - 0.8, R - 1.2)} fill="#5c4a1f" opacity=".32" />
             <polygon points={hexPath(x, y, R - 1.8)} fill="url(#hm-cell)" className="hm-cell-face" />
             <polygon points={hexPath(x, y + 2, R - 5)} fill="url(#hm-cell-inset)" pointerEvents="none" />
+            {side === "D" && <g className="hm-x-dry" transform={`translate(${x},${y})`} pointerEvents="none" aria-hidden="true">
+              <polygon points={hexPath(0,0,R-2)} fill="#c78950" fillOpacity=".82" />
+              <path d="M-19 -5 -12 -3 -8 4 -3 6 2 12m-10-8 7-3 2-4m10-8 1 5 7 4 4-1m-11-3-3 4"
+                fill="none" stroke="#7d4e32" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
+            </g>}
             {on && <polygon points={hexPath(x, y, R - 5)} className="hm-hot-ring" />}
           </g>
         );
       })}
       {ORDER.map(({ x, y, i }) => p.board[i].length ? <Stack key={"s" + i} stack={p.board[i]} x={x} y={y + 4} drop={drops?.has(i)} /> : null)}
       {ORDER.map(({ x, y, i }) => p.cube[i] !== null ? (
-        <g key={"c" + i + ":" + p.cube[i]} className="hm-cube-in" transform={`translate(${x},${y + 3 - Math.max(0, p.board[i].length - 1) * LAYER * 0.6})`}>
+        <g key={"c" + i + ":" + p.cube[i]} className="hm-cube-in" transform={`translate(${x - (p.sprites?.[i] != null ? 8 : 0)},${y + 3 - Math.max(0, p.board[i].length - 1) * LAYER * 0.6})`}>
           <g className="hm-cube-body">
             <ellipse cx="1" cy="4" rx="9" ry="4" fill="#000" opacity=".25" />
-            <path d="M0 -12 L8 -8 L8 1 L0 5 L-8 1 L-8 -8Z" fill={HM_CARDS[p.cube[i]!].spirit ? "#e9eef2" : "#f0a325"} fillOpacity=".93" />
+            <path d="M0 -12 L8 -8 L8 1 L0 5 L-8 1 L-8 -8Z" fill={card(p.cube[i]!).spirit ? "#e9eef2" : "#f0a325"} fillOpacity=".93" />
             <path d="M0 -12 L8 -8 L0 -4 L-8 -8Z" fill="#fff" fillOpacity=".45" /><path d="M0 -4 L8 -8 L8 1 L0 5Z" fill="#7a3d00" fillOpacity=".22" />
             <path d="M-6 -7 L-2 -5 L-2 -1" stroke="#fff" strokeOpacity=".7" strokeWidth="1" fill="none" />
           </g>
         </g>
       ) : null)}
+      {(p.sanctuaries || p.sprites) && ORDER.map(({x,y,i}) => {
+        const t=owned.get(i), crystal=p.sprites?.[i], topY=y+3-Math.max(0,p.board[i].length-1)*LAYER*.6;
+        return <React.Fragment key={"ex"+i}>
+          {t && <g transform={`translate(${x+17} ${topY+10})`} pointerEvents="none" className="hm-x-sanctuary-pin">
+            <title>{sanctuaryInfo(t.id).zh}：{t.complete ? `已完成，接纳 ${t.cubes.length} 只动物` : "建设中"}</title>
+            <rect x="-10" y="-7" width="20" height="14" rx="6" fill={t.complete?"#45694b":"#866d3b"} stroke="#f5e6c7"/>
+            <text y="3.5" textAnchor="middle" fill="#fff8e8" fontSize="10" fontWeight="bold">{t.complete ? t.cubes.length : "建"}</text>
+          </g>}
+          {crystal != null && <PurpleCube x={x+(p.cube[i]!=null?9:0)} y={topY}/>}
+        </React.Fragment>;
+      })}
     </svg>
   );
 }
@@ -116,23 +148,39 @@ function Central({ v, can, onTake, fromRef }: { v: HmView; can: boolean; onTake:
 }
 
 /* ---------- 计分辅助：每类计分的格子（用于高亮） ---------- */
-function scoringCells(p: HmPlayer, side: string): Record<string, Set<number>> {
-  const top = p.board.map(st => st.at(-1) ?? 0), all = p.board.map((_, i) => i);
-  const groups = (cells: number[]) => { const set = new Set(cells), seen = new Set<number>(), out: number[][] = [];
-    for (const c of cells) { if (seen.has(c)) continue; const g = [c]; seen.add(c);
-      for (let i = 0; i < g.length; i++) for (const n of HM_NEIGHBORS[g[i]]) if (set.has(n) && !seen.has(n)) { seen.add(n); g.push(n); }
-      out.push(g); } return out; };
-  const water = all.filter(i => top[i] === 1);
+function scoringCells(p: HmPlayer, side: HmSide): Record<string, Set<number>> {
+  const adjacent=adjacentCells(side), top=p.board.map(st=>st.at(-1)??0), all=p.board.map((_,i)=>i);
+  const sanct=new Set((p.sanctuaries??[]).flatMap(t=>t.cell==null?[]:[t.cell]));
+  const is=(i:number,c:number)=>!sanct.has(i)&&top[i]===c;
+  const groups=(cells:number[])=>{
+    const set=new Set(cells),seen=new Set<number>(),out:number[][]=[];
+    for (const c of cells){if(seen.has(c))continue;const group=[c];seen.add(c);
+      for(let j=0;j<group.length;j++)for(const n of adjacent[group[j]])if(set.has(n)&&!seen.has(n)){group.push(n);seen.add(n);}
+      out.push(group);
+    }return out;
+  };
   return {
-    trees: new Set(all.filter(i => top[i] === 4)),
-    mountains: new Set(all.filter(i => top[i] === 2 && HM_NEIGHBORS[i].some(n => top[n] === 2))),
-    fields: new Set(groups(all.filter(i => top[i] === 5)).filter(g => g.length >= 2).flat()),
-    buildings: new Set(all.filter(i => p.board[i].length === 2 && top[i] === 6 && new Set(HM_NEIGHBORS[i].map(n => top[n]).filter(Boolean)).size >= 3)),
-    water: new Set(side === "A" ? water : all.filter(i => top[i] !== 1)),
-    animals: new Set(all.filter(i => p.cube[i] !== null)),
+    trees:new Set(all.filter(i=>is(i,4)&&(side!=="D"||!isDry(p,i)))),
+    mountains:new Set(all.filter(i=>is(i,2)&&adjacent[i].some(n=>is(n,2)))),
+    fields:new Set(groups(all.filter(i=>is(i,5))).filter(g=>g.length>=2&&(side!=="D"||g.some(i=>!isDry(p,i)))).flat()),
+    buildings:new Set(all.filter(i=>is(i,6)&&p.board[i].length===2&&new Set(adjacent[i].map(n=>top[n]).filter(Boolean)).size>=(side==="C"?4:3))),
+    water:new Set(all.filter(i=>side==="B"?!is(i,1):is(i,1))),
+    animals:new Set(all.filter(i=>p.cube[i]!=null && !card(p.cube[i]!).spirit)),
+    sanctuaries:new Set((p.sanctuaries??[]).flatMap(t=>t.complete&&t.cell!=null?[t.cell]:[])),
+    sprites:new Set(all.filter(i=>p.sprites?.[i]!=null)),
+    trex:new Set(all.filter(i=>p.cube[i]===42)),
   };
 }
-const CATS: [keyof HmScore, string][] = [["trees", "树"], ["mountains", "山"], ["fields", "田野"], ["buildings", "建筑"], ["water", "水"], ["animals", "动物"], ["spirit", "灵"]];
+type ScoreKey="trees"|"mountains"|"fields"|"buildings"|"water"|"animals"|"spirit"|"sanctuaries"|"sprites"|"trex";
+const BASE_CATS: [ScoreKey,string][]=[["trees","树"],["mountains","山"],["fields","田野"],["buildings","建筑"],["water","水"],["animals","动物"]];
+function scoreRows(c: HmConfig): [ScoreKey,string][]{
+  const rows=[...BASE_CATS];
+  if(c.spirits || c.trex) rows.push(["spirit","灵"]);
+  if(c.sanctuaries) rows.push(["sanctuaries","保护区"]);
+  if(c.sprites) rows.push(["sprites","精灵"]);
+  if(c.trex) rows.push(["trex","霸王龙"]);
+  return rows;
+}
 
 /* ---------- 牌桌 ---------- */
 type Sel = { kind: "token"; hand: number } | { kind: "card"; id: number } | null;
@@ -146,15 +194,30 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   const meIdx = v.players.findIndex(p => p.seatId === meId), me = v.players[meIdx];
   const active = v.players[v.active];
   const myTurn = !!me && active?.seatId === meId && v.phase === "playing";
-  const needSpirit = myTurn && v.config.spirits && me.spiritId === null && me.spiritOffer.length === 2;
+  const needSpirit = myTurn && (v.config.spirits || !!v.config.trex) && me.spiritId === null && me.spiritOffer.length === 2;
   const [sel, setSel] = useState<Sel>(null);
   const [look, setLook] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(false);
+  const [finishedTile,setFinishedTile] = useState<number|null>(null);
+  const [market, setMarket] = useState<"cards"|"sanctuaries">("cards");
+  const [peek, setPeek] = useState<{id:number;slot?:number;player?:HmPlayer}|null>(null);
   const [menu, setMenu] = useState(false);
   const [detail, setDetail] = useState<number | null>(null);
   const [floats, setFloats] = useState<Float[]>([]);
   const [banner, setBanner] = useState<{ text: string; sub?: string; card?: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ hand: number; x: number; y: number; over: number | null } | null>(null);
+  const finishedKey=(me?.sanctuaries??[]).filter(t=>t.complete).map(t=>t.id).join(",");
+  const seenFinished=useRef(finishedKey);
+  useEffect(()=>{
+    const old=new Set(seenFinished.current.split(",").filter(Boolean).map(Number));
+    seenFinished.current=finishedKey;
+    const added=finishedKey.split(",").filter(Boolean).map(Number).find(id=>!old.has(id));
+    if(added===undefined){setFinishedTile(null);return;}
+    setFinishedTile(added);
+    const timer=setTimeout(()=>setFinishedTile(null),1900);
+    return ()=>clearTimeout(timer);
+  },[finishedKey]);
   const boardWrap = useRef<HTMLDivElement>(null), trayRef = useRef<HTMLDivElement>(null);
   const flyFrom = useRef<DOMRect[] | null>(null);
   const now = useNow(1000);
@@ -201,19 +264,19 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         const cell = [...placed].at(-1)!, el = boardWrap.current?.querySelector(`[data-cell="${cell}"]`) as SVGGElement | null;
         const wrap = boardWrap.current?.getBoundingClientRect(), r = el?.getBoundingClientRect();
         if (wrap && r) {
-          const items = CATS.map(([k, label]) => ({ d: (next[k] as number) - (before[k] as number), label, k })).filter(x => x.d !== 0);
+          const items = scoreRows(v.config).map(([k, label]) => ({ d: (next[k] as number) - (before[k] as number), label, k })).filter(x => x.d !== 0);
           const fl = items.map((x, n) => ({ id: Math.random(), x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top - n * 22, text: `${x.d > 0 ? "+" : ""}${x.d} ${x.label}`, tone: x.d > 0 ? x.k : "minus" }));
           if (fl.length) { setFloats(f => [...f, ...fl]); setTimeout(() => setFloats(f => f.filter(z => !fl.includes(z))), 1500); }
         }
       }
     }
     const done = mine.find(e => e.kind === "settle" && me && me.done.some(d => d.id === e.card) && !me.held.some(h => h.id === e.card));
-    if (done && me) { const c = HM_CARDS[done.card!]; setBanner({ text: `${c.zh} 完成！`, sub: c.spirit ? "自然之灵将在终局计分" : `这张卡 ${c.points.at(-1)} 分`, card: c.id }); setTimeout(() => setBanner(null), 1800); }
+    if (done && me) { const c = card(done.card!); setBanner({ text: `${c.zh} 完成！`, sub: isSprite(c.id) ? "两枚精灵都已入住" : c.spirit ? "自然之灵将在终局计分" : `这张卡 ${c.points.at(-1)} 分`, card: c.id }); setTimeout(() => setBanner(null), 1800); }
     const shown = others.find(e => e.kind === "settle") ?? others.find(e => e.kind === "draft") ?? others.find(e => e.kind === "end");
     if (shown) {
       const who = names[shown.seatId] ?? "";
       const auto = others.some(e => e.auto) ? "（超时，已由人机代走）" : "";
-      setToast(shown.kind === "settle" ? `${who} 放下了 ${HM_CARDS[shown.card!].zh}` : shown.kind === "draft" ? `${who} 拿了动物卡 ${HM_CARDS[shown.card!].zh}` : `${who} 结束了回合${auto}`);
+      setToast(shown.kind === "settle" ? `${who} 放下了 ${card(shown.card!).zh}` : shown.kind === "draft" ? `${who} 拿了${isSprite(shown.card!) ? "精灵卡" : "动物卡"} ${card(shown.card!).zh}` : `${who} 结束了回合${auto}`);
       setTimeout(() => setToast(null), 2200);
     }
   }, [v.log.length]);
@@ -223,7 +286,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   // 合法格
   const hot = useMemo(() => {
     if (!myTurn || !sel || needSpirit) return new Set<number>();
-    if (sel.kind === "token") return new Set(HM_CELLS.map((_, i) => i).filter(i => canPlaceToken(me, v.turn.hand[sel.hand], i)));
+    if (sel.kind === "token") return new Set(boardCells(v.config.side).map((_, i) => i).filter(i => canPlaceToken(me, v.turn.hand[sel.hand], i)));
     return new Set(settleCells(me, sel.id));
   }, [myTurn, sel, v, me, needSpirit]);
   const settleable = useMemo(() => new Set(myTurn ? me.held.filter(h => settleCells(me, h.id).length).map(h => h.id) : []), [myTurn, v]);
@@ -231,9 +294,11 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   const act = (a: Parameters<Room["act"]>[0]) => room.act(a);
   const place = (hand: number, cell: number) => act({ type: "place", hand, cell });
   const onCell = async (i: number) => {
-    if (!sel) return;
-    if (sel.kind === "token") await place(sel.hand, i);
-    else if (await act({ type: "settle", card: sel.id, cell: i })) setSel(null);
+    if (!sel) return false;
+    if (sel.kind === "token") return await place(sel.hand, i);
+    const ok=await act({ type: "settle", card: sel.id, cell: i });
+    if(ok) setSel(null);
+    return ok;
   };
 
   // 拖放
@@ -257,26 +322,30 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
   };
 
+  const cats = scoreRows(v.config);
   const mineScore = me ? scorePlayer(me, v.config.side) : null;
-  const canEnd = myTurn && v.turn.group !== null && v.turn.hand.length === 0;
+  const stranded = hasExpansion(v.config) && myTurn && v.turn.hand.length > 0 && !v.turn.hand.some(color=>me.board.some((_,i)=>canPlaceToken(me,color,i)));
+  const canEnd = myTurn && v.turn.group !== null && (!v.turn.hand.length || stranded);
   const left = s.turnEndsAt ? Math.max(0, Math.ceil((s.turnEndsAt - (now + room.offset.current)) / 1000)) : null;
+  const shrine = peek?.player ? v.players.find(p=>p.seatId===peek.player!.seatId)?.sanctuaries?.find(t=>t.id===peek.id) : undefined;
+  const takeReason = !myTurn ? "等待你的回合" : needSpirit ? "先选自然之灵" : v.turn.sanctuaryDrafted ? "本回合已拿过保护区" : openSlots(me)>=4 ? "先完成一个项目，腾出名额" : "";
   const status = needSpirit ? "先选一张自然之灵"
-    : myTurn ? (v.turn.group === null ? "选中央一组，拿走 3 枚标记" : v.turn.hand.length ? `放下 ${v.turn.hand.length} 枚标记：拖到格子上，或点亮起的格子` : settleable.size ? "有动物能入住了：点「可放」的卡" : "可以结束回合了")
+    : myTurn ? (v.turn.group === null ? "选中央一组，拿走 3 枚标记" : stranded ? "剩余标记无处可放，可以结束回合" : v.turn.hand.length ? `放下 ${v.turn.hand.length} 枚标记：拖到格子上，或点亮起的格子` : settleable.size ? "有动物能入住了：点「可放」的卡" : "可以结束回合了")
     : v.phase === "ended" ? "对局结束" : `${names[active.seatId] ?? ""} 正在布置风景…`;
-  const endLabel = !myTurn ? "等待中" : v.turn.group === null ? "先拿一组标记" : v.turn.hand.length ? `还要放 ${v.turn.hand.length} 枚` : "结束回合";
+  const endLabel = !myTurn ? "等待中" : v.turn.group === null ? "先拿一组标记" : v.turn.hand.length && !stranded ? `还要放 ${v.turn.hand.length} 枚` : "结束回合";
   const viewed = look ? v.players.find(p => p.seatId === look) : null;
   const peer = !myTurn && !solo && v.phase === "playing" ? active : null;
   const emote = room.emotes.at(-1);
 
   return (
-    <div className="hm-table">
+    <div className={`hm-table${hasExpansion(v.config) ? " hm-with-expansions" : ""}`}>
       <div className="hm-ambient" aria-hidden="true">{AMBIENT.map((a, k) => <i key={k} className={a.leaf ? "leaf" : undefined} style={{ left: a.x + "%", animationDelay: a.d + "s", animationDuration: a.t + "s", ["--sx" as string]: a.sx + "px", ["--sz" as string]: a.z }} />)}</div>
       <header className="hm-top">
         <button className="hm-tbtn" onClick={() => setMenu(true)}>菜单</button>
         <div className={`hm-players${v.players.length > 2 ? " many" : ""}`}>{v.players.map((p, i) => {
           const turn = i === v.active && v.phase === "playing";
           return (
-            <button key={p.seatId} className={`hm-pl${turn ? " turn" : ""}${p.seatId === meId ? " me" : ""}`} onClick={() => p.seatId !== meId && setLook(p.seatId)}
+            <button key={p.seatId} className={`hm-pl${turn ? " turn" : ""}${p.seatId === meId ? " me" : ""}`} onClick={() => (p.seatId !== meId || v.config.sanctuaries) && setLook(p.seatId)}
               aria-label={p.seatId === meId ? "我" : `看 ${names[p.seatId]} 的版图`}>
               <span className="hm-avatar sm" style={{ background: SEAT[i] }}>{(names[p.seatId] ?? "?").replace(/^人机小?/, "").slice(0, 1)}</span>
               <span className="hm-pl-name">{p.seatId === meId ? "我" : names[p.seatId]}</span>
@@ -293,13 +362,21 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
 
       <Central v={v} can={myTurn && v.turn.group === null && !needSpirit} onTake={i => act({ type: "take", group: i })} fromRef={flyFrom} />
 
-      <section className="hm-display" aria-label="动物卡（点卡拿取）">
-        {v.display.map((id, i) => id == null ? <div key={"g" + i} className="hm-card mini ghost" /> : (
+      <section className={`hm-display${v.config.sanctuaries ? " hm-x-market" : ""}`} aria-label="公共供应">
+        {v.config.sanctuaries && <div className="hm-x-market-tabs" role="group" aria-label="切换供应区">
+          <button aria-pressed={market==="cards"} onClick={()=>setMarket("cards")}>{v.config.sprites?"动物与精灵":"动物卡"}</button>
+          <button aria-pressed={market==="sanctuaries"} onClick={()=>setMarket("sanctuaries")}>保护区 · {v.sanctuaryMarket?.filter(id=>id!=null).length??0}</button>
+        </div>}
+        {v.config.sanctuaries && market==="sanctuaries" ? <>
+          {(v.sanctuaryMarket??[]).map((id,slot)=>id==null ? <div key={slot} className="hm-card mini ghost" aria-label="待补充"/> :
+            <SanctuaryCard mini key={slot} id={id} onClick={()=>setPeek({id,slot})}/>)}
+          {!v.sanctuaryMarket?.some(id=>id!=null) && <span className="hm-x-muted">没有可领取的保护区</span>}
+        </> : <>{v.display.map((id, i) => id == null ? <div key={"g" + i} className="hm-card mini ghost" /> : (
           <Card key={id} id={id} mini
-            label={`${HM_CARDS[id].zh}${myTurn && !v.turn.drafted && me.held.length < 4 ? "：点一下拿这张" : "：查看"}`}
-            onClick={() => (myTurn && !v.turn.drafted && me.held.length < 4 && !needSpirit) ? act({ type: "draft", slot: i }) : setDetail(id)} />
+            label={`${card(id).zh}${myTurn && !v.turn.drafted && openSlots(me) < 4 ? "：点一下拿这张" : "：查看"}`}
+            onClick={() => (myTurn && !v.turn.drafted && openSlots(me) < 4 && !needSpirit) ? act({ type: "draft", slot: i }) : setDetail(id)} />
         ))}
-        <span className="hm-display-note">{myTurn ? (v.turn.drafted ? "本回合已拿卡" : me.held.length >= 4 ? "手上已有 4 张未完成" : "点卡拿 1 张（可选）") : `牌堆 ${v.deckCount}`}</span>
+        <span className="hm-display-note">{myTurn ? (v.turn.drafted ? "本回合已拿卡" : openSlots(me) >= 4 ? "手上已有 4 张未完成" : "点卡拿 1 张（可选）") : `牌堆 ${v.deckCount}`}</span></>}
       </section>
 
       <section className="hm-stage">
@@ -311,16 +388,18 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
             </div>
           ) : mineScore && (
             <ul className="hm-mini-score" aria-label="我现在的分数">
-              {CATS.filter(([k]) => k !== "spirit" || v.config.spirits).map(([k, label]) => <li key={k} className={`k-${k}`}><span>{label}</span><b>{mineScore[k] as number}</b></li>)}
+              {cats.map(([k, label]) => <li key={k} className={`k-${k}`}><span>{label}</span><b>{mineScore[k] as number}</b></li>)}
               <li className="sum"><span>合计</span><b>{mineScore.total}</b></li>
             </ul>
           )}
         </aside>
         <div className="hm-board-wrap" ref={boardWrap}>
           <Board p={me} side={v.config.side} hot={hot} onCell={onCell} drops={drops} dragOver={drag?.over ?? null} label="我的版图" />
+          {finishedTile!==null && <div className="hm-x-built" role="status"><SanctuaryCard id={finishedTile} owned={me.sanctuaries?.find(t=>t.id===finishedTile)} mini/><span>保护区建成<br/><small>已腾出一个卡位</small></span></div>}
           {floats.map(f => <span key={f.id} className={`hm-float t-${f.tone}`} style={{ left: f.x, top: f.y }}>{f.text}</span>)}
         </div>
         <aside className="hm-side right">
+          {(v.config.side==="C"||v.config.side==="D") && <button type="button" className="hm-x-zoom" onClick={()=>setZoom(true)} aria-label="放大我的版图">放大<br/>版图</button>}
           <div className="hm-tray" ref={trayRef} aria-label="手上的标记">
             {myTurn && v.turn.hand.map((c, i) => (
               <button key={handKey + ":" + i} className={`hm-tray-tok${sel?.kind === "token" && sel.hand === i ? " on" : ""}${drag?.hand === i ? " lifting" : ""}`}
@@ -334,19 +413,20 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       </section>
 
       <section className="hm-held" aria-label="我的动物卡">
-        {me.held.length === 0 && <div className="hm-empty"><span className="hm-empty-slot" aria-hidden="true" /><p>还没有动物卡<br /><small>从上面拿一张，照卡上的图案摆好标记，动物就能入住</small></p></div>}
+        {openSlots(me) === 0 && <div className="hm-empty"><span className="hm-empty-slot" aria-hidden="true" /><p>还没有动物卡<br /><small>从上面拿一张，照卡上的图案摆好标记，动物就能入住</small></p></div>}
         {me.held.map(h => (
           <Card key={h.id} id={h.id} placed={h.placed} mini active={sel?.kind === "card" && sel.id === h.id} lit={settleable.has(h.id)}
             hint={settleable.has(h.id) ? "可放" : undefined}
-            label={`${HM_CARDS[h.id].zh}${settleable.has(h.id) ? "：点一下，再点亮起的格子放动物" : ""}`}
+            label={`${card(h.id).zh}${settleable.has(h.id) ? "：点一下，再点亮起的格子放动物" : ""}`}
             onClick={() => myTurn && settleable.has(h.id) ? setSel(sel?.kind === "card" && sel.id === h.id ? null : { kind: "card", id: h.id }) : setDetail(h.id)} />
         ))}
-        {me.done.length > 0 && <button className="hm-done" onClick={() => setLook(meId)}>已完成 {me.done.length} 张</button>}
+        {me.sanctuaries?.filter(t=>!t.complete).map(t => <SanctuaryCard mini key={"san"+t.id} id={t.id} owned={t} onClick={()=>setPeek({id:t.id,player:me})}/>)}
+        {(me.done.length > 0 || me.sanctuaries?.some(t=>t.complete)) && <button className="hm-done" onClick={() => setLook(meId)}>已完成 {me.done.length+(me.sanctuaries?.filter(t=>t.complete).length??0)} {v.config.sanctuaries ? "项" : "张"}</button>}
       </section>
 
       <footer className="hm-bar">
         {myTurn ? (<>
-          <button className="hm-btn" disabled={!v.canUndo || room.pending || v.turn.group === null && !v.turn.drafted} onClick={() => { setSel(null); act({ type: "undo" }); }}>撤回本回合</button>
+          <button className="hm-btn" disabled={!v.canUndo || room.pending || v.turn.group === null && !v.turn.drafted && !v.turn.sanctuaryDrafted} onClick={() => { setSel(null); act({ type: "undo" }); }}>撤回本回合</button>
           {solo && canEnd && !v.turn.drafted && <SoloDiscard v={v} room={room} />}
           <button className="hm-btn main" disabled={!canEnd || room.pending} onClick={() => act({ type: "end" })} data-testid="hm-end">{endLabel}</button>
         </>) : v.phase === "ended" ? <button className="hm-btn main" onClick={onResults}>查看结算</button> : <span className="hm-wait">轮到 {names[active.seatId]}，你可以先看看动物卡</span>}
@@ -357,16 +437,27 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
           <div className="hm-modal-card">
             <h3>选一张自然之灵</h3>
             <p className="hm-sub">另一张放回盒中。把它的方块放到版图上后，终局按卡上的规则额外加分。</p>
-            <div className="hm-spirit-pick">{me.spiritOffer.map((id, k) => <Card key={id} id={id} label={`选 ${HM_CARDS[id].zh}`} onClick={() => act({ type: "spirit", pick: k })} />)}</div>
+            <div className="hm-spirit-pick">{me.spiritOffer.map((id, k) => <Card key={id} id={id} label={`选 ${card(id).zh}`} onClick={() => act({ type: "spirit", pick: k })} />)}</div>
           </div>
         </div>
       )}
-      {detail !== null && <Sheet title={HM_CARDS[detail].zh} onClose={() => setDetail(null)}><div className="hm-detail"><Card id={detail} /></div>
-        <p className="hm-sub">按图案在版图上摆好标记（可以旋转，树和山的高度要一样），橙色方块所在的格子放动物。分数取卡上最上面一个露出来的数字。</p></Sheet>}
+      {zoom && <Sheet title={"我的版图 · "+v.config.side+" 面"} onClose={()=>setZoom(false)}>
+        <p className="hm-sub">{myTurn&&hot.size ? "点亮起的格子落子。左右滑动可看完整张版图。" : "左右滑动可看完整张版图。"}</p>
+        <div className="hm-x-board-scroll"><Board p={me} side={v.config.side} hot={hot} onCell={async i=>{if(await onCell(i))setZoom(false);}} label="放大版图，可操作"/></div>
+      </Sheet>}
+      {peek && <Sheet title={sanctuaryInfo(peek.id).zh} onClose={()=>setPeek(null)}>
+        <div className="hm-detail"><SanctuaryCard id={peek.id} owned={shrine}/></div>
+        {shrine?.complete ? <p>接纳{sanctuaryInfo(peek.id).colors.map(safeColor).join("、")}色动物卡的最后一枚方块。已入住：{shrine.cubes.length ? shrine.cubes.map(id=>card(id).zh).join("、") : "还没有动物"}。每个相邻格的顶层若颜色匹配，得 3 分。</p> :
+          <p>从下往上：{sanctuaryInfo(peek.id).stack.map(safeColor).join(" → ")}。在自己的版图上叠齐这四枚标记，保护区就会翻面。</p>}
+        {peek.slot!==undefined && <><button className="hm-btn main" disabled={!!takeReason||room.pending||v.sanctuaryMarket?.[peek.slot]!==peek.id} onClick={async()=>{if(peek.slot!==undefined && await act({type:"sanctuary",slot:peek.slot})){setPeek(null);}}}>拿取这块保护区</button>
+          <p className="hm-sub">{takeReason || (v.sanctuaryMarket?.[peek.slot]!==peek.id?"这块保护区已被拿走":"每回合可拿一块，不占拿动物卡的机会。")}</p></>}
+      </Sheet>}
+      {detail !== null && <Sheet title={card(detail).zh} onClose={() => setDetail(null)}><div className="hm-detail"><Card id={detail} /></div>
+        <p className="hm-sub">{detailText(detail)}</p></Sheet>}
       {viewed && <Sheet title={viewed.seatId === meId ? "我的版图" : `${names[viewed.seatId]} 的版图`} onClose={() => setLook(null)}>
         <Board p={viewed} side={v.config.side} compact />
-        <ScoreLine sc={scorePlayer(viewed, v.config.side)} spirits={v.config.spirits} />
-        <div className="hm-held wrap">{[...viewed.held, ...viewed.done].map(h => <Card key={h.id} id={h.id} placed={h.placed} mini onClick={() => setDetail(h.id)} />)}</div>
+        <ScoreLine sc={scorePlayer(viewed, v.config.side)} config={v.config} />
+        <div className="hm-held wrap">{[...viewed.held, ...viewed.done].map(h => <Card key={h.id} id={h.id} placed={h.placed} mini onClick={() => {setLook(null);setDetail(h.id);}} />)}{viewed.sanctuaries?.map(t=><SanctuaryCard mini key={"s"+t.id} id={t.id} owned={t} onClick={()=>{setLook(null);setPeek({id:t.id,player:viewed});}}/>)}</div>
       </Sheet>}
       {menu && <Sheet title="菜单" onClose={() => setMenu(false)}>
         <div className="hm-emotes">{HM_EMOTES.map(e => <button key={e} onClick={() => { room.emote(e); setMenu(false); }} aria-label={`发表情 ${e}`}>{e}</button>)}</div>
@@ -386,16 +477,17 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
 function logText(e: HmLog, names: Record<string, string>) {
   const who = names[e.seatId] ?? "";
   switch (e.kind) {
-    case "draft": return `${who} 拿了 ${HM_CARDS[e.card!].zh}`;
-    case "settle": return `${who} 让 ${HM_CARDS[e.card!].zh} 入住`;
+    case "sanctuary": return `${who} 领取了保护区「${e.card != null ? sanctuaryInfo(e.card).zh : "保护区"}」`;
+    case "draft": return `${who} 拿了 ${card(e.card!).zh}`;
+    case "settle": return `${who} 让 ${card(e.card!).zh} 入住`;
     case "spirit": return `${who} 选了自然之灵`;
     case "end": return `${who} 结束回合${e.auto ? "（超时代走）" : ""}`;
     default: return who;
   }
 }
 function useNow(ms: number) { const [n, setN] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
-export function ScoreLine({ sc, spirits }: { sc: HmScore; spirits: boolean }) {
-  return <p className="hm-scoreline">{CATS.filter(([k]) => k !== "spirit" || spirits).map(([k, l]) => `${l} ${sc[k]}`).join(" · ")} · 合计 <b>{sc.total}</b></p>;
+export function ScoreLine({ sc, config }: { sc: HmScore; config: HmConfig }) {
+  return <p className="hm-scoreline">{scoreRows(config).map(([k, l]) => `${l} ${sc[k]}`).join(" · ")} · 合计 <b>{sc.total}</b></p>;
 }
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -413,14 +505,14 @@ function SoloDiscard({ v, room }: { v: HmView; room: Room }) {
     <button className="hm-btn" onClick={() => setOpen(true)}>换一张卡再结束</button>
     {open && <Sheet title="弃掉一张展示中的动物卡，再结束回合" onClose={() => setOpen(false)}>
       <p className="hm-sub">单人规则：本回合没拿卡时，可以弃掉一张展示中的卡换新。</p>
-      <div className="hm-held wrap">{v.display.map((id, i) => id == null ? null : <Card key={id} id={id} mini label={`弃掉 ${HM_CARDS[id].zh} 并结束回合`} onClick={() => { setOpen(false); room.act({ type: "end", soloDiscard: i }); }} />)}</div>
+      <div className="hm-held wrap">{v.display.map((id, i) => id == null ? null : <Card key={id} id={id} mini label={`弃掉 ${card(id).zh} 并结束回合`} onClick={() => { setOpen(false); room.act({ type: "end", soloDiscard: i }); }} />)}</div>
     </Sheet>}
   </>);
 }
 
 /* ---------- 结算（整页） ---------- */
 export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmView; names: Record<string, string>; meId: string | null; host: boolean; party: boolean; room: Room; onBoard: () => void }) {
-  const rows = CATS.filter(([k]) => k !== "spirit" || v.config.spirits);
+  const rows = scoreRows(v.config);
   const [step, setStep] = useState(0);
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => { if (step <= rows.length) { const t = setTimeout(() => setStep(step + 1), step === 0 ? 700 : 900); return () => clearTimeout(t); } }, [step]);

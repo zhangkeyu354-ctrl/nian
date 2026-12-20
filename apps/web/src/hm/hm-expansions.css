@@ -1,0 +1,71 @@
+/* 只作用于扩展控件，不重排 A、B 基础版的牌桌。 */
+.hm-x-settings { min-width:0; margin:7px 0; padding:12px; border:1px solid #a9a18466; border-radius:14px; color:#f2e9d5; background:#272925; }
+.hm-x-settings legend { padding:0 6px; font-weight:750; color:#ecddb5; }
+.hm-x-sides,.hm-x-module-list { display:grid; gap:6px; }
+.hm-x-sides { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.hm-root .hm-x-side,.hm-root .hm-x-module,.hm-x-market-tabs button { font:inherit; color:inherit; min-height:44px; cursor:pointer; }
+.hm-root .hm-x-side,.hm-root .hm-x-module { background:#fff9df0a; border:1px solid #c6ba9d36; border-radius:9px; }
+.hm-root .hm-x-side { padding:6px 2px; color:#eadfc9; }
+.hm-x-side b,.hm-x-side small,.hm-x-module b,.hm-x-module small { display:block; }
+.hm-x-side small,.hm-x-module small,.hm-x-muted { color:#c8c2ad; font-size:12px; line-height:1.45; }
+.hm-root .hm-x-side[aria-pressed="true"] { border-color:#e8d9a6; color:#ffedbd; background:#5d6044; }
+.hm-root .hm-x-module { display:flex; justify-content:space-between; align-items:center; text-align:left; padding:8px 12px; }
+.hm-x-module b { color:#f3e9d4; font-size:14px; }
+.hm-x-switch { flex:none; display:grid; place-items:center; margin-left:8px; width:32px; height:24px; border:1px solid #999584; border-radius:12px; color:#ccc5af; font-size:12px; }
+.hm-x-module[aria-checked="true"] .hm-x-switch { background:#ced8a4; color:#29301e; border-color:#dce2c5; font-weight:750; }
+.hm-root .hm-x-settings :disabled { opacity:1; cursor:default; }
+.hm-x-settings button:focus-visible,.hm-x-market-tabs button:focus-visible { outline:3px solid #efce72; outline-offset:2px; }
+.hm-x-rules h3 { color:#67563c; }.hm-x-rules p { margin:.6em 0; }
+.hm-card .hm-x-placeholder { background:linear-gradient(155deg,var(--band2) -10%,var(--band) 55%,#3d392e); }
+.hm-card.hm-x-sprite { outline:2px solid #a176c3; outline-offset:-2px; }
+.hm-card.hm-x-sprite .hm-strip { background:linear-gradient(90deg,#72498c,#9d76bb); }
+.hm-card.hm-x-sprite .hm-strip span { color:#f0d6ff; }
+.hm-root .hm-x-sanctuary { --band:#698366; background:linear-gradient(155deg,#c5b783,#7b8061 63%,#475941); color:#fff8df; border:1px solid #b5a477; display:block; padding:0; position:relative; aspect-ratio:63/88; }
+.hm-x-sanctuary .hm-x-arch { position:absolute; inset:18% 9% 13%; border:1px solid #fff6ca70; border-radius:50% 50% 6% 6%; }
+.hm-x-sanctuary.complete { background:linear-gradient(155deg,#acbc8e,#557e6b 63%,#284c45); animation:hm-x-turn .42s ease-out; }
+.hm-x-cardtype { position:absolute; top:5%; left:5%; font-weight:800; line-height:1.3; padding:1px 5px; border-radius:10px; color:#364732; background:#f5efd8; font-size:clamp(9px,2.8vw,14px); }
+.hm-x-stack-preview { position:absolute; left:10%; width:80%; top:25%; height:43%; pointer-events:none; }
+.hm-x-layers { position:absolute; top:70%; left:4%; right:4%; display:flex; justify-content:center; gap:2px; }
+.hm-x-layers i { flex:0 1 auto; display:grid; place-items:center; min-width:0; width:21%; aspect-ratio:1/1; max-width:24px; font:700 clamp(8px,1.9vw,14px)/1 sans-serif; color:#fff; text-shadow:0 1px 2px #111; border-radius:50%; box-shadow:0 0 0 1px #ffffff40; }
+.hm-x-caption { position:absolute; bottom:3%; left:2%; right:2%; color:#fcf6dd; font-size:clamp(9px,2vw,12px); font-weight:700; }
+.hm-x-sanctuary.mini .hm-x-cardtype { font-size:clamp(8px,2.2vw,11px); }
+.hm-x-market { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-content:start; justify-items:stretch; }
+.hm-x-market-tabs { grid-column:1/-1; display:flex; gap:4px; }
+.hm-x-market-tabs button { font-size:12px; font-weight:700; border:0; min-height:44px; padding:0 10px; border-radius:8px; background:#ffffff0e; color:#e1d7c1; }
+.hm-x-market-tabs button[aria-pressed="true"] { color:#383b27; background:#e5dfbc; }
+.hm-x-market .hm-display-note { display:none; }
+.hm-table.hm-with-expansions > .hm-sheet-bg,.hm-table.hm-with-expansions > .hm-modal { position:fixed; inset:0; z-index:35; }
+.hm-table.hm-with-expansions > .hm-banner { position:fixed; inset:0; z-index:36; pointer-events:none; }
+.hm-board .hm-x-dry { opacity:0; transition:opacity .6s ease-out; }
+.hm-board [data-dry="true"] .hm-x-dry { opacity:1; }
+.hm-mini-score .k-sanctuaries { --dot:#9fc9a0; }
+.hm-mini-score .k-sprites { --dot:#c091db; }
+.hm-mini-score .k-trex { --dot:#e7e4dd; }
+.hm-with-expansions .hm-mini-score { justify-content:start; }
+.hm-with-expansions .hm-side { min-width:0; }
+@keyframes hm-x-turn { from {transform:perspective(450px) rotateY(-40deg); opacity:.38;} to {transform:none;opacity:1;} }
+@media(max-width:899px),(max-height:599px) {
+  .hm-with-expansions .hm-x-market .hm-card.mini { width:100%; max-width:66px; min-width:0; }
+  .hm-x-market-tabs { gap:3px; }
+}
+@media(min-width:900px) and (min-height:600px) {
+  .hm-with-expansions .hm-x-market { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .hm-with-expansions .hm-x-market .hm-card.mini { width:min(100%,118px); }
+}
+@media(prefers-reduced-motion:reduce) { .hm-root .hm-x-dry,.hm-root .hm-x-sanctuary { transition:none; animation:none; } }
+.hm-x-sanctuary:not(:disabled),.hm-x-market-tabs button,.hm-with-expansions .hm-sheet .hm-btn { min-height:44px; }
+.hm-with-expansions .hm-x-zoom { color:#efe8cf; background:#444b36; border:1px solid #a6ad8970; border-radius:12px; min-width:44px; min-height:44px; padding:3px 6px; font-size:12px; line-height:1.3; cursor:pointer; }
+.hm-x-board-scroll { overflow-x:auto; overscroll-behavior:contain; border-radius:12px; background:#ded4b8; scrollbar-width:thin; }
+.hm-x-board-scroll .hm-board { min-width:540px; width:100%; height:auto; max-height:none; touch-action:pan-x pan-y; }
+.hm-x-built { display:flex; position:absolute; top:5%; left:3%; align-items:center; gap:8px; z-index:3; pointer-events:none; color:#fff6d9; background:#324537f2; border-radius:11px; padding:5px 8px 5px 4px; font-size:13px; }
+.hm-x-built .hm-card.mini { width:42px; min-height:0; }.hm-x-built small {font-size:11px}
+.hm-with-expansions .hm-cell:focus-visible{outline:2px solid #8153bf}
+.hm-x-face-label { position:absolute; right:5%; top:18%; color:#fff7d8; font-size:clamp(8px,1.85vw,12px); font-weight:700; text-shadow:0 1px 2px #363324; }
+/* 小牌名称保留全文，供给和手牌都不用放大辨别精灵种类。 */
+.hm-card.mini.hm-x-sprite .hm-card-name { max-width:68%; box-sizing:border-box; white-space:normal; text-overflow:clip; line-height:1.15; border-radius:5px; }
+/* 矮横屏把两个 44px 标签放到供应栏左侧；不能挤掉最下方的回合操作。 */
+@media (orientation:landscape) and (max-height:599px) {
+  .hm-with-expansions .hm-x-market { grid-template-columns:64px repeat(5,minmax(0,1fr)); }
+  .hm-with-expansions .hm-x-market-tabs { grid-column:1; grid-row:1; flex-direction:column; justify-content:center; }
+  .hm-with-expansions .hm-x-market-tabs button { padding:0 3px; }
+}

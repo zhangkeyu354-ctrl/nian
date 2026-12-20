@@ -1,7 +1,7 @@
 /** 卡牌：仿实体卡版式——上方插画区（有授权插画时显示 /assets/hm/cards/<id>.webp，否则用自绘风景渐变），
  * 下方栖息地图示，右侧竖排分数阶梯。不使用原版美术。 */
 import React, { useState } from "react";
-import { HM_CARDS } from "../../../../packages/shared/src/hm/engine.ts";
+import { card, cardBand, isSprite } from "../../../../packages/shared/src/hm/engine.ts";
 import { Stack, Defs, TOP } from "./tokens.tsx";
 
 const hexPts = (x: number, y: number, s: number) =>
@@ -9,7 +9,8 @@ const hexPts = (x: number, y: number, s: number) =>
 
 /** 方块放在哪种颜色上：决定卡边色带（实体卡同样有色带提示）。 */
 export function cubeColor(id: number): number {
-  const cell = HM_CARDS[id].pattern.find(([q, r]) => q === 0 && r === 0)!;
+  if (id >= 42 && !isSprite(id)) return cardBand(id);
+  const cell = card(id).pattern.find(([q, r]) => q === 0 && r === 0)!;
   const st = cell[2];
   return st.at(-1) === 6 ? 6 : st.at(-1)!;
 }
@@ -20,7 +21,7 @@ export const SPIRIT_TEXT: Record<string, string> = {
 };
 
 export function Pattern({ id, size = 9 }: { id: number; size?: number }) {
-  const c = HM_CARDS[id], k = size / 9;
+  const c = card(id), k = size / 9;
   const pts = c.pattern.map(([q, r, st]) => ({ x: q * 0.75 * 26 * k, y: (r + q / 2) * 22.5 * k, st, cube: q === 0 && r === 0 }));
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y), pad = 15 * k;
   const minx = Math.min(...xs) - pad, miny = Math.min(...ys) - pad - 8 * k, w = Math.max(...xs) - minx + pad, h = Math.max(...ys) - miny + pad;
@@ -30,7 +31,7 @@ export function Pattern({ id, size = 9 }: { id: number; size?: number }) {
         <g key={i}>
           <polygon points={hexPts(p.x, p.y, 12.5 * k)} fill="#f4efe2" fillOpacity=".92" stroke="#fff" strokeOpacity=".6" strokeWidth={k} />
           <Stack stack={p.st[0] === 0 ? [3, 6] : p.st} x={p.x} y={p.y + 3 * k} size={size} />
-          {p.cube && <rect x={p.x - 4.5 * k} y={p.y - 8 * k - (p.st.length - 1) * 3.6 * k} width={9 * k} height={9 * k} rx={1.8 * k} fill="#f0a325" stroke="#8a4a00" strokeWidth={0.7 * k} />}
+          {p.cube && <rect x={p.x - 4.5 * k} y={p.y - 8 * k - (p.st.length - 1) * 3.6 * k} width={9 * k} height={9 * k} rx={1.8 * k} fill={isSprite(id) ? "#bc87e4" : id === 42 ? "#f6f3ed" : "#f0a325"} stroke={isSprite(id) ? "#562978" : "#8a4a00"} strokeWidth={0.7 * k} />}
         </g>
       ))}
     </svg>
@@ -73,7 +74,7 @@ function Scene({ id }: { id: number }) {
   const [art, setArt] = useState(true);
   // 竖版插画（新出的 63:88 图）直接铺满整张卡；横版旧图按 BOX 取景
   const [portrait, setPortrait] = useState(false);
-  const c = HM_CARDS[id], [sky, far, mid, near] = SCENE[cubeColor(id)];
+  const c = card(id), [sky, far, mid, near] = SCENE[cubeColor(id)];
   return (
     <span className="hm-art" aria-hidden="true">
       <svg viewBox="0 0 60 90" preserveAspectRatio="xMidYMid slice">
@@ -93,6 +94,13 @@ function Scene({ id }: { id: number }) {
   );
 }
 
+// 正式竖图通过逐张验收后在此登记；没有成图的扩展不向网络请求占位资源。
+const EXPANSION_PORTRAITS: Readonly<Record<number,string>> = {};
+function ExpansionScene({id}:{id:number}) {
+  const src=EXPANSION_PORTRAITS[id];
+  const [failed,setFailed]=useState(false);
+  return <span className="hm-art hm-x-placeholder" aria-hidden="true">{src&&!failed&&<img className="hm-art-full" src={src} alt="" loading="lazy" onError={()=>setFailed(true)}/>}</span>;
+}
 /** 卡牌立体感：指针移过时卡面随位置微微倾斜，并有一道反光跟着走。 */
 function tilt(e: React.PointerEvent<HTMLButtonElement>) {
   if (e.pointerType === "touch") return;
@@ -107,21 +115,21 @@ function untilt(e: React.PointerEvent<HTMLButtonElement>) { const el = e.current
 export function Card({ id, placed = 0, onClick, active, mini, hint, lit, label }: {
   id: number; placed?: number; onClick?: () => void; active?: boolean; mini?: boolean; hint?: string; lit?: boolean; label?: string;
 }) {
-  const c = HM_CARDS[id], band = TOP[cubeColor(id)];
+  const c = card(id), sprite = isSprite(id), band = sprite ? ["#ad8fc8","#76528c"] : TOP[cubeColor(id)];
   return (
-    <button className={`hm-card${c.spirit ? " spirit" : ""}${active ? " active" : ""}${mini ? " mini" : ""}${lit ? " lit" : ""}`}
+    <button className={`hm-card${c.spirit ? " spirit" : ""}${sprite ? " hm-x-sprite" : ""}${active ? " active" : ""}${mini ? " mini" : ""}${lit ? " lit" : ""}`}
       onPointerMove={tilt} onPointerLeave={untilt} onClick={onClick} disabled={!onClick} data-card={id} aria-label={label ?? `${c.zh}${c.spirit ? "（自然之灵）" : ""}`}
       style={{ ["--band" as string]: band[1], ["--band2" as string]: band[0] }}>
-      <Scene id={id} />
+      {id < 42 ? <Scene id={id} /> : <ExpansionScene id={id} />}
       <span className="hm-strip">
-        {c.spirit ? <span className="hm-strip-spirit">灵</span> : [...c.points].reverse().map((v, ri) => {
+        {sprite ? <>{[1,2].map(n => <span key={n} title={n <= placed ? "已放入版图" : "仍在卡上"} className={n <= placed ? "past" : ""}>◆</span>)}</> : c.spirit ? <span className="hm-strip-spirit">灵</span> : [...c.points].reverse().map((v, ri) => {
           const i = c.points.length - 1 - ri;
           return <span key={i} className={i < placed - 1 ? "past" : i === placed - 1 ? "now" : ""}>{v}</span>;
         })}
       </span>
       <span className="hm-card-name">{c.zh}</span>
       <span className="hm-card-pat"><Pattern id={id} /></span>
-      {c.spirit && !mini && <span className="hm-card-rule">{SPIRIT_TEXT[c.en]}</span>}
+      {c.spirit && !mini && <span className="hm-card-rule">{id === 42 ? "相连的动物，每只 2 分" : SPIRIT_TEXT[c.en]}</span>}
       {hint && <span className="hm-card-hint">{hint}</span>}
     </button>
   );
