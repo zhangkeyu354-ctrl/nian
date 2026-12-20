@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-20-hm-space", dev: true, date: "2026-12-20", game: "自然和弦", title: "重排牌桌", text: "调整供给盘、展示卡与手牌布局，地貌增加土层、受光面和接触阴影。" },
   { id: "2026-12-20-hm-table", dev: true, date: "2026-12-20", game: "自然和弦", title: "地貌与牌桌交互", text: "新增地貌和木片切换、两面底图、大卡查看、落子估分、音乐和音效、回合及结算演出。暂未核实官方简体卡名表，沿用暂译。" },
   { id: "2026-12-20-hm-fit", dev: true, date: "2026-12-20", game: "自然和弦", title: "木片定位", text: "以格心固定底层木片，逐层向上叠放，动物方块跟随顶面。" },
   { id: "2026-12-20-hm-v5", dev: true, date: "2026-12-20", game: "自然和弦", title: "竖版插画接入", text: "32 张动物卡和 10 张自然之灵改用 504×704 竖版插画。" },

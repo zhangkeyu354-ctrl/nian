@@ -600,3 +600,130 @@
 .hm-table .hm-slot{max-height:54px}
 .hm-table .hm-display{justify-content:center}
 }
+
+/* 同一块木盘承托所有组，凹槽以自身宽度定位三枚木片。 */
+.hm-table .hm-plate {
+  align-items:center; align-self:center; box-sizing:border-box;
+  width:100%; gap:clamp(4px, .65vw, 12px); padding:6px 8px;
+  background:linear-gradient(#e1be85,#c2955d);
+  border-radius:16px; box-shadow:inset 0 2px #ffe1a4,0 3px #865432,0 6px 10px #180f0938;
+}
+.hm-plate .hm-bag {color:#54391f;font-weight:700}
+.hm-plate .hm-bag svg {filter:brightness(.68)}
+.hm-table .hm-plate .hm-slot {
+  flex:1 1 0; min-width:0; max-width:122px; height:auto; max-height:none;
+  aspect-ratio:1.22; margin:0; padding:0; border:0; border-radius:24%;
+  background:#a47646; box-shadow:inset 0 2px 4px #51311073,0 1px #ffe6b0;
+  transform:none; animation:none; opacity:1; container-type:inline-size;
+}
+.hm-table .hm-slot.live {background:#926539}
+.hm-table .hm-slot.live:active {transform:translateY(2px)}
+.hm-table .hm-slot:empty {background:#bb9162;box-shadow:inset 0 2px 5px #60412466,0 1px #ffe5af}
+.hm-table .hm-slot .hm-slot-tok {width:51%;height:auto;filter:drop-shadow(0 2px 1px #43250f66)}
+.hm-slot .hm-slot-tok.t0 {left:4%;top:0}
+.hm-slot .hm-slot-tok.t1 {right:4%;top:0}
+.hm-slot .hm-slot-tok.t2 {left:24.5%;bottom:3%}
+.hm-board .hm-landform {filter:none}
+.hm-board .hm-tree {filter:hue-rotate(28deg) saturate(.85)}
+.hm-lite .hm-board image {filter:none}
+.hm-zone-title {display:none}
+.hm-table > .hm-held,.hm-table > .hm-display {background:none;min-width:0;min-height:0;box-sizing:border-box}
+@media(min-width:1000px) and (min-height:650px) {
+  .hm-root .hm-table {
+    display:grid;max-width:1950px;padding:12px 1.4vw 10px;gap:10px 1.2vw;
+    grid-template-columns:minmax(0,1fr) minmax(0,2.05fr) minmax(0,1fr);
+    grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
+    grid-template-areas:"top top top" "display status held" "display plate held" "display board held" "display board tray" "display bar score";
+  }
+  .hm-table .hm-stage {display:contents}
+  .hm-table .hm-board-wrap {grid-area:board}
+  .hm-table .hm-side.left {grid-area:score}
+  .hm-table .hm-side.right {grid-area:tray;height:auto}
+  .hm-table .hm-mini-score {display:flex;flex-direction:row;justify-content:space-around;gap:3px;padding:6px}
+  .hm-table .hm-mini-score li {display:flex;flex-direction:column;font-size:11px;gap:1px}
+  .hm-table .hm-mini-score .sum {border:none;padding:0}
+  .hm-table .hm-peer {display:flex;align-items:center;height:48px}
+  .hm-table .hm-peer .hm-board {height:48px;width:72px}
+  .hm-table .hm-tray {flex-direction:row;justify-content:center;min-height:52px}
+  .hm-table .hm-tray-done {writing-mode:horizontal-tb}
+  .hm-table > .hm-display,.hm-table > .hm-held {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+    justify-items:center;gap:clamp(8px,1.2vh,16px);padding:12px;
+    background:#1b130e42;border-radius:18px;box-shadow:inset 0 0 0 1px #f9e5bd21;
+  }
+  .hm-table .hm-zone-title {display:flex;justify-content:space-between;align-items:center;grid-column:1/-1;width:100%;margin:0;font-size:16px;color:#ffe5b4}
+  .hm-zone-title small {font-size:12px;color:#d7c39f;font-weight:400}
+  .hm-table > .hm-display .hm-card.mini {width:min(100%,calc((100dvh - 220px)/4.2));flex:none}
+  .hm-table > .hm-held .hm-card.mini {width:min(100%,calc((100dvh - 256px)/2.8));flex:none}
+  .hm-table > .hm-held .hm-card:only-of-type {grid-column:1/-1;width:min(88%,35vh)}
+  .hm-table > .hm-display .hm-card.mini:nth-last-child(2):nth-child(even) {grid-column:1/-1}
+  .hm-table .hm-display-note,.hm-table .hm-empty,.hm-table .hm-done {grid-column:1/-1;writing-mode:horizontal-tb}
+  .hm-table .hm-empty {padding:16px 0}
+  .hm-table .hm-card.mini .hm-card-name,.hm-table .hm-card.mini .hm-strip span {font-size:clamp(10px,1.4vh,15px)}
+  .hm-table .hm-card.mini .hm-peek {padding:6px;font-size:12px}
+  .hm-table .hm-plate {width:min(100%,75vh);justify-self:center}
+  .hm-table .hm-plate .hm-slot {max-width:14vh}
+}
+@media(max-width:999px) and (orientation:portrait){
+  .hm-table > .hm-display,.hm-table > .hm-held {
+    display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:nowrap;overflow:visible;padding:4px 0;
+  }
+  .hm-table > .hm-display .hm-card.mini,.hm-table > .hm-held .hm-card.mini {
+    flex:none;width:min(calc((100% + 5px)/var(--count) - 5px),max(49px,calc((100dvh - 445px)/3.7)),15vh);
+  }
+  .hm-table > .hm-held .hm-done {width:46px;white-space:normal;padding:2px}
+  .hm-table .hm-plate {padding:4px 6px;margin-bottom:3px}
+  .hm-table .hm-plate .hm-slot {max-width:min(22vw,10vh)}
+  .hm-table .hm-display-note {display:none}
+  .hm-table .hm-tray-tok{width:41px;height:41px}
+}
+@media(orientation:landscape) and (max-height:599px){
+  .hm-table .hm-plate{padding:3px 6px}
+  .hm-table .hm-plate .hm-slot{max-width:15vh}
+  .hm-table > .hm-display,.hm-table > .hm-held {display:flex;gap:4px;justify-content:center;padding:3px 0}
+  .hm-table > .hm-display .hm-card.mini,.hm-table > .hm-held .hm-card.mini {width:min(calc(100% / var(--count) - 4px),20vh);flex:none}
+}
+
+.hm-table .hm-held .hm-card.mini .hm-card-hint {
+  inset:auto auto 4% 4%;padding:2px 5px;font-size:10px;line-height:1.2;
+  background:#325f3d;color:#fff9dc;animation:none;transform:none;
+}
+.hm-held .hm-peek {display:none}
+.hm-table .hm-tray-tok svg{animation:none}
+.hm-table .hm-plate .hm-slot .hm-slot-tok{width:48%}
+.hm-table .hm-slot .hm-slot-tok.t0{left:5%;top:3%}
+.hm-table .hm-slot .hm-slot-tok.t1{right:5%;top:3%}
+.hm-table .hm-slot .hm-slot-tok.t2{left:26%;bottom:4%}
+@media(orientation:portrait) and (max-width:999px){
+  .hm-root .hm-table{max-width:100%;display:flex;gap:4px;min-height:0}
+  .hm-root .hm-table .hm-stage{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:1fr}
+  .hm-table .hm-stage .hm-side.left{display:none}
+  .hm-table .hm-stage .hm-board-wrap{grid-area:1/1}
+  .hm-table .hm-stage .hm-side.right{grid-area:1/2}
+  .hm-table .hm-display-note{display:none}
+  .hm-table .hm-plate .hm-slot{max-width:min(20vw,9.4vh)}
+  .hm-table .hm-held .hm-card.mini .hm-card-hint{inset:17% auto auto 2%;font-size:8px;padding:1px 3px}
+}
+@media(orientation:portrait) and (min-width:600px){
+  .hm-table > .hm-display .hm-card.mini,.hm-table > .hm-held .hm-card.mini{width:min(calc((100% + 5px)/var(--count) - 5px),11.5vh)}
+}
+@media(min-width:1000px) and (min-height:650px){
+  .hm-table > .hm-held{align-content:center;position:relative;padding-top:48px}
+  .hm-table > .hm-held .hm-zone-title{position:absolute;top:12px;left:0}
+  .hm-table .hm-side.left .hm-mini-score li{font-size:clamp(11px,.9vw,16px)}
+  .hm-table .hm-side.left .hm-mini-score b{font-size:clamp(16px,1.3vw,24px)}
+  .hm-table .hm-tray-tok{width:clamp(50px,4.8vw,86px);height:auto;aspect-ratio:1.1}
+}
+/* 高屏把手中木片移到版图下方，让六边格用满横向空间。 */
+@media(orientation:portrait) and (max-width:599px) and (min-aspect-ratio:1/3) and (max-aspect-ratio:1/2){
+  .hm-root .hm-table .hm-stage{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) 56px}
+  .hm-table .hm-stage .hm-side.right{grid-area:2/1;align-items:center}
+  .hm-table .hm-stage .hm-tray{flex-direction:row;padding:3px 12px;gap:14px}
+  .hm-table .hm-stage .hm-tray-done{writing-mode:horizontal-tb}
+  .hm-table .hm-stage .hm-tray-tok{width:50px;height:44px}
+}
+@media(min-width:1000px) and (min-height:650px){
+  .hm-table>.hm-held .hm-done{writing-mode:horizontal-tb;padding:5px}
+  .hm-table>.hm-held:has(.hm-done) .hm-card.mini:not(:only-of-type){max-width:calc((100dvh - 350px)/2.8)}
+  .hm-table>.hm-display .hm-card.mini:nth-last-child(2):nth-child(even){justify-self:center}
+}

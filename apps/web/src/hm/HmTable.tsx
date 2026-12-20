@@ -44,7 +44,10 @@ function terrainHeight(stack: number[]) {
   if (stack.at(-1) === 1) return 0;
   return [20,31,40,18,23,31,39,25,28,29,36][terrainIndex(stack)];
 }
-const ground = ["", "#278d88", "#a3ae72", "#c3bd78", "#9fba70", "#e2ac48", "#c4bc78"];
+const ground = [
+  ["#eee1b2","#b9b782"], ["#57c5b2","#116574"], ["#beb393","#746c61"],
+  ["#d2bf75","#8d9147"], ["#b4c86c","#547948"], ["#ffda73","#c27e2d"], ["#e4c784","#a48b5c"],
+];
 export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
   p: HmPlayer; side: string; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
   compact?: boolean; dragOver?: number | null; label?: string;
@@ -55,6 +58,13 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
     <svg viewBox={`0 0 ${BOARD_W} ${BOARD_H + THICK + 16}`} className={`hm-board side-${side}${compact ? " compact" : ""}`} role="img" aria-label={label ?? "版图"}>
       <Defs />
       <defs>
+        <linearGradient id="hm-stream" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="110" y2="200">
+          <stop stopColor="#76cfb3"/><stop offset=".54" stopColor="#319d96"/><stop offset="1" stopColor="#165f69"/>
+        </linearGradient>
+        {ground.map(([light,dark],index) => <linearGradient key={index} id={`hm-soil-${index}`} x2=".4" y2="1">
+          <stop stopColor={light}/><stop offset="1" stopColor={dark}/>
+        </linearGradient>)}
+        <radialGradient id="hm-contact"><stop stopColor="#30230f" stopOpacity=".55"/><stop offset="1" stopColor="#30230f" stopOpacity="0"/></radialGradient>
         <linearGradient id="hm-boardA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ddd2b6" /><stop offset="1" stopColor="#cbbd9b" /></linearGradient>
         <linearGradient id="hm-boardB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6fb0c0" /><stop offset="1" stopColor="#4d93a7" /></linearGradient>
         <clipPath id="hm-board-clip"><path d={BOARD_SHAPE} /></clipPath>
@@ -82,14 +92,24 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
         );
       })}
       {landscape && <g pointerEvents="none">
-        {ORDER.map(({x,y,i}) => top[i] && <g key={i}>
-          <polygon points={hexPath(x,y+3)} fill="#956a44"/>
-          <polygon points={hexPath(x,y)} fill={ground[top[i]!]} />
-        </g>)}
+        {ORDER.map(({x,y,i}) => {
+          const color = top[i] ?? 0;
+          if (color === 1) return null;
+          const level = color ? -3 : 0;
+          return <g key={i} transform={`translate(${x} ${y})`}>
+            <polygon points={hexPath(0,2,29.5)} fill="#805c38"/>
+            <polygon points={hexPath(0,level,29.5)} fill={`url(#hm-soil-${color})`} stroke="#fff4c9" strokeOpacity=".42" strokeWidth=".55"/>
+              <path d="M-25 3 Q-9 11 7 5 T25 2 L14 15 H-14Z" fill="#fff6c6" opacity=".16"/>
+              <path d="M-14 15 Q0 9 18 10 L14 15Z" fill="#61432c" opacity=".13"/>
+          </g>;
+        })}
+        {ORDER.filter(({i}) => top[i] === 1).map(({x,y,i}) =>
+          <polygon key={i} points={hexPath(x,y+1,30.4)} fill="url(#hm-stream)"/>
+        )}
         {ORDER.map(({x,y,i}) => HM_NEIGHBORS[i].filter(j => j > i && top[j] === top[i] && [1,2,5].includes(top[i]!)).map(j => {
           const n = HM_CELLS[j], water = top[i] === 1;
           return <line key={i+"-"+j} x1={x} y1={y} x2={cx(n.q)} y2={cy(n.q,n.r)}
-            stroke={water ? ground[1] : top[i] === 2 ? "#897967" : "#efba55"} strokeWidth={water ? 22 : 8}
+            stroke={water ? "url(#hm-stream)" : top[i] === 2 ? "#897967" : "#efba55"} strokeLinecap="round" strokeWidth={water ? 25 : 12}
             className={drops?.has(i) || drops?.has(j) ? "hm-connect" : ""}/>;
         }))}
         {ORDER.map(({x,y,i}) => {
@@ -97,14 +117,15 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
           if (!stack.length) return i % 5 === 1
             ? <image key={i} href="/assets/hm/terrain/11.webp" x={x-7} y={y-2} width={14} height={9} opacity=".68" />
             : null;
-          const width = [36,42,45,26,28,36,43,40,31,31,34][terrainIndex(stack)];
+          const width = [41,47,49,31,34,41,47,48,37,37,39][terrainIndex(stack)];
           return <g key={i} transform={`translate(${x} ${y})`}>
             {drops?.has(i) && p.cube[i] === null && <g className="hm-sprout-token"><Stack stack={[top[i]!]} x={0} y={-TOKEN_HEIGHT}/></g>}
             <g className={drops?.has(i) && p.cube[i] === null ? "hm-sprout" : ""}>
-              {top[i] === 1 ? <path className="hm-ripple" d="M-18 2 Q-5 -2 17 1 Q5 1 -18 2 M-6 6 Q1 3 12 5Z" fill="#a5e3d5"/>
+              {top[i] !== 1 && <ellipse cx="2" cy="5" rx={width*.58} ry="9" fill="url(#hm-contact)"/>}
+              {top[i] === 1 ? <path className="hm-ripple" transform={`translate(${(i%3-1)*4} ${(i%4-2)*3})`} d="M-18 2 Q-5 -2 17 1 Q5 1 -18 2 M-6 6 Q1 3 12 5Z" fill="#a5e3d5"/>
                 : <image href={`/assets/hm/terrain/${terrainIndex(stack)}.webp`} x={-width/2} y={9-h} width={width} height={h}
                     preserveAspectRatio="none" className={top[i]===4?"hm-tree":"hm-landform"}/>}
-              {stack.map((_,k) => <rect key={k} x={(k-(stack.length-1)/2)*3-0.65} y={13} width={1.3} height={2.8} fill="#593f26"/>)}
+              {top[i] !== 1 && stack.map((_,k) => <rect key={k} x={(k-(stack.length-1)/2)*3-0.65} y={15} width={1.3} height={2.8} fill="#593f26"/>)}
             </g>
           </g>;
         })}
@@ -483,7 +504,8 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
 
       <Central v={v} can={myTurn && v.turn.group === null && !needSpirit} onTake={i => act({ type: "take", group: i })} fromRef={flyFrom} />
 
-      <section className="hm-display" aria-label="动物卡（点卡拿取）">
+      <section className="hm-display" style={{"--count": v.display.length} as React.CSSProperties} aria-label="动物卡（点卡拿取）">
+        <h3 className="hm-zone-title">展示区 <small>牌堆 {v.deckCount}</small></h3>
         {v.display.map((id, i) => id == null ? <div key={"g" + i} className="hm-card mini ghost" /> : (
           <Card key={id} id={id} mini inspect={() => showCard(id)}
             label={`${HM_CARDS[id].zh}${myTurn && !v.turn.drafted && me.held.length < 4 ? "：点一下拿这张" : "：查看"}`}
@@ -527,7 +549,8 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         </aside>
       </section>
 
-      <section className="hm-held" aria-label="我的动物卡">
+      <section className="hm-held" style={{"--count": Math.max(1, me.held.length + Number(me.done.length > 0))} as React.CSSProperties} aria-label="我的动物卡">
+        <h3 className="hm-zone-title">我的动物卡 <small>{me.held.length} / 4</small></h3>
         {me.held.length === 0 && <div className="hm-empty"><span className="hm-empty-slot" aria-hidden="true" /><p>还没有动物卡<br /><small>从上面拿一张，照卡上的图案摆好标记，动物就能入住</small></p></div>}
         {me.held.map(h => (
           <Card key={h.id} id={h.id} placed={h.placed} mini active={sel?.kind === "card" && sel.id === h.id} lit={settleable.has(h.id)}
