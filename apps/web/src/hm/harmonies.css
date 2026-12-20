@@ -821,31 +821,72 @@
 .hm-score tr.pickable{cursor:pointer}
 .hm-score tr.pickable:hover td{background:#00000008}
 
-/* 手机横屏（如 844×390）：我的动物卡只占一行、按格子高度缩放，不再折到第二行被底栏盖住 */
+/* 矮横屏：牌面留出固定的可读面积；加座或更窄时可横滑，不切掉得分或图案。 */
 @media (orientation:landscape) and (max-height:599px){
-  .hm-root .hm-table > .hm-held{min-height:0;overflow:hidden;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start}
+  .hm-root .hm-table{
+    min-height:323px;height:max(323px,var(--app-h,100dvh));overflow:visible;
+    grid-template-rows:auto auto max-content minmax(81px,1fr) auto;row-gap:3px;
+  }
+  .party-game-frame .hm-root .hm-table{height:max(323px,var(--app-h,100dvh))}
+  .hm-root .hm-table > :is(.hm-display,.hm-held){
+    display:flex;align-items:center;flex-wrap:nowrap;gap:3px;min-width:0;min-height:0;
+    overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;
+    padding:3px 0 4px;
+  }
+  .hm-root .hm-table > .hm-display{justify-content:safe center}
+  .hm-root .hm-table > .hm-held{justify-content:flex-start}
   .hm-root .hm-table > .hm-held .hm-zone-title{display:none}
-  .hm-root .hm-table > .hm-held > .hm-card.mini{height:100%;width:auto;max-width:none;aspect-ratio:63/88;flex:0 1 auto;min-width:0}
-  .hm-root .hm-table > .hm-held > .hm-done{flex:none;align-self:center}
-}
-/* 横屏小手牌：分数条加宽到能放下两位数，名字可换行不省略（点卡仍可放大看全） */
-@media (orientation:landscape) and (max-height:599px){
-  .hm-root .hm-table > .hm-held > .hm-card.mini .hm-strip{width:30%;gap:1px;padding-top:4%}
-  .hm-root .hm-table > .hm-held > .hm-card.mini .hm-strip span{font-size:8px;width:94%;padding:1px 0;letter-spacing:-.3px;overflow:visible}
-  .hm-root .hm-table > .hm-held > .hm-card.mini .hm-card-name{font-size:8px;max-width:66%;white-space:normal;text-overflow:clip;overflow:visible;line-height:1.1;padding:1px 3px}
-}
-/* 横屏手牌保底尺寸：房间提示条等临时占位挤压时，牌不缩到看不清 */
-@media (orientation:landscape) and (max-height:599px){
-  .hm-root .hm-table > .hm-held{min-height:70px}
-  .hm-root .hm-table > .hm-held > .hm-card.mini{min-height:66px;min-width:47px}
+  .hm-root .hm-table > .hm-display > .hm-card.mini{
+    flex:0 0 auto;width:67px;height:94px;min-width:0;max-width:none;
+  }
+  .hm-root .hm-table > .hm-display.hm-x-market{justify-content:flex-start}
+  .hm-root .hm-table > .hm-display.hm-x-market > .hm-card.mini{width:65px}
+  .hm-root .hm-table > .hm-held > .hm-card.mini{
+    flex:0 0 auto;width:55px;height:74px;min-width:0;max-width:none;
+  }
+  .hm-root .hm-table > .hm-held > .hm-done{flex:none}
+  .hm-root .hm-table > .hm-display.hm-x-market > .hm-x-market-tabs{
+    display:flex;flex:0 0 68px;flex-direction:column;justify-content:center;gap:4px;
+  }
+  .hm-root .hm-table > .hm-display.hm-x-market > .hm-x-market-tabs button{
+    width:100%;min-height:44px;padding:2px;line-height:1.15;font-size:12px;
+  }
+  .hm-root .hm-table > :is(.hm-display,.hm-held) > .hm-card.mini .hm-strip{
+    width:30%;gap:1px;padding-top:3px;
+  }
+  .hm-root .hm-table > :is(.hm-display,.hm-held) > .hm-card.mini .hm-strip span{
+    width:94%;font-size:10px;line-height:10px;padding:1px 0;letter-spacing:0;
+  }
+  .hm-root .hm-table > :is(.hm-display,.hm-held) > .hm-card.mini .hm-card-name{
+    max-width:65%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;
+    text-overflow:clip;overflow:visible;font-size:10.5px;line-height:1.1;padding:1px 2px;
+  }
+  .hm-root .hm-table > .hm-display > .hm-card.mini .hm-peek{
+    left:auto;right:2px;bottom:2px;padding:2px 3px;
+  }
+  .hm-root .hm-table > :is(.hm-display,.hm-held) > .hm-card.mini.active{
+    transform:none;box-shadow:inset 0 0 0 2px #f3c45c;outline:2px solid #f3c45c;outline-offset:-2px;
+  }
+  .hm-root .hm-table > .hm-held > .hm-card.mini .hm-card-hint{top:40%;bottom:auto;left:3%;padding:1px 2px}
+
+  /* 展开卡详情不占房间栏，也不让页头盖住关闭键。 */
+  .party-game-frame .hm-root .hm-sheet{max-height:min(86dvh,calc(var(--app-h,100dvh) - 8px))}
 }
 
-/* 横屏可用高度变小（房间规则横条等）时：展示区和手牌按比例一起缩，两行各占自己的格子，不再互相叠 */
-@media (orientation:landscape) and (max-height:599px){
-  .hm-root .hm-table{grid-template-rows:auto auto minmax(0,1.35fr) minmax(64px,1fr) auto;height:100%;overflow:hidden}
-  .hm-root .hm-table > .hm-display:not(.hm-x-market){min-height:0;overflow:hidden;align-items:stretch;flex-wrap:nowrap}
-  .hm-root .hm-table > .hm-display:not(.hm-x-market) > .hm-card.mini{height:100%;width:auto;max-width:none;aspect-ratio:63/88;flex:0 1 auto;min-width:0}
-  .hm-root .hm-table > .hm-display.hm-x-market{min-height:0;overflow:hidden}
-  .hm-root .hm-table > .hm-held{min-height:64px}
-  .hm-root .hm-table > .hm-held > .hm-card.mini{min-height:60px}
+/* 只在自然和弦牌桌、且顶栏有空间时，把两个规则控件放进既有房间顶栏。 */
+@media (orientation:landscape) and (max-height:599px) and (min-width:600px){
+  .party-shell.in-game:has(.party-game .hm-table) > .party-brief-bar{
+    position:absolute;top:0;left:clamp(65px,10vw,144px);right:auto;
+    display:flex;align-items:center;gap:5px;min-height:48px;width:max-content;
+    padding:2px 0;background:transparent;
+  }
+  .party-shell.in-game:has(.party-game .hm-table) > .party-brief-bar summary{
+    display:list-item;min-height:44px;padding:11px 8px;border-radius:9px;white-space:nowrap;
+  }
+  .party-shell.in-game:has(.party-game .hm-table) > .party-brief-bar > button{
+    min-height:44px;padding:4px 8px;white-space:nowrap;
+  }
+  .party-shell.in-game:has(.party-game .hm-table) > .party-brief-bar .party-brief-body{
+    left:0;right:auto;width:min(560px,calc(100vw - clamp(65px,10vw,144px) - 12px));
+  }
 }
