@@ -105,7 +105,7 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
       <path d={outline} transform={`translate(0,${THICK})`} fill={side === "B" ? "#2c6474" : "#8d7c5c"} />
       <path d={outline} transform={`translate(0,${THICK * 0.5})`} fill={side === "B" ? "#3a7a8c" : "#a8977a"} />
       <path d={outline} fill={side === "B" ? "url(#hm-boardB)" : "url(#hm-boardA)"} />
-      {(side === "A" || side === "B") && <image href={`/assets/hm/board-${side.toLowerCase()}.webp`} width={width} height={height} preserveAspectRatio="none" clipPath={`url(#${clip})`} />}
+      <image href={`/assets/hm/board-${side === "B" ? "b" : "a"}.webp`} width={width} height={height} preserveAspectRatio={side === "A" || side === "B" ? "none" : "xMidYMid slice"} clipPath={`url(#${clip})`} />
       <path d={outline} fill="url(#hm-board-light)" stroke="#714629" strokeOpacity=".35" strokeWidth="1.3" pointerEvents="none"/>
       {ORDER.map(({ x, y, i }) => {
         const on = hot?.has(i);
@@ -119,9 +119,9 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
             <polygon points={hexPath(x, y, R - 1.8)} fill="url(#hm-cell)" className="hm-cell-face" />
             <polygon points={hexPath(x, y, R - 1.9)} fill="url(#hm-cell-inset)" pointerEvents="none" />
             {side === "D" && <g className="hm-x-dry" transform={`translate(${x},${y})`} pointerEvents="none" aria-hidden="true">
-              <polygon points={hexPath(0,0,R-2)} fill="#c78950" fillOpacity=".82" />
+              <polygon points={hexPath(0,0,R-2)} fill="#d8b47e" fillOpacity=".55" />
               <path d="M-19 -5 -12 -3 -8 4 -3 6 2 12m-10-8 7-3 2-4m10-8 1 5 7 4 4-1m-11-3-3 4"
-                fill="none" stroke="#7d4e32" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
+                fill="none" stroke="#8d5f3c" strokeOpacity=".55" strokeWidth="1" strokeLinejoin="round" strokeLinecap="round" />
             </g>}
           </g>
         );
