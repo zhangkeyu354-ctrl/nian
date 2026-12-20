@@ -50,7 +50,7 @@ export function Pattern({ id }: { id: number; size?: number }) {
         <circle r="6" fill="#38251c" stroke="#fff1d1" strokeWidth=".7"/>
         <text y="3.7" textAnchor="middle" fill="#fff8df" fontSize="10.5" fontWeight="900">{stack.length}</text>
       </g>}
-      {cube && <rect x="2" y="-10.6" width="8" height="8" rx="1.5" fill={isSprite(id) ? "#bc87e4" : id === 42 ? "#f6f3ed" : "#ffa528"} stroke="#55351f" strokeWidth="1.1"/>}
+      {cube && <rect x="2" y="-10.6" width="8" height="8" rx="1.5" fill={isSprite(id) ? "#bc87e4" : card(id).spirit ? "#f6f3ed" : "#ffa528"} stroke="#55351f" strokeWidth="1.1"/>}
     </g>)}
   </svg>;
 }

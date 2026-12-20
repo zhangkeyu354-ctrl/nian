@@ -948,3 +948,8 @@
     left:auto;right:2px;bottom:2px;padding:2px 3px;
   }
 }
+
+/* 窄屏竖屏：展示区小卡的卡名可换行，「金刚鹦鹉」等四字名不再显示省略号 */
+@media (orientation:portrait) and (max-width:430px){
+  .hm-root .hm-table > .hm-display .hm-card.mini .hm-card-name{white-space:normal;text-overflow:clip;overflow:visible;max-width:68%;line-height:1.1}
+}

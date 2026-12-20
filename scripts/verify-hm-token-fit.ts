@@ -20,11 +20,12 @@ const script = buildSync({
       };
     `,
   },
-  bundle: true, write: false,
+  // 组件里 import 的 CSS 由下面 addStyleTag 单独注入，这里打包时忽略
+  bundle: true, write: false, loader: { ".css": "empty", ".webp": "empty", ".png": "empty", ".svg": "empty" },
 }).outputFiles[0].text;
 
 async function verify() {
-  const browser = await chromium.launch({ channel: process.env.HM_BROWSER || "msedge" });
+  const browser = await chromium.launch(process.env.HM_BROWSER === "chromium" ? {} : { channel: process.env.HM_BROWSER || "msedge" });
   try {
     for (const [width, height] of [[375,667],[390,844],[1440,900],[1920,1080]]) {
       const page = await browser.newPage({ viewport: { width, height } });
