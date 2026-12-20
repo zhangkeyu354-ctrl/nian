@@ -371,8 +371,9 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    fitTable(el, (v.rules.snap ? 44 : 0) + (snap.vote ? 58 : 0));
-    if (table.current) animateTable(el, table.current);
+    const refit = fitTable(el, (v.rules.snap ? 44 : 0) + (snap.vote ? 58 : 0));
+    // 刚重新算过尺寸：牌只是整体变大变小，不当成「移动」去做飞牌动画
+    if (table.current && !refit) animateTable(el, table.current);
     table.current = snapshotTable(el);
   });
   // 屏幕转向、窗口拉伸：重新铺满

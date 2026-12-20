@@ -48,15 +48,22 @@ export function animateTable(root: HTMLElement, before: TableShot) {
  */
 const CAP = { opp: 110, pile: 140, drawn: 170, me: 190 };
 let fitKey = "";
-export function fitTable(root: HTMLElement, extraReserve = 0) {
+let fitOn = false;
+let fitRoot: HTMLElement | null = null;
+/** 返回 true 表示这次重新算了尺寸（牌会整体变大变小），调用方这一帧不要再做飞牌动画。 */
+export function fitTable(root: HTMLElement, extraReserve = 0): boolean {
   const party = root.closest<HTMLElement>(".party-game");
   const H = (party ? party.clientHeight : innerHeight) - 2;
   const key = [innerWidth, H, extraReserve, root.className.replace(/\s*(fit|pick-\w+)\b/g, ""), ...Array.from(root.querySelectorAll(".cb-row")).map((r) => r.childElementCount)].join("|");
-  if (key === fitKey && root.classList.contains("fit")) return;
+  // 尺寸条件没变就沿用上次结果。React 改 className（比如进入/退出选牌）会把 fit 类冲掉，这里补回即可，
+  // 不能因此重算——重算会让对手牌整体缩放抽搐（2026-12-20 反馈 #3396）。
+  if (key === fitKey && root === fitRoot) { if (fitOn) root.classList.add("fit"); return false; }
   fitKey = key;
+  fitRoot = root;
+  fitOn = false;
   const cs = getComputedStyle(root);
   // 手机横屏是两栏网格，尺寸交给 CSS
-  if (matchMedia("(orientation: landscape) and (max-height: 520px)").matches || (cs.display !== "flex" && cs.display !== "grid")) { root.classList.remove("fit"); return; }
+  if (matchMedia("(orientation: landscape) and (max-height: 520px)").matches || (cs.display !== "flex" && cs.display !== "grid")) { root.classList.remove("fit"); return true; }
   const inner = (el: Element | null) => {
     if (!el) return 0;
     const s = getComputedStyle(el);
@@ -100,6 +107,7 @@ export function fitTable(root: HTMLElement, extraReserve = 0) {
     return h + extraReserve;
   };
   root.classList.add("fit");
+  fitOn = true;
   // 先缩对手和牌桌（最多缩到 55%），自己的牌尽量保持最大；还放不下再一起缩
   apply(1);
   if (used() <= H) {
@@ -110,22 +118,23 @@ export function fitTable(root: HTMLElement, extraReserve = 0) {
     const tight = { ...lim };
     Object.assign(lim, roomy);
     apply(1);
-    if (used() <= H) return;
+    if (used() <= H) return true;
     // 放不下就在原尺寸和放大尺寸之间找最大的
     let a = 0, b = 1;
     const mix = (t: number) => { for (const k of ["opp", "pile", "drawn"] as const) lim[k] = tight[k] + (roomy[k] - tight[k]) * t; apply(1); };
     for (let i = 0; i < 7; i++) { const m = (a + b) / 2; mix(m); if (used() <= H) a = m; else b = m; }
     mix(a);
-    return;
+    return true;
   }
   let lo = 0.55, hi = 1;
   apply(lo);
   if (used() <= H) {
     for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; apply(m); if (used() <= H) lo = m; else hi = m; }
     apply(lo);
-    return;
+    return true;
   }
   lo = 0.3; hi = 1;
   for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; apply(0.55 * m, m); if (used() <= H) lo = m; else hi = m; }
   apply(0.55 * lo, lo);
+  return true;
 }
