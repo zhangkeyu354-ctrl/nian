@@ -816,3 +816,7 @@
 .party-game-frame .hm-root{min-height:var(--app-h,100dvh)}
 .party-game-frame .hm-root .hm-table{height:var(--app-h,100dvh)}
 .party-game-frame .hm-root .hm-result{min-height:var(--app-h,100dvh)}
+
+/* 结算后可点分项重新高亮 */
+.hm-score tr.pickable{cursor:pointer}
+.hm-score tr.pickable:hover td{background:#00000008}
