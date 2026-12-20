@@ -76,3 +76,11 @@
   .hm-root .hm-table > .hm-display.hm-x-market > .hm-x-market-tabs { flex:0 0 100%; order:-1; flex-direction:row; }
   .hm-root .hm-table > .hm-display.hm-x-market > .hm-x-market-tabs button { flex:1; min-height:32px; padding:0 8px; white-space:nowrap; }
 }
+
+/* 按钮在牌上方时，牌从牌位内部向上滑入；矮横屏按钮在左边，保留原动画。 */
+@keyframes hm-x-market-arrive {
+  from { opacity:0; transform:translate(5%,7%) rotate(5deg) scale(.77); }
+}
+@media (orientation:portrait), (min-height:600px) {
+  .hm-root .hm-table > .hm-display.hm-x-market > button.hm-card { animation:hm-x-market-arrive .32s ease-out; }
+}
