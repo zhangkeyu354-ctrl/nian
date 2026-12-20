@@ -48,6 +48,19 @@ const ground = [
   ["#eee1b2","#b9b782"], ["#57c5b2","#116574"], ["#beb393","#746c61"],
   ["#d2bf75","#8d9147"], ["#b4c86c","#547948"], ["#ffda73","#c27e2d"], ["#e4c784","#a48b5c"],
 ];
+/** 地貌模式下的层数签：格子前沿一枚小木牌，从左到右按从下到上画出每层的颜色圆点，一眼看出叠了几层、地基是什么。 */
+const PIP = ["", "#2f9bb4", "#9a9ca3", "#86503d", "#9cb041", "#f1c133", "#d23f6b"];
+function LayerPips({ stack }: { stack: number[] }) {
+  if (stack.length < 2 && stack[0] !== 3) return null;
+  const n = stack.length, w = n * 6 + 4;
+  return (
+    <g className="hm-pips" transform="translate(0 13.5)">
+      <rect x={-w / 2} y={-4} width={w} height={8} rx={4} fill="#2a2116" fillOpacity=".72" stroke="#fff3cf" strokeOpacity=".35" strokeWidth=".6" />
+      {stack.map((c, k) => <circle key={k} cx={-w / 2 + 5 + k * 6} cy={0} r={2.3} fill={PIP[c]} stroke="#fff" strokeOpacity=".55" strokeWidth=".5" />)}
+    </g>
+  );
+}
+
 export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
   p: HmPlayer; side: string; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
   compact?: boolean; dragOver?: number | null; label?: string;
@@ -124,8 +137,8 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
               {top[i] !== 1 && <ellipse cx="2" cy="5" rx={width*.58} ry="9" fill="url(#hm-contact)"/>}
               {top[i] === 1 ? <path className="hm-ripple" transform={`translate(${(i%3-1)*4} ${(i%4-2)*3})`} d="M-18 2 Q-5 -2 17 1 Q5 1 -18 2 M-6 6 Q1 3 12 5Z" fill="#a5e3d5"/>
                 : <image href={`/assets/hm/terrain/${terrainIndex(stack)}.webp`} x={-width/2} y={9-h} width={width} height={h}
-                    preserveAspectRatio="none" className={top[i]===4?"hm-tree":"hm-landform"}/>}
-              {top[i] !== 1 && stack.map((_,k) => <rect key={k} x={(k-(stack.length-1)/2)*3-0.65} y={15} width={1.3} height={2.8} fill="#593f26"/>)}
+                    preserveAspectRatio="none" className={top[i]===4?"hm-tree":terrainIndex(stack)===1?"hm-landform hm-rock2":"hm-landform"}/>}
+              {top[i] !== 1 && <LayerPips stack={stack} />}
             </g>
           </g>;
         })}
@@ -197,6 +210,42 @@ type Float = { id: number; x: number; y: number; text: string; tone: string };
 /** 桌面上缓缓飘过的花粉光点和几片落叶，只做氛围，不挡操作。 */
 const AMBIENT = Array.from({ length: 14 }, (_, k) => ({ x: (k * 37) % 100, d: -((k * 5.3) % 22), t: 18 + (k * 7) % 14, sx: ((k * 29) % 60) - 30, z: 0.6 + ((k * 13) % 8) / 10, leaf: k % 5 === 2 }));
 
+const safeSet = (k: string, val: string) => { try { localStorage.setItem(k, val); } catch { /* 隐私模式 */ } };
+const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+/** 大卡说明：立体木片拼出需要的图案（橙色方块标出动物落点），分数梯标出已拿、下一只、之后。 */
+function DetailInfo({ id, placed }: { id: number; placed: number | null }) {
+  const c = HM_CARDS[id];
+  const pts = c.pattern.map(([dq, dr]) => ({ x: dq * 27, y: (dr + dq / 2) * 31 * 0.74 }));
+  const minX = Math.min(...pts.map(p => p.x)) - 26, maxX = Math.max(...pts.map(p => p.x)) + 26;
+  const minY = Math.min(...pts.map(p => p.y)) - 46, maxY = Math.max(...pts.map(p => p.y)) + 22;
+  const order = c.pattern.map((pt, k) => ({ pt, ...pts[k] })).sort((a, b) => a.y - b.y);
+  const n = placed ?? 0;
+  return (
+    <div className="hm-detail-info">
+      <div className="hm-detail-pat">
+        <b>需要的图案</b><small>可以旋转；树和山的高度要一样</small>
+        <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}><Defs />
+          {order.map(({ x, y }, k) => <polygon key={"h" + k} points={hexPath(x, y, 17, 0.74)} fill="#e9dfc6" stroke="#b9a77c" strokeWidth="1" />)}
+          {order.map(({ pt: [dq, dr, stack], x, y }) => (
+            <g key={dq + "," + dr}>
+              {stack.length ? <Stack stack={stack.map(col => col || 2)} x={x} y={y - 4} size={12} /> : null}
+              {dq === 0 && dr === 0 && <g transform={`translate(${x},${y - 10 - stack.length * 5.5})`}>
+                <path d="M0 -7 L5 -4.5 L5 1 L0 3.5 L-5 1 L-5 -4.5Z" fill={c.spirit ? "#e9eef2" : "#f0a325"} stroke="#7a3d00" strokeOpacity=".4" strokeWidth=".6" />
+              </g>}
+            </g>
+          ))}
+        </svg>
+        <span className="hm-detail-text">{c.pattern.map(([, , stack]) => stack.map(col => COLOR_NAME[col] || "任意地基").join("＋")).join(" · ")}</span>
+      </div>
+      {!c.spirit && <div className="hm-detail-ladder">
+        <b>每放一只得分</b>
+        <ol>{c.points.map((v, k) => <li key={k} className={k < n ? "past" : k === n ? "next" : ""}><span>第 {k + 1} 只</span><em>{v} 分</em>{k < n ? <small>已放</small> : k === n ? <small>下一只</small> : null}</li>)}</ol>
+        <p>现在得分 <strong>{n ? c.points[n - 1] : 0}</strong> 分{n < c.points.length ? `，再放一只变成 ${c.points[n]} 分` : "，这张已经完成"}</p>
+      </div>}
+    </div>
+  );
+}
+
 export function Table({ room, v, party, onRules, onResults }: { room: Room; v: HmView; party: boolean; onRules: () => void; onResults: () => void }) {
   const s = room.snapshot!, meId = s.mySeat;
   const names = useMemo(() => Object.fromEntries(s.players.map(p => [p.id, p.name])), [s.players]);
@@ -218,12 +267,17 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     frame = requestAnimationFrame(sample);
     return () => cancelAnimationFrame(frame);
   }, [lite]);
-  const [terrain, setTerrain] = useState(() => localStorage.getItem("hm-terrain") !== "wood");
+  const [terrain, setTerrain] = useState(() => safeGet("hm-terrain") !== "wood");
   const [audio, setAudio] = useState(soundOn);
-  const [song, setSong] = useState(() => localStorage.getItem("hm-music") !== "off");
-  const [guide, setGuide] = useState(() => localStorage.getItem("hm-intro") ? -1 : 0);
+  const [song, setSong] = useState(() => safeGet("hm-music") !== "off");
+  const [guide, setGuide] = useState(() => { try { return localStorage.getItem("hm-intro") ? -1 : 0; } catch { return -1; } });
+  // 新手引导跟着实际操作自动往下走：拿了标记→第 2 步，三枚放完→第 3 步
   useEffect(() => {
-    if (guide >= 0 && !needSpirit && myTurn) localStorage.setItem("hm-intro","1");
+    if (guide === 0 && myTurn && v.turn.group !== null) setGuide(1);
+    else if (guide === 1 && myTurn && v.turn.group !== null && v.turn.hand.length === 0) setGuide(2);
+  }, [guide, myTurn, v.turn.group, v.turn.hand.length]);
+  useEffect(() => {
+    if (guide >= 0 && !needSpirit && myTurn) safeSet("hm-intro","1");
   }, [guide, needSpirit, myTurn]);
   useEffect(() => {
     const start = () => music(song);
@@ -492,7 +546,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
             </button>);
         })}</div>
         <button className="hm-tbtn" aria-label="地貌 / 木片" aria-pressed={terrain} onClick={() => {
-          localStorage.setItem("hm-terrain", terrain ? "wood" : "land");
+          safeSet("hm-terrain", terrain ? "wood" : "land");
           setTerrain(!terrain);
         }}>{terrain ? "木片" : "地貌"}</button>
         <button className="hm-tbtn" onClick={onRules}>规则</button>
@@ -571,8 +625,8 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
 
       {guide >= 0 && !needSpirit && myTurn && detail === null && <div className="hm-guide">
         <span>{guide+1}/3　{["拿一组标记","拖到版图，松手放下","拿卡，按图案放动物"][guide]}</span>
-        <button onClick={() => {localStorage.setItem("hm-intro","1"); setGuide(-1);}}>跳过</button>
-        <button onClick={() => {if (guide === 2) localStorage.setItem("hm-intro","1"); setGuide(guide === 2 ? -1 : guide+1);}}>{guide === 2 ? "知道了" : "下一步"}</button>
+        <button onClick={() => {safeSet("hm-intro","1"); setGuide(-1);}}>跳过</button>
+        <button onClick={() => {if (guide === 2) safeSet("hm-intro","1"); setGuide(guide === 2 ? -1 : guide+1);}}>{guide === 2 ? "知道了" : "下一步"}</button>
       </div>}
       {needSpirit && detail === null && (
         <div className="hm-modal" role="dialog" aria-label="选一张自然之灵">
@@ -585,8 +639,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       )}
       {detail !== null && <Sheet title={HM_CARDS[detail].zh} onClose={() => showCard(null)}>
         <div className="hm-detail"><Card id={detail} placed={me.held.find(h => h.id === detail)?.placed}/></div>
-        <p className="hm-sub">需要的图案（可旋转）　{HM_CARDS[detail].pattern.map(([, , stack]) => stack.map(c => COLOR_NAME[c] || "任意地基").join("＋")).join("、")}</p>
-        {!HM_CARDS[detail].spirit && <p>当前得分　{HM_CARDS[detail].points[([...me.held,...me.done].find(h => h.id === detail)?.placed ?? 0)-1] ?? 0} 分</p>}
+        <DetailInfo id={detail} placed={[...me.held, ...me.done].find(h => h.id === detail)?.placed ?? null} />
         {needSpirit && me.spiritOffer.includes(detail) && <button className="hm-btn main" onClick={async () => {
           const pick = me.spiritOffer.indexOf(detail);
           if (await act({type:"spirit",pick})) setDetail(null);
@@ -602,7 +655,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       </Sheet>}
       {menu && <Sheet title="菜单" onClose={() => setMenu(false)}>
         <button className="hm-chip" onClick={() => { setSoundOn(!audio); setAudio(!audio); }}>音效 {audio?"开":"关"}</button>
-        <button className="hm-chip" onClick={() => { localStorage.setItem("hm-music",song?"off":"on"); setSong(!song); }}>音乐 {song?"开":"关"}</button>
+        <button className="hm-chip" onClick={() => { safeSet("hm-music",song?"off":"on"); setSong(!song); }}>音乐 {song?"开":"关"}</button>
         <div className="hm-emotes">{HM_EMOTES.map(e => <button key={e} onClick={() => { room.emote(e); setMenu(false); }} aria-label={`发表情 ${e}`}>{e}</button>)}</div>
         <h4 className="hm-h4">记录</h4>
         <ol className="hm-log">{[...v.log].reverse().filter(e => e.kind !== "place" && e.kind !== "take").slice(0, 30).map((e, k) => <li key={k}>{logText(e, names)}</li>)}</ol>
@@ -673,7 +726,7 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
       <div className={done ? "hm-result-board hm-champion" : "hm-result-board"}>
         {done && res.length > 1 && <div className="hm-confetti" aria-hidden="true">{Array.from({length:24},(_,i) =>
           <i key={i} style={{left:(i*37%100)+"%",background:SEAT[i%4],animationDelay:(i%7)*.07+"s"}}/>)}</div>}
-        <Landscape.Provider value={localStorage.getItem("hm-terrain") !== "wood"}>
+        <Landscape.Provider value={safeGet("hm-terrain") !== "wood"}>
         <Board p={done ? v.players.find(player => player.seatId === order[0].seatId) ?? me : me} side={v.config.side} compact glow={curKey && curKey !== "spirit" ? cells[curKey] : undefined} label={done ? "冠军版图" : "我的版图计分"} />
         </Landscape.Provider>
         {curKey === "water" && v.config.side === "A" && <span className="hm-chip-note">最长河流 {riverLength(river)} 格</span>}
