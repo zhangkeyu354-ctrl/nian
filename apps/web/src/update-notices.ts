@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-21-hm-cd", dev:true, date: "2026-12-21", game: "自然和弦", title: "C、D 面版图布局", text: "版图按可用空间调整弧边和格距，调整放大按钮、手中木片和桌面展示区。" },
   { id: "2026-12-20-hm-room", date: "2026-12-20", game: "自然和弦", title: "开房间也能选版图和扩展", text: "· 文字房、语音房里，房主现在也能选 A／B／C／D 面、自然之灵和三项扩展，和普通房一样\n· 修了手机上「动物与精灵」按钮被裁、霸王龙结算高亮只亮一格的问题" },
   { id: "2026-12-20-hm-room-fix-dev", dev: true, date: "2026-12-20", game: "自然和弦", title: "接手 74cac30d + 遗留问题（Claude）", text: "套用 Codex 的 hm-party-parity 补丁（底稿 e11132a，已合到 main be34527 之上）。修：竖屏扩展供应区切换按钮改为卡上方整行；霸王龙高亮改为与计分同走法的连通动物格；补 /assets/hm/walnut.svg；保护区音效借用 complete.wav；对局中 .party-toast 改为浮层（全站影响：提示不再占位推挤游戏画面）。" },
   { id: "2026-12-20-hm-room-parity-dev", dev: true, date: "2026-12-20", game: "自然和弦", title: "文字房与语音房使用完整玩法设置", text: "房主在自然和弦的选桌详情可选择 A/B/C/D 面、自然之灵和各扩展。沿用普通房设置组件和子桌的续局配置，不改变语音、房间或计分规则。" },

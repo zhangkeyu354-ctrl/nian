@@ -84,3 +84,69 @@
 @media (orientation:portrait), (min-height:600px) {
   .hm-root .hm-table > .hm-display.hm-x-market > button.hm-card { animation:hm-x-market-arrive .32s ease-out; }
 }
+
+/* C/D 竖屏：共用一行放大和手中木片，不再让放大按钮垂直挤压木片。 */
+@media (orientation:portrait) and (max-width:999px) {
+  .hm-root .hm-table .hm-stage.hm-wide-board {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) 50px;
+    gap:3px;min-height:0;container:hm-playfield / size;
+  }
+  .hm-table .hm-stage.hm-wide-board .hm-side.right {
+    grid-area:2/1;flex-direction:row;align-items:center;justify-content:center;gap:8px;
+  }
+  .hm-table .hm-stage.hm-wide-board .hm-tray {
+    flex-direction:row;gap:12px;padding:2px 10px;min-height:0;
+  }
+  .hm-table .hm-stage.hm-wide-board .hm-tray:empty {display:none}
+  .hm-table .hm-stage.hm-wide-board .hm-tray-done {writing-mode:horizontal-tb}
+  .hm-table .hm-stage.hm-wide-board .hm-tray-tok {width:46px;height:42px}
+  .hm-stage.hm-wide-board .hm-x-zoom {
+    color:#ffe8bc;background:#5e3927;border:1px solid #bd9361;box-shadow:0 2px 3px #220f0b55;
+  }
+  .hm-table .hm-stage.hm-wide-board + .hm-held .hm-done {font-size:11px;line-height:1.35}
+}
+
+/* 短屏、平板或子桌的可用高度不足时，把操作区让到右边。 */
+@media (orientation:portrait) and (max-width:999px) {
+  @container hm-playfield (min-aspect-ratio: 4/3) {
+    .hm-table .hm-stage.hm-wide-board .hm-board-wrap{
+      grid-area:1/1/3/2;width:calc(100% - 48px);justify-self:start;
+    }
+    .hm-table .hm-stage.hm-wide-board .hm-side.right{
+      grid-area:1/1/3/2;justify-self:end;flex-direction:column;width:44px;gap:3px;
+    }
+    .hm-table .hm-stage.hm-wide-board .hm-tray{flex-direction:column;gap:5px;padding:3px 1px}
+    .hm-table .hm-stage.hm-wide-board .hm-tray-tok{width:41px;height:clamp(30px,20cqh,42px)}
+  }
+}
+
+/* 桌面：计分在右栏独立占两排，避免整块版图为计分和按钮让出同样高度。 */
+@media (min-width:1000px) and (min-height:650px) {
+  .hm-root .hm-table.hm-cd-table {
+    grid-template-rows:auto auto auto minmax(0,1fr) auto 34px auto;
+    grid-template-areas:"top top top" "display status held" "display plate held"
+      "display board held" "display board tray" "display board score" "display bar score";
+  }
+  .hm-root .hm-cd-table > .hm-display.hm-x-market{
+    grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+    --hm-desktop-card:clamp(86px,calc((var(--app-h,100dvh) - 236px)*.222),170px);
+  }
+  .hm-root .hm-cd-table > .hm-display.hm-x-market > .hm-card.mini{
+    max-width:var(--hm-desktop-card);grid-column:auto;
+  }
+  .hm-root .hm-cd-table > .hm-display.hm-x-market > .hm-card.mini:last-of-type:nth-of-type(odd){grid-column:1/-1}
+  .hm-cd-table .hm-x-market-tabs{width:100%}
+  .hm-cd-table .hm-x-market-tabs button{flex:1;padding:0 4px;white-space:nowrap}
+  .hm-cd-table .hm-wide-board .hm-side.right{flex-direction:row;align-items:center;gap:6px}
+  .hm-cd-table .hm-wide-board .hm-x-zoom{background:#593824;color:#ffeac1;border-color:#ba9062}
+  .hm-cd-table .hm-wide-board .hm-tray{min-width:0;gap:clamp(4px,.65vw,12px);padding:3px 6px}
+  .hm-cd-table .hm-wide-board .hm-side.left{align-self:end}
+  .hm-root .hm-table.hm-cd-table .hm-side.left .hm-mini-score{
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:3px 1px;border-radius:14px;padding:5px 3px;
+  }
+  .hm-root .hm-table.hm-cd-table .hm-mini-score li span{font-size:clamp(9px,.8vw,13px)}
+  .hm-root .hm-table.hm-cd-table .hm-mini-score li .hm-score-icon{width:1em;height:1em}
+  .hm-root .hm-table.hm-cd-table .hm-mini-score .k-trex .hm-score-icon{display:none}
+  .hm-root .hm-table.hm-cd-table > .hm-held:has(.hm-done){--hm-desktop-card:clamp(80px,calc((var(--app-h,100dvh) - 382px)/2.8),160px)}
+}

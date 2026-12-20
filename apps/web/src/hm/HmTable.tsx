@@ -30,11 +30,31 @@ export const hexPath = (x: number, y: number, s = R - 1.5, v = V) =>
 const BOARD_W = cx(4) + 60, BOARD_H = cy(0, 4) + 50, THICK = 11;
 /** 个人版图外形：照实物——上边平直带圆角，下边大圆弧（U 形）。 */
 const BOARD_SHAPE = `M14 4 H${BOARD_W - 14} Q${BOARD_W - 2} 4 ${BOARD_W - 2} 16 V${BOARD_H * 0.52} C${BOARD_W - 2} ${BOARD_H - 2} ${BOARD_W * 0.72} ${BOARD_H - 2} ${BOARD_W / 2} ${BOARD_H - 2} C${BOARD_W * 0.28} ${BOARD_H - 2} 2 ${BOARD_H - 2} 2 ${BOARD_H * 0.52} V16 Q2 4 14 4Z`;
-function boardGeometry(side: HmSide) {
+function boardGeometry(side: HmSide, availableRatio = 0) {
   const order = boardCells(side).map((c, i) => ({ i, x: cx(c.q), y: cy(c.q,c.r) })).sort((a,b) => a.y-b.y || a.x-b.x);
   if (side === "A" || side === "B") return { order, width: BOARD_W, height: BOARD_H, outline: BOARD_SHAPE };
   // C、D 的轮廓比基础版宽。把扩展坐标的外接框平移入画，不改变格子的顺序与邻接。
   const x0 = Math.min(...order.map(c=>c.x)), y0=Math.min(...order.map(c=>c.y));
+  if (availableRatio>0) {
+    // 只调整格心的纵向间距与六边形投影。保留格号、相邻方向、木片和方块比例。
+    const spanX=Math.max(...order.map(c=>c.x))-x0;
+    const rows=(Math.max(...order.map(c=>c.y))-y0)/(H*V);
+    const margin=side==="C"?46:42;
+    const w=spanX+margin*2;
+    const desired=Math.min(.90,availableRatio)*w-THICK-4;
+    const pitch=Math.max(.71,Math.min(1.04,(desired-90)/(rows*H)));
+    const gridHeight=rows*H*pitch;
+    const h=Math.max(desired,gridHeight+90);
+    const start=(h-gridHeight)*.48;
+    order.forEach(c=>{ c.x+=margin-x0; c.y=start+(c.y-y0)*pitch/V; });
+    // 最外列较低，先保持直边，再向底部收圆，给边格留出完整木边。
+    const shoulder=side==="C"?.80:.75;
+    const curve=h*.54;
+    const outline=`M16 4 H${w-16} Q${w-2} 4 ${w-2} 18 V${curve}
+      C${w-2} ${h-2} ${w*shoulder} ${h-2} ${w/2} ${h-2}
+      C${w*(1-shoulder)} ${h-2} 2 ${h-2} 2 ${curve} V18 Q2 4 16 4Z`;
+    return {order,width:w,height:h,outline,pitch,fitted:true,lakeY:start+2*H*pitch};
+  }
   const width=Math.max(...order.map(c=>c.x))-x0+82, height=Math.max(...order.map(c=>c.y))-y0+80;
   order.forEach(c => { c.x += 41-x0; c.y += 46-y0; });
   const outline = `M20 4H${width-20}Q${width-3} 4 ${width-3} 21V${height-23}Q${width-3} ${height-3} ${width-23} ${height-3}H23Q3 ${height-3} 3 ${height-23}V21Q3 4 20 4Z`;
@@ -72,17 +92,18 @@ function LayerPips({ stack }: { stack: number[] }) {
   );
 }
 
-export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
-  p: HmPlayer; side: HmSide; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
+export function Board({ geometry, p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
+  geometry?:ReturnType<typeof boardGeometry>; p: HmPlayer; side: HmSide; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
   compact?: boolean; dragOver?: number | null; label?: string;
 }) {
   const landscape = React.useContext(Landscape);
   const top = p.board.map(stack => stack.at(-1));
-  const { order: ORDER, width, height, outline } = useMemo(() => boardGeometry(side), [side]);
+  const { order: ORDER, width, height, outline, pitch=V, fitted, lakeY } = useMemo(() => geometry ?? boardGeometry(side), [geometry,side]);
+  const cellPath=(x:number,y:number,r:number)=>hexPath(x,y,r,pitch);
   const clip = React.useId().replace(/:/g,"");
   const owned = new Map((p.sanctuaries ?? []).filter(t => t.cell !== null).map(t => [t.cell,t]));
   return (
-    <svg viewBox={`0 0 ${width} ${height + THICK + 16}`} className={`hm-board side-${side}${compact ? " compact" : ""}`} role={onCell ? "group" : "img"} aria-label={label ?? "版图"}>
+    <svg viewBox={`0 0 ${width} ${height + THICK + (fitted ? 4 : 16)}`} className={`hm-board side-${side}${compact ? " compact" : ""}`} role={onCell ? "group" : "img"} aria-label={label ?? "版图"}>
       <Defs />
       <defs>
         <linearGradient id="hm-stream" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="110" y2="200">
@@ -105,7 +126,15 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
       <path d={outline} transform={`translate(0,${THICK})`} fill={side === "B" ? "#2c6474" : "#8d7c5c"} />
       <path d={outline} transform={`translate(0,${THICK * 0.5})`} fill={side === "B" ? "#3a7a8c" : "#a8977a"} />
       <path d={outline} fill={side === "B" ? "url(#hm-boardB)" : "url(#hm-boardA)"} />
-      <image href={`/assets/hm/board-${side === "B" ? "b" : "a"}.webp`} width={width} height={height} preserveAspectRatio={side === "A" || side === "B" ? "none" : "xMidYMid slice"} clipPath={`url(#${clip})`} />
+      <image href={`/assets/hm/board-${side === "B" ? "b" : "a"}.webp`} width={width} height={height} preserveAspectRatio={fitted || side === "A" || side === "B" ? "none" : "xMidYMid slice"} clipPath={`url(#${clip})`} />
+      {side==="C" && lakeY && <g transform={`translate(${width/2} ${lakeY})`} pointerEvents="none" aria-hidden="true">
+        <path fill="#94743e" opacity=".4" d="M-24 2Q-20-14-5-12Q8-18 22-5Q29 8 9 14Q-18 18-24 2"/>
+        <path fill="#528e80" d="M-23 1Q-18-13-5-11Q10-17 22-4Q25 9 7 12Q-14 15-23 1"/>
+        <path fill="#7bb5a1" d="M-19 4Q-12-4 0-2T20 0Q15 12-2 10T-19 4"/>
+        <path fill="#afc872" d="M-17 1Q-13-6-5-2L-9 1H-3Q-9 9-17 1 M5 6Q11 0 17 5Q13 10 5 6"/>
+        <path fill="#fff1c0" d="M1 2Q-5 1-6-6L-1-4 2-10 5-4 11-6Q10 1 1 2"/>
+        <path fill="#ffe09a" d="M-3 0L2-4 6 0 1 2Z"/>
+      </g>}
       <path d={outline} fill="url(#hm-board-light)" stroke="#714629" strokeOpacity=".35" strokeWidth="1.3" pointerEvents="none"/>
       {ORDER.map(({ x, y, i }) => {
         const on = hot?.has(i);
@@ -114,12 +143,12 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
             aria-label={on && onCell ? `放在第 ${i+1} 格` : undefined}
             onKeyDown={on && onCell ? e=>{if(e.key==="Enter" || e.key===" "){e.preventDefault();onCell(i);}} : undefined}
             onClick={on && onCell ? () => onCell(i) : undefined} className={`hm-cell${on ? " hot" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i} data-dry={side === "D" ? isDry(p,i) : undefined}>
-            <polygon points={hexPath(x, y + 1.2, R - 0.6)} fill="#ffe6aa" opacity=".7" />
-            <polygon points={hexPath(x, y - 1, R - 1)} fill="#6e4727" opacity=".64" />
-            <polygon points={hexPath(x, y, R - 1.8)} fill="url(#hm-cell)" className="hm-cell-face" />
-            <polygon points={hexPath(x, y, R - 1.9)} fill="url(#hm-cell-inset)" pointerEvents="none" />
+            <polygon points={cellPath(x, y + 1.2, R - 0.6)} fill="#ffe6aa" opacity=".7" />
+            <polygon points={cellPath(x, y - 1, R - 1)} fill="#6e4727" opacity=".64" />
+            <polygon points={cellPath(x, y, R - 1.8)} fill="url(#hm-cell)" className="hm-cell-face" />
+            <polygon points={cellPath(x, y, R - 1.9)} fill="url(#hm-cell-inset)" pointerEvents="none" />
             {side === "D" && <g className="hm-x-dry" transform={`translate(${x},${y})`} pointerEvents="none" aria-hidden="true">
-              <polygon points={hexPath(0,0,R-2)} fill="#d8b47e" fillOpacity=".55" />
+              <polygon points={cellPath(0,0,R-2)} fill="#d8b47e" fillOpacity=".55" />
               <path d="M-19 -5 -12 -3 -8 4 -3 6 2 12m-10-8 7-3 2-4m10-8 1 5 7 4 4-1m-11-3-3 4"
                 fill="none" stroke="#8d5f3c" strokeOpacity=".55" strokeWidth="1" strokeLinejoin="round" strokeLinecap="round" />
             </g>}
@@ -127,7 +156,7 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
         );
       })}
       {ORDER.filter(({i}) => hot?.has(i) || glow?.has(i)).map(({x,y,i}) =>
-        <path key={i} transform={`translate(${x} ${y})`} d="M-26 0 Q-20-9-13-16.5 Q0-17 13-16.3 Q21-8 26 0 L13 16.6 Q1 17-13 16.4Z" pointerEvents="none" className={glow?.has(i) ? "hm-ready-cell" : "hm-hot-ring"} style={{fill:"none"}} />)}
+        <path key={i} transform={`translate(${x} ${y}) scale(1 ${pitch/V})`} d="M-26 0 Q-20-9-13-16.5 Q0-17 13-16.3 Q21-8 26 0 L13 16.6 Q1 17-13 16.4Z" pointerEvents="none" className={glow?.has(i) ? "hm-ready-cell" : "hm-hot-ring"} style={{fill:"none"}} />)}
       {!landscape && ORDER.map(({ x, y, i }) => p.board[i].length ? <Stack key={"s" + i} stack={p.board[i]} x={x} size={TOKEN_RADIUS} y={y - TOKEN_HEIGHT} drop={drops?.has(i)} /> : null)}
       {ORDER.map(({ x, y, i }) => p.cube[i] !== null ? (
         <g key={"c" + i + ":" + p.cube[i]} className="hm-cube-in" style={{filter:"drop-shadow(0 0 2px #ffe99a)"}} transform={`translate(${x - (p.sprites?.[i] != null ? 8 : 0)},${y - (landscape ? Math.max(0,terrainHeight(p.board[i])-10) : p.board[i].length * TOKEN_HEIGHT) - 1})`}>
@@ -597,13 +626,26 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       void transition.finished.finally(() => { if (source) source.style.viewTransitionName = ""; });
     } else setDetail(id);
   };
-  const geo = useMemo(() => boardGeometry(v.config.side), [v.config.side]);
+  const wideBoard=v.config.side==="C"||v.config.side==="D";
+  const [boardRatio,setBoardRatio]=useState(0);
+  useLayoutEffect(()=>{
+    const el=boardWrap.current;
+    if(!wideBoard || !el) return;
+    const media=matchMedia("(orientation:portrait), (min-width:1000px) and (min-height:650px)");
+    const resize=()=>setBoardRatio(media.matches && el.clientWidth ? el.clientHeight/el.clientWidth : 0);
+    const observer=new ResizeObserver(resize);
+    observer.observe(el);
+    media.addEventListener("change",resize);
+    resize();
+    return ()=>{observer.disconnect();media.removeEventListener("change",resize);};
+  },[wideBoard]);
+  const geo = useMemo(() => boardGeometry(v.config.side,boardRatio), [v.config.side,boardRatio]);
   const viewed = look ? v.players.find(p => p.seatId === look) : null;
   const peer = !myTurn && !solo && v.phase === "playing" ? active : null;
   const emote = room.emotes.at(-1);
 
   return (
-    <Landscape.Provider value={terrain}><div className={`hm-table${lite ? " hm-lite" : ""}${hasExpansion(v.config) ? " hm-with-expansions" : ""}`}>
+    <Landscape.Provider value={terrain}><div className={`hm-table${wideBoard ? " hm-cd-table" : ""}${lite ? " hm-lite" : ""}${hasExpansion(v.config) ? " hm-with-expansions" : ""}`}>
       <div className="hm-ambient" aria-hidden="true">{AMBIENT.map((a, k) => <i key={k} className={a.leaf ? "leaf" : undefined} style={{ left: a.x + "%", animationDelay: a.d + "s", animationDuration: a.t + "s", ["--sx" as string]: a.sx + "px", ["--sz" as string]: a.z }} />)}</div>
       <header className="hm-top">
         <button className="hm-tbtn" onClick={() => setMenu(true)}>菜单</button>
@@ -645,7 +687,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         <span className="hm-display-note">{myTurn ? (v.turn.drafted ? "本回合已拿卡" : openSlots(me) >= 4 ? "手上已有 4 张未完成" : "点卡拿 1 张（可选）") : `牌堆 ${v.deckCount}`}</span></>}
       </section>
 
-      <section className="hm-stage">
+      <section className={wideBoard?"hm-stage hm-wide-board":"hm-stage"}>
         <aside className="hm-side left">
           {peer ? (
             <div className="hm-peer" aria-label={`${names[peer.seatId]} 的版图`}>
@@ -661,8 +703,8 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         </aside>
         <div className="hm-board-wrap" ref={boardWrap}>
           {estimate !== undefined && <span className="hm-estimate">{drag ? "松手放置" : "再点确认"} {estimate >= 0 ? "+" : ""}{estimate} 分</span>}
-          <Board p={me} side={v.config.side} hot={hot} glow={sel?.kind === "card" ? undefined : highlight} onCell={onCell} drops={drops} dragOver={preview ?? null} label="我的版图" />
-          {estimate !== undefined && preview != null && sel?.kind === "token" && <svg pointerEvents="none" className="hm-preview" viewBox={`0 0 ${geo.width} ${geo.height + THICK + 16}`}>
+          <Board geometry={geo} p={me} side={v.config.side} hot={hot} glow={sel?.kind === "card" ? undefined : highlight} onCell={onCell} drops={drops} dragOver={preview ?? null} label="我的版图" />
+          {estimate !== undefined && preview != null && sel?.kind === "token" && <svg pointerEvents="none" className="hm-preview" viewBox={`0 0 ${geo.width} ${geo.height + THICK + (geo.fitted ? 4 : 16)}`}>
             <Stack stack={[v.turn.hand[sel.hand]]} x={geo.order.find(c=>c.i===preview)!.x} y={geo.order.find(c=>c.i===preview)!.y-(me.board[preview].length+1)*TOKEN_HEIGHT} size={TOKEN_RADIUS}/>
           </svg>}
           {finishedTile!==null && <div className="hm-x-built" role="status"><SanctuaryCard id={finishedTile} owned={me.sanctuaries?.find(t=>t.id===finishedTile)} mini/><span>保护区建成<br/><small>已腾出一个卡位</small></span></div>}
@@ -682,7 +724,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         </aside>
       </section>
 
-      <section className="hm-held" style={{"--count": Math.max(1, openSlots(me) + Number(me.done.length > 0))} as React.CSSProperties} aria-label="我的动物卡">
+      <section className="hm-held" style={{"--count": Math.max(1, openSlots(me) + Number(me.done.length > 0 || (wideBoard && me.sanctuaries?.some(t=>t.complete))))} as React.CSSProperties} aria-label="我的动物卡">
         <h3 className="hm-zone-title">我的动物卡 <small>{openSlots(me)} / 4</small></h3>
         {openSlots(me) === 0 && <div className="hm-empty"><span className="hm-empty-slot" aria-hidden="true" /><p>还没有动物卡<br /><small>从上面拿一张，照卡上的图案摆好标记，动物就能入住</small></p></div>}
         {me.held.map(h => (
