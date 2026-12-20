@@ -828,3 +828,9 @@
   .hm-root .hm-table > .hm-held > .hm-card.mini{height:100%;width:auto;max-width:none;aspect-ratio:63/88;flex:0 1 auto;min-width:0}
   .hm-root .hm-table > .hm-held > .hm-done{flex:none;align-self:center}
 }
+/* 横屏小手牌：分数条加宽到能放下两位数，名字可换行不省略（点卡仍可放大看全） */
+@media (orientation:landscape) and (max-height:599px){
+  .hm-root .hm-table > .hm-held > .hm-card.mini .hm-strip{width:30%;gap:1px;padding-top:4%}
+  .hm-root .hm-table > .hm-held > .hm-card.mini .hm-strip span{font-size:8px;width:94%;padding:1px 0;letter-spacing:-.3px;overflow:visible}
+  .hm-root .hm-table > .hm-held > .hm-card.mini .hm-card-name{font-size:8px;max-width:66%;white-space:normal;text-overflow:clip;overflow:visible;line-height:1.1;padding:1px 3px}
+}
