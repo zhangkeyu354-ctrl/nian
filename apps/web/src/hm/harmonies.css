@@ -953,3 +953,19 @@
 @media (orientation:portrait) and (max-width:430px){
   .hm-root .hm-table > .hm-display .hm-card.mini .hm-card-name{white-space:normal;text-overflow:clip;overflow:visible;max-width:68%;line-height:1.1}
 }
+
+/* 卡名改放在卡牌最下方的名字栏里：插画、分数条、栖息地图案都整体上移让出这条，名字一点都不压画面（站长 2026-12-21） */
+.hm-root .hm-card:not(.ghost){container-type:inline-size;--nb:12%}
+.hm-root .hm-card:not(.ghost) .hm-art{bottom:var(--nb)}
+.hm-root .hm-card:not(.ghost) .hm-strip{bottom:var(--nb)}
+.hm-root .hm-card:not(.ghost) .hm-card-pat{bottom:calc(var(--nb) + 2%)}
+.hm-root .hm-card:not(.ghost) .hm-card-name,
+.hm-root .hm-table .hm-card.mini .hm-card-name,
+.hm-root .hm-table > .hm-held > .hm-card.mini .hm-card-name,
+.hm-root .hm-table > .hm-display .hm-card.mini .hm-card-name{
+  position:absolute;left:0;right:0;top:auto;bottom:0;height:var(--nb);max-width:none;margin:0;padding:0 3%;
+  display:flex;align-items:center;justify-content:center;border-radius:0;box-shadow:none;
+  background:linear-gradient(#2d2620,#1d1813);color:#f6ecd6;border-top:1px solid #ffffff1f;
+  font-size:clamp(7.5px,10.5cqw,15px);line-height:1;font-weight:800;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:clip}
+.hm-root .hm-card.spirit:not(.ghost) .hm-card-name{background:linear-gradient(#3b2f55,#2a2140)}
