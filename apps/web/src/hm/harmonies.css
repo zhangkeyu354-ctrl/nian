@@ -373,3 +373,6 @@
 .hm-card-pat{top:auto;bottom:1%;height:30%;left:3%;right:22%;align-items:flex-end}
 .hm-root .hm-card.ghost{background:#ffffff08;box-shadow:inset 0 0 0 1.5px #ffffff18}
 .hm-art img{inset:auto}
+.hm-art img.hm-art-blur{inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(7px) saturate(1.1) brightness(.92)}
+.hm-art img:not(.hm-art-blur){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent)}
+.hm-art img:not(.hm-art-blur){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent);mask-composite:intersect}
