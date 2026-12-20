@@ -71,6 +71,8 @@ const SCENE: Record<number, [string, string, string, string]> = {
 };
 function Scene({ id }: { id: number }) {
   const [art, setArt] = useState(true);
+  // 竖版插画（新出的 63:88 图）直接铺满整张卡；横版旧图按 BOX 取景
+  const [portrait, setPortrait] = useState(false);
   const c = HM_CARDS[id], [sky, far, mid, near] = SCENE[cubeColor(id)];
   return (
     <span className="hm-art" aria-hidden="true">
@@ -83,8 +85,10 @@ function Scene({ id }: { id: number }) {
         <path d={`M0 70 Q22 62 40 70 T60 68 V90 H0Z`} fill={near} />
         {c.spirit && <g fill="#fff" opacity=".6">{[8, 22, 47, 52, 15].map((x, i) => <circle key={i} cx={x} cy={10 + i * 7} r=".9" />)}</g>}
       </svg>
-      {art && <img className="hm-art-blur" src={`/assets/hm/cards/${id}.webp`} alt="" loading="lazy" />}
-      {art && <img src={`/assets/hm/cards/${id}.webp`} alt="" loading="lazy" style={artFrame(id)} onError={() => setArt(false)} />}
+      {art && !portrait && <img className="hm-art-blur" src={`/assets/hm/cards/${id}.webp`} alt="" loading="lazy" />}
+      {art && <img className={portrait ? "hm-art-full" : undefined} src={`/assets/hm/cards/${id}.webp`} alt="" loading="lazy"
+        style={portrait ? undefined : artFrame(id)} onError={() => setArt(false)}
+        onLoad={e => { const im = e.currentTarget; if (im.naturalHeight > im.naturalWidth) setPortrait(true); }} />}
     </span>
   );
 }

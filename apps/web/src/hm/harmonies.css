@@ -376,3 +376,4 @@
 .hm-art img.hm-art-blur{inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(7px) saturate(1.1) brightness(.92)}
 .hm-art img:not(.hm-art-blur){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent)}
 .hm-art img:not(.hm-art-blur){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent);mask-composite:intersect}
+.hm-root .hm-art img.hm-art-full{inset:0;width:100%;height:100%;object-fit:cover;-webkit-mask-image:none;mask-image:none}
