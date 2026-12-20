@@ -397,3 +397,7 @@
 
 /* 对局中的房间提示（某某加入/离开）浮在画面上，不占位置，避免把游戏画面往下挤（自然和弦横屏手牌叠到展示区） */
 .party-shell.in-game > .party-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:1500;margin:0;transform:translateX(-50%);pointer-events:none;animation:party-fade .25s ease-out both}
+
+/* 对局中展开「规则速览」时，内容浮在画面上方，不再把游戏挤矮（自然和弦横屏手牌叠到展示区） */
+.party-shell.in-game .party-brief-bar{position:relative;z-index:1400}
+.party-shell.in-game .party-brief-bar .party-brief-body{position:absolute;left:0;right:0;top:100%;background:#29231f;box-shadow:0 14px 28px #000a;border-radius:0 0 14px 14px;padding-bottom:12px;max-height:min(60dvh,420px)}
