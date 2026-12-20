@@ -1,10 +1,16 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-20-hm-merge-dev", dev: true, date: "2026-12-20", game: "自然和弦", title: "扩展合入主分支 + 去地貌 + 大厅封面（Claude）", text: "hm-expansions 合并进 claude/harmonies：引擎/服务器自动合并；HmTable/HmCard 手工合并——保留基础版画面（木片、底图、入住动画、估分、新手引导、音乐、得分图标），叠加扩展（C/D 版图几何、干旱格、保护区与精灵、供应区切换、放大版图、扩展计分行）。站长决定不用地貌：去掉地貌渲染与切换。A 面水高亮只亮最长河流。大厅封面换为站长出的狮子图（assets/hall/hm-card、hm-wide）。" },
   { id: "2026-12-20-hm-space", dev: true, date: "2026-12-20", game: "自然和弦", title: "重排牌桌", text: "调整供给盘、展示卡与手牌布局，地貌增加土层、受光面和接触阴影。" },
   { id: "2026-12-20-hm-table", dev: true, date: "2026-12-20", game: "自然和弦", title: "地貌与牌桌交互", text: "新增地貌和木片切换、两面底图、大卡查看、落子估分、音乐和音效、回合及结算演出。暂未核实官方简体卡名表，沿用暂译。" },
   { id: "2026-12-20-hm-fit", dev: true, date: "2026-12-20", game: "自然和弦", title: "木片定位", text: "以格心固定底层木片，逐层向上叠放，动物方块跟随顶面。" },
   { id: "2026-12-20-hm-v5", dev: true, date: "2026-12-20", game: "自然和弦", title: "竖版插画接入", text: "32 张动物卡和 10 张自然之灵改用 504×704 竖版插画。" },
+  { id: "2026-12-20-hm-extension-boundaries", date: "2026-12-20", game: "自然和弦", dev: true, title: "扩展资料核对", text: "新增霸王龙与保护区、水体灌溉和单人太阳的边界用例，交接标明规则来源与组合推导。" },
+  { id: "2026-12-20-hm-expansion-compact", dev: true, date: "2026-12-20", game: "自然和弦", title: "扩展小牌与横屏操作区", text: "精灵卡的全名可在小牌上换行显示；矮横屏时保护区标签移到供应区左侧，回合按钮完整留在屏内。" },
+  { id: "2026-12-20-hm-extension-rematch", dev: true, date: "2026-12-20", game: "自然和弦", title: "扩展子桌续局", text: "同一批人再开一局时，子桌保留上一局的版图和扩展选择；房主仍可在新的准备页修改。" },
+  { id: "2026-12-20-hm-expansion-table", date: "2026-12-20", game: "自然和弦", dev: true, title: "扩展牌桌与房间设置", text: "房主可选择四面版图和扩展模块；牌桌显示保护区的双面与精灵共居，结算列出本局开启的分项。扩展插画待补，基础版样式不变。" },
+  { id: "2026-12-20-hm-expansion-engine", date: "2026-12-20", game: "自然和弦", dev: true, title: "扩展规则接入（独立分支，未上线）", text: "新增律动、霸王龙自然之灵，以及共鸣渐强的 C/D 版图、保护区和精灵。开局根据房主设置准备组件，未开启的模块不进入旧房间。数据按实拍核对，照片不入库。" },
   { id: "2026-12-19-entry-gate-dev", dev: true, date: "2026-12-19", game: "房间", title: "开房选房型页面修样式（Claude）", text: "PartyEntryGate 被全局按钮/单选样式覆盖：按钮深底深字看不见、单选圈巨大把文字挤到右边、提示贴着按钮。party-entry.css 末尾加 .party-shell 前缀的高优先级样式：22px 自绘单选、文字左对齐、主按钮深绿白字、只听按钮白底绿边、统一间距；第二轮精致化：暖光背景、卡片入场动画与顶部色条、选项加图标、右侧勾选、提示加底色。" },
   { id: "2026-12-19-un-tap", date: "2026-12-19", game: "UNO", title: "修复快速连点出牌", text: "快速连点几张牌时，现在只会出第一张，不会再看起来像全出掉了。" },
   { id: "2026-12-19-un-tap-dev", dev: true, date: "2026-12-19", game: "UNO", title: "出牌连点锁（Claude）", text: "玩家反馈同色快速连点几张「有概率全出掉」。服务器已验证会拒绝（同版本连发只成功第一张，其余「还没轮到你」），问题在客户端：busy 是 state，连点时闭包里还是 false，每下都播飞牌动画+出牌音效并发请求，看起来像全出了。Uno.tsx playCard 改用 useRef 锁，请求结束（含异常）才释放。" },

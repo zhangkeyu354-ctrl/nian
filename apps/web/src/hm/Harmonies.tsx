@@ -3,6 +3,8 @@ import React, { useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./harmonies.css";
+import "./hm-expansions.css";
+import { BoardPicker, ExpansionRules, ModulePicker, type ExpansionSettings } from "./HmExpansion.tsx";
 import { useHMRoom } from "./hm-net.ts";
 import { Stack, Defs } from "./tokens.tsx";
 import { Table, Results, Sheet, SEAT } from "./HmTable.tsx";
@@ -14,20 +16,21 @@ const storage = {
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
 };
 /* ---------- 规则 ---------- */
-const RULES = (
+function Rules({ config }: { config?: ExpansionSettings }) { return (
   <div className="hm-rules">
     <h3>目标</h3><p>用彩色标记在自己的版图上搭建风景，再为动物营造栖息地。终局分数最高者胜。</p>
     <h3>轮到你时</h3>
     <ul><li><b>必须</b>：从中央选一格，拿走全部 3 枚标记并全部放到版图上。</li>
       <li><b>可选</b>：拿 1 张动物卡（面前最多 4 张未完成）。</li>
       <li><b>可选、次数不限</b>：版图上出现卡面图案时，把动物方块放上去（图案可旋转，树和山的高度要完全一致）。</li></ul>
-    <h3>怎么叠</h3><p>山：灰叠灰，最高 3 层。树：绿叶放在 0–2 层树干上。建筑：红色放在 1 枚灰/棕/红上。水和田野不能叠。放了动物的格子不能再放。</p>
-    <h3>计分</h3><ul><li>树 1/3/7 分（按高度）</li><li>山 1/3/7 分，必须和另一座山相邻</li><li>田野：每组 2 格以上 5 分</li>
-      <li>建筑：周围有 3 种以上颜色 5 分</li><li>A 面河流：最长一条按长度 0/2/5/8/11/15，超过 6 格每格 +4；B 面：每个被水隔开的岛 5 分</li>
+    <h3>怎么叠</h3><p>山：灰叠灰，最高 3 层。树：绿叶放在 0–2 层树干上。建筑：红色放在 1 枚灰/棕/红上。水和田野不能叠。放了动物的格子不能再叠木片。</p>
+    <h3>计分</h3><ul>{config?.side !== "D" && <li>树 1/3/7 分（按高度）</li>}<li>山 1/3/7 分，必须和另一座山相邻</li>{config?.side !== "D" && <li>田野：每组 2 格以上 5 分</li>}
+      {config?.side !== "C" && <li>建筑：周围有 3 种以上颜色 5 分</li>}<li>A 面河流：最长一条按长度 0/2/5/8/11/15，超过 6 格每格 +4；B 面：每个被水隔开的岛 5 分</li>
       <li>动物卡：卡上最上面一个空出来的数字</li></ul>
     <h3>结束</h3><p>需要补充时布袋不够，或有人回合结束时空格 ≤2，打完这一轮后结束。平分时放下动物多者胜。</p>
+    <ExpansionRules config={config} />
   </div>
-);
+); }
 /* ---------- 大厅 ---------- */
 function Hero() {
   return (
@@ -48,7 +51,7 @@ function Lobby({ room }: { room: Room }) {
   const [copied, setCopied] = useState(false);
   const s = room.snapshot;
   const save = (n: string) => { setName(n); storage.set("hm:name", n); };
-  const sheet = rules && <Sheet title="自然和弦 · 规则" onClose={() => setRules(false)}>{RULES}</Sheet>;
+  const sheet = rules && <Sheet title="自然和弦 · 规则" onClose={() => setRules(false)}><Rules config={s ?? undefined} /></Sheet>;
   if (!s || !s.mySeat) return (
     <div className="hm-lobby"><Hero />
       <label className="hm-field">昵称<input value={name} maxLength={12} onChange={e => save(e.target.value)} placeholder="你的名字" data-testid="hm-name" /></label>
@@ -77,9 +80,10 @@ function Lobby({ room }: { room: Room }) {
       {host && !full && <button className="hm-btn" disabled={room.pending} onClick={() => room.act({ type: "ADD_BOT" })}>添加人机</button>}
       {host ? (<>
         <div className="hm-row"><span>人数</span>{[1, 2, 3, 4].map(n => <button key={n} className={`hm-chip${s.count === n ? " on" : ""}`} disabled={n < s.players.length || room.pending} onClick={() => room.act({ type: "SET_SETTINGS", count: n })}>{n === 1 ? "单人" : n + " 人"}</button>)}</div>
-        <div className="hm-row"><span>版图</span>{(["A", "B"] as const).map(x => <button key={x} className={`hm-chip${s.side === x ? " on" : ""}`} onClick={() => room.act({ type: "SET_SETTINGS", side: x })}>{x === "A" ? "A 面 · 河流" : "B 面 · 岛屿"}</button>)}</div>
-        <div className="hm-row"><span>自然之灵</span>{[false, true].map(x => <button key={String(x)} className={`hm-chip${s.spirits === x ? " on" : ""}`} onClick={() => room.act({ type: "SET_SETTINGS", spirits: x })}>{x ? "开启" : "关闭"}</button>)}</div>
-      </>) : <p className="hm-sub">{s.count === 1 ? "单人" : s.count + " 人局"} · {s.side} 面 · 自然之灵{s.spirits ? "开启" : "关闭"}</p>}
+        <BoardPicker config={s} locked={room.pending} onSide={side => room.act({ type: "SET_SETTINGS", side })} />
+        <div className="hm-row"><span>自然之灵</span>{[false, true].map(x => <button key={String(x)} className={`hm-chip${!!(s.spirits || s.trex) === x ? " on" : ""}`} disabled={room.pending || (!!s.trex && !x)} title={s.trex && !x ? "先关闭霸王龙，才能关闭自然之灵" : undefined} onClick={() => room.act({ type: "SET_SETTINGS", spirits: x })}>{x ? "开启" : "关闭"}</button>)}</div>
+      </>) : <p className="hm-sub">{s.count === 1 ? "单人" : s.count + " 人局"} · {s.side} 面 · 自然之灵{s.spirits || s.trex ? "开启" : "关闭"}</p>}
+      <ModulePicker config={s} host={host} pending={room.pending} onChange={(key, value) => room.act({type:"SET_SETTINGS", [key]:value})} />
       <button className={`hm-btn ${me.ready ? "" : "main"}`} disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "准备"}</button>
       {host && <button className="hm-btn main" disabled={!allReady || room.pending} onClick={() => room.act({ type: "START" })}>{allReady ? "开始游戏" : full ? "等待所有人准备" : "等待玩家加入"}</button>}
       <button className="hm-link" onClick={() => setRules(true)}>规则说明</button>
@@ -99,7 +103,7 @@ function Game({ room, party }: { room: Room; party: boolean }) {
   return (<>
     {ended && !board ? <Results v={v} names={names} meId={s.mySeat} host={s.hostId === s.mySeat} party={party} room={room} onBoard={() => setBoard(true)} />
       : <Table room={room} v={v} party={party} onRules={() => setRules(true)} onResults={() => setBoard(false)} />}
-    {rules && <Sheet title="自然和弦 · 规则" onClose={() => setRules(false)}>{RULES}</Sheet>}
+    {rules && <Sheet title="自然和弦 · 规则" onClose={() => setRules(false)}><Rules config={v.config} /></Sheet>}
   </>);
 }
 
