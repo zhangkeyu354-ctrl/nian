@@ -368,3 +368,13 @@
 .hm-root .hm-sheet button:not(.hm-btn):not(.hm-card),.hm-root .hm-modal-card button:not(.hm-btn):not(.hm-card){color:#3a3322}
 .hm-root .hm-card{color:#fff}
 .hm-root .hm-score td:first-child{color:#7a6f55}.hm-root .hm-score th{color:#3a3322}.hm-root .hm-score th.win{color:#4c8129}
+/* 插画只占上部，栖息地图案放在下方单独的纸面区，不再遮住动物 */
+.hm-root .hm-card{background:linear-gradient(180deg,#efe6cf,#e2d5b4)}
+.hm-art{bottom:auto;height:60%;right:19%}
+.hm-art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:18%;background:linear-gradient(#0000,#e9dfc5);pointer-events:none}
+.hm-card-pat{top:60%;bottom:2%;height:auto;left:2%;right:21%;align-items:center}
+.hm-card-pat .hm-pattern{filter:drop-shadow(0 1px 1px #0003)}
+.hm-card-rule{bottom:auto;top:62%;left:4%;right:22%;background:#2b2140d9}
+.hm-card.spirit .hm-card-pat{top:60%}
+.hm-card.spirit:not(.mini) .hm-card-pat{top:76%}
+.hm-root .hm-card.ghost{background:#ffffff08;box-shadow:inset 0 0 0 1.5px #ffffff18}
