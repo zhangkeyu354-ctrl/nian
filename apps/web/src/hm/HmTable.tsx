@@ -787,9 +787,12 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
   const res = v.results!, done = step > rows.length;
   const order = [...res].sort((a, b) => b.total - a.total || b.cubes - a.cubes);
   const me = v.players.find(p => p.seatId === meId) ?? v.players[0];
-  const cells = useMemo(() => scoringCells(me, v.config.side), [me]);
-  const curKey = step >= 1 && step <= rows.length ? rows[step - 1][0] as string : null;
-  const river = me.board.map((_, i) => i).filter(i => me.board[i].at(-1) === 1);
+  // 结算后点任一分项，重新亮出对应的格子（再点一次取消）
+  const [pick, setPick] = useState<string | null>(null);
+  const shown = done ? v.players.find(player => player.seatId === order[0].seatId) ?? me : me;
+  const cells = useMemo(() => scoringCells(shown, v.config.side), [shown, v.config.side]);
+  const curKey = step >= 1 && step <= rows.length ? rows[step - 1][0] as string : done ? pick : null;
+  const river = shown.board.map((_, i) => i).filter(i => shown.board[i].at(-1) === 1);
   const title = !done ? (curKey ? `${rows[step - 1][1]}计分` : "清点风景…") : res.length === 1 ? `获得 ${res[0].suns} 个太阳` : v.winners.includes(meId ?? "") ? "你赢了！" : `${v.winners.map(w => names[w]).join("、")} 获胜`;
   return (
     <div className="hm-result" data-testid="hm-result">
@@ -798,7 +801,7 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
         {done && res.length > 1 && <div className="hm-confetti" aria-hidden="true">{Array.from({length:24},(_,i) =>
           <i key={i} style={{left:(i*37%100)+"%",background:SEAT[i%4],animationDelay:(i%7)*.07+"s"}}/>)}</div>}
         <Landscape.Provider value={false}>
-        <Board p={done ? v.players.find(player => player.seatId === order[0].seatId) ?? me : me} side={v.config.side} compact glow={curKey && curKey !== "spirit" ? cells[curKey] : undefined} label={done ? "冠军版图" : "我的版图计分"} />
+        <Board p={shown} side={v.config.side} compact glow={curKey && curKey !== "spirit" ? cells[curKey] : undefined} label={done ? (pick ? "冠军版图：点分项看对应格子" : "冠军版图") : "我的版图计分"} />
         </Landscape.Provider>
         {curKey === "water" && v.config.side === "A" && <span className="hm-chip-note">最长河流 {riverLength(river)} 格</span>}
       </div>
@@ -806,7 +809,8 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
         <thead><tr><th />{order.map((r, i) => <th key={r.seatId} className={done && v.winners.includes(r.seatId) ? "win" : ""}>{done && i === 0 && res.length > 1 ? "🏆 " : ""}{names[r.seatId]}</th>)}</tr></thead>
         <tbody>
           {rows.map(([k, label], i) => (
-            <tr key={k} className={`${step > i ? "in" : ""}${curKey === k ? " cur" : ""}`}><td>{label}</td>{order.map(r => <td key={r.seatId}>{step > i ? r[k] as number : ""}</td>)}</tr>
+            <tr key={k} className={`${step > i ? "in" : ""}${curKey === k ? " cur" : ""}${done ? " pickable" : ""}`}
+              onClick={done ? () => setPick(pick === k ? null : k) : undefined} aria-pressed={done ? pick === k : undefined}><td>{label}</td>{order.map(r => <td key={r.seatId}>{step > i ? r[k] as number : ""}</td>)}</tr>
           ))}
           <tr className={`total${done ? " in" : ""}`}><td>总分</td>{order.map(r => <td key={r.seatId}>{done ? r.total : ""}</td>)}</tr>
         </tbody>
