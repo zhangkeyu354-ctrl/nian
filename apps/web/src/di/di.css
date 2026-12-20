@@ -542,3 +542,4 @@
   --di-album-canvas-height:clamp(100px,calc(var(--di-frame-height,100dvh) - 320px),410px)
  }
 }
+.di-hint-tiles .di-hint-theme{font-style:normal;font-size:.72em;padding:2px 7px;margin-right:4px;border-radius:999px;background:#f1e6fb;color:#6b3f93;white-space:nowrap;flex:none}

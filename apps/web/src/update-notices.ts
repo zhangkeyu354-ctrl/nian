@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-20-di-impostor", date: "2026-12-20", game: "画里有鬼", title: "内鬼更好玩了", text: "· 内鬼开局就能看到题目主题（如「动物搞事」「厨房翻车」）\n· 开局直接露 2 个字，作画到 1/4 和一半多时各再多露一个字（始终至少留 2 个字不露）" },
+  { id: "2026-12-20-di-impostor-dev", dev: true, date: "2026-12-20", game: "画里有鬼", title: "内鬼信息加强（Claude）", text: "玩家反馈内鬼信息太少。rules.ts：新增 hintPositions/themeOf；开局给 reveals[1]，25% 给 reveals[2]，55% 再补首个未露字（保证剩 ≥2 字）；原为 0/40%/72% 对应 reveals[0..2]。matchView 新增 theme（题包名，自出题为「朋友出题」），所有人可见；内鬼提示条前显示主题胶囊，船员的「内鬼已看到」也带主题。" },
   { id: "2026-12-20-hm", date: "2026-12-20", game: "自然和弦", title: "新游戏：自然和弦", text: "· 1–4 人。每回合从中央拿 3 枚木片摆到自己的版图上，堆出山川、森林、田野和河流，再照动物卡的图案让动物入住\n· 有 A／B 两面版图和自然之灵；房主还能开启扩展：律动、霸王龙之灵、共鸣渐强（C／D 面版图、保护区、精灵）\n· 普通房和开房间都能玩，人不够可以加人机；结算后点各个分项，能看到是哪些格子得的分" },
   { id: "2026-12-20-cb-jitter", date: "2026-12-20", game: "卡波", title: "修复选牌时画面抽搐", text: "选牌、打牌时，其他人的牌不会再忽大忽小地抽动了。" },
   { id: "2026-12-20-cb-jitter-dev", dev: true, date: "2026-12-20", game: "卡波", title: "选牌时牌桌缩放抽搐（Claude，反馈 #3396）", text: "原因：进入/退出选牌时 React 改写 className 把 fit 类冲掉，fitTable 因此整套重算尺寸（此时底栏内容不同，算出的尺寸不同），animateTable 又把尺寸变化当成移动做 420ms 缩放飞牌，全桌牌一起抽。fx.ts：尺寸条件（屏幕、人数、牌数）没变就只补回 fit 类、不重算；fitTable 返回是否重算，Cabo.tsx 重算那一帧跳过飞牌动画。" },

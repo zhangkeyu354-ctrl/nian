@@ -46,7 +46,7 @@ function RulesCard({ close }: { close: () => void }) {
     <section className="di-dialog di-rules" onClick={e => e.stopPropagation()}>
       <div className="di-section-top"><div><span className="di-eyebrow">CLASSIC · 经典模式</span><h2>画里有鬼，怎么玩？</h2></div><button onClick={close}><Icon name="close"/>关闭</button></div>
       <ol>
-        <li><strong>一起画。</strong> 船员看完整题；内鬼只看少量汉字，得看别人怎么画。每个人都在自己的纸上动笔。</li>
+        <li><strong>一起画。</strong> 船员看完整题；内鬼一开始就知道题目主题和几个汉字，作画过程中还会陆续多露字，要边看别人怎么画边猜。每个人都在自己的纸上动笔。</li>
         <li><strong>谁在装懂？</strong> 讨论时点画放大；「选为嫌疑人」才会预选。可以确认投出、改预选或跳过。到点会计入仍预选的一票。</li>
         <li><strong>夜里少一人。</strong> 白天同票或最高只有 1 票，不淘汰；夜里内鬼共同选择一个目标。其他人只收到结果。</li>
         <li><strong>开画册。</strong> 船员抓完内鬼则赢，内鬼达到存活半数则赢。退出舞台后可以观战；局后参赛者可以对照每一笔。</li>
@@ -60,7 +60,8 @@ function Hint({ view, hidden }: { view: MatchView; hidden: boolean }) {
   if (hidden) return <strong className="di-hidden-hint">题目已隐藏</strong>;
   if (view.prompt) return <strong className="di-full-prompt" data-testid="di-prompt">{view.prompt}</strong>;
   if (!view.role && view.spectator) return <strong className="di-hidden-hint">正在观看这一桌</strong>;
-  return <div className="di-hint-tiles" data-testid="di-masked-hint" aria-label={view.clue.map(x => x ?? "未知").join("、")}>
+  return <div className="di-hint-tiles" data-testid="di-masked-hint" aria-label={(view.theme ? "主题" + view.theme + "，" : "") + view.clue.map(x => x ?? "未知").join("、")}>
+    {view.theme && <em className="di-hint-theme">{view.theme}</em>}
     {view.clue.map((g, i) => <span className={g ? "known" : ""} key={i}>{g ?? "＿"}</span>)}
   </div>;
 }
@@ -627,7 +628,7 @@ function Table({ room, sound, toggleSound, rules, exit }: { room: Connection; so
         {playable && !useWatch ? <Toolbox pen={pen} setPen={tool} color={color} setColor={mixed} width={width} setWidth={setWidth}
           blocked={!room.connected || !!room.inkStatus || (!tablePaper(s.me).length && !room.optimism.length)} undo={undo} wipe={e => { wipeAnchor.current=e.currentTarget; setWipe(true); }}/> :
           <div className="di-read-only-bar"><Icon name="eye" size={16}/>{useWatch ? "这里只看，不会改动对方的画，也不会替你投票。" : "观战只看画。房间语音或微信语音不分组，出局后不要给活人提示。"}</div>}
-        {playable && v.role === "crew" && !conceal && <div className="di-clue-note"><Icon name="eye" size={15}/>内鬼已看到：{v.clue.map(g => g ?? "＿").join(" ")}</div>}
+        {playable && v.role === "crew" && !conceal && <div className="di-clue-note"><Icon name="eye" size={15}/>内鬼已看到：{v.theme ? "【" + v.theme + "】" : ""}{v.clue.map(g => g ?? "＿").join(" ")}</div>}
         {playable && !useWatch && <div className="di-rail-help"><Icon name="eye" size={17}/>点上方头像，看看朋友的画</div>}
       </section>
       <section className="di-watching" aria-label="朋友的实时画作">

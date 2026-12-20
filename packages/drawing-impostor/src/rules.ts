@@ -86,11 +86,21 @@ export function hintFrame(m: Match, now: number) {
   if (m.phase === "ROLE") return 0;
   if (m.phase !== "DRAW") return 2;
   const fraction = Math.max(0, now - m.since) / (m.rules.draw * 1_000);
-  return fraction >= 0.72 ? 2 : fraction >= 0.40 ? 1 : 0;
+  return fraction >= 0.55 ? 2 : fraction >= 0.25 ? 1 : 0;
 }
+/** 内鬼加强：开局即给第二档露字，25% 给第三档，55% 再补一个字（始终至少留两个字不露）。 */
+export function hintPositions(p: Prompt, frame: number): number[] {
+  const n = glyphs(p.text).length, last = p.reveals[p.reveals.length - 1] ?? [];
+  if (frame <= 0) return [...(p.reveals[Math.min(1, p.reveals.length - 1)] ?? [])];
+  if (frame === 1) return [...last];
+  const shown = new Set(last);
+  if (n - shown.size > 2) { const extra = glyphs(p.text).findIndex((_, i) => !shown.has(i)); if (extra >= 0) shown.add(extra); }
+  return [...shown].sort((a, b) => a - b);
+}
+export const themeOf = (p: Prompt) => p.author ? "朋友出题" : p.pack ?? null;
 export function visibleHint(m: Match, now: number): Glyph[] {
   const p = roundOf(m).prompt;
-  const positions = p.reveals[Math.min(hintFrame(m, now), p.reveals.length - 1)] ?? [];
+  const positions = hintPositions(p, hintFrame(m, now));
   return glyphs(p.text).map((g, i) => positions.includes(i) ? g : null);
 }
 const nextRandom = (m: Match) => {
@@ -236,6 +246,7 @@ export function matchView(m: Match, id: string | null, now: number) {
     alive: living(m).length, role: actor?.role ?? null, spectator,
     prompt: result || (actor && (actor.role === "crew" || actor.out)) ? r.prompt.text : null,
     clue: visibleHint(m, now),
+    theme: themeOf(r.prompt),
     team: !spectator && actor?.role === "impostor" ? m.order.filter(p => p !== id && m.actors[p]!.role === "impostor") : [],
     actors: m.order.map(a => {
       const x = m.actors[a]!;
