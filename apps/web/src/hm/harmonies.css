@@ -370,7 +370,7 @@
 .hm-root .hm-score td:first-child{color:#7a6f55}.hm-root .hm-score th{color:#3a3322}.hm-root .hm-score th.win{color:#4c8129}
 /* 整张插画铺满；栖息地图案缩小贴底，下方加一层柔和暗影衬托，尽量少挡动物 */
 .hm-art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(#0000,#0000004d);pointer-events:none}
-.hm-card-pat{top:auto;bottom:1%;height:30%;left:3%;right:22%;align-items:flex-end}
+.hm-card-pat{top:auto;bottom:2%;height:34%;left:1.5%;right:20.5%;align-items:flex-end}
 .hm-root .hm-card.ghost{background:#ffffff08;box-shadow:inset 0 0 0 1.5px #ffffff18}
 .hm-art img{inset:auto}
 .hm-art img.hm-art-blur{inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(7px) saturate(1.1) brightness(.92)}
@@ -572,7 +572,7 @@
 .hm-bag svg{width:22px}
 .hm-ready-cell{stroke:#94d75b;stroke-width:2;animation:hm-ready .45s alternate 4}
 @keyframes hm-ready{to{stroke:#fff6bc;stroke-width:4}}
-.hm-board .hm-stack:has(.hm-drop) > g:nth-child(2) > g:not(.hm-drop){animation:hm-press .35s}
+.hm-board .hm-stack:has(.hm-drop) > g:nth-last-child(2) > g:not(.hm-drop){animation:hm-press .35s}
 @keyframes hm-press{50%{transform:translateY(1px)}}
 .hm-table>.hm-toast{position:fixed;pointer-events:none}
 .hm-slot:empty{background:radial-gradient(ellipse at 50% 42%,#180f0a70,#432e2066);box-shadow:inset 1px 4px 8px #160a057a,0 1px #fff4}
@@ -741,3 +741,73 @@
 .hm-detail-ladder li.next{background:#f0a325;color:#3b2200;box-shadow:0 4px 10px #f0a32555}.hm-detail-ladder li.next em{color:#3b2200}
 .hm-detail-ladder p{margin:4px 0 0;font-size:13px}.hm-detail-ladder strong{font-size:16px;color:#4c8129}
 .hm-sheet .hm-btn.main{width:100%;margin-top:10px}
+
+
+/* 对局桌面和供给盘共用木纹，缩小盘面纹理的尺度。 */
+.hm-root:has(.hm-table) {
+  --hm-grain: url("/assets/hm/walnut.svg");
+  background: var(--hm-grain) center / 860px 330px,
+    radial-gradient(ellipse at 46% 22%, #654632, #402d24 56%, #271d19);
+}
+.hm-table .hm-plate {
+  background:var(--hm-grain) center / 375px 148px, linear-gradient(167deg,#dab27a,#bf8853 57%,#a97245);
+  box-shadow:inset 0 0 0 2px #f3ce925c,inset 0 -4px 6px #75422455,0 3px #78472a,0 5px #57301e,0 9px 13px #1b0d0966;
+}
+.hm-table .hm-plate .hm-slot {
+  border-radius:35% 35% 43% 43% / 39% 39% 52% 52%;
+  background:var(--hm-grain) center / 290px 120px, radial-gradient(ellipse at 50% 65%,#b37f4e,#885132);
+  box-shadow:inset 0 3px 6px #3d1b11aa,inset 0 0 0 1px #63371e88,0 1.5px #ffdb9c9c;
+  transition:box-shadow .16s,transform .16s;
+}
+.hm-table .hm-plate .hm-slot:empty::after {
+  content:"";position:absolute;inset:30% 36%;border-radius:95% 0 95% 0;
+  background:linear-gradient(132deg,#502f1f55 47%,#e5b37055 48% 52%,#502f1f66 53%);
+  box-shadow:0 1px #ffd08a55;
+}
+.hm-plate .hm-bag{color:#402616}
+.hm-table .hm-plate .hm-slot.live:is(:focus-visible,:active){
+  box-shadow:inset 0 2px 4px #43221180,0 0 0 2px #ffe1a0,0 0 10px #ffe09277;
+}
+@media(hover:hover){
+  .hm-table .hm-plate .hm-slot.live:hover{transform:translateY(-2px);box-shadow:inset 0 3px 6px #562b1e99,0 1px 0 2px #ffdc95}
+  .hm-table .hm-cell.hot:hover .hm-cell-face{fill:#fff0b8}
+}
+.hm-table .hm-board .hm-cell-face{stroke:#88592f55;stroke-width:.65}
+.hm-table .hm-cell.hot .hm-cell-face{fill:#fae5ae}
+.hm-table .hm-cell.hot.over .hm-cell-face{fill:#fff2bd;stroke:#ad6031;stroke-width:2}
+.hm-table .hm-hot-ring{stroke:#a56131;stroke-width:1.45;stroke-linecap:round;stroke-dasharray:5 3 2 3 6 4;animation:none}
+.hm-table .hm-ready-cell{stroke:#719545}
+.hm-table .hm-tray-tok.on{
+  background:radial-gradient(ellipse,#ffdf919e, #ffbe4f55 46%,transparent 72%);
+  box-shadow:none; transform:translateY(-4px) scale(1.07);
+}
+.hm-table .hm-tray-tok.on svg{filter:drop-shadow(0 4px 3px #29130699) drop-shadow(0 0 4px #ffdb87aa)}
+.hm-table button:focus-visible{outline:2px solid #ffe3a0;outline-offset:1px}
+.hm-table .hm-ghost{opacity:.9;filter:drop-shadow(0 7px 4px #29180880)}
+.hm-table .hm-drop{animation:hm-seat .29s ease-out}
+@keyframes hm-seat{
+  from{transform:translateY(-12px);opacity:.28}
+  62%{transform:translateY(1px);opacity:1}
+  82%{transform:translateY(-.65px)}
+  to{transform:none}
+}
+.hm-table .hm-bar{background:transparent}
+.hm-table .hm-tbtn{background:#553520b8;color:#f9e2b8;box-shadow:inset 0 0 0 1px #dca76963,0 2px 2px #27170e55;border-radius:11px}
+.hm-root .hm-table .hm-btn{
+  background:linear-gradient(#f6e3ba,#e6c48b);color:#54321d;border-radius:14px;
+  box-shadow:inset 0 0 0 1px #ffedbe80,0 3px #98623c,0 5px 6px #190e0944;
+}
+.hm-root .hm-table .hm-btn.main{background:linear-gradient(#bd6339,#974126);color:#fff5db;box-shadow:inset 0 0 0 1px #ffc58d44,0 3px #632d1a,0 5px 6px #190e0944}
+.hm-root .hm-table .hm-btn:disabled{background:#765744;color:#ecd9bd;box-shadow:inset 0 1px 4px #2a150b66;opacity:1}
+.hm-root .hm-table .hm-btn:enabled:active{transform:translateY(2px);box-shadow:inset 0 2px 4px #39170650}
+.hm-table .hm-mini-score li span::before{display:none}
+.hm-score-icon{width:1.32em;height:1.32em;flex:none;vertical-align:middle;color:var(--dot,#ae8a55)}
+.hm-scoreline span{display:inline-flex;align-items:center;gap:3px;margin:2px 5px}
+.hm-scoreline .hm-score-icon{filter:brightness(.77)}
+.hm-table .hm-mini-score .k-buildings{--dot:#f58770}
+.hm-table .hm-mini-score .k-water{--dot:#60c4c3}
+@media(prefers-reduced-motion:reduce){
+  .hm-table .hm-drop,.hm-table .hm-plate .hm-slot,.hm-table .hm-tray-tok{animation:none;transition:none}
+}
+
+.hm-card .hm-card-pat .hm-pattern{height:100%;width:100%;max-height:100%;overflow:hidden;filter:drop-shadow(0 1px 1px #301b1280)}

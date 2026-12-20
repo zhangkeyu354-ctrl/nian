@@ -2,10 +2,7 @@
  * 下方栖息地图示，右侧竖排分数阶梯。不使用原版美术。 */
 import React, { useState } from "react";
 import { HM_CARDS } from "../../../../packages/shared/src/hm/engine.ts";
-import { Stack, Defs, TOP } from "./tokens.tsx";
-
-const hexPts = (x: number, y: number, s: number) =>
-  Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 3) * i; return `${(x + s * Math.cos(a)).toFixed(1)},${(y + s * Math.sin(a)).toFixed(1)}`; }).join(" ");
+import { SIDE, TOP } from "./tokens.tsx";
 
 /** 方块放在哪种颜色上：决定卡边色带（实体卡同样有色带提示）。 */
 export function cubeColor(id: number): number {
@@ -19,22 +16,42 @@ export const SPIRIT_TEXT: Record<string, string> = {
   "Ram Spirit": "高 2、高 3 的山每座 4 分", "Marmot Spirit": "高 1、2 的山每座 3 分，高 3 的 1 分", "Dragonfly Spirit": "每组 2 格以上相连的水 7 分", "Turtle Spirit": "每格水 2 分",
 };
 
-export function Pattern({ id, size = 9 }: { id: number; size?: number }) {
-  const c = HM_CARDS[id], k = size / 9;
-  const pts = c.pattern.map(([q, r, st]) => ({ x: q * 0.75 * 26 * k, y: (r + q / 2) * 22.5 * k, st, cube: q === 0 && r === 0 }));
-  const xs = pts.map(p => p.x), ys = pts.map(p => p.y), pad = 15 * k;
-  const minx = Math.min(...xs) - pad, miny = Math.min(...ys) - pad - 8 * k, w = Math.max(...xs) - minx + pad, h = Math.max(...ys) - miny + pad;
-  return (
-    <svg viewBox={`${minx} ${miny} ${w} ${h}`} className="hm-pattern" aria-label="栖息地图案"><Defs />
-      {[...pts].sort((a, b) => a.y - b.y).map((p, i) => (
-        <g key={i}>
-          <polygon points={hexPts(p.x, p.y, 12.5 * k)} fill="#f4efe2" fillOpacity=".92" stroke="#fff" strokeOpacity=".6" strokeWidth={k} />
-          <Stack stack={p.st[0] === 0 ? [3, 6] : p.st} x={p.x} y={p.y + 3 * k} size={size} />
-          {p.cube && <rect x={p.x - 4.5 * k} y={p.y - 8 * k - (p.st.length - 1) * 3.6 * k} width={9 * k} height={9 * k} rx={1.8 * k} fill="#f0a325" stroke="#8a4a00" strokeWidth={0.7 * k} />}
-        </g>
-      ))}
-    </svg>
-  );
+const habitatSymbols = [
+  "", "M-7-1 Q-4-4-1-2 T6-3 M-6 2 Q-3 0 0 2 T7 1",
+  "M-7 3-2-4 1 0 4-2 7 3Z", "M-5 0A5 3 0 1 0 5 0A5 3 0 1 0-5 0 M-1 0H1",
+  "M-5 3Q-7-5 6-4Q5 5-5 3L2-1Z", "M-6 2L-3-2M-1 3L2-3M4 2L6-2",
+  "M-6 0L0-4 6 0H4V3H-4V0Z",
+];
+const habitatNames = ["红、棕或灰色底座任选一枚","水","山","树干","树叶","田野","屋顶"];
+
+// 每格的中心间距与六边形外接框一起计算。方块靠右上，露出顶面和每层侧壁。
+export function Pattern({ id }: { id: number; size?: number }) {
+  const pts = HM_CARDS[id].pattern.map(([q,r,st]) => ({
+    x: q*24, y: (r+q/2)*24, stack: st, cube: !q && !r,
+  }));
+  const xs = pts.map(p=>p.x), ys = pts.map(p=>p.y);
+  const left = Math.min(...xs)-17, top = Math.min(...ys)-13;
+  const width = Math.max(...xs)+17-left, height = Math.max(...ys)+13-top;
+  const label = pts.map(p=>p.stack.map(c=>habitatNames[c]).join("叠")+(p.cube?"（放方块）":"")).join("、");
+  return <svg className="hm-pattern" viewBox={`${left} ${top} ${width} ${height}`} role="img" aria-label={`栖息地：${label}`}>
+    {pts.map(({x,y,stack,cube},i)=><g key={i} transform={`translate(${x} ${y})`}>
+      <path d="M-15.5 0-7.75-11.6H7.75L15.5 0 7.75 11.6H-7.75Z" fill="#fff1d1" stroke="#885837" strokeWidth=".85" strokeLinejoin="round"/>
+      {stack.map((c,j)=><g key={j} transform={`translate(0 ${1.8-j*3.4})`}>
+        <path d="M-11 0V3.4C-11 11 11 11 11 3.4V0Z" fill={SIDE[c || 3][0]} stroke={SIDE[c || 3][1]} strokeWidth=".85"/>
+        {c===0 && <>
+          <path d="M-10.6 0V3.4Q-10 7-4 8.4V0Z" fill={TOP[6][0]}/>
+          <path d="M10.6 0V3.4Q10 7 4 8.4V0Z" fill={TOP[2][0]}/>
+        </>}
+        <ellipse rx="11" ry="5.7" fill={TOP[c || 3][0]} stroke={SIDE[c || 3][1]} strokeWidth=".85"/>
+        {j===stack.length-1 && <path d={habitatSymbols[c]} fill="none" stroke="#fff8dd" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"/>}
+      </g>)}
+      {stack.length>1 && <g transform="translate(-8 -1)">
+        <circle r="6" fill="#38251c" stroke="#fff1d1" strokeWidth=".7"/>
+        <text y="3.7" textAnchor="middle" fill="#fff8df" fontSize="10.5" fontWeight="900">{stack.length}</text>
+      </g>}
+      {cube && <rect x="2" y="-10.6" width="8" height="8" rx="1.5" fill={"#ffa528"} stroke="#55351f" strokeWidth="1.1"/>}
+    </g>)}
+  </svg>;
 }
 
 /** 每张插画里动物的完整范围 [左, 右, 上, 下]（占图宽、图高的比例），逐张对照插画量出来的。 */

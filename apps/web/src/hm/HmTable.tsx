@@ -5,7 +5,7 @@ import {
   type HmView, type HmPlayer, type HmScore, type HmLog,
 } from "../../../../packages/shared/src/hm/engine.ts";
 import { HM_EMOTES } from "../../../../packages/shared/src/hm-protocol.ts";
-import { Stack, Defs, LAYER, V } from "./tokens.tsx";
+import { Motif, Stack, Defs, LAYER, V } from "./tokens.tsx";
 import { flushSync } from "react-dom";
 import { RollingNumber } from "../feel/RollingNumber.tsx";
 import { cue, music } from "./sfx.ts";
@@ -84,7 +84,7 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
         <radialGradient id="hm-board-light" cx="30%" cy="15%" r="90%"><stop offset="0" stopColor="#fff" stopOpacity=".22" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".12" /></radialGradient>
         <filter id="hm-soft" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="5" /></filter>
         <filter id="hm-paint" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14" /></filter>
-        <linearGradient id="hm-cell-inset" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5c4a1f" stopOpacity=".16" /><stop offset=".45" stopColor="#5c4a1f" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity=".18" /></linearGradient>
+        <linearGradient id="hm-cell-inset" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#693e20" stopOpacity=".32" /><stop offset=".34" stopColor="#5c4a1f" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity=".18" /></linearGradient>
         <linearGradient id="hm-cell-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity=".22" /><stop offset="1" stopColor="#fff" stopOpacity=".5" /></linearGradient>
       </defs>
       <path d={BOARD_SHAPE} transform={`translate(5,${THICK + 8})`} fill="#000" opacity=".38" filter="url(#hm-soft)" />
@@ -92,14 +92,15 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
       <path d={BOARD_SHAPE} transform={`translate(0,${THICK * 0.5})`} fill={side === "B" ? "#3a7a8c" : "#a8977a"} />
       <path d={BOARD_SHAPE} fill={side === "B" ? "url(#hm-boardB)" : "url(#hm-boardA)"} />
       <image href={`/assets/hm/board-${side.toLowerCase()}.webp`} width={BOARD_W} height={BOARD_H} preserveAspectRatio="none" clipPath="url(#hm-board-clip)" />
+      <path d={BOARD_SHAPE} fill="url(#hm-board-light)" stroke="#714629" strokeOpacity=".35" strokeWidth="1.3" pointerEvents="none"/>
       {ORDER.map(({ x, y, i }) => {
         const on = hot?.has(i);
         return (
           <g key={i} onClick={on && onCell ? () => onCell(i) : undefined} className={`hm-cell${on ? " hot" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i}>
-            <polygon points={hexPath(x, y + 1.2, R - 0.6)} fill="#fff" opacity=".55" />
-            <polygon points={hexPath(x, y - 0.8, R - 1.2)} fill="#5c4a1f" opacity=".32" />
+            <polygon points={hexPath(x, y + 1.2, R - 0.6)} fill="#ffe6aa" opacity=".7" />
+            <polygon points={hexPath(x, y - 1, R - 1)} fill="#6e4727" opacity=".64" />
             <polygon points={hexPath(x, y, R - 1.8)} fill="url(#hm-cell)" className="hm-cell-face" />
-            <polygon points={hexPath(x, y, R - 5)} fill="url(#hm-cell-inset)" pointerEvents="none" />
+            <polygon points={hexPath(x, y, R - 1.9)} fill="url(#hm-cell-inset)" pointerEvents="none" />
 
           </g>
         );
@@ -143,14 +144,18 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
           </g>;
         })}
       </g>}
+      {ORDER.filter(({i}) => hot?.has(i) || glow?.has(i)).map(({x,y,i}) =>
+        <path key={i} transform={`translate(${x} ${y})`} d="M-26 0 Q-20-9-13-16.5 Q0-17 13-16.3 Q21-8 26 0 L13 16.6 Q1 17-13 16.4Z" pointerEvents="none" className={glow?.has(i) ? "hm-ready-cell" : "hm-hot-ring"} style={{fill:"none"}} />)}
       {!landscape && ORDER.map(({ x, y, i }) => p.board[i].length ? <Stack key={"s" + i} stack={p.board[i]} x={x} size={TOKEN_RADIUS} y={y - TOKEN_HEIGHT} drop={drops?.has(i)} /> : null)}
       {ORDER.map(({ x, y, i }) => p.cube[i] !== null ? (
         <g key={"c" + i + ":" + p.cube[i]} className="hm-cube-in" style={{filter:"drop-shadow(0 0 2px #ffe99a)"}} transform={`translate(${x},${y - (landscape ? Math.max(0,terrainHeight(p.board[i])-10) : p.board[i].length * TOKEN_HEIGHT) - 1})`}>
           <g className={drops?.has(i) ? "hm-cube-body" : undefined}>
-            <ellipse cx="1" cy="4" rx="9" ry="4" fill="#000" opacity=".25" />
-            <path d="M0 -12 L8 -8 L8 1 L0 5 L-8 1 L-8 -8Z" fill={HM_CARDS[p.cube[i]!].spirit ? "#e9eef2" : "#f0a325"} fillOpacity=".93" />
-            <path d="M0 -12 L8 -8 L0 -4 L-8 -8Z" fill="#fff" fillOpacity=".45" /><path d="M0 -4 L8 -8 L8 1 L0 5Z" fill="#7a3d00" fillOpacity=".22" />
-            <path d="M-6 -7 L-2 -5 L-2 -1" stroke="#fff" strokeOpacity=".7" strokeWidth="1" fill="none" />
+            <ellipse cy="3" rx="11" ry="6" fill="url(#hm-wood-shadow)"/>
+            <path d="M-8-7 Q-8-8 -7-8.5 L-1-12 Q0-12.6 1-12 L7-8.5 Q8-8 8-7 V0 Q8 1 7 1.5 L1 5 Q0 5.5-1 5 L-7 1.5 Q-8 1-8 0Z"
+              fill={HM_CARDS[p.cube[i]!].spirit ? "#e7e3d8" : "#f59a28"}/>
+            <path d="M-7.5-7.8 0-12 7.5-7.8 0-3.7Z" fill="#fff2af" opacity=".66"/>
+            <path d="M0-3.7 8-7.8V.5L0 5Z" fill="#6d3016" opacity=".39"/>
+            <path d="M-7-7.5 0-3.7 7-7.5 M0-3.7V4" stroke="#fff1bc" strokeWidth=".7" opacity=".75" fill="none"/>
           </g>
         </g>
       ) : null)}
@@ -161,8 +166,6 @@ export function Board({ p, side, hot, onCell, drops, glow, compact, dragOver, la
             <path className="hm-leaf-burst" fill="#c7dd75" d="M0 0 Q-5 -4 0 -9 Q5 -5 0 0"/>
           </g>)}
         </g>)}
-      {ORDER.filter(({i}) => hot?.has(i) || glow?.has(i)).map(({x,y,i}) =>
-        <polygon key={i} points={hexPath(x,y,27)} pointerEvents="none" className={glow?.has(i) ? "hm-ready-cell" : "hm-hot-ring"} style={{fill:"none"}} />)}
     </svg>
   );
 }
@@ -177,7 +180,7 @@ function Central({ v, can, onTake, fromRef }: { v: HmView; can: boolean; onTake:
           data-group={i} aria-label={g.length === 3 ? `拿走这组：${g.map(c => COLOR_NAME[c]).join("、")}` : "空"}
           onClick={e => { fromRef.current = [...e.currentTarget.querySelectorAll("svg")].map(n => n.getBoundingClientRect()); onTake(i); }}>
           {g.map((c, k) => (
-            <svg key={k} viewBox="-15 -12 30 26" className={`hm-slot-tok t${k}`}><Defs /><Stack stack={[c]} x={0} y={0} size={12} /></svg>
+            <svg key={k} viewBox="-14 -10 28 24" className={`hm-slot-tok t${k}`}><Defs /><Stack stack={[c]} x={0} y={0} size={12} /></svg>
           ))}
         </button>
       ))}
@@ -202,6 +205,16 @@ function scoringCells(p: HmPlayer, side: string): Record<string, Set<number>> {
     animals: new Set(all.filter(i => p.cube[i] !== null)),
   };
 }
+function ScoreIcon({ kind }: { kind: keyof HmScore }) {
+  const marks: Partial<Record<keyof HmScore, number>> = {trees:4, mountains:2, fields:5, buildings:6, water:1};
+  const mark = marks[kind];
+  return <svg className={`hm-score-icon k-${kind}`} aria-hidden="true" viewBox="-16 -16 32 32" fill="currentColor">
+    {mark ? <Motif c={mark}/> : kind === "animals"
+      ? <path d="M-10 9 Q-11 5-4 0 Q0-4 4 0 Q16 11 6 12 Q0 10-6 12 Q-9 13-10 9 M-14-4a3 4 0 1 0 6 0a3 4 0 1 0-6 0 M-7-9a3 4 0 1 0 6 0a3 4 0 1 0-6 0 M1-9a3 4 0 1 0 6 0a3 4 0 1 0-6 0 M8-4a3 4 0 1 0 6 0a3 4 0 1 0-6 0"/>
+      : <path d="M0-15Q2-2 13 0Q2 2 0 15Q-2 2-13 0Q-2-2 0-15 M10-15L14-10 10-6 7-10Z"/>}
+  </svg>;
+}
+
 const CATS: [keyof HmScore, string][] = [["trees", "树"], ["mountains", "山"], ["fields", "田野"], ["buildings", "建筑"], ["water", "水"], ["animals", "动物"], ["spirit", "灵"]];
 
 /* ---------- 牌桌 ---------- */
@@ -435,12 +448,13 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     if (cube) Object.assign(piece.style,{background:"#ef9d29",borderRadius:"3px",boxShadow:"0 3px #a35d17"});
     document.body.append(piece);
     const dx = b.left+b.width/2-a.left-a.width/2, dy = b.top+b.height/2-a.top-a.height/2;
-    const motion = piece.animate([{transform:"none"},{transform:`translate(${dx/2}px,${dy/2-45}px) rotate(14deg)`},
-      {transform:`translate(${dx}px,${dy}px) scale(.85)`}],{duration:315,easing:"ease-out"});
+    const lift = (me.board[cell].length + (cube ? 0 : 1)) * TOKEN_HEIGHT * b.width / (2 * R);
+    const motion = piece.animate([{transform:"none"},{transform:`translate(${dx/2}px,${(dy-lift)/2-26}px) rotate(6deg)`},
+      {transform:`translate(${dx}px,${dy-lift}px) scale(.95)`,opacity:0}],{duration:225,easing:"ease-out"});
     motion.finished.finally(() => piece.remove());
   };
-  const place = (hand: number, cell: number) => {
-    flyPiece(trayRef.current?.querySelectorAll("svg")[hand],cell);
+  const place = (hand: number, cell: number, dragged = false) => {
+    if (!dragged) flyPiece(trayRef.current?.querySelectorAll("svg")[hand],cell);
     return act({ type: "place", hand, cell });
   };
   const onCell = async (i: number) => {
@@ -472,7 +486,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       setDrag(null);
       if (!moved || u.type === "pointercancel") return;
       const c = cellAt(u.clientX, u.clientY);
-      if (c !== null && canPlaceToken(me, v.turn.hand[hand], c)) void place(hand, c);
+      if (c !== null && canPlaceToken(me, v.turn.hand[hand], c)) void place(hand, c, true);
     };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
   };
@@ -577,7 +591,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
             </div>
           ) : mineScore && (
             <ul className="hm-mini-score" aria-label="我现在的分数">
-              {CATS.filter(([k]) => k !== "spirit" || v.config.spirits).map(([k, label]) => <li key={k} className={`k-${k}`}><span>{label}</span><b>{mineScore[k] as number}</b></li>)}
+              {CATS.filter(([k]) => k !== "spirit" || v.config.spirits).map(([k, label]) => <li key={k} className={`k-${k}`}><span><ScoreIcon kind={k}/>{label}</span><b>{mineScore[k] as number}</b></li>)}
               <li className="sum"><span>合计</span><b>{mineScore.total}</b></li>
             </ul>
           )}
@@ -682,7 +696,7 @@ function logText(e: HmLog, names: Record<string, string>) {
 }
 function useNow(ms: number) { const [n, setN] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
 export function ScoreLine({ sc, spirits }: { sc: HmScore; spirits: boolean }) {
-  return <p className="hm-scoreline">{CATS.filter(([k]) => k !== "spirit" || spirits).map(([k, l]) => `${l} ${sc[k]}`).join(" · ")} · 合计 <b>{sc.total}</b></p>;
+  return <p className="hm-scoreline">{CATS.filter(([k]) => k !== "spirit" || spirits).map(([k, l]) => <span key={k}><ScoreIcon kind={k}/>{l} <b>{sc[k]}</b></span>)} · 合计 <b>{sc.total}</b></p>;
 }
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
