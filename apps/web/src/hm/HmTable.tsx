@@ -196,12 +196,19 @@ function scoringCells(p: HmPlayer, side: string): Record<string, Set<number>> {
       for (let i = 0; i < g.length; i++) for (const n of HM_NEIGHBORS[g[i]]) if (set.has(n) && !seen.has(n)) { seen.add(n); g.push(n); }
       out.push(g); } return out; };
   const water = all.filter(i => top[i] === 1);
+  // A 面只算最长那条河：高亮这条河经过的格子，不把零散的水也亮起来
+  const river = (() => { const set = new Set(water); let best: number[] = [];
+    for (const s of water) { const prev = new Map<number, number>([[s, -1]]), q = [s];
+      for (let i = 0; i < q.length; i++) for (const n of HM_NEIGHBORS[q[i]]) if (set.has(n) && !prev.has(n)) { prev.set(n, q[i]); q.push(n); }
+      const path: number[] = []; for (let c = q.at(-1)!; c !== -1; c = prev.get(c)!) path.push(c);
+      if (path.length > best.length) best = path; }
+    return best.length >= 2 ? best : []; })();
   return {
     trees: new Set(all.filter(i => top[i] === 4)),
     mountains: new Set(all.filter(i => top[i] === 2 && HM_NEIGHBORS[i].some(n => top[n] === 2))),
     fields: new Set(groups(all.filter(i => top[i] === 5)).filter(g => g.length >= 2).flat()),
     buildings: new Set(all.filter(i => p.board[i].length === 2 && top[i] === 6 && new Set(HM_NEIGHBORS[i].map(n => top[n]).filter(Boolean)).size >= 3)),
-    water: new Set(side === "A" ? water : all.filter(i => top[i] !== 1)),
+    water: new Set(side === "A" ? river : all.filter(i => top[i] !== 1)),
     animals: new Set(all.filter(i => p.cube[i] !== null)),
   };
 }
