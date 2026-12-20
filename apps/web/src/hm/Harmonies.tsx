@@ -3,8 +3,8 @@ import React, { useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import "./harmonies.css";
-import "./hm-expansions.css";
-import { BoardPicker, ExpansionRules, ModulePicker, type ExpansionSettings } from "./HmExpansion.tsx";
+import { ExpansionRules } from "./HmExpansion.tsx";
+import { BoardPicker, ModulePicker, SpiritPicker, type ExpansionSettings } from "./HmRoomSettings.tsx";
 import { useHMRoom } from "./hm-net.ts";
 import { Stack, Defs } from "./tokens.tsx";
 import { Table, Results, Sheet, SEAT } from "./HmTable.tsx";
@@ -81,7 +81,7 @@ function Lobby({ room }: { room: Room }) {
       {host ? (<>
         <div className="hm-row"><span>人数</span>{[1, 2, 3, 4].map(n => <button key={n} className={`hm-chip${s.count === n ? " on" : ""}`} disabled={n < s.players.length || room.pending} onClick={() => room.act({ type: "SET_SETTINGS", count: n })}>{n === 1 ? "单人" : n + " 人"}</button>)}</div>
         <BoardPicker config={s} locked={room.pending} onSide={side => room.act({ type: "SET_SETTINGS", side })} />
-        <div className="hm-row"><span>自然之灵</span>{[false, true].map(x => <button key={String(x)} className={`hm-chip${!!(s.spirits || s.trex) === x ? " on" : ""}`} disabled={room.pending || (!!s.trex && !x)} title={s.trex && !x ? "先关闭霸王龙，才能关闭自然之灵" : undefined} onClick={() => room.act({ type: "SET_SETTINGS", spirits: x })}>{x ? "开启" : "关闭"}</button>)}</div>
+        <SpiritPicker config={s} locked={room.pending} onChange={spirits => room.act({ type: "SET_SETTINGS", spirits })} />
       </>) : <p className="hm-sub">{s.count === 1 ? "单人" : s.count + " 人局"} · {s.side} 面 · 自然之灵{s.spirits || s.trex ? "开启" : "关闭"}</p>}
       <ModulePicker config={s} host={host} pending={room.pending} onChange={(key, value) => room.act({type:"SET_SETTINGS", [key]:value})} />
       <button className={`hm-btn ${me.ready ? "" : "main"}`} disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "准备"}</button>

@@ -383,3 +383,17 @@
 .party-shell .ek-end-dialog button{min-height:44px}
 .party-shell .ek-end-dialog button:last-child{color:#fff2de;background:#9d402d;border:1px solid #e7a080}
 .party-shell .party-ek-table-menu{white-space:nowrap;padding-inline:5px;font-size:11px}
+
+/* 自然和弦用普通房玩法控件，只调房间详情里的尺寸，不影响牌桌。 */
+.party-detail-hm .hm-room-options { margin: 12px 0; }
+.party-shell .party-detail-hm .hm-room-options button { box-shadow: none; }
+.party-shell .party-detail-hm .hm-x-spirit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #ecddb5; }
+.party-shell .party-detail-hm .hm-x-spirit button { min-height: 44px; min-width: 52px; background: #302d24; }
+.party-shell .party-detail-hm .hm-x-spirit button[aria-pressed=true] { border-color: #d5c58e; background: #5d6044; color: #ffedbd; }
+.party-detail-hm .hm-room-options-error { color: #ffc19d; }
+@media (max-width: 600px) {
+  .party-detail-hm > .party-cover { max-height: 140px; }
+}
+
+/* 对局中的房间提示（某某加入/离开）浮在画面上，不占位置，避免把游戏画面往下挤（自然和弦横屏手牌叠到展示区） */
+.party-shell.in-game > .party-toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:1500;margin:0;transform:translateX(-50%);pointer-events:none;animation:party-fade .25s ease-out both}

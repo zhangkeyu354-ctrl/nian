@@ -14,6 +14,8 @@ export function music(enabled: boolean) {
 }
 export function cue(name: string) {
   if (!soundOn()) return;
+  // 没有单独音效文件的动作借用现成的（保护区领取用「完成」声）
+  if (name === "sanctuary") name = "complete";
   const file = files[name];
   const audio = new Audio(file ? `/assets/cc0/sfx/${file}.mp3` : `/assets/hm/sfx/${name}.wav`);
   audio.volume = name === "tick" ? .05 : .16;

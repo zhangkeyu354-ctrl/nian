@@ -10,6 +10,8 @@ import { useRoomDissolve } from "./RoomDissolve.tsx";
 import { coverSrcAt, useCoverImage } from "./cover-loader.ts";
 import { CA_EXPANSION_MAX, CA_LIMITS } from "../../../packages/shared/src/ca-protocol.ts";
 import type { CaConfig } from "../../../packages/shared/src/ca/types.ts";
+import type { HmConfig } from "../../../packages/shared/src/hm/engine.ts";
+import { BoardPicker, HM_DEFAULT_CONFIG, ModulePicker, SpiritPicker } from "./hm/HmRoomSettings.tsx";
 import { CA_DEFAULT_CONFIG, CaRoomSettings, caMinimumFor, caSeatsFor } from "./ca/CaRoomSettings.tsx";
 import { micFailureHint, requestPartyMic, type MicIntent } from "./voice/party-mic-intent.ts";
 import { PartyPicker, type PickerMemory } from "./PartyPicker.tsx";
@@ -169,6 +171,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [selected, setSelected] = useState<string | null>(null), [addBots, setAddBots] = useState(false);
   const [caSettings, setCaSettings] = useState<CaConfig>(CA_DEFAULT_CONFIG);
   const [caLaunchError, setCaLaunchError] = useState("");
+  const [hmSettings, setHmSettings] = useState<HmConfig>(HM_DEFAULT_CONFIG);
+  const [hmLaunchError, setHmLaunchError] = useState("");
+  const changeHmSettings = (patch: Partial<HmConfig>) => {
+    setHmSettings(current => ({ ...current, ...patch }));
+    setHmLaunchError("");
+  };
   const [entryGate, setEntryGate] = useState<EntryGate | null>(null);
   const [entryBusy, setEntryBusy] = useState(false);
   const entryChoice = useRef<{ target: string; mode: Snapshot["mode"]; modeVersion?: number } | null>(null);
@@ -571,12 +579,14 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     starting.current = true; setStartPending(true);
     let bots = addBots ? Math.max(0, game.min - onlineCount) : 0;
     if (game.game === "dbd") bots = onlineCount === 1 && addBots ? 4 : 0;
-    const ca = game.game === "ca";
+    const ca = game.game === "ca", hm = game.game === "hm";
     if (ca) setCaLaunchError("");
-    try { const answer = await request("party:start", { code, token, game: game.game, addBots: bots, ...(ca ? { settings: caSettings } : {}) });
+    if (hm) setHmLaunchError("");
+    const settings = ca ? caSettings : hm ? hmSettings : undefined;
+    try { const answer = await request("party:start", { code, token, game: game.game, addBots: bots, ...(settings ? { settings } : {}) });
       if (!answer.ok) {
         const failed = answer.error ?? "不能开始这款游戏";
-        if (ca) setCaLaunchError(failed); else setError(failed);
+        if (ca) setCaLaunchError(failed); else if (hm) setHmLaunchError(failed); else setError(failed);
       }
       else { setSelected(game.game); setError(""); }
     } finally { starting.current = false; setStartPending(false); }
@@ -594,6 +604,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const closeVoice = () => { if (voiceClosing) return; setVoiceClosing(true); window.setTimeout(() => { setVoiceOpen(false); setVoiceClosing(false); }, 220); };
   const selectGame = (game: GameInfo) => {
     if (game.game === "ca") { setCaSettings(CA_DEFAULT_CONFIG); setCaLaunchError(""); }
+    if (game.game === "hm") { setHmSettings(HM_DEFAULT_CONFIG); setHmLaunchError(""); }
     setSelected(game.game); setAddBots(canFillWithBots(game,onlineCount)); void request("party:looking", { code, token, game: game.game });
   };
   const closeGame = () => { setSelected(null); void request("party:looking", { code, token, game: null }); };
@@ -635,6 +646,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const selectedInfo = snapshot?.games.find(g => g.game === selected);
   const selectedHall = GAMES.find(g => g.id === (selected === "cs" ? "crime-scene" : selected));
   const caSelected = selectedInfo?.game === "ca";
+  const hmSelected = selectedInfo?.game === "hm";
   const caExpansionReady = caSelected && selectedInfo.max >= CA_EXPANSION_MAX;
   const selectedSeats = caSelected ? caSeatsFor(caSettings) : selectedInfo?.max;
   const caBoarding = Math.min(onlineCount, caSeatsFor(caSettings));
@@ -786,11 +798,16 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     ) : <main className="party-lobby feel-phase-in">
       <div className="party-intro"><div className="party-intro-top"><span className="party-eyebrow">再来一局 · 房间</span><span className="party-visibility">{snapshot.publicRoom ? "公开" : "私密"} · {snapshot.mode === "voice" ? "语音房" : "文字房"}</span></div><h1>房间 · <button className="party-intro-code" onClick={copyCode} title="复制房间号">{code}</button></h1><p>{onlineCount} 人在线 · {host ? "选择游戏，大家直接入座" : "等房主选游戏"}{snapshot.description ? ` · ${snapshot.description}` : ""}</p><div className="party-seat-strip" aria-label={voiceMode === "voice" ? "座位与语音状态" : "座位"}>{Array.from({ length: Math.max(4, ...snapshot.members.map(m => m.seat + 1)) }, (_, i) => { const m = snapshot.members.find(p => p.seat === i); return m ? <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} onTap={() => setCardFor(m.id)} /> : <button key={"empty" + i} className="party-empty-seat" onClick={() => void moveSeat(i)} aria-label={`换到 ${i + 1} 号空座位`}><Icon name="plus" size={16} /></button>; })}</div><p className="party-seat-hint">点空位直接换座；点朋友头像可以请求交换座位</p><div className="party-invite"><button className={copied ? "copied" : ""} onClick={copy}><span className="party-flip" key={copied ? "y" : "n"}><Icon name={copied ? "check" : "link"} />{copied ? "已复制，去群里粘贴" : wechat ? "复制后发到群里" : "复制邀请链接"}</span></button><button onClick={() => setQrOpen(true)}><Icon name="qr" />二维码</button></div>{host && <button className="party-settings-toggle" onClick={openSettings} aria-expanded={settingsOpen}>房间设置 <span aria-hidden="true">⌄</span></button>}</div>
       <PartyPicker memory={pickerMemory.current} games={snapshot.games} onlineCount={onlineCount} host={host} selected={selected} looking={looking} onSelect={selectGame} cover={(id,eager)=><PartyCover game={id} eager={eager}/>} />
-      {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className={"party-detail" + (caSelected ? " party-detail-ca" : "")} role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{caSelected?caMinimumFor(caSettings):selectedInfo.min}–{selectedSeats} 人 · {selectedHall?.tag ?? "聚会游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{caSelected && <>
+      {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className={"party-detail" + (caSelected ? " party-detail-ca" : hmSelected ? " party-detail-hm" : "")} role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{caSelected?caMinimumFor(caSettings):selectedInfo.min}–{selectedSeats} 人 · {selectedHall?.tag ?? "聚会游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{caSelected && <>
         <CaRoomSettings value={caSettings} change={value=>{setCaSettings(value);setCaLaunchError("")}} disabled={startPending}
           expansionReady={caExpansionReady} expansionWildlifeReady />
         {caLaunchError && <p className="ca-rs-note" role="alert">{caLaunchError}</p>}
-      </>}{!caSelected && canFillWithBots(selectedInfo, onlineCount) && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}{onlineCount < selectedInfo.min && !(canFillWithBots(selectedInfo, onlineCount) && addBots) && <p className="party-short-note"><Icon name="users" size={16} />现在 {onlineCount} 人，还差 {selectedInfo.min - onlineCount} 人。可以先进游戏房间等人：之后进房间的朋友会自动坐进来，人齐了在游戏里点开始。</p>}{caSelected ? <div className="ca-party-boarding">
+      </>}{hmSelected && <div className="hm-room-options" role="group" aria-label="自然和弦玩法设置">
+        <BoardPicker config={hmSettings} locked={startPending} onSide={side => changeHmSettings({ side })} />
+        <SpiritPicker config={hmSettings} locked={startPending} onChange={spirits => changeHmSettings({ spirits })} />
+        <ModulePicker config={hmSettings} host pending={startPending} onChange={(key, value) => changeHmSettings({ [key]: value })} />
+        {hmLaunchError && <p className="hm-room-options-error" role="alert">{hmLaunchError}</p>}
+      </div>}{!caSelected && canFillWithBots(selectedInfo, onlineCount) && <label className="party-bots-option"><input type="checkbox" checked={addBots} onChange={e => setAddBots(e.target.checked)} />用人机补位</label>}{onlineCount < selectedInfo.min && !(canFillWithBots(selectedInfo, onlineCount) && addBots) && <p className="party-short-note"><Icon name="users" size={16} />现在 {onlineCount} 人，还差 {selectedInfo.min - onlineCount} 人。可以先进游戏房间等人：之后进房间的朋友会自动坐进来，人齐了在游戏里点开始。</p>}{caSelected ? <div className="ca-party-boarding">
         <p data-ca-party-capacity aria-live="polite"><b>{caBoarding} 人入桌{caStandby>0?` · ${caStandby} 人候场`:""}</b>
           <small>{!partyConnected?"正在连接入房间":caStandby>0&&caExpansionReady&&selectedSeats===CA_LIMITS.max?"改用扩展地块可开到 6 席":caBoarding<caMinimumFor(caSettings)?"快速局至少两席，可进桌等人或加搭档":"进桌后，房主再点开始"}</small></p>
         <button className="party-start-button" disabled={startPending || !partyConnected || caBoarding===0} onClick={() => void start(selectedInfo)}>{startPending?"正在安排座位…":"进入候场"} <span aria-hidden="true">→</span></button>

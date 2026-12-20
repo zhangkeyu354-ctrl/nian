@@ -227,7 +227,12 @@ function scoringCells(p: HmPlayer, side: HmSide): Record<string, Set<number>> {
     spirit:spiritCells(p,side,adjacent,is,groups),
     sanctuaries:new Set((p.sanctuaries??[]).flatMap(t=>t.complete&&t.cell!=null?[t.cell]:[])),
     sprites:new Set(all.filter(i=>p.sprites?.[i]!=null)),
-    trex:new Set(all.filter(i=>p.cube[i]===42)),
+    // 霸王龙：从霸王龙所在格出发，连着有动物的格子都亮（与 scorePlayer 同一走法）
+    trex:(()=>{const start=p.cube.indexOf(42);if(start<0)return new Set<number>();
+      const has=(i:number)=>(p.cube[i]!=null&&p.cube[i]!==42&&!card(p.cube[i]!).spirit&&!isSprite(p.cube[i]!))||(p.sanctuaries??[]).some(t=>t.cell===i&&t.cubes.length>0);
+      const seen=new Set([start]),q=[start];
+      for(let k=0;k<q.length;k++)for(const n of adjacent[q[k]])if(!seen.has(n)&&has(n)){seen.add(n);q.push(n);}
+      return seen;})(),
   };
 }
 type ScoreKey="trees"|"mountains"|"fields"|"buildings"|"water"|"animals"|"spirit"|"sanctuaries"|"sprites"|"trex";

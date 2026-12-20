@@ -1,42 +1,14 @@
 import React from "react";
 import {
-  SANCTUARIES, card, isSprite, type HmConfig, type HmPlayer, type HmSide,
+  SANCTUARIES, card, isSprite, type HmPlayer,
 } from "../../../../packages/shared/src/hm/engine.ts";
 import { Stack, Defs, TOP } from "./tokens.tsx";
 
-export const EXPANSIONS = [
-  ["pulse", "律动", "加入 10 张可以镜像摆放的动物卡。"],
-  ["trex", "霸王龙", "把霸王龙加入自然之灵牌组，和其他自然之灵一起抽选。"],
-  ["sanctuaries", "保护区", "挑一块保护区，照着图样层层搭起。"],
-  ["sprites", "精灵卡", "两枚紫色方块，可以与动物同住一格。"],
-] as const;
-const SIDES = { A: "河流", B: "岛屿", C: "中间有洞", D: "有干旱格" } as const;
+import { EXPANSIONS, type ExpansionSettings } from "./HmRoomSettings.tsx";
 const COLOR = ["", "蓝", "灰", "棕", "绿", "黄", "红"];
-type Flag = typeof EXPANSIONS[number][0];
-export type ExpansionSettings = Pick<HmConfig, "side"> & Partial<Pick<HmConfig, Flag | "spirits">>;
+
 export function hasExpansion(c: ExpansionSettings) {
   return c.side === "C" || c.side === "D" || EXPANSIONS.some(([key]) => c[key]);
-}
-export function BoardPicker({ config, locked, onSide }: {
-  config: ExpansionSettings; locked: boolean; onSide: (side: HmSide) => void;
-}) {
-  return <fieldset className="hm-x-settings"><legend>个人版图</legend>
-    <div className="hm-x-sides">{(Object.keys(SIDES) as HmSide[]).map(id =>
-      <button type="button" key={id} className="hm-x-side" disabled={locked} aria-pressed={config.side === id}
-        onClick={() => onSide(id)}><b>{id} 面</b><small>{SIDES[id]}</small></button>
-    )}</div></fieldset>;
-}
-export function ModulePicker({ config, host, pending, onChange }: {
-  config: ExpansionSettings; host: boolean; pending: boolean; onChange: (k: Flag, value: boolean) => void;
-}) {
-  return <fieldset className="hm-x-settings"><legend>扩展</legend>
-    {!host && <p className="hm-x-muted">本局由房主设置</p>}
-    <div className="hm-x-module-list">{EXPANSIONS.map(([key, name, text]) => (
-      <button type="button" className="hm-x-module" key={key} role="switch" aria-checked={!!config[key]}
-        aria-label={name} disabled={!host || pending} onClick={() => onChange(key, !config[key])}>
-        <span><b>{name}</b><small>{text}</small></span><span className="hm-x-switch">{config[key] ? "开" : "关"}</span>
-      </button>
-    ))}</div></fieldset>;
 }
 export function ExpansionRules({ config }: { config?: ExpansionSettings }) {
   if (!config || !hasExpansion(config)) return null;

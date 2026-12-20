@@ -3,17 +3,17 @@
 .hm-x-settings legend { padding:0 6px; font-weight:750; color:#ecddb5; }
 .hm-x-sides,.hm-x-module-list { display:grid; gap:6px; }
 .hm-x-sides { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.hm-root .hm-x-side,.hm-root .hm-x-module,.hm-x-market-tabs button { font:inherit; color:inherit; min-height:44px; cursor:pointer; }
-.hm-root .hm-x-side,.hm-root .hm-x-module { background:#fff9df0a; border:1px solid #c6ba9d36; border-radius:9px; }
-.hm-root .hm-x-side { padding:6px 2px; color:#eadfc9; }
+:is(.hm-root,.party-detail-hm .hm-room-options) .hm-x-side,:is(.hm-root,.party-detail-hm .hm-room-options) .hm-x-module,.hm-x-market-tabs button { font:inherit; color:inherit; min-height:44px; cursor:pointer; }
+:is(.hm-root,.party-detail-hm .hm-room-options) .hm-x-side,:is(.hm-root,.party-detail-hm .hm-room-options) .hm-x-module { background:#fff9df0a; border:1px solid #c6ba9d36; border-radius:9px; }
+:is(.hm-root,.party-detail-hm .hm-room-options) .hm-x-side { padding:6px 2px; color:#eadfc9; }
 .hm-x-side b,.hm-x-side small,.hm-x-module b,.hm-x-module small { display:block; }
 .hm-x-side small,.hm-x-module small,.hm-x-muted { color:#c8c2ad; font-size:12px; line-height:1.45; }
-.hm-root .hm-x-side[aria-pressed="true"] { border-color:#e8d9a6; color:#ffedbd; background:#5d6044; }
-.hm-root .hm-x-module { display:flex; justify-content:space-between; align-items:center; text-align:left; padding:8px 12px; }
+:is(.hm-root,.party-detail-hm .hm-room-options) .hm-x-side[aria-pressed="true"] { border-color:#e8d9a6; color:#ffedbd; background:#5d6044; }
+:is(.hm-root,.party-detail-hm .hm-room-options) .hm-x-module { display:flex; justify-content:space-between; align-items:center; text-align:left; padding:8px 12px; }
 .hm-x-module b { color:#f3e9d4; font-size:14px; }
 .hm-x-switch { flex:none; display:grid; place-items:center; margin-left:8px; width:32px; height:24px; border:1px solid #999584; border-radius:12px; color:#ccc5af; font-size:12px; }
 .hm-x-module[aria-checked="true"] .hm-x-switch { background:#ced8a4; color:#29301e; border-color:#dce2c5; font-weight:750; }
-.hm-root .hm-x-settings :disabled { opacity:1; cursor:default; }
+:is(.hm-root,.party-detail-hm .hm-room-options) .hm-x-settings :disabled { opacity:1; cursor:default; }
 .hm-x-settings button:focus-visible,.hm-x-market-tabs button:focus-visible { outline:3px solid #efce72; outline-offset:2px; }
 .hm-x-rules h3 { color:#67563c; }.hm-x-rules p { margin:.6em 0; }
 .hm-card .hm-x-placeholder { background:linear-gradient(155deg,var(--band2) -10%,var(--band) 55%,#3d392e); }
@@ -68,4 +68,11 @@
   .hm-with-expansions .hm-x-market { grid-template-columns:64px repeat(5,minmax(0,1fr)); }
   .hm-with-expansions .hm-x-market-tabs { grid-column:1; grid-row:1; flex-direction:column; justify-content:center; }
   .hm-with-expansions .hm-x-market-tabs button { padding:0 3px; }
+}
+
+/* 手机竖屏：供应区切换按钮单独占一整行，放在卡上方，不再被挤成竖条裁掉 */
+@media (orientation:portrait) and (max-width:899px) {
+  .hm-root .hm-table > .hm-display.hm-x-market { flex-wrap:wrap; }
+  .hm-root .hm-table > .hm-display.hm-x-market > .hm-x-market-tabs { flex:0 0 100%; order:-1; flex-direction:row; }
+  .hm-root .hm-table > .hm-display.hm-x-market > .hm-x-market-tabs button { flex:1; min-height:32px; padding:0 8px; white-space:nowrap; }
 }
