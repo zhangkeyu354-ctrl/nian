@@ -93,13 +93,24 @@ function Scene({ id }: { id: number }) {
   );
 }
 
+/** 卡牌立体感：指针移过时卡面随位置微微倾斜，并有一道反光跟着走。 */
+function tilt(e: React.PointerEvent<HTMLButtonElement>) {
+  if (e.pointerType === "touch") return;
+  const el = e.currentTarget, r = el.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
+  el.style.setProperty("--ry", `${(px * 14).toFixed(1)}deg`); el.style.setProperty("--rx", `${(-py * 12).toFixed(1)}deg`);
+  el.style.setProperty("--gx", `${((px + .5) * 100).toFixed(0)}%`); el.style.setProperty("--gy", `${((py + .5) * 100).toFixed(0)}%`);
+  el.classList.add("tilting");
+}
+function untilt(e: React.PointerEvent<HTMLButtonElement>) { const el = e.currentTarget; el.classList.remove("tilting"); el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); }
+
 export function Card({ id, placed = 0, onClick, active, mini, hint, lit, label }: {
   id: number; placed?: number; onClick?: () => void; active?: boolean; mini?: boolean; hint?: string; lit?: boolean; label?: string;
 }) {
   const c = HM_CARDS[id], band = TOP[cubeColor(id)];
   return (
     <button className={`hm-card${c.spirit ? " spirit" : ""}${active ? " active" : ""}${mini ? " mini" : ""}${lit ? " lit" : ""}`}
-      onClick={onClick} disabled={!onClick} data-card={id} aria-label={label ?? `${c.zh}${c.spirit ? "（自然之灵）" : ""}`}
+      onPointerMove={tilt} onPointerLeave={untilt} onClick={onClick} disabled={!onClick} data-card={id} aria-label={label ?? `${c.zh}${c.spirit ? "（自然之灵）" : ""}`}
       style={{ ["--band" as string]: band[1], ["--band2" as string]: band[0] }}>
       <Scene id={id} />
       <span className="hm-strip">
