@@ -39,14 +39,17 @@ export function mountArthur(root){
   function release(){press=null;clearTimeout(releaseTimer);if(repaintQueued){repaintQueued=false;paint()}}
   function pressEnd(e){if(!press||press.id!==e.pointerId)return;clearTimeout(releaseTimer);releaseTimer=setTimeout(release,100);}
   function pressCancel(e){if(press?.id===e.pointerId)release()}
-  function commitPress(e){if(!press)return;const invalid=press.sig!==signature()||props.connected===false;press=null;clearTimeout(releaseTimer);if(invalid){e.preventDefault();e.stopImmediatePropagation();repaintQueued=false;paint();return;}queueMicrotask(()=>{if(repaintQueued&&!press){repaintQueued=false;paint()}})}
+  function commitPress(e){if(!press)return;const local=!q()&&['role','rules','history','close','unseal','logRow','skipFinale'].includes(press.el.dataset.act);const invalid=!local&&(press.sig!==signature()||props.connected===false);press=null;clearTimeout(releaseTimer);if(invalid){e.preventDefault();e.stopImmediatePropagation();repaintQueued=false;paint();return;}queueMicrotask(()=>{if(repaintQueued&&!press){repaintQueued=false;paint()}})}
   root.addEventListener('pointerdown',pressStart,true);window.addEventListener('pointerup',pressEnd,true);window.addEventListener('pointercancel',pressCancel,true);window.addEventListener('blur',release);root.addEventListener('click',commitPress,true);
   const q=()=>v?.mode==='quest',me=()=>v.me,seatName=i=>v.players?.[i]?.name||'未知席位',label=(i)=>noz(i)+' 席 · '+seatName(i);
   const eligible=i=>(v.eligible||[]).includes(i);
   const amLeader=()=>v.leader===me();const submitted=()=>v.submitted?.includes(me());
   const hasAction=()=> !submitted() && me()>=0 && props.connected!==false && !props.pending&&!busy&&!(q()&&questPending);
   const isTargetPhase=()=>['assassinate','lady','questAmulet','amulet','questLeader','chooseLeader','lastChance','questLastChance','questFinal','finalQuest','questHunt','hunt','magic','succession','investigate','hq','huntStep','lastChancePoint','finalPoint'].includes(v.phase);
-  const feedback=s=>{notice=s;clearTimeout(msgTimer);paint();msgTimer=setTimeout(()=>{notice='';paint()},2400);};
+  let decisionError='', outro='', finaleTimer=0;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const feedback=s=>{notice=s;clearTimeout(msgTimer);paint();msgTimer=setTimeout(()=>{notice='';paint()},q()?2400:4000);};
+  const canCommit=()=>q()||hasAction();
   const currentBallot=()=>{const a=v.votesHistory||[];return [...a].reverse().find(x=>x.mission===v.mission&&x.attempt===v.attempt)||null;};
   const currentMission=()=>[...(v.missions||[])].reverse().find(x=>x.mission===v.mission)||null;
   const signature=()=>[v.mode,v.phase,v.mission,v.attempt,v.leader,v.me,v.submitted?.includes(v.me),v.winner].join('|');
@@ -56,13 +59,24 @@ export function mountArthur(root){
     if(q()&&questPending&&k!==questPending.scope){questPending=null;clearTimeout(questTimeout);questFocus=true;screen='';roleHidden=true;}
     if(q()&&k!==roundKey)questFailure='';
     if(q()&&questFocus&&next.connected===false)questFocus=false;
-    if(prev?.phase!==v.phase)cleanupFlight();if(k!==roundKey){const first=!roundKey;animPhase=prev?.phase!==undefined&&prev.phase!==v.phase&&(!q()||(wasOnline&&next.connected!==false&&!document.hidden))?v.phase:'';stamped=-1;roundKey=k; draft=[];selected=null;magic=null;vote=null;form={};busy=false;pendingSig='';clearTimeout(watchdog);notice='';
+    if(prev?.phase!==v.phase)cleanupFlight();if(k!==roundKey){const first=!roundKey;animPhase=prev?.phase!==undefined&&prev.phase!==v.phase&&wasOnline&&next.connected!==false&&!document.hidden?v.phase:'';stamped=-1;roundKey=k; draft=[];selected=null;magic=null;vote=null;form={};busy=false;pendingSig='';clearTimeout(watchdog);notice='';
       if(prev?.me!==v.me||!prev||prev.mode!==v.mode){screen='';roleHidden=true}
-      if(!first&&prev?.phase!==v.phase&&['review','ballot','target','questForm','magicPick'].includes(screen))screen='';
+      if(!first&&prev?.phase!==v.phase&&['review','ballot','target','questForm','magicPick'].includes(screen)){screen='';returnFocus=null;}if(!q())decisionError='';
     }
-    if(props.error && props.error!==priorError){busy=false;pendingSig='';clearTimeout(watchdog)}priorError=props.error;
+    if(!q()&&prev?.phase!==v.phase){
+      clearTimeout(finaleTimer);finaleTimer=0;outro='';
+      if(v.phase==='finished'&&animPhase==='finished'&&!reduced.matches){
+        if(Number.isInteger(v.assassinationTarget)&&v.players[v.assassinationTarget]){
+          outro='strike';
+        }else outro='chronicle';
+      }
+    }
+    if((q()||!busy)&&props.error && props.error!==priorError){busy=false;pendingSig='';clearTimeout(watchdog)}priorError=props.error;
     paint();
   }let priorError;
+  function unfoldFinale(){clearTimeout(finaleTimer);finaleTimer=0;if(v?.phase!=='finished')return;outro='chronicle';paint();}
+  function quietFinale(){clearTimeout(finaleTimer);finaleTimer=0;const active=!!outro;outro='';cleanupFlight();if(active){animPhase='';const stage=root.querySelector('.av5');if(stage)stage.dataset.motion='';paint();}}
+  const reduceChanged=()=>{if(reduced.matches&&!q())quietFinale()};reduced.addEventListener('change',reduceChanged);
   function palmCard(good,mode,sealed=false){
     const task=mode==='mission',label=sealed?'已封存':task?good?'任务成功':'任务失败':good?'赞成':'反对';
     return '<span class="ar-palm '+(task?'mission':'council')+' '+(sealed?'locked':good?'yes':'no')+'" aria-hidden="true"><i>'+icon(sealed?'seal':task?good?'flag':'cross':good?'tick':'cross',18)+'</i><small>'+esc(label)+'</small></span>';
@@ -122,13 +136,14 @@ export function mountArthur(root){
     if(v.phase==='vote'&&!submitted())return `<div class="ar-pair">${button('chooseYes',palmCard(true,'vote'),'vote-yes ar-palm-button',blocked,'aria-label="赞成"')}${button('chooseNo',palmCard(false,'vote'),'vote-no ar-palm-button',blocked,'aria-label="反对"')}</div>`;
     if(v.phase==='mission'&&v.team.includes(me())&&!submitted())return `<div class="ar-pair">${button('missionGood',palmCard(true,'mission'),'vote-yes ar-palm-button',blocked||(q()&&v.quest?.canSucceed===false),'aria-label="任务成功"')}${v.private?.canFail?button('missionBad',palmCard(false,'mission'),'vote-no ar-palm-button',blocked,'aria-label="任务失败"'):''}</div>`;
     if(v.phase==='vote'||v.phase==='mission')return `<div><b>${submitted()?'已密封提交':v.phase==='mission'?'远征进行中':'等待全桌'}</b><span>${v.submitted?.length||0} / ${v.phase==='vote'?v.players.length:v.team.length} 人已提交</span></div><i class="ar-wait">${submitted()?palmCard(true,v.phase,true):icon('seal',23)}</i>`;
-    if(v.phase==='finished')return props.onRematch?actionButton('rematch','同一批人再来',blocked):q()?'<div><b>战报已归档</b><span>可返回房间，或查看这局的远征回顾。</span></div>':'<b>本局已结束</b>';
+    if(v.phase==='finished')return props.onRematch?actionButton('rematch','同一批人再来',q()?blocked:false):q()?'<div><b>战报已归档</b><span>可返回房间，或查看这局的远征回顾。</span></div>':'<div><b>本局已结束</b><span>房主可以发起再来一局。</span></div>';
     if(['voteResult','missionResult','final-discussion'].includes(v.phase)){if(!eligible(me())||submitted())return '<div><b>已确认</b><span>等待其他席位看完，自动继续</span></div>';return actionButton('next',v.phase==='voteResult'?'确认表决结果':v.phase==='final-discussion'?'已讨论完毕':'合上战报',blocked);}
     if(['handoff','amulet','accuse','adjust','hunt','huntChoice'].includes(v.phase)){
       const eligibleQ=v.eligible?.length&&!submitted()&&!blocked;
       if(eligibleQ){let prompt={handoff:'交付领袖印',amulet:'使用护身符',accuse:'填写两席指认',adjust:'审阅指认',hunt:'指认两位角色',huntChoice:'决定是否猎杀'}[v.phase];return actionButton('questForm',prompt);}
       return '<div><b>'+ (submitted()?'选择已封签':'等待下一步')+'</b><span>不会显示未公开的个人选择</span></div>'; }
-    if(selectableTargets())return `<div class="ar-count"><b>${selected===null?'尚未选择':noz(selected)+' 席'}</b><span>点席位后可改选</span></div>${actionButton('targetReview','核对选择',blocked||selected==null)}`;
+    if(!q()&&['assassinate','lady'].includes(v.phase)&&!selectableTargets())return '<div><b>'+ (v.phase==='assassinate'?'等待刺客指认':'等待湖中仙女的持有者查验')+'</b><span>这一步无需你操作。</span></div>';
+    if(selectableTargets())return `<div class="ar-count"><b>${selected===null?'尚未选择':noz(selected)+' 席'}</b><span>点席位后可改选</span></div>${actionButton('targetReview',!q()&&v.phase==='assassinate'&&selected!=null?'核对 '+label(selected):'核对选择',blocked||selected==null)}`;
     const custom=v.availableActions||[];if(custom.length)return custom.map((a,i)=>button('custom:'+i,esc(a.label),'primary',blocked)).join('');
     return '<div><b>等待当事人行动</b><span>下一阶段会自动更新</span></div>';}
   function marchingOrder(){if(v.phase==='finished'){const ms=v.missions||[],wins=ms.filter(x=>x.success).length,ownSide=v.private?.side;return '<div class="ar-epilogue"><div><span>本局终章 · 我的席位</span><b>'+esc(ownSide==='good'?'正义阵营':ownSide==='evil'?'邪恶阵营':'旁观')+' · '+esc(ownSide===v.winner?'获胜':'落败')+'</b></div><i>远征 <strong>'+wins+'胜</strong> / '+(ms.length-wins)+'败</i></div>';}
@@ -152,12 +167,13 @@ export function mountArthur(root){
     return rounds.length?'<ol class="qe-history">'+rounds.map(m=>'<li><i>'+icon(m.success?'flag':'cross',19)+'</i><div><b>第 '+noz(m.mission-1)+' 程 · '+(m.success?'远征成功':'远征失败')+'</b><small>'+esc(m.team.map(seatName).join('、'))+' · '+m.fails+' 张失败</small></div></li>').join('')+'</ol>':'<p>远征完成后会在这里归档。不会记录各人的任务牌。</p>';
   }
   function layer(){if(!screen)return '';let title='',body='',foot='';
-    if(screen==='role'){title='我的密札';body=roleHidden?(q()?'<div class="qe-envelope" aria-hidden="true"><i>'+icon('seal',26)+'</i></div><p>身份和线索只对你可见。请确认身旁无人旁观。</p>':'<p>身份和线索只对你可见。请确认身旁无人旁观。</p>'):`<div class="ar-role">${crest(me()<0?0:me())}<strong>${esc(role(v.private?.role))}</strong><b>${v.private?.side==='evil'?'邪恶阵营':v.private?.side==='good'?'正义阵营':'旁观席'}</b></div><p class="ar-private-tip">${esc(roleBrief())}</p>${(v.private?.knowledge||[]).map(x=>`<p>${esc(label(x.seat))}：${esc(x.label)}</p>`).join('')||'<p>你没有额外的身份线索。</p>'}`;foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'收好密札','primary');}
+    if(screen==='role'&&!q()){title='我的密札';body=roleHidden?'<div class="lake-dossier sealed"><span aria-hidden="true">'+icon('seal',28)+'</span><p>这封密札只属于你的席位。<br>确认旁边没人看，再拆封。</p></div>':'<div class="lake-dossier opened"><div class="lake-role-main">'+lakeFace(me())+'<div><small>'+noz(me())+' 席 · '+esc(seatName(me()))+'</small><strong>'+esc(role(v.private?.role))+'</strong><b>'+(v.private?.side==='evil'?'邪恶阵营':'正义阵营')+'</b></div></div><p>'+esc(roleBrief())+'</p><section class="lake-clues"><h4>仅你能看到的线索</h4>'+((v.private?.knowledge||[]).map(x=>'<span><b>'+esc(label(x.seat))+'</b> · '+esc(x.label)+'</span>').join('')||'<span>你没有额外线索。</span>')+'</section></div>';foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'收好密札','primary');}
+    else if(screen==='role'){title='我的密札';body=roleHidden?(q()?'<div class="qe-envelope" aria-hidden="true"><i>'+icon('seal',26)+'</i></div><p>身份和线索只对你可见。请确认身旁无人旁观。</p>':'<p>身份和线索只对你可见。请确认身旁无人旁观。</p>'):`<div class="ar-role">${crest(me()<0?0:me())}<strong>${esc(role(v.private?.role))}</strong><b>${v.private?.side==='evil'?'邪恶阵营':v.private?.side==='good'?'正义阵营':'旁观席'}</b></div><p class="ar-private-tip">${esc(roleBrief())}</p>${(v.private?.knowledge||[]).map(x=>`<p>${esc(label(x.seat))}：${esc(x.label)}</p>`).join('')||'<p>你没有额外的身份线索。</p>'}`;foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'收好密札','primary');}
     if(screen==='history'){title=q()?'远征战报':'议事纪要';body=q()?questHistory():ledger();foot=button('close','回到座席','primary');}
     if(screen==='rules'){title=q()?'亚瑟传奇 · 桌边指南':'阿瓦隆 · 桌边指南';body=q()?'<p><b>指派，不表决。</b> 队长选定本轮的队员和魔法标记持有人，随后直接执行任务。</p><p><b>秘密出牌。</b> 你可出的牌由身份和标记决定。公开战报没有出牌人的姓名。</p><p><b>最终任务。</b> 按本桌规则与身份提示分别行动，不是刺杀梅林。</p>':'<p><b>组队。</b> 队长选出当轮人数的队员，全员秘密投票，超过半数赞成才出征。平票也算否决。</p><p><b>出征。</b> 队员匿名出任务牌，正义方只能成功。七人及以上的第四次任务需要两张失败牌，其余通常为一张。</p><p><b>争夺胜利。</b> 三次任务失败，或同一轮五次提案遭否决，邪恶获胜。三次任务成功后，刺客还有一次指认梅林的机会。</p>';foot=button('close','回到座席','primary');}
     if(screen==='magicPick'){title='授予魔法标记';body='<p>将魔法标记交给本轮的一位队员。自己随队时也可以选自己。</p>'+'<div class="qe-magic-seals">'+draft.map(i=>button('magic:'+i,'<span class="qe-magic-stamp">'+crest(i)+'</span><span><b>'+esc(label(i))+'</b><small>授予此席</small></span>',i===magic?'chosen':'')).join('')+'</div>';foot=button('close','返回组队','primary');}
-    if(screen==='review'){title=q()?'签发远征令':'提交这支队伍？';body=`<p>${q()?'直接派出以下队员，不进行组队投票。':'提交后全桌将同时表决。'}</p><div class="ar-review">${draft.map(i=>`<div>${q()?crest(i):lakeFace(i)}<b>${esc(label(i))}</b>${i===magic?'<i>魔法</i>':''}</div>`).join('')}</div>`;foot=button('close','返回修改','')+button('submitTeam',q()?'确认指派':'提交提案','primary');}
-    if(screen==='ballot'){const mis=v.phase==='mission';title=mis?'密封任务牌？':'封存本人的选票？';body=`<p>${mis?'任务牌会混入牌堆，不能追溯到个人。':'投票结束后，选择会随全桌一起公开。'}</p><div class="ar-palm-preview"><span class="ar-palm-back ${mis?'mission':'council'}" aria-hidden="true">${icon(mis?'flag':'seal',36)}</span>${palmCard(mis?!vote:vote,mis?'mission':'vote')}<strong class="ar-sr">${mis?(vote?'任务失败':'任务成功'):(vote?'赞成':'反对')}</strong></div>`;foot=button('close','重选','')+button('sendBallot','确认封签','primary');}
+    if(screen==='review'){title=q()?'签发远征令':'提交这支队伍？';body=`<p>${q()?'直接派出以下队员，不进行组队投票。':'提交后全桌将同时表决。'}</p><div class="ar-review">${draft.map(i=>`<div>${q()?crest(i):lakeFace(i)}<b>${esc(label(i))}</b>${i===magic?'<i>魔法</i>':''}</div>`).join('')}</div>`;foot=button('close','返回修改','')+button('submitTeam',q()?'确认指派':'提交提案','primary',!canCommit());}
+    if(screen==='ballot'){const mis=v.phase==='mission';title=mis?'密封任务牌？':'封存本人的选票？';body=`<p>${mis?'任务牌会混入牌堆，不能追溯到个人。':'投票结束后，选择会随全桌一起公开。'}</p><div class="ar-palm-preview"><span class="ar-palm-back ${mis?'mission':'council'}" aria-hidden="true">${icon(mis?'flag':'seal',36)}</span>${palmCard(mis?!vote:vote,mis?'mission':'vote')}<strong class="ar-sr">${mis?(vote?'任务失败':'任务成功'):(vote?'赞成':'反对')}</strong></div>`;foot=button('close','重选','')+button('sendBallot','确认封签','primary',!canCommit());}
     if(screen==='questForm'){
       const ph=v.phase, pool=v.eligible||[],all=v.players.map((_,i)=>i),ar=v.quest?.arrows||[],isArch=String(v.quest?.adjustRole||'').includes('大公');
       const seatOpts=(ls)=>ls.map(i=>[String(i),label(i)]),drop=(key,word,opts)=>'<label>'+esc(word)+'<select data-field="'+key+'"><option value="">请选择</option>'+opts.map(([value,t])=>'<option value="'+esc(value)+'" '+(form[key]===value?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
@@ -172,14 +188,15 @@ export function mountArthur(root){
       if(ph==='adjust'){title=isArch?'大公 · 改指':'公爵 · 收手';let hands=[];for(const i of pool)(ar[i]||[]).forEach((t,j)=>{if(t!=null)hands.push([i+':'+j,noz(i)+' 席的'+(j?'右':'左')+'手 → '+label(t)])});body=drop('fromhand','选哪一只手',hands);const [from,hand]=(form.fromhand||'').split(':').map(Number);if(isArch)body+=drop('to','改指哪一席',seatOpts(all.filter(i=>i!==from&&i!==ar[from]?.[hand])));ok=!!form.fromhand&&(!isArch||form.to!==undefined&&form.to!=='');skip=button('qSkip','保持不变');}
       foot=skip+button('close','返回')+(picker?.advance?button('qStep:b',picker.nextLabel,'primary',!picker.nextReady):button('qConfirm',picker?.confirm||'确认提交','primary',!ok));
     }
-    if(screen==='target'){title='确认人选？';body='<p>提交前还可以改选。</p><strong class="ar-answer">'+esc(label(selected))+'</strong>';foot=button('close','再选一次','')+button('sendTarget','确认选择','primary');}
+    if(screen==='target'){const assassin=!q()&&v.phase==='assassinate';title=assassin?'最终指认':'确认人选？';body=assassin?'<p>刺客只有这一次机会。提交后，全桌会看到你指认的席位。</p><div class="lake-target">'+lakeFace(selected)+'<strong class="ar-answer">'+esc(label(selected))+'</strong></div>':'<p>提交前还可以改选。</p><strong class="ar-answer">'+esc(label(selected))+'</strong>';foot=button('close','再选一次','')+button('sendTarget',assassin?'确定指认':'确认选择','primary',!canCommit());}
     if(q()&&questPending&&!['role','rules','history'].includes(screen)){
       title='房间确认中';body='<div class="qe-envelope qe-envelope-pending" aria-hidden="true"><i>'+icon('seal',26)+'</i></div><p class="qe-confirm-copy" role="status">'+esc(questPending.label)+'中…不必再点一次。</p>';foot=button('qHidePending','先回牌桌','');
     }else if(q()&&questFailure&&!['role','rules','history'].includes(screen)){
       body='<p class="qe-inline-error" role="alert">'+esc(questFailure)+'</p>'+body;
       if(props.connected===false)foot=foot.replace(/data-act="(submitTeam|sendBallot|qConfirm|qSkip)"/g,'data-act="$1" disabled');
     }
-    return `<dialog class="ar-native" role="dialog" aria-modal="true" aria-label="${cap(title)}"><section class="ar-modal"><header><h3>${cap(title)}</h3>${button('close',icon('close'),'icon','', 'aria-label="关闭"')}</header><div class="ar-body">${body}</div><footer>${foot}</footer></section></dialog>`;}
+    if(!q()&&['review','ballot','target'].includes(screen)){const err=props.connected===false?'连接暂断。恢复后可继续，房间没有代你提交。':decisionError;if(err)body+='<p class="lake-decision-error" role="alert">'+esc(err)+'</p>';}
+    return `<dialog class="ar-native" data-screen="${screen}" role="dialog" aria-modal="true" aria-label="${cap(title)}"><section class="ar-modal"><header><h3>${cap(title)}</h3>${button('close',icon('close'),'icon','', 'aria-label="关闭"')}</header><div class="ar-body">${body}</div><footer>${foot}</footer></section></dialog>`;}
   let layoutWatch, scrollFrame;
   const updateScrollHint=()=>{
     const pane=root.querySelector('.ar-grid'), hint=root.querySelector('.ar-scroll-hint');if(!pane||!hint)return;
@@ -194,7 +211,7 @@ export function mountArthur(root){
     if(typeof ResizeObserver!=='undefined'){layoutWatch=new ResizeObserver(updateScrollHint);layoutWatch.observe(frame);}
     updateScrollHint();
   };
-  function paint(){if(!v)return;if(press){repaintQueued=true;return;}repaintQueued=false;const {title,desc}=heading();const name=q()?'亚瑟传奇':'阿瓦隆';const caps=v.private?.side==='evil'?'邪恶方':'正义方';const phase=v.phase;const trackInNav=shortLandscape.matches&&!!root.closest('.arthur-live.embedded');const old=root.querySelector('.ar-body')?.scrollTop||0;const focus=root.contains(document.activeElement)?document.activeElement:null;const focusAct=focus?.dataset.act,focusSeat=focus?.dataset.seat;const m=currentMission();const stateGone=phase==='finished';const artState=stateGone?(v.winner==='good'?'good':'bad'):phase==='missionResult'&&m?(m.success?'good':'bad'):phase;const arrowLog=v.quest?.arrows?.length?'<div class="ar-logrow"><b>计入终局的指认</b><small>只计算正义方留下的指向。</small>'+v.quest.arrows.map((a,i)=>a.length?'<span>'+esc(label(i))+' → '+a.map(x=>x==null?'已收手':noz(x)+' 席').join('、')+'</span>':'').join('')+'</div>':'';template.innerHTML=`<main class="ar-game ar-v4 ${q()?'quest':'avalon'}" data-motion="${esc(animPhase||root.querySelector('.ar-game')?.dataset.motion||'')}" data-phase="${esc(phase)}" data-verdict="${phase==='missionResult'?(m?.success?'pass':'fail'):phase==='voteResult'?(currentBallot()?.approved?'approve':'reject'):''}" aria-label="${name}牌桌">
+  function paint(){if(!v)return;if(press){repaintQueued=true;return;}repaintQueued=false;const {title,desc}=heading();const name=q()?'亚瑟传奇':'阿瓦隆';const caps=v.private?.side==='evil'?'邪恶方':'正义方';const phase=v.phase;const trackInNav=shortLandscape.matches&&!!root.closest('.arthur-live.embedded');const priorDialog=root.querySelector('dialog.ar-native');const old=q()||priorDialog?.dataset.screen===screen?root.querySelector('.ar-body')?.scrollTop||0:0;const focus=root.contains(document.activeElement)?document.activeElement:null;const focusAct=focus?.dataset.act,focusSeat=focus?.dataset.seat,focusIdx=focus?.dataset.idx;const m=currentMission();const stateGone=phase==='finished';const artState=stateGone?(v.winner==='good'?'good':'bad'):phase==='missionResult'&&m?(m.success?'good':'bad'):phase;const arrowLog=v.quest?.arrows?.length?'<div class="ar-logrow"><b>计入终局的指认</b><small>只计算正义方留下的指向。</small>'+v.quest.arrows.map((a,i)=>a.length?'<span>'+esc(label(i))+' → '+a.map(x=>x==null?'已收手':noz(x)+' 席').join('、')+'</span>':'').join('')+'</div>':'';template.innerHTML=`<main class="ar-game ar-v4 ${q()?'quest':'avalon'}" data-motion="${esc(animPhase||root.querySelector('.ar-game')?.dataset.motion||'')}" data-phase="${esc(phase)}" data-verdict="${phase==='missionResult'?(m?.success?'pass':'fail'):phase==='voteResult'?(currentBallot()?.approved?'approve':'reject'):''}" aria-label="${name}牌桌">
 <header class="ar-nav"><div class="ar-brand"><span class="ar-mark">${icon(q()?'moon':'sword',17)}</span><strong>${name}</strong></div>${trackInNav?'<div class="ar-nav-progress">'+track()+'</div>':''}<div class="ar-navbtns">${button('history',withIcon('history','记录'),'tool')}${button('rules',withIcon('book','规则'),'tool')}${button('role',withIcon('seal','身份'),'tool',me()<0)}</div></header>
 <div class="ar-grid" tabindex="0" role="region" aria-label="牌桌内容，可滚动"><section class="ar-primary">${trackInNav?'':'<div class="ar-route"><span class="ar-label">'+(q()?'远征路线':'任务进度')+'</span>'+track()+'</div>'}
 ${stateGone?'<section class="ar-final '+(v.winner==='good'?'bright':'dark')+'"><div class="ar-final-board"><div class="ar-final-medal">'+icon(v.winner==='good'?'flag':'sword',52)+'</div><h1>'+esc(title)+'</h1><p role="status">'+esc(desc)+'</p>'+marchingOrder()+'</div><h2>身份揭晓</h2><div class="ar-seats">'+(v.roles?.length?v.players.map((p,i)=>'<div class="ar-revealseat">'+crest(i)+'<span><b>'+esc(p.name)+'</b><small>'+esc(role(v.roles[i]))+'</small></span></div>').join(''):'')+'</div>'+arrowLog+'</section>':`<section class="ar-arena" aria-label="${name}桌面"><div class="ar-surface" style="--short-table-height:${Math.ceil(v.players.length/2)*48+7}px">
@@ -209,14 +226,19 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     if(q()){
       template.innerHTML=expedition({v,esc,role,phaseNames,draft,magic,stamped,hasAction:hasAction(),submitted:submitted(),pending:Boolean(busy||props.pending||questPending),connected:props.connected!==false,footer:footer(),layer:layer(),notice:questFailure?(screen?'':questFailure):props.error||notice,filing:root.querySelector('.qe')?.hasAttribute('data-filing'),motion:animPhase||root.querySelector('.qe')?.dataset.motion||''});
     } else {
-      template.innerHTML=lakeView({v,esc,role,phaseNames,title,desc,stamped,selected,draft,amLeader:amLeader(),hasAction:hasAction(),eligible,isTargetPhase:isTargetPhase(),submitted:submitted(),connected:props.connected!==false,pending:Boolean(props.pending||busy),motion:animPhase||root.querySelector('.av5')?.dataset.motion||'',historyBallot:screen==='history'&&historyIndex>=0?v.votesHistory?.[historyIndex]:null,b:currentBallot(),m,footer:footer(),layer:layer(),notice:props.error||notice,track:track(),onRematch:Boolean(props.onRematch)});
+      template.innerHTML=lakeView({v,esc,role,phaseNames,title,desc,stamped,selected,draft,outro,amLeader:amLeader(),hasAction:hasAction(),eligible,isTargetPhase:isTargetPhase(),submitted:submitted(),connected:props.connected!==false,pending:Boolean(props.pending||busy),motion:animPhase||root.querySelector('.av5')?.dataset.motion||'',historyBallot:screen==='history'&&historyIndex>=0?v.votesHistory?.[historyIndex]:null,b:currentBallot(),m,footer:footer(),layer:layer(),notice:!q()&&decisionError&&screen?'':props.error||notice,track:track(),onRematch:Boolean(props.onRematch)});
     }
     const oldDialog=root.querySelector('dialog.ar-native');if(oldDialog?.open&&!screen)oldDialog.close();
     patchChildren(root,template.content);watchScroll();
-    const game=root.querySelector('.ar-game');if(game&&animPhase){const entered=animPhase;if(entered==='missionResult'){if(q())cleanupFlight=questMotion(game,entered);else fileMission(game);}clearTimeout(motionTimer);motionTimer=setTimeout(()=>{if(game.dataset.motion===entered)game.dataset.motion=''},q()?1450:1200)}animPhase='';stamped=-1;const newBody=root.querySelector('.ar-body');if(newBody)newBody.scrollTop=old;
-    if(screen){const dlg=root.querySelector('dialog.ar-native');if(!dlg.open)dlg.showModal();if(focus?.matches('input.qe-target-radio, .qe-guess-role select')&&dlg.contains(focus)){/* Preserve native focus across room state updates. */}else if(focusAct){const same=[...dlg.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);(same||dlg.querySelector('button'))?.focus({preventScroll:true})}else dlg.querySelector('button')?.focus({preventScroll:true})}
+    const game=root.querySelector('.ar-game');
+    if(!q()&&!finaleTimer&&game?.dataset.outro===outro){
+      if(outro==='strike')finaleTimer=setTimeout(()=>{finaleTimer=0;outro='answer';paint()},515);
+      if(outro==='answer')finaleTimer=setTimeout(unfoldFinale,760);
+    }
+    if(game&&animPhase){const entered=animPhase;if(entered==='missionResult'){if(q())cleanupFlight=questMotion(game,entered);else fileMission(game);}clearTimeout(motionTimer);motionTimer=setTimeout(()=>{if(game.dataset.motion===entered)game.dataset.motion=''},q()?1450:1700)}animPhase='';stamped=-1;const newBody=root.querySelector('.ar-body');if(newBody)newBody.scrollTop=old;
+    if(screen){const dlg=root.querySelector('dialog.ar-native');if(!dlg.open)dlg.showModal();if((!q()||focus?.matches('input.qe-target-radio, .qe-guess-role select'))&&dlg.contains(focus)&&!focus?.disabled){/* Preserve native focus across room state updates. */}else if(focusAct){const same=[...dlg.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);(same||dlg.querySelector('button'))?.focus({preventScroll:true})}else dlg.querySelector('button')?.focus({preventScroll:true})}
     else if(q()&&questFocus){questFocus=false;const stable=root.querySelector('.qe-receipt[tabindex],.qe h1');stable?.focus({preventScroll:true});}
-    else if(focusAct){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);same?.focus({preventScroll:true})}
+    else if(focusAct){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat&&b.dataset.idx===focusIdx&&!b.disabled);same?.focus({preventScroll:true})}
   }
   let cleanupFlight=()=>{};
   function fileMission(game){
@@ -229,9 +251,9 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     const ghost=from.cloneNode(true);ghost.setAttribute('aria-hidden','true');ghost.setAttribute('class','lake-filed-mission');
     Object.assign(ghost.style,{position:'fixed',zIndex:'4',pointerEvents:'none',left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px',transformOrigin:'50% 50%',opacity:'0'});document.body.append(ghost);
     const dx=b.x+b.width/2-(a.x+a.width/2),dy=b.y+b.height/2-(a.y+a.height/2);
-    const anim=ghost.animate([{opacity:0,transform:'rotate(-4deg)'},{opacity:.93,offset:.13},{opacity:.95,offset:.75,transform:'translate('+dx*.92+'px,'+dy*.91+'px) scale(.52)'},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(.23)'}],{delay:500,duration:410,easing:'cubic-bezier(.22,.68,.29,1)',fill:'both'});
+    const anim=ghost.animate([{opacity:0,transform:'rotate(-4deg)'},{opacity:.93,offset:.13},{opacity:.95,offset:.75,transform:'translate('+dx*.92+'px,'+dy*.91+'px) scale(.52)'},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(.23)'}],{delay:825,duration:435,easing:'cubic-bezier(.22,.68,.29,1)',fill:'both'});
     const stop=()=>{anim.cancel();ghost.remove();};cleanupFlight=stop;
-    anim.finished.then(()=>{ghost.remove();if(root.contains(slot)&&v.phase==='missionResult')slot.animate([{transform:'scale(.89)'},{transform:'scale(1.09)',offset:.45},{transform:'scale(1)'}],{duration:230});},()=>ghost.remove());
+    anim.finished.then(()=>{ghost.remove();if(root.contains(slot)&&v.phase==='missionResult')slot.animate([{transform:'scale(.9)',backgroundColor:'#d9ba83'},{transform:'scale(1.08)',offset:.32},{transform:'scale(1.08)',offset:.58},{transform:'scale(1)'}],{duration:325,easing:'cubic-bezier(.28,.72,.28,1)'});},()=>ghost.remove());
   }
   function sendShield(i,origin){
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -243,7 +265,7 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     const flight=piece.animate([{transform:'translate('+x+'px,'+y+'px) scale(.87)'},{transform:'translate('+x*.44+'px,'+(y*.38-12)+'px) scale(1.17)',offset:.55},{transform:'translate(0,0) scale(1)'}],{duration:345,easing:'cubic-bezier(.2,.75,.23,1)'});
     flight.finished.then(()=>piece.remove(),()=>piece.remove());hold.finished.catch(()=>{});
   }
-  function setScreen(s,el){if(!screen&&s){returnFocus={act:el?.dataset.act,seat:el?.dataset.seat};}if(s!=='role') roleHidden=true;screen=s;paint();if(!s&&returnFocus){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===returnFocus.act&&b.dataset.seat===returnFocus.seat);same?.focus({preventScroll:true});returnFocus=null;}}
+  function setScreen(s,el){if(!q())decisionError='';if(!screen&&s){returnFocus={act:el?.dataset.act,seat:el?.dataset.seat};}if(s!=='role') roleHidden=true;screen=s;paint();if(!s&&returnFocus){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===returnFocus.act&&b.dataset.seat===returnFocus.seat);same?.focus({preventScroll:true});returnFocus=null;}}
   async function questSend(a,request){
     if(questPending||props.pending||props.connected===false)return;
     const work={scope:signature(),screen,label:questAttemptText(a)};
@@ -265,10 +287,15 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     }catch(e){finish(e?.message);}
   }
   async function send(a){if(q())return questSend(a,props.dispatch);
-    if(busy||props.pending||props.connected===false)return;screen='';busy=true;const before=signature();pendingSig=before;paint();clearTimeout(watchdog);watchdog=setTimeout(()=>{if(pendingSig===before){busy=false;pendingSig='';feedback('房间尚未确认，请检查连接后重试。')}},6500);
-    try{const reply=await props.dispatch(a);if(reply===false||reply?.ok===false)throw Error(reply?.error||'提交未被接受');}catch(e){if(pendingSig===before){busy=false;pendingSig='';clearTimeout(watchdog);feedback(e?.message||'未能提交，请重试。')}}}
-  function click(e){const btn=e.target.closest('[data-act]');if(!btn||!root.contains(btn))return;const a=btn.dataset.act;if(a==='qHidePending'||a==='close')return setScreen('');
-    if(q()&&questPending&&!['role','rules','history'].includes(a))return;if(a==='unseal'){roleHidden=false;return paint()}if(['role','rules','history','review','magicPick'].includes(a))return setScreen(a,btn);if(a==='logRow'){const i=Number(btn.dataset.idx);historyIndex=i===historyIndex?-1:i;return paint();}
+    if(busy||props.pending||props.connected===false||(!q()&&!canCommit()))return;
+    const before=signature(), decision=screen, token={before};screen='';busy=true;pendingSig=token;decisionError='';paint();clearTimeout(watchdog);
+    const recover=(message)=>{if(pendingSig!==token)return;busy=false;pendingSig='';clearTimeout(watchdog);
+      if(!q()&&!screen&&signature()===before&&['review','ballot','target'].includes(decision)){decisionError=message;screen=decision;paint();}
+      else feedback(message);
+    };
+    watchdog=setTimeout(()=>recover('房间尚未确认。请先检查当前进度，再重试。'),6500);
+    try{const reply=await props.dispatch(a);if(reply===false||reply?.ok===false)throw Error(reply?.error||props.error||'房间未接受这次操作，请重试。');}catch(e){recover(e?.message||'未能提交，请重试。');}}
+  function click(e){const btn=e.target.closest('[data-act]');if(!btn||!root.contains(btn)||btn.disabled)return;const a=btn.dataset.act;if(a==='close'||(q()&&a==='qHidePending'))return setScreen('');if(q()&&questPending&&!['role','rules','history','unseal'].includes(a))return;if(a==='skipFinale'){unfoldFinale();root.querySelector('.folio h2')?.focus({preventScroll:true});return;}if(a==='unseal'){roleHidden=false;return paint()}if(['role','rules','history','review','magicPick'].includes(a))return setScreen(a,btn);if(a==='logRow'){const i=Number(btn.dataset.idx);historyIndex=i===historyIndex?-1:i;return paint();}
     if(a.startsWith('magic:')){magic=+a.split(':')[1];return setScreen('');}
     if(a==='seat'){const i=+btn.dataset.seat;if(!hasAction())return;if(v.phase==='team'&&amLeader()){if(draft.includes(i)){draft=draft.filter(n=>n!==i);if(magic===i)magic=null;}else if(draft.length>=v.size)return feedback('队员已满。先取消一席，再换人。');else {const bounds=btn.querySelector('.ar-crest')?.getBoundingClientRect();draft=[...draft,i];stamped=i;paint();if(bounds)sendShield(i,bounds);return;}stamped=i;paint();}
       else if(selectableTargets()&&eligible(i)){selected=i===selected?null:i;stamped=i;paint();}return;}
@@ -291,7 +318,7 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     if(a==='rematch')return q()&&props.onRematch?questSend({type:'REMATCH'},props.onRematch):props.onRematch?.();}
   function key(e){if(!screen)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setScreen('');return;}if(e.key==='Tab'){const f=[...root.querySelectorAll('[role=dialog] button:not(:disabled),[role=dialog] select:not(:disabled),[role=dialog] input[type=radio]:not(:disabled),[role=dialog] a[href]')];if(!f.length)return;if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus()}}}
   const nativeCancel=e=>{if(e.target.matches('dialog.ar-native')){e.preventDefault();e.stopPropagation();setScreen('');}};root.addEventListener('cancel',nativeCancel,true);
-  const hide=()=>{if(document.hidden&&screen==='role'){roleHidden=true;screen='';paint();}};root.addEventListener('click',click);root.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
+  const hide=()=>{if(!document.hidden)return;if(!q())quietFinale();if(screen==='role'){roleHidden=true;screen='';if(!q())returnFocus=null;paint();}};root.addEventListener('click',click);root.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
   const change=e=>{const k=e.target.dataset.field;if(!k)return;
     const shield=e.target.matches('input.qe-target-radio'),target=e.target.value;
     if(shield&&['hunt','huntChoice'].includes(v.phase)&&form[k]!==target)delete form['role'+k.toUpperCase()];
@@ -299,5 +326,5 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     if(k==='a'&&form.a===form.b){form.b='';if(shield)form.roleB='';}
     if(k==='fromhand')delete form.to;paint();
     const same=[...root.querySelectorAll('[data-field]')].find(n=>n.dataset.field===k&&(!shield||n.value===target));same?.focus({preventScroll:true});};root.addEventListener('change',change);
-  return {update,destroy(){cleanupFlight();shortLandscape.removeEventListener('change',rotate);layoutWatch?.disconnect();root.removeEventListener('cancel',nativeCancel,true);root.querySelector('dialog.ar-native[open]')?.close();clearTimeout(releaseTimer);clearTimeout(motionTimer);press=null;repaintQueued=false;root.removeEventListener('pointerdown',pressStart,true);window.removeEventListener('pointerup',pressEnd,true);window.removeEventListener('pointercancel',pressCancel,true);window.removeEventListener('blur',release);root.removeEventListener('click',commitPress,true);root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);clearTimeout(msgTimer);clearTimeout(watchdog);clearTimeout(questTimeout);questPending=null;root.replaceChildren();}};
+  return {update,destroy(){cleanupFlight();clearTimeout(finaleTimer);reduced.removeEventListener('change',reduceChanged);shortLandscape.removeEventListener('change',rotate);layoutWatch?.disconnect();root.removeEventListener('cancel',nativeCancel,true);root.querySelector('dialog.ar-native[open]')?.close();clearTimeout(releaseTimer);clearTimeout(motionTimer);press=null;repaintQueued=false;root.removeEventListener('pointerdown',pressStart,true);window.removeEventListener('pointerup',pressEnd,true);window.removeEventListener('pointercancel',pressCancel,true);window.removeEventListener('blur',release);root.removeEventListener('click',commitPress,true);root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);clearTimeout(msgTimer);clearTimeout(watchdog);clearTimeout(questTimeout);questPending=null;root.replaceChildren();}};
 }

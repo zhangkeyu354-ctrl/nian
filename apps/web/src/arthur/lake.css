@@ -335,3 +335,85 @@
  .party-shell.in-game:has(.party-voice-choice-inline) .arthur-live.embedded .av5 .folio{margin-top:0}
  .party-shell.in-game:has(.party-voice-choice-inline) .arthur-live.embedded .av5 .boardcaption{padding-top:4px}
 }
+
+/* Lake ink pass: solid cel shadow, no overlay noise or ambient particles. */
+.av5{--av-paper:#f3e8d1;--av-ink:#263e42;--av-seal:#8d5143;--av-rise:cubic-bezier(.19,.76,.25,1)}
+.av5 .lakeactions .ar-btn.primary,.av5 dialog.ar-native footer .primary{background:#32575c;box-shadow:inset 0 1px #73908e,0 2px #203e43}
+.av5 .lakeactions .ar-btn:active:not(:disabled),.av5 dialog button:active:not(:disabled){transform:translateY(1px)}
+.av5 .lakeactions .ar-btn.primary:disabled{background:#ded2ba;color:#5e584a;box-shadow:none}
+.av5 .choice{transition:background-color .14s,transform .14s;border-radius:12px}
+@media(hover:hover){.av5 .choice:hover:not(:disabled){background-color:#c2a87e39}}
+.av5 .choice:active:not(:disabled){transform:translateY(3px)}
+.av5 .lake-seat .mark[data-state=yes]{background:#f1d3a0;border-color:#876b4c;color:#405b4d}
+.av5 .lake-seat .mark[data-state=no]{background:#cf9166;border-color:#784520;color:#37291f}
+.av5 dialog.ar-native[open]{animation:av5-sheet .19s var(--av-rise) both}
+.av5 dialog.ar-native .ar-modal{background:var(--av-paper)}
+.av5 dialog.ar-native .ar-logrow button{min-height:44px;text-align:left}
+.av5 .lake-dossier{display:grid;gap:10px;padding:14px 12px;background:#e8d7b5;border:1px solid #a68e6b;border-radius:8px}
+.av5 .lake-dossier.sealed{text-align:center;place-items:center;background:#d8c5a6}
+.av5 .lake-dossier.sealed>span{display:grid;place-items:center;width:48px;height:48px;background:var(--av-seal);color:#f7e5bf;border:3px double #e2b483;border-radius:50%}
+.av5 .lake-dossier p{margin:0}
+.av5 .lake-dossier.opened{animation:av5-dossier .32s var(--av-rise) both}
+.av5 .lake-role-main,.av5 .lake-target{display:flex;align-items:center;gap:12px}
+.av5 .lake-role-main img,.av5 .lake-target img{width:56px;height:56px;object-fit:cover;border:1px solid #ad9977;border-radius:50%;flex:none}
+.av5 .lake-role-main>div{display:grid;line-height:1.5}
+.av5 .lake-role-main strong{font:800 21px/1.2 var(--serif)}
+.av5 .lake-clues{display:grid;gap:4px;border-top:1px solid #b19a74;padding-top:8px}
+.av5 .lake-clues h4{margin:0;font-size:12px}
+.av5 .lake-decision-error{font-weight:700;line-height:1.4;color:#6f3329;border:1px solid #c49d84;border-left:3px solid #985045;background:#f2ded1;margin:9px 0 0;padding:8px 9px;border-radius:5px}
+.av5 .sealedreceipt[data-sealed=accepted] i{animation:av5-accepted .32s var(--av-rise) both}
+.av5[data-motion=voteResult] .littlecoin{animation:av5-break-seal .44s var(--av-rise) both;animation-delay:calc(var(--stagger,0) * 12ms)}
+.av5[data-motion=voteResult] .lake-seat .mark[data-state=yes],.av5[data-motion=voteResult] .lake-seat .mark[data-state=no]{animation:av5-break-seal .44s var(--av-rise) both}
+.av5[data-motion=missionResult] .phaseobj.revealquest>svg{animation:av5-deal-open .56s var(--av-rise) both}
+.av5[data-motion=missionResult] .phaseobj.revealquest>svg:nth-child(2){animation-delay:48ms}
+.av5[data-motion=missionResult] .phaseobj.revealquest>svg:nth-child(3){animation-delay:96ms}
+.av5[data-motion=missionResult] .phaseobj.revealquest>svg:nth-child(4){animation-delay:144ms}
+.av5[data-motion=missionResult] .phaseobj.revealquest>svg:nth-child(n+5){animation-delay:192ms}
+.av5[data-motion=missionResult] .seal{animation:av5-accepted .36s var(--av-rise) .46s both}
+.av5 .lake-cut{position:absolute;width:112%;height:58%;inset:23% -6%;pointer-events:none;z-index:4;background:#f5d8a1;transform:rotate(-34deg) scaleX(0);clip-path:polygon(0 48%,100% 15%,87% 51%,11% 69%);animation:av5-slash .51s var(--av-rise) forwards}
+.av5[data-outro=answer] .struck .portrait{outline:2px solid #f1c876;outline-offset:3px}
+.av5[data-outro=answer] .struck .face{animation:av5-ink 280ms var(--av-rise) both}
+.av5 .lake-skip{min-height:44px;padding:8px 16px;color:#264347;background:#ede0c4;border:1px solid #a89165;border-radius:7px;font-weight:800}
+.av5 .lake-verdict{display:flex;align-items:center;min-height:29px;gap:6px;color:#34544b;font-size:13px;font-weight:800;border-bottom:1px solid #bcaa8a;margin-bottom:7px}
+.av5 .lake-verdict[data-winner=evil]{color:#683d35}
+.av5 .lake-verdict svg{width:21px;height:21px;stroke:currentColor;stroke-width:2.2;fill:none}
+.av5[data-outro=chronicle] .lake-verdict[data-winner=good]{animation:av5-open-day .55s var(--av-rise) both}
+.av5[data-outro=chronicle] .lake-verdict[data-winner=evil]{animation:av5-open-night .46s var(--av-rise) both}
+.av5[data-outro=chronicle] .endseats{animation:av5-dossier .45s var(--av-rise) both}
+@keyframes av5-sheet{from{transform:translateY(7px);opacity:.2}to{transform:none;opacity:1}}
+@keyframes av5-dossier{from{transform:translateY(4px);opacity:.35}}
+@keyframes av5-accepted{from{opacity:.4;transform:translateY(-5px) scale(1.14)}52%{opacity:1;transform:translateY(1px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes av5-break-seal{0%{opacity:.25;transform:perspective(260px) translateY(4px) rotateY(77deg)}64%{opacity:1;transform:perspective(260px) translateY(-2px) rotateY(-6deg)}to{opacity:1;transform:none}}
+@keyframes av5-deal-open{0%{opacity:0;transform:perspective(240px) translateY(7px) rotateY(-83deg) rotate(var(--tilt,-3deg))}32%{opacity:.65}72%{transform:perspective(240px) translateY(-2px) rotateY(10deg) rotate(var(--tilt,-3deg))}100%{opacity:1;transform:rotate(var(--tilt,-3deg))}}
+@keyframes av5-slash{0%{opacity:0;transform:rotate(-34deg) scaleX(0) translateX(-40%)}21%{opacity:1;transform:rotate(-34deg) scaleX(.12) translateX(-35%)}52%{opacity:.95;transform:rotate(-34deg) scaleX(1)}100%{opacity:0;transform:rotate(-34deg) scaleX(.89) translateX(12%)}}
+@keyframes av5-open-day{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0)}}
+@keyframes av5-open-night{0%{transform:translateY(-6px) rotate(-2deg);opacity:.18}55%{transform:translateY(1px);opacity:1}100%{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.av5 *,.av5 *::before,.av5 *::after{animation:none!important;transition:none!important}}
+
+.av5 button[data-act=targetReview] span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* At the settled scene the chronicle takes the first screen; the lake stays intact below it. */
+@media (orientation:portrait) and (max-width:760px){
+ .av5[data-phase=finished]:not([data-outro=strike]):not([data-outro=answer]) .av-main{display:flex;flex-direction:column;align-items:stretch;gap:13px}
+ .av5[data-phase=finished]:not([data-outro=strike]):not([data-outro=answer]) .folio{order:-1;margin-top:0}
+}
+
+/* Hand-drawn stills: a separate camera composition protects the bridge in the shallow board. */
+.av5 .lakepaint{background-image:url(/assets/arthur/lake/lake-anime-portrait.webp);filter:none}
+@media (min-width:760px), (orientation:landscape) {
+ .av5 .lakepaint{background-image:url(/assets/arthur/lake/lake-anime-landscape.webp)}
+}
+
+/* The authoritative scores are ready immediately. Only their live presentation waits
+   for the objects: reveal, then the same entry is struck into the permanent track.
+   Reload, reduce motion, or moving on never queues this presentation. */
+.av5[data-motion=missionResult] .actionbody>h2,
+.av5[data-motion=missionResult] .actionbody>p,
+.av5[data-motion=missionResult] .resultstamp>div{animation:av5-read-after .19s var(--av-rise) .72s both}
+.av5[data-motion=missionResult] .resultstamp>.seal{animation-delay:.69s}
+.av5[data-motion=missionResult] .questline>[data-current=true]{animation:av5-unwritten-slot 1.24s steps(1,end) both}
+.av5[data-motion=missionResult] .questline>[data-current=true]>i{animation:av5-read-after .12s ease-out 1.24s both}
+.av5[data-motion=voteResult] .actionbody>h2,.av5[data-motion=voteResult] .actionbody>p{animation:av5-read-after .18s var(--av-rise) .29s both}
+@keyframes av5-read-after{from{opacity:0}to{opacity:1}}
+@keyframes av5-unwritten-slot{from{background:#28454b;color:#f2dfb3;box-shadow:none;border-color:#77a39b}}
+@media(prefers-reduced-motion:reduce){.av5 *,.av5 *::before,.av5 *::after{animation:none!important;transition:none!important}}
