@@ -416,3 +416,36 @@
 .arthur-live:has(.qe) .ar-native[open]{border:3px solid #0b0b0f;box-shadow:4px 4px 0 #0b0b0f;background:#fff8e8}
 .qe-folio .qe-folio-role>div{display:grid;gap:6px;align-content:center;min-width:0}
 .qe-folio .qe-folio-role>div>b{width:max-content;max-width:100%;padding:2px 5px;border:2px solid #0b0b0f;background:#fff8e8;box-shadow:1px 1px #0b0b0f}
+
+/* The compositor can flatten a 3D parent; authorization must never depend on mirrored pixels. */
+.qe .qe-first-final{padding:6px 8px 8px;border-bottom:3px solid var(--q-black);background:var(--q-dots),#fff8e8}
+.qe .qe-first-final .qe-victory{margin:6px 0 0}
+.qe .qe-terminal-props{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.qe .qe-lead-hand{display:grid;grid-template-columns:44px 14px minmax(0,1fr);align-items:center;gap:3px;padding:2px 4px;border:2px solid var(--q-black);background:var(--q-dots),#ffd976;box-shadow:2px 2px var(--q-black)}
+.qe .qe-lead-hand>span{display:flex;align-items:center;gap:3px;font:900 13px/1.15 var(--q-body);color:var(--q-black);overflow-wrap:anywhere}
+.qe .qe-lead-hand>span .ar-crest{width:18px;height:23px;flex:none}
+.qe .qe-terminal-seals>span{display:grid;place-items:center;padding:4px;border:2px solid var(--q-black);background:var(--q-dots),#ffd976;box-shadow:2px 2px var(--q-black)}
+.qe[data-motion=finished] .qe-lead-hand{animation:qe-hands-enter .35s calc(150ms + var(--hand)*260ms) var(--q-punch) both}
+.qe[data-motion=finished] .qe-lead-hand .qe-public-line{animation:qe-line-point .26s calc(370ms + var(--hand)*270ms) ease-out both}
+.qe[data-motion=finished] .qe-terminal-seals>span{animation:qe-seal-press .33s .17s var(--q-punch) both}
+.qe[data-motion=finished] .qe-terminal-seals>span:nth-child(2){animation-delay:.52s}
+.qe[data-motion=finished] .qe-first-final .qe-victory{animation:qe-strip-in .37s 1.02s var(--q-punch) both}
+.qe[data-motion=finished] .qe-first-final .qe-victory b{animation:qe-strip-in .31s 1.24s var(--q-punch) both}
+.qe .qe-roll-face,.qe .qe-roll-back{backface-visibility:hidden}
+.qe .qe-roll-back{visibility:hidden;opacity:0;transform:none}
+.qe[data-motion=finished] .qe-roll.winning,.qe[data-motion=finished] .qe-roll.losing,.qe[data-motion=finished] .qe-roll.evil.winning{background:#214c5a}
+.qe[data-motion=finished] .qe-roll-back{visibility:visible;opacity:1;animation:qe-hide-face 1ms calc(1785ms + var(--seq)*250ms) both}
+.qe[data-motion=finished] .qe-roll-face,.qe[data-motion=finished] .qe-roll.winning:after{animation:qe-show-face 1ms calc(1785ms + var(--seq)*250ms) both}
+.qe[data-motion=finished] .qe-roll.winning .qe-roll-face{background:var(--q-dots),#ffd86a}
+.qe[data-motion=finished] .qe-roll.losing .qe-roll-face{background:var(--q-hatch),#e8ddc9}
+.qe[data-motion=finished] .qe-roll.evil.winning .qe-roll-face{background:var(--q-dots),#ff9261}
+.qe[data-motion=missionResult] .qe-slip.yes,.qe[data-motion=missionResult] .qe-slip.no{background:#234b55}
+.qe[data-motion=missionResult] .qe-card-front{animation:qe-show-face 1ms calc(var(--flip) + 205ms) both}
+.qe[data-motion=missionResult] .qe-card-back{transform:none;animation:qe-hide-face 1ms calc(var(--flip) + 205ms) both}
+@keyframes qe-show-face{from{visibility:hidden;opacity:0}to{visibility:visible;opacity:1}}
+@keyframes qe-hide-face{from{visibility:visible;opacity:1}to{visibility:hidden;opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ .qe[data-motion=finished] .qe-lead-hand,.qe[data-motion=finished] .qe-lead-hand .qe-public-line,.qe[data-motion=finished] .qe-terminal-seals>span,.qe[data-motion=finished] .qe-roll-face,.qe[data-motion=finished] .qe-roll.winning:after,.qe[data-motion=missionResult] .qe-card-front{animation:none!important}
+ .qe[data-motion=finished] .qe-roll-back,.qe[data-motion=missionResult] .qe-card-back{animation:none!important;visibility:hidden;opacity:0}
+ .qe[data-motion=finished] .qe-first-final .qe-victory,.qe[data-motion=finished] .qe-first-final .qe-victory b{animation:qe-comic-quiet .16s ease-out both!important}
+}

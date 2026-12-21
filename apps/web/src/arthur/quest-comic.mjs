@@ -3,7 +3,7 @@ import {crest, icon} from './heraldry.mjs';
 const num = i => String(i + 1).padStart(2, '0');
 const value = s => (s !== '' && s != null ? Number(s) : null);
 // Only call after the viewing player opens their own card, or roles are publicly supplied at game end.
-const illustrated={ '亚瑟的忠臣':'servant','摩根勒菲':'morgan','盲眼杀手':'hunter','盲眼猎手':'hunter','公爵':'duke','教士':'cleric' };
+const illustrated={ '亚瑟的忠臣':'servant','摩根勒菲':'morgan','盲眼杀手':'hunter','盲眼猎手':'hunter','公爵':'duke','教士':'cleric','大公':'archduke','莫德雷德的爪牙':'minion','王储':'scion','幻形妖':'changeling','侍从':'youth','捣乱者':'troublemaker' };
 export function questRoleFigure(name,fallback,large=false){
  const role=illustrated[name];
  return role?'<img class="qe-role-illustration '+(large?'full':'portrait')+'" alt="" width="'+(large?'400':'128')+'" height="'+(large?'533':'128')+'" decoding="async" src="/assets/arthur/quest/comic/identity/'+(large?'':'portrait-')+role+'.webp">':fallback;
