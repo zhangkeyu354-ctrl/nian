@@ -1,0 +1,1 @@
+export declare function mountArthur(root: HTMLElement): {update(props:{view:any,dispatch:(action:any)=>unknown,pending?:boolean,error?:string|null,connected?:boolean,onRematch?:()=>unknown,onExit?:()=>unknown}):void; destroy():void};

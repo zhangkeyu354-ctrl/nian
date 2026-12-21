@@ -56,6 +56,9 @@ import { crimeSceneParty } from "./party-adapters/cs.ts";
 import { drawingParty } from "./party-adapters/drawing.ts";
 import { xiabaiwangParty } from "./party-adapters/xb.ts";
 import { dbdParty } from "./party-adapters/dbd.ts";
+import { avalonRules, questRules } from "./arthur-engines.ts";
+import { attachArthur } from "./arthur-rooms.ts";
+import { avalonParty,questParty } from "./party-adapters/arthur.ts";
 import { decryptoParty } from "./party-adapters/dc.ts";
 import { soCloverParty } from "./party-adapters/sc.ts";
 import { witchTownParty } from "./party-adapters/wt.ts";
@@ -283,7 +286,7 @@ const http = createServer((req, res) => {
         ucRooms: ucStore.rooms.size,
         jxRooms: jxStore.rooms.size,
         twRooms: twStore.rooms.size,
-        dcRooms: dcStore.rooms.size,
+        avalonRooms:avalonStore.rooms.size, questRooms:questStore.rooms.size, dcRooms: dcStore.rooms.size,
         scRooms: scStore.rooms.size,
         mdRooms: mdStore.rooms.size,
         hwRooms: hwStore.rooms.size,
@@ -379,7 +382,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["uc",ucStore],["jx",jxStore],["tw",twStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["uc",ucStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -413,7 +416,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["uc", ucStore], ["jx", jxStore], ["tw", twStore], ["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["uc", ucStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -616,7 +619,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 54;
+const GAME_LISTENER_LIMIT = 56;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -714,6 +717,10 @@ const twStore = attachTwins(
   resolve(process.env.TW_DATA_DIR ?? join(DATA, "../tw-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.TW_ALLOW_FIXED_SEED === "1" },
 );
+const avalonDir=resolve(process.env.AVALON_DATA_DIR ?? join(DATA,"../avalon-rooms"));
+const questDir=resolve(process.env.QUEST_DATA_DIR ?? join(DATA,"../quest-rooms"));
+const avalonStore=attachArthur(avalonRules,io,avalonDir,{maxRooms:MAX_ROOMS,idleMs:ROOM_IDLE_MS});
+const questStore=attachArthur(questRules,io,questDir,{maxRooms:MAX_ROOMS,idleMs:ROOM_IDLE_MS});
 const dcStore = attachDecrypto(
   io,
   resolve(process.env.DC_DATA_DIR ?? join(DATA, "../dc-rooms")),
@@ -926,6 +933,8 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   drawingParty("fa", dpStore.rooms, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms"))),
   xiabaiwangParty(xbStore.rooms, resolve(process.env.XB_DATA_DIR ?? join(DATA, "../xb-rooms"))),
   dbdParty(store, DATA),
+  avalonParty(avalonStore,avalonDir),
+  questParty(questStore,questDir),
   decryptoParty(dcStore.rooms, resolve(process.env.DC_DATA_DIR ?? join(DATA, "../dc-rooms"))),
   soCloverParty(scStore.rooms, resolve(process.env.SC_DATA_DIR ?? join(DATA, "../sc-rooms"))),
   ...(wtStore ? [witchTownParty(wtStore)] : []),
@@ -1189,7 +1198,7 @@ const GAME_PREFIX: Record<string, string> = {
 const GAME_NAMES: Record<string, string> = {
   ...GAME_PREFIX, dbd: "黎明杀机", party: "房间", itb: "我是大老板", pkm: "璀璨宝石：宝可梦", ek: "炸弹猫", ca: "卡斯卡迪亚之旅", ll: "情书",
   cr: "胡闹咖啡厅", uc: "谁是卧底", cz: "猜字解底", sd: "璀璨宝石·对决", gm: "璀璨宝石", un: "UNO", cb: "卡波", lt: "骗子酒馆",
-  wm: "文字麻将", hw: "画物语", nm: "牛头王", sc: "幸运四叶草", sp: "狗运当骰", dc: "截码战", tw: "双胞胎", ww: "一智千金",
+  wm: "文字麻将", hw: "画物语", nm: "牛头王", sc: "幸运四叶草", sp: "狗运当骰", avalon:"阿瓦隆",quest:"亚瑟传奇",dc: "截码战", tw: "双胞胎", ww: "一智千金",
   md: "喵电感应", jx: "JinxO", dp: "传情画意 / 纽约伪画家", cs: "犯罪现场", ba: "双黑A五十K",
 };
 /** Socket.IO 房间名 → 游戏代号；每个连接自带的私有房间返回 null。语音信令房间也返回 null（和派对房是同一批人） */
@@ -1231,7 +1240,7 @@ function roomStats() {
   const stores: Record<string, unknown> = {
     dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
-    pkm: pkmStore, scout: scoutStore, di: diStore, nd: ndStore, cr: crStore, uc: ucStore, jx: jxStore, tw: twStore, dc: dcStore,
+    pkm: pkmStore, scout: scoutStore, di: diStore, nd: ndStore, cr: crStore, uc: ucStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
     sd: sdStore, cz: czStore, un: unStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };

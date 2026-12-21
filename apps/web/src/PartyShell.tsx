@@ -221,6 +221,10 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [swapOffer, setSwapOffer] = useState<{ id: string; from: string; deadline: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ekConfirmCode, setEkConfirmCode] = useState("");
+  const [arthurConfirmCode, setArthurConfirmCode] = useState("");
+  const [arthurEndPending, setArthurEndPending] = useState(false);
+  const arthurEndRef = useRef(false);
+  const arthurEndDialog = useRef<HTMLDialogElement>(null);
   const [ekNavBusy, setEkNavBusy] = useState(false);
   const ekNavRef = useRef(false);
   const ekConfirmDialog = useRef<HTMLDialogElement>(null);
@@ -249,6 +253,9 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const isolatedDrawing = snapshot?.status.type === "IN_GAME" && snapshot.status.game === "di";
   const ekInGame = snapshot?.status.type === "IN_GAME" && snapshot.status.game === "ek" ? snapshot.status : undefined;
   const ekUnsettled = !!ekInGame && !ekInGame.awards;
+  const arthurInGame = snapshot?.status.type === "IN_GAME" &&
+    (snapshot.status.game === "avalon" || snapshot.status.game === "quest") ? snapshot.status : undefined;
+  const openArthurEndCode = arthurInGame && !arthurInGame.awards ? arthurInGame.code : "";
   const drawingVoiceSheet = useRef<HTMLElement>(null);
 
   const voiceMode = snapshot?.mode;
@@ -490,7 +497,33 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     return () => { window.removeEventListener("pagehide", hide); window.removeEventListener("pageshow", show); };
   }, [socket, voiceMode, code, memberId, voice.join, voice.leave]);
   useEffect(() => () => { discardMic(); voice.leave(); socket.disconnect(); }, [socket]);
-  const back = async () => { const answer = await request("party:back", { code, token }); if (!answer.ok) setError(answer.error ?? "暂时不能回房间"); };
+  const back = async () => {
+    if (host && openArthurEndCode) { setError(""); setArthurConfirmCode(openArthurEndCode); return; }
+    const answer = await request("party:back", { code, token });
+    if (!answer.ok) setError(answer.error ?? "暂时不能回房间");
+  };
+  const confirmArthurEnd = async () => {
+    if (!host || !arthurConfirmCode || arthurConfirmCode !== openArthurEndCode || arthurEndRef.current) return;
+    arthurEndRef.current = true; setArthurEndPending(true);
+    try {
+      const result = await request("party:back", { code, token, endArthurCode: arthurConfirmCode });
+      if (!result.ok) { setError(result.error ?? "暂时无法结束本桌"); return; }
+      setError(""); setArthurConfirmCode(""); setPeopleOpen(false);
+    } finally { arthurEndRef.current = false; setArthurEndPending(false); }
+  };
+  useLayoutEffect(() => {
+    const dlg = arthurEndDialog.current;
+    if (!host || !arthurConfirmCode || arthurConfirmCode !== openArthurEndCode || !dlg) return;
+    const priorFocus = document.activeElement;
+    if (!dlg.open) dlg.showModal();
+    return () => {
+      if (dlg.open) dlg.close();
+      if (priorFocus instanceof HTMLElement && priorFocus.isConnected) priorFocus.focus({preventScroll:true});
+    };
+  }, [host, arthurConfirmCode, openArthurEndCode]);
+  useEffect(() => {
+    if (arthurConfirmCode && (!host || arthurConfirmCode !== openArthurEndCode)) setArthurConfirmCode("");
+  }, [arthurConfirmCode, openArthurEndCode, host]);
   const ekNavigation = async (job: () => Promise<void>) => {
     if (ekNavRef.current || !partyConnected) return;
     ekNavRef.current = true; setEkNavBusy(true);
@@ -734,6 +767,18 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         <div>
           <button type="button" autoFocus disabled={ekNavBusy} onClick={() => setEkConfirmCode("")}>继续这局</button>
           <button type="button" data-testid="ek-party-confirm-end" disabled={ekNavBusy || !partyConnected} onClick={() => void confirmEkEnd()}>{ekNavBusy ? "正在确认…" : "确认结束全桌"}</button>
+        </div>
+      </dialog>
+    )}
+    {host && arthurConfirmCode && arthurConfirmCode === openArthurEndCode && (
+      <dialog className="party-confirm ek-end-dialog" ref={arthurEndDialog} aria-label="确认结束本桌" aria-describedby="arthur-end-summary"
+        onCancel={event => { event.preventDefault(); if (!arthurEndPending) setArthurConfirmCode(""); }}>
+        <h2>确定结束本桌？</h2>
+        <p id="arthur-end-summary">所有人都会回到房间，这桌没打完的牌局不能继续，也不计分。</p>
+        {error && <p role="alert">{error}</p>}
+        <div>
+          <button type="button" autoFocus disabled={arthurEndPending} onClick={() => setArthurConfirmCode("")}>继续这局</button>
+          <button type="button" disabled={arthurEndPending || !partyConnected} onClick={() => void confirmArthurEnd()}>{arthurEndPending ? "正在确认…" : "确认结束本桌"}</button>
         </div>
       </dialog>
     )}

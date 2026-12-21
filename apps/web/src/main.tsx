@@ -63,6 +63,7 @@ const MiaoDian = lazy(() => import("./md/MiaoDian.tsx").then(m => ({default:m.Mi
 const HuaWuYu = lazy(() => import("./hw/HuaWuYu.tsx").then(m => ({default:m.HuaWuYu})));
 const Spots = lazy(() => import("./sp/Spots.tsx").then(m => ({default:m.Spots})));
 const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins})));
+const ArthurGame = lazy(() => import("./arthur/ArthurGame.tsx"));
 const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
 const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.SoClover})));
 const CoffeeRush = lazy(() => import("./cr/CoffeeRush.tsx").then(m=>({default:m.CoffeeRush})));
@@ -147,6 +148,8 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "ek": return <Suspense fallback={null}><EkPreview {...credentials} /></Suspense>;
     case "scout": return <ScoutCircus {...credentials} />;
     case "di": return <DrawingImpostor {...credentials} />;
+    case "avalon": return <ArthurGame mode="avalon" {...credentials} />;
+    case "quest": return <ArthurGame mode="quest" {...credentials} />;
     case "dc": return <Decrypto {...credentials} />;
     case "sc": return <SoClover {...credentials} />;
     case "tw": return <Twins {...credentials} />;
@@ -224,6 +227,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><MiaoDian /></Suspense>
     ) : q.get("game") === "hw" ? (
       <Suspense fallback={null}><HuaWuYu /></Suspense>
+    ) : q.get("game") === "avalon" || q.get("game") === "quest" ? (
+      <Suspense fallback={null}><ArthurGame mode={q.get("game") === "quest" ? "quest" : "avalon"} /></Suspense>
     ) : q.get("game") === "dc" ? (
       <Suspense fallback={null}><Decrypto /></Suspense>
     ) : q.get("game") === "sc" ? (

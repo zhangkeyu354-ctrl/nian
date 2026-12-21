@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"arthur-local-dec21",date:"2026-12-21",game:"阿瓦隆",title:"圆桌与探索分桌制作中",text:"经典阿瓦隆和探索分别使用各自的组队、远征和结算规则。当前为待验收版本。",dev:true},
   { id: "2026-12-21-hm-room", date: "2026-12-21", game: "自然和弦", title: "开房间也能选版图和扩展", text: "· 文字房、语音房里，房主也能选 A／B／C／D 面、自然之灵和三项扩展\n· 卡名移到卡牌底部，不再挡住插画；C／D 面版图更大、有底图\n· 修了霸王龙结算高亮、手机横屏遮挡等问题" },
   { id: "2026-12-21-pkm-evo", date: "2026-12-21", game: "璀璨宝石·宝可梦", title: "进化动画不再被打断", text: "别人进化时，完整的进化动画会播完，下一位玩家的动作排在后面再显示。" },
   { id: "2026-12-21-hm-cd", dev:true, date: "2026-12-21", game: "自然和弦", title: "C、D 面版图布局", text: "版图按可用空间调整弧边和格距，调整放大按钮、手中木片和桌面展示区。" },
