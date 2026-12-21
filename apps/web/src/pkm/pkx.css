@@ -965,3 +965,42 @@ button.pkx-deck:active { transform:translate(1px,1px); }
 .pkm-world[data-pkm-motion="false"] .pkx-evo-to .pkx-art img { animation:none; filter:none; }
 @media (prefers-reduced-motion:reduce) { .pkx-evo-to .pkx-art img { animation:none; filter:none; } }
 .pkx-evolve { background:radial-gradient(circle at 50% 42%, rgba(40,70,140,.55), rgba(3,14,40,.94) 60%) !important; }
+
+/* ===== 费用可读性（2026-12-21 玩家反馈：数字压在球上看不清颜色）=====
+   数字移到球右边，球本身不再被遮挡；每个球加一圈对应颜色的描边，一眼认出颜色。 */
+.pkx-cost-chip[data-color="red"] { --ring:#e0303f; }
+.pkx-cost-chip[data-color="blue"] { --ring:#2f7fe0; }
+.pkx-cost-chip[data-color="black"] { --ring:#222a33; }
+.pkx-cost-chip[data-color="pink"] { --ring:#f07ab0; }
+.pkx-cost-chip[data-color="yellow"] { --ring:#f2c200; }
+.pkx-cost-chip[data-color="master"] { --ring:#7d4fd0; }
+.pkx .pkx-cost-chip, .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip {
+  position:static; display:inline-flex; align-items:center; gap:1px; width:auto; height:auto; padding:0; background:none;
+}
+.pkx .pkx-cost-chip .pkx-ball, .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip .pkx-ball {
+  grid-area:auto; order:0; border-radius:50%; box-shadow:0 0 0 1.5px var(--ring, #10223f); filter:none;
+}
+.pkx .pkx-cost-chip b, .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip b {
+  grid-area:auto; order:1; position:static; z-index:auto; padding:0; background:none; box-shadow:none;
+  -webkit-text-stroke:0; color:#10223f; font:900 12px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+@media (max-width:699px) {
+  .pkx .pkx-cost { gap:0 4px; overflow:visible; }
+  .pkx .pkx-cost-chip .pkx-ball { width:14px; height:14px; }
+  .pkx .pkx-cost-chip b { font-size:12px; }
+  .pkx .pkx-cost:has(> :nth-child(4)) { gap:0 2px; }
+  .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip .pkx-ball { width:11px; height:11px; box-shadow:0 0 0 1.2px var(--ring); }
+  .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip b { font-size:11px; }
+}
+@media (min-width:700px) and (max-width:1099px) {
+  .pkx .pkx-cost-chip .pkx-ball { width:16px; height:16px; }
+  .pkx .pkx-cost-chip b { font-size:13px; }
+  .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip .pkx-ball { width:14px; height:14px; }
+}
+@media (min-width:1100px) {
+  .pkx .pkx-cost { gap:0 6px; }
+  .pkx .pkx-cost-chip .pkx-ball { width:21px; height:21px; box-shadow:0 0 0 2px var(--ring); }
+  .pkx .pkx-cost-chip b { font-size:16px; }
+  .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip .pkx-ball { width:18px; height:18px; }
+  .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip b { font-size:14px; }
+}
