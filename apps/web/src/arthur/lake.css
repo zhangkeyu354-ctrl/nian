@@ -399,9 +399,9 @@
 }
 
 /* Hand-drawn stills: a separate camera composition protects the bridge in the shallow board. */
-.av5 .lakepaint{background-image:url(/assets/arthur/lake/lake-anime-portrait.webp);filter:none}
+.av5 .lakepaint{background-image:url(/assets/arthur/lake/lake-ink-portrait.webp);filter:none}
 @media (min-width:760px), (orientation:landscape) {
- .av5 .lakepaint{background-image:url(/assets/arthur/lake/lake-anime-landscape.webp)}
+ .av5 .lakepaint{background-image:url(/assets/arthur/lake/lake-ink-landscape.webp)}
 }
 
 /* The authoritative scores are ready immediately. Only their live presentation waits
@@ -417,3 +417,192 @@
 @keyframes av5-read-after{from{opacity:0}to{opacity:1}}
 @keyframes av5-unwritten-slot{from{background:#28454b;color:#f2dfb3;box-shadow:none;border-color:#77a39b}}
 @media(prefers-reduced-motion:reduce){.av5 *,.av5 *::before,.av5 *::after{animation:none!important;transition:none!important}}
+
+/* Avalon / Lake Folio. Quiet graphic-novel framing, not a filter over the art.
+   These styles neither change the position of the fixed seats nor use layout shifts to animate receipt. */
+.av5.avalon{
+  --panel-night:#152c34;--panel-line:#263538;--panel-gutter:#e8d9b6;
+  --panel-paper:#f1e5cb;--panel-rule:#baa784;--panel-rust:#8b4637;
+  --panel-caption:#b9c9c1;--av-paper:var(--panel-paper);
+  background:#203b45;
+}
+.av5.avalon .mast{
+  background:var(--panel-night);
+  box-shadow:inset 0 -1px #c7ae7855;
+}
+.av5.avalon .branding b{color:#f2e7c9;text-shadow:none}
+.av5.avalon .branding small,.av5.avalon .kicker{color:var(--panel-caption)}
+.av5.avalon .stagehead h1{color:#f3e5c6;text-shadow:0 1px #101d23}
+.av5.avalon .nav button{border-radius:5px}
+.av5.avalon .nav button:active{background:#eddfbe24}
+.av5.avalon .nav button:focus-visible{outline-offset:-2px;outline-color:#eec986}
+.av5.avalon .island{
+  border-radius:19px 17px 23px 20px;
+  box-shadow:0 0 0 1px #101d22,0 3px 0 #1a2d33,0 5px 9px #14262c8f;
+  border-color:#d7bc82;
+}
+.av5.avalon .lakepaint{
+  box-shadow:inset 0 0 0 1px #1f3038,inset 0 -7px 12px #14272c78;
+}
+.av5.avalon .lake-seat .portrait{
+  background:#bc9f65;
+  box-shadow:0 1px #e1c287,0 3px #302f28,0 5px 4px #183035b3;
+}
+.av5.avalon .lake-seat .portrait::after{
+  border-color:#e0c592;
+  box-shadow:none;
+}
+.av5.avalon .lake-seat.selected .portrait{outline-color:#f4cf86}
+.av5.avalon .lake-seat .lic,.av5.avalon .lake-seat .nametag{
+  background:#233b40;
+  color:#f9ebd2;
+  border-color:#a7946d;
+  box-shadow:0 1px 1px #152429;
+  text-shadow:none;
+}
+.av5.avalon .lake-seat.selected .nametag{background:#784335;border-color:#dfba7e}
+.av5.avalon .lake-seat .mark[data-state=captain]{background:#d5ad69;color:#342d25}
+.av5.avalon .lake-seat .mark[data-state=team]{background:#c5b68b;color:#263636}
+.av5.avalon .stage-caption{
+  background:#172f37eb;
+  color:#fff0cf;
+  border-color:#a78c61;
+  border-radius:3px;
+  transform:none;
+  text-shadow:none;
+}
+.av5.avalon .boardcaption{color:#d3dcd0}
+.av5.avalon .folio{
+  color:#293f41;
+  background:var(--panel-paper);
+  border-color:#c4ac7e;
+  border-radius:4px 8px 9px 4px;
+  box-shadow:0 0 0 1px #193039,2px 4px #a48c65,3px 7px #182f36;
+}
+.av5.avalon .topribbon{
+  background:#e2d1ac;
+  color:#38484a;
+  border-bottom:1px solid var(--panel-rule);
+  border-radius:inherit;
+  border-bottom-left-radius:0;
+  border-bottom-right-radius:0;
+}
+.av5.avalon .topribbon .cedar{color:var(--panel-rust)}
+.av5.avalon .topribbon .little{
+  color:#5c5345;
+  letter-spacing:.07em;
+}
+.av5.avalon .actionbody h2{color:#203a3e;text-shadow:none}
+.av5.avalon .actionbody>p{color:#40524f}
+.av5.avalon .footnote{background:#e9dcbd;border-top-color:#c9b58e;color:#534e40}
+.av5.avalon .teammini .slot{
+  background:#e8d9b9;
+  border-color:#b3a482;
+  box-shadow:inset 0 1px 2px #856c4938;
+}
+.av5.avalon .teammini .slot[data-formation]{background:#e1c792;border-color:#715735}
+.av5.avalon .lakeactions .ar-btn.primary,.av5.avalon dialog.ar-native footer .primary{
+  background:#315359;
+  color:#fff3d3;
+  border-radius:5px;
+  box-shadow:0 2px #23363b;
+}
+.av5.avalon .lakeactions .ar-btn.primary:not(:disabled):active,
+.av5.avalon dialog.ar-native footer .primary:not(:disabled):active{
+  background:#29464b;
+  box-shadow:0 1px #203136;
+}
+.av5.avalon .lakeactions .ar-btn.primary:disabled{
+  background:#ddd1b9;
+  color:#5d574a;
+  box-shadow:none;
+}
+.av5.avalon .choices .choice{
+  color:#293e42;
+  border-radius:6px;
+  background:linear-gradient(0deg,#cbb48d4d,transparent 48%);
+}
+@media (hover:hover){
+  .av5.avalon .choices .choice:hover:not(:disabled){background:#e4d2af}
+}
+.av5.avalon .choices .choice:active:not(:disabled){background:#d9c29a}
+.av5.avalon .choices .choice .oathart>svg{filter:drop-shadow(0 2px 0 #6d53366b)}
+.av5.avalon .distribution .littlecoin{
+  background:#d3b67a;
+  color:#283c37;
+  border-color:#a68554;
+  box-shadow:inset 0 0 0 1px #ebd5a2,0 2px #775c3d;
+}
+.av5.avalon .distribution .littlecoin.against{
+  background:#a5624f;
+  color:#ffefd3;
+  border-color:#784737;
+  box-shadow:inset 0 0 0 1px #c58f70,0 2px #704c39;
+}
+.av5.avalon .lakeactions .sealedreceipt{
+  background:#e7d6b5;
+  border:1px dashed #a3906d;
+  border-radius:5px;
+  box-shadow:none;
+}
+.av5.avalon .lakeactions .sealedreceipt[data-sealed=accepted]{
+  background:#e6d1a9;
+  border-style:solid;
+  border-color:#a78757;
+}
+.av5.avalon .sealedreceipt i{
+  background:#8b5140;
+  border-color:#e2bb84;
+  box-shadow:0 1px #695039;
+}
+.av5.avalon .sealedreceipt[data-sealed=waiting] i{
+  background:#726651;
+  border-style:solid;
+  box-shadow:none;
+}
+.av5.avalon .resultstamp>.seal{box-shadow:0 2px #745838}
+.av5.avalon .lake-verdict{
+  border-bottom-color:#bba277;
+  color:#35554d;
+}
+.av5.avalon .lake-verdict[data-winner=evil]{color:#783e34}
+.av5.avalon .finalrut{
+  background:#e6d4ad;
+  border-color:#b59a6b;
+  border-inline-start:3px solid #947343;
+  border-radius:3px;
+}
+.av5.avalon .lake-cut{
+  background:#f8df9d;
+  clip-path:polygon(0 48%,99% 16%,89% 44%,13% 68%,24% 52%,4% 62%);
+}
+.av5.avalon dialog.ar-native[open]{
+  --av-paper:var(--panel-paper);
+  background:var(--panel-paper);
+  border-radius:5px 8px 9px 5px;
+  border-color:#b19a73;
+  box-shadow:0 0 0 1px #1d333a,3px 5px #96774d,0 16px 44px #12252e8e;
+}
+.av5.avalon dialog.ar-native::backdrop{background:#12242eb0}
+.av5.avalon dialog.ar-native .ar-modal>header{
+  background:#e1cda7;
+  border-bottom-color:#bca582;
+}
+.av5.avalon dialog.ar-native footer .ar-btn:not(.primary){
+  border-color:#b5a183;
+  border-radius:5px;
+  background:#eee0c3;
+}
+.av5.avalon .lake-dossier,.av5.avalon .lake-decision-error{border-radius:5px}
+/* Keep the lock and both public status lines together; the neutral ticket retains
+   the hidden choices' exact height even while a server response is pending. */
+.av5.avalon .lakeactions>.sealedreceipt{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:11px;
+  padding-inline:13px;
+}
+.av5.avalon .sealedreceipt>i{flex:none}
+.av5.avalon dialog.ar-native[open]{animation-name:av5-comic-sheet}
+@keyframes av5-comic-sheet{from{transform:translateY(7px)}to{transform:none}}
