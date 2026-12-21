@@ -1,3 +1,4 @@
+import {questMotion,questAttemptText} from './quest-effects.mjs';
 import {heraldChooser} from './quest-heralds.mjs';
 import {expedition} from './quest-expedition.mjs';
 import {lakeView,lakeFace} from './lake.mjs';
@@ -33,7 +34,7 @@ export function mountArthur(root){
   let props={},v=null,screen='',draft=[],selected=null,vote=null,magic=null,notice='',pendingSig='',busy=false,roundKey='',historyIndex=-1,roleHidden=true,activeFocus='',msgTimer=0,watchdog=0,form={},stamped=-1,animPhase='',returnFocus=null;
   // Keep the pressed button alive across ACK pushes. Replacing a button after pointerdown
   // but before pointerup discards the browser's click, even if the label is identical.
-  let press=null, repaintQueued=false, releaseTimer=0,motionTimer=0;
+  let press=null, repaintQueued=false, releaseTimer=0,motionTimer=0,questPending=null,questFailure='',questTimeout=0,questFocus=false;
   function pressStart(e){if(!v||!e.isPrimary||e.button!==0)return;const el=e.target.closest('[data-act],select,input.qe-target-radio,[href]');if(!el||!root.contains(el))return;clearTimeout(releaseTimer);press={id:e.pointerId,sig:signature(),el};}
   function release(){press=null;clearTimeout(releaseTimer);if(repaintQueued){repaintQueued=false;paint()}}
   function pressEnd(e){if(!press||press.id!==e.pointerId)return;clearTimeout(releaseTimer);releaseTimer=setTimeout(release,100);}
@@ -43,14 +44,19 @@ export function mountArthur(root){
   const q=()=>v?.mode==='quest',me=()=>v.me,seatName=i=>v.players?.[i]?.name||'未知席位',label=(i)=>noz(i)+' 席 · '+seatName(i);
   const eligible=i=>(v.eligible||[]).includes(i);
   const amLeader=()=>v.leader===me();const submitted=()=>v.submitted?.includes(me());
-  const hasAction=()=> !submitted() && me()>=0 && props.connected!==false && !props.pending&&!busy;
+  const hasAction=()=> !submitted() && me()>=0 && props.connected!==false && !props.pending&&!busy&&!(q()&&questPending);
   const isTargetPhase=()=>['assassinate','lady','questAmulet','amulet','questLeader','chooseLeader','lastChance','questLastChance','questFinal','finalQuest','questHunt','hunt','magic','succession','investigate','hq','huntStep','lastChancePoint','finalPoint'].includes(v.phase);
   const feedback=s=>{notice=s;clearTimeout(msgTimer);paint();msgTimer=setTimeout(()=>{notice='';paint()},2400);};
   const currentBallot=()=>{const a=v.votesHistory||[];return [...a].reverse().find(x=>x.mission===v.mission&&x.attempt===v.attempt)||null;};
   const currentMission=()=>[...(v.missions||[])].reverse().find(x=>x.mission===v.mission)||null;
   const signature=()=>[v.mode,v.phase,v.mission,v.attempt,v.leader,v.me,v.submitted?.includes(v.me),v.winner].join('|');
-  function update(next){if(!next.view)return;const prev=v;props=next;v=next.view;const k=signature();
-    if(prev?.phase!==v.phase)cleanupFlight();if(k!==roundKey){const first=!roundKey;animPhase=prev?.phase!==undefined&&prev.phase!==v.phase?v.phase:'';stamped=-1;roundKey=k; draft=[];selected=null;magic=null;vote=null;form={};busy=false;pendingSig='';clearTimeout(watchdog);notice='';
+  function update(next){if(!next.view)return;const prev=v,wasOnline=props.connected!==false;props=next;v=next.view;const k=signature();
+    if(q()&&!wasOnline&&next.connected!==false){animPhase='';root.querySelector('.qe')?.removeAttribute('data-motion');}
+    if(q()&&next.connected===false&&wasOnline)cleanupFlight();
+    if(q()&&questPending&&k!==questPending.scope){questPending=null;clearTimeout(questTimeout);questFocus=true;screen='';roleHidden=true;}
+    if(q()&&k!==roundKey)questFailure='';
+    if(q()&&questFocus&&next.connected===false)questFocus=false;
+    if(prev?.phase!==v.phase)cleanupFlight();if(k!==roundKey){const first=!roundKey;animPhase=prev?.phase!==undefined&&prev.phase!==v.phase&&(!q()||(wasOnline&&next.connected!==false&&!document.hidden))?v.phase:'';stamped=-1;roundKey=k; draft=[];selected=null;magic=null;vote=null;form={};busy=false;pendingSig='';clearTimeout(watchdog);notice='';
       if(prev?.me!==v.me||!prev||prev.mode!==v.mode){screen='';roleHidden=true}
       if(!first&&prev?.phase!==v.phase&&['review','ballot','target','questForm','magicPick'].includes(screen))screen='';
     }
@@ -108,14 +114,15 @@ export function mountArthur(root){
     return '';
   }
   function footer(){const blocked=!hasAction();if(props.connected===false)return '<b>连接中断</b><span>回到原座位后再行动，不会代你出票。</span>';
-    if(busy||props.pending)return '<b>正在封签…</b><span>等待房间确认，没有重复提交。</span>';
+    if(busy||props.pending||(q()&&questPending))return q()?'<div class="qe-working" role="status"><b>'+esc(questPending?.label||'等待房间确认')+'…</b><small>房间确认后继续。</small></div>':'<b>正在封签…</b><span>等待房间确认，没有重复提交。</span>';
     if(v.phase==='team'){if(!amLeader())return `<b>等队长点将</b><span>${esc(label(v.leader))}正在组队</span>`;
       const needMagic=q()&&v.quest?.needsMagic!==false;const ready=draft.length===v.size&&(!needMagic||magic!=null);
+      if(q()&&draft.length<v.size)return '<div class="qe-lineup-note"><b>'+draft.length+' / '+v.size+' 席</b><small>再选 '+(v.size-draft.length)+' 席就能签发。</small></div>'+actionButton('review','核对队伍',true);
       return `<div class="ar-count"><b>${draft.length}<em> / ${v.size} 人</em></b><span>${needMagic?'选队员，再指定魔法':'本次出征'}</span></div>${actionButton(needMagic&&draft.length===v.size&&magic==null?'magicPick':'review',needMagic&&draft.length===v.size&&magic==null?'指定魔法':q()?'确认指派':'核对队伍',blocked||(!ready&&!(needMagic&&draft.length===v.size))) }`;}
     if(v.phase==='vote'&&!submitted())return `<div class="ar-pair">${button('chooseYes',palmCard(true,'vote'),'vote-yes ar-palm-button',blocked,'aria-label="赞成"')}${button('chooseNo',palmCard(false,'vote'),'vote-no ar-palm-button',blocked,'aria-label="反对"')}</div>`;
     if(v.phase==='mission'&&v.team.includes(me())&&!submitted())return `<div class="ar-pair">${button('missionGood',palmCard(true,'mission'),'vote-yes ar-palm-button',blocked||(q()&&v.quest?.canSucceed===false),'aria-label="任务成功"')}${v.private?.canFail?button('missionBad',palmCard(false,'mission'),'vote-no ar-palm-button',blocked,'aria-label="任务失败"'):''}</div>`;
     if(v.phase==='vote'||v.phase==='mission')return `<div><b>${submitted()?'已密封提交':v.phase==='mission'?'远征进行中':'等待全桌'}</b><span>${v.submitted?.length||0} / ${v.phase==='vote'?v.players.length:v.team.length} 人已提交</span></div><i class="ar-wait">${submitted()?palmCard(true,v.phase,true):icon('seal',23)}</i>`;
-    if(v.phase==='finished')return props.onRematch?actionButton('rematch','同一批人再来'):'<b>本局已结束</b>';
+    if(v.phase==='finished')return props.onRematch?actionButton('rematch','同一批人再来',blocked):q()?'<div><b>战报已归档</b><span>可返回房间，或查看这局的远征回顾。</span></div>':'<b>本局已结束</b>';
     if(['voteResult','missionResult','final-discussion'].includes(v.phase)){if(!eligible(me())||submitted())return '<div><b>已确认</b><span>等待其他席位看完，自动继续</span></div>';return actionButton('next',v.phase==='voteResult'?'确认表决结果':v.phase==='final-discussion'?'已讨论完毕':'合上战报',blocked);}
     if(['handoff','amulet','accuse','adjust','hunt','huntChoice'].includes(v.phase)){
       const eligibleQ=v.eligible?.length&&!submitted()&&!blocked;
@@ -140,9 +147,13 @@ export function mountArthur(root){
   function ledger(){const vs=v.votesHistory||[],ms=v.missions||[];if(!vs.length&&!ms.length)return '<div class="ar-quiet">本局尚无公开记录。<br>秘密任务牌不会记在个人名下。</div>';
     return `<div class="ar-loglist">${[...seq(5)].reverse().map(j=>{let m=ms.find(x=>x.mission===j+1);let rows=vs.map((x,i)=>({x,i})).filter(e=>e.x.mission===j+1).reverse();if(!m&&!rows.length)return '';return `<div class="ar-logrow"><b>第${zh[j]}次任务</b>${m?`<span>${m.success?'远征成功':'远征失败'} · ${m.fails} 张失败</span>`:''}${rows.map(({x,i})=>`<button data-act="logRow" data-idx="${i}" aria-expanded="${historyIndex===i}">第 ${x.attempt} 案 · ${x.approved?'获准':'否决'} ${teamTags(x.team)}</button>${i===historyIndex?`<div class="ar-roll">${x.ballots.map((vote,s)=>`<span>${esc(seatName(s))} · ${vote?'赞成':'反对'}</span>`).join('')}</div>`:''}`).join('')}</div>`}).join('')}</div>`;}
   function roleBrief(){const names={'梅林':'你知道部分邪恶席位，但不能暴露自己。三次任务成功后，刺客仍能指认你。','刺客':'三次远征成功后，你能指认一人。如果指中梅林，邪恶方翻盘。','派西维尔':'你的密札会列出梅林的候选人；不要把莫甘娜错当成梅林。','莫甘娜':'在派西维尔的线索中，你和梅林不可区分。','莫德雷德':'梅林无法识别你。执行秘密任务时，你可以选择成功或失败。','奥伯伦':'你与其他邪恶同伴互不相认，但梅林能看见你。','摩根勒菲':'即使持有魔法令牌，你也可以让任务失败。','王储':'摩根勒菲知道你是谁。你无法从密札得知同伴。','幻形妖':'其他邪恶同伴不知道你是谁，你也不获知他们的身份。','盲眼杀手':'你不知道同伴。猎杀时要同时指出两名玩家及其具体身份。','公爵':'公开两手指认后，你可以收回一只手，也可以保持不变。','大公':'指认公开后，你可以改变一只手的指向，也可以保持不变。','教士':'你的密札会显示首任领袖的查验结果。','侍从':'你是正义方，但持有魔法令牌时必须让任务失败。','捣乱者':'你属于正义方，但护身符和教士的查验会将你显示为邪恶。'};return names[role(v.private?.role)]||(v.private?.side==='good'?'你属于正义方。参加远征时，通常只能提交成功牌。':q()?'你可以提交成功或失败。持有魔法令牌时，只能提交成功。':'你可以提交成功牌来隐藏阵营，也可以让远征失败。');}
+  function questHistory(){
+    const rounds=v.missions||[];
+    return rounds.length?'<ol class="qe-history">'+rounds.map(m=>'<li><i>'+icon(m.success?'flag':'cross',19)+'</i><div><b>第 '+noz(m.mission-1)+' 程 · '+(m.success?'远征成功':'远征失败')+'</b><small>'+esc(m.team.map(seatName).join('、'))+' · '+m.fails+' 张失败</small></div></li>').join('')+'</ol>':'<p>远征完成后会在这里归档。不会记录各人的任务牌。</p>';
+  }
   function layer(){if(!screen)return '';let title='',body='',foot='';
-    if(screen==='role'){title='我的密札';body=roleHidden?'<p>身份和线索只对你可见。请确认身旁无人旁观。</p>':`<div class="ar-role">${crest(me()<0?0:me())}<strong>${esc(role(v.private?.role))}</strong><b>${v.private?.side==='evil'?'邪恶阵营':v.private?.side==='good'?'正义阵营':'旁观席'}</b></div><p class="ar-private-tip">${esc(roleBrief())}</p>${(v.private?.knowledge||[]).map(x=>`<p>${esc(label(x.seat))}：${esc(x.label)}</p>`).join('')||'<p>你没有额外的身份线索。</p>'}`;foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'收好密札','primary');}
-    if(screen==='history'){title='议事纪要';body=ledger();foot=button('close','回到座席','primary');}
+    if(screen==='role'){title='我的密札';body=roleHidden?(q()?'<div class="qe-envelope" aria-hidden="true"><i>'+icon('seal',26)+'</i></div><p>身份和线索只对你可见。请确认身旁无人旁观。</p>':'<p>身份和线索只对你可见。请确认身旁无人旁观。</p>'):`<div class="ar-role">${crest(me()<0?0:me())}<strong>${esc(role(v.private?.role))}</strong><b>${v.private?.side==='evil'?'邪恶阵营':v.private?.side==='good'?'正义阵营':'旁观席'}</b></div><p class="ar-private-tip">${esc(roleBrief())}</p>${(v.private?.knowledge||[]).map(x=>`<p>${esc(label(x.seat))}：${esc(x.label)}</p>`).join('')||'<p>你没有额外的身份线索。</p>'}`;foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'收好密札','primary');}
+    if(screen==='history'){title=q()?'远征战报':'议事纪要';body=q()?questHistory():ledger();foot=button('close','回到座席','primary');}
     if(screen==='rules'){title=q()?'亚瑟传奇 · 桌边指南':'阿瓦隆 · 桌边指南';body=q()?'<p><b>指派，不表决。</b> 队长选定本轮的队员和魔法标记持有人，随后直接执行任务。</p><p><b>秘密出牌。</b> 你可出的牌由身份和标记决定。公开战报没有出牌人的姓名。</p><p><b>最终任务。</b> 按本桌规则与身份提示分别行动，不是刺杀梅林。</p>':'<p><b>组队。</b> 队长选出当轮人数的队员，全员秘密投票，超过半数赞成才出征。平票也算否决。</p><p><b>出征。</b> 队员匿名出任务牌，正义方只能成功。七人及以上的第四次任务需要两张失败牌，其余通常为一张。</p><p><b>争夺胜利。</b> 三次任务失败，或同一轮五次提案遭否决，邪恶获胜。三次任务成功后，刺客还有一次指认梅林的机会。</p>';foot=button('close','回到座席','primary');}
     if(screen==='magicPick'){title='授予魔法标记';body='<p>将魔法标记交给本轮的一位队员。自己随队时也可以选自己。</p>'+'<div class="qe-magic-seals">'+draft.map(i=>button('magic:'+i,'<span class="qe-magic-stamp">'+crest(i)+'</span><span><b>'+esc(label(i))+'</b><small>授予此席</small></span>',i===magic?'chosen':'')).join('')+'</div>';foot=button('close','返回组队','primary');}
     if(screen==='review'){title=q()?'签发远征令':'提交这支队伍？';body=`<p>${q()?'直接派出以下队员，不进行组队投票。':'提交后全桌将同时表决。'}</p><div class="ar-review">${draft.map(i=>`<div>${q()?crest(i):lakeFace(i)}<b>${esc(label(i))}</b>${i===magic?'<i>魔法</i>':''}</div>`).join('')}</div>`;foot=button('close','返回修改','')+button('submitTeam',q()?'确认指派':'提交提案','primary');}
@@ -162,6 +173,12 @@ export function mountArthur(root){
       foot=skip+button('close','返回')+(picker?.advance?button('qStep:b',picker.nextLabel,'primary',!picker.nextReady):button('qConfirm',picker?.confirm||'确认提交','primary',!ok));
     }
     if(screen==='target'){title='确认人选？';body='<p>提交前还可以改选。</p><strong class="ar-answer">'+esc(label(selected))+'</strong>';foot=button('close','再选一次','')+button('sendTarget','确认选择','primary');}
+    if(q()&&questPending&&!['role','rules','history'].includes(screen)){
+      title='房间确认中';body='<div class="qe-envelope qe-envelope-pending" aria-hidden="true"><i>'+icon('seal',26)+'</i></div><p class="qe-confirm-copy" role="status">'+esc(questPending.label)+'中…不必再点一次。</p>';foot=button('qHidePending','先回牌桌','');
+    }else if(q()&&questFailure&&!['role','rules','history'].includes(screen)){
+      body='<p class="qe-inline-error" role="alert">'+esc(questFailure)+'</p>'+body;
+      if(props.connected===false)foot=foot.replace(/data-act="(submitTeam|sendBallot|qConfirm|qSkip)"/g,'data-act="$1" disabled');
+    }
     return `<dialog class="ar-native" role="dialog" aria-modal="true" aria-label="${cap(title)}"><section class="ar-modal"><header><h3>${cap(title)}</h3>${button('close',icon('close'),'icon','', 'aria-label="关闭"')}</header><div class="ar-body">${body}</div><footer>${foot}</footer></section></dialog>`;}
   let layoutWatch, scrollFrame;
   const updateScrollHint=()=>{
@@ -190,14 +207,15 @@ ${stateGone?'':mobileStandings()}
 <div class="ar-scroll-hint" aria-hidden="true"></div><div class="ar-bottom"><div class="ar-context"><span>${q()?'远征指令':'圆桌议程'}</span><b>${v.phase==='team'&&!q()?'本轮第 '+v.attempt+' 案':esc(phaseNames[v.phase]||v.phaseLabel||'圆桌议事')}</b></div><div class="ar-action">${footer()}</div></div>
 ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||notice)}</div>`:''}${layer()}</main>`;
     if(q()){
-      template.innerHTML=expedition({v,esc,role,phaseNames,draft,magic,stamped,hasAction:hasAction(),submitted:submitted(),pending:Boolean(busy||props.pending),connected:props.connected!==false,footer:footer(),layer:layer(),notice:props.error||notice,motion:animPhase||root.querySelector('.qe')?.dataset.motion||''});
+      template.innerHTML=expedition({v,esc,role,phaseNames,draft,magic,stamped,hasAction:hasAction(),submitted:submitted(),pending:Boolean(busy||props.pending||questPending),connected:props.connected!==false,footer:footer(),layer:layer(),notice:questFailure?(screen?'':questFailure):props.error||notice,filing:root.querySelector('.qe')?.hasAttribute('data-filing'),motion:animPhase||root.querySelector('.qe')?.dataset.motion||''});
     } else {
       template.innerHTML=lakeView({v,esc,role,phaseNames,title,desc,stamped,selected,draft,amLeader:amLeader(),hasAction:hasAction(),eligible,isTargetPhase:isTargetPhase(),submitted:submitted(),connected:props.connected!==false,pending:Boolean(props.pending||busy),motion:animPhase||root.querySelector('.av5')?.dataset.motion||'',historyBallot:screen==='history'&&historyIndex>=0?v.votesHistory?.[historyIndex]:null,b:currentBallot(),m,footer:footer(),layer:layer(),notice:props.error||notice,track:track(),onRematch:Boolean(props.onRematch)});
     }
     const oldDialog=root.querySelector('dialog.ar-native');if(oldDialog?.open&&!screen)oldDialog.close();
     patchChildren(root,template.content);watchScroll();
-    const game=root.querySelector('.ar-game');if(game&&animPhase){const entered=animPhase;if(!q()&&entered==='missionResult')fileMission(game);clearTimeout(motionTimer);motionTimer=setTimeout(()=>{if(game.dataset.motion===entered)game.dataset.motion=''},1200)}animPhase='';stamped=-1;const newBody=root.querySelector('.ar-body');if(newBody)newBody.scrollTop=old;
+    const game=root.querySelector('.ar-game');if(game&&animPhase){const entered=animPhase;if(entered==='missionResult'){if(q())cleanupFlight=questMotion(game,entered);else fileMission(game);}clearTimeout(motionTimer);motionTimer=setTimeout(()=>{if(game.dataset.motion===entered)game.dataset.motion=''},q()?1450:1200)}animPhase='';stamped=-1;const newBody=root.querySelector('.ar-body');if(newBody)newBody.scrollTop=old;
     if(screen){const dlg=root.querySelector('dialog.ar-native');if(!dlg.open)dlg.showModal();if(focus?.matches('input.qe-target-radio, .qe-guess-role select')&&dlg.contains(focus)){/* Preserve native focus across room state updates. */}else if(focusAct){const same=[...dlg.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);(same||dlg.querySelector('button'))?.focus({preventScroll:true})}else dlg.querySelector('button')?.focus({preventScroll:true})}
+    else if(q()&&questFocus){questFocus=false;const stable=root.querySelector('.qe-receipt[tabindex],.qe h1');stable?.focus({preventScroll:true});}
     else if(focusAct){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);same?.focus({preventScroll:true})}
   }
   let cleanupFlight=()=>{};
@@ -226,9 +244,31 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     flight.finished.then(()=>piece.remove(),()=>piece.remove());hold.finished.catch(()=>{});
   }
   function setScreen(s,el){if(!screen&&s){returnFocus={act:el?.dataset.act,seat:el?.dataset.seat};}if(s!=='role') roleHidden=true;screen=s;paint();if(!s&&returnFocus){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===returnFocus.act&&b.dataset.seat===returnFocus.seat);same?.focus({preventScroll:true});returnFocus=null;}}
-  async function send(a){if(busy||props.pending||props.connected===false)return;screen='';busy=true;const before=signature();pendingSig=before;paint();clearTimeout(watchdog);watchdog=setTimeout(()=>{if(pendingSig===before){busy=false;pendingSig='';feedback('房间尚未确认，请检查连接后重试。')}},6500);
+  async function questSend(a,request){
+    if(questPending||props.pending||props.connected===false)return;
+    const work={scope:signature(),screen,label:questAttemptText(a)};
+    questPending=work;questFailure='';paint();clearTimeout(questTimeout);
+    const finish=(msg)=>{
+      if(questPending!==work||signature()!==work.scope)return;
+      questPending=null;clearTimeout(questTimeout);
+      questFailure=msg||'房间没有确认这次操作。核对牌桌后，可以手动再试。';
+      if(work.screen&&(!screen||screen===work.screen)&&!document.hidden)screen=work.screen;
+      paint();
+    };
+    // Requests can time out after server acceptance. Never retry for the player.
+    questTimeout=setTimeout(()=>finish('还没有收到确认。先看牌桌是否已更新，再决定要不要重试。'),18500);
+    try{
+      const reply=await request(a);
+      if(questPending!==work)return;
+      if(reply===false||reply===null||reply?.ok===false)finish(props.error||reply?.error);
+      // A successful transport ACK isn't a confirmed action until a new view arrives.
+    }catch(e){finish(e?.message);}
+  }
+  async function send(a){if(q())return questSend(a,props.dispatch);
+    if(busy||props.pending||props.connected===false)return;screen='';busy=true;const before=signature();pendingSig=before;paint();clearTimeout(watchdog);watchdog=setTimeout(()=>{if(pendingSig===before){busy=false;pendingSig='';feedback('房间尚未确认，请检查连接后重试。')}},6500);
     try{const reply=await props.dispatch(a);if(reply===false||reply?.ok===false)throw Error(reply?.error||'提交未被接受');}catch(e){if(pendingSig===before){busy=false;pendingSig='';clearTimeout(watchdog);feedback(e?.message||'未能提交，请重试。')}}}
-  function click(e){const btn=e.target.closest('[data-act]');if(!btn||!root.contains(btn))return;const a=btn.dataset.act;if(a==='close')return setScreen('');if(a==='unseal'){roleHidden=false;return paint()}if(['role','rules','history','review','magicPick'].includes(a))return setScreen(a,btn);if(a==='logRow'){const i=Number(btn.dataset.idx);historyIndex=i===historyIndex?-1:i;return paint();}
+  function click(e){const btn=e.target.closest('[data-act]');if(!btn||!root.contains(btn))return;const a=btn.dataset.act;if(a==='qHidePending'||a==='close')return setScreen('');
+    if(q()&&questPending&&!['role','rules','history'].includes(a))return;if(a==='unseal'){roleHidden=false;return paint()}if(['role','rules','history','review','magicPick'].includes(a))return setScreen(a,btn);if(a==='logRow'){const i=Number(btn.dataset.idx);historyIndex=i===historyIndex?-1:i;return paint();}
     if(a.startsWith('magic:')){magic=+a.split(':')[1];return setScreen('');}
     if(a==='seat'){const i=+btn.dataset.seat;if(!hasAction())return;if(v.phase==='team'&&amLeader()){if(draft.includes(i)){draft=draft.filter(n=>n!==i);if(magic===i)magic=null;}else if(draft.length>=v.size)return feedback('队员已满。先取消一席，再换人。');else {const bounds=btn.querySelector('.ar-crest')?.getBoundingClientRect();draft=[...draft,i];stamped=i;paint();if(bounds)sendShield(i,bounds);return;}stamped=i;paint();}
       else if(selectableTargets()&&eligible(i)){selected=i===selected?null:i;stamped=i;paint();}return;}
@@ -248,7 +288,7 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
       if(ph==='adjust'){if(skip)return send({type:'ADJUST'});const [from,hand]=form.fromhand.split(':').map(Number);return send({type:'ADJUST',from,hand,...(form.to!==undefined&&form.to!==''?{to:n('to')}:{})});}
       if(ph==='hunt'||ph==='huntChoice')return send(skip?{type:'HUNT'}:{type:'HUNT',guesses:[{seat:n('a'),role:form.roleA},{seat:n('b'),role:form.roleB}]});
     }
-    if(a==='rematch')return props.onRematch?.();}
+    if(a==='rematch')return q()&&props.onRematch?questSend({type:'REMATCH'},props.onRematch):props.onRematch?.();}
   function key(e){if(!screen)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setScreen('');return;}if(e.key==='Tab'){const f=[...root.querySelectorAll('[role=dialog] button:not(:disabled),[role=dialog] select:not(:disabled),[role=dialog] input[type=radio]:not(:disabled),[role=dialog] a[href]')];if(!f.length)return;if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus()}}}
   const nativeCancel=e=>{if(e.target.matches('dialog.ar-native')){e.preventDefault();e.stopPropagation();setScreen('');}};root.addEventListener('cancel',nativeCancel,true);
   const hide=()=>{if(document.hidden&&screen==='role'){roleHidden=true;screen='';paint();}};root.addEventListener('click',click);root.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
@@ -259,5 +299,5 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     if(k==='a'&&form.a===form.b){form.b='';if(shield)form.roleB='';}
     if(k==='fromhand')delete form.to;paint();
     const same=[...root.querySelectorAll('[data-field]')].find(n=>n.dataset.field===k&&(!shield||n.value===target));same?.focus({preventScroll:true});};root.addEventListener('change',change);
-  return {update,destroy(){cleanupFlight();shortLandscape.removeEventListener('change',rotate);layoutWatch?.disconnect();root.removeEventListener('cancel',nativeCancel,true);root.querySelector('dialog.ar-native[open]')?.close();clearTimeout(releaseTimer);clearTimeout(motionTimer);press=null;repaintQueued=false;root.removeEventListener('pointerdown',pressStart,true);window.removeEventListener('pointerup',pressEnd,true);window.removeEventListener('pointercancel',pressCancel,true);window.removeEventListener('blur',release);root.removeEventListener('click',commitPress,true);root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);clearTimeout(msgTimer);clearTimeout(watchdog);root.replaceChildren();}};
+  return {update,destroy(){cleanupFlight();shortLandscape.removeEventListener('change',rotate);layoutWatch?.disconnect();root.removeEventListener('cancel',nativeCancel,true);root.querySelector('dialog.ar-native[open]')?.close();clearTimeout(releaseTimer);clearTimeout(motionTimer);press=null;repaintQueued=false;root.removeEventListener('pointerdown',pressStart,true);window.removeEventListener('pointerup',pressEnd,true);window.removeEventListener('pointercancel',pressCancel,true);window.removeEventListener('blur',release);root.removeEventListener('click',commitPress,true);root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);clearTimeout(msgTimer);clearTimeout(watchdog);clearTimeout(questTimeout);questPending=null;root.replaceChildren();}};
 }
