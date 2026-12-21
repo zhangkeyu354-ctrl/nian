@@ -692,7 +692,11 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const voiceChoiceButtons = <PartyVoiceChoices disabled={!partyConnected || voice.micPending} restore={offerResume} choose={chooseVoice} />;
   const voiceChoiceSkip = <button type="button" className="party-voice-skip" onClick={() => setVoiceOfferHidden(true)}>暂不加入</button>;
   if (dissolve.closed) return <main className="party-shell"><section className="party-loading"><p role="status">房间已解散</p><a href="/">返回大厅</a></section></main>;
-  return <div className={"party-shell" + (gameMode ? " in-game" : "") + (pkmWaiting ? " party-pkm-waiting" : "") + (isolatedDrawing && host ? " party-di-voice-host" : "")} onPointerDown={e => { if ((e.target as HTMLElement).closest(".party-start-button,.party-mute-main,.party-invite button:first-child,.party-back-mini,.party-card-rename button,.party-launch-cancel")) haptic(); }}>
+  return <div className={"party-shell" + (gameMode ? " in-game" : "") + (pkmWaiting ? " party-pkm-waiting" : "") + (isolatedDrawing && host ? " party-di-voice-host" : "")} onPointerDown={e => {
+    const target = e.target as Element;
+    if (target.closest(".party-arthur-comic-score")) return;
+    if (target.closest(".party-start-button,.party-mute-main,.party-invite button:first-child,.party-back-mini,.party-card-rename button,.party-launch-cancel")) haptic();
+  }}>
     <SeatReclaimDialog socket={socket} game="party" code={code} />
     {snapshot && <header className={"party-bar" + (gameMode ? " compact" : "")}>
       {gameMode ? <button className="party-code-button" onClick={copyCode} disabled={!code} title="复制房间号">{code || "连接中"}<small>{copied ? "已复制" : "点按复制"}</small></button> : <a className="party-home" href="/" onClick={e => { e.preventDefault(); clearPartyCapture(); location.assign("/"); }}><span>再来一局</span><small>房间</small></a>}
