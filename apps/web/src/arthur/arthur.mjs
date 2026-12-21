@@ -1,3 +1,4 @@
+import {expedition} from './quest-expedition.mjs';
 import {lakeView,lakeFace} from './lake.mjs';
 import {crest,icon} from './heraldry.mjs';
 const esc=(x)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -184,7 +185,9 @@ ${stateGone?'':mobileStandings()}
 </section><aside class="ar-aside"><div class="ar-ledgerhead"><span class="ar-rubric">本桌公开</span><h2>对局记录</h2></div>${ledger()}</aside></div>
 <div class="ar-scroll-hint" aria-hidden="true"></div><div class="ar-bottom"><div class="ar-context"><span>${q()?'远征指令':'圆桌议程'}</span><b>${v.phase==='team'&&!q()?'本轮第 '+v.attempt+' 案':esc(phaseNames[v.phase]||v.phaseLabel||'圆桌议事')}</b></div><div class="ar-action">${footer()}</div></div>
 ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||notice)}</div>`:''}${layer()}</main>`;
-    if(!q()){
+    if(q()){
+      template.innerHTML=expedition({v,esc,role,phaseNames,draft,magic,stamped,hasAction:hasAction(),submitted:submitted(),pending:Boolean(busy||props.pending),connected:props.connected!==false,footer:footer(),layer:layer(),notice:props.error||notice,motion:animPhase||root.querySelector('.qe')?.dataset.motion||''});
+    } else {
       template.innerHTML=lakeView({v,esc,role,phaseNames,title,desc,stamped,selected,draft,amLeader:amLeader(),hasAction:hasAction(),eligible,isTargetPhase:isTargetPhase(),submitted:submitted(),connected:props.connected!==false,pending:Boolean(props.pending||busy),motion:animPhase||root.querySelector('.av5')?.dataset.motion||'',historyBallot:screen==='history'&&historyIndex>=0?v.votesHistory?.[historyIndex]:null,b:currentBallot(),m,footer:footer(),layer:layer(),notice:props.error||notice,track:track(),onRematch:Boolean(props.onRematch)});
     }
     const oldDialog=root.querySelector('dialog.ar-native');if(oldDialog?.open&&!screen)oldDialog.close();
