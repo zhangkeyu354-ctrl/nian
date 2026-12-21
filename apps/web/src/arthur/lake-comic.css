@@ -555,3 +555,29 @@
 @media(orientation:portrait) and (max-width:420px){
  .av5 .ac-mission .ac-scene-call{bottom:32px}
 }
+@media(min-width:1024px) and (min-height:501px){
+ .av5.avalon .lakeactions{margin-top:2px}
+ .av5 .ac-table-log{
+  flex:1;grid-template-rows:auto minmax(175px,1fr);min-height:0;
+  padding-top:7px;align-content:stretch
+ }
+ .av5 .ac-table-log header>div{display:grid;gap:2px}
+ .av5 .ac-table-log header b{font:950 17px/1.1 var(--comic-family)}
+ .av5 .ac-table-log header span{font:750 13px/1.2 var(--comic-family)}
+ .av5 .ac-table-log ol{grid-template-rows:repeat(5,minmax(31px,1fr))}
+ .av5 .ac-table-log li{display:grid;grid-template-columns:29px minmax(50px,1fr) minmax(90px,auto) auto}
+ .av5 .ac-table-log li span{margin:0}
+ .av5 .ac-table-log li small{font-size:13px;font-weight:750;color:#13121a}
+ .av5 .ac-table-log .ac-log-number{
+  display:grid;place-items:center;min-height:22px;border:2px solid var(--comic-ink);
+  background:var(--comic-ink);color:var(--comic-panel);font-variant-numeric:tabular-nums
+ }
+ .av5 .ac-table-log [data-state=active]{background-color:#ffe38d}
+ .av5 .ac-table-log [data-state=bad]{background-color:#ffd9d6}
+ .av5 .ac-table-log [data-state=bad] svg{--seal:var(--comic-red)}
+ .av5 .ac-table-log .ac-log-result{display:flex;align-items:center;gap:3px;font-weight:880}
+ .av5 .ac-table-log [data-state=pending]{background-color:#e5e3e5;border-style:dashed}
+ .av5[data-motion=missionResult] .ac-table-log{animation:none}
+ .av5[data-motion=missionResult] .ac-table-log li[data-current=true][data-state=good],
+ .av5[data-motion=missionResult] .ac-table-log li[data-current=true][data-state=bad]{animation:ac-read .14s ease 1.98s both}
+}
