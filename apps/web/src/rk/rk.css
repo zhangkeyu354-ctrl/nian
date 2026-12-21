@@ -1409,7 +1409,7 @@
     margin-left: auto;
   }
 }
-@media (orientation: landscape) and (max-height: 550px) {
+@media (orientation: landscape) and (max-height: 760px) {
   .rk-top {
     flex-basis: 52px;
     height: 52px;
@@ -1694,7 +1694,7 @@
     bottom: 6px;
   }
 }
-@media (orientation: landscape) and (max-height: 550px) {
+@media (orientation: landscape) and (max-height: 760px) {
   .rk-world .rk-sidebar .rk-hand {
     min-height: 134px;
   }
@@ -1743,7 +1743,7 @@
     min-height: 44px;
   }
 }
-@media (orientation: landscape) and (max-height: 550px) {
+@media (orientation: landscape) and (max-height: 760px) {
   .rk-world .rk-sidebar .rk-players {
     flex: 0 0 62px;
     height: 62px;
@@ -1768,7 +1768,7 @@
   }
 }
 
-@media (orientation: landscape) and (max-height: 550px) {
+@media (orientation: landscape) and (max-height: 760px) {
   .rk-world .rk-secondary {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1917,7 +1917,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
 }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 760px) {
   .rk-world.rk-xp .rk-sidebar .rk-players {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     flex: 0 0 88px;
@@ -1950,7 +1950,7 @@
   gap: 12px 6px;
   padding: 8px 0;
 }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 760px) {
   .rk-world.rk-xp .rk-start-draw .rk-draw-tiles {
     gap: 8px 5px;
     padding: 0;
@@ -2120,7 +2120,7 @@
   will-change: transform;
 }
 /* Landscape phones: every tile visible at once. */
-@media (orientation: landscape) and (max-height: 550px) {
+@media (orientation: landscape) and (max-height: 760px) {
   .rk-world .rk-top {
     flex-basis: 40px;
     height: 40px;
@@ -2226,7 +2226,7 @@
   transform: scale(0.98);
 }
 /* Portrait: whole hand always visible, wraps into more rows instead of scrolling. */
-@media not ((orientation: landscape) and (max-height: 550px)) {
+@media not ((orientation: landscape) and (max-height: 760px)) {
   .rk-world .rk-rack {
     overflow: hidden;
     touch-action: manipulation;
@@ -2406,3 +2406,290 @@
 .rk-kicked-card h2 { margin: 0 0 10px; font-size: 22px; }
 .rk-kicked-note { margin: 0 0 18px; font-size: 14px; color: #475569; line-height: 1.5; }
 .rk-kicked-card a.rk-btn { display: inline-block; text-decoration: none; padding: 10px 20px; border-radius: 10px; font-weight: 700; }
+
+/* ===== 2026-12-21 反馈 #3460：手机端牌桌和手牌放大，压缩次要信息 ===== */
+/* 竖屏手机：顶栏、玩家条、提示文字变薄，把空间还给牌桌和牌架。 */
+@media (orientation: portrait) and (max-width: 899px) {
+  .rk-world .rk-top {
+    flex-basis: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .rk-world .rk-top img {
+    max-height: 26px;
+  }
+  .rk-world .rk-players:not(.rk-seats) {
+    min-height: 0;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .rk-world .rk-players:not(.rk-seats) .rk-player {
+    padding: 3px 5px;
+    gap: 5px;
+  }
+  .rk-world .rk-players:not(.rk-seats) .rk-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  .rk-world .rk-players:not(.rk-seats) .rk-player strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rk-world .rk-players:not(.rk-seats) .rk-player strong em,
+  .rk-world .rk-players:not(.rk-seats) .rk-player small em {
+    display: inline;
+    margin-left: 3px;
+  }
+  .rk-world .rk-players:not(.rk-seats) .rk-player small {
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+  .rk-world .rk-table-heading {
+    min-height: 36px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .rk-world .rk-table-section:not(:has(.rk-hit.selected)) .rk-table-foot {
+    display: none;
+  }
+  .rk-world .rk-hand-heading {
+    min-height: 38px;
+  }
+  .rk-world .rk-hand-toggle {
+    min-height: 38px;
+  }
+  .rk-world .rk-hand-toggle h2 em {
+    display: none;
+  }
+  /* 撤销/重做/还原缩成一排小按钮 */
+  .rk-world .rk-secondary {
+    padding-top: 4px;
+    padding-bottom: 0;
+    gap: 6px;
+  }
+  .rk-world .rk-secondary button {
+    min-height: 40px;
+    font-size: 12px;
+  }
+}
+
+/* 电脑宽屏：和横屏一样左右分栏，不再上下堆叠、整页留大片空白。 */
+@media (orientation: landscape) and (min-width: 1100px) and (min-height: 761px) {
+  .rk-world .rk-shell {
+    max-width: 1680px;
+  }
+  .rk-world .rk-game {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .rk-world .rk-table-section {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 0;
+  }
+  .rk-world .rk-sidebar {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+    height: 100%;
+    background: #17382b;
+    border-left: 1px solid #c7cda13d;
+  }
+  .rk-world .rk-sidebar .rk-players {
+    padding: 6px 8px;
+  }
+  .rk-world .rk-sidebar .rk-player strong {
+    font-size: 12px;
+  }
+  .rk-world .rk-sidebar .rk-player small {
+    font-size: 11px;
+  }
+  /* 牌架木纹只包住牌，不留大片空木板 */
+  .rk-world .rk-sidebar .rk-rack,
+  .rk-world .rk-sidebar .rk-rack:has(.rk-rack-tiles) {
+    background: none;
+    box-shadow: none;
+    border: 0;
+  }
+  .rk-world .rk-sidebar .rk-rack-tiles {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #8a6644, #6a4a30 8%, #75523a 92%, #4f3726);
+    box-shadow: inset 0 2px 0 #ffffff1f, 0 10px 24px #0000004d;
+  }
+}
+/* 横屏（手机、平板、矮窗口）：左边牌桌，右边整块给牌架，牌自动放到最大且全部可见。 */
+@media (orientation: landscape) and (max-height: 760px), (orientation: landscape) and (min-width: 1100px) {
+  .rk-world .rk-top {
+    flex-basis: 38px;
+    height: 38px;
+    min-height: 38px;
+  }
+  .rk-world .rk-top img {
+    max-height: 24px;
+  }
+  .rk-world .rk-game {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 42vw, 480px);
+  }
+  .rk-world .rk-sidebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  .rk-world .rk-sidebar .rk-players {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    flex: none;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 3px 6px;
+    gap: 3px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .rk-world.rk-xp .rk-sidebar .rk-players {
+    display: flex;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .rk-world .rk-sidebar .rk-player {
+    flex: 1 0 auto;
+    min-width: 92px;
+    padding: 2px 5px;
+    gap: 4px;
+  }
+  .rk-world .rk-sidebar .rk-avatar {
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+  }
+  .rk-world .rk-sidebar .rk-player strong {
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rk-world .rk-sidebar .rk-player strong em,
+  .rk-world .rk-sidebar .rk-player small em {
+    display: inline;
+    margin-left: 3px;
+  }
+  .rk-world .rk-sidebar .rk-player small {
+    font-size: 9px;
+    margin-top: 0;
+    white-space: nowrap;
+  }
+  .rk-world .rk-sidebar .rk-hand {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .rk-world .rk-sidebar .rk-hand.collapsed .rk-rack {
+    display: none;
+  }
+  .rk-world .rk-sidebar .rk-hand-heading {
+    min-height: 34px;
+    max-height: 34px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .rk-world .rk-sidebar .rk-hand-toggle {
+    min-height: 34px;
+  }
+  .rk-world .rk-sidebar .rk-hand-toggle h2 em,
+  .rk-world .rk-sidebar .rk-hand-heading h2::after {
+    display: none;
+    content: none;
+  }
+  .rk-world .rk-sidebar .rk-sort button {
+    min-height: 34px;
+  }
+  .rk-world .rk-sidebar .rk-rack {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0 4px;
+    padding: 6px 7px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .rk-world .rk-sidebar .rk-rack-tiles {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-auto-rows: var(--hh, 44px);
+    grid-template-columns: repeat(var(--cols, 7), var(--hw, 32px));
+    grid-auto-columns: auto;
+    gap: 5px 4px;
+    width: auto;
+    justify-content: center;
+    align-content: center;
+  }
+  .rk-world .rk-sidebar .rk-rack .rk-hit,
+  .rk-world .rk-sidebar .rk-rack .rk-tile {
+    width: var(--hw, 32px);
+    height: var(--hh, 44px);
+  }
+  .rk-world .rk-sidebar .rk-rack .rk-tile b {
+    font-size: calc(var(--hw, 32px) * 0.79);
+  }
+  .rk-world .rk-sidebar .rk-rack .rk-joker {
+    width: calc(var(--hw, 32px) * 0.74);
+    height: calc(var(--hw, 32px) * 0.74);
+  }
+  .rk-world .rk-sidebar .rk-rack .rk-symbol {
+    font-size: calc(var(--hw, 32px) * 0.18);
+  }
+  /* 撤销/重做/还原变成图标按钮，和主按钮排在同一行 */
+  .rk-world .rk-sidebar .rk-secondary {
+    grid-column: 1;
+    grid-row: 3;
+    display: flex;
+    gap: 4px;
+    padding: 4px 0 4px 6px;
+    align-self: end;
+  }
+  .rk-world .rk-sidebar .rk-secondary.rk-idle {
+    display: flex;
+  }
+  .rk-world .rk-sidebar .rk-secondary button {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .rk-world .rk-sidebar .rk-secondary button i {
+    font-size: 18px;
+  }
+  .rk-world .rk-sidebar .rk-action-wrap {
+    grid-column: 2;
+    grid-row: 3;
+    min-width: 0;
+  }
+  .rk-world .rk-sidebar .rk-action-wrap,
+  .rk-world .rk-sidebar .rk-action-wrap .dm-dock {
+    height: auto;
+  }
+  .rk-world .rk-table-foot {
+    display: none;
+  }
+  .rk-world .rk-table-section:has(.rk-hit.selected) .rk-table-foot {
+    display: block;
+  }
+}

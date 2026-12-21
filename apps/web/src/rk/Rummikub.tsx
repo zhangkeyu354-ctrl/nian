@@ -89,7 +89,12 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
     ),
     [selected, setSelected] = useState<string[]>([]),
     [sort, setSort] = useState<SortMode>("color"),
-    [zoom, setZoom] = useState(1),
+    [zoom, setZoom] = useState(() =>
+      typeof matchMedia !== "undefined" &&
+      matchMedia("(orientation: portrait) and (max-width: 899px)").matches
+        ? 1.2
+        : 1,
+    ),
     [menu, setMenu] = useState(false),
     [rules, setRules] = useState(false),
     [copied, setCopied] = useState(false),
@@ -106,6 +111,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
     [target, setTarget] = useState(""),
     [drawnIds, setDrawnIds] = useState<string[]>([]),
     [rackWidth, setRackWidth] = useState(0),
+    [rackHeight, setRackHeight] = useState(0),
     [handOpen, setHandOpen] = useState(true);
   const handSwipe = useRef<number | null>(null);
   const setHandOpenRef = useRef(setHandOpen);
@@ -254,9 +260,13 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   useEffect(() => {
     const el = rackArea.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setRackWidth(el.clientWidth));
+    const read = () => {
+      setRackWidth(el.clientWidth);
+      setRackHeight(el.clientHeight);
+    };
+    const ro = new ResizeObserver(read);
     ro.observe(el);
-    setRackWidth(el.clientWidth);
+    read();
     return () => ro.disconnect();
   }, [!!v]);
   useEffect(() => {
@@ -450,17 +460,36 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       </button>
     );
   };
-  const rackRows = rack.length <= 18 ? 2 : rack.length <= 30 ? 3 : 4;
-  const rackCols = Math.max(7, Math.ceil(rack.length / rackRows));
-  const handW = rackWidth
+  // 横屏：牌架高度固定，按宽高同时排出能放下全部手牌的最大牌面；竖屏：牌架按行数长高。
+  const landscapeRack =
+    typeof matchMedia !== "undefined" &&
+    matchMedia("(orientation: landscape) and (max-height: 760px), (orientation: landscape) and (min-width: 1100px)").matches;
+  let rackRows = rack.length <= 18 ? 2 : rack.length <= 30 ? 3 : 4;
+  let rackCols = Math.max(7, Math.ceil(rack.length / rackRows));
+  let handW = rackWidth
     ? Math.max(
         28,
         Math.min(
-          rackRows > 2 ? 40 : 44,
+          rackRows > 2 ? 46 : 54,
           Math.floor((rackWidth - 10 - 4 * (rackCols - 1)) / rackCols),
         ),
       )
     : 38;
+  if (landscapeRack && rackWidth && rackHeight) {
+    let best = 0;
+    for (let r = 1; r <= 6; r++) {
+      const c = Math.max(1, Math.ceil(Math.max(rack.length, 1) / r));
+      const byW = (rackWidth - 44 - 4 * (c - 1)) / c;
+      const byH = (rackHeight - 40 - 5 * (r - 1)) / r / 1.37;
+      const size = Math.floor(Math.min(byW, byH, 62));
+      if (size > best) {
+        best = size;
+        rackRows = r;
+        rackCols = c;
+      }
+    }
+    handW = Math.max(24, best);
+  }
   const officialBoard = v?.board ?? [];
   const dirty =
     !!v?.draft &&
