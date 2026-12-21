@@ -412,3 +412,7 @@
 .qe[data-phase=mission] .qe-choices .qe-card,.qe[data-phase=mission] .qe-receipt{text-align:center}
 .qe .qe-yourturn.waiting{background:#e5f7ed}
 .qe[data-phase=missionResult] .qe-pieces{position:relative}
+.qe .qe-hands-field legend{font:950 13px/1.2 var(--q-body);color:#fff8e8}
+.arthur-live:has(.qe) .ar-native[open]{border:3px solid #0b0b0f;box-shadow:4px 4px 0 #0b0b0f;background:#fff8e8}
+.qe-folio .qe-folio-role>div{display:grid;gap:6px;align-content:center;min-width:0}
+.qe-folio .qe-folio-role>div>b{width:max-content;max-width:100%;padding:2px 5px;border:2px solid #0b0b0f;background:#fff8e8;box-shadow:1px 1px #0b0b0f}
