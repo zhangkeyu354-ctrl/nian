@@ -1,3 +1,4 @@
+import {heraldChooser} from './quest-heralds.mjs';
 import {expedition} from './quest-expedition.mjs';
 import {lakeView,lakeFace} from './lake.mjs';
 import {crest,icon} from './heraldry.mjs';
@@ -21,6 +22,7 @@ function patchChildren(parent,next){
     for(const name of want.getAttributeNames()){const value=want.getAttribute(name);if(was.getAttribute(name)!==value)was.setAttribute(name,value);}
     patchChildren(was,want);
     if(was.nodeName==='SELECT'&&was.value!==want.value)was.value=want.value;
+    if(was.matches('input.qe-target-radio')&&was.checked!==want.checked)was.checked=want.checked;
   }
   while(parent.childNodes.length>next.childNodes.length)parent.lastChild.remove();
 }
@@ -32,7 +34,7 @@ export function mountArthur(root){
   // Keep the pressed button alive across ACK pushes. Replacing a button after pointerdown
   // but before pointerup discards the browser's click, even if the label is identical.
   let press=null, repaintQueued=false, releaseTimer=0,motionTimer=0;
-  function pressStart(e){if(!v||!e.isPrimary||e.button!==0)return;const el=e.target.closest('[data-act],select,[href]');if(!el||!root.contains(el))return;clearTimeout(releaseTimer);press={id:e.pointerId,sig:signature(),el};}
+  function pressStart(e){if(!v||!e.isPrimary||e.button!==0)return;const el=e.target.closest('[data-act],select,input.qe-target-radio,[href]');if(!el||!root.contains(el))return;clearTimeout(releaseTimer);press={id:e.pointerId,sig:signature(),el};}
   function release(){press=null;clearTimeout(releaseTimer);if(repaintQueued){repaintQueued=false;paint()}}
   function pressEnd(e){if(!press||press.id!==e.pointerId)return;clearTimeout(releaseTimer);releaseTimer=setTimeout(release,100);}
   function pressCancel(e){if(press?.id===e.pointerId)release()}
@@ -149,13 +151,15 @@ export function mountArthur(root){
       const ph=v.phase, pool=v.eligible||[],all=v.players.map((_,i)=>i),ar=v.quest?.arrows||[],isArch=String(v.quest?.adjustRole||'').includes('大公');
       const seatOpts=(ls)=>ls.map(i=>[String(i),label(i)]),drop=(key,word,opts)=>'<label>'+esc(word)+'<select data-field="'+key+'"><option value="">请选择</option>'+opts.map(([value,t])=>'<option value="'+esc(value)+'" '+(form[key]===value?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
       const a=form.a??'',b=form.b??'',first=Number(a),second=Number(b),z=v.quest||{};
-      let ok=false,skip='';
-      if(ph==='handoff'){title='交付远征令';body=drop('a','下一任领袖',seatOpts(pool))+(z.amuletDue?drop('b','护身符交给另一席',seatOpts(pool.filter(i=>i!==first||a===''))):'');ok=a!==''&&(!z.amuletDue||(b!==''&&a!==b));}
-      if(ph==='amulet'){title='护身符查验';body=drop('a','私下查验谁的阵营？',seatOpts(pool));ok=a!=='';skip=button('qSkip','本轮不查');}
+      let ok=false,skip='',picker=null;
+      if(['handoff','amulet','hunt','huntChoice'].includes(ph)){
+        title=ph==='handoff'?'交付远征令':ph==='amulet'?'护身符查验':'盲眼杀手 · 指认';
+        picker=heraldChooser({phase:ph,eligible:pool,players:v.players,form,z,esc,roleDrop:drop});body=picker.body;ok=picker.ready;
+        if(ph==='amulet')skip=button('qSkip','本轮不查');if((ph==='hunt'||ph==='huntChoice')&&z.canPassHunt)skip=button('qSkip','保持沉默');
+      }
       if(ph==='accuse'){title='最终指认';body='<p>在揭晓前，只有你知道左右手分别指向谁。</p><div class="ar-final-picks">'+drop('a','左手指向',seatOpts(pool))+drop('b','右手指向',seatOpts(pool.filter(i=>i!==first||a==='')) )+'</div>';ok=a!==''&&b!==''&&a!==b;}
       if(ph==='adjust'){title=isArch?'大公 · 改指':'公爵 · 收手';let hands=[];for(const i of pool)(ar[i]||[]).forEach((t,j)=>{if(t!=null)hands.push([i+':'+j,noz(i)+' 席的'+(j?'右':'左')+'手 → '+label(t)])});body=drop('fromhand','选哪一只手',hands);const [from,hand]=(form.fromhand||'').split(':').map(Number);if(isArch)body+=drop('to','改指哪一席',seatOpts(all.filter(i=>i!==from&&i!==ar[from]?.[hand])));ok=!!form.fromhand&&(!isArch||form.to!==undefined&&form.to!=='');skip=button('qSkip','保持不变');}
-      if(ph==='hunt'||ph==='huntChoice'){title='盲眼杀手 · 指认';const rs=(z.huntRoles||[]).map(r=>[r,r]);body=drop('a','第一席',seatOpts(pool))+drop('roleA','第一席的角色',rs)+drop('b','第二席',seatOpts(pool.filter(i=>a===''||i!==first)))+drop('roleB','第二席的角色',rs);ok=a!==''&&b!==''&&a!==b&&!!form.roleA&&!!form.roleB;if(z.canPassHunt)skip=button('qSkip','保持沉默');}
-      foot=skip+button('close','返回')+button('qConfirm','确认提交','primary',!ok);
+      foot=skip+button('close','返回')+(picker?.advance?button('qStep:b',picker.nextLabel,'primary',!picker.nextReady):button('qConfirm',picker?.confirm||'确认提交','primary',!ok));
     }
     if(screen==='target'){title='确认人选？';body='<p>提交前还可以改选。</p><strong class="ar-answer">'+esc(label(selected))+'</strong>';foot=button('close','再选一次','')+button('sendTarget','确认选择','primary');}
     return `<dialog class="ar-native" role="dialog" aria-modal="true" aria-label="${cap(title)}"><section class="ar-modal"><header><h3>${cap(title)}</h3>${button('close',icon('close'),'icon','', 'aria-label="关闭"')}</header><div class="ar-body">${body}</div><footer>${foot}</footer></section></dialog>`;}
@@ -193,7 +197,7 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     const oldDialog=root.querySelector('dialog.ar-native');if(oldDialog?.open&&!screen)oldDialog.close();
     patchChildren(root,template.content);watchScroll();
     const game=root.querySelector('.ar-game');if(game&&animPhase){const entered=animPhase;if(!q()&&entered==='missionResult')fileMission(game);clearTimeout(motionTimer);motionTimer=setTimeout(()=>{if(game.dataset.motion===entered)game.dataset.motion=''},1200)}animPhase='';stamped=-1;const newBody=root.querySelector('.ar-body');if(newBody)newBody.scrollTop=old;
-    if(screen){const dlg=root.querySelector('dialog.ar-native');if(!dlg.open)dlg.showModal();if(focusAct){const same=[...dlg.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);(same||dlg.querySelector('button'))?.focus({preventScroll:true})}else dlg.querySelector('button')?.focus({preventScroll:true})}
+    if(screen){const dlg=root.querySelector('dialog.ar-native');if(!dlg.open)dlg.showModal();if(focus?.matches('input.qe-target-radio, .qe-guess-role select')&&dlg.contains(focus)){/* Preserve native focus across room state updates. */}else if(focusAct){const same=[...dlg.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);(same||dlg.querySelector('button'))?.focus({preventScroll:true})}else dlg.querySelector('button')?.focus({preventScroll:true})}
     else if(focusAct){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);same?.focus({preventScroll:true})}
   }
   let cleanupFlight=()=>{};
@@ -235,6 +239,7 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     if(a==='sendTarget'){const type=v.targetAction||({assassinate:'ASSASSINATE',lady:'INSPECT',amulet:'AMULET',questAmulet:'AMULET',chooseLeader:'LEADER',questLeader:'LEADER',hunt:'HUNT',questHunt:'HUNT',lastChance:'POINT',questLastChance:'POINT',magic:'MAGIC'})[v.phase];if(!type)return feedback('此阶段尚未接入。');return send({type,target:selected});}
     if(a.startsWith('custom:')){const act=v.availableActions?.[+a.split(':')[1]];if(act?.action)return send(act.action);}
     if(a==='questForm'){form={};return setScreen(a,btn);}
+    if(a==='qStep:a'||a==='qStep:b'){if(screen!=='questForm'||btn.disabled)return;const step=a.slice(-1);form.step=step;paint();const sheet=root.querySelector('.qe-herald-field');if(sheet){const radio=sheet.querySelector('input:checked')||sheet.querySelector('input');radio?.focus({preventScroll:true});const box=root.querySelector('.ar-body');if(box)box.scrollTop=0;}return;}
     if(a==='qConfirm'||a==='qSkip'){
       const ph=v.phase, skip=a==='qSkip', n=k=>Number(form[k]);
       if(ph==='handoff')return send({type:'HANDOFF',leader:n('a'),...(v.quest?.amuletDue?{amulet:n('b')}:{})});
@@ -244,9 +249,13 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
       if(ph==='hunt'||ph==='huntChoice')return send(skip?{type:'HUNT'}:{type:'HUNT',guesses:[{seat:n('a'),role:form.roleA},{seat:n('b'),role:form.roleB}]});
     }
     if(a==='rematch')return props.onRematch?.();}
-  function key(e){if(!screen)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setScreen('');return;}if(e.key==='Tab'){const f=[...root.querySelectorAll('[role=dialog] button:not(:disabled),[role=dialog] select:not(:disabled),[role=dialog] a[href]')];if(!f.length)return;if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus()}}}
+  function key(e){if(!screen)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setScreen('');return;}if(e.key==='Tab'){const f=[...root.querySelectorAll('[role=dialog] button:not(:disabled),[role=dialog] select:not(:disabled),[role=dialog] input[type=radio]:not(:disabled),[role=dialog] a[href]')];if(!f.length)return;if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus()}}}
   const nativeCancel=e=>{if(e.target.matches('dialog.ar-native')){e.preventDefault();e.stopPropagation();setScreen('');}};root.addEventListener('cancel',nativeCancel,true);
   const hide=()=>{if(document.hidden&&screen==='role'){roleHidden=true;screen='';paint();}};root.addEventListener('click',click);root.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
-  const change=e=>{const k=e.target.dataset.field;if(!k)return;form[k]=e.target.value;if(k==='a'&&form.a===form.b)form.b='';if(k==='fromhand')delete form.to;paint();root.querySelector('[data-field="'+k+'"]')?.focus({preventScroll:true});};root.addEventListener('change',change);
+  const change=e=>{const k=e.target.dataset.field;if(!k)return;
+    const shield=e.target.matches('input.qe-target-radio'),target=e.target.value;form[k]=target;
+    if(k==='a'&&form.a===form.b){form.b='';if(shield)form.roleB='';}
+    if(k==='fromhand')delete form.to;paint();
+    const same=[...root.querySelectorAll('[data-field]')].find(n=>n.dataset.field===k&&(!shield||n.value===target));same?.focus({preventScroll:true});};root.addEventListener('change',change);
   return {update,destroy(){cleanupFlight();shortLandscape.removeEventListener('change',rotate);layoutWatch?.disconnect();root.removeEventListener('cancel',nativeCancel,true);root.querySelector('dialog.ar-native[open]')?.close();clearTimeout(releaseTimer);clearTimeout(motionTimer);press=null;repaintQueued=false;root.removeEventListener('pointerdown',pressStart,true);window.removeEventListener('pointerup',pressEnd,true);window.removeEventListener('pointercancel',pressCancel,true);window.removeEventListener('blur',release);root.removeEventListener('click',commitPress,true);root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);clearTimeout(msgTimer);clearTimeout(watchdog);root.replaceChildren();}};
 }
