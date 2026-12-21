@@ -103,15 +103,6 @@ export function NightNinja(credentials: { code?: string; token?: string } = {}) 
             </>
           )}
           {room.error && <p className="nn-error">{room.error}</p>}
-      {!finished && (() => {
-        const mine = v.notes.filter((n) => n.round === v.round);
-        return (
-          <section className="nn-intel" aria-label="我的情报">
-            <h4>🔒 我的情报 <small>仅自己可见 · 第{v.round}轮</small></h4>
-            {mine.length ? <ul>{[...mine].reverse().map((n, i) => <li key={i} className={i === 0 ? "new" : ""}>{n.text.replace(/🤖/g, "")}</li>)}</ul> : <p className="nn-intel-empty">本轮还没有获得情报</p>}
-          </section>
-        );
-      })()}
         </section>
         <Rules />
       </main>
@@ -425,6 +416,15 @@ function Game({ room, s, v }: { room: Room; s: NNSnapshot; v: NNView }) {
         <Action room={room} v={v} sel={sel} setSel={setSel} cards={cards} setCards={setCards} give={give} setGive={setGive} take={take} setTake={setTake} need={need} />
       </section>
       {room.error && <p className="nn-error">{room.error}</p>}
+      {!finished && (() => {
+        const mine = v.notes.filter((n) => n.round === v.round);
+        return (
+          <section className="nn-intel" aria-label="我的情报">
+            <h4>🔒 我的情报 <small>仅自己可见 · 第{v.round}轮</small></h4>
+            {mine.length ? <ul>{[...mine].reverse().map((n, i) => <li key={i} className={i === 0 ? "new" : ""}>{n.text.replace(/🤖/g, "")}</li>)}</ul> : <p className="nn-intel-empty">本轮还没有获得情报</p>}
+          </section>
+        );
+      })()}
       {fx && (
         <div key={fx.id} className={"nn-fx " + fx.kind} aria-live="polite">
           {fx.kind === "kill" && <i className="nn-fx-slash" />}
