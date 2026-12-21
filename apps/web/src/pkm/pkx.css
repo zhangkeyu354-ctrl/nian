@@ -1004,3 +1004,8 @@ button.pkx-deck:active { transform:translate(1px,1px); }
   .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip .pkx-ball { width:18px; height:18px; }
   .pkx .pkx-cost:has(> :nth-child(4)) .pkx-cost-chip b { font-size:14px; }
 }
+
+/* 选中一张牌后，球库上标出每种颜色还差几颗（新手提示） */
+.pkx-need { position:absolute; z-index:3; left:50%; top:-9px; transform:translateX(-50%); padding:0 5px; border-radius:99px;
+  background:#e8432f; color:#fff; font:900 10px/15px system-ui,sans-serif; font-style:normal; white-space:nowrap;
+  box-shadow:0 0 0 1.5px #fff, 0 2px 4px rgba(0,0,0,.3); pointer-events:none; animation:pkx-drop .25s ease-out; }

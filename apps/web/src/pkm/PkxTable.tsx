@@ -287,6 +287,12 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
     return Math.max(0, colored + cost.master - me.balls.master);
   };
   const myHeld = me?.balls ?? zeroBalls();
+  /** 选中一张还捕捉不了的牌时，球库每种颜色还差几颗（已算手里的球、折扣和本次正在拿的球）。 */
+  const needOf = (c: PkmBall): number => {
+    if (!selected || !me || eligibleIds.has(selected.id) || c === "master") return 0;
+    const cost = captureCost(selected);
+    return Math.max(0, cost[c] - myBonusAll[c as PkmColor] - me.balls[c] - pick[c]);
+  };
   const myBonus = me?.bonuses ?? ({ red: 0, blue: 0, black: 0, pink: 0, yellow: 0 } as Record<PkmColor, number>);
 
   return <section ref={root} className="pkx" data-testid="pkm-table" data-myturn={!!now} data-fan={view.fan ? (view.fan.mode.mega !== "off" ? 1 : 0) + (view.fan.mode.shop ? 1 : 0) : 0}>
@@ -358,6 +364,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
           return <span key={c} className="pkx-bank-cell"><button type="button" className="pkx-bank-ball" data-color={c} data-picked={pick[c] || undefined}
             disabled={!canPick(c)} onClick={e => tapBall(c, e.currentTarget)} aria-label={BALL_NAME[c] + "，球库剩 " + leftN + (canPick(c) ? "，点一下拿一颗" : "")}>
             <Ball color={c}/><b>{leftN}</b>{!!pick[c] && <i className="pkx-picked">+{pick[c]}</i>}
+            {needOf(c) > 0 && <i className="pkx-need" aria-label={"捕捉" + selected!.name + "还差" + needOf(c) + "颗"}>差{needOf(c)}</i>}
           </button><small className="pkx-bank-name">{SHORT_NAME[c]}</small></span>;
         })}
       </div>
