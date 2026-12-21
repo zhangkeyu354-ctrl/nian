@@ -2,7 +2,7 @@
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
   { id: "2026-12-21-nn-intel", date: "2026-12-21", game: "忍者之夜", title: "情报直接显示", text: "· 本轮获得的私密情报直接显示在行动区下方，不用再点开「情报」查看" },
-  { id: "2026-12-21-nn-intel-dev", dev: true, date: "2026-12-21", game: "忍者之夜", title: "情报常驻显示（Claude，玩家反馈）", text: "NightNinja.tsx：行动区下方新增 .nn-intel，常驻列出本轮 notes（最新一条高亮，超出滚动）；原「情报」抽屉保留查看历史轮次与公开记录。nn.css 末尾新增样式。" },
+  { id: "2026-12-21-nn-intel-dev", dev: true, date: "2026-12-21", game: "忍者之夜", title: "情报常驻显示（Claude，玩家反馈）", text: "NightNinja.tsx：行动区下方新增 .nn-intel，常驻列出本轮 notes（最新一条高亮，超出滚动）；原「情报」抽屉保留查看历史轮次与公开记录。nn.css 末尾新增样式。首次提交把情报块插错位置（入口页），导致忍者之夜页面崩溃，ab856c6 已修正；修正后 verify-nn-browsers（2 手机 + 4 人机整局）通过、nn 测试 34 项通过。" },
   { id: "2026-12-21-pkm-cost", date: "2026-12-21", game: "璀璨宝石·宝可梦", title: "牌上的费用更好认了", text: "· 捕捉费用的数字移到球的右边，不再压在球上\n· 每颗球外面加了一圈对应颜色，一眼分清是哪种球\n· 选中一张还买不起的牌，下方球库会标出每种球还差几颗" },
   { id: "2026-12-21-pkm-cost-dev", dev: true, date: "2026-12-21", game: "璀璨宝石·宝可梦", title: "费用数字移出球面（Claude，玩家反馈）", text: "pkx.css 末尾新增覆盖段：.pkx-cost-chip 由叠放（grid-area 1/1、白字描边）改为球在左、深色数字在右；按 data-color 给球加 --ring 颜色描边；PkxTable 新增 needOf：选中买不起的牌时球库每色显示「差N」（扣除手里球、折扣、本次已选，大师球不提示）；手机/平板/电脑分别设尺寸，4 种以上费用自动缩小以保持一行等高。verify-pkm-browsers 全程通过，视觉问题 0。" },
   { id: "2026-12-21-rk-layout", date: "2026-12-21", game: "拉密", title: "牌桌和手牌变大了", text: "· 手机竖屏：顶栏、玩家条变薄，牌桌默认放大，手牌更大\n· 横屏：修复手牌显示不出来，右侧整块给牌架，手牌全部可见并自动放到最大\n· 电脑：改为左边牌桌、右边牌架，不再整页滚动" },
