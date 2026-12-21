@@ -189,5 +189,5 @@ describe("画物语卡图", () => {
         expect(existsSync(join(__dirname, "../../web/public/assets/hua-wu-yu/cards", `${id}-512.webp`))).toBe(true);
       }
     }
-  });
+  }, 30_000); // Windows 上遍历大量图片文件较慢，默认 5 秒会超时
 });

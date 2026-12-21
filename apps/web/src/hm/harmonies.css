@@ -971,3 +971,5 @@
   font-size:clamp(7.5px,10.5cqw,15px);line-height:1;font-weight:800;letter-spacing:.02em;
   white-space:nowrap;overflow:hidden;text-overflow:clip}
 .hm-root .hm-card.spirit:not(.ghost) .hm-card-name{background:linear-gradient(#3b2f55,#2a2140)}
+/* 「看」角标放在名字栏上方，不再贴住长卡名（如横屏「林地精灵二」） */
+.hm-root .hm-table .hm-card.mini:not(.ghost) .hm-peek,.hm-root .hm-table > .hm-display > .hm-card.mini:not(.ghost) .hm-peek{bottom:calc(var(--nb) + 3px) !important;top:auto !important}
