@@ -447,6 +447,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
   const [selectedId, setSelectedId] = useState("");
   const [fanReq, setFanReq] = useState<{ id?: string; tab?: "mega" | "shop" | "guide"; n: number } | null>(null);
   const [beat, setBeat] = useState<PkmBeat | null>(null);
+  const beatQueue = useRef<PkmBeat[]>([]);
   const previousRoom = useRef<PkmRoomSnapshot | null>(null);
   const [heldTerminal, setHeldTerminal] = useState<string | null>(null);
   const [privateAfterRecap, setPrivateAfterRecap] = useState<PkmCard | null>(null);
@@ -468,21 +469,22 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
   useEffect(() => {
     if (view?.phase === "finished" || room?.phase === "waiting") setModal(null);
   }, [room?.phase, view?.phase === "finished"]);
-  useEffect(() => { setPrivateNotes([]); setSelectedId(""); setBeat(null); setPrivateAfterRecap(null); }, [room?.code, room?.match]);
+  useEffect(() => { setPrivateNotes([]); setSelectedId(""); setBeat(null); beatQueue.current = []; setPrivateAfterRecap(null); }, [room?.code, room?.match]);
   useLayoutEffect(() => {
     const old = previousRoom.current;
     previousRoom.current = room;
     if (room?.phase === "finished") {
       if (justFinished(old, room)) {
         setHeldTerminal(finalKey);
-        setBeat(null);
+        setBeat(null); beatQueue.current = [];
         setFlash("");
         setModal(null);
       }
       return;
     }
     const next = confirmedBeat(old, room);
-    if (next) setBeat(next);
+    // 进化演出播放中，后面别人的动作排队等它播完，不打断进化动画
+    if (next) setBeat(cur => { if (cur?.from) { beatQueue.current.push(next); return cur; } return next; });
   }, [room, finalKey]);
   useEffect(() => {
     if (!heldTerminal) return;
@@ -496,7 +498,7 @@ export function PokemonSplendor(props: Partial<{ code: string; token: string; pa
   }, [room?.phase, showTerminal, privateAfterRecap]);
   useEffect(() => {
     if (!beat) return;
-    const timer = setTimeout(() => setBeat(null), beat.from ? 3600 : 3000);
+    const timer = setTimeout(() => setBeat(beatQueue.current.shift() ?? null), beat.from ? 3600 : 3000);
     return () => clearTimeout(timer);
   }, [beat]);
   useEffect(() => { if (myTurn && sound) playSoftTurnSound(); }, [myTurn, view?.turnNumber]);

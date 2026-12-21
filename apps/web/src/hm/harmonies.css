@@ -695,10 +695,11 @@
 .hm-table .hm-slot .hm-slot-tok.t2{left:26%;bottom:4%}
 @media(orientation:portrait) and (max-width:999px){
   .hm-root .hm-table{max-width:100%;display:flex;gap:4px;min-height:0}
-  .hm-root .hm-table .hm-stage{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:1fr}
+  /* 左右各留同宽的一栏，版图居中（右栏放手中木片，左栏空着做对称） */
+  .hm-root .hm-table .hm-stage{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:1fr}
   .hm-table .hm-stage .hm-side.left{display:none}
-  .hm-table .hm-stage .hm-board-wrap{grid-area:1/1}
-  .hm-table .hm-stage .hm-side.right{grid-area:1/2}
+  .hm-table .hm-stage .hm-board-wrap{grid-area:1/2}
+  .hm-table .hm-stage .hm-side.right{grid-area:1/3}
   .hm-table .hm-display-note{display:none}
   .hm-table .hm-plate .hm-slot{max-width:min(20vw,9.4vh)}
   .hm-table .hm-held .hm-card.mini .hm-card-hint{inset:17% auto auto 2%;font-size:8px;padding:1px 3px}
@@ -716,6 +717,7 @@
 /* 高屏把手中木片移到版图下方，让六边格用满横向空间。 */
 @media(orientation:portrait) and (max-width:599px) and (min-aspect-ratio:1/3) and (max-aspect-ratio:1/2){
   .hm-root .hm-table .hm-stage{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) 56px}
+  .hm-table .hm-stage .hm-board-wrap{grid-area:1/1}
   .hm-table .hm-stage .hm-side.right{grid-area:2/1;align-items:center}
   .hm-table .hm-stage .hm-tray{flex-direction:row;padding:3px 12px;gap:14px}
   .hm-table .hm-stage .hm-tray-done{writing-mode:horizontal-tb}
