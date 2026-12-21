@@ -182,3 +182,15 @@
 .party-shell.in-game .party-result.party-arthur-comic-score button:not(:disabled):active{transform:translateY(3px) scale(.96);box-shadow:none}
 .party-arthur-comic-score .ac-room-rank li span b{animation-name:ac-score-digit-ink}
 @keyframes ac-score-digit-ink{0%{transform:translateY(4px) rotateX(-36deg)}100%{transform:none}}
+/* These declarations intentionally rebut party.css's existing !important
+   button theme, but only within the two game-specific final score panels. */
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button,
+.party-shell.in-game .party-result.party-arthur-comic-score .party-ghost{
+ min-height:44px!important;font-size:13px!important;color:#0b0b0f!important;
+ border:2.5px solid #0b0b0f!important;border-radius:2px!important;
+ background:#fff8e8!important;box-shadow:2px 3px 0 #0b0b0f!important
+}
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button::before{display:none}
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button:not(:disabled){background:#ffc21a!important}
+.party-shell.in-game .party-result.party-arthur-comic-score button:disabled{background:#d6d0c4!important;color:#352d28!important;box-shadow:none!important}
+.party-shell.in-game .party-result.party-arthur-comic-score button:not(:disabled):active{transform:translateY(3px) scale(.96)!important;box-shadow:none!important}

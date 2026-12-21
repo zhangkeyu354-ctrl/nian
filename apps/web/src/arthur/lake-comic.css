@@ -551,3 +551,7 @@
 .av5[data-motion=missionResult] .ac-standing b{animation:ac-read .14s ease 2.0s both}
 @keyframes ac-while{0%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.av5 .ac-while{display:none}}
+/* Narrow portraits give the result its own caption band beneath the cards. */
+@media(orientation:portrait) and (max-width:420px){
+ .av5 .ac-mission .ac-scene-call{bottom:32px}
+}
