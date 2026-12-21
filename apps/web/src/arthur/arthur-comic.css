@@ -168,3 +168,17 @@
 .party-arthur-comic-score[open] .ac-room-rank li span b{display:inline-block;animation:ac-score-digit .3s cubic-bezier(.19,.77,.27,1.17) calc(.10s + 38ms*var(--ac-rank-index,0)) both}
 @keyframes ac-score-digit{0%{opacity:0;transform:translateY(6px) rotateX(-55deg)}100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.party-arthur-comic-score[open] .ac-room-rank li span b{animation:none}}
+/* The game-room shell declares stronger generic buttons; only this score board
+   opts into the Arthur panels while keeping all of the generic click handlers. */
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button,
+.party-shell.in-game .party-result.party-arthur-comic-score .party-ghost{
+ min-height:44px;font-size:13px;font-weight:900;color:#0b0b0f;
+ border:2.5px solid #0b0b0f;border-radius:2px;
+ background:#fff8e8;box-shadow:2px 3px 0 #0b0b0f;
+ transition:transform 70ms ease,box-shadow 70ms ease
+}
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button:not(:disabled){background:#ffc21a}
+.party-shell.in-game .party-result.party-arthur-comic-score button:disabled{background:#d6d0c4;color:#352d28;box-shadow:none}
+.party-shell.in-game .party-result.party-arthur-comic-score button:not(:disabled):active{transform:translateY(3px) scale(.96);box-shadow:none}
+.party-arthur-comic-score .ac-room-rank li span b{animation-name:ac-score-digit-ink}
+@keyframes ac-score-digit-ink{0%{transform:translateY(4px) rotateX(-36deg)}100%{transform:none}}
