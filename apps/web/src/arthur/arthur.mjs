@@ -253,7 +253,9 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
   const nativeCancel=e=>{if(e.target.matches('dialog.ar-native')){e.preventDefault();e.stopPropagation();setScreen('');}};root.addEventListener('cancel',nativeCancel,true);
   const hide=()=>{if(document.hidden&&screen==='role'){roleHidden=true;screen='';paint();}};root.addEventListener('click',click);root.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
   const change=e=>{const k=e.target.dataset.field;if(!k)return;
-    const shield=e.target.matches('input.qe-target-radio'),target=e.target.value;form[k]=target;
+    const shield=e.target.matches('input.qe-target-radio'),target=e.target.value;
+    if(shield&&['hunt','huntChoice'].includes(v.phase)&&form[k]!==target)delete form['role'+k.toUpperCase()];
+    form[k]=target;
     if(k==='a'&&form.a===form.b){form.b='';if(shield)form.roleB='';}
     if(k==='fromhand')delete form.to;paint();
     const same=[...root.querySelectorAll('[data-field]')].find(n=>n.dataset.field===k&&(!shield||n.value===target));same?.focus({preventScroll:true});};root.addEventListener('change',change);
