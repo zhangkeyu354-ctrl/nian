@@ -449,3 +449,15 @@
  .qe[data-motion=finished] .qe-roll-back,.qe[data-motion=missionResult] .qe-card-back{animation:none!important;visibility:hidden;opacity:0}
  .qe[data-motion=finished] .qe-first-final .qe-victory,.qe[data-motion=finished] .qe-first-final .qe-victory b{animation:qe-comic-quiet .16s ease-out both!important}
 }
+.qe .qe-first-final .qe-victory{justify-content:center;flex-wrap:wrap;column-gap:9px;row-gap:4px}
+.qe .qe-first-final .qe-victory i,.qe .qe-first-final .qe-victory b,.qe .qe-first-final .qe-victory span{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+/* The room and score toolbars keep their own height; give the active short-screen finale the first visible panel. */
+@media(orientation:landscape) and (max-height:480px){
+ .qe[data-phase=finished] .qe-atlas{display:flex;flex-direction:column}
+ .qe[data-phase=finished] .qe-first-final{order:-3;padding:3px 6px 5px}
+ .qe[data-phase=finished] .qe-camphead{order:-2}
+ .qe[data-phase=finished] .qe-endlist{order:-1;border-bottom:3px solid #0b0b0f}
+ .qe[data-phase=finished] .qe-lead-hand{grid-template-columns:30px 12px minmax(0,1fr);min-height:28px}
+ .qe[data-phase=finished] .qe-first-final .qe-victory{margin-top:4px;padding-block:2px}
+ .qe[data-phase=finished] .qe-first-final .qe-victory b,.qe[data-phase=finished] .qe-first-final .qe-victory i,.qe[data-phase=finished] .qe-first-final .qe-victory span{font-size:clamp(20px,3.5vw,29px)}
+}
