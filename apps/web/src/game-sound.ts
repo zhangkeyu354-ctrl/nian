@@ -1,10 +1,15 @@
 // 音效：优先播放 CC0 采样（/assets/cc0/sfx，Kenney），加载失败时退回合成音。不读私密状态、不发命令。
 let context: AudioContext | null = null;
+let audioBroken = false;
 function unlock() {
+  // 已经在播放（或本机不支持声音）就不再每次抬手都去唤醒：作画时每一笔抬手都会触发
+  if (audioBroken || context?.state === "running") return;
   try {
     context ??= new AudioContext();
     void context.resume().catch(() => {});
-  } catch {}
+  } catch {
+    audioBroken = true;
+  }
 }
 if (typeof window !== "undefined") {
   window.addEventListener("pointerup", unlock);

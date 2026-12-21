@@ -10,7 +10,7 @@ import {
 } from "../../../../packages/drawing-party/src/index.ts";
 import { PaintBrush } from "./StudioArt.tsx";
 import { drawingId } from "./id.ts";
-import { paint, paintTail, downloadDrawing } from "./render.ts";
+import { paint, paintTail, paintAppended, downloadDrawing } from "./render.ts";
 import { readDraft, saveDraft } from "./drafts.ts";
 import { feel } from "./feel.ts";
 interface Props {
@@ -32,7 +32,7 @@ interface Props {
 export function Board(p: Props) {
   const [palettePosition, setPalettePosition] = useState({ left: 8, top: 8 });
   const canvas = useRef<HTMLCanvasElement>(null),
-    model = useRef<Drawing>(structuredClone(p.drawing)),
+    model = useRef<Drawing>(null as unknown as Drawing),
     pending = useRef<Chunk[]>([]),
     active = useRef<{
       pointer: number;
@@ -47,7 +47,13 @@ export function Board(p: Props) {
     alive = useRef(true),
     sending = useRef(false),
     ready = useRef(false),
-    storage = useRef(Promise.resolve());
+    saving = useRef(false),
+    dirty = useRef(false),
+    savedAt = useRef(0),
+    saveTimer = useRef(0),
+    rect = useRef<DOMRect | null>(null);
+  // 初值只在首次渲染复制一次（useRef(structuredClone(...)) 会在每次渲染都整幅复制）
+  if (!model.current) model.current = structuredClone(p.drawing);
   props.current = p;
   const [status, setStatus] = useState("正在读取画布"),
     [color, setColor] = useState(p.color ?? 0),
@@ -61,16 +67,36 @@ export function Board(p: Props) {
   };
   const busy = () =>
     props.current.onBusy?.(!!active.current || pending.current.length > 0);
-  function persist() {
-    const copy = {
-      drawing: structuredClone(model.current),
-      pending: structuredClone(pending.current),
-    };
-    storage.current = storage.current
-      .catch(() => {})
-      .then(() => saveDraft(p.docKey, copy))
+  // 本机草稿：同一时间只写一份，写完再写最新的；作画中最多约每秒一次，抬笔/隐藏页面时立即写
+  function persist(now = false) {
+    dirty.current = true;
+    if (saving.current) return;
+    const wait = now ? 0 : Math.max(0, 900 - (Date.now() - savedAt.current));
+    if (wait > 0) {
+      if (!saveTimer.current)
+        saveTimer.current = window.setTimeout(() => {
+          saveTimer.current = 0;
+          persist(true);
+        }, wait);
+      return;
+    }
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = 0;
+    saving.current = true;
+    dirty.current = false;
+    savedAt.current = Date.now();
+    const key = p.docKey,
+      copy = {
+        drawing: structuredClone(model.current),
+        pending: structuredClone(pending.current),
+      };
+    void saveDraft(key, copy)
       .catch(() => {
         if (alive.current) setStatus("本机保存失败，请保持页面开启");
+      })
+      .finally(() => {
+        saving.current = false;
+        if (dirty.current) persist(!alive.current);
       });
   }
   async function flush() {
@@ -83,15 +109,22 @@ export function Board(p: Props) {
       return;
     sending.current = true;
     try {
+      // 连发：一次最多 6 片同时在路上（同一连接按顺序送达，服务器对重复分片幂等），
+      // 网络往返慢时不再“发一片等一片”越积越多
       while (
         alive.current &&
         pending.current.length &&
         props.current.connected
       ) {
-        const c = pending.current[0];
-        await props.current.send(c);
-        pending.current.shift();
-        persist();
+        const batch = pending.current.slice(0, 6),
+          send = props.current.send;
+        const results = await Promise.allSettled(batch.map((c) => send(c)));
+        let ok = 0;
+        while (ok < results.length && results[ok].status === "fulfilled") ok++;
+        if (pending.current[0] === batch[0]) pending.current.splice(0, ok);
+        if (ok) persist();
+        if (ok < results.length)
+          throw (results[ok] as PromiseRejectedResult).reason;
         if (alive.current)
           setStatus(
             pending.current.length ? "正在同步…" : "服务器已收到并存档",
@@ -132,6 +165,8 @@ export function Board(p: Props) {
     if (active.current) {
       packet(true);
       active.current = null;
+      rect.current = null;
+      persist(true);
       redraw();
       setBrush((b) => ({ ...b, visible: false }));
       busy();
@@ -226,14 +261,23 @@ export function Board(p: Props) {
       ready.current = false;
       obs.disconnect();
       clearInterval(timer);
+      if (saveTimer.current) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = 0;
+        if (dirty.current && !saving.current) persist(true);
+      }
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", hide);
     };
   }, [p.docKey]);
   useEffect(() => {
     if (!active.current && !pending.current.length) {
-      model.current = structuredClone(p.drawing);
-      redraw();
+      const old = model.current;
+      // 观看别人作画：只追加了点/笔画时只补画新的一段，不整幅重画；抬笔时整幅校正一次
+      const grown =
+        canvas.current && !replay ? paintAppended(canvas.current, old, p.drawing) : false;
+      model.current = props.current.canDraw ? structuredClone(p.drawing) : p.drawing;
+      if (!grown) redraw();
     }
     if (!active.current) {
       const last = p.drawing.strokes.at(-1),
@@ -273,7 +317,8 @@ export function Board(p: Props) {
     e: { clientX: number; clientY: number },
     elapsed: number,
   ): Point => {
-    const r = canvas.current!.getBoundingClientRect();
+    // 落笔时量一次画布位置，作画中复用，避免每次移动都强制浏览器重新排版
+    const r = rect.current ?? canvas.current!.getBoundingClientRect();
     return [
       Math.round(
         Math.max(0, Math.min(1024, ((e.clientX - r.left) * 1024) / r.width)),
@@ -302,6 +347,10 @@ export function Board(p: Props) {
       chunks: [],
     };
     if (model.current.strokes.length >= 150) return;
+    rect.current = e.currentTarget.getBoundingClientRect();
+    // 观看时直接引用了服务器画作，开始自己画前先换成私有副本
+    if (model.current === props.current.drawing)
+      model.current = structuredClone(model.current);
     model.current.strokes.push(stroke);
     active.current = {
       pointer: e.pointerId,

@@ -40,8 +40,7 @@ export function paint(canvas: HTMLCanvasElement, d: Drawing, limit = Infinity) {
   }
 }
 /** 作画时只补画笔画最新的一小段（与 paint 的平滑曲线一致，最后一段直线在整幅重画时补上）。 */
-export function paintTail(canvas: HTMLCanvasElement, s: Stroke) {
-  const n = s.points.length;
+export function paintTail(canvas: HTMLCanvasElement, s: Stroke, n = s.points.length) {
   if (n < 2) return;
   const g = canvas.getContext("2d")!;
   g.setTransform(canvas.width / 1024, 0, 0, canvas.width / 1024, 0, 0);
@@ -62,6 +61,49 @@ export function paintTail(canvas: HTMLCanvasElement, s: Stroke) {
     g.quadraticCurveTo(p(n - 2)[0], p(n - 2)[1], mid(n - 2)[0], mid(n - 2)[1]);
   }
   g.stroke();
+}
+/**
+ * 观看别人作画：新画作只是在旧画作后面追加了点或笔画时，只补画新增部分并返回 true；
+ * 其他情况（撤销、清空、换画、某笔刚抬笔需要补最后一段）返回 false，由调用方整幅重画。
+ * 依赖“写时复制”：没变的笔画对象保持同一个引用。
+ */
+export function paintAppended(canvas: HTMLCanvasElement, old: Drawing, next: Drawing) {
+  if (old === next) return true;
+  const a = old.strokes,
+    b = next.strokes;
+  if ((old.aspect ?? 2) !== (next.aspect ?? 2) || b.length < a.length || next.revision < old.revision)
+    return false;
+  for (let i = 0; i < a.length - 1; i++) if (a[i] !== b[i]) return false;
+  const work: (() => void)[] = [];
+  if (a.length) {
+    const was = a[a.length - 1],
+      now = b[a.length - 1];
+    if (was !== now) {
+      if (
+        now.id !== was.id ||
+        was.closed ||
+        now.closed ||
+        now.points.length < was.points.length ||
+        now.color !== was.color ||
+        now.width !== was.width
+      )
+        return false;
+      for (let n = was.points.length + 1; n <= now.points.length; n++) {
+        const k = n;
+        work.push(() => paintTail(canvas, now, k));
+      }
+    }
+  }
+  for (let i = a.length; i < b.length; i++) {
+    const s = b[i];
+    if (s.closed || s.points.length < 2) return false;
+    for (let n = 2; n <= s.points.length; n++) {
+      const k = n;
+      work.push(() => paintTail(canvas, s, k));
+    }
+  }
+  work.forEach((f) => f());
+  return true;
 }
 export function downloadDrawing(d: Drawing, name = "画作") {
   const c = document.createElement("canvas");

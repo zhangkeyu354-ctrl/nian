@@ -30,6 +30,8 @@ export function useDiRoom(credentials: { code?: string; token?: string }) {
   const snap = useRef<RoomSnapshot | null>(null), pages = useRef<Book>({}), pending = useRef<Pending[]>([]);
   const observedAt = useRef(performance.now());
   const lastStorage = useRef(0);
+  // 服务器推来的别人笔画先攒着，约每 0.1 秒合并成一次刷新：每来一包就整页重新渲染，手机上会卡
+  const pushed = useRef<{ list: InkDelivery[]; timer: number }>({ list: [], timer: 0 });
   const current = useRef({ code: credentials.code ?? new URLSearchParams(location.search).get("room")?.trim().toUpperCase() ?? "",
     token: "", claim: credentials.token ?? "", party: Boolean(credentials.code), replaced: false, attached: false });
   const repairing = useRef(new Set<string>());
@@ -53,6 +55,7 @@ export function useDiRoom(credentials: { code?: string; token?: string }) {
     persist();
   }
   function consume(pageSeat: string, page: Page) {
+    drainPushed();
     if (page.revision < (pages.current[pageSeat]?.revision ?? 0)) return;
     pages.current = { ...pages.current, [pageSeat]: page };
     setBook(pages.current);
@@ -75,6 +78,7 @@ export function useDiRoom(credentials: { code?: string; token?: string }) {
   }
   function apply(next: RoomSnapshot, full?: Book) {
     if (next.code !== c.code) return;
+    drainPushed();
     const before = snap.current;
     if (before?.code === next.code && next.version < before.version) {
       if (full && before.view?.match === next.view?.match && before.view?.round === next.view?.round) {
@@ -124,6 +128,20 @@ export function useDiRoom(credentials: { code?: string; token?: string }) {
       if (snap.current?.view?.match === v.match && snap.current?.view?.round === v.round) consume(seat, r.page);
     } catch { /* next packet or reconnect repairs */ }
     finally { repairing.current.delete(seat); }
+  }
+  function drainPushed() {
+    const q = pushed.current;
+    if (q.timer) { window.clearTimeout(q.timer); q.timer = 0; }
+    if (!q.list.length) return;
+    const list = q.list;
+    q.list = [];
+    inkIncoming(list);
+  }
+  function inkPushed(batch: InkDelivery[]) {
+    if (!Array.isArray(batch)) return;
+    const q = pushed.current;
+    q.list.push(...batch);
+    if (!q.timer) q.timer = window.setTimeout(drainPushed, 100);
   }
   function inkIncoming(batch: InkDelivery[]) {
     if (!Array.isArray(batch)) return;
@@ -210,6 +228,7 @@ export function useDiRoom(credentials: { code?: string; token?: string }) {
           const p = batch.find(x => x.action.id === a.id);
           if (!p) continue;
           if ("ink" in a) {
+            drainPushed();
             inkIncoming([{ code, match, round, seat: p.seat, ink: a.ink }]);
             pending.current = pending.current.filter(item => item.action.id !== p.action.id);
           } else stopInk(p, a.error);
@@ -357,7 +376,7 @@ export function useDiRoom(credentials: { code?: string; token?: string }) {
     const refresh = window.setInterval(flushInk, 120);
     window.addEventListener("pagehide", saveNow);
     const connectIssue = () => { if (!snap.current) setError("画室还没连上，正在重试。"); };
-    socket.on("connect", wake).on("connect_error", connectIssue).on("disconnect", lost).on(DI.update, received).on(DI.inkEvent, inkIncoming).on(DI.replaced, replaced).on(DI.left, removed);
+    socket.on("connect", wake).on("connect_error", connectIssue).on("disconnect", lost).on(DI.update, received).on(DI.inkEvent, inkPushed).on(DI.replaced, replaced).on(DI.left, removed);
     if (socket.connected) wake();
     else socket.connect();
     return () => {
@@ -365,8 +384,10 @@ export function useDiRoom(credentials: { code?: string; token?: string }) {
       unbind();
       window.removeEventListener("pagehide", saveNow);
       window.clearInterval(refresh);
+      window.clearTimeout(pushed.current.timer);
+      pushed.current = { list: [], timer: 0 };
       resetPipeline();
-      socket.off("connect", wake).off("connect_error", connectIssue).off("disconnect", lost).off(DI.update, received).off(DI.inkEvent, inkIncoming).off(DI.replaced, replaced).off(DI.left, removed);
+      socket.off("connect", wake).off("connect_error", connectIssue).off("disconnect", lost).off(DI.update, received).off(DI.inkEvent, inkPushed).off(DI.replaced, replaced).off(DI.left, removed);
       socket.disconnect();
     };
     // This game component is remounted by PartyShell for a new code or seat.

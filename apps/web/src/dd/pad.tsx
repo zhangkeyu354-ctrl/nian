@@ -126,6 +126,8 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
   const limitShown = useRef<"strokes" | "points" | null>(null);
   const props = useRef(p);
   props.current = p;
+  // 落笔时量一次画布位置，作画中复用，避免每个采样点都强制浏览器重新排版
+  const box = useRef<DOMRect | null>(null);
 
   const ctx = () => {
     const c = canvas.current!;
@@ -215,7 +217,7 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
   }));
 
   const point = (e: PointerEvent | React.PointerEvent) => {
-    const r = canvas.current!.getBoundingClientRect();
+    const r = box.current ?? canvas.current!.getBoundingClientRect();
     const x = Math.round(((e.clientX - r.left) / r.width) * PAPER_W);
     const y = Math.round(((e.clientY - r.top) / r.height) * PAPER_H);
     return [Math.max(0, Math.min(PAPER_W, x)), Math.max(0, Math.min(PAPER_H, y))] as const;
@@ -256,6 +258,7 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
     const a = active.current;
     if (!a) return;
     active.current = null;
+    box.current = null;
     const pts = a.s.p;
     if (pts.length >= 4) {
       // 补上最后半段
@@ -322,6 +325,7 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
         }
         e.preventDefault();
         canvas.current!.setPointerCapture(e.pointerId);
+        box.current = canvas.current!.getBoundingClientRect();
         const [x, y] = point(e);
         const t = props.current.tool; const s: Stroke = { w: t.width, ...(t.eraser ? { e: 1 as const } : t.color ? { c: t.color } : {}), p: [x, y] };
         active.current = { id: e.pointerId, s };

@@ -4,6 +4,7 @@ import { io } from "socket.io-client";
 import { roomSyncGuard } from "../room-sync-guard.ts";
 import {
   appendChunk,
+  copyDrawing,
   emptyDrawing,
   gameScope,
   COLORS,
@@ -137,7 +138,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
           return old;
         }
         try {
-          const drawing = structuredClone(d);
+          const drawing = copyDrawing(d); // 写时复制：只复制变了的那一笔，画布据此只补画新增部分
           appendChunk(drawing, e.chunk);
           return { ...old, version: e.version ?? old.version, view: { ...old.view, drawing } };
         } catch {

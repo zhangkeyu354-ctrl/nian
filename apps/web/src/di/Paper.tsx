@@ -59,6 +59,8 @@ export function Paper({ ops = EmptyOps, local = EmptyOps, editable = false, bloc
   const canvas = useRef<HTMLCanvasElement>(null), overlay = useRef<HTMLCanvasElement>(null);
   const live = useRef<Active | null>(null);
   const tracks = useRef(new Map<string, Point>()), drawn = useRef<string[]>([]);
+  // 落笔时量一次画纸位置，作画中复用：每次移动都量会在别人笔画刷新画面后强制浏览器重新排版
+  const rect = useRef<DOMRect | null>(null);
   const latest = useRef({ editable, blocked, color, pen, width, submit });
   latest.current = { editable, blocked, color, pen, width, submit };
   useLayoutEffect(() => {
@@ -78,9 +80,9 @@ export function Paper({ ops = EmptyOps, local = EmptyOps, editable = false, bloc
   }, [ops, local]);
 
   function point(e: { clientX: number; clientY: number }): Point {
-    const rect = canvas.current!.getBoundingClientRect();
+    const box = rect.current ?? canvas.current!.getBoundingClientRect();
     const axis = (n: number) => Math.max(0, Math.min(1024, Math.round(n * 1024)));
-    return [axis((e.clientX - rect.left) / rect.width), axis((e.clientY - rect.top) / rect.height)];
+    return [axis((e.clientX - box.left) / box.width), axis((e.clientY - box.top) / box.height)];
   }
   const clearOverlay = () => overlay.current?.getContext("2d")?.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
   function emit(done: boolean) {
@@ -99,6 +101,7 @@ export function Paper({ ops = EmptyOps, local = EmptyOps, editable = false, bloc
   }
   function finish() {
     if (live.current) { emit(true); live.current = null; clearOverlay(); }
+    rect.current = null;
   }
   useLayoutEffect(() => {
     const task = window.setInterval(() => emit(false), 68);
@@ -110,10 +113,12 @@ export function Paper({ ops = EmptyOps, local = EmptyOps, editable = false, bloc
   function down(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!editable || blocked || !e.isPrimary || e.button > 0 || live.current) return;
     e.preventDefault();
+    rect.current = null;
     const p = point(e);
     if (pen === "fill") { submit?.({ id: diId(), type: "fill", color, point: p }); return; }
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* certain touch browsers capture implicitly */ }
     live.current = { id: diId(), pointer: e.pointerId, pen, color, width, part: 0, points: [p], last: p };
+    rect.current = e.currentTarget.getBoundingClientRect();
     const g = overlay.current?.getContext("2d");
     if (g) {
       g.fillStyle = pen === "eraser" ? PAPER : color;
