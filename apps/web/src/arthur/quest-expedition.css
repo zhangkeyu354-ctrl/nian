@@ -80,3 +80,18 @@
 @media(prefers-reduced-motion:reduce){.qe .ar-role .ar-crest,.qe .qe-envelope>i:before,.qe .qe-endpaper,.qe .qe-hunt-seals i,.qe .qe-handmark,.qe .qe-roll{animation:none!important}.qe-file-flight{display:none}}
 /* Same expedition binding in the waiting folio; no bitmap or effect above text interaction. */
 .art-entry.quest .art-entry-header{isolation:isolate;position:relative;color:#fff0cb;background:linear-gradient(90deg,#372632ee,#5e3744b0 38%,#311d2b44),url('/assets/arthur/quest/pass-anime-01.webp') center 52%/cover #55363c;border-color:#b28268;text-shadow:0 1px #34242d}.art-entry.quest .art-entry-header p,.art-entry.quest .art-entry-header small{color:#fff2d1}.art-entry.quest .art-entry-symbol{color:#ffe2a7;border-color:#cdac80;background:#61444ca6}.art-entry.quest button:not(:disabled):active{transform:translateY(1px)}.art-entry.quest button:focus-visible,.art-entry.quest input:focus-visible,.art-entry.quest select:focus-visible,.art-entry.quest summary:focus-visible{outline:2px solid #773954;outline-offset:3px}
+/* Only presentation waits: the accessible result remains available from the authoritative snapshot. */
+.qe-flip-caption{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .qe[data-motion=missionResult] .qe-copy>h1,.qe[data-motion=missionResult] .qe-copy>p{animation:qe-result-ink .24s .43s both}
+ .qe[data-motion=missionResult] .qe-copy{position:relative}
+ .qe[data-motion=missionResult] .qe-flip-caption{position:absolute;top:inherit;inset-inline-start:inherit;transform:translateY(-101%);display:inline-block;color:#775147;font:700 clamp(23px,3.4vw,35px)/1.2 var(--serif);animation:qe-first-caption .43s both;pointer-events:none}
+ .qe[data-motion=missionResult] .qe-trail [data-stamp] i{animation:qe-route-hold .24s .96s both}
+ .qe[data-motion=missionResult] .qe-trail [data-stamp] i svg,.qe[data-motion=missionResult] .qe-trail [data-stamp]>span{animation:qe-result-ink .22s .96s both}
+ .qe[data-motion=missionResult] .qe-ledger strong{animation:qe-result-ink .2s .94s both}
+ .qe[data-motion=finished][data-ending=hunt] .qe-copy>h1,.qe[data-motion=finished][data-ending=hunt] .qe-copy>p,.qe[data-motion=finished][data-ending=hunt] .qe-endpaper b{animation:qe-result-ink .23s .64s both}
+ .qe[data-motion=finished][data-ending=hunt] .qe-roll{animation-delay:calc(.72s + var(--seq,0)*32ms)}
+}
+@keyframes qe-first-caption{0%,74%{opacity:1}100%{opacity:0}}
+@keyframes qe-result-ink{0%{opacity:0}100%{opacity:1}}
+@keyframes qe-route-hold{0%{background:#49303f;border-color:#b79170}100%{}}
