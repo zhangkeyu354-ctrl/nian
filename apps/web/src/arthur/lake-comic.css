@@ -581,3 +581,24 @@
  .av5[data-motion=missionResult] .ac-table-log li[data-current=true][data-state=good],
  .av5[data-motion=missionResult] .ac-table-log li[data-current=true][data-state=bad]{animation:ac-read .14s ease 1.98s both}
 }
+
+/* ===== Claude 2026-12-21 质感修整 ===== */
+/* 终局：电脑/横屏把胜负横幅放上左侧大舞台；手机竖屏舞台已在下方，不重复 */
+.av5.avalon .ac-stage-verdict{display:none}
+@media (min-width:700px){
+  .av5.avalon[data-phase=finished] .ac-stage-verdict{display:grid;place-items:center;position:absolute;inset:0;z-index:6;pointer-events:none;
+    background:radial-gradient(circle at 50% 50%,transparent 0 22%,rgba(11,11,15,.55) 70%),repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,248,232,.10) 0 4deg,transparent 4deg 12deg);
+    animation:ac-stage-in .45s var(--comic-back,cubic-bezier(.3,1.5,.5,1)) both}
+  .av5.avalon[data-phase=finished] .ac-stage-verdict .lake-verdict{width:min(78%,560px);transform:rotate(-3deg) scale(1.18);transform-origin:center}
+  .av5.avalon[data-phase=finished] .cartouche{opacity:.0}
+  .av5.avalon[data-phase=finished] .folio .lake-verdict{display:none}
+}
+/* 手机竖屏终局：静止的湖景和奖章没有信息，收起，只留终章战报 */
+@media (max-width:699px){
+  .av5.avalon[data-phase=finished]:not([data-outro=strike]):not([data-outro=answer]) .stage .island,
+  .av5.avalon[data-phase=finished]:not([data-outro=strike]):not([data-outro=answer]) .stage .boardcaption,
+  .av5.avalon[data-phase=finished]:not([data-outro=strike]):not([data-outro=answer]) .stage .stagehead{display:none}
+  .av5.avalon[data-phase=finished]:not([data-outro=strike]):not([data-outro=answer]) .endseats{min-height:0}
+}
+@keyframes ac-stage-in{from{opacity:0;transform:scale(1.25)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.av5.avalon .ac-stage-verdict{animation:none}}
