@@ -624,3 +624,12 @@ button.nn-card:active { transform: scale(.97); }
 .nn-kicked-card { text-align: center; padding: 28px 18px; width: 100%; max-width: 360px; }
 .nn-kicked-card h2 { margin: 0 0 10px; font-size: 20px; }
 .nn-kicked-card a.nn-primary { display: inline-block; margin-top: 14px; text-decoration: none; padding: 10px 18px; border-radius: 10px; }
+
+/* 常驻情报：本轮私密情报直接显示 */
+.nn-intel { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--nn-radius); background: rgba(217,184,103,.07); border: 1px solid rgba(217,184,103,.28); }
+.nn-intel h4 { margin: 0 0 6px; font-size: 14px; color: var(--nn-gold); font-weight: 700; }
+.nn-intel h4 small { margin-left: 6px; font-size: 11px; color: var(--nn-dim); font-weight: 400; }
+.nn-intel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 132px; overflow-y: auto; }
+.nn-intel li { font-size: 14px; line-height: 1.45; padding: 5px 8px; border-radius: 8px; background: rgba(245,239,227,.05); overflow-wrap: anywhere; }
+.nn-intel li.new { background: rgba(217,184,103,.16); color: var(--nn-text); animation: nn-fade .3s ease both; }
+.nn-intel-empty { margin: 0; font-size: 13px; color: var(--nn-dim); }
