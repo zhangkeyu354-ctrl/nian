@@ -95,3 +95,5 @@
 @keyframes qe-first-caption{0%,74%{opacity:1}100%{opacity:0}}
 @keyframes qe-result-ink{0%{opacity:0}100%{opacity:1}}
 @keyframes qe-route-hold{0%{background:#49303f;border-color:#b79170}100%{}}
+/* Reveal the legally public hand marks before the outcome words, never delay the game state. */
+@media(prefers-reduced-motion:no-preference){.qe[data-motion=finished][data-ending=hands] .qe-copy>h1,.qe[data-motion=finished][data-ending=hands] .qe-copy>p,.qe[data-motion=finished][data-ending=hands] .qe-endpaper b{animation:qe-result-ink .23s .70s both}.qe[data-motion=finished][data-ending=hands] .qe-roll{animation-delay:calc(.72s + var(--seq,0)*32ms)}}
