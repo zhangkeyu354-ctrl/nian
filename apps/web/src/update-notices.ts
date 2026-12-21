@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  {id:"arthur-local-dec21",date:"2026-12-21",game:"阿瓦隆 / 亚瑟传奇",title:"两款圆桌阵营游戏加入大厅",text:"阿瓦隆可投票组队、执行任务和刺杀梅林。亚瑟传奇由领袖直接派队，加入魔法标记和最终指认。"},
   { id: "2026-12-21-rk-ipad", date: "2026-12-21", game: "拉密", title: "修复旧款 iPad 牌架排序错乱", text: "· 修复部分 iPad 上牌架顺序看起来是乱的（同样的牌被分到上下两排）\n· 现在按颜色、按数字整理后都从左到右、一排一排排好" },
   { id: "2026-12-21-rk-ipad-dev", dev: true, date: "2026-12-21", game: "全站 / 拉密", title: "旧版 Safari 媒体查询兼容（Claude，反馈 #3536）", text: "原因：构建时 CSS 被压成 (height>=761px) 区间写法，且 rk.css / ss-art2.css 用了 @media not ((…) and (…))，旧版 iPad Safari（<16.4）都不认，拉密牌架退回竖向填充（grid-auto-flow: column），看起来同色/同数被分到上下两排。修复：vite.config.ts 加 cssTarget [safari12, chrome80]，输出改回 min-/max- 写法（全站生效）；两处 @media not 改成等价的 (orientation: portrait), (min-height: …)。忍者之夜整局浏览器测试通过。verify-rk-ui 有一项旧问题（大厅「换座」「解散房间」按钮高 34px，低于 44px 标准），改动前就失败，与本次无关。" },
   { id: "2026-12-21-nn-intel", date: "2026-12-21", game: "忍者之夜", title: "情报直接显示", text: "· 本轮获得的私密情报直接显示在行动区下方，不用再点开「情报」查看" },

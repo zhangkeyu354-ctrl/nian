@@ -10,6 +10,9 @@ export type Catalog = Record<string, Entry[]>;
 
 // 键与 GameHall.GAMES 保持一致。每项引用只说明其对应的版本或变体，不代表其他裁定也来自这个来源。
 export const catalog: Catalog = {
+  avalon:[{section:"base",name:"抵抗组织：阿瓦隆（2012）",kind:"physical",note:"本站采用原盒基础、四名可选角色和湖中仙女。未列入的大盒模块、赠卡和兰斯洛特不是本模式的一部分。",sources:[{title:"初版英文印刷规则",url:"https://avalon.fun/pdfs/rules.pdf",locator:"第 2–8 页：组队、投票、任务、结局、可选角色与湖中仙女"}]}],
+  quest:[{section:"base",name:"亚瑟传奇 · 标准零售版",kind:"physical",note:"普通预设、四人备用版图，及六人以上可选推荐猎杀预设。导演剪辑版和众筹赠角另计，未合并。",sources:[{title:"标准版英文印刷规则",url:"https://www.sutherlandshire.nsw.gov.au/__data/assets/pdf_file/0015/121515/Quest-Rulebook.pdf",locator:"第 4–10 页"},{title:"中文发行方规则答疑",url:"https://2plus.com.tw/product/q085-quest-avalon/"},{title:"德文印刷规则",url:"https://www.brettspielversand.de/mediafiles/spieleanleitungen/indiegames/111-0002_Quest_Anleitung.pdf",locator:"第 5 页：魔法令牌交给出征队员之一"}]}],
+
   hm: [
     { section:"base",name:"自然和弦基础版 · 1–4 人",kind:"official",note:"每回合拿中央一格 3 枚标记全部放下，可拿 1 张动物卡、放动物方块；按树、山、田野、建筑、水和动物计分。布袋不足或有人空格 ≤2 时打完本轮结束。",
       sources:[{title:"Libellud · 英文规则书（2024）",url:"https://cdn.svc.asmodee.net/production-libellud/uploads/2024/12/HARMONIES_Rules_EN.pdf",locator:"设置、回合、堆叠、计分、单人模式、自然之灵"},

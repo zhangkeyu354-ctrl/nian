@@ -264,3 +264,24 @@ it("leaving the party from a waiting EK child gives up that child seat so the re
   expect(removed).toEqual(["ek-seat-2"]);
   expect(store.get(host.code).members.map(m => m.name)).toEqual(["甲"]);
 });
+
+it.each(["avalon", "quest"])("requires a current host confirmation to end an unfinished %s subtable", async (game) => {
+  const { client } = await setup({ game, result: () => null });
+  const host = await client(), guest = await client();
+  const a = await emit(host, "party:create", { name: "房主" });
+  const b = await emit(guest, "party:join", { code: a.code, name: "成员" });
+  const owner = { code: a.code, token: a.token }, player = { code: a.code, token: b.token };
+  expect((await emit(host, "party:start", { ...owner, game })).ok).toBe(true);
+  const before = await emit(guest, "party:sync", player);
+  const endArthurCode = before.enter.code;
+  expect((await emit(host, "party:back", owner)).error).toContain("确认结束");
+  expect((await emit(guest, "party:back", { ...player, endArthurCode })).ok).toBe(false);
+  expect((await emit(host, "party:back", { ...owner, endArthurCode: "OLDR" })).ok).toBe(false);
+  expect((await emit(guest, "party:sync", player)).enter).toEqual(before.enter);
+  expect((await emit(host, "party:back", { ...owner, endArthurCode })).ok).toBe(true);
+  const after = await emit(guest, "party:sync", player);
+  expect(after.snapshot.status).toEqual({ type: "LOBBY" });
+  expect(after.enter).toBeNull();
+  expect(after.snapshot.members.every((m: PartyMemberView) => m.points === 0)).toBe(true);
+  expect((await emit(host, "party:back", { ...owner, endArthurCode })).ok).toBe(false);
+});

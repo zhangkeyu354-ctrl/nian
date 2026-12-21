@@ -382,8 +382,17 @@ try {
           /^pick-/,
           "",
         );
-        if (id?.startsWith("sw_")) newRacersPicked.add(id);
-        await pick.click();
+        try {
+          await pick.click({ timeout: 2000 });
+          if (id?.startsWith("sw_")) newRacersPicked.add(id);
+          staleClicks = 0;
+        } catch (error) {
+          // A previous turn can disappear between count() and click().
+          if (!(error instanceof Error) ||
+              !/Timeout|detached/.test(error.name + error.message) ||
+              ++staleClicks > 10) throw error;
+          continue;
+        }
         acted = true;
       } else continue;
       if (process.env.MA_DEBUG && steps < 60)

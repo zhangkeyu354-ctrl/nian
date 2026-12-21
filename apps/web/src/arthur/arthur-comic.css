@@ -1,0 +1,196 @@
+/* Shared graphic-novel materials. Root scopes prevent the rest of the site
+   from inheriting Comic buttons, accents or turn choreography. */
+.art-comic,.av5,.qe {
+  --comic-ink:#0b0b0f;
+  --comic-panel:#fff8e8;
+  --comic-dark:#17162a;
+  --comic-gold:#ffc21a;
+  --comic-blue:#1f6fff;
+  --comic-red:#e3202b;
+  --comic-purple:#4a1a6b;
+  --comic-accent:var(--comic-blue);
+  --comic-hard:4px 4px 0 var(--comic-ink);
+  --comic-dot:radial-gradient(circle,#0b0b0f40 .8px,transparent 1.15px);
+  --comic-dot-size:4px 4px;
+  --comic-hatch:repeating-linear-gradient(135deg,transparent 0 4px,#0b0b0f28 4px 5px,transparent 5px 8px);
+  --comic-border:2.5px solid var(--comic-ink);
+  --comic-bold:950;
+  --comic-family:system-ui,"Noto Sans CJK SC","Noto Sans SC",sans-serif;
+  --comic-back:cubic-bezier(.19,.76,.24,1.17);
+  --comic-out:cubic-bezier(.56,0,.84,.43);
+}
+.art-comic.quest,.qe{--comic-accent:#ff5a1f;--comic-secondary:#0f6b74}
+@media(min-width:1024px){.art-comic,.av5,.qe{--comic-border:3px solid var(--comic-ink)}}
+.art-comic{
+  padding:0 12px 36px;background-color:var(--comic-dark);
+  background-image:radial-gradient(circle at 12% 15%,#1f6fff34,transparent 55%),radial-gradient(circle,#fff5 1px,transparent 1.5px);
+  background-size:auto,6px 6px;color:var(--comic-panel);font-family:var(--comic-family)
+}
+.art-comic.quest{background-image:radial-gradient(circle at 12% 15%,#ff5a1f39,transparent 55%),radial-gradient(circle,#fff5 1px,transparent 1.5px)}
+.art-comic .art-entry-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-bottom:10px}
+.art-comic nav{border:0;height:44px;font-weight:800}
+.art-comic nav a{min-height:44px;display:inline-flex;align-items:center}
+.art-comic nav .art-entry-online{font-size:13px;color:var(--comic-gold)}
+.art-comic .art-entry-header{
+  isolation:isolate;display:grid;align-content:end;min-height:168px;padding:14px;overflow:hidden;
+  border:var(--comic-border);border-radius:2px 5px 1px 4px;box-shadow:var(--comic-hard)
+}
+.art-comic .art-entry-header::before,.art-comic .art-entry-header::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+.art-comic .art-entry-header::before{background:url('/assets/hall/avalon-wide.webp') center 44%/cover #293150}
+.art-comic.quest .art-entry-header::before{background-image:url('/assets/hall/quest-wide.webp')}
+.art-comic .art-entry-header::after{background:var(--comic-hatch),linear-gradient(35deg,#0b0b0ff8 4%,#0b0b0fb5 34%,transparent 80%)}
+.art-comic .art-entry-header small{justify-self:start;padding:1px 5px;background:var(--comic-gold);border:var(--comic-border);font-size:13px;font-weight:900;color:var(--comic-ink);letter-spacing:0}
+.art-comic .art-entry-header h1{
+  font:var(--comic-bold) clamp(36px,7vw,55px)/1.11 var(--comic-family);letter-spacing:-.055em;padding-bottom:3px;
+  color:var(--comic-panel);-webkit-text-stroke:1.5px var(--comic-ink);paint-order:stroke fill;text-shadow:3px 3px 0 var(--comic-ink)
+}
+.art-comic .art-entry-header p{font-size:13px;font-weight:800;margin:0;text-shadow:2px 2px #000}
+.art-comic .art-entry-panel,.art-comic .art-entry-rules,.art-comic .art-entry-error{
+  min-width:0;background:var(--comic-panel);color:var(--comic-ink);padding:12px;
+  border:var(--comic-border);border-radius:3px;box-shadow:var(--comic-hard);margin:0
+}
+.art-comic .art-entry-panel h2{font:var(--comic-bold) clamp(18px,4.3vw,25px)/1.2 var(--comic-family);margin:0}
+.art-comic .art-entry-panel p,.art-comic .art-entry-rules{font-size:13px}
+.art-comic .art-entry-panel p[role=status]{margin:0;color:var(--comic-ink);font-weight:800;background:#ffd551;padding:5px 7px;border:2px solid var(--comic-ink)}
+.art-comic .art-roll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.art-comic .art-roll li{
+  min-width:0;display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 6px;min-height:50px;padding:5px 6px;
+  border:2px solid var(--comic-ink);border-radius:2px;background:var(--comic-panel)
+}
+.art-comic .art-roll li[data-empty]{border-style:dashed;background:var(--comic-dot) var(--comic-panel);background-size:var(--comic-dot-size)}
+.art-comic .art-roll li[data-empty] b{background:var(--comic-panel);border-style:dashed;color:var(--comic-ink)}
+.art-comic .art-roll b{
+  display:grid;grid-row:span 2;align-self:center;place-items:center;width:24px;aspect-ratio:1;
+  font:900 13px/1 var(--comic-family);background:var(--comic-ink);border:2px solid var(--comic-ink);color:var(--comic-panel)
+}
+.art-comic .art-roll li >span{font-size:13px;font-weight:850;overflow-wrap:anywhere;line-height:1.25}
+.art-comic .art-roll small{font-size:13px;margin:0 0 0 2px;font-weight:800}
+.art-comic .art-roll em{font-size:13px;line-height:1.15;font-weight:750}
+.art-comic .art-roll li[data-ready] em{color:#054d2c}
+.art-comic .art-segments{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));min-width:0}
+.art-comic .art-count-caption{font-size:13px;font-weight:900}
+.art-comic button,.art-comic input,.art-comic summary{
+  font-size:13px;font-weight:800;min-height:44px;padding:5px 8px;background:var(--comic-panel);color:var(--comic-ink);
+  border:var(--comic-border);border-radius:3px
+}
+.art-comic button,.art-comic summary{box-shadow:2px 3px 0 var(--comic-ink);transition:transform 70ms ease,box-shadow 70ms ease}
+.art-comic button:focus-visible,.art-comic a:focus-visible,.art-comic summary:focus-visible,.art-comic input:focus-visible{outline:3px solid var(--comic-accent);outline-offset:2px}
+.art-comic button:not(:disabled):active,.art-comic summary:active{transform:translateY(3px) scale(.96);box-shadow:none}
+.art-comic button[aria-pressed=true]{color:var(--comic-panel);background:var(--comic-ink);box-shadow:inset 0 -4px var(--comic-gold)}
+.art-comic button:disabled:not([aria-pressed=true]){opacity:1;box-shadow:none;background:#dfdacd;color:#665f52}
+.art-comic .art-cta:not(:disabled){background:var(--comic-gold);color:var(--comic-ink);border-color:var(--comic-ink)}
+.art-comic .art-entry-actions{
+  position:sticky;bottom:0;z-index:2;background:var(--comic-panel);padding:7px 0 max(6px,env(safe-area-inset-bottom));
+  border-top:2px dashed var(--comic-ink)
+}
+.art-comic .art-entry-opts{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;padding:5px;border:0;margin:0;gap:7px}
+.art-comic .art-entry-opts legend{font-size:13px;font-weight:800}
+.art-comic .art-entry-opts button{position:relative;display:grid;grid-template-columns:26px 1fr;text-align:left;gap:5px;min-width:0}
+.art-comic .art-entry-opts button small{font-size:13px;font-weight:550;line-height:1.25}
+.art-comic .art-opt-icon{display:grid;place-items:center;align-self:start;background:var(--comic-gold);color:var(--comic-ink);border:2px solid var(--comic-ink);aspect-ratio:1}
+.art-comic .art-entry-opts button[aria-pressed=true] .art-opt-icon{animation:ac-ink-stamp 300ms var(--comic-back) both}
+.art-comic .art-more[open] summary{background:#eee7d9}
+.art-comic .art-more summary{width:max-content;color:var(--comic-ink)}
+.art-comic .art-more > div{padding-top:8px;display:grid;gap:8px}
+.art-comic .art-entry-rules summary{border:var(--comic-border);padding:8px;display:flex;align-items:center}
+.art-comic details summary::-webkit-details-marker{display:none}
+.art-comic details summary::after{content:'＋';margin-left:auto}
+.art-comic details[open] summary::after{content:'−'}
+.art-comic .art-entry-symbol{display:none}
+.arthur-live.standalone:has(.av5,.qe) .art-tools{background:#17162a;color:#fff8e8;border-top:2px solid #0b0b0f}
+@media(min-width:810px){
+ .art-comic .art-entry-wrap{max-width:1180px;gap:10px;grid-template-columns:minmax(0,.89fr) minmax(0,1fr)}
+ .art-comic .art-entry-header{min-height:314px;grid-column:1;align-self:start}
+ .art-comic .art-entry-panel{grid-column:2;grid-row:2/4}
+ .art-comic .art-entry-rules,.art-comic .art-entry-error{grid-column:1}
+ .art-comic .art-roll{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-height:450px) and (orientation:landscape){
+ .art-comic .art-entry-header{min-height:110px}
+ .art-comic .art-entry-wrap{grid-template-columns:minmax(180px,.75fr) minmax(0,1.25fr);gap:8px}
+ .art-comic .art-entry-panel{grid-column:2;grid-row:2/4}
+ .art-comic nav{grid-column:1/-1}
+ .art-comic .art-entry-rules,.art-comic .art-entry-error{grid-column:1}
+}
+@media(prefers-reduced-motion:reduce){.art-comic *{animation:none!important;transition:none!important}}
+
+/* Narrow tape still fits "10 人" on one line. Crop an unlettered chapter plate instead of printing the cover title twice. */
+.art-comic .art-segments button{white-space:nowrap;padding-inline:3px}
+.art-comic .art-entry-header::before{background-image:url('/assets/arthur/lake/lake-ink-landscape.webp');background-position:center 52%}
+.art-comic.quest .art-entry-header::before{background-image:url('/assets/arthur/quest/pass-ink-01.webp');background-position:center 51%}
+@media(orientation:landscape) and (max-height:450px){
+ .art-comic nav{height:36px}
+ .art-comic .art-entry-wrap{gap:6px;grid-auto-rows:min-content;align-content:start}
+ .art-comic .art-entry-panel{padding:7px;gap:7px}
+ .art-comic .art-entry-line h2{font-size:19px}
+ .art-comic .art-roll li{min-height:41px;padding:3px}
+ .art-comic .art-entry-actions{padding-top:4px}
+}
+.art-comic nav a,.art-comic nav > span:not(.art-entry-online){color:#fff8e8}
+@media(orientation:portrait) and (max-width:420px){
+ .art-comic.quest{padding-inline:7px}
+ .art-comic.quest .art-entry-panel{padding-inline:5px}
+ .art-comic.quest .art-segments{grid-template-columns:repeat(7,minmax(44px,1fr));gap:3px}
+ .art-comic.quest .art-segments button{padding-inline:2px}
+}
+@media(orientation:portrait) and (max-width:344px){
+ .art-comic.quest .art-segments{grid-template-columns:repeat(4,minmax(44px,1fr))}
+}
+.party-result.party-arthur-comic-score{
+ --score-ink:#0b0b0f;--score-panel:#fff8e8;--score-gold:#ffc21a;
+ background:#17162a;color:var(--score-panel);border-block:3px solid var(--score-ink)
+}
+.party-arthur-comic-score summary{
+ box-sizing:border-box;min-height:44px;background:var(--score-gold);color:var(--score-ink);font-size:13px;font-weight:900;border-bottom:3px solid var(--score-ink)
+}
+.party-arthur-comic-score summary span{color:var(--score-ink);font-size:13px}
+.party-arthur-comic-score .party-result-content{padding:6px 8px 10px;max-height:42dvh}
+.party-arthur-comic-score .ac-room-rank{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));margin:0;padding:0;list-style:none}
+.party-arthur-comic-score .ac-room-rank li{
+ display:grid;grid-template-columns:29px minmax(0,1fr);gap:2px 7px;align-items:center;padding:4px;
+ background:var(--score-panel);color:var(--score-ink);border:2.5px solid var(--score-ink);
+ box-shadow:2px 2px 0 var(--score-ink);font-size:13px;line-height:1.2
+}
+.party-arthur-comic-score .ac-room-rank li[data-top=true]{background:#ffe883}
+.party-arthur-comic-score .ac-room-rank strong{font-weight:900;overflow-wrap:anywhere}
+.party-arthur-comic-score .ac-rank-number{
+ display:grid;place-items:center;min-height:26px;grid-row:span 2;background:#4a1a6b;color:#fff8e8;
+ border:2px solid var(--score-ink);font:900 15px/1 system-ui
+}
+.party-arthur-comic-score li[data-top=true] .ac-rank-number{background:var(--score-gold);color:var(--score-ink)}
+.party-arthur-comic-score button{min-height:44px;border:2px solid var(--score-ink);box-shadow:2px 3px var(--score-ink);border-radius:2px;color:var(--score-ink);background:var(--score-panel);font-size:13px;font-weight:900}
+.party-arthur-comic-score .party-start-button{background:var(--score-gold);margin-top:8px}
+.party-arthur-comic-score button:not(:disabled):active{transform:translateY(3px);box-shadow:none}
+.party-arthur-comic-score button:disabled{background:#c9c4c1;color:#312e2d}
+.party-arthur-comic-score[open] .ac-room-rank li{animation:ac-score-snap .24s cubic-bezier(.19,.77,.27,1.17) calc(38ms*var(--ac-rank-index,0)) both}
+@keyframes ac-score-snap{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.party-arthur-comic-score[open] .ac-room-rank li{animation:none}}
+.party-arthur-comic-score[open] .ac-room-rank li span b{display:inline-block;animation:ac-score-digit .3s cubic-bezier(.19,.77,.27,1.17) calc(.10s + 38ms*var(--ac-rank-index,0)) both}
+@keyframes ac-score-digit{0%{opacity:0;transform:translateY(6px) rotateX(-55deg)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.party-arthur-comic-score[open] .ac-room-rank li span b{animation:none}}
+/* The game-room shell declares stronger generic buttons; only this score board
+   opts into the Arthur panels while keeping all of the generic click handlers. */
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button,
+.party-shell.in-game .party-result.party-arthur-comic-score .party-ghost{
+ min-height:44px;font-size:13px;font-weight:900;color:#0b0b0f;
+ border:2.5px solid #0b0b0f;border-radius:2px;
+ background:#fff8e8;box-shadow:2px 3px 0 #0b0b0f;
+ transition:transform 70ms ease,box-shadow 70ms ease
+}
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button:not(:disabled){background:#ffc21a}
+.party-shell.in-game .party-result.party-arthur-comic-score button:disabled{background:#d6d0c4;color:#352d28;box-shadow:none}
+.party-shell.in-game .party-result.party-arthur-comic-score button:not(:disabled):active{transform:translateY(3px) scale(.96);box-shadow:none}
+.party-arthur-comic-score .ac-room-rank li span b{animation-name:ac-score-digit-ink}
+@keyframes ac-score-digit-ink{0%{transform:translateY(4px) rotateX(-36deg)}100%{transform:none}}
+/* These declarations intentionally rebut party.css's existing !important
+   button theme, but only within the two game-specific final score panels. */
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button,
+.party-shell.in-game .party-result.party-arthur-comic-score .party-ghost{
+ min-height:44px!important;font-size:13px!important;color:#0b0b0f!important;
+ border:2.5px solid #0b0b0f!important;border-radius:2px!important;
+ background:#fff8e8!important;box-shadow:2px 3px 0 #0b0b0f!important
+}
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button::before{display:none}
+.party-shell.in-game .party-result.party-arthur-comic-score .party-start-button:not(:disabled){background:#ffc21a!important}
+.party-shell.in-game .party-result.party-arthur-comic-score button:disabled{background:#d6d0c4!important;color:#352d28!important;box-shadow:none!important}
+.party-shell.in-game .party-result.party-arthur-comic-score button:not(:disabled):active{transform:translateY(3px) scale(.96)!important;box-shadow:none!important}

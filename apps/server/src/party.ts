@@ -211,6 +211,12 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
   };
   const timer = setInterval(() => { store.prune(); for (const room of store.rooms.values()) { settle(room); publish(room); } for (const code of lastViews.keys()) if (!store.rooms.has(code)) lastViews.delete(code); }, 5_000);
   timer.unref();
+  // Stop pending writes before a closed server releases its room directory.
+  io.httpServer?.once("close", () => {
+    clearInterval(timer);
+    for (const swap of swaps.values()) clearTimeout(swap.timer);
+    swaps.clear();
+  });
   io.on("connection", socket => {
     // A fresh invitation reserves only its public room code on this socket. It cannot
     // be reissued to a different room while a mic consent button is still on screen.
@@ -448,11 +454,16 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       if (req.endEkCode !== undefined && (
         room.status.type !== "IN_GAME" || room.status.game !== "ek" || req.endEkCode !== room.status.code
       )) throw Error("原牌桌已变更，没有结束新对局");
+      if (req.endArthurCode !== undefined && (
+        room.status.type !== "IN_GAME" || !["avalon", "quest"].includes(room.status.game) || req.endArthurCode !== room.status.code
+      )) throw Error("原牌桌已变更，没有结束新对局");
       if (room.status.type !== "IN_GAME") return {};
       settle(room);
       const ek = room.status.game === "ek";
+      const arthur = room.status.game === "avalon" || room.status.game === "quest";
       if (member.id !== room.hostId && !room.status.awards) throw Error("对局尚未结束，只有房主能返回房间");
       if (ek && !room.status.awards && req.endEkCode !== room.status.code) throw Error("请先确认结束整桌炸弹猫，或选择暂离保座");
+      if (arthur && !room.status.awards && req.endArthurCode !== room.status.code) throw Error("请先确认结束本桌");
       room.members.forEach(m => { delete m.activeSeat; if (ek) delete m.away; });
       room.status = { type: "LOBBY" };
       store.save(room); publish(room);

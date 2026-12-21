@@ -1,0 +1,322 @@
+.art-entry {
+  --ink: #203b43;
+  --paper: #f4eedf;
+  --seal: #a34034;
+  --line: #bab29f;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100%;
+  padding: 0 18px 32px;
+  font:
+    16px/1.55 system-ui,
+    "Noto Sans SC",
+    sans-serif;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.art-entry.quest {
+  --ink: #2e4940;
+  --seal: #725239;
+  --paper: #efeee2;
+}
+.art-entry-wrap {
+  max-width: 640px;
+  margin: auto;
+}
+.art-entry nav,
+.art-entry-line,
+.art-roll > li,
+.art-entry-join,
+.art-entry-actions,
+.art-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.art-entry nav {
+  height: 50px;
+  border-bottom: 1px solid var(--line);
+}
+.art-entry a,
+.art-tools a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.art-entry a:focus-visible,
+.art-entry button:focus-visible,
+.art-entry select:focus-visible,
+.art-entry input:focus-visible {
+  outline: 3px solid #ac693b;
+  outline-offset: 3px;
+}
+.art-entry-online {
+  font-size: 12px;
+}
+.art-entry-header {
+  position: relative;
+  padding: 32px 0 20px;
+  border-bottom: 3px double var(--ink);
+}
+.art-entry-header small {
+  letter-spacing: 0.16em;
+}
+.art-entry h1,
+.art-entry h2 {
+  font-family: ui-serif, "Noto Serif SC", "Songti SC", serif;
+  color: inherit;
+}
+.art-entry h1 {
+  font-size: clamp(38px, 8vw, 62px);
+  margin: 0;
+  line-height: 1.35;
+}
+.art-entry h2 {
+  margin: 0;
+  font-size: 23px;
+}
+.art-entry p {
+  margin: 6px 0 12px;
+}
+.art-entry-symbol {
+  width: 54px;
+  position: absolute;
+  right: 0;
+  top: 30px;
+  aspect-ratio: 3/4;
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+  color: var(--paper);
+  background: var(--seal);
+  font: 29px/1.85 Georgia;
+  text-align: center;
+}
+.art-entry-panel {
+  padding: 22px 0;
+  display: grid;
+  gap: 12px;
+}
+.art-entry button,
+.art-entry input,
+.art-entry select,
+.art-entry summary,
+.art-cmd {
+  min-height: 44px;
+  border: 1px solid var(--line, #ada698);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+.art-entry button,
+.art-entry summary,
+.art-tools summary {
+  cursor: pointer;
+}
+.art-entry label {
+  display: grid;
+  gap: 4px;
+}
+.art-entry input {
+  background: #fffbef;
+  width: 100%;
+}
+.art-entry .art-cta {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+.art-entry button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.art-entry-join {
+  align-items: end;
+}
+.art-entry-join > label {
+  flex: 1;
+  min-width: 0;
+}
+.art-entry-actions > * {
+  flex: 1;
+}
+.art-entry-rules {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.art-entry-rules summary {
+  border: 0;
+  font-weight: 700;
+  padding-left: 0;
+}
+.art-entry-rules ol {
+  padding-left: 1.5em;
+}
+.art-entry-rules li {
+  margin: 6px 0;
+}
+.art-roll {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.art-roll li {
+  padding: 7px 1px;
+  border-bottom: 1px solid var(--line);
+}
+.art-roll li > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.art-roll b {
+  font: 20px/1 Georgia;
+  color: var(--seal);
+}
+.art-roll small {
+  font-size: 12px;
+  margin-left: 4px;
+}
+.art-roll em {
+  font-size: 13px;
+  font-style: normal;
+}
+.art-entry-opts {
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.art-entry-opts label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.art-entry-opts input {
+  width: 20px;
+  min-height: 20px;
+  accent-color: var(--ink);
+}
+.art-entry-opts span small {
+  display: block;
+}
+.art-entry-error {
+  border-left: 3px solid #ac4438;
+  padding: 10px;
+}
+.art-extra {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.art-extra:empty {
+  display: none;
+}
+.art-tools {
+  margin: 0 auto;
+  padding: 4px 12px;
+  color: #253a36;
+  background: #eee7d6;
+}
+.art-tools summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.art-tools a {
+  display: inline-block;
+  min-height: 44px;
+}
+.arthur-live {
+  height: 100%;
+  overflow: auto;
+}
+.art-link {
+  justify-self: start;
+}
+@media (min-width: 800px) {
+  .art-entry-wrap {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    max-width: 1050px;
+    column-gap: 54px;
+  }
+  .art-entry nav {
+    grid-column: 1/-1;
+  }
+  .art-entry-header {
+    align-self: start;
+    padding-top: 46px;
+  }
+  .art-entry-panel {
+    grid-column: 2;
+    padding-top: 42px;
+  }
+  .art-entry-rules,
+  .art-entry-error {
+    grid-column: 2;
+  }
+}
+
+/* The ordinary game fills the app canvas; embedded tables inherit the existing room's available height. */
+.arthur-live {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  color: #203b43;
+  background: #f5efdf;
+  isolation: isolate;
+}
+.arthur-live.standalone {
+  min-height: 100svh;
+  min-height: var(--app-h, 100dvh);
+  height: auto;
+}
+.arthur-live.embedded {
+  height: 100%;
+  min-height: 0;
+}
+.arthur-live.standalone > .arthur-table-host {
+  overflow: visible;
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+}
+.arthur-live.standalone .ar-game {
+  align-self: stretch;
+  min-height: 0;
+}
+.arthur-live.standalone .ar-bottom {
+  margin-top: auto;
+}
+.art-tools {
+  width: 100%;
+  box-sizing: border-box;
+  background: #ede7d8;
+  border-top: 1px solid #b8b19e;
+  flex: none;
+  margin: 0;
+  padding: 0 clamp(12px, 4vw, 62px);
+}
+.art-tools > summary {
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+.art-tools > summary::after {
+  content: "⌄";
+  margin-left: 6px;
+}
+.art-tools[open] > summary::after {
+  transform: rotate(180deg);
+}
+.art-tools > div,
+.art-tools > a {
+  margin: 0 0 6px;
+}
+.art-entry {
+  min-height: 100svh;
+  min-height: var(--app-h, 100dvh);
+}
+.party-game .art-entry {
+  min-height: 100%;
+}
