@@ -461,3 +461,7 @@
  .qe[data-phase=finished] .qe-first-final .qe-victory{margin-top:4px;padding-block:2px}
  .qe[data-phase=finished] .qe-first-final .qe-victory b,.qe[data-phase=finished] .qe-first-final .qe-victory i,.qe[data-phase=finished] .qe-first-final .qe-victory span{font-size:clamp(20px,3.5vw,29px)}
 }
+/* A completed blind-guess decides these seals; show them one by one, never both as a backwards-filled imprint. */
+.qe[data-motion=finished][data-ending=hunt] .qe-terminal-seals>span{animation-name:qe-public-seal}
+.qe[data-phase=finished][data-ending=hunt] .qe-endpaper .qe-hunt-seals{display:none}
+@keyframes qe-public-seal{0%{opacity:0;transform:scale(1.24) translateY(-9px) rotate(-9deg)}60%{opacity:1;transform:scale(1.04) rotate(2deg)}100%{opacity:1;transform:none}}
