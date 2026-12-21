@@ -64,3 +64,4 @@
 @keyframes qe-pick-seat{from{transform:translateY(-3px) rotate(-6deg)}to{transform:none}}
 @media(orientation:landscape) and (max-height:480px){.qe .ar-native:has(.qe-herald-field){width:min(610px,calc(100dvw - 26px))}.qe .qe-herald-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.qe .ar-body:has(.qe-herald-field){max-height:calc(100dvh - 146px)}}
 .qe .qe-target-entries em{font:600 11px/1.4 sans-serif;color:#725a41}.qe .qe-target-entries button:has(em){min-height:58px}
+.qe .qe-herald-field legend svg{display:inline-block}
