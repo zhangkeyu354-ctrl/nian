@@ -1,10 +1,11 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useArthurRoom } from "./net.ts";
 import ArthurTable from "./ArthurTable.tsx";
 import type { Mode } from "../../../../packages/shared/src/arthur/types.ts";
 import type { ArthurSettings } from "../../../../packages/shared/src/arthur/protocol.ts";
 import "./entry.css";
+import "./arthur-comic.css";
 const info = {
   avalon: {
     title: "阿瓦隆",
@@ -61,13 +62,19 @@ export default function ArthurGame({
     ),
     [copied, setCopied] = useState(false),
     [copyFail, setCopyFail] = useState(false),
-    [more, setMore] = useState(false);
+    [more, setMore] = useState(false),
+    [sawLobby, setSawLobby] = useState(false);
   const s = r.snapshot,
     c = info[mode],
     self = s?.mySeat == null ? undefined : s.players[s.mySeat],
     host = !!self && self.id === s?.hostId,
     embedded = !!hostCode;
   const playing = !!s?.view;
+  useEffect(() => {
+    // A fresh resume only receives a live view; never autoplay a private intro on reload.
+    if (!s) setSawLobby(false);
+    else if (self && !playing) setSawLobby(true);
+  }, [s, self, playing]);
   useLayoutEffect(() => {
     if (!playing) return;
     const el = document.querySelector<HTMLElement>(".arthur-live");
@@ -140,6 +147,8 @@ export default function ArthurGame({
           pending={r.pending}
           error={r.error}
           connected={r.online}
+          intro={sawLobby}
+          presentationVersion={s.version}
           onRematch={rematch}
         />
         {!embedded && (
@@ -152,7 +161,7 @@ export default function ArthurGame({
       </div>,
     );
   return frame(
-    <main className={"art-entry " + mode}>
+    <main className={"art-entry art-comic " + mode}>
       <div className="art-entry-wrap">
         <nav>
           {!embedded ? <a href="/">‹ 游戏大厅</a> : <span>开房间 · 子桌</span>}
@@ -240,7 +249,7 @@ export default function ArthurGame({
             )}
             <ul className="art-roll">
               {s.players.map((p, i) => (
-                <li key={p.id}>
+                <li key={p.id} data-ready={p.ready ? "" : undefined}>
                   <b>{String(i + 1).padStart(2, "0")}</b>
                   <span>
                     {p.name} {p.id === s.hostId && <small>房主</small>}
@@ -251,57 +260,52 @@ export default function ArthurGame({
                   </em>
                 </li>
               ))}
+              {Array.from({ length: Math.max(0, s.settings.count - s.players.length) }, (_, i) => (
+                <li data-empty="" key={"empty-" + i}>
+                  <b>{String(s.players.length + i + 1).padStart(2, "0")}</b>
+                  <span>等人入座</span>
+                  <em>空位</em>
+                </li>
+              ))}
             </ul>
             <div className="art-entry-line">
-              <label>
-                本桌人数{" "}
-                <select
-                  aria-label="本桌人数"
-                  disabled={!host || r.pending}
-                  value={s.settings.count}
-                  onChange={(e) =>
-                    r.act({
-                      type: "SET_SETTINGS",
-                      count: Number(e.target.value),
-                    })
-                  }
-                >
-                  {Array.from({ length: 11 - c.min }, (_, i) => i + c.min).map(
-                    (n) => (
-                      <option key={n} value={n} disabled={n < s.players.length}>
-                        {n} 人
-                      </option>
-                    ),
-                  )}
-                </select>
-              </label>
+              <strong className="art-count-caption">本桌人数 · {s.settings.count} 人</strong>
               <button aria-expanded={more} onClick={() => setMore(!more)}>
                 玩法设置 {more ? "−" : "＋"}
               </button>
+            </div>
+            <div className="art-segments" role="group" aria-label="本桌人数">
+              {Array.from({ length: 11 - c.min }, (_, i) => i + c.min).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={n === s.settings.count}
+                  disabled={!host || r.pending || n < s.players.length}
+                  onClick={() => {
+                    if (n !== s.settings.count) r.act({ type: "SET_SETTINGS", count: n });
+                  }}
+                >{n} 人</button>
+              ))}
             </div>
             {more && (
               <fieldset className="art-entry-opts">
                 <legend>{host ? "由房主设置" : "本桌选用"}</legend>
                 {options[mode].map(([k, label, hint]) => (
-                  <label key={k}>
-                    <input
-                      type="checkbox"
-                      checked={!!s.settings[k]}
-                      disabled={
-                        !host ||
-                        r.pending ||
-                        (k === "hunter" && s.settings.count < 6) ||
-                        (k === "alternateFour" && s.settings.count !== 4)
-                      }
-                      onChange={(e) =>
-                        r.act({ type: "SET_SETTINGS", [k]: e.target.checked })
-                      }
-                    />
-                    <span>
-                      {label}
-                      <small>{hint}</small>
-                    </span>
-                  </label>
+                  <button
+                    type="button"
+                    key={k}
+                    aria-pressed={!!s.settings[k]}
+                    disabled={
+                      !host ||
+                      r.pending ||
+                      (k === "hunter" && s.settings.count < 6) ||
+                      (k === "alternateFour" && s.settings.count !== 4)
+                    }
+                    onClick={() => r.act({ type: "SET_SETTINGS", [k]: !s.settings[k] })}
+                  >
+                    <span className="art-opt-icon" aria-hidden="true">{s.settings[k] ? "✓" : label[0]}</span>
+                    <span>{label}<small>{hint}</small></span>
+                  </button>
                 ))}
               </fieldset>
             )}
@@ -335,17 +339,20 @@ export default function ArthurGame({
                   ? "全员就绪，等待房主开局。"
                   : "每个人准备后即可开局。"}
             </p>
-            <div className="art-extra" />
-            {!embedded && (
-              <button
-                className="art-link"
-                onClick={async () => {
-                  if (await r.act({ type: "LEAVE" })) location.assign("/");
-                }}
-              >
-                离开这个房间
-              </button>
-            )}
+            <details className="art-more">
+              <summary>房间选项</summary>
+              <div>
+                <div className="art-extra" />
+                {!embedded && (
+                  <button
+                    className="art-link"
+                    onClick={async () => {
+                      if (await r.act({ type: "LEAVE" })) location.assign("/");
+                    }}
+                  >离开这个房间</button>
+                )}
+              </div>
+            </details>
           </section>
         )}
         {r.error && (

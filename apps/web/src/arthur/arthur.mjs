@@ -1,7 +1,9 @@
 import {questMotion,questAttemptText} from './quest-effects.mjs';
 import {heraldChooser} from './quest-heralds.mjs';
+import {questHands,questDossier,questPendingFists,questDraftEffects,questDossierEffects} from './quest-comic.mjs';
 import {expedition} from './quest-expedition.mjs';
 import {lakeView,lakeFace} from './lake.mjs';
+import {comicIdentity} from './lake-comic.mjs';
 import {crest,icon} from './heraldry.mjs';
 const esc=(x)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seq=(n)=>Array.from({length:n},(_,i)=>i);
@@ -39,30 +41,37 @@ export function mountArthur(root){
   function release(){press=null;clearTimeout(releaseTimer);if(repaintQueued){repaintQueued=false;paint()}}
   function pressEnd(e){if(!press||press.id!==e.pointerId)return;clearTimeout(releaseTimer);releaseTimer=setTimeout(release,100);}
   function pressCancel(e){if(press?.id===e.pointerId)release()}
-  function commitPress(e){if(!press)return;const local=!q()&&['role','rules','history','close','unseal','logRow','skipFinale'].includes(press.el.dataset.act);const invalid=!local&&(press.sig!==signature()||props.connected===false);press=null;clearTimeout(releaseTimer);if(invalid){e.preventDefault();e.stopImmediatePropagation();repaintQueued=false;paint();return;}queueMicrotask(()=>{if(repaintQueued&&!press){repaintQueued=false;paint()}})}
+  function commitPress(e){if(!press)return;const local=!q()&&['role','rules','history','close','unseal','logRow','skipFinale','skipComic','historyDesk'].includes(press.el.dataset.act);const invalid=!local&&(press.sig!==signature()||props.connected===false);press=null;clearTimeout(releaseTimer);if(invalid){e.preventDefault();e.stopImmediatePropagation();repaintQueued=false;paint();return;}queueMicrotask(()=>{if(repaintQueued&&!press){repaintQueued=false;paint()}})}
   root.addEventListener('pointerdown',pressStart,true);window.addEventListener('pointerup',pressEnd,true);window.addEventListener('pointercancel',pressCancel,true);window.addEventListener('blur',release);root.addEventListener('click',commitPress,true);
   const q=()=>v?.mode==='quest',me=()=>v.me,seatName=i=>v.players?.[i]?.name||'未知席位',label=(i)=>noz(i)+' 席 · '+seatName(i);
   const eligible=i=>(v.eligible||[]).includes(i);
   const amLeader=()=>v.leader===me();const submitted=()=>v.submitted?.includes(me());
   const hasAction=()=> !submitted() && me()>=0 && props.connected!==false && !props.pending&&!busy&&!(q()&&questPending);
   const isTargetPhase=()=>['assassinate','lady','questAmulet','amulet','questLeader','chooseLeader','lastChance','questLastChance','questFinal','finalQuest','questHunt','hunt','magic','succession','investigate','hq','huntStep','lastChancePoint','finalPoint'].includes(v.phase);
-  let decisionError='', outro='', finaleTimer=0;
+  let decisionError='', outro='', finaleTimer=0,returnCard=()=>{};
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const feedback=s=>{notice=s;clearTimeout(msgTimer);paint();msgTimer=setTimeout(()=>{notice='';paint()},q()?2400:4000);};
   const canCommit=()=>q()||hasAction();
   const currentBallot=()=>{const a=v.votesHistory||[];return [...a].reverse().find(x=>x.mission===v.mission&&x.attempt===v.attempt)||null;};
   const currentMission=()=>[...(v.missions||[])].reverse().find(x=>x.mission===v.mission)||null;
   const signature=()=>[v.mode,v.phase,v.mission,v.attempt,v.leader,v.me,v.submitted?.includes(v.me),v.winner].join('|');
-  function update(next){if(!next.view)return;const prev=v,wasOnline=props.connected!==false;props=next;v=next.view;const k=signature();
+  function update(next){if(!next.view)return;const prev=v,wasOnline=props.connected!==false;
+    const priorVersion=props.presentationVersion;
+    const newerPresentation=!Number.isInteger(next.presentationVersion)||!Number.isInteger(priorVersion)||next.presentationVersion>priorVersion;
+    props=next;v=next.view;const k=signature();
     if(q()&&!wasOnline&&next.connected!==false){animPhase='';root.querySelector('.qe')?.removeAttribute('data-motion');}
     if(q()&&next.connected===false&&wasOnline)cleanupFlight();
     if(q()&&questPending&&k!==questPending.scope){questPending=null;clearTimeout(questTimeout);questFocus=true;screen='';roleHidden=true;}
     if(q()&&k!==roundKey)questFailure='';
     if(q()&&questFocus&&next.connected===false)questFocus=false;
-    if(prev?.phase!==v.phase)cleanupFlight();if(k!==roundKey){const first=!roundKey;animPhase=prev?.phase!==undefined&&prev.phase!==v.phase&&wasOnline&&next.connected!==false&&!document.hidden?v.phase:'';stamped=-1;roundKey=k; draft=[];selected=null;magic=null;vote=null;form={};busy=false;pendingSig='';clearTimeout(watchdog);notice='';
+    if(prev?.phase!==v.phase)cleanupFlight();if(k!==roundKey){const first=!roundKey;animPhase=prev?.phase!==undefined&&prev.phase!==v.phase&&newerPresentation&&wasOnline&&next.connected!==false&&!document.hidden?v.phase:'';stamped=-1;roundKey=k; draft=[];selected=null;magic=null;vote=null;form={};busy=false;pendingSig='';clearTimeout(watchdog);notice='';
       if(prev?.me!==v.me||!prev||prev.mode!==v.mode){screen='';roleHidden=true}
+      if(first&&next.intro&&v.phase==='team'&&v.mission===1&&v.attempt===1&&me()>=0&&v.private?.role&&!document.hidden){
+        screen='role';roleHidden=true;returnFocus={act:'role'};
+      }
       if(!first&&prev?.phase!==v.phase&&['review','ballot','target','questForm','magicPick'].includes(screen)){screen='';returnFocus=null;}if(!q())decisionError='';
     }
+    if(!q()&&next.connected===false&&wasOnline)quietFinale(false);
     if(!q()&&prev?.phase!==v.phase){
       clearTimeout(finaleTimer);finaleTimer=0;outro='';
       if(v.phase==='finished'&&animPhase==='finished'&&!reduced.matches){
@@ -75,7 +84,12 @@ export function mountArthur(root){
     paint();
   }let priorError;
   function unfoldFinale(){clearTimeout(finaleTimer);finaleTimer=0;if(v?.phase!=='finished')return;outro='chronicle';paint();}
-  function quietFinale(){clearTimeout(finaleTimer);finaleTimer=0;const active=!!outro;outro='';cleanupFlight();if(active){animPhase='';const stage=root.querySelector('.av5');if(stage)stage.dataset.motion='';paint();}}
+  function quietFinale(repaint=true){
+    clearTimeout(finaleTimer);finaleTimer=0;clearTimeout(motionTimer);
+    const stage=root.querySelector('.av5'),active=!!(outro||animPhase||stage?.dataset.motion);
+    outro='';animPhase='';cleanupFlight();if(stage)stage.dataset.motion='';
+    if(active&&repaint)paint();
+  }
   const reduceChanged=()=>{if(reduced.matches&&!q())quietFinale()};reduced.addEventListener('change',reduceChanged);
   function palmCard(good,mode,sealed=false){
     const task=mode==='mission',label=sealed?'已封存':task?good?'任务成功':'任务失败':good?'赞成':'反对';
@@ -167,8 +181,20 @@ export function mountArthur(root){
     return rounds.length?'<ol class="qe-history">'+rounds.map(m=>'<li><i>'+icon(m.success?'flag':'cross',19)+'</i><div><b>第 '+noz(m.mission-1)+' 程 · '+(m.success?'远征成功':'远征失败')+'</b><small>'+esc(m.team.map(seatName).join('、'))+' · '+m.fails+' 张失败</small></div></li>').join('')+'</ol>':'<p>远征完成后会在这里归档。不会记录各人的任务牌。</p>';
   }
   function layer(){if(!screen)return '';let title='',body='',foot='';
-    if(screen==='role'&&!q()){title='我的密札';body=roleHidden?'<div class="lake-dossier sealed"><span aria-hidden="true">'+icon('seal',28)+'</span><p>这封密札只属于你的席位。<br>确认旁边没人看，再拆封。</p></div>':'<div class="lake-dossier opened"><div class="lake-role-main">'+lakeFace(me())+'<div><small>'+noz(me())+' 席 · '+esc(seatName(me()))+'</small><strong>'+esc(role(v.private?.role))+'</strong><b>'+(v.private?.side==='evil'?'邪恶阵营':'正义阵营')+'</b></div></div><p>'+esc(roleBrief())+'</p><section class="lake-clues"><h4>仅你能看到的线索</h4>'+((v.private?.knowledge||[]).map(x=>'<span><b>'+esc(label(x.seat))+'</b> · '+esc(x.label)+'</span>').join('')||'<span>你没有额外线索。</span>')+'</section></div>';foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'收好密札','primary');}
-    else if(screen==='role'){title='我的密札';body=roleHidden?(q()?'<div class="qe-envelope" aria-hidden="true"><i>'+icon('seal',26)+'</i></div><p>身份和线索只对你可见。请确认身旁无人旁观。</p>':'<p>身份和线索只对你可见。请确认身旁无人旁观。</p>'):`<div class="ar-role">${crest(me()<0?0:me())}<strong>${esc(role(v.private?.role))}</strong><b>${v.private?.side==='evil'?'邪恶阵营':v.private?.side==='good'?'正义阵营':'旁观席'}</b></div><p class="ar-private-tip">${esc(roleBrief())}</p>${(v.private?.knowledge||[]).map(x=>`<p>${esc(label(x.seat))}：${esc(x.label)}</p>`).join('')||'<p>你没有额外的身份线索。</p>'}`;foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'收好密札','primary');}
+    if(screen==='role'&&!q()){
+      title='我的密札';
+      if(roleHidden)body='<section class="lake-dossier sealed"><span class="ac-role-back" aria-hidden="true"><img src="/assets/arthur/avalon/comic/identity/back.webp" alt="" width="360" height="480"></span><p>这张身份牌只给你看。确认旁边没人，再翻牌。</p></section>';
+      else {
+        const side=v.private?.side==='evil'?'evil':'good';
+        const clues=(v.private?.knowledge||[]).map((x,i)=>'<span style="--i:'+i+'">'+lakeFace(x.seat)+'<b>'+esc(label(x.seat))+'</b><small>'+esc(x.label)+'</small></span>').join('');
+        body='<section class="lake-dossier opened" data-side="'+side+'"><div class="ac-role-deal" aria-hidden="true"><em class="ac-sfx">唰！</em></div><div class="lake-role-main">'+(comicIdentity(role(v.private?.role))||lakeFace(me()))+'<div><small>'+noz(me())+' 席 · '+esc(seatName(me()))+'</small><strong>'+esc(role(v.private?.role))+'</strong><b>'+(side==='evil'?'邪恶阵营':'正义阵营')+'</b></div></div><p>'+esc(roleBrief())+'</p><section class="lake-clues"><h4>仅你能看到的线索</h4>'+(clues||'<span>你没有额外线索。</span>')+'</section></section>';
+      }
+      foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'我记住了','primary');
+    } else if(screen==='role'){
+      title='我的密札';
+      body=questDossier({v,esc,role,roleHidden,roleBrief:roleBrief(),seatLabel:label});
+      foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'我记住了','primary');
+    }
     if(screen==='history'){title=q()?'远征战报':'议事纪要';body=q()?questHistory():ledger();foot=button('close','回到座席','primary');}
     if(screen==='rules'){title=q()?'亚瑟传奇 · 桌边指南':'阿瓦隆 · 桌边指南';body=q()?'<p><b>指派，不表决。</b> 队长选定本轮的队员和魔法标记持有人，随后直接执行任务。</p><p><b>秘密出牌。</b> 你可出的牌由身份和标记决定。公开战报没有出牌人的姓名。</p><p><b>最终任务。</b> 按本桌规则与身份提示分别行动，不是刺杀梅林。</p>':'<p><b>组队。</b> 队长选出当轮人数的队员，全员秘密投票，超过半数赞成才出征。平票也算否决。</p><p><b>出征。</b> 队员匿名出任务牌，正义方只能成功。七人及以上的第四次任务需要两张失败牌，其余通常为一张。</p><p><b>争夺胜利。</b> 三次任务失败，或同一轮五次提案遭否决，邪恶获胜。三次任务成功后，刺客还有一次指认梅林的机会。</p>';foot=button('close','回到座席','primary');}
     if(screen==='magicPick'){title='授予魔法标记';body='<p>将魔法标记交给本轮的一位队员。自己随队时也可以选自己。</p>'+'<div class="qe-magic-seals">'+draft.map(i=>button('magic:'+i,'<span class="qe-magic-stamp">'+crest(i)+'</span><span><b>'+esc(label(i))+'</b><small>授予此席</small></span>',i===magic?'chosen':'')).join('')+'</div>';foot=button('close','返回组队','primary');}
@@ -184,13 +210,13 @@ export function mountArthur(root){
         picker=heraldChooser({phase:ph,eligible:pool,players:v.players,form,z,esc,roleDrop:drop});body=picker.body;ok=picker.ready;
         if(ph==='amulet')skip=button('qSkip','本轮不查');if((ph==='hunt'||ph==='huntChoice')&&z.canPassHunt)skip=button('qSkip','保持沉默');
       }
-      if(ph==='accuse'){title='最终指认';body='<p>在揭晓前，只有你知道左右手分别指向谁。</p><div class="ar-final-picks">'+drop('a','左手指向',seatOpts(pool))+drop('b','右手指向',seatOpts(pool.filter(i=>i!==first||a==='')) )+'</div>';ok=a!==''&&b!==''&&a!==b;}
+      if(ph==='accuse'){title='最终指认';picker=questHands({players:v.players,eligible:pool,form,esc});body=picker.body;ok=picker.ready;}
       if(ph==='adjust'){title=isArch?'大公 · 改指':'公爵 · 收手';let hands=[];for(const i of pool)(ar[i]||[]).forEach((t,j)=>{if(t!=null)hands.push([i+':'+j,noz(i)+' 席的'+(j?'右':'左')+'手 → '+label(t)])});body=drop('fromhand','选哪一只手',hands);const [from,hand]=(form.fromhand||'').split(':').map(Number);if(isArch)body+=drop('to','改指哪一席',seatOpts(all.filter(i=>i!==from&&i!==ar[from]?.[hand])));ok=!!form.fromhand&&(!isArch||form.to!==undefined&&form.to!=='');skip=button('qSkip','保持不变');}
       foot=skip+button('close','返回')+(picker?.advance?button('qStep:b',picker.nextLabel,'primary',!picker.nextReady):button('qConfirm',picker?.confirm||'确认提交','primary',!ok));
     }
     if(screen==='target'){const assassin=!q()&&v.phase==='assassinate';title=assassin?'最终指认':'确认人选？';body=assassin?'<p>刺客只有这一次机会。提交后，全桌会看到你指认的席位。</p><div class="lake-target">'+lakeFace(selected)+'<strong class="ar-answer">'+esc(label(selected))+'</strong></div>':'<p>提交前还可以改选。</p><strong class="ar-answer">'+esc(label(selected))+'</strong>';foot=button('close','再选一次','')+button('sendTarget',assassin?'确定指认':'确认选择','primary',!canCommit());}
     if(q()&&questPending&&!['role','rules','history'].includes(screen)){
-      title='房间确认中';body='<div class="qe-envelope qe-envelope-pending" aria-hidden="true"><i>'+icon('seal',26)+'</i></div><p class="qe-confirm-copy" role="status">'+esc(questPending.label)+'中…不必再点一次。</p>';foot=button('qHidePending','先回牌桌','');
+      title='房间确认中';body=(questPending.kind==='ACCUSE'?questPendingFists():'<div class="qe-envelope qe-envelope-pending" aria-hidden="true"><i>'+icon('seal',26)+'</i></div>')+'<p class="qe-confirm-copy" role="status">'+esc(questPending.label)+'中…不必再点一次。</p>';foot=button('qHidePending','先回牌桌','');
     }else if(q()&&questFailure&&!['role','rules','history'].includes(screen)){
       body='<p class="qe-inline-error" role="alert">'+esc(questFailure)+'</p>'+body;
       if(props.connected===false)foot=foot.replace(/data-act="(submitTeam|sendBallot|qConfirm|qSkip)"/g,'data-act="$1" disabled');
@@ -233,10 +259,24 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     const game=root.querySelector('.ar-game');
     if(!q()&&!finaleTimer&&game?.dataset.outro===outro){
       if(outro==='strike')finaleTimer=setTimeout(()=>{finaleTimer=0;outro='answer';paint()},515);
-      if(outro==='answer')finaleTimer=setTimeout(unfoldFinale,760);
+      if(outro==='answer')finaleTimer=setTimeout(unfoldFinale,825);
+      if(outro==='chronicle')finaleTimer=setTimeout(()=>{finaleTimer=0;outro='';paint()},2550);
     }
-    if(game&&animPhase){const entered=animPhase;if(entered==='missionResult'){if(q())cleanupFlight=questMotion(game,entered);else fileMission(game);}clearTimeout(motionTimer);motionTimer=setTimeout(()=>{if(game.dataset.motion===entered)game.dataset.motion=''},q()?1450:1700)}animPhase='';stamped=-1;const newBody=root.querySelector('.ar-body');if(newBody)newBody.scrollTop=old;
-    if(screen){const dlg=root.querySelector('dialog.ar-native');if(!dlg.open)dlg.showModal();if((!q()||focus?.matches('input.qe-target-radio, .qe-guess-role select'))&&dlg.contains(focus)&&!focus?.disabled){/* Preserve native focus across room state updates. */}else if(focusAct){const same=[...dlg.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);(same||dlg.querySelector('button'))?.focus({preventScroll:true})}else dlg.querySelector('button')?.focus({preventScroll:true})}
+    if(game&&Number.isInteger(props.presentationVersion))game.dataset.viewVersion=String(props.presentationVersion);
+    if(game&&animPhase){
+      const entered=animPhase;
+      if(q()&&['team','mission','missionResult','finished'].includes(entered))cleanupFlight=questMotion(game,entered);
+      if(!q()&&entered==='missionResult')fileMission(game);
+      clearTimeout(motionTimer);
+      const len=q()?Number(game.dataset.length)||1450:entered==='missionResult'?2440:entered==='voteResult'?1530:entered==='vote'?1220:entered==='team'?1450:0;
+      motionTimer=setTimeout(()=>{
+        if(game.dataset.motion===entered){
+          game.dataset.motion='';
+          if(!q())paint();
+        }
+      },len);
+    }animPhase='';stamped=-1;const newBody=root.querySelector('.ar-body');if(newBody)newBody.scrollTop=old;
+    if(screen){const dlg=root.querySelector('dialog.ar-native');if(!dlg.open)dlg.showModal();if(q()&&screen==='questForm'&&v.phase==='accuse')requestAnimationFrame(()=>{if(dlg.open)questDraftEffects(dlg)});if(q()&&screen==='role'&&!roleHidden)questDossierEffects(dlg);if((!q()||focus?.matches('input.qe-target-radio, .qe-guess-role select'))&&dlg.contains(focus)&&!focus?.disabled){/* Preserve native focus across room state updates. */}else if(focusAct){const same=[...dlg.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat);(same||dlg.querySelector('button'))?.focus({preventScroll:true})}else dlg.querySelector('button')?.focus({preventScroll:true})}
     else if(q()&&questFocus){questFocus=false;const stable=root.querySelector('.qe-receipt[tabindex],.qe h1');stable?.focus({preventScroll:true});}
     else if(focusAct){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===focusAct&&b.dataset.seat===focusSeat&&b.dataset.idx===focusIdx&&!b.disabled);same?.focus({preventScroll:true})}
   }
@@ -244,16 +284,16 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
   function fileMission(game){
     cleanupFlight(); const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     if(reduced.matches||document.hidden)return;
-    const from=game.querySelector('.phaseobj.revealquest .anon-face'), slot=game.querySelector('[data-slot="'+v.mission+'"]');
+    const from=game.querySelector('.ac-scene .ac-scene-call .ac-strip'), slot=game.querySelector('[data-slot="'+v.mission+'"]');
     if(!from||!slot||!from.animate)return;
     const a=from.getBoundingClientRect(),b=slot.getBoundingClientRect();
     if([a,b].some(r=>!r.width||r.top<0||r.bottom>innerHeight||r.left<0||r.right>innerWidth))return;
-    const ghost=from.cloneNode(true);ghost.setAttribute('aria-hidden','true');ghost.setAttribute('class','lake-filed-mission');
-    Object.assign(ghost.style,{position:'fixed',zIndex:'4',pointerEvents:'none',left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px',transformOrigin:'50% 50%',opacity:'0'});document.body.append(ghost);
+    const ghost=document.createElement('b');ghost.textContent=currentMission()?.success?'✓':'×';ghost.setAttribute('aria-hidden','true');ghost.setAttribute('class','lake-filed-mission ac-flight '+(currentMission()?.success?'good':'bad'));
+    Object.assign(ghost.style,{position:'fixed',zIndex:'4',pointerEvents:'none',left:a.left+'px',top:a.top+'px',width:'48px',height:'48px',marginLeft:(a.width-48)/2+'px',marginTop:(a.height-48)/2+'px',transformOrigin:'50% 50%',opacity:'0'});document.body.append(ghost);
     const dx=b.x+b.width/2-(a.x+a.width/2),dy=b.y+b.height/2-(a.y+a.height/2);
-    const anim=ghost.animate([{opacity:0,transform:'rotate(-4deg)'},{opacity:.93,offset:.13},{opacity:.95,offset:.75,transform:'translate('+dx*.92+'px,'+dy*.91+'px) scale(.52)'},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(.23)'}],{delay:825,duration:435,easing:'cubic-bezier(.22,.68,.29,1)',fill:'both'});
+    const anim=ghost.animate([{opacity:0,transform:'rotate(-4deg)'},{opacity:.93,offset:.13},{opacity:.95,offset:.75,transform:'translate('+dx*.92+'px,'+dy*.91+'px) scale(.52)'},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(.23)'}],{delay:2030,duration:254,easing:'cubic-bezier(.22,.68,.29,1)',fill:'both'});
     const stop=()=>{anim.cancel();ghost.remove();};cleanupFlight=stop;
-    anim.finished.then(()=>{ghost.remove();if(root.contains(slot)&&v.phase==='missionResult')slot.animate([{transform:'scale(.9)',backgroundColor:'#d9ba83'},{transform:'scale(1.08)',offset:.32},{transform:'scale(1.08)',offset:.58},{transform:'scale(1)'}],{duration:325,easing:'cubic-bezier(.28,.72,.28,1)'});},()=>ghost.remove());
+    anim.finished.then(()=>{ghost.remove();if(root.contains(slot)&&v.phase==='missionResult')slot.animate([{transform:'scale(.86)'},{transform:'scale(1.27)',offset:.37},{transform:'scale(1)'}],{duration:154,easing:'cubic-bezier(.28,.72,.28,1)'});},()=>ghost.remove());
   }
   function sendShield(i,origin){
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -265,10 +305,23 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     const flight=piece.animate([{transform:'translate('+x+'px,'+y+'px) scale(.87)'},{transform:'translate('+x*.44+'px,'+(y*.38-12)+'px) scale(1.17)',offset:.55},{transform:'translate(0,0) scale(1)'}],{duration:345,easing:'cubic-bezier(.2,.75,.23,1)'});
     flight.finished.then(()=>piece.remove(),()=>piece.remove());hold.finished.catch(()=>{});
   }
+  function tuckPrivateCard(box){
+    if(!box?.width||reduced.matches||document.hidden)return;
+    returnCard();
+    const button=root.querySelector('[data-act=role]'),to=button?.getBoundingClientRect();
+    if(!to?.width||!button.animate)return;
+    const piece=document.createElement('span');piece.className='ac-tuck-card';piece.setAttribute('aria-hidden','true');
+    piece.innerHTML=icon('seal',38);
+    Object.assign(piece.style,{position:'fixed',zIndex:'8',pointerEvents:'none',width:'55px',height:'73px',left:box.left+box.width/2-27+'px',top:box.top+box.height/2-36+'px'});
+    document.body.append(piece);
+    const dx=to.left+to.width/2-box.left-box.width/2,dy=to.top+to.height/2-box.top-box.height/2;
+    const a=piece.animate([{opacity:1,transform:'none'},{opacity:.9,offset:.64,transform:'translate('+dx*.73+'px,'+dy*.7+'px) rotate(-17deg) scale(.61)'},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) rotate(-24deg) scale(.28)'}],{duration:325,easing:'cubic-bezier(.54,.03,.73,.72)'});
+    returnCard=()=>{a.cancel();piece.remove()};a.finished.then(()=>{piece.remove();button.animate([{transform:'scale(.95)'},{transform:'scale(1.08)'},{transform:'none'}],{duration:160});},()=>piece.remove());
+  }
   function setScreen(s,el){if(!q())decisionError='';if(!screen&&s){returnFocus={act:el?.dataset.act,seat:el?.dataset.seat};}if(s!=='role') roleHidden=true;screen=s;paint();if(!s&&returnFocus){const same=[...root.querySelectorAll('[data-act]')].find(b=>b.dataset.act===returnFocus.act&&b.dataset.seat===returnFocus.seat);same?.focus({preventScroll:true});returnFocus=null;}}
   async function questSend(a,request){
     if(questPending||props.pending||props.connected===false)return;
-    const work={scope:signature(),screen,label:questAttemptText(a)};
+    const work={scope:signature(),screen,kind:a.type,label:questAttemptText(a)};
     questPending=work;questFailure='';paint();clearTimeout(questTimeout);
     const finish=(msg)=>{
       if(questPending!==work||signature()!==work.scope)return;
@@ -295,7 +348,17 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     };
     watchdog=setTimeout(()=>recover('房间尚未确认。请先检查当前进度，再重试。'),6500);
     try{const reply=await props.dispatch(a);if(reply===false||reply?.ok===false)throw Error(reply?.error||props.error||'房间未接受这次操作，请重试。');}catch(e){recover(e?.message||'未能提交，请重试。');}}
-  function click(e){const btn=e.target.closest('[data-act]');if(!btn||!root.contains(btn)||btn.disabled)return;const a=btn.dataset.act;if(a==='close'||(q()&&a==='qHidePending'))return setScreen('');if(q()&&questPending&&!['role','rules','history','unseal'].includes(a))return;if(a==='skipFinale'){unfoldFinale();root.querySelector('.folio h2')?.focus({preventScroll:true});return;}if(a==='unseal'){roleHidden=false;return paint()}if(['role','rules','history','review','magicPick'].includes(a))return setScreen(a,btn);if(a==='logRow'){const i=Number(btn.dataset.idx);historyIndex=i===historyIndex?-1:i;return paint();}
+  function click(e){const btn=e.target.closest('[data-act]');
+    if(!q()&&screen==='role'&&!roleHidden&&e.target.closest('.lake-dossier.opened')&&!reduced.matches){
+      // A local fast-forward never dismisses the sealed/private workflow.
+      for(const animation of root.querySelector('.lake-dossier.opened')?.getAnimations({subtree:true})||[]){try{animation.finish();}catch{}}
+    }
+    if(!q()&&!screen&&(!btn||btn.dataset.act==='skipComic')&&(outro||root.querySelector('.ac-scene'))){
+      quietFinale();return;
+    }
+    if(!btn||!root.contains(btn)||btn.disabled)return;const a=btn.dataset.act;
+    if(a==='close'&&screen==='role'&&!roleHidden){const box=root.querySelector('.lake-role-main,.qe-folio-role')?.getBoundingClientRect();setScreen('');tuckPrivateCard(box);return;}
+    if(a==='close'||(q()&&a==='qHidePending'))return setScreen('');if(q()&&questPending&&!['role','rules','history','unseal'].includes(a))return;if(a==='skipFinale'){quietFinale();root.querySelector('.folio h2')?.focus({preventScroll:true});return;}if(a==='unseal'){roleHidden=false;return paint()}if(a==='historyDesk')return setScreen('history',btn);if(['role','rules','history','review','magicPick'].includes(a))return setScreen(a,btn);if(a==='logRow'){const i=Number(btn.dataset.idx);historyIndex=i===historyIndex?-1:i;return paint();}
     if(a.startsWith('magic:')){magic=+a.split(':')[1];return setScreen('');}
     if(a==='seat'){const i=+btn.dataset.seat;if(!hasAction())return;if(v.phase==='team'&&amLeader()){if(draft.includes(i)){draft=draft.filter(n=>n!==i);if(magic===i)magic=null;}else if(draft.length>=v.size)return feedback('队员已满。先取消一席，再换人。');else {const bounds=btn.querySelector('.ar-crest')?.getBoundingClientRect();draft=[...draft,i];stamped=i;paint();if(bounds)sendShield(i,bounds);return;}stamped=i;paint();}
       else if(selectableTargets()&&eligible(i)){selected=i===selected?null:i;stamped=i;paint();}return;}
@@ -318,7 +381,7 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     if(a==='rematch')return q()&&props.onRematch?questSend({type:'REMATCH'},props.onRematch):props.onRematch?.();}
   function key(e){if(!screen)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setScreen('');return;}if(e.key==='Tab'){const f=[...root.querySelectorAll('[role=dialog] button:not(:disabled),[role=dialog] select:not(:disabled),[role=dialog] input[type=radio]:not(:disabled),[role=dialog] a[href]')];if(!f.length)return;if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus()}}}
   const nativeCancel=e=>{if(e.target.matches('dialog.ar-native')){e.preventDefault();e.stopPropagation();setScreen('');}};root.addEventListener('cancel',nativeCancel,true);
-  const hide=()=>{if(!document.hidden)return;if(!q())quietFinale();if(screen==='role'){roleHidden=true;screen='';if(!q())returnFocus=null;paint();}};root.addEventListener('click',click);root.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
+  const hide=()=>{if(!document.hidden)return;returnCard();if(!q())quietFinale();if(screen==='role'){roleHidden=true;screen='';if(!q())returnFocus=null;paint();}};root.addEventListener('click',click);root.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
   const change=e=>{const k=e.target.dataset.field;if(!k)return;
     const shield=e.target.matches('input.qe-target-radio'),target=e.target.value;
     if(shield&&['hunt','huntChoice'].includes(v.phase)&&form[k]!==target)delete form['role'+k.toUpperCase()];
@@ -326,5 +389,5 @@ ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||n
     if(k==='a'&&form.a===form.b){form.b='';if(shield)form.roleB='';}
     if(k==='fromhand')delete form.to;paint();
     const same=[...root.querySelectorAll('[data-field]')].find(n=>n.dataset.field===k&&(!shield||n.value===target));same?.focus({preventScroll:true});};root.addEventListener('change',change);
-  return {update,destroy(){cleanupFlight();clearTimeout(finaleTimer);reduced.removeEventListener('change',reduceChanged);shortLandscape.removeEventListener('change',rotate);layoutWatch?.disconnect();root.removeEventListener('cancel',nativeCancel,true);root.querySelector('dialog.ar-native[open]')?.close();clearTimeout(releaseTimer);clearTimeout(motionTimer);press=null;repaintQueued=false;root.removeEventListener('pointerdown',pressStart,true);window.removeEventListener('pointerup',pressEnd,true);window.removeEventListener('pointercancel',pressCancel,true);window.removeEventListener('blur',release);root.removeEventListener('click',commitPress,true);root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);clearTimeout(msgTimer);clearTimeout(watchdog);clearTimeout(questTimeout);questPending=null;root.replaceChildren();}};
+  return {update,destroy(){returnCard();cleanupFlight();clearTimeout(finaleTimer);reduced.removeEventListener('change',reduceChanged);shortLandscape.removeEventListener('change',rotate);layoutWatch?.disconnect();root.removeEventListener('cancel',nativeCancel,true);root.querySelector('dialog.ar-native[open]')?.close();clearTimeout(releaseTimer);clearTimeout(motionTimer);press=null;repaintQueued=false;root.removeEventListener('pointerdown',pressStart,true);window.removeEventListener('pointerup',pressEnd,true);window.removeEventListener('pointercancel',pressCancel,true);window.removeEventListener('blur',release);root.removeEventListener('click',commitPress,true);root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);clearTimeout(msgTimer);clearTimeout(watchdog);clearTimeout(questTimeout);questPending=null;root.replaceChildren();}};
 }
