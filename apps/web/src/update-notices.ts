@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-21-rk-ipad", date: "2026-12-21", game: "拉密", title: "修复旧款 iPad 牌架排序错乱", text: "· 修复部分 iPad 上牌架顺序看起来是乱的（同样的牌被分到上下两排）\n· 现在按颜色、按数字整理后都从左到右、一排一排排好" },
+  { id: "2026-12-21-rk-ipad-dev", dev: true, date: "2026-12-21", game: "全站 / 拉密", title: "旧版 Safari 媒体查询兼容（Claude，反馈 #3536）", text: "原因：构建时 CSS 被压成 (height>=761px) 区间写法，且 rk.css / ss-art2.css 用了 @media not ((…) and (…))，旧版 iPad Safari（<16.4）都不认，拉密牌架退回竖向填充（grid-auto-flow: column），看起来同色/同数被分到上下两排。修复：vite.config.ts 加 cssTarget [safari12, chrome80]，输出改回 min-/max- 写法（全站生效）；两处 @media not 改成等价的 (orientation: portrait), (min-height: …)。忍者之夜整局浏览器测试通过。verify-rk-ui 有一项旧问题（大厅「换座」「解散房间」按钮高 34px，低于 44px 标准），改动前就失败，与本次无关。" },
   { id: "2026-12-21-nn-intel", date: "2026-12-21", game: "忍者之夜", title: "情报直接显示", text: "· 本轮获得的私密情报直接显示在行动区下方，不用再点开「情报」查看" },
   { id: "2026-12-21-nn-intel-dev", dev: true, date: "2026-12-21", game: "忍者之夜", title: "情报常驻显示（Claude，玩家反馈）", text: "NightNinja.tsx：行动区下方新增 .nn-intel，常驻列出本轮 notes（最新一条高亮，超出滚动）；原「情报」抽屉保留查看历史轮次与公开记录。nn.css 末尾新增样式。首次提交把情报块插错位置（入口页），导致忍者之夜页面崩溃，ab856c6 已修正；修正后 verify-nn-browsers（2 手机 + 4 人机整局）通过、nn 测试 34 项通过。" },
   { id: "2026-12-21-pkm-cost", date: "2026-12-21", game: "璀璨宝石·宝可梦", title: "牌上的费用更好认了", text: "· 捕捉费用的数字移到球的右边，不再压在球上\n· 每颗球外面加了一圈对应颜色，一眼分清是哪种球\n· 选中一张还买不起的牌，下方球库会标出每种球还差几颗" },

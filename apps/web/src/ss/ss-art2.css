@@ -491,7 +491,7 @@
   }
 }
 /* 头像和瓶盖堆让座位变高：座位高度随内容 */
-@media not ((orientation: landscape) and (max-height: 600px)) {
+@media (orientation: portrait), (min-height: 601px) {
   .ss-world .ss-seatstrip { grid-auto-rows: auto; max-height: 260px; }
   .ss-world .ss-seat { height: auto; min-height: 60px; }
 }

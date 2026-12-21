@@ -2226,7 +2226,7 @@
   transform: scale(0.98);
 }
 /* Portrait: whole hand always visible, wraps into more rows instead of scrolling. */
-@media not ((orientation: landscape) and (max-height: 760px)) {
+@media (orientation: portrait), (min-height: 761px) {
   .rk-world .rk-rack {
     overflow: hidden;
     touch-action: manipulation;

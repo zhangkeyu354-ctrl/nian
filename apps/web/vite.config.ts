@@ -72,5 +72,6 @@ export default defineConfig({
       deny: ["**/reference/**", "**/.git/**", "**/.env*"],
     },
   },
-  build: { outDir: "../../dist/web", emptyOutDir: true },
+  // cssTarget 保持旧语法（min-height 而非 height>=），兼容 iPad 旧版 Safari
+  build: { outDir: "../../dist/web", emptyOutDir: true, cssTarget: ["safari12", "chrome80"] },
 });
