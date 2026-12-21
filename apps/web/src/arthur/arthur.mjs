@@ -1,3 +1,4 @@
+import {expedition} from './quest-expedition.mjs';
 import {lakeView,lakeFace} from './lake.mjs';
 import {crest,icon} from './heraldry.mjs';
 const esc=(x)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -141,7 +142,7 @@ export function mountArthur(root){
     if(screen==='role'){title='我的密札';body=roleHidden?'<p>身份和线索只对你可见。请确认身旁无人旁观。</p>':`<div class="ar-role">${crest(me()<0?0:me())}<strong>${esc(role(v.private?.role))}</strong><b>${v.private?.side==='evil'?'邪恶阵营':v.private?.side==='good'?'正义阵营':'旁观席'}</b></div><p class="ar-private-tip">${esc(roleBrief())}</p>${(v.private?.knowledge||[]).map(x=>`<p>${esc(label(x.seat))}：${esc(x.label)}</p>`).join('')||'<p>你没有额外的身份线索。</p>'}`;foot=button(roleHidden?'unseal':'close',roleHidden?'拆开仅自己可见的密札':'收好密札','primary');}
     if(screen==='history'){title='议事纪要';body=ledger();foot=button('close','回到座席','primary');}
     if(screen==='rules'){title=q()?'亚瑟传奇 · 桌边指南':'阿瓦隆 · 桌边指南';body=q()?'<p><b>指派，不表决。</b> 队长选定本轮的队员和魔法标记持有人，随后直接执行任务。</p><p><b>秘密出牌。</b> 你可出的牌由身份和标记决定。公开战报没有出牌人的姓名。</p><p><b>最终任务。</b> 按本桌规则与身份提示分别行动，不是刺杀梅林。</p>':'<p><b>组队。</b> 队长选出当轮人数的队员，全员秘密投票，超过半数赞成才出征。平票也算否决。</p><p><b>出征。</b> 队员匿名出任务牌，正义方只能成功。七人及以上的第四次任务需要两张失败牌，其余通常为一张。</p><p><b>争夺胜利。</b> 三次任务失败，或同一轮五次提案遭否决，邪恶获胜。三次任务成功后，刺客还有一次指认梅林的机会。</p>';foot=button('close','回到座席','primary');}
-    if(screen==='magicPick'){title='授予魔法标记';body='<p>将魔法标记交给本轮的一位队员。自己随队时也可以选自己。</p>'+draft.map(i=>button('magic:'+i,esc(label(i)),i===magic?'chosen':'')).join('');foot=button('close','返回组队','primary');}
+    if(screen==='magicPick'){title='授予魔法标记';body='<p>将魔法标记交给本轮的一位队员。自己随队时也可以选自己。</p>'+'<div class="qe-magic-seals">'+draft.map(i=>button('magic:'+i,'<span class="qe-magic-stamp">'+crest(i)+'</span><span><b>'+esc(label(i))+'</b><small>授予此席</small></span>',i===magic?'chosen':'')).join('')+'</div>';foot=button('close','返回组队','primary');}
     if(screen==='review'){title=q()?'签发远征令':'提交这支队伍？';body=`<p>${q()?'直接派出以下队员，不进行组队投票。':'提交后全桌将同时表决。'}</p><div class="ar-review">${draft.map(i=>`<div>${q()?crest(i):lakeFace(i)}<b>${esc(label(i))}</b>${i===magic?'<i>魔法</i>':''}</div>`).join('')}</div>`;foot=button('close','返回修改','')+button('submitTeam',q()?'确认指派':'提交提案','primary');}
     if(screen==='ballot'){const mis=v.phase==='mission';title=mis?'密封任务牌？':'封存本人的选票？';body=`<p>${mis?'任务牌会混入牌堆，不能追溯到个人。':'投票结束后，选择会随全桌一起公开。'}</p><div class="ar-palm-preview"><span class="ar-palm-back ${mis?'mission':'council'}" aria-hidden="true">${icon(mis?'flag':'seal',36)}</span>${palmCard(mis?!vote:vote,mis?'mission':'vote')}<strong class="ar-sr">${mis?(vote?'任务失败':'任务成功'):(vote?'赞成':'反对')}</strong></div>`;foot=button('close','重选','')+button('sendBallot','确认封签','primary');}
     if(screen==='questForm'){
@@ -184,7 +185,9 @@ ${stateGone?'':mobileStandings()}
 </section><aside class="ar-aside"><div class="ar-ledgerhead"><span class="ar-rubric">本桌公开</span><h2>对局记录</h2></div>${ledger()}</aside></div>
 <div class="ar-scroll-hint" aria-hidden="true"></div><div class="ar-bottom"><div class="ar-context"><span>${q()?'远征指令':'圆桌议程'}</span><b>${v.phase==='team'&&!q()?'本轮第 '+v.attempt+' 案':esc(phaseNames[v.phase]||v.phaseLabel||'圆桌议事')}</b></div><div class="ar-action">${footer()}</div></div>
 ${props.error||notice?`<div class="ar-notice" role="status">${esc(props.error||notice)}</div>`:''}${layer()}</main>`;
-    if(!q()){
+    if(q()){
+      template.innerHTML=expedition({v,esc,role,phaseNames,draft,magic,stamped,hasAction:hasAction(),submitted:submitted(),pending:Boolean(busy||props.pending),connected:props.connected!==false,footer:footer(),layer:layer(),notice:props.error||notice,motion:animPhase||root.querySelector('.qe')?.dataset.motion||''});
+    } else {
       template.innerHTML=lakeView({v,esc,role,phaseNames,title,desc,stamped,selected,draft,amLeader:amLeader(),hasAction:hasAction(),eligible,isTargetPhase:isTargetPhase(),submitted:submitted(),connected:props.connected!==false,pending:Boolean(props.pending||busy),motion:animPhase||root.querySelector('.av5')?.dataset.motion||'',historyBallot:screen==='history'&&historyIndex>=0?v.votesHistory?.[historyIndex]:null,b:currentBallot(),m,footer:footer(),layer:layer(),notice:props.error||notice,track:track(),onRematch:Boolean(props.onRematch)});
     }
     const oldDialog=root.querySelector('dialog.ar-native');if(oldDialog?.open&&!screen)oldDialog.close();

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { mountArthur } from './arthur.mjs';
 import './arthur.css';
 import './lake.css';
+import './quest-expedition.css';
 import type {ArthurView, ArthurAction} from '../../../../packages/shared/src/arthur/types.ts';
 export type ArthurTableProps = {
   view: ArthurView; dispatch: (action: ArthurAction) => unknown; pending?: boolean; error?: string | null;
