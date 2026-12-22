@@ -342,8 +342,8 @@ function ScoreIcon({ kind }: { kind: string }) {
 /* ---------- 牌桌 ---------- */
 type Sel = { kind: "token"; hand: number } | { kind: "card"; id: number } | null;
 type Float = { id: number; x: number; y: number; text: string; tone: string };
-/** 桌面上缓缓飘过的花粉光点和几片落叶，只做氛围，不挡操作。 */
-const AMBIENT = Array.from({ length: 14 }, (_, k) => ({ x: (k * 37) % 100, d: -((k * 5.3) % 22), t: 18 + (k * 7) % 14, sx: ((k * 29) % 60) - 30, z: 0.6 + ((k * 13) % 8) / 10, leaf: k % 5 === 2 }));
+/** 阳光里缓缓浮动的几粒微尘，只做氛围，不挡操作。 */
+const AMBIENT = Array.from({ length: 6 }, (_, k) => ({ x: (k * 37) % 100, d: -((k * 5.3) % 22), t: 18 + (k * 7) % 14, sx: ((k * 29) % 60) - 30, z: 0.6 + ((k * 13) % 8) / 10 }));
 
 const safeSet = (k: string, val: string) => { try { localStorage.setItem(k, val); } catch { /* 隐私模式 */ } };
 const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -718,10 +718,9 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
 
   return (
     <Landscape.Provider value={terrain}><div className={`hm-table${wideBoard ? " hm-cd-table" : ""}${lite ? " hm-lite" : ""}${hasExpansion(v.config) ? " hm-with-expansions" : ""}`}>
-      <div className="hm-ambient" aria-hidden="true">{AMBIENT.map((a, k) => <i key={k} className={a.leaf ? "leaf" : undefined} style={{ left: a.x + "%", animationDelay: a.d + "s", animationDuration: a.t + "s", ["--sx" as string]: a.sx + "px", ["--sz" as string]: a.z }} />)}</div>
-      <div className="hm-tabletop" aria-hidden="true">{!lite && <><i className="mist" /><i className="mist two" /></>}</div>
+      <div className="hm-ambient" aria-hidden="true">{AMBIENT.map((a, k) => <i key={k} style={{ left: a.x + "%", animationDelay: a.d + "s", animationDuration: a.t + "s", ["--sx" as string]: a.sx + "px", ["--sz" as string]: a.z }} />)}</div>
+      <div className="hm-tabletop" aria-hidden="true">{!lite && <><i className="sun" /><i className="sun two" /></>}</div>
       {!lite && <div className="hm-flight" aria-hidden="true" ref={flight}><span className="hm-fly"><i /><i /><b /></span></div>}
-      {!lite && <div className="hm-lightplay" aria-hidden="true"><i /><i /><i /></div>}
       <header className="hm-top">
         <button className="hm-tbtn" onClick={() => setMenu(true)}>菜单</button>
         <div className={`hm-players${v.players.length > 2 ? " many" : ""}`}>{v.players.map((p, i) => {

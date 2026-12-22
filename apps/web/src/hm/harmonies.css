@@ -1055,20 +1055,12 @@
   55%{transform:translate(calc(var(--dx)*.75),calc(var(--dy) + var(--up))) rotate(calc(var(--spin)*.6)) scale(1);opacity:1}
   100%{transform:translate(var(--dx),calc(var(--dy) + 4px)) rotate(var(--spin)) scale(.8);opacity:0}
 }
-/* 树荫间漏下的光：三片很淡的暖光缓缓移动，只用位移，由显卡合成 */
-.hm-root .hm-table > .hm-lightplay{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-.hm-lightplay i{position:absolute;width:70vmax;height:26vmax;border-radius:50%;background:radial-gradient(closest-side,#fff0bd2b,#ffe7a312 55%,#ffe7a300);will-change:transform;animation:hm-light 26s ease-in-out infinite alternate}
-.hm-lightplay i:nth-child(1){left:-22vmax;top:8vmax}
-.hm-lightplay i:nth-child(2){left:18vmax;top:34vmax;animation-duration:34s;animation-delay:-12s}
-.hm-lightplay i:nth-child(3){left:40vmax;top:-4vmax;animation-duration:41s;animation-delay:-25s}
-@keyframes hm-light{from{transform:translate(-9vmax,-3vmax) rotate(-28deg)}to{transform:translate(12vmax,5vmax) rotate(-22deg)}}
 /* 有动物能入住的卡：边缘柔和地亮起来 */
 .hm-root .hm-table .hm-card.lit:not(.active)::after{content:"";display:block;position:absolute;inset:0;width:auto;z-index:3;border-radius:inherit;background:none;pointer-events:none;
   box-shadow:inset 0 0 0 2px #dcf7a0,inset 0 0 16px #c8f07acc;animation:hm-lit 1.9s ease-in-out infinite alternate}
 @keyframes hm-lit{from{opacity:.25}to{opacity:1}}
 .hm-residents li:nth-child(2){animation-delay:.1s}.hm-residents li:nth-child(3){animation-delay:.2s}.hm-residents li:nth-child(4){animation-delay:.3s}.hm-residents li:nth-child(n+5){animation-delay:.4s}
 @media(prefers-reduced-motion:reduce){
-  .hm-lightplay{display:none}
   .hm-seam,.hm-splash,.hm-bit,.hm-root .hm-table .hm-card.lit:not(.active)::after{animation:none}
 }
 .hm-lite .hm-card.lit::after{animation:none !important}
@@ -1092,17 +1084,16 @@
   .hm-look .hm-detail-pat svg{max-height:84px}
 }
 
-/* ================= 桌面（2026-12-22）：和卡牌同一画法的山丘风景，薄雾、风和蝴蝶 ================= */
-.hm-root{--hm-scene:url("/assets/hm/table/scene-tall.svg")}
-@media(min-aspect-ratio:1/1){.hm-root{--hm-scene:url("/assets/hm/table/scene-wide.svg")}}
-.hm-root .hm-table>.hm-tabletop{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--hm-scene) center/cover}
-.hm-tabletop .mist{position:absolute;left:-30%;width:90%;height:22%;top:52%;border-radius:50%;background:radial-gradient(closest-side,#ffe2b426,#ffe2b400);will-change:transform;animation:hm-mist 38s ease-in-out infinite alternate}
-.hm-tabletop .two{left:35%;top:16%;animation-duration:49s;animation-delay:-20s}
-@keyframes hm-mist{to{transform:translateX(60%)}}
+/* ================= 桌面（2026-12-22）：整块胡桃木、一片暖光、树叶缝里漏下的阳光，别的都不放 ================= */
+.hm-root{--hm-desk:radial-gradient(120% 90% at 30% 12%,#ffdca01c,transparent 45%),radial-gradient(130% 105% at 42% 34%,transparent 38%,#140a05b8 100%),url("/assets/hm/table/walnut.webp") center/cover}
+.hm-root .hm-table>.hm-tabletop{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--hm-desk)}
+.hm-tabletop .sun{position:absolute;right:-16vmin;bottom:-14vmin;width:112vmin;height:112vmin;background:url("/assets/hm/table/leaflight.webp") center/contain no-repeat;will-change:transform;animation:hm-sun 17s ease-in-out infinite alternate}
+.hm-tabletop .two{right:auto;bottom:auto;left:-34vmin;top:-22vmin;animation-duration:23s;animation-delay:-9s}
+@keyframes hm-sun{from{transform:translate(-1.5vmin,-1vmin) rotate(-2.5deg)}to{transform:translate(2vmin,1.5vmin) rotate(3deg)}}
 .hm-board-wrap>.hm-board{position:relative}
 .hm-root .hm-board-wrap{filter:none}.hm-root .hm-board-wrap>.hm-board{filter:drop-shadow(0 12px 16px #0006)}
 .hm-root .hm-lite .hm-board-wrap>.hm-board{filter:none}
-.hm-root:has(.hm-result),.hm-root:has(.hm-lobby){background:#2a1a15 var(--hm-scene) center/cover fixed}
+.hm-root:has(.hm-result),.hm-root:has(.hm-lobby){background:var(--hm-desk);background-attachment:fixed}
 .hm-root .hm-table>.hm-flight{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
 .hm-flight em{position:absolute;left:0;width:15px;height:9px;border-radius:0 100% 0 100%;background:linear-gradient(135deg,#c3d06a 48%,#7f9a3c 52%)}
 .hm-flight em:nth-child(3n){background:linear-gradient(135deg,#eaa552 48%,#b8642f 52%)}
@@ -1115,7 +1106,7 @@
 .hm-fly b{position:absolute;left:13.6px;top:5px;width:2.8px;height:15px;border-radius:3px;background:#38241a}
 @keyframes hm-flap{from{transform:scaleX(1)}to{transform:scaleX(.25)}}
 @keyframes hm-flap2{from{transform:scaleX(-1)}to{transform:scaleX(-.25)}}
-@media(prefers-reduced-motion:reduce){.hm-tabletop .mist{animation:none}.hm-flight{display:none}}
+@media(prefers-reduced-motion:reduce){.hm-tabletop .sun{animation:none}.hm-flight{display:none}}
 /* 横屏手机的保护区小卡放不下字：去掉「建设中」，四层只留色点，点开看大图 */
 @media(max-height:520px) and (orientation:landscape){
   .hm-root .hm-held .hm-x-sanctuary.mini .hm-x-face-label{display:none}

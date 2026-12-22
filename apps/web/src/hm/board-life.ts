@@ -58,7 +58,7 @@ const still = () => document.hidden || matchMedia("(prefers-reduced-motion: redu
 export function gust(sky: HTMLElement | null) {
   if (!sky || still()) return;
   const w = sky.clientWidth, h = sky.clientHeight;
-  for (let k = 0; k < 9; k++) {
+  for (let k = 0; k < 5; k++) {
     const el = document.createElement("em"), y = h * (.12 + Math.random() * .7), size = .7 + Math.random() * .7;
     el.style.top = y + "px";
     sky.append(el);
@@ -68,7 +68,7 @@ export function gust(sky: HTMLElement | null) {
       { transform: `translate(${w * .45}px,${-30 - Math.random() * 50}px) rotate(260deg) scale(${size})`, offset: .5 },
       { opacity: .9, offset: .88 },
       { transform: `translate(${w + 30}px,${20 + Math.random() * 70}px) rotate(560deg) scale(${size})`, opacity: 0 },
-    ], { duration: 1700 + Math.random() * 900, delay: k * 85, easing: "cubic-bezier(.45,.1,.6,.95)", fill: "both" }).finished.then(() => el.remove(), () => el.remove());
+    ], { duration: 1700 + Math.random() * 900, delay: k * 140, easing: "cubic-bezier(.45,.1,.6,.95)", fill: "both" }).finished.then(() => el.remove(), () => el.remove());
   }
 }
 
