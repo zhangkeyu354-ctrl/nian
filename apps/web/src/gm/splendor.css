@@ -617,7 +617,9 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 .gm-modal-card h3 { font-size: 21px; }
 
 /* 跟着回合走的台灯 */
-.gm-game { position: relative; }
+/* --vh：牌桌高度的百分之一。开房间时上面有房间栏和规则栏，要扣掉 */
+.gm-game { position: relative; --vh: 1vh; }
+.party-shell .gm-game { --vh: calc((100vh - 118px) / 100); }
 .gm-turnlight { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
 .gm-turnlight i {
   position: absolute; left: -300px; top: -300px; width: 600px; height: 600px; opacity: 0; will-change: transform;
@@ -834,12 +836,12 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
   .gm-classic > .gm-feed { grid-area: 4 / -2; }
   .gm-classic > .gm-dock { grid-area: 5 / -2; align-self: end; }
   .gm-classic > .gm-nobles { grid-area: 1 / 1 / 3 / 2; align-self: start; }
-  .gm-classic > .gm-market { grid-area: 1 / 1 / 6 / 2; margin-block: calc(clamp(64px, 11.5vh, 108px) + 12px) calc(clamp(56px, 10vh, 84px) + 12px); }
+  .gm-classic > .gm-market { grid-area: 1 / 1 / 6 / 2; margin-block: calc(clamp(64px, 11.5 * var(--vh), 108px) + 12px) calc(clamp(56px, 10 * var(--vh), 84px) + 12px); }
   .gm-classic > .gm-bank { grid-area: 4 / 1 / 6 / 2; align-self: end; margin: 0; }
-  .gm-classic .gm-nobles .gm-noble { width: clamp(64px, 11.5vh, 108px); }
-  .gm-classic .gm-bank { height: clamp(56px, 10vh, 84px); padding-block: 2px; align-items: center; }
+  .gm-classic .gm-nobles .gm-noble { width: clamp(64px, 11.5 * var(--vh), 108px); }
+  .gm-classic .gm-bank { height: clamp(56px, 10 * var(--vh), 84px); padding-block: 2px; align-items: center; }
   .gm-classic .gm-bank-gem { min-height: 0; }
-  .gm-classic .gm-stack { --chip-size: clamp(40px, 7vh, 58px); --step: 3px; }
+  .gm-classic .gm-stack { --chip-size: clamp(40px, 7 * var(--vh), 58px); --step: 3px; }
   .gm-game > .gm-emote-bar { position: absolute; top: 62px; right: 24px; z-index: 20; padding: 8px; border-radius: 14px; background: rgba(9, 20, 22, .94); }
   .gm-game .gm-top { flex-wrap: wrap; }
   .gm-game .gm-top-tools { flex: 1; justify-content: flex-end; flex-wrap: wrap; overflow: visible; gap: 5px; }
@@ -863,14 +865,14 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 @keyframes gm-feed-in { from { opacity: 0; transform: translateX(14px); } }
 /* 再宽一点：贵族和银行竖着站在牌两边，牌吃满整个屏幕高度 */
 @media (min-width: 1200px) and (min-height: 601px) and (min-aspect-ratio: 3/2) {
-  .gm-classic { --nb: clamp(76px, 12.4vh, 132px); --bk: clamp(74px, 11vh, 112px); grid-template-columns: var(--nb) minmax(0, 1fr) var(--bk) var(--rail); }
-  .gm-classic > .gm-nobles { grid-area: 1 / 1 / 6 / 2; align-self: center; flex-direction: column; flex-wrap: nowrap; gap: clamp(8px, 1.6vh, 18px); }
+  .gm-classic { --nb: clamp(76px, 12.4 * var(--vh), 132px); --bk: clamp(74px, 11 * var(--vh), 112px); grid-template-columns: var(--nb) minmax(0, 1fr) var(--bk) var(--rail); }
+  .gm-classic > .gm-nobles { grid-area: 1 / 1 / 6 / 2; align-self: center; flex-direction: column; flex-wrap: nowrap; gap: clamp(8px, 1.6 * var(--vh), 18px); }
   .gm-classic .gm-nobles .gm-noble { width: var(--nb); }
-  .gm-classic > .gm-market { grid-area: 1 / 2 / 6 / 3; margin: 0; --cg: clamp(10px, 1vw, 18px); --rg: clamp(10px, 1.6vh, 18px); }
-  .gm-classic > .gm-bank { grid-area: 1 / 3 / 6 / 4; align-self: center; height: auto; grid-template-columns: 1fr; gap: clamp(2px, 1vh, 14px); padding: clamp(12px, 2.4vh, 26px) 8px clamp(8px, 1.6vh, 18px); }
+  .gm-classic > .gm-market { grid-area: 1 / 2 / 6 / 3; margin: 0; --cg: clamp(10px, 1vw, 18px); --rg: clamp(10px, 1.6 * var(--vh), 18px); }
+  .gm-classic > .gm-bank { grid-area: 1 / 3 / 6 / 4; align-self: center; height: auto; grid-template-columns: 1fr; gap: clamp(2px, 1 * var(--vh), 14px); padding: clamp(12px, 2.4 * var(--vh), 26px) 8px clamp(8px, 1.6 * var(--vh), 18px); }
   .gm-classic .gm-bank-gem { flex-direction: column; gap: 4px; padding: 4px 0; }
   .gm-classic .gm-bank-gem > b { line-height: 1.1; }
-  .gm-classic .gm-stack { --chip-size: clamp(50px, 7.6vh, 84px); --step: 4px; margin-bottom: 12px; }
+  .gm-classic .gm-stack { --chip-size: clamp(50px, 7.6 * var(--vh), 84px); --step: 4px; margin-bottom: 12px; }
 }
 /* 笔记本这类矮屏：右栏收紧，四个人也不用滚动 */
 @media (min-width: 900px) and (min-height: 601px) and (max-height: 789px) and (min-aspect-ratio: 5/4) {
@@ -894,7 +896,7 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 }
 /* 够高的电脑：我买下的牌按颜色摞在面前 */
 @media (min-width: 1200px) and (min-height: 790px) and (min-aspect-ratio: 5/4) {
-  .gm-me-piles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; height: clamp(84px, 13vh, 150px); }
+  .gm-me-piles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; height: clamp(84px, 13 * var(--vh), 150px); }
   .gm-me-piles > span { position: relative; }
   .gm-me-piles > span > i { position: absolute; left: 0; right: 0; top: 0; transform: translateY(calc(var(--i) * min(16px, 46px / var(--n)))); animation: gm-rise .3s ease-out; }
   .gm-me-piles .gm-card { width: 100%; }
@@ -902,7 +904,7 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
 /* 手机横屏：贵族、牌、银行排成三列，右边是人和操作 */
 @media (min-width: 650px) and (max-height: 600px) {
   .gm-game { max-width: none; padding: 5px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); }
-  .gm-game.gm-classic:not(.sd-game) { --nb: min(58px, 13.6vh); grid-template-columns: var(--nb) minmax(0, 1fr) 58px clamp(236px, 34vw, 330px); grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; }
+  .gm-game.gm-classic:not(.sd-game) { --nb: min(58px, 13.6 * var(--vh)); grid-template-columns: var(--nb) minmax(0, 1fr) 58px clamp(236px, 34vw, 330px); grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; }
   .gm-game.gm-classic:not(.sd-game) > :is(.gm-top, .gm-opps, .gm-posts) { grid-column: 4; }
   .gm-game.gm-classic > .gm-top { grid-row: 1; }
   .gm-game.gm-classic > .gm-opps { grid-row: 2; }
@@ -912,8 +914,8 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
   .gm-classic .gm-nobles .gm-noble { width: var(--nb); }
   .gm-game.gm-classic > .gm-market { grid-area: 1 / 2 / 6 / 3; margin: 0 0 5px; --rg: 5px; min-height: 0; }
   .gm-game.gm-classic > .gm-bank { grid-area: 1 / 3 / 6 / 4; align-self: center; margin: 0; grid-template-columns: 1fr; gap: 2px; padding: 6px 2px; }
-  .gm-classic .gm-bank-gem { min-height: 0; height: min(58px, 14.4vh); gap: 2px; }
-  .gm-classic .gm-stack { --chip-size: min(38px, 9.6vh); --step: 2px; }
+  .gm-classic .gm-bank-gem { min-height: 0; height: min(58px, 14.4 * var(--vh)); gap: 2px; }
+  .gm-classic .gm-stack { --chip-size: min(38px, 9.6 * var(--vh)); --step: 2px; }
   .gm-game .gm-top-tools .gm-btn { min-height: 32px; font-size: 12px; padding-inline: 6px; }
   .gm-classic .gm-opps { gap: 4px; }
   .gm-classic[data-n="4"] .gm-opp-foot, .gm-classic[data-n="4"] .gm-acting { display: none; }
