@@ -11,6 +11,7 @@ import { coverSrcAt, useCoverImage } from "./cover-loader.ts";
 import { CA_EXPANSION_MAX, CA_LIMITS } from "../../../packages/shared/src/ca-protocol.ts";
 import type { CaConfig } from "../../../packages/shared/src/ca/types.ts";
 import type { HmConfig } from "../../../packages/shared/src/hm/engine.ts";
+import { LcPartyRules } from "./lc/PartyRules.tsx";
 import { AZ_DEFAULT, AzSettingsPicker } from "./az/AzSettings.tsx";
 import { azMax, type AzSettings } from "../../../packages/shared/src/az/index.ts";
 import { BoardPicker, HM_DEFAULT_CONFIG, ModulePicker, SpiritPicker } from "./hm/HmRoomSettings.tsx";
@@ -175,6 +176,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [caLaunchError, setCaLaunchError] = useState("");
   const [hmSettings, setHmSettings] = useState<HmConfig>(HM_DEFAULT_CONFIG);
   const [hmLaunchError, setHmLaunchError] = useState("");
+  const [lcRules, setLcRules] = useState({ short: false, blind: false });
   const [azValue, setAzValue] = useState<AzSettings>(AZ_DEFAULT), [azLaunchError, setAzLaunchError] = useState("");
   const changeHmSettings = (patch: Partial<HmConfig>) => {
     setHmSettings(current => ({ ...current, ...patch }));
@@ -619,7 +621,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     if (ca) setCaLaunchError("");
     if (hm) setHmLaunchError("");
     if (az) setAzLaunchError("");
-    const settings = ca ? caSettings : hm ? hmSettings : az ? azValue : undefined;
+    const settings = ca ? caSettings : hm ? hmSettings : az ? azValue : game.game === "lc" ? lcRules : undefined;
     try { const answer = await request("party:start", { code, token, game: game.game, addBots: bots, ...(settings ? { settings } : {}) });
       if (!answer.ok) {
         const failed = answer.error ?? "不能开始这款游戏";
@@ -641,6 +643,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const closeVoice = () => { if (voiceClosing) return; setVoiceClosing(true); window.setTimeout(() => { setVoiceOpen(false); setVoiceClosing(false); }, 220); };
   const selectGame = (game: GameInfo) => {
     if (game.game === "ca") { setCaSettings(CA_DEFAULT_CONFIG); setCaLaunchError(""); }
+    if (game.game === "lc") setLcRules({ short: false, blind: false });
     if (game.game === "az") { setAzValue(AZ_DEFAULT); setAzLaunchError(""); }
     if (game.game === "hm") { setHmSettings(HM_DEFAULT_CONFIG); setHmLaunchError(""); }
     setSelected(game.game); setAddBots(canFillWithBots(game,onlineCount)); void request("party:looking", { code, token, game: game.game });
@@ -868,7 +871,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         <CaRoomSettings value={caSettings} change={value=>{setCaSettings(value);setCaLaunchError("")}} disabled={startPending}
           expansionReady={caExpansionReady} expansionWildlifeReady />
         {caLaunchError && <p className="ca-rs-note" role="alert">{caLaunchError}</p>}
-      </>}{azSelected && <div className="az-party"><AzSettingsPicker value={azValue} locked={startPending} seated={0} onChange={next => { setAzValue(next); setAzLaunchError(""); }} />{azMax(azValue) < onlineCount && <p className="az-party-note">这款只坐 {azMax(azValue)} 人，其他人可以旁观等下一局。</p>}{azLaunchError && <p className="az-party-err" role="alert">{azLaunchError}</p>}</div>}{hmSelected && <div className="hm-room-options" role="group" aria-label="自然和弦玩法设置">
+      </>}{selectedInfo.game === "lc" && <LcPartyRules value={lcRules} disabled={startPending} onChange={setLcRules} />}{azSelected && <div className="az-party"><AzSettingsPicker value={azValue} locked={startPending} seated={0} onChange={next => { setAzValue(next); setAzLaunchError(""); }} />{azMax(azValue) < onlineCount && <p className="az-party-note">这款只坐 {azMax(azValue)} 人，其他人可以旁观等下一局。</p>}{azLaunchError && <p className="az-party-err" role="alert">{azLaunchError}</p>}</div>}{hmSelected && <div className="hm-room-options" role="group" aria-label="自然和弦玩法设置">
         <BoardPicker config={hmSettings} locked={startPending} onSide={side => changeHmSettings({ side })} />
         <SpiritPicker config={hmSettings} locked={startPending} onChange={spirits => changeHmSettings({ spirits })} />
         <ModulePicker config={hmSettings} host pending={startPending} onChange={(key, value) => changeHmSettings({ [key]: value })} />

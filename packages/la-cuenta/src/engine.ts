@@ -287,8 +287,8 @@ function settle(s: LCState, mode: PayMode, target?: number) {
   b.mode = mode;
   b.pays = shares.map(([seat, amount]) => {
     const p = s.players[seat];
+    p.stats.paid += Math.min(p.money, amount);
     p.money = Math.max(0, p.money - amount);
-    p.stats.paid += amount;
     p.stats.biggest = Math.max(p.stats.biggest, amount);
     return { seat, amount, left: p.money };
   });

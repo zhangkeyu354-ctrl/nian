@@ -1,0 +1,376 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { setSoundOn, soundOn } from "../drawing/feel.ts";
+import { toast, useTurnAlert } from "../feel/index.ts";
+import {
+  callState, canPlay, CAT_NAME, cardName, laneOf, tableTotal, whyNot, wineTotal,
+  type Card, type Cat, type LCEvent,
+} from "../../../../packages/la-cuenta/src/index.ts";
+import { LC_EMOTES, type LCClientCommand, type LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
+import { BillScene } from "./BillScene.tsx";
+import { CardFace, signed, Strip } from "./cards.tsx";
+import type { Net } from "./LaCuenta.tsx";
+import { billLines, eventText } from "./model.ts";
+import { Results } from "./Results.tsx";
+import { EFFECT, Guide, GUIDE_STEPS, RulesSheet } from "./Rules.tsx";
+import { lcSound } from "./sfx.ts";
+import { Sheet } from "./Sheet.tsx";
+
+type Body = LCClientCommand extends infer C ? (C extends unknown ? Omit<C, "version"> : never) : never;
+type Box = { left: number; top: number; width: number; height: number };
+interface Flight { key: number; card: Card; x: number; from: Box; to: Box; id: number }
+interface Moment { key: number; card: Card; x: number; title: string; sub: string; kind: Card["k"] }
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const boxOf = (el: Element | null | undefined): Box | null => { if (!el) return null; const { left, top, width, height } = el.getBoundingClientRect(); return width ? { left, top, width, height } : null; };
+const LANES = [...CAT_NAME, "红酒"] as const;
+const ORDER: Card["k"][] = ["dish", "wine", "burnt", "upgrade", "reverse", "wc", "coffee", "cake", "half", "split", "tip"];
+
+/** 数字滚到新的值，不是一下子跳过去 */
+export function useRoll(value: number, delay = 0, ms = 420): number {
+  const [shown, setShown] = useState(value);
+  const cur = useRef(value);
+  useEffect(() => {
+    const from = cur.current;
+    if (from === value) return;
+    if (reduced()) { cur.current = value; setShown(value); return; }
+    let raf = 0;
+    const t0 = performance.now() + delay;
+    const step = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / ms));
+      cur.current = Math.round(from + (value - from) * (1 - (1 - k) ** 3));
+      setShown(cur.current);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return shown;
+}
+export function Money({ value, delay }: { value: number; delay?: number }) { return <>{useRoll(value, delay)}</>; }
+
+function FlyCard({ f, onDone }: { f: Flight; onDone: (f: Flight) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const { from, to } = f, el = ref.current!;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const s0 = Math.max(0.35, Math.min(1.1, from.width / to.width));
+    const a = el.animate([
+      { transform: `translate(${dx}px,${dy}px) scale(${s0}) rotate(-7deg)` },
+      { transform: `translate(${dx * 0.12}px,${dy * 0.12 - 18}px) scale(1.1) rotate(3deg)`, offset: 0.7 },
+      { transform: "none" },
+    ], { duration: 360, easing: "cubic-bezier(.25,.7,.3,1)", fill: "both" });
+    let done = false;
+    const end = () => { if (!done) { done = true; onDone(f); } };
+    a.onfinish = end;
+    // 切到后台时动画会停，别让牌一直藏着
+    const t = setTimeout(end, 700);
+    return () => { clearTimeout(t); a.cancel(); };
+  }, []);
+  return <div ref={ref} className="lc-fly" style={f.to}><CardFace card={f.card} x={f.x} /></div>;
+}
+
+/** 特殊牌打出来的那一下：全场都能看清是什么、有什么用 */
+function momentOf(e: Extract<LCEvent, { t: "play" }>, who: string): Omit<Moment, "key"> | null {
+  const c = e.card, base = { card: c, x: e.x, kind: c.k };
+  if (c.k === "dish") return e.x > 1 ? { ...base, kind: "upgrade", title: `${cardName(c)}升级了`, sub: `这道菜变成 ${e.amount}` } : null;
+  if (c.k === "wine") return null;
+  if (c.k === "burnt") return { ...base, title: `${CAT_NAME[e.cat!]}烧焦了`, sub: `这顿不能再点${CAT_NAME[e.cat!]}${e.amount ? `，账单 ${signed(e.amount)}` : ""}` };
+  const text = {
+    reverse: ["反方向出牌", "这顿都按新方向来"], wc: [`${who}去厕所了`, "下次轮到之前，谁也找不到他付钱"],
+    coffee: ["上咖啡了", "接下来只能出咖啡或上厕所"], cake: [`${who}今天过生日`, "这顿不用出牌，也不用付钱"],
+  }[c.k as "wc"];
+  return text ? { ...base, title: text[0], sub: text[1] } : null;
+}
+const SOUND: Partial<Record<Card["k"], Parameters<typeof lcSound>[0]>> = { burnt: "burn", upgrade: "lid", reverse: "slide", wc: "door", coffee: "coffee", cake: "candle" };
+
+export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapshot; party: boolean; host: boolean }) {
+  const v = snap.view!, n = v.players.length;
+  const me = snap.seats.indexOf(snap.mySeat ?? "");
+  const name = useCallback((i: number) => (i === me ? "你" : v.players[i]?.name ?? "？"), [me, snap.match]);
+  const mine = v.players[me];
+  const myTurn = v.phase === "TURN" && v.turn === me;
+  const order = Array.from({ length: n }, (_, k) => (me + k) % n);
+  const root = useRef<HTMLDivElement>(null);
+  const [sel, setSel] = useState<number | null>(null);
+  const [ups, setUps] = useState(0);
+  const [cat, setCat] = useState<Cat | null>(null);
+  const [armed, setArmed] = useState(false);
+  const [drop, setDrop] = useState<Set<number>>(new Set());
+  const [sorting, setSorting] = useState(false);
+  const [panel, setPanel] = useState<"rules" | "log" | "menu" | null>(null);
+  const [afk, setAfk] = useState<number | null>(null);
+  const [sound, setSound] = useState(soundOn());
+  const [guide, setGuide] = useState(() => { try { return localStorage.getItem("lc-guide") ? -1 : 0; } catch { return -1; } });
+  const endGuide = () => { setGuide(-1); try { localStorage.setItem("lc-guide", "1"); } catch { /* 隐私模式：下次再提示 */ } };
+
+  // 等人页可能滚到了下面，牌桌从头显示
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
+
+  /* ---- 演出：读公开记录里的新事件 ---- */
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const [landed, setLanded] = useState<number | null>(null);
+  const [moment, setMoment] = useState<Moment | null>(null);
+  const seen = useRef(v.log.at(-1)?.seq ?? 0);
+  const mountSeq = useRef(seen.current);
+  const tapBox = useRef<{ id: number; box: Box } | null>(null);
+  const later = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const after = (ms: number, f: () => void) => { const t = setTimeout(() => { later.current.delete(t); f(); }, ms); later.current.add(t); };
+  useEffect(() => () => later.current.forEach(clearTimeout), []);
+  const phase = useRef(v.phase);
+  phase.current = v.phase;
+  const queue = useRef<Moment[]>([]);
+  const nextMoment = useCallback(() => { setMoment(queue.current.shift() ?? null); }, []);
+  const lastSeq = v.log.at(-1)?.seq ?? 0;
+  useLayoutEffect(() => {
+    const fresh = v.log.filter((e) => e.seq > seen.current);
+    if (!fresh.length) return;
+    seen.current = lastSeq;
+    // 断线回来一次补很多步：直接显示结果，不逐个重演
+    if (fresh.filter((e) => e.t === "play").length > 3) return;
+    const still = reduced();
+    for (const e of fresh) {
+      if (e.t !== "play") continue;
+      const lane = e.cat ?? (e.card.k === "wine" ? 3 : null);
+      const to = lane === null ? null : boxOf(root.current?.querySelector(`[data-lane="${lane}"] .lc-top-card`));
+      const from = e.seat === me && tapBox.current?.id === e.card.id ? tapBox.current.box : boxOf(root.current?.querySelector(e.seat === me ? ".lc-hand" : `[data-seat="${e.seat}"] .lc-av`));
+      if (to && from && !still) {
+        setHidden((h) => new Set(h).add(e.card.id));
+        setFlights((f) => [...f, { key: e.seq, id: e.card.id, card: e.card, x: e.x, from, to }]);
+      }
+      const m = momentOf(e, name(e.seat));
+      const wait = to && !still ? 340 : 0;
+      if (!m) after(wait, () => lcSound(e.card.k === "wine" ? "pour" : "plate"));
+      else after(wait, () => {
+        const item = { ...m, key: e.seq };
+        lcSound(SOUND[m.kind] ?? "slide");
+        if (phase.current !== "TURN") return;
+        setMoment((cur) => { if (cur) { queue.current.push(item); return cur; } return item; });
+      });
+      if (e.seat === me) tapBox.current = null;
+    }
+  }, [lastSeq]);
+  // 开始结账就收起还没播完的横幅，别压在小票上
+  useEffect(() => { if (v.phase !== "TURN") { queue.current = []; setMoment(null); } }, [v.phase]);
+  useEffect(() => { if (!moment) return; const t = setTimeout(nextMoment, 1300); return () => clearTimeout(t); }, [moment]);
+  const landedDone = (f: Flight) => {
+    setFlights((l) => l.filter((x) => x.key !== f.key));
+    setHidden((h) => { const s = new Set(h); s.delete(f.id); return s; });
+    setLanded(f.id);
+  };
+
+  /* ---- 轮次、选牌 ---- */
+  useTurnAlert(myTurn, { sound: false });
+  useEffect(() => { if (myTurn) lcSound("turn"); }, [myTurn]);
+  const hand = useMemo(() => [...v.hand].sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k) || (a.c ?? 0) - (b.c ?? 0) || (a.p ?? 0) - (b.p ?? 0)), [v.hand]);
+  const old = useRef<Set<number> | null>(null);
+  const dealt = useMemo(() => {
+    const now = new Set(v.hand.map((c) => c.id)), prev = old.current;
+    old.current = now;
+    return prev ? new Set([...now].filter((id) => !prev.has(id))) : now;
+  }, [v.hand.map((c) => c.id).join()]);
+  useEffect(() => { if (sel !== null && !v.hand.some((c) => c.id === sel)) { setSel(null); setUps(0); setCat(null); } }, [v.hand]);
+  const cleaning = v.phase === "CLEANUP" && v.bill?.payer === me && v.bill.reward;
+  useEffect(() => { if (v.phase !== "CLEANUP") { setSorting(false); setDrop(new Set()); } if (v.phase !== "TURN") { setSel(null); setUps(0); } }, [v.phase]);
+  const total = v.total ?? null;
+  useEffect(() => { setArmed(false); }, [total, v.table.count, v.phase]);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 3500); return () => clearTimeout(t); }, [armed]);
+
+  const locked = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const send = useCallback(async (c: Body) => {
+    if (locked.current) return;
+    locked.current = true; setBusy(true);
+    let err: string | null = "网络不稳，请再点一次";
+    try { err = await net.send({ ...c, version: snap.version } as LCClientCommand); } finally { locked.current = false; setBusy(false); }
+    if (err) toast(err, "warn", 2200);
+  }, [net, snap.version]);
+
+  const card = sel === null ? null : v.hand.find((c) => c.id === sel) ?? null;
+  const reason = card ? whyNot(v.table, card) : "";
+  const upCards = v.hand.filter((c) => c.k === "upgrade").length;
+  const canUp = !!card && !reason && upCards > 0 && (card.k === "dish" || (card.k === "burnt" && card.p !== 0));
+  const openCats = ([0, 1, 2] as Cat[]).filter((i) => !v.table.locked[i]);
+  const pickedCat = card?.k === "burnt" ? cat ?? (openCats.length === 1 ? openCats[0] : null) : null;
+  const target = !card || reason ? null : card.k === "dish" ? card.c! : card.k === "wine" ? 3 : card.k === "burnt" ? pickedCat : null;
+  const how = callState(v, me, v.hand);
+  const raw = v.total === null ? null : tableTotal(v.table);
+  const add = !card || reason ? 0 : card.k === "wine" ? wineTotal(v.table.bottles + 1) - wineTotal(v.table.bottles) : card.k === "cake" ? 40 : (card.p ?? 0) * 2 ** ups;
+  const ready = myTurn && !!card && !reason && !(card.k === "burnt" && pickedCat === null) && !busy;
+
+  const choose = (c: Card) => {
+    lcSound("pick");
+    if (cleaning && sorting) return setDrop((d) => { const s = new Set(d); if (!s.delete(c.id)) s.add(c.id); return s; });
+    setSel((s) => (s === c.id ? null : c.id)); setUps(0); setCat(null); setArmed(false);
+  };
+  const playNow = () => {
+    if (!ready || !card) return;
+    const el = root.current?.querySelector(`[data-card="${card.id}"]`), box = boxOf(el);
+    if (box) tapBox.current = { id: card.id, box };
+    void send({ type: "PLAY", id: card.id, ...(ups ? { ups } : {}), ...(card.k === "burnt" ? { cat: pickedCat! } : {}) });
+  };
+  const callNow = () => {
+    if (how === "no" || busy) return;
+    if (!armed) { lcSound("pick"); return setArmed(true); }
+    setArmed(false);
+    void send({ type: "CALL", ...(total === null ? {} : { seen: total }) });
+  };
+  const tapLane = (l: number) => {
+    if (card?.k === "burnt" && !reason && l < 3 && !v.table.locked[l]) { if (pickedCat === l && cat !== null) playNow(); else { lcSound("pick"); setCat(l as Cat); } }
+    else if (target === l) playNow();
+  };
+
+  /* ---- 倒计时 ---- */
+  const [now, setNow] = useState(net.now());
+  useEffect(() => { const t = setInterval(() => setNow(net.now()), 500); return () => clearInterval(t); }, []);
+  const left = snap.deadline ? Math.max(0, Math.ceil((snap.deadline.at - now) / 1000)) : null;
+
+  const hint = card
+    ? reason ? <span className="lc-bad">{reason}</span>
+      : card.k === "dish" ? <><b>{cardName(card)}</b> {CAT_NAME[card.c!]} {card.p! * 2 ** ups}</>
+      : card.k === "burnt" ? <><b>烧焦了</b> {pickedCat === null ? "点上面选一类菜停售" : `${CAT_NAME[pickedCat]}停售，账单 ${signed(card.p! * 2 ** ups)}`}</>
+      : <><b>{cardName(card)}</b> {EFFECT[card.k]}</>
+    : myTurn ? how === "forced" ? <><b>没有能出的牌</b>，这顿你请</> : <><b>轮到你</b>，点一张牌看看</>
+    : v.phase === "TURN" ? mine?.birthday ? <>你是寿星，看他们点</> : <>等{name(v.turn)}出牌</> : "";
+  const hurry = left !== null && left <= 15 && myTurn && v.phase === "TURN";
+
+  const seatPlayer = (i: number) => snap.players.find((p) => p.playerId === snap.seats[i]);
+  const lines = useMemo(() => billLines(v.table.placed, v.table.bottles), [v.table]);
+  const scene = v.phase !== "TURN" && !(cleaning && sorting);
+  const [showResult, setShowResult] = useState(v.phase === "FINISHED");
+  if (v.phase === "FINISHED" && showResult) return <Results net={net} snap={snap} me={me} party={party} host={host} />;
+
+  return (
+    <div className={"lc-game" + (myTurn ? " my-turn" : "") + (v.table.coffee ? " coffee" : "") + (v.hand.length > 6 ? " two" : "")} data-testid="lc-game" ref={root}>
+      <header className="lc-bar">
+        <span className="lc-shop">第 <b>{v.round}</b> 家店</span>
+        <span className={"lc-dir" + (v.dir < 0 ? " back" : "")} key={v.round + "/" + v.dir} aria-label={v.dir > 0 ? "从左往右出牌" : "从右往左出牌"}><i /><i /><i /></span>
+        <span className="lc-tools">
+          <button type="button" className="lc-btn lc-mini" onClick={() => setPanel("log")}>记录</button>
+          <button type="button" className="lc-btn lc-mini" data-testid="lc-menu" aria-expanded={panel === "menu"} onClick={() => setPanel(panel === "menu" ? null : "menu")}>更多</button>
+        </span>
+        <div className={"lc-pop" + (panel === "menu" ? " open" : "")}>
+          <div className="lc-emote-row">{LC_EMOTES.map((e) => <button type="button" key={e} aria-label={"发表情 " + e} onClick={() => { net.emote(e); setPanel(null); }}>{e}</button>)}</div>
+          <button type="button" className="lc-btn" onClick={() => setPanel("rules")}>规则</button>
+          <button type="button" className="lc-btn" aria-pressed={sound} onClick={() => { setSoundOn(!sound); setSound(!sound); }}>{sound ? "音效开着" : "音效关着"}</button>
+          <span className="lc-room-tools" />
+        </div>
+      </header>
+
+      <section className="lc-people" data-n={n} aria-label="玩家">
+        {order.map((i) => {
+          const p = v.players[i], sp = seatPlayer(i), human = !!sp && !sp.bot;
+          const away = human && !sp.connected;
+          return (
+            <button type="button" key={i} data-seat={i} data-testid={"lc-seat-" + i} disabled={i === me || !human}
+              className={"lc-p" + (v.phase === "TURN" && v.turn === i ? " on" : "") + (p.wc ? " wc" : "") + (p.birthday ? " bday" : "") + (p.money <= 300 ? " low" : "") + (i === me ? " me" : "") + (snap.vote?.target === i ? " voted" : "")}
+              aria-label={`${p.name}，还有 ${p.money}，${p.count} 张牌${p.wc ? "，在厕所" : ""}${p.birthday ? "，寿星" : ""}${away ? "，离线" : ""}`} onClick={() => setAfk(i)}>
+              <i className={"lc-av a" + (i % 8)} aria-hidden="true"><span>{[...p.name].at(-1)}</span><em className="lc-door">厕所</em>
+                {p.birthday && <svg className="lc-hat" viewBox="0 0 40 30"><path d="M8 28 20 3l12 25q-12 4-24 0z" fill="#ff8fae" stroke="#4a2a1c" strokeWidth="2" /><path d="M13 18l12-4M10 25l19-6" stroke="#fff3d8" strokeWidth="3" /><circle cx="20" cy="4" r="4" fill="#ffcf57" stroke="#4a2a1c" strokeWidth="1.500" /></svg>}
+                <b className="lc-count">{p.count}</b></i>
+              <span className="lc-money"><Money value={p.money} delay={300} /></span>
+              <span className="lc-who">{away ? "离线" : i === me ? "我" : p.name}</span>
+            </button>
+          );
+        })}
+      </section>
+
+      {snap.vote && <VoteBar snap={snap} me={me} name={name} busy={busy} send={send} />}
+
+      <section className="lc-bill" aria-live="polite">
+        <div className="lc-slip"><span>这桌已点</span>{v.total === null ? <b className="blind">？</b> : <b data-testid="lc-total" key={total}>€<Money value={total!} delay={330} /></b>}</div>
+        <ol className="lc-lines">{lines.map((l, i) => <li key={i}><span>{l.name}</span><span>{signed(l.amount)}</span></li>)}</ol>
+      </section>
+
+      <section className="lc-lanes" aria-label="桌上的菜">
+        {LANES.map((title, l) => {
+          const pile = v.table.placed.filter((p) => laneOf(p) === l), top = pile.at(-1);
+          const under = pile.slice(0, -1), shown = under.slice(-3), lock = l < 3 && v.table.locked[l];
+          const pick = card?.k === "burnt" && !reason && l < 3 && !lock;
+          return (
+            <button type="button" key={l} data-lane={l} data-testid={"lc-lane-" + l} disabled={!(target === l || pick)} onClick={() => tapLane(l)}
+              className={`lc-lane t-${["veg", "meat", "fish", "wine"][l]}` + (target === l ? " target" : "") + (pick ? " pick" : "") + (lock ? " locked" : "")}>
+              <span className="lc-need">{l === 3 ? (v.table.bottles ? <><b>{v.table.bottles}</b> 瓶 {wineTotal(v.table.bottles)}</> : title) : lock ? <>{title} 停售</> : v.table.top[l] ? <>{title} <b>≥{v.table.top[l]}</b></> : title}</span>
+              <span className="lc-pile">
+                {under.length > shown.length && <small className="lc-more">下面还有 {under.length - shown.length} 道</small>}
+                {shown.map((p) => <Strip key={p.card.id} p={p} lane={l} />)}
+                {top ? <CardFace key={top.card.id} card={top.card} x={top.x} className={"lc-top-card" + (hidden.has(top.card.id) ? " waiting" : "") + (landed === top.card.id ? " landed" : "")} />
+                  : <span className="lc-top-card lc-empty">{l === 3 ? "随时能上" : "还没点"}</span>}
+              </span>
+              {lock && !hidden.has(top?.card.id ?? -1) && <span className="lc-closed"><i className="lc-flames" aria-hidden="true"><i /><i /><i /><i /><i /></i>停售</span>}
+            </button>
+          );
+        })}
+      </section>
+
+      <p className={"lc-hint" + (hurry ? " hurry" : "")} role="status"><span>{cleaning && sorting ? <>点掉<b>不想要的牌</b>，再补满到 {v.players[me].limit + (v.players[me].limit < 10 ? 1 : 0)} 张</> : hint}</span>{hurry && <em>{left} 秒</em>}</p>
+      {canUp && myTurn && <button type="button" className={"lc-up" + (ups ? " on" : "")} data-testid="lc-up" onClick={() => { lcSound("pick"); setUps((u) => (u < upCards ? u + 1 : 0)); }}>
+        {ups ? `已升级，${card!.k === "dish" ? "价格" : "折扣"} ×${2 ** ups}` : `加一张升级，${card!.k === "dish" ? "价格" : "折扣"} ×2`}</button>}
+
+      <section className="lc-hand" style={{ "--cols": v.hand.length > 6 ? Math.ceil(v.hand.length / 2) : Math.max(5, v.hand.length) } as React.CSSProperties} data-testid="lc-hand" aria-label="我的手牌">
+        {hand.map((c, i) => <CardFace key={c.id} card={c} data-card={c.id} data-testid={"lc-card-" + c.id} aria-pressed={sel === c.id}
+          className={(cleaning && sorting ? (drop.has(c.id) ? "out" : "") : (sel === c.id ? "sel " : "") + (canPlay(v.table, c) || v.phase !== "TURN" ? "" : "no")) + (dealt.has(c.id) ? " deal" : "")}
+          style={dealt.has(c.id) ? { animationDelay: i * 45 + "ms" } : undefined} onClick={() => choose(c)} />)}
+      </section>
+
+      <footer className="lc-act">
+        {cleaning && sorting ? (
+          <button type="button" className="lc-btn gold big" data-testid="lc-cleanup" disabled={busy} onClick={() => void send({ type: "CLEANUP", drop: [...drop] })}>{drop.size ? `扔掉 ${drop.size} 张，去下一家` : "都留着，去下一家"}</button>
+        ) : <>
+          <button type="button" className={"lc-btn big pay" + (armed ? " armed" : "") + (how === "forced" ? " must" : "")} data-testid="lc-call" disabled={how === "no" || busy} onClick={callNow}>
+            {how !== "no" ? <>{armed ? "再点一下，确认" : how === "forced" ? "只能买单" : "我买单"}<small>{total === null ? "价格喊了才知道" : `付 €${total}`}</small></>
+              : mine?.wc ? <>在厕所<small>不能买单</small></> : mine?.birthday ? <>寿星<small>不用买单</small></> : <>买单<small>还差 {Math.max(0, n - v.table.count)} 张牌</small></>}
+          </button>
+          <button type="button" className="lc-btn big gold" data-testid="lc-play" disabled={!ready} onClick={playNow}>
+            {!myTurn ? "还没轮到你" : !card ? how === "forced" ? "没有能出的牌" : "先选一张牌" : reason ? "这张出不了" : card.k === "burnt" && pickedCat === null ? "先选哪类停售"
+              : <>{card.k === "dish" || card.k === "wine" ? "上菜" : "打出"}{raw !== null && <small>{add ? `账单 ${Math.max(0, raw)} → ${Math.max(0, raw + add)}` : "账单不变"}</small>}</>}
+          </button>
+        </>}
+      </footer>
+
+      {flights.map((f) => <FlyCard key={f.key} f={f} onDone={landedDone} />)}
+      {moment && <div className={"lc-moment m-" + moment.kind} key={moment.key} aria-hidden="true"><div className="lc-moment-card"><CardFace card={moment.card} x={moment.x} />{moment.kind === "upgrade" && <svg className="lc-cloche" viewBox="0 0 120 80"><path d="M8 66Q10 14 60 14t52 52z" fill="#d9dce0" stroke="#4a2a1c" strokeWidth="2.500" /><path d="M20 56q4-28 30-33" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" /><circle cx="60" cy="9" r="6" fill="#ffcf57" stroke="#4a2a1c" strokeWidth="2.500" /></svg>}</div><p><b>{moment.title}</b><span>{moment.sub}</span></p></div>}
+      {scene && v.bill && <BillScene v={v} me={me} name={name} deadline={snap.deadline} now={now} busy={busy} send={send} instant={!v.log.some((e) => e.t === "call" && e.seq > mountSeq.current)}
+        onSort={() => setSorting(true)} onResult={() => setShowResult(true)} />}
+      {v.phase === "TURN" && !v.table.count && <RoundCard key={v.round} v={v} name={name} skip={!v.log.some((e) => e.t === "round" && e.round === v.round && e.seq > mountSeq.current)} />}
+
+      {panel === "rules" && <RulesSheet onClose={() => setPanel(null)} />}
+      {panel === "log" && <Sheet title="刚才发生了什么" onClose={() => setPanel(null)}><ol className="lc-log">{[...v.log].reverse().map((e) => <li key={e.seq} className={e.t}>{eventText(e, name)}</li>)}</ol></Sheet>}
+      {guide >= 0 && <Guide step={guide} onSkip={endGuide} onNext={() => (guide + 1 < GUIDE_STEPS ? setGuide(guide + 1) : endGuide())} />}
+      {afk !== null && !seatPlayer(afk)?.bot && <AfkSheet seat={afk} snap={snap} me={me} host={host} busy={busy} name={name} send={send} onClose={() => setAfk(null)} />}
+    </div>
+  );
+}
+
+function RoundCard({ v, name, skip }: { v: LCRoomSnapshot["view"] & object; name: (i: number) => string; skip: boolean }) {
+  const start = v.log.find((e): e is Extract<LCEvent, { t: "round" }> => e.t === "round" && e.round === v.round);
+  const redeal = v.log.some((e) => e.t === "redeal" && start && e.seq > start.seq);
+  if (skip || !start) return null;
+  return <div className="lc-round-card" aria-hidden="true"><b>第 {v.round} 家店</b><span>{name(start.seat)}先点{redeal ? "，刚换了一手牌" : ""}</span></div>;
+}
+
+type Send = (c: Body) => Promise<void>;
+export type { Body, Send };
+function VoteBar({ snap, me, name, busy, send }: { snap: LCRoomSnapshot; me: number; name: (i: number) => string; busy: boolean; send: Send }) {
+  const t = snap.vote!;
+  return (
+    <div className="lc-vote" data-testid="lc-vote">
+      {t.target === me ? <><span>有人觉得你走开了，{t.votes}/{t.need} 人同意让人机接替</span><button type="button" className="lc-btn gold" data-testid="lc-vote-here" disabled={busy} onClick={() => void send({ type: "VOTE_NO" })}>我还在</button></>
+        : <><span>让人机接替 {name(t.target)}？已有 {t.votes}/{t.need} 票</span>{t.mine ? <button type="button" className="lc-btn" disabled={busy} onClick={() => void send({ type: "VOTE_NO" })}>{t.by === me ? "撤回" : "改主意"}</button>
+          : <button type="button" className="lc-btn gold" data-testid="lc-vote-yes" disabled={busy} onClick={() => void send({ type: "VOTE_KICK", seat: t.target })}>同意</button>}</>}
+    </div>
+  );
+}
+function AfkSheet({ seat, snap, me, host, busy, name, send, onClose }: { seat: number; snap: LCRoomSnapshot; me: number; host: boolean; busy: boolean; name: (i: number) => string; send: Send; onClose: () => void }) {
+  const humans = snap.seats.filter((id, i) => i !== seat && !snap.players.find((p) => p.playerId === id)?.bot).length;
+  const other = snap.vote && snap.vote.target !== seat;
+  const go = (c: Body) => { void send(c); onClose(); };
+  void me;
+  return (
+    <Sheet title={`${name(seat)}走开了？`} onClose={onClose}>
+      <p>让人机接替后，人机会替他打完这一场，他下一场可以再加入。断线的人 25 秒后本来就有人机代打，回来还是他自己的。</p>
+      {host ? <button type="button" className="lc-btn gold" data-testid="lc-takeover" disabled={busy} onClick={() => go({ type: "TAKEOVER", seat })}>让人机接替他</button>
+        : other ? <p>已经有一个投票在进行，等它结束再发起。</p>
+        : <button type="button" className="lc-btn gold" data-testid="lc-vote-start" disabled={busy || !!snap.vote?.mine} onClick={() => go({ type: "VOTE_KICK", seat })}>发起投票，需要 {Math.max(1, Math.floor(humans / 2) + 1)} 票</button>}
+    </Sheet>
+  );
+}
