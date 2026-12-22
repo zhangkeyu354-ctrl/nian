@@ -141,7 +141,7 @@ function art(v: DuelView, seat: number): Art {
 }
 export const Duel: Edition<DuelView> = {
   Main, Mini, Aside, Board, art, script, material: "disc",
-  did: (e: any) => e.k === "take" ? { t: duelTile(e.color), text: "×" + e.num } : e.k === "plate" ? { text: "放穹顶板" } : e.k === "chip" ? { text: "拿筹码" } : e.k === "lay" ? { t: duelTile(e.color), text: "+" + e.pts } : null,
+  did: (e: any) => e.k === "take" ? { ts: [[duelTile(e.color), e.num]] } : e.k === "plate" ? { text: "放穹顶板" } : e.k === "chip" ? { text: "拿筹码" } : e.k === "lay" ? { ts: [[duelTile(e.color), 1]], text: "+" + e.pts } : null,
   note: (v, i) => { const p = v.players[i]; return v.step === "lay" ? (p.done ? "贴完了" : "正在贴") : p.broken.length ? `碎 ${p.broken.length}` : `筹码 ${p.chips.length}`; },
   log: (e: any, name) => {
     const w = name(e.seat);

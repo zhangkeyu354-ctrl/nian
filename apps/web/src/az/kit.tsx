@@ -14,6 +14,10 @@ export interface MainProps<V> {
   /** 没轮到自己时的那句话，带剩余时间 */
   idle: string;
 }
+/** 对手刚做的事：ts 是拿了哪几种砖、各几块（颜色不同要分开写），text 是补充的字 */
+export interface Did { ts?: [Sprite, number][]; text?: string }
+/** 把一把砖按种类数清楚 */
+export const tally = (list: number[], sprite: (t: number) => Sprite): [Sprite, number][] => [...new Set(list)].map(t => [sprite(t), list.filter(x => x === t).length]);
 export interface Edition<V extends AzView = any> {
   Main: React.FC<MainProps<V>>; Mini: React.FC<{ v: V; seat: number }>; Board: React.FC<{ v: V; seat: number; size: number }>;
   /** 只有一个对手时，信息条右边放得下的：他手里和准备行上的砖 */
@@ -24,7 +28,7 @@ export interface Edition<V extends AzView = any> {
   /** 对手条上分数旁边的小字 */
   note?: (v: V, seat: number) => string;
   /** 他刚做了什么：挂在对手条上，直到他下一次动手 */
-  did?: (e: any) => { t?: Sprite; text: string } | null;
+  did?: (e: any) => Did | null;
   /** 开局头三句话 */
   intro: [string, string, string];
 }
