@@ -13,6 +13,13 @@ export const catalog: Catalog = {
   avalon:[{section:"base",name:"抵抗组织：阿瓦隆（2012）",kind:"physical",note:"本站采用原盒基础、四名可选角色和湖中仙女。未列入的大盒模块、赠卡和兰斯洛特不是本模式的一部分。",sources:[{title:"初版英文印刷规则",url:"https://avalon.fun/pdfs/rules.pdf",locator:"第 2–8 页：组队、投票、任务、结局、可选角色与湖中仙女"}]}],
   quest:[{section:"base",name:"亚瑟传奇 · 标准零售版",kind:"physical",note:"普通预设、四人备用版图，及六人以上可选推荐猎杀预设。导演剪辑版和众筹赠角另计，未合并。",sources:[{title:"标准版英文印刷规则",url:"https://www.sutherlandshire.nsw.gov.au/__data/assets/pdf_file/0015/121515/Quest-Rulebook.pdf",locator:"第 4–10 页"},{title:"中文发行方规则答疑",url:"https://2plus.com.tw/product/q085-quest-avalon/"},{title:"德文印刷规则",url:"https://www.brettspielversand.de/mediafiles/spieleanleitungen/indiegames/111-0002_Quest_Anleitung.pdf",locator:"第 5 页：魔法令牌交给出征队员之一"}]}],
 
+  lc: [
+    { section: "base", name: "La Cuenta · 3–8 人", kind: "official", note: "100 张牌、开局的钱、红酒计价、买单和分账都照英文规则书。", sources: [{ title: "La Cuenta 英文规则书（RulesPal 存档）", url: "https://www.rulespal.com/rulebooks/la-cuenta.pdf", locator: "第 1–4 页" }] },
+    { section: "base", name: "菜名和价格", kind: "secondary", note: "从评测里的牌面照片读出。每种菜 2 张、第 8 张「烧焦了」是 −70，是按总张数推算的。", sources: [{ title: "Tabletopping 评测", url: "https://tabletopping.games/2025/09/14/la-cuenta/" }, { title: "El Club Dante 评测", url: "https://www.elclubdante.es/la-cuenta-resena-by-gixmo/" }] },
+    { section: "base", name: "特殊牌答疑", kind: "secondary", note: "升级叠加、厕所里能做什么、小费怎么算等，参考第三方整理的设计师答复，没有核对原帖。", sources: [{ title: "RulesPal · La Cuenta 答疑", url: "https://www.rulespal.com/la-cuenta/faq" }] },
+    { section: "house", name: "本站裁定", kind: "site", note: "平摊向上取整，一人一半多出的 1 归喊买单的人；钱不够扣到 0；几个人同时喊，以先收到的为准；先手随机。加小费最多等 10 秒。", sources: [] },
+    { section: "house", name: "短局、盲账单", kind: "site", note: "本站自创的可选玩法，默认关闭。", sources: [] },
+  ],
   az: [
     { section:"base",name:"花砖物语 · 2–4 人",kind:"official",note:"彩色墙面与自由墙面；工厂、中央、地板线、终局加分照规则书。",
       sources:[{title:"Next Move Games · 规则书",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2024/06/EN-Azul-Rules-Next-Move-web.pdf",locator:"设置、拿砖、贴墙、终局"}] },

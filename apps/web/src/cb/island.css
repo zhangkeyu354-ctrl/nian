@@ -1,0 +1,298 @@
+/* 卡波夜海小岛（2026-12-22）：场景、灯塔光、潮池、沙滩、演出。放在 cb.css 之后，盖掉旧的夜蓝面板。
+   场景图由 scripts/cabo-island 渲染；这里只做摆放、明暗切换和动作。 */
+.cb-world { isolation: isolate; overflow-x: clip; background: #123472; --cb-card: #17296e; --cb-soft: 0 10px 22px #050b3380; }
+.cb-world > *, .cb-world .cb-game, .cb-world .cb-panel { position: relative; z-index: 1; }
+.cb-world > .cb-reconnect { position: fixed; z-index: 80; }
+.cb-world > .cb-emote-pops { position: fixed; z-index: 70; }
+
+/* ---------- 场景 ---------- */
+.cb-world > .cb-island-hold { position: sticky; top: 0; height: 0; z-index: 0; pointer-events: none; }
+.cb-island { position: absolute; inset: 0 0 auto; overflow: hidden; contain: strict; }
+.cb-island > i { position: absolute; background-repeat: no-repeat; transition: opacity 2.2s ease; }
+.cb-island .sea { inset: 0; background-size: cover; background-position: center top; }
+.cb-island .shore { left: 0; right: 0; bottom: 0; top: calc(var(--shore) - min(13vw, 74px)); background-size: 100% auto; background-position: center top; background-color: transparent; }
+.cb-island .shore.wide { top: calc(var(--shore) - 5.4vw); }
+.cb-island .d { opacity: 0; }
+.cb-island.last .d { opacity: .42; }
+.cb-island.dawn .d { opacity: 1; }
+.cb-island .shore { animation: cb-tide 7s ease-in-out infinite alternate; }
+@keyframes cb-tide { from { transform: translateY(0); } to { transform: translateY(5px); } }
+.cb-panel ~ .cb-island-hold .shore, .cb-world:not(:has(.cb-game)) .cb-island .shore { display: none; }
+
+/* 灯塔：光晕常亮，光束照着正在行动的人 */
+.cb-lamp { position: absolute; left: 50%; top: var(--lamp); width: 0; height: 0; transition: opacity 1.6s; }
+.cb-lamp .halo { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, #fff0b8d9 0, #ffd66e66 22%, #ffc94a22 48%, transparent 70%); animation: cb-lamp 3.6s ease-in-out infinite; }
+@keyframes cb-lamp { 50% { transform: scale(1.12); opacity: .82; } }
+.cb-beam, .cb-sweep { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.cb-beam { opacity: 0; transition: transform .95s cubic-bezier(.5, .05, .2, 1.12), opacity .5s; }
+.cb-beam i, .cb-sweep i { position: absolute; left: -100px; top: 0; width: 200px; height: 100px; background: conic-gradient(from 180deg at 50% 0, #ffeba8b3, #ffe08a80 16deg, #ffd96a26 32deg, transparent 43deg 317deg, #ffd96a26 328deg, #ffe08a80 344deg, #ffeba8b3); -webkit-mask-image: linear-gradient(#000, #000c 40%, #0008 78%, transparent); mask-image: linear-gradient(#000, #000c 40%, #0008 78%, transparent); }
+.cb-beam i + i, .cb-sweep i + i { display: none; }
+.cb-sweep { opacity: 0; }
+.cb-sweep i { height: 130vmax; left: -34vmax; width: 68vmax; }
+.dawn .cb-beam { opacity: 0 !important; }
+.dawn .cb-lamp .halo { opacity: .5; }
+
+/* ---------- 顶栏 ---------- */
+.cb-world .cb-top-wrap { z-index: 20; }
+.cb-world .cb-top { min-height: 58px; padding: 8px 0 2px; align-items: flex-start; }
+.cb-world .cb-top-info { background: #0d1a58cc; border-radius: 12px; padding: 6px 12px; box-shadow: 0 2px 6px #050b3355; }
+.cb-world .cb-top-info b { font-size: 15px; }
+.cb-world .cb-top-info small { color: #c9d5f7; font-size: 11.5px; }
+.cb-world .cb-top-tools .cb-btn, .cb-world .cb-menu { min-height: 38px; background: #0d1a58e6; color: var(--cb-foam); border: 0; border-radius: 12px; box-shadow: 0 2px 0 #060c36, 0 4px 8px #050b3355; }
+.cb-world .cb-menu { padding: 0 14px; }
+@media (max-width: 899px) {
+  .cb-world .cb-top-tools { position: absolute; right: 0; top: 52px; display: none; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px; min-width: 132px; border-radius: 16px; background: #17296e; box-shadow: var(--cb-soft); }
+  .cb-world .cb-top-tools.open { display: flex; animation: cb-drop-in .2s cubic-bezier(.2, 1.3, .4, 1); transform-origin: right top; }
+  .cb-world .cb-top-tools .cb-btn { min-height: 44px; font-size: 15px; background: #24398c; }
+}
+@keyframes cb-drop-in { from { transform: scale(.8); opacity: 0; } }
+@media (min-width: 900px) { .cb-world .cb-menu { display: none; } }
+
+/* ---------- 牌：软影子代替硬描边，牌图不动 ---------- */
+.cb-world .cb-card.art { border-width: 0; background: #fbf1dc; border-radius: calc(var(--w) * .095); box-shadow: 0 calc(var(--w) * .018) 0 #cbb384, 0 calc(var(--w) * .05) calc(var(--w) * .07) #050b3373, 0 calc(var(--w) * .12) calc(var(--w) * .2) #050b3355; backface-visibility: visible; transition: transform .2s cubic-bezier(.2, 1.4, .4, 1), box-shadow .2s, opacity .2s, filter .2s; }
+.cb-world .cb-card.art.back { background: #f3ead7; }
+.cb-world .cb-card.art .cb-art { inset: calc(var(--w) * .045); border-radius: calc(var(--w) * .06); }
+.cb-world .cb-card.sm.back .cb-art { background-size: cover; }
+.cb-world .cb-art.cb-old { z-index: 2; }
+.cb-world .cb-card.tap:active:not(.sel) { transform: scale(.95); }
+.cb-world [data-drag] { touch-action: none; cursor: grab; }
+.cb-world [data-held] { cursor: grabbing; pointer-events: none; box-shadow: 0 calc(var(--w) * .02) 0 #cbb384, 0 calc(var(--w) * .28) calc(var(--w) * .34) #050b3399 !important; }
+/* 能选的牌：一圈柔和的月黄边；选中：抬高 + 粗黄边 + 对勾 */
+.cb-world .cb-me.picking .cb-card.tap:not(.sel), .cb-world .cb-opp .cb-card.tap:not(.sel) { outline: 2px solid #ffd766b3; outline-offset: 2px; }
+.cb-world .cb-table .cb-card.tap { outline: 2.5px solid #ffd766; outline-offset: 2px; animation: cb-breathe 1.7s ease-in-out infinite; }
+.cb-world .cb-card.sel { box-shadow: 0 0 0 3.5px #ffd54a, 0 calc(var(--w) * .2) calc(var(--w) * .26) #050b3380; }
+.cb-world .cb-card.sm.sel { box-shadow: 0 0 0 2.5px #ffd54a, 0 calc(var(--w) * .18) calc(var(--w) * .22) #050b3380; }
+.cb-world .cb-card.sel::after { border: 0; box-shadow: 0 2px 5px #050b3388; }
+/* 拖牌时：能放的地方亮起来，对准的那张让开并放大 */
+.cb-world [data-open] { outline: 2.5px dashed #ffe7a0 !important; outline-offset: 3px; border-radius: 10px; }
+.cb-world [data-hot] { outline: 4px solid #ffd54a !important; transform: scale(1.07) !important; transition: transform .16s cubic-bezier(.2, 1.6, .4, 1); }
+.cb-game.pick-own .cb-opp .cb-card, .cb-game.pick-other .cb-me .cb-card { opacity: 1; filter: brightness(.66) saturate(.8); }
+.cb-world .cb-card.hl { animation: none; }
+.cb-world .cb-card.hl-look, .cb-world .cb-card.hl-swap, .cb-world .cb-card.hl-in { animation: cb-glow 1.5s ease-out; }
+.cb-world .cb-card.hl-bad { animation: cb-bad 1.4s var(--cb-ease); }
+@keyframes cb-glow { 0%, 55% { outline: 3px solid #ffd766; outline-offset: 2px; } 100% { outline: 3px solid #ffd76600; outline-offset: 5px; } }
+.cb-world .cb-tag { border: 0; background: #e85f3b; border-radius: 999px; padding: 4px 7px; top: -11px; right: auto; left: 50%; transform: translateX(-50%); box-shadow: 0 2px 5px #050b3377; }
+.cb-world .cb-opp .cb-tag { top: auto; bottom: -9px; }
+/* 有人正在看这张牌 */
+.cb-eye { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; color: #0d1a58; }
+.cb-eye svg { width: 62%; padding: 9%; border-radius: 50%; background: #ffd766; box-shadow: 0 3px 8px #050b3399; animation: cb-eye 1s ease-in-out infinite; }
+@keyframes cb-eye { 0%, 70%, 100% { transform: none; } 82% { transform: scaleY(.15); } }
+
+/* ---------- 对手：不要方框，名牌 + 牌直接摆在海面上 ---------- */
+.cb-world .cb-opps { gap: 10px 14px; }
+.cb-world .cb-opp, .cb-world .cb-opp.turn, .cb-world .cb-opp.called { position: relative; background: none; border: 0; box-shadow: none; padding: 2px 0; gap: 4px; }
+.cb-world .cb-opp-head, .cb-world .cb-me-head { justify-self: center; align-self: center; max-width: 100%; margin: 0; padding: 4px 5px 4px 12px; border-radius: 999px; background: #0d1a58e6; box-shadow: 0 2px 6px #050b3366; transition: background .35s, color .35s, box-shadow .35s; font-size: 13.5px; }
+.cb-world .cb-opp-head.tappable:hover { background: #1a2c80; }
+.cb-world .cb-score { margin-left: 4px; background: #ffffff1f; border: 0; padding: 2px 9px; }
+.cb-world .cb-opp.turn .cb-opp-head, .cb-world .cb-me.turn .cb-me-head { background: #ffd766; color: #14205c; box-shadow: 0 0 0 3px #ffd76655, 0 4px 14px #ffcf5a80; }
+.cb-world .cb-opp.turn .cb-score, .cb-world .cb-me.turn .cb-score { background: #14205c; color: #fff4d2; }
+.cb-world .cb-opp.turn .cb-name::before { content: none; }
+.cb-world .cb-me-head .cb-name { color: inherit; }
+.cb-world .cb-opp.called .cb-opp-head, .cb-world .cb-me:has(.cb-badge.call) .cb-me-head { outline: 2px solid #ff7d55; outline-offset: 1px; }
+.cb-world .cb-badge { border-radius: 999px; padding: 2px 8px; }
+.cb-world .cb-badge.cb-sum { font-size: 14px; background: #ffd766; color: #14205c; }
+.cb-world .cb-row.small { padding-top: 2px; }
+.cb-world .cb-empty { color: #e9f0ff; background: #0d1a58b3; border-radius: 999px; padding: 8px 16px; font-size: 13px; }
+/* 宣布喊没喊中 */
+.cb-verdict { position: absolute; left: 50%; top: 56%; z-index: 6; translate: -50% -50%; white-space: nowrap; font-style: normal; font-weight: 900; font-size: 20px; padding: 8px 18px; border-radius: 14px; background: #e85f3b; color: #fff7ea; box-shadow: 0 6px 16px #050b3388; rotate: -4deg; animation: cb-stamp-in .42s cubic-bezier(.2, 1.5, .4, 1) both; }
+.cb-verdict.ok { background: #ffd766; color: #14205c; }
+.cb-opp .cb-verdict { top: 100%; }
+.cb-me .cb-verdict { top: -26px; font-size: 26px; padding: 10px 24px; }
+@keyframes cb-stamp-in { from { transform: scale(2.2); opacity: 0; } }
+
+/* ---------- 潮池：牌堆、摸到的牌、弃牌堆 ---------- */
+.cb-world .cb-table { position: relative; background: none; border: 0; box-shadow: none; padding: 30px 34px 24px; margin-inline: -6px; align-items: center; }
+.cb-pool { position: absolute; inset: -4px -2px; z-index: -1; }
+.cb-pool i { position: absolute; inset: 0; background-size: 100% 100%; }
+.cb-pool .d { opacity: 0; transition: opacity 2.2s ease; }
+.cb-pool.last .d { opacity: .42; } .cb-pool.dawn .d { opacity: 1; }
+.cb-world .cb-pile, .cb-world .cb-drawn { gap: 7px; }
+.cb-world .cb-pile small, .cb-world .cb-drawn small { color: #f1fffb; font-size: 12.5px; text-shadow: 0 1px 3px #04263a; white-space: nowrap; }
+.cb-world .cb-drawn .cb-card { animation: none; }
+.cb-world .cb-drawn-hole, .cb-world .cb-card.hole { border: 2px dashed #bfeee680; border-radius: 10px; background: #0b3b4e33; }
+/* 牌堆有厚度，越摸越薄 */
+.cb-world .cb-deck::before, .cb-world .cb-deck::after { border: 0; background: #f3ead7; border-radius: 7px; box-shadow: 0 1px 0 #b79f72, inset 0 0 0 3px #16277a; }
+.cb-world .cb-deck::before { transform: translate(5px, 6px); box-shadow: 0 1px 0 #b79f72, inset 0 0 0 3px #16277a, 0 8px 14px #03203080; }
+.cb-world .cb-deck::after { transform: translate(2.5px, 3px); }
+.cb-world .cb-deck.low::before { display: none; }
+.cb-world .cb-deck.lifting .cb-card { transform: translateY(-14px) rotate(-3deg) scale(1.05); animation: none; }
+.cb-out { position: relative; display: inline-block; }
+.cb-out > .cb-card:not(:last-child) { position: absolute; left: 0; top: 0; transform: rotate(-7deg) translate(-3px, 2px); }
+.cb-world .cb-drawn.on::before { content: ""; position: absolute; z-index: -1; width: 46%; aspect-ratio: 1; left: 27%; top: 50%; translate: 0 -52%; border-radius: 50%; background: radial-gradient(circle, #d9fff5a6, #8fe0d644 45%, transparent 68%); }
+.cb-crab { position: absolute; z-index: 1; pointer-events: none; right: 9%; bottom: -14px; width: 50px; overflow: visible; }
+.cb-crab .body { animation: cb-bob 2.8s ease-in-out infinite; transform-origin: 45px 58px; transition: translate .35s cubic-bezier(.3, 1.4, .5, 1); }
+.cb-crab .eye { transition: transform .5s cubic-bezier(.3, 1.3, .5, 1); }
+.cb-crab .claw { transform-box: fill-box; transition: rotate .3s; }
+.cb-crab .claw.l { transform-origin: 90% 100%; } .cb-crab .claw.r { transform-origin: 10% 100%; }
+.cb-crab.wave .claw.r { animation: cb-claw .5s ease-in-out 5 alternate; }
+.cb-crab.cheer .claw { animation: cb-claw .28s ease-in-out infinite alternate; }
+.cb-crab.cheer .body { animation: cb-hop .42s ease-in-out infinite alternate; }
+.cb-crab.hide .body { translate: 0 34px; }
+@keyframes cb-bob { 50% { transform: scaleY(.95); } }
+@keyframes cb-claw { from { rotate: -8deg; } to { rotate: 24deg; } }
+@keyframes cb-hop { to { transform: translateY(-9px); } }
+
+/* ---------- 刚发生了什么 ---------- */
+.cb-world .cb-feed { justify-items: center; align-content: center; gap: 4px; }
+.cb-world .cb-feed p.now { background: #0d1a58d9; padding: 6px 16px; border-radius: 999px; font-size: 14px; box-shadow: 0 2px 6px #050b3355; }
+.cb-world .cb-feed p.old { color: #dce6ff; text-shadow: 0 1px 3px #050b33; }
+.cb-world .cb-snapbar { border: 0; border-radius: 14px; background: #ffd766; box-shadow: 0 4px 12px #050b3366; animation: cb-alert .5s ease-in-out infinite alternate; }
+.cb-world .cb-snapbar i { height: 5px; }
+@keyframes cb-alert { to { box-shadow: 0 0 0 4px #ffd76666, 0 4px 12px #050b3366; } }
+
+/* ---------- 自己：牌摆在沙滩上 ---------- */
+.cb-world .cb-me, .cb-world .cb-me.turn, .cb-world .cb-me.picking { background: none; border: 0; box-shadow: none; padding: 4px 0 8px; display: grid; gap: 4px; }
+.cb-world .cb-me { position: relative; }
+.cb-world .cb-me .cb-card.art { box-shadow: 0 calc(var(--w) * .018) 0 #cbb384, 0 calc(var(--w) * .05) calc(var(--w) * .06) #5a3b1c8c, 0 calc(var(--w) * .1) calc(var(--w) * .18) #5a3b1c5c; }
+.cb-world .cb-me .cb-card.sel { box-shadow: 0 0 0 3.5px #ffd54a, 0 0 0 5.5px #14205c, 0 calc(var(--w) * .2) calc(var(--w) * .24) #5a3b1c80; }
+.cb-world .cb-me.picking .cb-card.tap:not(.sel) { outline-color: #14205c80; }
+.cb-leaves { position: fixed; left: 0; right: 0; bottom: 0; height: 0; z-index: 2; pointer-events: none; }
+.cb-leaves i { position: absolute; bottom: calc(38px + env(safe-area-inset-bottom)); left: 0; width: min(36vw, 250px); aspect-ratio: 3 / 2; background-size: 100% 100%; transform-origin: 50% 100%; animation: cb-leaf 5.5s ease-in-out infinite alternate; }
+.cb-leaves i + i { left: auto; right: 0; scale: -1 1; animation-delay: -2.4s; }
+@keyframes cb-leaf { from { transform: rotate(-1.5deg); } to { transform: rotate(2.5deg); } }
+.cb-game .cb-leaves { z-index: -1; }
+
+/* ---------- 底栏和按钮 ---------- */
+.cb-world .cb-dock, .cb-world .cb-dock.act { background: #10205f; border-top: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -2px 0 #3557b8, 0 -8px 22px #050b3366; padding-top: 12px; }
+.cb-world .cb-dock.act { box-shadow: 0 -3px 0 #ffd766, 0 -8px 24px #050b3366; }
+.cb-world .cb-btn { border: 0; border-radius: 14px; min-height: 48px; font-size: 16px; box-shadow: inset 0 1.5px 0 #ffffff99, 0 4px 0 #b9a77f, 0 7px 12px #050b3355; transition: transform .1s, box-shadow .1s, background .2s; }
+.cb-world .cb-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 1.5px 0 #ffffff99, 0 1px 0 #b9a77f, 0 2px 4px #050b3355; }
+.cb-world .cb-primary { background: #ffd15c; color: #14205c; box-shadow: inset 0 1.5px 0 #fff3c4, 0 4px 0 #c78a1e, 0 7px 12px #050b3355; }
+.cb-world .cb-primary:active:not(:disabled) { box-shadow: inset 0 1.5px 0 #fff3c4, 0 1px 0 #c78a1e; }
+.cb-world .cb-call { background: #ee6640; box-shadow: inset 0 1.5px 0 #ffb394, 0 4px 0 #a33517, 0 7px 12px #050b3355; }
+.cb-world .cb-call:active:not(:disabled) { box-shadow: inset 0 1.5px 0 #ffb394, 0 1px 0 #a33517; }
+.cb-world .cb-btn:disabled { background: #22357f; color: #93a3d8; box-shadow: inset 0 0 0 1.5px #ffffff14; }
+.cb-world .cb-ghost { background: #ffffff14; color: #e6edff; box-shadow: none; border: 0; }
+.cb-world .cb-dashed { background: #ffffff0f; border: 2px dashed #ffffff4d; box-shadow: none; }
+.cb-world .cb-mini { min-height: 36px; font-size: 13.5px; border-radius: 11px; }
+.cb-world .cb-chip { min-height: 42px; font-size: 14px; background: #22357f; color: #dbe4ff; box-shadow: none; }
+.cb-world .cb-chip.on { background: #ffd15c; color: #14205c; box-shadow: inset 0 1.5px 0 #fff3c4, 0 3px 0 #c78a1e; }
+.cb-world .cb-chip:disabled:not(.on) { color: #93a3d8; }
+.cb-world .cb-chip.on:disabled { background: #d9b45a; color: #14205c; box-shadow: none; }
+
+/* ---------- 喊 Cabo 的大浪 ---------- */
+.cb-splash { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 62; pointer-events: none; }
+.cb-wave { position: fixed; inset: 0; z-index: 58; overflow: hidden; pointer-events: none; display: grid; place-items: center; }
+.cb-wave .w { --ww: max(112vw, 90vh); position: absolute; left: 50%; bottom: 0; width: var(--ww); height: 125%; background-size: 100% auto; background-repeat: no-repeat; translate: -50% 0; animation: cb-surge 2.4s cubic-bezier(.3, .1, .3, 1) both; }
+.cb-wave .w::after { content: ""; position: absolute; inset: calc(var(--ww) * .59) 0 0; background: #0b2375; }
+.cb-wave .w.back { filter: brightness(1.25); scale: -1 1; animation-duration: 2.5s; animation-delay: -.1s; margin-bottom: 7vh; }
+@keyframes cb-surge { 0% { transform: translate(-3%, 100%); } 27% { transform: translate(2%, 19%); } 34% { transform: translate(2.5%, 22%); } 62% { transform: translate(0, 24%); animation-timing-function: cubic-bezier(.5, 0, .8, .5); } 100% { transform: translate(-3%, 104%); } }
+.cb-wave-word { position: relative; display: grid; justify-items: center; gap: 10px; text-align: center; color: #fffaf0; animation: cb-word 2.4s both; }
+.cb-wave-word small { font-size: 20px; font-weight: 800; }
+.cb-wave-word img { width: min(64vw, 420px); filter: drop-shadow(0 5px 0 #0b1c5e); }
+.cb-wave-word b { font-size: 15px; padding: 8px 18px; border-radius: 999px; background: #ee6640; }
+@keyframes cb-word { 0%, 17% { transform: translateY(50px) scale(.5); opacity: 0; } 30% { transform: translateY(-8px) scale(1.1); opacity: 1; } 38%, 66% { transform: none; opacity: 1; } 84%, 100% { transform: translateY(80px) scale(.9); opacity: 0; } }
+.cb-world .cb-banner { z-index: 57; }
+.cb-world .cb-banner b { border: 0; background: #ffd766; color: #14205c; border-radius: 16px; box-shadow: 0 10px 24px #050b3399; }
+
+/* ---------- 进房、房间、结算 ---------- */
+.cb-world .cb-sheet, .cb-world .cb-sec { background: #14266bf0; border: 0; border-radius: 20px; box-shadow: inset 0 1.5px 0 #ffffff24, var(--cb-soft); padding: 16px; }
+.cb-world .cb-logo { padding: 74px 0 4px; gap: 8px; }
+.cb-world .cb-logo.small { padding-top: 66px; }
+.cb-world .cb-logo h1 { margin: 0; line-height: 0; }
+.cb-world .cb-logo h1 img { width: 178px; filter: drop-shadow(0 4px 0 #0b1c5e); }
+.cb-world .cb-logo.small h1 img { width: 146px; }
+.cb-world .cb-logo p { color: #f0f5ff; font-weight: 600; text-shadow: 0 1px 4px #050b33; }
+.cb-world .cb-logo-cards { gap: 0; margin-top: 4px; }
+.cb-world .cb-logo-cards .cb-card.sm { --w: 58px; margin: 0 -5px; }
+.cb-world .cb-logo-cards .cb-card:nth-child(1) { transform: rotate(-14deg) translateY(9px); }
+.cb-world .cb-logo-cards .cb-card:nth-child(2) { transform: rotate(-7deg) translateY(2px); }
+.cb-world .cb-logo-cards .cb-card:nth-child(3) { transform: none; z-index: 1; }
+.cb-world .cb-logo-cards .cb-card:nth-child(4) { transform: rotate(7deg) translateY(2px); }
+.cb-world .cb-logo-cards .cb-card:nth-child(5) { transform: rotate(14deg) translateY(9px); }
+.cb-world .cb-lobby-head .cb-host-btn { min-height: 38px; font-size: 13px; box-shadow: 0 2px 0 #b9a77f; }
+.cb-world .cb-field input { border: 0; border-radius: 14px; min-height: 50px; background: #0b1650; box-shadow: inset 0 2px 5px #050b3399; }
+.cb-world .cb-switch { border: 0; border-radius: 14px; background: #22357f; padding: 10px 12px; }
+.cb-world .cb-knob { border: 0; background: #0b1650; }
+.cb-world .cb-knob::after { top: 3px; left: 3px; width: 18px; height: 18px; }
+.cb-world .cb-modal { background: #060c36b3; }
+.cb-world .cb-modal-card { background: #14266b; border: 0; border-radius: 24px 24px 0 0; box-shadow: inset 0 1.5px 0 #ffffff2e, 0 -10px 30px #050b3380; padding-top: 18px; animation: cb-sheet-up .36s cubic-bezier(.2, 1.15, .35, 1); }
+@keyframes cb-sheet-up { from { transform: translateY(60%); opacity: 0; } }
+@media (min-width: 700px) { .cb-world .cb-modal-card { border-radius: 24px; } }
+.cb-world .cb-modal-card h3 { font-size: 20px; }
+.cb-world .cb-results li { border: 0; border-radius: 16px; background: #22357f; padding: 10px 12px; }
+.cb-world .cb-results li.best { background: #1d7f82; box-shadow: inset 0 0 0 2px #8be3d2; }
+.cb-world .cb-res-score { font-size: 24px; }
+.cb-world .cb-row.tiny { gap: 6px; }
+.cb-world .cb-row.tiny .cb-card.sm { --w: 40px; }
+.cb-world .cb-results li { grid-template-columns: 1fr auto; align-items: center; }
+.cb-world .cb-res-head { grid-column: 1 / -1; }
+.cb-world .cb-res-total { font-size: 13px; text-align: right; }
+.cb-world .cb-final-hero { padding: 84px 0 4px; gap: 10px; }
+.cb-fan { display: flex; justify-content: center; padding-top: 8px; }
+.cb-fan > span { margin: 0 -12px; transform: rotate(calc(var(--a) * 9deg)) translateY(calc(var(--a) * var(--a) * 5px)); animation: cb-fan-in .55s cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: calc(var(--i) * 90ms + 150ms); }
+.cb-world .cb-fan .cb-card.md { --w: 88px; }
+@keyframes cb-fan-in { from { transform: translateY(120px) rotate(0); opacity: 0; } }
+.cb-world .cb-result { font-size: 34px; padding: 6px 26px; border-radius: 18px; background: #ffd766; color: #14205c; box-shadow: 0 8px 20px #050b3366; animation: cb-stamp-in .5s .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.cb-world .cb-final-hero .cb-hint { color: #3c1c3f; background: #fff6e2d9; border-radius: 999px; padding: 6px 16px; }
+.cb-world .cb-standings li { position: relative; isolation: isolate; border: 0; border-radius: 12px; padding: 11px 12px; background: #0f1d5a; overflow: hidden; }
+.cb-world .cb-standings li::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); z-index: -1; background: #2f57b5; border-radius: 0 10px 10px 0; transform-origin: 0 50%; animation: cb-bar .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 130ms + 500ms); }
+.cb-world .cb-standings li.win::before { background: #1f9a8d; }
+@keyframes cb-bar { from { transform: scaleX(0); } }
+.cb-world .cb-standings b { font-size: 22px; }
+
+/* ---------- 尺寸 ---------- */
+.cb-world .cb-game { gap: 8px; }
+.cb-world .cb-game.fit .cb-row.mine { gap: max(7px, calc(var(--fit-me) * .085)); }
+@media (max-height: 720px) {
+  .cb-world .cb-top { min-height: 48px; padding-top: 5px; }
+  .cb-world .cb-table { padding: 22px 30px 16px; }
+  .cb-world .cb-dock { padding-top: 8px; }
+  .cb-world .cb-dock .cb-btn { min-height: 44px; }
+  .cb-world .cb-score { padding: 1px 7px; }
+  .cb-crab { width: 40px; bottom: -10px; }
+  .cb-leaves i { bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .cb-world .cb-opps { justify-content: center; }
+  .cb-world .cb-table { width: min(100%, 720px); padding: 40px 70px 32px; margin-inline: auto; }
+  .cb-crab { width: 70px; bottom: -20px; }
+  .cb-world .cb-dock { left: 50%; right: auto; translate: -50% 0; width: min(100%, 860px); }
+  .cb-leaves i { bottom: 0; width: 230px; }
+  .cb-verdict { font-size: 26px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .cb-world .cb-top-wrap { grid-area: top; }
+  .cb-world .cb-top { min-height: 40px; }
+  .cb-world .cb-table { padding: 14px 26px 10px; }
+  .cb-world .cb-dock { border-radius: 16px 16px 0 0; padding-top: 6px; }
+  .cb-leaves { display: none; }
+  .cb-crab { width: 30px; bottom: -8px; }
+  .cb-world .cb-logo, .cb-world .cb-logo.small { padding-top: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-wave .w { display: none; }
+  .cb-wave { background: #1b3f90e6; }
+  .cb-wave-word { animation: none; }
+}
+
+/* 只有一个按钮时占满一行；亮牌时对手名牌只留牌面点数 */
+.cb-world .cb-dock-row:has(> :only-child) { grid-template-columns: 1fr; }
+.cb-world .cb-game.over .cb-opp:has(.cb-sum) .cb-score { display: none; }
+/* 说明文字不参与排版，换字时牌不左右晃 */
+.cb-world .cb-pile small, .cb-world .cb-drawn small { width: 0; display: flex; justify-content: center; }
+
+/* 矮屏：省出来的高度都给牌 */
+.cb-world .cb-feed { min-height: 56px; }
+@media (max-height: 720px) {
+  .cb-world .cb-feed { min-height: 32px; }
+  .cb-world .cb-feed p.now { padding: 4px 14px; font-size: 13px; }
+  .cb-world .cb-game { gap: 5px; }
+  .cb-world .cb-me { padding: 0 0 6px; gap: 0; }
+}
+@media (max-height: 720px) and (max-width: 719px) {
+  .cb-world .cb-opps.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
+  .cb-world .cb-opps.k3 > :first-child { grid-column: auto; }
+}
+@media (min-width: 720px) and (max-height: 720px) and (min-height: 521px) { .cb-world .cb-game { padding-bottom: 106px; } .cb-world .cb-me { overflow: visible; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .cb-world .cb-game { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top top" "opps table" "opps me"; }
+  .cb-world .cb-top-wrap { margin-bottom: -10px; }
+  .cb-world .cb-opps { padding-top: 14px; }
+  .cb-world .cb-mid { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: calc(66px + env(safe-area-inset-bottom)); width: 46%; }
+  .cb-world .cb-table .cb-card.md { --w: 40px; }
+}
+@media (min-width: 900px) { .cb-world .cb-top-tools .cb-btn { min-height: 38px; padding: 0 14px; font-size: 14px; margin: 0; } .cb-world .cb-status { font-size: 17px; } .cb-world .cb-feed p.now { font-size: 15px; } }
+.cb-world .cb-players li > .cb-btn { margin-left: auto; }
+.cb-world .cb-last-hand .cb-row { flex-wrap: nowrap; gap: 4px; min-width: 0; }
+.cb-world .cb-last-hand .cb-card { width: auto; flex: 0 1 40px; min-width: 0; }

@@ -1,0 +1,496 @@
+[
+  {
+    "file": "back.webp",
+    "size": [
+      1000,
+      1400
+    ],
+    "mode": "RGB",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 127778,
+    "sha256": "f6c8d39aa3aa20e33eda668b5db0d1b0251fa87a0fb4029cc1b20150cf5bcbf2",
+    "approved_batch": 3
+  },
+  {
+    "file": "burnt.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 112532,
+    "sha256": "5e063f021c1bdd54904822b905bfdb5182e487ec54698222ed902b21d8d008d4",
+    "approved_batch": 1
+  },
+  {
+    "file": "cake.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 89086,
+    "sha256": "86485da96ab3e72a1362fb19a6a4f60fc19524d1e59ebd08850c4e9d60e6b040",
+    "approved_batch": 3
+  },
+  {
+    "file": "coffee.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 73550,
+    "sha256": "0f4bb58ec167abdbae44ab9bd231a5ff12aac6971888d36bd79b41054da21363",
+    "approved_batch": 3
+  },
+  {
+    "file": "dutch.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 99694,
+    "sha256": "e669434862ffa21a19d4566e4f20254c04094be36c222f94e56834713b296dce",
+    "approved_batch": 3
+  },
+  {
+    "file": "end.webp",
+    "size": [
+      1440,
+      2560
+    ],
+    "mode": "RGB",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 77906,
+    "sha256": "6a2ed4a99c5af2f9e8838da9d210dc568d16071aaa2dcbf7f6144c13571c75bb",
+    "approved_batch": 3
+  },
+  {
+    "file": "f1.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 85,
+    "alpha_quality": 50,
+    "bytes": 117842,
+    "sha256": "9b938a40cca96e7ed1e8309d7bf18311938f00d89ea5d336cdcff56a7684f52c",
+    "approved_batch": 2
+  },
+  {
+    "file": "f2.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 85,
+    "alpha_quality": 50,
+    "bytes": 115948,
+    "sha256": "fde50997cc0be88ceb4bcab3471ac8ec5a80a3f7f2923923ff7ae58e3cfdf203",
+    "approved_batch": 2
+  },
+  {
+    "file": "f3.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 45,
+    "bytes": 108398,
+    "sha256": "e65df468c277d007885e85aedddfdf482c8a6f73af7e9b026fcd2fc3fe22ed5b",
+    "approved_batch": 2
+  },
+  {
+    "file": "f4.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 45,
+    "bytes": 108442,
+    "sha256": "57cdc67b3c9c8663fb3545372d99519501c382a2a8cda3d5e542d3853e86ab1f",
+    "approved_batch": 2
+  },
+  {
+    "file": "f5.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 85,
+    "alpha_quality": 50,
+    "bytes": 106954,
+    "sha256": "2f8daf90c364890495f6da2c7cc003128b9904d380002be3522afffc82da569a",
+    "approved_batch": 2
+  },
+  {
+    "file": "f6.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 45,
+    "bytes": 112476,
+    "sha256": "0c9c0bbd13b72b0df7632affe205636117f65c470bf4e11a8d99ffc5d466ee36",
+    "approved_batch": 2
+  },
+  {
+    "file": "f7.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 50,
+    "bytes": 99602,
+    "sha256": "eae68e82285546a71fa4c8bfad3de872d1050aa968bf866eed997c39131dcf9c",
+    "approved_batch": 1
+  },
+  {
+    "file": "f8.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 85,
+    "alpha_quality": 50,
+    "bytes": 111704,
+    "sha256": "de4d3dadc85600d0910afdd6c4da1ba6fcf21dfa630bba727d7a7d83345ded5a",
+    "approved_batch": 2
+  },
+  {
+    "file": "half.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 99424,
+    "sha256": "f274225cc81181801a82ec7e4f9157adae9c35a62a1e2c428c5b63d97a2383ff",
+    "approved_batch": 3
+  },
+  {
+    "file": "lc-card.webp",
+    "size": [
+      1440,
+      1080
+    ],
+    "mode": "RGB",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 107336,
+    "sha256": "523c7dc3275565878de86318339a5041b85af822760d39b970a8a0b59f339ad9",
+    "approved_batch": 1
+  },
+  {
+    "file": "lc-wide.webp",
+    "size": [
+      2240,
+      1260
+    ],
+    "mode": "RGB",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 128010,
+    "sha256": "92552bc472d34bdc89e5b1d691443c46944e77df113271781b2464ea546be15f",
+    "approved_batch": 1
+  },
+  {
+    "file": "m1.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 110976,
+    "sha256": "f147c6ac56cbda00e4bd6859d41f1b33afd3cd34dc9b3c6e7445b790424c29a9",
+    "approved_batch": 2
+  },
+  {
+    "file": "m2.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 114730,
+    "sha256": "bd078de62497388b84a4eb711b4bad40e0d8caedae45dc5c0b80fc831949896c",
+    "approved_batch": 2
+  },
+  {
+    "file": "m3.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 115842,
+    "sha256": "1a2dd266c6a8fff2876fef16e4add201e153cdd304eb134728842b91c9c567d1",
+    "approved_batch": 2
+  },
+  {
+    "file": "m4.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 116566,
+    "sha256": "d16f4c8520a80b18b1347027e3e13d1f76ffe4ee83e196a022d5087020b85672",
+    "approved_batch": 2
+  },
+  {
+    "file": "m5.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 85,
+    "alpha_quality": 50,
+    "bytes": 106712,
+    "sha256": "c89df5953b811c90cf9be540e9c06ca57e8efa986dae7a5595468087dfca32f7",
+    "approved_batch": 2
+  },
+  {
+    "file": "m6.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 114754,
+    "sha256": "738d6c7010426ca4e9b05cab1ff9d155cb7dc6a6a59a4e75cc45c8c9f8d3d4bf",
+    "approved_batch": 2
+  },
+  {
+    "file": "m7.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 50,
+    "bytes": 93532,
+    "sha256": "9e20c50731fb763100eabc7a5537b8732dd6a04bddce730612601ebd0ae0a4b1",
+    "approved_batch": 1
+  },
+  {
+    "file": "m8.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 85,
+    "alpha_quality": 50,
+    "bytes": 106500,
+    "sha256": "f9e79663e2bb7c72d156668877556680a467b52f7c248b38ab175744790d49b5",
+    "approved_batch": 2
+  },
+  {
+    "file": "premium.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 98420,
+    "sha256": "39e51160596169b94ac2819c3d3c1e97b011340152e07ccca993a4c6b07d7aed",
+    "approved_batch": 3
+  },
+  {
+    "file": "reverse.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 106736,
+    "sha256": "e477b9332d6d07f72f7f05863f138dccf0b98721355390c78ed568036772a533",
+    "approved_batch": 3
+  },
+  {
+    "file": "tip.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 96574,
+    "sha256": "e40a2d7997279aa141629aa4a89fafa28e69298bd878254819b9bc0fccd9efcd",
+    "approved_batch": 3
+  },
+  {
+    "file": "toilet.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 68252,
+    "sha256": "c2e245bf49d4984f61b9c68f5e326f615d5663527c6e56de5618bf8320def83b",
+    "approved_batch": 3
+  },
+  {
+    "file": "v1.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 85,
+    "alpha_quality": 50,
+    "bytes": 115000,
+    "sha256": "a5f453a485bda98abc87c12ad11e9dbe433df58c084f6eabae8bd8394f3691ae",
+    "approved_batch": 2
+  },
+  {
+    "file": "v2.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 110962,
+    "sha256": "407b42d4a19b5bf26d4521cfeb815a02977434f4908b1f29103aaaa652567cd7",
+    "approved_batch": 2
+  },
+  {
+    "file": "v3.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 50,
+    "bytes": 109056,
+    "sha256": "37978af5e0f399639e6bab9f80acba6a5386c5982548e34a4b4302e8674ef56c",
+    "approved_batch": 1
+  },
+  {
+    "file": "v4.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 45,
+    "bytes": 108616,
+    "sha256": "37263bbebebc65b6facc5bd5075d065450c4aa5e73829bd3c2397182036412df",
+    "approved_batch": 2
+  },
+  {
+    "file": "v5.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 45,
+    "bytes": 110580,
+    "sha256": "c07fc3db68328944f58921be65f90ad924340ec2544bf012fd4594f41364aa31",
+    "approved_batch": 2
+  },
+  {
+    "file": "v6.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 45,
+    "bytes": 110070,
+    "sha256": "964299983df17dc330530005e77d6bf4bc7e31d417eeb44906b7fb4da48301bc",
+    "approved_batch": 2
+  },
+  {
+    "file": "v7.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 82,
+    "alpha_quality": 45,
+    "bytes": 109358,
+    "sha256": "b993c109c4eecc63a94e5b8142403789429e4e13145f29e147af5e3025d9dbdc",
+    "approved_batch": 2
+  },
+  {
+    "file": "v8.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 50,
+    "bytes": 114732,
+    "sha256": "f92a7bb6ac7eaa10b933fac4bad0c9429789a54c62b1cdaadfc0c7f0a34c8e5f",
+    "approved_batch": 2
+  },
+  {
+    "file": "wine.webp",
+    "size": [
+      1200,
+      900
+    ],
+    "mode": "RGBA",
+    "quality": 88,
+    "alpha_quality": 80,
+    "bytes": 63088,
+    "sha256": "3b7577e10b07bc3cba5931ab760c8a25c2a5520ff0df3aee5f35fb3f02e9b9c9",
+    "approved_batch": 3
+  }
+]

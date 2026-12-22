@@ -575,26 +575,6 @@
   .cb-world .cb-me { width: min(100%, 980px); }
   .cb-world .cb-dock > .cb-btn, .cb-world .cb-dock-row { width: min(100%, 720px); }
 }
-/* 宽屏电脑：对手一排在上，下面左边牌桌、右边自己的牌，横向不再空着 */
-@media (min-width: 1100px) and (min-height: 600px) {
-  .cb-world .cb-game {
-    display: grid; width: min(100%, 1320px); align-content: start; column-gap: 16px;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr);
-    grid-template-areas: "top top" "opps opps" "table me" "mid me";
-  }
-  .cb-world .cb-top-wrap { grid-area: top; }
-  .cb-world .cb-opps { grid-area: opps; }
-  .cb-world .cb-opps.k1 { grid-template-columns: minmax(0, 1fr); }
-  .cb-world .cb-table { grid-area: table; width: auto; margin: 0 !important; align-self: stretch; align-items: center; }
-  .cb-world .cb-mid { grid-area: mid; align-self: start; }
-  .cb-world .cb-me { grid-area: me; width: auto; margin: 0; align-self: stretch; display: flex; flex-direction: column; }
-  .cb-world .cb-me .cb-row.mine { flex: 1; align-content: center; align-items: center; }
-}
-@media (min-width: 1100px) and (min-height: 600px) {
-  .cb-world .cb-row.mine.c7, .cb-world .cb-row.mine.c8 { display: grid; grid-template-columns: repeat(4, auto); justify-content: center; }
-}
-
 /* 结算缩略牌（2026-12-13 打磨）：不再用溢出牌边的圆点，整张牌做底色，数字一律清楚 */
 .cb-world .cb-card.xs { --w: 28px; background: #fbf5e7; color: var(--cb-ink); }
 .cb-world .cb-card.xs .cb-num { width: auto; font-size: 15px; color: var(--cb-ink); }

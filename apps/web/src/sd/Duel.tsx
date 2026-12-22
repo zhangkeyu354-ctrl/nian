@@ -12,8 +12,10 @@ import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
 import { RollingNumber, toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createSDRoom, savedName, useSDRoom } from "./sd-net.ts";
 import { gmSound } from "../gm/sfx.ts";
-import { bump, dealIn, dropIn, fly, gemRain, popText, snapshotTable, type TableShot } from "../gm/fx.ts";
-import { ActionButton, Gem, Modal } from "../gm/Splendor.tsx";
+import { bump, chipBox, dealIn, dropIn, fly, flyCard, gemRain, popText, snapshotTable, type TableShot } from "../gm/fx.ts";
+import { GLINT, fanfare, scene, sceneLeft, sparkle, useTurnLight } from "../gm/stage.ts";
+import { ActionButton, Feed, Gem, Modal } from "../gm/Splendor.tsx";
+import "../fonts/zcool-xiaowei.css";
 import "../gm/splendor.css";
 import "./duel.css";
 
@@ -431,8 +433,7 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
     const fresh = v.log.filter((e) => e.seq > seen.current);
     seen.current = v.log.at(-1)?.seq ?? seen.current;
     for (const e of fresh) {
-      if (e.t === "royal") setBanner({ text: e.by === me ? "皇室卡！" : `${v.players[e.by].name}拿到皇室卡`, key: e.seq });
-      else if (e.t === "again" && e.by === me) setBanner({ text: "再来一回合！", key: e.seq });
+      if (e.t === "again" && e.by === me) setBanner({ text: "再来一回合！", key: e.seq });
       else if (e.t === "scroll" && e.to === me) toast(describe(e, v), "success", 2200);
       if ("by" in e && e.by !== me && e.t !== "royal") toast(describe(e, v), "info", 2000);
       if (e.t === "scroll" && e.to !== me) toast(describe(e, v), "info", 2000);
@@ -464,7 +465,7 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
     const win = v.winner === me;
     setBanner({ text: win ? "你赢了！" : `${v.players[v.winner!].name} 赢了`, key: -2 });
     const htmls = Array.from(root.current?.querySelectorAll<HTMLElement>(".sd-board .sd-tok") ?? []).slice(0, 7).map((n) => n.outerHTML);
-    const id = window.setTimeout(() => gemRain(htmls.length ? htmls : [""]), 500);
+    const id = window.setTimeout(() => { gemRain(htmls.length ? htmls : [""]); if (win) fanfare(); }, 500);
     gmSound(win ? "win" : "lose");
     return () => clearTimeout(id);
   }, [v.phase]);
@@ -489,17 +490,19 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
     const rectOf = (sel: string) => q(sel)?.getBoundingClientRect();
     const seatRect = (i: number) => rectOf(`[data-seat="${i}"]`);
     const gemSlot = (i: number, g: Token) => q(i === me ? `[data-mygem="${g}"]` : `[data-seat="${i}"] [data-og="${g}"]`);
-    const gemRect = (i: number, g: Token) => gemSlot(i, g)?.getBoundingClientRect() ?? seatRect(i);
+    const gemRect = (i: number, g: Token) => { const r = gemSlot(i, g)?.getBoundingClientRect() ?? seatRect(i); return r && chipBox(r); };
     const bagRect = () => rectOf("[data-bag]") ?? prev.bag;
     const tokHtml = (g: Token) => `<span class="gm-chip sd-tok md t-${g}" style="background-image:url(${tokenArt(g)})"></span>`;
-    let delay = 0;
+    /** 筹码落袋：格子弹一下，溅出同色碎光 */
+    const land = (i: number, g: Token, at: DOMRect) => { bump(gemSlot(i, g)); sparkle(at, GLINT[g], i === me ? 0.5 : 0.3); };
+    let delay = sceneLeft();
     for (const e of fresh) {
       if (e.t === "take" || e.t === "privilege") {
         e.cells.forEach((cell, k) => {
           const src = prev.cells.get(cell);
           const g = e.gems[k];
           const to = gemRect(e.by, g);
-          if (src && to) fly(src.html, src.rect, to, { delay: delay + k * 90, ms: 520, scaleTo: 0.6, onLand: () => bump(gemSlot(e.by, g)) });
+          if (src && to) fly(src.html, src.rect, to, { trail: true, delay: delay + k * 90, ms: 520, scaleTo: 0.6, onLand: () => land(e.by, g, to) });
         });
         gmSound(e.cells.length > 1 ? "gems" : e.gems[0] === "gold" ? "gold" : "gem", e.cells.length);
         if (e.by === me) feel("select", { sound: false });
@@ -509,13 +512,13 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
           const src = prev.cells.get(cell);
           const g = e.gems[k];
           const to = gemRect(e.by, g);
-          if (src && to) fly(src.html, src.rect, to, { delay: delay + k * 90, ms: 560, scaleTo: 0.6, arc: 60, onLand: () => bump(gemSlot(e.by, g)) });
+          if (src && to) fly(src.html, src.rect, to, { trail: true, delay: delay + k * 90, ms: 560, scaleTo: 0.6, arc: 60, onLand: () => land(e.by, g, to) });
         });
         setTimeout(() => gmSound("gem"), delay);
         delay += 420;
       } else if (e.t === "bag") {
         const bag = bagRect();
-        e.tokens.forEach((g, k) => { const to = gemRect(e.by, g); if (bag && to) fly(tokHtml(g), bag, to, { delay: delay + k * 120, ms: 600, scaleTo: 0.8, arc: 70, onLand: () => bump(gemSlot(e.by, g)) }); });
+        e.tokens.forEach((g, k) => { const to = gemRect(e.by, g); if (bag && to) fly(tokHtml(g), bag, to, { trail: true, delay: delay + k * 120, ms: 600, scaleTo: 0.8, arc: 70, onLand: () => land(e.by, g, to) }); });
         setTimeout(() => gmSound("gems", 2), delay);
         delay += 450;
       } else if (e.t === "power") {
@@ -538,7 +541,7 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
       } else if (e.t === "steal") {
         const from = gemRect(1 - e.by, e.gem);
         const to = gemRect(e.by, e.gem);
-        if (from && to) fly(tokHtml(e.gem), from, to, { delay, ms: 640, scaleTo: 1, arc: 90, onLand: () => bump(gemSlot(e.by, e.gem)) });
+        if (from && to) fly(tokHtml(e.gem), from, to, { trail: true, delay, ms: 640, scaleTo: 1, arc: 90, onLand: () => land(e.by, e.gem, to) });
         setTimeout(() => gmSound("unpick"), delay);
         delay += 480;
       } else if (e.t === "refill") {
@@ -556,7 +559,7 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
       } else if (e.t === "scroll") {
         const from = e.from === "opponent" ? rectOf(`[data-seat="${1 - e.to}"] [data-scrolls]`) : rectOf("[data-supply]");
         const to = rectOf(e.to === me ? "[data-myscrolls]" : `[data-seat="${e.to}"] [data-scrolls]`);
-        if (from && to) fly(`<span class="sd-scroll" style="width:22px;height:22px"></span>`, from, to, { delay, ms: 620, scaleTo: 1, arc: 70, spin: 12 });
+        if (from && to) fly(`<span class="sd-scroll" style="width:22px;height:22px"></span>`, from, to, { trail: true, delay, ms: 620, scaleTo: 1, arc: 70, spin: 12, onLand: () => sparkle(to, "#f3d692", 0.7) });
         setTimeout(() => gmSound("pick"), delay);
         delay += 380;
       } else if (e.t === "reserve") {
@@ -570,14 +573,15 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
         const src = prev.table.cards.get(String(e.id));
         const c = card(e.id);
         const to = (c.bonus && e.by === me ? rectOf(`[data-mycol="${c.bonus}"]`) : undefined) ?? seatRect(e.by);
-        if (src && to) fly(src.html, src.rect, to, { delay, ms: 680, scaleTo: 0.35, spin: e.by === me ? 0 : 6 });
+        let span = 0;
+        if (src && to) span = flyCard(src.html, src.rect, to, { delay, hero: e.by === me, onLand: () => sparkle(to, [c.bonus ? GLINT[c.bonus] : GLINT.gold, "#fff3c4"], e.by === me ? 1.3 : 0.8) });
         const paid = TOKENS.flatMap((t) => Array.from({ length: e.paid[t] ?? 0 }, () => t));
         const bag = bagRect();
         paid.forEach((t, k) => { const a = gemRect(e.by, t); if (a && bag) fly(tokHtml(t), a, bag, { delay: delay + 120 + k * 55, ms: 480, scaleTo: 0.6 }); });
-        setTimeout(() => { gmSound("buy"); if (e.by === me) feel("stamp", { sound: false }); bump(c.bonus && e.by === me ? q(`[data-mycol="${c.bonus}"]`) : q(`[data-seat="${e.by}"]`)); }, delay + 560);
-        if (to && c.points) popText("+" + c.points, to, "pts", delay + 600);
-        if (to && c.crowns) popText("♛".repeat(c.crowns), to, "noble", delay + 760);
-        delay += 560;
+        setTimeout(() => { gmSound("buy"); if (e.by === me) feel("stamp", { sound: false }); bump(c.bonus && e.by === me ? q(`[data-mycol="${c.bonus}"]`) : q(`[data-seat="${e.by}"]`)); }, delay + Math.max(200, span - 60));
+        if (to && c.points) popText("+" + c.points, to, "pts", delay + Math.max(200, span - 40));
+        if (to && c.crowns) popText("♛".repeat(c.crowns), to, "noble", delay + Math.max(360, span + 140));
+        delay += Math.max(300, span - 180);
       } else if (e.t === "discard") {
         const bag = bagRect();
         const list = TOKENS.flatMap((t) => Array.from({ length: e.gems[t] ?? 0 }, () => t));
@@ -588,10 +592,14 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
         const node = prev.table.nobles.get(String(e.id));
         const from = node?.rect;
         const to = seatRect(e.by);
-        if (from && to && node) fly(node.html, from, to, { delay: delay + 150, ms: 820, scaleTo: 0.5, arc: 120, spin: 10 });
-        setTimeout(() => gmSound("noble"), delay + 150);
-        if (to) popText("+" + ROYALS[e.id].points, to, "noble", delay + 900);
-        delay += 700;
+        const pts = ROYALS[e.id].points;
+        const end = from && to && node ? scene({
+          html: node.html, from, to, delay: delay + 150,
+          title: e.by === me ? "皇室卡归你" : `${v.players[e.by].name}得到皇室卡`, note: `+${pts} 分`,
+          onShow: () => gmSound("noble"), onLand: () => popText("+" + pts, to, "noble"),
+        }) : 0;
+        if (!end) gmSound("noble");
+        delay = Math.max(delay + 300, end - 250);
       } else if (e.t === "joker") {
         const to = e.by === me ? rectOf(`[data-mycol="${e.col}"]`) : seatRect(e.by);
         if (to) popText("✦" + COLOR_NAME[e.col], to, "pts", delay);
@@ -614,6 +622,8 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
     const id = setTimeout(() => setBanner(null), banner.key === -2 ? 3400 : 1800);
     return () => clearTimeout(id);
   }, [banner?.key]);
+
+  useTurnLight(root, v.turn, v.phase !== "FINISHED");
 
   /* ---- 规则辅助（只用于提示，服务器还会再查一遍） ---- */
   const canAct = myTurn && v.phase === "TURN" && !busy;
@@ -749,6 +759,7 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
 
   return (
     <div className={"gm-game sd-game" + (myTurn ? " my-turn" : "") + (v.cf ? " cf" : "")} data-testid="sd-game" ref={root}>
+      <div className="gm-turnlight" aria-hidden="true"><i /></div>
       <header className="gm-top">
         <div className="gm-top-title">
           <b>第 {v.round} 轮</b>
@@ -806,7 +817,9 @@ function Game({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: boo
       </section>
       </div>
 
-      <div className={"gm-dock" + (myTurn ? " mine" : "")} ref={dock} data-testid="sd-dock">
+      <Feed items={v.log.map((e) => ({ seq: e.seq, text: describe(e, v), mine: "by" in e && e.by === me }))} />
+
+      <div className={"gm-dock" + (myTurn ? " mine" : "") + (picking || (canAct && (sel.length > 0 || priv)) ? " picking" : "")} ref={dock} data-testid="sd-dock">
         <MyArea p={mine} seat={me} cf={v.cf} onCfList={() => { feel("tap"); setSheet({ kind: "player", seat: me }); }} onReserved={(id) => { feel("tap"); setSel([]); setSheet({ kind: "card", id, where: "reserve", level: card(id).level, slot: -1 }); }} />
         <div className="gm-status" role="status">
           <span>{status}</span>
@@ -1107,6 +1120,12 @@ function MyArea({ p, seat, cf, onReserved, onCfList }: { p: ViewPlayer; seat: nu
           <span data-mygem="gold"><Tok c="gold" n={p.gems.gold} size="sm" dim={!p.gems.gold} /></span>
         </span>
       </div>
+      <div className="gm-me-piles" aria-hidden="true">
+        {COLORS.map((c) => {
+          const own = p.cards.filter((o) => o.col === c);
+          return <span key={c} style={{ ["--n" as string]: Math.max(1, own.length - 1) }}>{own.map((o, k) => <i key={o.id} style={{ ["--i" as string]: k }}><DuelCard id={o.id} size="s" /></i>)}</span>;
+        })}
+      </div>
       <div className="gm-me-reserved" data-myres="1">
         <small>保留 {p.reserved.length}/{p.reserveLimit}</small>
         {p.reserved.map((r, i) => r.id !== null ? <DuelCard key={r.id} id={r.id} size="s" tag={r.hidden ? "暗" : undefined} onClick={() => onReserved(r.id!)} /> : <CardBack key={"h" + i} level={r.level} size="s" />)}
@@ -1175,10 +1194,11 @@ function Final({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: bo
   const host = snap.players.find((p) => p.playerId === snap.mySeat)?.host;
   const win = v.winner === me;
   const order = v.winner === null ? [0, 1] : [v.winner, 1 - v.winner];
-  useEffect(() => { feel(win ? "win" : "lose", { sound: false }); }, []);
+  useEffect(() => { feel(win ? "win" : "lose", { sound: false }); if (win) fanfare(); }, []);
   return (
     <div className="gm-panel gm-final" data-testid="sd-final">
-      <section className="gm-final-hero">
+      <section className={"gm-final-hero" + (win ? " win" : "")}>
+        <i className="gm-final-rays" aria-hidden="true" />
         <div className="gm-final-gems" aria-hidden="true">{(["red", "blue", "white", "green", "black"] as const).map((c) => <Gem key={c} c={c} size={30} />)}</div>
         <p className="gm-result">{win ? "你赢了！" : `${v.players[v.winner!].name} 赢了`}</p>
         <p className="gm-hint">{v.winBy.map((b) => WIN_TEXT[b]).join("、")} · 共 {v.round} 轮</p>
@@ -1200,18 +1220,18 @@ function Final({ net, snap, party }: { net: Net; snap: SDRoomSnapshot; party: bo
           })}
         </ol>
       </section>
-      <section className="gm-sec">
+      <section className="gm-sec gm-final-cards">
         <h4>每人的牌</h4>
         {order.map((i) => (
           <div key={i} className="gm-final-row">
             <span className="gm-name">{nm(v, i)}</span>
             <span className="gm-final-cols">{COLORS.map((c) => <i key={c} className={"gm-mini t-" + c}><s>{v.players[i].bonus[c]}</s></i>)}</span>
             {v.players[i].royals.map((id) => <Royal key={id} id={id} size="s" />)}
+            <span className="gm-final-fan">{v.players[i].cards.map((o) => <i key={o.id}><DuelCard id={o.id} size="s" /></i>)}</span>
           </div>
         ))}
       </section>
-      {!party && <a className="gm-btn gm-ghost" href="/">回大厅</a>}
-      <div className="gm-final-tools" />
+      <div className="gm-final-tools">{!party && <a className="gm-btn gm-ghost" href="/">回大厅</a>}</div>
       <div className="gm-dock gm-lobby-dock">
         {host
           ? <button className="gm-btn gm-primary" data-testid="sd-again" onClick={() => { feel("submit"); void net.lobby({ type: "START" }); }}>再来一局</button>
