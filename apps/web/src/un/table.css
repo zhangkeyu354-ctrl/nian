@@ -1,5 +1,5 @@
 /* UNO 牌桌：三维场景、座位、牌堆、手牌、操作栏、演出层。位置由 layout.ts 算好，动画只动位移、旋转、透明度。 */
-.un-game { position: relative; height: calc(100dvh - var(--un-top, 0px)); overflow: hidden; background: #0d0922; -webkit-user-select: none; user-select: none; overscroll-behavior: contain; isolation: isolate; }
+.un-game { position: relative; height: calc(100dvh - var(--un-top, 0px)); overflow: hidden; overflow: clip; background: #0d0922; -webkit-user-select: none; user-select: none; overscroll-behavior: contain; isolation: isolate; }
 .un-world:has(.un-game) { min-height: calc(100dvh - var(--un-top, 0px)); }
 
 /* ---------- 场景和灯光 ---------- */
@@ -52,10 +52,11 @@
 .un-plate { position: relative; z-index: 2; display: flex; align-items: center; gap: 4px; max-width: 100%; margin-top: -3px; padding: 2px 3px 2px 8px; border-radius: 11px; background: #150f33ee; border: 1.5px solid #ffffff38; box-shadow: 0 2px 8px #0007; }
 .un-oname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 17px; }
 .k-w.s-big .un-oname { font-size: 14px; line-height: 19px; }
+.s-mid .un-oname { font-size: 11px; } .s-mid .un-plate { gap: 3px; padding-left: 6px; }
 .un-count, .un-state { flex: none; font-style: normal; font-weight: 900; font-size: 13px; line-height: 17px; padding: 0 6px; border-radius: 8px; background: #fff; color: #1a1a1a; font-variant-numeric: tabular-nums; }
 .un-count { animation: un-bump .35s var(--un-spring); }
 .un-count small { font-size: 10px; font-weight: 700; }
-.s-mid .un-count small { display: none; }
+.s-mid .un-count small, .k-p .un-count small { display: none; }
 .un-opp.last .un-count { background: var(--un-r); color: #fff; }
 .un-opp.done .un-state { background: #ffd861; } .s-mid .un-state { font-size: 11px; padding: 0 4px; }
 @keyframes un-bump { from { transform: scale(1.7); } }
@@ -94,7 +95,8 @@
 .un-deck { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; display: grid; justify-items: center; gap: 7px; color: #fff; font: inherit; }
 .un-world .un-deck:disabled { cursor: default; opacity: 1; filter: none; color: #fff; }
 .un-deck small, .un-color-dot { font-size: 12px; font-weight: 800; line-height: 18px; padding: 1px 10px; border-radius: 11px; }
-.un-deck small { background: #150f33d9; border: 1.5px solid #ffffff38; font-variant-numeric: tabular-nums; }
+/* 牌数一行放完 */
+.un-deck small { white-space: nowrap; background: #150f33d9; border: 1.5px solid #ffffff38; font-variant-numeric: tabular-nums; }
 .un-deck-top { display: block; position: relative; }
 .un-deck-top .un-card { box-shadow: none; }
 .un-deck-body { position: absolute; inset: 0; border-radius: calc(var(--pile) * .09); background: #e9e5da; box-shadow: 0 2px 0 #b9b3a4, 0 3px 0 #f3efe4, 0 5px 0 #a9a294, 0 14px 22px #0009; }
@@ -191,7 +193,7 @@
 .un-spot { width: 260px; height: 260px; margin: -130px; border-radius: 50%; mix-blend-mode: screen; background: radial-gradient(closest-side, var(--s), transparent); }
 .un-spot.white { --s: #fff6dcaa; } .un-spot.red { --s: #ff3a3acc; } .un-spot.gold { --s: #ffcf4acc; }
 .un-word { width: max-content; max-width: 94%; }
-.un-word b { display: block; font: italic 900 46px/1.1 var(--un-num); color: #fff; --o: 3px; text-shadow: var(--o) 0 #1a1a1a, calc(var(--o) * -1) 0 #1a1a1a, 0 var(--o) #1a1a1a, 0 calc(var(--o) * -1) #1a1a1a, calc(var(--o) * .7) calc(var(--o) * .7) #1a1a1a, calc(var(--o) * -.7) calc(var(--o) * .7) #1a1a1a, calc(var(--o) * .7) calc(var(--o) * -.7) #1a1a1a, calc(var(--o) * -.7) calc(var(--o) * -.7) #1a1a1a, 0 calc(var(--o) * 2.4) #1a1a1a; white-space: nowrap; }
+.un-word b { display: block; font: italic 900 min(46px, calc(90vw / var(--n, 1)))/1.1 var(--un-num); color: #fff; --o: 3px; text-shadow: var(--o) 0 #1a1a1a, calc(var(--o) * -1) 0 #1a1a1a, 0 var(--o) #1a1a1a, 0 calc(var(--o) * -1) #1a1a1a, calc(var(--o) * .7) calc(var(--o) * .7) #1a1a1a, calc(var(--o) * -.7) calc(var(--o) * .7) #1a1a1a, calc(var(--o) * .7) calc(var(--o) * -.7) #1a1a1a, calc(var(--o) * -.7) calc(var(--o) * -.7) #1a1a1a, 0 calc(var(--o) * 2.4) #1a1a1a; white-space: nowrap; }
 .un-word.gold b { color: #ffd23c; } .un-word.grey b { color: #cfcadf; } .un-word.night b { color: #ff7ad0; } .un-word[class*="c-"] b { color: var(--l); }
 .un-word.plus b { color: #ffde00; font-size: 84px; --o: 5px; }
 .un-word.plus.l1 b { font-size: 96px; } .un-word.plus.l2 b { font-size: 110px; color: #ffb01f; } .un-word.plus:is(.l3, .l4) b { font-size: 128px; color: #ff6a2a; }

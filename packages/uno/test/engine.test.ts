@@ -309,7 +309,9 @@ describe("全部打完才结束", () => {
     let s = setup(createUN(["甲", "乙", "丙"], { seed: 1, rules: P() }), [[rev], [Y(1), Y(2)], [Y(4), Y(6)]], C("n", "r", 9));
     expect(run(s, { type: "PLAY", actor: 0, id: rev.id }).turn).toBe(2);
     s = setup(createUN(["甲", "乙", "丙"], { seed: 1, rules: P({ mode: "mercy" }) }), [[all], [Y(1), Y(2)], [Y(4), Y(6)]], C("n", "r", 9));
-    expect(run(s, { type: "PLAY", actor: 0, id: all.id }).turn).toBe(1);
+    const end = run(s, { type: "PLAY", actor: 0, id: all.id });
+    expect(end.turn).toBe(1);
+    expect(end.log.some((e) => e.t === "skip")).toBe(false); // 出完了，不能再说「再出一张」
   });
   it("最后一张翻转、翻出万能牌：出完的人还能选颜色", () => {
     const f = C("flip", "r");

@@ -212,7 +212,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; party: bo
         <h4 className="un-subhead">什么时候结束</h4>
         <div className="un-ends">
           {([[false, "第一个人出完", "有人出完手牌，这一局马上结束"], [true, "全部打完才结束", "先出完的人记名次，其余人接着打到只剩一人"]] as const).map(([on, t, d]) => (
-            <button key={t} className={"un-mode" + (r.playOut === on ? " on" : "")} data-testid={on ? "un-playout" : "un-firstout"} disabled={!host} aria-pressed={r.playOut === on} onClick={() => set({ playOut: on })}><b>{t}</b><small>{d}</small></button>
+            <button key={t} className={"un-mode" + (!!r.playOut === on ? " on" : "")} data-testid={on ? "un-playout" : "un-firstout"} disabled={!host} aria-pressed={!!r.playOut === on} onClick={() => set({ playOut: on })}><b>{t}</b><small>{d}</small></button>
           ))}
         </div>
         {r.playOut && n === 2 && <p className="un-note">两个人玩时，一个人出完就只剩一人，和原来没有区别。</p>}
@@ -281,7 +281,7 @@ function RoundSheet({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; part
       </div>
       <ol className="un-rank">
         {order.map((i, k) => (
-          <li key={i} className={(i === me ? "me " : "") + (i === champ ? "win" : "")}>
+          <li key={i} className={(i === me ? "me " : "") + (i === champ ? "win " : "") + (r.outs.includes(i) || !r.hands[i]!.length ? "slim" : "")}>
             <span className="un-rk">{k + 1}</span>
             <b>{v.players[i]!.name}</b>
             <span className="un-left">
@@ -292,6 +292,7 @@ function RoundSheet({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; part
         ))}
       </ol>
       <div className="un-final-tools" />
+      <div className="un-foot">
       {!done
         ? <button className="un-btn un-primary" data-testid="un-next" disabled={v.players[me]?.ready || readyBusy} onClick={async () => { setReadyBusy(true); await net.send({ type: "READY", version: snap.version }); setReadyBusy(false); }}>
             {v.players[me]?.ready ? `等其他人…（${v.players.filter((p) => p.ready).length}/${v.players.length}）` : "下一局"}
@@ -299,6 +300,7 @@ function RoundSheet({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; part
         : host
           ? <button className="un-btn un-primary" data-testid="un-again" onClick={() => void net.lobby({ type: "START" })}>再来一场</button>
           : <p className="un-wait">等房主再开一场…</p>}
+      </div>
       {done && !party && <a className="un-btn un-ghost" href="/">回大厅</a>}
     </div>
   );

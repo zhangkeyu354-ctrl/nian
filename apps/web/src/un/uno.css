@@ -99,10 +99,11 @@
 .un-switch.on { background: var(--un-g); } .un-switch.on i { translate: 20px 0; }
 .un-switch:disabled { cursor: default; }
 .un-target { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.un-target > span { font-weight: 800; margin-right: 4px; }
+.un-target > span { font-weight: 800; margin-right: 2px; }
 .un-chip { appearance: none; font: inherit; font-size: 14px; font-weight: 700; padding: 8px 12px; min-height: 40px; border-radius: 20px; border: 2px solid #0002; background: #fff; cursor: pointer; color: inherit; transition: transform .1s; }
 .un-chip.on { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
 .un-chip:active:not(:disabled) { transform: scale(.95); }
+@media (max-width: 420px) { .un-target { flex-wrap: nowrap; gap: 4px; } .un-target .un-chip { flex: 1 1 auto; padding: 8px 4px; font-size: 13px; white-space: nowrap; } .un-target > span { white-space: nowrap; } }
 /* 贴底但留在页面流里：微信、派对房里不会浮到屏幕中间 */
 .un-foot { position: sticky; bottom: 0; z-index: 20; margin: 0 -16px calc(-24px - env(safe-area-inset-bottom)); padding: 22px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #120d2bf2 34%); display: grid; gap: 6px; }
 .un-foot > * { width: 100%; }
@@ -138,16 +139,18 @@ dialog.un-modal:not([open]) { display: none; }
 .un-podium.p2 .un-step.s1 { order: 1; }
 .un-podium.p2 .un-step.s2 { order: 2; }
 .un-step.s1 .un-avatar { --av: 60px; border-color: #ffd861; box-shadow: 0 3px 0 #1a1a1a, 0 0 26px #ffd861aa; }
-.un-step b { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.un-step b { font-size: 14px; line-height: 1.25; max-width: 100%; overflow-wrap: anywhere; }
 .un-step i { width: 100%; display: grid; place-items: center; font: italic 900 30px/1 var(--un-num); color: #1a1a1a; border: 2.5px solid #1a1a1a; border-radius: 12px 12px 4px 4px; box-shadow: 0 5px 0 #1a1a1a, inset 0 4px 0 #ffffff88; }
 .un-step.s1 i { height: 78px; background: linear-gradient(#ffe88a, #f2b51d); } .un-step.s2 i { height: 56px; background: linear-gradient(#f3f5fb, #aab2c5); } .un-step.s3 i { height: 40px; background: linear-gradient(#f2c08c, #bf7534); }
 @keyframes un-rise { from { opacity: 0; transform: translateY(50px); } }
 .un-rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .un-rank li { display: grid; grid-template-columns: 26px 1fr auto; grid-template-areas: "rk name pts" "rk left left"; gap: 4px 8px; align-items: center; background: var(--un-panel); color: var(--un-panel-ink); border-radius: 14px; padding: 9px 12px; border: 2.5px solid #1a1a1a; box-shadow: 0 4px 0 #1a1a1a; animation: un-rise .4s var(--un-ease) .7s both; }
+/* 没剩牌的人一行写完，人多时也少占地方 */
+.un-rank li.slim { grid-template-columns: 26px 1fr auto auto; grid-template-areas: "rk name left pts"; padding: 7px 12px; }
 .un-rank li.win { background: #fff3c2; }
 .un-rank li.me b { color: #0060a0; }
 .un-rk { grid-area: rk; font: italic 900 20px/1 var(--un-num); text-align: center; }
-.un-rank b { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.un-rank b { grid-area: name; overflow-wrap: anywhere; }
 .un-pts { grid-area: pts; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
 .un-pts small { display: block; font-size: 12px; color: #0a7d42; }
 .un-left { grid-area: left; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-height: 20px; font-size: 13px; color: #5f5f5f; }

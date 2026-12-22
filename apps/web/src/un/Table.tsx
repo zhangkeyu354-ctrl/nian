@@ -139,7 +139,7 @@ export function Table({ net, snap, onEnd }: { net: Net; snap: UNRoomSnapshot; on
     playing.current = true;
     const uno = myCount === 2 && live.players[me]?.uno;
     const el = root.current?.querySelector<HTMLElement>(`[data-cid="${c.id}"] .un-card`);
-    if (el) actor.current!.launch(c, el);
+    if (el) actor.current!.launch(c, el, v);
     setGhost(c.id);
     void (async () => {
       setBusy(true);
@@ -217,6 +217,7 @@ export function Table({ net, snap, onEnd }: { net: Net; snap: UNRoomSnapshot; on
   return (
     <FlipSideCtx.Provider value={v.rules.mode === "flip" ? v.side : null}>
       <div ref={root} className={`un-game mode-${v.rules.mode} col-${v.color} side-${v.side} s-${L.size} k-${L.kind}` + (aim ? " aiming" : "") + (myTurn ? " my-turn" : "")} data-dir={v.dir} data-testid="un-game"
+        onScroll={(e) => { if (e.target === e.currentTarget) e.currentTarget.scrollTop = e.currentTarget.scrollLeft = 0; }}
         style={{ "--pile": L.pileW + "px", "--hand": L.cardW + "px", "--seat": L.seatW + "px" } as React.CSSProperties}>
         <Scene kind={L.kind} box={L.scene} color={v.color} dir={v.dir} />
         <div className="un-turnlight" style={{ transform: `translate(${turnAt.x}px,${turnAt.y}px)` }} data-me={v.turn === me || undefined} aria-hidden="true" />

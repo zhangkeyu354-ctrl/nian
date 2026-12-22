@@ -7,3 +7,5 @@
 - **动画和灯光**：都在 `director.ts`，只动位移、旋转、透明度；灯光跟着动作走，没有常亮的追光。动画变长时，人机等待时间（`apps/server/src/un-rooms.ts` 的 `showTime`）要一起改。
 - **牌面**：沿用 `/assets/un/cards`，没有改。
 - **全部打完才结束**：规则开关 `playOut`，默认关。
+- **验收**：`npm run build` 后跑 `OUT=output/un-playout npx tsx scripts/verify-un-playout.ts`（可加 `ONLY=play` 或 `ONLY=watch` 只跑一半）。它打完普通房、派对房整局，并从残局检查观战、人多时的座位名字和结算。
+- **Flip 牌面要知道朝上的是哪一面**：演出里取牌图前先 `dress(view)`，刚刷新页面就出牌也一样。

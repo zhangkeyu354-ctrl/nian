@@ -253,7 +253,7 @@ export class UNRoom {
       if (s.unoWindow !== null) return 2400 + randomInt(800);
       // 等上一步的演出播完再动；真人都打完了只剩人机收尾时走快些
       const human = s.players.some((p, i) => !p.out && p.place === null && !this.file.players.find((x) => x.playerId === this.file.lineup[i])?.bot);
-      return Math.round((950 + showTime(s) + randomInt(600)) * (human ? 1 : 0.65));
+      return Math.round((950 + showTime(s) + randomInt(600)) * (human ? 1 : 0.45));
     }
     let soonest: number | null = null;
     for (const [id, since] of this.awaySince) {

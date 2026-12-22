@@ -732,7 +732,13 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
     return s;
   }
   if (card.k === "skip") { event(s, { t: "skip", by: nextSeat(s, a) }); advance(s, a, 1); return s; }
-  if (card.k === "skall") { event(s, { t: "skip", by: a, all: true }); if (me.place !== null) advance(s, a); else s.turn = a; return s; }
+  if (card.k === "skall") {
+    // 拿它当最后一张出完：自己不能再出，直接轮到下一个还在场的人
+    if (me.place !== null) { advance(s, a); return s; }
+    event(s, { t: "skip", by: a, all: true });
+    s.turn = a;
+    return s;
+  }
   if (card.k === "rev") {
     s.dir = s.dir === 1 ? -1 : 1;
     event(s, { t: "reverse", by: a, dir: s.dir });

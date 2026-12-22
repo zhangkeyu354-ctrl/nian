@@ -56,7 +56,7 @@ export function layoutTable(W: number, H: number, opps: number, cards: number, t
   const barH = short ? 48 : 62;
   const barY = H - handH - barH - (short ? 8 : 14);
   const size = short ? "mini" : kind === "w" ? (H < 700 && opps > 5 ? "mid" : "big") : opps >= 6 || H < 700 ? "mid" : "big";
-  const seatW = size === "mini" ? 104 : size === "mid" ? 74 : kind === "w" ? 112 : 88;
+  const seatW = size === "mini" ? 146 : size === "mid" ? 84 : kind === "w" ? 112 : 88;
   const seatH = (size === "mini" ? 44 : size === "mid" ? 74 : 94) + (flip && size !== "mini" ? 16 : 0);
   const y0 = top + 6, y1 = barY - (short ? 18 : 30);
   const [l, t, r] = SIDES[kind][opps] ?? [0, opps, 0];

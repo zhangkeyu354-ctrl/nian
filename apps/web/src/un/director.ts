@@ -126,6 +126,7 @@ export class Director implements Actor {
   private word(text: string, cls = "", hold = 520) {
     const p = this.pileAt(), r = this.root()!.getBoundingClientRect();
     const el = this.add("un-word " + cls, `<b>${text}</b>`, { x: r.width / 2, y: p.y });
+    el.style.setProperty("--n", String(text.length));
     const ms = this.ms(hold + 460);
     void this.anim(el, [{ opacity: 0, transform: "translate(-50%,-50%) scale(2.6) rotate(-9deg)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(.94) rotate(-4deg)", offset: 0.2, easing: "ease-out" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1.04) rotate(-4deg)", offset: 0.3 }, { opacity: 1, transform: "translate(-50%,-50%) scale(1) rotate(-4deg)", offset: 0.78 }, { opacity: 0, transform: "translate(-50%,-70%) scale(1.02) rotate(-4deg)" }], { duration: ms, easing: "cubic-bezier(.5,0,.7,1)" }).then(() => el.remove());
   }
@@ -170,8 +171,10 @@ export class Director implements Actor {
   }
 
   /* ---------- 我出牌：点下去就飞，不等服务器 ---------- */
-  launch(card: Card, el: HTMLElement) {
+  launch(card: Card, el: HTMLElement, v: UNView) {
     if (!this.ready()) return;
+    // 刚刷新页面就出牌时还没演过任何一步，要先知道 Flip 现在是哪一面，不然找不到牌面
+    this.dress(v);
     const from = this.at(el, el.offsetWidth || 60);
     from.r = parseFloat(el.closest<HTMLElement>(".un-hc")?.style.getPropertyValue("--r") ?? "") || 0;
     unSound("play");
