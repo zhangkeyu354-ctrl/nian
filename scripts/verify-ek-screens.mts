@@ -148,7 +148,7 @@ while (Date.now() < deadline) {
   const h = await head();
   const kind = h.replace(/[「」].*$/, "").replace(/\d+/g, "N").slice(0, 12) || "其它";
   if (h) await sweep("对局-" + kind);
-  // 按优先级处理：拆除/放回/交牌/不响应等提示按钮，否则轮到自己就打一张功能牌或摸牌
+  // 按优先级处理：拆除/放回/交牌/不否决等提示按钮，否则轮到自己就打一张功能牌或摸牌
   const primary = p.locator(".ek-commit button.ek-primary:not([disabled]), .ek-commit button.ek-risk:not([disabled])");
   const draw = ti("ek-draw");
   try {
@@ -156,8 +156,8 @@ while (Date.now() < deadline) {
     if (await confirm.count() && await confirm.first().isVisible()) { await confirm.first().click(); await p.waitForTimeout(500); continue; }
     if (await primary.count()) {
       // 放回位置等需要先选的，选第一个可选项
-      const pick = p.locator(".ek-commit select").first();
-      if (await pick.count()) { const v = await pick.locator("option").nth(1).getAttribute("value").catch(() => null); if (v !== null) await pick.selectOption(v); }
+      const pick = p.locator(".ek-commit [role=radio]").first();
+      if (await pick.count()) await pick.click();
       const give = p.locator("[data-testid=ek-hand] button:not([disabled])").first();
       if (/交出/.test(h) && await give.count()) await give.click();
       await primary.first().click({ timeout: 3000 });
@@ -171,8 +171,8 @@ while (Date.now() < deadline) {
         await cards.nth(i).click();
         await p.waitForTimeout(150);
         await sweep("已选-" + label.replace(/[^一-龥]/g, "").slice(0, 4));
-        const target = p.locator(".ek-targets select").first();
-        if (await target.count()) { const v = await target.locator("option:not([disabled])").nth(1).getAttribute("value").catch(() => null); if (v) await target.selectOption(v).catch(() => {}); }
+        const target = p.locator(".ek-targets [role=radio]").first();
+        if (await target.count()) await target.click().catch(() => {});
         if (await ti("ek-play").isEnabled().catch(() => false)) { await ti("ek-play").click(); played = true; }
         else await cards.nth(i).click();
       }

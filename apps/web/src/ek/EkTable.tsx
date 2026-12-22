@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EkView } from "./ek-net.ts";
 import { isOrdinaryCat } from "../../../../packages/threshold/src/card-kinds.ts";
 import {
@@ -7,15 +7,26 @@ import {
   isSourcedSlap,
 } from "../../../../packages/threshold/src/site-editions.ts";
 import { recipeMenu } from "../../../../packages/threshold/src/site-recipes.ts";
+import { siteResponseMs, siteTurnMs } from "../../../../packages/threshold/src/site-release.ts";
 import { EkCard, EkDialog, EkIcon, EkRoster, effectOf, title } from "./ek-visual.tsx";
-import { playFxSound } from "../game-sound.ts";
+import { EkBombStage, gained, takeoff } from "./ek-fx.tsx";
+import { CardChoice, DepthChoice, SeatChoice } from "./ek-pickers.tsx";
+import { useCardDrag, type Drop } from "./ek-drag.ts";
+import { cue } from "./ek-sound.ts";
 
 // 选牌手感：轻声 + 轻震（尊重全站音效开关）。
 function pickFeedback(selecting: boolean) {
-  let sound = true;
-  try { sound = localStorage.getItem("dp-sound") !== "0"; } catch {}
-  playFxSound(selecting ? "card_slide" : "card_place", sound);
+  cue(selecting ? "pick" : "drop");
   try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(selecting ? 12 : 6); } catch {}
+}
+
+// 这些版本里，牌堆中的炸弹猫永远比在场人数少一只（服务器测试逐步核对过），所以下一张的机会可以公开算。
+const COUNTABLE = new Set(["original", "duel", "party120", "nsfwRules", "partySlapReverse", "partySlapNoReverse", "party122Attack"]);
+function oddsOf(v: EkView) {
+  const d = v.info!;
+  if (!COUNTABLE.has(d.edition) || !d.remaining || ["danger", "recover", "reclaim"].includes(d.prompt ?? "")) return null;
+  const bombs = v.seats.length - d.removed.length - 1;
+  return { bombs, percent: Math.round(bombs / d.remaining * 100) };
 }
 
 type Fault = "offline" | "stale" | "rejected" | "timeout" | "busy";
@@ -83,6 +94,10 @@ const publicNotes: Record<string, string> = {
   armChoose: "决定交换或保留",
   reclaim: "从弃牌中取一张",
 };
+const replyKey = (v: EkView) => {
+  const x = v.info?.reply;
+  return x ? [v.match, x.actor, x.lastActor, x.kind, x.target, x.blocked].join() : "";
+};
 const readOnlyText = (isOut: boolean, party: boolean) =>
   isOut
     ? "你已出局，仍可看公开牌桌。"
@@ -105,8 +120,10 @@ function EkCountdown({ timing }: { timing: EkView["timing"] }) {
   if (!timing) return null;
   const seconds = view.source === timing.serverAt ? view.seconds : Math.ceil(timing.left / 1000);
   return <span className="ek-turn-timer" data-testid="ek-clock" data-deadline={timing.deadline ?? "paused"}
+    data-hurry={(timing.deadline !== null && seconds <= 5) || undefined}
     data-clock={timing.kind} aria-live="off" aria-label={timing.kind === "response" ? "否决倒计时" : "代操作倒计时"}>
     {timing.deadline === null ? "已暂停" : (timing.kind === "response" ? "否决 " : "代操作 ") + seconds + " 秒"}
+    {timing.deadline !== null && <i key={timing.deadline} style={{ "--left": timing.left / (timing.kind === "response" ? siteResponseMs : siteTurnMs), "--ms": timing.left + "ms" } as React.CSSProperties} />}
   </span>;
 }
 
@@ -116,8 +133,10 @@ export function EkTable({
   pending,
   send,
   sync,
+  line,
 }: {
   v: EkView;
+  line: string;
   connected: boolean;
   pending: boolean;
   send: (body: object, version: number) => Promise<Receipt>;
@@ -406,6 +425,72 @@ export function EkTable({
       blockedVersion.current = null;
   }, [v.version]);
 
+  // 自己刚看了牌顶：演出一结束就把看到的牌亮出来，不用再去找按钮
+  // 连着两张同名牌也要各自落一次牌
+  const pileState = useRef({ reply: "", n: 0 });
+  if (pileState.current.reply !== replyKey(v)) pileState.current = { reply: replyKey(v), n: pileState.current.n + 1 };
+  const discards = pileState.current.n;
+  const knownCount = useRef<number | null>(null);
+  const seen = hand?.known.length ?? 0;
+  useEffect(() => {
+    const before = knownCount.current;
+    knownCount.current = seen;
+    if (before === null || seen <= before) return;
+    const t = window.setTimeout(() => setOverlay("peek"), 750);
+    return () => clearTimeout(t);
+  }, [seen]);
+  // 还没轮到自己表态时就可以先按「不否决」，轮到了自动交上去
+  const [waived, setWaived] = useState("");
+  const [passed, setPassed] = useState("");
+  const reply = replyKey(v);
+  useEffect(() => {
+    if (reply && waived === reply && ownTurn && d.prompt === "response" && interactive) {
+      setWaived("");
+      void submit("不否决", { op: "pass" });
+    }
+  }, [v.version, waived, interactive]);
+  // 新到手的牌角上标「新」，轮到下一步操作前一直亮着
+  const lastCards = useRef(cards);
+  const [fresh, setFresh] = useState<number[]>([]);
+  useLayoutEffect(() => {
+    const before = lastCards.current;
+    lastCards.current = cards;
+    if (before.join() !== cards.join()) setFresh(cards.length > before.length ? gained(before, cards) : []);
+  }, [v.version]);
+  const [over, setOver] = useState<Drop | null>(null);
+  const [dropped, setDropped] = useState<{ version: number } | null>(null);
+  const drag = useCardDrag({
+    enabled: (i) => interactive && canSelectCard(cards[i]),
+    over: setOver,
+    start: (i) => {
+      cue("pick");
+      setLatest(null);
+      setSelectionTip(null);
+      if (picks.includes(i)) return;
+      // 拖一张猫牌时，自动带上另一张同名的
+      const c = cards[i];
+      const twin = ordinary && !blind && isOrdinaryCat(c) ? cards.findIndex((x, j) => x === c && j !== i) : -1;
+      setSelected({ version: v.version, indices: twin >= 0 ? [i, twin] : [i] });
+    },
+    drop: (to, _i, box) => {
+      if (to.seat === null && !to.table) return false;
+      takeoff.box = box;
+      if (to.seat !== null && targetable.some(({ id }) => id === to.seat)) setTargets({ target: to.seat });
+      setDropped({ version: v.version });
+      return true;
+    },
+  });
+  // 松手后按当前选牌走同一个「打出」；还缺目标或牌名时停在选中状态，提示下一步
+  useEffect(() => {
+    if (!dropped) return;
+    setDropped(null);
+    if (dropped.version !== v.version) return;
+    if ((d.prompt === "give" || d.prompt === "garbage") && picks.length === 1)
+      void submit(d.prompt === "give" ? "交牌" : "归回暗牌", { op: d.prompt === "give" ? "give" : "contribute", index: picks[0] });
+    else if (playable && (ordinary || nowSelected)) ordinaryPlay();
+    else { takeoff.box = null; cue(targetNeeded || requestNeeded ? "drop" : "deny"); }
+  }, [dropped]);
+
   function choose(i: number) {
     if (!interactive || inFlight.current || !canSelectCard(cards[i])) return;
     pickFeedback(!picks.includes(i));
@@ -445,20 +530,27 @@ export function EkTable({
     )
       return;
     const command = { label, body, version: at };
+    const lead = Array.isArray(body.indices) ? body.indices[0] : body.index;
+    if (!takeoff.box && typeof lead === "number")
+      takeoff.box = document.querySelector(`.ek-room [data-hand="${lead}"]`)?.getBoundingClientRect() ?? null;
     inFlight.current = true;
     setSending(command);
     setLatest(null);
     try {
       const result = await send({ type: "ACT", input: body }, at);
       if (result.ok) {
+        if (body.op === "pass") setPassed(replyKey(v));
         setSelected({ version: -1, indices: [] });
         setSelectionTip(null);
         setLatest({ command, success: true });
       } else {
+        takeoff.box = null;
+        cue("deny");
         if (result.kind === "timeout") blockedVersion.current = at;
         setLatest({ command, fault: result });
       }
     } finally {
+      takeoff.box = null;
       inFlight.current = false;
       setSending(null);
     }
@@ -475,6 +567,8 @@ export function EkTable({
     setLatest(null);
     setChoice({ at: v.version, target: dest, name: requested, ...values });
   };
+  const playable =
+    !!(selectedAction || validCombo || canBlindPlay || fiveDistinct) && !targetNeeded && !requestNeeded;
   const ordinaryPlay = () => {
     if (canBlindPlay) {
       void submit("盲选出牌", { op: "play", index: picks[0] });
@@ -544,7 +638,7 @@ export function EkTable({
     if (selectionTip?.at === v.version)
       return { tone: "fail", head: "已选满", description: selectionTip.text };
     if (
-      latest?.success &&
+      latest?.success && d.prompt !== "response" &&
       v.version <= latest.command.version + 1 &&
       !picks.length
     )
@@ -565,13 +659,13 @@ export function EkTable({
       return {
         tone:
           ownTurn || canReplyWithBlock || canReplyWithClone ? "ready" : "wait",
-        head: ownTurn ? "轮到你回应" : `等待 ${publicActor || "其他人"} 回应`,
+        head: d.reply?.lastActor === v.me ? "等大家决定要不要否决" : ownTurn ? "轮到你表态" : "这张牌要不要否决？",
         description:
           canReplyWithBlock || canReplyWithClone
-            ? "可以使用手中的否决；普通出牌和摸牌暂停。"
+            ? "要拦下这张牌吗？手里有「否决」。"
             : ownTurn
-              ? "不响应即可把机会交给下一位。"
-              : "等回应完成后再继续普通回合。",
+              ? "手里没有「否决」，点「不否决」继续。"
+              : d.reply?.lastActor === v.me ? "没人否决就会生效。" : "手里没有「否决」，可以先点「这张不否决」。",
       };
     if (d.prompt && ownTurn) {
       if (d.prompt === "danger")
@@ -777,13 +871,26 @@ export function EkTable({
       };
     return {
       tone: "hint",
-      head: "先选牌，也可以直接摸牌",
-      description: "点手牌看效果，点「打出」使用；最后点「摸牌并结束」。不懂点右上「怎么玩」。",
+      head: "出牌，或直接摸牌",
+      description: "点一张牌看效果，或直接往上拖出去；不想出就点牌堆摸牌结束回合。",
     };
   }
+  // 还有几个人轮到我：按现在的方向数在场的人
+  const waits = (() => {
+    if (out || v.me < 0 || v.turn === null || v.turn === v.me) return 0;
+    let n = 0;
+    for (let i = v.turn, k = 0; i !== v.me && k < v.seats.length; k++, i = (i + d.direction + v.seats.length) % v.seats.length)
+      if (!d.removed.includes(i)) n++;
+    return n;
+  })();
+  const resting = !!hand && !out && !ownTurn && !nowSelected && !canInterruptReorder &&
+    (d.prompt === "response" ? d.reply?.lastActor === v.me || passed === replyKey(v) : true);
   const notice = feedback();
   const commit = (
     <div className="ek-commit">
+      {resting && (
+        <p className="ek-resting">{waits === 1 ? "下一个就轮到你" : waits > 1 ? `再过 ${waits} 个人轮到你` : "等这一步结束"}</p>
+      )}
       {ordinary && (
         <>
           <button
@@ -808,10 +915,7 @@ export function EkTable({
             }
             type="button"
             disabled={
-              !interactive ||
-              !(selectedAction || validCombo || canBlindPlay || fiveDistinct) ||
-              targetNeeded ||
-              requestNeeded
+              !interactive || !playable
             }
             aria-describedby="ek-turn-feedback"
             onClick={ordinaryPlay}
@@ -826,7 +930,7 @@ export function EkTable({
                   : validCombo
                     ? "打出同名组合"
                     : selectedAction && one
-                      ? `打出「${title(one)}」`
+                      ? dest >= 0 && hasTarget ? `对${v.seats[dest]!.name}打出「${title(one)}」` : `打出「${title(one)}」`
                       : "打出选牌"}
           </button>
         </>
@@ -861,9 +965,15 @@ export function EkTable({
               type="button"
               disabled={!interactive}
               aria-describedby="ek-turn-feedback"
-              onClick={() => void submit("不响应", { op: "pass" })}
+              onClick={() => void submit("不否决", { op: "pass" })}
             >
-              不响应
+              不否决
+            </button>
+          )}
+          {!ownTurn && !out && v.me >= 0 && d.reply?.lastActor !== v.me && passed !== reply && (
+            <button className="ek-action" type="button" disabled={!interactive || waived === reply}
+              onClick={() => { cue("drop"); setWaived(reply); }}>
+              {waived === reply ? "已选不否决" : "这张不否决"}
             </button>
           )}
           {canReplyWithBlock && (
@@ -1007,25 +1117,8 @@ export function EkTable({
       )}
       {choosingDiscard && (
         <>
-          <label className="ek-inline-label">
-            从弃牌中挑一张
-            <select
-              aria-label="弃牌选择"
-              disabled={!interactive}
-              value={pickDiscard}
-              onChange={(e) => {
-                setLatest(null);
-                setDiscardChoice({ at: v.version, card: e.target.value });
-              }}
-            >
-              <option value="">选一张弃牌</option>
-              {discardOptions.map((c) => (
-                <option key={c} value={c}>
-                  {title(c)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CardChoice label="弃牌选择" hint="从弃牌里挑一张拿回来" cards={discardOptions} value={pickDiscard} disabled={!interactive}
+            onPick={(card) => { setLatest(null); setDiscardChoice({ at: v.version, card }); }} />
           <button
             type="button"
             className="ek-action ek-primary"
@@ -1084,28 +1177,8 @@ export function EkTable({
       )}
       {inserting && ownTurn && (
         <>
-          <label className="ek-inline-label">
-            放回位置
-            <select
-              aria-label="放回位置"
-              value={depth}
-              disabled={!interactive}
-              onChange={(e) => {
-                setLatest(null);
-                setPosition({ at: v.version, depth: Number(e.target.value) });
-              }}
-            >
-              {Array.from({ length: d.remaining + 1 }, (_, i) => (
-                <option key={i} value={i}>
-                  {i === 0
-                    ? "牌顶"
-                    : i === d.remaining
-                      ? "牌底"
-                      : `从顶数第 ${i + 1} 张`}
-                </option>
-              ))}
-            </select>
-          </label>
+          <DepthChoice remaining={d.remaining} value={depth} disabled={!interactive}
+            onPick={(n) => { setLatest(null); setPosition({ at: v.version, depth: n }); }} />
           <button
             className="ek-action ek-primary"
             type="button"
@@ -1165,6 +1238,11 @@ export function EkTable({
       )}
     </div>
   );
+  const choosingTarget = ((ordinary || nowSelected) && expectedTarget) || choosingRevival || (choosingBlindTarget && ownTurn);
+  const odds = oddsOf(v);
+  const nextCard = !blind && !arrangeHere ? hand?.known[0] : undefined;
+  const pairAt = ordinary && !blind && one && isOrdinaryCat(one) ? cards.findIndex((c, i) => c === one && i !== picks[0]) : -1;
+  const mayTapDeck = ordinary && interactive && !picks.length;
   return (
     <div
       className={`ek-play-layout ${!hand ? "ek-readonly-layout" : ""}`}
@@ -1176,21 +1254,12 @@ export function EkTable({
         data-edition={d.edition}
         data-prompt={d.prompt ?? "turn"}
       >
-        <EkRoster view={v} table />
+        <EkRoster view={v} table
+          targets={choosingTarget && interactive ? targetable.map(({ id }) => id) : undefined}
+          picked={dest} hovered={over?.seat ?? undefined} onPick={(target) => { cue("pick"); setTargets({ target }); }} />
         <div className="ek-public-note">
           <p>
-            {d.reply ? (
-              <>
-                <b>{v.seats[d.reply.actor]?.name ?? "玩家"}</b> 打出{" "}
-                <strong>{title(d.reply.kind)}</strong>
-                {d.reply.target != null && (
-                  <span> → {v.seats[d.reply.target]?.name}</span>
-                )}
-                {d.reply.blocked && <span> · 已被否决</span>}
-              </>
-            ) : (
-              d.event
-            )}
+            {line}
           </p>
         </div>
         {goodEdition && (
@@ -1231,20 +1300,32 @@ export function EkTable({
             ))}
           </div>
         )}
-        <div className="ek-piles">
+        <div className="ek-piles" data-dim={d.prompt === "danger" || undefined} data-drop={(over?.table && over.seat === null) || undefined}>
           <figure className="ek-pile">
-            <div className="ek-deck-stack">
+            <div className="ek-deck-stack" data-ready={mayTapDeck || undefined}
+              style={{ "--thick": Math.min(1, d.remaining / 36) } as React.CSSProperties}>
               <EkCard
                 card={d.visibleTop === "implodeUp" ? "implodeUp" : "back"}
                 label={
                   d.visibleTop === "implodeUp" ? "翻明内爆在牌顶" : "摸牌堆背面"
                 }
               />
+              {mayTapDeck && (
+                <button type="button" className="ek-deck-tap" aria-label="点牌堆，摸牌结束回合"
+                  onClick={() => void submit("摸牌", { op: "draw" })}><span>点我摸牌</span></button>
+              )}
             </div>
             <figcaption>
               牌堆 <b>{d.remaining}</b> 张
               {d.visibleTop === "implodeUp" && (
                 <small className="ek-exposed-tag">内爆已翻明</small>
+              )}
+              {nextCard ? (
+                <small className="ek-odds" data-hot={["hazard", "implodeUp"].includes(nextCard) || undefined}>你知道下一张：{title(nextCard)}</small>
+              ) : odds && (
+                <small className="ek-odds" data-hot={odds.percent >= 30 || undefined}>
+                  {odds.percent >= 100 ? "下一张必是炸弹" : `内有 ${odds.bombs} 只炸弹 · ${odds.percent}%`}
+                </small>
               )}
             </figcaption>
           </figure>
@@ -1252,7 +1333,7 @@ export function EkTable({
             {d.discard ? (
               <div className="ek-discard-stack">
                 <EkCard
-                  key={d.discard}
+                  key={d.discard + discards}
                   card={d.discard}
                   label={"弃牌堆顶：" + title(d.discard)}
                 />
@@ -1266,6 +1347,7 @@ export function EkTable({
             <figcaption>弃牌堆</figcaption>
           </figure>
         </div>
+        <EkBombStage v={v} />
         <div className="ek-turn" role="status" data-waiting={!ordinary}>
           <span aria-hidden="true" />
           <div>
@@ -1304,7 +1386,7 @@ export function EkTable({
                   : "旧顺位 · 122"}
               </small>
             )}
-            {d.credits > 1 && <small>还需 {d.credits} 手</small>}
+            {d.credits > 1 && <small className="ek-credits">还要走 {d.credits} 个回合</small>}
           </div>
           <span aria-hidden="true" />
         </div>
@@ -1410,12 +1492,15 @@ export function EkTable({
                     key={i}
                     type="button"
                     data-own-click-sound=""
+                    data-hand={i}
+                    data-fresh={fresh.includes(i) || undefined}
+                    {...drag.bind(i)}
                     style={{ "--ek-i": at } as React.CSSProperties}
                     data-ek-marked={hand?.marked?.includes(i) || undefined}
                     aria-label={blind ? "暗牌 " + (i + 1) : title(cards[i])}
                     aria-pressed={picks.includes(i)}
                     disabled={!interactive || !canSelectCard(cards[i])}
-                    onClick={() => choose(i)}
+                    onClick={() => { if (!drag.swallow()) choose(i); }}
                   >
                     <EkCard card={cards[i]} />
                     <span
@@ -1427,6 +1512,7 @@ export function EkTable({
                     {largeHand && cards[i] !== "hidden" && effectOf(cards[i]) && (
                       <span className="ek-card-effect" aria-hidden="true">{effectOf(cards[i])}</span>
                     )}
+                    {fresh.includes(i) && <span className="ek-new" aria-hidden="true">新</span>}
                     <span className="ek-tick" aria-hidden="true">
                       ✓
                     </span>
@@ -1529,77 +1615,27 @@ export function EkTable({
               </div>
               <EkCountdown timing={v.timing} />
             </div>
+            {pairAt >= 0 && (
+              <button type="button" className="ek-action ek-pair" disabled={!interactive}
+                onClick={() => { cue("pick"); setSelected({ version: v.version, indices: [...picks, pairAt] }); }}>
+                再选上另一张「{title(one!)}」，凑成一对
+              </button>
+            )}
             {hasSelectedGod && (
-              <label className="ek-inline-label">
-                模拟
-                <select
-                  aria-label="神猫模拟牌名"
-                  value={mimic ?? ""}
-                  disabled={!interactive}
-                  onChange={(e) => {
-                    setLatest(null);
-                    setMimicChoice({ at: v.version, title: e.target.value });
-                  }}
-                >
-                  <option value="">先选牌名</option>
-                  {mimicTitles
-                    .filter(
-                      (c) =>
-                        chosen.length > 1 || Object.hasOwn(descriptions, c),
-                    )
-                    .map((c) => (
-                      <option value={c} key={c}>
-                        {title(c)}
-                      </option>
-                    ))}
-                </select>
-              </label>
+              <CardChoice label="神猫模拟牌名" hint="神猫要当哪张牌用？" value={mimic ?? ""} disabled={!interactive}
+                cards={mimicTitles.filter((c) => chosen.length > 1 || Object.hasOwn(descriptions, c))}
+                onPick={(card) => { setLatest(null); setMimicChoice({ at: v.version, title: card }); }} />
             )}
             {(((ordinary || nowSelected) && expectedTarget) ||
               choosingRevival ||
               (choosingBlindTarget && ownTurn)) && (
               <div className="ek-targets">
-                <label className="ek-inline-label">
-                  {targetDead ? "退场者" : "目标"}
-                  <select
-                    aria-label={
-                      choosingRevival
-                        ? "复归目标"
-                        : targetDead
-                          ? "退场者"
-                          : "目标"
-                    }
-                    value={dest}
-                    disabled={!interactive}
-                    onChange={(e) =>
-                      setTargets({ target: Number(e.target.value) })
-                    }
-                  >
-                    <option value={-1}>选择玩家</option>
-                    {targetable.map(({ id, seat }) => (
-                      <option key={seat.id} value={id}>
-                        {seat.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <SeatChoice label={choosingRevival ? "复归目标" : targetDead ? "退场者" : "目标"} view={v}
+                  ids={targetable.map(({ id }) => id)} value={dest} disabled={!interactive}
+                  onPick={(target) => setTargets({ target })} />
                 {validCombo && picks.length === 3 && (
-                  <label className="ek-inline-label">
-                    指定牌
-                    <select
-                      aria-label="指定牌"
-                      value={requested}
-                      disabled={!interactive}
-                      onChange={(e) => setTargets({ name: e.target.value })}
-                    >
-                      <option value="">选择牌名</option>
-                      {d.catalog.map((c) => (
-                        <option key={c} value={c}>
-                          {title(c)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <CardChoice label="指定牌" hint="点名要哪张？" cards={d.catalog} value={requested} disabled={!interactive}
+                    onPick={(name) => setTargets({ name })} />
                 )}
               </div>
             )}
@@ -1654,14 +1690,14 @@ export function EkTable({
           label={arrangeHere ? "私下重排牌顶" : "仅你可见的牌顶"}
           onClose={() => setOverlay(null)}
         >
-          <p>前面的牌更靠近牌顶，其他玩家看不见这个面板。</p>
-          <ol className="ek-private-list" data-testid="ek-known">
+          <p>{arrangeHere ? "最左边会最先被摸到，用箭头换位置。" : "最左边会最先被摸到。"}别人看不见这里。</p>
+          <ol className="ek-private-list" data-sort={arrangeHere || undefined} data-testid="ek-known">
             {order.map((key, i) => (
-              <li key={key}>
+              <li key={key} style={{ "--d": i * 0.1 + "s" } as React.CSSProperties}>
                 <EkCard card={hand.known[key]} label={title(hand.known[key])} />
                 <div>
                   <b>
-                    {i + 1}. {title(hand.known[key])}
+                    {i === 0 ? "下一张" : `第 ${i + 1} 张`} · {title(hand.known[key])}
                   </b>
                   {arrangeHere && (
                     <div className="ek-row">
@@ -1677,9 +1713,11 @@ export function EkTable({
                             [next[i + dx], next[i]] = [next[i], next[i + dx]];
                             setArrangement({ at: v.version, order: next });
                             setLatest(null);
+                            cue("pick");
                           }}
                         >
-                          {dx < 0 ? "前移" : "后移"}
+                          <span aria-hidden="true">{dx < 0 ? "◀" : "▶"}</span>
+                          <span className="ek-sr">{dx < 0 ? "前移" : "后移"}</span>
                         </button>
                       ))}
                     </div>
@@ -1700,6 +1738,9 @@ export function EkTable({
             >
               确认顺序
             </button>
+          )}
+          {!arrangeHere && (
+            <button type="button" className="ek-action ek-primary" onClick={() => setOverlay(null)}>记住了</button>
           )}
         </EkDialog>
       )}
