@@ -292,3 +292,122 @@
   .sd-game .sd-me { padding-block: 3px; }
   .sd-game .gm-dock { padding-block: 1px calc(3px + env(safe-area-inset-bottom)); }
 }
+
+/* =====================================================================
+   牌桌翻新（2026-12-22）：三端铺满。公共部分在 gm/splendor.css 末尾。
+   ===================================================================== */
+/* 牌背：之前只有底色，图没有显示出来 */
+.sd-game .gm-back-art, .gm-modal .gm-back-art, .gm-fly .gm-back-art { position: absolute; inset: 0; background: center / cover no-repeat; }
+.sd-world .gm-card.back > b { position: relative; z-index: 1; font-size: 15px; color: #fff4c8; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+
+/* 一张牌宽 --cw：按整块金字塔的宽高取小的，三排靠拢 */
+.sd-game .sd-pyr { container-type: size; display: flex; flex-direction: column; justify-content: center; gap: var(--rg); --rg: clamp(4px, .7dvh, 12px); --cg: 5px; }
+.sd-game .sd-row { container-type: normal; flex: none; height: auto; gap: var(--cg);
+  --cw: min((100cqw - 5 * var(--cg)) / 5.52, (100cqh - 2 * var(--rg)) / 3 * 63 / 88); }
+.sd-game .sd-row .gm-card { width: var(--cw); }
+.sd-game .sd-row .gm-card.back { width: calc(var(--cw) * .52); margin-right: 0; }
+.sd-game .sd-royals { margin-left: 0; gap: calc(var(--cw) * .05); width: calc(var(--cw) * 1.4); grid-template-columns: 1fr 1fr; }
+.sd-game .sd-royals .sd-royal.s { width: 100%; border-radius: max(6px, calc(var(--cw) * .07)); container-type: inline-size; }
+.sd-game .sd-royals .sd-royal.s .gm-pts { font-size: max(12px, 30cqi); }
+.sd-game .sd-royals .sd-royal.s .sd-ab i { width: max(13px, 28cqi); height: max(13px, 28cqi); font-size: max(8px, 17cqi); }
+
+/* 棋盘：金字塔按宽度摆满后，剩下的高度都给棋盘 */
+.sd-game .sd-board { --cell: max(7.5cqh, min(56px, (100cqw - 100px) / 5, (100cqh - ((100cqw - 25px) / 5.52 * 88 / 63) * 3 - 46px) / 5)); }
+.sd-game .sd-board { box-shadow: 0 0 0 1px rgba(232, 194, 90, .5), 0 0 0 4px #2a130b, 0 0 0 5px rgba(232, 194, 90, .3), 0 10px 24px rgba(0, 0, 0, .5); }
+.sd-game .sd-boardwrap { padding: 4px 0 5px; gap: 14px; }
+.sd-game .sd-cell .sd-tok { width: 94%; height: 94%; }
+.sd-game .gm-me-cols { --units: 6.3; --tail: .65fr; grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, .65fr)) !important; }
+.sd-game .gm-me-cols.cf { --units: 6.95; grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(3, minmax(0, .65fr)) !important; }
+.sd-game .sd-colpts { font-size: 10px; }
+
+/* 底图最外圈有一线浅边，放大一点点裁掉 */
+.sd-game .sd-board { background-size: 102.6%; }
+
+/* 选中的一条线：筹码抬起、泛光 */
+.sd-game .sd-cell.on { box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(241, 207, 110, .75); }
+@media (hover: hover) and (pointer: fine) { .sd-game .sd-cell:not(:disabled):hover .sd-tok { transform: translateY(-3px) scale(1.05); } }
+
+/* 手机竖屏：选筹码时提示行让位给按钮，棋盘不会忽大忽小 */
+@media (max-width: 649px) and (min-height: 741px) {
+  .sd-game .gm-status { min-height: 42px; }
+  .sd-game .gm-dock.picking { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; }
+  .sd-game .gm-dock.picking > .gm-me { grid-column: 1 / -1; }
+  .sd-game .gm-dock.picking > .gm-actions { grid-area: 2 / 1; }
+  .sd-game .gm-dock.picking > .gm-status { grid-area: 2 / 2; }
+  .sd-game .gm-dock.picking > .gm-status > :not(.gm-clock) { display: none; }
+  .sd-game .gm-dock.picking .gm-btn { min-height: 42px; padding: 2px 10px; font-size: 14px; line-height: 1.2; }
+}
+
+/* 平板竖屏 */
+@media (min-width: 650px) and (min-height: 601px) {
+  .sd-game .sd-pyr { --cg: 12px; --rg: 12px; }
+  .sd-game .sd-board { --board-gap: 6px; --board-pad: 12px; --cell: max(7.2cqh, min(92px, (100cqh - ((100cqw - 60px) / 5.52 * 88 / 63) * 3 - 90px) / 5)); border-radius: 18px; }
+  .sd-game.cf .sd-board { --board-gap: 6px; --board-pad: 12px; --cell: 6.2cqh; }
+  .sd-game .sd-boardwrap { gap: 22px; }
+  .sd-game .sd-side { width: 132px; gap: 12px; }
+  .sd-game .sd-bag { padding: 10px; gap: 8px; border-radius: 14px; }
+  .sd-game .sd-bag-ico { width: 40px; height: 44px; }
+  .sd-game .sd-bag b { font-size: 24px; }
+  .sd-game .sd-supply { min-height: 50px; border-radius: 14px; }
+  .sd-game .sd-supply .sd-scroll { width: 34px !important; height: 34px !important; }
+  .sd-game .sd-supply small { font-size: 13px; }
+  .sd-game .sd-side-btn { font-size: 21px; gap: 4px; border-radius: 14px; }
+  .sd-game .sd-side-btn small { font-size: 13px; }
+  .sd-world .sd-game .gm-card.back > b { font-size: 24px; }
+  .sd-card .sd-bonus .gm-gem { width: min(24cqi, 40px); height: min(24cqi, 40px); }
+  .sd-card .sd-wild { width: min(22cqi, 36px); height: min(22cqi, 36px); }
+  .sd-card.m .sd-crown i { width: min(22cqi, 34px); height: min(17cqi, 26px); }
+  .sd-card.m .sd-ab i { width: min(24cqi, 38px); height: min(24cqi, 38px); font-size: min(15cqi, 24px); }
+  .sd-game .sd-stats { gap: 18px; }
+  .sd-game .sd-crowns-n { font-size: 20px; }
+  .sd-game .sd-crowns-n small { font-size: 13px; }
+  .sd-game .sd-best { font-size: 14px; }
+  .sd-game .sd-best > * { font-size: 18px; }
+  .sd-game .sd-stats .sd-scroll, .sd-game .gm-me-head .sd-scroll { width: 28px !important; height: 28px !important; }
+  .sd-game .sd-opp-meta { font-size: 14px; }
+  .sd-game .gm-me-nobles .sd-royal.s { width: 40px; }
+  .sd-game .sd-priv-btn { min-height: 40px; font-size: 16px; }
+  .sd-game .sd-colpts { font-size: 12px; top: -12px; }
+  .sd-game .sd-me-cols:has(.sd-colpts) { padding-top: 10px; }
+  .sd-game .sd-cfrow { gap: 10px; }
+  .sd-game.cf .sd-cf.m { height: 74px; max-width: 200px; padding: 8px 10px; border-radius: 12px; }
+  .sd-game.cf .sd-cf.m .sd-cf-name { font-size: 17px; }
+  .sd-game.cf .sd-cf.m .sd-cf-cost i { width: 24px; height: 24px; font-size: 15px; }
+  .sd-game .sd-cf.m .sd-crown i { width: 20px; height: 15px; }
+  .sd-game .sd-cfdeck { width: 66px; }
+  .sd-game .sd-cfdeck b { font-size: 13px; }
+  .sd-game .sd-cfdeck small { font-size: 20px; }
+  .sd-game .sd-mycf { min-height: 38px; font-size: 14px; }
+  .sd-game .gm-dock.picking { display: flex; }
+}
+/* 横向的平板和电脑：左边整块金字塔，右边对手、棋盘、自己 */
+@media (min-width: 900px) and (min-height: 601px) and (min-aspect-ratio: 5/4) {
+  .sd-game.gm-game { --rail: clamp(390px, 33vw, 580px); grid-template-columns: minmax(0, 1fr) var(--rail); grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  .sd-game > .gm-top { grid-area: 1 / 2; }
+  .sd-game > .sd-opp { grid-area: 2 / 2; }
+  .sd-game > .sd-mid { display: contents; }
+  .sd-game .sd-table { grid-area: 1 / 1 / 6 / 2; gap: 14px; }
+  .sd-game .sd-pyr { --cg: clamp(9px, 1vw, 18px); --rg: clamp(9px, 1.5vh, 18px); }
+  .sd-game .sd-boardwrap { grid-area: 3 / 2; gap: 14px; }
+  .sd-game > .gm-feed { grid-area: 4 / 2; }
+  .sd-game > .gm-dock { grid-area: 5 / 2; align-self: end; }
+  .sd-game .sd-board, .sd-game.cf .sd-board { --board-gap: 5px; --board-pad: 10px; --cell: min((var(--rail) - 165px) / 5, (100dvh - 440px) / 5); }
+  .sd-game .sd-side, .sd-game.cf .sd-side { width: 104px; }
+  .sd-game .sd-side-btn { font-size: 19px; }
+  .sd-game .gm-opp { padding: 8px 14px; }
+  .sd-game .gm-mini s { height: 19px; line-height: 19px; }
+  .sd-game .gm-mini u { height: 19px; line-height: 19px; min-width: 19px; }
+  .sd-game .gm-me { gap: 8px; padding: 9px 14px; }
+  .sd-game .gm-me-reserved .gm-card { width: 48px; }
+  .sd-game .gm-me-reserved .gm-cost { --coin: 13px; }
+}
+@media (min-width: 1200px) and (min-height: 940px) and (min-aspect-ratio: 5/4) {
+  .sd-game .gm-me-piles { height: 104px; grid-template-columns: repeat(5, minmax(0, 1fr)) 1.3fr; }
+  .sd-game .gm-me-piles > span { margin-right: 10px; }
+}
+@media (min-width: 1200px) and (max-height: 939px) { .sd-game .gm-me-piles { display: none; } }
+/* 手机横屏 */
+@media (min-width: 650px) and (max-height: 600px) {
+  .sd-game.gm-game { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sd-game .sd-boardwrap { padding: 0; }
+}

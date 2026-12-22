@@ -11,14 +11,24 @@ export interface TableShot {
   seats: Map<string, DOMRect>;
   decks: Map<string, DOMRect>;
 }
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** 元素在排版里的位置。正在翻入的牌会被旋转压扁，量出来只有一条缝，所以有动画时按排版算 */
+function restRect(el: HTMLElement): DOMRect {
+  const p = el.offsetParent as HTMLElement | null;
+  if (!p || !el.getAnimations?.().length) return el.getBoundingClientRect();
+  const r = p.getBoundingClientRect();
+  return new DOMRect(r.left + p.clientLeft + el.offsetLeft - p.scrollLeft, r.top + p.clientTop + el.offsetTop - p.scrollTop, el.offsetWidth, el.offsetHeight);
+}
+/** 以某处为中心、边长 size 的方框：从别人的信息条里飞出筹码时用，免得筹码被拉成一整条那么大 */
+export const chipBox = (r: DOMRect, size = 32) => (Math.max(r.width, r.height) <= size * 1.5 && r.width > 14 ? r : new DOMRect(r.left + r.width / 2 - size / 2, r.top + r.height / 2 - size / 2, size, size));
 
 export function snapshotTable(root: HTMLElement): TableShot {
   const grab = (sel: string, key: string) => {
     const m = new Map<string, Shot>();
     for (const el of Array.from(root.querySelectorAll<HTMLElement>(sel))) {
       const k = el.dataset[key];
-      if (k !== undefined && !m.has(k)) m.set(k, { rect: el.getBoundingClientRect(), html: el.outerHTML });
+      if (k !== undefined && !m.has(k)) m.set(k, { rect: restRect(el), html: el.outerHTML });
     }
     return m;
   };
@@ -49,7 +59,7 @@ export function snapshotBank(root: HTMLElement): Map<string, Shot> {
 }
 
 let layer: HTMLDivElement | null = null;
-function fxLayer() {
+export function fxLayer() {
   if (!layer || !layer.isConnected) {
     layer = document.createElement("div");
     layer.className = "gm-fx-layer";
@@ -57,37 +67,99 @@ function fxLayer() {
   }
   return layer;
 }
-const center = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+export const center = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 
+/** 从 a 到 b 的弧线：沿二次曲线取样，途中 lift 是中段额外放大的倍数 */
+function arcFrames(dx: number, dy: number, arc: number, s: number, spin: number, lift: number, endOpacity: number): Keyframe[] {
+  const N = 12;
+  return Array.from({ length: N + 1 }, (_, i) => {
+    const t = i / N;
+    const up = 4 * t * (1 - t);
+    const k = (1 + (s - 1) * t) * (1 + (lift - 1) * up);
+    return {
+      transform: `translate(${(dx * t).toFixed(1)}px, ${(dy * t - arc * up).toFixed(1)}px) scale(${k.toFixed(3)}) rotate(${(spin * t).toFixed(1)}deg)`,
+      opacity: t < 0.8 ? 1 : 1 - (1 - endOpacity) * ((t - 0.8) / 0.2),
+      offset: t,
+    };
+  });
+}
+
+export interface FlyOpts {
+  delay?: number; ms?: number; arc?: number; scaleTo?: number; spin?: number; fade?: boolean;
+  /** 拖尾：后面跟两个淡影 */
+  trail?: boolean;
+  /** 中段放大倍数（拿起来的感觉） */
+  lift?: number;
+  onLand?: () => void;
+}
 /** 把一份外观从 from 飞到 to；arc=弧线高度；scaleTo=落地时缩放 */
-export function fly(html: string, from: DOMRect, to: DOMRect, opts: { delay?: number; ms?: number; arc?: number; scaleTo?: number; spin?: number; fade?: boolean; onLand?: () => void } = {}) {
+export function fly(html: string, from: DOMRect, to: DOMRect, opts: FlyOpts = {}) {
   if (reduced() || !from.width || !to.width) { opts.onLand?.(); return; }
-  const box = document.createElement("div");
-  box.className = "gm-fly";
-  box.innerHTML = html;
-  const el = box.firstElementChild as HTMLElement | null;
-  if (!el) return;
-  Object.assign(box.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
-  el.style.width = "100%";
-  el.style.height = "100%";
-  el.classList.remove("flash", "dim", "tap");
-  fxLayer().appendChild(box);
   const a = center(from), b = center(to);
   const dx = b.x - a.x, dy = b.y - a.y;
   const s = opts.scaleTo ?? Math.max(0.25, Math.min(1.2, to.width / from.width));
-  const arc = opts.arc ?? Math.min(90, Math.hypot(dx, dy) * 0.25);
-  const spin = opts.spin ?? 0;
-  const ms = opts.ms ?? 560;
-  const anim = box.animate(
-    [
-      { transform: "translate(0,0) scale(1) rotate(0deg)", opacity: 1, offset: 0 },
-      { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - arc}px) scale(${(1 + s) / 2 * 1.08}) rotate(${spin / 2}deg)`, opacity: 1, offset: 0.5 },
-      { transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(${spin}deg)`, opacity: opts.fade === false ? 1 : 0.15, offset: 1 },
-    ],
-    { duration: ms, delay: opts.delay ?? 0, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" },
+  const frames = arcFrames(dx, dy, opts.arc ?? Math.min(110, Math.hypot(dx, dy) * 0.25), s, opts.spin ?? 0, opts.lift ?? 1.12, opts.fade === false ? 1 : 0.15);
+  const make = (ghost: number) => {
+    const box = document.createElement("div");
+    box.className = "gm-fly" + (ghost ? " ghost" : "");
+    box.innerHTML = html;
+    const el = box.firstElementChild as HTMLElement | null;
+    if (!el) return null;
+    Object.assign(box.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
+    el.style.width = "100%";
+    el.style.height = "100%";
+    el.classList.remove("flash", "dim", "tap", "can");
+    if (ghost) el.style.opacity = String(0.36 / ghost);
+    fxLayer().appendChild(box);
+    return box.animate(frames, { duration: opts.ms ?? 560, delay: (opts.delay ?? 0) + ghost * 34, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" });
+  };
+  const drop = (anim: Animation | null, done?: () => void) => {
+    if (!anim) { done?.(); return; }
+    const box = (anim.effect as KeyframeEffect).target as HTMLElement;
+    anim.onfinish = anim.oncancel = () => { box.remove(); done?.(); };
+  };
+  if (opts.trail) { drop(make(2)); drop(make(1)); }
+  drop(make(0), opts.onLand);
+}
+
+/**
+ * 买下一张牌：先从桌上拿起、放大到桌子中间，一道光扫过牌面，再落进自己的区域。
+ * 返回整段时长，给后面的动画排队用。
+ */
+export function flyCard(html: string, from: DOMRect, to: DOMRect, opts: { delay?: number; hero?: boolean; scaleTo?: number; onLand?: () => void } = {}): number {
+  const hero = !!opts.hero;
+  const ms = hero ? 1150 : 900;
+  if (reduced() || !from.width || !to.width) { opts.onLand?.(); return 0; }
+  const box = document.createElement("div");
+  box.className = "gm-fly gm-hero";
+  // 直接按放大后的尺寸画，再缩小起飞，放大时牌面才不糊
+  const big = Math.max(1, Math.min(hero ? 2 : 1.5, (Math.min(innerWidth * 0.46, innerHeight * 0.3, 230)) / from.width));
+  const w = from.width * big, h = from.height * big;
+  const a = center(from), b = center(to);
+  box.innerHTML = `<div class="gm-hero-in">${html}<i class="gm-hero-shine"></i></div>`;
+  const el = box.querySelector<HTMLElement>(".gm-hero-in > *");
+  if (!el) return 0;
+  el.classList.remove("flash", "dim", "tap", "can", "fort-target");
+  el.style.width = "100%";
+  el.style.height = "100%";
+  Object.assign(box.style, { left: a.x - w / 2 + "px", top: a.y - h / 2 + "px", width: w + "px", height: h + "px" });
+  fxLayer().appendChild(box);
+  // 停留点：往屏幕中间靠，但不离开原来的位置太远
+  const mx = (innerWidth / 2 - a.x) * (hero ? 0.6 : 0.3), my = (innerHeight * 0.42 - a.y) * (hero ? 0.6 : 0.3);
+  const s0 = 1 / big, s1 = opts.scaleTo ?? Math.max(0.12, (to.width / w) * 0.9);
+  const delay = opts.delay ?? 0;
+  const anim = box.animate([
+    { transform: `translate(0,0) scale(${s0})`, opacity: 1, offset: 0, easing: "cubic-bezier(.2,.9,.3,1.1)" },
+    { transform: `translate(${mx}px,${my}px) scale(1) rotate(-1.5deg)`, opacity: 1, offset: 0.34, easing: "linear" },
+    { transform: `translate(${mx}px,${my - 5}px) scale(1.02) rotate(.5deg)`, opacity: 1, offset: 0.6, easing: "cubic-bezier(.6,0,.75,.3)" },
+    { transform: `translate(${b.x - a.x}px,${b.y - a.y}px) scale(${s1}) rotate(4deg)`, opacity: 0.35, offset: 1 },
+  ], { duration: ms, delay, fill: "both" });
+  box.querySelector(".gm-hero-shine")!.animate(
+    [{ transform: "translateX(-130%) skewX(-18deg)" }, { transform: "translateX(230%) skewX(-18deg)" }],
+    { duration: 460, delay: delay + ms * 0.28, easing: "ease-in-out", fill: "both" },
   );
-  anim.onfinish = () => { box.remove(); opts.onLand?.(); };
-  anim.oncancel = () => { box.remove(); opts.onLand?.(); };
+  anim.onfinish = anim.oncancel = () => { box.remove(); opts.onLand?.(); };
+  return ms;
 }
 
 /** 落点处冒出「+3」这样的数字 */
@@ -131,11 +203,13 @@ export function dealIn(el: HTMLElement, deck: DOMRect | undefined, delay = 0) {
   const dy = deck.top + deck.height / 2 - (r.top + r.height / 2);
   el.animate(
     [
-      { transform: `translate(${dx}px, ${dy}px) rotateY(90deg) scale(.8)`, filter: "brightness(.6)" },
-      { transform: `translate(${dx * 0.35}px, ${dy * 0.35}px) rotateY(60deg) scale(.95)`, filter: "brightness(.8)", offset: 0.45 },
-      { transform: "none", filter: "none" },
+      { transform: `perspective(700px) translate(${dx}px, ${dy}px) rotateY(90deg) scale(.8)`, filter: "brightness(.6)", opacity: 0 },
+      { opacity: 1, offset: 0.06 },
+      { transform: `perspective(700px) translate(${dx * 0.35}px, ${dy * 0.35 - 10}px) rotateY(55deg) scale(1.04)`, filter: "brightness(.85)", offset: 0.45 },
+      { transform: "perspective(700px) translate(0,-2px) rotateY(-6deg) scale(1.02)", filter: "brightness(1.12)", offset: 0.82 },
+      { transform: "perspective(700px) rotateY(0deg)", filter: "none" },
     ],
-    { duration: 520, delay, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" },
+    { duration: 600, delay, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" },
   );
 }
 
