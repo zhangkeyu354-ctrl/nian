@@ -35,7 +35,7 @@ function paint(a: HTMLElement, t: Table, c: Seat) {
     const q = MINOR_PAIRS[t.ask![t.round]], top = `<div style="font-size:18px">第 ${t.round + 1} 轮，共 3 轮${mine ? `。你有 ${t.sum[c.me]} 分` : ""}</div>选人少的那边才得分`;
     if (mine && !done) go(top, q.map((k) => `${pic(MINOR[k], 78, "margin-top:7px")}<br>${k}`), (i) => i, 2, 26); else hold(a, `${heads(t, c)}<div style="padding:6px 12px 0">${q.map((k) => `${pic(MINOR[k], 64)} ${k}`).join("　")}</div>`, late);
   } else if (t.g === "kick") {
-    const by = t.seats[t.round % 2], to = t.seats[1 - t.round % 2], top = `${face(x)}<span style="font-size:32px">${t.sum[x]} 比 ${t.sum[y]}</span>${face(y)}<br>${t.round >= 6 ? "加赛，" : ""}${c.name(by)}射门，${c.name(to)}来扑${net(`char:${to}`, 50, 50, 12)}`;
+    const by = t.seats[t.round % 2], to = t.seats[1 - t.round % 2], top = `${face(x)}<span style="font-size:32px">${t.sum[x]} 比 ${t.sum[y]}</span>${face(y)}<br>${t.round >= 6 ? "加赛，" : ""}${c.name(by)}射门，${c.name(to)}来扑${net(`char:${to}`, 50, 50, 5)}`;
     if (mine && !done) go(top, D, (i) => i, 3, 24); else hold(a, `<div style="padding:10px 12px 0">${top}</div>`, late);
   } else if (t.g === "rps") {
     const l = N.map((k) => `${pic(k, 50, "margin-top:7px")}<br>${k}`), score = `${face(x)}<span style="font-size:30px">${t.sum[x]} 比 ${t.sum[y]}</span>${face(y)}`, said = (p: number) => (t.say![p] === 3 ? `${c.name(p)}什么也没说` : `${c.name(p)}说：“我出${N[t.say![p]]}”`);
