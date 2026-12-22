@@ -1,63 +1,60 @@
-// 大富翁第一张地图：70 格「目」字形。外圈 0–51 顺时针，横街 a1–a9（5→37）、b1–b9（11→31）。
+// 大富翁地图。每张地图是一条外圈加两条横街；所有地图的格子放在同一张表里，用编号前缀区分，规则按 state.map 取用。
 export type TileId = string;
-export type TileKind = "lot" | "big" | "bank" | "all" | "duel" | "fate" | "news" | "chance" | "shop" | "magic" | "lotto" | "casino";
-export interface Street { id: number; name: string; price: number; tiles: TileId[]; company: number }
-export interface Tile { id: TileId; kind: TileKind; name: string; price: number; street: number; next: TileId[]; x: number; y: number }
-
-const lots: [string, number, number, [TileId, string][]][] = [
-  ["老街", 800, 0, [["1", "豆浆铺"], ["2", "包子铺"], ["4", "杂货铺"]]],
-  ["菜市街", 1000, 0, [["5", "鱼档"], ["7", "肉铺"], ["8", "花店"]]],
-  ["渔港", 1000, 1, [["43", "码头"], ["44", "冰室"], ["46", "海鲜档"]]],
-  ["车站街", 1200, 1, [["48", "旅社"], ["50", "网吧"], ["51", "快餐店"]]],
-  ["夜市街", 1200, 0, [["a1", "烧烤摊"], ["a2", "糖水铺"], ["a4", "大排档"]]],
-  ["电玩街", 1400, 2, [["a6", "台球厅"], ["a7", "歌厅"], ["a9", "电玩城"]]],
-  ["学院路", 1500, 2, [["10", "书店"], ["11", "文具店"], ["13", "琴行"], ["15", "咖啡馆"]]],
-  ["古玩街", 1500, 1, [["38", "茶馆"], ["39", "当铺"], ["41", "戏院"]]],
-  ["温泉乡", 1800, 3, [["33", "汤屋"], ["35", "民宿"], ["36", "酒坊"]]],
-  ["步行街", 1800, 2, [["b1", "服装店"], ["b3", "甜品店"], ["b4", "影楼"]]],
-  ["美食城", 2000, 3, [["b6", "火锅店"], ["b8", "面馆"], ["b9", "烤鸭店"]]],
-  ["湖滨", 2200, 3, [["27", "游艇会"], ["28", "画廊"], ["31", "餐厅"]]],
-  ["商务区", 2500, 4, [["17", "写字楼"], ["19", "会展厅"], ["20", "电视台"]]],
-  ["金融街", 2800, 4, [["22", "银楼"], ["23", "证券行"], ["25", "摩天楼"]]],
-];
-export const STREETS: Street[] = lots.map(([name, price, company, t], id) => ({ id, name, price, company, tiles: t.map((x) => x[0]) }));
-const special: Record<string, [TileKind, string]> = {
-  "0": ["bank", "银行"], "3": ["all", "全员赛"], "18": ["all", "全员赛"], "40": ["all", "全员赛"], b5: ["all", "全员赛"],
-  "9": ["duel", "决斗"], "24": ["duel", "决斗"], "34": ["duel", "决斗"], "47": ["duel", "决斗"], a5: ["duel", "决斗"],
-  "37": ["casino", "二十一点"], "6": ["fate", "命运"], "32": ["fate", "命运"], "45": ["fate", "命运"],
-  "49": ["news", "新闻"], a8: ["news", "新闻"], "12": ["chance", "机遇"], "29": ["chance", "机遇"],
-  "16": ["shop", "百货"], "42": ["shop", "百货"], b2: ["shop", "百货"], "26": ["magic", "魔法屋"], "21": ["lotto", "乐透"],
-};
-export const BIG_PRICE = 2400;
-const big: Record<string, string> = { "14": "学院大地块", "30": "湖滨大地块", a3: "夜市大地块", b7: "美食大地块" };
-export const RING: TileId[] = Array.from({ length: 52 }, (_, i) => String(i));
-const A = Array.from({ length: 9 }, (_, i) => `a${i + 1}`), B = Array.from({ length: 9 }, (_, i) => `b${i + 1}`);
-/** 平面示意坐标（0–100 宽，0–150 高），只给试玩版画图用。 */
-const pos = (id: TileId): [number, number] => {
-  const n = Number(id);
-  const L = 6, R = 94, T = 6, Bm = 144;
-  if (id[0] === "a") return [L + (R - L) * Number(id.slice(1)) / 10, 96];
-  if (id[0] === "b") return [L + (R - L) * Number(id.slice(1)) / 10, 50];
-  if (n <= 5) return [L, Bm - (Bm - 96) * n / 5];
-  if (n <= 11) return [L, 96 - 46 * (n - 5) / 6];
-  if (n <= 16) return [L, 50 - (50 - T) * (n - 11) / 5];
-  if (n <= 26) return [L + (R - L) * (n - 16) / 10, T];
-  if (n <= 31) return [R, T + (50 - T) * (n - 26) / 5];
-  if (n <= 37) return [R, 50 + 46 * (n - 31) / 6];
-  if (n <= 42) return [R, 96 + (Bm - 96) * (n - 37) / 5];
-  return [R - (R - L) * (n - 42) / 10, Bm];
-};
-export const TILES: Record<TileId, Tile> = {};
-for (const id of [...RING, ...A, ...B]) {
-  const [x, y] = pos(id);
-  const st = STREETS.find((s) => s.tiles.includes(id));
-  const n = Number(id);
-  const next = id[0] === "a" ? [id === "a9" ? "37" : `a${Number(id[1]) + 1}`] : id[0] === "b" ? [id === "b9" ? "31" : `b${Number(id[1]) + 1}`]
-    : id === "5" ? ["6", "a1"] : id === "11" ? ["12", "b1"] : [String((n + 1) % 52)];
-  const t = { id, street: st ? st.id : -1, next, x, y };
-  if (st) TILES[id] = { ...t, kind: "lot", name: lots[st.id][3].find((q) => q[0] === id)![1], price: st.price };
-  else if (big[id]) TILES[id] = { ...t, kind: "big", name: big[id], price: BIG_PRICE };
-  else TILES[id] = { ...t, kind: special[id][0], name: special[id][1], price: 0 };
+export type TileKind = "lot" | "big" | "bank" | "all" | "duel" | "fate" | "news" | "chance" | "shop" | "magic" | "lotto" | "casino"
+  | "hosp" | "jail" | "metro" | "task" | "pool" | "black";
+export interface Street { id: number; map: number; name: string; price: number; tiles: TileId[]; company: number }
+/** col、row 是示意图上的格子位置（row 0 在最下面），只给画图用。 */
+export interface Tile { id: TileId; map: number; kind: TileKind; name: string; price: number; street: number; next: TileId[]; prev: TileId[]; col: number; row: number }
+export interface GameMap {
+  id: number; name: string; text: string; start: TileId; hosp: TileId; jail: TileId; tiles: TileId[]; props: TileId[]; streets: number[];
+  /** 三种走法到银行时营业额打几折。 */ loop: { big: number; mid: number; small: number };
+  /** 拐进这格就算走小圈或中圈。 */ via: Record<TileId, "small" | "mid">;
+  /** 可能临时开通的近道：从哪格到哪格。 */ cuts: [TileId, TileId][];
+  /** 离上次领工资至少走这么多步才会再发。 */ minLap: number;
 }
-export const ALL_IDS = Object.keys(TILES);
-export const PROPS = ALL_IDS.filter((i) => TILES[i].price > 0);
+export const BIG_PRICE = 2400;
+const SPECIAL: Partial<Record<TileKind, string>> = {
+  bank: "银行", all: "全员赛", duel: "决斗", fate: "命运", news: "新闻", chance: "机遇", shop: "百货", magic: "魔法屋", lotto: "乐透", casino: "娱乐城",
+  hosp: "医院", jail: "监狱", metro: "地铁站", task: "任务板", pool: "奖金池", black: "黑市",
+};
+interface Def {
+  name: string; text: string; /** 街名、地价、公司 */ streets: [string, number, number][];
+  /** 每段路从左到右：「街序号:店名」、「*大地块名」或特殊格种类。 */ ring: string; a: string; b: string;
+  ringAt: [number, number][]; fork: { a: [number, number]; b: [number, number] }; loop: GameMap["loop"]; cuts: [number, number][]; minLap: number;
+}
+/** 沿着拐点走一圈，返回每一格的位置。 */
+const walk = (...pts: [number, number][]) => { const out: [number, number][] = [pts[0]]; for (let i = 1; i < pts.length; i++) { let [c, r] = pts[i - 1]; const [c2, r2] = pts[i]; while (c !== c2 || r !== r2) { c += Math.sign(c2 - c); r += Math.sign(r2 - r); out.push([c, r]); } } return out; };
+const DEFS: Def[] = [
+  {
+    name: "老城环线", text: "四平八稳的老城，三种圈子随便选",
+    streets: [["老街", 800, 0], ["菜市街", 1000, 0], ["渔港", 1000, 1], ["车站街", 1200, 1], ["夜市街", 1200, 0], ["电玩街", 1400, 2], ["学院路", 1500, 2], ["古玩街", 1500, 1], ["温泉乡", 1800, 3], ["步行街", 1800, 2], ["美食城", 2000, 3], ["湖滨", 2200, 3], ["商务区", 2500, 4], ["金融街", 2800, 4]],
+    ring: "bank 0:豆浆铺 0:包子铺 all 0:杂货铺 metro 1:鱼档 fate 1:肉铺 1:花店 duel 6:书店 6:文具店 chance 6:琴行 *学院大地块 shop 6:咖啡馆 hosp 12:写字楼 all 12:会展厅 12:电视台 lotto 13:银楼 metro 13:证券行 duel 13:摩天楼 magic 11:游艇会 11:画廊 chance *湖滨大地块 pool 11:餐厅 fate 8:汤屋 duel 8:民宿 8:酒坊 casino 7:茶馆 shop 7:当铺 all 7:戏院 jail 2:码头 metro 2:冰室 fate 2:海鲜档 duel 3:旅社 news 3:网吧 3:快餐店",
+    a: "4:烧烤摊 4:糖水铺 duel *夜市大地块 4:大排档 news 5:台球厅 5:歌厅 task 5:电玩城",
+    b: "9:服装店 shop 9:甜品店 9:影楼 all 10:火锅店 *美食大地块 black 10:面馆 10:烤鸭店",
+    ringAt: walk([0, 0], [0, 18], [11, 18], [11, 0], [1, 0]), fork: { a: [6, 41], b: [12, 35] }, loop: { big: 1, mid: 0.95, small: 0.66 }, cuts: [[15, 32], [9, 38], [3, 44]], minLap: 20,
+  },
+  {
+    name: "海岛曲线", text: "外圈绕着海湾走，又长又肥；近路很短，工资少",
+    streets: [["沙滩", 800, 1], ["椰林", 1000, 3], ["珊瑚湾", 1200, 1], ["灯塔路", 1400, 1], ["水族街", 1800, 2], ["星光大道", 2500, 2], ["酒店区", 2200, 3], ["潜水湾", 1500, 3], ["免税街", 2000, 4], ["帆船港", 2800, 4], ["鱼市", 1000, 0], ["冲浪街", 1200, 2], ["村口", 800, 0], ["岛中街", 1500, 0], ["渡口", 1800, 4]],
+    ring: "bank 0:冷饮摊 0:泳具店 0:沙雕馆 fate 1:椰子铺 duel 1:草编店 1:果园 metro 2:贝壳店 all 2:浮潜屋 2:玻璃船 chance 3:灯塔 3:望海楼 duel 3:海图店 hosp 4:海龟馆 4:水母馆 shop 4:海豚湾 lotto 5:剧场 5:影城 all 5:蜡像馆 news 6:海景楼 *湾顶大地块 6:树屋 metro 6:水上屋 duel 7:潜水店 magic 7:沉船馆 7:气瓶站 fate 8:香水店 pool 8:表行 all 8:皮具店 casino 9:游艇码头 *港口大地块 9:帆船会 jail 9:海事楼 10:鱼摊 metro 10:冰厂 10:晒场 shop 11:浪板店 11:沙滩吧 duel 11:花衬衫 *沙滩大地块 fate 12:小卖部 12:茶摊 12:渔家乐",
+    a: "chance 13:面包房 shop 13:理发店 duel 13:照相馆 task *岛心大地块 news 13:修车铺", b: "14:船票亭 black 14:缆车站",
+    ringAt: walk([0, 0], [0, 15], [11, 15], [11, 11], [4, 11], [4, 7], [11, 7], [11, 0], [1, 0]), fork: { a: [3, 52], b: [9, 39] }, loop: { big: 1.1, mid: 0.75, small: 0.52 }, cuts: [[13, 36], [20, 32], [6, 50]], minLap: 17,
+  },
+];
+export const TILES: Record<TileId, Tile> = {}; export const STREETS: Street[] = []; export const MAPS: GameMap[] = [];
+DEFS.forEach((D, m) => {
+  const pre = m ? "h" : "", base = STREETS.length, ring = D.ring.split(" ").length; const at = (i: number) => `${pre}${i % ring}`;
+  D.streets.forEach(([name, price, company], i) => STREETS.push({ id: base + i, map: m, name, price, company, tiles: [] }));
+  const add = (id: TileId, w: string, next: TileId[], [col, row]: [number, number]) => {
+    const t = { id, map: m, next, prev: [] as TileId[], col, row };
+    if (w[0] === "*") TILES[id] = { ...t, kind: "big", name: w.slice(1), price: BIG_PRICE, street: -1 };
+    else if (w.includes(":")) { const [k, name] = w.split(":"), S = STREETS[base + +k]; S.tiles.push(id); TILES[id] = { ...t, kind: "lot", name, price: S.price, street: S.id }; }
+    else TILES[id] = { ...t, kind: w as TileKind, name: SPECIAL[w as TileKind]!, price: 0, street: -1 };
+  };
+  const ids: TileId[] = []; const via: GameMap["via"] = {};
+  D.ring.split(" ").forEach((w, i) => { const nx = [at(i + 1)]; if (i === D.fork.a[0]) nx.push(`${pre}a1`); if (i === D.fork.b[0]) nx.push(`${pre}b1`); add(at(i), w, nx, D.ringAt[i]); ids.push(at(i)); });
+  for (const k of ["a", "b"] as const) { const l = D[k].split(" "), [f, g] = D.fork[k], [c, r] = D.ringAt[f]; via[`${pre}${k}1`] = k === "a" ? "small" : "mid"; l.forEach((w, i) => { const id = `${pre}${k}${i + 1}`; add(id, w, [i + 1 < l.length ? `${pre}${k}${i + 2}` : at(g)], [c + i + 1, r]); ids.push(id); }); }
+  for (const id of ids) for (const n of TILES[id].next) TILES[n].prev.push(id);
+  const one = (k: TileKind) => ids.find((t) => TILES[t].kind === k)!;
+  MAPS.push({ id: m, name: D.name, text: D.text, start: at(0), hosp: one("hosp"), jail: one("jail"), tiles: ids, props: ids.filter((t) => TILES[t].price > 0), streets: STREETS.filter((S) => S.map === m).map((S) => S.id), loop: D.loop, via, cuts: D.cuts.map(([a, b]) => [at(a), at(b)]), minLap: D.minLap });
+});

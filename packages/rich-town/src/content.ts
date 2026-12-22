@@ -1,18 +1,19 @@
 // 道具、神仙、命运、新闻、机遇、魔法屋、公司、小游戏的名称和数值。所有金额都压在开局 10000 元的两成以内。
 export type CardId = "remote" | "car" | "turtle" | "swap" | "block" | "mine" | "bomb" | "free" | "buy" | "build" | "wreck" | "monster" | "trade" | "raise" | "seal"
-  | "rob" | "tax" | "even" | "frame" | "shield" | "send" | "invite" | "red" | "black";
-export type Target = "none" | "player" | "steps" | "own" | "foe" | "near" | "street" | "company" | "land";
-export interface CardDef { id: CardId; name: string; cost: number; target: Target; text: string; hostile?: boolean }
+  | "rob" | "tax" | "even" | "frame" | "shield" | "send" | "invite" | "red" | "black"
+  | "turn" | "stay" | "angel" | "devil" | "missile" | "doll" | "warp" | "blame" | "mirror" | "ally" | "remodel" | "pardon" | "hammer" | "bounty" | "sleep" | "house" | "copy" | "undo" | "trap" | "guest" | "gift" | "coupon" | "truck";
+export type Target = "none" | "player" | "steps" | "own" | "foe" | "near" | "street" | "company" | "land" | "anyone" | "warp" | "big";
+export interface CardDef { id: CardId; name: string; cost: number; target: Target; text: string; hostile?: boolean; /** 匿名：不公布是谁用的，被害人可以猜 */ anon?: boolean; /** 留在手里，到时候会自动用或弹出来问 */ keep?: boolean }
 export const CARDS: CardDef[] = [
   { id: "remote", name: "遥控骰子", cost: 45, target: "steps", text: "这回合不掷骰，自己定走 1 到 6 步" },
   { id: "car", name: "汽车", cost: 70, target: "none", text: "接下来 5 回合最多可以掷 3 颗骰子" },
   { id: "turtle", name: "乌龟卡", cost: 35, target: "player", hostile: true, text: "让一名对手下回合只能走 1 步" },
   { id: "swap", name: "换位卡", cost: 45, target: "player", hostile: true, text: "和一名玩家交换位置" },
   { id: "block", name: "路障", cost: 20, target: "near", text: "放在前方 10 格以内，下一个经过的人必须停下" },
-  { id: "mine", name: "地雷", cost: 35, target: "near", text: "放在前方 10 格以内，下一个经过的人停一回合" },
+  { id: "mine", name: "地雷", cost: 35, target: "near", text: "放在前方 10 格以内，下一个经过的人送医院，停一回合" },
   { id: "bomb", name: "定时炸弹", cost: 40, target: "player", hostile: true, text: "塞给一名对手，走满 15 步爆炸；碰到别人就传给他" },
-  { id: "free", name: "免租卡", cost: 40, target: "none", text: "付租时使用，这次不用付" },
-  { id: "buy", name: "购地卡", cost: 80, target: "none", text: "踩到别人的地时使用，按现值强行买下" },
+  { id: "free", name: "免租卡", cost: 40, target: "none", keep: true, text: "付租时使用，这次不用付" },
+  { id: "buy", name: "购地卡", cost: 80, target: "none", keep: true, text: "踩到别人的地时使用，按现值强行买下" },
   { id: "build", name: "建屋卡", cost: 75, target: "own", text: "自己任意一块地免费加盖一层" },
   { id: "wreck", name: "拆屋卡", cost: 50, target: "foe", hostile: true, text: "拆掉别人一块地的一层楼" },
   { id: "monster", name: "怪兽卡", cost: 85, target: "foe", hostile: true, text: "踩掉别人一块地的两层楼" },
@@ -20,29 +21,99 @@ export const CARDS: CardDef[] = [
   { id: "raise", name: "涨价卡", cost: 40, target: "street", text: "一条街的租金加五成，持续 3 轮" },
   { id: "seal", name: "查封卡", cost: 40, target: "street", hostile: true, text: "一条街不能收租，持续 2 轮" },
   { id: "rob", name: "抢夺卡", cost: 40, target: "player", hostile: true, text: "随机抢走一名对手的一张道具" },
-  { id: "tax", name: "查税卡", cost: 45, target: "player", hostile: true, text: "一名对手交出一成五现金，最多 1200，进奖金池" },
+  { id: "tax", name: "查税卡", cost: 45, target: "player", hostile: true, anon: true, text: "不公布是谁用的。一名对手交出一成五现金，最多 1200，进奖金池" },
   { id: "even", name: "均富卡", cost: 80, target: "player", hostile: true, text: "和一名现金更多的对手平分现金，最多拿 1000" },
-  { id: "frame", name: "陷害卡", cost: 60, target: "player", hostile: true, text: "让一名对手停一回合" },
-  { id: "shield", name: "护身符", cost: 40, target: "none", text: "留在手里，自动挡下一次针对你的道具" },
+  { id: "frame", name: "陷害卡", cost: 60, target: "player", hostile: true, anon: true, text: "把一名对手送进监狱，停一回合。不公布是谁干的" },
+  { id: "shield", name: "护身符", cost: 40, target: "none", keep: true, text: "别人对你用道具时，可以拿出来挡掉" },
   { id: "send", name: "送神卡", cost: 35, target: "player", hostile: true, text: "把自己身上的坏神仙或炸弹转给别人" },
   { id: "invite", name: "请神卡", cost: 40, target: "none", text: "随机请来一位好神仙" },
   { id: "red", name: "红卡", cost: 30, target: "company", text: "一家公司股价涨 12%" },
   { id: "black", name: "黑卡", cost: 30, target: "company", text: "一家公司股价跌 12%" },
+  { id: "turn", name: "转向卡", cost: 35, target: "anyone", hostile: true, text: "自己或对手下一次倒着走" },
+  { id: "stay", name: "停留卡", cost: 45, target: "anyone", hostile: true, text: "自己马上在原地再停一次；对手则是下回合不能动，在原地再停一次" },
+  { id: "angel", name: "天使卡", cost: 100, target: "street", text: "一条街上每块地都加盖一层，别人的也会加" },
+  { id: "devil", name: "恶魔卡", cost: 80, target: "street", text: "一条街上每块地都少一层，自己的也会少" },
+  { id: "missile", name: "飞弹", cost: 85, target: "near", text: "炸前方 10 格以内的一格和前后各一格：楼少一层，人送医院停一回合" },
+  { id: "doll", name: "机器娃娃", cost: 25, target: "none", text: "清掉前方 10 格的路障、地雷和怪人，顺便拆掉自己身上的炸弹" },
+  { id: "warp", name: "传送机", cost: 70, target: "warp", hostile: true, text: "把自己或对手送到指定的格子，不触发那一格" },
+  { id: "blame", name: "嫁祸卡", cost: 50, target: "none", keep: true, text: "别人对你用道具时，转给另一个人承受" },
+  { id: "mirror", name: "反弹镜", cost: 55, target: "none", keep: true, text: "别人对你用道具时，弹回他自己身上" },
+  { id: "ally", name: "同盟卡", cost: 45, target: "player", text: "和一名对手结盟 3 轮，互相不收租" },
+  { id: "remodel", name: "改建卡", cost: 40, target: "big", text: "把自己大地块上的建筑换成另一种，层数不变" },
+  { id: "pardon", name: "免罪卡", cost: 35, target: "none", keep: true, text: "要被送进医院或监狱时，自动抵消一次" },
+  { id: "hammer", name: "拍卖卡", cost: 70, target: "foe", hostile: true, text: "把别人一块有楼的地拿出来拍卖，至少卖现值的七成，钱归地主" },
+  { id: "bounty", name: "悬赏令", cost: 25, target: "player", text: "自己出 500 元悬赏一名对手。别人先用道具坑到他，或收到他的租，就拿走赏金" },
+  { id: "sleep", name: "梦游卡", cost: 50, target: "player", hostile: true, text: "对手下回合自动乱走，不能买地和加盖" },
+  { id: "house", name: "换屋卡", cost: 65, target: "land", hostile: true, text: "自己一块地和别人一块地的楼互换，地不换，层数最多差 2" },
+  { id: "copy", name: "复制卡", cost: 30, target: "player", text: "随机复制一名对手手里的一张道具" },
+  { id: "undo", name: "后悔药", cost: 45, target: "none", text: "取消自己最近一件坏事：罚款、付租、被查税最多退 1200 元，或补回被拆的一层楼" },
+  { id: "trap", name: "过路费陷阱", cost: 40, target: "none", text: "你下一次收租多收五成" },
+  { id: "guest", name: "房东体验卡", cost: 55, target: "foe", hostile: true, text: "别人一块有楼的地，2 轮内租金归你" },
+  { id: "gift", name: "全民发钱", cost: 30, target: "none", text: "每人拿 300 元，你拿 600 元" },
+  { id: "coupon", name: "折扣卡", cost: 35, target: "none", text: "下一次买地或加盖打七折" },
+  { id: "truck", name: "工程车", cost: 85, target: "none", text: "3 回合内，路过别人的地就拆一层，每回合最多拆 2 块" },
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<CardId, CardDef>;
 
-export type GodId = "cai" | "fu" | "xi" | "tu" | "qiong" | "shuai" | "mei" | "lan";
+export type GodId = "cai" | "fu" | "xi" | "tu" | "qiong" | "shuai" | "mei" | "lan" | "tian" | "mo";
 export const GODS: { id: GodId; name: string; good: boolean; text: string }[] = [
   { id: "cai", name: "财神", good: true, text: "付租只付一半" },
   { id: "fu", name: "福神", good: true, text: "加盖楼房半价" },
   { id: "xi", name: "喜神", good: true, text: "每回合多拿 15 点券" },
   { id: "tu", name: "土地公", good: true, text: "踩到别人二层以下的地，可以按现值买下" },
+  { id: "tian", name: "天使", good: true, text: "路过自己的地就加盖一层，每回合最多 2 块" },
+  { id: "mo", name: "恶魔", good: true, text: "停在别人的地就拆他一层" },
   { id: "qiong", name: "穷神", good: false, text: "付租多付三成" },
   { id: "shuai", name: "衰神", good: false, text: "不能买地和加盖" },
   { id: "mei", name: "霉神", good: false, text: "每回合掉 200 元进奖金池" },
   { id: "lan", name: "懒神", good: false, text: "只能掷一颗骰子" },
 ];
 export const GOD = Object.fromEntries(GODS.map((g) => [g.id, g])) as Record<GodId, (typeof GODS)[number]>;
+
+/** 随从：跟着人走，同时只能带一只。 */
+export type PetId = "dog" | "cat" | "rat" | "ghost" | "slime";
+export const PETS: { id: PetId; name: string; text: string }[] = [
+  { id: "dog", name: "守护犬", text: "自动挡一次别人的道具，然后离开" },
+  { id: "cat", name: "招财猫", text: "每回合给你 100 元，被人路过就跟别人走" },
+  { id: "rat", name: "小偷跟班", text: "路过别人时顺走 10 点券" },
+  { id: "ghost", name: "小幽灵", text: "付租时有两成机会不用付" },
+  { id: "slime", name: "金钱史莱姆", text: "每回合长大 80 元，到银行换成现金，最多 1200；被人路过就抢走" },
+];
+export const PET = Object.fromEntries(PETS.map((g) => [g.id, g])) as Record<PetId, (typeof PETS)[number]>;
+/** 路上的怪人，每轮自己走几步。 */
+export type NpcId = "beggar" | "thief" | "alien";
+export const NPCS: { id: NpcId; name: string; text: string }[] = [
+  { id: "beggar", name: "乞丐", text: "碰到就给他 100 元，他还你 10 点券" },
+  { id: "thief", name: "小偷", text: "碰到就被偷一张道具，没道具就偷 200 元" },
+  { id: "alien", name: "外星人", text: "碰到就被带到随便一格放下" },
+];
+export const NPC = Object.fromEntries(NPCS.map((g) => [g.id, g])) as Record<NpcId, (typeof NPCS)[number]>;
+/** 任务板：接一个，几回合内做完拿奖。key 对应玩家统计。 */
+export const TASKS: { id: string; text: string; key: string; n: number; turns: number; cash: number; pt: number }[] = [
+  { id: "buy", text: "买下 2 块地", key: "bought", n: 2, turns: 5, cash: 600, pt: 20 }, { id: "build", text: "加盖 3 层楼", key: "built", n: 3, turns: 5, cash: 500, pt: 20 },
+  { id: "card", text: "用掉 3 张道具", key: "cards", n: 3, turns: 5, cash: 500, pt: 25 }, { id: "mini", text: "赢 1 场小游戏", key: "miniWin", n: 1, turns: 6, cash: 700, pt: 20 },
+  { id: "dest", text: "到达 1 次目的地", key: "destHit", n: 1, turns: 6, cash: 600, pt: 20 }, { id: "coin", text: "路上捡满 40 点券", key: "ptRoad", n: 40, turns: 5, cash: 600, pt: 0 },
+  { id: "rent", text: "收到 3 次租", key: "rentGot", n: 3, turns: 5, cash: 500, pt: 20 }, { id: "bank", text: "回 1 次银行", key: "laps", n: 1, turns: 5, cash: 400, pt: 15 },
+];
+/** 开局发的秘密任务，结束时完成的人加 GOAL_CASH 元。 */
+export const GOALS: { id: string; text: string }[] = [
+  { id: "set", text: "独占至少一整条街" }, { id: "lots", text: "结束时至少有 10 块地" }, { id: "tall", text: "有 2 块盖到五层的地" }, { id: "big", text: "拥有 2 块大地块" },
+  { id: "chain", text: "开出 3 间连锁店" }, { id: "mini", text: "赢过 3 场小游戏" }, { id: "stock", text: "一共持有 50 股以上" }, { id: "dest", text: "到过 3 次目的地" }, { id: "cards", text: "用掉 12 张道具" }, { id: "cash", text: "结束时现金加存款有 12000 元" },
+];
+/** 市长当选后从三条里挑一条。 */
+export const POLICIES: { id: string; name: string; text: string }[] = [
+  { id: "rent", name: "旅游推广", text: "全城租金加两成，2 轮" }, { id: "cheap", name: "建材补贴", text: "所有人加盖打七折，2 轮" }, { id: "gift", name: "发消费券", text: "每人 25 点券" },
+  { id: "poor", name: "扶助落后", text: "总资产最少的两人各拿 600 元" }, { id: "rich", name: "富人税", text: "总资产最多的人交 600 元进奖金池" }, { id: "cut", name: "修新路", text: "开通一条近道，4 轮" }, { id: "sale", name: "百货节", text: "道具七折，3 轮" }, { id: "calm", name: "整顿治安", text: "清掉路上的路障、地雷和怪人" },
+];
+export type RoleId = "land" | "bank" | "thief" | "luck" | "eng" | "shop" | "magic" | "walk";
+export const ROLES: { id: RoleId; name: string; text: string }[] = [
+  { id: "land", name: "地产商", text: "买地便宜一成" }, { id: "bank", name: "金融家", text: "存款利息翻倍，卖股票不收手续费" }, { id: "thief", name: "小偷", text: "路过别人时顺走 6 点券" }, { id: "luck", name: "幸运儿", text: "命运和霉神扣的钱减半" },
+  { id: "eng", name: "工程师", text: "加盖便宜一成五" }, { id: "shop", name: "商人", text: "百货和黑市的道具打八五折" }, { id: "magic", name: "魔术师", text: "多带 2 张道具，开局多 1 张" }, { id: "walk", name: "旅行家", text: "目的地奖励多一半" },
+];
+export const ROLE = Object.fromEntries(ROLES.map((g) => [g.id, g])) as Record<RoleId, (typeof ROLES)[number]>;
+/** 赛马：每局打乱顺序。chance 加起来是 100，pay 是押 1 赔几。 */
+export const HORSES: { chance: number; pay: number }[] = [{ chance: 34, pay: 2.6 }, { chance: 25, pay: 3.5 }, { chance: 19, pay: 4.6 }, { chance: 13, pay: 6.6 }, { chance: 9, pay: 9 }];
+export const HORSE_NAMES = ["闪电", "花卷", "黑炭", "大福", "雪球"];
 
 /** 效果是小积木，命运、机遇、魔法屋共用。 */
 export interface Fx { cash?: number; pt?: number; card?: number; god?: "good" | "bad"; stuck?: number; build?: number; wreck?: number; perLot?: number; perLevel?: number; fromEach?: number; toEach?: number; toBank?: boolean; loseCard?: number; stock?: number; dep?: number }
@@ -70,7 +141,7 @@ export const CHANCES: { text: string; options: { text: string; fx: Fx }[] }[] = 
   { text: "你发现一间旧仓库", options: [{ text: "付 200 元翻找，拿一张道具和 20 点券", fx: { cash: -200, card: 1, pt: 20 } }, { text: "上报，奖励 300 元", fx: { cash: 300 } }] },
   { text: "电台邀请你上节目", options: [{ text: "上节目，拿 35 点券", fx: { pt: 35 } }, { text: "接广告，拿 450 元", fx: { cash: 450 } }] },
 ];
-export type NewsId = "boom" | "slump" | "gift" | "wealthTax" | "typhoon" | "festival" | "roadwork" | "subsidy" | "sale" | "gods" | "auction" | "coins" | "rentUp" | "rentDown" | "interest" | "race";
+export type NewsId = "boom" | "slump" | "gift" | "wealthTax" | "typhoon" | "festival" | "roadwork" | "subsidy" | "sale" | "gods" | "auction" | "coins" | "rentUp" | "rentDown" | "interest" | "race" | "ballotTax" | "ballotGift" | "fund" | "closed" | "newRoad" | "strangers";
 export const NEWS: { id: NewsId; title: string; text: string }[] = [
   { id: "boom", title: "股市大涨", text: "所有公司股价涨 8%" }, { id: "slump", title: "股市回落", text: "所有公司股价跌 8%" },
   { id: "gift", title: "全城发红包", text: "每人拿 400 元" }, { id: "wealthTax", title: "富人多交税", text: "总资产最高的人交 800 元进奖金池" },
@@ -80,6 +151,9 @@ export const NEWS: { id: NewsId; title: string; text: string }[] = [
   { id: "auction", title: "土地拍卖", text: "一块无主地暗标拍卖，出价最高的人买下" }, { id: "coins", title: "点券雨", text: "路上撒满点券" },
   { id: "rentUp", title: "旅游旺季", text: "全城租金加两成，持续 2 轮" }, { id: "rentDown", title: "租金优惠", text: "全城租金减两成，持续 2 轮" },
   { id: "interest", title: "银行加息", text: "每人的存款马上多一成，最多 500" }, { id: "race", title: "临时加赛", text: "马上来一场全员赛" },
+  { id: "ballotTax", title: "全民公投：谁来交税", text: "大家投票，得票最多的人交 600 元" }, { id: "ballotGift", title: "全民公投：谁该拿补助", text: "大家投票，得票最多的人拿 600 元" },
+  { id: "fund", title: "集体投资", text: "每人决定出不出 500 元。过半的人出钱，出钱的人各拿回 900；不够就只退 250" }, { id: "closed", title: "修路封道", text: "一个路口有条路封 3 轮" },
+  { id: "newRoad", title: "新路通车", text: "开通一条近道，4 轮" }, { id: "strangers", title: "怪人出没", text: "路上多出两个怪人" },
 ];
 export const MAGICS: { id: string; text: string; bad: boolean }[] = [
   { id: "pay", text: "交 500 元进奖金池", bad: true }, { id: "bad", text: "被坏神仙附身", bad: true }, { id: "lose", text: "丢掉一张道具", bad: true },
@@ -96,18 +170,22 @@ export const BIGS: { id: BigType; name: string; text: string }[] = [
   { id: "park", name: "公园", text: "不收租，你其他地的租金每层加 4%" },
 ];
 export const BIG = Object.fromEntries(BIGS.map((b) => [b.id, b])) as Record<BigType, (typeof BIGS)[number]>;
-export type MiniId = "color" | "draw" | "clock" | "odd" | "order" | "count" | "lights" | "stack" | "stopgo" | "unique" | "boxes" | "tomb";
-export const MINIS: { id: MiniId; name: string; text: string; mind?: boolean; duel: boolean }[] = [
-  { id: "color", name: "红色警报", text: "只有出现红色圆形才点，点错加时间", duel: true },
-  { id: "draw", name: "西部决斗", text: "听到开枪信号才点，抢跑算输", duel: true },
-  { id: "clock", name: "掐表", text: "数字会消失，心里数到 5 秒按停", duel: true },
-  { id: "odd", name: "找不同", text: "从一堆图案里找出不一样的那个", duel: true },
-  { id: "order", name: "数字猎人", text: "按 1 到 9 的顺序点完", duel: true },
-  { id: "count", name: "数金币", text: "金币闪一下，猜有几枚", duel: true },
-  { id: "lights", name: "记灯", text: "记住灯亮的顺序，再点一遍", duel: true },
-  { id: "stack", name: "叠叠高", text: "方块左右移动，点一下放下，叠得越高越好", duel: true },
-  { id: "stopgo", name: "红灯停", text: "绿灯连点前进，红灯还点就后退", duel: true },
-  { id: "unique", name: "独一无二", text: "选 1 到 8，没人重复的最小数字赢", mind: true, duel: false },
-  { id: "boxes", name: "抢宝箱", text: "箱子越大，抢的人越多分得越少", mind: true, duel: false },
-  { id: "tomb", name: "古墓撤退", text: "越往里金币越多，塌方前没跑就什么都没有", mind: true, duel: false },
+export type MiniId = "color" | "draw" | "clock" | "odd" | "order" | "count" | "lights" | "stack" | "stopgo" | "unique" | "boxes" | "tomb"
+  | "coins" | "mole" | "balloon" | "dodge" | "pairs" | "needle" | "gun" | "shade" | "wire" | "gone" | "code" | "betray" | "minor" | "pass" | "kick" | "rps" | "sealed" | "chest" | "liar" | "curl" | "tug";
+/** mind：比选择，分数由大家的选择一起算。all / duel：能不能用在全员赛、决斗。 */
+export interface MiniDef { id: MiniId; name: string; text: string; mind?: boolean; duel: boolean; all: boolean }
+const mini = (id: MiniId, name: string, text: string, o: { mind?: boolean; duel?: boolean; all?: boolean } = {}): MiniDef => ({ id, name, text, mind: o.mind, duel: o.duel ?? true, all: o.all ?? true });
+export const MINIS: MiniDef[] = [
+  mini("color", "红色警报", "只有出现红色圆形才点，点错加时间"), mini("draw", "西部决斗", "听到开枪信号才点，抢跑算输"), mini("clock", "掐表", "数字会消失，心里数到 5 秒按停"),
+  mini("odd", "找不同", "从一堆字里找出不一样的那个"), mini("order", "数字猎人", "按 1 到 9 的顺序点完"), mini("count", "数金币", "金币闪一下，猜有几枚"),
+  mini("lights", "记灯", "记住灯亮的顺序，再点一遍"), mini("stack", "叠叠高", "方块左右移动，点一下放下，叠得越高越好"), mini("stopgo", "红灯停", "绿灯连点前进，红灯还点就后退"),
+  mini("unique", "独一无二", "选 1 到 8，没人重复的最小数字赢", { mind: true, duel: false }), mini("boxes", "抢宝箱", "箱子越大，抢的人越多分得越少", { mind: true, duel: false }), mini("tomb", "古墓撤退", "越往里金币越多，塌方前没跑就什么都没有", { mind: true, duel: false }),
+  mini("coins", "天降金币", "左右拖动篮子，接金币，躲炸弹"), mini("mole", "疯狂打地鼠", "打棕色地鼠加分，打到戴红帽的扣分"), mini("balloon", "气球大冒险", "打三个气球，越大分越高，爆了那个算零分"),
+  mini("dodge", "极限躲避", "拖动小人躲开掉下来的东西，撑得越久越好"), mini("pairs", "翻牌配对", "翻出六对一样的，越快越好"), mini("needle", "精准指针", "指针来回摆，停在正中间，一共三次"),
+  mini("gun", "别开枪", "坏人戴面罩，只点坏人；点到平民扣分"), mini("shade", "色差挑战", "找出颜色稍微不同的一块，越来越难"), mini("wire", "剪电线", "按提示剪对的那根，越来越快"),
+  mini("gone", "谁消失了", "看一眼，再猜少了哪一样"), mini("code", "记密码", "闪一串数字，再按出来，越来越长"),
+  mini("betray", "合作还是背叛", "都合作各得 30 分；只有你背叛你得 45；都背叛各得 10", { mind: true, all: false }), mini("minor", "少数派胜利", "二选一，人少的一边赢", { mind: true, duel: false }),
+  mini("pass", "炸弹传递", "拿得越久分越多，在你手里炸了就归零", { mind: true, duel: false }), mini("kick", "点球大战", "三轮，轮流射门和扑救，猜对方往哪边", { mind: true, all: false }), mini("rps", "石头剪刀布", "三局两胜，出手前可以放话骗人", { mind: true, all: false }),
+  mini("sealed", "秘密竞价", "同时出点券，出得最多的付钱拿走道具，其他人不花钱", { mind: true, duel: false }), mini("chest", "轮流开箱", "十二个箱子里有三颗炸弹，随时可以收手"), mini("liar", "吹牛骰子", "轮流报全场骰子数，被抓到吹牛就掉一颗", { mind: true, duel: false }),
+  mini("curl", "桌面冰壶", "往前弹，三次里最靠近中心的那次算数"), mini("tug", "拔河", "光点进绿区时点一下，看节奏不看手速"),
 ];

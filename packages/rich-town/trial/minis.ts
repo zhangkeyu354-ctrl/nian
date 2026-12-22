@@ -1,13 +1,14 @@
-// 12 款小游戏的单机试玩实现。每款返回一个分数，越大越好；电脑的分数用同一把尺子生成。
+// 第一批 12 款小游戏的单机试玩实现。每款返回一个分数，越大越好；电脑的分数用同一把尺子生成。
 import type { MiniId } from "../src/index.ts";
+import { PLAY2, bot2, show2, type Ctx } from "./minis2.ts";
 const R = Math.random, ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const el = (h: string) => { const d = document.createElement("div"); d.innerHTML = h; return d.firstElementChild as HTMLElement; };
 const g = () => (R() + R() + R()) / 3;
-export const botMini: Record<MiniId, () => number> = {
+const bot1: Partial<Record<MiniId, () => number>> = {
   color: () => -(400 + g() * 420 + (R() < 0.25 ? 300 : 0)), draw: () => (R() < 0.08 ? -9999 : -(250 + g() * 260)), clock: () => -Math.round(60 + R() * R() * 1500), odd: () => -(3200 + g() * 6500), order: () => -(4800 + g() * 5200),
   count: () => -ri(0, 3) - R() / 10, lights: () => ri(3, 7) + R() / 10, stack: () => ri(4, 13) + R() / 10, stopgo: () => Math.round(28 + g() * 48), unique: () => ri(1, 6), boxes: () => ri(0, 3), tomb: () => ri(2, 6),
 };
-export const show: Record<MiniId, (v: number) => string> = {
+const show1: Partial<Record<MiniId, (v: number) => string>> = {
   color: (v) => `${Math.round(-v)} 毫秒`, draw: (v) => (v <= -9000 ? "抢跑" : `${Math.round(-v)} 毫秒`), clock: (v) => `差 ${(-v / 1000).toFixed(2)} 秒`, odd: (v) => `${(-v / 1000).toFixed(1)} 秒`, order: (v) => `${(-v / 1000).toFixed(1)} 秒`,
   count: (v) => `差 ${Math.round(-v)} 枚`, lights: (v) => `记住 ${Math.floor(v)} 盏`, stack: (v) => `${Math.floor(v)} 层`, stopgo: (v) => `前进 ${Math.round(v)} 步`, unique: (v) => (v ? `选了 ${100 - v}` : "撞号了"), boxes: (v) => `分到 ${Math.round(v)}`, tomb: (v) => (v ? `带走 ${v} 袋` : "被埋了"),
 };
@@ -28,4 +29,6 @@ const boxes: Fn = (a) => choose(a, ["小箱 20", "中箱 30", "大箱 45", "巨�
 /** 古墓：返回打算在第几步撤，塌方步数由外面统一给。 */
 export const tombFall = (seed: number) => { let x = seed; for (let i = 1; i < 9; i++) { x = (x * 48271) % 2147483647; if (i > 1 && x / 2147483647 < 0.1 + i * 0.05) return i; } return 9; };
 export const tomb = (a: HTMLElement, seed: number, foes: { name: string; at: number }[]) => new Promise<number>((ok) => { const f = tombFall(seed || 1); let i = 1; const dr = () => { const out = foes.filter((q) => q.at < i && q.at < f).map((q) => q.name); a.innerHTML = `<div style="padding:12px;width:100%"><div class="tick">${i} 袋</div><div style="font-size:15px;opacity:.85">${out.length ? out.join("、") + " 已经撤了" : "大家都还在里面"}</div><div class="row"><button data-i="1" class="alt" style="font-size:18px">带着走</button><button data-i="2" class="go" style="font-size:18px">再往里</button></div></div>`; }; dr(); a.onclick = (e) => { const k = (e.target as HTMLElement).dataset.i; if (!k) return; if (k === "1") { a.onclick = null; ok(i); return; } i++; if (i >= f) { a.onclick = null; a.innerHTML = '<div class="tick">塌了</div>'; setTimeout(() => ok(99), 800); } else dr(); }; });
-export const PLAY: Partial<Record<MiniId, Fn>> = { color, draw, clock, odd, order, count, lights, stack, stopgo, unique, boxes };
+export const PLAY: Partial<Record<MiniId, (a: HTMLElement, c: Ctx) => Promise<number>>> = { color, draw, clock, odd, order, count, lights, stack, stopgo, unique, boxes, ...PLAY2 };
+export const botMini = { ...bot1, ...bot2 } as Record<MiniId, () => number>;
+export const show = { ...show1, ...show2 } as Record<MiniId, (v: number) => string>;
