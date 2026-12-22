@@ -13,7 +13,7 @@ import type {PartyGameSeat} from "./reclaim.ts";
 
 type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null;bot?:true}
 /** 人机每步之间停一下，让真人看得清。 */
-export const SCOUT_BOT_MS=1_100;
+export const SCOUT_BOT_MS=1_600;
 type Saved={schema:1;code:string;version:number;gameEpoch:number;party:boolean;hostId?:string;players:Seat[];state:Match|null;seq:Record<string,number>;updatedAt:number;automatic?:ScoutAutoNotice}
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern=/^[A-HJ-NP-Z2-9]{4}$/;

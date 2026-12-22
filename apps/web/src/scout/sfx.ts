@@ -2,7 +2,7 @@
  * 马戏星探音效：Web Audio 现场合成（纸牌擦过、落桌、小铃），不用外部素材。
  * 总音量压低，跟随本游戏的「音效」开关；浏览器不支持时静默。
  */
-export type ScoutSound = "pick" | "unpick" | "deny" | "show" | "scout" | "collect" | "ticket" | "turn" | "round" | "final";
+export type ScoutSound = "pick" | "unpick" | "deny" | "show" | "scout" | "collect" | "ticket" | "turn" | "round" | "final" | "deal" | "flip" | "place" | "big" | "cheer" | "drum";
 
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
@@ -45,6 +45,24 @@ function paper(c: AudioContext, at: number, dur: number, vol: number, freq: numb
   src.start(at);
 }
 
+/** 小号：两支略微失谐的锯齿波过低通 */
+function brass(c: AudioContext, freq: number, at: number, dur: number) {
+  const f = c.createBiquadFilter(), g = c.createGain();
+  f.type = "lowpass";
+  f.frequency.setValueAtTime(700, at);
+  f.frequency.linearRampToValueAtTime(2600, at + 0.05);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(0.09, at + 0.02);
+  g.gain.setValueAtTime(0.09, at + dur * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  f.connect(g).connect(out!);
+  for (const d of [-4, 4]) {
+    const o = c.createOscillator();
+    o.type = "sawtooth"; o.frequency.value = freq; o.detune.value = d;
+    o.connect(f); o.start(at); o.stop(at + dur + 0.02);
+  }
+}
+
 export function scoutSound(kind: ScoutSound, enabled: boolean) {
   if (!enabled) return;
   try {
@@ -62,10 +80,38 @@ export function scoutSound(kind: ScoutSound, enabled: boolean) {
       case "deny": // 不成组：闷闷一下
         tone(c, 180, t, 0.11, 0.09, "triangle", 140);
         break;
-      case "show": // 演出：牌拍上台
-        paper(c, t, 0.06, 0.5, 1500, 2.4);
-        tone(c, 260, t, 0.08, 0.1, "triangle", 190);
-        tone(c, 523, t + 0.07, 0.09, 0.035, "sine");
+      case "deal": // 发牌：一张张滑出
+        paper(c, t, 0.05, 0.22, 2400 + Math.random() * 700, 1.4);
+        break;
+      case "flip": // 掉转：一阵翻动
+        paper(c, t, 0.16, 0.24, 1700, 0.9);
+        paper(c, t + 0.13, 0.05, 0.3, 2400, 2);
+        break;
+      case "place": // 挪插位：轻轻一格
+        tone(c, 620, t, 0.03, 0.05, "triangle");
+        paper(c, t, 0.02, 0.16, 3000, 2);
+        break;
+      case "show": // 演出：牌重重拍上木台
+        paper(c, t, 0.05, 0.6, 1400, 1.8);
+        tone(c, 170, t, 0.13, 0.26, "sine", 70);
+        break;
+      case "big": // 三张：小号两声
+        brass(c, 523, t, 0.12);
+        brass(c, 784, t + 0.12, 0.3);
+        break;
+      case "cheer": // 四张以上、夺冠：号角加满场掌声
+        brass(c, 523, t, 0.1);
+        brass(c, 659, t + 0.1, 0.1);
+        brass(c, 1047, t + 0.2, 0.42);
+        for (let i = 0; i < 70; i++) {
+          const u = Math.random();
+          paper(c, t + 0.15 + u * 1.5, 0.025, 0.16 * (1 - u * 0.8), 1100 + Math.random() * 1500, 1.2);
+        }
+        break;
+      case "drum": // 揭晓前的小鼓滚奏，越来越响
+        for (let i = 0; i < 34; i++) paper(c, t + i * 0.04, 0.05, 0.08 + i * 0.008, 900 + (i % 2) * 260, 0.8);
+        paper(c, t + 1.42, 0.7, 0.4, 5200, 0.5, "highpass");
+        tone(c, 110, t + 1.42, 0.3, 0.3, "sine", 55);
         break;
       case "scout": // 挖角：牌从台上滑走
         paper(c, t, 0.12, 0.26, 3000, 0.8, "highpass");
