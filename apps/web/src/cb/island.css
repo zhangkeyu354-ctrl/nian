@@ -220,7 +220,7 @@
 .cb-world .cb-res-total { font-size: 13px; text-align: right; }
 .cb-world .cb-final-hero { padding: 84px 0 4px; gap: 10px; }
 .cb-fan { display: flex; justify-content: center; padding-top: 8px; }
-.cb-fan span { margin: 0 -12px; transform: rotate(calc(var(--a) * 9deg)) translateY(calc(var(--a) * var(--a) * 5px)); animation: cb-fan-in .55s cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: calc(var(--i) * 90ms + 150ms); }
+.cb-fan > span { margin: 0 -12px; transform: rotate(calc(var(--a) * 9deg)) translateY(calc(var(--a) * var(--a) * 5px)); animation: cb-fan-in .55s cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: calc(var(--i) * 90ms + 150ms); }
 .cb-world .cb-fan .cb-card.md { --w: 88px; }
 @keyframes cb-fan-in { from { transform: translateY(120px) rotate(0); opacity: 0; } }
 .cb-world .cb-result { font-size: 34px; padding: 6px 26px; border-radius: 18px; background: #ffd766; color: #14205c; box-shadow: 0 8px 20px #050b3366; animation: cb-stamp-in .5s .5s cubic-bezier(.2, 1.5, .4, 1) both; }
@@ -294,3 +294,5 @@
 }
 @media (min-width: 900px) { .cb-world .cb-top-tools .cb-btn { min-height: 38px; padding: 0 14px; font-size: 14px; margin: 0; } .cb-world .cb-status { font-size: 17px; } .cb-world .cb-feed p.now { font-size: 15px; } }
 .cb-world .cb-players li > .cb-btn { margin-left: auto; }
+.cb-world .cb-last-hand .cb-row { flex-wrap: nowrap; gap: 4px; min-width: 0; }
+.cb-world .cb-last-hand .cb-card { width: auto; flex: 0 1 40px; min-width: 0; }
