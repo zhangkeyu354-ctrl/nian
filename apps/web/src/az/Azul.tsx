@@ -65,7 +65,7 @@ function Game({ room, party, ed }: GameProps) {
   const [menu, setMenu] = useState(false), [look, setLook] = useState<number | null>(null), [rules, setRules] = useState(false), [log, setLog] = useState(false), [board, setBoard] = useState(false), [step, setStep] = useState(() => (store.get("az:intro:" + latest.edition) ? -1 : 0));
   const [audio, setAudio] = useState(soundOn), [song, setSong] = useState(() => store.get("az:music") !== "off"), now = useNow() + room.offset.current;
   useEffect(() => setMaterial(ed.material), [ed]);
-  useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => { const go = () => setMusic(song); if (song) window.addEventListener("pointerdown", go, { once: true }); else setMusic(false); return () => { window.removeEventListener("pointerdown", go); setMusic(false); }; }, [song]);
   // 事件记录：服务器每次只带最近一段，这里攒起来
   const [history, setHistory] = useState<AzEvent[]>([]);
@@ -117,8 +117,9 @@ function Results({ room, v, names, seat, host, party, ed, onBoard }: { room: Roo
   const [at, setAt] = useState(still ? rows + 1 : 0), done = at > rows, wins = list.filter(r => r.rank === list[0].rank), [pick, setPick] = useState(list[0].seat), size = Math.min(innerWidth - 28, innerWidth > 900 ? 520 : 460);
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => { if (done) return void cue("win"); const t = setTimeout(() => { if (at) cue("score"); setAt(at + 1); }, at ? 620 : 900); return () => clearTimeout(t); }, [at, done]);
+  const page = useRef<HTMLDivElement>(null); useEffect(() => { if (done) page.current?.scrollTo?.(0, 0); }, [done]);
   const upto = (r: typeof list[0]) => r.parts.slice(0, at).reduce((x, p) => x + p.pts, 0);
-  return <div className="az-result">{done && !still && <div className="az-rain" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 5) % 97}%`, "--d": `${(i * 53) % 900}ms`, "--r": `${(i * 71) % 300 - 150}deg`, "--s": `${20 + i * 7 % 16}px` } as React.CSSProperties}><Tile t={FACE[v.edition][i % 3]} /></i>)}</div>}<h1 key={String(done)}>{!done ? "清点花砖" : wins.some(w => w.seat === seat) ? (wins.length > 1 ? "并列第一" : "你赢了") : `${wins.map(w => names[w.seat]).join("、")}赢了`}</h1>
+  return <div className="az-result" ref={page}>{done && !still && <div className="az-rain" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 5) % 97}%`, "--d": `${(i * 53) % 900}ms`, "--r": `${(i * 71) % 300 - 150}deg`, "--s": `${20 + i * 7 % 16}px` } as React.CSSProperties}><Tile t={FACE[v.edition][i % 3]} /></i>)}</div>}<h1 key={String(done)}>{!done ? "清点花砖" : wins.some(w => w.seat === seat) ? (wins.length > 1 ? "并列第一" : "你赢了") : `${wins.map(w => names[w.seat]).join("、")}赢了`}</h1>
     <div className="az-rank">{list.map((r, i) => <button type="button" key={r.seat} aria-pressed={pick === r.seat} className={"az-r" + (done && r.rank === list[0].rank ? " win" : "")} style={{ "--i": i } as React.CSSProperties} onClick={() => setPick(r.seat)}><span className="az-r-n">{done ? r.rank : ""}</span><b>{names[r.seat]}{r.seat === seat ? "（你）" : ""}</b><strong>{done ? r.total : <RollingNumber value={upto(r)} />}</strong></button>)}</div>
     <div className="az-r-parts">{list.find(r => r.seat === pick)!.parts.map((p, i) => <span key={i} className={i < at ? "in" : ""}><i>{p.label}</i><b>{p.pts > 0 && i ? "+" : ""}{p.pts}</b></span>)}</div>
     <div className={"az-look ed-" + v.edition}><ed.Board v={v} seat={pick} size={size} /></div>
