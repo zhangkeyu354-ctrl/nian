@@ -13,7 +13,7 @@ let s: State, bubble: Record<number, { t: string; mood: string; end: number }> =
 let st: Stage | null = null, face: string[] = [], lead = { p: -1, left: 0 }, seen: Pend | null = null;
 const wide = () => true; const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, fast ? ms * 0.35 : ms)); const nm = (p: number) => `<b style="color:${CT[p]}">${NM[p]}</b>`; const fm = (n: number) => Math.round(n).toLocaleString("en-US");
 const fixP = (t: string) => t.replace(/P(\d)/g, (_, i) => NM[+i]);
-const save = () => { try { localStorage.setItem("rich-town-trial-7", JSON.stringify({ s, log })); } catch { /* 存不了就算了 */ } };
+const save = () => { try { localStorage.setItem("rich-town-trial-8", JSON.stringify({ s, log })); } catch { /* 存不了就算了 */ } };
 
 /* ---------- 地图 ---------- */
 /** 功能格：颜色、名字 */
@@ -264,7 +264,7 @@ function begin(n = set.n, rounds?: number, map = set.map, mode: Mode = { len: se
 }
 function open() { seen = null; lead = { p: -1, left: 0 }; st?.load(s); }
 function start() {
-  let old: { s: State; log: string[] } | null = null; try { old = JSON.parse(localStorage.getItem("rich-town-trial-7") ?? "null"); } catch { /* 忽略 */ } const team = set.n >= 4 && set.n % 2 === 0; if (!team) set.team = false;
+  let old: { s: State; log: string[] } | null = null; try { old = JSON.parse(localStorage.getItem("rich-town-trial-8") ?? "null"); } catch { /* 忽略 */ } const team = set.n >= 4 && set.n % 2 === 0; if (!team) set.team = false;
   const seg = (t: string, l: [string, () => void, boolean][]) => `<h3 style="margin-top:12px;font-size:16px">${t}</h3><div class="row seg">${l.map(([x, f, on]) => B([x, () => { f(); start(); }, on ? "alt" : ""])).join("")}</div>`;
   if (st && !s) { const demo = create(4, 5, { map: set.map }); st.load(demo); } if (st) { st.title(set.map); $("app").classList.add("off"); }
   dialog("大富翁试玩", `<p style="margin:4px 0">你和电脑对手玩一局。点头像能看别人在哪儿，拖动画面能四处看，两根手指能放大。</p>${old && !old.s.over ? `<div class="row">${B(["接着上一局", () => { gen++; $("app").classList.remove("off"); busy = miniOn = false; bubble = {}; picking = null; s = old!.s; log = old!.log; pos = s.players.map((P) => P.pos); close(); open(); draw(); void loop(); }, "alt"])}</div>` : ""}
