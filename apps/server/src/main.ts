@@ -23,6 +23,7 @@ import { dnupParty } from "./party-adapters/du.ts";
 import { presagesParty } from "./party-adapters/ps.ts";
 import { tucanoParty } from "./party-adapters/tc.ts";
 import { harmoniesParty } from "./party-adapters/hm.ts";
+import { azulParty } from "./party-adapters/az.ts";
 import { spotsParty } from "./party-adapters/sp.ts";
 import { nightNinjaParty } from "./party-adapters/nn.ts";
 import { criminalDanceParty } from "./party-adapters/hd.ts";
@@ -78,6 +79,7 @@ import { attachSodaSmugglers } from "./ss-rooms.ts";
 import { attachDnup } from "./du-rooms.ts";
 import { attachTucano } from "./tc-rooms.ts";
 import { attachHarmonies } from "./hm-rooms.ts";
+import { attachAzul } from "./az-rooms.ts";
 import { attachSpots } from "./sp-rooms.ts";
 import { attachDoodleDash } from "./dd-rooms.ts";
 import { attachLoveLetter } from "./ll-rooms.ts";
@@ -382,7 +384,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["uc",ucStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["uc",ucStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -415,7 +417,7 @@ const http = createServer((req, res) => {
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has && (m.has(code) || m.has(up));
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
-      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
+      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["az", azStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
       ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["uc", ucStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
@@ -780,6 +782,11 @@ const hmStore = attachHarmonies(
   resolve(process.env.HM_DATA_DIR ?? join(DATA, "../hm-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HM_ALLOW_FIXED_SEED === "1" },
 );
+const azStore = attachAzul(
+  io,
+  resolve(process.env.AZ_DATA_DIR ?? join(DATA, "../az-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.AZ_ALLOW_FIXED_SEED === "1" },
+);
 const spStore = attachSpots(
   io,
   resolve(process.env.SP_DATA_DIR ?? join(DATA, "../sp-rooms")),
@@ -897,6 +904,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   presagesParty(psStore.rooms, resolve(process.env.PS_DATA_DIR ?? join(DATA, "../ps-rooms"))),
   tucanoParty(tcStore.rooms, resolve(process.env.TC_DATA_DIR ?? join(DATA, "../tc-rooms"))),
   harmoniesParty(hmStore.rooms, resolve(process.env.HM_DATA_DIR ?? join(DATA, "../hm-rooms"))),
+  azulParty(azStore.rooms, resolve(process.env.AZ_DATA_DIR ?? join(DATA, "../az-rooms"))),
   spotsParty(spStore.rooms, resolve(process.env.SP_DATA_DIR ?? join(DATA, "../sp-rooms"))),
   nightNinjaParty(nnStore.rooms, resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms"))),
   criminalDanceParty(hdStore.rooms, resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms"))),
@@ -1191,7 +1199,7 @@ const STARTED_AT = Date.now();
 const GAME_PREFIX: Record<string, string> = {
   ca: "卡斯卡迪亚之旅", di: "画里有鬼", scout:"马戏星探",
   ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "骗子酒馆", wm: "文字麻将", cb: "卡波", un: "UNO",
-  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", hm: "自然和弦", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
+  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", hm: "自然和弦", az: "花砖物语", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
   xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",
 };
 /** 全部游戏代号 → 中文名（2026-12-18 补全；新游戏上线时在这里加一行） */
@@ -1238,7 +1246,7 @@ function liveCounts() {
 function roomStats() {
   const size = (s: any): number => (s ? (s.rooms?.size ?? s.size ?? 0) : 0);
   const stores: Record<string, unknown> = {
-    dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, sp: spStore, dd: ddStore,
+    dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
     pkm: pkmStore, scout: scoutStore, di: diStore, nd: ndStore, cr: crStore, uc: ucStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
