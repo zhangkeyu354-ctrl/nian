@@ -16,7 +16,7 @@ import * as pkmEngine from "../../../packages/splendor-pokemon/src/index.ts";
 import { attachEkPreview } from "./ek-rooms.ts";
 import { ekParty } from "./party-adapters/ek.ts";
 import { locateRoom } from "./room-locator.ts";
-import { attachVoice, serveIce } from "./voice.ts";
+import { attachVoice, iceServers, relayStatus, serveIce } from "./voice.ts";
 import { doodleDashParty } from "./party-adapters/dd.ts";
 import { twinsParty } from "./party-adapters/tw.ts";
 import { dnupParty } from "./party-adapters/du.ts";
@@ -238,7 +238,7 @@ const http = createServer((req, res) => {
     // 公开部分只留叫醒服务和自动部署要用的：版本号、在线人数。
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
-    res.end(JSON.stringify({ ok: true, version: VERSION, online: io.of("/").sockets.size, active: liveCounts().active, locked: true }));
+    res.end(JSON.stringify({ ok: true, version: VERSION, online: io.of("/").sockets.size, active: liveCounts().active, voiceRelay: relayStatus(), locked: true }));
     return;
   }
   if (url.pathname === "/api/health") {
@@ -255,6 +255,8 @@ const http = createServer((req, res) => {
         active: liveCounts().active,
         // 去重后：在任意房间里的连接数（不管多久没操作）
         people: liveCounts().people,
+        // 语音中转是否可用（ok / missing / failed: 原因）
+        voiceRelay: relayStatus(),
         // 每款游戏的房间数（全部游戏）
         games: roomStats(),
         traffic: { since: TRAFFIC.since, http: TRAFFIC.http, ws: Object.entries(TRAFFIC.ws).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30) },
@@ -950,6 +952,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
 ekStore.restore();
 caStore.restore();
 attachVoice(io, partyStore);
+void iceServers(); // 开机就备好中转凭证，第一个进语音的人不用等
 
 const dbdBotTimers = new Map<string, ReturnType<typeof setTimeout>>();
 function scheduleDbdBot(room: Room) {

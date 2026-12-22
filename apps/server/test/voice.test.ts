@@ -7,7 +7,7 @@ import { Server } from "socket.io";
 import { io as clientIo } from "socket.io-client";
 import { attachParty } from "../src/party.ts";
 import { attachVoice, serveIce } from "../src/voice.ts";
-import { iceServers } from "../src/voice.ts";
+import { iceServers, relayStatus, resetIceCache } from "../src/voice.ts";
 
 it("returns STUN when TURN environment is unavailable", async () => {
   const servers = await iceServers({}, async () => { throw Error("should not fetch"); });
@@ -16,6 +16,26 @@ it("returns STUN when TURN environment is unavailable", async () => {
     { urls: "stun:stun.miwifi.com:3478" },
     { urls: "stun:stun.qq.com:3478" },
   ]);
+});
+
+it("uses TURN when configured, drops blocked port 53, and reports why it is unavailable", async () => {
+  const env = { CF_TURN_KEY_ID: "k", CF_TURN_API_TOKEN: "t" } as NodeJS.ProcessEnv;
+  const turn = { urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turn:turn.cloudflare.com:53?transport=udp"], username: "u", credential: "c" };
+  resetIceCache();
+  try {
+    expect(await iceServers({})).toHaveLength(3);
+    expect(relayStatus()).toBe("missing");
+    const denied = (async () => new Response("", { status: 401 })) as typeof fetch;
+    expect(await iceServers(env, denied)).toHaveLength(3);
+    expect(relayStatus()).toBe("failed: Cloudflare 401");
+    resetIceCache();
+    let calls = 0;
+    const granted = (async () => { calls++; return Response.json({ iceServers: [turn] }); }) as typeof fetch;
+    const [servers] = await Promise.all([iceServers(env, granted), iceServers(env, granted)]);
+    expect(servers).toEqual([{ ...turn, urls: ["turn:turn.cloudflare.com:3478?transport=udp"] }]);
+    expect(calls).toBe(1);
+    expect(relayStatus()).toBe("ok");
+  } finally { resetIceCache(); }
 });
 
 it("serves STUN over GET /api/voice/ice without TURN environment", async () => {
