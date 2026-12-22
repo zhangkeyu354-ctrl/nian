@@ -40,15 +40,15 @@ else:
     def platter(x, y, tiles, size=3.0, p="plt0"):
         put(p, x, y, 0, random.uniform(0, 30), size); h = .066 * size - .03
         for k, t in enumerate(tiles): a = math.pi / 4 + k * math.pi / 2 + .1; put(t, x + math.cos(a) * .80, y + math.sin(a) * .80, h, random.uniform(-9, 9), 1, seed=k + 1)
-    dx = 1.9 if wide else 0
+    dx = .55 if wide else 0
     platter(-1.75 + dx, 1.5, ["base1", "base0", "base4", "base2"], 3.3); platter(2.1 + dx, 2.7, ["base3", "base4", "base1", "base3"], 3.3)
     if wide: platter(-5.4 + dx, 3.4, ["base2", "base1", "base0", "base4"], 3.3)
     # 前景：五款各自的砖
     put("base1", -.55 + dx, -1.35, 0, 14, 1.08); put("base4", .62 + dx, -.95, 0, -8, 1.08); put("base3", .1 + dx, -.95 + .02, .40, 24, 1.02) if False else None
-    for k in range(6): a = math.radians(60 * k + 30); put(f"pav{k}", (3.5 if wide else 2.75) + dx + math.cos(a) * .80, -.72 + math.sin(a) * .80, 0, 60 * k + 30, .9, seed=k)
+    for k in range(6): a = math.radians(60 * k + 30); put(f"pav{k}", (3.0 if wide else 2.75) + dx + math.cos(a) * .80, -.72 + math.sin(a) * .80, 0, 60 * k + 30, .9, seed=k)
     put("sin1", -2.05 + dx, -1.25, 0, -18, .95); put("sin2", -3.05 + dx, -.55, 0, 9, .95); put("sin3", -2.15 + dx, -.15 - .02, 0, 30, .95) if False else None
     put("gar8", (1.75 if wide else 1.5) + dx, -2.2, 0, 8, 1.1); put("duel0", -1.35 + dx, -2.35, 0, 12, .95); put("duel1", -.32 + dx, -2.55, 0, 40, .95); put("base2", .75 + dx, -2.1 + .02, 0, 20, 1) if False else None
-    cam = s.camera; cam.data.type = "PERSP"; cam.data.lens = 50 if not wide else 46; cam.location = (0, -9.2, 7.6); cam.rotation_euler = (Vector((0 if wide else .1, .25 if wide else .55, .1)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam = s.camera; cam.data.type = "PERSP"; cam.data.lens = 50 if not wide else 40; cam.location = (0, -9.2, 7.6); cam.rotation_euler = (Vector((0 if wide else .1, 1.35 if wide else .55, .1)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.dof.use_dof = True; cam.data.dof.focus_distance = (Vector((0, -1.0, .3)) - cam.location).length; cam.data.dof.aperture_fstop = .9
     s.render.film_transparent = False; s.render.resolution_x, s.render.resolution_y = (1120, 630) if wide else (720, 540)
 if mode != "table":

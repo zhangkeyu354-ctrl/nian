@@ -386,9 +386,11 @@
 
 /* 自然和弦用普通房玩法控件，只调房间详情里的尺寸，不影响牌桌。 */
 .party-detail-az .az-party { margin: 12px 0; padding: 12px; border-radius: 14px; background: #12355599; min-width: 0; }
-.party-shell .party-detail-az .az-picker button { box-shadow: inset 0 0 0 1px #ffffff1a; }
+/* 房间页给所有按钮统一加了横排和内边距，这里把花砖自己的按钮排版要回来 */
+.party-shell .party-detail-az .az-picker button.az-ed { display: grid; padding: 16px 6px 10px; border: 0; }
+.party-shell .party-detail-az .az-picker button.az-opt { display: block; padding: 9px 12px; border: 0; }
+.party-shell .party-detail-az .az-picker button.az-switch { padding: 9px 12px; border: 0; }
 .az-party-note, .az-party-err { margin: 10px 0 0; font-size: 14px; color: #ffd9a8; }
-.party-detail-az > .party-cover { max-height: 150px; }
 .party-detail-hm .hm-room-options { margin: 12px 0; }
 .party-shell .party-detail-hm .hm-room-options button { box-shadow: none; }
 .party-shell .party-detail-hm .hm-x-spirit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #ecddb5; }

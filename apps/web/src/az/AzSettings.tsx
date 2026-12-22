@@ -1,5 +1,5 @@
 /** 版本和模块的选择：普通房、文字房、语音房共用。 */
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { AZ_EDITIONS, azSettings, type AzConfig, type AzEdition, type AzSettings } from "../../../../packages/shared/src/az/index.ts";
 import { baseConflict, type BaseConfig } from "../../../../packages/shared/src/az/base.ts";
 import type { PavConfig } from "../../../../packages/shared/src/az/pavilion.ts";
@@ -26,9 +26,10 @@ function Switch({ name, text, on, locked, flip, bad }: { name: string; text: str
 }
 export function AzSettingsPicker({ value, locked, seated = 0, onChange }: { value: AzSettings; locked: boolean; seated?: number; onChange: (s: AzSettings) => void }) {
   const set = (patch: object) => onChange({ edition: value.edition, config: { ...value.config, ...patch } as AzConfig });
-  const ed = AZ_EDITIONS.find(e => e.id === value.edition)!;
+  const ed = AZ_EDITIONS.find(e => e.id === value.edition)!, row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const box = row.current, on = box?.querySelector<HTMLElement>("[aria-checked=true]"); if (box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; }, [value.edition]);
   return <div className="az-picker">
-    <div className="az-eds" role="radiogroup" aria-label="选版本">{AZ_EDITIONS.map(e => (
+    <div className="az-eds" ref={row} role="radiogroup" aria-label="选版本">{AZ_EDITIONS.map(e => (
       <button type="button" key={e.id} role="radio" aria-checked={e.id === value.edition} className="az-ed" disabled={locked || seated > e.max} onClick={() => e.id !== value.edition && onChange(azSettings({ edition: e.id }))}>
         <span className="az-ed-t" aria-hidden="true">{FACE[e.id].map((t, i) => <Tile key={i} t={t} />)}</span><b>{e.name}</b><small>{e.min === e.max ? "只限 2 人" : `${e.min}–${e.max} 人`}</small>
       </button>))}</div>
@@ -57,11 +58,11 @@ function Modules({ value, locked, set }: { value: AzSettings; locked: boolean; s
   }
   if (value.edition === "sintra") {
     const c = value.config as SinConfig;
-    return <Radio title="宫殿窗" list={[["A", "A 面", "终局按每扇窗的四角计分"], ["B", "B 面", "终局比颜色，押中最多的那种"]] as Opt<SinConfig["side"]>[]} value={c.side} locked={locked} pick={side => set({ side })} />;
+    return <Radio title="宫殿窗" list={[["A", "A 面", "相邻两扇窗拼成一处装饰，填得多分高"], ["B", "B 面", "看最多的那种颜色和填满的窗"]] as Opt<SinConfig["side"]>[]} value={c.side} locked={locked} pick={side => set({ side })} />;
   }
   const c = value.config as GardenConfig;
   return <><Radio title="计分转盘" list={[["std", "标准面", "图案和颜色交替计分"], ["alt", "变体面", "高价值图案先计分"]] as Opt<GardenConfig["wheel"]>[]} value={c.wheel} locked={locked} pick={wheel => set({ wheel })} />
-    <div className="az-set"><Switch name="奖励卡" text="完成卡上的目标，换分数或百搭砖" on={c.cards} locked={locked} flip={() => set({ cards: !c.cards })} /></div></>;
+    <div className="az-set"><Switch name="奖励牌" text="完成牌上的目标，换分数或百搭砖" on={c.cards} locked={locked} flip={() => set({ cards: !c.cards })} /></div></>;
 }
 /** 一行话说清本局设置 */
 export function settingsLine(s: AzSettings): string {
@@ -70,6 +71,6 @@ export function settingsLine(s: AzSettings): string {
   if (s.edition === "pavilion") { const c = s.config as PavConfig; out.push(pick(PAV, c.board)); if (c.wild === "mini") out.push("另一套百搭顺序"); if (c.goals) out.push("目标奖励"); }
   if (s.edition === "duel") out.push(pick(TAB, (s.config as DuelConfig).tablets));
   if (s.edition === "sintra") out.push((s.config as SinConfig).side + " 面");
-  if (s.edition === "garden") { const c = s.config as GardenConfig; out.push(c.wheel === "alt" ? "变体面" : "标准面"); if (c.cards) out.push("奖励卡"); }
+  if (s.edition === "garden") { const c = s.config as GardenConfig; out.push(c.wheel === "alt" ? "变体面" : "标准面"); if (c.cards) out.push("奖励牌"); }
   return out.join(" · ");
 }
