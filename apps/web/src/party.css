@@ -411,3 +411,6 @@
 /* 对局中展开「规则速览」时，内容浮在画面上方，不再把游戏挤矮（自然和弦横屏手牌叠到展示区） */
 .party-shell.in-game .party-brief-bar{position:relative;z-index:1400}
 .party-shell.in-game .party-brief-bar .party-brief-body{position:absolute;left:0;right:0;top:100%;background:#29231f;box-shadow:0 14px 28px #000a;border-radius:0 0 14px 14px;padding-bottom:12px;max-height:min(60dvh,420px)}
+.party-voice-unreachable{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 12px;background:#483626;color:#f2dfbc;font-size:13px;line-height:1.45}
+.party-voice-unreachable p{margin:0;min-width:0}
+.party-voice-unreachable button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#ffe1a0;color:#322a21;font-weight:700}
