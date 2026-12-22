@@ -1,6 +1,7 @@
 /** 彩绘玻璃牌桌：八条花窗、玻璃匠和宫殿窗 */
 import React, { useEffect, useState } from "react";
 import { ANY, BROKEN, ORNAMENT, WINDOW_POINTS, canBack, patternOf, sinFinal, slotsFor, stripChoices, type SinAction, type SinPlayer, type SinView } from "../../../../packages/shared/src/az/sintra.ts";
+import { sinPreview } from "../../../../packages/shared/src/az/preview.ts";
 import { Hint, Pools, Sheet, range, sourceKeys, sum, useBox, useDrag, type Edition, type MainProps, type PoolSel } from "./kit.tsx";
 import { Tile, sinTile } from "./Tile.tsx";
 import type { Fx } from "./fx.ts";
@@ -39,10 +40,10 @@ export const script: Script<SinView> = (v, e: any, next, me) => {
 function Columns({ v, p, pre = "", choice, color = 0, n = 0, over, put }: { v: SinView; p: SinPlayer; pre?: string; choice?: number[] | null; color?: number; n?: number; over?: string | null; put?: (c: number) => void }) {
   return <div className="az-win">
     <div className="az-glazier" style={{ transform: `translateX(calc(var(--c) * ${p.glazier} + ${p.glazier * 3}px))` }} aria-label={`玻璃匠在第 ${p.glazier + 1} 扇窗`}><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M20 2c4 0 7 3 7 7 0 3-1 5-3 6 6 2 9 7 9 17H7C7 22 10 17 16 15c-2-1-3-3-3-6 0-4 3-7 7-7Z" /><path className="hat" d="M10 8c1-5 5-8 10-8s9 3 10 8c-6-2-14-2-20 0Z" /></svg></div>
-    {range(8).map(c => { const w = p.windows[c], pat = patternOf(p, c), can = choice?.includes(c), slots = can ? slotsFor(p, c, color).slice(0, n) : [], more = n - slots.length, full = can && w.fill.filter(t => t !== null).length + slots.length === 5;
+    {range(8).map(c => { const w = p.windows[c], pat = patternOf(p, c), can = choice?.includes(c), slots = can ? slotsFor(p, c, color).slice(0, n) : [], more = n - slots.length, full = can && w.fill.filter(t => t !== null).length + slots.length === 5, pts = can ? sinPreview(p, c, v.bonus[Math.min(5, v.round - 1)], slots.map(() => color)) : 0;
       return <button type="button" key={c} disabled={!can} className={"az-col" + (can ? " can" : choice ? " no" : c < p.glazier ? " past" : "") + (over === "line" + c ? " over" : "")} {...(can ? { onClick: () => put!(c), "data-drop": "line" + c, "aria-label": `放到第 ${c + 1} 条花窗` } : {})}>
         <span className="az-strip" key={`${w.strip}-${w.side}`}>{range(5).map(i => { const t = w.fill[i]; return <span key={i} className={"az-g" + (pat ? pat[i] === ANY ? " any" : " g" + pat[i] : " none")} data-k={`${pre}g${c}-${i}`}>{t !== null ? <Tile t={sinTile(t)} /> : slots.includes(i) ? <Tile t={sinTile(color)} cls="soon" /> : null}</span>; })}{can && <em className={"az-tag" + (more ? " bad" : full ? " full" : "")}>{more ? `碎${more}` : full ? "装满" : `差${5 - w.fill.filter(t => t !== null).length - slots.length}`}</em>}</span>
-        <span className="az-arch">{[0, 1].map(i => <i key={i} data-k={`${pre}p${c}-${i}`}>{w.panes[i] !== undefined && <Tile t={sinTile(w.panes[i])} />}</i>)}</span><b className={w.panes.length ? "lit" : ""}>{WINDOW_POINTS[c]}</b></button>; })}</div>;
+        <span className="az-arch">{[0, 1].map(i => <i key={i} data-k={`${pre}p${c}-${i}`}>{w.panes[i] !== undefined && <Tile t={sinTile(w.panes[i])} />}</i>)}</span><b className={can ? "gain" + (full ? " full" : "") : w.panes.length ? "lit" : ""}>{can ? "+" + pts : WINDOW_POINTS[c]}</b></button>; })}</div>;
 }
 const Head = ({ v, p, children }: { v: SinView; p: SinPlayer; children?: React.ReactNode }) => <div className="az-pav-head"><div data-k={children ? "score" : undefined}><b>{p.score}</b><small>分</small></div>
   <span className="az-brk" data-k={children ? "broken" : undefined} aria-label={`碎了 ${p.broken} 块玻璃`}><small>碎玻璃</small><span>{range(9).map(i => <i key={i} className={i < p.broken ? "on" : ""} />)}</span><em>{BROKEN[p.broken] ? `终局 −${BROKEN[p.broken]}` : "没有碎"}</em></span>
@@ -90,6 +91,7 @@ function art(v: SinView, seat: number): Art {
 }
 export const Sintra: Edition<SinView> = {
   Main, Mini, Board, art, script, material: "glass",
+  did: (e: any) => e.k === "take" ? { t: sinTile(e.color), text: "×" + e.num } : e.k === "back" ? { text: "回最左" } : null,
   note: (v, i) => { const p = v.players[i]; return p.broken ? `碎 ${p.broken}` : `窗 ${sum(p.windows.map(w => w.panes.length))}`; },
   log: (e: any, name) => {
     const w = name(e.seat);

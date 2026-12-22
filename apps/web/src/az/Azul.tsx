@@ -73,6 +73,8 @@ function Game({ room, party, ed }: GameProps) {
   // 事件记录：服务器每次只带最近一段，这里攒起来
   const [history, setHistory] = useState<AzEvent[]>([]);
   useEffect(() => setHistory(h => { const from = h.at(-1)?.n ?? 0; return latest.eventNo < from ? latest.events : [...h, ...latest.events.filter(e => e.n > from)].slice(-400); }), [latest]);
+  // 每个对手刚做了什么，跟着演出走；新一轮重新开始记
+  const dids = useMemo(() => { const out: Record<number, { e: AzEvent; t?: Sprite; text: string }> = {}; for (const e of history) { if (e.n > shown.eventNo) break; if (e.k === "deal") for (const k in out) delete out[k]; const d = e.seat !== undefined && ed.did?.(e); if (d) out[e.seat!] = { ...d, e }; } return out; }, [history, shown.eventNo, ed]);
   const live = s.waiting.includes(seat) && latest.phase === "playing", can = live && !busy && !room.pending && latest.eventNo === shown.eventNo && step < 0;
   const was = useRef(false); useEffect(() => { if (can && !was.current) cue("turn"); was.current = can; }, [can]);
   const play = (move: AzMove) => {
@@ -86,8 +88,9 @@ function Game({ room, party, ed }: GameProps) {
   const rush = can && leftOf(seat) <= 30 ? leftOf(seat) : 0, host = s.hostId === s.mySeat, scoreOf = (i: number) => shown.players[i].score;
   if (ended && !board) return <Results room={room} v={shown} names={names} seat={seat} host={host} party={party} ed={ed} onBoard={() => setBoard(true)} />;
   return <div className={"az-game ed-" + shown.edition + (others.length === 1 ? " solo" : "")} ref={root}>
-    <div className="az-top">{others.map(i => { const p = s.players[i], on = s.waiting.includes(i) && latest.phase === "playing"; return <button type="button" key={p.id} className={"az-op" + (on ? " on" : "")} data-k={"o" + i} onClick={() => setLook(i)} aria-label={`看${p.name}的板，${scoreOf(i)} 分`}>
+    <div className="az-top">{others.map(i => { const p = s.players[i], did = dids[i], on = s.waiting.includes(i) && latest.phase === "playing"; return <button type="button" key={p.id} className={"az-op" + (on ? " on" : "")} data-k={"o" + i} onClick={() => setLook(i)} aria-label={`看${p.name}的板，${scoreOf(i)} 分${did ? `，刚才${ed.log(did.e, () => "")}` : ""}`}>
         <ed.Mini v={shown} seat={i} /><span className="az-op-t"><b><RollingNumber value={scoreOf(i)} /></b><i>{p.bot ? p.name.replace(/^人机/, "") : p.name}</i>{ed.note && <em>{ed.note(shown, i)}</em>}{!p.connected && <em>离线</em>}</span>{others.length === 1 && ed.Aside && <ed.Aside v={shown} seat={i} />}
+        {did && <span className={"az-did" + (did.t ? "" : " word")} key={did.e.n} aria-hidden="true">{did.t && <Tile t={did.t} />}<b>{did.text}</b></span>}
         {emote && Date.now() - emote.at < 2800 && emote.seat === i && <span className="az-emote">{emote.emoji}</span>}</button>; })}
       <button type="button" className="az-menu" onClick={() => setMenu(true)} aria-label="菜单"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>第{shown.round}轮</span>{rush > 0 && <b>{rush}</b>}</button></div>
     <ed.Main v={shown} seat={seat} names={names} can={can} play={play} say={say} idle={idle} dealing={dealing} />

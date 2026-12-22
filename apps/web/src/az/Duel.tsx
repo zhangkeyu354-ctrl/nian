@@ -1,7 +1,8 @@
 /** 双人对决牌桌：四个小工厂围着大工厂，日面拿完翻成月面；下方是穹顶板市场，再下面是自己的六排和穹顶。 */
 import React, { useEffect, useState } from "react";
 import { BREAK, CHIPS, DJ, DS, TABLETS, canDraw, canPlate, duelLineBlock, layState, plateCells, tabletScore, topMoon, type DuelAction, type DuelPlayer, type DuelView } from "../../../../packages/shared/src/az/duel.ts";
-import { Hint, Plate, Sheet, range, sum, useBox, useDrag, type Edition, type MainProps } from "./kit.tsx";
+import { duelPreview, type Preview } from "../../../../packages/shared/src/az/preview.ts";
+import { Hint, Plate, Points, Sheet, range, sum, useBox, useDrag, type Edition, type MainProps } from "./kit.tsx";
 import { Tile, duelTile } from "./Tile.tsx";
 import type { Fx } from "./fx.ts";
 import type { Art } from "./Mosaic.tsx";
@@ -55,10 +56,10 @@ const Dome4 = ({ id, rot = 0 }: { id: number; rot?: number }) => <span className
 
 const Aside = ({ v, seat }: { v: DuelView; seat: number }) => <span className="az-aside rows six">{v.players[seat].lines.map((l, r) => <span key={r}>{range(r + 1).reverse().map(j => <s key={j}>{j < l.n && <Tile t={duelTile(l.c!)} />}</s>)}</span>)}</span>;
 interface Try { slot: number; id: number; rot: number }
-function Dome({ p, pre = "", slots, onSlot, attempt, row, cols, onCol }: { p: DuelPlayer; pre?: string; slots?: boolean; onSlot?: (s: number) => void; attempt?: Try; row?: number; cols?: number[]; onCol?: (c: number) => void }) {
+function Dome({ p, pre = "", slots, onSlot, attempt, row, cols, onCol, marks }: { marks?: (Preview & { full: boolean })[]; p: DuelPlayer; pre?: string; slots?: boolean; onSlot?: (s: number) => void; attempt?: Try; row?: number; cols?: number[]; onCol?: (c: number) => void }) {
   return <div className="az-dome">{range(9).map(s => { const t = attempt?.slot === s ? attempt : null, pl = p.plates[s] ?? t, open = slots && !p.plates[s];
-    const body = pl ? plateCells(pl.id, pl.rot).map((kind, i) => { const r = Math.floor(s / 3) * 2 + (i >> 1), c = (s % 3) * 2 + (i & 1), v = p.dome[r][c], hot = row === r && cols?.includes(c), El = hot ? "button" : "span";
-      return <El key={i} className={"az-dc" + (hot ? " hot" : "")} data-k={`${pre}d${r}-${c}`} {...(hot ? { type: "button" as const, onClick: () => onCol!(c), "aria-label": `贴到第 ${c + 1} 列` } : {})}><Socket kind={kind} />{v !== null && <Tile t={duelTile(v)} />}</El>; }) : null;
+    const body = pl ? plateCells(pl.id, pl.rot).map((kind, i) => { const r = Math.floor(s / 3) * 2 + (i >> 1), c = (s % 3) * 2 + (i & 1), v = p.dome[r][c], hot = row === r && cols?.includes(c), mark = marks?.find(m => m.r === r && m.c === c), El = hot ? "button" : "span";
+      return <El key={i} className={"az-dc" + (hot ? " hot" : "")} data-k={`${pre}d${r}-${c}`} {...(hot ? { type: "button" as const, onClick: () => onCol!(c), "aria-label": `贴到第 ${c + 1} 列` } : {})}><Socket kind={kind} />{v !== null && <Tile t={duelTile(v)} />}{mark && <Points m={mark} />}</El>; }) : null;
     return open ? <button type="button" key={s} className={"az-dp open" + (t ? " try" : "")} onClick={() => onSlot!(s)} aria-label={`放到第 ${s + 1} 个位置`}>{body}</button> : <div key={s} className={"az-dp" + (pl ? " on" : "")}>{body}</div>; })}</div>;
 }
 const Lines = ({ p, r, ghost = 0, color = 0, pre = "" }: { p: DuelPlayer; r: number; ghost?: number; color?: number; pre?: string }) => { const l = p.lines[r]; return <>{range(r + 1).reverse().map(j => <span key={j} className="az-ds" data-k={`${pre}l${r}-${j}`}>{j < l.n ? <Tile t={duelTile(l.c!)} /> : j < l.n + ghost ? <Tile t={duelTile(color)} cls="soon" /> : null}</span>)}</>; };
@@ -81,6 +82,7 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<DuelV
   const act = (a: DuelAction) => { play(a); clear(); }, turn = can && v.step !== "lay", taking = turn && v.step === "take" && !v.drawn, laying = can && v.step === "lay" && !p.done, look = turn && !!v.drawn?.look, plating = turn && (look || (!v.drawn && canPlate(v, p)));
   const n = !sel ? 0 : sel.sun ? cnt((sel.f === 4 ? v.big : v.small[sel.f]).sun, sel.color) : v.small.filter(f => topMoon(f) === sel.color).length + cnt(v.big.moon, sel.color), first = !!sel && !sel.sun && v.big.first && v.big.moon.includes(sel.color);
   const test = (r: number) => { if (!sel) return null; const why = r === BREAK ? null : duelLineBlock(p, r, sel.color); if (why) return { why, fit: 0, over: 0, need: 0, cost: 0 }; const free = r === BREAK ? 0 : r + 1 - p.lines[r].n, over = Math.max(0, n - free); return { why: null, fit: Math.min(free, n), over, need: free - n, cost: sum(COST.slice(p.broken.length, p.broken.length + over)) }; };
+  const marks = !sel ? [] : range(6).flatMap(r => { const t = test(r), x = t && !t.why ? duelPreview(p, r, sel.color) : null; return x ? [{ ...x, full: t!.need <= 0 }] : []; });
   const send = (line: number, order?: number[]) => act(sel!.sun ? { t: "sun", f: sel!.f, color: sel!.color, line, ...(order ? { order } : {}) } : { t: "moon", color: sel!.color, line });
   const put = (line: number, sure = false) => {
     const t = test(line); if (!t || !sel) return; if (t.why) return say(t.why);
@@ -124,7 +126,7 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<DuelV
       <div className={"az-me az-duel-me" + (sel ? " sel" : "") + (can ? " live" : "")}>
         <div className="az-score" data-k="score"><b>{p.score}</b><small>分</small></div>
         <div className="az-lines">{range(6).map(r => { const t = test(r); return <button type="button" key={r} className={"az-row" + (t ? t.why ? " no" : " can" : "") + (over === "line" + r || ask === r || stack?.line === r ? " over" : "") + (laying && p.row === r ? " now" : "")} data-drop={"line" + r} disabled={!sel} onClick={() => put(r)} aria-label={`第 ${r + 1} 行`}><Lines p={p} r={r} ghost={t && !t.why ? t.fit : 0} color={sel?.color} />{t && !t.why && <em className={"az-tag" + (t.over ? " bad" : t.need ? "" : " full")}>{t.over ? `碎 ${t.over}` : t.need ? `差 ${t.need}` : "放满"}</em>}</button>; })}</div>
-        <Dome p={p} slots={!!pl} attempt={tryAt} onSlot={slot => pl && setPl(pl.slot === slot ? { ...pl, rot: (pl.rot + 1) % 4 } : { ...pl, slot })} row={lay ? p.row : undefined} cols={lay?.cols} onCol={col => act({ t: "lay", col })} />
+        <Dome p={p} marks={marks} slots={!!pl} attempt={tryAt} onSlot={slot => pl && setPl(pl.slot === slot ? { ...pl, rot: (pl.rot + 1) % 4 } : { ...pl, slot })} row={lay ? p.row : undefined} cols={lay?.cols} onCol={col => act({ t: "lay", col })} />
         <div className="az-dfoot"><button type="button" className={"az-floor" + (sel ? " can" : "") + (over === "line6" ? " over" : "")} data-drop="line6" disabled={!sel} onClick={() => put(BREAK)} aria-label="直接放到碎砖区"><Foot p={p} risk={sel && over ? test(+over.slice(4))?.over ?? 0 : 0} /></button>
           {p.first && <span className="az-dfirst" data-k="first"><Tile t={duelTile(-1)} /></span>}<Chips p={p} />{v.round < 5 && <span className="az-tok" aria-label={`还能放 ${p.tokens} 块穹顶板`}>{range(2).map(i => <i key={i} className={i < p.tokens ? "" : "off"} />)}<small>穹顶板</small></span>}
           <button type="button" className="az-info" onClick={() => setInfo(true)}>计分板</button></div>
@@ -139,6 +141,7 @@ function art(v: DuelView, seat: number): Art {
 }
 export const Duel: Edition<DuelView> = {
   Main, Mini, Aside, Board, art, script, material: "disc",
+  did: (e: any) => e.k === "take" ? { t: duelTile(e.color), text: "×" + e.num } : e.k === "plate" ? { text: "放穹顶板" } : e.k === "chip" ? { text: "拿筹码" } : e.k === "lay" ? { t: duelTile(e.color), text: "+" + e.pts } : null,
   note: (v, i) => { const p = v.players[i]; return v.step === "lay" ? (p.done ? "贴完了" : "正在贴") : p.broken.length ? `碎 ${p.broken.length}` : `筹码 ${p.chips.length}`; },
   log: (e: any, name) => {
     const w = name(e.seat);

@@ -1,7 +1,8 @@
 /** 花砖物语（基础版和它的全部模块）牌桌 */
 import React, { useEffect, useState } from "react";
-import { FIRST, FLOOR, JOKER, canDouble, colorBlock, colOf, endBonus, factoryBlock, floorCosts, layCols, lineFull, lockAt, neighbours, type BaseAction, type BasePlayer, type BaseView, type FactoryKind } from "../../../../packages/shared/src/az/base.ts";
-import { Hint, Pile, Plate, range, ring, sum, useBox, useDrag, type Edition, type MainProps } from "./kit.tsx";
+import { FIRST, FLOOR, JOKER, canDouble, colorBlock, endBonus, factoryBlock, floorCosts, layCols, lineFull, lockAt, neighbours, type BaseAction, type BasePlayer, type BaseView, type FactoryKind } from "../../../../packages/shared/src/az/base.ts";
+import { baseLeft, basePreview, type Preview } from "../../../../packages/shared/src/az/preview.ts";
+import { Hint, Pile, Plate, Points, Sheet, range, ring, sum, useBox, useDrag, type Edition, type MainProps } from "./kit.tsx";
 import { Tile, baseTile } from "./Tile.tsx";
 import type { Fx } from "./fx.ts";
 import type { Art } from "./Mosaic.tsx";
@@ -57,14 +58,15 @@ export const script: Script<BaseView> = (v, e: any, next, me) => {
   return null;
 };
 
+type Mark = Preview & { full: boolean };
 /** 墙上一格：贴了砖就是实物，没贴就是印在釉板上的图案 */
-function Cell({ v, r, c, t, k, cls = "", onClick }: { v: BaseView; r: number; c: number; t: number | null; k?: string; cls?: string; onClick?: () => void }) {
+function Cell({ v, r, c, t, k, cls = "", onClick, mark }: { v: BaseView; r: number; c: number; t: number | null; k?: string; cls?: string; onClick?: () => void; mark?: Mark }) {
   const kind = v.config.wall, print = kind === "color" ? (c - r + 5) % 5 : lockAt(kind, r, c), El = onClick ? "button" : "span";
   return <El className={`az-cell ${print === undefined ? "blank" : ""} ${kind.startsWith("crystal") && print !== undefined ? "lock" : ""} ${cls}`} data-k={k} onClick={onClick} {...(onClick ? { type: "button" as const, "aria-label": `贴到第 ${c + 1} 列` } : {})}>
-    {print !== undefined && <i className="az-print" style={{ backgroundPosition: `${print * 20}% 0` }} />}{kind === "crystal" && print !== undefined && t === null && <em>×2</em>}{t !== null && <Tile t={baseTile(t, r + c)} />}</El>;
+    {print !== undefined && <i className="az-print" style={{ backgroundPosition: `${print * 20}% 0` }} />}{kind === "crystal" && print !== undefined && t === null && <em>×2</em>}{t !== null && <Tile t={baseTile(t, r + c)} />}{mark && <Points m={mark} />}</El>;
 }
-const Wall = ({ v, p, pre = "", cols, onCol }: { v: BaseView; p: BasePlayer; pre?: string; cols?: { r: number; list: number[] }; onCol?: (c: number) => void }) =>
-  <div className="az-wall">{range(25).map(i => { const r = Math.floor(i / 5), c = i % 5, hot = cols?.r === r && cols.list.includes(c); return <Cell key={i} v={v} r={r} c={c} t={p.wall[r][c]} k={`${pre}w${r}-${c}`} cls={hot ? "hot" : ""} onClick={hot ? () => onCol!(c) : undefined} />; })}</div>;
+const Wall = ({ v, p, pre = "", cols, onCol, marks }: { v: BaseView; p: BasePlayer; pre?: string; marks?: Mark[]; cols?: { r: number; list: number[] }; onCol?: (c: number) => void }) =>
+  <div className="az-wall">{range(25).map(i => { const r = Math.floor(i / 5), c = i % 5, hot = cols?.r === r && cols.list.includes(c); return <Cell key={i} v={v} r={r} c={c} t={p.wall[r][c]} k={`${pre}w${r}-${c}`} cls={hot ? "hot" : ""} mark={marks?.find(m => m.r === r && m.c === c)} onClick={hot ? () => onCol!(c) : undefined} />; })}</div>;
 
 function Mini({ v, seat }: { v: BaseView; seat: number }) {
   const p = v.players[seat];
@@ -85,10 +87,17 @@ function Board({ v, seat, size }: { v: BaseView; seat: number; size: number }) {
     <div className="az-lines">{range(5).map(r => <div className="az-row" key={r}><Row p={p} r={r} pre="b" /></div>)}</div><Wall v={v} p={p} pre="b" /><div className="az-floor"><Floor v={v} p={p} pre="b" /></div></div>;
 }
 
+/** 离三种终局奖励各差几块 */
+function Goals({ v, p }: { v: BaseView; p: BasePlayer }) {
+  const b = endBonus(v.config.wall), left = baseLeft(v.config, p.wall), chip = (n: number, key: number, what: React.ReactNode) => <span key={key} className={n ? n === 1 ? "near" : "" : "ok"}>{what} <b>{n ? `差 ${n}` : "已拿"}</b></span>;
+  return <div className="az-bonus"><h3>连满一横行，每行 +{b.row}</h3><div className="az-chips">{left.rows.map((n, r) => chip(n, r, `第 ${r + 1} 行`))}</div><h3>贴满一竖列，每列 +{b.col}</h3><div className="az-chips">{left.cols.map((n, c) => chip(n, c, `第 ${c + 1} 列`))}</div>
+    <h3>集齐五块同色，每种 +{b.set}</h3><div className="az-chips">{left.sets.map((n, k) => chip(n, k, <Tile t={baseTile(k)} />))}</div><p>有人连满一横行，这一轮结束后就结算。</p></div>;
+}
+
 type Sel = { from: number; color: number; j?: boolean };
 function Main({ v, seat, can, play, idle, dealing, say }: MainProps<BaseView>) {
   const [ref, box] = useBox<HTMLDivElement>(), [area, field] = useBox<HTMLDivElement>();
-  const [sel, setSel] = useState<Sel | null>(null), [ask, setAsk] = useState<number | null>(null), [split, setSplit] = useState<{ line: number; to: Record<number, "L" | "R"> } | null>(null), [multi, setMulti] = useState<Record<number, number>>({}), [x2, setX2] = useState(false), [info, setInfo] = useState<number | null>(null);
+  const [sel, setSel] = useState<Sel | null>(null), [ask, setAsk] = useState<number | null>(null), [split, setSplit] = useState<{ line: number; to: Record<number, "L" | "R"> } | null>(null), [multi, setMulti] = useState<Record<number, number>>({}), [x2, setX2] = useState(false), [info, setInfo] = useState<number | null>(null), [goal, setGoal] = useState(false);
   const p = v.players[seat], taking = can && v.step === "take", laying = can && v.step === "lay";
   useEffect(() => { setSel(null); setAsk(null); setSplit(null); setMulti({}); setX2(false); }, [v.stage, can]);
   const pool = sel ? (sel.from < 0 ? v.center : v.factories[sel.from].tiles) : [], jok = sel && sel.color !== JOKER ? cnt(pool, JOKER) : 0, withJ = !!sel && sel.j !== false && jok > 0;
@@ -103,6 +112,8 @@ function Main({ v, seat, can, play, idle, dealing, say }: MainProps<BaseView>) {
     const free = r === FLOOR ? 0 : r + 1 - p.lines[r].n - p.lines[r].j, over = Math.max(0, n - free), guard = p.guard === -1 || (sel.from >= 0 && v.factories[sel.from].kind === "guard") ? 1 : 0, start = p.floor.length + (first ? 1 : 0);
     return { why: null, fit: Math.min(free, n), over, need: free - n, cost: sum(costs.slice(start, start + Math.max(0, over - guard))) };
   };
+  /** 每一行装满以后会贴到哪一格、得几分 */
+  const marks: Mark[] = !sel ? [] : range(5).flatMap(r => { const t = test(r), x = t && !t.why ? basePreview(v, p, r, colour, withJ) : null; return x ? [{ ...x, full: t!.need <= 0 }] : []; }), prize = marks.find(m => m.full && m.end);
   const send = (line: number, to?: Record<number, "L" | "R">) => { play({ t: "take", from: sel!.from, color: sel!.color, line, ...(withJ ? { j: true } : {}), ...(to ? { split: to } : {}) } satisfies BaseAction); setSel(null); setAsk(null); setSplit(null); };
   const put = (line: number, sure = false) => {
     const t = test(line); if (!t || !sel) return;
@@ -124,7 +135,7 @@ function Main({ v, seat, can, play, idle, dealing, say }: MainProps<BaseView>) {
   let hint: React.ReactNode = idle, tone: "warn" | "go" | undefined = can ? "go" : undefined;
   if (ask !== null) { const t = test(ask)!; tone = "warn"; hint = <><span>会掉 {t.over} 块，扣 {t.cost} 分</span><button type="button" className="az-btn sm main" onClick={() => put(ask, true)}>就这样放</button><button type="button" className="az-btn sm" onClick={() => setAsk(null)}>换一行</button></>; }
   else if (split && sel) { const nb = neighbours(v, sel.from); void nb; hint = <><span>剩下的砖分给</span>{Object.keys(split.to).map(k => <button type="button" key={k} className="az-btn sm az-lr" aria-label={`${NAME[+k]}砖给${split.to[+k] === "L" ? "左边" : "右边"}，点一下换边`} onClick={() => setSplit({ ...split, to: { ...split.to, [k]: split.to[+k] === "L" ? "R" : "L" } })}><span>{split.to[+k] === "L" ? "‹ 左" : ""}</span><Tile t={baseTile(+k)} /><span>{split.to[+k] === "R" ? "右 ›" : ""}</span></button>)}<button type="button" className="az-btn sm main" onClick={() => send(split.line, split.to)}>放下</button></>; }
-  else if (sel) hint = <><span>{NAME[colour]}{n > 1 ? ` ×${n}` : ""}，放到哪一行？</span>{jok > 0 && !rainbow && <button type="button" className="az-btn sm" aria-pressed={withJ} onClick={() => setSel({ ...sel, j: !withJ })}>{withJ ? `带上百搭 ×${jok}` : "不带百搭"}</button>}</>;
+  else if (sel) hint = <><span>{NAME[colour]}{n > 1 ? ` ×${n}` : ""}，{prize ? `第 ${prize.r + 1} 行放满，终局再 +${prize.end}` : "放到哪一行？"}</span>{jok > 0 && !rainbow && <button type="button" className="az-btn sm" aria-pressed={withJ} onClick={() => setSel({ ...sel, j: !withJ })}>{withJ ? `带上百搭 ×${jok}` : "不带百搭"}</button>}</>;
   else if (taking) hint = "轮到你，拿一种颜色的砖";
   else if (laying) hint = <><span>第 {p.row + 1} 行：{cols!.list.length > 1 ? "选一格贴上去" : "点亮着的格子贴上去"}</span>{dbl && <button type="button" className="az-btn sm" aria-pressed={x2} onClick={() => setX2(!x2)}>{x2 ? "得分翻倍" : "用翻倍色标"}</button>}</>;
   return <div className={"az-main" + (side ? " side" : "")} ref={ref} onClick={e => { if (sel && !(e.target as HTMLElement).closest("button,[data-drop]")) setSel(null); }} style={{ "--c": c + "px", "--p": g.p + "px", "--m": m + "px" } as React.CSSProperties}>
@@ -140,15 +151,15 @@ function Main({ v, seat, can, play, idle, dealing, say }: MainProps<BaseView>) {
     </div>
     <div className="az-low"><Hint tone={tone}>{hint}</Hint>
       <div className={"az-me az-base-me" + (sel ? " sel" : "") + (can ? " live" : "")}>
-        <div className="az-score" data-k="score"><b>{p.score}</b><small>分</small></div>
+        <div className="az-score" data-k="score"><b>{p.score}</b><small>分</small></div>{!sel && <button type="button" className="az-info az-goal" onClick={() => setGoal(true)}>终局奖励</button>}
         <div className="az-lines">{range(5).map(r => { const t = test(r), chosen = split?.line === r || ask === r || multi[colour] === r; return <button type="button" key={r} className={"az-row" + (t ? t.why ? " no" : " can" : "") + (over === "line" + r || chosen ? " over" : "")} data-drop={"line" + r} disabled={!sel} onClick={() => put(r)} aria-label={`第 ${r + 1} 行`}>
           <Row p={p} r={r} pre="" ghost={t && !t.why ? t.fit : 0} color={colour} />{t && !t.why && !rainbow && <em className={"az-tag" + (t.over ? " bad" : t.need ? "" : " full")}>{t.over ? `掉 ${t.over}` : t.need ? `差 ${t.need}` : "放满"}</em>}</button>; })}</div>
-        <Wall v={v} p={p} cols={cols} onCol={col => { play({ t: "lay", col, ...(x2 && dbl ? { x2: true } : {}) } satisfies BaseAction); setX2(false); }} />
+        <Wall v={v} p={p} marks={marks} cols={cols} onCol={col => { play({ t: "lay", col, ...(x2 && dbl ? { x2: true } : {}) } satisfies BaseAction); setX2(false); }} />
         <button type="button" className={"az-floor" + (sel ? " can" : "") + (over === "line5" ? " over" : "")} data-drop="line5" disabled={!sel} onClick={() => put(FLOOR)} aria-label="直接放到地板线"><Floor v={v} p={p} pre="" soon={sel && over ? (test(+over.slice(4))?.over ?? 0) : 0} /></button>
       </div></div>
+    {goal && <Sheet title="终局奖励" onClose={() => setGoal(false)}><Goals v={v} p={p} /></Sheet>}
   </div>;
 }
-void colOf;
 function art(v: BaseView, seat: number): Art {
   const { wall } = v.players[seat], kind = v.config.wall, s = 1.035, xy = (i: number) => ({ x: (i % 5 + .5) * s, y: (Math.floor(i / 5) + .5) * s });
   return { w: 5 * s, h: 5 * s + .06, beds: range(25).map(i => { const r = Math.floor(i / 5), c = i % 5, print = kind === "color" ? (c - r + 5) % 5 : lockAt(kind, r, c); return { ...xy(i), size: .97, fill: "#e2d3b0", ...(print === undefined ? {} : { img: "base-print" as const, i: print }) }; }),
@@ -156,6 +167,7 @@ function art(v: BaseView, seat: number): Art {
 }
 export const Base: Edition<BaseView> = {
   Main, Mini, Aside, Board, art, script, material: "tile",
+  did: (e: any) => e.k === "take" ? e.rainbow ? { text: "每色 1 块" } : { t: baseTile(e.color), text: "×" + e.num } : e.k === "lay" ? { t: baseTile(e.tile), text: "+" + e.pts } : null,
   note: (v, i) => { const p = v.players[i]; return p.floor.length ? `掉 ${p.floor.length}` : ""; },
   log: (e: any, name) => {
     const w = name(e.seat);

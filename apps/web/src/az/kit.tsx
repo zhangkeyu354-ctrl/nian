@@ -23,6 +23,8 @@ export interface Edition<V extends AzView = any> {
   art: (v: V, seat: number) => Art;
   /** 对手条上分数旁边的小字 */
   note?: (v: V, seat: number) => string;
+  /** 他刚做了什么：挂在对手条上，直到他下一次动手 */
+  did?: (e: any) => { t?: Sprite; text: string } | null;
   /** 开局头三句话 */
   intro: [string, string, string];
 }
@@ -72,6 +74,8 @@ function circle(n: number, w: number, h: number, max: number, core: (p: number) 
   const top = Math.ceil(n / 2), p = Math.floor(Math.min(max, (w - 4) / top, (h - 46) / 2));
   return { p, ring: false, pts: Array.from({ length: n }, (_, i) => { const up = i < top, m = up ? top : n - top, k = up ? i : i - top; return [w / 2 + (k - (m - 1) / 2) * Math.min(p * 1.2, w / m), up ? p / 2 + 2 : p * 1.5 + 3] as [number, number]; }) };
 }
+/** 放砖前标在格子上的预告：实心是这一手就能放满，空心是以后放满才有；金色是还能拿到终局奖励 */
+export const Points = ({ m }: { m: { pts: number; end: number; full: boolean } }) => <b className={"az-pts" + (m.full ? " full" : "") + (m.end ? " end" : "")}>+{m.pts}</b>;
 /** 真的一块摞一块；数量另有数字 */
 export function Pile({ t, n, k }: { t: Sprite; n: number; k?: string }) {
   const h = Math.min(3, n);

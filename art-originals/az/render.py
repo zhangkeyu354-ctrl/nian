@@ -103,7 +103,7 @@ def tile(kind, H, bevel, pillow, dimple=False, seed=0):
 
 # 玻璃：最深处和透光最亮处的颜色
 GLASS = {k: (tuple(((int(a[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)) + (1,), tuple(((int(z[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)) + (1,)) for k, (a, z) in {
-    "sin0": ("#c23a06", "#ffa034"), "sin1": ("#9c0a50", "#ff5fa8"), "sin2": ("#0a4f8f", "#38b8ec"), "sin3": ("#c78a06", "#ffe558"), "sin4": ("#9fb6bd", "#fbffff"), "sin5": ("#b9b9b9", "#ffffff")}.items()}
+    "sin0": ("#c23a06", "#ffa034"), "sin1": ("#9c0a50", "#ff5fa8"), "sin2": ("#0a4f8f", "#38b8ec"), "sin3": ("#c78a06", "#ffe558"), "sin4": ("#4f7f94", "#e6f3f4"), "sin5": ("#b9b9b9", "#ffffff")}.items()}
 def lin(h): return tuple((lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4)(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5))
 def body(id): t = open(f"{src}/{id}.svg").read(); i = t.index('height="200" fill="') + 19; return t[i:i + 7]
 

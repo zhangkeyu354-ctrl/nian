@@ -1,6 +1,7 @@
 /** 夏日行宫与琉璃亭牌桌 */
 import React, { useEffect, useMemo, useState } from "react";
 import { PAV_GOALS, bestKeep, builtOf, cellBlock, goalMet, numberDone, numberPoints, pavCost, pavFixed, setPoints, starPoints, structures, wildOf, wildOrder, wildRange, type PavAction, type PavBoard, type PavView, type Stars, type StructKind } from "../../../../packages/shared/src/az/pavilion.ts";
+import { numberLeft, pavPreview } from "../../../../packages/shared/src/az/preview.ts";
 import { Hint, Pile, Pools, Sheet, range, sourceKeys, sum, useBox, useDrag, type Edition, type MainProps, type PoolSel } from "./kit.tsx";
 import { Tile, baseTile, pavTile } from "./Tile.tsx";
 import type { Fx } from "./fx.ts";
@@ -73,10 +74,10 @@ function Board({ v, seat, size }: { v: PavView; seat: number; size: number }) {
   return <div className="az-me az-pav-me still" style={{ width: size }}><div className="az-pav-head"><b>{p.score}</b><small>分</small><Hand hand={p.hand} wild={wildOf(v)} /></div><StarBoard b={v.config.board} stars={p.stars} u={(size - 22) / W} pre="x" /></div>;
 }
 function Bonus({ v, seat, names }: { v: PavView; seat: number; names: string[] }) {
-  const b = v.config.board, p = v.players[seat], sp = starPoints(b), np = numberPoints(b);
+  const b = v.config.board, p = v.players[seat], sp = starPoints(b), np = numberPoints(b), starLeft = (c: number) => Math.min(...range(7).filter(s => (s < 6 || pavFixed(b, 0, 0) === null) && range(6).every(i => p.stars[s][i] === c || (p.stars[s][i] === null && (pavFixed(b, s, i) ?? c) === c))).map(s => p.stars[s].filter(t => t === null).length));
   return <div className="az-bonus"><h3>百搭顺序</h3><div className="az-order">{wildOrder(v.config).map((c, i) => <span key={i} className={i + 1 === v.round ? "now" : i + 1 < v.round ? "past" : ""}><Tile t={pavTile(c)} /><b>第{i + 1}轮</b></span>)}</div>
-    <h3>终局：拼满一颗星</h3><div className="az-chips">{range(6).map(c => <span key={c} className={p.stars.some(s => s.every(t => t === c)) ? "ok" : ""}><i style={{ background: INK[c] }} />{NAME[c]}星 <b>{sp.colors[c]}</b></span>)}<span>六色星 <b>{sp.multi}</b></span></div>
-    <h3>终局：盖满所有同一个数字</h3><div className="az-chips">{np.map((x, i) => <span key={i} className={numberDone(b, p.stars, i + 1) ? "ok" : ""}>数字 {i + 1} <b>{x}</b></span>)}{setPoints(b) > 0 && <span>柱、像、窗、泉各一座 <b>{setPoints(b)}</b></span>}</div>
+    <h3>终局：拼满一颗星</h3><div className="az-chips">{range(6).map(c => <span key={c} className={p.stars.some(s => s.every(t => t === c)) ? "ok" : ""}><i style={{ background: INK[c] }} />{NAME[c]}星 <b>{sp.colors[c]}</b>{starLeft(c) > 0 && starLeft(c) < 7 && <small>差 {starLeft(c)}</small>}</span>)}<span>六色星 <b>{sp.multi}</b></span></div>
+    <h3>终局：盖满所有同一个数字</h3><div className="az-chips">{np.map((x, i) => <span key={i} className={numberDone(b, p.stars, i + 1) ? "ok" : ""}>数字 {i + 1} <b>{x}</b>{numberLeft(b, p.stars, i + 1) > 0 && <small>差 {numberLeft(b, p.stars, i + 1)}</small>}</span>)}{setPoints(b) > 0 && <span>柱、像、窗、泉各一座 <b>{setPoints(b)}</b></span>}</div>
     {v.config.goals && <><h3>目标：先完成的人多拿 1 块补给砖</h3><ul>{PAV_GOALS.map((t, g) => { const who = v.players.findIndex(x => x.goals.includes(g)); return <li key={g} className={who >= 0 ? "past" : ""}>{t}{who >= 0 ? `　${names[who]}` : goalMet(b, p, g) ? "　已达成" : ""}</li>; })}</ul></>}</div>;
 }
 
@@ -100,7 +101,7 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<PavView>) 
   if (keep) { tone = "warn"; hint = <><span>{last ? (total ? `剩下 ${total} 块，扣 ${Math.min(p.score - 1, total)} 分` : "贴完了") : total <= 4 ? (total ? `手里 ${total} 块都留到下一轮` : "手里没有砖了") : `点手牌选要留的砖（${kept}/4），其余扣 ${Math.min(p.score - 1, total - kept)} 分`}</span><button type="button" className="az-btn sm main" onClick={() => { play({ t: "pass", keep } satisfies PavAction); setKeep(null); }}>停手</button><button type="button" className="az-btn sm" onClick={() => setKeep(null)}>再想想</button></>; }
   else if (picking) hint = `从补给里选 ${v.picks} 块砖`;
   else if (sel) hint = <><span>{NAME[sel.color]} ×{count}{extra ? "，带 1 块百搭" : ""}{cost > 0 ? `，扣 ${cost} 分并先手` : ""}</span><button type="button" className="az-btn sm main" onClick={() => take(sel)}>拿走</button></>;
-  else if (cell) hint = <><span>付</span><span className="az-pay">{opts.slice(0, 8).map((o, i) => { const n = pavCost(b, ...cell) - o.wild; return <button type="button" key={i} className={"az-btn sm" + (i ? "" : " main")} aria-label={`用 ${n} 块${NAME[o.color]}砖${o.wild ? `和 ${o.wild} 块百搭` : ""}贴上`} onClick={() => { play({ t: "place", star: cell[0], cell: cell[1], ...o } satisfies PavAction); setCell(null); }}><Tile t={pavTile(o.color)} />{n}{o.wild > 0 && <><Tile t={pavTile(wild)} />{o.wild}</>}{opts.length === 1 && "　贴上"}</button>; })}</span></>;
+  else if (cell && opts.length) { const x = pavPreview(v, p, cell[0], cell[1], opts[0].color); hint = <><span>得 {x.pts} 分{x.picks > 0 && `，补 ${x.picks} 块`}{x.end > 0 && `，终局 +${x.end}`}</span><span className="az-pay">{opts.slice(0, 8).map((o, i) => { const n = pavCost(b, ...cell) - o.wild; return <button type="button" key={i} className={"az-btn sm" + (i ? "" : " main")} aria-label={`用 ${n} 块${NAME[o.color]}砖${o.wild ? `和 ${o.wild} 块百搭` : ""}贴上`} onClick={() => { play({ t: "place", star: cell[0], cell: cell[1], ...o } satisfies PavAction); setCell(null); }}><Tile t={pavTile(o.color)} />{n}{o.wild > 0 && <><Tile t={pavTile(wild)} />{o.wild}</>}{opts.length === 1 && "　贴上"}</button>; })}</span></>; }
   else if (taking) hint = "轮到你，拿一种颜色的砖";
   else if (placing) hint = <><span>{hot.size ? "点亮着的格子贴砖" : "没有能贴的格子了"}</span><button type="button" className={"az-btn sm" + (hot.size ? "" : " main")} onClick={stop}>停手</button></>;
   const supply = <div className={"az-supply" + (picking ? " open" : "")} style={{ fontSize: Math.min(big ? 92 : 62, field.w / 7.9, (field.h - 26) / 4.1) }}><small>补给</small>{v.supply.map((t, i) => <button type="button" key={i} disabled={!picking || t === null} aria-label={t === null ? "空" : `拿补给里的${NAME[t]}砖`} onClick={() => play({ t: "pick", i } satisfies PavAction)} data-k={"s" + i}>{t !== null && <Tile t={pavTile(t)} />}</button>)}</div>;
@@ -125,6 +126,7 @@ function art(v: PavView, seat: number): Art {
     tiles: range(42).flatMap(k => { const s = Math.floor(k / 6), c = k % 6, t = stars[s][c]; return t === null ? [] : [{ t: pavTile(t, c), ...at(cellAt(s, c)) }]; }) };
 }
 export const Pavilion: Edition<PavView> = {
+  did: (e: any) => e.k === "take" ? { t: pavTile(e.got[0]), text: "×" + e.got.length } : e.k === "place" ? { t: pavTile(e.color), text: "+" + e.pts } : e.k === "pass" ? { text: "停手" } : null,
   Main, Mini, Aside, Board, art, script, material: "tile",
   note: (v, i) => { const p = v.players[i]; return p.passed && v.step === "place" ? "已停手" : `手里 ${sum(p.hand)}`; },
   log: (e: any, name) => {
