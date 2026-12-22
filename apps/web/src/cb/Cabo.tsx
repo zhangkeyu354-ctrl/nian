@@ -608,6 +608,10 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
   const hit = touched(last);
   const hlOf = (p: Pos) => (hit.pos.some((x) => x.owner === p.owner && x.idx === p.idx) ? hit.kind : undefined);
 
+  // 这几行要放在下面提前返回结算页之前，不然进结算页时 React 会报钩子数量不对
+  const rulesNow = useRef<DropRules>(null!);
+  const playing = !(v.phase === "FINISHED" && sheetReady);
+  useEffect(() => (playing && root.current ? bindDrag(root.current, () => rulesNow.current) : undefined), [playing]);
   if (v.phase === "FINISHED" && v.results.length && sheetReady) return <Final net={net} snap={snap} party={party} me={me} />;
 
   // 显示某张牌：能看到的点数
@@ -720,7 +724,6 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
     else setAfkTarget(null);
   };
 
-  const rulesNow = useRef<DropRules>(null!);
   const idxOf = (x: string) => { const [, o, i] = x.split(":"); return { owner: +o, idx: +i }; };
   rulesNow.current = {
     targets: (src) => {
@@ -748,8 +751,6 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
       return send({ type: "REPLACE", idx: many.includes(p.idx) ? many : [p.idx] });
     },
   };
-  const playing = !(v.phase === "FINISHED" && sheetReady);
-  useEffect(() => (playing && root.current ? bindDrag(root.current, () => rulesNow.current) : undefined), [playing]);
   const canDrag = (p: Pos) => !busy && !!pick.mode && (pick.mode === "replace" ? p.owner === me : pick.mode === "swap" ? canPick(p) : pick.mode === "snap" ? p.owner === me && !aim : false);
   const mood: Mood = finishedRound ? "dawn" : v.caller !== null ? "last" : "night";
   const lit = finishedRound ? (caller !== null && shown >= showOrder.length ? caller : null) : v.phase === "LOOK" ? null : v.turn;

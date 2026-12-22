@@ -84,7 +84,7 @@ async function step(p: Page, k: number): Promise<boolean> {
   for (const id of ["cb-ready", "cb-next", "cb-done"]) if (await on(p, id)) { await p.getByTestId(id).click(); return true; }
   if (await on(p, "cb-call") && k % 5 === 4) { await p.getByTestId("cb-call").click(); return true; }
   if (await on(p, "cb-draw")) {
-    if (k % 7 === 3 && await on(p, "cb-take")) await p.locator(".cb-table .cb-pile").last().locator(".cb-card").click({ force: true }); // 直接点弃牌堆拿牌（牌在轻轻浮动，跳过稳定等待）
+    if (k % 7 === 3 && await on(p, "cb-take")) await p.locator(".cb-table .cb-pile").last().locator(".cb-card").last().click({ force: true }); // 最上面那张；直接点弃牌堆拿牌（牌在轻轻浮动，跳过稳定等待）
     else await p.locator(".cb-deck .cb-card").click({ force: true }); // 直接点牌堆摸牌
     return true;
   }
