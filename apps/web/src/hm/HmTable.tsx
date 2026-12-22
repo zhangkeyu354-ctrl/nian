@@ -371,7 +371,7 @@ function DetailInfo({ id, placed }: { id: number; placed: number | null }) {
         </svg>
         <span className="hm-detail-text">{c.pattern.map(([, , stack]) => stack.map(col => COLOR_NAME[col] || "任意地基").join("＋")).join(" · ")}</span>
       </div>
-      {!c.spirit && <div className="hm-detail-ladder">
+      {!c.spirit && !isSprite(id) && <div className="hm-detail-ladder">
         <b>每放一只得分</b>
         <ol>{c.points.map((v, k) => <li key={k} className={k < n ? "past" : k === n ? "next" : ""}><span>第 {k + 1} 只</span><em>{v} 分</em>{k < n ? <small>已放</small> : k === n ? <small>下一只</small> : null}</li>)}</ol>
         <p>现在得分 <strong>{n ? c.points[n - 1] : 0}</strong> 分{n < c.points.length ? `，再放一只变成 ${c.points[n]} 分` : "，这张已经完成"}</p>
@@ -644,6 +644,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   const canEnd = myTurn && v.turn.group !== null && (!v.turn.hand.length || stranded);
   const left = s.turnEndsAt ? Math.max(0, Math.ceil((s.turnEndsAt - (now + room.offset.current)) / 1000)) : null;
   const shrine = peek?.player ? v.players.find(p=>p.seatId===peek.player!.seatId)?.sanctuaries?.find(t=>t.id===peek.id) : undefined;
+  const draftReason = !myTurn ? "轮到你时才能拿卡" : needSpirit ? "先选自然之灵，再拿卡" : v.turn.drafted ? "本回合已经拿过一张卡" : openSlots(me) >= 4 ? "手上已有 4 张未完成，先完成一张" : "";
   const takeReason = !myTurn ? "等待你的回合" : needSpirit ? "先选自然之灵" : v.turn.sanctuaryDrafted ? "本回合已拿过保护区" : openSlots(me)>=4 ? "先完成一个项目，腾出名额" : "";
   useEffect(() => { if (left && left <= 10 && myTurn) cue("tick"); }, [left, myTurn]);
   const lastRound = useRef(v.finalRound);
@@ -745,11 +746,9 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
             <SanctuaryCard mini key={slot} id={id} onClick={()=>setPeek({id,slot})}/>)}
           {!v.sanctuaryMarket?.some(id=>id!=null) && <span className="hm-x-muted">没有可领取的保护区</span>}
         </> : <>{v.display.map((id, i) => id == null ? <div key={"g" + i} className="hm-card mini ghost" /> : (
-          <Card key={id} id={id} mini inspect={() => showCard(id)}
-            label={`${card(id).zh}${myTurn && !v.turn.drafted && openSlots(me) < 4 ? "：点一下拿这张" : "：查看"}`}
-            onClick={() => (myTurn && !v.turn.drafted && openSlots(me) < 4 && !needSpirit) ? act({ type: "draft", slot: i }) : showCard(id)} />
+          <Card key={id} id={id} mini label={`${card(id).zh}：查看${draftReason ? "" : "，看清后再决定拿不拿"}`} onClick={() => showCard(id)} />
         ))}
-        <span className="hm-display-note">{myTurn ? (v.turn.drafted ? "本回合已拿卡" : openSlots(me) >= 4 ? "手上已有 4 张未完成" : "点卡拿 1 张（可选）") : `牌堆 ${v.deckCount}`}</span></>}
+        <span className="hm-display-note">{myTurn ? (v.turn.drafted ? "本回合已拿卡" : openSlots(me) >= 4 ? "手上已有 4 张未完成" : "点卡看清再拿（可选 1 张）") : `牌堆 ${v.deckCount}`}</span></>}
       </section>
 
       <section className={wideBoard?"hm-stage hm-wide-board":"hm-stage"}>
@@ -837,9 +836,11 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
           <p className="hm-sub">{takeReason || (v.sanctuaryMarket?.[peek.slot]!==peek.id?"这块保护区已被拿走":"每回合可拿一块，不占拿动物卡的机会。")}</p></>}
       </Sheet>}
       {detail !== null && <Sheet title={card(detail).zh} onClose={() => showCard(null)}>
-        <div className="hm-detail"><Card id={detail} placed={me.held.find(h => h.id === detail)?.placed}/></div>
-        {detail >= 42 && <p className="hm-sub">{detailText(detail)}</p>}
-        {detail < 42 && <DetailInfo id={detail} placed={[...me.held, ...me.done].find(h => h.id === detail)?.placed ?? null} />}
+        <div className="hm-look">
+          <div className="hm-detail"><Card id={detail} placed={me.held.find(h => h.id === detail)?.placed}/></div>
+          <DetailInfo id={detail} placed={[...me.held, ...me.done].find(h => h.id === detail)?.placed ?? null} />
+        </div>
+        {(card(detail).spirit || isSprite(detail)) && <p className="hm-sub">{detailText(detail)}</p>}
         {needSpirit && me.spiritOffer.includes(detail) && <button className="hm-btn main" onClick={async () => {
           const pick = me.spiritOffer.indexOf(detail);
           if (await act({type:"spirit",pick})) setDetail(null);
@@ -847,6 +848,13 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         {myTurn && settleable.has(detail) && <button className="hm-btn main" onClick={() => {
           setSel({kind:"card", id:detail}); setLook(null); showCard(null);
         }}>去放动物</button>}
+        {v.display.includes(detail) && <div className="hm-sheet-act">
+          {draftReason ? <p>{draftReason}</p> : <>
+            <button className="hm-btn" onClick={() => showCard(null)}>再看看</button>
+            <button className="hm-btn main" disabled={room.pending} onClick={async () => {
+              if (await act({ type: "draft", slot: v.display.indexOf(detail) })) setDetail(null);
+            }}>拿下这张卡</button></>}
+        </div>}
       </Sheet>}
       {viewed && detail === null && <Sheet title={viewed.seatId === meId ? "我的版图" : `${names[viewed.seatId]} 的版图`} onClose={() => setLook(null)}>
         <Board p={viewed} side={v.config.side} compact onInspect={showCard} />
