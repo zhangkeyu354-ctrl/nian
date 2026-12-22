@@ -1,10 +1,11 @@
 // 电脑对手：看几步以内的得失做决定。style 用来模拟不同打法，查有没有一种打法稳赢。
 import { STREETS, TILES, type TileId } from "./map.ts";
 import { CARD, CHANCES, GOD, MAGICS, MINIS, type BigType, type CardId, type Fx } from "./content.ts";
-import { RULES, ahead, allied, alive, bjTotal, blast, buyCost, canBuild, canChain, canLast, cardPlayable, chainRent, chains, destPrize, freeShares, handCap, hasSet, lotValue, mapOf, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
+import { RULES, ahead, allied, alive, bjTotal, blast, buildCost, buyCost, canBuild, canChain, canLast, cardPlayable, chainRent, chains, destPrize, firstCost, freeShares, handCap, hasSet, lotValue, mapOf, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
 export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; random?: boolean }
 const R = Math.random;
 let rand = R; export const setRandom = (f: () => number) => (rand = f);
+const bigType = (st: Style) => st.bigType ?? (["hotel", "mall", "gas", "lab", "park"] as BigType[])[Math.floor(rand() * 5)];
 const left = (s: State) => s.rounds - s.round;
 function lotGain(s: State, p: number, t: TileId) { const T = TILES[t], n = Math.max(0, left(s) - 1); let v = T.price * (RULES.trade / 8.5 + 0.25 * (s.n - 1) / 48) * n; if (T.street >= 0) { const own = STREETS[T.street].tiles.filter((x) => s.props[x]?.owner === p).length, foe = STREETS[T.street].tiles.some((x) => s.props[x] && s.props[x].owner !== p); v += own * 350 - (foe ? 50 : 0); } return v; }
 function tileEV(s: State, p: number, t: TileId, steps: number) {
@@ -30,15 +31,6 @@ export function botAct(s: State, p: number, st: Style = {}): Action {
       if (canLast(s, p) && rand() < 0.5) { const l = MINIS.filter((m) => m.all && !m.mind); return { a: "last", game: l[Math.floor(rand() * l.length)].id }; }
       if (!s.asked && !debt && end > 8 && P.cash < 700 && P.loan >= RULES.loanMax && rand() < 0.5) { const r = foes.find((i) => s.players[i].cash > 4000); if (r !== undefined) return { a: "borrow", to: r, n: 1000, rate: 0.2 }; }
       if (st.cards !== false) { const c = pickCard(s, p, top, st); if (c) return c; }
-      if (!s.built && P.god?.id !== "shuai") {
-        const l = owned(s, p).filter((t) => canBuild(s, p, t) && P.cash - upCost(s, t, p) >= keep * (st.build ?? 1));
-        const val = (t: TileId) => { const q = s.props[t], T = TILES[t]; const m = T.kind === "big" ? 1.1 : 1 + 0.5 * STREETS[T.street].tiles.filter((x) => x !== t && s.props[x]?.owner === p).length; return T.price * (RULES.curve[q.lv + 1] - RULES.curve[q.lv]) * m * end * (s.n - 1) / 48 * 1.15 + T.price * RULES.tradeUp * end / 8.5 + upCost(s, t, p) * (P.god?.id === "fu" ? 2 : 1) - upCost(s, t, p); };
-        const t = l.sort((a, b) => val(b) - val(a))[0];
-        // 连锁店：三个电脑里大约一个走连锁路线（按秘密任务定，整局不变）
-        const c = l.filter((t) => canChain(s, p, t)).sort((a, b) => TILES[a].price - TILES[b].price)[0], n = chains(s, p);
-        if (c && st.chain !== false && (st.chain || n > 0 || (P.goal.length + p) % 3 === 0) && end > 3) { const v = ((n + 1) * chainRent(n + 1) - n * chainRent(n)) * end * (s.n - 1) / 55 - rentOf(s, c) * end * (s.n - 1) / 55; if (n < 6 || !t || v > val(t)) return { a: "build", tile: c, type: "chain" }; }
-        if (t && val(t) > 0) return { a: "build", tile: t, type: s.props[t].type ?? st.bigType ?? (["hotel", "mall", "gas", "lab", "park"] as BigType[])[Math.floor(rand() * 5)] };
-      }
       const want = st.stock ?? 0.15; const sv = P.stocks.reduce((a, n, c) => a + n * s.price[c], 0);
       if (want > 0 && end > 3 && P.cash > keep + 1500 && sv < worth(s, p) * want) { const mine = [0, 1, 2, 3, 4].sort((a, b) => score(s, b) - score(s, a)); for (const c of mine) { const n = Math.min(10, freeShares(s, c), RULES.stock.maxEach - P.stocks[c]); if (n > 0 && n * s.price[c] < P.cash - keep) return { a: "stock", co: c, n }; } }
       if (st.trade !== false && !s.offered) { const S = streetsOf(s).find((S) => { const o = S.tiles.filter((t) => s.props[t]?.owner !== p); return o.length === 1 && s.props[o[0]] && !s.props[o[0]].mort && P.cash > lotValue(s, o[0]) * 1.35 + keep; }); if (S && rand() < 0.5) { const t = S.tiles.find((t) => s.props[t].owner !== p)!; return { a: "offer", tile: t, price: Math.round(lotValue(s, t) * (1.15 + rand() * 0.25)) }; } }
@@ -48,7 +40,14 @@ export function botAct(s: State, p: number, st: Style = {}): Action {
     case "fork": { if (st.route) { const o = d.options.find((o) => mapOf(s).via[o] === st.route); return { a: "go", to: o ?? d.options[0] }; } const v = d.options.map((o) => walkEV(s, p, d.left, st, P.pos, o) + (rand() - 0.5) * 900 + (ahead(o, 14).includes(s.dest) ? 300 : 0)); return { a: "go", to: d.options[v.indexOf(Math.max(...v))] }; }
     case "bank": { const loan = P.loan && P.cash > 5000 ? -P.loan : 0; const c = P.cash + loan; return { a: "ok", loan, dep: c > 5500 ? Math.round((c - 4500) / 100) * 100 : c < 1500 && P.dep > 0 ? -Math.min(P.dep, 2500) : 0 }; }
     case "shop": { const g: CardId[] = ["build", "buy", "free", "even", "monster", "car", "remote", "angel", "mirror", "undo", "trade", "trap", "coupon", "gift", "raise", "shield", "blame", "guest", "missile", "rob", "tax", "frame", "devil", "truck"]; const o = d.offer.filter((c) => c.cost <= P.pt && g.includes(c.id)).sort((a, b) => g.indexOf(a.id) - g.indexOf(b.id))[0]; return st.cards !== false && o && P.cards.length < handCap(P) ? { a: "get", card: o.id } : { a: "leave" }; }
-    case "buy": return { a: st.buy !== false && P.cash - d.price >= (s.mode.knock ? 1500 : 600) && (end > 2 || d.seize) ? "yes" : "no" };
+    case "build": {
+      const t = d.tile, q = s.props[t], T = TILES[t], keep = (s.mode.knock ? 2500 : end <= 3 ? 500 : 1000) * (st.build ?? 1), own = T.kind === "big" ? 1.1 : 1 + 0.5 * STREETS[T.street].tiles.filter((x) => x !== t && s.props[x]?.owner === p).length;
+      const val = (k: number) => T.price * (RULES.curve[q.lv + k] - RULES.curve[q.lv]) * own * end * (s.n - 1) / 48 * 1.15 + k * T.price * RULES.tradeUp * end / 8.5; const n = [3, 2, 1].find((k) => k <= RULES.buildMax && q.lv + k <= RULES.maxLevel && P.cash - buildCost(s, t, p, k) >= keep && val(k) > 0);
+      // 连锁店：三个电脑里大约一个走连锁路线（按秘密任务定，整局不变）
+      const c = chains(s, p); if (st.chain !== false && canChain(s, p, t) && P.cash - upCost(s, t, p) >= keep && end > 3 && c < 6 && (st.chain || c > 0 || (P.goal.length + p) % 3 === 0)) { const v = ((c + 1) * chainRent(c + 1) - c * chainRent(c) - rentOf(s, t)) * end * (s.n - 1) / 55; if (!n || v > val(n)) return { a: "build", type: "chain" }; }
+      return n ? { a: "build", n, type: q.type ?? bigType(st) } : { a: "no" };
+    }
+    case "buy": { const yes = st.buy !== false && P.cash - d.price >= (s.mode.knock ? 1500 : 600) && (end > 2 || d.seize); return yes ? { a: "yes", build: !d.seize && P.god?.id !== "shuai" && end > 4 && P.cash - d.price - firstCost(s, d.tile, p) >= 1800 * (st.build ?? 1) && !st.chain, type: bigType(st) } : { a: "no" }; }
     case "rent": return { a: P.cards.includes("buy") && P.cash >= d.buyout + 800 && end > 2 ? "buy" : P.cards.includes("free") && (d.amount >= 400 || end <= 3) ? "free" : "pay" };
     case "chance": { const v = CHANCES[d.idx].options.map((o) => (o.fx.cash && o.fx.cash < 0 && P.cash < -o.fx.cash ? -1e9 : fxVal(s, p, o.fx) + rand() * 200)); return { a: "pick", i: v[0] >= v[1] ? 0 : 1 }; }
     case "magic": { const m = MAGICS.filter((x) => d.ids.includes(x.id)); const g = m.find((x) => !x.bad); return g ? { a: "cast", id: g.id, to: p } : { a: "cast", id: m[0].id, to: top }; }
@@ -119,5 +118,5 @@ function pickCard(s: State, p: number, top: number, st: Style): Action | null {
   return null;
 }
 /** 什么都不想、随便点的玩家，用来看“动脑子到底有没有用”。 */
-function randomAct(s: State, p: number): Action | null { const d = s.pend!; if (d.k === "act") { const l = owned(s, p).filter((t) => canBuild(s, p, t) && s.players[p].cash > upCost(s, t, p) && (TILES[t].kind === "lot" || s.props[t].type)); if (!s.built && l.length && rand() < 0.4) return { a: "build", tile: l[Math.floor(rand() * l.length)] }; return { a: "roll", dice: 1 + Math.floor(rand() * maxDice(s.players[p])) }; } if (d.k === "fork") return { a: "go", to: d.options[rand() < 0.5 ? 0 : 1] }; if (d.k === "buy") return { a: rand() < 0.6 ? "yes" : "no" }; if (d.k === "bank") return { a: "ok" }; if (d.k === "shop") return { a: "leave" }; return null; }
+function randomAct(s: State, p: number): Action | null { const d = s.pend!; if (d.k === "act") return { a: "roll", dice: 1 + Math.floor(rand() * maxDice(s.players[p])) }; if (d.k === "build") return rand() < 0.4 && (TILES[d.tile].kind === "lot" || s.props[d.tile].type) ? { a: "build", n: 1 } : { a: "no" }; if (d.k === "fork") return { a: "go", to: d.options[rand() < 0.5 ? 0 : 1] }; if (d.k === "buy") return { a: rand() < 0.6 ? "yes" : "no" }; if (d.k === "bank") return { a: "ok" }; if (d.k === "shop") return { a: "leave" }; return null; }
 export { mindScores, CARD, MINIS };

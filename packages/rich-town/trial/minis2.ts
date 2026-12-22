@@ -1,4 +1,5 @@
 // 第二批 21 款小游戏的单机试玩实现。返回分数，越大越好；和别人直接交手的几款会把对手的分数写进 c.out。
+import { pt, rect, view } from "./turn.ts";
 import type { MiniId } from "../src/index.ts";
 export interface Ctx { /** 对手的名字和编号 */ foes: { p: number; name: string }[]; pt: number; prize: string; out: Record<number, number> }
 type Fn = (a: HTMLElement, c: Ctx) => Promise<number>;
@@ -8,8 +9,8 @@ const W = 640, H = 600;
 /** 画布小游戏的外壳：每帧调用 f，返回 true 就结束。 */
 function stage(a: HTMLElement, f: (x: CanvasRenderingContext2D, dt: number, t: number) => boolean | void, on: { move?: (x: number, y: number) => void; down?: (x: number, y: number) => void; up?: (x: number, y: number) => void } = {}) {
   return new Promise<void>((ok) => {
-    a.style.height = `${Math.min(innerHeight * 0.6, a.clientWidth * H / W)}px`; a.innerHTML = `<canvas width="${W}" height="${H}" style="height:100%;aspect-ratio:${W}/${H}"></canvas>`; const c = a.firstElementChild as HTMLCanvasElement, x = c.getContext("2d")!; let last = performance.now(); const t0 = last;
-    const at = (e: PointerEvent) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] as const; };
+    a.style.height = `${Math.min(view.h * (view.small ? 0.72 : 0.6), a.clientWidth * H / W)}px`; a.innerHTML = `<canvas width="${W}" height="${H}" style="height:100%;aspect-ratio:${W}/${H}"></canvas>`; const c = a.firstElementChild as HTMLCanvasElement, x = c.getContext("2d")!; let last = performance.now(); const t0 = last;
+    const at = (e: PointerEvent) => { const r = rect(c), q = pt(e); return [(q.x - r.left) / r.width * W, (q.y - r.top) / r.height * H] as const; };
     a.onpointermove = (e) => on.move?.(...at(e)); a.onpointerdown = (e) => { e.preventDefault(); a.setPointerCapture?.(e.pointerId); on.move?.(...at(e)); on.down?.(...at(e)); }; a.onpointerup = (e) => on.up?.(...at(e));
     const loop = (t: number) => { if (!a.isConnected) return; const dt = Math.min(40, t - last); last = t; x.clearRect(0, 0, W, H); if (f(x, dt, t - t0)) { a.onpointermove = a.onpointerdown = a.onpointerup = null; ok(); } else requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   });

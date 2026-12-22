@@ -2,8 +2,11 @@
 import * as T from "three";
 import { CARD, GOD, STREETS, TILES, mapOf, type Ev, type State, type TileId } from "../../src/index.ts";
 import { FACE, Kit, OWNER, PROPS, bigHouse, chainShop, co, cy, die, house, mat, person, sp, spirit, to, vert, type Person } from "./models.ts";
+import { pt, rect, view } from "../turn.ts";
 import { U, buildWorld, type World } from "./world.ts";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ang = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k: number) => k * k * (3 - 2 * k), out = (k: number) => 1 - (1 - k) ** 3, back = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+/** 镜头永远朝这个方向，只平移、不转身，看着才稳。 */
+const AZ = 0.62;
 interface Shot { at: T.Vector3 | (() => T.Vector3); az: number | (() => number); el: number; dist: number; k?: number }
 interface View { at: T.Vector3; az: number; el: number; dist: number; p?: number; map?: boolean }
 interface Pawn extends Person { tile: TileId; ry: number; tag: HTMLElement; shade: T.Mesh; pet?: T.Object3D; petKey: string; moving: boolean; gone: boolean }
@@ -14,7 +17,7 @@ export class Stage {
   pawns: Pawn[] = []; sun = new T.DirectionalLight("#fff1d6", 2.5); private shadowAt = V(999); private shadowR = 0;
   private dyn = new T.Group(); private houses: Record<TileId, { key: string; g: T.Group; tall: number; dip: number }> = {}; private marks: Record<TileId, { key: string; g: T.Group }> = {}; private roadKey = ""; private roadG = new T.Group();
   private tw: { t: number; d: number; f: (k: number) => void; ok: () => void }[] = []; private geos: Record<string, T.BufferGeometry> = {};
-  private shot: Shot = { at: V(), az: 0, el: 0.9, dist: 40 }; private c = { at: V(), az: 0, el: 0.9, dist: 40 }; user: View | null = null; private shake = 0; private pad = { t: 0, b: 0, r: 0 }; private padNow = { t: 0, b: 0, r: 0 };
+  private shot: Shot = { at: V(), az: 0, el: 0.9, dist: 40 }; private c = { at: V(), az: 0, el: 0.9, dist: 40 }; user: View | null = null; private lead = V(); private pad = { t: 0, b: 0, r: 0 }; private padNow = { t: 0, b: 0, r: 0 };
   private bits: T.InstancedMesh; private bit: { p: T.Vector3; v: T.Vector3; life: number; max: number; s: number; g: number }[] = []; private bitI = 0; private dice: T.Mesh[] = []; private hint = new T.Group(); private hints: { t: TileId; at: T.Vector3 }[] = [];
   private frames = 0; private slow = 0; private dpr = Math.min(2, devicePixelRatio || 1); private last = 0; frozen = false; w = 1; h = 1;
   onTap: (t: TileId | null, p: number) => void = () => {}; onView: () => void = () => {};
@@ -31,17 +34,17 @@ export class Stage {
   sleep(ms: number) { return this.tween(ms); }
   /** 手机吃力就先降清晰度，再关影子。 */
   private adapt(dt: number) { this.frames++; this.slow += dt; if (this.frames < 50) return; const a = this.slow / this.frames; this.frames = this.slow = 0; if (a > 0.034 && a < 0.2) { if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.35); this.r.setPixelRatio(this.dpr); this.resize(); } else if (a > 0.045 && this.sun.castShadow) this.sun.castShadow = false; } }
-  resize() { const b = this.host.getBoundingClientRect(); this.w = Math.max(1, b.width); this.h = Math.max(1, b.height); this.r.setSize(this.w, this.h); this.cam.aspect = this.w / this.h; }
+  resize() { const b = rect(this.host); this.w = Math.max(1, b.width); this.h = Math.max(1, b.height); this.r.setSize(this.w, this.h); this.cam.aspect = this.w / this.h; }
   /** 界面挡住了多少，镜头中心就让开多少。 */
   inset(t: number, b: number, r: number) { this.pad = { t, b, r }; }
-  private fov() { const a = (this.w - this.padNow.r) / Math.max(1, this.h - this.padNow.t - this.padNow.b), full = this.w / this.h; void a; return full < 1 ? 58 : 42; }
+  private fov() { const a = (this.w - this.padNow.r) / Math.max(1, this.h - this.padNow.t - this.padNow.b), full = this.w / this.h; void a; return full < 1 ? 58 : view.small ? 36 : 38; }
 
   /* ---------- 开局 ---------- */
   load(s: State) {
     if (this.mapId !== s.map) { if (this.world) this.scene.remove(this.world.group); this.world = buildWorld(s.map); this.scene.add(this.world.group); this.mapId = s.map; }
     this.dyn.clear(); this.houses = {}; this.marks = {}; this.roadKey = ""; this.hint.clear(); this.tw.forEach((x) => x.ok()); this.tw = []; this.tags.innerHTML = ""; this.user = null; this.dice.forEach((d) => (d.visible = false));
     this.pawns = s.players.map((P, i) => { const q = person(i); q.g.traverse((o) => { if (o instanceof T.Mesh) o.castShadow = false; }); q.g.scale.setScalar(1.12); const shade = new T.Mesh(new T.CircleGeometry(0.5, 20), new T.MeshBasicMaterial({ color: "#1c2a20", transparent: true, opacity: 0.32, depthWrite: false })); shade.rotation.x = -Math.PI / 2; this.dyn.add(q.g, shade); const tag = document.createElement("div"); tag.className = "tag3"; tag.style.setProperty("--c", OWNER[i]); this.tags.append(tag); return { ...q, tile: P.pos, ry: 0, tag, shade, petKey: "", moving: false, gone: !!P.out }; });
-    this.sync(s); this.arrange(true); const p = s.cur; this.follow(p); this.c.at.copy(this.pawns[p].g.position); this.shadowR = 0;
+    this.sync(s); this.arrange(true); const p = s.cur; this.follow(p); this.c.at.copy(this.pawns[p].g.position); this.lead.copy(this.c.at); this.c.az = AZ; this.shadowR = 0;
   }
   node(t: TileId) { return this.world!.node[t]; }
   private lotAt(t: TileId) { const l = this.world!.lot[t]; return l ? l.c : this.node(t).p; }
@@ -80,19 +83,18 @@ export class Stage {
   private beamMat(c: string, o: number) { return new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(c) }, o: { value: o } }, vertexShader: "varying float y;void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "uniform vec3 c;uniform float o;varying float y;void main(){gl_FragColor=vec4(c,o*(1.-y)*(1.-y)*1.6);}" }); }
 
   /* ---------- 镜头 ---------- */
-  private behind(p: number) { const q = this.pawns[p]; return Math.atan2(-Math.sin(q.ry), -Math.cos(q.ry)); }
   private go(x: Shot) { this.shot = x; }
-  /** 跟在这个人背后。 */
-  follow(p: number, dist = 13.5, el = 0.62) { const q = this.pawns[p]; if (!q) return; this.go({ at: () => { const v = q.g.position.clone(); v.y = 1.3; v.x += Math.sin(q.ry) * 1.6; v.z += Math.cos(q.ry) * 1.6; return v; }, az: () => this.behind(p), el: el + (this.w < this.h ? 0.08 : 0), dist: dist + (this.w < this.h ? 2 : 0), k: 4.2 }); }
-  /** 转到正面看清这个人的脸。 */
-  face(p: number, side = 0.55, dist = 8.6) { const q = this.pawns[p]; if (!q) return; this.go({ at: () => V(q.g.position.x, q.g.position.y + 1.35, q.g.position.z), az: () => q.ry + side, el: 0.3, dist: dist + (this.w < this.h ? 2.4 : 0), k: 5 }); }
-  /** 站在路对面看一块地。 */
-  look(t: TileId, dist = 12.5) { const L = this.world!.lot[t]; if (!L) { const n = this.node(t); this.go({ at: V(n.p.x, 0.6, n.p.z), az: Math.atan2(-n.d.x, -n.d.z), el: 0.7, dist: dist + 2, k: 4.5 }); return; } this.go({ at: V(L.c.x + L.f.x * 0.9, 1.9, L.c.z + L.f.z * 0.9), az: L.ry + 0.42, el: 0.42, dist: dist + (this.w < this.h ? 3 : 0), k: 4.2 }); }
+  /** 跟着这个人。人在画面中间一小块里动的时候镜头不动。 */
+  follow(p: number, dist = 17, el = 0.74) { const q = this.pawns[p]; if (!q) return; this.go({ at: () => q.g.position.clone().setY(1.1), az: AZ, el, dist, k: 4.6 }); }
+  /** 看这个人：还是同一个方向，只近一点点。 */
+  face(p: number, _side = 0, _dist = 0) { this.follow(p, 15.5); }
+  /** 看一块地。 */
+  look(t: TileId, dist = 16) { const L = this.world!.lot[t], n = this.node(t); this.go({ at: L ? V((L.c.x + n.p.x) / 2, 1.2, (L.c.z + n.p.z) / 2) : V(n.p.x, 0.8, n.p.z), az: AZ, el: 0.74, dist: Math.max(16, dist), k: 3.2 }); }
   private fit(pts: T.Vector3[], el = 1.08): View { const b = new T.Box3().setFromPoints(pts), c = b.getCenter(V()), z = b.getSize(V()), land = this.w - this.pad.r > (this.h - this.pad.t - this.pad.b) * 1.1, az = land && z.z > z.x * 1.15 ? Math.PI / 2 : 0, [w, h] = az ? [z.z, z.x] : [z.x, z.z], tv = Math.tan((this.fov() * Math.PI) / 360), vh = Math.max(0.3, (this.h - this.pad.t - this.pad.b) / this.h), vw = ((this.w - this.pad.r) / this.h) * 1; return { at: V(c.x + (az ? b.max.x - b.min.x : 0) * 0.04, 0, c.z + (az ? 0 : b.max.z - b.min.z) * 0.03), az, el, dist: Math.max(18, (h * 0.5 * Math.sin(el) + 5) / (tv * vh) + h * (az ? 0.5 : 0.36), (w / 2 + 5) / (tv * vw) + h * 0.3) }; }
   /** 全图，可以拖动、放大。 */
   overview() { const w = this.world!; this.user = { ...this.fit(Object.values(w.node).map((n) => n.p)), map: true }; this.onView(); }
-  watch(p: number) { const q = this.pawns[p]; this.user = { at: q.g.position.clone(), az: this.behind(p) + 0.35, el: 0.6, dist: 13, p }; this.onView(); }
-  visit(t: TileId) { const n = this.node(t); this.user = { at: n.p.clone(), az: Math.atan2(-n.d.x, -n.d.z), el: 0.75, dist: 17 }; this.onView(); }
+  watch(p: number) { const q = this.pawns[p]; this.user = { at: q.g.position.clone(), az: AZ, el: 0.74, dist: 16, p }; this.onView(); }
+  visit(t: TileId) { const n = this.node(t); this.user = { at: n.p.clone(), az: AZ, el: 0.74, dist: 18 }; this.onView(); }
   release() { if (this.user) { this.user = null; this.onView(); } }
 
   /* ---------- 手指和鼠标 ---------- */
@@ -100,20 +102,20 @@ export class Stage {
     const el = this.r.domElement, on = new Map<number, { x: number; y: number }>(); let moved = 0, gap = 0, twist = 0, rot = false; el.style.touchAction = "none"; el.oncontextmenu = (e) => e.preventDefault();
     const grab = () => (this.user ??= { at: this.c.at.clone(), az: this.c.az, el: this.c.el, dist: this.c.dist });
     const two = () => { const [a, b] = [...on.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; };
-    el.addEventListener("pointerdown", (e) => { try { el.setPointerCapture(e.pointerId); } catch { /* 合成事件没有指针 */ } on.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (on.size === 1) { moved = 0; rot = e.button === 2 || e.shiftKey; } else if (on.size === 2) { const t = two(); gap = t.d; twist = t.a; moved = 99; } });
-    el.addEventListener("pointermove", (e) => { const o = on.get(e.pointerId); if (!o) return; const dx = e.clientX - o.x, dy = e.clientY - o.y; o.x = e.clientX; o.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (moved < 9) return; const first = !this.user, u = grab(); if (first) this.onView();
-      if (on.size >= 2) { const t = two(); u.dist = T.MathUtils.clamp((u.dist * gap) / Math.max(20, t.d), 7, 150); u.az += ang(t.a - twist); gap = t.d; twist = t.a; } else if (rot || u.p !== undefined) { u.az -= dx * 0.008; u.el = T.MathUtils.clamp(u.el + dy * 0.005, 0.22, 1.45); } else { const k = (2 * u.dist * Math.tan((this.fov() * Math.PI) / 360)) / this.h, c = Math.cos(u.az), s = Math.sin(u.az), y = (dy * k) / Math.max(0.45, Math.sin(u.el)); u.at.x -= dx * k * c + y * s; u.at.z -= -dx * k * s + y * c; const b = this.world!; u.at.x = T.MathUtils.clamp(u.at.x, b.center.x - b.size[0] / 2 - 8, b.center.x + b.size[0] / 2 + 8); u.at.z = T.MathUtils.clamp(u.at.z, b.center.z - b.size[1] / 2 - 8, b.center.z + b.size[1] / 2 + 8); } });
-    const up = (e: PointerEvent) => { const had = on.delete(e.pointerId); if (had && e.type === "pointerup" && moved < 9 && !on.size) this.tap(e.clientX, e.clientY); }; el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    el.addEventListener("pointerdown", (e) => { try { el.setPointerCapture(e.pointerId); } catch { /* 合成事件没有指针 */ } on.set(e.pointerId, pt(e)); if (on.size === 1) { moved = 0; rot = e.button === 2 || e.shiftKey; } else if (on.size === 2) { const t = two(); gap = t.d; twist = t.a; moved = 99; } });
+    el.addEventListener("pointermove", (e) => { const o = on.get(e.pointerId); if (!o) return; const n = pt(e), dx = n.x - o.x, dy = n.y - o.y; o.x = n.x; o.y = n.y; moved += Math.abs(dx) + Math.abs(dy); if (moved < 9) return; const first = !this.user, u = grab(); if (first) this.onView(); if (u.p !== undefined && !rot) { u.at = this.pawns[u.p].g.position.clone(); delete u.p; this.onView(); }
+      if (on.size >= 2) { const t = two(); u.dist = T.MathUtils.clamp((u.dist * gap) / Math.max(20, t.d), 7, 150); gap = t.d; twist = t.a; } else if (rot ) { u.az -= dx * 0.008; u.el = T.MathUtils.clamp(u.el + dy * 0.005, 0.22, 1.45); } else { const k = (2 * u.dist * Math.tan((this.fov() * Math.PI) / 360)) / this.h, c = Math.cos(u.az), s = Math.sin(u.az), y = (dy * k) / Math.max(0.45, Math.sin(u.el)); u.at.x -= dx * k * c + y * s; u.at.z -= -dx * k * s + y * c; const b = this.world!; u.at.x = T.MathUtils.clamp(u.at.x, b.center.x - b.size[0] / 2 - 8, b.center.x + b.size[0] / 2 + 8); u.at.z = T.MathUtils.clamp(u.at.z, b.center.z - b.size[1] / 2 - 8, b.center.z + b.size[1] / 2 + 8); } });
+    const up = (e: PointerEvent) => { const had = on.delete(e.pointerId); if (had && e.type === "pointerup" && moved < 9 && !on.size) { const n = pt(e); this.tap(n.x, n.y); } }; el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
     el.addEventListener("wheel", (e) => { e.preventDefault(); const first = !this.user, u = grab(); if (first) this.onView(); u.dist = T.MathUtils.clamp(u.dist * Math.exp(e.deltaY * 0.0012), 7, 150); }, { passive: false });
   }
   private px(v: T.Vector3) { const q = v.clone().project(this.cam); return q.z > 1 || q.z < -1 ? null : { x: ((q.x + 1) / 2) * this.w, y: ((1 - q.y) / 2) * this.h }; }
-  private tap(cx: number, cy: number) { const b = this.host.getBoundingClientRect(), x = cx - b.left, y = cy - b.top; let best = 46, tile: TileId | null = null, who = -1; const at = (v: T.Vector3, f: () => void) => { const q = this.px(v); if (!q) return; const d = Math.hypot(q.x - x, q.y - y); if (d < best) { best = d; f(); } };
+  private tap(cx: number, cy: number) { const b = rect(this.host), x = cx - b.left, y = cy - b.top; let best = 46, tile: TileId | null = null, who = -1; const at = (v: T.Vector3, f: () => void) => { const q = this.px(v); if (!q) return; const d = Math.hypot(q.x - x, q.y - y); if (d < best) { best = d; f(); } };
     if (this.hints.length) { best = 60; for (const h of this.hints) at(h.at, () => (tile = h.t)); } else { for (const t in this.world!.node) { at(this.node(t).p, () => (tile = t)); const L = this.world!.lot[t]; if (L) { at(V(L.c.x, 0.3, L.c.z), () => (tile = t)); const h = this.houses[t]; if (h) at(V(L.c.x, h.tall * 0.6, L.c.z), () => (tile = t)); } } best = Math.min(best, 30); this.pawns.forEach((q, i) => !q.gone && at(q.g.position.clone().setY(q.g.position.y + 1.4), () => { who = i; tile = null; })); } if (tile || who >= 0) this.onTap(tile, who); }
   /** 在这些格子上插箭头，等人点。颜色按顺序。 */
   mark(l: TileId[], near = false, cols = ["#ffb51f"]) { this.hint.clear(); this.hints = l.map((t, i) => { const L = this.world!.lot[t], v = near || !L ? this.node(t).p.clone() : L.c.clone(), c = cols[i % cols.length], h = near || !L ? 0 : this.houses[t]?.tall ?? 0, m = new T.Mesh(this.geo("ar" + c, () => new Kit().add(co(0.62, 1.1, 4), c, 0, 0, 0, { rx: Math.PI }).add(cy(0.26, 0.26, 0.7, 8), c, 0, 0.85, 0)), mat("#fff")); m.material = vert; m.position.set(v.x, h + 2.1, v.z); m.userData.y = h + 2.1; m.name = "arrow"; const r = new T.Mesh(this.geo("ri" + c, () => new Kit().add(to(1.35, 0.14, 6, 28), c, 0, 0, 0, { rx: Math.PI / 2 })), vert); r.position.set(v.x, 0.4, v.z); this.hint.add(m, r); return { t, at: V(v.x, near ? 1 : 0.5 + h * 0.5, v.z) }; }); if (l.length && !near) { this.user = { ...this.fit(this.hints.map((h) => h.at), 1), map: true }; this.onView(); } }
   unmark() { if (!this.hints.length) return; this.hint.clear(); this.hints = []; }
   /** 路口：镜头抬高，两个方向各立一支箭头。 */
-  fork(p: number, l: TileId[]) { this.follow(p, 19, 0.92); this.mark(l, true, ["#e0452f", "#1f8a6c", "#2f7fe0"]); }
+  fork(p: number, l: TileId[]) { this.follow(p, 20, 0.82); this.mark(l, true, ["#e0452f", "#1f8a6c", "#2f7fe0"]); }
 
   /* ---------- 每帧 ---------- */
   tick(dt: number) {
@@ -125,8 +127,8 @@ export class Stage {
     this.camera(dt); this.labels();
   }
   private camera(dt: number) {
-    const g = this.user, S = this.shot, at = g ? (g.p !== undefined ? this.pawns[g.p].g.position.clone().setY(1.3) : g.at) : typeof S.at === "function" ? S.at() : S.at, az = g ? g.az : typeof S.az === "function" ? S.az() : S.az, el = g ? g.el : S.el, dist = g ? g.dist : S.dist; const far = this.c.at.distanceTo(at), k = 1 - Math.exp(-dt * (g ? 9 : (S.k ?? 4) / Math.sqrt(this.speed))); this.c.at.lerp(at, k); this.c.az += ang(az - this.c.az) * (g ? k : k * 0.75); this.c.el += (el - this.c.el) * k; /* 飞远路时先拉高一点，看得清去哪儿 */ this.c.dist += (dist + (g ? 0 : Math.min(18, Math.max(0, far - 9) * 0.55)) - this.c.dist) * k;
-    const P = this.padNow, z = 1 - Math.exp(-dt * 7); P.t += (this.pad.t - P.t) * z; P.b += (this.pad.b - P.b) * z; P.r += (this.pad.r - P.r) * z; this.shake = Math.max(0, this.shake - dt * 1.6); const j = this.shake * this.shake * 0.7, c = this.c; this.cam.fov = this.fov(); this.cam.position.set(c.at.x + c.dist * Math.cos(c.el) * Math.sin(c.az) + (Math.random() - 0.5) * j, c.at.y + c.dist * Math.sin(c.el) + (Math.random() - 0.5) * j, c.at.z + c.dist * Math.cos(c.el) * Math.cos(c.az)); this.cam.lookAt(c.at); this.cam.setViewOffset(this.w, this.h, P.r / 2, (P.b - P.t) / 2, this.w, this.h); this.cam.updateMatrixWorld();
+    const g = this.user, S = this.shot, at = g ? (g.p !== undefined ? this.pawns[g.p].g.position.clone().setY(1.3) : g.at) : typeof S.at === "function" ? S.at() : S.at, az = g ? g.az : typeof S.az === "function" ? S.az() : S.az, el = g ? g.el : S.el, dist = g ? g.dist : S.dist; const k = 1 - Math.exp(-dt * (g ? 9 : (S.k ?? 4) / Math.sqrt(this.speed))); { /* 目标只挪了一小步就不追，免得一格一格地顿 */ this.lead.lerp(at, 1 - Math.exp(-dt * 14)); this.c.at.lerp(this.lead, k); } this.c.az += ang(az - this.c.az) * (g ? k : k * 0.75); this.c.el += (el - this.c.el) * k; this.c.dist += (dist - this.c.dist) * k;
+    const P = this.padNow, z = 1 - Math.exp(-dt * 7); P.t += (this.pad.t - P.t) * z; P.b += (this.pad.b - P.b) * z; P.r += (this.pad.r - P.r) * z; const c = this.c; this.cam.fov = this.fov(); this.cam.position.set(c.at.x + c.dist * Math.cos(c.el) * Math.sin(c.az), c.at.y + c.dist * Math.sin(c.el), c.at.z + c.dist * Math.cos(c.el) * Math.cos(c.az)); this.cam.lookAt(c.at); this.cam.setViewOffset(this.w, this.h, P.r / 2, (P.b - P.t) / 2, this.w, this.h); this.cam.updateMatrixWorld();
     const f = this.scene.fog as T.Fog; f.near = 45 + c.dist * 1.2; f.far = 170 + c.dist * 2;
     /* 挡住镜头的楼先蹲下去 */
     const cp = this.cam.position, dx = c.at.x - cp.x, dz = c.at.z - cp.z, L2 = dx * dx + dz * dz; for (const t in this.houses) { const h = this.houses[t]; if (h.tall < 1.5) continue; const o = h.g.position, u = ((o.x - cp.x) * dx + (o.z - cp.z) * dz) / L2; let hide = 0; if (u > -0.12 && u < 0.9 && c.dist < 26) { const d = Math.hypot(cp.x + dx * u - o.x, cp.z + dz * u - o.z), y = cp.y + (c.at.y - cp.y) * u; if (d < 2.5 && h.tall + 0.5 > y) hide = 1; } const n = h.dip + (hide - h.dip) * Math.min(1, dt * 9); if (Math.abs(n - h.dip) > 0.001) { h.dip = n; h.g.scale.y = 1 - n * 0.86; } }
@@ -146,16 +148,16 @@ export class Stage {
   private thing(k: string, f: () => Kit) { const m = new T.Mesh(this.geo("t" + k, f), vert); this.scene.add(m); return m; }
   /** 金币一枚接一枚飞过去。 */
   private async coins(a: T.Vector3, b: T.Vector3, n: number) { const l: Promise<void>[] = []; for (let i = 0; i < n; i++) { const m = this.thing("coin", () => PROPS.coin()); m.visible = false; const o = V((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8); l.push(this.tween(560 + i * 75, (k) => { const s = (i * 75) / (560 + i * 75), q = Math.max(0, (k - s) / (1 - s)); m.visible = q > 0; m.position.lerpVectors(a, b, ease(q)).addScaledVector(o, Math.sin(q * 3.14)); m.position.y += Math.sin(q * Math.PI) * 2.6; m.rotation.y = q * 9; }).then(() => { this.scene.remove(m); })); } await Promise.all(l); }
-  private boom(p: T.Vector3) { this.burst(V(p.x, 0.8, p.z), ["#ff7a2a", "#ffd23e", "#ff4a2a", "#5a5a66", "#3a3a44"], 60, 8, 10, 0.34, 1.1); this.wave(p, "#ffb04a", 5); this.shake = 1; }
+  private boom(p: T.Vector3) { this.burst(V(p.x, 0.8, p.z), ["#ff7a2a", "#ffd23e", "#ff4a2a", "#5a5a66", "#3a3a44"], 60, 8, 10, 0.34, 1.1); this.wave(p, "#ffb04a", 5); }
   private hop(q: Pawn, a: T.Vector3, b: T.Vector3, ms: number, h: number) { return this.tween(ms, (k) => { q.g.position.lerpVectors(a, b, k); q.g.position.y = a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * h; const s = Math.sin(k * Math.PI * 2) * 0.95; q.legs[0].rotation.x = s; q.legs[1].rotation.x = -s; q.arms[0].rotation.x = -s; q.arms[1].rotation.x = s; q.body.scale.y = k > 0.85 ? 1 - (1 - (1 - k) / 0.15) * 0.1 : 1 + Math.sin(k * Math.PI) * 0.05; }); }
   private cheer(p: number, n = 2) { const q = this.pawns[p]; const y = this.base(q.tile); return this.tween(330 * n, (k) => { const z = Math.abs(Math.sin(k * Math.PI * n)); if (q.moving) return; q.g.position.y = y + z * 0.8; q.arms.forEach((a) => (a.rotation.x = -2.7 * Math.min(1, z * 2 + 0.3) * (k < 0.95 ? 1 : 0))); }); }
   private slump(p: number) { const q = this.pawns[p]; return this.tween(800, (k) => { const z = Math.sin(k * Math.PI); q.head.rotation.x = z * 0.5; q.body.rotation.z = Math.sin(k * 26) * 0.07 * z; }).then(() => { q.head.rotation.x = q.body.rotation.z = 0; }); }
 
   /* ---------- 走路、骰子 ---------- */
-  async step(p: number, t: TileId) { const q = this.pawns[p], a = q.g.position.clone(); q.moving = true; q.tile = t; const n = this.node(t).p, b = V(n.x, this.base(t), n.z); q.ry = Math.atan2(b.x - a.x, b.z - a.z); this.follow(p); await this.hop(q, a, b, 270, 0.42); this.burst(V(b.x, 0.15, b.z), ["#f2e6c8", "#ffffff"], 4, 1.6, 6, 0.12, 0.4); }
+  async step(p: number, t: TileId) { const q = this.pawns[p], a = q.g.position.clone(); q.moving = true; q.tile = t; const n = this.node(t).p, b = V(n.x, this.base(t), n.z); q.ry = Math.atan2(b.x - a.x, b.z - a.z); this.follow(p); await this.hop(q, a, b, 270, 0.34); this.burst(V(b.x, 0.15, b.z), ["#f2e6c8", "#ffffff"], 4, 1.6, 6, 0.12, 0.4); }
   settle(p: number) { const q = this.pawns[p]; if (!q) return; q.moving = false; this.arrange(); }
   async roll(p: number, dice: number[]) {
-    const q = this.pawns[p]; this.follow(p, 9.6, 0.42); await this.sleep(260); const n = dice.length, dir = V(Math.sin(q.ry), 0, Math.cos(q.ry)), side = V(dir.z, 0, -dir.x), o = q.g.position.clone().addScaledVector(dir, 0.6);
+    const q = this.pawns[p]; this.follow(p); await this.sleep(260); const n = dice.length, dir = V(Math.sin(q.ry), 0, Math.cos(q.ry)), side = V(dir.z, 0, -dir.x), o = q.g.position.clone().addScaledVector(dir, 0.6);
     const seedR = dice.map(() => [6 + Math.random() * 5, 7 + Math.random() * 5]); void this.tween(520, (k) => { q.arms.forEach((a) => (a.rotation.x = -2.9 * Math.sin(k * Math.PI))); q.g.position.y = this.base(q.tile) + Math.sin(k * Math.PI) * 0.5; });
     const end = new T.Quaternion(), tum = new T.Quaternion(), eu = new T.Euler(); this.dice.forEach((d, i) => (d.visible = i < n)); await this.tween(820, (k) => { const face = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(this.cam.position, V(o.x, 3.4, o.z), V(0, 1, 0))); dice.forEach((v, i) => { const d = this.dice[i], s = n > 2 ? 0.86 : 1; d.position.copy(o).addScaledVector(side, -(i - (n - 1) / 2) * 1.32 * s); d.position.y = 3.65 + Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.5 - (1 - Math.min(1, k * 4)) * 1.6; d.scale.setScalar(s * Math.min(1, k * 5)); end.copy(face).multiply(FACE[Math.min(6, Math.max(1, v))]); const w = (1 - out(k)); tum.setFromEuler(eu.set(w * seedR[i][0], w * seedR[i][1], 0)); d.quaternion.copy(end).multiply(tum); }); });
     this.burst(V(o.x, 3.4, o.z), ["#fff", "#ffd84a"], 14, 3.5, 6, 0.14, 0.6); await this.sleep(430); void this.tween(200, (k) => this.dice.forEach((d) => d.scale.setScalar(Math.max(0.001, 1 - k)))).then(() => this.dice.forEach((d) => (d.visible = false)));
@@ -192,7 +194,7 @@ export class Stage {
       case "shield": { this.face(p!, 0.5); const m = new T.Mesh(new T.SphereGeometry(1.7, 24, 16), new T.MeshBasicMaterial({ color: "#7ad8ff", transparent: true, opacity: 0.4, depthWrite: false })), v = q!.g.position; m.position.set(v.x, 1.3, v.z); this.scene.add(m); await this.tween(750, (k) => { m.scale.setScalar(back(Math.min(1, k * 2.4))); (m.material as T.MeshBasicMaterial).opacity = 0.45 * (1 - k); }); this.scene.remove(m); return; }
       case "bomb": this.face(p!, 0.5); this.float(p!, "炸弹", false); await this.slump(p!); return;
       case "jump": { const h = /外星/.test(x.text ?? "") ? "ufo" : /医院|监狱/.test(x.text ?? "") ? "bad" : "good"; await this.jump(p!, t!, h); return; }
-      case "news": case "policy": { const w = this.world!; this.go({ at: V(w.center.x, 0, w.center.z), az: this.c.az + 0.5, el: 0.62, dist: 42, k: 1.6 }); await this.sleep(1300); return; }
+      case "news": case "policy": { const w = this.world!; this.go({ at: V(w.center.x, 0, w.center.z), az: AZ, el: 0.8, dist: 46, k: 1.8 }); await this.sleep(1300); return; }
       case "magic": if (p !== undefined) { this.face(p, 0.5); this.aura(p, true); await this.sleep(700); } if (x.to !== undefined) { this.face(x.to as number, 0.5); await this.sleep(500); await this.aura(x.to as number, false); } return;
       case "use": await this.card(x, s); return;
       case "mort": case "sell": case "auction": case "offer": if (t) { this.look(t); await this.sleep(480); this.syncLot(s, t); await this.sleep(320); } return;
