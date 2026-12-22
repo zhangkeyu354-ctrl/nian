@@ -128,6 +128,7 @@ describe("整局", () => {
   };
   it("2 到 8 人、两张地图都能打完，不出现负数，单笔租金不超上限", () => { for (let n = 2; n <= 8; n++) for (let seed = 1; seed <= 12; seed++) { const s = play(n, seed, { map: seed % 2 }); expect(s.round).toBe(s.rounds); expect(worth(s, leader(s)[0])).toBeGreaterThan(0); } });
   it("组队、抢先达标、破产出局、角色技能都能打完", () => { for (let n = 2; n <= 8; n++) for (let seed = 1; seed <= 5; seed++) { play(n, seed, { mode: { team: true, roles: true } }); play(n, seed, { map: 1, mode: { goal: true } }); const k = play(n, seed, { mode: { knock: true, roles: true } }); expect(alive(k).length === 1 || k.round === k.rounds).toBe(true); } });
+  it("谁先走是随机的，每轮往后轮一个", () => { const c = [0, 0, 0, 0]; for (let i = 0; i < 2000; i++) c[create(4, i).first]++; for (const k of c) expect(Math.abs(k - 500)).toBeLessThan(100); const s = create(4, 9, { first: 2 }); expect(s.cur).toBe(2); });
   it("状态能存成文字再接着玩，结果一样", () => { const a = create(4, 9); const b: State = JSON.parse(JSON.stringify(a)); const x = { a: "roll", dice: 1 }; apply(a, a.cur, x); apply(b, b.cur, x); expect(JSON.stringify(a)).toBe(JSON.stringify(b)); });
 });
 

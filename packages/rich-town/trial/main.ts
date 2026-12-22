@@ -13,7 +13,7 @@ let s: State, bubble: Record<number, { t: string; mood: string; end: number }> =
 let st: Stage | null = null, face: string[] = [], lead = { p: -1, left: 0 }, seen: Pend | null = null;
 const wide = () => true; const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, fast ? ms * 0.35 : ms)); const nm = (p: number) => `<b style="color:${CT[p]}">${NM[p]}</b>`; const fm = (n: number) => Math.round(n).toLocaleString("en-US");
 const fixP = (t: string) => t.replace(/P(\d)/g, (_, i) => NM[+i]);
-const save = () => { try { localStorage.setItem("rich-town-trial-6", JSON.stringify({ s, log })); } catch { /* 存不了就算了 */ } };
+const save = () => { try { localStorage.setItem("rich-town-trial-7", JSON.stringify({ s, log })); } catch { /* 存不了就算了 */ } };
 
 /* ---------- 地图 ---------- */
 /** 功能格：颜色、名字 */
@@ -53,12 +53,12 @@ function pickTile(msg: string, l: TileId[], f: (t: TileId) => void) { close(); i
 /** 玩家身上的状态，做成小标签。 */
 const tagsOf = (P: State["players"][number], i: number) => `${P.god ? `<span class="tag ${GOD[P.god.id].good ? "" : "bad"}">${GOD[P.god.id].name} ${P.god.left}</span>` : ""}${P.bomb ? `<span class="tag bad">炸弹 ${P.bomb}</span>` : ""}${P.stuck ? `<span class="tag bad">停 ${P.stuck}</span>` : ""}${P.car ? `<span class="tag">${P.car > 2 ? "汽车" : "机车"}</span>` : ""}${P.turtle ? '<span class="tag bad">乌龟</span>' : ""}${P.pet ? `<span class="tag">${{ dog: "守护犬", cat: "招财猫", rat: "小跟班", ghost: "小幽灵", slime: `史莱姆 ${P.pet.n}` }[P.pet.id]}</span>` : ""}${P.truck ? `<span class="tag">工程车 ${P.truck}</span>` : ""}${P.sleep ? '<span class="tag bad">梦游</span>' : ""}${P.back ? '<span class="tag bad">倒走</span>' : ""}${P.stay ? '<span class="tag bad">停留</span>' : ""}${s.bounty.some((b) => b.on === i) ? '<span class="tag bad">悬赏</span>' : ""}${i && allied(s, 0, i) && !s.mode.team ? '<span class="tag">盟友</span>' : ""}`;
 function drawPlayers() {
-  const r = leader(s); $("ps").className = s.n > 4 ? "many" : "";
-  $("ps").innerHTML = s.players.map((P, i) => `<button class="pl" style="--c:${C[i]};--f:var(--f-${st?.user?.p === i ? "see" : i === s.cur && !s.over ? "on" : "p"}${i})${P.out ? ";opacity:.45" : ""}" data-p="${i}" aria-label="看${NM[i]}">${face[i] ? `<img src="${face[i]}" alt="">` : ""}<span class="in"><b><span>${NM[i]}</span><small>${P.out ? "出局" : `${s.mode.team ? "甲乙丙丁"[teamOf(s, i)] + "队 " : ""}第${r.indexOf(i) + 1}`}</small></b><span class="m">${fm(P.cash)}</span></span><span class="s">${tagsOf(P, i) || (!view.small && s.n < 5 ? `点券 ${P.pt}` : "")}</span></button>`).join("");
+  const r = leader(s), W = s.players.map((_, i) => worth(s, i)), /* 一样多就并列 */ no = (i: number) => { let k = r.indexOf(i); while (k && !s.mode.team && !s.mode.goal && W[r[k - 1]] === W[i]) k--; return k + 1; }; $("ps").className = s.n > 4 ? "many" : "";
+  $("ps").innerHTML = s.players.map((P, i) => `<button class="pl" style="--c:${C[i]};--f:var(--f-${st?.user?.p === i ? "see" : i === s.cur && !s.over ? "on" : "p"}${i})${P.out ? ";opacity:.45" : ""}" data-p="${i}" aria-label="看${NM[i]}">${face[i] ? `<img src="${face[i]}" alt="">` : ""}<span class="in"><b><span>${NM[i]}</span><small>${P.out ? "出局" : `${s.mode.team ? "甲乙丙丁"[teamOf(s, i)] + "队 " : ""}第${no(i)}`}</small></b><span class="m">${fm(P.cash)}</span></span><span class="s">${tagsOf(P, i) || (!view.small && s.n < 5 ? `点券 ${P.pt}` : "")}</span></button>`).join("");
   $("bar").innerHTML = `<span>第 ${Math.min(s.round + 1, s.rounds)} 轮，共 ${s.rounds} 轮</span><button data-v="dest">目的地 <b>${TILES[s.dest].name}</b></button><button data-v="pool">奖金池 <b>${fm(s.pool)}</b></button>${s.mayor >= 0 ? `<span>市长 <b>${NM[s.mayor]}</b></span>` : ""}`; viewBar();
 }
 /** 右下角的镜头按钮：看全图、回到棋子、看这个人的资料。 */
-function viewBar() { const u = st?.user, w = u?.p; $("view").innerHTML = !st ? "" : `${w !== undefined ? `<button data-v="info" class="lit">${NM[w]}的资料</button>` : ""}${u ? `<button data-v="back" class="lit">回到棋子</button>` : ""}${u?.map ? "" : `<button data-v="map">全图</button>`}`; }
+function viewBar() { const u = st?.user, w = u?.p; /* 手机上看全图时先收起按钮，回到棋子再放出来 */ $("app").classList.toggle("peek", !!u?.map && view.small && !picking && !s.over); $("view").innerHTML = !st ? "" : `${w !== undefined ? `<button data-v="info" class="lit">${NM[w]}的资料</button>` : ""}${u ? `<button data-v="back" class="lit">回到棋子</button>` : ""}${u?.map ? "" : `<button data-v="map">全图</button>`}`; }
 $("ps").onclick = (e) => { const p = (e.target as Element).closest("[data-p]")?.getAttribute("data-p"); if (!p) return; if (!st || picking || st.user?.p === +p || s.players[+p].out) playerInfo(+p); else { st.watch(+p); drawPlayers(); } };
 const poolTile = () => mapOf(s).tiles.find((t) => TILES[t].kind === "pool") ?? mapOf(s).start;
 for (const id of ["bar", "view"]) $(id).onclick = (e) => { const v = (e.target as Element).closest("[data-v]")?.getAttribute("data-v"); if (!v) return; if (!st) { if (v === "dest") tileInfo(s.dest); else if (v === "pool") tileInfo(poolTile()); return; } if (v === "map") { insets(true); st.overview(); } else if (v === "back") st.release(); else if (v === "info") playerInfo(st.user!.p!); else st.visit(v === "dest" ? s.dest : poolTile()); drawPlayers(); };
@@ -80,7 +80,7 @@ function draw() { acts = $("dlg").classList.contains("on") ? acts : []; drawPlay
 function aim() { const d = s.pend; if (!st || !d || s.over) return; if (d !== seen && !picking) { seen = d; if (d.p === 0) st.release(); if (d.p >= 0) { if (d.k === "fork" && d.p === 0) st.fork(0, d.options); else { st.unmark(); if ((d.k === "buy" || d.k === "rent" || d.k === "build") && TILES[d.tile].price) st.look(d.tile); else if (d.k === "act") st.follow(d.p, d.p ? 13.5 : 14.5); else if (d.k !== "fork") st.face(d.p); } } } }
 function fit() { insets(!!st?.user?.map); }
 /** 界面挡住多少，镜头就让开多少。只有几个按钮的时候少让一点，看全图时全让开。 */
-function insets(full: boolean) { if (!st) return; const p = rect($("side")), t = rect($("ps")).bottom, k = !full && $("pn").className ? 0.55 : 1; st.inset(view.small && !full ? t * 0.55 : t, 0, (view.w - p.left) * k); }
+function insets(full: boolean) { if (!st) return; if (full && view.small && !picking) { st.inset(rect($("ps")).bottom * 0.7, 0, 0); return; } const p = rect($("side")), t = rect($("ps")).bottom, k = !full && $("pn").className ? 0.55 : 1; st.inset(view.small && !full ? t * 0.55 : t, 0, (view.w - p.left) * k); }
 const me = () => s.players[0];
 
 async function act(p: number, a: Action) {
@@ -260,11 +260,11 @@ function final() {
 }
 const set: { n: number; map: number; end: "round" | "goal" | "knock"; len: "short" | "normal" | "long"; team: boolean; roles: boolean } = { n: 4, map: 0, end: "round", len: "normal", team: false, roles: false };
 function begin(n = set.n, rounds?: number, map = set.map, mode: Mode = { len: set.len, goal: set.end === "goal", knock: set.end === "knock", team: set.team, roles: set.roles }) {
-  gen++; $("app").classList.remove("off"); busy = miniOn = false; picking = null; bubble = {}; s = create(n, Math.floor(Math.random() * 1e9), { rounds, map, mode }); pos = s.players.map((P) => P.pos); log = [`<b>开局</b>，每人 ${fm(RULES.cash)} 元和 ${RULES.pt} 点券，外加 ${RULES.start.length} 件小道具，地要自己去买`]; close(); save(); open(); draw(); void loop();
+  gen++; $("app").classList.remove("off"); busy = miniOn = false; picking = null; bubble = {}; s = create(n, Math.floor(Math.random() * 1e9), { rounds, map, mode }); pos = s.players.map((P) => P.pos); log = [`<b>开局</b>，每人 ${fm(RULES.cash)} 元和 ${RULES.pt} 点券，外加 ${RULES.start.length} 件小道具，地要自己去买。${NM[s.first]}先走，之后每轮往后轮一个`]; close(); save(); open(); draw(); void loop();
 }
 function open() { seen = null; lead = { p: -1, left: 0 }; st?.load(s); }
 function start() {
-  let old: { s: State; log: string[] } | null = null; try { old = JSON.parse(localStorage.getItem("rich-town-trial-6") ?? "null"); } catch { /* 忽略 */ } const team = set.n >= 4 && set.n % 2 === 0; if (!team) set.team = false;
+  let old: { s: State; log: string[] } | null = null; try { old = JSON.parse(localStorage.getItem("rich-town-trial-7") ?? "null"); } catch { /* 忽略 */ } const team = set.n >= 4 && set.n % 2 === 0; if (!team) set.team = false;
   const seg = (t: string, l: [string, () => void, boolean][]) => `<h3 style="margin-top:12px;font-size:16px">${t}</h3><div class="row seg">${l.map(([x, f, on]) => B([x, () => { f(); start(); }, on ? "alt" : ""])).join("")}</div>`;
   if (st && !s) { const demo = create(4, 5, { map: set.map }); st.load(demo); } if (st) { st.title(set.map); $("app").classList.add("off"); }
   dialog("大富翁试玩", `<p style="margin:4px 0">你和电脑对手玩一局。点头像能看别人在哪儿，拖动画面能四处看，两根手指能放大。</p>${old && !old.s.over ? `<div class="row">${B(["接着上一局", () => { gen++; $("app").classList.remove("off"); busy = miniOn = false; bubble = {}; picking = null; s = old!.s; log = old!.log; pos = s.players.map((P) => P.pos); close(); open(); draw(); void loop(); }, "alt"])}</div>` : ""}

@@ -46,7 +46,7 @@ export type Pend =
 type Task = { t: "turn" } | { t: "step"; left: number } | { t: "land" } | { t: "end" } | { t: "pend"; pend: Pend };
 export interface Ev { k: string; p?: number; text?: string; [x: string]: unknown }
 export interface State {
-  n: number; map: number; mode: Mode; rounds: number; round: number; idx: number; cur: number; seed: number; over: boolean;
+  n: number; map: number; mode: Mode; rounds: number; round: number; /** 第一轮谁先走，每轮往后轮一个 */ first: number; idx: number; cur: number; seed: number; over: boolean;
   players: Player[]; props: Record<TileId, Prop>; blocks: Record<TileId, "block" | "mine">; gods: Record<TileId, GodId>; pets: Record<TileId, PetId>; npcs: Record<TileId, NpcId>; coins: Record<TileId, number>; chests: TileId[]; /** 礼物箱，里面是一张道具 */ gifts: TileId[]; /** 在外面走的恶人：替谁干活、在哪、走了几步 */ crooks: { id: CrookId; by: number; pos: TileId; n: number }[]; dest: TileId;
   /** 封掉的路：在 at 不能走 to */ closed: { at: TileId; to: TileId; left: number } | null; /** 临时近道 */ cut: { at: TileId; to: TileId; left: number } | null;
   allies: { a: number; b: number; left: number }[]; debts: Debt[]; bounty: { on: number; by: number; n: number }[]; streak: { p: number; n: number }; mayor: number; cheap: number;
@@ -224,11 +224,11 @@ function fx(s: State, p: number, f: Fx, fate = false) {
 export const freeShares = (s: State, c: number) => RULES.stock.float - s.players.reduce((a, P) => a + P.stocks[c], 0);
 
 /* ---------- 开局 ---------- */
-export function create(n: number, seed: number, opt: { rounds?: number; map?: number; mode?: Mode; /** 每人的角色，没给就随机 */ roles?: RoleId[] } = {}): State {
+export function create(n: number, seed: number, opt: { rounds?: number; map?: number; mode?: Mode; /** 每人的角色，没给就随机 */ roles?: RoleId[]; /** 谁先走，没给就随机 */ first?: number } = {}): State {
   const mode = opt.mode ?? {}, M = MAPS[opt.map ?? 0]; if (mode.team && (n < 4 || n % 2)) mode.team = false;
   const rounds = opt.rounds ?? (mode.knock ? RULES.knockMax : mode.goal ? 65 : Math.round(ROUNDS[n] * (mode.len === "long" ? 1.5 : 1)));
   const s: State = {
-    n, map: M.id, mode, rounds: mode.len === "short" && !opt.rounds ? SHORT : rounds, round: 0, idx: 0, cur: 0, seed, over: false, props: {}, blocks: {}, gods: {}, pets: {}, npcs: {}, coins: {}, chests: [], gifts: [], crooks: [], dest: M.start, closed: null, cut: null,
+    n, map: M.id, mode, rounds: mode.len === "short" && !opt.rounds ? SHORT : rounds, round: 0, /* 随机定谁先走：先走后走本来就有差别，写死第一个人不公平 */ first: opt.first ?? ((Math.imul(seed ^ (seed >>> 16), 0x45d9f3b) >>> 8) % n), idx: 0, cur: 0, seed, over: false, props: {}, blocks: {}, gods: {}, pets: {}, npcs: {}, coins: {}, chests: [], gifts: [], crooks: [], dest: M.start, closed: null, cut: null,
     allies: [], debts: [], bounty: [], streak: { p: -1, n: 0 }, mayor: -1, cheap: 0, price: Array(5).fill(RULES.stock.start), hist: [Array(5).fill(RULES.stock.start)], profit: Array(5).fill(0), tu: -99,
     raise: {}, seal: {}, city: { mul: 1, left: 0 }, sale: 0, pool: RULES.lotto.seed, got: 0, offered: false, asked: false, quota: 0, steps: 0, lastDice: [], todo: [], pend: null, ev: [], minis: 0, played: [], awards: [], goals: [],
     players: Array.from({ length: n }, () => ({ cash: RULES.cash, dep: 0, loan: 0, pt: RULES.pt, pos: M.start, cards: [], stocks: [0, 0, 0, 0, 0], god: null, pet: null, bomb: 0, car: 0, truck: 0, turtle: 0, stuck: 0, where: null, back: false, stay: false, sleep: false, trap: false, coupon: false, via: "big" as const, since: 0, lotto: [], broke: 0, out: 0, task: null, goal: "", role: null, last: false, regret: null, stat: {} })),
@@ -260,7 +260,7 @@ function run(s: State) {
   }
 }
 function turn(s: State) {
-  s.cur = (s.idx + s.round) % s.n; const p = s.cur, P = s.players[p]; s.offered = s.asked = false; s.quota = 2; s.todo = [{ t: "end" }]; if (P.out) return;
+  s.cur = (s.first + s.idx + s.round) % s.n; const p = s.cur, P = s.players[p]; s.offered = s.asked = false; s.quota = 2; s.todo = [{ t: "end" }]; if (P.out) return;
   ev(s, "turn", { p, round: s.round });
   if (P.pet?.id === "cat") gain(s, p, 100, "pet"); if (P.pet?.id === "slime") P.pet.n = Math.min(1200, P.pet.n + 80);
   if (P.stuck > 0) { P.stuck--; stat(P, "skipped"); ev(s, "note", { p, text: `${P.where === "jail" ? "在坐牢" : P.where === "trip" ? "在外面旅游" : P.where === "hotel" ? "在酒店住着" : "在住院"}，${P.stuck ? `还要停 ${P.stuck} 回合` : "下回合就能走"}` }); return; }
