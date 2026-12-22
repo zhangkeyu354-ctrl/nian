@@ -516,7 +516,8 @@
 .hm-bar .hm-btn.main {background:#42725b;color:#fff9e8;box-shadow:inset 0 1px #fff6,0 3px #244936}
 .hm-bar .hm-btn:active {transform:translateY(2px);box-shadow:inset 0 2px 3px #31291244}
 .hm-slot:empty {opacity:1;box-shadow:inset 0 4px 8px #25180555,inset 0 -1px #fff7;background:#77522c55}
-.hm-pl.turn .hm-avatar {animation:hm-breathe 2s infinite alternate}
+.hm-pl.turn .hm-avatar{position:relative;overflow:visible}
+.hm-pl.turn .hm-avatar::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 9px 1px #ffeab5b0;pointer-events:none;will-change:opacity;animation:hm-breathe 2s infinite alternate}
 .hm-lobby .hm-hero-art {display:none}
 .hm-collage {display:flex;justify-content:center;padding:12px 0}
 .hm-collage img {width:72px;border-radius:7px;box-shadow:0 3px 8px #31201545;transform:rotate(-12deg)}
@@ -529,7 +530,7 @@
 @keyframes hm-sway {to{transform:rotate(1.5deg)}}
 @keyframes hm-water {to{opacity:.45;transform:translateX(3px)}}
 @keyframes hm-connection {45%{stroke:#ffe6a1}}
-@keyframes hm-breathe {to{box-shadow:0 0 9px #ffeab594}}
+@keyframes hm-breathe{from{opacity:0}}
 @media(max-width:899px) and (orientation:portrait){
 .hm-stage .hm-side.left{display:none}
 .hm-stage{grid-template-rows:1fr;grid-template-columns:minmax(0,1fr) 44px}
@@ -1037,3 +1038,37 @@
 /* 结算页的「暂离」「解散房间」放回页面里，和其他按钮同一套样式 */
 .hm-result .hm-room-actions{justify-content:center;margin:6px 0 0}.hm-result .hm-room-actions:empty{display:none}
 .hm-result .hm-room-actions .hm-btn{background:#ffffff14;color:var(--soft);min-height:40px;padding:8px 16px;font-size:14px;box-shadow:inset 0 0 0 1px #f9e5bd30}
+
+/* ================= 动效（2026-12-22）：只动一处、动完就停 ================= */
+.hm-animal-body{transform-origin:0 8px}
+.hm-flow{opacity:0;transform-origin:0 0}
+.hm-seam{animation:hm-seam .7s ease-out both}
+@keyframes hm-seam{from{opacity:0}}
+.hm-board .hm-seam.hm-faded{animation:none}
+.hm-splash,.hm-bit{pointer-events:none;opacity:0}
+.hm-splash{animation:hm-splash .8s ease-out both}
+@keyframes hm-splash{0%{transform:scale(.55);opacity:0}25%{opacity:.95}100%{transform:scale(1.45);opacity:0}}
+.hm-bit{animation:hm-bit .72s cubic-bezier(.2,.7,.4,1) both}
+@keyframes hm-bit{
+  0%{transform:translate(0,0) scale(.4);opacity:0}
+  18%{opacity:1}
+  55%{transform:translate(calc(var(--dx)*.75),calc(var(--dy) + var(--up))) rotate(calc(var(--spin)*.6)) scale(1);opacity:1}
+  100%{transform:translate(var(--dx),calc(var(--dy) + 4px)) rotate(var(--spin)) scale(.8);opacity:0}
+}
+/* 树荫间漏下的光：三片很淡的暖光缓缓移动，只用位移，由显卡合成 */
+.hm-root .hm-table > .hm-lightplay{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.hm-lightplay i{position:absolute;width:70vmax;height:26vmax;border-radius:50%;background:radial-gradient(closest-side,#fff0bd2b,#ffe7a312 55%,#ffe7a300);will-change:transform;animation:hm-light 26s ease-in-out infinite alternate}
+.hm-lightplay i:nth-child(1){left:-22vmax;top:8vmax}
+.hm-lightplay i:nth-child(2){left:18vmax;top:34vmax;animation-duration:34s;animation-delay:-12s}
+.hm-lightplay i:nth-child(3){left:40vmax;top:-4vmax;animation-duration:41s;animation-delay:-25s}
+@keyframes hm-light{from{transform:translate(-9vmax,-3vmax) rotate(-28deg)}to{transform:translate(12vmax,5vmax) rotate(-22deg)}}
+/* 有动物能入住的卡：边缘柔和地亮起来 */
+.hm-root .hm-table .hm-card.lit:not(.active)::after{content:"";display:block;position:absolute;inset:0;width:auto;z-index:3;border-radius:inherit;background:none;pointer-events:none;
+  box-shadow:inset 0 0 0 2px #dcf7a0,inset 0 0 16px #c8f07acc;animation:hm-lit 1.9s ease-in-out infinite alternate}
+@keyframes hm-lit{from{opacity:.25}to{opacity:1}}
+.hm-residents li:nth-child(2){animation-delay:.1s}.hm-residents li:nth-child(3){animation-delay:.2s}.hm-residents li:nth-child(4){animation-delay:.3s}.hm-residents li:nth-child(n+5){animation-delay:.4s}
+@media(prefers-reduced-motion:reduce){
+  .hm-lightplay{display:none}
+  .hm-seam,.hm-splash,.hm-bit,.hm-root .hm-table .hm-card.lit:not(.active)::after{animation:none}
+}
+.hm-lite .hm-card.lit::after{animation:none !important}

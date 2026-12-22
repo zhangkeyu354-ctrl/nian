@@ -10,8 +10,10 @@ import { flushSync } from "react-dom";
 import { RollingNumber } from "../feel/RollingNumber.tsx";
 import { cue, music } from "./sfx.ts";
 import { soundOn, setSoundOn } from "../drawing/feel.ts";
-import { PurpleCube, SanctuaryCard, detailText, hasExpansion, sanctuaryInfo, safeColor } from "./HmExpansion.tsx";
+import { SanctuaryCard, detailText, hasExpansion, sanctuaryInfo, safeColor } from "./HmExpansion.tsx";
 import { Card } from "./HmCard.tsx";
+import { newEntries } from "./log-diff.ts";
+import { useBoardLife } from "./board-life.ts";
 import { AnimalBadge, AnimalPiece, PawMark, animalSrc, hasAnimal } from "./animals.tsx";
 import type { useHMRoom } from "./hm-net.ts";
 
@@ -113,6 +115,24 @@ function seam(a: { x: number; y: number }, b: { x: number; y: number }, pitch: n
     .map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(" ");
 }
 
+/** 木片落下的反馈，各不相同：水荡开涟漪，树抖落叶子，田野扬起花瓣，山和树干溅起碎屑，屋顶亮起灯火。 */
+const FX: Record<number, { fill: string[]; d: string; up: number }> = {
+  2: { fill: ["#d9d2c8", "#a9a1ad"], d: "M-2.4 1L-1-2 2-1.4 2.4 1.2Z", up: 9 },
+  3: { fill: ["#c08a5c", "#8a5533"], d: "M-2.6-.8L2.4-1.4 2.7.7-2.3 1.3Z", up: 9 },
+  4: { fill: ["#c7dd75", "#8fb347"], d: "M0 4Q-3.6 0 0-4 3.6 0 0 4Z", up: 17 },
+  5: { fill: ["#ffe08a", "#fff3cd"], d: "M0 3Q-3-1-1.4-2.8 0-3.4 0-2 0-3.4 1.4-2.8 3-1 0 3Z", up: 18 },
+  6: { fill: ["#ffdf8e", "#fff6d0"], d: "M0-3.4L.8-.8 3.4 0 .8.8 0 3.4-.8.8-3.4 0-.8-.8Z", up: 21 },
+};
+function DropFx({ color }: { color: number }) {
+  if (color === 1) return <>{[0, 1, 2].map(k => <ellipse key={k} className="hm-splash" style={{ animationDelay: k * 130 + "ms" }} rx="24" ry={24 * V} fill="none" stroke="#dffcf4" strokeWidth={2 - k * .4} />)}</>;
+  const fx = FX[color]; if (!fx) return null;
+  return <>{[-158, -122, -92, -60, -24, 12, 168].map((angle, k) => {
+    const a = angle * Math.PI / 180, far = 25 + (k % 3) * 4;
+    return <path key={k} className="hm-bit" d={fx.d} fill={fx.fill[k % 2]} style={{ ["--dx" as string]: (Math.cos(a) * far).toFixed(1) + "px", ["--dy" as string]: (Math.sin(a) * far * V).toFixed(1) + "px",
+      ["--up" as string]: -fx.up + "px", ["--spin" as string]: (k % 2 ? 150 : -130) + "deg", animationDelay: k * 18 + "ms" }} />;
+  })}</>;
+}
+
 export function Board({ onInspect, focus, geometry, p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
   /** 点有动物的格子时查看那张动物卡 */ onInspect?: (card: number) => void; /** 计分时只突出亮起的格子，其余变淡 */ focus?: boolean;
   geometry?:ReturnType<typeof boardGeometry>; p: HmPlayer; side: HmSide; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
@@ -184,38 +204,43 @@ export function Board({ onInspect, focus, geometry, p, side, hot, onCell, drops,
       })}
       <g className="hm-ground" pointerEvents="none" aria-hidden="true">
         {ORDER.map(({ x, y, i }) => top[i] ? <polygon key={i} points={cellPath(x, y, R - 1.8)} fill={`url(#hm-soil-${top[i]})`} className={faded(i)} /> : null)}
-        {seams.map(({ a, b, d }) => top[a] && top[a] === top[b] ? <polygon key={a + "-" + b} points={d} fill={SEAM[top[a]!]} className={faded(a) ?? faded(b)} /> : null)}
-        {ORDER.map(({ x, y, i }) => top[i] ? <g key={i} transform={`translate(${x} ${y}) scale(1 ${pitch / V})`} className={faded(i)}>{GROUND_DETAIL[top[i]!]}</g> : null)}
+        {seams.map(({ a, b, d }) => top[a] && top[a] === top[b] ? <polygon key={a + "-" + b} points={d} fill={SEAM[top[a]!]} className={`hm-seam ${faded(a) ?? faded(b) ?? ""}`} /> : null)}
+        {ORDER.map(({ x, y, i }) => top[i] ? <g key={i} transform={`translate(${x} ${y}) scale(1 ${pitch / V})`} className={faded(i)}>{GROUND_DETAIL[top[i]!]}
+          {top[i] === 1 && <ellipse data-flow={i} className="hm-flow" rx="25" ry="18.5" fill="none" stroke="#e4fff6" strokeWidth="1.8" />}</g> : null)}
       </g>
       {ORDER.filter(({i}) => hot?.has(i) || glow?.has(i)).map(({x,y,i}) =>
         <path key={i} transform={`translate(${x} ${y}) scale(1 ${pitch/V})`} d="M-26 0 Q-20-9-13-16.5 Q0-17 13-16.3 Q21-8 26 0 L13 16.6 Q1 17-13 16.4Z" pointerEvents="none" className={glow?.has(i) ? "hm-ready-cell" : "hm-hot-ring"} style={{fill:"none"}} />)}
       {/* 从后往前逐格画：木片和站在上面的动物一起，前排自然挡住后排 */}
       {ORDER.map(({ x, y, i }) => {
-        const animal = p.cube[i], stack = p.board[i];
+        const animal = p.cube[i], stack = p.board[i], sprite = p.sprites?.[i] ?? null;
+        // 保护区里可以住很多只：站出最后来的两只，总数写在牌子上
+        const guests = owned.get(i)?.cubes.slice(-2) ?? [];
         if (!stack.length && animal === null) return null;
+        const ty = y - (landscape ? Math.max(0, terrainHeight(stack) - 10) : stack.length * TOKEN_HEIGHT), fresh = drops?.has(i), cheer = focus && glow?.has(i);
         return <g key={"s" + i} className={faded(i)} pointerEvents="none">
-          {!landscape && stack.length > 0 && <Stack stack={stack} x={x} size={TOKEN_RADIUS} y={y - TOKEN_HEIGHT} drop={drops?.has(i) && animal === null} />}
-          {animal !== null && <AnimalPiece key={animal} id={animal} x={x - (p.sprites?.[i] != null ? 5 : 0)}
-            y={y - (landscape ? Math.max(0, terrainHeight(stack) - 10) : stack.length * TOKEN_HEIGHT)} drop={drops?.has(i)} cheer={focus && glow?.has(i)} />}
+          {!landscape && stack.length > 0 && <Stack stack={stack} x={x} size={TOKEN_RADIUS} y={y - TOKEN_HEIGHT} drop={fresh && animal === null && sprite === null && !guests.length} />}
+          {animal !== null && <AnimalPiece key={"a" + animal} id={animal} x={x - (sprite !== null ? 6 : 0)} y={ty - (sprite !== null ? 2 : 0)} unit={sprite !== null ? 39 : 44} drop={fresh && sprite === null} cheer={cheer} />}
+          {sprite !== null && <AnimalPiece key={"p" + sprite} id={sprite} x={x + (animal !== null ? 12 : 0)} y={ty + (animal !== null ? 4 : 0)} unit={animal !== null ? 25 : 40} drop={fresh} cheer={cheer} />}
+          {guests.map((id, k) => <AnimalPiece key={"g" + owned.get(i)!.cubes.length + k} id={id} x={x + (guests.length > 1 ? (k ? 7 : -8) : -3)} y={ty + (guests.length > 1 && !k ? -4 : 1)} unit={guests.length > 1 ? 31 : 40} drop={fresh && k === guests.length - 1} cheer={cheer} />)}
         </g>;
       })}
       {ORDER.filter(({i}) => drops?.has(i)).map(({x,y,i}) =>
-        <g key={i} pointerEvents="none" transform={`translate(${x} ${y})`}>
+        <g key={i} pointerEvents="none" transform={`translate(${x} ${y - (landscape ? Math.max(0, terrainHeight(p.board[i]) - 10) : p.board[i].length * TOKEN_HEIGHT)})`}>
           <ellipse className="hm-landing" rx={22} ry={22*V} stroke="#fff5ab" strokeWidth="2" fill="none"/>
-          {p.cube[i] !== null && [0,65,135,215,300].map(angle => <g key={angle} transform={`rotate(${angle})`}>
-            <path className="hm-leaf-burst" fill="#c7dd75" d="M0 0 Q-5 -4 0 -9 Q5 -5 0 0"/>
-          </g>)}
+          {(p.cube[i] !== null || p.sprites?.[i] != null || owned.get(i)?.cubes.length)
+            ? [0,65,135,215,300].map(angle => <g key={angle} transform={`rotate(${angle})`}><path className="hm-leaf-burst" fill="#c7dd75" d="M0 0 Q-5 -4 0 -9 Q5 -5 0 0"/></g>)
+            : top[i] ? <DropFx color={top[i]!}/> : null}
         </g>)}
-      {(p.sanctuaries || p.sprites) && ORDER.map(({x,y,i}) => {
-        const t=owned.get(i), crystal=p.sprites?.[i], topY=y-p.board[i].length*TOKEN_HEIGHT;
-        return <React.Fragment key={"ex"+i}>
-          {t && <g transform={`translate(${x+17} ${topY+10})`} pointerEvents="none" className="hm-x-sanctuary-pin">
-            <title>{sanctuaryInfo(t.id).zh}：{t.complete ? `已完成，接纳 ${t.cubes.length} 只动物` : "建设中"}</title>
-            <rect x="-10" y="-7" width="20" height="14" rx="6" fill={t.complete?"#45694b":"#866d3b"} stroke="#f5e6c7"/>
-            <text y="3.5" textAnchor="middle" fill="#fff8e8" fontSize="10" fontWeight="bold">{t.complete ? t.cubes.length : "建"}</text>
-          </g>}
-          {crystal != null && <PurpleCube x={x+(p.cube[i]!=null?14:0)} y={topY+(p.cube[i]!=null?5:0)}/>}
-        </React.Fragment>;
+      {p.sanctuaries && ORDER.map(({ x, y, i }) => {
+        const t = owned.get(i); if (!t) return null;
+        const n = t.cubes.length, wide = !t.complete || n === 0;
+        // 建成的保护区挂一块木牌：住了几只就写几；还没有住客时写「待住」
+        return <g key={"ex" + i} transform={`translate(${x} ${y + 4})`} pointerEvents="none" className="hm-x-sanctuary-pin">
+          <title>{sanctuaryInfo(t.id).zh}：{t.complete ? `已完成，接纳 ${n} 只动物` : "建设中"}</title>
+          <rect x={wide ? -14 : -11} y="-6.5" width={wide ? 28 : 22} height="13" rx="4" fill={t.complete ? "#45694b" : "#866d3b"} stroke="#f5e6c7" strokeWidth="1.1" />
+          {wide ? <text y="3.4" textAnchor="middle" fill="#fff8e8" fontSize="9.5" fontWeight="bold">{t.complete ? "待住" : "在建"}</text>
+            : <><PawMark x={-4.6} y={0} r={3.9} /><text x="4.4" y="3.6" textAnchor="middle" fill="#fff8e8" fontSize="10.5" fontWeight="bold">{n}</text></>}
+        </g>;
       })}
     </svg>
   );
@@ -362,19 +387,22 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   const active = v.players[v.active];
   const myTurn = !!me && active?.seatId === meId && v.phase === "playing";
   const needSpirit = myTurn && (v.config.spirits || !!v.config.trex) && me.spiritId === null && me.spiritOffer.length === 2;
-  const [lite, setLite] = useState(() => navigator.hardwareConcurrency <= 4);
+  const [lite, setLite] = useState(() => navigator.hardwareConcurrency <= 2);
   useEffect(() => {
     if (lite) return;
-    let frame = 0, previous = 0, slow = 0;
+    // 每隔 12 秒抽查 2 秒帧率：一直抽查会让手机每帧都忙，白白耗电
+    let frame = 0, timer = 0, previous = 0, slow = 0, until = 0;
     function sample(now: number) {
+      if (!until) until = now + 2000;
       if (previous && now - previous > 40 && !document.hidden) slow++;
       else slow = Math.max(0, slow - 1);
       previous = now;
       if (slow >= 12) setLite(true);
-      else frame = requestAnimationFrame(sample);
+      else if (now < until) frame = requestAnimationFrame(sample);
+      else { previous = slow = until = 0; timer = window.setTimeout(() => { frame = requestAnimationFrame(sample); }, 12000); }
     }
     frame = requestAnimationFrame(sample);
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [lite]);
   const terrain = false;
   const [audio, setAudio] = useState(soundOn);
@@ -420,7 +448,10 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   const boardWrap = useRef<HTMLDivElement>(null), trayRef = useRef<HTMLDivElement>(null);
   const flyFrom = useRef<DOMRect[] | null>(null);
   const [target, setTarget] = useState<number | null>(null);
-  useEffect(() => setTarget(null), [sel, v.log.length]);
+  const logRev = useRef({ log: v.log, rev: 0 });
+  if (logRev.current.log !== v.log) logRev.current = { log: v.log, rev: logRev.current.rev + (newEntries(logRev.current.log, v.log)?.length === 0 ? 0 : 1) };
+  const rev = logRev.current.rev;
+  useEffect(() => setTarget(null), [sel, rev]);
   const now = useNow(1000);
   const solo = v.players.length === 1;
 
@@ -454,7 +485,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       setFloats([]);
     }
   }, [room.online]);
-  const seen = useRef(v.log.length), prevScore = useRef<HmScore | null>(me ? scorePlayer(me, v.config.side) : null);
+  const seen = useRef(v.log), prevScore = useRef<HmScore | null>(me ? scorePlayer(me, v.config.side) : null);
   const [drops, setDrops] = useState<Set<number>>(new Set());
   const previousGroups = useRef(v.central);
   const previousDisplay = useRef(v.display);
@@ -480,15 +511,13 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   }, [v,room.online]);
   const [peerDrops, setPeerDrops] = useState<Set<number>>(new Set());
   useEffect(() => {
-    if (resuming.current || !room.online || v.log.length > seen.current + 1) {
+    const fresh = newEntries(seen.current, v.log);
+    seen.current = v.log;
+    if (resuming.current || !room.online || !fresh) { // 重连、撤回：只对齐，不播
       resuming.current = false;
-      seen.current = v.log.length;
-      prevScore.current = me ? scorePlayer(me,v.config.side) : null;
+      prevScore.current = me ? scorePlayer(me, v.config.side) : null;
       return;
     }
-    const fresh: HmLog[] = v.log.slice(Math.min(seen.current, v.log.length));
-    if (v.log.length < seen.current) { seen.current = v.log.length; prevScore.current = me ? scorePlayer(me, v.config.side) : null; return; } // 撤回
-    seen.current = v.log.length;
     if (!fresh.length) return;
     for (const item of fresh) {
       if (item.kind === "end") { cue("flip"); continue; }
@@ -502,9 +531,9 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     }
     const mine = fresh.filter(e => e.seatId === meId), others = fresh.filter(e => e.seatId !== meId);
     const placed = new Set(mine.filter(e => e.kind === "place" || e.kind === "settle").map(e => e.cell!));
-    if (placed.size) { setDrops(placed); setTimeout(() => setDrops(new Set()), 600); }
+    if (placed.size) { setDrops(placed); setTimeout(() => setDrops(new Set()), 1100); }
     const op = new Set(others.filter(e => e.kind === "place" || e.kind === "settle").map(e => e.cell!));
-    if (op.size) { setPeerDrops(op); setTimeout(() => setPeerDrops(new Set()), 700); }
+    if (op.size) { setPeerDrops(op); setTimeout(() => setPeerDrops(new Set()), 1100); }
     if (me && placed.size) {
       const next = scorePlayer(me, v.config.side), before = prevScore.current;
       prevScore.current = next;
@@ -528,7 +557,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       setToast({ card: shown.kind === "settle" || shown.kind === "draft" ? shown.card : undefined, text: shown.kind === "settle" ? `${card(shown.card!).zh} 在 ${who} 那里安家了` : shown.kind === "draft" ? `${who} 拿了${isSprite(shown.card!) ? "精灵卡" : "动物卡"} ${card(shown.card!).zh}` : `${who} 结束了回合${auto}` });
       setTimeout(() => setToast(null), 2200);
     }
-  }, [v.log.length]);
+  }, [rev]);
   const wasMine = useRef(myTurn);
   useEffect(() => { if (myTurn && !wasMine.current && !solo) { cue("turn"); setBanner({ text: "轮到你了" }); setTimeout(() => setBanner(null), 1100); } wasMine.current = myTurn; }, [myTurn]);
 
@@ -607,6 +636,8 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   // 手上和展示区的动物标先取好，放下时不会闪一下空白
   const wanted = [...me.held.map(h => h.id), ...v.display].filter((id): id is number => id != null && hasAnimal(id)).join(",");
   useEffect(() => { for (const id of wanted.split(",").filter(Boolean)) new Image().src = animalSrc(Number(id)); }, [wanted]);
+  const river = useMemo(() => v.config.side === "B" ? [] : [...scoringCells(me, v.config.side).water], [me, v.config.side]);
+  useBoardLife(boardWrap, !lite && !drag, river);
   const cats = scoreRows(v.config);
   const mineScore = me ? scorePlayer(me, v.config.side) : null;
   const stranded = hasExpansion(v.config) && myTurn && v.turn.hand.length > 0 && !v.turn.hand.some(color=>me.board.some((_,i)=>canPlaceToken(me,color,i)));
@@ -680,6 +711,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   return (
     <Landscape.Provider value={terrain}><div className={`hm-table${wideBoard ? " hm-cd-table" : ""}${lite ? " hm-lite" : ""}${hasExpansion(v.config) ? " hm-with-expansions" : ""}`}>
       <div className="hm-ambient" aria-hidden="true">{AMBIENT.map((a, k) => <i key={k} className={a.leaf ? "leaf" : undefined} style={{ left: a.x + "%", animationDelay: a.d + "s", animationDuration: a.t + "s", ["--sx" as string]: a.sx + "px", ["--sz" as string]: a.z }} />)}</div>
+      {!lite && <div className="hm-lightplay" aria-hidden="true"><i /><i /><i /></div>}
       <header className="hm-top">
         <button className="hm-tbtn" onClick={() => setMenu(true)}>菜单</button>
         <div className={`hm-players${v.players.length > 2 ? " many" : ""}`}>{v.players.map((p, i) => {
@@ -874,10 +906,10 @@ function SoloDiscard({ v, room }: { v: HmView; room: Room }) {
   </>);
 }
 
-/** 某位玩家版图和保护区里住着的动物：[卡号, 只数]。 */
+/** 某位玩家版图和保护区里住着的动物和精灵：[卡号, 只数]。 */
 function residents(v: HmView, seatId: string): [number, number][] {
   const p = v.players.find(q => q.seatId === seatId), count = new Map<number, number>();
-  for (const id of [...(p?.cube ?? []), ...(p?.sanctuaries ?? []).flatMap(t => t.cubes)]) if (id !== null && hasAnimal(id)) count.set(id, (count.get(id) ?? 0) + 1);
+  for (const id of [...(p?.cube ?? []), ...(p?.sprites ?? []), ...(p?.sanctuaries ?? []).flatMap(t => t.cubes)]) if (id !== null && hasAnimal(id)) count.set(id, (count.get(id) ?? 0) + 1);
   return [...count];
 }
 
@@ -921,7 +953,7 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
         </tbody>
       </table>
       {done && order.some(r => residents(v, r.seatId).length > 0) && <section className="hm-residents" aria-label="来安家的动物">
-        <h3>来安家的动物</h3>
+        <h3>{v.config.sprites ? "来安家的动物和精灵" : "来安家的动物"}</h3>
         {order.map(r => { const list = residents(v, r.seatId); return list.length ? <div key={r.seatId} className="hm-residents-row">
           {res.length > 1 && <b>{names[r.seatId]}</b>}
           <ul>{list.map(([id, n]) => <li key={id}><AnimalBadge id={id} /><span>{card(id).zh}{n > 1 ? ` ×${n}` : ""}</span></li>)}</ul>
