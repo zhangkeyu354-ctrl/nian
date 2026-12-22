@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { setSoundOn, soundOn } from "../drawing/feel.ts";
 import { toast, useTurnAlert } from "../feel/index.ts";
 import {
-  callState, canPlay, CAT_NAME, cardName, laneOf, tableTotal, whyNot, wineTotal,
+  callState, canPlay, CAT_NAME, cardName, laneOf, needUps, tableTotal, upsIn, whyNot, wineTotal,
   type Card, type Cat, type LCEvent,
 } from "../../../../packages/la-cuenta/src/index.ts";
 import { LC_EMOTES, type LCClientCommand, type LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
@@ -294,15 +294,17 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
   }, [net, snap.version]);
 
   const card = sel === null ? null : v.hand.find((c) => c.id === sel) ?? null;
-  const reason = card ? whyNot(v.table, card) : "";
-  const upCards = v.hand.filter((c) => c.k === "upgrade").length;
+  const upCards = upsIn(v.hand);
+  const reason = card ? whyNot(v.table, card, upCards) : "";
+  /** 原价不够、翻倍才够的菜，自动配上最少的升级牌；ups 是玩家自己点的张数 */
+  const need = card && !reason ? needUps(v.table, card) : 0, lift = Math.max(ups, need);
   const canUp = !!card && !reason && upCards > 0 && (card.k === "dish" || (card.k === "burnt" && card.p !== 0));
   const openCats = ([0, 1, 2] as Cat[]).filter((i) => !v.table.locked[i]);
   const pickedCat = card?.k === "burnt" ? cat ?? (openCats.length === 1 ? openCats[0] : null) : null;
   const target = !card || reason ? null : card.k === "dish" ? card.c! : card.k === "wine" ? 3 : card.k === "burnt" ? pickedCat : null;
   const how = callState(v, me, v.hand);
   const raw = v.total === null ? null : tableTotal(v.table);
-  const add = !card || reason ? 0 : card.k === "wine" ? wineTotal(v.table.bottles + 1) - wineTotal(v.table.bottles) : card.k === "cake" ? 40 : (card.p ?? 0) * 2 ** ups;
+  const add = !card || reason ? 0 : card.k === "wine" ? wineTotal(v.table.bottles + 1) - wineTotal(v.table.bottles) : card.k === "cake" ? 40 : (card.p ?? 0) * 2 ** lift;
   const ready = myTurn && !!card && !reason && !(card.k === "burnt" && pickedCat === null) && !busy;
 
   /** 出不了的牌摇摇头 */
@@ -316,17 +318,17 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
     if (cleaning && sorting) { lcSound("pick"); return setDrop((d) => { const s = new Set(d); if (!s.delete(c.id)) s.add(c.id); return s; }); }
     // 已经选好菜再点升级牌，就是给它加升级
     if (c.k === "upgrade" && canUp && myTurn) return addUp();
-    if (sel !== c.id && v.phase === "TURN" && whyNot(v.table, c)) shake(c.id); else lcSound("pick");
+    if (sel !== c.id && v.phase === "TURN" && whyNot(v.table, c, upCards)) shake(c.id); else lcSound("pick");
     setSel((s) => (s === c.id ? null : c.id)); setUps(0); setCat(null); setArmed(false);
   };
-  const addUp = () => { lcSound("pick"); setUps((u) => (u < upCards ? u + 1 : 0)); };
+  const addUp = () => { lcSound("pick"); setUps(lift < upCards ? lift + 1 : 0); };
   const playCard = (c: Card, u: number, k: Cat | null) => {
     const box = boxOf(cardEl(c.id));
     if (box) tapBox.current = { id: c.id, box };
     lcSound("whoosh");
     return send({ type: "PLAY", id: c.id, ...(u ? { ups: u } : {}), ...(c.k === "burnt" ? { cat: k! } : {}) });
   };
-  const playNow = () => { if (ready && card) void playCard(card, ups, pickedCat); };
+  const playNow = () => { if (ready && card) void playCard(card, lift, pickedCat); };
 
   /* ---- 拖牌上桌：手指按住牌往上拖，松手就出 ---- */
   const drag = useRef<{ card: Card; el: HTMLElement; x: number; y: number; top: number; left: number; on: boolean; over: boolean; cat: Cat | null; ups: number } | null>(null);
@@ -367,7 +369,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
     const d = drag.current;
     if (!d?.on || e.type === "pointercancel") return settleDrag();
     swallow.current = performance.now();
-    const why = whyNot(v.table, d.card), k = d.card.k === "burnt" ? d.cat ?? (openCats.length === 1 ? openCats[0] : null) : null;
+    const why = whyNot(v.table, d.card, upCards), k = d.card.k === "burnt" ? d.cat ?? (openCats.length === 1 ? openCats[0] : null) : null;
     if (!d.over) return settleDrag();
     if (!myTurn || why || (d.card.k === "burnt" && k === null)) {
       settleDrag();
@@ -378,7 +380,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
     // 牌留在松手的地方，等服务器点头再从这里飞过去；没成就弹回手里
     setDragging("");
     drag.current = null;
-    void playCard(d.card, d.ups, k).then((ok) => { if (!ok) { d.el.style.transition = ""; d.el.style.transform = ""; } d.el.classList.remove("held"); });
+    void playCard(d.card, Math.max(d.ups, needUps(v.table, d.card)), k).then((ok) => { if (!ok) { d.el.style.transition = ""; d.el.style.transform = ""; } d.el.classList.remove("held"); });
   };
   useEffect(() => { if (drag.current && !v.hand.some((c) => c.id === drag.current!.card.id)) settleDrag(); }, [v.hand]);
   const callNow = () => {
@@ -412,8 +414,8 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
 
   const hint = card
     ? reason ? <span className="lc-bad">{reason}</span>
-      : card.k === "dish" ? <><b>{cardName(card)}</b> {CAT_NAME[card.c!]} {card.p! * 2 ** ups}</>
-      : card.k === "burnt" ? <><b>烧焦了</b> {pickedCat === null ? "点上面选一类菜停售" : `${CAT_NAME[pickedCat]}停售，账单 ${signed(card.p! * 2 ** ups)}`}</>
+      : card.k === "dish" ? <><b>{cardName(card)}</b> {need ? `原价 ${card.p} 不够，配${need > 1 ? ` ${need} 张` : ""}升级算 ${card.p! * 2 ** lift}` : `${CAT_NAME[card.c!]} ${card.p! * 2 ** lift}`}</>
+      : card.k === "burnt" ? <><b>烧焦了</b> {pickedCat === null ? "点上面选一类菜停售" : `${CAT_NAME[pickedCat]}停售，账单 ${signed(card.p! * 2 ** lift)}`}</>
       : <><b>{cardName(card)}</b> {EFFECT[card.k]}</>
     : myTurn ? mine?.birthday ? <><b>你是寿星</b>，想出就出，也可以跳过</> : how === "forced" ? <><b>没有能出的牌</b>，这顿你请</> : <><b>轮到你</b>，点一张牌，或直接拖上桌</>
     : v.phase === "TURN" ? mine?.birthday ? <>你是寿星，看他们点</> : <>等{name(v.turn)}出牌</> : "";
@@ -497,12 +499,12 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
       {v.phase === "TURN" && <p className="lc-last" aria-hidden="true" key={"last" + lastSeq}>{lastPlay ? eventText(lastPlay, name) : ""}</p>}
       <div className="lc-tray">
       <p className={"lc-hint" + (hurry ? " hurry" : "")} role="status"><span>{cleaning && sorting ? <>点掉<b>不想要的牌</b>，再补满到 {v.players[me].limit + (v.players[me].limit < 10 ? 1 : 0)} 张</> : hint}</span>{hurry && <em>{left} 秒</em>}</p>
-      {canUp && myTurn && <button type="button" className={"lc-up" + (ups ? " on" : "")} data-testid="lc-up" onClick={addUp}>
-        {ups ? `已升级，${card!.k === "dish" ? "价格" : "折扣"} ×${2 ** ups}` : `加一张升级，${card!.k === "dish" ? "价格" : "折扣"} ×2`}</button>}
+      {canUp && myTurn && <button type="button" className={"lc-up" + (lift ? " on" : "")} data-testid="lc-up" onClick={addUp}>
+        {lift ? `已升级，${card!.k === "dish" ? "价格" : "折扣"} ×${2 ** lift}` : `加一张升级，${card!.k === "dish" ? "价格" : "折扣"} ×2`}</button>}
 
       <section className="lc-hand" style={{ "--cols": v.hand.length > 6 ? Math.ceil(v.hand.length / 2) : Math.max(5, v.hand.length) } as React.CSSProperties} data-testid="lc-hand" aria-label="我的手牌">
         {hand.map((c) => <CardFace key={c.id} card={c} data-card={c.id} data-testid={"lc-card-" + c.id} aria-pressed={sel === c.id}
-          className={(cleaning && sorting ? (drop.has(c.id) ? "out" : "") : (sel === c.id ? "sel " : "") + (ups && c.k === "upgrade" ? "with " : "") + (canPlay(v.table, c) || v.phase !== "TURN" ? "" : "no")) + (dealt.has(c.id) ? " deal" : "")} onClick={() => choose(c)}
+          className={(cleaning && sorting ? (drop.has(c.id) ? "out" : "") : (sel === c.id ? "sel " : "") + (lift && c.k === "upgrade" ? "with " : "") + (canPlay(v.table, c, upCards) || v.phase !== "TURN" ? "" : "no")) + (dealt.has(c.id) ? " deal" : "")} onClick={() => choose(c)}
           onPointerDown={(e: React.PointerEvent<HTMLElement>) => dragDown(c, e)} onPointerMove={dragMove} onPointerUp={dragUp} onPointerCancel={dragUp} />)}
       </section>
 

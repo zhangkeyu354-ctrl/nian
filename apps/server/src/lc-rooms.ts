@@ -21,6 +21,8 @@ const RACE_COMMANDS = ["CALL", "TIP", "TIP_DONE"];
 /** 小费时间：小票打印完再留 3.5–10 秒。最短时间固定，别人猜不出谁手里有小费牌 */
 export const TIP_MIN_MS = 3_500;
 export const TIP_MAX_MS = 10_000;
+/** 亮出分账牌以后再开的那一次小费，最少留这么久 */
+export const TIP_AGAIN_MS = 2_500;
 /** 小票逐行打印要多久（牌桌按同一个数播动画） */
 export const printMs = (lines: number) => Math.min(2_200, 500 + lines * 90);
 /** 在线但一直不动：到时间由人机替他走这一步，免得整桌干等 */
@@ -74,6 +76,7 @@ export class LCRoom {
   private stepAt = Date.now();
   /** 喊买单的时刻，小费时间从这里算 */
   private calledAt = Date.now();
+  private planAt = Date.now();
   constructor(public file: LCRoomFile) {
     if (file.stage === "game") {
       let s = this.create();
@@ -236,8 +239,9 @@ export class LCRoom {
   }
   /** 小费阶段的开始（小票打印完）、最早结束和最晚结束时刻 */
   private tipWindow() {
-    const open = this.calledAt + printMs(this.state!.table.placed.length) * PACE;
-    return { open, min: open + TIP_MIN_MS * PACE, max: open + TIP_MAX_MS * PACE };
+    const again = !!this.state!.bill?.plan;
+    const open = again ? this.planAt : this.calledAt + printMs(this.state!.table.placed.length) * PACE;
+    return { open, min: open + (again ? TIP_AGAIN_MS : TIP_MIN_MS) * PACE, max: open + TIP_MAX_MS * PACE };
   }
   /** 这个座位最早什么时候能由人机代走：人机立刻，断线的人过 25 秒，在线真人返回 null */
   private autoFrom(seat: number): number | null {
@@ -310,6 +314,7 @@ export class LCRoom {
     if (this.connections.size && [...this.connections.values()].some((n) => n > 0)) return;
     this.stepAt = at;
     this.calledAt = at;
+    this.planAt = at;
     for (const id of this.awaySince.keys()) this.awaySince.set(id, at);
   }
   private commit(cmd: Command, at: number) {
@@ -317,6 +322,7 @@ export class LCRoom {
     this.file.commands.push(cmd);
     this.stepAt = at;
     if (cmd.type === "CALL") this.calledAt = at;
+    if (cmd.type === "PAY") this.planAt = at;
     const s = this.state;
     if (s.phase === "FINISHED" && !this.file.scored) {
       this.file.scored = true;

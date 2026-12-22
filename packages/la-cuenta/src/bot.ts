@@ -1,6 +1,6 @@
 import { CATS, type Card, type Cat } from "./cards.ts";
 import {
-  callState, canPlay, canTip, handLimit, HAND_MAX, sharers, tableTotal, tipValue, whyNot,
+  callState, canTip, handLimit, HAND_MAX, needUps, playable, sharers, tableTotal, tipValue, whyNot,
   type Command, type LCState, type Table,
 } from "./engine.ts";
 
@@ -12,7 +12,7 @@ function after(t: Table, c: Card, x = 1, cat?: Cat): Table {
   return { ...t, top, locked, served, coffee: t.coffee || c.k === "coffee" };
 }
 /** 手里还能撑几手：同一类菜按从便宜到贵都能出 */
-const staying = (t: Table, hand: Card[]) => hand.filter((c) => canPlay(t, c)).length;
+const staying = (t: Table, hand: Card[]) => playable(t, hand).length;
 /** 继续玩下去轮到自己被迫买单的可能性（凭还能撑几手粗估） */
 const risk = (left: number) => [0.8, 0.42, 0.22, 0.12, 0.08][Math.min(left, 4)];
 
@@ -21,7 +21,7 @@ function worthCalling(s: LCState, seat: number, left: number, eager: number): bo
   const total = Math.max(0, tableTotal(s.table)) + (tipValue(s.table) > 0 ? tipValue(s.table) * 0.4 : 0);
   if (total >= p.money) return false;
   const share = p.hand.some((c) => c.k === "split") ? 0.3 : p.hand.some((c) => c.k === "half") ? 0.5 : 1;
-  const junk = p.hand.filter((c) => c.k === "tip" || !canPlay(s.table, c)).length;
+  const usable = new Set(playable(s.table, p.hand)), junk = p.hand.filter((c) => c.k === "tip" || !usable.has(c)).length;
   // 系数由人机互打调出来：太急着买单会输钱
   const gain = (handLimit(p) < HAND_MAX ? 22 : 0) + junk * 3;
   const later = 0.3 * risk(left) * (Math.max(0, tableTotal(s.table)) + 110);
@@ -36,6 +36,8 @@ export function botMove(s: LCState, seat: number, rand: () => number = Math.rand
   const p = s.players[seat], b = s.bill;
   if (s.phase === "TIPS") {
     if (!canTip(s, seat) || b!.done.includes(seat)) return null;
+    // 自己也要分摊这张账单，就别再往上加了
+    if (b!.plan && (b!.plan.mode === "half" ? b!.plan.target === seat : !p.birthday)) return { type: "TIP_DONE", actor: seat };
     // 账单越贵越爱加；自己有可能被拉去分账时保留一点
     if (p.hand.some((c) => c.k === "tip") && b!.total + b!.tipEach > 0 && (b!.total + b!.tipEach >= 120 || b!.tipEach >= 20 || rand() < 0.35)) return { type: "TIP", actor: seat };
     return { type: "TIP_DONE", actor: seat };
@@ -60,10 +62,10 @@ export function botMove(s: LCState, seat: number, rand: () => number = Math.rand
   }
   if (s.phase !== "TURN" || s.turn !== seat) return null;
 
-  const plays = p.hand.filter((c) => canPlay(s.table, c));
+  const plays = playable(s.table, p.hand);
   if (p.birthday) {
     // 寿星不用付钱：有时顺手给大家的账单添点钱，不然就看戏
-    const rich = plays.filter((c) => c.k === "dish" || c.k === "wine").sort((a, b) => (b.p ?? 30) - (a.p ?? 30))[0];
+    const rich = plays.filter((c) => (c.k === "dish" && !needUps(s.table, c)) || c.k === "wine").sort((a, b) => (b.p ?? 30) - (a.p ?? 30))[0];
     return rich && rand() < 0.6 ? { type: "PLAY", actor: seat, id: rich.id } : { type: "PASS", actor: seat };
   }
   const how = callState(s, seat, p.hand);
@@ -82,6 +84,13 @@ export function botMove(s: LCState, seat: number, rand: () => number = Math.rand
         const mine = rest.filter((x) => x.k === "dish" && x.c === cat && !whyNot(s.table, x)).length;
         consider(left * 3 + 1.5 - mine * 2 - (s.table.top[cat] >= 70 ? 1.5 : 0), { ...base, cat });
       }
+      continue;
+    }
+    const need = needUps(s.table, c);
+    if (need) {
+      // 原价不够，配上升级才出得去：贵一点，但总比买单强
+      const used = new Set(rest.filter((x) => x.k === "upgrade").slice(0, need));
+      consider(staying(after(s.table, c, 2 ** need), rest.filter((x) => !used.has(x))) * 3 + 0.6, { ...base, ups: need });
       continue;
     }
     const left = staying(after(s.table, c), rest);

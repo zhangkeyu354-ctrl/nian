@@ -39,13 +39,29 @@ describe("出牌", () => {
     s = play(s, 1, c);
     expect(whyNot(s.table, meat(10))).toBe("");
   });
-  it("升级翻倍、可叠加，原价要够，下一张按翻倍后的价", () => {
+  it("升级翻倍、可叠加，下一张按翻倍后的价", () => {
     const a = veg(30), u1 = card("upgrade"), u2 = card("upgrade"), b = veg(100);
     const s = play(game([[a, u1, u2, veg(10)], [b], [veg(10)]]), 0, a, { ups: 2 });
     expect(tableTotal(s.table)).toBe(120);
     expect(s.table.count).toBe(3);
     expect(() => play(s, 1, b)).toThrow("120 以上");
     expect(whyNot(emptyTable(), u1)).not.toBe("");
+  });
+  it("德文版规则书的例子：桌上 50，30 配升级算 60 能出；不配或还不够就不能", () => {
+    const a = veg(50), b = veg(30), u = card("upgrade"), low = veg(20);
+    let s = play(game([[a, veg(10)], [b, low, u], [veg(40), veg(70)]]), 0, a);
+    expect(callState(s, 1, s.players[1].hand)).toBe("no");
+    expect(() => play(s, 1, b)).toThrow("50 以上");
+    expect(() => play(s, 1, low, { ups: 1 })).toThrow("50 以上");
+    s = play(s, 1, b, { ups: 1 });
+    expect([s.table.top[0], tableTotal(s.table), s.table.count]).toEqual([60, 110, 3]);
+    expect(() => play(s, 2, s.players[2].hand[0])).toThrow("60 以上");
+  });
+  it("手里没有够价的菜，但配升级能出，就不算没牌可出", () => {
+    const a = veg(50), u = card("upgrade");
+    const s = play(game([[a, veg(10)], [veg(30), u], [veg(10)]]), 0, a);
+    expect(() => reduceLC(s, { type: "CALL", actor: 1 })).toThrow();
+    expect(botMove(s, 1, () => 0.5)).toMatchObject({ type: "PLAY", ups: 1 });
   });
   it("烧焦锁一类菜并打折，折扣也能升级；总价负数不倒找", () => {
     const b = card("burnt", -70), up = card("upgrade"), v = veg(100);
@@ -145,6 +161,8 @@ describe("买单", () => {
     expect(() => reduceLC(s, { type: "PAY", actor: 2, mode: "half", target: 2 })).toThrow();
     expect(() => reduceLC(s, { type: "PAY", actor: 2, mode: "split" })).toThrow();
     s = reduceLC(s, { type: "PAY", actor: 2, mode: "half", target: 0 });
+    expect(s.phase).toBe("TIPS");
+    s = reduceLC(s, { type: "CLOSE_TIPS", actor: -1 });
     expect(s.bill!.pays).toEqual([{ seat: 2, amount: 31, left: 869 }, { seat: 0, amount: 30, left: 870 }]);
   });
   it("全桌平摊向上取整，不算厕所里的人", () => {
@@ -152,8 +170,26 @@ describe("买单", () => {
     s.players[1].wc = true;
     s.table.placed[0].card = { ...s.table.placed[0].card, p: 11 };
     s = reduceLC(reduceLC(s, { type: "CALL", actor: 2 }), { type: "CLOSE_TIPS", actor: -1 });
-    s = reduceLC(s, { type: "PAY", actor: 2, mode: "split" });
+    s = reduceLC(reduceLC(s, { type: "PAY", actor: 2, mode: "split" }), { type: "CLOSE_TIPS", actor: -1 });
     expect(s.players.map((p) => p.money)).toEqual([869, 900, 869]);
+  });
+  it("亮出分账牌后还能加小费，大家按新总价分；一顿只能用一张分账牌", () => {
+    let s = threePlayed([[card("tip")], [card("tip")], [card("half"), card("half")]]);
+    s = reduceLC(s, { type: "CALL", actor: 2 });
+    s = reduceLC(reduceLC(s, { type: "TIP_DONE", actor: 0 }), { type: "CLOSE_TIPS", actor: -1 });
+    s = reduceLC(s, { type: "PAY", actor: 2, mode: "half", target: 0 });
+    expect(s.bill).toMatchObject({ plan: { mode: "half", target: 0 }, mode: null, done: [] });
+    expect(() => reduceLC(s, { type: "PAY", actor: 2, mode: "half", target: 1 })).toThrow();
+    expect(botMove(s, 0)).toEqual({ type: "TIP_DONE", actor: 0 });
+    s = reduceLC(reduceLC(s, { type: "TIP", actor: 1 }), { type: "CLOSE_TIPS", actor: -1 });
+    expect(s.phase).toBe("CLEANUP");
+    expect(s.players.map((p) => p.money)).toEqual([865, 900, 865]);
+  });
+  it("寿星不用付钱，但能加小费", () => {
+    let s = threePlayed([[card("tip")], [], []]);
+    s.players[0].birthday = true;
+    s = reduceLC(reduceLC(s, { type: "CALL", actor: 2 }), { type: "TIP", actor: 0 });
+    expect(s.bill!.total).toBe(70);
   });
   it("牌数够：任选弃牌、上限加一、先开下一轮；其他人补满", () => {
     let s = threePlayed([[], [], []]);

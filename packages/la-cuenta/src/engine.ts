@@ -37,8 +37,15 @@ export const tipValue = (t: Table): number => {
   return dishes.length ? Math.min(...dishes) : 0;
 };
 
-/** 不能出的原因；空字符串表示能出 */
-export function whyNot(t: Table, c: Card): string {
+/** 这道菜至少要配几张「升级」，翻倍后才够价。烧焦和别的牌都是 0 */
+export function needUps(t: Table, c: Card): number {
+  let n = 0;
+  if (c.k === "dish") while (c.p! * 2 ** n < t.top[c.c!]) n++;
+  return n;
+}
+export const upsIn = (hand: Card[]) => hand.filter((c) => c.k === "upgrade").length;
+/** 不能出的原因；空字符串表示能出。ups 是一起出（或手里能拿来配）的升级张数：德文版规则书写明按翻倍后的价比 */
+export function whyNot(t: Table, c: Card, ups = 0): string {
   switch (c.k) {
     case "wc": return "";
     case "coffee": return t.served.every(Boolean) ? "" : `还没上过${CATS.filter((i) => !t.served[i]).map((i) => CAT_NAME[i]).join("、")}，不能喝咖啡`;
@@ -49,12 +56,14 @@ export function whyNot(t: Table, c: Card): string {
   if (t.coffee) return "已经喝上咖啡了，只能出咖啡或上厕所";
   if (c.k === "dish") {
     if (t.locked[c.c!]) return `${CAT_NAME[c.c!]}烧焦了，这顿不能再点`;
-    if (c.p! < t.top[c.c!]) return `${CAT_NAME[c.c!]}要点 ${t.top[c.c!]} 以上的`;
+    if (needUps(t, c) > ups) return `${CAT_NAME[c.c!]}要点 ${t.top[c.c!]} 以上的`;
   }
   if (c.k === "burnt" && t.locked.every(Boolean)) return "三类菜都烧焦了";
   return "";
 }
-export const canPlay = (t: Table, c: Card) => whyNot(t, c) === "";
+export const canPlay = (t: Table, c: Card, ups = 0) => whyNot(t, c, ups) === "";
+/** 手里现在能出的牌，算上配升级才够价的菜 */
+export const playable = (t: Table, hand: Card[]) => { const ups = upsIn(hand); return hand.filter((c) => canPlay(t, c, ups)); };
 
 export interface LCPlayer {
   name: string; money: number; hand: Card[];
@@ -78,6 +87,8 @@ export interface Bill {
   done: number[];
   total: number;
   mode: PayMode | null;
+  /** 已经打出的分账牌。小费和分账不分先后，亮出分账牌后大家还能再加一次小费 */
+  plan: { mode: "half" | "split"; target?: number } | null;
   pays: { seat: number; amount: number; left: number }[];
 }
 export type LCEvent = { seq: number } & (
@@ -178,7 +189,7 @@ function startRound(s: LCState, seat: number) {
   log(s, { t: "round", round: s.round, seat });
   // 开轮的人一张都出不了：全部弃掉重抽，直到有牌能出
   const p = s.players[seat];
-  while (!p.hand.some((c) => canPlay(s.table, c))) {
+  while (!playable(s.table, p.hand).length) {
     s.discard.push(...p.hand);
     p.hand = [];
     refill(s, seat);
@@ -189,15 +200,17 @@ function startRound(s: LCState, seat: number) {
 /** 寿星有牌能出才停下来问他出不出，没有就直接跳过 */
 function advance(s: LCState) {
   const n = s.players.length;
-  do s.turn = (s.turn + s.dir + n) % n; while (s.players[s.turn].birthday && !s.players[s.turn].hand.some((c) => canPlay(s.table, c)));
-  s.players[s.turn].wc = false;
+  do {
+    s.turn = (s.turn + s.dir + n) % n;
+    s.players[s.turn].wc = false;
+  } while (s.players[s.turn].birthday && !playable(s.table, s.players[s.turn].hand).length);
 }
 
 /** 牌数够了，任何在座的人都能喊；不够时只有轮到你又没牌可出才行 */
 export function callState(s: Pick<LCState, "phase" | "turn" | "table"> & { players: { wc: boolean; birthday: boolean }[] }, seat: number, hand: Card[]): "no" | "grab" | "forced" {
   const p = s.players[seat];
   if (s.phase !== "TURN" || !p || p.wc || p.birthday) return "no";
-  if (s.turn === seat && !hand.some((c) => canPlay(s.table, c))) return "forced";
+  if (s.turn === seat && !playable(s.table, hand).length) return "forced";
   return s.table.count >= s.players.length ? "grab" : "no";
 }
 export const canTip = (s: { bill: { payer: number; tipEach: number } | null; players: { wc: boolean }[] }, seat: number) =>
@@ -216,10 +229,10 @@ function play(s: LCState, cmd: Extract<Command, { type: "PLAY" }>) {
   if (s.phase !== "TURN" || s.turn !== cmd.actor) bad("还没轮到你");
   const p = s.players[cmd.actor];
   const card = p.hand.find((c) => c.id === cmd.id) ?? bad("手里没有这张牌");
-  const reason = whyNot(s.table, card);
-  if (reason) bad(reason);
   const ups = cmd.ups ?? 0;
   if (!Number.isInteger(ups) || ups < 0) bad("操作无效。");
+  const reason = whyNot(s.table, card, ups);
+  if (reason) bad(reason);
   if (ups && card.k !== "dish" && card.k !== "burnt") bad("升级只能和菜或「烧焦了」一起出");
   if (p.hand.filter((c) => c.k === "upgrade").length < ups) bad("升级牌不够");
   let cat: Cat | undefined;
@@ -257,33 +270,45 @@ function call(s: LCState, actor: number, seen?: number) {
   if (seen !== undefined && !s.rules.blind && seen !== Math.max(0, total)) bad("价格变了，看清楚再点一次");
   s.bill = {
     payer: actor, reward: s.table.count >= s.players.length, forced: how === "forced",
-    base: total, tipEach: tipValue(s.table), tips: [], done: [], total, mode: null, pays: [],
+    base: total, tipEach: tipValue(s.table), tips: [], done: [], total, mode: null, plan: null, pays: [],
   };
   p.stats.calls += 1;
   if (how === "grab") p.stats.grabs += 1;
   log(s, { t: "call", seat: actor, forced: how === "forced", grab: how === "grab" && s.turn !== actor });
+  openTips(s);
+}
+function openTips(s: LCState) {
+  s.bill!.done = [];
   if (s.players.some((_, i) => canTip(s, i))) s.phase = "TIPS";
   else closeTips(s);
 }
 
 function closeTips(s: LCState) {
   const b = s.bill!, p = s.players[b.payer];
+  if (b.plan) return settle(s, b.plan.mode, b.plan.target);
   const helpers = p.hand.some((c) => c.k === "half" || c.k === "split");
   if (b.total > 0 && helpers && sharers(s, b.payer).length) s.phase = "SPLIT";
   else settle(s, "all");
 }
 
+/** 付钱的人决定怎么付。打出分账牌后先再开一次小费，收完才真正扣钱 */
+function choosePay(s: LCState, mode: PayMode, target?: number) {
+  if (mode === "all") return settle(s, "all");
+  const b = s.bill!, payer = s.players[b.payer];
+  if (mode === "half" && (target === undefined || !sharers(s, b.payer).includes(target))) bad("不能找这个人一起付");
+  s.discard.push(takeCard(payer, mode));
+  b.plan = mode === "half" ? { mode, target } : { mode };
+  openTips(s);
+}
+
 function settle(s: LCState, mode: PayMode, target?: number) {
-  const b = s.bill!, payer = s.players[b.payer], total = Math.max(0, b.total);
+  const b = s.bill!, total = Math.max(0, b.total);
   const shares: [number, number][] = [];
   if (mode === "all") shares.push([b.payer, total]);
   else if (mode === "half") {
-    if (target === undefined || !sharers(s, b.payer).includes(target)) bad("不能找这个人一起付");
-    s.discard.push(takeCard(payer, "half"));
     shares.push([b.payer, Math.ceil(total / 2)], [target!, Math.floor(total / 2)]);
   } else {
     const others = sharers(s, b.payer);
-    s.discard.push(takeCard(payer, "split"));
     const each = Math.ceil(total / (others.length + 1));
     for (const seat of [b.payer, ...others]) shares.push([seat, each]);
   }
@@ -355,7 +380,7 @@ export function reduceLC(state: LCState, cmd: Command): LCState {
     case "PAY":
       if (s.phase !== "SPLIT" || s.bill!.payer !== cmd.actor) bad("现在不能分账");
       if (!["all", "half", "split"].includes(cmd.mode)) bad("操作无效。");
-      settle(s, cmd.mode, cmd.target);
+      choosePay(s, cmd.mode, cmd.target);
       break;
     case "CLEANUP":
       if (s.phase !== "CLEANUP" || s.bill!.payer !== cmd.actor) bad("还没轮到你");

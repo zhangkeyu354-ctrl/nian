@@ -25,6 +25,8 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
   const [paid, setPaid] = useState(instant && !!b.mode);
   const [done, setDone] = useState(false);
   const [target, setTarget] = useState(false);
+  // 亮出分账牌后又开一次小费，之前点过「不加了」不算数
+  useEffect(() => { if (b.plan) setDone(false); }, [b.plan?.mode]);
   const paper = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
   const box = (q: string) => { const r = root.current?.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : null; };
   const torn = !!b.mode && b.mode !== "all" && printed;
@@ -88,6 +90,7 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
   const crowdMood = (i: number): Mood => {
     const share = b.pays.find((p) => p.seat === i);
     if (share && b.mode) return share.left <= 0 ? "broke" : share.amount >= 100 ? "shock" : share.amount ? "worry" : "happy";
+    if (b.plan && !b.mode) return b.plan.target === i || (b.plan.mode === "split" && pals.includes(i)) ? "shock" : "happy";
     return v.phase === "SPLIT" && pals.includes(i) ? "worry" : printed ? "happy" : "calm";
   };
   const total = useRoll(printed ? b.total : 0, 0, 320);
@@ -97,7 +100,10 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
   const left = deadline ? Math.max(0, Math.ceil((deadline.at - now) / 1000)) : 0;
   const each = Math.ceil(Math.max(0, b.total) / (pals.length + 1));
 
-  const say = !printed ? "" : v.phase === "TIPS"
+  const plan = !b.plan ? "" : b.plan.mode === "split" ? `全桌平摊，每人 ${each}` : `${mine ? "你" : payer}找${b.plan.target === me ? "你" : name(b.plan.target!)}一人一半`;
+  const say = !printed ? "" : v.phase === "TIPS" && b.plan
+    ? tipping ? `${plan}。加一张小费多 ${b.tipEach}` : `${plan}，还能加小费`
+    : v.phase === "TIPS"
     ? mine ? "大家在想要不要给你加小费" : tipping ? `你有 ${tipCards} 张小费，加一张多 ${b.tipEach}` : !canTip(v, me) ? "你在厕所，听着外面热闹" : "可以往账单里加小费"
     : v.phase === "SPLIT" ? mine ? target ? "找谁一起付？" : "你有能分账的牌，用不用？" : `${payer}在翻找分账的牌`
     : !paid ? b.mode === "half" ? "一人一半" : b.mode === "split" ? `全桌平摊，每人 ${each}` : ""
