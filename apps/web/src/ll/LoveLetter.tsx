@@ -6,6 +6,7 @@ import type {LLAction,LLSnapshot} from "../../../../packages/love-letter/src/pro
 import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
 import {CourtMark,CourtPortrait,DeskEtching,LetterSeal,WaxToken,roleRules} from "./art.tsx";
 import {RevealReceipt} from "./RevealReceipt.tsx";
+import {openGuesses} from "./guess.ts";
 import {createLoveLetter,llStore,seatKey,useLoveLetter} from "./ll-net.ts";
 import "./love-letter.css";
 import "./court-stage.css";
@@ -134,6 +135,9 @@ function CourtTable({s,busy,send,error}:{s:LLSnapshot;busy:boolean;send:(action:
  const overall=g.seats.map((seat,i)=>({seat:i,favor:seat.favor})).sort((a,b)=>b.favor-a.favor||a.seat-b.seat);
  const latest=g.log.at(-1),played=g.log.filter(e=>e.kind==="played"&&e.card!==undefined),lastPlayed=played.at(-1);
  const earlier=played.slice(-3,-1);
+ const calls=openGuesses(g.log),lastCall=calls.find(c=>c.last);
+ const called=(c:{guess:number;byNumber:boolean})=>c.byNumber?c.guess+" 点":value(c.guess)+" "+role(c.guess);
+ const callFace=(c:{guess:number;byNumber:boolean})=>c.byNumber?c.guess:value(c.guess);
  const tableRef=useRef<HTMLElement>(null),lastSeen=useRef(lastPlayed?.id),favorSeen=useRef(g.seats.map(x=>x.favor));
  useLayoutEffect(()=>{
   const stage=tableRef.current,old=lastSeen.current,lastFavor=favorSeen.current;
@@ -192,6 +196,7 @@ function CourtTable({s,busy,send,error}:{s:LLSnapshot;busy:boolean;send:(action:
     return <div key={p.id} className="ll-seat" style={seatPlace(i,people,my)} data-seat-index={i} data-me={i===my} data-turn={i===g.turn&&!ended} data-out={!a.alive} data-recent-out={latest?.kind==="out"&&latest.seat===i||undefined} data-shield={a.protected} data-aim={aiming?legal?selected?"chosen":"possible":"blocked":undefined}>
      {legal?<button type="button" data-ll-seat-action={i} aria-pressed={selected} aria-label={whom(s,i)+(selected?" · 已选":" · 选择目标")} disabled={busy||i===must} onClick={()=>toggleTarget(i)}>{face}</button>:<div>{face}</div>}
      {!ownPerspective(i,my,people)&&a.alive&&a.discard.length>0&&<span className="ll-seat-history" aria-label={a.discard.length+" 张公开弃牌"}><i aria-hidden="true"/>{a.discard.length}</span>}
+     {calls.filter(c=>c.target===i).slice(-1).map(c=><span key={c.id} className="ll-seat-call" data-hit={c.hit} role="img" aria-label={whom(s,c.seat)+"猜过"+called(c)+(c.hit?"，猜中":"，没猜中")}><span>猜</span><b>{callFace(c)}</b>{c.hit?"✓":"✕"}</span>)}
      {aiming&&<span className="ll-seat-symbol" aria-hidden="true"/>}
     </div>;
    })}
@@ -205,7 +210,8 @@ function CourtTable({s,busy,send,error}:{s:LLSnapshot;busy:boolean;send:(action:
       {earlier.map((e,i)=><span aria-hidden="true" className="ll-previous-slip" data-layer={i} key={e.id}><CourtMark rank={meta(e.card!).art}/><small>{value(e.card!)}</small></span>)}
       <div key={lastPlayed.id} className="ll-played-slip"><CourtPortrait rank={meta(lastPlayed.card).art} variant={lastPlayed.card>=10?lastPlayed.card:undefined}/><b><em>{value(lastPlayed.card)}</em>{role(lastPlayed.card)}</b></div>
      </div>:<span className="ll-empty-seal" role="img" aria-label="还没有公开信件"><LetterSeal/></span>}
-     {latest&&<span key={latest.id} className="ll-public-receipt" data-kind={latest.kind}>{story(s,latest)}</span>}
+     {lastCall&&<span key={"call"+lastCall.id} className="ll-guess-call" data-testid="ll-guess-call" data-hit={lastCall.hit}><span>{whom(s,lastCall.seat)}猜{whom(s,lastCall.target)}是</span><b>{called(lastCall)}</b><i>{lastCall.hit?"猜中了":"没猜中"}</i></span>}
+     {latest&&!(lastCall&&(latest.kind==="miss"||latest.kind==="out"&&latest.reason==="guard"))&&<span key={latest.id} className="ll-public-receipt" data-kind={latest.kind}>{story(s,latest)}</span>}
     </div>
    </div>
   </div>
