@@ -28,7 +28,7 @@ export class Stage {
   private frames = 0; private slow = 0; private dpr = Math.min(2.5, devicePixelRatio || 1); private last = 0; frozen = false; w = 1; h = 1;
   onTap: (t: TileId | null, p: number) => void = () => {}; onView: () => void = () => {};
   constructor(public host: HTMLElement, public tags: HTMLElement, public names: string[]) {
-    this.r = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); this.r.setPixelRatio(this.dpr); host.append(this.r.domElement); this.scene.background = new T.Color("#eef8fd"); this.scene.add(this.dyn, this.roadG, this.hint);
+    this.r = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); this.r.outputColorSpace = T.LinearSRGBColorSpace; this.r.setPixelRatio(this.dpr); host.append(this.r.domElement); this.scene.background = new T.Color("#eef8fd"); this.scene.add(this.dyn, this.roadG, this.hint);
     const b0 = cut("bit0#fff", bit(0, PAPER)); for (let i = 0; i < 110; i++) { const m = new Card(b0); m.visible = false; m.renderOrder = TOPMOST - 1; this.scene.add(m); this.bits.push({ m, v: V(), life: 0, max: 1, g: 0, s: 1 }); }
     for (let i = 0; i < 3; i++) { const d = new Card(cut("die1", die(1)), K * 1.1); d.solo(); d.visible = false; d.renderOrder = TOPMOST + i; this.scene.add(d); this.dice.push(d); }
     this.input(); this.resize(); const loop = (t: number) => { requestAnimationFrame(loop); if (this.frozen) { this.last = t; return; } const dt = Math.min(0.25, (t - this.last) / 1000 || 0.016); this.last = t; this.tick(dt); this.render(); this.adapt(dt); }; requestAnimationFrame(loop);
