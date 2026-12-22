@@ -1,7 +1,7 @@
 /** 买单音效：全部现场合成，音量压低，跟随全站音效开关；不做震动。 */
 import { soundOn } from "../drawing/feel.ts";
 
-export type LCSound = "plate" | "pour" | "lid" | "burn" | "door" | "slide" | "coffee" | "candle" | "print" | "bell" | "coin" | "tear" | "stamp" | "bust" | "win" | "turn" | "pick";
+export type LCSound = "plate" | "pour" | "lid" | "burn" | "door" | "slide" | "coffee" | "candle" | "print" | "bell" | "coin" | "tear" | "stamp" | "bust" | "win" | "turn" | "pick" | "nope" | "whoosh" | "ready" | "slam";
 let ctx: AudioContext | null = null, out: GainNode | null = null;
 function audio() {
   if (!ctx) {
@@ -41,6 +41,10 @@ export function lcSound(s: LCSound) {
   if (!c) return;
   const t = c.currentTime + 0.005;
   switch (s) {
+    case "nope": tone(c, 196, t, 0.08, 0.12, "triangle", 165); tone(c, 165, t + 0.09, 0.12, 0.12, "triangle", 130); break;
+    case "whoosh": noise(c, t, 0.2, 0.2, 900, 0.8, 3200); break;
+    case "ready": tone(c, 1319, t, 0.16, 0.07); tone(c, 1760, t + 0.1, 0.4, 0.08); break;
+    case "slam": tone(c, 92, t, 0.3, 0.45, "sine", 38); noise(c, t, 0.12, 0.35, 260); tone(c, 1320, t + 0.02, 0.5, 0.03); break;
     case "pick": noise(c, t, 0.05, 0.22, 2600); break;
     // 瓷盘落在桌布上：闷一下，再带一点瓷的余音
     case "plate": tone(c, 170, t, 0.09, 0.2, "sine", 95); tone(c, 2350, t + 0.004, 0.16, 0.05); tone(c, 3720, t + 0.004, 0.1, 0.025); noise(c, t, 0.05, 0.22, 900); break;

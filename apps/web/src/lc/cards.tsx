@@ -20,7 +20,7 @@ export function preloadArt() {
   if (loaded) return;
   loaded = true;
   const dishes = [0, 1, 2].flatMap((c) => DISH_PRICES.map((p) => artName({ k: "dish", c: c as Card["c"], p })));
-  for (const f of ["back", "corner", "face-veg", "face-meat", "face-fish", "face-wine", "face-burnt", "face-coffee", "face-cake", "face-act", "face-pay", ...dishes, ...Object.values(FILE)]) new Image().src = `/assets/lc/${f}.webp`;
+  for (const f of ["back", "corner", "mat", "wood", "cloth", "tile0", "tile1", "tile2", "tile3", "tile4", "tile5", "face-veg", "face-meat", "face-fish", "face-wine", "face-burnt", "face-coffee", "face-cake", "face-act", "face-pay", ...dishes, ...Object.values(FILE)]) new Image().src = `/assets/lc/${f}.webp`;
 }
 export const signed = (n: number) => (n < 0 ? "−" + -n : String(n));
 /** 账单金额；折扣比菜多时照实显示负数 */

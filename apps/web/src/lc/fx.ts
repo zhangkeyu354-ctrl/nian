@@ -10,7 +10,7 @@ let cv: HTMLCanvasElement | null = null, cx: CanvasRenderingContext2D | null = n
 let ps: P[] = [], raf = 0, last = 0, ox = 0, oy = 0, dpr = 1;
 interface Path { t: number; dur: number; step: (k: number, f: number) => void; end?: () => void }
 let paths: Path[] = [];
-const quiet = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const quiet = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 

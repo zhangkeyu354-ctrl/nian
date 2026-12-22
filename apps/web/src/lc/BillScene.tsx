@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { canTip, sharers, type LCView } from "../../../../packages/la-cuenta/src/index.ts";
 import type { LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
 import * as fx from "./fx.ts";
+import { Bust, type Mood } from "./Faces.tsx";
 import { euro, signed } from "./cards.tsx";
 import { billLines } from "./model.ts";
 import { lcSound } from "./sfx.ts";
@@ -15,8 +16,8 @@ const printMs = (n: number) => Math.min(2200, 500 + n * 90);
  * 结账这场戏：小票打印 → 加小费 → 分账 → 盖章付钱 → 整理手牌。
  * 阶段由服务器推进，这里只管把每一步演清楚；点一下小票可以跳过打印。
  */
-export function BillScene({ v, me, name, deadline, now, busy, send, instant, onSort, onResult }: {
-  v: LCView; me: number; name: (i: number) => string; deadline: LCRoomSnapshot["deadline"]; now: number; busy: boolean; send: Send; instant: boolean; onSort: () => void; onResult: () => void;
+export function BillScene({ v, me, faces, name, deadline, now, busy, send, instant, onSort, onResult }: {
+  v: LCView; me: number; faces: number[]; name: (i: number) => string; deadline: LCRoomSnapshot["deadline"]; now: number; busy: boolean; send: Send; instant: boolean; onSort: () => void; onResult: () => void;
 }) {
   const b = v.bill!, payer = name(b.payer);
   const lines = useMemo(() => billLines(v.table.placed, v.table.bottles), []);
@@ -37,11 +38,14 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
   useEffect(() => { const el = paper.current; if (el) el.scrollTop = el.scrollHeight; const r = root.current?.querySelector(".r .lc-paper-roll"); if (r) r.scrollTop = r.scrollHeight; }, [printed, b.tips.length, torn]);
   // 牌桌上没烧完的火别飘到小票上；离开时也收干净
   useEffect(() => { fx.clearFx(); return fx.clearFx; }, []);
+  const [tipper, setTipper] = useState<number | null>(null);
+  useEffect(() => { if (tipper === null) return; const t = setTimeout(() => setTipper(null), 700); return () => clearTimeout(t); }, [tipper, b.tips.length]);
   const tips = useRef(b.tips.length);
   useEffect(() => { if (b.tips.length > tips.current) {
       const to = box(".l .lc-sum b"), by = b.tips.at(-1)!.by, w = window.innerWidth;
-      const from = (by === me && box('[data-testid="lc-tip"]')) || { left: w * (0.15 + 0.7 * (by / Math.max(1, v.players.length - 1))) - 20, top: window.innerHeight - 40, width: 40, height: 30 };
+      const from = (by === me && box('[data-testid="lc-tip"]')) || box(`[data-crowd="${by}"]`) || { left: w * (0.15 + 0.7 * (by / Math.max(1, v.players.length - 1))) - 20, top: window.innerHeight - 40, width: 40, height: 30 };
       lcSound("coin");
+      setTipper(by);
       if (to) fx.coins(from, to, 5, (last) => { if (last) lcSound("coin"); });
     } tips.current = b.tips.length; }, [b.tips.length]);
   // 打印完、方案定了才盖章
@@ -70,10 +74,25 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
     return () => { clearTimeout(t); clearTimeout(c); };
   }, [bust]);
 
+  // 大账单砸下来，整个画面跟着一震
+  useEffect(() => {
+    if (!printed || instant || b.total < 150 || fx.quiet()) return;
+    const m = b.total >= 300 ? 9 : 5;
+    root.current?.animate([0, m, -m * 0.7, m * 0.4, -m * 0.2, 0].map((y, i) => ({ transform: `translate(${i % 2 ? 2 : -2}px,${y}px)` })).concat({ transform: "none" }), { duration: 420, easing: "ease-out" });
+    lcSound("slam");
+    const r = box(".l .lc-sum b"); if (r) fx.sparkle(r, b.total >= 300 ? 26 : 14);
+  }, [printed]);
+  const payerMood: Mood = !printed ? (b.forced ? "worry" : "happy") : v.players[b.payer].money <= 0 && paid ? "broke" : b.total <= 0 ? "happy" : b.total >= 150 ? "shock" : b.forced ? "worry" : "calm";
+  const half = v.hand.some((c) => c.k === "half"), split = v.hand.some((c) => c.k === "split"), pals = sharers(v, b.payer);
+  // 看热闹的人：没自己的事就乐，被拉来付钱就傻眼
+  const crowdMood = (i: number): Mood => {
+    const share = b.pays.find((p) => p.seat === i);
+    if (share && b.mode) return share.left <= 0 ? "broke" : share.amount >= 100 ? "shock" : share.amount ? "worry" : "happy";
+    return v.phase === "SPLIT" && pals.includes(i) ? "worry" : printed ? "happy" : "calm";
+  };
   const total = useRoll(printed ? b.total : 0, 0, 320);
   const tipCards = v.hand.filter((c) => c.k === "tip").length;
   const tipping = v.phase === "TIPS" && printed && canTip(v, me) && tipCards > 0 && !b.doneByMe && !done;
-  const half = v.hand.some((c) => c.k === "half"), split = v.hand.some((c) => c.k === "split"), pals = sharers(v, b.payer);
   const tipWindow = v.phase === "TIPS" && deadline?.kind === "TIPS" ? Math.max(0, Math.min(1, (deadline.at - now) / 10_000)) : null;
   const left = deadline ? Math.max(0, Math.ceil((deadline.at - now) / 1000)) : 0;
   const each = Math.ceil(Math.max(0, b.total) / (pals.length + 1));
@@ -86,7 +105,10 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
 
   return (
     <section className={"lc-scene" + (instant ? " instant" : "") + (bust ? " bust" : "")} data-testid="lc-scene" ref={root} aria-label="结账">
-      <h2 className="lc-scene-title"><i className="lc-bell" aria-hidden="true" /><b>{payer}</b>{b.forced ? "没牌可出，只好买单" : "喊了买单"}</h2>
+      <header className="lc-caller">
+        <Bust who={faces[b.payer]} mood={payerMood} />
+        <h2 className="lc-scene-title"><span><i className="lc-bell" aria-hidden="true" />{b.forced ? "没牌了，我请" : "我买单！"}</span><small><b>{payer}</b>{b.forced ? "没牌可出，只好买单" : "喊了买单"}</small></h2>
+      </header>
       <div className={"lc-receipt" + (torn ? " torn" : "") + (paid ? " paid" : "")} onClick={() => setPrinted(true)}>
         {(torn ? ["l", "r"] : ["l"]).map((side) => (
           <div key={side} className={"lc-slip-paper " + side} aria-hidden={side === "r"}>
@@ -103,10 +125,12 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
       </div>
 
       <div className="lc-after">
-        {paid && b.pays.length > 0 && <ul className={"lc-shares n" + Math.min(8, b.pays.length)}>{b.pays.map((p, i) => <li key={p.seat} style={{ animationDelay: i * 90 + "ms" }}><b>{name(p.seat)}</b><span className="lc-minus">{p.amount ? "−" + p.amount : 0}</span><span className="lc-left">剩 <Left from={p.left + p.amount} to={p.left} /></span></li>)}</ul>}
+        {paid && b.pays.length > 0 && <ul className={"lc-shares n" + Math.min(8, b.pays.length)}>{b.pays.map((p, i) => <li key={p.seat} style={{ animationDelay: i * 90 + "ms" }}>{b.pays.length > 1 && <Bust who={faces[p.seat]} mood={p.left <= 0 ? "broke" : p.amount >= 120 ? "shock" : p.amount ? "worry" : "happy"} />}<b>{name(p.seat)}</b><span className="lc-minus">{p.amount ? "−" + p.amount : 0}</span><span className="lc-left">剩 <Left from={p.left + p.amount} to={p.left} /></span></li>)}</ul>}
         {say && !bust && <p className="lc-say">{say}</p>}
         {tipWindow !== null && printed && <i className="lc-timer" aria-hidden="true"><i style={{ transform: `scaleX(${tipWindow})` }} /></i>}
         {bust && <div className="lc-bust"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M18 18q42-14 84 0l-6 34q-36 10-72 0z" fill="#8c5230" stroke="#2b1a14" strokeWidth="3" /><path d="M20 24q40 12 80 0" fill="none" stroke="#2b1a14" strokeWidth="3" /><path d="M36 52q-4 12 6 14M80 52q6 10-4 15" fill="none" stroke="#d9b99a" strokeWidth="5" strokeLinecap="round" /></svg><b>{broke.map(name).join("、")}的钱花光了</b><span>今晚就到这儿</span></div>}
+        {!bust && !target && v.players.length > 1 && <ul className={"lc-crowd n" + (v.players.length - 1)} aria-hidden="true">{v.players.map((p, i) => i === b.payer ? null : (
+          <li key={i} data-crowd={i} className={(p.wc ? "wc" : "") + (tipper === i ? " tipping" : "")}>{p.wc ? <em>厕所</em> : <Bust who={faces[i]} mood={crowdMood(i)} />}<span>{name(i)}</span></li>))}</ul>}
         <div className="lc-choices">
           {tipping && <><button type="button" className="lc-btn big" data-testid="lc-tip-no" onClick={() => { setDone(true); void send({ type: "TIP_DONE" }); }}>不加了</button><button type="button" className="lc-btn big gold" data-testid="lc-tip" disabled={busy} onClick={() => void send({ type: "TIP" })}>加小费 +{b.tipEach}</button></>}
           {v.phase === "SPLIT" && mine && printed && !target && <>
@@ -114,7 +138,7 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
             {half && <button type="button" className="lc-btn big gold" data-testid="lc-pay-half" onClick={() => setTarget(true)}>一人一半<small>每人约 {Math.ceil(b.total / 2)}</small></button>}
             {split && <button type="button" className="lc-btn big gold" data-testid="lc-pay-split" disabled={busy} onClick={() => void send({ type: "PAY", mode: "split" })}>全桌平摊<small>{pals.length + 1} 个人，每人 {each}</small></button>}
           </>}
-          {v.phase === "SPLIT" && mine && target && <>{pals.map((i) => <button type="button" key={i} className="lc-btn pal" data-testid={"lc-pal-" + i} disabled={busy} onClick={() => void send({ type: "PAY", mode: "half", target: i })}><i className={"lc-av a" + (i % 8)}>{[...v.players[i].name].at(-1)}</i><span>{v.players[i].name}<small>还有 {v.players[i].money}</small></span></button>)}<button type="button" className="lc-btn" onClick={() => setTarget(false)}>返回</button></>}
+          {v.phase === "SPLIT" && mine && target && <>{pals.map((i) => <button type="button" key={i} className="lc-btn pal" data-testid={"lc-pal-" + i} disabled={busy} onClick={() => void send({ type: "PAY", mode: "half", target: i }).then((ok) => { if (ok) setTarget(false); })}><Bust who={faces[i]} mood={v.players[i].money <= 300 ? "worry" : "calm"} /><span>{v.players[i].name}<small>还有 {v.players[i].money}</small></span></button>)}<button type="button" className="lc-btn" onClick={() => setTarget(false)}>返回</button></>}
           {v.phase === "CLEANUP" && mine && paid && (b.reward ? <button type="button" className="lc-btn big gold" data-testid="lc-sort" onClick={onSort}>整理手牌</button>
             : <button type="button" className="lc-btn big gold" data-testid="lc-next" disabled={busy} onClick={() => void send({ type: "CLEANUP" })}>去下一家<small>{left} 秒后自动</small></button>)}
           {bust && <button type="button" className="lc-btn big gold" data-testid="lc-see-result" onClick={onResult}>看看谁赢了</button>}

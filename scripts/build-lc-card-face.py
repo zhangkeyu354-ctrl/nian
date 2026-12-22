@@ -77,7 +77,7 @@ def fonts():
     from fontTools.varLib.instancer import instantiateVariableFont
     src = (ROOT / "packages/la-cuenta/src/cards.ts").read_text("utf8")
     names = "".join(sorted(set(re.findall(r"[\u4e00-\u9fff]", " ".join(re.findall(r'"([^"]+)"', src)))))) + "停售已付清免单"
-    for file, out, chars in (("NotoSansSC-VF.ttf", "name", names), ("NotoSerifSC-VF.ttf", "num", "0123456789−€×？")):
+    for file, out, chars in (("NotoSansSC-VF.ttf", "name", names + "买单" + "".join(re.findall(r'name: "([^"]+)", wall', (OUT.parents[2] / "src/lc/Faces.tsx").read_text(encoding="utf8")))), ("NotoSerifSC-VF.ttf", "num", "0123456789−€×？")):
         f = instantiateVariableFont(TTFont("C:/Windows/Fonts/" + file), {"wght": 900})
         o = Options(); o.flavor = "woff2"; o.layout_features = ["kern"]
         s = Subsetter(o); s.populate(text=chars); s.subset(f)

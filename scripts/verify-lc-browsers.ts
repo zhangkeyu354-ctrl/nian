@@ -1,5 +1,5 @@
 // 买单：两台手机真点屏幕打完整局，查按钮被挡、横向溢出、文字截断、页面报错。先 npm run build，再 npm run verify:lc-browsers [场景,…]
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,7 +30,7 @@ const audit = (p: Page) => p.evaluate(() => {
   if (!game || dialog) return bad;
   if (document.documentElement.scrollHeight > H + 1) bad.push("牌桌能上下滚 " + (document.documentElement.scrollHeight - H));
   for (const el of (scene ?? game).querySelectorAll<HTMLElement>(scene ? ".lc-choices button,.lc-receipt" : ".lc-hand .lc-card,.lc-act button,.lc-tools button,.lc-slip,.lc-p,.lc-top-card")) {
-    if (el.closest(".lc-fly,.lc-moment")) continue;
+    if (el.closest(".lc-fly,.lc-moment") || document.querySelector(".lc-hand .held")) continue;
     // 还在动的（发牌、出纸、开屏遮罩）等它停下再量
     if (document.getAnimations().some((a) => { const f = a.effect as KeyframeEffect | null, t = f?.target; return a.playState === "running" && !!t && !f!.pseudoElement && t.contains(el); })) continue;
     const r = el.getBoundingClientRect(), label = (el.textContent ?? "").slice(0, 14);
@@ -41,9 +41,26 @@ const audit = (p: Page) => p.evaluate(() => {
     }
     if (el.matches(".lc-hand .lc-card") && r.height < 70) bad.push(`手牌太矮 ${Math.round(r.height)}`);
   }
-  for (const el of (scene ?? game).querySelectorAll<HTMLElement>(".lc-name,.lc-act button,.lc-need,.lc-money,.lc-say,.lc-choices button")) if (el.scrollWidth > el.clientWidth + 2 && el.clientWidth) bad.push("字放不下 " + (el.textContent ?? "").slice(0, 16));
+  for (const el of (scene ?? game).querySelectorAll<HTMLElement>(".lc-name,.lc-act button,.lc-need,.lc-money,.lc-say,.lc-choices button")) {
+    // 量文字本身，按钮上扫过的光不算
+    const text = document.createRange(); text.selectNodeContents(el);
+    if (el.clientWidth && text.getBoundingClientRect().width > el.getBoundingClientRect().width + 2) bad.push("字放不下 " + (el.textContent ?? "").slice(0, 16));
+  }
+  if (document.querySelectorAll(".lc-last").length > 1) bad.push("最近一步那行重复了");
   return bad;
 });
+/** 真的触摸事件：按住手牌拖到桌面中间再松手 */
+async function drag(p: Page, card: Locator, mid: () => Promise<void>) {
+  const c = await card.boundingBox(), t = await p.locator(".lc-lanes").boundingBox();
+  if (!c || !t) return;
+  const cdp = await p.context().newCDPSession(p), x0 = c.x + c.width / 2, y0 = c.y + c.height / 2, x1 = t.x + t.width / 2, y1 = t.y + t.height / 2;
+  const at = (type: "touchStart" | "touchMove" | "touchEnd", k: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k }] });
+  await at("touchStart", 0);
+  for (let k = 1; k <= 8; k++) { await at("touchMove", k / 8); await wait(12); }
+  await mid();
+  await at("touchEnd", 1);
+  await cdp.detach();
+}
 const errors: string[] = [], problems = new Map<string, number>();
 async function play(id: string) {
   const c = CASES[id], pages: Page[] = [];
@@ -71,7 +88,7 @@ async function play(id: string) {
   await a.screenshot({ path: `${out}/${id}-lobby.png`, fullPage: true });
   await tid(a, "lc-start").click();
   for (const p of pages) { await tid(p, "lc-guide-next").waitFor(); if (p === a) await p.screenshot({ path: `${out}/${id}-guide.png` }); for (let i = 0; i < 3; i++) await tid(p, "lc-guide-next").click(); }
-  const t0 = Date.now(), shots = new Set<string>(); let steps = 0, reloaded = false;
+  const t0 = Date.now(), shots = new Set<string>(); let steps = 0, reloaded = false, drags = 0, dropped = 0;
   const shot = async (p: Page, i: number, name: string, max = 2) => { for (let k = 1; k <= max; k++) { const key = `${id}-${i}-${name}${k}`; if (!shots.has(key)) { shots.add(key); await p.screenshot({ path: `${out}/${key}.png` }); return; } } };
   const over = async (p: Page) => (await tid(p, "lc-results").count()) > 0;
   const turn = async (p: Page, i: number) => {
@@ -95,7 +112,15 @@ async function play(id: string) {
       else if (act === "cleanup") { await click(".lc-hand .lc-card"); await shot(p, i, "cleanup"); await click('[data-testid="lc-cleanup"]'); }
       else if (act === "call") { await click('[data-testid="lc-call"]'); await shot(p, i, "forced"); await click('[data-testid="lc-call"]'); }
       else if (act.startsWith("card:")) {
-        await click(`[data-card="${act.slice(5)}"]`);
+        // 一半的菜用手指拖上桌，另一半点选再确认
+        const id = act.slice(5), face = p.locator(`[data-card="${id}"]`).first();
+        if (Math.random() < 0.5 && !(await face.evaluate((e) => e.matches(".t-burnt,.lc-up")).catch(() => true))) {
+          await drag(p, face, () => shot(p, i, "drag", 2));
+          await wait(350); drags++;
+          if (!(await p.locator(`.lc-hand [data-card="${id}"]`).count())) dropped++;
+          await wait(90); continue;
+        }
+        await click(`[data-card="${id}"]`);
         if (await p.locator(".lc-up").count()) { await click(".lc-up"); await shot(p, i, "up"); }
         if (await p.locator(".lc-lane.pick").count()) { await shot(p, i, "burnt"); await click(".lc-lane.pick"); }
         await wait(180); await shot(p, i, "select", 4);
@@ -112,7 +137,8 @@ async function play(id: string) {
   if (await a.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) problems.set(id + " 结算页横向溢出", 1);
   await tid(a, "lc-again").click();
   await tid(b, "lc-game").waitFor({ timeout: 5000 });
-  console.log(id, "打完", Math.round((Date.now() - t0) / 1000) + " 秒", steps, "次操作");
+  console.log(id, "打完", Math.round((Date.now() - t0) / 1000) + " 秒", steps, "次操作，拖牌", dropped + "/" + drags);
+  if (drags > 4 && dropped < drags * 0.7) errors.push(`${id} 拖牌经常没出成 ${dropped}/${drags}`);
   for (const p of pages) await p.context().close();
 }
 const results = await Promise.allSettled(only.map(play));

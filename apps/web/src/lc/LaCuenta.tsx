@@ -6,6 +6,7 @@ import { getNickname } from "../nickname.ts";
 import { MAX_PLAYERS, MIN_PLAYERS, startMoney, type LCRules } from "../../../../packages/la-cuenta/src/index.ts";
 import type { LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
 import { CardFace, preloadArt } from "./cards.tsx";
+import { Bust, shopStyle } from "./Faces.tsx";
 import { mountFx } from "./fx.ts";
 import { createLCRoom, useLCRoom } from "./lc-net.ts";
 import { RuleSwitches } from "./RuleSwitches.tsx";
@@ -57,7 +58,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
   const playing = snap.stage === "game" && !!snap.view && !snap.kicked && !!snap.mySeat;
   return (
     <TokenRoomLifecycle socket={net.socket} game="lc" code={code} host={!token && host} buttonClass="lc-btn lc-mini" tokenKey={"lc-seat-" + code} actionTarget=".lc-room-tools">
-      <div className={"lc-world" + (playing ? " playing" : "")} data-testid="lc-root" ref={world}>
+      <div className={"lc-world" + (playing ? " playing" : "")} data-testid="lc-root" ref={world} style={shopStyle(snap.view?.round ?? 1)}>
         {!net.connected && <div className="lc-reconnect" role="status">网络断了，正在重连…</div>}
         {snap.kicked ? (
           <div className="lc-paper lc-kicked" data-testid="lc-kicked">
@@ -95,7 +96,7 @@ function Join({ net, snap }: { net: Net; snap: LCRoomSnapshot }) {
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState(false);
   return (
-    <div className="lc-front">
+    <div className="lc-front lc-door-front">
       <Title />
       <div className="lc-paper">
         <p className="lc-muted">房间 <b className="lc-code">{snap.code}</b>，已有 {snap.players.length} 人</p>
@@ -124,7 +125,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: LCRoomSnapshot; party: bo
   const humans = snap.players.filter((p) => !p.bot);
   const short = MIN_PLAYERS - n;
   return (
-    <div className="lc-front" data-testid="lc-lobby">
+    <div className="lc-front lc-door-front" data-testid="lc-lobby">
       <Title />
       <div className="lc-paper">
         {!party && <div className="lc-invite">
@@ -135,13 +136,13 @@ function Lobby({ net, snap, party }: { net: Net; snap: LCRoomSnapshot; party: bo
         <ul className="lc-seats">
           {snap.players.map((p, i) => (
             <li key={p.playerId} className={p.connected ? "" : "off"}>
-              <i className={"lc-av a" + (i % 8)} aria-hidden="true">{[...p.name].at(-1)}</i>
+              <Bust who={i} mood={p.connected ? "calm" : "worry"} />
               <span className="lc-seat-name">{p.name}</span>
-              {p.host && <em>房主</em>}{p.playerId === snap.mySeat && <em className="me">我</em>}
-              {!p.connected && <em>离线</em>}{p.wins > 0 && <em className="win">赢 {p.wins} 场</em>}
+              <span className="lc-tags">{p.playerId === snap.mySeat && <em className="me">我</em>}{p.host && <em>房主</em>}{!p.connected && <em>离线</em>}{p.wins > 0 && <em className="win">赢 {p.wins} 场</em>}</span>
               {host && p.bot && <button className="lc-btn lc-mini" onClick={() => act({ type: "REMOVE_BOT", playerId: p.playerId })}>移除</button>}
             </li>
           ))}
+          {Array.from({ length: MAX_PLAYERS - n }, (_, i) => <li key={"e" + i} className="empty" aria-hidden="true"><i /><span className="lc-seat-name">空位</span></li>)}
         </ul>
         {host && n < MAX_PLAYERS && <button className="lc-btn dashed" data-testid="lc-add-bot" onClick={() => act({ type: "ADD_BOT" })}>加一个人机</button>}
         {host && humans.length > 1 && <HostKickList players={humans.map((p) => ({ id: p.playerId, name: p.name }))} me={snap.mySeat} onKick={(id) => act({ type: "KICK", playerId: id })} />}

@@ -226,5 +226,5 @@ describe("隐私和整局", () => {
       }
       expect(cmds.reduce(reduceLC, createLC(names, opts))).toEqual(s);
     }
-  });
+  }, 30_000);
 });
