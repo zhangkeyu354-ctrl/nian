@@ -33,7 +33,8 @@
 .lc-price{position:absolute;z-index:2;left:0;top:0;padding:4px 8px 5px 6px;font-size:21px;line-height:1;color:var(--lc-ink);background:var(--lc-paper);border-radius:0 0 11px 0;box-shadow:0 1px 2px #0004}
 .lc-price.off{color:var(--lc-red)}
 .lc-x{position:absolute;z-index:2;right:4px;top:4px;padding:3px 6px;font-size:13px;line-height:1;color:#4a2d00;background:var(--lc-gold);border-radius:8px}
-.lc-art{display:grid;place-items:center;width:94%;flex:0 1 auto;min-height:0;margin:auto 0;filter:drop-shadow(0 2px 2px #0005);object-fit:contain}
+.lc-art{display:grid;place-items:center;width:94%;flex:0 1 auto;min-height:0;margin-top:auto;filter:drop-shadow(0 2px 2px #0005);object-fit:contain}
+.lc-top-card .lc-art,.lc-fly .lc-art,.lc-moment-card .lc-art{margin:auto 0}
 .lc-art svg{display:block;width:100%;height:100%;max-height:100%}
 .lc-name{display:grid;place-items:center;width:100%;min-height:23px;padding:1px 1px 5px;font-size:clamp(12.500px,3.6vw,15px);line-height:1.1;text-align:center}
 
@@ -221,4 +222,5 @@
 .lc-moment p b,.lc-round-card b{font-size:36px}.lc-moment p span,.lc-round-card span{font-size:20px}.lc-moment-card{width:120px;height:158px}.lc-cloche{width:154px}.lc-receipt{width:380px}.lc-scene{padding-top:26px}.lc-scene-title{font-size:27px}
 .lc-sheet{margin:auto;border-radius:18px}.lc-front{max-width:600px;padding-top:26px}
 }
+@media (min-width:700px) and (max-width:859px) and (min-height:561px){.lc-game{grid-template-columns:210px minmax(0,1fr);gap:0 14px;padding:4px 16px 0}.lc-world .lc-top-card{flex-basis:190px}.lc-slip b{font-size:44px}.lc-world .lc-lines{padding:16px 14px 8px}.lc-slip{padding:6px 14px 22px}}
 @media (prefers-reduced-motion:reduce){.lc-world *,.lc-world *::before,.lc-sheet,.lc-sheet *{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}.lc-moment,.lc-round-card{animation:lc-hold 1.5s both!important}@keyframes lc-hold{0%,90%{opacity:1}100%{opacity:0}}}

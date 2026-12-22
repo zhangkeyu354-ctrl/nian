@@ -1,7 +1,9 @@
 /* 短局、盲账单两个开关：普通房和派对房共用 */
 .lc-party{margin:10px 0}
 .lc-switches{display:grid;gap:8px}
-.lc-world .lc-switch,.lc-party .lc-switch{font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:8px 12px;text-align:left;color:#2b1a14;background:#f4e4ca;border:0;border-radius:11px}
+.lc-world button.lc-switch,.party-shell .lc-party button.lc-switch,.lc-party button.lc-switch{font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:8px 12px;text-align:left;color:#2b1a14;background:#f4e4ca;border:0;border-radius:11px}
+.lc-switch>span{flex:1;min-width:0;text-align:left}
+.lc-party .lc-switch small{color:inherit;opacity:.75}
 .lc-switch b{display:block;font-size:16px}.lc-switch small{display:block;font-size:14px;color:#75543f;line-height:1.3}
 .lc-switch>i{position:relative;flex:none;width:46px;height:27px;border-radius:14px;background:#c0a78e;transition:background .16s}
 .lc-switch>i::after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .16s}
