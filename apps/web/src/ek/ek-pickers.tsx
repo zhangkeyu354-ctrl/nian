@@ -9,7 +9,6 @@ export function SeatChoice({ label, view, ids, value, disabled, onPick }: {
 }) {
   return (
     <div className="ek-choice">
-      <span>{label === "目标" ? "对谁用？点头像也行" : label + "："}</span>
       <div className="ek-chips" role="radiogroup" aria-label={label}>
         {ids.map(id => (
           <button key={view.seats[id]!.id} type="button" role="radio" data-value={id} aria-checked={value === id} disabled={disabled}
@@ -29,7 +28,7 @@ export function CardChoice({ label, hint, cards, value, disabled, onPick }: {
 }) {
   return (
     <div className="ek-choice">
-      <span>{hint}</span>
+      {hint && <span>{hint}</span>}
       <div className="ek-chips ek-card-chips" role="radiogroup" aria-label={label}>
         {cards.map(c => (
           <button key={c} type="button" role="radio" data-value={c} aria-checked={value === c} aria-label={title(c)} disabled={disabled}
@@ -63,7 +62,7 @@ export function DepthChoice({ remaining, value, disabled, onPick }: {
           {quick.filter(([, n], i) => n >= 0 && n <= remaining && quick.findIndex(q => q[1] === n) === i).map(([text, n]) => (
             <button key={text} type="button" aria-pressed={value === n} disabled={disabled} onClick={() => set(n)}>{text}</button>
           ))}
-          <button type="button" disabled={disabled} onClick={() => set(Math.floor(Math.random() * (remaining + 1)))}>随便放</button>
+          <button type="button" disabled={disabled} onClick={() => set(Math.floor(Math.random() * (remaining + 1)))}>随机</button>
         </div>
       </div>
     </div>

@@ -145,9 +145,10 @@ export function EkFx({ v }: { v: EkView }) {
         burst("smoke", at.x, at.y - 60, { count: 8, colors: ["#d9e6de"], speed: 60, size: 20, life: 1300, angle: -Math.PI / 2, spread: 1 });
       }
       light("lamp", 1, 1500);
-      say({ tone: "safe", text: name(o.actionSeat) + (o.actionSeat === v.me ? " 拆掉了炸弹猫！" : " 拆掉了炸弹猫"), sub: d.prompt === "recover" ? "正在把它偷偷塞回牌堆" : undefined }, 1500);
+      say({ tone: "safe", text: o.actionSeat === v.me ? "你拆掉了炸弹猫！" : name(o.actionSeat) + " 拆掉了炸弹猫", sub: d.prompt === "recover" ? "正在把它偷偷塞回牌堆" : undefined }, 1500);
     }
     if (d.prompt === "danger" && o.prompt !== "danger") {
+      layer.current?.querySelectorAll(".ek-flyer").forEach(e => e.remove()); // 还在飞的牌收掉，别挡住炸弹猫
       first("alarm"); light("alarm", 1, 1300); shake(5, 420); buzz(d.actionSeat === v.me ? [40, 50, 40, 50, 90] : 40);
       const at = deck(); if (at) burst("spark", at.x, at.y, { count: 20, colors: FIRE, speed: 380, size: 8, life: 600 });
     }
@@ -244,6 +245,11 @@ export function eventLine(before: EkView | null, v: EkView) {
   if (d.event === "抽中了炸弹猫") return `${name(d.actionSeat)}摸到了炸弹猫`;
   if (/^炸弹猫已化解/.test(d.event)) return `${who}拆掉了炸弹猫`;
   if (d.event === "炸弹猫已放回牌堆") return `${who}把炸弹猫塞回了牌堆`;
+  if (d.event === "已交出一张暗牌") return `${who}交出了一张牌`;
+  if (d.event === "已重排牌顶") return `${who}重新排了牌堆顶`;
+  if (d.event === "已从弃牌中取回一张牌") return `${who}从弃牌堆拿回一张牌`;
+  if (o.reply && d.event === "效果已结算") return `${name(o.reply.actor)}的「${title(o.reply.kind)}」生效了`;
+  if (o.reply && d.event === "效果已否决") return `${name(o.reply.actor)}的「${title(o.reply.kind)}」被否决了`;
   return d.event;
 }
 

@@ -122,10 +122,12 @@ test.each(configs)("$edition n=$n $extra: random games end, rank everyone, never
 }, 600_000);
 
 test("bots that play cards still finish a base game, and the public odds match the pile", () => {
-  for (const [edition, n] of [["original", 4], ["original", 2], ["duel", 2], ["party120", 6], ["nsfwRules", 3], ["partySlapReverse", 5], ["partySlapNoReverse", 6], ["party122Attack", 4]] as const)
+  for (const [edition, n] of [["original", 4], ["original", 2], ["duel", 2], ["party120", 6], ["nsfwRules", 3], ["partySlapReverse", 5], ["partySlapNoReverse", 6], ["party122Attack", 4]] as const) {
+    // 发牌用的是真随机，双人局可能一两步就炸完，所以出牌次数按整组 12 局合计
+    let plays = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const r = rng(seed * 7919);
-      let x = rules.deal(n, { edition, starter: r(n) }), plays = 0, refused = 0, step = 0;
+      let x = rules.deal(n, { edition, starter: r(n) }), refused = 0, step = 0;
       while (x.ranking === null && step++ < 2500) {
         const seat = rules.waitingSeat!(x)!, pub = info(x, seat), hand = rules.ownInfo!(x, seat) as never;
         const pile = (x.internal as { pile: string[] }).pile;
@@ -137,7 +139,8 @@ test("bots that play cards still finish a base game, and the public odds match t
         catch { refused++; x = rules.apply(x, seat, ekDefaultMove(pub, hand, "timeout", r)!); }
       }
       expect(x.ranking, `${edition} ${n} ${seed}`).not.toBeNull();
-      expect(plays, `${edition} ${n} ${seed}`).toBeGreaterThan(0);
       expect(refused, `${edition} ${n} ${seed}`).toBe(0);
     }
+    expect(plays, `${edition} ${n}`).toBeGreaterThan(0);
+  }
 }, 60_000);

@@ -86,6 +86,11 @@
 .ek-opponents .ek-seat[data-picked] { background: #a63a22; box-shadow: 0 0 0 3px #ffd14d, 0 0 26px rgba(255, 120, 60, .8); transform: scale(1.06); animation: none; z-index: 1; }
 .ek-site .ek-seat-hit { position: absolute; inset: 0; z-index: 2; min-height: 0; border: 0; border-radius: 14px; background: none; }
 @keyframes ek-target { 50% { box-shadow: 0 0 0 4px rgba(255, 178, 122, .55); } }
+.ek-feedback[data-compact] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ek-commit > .ek-targets-head, .ek-depth + .ek-primary { grid-column: 1 / -1; }
+.ek-targets-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 22px; }
+.ek-targets-head b { min-width: 0; font-size: 13.5px; color: #ffe2a6; }
+.ek-commit > .ek-risk:last-child, .ek-commit > .ek-risk:first-child { grid-column: 1 / -1; }
 .ek-choice { display: grid; gap: 5px; min-width: 0; }
 .ek-choice > span { font-size: 12.5px; font-weight: 750; color: #ffe2a6; }
 .ek-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
@@ -181,6 +186,37 @@ img.ek-flyer { height: auto; }
   .ek-piles { transform: scale(1.06); }
   .ek-odds { font-size: 12.5px; max-width: 220px; }
 }
+.ek-table[data-prompt="danger"] .ek-public-note { visibility: hidden; }
+@media (max-width: 560px) and (orientation: portrait) {
+  .ek-site .ek-hand-top { margin-block: -8px; }
+  .ek-site .ek-depth { gap: 10px; padding: 7px 10px; }
+  .ek-site .ek-depth .ek-chips { flex-wrap: nowrap; gap: 4px; }
+  .ek-site .ek-depth .ek-chips > button { padding: 4px 7px; font-size: 12.5px; }
+}
+/* 六人以上头像占两排，手牌收小一点，整桌还在一屏里 */
+@media (max-width: 560px) and (min-height: 720px) and (orientation: portrait) {
+  .ek-table:has(.ek-opponents:is([data-count="6"], [data-count="7"], [data-count="8"], [data-count="9"])) + .ek-dock .ek-hand-rail[data-large="false"] .ek-hand[data-layout="spread"] { --hand-width: 64px; }
+}
+/* 放回炸弹猫时用不到手牌，收成一行横滑；矮屏选目标时也收，让「打出」留在屏幕里 */
+@media (max-width: 560px) and (orientation: portrait) {
+  .ek-site .ek-dock:is([data-step="place"], [data-step="danger"], [data-step="name"]) .ek-hand-rail[data-large="false"] .ek-hand { display: flex; --hand-width: 54px; gap: 5px; }
+  .ek-dock:is([data-step="place"], [data-step="danger"], [data-step="name"]) .ek-card-button { flex: none; }
+}
+@media (max-width: 560px) and (max-height: 780px) and (orientation: portrait) {
+  .ek-site .ek-dock[data-step="target"] .ek-hand-rail[data-large="false"] .ek-hand { display: flex; --hand-width: 58px; gap: 5px; }
+  .ek-dock[data-step="target"] .ek-card-button { flex: none; }
+}
+@media (max-width: 560px) and (max-height: 700px) and (orientation: portrait) {
+  .ek-dock[data-step="place"] .ek-hand-area { display: none; }
+  .ek-site .ek-dock:is([data-step="target"], [data-step="name"]) .ek-hand-rail[data-large="false"] .ek-hand { --hand-width: 46px; }
+  .ek-site .ek-card-chips > button { width: 50px; }
+  .ek-site .ek-dock .ek-targets { gap: 3px; }
+}
+@media (max-width: 380px) {
+  .ek-site .ek-deck-tap span { padding: 1px 6px; font-size: 11px; }
+  .ek-site .ek-chips > button { padding: 4px 8px; }
+  .ek-site .ek-chips { gap: 4px; }
+}
 @media (max-width: 560px) and (max-height: 700px) {
   .ek-wait-illustration .ek-bombcat { width: 84px; }
   .ek-depth-pile { height: 84px; width: 48px; }
@@ -189,4 +225,12 @@ img.ek-flyer { height: auto; }
   .ek-scene-lamp, .ek-scene-alarm, .ek-site .ek-bombcat, .ek-fuse::before, .ek-fuse::after, .ek-dialog[open], .ek-dialog .ek-private-list li { animation: none !important; }
   .ek-fx-confetti, .ek-fx-flash { display: none; }
   .ek-turn-timer i { animation-duration: var(--ms) !important; }
+}
+/* 平板竖屏：手牌和操作上下排，牌放大，不挤在右边一小条里 */
+@media (min-width: 561px) and (min-height: 900px) and (orientation: portrait) {
+  .ek-play-layout .ek-dock { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 8px; }
+  .ek-table { --table-card: 150px; }
+  .ek-play-layout .ek-hand-rail[data-large="false"] .ek-hand { --hand-width: clamp(84px, calc((100cqw - 69px) / 8), 124px); }
+  .ek-play-layout .ek-opponents .ek-seat { flex-direction: column; gap: 1px; width: auto; min-width: 92px; }
+  .ek-site .ek-play-layout .ek-opponents .ek-opponent-cards { display: none; }
 }

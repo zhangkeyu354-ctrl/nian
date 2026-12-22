@@ -296,9 +296,12 @@ export function EkTable({
           !d.removed.includes(id),
     );
   const targetNumber = choice.at === v.version ? choice.target : -1;
+  // 只有一个人可选时直接选好，省一次点击
   const dest = targetable.some(({ id }) => id === targetNumber)
     ? targetNumber
-    : -1;
+    : targetable.length === 1
+      ? targetable[0]!.id
+      : -1;
   const requested =
     choice.at === v.version && d.catalog.includes(choice.name)
       ? choice.name
@@ -436,9 +439,13 @@ export function EkTable({
     const before = knownCount.current;
     knownCount.current = seen;
     if (before === null || seen <= before) return;
-    const t = window.setTimeout(() => setOverlay("peek"), 750);
+    const t = window.setTimeout(() => { if (!urgent.current) setOverlay("peek"); }, 750);
     return () => clearTimeout(t);
   }, [seen]);
+  // 看牌顶时有人出牌要回应、或自己摸到炸弹猫：把弹窗收掉，别盖住倒计时和按钮
+  const urgent = useRef(false);
+  urgent.current = (d.prompt === "response" && d.reply?.lastActor !== v.me) || (d.prompt === "danger" && ownTurn);
+  useEffect(() => { if (urgent.current) setOverlay((now) => (now === "peek" ? null : now)); }, [v.version]);
   // 还没轮到自己表态时就可以先按「不否决」，轮到了自动交上去
   const [waived, setWaived] = useState("");
   const [passed, setPassed] = useState("");
@@ -638,7 +645,7 @@ export function EkTable({
     if (selectionTip?.at === v.version)
       return { tone: "fail", head: "已选满", description: selectionTip.text };
     if (
-      latest?.success && d.prompt !== "response" &&
+      latest?.success && d.prompt !== "response" && !(d.prompt && ownTurn) &&
       v.version <= latest.command.version + 1 &&
       !picks.length
     )
@@ -646,9 +653,7 @@ export function EkTable({
         tone: "ok",
         head: `${latest.command.label}已确认`,
         description: d.prompt
-          ? ownTurn
-            ? `接下来请${publicNotes[d.prompt] ?? "继续操作"}。`
-            : `现在等待 ${publicActor || "其他玩家"}${publicNotes[d.prompt] ?? "操作"}。`
+          ? `现在等待 ${publicActor || "其他玩家"}${publicNotes[d.prompt] ?? "操作"}。`
           : !ownTurn
             ? `现在由 ${publicActor || "下一位玩家"} 操作。`
             : mayReveal
@@ -886,6 +891,10 @@ export function EkTable({
   const resting = !!hand && !out && !ownTurn && !nowSelected && !canInterruptReorder &&
     (d.prompt === "response" ? d.reply?.lastActor === v.me || passed === replyKey(v) : true);
   const notice = feedback();
+  const choosingTarget = ((ordinary || nowSelected) && expectedTarget) || choosingRevival || (choosingBlindTarget && ownTurn);
+  // 选目标时把提示并进选人那一行，小屏上「打出」才不会被挤到屏幕外
+  const compact = (choosingTarget || (inserting && ownTurn)) && notice.tone === "ready";
+  const picksName = validCombo && picks.length === 3;
   const commit = (
     <div className="ek-commit">
       {resting && (
@@ -1177,6 +1186,12 @@ export function EkTable({
       )}
       {inserting && ownTurn && (
         <>
+          {compact && (
+            <div className="ek-targets-head">
+              <b>{burying ? "把刚摸到的牌埋回哪里？" : placingFaceUp ? "内爆放回哪里？" : "炸弹猫塞回哪里？"}只有你看得见</b>
+              <EkCountdown timing={v.timing} />
+            </div>
+          )}
           <DepthChoice remaining={d.remaining} value={depth} disabled={!interactive}
             onPick={(n) => { setLatest(null); setPosition({ at: v.version, depth: n }); }} />
           <button
@@ -1238,7 +1253,6 @@ export function EkTable({
       )}
     </div>
   );
-  const choosingTarget = ((ordinary || nowSelected) && expectedTarget) || choosingRevival || (choosingBlindTarget && ownTurn);
   const odds = oddsOf(v);
   const nextCard = !blind && !arrangeHere ? hand?.known[0] : undefined;
   const pairAt = ordinary && !blind && one && isOrdinaryCat(one) ? cards.findIndex((c, i) => c === one && i !== picks[0]) : -1;
@@ -1401,7 +1415,8 @@ export function EkTable({
           </div>
         </section>
       ) : (
-        <section className="ek-dock" aria-label="你的牌和操作" ref={dockRef} data-tall={dockTall || undefined} data-my-turn={ordinary || undefined}>
+        <section className="ek-dock" aria-label="你的牌和操作" ref={dockRef} data-tall={dockTall || undefined} data-my-turn={ordinary || undefined}
+          data-step={inserting && ownTurn ? "place" : ownTurn && !blind && d.prompt === "danger" ? "danger" : picksName ? "name" : choosingTarget || (ownTurn && ["give", "garbage"].includes(d.prompt ?? "")) ? "target" : undefined}>
           <div className="ek-hand-area" data-testid="ek-hand">
             <div className="ek-hand-top">
               <div className="ek-hand-title">
@@ -1591,6 +1606,7 @@ export function EkTable({
               id="ek-turn-feedback"
               className="ek-feedback"
               data-tone={notice.tone}
+              data-compact={compact || undefined}
               role="status"
               aria-live="polite"
             >
@@ -1613,7 +1629,7 @@ export function EkTable({
                   已替{v.seats[v.systemMove.seat]?.name ?? "玩家"}处理一步。
                 </small>}
               </div>
-              <EkCountdown timing={v.timing} />
+              {!compact && <EkCountdown timing={v.timing} />}
             </div>
             {pairAt >= 0 && (
               <button type="button" className="ek-action ek-pair" disabled={!interactive}
@@ -1626,15 +1642,19 @@ export function EkTable({
                 cards={mimicTitles.filter((c) => chosen.length > 1 || Object.hasOwn(descriptions, c))}
                 onPick={(card) => { setLatest(null); setMimicChoice({ at: v.version, title: card }); }} />
             )}
-            {(((ordinary || nowSelected) && expectedTarget) ||
-              choosingRevival ||
-              (choosingBlindTarget && ownTurn)) && (
+            {choosingTarget && (
               <div className="ek-targets">
-                <SeatChoice label={choosingRevival ? "复归目标" : targetDead ? "退场者" : "目标"} view={v}
-                  ids={targetable.map(({ id }) => id)} value={dest} disabled={!interactive}
-                  onPick={(target) => setTargets({ target })} />
-                {validCombo && picks.length === 3 && (
-                  <CardChoice label="指定牌" hint="点名要哪张？" cards={d.catalog} value={requested} disabled={!interactive}
+                <div className="ek-targets-head">
+                  <b>{picksName && dest >= 0 ? `向 ${v.seats[dest]!.name} 点名要哪张？` : choosingRevival ? "让谁回来？点头像或名字" : `${one ? `「${title(one)}」` : picks.length === 3 ? "这三张" : "这一对"}给谁用？点头像或名字`}</b>
+                  {compact && <EkCountdown timing={v.timing} />}
+                </div>
+                {!(picksName && dest >= 0) && (
+                  <SeatChoice label={choosingRevival ? "复归目标" : targetDead ? "退场者" : "目标"} view={v}
+                    ids={targetable.map(({ id }) => id)} value={dest} disabled={!interactive}
+                    onPick={(target) => setTargets({ target })} />
+                )}
+                {picksName && dest >= 0 && (
+                  <CardChoice label="指定牌" hint="" cards={d.catalog} value={requested} disabled={!interactive}
                     onPick={(name) => setTargets({ name })} />
                 )}
               </div>
