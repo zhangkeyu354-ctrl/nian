@@ -93,10 +93,11 @@ const betray: Fn = async (a, c) => {
     await say(a, i && foe ? "都合作" : !i && !foe ? "都背叛" : i ? "你被背叛了" : "你背叛了他", `你 +${p[0]}　${f.name} +${p[1]}`, 1100);
   } c.out[f.p] = he; return me;
 };
+const MINOR: Record<string, string> = { 火锅: "top:hotpot", 烧烤: "top:skewer", 猫: "猫", 狗: "狗", 咸豆花: "top:soy", 甜豆花: "top:sweet", 山里: "top:tree", 海边: "top:wave", 早起: "太阳", 熬夜: "top:moon" };
 const minor: Fn = async (a, c) => {
   const seats = [0, ...c.foes.map((f) => f.p)], sum: Record<number, number> = {}; seats.forEach((p) => (sum[p] = 0)); for (const [k, q] of shuffle([["火锅", "烧烤"], ["猫", "狗"], ["咸豆花", "甜豆花"], ["山里", "海边"], ["早起", "熬夜"]]).slice(0, 3).entries()) {
-    const pick: Record<number, number> = { 0: await ask(a, `<div style="font-size:18px">第 ${k + 1} 轮，共 3 轮。你有 ${sum[0]} 分</div>选人少的那边才得分`, q, 2, 26) }; c.foes.forEach((f) => (pick[f.p] = ri(0, 1))); const got = mindScores("minor", pick); seats.forEach((p) => (sum[p] += got[p]));
-    a.innerHTML = `<div style="width:100%"><div style="display:flex">${q.map((t, i) => { const l = seats.filter((p) => pick[p] === i); return `<div style="flex:1;padding:0 8px${i ? ";border-left:3px solid var(--ink)" : ""}"><div style="font-size:26px">${t}</div><div style="min-height:104px">${l.map((p) => face(p, 46)).join("")}</div>${l.length ? `每人 +${got[l[0]]}` : "没人选"}</div>`; }).join("")}</div></div>`; await wait(1900);
+    const pick: Record<number, number> = { 0: await ask(a, `<div style="font-size:18px">第 ${k + 1} 轮，共 3 轮。你有 ${sum[0]} 分</div>选人少的那边才得分`, q.map((t) => `${pic(MINOR[t], 92)}<br>${t}`), 2, 26) }; c.foes.forEach((f) => (pick[f.p] = ri(0, 1))); const got = mindScores("minor", pick); seats.forEach((p) => (sum[p] += got[p]));
+    a.innerHTML = `<div style="width:100%"><div style="display:flex">${q.map((t, i) => { const l = seats.filter((p) => pick[p] === i); return `<div style="flex:1;padding:0 8px${i ? ";border-left:3px solid var(--ink)" : ""}"><div style="font-size:26px">${pic(MINOR[t], 44)} ${t}</div><div style="min-height:104px">${l.map((p) => face(p, 46)).join("")}</div>${l.length ? `每人 +${got[l[0]]}` : "没人选"}</div>`; }).join("")}</div></div>`; await wait(1900);
   } for (const f of c.foes) c.out[f.p] = sum[f.p]; return sum[0];
 };
 const pass: Fn = async (a, c) => {
@@ -107,10 +108,12 @@ const pass: Fn = async (a, c) => {
   }, { down: () => { if (!seats[i].p && mine > 250) passOn(); } }, 60, 450); await say(a, "砰！", `在${out ? seats.find((s) => s.p === out)!.name : "你"}手里炸了`, 1100); held[out] = 0; for (const f of c.foes) c.out[f.p] = Math.round(held[f.p] / 100); return Math.round(held[0] / 100);
 };
 /** 对手有一个常去的方向，扑救时也会照你上次踢的方向猜。平手最多加赛两轮。 */
+/** 球门、守门的人、球；x 都是离左边百分之几。 */
+const net = (who: string, x: number, ball: number, low = 0) => `<div style="position:relative;width:max-content;margin:2px auto ${low}px">${pic("goal", 128)}<div style="position:absolute;bottom:0;left:${x}%;transform:translateX(-50%)">${pic(who, 92)}</div><div style="position:absolute;bottom:${-low}px;left:${ball}%;transform:translateX(-50%)">${pic("ball", 38)}</div></div>`;
 const kick: Fn = async (a, c) => {
   const f = c.foes[0], D = ["左", "中", "右"], fav = ri(0, 2); let me = 0, he = 0, was = -1; for (let k = 0; k < 10; k++) {
-    if (k >= 6 && k % 2 === 0 && me !== he) break; const mine = k % 2 === 0; const i = await ask(a, `${face(0)}<span style="font-size:32px">${me} 比 ${he}</span>${face(f.p)}<br>${k >= 6 ? "加赛，" : ""}${mine ? `你射门，${f.name}扑救` : `${f.name}射门，你来扑`}`, D, 3, 24), j = mine ? (was >= 0 && R() < 0.4 ? was : ri(0, 2)) : R() < 0.45 ? fav : ri(0, 2); if (mine) { was = i; if (i !== j) me++; } else if (i !== j) he++;
-    await say(a, mine ? (i !== j ? "进了！" : "被扑出") : i !== j ? "丢球" : "扑到了！", `<div style="position:relative;width:max-content;margin:2px auto">${pic("goal", 128)}<div style="position:absolute;bottom:0;left:${[22, 50, 78][mine ? j : i]}%;transform:translateX(-50%)">${pic(`char:${mine ? f.p : 0}:up`, 92)}</div><div style="position:absolute;bottom:0;left:${[13, 60, 88][mine ? i : j]}%;transform:translateX(-50%)">${pic("ball", 38)}</div></div>${mine ? `${f.name}扑了${D[j]}边` : `他踢了${D[j]}边`}`, 1000);
+    if (k >= 6 && k % 2 === 0 && me !== he) break; const mine = k % 2 === 0; const i = await ask(a, `${face(0)}<span style="font-size:32px">${me} 比 ${he}</span>${face(f.p)}<br>${k >= 6 ? "加赛，" : ""}${mine ? `你射门，${f.name}扑救` : `${f.name}射门，你来扑`}${net(`char:${mine ? f.p : 0}`, 50, 50, 12)}`, D, 3, 24), j = mine ? (was >= 0 && R() < 0.4 ? was : ri(0, 2)) : R() < 0.45 ? fav : ri(0, 2); if (mine) { was = i; if (i !== j) me++; } else if (i !== j) he++;
+    await say(a, mine ? (i !== j ? "进了！" : "被扑出") : i !== j ? "丢球" : "扑到了！", `${net(`char:${mine ? f.p : 0}:up`, [22, 50, 78][mine ? j : i], [13, 60, 88][mine ? i : j])}${mine ? `${f.name}扑了${D[j]}边` : `他踢了${D[j]}边`}`, 1000);
     const left = 3 - Math.ceil((k + 1) / 2), hisLeft = 3 - Math.floor((k + 1) / 2); if (k < 6 && (me > he + hisLeft || he > me + left)) break;
   } c.out[f.p] = he; return me;
 };
