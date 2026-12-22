@@ -35,4 +35,3 @@ def printed(name, ids, n, disc=False):
         d.ellipse((4, 4, n * 4 - 4, n * 4 - 4), fill=255) if disc else d.rounded_rectangle((0, 0, n * 4 - 1, n * 4 - 1), n * .44, fill=255); im.putalpha(m.resize((n, n), Image.LANCZOS)); W.paste(im, (i * n, 0))
     W.save(f"{O}/{name}.webp", quality=80, method=6)
 printed("base-print", [f"base{c}" for c in range(6)], 132); printed("duel-print", [f"duel{c}" for c in (0, 1, 2, 3, 4)], 120, True)
-if os.path.exists(f"{R}/table.png"): ImageEnhance.Color(Image.open(f"{R}/table.png").convert("RGB")).enhance(1.12).save(f"{O}/table.webp", quality=80, method=6)

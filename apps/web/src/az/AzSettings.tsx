@@ -32,7 +32,7 @@ export function AzSettingsPicker({ value, locked, seated = 0, onChange }: { valu
       <button type="button" key={e.id} role="radio" aria-checked={e.id === value.edition} className="az-ed" disabled={locked || seated > e.max} onClick={() => e.id !== value.edition && onChange(azSettings({ edition: e.id }))}>
         <span className="az-ed-t" aria-hidden="true">{FACE[e.id].map((t, i) => <Tile key={i} t={t} />)}</span><b>{e.name}</b><small>{e.min === e.max ? "只限 2 人" : `${e.min}–${e.max} 人`}</small>
       </button>))}</div>
-    <p className="az-ed-line">{ed.line}</p>
+    <div className="az-banner" key={ed.id} style={{ backgroundImage: `url(/assets/az/ed-${ed.id}.webp)` }}><b>{ed.name}</b><p>{ed.line}</p></div>
     <Modules value={value} locked={locked} set={set} />
   </div>;
 }

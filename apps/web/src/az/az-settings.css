@@ -6,23 +6,30 @@
 .az-s-duel{--img:url(/assets/az/duel.webp);--gs:400% 200%;--fr:1.25;--off:.07}
 .az-s-sin{--img:url(/assets/az/sin.webp);--gs:400% 200%;--fr:1.25;--off:.058}
 .az-s-gar{--img:url(/assets/az/gar.webp);--gs:800% 500%;--fr:1.4;--off:.065}
-.az-picker{display:grid;gap:14px;color:#f7efdd;min-width:0}
+.az-picker{display:grid;gap:14px;color:#17395b;min-width:0}
 .az-picker button{font:inherit;color:inherit;border:0;cursor:pointer;text-align:left}
 /* 五款一眼看全：窄的地方上三下二，宽的地方一排五个 */
 .az-picker{container-type:inline-size}.az-eds{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.az-picker .az-ed{grid-column:span 2}.az-picker .az-ed:nth-child(n+4){grid-column:span 3}@container (min-width:620px){.az-eds{grid-template-columns:repeat(5,1fr)}.az-picker .az-ed:nth-child(n){grid-column:span 1}}
-.az-picker .az-ed{display:grid;justify-items:center;gap:3px;min-width:0;padding:15px 4px 9px;border-radius:9px;background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff1c;text-align:center;transition:background .18s,box-shadow .18s,transform .1s}
+.az-picker .az-ed{display:grid;justify-items:center;gap:3px;min-width:0;padding:15px 4px 9px;border-radius:9px;background:#fffdf6b8;box-shadow:inset 0 0 0 1px #c9ae7f80;text-align:center;transition:background .18s,box-shadow .18s,transform .1s}
 .az-ed .az-ed-t{display:flex;justify-content:center;font-size:31px;height:40px;margin-bottom:2px}.az-ed-t .az-t+.az-t{margin-left:.12em}.az-ed-t .az-s-pav{font-size:.62em;margin:.35em .2em 0 .45em!important}.az-ed-t .az-s-gar{font-size:.94em}
 .az-ed b{font-size:16px}.az-ed small{font-size:13px;opacity:.8}
-.az-picker .az-ed[aria-checked=true]{background:#fbf3e0;color:#173a5e;box-shadow:0 0 0 2px #d99a4e,0 6px 16px #0006}
+.az-picker .az-ed[aria-checked=true]{background:#fffdf6;box-shadow:0 0 0 2.5px #27588a,0 6px 14px #5a402045}
 .az-picker .az-ed:disabled{opacity:.4;cursor:default}.az-picker button:active:not(:disabled){transform:translateY(2px)}
 .az-ed-line{margin:-4px 0 0;font-size:15px;line-height:1.5;opacity:.88}
-.az-set{border:0;padding:0;margin:0;display:grid;gap:7px;min-width:0}.az-set legend{padding:0;margin-bottom:7px;font-size:14px;font-weight:700;color:#eec28d}
+.az-set{border:0;padding:0;margin:0;display:grid;gap:7px;min-width:0}.az-set legend{padding:0;margin-bottom:7px;font-size:14px;font-weight:700;color:#8a4f16}
 .az-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:7px}
-.az-picker .az-opt,.az-picker .az-switch{padding:9px 12px;border-radius:8px;background:#0e2b48a8;box-shadow:inset 0 0 0 1px #ffffff1a;min-height:48px;transition:background .15s,box-shadow .15s}
+.az-picker .az-opt,.az-picker .az-switch{padding:9px 12px;border-radius:8px;background:#fffdf6b8;box-shadow:inset 0 0 0 1px #c9ae7f80;min-height:48px;transition:background .15s,box-shadow .15s}
 .az-opt b,.az-switch b{display:block;font-size:16px}.az-opt small,.az-switch small{display:block;font-size:13px;line-height:1.4;opacity:.82;margin-top:1px}
-.az-picker .az-opt[aria-pressed=true]{background:#28608f;box-shadow:inset 0 0 0 2px #eec28d}
+.az-picker .az-opt[aria-pressed=true]{background:#27588a;color:#fff;box-shadow:inset 0 0 0 1.5px #e2bd78,0 2px 0 #143656}
 .az-picker .az-opt:disabled:not([aria-pressed=true]),.az-picker .az-switch:disabled{opacity:.5;cursor:default}
 .az-picker .az-switch{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.az-switch i{flex:none;width:44px;height:26px;border-radius:13px;background:#ffffff2e;position:relative;transition:background .18s}.az-switch i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006;transition:transform .18s cubic-bezier(.2,.8,.3,1.2)}
+.az-switch i{flex:none;width:44px;height:26px;border-radius:13px;background:#17395b3d;position:relative;transition:background .18s}.az-switch i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006;transition:transform .18s cubic-bezier(.2,.8,.3,1.2)}
 .az-switch[aria-checked=true] i{background:#e0994a}.az-switch[aria-checked=true] i::after{transform:translateX(18px)}
-.az-tabs>div{display:grid;grid-template-columns:1fr 1fr 64px;gap:4px;padding:4px;border-radius:12px;background:#0e2b48a8}.az-picker .az-tabs button{min-height:40px;border-radius:9px;background:none;text-align:center;font-size:14px;padding:4px}.az-picker .az-tabs button[aria-pressed=true]{background:#28608f;box-shadow:inset 0 0 0 1.5px #eec28d;font-weight:700}
+.az-tabs>div{display:grid;grid-template-columns:1fr 1fr 64px;gap:4px;padding:4px;border-radius:12px;background:#17395b1c}.az-picker .az-tabs button{min-height:40px;border-radius:9px;background:none;text-align:center;font-size:14px;padding:4px}.az-picker .az-tabs button[aria-pressed=true]{background:#27588a;color:#fff;font-weight:700}
+
+/* 版本插画：左边三分之一留给文字 */
+.az-banner{position:relative;display:flex;flex-direction:column;justify-content:center;gap:5px;min-height:150px;padding:14px 50% 14px 16px;border-radius:12px;background:#0b2a55 center/cover;color:#fff6e0;overflow:hidden;isolation:isolate;box-shadow:inset 0 0 0 1px #ffffff24,0 4px 12px #5a402055;animation:az-banner .35s both}@keyframes az-banner{0%{opacity:.2}}
+.az-banner::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#06183af2 0,#06183ae0 40%,#06183a00 72%)}
+.az-banner b{font:700 24px/1.15 "Songti SC","Noto Serif SC",serif;letter-spacing:.04em}.az-banner p{margin:0;font-size:15px;line-height:1.5}.az-banner.low{min-height:112px;margin-bottom:14px}
+@media(min-width:700px){.az-banner{min-height:200px;padding-left:26px}.az-banner b{font-size:32px}.az-banner p{font-size:17px}.az-banner.low{min-height:150px}}
+@media(prefers-reduced-motion:reduce){.az-banner{animation:none}}

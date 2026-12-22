@@ -64,7 +64,7 @@ export const script: Script<PavView> = (v, e: any, next, me) => {
 };
 
 function Mini({ v, seat }: { v: PavView; seat: number }) {
-  return <svg className="az-mini-star" viewBox={`${-W / 2} ${-H / 2} ${W} ${H}`} aria-hidden="true">{range(42).map(k => { const s = Math.floor(k / 6), c = k % 6, t = v.players[seat].stars[s][c], f = pavFixed(v.config.board, s, c); return <polygon key={k} data-k={`o${seat}-c${s}-${c}`} points={poly(s, c)} fill={t !== null ? INK[t] : f === null ? "#7e93a5" : INK[f]} opacity={t !== null ? 1 : .24} stroke="#0a243d" strokeWidth=".1" />; })}</svg>;
+  return <svg className="az-mini-star" viewBox={`${-W / 2} ${-H / 2} ${W} ${H}`} aria-hidden="true">{range(42).map(k => { const s = Math.floor(k / 6), c = k % 6, t = v.players[seat].stars[s][c], f = pavFixed(v.config.board, s, c); return <polygon key={k} data-k={`o${seat}-c${s}-${c}`} points={poly(s, c)} fill={t !== null ? INK[t] : f === null ? "#b9ab8b" : INK[f]} opacity={t !== null ? 1 : .3} stroke="#fffdf6" strokeWidth=".1" />; })}</svg>;
 }
 const Aside = ({ v, seat }: { v: PavView; seat: number }) => <span className="az-aside pav">{range(6).map(c => <i key={c} className={v.players[seat].hand[c] ? "" : "none"}><Tile t={pavTile(c)} /><b>{v.players[seat].hand[c] || ""}</b></i>)}</span>;
 const Hand = ({ hand, wild }: { hand: number[]; wild: number }) => <div className="az-hand still">{range(6).map(c => <span key={c} className={"az-hp" + (hand[c] ? "" : " none") + (c === wild ? " wild" : "")}>{hand[c] ? <Pile t={pavTile(c)} n={hand[c]} /> : <Tile t={pavTile(c)} cls="ghost" />}</span>)}</div>;

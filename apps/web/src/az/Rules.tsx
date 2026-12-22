@@ -93,6 +93,7 @@ export function Rules({ settings, only }: { settings?: AzSettings; only?: boolea
   const [id, setId] = useState<AzEdition>(settings?.edition ?? "base"), b = BOOK[id], cfg = settings?.edition === id ? settings.config : null, used = (x: Part) => !!cfg && !!x.on?.(cfg);
   const mods = [...b.mods.filter(used), ...b.mods.filter(x => !used(x))];
   return <div className="az-rules">{!only && <div className="az-rtabs" role="tablist">{AZ_EDITIONS.map(e => <button type="button" role="tab" key={e.id} aria-selected={id === e.id} onClick={() => setId(e.id)}>{e.name}</button>)}</div>}
+    <div className="az-banner low" key={id} style={{ backgroundImage: `url(/assets/az/ed-${id}.webp)` }}><b>{AZ_EDITIONS.find(e => e.id === id)!.name}</b></div>
     {mods.filter(used).map(x => <Part key={x.h} x={x} tag />)}{b.play.map(x => <Part key={x.h} x={x} />)}
     {mods.some(x => !used(x)) && <><h2>可选玩法</h2>{mods.filter(x => !used(x)).map(x => <Part key={x.h} x={x} />)}</>}
     <h2>规则书没写清、本站这样定</h2><ul>{b.site.map(x => <li key={x}>{x}</li>)}</ul><p className="az-rnote">每一手限时 2 分钟，超时由系统替你走一步稳妥的。</p></div>;
