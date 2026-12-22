@@ -5,6 +5,7 @@ import type { Ctx } from "./minis2.ts";
 import { layout, rect, view } from "./turn.ts";
 import { SUPPORT, Stage, portraits } from "./stage/stage.ts";
 import { pic, shout } from "./doodle.ts";
+import { cardFace, kindOf } from "./cardart.ts";
 import { brisk, sample, setSound, snd, sound, voice } from "./sound.ts";
 import { frames } from "./stage/frame.ts";
 import { OWNER, dark } from "./stage/pen.ts";
@@ -286,7 +287,7 @@ function start() {
 }
 layout();
 addEventListener("resize", () => { layout(); st?.resize(); if (s) { drawMap(); fit(); } });
-(window as any).T = { sample, sound, horse: horseResult, get s() { return s; }, get busy() { return busy; }, act, botAct, waiting, diceEV, begin, crowd, draw, decide, loop, mini: async (id: MiniId) => { dialog(id, '<div class="arena"></div>'); const a = $("box").querySelector(".arena") as HTMLElement, c: Ctx = { foes: [{ p: 1, name: "紫薯" }, { p: 2, name: "阿柴" }], pt: 80, prize: "汽车", out: {} }; const v = id === "tomb" ? await tomb(a, 12345, [{ name: "阿柴", at: 2 }]) : await PLAY[id]!(a, c); const cv = (x: number) => (["unique", "boxes"].includes(id) ? "选择" + x : show[id](x)); await reveal(id, [0, 1, 2], { 0: v, 1: 2, 2: botMini[id]() }); return [cv(v), Array.from({ length: 4 }, () => cv(botMini[id]())), c.out]; }, setFast: () => setFast(true), get st() { return st; } };
+(window as any).T = { sample, sound, cardFace, kindOf, horse: horseResult, get s() { return s; }, get busy() { return busy; }, act, botAct, waiting, diceEV, begin, crowd, draw, decide, loop, mini: async (id: MiniId) => { dialog(id, '<div class="arena"></div>'); const a = $("box").querySelector(".arena") as HTMLElement, c: Ctx = { foes: [{ p: 1, name: "紫薯" }, { p: 2, name: "阿柴" }], pt: 80, prize: "汽车", out: {} }; const v = id === "tomb" ? await tomb(a, 12345, [{ name: "阿柴", at: 2 }]) : await PLAY[id]!(a, c); const cv = (x: number) => (["unique", "boxes"].includes(id) ? "选择" + x : show[id](x)); await reveal(id, [0, 1, 2], { 0: v, 1: 2, 2: botMini[id]() }); return [cv(v), Array.from({ length: 4 }, () => cv(botMini[id]())), c.out]; }, setFast: () => setFast(true), get st() { return st; } };
 /** 先把招牌字体读进来，再搭舞台；搭不起来就用平面地图。 */
 async function boot() {
   face = portraits(8);
