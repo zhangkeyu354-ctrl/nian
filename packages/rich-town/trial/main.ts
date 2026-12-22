@@ -8,6 +8,7 @@ import { pic, shout } from "./doodle.ts";
 import { brisk, sample, setSound, snd, sound, voice } from "./sound.ts";
 import { frames } from "./stage/frame.ts";
 import { OWNER, dark } from "./stage/pen.ts";
+import { line, type Cue } from "./stage/acting.ts";
 import { KIND } from "./stage/world.ts";
 const $ = (i: string) => document.getElementById(i)!; const C = OWNER, CT = OWNER.map((c) => dark(c, 0.74)), NM = ["你", "紫薯", "阿柴", "闪电", "圆子", "豆包", "海带", "年糕"];
 let s: State, bubble: Record<number, { t: string; mood: string; end: number }> = {}, pos: TileId[] = [], busy = false, fast = false, log: string[] = [], picking: { ok: Set<TileId>; f: (t: TileId) => void; msg: string } | null = null, gen = 0;
@@ -99,7 +100,7 @@ async function playEv(l: Ev[], my: number) {
     if (x.k === "roll") { drawMap(); toast(`${who}掷出 ${x.n} 点`, 700); await wait(520); continue; }
     if (x.k === "round") { log.push(`<b>${t}</b>`); continue; }
     if (x.k === "horse") { await horseResult(x); continue; }
-    if (x.k === "mini") { await miniResult(x); continue; }
+    if (x.k === "mini") { await miniResult(x); await champion(x, my); continue; }
     if (x.k === "bj" && x.p !== 0) { log.push(who + "玩二十一点，" + t); continue; }
     if (x.k === "over") snd("final"); else if (x.k === "lotto" || x.k === "fund" || x.k === "vote") snd("card");
     if (!t) { if (st) await st.cue(x, s); continue; }
@@ -107,9 +108,15 @@ async function playEv(l: Ev[], my: number) {
     const mineEv = x.p === 0 || x.to === 0 || ["news", "auction", "lotto", "broke", "out", "vote", "policy", "fund"].includes(x.k); if (!st || x.k !== "use") toast(line, mineEv ? 1500 : 900); react(x); if (st) await Promise.all([st.cue(x, s), st.sleep(mineEv ? 1000 : 480)]); else await wait(mineEv ? 1150 : 520);
   }
 }
+/** 小游戏赢的人回到棋盘上得意一下；平手就不演。 */
+async function champion(x: Ev, my: number) { const [a, b] = x.rank as number[], sc = x.scores as Record<number, number>; if (my !== gen || sc[a] === sc[b] || s.players[a].out) return; speak(a, line(a, "win"), "good"); if (st) { st.face(a); await st.sleep(300); await st.perform(a, true); await st.sleep(350); } else await wait(700); }
 const speak = (p: number, t: string, mood: string) => { voice(p, t, mood === "bad"); if (st) { st.say(p, t, mood); return; } bubble[p] = { t, mood, end: Date.now() + 2400 }; drawMap(); };
-/** 电脑看到大事会说句话。 */
-function react(x: Ev) { const r = Math.random(); if (x.k === "rent" && (x.n as number) > 1200 && r < 0.5) { if (x.to) speak(x.to as number, ["谢谢老板", "欢迎再来", "今晚吃火锅"][ri(3)], "good"); if (x.p) speak(x.p, ["我的钱啊", "下次绕路走", "记住你了"][ri(3)], "bad"); } else if ((x.k === "jump" || x.k === "wreck") && x.p && r < 0.35) speak(x.p, ["谁干的？", "太过分了", "别得意"][ri(3)], "bad"); else if (x.k === "reach" && x.p && r < 0.5) speak(x.p, "我先到啦", "good"); }
+/** 碰上大事，各人说各人的话。房东的话由他冒出来收租时自己说。 */
+function react(x: Ev) {
+  const chat = (p: number, k: Cue, odds: number, mood = "good") => { if (Math.random() < odds) speak(p, line(p, k), mood); }, n = x.n as number, p = x.p!;
+  if (x.k === "rent") { const o = x.to as number; if (n > 400 && Math.random() < 0.75) { const t = line(o, "rent"); if (st) { st.hostLine = t; setTimeout(() => voice(o, t), fast ? 300 : 700); } else speak(o, t, "good"); } if (n > 1200) chat(p, "pay", 0.7, "bad"); }
+  else if (x.k === "broke" || x.k === "out") chat(p, "broke", 1, "bad"); else if (x.k === "reach") chat(p, "reach", 0.8); else if ((x.k === "jump" || x.k === "wreck") && x.p !== undefined && /医院|监狱|外星|传送|少了/.test(String(x.text))) chat(p, "hurt", 0.4, "bad");
+}
 const setFast = (v: boolean) => { fast = v; if (st) st.speed = v ? 0.42 : 1; };
 const ri = (n: number) => Math.floor(Math.random() * n);
 async function loop() {
