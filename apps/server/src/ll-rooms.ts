@@ -8,8 +8,15 @@ import {editions,eligible,isEdition,validSizes,type Edition} from "../../../pack
 import {premiumApply,premiumNextRound,premiumOwnView,premiumPublicView,premiumSetup,type PremiumMove} from "../../../packages/love-letter/src/premium.ts";
 import {onEngineClose} from "./engine-close.ts";
 import {loveLetterBotMove,premiumBotMove} from "../../../packages/love-letter/src/bot.ts";
-/** 人机出牌前停一下，让真人看清上一张牌。 */
-export const LL_BOT_MS=1_300;
+/** 人机出牌前停一下，等牌桌上的演出放完，让真人看清上一张牌。 */
+export const LL_BOT_MS=1_800;
+/** 猜牌、看牌、比牌、弃牌、换牌的演出更长；一轮刚发牌也要多等。 */
+const LL_SLOW_CARDS=new Set([1,2,3,5,7,12,13,17,18]);
+export function llBotPause(g:NonNullable<LLRoomData["state"]>){
+ const last=g.log.filter(e=>e.kind==="played").at(-1);
+ if(!last)return 2_000+g.seats.length*110;
+ return last.card!==undefined&&LL_SLOW_CARDS.has(last.card)?2_900:LL_BOT_MS;
+}
 /** 轮到的真人离线这么久后由系统代出。 */
 export const LL_OFFLINE_MS=90_000;
 import {partyOwnsRoom,partyOwnsSeat,tokenRoomLifecycle} from "./token-room-lifecycle.ts";
@@ -48,10 +55,10 @@ export class LoveLetterRoom{
   });
  }
  /** 轮到人机（出牌、大臣留牌、豪华版回应）就替它走一步；真人都不在时先停着。 */
- tickBots(now=Date.now(),delay=LL_BOT_MS){
+ tickBots(now=Date.now(),pace?:number){
   const g=this.file.state,seat=this.actingSeat();
   if(!g||seat<0||!this.file.players[seat]?.bot||!this.humansHere()){this.botClock=null;return false;}
-  const key=this.file.match+":"+this.file.version;
+  const key=this.file.match+":"+this.file.version,delay=pace??llBotPause(g);
   if(this.botClock?.key!==key)this.botClock={key,at:now+(g.phase==="chancellor"?Math.min(delay,700):delay)};
   if(now<this.botClock.at)return false;
   this.botClock=null;
