@@ -385,6 +385,10 @@
 .party-shell .party-ek-table-menu{white-space:nowrap;padding-inline:5px;font-size:11px}
 
 /* 自然和弦用普通房玩法控件，只调房间详情里的尺寸，不影响牌桌。 */
+.party-detail-az .az-party { margin: 12px 0; padding: 12px; border-radius: 14px; background: #12355599; min-width: 0; }
+.party-shell .party-detail-az .az-picker button { box-shadow: inset 0 0 0 1px #ffffff1a; }
+.az-party-note, .az-party-err { margin: 10px 0 0; font-size: 14px; color: #ffd9a8; }
+.party-detail-az > .party-cover { max-height: 150px; }
 .party-detail-hm .hm-room-options { margin: 12px 0; }
 .party-shell .party-detail-hm .hm-room-options button { box-shadow: none; }
 .party-shell .party-detail-hm .hm-x-spirit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #ecddb5; }

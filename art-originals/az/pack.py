@@ -13,6 +13,7 @@ def shade(im, n):
     a = im.getchannel("A"); z = Image.new("L", (n, n)); near, far = z.copy(), z.copy()
     near.paste(a, (0, round(n * .022))); far.paste(a, (round(n * .018), round(n * .07)))
     m = ImageChops.lighter(near.filter(ImageFilter.GaussianBlur(n * .012)).point(lambda v: v * .62), far.filter(ImageFilter.GaussianBlur(n * .042)).point(lambda v: v * .5))
+    fade = Image.linear_gradient('L').resize((n, n)).point(lambda v: 255 if v < 224 else max(0, 255 - (v - 224) * 9)); m = ImageChops.multiply(m, fade)   # 影子到图边淡出，不留硬边
     out = Image.new("RGBA", (n, n), (4, 12, 26, 0)); out.putalpha(m); return out
 def sheet(name, ids, cols, n, shadows=()):
     rows = -(-len(ids) // cols); W = Image.new("RGBA", (cols * n, rows * n))
@@ -23,7 +24,7 @@ sheet("base", [f"base{c}@0@{v}" for c in range(7) for v in range(3)] + ["~base0@
 sheet("pav", [f"pav{c}@{a}" for c in range(6) for a in (90, 30, 150)] + [f"~pav0@{a}" for a in (90, 30, 150)], 6, 264)
 sheet("duel", ["duel0", "duel1", "duel2", "duel3", "duel4", "~duel0", "duel6", "duel7"], 4, 232)
 sheet("sin", [f"sin{c}" for c in range(6)] + ["~sin0", "base6@0@1"], 4, 240)
-sheet("gar", [f"gar{c}" for c in range(37)] + ["~gar0"], 8, 216)
+sheet("gar", [f"gar{c}" for c in range(37)] + ["~gar0", "gar37"], 8, 216)
 sheet("gce", [f"gce{c}" for c in range(5)], 5, 216)
 for i in range(6): load(f"plt{i}", 384).save(f"{O}/plate{i}.webp", quality=84, alpha_quality=88, method=6)
 # 板上印的淡色图案：直接用平面图，不带厚度

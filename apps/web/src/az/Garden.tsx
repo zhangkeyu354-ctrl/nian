@@ -44,7 +44,7 @@ export const script: Script<GardenView> = (v, e: any, next, me) => {
 };
 
 const Cell = ({ i }: { i: number }) => <i className="az-gc" style={{ backgroundPosition: `${i * 25}% 0` }} />;
-const Joker = () => <i className="az-jok" />;
+const Joker = () => <Tile t={garTile(38)} />;
 export const SpokeChip = ({ s }: { s: Spoke }) => <span className="az-spk" aria-label={`${s.kind === "color" ? COLOR_NAMES[s.v] : PAT_NAMES[s.v]}每块 ${s.pts} 分`}>{s.kind === "color" ? <i className="az-hexc" style={{ background: INK[s.v] }} /> : <i className="az-hexp"><Tile t={garTile(s.v)} /></i>}<b>{s.pts}</b></span>;
 function Map({ p, w, h, max, pre = "", hot, onCell, ghost, slots, onSlot, attempt }: { p: GardenPlayer; w: number; h: number; max: number; pre?: string; hot?: Set<string>; onCell?: (k: string) => void; ghost?: { cell: string; tile: number }; slots?: number[]; onSlot?: (i: number) => void; attempt?: number }) {
   const spaces = spacesOf(p), feats = featuresOf(p), extra = attempt !== undefined && !p.plates[attempt] ? slotCells(attempt) : [];
@@ -58,10 +58,10 @@ function Map({ p, w, h, max, pre = "", hot, onCell, ghost, slots, onSlot, attemp
       <Cell i={0} />{t !== undefined ? <Tile t={garTile(t)} /> : ghost?.cell === k ? <Tile t={garTile(ghost.tile)} cls="soon" /> : null}</El>; })}</div>;
 }
 /** 扩张板市场里的一块：没翻面时是托盘加 4 块砖，翻面后是能拿走的扩张板 */
-const SPOT = [[-.74, -.44], [.26, -.44], [-.26, .42], [.74, .42]];
+const SPOT = [[], [[0, 0]], [[-.5, 0], [.5, 0]], [[-.5, -.43], [.5, -.43], [0, .43]], [[-.74, -.44], [.26, -.44], [-.26, .42], [.74, .42]]];
 function Tray({ d, i, u, state, onPick, can }: { d: Display; i: number; u: number; state: (h: number, i: number) => string; onPick: (h: number, i: number) => void; can: boolean }) {
   if (d.up) return <button type="button" className={"az-tray up7" + state(d.id, i)} style={{ fontSize: u * .82, width: u * 2.8, height: u * 2.4 }} disabled={!can} onClick={() => onPick(d.id, i)} data-k={"d" + i} aria-label={`扩张板：${NAME(d.id)}`}><span className="az-flower">{range(7).map(j => { const [x, y] = j ? pos(slotCells(0)[j - 1]).map((a, z) => a - pos(SLOTS[0].join())[z]) : [0, 0]; return <span key={j} className="az-hx" style={{ left: x - .5 + "em", top: y - .5 + "em", zIndex: Math.round(y * 2) + 3 }}>{j === 5 ? <Tile t={garTile(d.id)} /> : <Cell i={j ? 0 : 4} />}</span>; })}</span></button>;
-  return <div className="az-tray" style={{ fontSize: u, width: u * 2.8, height: u * 2.4 }}>{d.tiles.map((h, j) => <button type="button" key={h + "-" + occ(d.tiles.slice(0, j), h)} className={"az-pick" + state(h, i)} disabled={!can} style={{ left: `calc(50% + ${SPOT[j % 4][0]}em)`, top: `calc(48% + ${SPOT[j % 4][1]}em)`, "--j": j } as React.CSSProperties} onClick={() => onPick(h, i)} aria-label={NAME(h)}><Tile t={garTile(h)} k={`d${i}-${h}`} /></button>)}</div>;
+  return <div className="az-tray" style={{ fontSize: u, width: u * 2.8, height: u * 2.4 }}>{d.tiles.map((h, j) => <button type="button" key={h + "-" + occ(d.tiles.slice(0, j), h)} className={"az-pick" + state(h, i)} disabled={!can} style={{ left: `calc(50% + ${SPOT[Math.min(4, d.tiles.length)][j % 4][0]}em)`, top: `calc(48% + ${SPOT[Math.min(4, d.tiles.length)][j % 4][1]}em)`, "--j": j } as React.CSSProperties} onClick={() => onPick(h, i)} aria-label={NAME(h)}><Tile t={garTile(h)} k={`d${i}-${h}`} /></button>)}</div>;
 }
 const Store = ({ p, size, pre = "", sel, marks, onPick, off }: { p: GardenPlayer; size: number; pre?: string; sel?: { h: number; exp: boolean } | null; marks?: { tiles: number[]; exps: number[] }; onPick?: (h: number, exp: boolean) => void; off?: boolean }) => {
   const tiles = [...p.tiles].sort((a, b) => a - b), seen: Record<number, number> = {}, used: Record<number, number> = {};
