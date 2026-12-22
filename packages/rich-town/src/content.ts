@@ -3,66 +3,74 @@ export type CardId = "remote" | "moto" | "car" | "turtle" | "swap" | "block" | "
   | "rob" | "tax" | "even" | "frame" | "shield" | "send" | "invite" | "red" | "black"
   | "turn" | "stay" | "angel" | "devil" | "missile" | "doll" | "warp" | "blame" | "mirror" | "ally" | "remodel" | "pardon" | "hammer" | "bounty" | "sleep" | "house" | "copy" | "undo" | "trap" | "guest" | "gift" | "coupon" | "truck";
 export type Target = "none" | "player" | "steps" | "own" | "foe" | "near" | "street" | "company" | "land" | "anyone" | "warp" | /** 自己现在站着的这块地 */ "here";
-export interface CardDef { id: CardId; name: string; cost: number; target: Target; text: string; hostile?: boolean; /** 匿名：不公布是谁用的，被害人可以猜 */ anon?: boolean; /** 留在手里，到时候会自动用或弹出来问 */ keep?: boolean }
+export interface CardDef { id: CardId; name: string; cost: number; target: Target; text: string; hostile?: boolean; /** 匿名：不公布是谁用的，被害人可以猜 */ anon?: boolean; /** 留在手里，到时候会自动用或弹出来问 */ keep?: boolean; /** 不卖，只能在礼物箱里捡到，或者当百货老板白拿 */ found?: boolean; /** 不卖，只有自己的研究所能造 */ lab?: boolean }
 export const CARDS: CardDef[] = [
-  { id: "remote", name: "遥控骰子", cost: 45, target: "steps", text: "这回合不掷骰，自己定走 1 到 6 步" },
-  { id: "moto", name: "机车", cost: 40, target: "none", text: "骑上以后每回合可以掷 1 到 2 颗骰子，进医院时会报废" },
-  { id: "car", name: "汽车", cost: 70, target: "none", text: "开上以后每回合可以掷 1 到 3 颗骰子，进医院时会报废" },
-  { id: "turtle", name: "乌龟卡", cost: 35, target: "player", hostile: true, text: "让一名对手下回合只能走 1 步" },
+  { id: "remote", name: "遥控骰子", cost: 45, found: true, target: "steps", text: "这回合不掷骰，自己定走 1 到 6 步" },
+  { id: "moto", name: "机车", cost: 40, target: "none", found: true, text: "骑上以后每回合可以掷 1 到 2 颗骰子，进医院时会报废" },
+  { id: "car", name: "汽车", cost: 70, target: "none", found: true, text: "开上以后每回合可以掷 1 到 3 颗骰子，进医院时会报废" },
+  { id: "turtle", name: "乌龟卡", cost: 70, target: "player", hostile: true, text: "让一名对手接下来 3 回合都只能走 1 步" },
   { id: "swap", name: "换位卡", cost: 45, target: "player", hostile: true, text: "和一名玩家交换位置" },
-  { id: "block", name: "路障", cost: 20, target: "near", text: "放在前方 10 格以内，下一个经过的人必须停下" },
-  { id: "mine", name: "地雷", cost: 35, target: "near", text: "放在前方 10 格以内，下一个经过的人送医院，停 3 回合" },
-  { id: "bomb", name: "定时炸弹", cost: 40, target: "player", hostile: true, text: "塞给一名对手，走满 15 步爆炸，住院 3 回合；碰到别人就传给他" },
-  { id: "free", name: "免租卡", cost: 40, target: "none", keep: true, text: "付租时使用，这次不用付" },
-  { id: "buy", name: "购地卡", cost: 80, target: "none", keep: true, text: "踩到别人的地时使用，按现值强行买下" },
+  { id: "block", name: "路障", cost: 20, found: true, target: "near", text: "放在前方 10 格以内，下一个经过的人必须停下" },
+  { id: "mine", name: "地雷", cost: 35, found: true, target: "near", text: "放在前方 10 格以内，下一个经过的人送医院，停 3 回合" },
+  { id: "bomb", name: "定时炸弹", cost: 40, found: true, target: "player", hostile: true, text: "塞给一名对手，走满 15 步爆炸，住院 5 回合；碰到别人就传给他" },
+  { id: "free", name: "免租卡", cost: 25, target: "none", keep: true, text: "付租时使用，这次不用付" },
+  { id: "buy", name: "购地卡", cost: 35, target: "none", keep: true, text: "踩到别人的地时使用，按现值强行买下" },
   { id: "build", name: "建屋卡", cost: 75, target: "own", text: "自己任意一块地免费加盖一层" },
-  { id: "wreck", name: "拆屋卡", cost: 50, target: "foe", hostile: true, text: "拆掉别人一块地的一层楼" },
-  { id: "monster", name: "怪兽卡", cost: 85, target: "foe", hostile: true, text: "踩掉别人一块地的两层楼" },
-  { id: "trade", name: "换地卡", cost: 65, target: "land", hostile: true, text: "用自己一块地换别人一块地，地价最多差 500，楼一起换" },
-  { id: "raise", name: "涨价卡", cost: 40, target: "street", text: "一条街的租金加五成，持续 3 轮" },
-  { id: "seal", name: "查封卡", cost: 40, target: "street", hostile: true, text: "一条街不能收租，持续 2 轮" },
-  { id: "rob", name: "抢夺卡", cost: 40, target: "player", hostile: true, text: "随机抢走一名对手的一张道具" },
-  { id: "tax", name: "查税卡", cost: 45, target: "player", hostile: true, anon: true, text: "不公布是谁用的。一名对手交出两成现金，进奖金池" },
-  { id: "even", name: "均富卡", cost: 80, target: "none", text: "所有人的现金加在一起，每人平分" },
-  { id: "frame", name: "陷害卡", cost: 60, target: "player", hostile: true, anon: true, text: "把一名对手送进监狱，停 5 回合。不公布是谁干的" },
+  { id: "wreck", name: "拆屋卡", cost: 15, target: "foe", hostile: true, text: "拆掉别人一块地的一层楼" },
+  { id: "monster", name: "怪兽卡", cost: 60, target: "foe", hostile: true, text: "踩掉别人一块地的两层楼" },
+  { id: "trade", name: "换地卡", cost: 25, target: "land", hostile: true, text: "用自己一块地换别人一块地，地价最多差 500，楼一起换" },
+  { id: "raise", name: "涨价卡", cost: 35, target: "street", text: "一条街的租金加五成，持续 3 轮" },
+  { id: "seal", name: "查封卡", cost: 35, target: "street", hostile: true, text: "一条街不能收租，持续 2 轮" },
+  { id: "rob", name: "抢夺卡", cost: 25, target: "player", hostile: true, text: "随机抢走一名对手的一张道具" },
+  { id: "tax", name: "查税卡", cost: 35, target: "player", hostile: true, text: "一名对手交出两成现金，归你" },
+  { id: "even", name: "均富卡", cost: 200, target: "none", text: "所有人的现金加在一起，每人平分" },
+  { id: "frame", name: "陷害卡", cost: 20, target: "player", hostile: true, anon: true, text: "把一名对手送进监狱，停 5 回合。不公布是谁干的" },
   { id: "shield", name: "护身符", cost: 40, target: "none", keep: true, text: "别人对你用道具时，可以拿出来挡掉" },
-  { id: "send", name: "送神卡", cost: 35, target: "player", hostile: true, text: "把自己身上的坏神仙或炸弹转给别人" },
-  { id: "invite", name: "请神卡", cost: 40, target: "none", text: "随机请来一位好神仙" },
-  { id: "red", name: "红卡", cost: 30, target: "company", text: "一家公司股价涨 12%" },
-  { id: "black", name: "黑卡", cost: 30, target: "company", text: "一家公司股价跌 12%" },
-  { id: "turn", name: "转向卡", cost: 35, target: "anyone", hostile: true, text: "自己或对手下一次倒着走" },
-  { id: "stay", name: "停留卡", cost: 45, target: "anyone", hostile: true, text: "自己马上在原地再停一次；对手则是下回合不能动，在原地再停一次" },
-  { id: "angel", name: "天使卡", cost: 100, target: "street", text: "一条街上每块地都加盖一层，别人的也会加" },
+  { id: "send", name: "送神卡", cost: 10, target: "player", hostile: true, text: "把自己身上的坏神仙或炸弹转给别人" },
+  { id: "invite", name: "请神卡", cost: 15, target: "none", text: "把路上离你最近的神仙请来附身，好的坏的都可能" },
+  { id: "red", name: "红卡", cost: 50, target: "company", text: "一家公司股价涨 20%" },
+  { id: "black", name: "黑卡", cost: 50, target: "company", text: "一家公司股价跌 20%" },
+  { id: "turn", name: "转向卡", cost: 20, target: "anyone", hostile: true, text: "自己或对手下一次倒着走" },
+  { id: "stay", name: "停留卡", cost: 20, target: "anyone", hostile: true, text: "自己马上在原地再停一次；对手则是下回合不能动，在原地再停一次" },
+  { id: "angel", name: "天使卡", cost: 160, target: "street", text: "一条街上每块地都加盖一层，别人的也会加" },
   { id: "devil", name: "恶魔卡", cost: 80, target: "street", text: "一条街上每块地都少一层，自己的也会少" },
-  { id: "missile", name: "飞弹", cost: 85, target: "near", text: "炸前方 10 格以内的一格和前后各一格：楼少一层，人送医院停 3 回合" },
-  { id: "doll", name: "机器娃娃", cost: 25, target: "none", text: "清掉前方 10 格的路障、地雷和怪人，顺便拆掉自己身上的炸弹" },
-  { id: "warp", name: "传送机", cost: 70, target: "warp", hostile: true, text: "把自己或对手送到指定的格子，不触发那一格" },
-  { id: "blame", name: "嫁祸卡", cost: 50, target: "none", keep: true, text: "别人对你用道具时，转给另一个人承受" },
+  { id: "missile", name: "飞弹", cost: 120, found: true, target: "near", text: "炸前方 10 格以内的一格和前后各一格：楼少一层，人送医院停 5 回合" },
+  { id: "doll", name: "机器娃娃", cost: 25, found: true, target: "none", text: "清掉前方 10 格的路障、地雷和怪人，顺便拆掉自己身上的炸弹" },
+  { id: "warp", name: "传送机", cost: 70, lab: true, target: "warp", hostile: true, text: "把自己或对手送到指定的格子，不触发那一格" },
+  { id: "blame", name: "嫁祸卡", cost: 40, target: "none", keep: true, text: "别人对你用道具时，转给另一个人承受" },
   { id: "mirror", name: "反弹镜", cost: 55, target: "none", keep: true, text: "别人对你用道具时，弹回他自己身上" },
-  { id: "ally", name: "同盟卡", cost: 45, target: "player", text: "和一名对手结盟 3 轮，互相不收租" },
-  { id: "remodel", name: "改建卡", cost: 40, target: "here", hostile: true, text: "用在脚下这块地。自己的楼改成连锁店，连锁店改回一层楼，大建筑换一种；别人的商场和酒店改成不收钱的公园" },
-  { id: "pardon", name: "免罪卡", cost: 35, target: "none", keep: true, text: "要被送进医院或监狱时，自动抵消一次" },
-  { id: "hammer", name: "拍卖卡", cost: 70, target: "here", hostile: true, text: "站在别人有楼的地上时使用，把这块地拍卖掉，钱归你；没人买就变成无主的地" },
+  { id: "ally", name: "同盟卡", cost: 40, target: "player", text: "和一名对手结盟 7 轮，互相不收租" },
+  { id: "remodel", name: "改建卡", cost: 15, target: "here", hostile: true, text: "用在脚下这块地。自己的楼改成连锁店，连锁店改回一层楼，大建筑换一种；别人的商场和酒店改成不收钱的公园" },
+  { id: "pardon", name: "免罪卡", cost: 25, target: "none", keep: true, text: "要被送进医院或监狱时，自动抵消一次" },
+  { id: "hammer", name: "拍卖卡", cost: 20, target: "here", hostile: true, text: "站在别人有楼的地上时使用，把这块地拍卖掉，钱归你；没人买就变成无主的地" },
   { id: "bounty", name: "悬赏令", cost: 25, target: "player", text: "自己出 500 元悬赏一名对手。别人先用道具坑到他，或收到他的租，就拿走赏金" },
-  { id: "sleep", name: "梦游卡", cost: 50, target: "player", hostile: true, text: "对手下回合自动乱走，不能买地和加盖" },
-  { id: "house", name: "换屋卡", cost: 65, target: "land", hostile: true, text: "自己一块地和别人一块地的楼互换，地不换，层数最多差 2" },
+  { id: "sleep", name: "梦游卡", cost: 60, target: "player", hostile: true, text: "对手下回合自动乱走，不能买地和加盖" },
+  { id: "house", name: "换屋卡", cost: 20, target: "land", hostile: true, text: "自己一块地和别人一块地的楼互换，地不换，层数最多差 2" },
   { id: "copy", name: "复制卡", cost: 30, target: "player", text: "随机复制一名对手手里的一张道具" },
   { id: "undo", name: "后悔药", cost: 45, target: "none", text: "取消自己最近一件坏事：罚款、付租、被查税最多退 1200 元，或补回被拆的一层楼" },
   { id: "trap", name: "过路费陷阱", cost: 40, target: "none", text: "你下一次收租多收五成" },
   { id: "guest", name: "房东体验卡", cost: 55, target: "foe", hostile: true, text: "别人一块有楼的地，2 轮内租金归你" },
   { id: "gift", name: "全民发钱", cost: 30, target: "none", text: "每人拿 300 元，你拿 600 元" },
   { id: "coupon", name: "折扣卡", cost: 35, target: "none", text: "下一次买地或加盖打七折" },
-  { id: "truck", name: "工程车", cost: 85, target: "none", text: "3 回合内，路过别人的地就拆一层，每回合最多拆 2 块" },
+  { id: "truck", name: "工程车", cost: 85, lab: true, target: "none", text: "3 回合内，路过别人的地就拆一层，每回合最多拆 2 块" },
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<CardId, CardDef>;
+
+/** 路上礼物箱里的东西，照《大富翁4》：都是能放、能骑的道具，不会开出卡片。 */
+export const TOOLS: CardId[] = ["remote", "moto", "car", "block", "mine", "bomb", "doll", "missile"];
+/** 会随机发到手里、也会摆在店里的。 */
+export const SALE = CARDS.filter((c) => !c.found && !c.lab);
+/** 黑市什么都敢卖，就是没有车。 */
+export const BLACK = CARDS.filter((c) => c.id !== "car" && c.id !== "moto");
+export const LAB: CardId[] = CARDS.filter((c) => c.lab).map((c) => c.id);
 
 export type GodId = "cai" | "cai2" | "fu" | "fu2" | "tian" | "tu" | "mo" | "qiong" | "qiong2" | "shuai" | "shuai2";
 /** 照《大富翁4》：跟 7 天，走的时候变成 turn 那一位，落在路上别的地方。 */
 export const GODS: { id: GodId; name: string; good: boolean; turn?: GodId; text: string }[] = [
   { id: "cai", name: "小财神", good: true, turn: "cai2", text: "来时向每人收一点钱，付租和公司收费只付一半" },
   { id: "cai2", name: "大财神", good: true, turn: "cai", text: "来时送一笔钱，付租和公司收费全免" },
-  { id: "fu", name: "小福神", good: true, turn: "fu2", text: "来时送一张道具，盖楼时免费多盖一层" },
-  { id: "fu2", name: "大福神", good: true, turn: "fu", text: "来时送两张道具，盖楼时免费多盖一层" },
+  { id: "fu", name: "小福神", good: true, turn: "fu2", text: "来时送一张道具，买地只付一半，盖楼时免费多盖一层" },
+  { id: "fu2", name: "大福神", good: true, turn: "fu", text: "来时送两张道具，买地不用钱，盖楼时免费多盖一层" },
   { id: "tian", name: "天使", good: true, turn: "mo", text: "停在谁的地上，那里就免费加盖一层，别人的也会加" },
   { id: "tu", name: "土地公", good: true, text: "停在别人的地上，那块地直接归你，不用付钱" },
   { id: "mo", name: "恶魔", good: false, turn: "tian", text: "停在谁的地上，那里就少一层，自己的也会少" },
@@ -87,16 +95,25 @@ export const PET = Object.fromEntries(PETS.map((g) => [g.id, g])) as Record<PetI
 export type NpcId = "beggar" | "thief" | "alien";
 export const NPCS: { id: NpcId; name: string; text: string }[] = [
   { id: "beggar", name: "乞丐", text: "碰到就给他 100 元，他还你 10 点券" },
-  { id: "thief", name: "小偷", text: "碰到就被偷一张道具，没道具就偷 200 元" },
+  { id: "thief", name: "扒手", text: "碰到就被偷一张道具，没道具就偷 200 元" },
   { id: "alien", name: "外星人", text: "碰到就被带到随便一格放下" },
 ];
+/** 四大恶人，照《大富翁4》：路过医院或监狱时花点券保出来，替你走一圈，再回到原来的地方。home 是关在哪儿。 */
+export type CrookId = "sneak" | "robber" | "thug" | "spy";
+export const CROOKS: { id: CrookId; name: string; home: "jail" | "hosp"; text: string }[] = [
+  { id: "sneak", name: "小偷", home: "jail", text: "碰到对手就偷走他一半点券，路上的点券、宝箱、礼物、路障和地雷都捡回来给你" },
+  { id: "robber", name: "强盗", home: "jail", text: "经过银行时，把每个对手的存款抢走三成给你；碰到对手就抢一张道具" },
+  { id: "thug", name: "流氓", home: "hosp", text: "停在对手的地上，就让地主损失一半地价，这笔钱你拿不到" },
+  { id: "spy", name: "间谍", home: "hosp", text: "停在对手的地上，把那块地收过的租金拿给你；停在公司，把还没分的利润拿给你" },
+];
+export const CROOK = Object.fromEntries(CROOKS.map((g) => [g.id, g])) as Record<CrookId, (typeof CROOKS)[number]>;
 export const NPC = Object.fromEntries(NPCS.map((g) => [g.id, g])) as Record<NpcId, (typeof NPCS)[number]>;
 /** 任务板：接一个，几回合内做完拿奖。key 对应玩家统计。 */
 export const TASKS: { id: string; text: string; key: string; n: number; turns: number; cash: number; pt: number }[] = [
   { id: "buy", text: "买下 2 块地", key: "bought", n: 2, turns: 10, cash: 600, pt: 20 }, { id: "build", text: "加盖 1 层楼", key: "built", n: 1, turns: 10, cash: 500, pt: 20 },
-  { id: "card", text: "用掉 3 张道具", key: "cards", n: 3, turns: 10, cash: 500, pt: 25 }, { id: "mini", text: "赢 1 场小游戏", key: "miniWin", n: 1, turns: 12, cash: 700, pt: 20 },
-  { id: "dest", text: "到达 1 次目的地", key: "destHit", n: 1, turns: 12, cash: 600, pt: 20 }, { id: "coin", text: "路上捡满 40 点券", key: "ptRoad", n: 40, turns: 10, cash: 600, pt: 0 },
-  { id: "rent", text: "收到 3 次租", key: "rentGot", n: 3, turns: 10, cash: 500, pt: 20 }, { id: "bank", text: "回 1 次银行", key: "laps", n: 1, turns: 10, cash: 400, pt: 15 },
+  { id: "card", text: "用掉 3 张道具", key: "cards", n: 3, turns: 10, cash: 500, pt: 25 }, { id: "mini", text: "赢 1 场小游戏", key: "miniWin", n: 1, turns: 12, cash: 500, pt: 20 },
+  { id: "dest", text: "到达 1 次目的地", key: "destHit", n: 1, turns: 12, cash: 600, pt: 20 }, { id: "coin", text: "路上捡满 25 点券", key: "ptRoad", n: 25, turns: 10, cash: 600, pt: 0 },
+  { id: "rent", text: "收到 2 次租", key: "rentGot", n: 2, turns: 10, cash: 700, pt: 20 }, { id: "bank", text: "回 1 次银行", key: "laps", n: 1, turns: 10, cash: 200, pt: 10 },
 ];
 /** 开局发的秘密任务，结束时完成的人加 GOAL_CASH 元。 */
 export const GOALS: { id: string; text: string }[] = [
@@ -175,9 +192,9 @@ export const FIRMS: { kind: string; text: string }[] = [
 export type BigType = "mall" | "hotel" | "gas" | "lab" | "park";
 export const BIGS: { id: BigType; name: string; text: string }[] = [
   { id: "mall", name: "商场", text: "停下才付，半价租再转盘乘 1 到 3 倍" },
-  { id: "hotel", name: "酒店", text: "停下付全额租，租金最高" },
+  { id: "hotel", name: "酒店", text: "停下要住 1 到 3 晚，每晚付半价租，住完才能走" },
   { id: "gas", name: "加油站", text: "按对手这回合走的步数收，每步每层 90 元" },
-  { id: "lab", name: "研究所", text: "你每次经过银行，每两层拿一张道具；停下付三成租" },
+  { id: "lab", name: "研究所", text: "你每次经过银行，每两层造出一件工程车或传送机；停下付三成租" },
   { id: "park", name: "公园", text: "谁来都不收钱，只有改建卡能改出来" },
 ];
 export const BIG = Object.fromEntries(BIGS.map((b) => [b.id, b])) as Record<BigType, (typeof BIGS)[number]>;

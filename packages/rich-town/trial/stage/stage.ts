@@ -21,7 +21,7 @@ const BRIGHT = ["#ff5b4a", "#ffc52e", "#3f8efc", "#3fb96b", "#ff86b8"];
 
 export class Stage {
   r: T.WebGLRenderer; scene = new T.Scene(); cam = new T.PerspectiveCamera(36, 1, 0.5, 420); world: World | null = null; mapId = -1; speed = 1; time = 0;
-  pawns: Pawn[] = []; private dyn = new T.Group(); private houses: Record<TileId, House> = {}; private marks: Record<TileId, { key: string; l: Card[] }> = {}; private roadKey = ""; private roadG = new T.Group();
+  pawns: Pawn[] = []; private dyn = new T.Group(); private houses: Record<TileId, House> = {}; private marks: Record<TileId, { key: string; l: Card[] }> = {}; private roadKey = ""; /** 走在外面的恶人，脚下的圈是保他的人的颜色 */ private crooks: Record<string, { card: Card; ring: Card; tile: TileId }> = {}; private roadG = new T.Group();
   private tw: { t: number; d: number; f: (k: number) => void; ok: () => void }[] = [];
   private shot: Shot = { at: V(), el: EL, dist: 40 }; private c = { at: V(), el: EL, dist: 40 }; user: View | null = null; private lead = V(); private pad = { t: 0, b: 0, r: 0 }; private padNow = { t: 0, b: 0, r: 0 };
   private bits: { m: Card; v: T.Vector3; life: number; max: number; g: number; s: number }[] = []; private bitI = 0; private dice: Card[] = []; private hint = new T.Group(); private hints: { t: TileId; at: T.Vector3 }[] = [];
@@ -45,7 +45,7 @@ export class Stage {
 
   /* ---------- 开局 ---------- */
   private setWorld(map: number) { if (this.mapId === map) return false; if (this.world) this.scene.remove(this.world.group); this.world = buildWorld(map); this.scene.add(this.world.group); this.mapId = map; return true; }
-  private wipe() { for (const t in this.houses) this.clearLot(t); for (const c of [...this.dyn.children]) (c as Card).free ? (c as Card).free() : this.dyn.remove(c); this.houses = {}; this.marks = {}; this.pawns = []; this.roadKey = ""; this.roadG.clear(); this.hint.clear(); this.hints = []; this.tags.innerHTML = ""; }
+  private wipe() { for (const t in this.houses) this.clearLot(t); for (const c of [...this.dyn.children]) (c as Card).free ? (c as Card).free() : this.dyn.remove(c); this.houses = {}; this.marks = {}; this.crooks = {}; this.pawns = []; this.roadKey = ""; this.roadG.clear(); this.hint.clear(); this.hints = []; this.tags.innerHTML = ""; }
   load(s: State) {
     this.setWorld(s.map); this.tw.forEach((x) => x.ok()); this.tw = []; this.wipe(); this.user = null; this.dice.forEach((d) => (d.visible = false));
     this.pawns = s.players.map((P, i) => { const card = new Card(this.body(i, "a"), KC), r = new Card(cut("ring" + i, () => ring(i)), KC); this.dyn.add(r, card); const tag = document.createElement("div"); tag.className = "tag3"; tag.style.setProperty("--c", OWNER[i]); this.tags.append(tag); return { p: V(), card, ring: r, who: i, tile: P.pos, pose: "", until: 0, sq: 1, size: 1, tag, petKey: "", moving: false, gone: !!P.out }; });
@@ -63,7 +63,7 @@ export class Stage {
   sync(s: State, only?: TileId) {
     const M = mapOf(s); for (const t of only ? [only] : M.tiles) { if (TILES[t].price) this.syncLot(s, t); this.syncMark(s, t); } if (only) return;
     const rk = JSON.stringify([s.closed && [s.closed.at, s.closed.to], s.cut && [s.cut.at, s.cut.to]]); if (rk !== this.roadKey) { this.roadKey = rk; this.roadG.clear(); if (s.closed) { const a = this.node(s.closed.at).p, b = this.node(s.closed.to).p, m = this.art("stop"); m.at((a.x + b.x) / 2, 0, (a.z + b.z) / 2); this.roadG.add(m); } if (s.cut) this.roadG.add(this.lane(this.node(s.cut.at).p, this.node(s.cut.to).p)); }
-    s.players.forEach((P, i) => { const q = this.pawns[i]; if (!q) return; q.gone = !!P.out; const key = P.god ? `g${P.god.id}` : P.pet ? `p${P.pet.id}` : ""; if (key !== q.petKey) { q.petKey = key; q.pet?.free(); q.pet = undefined; if (key) { q.pet = this.art(P.god ? looks(P.god.id) : P.pet!.id, P.god ? (P.god.id.endsWith("2") ? 0.76 : 0.6) : 0.78); q.pet.position.copy(q.p); this.dyn.add(q.pet); } } if (!q.moving && q.tile !== P.pos) q.tile = P.pos; }); this.arrange();
+    s.players.forEach((P, i) => { const q = this.pawns[i]; if (!q) return; q.gone = !!P.out; const key = P.god ? `g${P.god.id}` : P.pet ? `p${P.pet.id}` : ""; if (key !== q.petKey) { q.petKey = key; q.pet?.free(); q.pet = undefined; if (key) { q.pet = this.art(P.god ? looks(P.god.id) : P.pet!.id, P.god ? (P.god.id.endsWith("2") ? 0.76 : 0.6) : 0.78); q.pet.position.copy(q.p); this.dyn.add(q.pet); } } if (!q.moving && q.tile !== P.pos) q.tile = P.pos; }); this.arrange(); this.syncCrooks(s);
   }
   /** 临时开通的近道：细一点的虚线路。 */
   private lane(a: T.Vector3, b: T.Vector3) { seed(9); const f = new Flat(), d = V(b.x - a.x, 0, b.z - a.z), l = d.length(); d.normalize(); const n: Pt = [-d.z, d.x], q = (t: number, w: number): Pt => [(a.x + d.x * t + n[0] * w) / K, (a.z + d.z * t + n[1] * w) / K], p = wob(L(q(1.35, -0.7), q(l - 1.35, -0.7), q(l - 1.35, 0.7), q(1.35, 0.7)), 2); f.fill(p, PAPER).dash(p, 7, INK, 26, 15); for (let t = 2.2; t < l - 1.8; t += 1.6) f.ink(S([q(t, -0.25), q(t + 0.35, 0), q(t, 0.25)], false, 6), 6, "#d3cbbb"); return f.mesh(12); }
@@ -76,13 +76,20 @@ export class Stage {
     if (q && (q.mort || s.seal[street] || s.raise[street])) { const b = this.art(q.mort || s.seal[street] ? "stop" : "up", 0.95); b.at(l.c.x + l.w * 0.78, 0, l.c.z + l.h * 0.95); this.dyn.add(b); h.badge = b; }
     this.houses[t] = h; if (grow) void this.tween(480, (k) => { const v = Math.max(0.06, back(k)); m.size(2 - Math.min(1.5, v) * 1 > 1.3 ? 1.3 : 2 - Math.min(1.5, v), v); }).then(() => m.size(1, 1));
   }
+  private syncCrooks(s: State) {
+    for (const id in this.crooks) if (!s.crooks.some((c) => c.id === id)) { const c = this.crooks[id]; c.card.free(); c.ring.free(); delete this.crooks[id]; }
+    for (const c of s.crooks) { const o = (this.crooks[c.id] ??= (() => { const card = this.art(c.id, 0.9), g = new Card(cut("ring" + c.by, () => ring(c.by)), KC * 0.85); this.dyn.add(g, card); return { card, ring: g, tile: c.pos }; })()); o.tile = c.pos; this.putCrook(o, this.spotOf(c.pos)); }
+  }
+  /** 恶人站在格子靠后一点，不挡住玩家。 */
+  private spotOf(t: TileId) { const n = this.node(t).p; return V(n.x + 0.75, 0, n.z - 0.5); }
+  private putCrook(o: { card: Card; ring: Card }, v: T.Vector3) { o.card.at(v.x, 0, v.z); o.card.position.y = v.y; o.ring.at(v.x, 0, v.z - 0.02); }
   /** 走过之后，这一格上被捡走、撞掉的东西马上消失。 */
   touch(s: State, t: TileId) { this.syncMark(s, t); }
   /** 开始页：慢慢平移着看地图。 */
   title(map: number) { if (this.setWorld(map)) { this.wipe(); } this.user = null; this.unmark(); const w = this.world!; this.go({ at: () => V(w.center.x + Math.sin(this.time * 0.08) * w.size[0] * 0.28, 0, w.center.z - 2), el: 0.74, dist: 40, k: 1.5 }); }
   private syncMark(s: State, t: TileId) {
-    const key: string = s.blocks[t] ?? s.gods[t] ?? s.npcs[t] ?? s.pets[t] ?? (s.chests.includes(t) ? "chest" : s.coins[t] ? "coin" : ""), full = key + (s.dest === t ? "|dest" : ""), old = this.marks[t]; if ((old?.key ?? "") === full) return; old?.l.forEach((m) => m.free()); delete this.marks[t]; if (!full) return;
-    const n = this.node(t).p, l: Card[] = []; if (key) { const m = this.art(looks(key), key === "coin" ? 0.95 : s.gods[t]?.endsWith("2") ? 0.98 : s.gods[t] || s.npcs[t] ? 0.8 : 0.95); m.at(n.x, 0, n.z + 0.15); m.name = key === "coin" ? "coin" : s.gods[t] || s.pets[t] === "ghost" ? "bob" : ""; l.push(m); } if (s.dest === t) { const f = this.art("flag", 1.15); f.at(n.x - 1.15, 0, n.z - 0.55); l.push(f); } l.forEach((m) => this.dyn.add(m)); this.marks[t] = { key: full, l };
+    const key: string = s.blocks[t] ?? s.gods[t] ?? s.npcs[t] ?? s.pets[t] ?? (s.chests.includes(t) ? "chest" : s.gifts.includes(t) ? "gift" : s.coins[t] ? "coin" : ""), full = key + (s.dest === t ? "|dest" : ""), old = this.marks[t]; if ((old?.key ?? "") === full) return; old?.l.forEach((m) => m.free()); delete this.marks[t]; if (!full) return;
+    const n = this.node(t).p, l: Card[] = []; if (key) { const m = this.art(looks(key), key === "coin" ? 0.95 : key === "chest" ? 1.15 : s.gods[t]?.endsWith("2") ? 0.98 : s.gods[t] || s.npcs[t] ? 0.8 : 0.95); m.at(n.x, 0, n.z + 0.15); m.name = key === "coin" ? "coin" : s.gods[t] || s.pets[t] === "ghost" ? "bob" : ""; l.push(m); } if (s.dest === t) { const f = this.art("flag", 1.15); f.at(n.x - 1.15, 0, n.z - 0.55); l.push(f); } l.forEach((m) => this.dyn.add(m)); this.marks[t] = { key: full, l };
   }
 
   /* ---------- 镜头 ---------- */
@@ -198,6 +205,11 @@ export class Stage {
       case "god": case "pet": { const good = x.k === "pet" || GOD[x.god as keyof typeof GOD]?.good !== false; this.face(p!); await this.sleep(260); await this.aura(p!, good); return; }
       case "npc": this.face(p!); await this.slump(p!); return;
       case "task": case "bounty": this.face(p!); this.burst(top(), ["#ffc52e", PAPER, "#3fb96b"], 14, 5, 8, 1); if (n) this.float(p!, `+${money(n)}`); await this.cheer(p!); return;
+      case "chest": this.face(p!); this.float(p!, `+${n} 点券`); this.burst(top(), ["#ffc52e", "#ffe39a", PAPER], 26, 8, 12, 1.3); await this.cheer(p!, 3); return;
+      case "hire": { this.look(t!); this.syncCrooks(s); await this.sleep(420); const c = this.crooks[x.id as string]; if (c) { const v = this.spotOf(c.tile); this.puffs(v, 5, 1.4); await this.tween(520, (k) => { v.y = Math.abs(Math.sin(k * Math.PI * 2)) * 0.8; this.putCrook(c, v); }); } return; }
+      case "prowl": { const c = this.crooks[x.id as string], path = x.path as TileId[]; if (!c || !path.length) return; this.look(path[Math.floor(path.length / 2)]); await this.sleep(260); for (const h of path) { const a = this.spotOf(c.tile), b = this.spotOf(h), v = V(); c.tile = h; await this.tween(170, (k) => { v.lerpVectors(a, b, k); v.y = Math.sin(k * Math.PI) * 0.42; this.putCrook(c, v); }); this.touch(s, h); } return; }
+      case "loot": { const c = this.crooks[x.id as string], o = x.to as number; if (!c) return; const v = this.spotOf(c.tile); this.look(c.tile); await this.sleep(300); this.burst(V(v.x, 1.8, v.z), ["#ffc52e", PAPER], 12, 5, 8, 0.9); if (n) this.float(V(v.x, 3, v.z), `+${money(n)}`); if (o !== p && !this.pawns[o]?.moving) this.act(o, "sad", 1.2); await this.sleep(620); return; }
+      case "bye": { const c = this.crooks[x.id as string]; if (c) { this.puffs(this.spotOf(c.tile), 6, 1.5); c.card.visible = c.ring.visible = false; } await this.sleep(300); return; }
       case "fate": case "chance": this.face(p!); await this.sleep(700); return;
       case "broke": this.face(p!); await this.slump(p!); return;
       case "out": this.face(p!); await this.slump(p!); this.act(p!, "sad", 2); this.puffs(q!.p, 6, 1.4); await this.tween(700, (k) => { q!.p.y = k * 5; q!.size = Math.max(0.02, 1 - k); }); q!.gone = true; q!.size = 1; q!.p.y = 0; return;
