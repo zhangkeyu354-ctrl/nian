@@ -1,8 +1,10 @@
 /** 花砖物语（基础版和它的全部模块）牌桌 */
 import React, { useEffect, useState } from "react";
-import { FIRST, FLOOR, JOKER, canDouble, colorBlock, colOf, factoryBlock, floorCosts, layCols, lineFull, lockAt, neighbours, type BaseAction, type BasePlayer, type BaseView, type FactoryKind } from "../../../../packages/shared/src/az/base.ts";
+import { FIRST, FLOOR, JOKER, canDouble, colorBlock, colOf, endBonus, factoryBlock, floorCosts, layCols, lineFull, lockAt, neighbours, type BaseAction, type BasePlayer, type BaseView, type FactoryKind } from "../../../../packages/shared/src/az/base.ts";
 import { Hint, Pile, Plate, range, ring, sum, useBox, useDrag, type Edition, type MainProps } from "./kit.tsx";
 import { Tile, baseTile } from "./Tile.tsx";
+import type { Fx } from "./fx.ts";
+import type { Art } from "./Mosaic.tsx";
 import type { Move, Script } from "./stage.ts";
 
 const NAME = ["蓝", "黄", "红", "黑", "青白", "百搭"];
@@ -10,6 +12,7 @@ const KIND: Record<Exclude<FactoryKind, "">, [string, string]> = {
   plus: ["＋1", "这块工厂多放 1 块砖"], pull: ["吸", "开轮时从左右两边各吸来一块指定颜色"], stay: ["留", "拿完以后，剩下的砖留在这里，不去中央"], split: ["分", "剩下的砖由你分给左边或右边的工厂"],
   guard: ["挡", "拿这里的人把工厂带走，这一轮替你挡掉第一块掉下的砖"], rainbow: ["彩", "一次把每种颜色各拿一块，分别放到不同的行"], big: ["大", "放 6 块砖，等别的工厂都拿空才能动"],
 };
+const INK = ["#4f8ff0", "#ffc23c", "#ff6a55", "#5fd0dc", "#8fe0f2"];
 const clone = <T,>(x: T): T => structuredClone(x);
 const cnt = (a: number[], c: number) => a.filter(t => t === c).length;
 /** 先手标记不占挡砖的名额 */
@@ -43,8 +46,11 @@ export const script: Script<BaseView> = (v, e: any, next, me) => {
   if (e.k === "laying") { w.step = "lay"; return { view: w, toast: "这一轮的砖拿完了，开始贴墙", wait: 650 }; }
   if (e.k === "lay") {
     p.wall[e.row][e.col] = e.tile; p.lines[e.row] = { c: null, n: 0, j: 0 }; p.score += e.pts; if (e.x2) w.doubles[v.players[e.seat].lines[e.row].c!] = false;
-    const base = mine ? "" : `o${e.seat}-`;
-    return { view: w, moves: mine ? [{ tile: baseTile(e.tile, e.row + e.col), from: `l${e.row}-${e.row}`, to: `w${e.row}-${e.col}`, ms: 520 }] : [], shine: [`${base}w${e.row}-${e.col}`, ...e.cells.map(([r, c]: number[]) => `${base}w${r}-${c}`)], gain: [{ at: `${base}w${e.row}-${e.col}`, text: `+${e.pts}` }], sound: e.full ? "big" : "score", wait: mine ? 520 : 420 };
+    const base = mine ? "" : `o${e.seat}-`, fx: Fx[] = [], b = endBonus(w.config.wall), five = range(25).filter(i => p.wall[Math.floor(i / 5)][i % 5] === e.tile);
+    if (mine && e.full) fx.push({ kind: "band", keys: range(5).map(c => `w${e.row}-${c}`), text: `横行连满，终局 +${b.row}` });
+    if (mine && p.wall.every(row => row[e.col] !== null)) fx.push({ kind: "band", keys: range(5).map(r => `w${r}-${e.col}`), text: `竖列贴满，终局 +${b.col}` });
+    if (mine && e.tile < 5 && five.length === 5) fx.push({ kind: "bloom", keys: five.map(i => `w${Math.floor(i / 5)}-${i % 5}`), from: `w${e.row}-${e.col}`, colors: [INK[e.tile], "#ffe6ae"], text: `五块${NAME[e.tile]}砖集齐，终局 +${b.set}` });
+    return { view: w, moves: mine ? [{ tile: baseTile(e.tile, e.row + e.col), from: `l${e.row}-${e.row}`, to: `w${e.row}-${e.col}`, ms: 520 }] : [], shine: [`${base}w${e.row}-${e.col}`, ...e.cells.map(([r, c]: number[]) => `${base}w${r}-${c}`)], gain: [{ at: `${base}w${e.row}-${e.col}`, text: `+${e.pts}` }], sound: e.full ? "big" : "score", wait: mine ? 520 : 420, fx };
   }
   if (e.k === "drop") { const l = p.lines[e.row]; p.lines[e.row] = { c: null, n: 0, j: 0 }; for (let i = 0; i < l.n; i++) spill(p, l.c!); for (let i = 0; i < l.j; i++) spill(p, JOKER); return { view: w, toast: mine ? `第 ${e.row + 1} 行没有位置能贴，砖掉到地板线` : undefined, sound: "bad", wait: 500 }; }
   if (e.k === "floor") { p.floor = []; p.guard = null; p.score += e.pts; return { view: w, gain: e.pts ? [{ at: mine ? "score" : `o${e.seat}`, text: `−${-e.pts}`, bad: true }] : [], sound: "bad", wait: 420 }; }
@@ -64,6 +70,7 @@ function Mini({ v, seat }: { v: BaseView; seat: number }) {
   const p = v.players[seat];
   return <span className="az-mini-wall">{p.wall.map((row, r) => row.map((t, c) => <s key={r + "-" + c} data-k={`o${seat}-w${r}-${c}`} className={t === null ? "" : "on"} style={v.config.wall === "color" && t === null ? { "--p": `var(--c${(c - r + 5) % 5})` } as React.CSSProperties : undefined}>{t !== null && <Tile t={baseTile(t, r + c)} />}</s>))}</span>;
 }
+const Aside = ({ v, seat }: { v: BaseView; seat: number }) => <span className="az-aside rows">{v.players[seat].lines.map((l, r) => <span key={r}>{range(r + 1).reverse().map(j => { const t = j < l.n ? l.c : j < l.n + l.j ? JOKER : null; return <s key={j}>{t !== null && <Tile t={baseTile(t, j + r)} />}</s>; })}</span>)}</span>;
 const Row = ({ p, r, ghost = 0, color = 0, pre }: { p: BasePlayer; r: number; ghost?: number; color?: number; pre: string }) => { const l = p.lines[r]; return <>{range(r + 1).reverse().map(j => {
   const t = j < l.n ? l.c : j < l.n + l.j ? JOKER : null, soon = t === null && j < l.n + l.j + ghost;
   return <span key={j} className="az-slot" data-k={`${pre}l${r}-${j}`}>{t !== null ? <Tile t={baseTile(t, j + r)} /> : soon ? <Tile t={baseTile(color, j)} cls="soon" /> : null}</span>; })}</>; };
@@ -111,8 +118,8 @@ function Main({ v, seat, can, play, idle, dealing, say }: MainProps<BaseView>) {
     const why = from >= 0 ? factoryBlock(v, from) : null; if (why) return say(why);
     setAsk(null); setSplit(null); setMulti({}); setSel(s => (s && s.from === from && s.color === color && !("ontouchstart" in window && over) ? s : { from, color }));
   };
-  const side = box.w > box.h * 1.12, bw = side ? Math.min(box.w * .5, 700) : box.w, c = Math.max(24, Math.min(side ? 64 : box.w > 700 ? 72 : 46, (bw - 43) / 10.05, side ? (box.h - 66) / 6.05 : (box.h * .5 - 52) / 6));
-  const nF = v.factories.length, big = Math.min(box.w, box.h) > 600, m = Math.min(big ? 72 : side ? 58 : 46, field.w * .118, field.h * .15), g = ring(nF, field.w, field.h, Math.min(field.w * (nF > 7 ? .275 : nF > 5 ? .31 : .33), field.h * .33, big ? 230 : side ? 205 : 136), () => [m * 3.6, m * 2.5]);
+  const side = box.w > box.h * 1.12, bw = side ? Math.min(box.w * .54, 900) : box.w, c = Math.max(24, Math.min(side ? 82 : box.w > 700 ? 72 : 46, (bw - 43) / 10.05, side ? (box.h - 66) / 6.05 : (box.h * .5 - 52) / 6));
+  const nF = v.factories.length, big = Math.min(box.w, box.h) > 600, m = Math.min(big ? 78 : side ? 64 : 50, field.w * .128, field.h * .15), g = ring(nF, field.w, field.h, Math.min(field.w * .36, field.h * .36, big ? 250 : side ? 215 : 150), () => [m * 3.6, m * 2.5], m * 1.75);
   const cols = laying && p.row < 5 ? { r: p.row, list: layCols(v, p, p.row) } : undefined, dbl = laying && canDouble(v, p, p.row), kinds = [...new Set(v.center)].sort();
   let hint: React.ReactNode = idle, tone: "warn" | "go" | undefined = can ? "go" : undefined;
   if (ask !== null) { const t = test(ask)!; tone = "warn"; hint = <><span>会掉 {t.over} 块，扣 {t.cost} 分</span><button type="button" className="az-btn sm main" onClick={() => put(ask, true)}>就这样放</button><button type="button" className="az-btn sm" onClick={() => setAsk(null)}>换一行</button></>; }
@@ -126,7 +133,7 @@ function Main({ v, seat, can, play, idle, dealing, say }: MainProps<BaseView>) {
         <div className={"az-quad n" + f.tiles.length}>{f.tiles.map((t, j) => <button type="button" key={j} className={"az-pick" + (sel ? sel.from === i && (rainbow || t === sel.color || (withJ && t === JOKER)) ? " up" : " dim" : "")} style={{ "--j": j } as React.CSSProperties} aria-label={`工厂里的${NAME[t]}砖`} disabled={!taking} onPointerDown={e => taking && grab(e, { sprite: baseTile(t, j), n: f.kind === "rainbow" ? 1 : cnt(f.tiles, t), size: c * 1.15 }, pick(i, t))} onKeyDown={e => (e.key === "Enter" || e.key === " ") && pick(i, t)()}><Tile t={baseTile(t, i + j)} k={`f${i}-${j}`} /></button>)}</div>
         {f.kind && <button type="button" className="az-badge" onClick={() => setInfo(info === i ? null : i)} aria-label={KIND[f.kind][1]}>{f.kind === "pull" ? <><i style={{ background: `var(--c${f.color})` }} />吸</> : KIND[f.kind][0]}</button>}
       </Plate>)}
-      <div className="az-center" style={g.ring ? { width: m * 3.7 } : { top: "auto", bottom: 0, transform: "translateX(-50%)", width: field.w }}>{v.centerFirst && <span className="az-first" data-k="m-1"><Tile t={baseTile(FIRST)} /></span>}
+      <div className="az-center" style={{ top: g.cy, width: g.cw || m * 3.7 }}>{v.centerFirst && <span className="az-first" data-k="m-1"><Tile t={baseTile(FIRST)} /></span>}
         {kinds.map(t => <button type="button" key={t} className={"az-pick" + (sel ? sel.from < 0 && (sel.color === t || (withJ && t === JOKER)) ? " up" : " dim" : "")} disabled={!taking} aria-label={`中央的${NAME[t]}砖 ${cnt(v.center, t)} 块`} onPointerDown={e => taking && grab(e, { sprite: baseTile(t), n: cnt(v.center, t), size: c * 1.15 }, pick(-1, t))} onKeyDown={e => (e.key === "Enter" || e.key === " ") && pick(-1, t)()}><Pile t={baseTile(t, t)} n={cnt(v.center, t)} k={`m${t}`} /></button>)}</div>
       {info !== null && v.factories[info]?.kind && <button type="button" className="az-tip" onClick={() => setInfo(null)}>{KIND[v.factories[info].kind as "plus"][1]}</button>}
       {v.config.double && <div className="az-doubles" aria-label="还能用的翻倍色标">{v.doubles.map((on, i) => <i key={i} className={on ? "" : "off"} style={{ background: `var(--c${i})` }}>×2</i>)}</div>}</>}
@@ -142,8 +149,13 @@ function Main({ v, seat, can, play, idle, dealing, say }: MainProps<BaseView>) {
   </div>;
 }
 void colOf;
+function art(v: BaseView, seat: number): Art {
+  const { wall } = v.players[seat], kind = v.config.wall, s = 1.035, xy = (i: number) => ({ x: (i % 5 + .5) * s, y: (Math.floor(i / 5) + .5) * s });
+  return { w: 5 * s, h: 5 * s + .06, beds: range(25).map(i => { const r = Math.floor(i / 5), c = i % 5, print = kind === "color" ? (c - r + 5) % 5 : lockAt(kind, r, c); return { ...xy(i), size: .97, fill: "#e2d3b0", ...(print === undefined ? {} : { img: "base-print" as const, i: print }) }; }),
+    tiles: wall.flat().flatMap((t, i) => t === null ? [] : [{ t: baseTile(t, i), ...xy(i) }]) };
+}
 export const Base: Edition<BaseView> = {
-  Main, Mini, Board, script, material: "tile",
+  Main, Mini, Aside, Board, art, script, material: "tile",
   note: (v, i) => { const p = v.players[i]; return p.floor.length ? `掉 ${p.floor.length}` : ""; },
   log: (e: any, name) => {
     const w = name(e.seat);

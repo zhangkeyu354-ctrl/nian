@@ -3,9 +3,11 @@ import React, { useEffect, useState } from "react";
 import { ANY, BROKEN, ORNAMENT, WINDOW_POINTS, canBack, patternOf, sinFinal, slotsFor, stripChoices, type SinAction, type SinPlayer, type SinView } from "../../../../packages/shared/src/az/sintra.ts";
 import { Hint, Pools, Sheet, range, sourceKeys, sum, useBox, useDrag, type Edition, type MainProps, type PoolSel } from "./kit.tsx";
 import { Tile, sinTile } from "./Tile.tsx";
+import type { Fx } from "./fx.ts";
+import type { Art } from "./Mosaic.tsx";
 import type { Move, Script } from "./stage.ts";
 
-const NAME = ["橙", "粉", "蓝", "黄", "白"];
+const NAME = ["橙", "粉", "蓝", "黄", "白"], LIGHT = ["#ff9a2e", "#ff4f9e", "#36b4f2", "#ffe04a", "#f2fbff"];
 const clone = <T,>(x: T): T => structuredClone(x), cnt = (a: number[], c: number) => a.filter(t => t === c).length;
 
 export const script: Script<SinView> = (v, e: any, next, me) => {
@@ -26,9 +28,11 @@ export const script: Script<SinView> = (v, e: any, next, me) => {
   if (e.k === "crash") { p.score += e.pts; p.broken = 0; p.lost += 18; return { view: w, gain: [{ at: to("score"), text: "−" + -e.pts, bad: true }], sound: "bad", wait: 600, toast: mine ? "碎满 9 块，扣 18 分，重新数起" : undefined }; }
   if (e.k === "back") { p.glazier = e.to; return { view: w, wait: 420, sound: "tap" }; }
   if (e.k === "window") {
-    const win = p.windows[e.col], from = Math.max(0, win.fill.lastIndexOf(e.color)); win.panes.push(e.color); win.fill = Array(5).fill(null); if (e.second) win.strip = null; else win.side = 1 - win.side; p.score += e.pts + e.bonus; w.keep = null;
+    const win = p.windows[e.col], from = Math.max(0, win.fill.lastIndexOf(e.color)); win.panes.push(e.color);
+    const fx: Fx[] = mine ? [{ kind: "shaft", keys: range(5).map(i => `g${e.col}-${i}`), colors: win.fill.map(t => LIGHT[t ?? e.color]), tiles: win.fill.map(t => sinTile(t ?? e.color)), text: e.bonus ? `花窗装满 +${e.pts}，${NAME[w.bonus[w.round - 1]]}玻璃 +${e.bonus}` : `花窗装满 +${e.pts}` }] : [];
+    win.fill = Array(5).fill(null); if (e.second) win.strip = null; else win.side = 1 - win.side; p.score += e.pts + e.bonus; w.keep = null;
     const pane = `p${e.col}-${win.panes.length - 1}`;
-    return { view: w, moves: mine ? [{ tile: sinTile(e.color), from: `g${e.col}-${from}`, to: pane, ms: 560 }] : [], shine: (e.lit as number[]).flatMap(c => p.windows[c].panes.map((_, i) => `p${c}-${i}`)), gain: [{ at: to(pane), text: `+${e.pts + e.bonus}` }], sound: "big", wait: 520, ...(mine && e.bonus ? { toast: `花窗 ${e.pts} 分，${NAME[w.bonus[w.round - 1]]}玻璃再加 ${e.bonus} 分` } : {}) };
+    return { view: w, moves: mine ? [{ tile: sinTile(e.color), from: `g${e.col}-${from}`, to: pane, ms: 560 }] : [], shine: (e.lit as number[]).flatMap(c => p.windows[c].panes.map((_, i) => `p${c}-${i}`)), gain: [{ at: to(pane), text: `+${e.pts + e.bonus}` }], sound: "big", wait: 520, fx };
   }
   return null;
 };
@@ -60,7 +64,7 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<SinView>) 
   const n = sel ? cnt(poolOf(sel.from), sel.color) : 0, choice = sel ? stripChoices(p, sel.color) : null, first = !!sel && sel.from < 0 && v.centerFirst, brk = (k: number) => sum(range(k).map(i => BROKEN[Math.min(9, p.broken + i + 1)] - BROKEN[Math.min(9, p.broken + i)]));
   const put = (col: number, sure = false) => { if (!sel) return; const lost = n - (col < 0 ? 0 : slotsFor(p, col, sel.color).length); if (!sure && lost >= 2) return setAsk(col); act({ t: "take", ...sel, col }); };
   const { grab, over } = useDrag(k => { if (k?.startsWith("line")) put(+k.slice(4)); });
-  const side = box.w > box.h * 1.12, c = Math.max(26, Math.min(side ? 66 : box.w > 700 ? 76 : 46, ((side ? Math.min(box.w * .52, 700) : box.w) - 38) / 8, side ? (box.h - 132) / 6.75 : (box.h * .54 - 116) / 6.75)), big = Math.min(box.w, box.h) > 600, m = Math.min(big ? 70 : side ? 56 : 42, field.w * .11, field.h * .15);
+  const side = box.w > box.h * 1.12, c = Math.max(26, Math.min(side ? 88 : box.w > 700 ? 76 : 46, ((side ? Math.min(box.w * .54, 800) : box.w) - 38) / 8, side ? (box.h - 132) / 6.75 : (box.h * .54 - 116) / 6.75)), big = Math.min(box.w, box.h) > 600, m = Math.min(big ? 78 : side ? 64 : 50, field.w * .128, field.h * .15);
   let hint: React.ReactNode = idle, tone: "warn" | "go" | undefined = can ? "go" : undefined;
   if (ask !== null) { const lost = n - (ask < 0 ? 0 : slotsFor(p, ask, sel!.color).length) + (first ? 1 : 0); tone = "warn"; hint = <><span>会碎 {lost} 块，终局多扣 {brk(lost)} 分</span><button type="button" className="az-btn sm main" onClick={() => put(ask, true)}>就这样放</button><button type="button" className="az-btn sm" onClick={() => setAsk(null)}>换一条</button></>; }
   else if (can && v.keep) hint = <><span>哪块留在宫殿窗上？</span>{v.keep.colors.map(t => <button type="button" key={t} className="az-stk" aria-label={`留${NAME[t]}玻璃`} onClick={() => act({ t: "keep", color: t })}><Tile t={sinTile(t)} /></button>)}</>;
@@ -69,7 +73,7 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<SinView>) 
   else if (back) hint = <><span>玻璃匠回到最左边，这一手就用掉</span><button type="button" className="az-btn sm main" onClick={() => act({ t: "back" })}>回去</button><button type="button" className="az-btn sm" onClick={() => setBack(false)}>不回</button></>;
   else if (taking) hint = <><span>轮到你，拿一种颜色</span>{canBack(p) && <button type="button" className="az-btn sm" onClick={() => setBack(true)}>工匠回最左</button>}</>;
   return <div className={"az-main" + (side ? " side" : "")} ref={ref} style={{ "--c": c + "px" } as React.CSSProperties} onClick={e => { if (sel && !(e.target as HTMLElement).closest("button,[data-drop]")) clear(); }}>
-    <div className="az-field" ref={area}>{field.w > 0 && <Pools box={field} plates={v.factories} center={v.center} first={v.centerFirst} firstTile={sinTile(-1)} sprite={sinTile} unit={.375} max={Math.min(field.w * (v.factories.length > 7 ? .275 : .33), field.h * .33, big ? 230 : side ? 205 : 136)} m={m} core={[m * 3.8, m * 2.6]} kind={3} round={v.round} dealing={dealing} can={taking} name={t => NAME[t] + "玻璃"}
+    <div className="az-field" ref={area}>{field.w > 0 && <Pools box={field} plates={v.factories} center={v.center} first={v.centerFirst} firstTile={sinTile(-1)} sprite={sinTile} unit={.375} max={Math.min(field.w * .36, field.h * .36, big ? 250 : side ? 215 : 150)} m={m} core={[m * 3.8, m * 2.6]} kind={3} round={v.round} dealing={dealing} can={taking} name={t => NAME[t] + "玻璃"}
       arrange={j => ({ x: j % 2 ? .53 : -.53, y: j > 1 ? .53 : -.53 })} state={(f, t) => !sel ? "" : sel.from === f && sel.color === t ? " up" : " dim"}
       grab={(e, from, color) => { const pick = () => { setAsk(null); setBack(false); setSel({ from, color }); }; if (e) grab(e, { sprite: sinTile(color), n: cnt(poolOf(from), color), size: c * 1.1 }, pick); else pick(); }} />}</div>
     <div className="az-low"><Hint tone={tone}>{hint}</Hint><div className={"az-me az-sin-me" + (can ? " live" : "")}><Head v={v} p={p}><button type="button" className="az-info" onClick={() => setInfo(true)}>计分</button></Head>
@@ -77,8 +81,14 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<SinView>) 
     {info && <Sheet title="加分与终局" onClose={() => setInfo(false)}><Info v={v} names={names} /></Sheet>}</div>;
 }
 
+/** 宫殿的八扇窗，排成两层；装上的玻璃透着光 */
+function art(v: SinView, seat: number): Art {
+  const p = v.players[seat], w = 2.5, h = 2.75, at = (c: number) => ({ x: (c % 4 + .5) * w, y: (Math.floor(c / 4)) * h + .1 }), arch = "M-1.17 2.42V1.1A1.17 1.08 0 011.17 1.1V2.42Z", half = (i: number) => i ? "M.05 1.2V.16C.62.2 1.02.62 1.05 1.2Z" : "M-.05 1.2V.16C-.62.2-1.02.62-1.05 1.2Z";
+  return { w: 4 * w, h: 2 * h - .1, beds: range(8).flatMap(c => [{ ...at(c), path: arch, fill: "#8f7b5a", line: "#e9d3a2", flat: true }, { ...at(c), path: "M-1.08 2.36V1.1A1.08 1 0 011.08 1.1V2.36Z", fill: "#1c2a38" }, ...[0, 1].map(i => { const t = p.windows[c].panes[i]; return { ...at(c), path: half(i), fill: t === undefined ? "#33475a" : LIGHT[t], alpha: t === undefined ? 1 : .92, line: "#4c4f55", flat: t !== undefined }; }), ...[0, 1].map(i => ({ x: at(c).x + (i ? .53 : -.53), y: at(c).y + 1.78, size: 1, fill: "#33475a" }))]),
+    tiles: range(8).flatMap(c => p.windows[c].panes.map((t, i) => ({ t: sinTile(t), x: at(c).x + (i ? .53 : -.53), y: at(c).y + 1.78 }))) };
+}
 export const Sintra: Edition<SinView> = {
-  Main, Mini, Board, script, material: "glass",
+  Main, Mini, Board, art, script, material: "glass",
   note: (v, i) => { const p = v.players[i]; return p.broken ? `碎 ${p.broken}` : `窗 ${sum(p.windows.map(w => w.panes.length))}`; },
   log: (e: any, name) => {
     const w = name(e.seat);

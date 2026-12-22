@@ -26,11 +26,11 @@ def reset(bright=False, dx=0):
     def area(loc, size, power, col, sy=None):
         l = bpy.data.lights.new("a", "AREA"); l.energy = power; l.size = size; l.color = col
         if sy: l.shape = "RECTANGLE"; l.size_y = sy
-        o = bpy.data.objects.new("a", l); o.location = loc; o.rotation_euler = (-Vector(loc)).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(o)
-    # 左上一扇四格窗：釉面上映出窗影；大柔光给体积，右侧和前方弱补光
-    for i in (-1, 1):
-        for j in (-1, 1): area((-1.5 + dx + i * .30, 4.0 + j * .24, 4.6 + j * -.2), .5, 34, (1, .97, .9))
-    area((-4.2, 1.6, 5.0), 2.6, 190, (1, .94, .84)); area((4.5, .5, 3.4), 2.2, 55, (.75, .87, 1)); area((-1, -5.5, 2.4), 3.4, 46, (1, .93, .84), .9)
+        o = bpy.data.objects.new("a", l); o.location = loc; o.rotation_euler = (-Vector(loc)).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(o); return o
+    # 左上一扇大窗的斜光给体积，宽而柔的高光；右侧冷补光很弱，暗面才压得住分量
+    area((-3.0 + dx, 3.2, 3.6), 1.9, 290, (1, .93, .82)); area((-1.2 + dx, 5.4, 3.2), 1.6, 60, (1, .96, .9))
+    sheen = area((-1.42 + dx, 3.15, 5.4), 2.3, 84, (1, .97, .92)); sheen.visible_diffuse = False   # 只映在釉面上的一片柔光：釉有起伏，光才断断续续
+    area((4.5, .5, 3.2), 2.4, 30, (.66, .80, 1)); area((-1, -5.5, 2.4), 3.4, 120, (1, .90, .78), .9)
     me = bpy.data.meshes.new("g"); me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); g = bpy.data.objects.new("g", me); s.collection.objects.link(g)
     g.visible_camera = False; gm = bpy.data.materials.new("g"); gm.use_nodes = True; gb = gm.node_tree.nodes["Principled BSDF"]
     gb.inputs["Base Color"].default_value = (.86, .85, .82, 1) if bright else (.10, .13, .19, 1); gb.inputs["Roughness"].default_value = .8
@@ -41,7 +41,7 @@ def reset(bright=False, dx=0):
 def outline(kind, n=10):
     """返回圆角多边形的 (圆心, 起止角)，或圆"""
     if kind in ("disc", "plate"): return None, .5
-    if kind == "sq": P, r = [(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)], .115
+    if kind == "sq": P, r = [(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)], .066
     if kind == "glass": P, r = [(-.48, -.48), (.48, -.48), (.48, .48), (-.48, .48)], .07
     if kind == "rh": P, r = [(-.866, 0), (0, -.5), (.866, 0), (0, .5)], .055
     if kind in ("hex", "cell"): P, r = [(math.cos(math.radians(a)) * .5774, math.sin(math.radians(a)) * .5774) for a in range(-90, 270, 60)], .055
@@ -101,36 +101,89 @@ def tile(kind, H, bevel, pillow, dimple=False, seed=0):
     for p in me.polygons: p.use_smooth = True
     o = bpy.data.objects.new("t", me); bpy.context.scene.collection.objects.link(o); return o
 
-GLASS = {"sin0": (1, .80, .10), "sin1": (.98, .42, .80), "sin2": (.35, .86, .985), "sin3": (1, .965, .30), "sin4": (.95, .975, .985), "sin5": (.97, .97, .97)}   # 玻璃透光色：吸收系数是指数，0.8 已经很浓
+# 玻璃：最深处和透光最亮处的颜色
+GLASS = {k: (tuple(((int(a[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)) + (1,), tuple(((int(z[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)) + (1,)) for k, (a, z) in {
+    "sin0": ("#c23a06", "#ffa034"), "sin1": ("#9c0a50", "#ff5fa8"), "sin2": ("#0a4f8f", "#38b8ec"), "sin3": ("#c78a06", "#ffe558"), "sin4": ("#9fb6bd", "#fbffff"), "sin5": ("#b9b9b9", "#ffffff")}.items()}
 def lin(h): return tuple((lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4)(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5))
 def body(id): t = open(f"{src}/{id}.svg").read(); i = t.index('height="200" fill="') + 19; return t[i:i + 7]
 
-def material(id, glass=False, seed=0):
-    m = bpy.data.materials.new("m"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
-    if glass:
-        c = GLASS[id]; b.inputs["Base Color"].default_value = (1, 1, 1, 1); b.inputs["Transmission Weight"].default_value = 1
-        b.inputs["Roughness"].default_value = .03; b.inputs["IOR"].default_value = 1.47
-        va = nt.nodes.new("ShaderNodeVolumeAbsorption"); va.inputs[0].default_value = (*c, 1); va.inputs[1].default_value = 7.5 if id not in ("sin4", "sin5") else 3
-        nt.links.new(va.outputs[0], nt.nodes["Material Output"].inputs["Volume"]); return m
-    t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(f"{src}/{id}.png"); nt.links.new(t.outputs[0], b.inputs["Base Color"])
+def material(id, glass=False, seed=0, H=.36):
+    """手工瓷砖：下半截露出陶胎，釉面有起伏和浓淡，凹处积釉更深，棱角釉薄透出胎色"""
+    m = bpy.data.materials.new("m"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; L = nt.links.new
+    def N(kind, **inp):
+        n = nt.nodes.new("ShaderNode" + kind)
+        for k, v in inp.items(): n.inputs[k.replace("_", " ")].default_value = v
+        return n
+    def M(op, x, y=0.0, clamp=False):
+        n = nt.nodes.new("ShaderNodeMath"); n.operation = op; n.use_clamp = clamp
+        for i, v in enumerate((x, y)):
+            if hasattr(v, "links"): L(v, n.inputs[i])
+            else: n.inputs[i].default_value = v
+        return n.outputs[0]
+    def ramp(v, a, z): n = nt.nodes.new("ShaderNodeMapRange"); n.interpolation_type = "SMOOTHSTEP"; L(v, n.inputs[0]); n.inputs[1].default_value = a; n.inputs[2].default_value = z; return n.outputs[0]
+    def mix(f, x, y, mode="MIX"):
+        n = nt.nodes.new("ShaderNodeMix"); n.data_type = "RGBA"; n.blend_type = mode
+        for i, v in ((0, f), (6, x), (7, y)):
+            if hasattr(v, "links"): L(v, n.inputs[i])
+            else: n.inputs[i].default_value = v
+        return n.outputs[2]
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sh = nt.nodes.new("ShaderNodeVectorMath"); sh.inputs[1].default_value = (seed * 3.7 + 1, seed * 1.9, 0); L(tc.outputs["Object"], sh.inputs[0]); P = sh.outputs[0]
+    def noise_(scale, detail=2.0, rough=.5): n = N("TexNoise", Scale=scale, Detail=detail, Roughness=rough); L(P, n.inputs["Vector"]); return n.outputs[0]
+    big, fine = noise_(2.6), noise_(9, 3)
+    if glass:   # 手工厚玻璃嵌在铅框里：颜色有流纹，光像从背后透过来，面上有锤打的起伏
+        dk, br = GLASS[id]; sp = nt.nodes.new("ShaderNodeSeparateXYZ"); L(tc.outputs["Object"], sp.inputs[0]); X, Y, Z = sp.outputs
+        d = M("MAXIMUM", M("ABSOLUTE", X), M("ABSOLUTE", Y)); lead = ramp(d, .408, .418)
+        wp = nt.nodes.new("ShaderNodeVectorMath"); wp.operation = "MULTIPLY"; wp.inputs[1].default_value = (1.0, 2.6, 1); L(P, wp.inputs[0])
+        st = N("TexNoise", Scale=2.1, Detail=3, Distortion=1.6); L(wp.outputs[0], st.inputs["Vector"]); streak = ramp(st.outputs[0], .22, .78)
+        lit = M("ADD", M("MULTIPLY", streak, .42), M("ADD", .44, M("MULTIPLY", M("SUBTRACT", X, Y), .42)), True)
+        inner = ramp(d, .31, .41)   # 靠铅框的一圈更暗，玻璃才显厚
+        c = mix(lit, dk, br); c = mix(M("MULTIPLY", inner, .55), c, mix(1.0, c, (.35, .33, .38, 1), "MULTIPLY"))
+        metal = mix(ramp(noise_(11, 3), .3, .7), (.20, .205, .22, 1), (.38, .38, .39, 1))
+        L(mix(lead, mix(1.0, c, (.5, .5, .5, 1), "MULTIPLY"), metal), b.inputs["Base Color"]); L(M("MULTIPLY", lead, .75), b.inputs["Metallic"])
+        L(c, b.inputs["Emission Color"]); L(M("MULTIPLY", M("SUBTRACT", 1.0, lead), .78), b.inputs["Emission Strength"])
+        L(M("ADD", .15, M("MULTIPLY", lead, .27)), b.inputs["Roughness"])
+        b.inputs["Specular IOR Level"].default_value = .36
+        vo = N("TexVoronoi", Scale=7.5); vo.feature = "SMOOTH_F1"; L(P, vo.inputs["Vector"])
+        came = M("MULTIPLY", M("SINE", M("MULTIPLY", ramp(d, .405, .485), math.pi)), 1.0)   # 铅条鼓起来的圆边
+        bp = N("Bump", Strength=.5, Distance=.03); L(M("ADD", M("ADD", M("MULTIPLY", vo.outputs["Distance"], .45), M("MULTIPLY", big, .8)), M("ADD", M("MULTIPLY", came, 1.6), M("MULTIPLY", fine, .1))), bp.inputs["Height"]); L(bp.outputs[0], b.inputs["Normal"])
+        return m
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(f"{src}/{id}.png")
     h = nt.nodes.new("ShaderNodeTexImage"); h.image = bpy.data.images.load(f"{src}/{id}.b.png"); h.image.colorspace_settings.name = "Non-Color"
     plain = 'viewBox="-100 -100 200 200"><rect x="-100" y="-100" width="200" height="200" fill="' + body(id) + '"/></svg>' in open(f"{src}/{id}.svg").read()
-    bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = .55 if plain else .25; bp.inputs["Distance"].default_value = .02
-    nt.links.new(h.outputs[0], bp.inputs["Height"]); nt.links.new(bp.outputs[0], b.inputs["Normal"])
-    b.inputs["Roughness"].default_value = .34; b.inputs["Coat Weight"].default_value = 1; b.inputs["Coat Roughness"].default_value = .06; b.inputs["Coat IOR"].default_value = 1.55
-    b.inputs["Subsurface Weight"].default_value = 0
+    z = nt.nodes.new("ShaderNodeSeparateXYZ"); L(tc.outputs["Object"], z.inputs[0]); z = z.outputs[2]
+    relief = h.outputs[0]; low = M("SUBTRACT", 1.0, relief)
+    # 釉色：大块浓淡 + 凹处积釉 + 往下流的釉更浓
+    col = mix(1.0, t.outputs[0], mix(ramp(big, .3, .72), (.84, .82, .84, 1), (1.10, 1.09, 1.06, 1)), "MULTIPLY")
+    col = mix(M("MULTIPLY", low, .55 if plain else .30, True), col, mix(1.0, col, (.34, .32, .36, 1), "MULTIPLY"))
+    # 烧出来的小铁点和针孔：很少、很小
+    vo = N("TexVoronoi", Scale=15.0); L(P, vo.inputs["Vector"]); rare = ramp(noise_(5.3), .56, .66); speck = M("MULTIPLY", M("SUBTRACT", 1.0, ramp(vo.outputs["Distance"], .05, .13)), rare)
+    grit = noise_(38, 4, .65)
+    col = mix(M("MULTIPLY", speck, .5), col, (.10, .06, .04, 1))
+    # 棱角：釉薄，透出暖色的胎
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    nz = nt.nodes.new("ShaderNodeSeparateXYZ"); L(geo.outputs["True Normal"], nz.inputs[0]); rim = M("MULTIPLY", ramp(nz.outputs[2], .25, .62), M("SUBTRACT", 1.0, ramp(nz.outputs[2], .80, .985)))
+    col = mix(M("MULTIPLY", M("MULTIPLY", rim, .22 if id[:3] == "tab" else 1.0), M("ADD", .34, M("MULTIPLY", ramp(fine, .40, .66), .46)), True), col, (.90, .62, .38, 1))
+    # 釉线：下半截是没上釉的陶胎，边线微微不齐
+    edge = M("ADD", z, M("MULTIPLY", M("SUBTRACT", noise_(3.4), .5), H * .30)); cut = H * (.44 if H > .2 else .28); glz = ramp(edge, cut - H * .015, cut + H * .015)
+    clay = mix(ramp(grit, .35, .65), (.74, .48, .29, 1), (.96, .70, .47, 1)); lip = M("MULTIPLY", M("SUBTRACT", 1.0, ramp(edge, cut, cut + H * .16)), glz)
+    col = mix(M("MULTIPLY", lip, .5), col, mix(1.0, col, (.4, .38, .42, 1), "MULTIPLY"))
+    L(mix(glz, clay, col), b.inputs["Base Color"])
+    ht = M("ADD", M("ADD", M("MULTIPLY", relief, 1.25), M("MULTIPLY", big, 1.5)), M("ADD", M("ADD", M("MULTIPLY", fine, .30), M("MULTIPLY", grit, .15)), M("SUBTRACT", M("MULTIPLY", glz, .6), M("MULTIPLY", speck, .5))))
+    bp = N("Bump", Strength=.75 if plain else .6, Distance=.032); L(ht, bp.inputs["Height"]); L(bp.outputs[0], b.inputs["Normal"])
+    L(M("SUBTRACT", .92, M("MULTIPLY", glz, M("ADD", .40, M("MULTIPLY", big, .16)))), b.inputs["Roughness"])
+    L(M("MULTIPLY", glz, .85), b.inputs["Coat Weight"]); b.inputs["Coat Roughness"].default_value = .14; b.inputs["Coat IOR"].default_value = 1.5
     return m
 
 for full in filter(None, ids):
     t0 = time.time(); id, *a = full.split("@"); ang = float(a[0]) if a else 0; sd = int(a[1]) if len(a) > 1 else 0
     if out and os.path.exists(f"{out}/{full}.png") and "FORCE" not in os.environ: continue
-    set_ = id[:3]; s = reset(set_ == "sin", (sd - 1) * .3 if a[1:] else 0); kind = {"bas": "sq", "pav": "rh", "due": "disc", "sin": "glass", "gar": "hex", "plt": "plate", "gce": "cell"}[set_]
+    set_ = id[:3]; s = reset(False, (sd - 1) * .3 if a[1:] else 0); kind = {"bas": "sq", "pav": "rh", "due": "disc", "sin": "glass", "gar": "hex", "plt": "plate", "gce": "cell"}[set_]
     s.cycles.seed = sd
     FR = {"rh": 2.0, "disc": 1.25, "hex": 1.4, "sq": 1.25, "glass": 1.25, "plate": 1.1, "cell": 1.3}[kind]
     s.camera.data.ortho_scale = FR
-    H = {"rh": .36, "disc": .30, "hex": .28, "sq": .36, "glass": .40, "plate": .075, "cell": .10}[kind]
-    o = tile(kind, H, {"glass": .035, "plate": .03, "cell": .02}.get(kind, .05), {"plate": -.03, "cell": .008}.get(kind, .05), kind == "glass", sd)
-    o.data.materials.append(material(id, kind == "glass", sd)); o.rotation_euler = (math.radians((sd * 37) % 3 - 1) * .5, math.radians((sd * 53) % 3 - 1) * .5, math.radians(ang))
+    H = {"rh": .36, "disc": .30, "hex": .28, "sq": .36, "glass": .25, "plate": .075, "cell": .10}[kind]
+    o = tile(kind, H, {"plate": .03, "cell": .02}.get(kind, .034), {"plate": -.03, "glass": .001, "cell": .008}.get(kind, .026), False, sd)
+    o.data.materials.append(material(id, kind == "glass", sd + int("".join(filter(str.isdigit, id))) * 5, H)); o.rotation_euler = (math.radians((sd * 37) % 3 - 1) * .5, math.radians((sd * 53) % 3 - 1) * .5, math.radians(ang))
     s.camera.location = Vector(s.camera.location) + Vector((0, -H * math.tan(TILT) / 2, H))   # 上表面加侧壁一起居中
     if kind == "plate": s.render.resolution_x = 440; s.render.resolution_y = round(440 * math.cos(TILT))
     s.render.filepath = f"{out}/{full}.png"; bpy.ops.render.render(write_still=True); print("done", full, round(time.time() - t0, 1), flush=True)

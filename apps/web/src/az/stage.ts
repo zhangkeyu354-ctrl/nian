@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { applyAz, type AzEvent, type AzMove, type AzState } from "../../../../packages/shared/src/az/index.ts";
 import type { AzView } from "../../../../packages/shared/src/az-protocol.ts";
 import { clack, cue } from "./sfx.ts";
+import { playFx, type Fx } from "./fx.ts";
 import { spriteStyle, type Sprite } from "./Tile.tsx";
 
 export interface Move { tile: Sprite; from: string; to: string; delay?: number; ms?: number; quiet?: boolean }
@@ -11,6 +12,8 @@ export interface Step<V> {
   view: V; moves?: Move[];
   /** 演完以后：哪些砖扫一道釉光，飘什么字，用什么声音，停多久 */
   shine?: string[]; gain?: { at: string; text: string; bad?: boolean }[]; sound?: Parameters<typeof cue>[0]; wait?: number; deal?: boolean; toast?: string;
+  /** 完成了什么：一件件接着演 */
+  fx?: Fx[];
 }
 export type Script<V> = (view: V, e: AzEvent, next: V, seat: number) => Step<V> | null;
 interface Spot { x: number; y: number; s: number }
@@ -105,7 +108,8 @@ export function useStage<V extends AzView>(latest: V, seat: number, script: Scri
     step.shine?.forEach((k, i) => { const t = find(r, k), q = t?.classList.contains("az-t") ? t : t?.querySelector<HTMLElement>(".az-t"); if (q) { q.classList.remove("shine"); q.style.setProperty("--d", i * 70 + "ms"); void q.offsetWidth; q.classList.add("shine"); setTimeout(() => q.classList.remove("shine"), 1100 + i * 70); } });
     step.gain?.forEach(g => floatText(find(r, g.at), g.text, g.bad));
     if (step.sound && (mine || step.sound === "big")) cue(step.sound);
-    if (step.wait) await pause(mine ? step.wait : step.wait * .55);
+    if (step.fx?.length && !calm()) { await pause(200); for (const f of step.fx) await pause(playFx(r, f)); }
+    else if (step.wait) await pause(mine ? step.wait : step.wait * .55);
   }
   useEffect(() => { goal.current = latest; void run(); }, [latest, run]);
   useEffect(() => { alive.current = true; const t = dealing ? setTimeout(() => setDealing(false), 1700) : undefined; return () => { alive.current = false; clearTimeout(t); running.current = false; }; }, []);

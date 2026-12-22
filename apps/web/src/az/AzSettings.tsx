@@ -1,5 +1,5 @@
 /** 版本和模块的选择：普通房、文字房、语音房共用。 */
-import React, { useLayoutEffect, useRef } from "react";
+import React from "react";
 import { AZ_EDITIONS, azSettings, type AzConfig, type AzEdition, type AzSettings } from "../../../../packages/shared/src/az/index.ts";
 import { baseConflict, type BaseConfig } from "../../../../packages/shared/src/az/base.ts";
 import type { PavConfig } from "../../../../packages/shared/src/az/pavilion.ts";
@@ -26,10 +26,9 @@ function Switch({ name, text, on, locked, flip, bad }: { name: string; text: str
 }
 export function AzSettingsPicker({ value, locked, seated = 0, onChange }: { value: AzSettings; locked: boolean; seated?: number; onChange: (s: AzSettings) => void }) {
   const set = (patch: object) => onChange({ edition: value.edition, config: { ...value.config, ...patch } as AzConfig });
-  const ed = AZ_EDITIONS.find(e => e.id === value.edition)!, row = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { const box = row.current, on = box?.querySelector<HTMLElement>("[aria-checked=true]"); if (box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; }, [value.edition]);
+  const ed = AZ_EDITIONS.find(e => e.id === value.edition)!;
   return <div className="az-picker">
-    <div className="az-eds" ref={row} role="radiogroup" aria-label="选版本">{AZ_EDITIONS.map(e => (
+    <div className="az-eds" role="radiogroup" aria-label="选版本">{AZ_EDITIONS.map(e => (
       <button type="button" key={e.id} role="radio" aria-checked={e.id === value.edition} className="az-ed" disabled={locked || seated > e.max} onClick={() => e.id !== value.edition && onChange(azSettings({ edition: e.id }))}>
         <span className="az-ed-t" aria-hidden="true">{FACE[e.id].map((t, i) => <Tile key={i} t={t} />)}</span><b>{e.name}</b><small>{e.min === e.max ? "只限 2 人" : `${e.min}–${e.max} 人`}</small>
       </button>))}</div>

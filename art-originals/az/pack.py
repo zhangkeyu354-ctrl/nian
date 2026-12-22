@@ -8,11 +8,11 @@ def tone(im, sat, con, gamma=1.0):
     rgb.putalpha(a); return rgb
 def load(id, n):
     im = Image.open(f"{R}/{id}.png").convert("RGBA").resize((n, n), Image.LANCZOS)
-    return tone(im, 1.45, 1.06, 1.18) if id.startswith("sin") else tone(im, 1.17, 1.05)
+    return tone(im, 1.12, 1.06)
 def shade(im, n):
     a = im.getchannel("A"); z = Image.new("L", (n, n)); near, far = z.copy(), z.copy()
     near.paste(a, (0, round(n * .022))); far.paste(a, (round(n * .018), round(n * .07)))
-    m = ImageChops.lighter(near.filter(ImageFilter.GaussianBlur(n * .012)).point(lambda v: v * .62), far.filter(ImageFilter.GaussianBlur(n * .042)).point(lambda v: v * .5))
+    m = ImageChops.lighter(near.filter(ImageFilter.GaussianBlur(n * .012)).point(lambda v: v * .80), far.filter(ImageFilter.GaussianBlur(n * .042)).point(lambda v: v * .58))
     fade = Image.linear_gradient('L').resize((n, n)).point(lambda v: 255 if v < 224 else max(0, 255 - (v - 224) * 9)); m = ImageChops.multiply(m, fade)   # 影子到图边淡出，不留硬边
     out = Image.new("RGBA", (n, n), (4, 12, 26, 0)); out.putalpha(m); return out
 def sheet(name, ids, cols, n, shadows=()):
@@ -35,4 +35,4 @@ def printed(name, ids, n, disc=False):
         d.ellipse((4, 4, n * 4 - 4, n * 4 - 4), fill=255) if disc else d.rounded_rectangle((0, 0, n * 4 - 1, n * 4 - 1), n * .44, fill=255); im.putalpha(m.resize((n, n), Image.LANCZOS)); W.paste(im, (i * n, 0))
     W.save(f"{O}/{name}.webp", quality=80, method=6)
 printed("base-print", [f"base{c}" for c in range(6)], 132); printed("duel-print", [f"duel{c}" for c in (0, 1, 2, 3, 4)], 120, True)
-if os.path.exists(f"{R}/table.png"): ImageEnhance.Color(Image.open(f"{R}/table.png").convert("RGB")).enhance(1.4).save(f"{O}/table.webp", quality=80, method=6)
+if os.path.exists(f"{R}/table.png"): ImageEnhance.Color(Image.open(f"{R}/table.png").convert("RGB")).enhance(1.12).save(f"{O}/table.webp", quality=80, method=6)

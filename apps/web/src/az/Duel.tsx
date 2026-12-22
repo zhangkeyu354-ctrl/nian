@@ -3,6 +3,8 @@ import React, { useEffect, useState } from "react";
 import { BREAK, CHIPS, DJ, DS, TABLETS, canDraw, canPlate, duelLineBlock, layState, plateCells, tabletScore, topMoon, type DuelAction, type DuelPlayer, type DuelView } from "../../../../packages/shared/src/az/duel.ts";
 import { Hint, Plate, Sheet, range, sum, useBox, useDrag, type Edition, type MainProps } from "./kit.tsx";
 import { Tile, duelTile } from "./Tile.tsx";
+import type { Fx } from "./fx.ts";
+import type { Art } from "./Mosaic.tsx";
 import type { Move, Script } from "./stage.ts";
 
 const NAME = ["深蓝", "黄", "红", "黑", "青"], INK = ["#2744b8", "#f0a015", "#d3202b", "#262c33", "#25adc4"], COST = [1, 2, 3, 4];
@@ -34,8 +36,14 @@ export const script: Script<DuelView> = (v, e: any, next, me) => {
   }
   const pre = mine ? "" : o + "-";
   if (e.k === "lay") { p.dome[e.row][e.col] = e.color; const l = p.lines[e.row].n; p.lines[e.row] = { c: null, n: 0 }; p.score += e.pts; p.chips = p.chips.filter(c => !e.chips.includes(c)); p.row = e.row + 1;
-    return { view: w, moves: mine ? [{ tile: duelTile(e.color), from: `l${e.row}-${Math.max(0, l - 1)}`, to: `d${e.row}-${e.col}`, ms: 520 }] : [], shine: [`${pre}d${e.row}-${e.col}`, ...e.cells.map(([r, c]: number[]) => `${pre}d${r}-${c}`)], gain: [{ at: mine ? `d${e.row}-${e.col}` : o, text: "+" + e.pts }], sound: e.pts >= 6 ? "big" : "score", wait: 420 }; }
-  if (e.k === "special") { p.dome[e.row][e.col] = DS; p.score += e.pts; return { view: w, shine: [`${pre}d${e.row}-${e.col}`], gain: [{ at: mine ? `d${e.row}-${e.col}` : o, text: "+" + e.pts }], sound: "big", wait: 460, ...(mine ? { toast: `围满三格，特殊砖 +${e.pts} 分` } : {}) }; }
+    const fx: Fx[] = [], s = Math.floor(e.row / 2) * 3 + Math.floor(e.col / 2), four = range(4).map(i => [Math.floor(s / 3) * 2 + (i >> 1), (s % 3) * 2 + (i & 1)]), pl = p.plates[s];
+    if (mine) {
+      if (pl && !plateCells(pl.id, pl.rot).includes(DS) && four.every(([r, c]) => p.dome[r][c] !== null)) fx.push({ kind: "band", keys: four.map(([r, c]) => `d${r}-${c}`), text: "这块穹顶板拼满了" });
+      if (p.dome[e.row].every(t => t !== null)) fx.push({ kind: "band", keys: range(6).map(c => `d${e.row}-${c}`), text: "横行连满" });
+      if (p.dome.every(r => r[e.col] !== null)) fx.push({ kind: "band", keys: range(6).map(r => `d${r}-${e.col}`), text: "竖列贴满" });
+    }
+    return { view: w, moves: mine ? [{ tile: duelTile(e.color), from: `l${e.row}-${Math.max(0, l - 1)}`, to: `d${e.row}-${e.col}`, ms: 520 }] : [], shine: [`${pre}d${e.row}-${e.col}`, ...e.cells.map(([r, c]: number[]) => `${pre}d${r}-${c}`)], gain: [{ at: mine ? `d${e.row}-${e.col}` : o, text: "+" + e.pts }], sound: e.pts >= 6 ? "big" : "score", wait: 420, fx }; }
+  if (e.k === "special") { p.dome[e.row][e.col] = DS; p.score += e.pts; return { view: w, shine: [`${pre}d${e.row}-${e.col}`], gain: [{ at: mine ? `d${e.row}-${e.col}` : o, text: "+" + e.pts }], sound: "big", wait: 460, ...(mine ? { fx: [{ kind: "star" as const, keys: range(4).map(i => `d${(e.row & ~1) + (i >> 1)}-${(e.col & ~1) + (i & 1)}`), from: `d${e.row}-${e.col}`, colors: ["#ffcf6b"], text: `围满三格，特殊砖 +${e.pts} 分` }] } : {}) }; }
   if (e.k === "drop") { p.lines[e.row] = { c: null, n: 0 }; for (let i = 0; i < e.num; i++) spill(p, e.color); return { view: w, sound: "bad", wait: 420, ...(mine ? { toast: `第 ${e.row + 1} 行没地方贴，全碎了` } : {}) }; }
   if (e.k === "floor") { p.broken = []; p.done = true; p.score += e.pts; return { view: w, gain: e.pts ? [{ at: mine ? "score" : o, text: "−" + -e.pts, bad: true }] : [], sound: "bad", wait: 380 }; }
   return null;
@@ -45,6 +53,7 @@ const Chip = ({ id, k, cls = "" }: { id: number; k?: string; cls?: string }) => 
 const Socket = ({ kind }: { kind: number }) => <i className={"az-sock" + (kind === DJ ? " any" : kind === DS ? " star" : "")} style={kind < 5 ? { backgroundPosition: `${kind * 25}% 0` } : undefined} />;
 const Dome4 = ({ id, rot = 0 }: { id: number; rot?: number }) => <span className="az-dome4">{plateCells(id, rot).map((c, i) => <Socket key={i} kind={c} />)}</span>;
 
+const Aside = ({ v, seat }: { v: DuelView; seat: number }) => <span className="az-aside rows six">{v.players[seat].lines.map((l, r) => <span key={r}>{range(r + 1).reverse().map(j => <s key={j}>{j < l.n && <Tile t={duelTile(l.c!)} />}</s>)}</span>)}</span>;
 interface Try { slot: number; id: number; rot: number }
 function Dome({ p, pre = "", slots, onSlot, attempt, row, cols, onCol }: { p: DuelPlayer; pre?: string; slots?: boolean; onSlot?: (s: number) => void; attempt?: Try; row?: number; cols?: number[]; onCol?: (c: number) => void }) {
   return <div className="az-dome">{range(9).map(s => { const t = attempt?.slot === s ? attempt : null, pl = p.plates[s] ?? t, open = slots && !p.plates[s];
@@ -82,7 +91,7 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<DuelV
   };
   const { grab, over } = useDrag(k => { if (k?.startsWith("line")) put(+k.slice(4)); });
   const pick = (s: Sel) => () => { setAsk(null); setStack(null); setPl(null); setChip(null); setDeck(false); setSel(s); };
-  const side = box.w > box.h * 1.12, bw = side ? Math.min(box.w * .52, 700) : box.w, c = Math.max(22, Math.min(side ? 58 : box.w > 700 ? 66 : 44, (bw - 34) / 11.1, side ? (box.h - 118) / 6.1 : (box.h * .5 - 92) / 6));
+  const side = box.w > box.h * 1.12, bw = side ? Math.min(box.w * .55, 900) : box.w, c = Math.max(22, Math.min(side ? 76 : box.w > 700 ? 66 : 44, (bw - 34) / 11.1, side ? (box.h - 118) / 6.1 : (box.h * .5 - 92) / 6));
   const k = Math.min(field.w / 374, field.h / 344, 2.4), sp = 112 * k, bp = 138 * k, cx = field.w / 2, y0 = (field.h - 344 * k) / 2 + 118 * k, spots = [[-128, -58], [128, -58], [-128, 58], [128, 58]];
   const lit = (on: boolean) => sel ? on ? " up" : " dim" : "", moonLit = (t: number) => sel ? !sel.sun && sel.color === t ? " up" : " dim" : "";
   const sunTiles = (list: number[], f: number) => list.map((t, j) => { const m = list.length, a = m === 1 ? 0 : 2 * Math.PI * j / m - Math.PI / 2 - (m === 4 ? Math.PI / 4 : 0), r = [0, 0, .54, .62, .74, .9][m]; return <button type="button" key={j} className={"az-pick" + lit(!!sel?.sun && sel.f === f && sel.color === t)} disabled={!taking} aria-label={`日面的${NAME[t]}砖`} style={{ left: `calc(50% + ${Math.cos(a) * r}em)`, top: `calc(48% + ${Math.sin(a) * r}em)`, "--j": j } as React.CSSProperties} onPointerDown={e => taking && grab(e, { sprite: duelTile(t), n: cnt(list, t), size: c * 1.2 }, pick({ sun: true, f, color: t }))} onKeyDown={e => (e.key === "Enter" || e.key === " ") && pick({ sun: true, f, color: t })()}><Tile t={duelTile(t)} k={`f${f}-${j}`} /></button>; });
@@ -122,8 +131,14 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<DuelV
       </div></div>
     {info && <Sheet title="终局计分板" onClose={() => setInfo(false)}><Tablets v={v} names={names} /></Sheet>}</div>;
 }
+function art(v: DuelView, seat: number): Art {
+  const p = v.players[seat], xy = (r: number, c: number) => ({ x: c + .5 + Math.floor(c / 2) * .06, y: r + .5 + Math.floor(r / 2) * .06 });
+  return { w: 6.12, h: 6.16, beds: range(9).flatMap(s => { const pl = p.plates[s], r0 = Math.floor(s / 3) * 2, c0 = s % 3 * 2, mid = { x: xy(r0, c0).x + .5, y: xy(r0, c0).y + .5 };
+      return pl ? [{ ...mid, size: 2, fill: "#fbf3e0", line: "#c99b4e", flat: true }, ...plateCells(pl.id, pl.rot).map((kind, i) => ({ ...xy(r0 + (i >> 1), c0 + (i & 1)), size: .96, r: .44, fill: kind === DS ? "#f0cd7c" : "#d9c8a2", ...(kind < 5 ? { img: "duel-print" as const, i: kind } : {}) }))] : [{ ...mid, size: 1.96, fill: "#cbb48a" }]; }),
+    tiles: p.dome.flatMap((row, r) => row.flatMap((t, c) => t === null ? [] : [{ t: duelTile(t), ...xy(r, c) }])) };
+}
 export const Duel: Edition<DuelView> = {
-  Main, Mini, Board, script, material: "disc",
+  Main, Mini, Aside, Board, art, script, material: "disc",
   note: (v, i) => { const p = v.players[i]; return v.step === "lay" ? (p.done ? "贴完了" : "正在贴") : p.broken.length ? `碎 ${p.broken.length}` : `筹码 ${p.chips.length}`; },
   log: (e: any, name) => {
     const w = name(e.seat);

@@ -1,9 +1,11 @@
 /** 女王花园牌桌：桌上的扩张板市场、自己的六角花园、仓库和付砖。 */
 import React, { useEffect, useMemo, useState } from "react";
-import { COLOR_NAMES, FEATURE_JOKERS, GARDEN_CARDS, CARD_ICONS, PAT_NAMES, SLOTS, WHEEL, at, defaultPicks, featuresOf, gColor, gPat, gVal, groupsOf, hexBlock, payBlock, payPlans, roundScore, slotBlock, slotCells, spacesOf, stored, takeBlock, takeOffer, type Display, type FeatureKind, type GPay, type GardenAction, type GardenPlayer, type GardenView, type Spoke } from "../../../../packages/shared/src/az/garden.ts";
+import { COLOR_NAMES, FEATURE_JOKERS, GARDEN_CARDS, CARD_ICONS, PAT_NAMES, SLOTS, WHEEL, around, at, defaultPicks, featuresOf, gColor, gPat, gVal, groupsOf, hexBlock, payBlock, payPlans, roundScore, slotBlock, slotCells, spacesOf, stored, takeBlock, takeOffer, type Display, type FeatureKind, type GPay, type GardenAction, type GardenPlayer, type GardenView, type Spoke } from "../../../../packages/shared/src/az/garden.ts";
 import { Hint, Sheet, range, sum, useBox, type Edition, type MainProps } from "./kit.tsx";
 import { Tile, garTile } from "./Tile.tsx";
 import { lift } from "./sfx.ts";
+import type { Fx } from "./fx.ts";
+import type { Art } from "./Mosaic.tsx";
 import type { Move, Script } from "./stage.ts";
 
 const INK = ["#1f6b46", "#55298f", "#2ba3df", "#43b52c", "#b07fdc", "#eda21c"], FEAT: Record<FeatureKind, [string, number]> = { fountain: ["喷泉", 1], bench: ["长椅", 2], statue: ["雕像", 3], pavilion: ["亭子", 4] };
@@ -32,10 +34,11 @@ export const script: Script<GardenView> = (v, e: any, next, me) => {
     const h = e.k === "tile" ? e.tile : e.id, from = e.k === "tile" ? `t${h}-0` : `e${h}`, cell = e.k === "tile" ? e.cell : slotCells(e.slot)[e.rot];
     if (e.k === "tile") take1(p.tiles, h); else { take1(p.exps, h); p.plates[e.slot] = { id: h, rot: e.rot, up: true }; }
     paid(p, e.pay); p.cells[cell] = h; turn();
-    return { view: w, moves: mine ? [{ tile: garTile(h), from, to: "c" + cell, ms: 540 }] : [], shine: mine ? ["c" + cell] : [], wait: 200 };
+    const fx: Fx[] = mine ? groupsOf(p.cells, w.config.wheel).filter(g => g.cells.length === 6 && g.cells.includes(cell)).map(g => ({ kind: "bloom", keys: g.cells.map(c => "c" + c), from: "c" + cell, colors: g.kind === "color" ? [INK[g.v], "#fff4d8"] : ["#fff4d8", INK[gColor(h)]], text: `六块${g.kind === "color" ? COLOR_NAMES[g.v] : PAT_NAMES[g.v]}砖连成一片` })) : [];
+    return { view: w, moves: mine ? [{ tile: garTile(h), from, to: "c" + cell, ms: 540 }] : [], shine: mine ? ["c" + cell] : [], wait: 200, fx };
   }
   if (e.k === "blank") { p.score -= 6; p.plates[e.slot] = { id: -1, rot: 0, up: false }; turn(); return { view: w, gain: [{ at: to("score"), text: "−6", bad: true }], sound: "deal", wait: 300 }; }
-  if (e.k === "surround") { p.got.push(e.at); p.jokers += e.num; return { view: w, gain: [{ at: mine ? "f" + e.at : o, text: "百搭 +" + e.num }], sound: "big", wait: 520, ...(mine ? { toast: `围住了${FEAT[e.kind as FeatureKind][0]}，拿 ${e.num} 块百搭` } : {}) }; }
+  if (e.k === "surround") { p.got.push(e.at); p.jokers += e.num; return { view: w, gain: [{ at: mine ? "f" + e.at : o, text: "百搭 +" + e.num }], sound: "big", wait: 520, ...(mine ? { fx: [{ kind: e.kind === "fountain" ? "ripple" as const : "bloom" as const, keys: around(e.at).map(c => "c" + c), from: "f" + e.at, colors: e.kind === "fountain" ? ["#a8e2ff"] : ["#ffd27a", "#fff1cd", "#9fd48c"], text: `围住${FEAT[e.kind as FeatureKind][0]}，百搭 +${e.num}` }] } : {}) }; }
   if (e.k === "card") { w.cards = w.cards.filter(c => c !== e.card); p.cards.push(e.card); return { view: w, sound: "score", wait: 420, ...(mine ? { toast: `拿到奖励牌：${GARDEN_CARDS[e.card].text}` } : {}) }; }
   if (e.k === "trade") { p.cards = p.cards.filter(c => !e.cards.includes(c)); p.score += e.pts; if (e.joker && stored(p) < 12) p.jokers++; return { view: w, gain: e.pts ? [{ at: to("score"), text: "+" + e.pts }] : [], sound: "score", wait: 250 }; }
   if (e.k === "pass") { p.passed = true; p.score += e.pts; if (e.first) w.nextFirst = e.seat; if (e.num) Object.assign(p, { tiles: next.players[e.seat].tiles, exps: next.players[e.seat].exps }); turn(); return { view: w, wait: 260, ...(e.pts ? { gain: [{ at: to("score"), text: "−" + -e.pts, bad: true }], sound: "bad" as const } : {}) }; }
@@ -68,6 +71,7 @@ const Store = ({ p, size, pre = "", sel, marks, onPick, off }: { p: GardenPlayer
   const item = (h: number, exp: boolean, key: string) => { const m = marks && (exp ? marks.exps.includes(h) : (used[h] = (used[h] ?? 0) + 1) <= occ(marks.tiles, h)); return <button type="button" key={key} data-k={pre + key} disabled={off || !onPick} className={"az-sti" + (exp ? " exp" : "") + (sel && sel.h === h && sel.exp === exp && key.endsWith(exp ? String(h) : "-0") ? " up" : "") + (m ? " mark" : "")} onClick={() => onPick!(h, exp)} aria-label={`${exp ? "扩张板" : ""}${NAME(h)}，价值 ${gVal(h)}`}><Tile t={garTile(h)} /><b>{gVal(h)}</b></button>; };
   return <div className="az-store" style={{ fontSize: size }}><span className="az-jn" data-k={pre + "jok"} aria-label={`百搭 ${p.jokers} 块`}><Joker /><b>{p.jokers}</b></span>{tiles.map(h => { const i = seen[h] = (seen[h] ?? -1) + 1; return item(h, false, `t${h}-${i}`); })}{p.exps.map(h => item(h, true, `e${h}`))}{!tiles.length && !p.exps.length && <small>仓库空着，先从桌上拿砖</small>}</div>;
 };
+const Aside = ({ v, seat }: { v: GardenView; seat: number }) => { const p = v.players[seat]; return <span className="az-aside store">{p.jokers > 0 && <i><Joker /><b>{p.jokers}</b></i>}{[...p.tiles].sort((a, b) => a - b).map((h, i) => <i key={i}><Tile t={garTile(h)} /></i>)}{p.exps.map(h => <i key={"e" + h} className="exp"><Tile t={garTile(h)} /></i>)}</span>; };
 function Mini({ v, seat }: { v: GardenView; seat: number }) {
   const p = v.players[seat], sp = spacesOf(p), pt = (k: string) => { const [x, y] = pos(k); return range(6).map(i => { const a = (60 * i - 90) * Math.PI / 180; return `${(x + Math.cos(a) * .56).toFixed(2)},${(y + Math.sin(a) * .56).toFixed(2)}`; }).join(" "); }, xs = [...sp, ...featuresOf(p).map(f => f.k)].map(pos), a = Math.min(...xs.map(x => x[0])) - .7, b = Math.max(...xs.map(x => x[0])) + .7, c = Math.min(...xs.map(x => x[1])) - .7, d = Math.max(...xs.map(x => x[1])) + .7;
   return <svg className="az-mini-star az-mini-g" viewBox={`${a} ${c} ${b - a} ${d - c}`} aria-hidden="true">{sp.map(k => <polygon key={k} points={pt(k)} fill={p.cells[k] === undefined ? "#ffffff22" : INK[gColor(p.cells[k])]} />)}{featuresOf(p).map(f => <polygon key={f.k} points={pt(f.k)} fill={p.got.includes(f.k) ? "#f2c56b" : "#e9dcc044"} />)}</svg>;
@@ -108,7 +112,7 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<Garde
     setPick(null); setMode(""); setCell(null); setSlot(null); if (hold?.h === h && hold.exp === exp) return setHold(null);
     setHold({ h, exp }); const free = payPlans(p, h, exp).length; if (!free) say(`放${NAME(h)}要交 ${gVal(h)} 块同色或同图案的砖，还不够`);
   };
-  const side = box.w > box.h * 1.12, big = Math.min(box.w, box.h) > 600, bw = side ? Math.min(box.w * .52, 760) : box.w, cnt = p.tiles.length + p.exps.length, ss = Math.min(big ? 56 : side ? 42 : 35, Math.max(27, (bw - 70) / Math.max(1, cnt) - 4)), rowsS = cnt * (ss + 4) > bw - 70 ? 2 : 1, full = !!slots || p.plates.filter(Boolean).length > 1;
+  const side = box.w > box.h * 1.12, big = Math.min(box.w, box.h) > 600, bw = side ? Math.min(box.w * .55, 900) : box.w, cnt = p.tiles.length + p.exps.length, ss = Math.min(big ? 56 : side ? 42 : 35, Math.max(27, (bw - 70) / Math.max(1, cnt) - 4)), rowsS = cnt * (ss + 4) > bw - 70 ? 2 : 1, full = !!slots || p.plates.filter(Boolean).length > 1;
   const mh = side ? box.h - 160 - rowsS * ss * 1.25 : box.h * (full ? .47 : .40), n = v.display.length || 1;
   let u = big ? 104 : side ? 74 : 60; for (; u > 20; u -= .5) { const cols = Math.min(n, Math.floor((field.w + 8) / (u * 2.8 + 8))); if (cols && Math.ceil(n / cols) * (u * 2.4 + 12) <= field.h) break; }
   const ownPay: GPay | null = own && hold ? { ...own, jokers: Math.max(0, gVal(hold.h) - 1 - own.tiles.length - own.exps.length) } : null, ownWhy = ownPay ? payBlock(hold!.h, ownPay) ?? (ownPay.jokers > p.jokers ? `还差 ${ownPay.jokers - p.jokers} 块` : null) : null;
@@ -130,8 +134,13 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<Garde
       <Store p={p} size={ss} sel={hold} marks={own ?? undefined} onPick={store} off={!can} /></div></div>
     {sheet === "info" && <Sheet title="计分" onClose={() => setSheet("")}><Info v={v} seat={seat} /></Sheet>}{sheet === "cards" && <Sheet title="奖励牌" onClose={() => setSheet("")}><Cards v={v} seat={seat} names={names} can={can} trade={c => { setSheet(""); act({ t: "trade", cards: c }); }} /></Sheet>}</div>;
 }
+function art(v: GardenView, seat: number): Art {
+  const p = v.players[seat], sp = spacesOf(p), f = featuresOf(p), all = [...sp, ...f.map(x => x.k)].map(pos), x0 = Math.min(...all.map(a => a[0])) - .62, y0 = Math.min(...all.map(a => a[1])) - .7, at2 = (k: string) => { const [x, y] = pos(k); return { x: x - x0, y: y - y0 }; };
+  return { w: Math.max(...all.map(a => a[0])) + .62 - x0, h: Math.max(...all.map(a => a[1])) + .74 - y0, beds: [...sp.map(k => ({ ...at2(k), img: "gce" as const, i: 0 })), ...f.map(x => ({ ...at2(x.k), img: "gce" as const, i: FEAT[x.kind][1] }))].sort((a, b) => a.y - b.y),
+    tiles: sp.flatMap(k => p.cells[k] === undefined ? [] : [{ t: garTile(p.cells[k]), ...at2(k) }]) };
+}
 export const Garden: Edition<GardenView> = {
-  Main, Mini, Board, script, material: "hex",
+  Main, Mini, Aside, Board, art, script, material: "hex",
   note: (v, i) => { const p = v.players[i]; return p.passed ? "已停手" : `仓库 ${stored(p)}`; },
   log: (e: any, name) => {
     const w = name(e.seat);

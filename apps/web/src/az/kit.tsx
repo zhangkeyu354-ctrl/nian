@@ -1,4 +1,5 @@
 /** 五张牌桌共用的零件：量尺寸、围圈摆盘、拖砖、叠砖、提示行、弹层。 */
+import type { Art } from "./Mosaic.tsx";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AzEvent, AzMove } from "../../../../packages/shared/src/az/index.ts";
 import type { AzView } from "../../../../packages/shared/src/az-protocol.ts";
@@ -15,7 +16,11 @@ export interface MainProps<V> {
 }
 export interface Edition<V extends AzView = any> {
   Main: React.FC<MainProps<V>>; Mini: React.FC<{ v: V; seat: number }>; Board: React.FC<{ v: V; seat: number; size: number }>;
+  /** 只有一个对手时，信息条右边放得下的：他手里和准备行上的砖 */
+  Aside?: React.FC<{ v: V; seat: number }>;
   script: Script<V>; log: (e: AzEvent, name: (seat: number) => string) => string | null; material: Parameters<typeof setMaterial>[0];
+  /** 结算时那幅成品画 */
+  art: (v: V, seat: number) => Art;
   /** 对手条上分数旁边的小字 */
   note?: (v: V, seat: number) => string;
   /** 开局头三句话 */
@@ -30,7 +35,25 @@ export function useBox<T extends HTMLElement>() {
   return [ref, box] as const;
 }
 /** 把 n 个圆盘围成一圈，中间留给桌面中央；返回能放下的最大盘径 */
-export function ring(n: number, w: number, h: number, max: number, core: (p: number) => [number, number]) {
+/** 圆盘排位：先试围成一圈，再试上下分成几排、中央横着留一条。哪种能让盘子更大就用哪种。
+ *  返回每个盘的圆心（顺时针），以及中央那堆砖的位置和能用的宽度 */
+const ROWS: Record<number, number[][][]> = { 4: [[[2], [2]]], 5: [[[2], [3]], [[3], [2]]], 6: [[[3], [3]]], 7: [[[3, 2], [2]], [[3], [2, 2]], [[3], [4]]], 8: [[[3, 2], [3]], [[4], [4]]], 9: [[[4], [5]], [[3, 2], [2, 2]], [[2, 3], [2, 2]], [[3, 3], [3]]] };
+export function ring(n: number, w: number, h: number, max: number, core: (p: number) => [number, number], band = 0) {
+  const a = circle(n, w, h, max, core); let best = { p: a.ring ? a.p * 1.05 : a.p, pts: a.pts, cy: a.ring ? h / 2 : h - band / 2, cw: a.ring ? 0 : w, ring: a.ring };
+  if (band) for (const [up, low] of ROWS[n] ?? []) {
+    const wide = Math.max(...up, ...low), rows = up.length + low.length;
+    let p = Math.floor(Math.min(max, (w - 2) / wide / 1.015));
+    // 相邻两排个数差一个时错开半格，可以挨得更近
+    const gap = (x: number, y: number) => (Math.abs(x - y) === 1 ? .9 : 1.02), tall = (k: number) => k * (2 + up.slice(1).reduce((s, r, i) => s + gap(r, up[i]), 0) + low.slice(1).reduce((s, r, i) => s + gap(r, low[i]), 0)) + band;
+    while (p > 40 && tall(p) > h - 4) p--;
+    if (p <= best.p) continue;
+    const air = Math.min(p * .34, (h - tall(p)) / (rows + 1)), pts: [number, number][] = [], line = (m: number, y: number) => { for (let i = 0; i < m; i++) pts.push([w / 2 + (i - (m - 1) / 2) * Math.min(p * 1.14, (w - p) / Math.max(1, wide - 1)), y]); };
+    let y = (h - tall(p) - air * rows) / 2 + p / 2; up.forEach((m, i) => { if (i) y += p * gap(m, up[i - 1]) + air; line(m, y); }); const cy = y + p / 2 + air / 2 + band / 2; y += p + air + band; low.forEach((m, i) => { if (i) y += p * gap(m, low[i - 1]) + air; line(m, y); });
+    pts.sort((q, r) => { const f = ([a, b]: [number, number]) => (Math.atan2(a - w / 2 + .01, cy - b) + 7) % 6.2832; return f(q) - f(r); }); best = { p, pts, cy, cw: w, ring: true };
+  }
+  return { ...best, p: best.cw ? best.p : a.p };
+}
+function circle(n: number, w: number, h: number, max: number, core: (p: number) => [number, number]) {
   const at = (p: number) => {
     const rx = w / 2 - p / 2 - 1, ry = h / 2 - p / 2 - 3, pts: [number, number][] = [], N = 240, e = 2 / 2.7;
     const curve = Array.from({ length: N + 1 }, (_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / N, c = Math.cos(a), s = Math.sin(a); return [w / 2 + Math.sign(c) * Math.abs(c) ** e * rx, h / 2 + Math.sign(s) * Math.abs(s) ** e * ry] as [number, number]; });
@@ -100,20 +123,20 @@ export const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /* ———— 圆盘加中央：夏日行宫、彩绘玻璃共用 ———— */
 export interface PoolSel { from: number; color: number }
-export function Pools({ box, plates, center, first, sprite, arrange, unit, max, m, core, kind, round, dealing, can, state, grab, name, firstTile, children }: {
+export function Pools({ box, plates, center, first, sprite, arrange, unit, max, m, core, band = m * 1.75, kind, round, dealing, can, state, grab, name, firstTile, children }: {
   box: { w: number; h: number }; plates: number[][]; center: number[]; first: boolean; sprite: (t: number, seed: number) => Sprite; firstTile: Sprite;
   /** 盘上第 j 块放哪（单位是砖宽，原点在盘心），用哪个朝向 */
   arrange: (j: number, n: number) => { x: number; y: number; turn?: number };
   /** 砖宽占盘径的比例；中央砖宽；中央区要留多大 */
-  unit: number; max: number; m: number; core: [number, number]; kind: number; round: number; dealing: boolean; can: boolean;
+  unit: number; max: number; m: number; core: [number, number]; band?: number; kind: number; round: number; dealing: boolean; can: boolean;
   state: (from: number, color: number) => "" | " up" | " dim"; grab: (e: React.PointerEvent | null, from: number, color: number) => void; name: (t: number) => string; children?: React.ReactNode;
 }) {
-  const g = ring(plates.length, box.w, box.h, max, () => core), kinds = [...new Set(center)].sort((a, b) => a - b), n = (t: number) => center.filter(x => x === t).length;
+  const g = ring(plates.length, box.w, box.h, max, () => core, band), kinds = [...new Set(center)].sort((a, b) => a - b), n = (t: number) => center.filter(x => x === t).length;
   const key = (from: number, t: number) => (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") grab(null, from, t); };
   return <div className="az-pools" style={{ "--p": g.p + "px", "--m": m + "px" } as React.CSSProperties}>
     {plates.map((tiles, i) => <Plate key={round + "-" + i} kind={kind} cls={(dealing ? "deal " : "") + (tiles.length ? "" : "empty")} style={{ left: g.pts[i][0], top: g.pts[i][1], "--i": i } as React.CSSProperties}>
       <div className="az-set4" style={{ fontSize: g.p * unit, transform: `rotate(${[-4, 3, -3, 4, -2, 3, -4, 2, 0][i % 9]}deg)` }}>{tiles.map((t, j) => { const a = arrange(j, tiles.length); return <button type="button" key={j} className={"az-pick" + state(i, t)} style={{ left: `calc(50% + ${a.x}em)`, top: `calc(48% + ${a.y}em)`, "--j": j } as React.CSSProperties} disabled={!can} aria-label={`圆盘里的${name(t)}`} onPointerDown={e => can && grab(e, i, t)} onKeyDown={key(i, t)}><Tile t={sprite(t, a.turn ?? 0)} k={`f${i}-${j}`} /></button>; })}</div></Plate>)}
-    <div className="az-center" style={g.ring ? { width: Math.max(core[0], m * 3) } : { top: "auto", bottom: 0, transform: "translateX(-50%)", width: box.w }}>{first && <span className="az-first" data-k="m-1"><Tile t={firstTile} /></span>}
+    <div className="az-center" style={{ top: g.cy, width: g.cw || Math.max(core[0], m * 3) }}>{first && <span className="az-first" data-k="m-1"><Tile t={firstTile} /></span>}
       {kinds.map(t => <button type="button" key={t} className={"az-pick" + state(-1, t)} disabled={!can} aria-label={`中央的${name(t)} ${n(t)} 块`} onPointerDown={e => can && grab(e, -1, t)} onKeyDown={key(-1, t)}><Pile t={sprite(t, 0)} n={n(t)} k={`m${t}`} /></button>)}</div>{children}</div>;
 }
 /** 事件里从某处拿走的每块砖，对应画面上哪一块 */

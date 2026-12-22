@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { PAV_GOALS, bestKeep, builtOf, cellBlock, goalMet, numberDone, numberPoints, pavCost, pavFixed, setPoints, starPoints, structures, wildOf, wildOrder, wildRange, type PavAction, type PavBoard, type PavView, type Stars, type StructKind } from "../../../../packages/shared/src/az/pavilion.ts";
 import { Hint, Pile, Pools, Sheet, range, sourceKeys, sum, useBox, useDrag, type Edition, type MainProps, type PoolSel } from "./kit.tsx";
 import { Tile, baseTile, pavTile } from "./Tile.tsx";
+import type { Fx } from "./fx.ts";
+import type { Art } from "./Mosaic.tsx";
 import type { Move, Script } from "./stage.ts";
 
 const NAME = ["紫", "绿", "橙", "黄", "蓝", "红"], INK = ["#a4349b", "#6bb02b", "#ee6a22", "#ecc01c", "#2f7fe0", "#d6282b"];
@@ -48,7 +50,13 @@ export const script: Script<PavView> = (v, e: any, next, me) => {
     const wild = wildOf(w), old = p.score; p.hand[e.color] -= e.paid[0]; p.hand[wild] -= e.paid[1]; p.stars[e.star][e.cell] = e.color; p.score = old + e.pts; p.goals.push(...e.goals); w.goals = w.goals.filter(g => !e.goals.includes(g));
     const bonus = sum(e.built.map((x: any) => x[2])) + e.goals.length; w.picks = Math.min(bonus, w.supply.filter(t => t !== null).length); after();
     const pre = mine ? "" : `o${e.seat}-`, what = [...e.built.map((x: any) => "围满" + BUILD[x[0] as StructKind]), ...e.goals.map((g: number) => PAV_GOALS[g])];
-    return { view: w, moves: mine ? [{ tile: pavTile(e.color, e.cell), from: "h" + e.color, to: `c${e.star}-${e.cell}`, ms: 520 }] : [], shine: e.run.map((c: number) => `${pre}c${e.star}-${c}`), gain: [{ at: mine ? `c${e.star}-${e.cell}` : `o${e.seat}`, text: "+" + e.pts }], sound: bonus || e.run.length === 6 ? "big" : "score", wait: 420, ...(bonus ? { toast: `${what.join("、")}，可拿 ${w.picks} 块补给砖` } : {}) };
+    const fx: Fx[] = [], b = w.config.board, num = pavCost(b, e.star, e.cell), sp = starPoints(b), star = p.stars[e.star], near = (k: StructKind, i: number) => { const [x, y] = placeOf(k, i); return range(42).filter(j => { const [a, c] = cellAt(Math.floor(j / 6), j % 6); return p.stars[Math.floor(j / 6)][j % 6] !== null && Math.hypot(a - x, c - y) < 1.75; }).map(j => `c${Math.floor(j / 6)}-${j % 6}`); };
+    if (mine) {
+      e.built.forEach(([k, i, gain]: [StructKind, number, number]) => fx.push({ kind: k === "fountain" ? "ripple" : "bloom", keys: near(k, i), from: `b${k}${i}`, colors: k === "fountain" ? ["#a8e2ff"] : ["#ffd27a", "#fff1cd"], text: `围满${BUILD[k]}，拿 ${gain} 块` }));
+      if (e.run.length === 6) { const one = star.every(t => t === star[0]), all = new Set(star).size === 6; fx.push({ kind: "star", keys: range(6).map(c => `c${e.star}-${c}`), colors: [INK[e.color]], text: one ? `${NAME[star[0]!]}星拼满，终局 +${sp.colors[star[0]!]}` : all ? `六色星拼满，终局 +${sp.multi}` : "一颗星拼满" }); }
+      if (numberDone(b, p.stars, num)) fx.push({ kind: "bloom", keys: range(42).filter(j => pavCost(b, Math.floor(j / 6), j % 6) === num).map(j => `c${Math.floor(j / 6)}-${j % 6}`), from: "c6-0", colors: ["#ffd27a", "#fff1cd"], text: `数字 ${num} 全盖满，终局 +${numberPoints(b)[num - 1]}` });
+    }
+    return { view: w, fx, moves: mine ? [{ tile: pavTile(e.color, e.cell), from: "h" + e.color, to: `c${e.star}-${e.cell}`, ms: 520 }] : [], shine: e.run.map((c: number) => `${pre}c${e.star}-${c}`), gain: [{ at: mine ? `c${e.star}-${e.cell}` : `o${e.seat}`, text: "+" + e.pts }], sound: bonus || e.run.length === 6 ? "big" : "score", wait: 420, ...(bonus ? { toast: `${what.join("、")}，可拿 ${w.picks} 块补给砖` } : {}) };
   }
   if (e.k === "pick") { w.supply[e.i] = null; p.hand[e.tile]++; w.picks--; after(); return { view: w, moves: [{ tile: pavTile(e.tile), from: "s" + e.i, to: to("h" + e.tile) }] }; }
   if (e.k === "pass") { p.hand = [...e.keep]; p.passed = true; p.score -= e.lost; after(); return { view: w, wait: 300, ...(e.lost ? { gain: [{ at: to("score"), text: "−" + e.lost, bad: true }], sound: "bad" as const } : {}) }; }
@@ -58,6 +66,7 @@ export const script: Script<PavView> = (v, e: any, next, me) => {
 function Mini({ v, seat }: { v: PavView; seat: number }) {
   return <svg className="az-mini-star" viewBox={`${-W / 2} ${-H / 2} ${W} ${H}`} aria-hidden="true">{range(42).map(k => { const s = Math.floor(k / 6), c = k % 6, t = v.players[seat].stars[s][c], f = pavFixed(v.config.board, s, c); return <polygon key={k} data-k={`o${seat}-c${s}-${c}`} points={poly(s, c)} fill={t !== null ? INK[t] : f === null ? "#7e93a5" : INK[f]} opacity={t !== null ? 1 : .24} stroke="#0a243d" strokeWidth=".1" />; })}</svg>;
 }
+const Aside = ({ v, seat }: { v: PavView; seat: number }) => <span className="az-aside pav">{range(6).map(c => <i key={c} className={v.players[seat].hand[c] ? "" : "none"}><Tile t={pavTile(c)} /><b>{v.players[seat].hand[c] || ""}</b></i>)}</span>;
 const Hand = ({ hand, wild }: { hand: number[]; wild: number }) => <div className="az-hand still">{range(6).map(c => <span key={c} className={"az-hp" + (hand[c] ? "" : " none") + (c === wild ? " wild" : "")}>{hand[c] ? <Pile t={pavTile(c)} n={hand[c]} /> : <Tile t={pavTile(c)} cls="ghost" />}</span>)}</div>;
 function Board({ v, seat, size }: { v: PavView; seat: number; size: number }) {
   const p = v.players[seat];
@@ -85,8 +94,8 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<PavView>) 
   const count = sel ? (lone(sel.from) ? 1 : poolOf(sel.from).filter(t => t === sel.color).length) : 0, extra = !!sel && sel.color !== wild && poolOf(sel.from).includes(wild), cost = sel && sel.from < 0 && v.centerFirst ? Math.min(p.score - 1, count + (extra ? 1 : 0)) : 0;
   const opts = cell ? options(...cell).filter(o => only === null || o.color === only) : [], kept = keep ? sum(keep) : 0, total = sum(p.hand);
   const stop = () => { if (last || total <= 4) return setKeep(last ? Array(6).fill(0) : [...p.hand]); setKeep(bestKeep(v, p)); };
-  const side = box.w > box.h * 1.12, chrome = 122, u = side ? Math.min((box.w * .56 - 22) / W, (box.h - chrome - 8) / H, 78) : Math.min((box.w - 20) / W, (isPlace ? box.h - chrome - 118 : box.h * (v.factories.length > 7 ? .4 : .43)) / H, 62);
-  const big = Math.min(box.w, box.h) > 600, m = Math.min(big ? 46 : side ? 40 : 27, field.w * .07, field.h * .1);
+  const side = box.w > box.h * 1.12, chrome = 122, u = side ? Math.min((box.w * .56 - 22) / W, (box.h - chrome - 8) / H, 78) : Math.min((box.w - 20) / W, (isPlace ? box.h - chrome - 118 : box.h * (v.factories.length > 7 ? .42 : .45)) / H, 62);
+  const big = Math.min(box.w, box.h) > 600, m = Math.min(big ? 50 : side ? 42 : 33, field.w * .083, field.h * .1);
   let hint: React.ReactNode = idle, tone: "go" | "warn" | undefined = can ? "go" : undefined;
   if (keep) { tone = "warn"; hint = <><span>{last ? (total ? `剩下 ${total} 块，扣 ${Math.min(p.score - 1, total)} 分` : "贴完了") : total <= 4 ? (total ? `手里 ${total} 块都留到下一轮` : "手里没有砖了") : `点手牌选要留的砖（${kept}/4），其余扣 ${Math.min(p.score - 1, total - kept)} 分`}</span><button type="button" className="az-btn sm main" onClick={() => { play({ t: "pass", keep } satisfies PavAction); setKeep(null); }}>停手</button><button type="button" className="az-btn sm" onClick={() => setKeep(null)}>再想想</button></>; }
   else if (picking) hint = `从补给里选 ${v.picks} 块砖`;
@@ -94,9 +103,9 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<PavView>) 
   else if (cell) hint = <><span>付</span><span className="az-pay">{opts.slice(0, 8).map((o, i) => { const n = pavCost(b, ...cell) - o.wild; return <button type="button" key={i} className={"az-btn sm" + (i ? "" : " main")} aria-label={`用 ${n} 块${NAME[o.color]}砖${o.wild ? `和 ${o.wild} 块百搭` : ""}贴上`} onClick={() => { play({ t: "place", star: cell[0], cell: cell[1], ...o } satisfies PavAction); setCell(null); }}><Tile t={pavTile(o.color)} />{n}{o.wild > 0 && <><Tile t={pavTile(wild)} />{o.wild}</>}{opts.length === 1 && "　贴上"}</button>; })}</span></>;
   else if (taking) hint = "轮到你，拿一种颜色的砖";
   else if (placing) hint = <><span>{hot.size ? "点亮着的格子贴砖" : "没有能贴的格子了"}</span><button type="button" className={"az-btn sm" + (hot.size ? "" : " main")} onClick={stop}>停手</button></>;
-  const supply = <div className={"az-supply" + (picking ? " open" : "")} style={{ fontSize: Math.min(big ? 84 : 56, field.w / 9.5, (field.h - 26) / 4) }}><small>补给</small>{v.supply.map((t, i) => <button type="button" key={i} disabled={!picking || t === null} aria-label={t === null ? "空" : `拿补给里的${NAME[t]}砖`} onClick={() => play({ t: "pick", i } satisfies PavAction)} data-k={"s" + i}>{t !== null && <Tile t={pavTile(t)} />}</button>)}</div>;
+  const supply = <div className={"az-supply" + (picking ? " open" : "")} style={{ fontSize: Math.min(big ? 92 : 62, field.w / 7.9, (field.h - 26) / 4.1) }}><small>补给</small>{v.supply.map((t, i) => <button type="button" key={i} disabled={!picking || t === null} aria-label={t === null ? "空" : `拿补给里的${NAME[t]}砖`} onClick={() => play({ t: "pick", i } satisfies PavAction)} data-k={"s" + i}>{t !== null && <Tile t={pavTile(t)} />}</button>)}</div>;
   return <div className={"az-main az-pav" + (side ? " side" : "")} ref={ref} style={{ "--u": u + "px" } as React.CSSProperties}>
-    <div className={"az-field" + (isPlace ? " supply" : "")} ref={area}>{field.w > 0 && (isPlace ? supply : <Pools box={field} plates={v.factories} center={v.center} first={v.centerFirst} firstTile={baseTile(-1)} sprite={pavTile} unit={.282} max={Math.min(field.w * (v.factories.length > 7 ? .27 : .34), field.h * .36, big ? 220 : side ? 200 : 134)} m={m} core={[m * 5.6, m * 4.2]} kind={2} round={v.round} dealing={dealing} can={taking} name={t => NAME[t] + "砖"}
+    <div className={"az-field" + (isPlace ? " supply" : "")} ref={area}>{field.w > 0 && (isPlace ? supply : <Pools box={field} plates={v.factories} center={v.center} first={v.centerFirst} firstTile={baseTile(-1)} sprite={pavTile} unit={.282} band={m * 2.5} max={Math.min(field.w * .37, field.h * .38, big ? 250 : side ? 215 : 150)} m={m} core={[m * 5.6, m * 4.2]} kind={2} round={v.round} dealing={dealing} can={taking} name={t => NAME[t] + "砖"}
       arrange={j => { const c = [5, 1, 4, 2][j % 4], [x, y] = dir(c * 60, .92); return { x, y, turn: c }; }}
       state={(from, t) => !sel ? "" : sel.from === from && (t === sel.color || t === wild) ? " up" : " dim"}
       grab={(e, from, color) => { const c = color === wild && !lone(from) ? null : color; if (c === null) return; const now = { from, color: c }; if (e) grab(e, { sprite: pavTile(c), n: poolOf(from).filter(t => t === c).length, size: 34 }, () => setSel(now)); else setSel(now); }} />)}</div>
@@ -109,8 +118,14 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<PavView>) 
       </div></div>
     {info && <Sheet title="百搭与奖励" onClose={() => setInfo(false)}><Bonus v={v} seat={seat} names={names} /></Sheet>}</div>;
 }
+function art(v: PavView, seat: number): Art {
+  const b = v.config.board, { stars } = v.players[seat], built = new Set(builtOf(b, stars).map(x => x.kind + x.i)), at = ([x, y]: [number, number]) => ({ x: x + W / 2, y: y + H / 2 });
+  return { w: W, h: H, beds: [...structures(b).map(x => { const on = built.has(x.kind + x.i); return { ...at(placeOf(x.kind, x.i) as [number, number]), path: SHAPE[x.kind], fill: on ? "#d9a03e" : "#cdb88c", line: on ? "#8b5a1a" : undefined, flat: on }; }),
+      ...range(42).map(k => { const s = Math.floor(k / 6), c = k % 6, f = pavFixed(b, s, c), [x, y] = cellAt(s, c); return { ...at([x, y]), pts: poly(s, c).split(" ").map(q => { const [a, d] = q.split(",").map(Number); return [a + W / 2, d + H / 2] as [number, number]; }), fill: f === null ? "#c9b68e" : INK[f], alpha: f === null ? .8 : .3 }; })],
+    tiles: range(42).flatMap(k => { const s = Math.floor(k / 6), c = k % 6, t = stars[s][c]; return t === null ? [] : [{ t: pavTile(t, c), ...at(cellAt(s, c)) }]; }) };
+}
 export const Pavilion: Edition<PavView> = {
-  Main, Mini, Board, script, material: "tile",
+  Main, Mini, Aside, Board, art, script, material: "tile",
   note: (v, i) => { const p = v.players[i]; return p.passed && v.step === "place" ? "已停手" : `手里 ${sum(p.hand)}`; },
   log: (e: any, name) => {
     const w = name(e.seat);

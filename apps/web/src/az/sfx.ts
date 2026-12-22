@@ -43,11 +43,13 @@ export function clack(force = .7) {
 }
 /** 拿起：砖在桌上轻轻一擦 */
 export function lift() { if (!soundOn() || !audio()) return; const at = ctx!.currentTime; tap(at, .10, 1900); tone(at, BODY[kind].f * 1.18, .028, .035); }
-export function cue(name: "score" | "bad" | "turn" | "tap" | "win" | "big" | "deal") {
+export function cue(name: "score" | "bad" | "turn" | "tap" | "win" | "big" | "deal" | "done" | "light") {
   if (!soundOn() || document.hidden || !audio()) return;
   const at = ctx!.currentTime, seq = (list: number[], gap: number, g: number, d: number) => list.forEach((f, i) => { tone(at + i * gap, f, g, d, "triangle"); tone(at + i * gap, f * 2, g * .35, d * .6); });
   if (name === "score") seq([659, 880], .07, .055, .22);
   else if (name === "big") seq([523, 659, 784, 1047], .08, .06, .34);
+  else if (name === "done") { tone(at, 98, .16, .34, "sine", .7); seq([392, 587, 784, 1175], .075, .05, .62); }   // 一声沉的，再往上亮起来
+  else if (name === "light") [1319, 1568, 1976, 2349, 2637].forEach((f, i) => { tone(at + i * .09, f, .030, .9); tone(at + i * .09, f * 2.71, .009, .5); });   // 光穿过玻璃：细碎的泛音
   else if (name === "win") seq([392, 523, 659, 784, 1047], .13, .065, .6);
   else if (name === "bad") seq([294, 247], .1, .06, .2);
   else if (name === "turn") seq([587, 784], .11, .05, .3);
