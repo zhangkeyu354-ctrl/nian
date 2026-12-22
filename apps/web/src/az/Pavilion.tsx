@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { PAV_GOALS, bestKeep, builtOf, cellBlock, goalMet, numberDone, numberPoints, pavCost, pavFixed, setPoints, starPoints, structures, wildOf, wildOrder, wildRange, type PavAction, type PavBoard, type PavView, type Stars, type StructKind } from "../../../../packages/shared/src/az/pavilion.ts";
 import { numberLeft, pavPreview } from "../../../../packages/shared/src/az/preview.ts";
-import { Hint, Pile, Pools, Sheet, range, sourceKeys, sum, useBox, useDrag, type Edition, type MainProps, type PoolSel } from "./kit.tsx";
+import { Hint, Pile, Pools, Sheet, range, sourceKeys, sum, tally, useBox, useDrag, type Edition, type MainProps, type PoolSel } from "./kit.tsx";
 import { Tile, baseTile, pavTile } from "./Tile.tsx";
 import type { Fx } from "./fx.ts";
 import type { Art } from "./Mosaic.tsx";
@@ -101,7 +101,7 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<PavView>) 
   if (keep) { tone = "warn"; hint = <><span>{last ? (total ? `剩下 ${total} 块，扣 ${Math.min(p.score - 1, total)} 分` : "贴完了") : total <= 4 ? (total ? `手里 ${total} 块都留到下一轮` : "手里没有砖了") : `点手牌选要留的砖（${kept}/4），其余扣 ${Math.min(p.score - 1, total - kept)} 分`}</span><button type="button" className="az-btn sm main" onClick={() => { play({ t: "pass", keep } satisfies PavAction); setKeep(null); }}>停手</button><button type="button" className="az-btn sm" onClick={() => setKeep(null)}>再想想</button></>; }
   else if (picking) hint = `从补给里选 ${v.picks} 块砖`;
   else if (sel) hint = <><span>{NAME[sel.color]} ×{count}{extra ? "，带 1 块百搭" : ""}{cost > 0 ? `，扣 ${cost} 分并先手` : ""}</span><button type="button" className="az-btn sm main" onClick={() => take(sel)}>拿走</button></>;
-  else if (cell && opts.length) { const x = pavPreview(v, p, cell[0], cell[1], opts[0].color); hint = <><span>得 {x.pts} 分{x.picks > 0 && `，补 ${x.picks} 块`}{x.end > 0 && `，终局 +${x.end}`}</span><span className="az-pay">{opts.slice(0, 8).map((o, i) => { const n = pavCost(b, ...cell) - o.wild; return <button type="button" key={i} className={"az-btn sm" + (i ? "" : " main")} aria-label={`用 ${n} 块${NAME[o.color]}砖${o.wild ? `和 ${o.wild} 块百搭` : ""}贴上`} onClick={() => { play({ t: "place", star: cell[0], cell: cell[1], ...o } satisfies PavAction); setCell(null); }}><Tile t={pavTile(o.color)} />{n}{o.wild > 0 && <><Tile t={pavTile(wild)} />{o.wild}</>}{opts.length === 1 && "　贴上"}</button>; })}</span></>; }
+  else if (cell && opts.length) { const xs = opts.map(o => pavPreview(v, p, cell[0], cell[1], o.color)), x = xs[0], same = xs.every(y => y.end === x.end), many = opts.length > 2, worth = <span>得 {x.pts} 分{x.picks > 0 && `，补 ${x.picks} 块`}{same && x.end > 0 && `，终局 +${x.end}`}{many && "，选一种付法"}</span>; hint = <>{!many && worth}<span className={"az-pay" + (many ? " many" : "")}>{many && worth}{opts.map((o, i) => { const n = pavCost(b, ...cell) - o.wild; return <button type="button" key={i} className={"az-btn sm" + (i ? "" : " main")} aria-label={`用 ${n} 块${NAME[o.color]}砖${o.wild ? `和 ${o.wild} 块百搭` : ""}贴上`} onClick={() => { play({ t: "place", star: cell[0], cell: cell[1], ...o } satisfies PavAction); setCell(null); }}><Tile t={pavTile(o.color)} />{n}{o.wild > 0 && <><Tile t={pavTile(wild)} />{o.wild}</>}{!same && xs[i].end > 0 && <small>终局 +{xs[i].end}</small>}{opts.length === 1 && "　贴上"}</button>; })}{many && <button type="button" className="az-btn sm" onClick={() => setCell(null)}>换一格</button>}</span></>; }
   else if (taking) hint = "轮到你，拿一种颜色的砖";
   else if (placing) hint = <><span>{hot.size ? "点亮着的格子贴砖" : "没有能贴的格子了"}</span><button type="button" className={"az-btn sm" + (hot.size ? "" : " main")} onClick={stop}>停手</button></>;
   const supply = <div className={"az-supply" + (picking ? " open" : "")} style={{ fontSize: Math.min(big ? 92 : 62, field.w / 7.9, (field.h - 26) / 4.1) }}><small>补给</small>{v.supply.map((t, i) => <button type="button" key={i} disabled={!picking || t === null} aria-label={t === null ? "空" : `拿补给里的${NAME[t]}砖`} onClick={() => play({ t: "pick", i } satisfies PavAction)} data-k={"s" + i}>{t !== null && <Tile t={pavTile(t)} />}</button>)}</div>;
@@ -126,7 +126,7 @@ function art(v: PavView, seat: number): Art {
     tiles: range(42).flatMap(k => { const s = Math.floor(k / 6), c = k % 6, t = stars[s][c]; return t === null ? [] : [{ t: pavTile(t, c), ...at(cellAt(s, c)) }]; }) };
 }
 export const Pavilion: Edition<PavView> = {
-  did: (e: any) => e.k === "take" ? { t: pavTile(e.got[0]), text: "×" + e.got.length } : e.k === "place" ? { t: pavTile(e.color), text: "+" + e.pts } : e.k === "pass" ? { text: "停手" } : null,
+  did: (e: any) => e.k === "take" ? { ts: tally(e.got, pavTile) } : e.k === "place" ? { ts: [[pavTile(e.color), 1]], text: "+" + e.pts } : e.k === "pass" ? { text: "停手" } : null,
   Main, Mini, Aside, Board, art, script, material: "tile",
   note: (v, i) => { const p = v.players[i]; return p.passed && v.step === "place" ? "已停手" : `手里 ${sum(p.hand)}`; },
   log: (e: any, name) => {

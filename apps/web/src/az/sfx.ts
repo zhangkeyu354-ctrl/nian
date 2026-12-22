@@ -6,12 +6,15 @@ function audio() {
   if (!ctx) {
     const A = window.AudioContext ?? (window as any).webkitAudioContext;
     if (!A) return null;
-    ctx = new A() as AudioContext; out = ctx.createGain(); out.gain.value = .5;
+    try { ctx = new A() as AudioContext; } catch { return null; }
+    // 声卡中途出错（插拔耳机、系统回收）：丢掉这一套，下次出声时重建
+    ctx.addEventListener("error", () => { ctx = null; music = null; }); out = ctx.createGain(); out.gain.value = .5;
     const soft = ctx.createBiquadFilter(); soft.type = "lowpass"; soft.frequency.value = 9000; out.connect(soft).connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * .06, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
   }
-  if (ctx.state === "suspended") void ctx.resume();
+  if (ctx.state === "closed") { ctx = null; return null; }
+  if (ctx.state !== "running") void ctx.resume().catch(() => {});   // 苹果手机来电话后是 interrupted，也要叫醒
   return ctx;
 }
 function tone(at: number, f: number, gain: number, decay: number, type: OscillatorType = "sine", bend = 1) {

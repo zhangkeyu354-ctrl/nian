@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { COLOR_NAMES, FEATURE_JOKERS, GARDEN_CARDS, CARD_ICONS, PAT_NAMES, SLOTS, WHEEL, around, at, defaultPicks, featuresOf, gColor, gPat, gVal, groupsOf, hexBlock, payBlock, payPlans, roundScore, slotBlock, slotCells, spacesOf, stored, takeBlock, takeOffer, type Display, type FeatureKind, type GPay, type GardenAction, type GardenPlayer, type GardenView, type Spoke } from "../../../../packages/shared/src/az/garden.ts";
 import { gardenPreview } from "../../../../packages/shared/src/az/preview.ts";
-import { Hint, Sheet, range, sum, useBox, type Edition, type MainProps } from "./kit.tsx";
+import { Hint, Sheet, range, sum, tally, useBox, type Edition, type MainProps } from "./kit.tsx";
 import { Tile, garTile } from "./Tile.tsx";
 import { lift } from "./sfx.ts";
 import type { Fx } from "./fx.ts";
@@ -124,7 +124,7 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<Garde
   else if (mode === "blank") hint = "花 6 分接一块空地，点一个方向";
   else if (own && hold) hint = <><span>{ownWhy ?? `点仓库选要交的砖${ownPay!.jokers ? `，百搭补 ${ownPay!.jokers}` : ""}`}</span><button type="button" className="az-btn sm main" disabled={!!ownWhy} onClick={() => send(ownPay!)}>放下</button><button type="button" className="az-btn sm" onClick={() => setOwn(null)}>返回</button></>;
   else if (placed) { const x = gardenPreview(p, hold!.exp ? slotCells(slot!.i)[slot!.rot] : cell!, hold!.h, v.config.wheel, WHEEL[v.config.wheel][v.round - 1], hold!.exp ? { slot: slot!.i, at: { id: hold!.h, rot: slot!.rot, up: true } } : undefined);
-    hint = <span className="az-pay">{x.round + x.end > 0 && <span className="az-worth">{x.round > 0 && <i>本轮 +{x.round}</i>}{x.end > 0 && <i>终局 +{x.end}</i>}</span>}{hold!.exp && rots(slot!.i).length > 1 && <button type="button" className="az-btn sm" onClick={() => turnPlate(slot!.i, slot!.rot)}>转一下</button>}{plans.map((x, i) => <button type="button" key={i} className={"az-btn sm" + (i ? "" : " main")} onClick={() => send(x)}>{gVal(hold!.h) === 1 ? "放下" : <>交{small([...x.tiles, ...x.exps], x.jokers)}</>}</button>)}{gVal(hold!.h) > 1 && cnt > 1 && <button type="button" className="az-btn sm" onClick={() => setOwn({ tiles: [], exps: [] })}>自己选</button>}</span>; }
+    hint = <span className={"az-pay" + (plans.length + (cnt > 1 ? 1 : 0) + (hold!.exp ? 1 : 0) > 3 ? " many" : "")}>{x.round + x.end > 0 && <span className="az-worth">{x.round > 0 && <i>本轮 +{x.round}</i>}{x.end > 0 && <i>终局 +{x.end}</i>}</span>}{hold!.exp && rots(slot!.i).length > 1 && <button type="button" className="az-btn sm" onClick={() => turnPlate(slot!.i, slot!.rot)}>转一下</button>}{plans.map((x, i) => <button type="button" key={i} className={"az-btn sm" + (i ? "" : " main")} onClick={() => send(x)}>{gVal(hold!.h) === 1 ? "放下" : <>交{small([...x.tiles, ...x.exps], x.jokers)}</>}</button>)}{gVal(hold!.h) > 1 && cnt > 1 && <button type="button" className="az-btn sm" onClick={() => setOwn({ tiles: [], exps: [] })}>自己选</button>}</span>; }
   else if (hold) hint = !plans.length ? `要交 ${gVal(hold.h)} 块（含它自己），还不够` : hold.exp ? (slots!.length ? "扩张板接到哪个方向？" : "哪个方向都接不上") : hot?.size ? "放到哪一格？" : "没有能放的格子";
   else if (can) hint = <><span>轮到你：拿砖或放砖</span><button type="button" className="az-btn sm" onClick={() => { clear(); setMode("pass"); }}>停手</button></>;
   const ghost = hold && cell ? { cell, tile: hold.h } : hold && slot ? { cell: slotCells(slot.i)[slot.rot], tile: hold.h } : undefined;
@@ -142,7 +142,7 @@ function art(v: GardenView, seat: number): Art {
     tiles: sp.flatMap(k => p.cells[k] === undefined ? [] : [{ t: garTile(p.cells[k]), ...at2(k) }]) };
 }
 export const Garden: Edition<GardenView> = {
-  did: (e: any) => e.k === "take" ? { t: garTile(e.got[0][0]), text: "×" + e.got.length } : e.k === "tile" ? { t: garTile(e.tile), text: "放" } : e.k === "exp" ? { t: garTile(e.id), text: "扩张" } : e.k === "blank" ? { text: "接空地" } : e.k === "pass" ? { text: "停手" } : null,
+  did: (e: any) => e.k === "take" ? { ts: tally(e.got.map((x: number[]) => x[0]), garTile) } : e.k === "tile" ? { ts: [[garTile(e.tile), 1]], text: "放" } : e.k === "exp" ? { ts: [[garTile(e.id), 1]], text: "扩张" } : e.k === "blank" ? { text: "接空地" } : e.k === "pass" ? { text: "停手" } : null,
   Main, Mini, Aside, Board, art, script, material: "hex",
   note: (v, i) => { const p = v.players[i]; return p.passed ? "已停手" : `仓库 ${stored(p)}`; },
   log: (e: any, name) => {

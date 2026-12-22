@@ -91,7 +91,7 @@ function art(v: SinView, seat: number): Art {
 }
 export const Sintra: Edition<SinView> = {
   Main, Mini, Board, art, script, material: "glass",
-  did: (e: any) => e.k === "take" ? { t: sinTile(e.color), text: "×" + e.num } : e.k === "back" ? { text: "回最左" } : null,
+  did: (e: any) => e.k === "take" ? { ts: [[sinTile(e.color), e.num]] } : e.k === "back" ? { text: "回最左" } : null,
   note: (v, i) => { const p = v.players[i]; return p.broken ? `碎 ${p.broken}` : `窗 ${sum(p.windows.map(w => w.panes.length))}`; },
   log: (e: any, name) => {
     const w = name(e.seat);

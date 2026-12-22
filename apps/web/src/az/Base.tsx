@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { FIRST, FLOOR, JOKER, canDouble, colorBlock, endBonus, factoryBlock, floorCosts, layCols, lineFull, lockAt, neighbours, type BaseAction, type BasePlayer, type BaseView, type FactoryKind } from "../../../../packages/shared/src/az/base.ts";
 import { baseLeft, basePreview, type Preview } from "../../../../packages/shared/src/az/preview.ts";
-import { Hint, Pile, Plate, Points, Sheet, range, ring, sum, useBox, useDrag, type Edition, type MainProps } from "./kit.tsx";
+import { Hint, Pile, Plate, Points, Sheet, range, ring, sum, tally, useBox, useDrag, type Edition, type MainProps } from "./kit.tsx";
 import { Tile, baseTile } from "./Tile.tsx";
 import type { Fx } from "./fx.ts";
 import type { Art } from "./Mosaic.tsx";
@@ -167,7 +167,7 @@ function art(v: BaseView, seat: number): Art {
 }
 export const Base: Edition<BaseView> = {
   Main, Mini, Aside, Board, art, script, material: "tile",
-  did: (e: any) => e.k === "take" ? e.rainbow ? { text: "每色 1 块" } : { t: baseTile(e.color), text: "×" + e.num } : e.k === "lay" ? { t: baseTile(e.tile), text: "+" + e.pts } : null,
+  did: (e: any) => e.k === "take" ? { ts: tally(e.rainbow ? e.rainbow.map((x: number[]) => x[0]) : [...Array(e.num - e.jokers).fill(e.color), ...Array(e.jokers).fill(JOKER)], baseTile) } : e.k === "lay" ? { ts: [[baseTile(e.tile), 1]], text: "+" + e.pts } : null,
   note: (v, i) => { const p = v.players[i]; return p.floor.length ? `掉 ${p.floor.length}` : ""; },
   log: (e: any, name) => {
     const w = name(e.seat);
