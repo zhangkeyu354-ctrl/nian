@@ -51,3 +51,66 @@ export function useBoardLife(wrap: RefObject<HTMLElement | null>, on: boolean, r
     return () => clearInterval(timer);
   }, [on, key, wrap]);
 }
+
+const still = () => document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** 一阵风：枝叶一起弯一下，几片叶子从左到右掠过桌面。 */
+export function gust(sky: HTMLElement | null, board: HTMLElement | null) {
+  if (!sky || still()) return;
+  board?.querySelectorAll(".hm-flora").forEach((el, k) => el.animate(
+    [{ rotate: "0deg" }, { rotate: "5deg", offset: .25 }, { rotate: "-2.5deg", offset: .6 }, { rotate: "0deg" }],
+    { duration: 2200, delay: k * 90, easing: "ease-in-out" }));
+  const w = sky.clientWidth, h = sky.clientHeight;
+  for (let k = 0; k < 9; k++) {
+    const el = document.createElement("em"), y = h * (.12 + Math.random() * .7), size = .7 + Math.random() * .7;
+    el.style.top = y + "px";
+    sky.append(el);
+    el.animate([
+      { transform: `translate(-30px,0) rotate(0deg) scale(${size})`, opacity: 0 },
+      { opacity: .95, offset: .12 },
+      { transform: `translate(${w * .45}px,${-30 - Math.random() * 50}px) rotate(260deg) scale(${size})`, offset: .5 },
+      { opacity: .9, offset: .88 },
+      { transform: `translate(${w + 30}px,${20 + Math.random() * 70}px) rotate(560deg) scale(${size})`, opacity: 0 },
+    ], { duration: 1700 + Math.random() * 900, delay: k * 85, easing: "cubic-bezier(.45,.1,.6,.95)", fill: "both" }).finished.then(() => el.remove(), () => el.remove());
+  }
+}
+
+/** 一只蝴蝶：每隔二三十秒飞进来，在版图边的花上歇一会儿再飞走。 */
+export function useButterfly(sky: RefObject<HTMLElement | null>, board: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    let timer = 0, live = true;
+    const wait = (ms: number) => { timer = window.setTimeout(() => void visit(), ms); };
+    async function visit() {
+      const fly = sky.current?.querySelector<HTMLElement>(".hm-fly"), spot = board.current?.querySelector(".hm-flora.f" + (Math.random() < .5 ? 0 : 1) + " image")?.getBoundingClientRect();
+      if (!fly || !spot || still()) { if (live) wait(20000); return; }
+      const w = innerWidth, h = innerHeight, side = Math.random() < .5 ? -40 : w + 40;
+      const perch = { x: Math.max(26, Math.min(w - 26, spot.x + spot.width * .5)), y: spot.y + spot.height * .52 };
+      const route = (ax: number, ay: number, bx: number, by: number) => {
+        const cx = (ax + bx) / 2, cy = Math.min(ay, by) - h * .16;
+        return Array.from({ length: 25 }, (_, k) => {
+          const t = k / 24, q = 1 - t, bob = Math.sin(t * Math.PI * 7) * 11 * Math.sin(Math.PI * t);
+          const x = q * q * ax + 2 * q * t * cx + t * t * bx, y = q * q * ay + 2 * q * t * cy + t * t * by + bob;
+          const turn = Math.atan2(2 * q * (cy - ay) + 2 * t * (by - cy), 2 * q * (cx - ax) + 2 * t * (bx - cx)) * 180 / Math.PI + 90;
+          return { transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${turn.toFixed(1)}deg)` };
+        });
+      };
+      const go = async (frames: Keyframe[], ms: number) => { await fly.animate(frames, { duration: ms, easing: "ease-in-out", fill: "forwards" }).finished; };
+      try {
+        fly.className = "hm-fly up";
+        const inward = route(side, h * (.25 + Math.random() * .3), perch.x, perch.y);
+        await go(inward, 5200);
+        if (!live) return;
+        fly.className = "hm-fly rest";
+        await go([inward.at(-1)!, inward.at(-1)!], 5000);
+        if (!live) return;
+        fly.className = "hm-fly up";
+        await go(route(perch.x, perch.y, w - side, h * (.1 + Math.random() * .3)), 5200);
+        fly.className = "hm-fly";
+      } catch { /* 组件已卸下 */ }
+      if (live) wait(20000 + Math.random() * 12000);
+    }
+    wait(6000);
+    return () => { live = false; clearTimeout(timer); };
+  }, [on, sky, board]);
+}

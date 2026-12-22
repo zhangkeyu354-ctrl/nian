@@ -1091,3 +1091,32 @@
   .hm-look .hm-detail-ladder{grid-column:auto}
   .hm-look .hm-detail-pat svg{max-height:84px}
 }
+
+/* ================= 桌面（2026-12-22）：木刻地形纹、枝叶、树影、风和蝴蝶 ================= */
+.hm-root .hm-table>.hm-tabletop{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:url("/assets/hm/table/carve.svg") center top/360px auto}
+.hm-tabletop .shade{position:absolute;width:86vmin;height:86vmin;background:url("/assets/hm/table/shade.svg") center/contain no-repeat;opacity:.42;will-change:transform;animation:hm-shade 11s ease-in-out infinite alternate}
+.hm-tabletop .one{left:-6vmin;top:-6vmin;transform-origin:0 0}
+.hm-tabletop .two{right:-6vmin;bottom:-6vmin;rotate:180deg;transform-origin:0 0;animation-duration:14s;animation-delay:-6s}
+@keyframes hm-shade{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}
+.hm-flora{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;will-change:transform;animation:hm-sway 6.5s ease-in-out infinite alternate}
+.hm-flora.f1{animation-duration:7.5s;animation-delay:-3s}.hm-flora.f2{animation-duration:5.6s;animation-delay:-2s}.hm-flora.f3{animation-duration:6.9s;animation-delay:-5s}
+@keyframes hm-sway{from{transform:rotate(-1.3deg)}to{transform:rotate(1.5deg)}}
+.hm-board-wrap>.hm-board{position:relative}
+.hm-root .hm-board-wrap{filter:none}.hm-root .hm-board-wrap>.hm-board{filter:drop-shadow(0 12px 16px #0006)}
+.hm-root .hm-lite .hm-board-wrap>.hm-board{filter:none}
+.hm-lite .hm-flora{animation:none;will-change:auto}
+@media(max-width:999px),(max-height:599px){.hm-flora.f2,.hm-flora.f3{display:none}}
+.hm-root:has(.hm-result),.hm-root:has(.hm-lobby){background:url("/assets/hm/table/carve.svg") center top/360px auto,var(--hm-grain) center/860px 330px,radial-gradient(ellipse at 46% 22%,#654632,#402d24 56%,#271d19)}
+.hm-root .hm-table>.hm-flight{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.hm-flight em{position:absolute;left:0;width:15px;height:9px;border-radius:0 100% 0 100%;background:linear-gradient(135deg,#c3d06a 48%,#7f9a3c 52%)}
+.hm-flight em:nth-child(3n){background:linear-gradient(135deg,#eaa552 48%,#b8642f 52%)}
+.hm-fly{position:absolute;left:-15px;top:-13px;width:30px;height:26px;display:none}
+.hm-fly.up,.hm-fly.rest{display:block}
+.hm-fly i{position:absolute;top:0;width:15px;height:26px;background:url("/assets/hm/table/wing.svg") center/contain no-repeat;will-change:transform}
+.hm-fly i:first-child{left:0;transform-origin:100% 50%;animation:hm-flap .17s ease-in-out infinite alternate}
+.hm-fly i:nth-child(2){left:15px;transform-origin:0 50%;animation:hm-flap2 .17s ease-in-out infinite alternate}
+.hm-fly.rest i{animation-duration:1.1s}
+.hm-fly b{position:absolute;left:13.6px;top:5px;width:2.8px;height:15px;border-radius:3px;background:#38241a}
+@keyframes hm-flap{from{transform:scaleX(1)}to{transform:scaleX(.25)}}
+@keyframes hm-flap2{from{transform:scaleX(-1)}to{transform:scaleX(-.25)}}
+@media(prefers-reduced-motion:reduce){.hm-flora,.hm-tabletop .shade{animation:none}.hm-flight{display:none}}

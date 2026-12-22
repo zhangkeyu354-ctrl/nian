@@ -13,7 +13,7 @@ import { soundOn, setSoundOn } from "../drawing/feel.ts";
 import { SanctuaryCard, detailText, hasExpansion, sanctuaryInfo, safeColor } from "./HmExpansion.tsx";
 import { Card } from "./HmCard.tsx";
 import { newEntries } from "./log-diff.ts";
-import { useBoardLife } from "./board-life.ts";
+import { gust, useBoardLife, useButterfly } from "./board-life.ts";
 import { AnimalBadge, AnimalPiece, PawMark, animalSrc, hasAnimal } from "./animals.tsx";
 import type { useHMRoom } from "./hm-net.ts";
 
@@ -347,6 +347,19 @@ const AMBIENT = Array.from({ length: 14 }, (_, k) => ({ x: (k * 37) % 100, d: -(
 
 const safeSet = (k: string, val: string) => { try { localStorage.setItem(k, val); } catch { /* 隐私模式 */ } };
 const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+/** 版图四周从木桌里长出来的枝叶，垫在版图底下，只从圆角和两侧露出来。坐标与版图共用，任何屏幕都贴着边。 */
+function Flora({ geo }: { geo: ReturnType<typeof boardGeometry> }) {
+  const w = geo.width, h = geo.height, box = `0 0 ${w} ${h + THICK + (geo.fitted ? 4 : 16)}`;
+  const art = [
+    { k: "fern", x: w * .19 - 100, y: h * .82 - 20, size: [130, 120], from: [w * .19, h * .82] },
+    { k: "bloom", x: w * .81 - 30, y: h * .82 - 20, size: [130, 120], from: [w * .81, h * .82] },
+    { k: "twig", x: -50, y: h * .3 - 40, size: [70, 90], from: [12, h * .3 + 38] },
+    { k: "twig", x: -50, y: h * .52 - 40, size: [70, 90], from: [12, h * .52 + 38], flip: true },
+  ];
+  return <>{art.map(({ k, x, y, size, from, flip }, n) => <svg key={n} viewBox={box} className={"hm-flora f" + n} aria-hidden="true"
+    style={{ transformOrigin: `${(flip ? w - from[0] : from[0]) / w * 100}% ${from[1] / (h + THICK + (geo.fitted ? 4 : 16)) * 100}%` }}>
+    <image href={`/assets/hm/table/${k}.svg`} width={size[0]} height={size[1]} transform={flip ? `translate(${w - x} ${y}) scale(-1 1)` : `translate(${x} ${y})`} /></svg>)}</>;
+}
 /** 大卡说明：立体木片拼出需要的图案，动物站在它要入住的那格，分数梯标出已拿、下一只、之后。 */
 function DetailInfo({ id, placed }: { id: number; placed: number | null }) {
   const c = card(id);
@@ -638,6 +651,13 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   useEffect(() => { for (const id of wanted.split(",").filter(Boolean)) new Image().src = animalSrc(Number(id)); }, [wanted]);
   const river = useMemo(() => v.config.side === "B" ? [] : [...scoringCells(me, v.config.side).water], [me, v.config.side]);
   useBoardLife(boardWrap, !lite && !drag, river);
+  const flight = useRef<HTMLDivElement>(null);
+  useButterfly(flight, boardWrap, !lite && v.phase === "playing");
+  const hadTurn = useRef(myTurn);
+  useEffect(() => { // 轮到你时吹过一阵风
+    if (myTurn && !hadTurn.current && !lite) gust(flight.current, boardWrap.current);
+    hadTurn.current = myTurn;
+  }, [myTurn, lite]);
   const cats = scoreRows(v.config);
   const mineScore = me ? scorePlayer(me, v.config.side) : null;
   const stranded = hasExpansion(v.config) && myTurn && v.turn.hand.length > 0 && !v.turn.hand.some(color=>me.board.some((_,i)=>canPlaceToken(me,color,i)));
@@ -712,6 +732,8 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   return (
     <Landscape.Provider value={terrain}><div className={`hm-table${wideBoard ? " hm-cd-table" : ""}${lite ? " hm-lite" : ""}${hasExpansion(v.config) ? " hm-with-expansions" : ""}`}>
       <div className="hm-ambient" aria-hidden="true">{AMBIENT.map((a, k) => <i key={k} className={a.leaf ? "leaf" : undefined} style={{ left: a.x + "%", animationDelay: a.d + "s", animationDuration: a.t + "s", ["--sx" as string]: a.sx + "px", ["--sz" as string]: a.z }} />)}</div>
+      <div className="hm-tabletop" aria-hidden="true">{!lite && <><i className="shade one" /><i className="shade two" /></>}</div>
+      {!lite && <div className="hm-flight" aria-hidden="true" ref={flight}><span className="hm-fly"><i /><i /><b /></span></div>}
       {!lite && <div className="hm-lightplay" aria-hidden="true"><i /><i /><i /></div>}
       <header className="hm-top">
         <button className="hm-tbtn" onClick={() => setMenu(true)}>菜单</button>
@@ -767,6 +789,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         </aside>
         <div className="hm-board-wrap" ref={boardWrap}>
           {estimate !== undefined && <span className="hm-estimate">{drag ? "松手放置" : "再点确认"} {estimate >= 0 ? "+" : ""}{estimate} 分</span>}
+          <Flora geo={geo} />
           <Board geometry={geo} p={me} side={v.config.side} hot={hot} glow={sel?.kind === "card" ? undefined : highlight} onCell={onCell} drops={drops} dragOver={preview ?? null} onInspect={showCard} label="我的版图" />
           {v.phase === "playing" && <span className={`hm-empties${v.finalRound ? " last" : empties <= 5 ? " near" : ""}`}>{v.finalRound ? "最后一轮" : <>空格 <b>{empties}</b></>}</span>}
           {estimate !== undefined && preview != null && sel?.kind === "token" && <svg pointerEvents="none" className="hm-preview" viewBox={`0 0 ${geo.width} ${geo.height + THICK + (geo.fitted ? 4 : 16)}`}>
