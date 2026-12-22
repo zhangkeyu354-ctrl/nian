@@ -13,6 +13,17 @@ export const catalog: Catalog = {
   avalon:[{section:"base",name:"抵抗组织：阿瓦隆（2012）",kind:"physical",note:"本站采用原盒基础、四名可选角色和湖中仙女。未列入的大盒模块、赠卡和兰斯洛特不是本模式的一部分。",sources:[{title:"初版英文印刷规则",url:"https://avalon.fun/pdfs/rules.pdf",locator:"第 2–8 页：组队、投票、任务、结局、可选角色与湖中仙女"}]}],
   quest:[{section:"base",name:"亚瑟传奇 · 标准零售版",kind:"physical",note:"普通预设、四人备用版图，及六人以上可选推荐猎杀预设。导演剪辑版和众筹赠角另计，未合并。",sources:[{title:"标准版英文印刷规则",url:"https://www.sutherlandshire.nsw.gov.au/__data/assets/pdf_file/0015/121515/Quest-Rulebook.pdf",locator:"第 4–10 页"},{title:"中文发行方规则答疑",url:"https://2plus.com.tw/product/q085-quest-avalon/"},{title:"德文印刷规则",url:"https://www.brettspielversand.de/mediafiles/spieleanleitungen/indiegames/111-0002_Quest_Anleitung.pdf",locator:"第 5 页：魔法令牌交给出征队员之一"}]}],
 
+  az: [
+    { section:"base",name:"花砖物语 · 2–4 人",kind:"official",note:"彩色墙面与自由墙面；工厂、中央、地板线、终局加分照规则书。",
+      sources:[{title:"Next Move Games · 规则书",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2024/06/EN-Azul-Rules-Next-Move-web.pdf",locator:"设置、拿砖、贴墙、终局"}] },
+    { section:"base",name:"夏日行宫、双人对决、彩绘玻璃、女王花园",kind:"official",note:"四款都按各自的规则书单独实现，互不混用。",
+      sources:[{title:"夏日行宫规则书",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2024/06/EN-Azul-SP-Rules-2019-12-16_compressed.pdf"},{title:"双人对决规则书",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2025/02/EN_AzulDuel_Rulebook_compressed2.pdf"},{title:"彩绘玻璃规则书",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2024/06/EN-Azul-Sintra-Rules_2024_compressed.pdf"},{title:"女王花园规则书",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2026/09/EN-AZUL-QG-Rulebook-2025_compressed.pdf"}] },
+    { section:"variant",name:"水晶镶嵌、特殊工厂、琉璃亭",kind:"official",note:"水晶镶嵌两面、五种特殊工厂和琉璃亭两面都可单独选。",
+      sources:[{title:"水晶镶嵌规则",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2024/06/EN-Azul-CB-Rules_2024_compressed.pdf"},{title:"特殊工厂规则",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2024/06/EN-Azul-chocolate-rulebook-V2-May27_compressed.pdf"},{title:"琉璃亭规则",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2024/06/EN-Azul-Glazed-Rules_compressed.pdf"}] },
+    { section:"variant",name:"赠品模块",kind:"official",note:"百搭砖、翻倍色标、赠品工厂、彩虹工厂、大工厂、目标奖励、花园奖励牌。没有说明能混用的组合不开放。",
+      sources:[{title:"2026 赠品合集规则",url:"https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2026/11/EN-azul_Promo-Collection_2026_Rules_REV_2026-11-05.pdf"},{title:"2018 特殊工厂规则",url:"https://frostedgames.de/wp-content/uploads/2018/12/DSP18_AZUL_RULES.pdf"},{title:"百搭砖说明（第三方转录）",url:"https://ultraboardgames.com/azul/joker-tiles.php"}] },
+    { section:"house",name:"本站的联机处理",kind:"site",note:"每一手限时 2 分钟，超时系统代走；规则书没写清的地方在游戏内规则页末尾逐条列出。砖和板的图案为自绘。",sources:[] },
+  ],
   hm: [
     { section:"base",name:"自然和弦基础版 · 1–4 人",kind:"official",note:"每回合拿中央一格 3 枚标记全部放下，可拿 1 张动物卡、放动物方块；按树、山、田野、建筑、水和动物计分。布袋不足或有人空格 ≤2 时打完本轮结束。",
       sources:[{title:"Libellud · 英文规则书（2024）",url:"https://cdn.svc.asmodee.net/production-libellud/uploads/2024/12/HARMONIES_Rules_EN.pdf",locator:"设置、回合、堆叠、计分、单人模式、自然之灵"},

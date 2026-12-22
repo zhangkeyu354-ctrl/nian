@@ -58,7 +58,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -69,10 +69,10 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "strategy", label: "策略烧脑", games: ["az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -110,6 +110,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 
 export const GAMES: Game[] = [
   { id: "scout", added: "2026-12-16", updated: "2026-12-22", title: "马戏星探", min: 2,max: 5, tag:"纸牌 · 组牌", time:"约 20 分钟", blurb:"手牌顺序不能改，靠演出压过对手，或从舞台两端挖走一张牌，把新团员插进正好的位置。支持双人独立规则和 3–5 人完整局。", art:null, bg:"#813f70", fill:true, online:"/?game=scout",join:code=>"/?game=scout&room="+code },
+  { id: "az", added: "2026-12-22", title: "花砖物语", en: "Azul", min: 2, max: 4, tag: "策略 · 拼图", time: "30–45 分钟", blurb: "从圆盘里挑同色花砖，拼满自己的墙。一次收齐五款：花砖物语、夏日行宫、双人对决、彩绘玻璃、女王花园，连同各自的扩展都能选。", art: img("/assets/hall/az-card.webp"), bg: "#1d4f7c", fill: true, online: "/?game=az", join: (code: string) => "/?game=az&room=" + code.toUpperCase() },
   { id: "hm", added: "2026-12-20", updated: "2026-12-22", title: "自然和弦", en: "Harmonies", min: 1, max: 4, tag: "策略 · 拼图", time: "30 分钟", blurb: "每回合拿 3 枚彩色标记，叠出河流、山峦、树林和村庄，再按动物卡上的图案为它们安家。风景和动物都算分，单人也能挑战太阳数。", art: img("/assets/hall/hm-card.webp"), bg: "#e9dcab", fill: true, online: "/?game=hm", join: (c) => "/?game=hm&room=" + c.toUpperCase() },
   { id: "avalon", added: "2026-12-22", title:"阿瓦隆", en:"The Resistance: Avalon", min:5, max:10, tag:"组队投票", time:"约 30 分钟", blurb:"队长提名，圆桌逐席表决。远征失败时只知道混入几张失败票，不知道是谁投的。守住三次任务，还要保护梅林。", art:img("/assets/hall/avalon-card.webp"), bg:"#dfd5bf",fill:true,online:"/?game=avalon", join:c=>"/?game=avalon&room="+c.toUpperCase() },
   { id: "quest", added: "2026-12-22", title:"亚瑟传奇", en:"Quest", min:4, max:10, tag:"魔法令牌", time:"约 30 分钟", blurb:"领袖不经表决直接选人出征，并指定一人持有魔法令牌。任务失利后，最后的讨论与指认仍可能改变结局。", art:img("/assets/hall/quest-card.webp"), bg:"#cbd8d1",fill:true,online:"/?game=quest", join:c=>"/?game=quest&room="+c.toUpperCase() },
