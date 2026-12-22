@@ -12,7 +12,7 @@ export interface Node { p: T.Vector3; d: T.Vector3 }
 export interface Lot { c: T.Vector3; big: boolean; /** 半宽、半深 */ w: number; h: number }
 export interface World { group: T.Group; node: Record<TileId, Node>; lot: Record<TileId, Lot>; center: T.Vector3; size: [number, number]; drift: Card[] }
 /** 功能格：字和颜色 */
-export const KIND: Record<string, [string, string]> = { bank: ["银行", "#e6a817"], all: ["全员赛", ORG], duel: ["决斗", RED], fate: ["命运", PUR], news: ["新闻", "#2fbdb8"], chance: ["机遇", "#3fb96b"], shop: ["百货", "#ff86b8"], magic: ["魔法", "#6a4fb8"], lotto: ["乐透", "#4aa8d8"], casino: ["娱乐城", "#2f8a5c"], hosp: ["医院", "#ff7d7d"], jail: ["监狱", "#7a8094"], metro: ["地铁", BLU], task: ["任务", "#c98a55"], pool: ["奖金池", "#e0772f"], black: ["黑市", "#5d6275"] };
+export const KIND: Record<string, [string, string]> = { bank: ["银行", "#e6a817"], all: ["全员赛", ORG], duel: ["决斗", RED], fate: ["命运", PUR], news: ["新闻", "#2fbdb8"], chance: ["机遇", "#3fb96b"], shop: ["百货", "#ff86b8"], magic: ["魔法", "#6a4fb8"], lotto: ["乐透", "#4aa8d8"], casino: ["娱乐城", "#2f8a5c"], hosp: ["医院", "#ff7d7d"], jail: ["监狱", "#7a8094"], metro: ["地铁", BLU], task: ["任务", "#c98a55"], pool: ["奖金池", "#e0772f"], black: ["黑市", "#5d6275"], oil: ["石油", "#8a6d4a"], site: ["建设", "#f0913a"], tour: ["旅游", "#4fb3a2"], tech: ["电脑", "#5b8def"] };
 const HW = 1.2 / K, EDGE = HW + 15, px = (v: number) => v / K;
 
 const words = new Map<string, T.MeshBasicMaterial>();
@@ -43,7 +43,7 @@ export function buildWorld(id: number): World {
   for (const big of [true, false]) for (const t of M.props) if ((TILES[t].kind === "big") === big) { const w = big ? 1.85 : 1.5, h = big ? 1.45 : 1.3, { v, bad } = place(t, w, h); if (bad > 0.4) console.warn("地块挤了", t, TILES[t].name, bad.toFixed(2)); used.push([v.x, v.z, w, h]); lot[t] = { c: v, big, w, h }; }
   /** 站在这儿会不会挡住后面的地块 */
   const behind = (x: number, z: number, w: number) => used.some(([a, b, q]) => Math.abs(a - x) < q + w && z > b && z - b < 4.4);
-  const pubs: [string, T.Vector3][] = []; for (const t of M.tiles) { const k = TILES[t].kind; if (!["bank", "hosp", "jail", "shop", "casino"].includes(k) || pubs.some((q) => q[0] === k)) continue; const { v, bad, front } = place(t, 1.35, 1.1); if (bad > 0.05 || front || behind(v.x, v.z, 1.35)) continue; used.push([v.x, v.z, 1.35, 1.1]); pubs.push([k, v]); }
+  const pubs: [string, T.Vector3][] = []; for (const t of M.tiles) { const k = TILES[t].kind; if (!["bank", "hosp", "jail", "shop", "casino", "oil", "site", "tour", "tech"].includes(k) || pubs.some((q) => q[0] === k)) continue; const { v, bad, front } = place(t, 1.35, 1.1); if (bad > 0.05 || front || behind(v.x, v.z, 1.35)) continue; used.push([v.x, v.z, 1.35, 1.1]); pubs.push([k, v]); }
   const gapAt = (x: number, z: number) => { let m = dRoad(x, z) - 1.35; for (const [a, b, w, h] of used) m = Math.min(m, Math.max(Math.abs(a - x) - w, Math.abs(b - z) - h)); return m; };
 
   /* ---------- 地面 ---------- */

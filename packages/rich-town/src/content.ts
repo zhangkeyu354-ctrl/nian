@@ -1,17 +1,18 @@
 // 道具、神仙、命运、新闻、机遇、魔法屋、公司、小游戏的名称和数值。所有金额都压在开局 10000 元的两成以内。
-export type CardId = "remote" | "car" | "turtle" | "swap" | "block" | "mine" | "bomb" | "free" | "buy" | "build" | "wreck" | "monster" | "trade" | "raise" | "seal"
+export type CardId = "remote" | "moto" | "car" | "turtle" | "swap" | "block" | "mine" | "bomb" | "free" | "buy" | "build" | "wreck" | "monster" | "trade" | "raise" | "seal"
   | "rob" | "tax" | "even" | "frame" | "shield" | "send" | "invite" | "red" | "black"
   | "turn" | "stay" | "angel" | "devil" | "missile" | "doll" | "warp" | "blame" | "mirror" | "ally" | "remodel" | "pardon" | "hammer" | "bounty" | "sleep" | "house" | "copy" | "undo" | "trap" | "guest" | "gift" | "coupon" | "truck";
-export type Target = "none" | "player" | "steps" | "own" | "foe" | "near" | "street" | "company" | "land" | "anyone" | "warp" | "big";
+export type Target = "none" | "player" | "steps" | "own" | "foe" | "near" | "street" | "company" | "land" | "anyone" | "warp" | /** 自己现在站着的这块地 */ "here";
 export interface CardDef { id: CardId; name: string; cost: number; target: Target; text: string; hostile?: boolean; /** 匿名：不公布是谁用的，被害人可以猜 */ anon?: boolean; /** 留在手里，到时候会自动用或弹出来问 */ keep?: boolean }
 export const CARDS: CardDef[] = [
   { id: "remote", name: "遥控骰子", cost: 45, target: "steps", text: "这回合不掷骰，自己定走 1 到 6 步" },
-  { id: "car", name: "汽车", cost: 70, target: "none", text: "接下来 5 回合最多可以掷 3 颗骰子" },
+  { id: "moto", name: "机车", cost: 40, target: "none", text: "骑上以后每回合可以掷 1 到 2 颗骰子，进医院时会报废" },
+  { id: "car", name: "汽车", cost: 70, target: "none", text: "开上以后每回合可以掷 1 到 3 颗骰子，进医院时会报废" },
   { id: "turtle", name: "乌龟卡", cost: 35, target: "player", hostile: true, text: "让一名对手下回合只能走 1 步" },
   { id: "swap", name: "换位卡", cost: 45, target: "player", hostile: true, text: "和一名玩家交换位置" },
   { id: "block", name: "路障", cost: 20, target: "near", text: "放在前方 10 格以内，下一个经过的人必须停下" },
-  { id: "mine", name: "地雷", cost: 35, target: "near", text: "放在前方 10 格以内，下一个经过的人送医院，停一回合" },
-  { id: "bomb", name: "定时炸弹", cost: 40, target: "player", hostile: true, text: "塞给一名对手，走满 15 步爆炸；碰到别人就传给他" },
+  { id: "mine", name: "地雷", cost: 35, target: "near", text: "放在前方 10 格以内，下一个经过的人送医院，停 3 回合" },
+  { id: "bomb", name: "定时炸弹", cost: 40, target: "player", hostile: true, text: "塞给一名对手，走满 15 步爆炸，住院 3 回合；碰到别人就传给他" },
   { id: "free", name: "免租卡", cost: 40, target: "none", keep: true, text: "付租时使用，这次不用付" },
   { id: "buy", name: "购地卡", cost: 80, target: "none", keep: true, text: "踩到别人的地时使用，按现值强行买下" },
   { id: "build", name: "建屋卡", cost: 75, target: "own", text: "自己任意一块地免费加盖一层" },
@@ -21,9 +22,9 @@ export const CARDS: CardDef[] = [
   { id: "raise", name: "涨价卡", cost: 40, target: "street", text: "一条街的租金加五成，持续 3 轮" },
   { id: "seal", name: "查封卡", cost: 40, target: "street", hostile: true, text: "一条街不能收租，持续 2 轮" },
   { id: "rob", name: "抢夺卡", cost: 40, target: "player", hostile: true, text: "随机抢走一名对手的一张道具" },
-  { id: "tax", name: "查税卡", cost: 45, target: "player", hostile: true, anon: true, text: "不公布是谁用的。一名对手交出一成五现金，最多 1200，进奖金池" },
-  { id: "even", name: "均富卡", cost: 80, target: "player", hostile: true, text: "和一名现金更多的对手平分现金，最多拿 1000" },
-  { id: "frame", name: "陷害卡", cost: 60, target: "player", hostile: true, anon: true, text: "把一名对手送进监狱，停一回合。不公布是谁干的" },
+  { id: "tax", name: "查税卡", cost: 45, target: "player", hostile: true, anon: true, text: "不公布是谁用的。一名对手交出两成现金，进奖金池" },
+  { id: "even", name: "均富卡", cost: 80, target: "none", text: "所有人的现金加在一起，每人平分" },
+  { id: "frame", name: "陷害卡", cost: 60, target: "player", hostile: true, anon: true, text: "把一名对手送进监狱，停 5 回合。不公布是谁干的" },
   { id: "shield", name: "护身符", cost: 40, target: "none", keep: true, text: "别人对你用道具时，可以拿出来挡掉" },
   { id: "send", name: "送神卡", cost: 35, target: "player", hostile: true, text: "把自己身上的坏神仙或炸弹转给别人" },
   { id: "invite", name: "请神卡", cost: 40, target: "none", text: "随机请来一位好神仙" },
@@ -33,15 +34,15 @@ export const CARDS: CardDef[] = [
   { id: "stay", name: "停留卡", cost: 45, target: "anyone", hostile: true, text: "自己马上在原地再停一次；对手则是下回合不能动，在原地再停一次" },
   { id: "angel", name: "天使卡", cost: 100, target: "street", text: "一条街上每块地都加盖一层，别人的也会加" },
   { id: "devil", name: "恶魔卡", cost: 80, target: "street", text: "一条街上每块地都少一层，自己的也会少" },
-  { id: "missile", name: "飞弹", cost: 85, target: "near", text: "炸前方 10 格以内的一格和前后各一格：楼少一层，人送医院停一回合" },
+  { id: "missile", name: "飞弹", cost: 85, target: "near", text: "炸前方 10 格以内的一格和前后各一格：楼少一层，人送医院停 3 回合" },
   { id: "doll", name: "机器娃娃", cost: 25, target: "none", text: "清掉前方 10 格的路障、地雷和怪人，顺便拆掉自己身上的炸弹" },
   { id: "warp", name: "传送机", cost: 70, target: "warp", hostile: true, text: "把自己或对手送到指定的格子，不触发那一格" },
   { id: "blame", name: "嫁祸卡", cost: 50, target: "none", keep: true, text: "别人对你用道具时，转给另一个人承受" },
   { id: "mirror", name: "反弹镜", cost: 55, target: "none", keep: true, text: "别人对你用道具时，弹回他自己身上" },
   { id: "ally", name: "同盟卡", cost: 45, target: "player", text: "和一名对手结盟 3 轮，互相不收租" },
-  { id: "remodel", name: "改建卡", cost: 40, target: "big", text: "把自己大地块上的建筑换成另一种，层数不变" },
+  { id: "remodel", name: "改建卡", cost: 40, target: "here", hostile: true, text: "用在脚下这块地。自己的楼改成连锁店，连锁店改回一层楼，大建筑换一种；别人的商场和酒店改成不收钱的公园" },
   { id: "pardon", name: "免罪卡", cost: 35, target: "none", keep: true, text: "要被送进医院或监狱时，自动抵消一次" },
-  { id: "hammer", name: "拍卖卡", cost: 70, target: "foe", hostile: true, text: "把别人一块有楼的地拿出来拍卖，至少卖现值的七成，钱归地主" },
+  { id: "hammer", name: "拍卖卡", cost: 70, target: "here", hostile: true, text: "站在别人有楼的地上时使用，把这块地拍卖掉，钱归你；没人买就变成无主的地" },
   { id: "bounty", name: "悬赏令", cost: 25, target: "player", text: "自己出 500 元悬赏一名对手。别人先用道具坑到他，或收到他的租，就拿走赏金" },
   { id: "sleep", name: "梦游卡", cost: 50, target: "player", hostile: true, text: "对手下回合自动乱走，不能买地和加盖" },
   { id: "house", name: "换屋卡", cost: 65, target: "land", hostile: true, text: "自己一块地和别人一块地的楼互换，地不换，层数最多差 2" },
@@ -55,18 +56,20 @@ export const CARDS: CardDef[] = [
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<CardId, CardDef>;
 
-export type GodId = "cai" | "fu" | "xi" | "tu" | "qiong" | "shuai" | "mei" | "lan" | "tian" | "mo";
-export const GODS: { id: GodId; name: string; good: boolean; text: string }[] = [
-  { id: "cai", name: "财神", good: true, text: "付租只付一半" },
-  { id: "fu", name: "福神", good: true, text: "加盖楼房半价" },
-  { id: "xi", name: "喜神", good: true, text: "每回合多拿 15 点券" },
-  { id: "tu", name: "土地公", good: true, text: "踩到别人二层以下的地，可以按现值买下" },
-  { id: "tian", name: "天使", good: true, text: "路过自己的地就加盖一层，每回合最多 2 块" },
-  { id: "mo", name: "恶魔", good: true, text: "停在别人的地就拆他一层" },
-  { id: "qiong", name: "穷神", good: false, text: "付租多付三成" },
-  { id: "shuai", name: "衰神", good: false, text: "不能买地和加盖" },
-  { id: "mei", name: "霉神", good: false, text: "每回合掉 200 元进奖金池" },
-  { id: "lan", name: "懒神", good: false, text: "只能掷一颗骰子" },
+export type GodId = "cai" | "cai2" | "fu" | "fu2" | "tian" | "tu" | "mo" | "qiong" | "qiong2" | "shuai" | "shuai2";
+/** 照《大富翁4》：跟 7 天，走的时候变成 turn 那一位，落在路上别的地方。 */
+export const GODS: { id: GodId; name: string; good: boolean; turn?: GodId; text: string }[] = [
+  { id: "cai", name: "小财神", good: true, turn: "cai2", text: "来时向每人收一点钱，付租和公司收费只付一半" },
+  { id: "cai2", name: "大财神", good: true, turn: "cai", text: "来时送一笔钱，付租和公司收费全免" },
+  { id: "fu", name: "小福神", good: true, turn: "fu2", text: "来时送一张道具，盖楼时免费多盖一层" },
+  { id: "fu2", name: "大福神", good: true, turn: "fu", text: "来时送两张道具，盖楼时免费多盖一层" },
+  { id: "tian", name: "天使", good: true, turn: "mo", text: "停在谁的地上，那里就免费加盖一层，别人的也会加" },
+  { id: "tu", name: "土地公", good: true, text: "停在别人的地上，那块地直接归你，不用付钱" },
+  { id: "mo", name: "恶魔", good: false, turn: "tian", text: "停在谁的地上，那里就少一层，自己的也会少" },
+  { id: "qiong", name: "小穷神", good: false, turn: "qiong2", text: "来时要给每人一点钱，付租多付五成" },
+  { id: "qiong2", name: "大穷神", good: false, turn: "qiong", text: "来时丢一笔钱，付租要付两倍" },
+  { id: "shuai", name: "小衰神", good: false, turn: "shuai2", text: "来时丢一张道具，不能买地和加盖" },
+  { id: "shuai2", name: "大衰神", good: false, turn: "shuai", text: "来时丢一半道具，不能买地和加盖" },
 ];
 export const GOD = Object.fromEntries(GODS.map((g) => [g.id, g])) as Record<GodId, (typeof GODS)[number]>;
 
@@ -90,15 +93,15 @@ export const NPCS: { id: NpcId; name: string; text: string }[] = [
 export const NPC = Object.fromEntries(NPCS.map((g) => [g.id, g])) as Record<NpcId, (typeof NPCS)[number]>;
 /** 任务板：接一个，几回合内做完拿奖。key 对应玩家统计。 */
 export const TASKS: { id: string; text: string; key: string; n: number; turns: number; cash: number; pt: number }[] = [
-  { id: "buy", text: "买下 2 块地", key: "bought", n: 2, turns: 5, cash: 600, pt: 20 }, { id: "build", text: "加盖 3 层楼", key: "built", n: 3, turns: 5, cash: 500, pt: 20 },
-  { id: "card", text: "用掉 3 张道具", key: "cards", n: 3, turns: 5, cash: 500, pt: 25 }, { id: "mini", text: "赢 1 场小游戏", key: "miniWin", n: 1, turns: 6, cash: 700, pt: 20 },
-  { id: "dest", text: "到达 1 次目的地", key: "destHit", n: 1, turns: 6, cash: 600, pt: 20 }, { id: "coin", text: "路上捡满 40 点券", key: "ptRoad", n: 40, turns: 5, cash: 600, pt: 0 },
-  { id: "rent", text: "收到 3 次租", key: "rentGot", n: 3, turns: 5, cash: 500, pt: 20 }, { id: "bank", text: "回 1 次银行", key: "laps", n: 1, turns: 5, cash: 400, pt: 15 },
+  { id: "buy", text: "买下 2 块地", key: "bought", n: 2, turns: 10, cash: 600, pt: 20 }, { id: "build", text: "加盖 1 层楼", key: "built", n: 1, turns: 10, cash: 500, pt: 20 },
+  { id: "card", text: "用掉 3 张道具", key: "cards", n: 3, turns: 10, cash: 500, pt: 25 }, { id: "mini", text: "赢 1 场小游戏", key: "miniWin", n: 1, turns: 12, cash: 700, pt: 20 },
+  { id: "dest", text: "到达 1 次目的地", key: "destHit", n: 1, turns: 12, cash: 600, pt: 20 }, { id: "coin", text: "路上捡满 40 点券", key: "ptRoad", n: 40, turns: 10, cash: 600, pt: 0 },
+  { id: "rent", text: "收到 3 次租", key: "rentGot", n: 3, turns: 10, cash: 500, pt: 20 }, { id: "bank", text: "回 1 次银行", key: "laps", n: 1, turns: 10, cash: 400, pt: 15 },
 ];
 /** 开局发的秘密任务，结束时完成的人加 GOAL_CASH 元。 */
 export const GOALS: { id: string; text: string }[] = [
-  { id: "set", text: "独占至少一整条街" }, { id: "lots", text: "结束时至少有 10 块地" }, { id: "tall", text: "有 2 块盖到五层的地" }, { id: "big", text: "拥有 2 块大地块" },
-  { id: "chain", text: "开出 3 间连锁店" }, { id: "mini", text: "赢过 3 场小游戏" }, { id: "stock", text: "一共持有 50 股以上" }, { id: "dest", text: "到过 3 次目的地" }, { id: "cards", text: "用掉 12 张道具" }, { id: "cash", text: "结束时现金加存款有 12000 元" },
+  { id: "set", text: "独占至少一整条街" }, { id: "lots", text: "结束时至少有 9 块地" }, { id: "tall", text: "有 1 块盖到两层的地" }, { id: "big", text: "拥有 1 块大地块" },
+  { id: "chain", text: "开出 1 间连锁店" }, { id: "mini", text: "赢过 5 场小游戏" }, { id: "stock", text: "一共持有 50 股以上" }, { id: "dest", text: "到过 3 次目的地" }, { id: "cards", text: "用掉 12 张道具" }, { id: "cash", text: "结束时现金加存款有 12000 元" },
 ];
 /** 市长当选后从三条里挑一条。 */
 export const POLICIES: { id: string; name: string; text: string }[] = [
@@ -107,7 +110,7 @@ export const POLICIES: { id: string; name: string; text: string }[] = [
 ];
 export type RoleId = "land" | "bank" | "thief" | "luck" | "eng" | "shop" | "magic" | "walk";
 export const ROLES: { id: RoleId; name: string; text: string }[] = [
-  { id: "land", name: "地产商", text: "买地便宜一成" }, { id: "bank", name: "金融家", text: "存款利息翻倍，卖股票不收手续费" }, { id: "thief", name: "小偷", text: "路过别人时顺走 6 点券" }, { id: "luck", name: "幸运儿", text: "命运和霉神扣的钱减半" },
+  { id: "land", name: "地产商", text: "买地便宜一成" }, { id: "bank", name: "金融家", text: "存款利息翻倍，卖股票不收手续费" }, { id: "thief", name: "小偷", text: "路过别人时顺走 6 点券" }, { id: "luck", name: "幸运儿", text: "命运扣的钱减半" },
   { id: "eng", name: "工程师", text: "加盖便宜一成五" }, { id: "shop", name: "商人", text: "百货和黑市的道具打八五折" }, { id: "magic", name: "魔术师", text: "能多带 2 张道具，每 6 轮变出 1 张" }, { id: "walk", name: "旅行家", text: "目的地奖励多一半" },
 ];
 export const ROLE = Object.fromEntries(ROLES.map((g) => [g.id, g])) as Record<RoleId, (typeof ROLES)[number]>;
@@ -123,7 +126,7 @@ export const FATES: { text: string; fx: Fx }[] = [
   { text: "整理抽屉翻出一张道具", fx: { card: 1 } }, { text: "施工队欠你人情，免费加盖一层", fx: { build: 1 } }, { text: "路边算命的说你有好运", fx: { god: "good" } },
   { text: "房客集体续租，每块地收 80 元", fx: { perLot: 80 } }, { text: "搭上顺风车，直接到银行", fx: { toBank: true } }, { text: "集齐优惠券，换到 40 点券", fx: { pt: 40 } },
   { text: "手机掉进下水道", fx: { cash: -400 } }, { text: "闯红灯被罚款", fx: { cash: -300 } }, { text: "请大家喝奶茶，每人 100 元", fx: { toEach: 100 } },
-  { text: "水管爆了，每层楼修理费 60 元", fx: { perLevel: -60 } }, { text: "吃坏肚子，休息一回合", fx: { stuck: 1 } }, { text: "出门踩到香蕉皮，被坏神仙缠上", fx: { god: "bad" } },
+  { text: "水管爆了，每层楼修理费 60 元", fx: { perLevel: -60 } }, { text: "吃坏肚子，住院 3 回合", fx: { stuck: 3 } }, { text: "出门踩到香蕉皮，被坏神仙缠上", fx: { god: "bad" } },
   { text: "道具忘在出租车上", fx: { loseCard: 1 } }, { text: "台风吹掉一层楼", fx: { wreck: 1 } }, { text: "报名健身房又没去", fx: { cash: -500 } },
   { text: "网购上头，花掉 600 元", fx: { cash: -600 } }, { text: "违章停车，车位费 200 元", fx: { cash: -200 } }, { text: "旧点券过期了", fx: { pt: -20 } },
 ];
@@ -160,14 +163,22 @@ export const MAGICS: { id: string; text: string; bad: boolean }[] = [
   { id: "treat", text: "请其他人每人 150 元", bad: true }, { id: "pt", text: "失去 30 点券", bad: true }, { id: "cash", text: "得到 500 元", bad: false },
   { id: "good", text: "好神仙附身", bad: false }, { id: "card", text: "得到一张道具", bad: false }, { id: "home", text: "直接去银行领工资", bad: false },
 ];
-export const COMPANIES = ["街坊商会", "海港航运", "青年文娱", "湖山旅游", "金座地产"];
+export const COMPANIES = ["百货公司", "石油公司", "建设公司", "旅游公司", "电脑公司"];
+/** 五家公司都在地图上有格子；股份最多的人是老板。kind 是格子种类。 */
+export const FIRMS: { kind: string; text: string }[] = [
+  { kind: "shop", text: "大家买道具，公司就赚钱；老板停在百货，白拿一件道具" },
+  { kind: "oil", text: "骑机车或开汽车停在这里，按这回合走的步数付油钱" },
+  { kind: "site", text: "停在这里可以付钱给自己任意一块地加盖一层，老板不用付钱" },
+  { kind: "tour", text: "停在这里被带去旅游 1 到 3 回合，按天数付钱，这几回合不能收租" },
+  { kind: "tech", text: "停在这里要付电脑费，越到后面越贵" },
+];
 export type BigType = "mall" | "hotel" | "gas" | "lab" | "park";
 export const BIGS: { id: BigType; name: string; text: string }[] = [
-  { id: "mall", name: "商场", text: "路过也要付，每层 60 元；停下付七成租" },
+  { id: "mall", name: "商场", text: "停下才付，半价租再转盘乘 1 到 3 倍" },
   { id: "hotel", name: "酒店", text: "停下付全额租，租金最高" },
-  { id: "gas", name: "加油站", text: "按对手这回合走的步数收，每步每层 45 元" },
+  { id: "gas", name: "加油站", text: "按对手这回合走的步数收，每步每层 90 元" },
   { id: "lab", name: "研究所", text: "你每次经过银行，每两层拿一张道具；停下付三成租" },
-  { id: "park", name: "公园", text: "不收租，你其他地的租金每层加 4%" },
+  { id: "park", name: "公园", text: "谁来都不收钱，只有改建卡能改出来" },
 ];
 export const BIG = Object.fromEntries(BIGS.map((b) => [b.id, b])) as Record<BigType, (typeof BIGS)[number]>;
 export type MiniId = "color" | "draw" | "clock" | "odd" | "order" | "count" | "lights" | "stack" | "stopgo" | "unique" | "boxes" | "tomb"

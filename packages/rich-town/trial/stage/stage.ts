@@ -63,7 +63,7 @@ export class Stage {
   sync(s: State, only?: TileId) {
     const M = mapOf(s); for (const t of only ? [only] : M.tiles) { if (TILES[t].price) this.syncLot(s, t); this.syncMark(s, t); } if (only) return;
     const rk = JSON.stringify([s.closed && [s.closed.at, s.closed.to], s.cut && [s.cut.at, s.cut.to]]); if (rk !== this.roadKey) { this.roadKey = rk; this.roadG.clear(); if (s.closed) { const a = this.node(s.closed.at).p, b = this.node(s.closed.to).p, m = this.art("stop"); m.at((a.x + b.x) / 2, 0, (a.z + b.z) / 2); this.roadG.add(m); } if (s.cut) this.roadG.add(this.lane(this.node(s.cut.at).p, this.node(s.cut.to).p)); }
-    s.players.forEach((P, i) => { const q = this.pawns[i]; if (!q) return; q.gone = !!P.out; const key = P.god ? `g${P.god.id}` : P.pet ? `p${P.pet.id}` : ""; if (key !== q.petKey) { q.petKey = key; q.pet?.free(); q.pet = undefined; if (key) { q.pet = this.art(P.god ? P.god.id : P.pet!.id, P.god ? 0.62 : 0.78); q.pet.position.copy(q.p); this.dyn.add(q.pet); } } if (!q.moving && q.tile !== P.pos) q.tile = P.pos; }); this.arrange();
+    s.players.forEach((P, i) => { const q = this.pawns[i]; if (!q) return; q.gone = !!P.out; const key = P.god ? `g${P.god.id}` : P.pet ? `p${P.pet.id}` : ""; if (key !== q.petKey) { q.petKey = key; q.pet?.free(); q.pet = undefined; if (key) { q.pet = this.art(P.god ? looks(P.god.id) : P.pet!.id, P.god ? (P.god.id.endsWith("2") ? 0.76 : 0.6) : 0.78); q.pet.position.copy(q.p); this.dyn.add(q.pet); } } if (!q.moving && q.tile !== P.pos) q.tile = P.pos; }); this.arrange();
   }
   /** 临时开通的近道：细一点的虚线路。 */
   private lane(a: T.Vector3, b: T.Vector3) { seed(9); const f = new Flat(), d = V(b.x - a.x, 0, b.z - a.z), l = d.length(); d.normalize(); const n: Pt = [-d.z, d.x], q = (t: number, w: number): Pt => [(a.x + d.x * t + n[0] * w) / K, (a.z + d.z * t + n[1] * w) / K], p = wob(L(q(1.35, -0.7), q(l - 1.35, -0.7), q(l - 1.35, 0.7), q(1.35, 0.7)), 2); f.fill(p, PAPER).dash(p, 7, INK, 26, 15); for (let t = 2.2; t < l - 1.8; t += 1.6) f.ink(S([q(t, -0.25), q(t + 0.35, 0), q(t, 0.25)], false, 6), 6, "#d3cbbb"); return f.mesh(12); }
@@ -82,7 +82,7 @@ export class Stage {
   title(map: number) { if (this.setWorld(map)) { this.wipe(); } this.user = null; this.unmark(); const w = this.world!; this.go({ at: () => V(w.center.x + Math.sin(this.time * 0.08) * w.size[0] * 0.28, 0, w.center.z - 2), el: 0.74, dist: 40, k: 1.5 }); }
   private syncMark(s: State, t: TileId) {
     const key: string = s.blocks[t] ?? s.gods[t] ?? s.npcs[t] ?? s.pets[t] ?? (s.chests.includes(t) ? "chest" : s.coins[t] ? "coin" : ""), full = key + (s.dest === t ? "|dest" : ""), old = this.marks[t]; if ((old?.key ?? "") === full) return; old?.l.forEach((m) => m.free()); delete this.marks[t]; if (!full) return;
-    const n = this.node(t).p, l: Card[] = []; if (key) { const m = this.art(key, key === "coin" ? 0.95 : s.gods[t] || s.npcs[t] ? 0.82 : 0.95); m.at(n.x, 0, n.z + 0.15); m.name = key === "coin" ? "coin" : s.gods[t] || s.pets[t] === "ghost" ? "bob" : ""; l.push(m); } if (s.dest === t) { const f = this.art("flag", 1.15); f.at(n.x - 1.15, 0, n.z - 0.55); l.push(f); } l.forEach((m) => this.dyn.add(m)); this.marks[t] = { key: full, l };
+    const n = this.node(t).p, l: Card[] = []; if (key) { const m = this.art(looks(key), key === "coin" ? 0.95 : s.gods[t]?.endsWith("2") ? 0.98 : s.gods[t] || s.npcs[t] ? 0.8 : 0.95); m.at(n.x, 0, n.z + 0.15); m.name = key === "coin" ? "coin" : s.gods[t] || s.pets[t] === "ghost" ? "bob" : ""; l.push(m); } if (s.dest === t) { const f = this.art("flag", 1.15); f.at(n.x - 1.15, 0, n.z - 0.55); l.push(f); } l.forEach((m) => this.dyn.add(m)); this.marks[t] = { key: full, l };
   }
 
   /* ---------- 镜头 ---------- */
@@ -190,6 +190,7 @@ export class Stage {
       case "wreck": { this.look(t!); await this.sleep(480); this.boom(this.lotAt(t!)); this.syncLot(s, t!); await this.sleep(700); return; }
       case "boom": this.boom(q!.p); void this.slump(p!); await this.sleep(700); return;
       case "rent": case "toll": { const c = this.lotAt(t ?? q!.tile), o = x.to as number; this.look(t ?? q!.tile); await this.sleep(380); this.float(p!, `-${money(n!)}`, false); void this.slump(p!); await this.coins(V(q!.p.x, 1.6, q!.p.z), V(c.x, 1.2, c.z), Math.min(10, 3 + Math.floor(n! / 300))); this.float(V(c.x, 3, c.z), `${this.names[o]} +${money(n!)}`); await this.sleep(420); return; }
+      case "firm": { const v = this.node(q!.tile).p; this.look(q!.tile); await this.sleep(380); if (n) { this.float(p!, `-${money(n)}`, false); await this.coins(V(q!.p.x, 1.6, q!.p.z), V(v.x + 1.6, 1, v.z), Math.min(10, 3 + Math.floor(n / 300))); } await this.slump(p!); return; }
       case "wage": this.face(p!); this.float(p!, `+${money(n!)}`); this.burst(top(), ["#ffc52e", "#ffe39a"], 20, 7, 12, 1.2); await this.cheer(p!, 3); return;
       case "coin": this.float(p!, `+${n} 点券`); this.burst(V(q!.p.x, 1, q!.p.z), ["#ffc52e", "#ffe39a"], 7, 4, 9, 0.7); return;
       case "reach": this.face(p!); for (let i = 0; i < 3; i++) { this.burst(V(q!.p.x, 3, q!.p.z), BRIGHT, 20, 7, 8, 1.3); await this.cheer(p!, 1); } return;
@@ -219,6 +220,8 @@ export class Stage {
     if (o !== undefined && o !== p) { this.face(o); await this.sleep(460); await this.aura(o, !C.hostile); } else if (p !== undefined) await this.aura(p, true);
   }
 }
+/** 大小神仙用同一个样子，大的画大一点。 */
+const looks = (k: string) => (/^(cai|fu|qiong|shuai)2$/.test(k) ? k.slice(0, -1) : k);
 /** 每个人的头像。 */
 export function portraits(n: number): string[] { const e = document.createElement("canvas"); e.width = e.height = 160; const x = e.getContext("2d")!; return Array.from({ length: n }, (_, i) => { x.clearRect(0, 0, 160, 160); const old = use(x); seed(i + 21); head(i, 80, 80, 78); if (old) use(old); return e.toDataURL("image/png"); }); }
 export type { Path };
