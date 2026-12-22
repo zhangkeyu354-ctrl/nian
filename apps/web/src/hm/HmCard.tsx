@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { card, cardBand, isSprite } from "../../../../packages/shared/src/hm/engine.ts";
 import { SIDE, TOP } from "./tokens.tsx";
+import { PawMark } from "./animals.tsx";
 
 /** 方块放在哪种颜色上：决定卡边色带（实体卡同样有色带提示）。 */
 export function cubeColor(id: number): number {
@@ -25,7 +26,7 @@ const habitatSymbols = [
 ];
 const habitatNames = ["红、棕或灰色底座任选一枚","水","山","树干","树叶","田野","屋顶"];
 
-// 每格的中心间距与六边形外接框一起计算。方块靠右上，露出顶面和每层侧壁。
+// 每格的中心间距与六边形外接框一起计算。落点爪印靠右上，露出顶面和每层侧壁。
 export function Pattern({ id }: { id: number; size?: number }) {
   const pts = card(id).pattern.map(([q,r,st]) => ({
     x: q*24, y: (r+q/2)*24, stack: st, cube: !q && !r,
@@ -33,7 +34,7 @@ export function Pattern({ id }: { id: number; size?: number }) {
   const xs = pts.map(p=>p.x), ys = pts.map(p=>p.y);
   const left = Math.min(...xs)-17, top = Math.min(...ys)-13;
   const width = Math.max(...xs)+17-left, height = Math.max(...ys)+13-top;
-  const label = pts.map(p=>p.stack.map(c=>habitatNames[c]).join("叠")+(p.cube?"（放方块）":"")).join("、");
+  const label = pts.map(p=>p.stack.map(c=>habitatNames[c]).join("叠")+(p.cube?"（放动物）":"")).join("、");
   return <svg className="hm-pattern" viewBox={`${left} ${top} ${width} ${height}`} role="img" aria-label={`栖息地：${label}`}>
     {pts.map(({x,y,stack,cube},i)=><g key={i} transform={`translate(${x} ${y})`}>
       <path d="M-15.5 0-7.75-11.6H7.75L15.5 0 7.75 11.6H-7.75Z" fill="#fff1d1" stroke="#885837" strokeWidth=".85" strokeLinejoin="round"/>
@@ -50,7 +51,8 @@ export function Pattern({ id }: { id: number; size?: number }) {
         <circle r="6" fill="#38251c" stroke="#fff1d1" strokeWidth=".7"/>
         <text y="3.7" textAnchor="middle" fill="#fff8df" fontSize="10.5" fontWeight="900">{stack.length}</text>
       </g>}
-      {cube && <rect x="2" y="-10.6" width="8" height="8" rx="1.5" fill={isSprite(id) ? "#bc87e4" : card(id).spirit ? "#f6f3ed" : "#ffa528"} stroke="#55351f" strokeWidth="1.1"/>}
+      {cube && (isSprite(id) ? <path className="hm-paw" d="M6-12.5 10.5-7.5 6-1.5 1.5-7.5Z" fill="#bc87e4" stroke="#55351f" strokeWidth="1.1"/>
+        : <PawMark x={6.5} y={-7} spirit={card(id).spirit}/>)}
     </g>)}
   </svg>;
 }

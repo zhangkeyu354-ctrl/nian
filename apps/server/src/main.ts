@@ -16,13 +16,14 @@ import * as pkmEngine from "../../../packages/splendor-pokemon/src/index.ts";
 import { attachEkPreview } from "./ek-rooms.ts";
 import { ekParty } from "./party-adapters/ek.ts";
 import { locateRoom } from "./room-locator.ts";
-import { attachVoice, serveIce } from "./voice.ts";
+import { attachVoice, iceServers, relayStatus, serveIce } from "./voice.ts";
 import { doodleDashParty } from "./party-adapters/dd.ts";
 import { twinsParty } from "./party-adapters/tw.ts";
 import { dnupParty } from "./party-adapters/du.ts";
 import { presagesParty } from "./party-adapters/ps.ts";
 import { tucanoParty } from "./party-adapters/tc.ts";
 import { harmoniesParty } from "./party-adapters/hm.ts";
+import { azulParty } from "./party-adapters/az.ts";
 import { spotsParty } from "./party-adapters/sp.ts";
 import { nightNinjaParty } from "./party-adapters/nn.ts";
 import { criminalDanceParty } from "./party-adapters/hd.ts";
@@ -47,6 +48,7 @@ import { caboParty } from "./party-adapters/cb.ts";
 import { splendorParty } from "./party-adapters/gm.ts";
 import { splendorDuelParty } from "./party-adapters/sd.ts";
 import { czParty } from "./party-adapters/cz.ts";
+import { laCuentaParty } from "./party-adapters/lc.ts";
 import { unoParty } from "./party-adapters/un.ts";
 import { bossFightersParty } from "./party-adapters/bf.ts";
 import { menaceParty } from "./party-adapters/ta.ts";
@@ -78,6 +80,7 @@ import { attachSodaSmugglers } from "./ss-rooms.ts";
 import { attachDnup } from "./du-rooms.ts";
 import { attachTucano } from "./tc-rooms.ts";
 import { attachHarmonies } from "./hm-rooms.ts";
+import { attachAzul } from "./az-rooms.ts";
 import { attachSpots } from "./sp-rooms.ts";
 import { attachDoodleDash } from "./dd-rooms.ts";
 import { attachLoveLetter } from "./ll-rooms.ts";
@@ -112,6 +115,7 @@ import { attachCabo } from "./cb-rooms.ts";
 import { attachSplendor } from "./gm-rooms.ts";
 import { attachSplendorDuel } from "./sd-rooms.ts";
 import { attachCz } from "./cz-rooms.ts";
+import { attachLaCuenta } from "./lc-rooms.ts";
 import { attachUno } from "./un-rooms.ts";
 import { attachBlackA510K } from "./ba-rooms.ts";
 import { attachBossFighters } from "./bf-rooms.ts";
@@ -236,7 +240,7 @@ const http = createServer((req, res) => {
     // 公开部分只留叫醒服务和自动部署要用的：版本号、在线人数。
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
-    res.end(JSON.stringify({ ok: true, version: VERSION, online: io.of("/").sockets.size, active: liveCounts().active, locked: true }));
+    res.end(JSON.stringify({ ok: true, version: VERSION, online: io.of("/").sockets.size, active: liveCounts().active, voiceRelay: relayStatus(), locked: true }));
     return;
   }
   if (url.pathname === "/api/health") {
@@ -253,6 +257,8 @@ const http = createServer((req, res) => {
         active: liveCounts().active,
         // 去重后：在任意房间里的连接数（不管多久没操作）
         people: liveCounts().people,
+        // 语音中转是否可用（ok / missing / failed: 原因）
+        voiceRelay: relayStatus(),
         // 每款游戏的房间数（全部游戏）
         games: roomStats(),
         traffic: { since: TRAFFIC.since, http: TRAFFIC.http, ws: Object.entries(TRAFFIC.ws).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30) },
@@ -300,6 +306,7 @@ const http = createServer((req, res) => {
         sdRooms: sdStore.rooms.size,
         czRooms: czStore.rooms.size,
         unRooms: unStore.rooms.size,
+        lcRooms: lcStore.rooms.size,
         baRooms: baStore.rooms.size,
         bfRooms: bfStore.rooms.size,
         taRooms: taStore.rooms.size,
@@ -382,7 +389,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["uc",ucStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["uc",ucStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -415,8 +422,8 @@ const http = createServer((req, res) => {
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has && (m.has(code) || m.has(up));
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
-      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["uc", ucStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["az", azStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["uc", ucStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -619,7 +626,7 @@ io.on("connection", (socket) => {
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
 // budget above the current multi-game count instead of disabling leak warnings.
-const GAME_LISTENER_LIMIT = 56;
+const GAME_LISTENER_LIMIT = 60;
 io.of("/").setMaxListeners(GAME_LISTENER_LIMIT);
 io.on("connection", (socket) => socket.setMaxListeners(GAME_LISTENER_LIMIT));
 /** 女巫镇：M5 手机界面完成，默认开启（WT_DISABLE=1 可关闭）。张数为候选59，房间内已提示待核实。 */
@@ -683,6 +690,11 @@ const sdStore = attachSplendorDuel(
 const czStore = attachCz(
   io,
   resolve(process.env.CZ_DATA_DIR ?? join(DATA, "../cz-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
+);
+const lcStore = attachLaCuenta(
+  io,
+  resolve(process.env.LC_DATA_DIR ?? join(DATA, "../lc-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS },
 );
 const unStore = attachUno(
@@ -779,6 +791,11 @@ const hmStore = attachHarmonies(
   io,
   resolve(process.env.HM_DATA_DIR ?? join(DATA, "../hm-rooms")),
   { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.HM_ALLOW_FIXED_SEED === "1" },
+);
+const azStore = attachAzul(
+  io,
+  resolve(process.env.AZ_DATA_DIR ?? join(DATA, "../az-rooms")),
+  { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowFixedSeed: process.env.AZ_ALLOW_FIXED_SEED === "1" },
 );
 const spStore = attachSpots(
   io,
@@ -897,6 +914,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   presagesParty(psStore.rooms, resolve(process.env.PS_DATA_DIR ?? join(DATA, "../ps-rooms"))),
   tucanoParty(tcStore.rooms, resolve(process.env.TC_DATA_DIR ?? join(DATA, "../tc-rooms"))),
   harmoniesParty(hmStore.rooms, resolve(process.env.HM_DATA_DIR ?? join(DATA, "../hm-rooms"))),
+  azulParty(azStore.rooms, resolve(process.env.AZ_DATA_DIR ?? join(DATA, "../az-rooms"))),
   spotsParty(spStore.rooms, resolve(process.env.SP_DATA_DIR ?? join(DATA, "../sp-rooms"))),
   nightNinjaParty(nnStore.rooms, resolve(process.env.NN_DATA_DIR ?? join(DATA, "../nn-rooms"))),
   criminalDanceParty(hdStore.rooms, resolve(process.env.HD_DATA_DIR ?? join(DATA, "../hd-rooms"))),
@@ -923,6 +941,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   splendorParty(gmStore),
   splendorDuelParty(sdStore),
   czParty(czStore),
+  laCuentaParty(lcStore),
   unoParty(unStore),
   bossFightersParty(bfStore),
   menaceParty(taStore),
@@ -942,6 +961,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
 ekStore.restore();
 caStore.restore();
 attachVoice(io, partyStore);
+void iceServers(); // 开机就备好中转凭证，第一个进语音的人不用等
 
 const dbdBotTimers = new Map<string, ReturnType<typeof setTimeout>>();
 function scheduleDbdBot(room: Room) {
@@ -1190,8 +1210,8 @@ const STARTED_AT = Date.now();
 // 健康检查用：按 Socket.IO 房间统计「哪个游戏的房间里连着几个人」
 const GAME_PREFIX: Record<string, string> = {
   ca: "卡斯卡迪亚之旅", di: "画里有鬼", scout:"马戏星探",
-  ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "骗子酒馆", wm: "文字麻将", cb: "卡波", un: "UNO",
-  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", hm: "自然和弦", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
+  ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "骗子酒馆", wm: "文字麻将", cb: "卡波", un: "UNO", lc: "买单",
+  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", hm: "自然和弦", az: "花砖物语", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
   xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",
 };
 /** 全部游戏代号 → 中文名（2026-12-18 补全；新游戏上线时在这里加一行） */
@@ -1238,11 +1258,11 @@ function liveCounts() {
 function roomStats() {
   const size = (s: any): number => (s ? (s.rooms?.size ?? s.size ?? 0) : 0);
   const stores: Record<string, unknown> = {
-    dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, sp: spStore, dd: ddStore,
+    dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
     pkm: pkmStore, scout: scoutStore, di: diStore, nd: ndStore, cr: crStore, uc: ucStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
-    sd: sdStore, cz: czStore, un: unStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
+    sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };
   const withPeople: Record<string, number> = {};
   for (const [name] of io.sockets.adapter.rooms) {

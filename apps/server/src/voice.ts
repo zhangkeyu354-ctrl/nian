@@ -7,24 +7,60 @@ const STUN = [
   { urls: "stun:stun.miwifi.com:3478" },
   { urls: "stun:stun.qq.com:3478" },
 ];
-let cached: { expires: number; servers: unknown[] } | null = null;
+/** 中转（TURN）现状，管理员在网站状态页能看到；不含任何密钥。missing = Render 上没设 CF_TURN_KEY_ID / CF_TURN_API_TOKEN。 */
+export type RelayStatus = "unknown" | "ok" | "missing" | `failed: ${string}`;
+let relay: RelayStatus = "unknown";
+export const relayStatus = () => relay;
+const REFRESH_MS = 60 * 60_000, USABLE_MS = 20 * 60 * 60_000, RETRY_MS = 60_000;
+let cached: { mintedAt: number; servers: unknown[] } | null = null;
+let failedAt = 0;
+let minting: Promise<unknown[] | null> | null = null;
+export function resetIceCache() { cached = null; failedAt = 0; minting = null; relay = "unknown"; }
 
-export async function iceServers(env = process.env, fetcher: typeof fetch = fetch): Promise<unknown[]> {
-  if (!env.CF_TURN_KEY_ID || !env.CF_TURN_API_TOKEN) return STUN;
-  if (cached && cached.expires > Date.now()) return cached.servers;
+/** 浏览器会拦 53 端口，留着只会拖慢连接。 */
+function dropBlockedPorts(servers: unknown[]): unknown[] {
+  return servers.flatMap(server => {
+    const entry = server as { urls?: string | string[] };
+    if (!entry?.urls) return [];
+    const urls = [entry.urls].flat().filter(url => !/:53(?:\?|$)/.test(url));
+    return urls.length ? [{ ...entry, urls }] : [];
+  });
+}
+
+async function mint(env: NodeJS.ProcessEnv, fetcher: typeof fetch): Promise<unknown[] | null> {
   try {
-    const response = await fetcher(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.CF_TURN_KEY_ID)}/credentials/generate-ice-servers`, {
+    const response = await fetcher(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.CF_TURN_KEY_ID!.trim())}/credentials/generate-ice-servers`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${env.CF_TURN_API_TOKEN}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${env.CF_TURN_API_TOKEN!.trim()}`, "Content-Type": "application/json" },
       body: JSON.stringify({ ttl: 86400 }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) throw Error(`TURN ${response.status}`);
-    const value = await response.json() as { iceServers?: unknown[] };
-    if (!Array.isArray(value.iceServers) || !value.iceServers.length) throw Error("TURN response missing iceServers");
-    cached = { expires: Date.now() + 60 * 60_000, servers: value.iceServers };
-    return cached.servers;
-  } catch { return STUN; }
+    if (!response.ok) throw Error(`Cloudflare ${response.status}`);
+    const value = await response.json() as { iceServers?: unknown };
+    const servers = Array.isArray(value.iceServers) ? dropBlockedPorts(value.iceServers) : [];
+    if (!JSON.stringify(servers).includes("turn:")) throw Error("返回内容里没有中转地址");
+    cached = { mintedAt: Date.now(), servers }; failedAt = 0; relay = "ok";
+    return servers;
+  } catch (error) {
+    failedAt = Date.now();
+    relay = `failed: ${error instanceof Error ? error.message : "未知原因"}`;
+    console.warn("[voice] 语音中转不可用，跨网络的玩家可能互相听不到：", relay);
+    return null;
+  }
+}
+
+export async function iceServers(env = process.env, fetcher: typeof fetch = fetch): Promise<unknown[]> {
+  if (!env.CF_TURN_KEY_ID?.trim() || !env.CF_TURN_API_TOKEN?.trim()) {
+    if (relay !== "missing") console.warn("[voice] 没有设置 CF_TURN_KEY_ID / CF_TURN_API_TOKEN，语音没有中转");
+    relay = "missing";
+    return STUN;
+  }
+  const age = cached ? Date.now() - cached.mintedAt : Infinity;
+  if (age >= REFRESH_MS && !minting && Date.now() - failedAt >= RETRY_MS)
+    minting = mint(env, fetcher).finally(() => { minting = null; });
+  // 旧凭证有效 24 小时：先用着，后台换新，玩家不用等
+  if (cached && age < USABLE_MS) return cached.servers;
+  return await minting ?? STUN;
 }
 
 export async function serveIce(_req: IncomingMessage, res: ServerResponse) {

@@ -16,10 +16,10 @@ describe("自然和弦的单人规则说明", () => {
     expect(html).not.toContain("平分");
   });
 
-  it("有霸王龙时仍解释选灵、放白方块和太阳加成的区别", () => {
+  it("有霸王龙时仍解释选灵、放灵和太阳加成的区别", () => {
     const html = renderToStaticMarkup(<Rules config={{ side: "D", trex: true, sprites: true }} solo />);
     expect(html).toContain("从两张里选一张");
-    expect(html).toContain("不要求先放下白方块");
+    expect(html).toContain("不要求先把它放下");
     expect(html).toContain("霸王龙也不加");
     expect(html).toContain("精灵卡");
   });

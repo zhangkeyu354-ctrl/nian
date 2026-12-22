@@ -12,7 +12,8 @@ import { strict as assert } from "node:assert";
 import { chromium, type Page } from "playwright";
 
 const SIZE = { width: 390, height: 844 };
-const PORT = 3383;
+const PORT = Number(process.env.CB_PORT ?? 3383);
+const only = process.env.CB_ONLY; // normal / party：只跑一半，两半可以用不同 CB_PORT 同时跑
 const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "cb-verify-"));
 const shots = process.env.CB_SHOTS === "1";
@@ -83,7 +84,7 @@ async function step(p: Page, k: number): Promise<boolean> {
   for (const id of ["cb-ready", "cb-next", "cb-done"]) if (await on(p, id)) { await p.getByTestId(id).click(); return true; }
   if (await on(p, "cb-call") && k % 5 === 4) { await p.getByTestId("cb-call").click(); return true; }
   if (await on(p, "cb-draw")) {
-    if (k % 7 === 3 && await on(p, "cb-take")) await p.locator(".cb-table .cb-pile").last().locator(".cb-card").click({ force: true }); // 直接点弃牌堆拿牌（牌在轻轻浮动，跳过稳定等待）
+    if (k % 7 === 3 && await on(p, "cb-take")) await p.locator(".cb-table .cb-pile").last().locator(".cb-card").last().click({ force: true }); // 最上面那张；直接点弃牌堆拿牌（牌在轻轻浮动，跳过稳定等待）
     else await p.locator(".cb-deck .cb-card").click({ force: true }); // 直接点牌堆摸牌
     return true;
   }
@@ -183,6 +184,7 @@ async function playNormal() {
   results.push("普通房：房主点「再来一场」，两边都回到看牌");
 
   a.once("dialog", (d) => void d.accept());
+  await a.getByTestId("cb-menu").click(); // 手机上记录、规则、音效、解散都收在「菜单」里
   await a.getByRole("button", { name: "解散房间" }).click();
   await b.getByText("房间已解散").waitFor({ timeout: 15000 });
   await shot(b, "11-普通房-玩家看到解散");
@@ -227,8 +229,8 @@ async function playParty() {
 
 let ok = false;
 try {
-  await playNormal();
-  await playParty();
+  if (only !== "party") await playNormal();
+  if (only !== "normal") await playParty();
   console.log(results.map((x) => "✓ " + x).join("\n"));
   if (layout.size) console.log("排版问题：\n" + [...layout].join("\n"));
   if (errors.length) console.log("控制台报错：\n" + [...new Set(errors)].join("\n"));

@@ -6,7 +6,7 @@ export const EXPANSIONS = [
   ["pulse", "律动", "加入 10 张可以镜像摆放的动物卡。"],
   ["trex", "霸王龙", "把霸王龙加入自然之灵牌组，和其他自然之灵一起抽选。"],
   ["sanctuaries", "保护区", "挑一块保护区，照着图样层层搭起。"],
-  ["sprites", "精灵卡", "两枚紫色方块，可以与动物同住一格。"],
+  ["sprites", "精灵卡", "每张两枚精灵，可以与动物同住一格。"],
 ] as const;
 const SIDES = { A: "河流", B: "岛屿", C: "中间有洞", D: "有干旱格" } as const;
 type Flag = typeof EXPANSIONS[number][0];

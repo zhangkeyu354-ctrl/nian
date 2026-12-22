@@ -1,0 +1,36 @@
+/* 情书演出层：飞牌、火漆、对白、信封和明暗。全部不挡点击。 */
+.ll-veil,.ll-bits,.ll-fx{position:absolute;pointer-events:none}
+.ll-veil{z-index:28;inset:-90px max(-40vw,-600px);opacity:0;transition:opacity .28s;--x:calc(var(--fx-x,50%) + min(40vw,600px));--y:calc(var(--fx-y,40%) + 90px)}
+.ll-table[data-dim] .ll-veil{opacity:1}
+.ll-table[data-dim=focus] .ll-veil{background:radial-gradient(circle 420px at var(--x) var(--y),#ffcf7d2e 0,transparent 30%,#0d050b9c 100%)}
+.ll-table[data-dim=gold] .ll-veil{background:radial-gradient(circle 440px at var(--x) var(--y),#ffd88466 0,#ffb84f1f 34%,#0d050b94 100%)}
+.ll-table[data-dim=dark] .ll-veil{background:radial-gradient(circle 400px at var(--x) var(--y),#7a16331f 0,#1b0613a6 46%,#0a0309cf 100%)}
+.ll-bits{z-index:32;inset:0;width:100%;height:100%}
+.ll-fx{z-index:30;inset:0}
+.ll-faces{position:absolute;width:1px;height:1px;overflow:hidden;visibility:hidden;pointer-events:none}
+.ll-faces>div{width:120px}
+.ll-ghost{position:absolute;left:0;top:0;will-change:transform}
+.ll-ghost .ll-face{box-shadow:inset 0 0 0 1px #b98f60,0 14px 22px #0a0408a6}
+.ll-ghost-turn{position:relative;transform-style:preserve-3d}
+.ll-ghost-turn>*{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.ll-ghost-turn>.ll-back{box-shadow:inset 0 0 0 1.5px #e2b36e,inset 0 0 0 4px #5a1428,inset 0 0 0 5px #d9a35a90,0 10px 16px #0a040899}
+.ll-ghost-turn>.ll-ghost-front{position:absolute;inset:0;transform:rotateY(180deg)}
+.ll-ghost-num{position:absolute;inset:0;display:grid;place-items:center;font:900 44px var(--ll-serif);color:#fff0c8;text-shadow:0 2px 0 #4a0d1d,0 0 16px #ffbd5a}
+.ll-say{position:absolute;z-index:3;padding:5px 14px;border-radius:999px;font:800 16px/1.3 var(--ll-plain);white-space:nowrap;background:#fbefd3;color:#76203a;box-shadow:0 0 0 2px #c8944a,0 8px 18px #0a0408b3}
+.ll-say[data-kind=miss]{background:#e8e4ea;color:#4d4458;box-shadow:0 0 0 2px #9a92a8,0 8px 18px #0a0408b3}
+.ll-say[data-kind=out]{background:#2b1020;color:#ffc9bb;letter-spacing:.2em;text-indent:.2em;box-shadow:0 0 0 2px #a23a50,0 8px 18px #0a0408b3}
+.ll-say[data-kind=name]{padding:2px 10px;font-size:13px;background:#1c0f18e6;color:#ffe7bd;box-shadow:0 0 0 1px #d9a86a80}
+.ll-stamp{position:absolute;z-index:4;display:grid;place-items:center;background:url(./props/seal.webp) center/contain no-repeat;filter:drop-shadow(0 6px 8px #0a0408b3)}
+.ll-stamp>b{display:grid;place-items:center;width:56%;aspect-ratio:1;border-radius:50%;background:#8e1730;font:900 30px/1 var(--ll-serif);color:#ffe0c0;text-shadow:0 -1px 0 #4a0713,0 1px 0 #e0707c}
+.ll-stamp-token{left:0;top:0}
+.ll-sign{position:absolute;filter:drop-shadow(0 0 14px #ffcf7dcc)}
+.ll-sign svg{display:block;width:100%;height:100%}
+.ll-envelope{position:absolute;aspect-ratio:3/2;perspective:600px;filter:drop-shadow(0 16px 20px #0a0408b3)}
+.ll-envelope>*{position:absolute;inset:0;border-radius:5px}
+.ll-envelope>i{background:linear-gradient(#cfae79,#e6cb99)}
+.ll-envelope>u{background:linear-gradient(#f3dfb8,#e2c592);clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%)}
+.ll-envelope>u::after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,#b9915f 0,#b9915f00 1px),#f0d9ae;clip-path:polygon(0 100%,50% 48%,100% 100%)}
+.ll-envelope>s{height:62%;bottom:auto;transform-origin:top;background:linear-gradient(#f9ebcb,#ddbd88);clip-path:polygon(0 0,100% 0,53% 96%,50% 100%,47% 96%);backface-visibility:visible}
+/* 正在演出时先收起上一手的说明，轮末揭牌时把旧牌撤下 */
+.ll-word,.ll-drop{transition:opacity .2s}
+.ll-table[data-acting] .ll-word,.ll-table[data-acting=show] .ll-drop{opacity:0}

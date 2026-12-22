@@ -11,6 +11,9 @@ import { coverSrcAt, useCoverImage } from "./cover-loader.ts";
 import { CA_EXPANSION_MAX, CA_LIMITS } from "../../../packages/shared/src/ca-protocol.ts";
 import type { CaConfig } from "../../../packages/shared/src/ca/types.ts";
 import type { HmConfig } from "../../../packages/shared/src/hm/engine.ts";
+import { LcPartyRules } from "./lc/PartyRules.tsx";
+import { AZ_DEFAULT, AzSettingsPicker } from "./az/AzSettings.tsx";
+import { azMax, type AzSettings } from "../../../packages/shared/src/az/index.ts";
 import { BoardPicker, HM_DEFAULT_CONFIG, ModulePicker, SpiritPicker } from "./hm/HmRoomSettings.tsx";
 import { CA_DEFAULT_CONFIG, CaRoomSettings, caMinimumFor, caSeatsFor } from "./ca/CaRoomSettings.tsx";
 import { micFailureHint, requestPartyMic, type MicIntent } from "./voice/party-mic-intent.ts";
@@ -173,6 +176,8 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [caLaunchError, setCaLaunchError] = useState("");
   const [hmSettings, setHmSettings] = useState<HmConfig>(HM_DEFAULT_CONFIG);
   const [hmLaunchError, setHmLaunchError] = useState("");
+  const [lcRules, setLcRules] = useState({ short: false, blind: false });
+  const [azValue, setAzValue] = useState<AzSettings>(AZ_DEFAULT), [azLaunchError, setAzLaunchError] = useState("");
   const changeHmSettings = (patch: Partial<HmConfig>) => {
     setHmSettings(current => ({ ...current, ...patch }));
     setHmLaunchError("");
@@ -249,6 +254,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const enableMicrophone = () => chooseVoice(false);
   const hangUp = () => { clearPartyCapture(); receiverConsent.current = null; voice.leave(); };
   const offerResume = !!snapshot && canOfferPartyCapture({ code:snapshot.code, memberId, modeVersion:snapshot.modeVersion }) && (voice.listenOnly || voice.status === "off" || voice.status === "failed");
+  const unreachableNames = snapshot?.members.filter(m => m.online && voice.unreachable[m.id]).map(m => m.name).join("、");
   const wantsChoice = voice.status === "off" || voice.status === "failed" || offerResume;
   const isolatedDrawing = snapshot?.status.type === "IN_GAME" && snapshot.status.game === "di";
   const ekInGame = snapshot?.status.type === "IN_GAME" && snapshot.status.game === "ek" ? snapshot.status : undefined;
@@ -612,14 +618,15 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     starting.current = true; setStartPending(true);
     let bots = addBots ? Math.max(0, game.min - onlineCount) : 0;
     if (game.game === "dbd") bots = onlineCount === 1 && addBots ? 4 : 0;
-    const ca = game.game === "ca", hm = game.game === "hm";
+    const ca = game.game === "ca", hm = game.game === "hm", az = game.game === "az";
     if (ca) setCaLaunchError("");
     if (hm) setHmLaunchError("");
-    const settings = ca ? caSettings : hm ? hmSettings : undefined;
+    if (az) setAzLaunchError("");
+    const settings = ca ? caSettings : hm ? hmSettings : az ? azValue : game.game === "lc" ? lcRules : undefined;
     try { const answer = await request("party:start", { code, token, game: game.game, addBots: bots, ...(settings ? { settings } : {}) });
       if (!answer.ok) {
         const failed = answer.error ?? "不能开始这款游戏";
-        if (ca) setCaLaunchError(failed); else if (hm) setHmLaunchError(failed); else setError(failed);
+        if (ca) setCaLaunchError(failed); else if (hm) setHmLaunchError(failed); else if (az) setAzLaunchError(failed); else setError(failed);
       }
       else { setSelected(game.game); setError(""); }
     } finally { starting.current = false; setStartPending(false); }
@@ -637,6 +644,8 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const closeVoice = () => { if (voiceClosing) return; setVoiceClosing(true); window.setTimeout(() => { setVoiceOpen(false); setVoiceClosing(false); }, 220); };
   const selectGame = (game: GameInfo) => {
     if (game.game === "ca") { setCaSettings(CA_DEFAULT_CONFIG); setCaLaunchError(""); }
+    if (game.game === "lc") setLcRules({ short: false, blind: false });
+    if (game.game === "az") { setAzValue(AZ_DEFAULT); setAzLaunchError(""); }
     if (game.game === "hm") { setHmSettings(HM_DEFAULT_CONFIG); setHmLaunchError(""); }
     setSelected(game.game); setAddBots(canFillWithBots(game,onlineCount)); void request("party:looking", { code, token, game: game.game });
   };
@@ -679,9 +688,9 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const selectedInfo = snapshot?.games.find(g => g.game === selected);
   const selectedHall = GAMES.find(g => g.id === (selected === "cs" ? "crime-scene" : selected));
   const caSelected = selectedInfo?.game === "ca";
-  const hmSelected = selectedInfo?.game === "hm";
+  const hmSelected = selectedInfo?.game === "hm", azSelected = selectedInfo?.game === "az";
   const caExpansionReady = caSelected && selectedInfo.max >= CA_EXPANSION_MAX;
-  const selectedSeats = caSelected ? caSeatsFor(caSettings) : selectedInfo?.max;
+  const selectedSeats = caSelected ? caSeatsFor(caSettings) : azSelected ? azMax(azValue) : selectedInfo?.max;
   const caBoarding = Math.min(onlineCount, caSeatsFor(caSettings));
   const caStandby = onlineCount - caBoarding;
   const compactVoiceOffer = !voiceNotice && gameMode && !!entry && !!snapshot && !!resumedVoiceOffer &&
@@ -739,6 +748,11 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
           <Icon name="volume" size={16}/> 点一下开启声音
         </button>
       </div>}
+    {snapshot && voiceMode === "voice" && voice.status === "connected" && !!unreachableNames &&
+      <div className="party-voice-unreachable" role="status">
+        <p>你和 {unreachableNames} 的语音没连上，互相听不到。可以换个网络（Wi-Fi 或流量）再试。</p>
+        <button type="button" onClick={voice.retry}>重新连接</button>
+      </div>}
     {snapshot && voiceMode === "voice" && wantsChoice && !voiceOfferHidden && !voiceOpen &&
       <section className={"party-voice-choice-inline" + (compactVoiceOffer ? " party-voice-choice-compact" : "")} aria-label="加入房间语音">
         {compactVoiceOffer ? <>
@@ -790,7 +804,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     {swapOffer && <div className="party-modal-backdrop"><section role="alertdialog" aria-label="交换座位请求" className="party-confirm"><h2>交换座位？</h2><p>{swapOffer.from} 想和你交换座位，30 秒内回应。</p><div><button onClick={() => void decideSwap(false)}>拒绝</button><button onClick={() => void decideSwap(true)}>同意交换</button></div></section></div>}
     {cardFor && snapshot && (() => { const m = snapshot.members.find(x => x.id === cardFor); if (!m) return null; const i = snapshot.members.indexOf(m), mine = m.id === memberId; const close = () => setCardFor(null); return <div className="party-modal-backdrop party-card-backdrop" onClick={close}><section className="party-member-card" role="dialog" aria-label={`${m.name} 的名片`} onClick={e => e.stopPropagation()} {...sheetDrag(close)}><span className="party-grab"/><div className="party-card-head"><PartyAvatar member={m} index={i} host={m.id === snapshot.hostId} me={mine} level={mine ? voice.localLevel : voice.levels[m.id]} /><div><strong>{m.name}{mine ? " · 我" : ""}</strong><small>{i + 1} 号座{m.id === snapshot.hostId ? " · 房主" : ""} · 今晚 {m.points} 分</small></div><button className="party-close" onClick={close} aria-label="关闭名片"><Icon name="close" size={16} /></button></div>
       {mine ? <form className="party-card-rename" onSubmit={async e => { e.preventDefault(); await rename(); close(); }}><label htmlFor="party-my-name">我的名字</label><div><input id="party-my-name" value={name} onChange={e => setName(e.target.value)} maxLength={16} autoComplete="off" /><button type="submit"><Icon name="check" size={16} />保存</button></div></form>
-      : voiceMode === "voice" && <div className="party-card-volume"><label htmlFor={`vol-${m.id}`}><Icon name="volume" size={16} />听 TA 的音量</label><div><input id={`vol-${m.id}`} type="range" min="0" max="150" value={volumes[m.id] ?? 100} onChange={e => { const value = Number(e.target.value); setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value); }} /><span className="party-volume-pct">{volumes[m.id] ?? 100}%</span></div><button className="party-ghost" onClick={() => { const value = (volumes[m.id] ?? 100) === 0 ? 100 : 0; setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value); }}><Icon name={(volumes[m.id] ?? 100) === 0 ? "volume" : "mute"} size={15} />{(volumes[m.id] ?? 100) === 0 ? "解除屏蔽" : "屏蔽 TA"}</button></div>}
+      : voiceMode === "voice" && <div className="party-card-volume"><label htmlFor={`vol-${m.id}`}><Icon name="volume" size={16} />听 TA 的音量</label><div><input id={`vol-${m.id}`} type="range" min="0" max="150" value={volumes[m.id] ?? 100} onChange={e => { const value = Number(e.target.value); setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value / 100); }} /><span className="party-volume-pct">{volumes[m.id] ?? 100}%</span></div><button className="party-ghost" onClick={() => { const value = (volumes[m.id] ?? 100) === 0 ? 100 : 0; setVolumes(v => ({ ...v, [m.id]: value })); voice.volume(m.id, value / 100); }}><Icon name={(volumes[m.id] ?? 100) === 0 ? "volume" : "mute"} size={15} />{(volumes[m.id] ?? 100) === 0 ? "解除屏蔽" : "屏蔽 TA"}</button></div>}
       {!mine && snapshot.status.type === "LOBBY" && <button className="party-ghost wide" onClick={() => { void askSwap(m.id); close(); }}>请求与 {m.name} 交换座位</button>}
       {mine && voiceMode === "voice" && <button disabled={voice.micPending} className="party-ghost wide" onClick={() => wantsChoice || voice.pushToTalk ? (setCardFor(null), setVoiceOpen(true)) : voice.listenOnly || voice.status === "failed" || voice.status === "off" ? enableMicrophone() : voice.setMute(!voice.muted)}><Icon name={voice.muted ? "micOff" : "mic"} size={16} />{wantsChoice ? "选择语音加入方式" : voice.pushToTalk ? "打开按住说话面板" : voice.listenOnly || voice.status === "off" || voice.status === "failed" ? "开启麦克风" : voice.muted ? "开麦" : "闭麦"}</button>}
       {host && !mine && <div className="party-card-host">{voiceMode === "voice" && <button className="party-ghost" onClick={() => { void request("party:mute", { code, token, memberId: m.id }); setToast(`已让 ${m.name} 闭麦`); window.setTimeout(() => setToast(""), 2200); }}><Icon name="micOff" size={15} />让 TA 闭麦</button>}<button className="party-ghost" disabled={!m.online} onClick={() => { void transfer(m.id); close(); }}>转让房主</button><button className="party-ghost danger" onClick={() => { setKickConfirm(m.id); close(); }}>移出房间</button></div>}
@@ -857,13 +871,13 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
           ? <button className="ek-party-end" type="button" data-testid="ek-party-end-away" disabled={ekNavBusy || !partyConnected} onClick={() => setEkConfirmCode(ekInGame.code)}>结束全桌</button>
           : <button onClick={back}>带大家回房间</button>)}</main>
     ) : <main className="party-lobby feel-phase-in">
-      <div className="party-intro"><div className="party-intro-top"><span className="party-eyebrow">再来一局 · 房间</span><span className="party-visibility">{snapshot.publicRoom ? "公开" : "私密"} · {snapshot.mode === "voice" ? "语音房" : "文字房"}</span></div><h1>房间 · <button className="party-intro-code" onClick={copyCode} title="复制房间号">{code}</button></h1><p>{onlineCount} 人在线 · {host ? "选择游戏，大家直接入座" : "等房主选游戏"}{snapshot.description ? ` · ${snapshot.description}` : ""}</p><div className="party-seat-strip" aria-label={voiceMode === "voice" ? "座位与语音状态" : "座位"}>{Array.from({ length: Math.max(4, ...snapshot.members.map(m => m.seat + 1)) }, (_, i) => { const m = snapshot.members.find(p => p.seat === i); return m ? <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} onTap={() => setCardFor(m.id)} /> : <button key={"empty" + i} className="party-empty-seat" onClick={() => void moveSeat(i)} aria-label={`换到 ${i + 1} 号空座位`}><Icon name="plus" size={16} /></button>; })}</div><p className="party-seat-hint">点空位直接换座；点朋友头像可以请求交换座位</p><div className="party-invite"><button className={copied ? "copied" : ""} onClick={copy}><span className="party-flip" key={copied ? "y" : "n"}><Icon name={copied ? "check" : "link"} />{copied ? "已复制，去群里粘贴" : wechat ? "复制后发到群里" : "复制邀请链接"}</span></button><button onClick={() => setQrOpen(true)}><Icon name="qr" />二维码</button></div>{host && <button className="party-settings-toggle" onClick={openSettings} aria-expanded={settingsOpen}>房间设置 <span aria-hidden="true">⌄</span></button>}</div>
+      <div className="party-intro"><div className="party-intro-top"><span className="party-eyebrow">再来一局 · 房间</span><span className="party-visibility">{snapshot.publicRoom ? "公开" : "私密"} · {snapshot.mode === "voice" ? "语音房" : "文字房"}</span></div><h1>房间 · <button className="party-intro-code" onClick={copyCode} title="复制房间号">{code}</button></h1><p>{onlineCount} 人在线 · {host ? "选择游戏，大家直接入座" : "等房主选游戏"}{snapshot.description ? ` · ${snapshot.description}` : ""}</p><div className="party-seat-strip" aria-label={voiceMode === "voice" ? "座位与语音状态" : "座位"}>{Array.from({ length: Math.max(4, ...snapshot.members.map(m => m.seat + 1)) }, (_, i) => { const m = snapshot.members.find(p => p.seat === i); return m ? <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} onTap={() => setCardFor(m.id)} /> : <button key={"empty" + i} className="party-empty-seat" onClick={() => void moveSeat(i)} aria-label={`换到 ${i + 1} 号空座位`}><Icon name="plus" size={16} /></button>; })}</div><p className="party-seat-hint">点空位直接换座；点朋友头像可以请求交换座位。坐满会自动加位</p><div className="party-invite"><button className={copied ? "copied" : ""} onClick={copy}><span className="party-flip" key={copied ? "y" : "n"}><Icon name={copied ? "check" : "link"} />{copied ? "已复制，去群里粘贴" : wechat ? "复制后发到群里" : "复制邀请链接"}</span></button><button onClick={() => setQrOpen(true)}><Icon name="qr" />二维码</button></div>{host && <button className="party-settings-toggle" onClick={openSettings} aria-expanded={settingsOpen}>房间设置 <span aria-hidden="true">⌄</span></button>}</div>
       <PartyPicker memory={pickerMemory.current} games={snapshot.games} onlineCount={onlineCount} host={host} selected={selected} looking={looking} onSelect={selectGame} cover={(id,eager)=><PartyCover game={id} eager={eager}/>} />
-      {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className={"party-detail" + (caSelected ? " party-detail-ca" : hmSelected ? " party-detail-hm" : "")} role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{caSelected?caMinimumFor(caSettings):selectedInfo.min}–{selectedSeats} 人 · {selectedHall?.tag ?? "聚会游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{caSelected && <>
+      {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className={"party-detail" + (caSelected ? " party-detail-ca" : hmSelected ? " party-detail-hm" : azSelected ? " party-detail-az" : "")} role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{caSelected?caMinimumFor(caSettings):selectedInfo.min}–{selectedSeats} 人 · {selectedHall?.tag ?? "聚会游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{caSelected && <>
         <CaRoomSettings value={caSettings} change={value=>{setCaSettings(value);setCaLaunchError("")}} disabled={startPending}
           expansionReady={caExpansionReady} expansionWildlifeReady />
         {caLaunchError && <p className="ca-rs-note" role="alert">{caLaunchError}</p>}
-      </>}{hmSelected && <div className="hm-room-options" role="group" aria-label="自然和弦玩法设置">
+      </>}{selectedInfo.game === "lc" && <LcPartyRules value={lcRules} disabled={startPending} onChange={setLcRules} />}{azSelected && <div className="az-party"><AzSettingsPicker value={azValue} locked={startPending} seated={0} onChange={next => { setAzValue(next); setAzLaunchError(""); }} />{azMax(azValue) < onlineCount && <p className="az-party-note">这款只坐 {azMax(azValue)} 人，其他人可以旁观等下一局。</p>}{azLaunchError && <p className="az-party-err" role="alert">{azLaunchError}</p>}</div>}{hmSelected && <div className="hm-room-options" role="group" aria-label="自然和弦玩法设置">
         <BoardPicker config={hmSettings} locked={startPending} onSide={side => changeHmSettings({ side })} />
         <SpiritPicker config={hmSettings} locked={startPending} onChange={spirits => changeHmSettings({ spirits })} />
         <ModulePicker config={hmSettings} host pending={startPending} onChange={(key, value) => changeHmSettings({ [key]: value })} />

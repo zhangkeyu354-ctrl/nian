@@ -12,6 +12,8 @@
     "verify:xb-layout": "tsx scripts/verify-xb-layout.ts",
     "verify:sk-browsers": "tsx scripts/verify-sk-browsers.ts",
     "verify:cb-browsers": "tsx scripts/verify-cb-browsers.ts",
+    "verify:lc-browsers": "tsx scripts/verify-lc-browsers.ts",
+    "verify:az-browsers": "tsx scripts/verify-az-browsers.ts",
     "verify:nn-browsers": "tsx scripts/verify-nn-browsers.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
