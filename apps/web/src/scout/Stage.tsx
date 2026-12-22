@@ -229,14 +229,23 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
  const flipHand=()=>{flipping.current=true;setDealing(false);setFlip(x=>!x);scoutSound("flip",sound);buzz(12)};
 
  // ── 手势：手牌上横滑选一组、上甩演出；拖挖来的牌换位置；从台上直接拖牌下来 ──
- const [railWidth,setRailWidth]=useState(0);
+ const [railWidth,setRailWidth]=useState(0),[railHeight,setRailHeight]=useState(0);
+ const wellRef=useRef<HTMLDivElement>(null),[well,setWell]=useState({w:360,h:260,gap:6,spare:50,max:152});
+ useLayoutEffect(()=>{
+  const el=wellRef.current;if(!el)return;
+  const read=()=>{const c=getComputedStyle(el),v=(k:string)=>+c.getPropertyValue(k);setWell({w:el.clientWidth,h:el.clientHeight,gap:v("--wg"),spare:v("--wd"),max:v("--wm")})};read();
+  const ro=new ResizeObserver(read);ro.observe(el);return()=>ro.disconnect();
+ },[playing]);
+ /** 台上每张牌的宽度：放得下整组，又不顶到幕布 */
+ const stageW=Math.max(22,Math.round(Math.min((well.w-6)/Math.max(1,v.stage.length)-well.gap,(well.h-well.spare)*.715,well.max)*10)/10);
  const railShown=me!==null&&(playing||v.phase==="orient");
  useLayoutEffect(()=>{
   const rail=railRef.current;if(!rail)return;
-  const read=()=>setRailWidth(rail.clientWidth);read();
+  const read=()=>{setRailWidth(rail.clientWidth);setRailHeight(rail.clientHeight)};read();
   const ro=new ResizeObserver(read);ro.observe(rail);return()=>ro.disconnect();
  },[railShown]);
  const scrolls=railWidth>0&&(railWidth-8)/Math.max(1,hand.length)<MIN_CARD;
+ const handW=scrolls?28:Math.max(22,Math.round(Math.min(railWidth/Math.max(1,hand.length),(railHeight-14)*.68+5)-4));
  const live=useRef({canPick,placing,range,valid,enabled,hand,setRange,setSlot,playSelected,beginScout,setDraft,pick,draft,refuse});
  live.current={canPick,placing,range,valid,enabled,hand,setRange,setSlot,playSelected,beginScout,setDraft,pick,draft,refuse};
  const dragged=useRef(0),stopDrag=useRef<(()=>void)|null>(null);
@@ -321,7 +330,12 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
  useLayoutEffect(()=>{
   const table=tableRef.current,layout=layoutRef.current,stage=stageRef.current,layer=fxRef.current,before=snap.current,e=v.event;
   if(!table||!layout||!stage||!playing||!e||!before||before.rev===v.revision)return;
-  const frame=layout.getBoundingClientRect(),at=(el:Element)=>boxOf(el,frame),P=dust.current;
+  const frame=layout.getBoundingClientRect(),P=dust.current;
+  // 位置先一次量完再动手改画面，免得边改边量反复重排
+  const boxes=new Map<Element,Box>(),at=(el:Element)=>{let b=boxes.get(el);if(!b)boxes.set(el,b=boxOf(el,frame));return b};
+  layout.querySelectorAll(".mc-seat,.mc-stage-card[data-id],.mc-set,.mc-table-cards,.mc-hand-card[data-id]").forEach(at);
+  // 写入放到本次提交的读数都结束之后（仍在绘制前），一次出牌只排一次版
+  queueMicrotask(()=>{
   const mine=e.actor===me,seat=(i:number)=>layout.querySelector<HTMLElement>('.mc-seat[data-seat="'+i+'"]');
   const actorSeat=seat(e.actor),stageBox=at(table),seatBox=actorSeat?at(actorSeat):stageBox;
   const nowCards=[...table.querySelectorAll<HTMLElement>(".mc-stage-card[data-id]")],nowIds=new Set(nowCards.map(n=>n.dataset.id!));
@@ -333,7 +347,32 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
    else if(sole.id===known.at(-1)!.id)setPublicEdge({rev:v.revision,side:"右端"});
   }
   const taken=e.card&&mine?known.find(c=>c.id===e.card!.id):sole,name=mine?"你":chair(e.actor);
-  const beams=(ms:number,delay:number)=>stage.querySelectorAll<HTMLElement>(".mc-beam").forEach((b,i)=>cue(b,"beam",[{transform:"rotate(0)",opacity:.5},{transform:`rotate(${i?-22:22}deg)`,opacity:1,offset:.3},{transform:`rotate(${i?14:-14}deg)`,opacity:1,offset:.65},{transform:"rotate(0)",opacity:.5}],ms,delay));
+  // ── 灯光：追光从出牌人那侧扫进来，跟着牌落点走，演完收暗。平时两束都是灭的。 ──
+  const set=stage.querySelector<HTMLElement>(".mc-set"),setBox=set?at(set):stageBox;
+  const lamp=(q:string)=>set?.querySelector<HTMLElement>(q);
+  const follow=(points:number[],o:{start:number;step:number;hold:number;tier:number;y:number;color:string})=>{
+   if(!set)return;
+   const L=setBox.x-setBox.w/2,T=setBox.y-setBox.h/2,enter=300,leave=520,total=enter+(points.length-1)*o.step+o.hold+leave,k=(ms:number)=>Math.min(1,ms/total);
+   const soft="cubic-bezier(.35,0,.25,1)",from=seatBox.x<stageBox.x?-1:1,mid=(points[0]!+points.at(-1)!)/2;
+   [".mc-beam.l",".mc-beam.r"].forEach((q,i)=>{
+    const beam=lamp(q);if(!beam)return;
+    const bx=L+setBox.w*(i?.8:.2),aim=(x:number)=>-Math.atan2(x-bx,o.y-T)*57.3,side=i?1:-1;
+    const frames:Keyframe[]=[{transform:`rotate(${aim(stageBox.x+(from===side?from*stageBox.w*.75:side*stageBox.w*.95))}deg)`,opacity:0,easing:soft}];
+    points.forEach((x,n)=>frames.push({transform:`rotate(${aim(x)}deg)`,opacity:1,offset:k(enter+n*o.step),easing:soft}));
+    const landed=enter+(points.length-1)*o.step;
+    if(o.tier)for(let n=1;n<=o.tier;n++)frames.push({transform:`rotate(${aim(mid+(n%2?side:-side)*stageBox.w*(.16+o.tier*.05))}deg)`,opacity:1,offset:k(landed+o.hold*n/(o.tier+1)),easing:soft});
+    frames.push({transform:`rotate(${aim(mid)}deg)`,opacity:.9,offset:k(landed+o.hold),easing:soft},{transform:`rotate(${aim(mid)}deg)`,opacity:0});
+    cue(beam,"follow-spot",frames,total,o.start,"linear");
+   });
+   const px=setBox.x;
+   cue(lamp(".mc-pool"),"pool",[{transform:`translateX(${(seatBox.x-px)*.6}px) scale(.55)`,opacity:0,easing:soft},...points.map((x,n)=>({transform:`translateX(${x-px}px) scale(.8)`,opacity:1,offset:k(enter+n*o.step),easing:soft})),
+    {transform:`translateX(${mid-px}px) scale(${1.05+o.tier*.12})`,opacity:1,offset:k(enter+(points.length-1)*o.step+o.hold*.6),easing:soft},{transform:`translateX(${mid-px}px) scale(1)`,opacity:0}],total,o.start,"linear");
+   cue(lamp(".mc-dim"),"house-dim",[{opacity:0,easing:soft},{opacity:.62+o.tier*.08,offset:k(enter),easing:"linear"},{opacity:.62+o.tier*.08,offset:k(enter+(points.length-1)*o.step+o.hold*.7),easing:soft},{opacity:0}],total,o.start,"linear");
+   if(o.tier){
+    const wash=lamp(".mc-wash");wash?.style.setProperty("--c",o.color);
+    cue(wash,"wash",[{opacity:0},{opacity:.5+o.tier*.15,offset:.18},{opacity:.25,offset:.5},{opacity:.4+o.tier*.12,offset:.68},{opacity:0}],o.hold+leave,o.start+enter+(points.length-1)*o.step,"ease-in-out");
+   }
+  };
   let t=0;// 下一段演出的起点（毫秒）
   if(e.kind!=="show"){
    const node=e.card&&mine?railRef.current?.querySelector<HTMLElement>('.mc-hand-card[data-id="'+e.card.id+'"]'):null;
@@ -344,6 +383,7 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
    else{face=document.createElement("span");face.className="mc-card mc-back"}
    const g=ghost(layer,face,from,dest,{kind:mine?"recruit-own":"recruit-public",dur:mine?520:600,base:"from",to1:dest.w/from.w,arc:46,rot:[mine?-6:8,mine&&e.flipped?180:mine?0:14],fadeOut:!mine});
    if(!mine&&g)g.dataset.motion="public-recruit";
+   if(e.kind==="scout")follow([from.x],{start:0,step:0,hold:260,tier:0,y:from.y,color:themes[0]!});
    if(node&&e.kind==="scout")hideUntil(node,480);
    P?.burst(from.x,from.y,{count:10,kind:"star",colors:GOLD,speed:170,size:6,life:600,gravity:260});
    P?.later(mine?500:560,()=>P.burst(dest.x,dest.y,{count:mine?14:8,kind:"star",colors:GOLD,speed:190,size:6,life:650}));
@@ -360,7 +400,7 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
   if(e.kind!=="scout"){
    const n=nowCards.length,tier=Math.min(3,Math.max(0,n-2));
    // 旧演出被压下：先被顶起，再打着旋飞进出牌人的座位
-   known.filter(c=>!nowIds.has(c.id)&&!(mine&&e.card&&c.id===e.card.id)).forEach((c,i)=>ghost(layer,c.face.cloneNode(true),c,seatBox,{kind:"collect-old-show",knock:true,dur:700,delay:t+220+i*55,to1:.3,rot:[i%2?9:-9,i%2?200:-200],fadeOut:true}));
+   known.filter(c=>!nowIds.has(c.id)&&!(mine&&e.card&&c.id===e.card.id)).forEach((c,i)=>ghost(layer,c.face.cloneNode(true),c,seatBox,{kind:"collect-old-show",knock:true,dur:640,delay:t+40+i*45,to1:.3,rot:[i%2?9:-9,i%2?200:-200],fadeOut:true}));
    const flight=mine?380:460,gap=70,landEnd=t+flight+(n-1)*gap;
    // 新演出：真牌从手里（自己）或出牌人座位（别人）飞上台，一张接一张拍下
    nowCards.forEach((node,i)=>{
@@ -376,10 +416,9 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
    });
    P?.later(landEnd,()=>P.ring(stageBox.x,(nowCards[0]?at(nowCards[0]).y+at(nowCards[0]).h/2:stageBox.y),70+n*34,"#ffe2a0"));
    cue(stage,"stage-thump",[{transform:"none"},{transform:`translateY(${2+tier*2}px) scale(${1+tier*.004})`,offset:.25},{transform:`translateY(${-1-tier}px)`,offset:.55},{transform:"none"}],260+tier*60,landEnd-30);
-   if(tier){
-    beams(900+tier*250,landEnd-120);
-    stage.querySelectorAll<HTMLElement>(".mc-footlights i").forEach((b,i)=>cue(b,"bulb",[{transform:"none",filter:"none"},{transform:"scale(1.7)",filter:"brightness(1.5)",offset:.3},{transform:"none",filter:"none"}],320,landEnd+i*45));
-   }
+   follow(nowCards.map(node=>at(node).x),{start:Math.max(0,t+flight-300),step:gap,hold:420+tier*330,tier,y:nowCards[0]?at(nowCards[0]).y:stageBox.y,color:themes[(v.stage[0]?.up??1)-1]!});
+   [".mc-lamps",".mc-marquee"].forEach((q,i)=>cue(lamp(q),"lamps",tier?[{opacity:.55},{opacity:1,offset:.1},{opacity:.35,offset:.28},{opacity:1,offset:.46},{opacity:.4,offset:.64},{opacity:1,offset:.8},{opacity:.55}]:[{opacity:.55},{opacity:1,offset:.25},{opacity:.55}],tier?700+tier*260:520,landEnd+i*90,"ease-in-out"));
+   if(tier)nowCards.forEach((node,i)=>cue(node.querySelector<HTMLElement>(".mc-glint i"),"glint",[{transform:"translateX(-70%)",opacity:1},{transform:"translateX(70%)",opacity:1}],620,landEnd+180+i*90,"ease-in-out"));
    if(tier>=2)P?.later(landEnd+40,()=>{
     const w=stageBox.w/2,top=stageBox.y-stageBox.h*.1;
     for(const side of [-1,1])P.burst(stageBox.x+side*w,top+stageBox.h*.5,{count:tier===3?26:14,kind:tier===3?"streamer":"paper",colors:PAPER,angle:-Math.PI/2-side*.6,spread:.9,speed:tier===3?620:480,size:8,life:1500});
@@ -395,6 +434,7 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
    const shout=SHOUT[Math.min(5,n)]||"";
    setBanner({id:v.revision,tone:e.captured?"beat":"show",tier:shout?tier:0,text:shout||did,sub:[shout?did:"",what,e.captured?"收下 "+e.captured+" 张":""].filter(Boolean).join(" · ")});
   }
+  });
  },[v.revision,me,playing]);
  useLayoutEffect(()=>{
   const table=tableRef.current,layout=layoutRef.current;
@@ -443,7 +483,21 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
    P.burst(w/2,h*.3,{count:26,kind:"star",colors:GOLD,speed:420,size:9,life:1300});
   });
  };
- const stageRank=rank(v.stage),cardN=Math.max(1,v.stage.length);
+ // 谢幕追光：两束光各自寻人，冠军升起时一起锁定，随后只轻轻呼吸
+ useEffect(()=>{
+  const set=stageRef.current?.querySelector<HTMLElement>(".mc-set"),champ=stageRef.current?.querySelector<HTMLElement>('.mc-podium [data-place="1"]');
+  if(!finalView||!set||!champ||calm())return;
+  const f=set.getBoundingClientRect(),c=boxOf(champ,f),soft="cubic-bezier(.45,0,.3,1)",running:Animation[]=[];
+  // 冠军这时还没升起，量到的位置带着入场位移，用高度的一半抵掉
+  const x=f.width/2,y=Math.min(c.y,f.height*.5);
+  set.querySelectorAll<HTMLElement>(".mc-beam").forEach((beam,i)=>{
+   const s=i?1:-1,aim=s*Math.atan2(f.width*.3,y)*57.3,at=(d:number,o:number,offset?:number):Keyframe=>({transform:`rotate(${aim+d}deg)`,opacity:o,offset,easing:soft});
+   running.push(beam.animate([at(-s*46,0,0),at(-s*30,.8,.15),at(s*16,.8,.45),at(-s*22,.8,.72),at(0,1,1)],{duration:1650,fill:"both"}),
+    beam.animate([{transform:`rotate(${aim}deg)`,opacity:1},{transform:`rotate(${aim+s*3}deg)`,opacity:.72}],{duration:2600,delay:1650,iterations:Infinity,direction:"alternate",easing:"ease-in-out"}));
+  });
+  return()=>running.forEach(a=>a.cancel());
+ },[finalView]);
+ const stageRank=rank(v.stage);
  const edgeOf=(i:number):End|undefined=>i===0?"left":i===v.stage.length-1?"right":undefined;
  const canBoth=v.n>2&&me!==null&&!!v.both[me];
  const cancel=()=>{setDraft(null);pick(null);scoutSound("unpick",sound)};
@@ -476,14 +530,14 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
      <h2 key={v.owner??"none"} className="mc-owner">{v.stage.length&&v.owner!==null?<><Badge name={chair(v.owner)} num={v.owner}/>{chair(v.owner)}<small>的演出</small></>:v.event?"台上空了":"舞台等开场"}</h2>
      <span className={"mc-turn"+(yours?" self":"")} key={v.active}>{hold?"落幕":yours?"轮到你":chair(v.active)+" 的回合"}{turnWait&&<small className="mc-offline-clock">断线 · {left(turnWait.deadline)} 秒</small>}</span>
     </div>
-    <div className="mc-table-well" style={{"--n":cardN} as React.CSSProperties}>
+    <div className="mc-table-well" ref={wellRef} style={{"--cw":stageW+"px"} as React.CSSProperties}>
      <div className="mc-table-cards" ref={tableRef} aria-label="当前演出组合">
       {v.stage.length?v.stage.map((card,i)=>{
        const side=edgeOf(i),chosen=draft?.end&&i===(draft.end==="left"?0:v.stage.length-1);
        return <button type="button" key={card.id} className={"mc-stage-card"+(chosen?" marked":"")} aria-label={(side==="left"?"挖左端":side==="right"?"挖右端":"台上")+" "+card.up+"／"+card.down}
         data-end={side} data-id={card.id} data-up={card.up} data-down={card.down} disabled={!side||!enabled||!possible}
         onPointerDown={e=>onStageDown(e,side)} onClick={e=>{if(!side||e.detail&&performance.now()-dragged.current<120)return;beginScout(draft?.kind??"scout",side)}}>
-        <CardFace card={card}/>{side&&draft&&!draft.end&&<span className="mc-edge">{side==="left"?"左端":"右端"}</span>}</button>
+        <CardFace card={card} w={stageW}/><span className="mc-glint" aria-hidden="true"><i/></span>{side&&draft&&!draft.end&&<span className="mc-edge">{side==="left"?"左端":"右端"}</span>}</button>
       }):<div className="mc-stage-empty"><strong>{v.event?"台上空了":"等待第一场演出"}</strong><small>空台可以演出任意合法组</small></div>}
      </div>
      {stageRank&&<span className="mc-rank">{stageRank.n>1?stageRank.n+" 张"+(stageRank.same?"同点":"顺连"):"单张"}</span>}
@@ -509,7 +563,7 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
    </div>}
    {finalView&&!calm()&&<Confetti/>}
    {banner&&<div className="mc-banner" key={"banner"+banner.id} data-tone={banner.tone} data-tier={banner.tier||undefined} aria-hidden="true"><b>{banner.text}</b>{banner.sub&&<small>{banner.sub}</small>}</div>}
-   {(hold||justEnded&&!finalView)&&<div className={"mc-curtain "+(hold?"close":"open")} key={hold?"close":"open"} aria-hidden="true"><i/><i/></div>}
+   {(hold||justEnded&&!finalView||v.phase==="orient"&&dealing)&&<div className={"mc-curtain "+(hold?"close":"open")} key={(hold?"close":"open")+v.phase} aria-hidden="true"><i/><i/><b className="mc-valance"/></div>}
   </main>
   {railShown&&<div className="mc-shelf" style={{"--n":Math.max(1,hand.length)} as React.CSSProperties}>
    <div className="mc-hand-tag"><span><Icon kind="cards"/> 我的手牌 <b>{hand.length}</b></span>
@@ -534,7 +588,7 @@ export function Stage({room,sound}:{room:Conn;sound:boolean}){
        if(e.shiftKey)choose(next,true,i);
        const other=railRef.current?.querySelectorAll<HTMLButtonElement>(".mc-hand-card")[next];
        other?.focus({preventScroll:true});other?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
-      }}><CardFace card={card}/></button>)}
+      }}><CardFace card={card} w={handW}/></button>)}
    </div>
   </div>}
   {me!==null&&playing&&<div className="mc-command" data-testid="scout-command">

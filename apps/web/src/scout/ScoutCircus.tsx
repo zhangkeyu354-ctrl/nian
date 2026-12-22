@@ -84,6 +84,8 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
  const [rules,setRules]=useState(false),[sound,setSound]=useState(()=>{try{const own=localStorage.getItem("scout-sound");return own?own!=="off":localStorage.getItem("dp-sound")!=="0"}catch{return true}});
  const host=s?.mySeat!==null&&s?.mySeat!==undefined&&s.players[s.mySeat]?.id===s.hostId;
  const chosen=()=>{setNickname(name);return name};
+ // 候场时就把大幕和背幕取好，开场拉幕不等图
+ useEffect(()=>{for(const n of ["curtain",matchMedia("(min-aspect-ratio:1/1)").matches?"stage-wide":"stage-tall"]){const i=new Image();i.src="/assets/scout/"+n+".webp";void i.decode?.().catch(()=>{})}},[]);
  useEffect(()=>{if(room.error)scoutSound("deny",sound)},[room.error]);
  const roomTarget=s?.players.find(p=>p.id===roomMember&&p.seat!==s.mySeat);
  const admin=async(type:"TRANSFER"|"REMOVE",target:string)=>{
@@ -107,7 +109,7 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
   </section>}
   {!!room.error&&<p className="mc-error" role="alert" key={room.error}>{room.error}<button aria-label="关闭提示" onClick={()=>room.setError("")}>×</button></p>}
   {!s ? <main className="mc-home">
-   <div className="mc-home-art" aria-hidden="true"><StageSet/><div className="mc-home-fan"><CardFace card={{id:"1",up:4,down:9}}/><CardFace card={{id:"2",up:5,down:2}}/><CardFace card={{id:"3",up:6,down:10}}/></div></div>
+   <div className="mc-home-art" aria-hidden="true"><StageSet/><div className="mc-home-fan"><CardFace card={{id:"1",up:4,down:9}} w="min(24cqw,34cqh)"/><CardFace card={{id:"2",up:5,down:2}} w="min(24cqw,34cqh)"/><CardFace card={{id:"3",up:6,down:10}} w="min(24cqw,34cqh)"/></div></div>
    <section className="mc-doors"><h1>今晚谁登台？</h1><p>出一手漂亮的牌，或去对手那边挖走你缺的团员。</p>
    {!!room.notice&&<p className="mc-notice" role="status" data-testid="scout-notice">{room.notice}</p>}
    <label>你的昵称<input value={name} maxLength={NICKNAME_MAX} onChange={e=>changeName(e.target.value)} autoComplete="nickname" placeholder="在海报上签个名"/></label>

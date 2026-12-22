@@ -1,8 +1,8 @@
 import React from "react";
 import type {Card} from "../../../../packages/scout/src/index.ts";
 
-/** 1–10 按色轮排开：相邻点数颜色也相邻，顺连一眼就能看出来。 */
-export const themes=["#e4494f","#ef7135","#f39c2d","#edc531","#93bf43","#3aa56d","#2aa7ab","#3b84d6","#7565d8","#cc56a8"];
+/** 1–10 各一色：暖调粉彩，墨字压在上面都看得清。 */
+export const themes=["#f1aa78","#f0cf78","#9fd9c2","#70bacb","#bcace8","#ef9aa2","#d87899","#afca86","#ffca85","#f0926f"];
 export const words=["转伞","巡鼓","抛球","走索","礼帽","小丑","火圈","喇叭","彩带","群星"];
 export type IconKind="arrow"|"cards"|"ticket"|"rotate"|"sound"|"close"|"show"|"scout"|"rules"|"left"|"right"|"room";
 export function Icon({kind}:{kind:IconKind}){
@@ -27,34 +27,34 @@ const art:React.ReactNode[]=[
 export function Emblem({n}:{n:number}){
  return <svg viewBox="-1 -1 50 50" stroke={K} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{art[n]}</svg>
 }
-/** 上半是生效的主数，下半换色带写备用数。窄到 28px 也只收插画，不收数字。 */
-export function CardFace({card}:{card:Card}){
+/** w 是牌宽，决定字号和版式；由外面算好传入，牌自己不做容器查询（几十张牌一起查会拖慢排版）。
+ * 票券牌面：斜缝两色、两侧撕口。宽牌右上角写备用数，窄牌把备用数放到下半的颜色里，数字始终不被挡。 */
+export const CardFace=React.memo(function CardFace({card,w}:{card:Card;w:number|string}){
  const a=card.up-1,b=card.down-1;
- return <span className="mc-card" style={{"--mc-up":themes[a],"--mc-down":themes[b]} as React.CSSProperties} aria-hidden="true">
-  <span className="mc-card-top"><strong>{card.up}</strong><Emblem n={a}/></span>
-  <span className="mc-card-foot"><small>{words[b]}</small><b>{card.down}</b></span>
+ return <span className={"mc-card"+(typeof w==="string"||w>=88?" mid full":w>=56?" mid":"")} style={{"--cw":typeof w==="number"?w+"px":w,"--mc-up":themes[a],"--mc-down":themes[b]} as React.CSSProperties} aria-hidden="true">
+  <span className="mc-card-face">
+   <svg className="mc-seam" viewBox="0 0 84 100" preserveAspectRatio="none"><path d="M0 61L84 46V100H0Z" fill="var(--mc-down)"/><path d="M0 64L84 49" fill="none" stroke="#311e32" opacity=".32" strokeWidth="1.2" strokeDasharray="3 3" vectorEffect="non-scaling-stroke"/></svg>
+   <strong>{card.up}</strong><span className="mc-card-back"><small>备</small><b>{card.down}</b></span>
+   <span className="mc-card-mark"><Emblem n={a}/></span>
+   <span className="mc-card-foot"><small>{words[a]}</small><small>{words[b]}</small></span>
+   <span className="mc-card-rim"/>
+  </span>
  </span>
-}
+})
 export function Badge({name,num}:{name:string;num:number}){
  return <span className="mc-avatar" style={{"--mc-badge":themes[(num*3+3)%10]} as React.CSSProperties}>{[...name.trim()][0]||"席"}</span>
 }
-/** 舞台布景：幕布、檐幔、追光、木地板和脚灯。纯装饰，不接收点击。 */
+/**
+ * 舞台布景：背幕、木地板、边幕、垂花檐口和台口都是三维渲染图（脚本在 scripts/scout-stage）。
+ * 灯光是单独的几层，平时只有一片柔光，追光由 Stage 跟着演出调度。纯装饰，不接收点击。
+ */
 export function StageSet(){
  return <div className="mc-set" aria-hidden="true">
-  <div className="mc-set-wall"/>
-  <svg className="mc-set-floor" viewBox="0 0 400 100" preserveAspectRatio="none">
-   <path d="M0 0H400V100H0Z" fill="#a85f36"/>
-   {Array.from({length:12},(_,i)=>{const t=(i-6)*34,b=(i-6)*66;return <path key={i} d={`M${200+t} 0H${234+t}L${266+b} 100H${200+b}Z`} fill={["#b56a3c","#a9613a","#bd7444"][i%3]}/>})}
-   <path d="M0 0H400V5H0Z" fill="#6f3a2c"/>
-  </svg>
-  <i className="mc-pool"/>
-  <i className="mc-beam l"/><i className="mc-beam r"/>
+  <i className="mc-back"/><i className="mc-wash"/><i className="mc-dim"/>
+  <i className="mc-pool"/><i className="mc-beam l"/><i className="mc-beam r"/>
   <i className="mc-drape l"/><i className="mc-drape r"/>
-  <svg className="mc-valance" width="100%" height="34"><defs><pattern id="mc-val" width="56" height="34" patternUnits="userSpaceOnUse">
-   <path d="M0 0H56V12Q28 42 0 12Z" fill="#b3283f"/><path d="M14 0H28V27Q19 25 14 21Z" fill="#cf3b4c"/><path d="M42 0H56V12Q50 18 42 22Z" fill="#8f1d36"/>
-   <path d="M0 12Q28 42 56 12" fill="none" stroke="#ffc94a" strokeWidth="3"/><circle cx="0" cy="13" r="4" fill="#ffc94a"/><circle cx="56" cy="13" r="4" fill="#ffc94a"/></pattern></defs>
-   <rect width="100%" height="34" fill="url(#mc-val)"/></svg>
-  <div className="mc-footlights">{Array.from({length:9},(_,i)=><i key={i} style={{"--k":i} as React.CSSProperties}/>)}</div>
+  <i className="mc-valance"/><i className="mc-marquee"/>
+  <i className="mc-apron"/><i className="mc-lamps"/>
  </div>
 }
 /** 整局谢幕：彩纸从幕顶落下（一次，不循环） */

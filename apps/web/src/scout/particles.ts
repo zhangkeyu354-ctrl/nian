@@ -7,6 +7,17 @@ type P={x:number;y:number;vx:number;vy:number;r:number;vr:number;s:number;c:stri
 type Kind="paper"|"star"|"dust"|"streamer"|"ring";
 export type BurstOptions={count:number;colors:string[];kind?:Kind;speed?:number;angle?:number;spread?:number;size?:number;life?:number;gravity?:number;width?:number};
 const MAX=260;
+/** 柔边烟尘和落地光圈先画成小图，逐帧只贴图，不现场算模糊 */
+const sprites=new Map<string,HTMLCanvasElement>();
+function sprite(key:string,stops:[number,string][]){
+ let c=sprites.get(key);if(c)return c;
+ c=document.createElement("canvas");c.width=c.height=96;
+ const g=c.getContext("2d")!,r=g.createRadialGradient(48,48,0,48,48,48);
+ for(const [at,color] of stops)r.addColorStop(at,color);
+ g.fillStyle=r;g.fillRect(0,0,96,96);sprites.set(key,c);return c;
+}
+const puff=(c:string)=>sprite("puff"+c,[[0,c],[.45,c+"80"],[1,c+"00"]]);
+const halo=(c:string)=>sprite("halo"+c,[[0,c+"00"],[.55,c+"14"],[.84,c],[1,c+"00"]]);
 
 export class Particles{
  private ps:P[]=[];private raf=0;private last=0;private readonly g:CanvasRenderingContext2D|null;
@@ -24,7 +35,7 @@ export class Particles{
  }
  ring(x:number,y:number,size:number,color:string){
   if(!this.g||calm())return;
-  this.ps.push({x,y,vx:0,vy:0,r:0,vr:0,s:size,c:color,k:"ring",t:0,life:420,g:0,drag:0});this.start();
+  this.ps.push({x,y,vx:0,vy:0,r:0,vr:0,s:size,c:color,k:"ring",t:0,life:560,g:0,drag:0});this.start();
  }
  later(ms:number,f:()=>void){const t=window.setTimeout(()=>{this.timers.delete(t);f()},ms);this.timers.add(t)}
  stop(){cancelAnimationFrame(this.raf);this.raf=0;this.ps=[];this.timers.forEach(t=>clearTimeout(t));this.timers.clear();this.g?.clearRect(0,0,this.canvas.width,this.canvas.height)}
@@ -42,9 +53,9 @@ export class Particles{
    const f=p.t/p.life,k=Math.exp(-p.drag*dt);
    p.vx*=k;p.vy=p.vy*k+p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;
    g.globalAlpha=f>.7?(1-f)/.3:1;g.fillStyle=g.strokeStyle=p.c;
-   if(p.k==="ring"){g.globalAlpha=1-f;g.lineWidth=5*(1-f)+1;g.beginPath();g.ellipse(p.x,p.y,p.s*(.4+f*.9),p.s*(.4+f*.9)*.32,0,0,6.29);g.stroke();continue}
+   if(p.k==="ring"){const e=1-(1-f)**3,r=p.s*(.5+e*1.1);g.globalAlpha=.55*(1-f)**1.6;g.drawImage(halo(p.c),p.x-r,p.y-r*.26,r*2,r*.52);continue}
    g.save();g.translate(p.x,p.y);g.rotate(p.r);
-   if(p.k==="dust"){g.globalAlpha*=.4;g.beginPath();g.arc(0,0,p.s*(1+f),0,6.29);g.fill()}
+   if(p.k==="dust"){g.globalAlpha*=.3;const r=p.s*(1.6+f*2.4);g.drawImage(puff(p.c),-r,-r*.6,r*2,r*1.2)}
    else if(p.k==="star"){
     g.beginPath();for(let i=0;i<10;i++){const q=i*Math.PI/5-Math.PI/2,r=i%2?p.s*.45:p.s;g.lineTo(Math.cos(q)*r,Math.sin(q)*r)}g.closePath();g.fill();
    }else if(p.k==="streamer"){
