@@ -40,6 +40,7 @@ const stone = (col: string) => { sh(E(0, 0, 25, 25), "#e3e2e8", 5.4, F); sh(E(0,
 const draws = (k: string): (() => void) => {
   if (art[k]) return art[k]; const [t, a, b] = k.split(":"); switch (t) {
     case "char": return () => { c.save(); c.scale(0.5, 0.5); drawChar(+a, (b || "a") as Pose); c.restore(); };
+    case "card": return () => { for (const [x, r, col] of [[-16, -0.2, "#9cc8ff"], [0, 0, "#ff9d92"], [16, 0.2, YEL]] as const) { c.save(); c.translate(x, 0); c.rotate(r); sh(R(-25, -80, 50, 72, 7), col, 5.4, F); sh(E(0, -44, 13, 15), PAPER, 4, F); c.restore(); } };
     case "top": return TOP[a]; case "head": return () => { head(+a, 0, -46, 42); ink(E(0, -46, 43, 43), 5); };
     case "die": return () => { c.translate(-8, -40); die(+a)(); };
     case "disc": return () => sh(E(0, -50, 48, 48), a, 6.4, { n: 4 }); case "sq": return () => sh(R(-46, -96, 92, 92, 10), a, 6.4, { n: 4 });

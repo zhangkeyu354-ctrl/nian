@@ -3,6 +3,7 @@
 import * as T from "three";
 import { CARD, GOD, STREETS, TILES, mapOf, type Ev, type State, type TileId } from "../../src/index.ts";
 import { ART, TALL, drawChar, head, ring, type Pose } from "./art.ts";
+import { cardFace } from "../cardart.ts";
 import { snd } from "../sound.ts";
 import { GLOOM, JOY, type Look, type Move } from "./acting.ts";
 import { arrow, bit, die, gloom, light, shine } from "./fx.ts";
@@ -248,7 +249,7 @@ export class Stage {
     }
   }
   private async card(x: Ev, s: State) {
-    const c = x.card as keyof typeof CARD, C = CARD[c], p = x.p, o = x.to as number | undefined, t = x.tile as TileId | undefined; const pop = document.createElement("div"); pop.className = "cardpop"; pop.innerHTML = `<small>${p === undefined ? "有人匿名用了" : `${this.names[p]}用了`}</small><b>${C.name}</b><span>${C.text}</span>`; this.tags.append(pop); snd("card"); if (p !== undefined) { this.face(p); void this.cheer(p, 1); } await this.sleep(1150); pop.classList.add("bye"); void this.sleep(260).then(() => pop.remove());
+    const c = x.card as keyof typeof CARD, C = CARD[c], p = x.p, o = x.to as number | undefined, t = x.tile as TileId | undefined; const pop = document.createElement("div"); pop.className = "cardpop"; pop.innerHTML = `<img src="${cardFace(c)}" alt=""><small>${p === undefined ? "有人匿名用了" : `${this.names[p]}用了`}</small><span>${C.text}</span>`; this.tags.append(pop); snd("card"); if (p !== undefined) { this.face(p); void this.cheer(p, 1); } await this.sleep(1150); pop.classList.add("bye"); void this.sleep(260).then(() => pop.remove());
     if (c === "missile" && t) { this.look(t); await this.sleep(520); const m = (snd("fall"), this.prop("art:rocket", ART.rocket, 1.3)), v = this.node(t).p; await this.tween(520, (k) => { m.position.set(v.x, 15 * (1 - k * k) + 0.2, v.z); }); m.free(); this.boom(v); for (const h of Object.keys(this.houses)) if (this.node(h).p.distanceTo(v) < U * 1.6) this.syncLot(s, h); await this.sleep(650); return; }
     if (c === "monster" && t) { this.look(t); await this.sleep(480); const v = this.lotAt(t), m = this.prop("art:monster", ART.monster, 1.35); for (let i = 0; i < 2; i++) { await this.tween(420, (k) => m.position.set(v.x, 6 * (1 - k * k) * (i ? 0.6 : 1.6), v.z + 0.9)); this.boom(v); m.renderOrder = TOPMOST + 5; if (i) this.syncLot(s, t); await this.tween(120, (k) => m.size(1 + Math.sin(k * 3.14) * 0.12, 1 - Math.sin(k * 3.14) * 0.16)); } await this.sleep(460); await this.tween(320, (k) => { m.position.y = k * k * 9; }); m.free(); return; }
     if (x.street !== undefined) { const l = STREETS[x.street as number].tiles; this.look(l[Math.floor(l.length / 2)]); await this.sleep(560); const good = c === "angel" || c === "raise"; l.forEach((h) => { const v = this.lotAt(h); this.syncLot(s, h); if (c === "devil") this.boom(v); else { snd(good ? "good" : "bad"); this.wave(v, good ? "#ffc52e" : "#ff5b4a", 2.8); this.burst(V(v.x, 1.6, v.z), good ? ["#ffc52e", PAPER] : ["#ff5b4a", "#5d6275"], 9, 5, 7, 0.9); } }); await this.sleep(850); return; }
