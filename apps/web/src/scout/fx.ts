@@ -25,15 +25,19 @@ type GhostOptions = {
   fadeOut?: boolean;
   /** 收牌：先在原地被顶起一下再飞走 */
   knock?: boolean;
+  /** 复制件的宽度取起点还是终点（默认终点） */
+  base?: "from" | "to";
+  /** 登台：先举高放大，再重重拍下 */
+  slam?: boolean;
 };
 
-/** 在 layer 里放一张牌面复制件，从 from 飞到 to，播完自动移除。宽度取 to 的宽度。 */
+/** 在 layer 里放一张牌面复制件，从 from 飞到 to，播完自动移除。返回复制件本身。 */
 export function ghost(layer: HTMLElement | null, face: Node | null | undefined, from: Box, to: Box, o: GhostOptions) {
   if (!layer || !face || calm()) return null;
   const g = document.createElement("div");
   g.className = "mc-ghost";
   g.dataset.scoutFx = o.kind;
-  const w = o.knock ? from.w : to.w;
+  const w = o.knock || o.base === "from" ? from.w : to.w;
   g.style.width = w + "px";
   g.appendChild(face);
   layer.appendChild(g);
@@ -41,22 +45,30 @@ export function ghost(layer: HTMLElement | null, face: Node | null | undefined, 
   const at = (b: { x: number; y: number }, k: number, r: number) => `translate(${b.x - w / 2}px,${b.y - h / 2}px) rotate(${r}deg) scale(${k})`;
   const [r0, r1] = o.rot ?? [0, 0];
   const k0 = o.from0 ?? 1, k1 = o.to1 ?? 1, arc = o.arc ?? 16;
+  const mid = (f: number, up: number) => ({ x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f - up });
   const frames: Keyframe[] = o.knock
     ? [
         { transform: at(from, 1, 0), opacity: 1 },
-        { transform: at({ x: from.x, y: from.y - 9 }, 1.03, r0), opacity: 1, offset: 0.28, easing: "cubic-bezier(.4,0,.7,.4)" },
-        { transform: at(to, k1, r1), opacity: o.fadeOut ? 0.1 : 1 },
+        { transform: at({ x: from.x, y: from.y - 16 }, 1.06, r0), opacity: 1, offset: 0.26, easing: "cubic-bezier(.5,0,.8,.5)" },
+        { transform: at(to, k1, r1), opacity: o.fadeOut ? 0.15 : 1 },
       ]
-    : [
-        { transform: at(from, k0, r0), opacity: 0.9 },
-        { transform: at({ x: from.x + (to.x - from.x) * 0.82, y: from.y + (to.y - from.y) * 0.82 - arc }, k1 * 1.07, r1 * 0.4), opacity: 1, offset: 0.7 },
-        { transform: at(to, k1, r1), opacity: o.fadeOut ? 0 : 1 },
-      ];
-  const a = g.animate(frames, { duration: o.dur, delay: o.delay ?? 0, fill: "both", easing: o.knock ? "linear" : "cubic-bezier(.22,.7,.3,1)" });
+    : o.slam
+      ? [
+          { transform: at(from, k0, r0), opacity: 1, easing: "cubic-bezier(.2,.7,.4,1)" },
+          { transform: at(mid(0.86, arc), k1 * 1.22, r1 - r0 * 0.4), opacity: 1, offset: 0.66, easing: "cubic-bezier(.7,0,1,.6)" },
+          { transform: at(to, k1, r1), opacity: 1 },
+        ]
+      : [
+          { transform: at(from, k0, 0), opacity: 1, easing: "cubic-bezier(.3,0,.5,1)" },
+          { transform: at({ x: from.x, y: from.y - 18 }, k0 * 1.1, r0), opacity: 1, offset: 0.24, easing: "cubic-bezier(.5,0,.3,1)" },
+          { transform: at(mid(0.75, arc), k1 + (k0 - k1) * 0.3, r1 * 0.85), opacity: 1, offset: 0.72, easing: "cubic-bezier(.2,.6,.4,1)" },
+          { transform: at(to, k1, r1), opacity: o.fadeOut ? 0.2 : 1 },
+        ];
+  const a = g.animate(frames, { duration: o.dur, delay: o.delay ?? 0, fill: "both", easing: "linear" });
   const done = () => g.remove();
   a.onfinish = done;
   a.oncancel = done;
-  return a;
+  return g;
 }
 
 /** 在座位上冒出一个小字（+2、−1券），往上飘走 */
@@ -91,4 +103,13 @@ export function hideUntil(el: Element | null | undefined, ms: number) {
 export function slideFrom(el: HTMLElement | null | undefined, dx: number, dy: number, ms = 260, delay = 0) {
   if (!el || calm() || Math.abs(dx) + Math.abs(dy) < 2) return;
   el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: ms, delay, fill: "backwards", easing: "cubic-bezier(.25,.8,.3,1)" });
+}
+
+const runningCues = new WeakMap<HTMLElement, Animation>();
+/** 在真实元素上播一小段动作；同一元素上的旧动作会被打断。 */
+export function cue(node: HTMLElement | null | undefined, kind: string, keyframes: Keyframe[], ms: number, delay = 0) {
+  if (!node || calm()) return;
+  runningCues.get(node)?.cancel();
+  node.dataset.scoutFx = kind;
+  runningCues.set(node, node.animate(keyframes, { duration: ms, delay, easing: "cubic-bezier(.21,.68,.21,1)" }));
 }

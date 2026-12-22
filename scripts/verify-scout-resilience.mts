@@ -69,6 +69,6 @@ try {
   assert.equal(record.ackLost,1);assert.equal(Number(await state(actor)),rev+1);
   assert.deepEqual(await deck(actor),before.slice(1));
   assert.equal(await actor.locator(".mc-error").count(),0,"已生效的动作补读后不能继续误报失败");
-  assert.equal(await other.locator(".mc-show-flight").evaluate(x=>x.getAnimations().length),0,"减动不播放飞牌");
+  assert.equal(await other.locator(".mc-ghost").count(),0,"减动不播放飞牌");
   console.log(JSON.stringify({lostSend:record.sendLost,lostReceipt:record.ackLost,selectedAfterUnsent:1,showVersionDelta:1,drawAnimationsWithReduce:0,stableHand:true,secondClientTurn:true}));
 } finally { await b.close(); }
