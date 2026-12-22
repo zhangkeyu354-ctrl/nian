@@ -58,6 +58,7 @@ async function game(name: string) {
     let same = 0, last = "";
     while (Date.now() - t0 < limit) {
       const s = await targets(p); if (s.over) return;
+      const guide = p.locator(".az-guide .az-btn").last(); if (await guide.count()) { await guide.tap({ timeout: 6000 }).catch(() => {}); continue; }
       if (s.wide > 0) bad.push("横向溢出 " + s.wide);
       if (!s.list.length) { await wait(120); same = 0; continue; }
       for (const x of s.covered) seen.set(x, (seen.get(x) ?? 0) + 1);

@@ -121,7 +121,7 @@ function Results({ room, v, names, seat, host, party, ed, onBoard }: { room: Roo
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => { if (done) return void cue("win"); const t = setTimeout(() => { if (at) cue("score"); setAt(at + 1); }, at ? 620 : 1300); return () => clearTimeout(t); }, [at, done]);
   const upto = (r: typeof list[0]) => r.parts.slice(0, at).reduce((x, p) => x + p.pts, 0);
-  return <div className="az-result">
+  return <div className="az-result" data-many={list.length > 2 || undefined}>
     <h1 key={String(done)}>{!done ? "清点花砖" : wins.some(w => w.seat === seat) ? (wins.length > 1 ? "并列第一" : "你赢了") : `${wins.map(w => names[w.seat]).join("、")}赢了`}</h1>
     <figure className="az-show" style={{ "--ar": art.h / art.w } as React.CSSProperties}><Mosaic art={art} id={String(pick)} /><figcaption><b>{names[pick]}的{WORK[v.edition]}</b>{done && <SaveArt art={art} title={editionOf(v.edition)!.name} name={names[pick]} score={its.total} />}</figcaption></figure>
     <div className="az-tally"><div className="az-rank">{list.map((r, i) => <button type="button" key={r.seat} aria-pressed={pick === r.seat} className={"az-r" + (done && r.rank === list[0].rank ? " win" : "")} style={{ "--i": i } as React.CSSProperties} onClick={() => setPick(r.seat)} aria-label={`看${names[r.seat]}的成品`}><span className="az-r-n">{done ? r.rank : ""}</span><b>{names[r.seat]}{r.seat === seat ? "（你）" : ""}</b><strong>{done ? r.total : <RollingNumber value={upto(r)} />}</strong></button>)}</div>
