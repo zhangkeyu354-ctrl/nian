@@ -1,5 +1,7 @@
 // 小游戏用的手绘小图。画一次存起来反复用：spr() 贴到画布上，pic() 做成网页里的图片，tone() 给按钮换颜色。
 import { ART, drawChar, head, type Pose } from "./stage/art.ts";
+import type { CardId } from "../src/index.ts";
+import { PICS } from "./cardart.ts";
 import { die } from "./stage/fx.ts";
 import { frameOf } from "./stage/frame.ts";
 import { TOP } from "./stage/house.ts";
@@ -41,6 +43,7 @@ const draws = (k: string): (() => void) => {
   if (art[k]) return art[k]; const [t, a, b] = k.split(":"); switch (t) {
     case "char": return () => { c.save(); c.scale(0.5, 0.5); drawChar(+a, (b || "a") as Pose); c.restore(); };
     case "card": return () => { for (const [x, r, col] of [[-16, -0.2, "#9cc8ff"], [0, 0, "#ff9d92"], [16, 0.2, YEL]] as const) { c.save(); c.translate(x, 0); c.rotate(r); sh(R(-25, -80, 50, 72, 7), col, 5.4, F); sh(E(0, -44, 13, 15), PAPER, 4, F); c.restore(); } };
+    case "item": return () => { c.translate(0, -52); PICS[a as CardId](); };
     case "top": return TOP[a]; case "head": return () => { head(+a, 0, -46, 42); ink(E(0, -46, 43, 43), 5); };
     case "die": return () => { c.translate(-8, -40); die(+a)(); };
     case "disc": return () => sh(E(0, -50, 48, 48), a, 6.4, { n: 4 }); case "sq": return () => sh(R(-46, -96, 92, 92, 10), a, 6.4, { n: 4 });

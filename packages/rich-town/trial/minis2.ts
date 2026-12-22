@@ -3,7 +3,7 @@ import { pt, rect, view } from "./turn.ts";
 import { BLU, BOX, E, GRN, INK, L, O, PAPER, RED, SKY, YEL, ink, pen, pic, sh, shout, spr, tone, word } from "./doodle.ts";
 import { snd } from "./sound.ts";
 import { mindScores, type MiniId } from "../src/index.ts";
-export interface Ctx { /** 对手的名字和编号 */ foes: { p: number; name: string }[]; pt: number; prize: string; out: Record<number, number> }
+export interface Ctx { /** 对手的名字和编号 */ foes: { p: number; name: string }[]; pt: number; prize: string; /** 奖品的卡面 */ card: string; out: Record<number, number> }
 type Fn = (a: HTMLElement, c: Ctx) => Promise<number>;
 const R = Math.random, ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const g = () => (R() + R() + R()) / 3, shuffle = <X>(l: X[]) => l.map((x) => [R(), x] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]), clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -64,7 +64,7 @@ const needle: Fn = async (a) => {
 /** 每人碰到的都是九个坏人、六个平民，不靠运气；后面会两个人一起冒出来。 */
 const gun: Fn = async (a) => {
   let n = 0; const waves = shuffle([1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0]), mix = new Set(shuffle(waves.map((w, i) => (w && i > 2 ? i : -1)).filter((i) => i >= 0)).slice(0, 3)); for (let k = 0; k < waves.length; k++) {
-    const life = 1050 - k * 30, bad = !!waves[k], slot = shuffle([5, 28, 51, 74]), who = [bad, ...(mix.has(k) ? [false] : [])]; a.innerHTML = `${who.map((b, i) => `<button data-i="${+b}" style="position:absolute;left:${slot[i]}%;top:${ri(5, 48)}%;height:124px;padding:0;border-image:none">${pic(b ? "thief" : `char:${[0, 2, 5][ri(0, 2)]}:a`, 116)}</button>`).join("")}<div style="position:absolute;right:12px;top:8px;font-size:18px">${n} 分</div>`;
+    const life = 1050 - k * 30, bad = !!waves[k], slot = shuffle([5, 28, 51, 74]), who = [bad, ...(mix.has(k) ? [false] : [])]; a.innerHTML = `${who.map((b, i) => `<button data-i="${+b}" style="position:absolute;left:${slot[i]}%;top:23%;height:124px;padding:0;border-image:none">${pic(b ? "thief" : `char:${[0, 2, 5][ri(0, 2)]}:a`, 116)}</button>`).join("")}<div style="position:absolute;right:12px;top:8px;font-size:18px">${n} 分</div>`;
     const s = performance.now(), hit = await new Promise<string>((ok) => { const t = setTimeout(() => ok(""), life); a.onpointerdown = (e) => { const i = (e.target as HTMLElement).dataset.i; if (i) { clearTimeout(t); ok(i); } }; }); a.onpointerdown = null; const f = (performance.now() - s) / life, got = hit === "1" ? (f < 0.45 ? 3 : f < 0.7 ? 2 : 1) : hit === "0" ? -3 : bad ? -1 : 0; n += got; if (got) snd(got > 0 ? "stop" : "no"); a.innerHTML = got ? `<div>${shout(got > 0 ? `+${got}` : `${got}`, got > 0 ? GRN : RED)}<div>${got === -1 ? "他先开枪了" : got === -3 ? "那是平民" : ""}</div></div>` : ""; await wait(got < 0 ? 520 : ri(260, 480));
   } return Math.max(0, n);
 };
@@ -90,14 +90,14 @@ const code: Fn = async (a) => {
 const betray: Fn = async (a, c) => {
   const f = c.foes[0], kind = ri(0, 3), log: [number, number][] = []; let me = 0, he = 0; for (let k = 0; k < 4; k++) {
     const last = log.at(-1), copy = last ? last[0] : +(R() < 0.8), foe = kind === 0 ? copy : kind === 1 ? +(R() < 0.85) : kind === 2 ? +(R() < 0.3) : k === 3 ? 0 : copy, mark = (w: 0 | 1) => log.map((q) => `<span style="color:${q[w] ? "#2f9e5b" : RED}">${q[w] ? "合作" : "背叛"}</span>`).join("　") || "还没选";
-    const i = 1 - await ask(a, `<div style="font-size:19px">第 ${k + 1} 轮，共 4 轮</div><div style="display:flex;justify-content:center;gap:34px;margin-top:4px"><div>${face(0)}<b>${me}</b><div style="font-size:16px">${mark(0)}</div></div><div>${face(f.p)}<b>${he}</b><div style="font-size:16px">${mark(1)}</div></div></div>`, ["合作", "背叛"], 2, 22), p = mindScores("betray", { 0: i, 1: foe }); log.push([i, foe]); me += p[0]; he += p[1];
+    const i = 1 - await ask(a, `<div style="font-size:19px">第 ${k + 1} 轮，共 4 轮</div><div style="display:flex;justify-content:center;gap:34px;margin-top:4px"><div>${face(0)}<b>${me}</b><div style="font-size:16px">${mark(0)}</div></div><div>${face(f.p)}<b>${he}</b><div style="font-size:16px">${mark(1)}</div></div></div>`, [`${pic("item:ally", 58, "margin-top:7px")}<br>合作`, `${pic("item:blame", 58, "margin-top:7px")}<br>背叛`], 2, 22), p = mindScores("betray", { 0: i, 1: foe }); log.push([i, foe]); me += p[0]; he += p[1];
     await say(a, i && foe ? "都合作" : !i && !foe ? "都背叛" : i ? "你被背叛了" : "你背叛了他", `你 +${p[0]}　${f.name} +${p[1]}`, 1100);
   } c.out[f.p] = he; return me;
 };
 const MINOR: Record<string, string> = { 火锅: "top:hotpot", 烧烤: "top:skewer", 猫: "猫", 狗: "狗", 咸豆花: "top:soy", 甜豆花: "top:sweet", 山里: "top:tree", 海边: "top:wave", 早起: "太阳", 熬夜: "top:moon" };
 const minor: Fn = async (a, c) => {
   const seats = [0, ...c.foes.map((f) => f.p)], sum: Record<number, number> = {}; seats.forEach((p) => (sum[p] = 0)); for (const [k, q] of shuffle([["火锅", "烧烤"], ["猫", "狗"], ["咸豆花", "甜豆花"], ["山里", "海边"], ["早起", "熬夜"]]).slice(0, 3).entries()) {
-    const pick: Record<number, number> = { 0: await ask(a, `<div style="font-size:18px">第 ${k + 1} 轮，共 3 轮。你有 ${sum[0]} 分</div>选人少的那边才得分`, q.map((t) => `${pic(MINOR[t], 92)}<br>${t}`), 2, 26) }; c.foes.forEach((f) => (pick[f.p] = ri(0, 1))); const got = mindScores("minor", pick); seats.forEach((p) => (sum[p] += got[p]));
+    const pick: Record<number, number> = { 0: await ask(a, `<div style="font-size:18px">第 ${k + 1} 轮，共 3 轮。你有 ${sum[0]} 分</div>选人少的那边才得分`, q.map((t) => `${pic(MINOR[t], 78, "margin-top:7px")}<br>${t}`), 2, 26) }; c.foes.forEach((f) => (pick[f.p] = ri(0, 1))); const got = mindScores("minor", pick); seats.forEach((p) => (sum[p] += got[p]));
     a.innerHTML = `<div style="width:100%"><div style="display:flex">${q.map((t, i) => { const l = seats.filter((p) => pick[p] === i); return `<div style="flex:1;padding:0 8px${i ? ";border-left:3px solid var(--ink)" : ""}"><div style="font-size:26px">${pic(MINOR[t], 44)} ${t}</div><div style="min-height:104px">${l.map((p) => face(p, 46)).join("")}</div>${l.length ? `每人 +${got[l[0]]}` : "没人选"}</div>`; }).join("")}</div></div>`; await wait(1900);
   } for (const f of c.foes) c.out[f.p] = sum[f.p]; return sum[0];
 };
@@ -120,12 +120,12 @@ const kick: Fn = async (a, c) => {
 };
 /** 有的人老实，有的人爱骗人，一场里不会变，看他前面说话算不算数。 */
 const rps: Fn = async (a, c) => {
-  const f = c.foes[0], N = ["石头", "剪刀", "布"], B = N.map((t) => `${pic(t, 52)}<br>${t}`), liar = R() < 0.5 ? 0.15 : 0.75; let me = 0, he = 0, real1 = 0, fake = 0; for (let k = 0; k < 9 && me < 2 && he < 2; k++) {
+  const f = c.foes[0], N = ["石头", "剪刀", "布"], B = N.map((t) => `${pic(t, 50, "margin-top:7px")}<br>${t}`), liar = R() < 0.5 ? 0.15 : 0.75; let me = 0, he = 0, real1 = 0, fake = 0; for (let k = 0; k < 9 && me < 2 && he < 2; k++) {
     const t = await ask(a, `${face(0)}<span style="font-size:30px">${me} 比 ${he}</span>${face(f.p)}<br>先放句话：我要出……`, [...B, "不说"], 4), foil = t < 3 && R() < 0.4 ? (t + 2) % 3 : ri(0, 2), lie = R() < liar ? (foil + ri(1, 2)) % 3 : foil;
     const i = await ask(a, `${face(f.p)}${f.name}说：“我出${N[lie]}。”<br><span style="font-size:16px">${k ? `他前面说了 ${real1} 次真话、${fake} 次假话。` : ""}你真的出什么？</span>`, B, 3, 22), d = (foil - i + 3) % 3; if (lie === foil) real1++; else fake++; if (d === 1) me++; else if (d === 2) he++; await say(a, d === 1 ? "赢" : d ? "输" : "平", `${face(0)}${pic(N[i], 64)}　${pic(N[foil], 64)}${face(f.p)}<br>${lie === foil ? "他说的是真话" : "他骗你的"}`, 1200);
   } c.out[f.p] = he; return me;
 };
-const sealed: Fn = (a, c) => new Promise((ok) => { let v = 0; const paint = () => { a.innerHTML = `<div style="width:100%;padding:12px"><div style="font-size:18px">抢：<b>${c.prize}</b></div><div class="tick">${v}</div><div style="font-size:15px;color:#6f6776">你有 ${c.pt} 点券，没抢到不花钱</div><div class="row"><button data-i="-5">-5</button><button data-i="5">+5</button><button data-i="20">+20</button><button data-i="0" class="go">出价</button></div></div>`; }; paint(); a.onclick = (e) => { const i = (e.target as HTMLElement).dataset.i; if (i === undefined) return; if (i === "0") { a.onclick = null; ok(v); } else { v = clamp(v + +i, 0, c.pt); paint(); } }; });
+const sealed: Fn = (a, c) => new Promise((ok) => { let v = 0; const paint = () => { a.innerHTML = `<div style="width:100%;padding:12px"><div style="display:flex;align-items:center;justify-content:center;gap:18px"><img src="${c.card}" alt="" style="height:128px"><div style="max-width:210px;font-size:16px">${c.prize}<div class="tick">${v}</div></div></div><div style="font-size:15px;color:#4d4757">你有 ${c.pt} 点券，没抢到不花钱</div><div class="row"><button data-i="-5">-5</button><button data-i="5">+5</button><button data-i="20">+20</button><button data-i="0" class="go">出价</button></div></div>`; }; paint(); a.onclick = (e) => { const i = (e.target as HTMLElement).dataset.i; if (i === undefined) return; if (i === "0") { a.onclick = null; ok(v); } else { v = clamp(v + +i, 0, c.pt); paint(); } }; });
 /** 同一堆箱子轮流开。电脑算一下再开一个划不划算，每人胆子大小不同。 */
 const chest: Fn = async (a, c) => {
   const seats = [{ p: 0, name: "你" }, ...c.foes].map((s) => ({ ...s, n: 0, st: 0, nerve: 0.6 + R() * 0.9 })), many = seats.length > 4, l = shuffle(many ? [-1, -1, -1, -1, -1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 8] : [-1, -1, -1, 1, 2, 2, 3, 3, 4, 5, 6, 8]), seen: Record<number, boolean> = {}; let at = ri(0, seats.length - 1);

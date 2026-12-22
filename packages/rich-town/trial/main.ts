@@ -5,6 +5,7 @@ import type { Ctx } from "./minis2.ts";
 import { layout, rect, view } from "./turn.ts";
 import { SUPPORT, Stage, portraits } from "./stage/stage.ts";
 import { pic, shout } from "./doodle.ts";
+import { backdrop } from "./scenes.ts";
 import { cardFace, kindOf } from "./cardart.ts";
 import { brisk, sample, setSound, snd, sound, voice } from "./sound.ts";
 import { frames } from "./stage/frame.ts";
@@ -285,11 +286,11 @@ async function runMini() {
   // 没有真人参加的对抗，电脑分数随便给一个就行
   if (!d.who.includes(0) && d.game === "pass") foes.forEach((p, i) => (raw[p] = i ? 10 + ri(40) : 0));
   if (!d.who.includes(0) && d.game === "tug") raw[foes[1]] = -raw[foes[0]];
-  panel(M.name, M.text); let bet = -1; const ctx: Ctx = { foes: foes.map((p) => ({ p, name: NM[p] })), pt: me().pt, prize: d.prize ? `${CARD[d.prize].name}，${CARD[d.prize].text}` : "", out: {} };
+  panel(M.name, M.text); let bet = -1; const ctx: Ctx = { card: d.prize ? cardFace(d.prize) : "", foes: foes.map((p) => ({ p, name: NM[p] })), pt: me().pt, prize: d.prize ? `${CARD[d.prize].name}，${CARD[d.prize].text}` : "", out: {} };
   const stake = d.stake && d.stake.kind !== "prize" ? { pt: `另外各押 ${RULES.duelPt} 点券`, card: "赢的人抽对方一张道具", cash: `输的付 ${RULES.duelCash} 元`, lot: "赢的人拿走对方押的地" }[d.stake.kind] : "";
   if (d.who.includes(0)) {
     await new Promise<void>((ok) => dialog(`${d.grand ? "大奖赛" : d.hero !== undefined ? "绝境挑战" : duel ? "决斗" : "全员赛"}：${M.name}`, `${tip("mini")}<p>${M.text}</p><div class="sub">${duel ? `对手是${foes.map((p) => NM[p]).join("")}。${[stake, d.game === "betray" ? "得几分就拿几点券" : `赢的人拿 ${miniPay(d.game, false)[0]} 点券，输的拿 ${miniPay(d.game, false)[1]}`].filter(Boolean).join("；")}` : d.grand ? `前三名分 ${fm(d.grand)} 元奖金，另外照常拿点券` : `第一名 ${miniPay(d.game, true)[0]}，第二 ${miniPay(d.game, true)[1]}，第三 ${miniPay(d.game, true)[2]}，其他 ${miniPay(d.game, true)[3]} 点券`}</div><div class="row">${B(["开始", () => ok(), "go"])}</div>`, false)); if (my !== gen) { miniOn = false; return; }
-    $("box").innerHTML = `<h3>${M.name}</h3><div class="sub live">${M.text}</div><div class="arena"></div>`; const a = $("box").querySelector(".arena") as HTMLElement; if (!M.mind) { a.innerHTML = shout("预备", "#fff", 56); snd("ready"); await wait(750); if (my !== gen) { miniOn = false; return; } a.innerHTML = ""; } const stop = rivals(d.game, foes, raw); raw[0] = d.game === "tomb" ? await tomb(a, d.seed, foes.map((p) => ({ name: NM[p], at: raw[p] }))) : await PLAY[d.game]!(a, ctx); Object.assign(raw, ctx.out); stop(); if (my === gen) await reveal(d.game, d.who, raw);
+    $("box").innerHTML = `<h3>${M.name}</h3><div class="sub live">${M.text}</div><div class="arena"></div>`; const a = $("box").querySelector(".arena") as HTMLElement; backdrop(a, d.game); if (!M.mind) { a.innerHTML = shout("预备", "#fff", 56); snd("ready"); await wait(750); if (my !== gen) { miniOn = false; return; } a.innerHTML = ""; } const stop = rivals(d.game, foes, raw); raw[0] = d.game === "tomb" ? await tomb(a, d.seed, foes.map((p) => ({ name: NM[p], at: raw[p] }))) : await PLAY[d.game]!(a, ctx); Object.assign(raw, ctx.out); stop(); if (my === gen) await reveal(d.game, d.who, raw);
   } else if (!me().out) await new Promise<void>((ok) => dialog(`${NM[d.who[0]]}和${NM[d.who[1]]}决斗：${M.name}`, `<div class="sub">${stake ? stake + "。" : ""}猜谁赢，猜中拿 ${RULES.betPrize} 点券</div><div class="row">${d.who.map((p) => B([NM[p], () => { bet = p; ok(); }, "alt"])).join("")}</div>`, false));
   if (my !== gen) { miniOn = false; return; } let sc = raw; if (d.game === "tomb") { const f = tombFall(d.seed || 1); sc = {}; for (const p in raw) sc[p] = raw[p] < f ? raw[p] : 0; } else if (["unique", "boxes"].includes(d.game)) sc = mindScores(d.game, raw);
   close(); miniOn = false; brisk(false); const order = waiting(s), last = order.pop()!, give = (p: number): Action => (d.who.includes(p) ? { a: "score", score: sc[p] } : { a: "bet", bet: p === 0 ? bet : d.who[ri(2)] }); for (const p of order) apply(s, p, give(p)); void act(last, give(last));
@@ -332,7 +333,7 @@ function start() {
 }
 layout();
 addEventListener("resize", () => { layout(); st?.resize(); if (s) { drawMap(); fit(); } });
-(window as any).T = { sample, sound, cardFace, kindOf, horse: horseResult, get s() { return s; }, get busy() { return busy; }, act, botAct, waiting, diceEV, begin, crowd, draw, decide, loop, mini: async (id: MiniId) => { dialog(id, '<div class="arena"></div>'); const a = $("box").querySelector(".arena") as HTMLElement, c: Ctx = { foes: [{ p: 1, name: "紫薯" }, { p: 2, name: "阿柴" }], pt: 80, prize: "汽车", out: {} }; const v = id === "tomb" ? await tomb(a, 12345, [{ name: "阿柴", at: 2 }]) : await PLAY[id]!(a, c); const cv = (x: number) => (["unique", "boxes"].includes(id) ? "选择" + x : show[id](x)); await reveal(id, [0, 1, 2], { 0: v, 1: 2, 2: botMini[id]() }); return [cv(v), Array.from({ length: 4 }, () => cv(botMini[id]())), c.out]; }, setFast: () => setFast(true), get st() { return st; } };
+(window as any).T = { sample, sound, cardFace, kindOf, horse: horseResult, get s() { return s; }, get busy() { return busy; }, act, botAct, waiting, diceEV, begin, crowd, draw, decide, loop, mini: async (id: MiniId) => { dialog(id, '<div class="arena"></div>'); const a = $("box").querySelector(".arena") as HTMLElement; backdrop(a, id); const c: Ctx = { card: cardFace("car"), foes: [{ p: 1, name: "紫薯" }, { p: 2, name: "阿柴" }], pt: 80, prize: "汽车", out: {} }; const v = id === "tomb" ? await tomb(a, 12345, [{ name: "阿柴", at: 2 }]) : await PLAY[id]!(a, c); const cv = (x: number) => (["unique", "boxes"].includes(id) ? "选择" + x : show[id](x)); await reveal(id, [0, 1, 2], { 0: v, 1: 2, 2: botMini[id]() }); return [cv(v), Array.from({ length: 4 }, () => cv(botMini[id]())), c.out]; }, setFast: () => setFast(true), get st() { return st; } };
 /** 先把招牌字体读进来，再搭舞台；搭不起来就用平面地图。 */
 async function boot() {
   face = portraits(8);
