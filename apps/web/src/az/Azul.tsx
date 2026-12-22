@@ -7,7 +7,7 @@ import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { RollingNumber } from "../feel/RollingNumber.tsx";
 import { setSoundOn, soundOn } from "../drawing/feel.ts";
-import { AzSettingsPicker, settingsLine } from "./AzSettings.tsx";
+import { FACE, AzSettingsPicker, settingsLine } from "./AzSettings.tsx";
 import { useAZRoom } from "./az-net.ts";
 import { Rules } from "./Rules.tsx";
 import { Sheet, type Edition } from "./kit.tsx";
@@ -32,7 +32,7 @@ function Lobby({ room }: { room: Room }) {
   const [name, setName] = useState(store.get("az:name") ?? store.get("site:nickname") ?? ""), [code, setCode] = useState(new URLSearchParams(location.search).get("room") ?? ""), [rules, setRules] = useState(false), [copied, setCopied] = useState(false);
   const s = room.snapshot, save = (n: string) => { setName(n); store.set("az:name", n); };
   const sheet = rules && <Sheet title="玩法规则" onClose={() => setRules(false)} wide><Rules settings={s?.settings} /></Sheet>;
-  if (!s || !s.mySeat) return <div className="az-lobby"><Hero /><section className="az-panel">
+  if (!s || !s.mySeat) return <div className="az-lobby home"><Hero /><section className="az-panel">
     <label className="az-field-l">昵称<input value={name} maxLength={12} onChange={e => save(e.target.value)} placeholder="你的名字" data-testid="az-name" /></label>
     {s ? <button type="button" className="az-btn main big" disabled={room.pending} onClick={() => room.claim(name)}>加入房间 {s.code}</button> : <>
       <button type="button" className="az-btn main big" disabled={room.pending} onClick={() => room.create(name)} data-testid="az-create">创建房间</button>
@@ -83,7 +83,7 @@ function Game({ room, party, ed }: GameProps) {
   if (ended && !board) return <Results room={room} v={shown} names={names} seat={seat} host={host} party={party} ed={ed} onBoard={() => setBoard(true)} />;
   return <div className={"az-game ed-" + shown.edition + (others.length === 1 ? " solo" : "")} ref={root}>
     <div className="az-top">{others.map(i => { const p = s.players[i], on = s.waiting.includes(i) && latest.phase === "playing"; return <button type="button" key={p.id} className={"az-op" + (on ? " on" : "")} data-k={"o" + i} onClick={() => setLook(i)} aria-label={`看${p.name}的板，${scoreOf(i)} 分`}>
-        <ed.Mini v={shown} seat={i} /><span className="az-op-t"><b><RollingNumber value={scoreOf(i)} /></b><i>{p.name}</i>{ed.note && <em>{ed.note(shown, i)}</em>}{!p.connected && <em>离线</em>}</span>
+        <ed.Mini v={shown} seat={i} /><span className="az-op-t"><b><RollingNumber value={scoreOf(i)} /></b><i>{p.bot ? p.name.replace(/^人机/, "") : p.name}</i>{ed.note && <em>{ed.note(shown, i)}</em>}{!p.connected && <em>离线</em>}</span>
         {emote && Date.now() - emote.at < 2800 && emote.seat === i && <span className="az-emote">{emote.emoji}</span>}</button>; })}
       <button type="button" className="az-menu" onClick={() => setMenu(true)} aria-label="菜单"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>第{shown.round}轮</span>{rush > 0 && <b>{rush}</b>}</button></div>
     <ed.Main v={shown} seat={seat} names={names} can={can} play={play} say={say} idle={idle} dealing={dealing} />
@@ -99,7 +99,7 @@ function Game({ room, party, ed }: GameProps) {
         <button type="button" className="az-btn" aria-pressed={audio} onClick={() => { setSoundOn(!audio); setAudio(!audio); }}>音效：{audio ? "开" : "关"}</button><button type="button" className="az-btn" aria-pressed={song} onClick={() => { store.set("az:music", song ? "off" : "on"); setSong(!song); setMusic(!song); }}>音乐：{song ? "开" : "关"}</button></div>
       <p className="az-setline">{settingsLine(s.settings)}</p>
       {latest.phase === "playing" && s.players.some((p, i) => i !== seat && !p.bot) && <div className="az-people"><small>有人一直不动，可以让人机接替</small>{s.players.map((p, i) => i !== seat && !p.bot && <div key={p.id}><b>{p.name}</b>{host ? <button type="button" className="az-btn sm" onClick={() => room.act({ type: "TAKEOVER", seat: i })}>换成人机</button> : <button type="button" className="az-btn sm" onClick={() => room.act({ type: "VOTE_KICK", seat: i })}>发起投票</button>}</div>)}</div>}
-      <div className="az-two"><span className="az-room-actions" />{!party && <a className="az-btn" href="/">回游戏大厅</a>}</div></div></Sheet>}
+      <div className="az-last"><span className="az-room-actions" />{!party && <a className="az-btn" href="/">回游戏大厅</a>}</div></div></Sheet>}
     {!menu && <span className="az-room-actions" hidden />}
     {s.vote && s.vote.target !== seat && !s.vote.yes.includes(seat) && <div className="az-guide" role="alertdialog"><p>让人机接替 {names[s.vote.target]}？已有 {s.vote.yes.length}/{s.vote.need} 人同意</p><span className="az-two"><button type="button" className="az-btn" onClick={() => room.act({ type: "VOTE_NO" })}>不同意</button><button type="button" className="az-btn main" onClick={() => room.act({ type: "VOTE_KICK", seat: s.vote!.target })}>同意</button></span></div>}
   </div>;
@@ -108,11 +108,11 @@ function Game({ room, party, ed }: GameProps) {
 /* ———— 结算 ———— */
 function Results({ room, v, names, seat, host, party, ed, onBoard }: { room: Room; v: AzView; names: string[]; seat: number; host: boolean; party: boolean; ed: Edition; onBoard: () => void }) {
   const list = [...v.results!].sort((a, b) => a.rank - b.rank || a.seat - b.seat), rows = Math.max(...list.map(r => r.parts.length)), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const [at, setAt] = useState(still ? rows + 1 : 0), done = at > rows, wins = list.filter(r => r.rank === list[0].rank), [pick, setPick] = useState(list[0].seat), size = Math.min(innerWidth - 40, innerWidth > 900 ? 520 : 460);
+  const [at, setAt] = useState(still ? rows + 1 : 0), done = at > rows, wins = list.filter(r => r.rank === list[0].rank), [pick, setPick] = useState(list[0].seat), size = Math.min(innerWidth - 28, innerWidth > 900 ? 520 : 460);
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => { if (done) return void cue("win"); const t = setTimeout(() => { if (at) cue("score"); setAt(at + 1); }, at ? 620 : 900); return () => clearTimeout(t); }, [at, done]);
   const upto = (r: typeof list[0]) => r.parts.slice(0, at).reduce((x, p) => x + p.pts, 0);
-  return <div className="az-result"><h1>{!done ? "清点花砖" : wins.some(w => w.seat === seat) ? (wins.length > 1 ? "并列第一" : "你赢了") : `${wins.map(w => names[w.seat]).join("、")}赢了`}</h1>
+  return <div className="az-result">{done && !still && <div className="az-rain" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 5) % 97}%`, "--d": `${(i * 53) % 900}ms`, "--r": `${(i * 71) % 300 - 150}deg`, "--s": `${20 + i * 7 % 16}px` } as React.CSSProperties}><Tile t={FACE[v.edition][i % 3]} /></i>)}</div>}<h1 key={String(done)}>{!done ? "清点花砖" : wins.some(w => w.seat === seat) ? (wins.length > 1 ? "并列第一" : "你赢了") : `${wins.map(w => names[w.seat]).join("、")}赢了`}</h1>
     <div className="az-rank">{list.map((r, i) => <button type="button" key={r.seat} aria-pressed={pick === r.seat} className={"az-r" + (done && r.rank === list[0].rank ? " win" : "")} style={{ "--i": i } as React.CSSProperties} onClick={() => setPick(r.seat)}><span className="az-r-n">{done ? r.rank : ""}</span><b>{names[r.seat]}{r.seat === seat ? "（你）" : ""}</b><strong>{done ? r.total : <RollingNumber value={upto(r)} />}</strong></button>)}</div>
     <div className="az-r-parts">{list.find(r => r.seat === pick)!.parts.map((p, i) => <span key={i} className={i < at ? "in" : ""}><i>{p.label}</i><b>{p.pts > 0 && i ? "+" : ""}{p.pts}</b></span>)}</div>
     <div className={"az-look ed-" + v.edition}><ed.Board v={v} seat={pick} size={size} /></div>

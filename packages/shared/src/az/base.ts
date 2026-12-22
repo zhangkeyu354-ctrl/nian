@@ -12,7 +12,7 @@ export function baseConflict(c: BaseConfig): string | null {
   if (c.joker && c.wall !== "color") return "百搭砖只能配彩色墙面";
   if (c.joker && c.factory !== "none") return "百搭砖要单独开，不能配特殊工厂";
   if (c.joker && c.double) return "百搭砖要单独开，不能配翻倍色标";
-  if (c.double && (c.wall === "crystal" || c.wall === "crystal2")) return "翻倍色标不能配马赛克水晶";
+  if (c.double && (c.wall === "crystal" || c.wall === "crystal2")) return "翻倍色标不能配水晶镶嵌";
   if (c.double && c.factory !== "none" && c.factory !== "gift18") return "翻倍色标只能配 2018 赠品工厂";
   return null;
 }

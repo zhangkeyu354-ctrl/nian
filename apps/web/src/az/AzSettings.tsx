@@ -10,7 +10,7 @@ import { Tile, baseTile, duelTile, garTile, pavTile, sinTile, type Sprite } from
 import "./az-settings.css";
 
 export const AZ_DEFAULT: AzSettings = azSettings();
-const FACE: Record<AzEdition, Sprite[]> = { base: [baseTile(1), baseTile(0), baseTile(4)], pavilion: [pavTile(0), pavTile(2), pavTile(4)], duel: [duelTile(0), duelTile(1), duelTile(2)], sintra: [sinTile(0), sinTile(2), sinTile(3)], garden: [garTile(8), garTile(3 * 6 + 3), garTile(5 * 6 + 5)] };
+export const FACE: Record<AzEdition, Sprite[]> = { base: [baseTile(1), baseTile(0), baseTile(4)], pavilion: [pavTile(0), pavTile(2), pavTile(4)], duel: [duelTile(0), duelTile(1), duelTile(2)], sintra: [sinTile(0), sinTile(2), sinTile(3)], garden: [garTile(8), garTile(3 * 6 + 3), garTile(5 * 6 + 5)] };
 type Opt<T> = [value: T, name: string, text: string];
 const WALLS: Opt<BaseConfig["wall"]>[] = [["color", "彩色墙面", "每种颜色有固定位置，第一次玩选这个"], ["gray", "自由墙面", "颜色自己排，每行每列不能重复"], ["crystal", "水晶镶嵌一", "五格指定颜色，贴上得分翻倍"], ["crystal2", "水晶镶嵌二", "五格指定颜色，终局奖励更高"]];
 const FACTORY: Opt<BaseConfig["factory"]>[] = [["none", "普通工厂", "全是普通圆盘"], ["choc", "特殊工厂", "每轮换几块带本领的圆盘"], ["gift18", "赠品工厂 2018", "一块留砖、一块分砖"], ["rainbow", "彩虹工厂", "一次每种颜色各拿一块"], ["big", "大工厂", "放 6 块，等别的工厂拿空才能动"]];
