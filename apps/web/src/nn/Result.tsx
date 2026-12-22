@@ -65,7 +65,7 @@ export function RoundResult({ room, v, onFinal }: { room: Room; v: NNView; onFin
         {duel.rows === 0 && <p className="nn-hint">两派都没有人活下来</p>}
         {Array.from({ length: duel.rows }, (_, i) => (
           <div key={i} className={"nn-duel-row" + (i === d && step > i && r.mastermind === null ? " decide " + win : "")}>
-            {tile(duel.L[i], Math.min(i, shown), "lotus")}<i className="vs" aria-hidden="true">{step > i || done ? (r.mastermind !== null || i !== d ? (duel.L[i] && duel.C[i] && duel.L[i].h.rank === duel.C[i].h.rank ? "平" : "·") : win === "lotus" ? "‹" : "›") : "·"}</i>{tile(duel.C[i], Math.min(i, shown), "crane")}
+            {tile(duel.L[i], Math.min(i, shown), "lotus")}<i className="vs" aria-hidden="true">{step > i || done ? (r.mastermind !== null ? "·" : i !== d ? (duel.L[i] && duel.C[i] && duel.L[i].h.rank === duel.C[i].h.rank ? "平" : "·") : win === "lotus" ? "‹" : "›") : "·"}</i>{tile(duel.C[i], Math.min(i, shown), "crane")}
           </div>
         ))}
         {(duel.ronin >= 0 || duel.dead.length > 0) && <p className="nn-duel-rest">
@@ -113,7 +113,7 @@ export function Final({ room, v }: { room: Room; v: NNView }) {
       <ol className="nn-podium feel-stagger">
         {ranking.map((p, k) => <li key={p.i} style={staggerStyle(k)} className={(v.winners.includes(p.i) ? "win" : "") + (p.i === v.me ? " me" : "")}><span className="rank">{place(p)}</span><b>{nm(p.i)}{p.i === v.me ? "（我）" : ""}</b><small>{p.tokenCount} 枚</small><strong>{p.score} 分</strong></li>)}
       </ol>
-      {awards.length > 0 && <div className="nn-awards">{awards.map((a) => <div key={a.label}><span className="ic"><Pic name={a.art} /></span><p><b>{a.label}</b><small>{a.who.map(nm).join("、")}</small><em>{a.text}</em></p></div>)}</div>}
+      {awards.length > 0 && <div className="nn-awards">{awards.map((a) => <div key={a.label}><span className="ic"><Pic name={a.art} /></span><p><b>{a.label}</b><small>{a.who.slice(0, 3).map(nm).join("、")}{a.who.length > 3 ? ` 等 ${a.who.length} 人` : ""}</small><em>{a.text}</em></p></div>)}</div>}
       <ol className="nn-timeline">
         {v.history.map((h) => <li key={h.round}><b>第 {h.round} 轮</b><span className={"tag " + h.winner}>{h.winner === "lotus" || h.winner === "crane" ? SIDE[h.winner] + "胜" : SIDE[h.winner]}</span><small>{h.dead.length ? `阵亡 ${h.dead.map((i) => i + 1).join("、")}号` : "无人阵亡"}{h.gainers.includes(v.me) ? "，你 +1" : ""}</small></li>)}
       </ol>

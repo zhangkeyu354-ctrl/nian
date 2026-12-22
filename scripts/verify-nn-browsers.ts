@@ -27,7 +27,7 @@ for (let i = 0; i < 150; i++) {
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
 const errors: string[] = [];
 const phone = async () => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, ...(process.env.NN_VIDEO ? { recordVideo: { dir: process.env.NN_VIDEO, size: { width: 390, height: 844 } } } : {}) });
   ctx.setDefaultTimeout(4000);
   ctx.setDefaultNavigationTimeout(20_000);
   const p = await ctx.newPage();
@@ -55,7 +55,7 @@ try {
   await b.fill('[data-testid="nn-name"]', "月");
   await b.click('[data-testid="nn-claim"]');
   const bots = Number(process.env.NN_BOTS ?? 4);
-  for (let i = 0; i < 6 - 2 && i < bots; i++) {}
+  for (let i = 6; i > bots + 2; i--) { await a.click('button[aria-label="减少人数"]', { timeout: 10000 }); await delay(500); }
   if (bots + 2 > 6) for (let i = 6; i < bots + 2; i++) { await a.click('button[aria-label="增加人数"]', { timeout: 10000 }); await delay(500); }
   for (let i = 0; i < bots; i++) { await a.click('[data-testid="nn-add-bot"]', { timeout: 10000 }); await delay(800); }
   await delay(400);

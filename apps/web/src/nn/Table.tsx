@@ -14,6 +14,8 @@ import { Final, RoundResult } from "./Result.tsx";
 
 export type Room = ReturnType<typeof useNNRoom>;
 const plain = (n: string) => n.replace(/^🤖/, "");
+/** 名字大约占几个汉字宽：太长就缩小字号、排成两行，不截断 */
+const nameLen = (n: string) => [...n].reduce((a, c) => a + (c.charCodeAt(0) > 0xff ? 1 : 0.6), 0);
 const cardLabel = (id: number) => `${cardName(id)}${CARDS[id].n ? " " + CARDS[id].n : ""}`;
 const who = (v: NNView, i: number) => (i === v.me ? "你自己" : `${i + 1}号 ${plain(v.players[i].name)}`);
 
@@ -44,12 +46,12 @@ function NightPath({ v }: { v: NNView }) {
 }
 
 function Seats({ v, s, room, sel, targets, acting, onTap }: { v: NNView; s: NNSnapshot; room: Room; sel: number[]; targets: number[] | null; acting: number | null; onTap: (i: number) => void }) {
-  const wide = matchMedia("(min-width: 900px)").matches, four = [7, 8, 10, 11].includes(v.players.length);
+  const wide = matchMedia("(min-width: 900px)").matches;
   return (
     <section className={"nn-seatgrid n" + v.players.length} aria-label="玩家">
       {v.players.map((p, i) => {
         const sp = s.players[i], mine = i === v.me, seen = mine ? undefined : v.seen[i], known = p.house ?? seen;
-        const tight = !wide && p.played.length > (four ? 0 : 1);
+        const tight = !wide && (!p.alive || p.played.length > 2), len = nameLen(plain(p.name));
         const can = !!targets?.includes(i), picked = sel.includes(i);
         const taken = !!sp?.bot && !/^🤖|^人机/.test(sp.name), off = !!sp && !sp.bot && !sp.connected;
         return (
@@ -57,16 +59,15 @@ function Seats({ v, s, room, sel, targets, acting, onTap }: { v: NNView; s: NNSn
             className={["nn-seat", mine && "me", !p.alive && "dead", targets && (can ? "can" : "cannot"), picked && "picked", acting === i && "acting", known && "s-" + known.side].filter(Boolean).join(" ")}
             onClick={() => onTap(i)} aria-pressed={can ? picked : undefined}
             aria-label={`${i + 1}号 ${plain(p.name)}${mine ? "（我）" : ""}${p.alive ? "" : "，已阵亡"}${known ? "，" + houseName(known) : ""}，${p.tokenCount} 枚标记`}>
-            <span className="nn-no">{i + 1}</span>
+            <span className="nn-side"><span className="nn-no">{i + 1}</span><span className="nn-tok"><Shuriken hidden size={12} />{p.tokenCount}</span></span>
             <span className="nn-who">
-              <b>{plain(p.name)}</b>
+              <b className={len > 5.6 ? "long" : len > 4.8 ? "mid" : undefined}>{plain(p.name)}</b>
               <small>
-                {known ? <em className={(p.house ? "open " : "seen ") + known.side}>{tight ? (known.side === "lotus" ? "莲" : known.side === "crane" ? "鹤" : "浪人") + (known.rank || "") : houseName(known)}</em> : tight ? "" : taken ? "托管" : off ? "离线" : mine ? "我" : sp?.bot ? "人机" : ""}
+                {!p.alive && <i className="nn-fallen" aria-hidden="true">亡</i>}
+                {known ? <em className={(p.house ? "open " : "seen ") + known.side}>{tight ? (known.side === "lotus" ? "莲" : known.side === "crane" ? "鹤" : "浪人") + (known.rank || "") : houseName(known)}</em> : taken ? "托管" : off ? "离线" : mine ? "我" : sp?.bot ? "人机" : ""}
               </small>
             </span>
-            <span className="nn-tok"><Shuriken hidden size={13} />{p.tokenCount}</span>
-            {p.played.length > 0 && <span className="nn-used">{p.played.map((c) => <img key={c} src={`/assets/night-ninja/${CARDS[c].trick ?? CARDS[c].kind}.webp`} alt={cardLabel(c)} />)}</span>}
-            {!p.alive && <span className="nn-fallen" aria-hidden="true">亡</span>}
+            {p.played.length > 0 && <span className={"nn-used" + (p.played.length > 1 ? " stack" : "")}>{p.played.map((c) => <img key={c} src={`/assets/night-ninja/${CARDS[c].trick ?? CARDS[c].kind}.webp`} alt={cardLabel(c)} />)}</span>}
             {room.emotes.filter((e) => e.seat === i).slice(-1).map((e) => <span key={e.at} className="nn-emote">{e.emoji}</span>)}
           </button>
         );
@@ -81,6 +82,12 @@ function OnTable({ v, d, active, drag }: { v: NNView; d: Direct; active: number 
   const list = v.players.flatMap((p, seat) => p.played.map((card, k) => ({ seat, card, dug: kind === "trickster" && p.played.slice(0, k).some((c) => CARDS[c].trick === "gravedigger") }))).filter((x) => (x.card === active && x.seat === v.pending?.seat) || d.hidden.has(`${x.seat}:${x.card}`) || x.dug || CARDS[x.card].kind === kind).sort((a, b) => CARDS[a.card].n - CARDS[b.card].n);
   if (!list.length) return null;
   const waiting = new Set(v.queue.map((q) => q.card));
+  // 一排最多放得下 6 张：掘墓人又掘出牌时，先收起已经结算完的（座位上仍有小图）
+  while (list.length > 6) {
+    const k = list.findIndex((x) => x.card !== active && !waiting.has(x.card) && !d.hidden.has(`${x.seat}:${x.card}`));
+    if (k < 0) break;
+    list.splice(k, 1);
+  }
   return (
     <div className={"nn-ontable" + (list.length > 3 ? " many" : "")}>
       {list.map(({ seat, card }) => (
@@ -294,7 +301,7 @@ export function Game({ room, s, v: latest, rules }: { room: Room; s: NNSnapshot;
       return `<path d="M${x0} ${y0} Q${x0} ${(y0 + y) / 2 - 20} ${x} ${y}"/><circle cx="${x}" cy="${y}" r="${p.hit ? 11 : 6}"/>`;
     }).join("");
   };
-  const lineTo = (list: number[]) => line(list.map((i) => { const b = root.current!.querySelector(`[data-seat="${i}"]`)!.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.bottom - 6, hit: true }; }));
+  const lineTo = (list: number[]) => line(list.map((i) => { const b = root.current!.querySelector(`[data-seat="${i}"]`)!.getBoundingClientRect(); return { x: b.left + b.width * 0.62, y: b.bottom + 3, hit: true }; }));
   useLayoutEffect(() => { lineTo(targets ? sel : []); }, [sel, !!targets, pkey]);
   const seatAt = (x: number, y: number) => targets?.find((i) => { const b = root.current?.querySelector(`[data-seat="${i}"]`)?.getBoundingClientRect(); return b && x >= b.left - 4 && x <= b.right + 4 && y >= b.top - 4 && y <= b.bottom + 4; });
   const dragging = useRef(false);
@@ -388,7 +395,7 @@ export function Game({ room, s, v: latest, rules }: { room: Room; s: NNSnapshot;
             {!inHand.length && <span className="nn-empty">{v.phase === "DRAFT" ? "留下的牌会放在这里" : "没有别的牌了"}</span>}
           </div>
           <div className="nn-tray-side">
-            <span className="nn-score" title="我的荣誉标记"><Shuriken value={sum ? 4 : undefined} hidden={!sum} size={20} /><b>{sum}</b><small>/{WIN_SCORE}分</small></span>
+            <span className="nn-score" title="我的荣誉标记"><Shuriken hidden size={20} /><b>{sum}</b><small>/{WIN_SCORE}分</small></span>
             <button type="button" className="nn-emo" aria-expanded={emo} onClick={() => setEmo(!emo)}>表情</button>
           </div>
           {emo && <div className="nn-emopop">{NN_EMOTES.map((e) => <button key={e} type="button" aria-label={"发表情 " + e} onClick={() => { room.emote(e); setEmo(false); }}>{e}</button>)}</div>}

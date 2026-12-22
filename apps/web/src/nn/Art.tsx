@@ -411,7 +411,8 @@ export function Shuriken({ value, size = 34, hidden }: { value?: number; size?: 
       <g transform="translate(20 20)">
         <path d="M 0 -19 L 4.5 -4.5 L 19 0 L 4.5 4.5 L 0 19 L -4.5 4.5 L -19 0 L -4.5 -4.5 Z" transform="rotate(12)" fill="url(#nn-steel)" stroke="#55525e" strokeWidth=".8" strokeLinejoin="round" />
         <circle r="2" cy="0" fill="none" />
-        <text y="4.6" textAnchor="middle" fontSize="13" fontWeight="900" fontStyle="italic" fill={hidden || !value ? "#6d6878" : col}>{hidden || !value ? "?" : value}</text>
+        {/* 小图标只当符号用，不写字 */}
+        {size > 24 && <text y="4.6" textAnchor="middle" fontSize="13" fontWeight="900" fontStyle="italic" fill={hidden || !value ? "#6d6878" : col}>{hidden || !value ? "?" : value}</text>}
       </g>
     </svg>
   );
