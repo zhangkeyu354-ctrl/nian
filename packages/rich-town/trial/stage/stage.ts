@@ -188,7 +188,7 @@ export class Stage {
   /** 房东亲自冒出来收钱：在自己的地旁边演完就走。line 是他说的话。 */
   hostLine = "";
   private async collect(o: number, at: T.Vector3) {
-    const m = JOY[o], v = V(at.x - 1.5, 0, at.z + 1.1), c = new Card(this.body(o, "up"), KC); c.solo(); c.renderOrder = TOPMOST - 60; this.scene.add(c); const d = document.createElement("div"); d.className = "tag3 on"; d.innerHTML = `${this.hostLine ? `<i class="say good">${this.hostLine}</i>` : ""}<b>${this.names[o]}</b>`; this.hostLine = ""; this.tags.append(d);
+    const m = JOY[o], v = V(at.x - 2.1, 0, at.z + 1), c = new Card(this.body(o, "up"), KC); c.solo(); c.renderOrder = TOPMOST - 60; this.scene.add(c); const d = document.createElement("div"); d.className = "tag3 on"; d.innerHTML = `${this.hostLine ? `<i class="say good">${this.hostLine}</i>` : ""}<b>${this.names[o]}</b>`; this.hostLine = ""; this.tags.append(d);
     let done = false; const pin = () => { const p = this.px(V(v.x, TALL[o] * KC + 0.5, v.z)); d.style.display = p ? "" : "none"; if (p) d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; };
     this.puffs(v, 4, 1); await this.tween(200, (k) => { this.strike(c, o, { pose: "up" }, v, Math.max(0.05, back(k))); pin(); }); await this.tween(m.ms, (k) => { this.strike(c, o, { pose: "up", ...m.f(k) }, v); pin(); if (!done && m.at !== undefined && k >= m.at) { done = true; this.spice(m, v); } }); await this.tween(420, pin); d.remove(); this.puffs(v, 4, 1); await this.tween(150, (k) => this.strike(c, o, { pose: "up" }, v, Math.max(0.05, 1 - k))); c.free();
   }
