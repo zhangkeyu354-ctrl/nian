@@ -516,7 +516,8 @@
 .hm-bar .hm-btn.main {background:#42725b;color:#fff9e8;box-shadow:inset 0 1px #fff6,0 3px #244936}
 .hm-bar .hm-btn:active {transform:translateY(2px);box-shadow:inset 0 2px 3px #31291244}
 .hm-slot:empty {opacity:1;box-shadow:inset 0 4px 8px #25180555,inset 0 -1px #fff7;background:#77522c55}
-.hm-pl.turn .hm-avatar {animation:hm-breathe 2s infinite alternate}
+.hm-pl.turn .hm-avatar{position:relative;overflow:visible}
+.hm-pl.turn .hm-avatar::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 9px 1px #ffeab5b0;pointer-events:none;will-change:opacity;animation:hm-breathe 2s infinite alternate}
 .hm-lobby .hm-hero-art {display:none}
 .hm-collage {display:flex;justify-content:center;padding:12px 0}
 .hm-collage img {width:72px;border-radius:7px;box-shadow:0 3px 8px #31201545;transform:rotate(-12deg)}
@@ -529,7 +530,7 @@
 @keyframes hm-sway {to{transform:rotate(1.5deg)}}
 @keyframes hm-water {to{opacity:.45;transform:translateX(3px)}}
 @keyframes hm-connection {45%{stroke:#ffe6a1}}
-@keyframes hm-breathe {to{box-shadow:0 0 9px #ffeab594}}
+@keyframes hm-breathe{from{opacity:0}}
 @media(max-width:899px) and (orientation:portrait){
 .hm-stage .hm-side.left{display:none}
 .hm-stage{grid-template-rows:1fr;grid-template-columns:minmax(0,1fr) 44px}
@@ -746,8 +747,8 @@
 
 
 /* 对局桌面和供给盘共用木纹，缩小盘面纹理的尺度。 */
-.hm-root:has(.hm-table) {
-  --hm-grain: url("/assets/hm/walnut.svg");
+.hm-root:has(.hm-table), .hm-root:has(.hm-result), .hm-root:has(.hm-lobby) {
+  --hm-grain: url("/assets/hm/walnut.svg?v=2");
   background: var(--hm-grain) center / 860px 330px,
     radial-gradient(ellipse at 46% 22%, #654632, #402d24 56%, #271d19);
 }
@@ -973,3 +974,185 @@
 .hm-root .hm-card.spirit:not(.ghost) .hm-card-name{background:linear-gradient(#3b2f55,#2a2140)}
 /* 「看」角标放在名字栏上方，不再贴住长卡名（如横屏「林地精灵二」） */
 .hm-root .hm-table .hm-card.mini:not(.ghost) .hm-peek,.hm-root .hm-table > .hm-display > .hm-card.mini:not(.ghost) .hm-peek{bottom:calc(var(--nb) + 3px) !important;top:auto !important}
+
+/* ================= 动物标与活地面（2026-12-22） ================= */
+.hm-cell.peekable{cursor:pointer}
+.hm-animal-land{animation:hm-animal-land .62s cubic-bezier(.3,.7,.3,1) both;transform-origin:0 8px}
+@keyframes hm-animal-land{
+  0%{transform:translateY(-34px) scale(.7);opacity:0}
+  38%{transform:translateY(0) scale(1.1,.86);opacity:1}
+  60%{transform:translateY(-9px) scale(.96,1.05)}
+  82%{transform:translateY(0) scale(1.04,.95)}
+  100%{transform:none}
+}
+.hm-animal-cheer{animation:hm-animal-cheer .7s ease-in-out 2;transform-origin:0 8px}
+@keyframes hm-animal-cheer{30%{transform:translateY(-7px) rotate(-4deg)}65%{transform:translateY(-3px) rotate(4deg)}}
+.hm-board .hm-faded{opacity:.3}
+.hm-badge{display:block;object-fit:contain}
+.hm-toast .hm-badge{display:inline-block;width:26px;height:26px;margin:-6px 6px -6px -4px;vertical-align:middle}
+.hm-pl.me{cursor:pointer}
+
+/* 空格数：版图右下角的圆弧外侧，快结束时变色提醒 */
+.hm-empties{position:absolute;right:4px;bottom:2px;padding:3px 9px;border-radius:999px;background:#2b1b12c9;color:#ecd9b6;font-size:12px;line-height:1.4;pointer-events:none;box-shadow:inset 0 0 0 1px #ffe1ad26}
+.hm-empties b{font-size:14px;color:#fff3d6;font-variant-numeric:tabular-nums}
+.hm-empties.near{background:#a8631f;color:#fff1d0}.hm-empties.last{background:#a83f2b;color:#fff1d0;font-weight:700}
+
+.hm-root .hm-table .hm-done{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;font-size:11px;line-height:1.3;min-height:44px}
+.hm-root .hm-table .hm-done b{font-size:18px;color:#ffe5b4;font-variant-numeric:tabular-nums}
+/* 竖屏小卡的「看」放到左上角，不再压住栖息地图案 */
+@media(orientation:portrait) and (max-width:999px){
+  .hm-root .hm-table > .hm-display > .hm-card.mini:not(.ghost) .hm-peek{top:3px !important;bottom:auto !important;left:3px;right:auto;padding:3px 4px;opacity:.9}
+}
+@media (min-width:1000px) and (min-height:650px){
+  /* 分数栏占两行，不再把按钮那一行撑高，省下的高度全给版图 */
+  .hm-root .hm-table{
+    grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto;
+    grid-template-areas:"top top top" "display status held" "display plate held" "display board held" "display board tray" "display board score" "display bar score";
+  }
+  .hm-root .hm-table .hm-side.left .hm-mini-score .sum{grid-column:1/-1;flex-direction:row;justify-content:center;gap:10px;border-top:1px solid #f9e5bd26;padding-top:6px}
+  .hm-root .hm-table .hm-side.left .hm-mini-score .sum b{font-size:22px}
+  .hm-root .hm-table > .hm-held .hm-done{flex-direction:row;gap:8px;padding:6px 18px;border-radius:12px}
+  .hm-empties{right:12%;bottom:10px;font-size:14px;padding:4px 12px}.hm-empties b{font-size:17px}
+}
+
+/* 结算：来安家的动物 */
+.hm-score td:first-child .hm-score-icon{margin-right:7px;filter:brightness(.8)}
+.hm-score .hm-score-icon.k-trees{--dot:#7d9c3c}.hm-score .hm-score-icon.k-mountains{--dot:#8d8794}.hm-score .hm-score-icon.k-fields{--dot:#e0a031}
+.hm-score .hm-score-icon.k-buildings{--dot:#c9564b}.hm-score .hm-score-icon.k-water{--dot:#3a97a1}.hm-score .hm-score-icon.k-animals{--dot:#e98a24}
+.hm-residents{padding:12px 14px;border-radius:16px;background:#1b130e59;box-shadow:inset 0 0 0 1px #f9e5bd21;color:#f3e4c3}
+.hm-residents h3{margin:0 0 8px;font-size:15px;color:#ffe5b4;text-align:center}
+.hm-residents-row + .hm-residents-row{margin-top:10px;padding-top:10px;border-top:1px solid #f9e5bd1f}
+.hm-residents-row > b{display:block;font-size:13px;margin-bottom:4px;color:#d7c39f}
+.hm-residents ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px}
+.hm-residents li{width:72px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;animation:hm-in .4s both}
+.hm-residents .hm-badge{width:60px;height:52px;filter:drop-shadow(0 3px 3px #0007)}
+@media(prefers-reduced-motion:reduce){.hm-animal-land,.hm-animal-cheer,.hm-residents li{animation:none}}
+.hm-score td:first-child{white-space:nowrap}.hm-score td:first-child .hm-score-icon{display:inline-block;width:18px;height:18px;margin-top:-2px}
+.hm-root .hm-detail-pat svg{max-width:270px;max-height:190px}
+.hm-sheet .hm-scoreline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
+/* 看版图的弹层：卡牌排成整齐四列，不再互相叠住分数条 */
+.hm-root .hm-sheet .hm-held.wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;padding:8px 0;overflow:visible;background:none;box-shadow:none}
+.hm-root .hm-sheet .hm-held.wrap .hm-card.mini{width:100%;max-width:130px;height:auto;margin:0}
+.hm-parade{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin-top:20px;padding-bottom:6px;border-bottom:2px solid #f9e5bd2e}
+.hm-parade .hm-badge{width:15%;max-width:62px;height:62px;object-position:bottom;filter:drop-shadow(0 3px 3px #0007)}
+/* 结算页的「暂离」「解散房间」放回页面里，和其他按钮同一套样式 */
+.hm-result .hm-room-actions{justify-content:center;margin:6px 0 0}.hm-result .hm-room-actions:empty{display:none}
+.hm-result .hm-room-actions .hm-btn{background:#ffffff14;color:var(--soft);min-height:40px;padding:8px 16px;font-size:14px;box-shadow:inset 0 0 0 1px #f9e5bd30}
+
+/* ================= 动效（2026-12-22）：只动一处、动完就停 ================= */
+.hm-animal-body{transform-origin:0 8px}
+.hm-flow{opacity:0;transform-origin:0 0}
+.hm-seam{animation:hm-seam .7s ease-out both}
+@keyframes hm-seam{from{opacity:0}}
+.hm-board .hm-seam.hm-faded{animation:none}
+.hm-splash,.hm-bit{pointer-events:none;opacity:0}
+.hm-splash{animation:hm-splash .8s ease-out both}
+@keyframes hm-splash{0%{transform:scale(.55);opacity:0}25%{opacity:.95}100%{transform:scale(1.45);opacity:0}}
+.hm-bit{animation:hm-bit .72s cubic-bezier(.2,.7,.4,1) both}
+@keyframes hm-bit{
+  0%{transform:translate(0,0) scale(.4);opacity:0}
+  18%{opacity:1}
+  55%{transform:translate(calc(var(--dx)*.75),calc(var(--dy) + var(--up))) rotate(calc(var(--spin)*.6)) scale(1);opacity:1}
+  100%{transform:translate(var(--dx),calc(var(--dy) + 4px)) rotate(var(--spin)) scale(.8);opacity:0}
+}
+/* 有动物能入住的卡：边缘柔和地亮起来 */
+.hm-root .hm-table .hm-card.lit:not(.active)::after{content:"";display:block;position:absolute;inset:0;width:auto;z-index:3;border-radius:inherit;background:none;pointer-events:none;
+  box-shadow:inset 0 0 0 2px #dcf7a0,inset 0 0 16px #c8f07acc;animation:hm-lit 1.9s ease-in-out infinite alternate}
+@keyframes hm-lit{from{opacity:.25}to{opacity:1}}
+.hm-residents li:nth-child(2){animation-delay:.1s}.hm-residents li:nth-child(3){animation-delay:.2s}.hm-residents li:nth-child(4){animation-delay:.3s}.hm-residents li:nth-child(n+5){animation-delay:.4s}
+@media(prefers-reduced-motion:reduce){
+  .hm-seam,.hm-splash,.hm-bit,.hm-root .hm-table .hm-card.lit:not(.active)::after{animation:none}
+}
+.hm-lite .hm-card.lit::after{animation:none !important}
+
+/* 展示区卡片：先看清，再确认拿下；按钮一直停在弹层底部，不用往下翻 */
+.hm-sheet-act{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:6;clear:both;display:flex;gap:10px;margin:12px -16px calc(-18px - env(safe-area-inset-bottom));padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:#f6efdd;box-shadow:0 -8px 14px -10px #3a332280}
+.hm-sheet .hm-sheet-act .hm-btn{flex:1;width:auto;min-height:48px;margin:0}
+.hm-sheet .hm-sheet-act .hm-btn.main{flex:1.7}
+.hm-sheet-act p{flex:1;margin:4px 0;text-align:center;color:#7a6f55}
+/* 看卡弹层：卡和需要的图案左右并排，得分在下，一屏看全 */
+.hm-look{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:10px;align-items:stretch}
+.hm-look .hm-detail{float:none;margin:0;padding:0;align-items:center}
+.hm-look .hm-detail .hm-card{width:100%;max-width:210px}
+.hm-look .hm-detail-info{display:contents}
+.hm-look .hm-detail-pat{display:flex;flex-direction:column;min-width:0}
+.hm-look .hm-detail-pat svg{flex:1;min-height:0;margin:4px auto}
+.hm-look .hm-detail-ladder{grid-column:1/-1}
+@media(max-height:520px) and (orientation:landscape){
+  .hm-look{grid-template-columns:104px minmax(0,1fr) minmax(0,1.15fr)}
+  .hm-look .hm-detail-ladder{grid-column:auto}
+  .hm-look .hm-detail-pat svg{max-height:84px}
+}
+
+/* ================= 桌面（2026-12-22）：整块胡桃木、一片暖光、树叶缝里漏下的阳光，别的都不放 ================= */
+.hm-root{--hm-desk:radial-gradient(120% 90% at 30% 12%,#ffdca01c,transparent 45%),radial-gradient(130% 105% at 42% 34%,transparent 38%,#140a05b8 100%),url("/assets/hm/table/walnut.webp") center/cover}
+.hm-root .hm-table>.hm-tabletop{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--hm-desk)}
+.hm-tabletop .sun{position:absolute;right:-16vmin;bottom:-14vmin;width:112vmin;height:112vmin;background:url("/assets/hm/table/leaflight.webp") center/contain no-repeat;will-change:transform;animation:hm-sun 17s ease-in-out infinite alternate}
+.hm-tabletop .two{right:auto;bottom:auto;left:-34vmin;top:-22vmin;animation-duration:23s;animation-delay:-9s}
+@keyframes hm-sun{from{transform:translate(-1.5vmin,-1vmin) rotate(-2.5deg)}to{transform:translate(2vmin,1.5vmin) rotate(3deg)}}
+.hm-board-wrap>.hm-board{position:relative}
+.hm-root .hm-board-wrap{filter:none}.hm-root .hm-board-wrap>.hm-board{filter:drop-shadow(0 12px 16px #0006)}
+.hm-root .hm-lite .hm-board-wrap>.hm-board{filter:none}
+.hm-root:has(.hm-result),.hm-root:has(.hm-lobby){background:var(--hm-desk);background-attachment:fixed}
+.hm-root .hm-table>.hm-flight{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.hm-flight em{position:absolute;left:0;width:15px;height:9px;border-radius:0 100% 0 100%;background:linear-gradient(135deg,#c3d06a 48%,#7f9a3c 52%)}
+.hm-flight em:nth-child(3n){background:linear-gradient(135deg,#eaa552 48%,#b8642f 52%)}
+.hm-fly{position:absolute;left:-15px;top:-13px;width:30px;height:26px;display:none}
+.hm-fly.up,.hm-fly.rest{display:block}
+.hm-fly i{position:absolute;top:0;width:15px;height:26px;background:url("/assets/hm/table/wing.svg") center/contain no-repeat;will-change:transform}
+.hm-fly i:first-child{left:0;transform-origin:100% 50%;animation:hm-flap .17s ease-in-out infinite alternate}
+.hm-fly i:nth-child(2){left:15px;transform-origin:0 50%;animation:hm-flap2 .17s ease-in-out infinite alternate}
+.hm-fly.rest i{animation-duration:1.1s}
+.hm-fly b{position:absolute;left:13.6px;top:5px;width:2.8px;height:15px;border-radius:3px;background:#38241a}
+@keyframes hm-flap{from{transform:scaleX(1)}to{transform:scaleX(.25)}}
+@keyframes hm-flap2{from{transform:scaleX(-1)}to{transform:scaleX(-.25)}}
+@media(prefers-reduced-motion:reduce){.hm-tabletop .sun{animation:none}.hm-flight{display:none}}
+/* 横屏手机的保护区小卡放不下字：去掉「建设中」，四层只留色点，点开看大图 */
+@media(max-height:520px) and (orientation:landscape){
+  .hm-root .hm-held .hm-x-sanctuary.mini .hm-x-face-label{display:none}
+  .hm-root .hm-held .hm-x-sanctuary.mini .hm-x-layers i{font-size:0;width:8px;height:8px;min-width:0;padding:0}
+}
+
+/* ================= 最后打磨（2026-12-22） ================= */
+/* 提示条按内容撑开，不再截断名字 */
+.hm-root .hm-toast{width:max-content;max-width:92vw}
+/* 得分明细：每项一枚小签，合计单独突出 */
+.hm-sheet .hm-scoreline{gap:6px;margin:10px 0}
+.hm-sheet .hm-scoreline span{margin:0;padding:4px 9px;border-radius:999px;background:#ece0c2;color:#6d6147}
+.hm-sheet .hm-scoreline span b{color:#3a3322}
+.hm-sheet .hm-scoreline .sum{background:#4f7a37;color:#f4f8e2}.hm-sheet .hm-scoreline .sum b{color:#fff;font-size:15px}
+/* 菜单 */
+.hm-switches{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+.hm-root .hm-sheet .hm-switches .hm-chip{min-height:44px;margin:0;border:0;border-radius:14px;background:#e4d8b9;color:#7a6f55;font-size:15px}
+.hm-root .hm-sheet .hm-switches .hm-chip[aria-pressed=true]{background:#4f7a37;color:#fff}
+.hm-room-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hm-room-row .hm-room-actions{display:flex;gap:8px;margin:0}.hm-room-row .hm-room-actions:empty{display:none}
+.hm-room-row .hm-btn{margin:0;flex:none;min-height:44px;padding:8px 14px;font-size:14px;white-space:nowrap}
+/* 平板和电脑：弹层放到正中，四角都圆 */
+@media(min-width:700px) and (min-height:600px){
+  .hm-sheet-bg{align-items:center}
+  .hm-sheet{border-radius:22px;max-width:620px;box-shadow:0 24px 60px #0009}
+  .hm-sheet-act{border-radius:0 0 22px 22px}
+}
+/* 平板竖屏：展示区的卡放大 */
+@media(orientation:portrait) and (min-width:700px){
+  .hm-root .hm-table > .hm-display.hm-x-market{justify-content:center}
+  .hm-root .hm-table > .hm-display.hm-x-market > .hm-card.mini{width:min(13vw,9.2vh);max-width:none}
+}
+/* 电脑结算：左边大版图，右边分数和动物 */
+@media(min-width:1000px) and (min-height:600px) and (orientation:landscape){
+  .hm-root .hm-result{max-width:1240px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;gap:12px 32px;align-items:start;padding:24px 28px}
+  .hm-result>*{grid-column:2}
+  .hm-root .hm-result h2{grid-column:1/-1;font-size:32px}
+  .hm-result .hm-result-board{grid-column:1;grid-row:2/6;position:sticky;top:20px}
+  .hm-root .hm-result-board .hm-board{max-width:none;max-height:min(76dvh,700px)}
+}
+/* 保护区卡：状态和名字同一行，不再压在拱门线上；展示区里不重复写「保护区」 */
+.hm-root .hm-x-face-label{top:6.2%}
+.hm-root .hm-display .hm-x-face-label{display:none}
+/* 平板竖屏结算：版图和分数都放大 */
+@media(orientation:portrait) and (min-width:700px){
+  .hm-root .hm-result{max-width:700px;gap:16px;padding-top:28px}
+  .hm-root .hm-result-board .hm-board{max-width:none;max-height:40dvh}
+  .hm-root .hm-result h2{font-size:32px}
+}
