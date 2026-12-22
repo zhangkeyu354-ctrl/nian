@@ -1,4 +1,4 @@
-/** 买单（La Cuenta）牌表：100 张。每种菜 2 张、第 8 张烧焦为 -70 是按总数推算，见 docs/la-cuenta/计划书.md */
+/** 买单（La Cuenta）牌表：100 张。每种菜 2 张、烧焦 0 到 -70，与站长 2026-12-23 发来的中文规则一致，见 docs/la-cuenta/计划书.md */
 export type Kind = "dish" | "wine" | "burnt" | "upgrade" | "reverse" | "wc" | "coffee" | "cake" | "half" | "split" | "tip";
 /** 0 蔬菜 1 肉类 2 海鲜 */
 export type Cat = 0 | 1 | 2;
