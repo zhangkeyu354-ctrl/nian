@@ -177,10 +177,6 @@ const tug: Fn = async (a, c) => {
   }, { down: () => { if (cool > 0) return; cool = 200; good = Math.abs((tug as { p?: number }).p ?? 1) < 0.22; flash = 160; snd(good ? "hammer" : "no"); if (good) rope += 13; else rope -= 5; } }, 100, 400); const r = Math.round(clamp(rope, -110, 110)); c.out[c.foes[0].p] = -r; return r;
 };
 export const PLAY2: Partial<Record<MiniId, Fn>> = { coins, mole, balloon, dodge, pairs, needle, gun, shade, wire, gone, code, betray, minor, pass, kick, rps, sealed, chest, liar, curl, tug };
-export const bot2: Partial<Record<MiniId, () => number>> = {
-  coins: () => ri(9, 26), mole: () => ri(8, 21), balloon: () => [0, 1, 2].reduce((n) => { const want = ri(5, 13); return n + (want < 5 + Math.floor((R() + R()) * 8) ? want : 0); }, 0), dodge: () => Math.round((7 + g() * 18) * 10) / 10, pairs: () => -(13000 + g() * 17000), needle: () => Math.round(110 + g() * 170), gun: () => ri(7, 21), shade: () => ri(7, 16), wire: () => ri(5, 15), gone: () => [0, 1, 2].reduce((n) => n + (R() < 0.78 ? ri(5, 9) : 0), 0), code: () => ri(4, 8),
-  betray: () => ri(10, 30), minor: () => ri(0, 5), pass: () => 0, kick: () => ri(0, 3), rps: () => ri(0, 2), sealed: () => ri(0, 9) * 5, chest: () => (R() < 0.42 ? 0 : ri(5, 17)), liar: () => ri(1, 3), curl: () => -Math.round(8 + g() * 100), tug: () => ri(-90, 90),
-};
 export const show2: Partial<Record<MiniId, (v: number) => string>> = {
   coins: (v) => `接到 ${v} 枚`, mole: (v) => `${v} 分`, balloon: (v) => `${v} 分`, dodge: (v) => `撑了 ${v} 秒`, pairs: (v) => `${(-v / 1000).toFixed(1)} 秒`, needle: (v) => `${v} 分`, gun: (v) => `${v} 分`, shade: (v) => `找到 ${v} 块`, wire: (v) => `拆了 ${v} 个`, gone: (v) => `${v} 分`, code: (v) => `记住 ${v} 位`,
   betray: (v) => `${v} 分`, minor: (v) => `${v} 分`, pass: (v) => (v ? `${v} 分` : "炸了"), kick: (v) => `进 ${v} 球`, rps: (v) => `赢 ${v} 局`, sealed: (v) => `出 ${v} 点券`, chest: (v) => (v ? `${v} 分` : "被炸"), liar: (v) => `剩 ${Math.floor(v)} 颗`, curl: (v) => `离中心 ${-v}`, tug: (v) => (v > 0 ? `拉过来 ${v}` : v ? `被拉走 ${-v}` : "没动"),
