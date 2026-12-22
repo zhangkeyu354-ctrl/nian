@@ -264,7 +264,12 @@ export class CBRoom {
     if (!this.connections.size && this.hostSeat() >= 0) return null;
     const gate = s.phase === "TURN" ? snapGate(s) - at : 0;
     if (gate > 0) return gate + 30;
-    if (this.autoMove(at)) return 700 + randomInt(600);
+    // 等桌上的动画演完再走下一步：喊 Cabo 的大浪、交换、亮错牌都要留时间看清
+    if (this.autoMove(at)) {
+      const e = s.log.at(-1);
+      const show = s.phase === "LOOK" || s.phase === "ROUND_END" ? 0 : e?.t === "call" ? 2100 : e?.t === "swap" || ((e?.t === "replace" || e?.t === "snap") && !e.ok) ? 1000 : e?.t === "discard" && e.power ? 500 : 0;
+      return 1000 + show + randomInt(500);
+    }
     let soonest: number | null = null;
     for (const [id, since] of this.awaySince) {
       if (!this.file.lineup.includes(id) || (this.connections.get(id) ?? 0) > 0) continue;

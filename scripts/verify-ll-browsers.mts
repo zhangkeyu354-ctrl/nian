@@ -9,14 +9,25 @@ const browser=await chromium.launch({executablePath:process.env.PW_CHROME,args:[
 const errors:string[]=[];
 const action=(p:Page,name:string)=>p.getByRole("button",{name,exact:true});
 const recorder=process.env.LL_RECORD;
+// 整局默认关掉演出跑得快；LL_MOTION=1 按真实速度带动画打
+const motion=!!process.env.LL_MOTION||!!recorder;
 async function make(i:number,small=true){
  const viewport=small?{width:390,height:844}:{width:1366,height:768};
- const c=await browser.newContext({viewport,isMobile:small,hasTouch:small,...(recorder?{recordVideo:{dir:out,size:viewport}}:{})});
+ const c=await browser.newContext({viewport,isMobile:small,hasTouch:small,reducedMotion:motion?"no-preference":"reduce",...(recorder?{recordVideo:{dir:out,size:viewport}}:{})});
  await c.grantPermissions(["microphone"]);await c.addInitScript(name=>{if(!localStorage.getItem("zl:nickname"))localStorage.setItem("zl:nickname",name);if(!localStorage.getItem("party-name"))localStorage.setItem("party-name",name);},["小满","阿贝","梅子","灯青","青荷","白芷","夜雪","知味","围观者"][i]);
  const p=await c.newPage();p.setDefaultTimeout(12_000);p.on("pageerror",e=>errors.push(e.message));return p;
 }
 const shot=(p:Page,n:string)=>p.screenshot({path:out+"/"+n+".png",animations:"disabled"});
 const table=(p:Page)=>p.getByTestId("ll-table");
+/** 等牌桌演到第 n 步并停下来；弹出的私函由本人点掉 */
+const reach=async(p:Page,n:number)=>{
+ for(const end=Date.now()+(motion?40_000:12_000);;){
+  const s=await p.evaluate(()=>{const t=document.querySelector<HTMLElement>(".ll-table");return {v:Number(t?.dataset.version),busy:!!t?.dataset.playing,secret:!!t?.querySelector(".ll-secret")};});
+  if(s.secret){const b=action(p,"我知道了");assert(await b.evaluate(e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.bottom<=innerHeight;}),"私函的按钮要完整露在屏幕里");await b.click();continue;}
+  if(s.v>=n&&!s.busy)return;
+  assert(Date.now()<end,"牌桌没有演到第 "+n+" 步，停在 "+s.v);await p.waitForTimeout(40);
+ }
+};
 const lobby=(p:Page)=>p.getByTestId("ll-lobby");
 const brief=async(p:Page)=>{await action(p,"我看懂了").click({timeout:2500}).catch(()=>{});};
 const P=await Promise.all(Array.from({length:count},(_,i)=>make(i,i!==0)));
@@ -68,42 +79,36 @@ try{
  await P[1].setViewportSize({width:844,height:390});assert.equal(await P[1].evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await shot(P[1],mode+"-横屏");await P[1].setViewportSize({width:390,height:844});
  let steps=0,actedPhone=false,scored=false;
  for(;steps<440;steps++){
-  const phase=await table(h).getAttribute("data-phase"),v=Number(await table(h).getAttribute("data-version"));
+  await reach(h,0);const phase=await table(h).getAttribute("data-phase"),v=Number(await table(h).getAttribute("data-version"));
   if(phase==="finished"){await shot(h,mode+"-整局结算-1366");await shot(P[1],mode+"-整局结算-390");break;}
   if(phase==="round-end"){
    if(!scored){await shot(h,mode+"-轮末-1366");await shot(P[1],mode+"-轮末-390");scored=true;if(middle)break;}
    const pick=h.locator(".ll-tiebreak select");
    if(await pick.count()){const items=await pick.locator("option").evaluateAll(es=>es.slice(1).map(e=>(e as HTMLOptionElement).value));await pick.selectOption(items[0]);}
    await h.getByRole("button",{name:/洗牌，开始下一轮|确认最终获胜者|开启决胜轮/}).click();
-   await h.waitForFunction(n=>Number(document.querySelector(".ll-table")?.getAttribute("data-version"))>n,v);
+   await reach(h,v+1);
    continue;
   }
   const turn=Number(await table(h).getAttribute("data-testid-turn")),p=actorIndex.get(turn)!;
-  await p.waitForFunction(n=>Number(document.querySelector(".ll-table")?.getAttribute("data-version"))>=n,v);
+  await reach(p,v);
   assert.equal(await table(p).getAttribute("data-phase"),phase);
   if(phase==="reply"){
    const buttons=p.getByTestId("ll-reply").getByRole("button");await buttons.first().click();
-   await h.waitForFunction(n=>Number(document.querySelector(".ll-table")?.getAttribute("data-version"))>n,v);
+   await reach(h,v+1);
    continue;
   }
   const choices=p.locator(".ll-hand button.ll-card:not(:disabled)"),ranks=await choices.evaluateAll(es=>es.map(e=>Number(e.getAttribute("data-ll-card"))));
   assert(ranks.length>=1);
-  if(phase==="chancellor"){await choices.last().click();await action(p,"保留所选角色").click();}
+  if(phase==="chancellor"){await choices.last().click();await p.locator(".ll-workbench .ll-primary").click();}
   else{
    const index=ranks.findIndex(c=>c!==9);await choices.nth(Math.max(0,index)).click();
-   const targets=p.locator("[data-ll-target]");
-   if(await targets.count()){
-    const minimum=Number(await p.locator("[data-ll-min]").getAttribute("data-ll-min"));
-    for(let i=await p.locator("[data-ll-target][aria-pressed=true]").count();i<minimum;i++){
-     const seat=p.locator("[data-ll-seat-action][aria-pressed=false]:not(:disabled)").first();
-     if(await seat.count()){
-      const picked=await seat.getAttribute("data-ll-seat-action");await seat.click();
-      assert.equal(await p.locator(`[data-ll-target="${picked}"]`).getAttribute("aria-pressed"),"true","table seat selection updates the action summary");
-     }else await p.locator("[data-ll-target][aria-pressed=false]").first().click();
-    }
+   // 按钮说还要选人，就点亮着的名牌
+   for(let i=0;i<3&&await p.getByTestId("ll-confirm").innerText()==="先选一位对手";i++){
+    const seat=p.locator("[data-ll-seat-action][aria-pressed=false]:not(:disabled)").first(),picked=await seat.getAttribute("data-ll-seat-action");
+    await seat.click();assert.equal(await p.locator(`[data-ll-seat-action="${picked}"]`).getAttribute("aria-pressed"),"true","点名牌就选中这位对手");
    }
    const guesses=p.locator("[data-ll-guess]");if(await guesses.count()){
-    if(edition==="premium")await guesses.filter({hasText:/^8$/}).click();
+    if(edition==="premium")await p.locator('[data-ll-guess="8"]').click();
     else await guesses.filter({hasText:"公主"}).click();
    }
    if(p===P[1]&&!actedPhone){
@@ -120,18 +125,18 @@ try{
      await confirm.scrollIntoViewIfNeeded();
      assert(await confirm.evaluate(e=>{const r=e.getBoundingClientRect();return r.height>=44&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),"360 confirm must be tappable under shell");
      assert((await minTouch()).every(h=>h>=44));
-     const targetWidths=await p.locator("[data-ll-target]:visible, [data-ll-seat-action]:visible").evaluateAll(es=>es.map(e=>e.getBoundingClientRect().width));
+     const targetWidths=await p.locator("[data-ll-seat-action]:visible, [data-ll-guess]:visible").evaluateAll(es=>es.map(e=>e.getBoundingClientRect().width));
      assert(targetWidths.every(w=>w>=44),"360-wide opponent controls must be 44 CSS px wide");
      const latest=p.locator(".ll-played-slip").first();
      if(await latest.count())assert.equal(await latest.evaluate(e=>getComputedStyle(e).animationName),"none");
      await shot(p,mode+"-短屏-360");
-     await p.emulateMedia({reducedMotion:null});await p.setViewportSize({width:390,height:844});
+     await p.emulateMedia({reducedMotion:motion?"no-preference":"reduce"});await p.setViewportSize({width:390,height:844});
     }
     if(recorder)await p.waitForTimeout(400);
    }
    await p.getByTestId("ll-confirm").click();
   }
-  await Promise.all([p,h].map(pg=>pg.waitForFunction(n=>Number(document.querySelector(".ll-table")?.getAttribute("data-version"))>n,v)));
+  await Promise.all([...new Set([p,h])].map(pg=>reach(pg,v+1)));
  }
  if(!middle){
   assert.equal(await table(h).getAttribute("data-phase"),"finished","must play the entire match");

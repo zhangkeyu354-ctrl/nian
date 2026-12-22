@@ -38,7 +38,7 @@ async function run() {
     stdio: "ignore",
   });
   const errors: string[] = [];
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   try {
     await waitUp(`${BASE}/api/health`);
 
@@ -136,6 +136,8 @@ async function run() {
     await ctx5.close();
 
     // 10. 新房主（小红）看得到「解散房间」，非房主（小刚）看不到
+    // 手机上「解散房间」收在「菜单」里，两边都先点开
+    for (const p of [pages[1], pages[2]]) await p.getByTestId("cb-menu").click();
     const newHostDissolve = await pages[1].getByRole("button", { name: "解散房间" }).isVisible();
     const otherDissolve = await pages[2].getByRole("button", { name: "解散房间" }).isVisible().catch(() => false);
     afk.check("新房主可见解散房间且非房主不可见", Boolean(newHostDissolve && !otherDissolve));

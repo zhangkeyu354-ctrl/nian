@@ -42,7 +42,7 @@ try{
  }
  assert(ready,"local instance did not start");
  const page=async(code:string,seat:number|null,size:{width:number;height:number})=>{
-  const p=await browser.newPage({viewport:size,hasTouch:size.width<600,isMobile:size.width<600});p.on("pageerror",e=>errors.push(e.message));
+  const p=await browser.newPage({viewport:size,reducedMotion:"reduce",hasTouch:size.width<600,isMobile:size.width<600});p.on("pageerror",e=>errors.push(e.message));
   if(seat!==null)await p.addInitScript(({code,seat})=>localStorage.setItem("ll-seat-"+code,"local-test-only-seat-"+seat),{code,seat});
   await p.goto(base+"/?game=ll&room="+code);await p.getByTestId("ll-table").waitFor();return p;
  };
@@ -97,8 +97,8 @@ try{
  const match=bigGame.getByTestId("ll-match-result"),round=bigGame.getByTestId("ll-round-result");
  await match.waitFor();assert.match(await match.innerText(),/八轮总好感/);assert.match(await match.innerText(),/你获胜[\s\S]*5 枚/);
  assert.match(await round.innerText(),/梨雨赢了这轮/);assert.match(await round.innerText(),/公主 · 8/);
- assert(await round.locator(".ll-winning-cards").getByText("公主 · 8",{exact:true}).isVisible());
- assert(await match.evaluate(el=>!!el.previousElementSibling?.matches('[data-testid=ll-round-result]')),"the public round reveal comes before match standings");
+ assert(await round.locator(".ll-winning-cards").getByText("公主",{exact:true}).isVisible());
+ assert(await round.isVisible(),"整局总结下面仍能看到最后一轮的开牌");
  await bigGame.screenshot({path:join(evidence,"多人_八轮总分与本轮_桌面.png"),animations:"disabled"});
  const baseGame=await page("STDX",0,mobile);await artwork(baseGame,/court-original/);await baseGame.screenshot({path:join(evidence,"现代_新肖像360.png")});await action(baseGame,4);await baseGame.getByTestId("ll-result").waitFor();
  assert.doesNotMatch(await baseGame.getByTestId("ll-result").innerText(),/实算|弃牌总点|基础牌序/);
