@@ -36,7 +36,10 @@ function RoomView({ code, token }: { code: string; token?: string }) {
   useLayoutEffect(() => {
     const fit = () => {
       const el = worldRef.current;
-      if (el) el.style.setProperty("--un-top", Math.max(0, el.getBoundingClientRect().top + window.scrollY) + "px");
+      if (!el) return;
+      // 派对房里滚动的是外层画框，不是窗口；要量画框，不然候场往下滑过再开局，牌桌会钻到语音栏底下
+      const frame = el.closest<HTMLElement>(".party-game-frame"), top = frame ? frame.getBoundingClientRect().top : el.getBoundingClientRect().top + window.scrollY;
+      el.style.setProperty("--un-top", Math.max(0, top) + "px");
     };
     fit();
     const t = setInterval(fit, 1000);
