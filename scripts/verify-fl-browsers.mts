@@ -5,7 +5,7 @@
  */
 import { chromium, type Page } from "playwright";
 const base = process.env.FL_TEST_URL ?? "http://127.0.0.1:3000";
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || process.env.PW_CHROME || undefined, args: ["--no-sandbox"] });
 const errors: string[] = [];
 const fxSeen: Record<string, number>[] = [{}, {}];
 async function phone(k: number) {
@@ -17,7 +17,7 @@ async function phone(k: number) {
   // 记下每次出现的特效（按内容去重统计）
   await p.exposeFunction("flFx", (t: string) => { fxSeen[k][t] = (fxSeen[k][t] ?? 0) + 1; });
   await p.addInitScript(() => {
-    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains("fl-fx")) (window as any).flFx(n.innerText.replace(/\s+/g, " ") + "@" + document.querySelector(".fl-tb-mid b")?.textContent); }).observe(document, { childList: true, subtree: true });
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains("fl-fx")) (window as any).flFx(n.innerText.replace(/\s+/g, " ") + "#" + n.dataset.n); }).observe(document, { childList: true, subtree: true });
   });
   return p;
 }
@@ -31,6 +31,8 @@ await b.fill("[data-testid=fl-name]", "乙");
 await b.click("[data-testid=fl-claim]");
 await b.waitForSelector("[data-testid=fl-ready]");
 for (let i = 0; i < 2; i++) { await a.click("[data-testid=fl-add-bot]"); await a.waitForTimeout(250); }
+await a.click(".fl-seg button:first-child"); // 打到 100 分，牌都按真实速度演，整局三四分钟
+await a.waitForTimeout(250);
 await a.click("[data-testid=fl-ready]");
 await b.click("[data-testid=fl-ready]");
 await a.waitForTimeout(400);
