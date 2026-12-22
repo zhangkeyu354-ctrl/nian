@@ -1,18 +1,22 @@
-// 试玩版：一个人对电脑，规则全部走正式引擎。画面是立体舞台（stage/），不支持立体的设备退回平面地图。
+// 试玩版：一个人对电脑，规则全部走正式引擎。画面是手绘舞台（stage/），显卡不支持的设备退回平面地图。
 import { BIG, BIGS, CARD, CHANCES, COMPANIES, GOALS, GOD, GODS, CARDS, HORSES, HORSE_NAMES, MAGICS, MAPS, MINIS, miniPay, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLE, ROLES, ROUNDS, RULES, STREETS, TASKS, TILES, ahead, alive, allied, apply, bjTotal, botAct, buildCost, canBuild, canChain, canLast, cardPlayable, chainRent, chains, chairman, create, destPrize, diceEV, firstCost, freeShares, handCap, income, leader, lotValue, mapOf, maxDice, mindScores, netValue, nextOf, owned, rentFor, rentOf, scapegoats, stationName, streetsOf, teamOf, upCost, waiting, worth, type Action, type BigType, type CardId, type Ev, type MiniId, type Mode, type Pend, type Prop, type Stake, type State, type TileId } from "../src/index.ts";
 import { PLAY, botMini, show, tomb, tombFall } from "./minis.ts";
 import type { Ctx } from "./minis2.ts";
 import { layout, rect, view } from "./turn.ts";
 import { SUPPORT, Stage, portraits } from "./stage/stage.ts";
-const $ = (i: string) => document.getElementById(i)!; const C = ["#d6452f", "#2b6fd1", "#d99a12", "#2f9a5a", "#8a4fc4", "#d8609a", "#3aa3a8", "#7a5a3a"], NM = ["你", "紫薯", "阿柴", "闪电", "圆子", "豆包", "海带", "年糕"];
+import { frames } from "./stage/frame.ts";
+import { OWNER, dark } from "./stage/pen.ts";
+import { KIND } from "./stage/world.ts";
+const $ = (i: string) => document.getElementById(i)!; const C = OWNER, CT = OWNER.map((c) => dark(c, 0.74)), NM = ["你", "紫薯", "阿柴", "闪电", "圆子", "豆包", "海带", "年糕"];
 let s: State, bubble: Record<number, { t: string; mood: string; end: number }> = {}, pos: TileId[] = [], busy = false, fast = false, log: string[] = [], picking: { ok: Set<TileId>; f: (t: TileId) => void; msg: string } | null = null, gen = 0;
 let st: Stage | null = null, face: string[] = [], lead = { p: -1, left: 0 }, seen: Pend | null = null;
-const wide = () => true; const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, fast ? ms * 0.35 : ms)); const nm = (p: number) => `<b style="color:${C[p]}">${NM[p]}</b>`; const fm = (n: number) => Math.round(n).toLocaleString("en-US");
+const wide = () => true; const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, fast ? ms * 0.35 : ms)); const nm = (p: number) => `<b style="color:${CT[p]}">${NM[p]}</b>`; const fm = (n: number) => Math.round(n).toLocaleString("en-US");
 const fixP = (t: string) => t.replace(/P(\d)/g, (_, i) => NM[+i]);
 const save = () => { try { localStorage.setItem("rich-town-trial-3", JSON.stringify({ s, log })); } catch { /* 存不了就算了 */ } };
 
 /* ---------- 地图 ---------- */
-const K: Record<string, [string, string]> = { bank: ["#b98612", "银行"], all: ["#e0523a", "全员赛"], duel: ["#7b4cc2", "决斗"], fate: ["#3c86c8", "命运"], news: ["#2f8f86", "新闻"], chance: ["#4a9d57", "机遇"], shop: ["#d65a8b", "百货"], magic: ["#4d3a8c", "魔法屋"], lotto: ["#cf7a2a", "乐透"], casino: ["#1f6b4a", "娱乐城"], hosp: ["#c23b4e", "医院"], jail: ["#4b535a", "监狱"], metro: ["#1e6fb0", "地铁"], task: ["#8a6a12", "任务板"], pool: ["#b5562a", "奖金池"], black: ["#26312b", "黑市"] };
+/** 功能格：颜色、名字 */
+const K = Object.fromEntries(Object.entries(KIND).map(([k, [name, col]]) => [k, [col, name]]));
 const rowsOf = () => Math.max(...mapOf(s).tiles.map((t) => TILES[t].row)) + 1;
 /** 格子位置换成画面坐标：竖屏按原样放，横屏转九十度。 */
 function at(col: number, row: number): [number, number] { const n = rowsOf(); return wide() ? [5.6 + row * (158.8 / (n - 1)), 6 + col * 7.95] : [5 + col * 8.18, 137 - row * (132 / (n - 1))]; }
@@ -49,31 +53,35 @@ function pickTile(msg: string, l: TileId[], f: (t: TileId) => void) { close(); i
 const tagsOf = (P: State["players"][number], i: number) => `${P.god ? `<span class="tag ${GOD[P.god.id].good ? "" : "bad"}">${GOD[P.god.id].name} ${P.god.left}</span>` : ""}${P.bomb ? `<span class="tag bad">炸弹 ${P.bomb}</span>` : ""}${P.stuck ? `<span class="tag bad">停 ${P.stuck}</span>` : ""}${P.car ? `<span class="tag">汽车 ${P.car}</span>` : ""}${P.turtle ? '<span class="tag bad">乌龟</span>' : ""}${P.pet ? `<span class="tag">${{ dog: "守护犬", cat: "招财猫", rat: "小跟班", ghost: "小幽灵", slime: `史莱姆 ${P.pet.n}` }[P.pet.id]}</span>` : ""}${P.truck ? `<span class="tag">工程车 ${P.truck}</span>` : ""}${P.sleep ? '<span class="tag bad">梦游</span>' : ""}${P.back ? '<span class="tag bad">倒走</span>' : ""}${P.stay ? '<span class="tag bad">停留</span>' : ""}${s.bounty.some((b) => b.on === i) ? '<span class="tag bad">悬赏</span>' : ""}${i && allied(s, 0, i) && !s.mode.team ? '<span class="tag">盟友</span>' : ""}`;
 function drawPlayers() {
   const r = leader(s); $("ps").className = s.n > 4 ? "many" : "";
-  $("ps").innerHTML = s.players.map((P, i) => `<button class="pl ${i === s.cur ? "on" : ""} ${st?.user?.p === i ? "see" : ""}" style="--c:${C[i]}${P.out ? ";opacity:.45" : ""}" data-p="${i}" aria-label="看${NM[i]}">${face[i] ? `<img src="${face[i]}" alt="">` : ""}<span class="in"><b><span>${NM[i]}</span><small>${P.out ? "出局" : `${s.mode.team ? "甲乙丙丁"[teamOf(s, i)] + "队 " : ""}第${r.indexOf(i) + 1}`}</small></b><span class="m">${fm(P.cash)}</span></span><span class="s">${tagsOf(P, i) || (!view.small ? `点券 ${P.pt}` : "")}</span></button>`).join("");
-  $("bar").innerHTML = `<span>第 <b>${Math.min(s.round + 1, s.rounds)}</b>/${s.rounds} 轮</span><button data-v="dest">目的地 <b>${TILES[s.dest].name}</b></button><button data-v="pool">奖金池 <b>${fm(s.pool)}</b></button>${s.mayor >= 0 ? `<span>市长 <b>${NM[s.mayor]}</b></span>` : ""}`; viewBar();
+  $("ps").innerHTML = s.players.map((P, i) => `<button class="pl" style="--c:${C[i]};--f:var(--f-${st?.user?.p === i ? "see" : i === s.cur && !s.over ? "on" : "p"}${i})${P.out ? ";opacity:.45" : ""}" data-p="${i}" aria-label="看${NM[i]}">${face[i] ? `<img src="${face[i]}" alt="">` : ""}<span class="in"><b><span>${NM[i]}</span><small>${P.out ? "出局" : `${s.mode.team ? "甲乙丙丁"[teamOf(s, i)] + "队 " : ""}第${r.indexOf(i) + 1}`}</small></b><span class="m">${fm(P.cash)}</span></span><span class="s">${tagsOf(P, i) || (!view.small && s.n < 5 ? `点券 ${P.pt}` : "")}</span></button>`).join("");
+  $("bar").innerHTML = `<span>第 ${Math.min(s.round + 1, s.rounds)} 轮，共 ${s.rounds} 轮</span><button data-v="dest">目的地 <b>${TILES[s.dest].name}</b></button><button data-v="pool">奖金池 <b>${fm(s.pool)}</b></button>${s.mayor >= 0 ? `<span>市长 <b>${NM[s.mayor]}</b></span>` : ""}`; viewBar();
 }
 /** 右下角的镜头按钮：看全图、回到棋子、看这个人的资料。 */
 function viewBar() { const u = st?.user, w = u?.p; $("view").innerHTML = !st ? "" : `${w !== undefined ? `<button data-v="info" class="lit">${NM[w]}的资料</button>` : ""}${u ? `<button data-v="back" class="lit">回到棋子</button>` : ""}${u?.map ? "" : `<button data-v="map">全图</button>`}`; }
 $("ps").onclick = (e) => { const p = (e.target as Element).closest("[data-p]")?.getAttribute("data-p"); if (!p) return; if (!st || picking || st.user?.p === +p || s.players[+p].out) playerInfo(+p); else { st.watch(+p); drawPlayers(); } };
 const poolTile = () => mapOf(s).tiles.find((t) => TILES[t].kind === "pool") ?? mapOf(s).start;
-for (const id of ["bar", "view"]) $(id).onclick = (e) => { const v = (e.target as Element).closest("[data-v]")?.getAttribute("data-v"); if (!v) return; if (!st) { if (v === "dest") tileInfo(s.dest); else if (v === "pool") tileInfo(poolTile()); return; } if (v === "map") st.overview(); else if (v === "back") st.release(); else if (v === "info") playerInfo(st.user!.p!); else st.visit(v === "dest" ? s.dest : poolTile()); drawPlayers(); };
+for (const id of ["bar", "view"]) $(id).onclick = (e) => { const v = (e.target as Element).closest("[data-v]")?.getAttribute("data-v"); if (!v) return; if (!st) { if (v === "dest") tileInfo(s.dest); else if (v === "pool") tileInfo(poolTile()); return; } if (v === "map") { insets(true); st.overview(); } else if (v === "back") st.release(); else if (v === "info") playerInfo(st.user!.p!); else st.visit(v === "dest" ? s.dest : poolTile()); drawPlayers(); };
 let toastT = 0; function toast(t: string, ms = 1300) { const b = $("toast"); b.innerHTML = t; b.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove("on"), fast ? ms * 0.5 : ms) as unknown as number; }
 type Btn = [string, () => void, string?, boolean?];
 let acts: (() => void)[] = []; const B = ([t, f, c, off]: Btn) => { acts.push(f); return `<button class="${c ?? ""}" data-f="${acts.length - 1}" ${off ? "disabled" : ""}>${t}</button>`; };
 const wire = (n: HTMLElement) => (n.onclick = (e) => { const b = (e.target as Element).closest("[data-f]") as HTMLButtonElement | null; if (b && !b.disabled) acts[+b.dataset.f!](); });
 wire($("pn")); wire($("box"));
-function panel(h: string, sub: string, b: Btn[] = [], more = "") { $("pn").innerHTML = `<h3>${h}</h3><div class="sub">${sub}</div>${more}<div class="row">${b.map(B).join("")}</div>`; }
+/** 只飘几个按钮、不要底板的样子：掷骰和等别人的时候用，少挡画面。 */
+function bare(cap: string, rows: Btn[][]) { $("pn").className = "bare"; $("pn").innerHTML = `${cap ? `<span class="cap">${cap}</span>` : ""}${rows.map((r) => `<div class="row">${r.map(B).join("")}</div>`).join("")}`; }
+function panel(h: string, sub: string, b: Btn[] = [], more = "") { $("pn").className = ""; $("pn").innerHTML = `<h3>${h}</h3><div class="sub">${sub}</div>${more}<div class="row">${b.map(B).join("")}</div>`; }
 function dialog(h: string, body: string, canClose = true) { $("box").innerHTML = `<div class="top"><h3>${h}</h3>${canClose ? B(["关闭", close]) : ""}</div>${body}`; $("dlg").classList.add("on"); }
 function close() { $("dlg").classList.remove("on"); }
 const item = (t: string, sub: string, b: Btn[], cur = false) => `<div class="it ${cur ? "cur" : ""}"><div><b>${t}</b><small>${sub}</small></div>${b.map(B).join("")}</div>`;
 function draw() { acts = $("dlg").classList.contains("on") ? acts : []; drawPlayers(); drawMap(); if (st && !busy) st.sync(s); $("log").innerHTML = log.slice(-60).reverse().map((l) => `<div>${l}</div>`).join(""); if (!busy) { decide(); aim(); } fit(); }
 /** 等人做决定的时候，镜头该看哪儿。 */
 function aim() { const d = s.pend; if (!st || !d || s.over) return; if (d !== seen && !picking) { seen = d; if (d.p === 0) st.release(); if (d.p >= 0) { if (d.k === "fork" && d.p === 0) st.fork(0, d.options); else { st.unmark(); if ((d.k === "buy" || d.k === "rent" || d.k === "build") && TILES[d.tile].price) st.look(d.tile); else if (d.k === "act" || d.k === "stuck") st.follow(d.p, d.p ? 13.5 : 14.5); else if (d.k !== "fork") st.face(d.p); } } } }
-function fit() { if (!st) return; const p = rect($("side")), t = rect($("bar")).bottom; st.inset(view.small ? t * 0.55 : t, 0, view.w - p.left); $("view").style.right = `${view.w - p.left + 12}px`; }
+function fit() { insets(!!st?.user?.map); }
+/** 界面挡住多少，镜头就让开多少。只有几个按钮的时候少让一点，看全图时全让开。 */
+function insets(full: boolean) { if (!st) return; const p = rect($("side")), t = rect($("ps")).bottom, k = !full && $("pn").className ? 0.55 : 1; st.inset(view.small && !full ? t * 0.55 : t, 0, (view.w - p.left) * k); }
 const me = () => s.players[0];
 
 async function act(p: number, a: Action) {
-  if (busy) return; const my = gen; const e = apply(s, p, a); if (e) { toast(e); return; } busy = true; if (st) { st.unmark(); if (p === 0) st.release(); } $("pn").innerHTML = `<h3>${NM[s.cur]}的回合</h3><div class="sub">${picking ? picking.msg : "…"}</div>`;
+  if (busy) return; const my = gen; const e = apply(s, p, a); if (e) { toast(e); return; } busy = true; if (st) { st.unmark(); if (p === 0) st.release(); } bare(`${NM[s.cur]}的回合`, []);
   await playEv(s.ev, my); if (my !== gen) return; pos = s.players.map((P) => P.pos); busy = false; lead = { p: -1, left: 0 }; save(); draw(); void loop();
 }
 async function playEv(l: Ev[], my: number) {
@@ -113,13 +121,12 @@ function decide() {
   if (s.over) { over(); return; } const d = s.pend; if (!d) return;
   if (picking) { panel("选一个格子", picking.msg, [["取消", () => { picking = null; seen = null; st?.unmark(); st?.release(); draw(); }]]); return; }
   if (d.k === "mini") return; if (d.p < 0 && !waiting(s).includes(0)) { panel("等一下", "别人在决定"); return; }
-  if (d.p > 0) { panel(`${NM[d.p]}的回合`, "趁这时候也能看股票、理资产", [[fast ? "正常速度" : "加快", () => { setFast(!fast); draw(); }], ["股票", stocks], ["谈生意", trade, "", d.k !== "act" || !!me().out], ["我的资产", () => playerInfo(0)], ["说句话", talk]]); return; }
+  if (d.p > 0) { bare(`${NM[d.p]}的回合`, [[[fast ? "正常速度" : "加快", () => { setFast(!fast); draw(); }], ["更多", more]]]); return; }
   const P = me();
   switch (d.k) {
     case "act": { const m = maxDice(P);
       const risk = (k: number) => { const t = ahead(P.pos, k * 6, s).filter((t) => s.props[t] && s.props[t].owner !== 0); return t.length ? Math.max(...t.map((t) => rentFor(s, 0, t))) : 0; };
-      panel("轮到你了", P.stay ? "中了停留卡，这回合在原地再停一次" : P.turtle ? "中了乌龟卡，这回合只能走 1 步" : P.back ? "中了转向卡，这回合倒着走" : `前方 ${m * 6} 格内最贵的租金 ${fm(risk(m))} 元`, [...Array.from({ length: m }, (_, i): Btn => [`掷 ${i + 1} 颗`, () => act(0, { a: "roll", dice: i + 1 }), i === m - 1 || m === 1 ? "go" : "alt"])],
-        `<div class="row">${B([`道具 ${P.cards.length}`, cards, "", !P.cards.length])}${B(["股票", stocks])}${B(["谈生意", trade])}${B(["更多", more])}${canLast(s, 0) ? B(["绝境挑战", lastFight, "go"]) : ""}</div>`); break; }
+      const top = risk(m); bare(P.stay ? "中了停留卡，这回合原地再停一次" : P.turtle ? "中了乌龟卡，这回合只能走 1 步" : P.back ? "中了转向卡，这回合倒着走" : top ? `前面最贵的租金 ${fm(top)}` : "", [[...(canLast(s, 0) ? [["绝境挑战", lastFight, "alt"] as Btn] : []), [`道具 ${P.cards.length}`, cards, "", !P.cards.length], ["更多", more]], Array.from({ length: m }, (_, i): Btn => [`掷 ${i + 1} 颗`, () => act(0, { a: "roll", dice: i + 1 }), i === m - 1 ? "go" : "alt"])]); break; }
     case "stuck": panel("这回合要休息", `还要停 ${P.stuck} 回合`, [[`花 ${RULES.bail} 点券马上走`, () => act(0, { a: "bail" }), "go", P.pt < RULES.bail], ["休息", () => act(0, { a: "wait" })]]); break;
     case "fork": { const V = mapOf(s).via, inc = (v: "big" | "mid" | "small") => { const o = P.via; P.via = v; const r = income(s, 0) + RULES.wage[v]; P.via = o; return r; }; panel(P.back ? "倒着走到路口，走哪边？" : "到路口了，走哪边？", `还剩 ${d.left} 步。目的地在${TILES[s.dest].name}`, d.options.map((o, i): Btn => { const v = V[o] ?? (s.cut?.at === P.pos && s.cut.to === o ? "small" : P.via), S = STREETS[TILES[o].street]; return [`${s.cut?.at === P.pos && s.cut.to === o ? "走近道，到" : V[o] === "small" ? "拐进小圈，到" : V[o] === "mid" ? "拐进中圈，到" : "直走，到"}${S?.name ?? TILES[o].name}${P.back ? "" : `<br><small>到银行约拿 ${fm(inc(v))}</small>`}`, () => act(0, { a: "go", to: o }), i ? "alt" : "go"]; })); break; }
     case "buy": { const first = firstCost(s, d.tile, 0), T = TILES[d.tile], S = STREETS[T.street], n = S ? S.tiles.filter((t) => s.props[t]?.owner === 0).length : 0; panel(d.seize ? `土地公帮你拿下${T.name}？` : `买下${T.name}？`, `${S ? `${S.name}，你已有 ${n} / ${S.tiles.length} 块。` : "大地块，盖楼时可以选商场、酒店、加油站、研究所或公园。"}空地租 ${fm(T.price * RULES.curve[0])}，盖满 ${fm(T.price * RULES.curve[5])}。买完还剩 ${fm(P.cash - d.price)} 元`, [[`花 ${fm(d.price)} 买下`, () => act(0, { a: "yes" }), "go"], ...(d.seize || P.god?.id === "shuai" ? [] : [[`买下，再盖一层<br><small>共 ${fm(d.price + first)}</small>`, () => (T.kind === "big" ? bigPick(d.tile, (type) => act(0, { a: "yes", build: true, type })) : act(0, { a: "yes", build: true })), "alt", P.cash < d.price + first] as Btn]), ["不买", () => act(0, { a: "no" })]]); break; }
@@ -176,7 +183,7 @@ function stocks() {
 }
 function trade() { const P = me(), F = RULES.friendLoan, d = s.debts.find((d) => d.from === 0), mine = s.cur === 0; dialog("谈生意", `<div class="list">${item("出价买别人的地", "每轮一次，对方答应才成交", [["选地", offer, "alt", mine ? s.offered : P.stat.offerRound === s.round + 1]])}${d ? item(`欠${NM[d.to]} ${fm(d.due)} 元`, `${d.left} 轮后自动扣`, [["提前还", () => quiet({ a: "repay", to: d.to }, trade), "alt", P.cash < d.due]]) : s.players.map((Q, i) => (i && !Q.out ? item(`找${NM[i]}借钱`, `他有现金 ${fm(Q.cash)}。${F.rounds} 轮后还，利息两成`, [500, 1000, 2000].map((n): Btn => [`${n}`, () => { close(); void act(0, { a: "borrow", to: i, n, rate: 0.2 }); }, "", !mine || s.asked || Q.cash < n])) : "")).join("")}</div>`); }
 const quiet = (a: Action, then?: () => void) => { const e = apply(s, 0, a); if (e) toast(e); else if (s.ev[0]?.text) log.push(nm(0) + " " + fixP(s.ev[0].text)); save(); draw(); then?.(); };
-function more() { dialog("更多", `<div class="row">${[["说句话", talk], ["我的资产", () => playerInfo(0)], ["玩法说明", help], ["重新开一局", start]].map((b) => B(b as Btn)).join("")}</div>`); }
+function more() { const d = s.pend; dialog("更多", `<div class="row">${[["股票", stocks], ["谈生意", trade, "", d?.p !== 0 && d?.k !== "act" || !!me().out], ["我的资产", () => playerInfo(0)], ["说句话", talk], [fast ? "正常速度" : "加快", () => { setFast(!fast); close(); draw(); }], ["玩法说明", help], ["重新开一局", start]].map((b) => B(b as Btn)).join("")}</div>`); }
 const LINES: [string, string][] = [["谢谢老板", "good"], ["手下留情啊", "bad"], ["这块地我要了", "good"], ["不会吧", "wow"], ["下次轮到你", "bad"], ["来决斗", "good"], ["快点快点", "wow"], ["我还能翻盘", "good"]];
 function talk() { dialog("说句话", `<div class="row">${LINES.map(([t, m]) => B([t, () => { close(); apply(s, 0, { a: "say", text: t }); speak(0, t, m); const o = alive(s).filter((i) => i), p = o[ri(o.length)]; if (p) setTimeout(() => speak(p, ["哼", "哈哈哈", "做梦吧", "你先还钱"][ri(4)], "good"), 900); }])).join("")}</div>`); }
 function lastFight() { dialog("绝境挑战", `<div class="sub">你现在排最后，整局能用一次。挑一个小游戏全员一起玩，你拿第一就多得 ${RULES.last.cash} 元和 ${RULES.last.pt} 点券</div><div class="row">${MINIS.filter((m) => m.all && m.id !== "sealed").map((m) => B([m.name, () => { close(); void act(0, { a: "last", game: m.id }); }])).join("")}</div>`); }
@@ -262,4 +269,4 @@ async function boot() {
   } catch (e) { console.warn(e); st = null; $("map").innerHTML = $("tags").innerHTML = ""; document.body.classList.remove("d3"); }
   start();
 }
-void boot();
+frames(); void boot();

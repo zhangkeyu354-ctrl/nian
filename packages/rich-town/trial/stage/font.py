@@ -1,0 +1,19 @@
+# 重新截取字体：python trial/stage/font.py
+# 扫一遍游戏里写到的字，从网站自带的站酷快乐体（拆成一百多小块）里挑出来，拼成 font.woff2。缺字会列出来。
+import glob, io, os, re, sys
+from fontTools.merge import Merger, Options as MO
+from fontTools.subset import Options, Subsetter
+from fontTools.ttLib import TTFont
+sys.stdout.reconfigure(encoding="utf-8"); here = os.path.dirname(os.path.abspath(__file__)); pkg = os.path.join(here, "..", ".."); fonts = os.path.join(pkg, "..", "..", "apps", "web", "public", "fonts")
+text = ""
+for f in glob.glob(os.path.join(pkg, "src", "*.ts")) + glob.glob(os.path.join(pkg, "trial", "*.ts")) + glob.glob(os.path.join(here, "*.ts")) + [os.path.join(pkg, "trial", "index.html")]:
+    s = open(f, encoding="utf8").read(); text += re.sub(r"/\*[\s\S]*?\*/|(?<![:\"'`])//[^\n]*|<style>[\s\S]*?</style>", "", s)
+want = {ord(c) for c in text if ord(c) > 0x7e and not c.isspace()} | set(range(0x20, 0x7f))
+parts, got = [], set()
+for f in sorted(glob.glob(os.path.join(fonts, "zcool-kuaile-*.woff2"))):
+    t = TTFont(f); have = (want - got) & set(t.getBestCmap())
+    if not have: continue
+    o = Options(); o.layout_features = []; o.hinting = False; o.name_IDs = [1, 2]; o.notdef_outline = True; o.drop_tables += ["GSUB", "GPOS", "GDEF", "vhea", "vmtx", "DSIG"]
+    s = Subsetter(o); s.populate(unicodes=have); s.subset(t); t.flavor = None; b = io.BytesIO(); t.save(b); b.seek(0); parts.append(b); got |= have
+out = Merger(MO(drop_tables=["meta"])).merge(parts); out.flavor = "woff2"; out.save(os.path.join(here, "font.woff2"))
+print(len(got), "字", os.path.getsize(os.path.join(here, "font.woff2")), "字节，缺：", "".join(chr(c) for c in sorted(want - got)))
