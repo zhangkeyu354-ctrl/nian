@@ -20,7 +20,7 @@ def sheet(name, ids, cols, n, shadows=()):
         if id: W.paste(shade(load(id[1:], n), n) if id[0] == "~" else load(id, n), (i % cols * n, i // cols * n))
     W.save(f"{O}/{name}.webp", quality=86, alpha_quality=88, method=6)
 sheet("base", [f"base{c}@0@{v}" for c in range(7) for v in range(3)] + ["~base0@0@0"], 6, 240)
-sheet("pav", [f"pav{c}@{a}" for c in range(6) for a in (0, 60, 120)] + [f"~pav0@{a}" for a in (0, 60, 120)], 6, 264)
+sheet("pav", [f"pav{c}@{a}" for c in range(6) for a in (90, 30, 150)] + [f"~pav0@{a}" for a in (90, 30, 150)], 6, 264)
 sheet("duel", ["duel0", "duel1", "duel2", "duel3", "duel4", "~duel0", "duel6", "duel7"], 4, 232)
 sheet("sin", [f"sin{c}" for c in range(6)] + ["~sin0", "base6@0@1"], 4, 240)
 sheet("gar", [f"gar{c}" for c in range(37)] + ["~gar0"], 8, 216)

@@ -101,7 +101,7 @@ def tile(kind, H, bevel, pillow, dimple=False, seed=0):
     for p in me.polygons: p.use_smooth = True
     o = bpy.data.objects.new("t", me); bpy.context.scene.collection.objects.link(o); return o
 
-GLASS = {"sin0": (1, .20, .015), "sin1": (.93, .03, .25), "sin2": (.02, .60, .74), "sin3": (1, .84, .03), "sin4": (.93, .97, .98), "sin5": (.97, .97, .97)}   # 玻璃透光色（线性）
+GLASS = {"sin0": (1, .80, .10), "sin1": (.98, .42, .80), "sin2": (.35, .86, .985), "sin3": (1, .965, .30), "sin4": (.95, .975, .985), "sin5": (.97, .97, .97)}   # 玻璃透光色：吸收系数是指数，0.8 已经很浓
 def lin(h): return tuple((lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4)(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5))
 def body(id): t = open(f"{src}/{id}.svg").read(); i = t.index('height="200" fill="') + 19; return t[i:i + 7]
 

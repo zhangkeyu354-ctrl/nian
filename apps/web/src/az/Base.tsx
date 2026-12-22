@@ -111,8 +111,8 @@ function Main({ v, seat, can, play, idle, dealing, say }: MainProps<BaseView>) {
     const why = from >= 0 ? factoryBlock(v, from) : null; if (why) return say(why);
     setAsk(null); setSplit(null); setMulti({}); setSel(s => (s && s.from === from && s.color === color && !("ontouchstart" in window && over) ? s : { from, color }));
   };
-  const side = box.w > box.h * 1.12, bw = side ? Math.min(box.w * .52, 560) : box.w, c = Math.max(24, Math.min(side ? 54 : 46, (bw - 43) / 10.05, side ? (box.h - 66) / 6.05 : (box.h * .5 - 52) / 6));
-  const nF = v.factories.length, m = Math.min(side ? 58 : 46, field.w * .118, field.h * .15), g = ring(nF, field.w, field.h, Math.min(field.w * (nF > 7 ? .275 : nF > 5 ? .31 : .33), field.h * .33, side ? 168 : 132), () => [m * 3.6, m * 2.5]);
+  const side = box.w > box.h * 1.12, bw = side ? Math.min(box.w * .5, 700) : box.w, c = Math.max(24, Math.min(side ? 64 : 46, (bw - 43) / 10.05, side ? (box.h - 66) / 6.05 : (box.h * .5 - 52) / 6));
+  const nF = v.factories.length, m = Math.min(side ? 58 : 46, field.w * .118, field.h * .15), g = ring(nF, field.w, field.h, Math.min(field.w * (nF > 7 ? .275 : nF > 5 ? .31 : .33), field.h * .33, side ? 205 : 136), () => [m * 3.6, m * 2.5]);
   const cols = laying && p.row < 5 ? { r: p.row, list: layCols(v, p, p.row) } : undefined, dbl = laying && canDouble(v, p, p.row), kinds = [...new Set(v.center)].sort();
   let hint: React.ReactNode = idle, tone: "warn" | "go" | undefined = can ? "go" : undefined;
   if (ask !== null) { const t = test(ask)!; tone = "warn"; hint = <><span>会掉 {t.over} 块，扣 {t.cost} 分</span><button type="button" className="az-btn sm main" onClick={() => put(ask, true)}>就这样放</button><button type="button" className="az-btn sm" onClick={() => setAsk(null)}>换一行</button></>; }

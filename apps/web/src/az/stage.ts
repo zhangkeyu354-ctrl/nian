@@ -64,7 +64,7 @@ export function useStage<V extends AzView>(latest: V, seat: number, script: Scri
   const show = (v: V) => { cur.current = v; flushSync(() => setShown(v)); };
   const run = useCallback(async () => {
     if (running.current) return;
-    running.current = true; setBusy(true);
+    running.current = true; setBusy(true); await Promise.resolve();
     for (;;) {
       const g = goal.current, at = cur.current.eventNo;
       const list = [...g.events, ...extra.current].filter((e, i, all) => e.n > at && all.findIndex(x => x.n === e.n) === i).sort((a, b) => a.n - b.n); extra.current = [];

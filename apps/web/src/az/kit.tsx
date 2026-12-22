@@ -97,3 +97,24 @@ export const Plate = ({ kind, children, style, cls = "", ...rest }: { kind: numb
   <div className={"az-plate " + cls} style={{ ...style, "--plate": `url(/assets/az/plate${kind}.webp)` } as React.CSSProperties} {...rest}>{children}</div>;
 export const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 export const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+/* ———— 圆盘加中央：夏日行宫、彩绘玻璃共用 ———— */
+export interface PoolSel { from: number; color: number }
+export function Pools({ box, plates, center, first, sprite, arrange, unit, max, m, core, kind, round, dealing, can, state, grab, name, firstTile, children }: {
+  box: { w: number; h: number }; plates: number[][]; center: number[]; first: boolean; sprite: (t: number, seed: number) => Sprite; firstTile: Sprite;
+  /** 盘上第 j 块放哪（单位是砖宽，原点在盘心），用哪个朝向 */
+  arrange: (j: number, n: number) => { x: number; y: number; turn?: number };
+  /** 砖宽占盘径的比例；中央砖宽；中央区要留多大 */
+  unit: number; max: number; m: number; core: [number, number]; kind: number; round: number; dealing: boolean; can: boolean;
+  state: (from: number, color: number) => "" | " up" | " dim"; grab: (e: React.PointerEvent | null, from: number, color: number) => void; name: (t: number) => string; children?: React.ReactNode;
+}) {
+  const g = ring(plates.length, box.w, box.h, max, () => core), kinds = [...new Set(center)].sort((a, b) => a - b), n = (t: number) => center.filter(x => x === t).length;
+  const key = (from: number, t: number) => (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") grab(null, from, t); };
+  return <div className="az-pools" style={{ "--p": g.p + "px", "--m": m + "px" } as React.CSSProperties}>
+    {plates.map((tiles, i) => <Plate key={round + "-" + i} kind={kind} cls={(dealing ? "deal " : "") + (tiles.length ? "" : "empty")} style={{ left: g.pts[i][0], top: g.pts[i][1], "--i": i } as React.CSSProperties}>
+      <div className="az-set4" style={{ fontSize: g.p * unit, transform: `rotate(${[-4, 3, -3, 4, -2, 3, -4, 2, 0][i % 9]}deg)` }}>{tiles.map((t, j) => { const a = arrange(j, tiles.length); return <button type="button" key={j} className={"az-pick" + state(i, t)} style={{ left: `calc(50% + ${a.x}em)`, top: `calc(48% + ${a.y}em)`, "--j": j } as React.CSSProperties} disabled={!can} aria-label={`圆盘里的${name(t)}`} onPointerDown={e => can && grab(e, i, t)} onKeyDown={key(i, t)}><Tile t={sprite(t, a.turn ?? 0)} k={`f${i}-${j}`} /></button>; })}</div></Plate>)}
+    <div className="az-center" style={g.ring ? { width: Math.max(core[0], m * 3) } : { top: "auto", bottom: 0, transform: "translateX(-50%)", width: box.w }}>{first && <span className="az-first" data-k="m-1"><Tile t={firstTile} /></span>}
+      {kinds.map(t => <button type="button" key={t} className={"az-pick" + state(-1, t)} disabled={!can} aria-label={`中央的${name(t)} ${n(t)} 块`} onPointerDown={e => can && grab(e, -1, t)} onKeyDown={key(-1, t)}><Pile t={sprite(t, 0)} n={n(t)} k={`m${t}`} /></button>)}</div>{children}</div>;
+}
+/** 事件里从某处拿走的每块砖，对应画面上哪一块 */
+export function sourceKeys(pool: number[], from: number) { const used: Record<number, number> = {}; return (c: number) => { if (from < 0) return `m${c}`; let k = used[c] ?? -1; do k++; while (k < pool.length && pool[k] !== c); used[c] = k; return `f${from}-${k}`; }; }

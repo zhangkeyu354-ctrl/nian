@@ -19,7 +19,7 @@ const line = (d, w, c) => `<path d="${d}" fill="none" stroke="${c}" stroke-width
 save("base0", "#0f57b8", "", line("M0-23 23 0 0 23-23 0Z", 5, "#555") + `<path d="M0-9 9 0 0 9-9 0Z" fill="#666"/>`);
 const curl = line("M5-7C17-7 25-17 20-25 15-31 6-26 11-19M20-25C27-25 34-31 36-39M25-16C32-15 37-19 40-25M15-27C14-34 17-39 23-41", 5.4, "#c22a12") + line("M30-30 39-39", 5.4, "#c22a12");
 save("base1", "#f7ae0c", rot(4, curl) + `<g fill="#c22a12">${rot(4, '<path d="M0-6C-7-15-6-24 0-35 6-24 7-15 0-6Z"/><path d="M0-38 4-43 0-47-4-43Z"/>')}</g>`);
-save("base2", "#d21f16", "", line("M-20-9H20M-20 9H20", 5, "#555") + line("M-9-22H9M-9 22H9", 5, "#777"));
+save("base2", "#d21f16", "", `<circle r="25" fill="none" stroke="#666" stroke-width="4"/><g fill="#666">${rot(4, '<path d="M0-4C-8-9-7-16 0-20 7-16 8-9 0-4Z"/>', 45)}</g>`);
 const flor = rot(8, '<path d="M0-6 3.4-13 0-20-3.4-13Z" fill="#36c3cf"/>') + `<circle r="4" fill="#36c3cf"/><circle r="22.5" fill="none" stroke="#36c3cf" stroke-width="2.6" stroke-dasharray="10 4.14"/>`;
 save("base3", "#0b1117", at(-25, -25, flor, .92) + at(25, -25, flor, .92) + at(-25, 25, flor, .92) + at(25, 25, flor, .92) + `<g fill="#36c3cf">${rot(4, '<path d="M0-3 4.5-9 0-15-4.5-9ZM0-38 5-44 0-49-5-44Z"/>')}</g>`);
 const star8 = rot(8, '<path d="M0-3-11-22 0-42Z" fill="#1a9cc6"/><path d="M0-3 11-22 0-42Z" fill="#58c7e2"/>');
