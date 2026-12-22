@@ -6,7 +6,7 @@ export const RULES = {
   cash: 10000, pt: 60, /** 开局每人一样的小道具，照《大富翁4》：路障、地雷、定时炸弹、机器娃娃、遥控骰子各一个；其他的都要买或者挣 */ start: ["remote", "block", "mine", "bomb", "doll"] as CardId[], hand: 9, /** 一个月几轮：每月第 5 轮开奖和分红，月底发利息 */ month: 10, /** 坐牢、住院停几回合，照《大富翁4》：地雷 3，炸弹、飞弹和陷害 5 */ days: { hosp: 3, blast: 5, frame: 5 }, /** 酒店住几晚、每晚收几成租 */ hotel: { nights: 3, rate: 0.5 }, /** 四大恶人：保一个要多少点券、最多走几步、强盗抢几成存款、流氓勒索几成地价 */ crook: { cost: 300, steps: 60, rob: 0.3, thug: 0.5 }, /** 宝箱里的点券，每月来一个 */ chest: 500, /** 公司收费：石油每步、旅游每天、电脑起价和每轮涨多少；百货每 1 点券算几元 */ firm: { oil: 100, tour: 300, tech: 200, techUp: 25, shop: 3 }, /** 魔术师每隔几轮变出一张道具 */ trick: 6,
   wage: { big: 1000, mid: 800, small: 600 }, /** 营业额：每次到银行，每块地按地价收 13%，每多一层再加 5%；走近路打折（折扣写在地图里） */ trade: 0.13, tradeUp: 0.05, tradeCap: 4500, /** 最后一名每次到银行多领的补助 */ aid: 500, aidPt: 25,
   curve: [0.45, 1.1, 2, 3, 4, 5], maxLevel: 5, /** 走到自己的地，一次最多盖几层 */ buildMax: 1, upCost: 0.32, rentCap: 4000, raise: 1.5,
-  /** 小游戏发点券，按长短分三档。道具大多 25 到 50 点券：赢一场大约够买一件，垫底只有零头 */ miniAll: [[40, 24, 14, 8], [50, 30, 18, 8], [60, 36, 22, 8]], miniDuel: [[32, 8], [40, 10], [50, 10]], miniCapPt: 10, betPrize: 10,
+  /** 小游戏发点券，按长短分三档。道具大多 25 到 50 点券：赢一场大约够买一件，垫底只有零头 */ miniAll: [[40, 24, 14, 8], [50, 30, 18, 8], [60, 36, 22, 8]], miniDuel: [[32, 8], [40, 10], [50, 10]], miniCapPt: 10, betPrize: 10, /** 合作还是背叛四轮最多拿多少 */ betrayMax: 44,
   god: 7, interest: 0.1, feeFromDeposit: 0.1, loanMax: 4000, loanRate: 0.1, sellBack: 0.7, relief: 3000,
   dest: { cash: 300, pt: 20 }, stock: { start: 100, float: 100, maxEach: 60, min: 40, max: 250 },
   lotto: { price: 1000, seed: 1000, numbers: 10 }, bombSteps: 15, bail: 30,
@@ -51,7 +51,7 @@ export interface State {
   /** 封掉的路：在 at 不能走 to */ closed: { at: TileId; to: TileId; left: number } | null; /** 临时近道 */ cut: { at: TileId; to: TileId; left: number } | null;
   allies: { a: number; b: number; left: number }[]; debts: Debt[]; bounty: { on: number; by: number; n: number }[]; streak: { p: number; n: number }; mayor: number; cheap: number;
   price: number[]; hist: number[][]; /** 各公司攒着等分红的钱 */ profit: number[]; /** 土地公上次出现在第几轮，一个月最多来一次 */ tu: number; raise: Record<number, number>; seal: Record<number, number>; city: { mul: number; left: number }; sale: number;
-  pool: number; got: number; offered: boolean; asked: boolean; quota: number; steps: number; lastDice: number[]; todo: Task[]; pend: Pend | null; ev: Ev[]; minis: number; awards: { p: number; name: string; text: string }[]; goals: number[];
+  pool: number; got: number; offered: boolean; asked: boolean; quota: number; steps: number; lastDice: number[]; todo: Task[]; pend: Pend | null; ev: Ev[]; minis: number; /** 这一局玩过的小游戏，没轮完一遍不重复 */ played: MiniId[]; awards: { p: number; name: string; text: string }[]; goals: number[];
 }
 export type Action = { a: string; [x: string]: any };
 
@@ -230,7 +230,7 @@ export function create(n: number, seed: number, opt: { rounds?: number; map?: nu
   const s: State = {
     n, map: M.id, mode, rounds: mode.len === "short" && !opt.rounds ? SHORT : rounds, round: 0, idx: 0, cur: 0, seed, over: false, props: {}, blocks: {}, gods: {}, pets: {}, npcs: {}, coins: {}, chests: [], gifts: [], crooks: [], dest: M.start, closed: null, cut: null,
     allies: [], debts: [], bounty: [], streak: { p: -1, n: 0 }, mayor: -1, cheap: 0, price: Array(5).fill(RULES.stock.start), hist: [Array(5).fill(RULES.stock.start)], profit: Array(5).fill(0), tu: -99,
-    raise: {}, seal: {}, city: { mul: 1, left: 0 }, sale: 0, pool: RULES.lotto.seed, got: 0, offered: false, asked: false, quota: 0, steps: 0, lastDice: [], todo: [], pend: null, ev: [], minis: 0, awards: [], goals: [],
+    raise: {}, seal: {}, city: { mul: 1, left: 0 }, sale: 0, pool: RULES.lotto.seed, got: 0, offered: false, asked: false, quota: 0, steps: 0, lastDice: [], todo: [], pend: null, ev: [], minis: 0, played: [], awards: [], goals: [],
     players: Array.from({ length: n }, () => ({ cash: RULES.cash, dep: 0, loan: 0, pt: RULES.pt, pos: M.start, cards: [], stocks: [0, 0, 0, 0, 0], god: null, pet: null, bomb: 0, car: 0, truck: 0, turtle: 0, stuck: 0, where: null, back: false, stay: false, sleep: false, trap: false, coupon: false, via: "big" as const, since: 0, lotto: [], broke: 0, out: 0, task: null, goal: "", role: null, last: false, regret: null, stat: {} })),
   };
   const goals = some(s, GOALS, n), roles = some(s, ROLES, n);
@@ -395,7 +395,7 @@ function enter(s: State, t: TileId, left: number) {
 }
 function offer(s: State, p: number, n = 5, black = false) { const m = (s.sale ? 0.7 : 1) * (s.players[p].role === "shop" ? 0.85 : 1) * (black ? RULES.black.rate : 1); return some(s, black ? BLACK : SALE, n).map((c) => ({ id: c.id, cost: Math.round(c.cost * m) })); }
 function startMini(s: State, kind: "all" | "duel", who?: number[], o: { grand?: number; hero?: number; stake?: StakeInfo; game?: MiniId } = {}) {
-  const live = alive(s), l = MINIS.filter((m) => (kind === "all" ? m.all && (live.length > 2 || m.duel) : m.duel)); s.got++; s.minis++; const game = o.game ?? pick(s, l).id;
+  const live = alive(s), l = MINIS.filter((m) => (kind === "all" ? m.all && (live.length > 2 || m.duel) : m.duel)); s.got++; s.minis++; let fresh = l.filter((m) => !s.played.includes(m.id)); if (!fresh.length) { s.played = s.played.filter((id) => !l.some((m) => m.id === id)); fresh = l; } const game = o.game ?? pick(s, fresh).id; if (!s.played.includes(game)) s.played.push(game);
   s.todo.push({ t: "pend", pend: { k: "mini", p: -1, game, who: who ?? live, seed: Math.floor(rnd(s) * 1e9), got: {}, bets: {}, all: kind === "all", grand: o.grand, hero: o.hero, stake: o.stake, prize: game === "sealed" ? pick(s, CARDS.filter((c) => c.cost >= 65)).id : undefined } });
 }
 function land(s: State) {
@@ -658,6 +658,8 @@ function miniEnd(s: State, d: Extract<Pend, { k: "mini" }>) {
   const pay4 = miniPay(d.game, true), pay2 = miniPay(d.game, false);
   const o = [...d.who].sort((a, b) => d.got[b] - d.got[a]), pr: Record<number, number> = {}, cash: Record<number, number> = {}, tie = d.got[o[0]] === d.got[o[1]]; let note = "";
   if (d.game === "sealed") { const w = o[0]; o.forEach((q) => (pr[q] = 12)); if (d.got[w] > 0) { pr[w] = -d.got[w]; note = `P${w} 花 ${d.got[w]} 点券拿走${CARD[d.prize!].name}`; } }
+  // 合作还是背叛：得几分就拿几点券，不看名次，不然背叛稳赢，没人会合作
+  else if (d.game === "betray") o.forEach((q) => (pr[q] = Math.max(0, Math.min(RULES.betrayMax, Math.round(d.got[q])))));
   else if (d.all && d.who.length > 2) o.forEach((q) => { const r = o.filter((z) => d.got[z] > d.got[q]).length; pr[q] = r < 3 && r < d.who.length - 1 ? pay4[r] : pay4[3]; });
   else o.forEach((q, i) => (pr[q] = tie ? (pay2[0] + pay2[1]) / 2 : pay2[i]));
   for (const q of o) { s.players[q].pt += pr[q]; stat(s.players[q], "ptMini", pr[q]); } if (d.game === "sealed" && d.got[o[0]] > 0) addCard(s, o[0], d.prize);
@@ -756,8 +758,8 @@ export function mindScores(game: MiniId, choice: Record<number, number>): Record
   const e = Object.entries(choice).map(([p, c]) => [+p, c] as const), out: Record<number, number> = {}; const cnt = (c: number) => e.filter((x) => x[1] === c).length;
   if (game === "unique") for (const [p, c] of e) out[p] = cnt(c) === 1 ? 100 - c : 0;
   if (game === "boxes") for (const [p, c] of e) out[p] = [20, 30, 45, 60][c] / cnt(c);
-  // 1 是合作，0 是背叛
-  if (game === "betray") for (const [p, c] of e) { const f = e.find((x) => x[0] !== p)![1]; out[p] = c ? (f ? 30 : 5) : f ? 45 : 10; }
+  // 一轮的得分，1 是合作，0 是背叛
+  if (game === "betray") for (const [p, c] of e) { const f = e.find((x) => x[0] !== p)![1]; out[p] = c ? (f ? 7 : 1) : f ? 11 : 3; }
   if (game === "minor") { const a = cnt(0), b = cnt(1); for (const [p, c] of e) out[p] = a === b ? 1 : (c ? b : a) === (a && b ? Math.min(a, b) : 0) ? 2 : 0; }
   return out;
 }

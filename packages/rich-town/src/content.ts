@@ -202,19 +202,19 @@ export type MiniId = "color" | "draw" | "clock" | "odd" | "order" | "count" | "l
   | "coins" | "mole" | "balloon" | "dodge" | "pairs" | "needle" | "gun" | "shade" | "wire" | "gone" | "code" | "betray" | "minor" | "pass" | "kick" | "rps" | "sealed" | "chest" | "liar" | "curl" | "tug";
 /** mind：比选择，分数由大家的选择一起算。all / duel：能不能用在全员赛、决斗。 */
 export interface MiniDef { id: MiniId; name: string; text: string; mind?: boolean; duel: boolean; all: boolean; /** 奖金档：1 几秒见分晓，2 一般，3 时间长、更看本事 */ size: 1 | 2 | 3 }
-const SIZE: Partial<Record<MiniId, 1 | 3>> = { color: 1, draw: 1, clock: 1, odd: 1, count: 1, unique: 1, boxes: 1, minor: 1, betray: 1, rps: 1, stack: 3, coins: 3, mole: 3, dodge: 3, pairs: 3, code: 3, pass: 3, liar: 3, chest: 3 };
+const SIZE: Partial<Record<MiniId, 1 | 3>> = { color: 1, draw: 1, clock: 1, odd: 1, unique: 1, boxes: 1, betray: 1, rps: 1, stack: 3, coins: 3, mole: 3, dodge: 3, pairs: 3, code: 3, pass: 3, liar: 3, chest: 3 };
 const mini = (id: MiniId, name: string, text: string, o: { mind?: boolean; duel?: boolean; all?: boolean } = {}): MiniDef => ({ id, name, text, mind: o.mind, duel: o.duel ?? true, all: o.all ?? true, size: SIZE[id] ?? 2 });
 export const MINIS: MiniDef[] = [
-  mini("color", "红色警报", "只有出现红色圆形才点，点错加时间"), mini("draw", "西部决斗", "听到开枪信号才点，抢跑算输"), mini("clock", "掐表", "数字会消失，心里数到 5 秒按停"),
-  mini("odd", "找不同", "从一堆字里找出不一样的那个"), mini("order", "数字猎人", "按 1 到 9 的顺序点完"), mini("count", "数金币", "金币闪一下，猜有几枚"),
-  mini("lights", "记灯", "记住灯亮的顺序，再点一遍"), mini("stack", "叠叠高", "方块左右移动，点一下放下，叠得越高越好"), mini("stopgo", "红灯停", "绿灯连点前进，红灯还点就后退"),
+  mini("color", "红色警报", "只有出现红色圆形才点，点错加时间"), mini("draw", "西部决斗", "看到“开枪”才点，别的字是骗你的，抢跑算输"), mini("clock", "掐表", "数字会消失，心里数到 5 秒按停"),
+  mini("odd", "找不同", "从一堆字里找出不一样的那个"), mini("order", "数字猎人", "按 1 到 12 的顺序点完，越快越好"), mini("count", "数金币", "金币闪一下，说出有几枚，一共三次，差得越少越好"),
+  mini("lights", "记灯", "记住灯亮的顺序，再点一遍"), mini("stack", "叠叠高", "方块左右移动，点一下放下，对得正好就不会变窄"), mini("stopgo", "红灯停", "按住往前跑，黄灯快停下，红灯时还在动就退 12 步"),
   mini("unique", "独一无二", "选 1 到 8，没人重复的最小数字赢", { mind: true, duel: false }), mini("boxes", "抢宝箱", "箱子越大，抢的人越多分得越少", { mind: true, duel: false }), mini("tomb", "古墓撤退", "越往里金币越多，塌方前没跑就什么都没有", { mind: true, duel: false }),
-  mini("coins", "天降金币", "左右拖动篮子，接金币，躲炸弹"), mini("mole", "疯狂打地鼠", "打棕色地鼠加分，打到戴红帽的扣分"), mini("balloon", "气球大冒险", "打三个气球，越大分越高，爆了那个算零分"),
+  mini("coins", "天降金币", "左右拖动篮子，接金币，躲炸弹"), mini("mole", "疯狂打地鼠", "打棕色地鼠加分，打到戴红帽的扣分"), mini("balloon", "气球大冒险", "打三个气球，每个能撑 5 到 20 下，越大分越高，爆了那个算零分"),
   mini("dodge", "极限躲避", "拖动小人躲开掉下来的东西，撑得越久越好"), mini("pairs", "翻牌配对", "翻出六对一样的，越快越好"), mini("needle", "精准指针", "指针来回摆，停在正中间，一共三次"),
-  mini("gun", "别开枪", "坏人戴面罩，只点坏人；点到平民扣分"), mini("shade", "色差挑战", "找出颜色稍微不同的一块，越来越难"), mini("wire", "剪电线", "按提示剪对的那根，越来越快"),
-  mini("gone", "谁消失了", "看一眼，再猜少了哪一样"), mini("code", "记密码", "闪一串数字，再按出来，越来越长"),
-  mini("betray", "合作还是背叛", "都合作各得 30 分；只有你背叛你得 45；都背叛各得 10", { mind: true, all: false }), mini("minor", "少数派胜利", "二选一，人少的一边赢", { mind: true, duel: false }),
-  mini("pass", "炸弹传递", "拿得越久分越多，在你手里炸了就归零", { mind: true, duel: false }), mini("kick", "点球大战", "三轮，轮流射门和扑救，猜对方往哪边", { mind: true, all: false }), mini("rps", "石头剪刀布", "三局两胜，出手前可以放话骗人", { mind: true, all: false }),
-  mini("sealed", "秘密竞价", "同时出点券，出得最多的付钱拿走道具，其他人不花钱", { mind: true, duel: false }), mini("chest", "轮流开箱", "十二个箱子里有三颗炸弹，随时可以收手"), mini("liar", "吹牛骰子", "轮流报全场骰子数，被抓到吹牛就掉一颗", { mind: true, duel: false }),
-  mini("curl", "桌面冰壶", "往前弹，三次里最靠近中心的那次算数"), mini("tug", "拔河", "光点进绿区时点一下，看节奏不看手速"),
+  mini("gun", "别开枪", "只点戴面罩的坏人，越快分越高；放跑坏人扣 1 分，点到平民扣 3 分"), mini("shade", "色差挑战", "找出颜色稍微不同的一块，越来越难"), mini("wire", "剪电线", "按提示剪对的那根，越来越快"),
+  mini("gone", "谁消失了", "看一眼，再找出少了哪一样，越快分越高"), mini("code", "记密码", "闪一串数字，再按出来，越来越长"),
+  mini("betray", "合作还是背叛", "一共四轮。都合作各拿 7 点券；一个背叛，他拿 11，另一个拿 1；都背叛各拿 3", { mind: true, all: false }), mini("minor", "少数派胜利", "二选一，一共三轮，人少的一边得 2 分，一样多各得 1 分", { mind: true, duel: false }),
+  mini("pass", "炸弹传递", "拿得越久分越多，在你手里炸了就归零", { mind: true, duel: false }), mini("kick", "点球大战", "轮流射门和扑救，各三次。每个人都有习惯的方向，看准了再选", { mind: true, all: false }), mini("rps", "石头剪刀布", "先赢两局。出手前会放话，看看他是老实人还是爱骗人", { mind: true, all: false }),
+  mini("sealed", "秘密竞价", "同时出点券，出得最多的付钱拿走道具，其他人不花钱", { mind: true, duel: false }), mini("chest", "轮流开箱", "大家轮流开同一堆箱子，开到炸弹清零出局，轮到你时可以收手"), mini("liar", "吹牛骰子", "轮流报全场骰子数，被抓到吹牛就掉一颗", { mind: true, duel: false }),
+  mini("curl", "桌面冰壶", "往前弹，三次里最靠近中心的那次算数"), mini("tug", "拔河", "光点进绿区时点一下，看节奏不看手速", { all: false }),
 ];

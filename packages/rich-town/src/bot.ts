@@ -69,7 +69,7 @@ export function botAct(s: State, p: number, st: Style = {}): Action {
     case "vote": return { a: "vote", to: d.kind === "tax" ? (rand() < 0.75 ? top : foes[Math.floor(rand() * foes.length)]) : d.kind === "gift" ? (rand() < 0.6 ? p : foes.at(-1)!) : rand() < 0.6 ? p : foes[Math.floor(rand() * foes.length)] };
     case "policy": { const me = ranks(s).indexOf(p), n = alive(s).length, val: Record<string, number> = { rent: me === 0 ? 5 : 2, cheap: 3, gift: 2, poor: me >= n - 2 ? 9 : -2, rich: me === 0 ? -5 : 4, cut: 1, sale: 2, calm: 1 }; return { a: "sign", id: [...d.ids].sort((a, b) => val[b] - val[a])[0] }; }
     case "fund": return { a: "fund", yes: P.cash > 1500 && rand() < 0.62 };
-    case "mini": return d.who.includes(p) ? { a: "score", score: d.game === "sealed" ? Math.floor(Math.min(P.pt, 60) * rand() * 0.9) : botScore(d.game, st.skill ?? 1) } : { a: "bet", bet: d.who[Math.floor(rand() * 2)] };
+    case "mini": return d.who.includes(p) ? { a: "score", score: d.game === "sealed" ? Math.floor(Math.min(P.pt, 60) * rand() * 0.9) : d.game === "betray" ? 8 + Math.floor(rand() * 25) : botScore(d.game, st.skill ?? 1) } : { a: "bet", bet: d.who[Math.floor(rand() * 2)] };
     case "auction": { const v = lotValue(s, d.tile) * (0.75 + rand() * 0.45); return { a: "bid", bid: P.cash - v > 1000 && st.buy !== false && v >= (d.min ?? 0) ? Math.round(v / 10) * 10 : 0 }; }
     default: return { a: "ok" };
   }

@@ -4,7 +4,7 @@ import { PLAY, botMini, show, tomb, tombFall } from "./minis.ts";
 import type { Ctx } from "./minis2.ts";
 import { layout, rect, view } from "./turn.ts";
 import { SUPPORT, Stage, portraits } from "./stage/stage.ts";
-import { pic } from "./doodle.ts";
+import { pic, shout } from "./doodle.ts";
 import { frames } from "./stage/frame.ts";
 import { OWNER, dark } from "./stage/pen.ts";
 import { KIND } from "./stage/world.ts";
@@ -13,7 +13,7 @@ let s: State, bubble: Record<number, { t: string; mood: string; end: number }> =
 let st: Stage | null = null, face: string[] = [], lead = { p: -1, left: 0 }, seen: Pend | null = null;
 const wide = () => true; const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, fast ? ms * 0.35 : ms)); const nm = (p: number) => `<b style="color:${CT[p]}">${NM[p]}</b>`; const fm = (n: number) => Math.round(n).toLocaleString("en-US");
 const fixP = (t: string) => t.replace(/P(\d)/g, (_, i) => NM[+i]);
-const save = () => { try { localStorage.setItem("rich-town-trial-5", JSON.stringify({ s, log })); } catch { /* 存不了就算了 */ } };
+const save = () => { try { localStorage.setItem("rich-town-trial-6", JSON.stringify({ s, log })); } catch { /* 存不了就算了 */ } };
 
 /* ---------- 地图 ---------- */
 /** 功能格：颜色、名字 */
@@ -212,17 +212,29 @@ function auction(d: Extract<Pend, { k: "auction" }>) { const T = TILES[d.tile], 
 
 /* ---------- 小游戏 ---------- */
 let miniOn = false;
+/** 自己玩的时候，上面一行显示对手做到哪了。up 一路加分，out 到了就停，time 比谁先做完。 */
+const PACE: Partial<Record<MiniId, ["up" | "out" | "time", number]>> = { coins: ["up", 14], mole: ["up", 14], shade: ["up", 18], stopgo: ["up", 14], needle: ["up", 9], gun: ["up", 15], gone: ["up", 16], balloon: ["up", 15], dodge: ["out", 1], stack: ["out", 0.8], wire: ["out", 0.75], lights: ["out", 0.3], code: ["out", 0.35], odd: ["time", 0], order: ["time", 0], pairs: ["time", 0] };
+function rivals(g: MiniId, foes: number[], raw: Record<number, number>) {
+  const P = PACE[g]; if (!P) return () => {}; const box = $("box").querySelector(".live") as HTMLElement, t0 = performance.now(), one = (p: number) => { const t = (performance.now() - t0) / 1000, v = raw[p]; if (P[0] === "time") return t * 1000 >= -v ? `<b>${(-v / 1000).toFixed(1)} 秒</b>` : "还在做"; if (P[0] === "up") return `${Math.floor(v * Math.min(1, t / P[1]))}`; const n = t * P[1] + (g === "lights" || g === "code" ? 3 : 0); return n >= v ? `<b>${Math.floor(v)} 停了</b>` : `${Math.floor(n)}`; };
+  const f = () => { if (box.isConnected) box.innerHTML = foes.map((p) => `<span style="white-space:nowrap;margin-right:10px">${fc(p)}${one(p)}</span>`).join(""); }; f(); const k = setInterval(f, 250); return () => clearInterval(k);
+}
+/** 一起选、谁也看不到谁的几款，选完摊开给大家看。 */
+async function reveal(g: MiniId, who: number[], raw: Record<number, number>) {
+  const a = $("box").querySelector(".arena") as HTMLElement; if (!a || !["unique", "boxes", "sealed"].includes(g)) return; a.onclick = null; const val = [...new Set(who.map((p) => raw[p]))].sort((x, y) => x - y), sc = g === "sealed" ? raw : mindScores(g, raw), best = Math.max(...who.map((p) => sc[p]));
+  a.innerHTML = `<div style="width:100%;padding:6px"><div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px 18px">${val.map((v) => { const l = who.filter((p) => raw[p] === v), win = best > 0 && sc[l[0]] === best; return `<div style="padding:4px 10px;border-radius:14px;background:${win ? "#ffe08a" : "none"}"><div style="font-size:26px">${g === "boxes" ? ["小箱", "中箱", "大箱", "巨箱"][v] : v}</div>${l.map((p) => fc(p)).join("")}<div style="font-size:16px">${g === "boxes" ? `各分 ${Math.round(sc[l[0]])}` : g === "unique" ? (l.length > 1 ? "撞号" : win ? "最小，赢了" : "没撞") : win ? "最高" : ""}</div></div>`; }).join("")}</div></div>`; await wait(2400);
+}
 async function runMini() {
-  if (miniOn) return; miniOn = true; const d = s.pend as Extract<State["pend"], { k: "mini" }>, M = MINIS.find((m) => m.id === d.game)!, my = gen, duel = !d.all; const foes = d.who.filter((p) => p !== 0); const raw: Record<number, number> = {}; foes.forEach((p) => (raw[p] = botMini[d.game]()));
+  if (miniOn) return; miniOn = true; const d = s.pend as Extract<State["pend"], { k: "mini" }>, M = MINIS.find((m) => m.id === d.game)!, my = gen, duel = !d.all; const foes = d.who.filter((p) => p !== 0); const raw: Record<number, number> = {}; foes.forEach((p) => (raw[p] = d.game === "sealed" ? Math.min(botMini.sealed(), s.players[p].pt) : botMini[d.game]()));
   // 没有真人参加的对抗，电脑分数随便给一个就行
   if (!d.who.includes(0) && d.game === "pass") foes.forEach((p, i) => (raw[p] = i ? 10 + ri(40) : 0));
+  if (!d.who.includes(0) && d.game === "tug") raw[foes[1]] = -raw[foes[0]];
   panel(M.name, M.text); let bet = -1; const ctx: Ctx = { foes: foes.map((p) => ({ p, name: NM[p] })), pt: me().pt, prize: d.prize ? `${CARD[d.prize].name}，${CARD[d.prize].text}` : "", out: {} };
   const stake = d.stake && d.stake.kind !== "prize" ? { pt: `另外各押 ${RULES.duelPt} 点券`, card: "赢的人抽对方一张道具", cash: `输的付 ${RULES.duelCash} 元`, lot: "赢的人拿走对方押的地" }[d.stake.kind] : "";
   if (d.who.includes(0)) {
-    await new Promise<void>((ok) => dialog(`${d.grand ? "大奖赛" : d.hero !== undefined ? "绝境挑战" : duel ? "决斗" : "全员赛"}：${M.name}`, `<p>${M.text}</p><div class="sub">${duel ? `对手是${foes.map((p) => NM[p]).join("")}。${stake || `赢的人拿 ${miniPay(d.game, false)[0]} 点券，输的拿 ${miniPay(d.game, false)[1]}`}` : d.grand ? `前三名分 ${fm(d.grand)} 元奖金，另外照常拿点券` : `第一名 ${miniPay(d.game, true)[0]}，第二 ${miniPay(d.game, true)[1]}，第三 ${miniPay(d.game, true)[2]}，其他 ${miniPay(d.game, true)[3]} 点券`}</div><div class="row">${B(["开始", () => ok(), "go"])}</div>`, false)); if (my !== gen) { miniOn = false; return; }
-    $("box").innerHTML = `<h3>${M.name}</h3><div class="sub">${M.text}</div><div class="arena"></div>`; const a = $("box").querySelector(".arena") as HTMLElement; raw[0] = d.game === "tomb" ? await tomb(a, d.seed, foes.map((p) => ({ name: NM[p], at: raw[p] }))) : await PLAY[d.game]!(a, ctx); Object.assign(raw, ctx.out);
+    await new Promise<void>((ok) => dialog(`${d.grand ? "大奖赛" : d.hero !== undefined ? "绝境挑战" : duel ? "决斗" : "全员赛"}：${M.name}`, `<p>${M.text}</p><div class="sub">${duel ? `对手是${foes.map((p) => NM[p]).join("")}。${[stake, d.game === "betray" ? "得几分就拿几点券" : `赢的人拿 ${miniPay(d.game, false)[0]} 点券，输的拿 ${miniPay(d.game, false)[1]}`].filter(Boolean).join("；")}` : d.grand ? `前三名分 ${fm(d.grand)} 元奖金，另外照常拿点券` : `第一名 ${miniPay(d.game, true)[0]}，第二 ${miniPay(d.game, true)[1]}，第三 ${miniPay(d.game, true)[2]}，其他 ${miniPay(d.game, true)[3]} 点券`}</div><div class="row">${B(["开始", () => ok(), "go"])}</div>`, false)); if (my !== gen) { miniOn = false; return; }
+    $("box").innerHTML = `<h3>${M.name}</h3><div class="sub live">${M.text}</div><div class="arena"></div>`; const a = $("box").querySelector(".arena") as HTMLElement; if (!M.mind) { a.innerHTML = shout("预备", "#fff", 56); await wait(750); if (my !== gen) { miniOn = false; return; } a.innerHTML = ""; } const stop = rivals(d.game, foes, raw); raw[0] = d.game === "tomb" ? await tomb(a, d.seed, foes.map((p) => ({ name: NM[p], at: raw[p] }))) : await PLAY[d.game]!(a, ctx); Object.assign(raw, ctx.out); stop(); if (my === gen) await reveal(d.game, d.who, raw);
   } else if (!me().out) await new Promise<void>((ok) => dialog(`${NM[d.who[0]]}和${NM[d.who[1]]}决斗：${M.name}`, `<div class="sub">${stake ? stake + "。" : ""}猜谁赢，猜中拿 ${RULES.betPrize} 点券</div><div class="row">${d.who.map((p) => B([NM[p], () => { bet = p; ok(); }, "alt"])).join("")}</div>`, false));
-  if (my !== gen) { miniOn = false; return; } let sc = raw; if (d.game === "tomb") { const f = tombFall(d.seed || 1); sc = {}; for (const p in raw) sc[p] = raw[p] < f ? raw[p] : 0; } else if (["unique", "boxes", "betray", "minor"].includes(d.game)) sc = mindScores(d.game, raw); if (d.game === "sealed") for (const p of foes) sc[p] = Math.min(sc[p], s.players[p].pt);
+  if (my !== gen) { miniOn = false; return; } let sc = raw; if (d.game === "tomb") { const f = tombFall(d.seed || 1); sc = {}; for (const p in raw) sc[p] = raw[p] < f ? raw[p] : 0; } else if (["unique", "boxes"].includes(d.game)) sc = mindScores(d.game, raw);
   close(); miniOn = false; const order = waiting(s), last = order.pop()!, give = (p: number): Action => (d.who.includes(p) ? { a: "score", score: sc[p] } : { a: "bet", bet: p === 0 ? bet : d.who[ri(2)] }); for (const p of order) apply(s, p, give(p)); void act(last, give(last));
 }
 const miniResult = (x: Ev) => new Promise<void>((ok) => { const r = x.rank as number[], pr = x.prize as Record<number, number>, cash = x.cash as Record<number, number>, sc = x.scores as Record<number, number>, g = MINIS.find((m) => m.id === x.game)!, tie = sc[r[0]] === sc[r[1]]; log.push(`${g.name}：${tie ? "平手" : `${nm(r[0])} 赢了`}`); if (x.note) log.push(fixP(x.note as string)); const bets = Object.entries(x.bets as Record<number, number>); dialog(`${g.name}结果`, `<div class="list">${r.map((p, i) => item(`${r.filter((q) => sc[q] > sc[p]).length + 1}　${fc(p)}${NM[p]}`, show[g.id](sc[p]), [], p === 0 && i >= 0).replace("</div></div>", `</div><b>${pr[p] < 0 ? pr[p] : `+${pr[p]}`} 点券${cash[p] ? `，+${fm(cash[p])} 元` : ""}</b></div>`)).join("")}</div>${x.note ? `<p><b>${fixP(x.note as string)}</b></p>` : ""}${bets.length ? `<div class="sub" style="margin-top:8px">${bets.map(([p, b]) => `${NM[+p]}猜${NM[b]}${pr[+p] ? `，猜中 +${RULES.betPrize}` : ""}`).join("；")}</div>` : ""}<div class="row">${B(["继续", () => { close(); ok(); }, "go"])}</div>`, false); });
@@ -252,7 +264,7 @@ function begin(n = set.n, rounds?: number, map = set.map, mode: Mode = { len: se
 }
 function open() { seen = null; lead = { p: -1, left: 0 }; st?.load(s); }
 function start() {
-  let old: { s: State; log: string[] } | null = null; try { old = JSON.parse(localStorage.getItem("rich-town-trial-5") ?? "null"); } catch { /* 忽略 */ } const team = set.n >= 4 && set.n % 2 === 0; if (!team) set.team = false;
+  let old: { s: State; log: string[] } | null = null; try { old = JSON.parse(localStorage.getItem("rich-town-trial-6") ?? "null"); } catch { /* 忽略 */ } const team = set.n >= 4 && set.n % 2 === 0; if (!team) set.team = false;
   const seg = (t: string, l: [string, () => void, boolean][]) => `<h3 style="margin-top:12px;font-size:16px">${t}</h3><div class="row seg">${l.map(([x, f, on]) => B([x, () => { f(); start(); }, on ? "alt" : ""])).join("")}</div>`;
   if (st && !s) { const demo = create(4, 5, { map: set.map }); st.load(demo); } if (st) { st.title(set.map); $("app").classList.add("off"); }
   dialog("大富翁试玩", `<p style="margin:4px 0">你和电脑对手玩一局。点头像能看别人在哪儿，拖动画面能四处看，两根手指能放大。</p>${old && !old.s.over ? `<div class="row">${B(["接着上一局", () => { gen++; $("app").classList.remove("off"); busy = miniOn = false; bubble = {}; picking = null; s = old!.s; log = old!.log; pos = s.players.map((P) => P.pos); close(); open(); draw(); void loop(); }, "alt"])}</div>` : ""}
@@ -263,7 +275,7 @@ function start() {
 }
 layout();
 addEventListener("resize", () => { layout(); st?.resize(); if (s) { drawMap(); fit(); } });
-(window as any).T = { horse: horseResult, get s() { return s; }, get busy() { return busy; }, act, botAct, waiting, diceEV, begin, crowd, draw, decide, mini: async (id: MiniId) => { dialog(id, '<div class="arena"></div>'); const a = $("box").querySelector(".arena") as HTMLElement, c: Ctx = { foes: [{ p: 1, name: "紫薯" }, { p: 2, name: "阿柴" }], pt: 80, prize: "汽车", out: {} }; const v = id === "tomb" ? await tomb(a, 12345, [{ name: "阿柴", at: 2 }]) : await PLAY[id]!(a, c); const cv = (x: number) => (["unique", "boxes", "betray", "minor"].includes(id) ? "选择" + x : show[id](x)); return [cv(v), Array.from({ length: 4 }, () => cv(botMini[id]())), c.out]; }, setFast: () => setFast(true), get st() { return st; } };
+(window as any).T = { horse: horseResult, get s() { return s; }, get busy() { return busy; }, act, botAct, waiting, diceEV, begin, crowd, draw, decide, loop, mini: async (id: MiniId) => { dialog(id, '<div class="arena"></div>'); const a = $("box").querySelector(".arena") as HTMLElement, c: Ctx = { foes: [{ p: 1, name: "紫薯" }, { p: 2, name: "阿柴" }], pt: 80, prize: "汽车", out: {} }; const v = id === "tomb" ? await tomb(a, 12345, [{ name: "阿柴", at: 2 }]) : await PLAY[id]!(a, c); const cv = (x: number) => (["unique", "boxes"].includes(id) ? "选择" + x : show[id](x)); await reveal(id, [0, 1, 2], { 0: v, 1: 2, 2: botMini[id]() }); return [cv(v), Array.from({ length: 4 }, () => cv(botMini[id]())), c.out]; }, setFast: () => setFast(true), get st() { return st; } };
 /** 先把招牌字体读进来，再搭舞台；搭不起来就用平面地图。 */
 async function boot() {
   face = portraits(8);

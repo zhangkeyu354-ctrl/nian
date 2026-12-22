@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, STREETS, TILES } from "../src/map.ts";
 import { CARD, CARDS, CHANCES, FATES, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
-import { chairman, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import { chairman, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
 import { botAct } from "../src/bot.ts";
 
 /** 开局没有地，测试时先给每人四块便宜的。 */
@@ -91,6 +91,15 @@ describe("规则", () => {
     const g = duo(61, ["invite", "invite", "tax"], []); g.s.props = {}; g.P.pos = "0"; expect(apply(g.s, g.p, { a: "card", card: "invite" })).toBeTruthy(); g.s.gods = { [TILES["0"].next[0]]: "qiong" as never, "30": "fu" as never }; const id = Object.values(g.s.gods)[0];
     expect(apply(g.s, g.p, { a: "card", card: "invite" })).toBeNull(); expect(g.P.god?.id).toBe(id); expect(Object.values(g.s.gods)).not.toContain(id);
     g.P.god = g.Q.god = null; g.Q.cash = 5000; const c = g.P.cash; expect(apply(g.s, g.p, { a: "card", card: "tax", to: g.q })).toBeNull(); expect([g.Q.cash, g.P.cash]).toEqual([4000, c + 1000]);
+  });
+  it("小游戏没轮完一遍不重复；拔河、合作还是背叛这种两个人的只在决斗里出现", () => {
+    const all = MINIS.filter((m) => m.all).map((m) => m.id); expect(all).not.toContain("tug"); expect(all).not.toContain("betray"); let most = 0;
+    for (let seed = 1; seed <= 6; seed++) { const s = begin(4, seed), seen: string[] = []; let was: unknown = null, g = 0; while (!s.over && ++g < 20000) { const d = s.pend!; if (d !== was && d.k === "mini" && d.hero === undefined) { if (seen.length < 20) expect(seen).not.toContain(d.game); expect(d.all ? all : MINIS.filter((m) => m.duel).map((m) => m.id)).toContain(d.game); seen.push(d.game); } was = d; const w = waiting(s)[0]; apply(s, w, botAct(s, w)); } most = Math.max(most, seen.length); }
+    expect(most).toBeGreaterThan(8);
+  });
+  it("合作还是背叛得几分拿几点券，不看名次", () => {
+    expect(mindScores("betray", { 0: 1, 1: 1 })).toEqual({ 0: 7, 1: 7 }); expect(mindScores("betray", { 0: 0, 1: 1 })).toEqual({ 0: 11, 1: 1 }); expect(mindScores("betray", { 0: 0, 1: 0 })).toEqual({ 0: 3, 1: 3 });
+    const s = create(4, 5); s.pend = { k: "mini", p: -1, game: "betray", who: [0, 1], seed: 1, got: {}, bets: {}, all: false } as never; s.todo = [{ t: "end" }]; const a = s.players[0].pt, b = s.players[1].pt; apply(s, 0, { a: "score", score: 28 }); apply(s, 1, { a: "score", score: 28 }); for (const p of [2, 3]) if (waiting(s).includes(p)) apply(s, p, { a: "bet", bet: 0 }); expect([s.players[0].pt - a, s.players[1].pt - b]).toEqual([28, 28]);
   });
   it("空的大地块用建屋卡要先选建筑", () => { const { s, p } = duo(23, ["build"], []), big = MAPS[0].props.find((t) => TILES[t].kind === "big")!; s.props = { [big]: { owner: p, lv: 0 } }; expect(apply(s, p, { a: "card", card: "build", tile: big })).toBeTruthy(); expect(apply(s, p, { a: "card", card: "build", tile: big, type: "hotel" })).toBeNull(); expect(s.props[big]).toMatchObject({ lv: 1, type: "hotel" }); });
   it("路过监狱能花点券保恶人，点券不够就不问；同一个恶人不能保两次", () => {
