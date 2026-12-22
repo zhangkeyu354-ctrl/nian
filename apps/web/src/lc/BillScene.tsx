@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canTip, sharers, type LCView } from "../../../../packages/la-cuenta/src/index.ts";
 import type { LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
+import * as fx from "./fx.ts";
 import { signed } from "./cards.tsx";
 import { billLines } from "./model.ts";
 import { lcSound } from "./sfx.ts";
@@ -23,7 +24,9 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
   const [paid, setPaid] = useState(instant && !!b.mode);
   const [done, setDone] = useState(false);
   const [target, setTarget] = useState(false);
-  const paper = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
+  const box = (q: string) => { const r = root.current?.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : null; };
+  const torn = !!b.mode && b.mode !== "all" && printed;
   const step = printMs(v.table.placed.length) / Math.max(1, lines.length + 2);
   useEffect(() => {
     if (instant) return;
@@ -31,20 +34,41 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
     const a = setTimeout(() => lcSound("print"), 260), c = setTimeout(() => setPrinted(true), printMs(v.table.placed.length));
     return () => { clearTimeout(a); clearTimeout(c); };
   }, []);
-  useEffect(() => { const el = paper.current; if (el) el.scrollTop = el.scrollHeight; }, [printed, b.tips.length]);
+  useEffect(() => { const el = paper.current; if (el) el.scrollTop = el.scrollHeight; const r = root.current?.querySelector(".r .lc-paper-roll"); if (r) r.scrollTop = r.scrollHeight; }, [printed, b.tips.length, torn]);
+  // 牌桌上没烧完的火别飘到小票上；离开时也收干净
+  useEffect(() => { fx.clearFx(); return fx.clearFx; }, []);
   const tips = useRef(b.tips.length);
-  useEffect(() => { if (b.tips.length > tips.current) lcSound("coin"); tips.current = b.tips.length; }, [b.tips.length]);
+  useEffect(() => { if (b.tips.length > tips.current) {
+      const to = box(".l .lc-sum b"), by = b.tips.at(-1)!.by, w = window.innerWidth;
+      const from = (by === me && box('[data-testid="lc-tip"]')) || { left: w * (0.15 + 0.7 * (by / Math.max(1, v.players.length - 1))) - 20, top: window.innerHeight - 40, width: 40, height: 30 };
+      lcSound("coin");
+      if (to) fx.coins(from, to, 5, (last) => { if (last) lcSound("coin"); });
+    } tips.current = b.tips.length; }, [b.tips.length]);
   // 打印完、方案定了才盖章
   useEffect(() => {
     if (!b.mode || !printed || paid) return;
-    if (b.mode !== "all") lcSound("tear");
+    if (b.mode !== "all") { lcSound("tear"); const r = box(".lc-receipt"); if (r) fx.shreds(r); }
     const t = setTimeout(() => { setPaid(true); lcSound("stamp"); }, b.mode === "all" ? 350 : 900);
     return () => clearTimeout(t);
   }, [b.mode, printed]);
+  // 章落下的那一刻扬灰，付钱的人把硬币一枚枚送到小票上
+  useEffect(() => {
+    if (!paid || instant) return;
+    const a = setTimeout(() => { const r = box(".lc-stamp"); if (r) fx.puff(r, 16); }, 130);
+    const c = setTimeout(() => {
+      const to = box(".l .lc-sum b"), from = [...(root.current?.querySelectorAll(".lc-shares li") ?? [])];
+      if (to && b.total > 0) from.forEach((el) => fx.coins(el.getBoundingClientRect(), to, from.length > 3 ? 2 : from.length > 1 ? 4 : 7, (last) => { if (last && el === from.at(-1)) lcSound("coin"); }));
+    }, 480);
+    return () => { clearTimeout(a); clearTimeout(c); };
+  }, [paid]);
   const mine = b.payer === me, over = v.phase === "FINISHED", broke = v.players.map((p, i) => (p.money <= 0 ? i : -1)).filter((i) => i >= 0);
   const [bust, setBust] = useState(instant && over);
   useEffect(() => { if (!paid || !over) return; const t = setTimeout(() => { setBust(true); lcSound("bust"); }, instant ? 0 : 1300); return () => clearTimeout(t); }, [paid, over]);
-  useEffect(() => { if (!bust) return; const t = setTimeout(onResult, 4200); return () => clearTimeout(t); }, [bust]);
+  useEffect(() => {
+    if (!bust) return;
+    const t = setTimeout(onResult, 4200), c = setTimeout(() => { const r = box(".lc-bust svg"); if (r) fx.spill(r); }, 420);
+    return () => { clearTimeout(t); clearTimeout(c); };
+  }, [bust]);
 
   const total = useRoll(printed ? Math.max(0, b.total) : 0, 0, 320);
   const tipCards = v.hand.filter((c) => c.k === "tip").length;
@@ -61,21 +85,25 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
     : b.total <= 0 ? "折扣比菜还多，这顿不要钱" : over ? "" : b.reward ? mine ? "可以换掉不想要的牌，手牌上限再加 1 张" : `${payer}在换手牌` : mine ? "牌数没够，手牌全部换新" : `${payer}的手牌要全部换掉`;
 
   return (
-    <section className={"lc-scene" + (instant ? " instant" : "") + (bust ? " bust" : "")} data-testid="lc-scene" aria-label="结账">
+    <section className={"lc-scene" + (instant ? " instant" : "") + (bust ? " bust" : "")} data-testid="lc-scene" ref={root} aria-label="结账">
       <h2 className="lc-scene-title"><i className="lc-bell" aria-hidden="true" /><b>{payer}</b>{b.forced ? "没牌可出，只好买单" : "喊了买单"}</h2>
-      <div className={"lc-receipt" + (b.mode && b.mode !== "all" ? " torn" : "")} onClick={() => setPrinted(true)}>
-        <div className={"lc-paper-roll" + (printed ? " full" : "")} ref={paper} style={{ "--step": step + "ms" } as React.CSSProperties}>
-          <p className="lc-receipt-head">第 {v.round} 家店</p>
-          {lines.map((l, i) => <p key={i} className={l.amount < 0 ? "off" : ""} style={{ animationDelay: (i + 1) * step + "ms" }}><span>{l.name}</span><span>{signed(l.amount)}</span></p>)}
-          {!lines.length && <p><span>什么都没点</span><span>0</span></p>}
-          {b.tips.map((t, i) => <p key={"t" + i} className="tip"><span>小费，{name(t.by)}</span><span>{t.amount}</span></p>)}
-        </div>
-        <p className={"lc-sum" + (printed ? " on" : "")} key={b.total}><span>合计</span><b data-testid="lc-bill-total">€{total}</b></p>
+      <div className={"lc-receipt" + (torn ? " torn" : "") + (paid ? " paid" : "")} onClick={() => setPrinted(true)}>
+        {(torn ? ["l", "r"] : ["l"]).map((side) => (
+          <div key={side} className={"lc-slip-paper " + side} aria-hidden={side === "r"}>
+            <div className={"lc-paper-roll" + (printed ? " full" : "")} ref={side === "l" ? paper : undefined}>
+              <p className="lc-receipt-head">第 {v.round} 家店</p>
+              {lines.map((l, i) => <p key={i} className={l.amount < 0 ? "off" : ""} style={{ animationDelay: (i + 1) * step + "ms" }}><span>{l.name}</span><span>{signed(l.amount)}</span></p>)}
+              {!lines.length && <p><span>什么都没点</span><span>0</span></p>}
+              {b.tips.map((t, i) => <p key={"t" + i} className="tip"><span>小费，{name(t.by)}</span><span>{t.amount}</span></p>)}
+            </div>
+            <p className={"lc-sum" + (printed ? " on" : "")} key={b.total}><span>合计</span><b data-testid={side === "l" ? "lc-bill-total" : undefined}>€{total}</b></p>
+          </div>
+        ))}
         {paid && !!b.mode && <span className="lc-stamp">{b.total <= 0 ? "免单" : "已付清"}</span>}
       </div>
 
       <div className="lc-after">
-        {paid && b.pays.length > 0 && <ul className={"lc-shares n" + Math.min(8, b.pays.length)}>{b.pays.map((p, i) => <li key={p.seat} style={{ animationDelay: i * 90 + "ms" }}><b>{name(p.seat)}</b><span className="lc-minus">−{p.amount}</span><span className="lc-left">剩 <Left from={p.left + p.amount} to={p.left} /></span></li>)}</ul>}
+        {paid && b.pays.length > 0 && <ul className={"lc-shares n" + Math.min(8, b.pays.length)}>{b.pays.map((p, i) => <li key={p.seat} style={{ animationDelay: i * 90 + "ms" }}><b>{name(p.seat)}</b><span className="lc-minus">{p.amount ? "−" + p.amount : 0}</span><span className="lc-left">剩 <Left from={p.left + p.amount} to={p.left} /></span></li>)}</ul>}
         {say && !bust && <p className="lc-say">{say}</p>}
         {tipWindow !== null && printed && <i className="lc-timer" aria-hidden="true"><i style={{ transform: `scaleX(${tipWindow})` }} /></i>}
         {bust && <div className="lc-bust"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M18 18q42-14 84 0l-6 34q-36 10-72 0z" fill="#8c5230" stroke="#2b1a14" strokeWidth="3" /><path d="M20 24q40 12 80 0" fill="none" stroke="#2b1a14" strokeWidth="3" /><path d="M36 52q-4 12 6 14M80 52q6 10-4 15" fill="none" stroke="#d9b99a" strokeWidth="5" strokeLinecap="round" /></svg><b>{broke.map(name).join("、")}的钱花光了</b><span>今晚就到这儿</span></div>}

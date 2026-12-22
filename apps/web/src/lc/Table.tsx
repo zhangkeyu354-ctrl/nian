@@ -8,6 +8,7 @@ import {
 import { LC_EMOTES, type LCClientCommand, type LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
 import { BillScene } from "./BillScene.tsx";
 import { CardFace, signed, Strip } from "./cards.tsx";
+import * as fx from "./fx.ts";
 import type { Net } from "./LaCuenta.tsx";
 import { billLines, eventText } from "./model.ts";
 import { Results } from "./Results.tsx";
@@ -17,7 +18,7 @@ import { Sheet } from "./Sheet.tsx";
 
 type Body = LCClientCommand extends infer C ? (C extends unknown ? Omit<C, "version"> : never) : never;
 type Box = { left: number; top: number; width: number; height: number };
-interface Flight { key: number; card: Card; x: number; from: Box; to: Box; id: number }
+interface Flight { key: number; card: Card; x: number; from: Box; to: Box; id: number; flip: boolean }
 interface Moment { key: number; card: Card; x: number; title: string; sub: string; kind: Card["k"] }
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const boxOf = (el: Element | null | undefined): Box | null => { if (!el) return null; const { left, top, width, height } = el.getBoundingClientRect(); return width ? { left, top, width, height } : null; };
@@ -47,25 +48,31 @@ export function useRoll(value: number, delay = 0, ms = 420): number {
 }
 export function Money({ value, delay }: { value: number; delay?: number }) { return <>{useRoll(value, delay)}</>; }
 
+/** 出牌飞多久；落桌的声音和特效都按它对齐 */
+const FLY = 440;
+const ease = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
+/** 牌先抬起来、沿弧线飞、最后往下一拍。别人的牌飞出来是背面，半路翻开 */
 function FlyCard({ f, onDone }: { f: Flight; onDone: (f: Flight) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const { from, to } = f, el = ref.current!;
+    const { from, to, flip } = f, el = ref.current!;
     const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
-    const s0 = Math.max(0.35, Math.min(1.1, from.width / to.width));
-    const a = el.animate([
-      { transform: `translate(${dx}px,${dy}px) scale(${s0}) rotate(-7deg)` },
-      { transform: `translate(${dx * 0.12}px,${dy * 0.12 - 18}px) scale(1.1) rotate(3deg)`, offset: 0.7 },
-      { transform: "none" },
-    ], { duration: 360, easing: "cubic-bezier(.25,.7,.3,1)", fill: "both" });
+    const s0 = Math.max(0.35, Math.min(1.1, from.width / to.width)), tilt = Math.max(-16, Math.min(16, -dx / 11)) || 5;
+    const frames = Array.from({ length: 19 }, (_, i) => {
+      const k = i / 18, e = ease(k), lift = Math.sin(k * Math.PI);
+      const s = s0 + (1 - s0) * e + lift * 0.2, turn = flip ? 180 * (1 - Math.min(1, k / 0.72)) : lift * -14;
+      return { transform: `perspective(900px) translate(${dx * (1 - e)}px,${dy * (1 - e) - lift * 34}px) rotate(${tilt * lift}deg) rotateY(${turn}deg) scale(${s})` };
+    });
+    const a = el.animate(frames, { duration: FLY, fill: "both" });
+    el.querySelector(".lc-fly-shadow")?.animate([{ opacity: 0.2, transform: "translateY(4px)" }, { opacity: 0.55, transform: "translateY(26px) scale(.94)", offset: 0.55 }, { opacity: 0.3, transform: "translateY(3px)" }], { duration: FLY, fill: "both" });
     let done = false;
     const end = () => { if (!done) { done = true; onDone(f); } };
     a.onfinish = end;
     // 切到后台时动画会停，别让牌一直藏着
-    const t = setTimeout(end, 700);
+    const t = setTimeout(end, FLY + 340);
     return () => { clearTimeout(t); a.cancel(); };
   }, []);
-  return <div ref={ref} className="lc-fly" style={f.to}><CardFace card={f.card} x={f.x} /></div>;
+  return <div ref={ref} className="lc-fly" style={f.to}><i className="lc-fly-shadow" /><CardFace card={f.card} x={f.x} />{f.flip && <i className="lc-fly-back" />}</div>;
 }
 
 /** 特殊牌打出来的那一下：全场都能看清是什么、有什么用 */
@@ -116,6 +123,8 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
   const later = useRef(new Set<ReturnType<typeof setTimeout>>());
   const after = (ms: number, f: () => void) => { const t = setTimeout(() => { later.current.delete(t); f(); }, ms); later.current.add(t); };
   useEffect(() => () => later.current.forEach(clearTimeout), []);
+  const dirNow = useRef(v.dir);
+  dirNow.current = v.dir;
   const phase = useRef(v.phase);
   phase.current = v.phase;
   const queue = useRef<Moment[]>([]);
@@ -135,16 +144,17 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
       const from = e.seat === me && tapBox.current?.id === e.card.id ? tapBox.current.box : boxOf(root.current?.querySelector(e.seat === me ? ".lc-hand" : `[data-seat="${e.seat}"] .lc-av`));
       if (to && from && !still) {
         setHidden((h) => new Set(h).add(e.card.id));
-        setFlights((f) => [...f, { key: e.seq, id: e.card.id, card: e.card, x: e.x, from, to }]);
+        setFlights((f) => [...f, { key: e.seq, id: e.card.id, card: e.card, x: e.x, from, to, flip: e.seat !== me }]);
       }
       const m = momentOf(e, name(e.seat));
-      const wait = to && !still ? 340 : 0;
+      const wait = to && !still ? FLY - 30 : 0;
+      if (!still) after(wait, () => playFx(e, to));
       if (!m) after(wait, () => lcSound(e.card.k === "wine" ? "pour" : "plate"));
       else after(wait, () => {
         const item = { ...m, key: e.seq };
         lcSound(SOUND[m.kind] ?? "slide");
         // 烧焦了：先让火苗在那一摞上窜完，再出横幅，不然横幅正好盖住火
-        after(m.kind === "burnt" && !still ? 700 : 0, () => {
+        after(m.kind === "burnt" && !still ? 760 : 0, () => {
           if (phase.current !== "TURN") return;
           setMoment((cur) => { if (cur) { queue.current.push(item); return cur; } return item; });
         });
@@ -152,9 +162,31 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
       if (e.seat === me) tapBox.current = null;
     }
   }, [lastSeq]);
+  /** 牌落桌那一下的粒子特效 */
+  const playFx = (e: Extract<LCEvent, { t: "play" }>, to: Box | null) => {
+    const seat = boxOf(root.current?.querySelector(`[data-seat="${e.seat}"] .lc-av`)), k = e.card.k;
+    if (to) fx.land(to, ["121,171,72", "233,140,40", "92,116,224", "150,18,48"][e.cat ?? 3]);
+    if (k === "wine" && to) fx.splash(to);
+    else if (k === "burnt" && to) fx.fire(to);
+    else if (k === "reverse") { const row = boxOf(root.current?.querySelector(".lc-people")); if (row) fx.comet(row, dirNow.current); }
+    else if (k === "wc" && seat) fx.puff(seat, 14);
+    else if (k === "cake" && seat) fx.confetti(seat, 26, 0.7);
+    if (e.x > 1 && to) fx.sparkle(to, 26);
+  };
+  useEffect(() => {
+    if (!moment) return;
+    const t = setTimeout(() => {
+      const b = boxOf(root.current?.querySelector(".lc-moment-card"));
+      if (!b) return;
+      if (moment.kind === "coffee") fx.steam(b, 480);
+      else if (moment.kind === "cake") fx.confetti(b, 46);
+      else if (moment.kind === "upgrade") fx.sparkle(b, 26);
+    }, moment.kind === "upgrade" ? 460 : 240);
+    return () => clearTimeout(t);
+  }, [moment]);
   // 开始结账就收起还没播完的横幅，别压在小票上
   useEffect(() => { if (v.phase !== "TURN") { queue.current = []; setMoment(null); } }, [v.phase]);
-  useEffect(() => { if (!moment) return; const t = setTimeout(nextMoment, 1300); return () => clearTimeout(t); }, [moment]);
+  useEffect(() => { if (!moment) return; const t = setTimeout(nextMoment, 1400); return () => clearTimeout(t); }, [moment]);
   const landedDone = (f: Flight) => {
     setFlights((l) => l.filter((x) => x.key !== f.key));
     setHidden((h) => { const s = new Set(h); s.delete(f.id); return s; });
@@ -171,6 +203,41 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
     old.current = now;
     return prev ? new Set([...now].filter((id) => !prev.has(id))) : now;
   }, [v.hand.map((c) => c.id).join()]);
+  // 手牌少了一张，其余的滑过去补位；新牌从桌子中间发过来
+  const spots = useRef(new Map<string, { x: number; y: number; w: number }>());
+  useLayoutEffect(() => {
+    const box = root.current?.querySelector<HTMLElement>(".lc-hand");
+    if (!box) return;
+    const next = new Map<string, { x: number; y: number; w: number }>(), base = box.getBoundingClientRect(), table = boxOf(root.current?.querySelector(".lc-lanes"));
+    const cards = [...box.querySelectorAll<HTMLElement>(".lc-card")], at = cards.map((el) => ({ x: el.offsetLeft - box.offsetLeft, y: el.offsetTop - box.offsetTop, w: el.offsetWidth }));
+    let fresh = 0;
+    cards.forEach((el, i) => {
+      const id = el.dataset.card!, p = at[i], was = spots.current.get(id);
+      next.set(id, p);
+      if (!was) {
+        if (table && !reduced()) {
+          const dx = table.left + table.width / 2 - base.left - p.x - p.w / 2, dy = table.top + table.height / 2 - base.top - p.y - el.offsetHeight / 2;
+          const at = Array.from({ length: 21 }, (_, j) => { const k = j / 20; return { k, e: 1 - (1 - k) ** 3 }; }), time = { duration: 560, delay: fresh++ * 55, fill: "backwards" as const };
+          // 还在半空的牌不挡手指
+          el.style.pointerEvents = "none";
+          el.animate(at.map(({ k, e }) => ({ opacity: Math.min(1, k * 9), transform: `perspective(700px) translate(${dx * (1 - e)}px,${dy * (1 - e) - Math.sin(k * Math.PI) * 16}px) rotate(${-24 * (1 - e)}deg) rotateY(${180 * (1 - Math.min(1, e * 1.08))}deg) scale(${0.6 + 0.4 * e + Math.sin(k * Math.PI) * 0.08})` })), time);
+          setTimeout(() => { el.style.pointerEvents = ""; }, time.delay + 420);
+          el.animate(at.map(({ e }) => ({ opacity: e * 1.08 < 0.5 ? 1 : 0 })), { ...time, pseudoElement: "::before" });
+        }
+      } else if (!reduced() && (Math.abs(was.x - p.x) > 1 || Math.abs(was.y - p.y) > 1)) {
+        el.animate([{ transform: `translate(${was.x - p.x + (was.w - p.w) / 2}px,${was.y - p.y}px) scale(${was.w / p.w})` }, { transform: "none" }], { duration: 380, delay: 60, fill: "backwards", easing: "cubic-bezier(.22,1,.36,1)" });
+      }
+    });
+    spots.current = next;
+  }, [hand.map((c) => c.id).join()]);
+  // 轮到谁，金框就滑到谁那里
+  const [mark, setMark] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const put = () => { const el = root.current?.querySelector<HTMLElement>(`[data-seat="${v.turn}"]`); if (el) setMark((m) => (m && m.x === el.offsetLeft && m.w === el.offsetWidth ? m : { x: el.offsetLeft, w: el.offsetWidth })); };
+    put();
+    window.addEventListener("resize", put);
+    return () => window.removeEventListener("resize", put);
+  }, [v.turn, n]);
   useEffect(() => { if (sel !== null && !v.hand.some((c) => c.id === sel)) { setSel(null); setUps(0); setCat(null); } }, [v.hand]);
   const cleaning = v.phase === "CLEANUP" && v.bill?.payer === me && v.bill.reward;
   useEffect(() => { if (v.phase !== "CLEANUP") { setSorting(false); setDrop(new Set()); } if (v.phase !== "TURN") { setSel(null); setUps(0); } }, [v.phase]);
@@ -260,6 +327,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
       </header>
 
       <section className="lc-people" data-n={n} aria-label="玩家">
+        {mark && <i className={"lc-turn" + (v.phase === "TURN" ? " on" : "") + (myTurn ? " mine" : "")} aria-hidden="true" style={{ width: mark.w, transform: `translateX(${mark.x}px)` }} />}
         {order.map((i) => {
           const p = v.players[i], sp = seatPlayer(i), human = !!sp && !sp.bot;
           const away = human && !sp.connected;
@@ -299,7 +367,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
                 {top ? <CardFace key={top.card.id} card={top.card} x={top.x} className={"lc-top-card" + (hidden.has(top.card.id) ? " waiting" : "") + (landed === top.card.id ? " landed" : "")} />
                   : <span className="lc-top-card lc-empty">{l === 3 ? "随时能上" : "还没点"}</span>}
               </span>
-              {lock && !hidden.has(top?.card.id ?? -1) && <span className="lc-closed" style={{ "--under": shown.length + (under.length > shown.length ? 1 : 0) } as React.CSSProperties}><i className="lc-flames" aria-hidden="true"><i /><i /><i /><i /><i /></i>停售</span>}
+              {lock && !hidden.has(top?.card.id ?? -1) && <span className="lc-closed" style={{ "--under": shown.length + (under.length > shown.length ? 1 : 0) } as React.CSSProperties}>停售</span>}
             </button>
           );
         })}
@@ -310,9 +378,8 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
         {ups ? `已升级，${card!.k === "dish" ? "价格" : "折扣"} ×${2 ** ups}` : `加一张升级，${card!.k === "dish" ? "价格" : "折扣"} ×2`}</button>}
 
       <section className="lc-hand" style={{ "--cols": v.hand.length > 6 ? Math.ceil(v.hand.length / 2) : Math.max(5, v.hand.length) } as React.CSSProperties} data-testid="lc-hand" aria-label="我的手牌">
-        {hand.map((c, i) => <CardFace key={c.id} card={c} data-card={c.id} data-testid={"lc-card-" + c.id} aria-pressed={sel === c.id}
-          className={(cleaning && sorting ? (drop.has(c.id) ? "out" : "") : (sel === c.id ? "sel " : "") + (canPlay(v.table, c) || v.phase !== "TURN" ? "" : "no")) + (dealt.has(c.id) ? " deal" : "")}
-          style={dealt.has(c.id) ? { animationDelay: i * 45 + "ms" } : undefined} onClick={() => choose(c)} />)}
+        {hand.map((c) => <CardFace key={c.id} card={c} data-card={c.id} data-testid={"lc-card-" + c.id} aria-pressed={sel === c.id}
+          className={(cleaning && sorting ? (drop.has(c.id) ? "out" : "") : (sel === c.id ? "sel " : "") + (canPlay(v.table, c) || v.phase !== "TURN" ? "" : "no")) + (dealt.has(c.id) ? " deal" : "")} onClick={() => choose(c)} />)}
       </section>
 
       <footer className="lc-act">
@@ -323,7 +390,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
             {how !== "no" ? <>{armed ? "再点一下，确认" : how === "forced" ? "只能买单" : "我买单"}<small>{total === null ? "价格喊了才知道" : `付 €${total}`}</small></>
               : mine?.wc ? <>在厕所<small>不能买单</small></> : mine?.birthday ? <>寿星<small>不用买单</small></> : <>买单<small>还差 {Math.max(0, n - v.table.count)} 张牌</small></>}
           </button>
-          <button type="button" className="lc-btn big gold" data-testid="lc-play" disabled={!ready} onClick={playNow}>
+          <button type="button" className={"lc-btn big gold" + (ready ? " ready" : "")} data-testid="lc-play" disabled={!ready} onClick={playNow}>
             {!myTurn ? "还没轮到你" : !card ? how === "forced" ? "没有能出的牌" : "先选一张牌" : reason ? "这张出不了" : card.k === "burnt" && pickedCat === null ? "先选哪类停售"
               : <>{card.k === "dish" || card.k === "wine" ? "上菜" : "打出"}{raw !== null && <small>{add ? `账单 ${Math.max(0, raw)} → ${Math.max(0, raw + add)}` : "账单不变"}</small>}</>}
           </button>
@@ -331,7 +398,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
       </footer>
 
       {flights.map((f) => <FlyCard key={f.key} f={f} onDone={landedDone} />)}
-      {moment && <div className={"lc-moment m-" + moment.kind} key={moment.key} aria-hidden="true"><div className="lc-moment-card"><CardFace card={moment.card} x={moment.x} />{moment.kind === "upgrade" && <svg className="lc-cloche" viewBox="0 0 120 80"><path d="M8 66Q10 14 60 14t52 52z" fill="#d9dce0" stroke="#4a2a1c" strokeWidth="2.500" /><path d="M20 56q4-28 30-33" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" /><circle cx="60" cy="9" r="6" fill="#ffcf57" stroke="#4a2a1c" strokeWidth="2.500" /></svg>}</div><p><b>{moment.title}</b><span>{moment.sub}</span></p></div>}
+      {moment && <div className={"lc-moment m-" + moment.kind} key={moment.key} aria-hidden="true"><div className="lc-moment-card"><i className="lc-rays" /><CardFace card={moment.card} x={moment.x} />{moment.kind === "upgrade" && <svg className="lc-cloche" viewBox="0 0 120 80"><path d="M8 66Q10 14 60 14t52 52z" fill="#d9dce0" stroke="#4a2a1c" strokeWidth="2.500" /><path d="M20 56q4-28 30-33" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" /><circle cx="60" cy="9" r="6" fill="#ffcf57" stroke="#4a2a1c" strokeWidth="2.500" /></svg>}</div><p><b>{moment.title}</b><span>{moment.sub}</span></p></div>}
       {scene && v.bill && <BillScene v={v} me={me} name={name} deadline={snap.deadline} now={now} busy={busy} send={send} instant={!v.log.some((e) => e.t === "call" && e.seq > mountSeq.current)}
         onSort={() => setSorting(true)} onResult={() => setShowResult(true)} />}
       {v.phase === "TURN" && !v.table.count && <RoundCard key={v.round} v={v} name={name} skip={!v.log.some((e) => e.t === "round" && e.round === v.round && e.seq > mountSeq.current)} />}

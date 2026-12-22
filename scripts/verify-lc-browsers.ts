@@ -32,7 +32,7 @@ const audit = (p: Page) => p.evaluate(() => {
   for (const el of (scene ?? game).querySelectorAll<HTMLElement>(scene ? ".lc-choices button,.lc-receipt" : ".lc-hand .lc-card,.lc-act button,.lc-tools button,.lc-slip,.lc-p,.lc-top-card")) {
     if (el.closest(".lc-fly,.lc-moment")) continue;
     // 还在动的（发牌、出纸、开屏遮罩）等它停下再量
-    if (document.getAnimations().some((a) => { const t = (a.effect as KeyframeEffect | null)?.target; return a.playState === "running" && !!t && t.contains(el); })) continue;
+    if (document.getAnimations().some((a) => { const f = a.effect as KeyframeEffect | null, t = f?.target; return a.playState === "running" && !!t && !f!.pseudoElement && t.contains(el); })) continue;
     const r = el.getBoundingClientRect(), label = (el.textContent ?? "").slice(0, 14);
     if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) bad.push(`出屏 ${label} ${Math.round(r.top)}-${Math.round(r.bottom)}/${H}`);
     if (el.matches("button:not(:disabled)")) {

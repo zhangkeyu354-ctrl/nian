@@ -20,7 +20,7 @@ export function preloadArt() {
   if (loaded) return;
   loaded = true;
   const dishes = [0, 1, 2].flatMap((c) => DISH_PRICES.map((p) => artName({ k: "dish", c: c as Card["c"], p })));
-  for (const f of ["back", ...dishes, ...Object.values(FILE)]) new Image().src = `/assets/lc/${f}.webp`;
+  for (const f of ["back", "corner", "face-veg", "face-meat", "face-fish", "face-wine", "face-burnt", "face-coffee", "face-cake", "face-act", "face-pay", ...dishes, ...Object.values(FILE)]) new Image().src = `/assets/lc/${f}.webp`;
 }
 export const signed = (n: number) => (n < 0 ? "−" + -n : String(n));
 const priceOf = (c: Pick<Card, "k" | "p">) => (c.k === "dish" || c.k === "burnt" ? c.p! : c.k === "cake" ? CAKE_PRICE : null);
@@ -29,10 +29,11 @@ export const fullName = (c: Pick<Card, "k" | "c" | "p">) => { const p = priceOf(
 
 export function CardFace({ card, x = 1, className = "", ...rest }: { card: Pick<Card, "k" | "c" | "p">; x?: number; className?: string } & React.ButtonHTMLAttributes<HTMLButtonElement> & { [k: `data-${string}`]: unknown }) {
   const price = priceOf(card);
-  const cls = `lc-card t-${toneOf(card)} ${className}`;
+  const cls = `lc-card t-${toneOf(card)}${price === null ? "" : " priced"} ${className}`, digits = price === null ? "" : signed(price * x);
   const inner = (
     <>
-      {price !== null && <span className={"lc-price" + (price < 0 || card.k === "burnt" ? " off" : "")}>{signed(price * x)}</span>}
+      <i className="lc-line" />
+      {price !== null && <><i className="lc-arc" /><span className={"lc-price" + (price < 0 || card.k === "burnt" ? " off" : "") + (digits.length > 3 ? " long" : digits.length > 2 ? " wide" : "")}>{digits}<small>€</small></span></>}
       {x > 1 && <span className="lc-x">×{x}</span>}
       <Art card={card} />
       <span className="lc-name">{cardName(card)}</span>

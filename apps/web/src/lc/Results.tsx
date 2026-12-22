@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
 import type { Net } from "./LaCuenta.tsx";
+import { celebrate } from "./fx.ts";
 import { awards } from "./model.ts";
 import { lcSound } from "./sfx.ts";
 
@@ -9,7 +10,7 @@ export function Results({ net, snap, me, party, host }: { net: Net; snap: LCRoom
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const won = v.winners.includes(me);
-  useEffect(() => { lcSound("win"); }, []);
+  useEffect(() => { lcSound("win"); const t = setTimeout(() => celebrate(won), 260); return () => clearTimeout(t); }, []);
   const place = (i: number) => v.players.filter((p) => p.money > v.players[i].money).length + 1;
   return (
     <div className="lc-front lc-results" data-testid="lc-results">
@@ -24,6 +25,7 @@ export function Results({ net, snap, me, party, host }: { net: Net; snap: LCRoom
         ))}
       </ol>
       <ul className="lc-awards">{awards(v).map((a) => <li key={a.title}><b>{a.title}</b><span>{a.seats.map((i) => v.players[i].name).join("、")}</span><small>{a.note}</small></li>)}</ul>
+      {!party && <div className="lc-row lc-end-tools"><span className="lc-room-tools" /></div>}
       {msg && <p className="lc-error" role="alert">{msg}</p>}
       {!party && <div className="lc-foot">
         <a className="lc-btn" href="/">回大厅</a>

@@ -1,10 +1,11 @@
+// 只看结尾（破产、获胜）：LC_RUSH=1 LC_TEST_PACE=0.1，出牌不等演出
 // 买单：正常速度打几桌，把每段演出按时间截成一排小图，方便逐帧看。先 npm run build，再 npx tsx scripts/record-lc-motion.ts [秒数]
 import { chromium, type Page } from "playwright";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-const secs = Number(process.argv[2] ?? 55), port = Number(process.env.LC_PORT ?? 3477), base = `http://127.0.0.1:${port}`, out = process.env.LC_SHOTS ?? "output/lc-motion";
+const rush = !!process.env.LC_RUSH, secs = Number(process.argv[2] ?? 55), port = Number(process.env.LC_PORT ?? 3477), base = `http://127.0.0.1:${port}`, out = process.env.LC_SHOTS ?? "output/lc-motion";
 mkdirSync(out, { recursive: true });
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env: { ...process.env, PORT: String(port), WT_DISABLE: "1", LC_TEST_PACE: process.env.LC_TEST_PACE ?? "1", DBD_DATA_DIR: join(mkdtempSync(join(tmpdir(), "lc-")), "rooms") }, stdio: "ignore" });
 process.on("exit", () => server.kill());
@@ -31,12 +32,12 @@ async function table(k: number) {
       const q = (x: string) => document.querySelector<HTMLElement>(x), on = (t: string) => { const e = q(`[data-testid="${t}"]`) as HTMLButtonElement | null; return !!e && !e.disabled; };
       const state = q(".lc-bust") ? "bust" : q(".lc-stamp") ? "stamp" : q(".lc-receipt.torn") ? "tear" : q(".lc-scene") ? "scene" + document.querySelectorAll(".lc-paper-roll .tip").length : q(".lc-moment")?.className.replace("lc-moment ", "") ?? (q(".lc-round-card") ? "round" : q(".lc-fly") ? "fly" : "");
       const cards = [...document.querySelectorAll<HTMLElement>(".lc-hand .lc-card:not(.no)")];
-      const act = ["lc-see-result", "lc-tip", "lc-pay-split", "lc-pay-half", "lc-next", "lc-pay-all", "lc-sort", "lc-cleanup"].find(on) ?? (q(".pal") ? ".pal" : q(".my-turn") && !q(".lc-scene") ? (cards.length ? `[data-card="${cards.at(-1)!.dataset.card}"]` : "lc-call") : "");
+      const act = (["lc-see-result", "lc-tip", "lc-pay-split", "lc-pay-half", "lc-next", "lc-pay-all", "lc-sort", "lc-cleanup"].find(on) ?? (q(".pal") ? ".pal" : q(".my-turn") && !q(".lc-scene") ? (cards.length ? `[data-card="${cards.at(-1)!.dataset.card}"]` : "lc-call") : ""));
       return { state, act, now: Date.now() };
     }).catch(() => null);
     if (!s) continue;
     if (s.state !== last) { marks.push({ t: s.now, s: s.state }); last = s.state; }
-    if (s.act && s.now - acted > 1700 && !/^m-|round/.test(s.state)) {
+    if (s.act && s.now - acted > (rush ? 150 : 1700) && (rush || !/^m-|round/.test(s.state))) {
       acted = s.now;
       const click = (x: string) => p.locator(x).first().click({ timeout: 800 }).catch(() => {});
       if (s.act.startsWith("[data-card")) { await click(s.act); if (await p.locator(".lc-lane.pick").count()) await click(".lc-lane.pick"); if (await p.locator(".lc-up").count()) await click(".lc-up"); await click('[data-testid="lc-play"]'); }
@@ -45,7 +46,8 @@ async function table(k: number) {
     }
     await wait(25);
   }
-  await wait(1200);
+  if (await tid("lc-results").count()) marks.push({ t: Date.now(), s: "results" });
+  await wait(2800);
   await cdp.send("Page.stopScreencast").catch(() => {});
   writeFileSync(join(dir, "index.json"), JSON.stringify({ frames, marks }));
   console.log("桌", k, frames.length, "帧", [...new Set(marks.map((m) => m.s))].join(" "));

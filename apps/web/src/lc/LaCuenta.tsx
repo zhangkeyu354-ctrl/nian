@@ -6,6 +6,7 @@ import { getNickname } from "../nickname.ts";
 import { MAX_PLAYERS, MIN_PLAYERS, startMoney, type LCRules } from "../../../../packages/la-cuenta/src/index.ts";
 import type { LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
 import { CardFace, preloadArt } from "./cards.tsx";
+import { mountFx } from "./fx.ts";
 import { createLCRoom, useLCRoom } from "./lc-net.ts";
 import { RuleSwitches } from "./RuleSwitches.tsx";
 import { RulesSheet } from "./Rules.tsx";
@@ -67,6 +68,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
         ) : !snap.mySeat ? <Join net={net} snap={snap} />
           : playing ? <Table key={snap.match} net={net} snap={snap} party={!!token} host={host} />
           : <Lobby net={net} snap={snap} party={!!token} />}
+        <canvas className="lc-fx" ref={mountFx} aria-hidden="true" />
         <div className="lc-emotes" aria-live="polite">
           {net.emotes.map((e) => <div key={e.at + e.name}><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
