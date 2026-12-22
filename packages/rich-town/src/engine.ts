@@ -3,16 +3,16 @@ import { MAPS, STREETS, TILES, type GameMap, type TileId } from "./map.ts";
 import { BIG, BIGS, CARD, CARDS, CHANCES, COMPANIES, FATES, GOALS, GOD, GODS, HORSES, HORSE_NAMES, MAGICS, MINIS, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLES, TASKS, type BigType, type CardId, type Fx, type GodId, type MiniId, type NewsId, type NpcId, type PetId, type RoleId } from "./content.ts";
 
 export const RULES = {
-  cash: 10000, pt: 60, dealCards: 2, hand: 7,
+  cash: 10000, pt: 60, /** 开局每人一样的小道具，照《大富翁4》：路障、地雷、定时炸弹、机器娃娃、遥控骰子各一个；其他的都要买或者挣 */ start: ["remote", "block", "mine", "bomb", "doll"] as CardId[], hand: 9, /** 魔术师每隔几轮变出一张道具 */ trick: 6,
   wage: { big: 1000, mid: 800, small: 600 }, /** 营业额：每次到银行，每块地按地价收 13%，每多一层再加 5%；走近路打折（折扣写在地图里） */ trade: 0.13, tradeUp: 0.05, tradeCap: 4500, /** 最后一名每次到银行多领的补助 */ aid: 500, aidPt: 25,
   curve: [0.3, 0.7, 1.2, 1.7, 2.2, 2.7], maxLevel: 5, /** 走到自己的地，一次最多盖几层 */ buildMax: 3, upCost: 0.32, rentCap: 4000, raise: 1.5,
-  allPrize: [34, 28, 23, 18], duelPrize: [32, 18], miniCapPt: 15, betPrize: 10,
+  /** 小游戏发点券，按长短分三档。道具大多 25 到 50 点券：赢一场大约够买一件，垫底只有零头 */ miniAll: [[40, 24, 14, 8], [50, 30, 18, 8], [60, 36, 22, 8]], miniDuel: [[32, 8], [40, 10], [50, 10]], miniCapPt: 10, betPrize: 10,
   god: 3, interest: 0.05, feeFromDeposit: 0.1, loanMax: 4000, loanRate: 0.1, sellBack: 0.7, relief: 3000,
   dest: { cash: 500, pt: 20 }, stock: { start: 100, float: 100, maxEach: 50, dividend: 0.35, min: 40, max: 250 },
   lotto: { price: 200, seed: 1000, every: 5, numbers: 10 }, bombSteps: 15, bail: 30,
   /** 连锁店：全图开几间，每间就收多少 */ chain: [0, 280, 500, 720, 920, 1100, 1250], /** 抵押：拿几成，赎回多付一成，几轮没赎就归银行 */ mortgage: 0.5, redeem: 0.55, mortRounds: 6,
   metro: 200, task: 1, poolTake: { rate: 0.4, max: 1500 }, black: { rate: 0.5, fake: 0.25 }, friendLoan: { max: 2000, rounds: 5, rates: [0.1, 0.2] },
-  grand: { every: 8, max: 2000, split: [0.5, 0.3, 0.2] }, mayorEvery: 6, bountyLead: 600, bountyCard: 500, goal: 1000, award: 200, guess: 300, last: { cash: 800, pt: 30 }, endRent: 1.2, endRounds: 3,
+  grand: { every: 8, max: 1500, split: [0.45, 0.33, 0.22] }, mayorEvery: 6, bountyLead: 600, bountyCard: 500, goal: 1000, award: 200, guess: 300, last: { cash: 800, pt: 30 }, endRent: 1.2, endRounds: 3,
   duelPt: 20, duelCash: 500, target: 27000, knockMax: 40, /** 破产局后段每轮的生活费，一轮比一轮多，保证打得完 */ living: { from: 12, step: 150 }, fund: { in: 500, out: 900, back: 250 },
 };
 /** 标准局轮数，按人数。 */
@@ -214,8 +214,7 @@ export function create(n: number, seed: number, opt: { rounds?: number; map?: nu
   };
   const goals = some(s, GOALS, n), roles = some(s, ROLES, n);
   for (let p = 0; p < n; p++) {
-    const P = s.players[p]; P.goal = goals[p].id; if (mode.roles) P.role = opt.roles?.[p] ?? roles[p].id;
-    for (let i = 0; i < RULES.dealCards + (P.role === "magic" ? 1 : 0); i++) addCard(s, p);
+    const P = s.players[p]; P.goal = goals[p].id; if (mode.roles) P.role = opt.roles?.[p] ?? roles[p].id; P.cards = [...RULES.start];
   }
   scatter(s, 3); newDest(s); spawnGod(s); spawnGod(s); spawnPet(s); spawnNpc(s); s.chests = [spot(s), spot(s)]; s.todo = [{ t: "turn" }]; run(s); return s;
 }
@@ -280,7 +279,7 @@ function endTurn(s: State) {
     else if (s.dry >= 3) { s.dry = 0; startMini(s, "all"); }
   }
   s.round++; s.got = 0;
-  if (last || (s.mode.goal && standing(s, ranks(s)[0]) >= RULES.target * (s.mode.team ? 2 : 1))) finish(s); else ev(s, "round", { n: s.round + 1, text: `第 ${s.round + 1} 轮${s.round === s.rounds - RULES.endRounds ? "，最后三轮：租金加两成，目的地奖励翻倍" : ""}` });
+  if (last || (s.mode.goal && standing(s, ranks(s)[0]) >= RULES.target * (s.mode.team ? 2 : 1))) finish(s); else ev(s, "round", { n: s.round + 1, text: `第 ${s.round + 1} 轮${s.round === s.rounds - RULES.endRounds ? "，最后三轮：租金加两成，目的地奖励翻倍" : ""}` }); if (s.round % RULES.trick === 0) s.players.forEach((P, p) => { if (P.role === "magic") addCard(s, p); });
 }
 /** 怪人每轮走 1 到 3 步。 */
 function wander(s: State) { for (const [t, id] of Object.entries(s.npcs)) { let x = t; for (let k = 1 + Math.floor(rnd(s) * 3); k > 0; k--) x = pick(s, TILES[x].next); if (empty(s).includes(x)) { delete s.npcs[t]; s.npcs[x] = id; } } }
@@ -584,11 +583,14 @@ function act(s: State, by: number, x: Action, d: Pend): string | null {
   }
   return "没有这个操作";
 }
+/** 这个小游戏各名次拿多少点券 */
+export const miniPay = (id: MiniId, all: boolean) => (all ? RULES.miniAll : RULES.miniDuel)[MINIS.find((m) => m.id === id)!.size - 1];
 function miniEnd(s: State, d: Extract<Pend, { k: "mini" }>) {
+  const pay4 = miniPay(d.game, true), pay2 = miniPay(d.game, false);
   const o = [...d.who].sort((a, b) => d.got[b] - d.got[a]), pr: Record<number, number> = {}, cash: Record<number, number> = {}, tie = d.got[o[0]] === d.got[o[1]]; let note = "";
   if (d.game === "sealed") { const w = o[0]; o.forEach((q) => (pr[q] = 12)); if (d.got[w] > 0) { pr[w] = -d.got[w]; note = `P${w} 花 ${d.got[w]} 点券拿走${CARD[d.prize!].name}`; } }
-  else if (d.all && d.who.length > 2) o.forEach((q) => { const r = o.filter((z) => d.got[z] > d.got[q]).length; pr[q] = r < 3 && r < d.who.length - 1 ? RULES.allPrize[r] : RULES.allPrize[3]; });
-  else o.forEach((q, i) => (pr[q] = tie ? 26 : RULES.duelPrize[i]));
+  else if (d.all && d.who.length > 2) o.forEach((q) => { const r = o.filter((z) => d.got[z] > d.got[q]).length; pr[q] = r < 3 && r < d.who.length - 1 ? pay4[r] : pay4[3]; });
+  else o.forEach((q, i) => (pr[q] = tie ? (pay2[0] + pay2[1]) / 2 : pay2[i]));
   for (const q of o) { s.players[q].pt += pr[q]; stat(s.players[q], "ptMini", pr[q]); } if (d.game === "sealed" && d.got[o[0]] > 0) addCard(s, o[0], d.prize);
   if (!tie) { stat(s.players[o[0]], "miniWin"); for (const [q, b] of Object.entries(d.bets)) if (b === o[0]) { pr[+q] = RULES.betPrize; s.players[+q].pt += RULES.betPrize; } }
   if (d.grand) o.slice(0, 3).forEach((q, i) => { cash[q] = round10(d.grand! * RULES.grand.split[i]); gain(s, q, cash[q], "grand"); });

@@ -108,7 +108,7 @@ export const POLICIES: { id: string; name: string; text: string }[] = [
 export type RoleId = "land" | "bank" | "thief" | "luck" | "eng" | "shop" | "magic" | "walk";
 export const ROLES: { id: RoleId; name: string; text: string }[] = [
   { id: "land", name: "地产商", text: "买地便宜一成" }, { id: "bank", name: "金融家", text: "存款利息翻倍，卖股票不收手续费" }, { id: "thief", name: "小偷", text: "路过别人时顺走 6 点券" }, { id: "luck", name: "幸运儿", text: "命运和霉神扣的钱减半" },
-  { id: "eng", name: "工程师", text: "加盖便宜一成五" }, { id: "shop", name: "商人", text: "百货和黑市的道具打八五折" }, { id: "magic", name: "魔术师", text: "多带 2 张道具，开局多 1 张" }, { id: "walk", name: "旅行家", text: "目的地奖励多一半" },
+  { id: "eng", name: "工程师", text: "加盖便宜一成五" }, { id: "shop", name: "商人", text: "百货和黑市的道具打八五折" }, { id: "magic", name: "魔术师", text: "能多带 2 张道具，每 6 轮变出 1 张" }, { id: "walk", name: "旅行家", text: "目的地奖励多一半" },
 ];
 export const ROLE = Object.fromEntries(ROLES.map((g) => [g.id, g])) as Record<RoleId, (typeof ROLES)[number]>;
 /** 赛马：每局打乱顺序。chance 加起来是 100，pay 是押 1 赔几。 */
@@ -173,8 +173,9 @@ export const BIG = Object.fromEntries(BIGS.map((b) => [b.id, b])) as Record<BigT
 export type MiniId = "color" | "draw" | "clock" | "odd" | "order" | "count" | "lights" | "stack" | "stopgo" | "unique" | "boxes" | "tomb"
   | "coins" | "mole" | "balloon" | "dodge" | "pairs" | "needle" | "gun" | "shade" | "wire" | "gone" | "code" | "betray" | "minor" | "pass" | "kick" | "rps" | "sealed" | "chest" | "liar" | "curl" | "tug";
 /** mind：比选择，分数由大家的选择一起算。all / duel：能不能用在全员赛、决斗。 */
-export interface MiniDef { id: MiniId; name: string; text: string; mind?: boolean; duel: boolean; all: boolean }
-const mini = (id: MiniId, name: string, text: string, o: { mind?: boolean; duel?: boolean; all?: boolean } = {}): MiniDef => ({ id, name, text, mind: o.mind, duel: o.duel ?? true, all: o.all ?? true });
+export interface MiniDef { id: MiniId; name: string; text: string; mind?: boolean; duel: boolean; all: boolean; /** 奖金档：1 几秒见分晓，2 一般，3 时间长、更看本事 */ size: 1 | 2 | 3 }
+const SIZE: Partial<Record<MiniId, 1 | 3>> = { color: 1, draw: 1, clock: 1, odd: 1, count: 1, unique: 1, boxes: 1, minor: 1, betray: 1, rps: 1, stack: 3, coins: 3, mole: 3, dodge: 3, pairs: 3, code: 3, pass: 3, liar: 3, chest: 3 };
+const mini = (id: MiniId, name: string, text: string, o: { mind?: boolean; duel?: boolean; all?: boolean } = {}): MiniDef => ({ id, name, text, mind: o.mind, duel: o.duel ?? true, all: o.all ?? true, size: SIZE[id] ?? 2 });
 export const MINIS: MiniDef[] = [
   mini("color", "红色警报", "只有出现红色圆形才点，点错加时间"), mini("draw", "西部决斗", "听到开枪信号才点，抢跑算输"), mini("clock", "掐表", "数字会消失，心里数到 5 秒按停"),
   mini("odd", "找不同", "从一堆字里找出不一样的那个"), mini("order", "数字猎人", "按 1 到 9 的顺序点完"), mini("count", "数金币", "金币闪一下，猜有几枚"),

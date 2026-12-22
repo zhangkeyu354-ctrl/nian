@@ -72,3 +72,8 @@ describe("整局", () => {
   it("组队、抢先达标、破产出局、角色技能都能打完", () => { for (let n = 2; n <= 8; n++) for (let seed = 1; seed <= 5; seed++) { play(n, seed, { mode: { team: true, roles: true } }); play(n, seed, { map: 1, mode: { goal: true } }); const k = play(n, seed, { mode: { knock: true, roles: true } }); expect(alive(k).length === 1 || k.round === k.rounds).toBe(true); } });
   it("状态能存成文字再接着玩，结果一样", () => { const a = create(4, 9); const b: State = JSON.parse(JSON.stringify(a)); const x = { a: "roll", dice: 2 }; apply(a, a.cur, x); apply(b, b.cur, x); expect(JSON.stringify(a)).toBe(JSON.stringify(b)); });
 });
+
+describe("开局", () => {
+  it("每人一样的五件小道具，没有别的；魔术师也一样", () => { const s = create(4, 9, { mode: { roles: true }, roles: ["magic", "land", "bank", "thief"] }); for (const P of s.players) expect(P.cards).toEqual(RULES.start); });
+  it("小游戏第一名够买一件普通道具，垫底不够", () => { const mid = CARDS.map((c) => c.cost).sort((a, b) => a - b)[Math.floor(CARDS.length / 2)], low = Math.min(...CARDS.map((c) => c.cost)); expect(RULES.miniAll[1][0]).toBeGreaterThanOrEqual(mid); for (const l of [...RULES.miniAll, ...RULES.miniDuel]) expect(l.at(-1)!).toBeLessThan(low); });
+});
