@@ -75,7 +75,7 @@ function momentOf(e: Extract<LCEvent, { t: "play" }>, who: string): Omit<Moment,
   if (c.k === "wine") return null;
   if (c.k === "burnt") return { ...base, title: `${CAT_NAME[e.cat!]}烧焦了`, sub: `这顿不能再点${CAT_NAME[e.cat!]}${e.amount ? `，账单 ${signed(e.amount)}` : ""}` };
   const text = {
-    reverse: ["反方向出牌", "这顿都按新方向来"], wc: [`${who}去厕所了`, "下次轮到之前，谁也找不到他付钱"],
+    reverse: ["反方向出牌", "这顿都按新方向来"], wc: [`${who}去厕所了`, `下次轮到之前，谁也不能找${who}付钱`],
     coffee: ["上咖啡了", "接下来只能出咖啡或上厕所"], cake: [`${who}今天过生日`, "这顿不用出牌，也不用付钱"],
   }[c.k as "wc"];
   return text ? { ...base, title: text[0], sub: text[1] } : null;
@@ -143,8 +143,11 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
       else after(wait, () => {
         const item = { ...m, key: e.seq };
         lcSound(SOUND[m.kind] ?? "slide");
-        if (phase.current !== "TURN") return;
-        setMoment((cur) => { if (cur) { queue.current.push(item); return cur; } return item; });
+        // 烧焦了：先让火苗在那一摞上窜完，再出横幅，不然横幅正好盖住火
+        after(m.kind === "burnt" && !still ? 700 : 0, () => {
+          if (phase.current !== "TURN") return;
+          setMoment((cur) => { if (cur) { queue.current.push(item); return cur; } return item; });
+        });
       });
       if (e.seat === me) tapBox.current = null;
     }
@@ -296,7 +299,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
                 {top ? <CardFace key={top.card.id} card={top.card} x={top.x} className={"lc-top-card" + (hidden.has(top.card.id) ? " waiting" : "") + (landed === top.card.id ? " landed" : "")} />
                   : <span className="lc-top-card lc-empty">{l === 3 ? "随时能上" : "还没点"}</span>}
               </span>
-              {lock && !hidden.has(top?.card.id ?? -1) && <span className="lc-closed"><i className="lc-flames" aria-hidden="true"><i /><i /><i /><i /><i /></i>停售</span>}
+              {lock && !hidden.has(top?.card.id ?? -1) && <span className="lc-closed" style={{ "--under": shown.length + (under.length > shown.length ? 1 : 0) } as React.CSSProperties}><i className="lc-flames" aria-hidden="true"><i /><i /><i /><i /><i /></i>停售</span>}
             </button>
           );
         })}
@@ -345,7 +348,7 @@ function RoundCard({ v, name, skip }: { v: LCRoomSnapshot["view"] & object; name
   const start = v.log.find((e): e is Extract<LCEvent, { t: "round" }> => e.t === "round" && e.round === v.round);
   const redeal = v.log.some((e) => e.t === "redeal" && start && e.seq > start.seq);
   if (skip || !start) return null;
-  return <div className="lc-round-card" aria-hidden="true"><b>第 {v.round} 家店</b><span>{name(start.seat)}先点{redeal ? "，刚换了一手牌" : ""}</span></div>;
+  return <div className="lc-round-card" aria-hidden="true"><span className="lc-backs"><i /><i /><i /></span><b>第 {v.round} 家店</b><span>{name(start.seat)}先点{redeal ? "，刚换了一手牌" : ""}</span></div>;
 }
 
 type Send = (c: Body) => Promise<void>;

@@ -5,7 +5,7 @@ import { toast, useRoomErrorToast } from "../feel/index.ts";
 import { getNickname } from "../nickname.ts";
 import { MAX_PLAYERS, MIN_PLAYERS, startMoney, type LCRules } from "../../../../packages/la-cuenta/src/index.ts";
 import type { LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
-import { CardFace } from "./cards.tsx";
+import { CardFace, preloadArt } from "./cards.tsx";
 import { createLCRoom, useLCRoom } from "./lc-net.ts";
 import { RuleSwitches } from "./RuleSwitches.tsx";
 import { RulesSheet } from "./Rules.tsx";
@@ -47,6 +47,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
     window.addEventListener("resize", fit);
     return () => { clearInterval(t); window.removeEventListener("resize", fit); };
   });
+  useEffect(preloadArt, []);
   useRoomErrorToast(net.error);
   const { snap } = net;
   if (net.error && !snap) return <div className="lc-world lc-center">{net.error}<a className="lc-btn" href="/">回大厅</a></div>;
