@@ -7,6 +7,11 @@ import { frameOf } from "./stage/frame.ts";
 import { TOP } from "./stage/house.ts";
 import { BLU, BRN, E, FONT, GRN, GRY, INK, L, O, ORG, PAPER, PNK, PUR, R, RED, S, SKIN, SKY, TEA, YEL, c, dot, fill, ink, ln, mv, seed, sh, text, use, wob, line, type Pt } from "./stage/pen.ts";
 type X = CanvasRenderingContext2D;
+/** 自己是哪个人物；联机时按座位来。 */
+export const self = { p: 0 };
+/** 小游戏用的随机数。联机时大家用同一个种子，题目才公平。 */
+export const dice = { f: Math.random as () => number };
+export const seeded = (n: number) => { let a = n >>> 0 || 1; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const F = { s: 0 as const }, sm = (p: Pt[], col: string, w = 5) => sh(S(p), col, w, F), po = (p: Pt[], col: string, w = 5) => sh(L(...p), col, w, F);
 const HORSE = ["#ffc52e", "#ff9440", "#5d6275", "#c98a55", "#fffcf3"];
 const art: Record<string, () => void> = {

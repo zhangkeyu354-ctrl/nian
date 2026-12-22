@@ -3,7 +3,7 @@ import {mkdirSync,readdirSync,readFileSync,renameSync,rmSync,writeFileSync} from
 import {join} from "node:path";
 import type {Server,Socket} from "socket.io";
 import {MAPS,apply,autoTable,botAct,botMini,checkMini,cleanAction,create,diff,isTable,mindScores,openTable,peekTable,playTable,tableScores,tableWaits,tickTable,tombFall,viewFor,waiting,worstMini,type Action,type Ev,type Pend,type State,type Table} from "../../../packages/rich-town/src/index.ts";
-import {RICH_EVENTS as E,type RichAction,type RichFull,type RichSettings,type RichSnapshot,type RichStep} from "../../../packages/shared/src/rich-town-protocol.ts";
+import {RICH_EVENTS as E,RICH_LIMIT,type RichAction,type RichFull,type RichSettings,type RichSnapshot,type RichStep} from "../../../packages/shared/src/rich-town-protocol.ts";
 import {onEngineClose} from "./engine-close.ts";
 import {partyOwnsRoom,partyOwnsSeat,tokenRoomLifecycle} from "./token-room-lifecycle.ts";
 import {richTownParty} from "./party-adapters/rt.ts";
@@ -13,7 +13,7 @@ const MAX=8;
 type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null;bot?:true}
 type Saved={schema:1;code:string;version:number;gameEpoch:number;rev:number;party:boolean;hostId?:string;players:Seat[];settings:RichSettings;state:State|null;table:Table|null;seq:Record<string,number>;updatedAt:number}
 /** 各种等待，毫秒。站长要改节奏只改这里。 */
-export const RICH_PACE={bot:450,offline:12_000,act:90_000,choose:60_000,mini:100_000,table:25_000,idle:6_000,lag:20_000,show:2_300};
+export const RICH_PACE={bot:450,...RICH_LIMIT,offline:12_000,lag:20_000,show:2_300,intro:5_000};
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern=/^[A-HJ-NP-Z2-9]{4}$/;
 function ensure(v:unknown,why:string):asserts v{if(!v)throw Error(why)}
@@ -24,7 +24,7 @@ const pendKey=(s:State)=>JSON.stringify([s.round,s.idx,s.pend],(k,v)=>k==="got"|
 type Mini=Extract<Pend,{k:"mini"}>;
 export class RichRoom{
  connections=new Map<string,number>();
- onStep:(before:State,after:State,ev:Ev[])=>void=()=>{};onTable=()=>{};onSeats=()=>{};
+ onStep:(before:State,after:State,ev:Ev[],quiet:boolean)=>void=()=>{};onTable=()=>{};onSeats=()=>{};
  /** 每台设备播到第几步了；都播完才开始计时、才轮到电脑走 */
  private acks=new Map<string,number>();
  private stepAt=Date.now();private readyAt=0;private openAt=0;private dirty=false;private saved=0;
@@ -97,7 +97,7 @@ export class RichRoom{
    settings:f.settings,playing:!!f.state,over:!!f.state?.over,...(me?{nextSeq:f.seq[me.id]!+1}:{})}
  }
  full(seat:number):RichFull|null{const f=this.file;return f.state?{epoch:f.gameEpoch,rev:f.rev,view:viewFor(f.state,seat),table:this.peek(seat)}:null}
- peek(seat:number){return this.file.table?peekTable(this.file.table,seat,Date.now()):null}
+ peek(seat:number){const t=this.file.table,now=Date.now();return t?{...peekTable(t,seat,now),...(t.notes.length||now>=this.tableAt?{}:{wait:this.tableAt-now})}:null}
  action(p:Seat,seq:unknown,epoch:unknown,raw:RichAction){
   ensure(Number.isSafeInteger(seq)&&(seq as number)>0,"操作序号无效");
   const last=this.file.seq[p.id]!;
@@ -155,7 +155,7 @@ export class RichRoom{
   if(e){f.state=before;return e}
   const s=f.state!,turned=pendKey(before)!==pendKey(s)||(s.ev.length>0&&!SIDE.has(x.a));
   if(s.pend?.k!=="mini")f.table=null;
-  f.rev++;f.version++;f.updatedAt=Date.now();this.dirty=true;this.onStep(before,s,s.ev);
+  f.rev++;f.version++;f.updatedAt=Date.now();this.dirty=true;this.onStep(before,s,s.ev,!turned&&(!s.ev.length||SIDE.has(x.a)));
   if(turned){this.stepAt=Date.now();this.readyAt=0;this.openAt=0;this.shown=0;this.picks={};this.pendRev=f.rev}
   if(s.over){this.save();this.onSeats()}else if(Date.now()-this.saved>2000)this.save();
   return null
@@ -212,7 +212,7 @@ export class RichRoom{
  /* ---------- 小游戏 ---------- */
  private tickMini(d:Mini,now:number){
   const f=this.file,s=f.state!;
-  if(!this.openAt){this.openAt=now;if(isTable(d.game)){f.table=openTable(d.game,d.who,now+2500);this.tableAt=now+2500;this.onTable()}}
+  if(!this.openAt){this.openAt=now;if(isTable(d.game)){f.table=openTable(d.game,d.who,now+RICH_PACE.intro);this.tableAt=now+RICH_PACE.intro;this.onTable()}}
   // 没参加的人猜输赢：电脑马上猜，真人等到比赛结束
   for(const seat of waiting(s))if(!d.who.includes(seat)&&this.auto(f.players[seat]!,this.openAt,RICH_PACE.choose/3,now)){this.step(seat,botAct(s,seat));if(f.state!.pend?.k!=="mini")return}
   const t=f.table;
@@ -297,11 +297,11 @@ export function attachRichTown(io:Server,dir:string,opts:{idleMs:number;maxRooms
  const socketsOf=(r:RichRoom)=>[...io.sockets.adapter.rooms.get(channel(r.code))??[]].flatMap(id=>io.sockets.sockets.get(id)??[]);
  const seatOf=(r:RichRoom,s:Socket)=>{const p=credential(r,s.data.rtToken);return p?r.file.players.indexOf(p):-1};
  const wire=(r:RichRoom)=>{
-  r.onStep=(before,after,ev)=>{
+  r.onStep=(before,after,ev,quiet)=>{
    const seats=new Map<number,RichStep>();
    for(const s of socketsOf(r)){
     const seat=seatOf(r,s);let m=seats.get(seat);
-    if(!m)seats.set(seat,m={code:r.code,epoch:r.file.gameEpoch,base:r.file.rev-1,rev:r.file.rev,ev,patch:diff(viewFor(before,seat),viewFor(after,seat))});
+    if(!m)seats.set(seat,m={code:r.code,epoch:r.file.gameEpoch,base:r.file.rev-1,rev:r.file.rev,ev,...(quiet?{quiet}:{}),patch:diff(viewFor(before,seat),viewFor(after,seat))});
     s.emit(E.step,m)
    }
   };

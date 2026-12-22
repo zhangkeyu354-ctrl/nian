@@ -21,7 +21,7 @@ export interface Table {
   /** 少数派：三道题 */ ask?: number[]; /** 石头剪刀布：放过的话 */ say?: Record<number, number> | null;
   /** 开箱：每个箱子里是什么（没开的对玩家是空的）、谁停了 */ box?: (number | null)[]; seen?: boolean[]; stop?: Record<number, 0 | 1 | 2>;
   /** 吹牛：每人几颗、点数（别人的看不到）、现在报到几个几、谁报的 */ dice?: Record<number, number>; hand?: Record<number, number[]>; bid?: { n: number; f: number; by: number };
-  /** 炸弹：谁拿着、从什么时候拿的、什么时候炸 */ since?: number; fuse?: number; hold?: number; /** 拔河：绳子往第一个人那边是正的 */ rope?: number; end?: number; cool?: Record<number, number>;
+  /** 炸弹：谁拿着、从什么时候拿的、什么时候炸 */ since?: number; fuse?: number; hold?: number; /** 拔河：绳子往第一个人那边是正的 */ rope?: number; end?: number; cool?: Record<number, number>; /** 还有多久开始，只在开场那几秒有 */ wait?: number;
 }
 const R = Math.random, ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), shuffle = <X>(l: X[]) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = ri(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const have = (t: Table, f: number, l = t.seats) => l.reduce((a, p) => a + t.hand![p].filter((x) => x === f).length, 0);

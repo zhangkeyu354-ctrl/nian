@@ -1,11 +1,11 @@
 // 第二批 21 款小游戏的单机试玩实现。返回分数，越大越好；和别人直接交手的几款会把对手的分数写进 c.out。
 import { pt, rect, view } from "./turn.ts";
-import { BLU, BOX, E, GRN, INK, L, O, PAPER, RED, SKY, YEL, ink, pen, pic, sh, shout, spr, tone, word } from "./doodle.ts";
+import { BLU, BOX, E, GRN, INK, L, O, PAPER, RED, SKY, YEL, dice as luck, ink, pen, pic, self, sh, shout, spr, tone, word } from "./doodle.ts";
 import { snd } from "./sound.ts";
 import { mindScores, type MiniId } from "../src/index.ts";
 export interface Ctx { /** 对手的名字和编号 */ foes: { p: number; name: string }[]; pt: number; prize: string; /** 奖品的卡面 */ card: string; out: Record<number, number> }
 type Fn = (a: HTMLElement, c: Ctx) => Promise<number>;
-const R = Math.random, ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const R = () => luck.f(), ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const g = () => (R() + R() + R()) / 3, shuffle = <X>(l: X[]) => l.map((x) => [R(), x] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]), clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const W = 640, H = 600;
 /** 画布小游戏的外壳：每帧调用 f，返回 true 就结束。 */
@@ -17,11 +17,11 @@ export function stage(a: HTMLElement, f: (x: CanvasRenderingContext2D, dt: numbe
     const loop = (t: number) => { if (!a.isConnected) return; const dt = Math.min(40, t - last); last = t; x.clearRect(0, top, W, h); if (f(x, dt, t - t0)) { a.onpointermove = a.onpointerdown = a.onpointerup = a.onpointercancel = null; ok(); } else requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   });
 }
-const NOF = { s: 0 as const }, face = (p: number, h = 52) => pic(`head:${p}`, h, "margin:0 5px");
+export const NOF = { s: 0 as const }, face = (p: number, h = 52) => pic(`head:${p}`, h, "margin:0 5px");
 export const ground = (x: CanvasRenderingContext2D, y: number) => pen(x, 9, () => ink(O([4, y], [636, y]), 6));
 /** 一组按钮，点了哪个返回它的序号。 */
-const ask = (a: HTMLElement, top: string, l: string[], cols = 2, size = 18) => new Promise<number>((ok) => { a.innerHTML = `<div style="width:100%">${top ? `<div style="padding:10px 12px 0">${top}</div>` : ""}<div class="grid" style="grid-template-columns:repeat(${cols},1fr)">${l.map((x, i) => `<button data-i="${i}" style="font-size:${size}px">${x}</button>`).join("")}</div></div>`; a.onclick = (e) => { const i = (e.target as HTMLElement).closest<HTMLElement>("[data-i]")?.dataset.i; if (i !== undefined) { a.onclick = null; snd("tap"); ok(+i); } }; });
-const big = (t: string, s = "") => `<div style="padding:10px">${shout(t, /轰|砰|错|不对|丢|扑出|输/.test(t) ? "#ff8072" : YEL, 46)}<div style="font-size:18px;margin-top:4px">${s}</div></div>`;
+export const ask = (a: HTMLElement, top: string, l: string[], cols = 2, size = 18) => new Promise<number>((ok) => { a.innerHTML = `<div style="width:100%">${top ? `<div style="padding:10px 12px 0">${top}</div>` : ""}<div class="grid" style="grid-template-columns:repeat(${cols},1fr)">${l.map((x, i) => `<button data-i="${i}" style="font-size:${size}px">${x}</button>`).join("")}</div></div>`; a.onclick = (e) => { const i = (e.target as HTMLElement).closest<HTMLElement>("[data-i]")?.dataset.i; if (i !== undefined) { a.onclick = null; snd("tap"); ok(+i); } }; });
+export const big = (t: string, s = "") => `<div style="padding:10px">${shout(t, /轰|砰|错|不对|丢|扑出|输/.test(t) ? "#ff8072" : YEL, 46)}<div style="font-size:18px;margin-top:4px">${s}</div></div>`;
 const say = async (a: HTMLElement, t: string, s = "", ms = 1100) => { snd(/轰|砰/.test(t) ? "boom" : /错|不对|丢|扑出|^输|背叛/.test(t) ? "no" : /平|个/.test(t) ? "pop" : "yes"); a.innerHTML = big(t, s); await wait(ms); };
 
 const coins: Fn = async (a) => {
@@ -50,7 +50,7 @@ const dodge: Fn = async (a) => {
   await stage(a, (x, dt, t) => {
     if (t > next) { next = t + Math.max(95, 420 - t / 45); l.push({ x: R() < 0.3 ? px : ri(20, 620), y: 145, v: 0.19 + t / 60000 + R() * 0.1, r: ri(14, 27), d: (R() - 0.5) * 0.12 }); }
     for (const o of [...l]) { o.y += o.v * dt; o.x += o.d * dt; if (Math.hypot(o.x - px, o.y - 540) < o.r + 20) { end = t; snd("boom"); } if (o.y > 640) l.splice(l.indexOf(o), 1); }
-    ground(x, 574); if (Math.abs(px - was) > 0.6) walk = t + 140; was = px; spr(x, `char:0:${t < walk ? (Math.floor(t / 110) % 2 ? "l" : "r") : "a"}`, px, 574, 0.8); for (const o of l) spr(x, "rock", o.x, o.y + o.r * 0.78, o.r / 42); word(x, `${(t / 1000).toFixed(1)}`, 590, 212, 34, INK, "#f4faea"); return end > 0 || t > 30000 && !!(end = t);
+    ground(x, 574); if (Math.abs(px - was) > 0.6) walk = t + 140; was = px; spr(x, `char:${self.p}:${t < walk ? (Math.floor(t / 110) % 2 ? "l" : "r") : "a"}`, px, 574, 0.8); for (const o of l) spr(x, "rock", o.x, o.y + o.r * 0.78, o.r / 42); word(x, `${(t / 1000).toFixed(1)}`, 590, 212, 34, INK, "#f4faea"); return end > 0 || t > 30000 && !!(end = t);
   }, { move: (x) => (px = clamp(x, 16, 624)) }, 180, 420); return Math.round(end / 100) / 10;
 };
 const pairs: Fn = (a) => new Promise((ok) => {
@@ -94,7 +94,7 @@ const betray: Fn = async (a, c) => {
     await say(a, i && foe ? "都合作" : !i && !foe ? "都背叛" : i ? "你被背叛了" : "你背叛了他", `你 +${p[0]}　${f.name} +${p[1]}`, 1100);
   } c.out[f.p] = he; return me;
 };
-const MINOR: Record<string, string> = { 火锅: "top:hotpot", 烧烤: "top:skewer", 猫: "猫", 狗: "狗", 咸豆花: "top:soy", 甜豆花: "top:sweet", 山里: "top:tree", 海边: "top:wave", 早起: "太阳", 熬夜: "top:moon" };
+export const MINOR: Record<string, string> = { 火锅: "top:hotpot", 烧烤: "top:skewer", 猫: "猫", 狗: "狗", 咸豆花: "top:soy", 甜豆花: "top:sweet", 山里: "top:tree", 海边: "top:wave", 早起: "太阳", 熬夜: "top:moon" };
 const minor: Fn = async (a, c) => {
   const seats = [0, ...c.foes.map((f) => f.p)], sum: Record<number, number> = {}; seats.forEach((p) => (sum[p] = 0)); for (const [k, q] of shuffle([["火锅", "烧烤"], ["猫", "狗"], ["咸豆花", "甜豆花"], ["山里", "海边"], ["早起", "熬夜"]]).slice(0, 3).entries()) {
     const pick: Record<number, number> = { 0: await ask(a, `<div style="font-size:18px">第 ${k + 1} 轮，共 3 轮。你有 ${sum[0]} 分</div>选人少的那边才得分`, q.map((t) => `${pic(MINOR[t], 78, "margin-top:7px")}<br>${t}`), 2, 26) }; c.foes.forEach((f) => (pick[f.p] = ri(0, 1))); const got = mindScores("minor", pick); seats.forEach((p) => (sum[p] += got[p]));
@@ -110,7 +110,7 @@ const pass: Fn = async (a, c) => {
 };
 /** 对手有一个常去的方向，扑救时也会照你上次踢的方向猜。平手最多加赛两轮。 */
 /** 球门、守门的人、球；x 都是离左边百分之几。 */
-const net = (who: string, x: number, ball: number, low = 0) => `<div style="position:relative;width:max-content;margin:2px auto ${low}px">${pic("goal", 128)}<div style="position:absolute;bottom:0;left:${x}%;transform:translateX(-50%)">${pic(who, 92)}</div><div style="position:absolute;bottom:${-low}px;left:${ball}%;transform:translateX(-50%)">${pic("ball", 38)}</div></div>`;
+export const net = (who: string, x: number, ball: number, low = 0) => `<div style="position:relative;width:max-content;margin:2px auto ${low}px">${pic("goal", 128)}<div style="position:absolute;bottom:0;left:${x}%;transform:translateX(-50%)">${pic(who, 92)}</div><div style="position:absolute;bottom:${-low}px;left:${ball}%;transform:translateX(-50%)">${pic("ball", 38)}</div></div>`;
 const kick: Fn = async (a, c) => {
   const f = c.foes[0], D = ["左", "中", "右"], fav = ri(0, 2); let me = 0, he = 0, was = -1; for (let k = 0; k < 10; k++) {
     if (k >= 6 && k % 2 === 0 && me !== he) break; const mine = k % 2 === 0; const i = await ask(a, `${face(0)}<span style="font-size:32px">${me} 比 ${he}</span>${face(f.p)}<br>${k >= 6 ? "加赛，" : ""}${mine ? `你射门，${f.name}扑救` : `${f.name}射门，你来扑`}${net(`char:${mine ? f.p : 0}`, 50, 50, 12)}`, D, 3, 24), j = mine ? (was >= 0 && R() < 0.4 ? was : ri(0, 2)) : R() < 0.45 ? fav : ri(0, 2); if (mine) { was = i; if (i !== j) me++; } else if (i !== j) he++;
@@ -173,7 +173,7 @@ const curl: Fn = async (a) => {
 const tug: Fn = async (a, c) => {
   const pull = 0.0052 + R() * 0.0038; let rope = 0, flash = 0, good = false, cool = 0; await stage(a, (x, dt, t) => {
     const p = Math.sin(t * (0.0042 + t / 9e6)); rope -= dt * pull * (1 + t / 15000); cool -= dt; flash -= dt; pen(x, 5, () => { sh(BOX(70, 420, 500, 46, 11), PAPER, 6); sh(BOX(270, 420, 100, 46), GRN, 4.6, NOF); }); { const X = 320 + p * 240; pen(x, 6, () => sh(L([X, 414], [X - 20, 378], [X + 20, 378]), flash > 0 ? (good ? GRN : RED) : YEL, 5, NOF)); pen(x, 7, () => ink(O([X, 412], [X, 474]), 7)); }
-    const cx = 320 - rope * 2, sway = Math.sin(t / 160) * 0.05, step = Math.floor(t / 260) % 2 ? "l" : "r"; ground(x, 300); pen(x, 8, () => { ink(O([84, 226], [556, 226]), 15); ink(O([84, 226], [556, 226]), 8, "#e0ab78"); }); pen(x, 11, () => ink(O([320, 170], [320, 296]), 3, "#b9bcc9")); spr(x, "flag", cx, 238, 1.1, sway, 40, 50, 50); spr(x, `char:0:${step}`, 66, 300, 1.15, -0.12 + sway); spr(x, `char:${c.foes[0].p}:${step}`, 574, 300, 1.15, 0.12 + sway); word(x, "你", 66, 130, 32); word(x, c.foes[0].name, 574, 130, 32); (tug as { p?: number }).p = p; return Math.abs(rope) > 110 || t > 15000;
+    const cx = 320 - rope * 2, sway = Math.sin(t / 160) * 0.05, step = Math.floor(t / 260) % 2 ? "l" : "r"; ground(x, 300); pen(x, 8, () => { ink(O([84, 226], [556, 226]), 15); ink(O([84, 226], [556, 226]), 8, "#e0ab78"); }); pen(x, 11, () => ink(O([320, 170], [320, 296]), 3, "#b9bcc9")); spr(x, "flag", cx, 238, 1.1, sway, 40, 50, 50); spr(x, `char:${self.p}:${step}`, 66, 300, 1.15, -0.12 + sway); spr(x, `char:${c.foes[0].p}:${step}`, 574, 300, 1.15, 0.12 + sway); word(x, "你", 66, 130, 32); word(x, c.foes[0].name, 574, 130, 32); (tug as { p?: number }).p = p; return Math.abs(rope) > 110 || t > 15000;
   }, { down: () => { if (cool > 0) return; cool = 200; good = Math.abs((tug as { p?: number }).p ?? 1) < 0.22; flash = 160; snd(good ? "hammer" : "no"); if (good) rope += 13; else rope -= 5; } }, 100, 400); const r = Math.round(clamp(rope, -110, 110)); c.out[c.foes[0].p] = -r; return r;
 };
 export const PLAY2: Partial<Record<MiniId, Fn>> = { coins, mole, balloon, dodge, pairs, needle, gun, shade, wire, gone, code, betray, minor, pass, kick, rps, sealed, chest, liar, curl, tug };

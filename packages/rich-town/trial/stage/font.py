@@ -17,7 +17,7 @@ def round_zero(font):
     n = font.getBestCmap()[ord("0")]; font["glyf"][n] = pen.glyph(); font["hmtx"][n] = (652, 64)
 
 text = ""
-for f in glob.glob(os.path.join(pkg, "src", "*.ts")) + glob.glob(os.path.join(pkg, "trial", "*.ts")) + glob.glob(os.path.join(here, "*.ts")) + [os.path.join(pkg, "trial", "index.html")]:
+for f in glob.glob(os.path.join(pkg, "src", "*.ts")) + glob.glob(os.path.join(pkg, "trial", "*.ts")) + glob.glob(os.path.join(here, "*.ts")) + glob.glob(os.path.join(pkg, "..", "..", "apps", "web", "src", "rt", "*.tsx")) + [os.path.join(pkg, "trial", "index.html")]:
     s = open(f, encoding="utf8").read(); text += re.sub(r"/\*[\s\S]*?\*/|(?<![:\"'`])//[^\n]*|<style>[\s\S]*?</style>", "", s)
 want = {ord(c) for c in text if ord(c) > 0x7e and not c.isspace()} | set(range(0x20, 0x7f))
 parts, got = [], set()
