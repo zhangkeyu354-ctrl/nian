@@ -1,7 +1,7 @@
 // 电脑对手：看几步以内的得失做决定。style 用来模拟不同打法，查有没有一种打法稳赢。
 import { STREETS, TILES, type TileId } from "./map.ts";
 import { CARD, CHANCES, GOD, MAGICS, MINIS, type BigType, type CardId, type Fx } from "./content.ts";
-import { RULES, ahead, allied, alive, bjTotal, blast, buildCost, buyCost, canBuild, canChain, canLast, cardPlayable, chainRent, chains, destPrize, firstCost, freeShares, handCap, hasSet, lotValue, mapOf, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
+import { RULES, ahead, allied, alive, bjTotal, blast, buildCost, buyCost, canBuild, canChain, canLast, cardPlayable, chainRent, chains, destPrize, freeShares, handCap, hasSet, lotValue, mapOf, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
 export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; random?: boolean }
 const R = Math.random;
 let rand = R; export const setRandom = (f: () => number) => (rand = f);
@@ -47,7 +47,7 @@ export function botAct(s: State, p: number, st: Style = {}): Action {
       const c = chains(s, p); if (st.chain !== false && canChain(s, p, t) && P.cash - upCost(s, t, p) >= keep && end > 3 && c < 6 && (st.chain || c > 0 || (P.goal.length + p) % 3 === 0)) { const v = ((c + 1) * chainRent(c + 1) - c * chainRent(c) - rentOf(s, t)) * end * (s.n - 1) / 55; if (!n || v > val(n)) return { a: "build", type: "chain" }; }
       return n ? { a: "build", n, type: q.type ?? bigType(st) } : { a: "no" };
     }
-    case "buy": { const yes = st.buy !== false && P.cash - d.price >= (s.mode.knock ? 1500 : 600) && (end > 2 || d.seize); return yes ? { a: "yes", build: !d.seize && P.god?.id !== "shuai" && end > 4 && P.cash - d.price - firstCost(s, d.tile, p) >= 1800 * (st.build ?? 1) && !st.chain, type: bigType(st) } : { a: "no" }; }
+    case "buy": { const yes = st.buy !== false && P.cash - d.price >= (s.mode.knock ? 1500 : 600) && (end > 2 || d.seize); return yes ? { a: "yes" } : { a: "no" }; }
     case "rent": return { a: P.cards.includes("buy") && P.cash >= d.buyout + 800 && end > 2 ? "buy" : P.cards.includes("free") && (d.amount >= 400 || end <= 3) ? "free" : "pay" };
     case "chance": { const v = CHANCES[d.idx].options.map((o) => (o.fx.cash && o.fx.cash < 0 && P.cash < -o.fx.cash ? -1e9 : fxVal(s, p, o.fx) + rand() * 200)); return { a: "pick", i: v[0] >= v[1] ? 0 : 1 }; }
     case "magic": { const m = MAGICS.filter((x) => d.ids.includes(x.id)); const g = m.find((x) => !x.bad); return g ? { a: "cast", id: g.id, to: p } : { a: "cast", id: m[0].id, to: top }; }

@@ -76,8 +76,6 @@ export const standing = (s: State, p: number) => (s.mode.team ? s.players.reduce
 export const hasSet = (s: State, street: number, p: number) => STREETS[street].tiles.every((t) => s.props[t]?.owner === p);
 export const chairman = (s: State, c: number) => { let b = -1, m = 19; s.players.forEach((P, i) => { if (P.stocks[c] > m) { m = P.stocks[c]; b = i; } }); return b; };
 export const upCost = (s: State, t: TileId, p: number) => { const P = s.players[p]; return round10(TILES[t].price * RULES.upCost * (P.god?.id === "fu" ? 0.5 : 1) * (P.role === "eng" ? 0.85 : 1) * (P.coupon ? 0.7 : 1) * (s.cheap ? 0.7 : 1)); };
-/** 买地时顺手盖第一层的钱。折扣卡只用在买地上。 */
-export const firstCost = (s: State, t: TileId, p: number) => { const P = s.players[p], c = P.coupon; P.coupon = false; const v = upCost(s, t, p); P.coupon = c; return v; };
 /** 一次盖 n 层要多少钱。 */
 export const buildCost = (s: State, t: TileId, p: number, n: number) => upCost(s, t, p) * n;
 export const buyCost = (s: State, t: TileId, p: number) => round10(TILES[t].price * (s.players[p].coupon ? 0.7 : 1) * (s.players[p].role === "land" ? 0.9 : 1));
@@ -476,10 +474,9 @@ export function apply(s: State, by: number, x: Action): string | null {
     }
     case "buy":
       if (x.a === "yes") {
-        if (P.cash < d.price + (x.build ? firstCost(s, d.tile, by) : 0)) return "现金不够"; if (x.build && (d.seize || s.players[by].god?.id === "shuai")) return "现在不能盖"; if (x.build && ( (TILES[d.tile].kind === "big" && !BIG[x.type as BigType]))) return "先选建筑"; P.cash -= d.price; if (d.seize) { const o = s.props[d.tile].owner; gain(s, o, d.price, "sold"); give(s, d.tile, by); ev(s, "buy", { p: by, from: o, tile: d.tile, n: d.price, text: `土地公帮忙，按 ${d.price} 元拿下${TILES[d.tile].name}` }); }
+        if (x.build) return "第一次到只能买地，下次走到才能盖"; if (P.cash < d.price) return "现金不够"; P.cash -= d.price; if (d.seize) { const o = s.props[d.tile].owner; gain(s, o, d.price, "sold"); give(s, d.tile, by); ev(s, "buy", { p: by, from: o, tile: d.tile, n: d.price, text: `土地公帮忙，按 ${d.price} 元拿下${TILES[d.tile].name}` }); }
         else {
           s.props[d.tile] = { owner: by, lv: 0 }; P.coupon = false; ev(s, "buy", { p: by, tile: d.tile, n: d.price, text: `买下${TILES[d.tile].name}，${d.price} 元` });
-          /* 人就站在这儿，买的时候可以顺手盖第一层 */ if (x.build) { const T = TILES[d.tile], q = s.props[d.tile], c = upCost(s, d.tile, by); P.cash -= c; stat(P, "built"); if (T.kind === "big") q.type = x.type; q.lv = 1; ev(s, "build", { p: by, tile: d.tile, n: c, text: `${T.kind === "big" ? BIG[q.type as BigType].name : T.name}盖好第一层，花 ${c} 元` }); }
         } stat(P, "bought"); return done();
       }
       s.pend = null; if (d.seize) askRent(s, d.tile); run(s); return null;

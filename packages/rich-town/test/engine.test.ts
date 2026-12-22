@@ -33,8 +33,8 @@ describe("规则", () => {
     expect(apply(s, p, { a: "card", card: "remote", n: 1 })).toBeNull(); expect(s.pend).toMatchObject({ k: "build", p, tile: "1" }); expect(apply(s, p, { a: "build", n: 4 })).toBeTruthy(); const c = P.cash; expect(apply(s, p, { a: "build", n: 2 })).toBeNull(); expect(s.props["1"].lv).toBe(2); expect(P.cash).toBeLessThan(c);
     const h = duo(2, ["remote"], []); h.s.props = { "1": { owner: h.p, lv: 0 } }; h.P.god = { id: "shuai", left: 3 }; apply(h.s, h.p, { a: "card", card: "remote", n: 1 }); expect(h.s.pend?.k).not.toBe("build");
   });
-  it("买地的时候可以顺手盖第一层", () => {
-    const { s, p, P } = duo(2, ["remote"], []); delete s.props["1"]; const c = P.cash; apply(s, p, { a: "card", card: "remote", n: 1 }); expect(s.pend).toMatchObject({ k: "buy", tile: "1" }); expect(apply(s, p, { a: "yes", build: true })).toBeNull(); expect(s.props["1"]).toMatchObject({ owner: p, lv: 1 }); expect(P.cash).toBe(c - TILES["1"].price - upCost(s, "1", p));
+  it("第一次到只能买地，下次走到才能盖", () => {
+    const { s, p, P } = duo(2, ["remote"], []); delete s.props["1"]; const c = P.cash; apply(s, p, { a: "card", card: "remote", n: 1 }); expect(s.pend).toMatchObject({ k: "buy", tile: "1" }); expect(apply(s, p, { a: "yes", build: true })).toBeTruthy(); expect(s.props["1"]).toBeUndefined(); expect(apply(s, p, { a: "yes" })).toBeNull(); expect(s.props["1"]).toMatchObject({ owner: p, lv: 0 }); expect(P.cash).toBe(c - TILES["1"].price); expect(s.pend?.k).not.toBe("build");
   });
   it("开局大家都没有地", () => { for (const n of [2, 4, 8]) expect(Object.keys(begin(n, 1).props)).toHaveLength(0); });
   it("坏神仙碰到人就传过去", () => {
