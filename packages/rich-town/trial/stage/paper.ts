@@ -4,6 +4,9 @@ import { edges, seed, use, wob, type Path, type Pt } from "./pen.ts";
 /** 画里 1 个单位等于场景里多少；房子稍微放大一点。 */
 export const K = 0.0125, KH = 0.0142;
 const RES = 1.7;
+/** 贴图本身已经乘过透明度，照这个方式盖上去边缘才干净。 */
+export const PRE = { transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, toneMapped: false } as const;
+export const fade = (m: T.SpriteMaterial | T.MeshBasicMaterial, o: number) => { o = Math.min(1, Math.max(0, o)); m.opacity = o; m.color.setScalar(o ** 2.2); };
 export interface Cut { map: T.CanvasTexture; mat: T.SpriteMaterial; w: number; h: number; /** 脚的位置在图里的比例 */ cx: number; cy: number }
 const cuts = new Map<string, Cut>(), tiny = document.createElement("canvas"); tiny.width = 130; tiny.height = 190; const tx = tiny.getContext("2d", { willReadFrequently: true })!;
 const hash = (k: string) => { let n = 7; for (const ch of k) n = (n * 33 + ch.charCodeAt(0)) % 2147483000; return n + 1; };
@@ -12,7 +15,7 @@ export function cut(key: string, draw: () => void, res = RES): Cut {
   const had = cuts.get(key); if (had) return had; const q = 0.2, ox = 325, oy = 760; tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, 130, 190); tx.setTransform(q, 0, 0, q, ox * q, oy * q); const old = use(tx); seed(hash(key)); draw();
   const d = tx.getImageData(0, 0, 130, 190).data; let a = 130, b = 190, e = 0, f = 0; for (let y = 0; y < 190; y++) for (let x = 0; x < 130; x++) if (d[(y * 130 + x) * 4 + 3]) { a = Math.min(a, x); b = Math.min(b, y); e = Math.max(e, x + 1); f = Math.max(f, y + 1); }
   const x0 = (a - 1.5) / q - ox, y0 = (b - 1.5) / q - oy, w = (e - a + 3) / q, h = (f - b + 3) / q, n = document.createElement("canvas"); n.width = Math.ceil(w * res); n.height = Math.ceil(h * res); const x = n.getContext("2d")!; x.setTransform(res, 0, 0, res, -x0 * res, -y0 * res); use(x); seed(hash(key)); draw(); if (old) use(old);
-  const map = new T.CanvasTexture(n); map.colorSpace = T.SRGBColorSpace; map.premultiplyAlpha = true; map.anisotropy = 2; const mat = new T.SpriteMaterial({ map, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }), r = { map, mat, w, h, cx: -x0 / w, cy: 1 + y0 / h }; cuts.set(key, r); return r;
+  const map = new T.CanvasTexture(n); map.colorSpace = T.SRGBColorSpace; map.premultiplyAlpha = true; map.anisotropy = 2; const mat = new T.SpriteMaterial({ map, ...PRE, fog: false }), r = { map, mat, w, h, cx: -x0 / w, cy: 1 + y0 / h }; cuts.set(key, r); return r;
 }
 /** 用不着的图还给显卡。 */
 export const drop = (key: string) => { const q = cuts.get(key); if (q) { q.map.dispose(); q.mat.dispose(); cuts.delete(key); } };

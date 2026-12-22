@@ -5,7 +5,7 @@ import { MAPS, TILES, type TileId } from "../../src/index.ts";
 import { ART } from "./art.ts";
 import { publicHouse } from "./house.ts";
 import { BLU, E, INK, L, O, ORG, PAPER, PUR, RED, S, TEAM, YEL, dark, dot, ink, ln, mv, noise, rnd, seed, sh, wob, type Path, type Pt } from "./pen.ts";
-import { Card, Flat, K, KH, cut } from "./paper.ts";
+import { Card, Flat, K, KH, PRE, cut } from "./paper.ts";
 export const U = 3.7;
 export interface Node { p: T.Vector3; d: T.Vector3 }
 export interface Lot { c: T.Vector3; big: boolean; /** 半宽、半深 */ w: number; h: number }
@@ -16,7 +16,7 @@ const HW = 1.2 / K, EDGE = HW + 15, px = (v: number) => v / K;
 
 const words = new Map<string, T.MeshBasicMaterial>();
 /** 写在地上的字 */
-function word(t: string) { let m = words.get(t); if (!m) { const n = document.createElement("canvas"); n.width = 512; n.height = 200; const x = n.getContext("2d")!; const s = t.length > 2 ? 142 : 168; x.font = `${s}px Stage,'PingFang SC','Microsoft YaHei',sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round"; x.translate(256, 104); x.rotate(-0.03); x.strokeStyle = INK; x.lineWidth = s * 0.26; x.strokeText(t, 0, 0); x.fillStyle = PAPER; x.fillText(t, 0, 0); const map = new T.CanvasTexture(n); map.colorSpace = T.SRGBColorSpace; map.premultiplyAlpha = true; map.anisotropy = 4; m = new T.MeshBasicMaterial({ map, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false }); words.set(t, m); } return m; }
+function word(t: string) { let m = words.get(t); if (!m) { const n = document.createElement("canvas"); n.width = 512; n.height = 200; const x = n.getContext("2d")!; const s = t.length > 2 ? 142 : 168; x.font = `${s}px Stage,'PingFang SC','Microsoft YaHei',sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round"; x.translate(256, 104); x.rotate(-0.03); x.strokeStyle = INK; x.lineWidth = s * 0.26; x.strokeText(t, 0, 0); x.fillStyle = PAPER; x.fillText(t, 0, 0); const map = new T.CanvasTexture(n); map.colorSpace = T.SRGBColorSpace; map.premultiplyAlpha = true; map.anisotropy = 4; m = new T.MeshBasicMaterial({ map, ...PRE }); words.set(t, m); } return m; }
 
 /** 地块：没人买是虚线框，有主人就整块涂主人的颜色。 */
 export function pad(l: Lot, owner: number, n: number) {
@@ -46,7 +46,7 @@ export function buildWorld(id: number): World {
   const gapAt = (x: number, z: number) => { let m = dRoad(x, z) - 1.35; for (const [a, b, w, h] of used) m = Math.min(m, Math.max(Math.abs(a - x) - w, Math.abs(b - z) - h)); return m; };
 
   /* ---------- 地面 ---------- */
-  const g = new Flat(), z0 = box.min.z - 11.5, X0 = box.min.x - 60, X1 = box.max.x + 60, far = (x: number) => px(z0) + noise(x * 0.06) * 26, rim: Pt[] = []; for (let x = X0; x <= X1; x += 2) rim.push([px(x), far(x)]); g.strip(rim, rim.map(([x]): Pt => [x, px(box.max.z + 60)]), "#eaf7da"); g.ink(rim as Path, 5, "#9ccaa4", { taper: 0.01 });
+  const g = new Flat(), z0 = box.min.z - 11.5, X0 = box.min.x - 110, X1 = box.max.x + 110, far = (x: number) => px(z0) + noise(x * 0.06) * 26, rim: Pt[] = []; for (let x = X0; x <= X1; x += 2) rim.push([px(x), far(x)]); g.strip(rim, rim.map(([x]): Pt => [x, px(box.max.z + 60)]), "#eaf7da"); g.ink(rim as Path, 5, "#9ccaa4", { taper: 0.01 });
   /* 草地只轻轻涂几笔 */
   const wash = (x: number, z: number, w: number, h: number) => { const n = Math.max(3, Math.round(h / 0.44)); for (let i = 0; i < n; i++) { const k = (i / (n - 1) - 0.5) * 1.8, e = (w / 2) * Math.sqrt(Math.max(0.1, 1 - k * k * 0.9)) * rnd(0.86, 1.08), Y = z - h / 2 + (h * i) / (n - 1); g.ink(S([[px(x - e), px(Y)], [px(x), px(Y - 0.1)], [px(x + e), px(Y - 0.22)]], false, 8), 42, "#d8efbd", { taper: 0.03, v: 0.12, wob: 3 }); } };
   for (let x = box.min.x - 12; x < box.max.x + 14; x += 15) for (let z = box.min.z - 8; z < box.max.z + 12; z += 9.5) wash(x + rnd(-3, 3), z + rnd(-1.8, 1.8), rnd(6, 9.5), rnd(1.4, 2.8));
@@ -74,7 +74,7 @@ export function buildWorld(id: number): World {
   group.add(g.mesh(0), ...signs);
 
   /* ---------- 远处的山、云、太阳 ---------- */
-  const b = new Flat(true), hills = (y: number, h: number, st: number, col: string, k: number) => { const p: Pt[] = []; let i = 0; for (let x = X0; x <= X1; x += st) p.push([px(x), -px(y + h * (0.35 + 0.65 * Math.abs(noise(i++ * 0.83 + k))))]); const q = S(p, false, 12); b.strip(q, q.map(([x]): Pt => [x, 60]), col); b.ink(q, 4.6, "#9ccaa4", { taper: 0.01 }); }; for (let i = 0; i < 9; i++) b.ink(O([px(X0 + 14 + i * 13), -px(6.6 + noise(i * 3.1) * 1.6)], [px(X0 + 14 + i * 13 + rnd(4, 7)), -px(6.8 + noise(i * 3.1) * 1.6)]), 44, "#d6edf9", { taper: 0.05 }); hills(1, 3.4, 9, "#d8f1d5", 3); hills(0.2, 2.3, 7, "#c9eac9", 9); const bm = b.mesh(-5); bm.position.z = z0; group.add(bm);
+  const b = new Flat(true), hills = (y: number, h: number, st: number, col: string, k: number) => { const p: Pt[] = []; let i = 0; for (let x = X0; x <= X1; x += st) p.push([px(x), -px(y + h * (0.35 + 0.65 * Math.abs(noise(i++ * 0.83 + k))))]); const q = S(p, false, 12); b.strip(q, q.map(([x]): Pt => [x, 60]), col); b.ink(q, 4.6, "#9ccaa4", { taper: 0.01 }); }; for (let i = 0; i < 16; i++) b.ink(O([px(X0 + 14 + i * 13), -px(6.6 + noise(i * 3.1) * 1.6)], [px(X0 + 14 + i * 13 + rnd(4, 7)), -px(6.8 + noise(i * 3.1) * 1.6)]), 44, "#d6edf9", { taper: 0.05 }); hills(1, 3.4, 9, "#d8f1d5", 3); hills(0.2, 2.3, 7, "#c9eac9", 9); const bm = b.mesh(-5); bm.position.z = z0; group.add(bm);
   const cloud = (k: number) => () => { sh(S([[-80, 20], [-86, -6], [-52, -16], [-30, -40], [10, -38 - k * 6], [30, -16], [66, -14], [80, 16], [30, 24], [-20, 22]]), PAPER, 4, { ink: "#a9cfe0" }); };
   const sky = (x: number, y: number, q: ReturnType<typeof cut>, s: number) => { const m = new Card(q, K * s); m.position.set(x, y, z0 - 0.1); m.renderOrder = -4; group.add(m); return m; }; for (let i = 0; i < 6; i++) drift.push(sky(box.min.x - 14 + i * ((size[0] + 28) / 5), 6.4 + (i % 3) * 1.1, cut("cloud" + (i % 2), cloud(i % 2)), 1.5));
   sky(box.max.x - 7, 7.6, cut("sun", () => { sh(E(0, 0, 48), YEL, 4.6, { ink: "#b87f10" }); for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.28 + 0.2; ink(O([Math.cos(a) * 62, Math.sin(a) * 62], [Math.cos(a) * 78, Math.sin(a) * 78]), 5, "#f0b02a"); } for (const d of [-14, 14]) dot(d, -6, 4.6); ln([[-13, 8], [0, 15], [13, 8]], 4); }), 1.5);

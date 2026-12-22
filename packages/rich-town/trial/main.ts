@@ -68,7 +68,7 @@ function close() { $("dlg").classList.remove("on"); }
 const item = (t: string, sub: string, b: Btn[], cur = false) => `<div class="it ${cur ? "cur" : ""}"><div><b>${t}</b><small>${sub}</small></div>${b.map(B).join("")}</div>`;
 function draw() { acts = $("dlg").classList.contains("on") ? acts : []; drawPlayers(); drawMap(); if (st && !busy) st.sync(s); $("log").innerHTML = log.slice(-60).reverse().map((l) => `<div>${l}</div>`).join(""); if (!busy) { decide(); aim(); } fit(); }
 /** 等人做决定的时候，镜头该看哪儿。 */
-function aim() { const d = s.pend; if (!st || !d || s.over) return; if (d !== seen && !picking) { seen = d; if (d.p === 0) st.release(); if (d.p >= 0) { if (d.k === "fork" && d.p === 0) st.fork(0, d.options); else { st.unmark(); if ((d.k === "buy" || d.k === "rent" || d.k === "build") && TILES[d.tile].price) st.look(d.tile); else if (d.k === "act" || d.k === "stuck") st.follow(d.p, d.p ? 13.5 : 14.5); else if (d.k !== "fork") st.face(d.p, 0.55, 10); } } } }
+function aim() { const d = s.pend; if (!st || !d || s.over) return; if (d !== seen && !picking) { seen = d; if (d.p === 0) st.release(); if (d.p >= 0) { if (d.k === "fork" && d.p === 0) st.fork(0, d.options); else { st.unmark(); if ((d.k === "buy" || d.k === "rent" || d.k === "build") && TILES[d.tile].price) st.look(d.tile); else if (d.k === "act" || d.k === "stuck") st.follow(d.p, d.p ? 13.5 : 14.5); else if (d.k !== "fork") st.face(d.p); } } } }
 function fit() { if (!st) return; const p = rect($("side")), t = rect($("bar")).bottom; st.inset(view.small ? t * 0.55 : t, 0, view.w - p.left); $("view").style.right = `${view.w - p.left + 12}px`; }
 const me = () => s.players[0];
 
