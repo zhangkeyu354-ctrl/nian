@@ -58,19 +58,19 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
-  { key: "party", label: "派对聚会", games: ["avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "party", label: "派对聚会", games: ["lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
   { key: "role", label: "身份推理", games: ["avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
-  { key: "card", label: "纸牌出牌", games: ["pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "card", label: "纸牌出牌", games: ["lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
-  { key: "luck", label: "运气手速", games: ["fl", "sp", "rr", "dd", "ma"] },
+  { key: "luck", label: "运气手速", games: ["lc", "fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
   { key: "duo", label: "两人也好玩", games: ["az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
@@ -109,8 +109,9 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
-  { id: "gm", added: "2026-12-14", updated: "2026-12-22", title: "璀璨宝石", en: "Splendor", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "扮演文艺复兴的宝石商人：拿宝石、买发展卡，买下的牌永久打折，越滚越快。攒够某几种颜色的牌，贵族会来拜访加分。先到 15 分的人触发最后一轮，分最高的赢。", art: img("/assets/hall/gm-card.webp"), bg: "#13252a", fill: true, online: "/?game=gm", join: (c) => "/?game=gm&room=" + c.toUpperCase() },
-  { id: "sd", added: "2026-12-15", updated: "2026-12-22", title: "璀璨宝石·对决", en: "Splendor Duel", min: 2, max: 2, tag: "策略 · 双人", time: "30 分钟", blurb: "两个人的璀璨宝石：宝石摆在 5×5 的棋盘上，一次拿一条直线；用特权卷轴插队，买卡触发再来一回合、偷对手宝石等能力。先到 20 分、10 个皇冠或一种颜色 10 分就赢。可开「赝品商」扩展。", art: img("/assets/hall/sd-card.webp"), bg: "#2a1d10", fill: true, online: "/?game=sd", join: (c) => "/?game=sd&room=" + c.toUpperCase() },
+  { id: "lc", added: "2026-12-23", title: "买单", en: "La Cuenta", min: 3, max: 8, tag: "纸牌 · 派对", time: "10–25 分钟", blurb: "一桌人轮流点菜，同一类只能越点越贵，接不上的人付整桌的钱。也可以趁便宜抢着买单，再被朋友加小费、拉着分账。有人钱花光就结束，剩钱最多的人赢。", art: img("/assets/hall/lc-card.webp"), bg: "#fc8323", fill: true, online: "/?game=lc", join: (c) => "/?game=lc&room=" + c.toUpperCase() },
+  { id: "gm", added: "2026-12-14", updated: "2026-12-23", title: "璀璨宝石", en: "Splendor", min: 2, max: 4, tag: "策略 · 收集", time: "30 分钟", blurb: "扮演文艺复兴的宝石商人：拿宝石、买发展卡，买下的牌永久打折，越滚越快。攒够某几种颜色的牌，贵族会来拜访加分。先到 15 分的人触发最后一轮，分最高的赢。", art: img("/assets/hall/gm-card.webp"), bg: "#13252a", fill: true, online: "/?game=gm", join: (c) => "/?game=gm&room=" + c.toUpperCase() },
+  { id: "sd", added: "2026-12-15", updated: "2026-12-23", title: "璀璨宝石·对决", en: "Splendor Duel", min: 2, max: 2, tag: "策略 · 双人", time: "30 分钟", blurb: "两个人的璀璨宝石：宝石摆在 5×5 的棋盘上，一次拿一条直线；用特权卷轴插队，买卡触发再来一回合、偷对手宝石等能力。先到 20 分、10 个皇冠或一种颜色 10 分就赢。可开「赝品商」扩展。", art: img("/assets/hall/sd-card.webp"), bg: "#2a1d10", fill: true, online: "/?game=sd", join: (c) => "/?game=sd&room=" + c.toUpperCase() },
   { id: "ll", added: "2026-12-16", updated: "2026-12-22", title: "情书", min: 2, max: 8, tag: "纸牌 · 推理", time: "20 分钟", blurb:"手中两张牌，只能留下一名送信人。偷看、交换或猜中对手，也能悄悄保住自己的信。普通房与跨游戏房间都能开；不同版本支持 2–8 人。", art:null, bg:"#523448", fill:true, online:"/?game=ll",join:code=>"/?game=ll&room="+code },
   { id: "az", added: "2026-12-22", title: "花砖物语", en: "Azul", min: 2, max: 4, tag: "策略 · 拼图", time: "30–45 分钟", blurb: "从圆盘里挑同色花砖，拼满自己的墙。一次收齐五款：花砖物语、夏日行宫、双人对决、彩绘玻璃、女王花园，连同各自的扩展都能选。", art: img("/assets/hall/az-card.webp"), bg: "#1d4f7c", fill: true, online: "/?game=az", join: (code: string) => "/?game=az&room=" + code.toUpperCase() },
   { id: "hm", added: "2026-12-20", updated: "2026-12-22", title: "自然和弦", en: "Harmonies", min: 1, max: 4, tag: "策略 · 拼图", time: "30 分钟", blurb: "每回合拿 3 枚彩色标记，叠出河流、山峦、树林和村庄，再按动物卡上的图案为它们安家。风景和动物都算分，单人也能挑战太阳数。", art: img("/assets/hall/hm-card.webp"), bg: "#e9dcab", fill: true, online: "/?game=hm", join: (c) => "/?game=hm&room=" + c.toUpperCase() },
