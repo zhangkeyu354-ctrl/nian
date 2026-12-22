@@ -14,7 +14,7 @@ export const script: Script<SinView> = (v, e: any, next, me) => {
   const w = clone(v), p = w.players[e.seat], mine = e.seat === me, o = `o${e.seat}`, to = (k: string) => mine ? k : o;
   if (e.k === "take") {
     const src = sourceKeys(e.from < 0 ? w.center : w.factories[e.from], e.from), moves: Move[] = [];
-    range(e.n).forEach(i => { const slot = e.slots[i]; moves.push({ tile: sinTile(e.color), from: src(e.color), to: to(slot === undefined ? "broken" : `g${e.col}-${slot}`), delay: i * 65 + (slot === undefined ? 130 : 0) }); });
+    range(e.num).forEach(i => { const slot = e.slots[i]; moves.push({ tile: sinTile(e.color), from: src(e.color), to: to(slot === undefined ? "broken" : `g${e.col}-${slot}`), delay: i * 65 + (slot === undefined ? 130 : 0) }); });
     (e.rest as number[]).forEach((c, i) => moves.push({ tile: sinTile(c), from: src(c), to: "m" + c, delay: 110 + i * 40, quiet: i > 1 }));
     if (e.from < 0) w.center = w.center.filter(t => t !== e.color); else { w.factories[e.from] = []; w.center.push(...e.rest); }
     if (e.first) { w.centerFirst = false; w.nextFirst = e.seat; moves.push({ tile: sinTile(-1), from: "m-1", to: to("score"), delay: 60 }); }
@@ -22,7 +22,7 @@ export const script: Script<SinView> = (v, e: any, next, me) => {
     w.turn = (w.turn + 1) % w.ids.length;
     return { view: w, moves };
   }
-  if (e.k === "broken") { p.broken = e.at; return { view: w, gain: [{ at: to("broken"), text: `碎 ${e.n}`, bad: true }], sound: "bad", wait: 260 }; }
+  if (e.k === "broken") { p.broken = e.at; return { view: w, gain: [{ at: to("broken"), text: `碎 ${e.num}`, bad: true }], sound: "bad", wait: 260 }; }
   if (e.k === "crash") { p.score += e.pts; p.broken = 0; p.lost += 18; return { view: w, gain: [{ at: to("score"), text: "−" + -e.pts, bad: true }], sound: "bad", wait: 600, toast: mine ? "碎满 9 块，扣 18 分，重新数起" : undefined }; }
   if (e.k === "back") { p.glazier = e.to; return { view: w, wait: 420, sound: "tap" }; }
   if (e.k === "window") {
@@ -35,10 +35,10 @@ export const script: Script<SinView> = (v, e: any, next, me) => {
 function Columns({ v, p, pre = "", choice, color = 0, n = 0, over, put }: { v: SinView; p: SinPlayer; pre?: string; choice?: number[] | null; color?: number; n?: number; over?: string | null; put?: (c: number) => void }) {
   return <div className="az-win">
     <div className="az-glazier" style={{ transform: `translateX(calc(var(--c) * ${p.glazier} + ${p.glazier * 3}px))` }} aria-label={`玻璃匠在第 ${p.glazier + 1} 扇窗`}><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M20 2c4 0 7 3 7 7 0 3-1 5-3 6 6 2 9 7 9 17H7C7 22 10 17 16 15c-2-1-3-3-3-6 0-4 3-7 7-7Z" /><path className="hat" d="M10 8c1-5 5-8 10-8s9 3 10 8c-6-2-14-2-20 0Z" /></svg></div>
-    {range(8).map(c => { const w = p.windows[c], pat = patternOf(p, c), can = choice?.includes(c), slots = can ? slotsFor(p, c, color).slice(0, n) : [], more = n - slots.length, full = can && w.fill.filter(t => t !== null).length + slots.length === 5, El = can ? "button" : "div";
-      return <El key={c} className={"az-col" + (can ? " can" : choice ? " no" : c < p.glazier ? " past" : "") + (over === "line" + c ? " over" : "")} {...(can ? { type: "button" as const, onClick: () => put!(c), "data-drop": "line" + c, "aria-label": `放到第 ${c + 1} 条花窗` } : {})}>
+    {range(8).map(c => { const w = p.windows[c], pat = patternOf(p, c), can = choice?.includes(c), slots = can ? slotsFor(p, c, color).slice(0, n) : [], more = n - slots.length, full = can && w.fill.filter(t => t !== null).length + slots.length === 5;
+      return <button type="button" key={c} disabled={!can} className={"az-col" + (can ? " can" : choice ? " no" : c < p.glazier ? " past" : "") + (over === "line" + c ? " over" : "")} {...(can ? { onClick: () => put!(c), "data-drop": "line" + c, "aria-label": `放到第 ${c + 1} 条花窗` } : {})}>
         <span className="az-strip" key={`${w.strip}-${w.side}`}>{range(5).map(i => { const t = w.fill[i]; return <span key={i} className={"az-g" + (pat ? pat[i] === ANY ? " any" : " g" + pat[i] : " none")} data-k={`${pre}g${c}-${i}`}>{t !== null ? <Tile t={sinTile(t)} /> : slots.includes(i) ? <Tile t={sinTile(color)} cls="soon" /> : null}</span>; })}{can && <em className={"az-tag" + (more ? " bad" : full ? " full" : "")}>{more ? `碎${more}` : full ? "装满" : `差${5 - w.fill.filter(t => t !== null).length - slots.length}`}</em>}</span>
-        <span className="az-arch">{[0, 1].map(i => <i key={i} data-k={`${pre}p${c}-${i}`}>{w.panes[i] !== undefined && <Tile t={sinTile(w.panes[i])} />}</i>)}</span><b className={w.panes.length ? "lit" : ""}>{WINDOW_POINTS[c]}</b></El>; })}</div>;
+        <span className="az-arch">{[0, 1].map(i => <i key={i} data-k={`${pre}p${c}-${i}`}>{w.panes[i] !== undefined && <Tile t={sinTile(w.panes[i])} />}</i>)}</span><b className={w.panes.length ? "lit" : ""}>{WINDOW_POINTS[c]}</b></button>; })}</div>;
 }
 const Head = ({ v, p, children }: { v: SinView; p: SinPlayer; children?: React.ReactNode }) => <div className="az-pav-head"><div data-k={children ? "score" : undefined}><b>{p.score}</b><small>分</small></div>
   <span className="az-brk" data-k={children ? "broken" : undefined} aria-label={`碎了 ${p.broken} 块玻璃`}><small>碎玻璃</small><span>{range(9).map(i => <i key={i} className={i < p.broken ? "on" : ""} />)}</span><em>{BROKEN[p.broken] ? `终局 −${BROKEN[p.broken]}` : "没有碎"}</em></span>
@@ -84,8 +84,8 @@ export const Sintra: Edition<SinView> = {
     const w = name(e.seat);
     switch (e.k) {
       case "deal": return `第 ${e.round} 轮，${NAME[e.bonus]}玻璃加分，${name(e.first)}先手`;
-      case "take": return `${w}拿了 ${e.n} 块${NAME[e.color]}玻璃，${e.col < 0 ? "没地方放" : `装到第 ${e.col + 1} 条花窗`}${e.first ? "，拿走先手标记" : ""}`;
-      case "broken": return `${w}碎了 ${e.n} 块玻璃`;
+      case "take": return `${w}拿了 ${e.num} 块${NAME[e.color]}玻璃，${e.col < 0 ? "没地方放" : `装到第 ${e.col + 1} 条花窗`}${e.first ? "，拿走先手标记" : ""}`;
+      case "broken": return `${w}碎了 ${e.num} 块玻璃`;
       case "crash": return `${w}碎满 9 块，扣 ${-e.pts} 分`;
       case "back": return `${w}的玻璃匠回到最左边`;
       case "window": return `${w}装满第 ${e.col + 1} 扇窗，得 ${e.pts + e.bonus} 分`;

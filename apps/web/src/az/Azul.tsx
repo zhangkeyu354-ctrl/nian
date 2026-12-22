@@ -1,5 +1,5 @@
 /** 花砖物语：入口、候场、牌桌外壳和结算。五款牌桌各自按需加载。 */
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { editionOf, type AzEdition, type AzEvent, type AzMove } from "../../../../packages/shared/src/az/index.ts";
 import { AZ_EMOTES, type AzView } from "../../../../packages/shared/src/az-protocol.ts";
 import { KickButton } from "../KickButton.tsx";
@@ -51,7 +51,7 @@ function Lobby({ room }: { room: Room }) {
     <div className="az-start"><button type="button" className={"az-btn big" + (me.ready ? "" : " main")} disabled={room.pending} onClick={() => room.act({ type: "READY" })}>{me.ready ? "取消准备" : "准备"}</button>
       {host && <button type="button" className="az-btn main big" disabled={!ready || room.pending} onClick={() => room.act({ type: "START" })}>{ready ? "开始游戏" : full ? "等所有人准备" : "还差 " + (s.count - s.players.length) + " 人"}</button>}</div>
     {room.error && <p className="az-err" role="alert">{room.error}</p>}
-    <div className="az-links"><button type="button" onClick={() => setRules(true)}>玩法规则</button><button type="button" onClick={() => room.act({ type: "LEAVE" })}>离开房间</button><span className="az-room-actions" /></div>{sheet}</div>;
+    <div className="az-links"><button type="button" onClick={() => setRules(true)}>玩法规则</button><button type="button" onClick={() => room.act({ type: "LEAVE" })}>离开房间</button><Actions /></div>{sheet}</div>;
 }
 
 /* ———— 牌桌外壳 ———— */
@@ -65,6 +65,7 @@ function Game({ room, party, ed }: GameProps) {
   const [menu, setMenu] = useState(false), [look, setLook] = useState<number | null>(null), [rules, setRules] = useState(false), [log, setLog] = useState(false), [board, setBoard] = useState(false), [step, setStep] = useState(() => (store.get("az:intro:" + latest.edition) ? -1 : 0));
   const [audio, setAudio] = useState(soundOn), [song, setSong] = useState(() => store.get("az:music") !== "off"), now = useNow() + room.offset.current;
   useEffect(() => setMaterial(ed.material), [ed]);
+  useEffect(() => window.scrollTo(0, 0), []);
   useEffect(() => { const go = () => setMusic(song); if (song) window.addEventListener("pointerdown", go, { once: true }); else setMusic(false); return () => { window.removeEventListener("pointerdown", go); setMusic(false); }; }, [song]);
   // 事件记录：服务器每次只带最近一段，这里攒起来
   const [history, setHistory] = useState<AzEvent[]>([]);
@@ -99,11 +100,16 @@ function Game({ room, party, ed }: GameProps) {
         <button type="button" className="az-btn" aria-pressed={audio} onClick={() => { setSoundOn(!audio); setAudio(!audio); }}>音效：{audio ? "开" : "关"}</button><button type="button" className="az-btn" aria-pressed={song} onClick={() => { store.set("az:music", song ? "off" : "on"); setSong(!song); setMusic(!song); }}>音乐：{song ? "开" : "关"}</button></div>
       <p className="az-setline">{settingsLine(s.settings)}</p>
       {latest.phase === "playing" && s.players.some((p, i) => i !== seat && !p.bot) && <div className="az-people"><small>有人一直不动，可以让人机接替</small>{s.players.map((p, i) => i !== seat && !p.bot && <div key={p.id}><b>{p.name}</b>{host ? <button type="button" className="az-btn sm" onClick={() => room.act({ type: "TAKEOVER", seat: i })}>换成人机</button> : <button type="button" className="az-btn sm" onClick={() => room.act({ type: "VOTE_KICK", seat: i })}>发起投票</button>}</div>)}</div>}
-      <div className="az-last"><span className="az-room-actions" />{!party && <a className="az-btn" href="/">回游戏大厅</a>}</div></div></Sheet>}
-    {!menu && <span className="az-room-actions" hidden />}
+      <div className="az-last"><Actions />{!party && <a className="az-btn" href="/">回游戏大厅</a>}</div></div></Sheet>}
     {s.vote && s.vote.target !== seat && !s.vote.yes.includes(seat) && <div className="az-guide" role="alertdialog"><p>让人机接替 {names[s.vote.target]}？已有 {s.vote.yes.length}/{s.vote.need} 人同意</p><span className="az-two"><button type="button" className="az-btn" onClick={() => room.act({ type: "VOTE_NO" })}>不同意</button><button type="button" className="az-btn main" onClick={() => room.act({ type: "VOTE_KICK", seat: s.vote!.target })}>同意</button></span></div>}
   </div>;
 }
+
+/* 暂离、解散、换座这几个按钮由全站统一渲染进 .az-room-actions。这个节点只有一份，菜单打开时搬进菜单，平时收在根节点里 */
+const actions = document.createElement("span"); actions.className = "az-room-actions";
+let home: HTMLElement | null = null;
+const park = (el: HTMLElement | null) => { home = el; if (el && !actions.isConnected) el.append(actions); };
+function Actions() { const ref = useRef<HTMLSpanElement>(null); useLayoutEffect(() => { ref.current!.append(actions); return () => { if (home) home.append(actions); else actions.remove(); }; }, []); return <span className="az-acts" ref={ref} />; }
 
 /* ———— 结算 ———— */
 function Results({ room, v, names, seat, host, party, ed, onBoard }: { room: Room; v: AzView; names: string[]; seat: number; host: boolean; party: boolean; ed: Edition; onBoard: () => void }) {
@@ -125,7 +131,7 @@ export function Azul(credentials: { code?: string; token?: string } = {}) {
   useRoomErrorToast(room.error);
   useTurnAlert(!!v && v.phase === "playing" && s!.waiting.includes(seat), { sound: false });
   const seated = !!v && seat >= 0, Table = v ? TABLES[v.edition] : null;
-  return tokenRoomView(room, "az", !!credentials.code, "az-btn sm", <div className={"az-root" + (seated ? " playing" : "")}><div className="az-bg" aria-hidden="true"><i /></div>
+  return tokenRoomView(room, "az", !!credentials.code, "az-btn sm", <div className={"az-root" + (seated ? " playing" : "")}><div className="az-bg" aria-hidden="true"><i /></div><span hidden ref={park} />
     {s?.kicked ? <div className="az-lobby"><h2>你已离开这一局</h2><p className="az-setline">你的座位由人机接替。</p>{!credentials.code && <a className="az-btn main big" href="/?game=az">回到花砖物语</a>}</div>
       : seated && Table ? <Suspense fallback={<p className="az-load">正在摆桌……</p>}><Table room={room} party={!!credentials.code} /></Suspense> : <Lobby room={room} />}</div>, ".az-room-actions");
 }

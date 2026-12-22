@@ -19,8 +19,10 @@ const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const find = (root: HTMLElement | null, key: string) => root?.querySelector<HTMLElement>(`[data-k="${key}"]`) ?? null;
 function spotOf(el: HTMLElement | null): Spot | null {
   if (!el) return null;
+  // 对手的信息条不是砖：飞到它的小板上，缩成小小一块
+  if (el.classList.contains("az-op")) { const r = (el.firstElementChild ?? el).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: Math.max(15, Math.min(30, r.width * .3)) }; }
   const t = el.classList.contains("az-t") ? el : el.querySelector<HTMLElement>(".az-t") ?? el, r = t.getBoundingClientRect();
-  return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, s: t.offsetWidth || r.width } : null;
+  return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, s: Math.min(110, t.offsetWidth || r.width) } : null;
 }
 /** 一块砖沿弧线飞过去：先抬起来，落下时加速，着地轻轻一压。影子在空中拉开，落地合拢，才有分量。 */
 export function flyTile(tile: Sprite, a: Spot, b: Spot, delay: number, ms: number, land: () => void): Promise<void> {
@@ -42,7 +44,7 @@ export function flyTile(tile: Sprite, a: Spot, b: Spot, delay: number, ms: numbe
 }
 export function floatText(el: HTMLElement | null, text: string, bad = false) {
   const p = spotOf(el); if (!p) return;
-  const d = document.createElement("b"); d.className = "az-gain" + (bad ? " bad" : ""); d.textContent = text; d.style.left = p.x + "px"; d.style.top = p.y + "px"; document.body.append(d);
+  const d = document.createElement("b"); d.className = "az-gain" + (bad ? " bad" : ""); d.textContent = text; d.style.left = Math.max(38, Math.min(innerWidth - 38, p.x)) + "px"; d.style.top = Math.max(52, p.y) + "px"; document.body.append(d);
   d.animate([{ opacity: 0, transform: "translate(-50%,-10%) scale(.6)" }, { opacity: 1, transform: "translate(-50%,-70%) scale(1.06)", offset: .2 }, { opacity: 1, transform: "translate(-50%,-80%)", offset: .72 }, { opacity: 0, transform: "translate(-50%,-140%)" }], { duration: 1150, easing: "ease-out" }).finished.finally(() => d.remove());
 }
 

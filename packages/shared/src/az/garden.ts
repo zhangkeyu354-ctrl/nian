@@ -223,7 +223,7 @@ export function applyGarden(s: GardenState, seat: number, a: GardenAction) {
       p.tiles = hand; p.exps = he; tiles.forEach(x => s.lid[x]++); s.supply.push(...exps);
       if (first) s.nextFirst = seat;
       p.score = Math.max(0, old - sum([...tiles, ...exps].map(gVal)) - (first ? 1 : 0)); p.passed = true;
-      emit(s, "pass", { seat, first, n: tiles.length + exps.length, pts: p.score - old }); break;
+      emit(s, "pass", { seat, first, num: tiles.length + exps.length, pts: p.score - old }); break;
     }
     default: throw Error("无效操作");
   }
@@ -235,7 +235,7 @@ function reward(s: GardenState, seat: number) {
   const p = s.players[seat];
   for (const f of featuresOf(p)) if (!p.got.includes(f.k) && surrounded(p.cells, f.k)) {
     const n = Math.min(FEATURE_JOKERS[f.kind], 12 - stored(p)); p.got.push(f.k); p.jokers += n;
-    emit(s, "surround", { seat, at: f.k, kind: f.kind, n });
+    emit(s, "surround", { seat, at: f.k, kind: f.kind, num: n });
   }
   for (const c of [...s.cards]) if (GARDEN_CARDS[c].test(p)) { s.cards = s.cards.filter(x => x !== c); p.cards.push(c); emit(s, "card", { seat, card: c }); }
 }

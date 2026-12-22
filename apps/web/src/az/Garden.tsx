@@ -35,10 +35,10 @@ export const script: Script<GardenView> = (v, e: any, next, me) => {
     return { view: w, moves: mine ? [{ tile: garTile(h), from, to: "c" + cell, ms: 540 }] : [], shine: mine ? ["c" + cell] : [], wait: 200 };
   }
   if (e.k === "blank") { p.score -= 6; p.plates[e.slot] = { id: -1, rot: 0, up: false }; turn(); return { view: w, gain: [{ at: to("score"), text: "−6", bad: true }], sound: "deal", wait: 300 }; }
-  if (e.k === "surround") { p.got.push(e.at); p.jokers += e.n; return { view: w, gain: [{ at: mine ? "f" + e.at : o, text: "百搭 +" + e.n }], sound: "big", wait: 520, ...(mine ? { toast: `围住了${FEAT[e.kind as FeatureKind][0]}，拿 ${e.n} 块百搭` } : {}) }; }
+  if (e.k === "surround") { p.got.push(e.at); p.jokers += e.num; return { view: w, gain: [{ at: mine ? "f" + e.at : o, text: "百搭 +" + e.num }], sound: "big", wait: 520, ...(mine ? { toast: `围住了${FEAT[e.kind as FeatureKind][0]}，拿 ${e.num} 块百搭` } : {}) }; }
   if (e.k === "card") { w.cards = w.cards.filter(c => c !== e.card); p.cards.push(e.card); return { view: w, sound: "score", wait: 420, ...(mine ? { toast: `拿到奖励牌：${GARDEN_CARDS[e.card].text}` } : {}) }; }
   if (e.k === "trade") { p.cards = p.cards.filter(c => !e.cards.includes(c)); p.score += e.pts; if (e.joker && stored(p) < 12) p.jokers++; return { view: w, gain: e.pts ? [{ at: to("score"), text: "+" + e.pts }] : [], sound: "score", wait: 250 }; }
-  if (e.k === "pass") { p.passed = true; p.score += e.pts; if (e.first) w.nextFirst = e.seat; if (e.n) Object.assign(p, { tiles: next.players[e.seat].tiles, exps: next.players[e.seat].exps }); turn(); return { view: w, wait: 260, ...(e.pts ? { gain: [{ at: to("score"), text: "−" + -e.pts, bad: true }], sound: "bad" as const } : {}) }; }
+  if (e.k === "pass") { p.passed = true; p.score += e.pts; if (e.first) w.nextFirst = e.seat; if (e.num) Object.assign(p, { tiles: next.players[e.seat].tiles, exps: next.players[e.seat].exps }); turn(); return { view: w, wait: 260, ...(e.pts ? { gain: [{ at: to("score"), text: "−" + -e.pts, bad: true }], sound: "bad" as const } : {}) }; }
   if (e.k === "score") { p.score += e.pts; return { view: w, shine: mine ? e.parts.flatMap((x: any) => x.cells.map((c: string) => "c" + c)) : [], gain: [{ at: to("score"), text: "+" + e.pts }], sound: mine ? "big" : "score", wait: 900, ...(mine ? { toast: `第 ${e.round} 轮花园得 ${e.pts} 分` } : {}) }; }
   return null;
 };
@@ -141,7 +141,7 @@ export const Garden: Edition<GardenView> = {
       case "tile": return `${w}放了一块${NAME(e.tile)}`;
       case "exp": return `${w}接上一块扩张板（${NAME(e.id)}）`;
       case "blank": return `${w}花 6 分接了一块空地`;
-      case "surround": return `${w}围住${FEAT[e.kind as FeatureKind][0]}，拿 ${e.n} 块百搭`;
+      case "surround": return `${w}围住${FEAT[e.kind as FeatureKind][0]}，拿 ${e.num} 块百搭`;
       case "card": return `${w}拿到奖励牌：${GARDEN_CARDS[e.card].text}`;
       case "trade": return `${w}兑换奖励牌${e.pts ? `，得 ${e.pts} 分` : ""}${e.joker ? "，拿 1 块百搭" : ""}`;
       case "pass": return `${w}停手${e.pts ? `，扣 ${-e.pts} 分` : ""}`;

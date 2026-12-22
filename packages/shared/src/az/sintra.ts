@@ -64,7 +64,7 @@ function breakGlass(s: SinState, seat: number, n: number, why: string) {
     p.broken++;
     if (p.broken === 9) { const old = p.score; p.score = Math.max(0, old - 18); p.lost += 18; p.broken = 0; emit(s, "crash", { seat, pts: p.score - old }); }
   }
-  if (n) emit(s, "broken", { seat, n, why, at: p.broken });
+  if (n) emit(s, "broken", { seat, num: n, why, at: p.broken });
 }
 export const windowScore = (p: Pick<SinPlayer, "windows">, col: number) => range(8).filter(c => c === col || (c > col && p.windows[c].panes.length > 0));
 function complete(s: SinState, seat: number, col: number, color: number) {
@@ -102,7 +102,7 @@ export function applySintra(s: SinState, seat: number, a: SinAction) {
   const slots = a.col < 0 ? [] : slotsFor(p, a.col, a.color).slice(0, n);
   if (a.col >= 0) { p.glazier = a.col; slots.forEach(i => (p.windows[a.col].fill[i] = a.color)); }
   s.lid[a.color] += n - slots.length;
-  emit(s, "take", { seat, from: a.from, color: a.color, n, col: a.col, slots, rest: center ? [] : rest, first });
+  emit(s, "take", { seat, from: a.from, color: a.color, num: n, col: a.col, slots, rest: center ? [] : rest, first });
   if (first) breakGlass(s, seat, 1, "first");
   breakGlass(s, seat, n - slots.length, "drop");
   if (a.col >= 0 && p.windows[a.col].fill.every(t => t !== null)) {

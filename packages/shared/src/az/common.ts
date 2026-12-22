@@ -55,8 +55,9 @@ export function drawMany(s: Sack, n: number): number[] {
 }
 
 const KEEP_EVENTS = 80;
-export function emit(s: AzCore, k: string, data: Record<string, unknown> = {}) {
-  s.events.push({ n: ++s.eventNo, k, ...data });
+/** n 是事件编号，牌桌靠它决定演到哪，事件内容里不能再用 n（块数用 num） */
+export function emit(s: AzCore, k: string, data: Record<string, unknown> & { n?: never; k?: never } = {}) {
+  s.events.push({ ...data, n: ++s.eventNo, k });
   if (s.events.length > KEEP_EVENTS) s.events.splice(0, s.events.length - KEEP_EVENTS);
 }
 export function rankResults(rows: { seat: number; total: number; tie: number; parts: AzResult["parts"] }[]): AzResult[] {

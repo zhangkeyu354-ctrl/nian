@@ -217,7 +217,7 @@ export function applyBase(s: BaseState, seat: number, a: BaseAction) {
   const before = a.line === FLOOR ? 0 : p.lines[a.line].n + p.lines[a.line].j;
   // 先放有颜色的，再放百搭；放不下的掉地板
   const dropped = putInLine(s, p, a.line, a.color === JOKER ? JOKER : a.color, a.color === JOKER ? nj : nc) + (a.color !== JOKER && nj ? putInLine(s, p, a.line, JOKER, nj) : 0);
-  emit(s, "take", { seat, from: a.from, color: a.color, n: nc + nj, jokers: a.color === JOKER ? 0 : nj, line: a.line, before, dropped, first, rest: center ? [] : s.factories[a.from].kind === "stay" ? [] : rest, moved });
+  emit(s, "take", { seat, from: a.from, color: a.color, num: nc + nj, jokers: a.color === JOKER ? 0 : nj, line: a.line, before, dropped, first, rest: center ? [] : s.factories[a.from].kind === "stay" ? [] : rest, moved });
   nextTurn(s);
 }
 function nextTurn(s: BaseState) {
@@ -268,7 +268,7 @@ function lay(s: BaseState, seat: number, r: number, c: number, x2: boolean) {
 }
 function dropLine(s: BaseState, seat: number, r: number) {
   const p = s.players[seat], l = p.lines[r];
-  emit(s, "drop", { seat, row: r, color: l.c, n: l.n + l.j });
+  emit(s, "drop", { seat, row: r, color: l.c, num: l.n + l.j });
   for (let i = 0; i < l.n; i++) toFloor(s, p, l.c!);
   for (let i = 0; i < l.j; i++) toFloor(s, p, JOKER);
   p.lines[r] = { c: null, n: 0, j: 0 };
@@ -305,7 +305,7 @@ function nextDoubleTurn(s: BaseState, moved: boolean) {
 function finishFloor(s: BaseState, seat: number) {
   const p = s.players[seat], cost = sum(floorCosts(s.config.wall).slice(0, p.floor.length)), before = p.score;
   p.score = Math.max(0, p.score - cost);
-  if (p.floor.length) emit(s, "floor", { seat, n: p.floor.length, cost, pts: p.score - before });
+  if (p.floor.length) emit(s, "floor", { seat, num: p.floor.length, cost, pts: p.score - before });
   for (const t of p.floor) if (t !== FIRST) s.lid[t]++;
   if (p.guard !== null && p.guard >= 0) s.lid[p.guard]++;
   p.guard = null; p.floor = []; p.done = true;

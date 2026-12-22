@@ -15,6 +15,7 @@ const CASES: Record<string, { ed: AzEdition; config?: object; people?: number; b
 const only = process.argv[2]?.split(",") ?? AZ_EDITIONS.map(e => e.id), limit = Number(process.env.AZ_LIMIT_MS ?? 300000), port = Number(process.env.AZ_PORT ?? 3461), base = `http://127.0.0.1:${port}`, out = process.env.AZ_SHOTS ?? "output/az-browsers";
 mkdirSync(out, { recursive: true });
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env: { ...process.env, PORT: String(port), AZ_TEST_PACE: "0.05", DBD_DATA_DIR: join(mkdtempSync(join(tmpdir(), "az-")), "rooms") }, stdio: ["ignore", "ignore", "inherit"] });
+for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => { server.kill(); process.exit(1); });
 server.on("exit", (c, s) => console.log("服务器退出", c, s));
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME ?? (process.platform === "win32" ? undefined : "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome") });
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -39,6 +40,7 @@ async function game(name: string) {
   const c = CASES[name], people = c.people ?? 2, bad: string[] = [], sizes = [[390, 844], [375, 667]];
   const pages = await Promise.all(sizes.slice(0, people).map(async ([width, height]) => {
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true }), p = await ctx.newPage(); p.setDefaultTimeout(15000);
+    await p.addInitScript(() => { (window as any).flights = 0; addEventListener("DOMContentLoaded", () => new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if ((n as HTMLElement).classList?.contains("az-fly")) (window as any).flights++; }))).observe(document.body, { childList: true })); });
     p.on("pageerror", e => bad.push("报错 " + e.message)); p.on("console", m => { if (m.type() === "error" || /React|flushSync/.test(m.text())) bad.push("控制台 " + m.text().slice(0, 200)); }); return p;
   }));
   const [host, guest] = pages;
@@ -67,8 +69,10 @@ async function game(name: string) {
     bad.push("超时没打完"); await p.screenshot({ path: `${out}/${name}-late.png` });
   }));
   for (const [x, n] of seen) if (n > (Number(process.env.AZ_COVER) || 12)) bad.push(`点不到 ×${n}：${x}`);
+  const flights = await Promise.all(pages.map(p => p.evaluate(() => (window as any).flights as number)));
+  if (flights.some(n => n < 25)) bad.push(`砖没飞起来：只飞了 ${flights.join("、")} 次`);
   if (!bad.length) for (const [i, p] of pages.entries()) { await p.locator(".az-rank").waitFor(); await wait(300); await p.screenshot({ path: `${out}/${name}-${i}-count.png` }); await p.getByRole("button", { name: "直接看总分" }).tap({ timeout: 2000 }).catch(() => {}); await wait(900); await p.screenshot({ path: `${out}/${name}-${i}-end.png` }); }
-  console.log(`${bad.length ? "✗" : "✓"} ${name}：${taps} 下，${Math.round((Date.now() - t0) / 1000)} 秒`); for (const x of new Set(bad)) console.log("   " + x);
+  console.log(`${bad.length ? "✗" : "✓"} ${name}：${taps} 下，飞砖 ${flights.join("／")}，${Math.round((Date.now() - t0) / 1000)} 秒`); for (const x of new Set(bad)) console.log("   " + x);
   for (const p of pages) await p.context().close(); return !bad.length;
 }
 /** 在房间页点出这个场景的设置 */

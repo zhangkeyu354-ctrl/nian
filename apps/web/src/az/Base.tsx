@@ -23,7 +23,7 @@ export const script: Script<BaseView> = (v, e: any, next, me) => {
   if (e.k === "take") {
     const pool = e.from < 0 ? w.center : w.factories[e.from].tiles, used: Record<number, number> = {};
     const src = (c: number) => { if (e.from < 0) return `m${c}`; let k = used[c] ?? -1; do k++; while (k < pool.length && pool[k] !== c); used[c] = k; return `f${e.from}-${k}`; };
-    const taken: [number, number][] = e.rainbow ? e.rainbow.map(([c, r]: number[]) => [c, r]) : [...Array(e.n - e.jokers).fill([e.color, e.line]), ...Array(e.jokers).fill([JOKER, e.line])];
+    const taken: [number, number][] = e.rainbow ? e.rainbow.map(([c, r]: number[]) => [c, r]) : [...Array(e.num - e.jokers).fill([e.color, e.line]), ...Array(e.jokers).fill([JOKER, e.line])];
     const old = clone(p), list = taken.map(([c, r]) => ({ c, r, from: src(c) })), rest = (e.rest as number[]).map(c => ({ c, from: src(c) })), gone = (e.moved ?? []).map(([c, to]: number[]) => ({ c, to, from: src(c) }));
     const f = w.factories[e.from];
     if (e.from < 0) w.center = w.center.filter(t => t !== e.color && !(e.jokers && t === JOKER));
@@ -149,7 +149,7 @@ export const Base: Edition<BaseView> = {
     const w = name(e.seat);
     switch (e.k) {
       case "deal": return `第 ${e.round} 轮，${name(e.first)}先手`;
-      case "take": return e.rainbow ? `${w}从彩虹工厂每色拿了一块` : `${w}拿了 ${e.n} 块${NAME[e.color]}砖，${e.line === FLOOR ? "放到地板线" : `放到第 ${e.line + 1} 行`}${e.dropped && e.line !== FLOOR ? `，掉了 ${e.dropped} 块` : ""}${e.first ? "，拿走先手标记" : ""}`;
+      case "take": return e.rainbow ? `${w}从彩虹工厂每色拿了一块` : `${w}拿了 ${e.num} 块${NAME[e.color]}砖，${e.line === FLOOR ? "放到地板线" : `放到第 ${e.line + 1} 行`}${e.dropped && e.line !== FLOOR ? `，掉了 ${e.dropped} 块` : ""}${e.first ? "，拿走先手标记" : ""}`;
       case "lay": return `${w}在第 ${e.row + 1} 行贴了${NAME[e.tile]}砖，得 ${e.pts} 分${e.x2 ? "（翻倍）" : ""}`;
       case "drop": return `${w}第 ${e.row + 1} 行贴不上，砖掉到地板线`;
       case "floor": return `${w}地板线扣 ${-e.pts} 分`;

@@ -174,14 +174,14 @@ export function applyDuel(s: DuelState, seat: number, a: DuelAction) {
     src.sun = []; src.moon.push(...rest); from = [a.f];
     reveal(s);
     const before = a.line === BREAK ? 0 : p.lines[a.line].n, dropped = putLine(s, p, a.line, a.color, n);
-    emit(s, "take", { seat, sun: true, from, color: a.color, n, line: a.line, before, dropped, rest, first });
+    emit(s, "take", { seat, sun: true, from, color: a.color, num: n, line: a.line, before, dropped, rest, first });
   } else {
     n = moonCount(s, a.color); must(n > 0, "月亮区最上面没有这种砖");
     s.small.forEach((f, i) => { if (topMoon(f) === a.color) { f.moon.pop(); from.push(i); } });
     if (s.big.moon.includes(a.color)) { s.big.moon = s.big.moon.filter(t => t !== a.color); from.push(4); if (s.big.first) { s.big.first = false; p.first = true; first = true; } }
     reveal(s);
     const before = a.line === BREAK ? 0 : p.lines[a.line].n, dropped = putLine(s, p, a.line, a.color, n);
-    emit(s, "take", { seat, sun: false, from, color: a.color, n, line: a.line, before, dropped, rest: [], first });
+    emit(s, "take", { seat, sun: false, from, color: a.color, num: n, line: a.line, before, dropped, rest: [], first });
   }
   next(s);
 }
@@ -234,7 +234,7 @@ function settle(s: DuelState, seat: number) {
     const r = p.row, l = p.lines[r];
     if (l.c === null) continue;
     if (!layOptions(p, r, l.c).length) {
-      if (rowPlated(p, r)) { emit(s, "drop", { seat, row: r, color: l.c, n: l.n }); for (let i = 0; i < l.n; i++) toBroken(s, p, l.c); p.lines[r] = { c: null, n: 0 }; }
+      if (rowPlated(p, r)) { emit(s, "drop", { seat, row: r, color: l.c, num: l.n }); for (let i = 0; i < l.n; i++) toBroken(s, p, l.c); p.lines[r] = { c: null, n: 0 }; }
       continue;
     }
     const { cols, chips } = layState(p, r);
@@ -243,7 +243,7 @@ function settle(s: DuelState, seat: number) {
   }
   const k = p.broken.length, cost = k * (k + 1) / 2 + (p.first ? 2 : 0), old = p.score;
   p.score = Math.max(0, old - cost); p.broken.forEach(t => s.lid[t]++); p.broken = []; p.done = true;
-  if (cost) emit(s, "floor", { seat, n: k, first: p.first, cost, pts: p.score - old });
+  if (cost) emit(s, "floor", { seat, num: k, first: p.first, cost, pts: p.score - old });
 }
 function endRound(s: DuelState) {
   const holder = s.players.findIndex(p => p.first);

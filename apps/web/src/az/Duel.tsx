@@ -27,7 +27,7 @@ export const script: Script<DuelView> = (v, e: any, next, me) => {
       pool.sun = []; pool.moon.push(...e.rest);
     } else for (const f of e.from) { if (f < 4) { src.push(`n${f}-${w.small[f].moon.length - 1}`); w.small[f].moon.pop(); } else { w.big.moon.forEach((c, j) => c === e.color && src.push(`n4-${j}`)); w.big.moon = w.big.moon.filter(c => c !== e.color); } }
     if (e.first) { w.big.first = false; p.first = true; moves.push({ tile: duelTile(-1), from: "m-1", to: mine ? "first" : o, delay: 60 }); }
-    src.slice(0, e.n).forEach((from, i) => { const l = p.lines[e.line], fit = l && l.n <= e.line; let to = "x3"; if (fit) { l.c = e.color; to = `l${e.line}-${l.n++}`; } else { spill(p, e.color); to = `x${p.broken.length - 1}`; } moves.push({ tile: duelTile(e.color), from, to: mine ? to : o, delay: i * 65 + (fit ? 0 : 130) }); });
+    src.slice(0, e.num).forEach((from, i) => { const l = p.lines[e.line], fit = l && l.n <= e.line; let to = "x3"; if (fit) { l.c = e.color; to = `l${e.line}-${l.n++}`; } else { spill(p, e.color); to = `x${p.broken.length - 1}`; } moves.push({ tile: duelTile(e.color), from, to: mine ? to : o, delay: i * 65 + (fit ? 0 : 130) }); });
     rest.forEach((r, i) => moves.push({ tile: duelTile(r.c), from: r.from, to: r.to, delay: 130 + i * 90, ms: 360, quiet: i > 1 }));
     const lost = sum(COST.slice(n0, p.broken.length)); w.turn = 1 - e.seat;
     return { view: w, moves, ...(lost && mine ? { gain: [{ at: `x${n0}`, text: "−" + lost, bad: true }], sound: "bad" as const } : {}) };
@@ -36,7 +36,7 @@ export const script: Script<DuelView> = (v, e: any, next, me) => {
   if (e.k === "lay") { p.dome[e.row][e.col] = e.color; const l = p.lines[e.row].n; p.lines[e.row] = { c: null, n: 0 }; p.score += e.pts; p.chips = p.chips.filter(c => !e.chips.includes(c)); p.row = e.row + 1;
     return { view: w, moves: mine ? [{ tile: duelTile(e.color), from: `l${e.row}-${Math.max(0, l - 1)}`, to: `d${e.row}-${e.col}`, ms: 520 }] : [], shine: [`${pre}d${e.row}-${e.col}`, ...e.cells.map(([r, c]: number[]) => `${pre}d${r}-${c}`)], gain: [{ at: mine ? `d${e.row}-${e.col}` : o, text: "+" + e.pts }], sound: e.pts >= 6 ? "big" : "score", wait: 420 }; }
   if (e.k === "special") { p.dome[e.row][e.col] = DS; p.score += e.pts; return { view: w, shine: [`${pre}d${e.row}-${e.col}`], gain: [{ at: mine ? `d${e.row}-${e.col}` : o, text: "+" + e.pts }], sound: "big", wait: 460, ...(mine ? { toast: `围满三格，特殊砖 +${e.pts} 分` } : {}) }; }
-  if (e.k === "drop") { p.lines[e.row] = { c: null, n: 0 }; for (let i = 0; i < e.n; i++) spill(p, e.color); return { view: w, sound: "bad", wait: 420, ...(mine ? { toast: `第 ${e.row + 1} 行没地方贴，全碎了` } : {}) }; }
+  if (e.k === "drop") { p.lines[e.row] = { c: null, n: 0 }; for (let i = 0; i < e.num; i++) spill(p, e.color); return { view: w, sound: "bad", wait: 420, ...(mine ? { toast: `第 ${e.row + 1} 行没地方贴，全碎了` } : {}) }; }
   if (e.k === "floor") { p.broken = []; p.done = true; p.score += e.pts; return { view: w, gain: e.pts ? [{ at: mine ? "score" : o, text: "−" + -e.pts, bad: true }] : [], sound: "bad", wait: 380 }; }
   return null;
 };
@@ -129,13 +129,13 @@ export const Duel: Edition<DuelView> = {
     const w = name(e.seat);
     switch (e.k) {
       case "deal": return `第 ${e.round} 轮，${name(e.first)}先手`;
-      case "take": return `${w}从${e.sun ? (e.from[0] === 4 ? "大工厂日面" : "小工厂日面") : "月面"}拿了 ${e.n} 块${NAME[e.color]}砖，${e.line === BREAK ? "放进碎砖区" : `放到第 ${e.line + 1} 行`}${e.dropped && e.line !== BREAK ? `，碎了 ${e.dropped} 块` : ""}${e.first ? "，拿走先手标记" : ""}`;
+      case "take": return `${w}从${e.sun ? (e.from[0] === 4 ? "大工厂日面" : "小工厂日面") : "月面"}拿了 ${e.num} 块${NAME[e.color]}砖，${e.line === BREAK ? "放进碎砖区" : `放到第 ${e.line + 1} 行`}${e.dropped && e.line !== BREAK ? `，碎了 ${e.dropped} 块` : ""}${e.first ? "，拿走先手标记" : ""}`;
       case "plate": return `${w}放了一块穹顶板`;
       case "draw": return `${w}付 1 分摸穹顶板`;
       case "chip": return `${w}拿了一枚筹码`;
       case "lay": return `${w}在第 ${e.row + 1} 行贴了${NAME[e.color]}砖，得 ${e.pts} 分${e.chips.length ? `（用了 ${e.chips.length} 枚筹码）` : ""}`;
       case "special": return `${w}围出一块特殊砖，得 ${e.pts} 分`;
-      case "drop": return `${w}第 ${e.row + 1} 行贴不上，碎了 ${e.n} 块`;
+      case "drop": return `${w}第 ${e.row + 1} 行贴不上，碎了 ${e.num} 块`;
       case "floor": return `${w}扣 ${-e.pts} 分`;
       default: return null;
     }
