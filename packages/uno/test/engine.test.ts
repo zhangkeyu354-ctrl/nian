@@ -262,6 +262,100 @@ describe("Flip 版", () => {
   });
 });
 
+describe("全部打完才结束", () => {
+  const P = (over = {}) => ({ playOut: true, ...over });
+  const Y = (v: number) => C("n", "y", v);
+  it("默认关闭；关着时第一个出完就结束", () => {
+    expect(createUN(["甲", "乙"], { seed: 1 }).rules.playOut).toBe(false);
+    const r1 = C("n", "r", 1);
+    const s = run(setup(createUN(["甲", "乙", "丙"], { seed: 1 }), [[r1], [Y(3)], [Y(4)]], C("n", "r", 9)), { type: "PLAY", actor: 0, id: r1.id });
+    expect(s.phase).toBe("FINISHED");
+    expect(s.results[0].order).toBeUndefined();
+  });
+  it("出完的人记名次退场，其余人接着打到只剩一人", () => {
+    const r1 = C("n", "r", 1), r2 = C("n", "r", 2), y5 = Y(5);
+    let s = setup(createUN(["甲", "乙", "丙"], { seed: 1, rules: P() }), [[r1], [r2, y5], [Y(4), C("w", null)]], C("n", "r", 9));
+    s = run(s, { type: "PLAY", actor: 0, id: r1.id });
+    expect(s.phase).toBe("PLAY");
+    expect(s.players[0].place).toBe(1);
+    expect(viewForUN(s, 0).playable).toEqual([]);
+    expect(() => run(s, { type: "CATCH", actor: 0, target: 1 })).toThrow("出完");
+    s = run(s, { type: "PLAY", actor: 1, id: r2.id, uno: true });
+    expect(s.turn).toBe(2);
+    s = run(s, { type: "PLAY", actor: 2, id: s.players[2].hand[1].id, color: "y", uno: true });
+    expect(s.turn).toBe(1); // 跳过已经出完的甲
+    s = run(s, { type: "PLAY", actor: 1, id: y5.id });
+    expect(s.phase).toBe("FINISHED");
+    expect(s.ranking).toEqual([0, 1, 2]);
+    expect(s.results[0].order).toEqual([0, 1, 2]);
+  });
+  it("最后一张是 +2：罚牌只算一次，下家照常可以接", () => {
+    const d2 = C("d2", "r"), e2 = C("d2", "b");
+    let s = setup(createUN(["甲", "乙", "丙"], { seed: 1, rules: P() }), [[d2], [e2, Y(1), Y(2)], [Y(4), Y(6)]], C("n", "r", 9));
+    s = run(s, { type: "PLAY", actor: 0, id: d2.id });
+    expect([s.pending, s.turn]).toEqual([2, 1]);
+    s = run(s, { type: "PLAY", actor: 1, id: e2.id }, { type: "DRAW", actor: 2 });
+    expect(s.players[2].hand.length).toBe(6);
+    expect(s.turn).toBe(1);
+  });
+  it("最后一张让本局结束时，剩下的人先摸罚牌再算分", () => {
+    const d2 = C("d2", "r");
+    const s = run(setup(createUN(["甲", "乙"], { seed: 1, rules: P() }), [[d2], [Y(3)]], C("n", "r", 9)), { type: "PLAY", actor: 0, id: d2.id });
+    expect(s.phase).toBe("FINISHED");
+    expect(s.results[0].hands[1].length).toBe(3);
+  });
+  it("最后一张是反转 / 全员跳过：轮到下一个还在场的人", () => {
+    const rev = C("rev", "r"), all = C("skall", "r");
+    let s = setup(createUN(["甲", "乙", "丙"], { seed: 1, rules: P() }), [[rev], [Y(1), Y(2)], [Y(4), Y(6)]], C("n", "r", 9));
+    expect(run(s, { type: "PLAY", actor: 0, id: rev.id }).turn).toBe(2);
+    s = setup(createUN(["甲", "乙", "丙"], { seed: 1, rules: P({ mode: "mercy" }) }), [[all], [Y(1), Y(2)], [Y(4), Y(6)]], C("n", "r", 9));
+    expect(run(s, { type: "PLAY", actor: 0, id: all.id }).turn).toBe(1);
+  });
+  it("最后一张翻转、翻出万能牌：出完的人还能选颜色", () => {
+    const f = C("flip", "r");
+    let s = setup(createUN(["甲", "乙", "丙"], { seed: 1, rules: P({ mode: "flip" }) }), [[f], [], []], C("n", "r", 9));
+    s.players[1].hand = [s.deck.pop()!, s.deck.pop()!];
+    s.players[2].hand = [s.deck.pop()!, s.deck.pop()!];
+    s.other[f.id] = { k: "w", c: null, v: 0 };
+    s.other[s.discard[0].id] = { k: "n", c: "p", v: 1 };
+    s = run(s, { type: "PLAY", actor: 0, id: f.id });
+    expect([s.phase, s.players[0].place]).toEqual(["ROULETTE", 1]);
+    expect(botMove(s, 0, rng(1))?.type).toBe("PICK");
+    s = run(s, { type: "PICK", actor: 0, color: "t" });
+    expect([s.phase, s.turn, s.color]).toEqual(["PLAY", 1, "t"]);
+  });
+  it("计分制：每个出完的人都拿走那一刻其他人手里的牌分", () => {
+    const r1 = C("n", "r", 1), r2 = C("n", "r", 2);
+    const s = run(setup(createUN(["甲", "乙", "丙"], { seed: 1, rules: P({ target: 500 }) }), [[r1], [r2], [Y(4), Y(6)]], C("n", "r", 9)),
+      { type: "PLAY", actor: 0, id: r1.id }, { type: "PLAY", actor: 1, id: r2.id });
+    expect(s.phase).toBe("ROUND_END");
+    expect(s.results[0].scores).toEqual([12, 10, 0]);
+  });
+  for (const mode of ["classic", "mercy", "flip"] as const) it(`${mode}：全人机 200 局都能打完，名次完整`, () => {
+    for (let g = 0; g < 200; g++) {
+      const n = 2 + (g % 9);
+      let s = createUN(Array.from({ length: n }, (_, i) => `机${i}`), { seed: g + 1, rules: P({ mode, sevenZero: g % 2 === 0, jumpIn: g % 3 === 0, drawUntil: g % 4 === 0, stack: g % 5 !== 0, target: g % 7 === 0 ? 500 : 0 }) });
+      const r = rng(g * 13 + 5);
+      let steps = 0;
+      while (s.phase !== "FINISHED") {
+        if (++steps > 30000) throw new Error(`第 ${g} 局卡住`);
+        let c: Command | null = null;
+        for (let i = 0; i < n && !c; i++) c = botMove(s, (s.turn + i) % n, r, g % 2 ? "easy" : "normal");
+        if (!c) throw new Error(`第 ${g} 局没人能动：${s.phase}`);
+        s = reduceUN(s, c);
+        if (s.phase === "PLAY") {
+          expect(s.players[s.turn].place).toBeNull();
+          expect(s.players[s.turn].out).toBe(false);
+          expect(s.deck.length + s.discard.length + s.aside.length + s.players.reduce((t, p) => t + p.hand.length, 0)).toBe(mode === "mercy" ? 168 : mode === "flip" ? 112 : 108);
+        }
+      }
+      const last = s.results[s.results.length - 1];
+      expect([...last.order!].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
+      expect(s.players.filter((p) => p.place === null && !p.out).length).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
 describe("人机整局", () => {
   for (const mode of ["classic", "mercy", "flip"] as const) {
     it(`${mode}：全人机 300 局不卡死、牌数守恒`, () => {

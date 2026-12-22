@@ -122,16 +122,19 @@ export interface UNRules {
   drawUntil: boolean;
   /** 0=打一局定胜负（现行官方）；500 / 1000 = 累计分数 */
   target: 0 | 500 | 1000;
+  /** 全部打完才结束：先出完的人记名次退场，其余人接着打，直到只剩一人（房规，默认关） */
+  playOut: boolean;
 }
-export const DEFAULT_RULES: UNRules = { mode: "classic", stack: true, stackMix: true, challenge: true, sevenZero: false, jumpIn: false, drawUntil: false, target: 0 };
+export const DEFAULT_RULES: UNRules = { mode: "classic", stack: true, stackMix: true, challenge: true, sevenZero: false, jumpIn: false, drawUntil: false, target: 0, playOut: false };
 export function normalizeRules(r: Partial<UNRules> | undefined): UNRules {
   const mode: Mode = r?.mode === "mercy" ? "mercy" : r?.mode === "flip" ? "flip" : "classic";
   const target = r?.target === 500 || r?.target === 1000 ? r.target : 0;
-  if (mode === "mercy") return { mode, stack: true, stackMix: true, challenge: false, sevenZero: true, jumpIn: !!r?.jumpIn, drawUntil: true, target };
+  const playOut = !!r?.playOut;
+  if (mode === "mercy") return { mode, playOut, stack: true, stackMix: true, challenge: false, sevenZero: true, jumpIn: !!r?.jumpIn, drawUntil: true, target };
   // Flip：没有 0，不做 7-0；叠加只允许同种罚牌（+1 接 +1、+5 接 +5、万能+2 接万能+2）
-  if (mode === "flip") return { mode, target, stack: r?.stack ?? DEFAULT_RULES.stack, stackMix: false, challenge: r?.challenge ?? DEFAULT_RULES.challenge, sevenZero: false, jumpIn: !!r?.jumpIn, drawUntil: !!r?.drawUntil };
+  if (mode === "flip") return { mode, target, playOut, stack: r?.stack ?? DEFAULT_RULES.stack, stackMix: false, challenge: r?.challenge ?? DEFAULT_RULES.challenge, sevenZero: false, jumpIn: !!r?.jumpIn, drawUntil: !!r?.drawUntil };
   return {
-    mode, target,
+    mode, target, playOut,
     stack: r?.stack ?? DEFAULT_RULES.stack,
     stackMix: r?.stackMix ?? DEFAULT_RULES.stackMix,
     challenge: r?.challenge ?? DEFAULT_RULES.challenge,
@@ -148,6 +151,8 @@ export interface UNPlayer {
   uno: boolean;
   /** 无情版：被淘汰（本局） */
   out: boolean;
+  /** 全部打完模式：本局第几个出完（1 起），还没出完是 null */
+  place: number | null;
   /** 本局结算后已确认 */
   ready: boolean;
 }
@@ -168,6 +173,7 @@ export type UNEvent =
   | { seq: number; t: "rotate"; by: number; dir: 1 | -1 }
   | { seq: number; t: "discardAll"; by: number; n: number; color: Color }
   | { seq: number; t: "out"; by: number }
+  | { seq: number; t: "finish"; by: number; place: number }
   | { seq: number; t: "roulette"; by: number; color: Color; n: number }
   | { seq: number; t: "shuffle"; by: number }
   | { seq: number; t: "round"; by: number; round: number }
@@ -178,11 +184,13 @@ export interface RoundResult {
   winner: number;
   /** 每人本局剩余手牌 */
   hands: Card[][];
-  /** 本局得分（只有赢家有分） */
+  /** 本局得分（只有赢家有分；全部打完模式里每个出完的人都有） */
   scores: number[];
   /** 本局被淘汰的人（无情版） */
   outs: number[];
   totals: number[];
+  /** 全部打完模式：本局名次（座位号，从第一名排到最后） */
+  order?: number[];
 }
 
 export interface UNState {
@@ -225,6 +233,10 @@ export interface UNState {
   seq: number;
   results: RoundResult[];
   ranking: number[] | null;
+  /** 本局按先后出局的人（无情版） */
+  outOrder: number[];
+  /** 全部打完模式：本局先出完的人已经拿到的分 */
+  gains: number[];
 }
 
 export type Command =
@@ -266,11 +278,11 @@ export function createUN(names: string[], opts: { seed: number; rules?: Partial<
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail(`UNO 需要 ${MIN_PLAYERS}–${MAX_PLAYERS} 人`);
   const s: UNState = {
     seed: opts.seed, rules: normalizeRules(opts.rules), round: 0,
-    players: names.map((name) => ({ name, hand: [], total: 0, uno: false, out: false, ready: false })),
+    players: names.map((name) => ({ name, hand: [], total: 0, uno: false, out: false, place: null, ready: false })),
     deck: [], discard: [], aside: [], color: "r", dir: 1, start: ((opts.start ?? 0) % n + n) % n, turn: 0, phase: "PLAY",
     pending: 0, pendingTop: 0, challengeable: null, drawnId: null, roulette: null, unoWindow: null,
     side: "light", other: {}, drawColor: false,
-    shuffles: 0, log: [], seq: 0, results: [], ranking: null,
+    shuffles: 0, log: [], seq: 0, results: [], ranking: null, outOrder: [], gains: names.map(() => 0),
   };
   return startRound(s, s.start);
 }
@@ -278,7 +290,7 @@ export function createUN(names: string[], opts: { seed: number; rules?: Partial<
 function startRound(s: UNState, start: number): UNState {
   const round = s.round + 1;
   const deck = shuffle(buildDeck(s.rules.mode), (s.seed + round * 7919) >>> 0);
-  const players = s.players.map((p) => ({ ...p, hand: [] as Card[], uno: false, out: false, ready: false }));
+  const players = s.players.map((p) => ({ ...p, hand: [] as Card[], uno: false, out: false, place: null, ready: false }));
   for (let i = 0; i < HAND_SIZE; i++) for (const p of players) p.hand.push(deck.pop()!);
   // 起始牌：翻到数字牌为止（现行官方），翻到的功能牌洗回牌堆底
   const skipped: Card[] = [];
@@ -290,7 +302,7 @@ function startRound(s: UNState, start: number): UNState {
   const out: UNState = {
     ...s, round, players, deck: [...skipped, ...deck], discard: [top], aside: [], color: top.c!, dir: 1, start, turn: start, phase: "PLAY",
     pending: 0, pendingTop: 0, challengeable: null, drawnId: null, roulette: null, unoWindow: null,
-    side: "light", other, drawColor: false,
+    side: "light", other, drawColor: false, outOrder: [], gains: players.map(() => 0),
   };
   return event(out, { t: "round", by: start, round });
 }
@@ -318,18 +330,20 @@ export const sideColors = (s: { side?: "light" | "dark" }) => (s.side === "dark"
 const clone = (s: UNState): UNState => ({
   ...s,
   players: s.players.map((p) => ({ ...p, hand: [...p.hand] })),
-  deck: [...s.deck], discard: [...s.discard], aside: [...s.aside], log: [...s.log],
+  deck: [...s.deck], discard: [...s.discard], aside: [...s.aside], log: [...s.log], outOrder: [...s.outOrder], gains: [...s.gains],
 });
 
 export const top = (s: UNState) => s.discard[s.discard.length - 1];
-export const active = (s: UNState) => s.players.map((p, i) => (p.out ? -1 : i)).filter((i) => i >= 0);
+/** 还在打的人：没出局，也没出完 */
+const playing = (p: UNPlayer) => !p.out && p.place === null;
+export const active = (s: UNState) => s.players.map((p, i) => (playing(p) ? i : -1)).filter((i) => i >= 0);
 /** 从 from 往当前方向数 step 个还在场的人 */
 export function nextSeat(s: UNState, from: number, step = 1): number {
   const n = s.players.length;
   let i = from;
   for (let k = 0; k < step; k++) {
     let guard = 0;
-    do { i = ((i + s.dir) % n + n) % n; guard++; } while (s.players[i].out && guard <= n);
+    do { i = ((i + s.dir) % n + n) % n; guard++; } while (!playing(s.players[i]) && guard <= n);
   }
   return i;
 }
@@ -358,7 +372,7 @@ function legalW4(s: UNState, seat: number, x: Card) {
 }
 /** 抢出：和桌面那张完全相同（同色同牌面，非万能） */
 export function canJumpIn(s: UNState, seat: number, x: Card): boolean {
-  if (!s.rules.jumpIn || s.phase !== "PLAY" || s.pending > 0 || seat === s.turn || s.players[seat].out) return false;
+  if (!s.rules.jumpIn || s.phase !== "PLAY" || s.pending > 0 || seat === s.turn || !playing(s.players[seat])) return false;
   const t = top(s);
   return !isWild(x.k) && x.c === t.c && x.k === t.k && x.v === t.v;
 }
@@ -408,6 +422,7 @@ function checkMercy(s: UNState, seat: number) {
   const p = s.players[seat];
   if (s.rules.mode !== "mercy" || p.out || p.hand.length < MERCY_LIMIT) return;
   p.out = true;
+  s.outOrder.push(seat);
   s.aside.push(...p.hand);
   p.hand = [];
   p.uno = false;
@@ -421,45 +436,68 @@ function advance(s: UNState, from: number, skip = 0) {
   s.turn = nextSeat(s, from, 1 + skip);
 }
 
+const handPoints = (s: UNState, hand: Card[]) => hand.reduce((a, x) => a + cardPoints(x, s.rules.mode), 0);
 /** 检查本局是否结束 */
 function checkRoundEnd(s: UNState): boolean {
+  const winner = s.players.findIndex((p) => playing(p) && p.hand.length === 0);
+  if (winner >= 0) {
+    if (!s.rules.playOut) { endRound(s, winner); return true; }
+    const place = s.players.filter((p) => p.place !== null).length + 1;
+    s.players[winner].place = place;
+    s.players[winner].uno = false;
+    event(s, { t: "finish", by: winner, place });
+  }
   const alive = active(s);
-  const winner = s.players.findIndex((p) => !p.out && p.hand.length === 0);
-  if (winner >= 0) { endRound(s, winner); return true; }
-  if (alive.length === 1) { endRound(s, alive[0]); return true; }
+  if (alive.length <= 1) {
+    const first = s.players.findIndex((p) => p.place === 1);
+    endRound(s, first >= 0 ? first : alive[0], winner >= 0 ? winner : null);
+    return true;
+  }
+  // 出完就按那一刻其他人手里的牌算分；最后一张带来的罚牌还没摸，不算进去
+  if (winner >= 0) s.gains[winner] = alive.reduce((t, i) => t + handPoints(s, s.players[i].hand), 0);
   return false;
 }
-function endRound(s: UNState, winner: number) {
+/** last：刚刚出完、让本局结束的人（他打出的罚牌由剩下的人摸）；null=别人全出局才结束 */
+function endRound(s: UNState, winner: number, last: number | null = winner) {
   // 最后一张是罚牌：下家先摸完再算分
-  if (s.pending > 0) {
-    const victim = nextSeat(s, winner);
-    if (victim !== winner) drawN(s, victim, s.pending, "penalty");
+  if (s.pending > 0 && last !== null) {
+    const victim = nextSeat(s, last);
+    if (victim !== last) drawN(s, victim, s.pending, "penalty");
     s.pending = 0;
   }
   const outs = s.players.map((p, i) => (p.out ? i : -1)).filter((i) => i >= 0);
-  const pts = s.players.reduce((t, p, i) => (i === winner ? t : t + p.hand.reduce((a, x) => a + cardPoints(x, s.rules.mode), 0)), 0)
-    + (s.rules.mode === "mercy" ? outs.length * MERCY_KO_POINTS : 0);
-  const scores = s.players.map((_, i) => (i === winner ? pts : 0));
+  const ko = s.rules.mode === "mercy" ? outs.length * MERCY_KO_POINTS : 0;
+  let scores: number[];
+  if (s.rules.playOut) {
+    if (last !== null) s.gains[last] = active(s).reduce((t, i) => t + handPoints(s, s.players[i].hand), 0);
+    scores = s.gains.map((g, i) => g + (i === winner ? ko : 0));
+  } else {
+    const pts = s.players.reduce((t, p, i) => (i === winner ? t : t + handPoints(s, p.hand)), 0) + ko;
+    scores = s.players.map((_, i) => (i === winner ? pts : 0));
+  }
   s.players.forEach((p, i) => { p.total += scores[i]; p.ready = false; });
   s.results = [...s.results, {
     round: s.round, winner, hands: s.players.map((p) => [...p.hand]), scores, outs, totals: s.players.map((p) => p.total),
+    ...(s.rules.playOut ? { order: roundOrder(s, winner) } : {}),
   }];
-  s.pending = 0; s.pendingTop = 0; s.challengeable = null; s.drawnId = null; s.roulette = null; s.unoWindow = null;
+  s.pending = 0; s.pendingTop = 0; s.challengeable = null; s.drawnId = null; s.roulette = null; s.unoWindow = null; s.drawColor = false;
   const done = s.rules.target === 0 || s.players.some((p) => p.total >= s.rules.target);
   if (done) {
     s.phase = "FINISHED";
-    s.ranking = finalRanking(s);
+    s.ranking = s.rules.target > 0
+      ? s.players.map((_, i) => i).sort((a, b) => s.players[b].total - s.players[a].total || a - b)
+      : roundOrder(s, winner);
   } else s.phase = "ROUND_END";
 }
-/** 名次：分数制按总分；单局按（赢家、在场的人按剩余牌分少→多、出局的人按出局先后反序） */
-function finalRanking(s: UNState): number[] {
-  const idx = s.players.map((_, i) => i);
-  if (s.rules.target > 0) return idx.sort((a, b) => s.players[b].total - s.players[a].total || a - b);
-  const last = s.results[s.results.length - 1];
-  const left = (i: number) => last.hands[i].reduce((a, x) => a + cardPoints(x, s.rules.mode), 0);
-  const outOrder = s.log.filter((e) => e.t === "out").map((e) => e.by);
-  const rank = (i: number) => (i === last.winner ? -1 : s.players[i].out ? 1e6 + (outOrder.length - outOrder.lastIndexOf(i)) : left(i) * 100 + last.hands[i].length);
-  return idx.sort((a, b) => rank(a) - rank(b) || a - b);
+/** 本局名次：出完的人按先后、赢家、在场的人按剩余牌分少→多、出局的人按出局先后反序 */
+function roundOrder(s: UNState, winner: number): number[] {
+  const rank = (i: number) => {
+    const p = s.players[i];
+    if (p.place !== null) return p.place - 1000;
+    if (i === winner) return -1;
+    return p.out ? 1e6 - s.outOrder.indexOf(i) : handPoints(s, p.hand) * 100 + p.hand.length;
+  };
+  return s.players.map((_, i) => i).sort((a, b) => rank(a) - rank(b) || a - b);
 }
 
 export function reduceUN(state: UNState, cmd: Command): UNState {
@@ -478,6 +516,8 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
   }
   if (s.phase === "ROUND_END" || s.phase === "FINISHED") fail("这一局已经结束");
   if (me.out) fail("你已经出局了");
+  // 最后一张是「翻转」、翻过来是万能牌时，出完的人还要选一次颜色
+  if (me.place !== null && !(cmd.type === "PICK" && s.roulette?.victim === a)) fail("你已经出完了，看大家打完");
 
   if (cmd.type === "UNO") {
     if (me.hand.length > 2 || me.uno) fail("现在不用喊 UNO");
@@ -657,7 +697,7 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
   if ((mercy || s.rules.sevenZero) && card.k === "n" && (card.v === 7 || card.v === 0) && me.hand.length > 0) {
     if (card.v === 7) {
       const t = cmd.target;
-      if (t === undefined || t === a || !s.players[t] || s.players[t].out) fail("请选择要换牌的人");
+      if (t === undefined || t === a || !s.players[t] || !playing(s.players[t])) fail("请选择要换牌的人");
       [me.hand, s.players[t!].hand] = [s.players[t!].hand, me.hand];
       me.uno = false; s.players[t!].uno = false;
       if (s.unoWindow === a || s.unoWindow === t) s.unoWindow = null;
@@ -675,7 +715,7 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
 
   const dv = drawValue(card.k);
   // 最后一张是罚牌：先记账，结算时下家先摸完
-  if (me.hand.length === 0 && dv) {
+  if (me.hand.length === 0 && dv && (!s.rules.playOut || n <= 2)) {
     if (card.k === "wr4") s.dir = s.dir === 1 ? -1 : 1;
     s.pending += dv;
   }
@@ -692,7 +732,7 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
     return s;
   }
   if (card.k === "skip") { event(s, { t: "skip", by: nextSeat(s, a) }); advance(s, a, 1); return s; }
-  if (card.k === "skall") { event(s, { t: "skip", by: a, all: true }); s.turn = a; return s; }
+  if (card.k === "skall") { event(s, { t: "skip", by: a, all: true }); if (me.place !== null) advance(s, a); else s.turn = a; return s; }
   if (card.k === "rev") {
     s.dir = s.dir === 1 ? -1 : 1;
     event(s, { t: "reverse", by: a, dir: s.dir });
@@ -733,7 +773,7 @@ export function reduceUN(state: UNState, cmd: Command): UNState {
 }
 
 // ───────── 视角（隐藏别人的手牌） ─────────
-export interface UNViewPlayer { name: string; count: number; total: number; uno: boolean; out: boolean; ready: boolean }
+export interface UNViewPlayer { name: string; count: number; total: number; uno: boolean; out: boolean; place: number | null; ready: boolean }
 export interface UNView {
   rules: UNRules;
   round: number;
@@ -767,7 +807,7 @@ export function viewForUN(s: UNState, seat: number): UNView {
   const end = s.phase === "ROUND_END" || s.phase === "FINISHED";
   return {
     rules: s.rules, round: s.round, phase: s.phase,
-    players: s.players.map((p) => ({ name: p.name, count: p.hand.length, total: p.total, uno: p.uno, out: p.out, ready: p.ready })),
+    players: s.players.map((p) => ({ name: p.name, count: p.hand.length, total: p.total, uno: p.uno, out: p.out, place: p.place, ready: p.ready })),
     hand: s.players[seat]?.hand ?? [],
     playable: end || !s.players[seat] ? [] : playable(s, seat),
     top: top(s), recent: s.discard.slice(-4), deckCount: s.deck.length,
