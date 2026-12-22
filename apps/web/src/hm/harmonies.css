@@ -1112,3 +1112,47 @@
   .hm-root .hm-held .hm-x-sanctuary.mini .hm-x-face-label{display:none}
   .hm-root .hm-held .hm-x-sanctuary.mini .hm-x-layers i{font-size:0;width:8px;height:8px;min-width:0;padding:0}
 }
+
+/* ================= 最后打磨（2026-12-22） ================= */
+/* 提示条按内容撑开，不再截断名字 */
+.hm-root .hm-toast{width:max-content;max-width:92vw}
+/* 得分明细：每项一枚小签，合计单独突出 */
+.hm-sheet .hm-scoreline{gap:6px;margin:10px 0}
+.hm-sheet .hm-scoreline span{margin:0;padding:4px 9px;border-radius:999px;background:#ece0c2;color:#6d6147}
+.hm-sheet .hm-scoreline span b{color:#3a3322}
+.hm-sheet .hm-scoreline .sum{background:#4f7a37;color:#f4f8e2}.hm-sheet .hm-scoreline .sum b{color:#fff;font-size:15px}
+/* 菜单 */
+.hm-switches{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+.hm-root .hm-sheet .hm-switches .hm-chip{min-height:44px;margin:0;border:0;border-radius:14px;background:#e4d8b9;color:#7a6f55;font-size:15px}
+.hm-root .hm-sheet .hm-switches .hm-chip[aria-pressed=true]{background:#4f7a37;color:#fff}
+.hm-room-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hm-room-row .hm-room-actions{display:flex;gap:8px;margin:0}.hm-room-row .hm-room-actions:empty{display:none}
+.hm-room-row .hm-btn{margin:0;flex:none;min-height:44px;padding:8px 14px;font-size:14px;white-space:nowrap}
+/* 平板和电脑：弹层放到正中，四角都圆 */
+@media(min-width:700px) and (min-height:600px){
+  .hm-sheet-bg{align-items:center}
+  .hm-sheet{border-radius:22px;max-width:620px;box-shadow:0 24px 60px #0009}
+  .hm-sheet-act{border-radius:0 0 22px 22px}
+}
+/* 平板竖屏：展示区的卡放大 */
+@media(orientation:portrait) and (min-width:700px){
+  .hm-root .hm-table > .hm-display.hm-x-market{justify-content:center}
+  .hm-root .hm-table > .hm-display.hm-x-market > .hm-card.mini{width:min(13vw,9.2vh);max-width:none}
+}
+/* 电脑结算：左边大版图，右边分数和动物 */
+@media(min-width:1000px) and (min-height:600px) and (orientation:landscape){
+  .hm-root .hm-result{max-width:1240px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;gap:12px 32px;align-items:start;padding:24px 28px}
+  .hm-result>*{grid-column:2}
+  .hm-root .hm-result h2{grid-column:1/-1;font-size:32px}
+  .hm-result .hm-result-board{grid-column:1;grid-row:2/6;position:sticky;top:20px}
+  .hm-root .hm-result-board .hm-board{max-width:none;max-height:min(76dvh,700px)}
+}
+/* 保护区卡：状态和名字同一行，不再压在拱门线上；展示区里不重复写「保护区」 */
+.hm-root .hm-x-face-label{top:6.2%}
+.hm-root .hm-display .hm-x-face-label{display:none}
+/* 平板竖屏结算：版图和分数都放大 */
+@media(orientation:portrait) and (min-width:700px){
+  .hm-root .hm-result{max-width:700px;gap:16px;padding-top:28px}
+  .hm-root .hm-result-board .hm-board{max-width:none;max-height:40dvh}
+  .hm-root .hm-result h2{font-size:32px}
+}

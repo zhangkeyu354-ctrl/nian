@@ -554,7 +554,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     if (shown) {
       const who = names[shown.seatId] ?? "";
       const auto = others.some(e => e.auto) ? "（超时，已由人机代走）" : "";
-      setToast({ card: shown.kind === "settle" || shown.kind === "draft" ? shown.card : undefined, text: shown.kind === "settle" ? `${card(shown.card!).zh} 在 ${who} 那里安家了` : shown.kind === "draft" ? `${who} 拿了${isSprite(shown.card!) ? "精灵卡" : "动物卡"} ${card(shown.card!).zh}` : `${who} 结束了回合${auto}` });
+      setToast({ card: shown.kind === "settle" || shown.kind === "draft" ? shown.card : undefined, text: shown.kind === "settle" ? `${card(shown.card!).zh} 在 ${who} 那里安家了` : shown.kind === "draft" ? `${who} 拿了 ${card(shown.card!).zh}` : `${who} 结束了回合${auto}` });
       setTimeout(() => setToast(null), 2200);
     }
   }, [rev]);
@@ -840,8 +840,11 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         <div className="hm-detail"><SanctuaryCard id={peek.id} owned={shrine}/></div>
         {shrine?.complete ? <p>接纳{sanctuaryInfo(peek.id).colors.map(safeColor).join("、")}色动物卡的最后一只动物。已入住：{shrine.cubes.length ? shrine.cubes.map(id=>card(id).zh).join("、") : "还没有动物"}。每个相邻格的顶层若颜色匹配，得 3 分。</p> :
           <p>从下往上：{sanctuaryInfo(peek.id).stack.map(safeColor).join(" → ")}。在自己的版图上叠齐这四枚标记，保护区就会翻面。</p>}
-        {peek.slot!==undefined && <><button className="hm-btn main" disabled={!!takeReason||room.pending||v.sanctuaryMarket?.[peek.slot]!==peek.id} onClick={async()=>{if(peek.slot!==undefined && await act({type:"sanctuary",slot:peek.slot})){setPeek(null);}}}>拿取这块保护区</button>
-          <p className="hm-sub">{takeReason || (v.sanctuaryMarket?.[peek.slot]!==peek.id?"这块保护区已被拿走":"每回合可拿一块，不占拿动物卡的机会。")}</p></>}
+        {peek.slot!==undefined && <div className="hm-sheet-act">
+          {takeReason || v.sanctuaryMarket?.[peek.slot]!==peek.id ? <p>{takeReason || "这块保护区已被拿走"}</p> : <>
+            <button className="hm-btn" onClick={()=>setPeek(null)}>再看看</button>
+            <button className="hm-btn main" disabled={room.pending} onClick={async()=>{if(peek.slot!==undefined && await act({type:"sanctuary",slot:peek.slot}))setPeek(null);}}>拿下这块保护区</button></>}
+        </div>}
       </Sheet>}
       {detail !== null && <Sheet title={card(detail).zh} onClose={() => showCard(null)}>
         <div className="hm-look">
@@ -870,14 +873,15 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         <div className="hm-held wrap">{[...viewed.held, ...viewed.done].map(h => <Card key={h.id} id={h.id} placed={h.placed} mini onClick={() => showCard(h.id)} />)}{viewed.sanctuaries?.map(t=><SanctuaryCard mini key={"s"+t.id} id={t.id} owned={t} onClick={()=>{setLook(null);setPeek({id:t.id,player:viewed});}}/>)}</div>
       </Sheet>}
       {menu && <Sheet title="菜单" onClose={() => setMenu(false)}>
-        <button className="hm-chip" onClick={() => { setSoundOn(!audio); setAudio(!audio); }}>音效 {audio?"开":"关"}</button>
-        <button className="hm-chip" onClick={() => { safeSet("hm-music",song?"off":"on"); setSong(!song); }}>音乐 {song?"开":"关"}</button>
+        <div className="hm-switches">
+          <button className="hm-chip" aria-pressed={audio} onClick={() => { setSoundOn(!audio); setAudio(!audio); }}>音效 {audio?"开":"关"}</button>
+          <button className="hm-chip" aria-pressed={song} onClick={() => { safeSet("hm-music",song?"off":"on"); setSong(!song); }}>音乐 {song?"开":"关"}</button>
+        </div>
         <div className="hm-emotes">{HM_EMOTES.map(e => <button key={e} onClick={() => { room.emote(e); setMenu(false); }} aria-label={`发表情 ${e}`}>{e}</button>)}</div>
         <h4 className="hm-h4">记录</h4>
         <ol className="hm-log">{[...v.log].reverse().filter(e => e.kind !== "place" && e.kind !== "take").slice(0, 30).map((e, k) => <li key={k}>{logText(e, names)}</li>)}</ol>
         <h4 className="hm-h4">房间</h4>
-        <div className="hm-room-actions" />
-        {!party && <a className="hm-btn" href="/">回游戏大厅</a>}
+        <div className="hm-room-row"><div className="hm-room-actions" />{!party && <a className="hm-btn" href="/">回游戏大厅</a>}</div>
       </Sheet>}
       {!menu && <div className="hm-room-actions" hidden />}
       {drag && <div className="hm-ghost" style={{ left: drag.x, top: drag.y }}><svg viewBox="-17 -13 34 30"><Defs /><Stack stack={[v.turn.hand[drag.hand]]} x={0} y={0} size={14} /></svg></div>}
@@ -899,7 +903,7 @@ function logText(e: HmLog, names: Record<string, string>) {
 }
 function useNow(ms: number) { const [n, setN] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
 export function ScoreLine({ sc, config }: { sc: HmScore; config: HmConfig }) {
-  return <p className="hm-scoreline">{scoreRows(config).map(([k, l]) => <span key={k}><ScoreIcon kind={k}/>{l} <b>{sc[k]}</b></span>)} · 合计 <b>{sc.total}</b></p>;
+  return <p className="hm-scoreline">{scoreRows(config).map(([k, l]) => <span key={k}><ScoreIcon kind={k}/>{l} <b>{sc[k]}</b></span>)}<span className="sum">合计 <b>{sc.total}</b></span></p>;
 }
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
