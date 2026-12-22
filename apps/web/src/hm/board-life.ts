@@ -54,12 +54,9 @@ export function useBoardLife(wrap: RefObject<HTMLElement | null>, on: boolean, r
 
 const still = () => document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** 一阵风：枝叶一起弯一下，几片叶子从左到右掠过桌面。 */
-export function gust(sky: HTMLElement | null, board: HTMLElement | null) {
+/** 一阵风：几片叶子从左到右掠过桌面。 */
+export function gust(sky: HTMLElement | null) {
   if (!sky || still()) return;
-  board?.querySelectorAll(".hm-flora").forEach((el, k) => el.animate(
-    [{ rotate: "0deg" }, { rotate: "5deg", offset: .25 }, { rotate: "-2.5deg", offset: .6 }, { rotate: "0deg" }],
-    { duration: 2200, delay: k * 90, easing: "ease-in-out" }));
   const w = sky.clientWidth, h = sky.clientHeight;
   for (let k = 0; k < 9; k++) {
     const el = document.createElement("em"), y = h * (.12 + Math.random() * .7), size = .7 + Math.random() * .7;
@@ -75,17 +72,17 @@ export function gust(sky: HTMLElement | null, board: HTMLElement | null) {
   }
 }
 
-/** 一只蝴蝶：每隔二三十秒飞进来，在版图边的花上歇一会儿再飞走。 */
+/** 一只蝴蝶：每隔二三十秒飞进来，在版图边上歇一会儿再飞走。 */
 export function useButterfly(sky: RefObject<HTMLElement | null>, board: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
     if (!on) return;
     let timer = 0, live = true;
     const wait = (ms: number) => { timer = window.setTimeout(() => void visit(), ms); };
     async function visit() {
-      const fly = sky.current?.querySelector<HTMLElement>(".hm-fly"), spot = board.current?.querySelector(".hm-flora.f" + (Math.random() < .5 ? 0 : 1) + " image")?.getBoundingClientRect();
+      const fly = sky.current?.querySelector<HTMLElement>(".hm-fly"), spot = board.current?.querySelector(".hm-board")?.getBoundingClientRect();
       if (!fly || !spot || still()) { if (live) wait(20000); return; }
       const w = innerWidth, h = innerHeight, side = Math.random() < .5 ? -40 : w + 40;
-      const perch = { x: Math.max(26, Math.min(w - 26, spot.x + spot.width * .5)), y: spot.y + spot.height * .52 };
+      const perch = { x: spot.x + spot.width * (Math.random() < .5 ? .15 : .85), y: spot.y + spot.height * .84 };
       const route = (ax: number, ay: number, bx: number, by: number) => {
         const cx = (ax + bx) / 2, cy = Math.min(ay, by) - h * .16;
         return Array.from({ length: 25 }, (_, k) => {
