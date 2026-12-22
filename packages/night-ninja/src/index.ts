@@ -75,7 +75,9 @@ export function housesFor(n: number): House[] {
 }
 
 /* ---------------- 状态 ---------------- */
-export interface Note { round: number; text: string }
+/** 情报附带的结构化内容，只发给本人，供「翻牌给你看」的画面使用 */
+export interface NoteInfo { why: string; to: number; house?: House; card?: number | null; token?: number; got?: number }
+export interface Note { round: number; text: string; info?: NoteInfo }
 export interface PlayerState {
   name: string;
   house: House;
@@ -112,7 +114,22 @@ export interface RoundResult {
   alive: boolean[];
 }
 export type Phase = "DRAFT" | "NIGHT" | "ROUND_END" | "FINISHED";
-export interface LogEntry { round: number; text: string; seat?: number; kind?: "kill" | "reveal" | "play" | "info" | "token" }
+/** 公开事件的结构化内容（与同一条文字说的完全一样，不含任何隐藏信息），供演出使用 */
+export type NNEvent =
+  | { t: "round" }
+  | { t: "nightfall" }
+  | { t: "play"; seat: number; card: number; dug?: boolean }
+  | { t: "look"; seat: number; to: number[]; card: number; what: "house" | "token" }
+  | { t: "aim"; seat: number; to: number; card: number }
+  | { t: "spare"; seat: number; to: number }
+  | { t: "reveal"; seat: number; house: House }
+  | { t: "kill"; seat: number; by: number; card: number; how: "judge" | "blind" | "shinobi" | "monk" }
+  | { t: "steal"; seat: number; to: number }
+  | { t: "trade"; seat: number; to: number }
+  | { t: "dig"; seat: number }
+  | { t: "fizzle"; seat: number; card: number }
+  | { t: "result" };
+export interface LogEntry { round: number; text: string; seat?: number; kind?: "kill" | "reveal" | "play" | "info" | "token"; ev?: NNEvent }
 export interface NNState {
   seed: number;
   rng: number;
@@ -163,7 +180,7 @@ function shuffle<T>(s: { rng: number }, a: T[]) {
 }
 const log = (s: NNState, text: string, extra: Omit<LogEntry, "round" | "text"> = {}) => s.log.push({ round: s.round, text, ...extra });
 const nm = (s: NNState, i: number) => `${i + 1}号 ${s.players[i].name}`;
-const note = (s: NNState, seat: number, text: string) => s.players[seat].notes.push({ round: s.round, text });
+const note = (s: NNState, seat: number, text: string, info?: NoteInfo) => s.players[seat].notes.push({ round: s.round, text, ...(info ? { info } : {}) });
 const score = (p: PlayerState) => p.tokens.reduce((a, b) => a + b, 0);
 export const scoreOf = score;
 
@@ -212,7 +229,7 @@ function startRound(s: NNState) {
   });
   s.draft = { step: 1, offers: s.players.map((_, i) => deck.slice(i * 3, i * 3 + 3)), picked: s.players.map(() => null) };
   s.night = null;
-  log(s, `第 ${s.round} 轮开始：发流派牌，轮抽忍者牌。`);
+  log(s, `第 ${s.round} 轮开始：发流派牌，轮抽忍者牌。`, { ev: { t: "round" } });
 }
 
 function finishDraftStep(s: NNState) {
@@ -234,7 +251,7 @@ function finishDraftStep(s: NNState) {
     s.draft = null;
     s.phase = "NIGHT";
     s.night = { stage: 0, decided: [], queue: [], pending: null };
-    log(s, "轮抽结束，夜幕降临。");
+    log(s, "轮抽结束，夜幕降临。", { ev: { t: "nightfall" } });
     openStage(s);
   }
 }
@@ -271,7 +288,7 @@ function afterDecide(s: NNState) {
     const p = s.players[seat];
     p.hand = p.hand.filter((c) => c !== card);
     p.played.push(card);
-    log(s, `${nm(s, seat)} 亮出【${cardName(card)}${CARDS[card].n ? " " + CARDS[card].n : ""}】`, { seat, kind: "play" });
+    log(s, `${nm(s, seat)} 亮出【${cardName(card)}${CARDS[card].n ? " " + CARDS[card].n : ""}】`, { seat, kind: "play", ev: { t: "play", seat, card } });
   }
   // 跳过的牌本轮作废（仍留在手里，不能再打）
   nt.queue = q;
@@ -289,7 +306,7 @@ function advance(s: NNState) {
     }
     const { seat, card } = next;
     if (!s.players[seat].alive) {
-      log(s, `${nm(s, seat)} 已经死亡，【${cardName(card)}】失效。`, { seat });
+      log(s, `${nm(s, seat)} 已经死亡，【${cardName(card)}】失效。`, { seat, ev: { t: "fizzle", seat, card } });
       s.discard.push(card);
       continue;
     }
@@ -303,7 +320,7 @@ function begin(s: NNState, seat: number, card: number) {
   if (c.trick === "gravedigger") {
     const options = s.discard.slice(-2).reverse();
     if (!options.length) {
-      log(s, `${nm(s, seat)} 的掘墓人：弃牌堆是空的。`, { seat });
+      log(s, `${nm(s, seat)} 的掘墓人：弃牌堆是空的。`, { seat, ev: { t: "fizzle", seat, card } });
       return done(s, card);
     }
     nt.pending = { type: "DIG", seat, card, options };
@@ -313,9 +330,9 @@ function begin(s: NNState, seat: number, card: number) {
     const p = s.players[seat];
     p.revealed = true;
     p.knownHouse = { ...p.house };
-    log(s, `${nm(s, seat)}（窃贼）公开流派：${houseName(p.house)}`, { seat, kind: "reveal" });
+    log(s, `${nm(s, seat)}（窃贼）公开流派：${houseName(p.house)}`, { seat, kind: "reveal", ev: { t: "reveal", seat, house: { ...p.house } } });
     if (!thiefTargets(s, seat).length) {
-      log(s, `没有人的荣誉标记比 ${nm(s, seat)} 多，窃贼没有拿到标记。`, { seat });
+      log(s, `没有人的荣誉标记比 ${nm(s, seat)} 多，窃贼没有拿到标记。`, { seat, ev: { t: "fizzle", seat, card } });
       return done(s, card);
     }
   }
@@ -323,10 +340,10 @@ function begin(s: NNState, seat: number, card: number) {
     const p = s.players[seat];
     p.revealed = true;
     p.knownHouse = { ...p.house };
-    log(s, `${nm(s, seat)}（裁判）公开流派：${houseName(p.house)}`, { seat, kind: "reveal" });
+    log(s, `${nm(s, seat)}（裁判）公开流派：${houseName(p.house)}`, { seat, kind: "reveal", ev: { t: "reveal", seat, house: { ...p.house } } });
   }
   if (!targetsFor(s, seat, card).length) {
-    log(s, `${nm(s, seat)} 的【${cardName(card)}】没有可选目标。`, { seat });
+    log(s, `${nm(s, seat)} 的【${cardName(card)}】没有可选目标。`, { seat, ev: { t: "fizzle", seat, card } });
     return done(s, card);
   }
   nt.pending = { type: "TARGET", seat, card };
@@ -367,14 +384,14 @@ function see(s: NNState, viewer: number, target: number, why: string) {
     s.players[viewer].knownHouse = { ...h };
     s.players[viewer].doubt = false;
   }
-  note(s, viewer, `${why}：${target === viewer ? "你自己" : nm(s, target)} 是「${houseName(h)}」。`);
+  note(s, viewer, `${why}：${target === viewer ? "你自己" : nm(s, target)} 是「${houseName(h)}」。`, { why, to: target, house: { ...h } });
 }
 
-function kill(s: NNState, victim: number, by: number, how: string) {
+function kill(s: NNState, victim: number, by: number, how: string, card: number) {
   const v = s.players[victim];
   if (s.stats) s.stats.kills[by]++;
   v.alive = false;
-  log(s, `☠ ${nm(s, victim)} 被${how}击杀（${nm(s, by)}）。`, { seat: victim, kind: "kill" });
+  log(s, `☠ ${nm(s, victim)} 被${how}击杀（${nm(s, by)}）。`, { seat: victim, kind: "kill", ev: { t: "kill", seat: victim, by, card, how: CARDS[card].trick === "judge" ? "judge" : (CARDS[card].kind as "blind" | "shinobi" | "monk") } });
   // 死者尚未结算的牌全部失效（advance 中处理）
 }
 
@@ -385,7 +402,7 @@ function drawToken(s: NNState, seat: number, why: string) {
     return;
   }
   s.players[seat].tokens.push(t);
-  note(s, seat, `${why}：你抽到一枚 ${t} 分的荣誉标记。`);
+  note(s, seat, `${why}：你抽到一枚 ${t} 分的荣誉标记。`, { why, to: seat, token: t });
 }
 
 /** 击杀尝试（盲眼刺客/上忍）：目标手里有还施僧或殉道者就让他选择 */
@@ -434,25 +451,25 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
     const t = cmd.target;
     switch (c.trick ?? c.kind) {
       case "spy":
-        log(s, `${nm(s, a)} 的密探查看了 ${nm(s, t)} 的流派牌。`, { seat: a, kind: "info" });
+        log(s, `${nm(s, a)} 的密探查看了 ${nm(s, t)} 的流派牌。`, { seat: a, kind: "info", ev: { t: "look", seat: a, to: [t], card, what: "house" } });
         see(s, a, t, "密探");
         done(s, card);
         break;
       case "mystic": {
-        log(s, `${nm(s, a)} 的隐士查看了 ${nm(s, t)} 的流派牌和一张手牌。`, { seat: a, kind: "info" });
+        log(s, `${nm(s, a)} 的隐士查看了 ${nm(s, t)} 的流派牌和一张手牌。`, { seat: a, kind: "info", ev: { t: "look", seat: a, to: [t], card, what: "house" } });
         see(s, a, t, "隐士");
         const h = s.players[t].hand;
         if (h.length) {
           const pick = h[randInt(s, h.length)];
-          note(s, a, `隐士：${nm(s, t)} 手里有一张【${cardName(pick)}${CARDS[pick].n ? " " + CARDS[pick].n : ""}】。`);
-        } else note(s, a, `隐士：${nm(s, t)} 手里已经没有未打出的忍者牌。`);
+          note(s, a, `隐士：${nm(s, t)} 手里有一张【${cardName(pick)}${CARDS[pick].n ? " " + CARDS[pick].n : ""}】。`, { why: "隐士", to: t, card: pick });
+        } else note(s, a, `隐士：${nm(s, t)} 手里已经没有未打出的忍者牌。`, { why: "隐士", to: t, card: null });
         done(s, card);
         break;
       }
       case "shapeshifter": {
         const t2 = cmd.target2;
         ensure(typeof t2 === "number" && legal.includes(t2) && t2 !== t, "请选两名不同的玩家");
-        log(s, `${nm(s, a)} 的百变者查看了 ${nm(s, t)} 和 ${nm(s, t2)} 的流派牌。`, { seat: a, kind: "info" });
+        log(s, `${nm(s, a)} 的百变者查看了 ${nm(s, t)} 和 ${nm(s, t2)} 的流派牌。`, { seat: a, kind: "info", ev: { t: "look", seat: a, to: [t, t2], card, what: "house" } });
         see(s, a, t, "百变者");
         see(s, a, t2, "百变者");
         for (const x of [t, t2]) if (x !== a) s.players[x].doubt = true;
@@ -460,7 +477,7 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
         break;
       }
       case "troublemaker":
-        log(s, `${nm(s, a)} 的捣蛋鬼查看了 ${nm(s, t)} 的流派牌。`, { seat: a, kind: "info" });
+        log(s, `${nm(s, a)} 的捣蛋鬼查看了 ${nm(s, t)} 的流派牌。`, { seat: a, kind: "info", ev: { t: "look", seat: a, to: [t], card, what: "house" } });
         see(s, a, t, "捣蛋鬼");
         nt.pending = { type: "TROUBLE", seat: a, card, target: t };
         break;
@@ -472,22 +489,22 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
         const idx = randInt(s, tp.tokens.length);
         const [tok] = tp.tokens.splice(idx, 1);
         s.players[a].tokens.push(tok);
-        log(s, `${nm(s, a)} 的窃贼从 ${nm(s, t)} 那里拿走了 1 枚荣誉标记。`, { seat: a, kind: "token" });
-        note(s, a, `窃贼：你从 ${nm(s, t)} 那里拿到一枚 ${tok} 分的标记。`);
+        log(s, `${nm(s, a)} 的窃贼从 ${nm(s, t)} 那里拿走了 1 枚荣誉标记。`, { seat: a, kind: "token", ev: { t: "steal", seat: a, to: t } });
+        note(s, a, `窃贼：你从 ${nm(s, t)} 那里拿到一枚 ${tok} 分的标记。`, { why: "窃贼", to: a, token: tok });
         note(s, t, `窃贼 ${nm(s, a)} 拿走了你一枚 ${tok} 分的标记。`);
         done(s, card);
         break;
       }
       case "judge":
-        kill(s, t, a, "裁判");
+        kill(s, t, a, "裁判", card);
         done(s, card);
         break;
       case "blind":
-        log(s, `${nm(s, a)} 的盲眼刺客瞄准了 ${nm(s, t)}。`, { seat: a });
+        log(s, `${nm(s, a)} 的盲眼刺客瞄准了 ${nm(s, t)}。`, { seat: a, ev: { t: "aim", seat: a, to: t, card } });
         attempt(s, a, t, card);
         break;
       case "shinobi":
-        log(s, `${nm(s, a)} 的上忍查看了 ${nm(s, t)} 的流派牌。`, { seat: a, kind: "info" });
+        log(s, `${nm(s, a)} 的上忍查看了 ${nm(s, t)} 的流派牌。`, { seat: a, kind: "info", ev: { t: "look", seat: a, to: [t], card, what: "house" } });
         see(s, a, t, "上忍");
         nt.pending = { type: "SHINOBI", seat: a, card, target: t };
         break;
@@ -502,7 +519,7 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
   switch (pd.type) {
     case "TARGET": {
       ensure(ch === "forfeit", "请选目标");
-      log(s, `${nm(s, a)} 的【${cardName(pd.card)}】没有发动。`, { seat: a });
+      log(s, `${nm(s, a)} 的【${cardName(pd.card)}】没有发动。`, { seat: a, ev: { t: "fizzle", seat: a, card: pd.card } });
       done(s, pd.card);
       break;
     }
@@ -528,7 +545,7 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
         const t = s.players[pd.target];
         t.revealed = true;
         t.knownHouse = { ...t.house };
-        log(s, `${nm(s, a)} 的捣蛋鬼公开了 ${nm(s, pd.target)} 的流派：${houseName(t.house)}`, { seat: pd.target, kind: "reveal" });
+        log(s, `${nm(s, a)} 的捣蛋鬼公开了 ${nm(s, pd.target)} 的流派：${houseName(t.house)}`, { seat: pd.target, kind: "reveal", ev: { t: "reveal", seat: pd.target, house: { ...t.house } } });
       }
       done(s, pd.card);
       break;
@@ -538,12 +555,12 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
       ensure(ch === "house" || (ch === "token" && t.tokens.length > 0), "选择无效");
       let seenIdx: number | null = null;
       if (ch === "house") {
-        log(s, `${nm(s, a)} 的灵魂商贩查看了 ${nm(s, pd.target)} 的流派牌。`, { seat: a, kind: "info" });
+        log(s, `${nm(s, a)} 的灵魂商贩查看了 ${nm(s, pd.target)} 的流派牌。`, { seat: a, kind: "info", ev: { t: "look", seat: a, to: [pd.target], card: pd.card, what: "house" } });
         see(s, a, pd.target, "灵魂商贩");
       } else {
         seenIdx = randInt(s, t.tokens.length);
-        log(s, `${nm(s, a)} 的灵魂商贩查看了 ${nm(s, pd.target)} 的一枚荣誉标记。`, { seat: a, kind: "info" });
-        note(s, a, `灵魂商贩：${nm(s, pd.target)} 的第 ${seenIdx + 1} 枚标记是 ${t.tokens[seenIdx]} 分。`);
+        log(s, `${nm(s, a)} 的灵魂商贩查看了 ${nm(s, pd.target)} 的一枚荣誉标记。`, { seat: a, kind: "info", ev: { t: "look", seat: a, to: [pd.target], card: pd.card, what: "token" } });
+        note(s, a, `灵魂商贩：${nm(s, pd.target)} 的第 ${seenIdx + 1} 枚标记是 ${t.tokens[seenIdx]} 分。`, { why: "灵魂商贩", to: pd.target, token: t.tokens[seenIdx] });
       }
       if (!s.players[a].tokens.length || !t.tokens.length) {
         done(s, pd.card);
@@ -561,7 +578,7 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
         const g = me.tokens[cmd.give!], k = t.tokens[cmd.take!];
         me.tokens[cmd.give!] = k;
         t.tokens[cmd.take!] = g;
-        log(s, `${nm(s, a)} 的灵魂商贩和 ${nm(s, pd.target)} 交换了 1 枚荣誉标记。`, { seat: a, kind: "token" });
+        log(s, `${nm(s, a)} 的灵魂商贩和 ${nm(s, pd.target)} 交换了 1 枚荣誉标记。`, { seat: a, kind: "token", ev: { t: "trade", seat: a, to: pd.target } });
         note(s, a, `灵魂商贩：你给出 ${g} 分，换回 ${k} 分。`);
         note(s, pd.target, `灵魂商贩 ${nm(s, a)} 用一枚 ${g} 分换走了你一枚 ${k} 分的标记。`);
       }
@@ -572,8 +589,8 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
       ensure(typeof cmd.index === "number" && pd.options[cmd.index] !== undefined, "请选一张牌");
       const got = pd.options[cmd.index];
       s.discard = s.discard.filter((c) => c !== got);
-      log(s, `${nm(s, a)} 的掘墓人从弃牌堆拿走了一张牌。`, { seat: a });
-      note(s, a, `掘墓人：你拿到【${cardName(got)}${CARDS[got].n ? " " + CARDS[got].n : ""}】。`);
+      log(s, `${nm(s, a)} 的掘墓人从弃牌堆拿走了一张牌。`, { seat: a, ev: { t: "dig", seat: a } });
+      note(s, a, `掘墓人：你拿到【${cardName(got)}${CARDS[got].n ? " " + CARDS[got].n : ""}】。`, { why: "掘墓人", to: a, got });
       const k = CARDS[got].kind;
       if (k === "monk" || k === "martyr" || k === "mastermind") {
         s.players[a].hand.push(got);
@@ -588,7 +605,7 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
       if (ch === "keep") s.players[a].hand.push(pd.got);
       else {
         s.players[a].played.push(pd.got);
-        log(s, `${nm(s, a)} 立刻亮出掘到的【${cardName(pd.got)}${CARDS[pd.got].n ? " " + CARDS[pd.got].n : ""}】`, { seat: a, kind: "play" });
+        log(s, `${nm(s, a)} 立刻亮出掘到的【${cardName(pd.got)}${CARDS[pd.got].n ? " " + CARDS[pd.got].n : ""}】`, { seat: a, kind: "play", ev: { t: "play", seat: a, card: pd.got, dug: true } });
         begin(s, a, pd.got);
       }
       break;
@@ -597,7 +614,7 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
       ensure(ch === "kill" || ch === "spare", "选择无效");
       if (ch === "kill") attempt(s, a, pd.target, pd.card);
       else {
-        log(s, `${nm(s, a)} 的上忍放过了 ${nm(s, pd.target)}。`, { seat: a });
+        log(s, `${nm(s, a)} 的上忍放过了 ${nm(s, pd.target)}。`, { seat: a, ev: { t: "spare", seat: a, to: pd.target } });
         done(s, pd.card);
       }
       break;
@@ -611,17 +628,17 @@ export function reduceNN(prev: NNState, cmd: Command): NNState {
         me.hand = me.hand.filter((c) => c !== monk);
         me.played.push(monk!);
         s.discard.push(monk!);
-        log(s, `${nm(s, a)} 亮出【还施僧】！`, { seat: a, kind: "play" });
-        kill(s, pd.attacker, a, "还施僧反");
+        log(s, `${nm(s, a)} 亮出【还施僧】！`, { seat: a, kind: "play", ev: { t: "play", seat: a, card: monk! } });
+        kill(s, pd.attacker, a, "还施僧反", monk!);
       } else {
         if (ch === "martyr") {
           me.hand = me.hand.filter((c) => c !== martyr);
           me.played.push(martyr!);
           s.discard.push(martyr!);
-          log(s, `${nm(s, a)} 亮出【殉道者】，获得 1 枚荣誉标记。`, { seat: a, kind: "play" });
+          log(s, `${nm(s, a)} 亮出【殉道者】，获得 1 枚荣誉标记。`, { seat: a, kind: "play", ev: { t: "play", seat: a, card: martyr! } });
           drawToken(s, a, "殉道者");
         }
-        kill(s, a, pd.attacker, cardName(pd.card));
+        kill(s, a, pd.attacker, cardName(pd.card), pd.card);
       }
       done(s, pd.card);
       break;
@@ -643,7 +660,7 @@ function houseReveal(s: NNState) {
     p.played.push(p.hand.find((c) => CARDS[c].kind === "mastermind")!);
     p.hand = p.hand.filter((c) => CARDS[c].kind !== "mastermind");
     winner = p.house.side === "ronin" ? "none" : p.house.side;
-    log(s, `${nm(s, mm)} 活到了最后，亮出【首脑】！`, { seat: mm, kind: "play" });
+    log(s, `${nm(s, mm)} 活到了最后，亮出【首脑】！`, { seat: mm, kind: "play", ev: { t: "play", seat: mm, card: p.played[p.played.length - 1] } });
   } else {
     const ranks = (side: Side) => s.players.filter((p) => p.alive && p.house.side === side).map((p) => p.house.rank).sort((x, y) => x - y);
     const L = ranks("lotus"), C = ranks("crane");
@@ -679,7 +696,7 @@ function houseReveal(s: NNState) {
   log(
     s,
     winner === "tie" ? "两派平手：所有存活者各得 1 枚标记。" : winner === "none" ? "浪人首脑：本轮没有流派获胜。" : `${SIDE_NAME[winner]}派获胜！全派（包括阵亡者）各得 1 枚标记。`,
-    { kind: "token" },
+    { kind: "token", ev: { t: "result" } },
   );
   const top = Math.max(...s.players.map(score));
   if (top >= WIN_SCORE || !s.bag.length) {
@@ -770,6 +787,10 @@ export interface NNView {
   discardCount: number;
   bagCount: number;
   log: LogEntry[];
+  /** 公开记录总条数（log 只带最近 60 条，靠它判断哪些是新的） */
+  logTotal: number;
+  /** 私密情报总条数 */
+  noteTotal: number;
   result: RoundResult | null;
   acked: boolean[];
   winners: number[];
@@ -827,6 +848,8 @@ export function viewForNN(s: NNState, me: number): NNView {
     discardCount: s.discard.length,
     bagCount: s.bag.length,
     log: s.log.slice(-60),
+    logTotal: s.log.length,
+    noteTotal: p.notes.length,
     result: s.result ? { ...s.result, houses: s.result.houses.map((h, i) => (s.players[i].alive || s.players[i].revealed || end ? h : ({ side: "ronin", rank: -1 } as House))) } : null,
     acked: [...s.ack],
     winners: [...s.winners],
