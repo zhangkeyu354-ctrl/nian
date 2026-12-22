@@ -1,16 +1,16 @@
 import { CAT_NAME, cardName, wineTotal, type LCEvent, type LCView, type Placed } from "../../../../packages/la-cuenta/src/index.ts";
-import { signed } from "./cards.tsx";
+import { artName, signed } from "./cards.tsx";
 
 /** 小票上的一行行：按上菜顺序，红酒合成最后一行 */
-export function billLines(placed: Placed[], bottles: number): { name: string; amount: number }[] {
+export function billLines(placed: Placed[], bottles: number): { name: string; amount: number; art: string }[] {
   const lines = placed.flatMap((p) => {
     const x = p.x > 1 ? ` ×${p.x}` : "";
-    if (p.card.k === "dish") return [{ name: cardName(p.card) + x, amount: p.card.p! * p.x }];
-    if (p.card.k === "burnt") return [{ name: `${CAT_NAME[p.cat!]}烧焦了${x}`, amount: p.card.p! * p.x }];
-    if (p.card.k === "cake") return [{ name: "生日蛋糕", amount: 40 }];
+    if (p.card.k === "dish") return [{ name: cardName(p.card) + x, amount: p.card.p! * p.x, art: artName(p.card) }];
+    if (p.card.k === "burnt") return [{ name: `${CAT_NAME[p.cat!]}烧焦了${x}`, amount: p.card.p! * p.x, art: artName(p.card) }];
+    if (p.card.k === "cake") return [{ name: "生日蛋糕", amount: 40, art: artName(p.card) }];
     return [];
   });
-  return bottles ? [...lines, { name: `红酒 ${bottles} 瓶`, amount: wineTotal(bottles) }] : lines;
+  return bottles ? [...lines, { name: `红酒 ${bottles} 瓶`, amount: wineTotal(bottles), art: artName({ k: "wine" }) }] : lines;
 }
 /** 一句话记录 */
 export function eventText(e: LCEvent, name: (i: number) => string): string {

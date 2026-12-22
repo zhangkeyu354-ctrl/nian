@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { canTip, sharers, type LCView } from "../../../../packages/la-cuenta/src/index.ts";
+import { canTip, sharers, startMoney, type LCView } from "../../../../packages/la-cuenta/src/index.ts";
 import type { LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
 import * as fx from "./fx.ts";
-import { Bust, type Mood } from "./Faces.tsx";
-import { euro, signed } from "./cards.tsx";
+import { Bust, SHOPS, shopOf, type Mood } from "./Faces.tsx";
+import { artName, euro, signed } from "./cards.tsx";
 import { billLines } from "./model.ts";
 import { lcSound } from "./sfx.ts";
 import type { Send } from "./Table.tsx";
@@ -27,6 +27,9 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
   const [target, setTarget] = useState(false);
   // 亮出分账牌后又开一次小费，之前点过「不加了」不算数
   useEffect(() => { if (b.plan) setDone(false); }, [b.plan?.mode]);
+  // 这一顿吃过的东西摆在桌上：同一样只摆一份，太多就留最后上的几样
+  const spread = useMemo(() => [...new Set(v.table.placed.filter((p) => p.card.k === "dish" || p.card.k === "wine" || p.card.k === "coffee" || p.card.k === "cake" || p.card.k === "burnt").map((p) => artName(p.card)))].slice(-7), []);
+  const purse = startMoney(v.players.length, v.rules.short);
   const paper = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
   const box = (q: string) => { const r = root.current?.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : null; };
   const torn = !!b.mode && b.mode !== "all" && printed;
@@ -60,12 +63,14 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
   // 章落下的那一刻扬灰，付钱的人把硬币一枚枚送到小票上
   useEffect(() => {
     if (!paid || instant) return;
-    const a = setTimeout(() => { const r = box(".lc-stamp"); if (r) fx.puff(r, 16); }, 130);
+    const a = setTimeout(() => { const r = box(".lc-stamp"); if (r) fx.puff(r, 16); lcSound("slip"); }, 130);
+    const d = setTimeout(() => lcSound(b.total > 0 ? "register" : "cheers"), 1050), e = setTimeout(() => { if (b.total > 0 && v.phase !== "FINISHED") lcSound("cheers"); }, 1700);
+    if (b.total <= 0) { const r = box(".lc-receipt"); if (r) fx.confetti(r, 40, 0.9); }
     const c = setTimeout(() => {
       const to = box(".l .lc-sum b"), from = [...(root.current?.querySelectorAll(".lc-shares li") ?? [])];
       if (to && b.total > 0) from.forEach((el) => fx.coins(el.getBoundingClientRect(), to, from.length > 3 ? 2 : from.length > 1 ? 4 : 7, (last) => { if (last && el === from.at(-1)) lcSound("coin"); }));
     }, 480);
-    return () => { clearTimeout(a); clearTimeout(c); };
+    return () => [a, c, d, e].forEach(clearTimeout);
   }, [paid]);
   const mine = b.payer === me, over = v.phase === "FINISHED", broke = v.players.map((p, i) => (p.money <= 0 ? i : -1)).filter((i) => i >= 0);
   const [bust, setBust] = useState(instant && over);
@@ -76,6 +81,7 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
     return () => { clearTimeout(t); clearTimeout(c); };
   }, [bust]);
 
+  useEffect(() => { if (printed && !instant && b.total > 0) lcSound("tick"); }, [printed]);
   // 大账单砸下来，整个画面跟着一震
   useEffect(() => {
     if (!printed || instant || b.total < 150 || fx.quiet()) return;
@@ -93,6 +99,13 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
     if (b.plan && !b.mode) return b.plan.target === i || (b.plan.mode === "split" && pals.includes(i)) ? "shock" : "happy";
     return v.phase === "SPLIT" && pals.includes(i) ? "worry" : printed ? "happy" : "calm";
   };
+  // 付完钱有一位客人搭句话；挑靠中间坐的，气泡不会伸出屏幕
+  const others = v.players.map((_, i) => i).filter((i) => i !== b.payer), middle = (others.length - 1) / 2;
+  const talkers = others.filter((i) => !v.players[i].wc && i !== me).sort((x, y) => Math.abs(others.indexOf(x) - middle) - Math.abs(others.indexOf(y) - middle)).slice(0, 3);
+  const talker = talkers.length ? talkers[v.round % talkers.length] : null;
+  const share = b.pays.find((p) => p.seat === talker);
+  const line = tipper !== null ? "加小费！" : !paid || v.phase === "FINISHED" ? "" : b.total <= 0 ? "白吃一顿！" : share?.amount ? "怎么还有我？" : b.total >= 300 ? "这么贵！" : ["谢谢请客！", "吃得真饱", "下顿还找你"][v.round % 3];
+  const speaker = tipper ?? talker;
   const total = useRoll(printed ? b.total : 0, 0, 320);
   const tipCards = v.hand.filter((c) => c.k === "tip").length;
   const tipping = v.phase === "TIPS" && printed && canTip(v, me) && tipCards > 0 && !b.doneByMe && !done;
@@ -111,6 +124,7 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
 
   return (
     <section className={"lc-scene" + (instant ? " instant" : "") + (bust ? " bust" : "")} data-testid="lc-scene" ref={root} aria-label="结账">
+      <div className="lc-lamps" aria-hidden="true"><Lamp /><Lamp /></div>
       <header className="lc-caller">
         <Bust who={faces[b.payer]} mood={payerMood} />
         <h2 className="lc-scene-title"><span><i className="lc-bell" aria-hidden="true" />{b.forced ? "没牌了，我请" : "我买单！"}</span><small><b>{payer}</b>{b.forced ? "没牌可出，只好买单" : "喊了买单"}</small></h2>
@@ -119,10 +133,10 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
         {(torn ? ["l", "r"] : ["l"]).map((side) => (
           <div key={side} className={"lc-slip-paper " + side} aria-hidden={side === "r"}>
             <div className={"lc-paper-roll" + (printed ? " full" : "")} ref={side === "l" ? paper : undefined}>
-              <p className="lc-receipt-head">第 {v.round} 家店</p>
-              {lines.map((l, i) => <p key={i} className={l.amount < 0 ? "off" : ""} style={{ animationDelay: (i + 1) * step + "ms" }}><span>{l.name}</span><span>{signed(l.amount)}</span></p>)}
+              <div className="lc-receipt-head"><b>{SHOPS[shopOf(v.round)].name}</b><small>第 {v.round} 家店，{v.players.length} 位客人</small></div>
+              {lines.map((l, i) => <p key={i} className={l.amount < 0 ? "off" : ""} style={{ animationDelay: (i + 1) * step + "ms" }}><img src={`/assets/lc/${l.art}.webp`} alt="" /><span>{l.name}</span><i aria-hidden="true" /><span>{signed(l.amount)}</span></p>)}
               {!lines.length && <p><span>什么都没点</span><span>0</span></p>}
-              {b.tips.map((t, i) => <p key={"t" + i} className="tip"><span>小费，{name(t.by)}</span><span>{t.amount}</span></p>)}
+              {b.tips.map((t, i) => <p key={"t" + i} className="tip"><img src="/assets/lc/tip.webp" alt="" /><span>小费，{name(t.by)}</span><i aria-hidden="true" /><span>{t.amount}</span></p>)}
             </div>
             <p className={"lc-sum" + (printed ? " on" : "")} key={b.total}><span>合计</span><b data-testid={side === "l" ? "lc-bill-total" : undefined}>{euro(total)}</b></p>
           </div>
@@ -131,12 +145,13 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
       </div>
 
       <div className="lc-after">
-        {paid && b.pays.length > 0 && <ul className={"lc-shares n" + Math.min(8, b.pays.length)}>{b.pays.map((p, i) => <li key={p.seat} style={{ animationDelay: i * 90 + "ms" }}>{b.pays.length > 1 && <Bust who={faces[p.seat]} mood={p.left <= 0 ? "broke" : p.amount >= 120 ? "shock" : p.amount ? "worry" : "happy"} />}<b>{name(p.seat)}</b><span className="lc-minus">{p.amount ? "−" + p.amount : 0}</span><span className="lc-left">剩 <Left from={p.left + p.amount} to={p.left} /></span></li>)}</ul>}
+        {paid && b.pays.length > 0 && <ul className={"lc-shares n" + Math.min(8, b.pays.length)}>{b.pays.map((p, i) => <li key={p.seat} style={{ animationDelay: i * 90 + "ms" }}>{b.pays.length > 1 && <Bust who={faces[p.seat]} mood={p.left <= 0 ? "broke" : p.amount >= 120 ? "shock" : p.amount ? "worry" : "happy"} />}<b>{name(p.seat)}</b><span className="lc-minus">{p.amount ? "−" + p.amount : 0}</span><i className="lc-purse" aria-hidden="true"><i style={{ "--from": Math.min(1, (p.left + p.amount) / purse), "--to": Math.min(1, p.left / purse) } as React.CSSProperties} /></i><span className="lc-left">剩 <Left from={p.left + p.amount} to={p.left} /></span></li>)}</ul>}
         {say && !bust && <p className="lc-say">{say}</p>}
         {tipWindow !== null && printed && <i className="lc-timer" aria-hidden="true"><i style={{ transform: `scaleX(${tipWindow})` }} /></i>}
         {bust && <div className="lc-bust"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M18 18q42-14 84 0l-6 34q-36 10-72 0z" fill="#8c5230" stroke="#2b1a14" strokeWidth="3" /><path d="M20 24q40 12 80 0" fill="none" stroke="#2b1a14" strokeWidth="3" /><path d="M36 52q-4 12 6 14M80 52q6 10-4 15" fill="none" stroke="#d9b99a" strokeWidth="5" strokeLinecap="round" /></svg><b>{broke.map(name).join("、")}的钱花光了</b><span>今晚就到这儿</span></div>}
         {!bust && !target && v.players.length > 1 && <ul className={"lc-crowd n" + (v.players.length - 1)} aria-hidden="true">{v.players.map((p, i) => i === b.payer ? null : (
-          <li key={i} data-crowd={i} className={(p.wc ? "wc" : "") + (tipper === i ? " tipping" : "")}>{p.wc ? <em>厕所</em> : <Bust who={faces[i]} mood={crowdMood(i)} />}<span>{name(i)}</span></li>))}</ul>}
+          <li key={i} data-crowd={i} className={(p.wc ? "wc" : "") + (tipper === i ? " tipping" : "") + (paid && !b.pays.some((p) => p.seat === i && p.amount > 0) ? " cheer" : "")}>{line && speaker === i && <q key={line}>{line}</q>}{p.wc ? <em>厕所</em> : <Bust who={faces[i]} mood={crowdMood(i)} />}<span>{name(i)}</span></li>))}</ul>}
+        {!bust && !target && spread.length > 0 && <div className="lc-spread" aria-hidden="true">{spread.map((a, i) => <img key={a} src={`/assets/lc/${a}.webp`} alt="" className={a} style={{ animationDelay: 0.25 + i * 0.05 + "s" }} />)}</div>}
         <div className="lc-choices">
           {tipping && <><button type="button" className="lc-btn big" data-testid="lc-tip-no" onClick={() => { setDone(true); void send({ type: "TIP_DONE" }); }}>不加了</button><button type="button" className="lc-btn big gold" data-testid="lc-tip" disabled={busy} onClick={() => void send({ type: "TIP" })}>加小费 +{b.tipEach}</button></>}
           {v.phase === "SPLIT" && mine && printed && !target && <>
@@ -152,6 +167,9 @@ export function BillScene({ v, me, faces, name, deadline, now, busy, send, insta
       </div>
     </section>
   );
+}
+function Lamp() {
+  return <svg viewBox="0 0 60 96" stroke="#2b1510" strokeWidth="2.5" strokeLinejoin="round"><path d="M30 0v50" /><circle cx="30" cy="78" r="8" fill="#fff3c4" /><path d="M8 76Q10 50 30 50t22 26z" fill="var(--stripe)" /><path d="M16 70q2-12 11-14" fill="none" stroke="#fff6" strokeWidth="3" strokeLinecap="round" /></svg>;
 }
 function Left({ from, to }: { from: number; to: number }) {
   const [value, set] = useState(from);
