@@ -29,6 +29,8 @@ export interface AZFile {
 const VOTE_MS = 60_000;
 /** 每一步限时：超时由人机替他走这一步，防止整桌卡住。 */
 export const AZ_TURN_MS = 120_000;
+/** 只给自动测试用：人机等演出的时间打几折 */
+const PACE = Number(process.env.AZ_TEST_PACE ?? 1) || 1;
 /** 事件只带最近一段，够牌桌演完一轮结算 */
 const trim = <T extends { events: unknown[] }>(v: T): T => ({ ...v, events: v.events.slice(-60) });
 interface Options { allowFixedSeed?: boolean }
@@ -205,7 +207,7 @@ export class AZRoom {
             this.file.kicked = [];
             this.file.state = createAz(this.file.players.map((p) => p.id), this.file.settings, (c.seed ?? randomInt(0x100000000)) >>> 0);
             this.file.clock = undefined;
-            this.file.holdUntil = now + paceOf(this.file.state.events) + 800;
+            this.file.holdUntil = now + (paceOf(this.file.state.events) + 800) * PACE;
             this.tick(-1, now);
             break;
           case "KICK": {
@@ -252,7 +254,7 @@ export class AZRoom {
   private play(seat: number, move: AzMove, now: number) {
     const before = this.file.state!.eventNo;
     this.file.state = applyAz(this.file.state!, seat, move);
-    this.file.holdUntil = now + paceOf(this.file.state.events.filter((e) => e.n > before));
+    this.file.holdUntil = now + paceOf(this.file.state.events.filter((e) => e.n > before)) * PACE;
     this.tick(seat, now);
   }
   /** 更新计时：刚走完的人重新计时，还在等的人接着算 */
