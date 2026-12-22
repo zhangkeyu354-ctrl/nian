@@ -27,7 +27,7 @@ for (let i = 0; i < 150; i++) {
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
 const errors: string[] = [];
 const phone = async () => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, ...(process.env.NN_VIDEO ? { recordVideo: { dir: process.env.NN_VIDEO, size: { width: 390, height: 844 } } } : {}) });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   ctx.setDefaultTimeout(4000);
   ctx.setDefaultNavigationTimeout(20_000);
   const p = await ctx.newPage();

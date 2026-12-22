@@ -181,7 +181,7 @@ function Prompt({ room, v, d, ui, live }: { room: Room; v: NNView; d: Direct; ui
   if (!pd) return <div className="nn-prompt idle">{ask(<><i className="nn-dots" />手里有{kind}的人正在决定</>, "同时亮牌，再按数字从小到大结算")}</div>;
   if (!pd.mine) {
     const a = pd as unknown as { type: string; seat: number; card: number; attacker?: number };
-    return <div className="nn-prompt idle">{a.type === "REACT" ? ask(<><i className="nn-dots" />{who(v, a.seat)} 被盯上了</>, `${who(v, a.attacker!)} 出手，看他有没有反应牌`) : ask(<><i className="nn-dots" />{who(v, a.seat)} 正在行动</>, `【${cardLabel(a.card)}】${cardText(a.card)}`)}</div>;
+    return <div className="nn-prompt idle">{a.type === "REACT" ? ask(<><i className="nn-dots" />{who(v, a.seat)} 被盯上了</>, `${a.attacker === v.me ? "你" : who(v, a.attacker!) + " "}出手，看他有没有反应牌`) : ask(<><i className="nn-dots" />{who(v, a.seat)} 正在行动</>, `【${cardLabel(a.card)}】${cardText(a.card)}`)}</div>;
   }
   const choose = (choice: string, extra: object = {}) => { cue("tap"); void act({ type: "CHOOSE", choice, ...extra }); };
   const two = (no: [string, string], yes: [string, string], opt: { danger?: boolean; off?: boolean; extra?: object } = {}) => (
