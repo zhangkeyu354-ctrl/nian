@@ -301,7 +301,7 @@ export function attachRichTown(io:Server,dir:string,opts:{idleMs:number;maxRooms
    const seats=new Map<number,RichStep>();
    for(const s of socketsOf(r)){
     const seat=seatOf(r,s);let m=seats.get(seat);
-    if(!m)seats.set(seat,m={code:r.code,epoch:r.file.gameEpoch,base:r.file.rev-1,rev:r.file.rev,ev,...(quiet?{quiet}:{}),patch:diff(viewFor(before,seat),viewFor(after,seat))});
+    if(!m)seats.set(seat,m={code:r.code,epoch:r.file.gameEpoch,base:r.file.rev-1,rev:r.file.rev,version:r.file.version,ev,...(quiet?{quiet}:{}),patch:diff(viewFor(before,seat),viewFor(after,seat))});
     s.emit(E.step,m)
    }
   };

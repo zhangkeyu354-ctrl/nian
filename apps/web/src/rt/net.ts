@@ -30,7 +30,7 @@ const storage = {
   remove(key:string){try{localStorage.removeItem(key)}catch{} document.cookie=key+"=;Path=/;SameSite=Lax;Max-Age=0"},
 };
 /** 棋盘那边要听的：整局、每一步、小游戏的桌子。 */
-export interface RichFeed { full(f: RichFull): void; step(q: RichStep): void; table(q: RichTable): void }
+export interface RichFeed { /** 房间信息要一起给：这时网页可能还没画出来，外面拿不到 */ full(f: RichFull, now: RichSnapshot): void; step(q: RichStep): void; table(q: RichTable): void }
 export function useRichRoom(credentials: { code?: string; token?: string } | undefined, feed: { current: RichFeed | null }) {
   const [snapshot, setSnapshot] = useState<RichSnapshot | null>(null),
     [online, setOnline] = useState(false),
@@ -67,7 +67,7 @@ export function useRichRoom(credentials: { code?: string; token?: string } | und
         .timeout(8000)
         .emit(event, data, (err: Error | null, ack: RichAck) => {
           if (ack?.snapshot) apply(ack.snapshot);
-          if (ack?.full) feed.current?.full(ack.full);
+          if (ack?.full && latest.current) feed.current?.full(ack.full, latest.current);
           resolve(err ? { ok: false, error: "网络超时 · 正在核对牌桌" } : ack ?? {ok:false,error:"没有收到牌桌确认"});
         });
     });
@@ -104,7 +104,13 @@ export function useRichRoom(credentials: { code?: string; token?: string } | und
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
-    s.on(E.step, (q: RichStep) => { if (q.code === code.current) feed.current?.step(q); });
+    s.on(E.step, (q: RichStep) => {
+      if (q.code !== code.current) return;
+      // 每一步都会涨房间版本号，要记下来，不然定时核对会以为漏了消息、把整局重新摆一遍
+      const now = latest.current;
+      if (now?.gameEpoch === q.epoch && q.version > now.version) latest.current = { ...now, version: q.version };
+      feed.current?.step(q);
+    });
     s.on(E.table, (q: RichTable) => { if (q.code === code.current) feed.current?.table(q); });
     s.on("room:dissolved:rt", (result:{code:string}) => {
       if(result.code!==code.current)return;
