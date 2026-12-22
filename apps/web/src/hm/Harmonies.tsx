@@ -7,6 +7,7 @@ import "./harmonies.css";
 import { ExpansionRules } from "./HmExpansion.tsx";
 import { BoardPicker, ModulePicker, SpiritPicker, type ExpansionSettings } from "./HmRoomSettings.tsx";
 import { useHMRoom } from "./hm-net.ts";
+import { AnimalBadge } from "./animals.tsx";
 import { Stack, Defs } from "./tokens.tsx";
 import { Table, Results, Sheet, SEAT } from "./HmTable.tsx";
 export { Stack } from "./tokens.tsx";
@@ -30,12 +31,12 @@ export function Rules({ config, solo }: { config?: ExpansionSettings; solo?: boo
         <li>使用 A 面：另加 1 个太阳。</li>
         <li>不使用自然之灵：另加 2 个太阳。选了狮子灵、蝴蝶灵、渡鸦灵、白鹳灵或蜻蜓灵，另加 1 个；其余自然之灵不加，霸王龙也不加。</li>
       </ul>
-      {(config?.spirits || config?.trex || !config) && <p>开启自然之灵时，第一次行动前先从两张里选一张。白方块可在之后任一回合按卡图放入版图，放下才计入这张牌的分数；太阳加成看选的是哪张灵，不要求先放下白方块。</p>}
+      {(config?.spirits || config?.trex || !config) && <p>开启自然之灵时，第一次行动前先从两张里选一张。自然之灵可在之后任一回合按卡图请到版图上，放下才计入这张牌的分数；太阳加成看选的是哪张灵，不要求先把它放下。</p>}
     </section>}
     <h3>轮到你时</h3>
     <ul><li><b>必须</b>：从中央选一格，拿走全部 3 枚标记并全部放到版图上。</li>
       <li><b>可选</b>：拿 1 张动物卡（面前最多 4 张未完成）。</li>
-      <li><b>可选、次数不限</b>：版图上出现卡面图案时，把动物方块放上去（图案可旋转，树和山的高度要完全一致）。</li></ul>
+      <li><b>可选、次数不限</b>：版图上出现卡面图案时，把动物放上去（图案可旋转，树和山的高度要完全一致）。</li></ul>
     <h3>怎么叠</h3><p>山：灰叠灰，最高 3 层。树：绿叶放在 0–2 层树干上。建筑：红色放在 1 枚灰/棕/红上。水和田野不能叠。放了动物的格子不能再叠木片。</p>
     <h3>计分</h3><ul>{config?.side !== "D" && <li>树 1/3/7 分（按高度）</li>}<li>山 1/3/7 分，必须和另一座山相邻</li>{config?.side !== "D" && <li>田野：每组 2 格以上 5 分</li>}
       {config?.side !== "C" && <li>建筑：周围有 3 种以上颜色 5 分</li>}<li>A 面河流：最长一条按长度 0/2/5/8/11/15，超过 6 格每格 +4；B 面：每个被水隔开的岛 5 分</li>
@@ -76,7 +77,8 @@ function Lobby({ room }: { room: Room }) {
           <button className="hm-btn" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button></div></>)}
       <button className="hm-link" onClick={() => setRules(true)}>规则说明</button>
       <a className="hm-link" href="/">← 返回游戏大厅</a>
-      {room.error && <p className="hm-err">{room.error}</p>}{sheet}
+      {room.error && <p className="hm-err">{room.error}</p>}
+      <div className="hm-parade" aria-hidden="true">{[13, 9, 22, 17, 27, 11].map(id => <AnimalBadge key={id} id={id} />)}</div>{sheet}
     </div>
   );
   const host = s.hostId === s.mySeat, me = s.players.find(p => p.id === s.mySeat)!;

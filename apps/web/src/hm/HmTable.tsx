@@ -12,6 +12,7 @@ import { cue, music } from "./sfx.ts";
 import { soundOn, setSoundOn } from "../drawing/feel.ts";
 import { PurpleCube, SanctuaryCard, detailText, hasExpansion, sanctuaryInfo, safeColor } from "./HmExpansion.tsx";
 import { Card } from "./HmCard.tsx";
+import { AnimalBadge, AnimalPiece, PawMark, animalSrc, hasAnimal } from "./animals.tsx";
 import type { useHMRoom } from "./hm-net.ts";
 
 type Room = ReturnType<typeof useHMRoom>;
@@ -92,7 +93,28 @@ function LayerPips({ stack }: { stack: number[] }) {
   );
 }
 
-export function Board({ geometry, p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
+const SEAM = ["", "#349aa0", "#99907f", "#b0a469", "#86a45a", "#e2ac57", "#c5aa74"];
+/** 地面小景：画在木片露出来的左右两角，水有波纹、草地有草叶、田野有麦粒、山脚有碎石。 */
+const GROUND_DETAIL: Record<number, React.ReactNode> = {
+  1: <path d="M-25-2Q-23-4-21-2T-17-2 M17 3Q19 1 21 3T25 3 M-9 18Q-6 16-3 18T3 18" fill="none" stroke="#d9fbf0" strokeOpacity=".75" strokeWidth="1.1" strokeLinecap="round"/>,
+  2: <path d="M-25 1l3-3 3 3-2 2h-3Z M19-3l2-2 3 2-1 2h-3Z M10 16l2-2 3 1-1 2Z" fill="#eee6d8" fillOpacity=".7"/>,
+  3: <path d="M-25 0q3-2 6 0 M19 2q3-2 6 0 M-10 17q4-2 8 0" fill="none" stroke="#6b4a26" strokeOpacity=".5" strokeWidth="1.1" strokeLinecap="round"/>,
+  4: <path d="M-23 3q0-4-2-6 M-23 3q0-4 2-5 M22 4q0-4-2-6 M22 4q0-4 2-5 M-11 18q0-3-2-4 M-11 18q0-3 2-4" fill="none" stroke="#e8f3b4" strokeOpacity=".8" strokeWidth="1.1" strokeLinecap="round"/>,
+  5: <path d="M-25 0h.1 M-22-4h.1 M-22 3h.1 M22-3h.1 M25 1h.1 M21 3h.1 M-9 17h.1 M9 17h.1" stroke="#fff6cf" strokeOpacity=".9" strokeWidth="2.2" strokeLinecap="round"/>,
+  6: <path d="M-26 1h6 M-24-3h5 M20 2h6 M19-3h5 M-9 17h7" stroke="#a5633f" strokeOpacity=".5" strokeWidth="1.3" strokeLinecap="round"/>,
+};
+/** 两个相邻同类格之间的缝：补上一块同色地面，让水连成河、草地连成片。 */
+function seam(a: { x: number; y: number }, b: { x: number; y: number }, pitch: number) {
+  const near = (from: typeof a, to: typeof a) => Array.from({ length: 6 }, (_, i) => {
+    const t = Math.PI / 3 * i; return { x: from.x + (R - 2.4) * Math.cos(t), y: from.y + (R - 2.4) * pitch * Math.sin(t) };
+  }).sort((m, n) => Math.hypot(m.x - to.x, (m.y - to.y) / pitch) - Math.hypot(n.x - to.x, (n.y - to.y) / pitch)).slice(0, 2);
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  return [...near(a, b), ...near(b, a)].sort((m, n) => Math.atan2(m.y - my, m.x - mx) - Math.atan2(n.y - my, n.x - mx))
+    .map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(" ");
+}
+
+export function Board({ onInspect, focus, geometry, p, side, hot, onCell, drops, glow, compact, dragOver, label }: {
+  /** 点有动物的格子时查看那张动物卡 */ onInspect?: (card: number) => void; /** 计分时只突出亮起的格子，其余变淡 */ focus?: boolean;
   geometry?:ReturnType<typeof boardGeometry>; p: HmPlayer; side: HmSide; hot?: Set<number>; onCell?: (i: number) => void; drops?: Set<number>; glow?: Set<number>;
   compact?: boolean; dragOver?: number | null; label?: string;
 }) {
@@ -100,6 +122,11 @@ export function Board({ geometry, p, side, hot, onCell, drops, glow, compact, dr
   const top = p.board.map(stack => stack.at(-1));
   const { order: ORDER, width, height, outline, pitch=V, fitted, lakeY } = useMemo(() => geometry ?? boardGeometry(side), [geometry,side]);
   const cellPath=(x:number,y:number,r:number)=>hexPath(x,y,r,pitch);
+  const seams = useMemo(() => {
+    const at = new Map(ORDER.map(c => [c.i, c]));
+    return adjacentCells(side).flatMap((list, a) => list.filter(b => b > a).map(b => ({ a, b, d: seam(at.get(a)!, at.get(b)!, pitch) })));
+  }, [ORDER, side, pitch]);
+  const faded = (i: number) => focus && glow?.size && !glow.has(i) ? "hm-faded" : undefined;
   const clip = React.useId().replace(/:/g,"");
   const owned = new Map((p.sanctuaries ?? []).filter(t => t.cell !== null).map(t => [t.cell,t]));
   return (
@@ -142,7 +169,7 @@ export function Board({ geometry, p, side, hot, onCell, drops, glow, compact, dr
           <g key={i} role={on && onCell ? "button" : undefined} tabIndex={on && onCell ? 0 : undefined}
             aria-label={on && onCell ? `放在第 ${i+1} 格` : undefined}
             onKeyDown={on && onCell ? e=>{if(e.key==="Enter" || e.key===" "){e.preventDefault();onCell(i);}} : undefined}
-            onClick={on && onCell ? () => onCell(i) : undefined} className={`hm-cell${on ? " hot" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i} data-dry={side === "D" ? isDry(p,i) : undefined}>
+            onClick={on && onCell ? () => onCell(i) : onInspect && p.cube[i] !== null ? () => onInspect(p.cube[i]!) : undefined} className={`hm-cell${on ? " hot" : ""}${!on && onInspect && p.cube[i] !== null ? " peekable" : ""}${dragOver === i ? " over" : ""}${glow?.has(i) ? " glow" : ""}`} data-cell={i} data-dry={side === "D" ? isDry(p,i) : undefined}>
             <polygon points={cellPath(x, y + 1.2, R - 0.6)} fill="#ffe6aa" opacity=".7" />
             <polygon points={cellPath(x, y - 1, R - 1)} fill="#6e4727" opacity=".64" />
             <polygon points={cellPath(x, y, R - 1.8)} fill="url(#hm-cell)" className="hm-cell-face" />
@@ -155,21 +182,23 @@ export function Board({ geometry, p, side, hot, onCell, drops, glow, compact, dr
           </g>
         );
       })}
+      <g className="hm-ground" pointerEvents="none" aria-hidden="true">
+        {ORDER.map(({ x, y, i }) => top[i] ? <polygon key={i} points={cellPath(x, y, R - 1.8)} fill={`url(#hm-soil-${top[i]})`} className={faded(i)} /> : null)}
+        {seams.map(({ a, b, d }) => top[a] && top[a] === top[b] ? <polygon key={a + "-" + b} points={d} fill={SEAM[top[a]!]} className={faded(a) ?? faded(b)} /> : null)}
+        {ORDER.map(({ x, y, i }) => top[i] ? <g key={i} transform={`translate(${x} ${y}) scale(1 ${pitch / V})`} className={faded(i)}>{GROUND_DETAIL[top[i]!]}</g> : null)}
+      </g>
       {ORDER.filter(({i}) => hot?.has(i) || glow?.has(i)).map(({x,y,i}) =>
         <path key={i} transform={`translate(${x} ${y}) scale(1 ${pitch/V})`} d="M-26 0 Q-20-9-13-16.5 Q0-17 13-16.3 Q21-8 26 0 L13 16.6 Q1 17-13 16.4Z" pointerEvents="none" className={glow?.has(i) ? "hm-ready-cell" : "hm-hot-ring"} style={{fill:"none"}} />)}
-      {!landscape && ORDER.map(({ x, y, i }) => p.board[i].length ? <Stack key={"s" + i} stack={p.board[i]} x={x} size={TOKEN_RADIUS} y={y - TOKEN_HEIGHT} drop={drops?.has(i)} /> : null)}
-      {ORDER.map(({ x, y, i }) => p.cube[i] !== null ? (
-        <g key={"c" + i + ":" + p.cube[i]} className="hm-cube-in" style={{filter:"drop-shadow(0 0 2px #ffe99a)"}} transform={`translate(${x - (p.sprites?.[i] != null ? 8 : 0)},${y - (landscape ? Math.max(0,terrainHeight(p.board[i])-10) : p.board[i].length * TOKEN_HEIGHT) - 1})`}>
-          <g className={drops?.has(i) ? "hm-cube-body" : undefined}>
-            <ellipse cy="3" rx="11" ry="6" fill="url(#hm-wood-shadow)"/>
-            <path d="M-8-7 Q-8-8 -7-8.5 L-1-12 Q0-12.6 1-12 L7-8.5 Q8-8 8-7 V0 Q8 1 7 1.5 L1 5 Q0 5.5-1 5 L-7 1.5 Q-8 1-8 0Z"
-              fill={card(p.cube[i]!).spirit ? "#e7e3d8" : "#f59a28"}/>
-            <path d="M-7.5-7.8 0-12 7.5-7.8 0-3.7Z" fill="#fff2af" opacity=".66"/>
-            <path d="M0-3.7 8-7.8V.5L0 5Z" fill="#6d3016" opacity=".39"/>
-            <path d="M-7-7.5 0-3.7 7-7.5 M0-3.7V4" stroke="#fff1bc" strokeWidth=".7" opacity=".75" fill="none"/>
-          </g>
-        </g>
-      ) : null)}
+      {/* 从后往前逐格画：木片和站在上面的动物一起，前排自然挡住后排 */}
+      {ORDER.map(({ x, y, i }) => {
+        const animal = p.cube[i], stack = p.board[i];
+        if (!stack.length && animal === null) return null;
+        return <g key={"s" + i} className={faded(i)} pointerEvents="none">
+          {!landscape && stack.length > 0 && <Stack stack={stack} x={x} size={TOKEN_RADIUS} y={y - TOKEN_HEIGHT} drop={drops?.has(i) && animal === null} />}
+          {animal !== null && <AnimalPiece key={animal} id={animal} x={x - (p.sprites?.[i] != null ? 5 : 0)}
+            y={y - (landscape ? Math.max(0, terrainHeight(stack) - 10) : stack.length * TOKEN_HEIGHT)} drop={drops?.has(i)} cheer={focus && glow?.has(i)} />}
+        </g>;
+      })}
       {ORDER.filter(({i}) => drops?.has(i)).map(({x,y,i}) =>
         <g key={i} pointerEvents="none" transform={`translate(${x} ${y})`}>
           <ellipse className="hm-landing" rx={22} ry={22*V} stroke="#fff5ab" strokeWidth="2" fill="none"/>
@@ -185,7 +214,7 @@ export function Board({ geometry, p, side, hot, onCell, drops, glow, compact, dr
             <rect x="-10" y="-7" width="20" height="14" rx="6" fill={t.complete?"#45694b":"#866d3b"} stroke="#f5e6c7"/>
             <text y="3.5" textAnchor="middle" fill="#fff8e8" fontSize="10" fontWeight="bold">{t.complete ? t.cubes.length : "建"}</text>
           </g>}
-          {crystal != null && <PurpleCube x={x+(p.cube[i]!=null?9:0)} y={topY}/>}
+          {crystal != null && <PurpleCube x={x+(p.cube[i]!=null?14:0)} y={topY+(p.cube[i]!=null?5:0)}/>}
         </React.Fragment>;
       })}
     </svg>
@@ -293,26 +322,25 @@ const AMBIENT = Array.from({ length: 14 }, (_, k) => ({ x: (k * 37) % 100, d: -(
 
 const safeSet = (k: string, val: string) => { try { localStorage.setItem(k, val); } catch { /* 隐私模式 */ } };
 const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-/** 大卡说明：立体木片拼出需要的图案（橙色方块标出动物落点），分数梯标出已拿、下一只、之后。 */
+/** 大卡说明：立体木片拼出需要的图案，动物站在它要入住的那格，分数梯标出已拿、下一只、之后。 */
 function DetailInfo({ id, placed }: { id: number; placed: number | null }) {
   const c = card(id);
   const pts = c.pattern.map(([dq, dr]) => ({ x: dq * 27, y: (dr + dq / 2) * 31 * 0.74 }));
   const minX = Math.min(...pts.map(p => p.x)) - 26, maxX = Math.max(...pts.map(p => p.x)) + 26;
-  const minY = Math.min(...pts.map(p => p.y)) - 46, maxY = Math.max(...pts.map(p => p.y)) + 22;
+  const minY = Math.min(...pts.map(p => p.y)) - 34, maxY = Math.max(...pts.map(p => p.y)) + 22;
   const order = c.pattern.map((pt, k) => ({ pt, ...pts[k] })).sort((a, b) => a.y - b.y);
   const n = placed ?? 0;
   return (
     <div className="hm-detail-info">
       <div className="hm-detail-pat">
-        <b>需要的图案</b><small>可以旋转；树和山的高度要一样</small>
+        <b>需要的图案</b><small>可以旋转；树和山的高度要一样；{isSprite(id) ? "精灵" : "动物"}住在标出的那格</small>
         <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}><Defs />
           {order.map(({ x, y }, k) => <polygon key={"h" + k} points={hexPath(x, y, 17, 0.74)} fill="#e9dfc6" stroke="#b9a77c" strokeWidth="1" />)}
           {order.map(({ pt: [dq, dr, stack], x, y }) => (
             <g key={dq + "," + dr}>
               {stack.length ? <Stack stack={stack.map(col => col || 2)} x={x} y={y - 4} size={12} /> : null}
-              {dq === 0 && dr === 0 && <g transform={`translate(${x},${y - 10 - stack.length * 5.5})`}>
-                <path d="M0 -7 L5 -4.5 L5 1 L0 3.5 L-5 1 L-5 -4.5Z" fill={c.spirit ? "#e9eef2" : "#f0a325"} stroke="#7a3d00" strokeOpacity=".4" strokeWidth=".6" />
-              </g>}
+              {dq === 0 && dr === 0 && (hasAnimal(id) ? <AnimalPiece id={id} x={x} y={y - 4 - (stack.length - 1) * 3.6} unit={27} />
+                : <PawMark x={x} y={y - 10 - stack.length * 3.6} />)}
             </g>
           ))}
         </svg>
@@ -376,7 +404,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
   const [detail, setDetail] = useState<number | null>(null);
   const [floats, setFloats] = useState<Float[]>([]);
   const [banner, setBanner] = useState<{ text: string; sub?: string; card?: number } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; card?: number } | null>(null);
   const [drag, setDrag] = useState<{ hand: number; x: number; y: number; over: number | null } | null>(null);
   const finishedKey=(me?.sanctuaries??[]).filter(t=>t.complete).map(t=>t.id).join(",");
   const seenFinished=useRef(finishedKey);
@@ -486,7 +514,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         if (wrap && r) {
           cue("score");
           const items = scoreRows(v.config).map(([k, label]) => ({ d: (next[k] as number) - (before[k] as number), label, k })).filter(x => x.d !== 0);
-          const fl = items.map((x, n) => ({ id: Math.random(), x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top - n * 22, text: `${x.d > 0 ? "+" : ""}${x.d} ${x.label}`, tone: x.d > 0 ? x.k : "minus" }));
+          const fl = items.map((x, n) => ({ id: Math.random(), x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top - n * 22 - (mine.some(e => e.kind === "settle") ? r.height * .6 : 0), text: `${x.d > 0 ? "+" : ""}${x.d} ${x.label}`, tone: x.d > 0 ? x.k : "minus" }));
           if (fl.length) { setFloats(f => [...f, ...fl]); setTimeout(() => setFloats(f => f.filter(z => !fl.includes(z))), 1500); }
         }
       }
@@ -497,7 +525,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     if (shown) {
       const who = names[shown.seatId] ?? "";
       const auto = others.some(e => e.auto) ? "（超时，已由人机代走）" : "";
-      setToast(shown.kind === "settle" ? `${who} 放下了 ${card(shown.card!).zh}` : shown.kind === "draft" ? `${who} 拿了${isSprite(shown.card!) ? "精灵卡" : "动物卡"} ${card(shown.card!).zh}` : `${who} 结束了回合${auto}`);
+      setToast({ card: shown.kind === "settle" || shown.kind === "draft" ? shown.card : undefined, text: shown.kind === "settle" ? `${card(shown.card!).zh} 在 ${who} 那里安家了` : shown.kind === "draft" ? `${who} 拿了${isSprite(shown.card!) ? "精灵卡" : "动物卡"} ${card(shown.card!).zh}` : `${who} 结束了回合${auto}` });
       setTimeout(() => setToast(null), 2200);
     }
   }, [v.log.length]);
@@ -520,18 +548,18 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     return cells;
   }, [me, settleable]);
   const act = (a: Parameters<Room["act"]>[0]) => room.act(a);
-  const flyPiece = (source: Element | null | undefined, cell: number, cube = false) => {
+  const flyPiece = (source: Element | null | undefined, cell: number, cube: number | null = null) => {
     const goal = boardWrap.current?.querySelector(`[data-cell="${cell}"]`);
     if (!source || !goal || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const a = source.getBoundingClientRect(), b = goal.getBoundingClientRect();
-    const piece = cube ? document.createElement("i") : source.cloneNode(true) as HTMLElement;
-    const size = cube ? 15 : a.width;
+    const piece = cube !== null ? new Image() : source.cloneNode(true) as HTMLElement;
+    const size = cube !== null ? 46 : a.width;
     Object.assign(piece.style, {position:"fixed", pointerEvents:"none", zIndex:90,
       left:a.left + (a.width-size)/2+"px", top:a.top+(a.height-size)/2+"px", width:size+"px",height:size+"px"});
-    if (cube) Object.assign(piece.style,{background:"#ef9d29",borderRadius:"3px",boxShadow:"0 3px #a35d17"});
+    if (cube !== null) { (piece as HTMLImageElement).src = animalSrc(cube); piece.style.objectFit = "contain"; }
     document.body.append(piece);
     const dx = b.left+b.width/2-a.left-a.width/2, dy = b.top+b.height/2-a.top-a.height/2;
-    const lift = (me.board[cell].length + (cube ? 0 : 1)) * TOKEN_HEIGHT * b.width / (2 * R);
+    const lift = (me.board[cell].length + (cube !== null ? 0 : 1)) * TOKEN_HEIGHT * b.width / (2 * R);
     const motion = piece.animate([{transform:"none"},{transform:`translate(${dx/2}px,${(dy-lift)/2-26}px) rotate(6deg)`},
       {transform:`translate(${dx}px,${dy-lift}px) scale(.95)`,opacity:0}],{duration:225,easing:"ease-out"});
     motion.finished.finally(() => piece.remove());
@@ -547,9 +575,10 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       setTarget(null);
       return await place(sel.hand, i);
     }
-    flyPiece(document.querySelector(`.hm-held [data-card="${sel.id}"] .hm-pattern rect:last-child`),i,true);
+    flyPiece(document.querySelector(`.hm-held [data-card="${sel.id}"] .hm-paw`),i,hasAnimal(sel.id) ? sel.id : null);
     const ok = await act({ type: "settle", card: sel.id, cell: i });
-    if (ok) setSel(null);
+    // 手上还有标记就接着选中下一枚，不用再点一次
+    if (ok) setSel(v.turn.hand.length ? { kind: "token", hand: 0 } : null);
     return ok;
   };
 
@@ -574,6 +603,10 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
   };
 
+  const empties = me.board.filter((stack, i) => !stack.length && me.cube[i] === null).length;
+  // 手上和展示区的动物标先取好，放下时不会闪一下空白
+  const wanted = [...me.held.map(h => h.id), ...v.display].filter((id): id is number => id != null && hasAnimal(id)).join(",");
+  useEffect(() => { for (const id of wanted.split(",").filter(Boolean)) new Image().src = animalSrc(Number(id)); }, [wanted]);
   const cats = scoreRows(v.config);
   const mineScore = me ? scorePlayer(me, v.config.side) : null;
   const stranded = hasExpansion(v.config) && myTurn && v.turn.hand.length > 0 && !v.turn.hand.some(color=>me.board.some((_,i)=>canPlaceToken(me,color,i)));
@@ -652,8 +685,8 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         <div className={`hm-players${v.players.length > 2 ? " many" : ""}`}>{v.players.map((p, i) => {
           const turn = i === v.active && v.phase === "playing";
           return (
-            <button key={p.seatId} className={`hm-pl${turn ? " turn" : ""}${p.seatId === meId ? " me" : ""}`} onClick={() => (p.seatId !== meId || v.config.sanctuaries) && setLook(p.seatId)}
-              aria-label={p.seatId === meId ? "我" : `看 ${names[p.seatId]} 的版图`}>
+            <button key={p.seatId} className={`hm-pl${turn ? " turn" : ""}${p.seatId === meId ? " me" : ""}`} onClick={() => setLook(p.seatId)}
+              aria-label={p.seatId === meId ? "看我的得分明细" : `看 ${names[p.seatId]} 的版图`}>
               <span className="hm-avatar sm" style={{ background: SEAT[i], outline: "2px solid "+SEAT[i], outlineOffset: 2 }}>{(names[p.seatId] ?? "?").replace(/^人机小?/, "").slice(0, 1)}</span>
               <span className="hm-pl-name">{p.seatId === meId ? "我" : names[p.seatId]}</span>
               <span className="hm-pl-pts"><RollingNumber value={scorePlayer(p, v.config.side).total}/></span>
@@ -703,7 +736,8 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         </aside>
         <div className="hm-board-wrap" ref={boardWrap}>
           {estimate !== undefined && <span className="hm-estimate">{drag ? "松手放置" : "再点确认"} {estimate >= 0 ? "+" : ""}{estimate} 分</span>}
-          <Board geometry={geo} p={me} side={v.config.side} hot={hot} glow={sel?.kind === "card" ? undefined : highlight} onCell={onCell} drops={drops} dragOver={preview ?? null} label="我的版图" />
+          <Board geometry={geo} p={me} side={v.config.side} hot={hot} glow={sel?.kind === "card" ? undefined : highlight} onCell={onCell} drops={drops} dragOver={preview ?? null} onInspect={showCard} label="我的版图" />
+          {v.phase === "playing" && <span className={`hm-empties${v.finalRound ? " last" : empties <= 5 ? " near" : ""}`}>{v.finalRound ? "最后一轮" : <>空格 <b>{empties}</b></>}</span>}
           {estimate !== undefined && preview != null && sel?.kind === "token" && <svg pointerEvents="none" className="hm-preview" viewBox={`0 0 ${geo.width} ${geo.height + THICK + (geo.fitted ? 4 : 16)}`}>
             <Stack stack={[v.turn.hand[sel.hand]]} x={geo.order.find(c=>c.i===preview)!.x} y={geo.order.find(c=>c.i===preview)!.y-(me.board[preview].length+1)*TOKEN_HEIGHT} size={TOKEN_RADIUS}/>
           </svg>}
@@ -734,7 +768,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
             onClick={() => showCard(h.id)} inspect={() => showCard(h.id)} />
         ))}
         {me.sanctuaries?.filter(t=>!t.complete).map(t => <SanctuaryCard mini key={"san"+t.id} id={t.id} owned={t} onClick={()=>setPeek({id:t.id,player:me})}/>)}
-        {(me.done.length > 0 || me.sanctuaries?.some(t=>t.complete)) && <button ref={completed} className="hm-done" onClick={() => setLook(meId)}>已完成 {me.done.length+(me.sanctuaries?.filter(t=>t.complete).length??0)} {v.config.sanctuaries ? "项" : "张"}</button>}
+        {(me.done.length > 0 || me.sanctuaries?.some(t=>t.complete)) && <button ref={completed} className="hm-done" onClick={() => setLook(meId)} aria-label="看已完成的卡">已完成<b>{me.done.length+(me.sanctuaries?.filter(t=>t.complete).length??0)}</b></button>}
       </section>
 
       <footer className="hm-bar">
@@ -754,7 +788,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         <div className="hm-modal" role="dialog" aria-label="选一张自然之灵">
           <div className="hm-modal-card">
             <h3>选一张自然之灵</h3>
-            <p className="hm-sub">另一张放回盒中。把它的方块放到版图上后，终局按卡上的规则额外加分。</p>
+            <p className="hm-sub">另一张放回盒中。把它请到版图上后，终局按卡上的规则额外加分。</p>
             <div className="hm-spirit-pick">{me.spiritOffer.map(id => <Card key={id} id={id} inspect={() => showCard(id)} label={`查看${card(id).zh}`} onClick={() => showCard(id)} />)}</div>
           </div>
         </div>
@@ -765,7 +799,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       </Sheet>}
       {peek && <Sheet title={sanctuaryInfo(peek.id).zh} onClose={()=>setPeek(null)}>
         <div className="hm-detail"><SanctuaryCard id={peek.id} owned={shrine}/></div>
-        {shrine?.complete ? <p>接纳{sanctuaryInfo(peek.id).colors.map(safeColor).join("、")}色动物卡的最后一枚方块。已入住：{shrine.cubes.length ? shrine.cubes.map(id=>card(id).zh).join("、") : "还没有动物"}。每个相邻格的顶层若颜色匹配，得 3 分。</p> :
+        {shrine?.complete ? <p>接纳{sanctuaryInfo(peek.id).colors.map(safeColor).join("、")}色动物卡的最后一只动物。已入住：{shrine.cubes.length ? shrine.cubes.map(id=>card(id).zh).join("、") : "还没有动物"}。每个相邻格的顶层若颜色匹配，得 3 分。</p> :
           <p>从下往上：{sanctuaryInfo(peek.id).stack.map(safeColor).join(" → ")}。在自己的版图上叠齐这四枚标记，保护区就会翻面。</p>}
         {peek.slot!==undefined && <><button className="hm-btn main" disabled={!!takeReason||room.pending||v.sanctuaryMarket?.[peek.slot]!==peek.id} onClick={async()=>{if(peek.slot!==undefined && await act({type:"sanctuary",slot:peek.slot})){setPeek(null);}}}>拿取这块保护区</button>
           <p className="hm-sub">{takeReason || (v.sanctuaryMarket?.[peek.slot]!==peek.id?"这块保护区已被拿走":"每回合可拿一块，不占拿动物卡的机会。")}</p></>}
@@ -783,7 +817,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
         }}>去放动物</button>}
       </Sheet>}
       {viewed && detail === null && <Sheet title={viewed.seatId === meId ? "我的版图" : `${names[viewed.seatId]} 的版图`} onClose={() => setLook(null)}>
-        <Board p={viewed} side={v.config.side} compact />
+        <Board p={viewed} side={v.config.side} compact onInspect={showCard} />
         <ScoreLine sc={scorePlayer(viewed, v.config.side)} config={v.config} />
         <div className="hm-held wrap">{[...viewed.held, ...viewed.done].map(h => <Card key={h.id} id={h.id} placed={h.placed} mini onClick={() => showCard(h.id)} />)}{viewed.sanctuaries?.map(t=><SanctuaryCard mini key={"s"+t.id} id={t.id} owned={t} onClick={()=>{setLook(null);setPeek({id:t.id,player:viewed});}}/>)}</div>
       </Sheet>}
@@ -800,7 +834,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
       {!menu && <div className="hm-room-actions" hidden />}
       {drag && <div className="hm-ghost" style={{ left: drag.x, top: drag.y }}><svg viewBox="-17 -13 34 30"><Defs /><Stack stack={[v.turn.hand[drag.hand]]} x={0} y={0} size={14} /></svg></div>}
       {banner && <div className="hm-banner" onClick={() => setBanner(null)}><div className="hm-banner-in">{banner.card !== undefined && <Card id={banner.card} />}<b>{banner.text}</b>{banner.sub && <span>{banner.sub}</span>}</div></div>}
-      {toast && <div className="hm-toast" role="status">{toast}</div>}
+      {toast && <div className="hm-toast" role="status">{toast.card != null && hasAnimal(toast.card) && <AnimalBadge id={toast.card} />}{toast.text}</div>}
     </div></Landscape.Provider>
   );
 }
@@ -840,6 +874,13 @@ function SoloDiscard({ v, room }: { v: HmView; room: Room }) {
   </>);
 }
 
+/** 某位玩家版图和保护区里住着的动物：[卡号, 只数]。 */
+function residents(v: HmView, seatId: string): [number, number][] {
+  const p = v.players.find(q => q.seatId === seatId), count = new Map<number, number>();
+  for (const id of [...(p?.cube ?? []), ...(p?.sanctuaries ?? []).flatMap(t => t.cubes)]) if (id !== null && hasAnimal(id)) count.set(id, (count.get(id) ?? 0) + 1);
+  return [...count];
+}
+
 /* ---------- 结算（整页） ---------- */
 export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmView; names: Record<string, string>; meId: string | null; host: boolean; party: boolean; room: Room; onBoard: () => void }) {
   const rows = scoreRows(v.config);
@@ -865,7 +906,7 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
         {done && res.length > 1 && <div className="hm-confetti" aria-hidden="true">{Array.from({length:24},(_,i) =>
           <i key={i} style={{left:(i*37%100)+"%",background:SEAT[i%4],animationDelay:(i%7)*.07+"s"}}/>)}</div>}
         <Landscape.Provider value={false}>
-        <Board p={shown} side={v.config.side} compact glow={curKey ? cells[curKey] : undefined} label={done ? (pick ? "冠军版图：点分项看对应格子" : "冠军版图") : "我的版图计分"} />
+        <Board p={shown} side={v.config.side} compact focus glow={curKey ? cells[curKey] : undefined} label={done ? (pick ? "冠军版图：点分项看对应格子" : "冠军版图") : "我的版图计分"} />
         </Landscape.Provider>
         {curKey === "water" && v.config.side === "A" && <span className="hm-chip-note">最长河流 {riverLength(river)} 格</span>}
       </div>
@@ -874,11 +915,18 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
         <tbody>
           {rows.map(([k, label], i) => (
             <tr key={k} className={`${step > i ? "in" : ""}${curKey === k ? " cur" : ""}${done ? " pickable" : ""}`}
-              onClick={done ? () => setPick(pick === k ? null : k) : undefined} aria-pressed={done ? pick === k : undefined}><td>{label}</td>{order.map(r => <td key={r.seatId}>{step > i ? r[k] as number : ""}</td>)}</tr>
+              onClick={done ? () => setPick(pick === k ? null : k) : undefined} aria-pressed={done ? pick === k : undefined}><td><ScoreIcon kind={k}/>{label}</td>{order.map(r => <td key={r.seatId}>{step > i ? r[k] as number : ""}</td>)}</tr>
           ))}
           <tr className={`total${done ? " in" : ""}`}><td>总分</td>{order.map(r => <td key={r.seatId}>{done ? r.total : ""}</td>)}</tr>
         </tbody>
       </table>
+      {done && order.some(r => residents(v, r.seatId).length > 0) && <section className="hm-residents" aria-label="来安家的动物">
+        <h3>来安家的动物</h3>
+        {order.map(r => { const list = residents(v, r.seatId); return list.length ? <div key={r.seatId} className="hm-residents-row">
+          {res.length > 1 && <b>{names[r.seatId]}</b>}
+          <ul>{list.map(([id, n]) => <li key={id}><AnimalBadge id={id} /><span>{card(id).zh}{n > 1 ? ` ×${n}` : ""}</span></li>)}</ul>
+        </div> : null; })}
+      </section>}
       {done && res.length > 1 && order[0].total === order[1]?.total && <p className="hm-sub">同分时比放下的动物数：{order.map(r => `${names[r.seatId]} ${r.cubes} 只`).join("，")}</p>}
       {done && res.length === 1 && <div className="hm-suns" aria-label={`${res[0].suns} 个太阳`}>{Array.from({ length: res[0].suns ?? 0 }, (_, i) => <span key={i} style={{ animationDelay: i * 90 + "ms" }}>☀</span>)}</div>}
       <div className="hm-result-btns">
@@ -886,6 +934,7 @@ export function Results({ v, names, meId, host, party, room, onBoard }: { v: HmV
         {done && <button className="hm-btn" onClick={onBoard}>回到牌桌看版图</button>}
         {done && !party && host && <button className="hm-btn main" onClick={() => room.act({ type: "REMATCH" })}>再来一局</button>}
       </div>
+      <div className="hm-room-actions" />
     </div>
   );
 }
