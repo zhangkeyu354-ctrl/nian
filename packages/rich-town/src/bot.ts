@@ -2,7 +2,7 @@
 import { STREETS, TILES, type TileId } from "./map.ts";
 import { CARD, CHANCES, GOD, MAGICS, MINIS, type BigType, type CardId, type Fx } from "./content.ts";
 import { RULES, ahead, allied, alive, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, siteLots, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
-export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; /** 只保这个恶人；none 是谁也不保 */ crook?: string; random?: boolean }
+export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; /** 只保这个恶人；none 是谁也不保 */ crook?: string; random?: boolean; /** 从来不买也不用的道具 */ ban?: CardId[] }
 const R = Math.random;
 let rand = R; export const setRandom = (f: () => number) => (rand = f);
 const bigType = (st: Style) => st.bigType ?? (["hotel", "hotel", "mall", "gas", "lab"] as BigType[])[Math.floor(rand() * 5)];
@@ -41,7 +41,7 @@ export function botAct(s: State, p: number, st: Style = {}): Action {
     case "site": { const l = siteLots(s, p).sort((a, b) => TILES[b].price - TILES[a].price).find((t) => !d.fee || P.cash - upCost(s, t, p) > 1500); return { a: "ok", tile: end > 3 || !d.fee ? l : undefined, type: bigType(st) }; }
     case "fork": { if (st.route) { const o = d.options.find((o) => mapOf(s).via[o] === st.route); return { a: "go", to: o ?? d.options[0] }; } const v = d.options.map((o) => walkEV(s, p, d.left, st, P.pos, o) + (rand() - 0.5) * 900 + (ahead(o, 14).includes(s.dest) ? 300 : 0)); return { a: "go", to: d.options[v.indexOf(Math.max(...v))] }; }
     case "bank": { const loan = P.loan && P.cash > 5000 ? -P.loan : 0; const c = P.cash + loan; return { a: "ok", loan, dep: c > 5000 ? Math.round((c - 4000) / 100) * 100 : c < 1500 && P.dep > 0 ? -Math.min(P.dep, 2500) : 0 }; }
-    case "shop": { const g: CardId[] = ["build", "buy", "car", "moto", "free", "remodel", "hammer", "even", "monster", "remote", "angel", "mirror", "undo", "trade", "trap", "coupon", "gift", "raise", "shield", "blame", "guest", "missile", "rob", "tax", "frame", "devil", "truck"]; const o = d.offer.filter((c) => c.cost <= P.pt && g.includes(c.id)).sort((a, b) => g.indexOf(a.id) - g.indexOf(b.id))[0]; return st.cards !== false && o && P.cards.length < handCap(P) ? { a: "get", card: o.id } : { a: "leave" }; }
+    case "shop": { const g: CardId[] = ["build", "buy", "car", "moto", "free", "remodel", "hammer", "even", "monster", "remote", "angel", "mirror", "undo", "trade", "trap", "coupon", "gift", "raise", "shield", "blame", "guest", "missile", "rob", "tax", "frame", "devil", "truck", "block", "mine", "doll"]; const o = d.offer.filter((c) => c.cost <= P.pt && g.includes(c.id) && !st.ban?.includes(c.id) && !(c.id === "car" && P.car > 2 || c.id === "moto" && P.car > 1)).sort((a, b) => g.indexOf(a.id) - g.indexOf(b.id))[0]; return st.cards !== false && o && P.cards.length < handCap(P) ? { a: "get", card: o.id } : { a: "leave" }; }
     case "build": {
       const t = d.tile, q = s.props[t], T = TILES[t], keep = (s.mode.knock ? 2500 : end <= 3 ? 500 : 1000) * (st.build ?? 1), own = T.kind === "big" ? 1.1 : 1 + 0.5 * STREETS[T.street].tiles.filter((x) => x !== t && s.props[x]?.owner === p).length;
       const val = (k: number) => T.price * (RULES.curve[q.lv + k] - RULES.curve[q.lv]) * own * end * (s.n - 1) / 48 * 1.15 + k * T.price * RULES.tradeUp * end / 15; const n = P.cash - buildCost(s, t, p, 1) >= keep && val(1) > 0;
@@ -84,7 +84,7 @@ function wantStock(s: State, p: number, money: number, only?: number): { co: num
 }
 function pickCard(s: State, p: number, top: number, st: Style): Action | null {
   const P = s.players[p], foes = alive(s).filter((i) => i !== p && !(s.mode.team && teamOf(s, i) === teamOf(s, p))), start = mapOf(s).start, streets = streetsOf(s); void st;
-  for (const id of new Set(P.cards)) {
+  for (const id of new Set(P.cards)) { if (st.ban?.includes(id)) continue;
     if (!cardPlayable(s, p, id)) continue; const c = { a: "card", card: id };
     const best = owned(s, p).filter((t) => canBuild(s, p, t)).sort((a, b) => TILES[b].price - TILES[a].price)[0];
     const foe = Object.keys(s.props).filter((t) => foes.includes(s.props[t].owner) && s.props[t].lv > 0).sort((a, b) => s.props[b].lv * TILES[b].price - s.props[a].lv * TILES[a].price)[0];

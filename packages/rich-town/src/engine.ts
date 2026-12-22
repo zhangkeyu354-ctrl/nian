@@ -1,9 +1,9 @@
 // 大富翁规则引擎：纯数据状态 + 待决定（pend）。同一颗种子和同一串操作一定得到同一局，方便服务器裁定和重放。
 import { MAPS, STREETS, TILES, type GameMap, type TileId } from "./map.ts";
-import { BIG, BIGS, BLACK, CARD, CARDS, CHANCES, COMPANIES, CROOK, CROOKS, FATES, GOALS, GOD, GODS, FIRMS, LAB, HORSES, HORSE_NAMES, MAGICS, MINIS, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLES, SALE, TASKS, TOOLS, type BigType, type CardId, type CrookId, type Fx, type GodId, type MiniId, type NewsId, type NpcId, type PetId, type RoleId } from "./content.ts";
+import { BIG, BIGS, BLACK, CARD, CARDS, CHANCES, COMPANIES, CROOK, CROOKS, FATES, GOALS, GOD, GODS, FIRMS, FREE, LAB, HORSES, HORSE_NAMES, MAGICS, MINIS, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLES, SALE, TASKS, TOOLS, type BigType, type CardId, type CrookId, type Fx, type GodId, type MiniId, type NewsId, type NpcId, type PetId, type RoleId } from "./content.ts";
 
 export const RULES = {
-  cash: 10000, pt: 60, /** 开局每人一样的小道具，照《大富翁4》：路障、地雷、定时炸弹、机器娃娃、遥控骰子各一个；其他的都要买或者挣 */ start: ["remote", "block", "mine", "bomb", "doll"] as CardId[], hand: 9, /** 一个月几轮：每月第 5 轮开奖和分红，月底发利息 */ month: 10, /** 坐牢、住院停几回合，照《大富翁4》：地雷 3，炸弹、飞弹和陷害 5 */ days: { hosp: 3, blast: 5, frame: 5 }, /** 酒店住几晚、每晚收几成租 */ hotel: { nights: 3, rate: 0.5 }, /** 四大恶人：保一个要多少点券、最多走几步、强盗抢几成存款、流氓勒索几成地价 */ crook: { cost: 300, steps: 60, rob: 0.3, thug: 0.5 }, /** 宝箱里的点券，每月来一个 */ chest: 500, /** 公司收费：石油每步、旅游每天、电脑起价和每轮涨多少；百货每 1 点券算几元 */ firm: { oil: 100, tour: 300, tech: 200, techUp: 25, shop: 3 }, /** 魔术师每隔几轮变出一张道具 */ trick: 6,
+  cash: 10000, pt: 60, /** 开局每人一样的小道具，照《大富翁4》：路障、地雷、定时炸弹、机器娃娃、遥控骰子、机器工人各一个；其他的都要买或者挣 */ start: ["remote", "block", "mine", "bomb", "doll", "build"] as CardId[], hand: 9, /** 一个月几轮：每月第 5 轮开奖和分红，月底发利息 */ month: 10, /** 坐牢、住院停几回合，照《大富翁4》：地雷 3，炸弹、飞弹和陷害 5 */ days: { hosp: 3, blast: 5, frame: 5 }, /** 酒店住几晚、每晚收几成租 */ hotel: { nights: 3, rate: 0.5 }, /** 四大恶人：保一个要多少点券、最多走几步、强盗抢几成存款、流氓勒索几成地价 */ crook: { cost: 300, steps: 60, rob: 0.3, thug: 0.5 }, /** 宝箱里的点券，每月来一个 */ chest: 500, /** 公司收费：石油每步、旅游每天、电脑起价和每轮涨多少；百货每 1 点券算几元 */ firm: { oil: 100, tour: 300, tech: 200, techUp: 25, shop: 3 }, /** 魔术师每隔几轮变出一张道具 */ trick: 6,
   wage: { big: 1000, mid: 800, small: 600 }, /** 营业额：每次到银行，每块地按地价收 13%，每多一层再加 5%；走近路打折（折扣写在地图里） */ trade: 0.13, tradeUp: 0.05, tradeCap: 4500, /** 最后一名每次到银行多领的补助 */ aid: 500, aidPt: 25,
   curve: [0.45, 1.1, 2, 3, 4, 5], maxLevel: 5, /** 走到自己的地，一次最多盖几层 */ buildMax: 1, upCost: 0.32, rentCap: 4000, raise: 1.5,
   /** 小游戏发点券，按长短分三档。道具大多 25 到 50 点券：赢一场大约够买一件，垫底只有零头 */ miniAll: [[40, 24, 14, 8], [50, 30, 18, 8], [60, 36, 22, 8]], miniDuel: [[32, 8], [40, 10], [50, 10]], miniCapPt: 10, betPrize: 10, /** 合作还是背叛四轮最多拿多少 */ betrayMax: 44,
@@ -162,7 +162,7 @@ function goOut(s: State, p: number) {
   s.debts = s.debts.filter((d) => d.from !== p && d.to !== p); s.allies = s.allies.filter((a) => a.a !== p && a.b !== p); s.crooks = s.crooks.filter((c) => c.by !== p); s.bounty = s.bounty.filter((b) => b.on !== p && b.by !== p); for (const q of Object.values(s.props)) if (q.guest?.p === p) delete q.guest;
   ev(s, "out", { p, text: "付不起，破产出局，地都变回无主" });
 }
-function addCard(s: State, p: number, id?: CardId) { const P = s.players[p]; if (P.out) return; if (P.cards.length >= handCap(P)) { P.pt += 15; ev(s, "note", { p, text: "道具满了，换成 15 点券" }); return; } const c = id ?? pick(s, SALE).id; P.cards.push(c); ev(s, "card", { p, card: c, text: `得到${CARD[c].name}` }); }
+function addCard(s: State, p: number, id?: CardId) { const P = s.players[p]; if (P.out) return; if (P.cards.length >= handCap(P)) { P.pt += 15; ev(s, "note", { p, text: "道具满了，换成 15 点券" }); return; } const c = id ?? pick(s, FREE).id; P.cards.push(c); ev(s, "card", { p, card: c, text: `得到${CARD[c].name}` }); }
 /** 神仙附身。fresh：刚来的才有见面礼，从别人那儿传来的没有。 */
 function setGod(s: State, p: number, id: GodId, left = RULES.god, fresh = true) {
   const P = s.players[p]; P.god = { id, left }; ev(s, "god", { p, god: id, text: `${GOD[id].name}附身，${GOD[id].text}，${left} 回合` }); if (!fresh) return;
