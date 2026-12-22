@@ -94,7 +94,7 @@ function Game({ room, party, ed }: GameProps) {
     {toast && <div className="az-toast" role="status">{toast}</div>}
     {ended && <button type="button" className="az-btn main az-back" onClick={() => setBoard(false)}>看结算</button>}
     {step >= 0 && !dealing && <div className="az-guide" role="dialog" aria-label="玩法提示"><p><b>{step + 1}/3</b>{ed.intro[step]}</p><button type="button" className="az-btn main" onClick={() => { if (step < 2) return setStep(step + 1); setStep(-1); store.set("az:intro:" + shown.edition, "1"); }}>{step < 2 ? "下一条" : "开始玩"}</button></div>}
-    {look !== null && <Sheet title={`${names[look]}的板`} onClose={() => setLook(null)} wide><div className="az-look"><ed.Board v={shown} seat={look} size={Math.min(innerWidth - 36, 560)} /></div></Sheet>}
+    {look !== null && <Sheet title={`${names[look]}的板`} onClose={() => setLook(null)} wide><div className="az-look"><ed.Board v={shown} seat={look} size={Math.min(innerWidth - 36, innerHeight < 500 ? (innerHeight - 110) * 1.3 : 560)} /></div></Sheet>}
     {rules && <Sheet title="玩法规则" onClose={() => setRules(false)} wide><Rules settings={s.settings} only /></Sheet>}
     {log && <Sheet title="本局记录" onClose={() => setLog(false)}><ol className="az-log">{[...history].reverse().map(e => { const t = ed.log(e, i => names[i]); return t && <li key={e.n} className={e.k === "deal" ? "mark" : ""}>{t}{e.auto ? "（超时代走）" : ""}</li>; })}</ol></Sheet>}
     {menu && <Sheet title="菜单" onClose={() => setMenu(false)}><div className="az-menu-body">

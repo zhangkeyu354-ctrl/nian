@@ -8,7 +8,7 @@ import { calm } from "./stage.ts";
 
 /** 坐标单位是一块砖的边长，x、y 是中心 */
 export interface Art {
-  w: number; h: number; tiles: { t: Sprite; x: number; y: number }[];
+  w: number; h: number; /** 底板染什么色（正片叠底） */ tone?: string; tiles: { t: Sprite; x: number; y: number }[];
   /** 空位和底板，按顺序画。img 是图集里的一格（印花、空花圃），pts 是多边形，r 是圆 */
   beds: { x: number; y: number; img?: "base-print" | "duel-print" | "gce"; i?: number; size?: number; alpha?: number; pts?: [number, number][]; r?: number; path?: string; scale?: number; fill?: string; line?: string; flat?: boolean }[];
 }
@@ -50,7 +50,7 @@ function ground(art: Art, W: number, pic: Pics) {
   const tile = f / (pic.table.width / 3); c.save(); const wall = c.createPattern(pic.table, "repeat")!; wall.setTransform(new DOMMatrix().scale(tile)); c.fillStyle = wall; c.fillRect(0, 0, W, H); c.restore();
   const lit = c.createLinearGradient(0, 0, W, H); lit.addColorStop(0, "#ffe9c43a"); lit.addColorStop(.5, "#ffffff00"); lit.addColorStop(1, "#0008"); c.fillStyle = lit; c.fillRect(0, 0, W, H);
   const x = f, w = W - 2 * f, h = H - 2 * f, r = W * .008; c.save(); c.shadowColor = "#000a"; c.shadowBlur = W * .012; c.fillStyle = "#caa15c"; c.beginPath(); c.roundRect(x - W * .006, x - W * .006, w + W * .012, h + W * .012, r); c.fill(); c.restore();
-  c.save(); c.beginPath(); c.roundRect(x, x, w, h, r); c.clip(); const mud = c.createPattern(pic.plaster, "repeat")!; mud.setTransform(new DOMMatrix().scale(W / 1500)); c.fillStyle = mud; c.fillRect(x, x, w, h);
+  c.save(); c.beginPath(); c.roundRect(x, x, w, h, r); c.clip(); const mud = c.createPattern(pic.plaster, "repeat")!; mud.setTransform(new DOMMatrix().scale(W / 1500)); c.fillStyle = mud; c.fillRect(x, x, w, h); if (art.tone) { c.globalCompositeOperation = "multiply"; c.fillStyle = art.tone; c.fillRect(x, x, w, h); c.globalCompositeOperation = "source-over"; }
   c.shadowColor = "#2a1a06c0"; c.shadowBlur = W * .03; c.shadowOffsetY = W * .012; c.shadowOffsetX = W * .006; c.lineWidth = W * .012; c.strokeStyle = "#7d5f34"; c.strokeRect(x - W * .006, x - W * .006, w + W * .012, h + W * .012); c.restore();
   c.translate(f + pad, f + pad); art.beds.forEach(b => bed(c, b, u, pic)); return { el, c, u, f, pad };
 }

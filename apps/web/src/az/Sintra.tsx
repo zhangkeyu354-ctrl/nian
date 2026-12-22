@@ -83,9 +83,10 @@ function Main({ v, seat, names, can, play, idle, dealing }: MainProps<SinView>) 
 
 /** 宫殿的八扇窗，排成两层；装上的玻璃透着光 */
 function art(v: SinView, seat: number): Art {
-  const p = v.players[seat], w = 2.5, h = 2.75, at = (c: number) => ({ x: (c % 4 + .5) * w, y: (Math.floor(c / 4)) * h + .1 }), arch = "M-1.17 2.42V1.1A1.17 1.08 0 011.17 1.1V2.42Z", half = (i: number) => i ? "M.05 1.2V.16C.62.2 1.02.62 1.05 1.2Z" : "M-.05 1.2V.16C-.62.2-1.02.62-1.05 1.2Z";
-  return { w: 4 * w, h: 2 * h - .1, beds: range(8).flatMap(c => [{ ...at(c), path: arch, fill: "#8f7b5a", line: "#e9d3a2", flat: true }, { ...at(c), path: "M-1.08 2.36V1.1A1.08 1 0 011.08 1.1V2.36Z", fill: "#1c2a38" }, ...[0, 1].map(i => { const t = p.windows[c].panes[i]; return { ...at(c), path: half(i), fill: t === undefined ? "#33475a" : LIGHT[t], alpha: t === undefined ? 1 : .92, line: "#4c4f55", flat: t !== undefined }; }), ...[0, 1].map(i => ({ x: at(c).x + (i ? .53 : -.53), y: at(c).y + 1.78, size: 1, fill: "#33475a" }))]),
-    tiles: range(8).flatMap(c => p.windows[c].panes.map((t, i) => ({ t: sinTile(t), x: at(c).x + (i ? .53 : -.53), y: at(c).y + 1.78 }))) };
+  const p = v.players[seat], w = 2.5, h = 3.72, at = (c: number) => ({ x: (c % 4 + .5) * w, y: (Math.floor(c / 4)) * h + .1 }), half = (i: number) => i ? "M.05 1.2V.16C.62.2 1.02.62 1.05 1.2Z" : "M-.05 1.2V.16C-.62.2-1.02.62-1.05 1.2Z";
+  const spot = (c: number, i: number, row: number) => ({ x: at(c).x + (i ? .53 : -.53), y: at(c).y + 1.77 + row * 1.03 });
+  return { w: 4 * w, h: 2 * h - .1, tone: "#a9adb8", beds: range(8).flatMap(c => [{ ...at(c), path: "M-1.19 3.46V1.1A1.19 1.1 0 011.19 1.1V3.46Z", fill: "#cfc5b0", line: "#f3e8cf", flat: true }, { ...at(c), path: "M-1.08 3.36V1.1A1.08 1 0 011.08 1.1V3.36Z", fill: "#17222e" }, ...[0, 1].map(i => { const t = p.windows[c].panes[i]; return { ...at(c), path: half(i), fill: t === undefined ? "#2f4152" : LIGHT[t], alpha: t === undefined ? 1 : .94, line: "#5a5d63", flat: t !== undefined }; }), ...[0, 1].flatMap(i => [0, 1].map(row => ({ ...spot(c, i, row), size: 1, fill: "#2f4152" })))]),
+    tiles: range(8).flatMap(c => p.windows[c].panes.flatMap((t, i) => [0, 1].map(row => ({ t: sinTile(t), ...spot(c, i, row) })))) };
 }
 export const Sintra: Edition<SinView> = {
   Main, Mini, Board, art, script, material: "glass",

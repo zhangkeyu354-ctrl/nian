@@ -136,7 +136,7 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<Garde
 }
 function art(v: GardenView, seat: number): Art {
   const p = v.players[seat], sp = spacesOf(p), f = featuresOf(p), all = [...sp, ...f.map(x => x.k)].map(pos), x0 = Math.min(...all.map(a => a[0])) - .62, y0 = Math.min(...all.map(a => a[1])) - .7, at2 = (k: string) => { const [x, y] = pos(k); return { x: x - x0, y: y - y0 }; };
-  return { w: Math.max(...all.map(a => a[0])) + .62 - x0, h: Math.max(...all.map(a => a[1])) + .74 - y0, beds: [...sp.map(k => ({ ...at2(k), img: "gce" as const, i: 0 })), ...f.map(x => ({ ...at2(x.k), img: "gce" as const, i: FEAT[x.kind][1] }))].sort((a, b) => a.y - b.y),
+  return { w: Math.max(...all.map(a => a[0])) + .62 - x0, h: Math.max(...all.map(a => a[1])) + .74 - y0, tone: "#a8b886", beds: [...sp.map(k => ({ ...at2(k), img: "gce" as const, i: 0 })), ...f.map(x => ({ ...at2(x.k), img: "gce" as const, i: FEAT[x.kind][1] }))].sort((a, b) => a.y - b.y),
     tiles: sp.flatMap(k => p.cells[k] === undefined ? [] : [{ t: garTile(p.cells[k]), ...at2(k) }]) };
 }
 export const Garden: Edition<GardenView> = {
