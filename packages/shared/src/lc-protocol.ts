@@ -55,6 +55,7 @@ export type LCClientCommand = { version: number } & (
   | { type: "PLAY"; id: number; ups?: number; cat?: Cat }
   /** seen 是按下时看到的总价，变了服务器会要求重看 */
   | { type: "CALL"; seen?: number }
+  | { type: "PASS" }
   | { type: "TIP" }
   | { type: "TIP_DONE" }
   | { type: "PAY"; mode: PayMode; target?: number }

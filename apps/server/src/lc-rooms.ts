@@ -15,7 +15,7 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const LC_MAX_PLAYERS = MAX_PLAYERS;
 /** 断线多久后由人机代打 */
 const AWAY_MS = 25_000;
-const PLAYER_COMMANDS = ["PLAY", "CALL", "TIP", "TIP_DONE", "PAY", "CLEANUP"];
+const PLAYER_COMMANDS = ["PLAY", "PASS", "CALL", "TIP", "TIP_DONE", "PAY", "CLEANUP"];
 /** 不看版本号的操作：抢买单（用看到的总价核对）、加小费、挂机投票都是大家同时点的 */
 const RACE_COMMANDS = ["CALL", "TIP", "TIP_DONE"];
 /** 小费时间：小票打印完再留 3.5–10 秒。最短时间固定，别人猜不出谁手里有小费牌 */
@@ -27,6 +27,8 @@ export const printMs = (lines: number) => Math.min(2_200, 500 + lines * 90);
 export const STEP_MS = { TURN: 90_000, SPLIT: 45_000, CLEANUP: 60_000 } as const;
 /** 轮到你却一张都出不了：只剩买单一条路，给几秒看清就自动买 */
 export const FORCED_MS = 12_000;
+/** 寿星出不出都行，不让大家等太久，到时间算跳过 */
+export const BIRTHDAY_MS = 15_000;
 /** 被迫买单没有东西可选，停一会儿自动去下一家 */
 export const AUTO_NEXT_MS = 6_000;
 /** 只给自动测试用：人机和倒计时打几折 */
@@ -248,6 +250,7 @@ export class LCRoom {
   private stepLimit(seat: number): number {
     const s = this.state!;
     if (s.phase === "TURN" && callState(s, seat, s.players[seat].hand) === "forced") return FORCED_MS;
+    if (s.phase === "TURN" && s.players[seat].birthday) return BIRTHDAY_MS;
     return STEP_MS[s.phase as keyof typeof STEP_MS];
   }
   /** 下一件不用真人动手的事：什么时候做、做什么 */
@@ -279,7 +282,7 @@ export class LCRoom {
       list.push({
         at: quiet ? Math.max(this.stepAt, printed) + AUTO_NEXT_MS * PACE : from === null ? this.stepAt + this.stepLimit(seat) * PACE : Math.max(from, base),
         // 真人发呆超时：分账按自己全付，换牌按全留着，都不替他花掉特殊牌
-        cmd: () => from !== null || s.phase === "TURN" ? botMove(s, seat, rand(seat))
+        cmd: () => from === null && s.phase === "TURN" && s.players[seat].birthday ? { type: "PASS", actor: seat } : from !== null || s.phase === "TURN" ? botMove(s, seat, rand(seat))
           : s.phase === "SPLIT" ? { type: "PAY", actor: seat, mode: "all" } : { type: "CLEANUP", actor: seat, drop: [] },
       });
       if (s.phase === "TURN") s.players.forEach((_, i) => {

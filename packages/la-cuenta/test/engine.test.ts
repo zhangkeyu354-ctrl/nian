@@ -85,6 +85,18 @@ describe("出牌", () => {
     expect(callState(s, 0, s.players[0].hand)).toBe("no");
     expect(callState(s, 2, s.players[2].hand)).toBe("grab");
   });
+  it("寿星有牌能出时会轮到他，可以出也可以跳过；别人不能跳过", () => {
+    const k = card("cake"), w = card("wine");
+    let s = play(game([[k, w, veg(10)], [veg(10), veg(20)], [veg(20), veg(30)]]), 0, k);
+    expect(() => reduceLC(s, { type: "PASS", actor: 1 })).toThrow();
+    s = play(s, 1, s.players[1].hand[0]);
+    s = play(s, 2, s.players[2].hand[0]);
+    expect(s.turn).toBe(0);
+    expect(callState(s, 0, s.players[0].hand)).toBe("no");
+    expect(reduceLC(s, { type: "PASS", actor: 0 }).turn).toBe(1);
+    const t = play(s, 0, w);
+    expect([t.turn, tableTotal(t.table)]).toEqual([1, 100]);
+  });
   it("上厕所到自己下次行动前不能买单", () => {
     const w = card("wc");
     let s = play(game([[w, veg(10)], [veg(10), veg(20)], [veg(20), veg(30)]]), 0, w);

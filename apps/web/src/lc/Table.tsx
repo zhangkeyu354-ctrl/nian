@@ -7,7 +7,7 @@ import {
 } from "../../../../packages/la-cuenta/src/index.ts";
 import { LC_EMOTES, type LCClientCommand, type LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
 import { BillScene } from "./BillScene.tsx";
-import { CardFace, signed, Strip } from "./cards.tsx";
+import { CardFace, euro, signed, Strip } from "./cards.tsx";
 import * as fx from "./fx.ts";
 import type { Net } from "./LaCuenta.tsx";
 import { billLines, eventText } from "./model.ts";
@@ -48,6 +48,8 @@ export function useRoll(value: number, delay = 0, ms = 420): number {
 }
 export function Money({ value, delay }: { value: number; delay?: number }) { return <>{useRoll(value, delay)}</>; }
 
+function Total({ value }: { value: number }) { return <>{euro(useRoll(value, 330))}</>; }
+
 /** 出牌飞多久；落桌的声音和特效都按它对齐 */
 const FLY = 440;
 const ease = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
@@ -83,7 +85,7 @@ function momentOf(e: Extract<LCEvent, { t: "play" }>, who: string): Omit<Moment,
   if (c.k === "burnt") return { ...base, title: `${CAT_NAME[e.cat!]}烧焦了`, sub: `这顿不能再点${CAT_NAME[e.cat!]}${e.amount ? `，账单 ${signed(e.amount)}` : ""}` };
   const text = {
     reverse: ["反方向出牌", "这顿都按新方向来"], wc: [`${who}去厕所了`, `下次轮到之前，谁也不能找${who}付钱`],
-    coffee: ["上咖啡了", "接下来只能出咖啡或上厕所"], cake: [`${who}今天过生日`, "这顿不用出牌，也不用付钱"],
+    coffee: ["上咖啡了", "接下来只能出咖啡或上厕所"], cake: [`${who}今天过生日`, "这顿可以不出牌，也不用付钱"],
   }[c.k as "wc"];
   return text ? { ...base, title: text[0], sub: text[1] } : null;
 }
@@ -220,8 +222,10 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
           const at = Array.from({ length: 21 }, (_, j) => { const k = j / 20; return { k, e: 1 - (1 - k) ** 3 }; }), time = { duration: 560, delay: fresh++ * 55, fill: "backwards" as const };
           // 还在半空的牌不挡手指
           el.style.pointerEvents = "none";
-          el.animate(at.map(({ k, e }) => ({ opacity: Math.min(1, k * 9), transform: `perspective(700px) translate(${dx * (1 - e)}px,${dy * (1 - e) - Math.sin(k * Math.PI) * 16}px) rotate(${-24 * (1 - e)}deg) rotateY(${180 * (1 - Math.min(1, e * 1.08))}deg) scale(${0.6 + 0.4 * e + Math.sin(k * Math.PI) * 0.08})` })), time);
-          setTimeout(() => { el.style.pointerEvents = ""; }, time.delay + 420);
+          const fly = el.animate(at.map(({ k, e }) => ({ opacity: Math.min(1, k * 9), transform: `perspective(700px) translate(${dx * (1 - e)}px,${dy * (1 - e) - Math.sin(k * Math.PI) * 16}px) rotate(${-24 * (1 - e)}deg) rotateY(${180 * (1 - Math.min(1, e * 1.08))}deg) scale(${0.6 + 0.4 * e + Math.sin(k * Math.PI) * 0.08})` })), time);
+          // 按动画自己的进度放开：手机卡一下时，牌还没到位就不能先接管点击
+          const free = () => { if (fly.playState === "running" && Number(fly.currentTime ?? 0) < time.delay + 420) setTimeout(free, 50); else el.style.pointerEvents = ""; };
+          setTimeout(free, time.delay + 420);
           el.animate(at.map(({ e }) => ({ opacity: e * 1.08 < 0.5 ? 1 : 0 })), { ...time, pseudoElement: "::before" });
         }
       } else if (!reduced() && (Math.abs(was.x - p.x) > 1 || Math.abs(was.y - p.y) > 1)) {
@@ -299,7 +303,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
       : card.k === "dish" ? <><b>{cardName(card)}</b> {CAT_NAME[card.c!]} {card.p! * 2 ** ups}</>
       : card.k === "burnt" ? <><b>烧焦了</b> {pickedCat === null ? "点上面选一类菜停售" : `${CAT_NAME[pickedCat]}停售，账单 ${signed(card.p! * 2 ** ups)}`}</>
       : <><b>{cardName(card)}</b> {EFFECT[card.k]}</>
-    : myTurn ? how === "forced" ? <><b>没有能出的牌</b>，这顿你请</> : <><b>轮到你</b>，点一张牌看看</>
+    : myTurn ? mine?.birthday ? <><b>你是寿星</b>，想出就出，也可以跳过</> : how === "forced" ? <><b>没有能出的牌</b>，这顿你请</> : <><b>轮到你</b>，点一张牌看看</>
     : v.phase === "TURN" ? mine?.birthday ? <>你是寿星，看他们点</> : <>等{name(v.turn)}出牌</> : "";
   const hurry = left !== null && left <= 15 && myTurn && v.phase === "TURN";
 
@@ -348,7 +352,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
       {snap.vote && <VoteBar snap={snap} me={me} name={name} busy={busy} send={send} />}
 
       <section className="lc-bill" aria-live="polite">
-        <div className="lc-slip"><span>这桌已点</span>{v.total === null ? <b className="blind">？</b> : <b data-testid="lc-total" key={total}>€<Money value={total!} delay={330} /></b>}</div>
+        <div className="lc-slip"><span>这桌已点</span>{v.total === null ? <b className="blind">？</b> : <b data-testid="lc-total" key={raw}><Total value={raw!} /></b>}</div>
         <ol className="lc-lines">{lines.map((l, i) => <li key={i}><span>{l.name}</span><span>{signed(l.amount)}</span></li>)}</ol>
       </section>
 
@@ -386,13 +390,14 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
         {cleaning && sorting ? (
           <button type="button" className="lc-btn gold big" data-testid="lc-cleanup" disabled={busy} onClick={() => void send({ type: "CLEANUP", drop: [...drop] })}>{drop.size ? `扔掉 ${drop.size} 张，去下一家` : "都留着，去下一家"}</button>
         ) : <>
-          <button type="button" className={"lc-btn big pay" + (armed ? " armed" : "") + (how === "forced" ? " must" : "")} data-testid="lc-call" disabled={how === "no" || busy} onClick={callNow}>
+          {myTurn && mine?.birthday ? <button type="button" className="lc-btn big" data-testid="lc-pass" disabled={busy} onClick={() => void send({ type: "PASS" })}>跳过<small>这次不出牌</small></button>
+          : <button type="button" className={"lc-btn big pay" + (armed ? " armed" : "") + (how === "forced" ? " must" : "")} data-testid="lc-call" disabled={how === "no" || busy} onClick={callNow}>
             {how !== "no" ? <>{armed ? "再点一下，确认" : how === "forced" ? "只能买单" : "我买单"}<small>{total === null ? "价格喊了才知道" : `付 €${total}`}</small></>
               : mine?.wc ? <>在厕所<small>不能买单</small></> : mine?.birthday ? <>寿星<small>不用买单</small></> : <>买单<small>还差 {Math.max(0, n - v.table.count)} 张牌</small></>}
-          </button>
+          </button>}
           <button type="button" className={"lc-btn big gold" + (ready ? " ready" : "")} data-testid="lc-play" disabled={!ready} onClick={playNow}>
             {!myTurn ? "还没轮到你" : !card ? how === "forced" ? "没有能出的牌" : "先选一张牌" : reason ? "这张出不了" : card.k === "burnt" && pickedCat === null ? "先选哪类停售"
-              : <>{card.k === "dish" || card.k === "wine" ? "上菜" : "打出"}{raw !== null && <small>{add ? `账单 ${Math.max(0, raw)} → ${Math.max(0, raw + add)}` : "账单不变"}</small>}</>}
+              : <>{card.k === "dish" || card.k === "wine" ? "上菜" : "打出"}{raw !== null && <small>{add ? `账单 ${signed(raw)} → ${signed(raw + add)}` : "账单不变"}</small>}</>}
           </button>
         </>}
       </footer>

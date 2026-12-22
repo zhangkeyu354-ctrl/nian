@@ -84,7 +84,7 @@ export type LCEvent = { seq: number } & (
   | { t: "round"; round: number; seat: number }
   | { t: "redeal"; seat: number }
   | { t: "play"; seat: number; card: Card; x: number; ups: number; cat?: Cat; amount: number }
-  | { t: "birthday"; seat: number }
+  | { t: "pass"; seat: number }
   | { t: "call"; seat: number; forced: boolean; grab: boolean }
   | { t: "tip"; seat: number; amount: number }
   | { t: "pay"; mode: PayMode; pays: { seat: number; amount: number; left: number }[] }
@@ -105,6 +105,8 @@ export interface LCState {
 }
 export type Command =
   | { type: "PLAY"; actor: number; id: number; ups?: number; cat?: Cat }
+  /** 只有寿星能跳过：规则书写的是「可以不出牌」，不是不能出 */
+  | { type: "PASS"; actor: number }
   | { type: "CALL"; actor: number; seen?: number }
   | { type: "TIP"; actor: number }
   | { type: "TIP_DONE"; actor: number }
@@ -184,9 +186,10 @@ function startRound(s: LCState, seat: number) {
   }
 }
 
+/** 寿星有牌能出才停下来问他出不出，没有就直接跳过 */
 function advance(s: LCState) {
   const n = s.players.length;
-  do s.turn = (s.turn + s.dir + n) % n; while (s.players[s.turn].birthday);
+  do s.turn = (s.turn + s.dir + n) % n; while (s.players[s.turn].birthday && !s.players[s.turn].hand.some((c) => canPlay(s.table, c)));
   s.players[s.turn].wc = false;
 }
 
@@ -323,6 +326,12 @@ export function reduceLC(state: LCState, cmd: Command): LCState {
   if (cmd.type !== "CLOSE_TIPS" && !s.players[cmd.actor]) bad("操作无效。");
   switch (cmd.type) {
     case "PLAY": play(s, cmd); break;
+    case "PASS":
+      if (s.phase !== "TURN" || s.turn !== cmd.actor) bad("还没轮到你");
+      if (!s.players[cmd.actor].birthday) bad("只有寿星可以不出牌");
+      log(s, { t: "pass", seat: cmd.actor });
+      advance(s);
+      break;
     case "CALL": call(s, cmd.actor, cmd.seen); break;
     case "TIP": {
       if (s.phase !== "TIPS" || !canTip(s, cmd.actor)) bad("现在不能加小费");

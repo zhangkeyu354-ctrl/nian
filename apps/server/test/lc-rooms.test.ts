@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AUTO_NEXT_MS, FORCED_MS, LCRoomStore, STEP_MS, TIP_MAX_MS, TIP_MIN_MS, printMs, type LCRoom } from "../src/lc-rooms.ts";
+import { AUTO_NEXT_MS, BIRTHDAY_MS, FORCED_MS, LCRoomStore, STEP_MS, TIP_MAX_MS, TIP_MIN_MS, printMs, type LCRoom } from "../src/lc-rooms.ts";
 import { laCuentaParty } from "../src/party-adapters/lc.ts";
 import { whyNot, type Card } from "../../../packages/la-cuenta/src/index.ts";
 
@@ -70,6 +70,19 @@ describe("买单房间", () => {
     r.state!.phase = "TURN"; r.state!.turn = 1; r.state!.players[1].hand = [dish(3, 10)];
     expect(r.botDelay(t0 + d + 1)).toBe(FORCED_MS);
   });
+  it("寿星可以跳过；15 秒不动算跳过，不替他出牌", () => {
+    const { r, toks, ids } = table();
+    ready(r, [[dish(1, 40)], [dish(3, 100)], [dish(4, 100)]]);
+    r.state!.players[0].birthday = true;
+    const t0 = Date.now() + 1000;
+    ids.forEach((id) => r.connections.set(id, 0));
+    r.resume(t0);
+    ids.forEach((id) => r.connections.set(id, 1));
+    expect(r.botDelay(t0)).toBe(BIRTHDAY_MS);
+    r.botTick(t0 + BIRTHDAY_MS + 1);
+    expect([r.state!.turn, r.state!.players[0].hand.length]).toEqual([1, 1]);
+    expect(() => r.apply(toks[1], { type: "PASS", version: v(r) })).toThrow("只有寿星");
+  });
   it("断线 25 秒后代打，回来就还给本人；全员离开时停表", () => {
     const { r, ids } = table();
     ready(r, [[dish(1, 40), dish(5, 50)], [dish(3, 100)], [dish(4, 100)]]);
@@ -85,7 +98,8 @@ describe("买单房间", () => {
   });
   it("分账超时按自己付，换牌超时全留；被迫买单自动去下一家", () => {
     const { r, toks } = table();
-    ready(r, [[{ id: 1, k: "half" }], [dish(3, 100)], [dish(4, 100)]]);
+    // 留一瓶红酒：下一家开局一定有牌能出，不会碰巧触发整手重抽
+    ready(r, [[{ id: 1, k: "half" }, { id: 2, k: "wine" }], [dish(3, 100)], [dish(4, 100)]]);
     const t0 = Date.now() + 1000;
     r.apply(toks[0], { type: "CALL", version: 0 }, t0);
     r.botTick(t0 + 60_000);

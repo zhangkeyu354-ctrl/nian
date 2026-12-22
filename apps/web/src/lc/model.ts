@@ -24,7 +24,7 @@ export function eventText(e: LCEvent, name: (i: number) => string): string {
       if (c.k === "burnt") return `${who}说${CAT_NAME[e.cat!]}烧焦了${e.amount ? `，账单 ${signed(e.amount)}` : ""}`;
       return `${who}${{ reverse: "换了出牌方向", wc: "去上厕所了", coffee: "喝上了咖啡", cake: "过生日，加 40" }[c.k as "wc"] ?? cardName(c)}`;
     }
-    case "birthday": return `${name(e.seat)}过生日`;
+    case "pass": return `${name(e.seat)}是寿星，这次没出牌`;
     case "call": return e.forced ? `${name(e.seat)}没牌可出，只好买单` : e.grab ? `${name(e.seat)}抢着买单` : `${name(e.seat)}主动买单`;
     case "tip": return `${name(e.seat)}加了小费 ${e.amount}`;
     case "pay": {

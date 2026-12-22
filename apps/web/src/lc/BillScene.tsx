@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { canTip, sharers, type LCView } from "../../../../packages/la-cuenta/src/index.ts";
 import type { LCRoomSnapshot } from "../../../../packages/shared/src/lc-protocol.ts";
 import * as fx from "./fx.ts";
-import { signed } from "./cards.tsx";
+import { euro, signed } from "./cards.tsx";
 import { billLines } from "./model.ts";
 import { lcSound } from "./sfx.ts";
 import type { Send } from "./Table.tsx";
@@ -70,7 +70,7 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
     return () => { clearTimeout(t); clearTimeout(c); };
   }, [bust]);
 
-  const total = useRoll(printed ? Math.max(0, b.total) : 0, 0, 320);
+  const total = useRoll(printed ? b.total : 0, 0, 320);
   const tipCards = v.hand.filter((c) => c.k === "tip").length;
   const tipping = v.phase === "TIPS" && printed && canTip(v, me) && tipCards > 0 && !b.doneByMe && !done;
   const half = v.hand.some((c) => c.k === "half"), split = v.hand.some((c) => c.k === "split"), pals = sharers(v, b.payer);
@@ -82,7 +82,7 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
     ? mine ? "大家在想要不要给你加小费" : tipping ? `你有 ${tipCards} 张小费，加一张多 ${b.tipEach}` : !canTip(v, me) ? "你在厕所，听着外面热闹" : "可以往账单里加小费"
     : v.phase === "SPLIT" ? mine ? target ? "找谁一起付？" : "你有能分账的牌，用不用？" : `${payer}在翻找分账的牌`
     : !paid ? b.mode === "half" ? "一人一半" : b.mode === "split" ? `全桌平摊，每人 ${each}` : ""
-    : b.total <= 0 ? "折扣比菜还多，这顿不要钱" : over ? "" : b.reward ? mine ? "可以换掉不想要的牌，手牌上限再加 1 张" : `${payer}在换手牌` : mine ? "牌数没够，手牌全部换新" : `${payer}的手牌要全部换掉`;
+    : b.total < 0 ? "折扣比菜还多，这顿不要钱" : b.total === 0 ? "加起来正好是 0，这顿不要钱" : over ? "" : b.reward ? mine ? v.players[me].limit < 10 ? "可以换掉不想要的牌，手牌上限再加 1 张" : "可以换掉不想要的牌，手牌上限已经到 10 张" : `${payer}在换手牌` : mine ? "牌数没够，手牌全部换新" : `${payer}的手牌要全部换掉`;
 
   return (
     <section className={"lc-scene" + (instant ? " instant" : "") + (bust ? " bust" : "")} data-testid="lc-scene" ref={root} aria-label="结账">
@@ -96,7 +96,7 @@ export function BillScene({ v, me, name, deadline, now, busy, send, instant, onS
               {!lines.length && <p><span>什么都没点</span><span>0</span></p>}
               {b.tips.map((t, i) => <p key={"t" + i} className="tip"><span>小费，{name(t.by)}</span><span>{t.amount}</span></p>)}
             </div>
-            <p className={"lc-sum" + (printed ? " on" : "")} key={b.total}><span>合计</span><b data-testid={side === "l" ? "lc-bill-total" : undefined}>€{total}</b></p>
+            <p className={"lc-sum" + (printed ? " on" : "")} key={b.total}><span>合计</span><b data-testid={side === "l" ? "lc-bill-total" : undefined}>{euro(total)}</b></p>
           </div>
         ))}
         {paid && !!b.mode && <span className="lc-stamp">{b.total <= 0 ? "免单" : "已付清"}</span>}

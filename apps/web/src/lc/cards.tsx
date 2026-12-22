@@ -23,6 +23,8 @@ export function preloadArt() {
   for (const f of ["back", "corner", "face-veg", "face-meat", "face-fish", "face-wine", "face-burnt", "face-coffee", "face-cake", "face-act", "face-pay", ...dishes, ...Object.values(FILE)]) new Image().src = `/assets/lc/${f}.webp`;
 }
 export const signed = (n: number) => (n < 0 ? "−" + -n : String(n));
+/** 账单金额；折扣比菜多时照实显示负数 */
+export const euro = (n: number) => (n < 0 ? "−" : "") + "€" + Math.abs(n);
 const priceOf = (c: Pick<Card, "k" | "p">) => (c.k === "dish" || c.k === "burnt" ? c.p! : c.k === "cake" ? CAKE_PRICE : null);
 /** 读屏和提示用的全名 */
 export const fullName = (c: Pick<Card, "k" | "c" | "p">) => { const p = priceOf(c); return cardName(c) + (p === null ? "" : ` ${signed(p)}`); };

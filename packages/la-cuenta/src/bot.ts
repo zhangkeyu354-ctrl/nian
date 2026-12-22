@@ -61,6 +61,11 @@ export function botMove(s: LCState, seat: number, rand: () => number = Math.rand
   if (s.phase !== "TURN" || s.turn !== seat) return null;
 
   const plays = p.hand.filter((c) => canPlay(s.table, c));
+  if (p.birthday) {
+    // 寿星不用付钱：有时顺手给大家的账单添点钱，不然就看戏
+    const rich = plays.filter((c) => c.k === "dish" || c.k === "wine").sort((a, b) => (b.p ?? 30) - (a.p ?? 30))[0];
+    return rich && rand() < 0.6 ? { type: "PLAY", actor: seat, id: rich.id } : { type: "PASS", actor: seat };
+  }
   const how = callState(s, seat, p.hand);
   if (how === "forced") return { type: "CALL", actor: seat };
   if (how === "grab" && worthCalling(s, seat, Math.max(0, plays.length - 1), 1)) return { type: "CALL", actor: seat };
