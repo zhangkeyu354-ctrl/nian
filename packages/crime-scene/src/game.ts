@@ -4,6 +4,7 @@ import { beginRoundOne, placeMarker, beginBrief, nextSpeaker, extendSpeaker, rep
 import { accuse, type OutcomeState } from "./outcome.ts";
 import { beginHunt, suggestTarget, submitHunt, expireHunt, type HuntState } from "./hunt.ts";
 import { viewFor } from "./privacy.ts";
+import { ACCUSE_MS } from "./show.ts";
 import type { CrimeSceneRole } from "./roles.ts";
 import type { EvidencePair } from "./solve.ts";
 import { secretTestimony, traceable, reversal, misinformation, evidenceExclusion, countdown, type EventState } from "./events.ts";
@@ -163,7 +164,7 @@ export function reduceGame(state: GameState, command: GameCommand, now: number, 
     const outcome: OutcomeState = { phase: state.phase === "event_bonus" ? state.board!.phase : state.phase, roles: state.roles, badges: state.badges, bonusAttempts: state.bonusAttempts, answer: state.answer, players: state.players, winner: state.winner, hunt: null };
     const result = accuse(outcome, command.seat, command.guess);
     if (result === outcome) return state;
-    const hunt = result.phase === "witness_hunt" ? beginHunt(state.roles, now) : null;
+    const hunt = result.phase === "witness_hunt" ? beginHunt(state.roles, now + ACCUSE_MS) : null;
     const correct = command.guess.owner === state.answer.owner && command.guess.clue === state.answer.clue && command.guess.means === state.answer.means;
     const detail = !correct ? "错！" : result.winner ? "破案" : "破案成功，进入反杀";
     const next = logged({ ...state, phase: result.phase, badges: result.badges, bonusAttempts: result.bonusAttempts ?? state.bonusAttempts, winner: result.winner, hunt, bonusSeat: null, pendingEvent: state.phase === "event_bonus" ? null : state.pendingEvent, resultReason: result.phase === "result" && result.winner === "evil" ? "all_good_badges" : null, lastFailed: correct ? state.lastFailed : command.seat, records: result.phase !== state.phase && result.phase !== state.board?.phase ? recordBoard(state, now) : state.records }, result.phase === "result" ? "result" : "solve", now, detail);
