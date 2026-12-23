@@ -32,17 +32,19 @@ export class AgTable {
     if (!this.waiting().includes(seat)) throw Error("还没轮到你");
     const r = play(this.core, seat, step); this.last = r.ok ? r : this.core.getState();
     if (!r.ok) throw Error(r.error ?? "这一步走不了");
-    if (step.t !== "undo") this.breeze();
+    if (step.t !== "undo") this.breeze(step.t !== "anytime");
     return this.last;
   }
-  /** 只剩「跳过」可选的提问，替玩家点掉。 */
-  private breeze() {
+  /** 只剩「跳过」可选的提问，替玩家点掉；新来的牲口都有地方住，也不用再问一遍。想换地方，随时能用「挪牲口」。 */
+  private breeze(settle = true) {
     for (let n = 0; n < 12; n++) {
       const i = this.last.interaction, q = i.request, one = q?.options?.length === 1 ? q.options[0] : null;
+      if (settle && i.stateId === "wait" && q?.kind === "animal-reorg" && this.housed(q.zones ?? [], i.playerIndex ?? this.core.state.currentPlayerIndex)) { const r = play(this.core, i.playerIndex ?? this.core.state.currentPlayerIndex, { t: "choice", value: "confirm", payload: { zones: q.zones ?? [] } }); if (!r.ok) return; this.last = r; continue; }
       if (i.stateId !== "wait" || q?.kind !== "choice" || q.water || q.team || !one || one.disabled || !/^(__skip__|skip)$/.test(one.value)) return;
       const r = play(this.core, i.playerIndex ?? this.core.state.currentPlayerIndex, { t: "choice", value: one.value }); if (!r.ok) return; this.last = r;
     }
   }
+  private housed(zones: { animalCount?: number; animalCounts?: Partial<Record<string, number>> }[], seat: number) { const r = this.core.state.players[seat].resources, all = r.sheep + r.boar + r.cattle + r.horse; return all === zones.reduce((n, z) => n + (z.animalCounts ? Object.values(z.animalCounts).reduce<number>((a, b) => a + (b ?? 0), 0) : z.animalCount ?? 0), 0); }
   /** 电脑先想一会儿；一次最多占 ms 毫秒，返回想好了没有。 */
   ponder(seat: number, ms: number) { return ponder(this.core, seat, ms); }
   /** quick：不想，凭经验走一步。 */

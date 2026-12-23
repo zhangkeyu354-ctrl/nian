@@ -10,8 +10,9 @@ export const COLORS: Record<string, string> = { red: SEAT[0], blue: SEAT[1], bla
 export const tint = (color: string | undefined) => ({ "--seat": COLORS[color ?? ""] ?? "#666" }) as CSSProperties;
 
 export const Bit = ({ k, size = 22 }: { k: string; size?: number }) => <i className="ag-bit" data-bit={k} style={{ width: size, height: size }} aria-hidden="true"/>;
-/** 染成玩家颜色的木人、畜栏、围栏。 */
-export const Piece = ({ k, color, size = 24, baby }: { k: "farmer" | "stable"; color?: string; size?: number; baby?: boolean }) => <i className="ag-piece" data-piece={k} data-baby={baby || undefined} style={{ ...tint(color), width: size, height: size * 1.16 }} aria-hidden="true"/>;
+export const wood = (k: string, color?: string) => `url("/assets/agricola/stage/${k}-${COLORS[color ?? ""] ? color : "natural"}.webp")`;
+/** 玩家颜色的木人、畜栏。 */
+export const Piece = ({ k, color, size = 24, baby, n = 0 }: { k: "farmer" | "stable"; color?: string; size?: number; baby?: boolean; n?: number }) => <i className="ag-piece" data-piece={k} data-baby={baby || undefined} style={{ ...tint(color), "--n": n, width: size, height: size, backgroundImage: wood(k, color) } as CSSProperties} aria-hidden="true"/>;
 export const GOODS = ["food", "wood", "clay", "reed", "stone", "grain", "vegetable", "sheep", "boar", "cattle", "horse", "fuel", "fruit", "cider", "begging"] as const;
 /** 一排货物。amount 大于 many 时写数字，不然一个个画。 */
 export function Pile({ of, size = 20, many = 0 }: { of: Amounts; size?: number; many?: number }) {

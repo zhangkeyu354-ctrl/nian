@@ -1,7 +1,10 @@
 import type { PartyAdapter } from "../party.ts";
+import { PARTY_FINAL_MS } from "../../../../packages/agricola/src/show.ts";
 import { loadAg, type AgRooms } from "../ag-rooms.ts";
 
 export function agricolaParty(store: AgRooms): PartyAdapter {
+  /** 哪桌什么时候打完的：等大家看完算账再弹派对总结算 */
+  const shown = new Map<string, number>();
   return {
     game: "ag", min: 1, max: 6, bots: true,
     start(members, opts) {
@@ -19,7 +22,8 @@ export function agricolaParty(store: AgRooms): PartyAdapter {
       return { commit() { room.connections.delete(seat.playerId); store.onPartyHostChanged?.(room); }, rollback() { room.file = previous; room.save(); } };
     },
     result(code) {
-      const room = store.get(code), end = room?.ranking(); if (!room || !end) return null;
+      const room = store.get(code), end = room?.ranking(); if (!room || !end) { if (room) shown.delete(room.code); return null; }
+      const first = shown.get(room.code) ?? Date.now(); shown.set(room.code, first); if (Date.now() - first < PARTY_FINAL_MS) return null;
       const n = room.playerCount;
       return { finished: true, ranking: end.order, points: Array.from({ length: n }, (_, i) => end.winners.includes(i) ? n : 0) };
     },

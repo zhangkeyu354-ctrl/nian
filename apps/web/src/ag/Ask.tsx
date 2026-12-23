@@ -64,11 +64,11 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
   const toggle = (k: string, most: number) => put({ tiles: d.tiles.includes(k) ? d.tiles.filter(x => x !== k) : most === 1 ? [k] : d.tiles.length < most ? [...d.tiles, k] : d.tiles });
 
   if (f?.farmType === "plow" || f?.farmType === "room" || f?.farmType === "stable") {
-    const most = f.farmType === "plow" ? 1 : f.maxSelections, special = new Set((f as { specialStablePositions?: Tile[] }).specialStablePositions?.map(key)), all = [...f.selectableTiles.map(key), ...special], marks = new Map(all.map(k => [k, { on: d.tiles.includes(k) }]));
+    const most = f.farmType === "plow" ? 1 : f.maxSelections, special = new Set((f as { specialStablePositions?: Tile[] }).specialStablePositions?.map(key)), all = [...f.selectableTiles.map(key), ...special], marks = new Map(all.map(k => [k, { on: d.tiles.includes(k), show: ({ plow: "field", room: "room", stable: "stable" } as const)[f.farmType] }]));
     const what = { plow: "犁田", room: "盖房间", stable: "建畜栏" }[f.farmType], n = d.tiles.length;
     const send = () => { const tiles = d.tiles.map(tileOf); if (f.farmType === "plow") commit({ tile: tiles[0] }); else if (f.farmType === "room") commit({ rooms: tiles }); else { const x = d.tiles.find(k => special.has(k) && !f.selectableTiles.some(t => key(t) === k)); commit({ stables: d.tiles.filter(k => k !== x).map(tileOf), ...(x ? { specialStable: tileOf(x) } : {}) }); } };
     const price = mate ? other!.prices[Math.max(1, n) - 1] : undefined, fee = price && Object.keys(price).length > 0 && <>{n > 1 ? `${n} 处要 ` : "要 "}<Pile of={price} size={18}/></>;
-    return { farm: true, owner, marks, onTile: k => toggle(k, most), panel: wrap(<Row>{rest}<Go disabled={busy || !n} onClick={send}>{n > 1 ? `${what}，${n} 处` : what}</Go></Row>, fee || most > 1 ? <>{most > 1 ? `最多选 ${most} 格，已选 ${n} 格` : null}{fee && most > 1 ? "，" : null}{fee}</> : null) };
+    return { farm: true, owner, marks, onTile: k => { if (most === 1 && d.tiles[0] === k) { if (!busy) send(); } else toggle(k, most); }, panel: wrap(<Row>{rest}<Go disabled={busy || !n} onClick={send}>{n > 1 ? `${what}，${n} 处` : what}</Go></Row>, fee || most > 1 || n ? <>{most > 1 ? `最多选 ${most} 格，已选 ${n} 格` : null}{fee && most > 1 ? "，" : null}{fee}{most === 1 && n ? <>{fee ? "，" : ""}再点一下这格就定了</> : null}</> : null) };
   }
   if (f?.farmType === "sow") {
     const used: Record<string, number> = {}; for (const c of Object.values(d.crops)) used[c] = (used[c] ?? 0) + 1;

@@ -3,9 +3,9 @@ import { flushSync } from "react-dom";
 import type { AgSnapshot, LogLine } from "../../../../packages/agricola/src/protocol.ts";
 import { haptic } from "../feel/index.ts";
 import { HARVESTS } from "./Board.tsx";
-import { calm, landing } from "./num.tsx";
+import { calm, hand, landing } from "./num.tsx";
 import { CONFETTI, Particles } from "./particles.ts";
-import { COLORS } from "./parts.tsx";
+import { COLORS, wood } from "./parts.tsx";
 import { cue, type Cue } from "./sfx.ts";
 import { cardName, metaOf, spaceName } from "./words.ts";
 
@@ -20,7 +20,7 @@ class Rig {
   constructor(readonly root: HTMLElement, readonly k: number, readonly bits: Particles) { this.layer = root.querySelector<HTMLElement>(".ag-layer")!; this.off = at(this.layer) ?? { left: 0, top: 0, width: 0, height: 0 }; }
   one(sel: string) { return this.root.querySelector<HTMLElement>(sel); }
   bit(k: string) { const n = document.createElement("i"); n.className = "ag-bit"; n.dataset.bit = k; return n; }
-  man(color: string, baby = false) { const n = document.createElement("i"); n.className = "ag-piece"; n.dataset.piece = "farmer"; n.style.setProperty("--seat", COLORS[color] ?? "#666"); if (baby) n.dataset.baby = ""; return n; }
+  man(color: string, baby = false) { const n = document.createElement("i"); n.className = "ag-piece"; n.dataset.piece = "farmer"; n.style.backgroundImage = wood("farmer", color); if (baby) n.dataset.baby = ""; return n; }
   put(n: HTMLElement, r: Spot) { n.classList.add("ag-ghost"); Object.assign(n.style, { left: r.left - this.off.left + "px", top: r.top - this.off.top + "px", width: r.width + "px", height: r.height + "px" }); this.layer.append(n); return n; }
   /** 沿弧线飞过去。 */
   fly(n: HTMLElement, from: Spot, to: Spot, o: { delay?: number; ms?: number; land?: () => void } = {}) {
@@ -50,17 +50,18 @@ function perform(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number
   for (const x of Object.keys(landing)) delete landing[x];
   const gains = b.players.map((p, i) => Object.entries(p.resources).flatMap(([g, n]) => { const d = n - (a.players[i]?.resources[g as "food"] ?? 0); return d ? [[g, d] as const] : []; }));
   let clock = placed.length ? 380 : 0; b.players.forEach((p, i) => gains[i].forEach(([g, d]) => { if (d > 0 && placed.some(x => x.who === p.id)) landing[p.id + ":" + g] = (clock + 380) * k; }));
-  show(); if (!root.querySelector(".ag-play")) return 0;
+  const held = hand.at; if (held && placed.length) { hand.at = null; const mine = placed.find(p => p.who === b.players[mySeat]?.id); if (mine) start.set(mine.who, held); }
+  show(); if (held) hand.off?.(); if (!root.querySelector(".ag-play")) return 0;
   for (const p of placed) {
     const spot = S.one(`[data-space="${p.space}"]`), men = spot?.querySelectorAll(".ag-space-people .ag-piece"), to = men?.[men.length - 1], color = b.players.find(x => x.id === p.who)!.color, from = start.get(p.who), end = at(to);
-    if (from && end) { S.pop(to, 400, [{ opacity: 0 }, { opacity: 1 }], 1); S.fly(S.man(color), from, end, { ms: 400, land: () => { cue("place"); S.squash(spot); } }); } else cue("place");
+    if (from && end) { S.pop(to, 400, [{ opacity: 0 }, { opacity: 1 }], 1); S.fly(S.man(color), from, end, { ms: held && p.who === b.players[mySeat]?.id ? 190 : 420, land: () => { cue("place"); S.squash(spot); } }); } else cue("place");
   }
-  const moved = new Set<string>();
+  const moved = new Set<string>(); let reaped = 0;
   b.players.forEach((p, i) => {
     const from = placed.find(x => x.who === p.id), src = from ? heap.get(from.space) ?? at(S.one(`[data-space="${from.space}"]`)) : null, mine = i === mySeat, up = gains[i].filter(([, d]) => d > 0), was = a.players[i]; let j = 0;
     for (const [g, d] of up) for (let n = 0; n < Math.min(d, 6); n++, j++) {
       const to = at(S.one(`.ag-stock[data-player="${p.id}"] [data-res="${g}"] .ag-bit`)) ?? at(chip(p.id)), wait = clock + j * 45; if (!to) continue;
-      if (src) { const [x, y] = mid(src); S.fly(S.bit(g), { left: x - 12 + (n % 3 - 1) * 12, top: y - 12, width: 24, height: 24 }, to, { delay: wait, land: () => cue(SOUND[g] ?? "pick", 0, j) }); } else if (!n) cue(SOUND[g] ?? "pick", wait * k, j);
+      if (src) { const [x, y] = mid(src); S.fly(S.bit(g), { left: x - 12 + (n % 3 - 1) * 12, top: y - 12, width: 24, height: 24 }, to, { delay: wait, land: () => cue(SOUND[g] ?? "pick", 0, HERD.has(g) ? KIND_OF[g] : j) }); } else if (!n) cue(SOUND[g] ?? "pick", wait * k, HERD.has(g) ? KIND_OF[g] : j);
     }
     if (up.length && !mine) S.float(at(chip(p.id)), up.slice(0, 3).map(([g, d]) => `+${d} ${NAME[g] ?? ""}`).join(" "), "get", clock);
     const beg = gains[i].find(([g, d]) => g === "begging" && d > 0); if (beg) { S.float(at(chip(p.id)), `拿 ${beg[1]} 张乞讨牌`, "bad", clock); if (mine) { cue("bad", clock * k); haptic("error"); } }
@@ -72,7 +73,7 @@ function perform(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number
     for (const t of rooms) { S.pop(tile(t), clock); dust(tile(t), ["#c9a36a", "#e8d6ae"], clock + 150); } for (const t of barns) S.pop(tile(t)?.querySelector(".ag-piece"), clock); if (rooms.length || barns.length || p.houseType !== was.houseType) { cue("build", clock * k); moved.add(p.id); }
     if (p.houseType !== was.houseType) p.roomTiles.forEach((t, n) => { S.pop(tile(t), clock + n * 90); dust(tile(t), ["#c9a36a", "#b5b0a4"], clock + n * 90); });
     fences.forEach((f, n) => { S.pop(farm?.querySelector(`[data-edge="${f.edge}"]`), clock + n * 45); if (n < 8) cue("fence", (clock + n * 45) * k, n); });
-    for (const f of p.fields) { const o = was.fields.find(x => pos(x) === pos(f)), n = f.stacks.reduce((s, x) => s + x.remaining, 0), m = o?.stacks.reduce((s, x) => s + x.remaining, 0) ?? 0; if (n > m) { S.pop(tile(f)?.querySelector(".ag-crop"), clock); cue("grain", clock * k); } else if (n < m) S.squash(tile(f), clock); }
+    for (const f of p.fields) { const o = was.fields.find(x => pos(x) === pos(f)), n = f.stacks.reduce((s, x) => s + x.remaining, 0), m = o?.stacks.reduce((s, x) => s + x.remaining, 0) ?? 0; if (n > m) { S.pop(tile(f)?.querySelector(".ag-crop"), clock); cue("grain", clock * k); } else if (n < m) { const kind = o!.stacks[0]?.kind, home = at(tile(f)), to = at(S.one(`.ag-stock[data-player="${p.id}"] [data-res="${kind}"] .ag-bit`)) ?? at(chip(p.id)); S.squash(tile(f), clock); if (kind && home && to) { const go = clock + reaped++ * 130; landing[p.id + ":" + kind] = (go + 500) * k; dust(tile(f), kind === "grain" ? ["#e8b83a", "#cf9a2a"] : ["#5f8f33", "#e2781f"], go); S.fly(S.bit(kind), { left: home.left + home.width / 2 - 15, top: home.top + home.height / 2 - 15, width: 30, height: 30 }, to, { delay: go, ms: 560, land: () => cue("grain") }); } } }
     if (p.water && was.water) {
       const old = was.water, now = p.water, spot = (k: string) => farm?.querySelector(`[data-tile="${k}"]`);
       now.canals.filter(e => !old.canals.includes(e)).forEach((e, n) => { const at = clock + n * 110; S.pop(farm?.querySelector(`i[data-canal="${e}"]`), at, [{ opacity: 0, clipPath: "inset(0 50%)" }, { opacity: 1, clipPath: "inset(0)" }], 360); cue("water", at * k, n); });
@@ -80,6 +81,8 @@ function perform(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number
       for (const x of Object.keys(old.trees)) if (!now.trees[x]) { dust(spot(x), ["#3f7d24", "#8a5a37"], clock); cue("wood", clock * k); }
       for (const [x, m] of Object.entries(now.mills)) { const had = old.mills[x]; if (!had) { S.pop(spot(x)?.querySelector(".ag-mill"), clock); dust(spot(x), ["#c9a36a", "#7db7d8"], clock + 150); cue("build", clock * k); } else if (Object.keys(m.goods).length && !Object.keys(had.goods).length) { S.pop(spot(x)?.querySelector(".ag-mill > span"), clock + 200); if (mine) cue("coin", (clock + 200) * k); } }
     }
+    // 生崽：小家伙从牲口堆里蹦出来
+    if (lines.some(l => l.key.startsWith("log.harvestBreed")) || lines.some(l => l.key === "log.harvestPhaseBreed")) for (const [g, d] of up) if (HERD.has(g) && !from) farm?.querySelectorAll(`[data-beast="${g}"]`).forEach((n, m) => { const go = clock + 200 + m * 60; S.pop(n, go, [{ transform: "none" }, { transform: "translateY(-16%) scale(1.12)", offset: .4 }, { transform: "scale(1.06,.9)", offset: .75 }, { transform: "none" }], 460); if (!m) { S.float(at(n), `生了 ${d} 只`, "get", go); cue("animal", go * k, KIND_OF[g]); } });
     const kids = (x: typeof p) => x.workers.filter(w => w.isActive || w.isNewborn).length; if (kids(p) > kids(was)) { cue("baby", clock * k); const who = mine ? "你家" : p.name + "家"; say({ kind: "baby", title: who + "添了一口人", text: `现在 ${kids(p)} 口人`, color: COLORS[p.color] }, clock, 1300); }
   });
   let hold = placed.length ? clock + 260 : 200; if (gains.some(g => g.length)) hold += 240;
@@ -92,6 +95,7 @@ function perform(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number
   } else if (lines.some(l => l.key === "log.harvestPhaseReap" || l.key === "log.harvest")) { cue("harvest"); say({ kind: "harvest", title: "收获", text: "收庄稼，喂饱一家人，牲口生崽" }, 0, 1400); hold = Math.max(hold, 1400); const f = at(S.one(".ag-farm")); if (f) bits.burst("petal", ...mid(f), { count: 26, colors: ["#e3b23c", "#cf9a2a", "#f0d27a"], width: f.width, speed: 150, size: 7, life: 1200 }); }
   return hold;
 }
+const HERD = new Set(["sheep", "boar", "cattle", "horse"]), KIND_OF: Record<string, number> = { sheep: 0, boar: 1, cattle: 2, horse: 3 };
 const NAME: Record<string, string> = { wood: "木材", clay: "黏土", reed: "芦苇", stone: "石料", food: "食物", grain: "谷物", vegetable: "蔬菜", sheep: "羊", boar: "野猪", cattle: "牛", horse: "马", fuel: "燃料", fruit: "水果", cider: "苹果酒" };
 
 /** 服务器一次可能推来好几步。这里排好队，一步演完再换下一步；落后多了自动加快。 */
@@ -105,7 +109,7 @@ export function useStaged(live: AgSnapshot | null, root: RefObject<HTMLElement |
     while (queue.current.length && alive.current) {
       const el = root.current, old = cur.current; if (document.hidden || calm() || queue.current.length > 8) queue.current.splice(0, queue.current.length - 1);
       const next = queue.current.shift()!, ok = !!old?.view && !!next.view && old.code === next.code && old.match === next.match && key(old) !== key(next) && !next.view.over;
-      if (!el || !ok || document.hidden || calm()) { put(next); if (next.view?.over && old?.view && !old.view.over) { cue("cheer"); bits.current ??= el ? new Particles(el.querySelector<HTMLCanvasElement>(".ag-bits")!) : null; if (!calm()) for (const x of [.2, .5, .8]) bits.current?.burst("paper", innerWidth * x, innerHeight * .2, { count: 34, colors: CONFETTI, speed: 260, life: 2200 }); } }
+      if (!el || !ok || document.hidden || calm()) { put(next); if (next.view?.over && old?.view && !old.view.over) { bits.current ??= el ? new Particles(el.querySelector<HTMLCanvasElement>(".ag-bits")!) : null; if (!calm()) addEventListener("ag-told", () => { for (const x of [.2, .5, .8]) bits.current?.burst("paper", innerWidth * x, innerHeight * .2, { count: 34, colors: CONFETTI, speed: 260, life: 2200 }); }, { once: true }); } }
       else {
         const late = queue.current.length, k = late > 2 ? .35 : late ? .65 : 1; bits.current ??= new Particles(el.querySelector<HTMLCanvasElement>(".ag-bits")!); let wait = 0;
         const say = (b: Omit<Banner, "id">, delay: number, ms: number) => { const one = { ...b, id: id.current++ }; setTimeout(() => { if (!alive.current) return; setBanner(one); setTimeout(() => setBanner(x => x?.id === one.id ? null : x), ms * k); }, delay * k); };

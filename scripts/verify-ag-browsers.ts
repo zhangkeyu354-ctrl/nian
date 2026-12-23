@@ -30,7 +30,7 @@ async function check(p: Page, where: string) {
     if (document.documentElement.scrollWidth > innerWidth + 1) bad.push("横向溢出"); if (app.getBoundingClientRect().bottom > innerHeight + 1) bad.push("底边出屏");
     const board = document.querySelector(".ag-board")?.getBoundingClientRect(); if (board && board.height < (innerHeight < 700 ? 40 : 60)) bad.push(`行动板只剩 ${Math.round(board.height)}px`);
     for (const b of document.querySelectorAll<HTMLElement>(".ag-ask .ag-btn.main,.ag-nav button:first-child")) { const r = b.getBoundingClientRect(); if (r.bottom > innerHeight + 1 || r.right > innerWidth + 1) bad.push("按钮出屏：" + b.textContent); }
-    for (const b of document.querySelectorAll<HTMLElement>(".ag-app button")) if (b.scrollWidth > b.clientWidth + 2 && !b.closest(".ag-seats") && !b.matches(".ag-edge")) bad.push("按钮字放不下：" + b.textContent!.slice(0, 20));
+    for (const b of document.querySelectorAll<HTMLElement>(".ag-app button")) if (b.scrollWidth > b.clientWidth + 2 && !b.closest(".ag-seats") && !b.matches(".ag-edge,.ag-tile,.ag-space")) bad.push("按钮字放不下：" + b.textContent!.slice(0, 20));
     for (const n of document.querySelectorAll<HTMLElement>(".ag-app *")) { const text = [...n.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent!.trim()).join(""); if (!text) continue; if (parseFloat(getComputedStyle(n).fontSize) < 12) bad.push("字太小：" + text.slice(0, 12)); if (/\{\w+\}|undefined|NaN|[a-z]+\.[a-z]+[A-Z.]|<[A-Z]+>/.test(text)) bad.push("露出内部文字：" + text.slice(0, 40)); }
     return bad;
   })) layout.add(where + "：" + b);

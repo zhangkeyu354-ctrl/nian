@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 /** 导演台：每个数字要等东西飞到才变，这里记着各自等多久（毫秒）。 */
 export const landing: Record<string, number> = {};
+/** 玩家刚把小人拖到哪儿松的手：演出从那里接着走，不再从家里飞一遍。 */
+export const hand: { at: { left: number; top: number; width: number; height: number } | null; off: (() => void) | null } = { at: null, off: null };
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** 会滚动的数字：等奖励飞到，再从旧数滚到新数，跳一下。 */
 export function Num({ v, k }: { v: number; k: string }) {

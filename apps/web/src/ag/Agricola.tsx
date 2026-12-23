@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import "../fonts/zcool-xiaowei.css";
 import "./ag.css";
 import { AG_MAX, DECKS, OLD_DECKS, type AgSettings, type AgSnapshot, type Deck, type OldDeck } from "../../../../packages/agricola/src/protocol.ts";
@@ -35,7 +35,9 @@ function Shell({ code, party, tools, children, stage, root, banner, rounds }: { 
 /** 在入口填过昵称的人，进房后直接坐下，不用再填一次。 */
 const sitLater = (code: string) => { try { if (getNickname()) sessionStorage.setItem("ag-sit", code); } catch { /* 无痕模式 */ } };
 const sitNow = (code: string) => { try { if (sessionStorage.getItem("ag-sit") !== code) return false; sessionStorage.removeItem("ag-sit"); return true; } catch { return false; } };
-const Gate = () => <div className="ag-gate" aria-hidden="true"><b>农场主</b></div>;
+/** 门口的小农场：图、行、列，后面两个数是在格子里挪一点（占格宽的百分比）和大小。 */
+const YARD: [string, number, number, number?, number?, number?][] = [["house-wood", 0, 0], ["house-wood-2", 1, 0], ["barn-red", 0, 1, 12, 0, .82], ["crop-vegetable-3", 0, 2], ["crop-grain-4", 1, 1], ["crop-grain-3", 1, 2], ["fence-h-red", 0, 3], ["fence-h-red", 0, 4], ["fence-v-red", 0, 3], ["fence-v-red", 1, 3], ["fence-v-red", 0, 5], ["fence-v-red", 1, 5], ["sheep", 0, 3, 8, 10, .5], ["sheep", 0, 4, -20, 34, .5], ["cattle", 1, 4, 6, 12, .54], ["farmer-blue", 1, 3, -2, 22, .5], ["fence-h-red", 2, 3], ["fence-h-red", 2, 4]];
+const Gate = () => <div className="ag-gate" aria-hidden="true"><div className="ag-land">{YARD.map(([k, r, c, x = 0, y = 0, size = 1], i) => { const edge = k.startsWith("fence-"); return <span key={i} className={edge ? "ag-edge" : "ag-tile"} data-dir={edge ? k[6].toUpperCase() : undefined} style={{ "--r": r, "--c": c, zIndex: r * 2 + (k.startsWith("fence-h") ? 2 : 3) } as CSSProperties}><i className="ag-prop" style={{ backgroundImage: `url("/assets/agricola/stage/${k}.webp")`, transform: `translate(${x / 1.4}%, ${y / 1.4}%) scale(${size})` }}/></span>; })}</div><b>农场主</b></div>;
 
 function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   const [name, setName] = useState(getNickname() || ""), [code, setCode] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
