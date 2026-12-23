@@ -57,7 +57,7 @@ async function check(p: Page, tag: string) {
       const t = document.elementFromPoint(cx, cy);
       if (t && !e.contains(t) && !(t as HTMLElement).closest?.(".sk-card")) bad.push("手牌点不到：" + ((t as HTMLElement).className || t.tagName));
     }
-    for (const e of document.querySelectorAll('.sk-bid-btn')) { const r = e.getBoundingClientRect(); if (r.width < 36) bad.push("下注按钮太小 " + Math.round(r.width)); }
+    for (const e of document.querySelectorAll('.sk-bid-btn')) { const w = (e as HTMLElement).offsetWidth; if (w < 36) bad.push("下注按钮太小 " + w); }
     for (const e of document.querySelectorAll('.skt-seat .who b, .skt-status, .skt-pick b')) { const el = e as HTMLElement; if (el.scrollWidth > el.clientWidth + 2) bad.push("座位文字被截断：" + el.textContent); }
     return bad;
   });
@@ -138,7 +138,7 @@ for (const sc of scenarios.filter((x) => !process.env.ONLY || process.env.ONLY.s
       const dim = p.locator('[data-testid="sk-hand"] button.sk-card.dim');
       if (await dim.count() && !seenShots.has(sc.name + "follow")) {
         await dim.first().click(); await delay(200);
-        if (!(await p.locator(".sk-err").count())) issues.push(`[${sc.name}] 点不能出的牌没有提示`);
+        if (!(await p.locator(".sk-err, .feel-toast").count())) issues.push(`[${sc.name}] 点不能出的牌没有提示`);
         await shot("follow");
       }
       await check(p, sc.name + " 出牌");

@@ -111,7 +111,7 @@
 .skt-lay { display: block; transform: rotate(var(--r)); }
 .skt-slots .sk-card.sk-md { --w: inherit; --h: inherit; box-shadow: 0 5px 9px rgba(40, 18, 4, 0.55); }
 .skt-slot.best .sk-card { box-shadow: 0 0 0 2.5px #ffc650, 0 0 20px 3px rgba(255, 190, 70, 0.8), 0 5px 9px rgba(40, 18, 4, 0.55); transition: box-shadow 0.25s 0.36s; }
-.skt-slot > small { display: flex; align-items: center; justify-content: center; gap: 3px; max-width: calc(var(--w) + 8px); height: 20px; padding: 0 5px; font-size: 12px; font-weight: 700; color: #34190a; background: rgba(243, 222, 172, 0.82); border-radius: 0 0 6px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skt-slot > small { display: flex; align-items: center; justify-content: center; gap: 3px; max-width: calc(var(--w) + 6px); height: 20px; padding: 0 5px; font-size: 12px; font-weight: 700; color: #34190a; background: rgba(243, 222, 172, 0.82); border-radius: 0 0 6px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .skt-slot > small .skt-flag { --z: 12px; }
 .skt-back { position: absolute; inset: 0; z-index: 5; background: url(/assets/skullking/cards/back.webp) center / cover; border-radius: inherit; }
 .skt-crown { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 10; opacity: 0; transition: transform 0.34s cubic-bezier(0.3, 1.4, 0.5, 1) 0.36s, opacity 0.2s 0.3s; pointer-events: none; }
@@ -218,7 +218,7 @@
 /* ---------- 特写 ---------- */
 .skt-cut { position: absolute; inset: 0; z-index: 26; display: grid; place-content: center; justify-items: center; pointer-events: none; background: rgba(1, 10, 14, 0.62); animation: skt-fade 0.2s; }
 @keyframes skt-fade { from { opacity: 0; } }
-.skt-cut .band { width: 100vw; max-width: 1500px; height: min(46vw, 330px); overflow: hidden; clip-path: polygon(0 9%, 100% 0, 100% 91%, 0 100%); animation: skt-band 0.3s cubic-bezier(0.2, 0.9, 0.2, 1); background: #04161c; }
+.skt-cut .band { width: 100vw; max-width: 1500px; height: clamp(230px, 46vw, 330px); overflow: hidden; clip-path: polygon(0 9%, 100% 0, 100% 91%, 0 100%); animation: skt-band 0.3s cubic-bezier(0.2, 0.9, 0.2, 1); background: #04161c; }
 @keyframes skt-band { from { clip-path: polygon(0 52%, 100% 46%, 100% 48%, 0 54%); } }
 .skt-cut .band i { display: block; height: 100%; margin: 0 auto; max-width: 920px; background: url(/assets/skullking/fx/mermaid-capture.webp) center / cover; animation: skt-push 1.9s cubic-bezier(0.1, 0.7, 0.4, 1) both; -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
 .skt-cut.king .band i { background: url(/assets/skullking/board/cover.webp) 50% 6% / cover; }
@@ -416,3 +416,4 @@
 .low .skt-menu.pop[hidden] { display: none; }
 .low .skt-menu.pop .skt-room { grid-column: 1 / -1; }
 .low .skt-menu.pop .skt-room > span { grid-template-columns: 1fr 1fr; }
+@media (max-width: 380px) { .skt-seats.n7 .skt-seat, .skt-seats.n8 .skt-seat { padding: 4px 3px !important; column-gap: 2px !important; } .skt-seats.n7 .who b, .skt-seats.n8 .who b { font-size: 11px; } }

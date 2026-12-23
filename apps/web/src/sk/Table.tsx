@@ -41,7 +41,7 @@ function fitHand(n: number, w: number, h: number, max: number) {
     const cols = Math.ceil(n / rows), gap = 5;
     for (const see of [1, 0.8, 0.62, 0.46]) {
       const cw = Math.min(max, (h / rows - 7) / 1.46, see === 1 ? (w - gap * (cols - 1)) / cols : w / (1 + see * (cols - 1)));
-      const g = cols > 1 ? Math.min(gap, (w - cols * cw) / (cols - 1)) : 0, seen = Math.min(1, (cw + g) / cw), score = cw * seen ** 1.2;
+      const g = cols > 1 ? Math.min(gap, (w - cols * cw) / (cols - 1)) : 0, seen = Math.min(1, (cw + g) / cw), score = cw * seen ** 1.2 * (rows > 1 ? 0.85 : 1); // 大不了多少就不分两排
       if (cw > 30 && score > best.score + 0.5) best = { w: cw, cols, gap: g, score };
     }
   }
@@ -192,7 +192,7 @@ export function Table({ room, v: latest }: { room: Room; v: SKView }) {
   const pad = low ? 0.05 : 0.065, long = fb.w / Math.max(1, fb.h) > 1.75;
   const frame = { w: Math.min(fb.w, fb.h * (long ? 3.1 : 1.5)), h: fb.h }, inner = { w: frame.w * (1 - pad * (long ? 1.3 : 2.1)), h: frame.h * (low ? 0.86 : 0.85) - (low ? 32 : wide || box.w > 600 ? 66 : 54) };
   const slots = v.phase === "PLAY" || v.phase === "ABILITY" ? v.order : [];
-  const sp = pack(Math.max(1, slots.length), inner.w, inner.h, 1.46, low ? 8 : 10, low ? 15 : 21, wide ? 176 : 150);
+  const sp = pack(Math.max(1, slots.length), inner.w, inner.h, 1.46, low ? 8 : 10, low ? 15 : 21, wide ? 176 : box.w > 600 ? 200 : 150);
   const cp = pack(v.cards + 1, inner.w - 8, Math.max(48, inner.h - (low ? 78 : 116)), 1, low ? 5 : 9, 0, 92);
 
   // ---------- 现在谁最大 ----------
@@ -204,7 +204,7 @@ export function Table({ room, v: latest }: { room: Room; v: SKView }) {
     if (!el) { c.style.opacity = "0"; return; }
     const x = el.offsetLeft + el.offsetWidth * 0.66, y = el.offsetTop; // 偏右，不挡左上角的数字
     if (c.style.opacity !== "1") c.style.transition = "none"; else c.style.transition = "";
-    c.style.transform = `translate(${x}px, ${y}px)`; void c.offsetWidth; c.style.transition = ""; c.style.opacity = "1";
+    c.style.transform = `translate(${x}px, ${y}px) scale(${Math.min(1, el.offsetWidth / 76)})`; void c.offsetWidth; c.style.transition = ""; c.style.opacity = "1";
   });
   useEffect(() => { if (best === null || v.trick.length < 2) return; const t = setTimeout(() => dir.chip(), 430); return () => clearTimeout(t); }, [best]);
   const beats = (id: number) => CARDS[id].kind === "tigress" ? resolveTrick([...v.trick, { seat: v.me, id, as: "pirate" }]).winner === v.me : resolveTrick([...v.trick, { seat: v.me, id }]).winner === v.me;
@@ -212,10 +212,12 @@ export function Table({ room, v: latest }: { room: Room; v: SKView }) {
   // ---------- 出牌：点两下、点「打出」、往上甩、拖到桌上，都行 ----------
   useEffect(() => { if (sel !== null && !v.hand.includes(sel)) setSel(null); if (leaving !== null && !v.hand.includes(leaving)) setLeaving(null); }, [v.hand]);
   useEffect(() => { if (v.phase === "BID") { setBid(null); setSel(null); } }, [v.round, v.phase === "BID"]);
+  /** 同一句提示连着点两次也要再弹一次 */
+  const warn = (m: string) => { room.setError(""); setTimeout(() => room.setError(m)); };
   const settle = (id: number) => { const el = root.current?.querySelector<HTMLElement>(`[data-testid="sk-hand"] [data-testid="sk-card-${id}"]`); if (el?.style.transform) { const t = el.style.transform; el.style.transform = ""; el.style.zIndex = ""; if (!reducedMotion()) el.animate([{ transform: t, zIndex: 30 }, { transform: "none", zIndex: 30 }], { duration: 280, easing: "cubic-bezier(.2,1.3,.4,1)" }); } };
   const play = async (id: number, as?: "pirate" | "escape") => {
     if (room.pending || !myTurn) return settle(id);
-    if (!v.legal.includes(id)) { settle(id); return room.setError(mustFollow(v.lead!)); }
+    if (!v.legal.includes(id)) { settle(id); return warn(mustFollow(v.lead!)); }
     if (CARDS[id].kind === "tigress" && !as) { setSel(id); return setTig(true); }
     setTig(false); setLeaving(id); skSound("pick");
     await room.act({ type: "PLAY", id, ...(as ? { as } : {}) });
@@ -244,11 +246,11 @@ export function Table({ room, v: latest }: { room: Room; v: SKView }) {
       if (!on) return;
       dragged.current = Date.now();
       const out = ev.type !== "pointercancel" && (ev.clientY < top - 14 || ev.clientY - y0 < -60);
-      if (out && live.current.myTurn) void live.current.play(id); else { if (out) room.setError("还没轮到你，先等等"); settle(id); }
+      if (out && live.current.myTurn) void live.current.play(id); else { if (out) warn("还没轮到你，先等等"); settle(id); }
     };
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
-  const tap = (id: number) => { if (Date.now() - dragged.current < 350) return; if (sel === id && myTurn) return void play(id); if (myTurn && !v.legal.includes(id)) room.setError(mustFollow(v.lead!)); skSound("pick"); setSel(id); };
+  const tap = (id: number) => { if (Date.now() - dragged.current < 350) return; if (sel === id && myTurn) return void play(id); if (myTurn && !v.legal.includes(id)) warn(mustFollow(v.lead!)); skSound("pick"); setSel(id); };
 
   // ---------- 挂机处理：点别人的牌子 ----------
   const seatInfo = (i: number) => s.players[i];
@@ -424,8 +426,8 @@ export function Table({ room, v: latest }: { room: Room; v: SKView }) {
             {plaque(v.me)}
             {sel !== null && inPlay ? (
               <div className="skt-pick">
-                <span><b>{cardName(sel)}</b>{verdict && <em className={verdict.includes("最大") || verdict.includes("可以") ? "win" : "lose"}>{verdict}</em>}{!side && !verdict && <small>{explain(sel)}</small>}</span>
-                {!side && <button className="sk-icon-btn" onClick={() => setPeek(sel)}>说明</button>}
+                <span><b>{CARDS[sel].kind === "pirate" ? PIRATE_NAME[CARDS[sel].pirate!].split("·")[0] : cardName(sel)}</b>{verdict && <em className={verdict.includes("最大") || verdict.includes("可以") ? "win" : "lose"}>{verdict}</em>}{!side && !verdict && <small>{explain(sel)}</small>}</span>
+                {!side && <button className="sk-icon-btn" aria-label="这张牌的说明" onClick={() => setPeek(sel)}>{box.w < 430 ? "？" : "说明"}</button>}
                 {myTurn && <button className={"sk-btn main tap" + (!room.pending ? " feel-can-act" : "")} disabled={room.pending || !v.legal.includes(sel)} onClick={() => play(sel)} data-testid="sk-play">{room.pending ? "提交中…" : "打出"}</button>}
               </div>
             ) : goal ? <div className={`sk-goal ${goal.kind}`} data-testid="sk-goal">{goal.text}</div> : <div className="sk-goal">{v.phase === "BID" ? "正好猜中才得分" : ""}</div>}

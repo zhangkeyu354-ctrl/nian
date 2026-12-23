@@ -51,12 +51,14 @@ export function useStage(latest: SKView, director: Director) {
   const commit = useCallback((s: Shown) => { cur.current = s; flushSync(() => setShown(s)); }, []);
   const run = useCallback(async () => {
     if (running.current) return;
-    running.current = true; setPlaying(true);
+    running.current = true;
     while (queue.current.length && alive.current) {
       const d = dir.current;
       if (!d.ready()) { d.reset(); const v = newest.current; queue.current = []; commit({ v, n: total(v), held: false }); break; }
       const next = queue.current.shift()!, old = cur.current.v;
-      d.rush(queue.current.length > 1);
+      // 只是有人下了注、断了线这类变化，没有东西要演：直接换上，别让面板闪一下
+      if (next.round === old.round && hiddenBids(old) === hiddenBids(next) && total(next) === cur.current.n && old.phase !== "FINISHED") { commit({ v: next, n: cur.current.n, held: false }); continue; }
+      setPlaying(true); d.rush(queue.current.length > 1);
       try {
         if (next.round !== old.round || (old.phase === "FINISHED" && next.phase === "BID") || total(next) < cur.current.n) {
           commit({ v: next, n: total(next), held: false }); await d.deal(next); continue;
