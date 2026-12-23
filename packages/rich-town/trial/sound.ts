@@ -85,7 +85,7 @@ export const brisk = (on: boolean) => { quick = on; };
 
 function boot() {
   const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!Ctor) return; try { (navigator as unknown as { audioSession?: { type: string } }).audioSession!.type = "ambient"; } catch { /* 老系统没有，不影响 */ }
-  ac = new Ctor(); wireUp(ac); setInterval(play, 120);
+  ac = new Ctor(); wireUp(ac); if (!sound.fx) fxBus.gain.value = 0; setInterval(play, 120);
 }
 /** 总线：音效和音乐分开调音量，最后过一道限幅，几个声音叠在一起也不会刺耳。 */
 function wireUp(a: BaseAudioContext) {
@@ -94,10 +94,17 @@ function wireUp(a: BaseAudioContext) {
   const ir = a.createBuffer(2, a.sampleRate * 0.9, a.sampleRate); for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length) ** 3.2; } const room = a.createConvolver(); room.buffer = ir; const wet = a.createGain(); wet.gain.value = 0.14; hall = room; room.connect(wet).connect(lim);
   fxBus = a.createGain(); fxBus.gain.value = 0.9; muBus = a.createGain(); muBus.gain.value = 0.34; for (const b of [fxBus, muBus]) { b.connect(lim); b.connect(hall); }
 }
-const wake = () => { if (!ac) boot(); else if (ac.state !== "running" && !document.hidden) void ac.resume().catch(() => {}); };
+let resting = false;
+/** 候场的时候不出声，开局再响。 */
+export function rest(on: boolean) { resting = on; if (!ac) return; if (on) void ac.suspend(); else if (!document.hidden) void ac.resume().catch(() => {}); }
+const wake = () => { if (resting) return; if (!ac) boot(); else if (ac.state !== "running" && !document.hidden) void ac.resume().catch(() => {}); };
 for (const e of ["pointerup", "touchend", "click", "keydown"]) addEventListener(e, wake, { capture: true, passive: true });
-document.addEventListener("visibilitychange", () => { if (!ac) return; if (document.hidden) void ac.suspend(); else void ac.resume().catch(() => {}); });
-export function setSound(k: "fx" | "music", on: boolean) { sound[k] = on; try { localStorage.setItem(KEY, JSON.stringify(sound)); } catch { /* 存不了就算了 */ } if (ac && k === "music") { muBus.gain.cancelScheduledValues(ac.currentTime); muBus.gain.setTargetAtTime(on ? 0.34 : 0, ac.currentTime, 0.08); nextAt = 0; } }
+document.addEventListener("visibilitychange", () => { if (!ac) return; if (document.hidden) void ac.suspend(); else if (!resting) void ac.resume().catch(() => {}); });
+export function setSound(k: "fx" | "music", on: boolean) { sound[k] = on; try { localStorage.setItem(KEY, JSON.stringify(sound)); } catch { /* 存不了就算了 */ } if (ac) { const g = (k === "music" ? muBus : fxBus).gain; g.cancelScheduledValues(ac.currentTime); g.setTargetAtTime(on ? (k === "music" ? 0.34 : 0.9) : 0, ac.currentTime, 0.04); if (k === "music") nextAt = 0; } onSound(); }
+let onSound = () => {}; export const watchSound = (f: () => void) => { onSound = f; f(); };
+let kept = { fx: true, music: true };
+/** 一下全关；再点一下，回到关之前的样子。 */
+export function muteAll() { const loud = sound.fx || sound.music; if (loud) kept = { ...sound }; setSound("fx", !loud && kept.fx); setSound("music", !loud && kept.music); }
 /** 检查用：把一种声音或一段音乐离线算出来，看有没有破音、响度齐不齐。 */
 export async function sample(k: Snd | "music", sec = 3) {
   const live: [AudioContext | null, GainNode, GainNode, AudioNode, AudioBuffer, number, number] = [ac, fxBus, muBus, hall, hiss, beat, nextAt], a = new OfflineAudioContext(1, 44100 * sec, 44100); ac = a as unknown as AudioContext; wireUp(a);
