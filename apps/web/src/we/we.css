@@ -166,6 +166,8 @@ span.we-me{padding:4px 12px}
 .we-feed li[data-kind=say]>div{background:none;grid-template-columns:auto 1fr;min-height:0;padding-block:2px;font-size:15px}
 .we-feed li[data-mine] b{color:var(--red)}
 .we-feed li[data-on]>button{box-shadow:inset 0 0 0 2px var(--red)}
+.we-feed u{color:var(--teal);text-underline-offset:3px}.we-feed span small{margin-left:6px;color:var(--mute);font-size:12px;white-space:nowrap}
+.we-app .we-ask[hidden]{display:none}
 .we-feed li:last-child{animation:we-rise .25s var(--out)}
 .we-feed .empty{margin:auto;padding:0 20px;text-align:center;color:var(--mute);font-size:15px}
 .we-dock{display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px 12px max(12px,env(safe-area-inset-bottom));background:#efdfb8}

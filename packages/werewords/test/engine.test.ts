@@ -151,6 +151,22 @@ describe("白天提问", () => {
     expect(() => go(s, "p0", { type: "ANSWER_VOICE", player: "p1", token: "bad" })).toThrow();
     expect(() => applyWe(s, "p1", { type: "SAY", text: "旧", match: 0 } as WeAction, 0, rngOf(1))).toThrow(/更新/);
   });
+  it("开口问的可以事后补记：空着的谁都能记，记好的只有提问人和记的人能改", () => {
+    const s = fresh(), note = (id: string, line: number, text: string) => go(s, id, { type: "NOTE", line, text });
+    go(s, "p0", { type: "ANSWER_VOICE", player: "p1", token: "no" });
+    const line = s.lines[0], stock = { ...s.stock };
+    expect(() => note("p0", line.n, "能吃吗")).toThrow(/村长/);
+    expect(() => note("p2", line.n, "  ")).toThrow(/问了什么/);
+    expect(() => note("p2", 999, "能吃吗")).toThrow(/没有/);
+    note("p2", line.n, " 能吃吗 "); expect(line).toMatchObject({ by: "p1", text: "能吃吗", noted: "p2", answer: "no" });
+    expect(() => note("p3", line.n, "乱写")).toThrow(/已经有人/);
+    note("p2", line.n, "能直接吃吗"); note("p1", line.n, "能生吃吗");
+    expect(line).toMatchObject({ text: "能生吃吗", noted: "p1" }); expect(() => note("p2", line.n, "乱写")).toThrow(/已经有人/);
+    go(s, "p0", { type: "ANSWER", line: line.n, token: "yes" }); expect(line).toMatchObject({ text: "能生吃吗", answer: "yes" });
+    expect(s.stock).toEqual(stock); expect(s.lines).toHaveLength(1);
+    go(s, "p1", { type: "ASK", text: "是动物吗" }); expect(() => note("p2", s.lines[1].n, "乱写")).toThrow(/打字/);
+    runOut(s); expect(() => note("p1", line.n, "晚了")).toThrow(/白天/);
+  });
   it("差远了和很接近各一次", () => {
     const s = fresh();
     go(s, "p0", { type: "FAR" }); expect(() => go(s, "p0", { type: "FAR" })).toThrow();

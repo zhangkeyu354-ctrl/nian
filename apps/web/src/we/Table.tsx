@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { onVoiceLevels } from "../voice/levels.ts";
 import { haptic, toast } from "../feel/index.ts";
-import { dayMs, WE_ROLE_NAMES, WE_ROLE_TEXT, WE_TABLE, WE_TOKEN_NAMES, type WeLine, type WeRole, type WeSnapshot, type WeToken } from "../../../../packages/werewords/src/protocol.ts";
+import { canNote, dayMs, WE_ROLE_NAMES, WE_ROLE_TEXT, WE_TABLE, WE_TOKEN_NAMES, type WeLine, type WeRole, type WeSnapshot, type WeToken } from "../../../../packages/werewords/src/protocol.ts";
 import { Hills, House, RoleArt, TableCard } from "./Art.tsx";
 import type { Net, WeInput } from "./net.ts";
 import { calm, Scene, type SceneKind } from "./Scenes.tsx";
@@ -193,16 +193,17 @@ function Night({ s, name, act, pick }: { s: WeSnapshot; name: Names; act: Act; p
   </section>;
 }
 
-function Feed({ s, name, fix, line }: { s: WeSnapshot; name: Names; fix?: (n: number) => void; line?: number | null }) {
+function Feed({ s, name, fix, note, line }: { s: WeSnapshot; name: Names; fix?: (n: number) => void; note?: (n: number) => void; line?: number | null }) {
   const box = useRef<HTMLOListElement>(null), stick = useRef(true), last = s.lines.at(-1)?.n;
   useEffect(() => { const el = box.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [last, s.lines.length]);
   const word = s.secret?.word ? plain(s.secret.word) : "";
   return <ol className="we-feed" ref={box} aria-label="提问记录" onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
-    {!s.lines.length && <li className="empty">{s.phase === "day" ? "还没人提问。先从大类问起：是活的吗？能吃吗？" : "大家还没说话"}</li>}
+    {!s.lines.length && <li className="empty">{s.phase === "day" ? "还没人提问。先从大类问起：是活的吗？能吃吗？开口问的，等村长答完可以在这里补上问了什么" : "大家还没说话"}</li>}
     {s.lines.map((l) => {
       const near = fix && !l.answer && word && l.kind === "ask" && plain(l.text).includes(word);
-      const body = <><b>{name(l.by)}</b><span>{l.text || "（开口问的）"}{near && <em>说到词了</em>}</span>{l.kind === "ask" && (l.answer ? <i className="we-chip" data-token={l.answer}>{WE_TOKEN_NAMES[l.answer]}{l.changed && "（改）"}</i> : <i className="we-chip wait">等村长</i>)}</>;
-      return <li key={l.n} data-kind={l.kind} data-mine={l.by === s.mySeat || undefined} data-on={l.n === line || undefined}>{fix && l.kind === "ask" ? <button type="button" onClick={() => fix(l.n)}>{body}</button> : <div>{body}</div>}</li>;
+      const jot = !!note && canNote(l, s.mySeat), tap = fix && l.kind === "ask" ? fix : jot ? note : null;
+      const body = <><b>{name(l.by)}</b><span>{l.text || (jot ? <u>点这里补上问了什么</u> : "（开口问的）")}{l.noted && l.noted !== l.by && <small>{name(l.noted)}记的</small>}{near && <em>说到词了</em>}</span>{l.kind === "ask" && (l.answer ? <i className="we-chip" data-token={l.answer}>{WE_TOKEN_NAMES[l.answer]}{l.changed && "（改）"}</i> : <i className="we-chip wait">等村长</i>)}</>;
+      return <li key={l.n} data-kind={l.kind} data-mine={l.by === s.mySeat || undefined} data-on={l.n === line || undefined}>{tap ? <button type="button" onClick={() => tap(l.n)}>{body}</button> : <div>{body}</div>}</li>;
     })}
   </ol>;
 }
@@ -211,7 +212,10 @@ function Stock({ s }: { s: WeSnapshot }) {
 }
 
 function Day({ s, name, act, mayor, seated, queue, pick, line, setLine, clear }: { s: WeSnapshot; name: Names; act: Act; mayor: boolean; seated: boolean; queue: WeLine[]; pick: string | null; line: number | null; setLine: (n: number) => void; clear: () => void }) {
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState(false), [note, setNote] = useState<number | null>(null);
+  const noting = !mayor && seated ? s.lines.find((l) => l.n === note && canNote(l, s.mySeat)) ?? null : null;
+  // 写到一半别人先记好了：收起来，说一声
+  useEffect(() => { if (note !== null && !noting) { setNote(null); toast("已经有人记好了", "info", 1600); } }, [note, noting]);
   const fixed = s.lines.find((l) => l.n === line) ?? null, target = fixed ?? (pick ? null : queue[0] ?? null);
   const who = target?.by ?? pick;
   useEffect(() => setSure(false), [target?.n, pick]);
@@ -223,7 +227,7 @@ function Day({ s, name, act, mayor, seated, queue, pick, line, setLine, clear }:
   };
   const used = (t: "yesno" | "maybe" | "close") => s.stock[t] <= 0;
   return <>
-    <Feed s={s} name={name} fix={mayor ? setLine : undefined} line={target?.n} />
+    <Feed s={s} name={name} fix={mayor ? setLine : undefined} note={!mayor && seated ? setNote : undefined} line={mayor ? target?.n : note} />
     <footer className="we-dock">
       {s.mask && <p className="we-mask" data-testid="we-mask" aria-label={`${s.mask.length} 个字：${s.mask.map((c) => c ?? "空").join("、")}`}>{s.mask.map((c, i) => c === " " ? <span key={i} /> : <b key={i} data-open={c ? "" : undefined}>{c}</b>)}</p>}
       <Stock s={s} />
@@ -238,16 +242,29 @@ function Day({ s, name, act, mayor, seated, queue, pick, line, setLine, clear }:
             <Btn data-token="far" off={s.farUsed && "「差远了」只能用一次"} onTap={() => act({ type: "FAR" })}>差远了</Btn>
             <Btn data-token="correct" off={!who && "先点猜中的那家"} houses={!who} onTap={() => give("correct")}>猜中了</Btn>
           </div>}
-      </div> : seated ? <Ask s={s} act={act} mine={queue.find((l) => l.by === s.mySeat) ?? null} /> : <p className="we-muted">你在旁观，下一局再加入</p>}
+      </div> : seated ? <>{noting && <Note key={noting.n} line={noting} who={noting.by === s.mySeat ? "你" : name(noting.by)} act={act} onClose={() => setNote(null)} />}<Ask s={s} act={act} mine={queue.find((l) => l.by === s.mySeat) ?? null} hidden={!!noting} onNote={setNote} /></> : <p className="we-muted">你在旁观，下一局再加入</p>}
     </footer>
   </>;
 }
-function Ask({ s, act, mine }: { s: WeSnapshot; act: Act; mine: WeLine | null }) {
+/** 补记开口问的问题：不占提问的位置，写到一半的提问也还在 */
+function Note({ line, who, act, onClose }: { line: WeLine; who: string; act: Act; onClose: () => void }) {
+  const [text, setText] = useState(line.text);
+  const save = async () => { const t = text.trim(); if (t && await act({ type: "NOTE", line: line.n, text: t })) { cue("on"); onClose(); } };
+  return <form className="we-ask" data-testid="we-note" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <p className="we-pending"><span>{who}开口问的，村长答 <i className="we-chip" data-token={line.answer!}>{WE_TOKEN_NAMES[line.answer!]}</i></span></p>
+    <input data-testid="we-note-input" autoFocus value={text} maxLength={40} enterKeyHint="done" aria-label="问了什么" placeholder="问了什么？几个字就行" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault(); }} />
+    <div className="we-actions two"><Btn className="we-btn" onTap={onClose}>先不记</Btn><Btn className="we-btn main" data-testid="we-note-save" off={!text.trim() && "先写问了什么"} onTap={save}>记下来</Btn></div>
+  </form>;
+}
+function Ask({ s, act, mine, hidden, onNote }: { s: WeSnapshot; act: Act; mine: WeLine | null; hidden: boolean; onNote: (n: number) => void }) {
   const [text, setText] = useState("");
   const [quick, setQuick] = useState(false), whisper = as(s) === "whisperer", asked = s.lines.filter((l) => l.kind === "ask" && l.by === s.mySeat && l.answer).length;
   const send = async (type: "ASK" | "SAY") => { const t = text.trim(); if (t && await act({ type, text: t })) setText(""); };
-  return <form className="we-ask" onSubmit={(e: FormEvent) => { e.preventDefault(); void send(mine ? "SAY" : "ASK"); }}>
+  // 自己刚开口问的还空着：提醒一下；再问过三个问题就不提了，记录里还能点
+  const blank = mine ? undefined : s.lines.filter((l) => l.kind === "ask").slice(-3).findLast((l) => l.by === s.mySeat && l.answer && !l.text);
+  return <form className="we-ask" hidden={hidden} onSubmit={(e: FormEvent) => { e.preventDefault(); void send(mine ? "SAY" : "ASK"); }}>
     {mine && <p className="we-pending"><span>等村长回答：{mine.text}</span><Btn className="we-btn small" onTap={() => act({ type: "UNASK" })}>撤回</Btn></p>}
+    {blank && <p className="we-pending" data-testid="we-blank"><span>你刚才开口问的，村长答 <i className="we-chip" data-token={blank.answer!}>{WE_TOKEN_NAMES[blank.answer!]}</i></span><Btn className="we-btn small" onTap={() => onNote(blank.n)}>记一下</Btn></p>}
     {whisper && <p className="we-status">{asked ? "你已经问过一次，再问你个人就输了" : "你是低语者，只能问一次"}</p>}
     {quick && <Quick words={DAY_WORDS} onSay={async (text) => { if (await act({ type: "SAY", text })) setQuick(false); }} />}
     <div className="we-inline"><input data-testid="we-input" value={text} maxLength={40} enterKeyHint="send" aria-label="提问或说话" placeholder={mine ? "先和大家聊聊" : "它能吃吗？ / 是冰箱吗？"} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault(); }} /><button type="button" className="we-btn small" aria-expanded={quick} data-testid="we-quick" onClick={() => setQuick(!quick)}>短语</button></div>
