@@ -140,6 +140,25 @@ describe("买单", () => {
     expect(t.bill).toMatchObject({ payer: 2, reward: true, forced: false });
     expect(() => reduceLC(t, { type: "CALL", actor: 1, seen: 60 })).toThrow("已经有人");
   });
+  it("只能自己回合买单：别人的回合抢不了，轮到自己且牌数够才行；没牌可出照样必须买", () => {
+    const rules = { short: false, blind: false, ownTurn: true };
+    let s = game([[veg(10), veg(90)], [veg(20), veg(90)], [veg(30), veg(90)]], { rules });
+    expect(() => reduceLC(s, { type: "CALL", actor: 0 })).toThrow("牌还不够");
+    s = play(s, 0, s.players[0].hand[0]);
+    s = play(s, 1, s.players[1].hand[0]);
+    s = play(s, 2, s.players[2].hand[0]);
+    expect(s.turn).toBe(0);
+    expect([0, 1, 2].map((i) => callState(s, i, s.players[i].hand))).toEqual(["grab", "no", "no"]);
+    expect(callState(viewForLC(s, 1), 1, s.players[1].hand)).toBe("no");
+    expect(() => reduceLC(s, { type: "CALL", actor: 1 })).toThrow("自己回合");
+    expect(botGrab(s, 1, 0)).toBeNull();
+    const paid = reduceLC(s, { type: "CALL", actor: 0 });
+    expect(paid.bill).toMatchObject({ payer: 0, reward: true, forced: false, base: 60 });
+    // 牌数没够，但轮到自己一张都出不了：照样必须买
+    const top = veg(50), stuck = play(game([[top], [veg(10)], [veg(90)]], { rules }), 0, top);
+    expect(callState(stuck, 1, stuck.players[1].hand)).toBe("forced");
+    expect(reduceLC(stuck, { type: "CALL", actor: 1 }).bill).toMatchObject({ payer: 1, reward: false, forced: true });
+  });
   it("小费按最便宜的菜算，能连加；买单人和厕所里的人不能加", () => {
     let s = threePlayed([[card("tip"), card("tip")], [card("tip")], [card("tip")]]);
     s.players[1].wc = true;
@@ -230,7 +249,7 @@ describe("买单", () => {
 describe("隐私和整局", () => {
   it("别人的手牌、谁有小费都不下发；盲账单藏总价", () => {
     let s = threePlayed([[card("tip")], [], []]);
-    const v = viewForLC({ ...s, rules: { short: false, blind: true } }, 1);
+    const v = viewForLC({ ...s, rules: { short: false, blind: true, ownTurn: false } }, 1);
     expect(v.total).toBeNull();
     expect(v.table.placed).toHaveLength(1);
     s = reduceLC(s, { type: "CALL", actor: 2 });
@@ -247,7 +266,7 @@ describe("隐私和整局", () => {
   });
   it("3 到 8 人机器人都能打完，100 张牌一张不多一张不少，重放结果一致", () => {
     for (let n = 3; n <= 8; n++) for (let g = 0; g < 4; g++) {
-      const names = Array.from({ length: n }, (_, i) => "人" + i), opts = { seed: g * 97 + n, start: g % n, rules: { short: g === 3, blind: g === 2 } };
+      const names = Array.from({ length: n }, (_, i) => "人" + i), opts = { seed: g * 97 + n, start: g % n, rules: { short: g === 3, blind: g === 2, ownTurn: g === 1 } };
       let s = createLC(names, opts), steps = 0;
       const cmds: Command[] = [];
       while (s.phase !== "FINISHED") {

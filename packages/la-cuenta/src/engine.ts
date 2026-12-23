@@ -6,10 +6,13 @@ export const HAND_BASE = 5;
 export const HAND_MAX = 10;
 export const startMoney = (players: number, short = false): number => (600 + players * 100) / (short ? 2 : 1);
 
-/** short 短局：开局钱减半；blind 盲账单：桌上不显示总价，也看不到压在下面的菜（两项都是本站自创，默认关） */
-export interface LCRules { short: boolean; blind: boolean }
-export const DEFAULT_RULES: LCRules = { short: false, blind: false };
-export const normalizeRules = (r: Partial<LCRules>): LCRules => ({ short: !!r.short, blind: !!r.blind });
+/**
+ * short 短局：开局钱减半；blind 盲账单：桌上不显示总价，也看不到压在下面的菜（两项都是本站自创，默认关）。
+ * ownTurn：只能在自己回合买单；关着时照规则书，牌数够了谁都能随时抢
+ */
+export interface LCRules { short: boolean; blind: boolean; ownTurn: boolean }
+export const DEFAULT_RULES: LCRules = { short: false, blind: false, ownTurn: false };
+export const normalizeRules = (r: Partial<LCRules>): LCRules => ({ short: !!r.short, blind: !!r.blind, ownTurn: !!r.ownTurn });
 
 /** 桌上的一张牌；x 是升级后的倍数（1、2、4…） */
 export interface Placed { card: Card; x: number; by: number; ups: Card[]; cat?: Cat }
@@ -206,11 +209,12 @@ function advance(s: LCState) {
   } while (s.players[s.turn].birthday && !playable(s.table, s.players[s.turn].hand).length);
 }
 
-/** 牌数够了，任何在座的人都能喊；不够时只有轮到你又没牌可出才行 */
-export function callState(s: Pick<LCState, "phase" | "turn" | "table"> & { players: { wc: boolean; birthday: boolean }[] }, seat: number, hand: Card[]): "no" | "grab" | "forced" {
+/** 牌数够了，任何在座的人都能喊（ownTurn 时只有轮到的人能喊）；不够时只有轮到你又没牌可出才行 */
+export function callState(s: Pick<LCState, "phase" | "turn" | "table" | "rules"> & { players: { wc: boolean; birthday: boolean }[] }, seat: number, hand: Card[]): "no" | "grab" | "forced" {
   const p = s.players[seat];
   if (s.phase !== "TURN" || !p || p.wc || p.birthday) return "no";
   if (s.turn === seat && !playable(s.table, hand).length) return "forced";
+  if (s.rules.ownTurn && s.turn !== seat) return "no";
   return s.table.count >= s.players.length ? "grab" : "no";
 }
 export const canTip = (s: { bill: { payer: number; tipEach: number } | null; players: { wc: boolean }[] }, seat: number) =>
@@ -265,7 +269,7 @@ function call(s: LCState, actor: number, seen?: number) {
   const p = s.players[actor];
   if (s.phase !== "TURN") bad("已经有人买单了");
   const how = callState(s, actor, p.hand);
-  if (how === "no") bad(p.wc ? "你在厕所里，买不了单" : p.birthday ? "你今天过生日，不用买单" : "桌上的牌还不够，不能抢着买单");
+  if (how === "no") bad(p.wc ? "你在厕所里，买不了单" : p.birthday ? "你今天过生日，不用买单" : s.rules.ownTurn && s.turn !== actor ? "这桌只能在自己回合买单" : "桌上的牌还不够，不能主动买单");
   const total = tableTotal(s.table);
   if (seen !== undefined && !s.rules.blind && seen !== Math.max(0, total)) bad("价格变了，看清楚再点一次");
   s.bill = {

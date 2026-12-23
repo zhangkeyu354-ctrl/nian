@@ -171,7 +171,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [caLaunchError, setCaLaunchError] = useState("");
   const [hmSettings, setHmSettings] = useState<HmConfig>(HM_DEFAULT_CONFIG);
   const [hmLaunchError, setHmLaunchError] = useState("");
-  const [lcRules, setLcRules] = useState({ short: false, blind: false });
+  const [lcRules, setLcRules] = useState({ short: false, blind: false, ownTurn: false });
   const [azValue, setAzValue] = useState<AzSettings>(AZ_DEFAULT), [azLaunchError, setAzLaunchError] = useState("");
   const changeHmSettings = (patch: Partial<HmConfig>) => {
     setHmSettings(current => ({ ...current, ...patch }));
@@ -645,7 +645,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const closeVoice = () => { if (voiceClosing) return; setVoiceClosing(true); window.setTimeout(() => { setVoiceOpen(false); setVoiceClosing(false); }, 220); };
   const selectGame = (game: GameInfo) => {
     if (game.game === "ca") { setCaSettings(CA_DEFAULT_CONFIG); setCaLaunchError(""); }
-    if (game.game === "lc") setLcRules({ short: false, blind: false });
+    if (game.game === "lc") setLcRules({ short: false, blind: false, ownTurn: false });
     if (game.game === "az") { setAzValue(AZ_DEFAULT); setAzLaunchError(""); }
     if (game.game === "hm") { setHmSettings(HM_DEFAULT_CONFIG); setHmLaunchError(""); }
     setSelected(game.game); setAddBots(canFillWithBots(game,onlineCount)); void request("party:looking", { code, token, game: game.game });

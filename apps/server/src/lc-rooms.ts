@@ -154,7 +154,7 @@ export class LCRoom {
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
     } else if (t === "SET_RULES") {
       const r = action.rules ?? {};
-      for (const k of ["short", "blind"] as const) if (r[k] !== undefined && typeof r[k] !== "boolean") fail("BAD_ACTION");
+      for (const k of ["short", "blind", "ownTurn"] as const) if (r[k] !== undefined && typeof r[k] !== "boolean") fail("BAD_ACTION");
       this.file.rules = normalizeRules({ ...this.file.rules, ...r });
     } else if (t === "START") {
       const n = this.file.players.length;
