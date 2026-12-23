@@ -34,19 +34,19 @@ describe("农场主房间", () => {
   it("入门玩法不发手牌", () => { const { room } = offline(["甲", "乙"], 0, { family: true, draft: 7 }), v = room.snapshot(room.file.players[0]).view!; expect(v.phase).toBe("playing"); expect(v.players.every(p => !p.minorHand.length && !p.occupationHand.length)).toBe(true); });
   it("断线 45 秒后代打，回来就停；重启后接着玩", () => {
     const f = offline(["甲", "乙"]), { room } = f, first = f.ids.indexOf(room.snapshot().players[0].id), id = f.ids[first];
-    room.tick(); room.connections.delete(id); room.tick(); expect(room.snapshot().wait).toMatchObject({ seat: 0 }); f.pass(AG_OFFLINE_MS - 1000); expect(room.tick()).toBe(false); f.pass(2000); expect(room.tick()).toBe(true); expect(room.snapshot().players[0].auto).toBe(true);
-    f.pass(5000); room.tick(); room.flush(); const round = room.snapshot().view!.log[0].n, again = new AgRooms(f.dir, f.clock).get(room.code)!;
+    room.tick(AG_BOT_MS, true); room.connections.delete(id); room.tick(AG_BOT_MS, true); expect(room.snapshot().wait).toMatchObject({ seat: 0 }); f.pass(AG_OFFLINE_MS - 1000); expect(room.tick(AG_BOT_MS, true)).toBe(false); f.pass(2000); expect(room.tick(AG_BOT_MS, true)).toBe(true); expect(room.snapshot().players[0].auto).toBe(true);
+    f.pass(5000); room.tick(AG_BOT_MS, true); room.flush(); const round = room.snapshot().view!.log[0].n, again = new AgRooms(f.dir, f.clock).get(room.code)!;
     expect(again.file.version).toBeGreaterThan(room.file.version); expect(again.snapshot(again.file.players[0]).view!.log[0].n).toBe(round);
   });
   it("在线但三分钟没动，同桌可以请电脑代走", () => {
-    const f = offline(["甲", "乙"]), { room } = f, order = room.snapshot().players.map(p => p.id); room.tick();
+    const f = offline(["甲", "乙"]), { room } = f, order = room.snapshot().players.map(p => p.id); room.tick(AG_BOT_MS, true);
     expect(() => room.command(order[1], { t: "TAKEOVER", target: order[0] }, true)).toThrow("等一会儿"); f.pass(AG_SLOW_MS + 1); expect(room.snapshot().slow).toEqual([0]);
-    room.command(order[1], { t: "TAKEOVER", target: order[0] }, true); for (let i = 0; i < 40 && room.snapshot().view!.actor === 0; i++) { f.pass(AG_BOT_MS + 1); room.tick(); }
+    room.command(order[1], { t: "TAKEOVER", target: order[0] }, true); for (let i = 0; i < 40 && room.snapshot().view!.actor === 0; i++) { f.pass(AG_BOT_MS + 1); room.tick(AG_BOT_MS, true); }
     expect(room.snapshot().view!.actor).toBe(1); expect(room.snapshot().players[0].auto).toBeUndefined();
   });
   it("打完整局后给出按座位的名次", () => {
     const f = offline(["甲"], 1), { room } = f; room.file.players[0].bot = true; room.humansHere = () => true;
-    for (let i = 0; i < 3000 && room.phase !== "over"; i++) { f.pass(AG_BOT_MS + 1); room.tick(); }
+    for (let i = 0; i < 3000 && room.phase !== "over"; i++) { f.pass(AG_BOT_MS + 1); room.tick(AG_BOT_MS, true); }
     const end = agricolaParty(f.store).result(room.code)!; expect(end.finished).toBe(true); expect([...end.ranking].sort()).toEqual([0, 1]);
     const v = room.snapshot().view!, best = v.scores!.reduce((a, b) => b.total > a.total ? b : a); expect(room.file.players[end.ranking[0]].name).toBe(best.playerName);
     expect(new AgRooms(f.dir, f.clock).get(room.code)!.phase).toBe("over");

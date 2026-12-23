@@ -84,7 +84,21 @@ const assertSafeCanceledEventPayload: (event: unknown) => asserts event is GameE
   }
 }
 
+// 本站改动：封存过的包不会再改，校验过一次就记住。原来每一步都把整局的包重验一遍，越往后越慢。
+const verifiedPackets = new WeakSet<object>()
 const isPersistedPublicEventArchivePacket = (
+  value: unknown,
+  seenPacketSeqs?: ReadonlySet<number>,
+): value is PublicEventArchivePacket => {
+  if (typeof value === 'object' && value !== null && verifiedPackets.has(value)) {
+    return !seenPacketSeqs?.has((value as PublicEventArchivePacket).packetSeq)
+  }
+  if (!checkPersistedPublicEventArchivePacket(value, seenPacketSeqs)) return false
+  verifiedPackets.add(value)
+  return true
+}
+
+const checkPersistedPublicEventArchivePacket = (
   value: unknown,
   seenPacketSeqs?: ReadonlySet<number>,
 ): value is PublicEventArchivePacket => {

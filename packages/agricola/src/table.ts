@@ -1,6 +1,6 @@
 import { buildSyncPayload, GameCore, rehydrateState, serializeSessionSnapshot, draftSeatProgress, type Response, type SetupOptions } from "../engine/index.mjs";
 import type { AgView, LogLine, Space } from "./protocol.ts";
-import { botStep, play, type Step } from "./bot.ts";
+import { botStep, play, ponder, type Step } from "./bot.ts";
 
 /** 一局农场主：开局、走一步、代走、存盘、按座位给出画面。规则全部由 Open Agricola 判定。 */
 export class AgTable {
@@ -30,9 +30,12 @@ export class AgTable {
     if (!r.ok) throw Error(r.error ?? "这一步走不了");
     return r;
   }
-  auto(seat: number) {
+  /** 电脑先想一会儿；一次最多占 ms 毫秒，返回想好了没有。 */
+  ponder(seat: number, ms: number) { return ponder(this.core, seat, ms); }
+  /** quick：不想，凭经验走一步。 */
+  auto(seat: number, quick = false) {
     const s = this.core.state, key = s.round + "/" + s.currentPlayerIndex; if (key !== this.turn) { this.turn = key; this.tried.clear(); }
-    const done = botStep(this.core, seat, this.tried) ?? (this.tried.clear(), botStep(this.core, seat, this.tried)); if (done) this.last = done.response;
+    const done = botStep(this.core, seat, this.tried, quick) ?? (this.tried.clear(), botStep(this.core, seat, this.tried, true)); if (done) this.last = done.response;
     return done?.step ?? null;
   }
   /** 围栏还没定下来时先报价。 */

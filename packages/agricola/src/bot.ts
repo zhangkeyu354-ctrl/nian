@@ -160,9 +160,81 @@ export function* ideas(core: GameCore, i: Interaction, seat: number): Generator<
   if (i.allowedCommands.includes("undoAction")) yield { t: "undo", whole: true };
 }
 
+const step = (n: number, marks: number[]) => n >= marks[3] ? 4 : n >= marks[2] ? 3 : n >= marks[1] ? 2 : n >= marks[0] ? 1 : -1;
+/** 这家农场现在值多少分：已有的分，加上材料、人口、炉子以后能换来的分。只看公开的东西和自己的牌。 */
+export function value(p: PlayerState, round: number): number {
+  const left = 14 - round, r = p.resources, next = HARVESTS.find(h => h >= round) ?? 14, heads = people(p), rooms = p.roomTiles.length, early = left / 14;
+  const inField = (k: string) => p.fields.reduce((n, f) => n + f.stacks.reduce((m, x) => m + (x.kind === k ? x.remaining : 0), 0), 0), grain = r.grain + inField("grain"), veg = r.vegetable + inField("vegetable"), sown = p.fields.filter(f => f.stacks.some(x => x.remaining > 0)).length;
+  const cook = p.improvements.some(i => /CookingHearth/.test(i)) ? 2 : p.improvements.some(i => /Fireplace/.test(i)) ? 1 : 0, oven = p.improvements.some(i => /Oven/.test(i));
+  let v = step(p.fields.length, [2, 3, 4, 5]) + step(p.pastures.length, [1, 2, 3, 4]) + step(grain, [1, 4, 6, 8]) + step(veg, [1, 2, 3, 4]) + step(r.sheep, [1, 4, 6, 8]) + step(r.boar, [1, 3, 5, 7]) + step(r.cattle, [1, 2, 4, 6]);
+  const pens = new Set(p.pastures.flatMap(q => q.tiles.map(t => t.row * 5 + t.col))), used = new Set([...p.fields, ...p.roomTiles, ...p.stableTiles].map(t => t.row * 5 + t.col)); for (const k of pens) used.add(k);
+  v += used.size - 15 + p.stableTiles.filter(t => pens.has(t.row * 5 + t.col)).length + rooms * (p.houseType === "stone" ? 2 : p.houseType === "clay" ? 1 : 0) - r.begging * 3;
+  for (const c of [...p.improvements, ...p.minorPlayed]) v += cardVp(c);
+  // 每口人本身 3 分，剩下每轮还能多干一份活
+  v += heads * 3 + (heads - 2) * left * 1.5 + Math.min(Math.max(0, rooms - heads), 1 + (left > 6 ? 1 : 0)) * Math.min(5, left * 0.7);
+  v += p.pastures.reduce((n, q) => n + Math.min(3, q.tiles.length) * 0.5, 0) + (p.fields.length ? Math.min(5, p.fields.length) * 0.5 * early * 2 : 0) + sown * 0.6 * early;
+  if (left) {
+    v += cook * 2.2 * Math.min(1, left / 5) + (cook ? 2.5 * Math.min(1, left / 4) : 0) + (oven && grain ? 1.5 * early * 2 : 0) + Math.min(6, p.occupationPlayed.length) * 0.9 * early * 1.6 + p.minorPlayed.length * 0.5 * early;
+    const cap = (n: number, most: number, each: number) => Math.min(n, most) * each + Math.max(0, n - most) * each * 0.2, late = Math.min(1, left / 4);
+    v += late * (cap(r.wood, 12, 0.42) + cap(r.clay, 8, 0.36) + cap(r.reed, 4, 0.75) + cap(r.stone, 6, 0.6));
+    // 凑得出一间房，就快能添人了
+    if (rooms <= 4 && rooms <= heads) v += late * 1.6 * Math.min(1, (Math.min(5, r[p.houseType]) / 5 + Math.min(2, r.reed) / 2) / 2);
+    for (const [k, each] of [["sheep", 0.35], ["boar", 0.45], ["cattle", 0.55]] as const) if (r[k] >= 2) v += each * Math.min(3, left * 0.4);
+  }
+  // 粮食：到下次收获前还差多少。离得越近越要命
+  const reap = p.fields.reduce((n, f) => n + (f.stacks.length ? 1 : 0), 0), meat = cook ? r.sheep * 2 + r.boar * (cook + 1) + r.cattle * (cook + 2) : 0, spare = r.grain * (oven || cook ? 1.6 : 1) + r.vegetable * (cook ? 2 : 1), need = heads * 2, have = r.food + Math.min(need, spare * 0.8 + meat * 0.8 + reap * 0.7), near = next - round;
+  v -= Math.max(0, need - have) * (near === 0 ? 2.8 : near === 1 ? 1.5 : near === 2 ? 1 : 0.75); v += Math.min(Math.max(0, r.food - need), 8) * (left > 1 ? 0.35 : 0) + Math.min(r.food, need) * 0.3;
+  return v;
+}
+const VP: Record<string, number> = { Well: 4, ClayOven: 2, StoneOven: 3, Joinery: 2, Pottery: 2, Basket: 2, Fireplace: 1, CookingHearth: 1 };
+const cardVp = (id: string) => VP[id.replace(/^Major_/, "").replace(/\d+$/, "")] ?? (id.startsWith("Major_") ? 2 : 0.6);
+
+/** 最多试走这么多遍。 */
+const TRIES = 14;
+/** 把几种去处各走一遍，看走完农场值多少，再退回来挑最好的。每走完一遍停一下，让服务器先做别的事；停的时候局面已经退回原样。 */
+function* think(core: GameCore, seat: number): Generator<undefined, Step[] | null> {
+  const s = core.state, me = () => core.state.players[seat], round = s.round;
+  const list = core.getAvailableActions(seat).map(a => ({ id: a.spaceId, n: rate(core, me(), a.spaceId) })).sort((a, b) => b.n - a.n); if (list.length < 2) return null;
+  let best: { steps: Step[]; v: number } | null = null, tries = 0;
+  const back = (i: Interaction) => { for (let n = 0; n < 40; n++) { if (i.stateId === "idle") return true; const whole = i.allowedCommands.includes("undoAction"); if (!whole && !i.allowedCommands.includes("undoStep")) return false; const r = whole ? core.undoAction() : core.undoStep(); if (!r.ok) return false; i = r.interaction; } return false; };
+  for (const { id } of list) {
+    let width = 1;
+    for (let turn = 0; turn < width && turn < 5; turn++) {
+      if (tries++ >= TRIES && best) return best.steps;
+      const steps: Step[] = [{ t: "space", id }], first = core.takeAction(seat, id); if (!first.ok) break;
+      let forked = false, n = 0, i = first.interaction;
+      while (i.stateId === "wait" && i.playerIndex === seat && i.request?.kind !== "confirm-next-player" && i.request?.kind !== "confirm-player-switch" && n++ < 24) {
+        let skip = 0; if (i.request?.kind === "choice" && !forked) { const m = (i.request.options ?? []).filter(o => !o.disabled).length; if (m > 1) { forked = true; width = Math.max(width, m); skip = turn; } }
+        let done: Step | null = null; for (const x of ideas(core, i, seat)) { if (x.t === "undo") break; if (skip-- > 0) continue; try { const r = play(core, seat, x); if (r.ok) { done = x; i = r.interaction; break; } } catch { /* 换下一种 */ } }
+        if (!done) break; steps.push(done);
+      }
+      // 换到别人或进了下一轮就退不回来了：只有停在「结束回合」的才算数
+      const v = value(me(), round) + (id === "meeting-place" && !s.players[seat].startPlayer ? 0.8 : 0);
+      if (i.stateId === "wait" && i.request?.kind === "confirm-next-player" && (!best || v > best.v)) best = { steps, v };
+      if (!back(i)) return null; yield;
+    }
+  }
+  return best && best.steps;
+}
+
+/** 想好的一串步子，一步一步拿出来走；还没想完的，记着想到哪了。 */
+const plans = new WeakMap<GameCore, { seat: number; key: string; steps: Step[] | null; run?: ReturnType<typeof think> }>();
+/** 替电脑想这一回合怎么走，最多想 ms 毫秒。返回想好了没有。 */
+export function ponder(core: GameCore, seat: number, ms = Infinity): boolean {
+  // 一个人玩没有「结束回合」这一步，走了就算数，不能试走
+  const i = core.getState().interaction; if (core.state.players.length < 2 || i.stateId !== "idle" || core.state.phase !== "playing") return true;
+  const key = core.state.round + "/" + (core.state.log as unknown[]).length + "/" + seat; let plan = plans.get(core);
+  if (plan?.key !== key) plans.set(core, plan = { seat, key, steps: null, run: think(core, seat) });
+  const stop = performance.now() + ms; while (plan.run) { const x = plan.run.next(); if (x.done) { plan.steps = x.value; plan.run = undefined; } else if (performance.now() > stop) return false; }
+  return true;
+}
+
 /** 替这个座位走一步。tried 记着这一回合试过的走法：走进死路退回来以后，不再走同一条。 */
-export function botStep(core: GameCore, seat: number, tried: Set<string> = new Set()): { step: Step; response: Response } | null {
+export function botStep(core: GameCore, seat: number, tried: Set<string> = new Set(), quick = false): { step: Step; response: Response } | null {
   const i = core.getState().interaction, at = (i.requestKey ?? i.stateId) + "|";
+  if (!quick && !tried.size) ponder(core, seat);
+  const plan = plans.get(core);
+  if (plan?.seat === seat && plan.steps?.length) { const next = plan.steps.shift()!; try { const response = play(core, seat, next); if (response.ok) { tried.add(at + JSON.stringify(next)); return { step: next, response }; } } catch { /* 照计划走不通，改走一步看一步 */ } plan.steps = null; }
   for (const step of ideas(core, i, seat)) {
     const key = at + JSON.stringify(step); if (step.t !== "undo" && tried.has(key)) continue;
     let response: Response; try { response = play(core, seat, step); } catch { continue; }

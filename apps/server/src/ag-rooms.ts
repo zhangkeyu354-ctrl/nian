@@ -10,6 +10,8 @@ import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 
 /** 电脑每一步之间停一下，让真人看清它做了什么。 */
 export const AG_BOT_MS = 520;
+/** 电脑每次最多想这么久。 */
+const AG_THINK_MS = 70;
 /** 断线满这么久、且还有真人在桌上，才由电脑代打；回来就停。 */
 export const AG_OFFLINE_MS = 45_000;
 /** 在线但很久没动，同桌可以请电脑代走这一回合。 */
@@ -180,16 +182,17 @@ export class AgRoom {
   }
   private auto(i: number) { const p = this.seatAt(i); return !!p.bot || this.takeover.has(p.id) || !this.live(p) && this.now() - (this.away.get(p.id) ?? this.now()) >= AG_OFFLINE_MS; }
   /** 定时推进：电脑和断线代打；顺手存盘，没人时放下牌局。返回画面有没有变。 */
-  tick(think = AG_BOT_MS) {
+  tick(think = AG_BOT_MS, quick = false) {
     this.trackAway();
     if (this.dirty && this.now() - this.dirty >= SAVE_MS) this.flush();
     if (this.connections.size) this.quiet = 0; else if (this.table) { this.quiet ||= this.now(); if (this.now() - this.quiet > UNLOAD_MS) { this.flush(); this.table.core.dispose(); this.table = null; this.quiet = 0; } }
     if (this.phase !== "play" || !this.humansHere()) { this.since = { key: "", at: 0 }; return false; }
-    const t = this.game(); if (!t || this.now() - this.idleSince() < think) return false;
-    const i = t.waiting().find(x => this.auto(x)); if (i === undefined) return false;
+    const t = this.game(), i = t?.waiting().find(x => this.auto(x)); if (!t || i === undefined) return false;
     const key = this.file.match + ":" + this.file.version; if (this.stuck === key) return false;
+    // 电脑分几次想，每次只占一小会儿，不耽误别的房间
+    if (!quick && !t.ponder(i, AG_THINK_MS) || this.now() - this.idleSince() < think) return false;
     const before = t.core.state.currentPlayerIndex;
-    if (!t.auto(i)) { this.stuck = key; console.error("ag bot stuck", this.code, JSON.stringify(t.core.getState().interaction).slice(0, 400)); return false; }
+    if (!t.auto(i, quick)) { this.stuck = key; console.error("ag bot stuck", this.code, JSON.stringify(t.core.getState().interaction).slice(0, 400)); return false; }
     this.moved(); if (t.core.state.currentPlayerIndex !== before) this.takeover.delete(this.seatAt(i).id);
     return true;
   }
