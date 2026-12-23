@@ -69,6 +69,7 @@ const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins}))
 const ArthurGame = lazy(() => import("./arthur/ArthurGame.tsx"));
 const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
 const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.SoClover})));
+const GrandHotel = lazy(() => import("./gh/GrandHotel.tsx").then(m => ({ default: m.GrandHotel })));
 const CoffeeRush = lazy(() => import("./cr/CoffeeRush.tsx").then(m=>({default:m.CoffeeRush})));
 const Undercover = lazy(() => import("./undercover/Undercover.tsx").then(m => ({default:m.Undercover})));
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
@@ -134,6 +135,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "cs": return <CrimeScene {...credentials} />;
     case "ba": return <BlackA {...credentials} />;
     case "cr": return <CoffeeRush {...credentials} />;
+    case "gh": return <GrandHotel {...credentials} />;
     case "uc": return <Undercover {...credentials} />;
     case "jx": return <JinxO {...credentials} />;
     case "md": return <MiaoDian {...credentials} />;
@@ -245,6 +247,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><Spots /></Suspense>
     ) : q.get("game") === "tw" ? (
       <Suspense fallback={null}><Twins /></Suspense>
+    ) : q.get("game") === "gh" ? (
+      <Suspense fallback={null}><GrandHotel /></Suspense>
     ) : q.get("game") === "cr" ? (
       <Suspense fallback={null}><CoffeeRush /></Suspense>
     ) : q.get("game") === "uc" ? (
