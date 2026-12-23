@@ -622,3 +622,19 @@ html:has(.hall-with-nav dialog[open]) { overflow: hidden; }
 .hall-with-nav .cart, .hall-with-nav .cart:hover, .hall-with-nav .me-row:hover:not(:active) { background: none; }
 @media (hover: none) { .hall-with-nav .hall-fav:not(.on):hover { background: linear-gradient(180deg, #3a322b, #26201b); } }
 html:has(.hall-with-nav) { background: #120e0b; }
+
+/* 首页收藏：一排横滑，右边还有时渐隐；电脑上没有触屏，给左右箭头 */
+.hall-favs-wrap { position: relative; margin: 0 -16px; }
+.hall-favs-wrap .hall2-recent { margin: 0; scroll-padding: 0 16px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
+.hall-favs-wrap.more-left .hall2-recent { --fl: 28px; }
+.hall-favs-wrap.more-right .hall2-recent { --fr: 44px; }
+.hall-favs-wrap .cart { scroll-snap-align: start; }
+.hall-favs-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 11px 14px; border: 1px dashed #ffe6c42e; border-radius: 12px; font-size: 13px; line-height: 1.45; color: #b5a793; }
+.hall-favs-empty i { flex: none; font-style: normal; font-size: 18px; line-height: 1; color: #f6c35a; }
+.hall-favs-go { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .hall-favs-go { position: absolute; top: 39px; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0 0 3px; border: 1px solid #ffffff24; border-radius: 50%; background: #2b231d; color: #f8e9cb; font-size: 22px; line-height: 1; box-shadow: 0 4px 12px #0009; cursor: pointer; }
+  .hall-favs-go:hover { background: #3d3229; }
+  .hall-favs-go.left { left: 6px; } .hall-favs-go.right { right: 6px; }
+}
+@media (min-width: 960px) { .hall-favs-wrap { margin: 0; } }
