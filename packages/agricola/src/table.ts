@@ -40,11 +40,12 @@ export class AgTable {
   /** 只含这个座位能看的东西。整段流水和事件档案太大，只带最近的。 */
   view(seat: number): AgView {
     const real = this.core.state, me = real.players[seat], r = buildSyncPayload(this.core, this.last, me ? [me.id] : []), s = r.state as typeof r.state & Record<string, unknown>;
-    const log = s.log as Omit<LogLine, "n">[], waiting = this.waiting(), mine = waiting.includes(seat), can = r.interaction.allowedCommands;
+    const log = s.log as Omit<LogLine, "n">[], waiting = this.waiting(), mine = waiting.includes(seat), season = (s.throughTheSeasons as { currentSeason?: string } | null)?.currentSeason, order = (real.roundActionOrder as string[] | undefined) ?? [], can = r.interaction.allowedCommands;
     return {
       round: s.round, phase: s.phase, actor: s.currentPlayerIndex, waiting, over: s.gameOver,
       players: s.players.map(p => { const { stats, playedCardChronology, ...rest } = p; void stats; void playedCardChronology; return rest as typeof p; }),
-      spaces: s.actionSpaces.map(x => { const { baseDescriptionPreview, players, nameKey, descriptionKey, ...rest } = x as typeof x & Record<string, unknown>; void baseDescriptionPreview; void players; void nameKey; void descriptionKey; return { ...rest, resources: Object.fromEntries(Object.entries(x.resources).filter(([, n]) => n)) } as unknown as Space; }),
+      // 还没翻开的回合牌不发给网页；round 是它哪一轮翻开的
+      spaces: s.actionSpaces.flatMap(x => { const at = order.indexOf(x.id) + 1; const own = (x as { exclusiveUse?: unknown }).exclusiveUse, now = /^season-(\w+)-/.exec(x.id)?.[1]; if (at > s.round && !own || now && now !== season) return []; const { baseDescriptionPreview, players, nameKey, descriptionKey, ...rest } = x as typeof x & Record<string, unknown>; void baseDescriptionPreview; void players; void nameKey; void descriptionKey; return { ...rest, opened: at, resources: Object.fromEntries(Object.entries(x.resources).filter(([, n]) => n)) } as unknown as Space; }),
       upcoming: 14 - s.round, majors: (s.availableMajorImprovements as string[]) ?? [],
       // 流水是新的在前；n 是从开局数起的第几条，网页靠它认出哪些是新的
       log: log.slice(0, LOG_KEEP).map((l, i) => { const { sourceEvent, ...rest } = l as LogLine; void sourceEvent; return { ...rest, n: log.length - i } as LogLine; }),

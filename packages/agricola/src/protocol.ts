@@ -23,7 +23,7 @@ export type AgAction =
   | { t: "START" | "RESTART" | "ADD_BOT" } | { t: "SETTINGS"; settings: Partial<AgSettings> };
 export interface AgPlayer { id: string; name: string; online: boolean; host: boolean; bot?: boolean; /** 电脑正在代打 */ auto?: boolean }
 export interface LogLine { n: number; key: string; params?: Record<string, unknown>; [k: string]: unknown }
-export interface Space { id: string; resources: Goods; takenBy: { playerId: string; workerId?: string }[]; [k: string]: unknown }
+export interface Space { id: string; /** 第几轮翻开的；0 是一开始就有的格子 */ opened: number; resources: Goods; takenBy: { playerId: string; workerId?: string }[]; [k: string]: unknown }
 export interface AgView {
   round: number; phase: string; actor: number; waiting: number[]; over: boolean;
   players: PlayerState[]; spaces: Space[]; upcoming: number; majors: string[];

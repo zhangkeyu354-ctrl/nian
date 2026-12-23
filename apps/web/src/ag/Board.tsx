@@ -12,7 +12,7 @@ export const stageOf = (round: number) => HARVESTS.findIndex(h => round <= h) + 
 /** 一格行动：画、名字、堆着的货、站着的人。 */
 function SpaceTile({ s, view, open, picked, onPick }: { s: Space; view: AgView; open: boolean; picked: boolean; onPick: (id: string) => void }) {
   const card = cardIdIn(s.id), who = (id: string) => view.players.find(p => p.id === id)?.color as string | undefined, goods = Object.keys(s.resources).length ? s.resources : FIXED[s.id], blocked = !!(s.blockedBy as unknown[] | undefined)?.length;
-  return <button type="button" className="ag-space" data-space={s.id} data-open={open || undefined} data-picked={picked || undefined} data-taken={s.takenBy.length > 0 || undefined} data-blocked={blocked || undefined} data-late={(s.roundAvailable as number) > 1 || undefined} style={picture(s.id)} onClick={() => onPick(s.id)} aria-pressed={picked}
+  return <button type="button" className="ag-space" data-space={s.id} data-open={open || undefined} data-picked={picked || undefined} data-taken={s.takenBy.length > 0 || undefined} data-blocked={blocked || undefined} data-late={s.opened > 0 || undefined} style={picture(s.id)} onClick={() => onPick(s.id)} aria-pressed={picked}
     aria-label={`${spaceName(s.id)}${s.takenBy.length ? "，" + s.takenBy.map(t => view.players.find(p => p.id === t.playerId)?.name).join("、") + "在这里" : open ? "，可以去" : ""}`}>
     <span className="ag-space-name">{spaceName(s.id)}</span>
     {card && <i className="ag-space-card"/>}
@@ -22,10 +22,10 @@ function SpaceTile({ s, view, open, picked, onPick }: { s: Space; view: AgView; 
 }
 
 export function Board({ snap, picked, onPick }: { snap: AgSnapshot; picked: string | null; onPick: (id: string) => void }) {
-  const view = snap.view!, open = new Set(view.open), round = view.spaces.filter(s => (s.roundAvailable as number) <= view.round || s.roundAvailable === undefined);
+  const view = snap.view!, open = new Set(view.open), list = [...view.spaces].sort((a, b) => a.opened - b.opened);
   // 固定格在前，回合牌按翻开的先后排在后面，最新的那张最显眼
   return <div className="ag-board" role="list" aria-label="行动格">
-    {round.map(s => <SpaceTile key={s.id} s={s} view={view} open={open.has(s.id)} picked={picked === s.id} onPick={onPick}/>)}
+    {list.map(s => <SpaceTile key={s.id} s={s} view={view} open={open.has(s.id)} picked={picked === s.id} onPick={onPick}/>)}
     {Array.from({ length: Math.min(4, 14 - view.round) }, (_, i) => { const r = view.round + 1 + i; return <span key={r} className="ag-space future" aria-hidden="true"><b>第 {r} 轮</b><small>第 {stageOf(r)} 阶段{HARVESTS.includes(r) ? "，收获" : ""}</small></span>; })}
   </div>;
 }
