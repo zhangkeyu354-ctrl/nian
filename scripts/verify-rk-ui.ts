@@ -504,8 +504,8 @@ try {
   await shot(p, "desktop-1280");
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(base + "/");
-  await p.getByTestId("game-rk").scrollIntoViewIfNeeded();
-  await assertUiShot(p, out + "/homepage-box.png", '[data-testid="game-rk"]');
+  await p.getByTestId("cart-rk").scrollIntoViewIfNeeded();
+  await assertUiShot(p, out + "/homepage-box.png", '[data-testid="cart-rk"]');
   reports.push({ name: "homepage-box" });
   // Native touch drag, forbidden rack return, two-finger zoom and keyboard control.
   await open(p, "portrait-drag");
@@ -609,6 +609,8 @@ try {
     viewport: { width: 390, height: 844 },
   });
   const joinPage = await joinContext.newPage();
+  await p.goto(base + "/");
+  await p.evaluate(() => localStorage.removeItem("resume:last")); // 主动离开旧房间，不触发回房保护
   await p.goto(base + "/?game=rk");
   await p.getByLabel("你的昵称", { exact: true }).fill("建房验收");
   await p.getByTestId("rk-create").click();
@@ -694,7 +696,8 @@ try {
           if (target) {
             await clickTile(pg, id);
             await pg
-              .locator('[data-testid="rk-meld-' + target.id + '"] .rk-meld-number')
+              .locator('[data-testid="rk-meld-' + target.id + '"] .rk-hit')
+              .first()
               .click();
             await pg.waitForTimeout(60);
             moved = true;

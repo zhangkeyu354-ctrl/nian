@@ -61,7 +61,7 @@ async function start() {
     if (child.exitCode !== null) throw Error("Test server exited");
     try {
       const health = await fetch(base + "/api/health").then((r) => r.json());
-      if (typeof health.rkRooms === "number") return;
+      if (health.ok) return;
     } catch {}
     await delay(50);
   }
