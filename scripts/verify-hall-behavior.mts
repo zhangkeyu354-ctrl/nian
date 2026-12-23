@@ -48,6 +48,7 @@ try {
       ok("收藏后马上出现在首页第一排", await p.locator('.hall-favs [data-testid="cart-nm"]').isVisible());
       await p.evaluate(() => localStorage.setItem("hall:favs", '["un","avalon","nm","ma","rk","fl"]'));
       await p.reload(); await p.waitForSelector(".hall-favs .cart"); await wait(600);
+      await p.evaluate(() => scrollTo(0, 0)); await wait(100); // 刷新后会回到上次翻到的位置，先回顶部
       const row = p.locator(".hall-favs .hall2-recent"), y = await p.evaluate(() => scrollY);
       const above = await p.evaluate(() => document.querySelector(".hall2-party-entry")!.getBoundingClientRect().bottom <= document.querySelector(".hall-favs")!.getBoundingClientRect().top);
       ok("收藏排在开房间下面", above);
