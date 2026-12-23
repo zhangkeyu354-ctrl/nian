@@ -285,6 +285,46 @@ export const catalog: Catalog = {
       sources: [],
     },
   ],
+  we: [
+    {
+      section: "base", name: "流程、标记和胜负", kind: "official",
+      note: "按官方标准版和豪华版规则：是 / 不是用完或时间到就投票，猜中后狼人找先知，最高票并列都翻牌，每人正好一票时狼人赢。",
+      sources: [
+        { title: "Bézier Games · Werewords Rules", url: "https://werewords.com/rules.php?ver=2", locator: "Day Phase、Voting" },
+        { title: "Bézier Games · Werewords Deluxe Rules", url: "https://werewords.com/rules.php?ver=3", locator: "Endgame、Whoops" },
+      ],
+    },
+    {
+      section: "variant", name: "特殊身份", kind: "official",
+      note: "算命师、爪牙、魔眼、学徒、石匠、夜行怪、分身怪都来自豪华版，最多 20 人。",
+      sources: [{ title: "Bézier Games · Werewords Deluxe Rules", url: "https://werewords.com/rules.php?ver=3", locator: "Special Roles" }],
+    },
+    {
+      section: "variant", name: "极速局和双人局", kind: "official",
+      note: "极速局时间减半，狼人公开一个字。双人局用三张牌，扣一张在桌上，输赢按个人算。",
+      sources: [{ title: "Bézier Games · Werewords Deluxe Rules", url: "https://werewords.com/rules.php?ver=3", locator: "Speedwords、Two-Player Game" }],
+    },
+    {
+      section: "variant", name: "双人局：一人出题一人猜", kind: "physical",
+      note: "按德文版说明书的双人规则，可在房间里和互相找狼的玩法切换。村长一定是好人；没猜中时由村长判断对方是不是狼人。",
+      sources: [],
+    },
+    {
+      section: "variant", name: "小丑、长老、变异者、低语者", kind: "community",
+      note: "玩家自己加的身份，不是官方规则，默认关闭。小丑并列最高票也算赢；狼人指到长老、低语者不算指中先知。",
+      sources: [{ title: "Somewherewords 身份说明", url: "https://words.aroma1997.org/roles.html", locator: "Roles" }],
+    },
+    {
+      section: "house", name: "分身怪当村长、极速局的中文词", kind: "site",
+      note: "官方没写分身怪抽到村长怎么办：本站让他先偷看再选词。极速局公开一个汉字，所以只用 3 个字以上的词；双人局狼人牌在桌上时，由系统随机公开一个字。",
+      sources: [],
+    },
+    {
+      section: "house", name: "中文词和线上时间", kind: "site",
+      note: "词库是本站自己写的。算命师看到每个字的拼音首字母；一只狼指认有 20 秒，两只以上 30 秒。时间刚到就猜中，村长可在投票开始 20 秒内补判。",
+      sources: [],
+    },
+  ],
   uc: [
     {
       section: "base", name: "标准版的玩法参考", kind: "official",

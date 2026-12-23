@@ -72,6 +72,7 @@ const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.So
 const GrandHotel = lazy(() => import("./gh/GrandHotel.tsx").then(m => ({ default: m.GrandHotel })));
 const CoffeeRush = lazy(() => import("./cr/CoffeeRush.tsx").then(m=>({default:m.CoffeeRush})));
 const Undercover = lazy(() => import("./undercover/Undercover.tsx").then(m => ({default:m.Undercover})));
+const Werewords = lazy(() => import("./we/Werewords.tsx").then(m => ({default:m.Werewords})));
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
 const ImTheBoss = lazy(() => import("./itb/ImTheBoss.tsx").then(m => ({default:m.ImTheBoss})));
@@ -90,6 +91,8 @@ try {
 const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:m.Xiabaiwang})));
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { HallNav } from "./HallNav.tsx";
+import { installSiteSound } from "./feel/site-sound.ts";
+import { watchSoloRoom } from "./play-log.ts";
 import { PartyShell } from "./PartyShell.tsx";
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
@@ -137,6 +140,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "cr": return <CoffeeRush {...credentials} />;
     case "gh": return <GrandHotel {...credentials} />;
     case "uc": return <Undercover {...credentials} />;
+    case "we": return <Werewords {...credentials} />;
     case "jx": return <JinxO {...credentials} />;
     case "md": return <MiaoDian {...credentials} />;
     case "hw": return <HuaWuYu {...credentials} />;
@@ -177,7 +181,8 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
  *   /?hotseat=1        黎明杀机本机热座
  *   /?view=...         样稿与图鉴
  */
-if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root")!).render(
+installSiteSound();
+if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getElementById("root")!).render(
   <CrashGuard>
   <FeelToastHost />
   <UpdateBanner />
@@ -251,6 +256,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><GrandHotel /></Suspense>
     ) : q.get("game") === "cr" ? (
       <Suspense fallback={null}><CoffeeRush /></Suspense>
+    ) : q.get("game") === "we" ? (
+      <Suspense fallback={null}><Werewords /></Suspense>
     ) : q.get("game") === "uc" ? (
       <Suspense fallback={null}><Undercover /></Suspense>
     ) : q.get("game") === "jx" ? (

@@ -24,6 +24,8 @@ import { clearPartyCapture, canOfferPartyCapture } from "./voice/party-mic-recov
 import { usePartyVoice } from "./voice/usePartyVoice.ts";
 import { publishVoiceLevels } from "./voice/levels.ts";
 import { haptic as feelHaptic, useRoomErrorToast } from "./feel/index.ts";
+import { sheetDrag } from "./feel/sheet-drag.ts";
+import { recordPlay } from "./play-log.ts";
 import "./party.css";
 declare const __HALL_COVER_V__: Record<string, string>;
 
@@ -65,14 +67,6 @@ const haptic = (_ms = 8) => feelHaptic("tap");
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
 function PartyAvatar({ member, index, host, me, level = 0, small = false, onTap }: { member: Member; index: number; host: boolean; me: boolean; level?: number; small?: boolean; onTap?: () => void }) {
   return <span role={onTap ? "button" : undefined} tabIndex={onTap ? 0 : undefined} onClick={onTap} onKeyDown={onTap ? e => { if (e.key === "Enter") onTap(); } : undefined} className={`party-avatar-v2${onTap ? " tappable" : ""}${small ? " small" : ""}${me ? " is-me" : ""}${!member.online || member.away ? " offline" : ""}`} style={{ "--avatar-color": avatarColors[index % avatarColors.length], "--voice-level": level } as React.CSSProperties} title={`${index + 1} 号 · ${member.name}${host ? " · 房主" : ""}${member.away ? " · 暂离" : ""}`}><span className="party-avatar-ring"/><span className="party-avatar-wave"/><span className="party-avatar-wave late"/><span className="party-avatar-face">{member.name.trim().slice(0, 1) || "友"}</span>{!small && <small className="party-avatar-seat">{index + 1}</small>}{host && <b aria-label="房主">♛</b>}</span>;
-}
-
-function sheetDrag(close: () => void) {
-  return {
-    onTouchStart: (e: React.TouchEvent<HTMLElement>) => { const el = e.currentTarget; let node = e.target as HTMLElement | null; let blocked = !!node?.closest("input,textarea,select"); while (!blocked && node && node !== el) { if (node.scrollHeight > node.clientHeight + 1 && node.scrollTop > 0) blocked = true; node = node.parentElement; } el.dataset.noDrag = blocked ? "1" : ""; el.dataset.touchY = String(e.touches[0].clientY); el.dataset.touchT = String(performance.now()); el.style.transition = "none"; },
-    onTouchMove: (e: React.TouchEvent<HTMLElement>) => { const el = e.currentTarget; if (el.dataset.noDrag) return; const dy = e.touches[0].clientY - Number(el.dataset.touchY); if (el.scrollTop <= 0 && dy > 0) el.style.transform = `translateY(${dy < 120 ? dy : 120 + (dy - 120) * .45}px)`; },
-    onTouchEnd: (e: React.TouchEvent<HTMLElement>) => { const el = e.currentTarget; if (el.dataset.noDrag) { el.dataset.noDrag = ""; return; } const dy = e.changedTouches[0].clientY - Number(el.dataset.touchY); const speed = dy / Math.max(1, performance.now() - Number(el.dataset.touchT)); el.style.transition = "transform .32s cubic-bezier(.2,1.3,.35,1)"; if (el.scrollTop <= 0 && (dy > 110 || speed > .6)) { el.style.transform = "translateY(100%)"; window.setTimeout(close, 160); } else el.style.transform = ""; },
-  };
 }
 
 const nameFor = (game: string) => GAMES.find(g => g.id === (game === "cs" ? "crime-scene" : game))?.title ?? game;
@@ -409,6 +403,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
         const arrived = next.members.find(m => !prev.members.some(p => p.id === m.id));
         const departed = prev.members.find(m => !next.members.some(p => p.id === m.id));
         const message = arrived ? `${arrived.name} 加入房间` : departed ? `${departed.name} 离开房间` : prev.hostId !== next.hostId ? `${next.members.find(m => m.id === next.hostId)?.name ?? "朋友"} 成为房主` : prev.status.type === "IN_GAME" && next.status.type === "LOBBY" ? "回到房间，继续选下一局" : prev.publicRoom !== next.publicRoom || prev.mode !== next.mode || prev.description !== next.description ? "房主更新了房间信息" : "";
+        if (arrived) feelHaptic("success");
         if (message) { setToast(message); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(""), 3200); }
       }
       previous.current = next;
@@ -676,6 +671,8 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     } finally { pkmLeavePending.current = false; setPkmLeaveBusy(false); }
   };
   useRoomErrorToast(error);
+  const settledGame = snapshot?.status.type === "IN_GAME" && snapshot.status.awards && entry ? snapshot.status : undefined;
+  useEffect(() => { if (settledGame) recordPlay(settledGame.game, settledGame.code); }, [settledGame?.game, settledGame?.code]);
   const briefStatus = snapshot?.status.type === "IN_GAME" ? snapshot.status : undefined;
   const readers = snapshot?.members.filter(m => m.online && briefStatus?.seatMemberIds?.includes(m.id)) ?? [];
   // Cascadia teaches in its own playing view; the lobby never blocks on a reading check.

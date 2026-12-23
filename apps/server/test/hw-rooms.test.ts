@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Server } from "socket.io";
 import { io as clientIo, type Socket } from "socket.io-client";
-import { attachHuaWuYu, HWRoom, HW_PHASE_MS, poolFor } from "../src/hw-rooms.ts";
+import { attachHuaWuYu, HWRoom, HW_PHASE_MS, phaseMs, poolFor } from "../src/hw-rooms.ts";
 import { CARD_BY_ID } from "../../../packages/hua-wu-yu/src/index.ts";
 import { existsSync } from "node:fs";
 import type { HWSnapshot } from "../../../packages/shared/src/hw-protocol.ts";
@@ -98,7 +98,7 @@ describe("画物语联机", () => {
       // 重复投票被拒
       expect((await t.act(others[0], { type: "VOTE", slot: storySlot })).error).toContain("已经投过");
       // 投票超时：没投的当弃票，进入揭晓，之后归属公开
-      t.advance(HW_PHASE_MS.VOTE + 1);
+      t.advance(phaseMs(t.room().file.state!) + 1);
       await t.settle();
       expect(st().phase).toBe("REVEAL");
       expect(t.clients[others[2]].last!.view!.last!.table.some((x) => x.owner === teller)).toBe(true);
@@ -119,7 +119,7 @@ describe("画物语联机", () => {
       t.advance(HW_PHASE_MS.TELL + 1);
       expect(st().phase).toBe("REVEAL");
       expect(st().log[0].kind).toBe("void");
-      t.advance(HW_PHASE_MS.REVEAL + 1);
+      t.advance(phaseMs(t.room().file.state!) + 1);
       expect(st().phase).toBe("TELL");
       expect(st().storyteller).toBe((first + 1) % 3);
       const teller = st().storyteller;

@@ -97,6 +97,8 @@ export function useHWRoom(credentials?: { code?: string; token?: string }) {
     };
   }, []);
   const lock = async (fn: () => Promise<boolean>) => {
+    // 上一个请求（比如自动上报见过的图）还没回来时等它一下，别把玩家的操作吞掉
+    for (let i = 0; busy.current && i < 60; i++) await new Promise((r) => setTimeout(r, 50));
     if (busy.current) return false;
     busy.current = true;
     setPending(true);

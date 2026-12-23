@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { createHW, reduceHW, timeoutHW, viewForHW, assertInvariantsHW, MIN_PLAYERS, MAX_PLAYERS, TARGETS, DEFAULT_TARGET, handSize, CARDS, VARIANTS, isVariant, variantAllows, type HWVariant, type HWState, type HWCommand } from "../../../packages/hua-wu-yu/src/index.ts";
+import { openMs, revealPlan, FINAL_MS } from "../../../packages/hua-wu-yu/src/show.ts";
 import { HW_EVENTS, type HWAction, type HWSettings, type HWSnapshot, type HWAck } from "../../../packages/shared/src/hw-protocol.ts";
 
 interface HWSeat { id: string; token: string; name: string; ready: boolean }
@@ -34,6 +35,11 @@ function ensure(value: unknown, message: string): asserts value {
 }
 /** 各阶段时限（方案 H4）：说书 120 秒、出牌 60 秒、投票 60 秒、揭晓 25 秒 */
 export const HW_PHASE_MS: Record<string, number> = { TELL: 120_000, SUBMIT: 60_000, VOTE: 60_000, REVEAL: 25_000 };
+/** 这一阶段实际给多久：摊图、揭晓的演出不占大家的时间 */
+export function phaseMs(s: HWState) {
+  const show = s.phase === "VOTE" ? openMs(s.table.length) : s.phase === "REVEAL" ? revealPlan(s.log[s.log.length - 1]).end : 0;
+  return HW_PHASE_MS[s.phase] + show;
+}
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {
   TELL: ["card", "clue"],
@@ -59,6 +65,8 @@ export function poolFor(count: number, variant: HWVariant = "classic") {
 export class HWRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 领奖台演到什么时候；派对房等演完再弹总结算 */
+  showUntil = 0;
   constructor(public file: HWFile, public directory: string, public options: HWRoomOptions = {}) {
     ensure(file.schema === 1 && file.game === "hua-wu-yu" && codePattern.test(file.code), "房间存档格式无效");
     if (file.state) assertInvariantsHW(file.state);
@@ -195,7 +203,8 @@ export class HWRoom {
     const key = st && HW_PHASE_MS[st.phase] ? `${st.round}:${st.log.length}:${st.phase}` : "";
     if (key !== (this.file.deadlineKey ?? "")) {
       this.file.deadlineKey = key;
-      this.file.deadline = key ? now + HW_PHASE_MS[st!.phase] : null;
+      this.file.deadline = key ? now + phaseMs(st!) : null;
+      if (st?.phase === "FINISHED") this.showUntil = now + FINAL_MS;
     }
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
