@@ -53,7 +53,7 @@ const GUEST_AT = new Map(GUESTS.map((g, i) => [g.id, i])), STAFF_AT = new Map(ST
 export function Face({ kind, id, className = "" }: { kind: "guest" | "staff"; id: number; className?: string }) {
   const i = (kind === "guest" ? GUEST_AT : STAFF_AT).get(id) ?? 0, rows = Math.ceil((kind === "guest" ? GUESTS.length : STAFF.length) / 10);
   const style: CSSProperties = { backgroundPosition: `${(i % 10) / 9 * 100}% ${Math.floor(i / 10) / (rows - 1) * 100}%`, backgroundSize: `1000% ${rows * 100}%` };
-  return <span className={`gh-face ${className}`} data-kind={kind} style={style} aria-hidden="true"/>;
+  return <span className={`gh-face ${className}`} data-kind={kind} aria-hidden="true"><i style={style}/></span>;
 }
 export const SEAT_COLOR = ["#7b4a86", "#1d807c", "#c9692a", "#46515f"];
 export const orderText = (order: string) => { const n: Record<string, number> = {}; for (const c of order) n[c] = (n[c] ?? 0) + 1; return Object.entries(n).map(([k, x]) => `${ITEM_NAME[k as K]}${x > 1 ? "×" + x : ""}`).join("、"); };

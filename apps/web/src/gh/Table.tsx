@@ -10,7 +10,7 @@ import { assign } from "../../../../packages/grand-hotel/src/bot.ts";
 import { fxLine, fxText, staffText } from "../../../../packages/grand-hotel/src/text.ts";
 import { rejectFeedback, haptic } from "../feel/index.ts";
 import { CELEB_COLOR, CELEB_COLOR_NAME, Die, Icon, ItemToken, orderText, SEAT_COLOR } from "./art.tsx";
-import { CafeTable, DancePicker, EmperorTiles, EmperorTrack, Goals, GuestCard, HallView, Hotel, PlayerView, Rehearsal, seatStyle, Sheet, StaffCard } from "./parts.tsx";
+import { CafeTable, DancePicker, EmperorTiles, EmperorTrack, Goals, GuestCard, HallView, Hotel, minus, PlayerView, Rehearsal, seatStyle, Sheet, StaffCard } from "./parts.tsx";
 import { useTableDrag } from "./drag.ts";
 import { useStage } from "./fx.ts";
 import { cue } from "./sfx.ts";
@@ -109,7 +109,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
       return <button type="button" key={i} data-seat={i} data-on={wait.includes(i) || undefined} data-off={!snap.players[i].online || undefined} style={seatStyle(i)} onClick={() => { cue("card"); setOpen({ player: i }); }}
         aria-label={`${snap.players[i].name}，${x.vp} 分，${x.money} 克朗，皇帝 ${x.emperor} 格，点开看酒店`}>
         <strong>{names[i]}{x.passed && <small>已过</small>}{snap.players[i].auto ? <small>代打</small> : !snap.players[i].online && <small>离线</small>}</strong>
-        <span><b>{x.vp}</b>分<Icon k="coin" size={14}/>{x.money}<Icon k="emperor" size={14}/>{x.emperor}</span>
+        <span><b>{minus(x.vp)}</b>分<Icon k="coin" size={14}/>{x.money}<Icon k="emperor" size={14}/>{x.emperor}</span>
         <i aria-hidden="true">{[0, 1].map(k => x.dice[k] === undefined ? <u key={k} data-next={next === 0 && k === x.dice.length || undefined}/> : x.dice[k] ? <Die key={k} v={x.dice[k]} size={15}/> : <em key={k}>钥</em>)}</i>
       </button>;
     })}</nav>
@@ -178,7 +178,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     p.own.forEach((o, i) => { if (!o.done && goalMet(s, me, o.id)) add("o" + i, <><Icon k="vp"/>我的目标完成，拿 {s.round <= 3 ? 15 : s.round <= 5 ? 10 : 5} 分</>, () => void send({ type: "OWN_GOAL", slot: i }), true); });
     p.cafe.forEach((t, i) => { if (complete(s, me, t)) add("t" + i, <><Icon k="occ"/>送走{guest(t.id).name}</>, () => { cue("tap"); setSel({ k: "table", i }); }, true); });
     if (assign(s, me, p.kitchen, cap).length) add("serve", <><Icon k="fill"/>端餐{free ? "" : " 1 克朗"}</>, () => startServe());
-    for (const id of p.staff) if (staff(id).when === "round" && id !== 133 && !p.used.includes(id)) add("s" + id, <><Icon k="hire"/>{staff(id).name}</>, () => useStaff(id));
+    for (const id of p.staff) if (staff(id).when === "round" && id !== 133 && !p.used.includes(id)) add("s" + id, <><Icon k="hire"/>{staff(id).name}</>, () => fireStaff(id));
     if (celeb(s, me, "einstein") && !p.einstein) add("ein", "爱因斯坦：换餐饮", () => setOpen("swapE"));
     if (p.entrance === "wray" && !T.wray) p.wray.forEach(id => { const back = { A: 1, B: 2, C: 3 }[tile(id).group]; add("w" + id, <><Icon k="emperor"/>退 {back} 格：{tile(id).goodText}</>, () => p.emperor < back ? reject(`皇帝轨道要至少 ${back} 格`) : void send({ type: "WRAY", tile: id })); });
     const stuck = !T.die && !canTakeAny(s, me);
@@ -190,7 +190,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
         {T.die && <button type="button" className="gh-btn main" data-testid="gh-end" disabled={busy || !canEnd(s, me)} onClick={() => void send({ type: "END" })}>结束回合</button>}
       </div></>;
   }
-  function useStaff(id: number) { if (id === 175) return setOpen("swap15"); if (id === 128) return setOpen("swap128"); void send({ type: "USE", staff: id }); }
+  function fireStaff(id: number) { if (id === 175) return setOpen("swap15"); if (id === 128) return setOpen("swap128"); void send({ type: "USE", staff: id }); }
   function diePanel(d: Extract<Sel, { k: "die" }>) {
     const forAct = acting, n = count(s, d.v) + (d.from ? 1 : 0), q = who >= 0 ? dieQuote(s, who, d.v, d.color, d.from) : { strength: n, cost: 0, dice: n }, power = forAct ? n : q.strength + (d.boost ? 1 : 0), cost = forAct ? (d.v === 6 ? 1 : 0) : q.cost + (d.boost ? 1 : 0);
     const wild = d.v === 6, broke = !forAct && myTurn && !canTakeAny(s, me) && !d.boost, why = !mine ? "轮到你时才能拿" : !forAct && s.turn.die ? "这回合已经拿过骰子了" : cost > p.money && !broke ? `还差 ${cost - p.money} 克朗` : "";
@@ -278,7 +278,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
       case "goals": return <Sheet title="皇帝和目标" close={close}><h3>皇帝轨道</h3><EmperorTrack s={s} names={names}/><EmperorTiles s={s}/><h3>公共目标</h3><p className="gh-tip">自己的回合里达成就能拿，每个人每个目标一次，先到分高</p><Goals s={s} names={names} me={me}/></Sheet>;
       case "halls": return <Sheet title="舞厅" wide close={close}>{me >= 0 && p.rehearsal >= 0 && <><h3>我的排练室</h3><Rehearsal board={p.rehearsal} rest={p.rest}/></>}<div className="gh-halls">{s.halls.map((_, i) => <HallView key={i} s={s} i={i} names={names}/>)}</div></Sheet>;
       case "celebs": return <Sheet title="休息室的名人" close={close}><p className="gh-tip">拿走同色骰子（多付“骰子数减 1”克朗）就能请来，本轮在自己的回合有效</p>{s.lounge.map((c, i) => <p className="gh-note" key={i} style={{ "--dot": CELEB_COLOR[i] } as React.CSSProperties}>{c ? <><b>{celebrity(c.id).name}<small>请来得 {c.vp} 分</small></b>{celebrity(c.id).text}</> : <><b>{CELEB_COLOR_NAME[i]}色位子</b>已经被请走，下一轮补新的</>}</p>)}{s.players.map((x, i) => x.celebs.length > 0 && <p className="gh-note" key={"p" + i} style={{ "--dot": SEAT_COLOR[i] } as React.CSSProperties}><b>{names[i]}请来的</b>{x.celebs.map(c => celebrity(c).name + "：" + celebrity(c).text).join("；")}</p>)}</Sheet>;
-      case "staff": return <Sheet title="员工" close={close}><h3>已雇（{p.staff.length}）</h3>{p.staff.length ? p.staff.map(id => { const c = staff(id), can = myTurn && !todo && c.when === "round" && id !== 133 && !p.used.includes(id); return <StaffCard key={id} id={id} used={p.used.includes(id)} flipped={p.spent.includes(id)} note={can ? "点一下使用" : p.used.includes(id) ? "这轮用过了" : p.spent.includes(id) ? "已经用掉" : undefined} onClick={can ? () => useStaff(id) : undefined}/>; }) : <p className="gh-tip">还没有雇员工。拿 5 点骰子可以雇</p>}{me >= 0 && <><h3>手牌（{p.hand.length}）</h3>{p.hand.map(id => <StaffCard key={id} id={id}/>)}</>}</Sheet>;
+      case "staff": return <Sheet title="员工" close={close}><h3>已雇（{p.staff.length}）</h3>{p.staff.length ? p.staff.map(id => { const c = staff(id), can = myTurn && !todo && c.when === "round" && id !== 133 && !p.used.includes(id); return <StaffCard key={id} id={id} used={p.used.includes(id)} flipped={p.spent.includes(id)} note={can ? "点一下使用" : p.used.includes(id) ? "这轮用过了" : p.spent.includes(id) ? "已经用掉" : undefined} onClick={can ? () => fireStaff(id) : undefined}/>; }) : <p className="gh-tip">还没有雇员工。拿 5 点骰子可以雇</p>}{me >= 0 && <><h3>手牌（{p.hand.length}）</h3>{p.hand.map(id => <StaffCard key={id} id={id}/>)}</>}</Sheet>;
       case "log": return <Sheet title="记录" close={close}><ol className="gh-log">{[...s.log].reverse().map((l, i) => <li key={s.log.length - i} style={seatStyle(l.p)}><small>第 {l.r} 轮</small><b>{names[l.p]}</b>{l.text}</li>)}</ol></Sheet>;
       case "swap15": case "swapE": return <Sheet title={open === "swapE" ? "爱因斯坦：最多换 4 份" : "行李车领班：换 2 份"} close={close}><Swap have={p.kitchen} max={open === "swapE" ? 4 : 2} exact={open === "swap15"} busy={busy} ok={(spend, gain) => void send(open === "swapE" ? { type: "EINSTEIN", spend, gain } : { type: "USE", staff: 175, spend, gain })}/></Sheet>;
       case "swap128": return <Sheet title="大提琴手：交 1 份餐饮" close={close}><p className="gh-tip">交出后，可以少付 1 瓶香槟送 1 名舞者</p><div className="gh-tray">{FOOD.filter(k => p.kitchen[k]).map(k => <button type="button" key={k} disabled={busy} onClick={() => void send({ type: "USE", staff: 128, spend: [k] })}><ItemToken k={k} size={36}/><small>{ITEM_NAME[k]}</small></button>)}</div>{!FOOD.some(k => p.kitchen[k]) && <p className="gh-tip">厨房里没有能交的餐饮</p>}</Sheet>;

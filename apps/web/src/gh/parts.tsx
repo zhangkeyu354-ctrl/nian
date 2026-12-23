@@ -18,6 +18,7 @@ export function Sheet({ title, close, children, wide }: { title: string; close: 
     </div>
   </div>;
 }
+export const minus = (n: number) => String(n).replace("-", "−");
 export const seatStyle = (i: number) => ({ "--seat": SEAT_COLOR[i] }) as CSSProperties;
 
 /** 排队的客人。 */
@@ -125,7 +126,7 @@ export function DancePicker({ s, who, disc, go, names, section, setSection }: { 
 export function PlayerView({ snap, who, me }: { snap: GhSnapshot; who: number; me: number }) {
   const s = snap.view!, p = s.players[who];
   return <div className="gh-player">
-    <p className="gh-facts"><span><Icon k="vp"/>{p.vp} 分</span><span><Icon k="coin"/>{p.money}</span><span><Icon k="emperor"/>{p.emperor}</span><span><Icon k="card"/>手牌 {p.hand.length}</span><span>顺位 {turnNumbers(s, p).join("、")}</span></p>
+    <p className="gh-facts"><span><Icon k="vp"/>{minus(p.vp)} 分</span><span><Icon k="coin"/>{p.money}</span><span><Icon k="emperor"/>{p.emperor}</span><span><Icon k="card"/>手牌 {p.hand.length}</span><span>顺位 {turnNumbers(s, p).join("、")}</span></p>
     <p className="gh-facts">{ITEMS.filter(k => k !== "H" || s.opts.m1).map(k => <span key={k}><ItemToken k={k}/>{p.kitchen[k]}</span>)}{s.opts.m1 && <span><Icon k="dance"/>{danced(s, who)} 名舞者</span>}</p>
     <Hotel s={s} who={who}/>
     <h3>咖啡厅</h3>{p.cafe.length ? <div className="gh-tables">{p.cafe.map((t, i) => <CafeTable key={t.id} s={s} who={who} t={t} i={i}/>)}</div> : <p className="gh-tip">现在没有客人</p>}

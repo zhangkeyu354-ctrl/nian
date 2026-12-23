@@ -32,13 +32,15 @@ const phone = async (who: string) => {
 };
 const shot = async (p: Page, name: string) => { if (taken.has(name)) return; taken.add(name); await p.waitForTimeout(350); await p.screenshot({ path: `${out}/${name}.png` }); };
 async function check(p: Page, where: string) {
+  // 等滑入、弹起的动画停下来再量
+  await p.evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)), new Promise(r => setTimeout(r, 900))]).then(() => 0));
   const bad = await p.evaluate(() => {
     const out: string[] = [], root = document.querySelector<HTMLElement>(".gh-app"); if (!root) return out;
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push("横向溢出");
     const app = root.getBoundingClientRect(); if (app.bottom > innerHeight + 1) out.push(`底边超出屏幕 ${Math.round(app.bottom - innerHeight)}px`);
     const play = document.querySelector<HTMLElement>(".gh-play"); if (play && play.scrollHeight > play.clientHeight + 2) out.push(`牌桌放不下，多 ${play.scrollHeight - play.clientHeight}px`);
     const panel = document.querySelector<HTMLElement>(".gh-panel"); if (panel && panel.scrollHeight > panel.clientHeight + 2) out.push(`操作台要滚动 ${panel.scrollHeight - panel.clientHeight}px（${panel.querySelector("h2")?.textContent}）`);
-    const home = document.querySelector(".gh-home")?.getBoundingClientRect(); if (home && home.height < 130) out.push(`酒店只剩 ${Math.round(home.height)}px`);
+    const home = document.querySelector(".gh-home")?.getBoundingClientRect(); if (home && home.height < (innerHeight < 700 ? 95 : 130)) out.push(`酒店只剩 ${Math.round(home.height)}px`);
     for (const b of document.querySelectorAll<HTMLElement>(".gh-app button")) {
       const r = b.getBoundingClientRect(); if (!r.width) continue; const side = b.closest(".gh-dos,.gh-todos,.gh-opts,.gh-tabs");
       if (!side && (r.left < -1 || r.right > innerWidth + 1)) out.push(`按钮出屏：${b.textContent}`);

@@ -17,7 +17,7 @@ function fly(root: HTMLElement, from: Element | null, to: Element | null, delay:
 }
 function float(root: HTMLElement, at: Element | null, text: string, tone: string, delay: number) {
   if (!at) return; const r = at.getBoundingClientRect(); if (!r.width) return;
-  const n = document.createElement("span"); n.className = "gh-float"; n.dataset.tone = tone; n.textContent = text; Object.assign(n.style, { left: r.left + r.width / 2 + "px", top: r.top + r.height / 2 + "px", opacity: "0" }); root.append(n);
+  const n = document.createElement("span"); n.className = "gh-float"; n.dataset.tone = tone; n.textContent = text; Object.assign(n.style, { left: r.left + r.width / 2 + "px", top: (at.hasAttribute("data-seat") ? r.bottom + 22 : r.top + r.height / 2) + "px", opacity: "0" }); root.append(n); // 飘在名牌下面，不挡名字和分数
   const a = n.animate([{ transform: "translate(-50%,-20%) scale(.7)", opacity: 0 }, { transform: "translate(-50%,-70%) scale(1.08)", opacity: 1, offset: .2 }, { transform: "translate(-50%,-90%) scale(1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-150%)", opacity: 0 }], { duration: 1250, delay, easing: "ease-out", fill: "backwards" });
   a.onfinish = a.oncancel = () => n.remove();
 }

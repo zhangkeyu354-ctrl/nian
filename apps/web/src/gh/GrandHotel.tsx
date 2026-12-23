@@ -8,7 +8,7 @@ import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { rejectFeedback } from "../feel/index.ts";
 import { Face, Icon } from "./art.tsx";
 import { createRoom, seatKey, useGhRoom, type GhNet } from "./net.ts";
-import { EmperorTrack, Hotel, seatStyle, Sheet } from "./parts.tsx";
+import { EmperorTrack, minus, Hotel, seatStyle, Sheet } from "./parts.tsx";
 import { Countdown, Table } from "./Table.tsx";
 import { cue, isMuted, setMuted } from "./sfx.ts";
 import { Rules } from "./Rules.tsx";
@@ -84,9 +84,9 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: GhSnapshot; me:
 function Review({ snap, me, go, busy }: { snap: GhSnapshot; me: number; go: (a: GhAction) => Promise<boolean>; busy: boolean }) {
   const s = snap.view!, r = s.report!, k = [3, 5, 7].indexOf(r.round), t = tile(s.tiles[k]), ready = me >= 0 && s.players[me].ready, late = snap.players.filter((_, i) => !s.players[i].ready).map(p => p.name);
   return <section className="gh-review"><h2>第 {r.round} 轮：皇帝来访</h2><p className="gh-tip">先按皇帝格子得分，再退 {r.round} 格。剩 3 格以上有奖，退到 0 格受罚</p>
-    <ul>{r.rows.map((x, i) => <li key={i} style={seatStyle(i)} data-good={x.good || undefined} data-bad={x.bad || undefined}><header><b>{i === me ? "你" : snap.players[i].name}</b><strong>{s.players[i].vp} 分</strong></header>
+    <ul>{r.rows.map((x, i) => <li key={i} style={seatStyle(i)} data-good={x.good || undefined} data-bad={x.bad || undefined}><header><b>{i === me ? "你" : snap.players[i].name}</b><strong>{minus(s.players[i].vp)} 分</strong></header>
       <p><span><Icon k="emperor"/>{x.before} 格</span><span>得 {x.track} 分</span><span>剩 {Math.max(0, x.before - r.round)} 格</span></p><p>{x.good ? "奖励：" + t.goodText : x.bad ? "惩罚：" + t.badText : "没有奖励，也没有惩罚"}</p>
-      {s.opts.m1 && <p><span><Icon k="dance"/>{["左", "中", "右"][k]}边舞厅 {x.hall > 0 ? "+" : ""}{x.hall} 分</span>{x.ren > 0 && <span>雷恩 +{x.ren}</span>}</p>}</li>)}</ul>
+      {s.opts.m1 && <p><span><Icon k="dance"/>{["左", "中", "右"][k]}边舞厅 {x.hall > 0 ? "+" : ""}{minus(x.hall)} 分</span>{x.ren > 0 && <span>雷恩 +{x.ren}</span>}</p>}</li>)}</ul>
     <h3>现在的皇帝轨道</h3><EmperorTrack s={s} names={snap.players.map(p => p.name)}/>
     <footer>{me >= 0 && <button type="button" className="gh-btn main" data-testid="gh-ready" disabled={busy || ready} onClick={() => void go({ type: "READY" })}>{ready ? `等${late.join("、")}` : r.round === 7 ? "看总结算" : `进入第 ${r.round + 1} 轮`}</button>}{snap.wait?.kind === "review" && <small role="status"><Countdown key={snap.version} seconds={snap.wait.seconds} text={n => `${n} 秒后自动继续`}/></small>}</footer></section>;
 }
@@ -95,8 +95,8 @@ function Final({ snap, me, host, party, go, busy }: { snap: GhSnapshot; me: numb
   const s = snap.view!, order = ranking(s), [who, setWho] = useState(order[0]), rank = (i: number) => 1 + order.filter(j => s.players[j].vp > s.players[i].vp).length, p = s.players[who];
   const parts = Object.entries(p.stats).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   return <section className="gh-final"><div className="gh-winner" style={seatStyle(s.winners[0])}><small>最好的大饭店</small><h2>{s.winners.map(i => i === me ? "你" : snap.players[i].name).join("、")}</h2><b>{s.players[s.winners[0]].vp} 分</b></div>
-    <ol>{order.map(i => <li key={i}><button type="button" aria-pressed={who === i} style={seatStyle(i)} onClick={() => { cue("card"); setWho(i); }}><i>{rank(i)}</i><b>{i === me ? "你" : snap.players[i].name}</b><small>{s.players[i].sent.length} 位客人，{s.players[i].staff.length} 名员工{s.opts.m1 ? `，${danced(s, i)} 名舞者` : ""}</small><strong>{s.players[i].vp}</strong></button></li>)}</ol>
-    <div className="gh-bill"><h3>{who === me ? "你" : snap.players[who].name}的账单</h3><Hotel s={s} who={who} small/><table><tbody>{s.final![who].map((l, i) => <tr key={i}><td>{l.label}</td><td data-neg={l.vp < 0 || undefined}>{l.vp}</td></tr>)}</tbody></table><p className="gh-tip">局中得分来自：{parts.map(([k, n]) => `${k} ${n}`).join("，") || "没有"}</p></div>
+    <ol>{order.map(i => <li key={i}><button type="button" aria-pressed={who === i} style={seatStyle(i)} onClick={() => { cue("card"); setWho(i); }}><i>{rank(i)}</i><b>{i === me ? "你" : snap.players[i].name}</b><small>{s.players[i].sent.length} 位客人，{s.players[i].staff.length} 名员工{s.opts.m1 ? `，${danced(s, i)} 名舞者` : ""}</small><strong>{minus(s.players[i].vp)}</strong></button></li>)}</ol>
+    <div className="gh-bill"><h3>{who === me ? "你" : snap.players[who].name}的账单</h3><Hotel s={s} who={who} small/><table><tbody>{s.final![who].map((l, i) => <tr key={i}><td>{l.label}</td><td data-neg={l.vp < 0 || undefined}>{minus(l.vp)}</td></tr>)}</tbody></table><p className="gh-tip">局中得分来自：{parts.map(([k, n]) => `${k} ${minus(n)}`).join("，") || "没有"}</p></div>
     <footer>{host && !party && <button type="button" className="gh-btn main" data-testid="gh-again" disabled={busy} onClick={() => void go({ type: "RESTART" })}>回到准备，再来一局</button>}{!host && !party && <p>等房主开下一局</p>}{party && <p>回到房间开下一局</p>}</footer></section>;
 }
 
