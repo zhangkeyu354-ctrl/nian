@@ -14,6 +14,8 @@ const boat = (col: string, sail?: string) => { if (sail) { st([4, -26], [4, -142
 const wave = (y: number, w: number) => { for (const [x, d] of [[-w, 0], [w * 0.15, 5]]) l([[x, y + d], [x + w * 0.22, y + d - 6], [x + w * 0.44, y + d], [x + w * 0.66, y + d - 6], [x + w * 0.85, y + d]], "#7fc0e6", 3.4); };
 const umbrella = (x: number, y: number, r: number, a: string, k: string) => { st([x, 0], [x, y], WD, 5); const d = S([[x - r, y + 8], [x - r * 0.62, y - r * 0.46], [x, y - r * 0.66], [x + r * 0.62, y - r * 0.46], [x + r, y + 8], [x + r * 0.5, y + 2], [x, y + 10], [x - r * 0.5, y + 2]]); fill(d, PAPER); clip(d, () => { fill(S([[x, y - r * 0.7], [x - r * 0.9, y - r * 0.2], [x - r, y + 14], [x - r * 0.45, y + 14]], true, 5), a); fill(S([[x, y - r * 0.7], [x + r * 0.05, y - r * 0.2], [x + r * 0.05, y + 14], [x + r * 0.5, y + 14], [x + r * 0.32, y - r * 0.2]], true, 5), a); }); ink(d, 4, k); dot(x, y - r * 0.68, 4.5, k); };
 
+/** 房子周围的街景（yard.ts）用同一套颜色和小零件 */
+export { WD, GR, LF, BL, RD, GD, wood, stone, leaf, red, blue, yel, pink, sand, s, l, st, post, steam, lamp, lantern, umbrella };
 export const DECOR: Record<string, () => void> = {
   /* 老街：牌坊、水井 */
   arch: () => { shadow(86, 3); for (const x of [-62, 62]) { s(R(x - 9, -112, 18, 112, 2), red, RD, 3.8); s(R(x - 15, -10, 30, 12, 3), stone, GR); } s(R(-70, -104, 140, 20, 2), wood, WD); for (const x of [-34, 0, 34]) s(R(x - 11, -102, 22, 15, 2), yel, GD, 2.6); s(S([[-100, -126], [-74, -134], [-58, -156], [58, -156], [74, -134], [100, -126], [78, -112], [-78, -112]], true, 5), teal, "#4f9a92", 4, 3); for (const x of [-40, -13, 14, 41]) st([x, -150], [x * 1.25, -118], "#4f9a92", 2.6); },

@@ -1,0 +1,3 @@
+// 有街景的房子，从第 1 级到第 5 级排开看
+import { INK, seed, text, use } from "../../trial/stage/pen.ts"; import { shop } from "../../trial/stage/house.ts";
+(window as any).go = (names: string[], owner: number) => { const W = 1900, H = 620 * names.length, e = document.createElement("canvas"); e.width = W; e.height = H; document.body.replaceChildren(e); document.body.style.margin = "0"; const x = e.getContext("2d")!; x.fillStyle = "#eaf7da"; x.fillRect(0, 0, W, H); use(x); names.forEach((n, j) => { for (let l = 1; l <= 5; l++) { x.save(); x.translate(190 + (l - 1) * 375, 540 + j * 620); x.scale(1.2, 1.2); seed(l); shop(n, l, (owner + j) % 8); x.restore(); text(`${n} ${l} 级`, 190 + (l - 1) * 375, 596 + j * 620, 28, INK); } }); return [W, H]; };

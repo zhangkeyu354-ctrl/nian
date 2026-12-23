@@ -1,6 +1,7 @@
 // 房子：几级就是几层，屋顶放一个跟店名有关的东西。墙留白，主人的颜色只涂屋檐、雨棚和侧面。坐标同 art.ts：正面底边中点是 (0,0)。
 import { BLU, BRN, E, GRN, GRY, INK, L, O, ORG, PAPER, PNK, PUR, R, RED, S, SKIN, SKY, TEA, TEAM, YEL, blush, c, clip, dot, fill, hat, ink, line, ln, mv, rnd, seed, seg, sh, shadow, text, type Path, type Pt } from "./pen.ts";
 import { eye } from "./art.ts";
+import { yard } from "./yard.ts";
 const F = { s: 0 as const }, GRYD = "#8d93a8", WOOD = "#d9a574", BUN = "#ffeac8", LEAFG = "#6cc07f";
 const sm = (p: Pt[], col: string, w = 4.6) => sh(S(p), col, w, F), po = (p: Pt[], col: string, w = 4.6) => sh(L(...p), col, w, F), bx = (x: number, y: number, w: number, h: number, r: number, col: string, k = 4.6) => sh(R(x, y, w, h, r), col, k, F), el = (x: number, y: number, a: number, b: number, col: string, w = 4.6) => sh(E(x, y, a, b), col, w, F);
 const smile = (x: number, y: number, w = 9) => ln([[x - w, y - 3], [x, y + 3], [x + w, y - 3]], 3.6), steam = (l: number[], y: number) => { for (const x of l) ln([[x, y], [x + 6, y - 8], [x - 4, y - 17], [x + 3, y - 26]], 3.4); };
@@ -123,13 +124,13 @@ const plate = (t: string, x: number, y: number, r = -0.04, s = 33) => { c.save()
 export const tallOf = (lv: number) => 96 + Math.max(0, lv - 1) * 56 + 100;
 /** 普通的店，lv 从 1 到 5。 */
 export function shop(name: string, lv: number, owner: number) {
-  let n = 0; for (const ch of name) n = (n * 31 + ch.charCodeAt(0)) % 9973; seed(n + lv * 77 + 1); const [M, T] = TEAM[owner], d = n % 2 ? 1 : -1, w = 146, lean = (n % 3) - 1; let y = 0; shadow(w * 0.72, 5);
+  let n = 0; for (const ch of name) n = (n * 31 + ch.charCodeAt(0)) % 9973; seed(n + lv * 77 + 1); const [M, T] = TEAM[owner], d = n % 2 ? 1 : -1, w = 146, lean = (n % 3) - 1; let y = 0; yard(name, lv, d, false); seed(n + lv * 77 + 1); shadow(w * 0.72, 5);
   /* 一栋楼最多一扇窗里有人 */
   const at = n % 5 < 3 ? 1 + (n % 2) : 0, face = WHO[n % 4];
   for (let i = 0; i < lv; i++) { const h = i ? 56 : 96, q = w - i * 9, a = -q / 2 + lean * i, b = q / 2 + lean * i; floor(a, b, y, h, d, i % 2 ? T : PAPER, M, T, lean);
     if (!i) { const left = d > 0, dx = left ? a + q * 0.1 : b - q * 0.1 - 38; sh(R(dx, y - 58, 38, 58, 9), M, 4, F); dot(dx + (left ? 29 : 9), y - 27, 3.2); win(left ? a + q * 0.47 : b - q * 0.89, y - 58, q * 0.42, 36); awning(a, q, y - h * 0.88, M); } else for (let k = 0; k < 2; k++) win(a + lean * 0.5 + (q * (k + 0.5)) / 2 - 18, y - h * 0.78, 36, h * 0.52, i === at && k === n % 2 ? face : undefined); y -= h; }
   const q = w - (lv - 1) * 9, a = -q / 2 + lean * lv, b = q / 2 + lean * lv, vx = VX * d, low = lv < 3 && n % 3 === 0; if (low) gable(a, b, y, vx, M); else flat(a, b, y, vx, M);
-  c.save(); c.translate(vx * (low ? 0.5 : 0.36), y - (low ? 48 : 14)); c.scale(0.94, 0.94); TOP[topOf(name)](); c.restore(); plate(name, 10 * d, -89);
+  c.save(); c.translate(vx * (low ? 0.5 : 0.36), y - (low ? 48 : 14)); c.scale(0.94, 0.94); TOP[topOf(name)](); c.restore(); plate(name, 10 * d, -89); yard(name, lv, d, true);
 }
 /** 连锁店：都是一层，屋顶同一个招牌，一眼认得出是一家的。 */
 export function chainShop(name: string, owner: number) { seed(owner + 41); const [M, T] = TEAM[owner]; shadow(130, 5); floor(-88, 88, 0, 100, 1, PAPER, M, T); sh(R(-74, -60, 40, 60, 9), M, 4, F); dot(-43, -28, 3.2); win(-20, -60, 96, 40); awning(-88, 176, -88, M, 7); flat(-88, 88, -100, VX, M); ink(O([14, -110], [14, -136]), 8); sh(E(14, -176, 46, 45), M, 5.6, { n: 3 }); sh(E(14, -176, 32, 31), PAPER, 4.4); text("连", 14, -174, 42, INK); plate(name, 0, -92); }
