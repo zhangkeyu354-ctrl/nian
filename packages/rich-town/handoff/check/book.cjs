@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-gpu']}),dir=process.argv[2],bad=[];
 const one=async(name,w,h,touch,n)=>{const c=await b.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,deviceScaleFactor:2}),p=await c.newPage(),must=(t,ok)=>{if(!ok)bad.push(name+' '+t)},shot=k=>dir?p.screenshot({path:`${dir}/${name}-${k}.png`}):0;p.on('pageerror',e=>bad.push(name+' '+e.message));
 await c.addInitScript(()=>{window.__buzz=0;Object.defineProperty(Navigator.prototype,'vibrate',{configurable:true,value:()=>{window.__buzz++;return true}})});
-await p.goto(process.env.PAGE);await p.waitForFunction(()=>window.T&&T.st&&T.st.world);await p.evaluate(n=>{do T.begin(n,16,0,{});while(T.s.first!==0)},n);
+await p.goto(process.env.PAGE);await p.waitForFunction(()=>window.T&&T.st&&T.st.world);if(touch)await p.touchscreen.tap(5,h/2);else await p.mouse.click(5,h/2);await p.evaluate(n=>{do T.begin(n,16,0,{});while(T.s.first!==0)},n);
 await p.waitForSelector('#yours.on',{timeout:30000}).catch(()=>bad.push(name+' 没提醒轮到你'));await p.waitForTimeout(400);await shot('提醒');must('没震',await p.evaluate(()=>window.__buzz>0));
 await p.waitForFunction(()=>!document.querySelector('#yours.on'),undefined,{timeout:5000}).catch(()=>bad.push(name+' 提醒不消失'));
 // 直接用规则把局面推到第 9 轮，再看账单

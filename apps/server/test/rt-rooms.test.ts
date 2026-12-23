@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RichRoom } from "../src/rt-rooms.ts";
-import { MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
+import { MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, leader, seatAt, teamOf, teamSeats, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
 
 const dirs: string[] = [];
 afterEach(() => { vi.useRealTimers(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -75,6 +75,16 @@ describe("大富翁联机房间", () => {
     const t = table(3, 0), f = t.room.file; f.state!.pend = { k: "mini", p: -1, game: "unique", who: [0, 1, 2], seed: 1, got: {}, bets: {}, all: true }; let end: any = null; t.room.onStep = (_a, _b, ev) => { end ??= ev.find((x) => x.k === "mini") ?? null; };
     t.P.forEach((p) => t.room.caught(p, f.rev)); t.room.tick(); t.room.mini(t.P[0]!, 7); t.room.connections.delete(t.P[0]!.id); t.room.offline(t.P[0]!.id); for (let i = 0; i < 80; i++) { go(250); t.room.tick(); } t.room.mini(t.P[1]!, 8); t.room.mini(t.P[2]!, 8); expect(end.scores).toEqual({ 0: 93, 1: 0, 2: 0 });
   });
+  it("自己选队友：选了的在一起，没选的补位，满了进不去", () => {
+    const t = table(4, 2, { team: true }), f = t.room.file; f.state = null; t.act(0, { type: "TEAM", team: 1 }); t.act(1, { type: "TEAM", team: 1 }); const no = (i: number, a: object, why: string) => expect(() => t.room.action(t.room.file.players[i]!, t.room.file.seq[t.P[i]!.id]! + 1, t.room.file.gameEpoch, a as never)).toThrow(why);
+    const bots = f.players.filter((p) => p.bot).map((p) => p.id); t.act(0, { type: "TEAM", team: 2, target: bots[0] }); t.act(0, { type: "TEAM", team: 2, target: bots[1] }); t.act(3, { type: "TEAM", team: 2 }); expect(t.room.snap().players.map((p) => p.team)).toEqual([1, 1, undefined, 2, undefined, 2]);
+    no(2, { type: "TEAM", team: 1 }, "满了"); no(2, { type: "TEAM", team: 3 }, "没有这一队"); no(2, { type: "TEAM", team: 0, target: f.players[4]!.id }, "只能给自己"); no(0, { type: "TEAM", team: 0, target: f.players[2]!.id }, "只能给自己");
+    expect(teamSeats([1, 1, undefined, 2, undefined, 2])).toEqual([1, 1, 0, 2, 0, 2]); expect(teamSeats([undefined, undefined, undefined, undefined])).toEqual([0, 1, 0, 1]); expect(teamSeats([3, 0, 0, 0])).toEqual([1, 0, 0, 1]);
+  });
+  it("按选好的队开局：座位不变，两队轮着走，打得完，队友名次挨着", () => {
+    const t = table(4, 0), f = t.room.file; f.state = null; t.act(0, { type: "SET", settings: { team: true } }); t.act(0, { type: "TEAM", team: 1 }); t.act(1, { type: "TEAM", team: 1 }); const ids = f.players.map((p) => p.id); t.act(0, { type: "START" }); const s = f.state! as State; expect(f.players.map((p) => p.id)).toEqual(ids);
+    expect([0, 1, 2, 3].map((p) => teamOf(s, p))).toEqual([1, 1, 0, 0]); expect([0, 1, 2, 3].map((k) => teamOf(s, seatAt(s, k)))).toEqual([0, 1, 0, 1]); t.P.forEach((_, i) => (t.views[i] = t.room.full(i)!.view)); expect(run(t, human(t)).over).toBe(true); const r = leader(f.state! as State); expect(teamOf(s, r[0]!)).toBe(teamOf(s, r[1]!));
+  }, 60_000);
   it("每款小游戏在联机房间里都能比完", () => {
     for (const m of MINIS) { const t = table(2, m.all ? 1 : 0), f = t.room.file, who = m.all ? [0, 1, 2] : [0, 1]; f.state!.pend = { k: "mini", p: -1, game: m.id, who, seed: 7, got: {}, bets: {}, all: m.all, ...(m.id === "sealed" ? { prize: "car" as const } : {}) }; const play = human(t);
       let n = 0; while (f.state!.pend?.k === "mini" && n++ < 1500) { t.P.forEach((p, i) => { t.room.caught(p, f.rev); play(i); }); go(250); t.room.tick(); } expect(n, m.name).toBeLessThan(1500); }

@@ -2,7 +2,7 @@ import {randomBytes,randomInt} from "node:crypto";
 import {mkdirSync,readdirSync,readFileSync,renameSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import type {Server,Socket} from "socket.io";
-import {MAPS,apply,autoTable,botAct,botMini,checkMini,cleanAction,create,diff,isTable,mindScores,openTable,peekTable,playTable,tableScores,tableWaits,tickTable,tombFall,viewFor,waiting,worstMini,type Action,type Ev,type Pend,type State,type Table} from "../../../packages/rich-town/src/index.ts";
+import {MAPS,apply,autoTable,botAct,botMini,checkMini,cleanAction,create,diff,isTable,mindScores,openTable,peekTable,playTable,tableScores,tableWaits,teamCount,teamSeats,tickTable,tombFall,viewFor,waiting,worstMini,type Action,type Ev,type Pend,type State,type Table} from "../../../packages/rich-town/src/index.ts";
 import {RICH_EVENTS as E,RICH_LIMIT,type RichAction,type RichFull,type RichSettings,type RichSnapshot,type RichStep} from "../../../packages/shared/src/rich-town-protocol.ts";
 import {onEngineClose} from "./engine-close.ts";
 import {partyOwnsRoom,partyOwnsSeat,tokenRoomLifecycle} from "./token-room-lifecycle.ts";
@@ -10,14 +10,14 @@ import {richTownParty} from "./party-adapters/rt.ts";
 import type {PartyGameSeat} from "./reclaim.ts";
 
 const MAX=8;
-type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null;bot?:true}
+type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null;bot?:true;/** 自己选的队 */team?:number}
 type Saved={schema:1;code:string;version:number;gameEpoch:number;rev:number;party:boolean;hostId?:string;players:Seat[];settings:RichSettings;state:State|null;table:Table|null;seq:Record<string,number>;updatedAt:number}
 /** 各种等待，毫秒。站长要改节奏只改这里。 */
 export const RICH_PACE={bot:450,...RICH_LIMIT,offline:12_000,lag:20_000,show:2_300,intro:5_000,/** 被代走过的人，小游戏自动开始后还留几秒给他碰一下屏幕 */nap:15_000};
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern=/^[A-HJ-NP-Z2-9]{4}$/;
 function ensure(v:unknown,why:string):asserts v{if(!v)throw Error(why)}
-const fields:Record<RichAction["type"],string[]>={READY_LOBBY:[],SET:["settings"],ADD_BOT:[],REMOVE_BOT:["target"],START:[],REMATCH:[],LEAVE:[],TRANSFER:["target"],REMOVE:["target"]};
+const fields:Record<RichAction["type"],string[]>={READY_LOBBY:[],SET:["settings"],ADD_BOT:[],REMOVE_BOT:["target"],START:[],REMATCH:[],LEAVE:[],TRANSFER:["target"],REMOVE:["target"],TEAM:["team","target"]};
 const SIDE=new Set(["stock","sell","mort","redeem","repay","say"]);
 /** 等的是哪一件事；有人先交了选择不算换了一件。 */
 const pendKey=(s:State)=>JSON.stringify([s.round,s.idx,s.pend],(k,v)=>k==="got"||k==="bets"?undefined:v);
@@ -93,7 +93,7 @@ export class RichRoom{
  snap(token?:string):RichSnapshot{
   const f=this.file,me=this.me(token),seat=me?f.players.indexOf(me):-1;
   return {code:this.code,version:f.version,gameEpoch:f.gameEpoch,party:f.party,hostId:f.hostId??null,mySeat:seat>=0?seat:null,serverNow:Date.now(),
-   players:f.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready||!!p.bot,connected:this.live(p),...(p.bot?{bot:true}:{}),...(!p.bot&&this.sleepy.has(p.id)?{away:true}:{})})),
+   players:f.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready||!!p.bot,connected:this.live(p),...(p.bot?{bot:true}:{}),...(p.team!==undefined?{team:p.team}:{}),...(!p.bot&&this.sleepy.has(p.id)?{away:true}:{})})),
    settings:f.settings,playing:!!f.state,over:!!f.state?.over,...(me?{nextSeq:f.seq[me.id]!+1}:{})}
  }
  full(seat:number):RichFull|null{const f=this.file;return f.state?{epoch:f.gameEpoch,rev:f.rev,view:viewFor(f.state,seat),table:this.peek(seat)}:null}
@@ -128,6 +128,15 @@ export class RichRoom{
      if(v.team!==undefined)n.team=v.team===true;if(v.roles!==undefined)n.roles=v.roles===true;
      f.settings=n;break
     }
+    case "TEAM":{
+     ensure(!f.state&&f.settings.team,"现在不能选队");const who=raw.target===undefined||raw.target===p.id?p:host?f.players.find(x=>x.id===raw.target&&x.bot):undefined;ensure(who,"只能给自己选队，房主可以给电脑选");
+     if(raw.team===null){delete who.team;break}
+     ensure(Number.isInteger(raw.team)&&raw.team>=0&&raw.team<teamCount(f.players.length),"没有这一队");
+     const mates=f.players.filter(x=>x!==who&&x.team===raw.team);
+     // 真人优先：电脑占着位子就让出来
+     if(mates.length>1){const bot=who.bot?undefined:mates.find(x=>x.bot);ensure(bot,"这队已经满了");delete bot.team}
+     who.team=raw.team;break
+    }
     case "ADD_BOT":ensure(host&&!f.state,"只有房主可以在开局前加人机");ensure(f.players.length<MAX,"这桌已坐满");this.newBot();break;
     case "REMOVE_BOT":{
      ensure(host&&(!f.state||f.state.over),"开局后不能移出人机");
@@ -138,7 +147,7 @@ export class RichRoom{
      ensure(!f.state&&host,"请房主开始");const n=f.players.length;ensure(n>=2,"至少需要两位玩家，可以加人机");
      ensure(f.players.every(x=>x===p||x.ready||x.bot),"请等所有玩家准备");ensure(f.players.every(x=>this.live(x)),"请等玩家回到牌桌");
      const g=f.settings;ensure(!g.team||n>=4&&n%2===0,"两人一队要 4、6 或 8 个人");
-     f.state=create(n,randomInt(1,0x7fffffff),{map:g.map,mode:{len:g.len,goal:g.end==="goal",knock:g.end==="knock",team:g.team,roles:g.roles}});f.state.ev=[];
+     f.state=create(n,randomInt(1,0x7fffffff),{map:g.map,mode:{len:g.len,goal:g.end==="goal",knock:g.end==="knock",team:g.team,...(g.team?{teams:teamSeats(f.players.map(x=>x.team))}:{}),roles:g.roles}});f.state.ev=[];
      f.table=null;f.gameEpoch++;f.rev=1;this.acks.clear();this.sleepy.clear();this.stepAt=this.bornAt=Date.now();this.readyAt=0;break
     }
     case "REMATCH":ensure(host&&f.state?.over&&!f.party,"普通房房主可以在整局后重开");this.closeGame();break

@@ -29,3 +29,12 @@ export function cleanAction(x: unknown): Action | null {
     if (typeof v === "boolean" || (typeof v === "number" && Number.isSafeInteger(v) && Math.abs(v) < 1e7) || (typeof v === "string" && WORD.test(v) && !(v in Object.prototype))) out[k] = v; else return null;
   } return out;
 }
+/** 候场时按人数能有几队。 */
+export const teamCount = (n: number) => Math.min(4, Math.max(2, Math.ceil(n / 2)));
+/** 两人一队：选了队的先坐好，没选的（或选的队已经没有了、满了）补到人最少的队。返回每人在哪队。 */
+export function teamSeats(picks: (number | undefined)[]): number[] {
+  const h = teamCount(picks.length), l: number[][] = Array.from({ length: h }, () => []), rest: number[] = [];
+  picks.forEach((t, i) => { if (t !== undefined && l[t] && l[t].length < 2) l[t].push(i); else rest.push(i); });
+  for (const i of rest) l.reduce((a, b) => (b.length < a.length ? b : a)).push(i);
+  return picks.map((_, i) => l.findIndex((x) => x.includes(i)));
+}

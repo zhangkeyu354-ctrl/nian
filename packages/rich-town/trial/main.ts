@@ -1,5 +1,5 @@
 // 试玩版：一个人对电脑，规则全部走正式引擎。画面是手绘舞台（stage/），显卡不支持的设备退回平面地图。
-import { BIG, BIGS, CARD, CHANCES, COMPANIES, CROOK, CROOKS, FIRMS, GOALS, GOD, GODS, CARDS, HORSES, HORSE_NAMES, MAGICS, MAPS, MINIS, miniPay, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLE, ROLES, ROUNDS, RULES, SHORT, STREETS, TASKS, TILES, ahead, alive, allied, apply, bjTotal, botAct, buildCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, create, destPrize, diceEV, freeShares, handCap, income, leader, lotValue, mapOf, maxDice, mindScores, needType, netValue, nextOf, owned, paidPrice, rentFor, rentOf, scapegoats, siteLots, stationName, streetsOf, teamOf, upCost, waiting, worth, type Action, type BigType, type CardId, type Ev, type MiniId, type Mode, type Pend, type Prop, type Stake, type State, type Table, type TileId, isTable, patch, tableWaits } from "../src/index.ts";
+import { BIG, BIGS, CARD, CHANCES, COMPANIES, CROOK, CROOKS, FIRMS, GOALS, GOD, GODS, CARDS, HORSES, HORSE_NAMES, MAGICS, MAPS, MINIS, miniPay, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLE, ROLES, ROUNDS, RULES, SHORT, STREETS, TASKS, TILES, ahead, alive, allied, seatAt, apply, bjTotal, botAct, buildCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, create, destPrize, diceEV, freeShares, handCap, income, leader, lotValue, mapOf, maxDice, mindScores, needType, netValue, nextOf, owned, paidPrice, rentFor, rentOf, scapegoats, siteLots, stationName, streetsOf, teamOf, upCost, waiting, worth, type Action, type BigType, type CardId, type Ev, type MiniId, type Mode, type Pend, type Prop, type Stake, type State, type Table, type TileId, isTable, patch, tableWaits } from "../src/index.ts";
 import { RICH_LIMIT as LIMIT, type RichFull, type RichSnapshot, type RichStep, type RichTable } from "../../shared/src/rich-town-protocol.ts";
 import { playTable } from "./table.ts";
 import { PLAY, botMini, show, tomb, tombFall } from "./minis.ts";
@@ -99,7 +99,7 @@ const bookRows = () => {
 function showBook() { dialog("我的账单", `${pages("book")}<div class="sub">只算现金进出，最新的在最上面</div><div class="book">${bookRows()}</div>`); }
 /** 轮到自己：屏幕上方一条大字，手机能震就震一下。 */
 let calledAt = "";
-const buzz = (l: number | number[]) => { try { navigator.vibrate?.(l); } catch { /* 不支持就算了 */ } };
+const buzz = (l: number | number[]) => { try { /* 还没碰过屏幕时浏览器不让震 */ if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(l); } catch { /* 不支持就算了 */ } };
 const yours = Object.assign(document.createElement("div"), { id: "yours", textContent: "轮到你了" }); $("root").append(yours);
 yours.onanimationend = () => yours.classList.remove("on");
 function callMe() { const d = s.pend, key = `${gen}:${s.round}:${s.cur}`; if (d?.k !== "act" || d.p !== I || s.over || calledAt === key) return; calledAt = key; yours.classList.remove("on"); void yours.offsetWidth; yours.classList.add("on"); snd("turn"); buzz([90, 60, 90]); }
@@ -441,7 +441,7 @@ function final() {
   const r = leader(s); dialog("结算", `${podium(r, (p) => r.indexOf(p) + 1, (p) => (s.players[p].out ? "出局" : `${fm(worth(s, p))} 元`))}<table><tr><th>玩家</th><th>总资产</th><th>收租</th><th>营业额</th><th>小游戏胜</th><th>最大付租</th></tr>${r.map((p, i) => `<tr><td>${i + 1} ${nm(p)}</td><td>${s.players[p].out ? "出局" : fm(worth(s, p))}</td><td>${fm(s.players[p].stat.rent ?? 0)}</td><td>${fm(s.players[p].stat.biz ?? 0)}</td><td>${s.players[p].stat.miniWin ?? 0}</td><td>${fm(s.players[p].stat.maxRent ?? 0)}</td></tr>`).join("")}</table>${trend()}
   <h3 style="margin-top:14px">颁奖，每个称号 ${RULES.award} 元</h3><div class="list">${s.awards.map((a) => item(`${a.name}：${NM[a.p]}`, a.text, [], a.p === I)).join("")}</div><h3 style="margin-top:14px">秘密任务，完成奖 ${fm(RULES.goal)} 元</h3><div class="list">${s.players.map((P, i) => item(`${NM[i]}：${s.goals.includes(i) ? "完成" : "没完成"}`, GOALS.find((g) => g.id === P.goal)!.text, [], i === I)).join("")}</div><div class="row">${[...again(), ...(net ? [["看棋盘", close] as Btn] : [])].map(B).join("")}</div>`);
 }
-const opening = () => `<b>开局</b>，每人 ${fm(RULES.cash)} 元和 ${RULES.pt} 点券，外加 ${RULES.start.length} 件小道具，地要自己去买。${NM[s.first]}先走，之后每轮往后轮一个`;
+const opening = () => `<b>开局</b>，每人 ${fm(RULES.cash)} 元和 ${RULES.pt} 点券，外加 ${RULES.start.length} 件小道具，地要自己去买。${NM[seatAt(s, s.first)]}先走，之后每轮往后轮一个`;
 const set: { n: number; map: number; end: "round" | "goal" | "knock"; len: "short" | "normal" | "long"; team: boolean; roles: boolean } = { n: 4, map: 0, end: "round", len: "normal", team: false, roles: false };
 function begin(n = set.n, rounds?: number, map = set.map, mode: Mode = { len: set.len, goal: set.end === "goal", knock: set.end === "knock", team: set.team, roles: set.roles }) {
   gen++; $("app").classList.remove("off"); busy = miniOn = false; picking = null; bubble = {}; s = create(n, Math.floor(Math.random() * 1e9), { rounds, map, mode }); pos = s.players.map((P) => P.pos); log = [opening()]; close(); save(); open(); draw(); void loop();

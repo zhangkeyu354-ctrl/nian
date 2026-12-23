@@ -20,7 +20,7 @@ export const ROUNDS: Record<number, number> = { 2: 50, 3: 45, 4: 40, 5: 35, 6: 3
 /** 短局轮数 */
 export const SHORT = 16;
 
-export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队，坐对面的是队友（人数要是 4、6、8） */ team?: boolean; /** 先到目标资产就赢 */ goal?: boolean; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean }
+export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队（人数要是 4、6、8） */ team?: boolean; /** 每人在哪队，没给就是坐对面的两个人一队 */ teams?: number[]; /** 先到目标资产就赢 */ goal?: boolean; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean }
 export interface Regret { text: string; cash?: number; tile?: TileId }
 export interface Player {
   cash: number; dep: number; loan: number; pt: number; pos: TileId; cards: CardId[]; stocks: number[]; /** 手里每家股票一共花了多少钱买的，算买入价用；送的按当时股价算。老存档没有 */ paid?: number[];
@@ -46,7 +46,7 @@ export type Pend =
 type Task = { t: "turn" } | { t: "step"; left: number } | { t: "land" } | { t: "end" } | { t: "pend"; pend: Pend };
 export interface Ev { k: string; p?: number; text?: string; [x: string]: unknown }
 export interface State {
-  n: number; map: number; mode: Mode; rounds: number; round: number; /** 第一轮谁先走，每轮往后轮一个 */ first: number; idx: number; cur: number; seed: number; over: boolean;
+  n: number; map: number; mode: Mode; rounds: number; round: number; /** 第一轮从出手顺序的第几个开始，每轮往后轮一个 */ first: number; /** 出手顺序，没有就按座位 */ order?: number[]; idx: number; cur: number; seed: number; over: boolean;
   players: Player[]; props: Record<TileId, Prop>; blocks: Record<TileId, "block" | "mine">; gods: Record<TileId, GodId>; pets: Record<TileId, PetId>; npcs: Record<TileId, NpcId>; coins: Record<TileId, number>; chests: TileId[]; /** 礼物箱，里面是一张道具 */ gifts: TileId[]; /** 在外面走的恶人：替谁干活、在哪、走了几步 */ crooks: { id: CrookId; by: number; pos: TileId; n: number }[]; dest: TileId;
   /** 封掉的路：在 at 不能走 to */ closed: { at: TileId; to: TileId; left: number } | null; /** 临时近道 */ cut: { at: TileId; to: TileId; left: number } | null;
   allies: { a: number; b: number; left: number }[]; debts: Debt[]; bounty: { on: number; by: number; n: number }[]; streak: { p: number; n: number }; mayor: number; cheap: number;
@@ -70,7 +70,9 @@ const stat = (P: Player, k: string, v = 1) => { P.stat[k] = (P.stat[k] ?? 0) + v
 export const mapOf = (s: State): GameMap => MAPS[s.map];
 export const alive = (s: State) => s.players.map((_, i) => i).filter((i) => !s.players[i].out);
 export const streetsOf = (s: State) => mapOf(s).streets.map((i) => STREETS[i]);
-export const teamOf = (s: State, p: number) => (s.mode.team ? p % (s.n / 2) : p);
+export const teamOf = (s: State, p: number) => (s.mode.team ? s.mode.teams?.[p] ?? p % (s.n / 2) : p);
+/** 出手顺序里第 k 个是哪个座位。 */
+export const seatAt = (s: State, k: number) => s.order?.[k % s.n] ?? k % s.n;
 export const allied = (s: State, a: number, b: number) => teamOf(s, a) === teamOf(s, b) || s.allies.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
 export const lotValue = (s: State, t: TileId) => { const q = s.props[t]; return TILES[t].price * (1 + (q?.type === "chain" ? 1 : q?.lv ?? 0) * RULES.upCost); };
 /** 扣掉抵押欠款后的净值。 */
@@ -149,7 +151,7 @@ export const canLast = (s: State, p: number) => s.n > 2 && !s.mode.team && !s.pl
 const KEEP = 80;
 /** 现金只从这里进出，账单才不会漏。 */
 function coin(s: State, p: number, n: number, why: string, who = -1) {
-  s.players[p].cash += n; if (!n) return; const f = (s.flow ??= [])[p] ??= { n: 0, log: {}, in: {}, out: {} }, sum = n > 0 ? f.in : f.out;
+  n = Math.round(n); s.players[p].cash += n; if (!n) return; const f = (s.flow ??= [])[p] ??= { n: 0, log: {}, in: {}, out: {} }, sum = n > 0 ? f.in : f.out;
   f.log[++f.n] = [s.round, n, why, who]; delete f.log[f.n - KEEP]; sum[why] = (sum[why] ?? 0) + Math.abs(n);
 }
 function gain(s: State, p: number, n: number, why: string, who = -1) { if (s.players[p].out) return; coin(s, p, Math.round(n), why, who); stat(s.players[p], why, Math.round(n)); }
@@ -240,6 +242,7 @@ export const freeShares = (s: State, c: number) => RULES.stock.float - s.players
 /* ---------- 开局 ---------- */
 export function create(n: number, seed: number, opt: { rounds?: number; map?: number; mode?: Mode; /** 每人的角色，没给就随机 */ roles?: RoleId[]; /** 谁先走，没给就随机 */ first?: number } = {}): State {
   const mode = opt.mode ?? {}, M = MAPS[opt.map ?? 0]; if (mode.team && (n < 4 || n % 2)) mode.team = false;
+  const teams = mode.team ? mode.teams : undefined, h = n / 2; if (teams && (teams.length !== n || Array.from({ length: h }, (_, t) => teams.filter((x) => x === t).length).some((c) => c !== 2))) throw Error("分队不对");
   const rounds = opt.rounds ?? (mode.knock ? RULES.knockMax : mode.goal ? 65 : Math.round(ROUNDS[n] * (mode.len === "long" ? 1.5 : 1)));
   const s: State = {
     n, map: M.id, mode, rounds: mode.len === "short" && !opt.rounds ? SHORT : rounds, round: 0, /* 随机定谁先走：先走后走本来就有差别，写死第一个人不公平 */ first: opt.first ?? ((Math.imul(seed ^ (seed >>> 16), 0x45d9f3b) >>> 8) % n), idx: 0, cur: 0, seed, over: false, props: {}, blocks: {}, gods: {}, pets: {}, npcs: {}, coins: {}, chests: [], gifts: [], crooks: [], dest: M.start, closed: null, cut: null,
@@ -247,6 +250,7 @@ export function create(n: number, seed: number, opt: { rounds?: number; map?: nu
     raise: {}, seal: {}, city: { mul: 1, left: 0 }, sale: 0, pool: RULES.lotto.seed, got: 0, offered: false, asked: false, quota: 0, steps: 0, lastDice: [], todo: [], pend: null, ev: [], minis: 0, played: [], awards: [], goals: [],
     players: Array.from({ length: n }, () => ({ cash: RULES.cash, dep: 0, loan: 0, pt: RULES.pt, pos: M.start, cards: [], stocks: [0, 0, 0, 0, 0], paid: [0, 0, 0, 0, 0], god: null, pet: null, bomb: 0, car: 0, truck: 0, turtle: 0, stuck: 0, where: null, back: false, stay: false, sleep: false, trap: false, coupon: false, via: "big" as const, since: 0, lotto: [], broke: 0, out: 0, task: null, goal: "", role: null, last: false, regret: null, stat: {} })),
   };
+  if (teams) s.order = [0, 1].flatMap((k) => Array.from({ length: h }, (_, t) => teams.flatMap((x, p) => (x === t ? [p] : []))[k]));
   const goals = some(s, GOALS, n), roles = some(s, ROLES, n);
   for (let p = 0; p < n; p++) {
     const P = s.players[p]; P.goal = goals[p].id; if (mode.roles) P.role = opt.roles?.[p] ?? roles[p].id; P.cards = [...RULES.start];
@@ -274,7 +278,7 @@ function run(s: State) {
   }
 }
 function turn(s: State) {
-  s.cur = (s.first + s.idx + s.round) % s.n; const p = s.cur, P = s.players[p]; s.offered = s.asked = false; s.quota = 2; s.todo = [{ t: "end" }]; if (P.out) return;
+  s.cur = seatAt(s, s.first + s.idx + s.round); const p = s.cur, P = s.players[p]; s.offered = s.asked = false; s.quota = 2; s.todo = [{ t: "end" }]; if (P.out) return;
   ev(s, "turn", { p, round: s.round });
   if (P.pet?.id === "cat") gain(s, p, 100, "pet"); if (P.pet?.id === "slime") P.pet.n = Math.min(1200, P.pet.n + 80);
   if (P.stuck > 0) { P.stuck--; stat(P, "skipped"); ev(s, "note", { p, text: `${P.where === "jail" ? "在坐牢" : P.where === "trip" ? "在外面旅游" : P.where === "hotel" ? "在酒店住着" : "在住院"}，${P.stuck ? `还要停 ${P.stuck} 回合` : "下回合就能走"}` }); return; }

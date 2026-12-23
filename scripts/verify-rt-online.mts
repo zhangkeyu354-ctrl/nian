@@ -31,10 +31,10 @@ for(const g of guests){await g.p.goto(`${base}/?game=rt&room=${code}`);await g.p
 const seg=(label:string)=>host.p.getByRole('button',{name:label});
 if(map)await seg('海岛').first().click().catch(()=>bad.push('换不了地图'));
 for(let i=0;i<B;i++){await host.p.getByTestId('rt-add-bot').click();await host.p.waitForFunction(n=>document.querySelectorAll('.rt-seats li:not(.rt-add)').length>=n,N+i+1)}
-await seg('短局').first().click();if(process.env.TEAM)await host.p.getByRole('button',{name:'分队',exact:true}).click();if(process.env.ROLES)await host.p.getByRole('button',{name:'要',exact:true}).click();
+await seg('短局').first().click();if(process.env.TEAM){await host.p.getByRole('button',{name:'分队',exact:true}).click();for(const x of people.slice(0,2)){await x.p.getByTestId('rt-team-1').click();await x.p.locator('[data-testid="rt-team-1"][aria-pressed="true"]').waitFor()}for(const x of people)if(await x.p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))bad.push(x.name+' 候场横向溢出')}if(process.env.ROLES)await host.p.getByRole('button',{name:'要',exact:true}).click();
 await shot(host.p,'候场');await host.p.locator('[data-testid="rt-start"]:enabled').click();
 const ready=(p:Page)=>p.waitForFunction(()=>!!(document.querySelector('.rt-board') as HTMLIFrameElement)?.contentWindow&&!!((document.querySelector('.rt-board') as HTMLIFrameElement).contentWindow as any).T?.s,undefined,{timeout:30_000});
-await Promise.all(people.map(x=>ready(x.p)));await shot(host.p,'开局');await Promise.all(people.map((x,i)=>drive(x.p,!(process.env.SLOW&&i===N-1))));
+await Promise.all(people.map(x=>ready(x.p)));if(process.env.TEAM){const t=await host.p.frameLocator('.rt-board').locator('body').evaluate(()=>(window as any).T.s.mode.teams);if(t[0]!==1||t[1]!==1)bad.push('选的队没生效 '+t)}await shot(host.p,'开局');await Promise.all(people.map((x,i)=>drive(x.p,!(process.env.SLOW&&i===N-1))));
 let again=0,last='',since=Date.now(),said=0;const seen=new Set<string>(),shots=new Set<string>();
 for(;;){
  await host.p.waitForTimeout(400);const l=await Promise.all(people.map(x=>look(x.p).catch(()=>null))),h=l[0];for(const x of l)x?.seen.forEach(k=>seen.add(k));
