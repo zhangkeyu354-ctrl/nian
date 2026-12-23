@@ -5,7 +5,7 @@ import { PASS_MS } from "../../../../packages/drawing-party/src/show.ts";
 import { ThemeIcon } from "../drawing/StudioArt.tsx";
 import { useTurnAlert } from "../feel/index.ts";
 import { Menu, type MenuPage } from "./Menu.tsx";
-import { Art, calm, Clock, Face, Leaf, len, Scene, stage, useLeft, who, type Mood } from "./parts.tsx";
+import { Art, calm, Clock, Face, Leaf, len, Scene, stage, useLeft, useLow, who, type Mood } from "./parts.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Final } from "./Final.tsx";
 import { buzz, cue } from "./sfx.ts";
@@ -36,7 +36,7 @@ export function Seats({ s, v, busy, arrow }: { s: TpSnapshot; v: GameView; busy?
 export function Game({ room, s, v, party }: GameProps) {
   const [page, setPage] = useState<MenuPage | null>(null), me = who(v.players, s.me ?? ""), host = s.host === s.me, n = v.players.length;
   const ms = useLeft(v.deadline, room.offset), kb = useKeyboard();
-  const root = useRef<HTMLElement>(null);
+  const [root, low] = useLow();
   const live = ["THEME", "PROMPT", "TASK"].includes(v.phase), kind = v.task?.kind;
   useTurnAlert((v.phase === "THEME" && v.myThemeVote === undefined) || (["PROMPT", "TASK"].includes(v.phase) && !v.submitted));
 
@@ -58,7 +58,7 @@ export function Game({ room, s, v, party }: GameProps) {
   const busy = v.phase === "PROMPT" ? "在写" : kind === "drawing" ? "在画" : v.phase === "TASK" ? "在猜" : "";
   const last = v.phase === "TASK" && v.step === v.steps, next = last ? "" : v.players[(me + 1) % n]?.name ?? "", from = (me - 1 + n) % n;
   return (
-    <main ref={root} className={`tp-world tp-game tp-${v.phase.toLowerCase()}${kind ? " do-" + kind : ""}${kb ? " typing" : ""}${v.submitted ? " sent" : ""}`} data-mood={mood} style={{ "--kb": kb + "px" } as CSSProperties}>
+    <main ref={root} className={`tp-world tp-game tp-${v.phase.toLowerCase()}${kind ? " do-" + kind : ""}${kb ? " typing" : ""}${v.submitted ? " sent" : ""}${low}${n > 5 ? " crowd" : ""}`} data-mood={mood} style={{ "--kb": kb + "px" } as CSSProperties}>
       <Scene mood={mood} />
       <Top room={room} s={s} left={left} total={total} title={v.phase === "TASK" ? <Steps v={v} /> : v.theme && v.phase === "PROMPT" ? <span className="tp-tag">主题：{v.theme}</span> : null} onMenu={() => setPage("menu")} />
       {v.phase !== "THEME_RESULT" && <Seats s={s} v={v} busy={busy} arrow={v.phase === "TASK"} />}

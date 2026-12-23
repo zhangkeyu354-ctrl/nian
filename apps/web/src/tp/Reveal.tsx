@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import type { GameView, VerdictChoice } from "../../../../packages/drawing-party/src/index.ts";
 import { LAST_PAGE_MS } from "../../../../packages/drawing-party/src/show.ts";
 import { useTurnAlert } from "../feel/index.ts";
-import { calm, Content, Cup, Drawer, Face, Leaf, Mini, outcome, pageKind, Scene, Seal, seat, stage, Sticker, STICKERS, Strip, who, Words, type Mood } from "./parts.tsx";
+import { calm, Content, Cup, Drawer, Face, Leaf, Mini, outcome, pageKind, Scene, Seal, seat, stage, Sticker, STICKERS, Strip, useLow, who, Words, type Mood } from "./parts.tsx";
 import { buzz, cue } from "./sfx.ts";
 import { Top } from "./Table.tsx";
 import type { Album, Room, TpSnapshot } from "./tp-net.ts";
@@ -13,7 +13,7 @@ export interface RevealProps { room: Room; s: TpSnapshot; v: GameView; host: boo
 export function Reveal({ room, s, v, host, me, left, fresh, onMenu, children }: RevealProps) {
   const per = v.steps + 1, chain = Math.floor(v.cursor / per), now = v.cursor % per, a = v.albums![chain];
   /* 正在演哪一页：刷新进来的不重演 */
-  const seen = useRef(fresh ? -1 : v.cursor), [play, setPlay] = useState(-1), [peek, setPeek] = useState<number | null>(null);
+  const seen = useRef(fresh ? -1 : v.cursor), [play, setPlay] = useState(-1), [peek, setPeek] = useState<number | null>(null), [root, low] = useLow();
   useLayoutEffect(() => {
     setPeek(null);
     if (v.cursor !== seen.current && ["REVEAL", "VERDICT"].includes(v.phase) && !calm()) { setPlay(v.cursor); if (now) cue("page"); } else setPlay(-1);
@@ -32,7 +32,7 @@ export function Reveal({ room, s, v, host, me, left, fresh, onMenu, children }: 
   const takeover = hostGone && !host && me >= 0 ? <button type="button" className="tp-go" onClick={() => void room.act({ type: "TAKE_HOST" })}>房主掉线了，我来翻页</button> : null;
   const shared = { room, s, v, a, host, me, takeover };
   return (
-    <main className={"tp-world tp-game tp-reveal " + (page ? "tp-page" : "tp-" + v.phase.toLowerCase())} data-mood={mood}>
+    <main ref={root} className={"tp-world tp-game tp-reveal " + (page ? "tp-page" : "tp-" + v.phase.toLowerCase()) + low} data-mood={mood}>
       <Scene mood={mood} />
       <Top room={room} s={s} bare left={sec} total={30} title={<Books v={v} at={chain} />} onMenu={onMenu} />
       {page ? <Pages {...shared} now={now} per={per} playing={playing} done={done} peek={peek} setPeek={setPeek} last={v.phase === "VERDICT"} />

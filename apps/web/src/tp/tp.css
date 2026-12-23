@@ -441,3 +441,13 @@
 }
 @media (prefers-reduced-motion: reduce) { .tp-world *, .tp-world *::before, .tp-world *::after { animation: none !important; transition: none !important; } .tp-confetti { display: none; } }
 :root[data-motion="off"] :is(.tp-world, .tp-world *, .tp-world *::before, .tp-world *::after) { animation: none !important; transition: none !important; } :root[data-motion="off"] .tp-confetti { display: none; }
+
+/* ---------- 派对房里的小手机：头像挪进顶栏，省下的高度全给画纸（.low 由 useLow 量出来） ---------- */
+.low .tp-seats b, .low > .tp-say p, .low .tp-steps { display: none; }
+.low:not(.crowd) .tp-seats { grid-area: top; align-self: center; margin: 0 62px; } .low:not(.crowd) .tp-seats li { flex-basis: 44px; }
+.low .tp-dock { gap: 6px; } .low.do-drawing > .tp-dock { min-height: 0; } .low.tp-prompt > .tp-dock { min-height: 0; }
+.low .tp-pencils, .tp-world.low .tp-pencils button { height: 66px; } .tp-world.low .tp-cards > div button { min-height: 60px; }
+.low.tp-verdict_result .tp-ends { gap: 58px; } .low.tp-verdict_result .tp-end { min-height: 76px; padding: 6px 12px 8px; } .low.tp-verdict_result .tp-end .tp-words:not(.l1) { font-size: 19px; }
+.low .tp-stack { gap: 6px; } .low .tp-tally { margin-top: 2px; } .low .tp-tally > span { flex-direction: row; justify-content: center; padding: 6px 8px; }
+.low .tp-pencils img { transform: translateY(8px); } .low .tp-pencils button:hover img { transform: translateY(5px); } .low .tp-pencils .on img { transform: translateY(0) scale(1.14); }
+.low .tp-works:is([data-n="3"], [data-n="5"]) { --cols: 3; }

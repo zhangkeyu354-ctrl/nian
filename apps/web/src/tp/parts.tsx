@@ -137,3 +137,14 @@ export function Strip({ a, arts, players, now, total, onPick }: { a: Album; arts
       </li>); })}</ol>
   );
 }
+
+/** 派对房的顶栏和规则条会占掉高度，媒体查询看不见，所以直接量牌桌：竖着又不到 600 高就换紧凑排法 */
+export function useLow() {
+  const ref = useRef<HTMLElement>(null), [low, setLow] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const check = () => setLow(el.clientHeight < 600 && innerHeight > innerWidth), ro = new ResizeObserver(check);
+    check(); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return [ref, low ? " low" : ""] as const;
+}
