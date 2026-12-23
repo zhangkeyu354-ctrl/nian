@@ -34,7 +34,8 @@ function Room({ code, token }: { code: string; token?: string }) {
       const el = app.current; if (!el) return;
       const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY), h = Math.max(280, (window.visualViewport?.height ?? innerHeight) - top);
       el.style.setProperty("--we-h", Math.round(h) + "px");
-      el.dataset.size = h < 480 ? "tiny" : h <= 640 ? "short" : "tall";
+      el.dataset.size = h < 480 ? "tiny" : h <= 760 ? "short" : "tall";
+      el.toggleAttribute("data-mini", h < 360);
     };
     fit();
     const t = setInterval(fit, 600);
