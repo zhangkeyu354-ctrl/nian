@@ -29,6 +29,21 @@ const preloadHallCovers = {
     return html.replace("</head>", `<script>${js}</script></head>`);
   },
 };
+// 开屏动画不等样式表：样式表放在 <head> 里时，浏览器要等它下载完才肯画第一笔，网慢时开屏迟迟不出来。
+// 挪到页面最后，开屏先画；入口脚本仍会等样式表到齐才执行，大厅不会没样式就露出来。
+const bootBeforeCss: Plugin = {
+  name: "boot-before-css",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler(html, ctx) {
+      if (!ctx.path.endsWith("/index.html")) return html;
+      const links = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n?/g) ?? [];
+      if (!links.length || !html.includes("</body>")) throw new Error("开屏：没找到样式表或 </body>，请检查 index.html");
+      return links.reduce((h, l) => h.replace(l, ""), html).replace("</body>", () => `${links.map((l) => l.trim()).join("")}</body>`);
+    },
+  },
+};
 // 针对最终浏览器产物（含延迟加载 chunk）：避免图鉴误导入服务端整副牌。
 const pkmBrowserPayload: Plugin = {
   name: "pkm-browser-payload-boundary",
@@ -49,7 +64,7 @@ const pkmBrowserPayload: Plugin = {
 };
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [tailwindcss(), preloadHallCovers, pkmBrowserPayload],
+  plugins: [tailwindcss(), preloadHallCovers, bootBeforeCss, pkmBrowserPayload],
   // 版本号：Render 构建时取提交号，本地为 local（设置页面底部显示）
   define: {
     __HALL_COVER_V__: JSON.stringify(hallCoverVersions),

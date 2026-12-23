@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN" translate="no" class="notranslate"><head><meta charset="UTF-8"/><meta name="google" content="notranslate"/><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/><meta name="theme-color" content="#120e0b"/><meta name="robots" content="noindex, nofollow"/><link rel="manifest" href="/manifest.webmanifest"/><link rel="icon" type="image/png" href="/assets/pwa-lantern-192.png"/><link rel="apple-touch-icon" href="/assets/pwa-lantern-192.png"/><title>再来一局</title></head><body><div id="root"></div><style id="boot-css">
-/* 开屏（2026-12-23 重做）：站标的几张牌轮流洗到最底下；进大厅时牌飞到左上角变成站标。动画只动 transform 和 opacity，加载脚本时也不卡 */
+/* 开屏（2026-12-23 重做）：站标的几张牌轮流洗到最底下；进大厅时牌飞到左上角变成站标。动画只动 transform 和 opacity，加载脚本时也不卡。入场从 .02 而不是 0 开始：全透明时浏览器当作还没内容，会一直停在上一页 */
 @font-face{font-family:BootTitle;src:url(data:font/woff2;base64,d09GMgABAAAAAAOkAAwAAAAAB2AAAANVAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHCAGYABMEQgKigCINQE2AiQDDgsMAAQgBQYHIBu2BVGUqcksxRcFNpEdg/VJfc5Q0CVVOJwOoV5s+ycO5t9RHIOx52vKCL4fa/veRzV5qFxiulujwVU0FCKJlKleioWiUazdX3bvIbw9/B+hSge+jbhbhW5TVDI7aHqwBFi5Y6qK5kLYtmCQ9F+bIWRgRj0H60IAl3sc1V3DyqI2cGSFAY2N0ZoWb9HISxs4nW7ratH5YA8xod1fn+Lz7X8OLMIwsHcFAgxTWG0XbcWQUfXyAwItBg2LiamFDU3qoPYPqMv/OFdPnmUC5q9fxY5KWEG963gTOMt24uakuzDV1LJfq6Ycu0RAPOcGRpE3UTJ9ivgw1Rn/RYsmKZesNqT4V3dr/4Cai5g+GVvtHtIj7okQ7Fqn4MAWTyfxEc2Sl0CHrgfp+q5q1/0Ps119XUuDgwODr59VQqlbjOIU5NrNst/QX6hNRvFCKJ7F481vMIq7UNvLb4NS+6Ig6AElNaiu2JItiBOfQmqO4KwJVBcsX/LJwjPG8AcOiB/T6qB4D7BghBuA0+y28YhmScx4VHGx9rmZXyQRgvZAeX7GCHY8Su7KLC9dY+JLbqgxyPihe4ReO6sQ252gmbIv26uOBOSzTAJvgzkjxgeZ/Y0qnYO2lZv4QMYelVe+au8txbzCOZbhIqc3GOWLFynYKF/EFP08yFGAxt4jMMg45xknGW86bRra3nTG0XcnOyyNhGIkwTdtICv66XAZkyKAPxA1sB1qq1g+sAsaVTxxIu0fNmNKCkioTqWATfhBXWwqtjCUsRAKVAGEzopXKJaGf3dA2alT5he86AXQ50502dNEWAKFcwJmit3eZ6kiUYwlqW9BV8E8iEGJHP8iRvcYb/6p1lDyxFiLzWtcLd2AuAdBJVDt7p5bLzDxs8dUMH6HpoHjHnAK9QTy4cUYC/v4J5CfRoQnkD9ngMbgj23CiRTyAfUSAmyctq1FZeW0MAiCsZQgLW/ZbtGTYvK5ymRWwZiA1WN3ZkcHA6Rdhw/K5XlZ4uUGScpEcMjdHGypIAMmzS+wAYCTQRMAA+wu96BbhiSYBBy73/Dwu/ve0vvfoMbyBg8rpsOTae//T/+T+VeO0Sh18b8cXRjgd4NwL874VsnfXTG2oFRtfd7rd6qgtrutSPYGRajakgoAAAA=) format("woff2")}
 html,body{margin:0;background:#13100d}
 #boot{--ez:cubic-bezier(.16,1,.3,1);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;color:#f4ede0;font-family:"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
@@ -29,11 +29,11 @@ html,body{margin:0;background:#13100d}
 #boot.out{pointer-events:none}#boot.out .bt-bg{opacity:0}
 #boot.out :is(.bt-name,.bt-sub,.bt-run,.bt-tip,.bt-sh){animation:none;opacity:0;transition:opacity .16s}
 #boot.out:not(.fly) .bt-st{animation:btLeave .34s ease both}
-@keyframes btDeal{from{opacity:0;transform:translateY(54px) rotateY(100deg) scale(.8)}}
-@keyframes btFade{from{opacity:0}}
+@keyframes btDeal{from{opacity:.02;transform:translateY(54px) rotateY(100deg) scale(.8)}}
+@keyframes btFade{from{opacity:.02}}
 @keyframes btLeave{to{opacity:0;transform:scale(1.07)}}
-@keyframes btPop{from{opacity:0;transform:translateY(16px) scale(.92)}}
-@keyframes btUp{from{opacity:0;transform:translateY(10px)}}
+@keyframes btPop{from{opacity:.02;transform:translateY(16px) scale(.92)}}
+@keyframes btUp{from{opacity:.02;transform:translateY(10px)}}
 @keyframes btSheen{60%,100%{transform:translateX(280%) skewX(-16deg)}}
 @keyframes btRun{from{transform:translateX(-105%)}to{transform:translateX(235%)}}
 @keyframes btLoop{0%{transform:translate3d(10.7px,-4.3px,20px) rotate(10deg)}11%{transform:translate3d(66px,-16px,26px) rotate(30deg)}11.6%{transform:translate3d(58px,-6px,-6px) rotate(24deg)}24%{transform:translate3d(-3px,1px,0) rotate(-3deg) scale(.95)}33.33%{transform:translate3d(-3px,1px,0) rotate(-3deg) scale(.95)}38.33%{transform:translate3d(-3px,1px,0) rotate(-3deg) scale(.95)}57.33%{transform:translate3d(-16px,5px,10px) rotate(-14deg)}66.67%{transform:translate3d(-16px,5px,10px) rotate(-14deg)}71.67%{transform:translate3d(-16px,5px,10px) rotate(-14deg)}90.67%{transform:translate3d(10.7px,-4.3px,20px) rotate(10deg)}100%{transform:translate3d(10.7px,-4.3px,20px) rotate(10deg)}}
@@ -43,16 +43,17 @@ html,body{margin:0;background:#13100d}
 </style><div id="boot" role="status" aria-label="正在加载"><div class="bt-bg"></div><div class="bt-st"><div class="bt-box" aria-hidden="true"><div class="bt-sh"></div><div class="bt-deck"><div class="bt-c"><svg viewBox="0 0 60 84"><defs><linearGradient id="bt1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff6e3"/><stop offset="1" stop-color="#ead9b8"/></linearGradient></defs><rect x="1.5" y="1.5" width="57" height="81" rx="11" fill="url(#bt1)" stroke="#5a4630" stroke-width="3"/><path d="M45 33a16 16 0 1 1-6.2-10.8" fill="none" stroke="#efa93a" stroke-width="8" stroke-linecap="round"/><path d="M43.2 12.4l-2.4 13.2 12.8-2.8z" fill="#e2962a"/><circle cx="30" cy="42" r="5.2" fill="#e2397d"/></svg></div><div class="bt-c"><svg viewBox="0 0 60 84"><defs><linearGradient id="bt2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3fb8c4"/><stop offset="1" stop-color="#1f7f8a"/></linearGradient></defs><rect x="1.5" y="1.5" width="57" height="81" rx="11" fill="url(#bt2)" stroke="#0e3f45" stroke-width="3"/><path d="M12 12h36M12 20h24" stroke="#bff1f4" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/><path d="M30 33 42 48 30 63 18 48Z" fill="none" stroke="#bff1f4" stroke-opacity=".55" stroke-width="3.5" stroke-linejoin="round"/></svg></div><div class="bt-c"><svg viewBox="0 0 60 84"><defs><linearGradient id="bt3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0588f"/><stop offset="1" stop-color="#b72561"/></linearGradient></defs><rect x="1.5" y="1.5" width="57" height="81" rx="11" fill="url(#bt3)" stroke="#5c1233" stroke-width="3"/><circle cx="30" cy="31" r="9" fill="#ffe3ee"/><path d="M30 38c-8 0-13 4-13 7.5 0 2.5 3 3 7 3-1 6-4 9-7 13.5h26c-3-4.5-6-7.5-7-13.5 4 0 7-.5 7-3 0-3.5-5-7.5-13-7.5Z" fill="#ffe3ee"/></svg></div></div></div><div class="bt-game" aria-hidden="true"></div><div class="bt-name">再来一局</div><div class="bt-sub">朋友桌游合集</div><div class="bt-run" aria-hidden="true"><i></i></div><div class="bt-tip" id="bt-tip">正在洗牌</div></div></div><script>(function(){
 var b=document.getElementById("boot");if(!b)return;
 var $=function(s){return b.querySelector(s)},tip=$(".bt-tip"),t0=Date.now(),done=false,calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
-var tips=["正在洗牌","正在摆好棋盘","正在请朋友入座"],ti=0;
+var tips=["正在洗牌","正在摆好棋盘","正在请朋友入座"],ti=0,keep=function(){};
 // 这次浏览里已经看过开屏：很快就好的页面不再闪一下动画
 try{if(sessionStorage.getItem("boot-seen"))b.classList.add("again");sessionStorage.setItem("boot-seen","1");
 // 从大厅点进游戏：换成这款游戏的封面和名字
-var g=JSON.parse(sessionStorage.getItem("boot-game")||"null");sessionStorage.removeItem("boot-game");
-if(g&&Date.now()-g.at<15000&&g.cover&&location.search.length>1){var im=new Image();im.alt="";im.onerror=function(){b.classList.remove("game");$(".bt-name").textContent="再来一局"};im.src=g.cover;$(".bt-game").appendChild(im);$(".bt-name").textContent=g.title;b.classList.add("game");tips=["正在进入"];tip.textContent=tips[0]}}catch(e){}
+// 开好房间后网址会带上房号再载入一次，同一款游戏接着用封面，不跳回站标
+var g=JSON.parse(sessionStorage.getItem("boot-game")||"null"),q=new URLSearchParams(location.search),id=q.get("game")||q.get("view")||"";sessionStorage.removeItem("boot-game");
+if(g&&Date.now()-g.at<15000&&g.cover&&location.search.length>1&&(!g.id||g.id===id)){g.id=id;keep=function(){g.at=Date.now();try{sessionStorage.setItem("boot-game",JSON.stringify(g))}catch(e){}};keep();var im=new Image();im.alt="";im.onerror=function(){b.classList.remove("game");$(".bt-name").textContent="再来一局"};im.src=g.cover;$(".bt-game").appendChild(im);$(".bt-name").textContent=g.title;b.classList.add("game");tips=["正在进入"];tip.textContent=tips[0]}}catch(e){}
 function say(s){tip.classList.add("sw");setTimeout(function(){tip.textContent=s;tip.classList.remove("sw")},250)}
 var a=setInterval(function(){if(Date.now()-t0>9000){clearInterval(a);say("网络有点慢，再等一下")}else if(ti<tips.length-1)say(tips[++ti])},2400);
 function finish(){
-  if(done)return;done=true;clearInterval(a);
+  if(done)return;done=true;clearInterval(a);keep();
   var spent=Date.now()-t0,quick=spent<250||(b.classList.contains("again")&&spent<420);
   if(quick&&(calm||b.classList.contains("again"))){b.remove();return}
   var box=$(".bt-box"),logo=!b.classList.contains("game")&&!calm&&box.animate&&document.querySelector(".hall2-logo"),to=logo&&logo.getBoundingClientRect(),end=function(){if(logo)logo.style.visibility="";b.remove()};

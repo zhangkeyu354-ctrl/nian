@@ -29,6 +29,16 @@ const sheet = (p: Page) => p.locator(".hall-sheet").count();
 try {
   await Promise.all([
     (async () => {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage();
+      await p.route(/\/assets\/main-.*\.(js|css)/, async r => { await wait(2500); await r.continue(); });
+      await p.goto(base + "/", { waitUntil: "commit" }); await wait(1200);
+      const fcp = await p.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0);
+      ok("网慢时开屏不等样式表就画出来", fcp > 0 && fcp < 1200, String(Math.round(fcp)));
+      await p.waitForSelector(".cart");
+      ok("样式表到齐后大厅才露出来", await p.evaluate(() => [...document.styleSheets].some(x => x.href?.includes("/assets/main-"))));
+      await c.close();
+    })(),
+    (async () => {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p = await c.newPage();
       let slow = 1500;
       await p.route(/\/assets\/main-.*\.js/, async r => { await wait(slow); await r.continue(); });
@@ -44,6 +54,9 @@ try {
       await p.click(".hall-primary");
       await p.waitForSelector("#boot.game .bt-game img");
       ok("进游戏时开屏显示游戏名", await p.locator(".bt-name").innerText() === "牛头王");
+      await p.waitForURL(/room=/, { waitUntil: "commit" });
+      await p.waitForSelector("#boot.game .bt-game img");
+      ok("开好房间再载入时还是这款游戏的封面", await p.locator(".bt-name").innerText() === "牛头王");
       await p.locator("#boot").waitFor({ state: "detached", timeout: 15_000 });
       ok("进了游戏后开屏收走", true);
       await c.close();
