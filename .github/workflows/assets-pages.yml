@@ -8,6 +8,7 @@ on:
   workflow_dispatch: {}
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -35,4 +36,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # 刚传完的素材包，GitHub 有时要过几秒才查得到；没查到就部署会直接失败（2026-12-23 连续两次）。
+      - name: Wait for artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 24); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq .total_count || echo 0)
+            if [ "$n" -ge 1 ]; then exit 0; fi
+            sleep 5
+          done
+          echo "等了两分钟还查不到素材包"; exit 1
       - uses: actions/deploy-pages@v4
