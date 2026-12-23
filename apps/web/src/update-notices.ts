@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-23-entry-button", date: "2026-12-23", game: "开房间", title: "文字房的按钮看得见了", text: "修复开房间和点邀请链接进文字房时，「创建文字房」「加入文字房」按钮变成一块黑、看不见字的问题" },
+  { id: "2026-12-23-entry-button-dev", dev: true, date: "2026-12-23", game: "开房间", title: "文字房入口按钮黑底黑字（Claude）", text: "party.css 的通用按钮样式和 party-entry.css 的入口按钮优先级相同、排在后面，把底色和字色都盖掉了。入口按钮改用 section.party-entry-gate 提高优先级。verify:lobby 新增创建、加入两处按钮的文字对比度检查。" },
   { id: "2026-12-23-ma-stage", date: "2026-12-23", game: "魔法运动员", title: "魔法运动员搬进立体赛场", text: "· 赛道立起来了：镜头跟着选手跑，摔倒、撞飞、冲线都看得清清楚楚\n· 骰子按住往上一甩就掷出去；选秀和派选手也能往上甩\n· 整局一屏看全，自己的技能一直在下面，不用上下滑\n· 颁奖、总冠军和最终成绩重新做了，能看到每场谁跑的、得几分\n· 想看原来的平面赛道，在「菜单」里切换" },
   { id: "2026-12-23-ma-stage-dev", dev: true, date: "2026-12-23", game: "魔法运动员", title: "魔法运动员牌桌、操作和演出重做（Claude，站长要求）", text: "规则引擎和联机协议未改。立体赛道不用 WebGL：ma/camera3.ts 算镜头，棋盘和草地是一层 matrix3d，纸板人按透视摆放；arena.ts 每帧驱动（镜头用临界阻尼，静止时不跑），board3.ts 把原版棋盘的编号转正。MagicalAthlete.tsx 拆成 Table（比赛）、Pick（选秀、派选手）、Show（演出）；playback.ts 仍是唯一的演出排程，多了快进，分数等演完才变。立牌由 scripts/ma-stage/props.py 从原版棋盘抠出，标题字得意黑（OFL）由 font.py 取子集，新增文案要重跑。原平面赛道 Track.tsx 保留，在菜单里切换。骰子仍是平面图。验收：npm run verify:ma-browsers（MA_PARTY=1 走派对房）、verify-ma-afk.ts。" },
   { id: "2026-12-23-nm-barn", date: "2026-12-23", game: "牛头王", title: "牛头王搬进谷仓牧场，公牛真的会冲出来", text: "· 牌桌换成谷仓牧场，四排牌放进木牛栏，一轮 10 张从白天打到点灯；手机、平板、电脑都铺满，牌更大\n· 有人放成第 6 张，公牛会冲进牛栏把整排顶走，收了几个牛头盖章告诉你\n· 点牌选中再点一次，或者直接往上拖，都能出牌；选中时会告诉你它现在会接到哪排、会不会收牌\n· 翻牌和放牌一张张演，灯光跟着牌走，嫌慢可以点「跳过」\n· 挑一排收走时，每排直接写着要收几个牛头；补上了牛叫、蹄声和落牌声\n· 牌面和规则都没变" },

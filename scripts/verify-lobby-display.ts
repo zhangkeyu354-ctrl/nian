@@ -109,6 +109,30 @@ try {
   await checkCards(page, "首页", ".cart", ".cart-art");
   await page.screenshot({ path: `${out}/home.png`, fullPage: true });
 
+  // 开房间 / 受邀进房的主按钮：字和底色要分得清（2026-12-23 曾被全局按钮样式盖成黑底黑字）
+  const checkEntryButton = async (where: string, target: Page = page) => {
+    const button = target.locator(".party-entry-gate>button");
+    await button.waitFor({ timeout: 10_000 });
+    const { color, backs } = await button.evaluate(el => {
+      const s = getComputedStyle(el);
+      return { color: s.color, backs: s.backgroundImage === "none" ? [s.backgroundColor] : s.backgroundImage.match(/rgba?\([^)]+\)/g) ?? [] };
+    });
+    const lum = (c: string) => { const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map(v => { const x = Number(v) / 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+    const ratio = Math.min(...backs.map(b => (Math.max(lum(color), lum(b)) + .05) / (Math.min(lum(color), lum(b)) + .05)));
+    if (ratio < 4.5) bad(`${where}：按钮文字看不清（对比度 ${ratio.toFixed(1)}，至少要 4.5）`);
+  };
+  await page.goto(base + "/?party=new&choose=1"); await checkEntryButton("创建文字房");
+  await page.screenshot({ path: `${out}/entry-create.png` });
+  await page.locator(".party-entry-gate>button").click();
+  await page.waitForURL(u => /party=[A-Z0-9]{4}/.test(u.search) && !/party=NEW/i.test(u.search), { timeout: 10_000 });
+  const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const code = new URL(page.url()).searchParams.get("party");
+  const invite = await guest.newPage();
+  await invite.goto(`${base}/?party=${code}&invite=1`);
+  await checkEntryButton("加入文字房", invite);
+  await invite.screenshot({ path: `${out}/entry-join.png` });
+  await guest.close();
+
   // 派对房
   await page.goto(base + "/?party=new"); await delay(4000); await scrollAll(page);
   await checkOverflow(page, "房间");
