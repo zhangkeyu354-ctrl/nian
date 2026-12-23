@@ -707,10 +707,9 @@ async function verifyNaodongScale(browser: Browser) {
       await pageH.getByRole("button", { name: /创建房间/ }).first().click();
       await pageH.waitForTimeout(1000);
       const code = new URL(pageH.url()).searchParams.get("room")!;
-      const selects = pageH.locator("select");
-      if ((await selects.count()) > 0) {
-        await selects.first().selectOption("9").catch(() => {});
-        await pageH.waitForTimeout(300);
+      for (let i = 4; i < 9; i++) {
+        await pageH.getByRole("button", { name: "增加座位" }).click();
+        await pageH.waitForTimeout(150);
       }
       await pageG.goto(`${BASE}/?game=nd&room=${code}`, { waitUntil: "domcontentloaded" });
       await pageG.waitForTimeout(700);
