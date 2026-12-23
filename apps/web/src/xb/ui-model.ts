@@ -34,18 +34,40 @@ export function settlement(view: View) {
     { kind: "total", label: "总分变化", delta: h.delta },
   ];
 }
-export function revealFrame(elapsed: number, players: number) {
-  const scoreAt = 600 + players * 900;
-  const duration = Math.max(6000, scoreAt + 1400);
+/** 翻牌顺序：先翻没被指认的瞎掰人，把悬念留给被指认的人和老实人。想想的身份本来就公开，不翻。 */
+export function revealOrder(view: View) {
+  const h = view.history.at(-1);
+  const ids = view.players.map((p) => p.id).filter((id) => id !== view.guesser);
+  if (!h) return ids;
+  const tail = [...new Set([h.selected, h.truth])];
+  return [...ids.filter((id) => !tail.includes(id)), ...tail];
+}
+/** 揭晓的时间表：聚光灯乱扫 → 逐个翻牌（最后两张放慢）→ 宣布结果 → 指认分、质疑分 → 可以继续。最长不超过 12 秒。 */
+export function showTimeline(elapsed: number, players: number, challenged: boolean) {
+  const cards = players - 1, fast = Math.max(0, cards - 2), step = fast ? Math.min(800, 4000 / fast) : 0;
+  const openAt = Array.from({ length: cards }, (_, i) => (i < fast ? 1700 + i * step : 2400 + fast * step + (i - fast) * 1500));
+  const verdictAt = openAt[cards - 1] + 800, guessAt = verdictAt + 1000, challengeAt = guessAt + (challenged ? 800 : 0), doneAt = challengeAt + 900;
+  let focus = -1;
+  openAt.forEach((t, i) => { if (elapsed >= t - (i < fast ? step * 0.55 : i === cards - 1 ? 1000 : 600)) focus = i; });
   return {
-    visible: Math.min(
-      players,
-      Math.max(0, Math.floor((elapsed - 600) / 900) + 1),
-    ),
-    scores: elapsed >= scoreAt,
-    done: elapsed >= duration,
-    duration,
+    visible: openAt.filter((t) => elapsed >= t).length,
+    focus,
+    warmup: focus < 0,
+    verdict: elapsed >= verdictAt,
+    settlementIndex: elapsed < guessAt ? -1 : elapsed < challengeAt || !challenged ? 0 : 1,
+    scores: elapsed >= challengeAt,
+    done: elapsed >= doneAt,
+    duration: doneAt,
   };
+}
+/** 主持人怎么坐：在给定的地方里让头像最大；大小差不多时少排几排。 */
+export function castLayout(width: number, height: number, n: number, plate: number, max = 300) {
+  let best = { rows: [n], size: 0 };
+  for (let r = 1; r <= Math.min(4, n); r++) {
+    const cols = Math.ceil(n / r), size = Math.floor(Math.max(30, Math.min(max, (width / cols) * 1.06, (height / r - plate) / 0.95)));
+    if (size > best.size * 1.12) best = { rows: Array.from({ length: r }, (_, i) => Math.floor(n / r) + (i >= r - (n % r) ? 1 : 0)), size };
+  }
+  return best;
 }
 export function titles(
   view: View,
