@@ -40,7 +40,7 @@ await a.click("[data-testid=fl-start]");
 let finals = 0, rounds = 0;
 async function step(p: Page, me: number) {
   if (await p.$("[data-testid=fl-final]")) { await p.click("[data-testid=fl-final]"); finals++; return; }
-  if (await p.$("text=再来一场")) return "done";
+  if (await p.$("text=/再来一场|等房主开新一场/")) return "done"; // 房主和客人看到的字不一样
   const ack = await p.$("[data-testid=fl-ack]:not([disabled])");
   if (ack) { await ack.click(); if (me === 0) rounds++; return; }
   const t = await p.$("[data-testid^=fl-target-]");

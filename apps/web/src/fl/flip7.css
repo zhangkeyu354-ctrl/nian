@@ -158,7 +158,7 @@
 .fl-score li.s-bust .cards { filter: grayscale(.75) brightness(.8); }
 .fl-score .bar { grid-area: bar; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, .4); overflow: hidden; }
 .fl-score .bar i { display: block; height: 100%; border-radius: 4px; transition: width 1.1s cubic-bezier(.2, .8, .2, 1); }
-.fl-how { text-align: center; text-shadow: 0 1px 4px #08222d; }
+.fl-how { align-self: center; text-align: center; padding: 4px 14px; border-radius: 14px; background: rgba(5, 24, 32, .82); }
 .fl-result .fl-dock { margin-top: auto; }
 @media (min-width: 760px) and (min-height: 560px) {
   .fl-score .cards .fl-card.xs { --w: 34px; } .fl-score .cards .fl-num { font-size: 19px !important; } .fl-score .cards .fl-mod { font-size: 13px !important; }
@@ -171,7 +171,11 @@
   .fl-entry .fl-hero { grid-area: 2 / 1 / 5 / 2; align-self: center; zoom: 1.5; }
   .fl-entry .fl-form { grid-area: 3 / 2; margin-top: 0; }
   .fl-entry .fl-rules { grid-area: 4 / 2; align-self: start; }
-  .fl-lobby { padding-inline: max(40px, calc((100% - 860px) / 2)); }
+  .fl-lobby { display: flex; flex-direction: column; padding-inline: max(40px, calc((100% - 940px) / 2)); }
+  .fl-lobby > .fl-head { margin-top: auto; }
+  .fl-lobby > .fl-dock { margin-bottom: auto; }
+  .fl-lobby .fl-seats li { min-height: 64px; font-size: 18px; }
+  .fl-lobby > .fl-dock, .fl-result > .fl-dock { background: none; }
   .fl-lobby .fl-seats { grid-template-columns: 1fr 1fr; }
   .fl-result:has(.two) { padding-inline: max(40px, calc((100% - 1160px) / 2)); }
   .fl-score.two { grid-template-columns: 1fr 1fr; gap: 12px; }
