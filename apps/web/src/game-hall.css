@@ -619,6 +619,6 @@ html:has(.hall-with-nav dialog[open]) { overflow: hidden; }
 @keyframes dialog-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .hall-with-nav .hall-updates[open], .hall-with-nav .hall-updates[open]::backdrop { animation: none; } }
 /* 手机上手指离开后不留「悬停」底色；拉过头时露出的底也是同一个颜色 */
-.hall-with-nav .cart, .hall-with-nav .cart:hover { background: none; }
+.hall-with-nav .cart, .hall-with-nav .cart:hover, .hall-with-nav .me-row:hover:not(:active) { background: none; }
 @media (hover: none) { .hall-with-nav .hall-fav:not(.on):hover { background: linear-gradient(180deg, #3a322b, #26201b); } }
 html:has(.hall-with-nav) { background: #120e0b; }
