@@ -41,8 +41,8 @@ export function useReveal(v: View) {
   };
 }
 
-export function Verdicts({ v, reveal, side }: { v: View; reveal: Reveal; side: boolean }) {
-  return <div className={"dc-verdicts" + (side ? " side" : "")}>{([0, 1] as Team[]).map((k) => <Verdict key={k} v={v} k={k} reveal={reveal} />)}</div>;
+export function Verdicts({ v, reveal, side, only }: { v: View; reveal: Reveal; side: boolean; only: Team | null }) {
+  return <div className={"dc-verdicts" + (only !== null ? " one" : side ? " side" : "")}>{([0, 1] as Team[]).filter((k) => only === null || only === k).map((k) => <Verdict key={k} v={v} k={k} reveal={reveal} />)}</div>;
 }
 function Verdict({ v, k, reveal }: { v: View; k: Team; reveal: Reveal }) {
   const r = v.teams[k].log.at(-1)!, mine = k === v.myTeam, us = mine ? "我队" : "对手", them = mine ? "对手" : "我队";

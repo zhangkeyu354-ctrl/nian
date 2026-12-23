@@ -72,6 +72,8 @@ export function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: View }) {
   const guesses = useGuesses(s.code, v), [clues, setClue] = useClues(v), { draft, change, lock } = useDraft(room, v);
   const enc = v.teams[t].encryptor === me, encoding = v.phase === "CLUE" && enc && !v.teams[t].clueDone, done = v.teams[t].done;
   const reveal = useReveal(v), showing = v.phase === "RESULT" && !reveal.over;
+  const [look, setLook] = useState<Team | null>(null);
+  useEffect(() => setLook(null), [v.round, v.phase]);
   const [side, setSide] = useState<Team>(t), [panel, setPanel] = useState<null | "menu" | { notes: Team }>(null);
   const wasOver = useRef(v.phase === "FINISHED");
   const name = (i: number) => (i === me ? "你" : v.players[i]?.name ?? "");
@@ -97,7 +99,11 @@ export function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: View }) {
   if (v.phase === "FINISHED") return <Final room={room} v={v} me={me} host={host} guesses={guesses[0]} live={!wasOver.current} />;
 
   const wide = box.w > box.h * 1.05 && box.w >= 560, duo = wide && box.w >= 900 && box.h >= 560, result = v.phase === "RESULT";
-  const typing = kb > 0 || (box.h > 0 && box.h < 470 && !wide);
+  /* 派对房顶上有房间栏、规则速览、语音提示，牌桌可能只剩两百多像素高。flat：横着又矮，左栏放状态和按钮，右边整块给牌桌；solo：放不下两张结果卡，一次看一张 */
+  const flat = wide && box.h > 0 && box.h < 350, short = !wide && box.h > 0 && box.h < 590, solo = result && (flat || (short && box.h < 480));
+  const writing = (v.phase === "CLUE" && side === t && encoding) || (v.phase === "TIEBREAK" && side === o);
+  const typing = !flat && (kb > 0 || (writing && box.h > 0 && box.h < 470 && !wide));
+  const card = reveal.over ? look ?? reveal.active : reveal.active;
   const past = { [t]: notesFor(v, t), [o]: notesFor(v, o) } as Record<Team, string[][]>;
   const slots = (k: Team): Slot[] => past[k].map((p, i) => (k === t ? { title: v.myWords[i], past: p } : { title: guesses[0][i] || "未知", ghost: !guesses[0][i], past: p }));
   const waitName = name(v.teams[t].encryptor), hurry = s.deadline && !result ? "倒计时走完，没交的算空着" : "";
@@ -138,8 +144,8 @@ export function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: View }) {
       : mine ? (done.decode ? "解码锁好了" : enc ? "队友在解码" : "解我队的码") : !v.needIntercept ? "这轮不截获" : done.intercept ? "截获锁好了" : "截对手的码";
     const todo = !result && ((v.phase === "CLUE" && encoding && mine) || (v.phase === "GUESS" && (mine ? !enc && !done.decode : v.needIntercept && !done.intercept)) || (v.phase === "TIEBREAK" && !mine && !v.myTiebreakDone));
     return (
-      <button type="button" key={k} data-team={k} className={`dc-side ${TC[k]}${(side === k || duo) && !result ? " on" : ""}${todo ? " todo" : ""}`} aria-pressed={side === k} aria-label={`${mine ? "我队" : "对手"}，截获 ${got.intercepts} 次，失误 ${got.misses} 次，${state}`}
-        onClick={() => { cue("page"); if (result) setPanel({ notes: k }); else setSide(k); }}>
+      <button type="button" key={k} data-team={k} className={`dc-side ${TC[k]}${(side === k || duo) && !result || (solo && card === k) ? " on" : ""}${todo ? " todo" : ""}`} aria-pressed={side === k} aria-label={`${mine ? "我队" : "对手"}，截获 ${got.intercepts} 次，失误 ${got.misses} 次，${state}`}
+        onClick={() => { cue("page"); if (solo && reveal.over) setLook(k); else if (result) setPanel({ notes: k }); else setSide(k); }}>
         <span className="who"><b>{mine ? "我队" : "对手"}</b><em>{state}</em></span>
         <span className="crew">{T.members.map((i) => <span key={i} className={(i === T.encryptor && !result ? "enc" : "") + (s.players[i]?.connected === false ? " off" : "")}><Agent i={i} team={k} /></span>)}</span>
         <Lamps got={got} />
@@ -149,16 +155,16 @@ export function Game({ room, s, v }: { room: Room; s: DCSnapshot; v: View }) {
   const nextUp = result ? judge(v as unknown as DCState) : null, ready = v.nextReady.includes(me), waiting = v.players.map((_, i) => i).filter((i) => !v.nextReady.includes(i));
   let main: ReactNode, foot: ReactNode;
   if (result) {
-    main = <Verdicts v={v} reveal={reveal} side={wide} />;
+    main = <Verdicts v={v} reveal={reveal} side={wide} only={solo ? card : null} />;
     foot = showing ? <><p /><button type="button" className="dc-second" onClick={reveal.skip}>直接看结果</button></>
       : ready ? <><p /><p className="dc-wait">等{listed(waiting.map(name))}看完</p></>
-      : <><p>{v.nextReady.length ? `${v.nextReady.length} 人看完了` : ""}</p><button type="button" className="dc-primary" disabled={room.pending} onClick={() => { cue("note"); void room.act({ type: "NEXT_ROUND" }); }}>{nextUp === null ? `看完了，去第 ${v.round + 1} 轮` : nextUp === "tie" ? "打平了，去猜词决胜" : "看完了，看谁赢"}</button></>;
+      : <><p>{v.nextReady.length ? `${v.nextReady.length} 人看完了` : solo ? "点队伍看另一张" : ""}</p><button type="button" className="dc-primary" disabled={room.pending} onClick={() => { cue("note"); void room.act({ type: "NEXT_ROUND" }); }}>{nextUp === null ? `看完了，去第 ${v.round + 1} 轮` : nextUp === "tie" ? "打平了，去猜词决胜" : "看完了，看谁赢"}</button></>;
   } else if (v.phase === "TIEBREAK" && (side === o || duo)) {
     main = <Tiebreak room={room} v={v} guesses={guesses} typing={typing} past={past[o]} />;
   } else if (!duo) { main = <div key={side} className={"dc-panel " + TC[side]}>{board(side)}</div>; foot = v.phase === "TIEBREAK" ? <><p /><button type="button" className="dc-primary" onClick={() => setSide(o)}>去写对手的词</button></> : dock(side); }
 
   return (
-    <main ref={root} className={`dc-app dc-game team-${TC[t]} phase-${v.phase.toLowerCase()}${wide ? " wide" : ""}${duo ? " duo" : ""}${typing ? " typing" : ""}${typing && box.h < 400 ? " tight" : ""}${typing && box.h < 300 ? " tiny" : ""}${box.h < 700 ? " low" : ""}`} style={{ "--kb": kb + "px" } as React.CSSProperties}>
+    <main ref={root} className={`dc-app dc-game team-${TC[t]} phase-${v.phase.toLowerCase()}${wide ? " wide" : ""}${duo ? " duo" : ""}${typing ? " typing" : ""}${typing && box.h < 400 ? " tight" : ""}${typing && box.h < 300 ? " tiny" : ""}${typing && box.h < 230 ? " mini" : ""}${flat ? " flat" : ""}${short ? " short" : ""}${box.h < 700 ? " low" : ""}`} style={{ "--kb": kb + "px" } as React.CSSProperties}>
       <Scene />
       <header ref={top} className={"dc-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="dc-chip" href="/">‹ 大厅</a>
