@@ -1,67 +1,59 @@
 {
+  "desk.webp": {
+    "bytes": 5250,
+    "sha256": "3cc59bd751403e0ee05e507297e7f8eee46bd5ad4cddfb5afee985ef75add4ce"
+  },
   "host-1.webp": {
-    "bytes": 19472,
-    "sha256": "37fb98df760a5cf6c6df3ec7a31e207edaa4af9cb1e22754c6a6109a36693716"
+    "bytes": 19596,
+    "sha256": "ad9b878abbec0e3dfb582ace1a2caf41f6f37a4d6af737e4a783884357fed414"
   },
   "host-10.webp": {
-    "bytes": 19172,
-    "sha256": "d83b0a7da965970510f4ba0b2a5f576839165d023a2c049a8e413ee92d44336e"
+    "bytes": 19298,
+    "sha256": "510625f545581f101d2ae3152bc713caa36b4d83debffc032ad8ecab95d67bad"
   },
   "host-2.webp": {
-    "bytes": 17164,
-    "sha256": "224d16de0a1fcd85e6db293cf1e76e22d9f3cb8884019cb4437272bed99dba13"
+    "bytes": 17240,
+    "sha256": "5260641181d54b67146fab16d2bc86f5c09545e8e33f2b05172cf2b1dd897751"
   },
   "host-3.webp": {
-    "bytes": 15704,
-    "sha256": "e9bd3a5e98dbf9132f139515c1807940badb3972482ce3f38d42353b459c28b6"
+    "bytes": 15828,
+    "sha256": "c9914425b6c8635d0841d403cba59a7655d06956e68cb819c437d380e411f616"
   },
   "host-4.webp": {
-    "bytes": 17624,
-    "sha256": "46ab42aa2a42e8c4281befca6d74508dae112265f8121d41f9d029b92a90c3ac"
+    "bytes": 17542,
+    "sha256": "878a651a1cdca1b902979ffd6eb6802bcabafa5d226d5126909999f128c8d6f8"
   },
   "host-5.webp": {
-    "bytes": 15394,
-    "sha256": "83e01d1d65dcaaf2cfb3052459fee438a88a7f29932457fb0e67f12af0d9fc1d"
+    "bytes": 15388,
+    "sha256": "071c62e77d190afecf5f543181a9a6180f0f25c15945278548f2e22732759c75"
   },
   "host-6.webp": {
-    "bytes": 19252,
-    "sha256": "ba2edbb5d1ba85ae38f3210be97ac7eb28a2f81508222a06221dd3aef0943bdb"
+    "bytes": 19286,
+    "sha256": "be353e99496c893b4bab485c839dc343ae06d326826eda6f8910c7503288c8f5"
   },
   "host-7.webp": {
-    "bytes": 16158,
-    "sha256": "4c94c7755c4a34ef8b4c81c9973445a2626cfe8470abb8faefff5f8883a5bb42"
+    "bytes": 16006,
+    "sha256": "204f8188201989b029f8c2627dda2a3804aa99a031d5b25c2a3166fb1ced2f16"
   },
   "host-8.webp": {
-    "bytes": 19492,
-    "sha256": "9ec0004c6cc9ae16344b4524a496de88a7bc535bf87dc313892079abf605d2cb"
+    "bytes": 19522,
+    "sha256": "b2d2c3b99a17cd199e226e40aae3b8a16913521ad857dea43a245a2b81bfac2a"
   },
   "host-9.webp": {
-    "bytes": 15980,
-    "sha256": "077cd4bc117fc5abb2a43f4c77afc85f7fb8b804fd59e9774e8e9d1fab2fc0a0"
+    "bytes": 15336,
+    "sha256": "dc5b09980b1605eb879044f540c3920dd9d2edd395057eb2b966ee3cfb12e045"
   },
   "radio-display.woff2": {
-    "bytes": 223896,
-    "sha256": "4b35033faa9238af1034da43e8b9481b10c7e40478c8c331b8e8c2540fe2e93f"
-  },
-  "studio-high-blur.webp": {
-    "bytes": 17938,
-    "sha256": "b3fd7551c2ca4866ca18ce191601260f184370fa057b84c13172b7240ef2c74e"
+    "bytes": 210828,
+    "sha256": "2ad18cb590455c84960661a40cd8ce499b89fae4e2af6529c274798472e154b9"
   },
   "studio-high.webp": {
     "bytes": 91976,
     "sha256": "84b8c8fbd46d2e216195f41b79ddece7f93d2d48ae42274a6eabe8b3bb58cbea"
   },
-  "studio-low-blur.webp": {
-    "bytes": 8776,
-    "sha256": "6018329788517c91d00eac89628d1f7da0fba00c3aea023a0f73e9fefc38ed2c"
-  },
   "studio-low.webp": {
     "bytes": 45722,
     "sha256": "05ffbb665a064abdee12bb84876b98b75b1302fa6adc748b3b5444be091a7e9b"
-  },
-  "studio-portrait-high-blur.webp": {
-    "bytes": 17928,
-    "sha256": "54cea362ff1bf52e21ee3c35037ac20a9f8f94c4ee6f132ae2c5917dee056e13"
   },
   "studio-portrait-high.webp": {
     "bytes": 95972,
