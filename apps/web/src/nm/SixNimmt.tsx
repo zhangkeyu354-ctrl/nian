@@ -2,8 +2,8 @@ import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
 import {
-  BUFFALO, SPECIALS, VARIANTS, capacityOf, flipValue, sumHeads, validateOptions,
-  type EndRule, type NMEvent, type NMView, type Play, type Special, type SpecialArgs, type Variant,
+  BUFFALO, SPECIALS, VARIANTS, capacityOf, flipValue, sumHeads, targetRow, validateOptions,
+  type EndRule, type NMEvent, type NMState, type NMView, type Play, type Special, type SpecialArgs, type Variant,
 } from "../../../../packages/six-nimmt/src/index.ts";
 import { NM_EMOTES, type NMClientCommand, type NMRoomSnapshot } from "../../../../packages/shared/src/nm-protocol.ts";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
@@ -12,8 +12,12 @@ import { RollingNumber } from "../feel/RollingNumber.tsx";
 import { toast, useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createNMRoom, savedName, useNMRoom } from "./nm-net.ts";
 import { Avatar, BullIcon, Card, CardBack, FlyMark, Pic, TableCard, nmArt } from "./art.tsx";
-import { ghostFly, useStage, type Cue, type Disp } from "./stage.ts";
+import { Barn } from "./Barn.tsx";
+import { cue } from "./sfx.ts";
+import { tossToSeat, useStage, type Disp } from "./stage.ts";
+import { Tray } from "./Tray.tsx";
 import "./nm.css";
+import "./barn.css";
 
 type Net = ReturnType<typeof useNMRoom>;
 type Body = NMClientCommand extends infer C ? (C extends unknown ? Omit<C, "version"> : never) : never;
@@ -29,7 +33,7 @@ export function SixNimmt(credentials: { code?: string; token?: string } = {}) {
       else setErr(r.error);
     });
   }, [room]);
-  if (!room) return <div className="nm-world nm-center"><Spinner />{err || "正在创建房间…"}{err && <a className="nm-btn" href="/">回大厅</a>}</div>;
+  if (!room) return <div className="nm-world nm-center"><Barn night={0} /><Spinner />{err || "正在创建房间…"}{err && <a className="nm-btn" href="/">回大厅</a>}</div>;
   return <NMRoomView code={room} token={credentials.token} />;
 }
 
@@ -42,11 +46,12 @@ function NMRoomView({ code, token }: { code: string; token?: string }) {
   useRoomErrorToast(net.error);
   const { snap } = net;
   if (net.error && !snap) return <div className="nm-world nm-center">{net.error}<a className="nm-btn" href="/">回大厅</a></div>;
-  if (!snap) return <div className="nm-world nm-center"><Spinner />正在进入房间…</div>;
+  if (!snap) return <div className="nm-world nm-center"><Barn night={0} /><Spinner />正在进入房间…</div>;
   const host = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
   return (
     <TokenRoomLifecycle socket={net.socket} game="nm" code={code} host={!token && host} buttonClass="nm-btn nm-host-btn" tokenKey={"nm-seat-" + code} actionTarget=".nm-top, .nm-lobby .nm-lobby-head">
       <div className="nm-world" data-testid="nm-root">
+        {(snap.kicked || !snap.mySeat || snap.stage === "lobby" || !snap.view) && <Barn night={0} />}
         {!net.connected && <div className="nm-reconnect" role="status">网络断了，正在重连…</div>}
         {snap.kicked ? <KickedView party={!!token} /> : !snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="nm-emote-pops" aria-live="polite">
@@ -357,49 +362,40 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const [caption, setCaption] = useState("");
   const seen = useRef(v.eventNo);
 
-  // ---- 出牌演出 ----
-  const onCue = (c: Cue, d: Disp) => {
-    const e = c.e;
-    if (e.t === "REVEAL") { playFxSound("card_slide", soundOn()); setCaption("翻牌！从小到大依次放"); }
-    if (e.t === "PLACE") { playFxSound("card_place", soundOn()); setCaption(`${nameOf(v, e.who)} 的 ${e.card} → 第 ${e.row + 1} 排`); }
-    if (e.t === "TAKE") {
-      const mine = e.who === me || (coop && e.who !== BUFFALO);
-      feel(mine ? "lose" : "stamp", { vibration: e.who === me });
-      playFxSound("card_slide", soundOn());
-      if (e.who === me) shake();
-      const text = describe(e, v)!;
-      setCaption(text);
-      toast(text, mine ? "warn" : "info", 2600);
-    }
-    if (e.t === "MARK") setCaption(describe(e, v)!);
-    if (e.t === "SPECIAL") { feel("turn"); const t = describe(e, v)!; setCaption(t); toast(t, "info", 2200); }
-    void d;
-  };
   const gameRef = useRef<HTMLDivElement>(null);
-  // 一屏放下：竖屏时内容比屏幕高，就逐级换更紧凑的排版（只升不降，换屏幕尺寸时重算）
-  const [fit, setFit] = useState(0);
+  const { disp, from, skip } = useStage(v, snap.match, (evs) => {
+    setSel(null);
+    const e = evs.find((x) => x.t === "SPECIAL");
+    setCaption(e ? describe(e, v)! : "从小到大，一张张放进牛栏");
+  });
+  // 桌上的牌多大：量一量牌桌到底部还剩多少高度，竖屏牛栏占六成、手牌占四成，宽屏牛栏独占左边
   useLayoutEffect(() => {
     const g = gameRef.current;
     if (!g) return;
-    const over = () => {
-      const h = parseFloat(getComputedStyle(g).minHeight) || innerHeight;
-      return g.scrollHeight > h + 1 && innerWidth < 1000 && innerHeight > innerWidth;
+    const fit = () => {
+      const rows = g.querySelector<HTMLElement>(".nm-rows"), tray = g.querySelector<HTMLElement>(".nm-tray");
+      if (!rows || !tray) return;
+      const box = g.getBoundingClientRect(), side = getComputedStyle(g).display === "grid";
+      // 场景跟着走：桌子后沿对齐第一条牛栏的上边
+      const wide = !!g.querySelector(".nm-scene.k-w"), edge = wide ? 0.225 : 0.215, top = rows.getBoundingClientRect().top - box.top + 8;
+      const full = wide ? innerWidth / 1.6 : innerWidth * 2, tall = Math.max(0, (edge * box.height - top) / (1 - edge));
+      g.style.setProperty("--up", (full >= box.height + tall ? Math.min(Math.max(0, full * edge - top), full - box.height) : tall).toFixed(1) + "px");
+      const end = side ? box.bottom - 10 : tray.getBoundingClientRect().bottom, room = end - rows.getBoundingClientRect().top;
+      const each = (room * (side ? 1 : coop ? 0.56 : 0.62) - 12) / 4 - parseFloat(getComputedStyle(rows).getPropertyValue("--pad") || "26");
+      g.style.setProperty("--wmax", Math.max(24, Math.min(132, each / 1.36)).toFixed(1) + "px");
     };
-    const check = () => setFit((f) => (f < 3 && over() ? f + 1 : f));
-    check();
-    const ro = new ResizeObserver(check);
+    fit();
+    const ro = new ResizeObserver(fit);
     ro.observe(g);
-    let w = innerWidth, hh = innerHeight;
-    const onResize = () => { if (innerWidth !== w || innerHeight !== hh) { w = innerWidth; hh = innerHeight; setFit(0); } };
-    addEventListener("resize", onResize);
-    return () => { ro.disconnect(); removeEventListener("resize", onResize); };
-  }, [fit]);
-  const shake = () => { const g = gameRef.current; if (!g || matchMedia("(prefers-reduced-motion: reduce)").matches) return; g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); setTimeout(() => g.classList.remove("shake"), 450); };
-  const { disp, skip } = useStage(v, snap.match, onCue);
+    for (const el of g.querySelectorAll(".nm-seats, .nm-status, .nm-coop, .nm-dock, .nm-top")) ro.observe(el);
+    return () => ro.disconnect();
+  }, [coop, v.phase === "DRAFT", !!snap.vote]);
   // 新一轮发牌：洗牌声
   const lastRound = useRef(v.round);
   useEffect(() => { if (v.round !== lastRound.current) { lastRound.current = v.round; playFxSound("card_shuffle", soundOn()); } }, [v.round]);
   const staging = !!disp;
+  // 天色：一轮 10 张，从下午打到点灯
+  const shownTrick = from?.trick ?? v.trick, dusk = v.phase === "FINISHED" || v.phase === "ROUND_END" ? 1 : v.phase === "DRAFT" ? 0 : Math.min(1, Math.max(0, (shownTrick - 1) / 9));
 
   // 记录 + 终局音效
   useEffect(() => {
@@ -445,17 +441,18 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
     const err = await send({ type: "SPECIAL", ...a } as Body);
     if (!err) setSp(null);
   };
-  const pick = async () => {
-    if (sel === null) return;
-    const el = document.querySelector(`[data-testid="nm-hand-${sel}"] .nm-card`);
-    const err = await send({ type: "PICK", card: sel, flip: flip || undefined });
-    if (!err && el) ghostFly([el], document.querySelector(`[data-seat="${me}"] .nm-ava`), { duration: 420 });
+  const pick = async (c = sel, at?: DOMRect) => {
+    if (c === null || c === undefined) return;
+    if (c === v.myPick && flip === v.myPickFlip) return;
+    const el = document.querySelector(`[data-testid="nm-hand-${c}"] .nm-card`), r = at ?? el?.getBoundingClientRect();
+    const err = await send({ type: "PICK", card: c, flip: (c === sel && flip) || undefined });
+    if (!err) { setSel(null); tossToSeat(el, document.querySelector(`[data-seat="${me}"] .nm-ava`), r); }
   };
-  const pass = async () => {
-    if (sel === null) return;
-    const el = document.querySelector(`[data-testid="nm-hand-${sel}"] .nm-card`);
-    const err = await send({ type: "PASS", card: sel });
-    if (!err && el) ghostFly([el], document.querySelector(`[data-seat="${(me + 1) % n}"] .nm-ava`), { duration: 480 });
+  const pass = async (c = sel, at?: DOMRect) => {
+    if (c === null || c === undefined || v.myPass !== null) return;
+    const el = document.querySelector(`[data-testid="nm-hand-${c}"] .nm-card`), r = at ?? el?.getBoundingClientRect();
+    const err = await send({ type: "PASS", card: c });
+    if (!err) { setSel(null); tossToSeat(el, document.querySelector(`[data-seat="${(me + 1) % n}"] .nm-ava`), r); }
   };
 
   const canFlip = (c: number) => { try { flipValue(c); return true; } catch { return false; } };
@@ -493,9 +490,19 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const onHand = (c: number) => {
     if (sp?.special === "REPLACE") return void special({ special: "REPLACE", card: c });
     if (!(v.phase === "SELECT" || v.phase === "PASS")) return;
-    feel("select");
+    // 再点一次选中的牌就打出去；暗传不能反悔，再点是放下
+    if (sel === c && v.phase === "SELECT" && !(c === v.myPick && flip === v.myPickFlip)) return void pick(c);
+    cue("pick");
     setSel(sel === c ? null : c);
   };
+  /** 选中的牌现在会落到哪排（只看桌面，别人的牌翻开后可能会变） */
+  const hint = useMemo(() => {
+    if (v.phase !== "SELECT" || sel === null || !v.rows.length) return null;
+    const row = targetRow({ rows: v.rows, marks: v.marks, coop: v.coop } as unknown as NMState, flip ? flipValue(sel) : sel, sel);
+    if (row === null) return { row, full: false, text: `${sel} 比排尾都小，现在出要挑一排收走` };
+    const r = v.rows[row]!, full = r.cards.length >= capacityOf(variant, r, v.marks.cow?.row === row);
+    return { row, full, text: full ? `${sel} 现在会撑满第 ${row + 1} 排，收 ${sumHeads(r.cards)} 牛头` : `${sel} 现在会接到第 ${row + 1} 排` };
+  }, [sel, flip, snap.version]);
 
   const spPrompt = !sp ? "" :
     sp.special === "TAKE7" || sp.special === "STOP" ? `「${SPECIALS[sp.special].name}」：点一排` :
@@ -509,11 +516,15 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const waitingFor = (f: (p: NMView["players"][number]) => boolean) => v.players.filter(f).map((p) => p.name).join("、");
   const nextName = v.players[(me + 1) % n].name;
   let status = "";
-  let tone: "turn" | "wait" | "info" = "info";
-  if (staging) status = caption || "翻牌中…";
+  let tone: "turn" | "wait" | "info" | "risk" = "info";
+  if (staging) {
+    const next = disp.queue[0], six = disp.sixth && disp.cells.find((p) => p.card === disp.sixth!.card);
+    status = six ? `${nameOf(v, six.who)} 的 ${playText(six)} 撑满了这排，全部收走` : next && disp.open >= disp.cells.length ? `${nameOf(v, next.who)} 放 ${playText(next)}` : caption || "翻牌中…";
+  }
   else if (sp) { status = spPrompt; tone = "turn"; }
   else if (v.phase === "DRAFT") { const left = 10 - v.hand.length; status = mustDraft ? `轮到你挑牌（还要挑 ${left} 张）` : `等 ${nameOf(v, v.draft!.turn)} 挑牌（你还要挑 ${left} 张）`; tone = mustDraft ? "turn" : "wait"; }
   else if (v.phase === "PASS") { status = mustPass ? `选一张牌暗传给 ${nextName}` : `等 ${waitingFor((p) => !p.passed)} 传牌`; tone = mustPass ? "turn" : "wait"; }
+  else if (hint) { status = hint.text; tone = hint.full || hint.row === null ? "risk" : "turn"; }
   else if (v.phase === "SELECT") { status = mustPick ? "轮到你：选一张牌暗出" : `已出 ${v.myPick}${v.myPickFlip ? "（反转）" : ""}，等 ${waitingFor((p) => !p.picked)}（还可以换）`; tone = mustPick ? "turn" : "wait"; }
   else if (v.phase === "CHOOSE_ROW") { status = myPending ? `你的 ${v.pending!.card} 放不进任何一排：点一排收走` : `等 ${nameOf(v, v.pending!.who)} 挑一排收走`; tone = myPending ? "turn" : "wait"; }
   else if (v.phase === "PLACE") status = v.queue.length ? `下一张：${nameOf(v, v.queue[0].who)} 的 ${playText(v.queue[0])}${v.preview !== null ? ` → 第 ${v.preview + 1} 排` : " → 太小要收一排"}。可先用特殊牌` : "";
@@ -540,10 +551,10 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const marks = disp?.marks ?? v.marks;
   const queue = disp ? disp.queue : v.queue;
   const pending = disp ? null : v.pending;
-  const queueShown = disp ? disp.revealed && queue.length > 0 : (v.phase === "PLACE" || v.phase === "CHOOSE_ROW") && queue.length + (pending ? 1 : 0) > 0;
+  const cells = disp ? disp.cells : v.phase === "PLACE" || v.phase === "CHOOSE_ROW" ? [...(pending ? [pending] : []), ...queue] : [];
   const timerTotal = v.phase === "ROUND_END" ? 20 : v.options.seconds;
   const urgent = (mustPick || mustPass || myPending) && !staging;
-  const handActive = (v.phase === "SELECT" || v.phase === "PASS") || sp?.special === "REPLACE";
+  const handActive = !staging && (v.phase === "SELECT" || v.phase === "PASS" || sp?.special === "REPLACE");
   const rowsClickable = !staging && (myPending || (!!sp && (sp.special === "TAKE7" || sp.special === "STOP" || (sp.special === "INSERT" && sp.who !== undefined) || (sp.special === "SHIFT" && sp.card !== undefined))));
   const endInfo = v.options.end.kind === "score" ? `第 ${v.round} 轮 · ${v.options.end.target}分止` : v.options.end.kind === "rounds" ? `第 ${v.round} / ${v.options.end.rounds} 轮` : `锦标赛 ${v.round} / 3`;
   const isHost = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
@@ -567,7 +578,10 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   };
 
   return (
-    <div ref={gameRef} data-fit={fit} className={"nm-game" + (urgent ? " my-turn" : "") + (coop ? " coop" : "") + (staging ? " staging" : "") + (n > 5 ? " many" : "")} data-testid="nm-game" data-phase={v.phase}>
+    <div ref={gameRef} className={"nm-game" + (urgent ? " my-turn" : "") + (coop ? " coop" : "") + (staging ? " staging" : "") + (n > 5 ? " many" : "")} data-testid="nm-game" data-phase={v.phase}>
+      <Barn night={dusk * dusk * (3 - 2 * dusk)} />
+      <div className="nm-dim" aria-hidden="true" />
+      <div className="nm-fx" aria-hidden="true"><canvas className="nm-bits" /></div>
       <header className="nm-top">
         <div className="nm-title" data-testid="nm-round">
           <b>{VARIANTS[variant].name.replace(/^合作：/, "")}</b>
@@ -617,7 +631,7 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
       )}
 
       <div className="nm-trick" aria-label={`第 ${v.trick} 张，共 10 张`}>
-        {Array.from({ length: 10 }, (_, i) => <i key={i} className={i < v.trick - 1 ? "done" : i === v.trick - 1 ? "now" : ""} />)}
+        {Array.from({ length: 10 }, (_, i) => <i key={i} className={i < shownTrick - 1 ? "done" : i === shownTrick - 1 ? "now" : ""} />)}
       </div>
 
       <Players v={v} snap={snap} heads={disp?.heads} onPickAfk={setAfkTarget} />
@@ -638,45 +652,18 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
             </button>
           ))}
         </div>
-      ) : <Rows v={v} rows={rows} marks={marks} flash={disp?.flash ?? null}
+      ) : <Rows v={v} rows={rows} marks={marks} disp={disp} hint={hint} choosing={!staging && myPending}
         clickable={rowsClickable}
         cardClickable={!staging && sp?.special === "SHIFT" && sp.card === undefined}
         onRow={onRow} onRowCard={onRowCard} chosenCard={sp?.card} onSkip={staging ? skip : undefined} />}
 
-      {queueShown && (
-        <div className={"nm-queue" + (disp ? " reveal" : "")} data-testid="nm-queue" aria-label="待放的牌">
-          <span className="nm-queue-label">{disp ? "翻牌" : "待放"}</span>
-          {pending && (
-            <span className="nm-qitem pending" data-q={pending.card}><small>{nameOf(v, pending.who)}</small><Card n={pending.card} size="sm" flipped={pending.flipped ? pending.key : undefined} /></span>
-          )}
-          {queue.map((p, i) => (
-            <button key={p.who + ":" + p.card} data-q={p.card} style={{ ["--d" as string]: `${i * 110}ms` }}
-              className={"nm-qitem" + (i === 0 && !pending && !disp ? " next" : "") + (p.who === me ? " mine" : "") + (sp?.order.includes(p.who) ? " ordered" : "") + (sp && sp.special !== "TAKE7" && sp.special !== "STOP" && sp.special !== "SHIFT" && sp.special !== "REPLACE" ? " pickable" : "")}
-              disabled={!sp || staging} onClick={() => onQueue(p)} data-testid={"nm-q-" + p.who}>
-              <small>{p.who === BUFFALO && <Pic name="buffalo" size={14} />}{p.who === me ? "我" : nameOf(v, p.who)}{sp?.special === "SORT" && sp.order.includes(p.who) ? ` #${sp.order.indexOf(p.who) + 1}` : ""}</small>
-              <span className="nm-flipcard">
-                <Card n={p.card} size="sm" flipped={p.flipped ? p.key : undefined} />
-                {disp && <CardBack className="nm-flipback" />}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-
       {coop && <CoopPanel v={v} disp={disp} busy={busy || staging} sp={sp} setSp={setSp} send={send} />}
 
-      <div className={"nm-hand" + (handActive ? "" : " idle")} data-testid="nm-hand">
-        {v.hand.map((c, i) => (
-          <button key={c} style={{ ["--i" as string]: i }}
-            className={"nm-handcard" + (sel === c ? " sel" : "") + (v.myPick === c ? " picked" : "") + (v.myPass === c ? " passed" : "")}
-            data-testid={"nm-hand-" + c} disabled={!handActive || busy} onClick={() => onHand(c)} aria-pressed={sel === c}>
-            <Card n={c} size="md" />
-            {v.myPick === c && <i className="nm-tag">已出</i>}
-            {v.myPass === c && <i className="nm-tag pass">传出</i>}
-          </button>
-        ))}
-        {!v.hand.length && <p className="nm-note">手牌出完了</p>}
-      </div>
+      <Tray v={v} tucked={sp?.special !== "REPLACE"} cells={cells} left={new Set((disp ? queue : cells).map((p) => p.card))} open={disp ? disp.open : cells.length}
+        active={handActive} busy={busy} sel={sel} onTap={onHand} onThrow={(c, r) => void (v.phase === "PASS" ? pass(c, r) : v.phase === "SELECT" ? pick(c, r) : undefined)}
+        me={me} names={(w) => nameOf(v, w)} sp={sp?.special === "SORT" ? sp.order : null} onQueue={onQueue}
+        pickable={!!sp && !staging && !["TAKE7", "STOP", "SHIFT", "REPLACE"].includes(sp.special)}
+        nextWho={!disp && !pending && v.phase === "PLACE" ? queue[0]?.who ?? null : null} pendingCard={pending?.card ?? null} label={disp ? "翻牌" : "待放的牌"} />
 
       <div className="nm-dock">
         {v.phase === "DRAFT" && (
@@ -692,8 +679,8 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
                 <Pic name="flip" size={26} />{flip ? `当 ${flipValue(sel)} 出` : `反转成 ${flipValue(sel)}`}
               </button>
             )}
-            <button className="nm-btn nm-primary" data-testid="nm-play" disabled={sel === null || busy || (sel === v.myPick && flip === v.myPickFlip)} onClick={() => void pick()}>
-              {busy ? "提交中…" : sel === null ? (v.myPick === null ? "先点一张手牌" : `已出 ${v.myPick}，等别人`) : sel === v.myPick && flip === v.myPickFlip ? `已出 ${sel}` : v.myPick !== null ? `换成 ${sel}${flip ? "（反转）" : ""}` : `出 ${sel}${flip ? `（当 ${flipValue(sel)}）` : ""}`}
+            <button className="nm-btn nm-primary" data-testid="nm-play" disabled={staging || sel === null || busy || (sel === v.myPick && flip === v.myPickFlip)} onClick={() => void pick()}>
+              {busy ? "提交中…" : staging ? "放牌中…" : sel === null ? (v.myPick === null ? "点牌选中，往上拖直接出" : `已出 ${v.myPick}，等别人`) : sel === v.myPick && flip === v.myPickFlip ? `已出 ${sel}` : v.myPick !== null ? `换成 ${sel}${flip ? "（反转）" : ""}` : `出 ${sel}${flip ? `（当 ${flipValue(sel)}）` : ""}`}
             </button>
           </>
         )}
@@ -703,14 +690,14 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
           </button>
         )}
         {v.phase === "CHOOSE_ROW" && (
-          <button className="nm-btn nm-primary" disabled>{staging ? "翻牌中…" : myPending ? "点上面任意一排收走" : `等 ${nameOf(v, v.pending!.who)} 选排`}</button>
+          <button className="nm-btn nm-primary" disabled>{staging ? "放牌中…" : myPending ? "点上面任意一排收走" : `等 ${nameOf(v, v.pending!.who)} 选排`}</button>
         )}
         {v.phase === "PLACE" && coop && (
           <button className="nm-btn nm-primary" data-testid="nm-next" disabled={busy || staging || !!sp || !v.queue.length} onClick={() => void send({ type: "NEXT" })}>
-            {staging ? "翻牌中…" : sp ? "先完成特殊牌" : v.queue.length ? `放下 ${nameOf(v, v.queue[0].who)} 的 ${v.queue[0].card}` : "放完了"}
+            {staging ? "放牌中…" : sp ? "先完成特殊牌" : v.queue.length ? `放下 ${nameOf(v, v.queue[0].who)} 的 ${v.queue[0].card}` : "放完了"}
           </button>
         )}
-        {(v.phase === "ROUND_END") && <button className="nm-btn nm-primary" disabled>{staging ? "翻牌中…" : "本轮结算…"}</button>}
+        {(v.phase === "ROUND_END") && <button className="nm-btn nm-primary" disabled>{staging ? "放牌中…" : "本轮结算…"}</button>}
         {(v.phase === "FINISHED") && <button className="nm-btn nm-primary" disabled>马上结算…</button>}
       </div>
 
@@ -782,8 +769,8 @@ function Players({ v, snap, heads, onPickAfk }: { v: NMView; snap: NMRoomSnapsho
   );
 }
 
-function Rows({ v, rows, marks, flash, clickable, cardClickable, onRow, onRowCard, chosenCard, onSkip }: {
-  v: NMView; rows: NMView["rows"]; marks: NMView["marks"]; flash: number | null; clickable: boolean; cardClickable: boolean;
+function Rows({ v, rows, marks, disp, hint, choosing, clickable, cardClickable, onRow, onRowCard, chosenCard, onSkip }: {
+  v: NMView; rows: NMView["rows"]; marks: NMView["marks"]; disp: Disp | null; hint: { row: number | null; full: boolean } | null; choosing: boolean; clickable: boolean; cardClickable: boolean;
   onRow: (i: number) => void; onRowCard: (i: number, c: number) => boolean; chosenCard?: number; onSkip?: () => void;
 }) {
   return (
@@ -802,7 +789,7 @@ function Rows({ v, rows, marks, flash, clickable, cardClickable, onRow, onRowCar
         const slots = r.cards.length + (cow ? 1 : 0) + (fold ? 1 : free) + 1;
         return (
           <div key={i} role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined}
-            className={"nm-rowline" + (clickable && !stopped ? " clickable" : "") + (isPreview ? " preview" : "") + (flash === i ? " taken" : "") + (stopped ? " stopped" : "") + (v.coop?.empty === i ? " empty" : "") + (marks.mountain?.row === i ? " down" : "")}
+            className={"nm-rowline" + (clickable && !stopped ? " clickable" : "") + (isPreview ? " preview" : "") + (disp?.rush === i ? " rush" : "") + (disp?.sixth?.row === i ? " burst" : "") + (hint?.row === i ? (hint.full ? " aimed bad" : " aimed") : "") + (stopped ? " stopped" : "") + (v.coop?.empty === i ? " empty" : "") + (marks.mountain?.row === i ? " down" : "")}
             data-testid={"nm-row-" + i} onClick={(e) => { if (clickable) { e.stopPropagation(); onRow(i); } }} onKeyDown={(e) => { if (clickable && (e.key === "Enter" || e.key === " ")) onRow(i); }}
             aria-label={`第 ${i + 1} 排，${r.cards.length} 张，${heads} 牛头${clickable ? "，点击选择" : ""}`}>
             <span className="nm-rowhead">
@@ -811,14 +798,17 @@ function Rows({ v, rows, marks, flash, clickable, cardClickable, onRow, onRowCar
             </span>
             <span className="nm-rowcards" style={{ ["--n" as string]: Math.max(6, slots + (fold ? 0.5 : 0)) }}>
               {r.cards.map((c) => (
-                <TableCard key={c} n={c} className={(chosenCard === c ? "chosen " : "") + (cardClickable ? "pickable" : "")}
+                <TableCard key={c} n={c} hidden={disp?.hidden === c} className={(chosenCard === c ? "chosen " : "") + (cardClickable ? "pickable" : "")}
                   onClick={(e) => { if (cardClickable && onRowCard(i, c)) e.stopPropagation(); }} />
               ))}
               {cow && <FlyMark kind="cow" className="nm-rc nm-cow" title="跳跃奶牛占一格"><Pic name="cow" size={36} /></FlyMark>}
               {fold ? <span className="nm-slot more" title={`这排还能接 ${free} 张`}><small>还空</small><b>{free}</b></span>
-                : Array.from({ length: free }, (_, k) => <span key={"e" + k} className="nm-slot" />)}
-              <span className={"nm-slot trigger" + (free === 0 && !stopped ? " hot" : "")} title={`放到第 ${triggerAt} 格的人收走这排`}><b>{triggerAt}</b></span>
+                : Array.from({ length: free }, (_, k) => <span key={"e" + k} className={"nm-slot" + (k === 0 && hint?.row === i ? " here" : "")} />)}
+              <span className={"nm-slot trigger" + (free === 0 && !stopped ? " hot" : "")} title={`放到第 ${triggerAt} 格的人收走这排`}><b>{triggerAt}</b>
+                {disp?.sixth?.row === i && <span className="nm-sixth" style={disp.hidden === disp.sixth.card ? { visibility: "hidden" } : undefined}><Card n={disp.sixth.card} size="sm" /></span>}
+              </span>
             </span>
+            {choosing && !stopped && <span className="nm-cost">收 {heads}</span>}
             <span className="nm-marks">
               {marks.oddeven?.row === i && <FlyMark kind="oddeven" className="mk pic" title={marks.oddeven.even ? "这排只接双数" : "这排只接单数"}><Pic name="oddeven" size={28} /><b>{marks.oddeven.even ? "双" : "单"}</b></FlyMark>}
               {marks.mountain?.row === i && <FlyMark kind="mountain" className="mk pic" title="这排从大到小接"><Pic name="mountain" size={28} /><b>降序</b></FlyMark>}
@@ -931,6 +921,8 @@ function LogModal({ log, onClose }: { log: string[]; onClose: () => void }) {
   );
 }
 
+const reducedMotion = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function Confetti() {
   return (
     <div className="nm-confetti" aria-hidden="true">
@@ -948,6 +940,9 @@ function Final({ net, snap, log, party }: { net: Net; snap: NMRoomSnapshot; log:
   const rows = useMemo(() => v.players.map((p, i) => ({ ...p, i })).sort((a, b) => a.total - b.total), [v]);
   const podium = rows.slice(0, 3);
   return (
+    <>
+    <Barn night={1} />
+    {!reducedMotion() && <div className="nm-encore" aria-hidden="true"><div className="nm-bull" /></div>}
     <div className={"nm-panel nm-final nm-enter" + (won ? " won" : " lost")} data-testid="nm-final">
       {won && <Confetti />}
       <img className="nm-result-art" src={nmArt(won ? "win" : "lose")} alt="" aria-hidden="true" width={320} height={200} />
@@ -998,5 +993,6 @@ function Final({ net, snap, log, party }: { net: Net; snap: NMRoomSnapshot; log:
       </div>
       {logOpen && <LogModal log={log} onClose={() => setLogOpen(false)} />}
     </div>
+    </>
   );
 }
