@@ -76,3 +76,7 @@
 - 平面赛道（`Track.tsx`）保留，菜单里可切换。骰子按站长决定用平面图。
 - 立牌：`scripts/ma-stage/props.py`；标题字：`scripts/ma-stage/font.py`（得意黑，许可见 `title-font-OFL.txt`）。**界面加了新汉字要重跑字体脚本**，不然那个字会变成系统字体。
 - 旧画面的一次性检查和截图脚本（`verify-ma-polish`、`verify-ma-motion-*`、`verify-ma-playback-release`、`verify-ma-first-three-art`、`capture-ma-*` 等）按旧页面元素写的，新画面不适用；现行的是 `verify-ma-browsers` 和 `verify-ma-afk`。
+
+## 骰子和场内（2026-12-23，玩家反馈 3725）
+- 骰子是 `ma/Die.tsx` 的立方体：六面一直都在，`table.css` 的 `mg-tumble` 只负责转，停下的朝向从第一帧就由服务器点数定好。**不要再在转动时换骰面图**，那就是「掷出 5 却先显示 2」的原因。骰面直接画在页面里，不下载图片。
+- 立体赛道竖着看时，场内是 `props/<赛道>-ground.webp`（手绘地面）加标题大字 `t1`/`t2` 和小布景 `a`–`d`，由 `scripts/ma-stage/props.py`、`infield.py` 生成，位置写在 `board3.ts` 的 `SCENE`。横着看直接用原版棋盘图。

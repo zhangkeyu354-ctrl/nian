@@ -160,7 +160,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: LCRoomSnapshot; party: bo
           ? <button className="lc-btn gold" data-testid="lc-start" disabled={short > 0} onClick={() => void act({ type: "START" })}>{short > 0 ? `还差 ${short} 人，可以加人机` : `开吃，${n} 人`}</button>
           : <p>等房主开局</p>}
       </div>
-      {rules && <RulesSheet onClose={() => setRules(false)} />}
+      {rules && <RulesSheet ownTurn={!!snap.rules.ownTurn} onClose={() => setRules(false)} />}
     </div>
   );
 }

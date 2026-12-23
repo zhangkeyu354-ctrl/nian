@@ -22,6 +22,11 @@ import {
   type NDCommand,
 } from "../../../packages/naodong-scale/src/index.ts";
 import {
+  REVEAL_MS,
+  LOOK_MS,
+  FINAL_MS,
+} from "../../../packages/naodong-scale/src/show.ts";
+import {
   ND_EVENTS,
   type NDAction,
   type NDSettings,
@@ -154,6 +159,8 @@ const timed = new Set([
 export class NDRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 最后一张翻完、结果和结算都演完的时间，派对房等到这时才弹总结算 */
+  showUntil = 0;
   constructor(
     public file: NDFile,
     public directory: string,
@@ -317,11 +324,15 @@ export class NDRoom {
     if (key === this.file.deadlineKey) return;
     this.file.deadlineKey = key;
     this.file.expired = false;
+    if (this.file.state?.phase === "FINISHED")
+      this.showUntil = now + REVEAL_MS + LOOK_MS + FINAL_MS;
+    // 猜确切数字时，上一张的揭晓还在演，倒计时等演完再开始
+    const playing = this.file.state?.revealed.length ? REVEAL_MS : 0;
     this.file.deadline =
       this.file.settings.seconds &&
       this.file.state &&
       timed.has(this.file.state.phase)
-        ? now + this.file.settings.seconds * 1000
+        ? now + this.file.settings.seconds * 1000 + playing
         : null;
   }
   action(

@@ -394,7 +394,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
     else if (target === l) playNow();
   };
 
-  // 桌上的牌刚够人数：能抢单了，提醒一声
+  // 桌上的牌刚够人数（或轮到自己、能主动买）：提醒一声
   const could = useRef(how);
   useEffect(() => {
     if (how === "grab" && could.current === "no") { lcSound("ready"); const b = boxOf(root.current?.querySelector('[data-testid="lc-call"]')); if (b) fx.sparkle({ ...b, left: b.left + b.width / 4, width: b.width / 2 }, 12); }
@@ -515,7 +515,7 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
           {myTurn && mine?.birthday ? <button type="button" className="lc-btn big" data-testid="lc-pass" disabled={busy} onClick={() => void send({ type: "PASS" })}>跳过<small>这次不出牌</small></button>
           : <button type="button" className={"lc-btn big pay" + (armed ? " armed" : "") + (how === "forced" ? " must" : how === "grab" ? " can" : "")} style={{ "--p": Math.min(1, v.table.count / n) } as React.CSSProperties} data-testid="lc-call" disabled={how === "no" || busy} onClick={callNow}>
             {how !== "no" ? <>{armed ? "确认买单" : how === "forced" ? "只能买单" : "我买单"}<small>{total === null ? "价格喊了才知道" : `付 €${total}`}</small></>
-              : mine?.wc ? <>在厕所<small>不能买单</small></> : mine?.birthday ? <>寿星<small>不用买单</small></> : <>买单<small>还差 {Math.max(0, n - v.table.count)} 张牌</small></>}
+              : mine?.wc ? <>在厕所<small>不能买单</small></> : mine?.birthday ? <>寿星<small>不用买单</small></> : v.rules.ownTurn && !myTurn ? <>买单<small>轮到你才能买</small></> : <>买单<small>还差 {Math.max(0, n - v.table.count)} 张牌</small></>}
           </button>}
           <button type="button" className={"lc-btn big gold" + (ready ? " ready" : "")} data-testid="lc-play" disabled={!ready} onClick={playNow}>
             {!myTurn ? "还没轮到你" : !card ? how === "forced" ? "没有能出的牌" : "先选一张牌" : reason ? "这张出不了" : card.k === "burnt" && pickedCat === null ? "先选哪类停售"
@@ -532,9 +532,9 @@ export function Table({ net, snap, party, host }: { net: Net; snap: LCRoomSnapsh
         onSort={() => setSorting(true)} onResult={() => setShowResult(true)} />}
       {v.phase === "TURN" && !v.table.count && <RoundCard key={"shop" + v.round} v={v} name={name} skip={!v.log.some((e) => e.t === "round" && e.round === v.round && e.seq > mountSeq.current)} />}
 
-      {panel === "rules" && <RulesSheet onClose={() => setPanel(null)} />}
+      {panel === "rules" && <RulesSheet ownTurn={v.rules.ownTurn} onClose={() => setPanel(null)} />}
       {panel === "log" && <Sheet title="刚才发生了什么" onClose={() => setPanel(null)}><ol className="lc-log">{[...v.log].reverse().map((e) => <li key={e.seq} className={e.t}>{eventText(e, name)}</li>)}</ol></Sheet>}
-      {guide >= 0 && <Guide step={guide} onSkip={endGuide} onNext={() => (guide + 1 < GUIDE_STEPS ? setGuide(guide + 1) : endGuide())} />}
+      {guide >= 0 && <Guide ownTurn={v.rules.ownTurn} step={guide} onSkip={endGuide} onNext={() => (guide + 1 < GUIDE_STEPS ? setGuide(guide + 1) : endGuide())} />}
       {afk !== null && !seatPlayer(afk)?.bot && <AfkSheet seat={afk} snap={snap} me={me} host={host} busy={busy} name={name} send={send} onClose={() => setAfk(null)} />}
     </div>
   );

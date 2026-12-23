@@ -105,8 +105,10 @@ export function useTWRoom(credentials?: { code?: string; token?: string }) {
       socket.current = null;
     };
   }, []);
-  const lock = async (fn: () => Promise<boolean>): Promise<boolean | null> => {
-    if (busy.current) return null; // 上一个请求还没回来
+  const lock = async (fn: () => Promise<boolean>): Promise<boolean> => {
+    // 上一个请求（比如自动上报见过的图、图片已加载）还没回来时等它一下，别把玩家的操作吞掉
+    for (let i = 0; busy.current && i < 200; i++) await new Promise((r) => setTimeout(r, 20));
+    if (busy.current) return false;
     busy.current = true;
     setPending(true);
     setError("");

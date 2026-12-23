@@ -3,6 +3,8 @@ import { type Action, type State } from "./engine.ts";
 /** 给第 p 个人看的整局；-1 是旁观。随机种子、别人手里的道具和秘密任务、还没揭晓的选择都不给。 */
 export function viewFor(s: State, p: number): State {
   const v = structuredClone(s); v.seed = 0; v.todo = []; v.ev = []; if (!s.over) v.players.forEach((P, i) => { if (i !== p) { P.goal = ""; P.cards = P.cards.map(() => "remote" as const); P.trap = false; } });
+  // 账单只给本人
+  if (v.flow) v.flow = v.flow.map((f, i) => (i === p ? f : { n: 0, log: {}, in: {}, out: {} }));
   const d = v.pend as any; if (d) { if (d.k === "guess") d.by = -1; if (d.p < 0) { const open = d.k === "mini" && !["unique", "boxes", "sealed", "tomb"].includes(d.game); for (const key of ["got", "bets"]) if (d[key] && !(key === "got" && open)) for (const q in d[key]) if (+q !== p) d[key][q] = 0; } }
   return v;
 }
@@ -26,4 +28,13 @@ export function cleanAction(x: unknown): Action | null {
     if (k === "text") { if (typeof v !== "string") return null; out.text = v.slice(0, 20); continue; } if (k === "rate") { if (typeof v !== "number" || !(v >= 0 && v <= 1)) return null; out.rate = v; continue; }
     if (typeof v === "boolean" || (typeof v === "number" && Number.isSafeInteger(v) && Math.abs(v) < 1e7) || (typeof v === "string" && WORD.test(v) && !(v in Object.prototype))) out[k] = v; else return null;
   } return out;
+}
+/** 候场时按人数能有几队。 */
+export const teamCount = (n: number) => Math.min(4, Math.max(2, Math.ceil(n / 2)));
+/** 两人一队：选了队的先坐好，没选的（或选的队已经没有了、满了）补到人最少的队。返回每人在哪队。 */
+export function teamSeats(picks: (number | undefined)[]): number[] {
+  const h = teamCount(picks.length), l: number[][] = Array.from({ length: h }, () => []), rest: number[] = [];
+  picks.forEach((t, i) => { if (t !== undefined && l[t] && l[t].length < 2) l[t].push(i); else rest.push(i); });
+  for (const i of rest) l.reduce((a, b) => (b.length < a.length ? b : a)).push(i);
+  return picks.map((_, i) => l.findIndex((x) => x.includes(i)));
 }

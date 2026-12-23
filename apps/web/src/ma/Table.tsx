@@ -7,6 +7,7 @@ import type { MARoomSnapshot } from "../../../../packages/shared/src/ma-protocol
 import { racerArtId } from "../../../../packages/magical-athlete/src/second-wind-preview.ts";
 import { Arena, tokenUrl } from "./Arena.tsx";
 import { Track, PLAYER_COLORS } from "./Track.tsx";
+import { DieFace } from "./Die.tsx";
 import { RollingScore } from "./LiteMotion.tsx";
 import { TwistCardFace } from "./Show.tsx";
 import { TWIST_CARDS } from "./twist-cards.ts";
@@ -76,7 +77,7 @@ function ThrowDie({ seat, label, onRoll, disabled }: { seat: number; label: stri
         onPointerUp={(e) => { const s = st.current; if (!s) return; const dy = e.clientY - s.y; stop(); if (dy > 40) { e.currentTarget.style.transform = ""; e.currentTarget.dataset.no = "1"; } }}
         onPointerCancel={(e) => { stop(); e.currentTarget.style.transform = ""; }}
         onClick={(e) => { if (e.currentTarget.dataset.no) { delete e.currentTarget.dataset.no; return; } fly(); }}>
-        <img src={`${ART}/dice/player-${seat}-${face}.svg`} alt="" draggable={false} />
+        <DieFace seat={seat} n={face} />
       </button>
       <span><b>{label}</b><small>{hold ? "往上甩，松手就掷" : "点一下，或按住往上甩"}</small></span>
     </div>
@@ -97,7 +98,7 @@ function Options({ p, seat, tokens, picked, disabled, answer }: { p: Decision; s
   return (
     <div className="mg-options">
       {roll && <ThrowDie seat={seat} label={clean(roll.label) || "掷骰"} onRoll={() => answer("roll")} disabled={disabled} />}
-      {!!nums.length && <div className="mg-faces">{nums.map((o) => <button key={o.value} type="button" disabled={disabled} aria-label={o.label} onClick={() => answer(o.value)}><img src={`${ART}/dice/player-${seat}-${o.label[0]}.svg`} alt="" /><small>{o.label}</small></button>)}</div>}
+      {!!nums.length && <div className="mg-faces">{nums.map((o) => <button key={o.value} type="button" disabled={disabled} aria-label={o.label} onClick={() => answer(o.value)}><DieFace seat={seat} n={+o.label[0]} /><small>{o.label}</small></button>)}</div>}
       {fresh ? <div className="mg-newbies">{targets.map((o) => { const r = RACER_BY_ID.get(o.value)!; return <button key={o.value} type="button" disabled={disabled} data-racer={r.id} onClick={() => answer(o.value)}><img src={portraitUrl(r.id)} alt="" /><span><b>{r.zh}<em>{r.powerZh}</em></b><small>{r.text}</small></span></button>; })}</div>
         : !!targets.length && <div className="mg-targets">{targets.map((o) => { const id = optionRacer(o.value, tokens) ?? o.value; const note = /第 \d+ 格/.exec(o.label)?.[0]; return <button key={o.value} type="button" disabled={disabled} className={picked === id ? "picked" : ""} aria-label={clean(o.label)} onClick={() => answer(o.value)}><img src={tokenUrl(id)} alt="" /><small>{o.value.startsWith("flip:") ? "换 " : ""}{racerName(id)}{note && <i>{note}</i>}</small></button>; })}</div>}
       {!!words.length && <div className={"mg-words" + (words.some((o) => clean(o.label).length > 9) ? " long" : "")}>{words.map((o) => { const no = /^(no|keep|stop)$/.test(o.value); return <button key={o.value} type="button" disabled={disabled} className={no ? "mg-quiet" : "mg-go"} onClick={() => answer(o.value)}>{clean(o.label).replace(/^【(.+?)】/, "$1：")}</button>; })}</div>}

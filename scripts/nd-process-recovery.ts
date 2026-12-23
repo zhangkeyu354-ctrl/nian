@@ -44,6 +44,7 @@ export async function verifyNDProcessRecovery(original: NDFile) {
     ...process.env,
     HOST: "127.0.0.1",
     PORT: String(port),
+    STATUS_KEY: "nd-recovery-check",
     WT_DISABLE: "1",
     ND_DATA_DIR: ndDir,
     DBD_DATA_DIR: join(dir, "dbd"),
@@ -93,7 +94,7 @@ export async function verifyNDProcessRecovery(original: NDFile) {
       if (child.exitCode !== null)
         throw Error("Test server exited: " + stderr.slice(0, 500));
       try {
-        const health = await fetch(base + "/api/health");
+        const health = await fetch(base + "/api/health?key=nd-recovery-check");
         if (health.ok) {
           const body = (await health.json()) as { ndRooms: number };
           assert.equal(body.ndRooms, 1);
@@ -131,7 +132,8 @@ export async function verifyNDProcessRecovery(original: NDFile) {
     clients = [];
     if (child && child.exitCode === null && child.signalCode === null) {
       const owned = child;
-      owned.kill();
+      // 正式服务器收到 SIGTERM 会先提示玩家、15 秒后才退；这里要查的是突然断电也能接着玩，直接强停
+      owned.kill("SIGKILL");
       await until(
         () => owned.exitCode !== null || owned.signalCode !== null,
         "owned test server exit",

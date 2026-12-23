@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { createJX, reduceJX, timeoutJX, viewForJX, assertInvariantsJX, type JXState, type JXCommand } from "../../../packages/jinxo/src/index.ts";
+import { finishMs } from "../../../packages/jinxo/src/show.ts";
 import { JX_EVENTS, type JXAction, type JXSettings, type JXSnapshot, type JXAck } from "../../../packages/shared/src/jx-protocol.ts";
 
 interface JXSeat { id: string; token: string; name: string; ready: boolean }
@@ -57,6 +58,8 @@ function objectKeys(value: unknown, allowed: string[]) {
 export class JXRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 最后一喊、第三轮成绩和领奖台演到什么时候；派对房等演完再弹总结算 */
+  showUntil = 0;
   constructor(public file: JXFile, public directory: string, public options: JXRoomOptions = {}) {
     ensure(file.schema === 1 && file.game === "jinxo" && codePattern.test(file.code), "房间存档格式无效");
     if (file.state) assertInvariantsJX(file.state);
@@ -180,6 +183,8 @@ export class JXRoom {
   }
   private resetDeadline(now: number) {
     const st = this.file.state;
+    if (st?.phase !== "FINISHED") this.showUntil = 0;
+    else this.showUntil ||= now + finishMs(st.lastCall?.outcome);
     const key = st && (st.phase === "MATCH" || st.phase === "VOTE" || (st.phase === "ROUND_END" && (st.nextReady?.length ?? 0) > 0)) ? `${st.round}:${st.history.length}:${st.phase}:${st.call?.awaitConfirm ? 1 : 0}` : "";
     if (key === (this.file.deadlineKey ?? "")) return;
     this.file.deadlineKey = key;

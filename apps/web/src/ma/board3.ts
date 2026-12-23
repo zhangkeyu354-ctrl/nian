@@ -17,22 +17,32 @@ for (const m of Object.values(SECOND_WIND_MAPS)) {
   const [w, h] = m.canvas;
   BOARD3.set(m.id as TrackId, make(m.id as TrackId, `boards/second-wind/${m.id}.webp`, m.canvas, m.spaces.map((s) => ({ x: (s.x + s.width / 2) / w, y: (s.y + s.height / 2) / h, w: s.width / w, h: s.height / h })), { x: 0.068, y: 0.52 }));
 }
-/** 每条赛道一套平涂底色：地面两色、场内草地、立牌位置（x, y, 高度） */
-export const SCENE: Record<TrackId, { turf: [string, string]; infield: string; props: Array<{ k: string; x: number; y: number; h: number }>; sign: number }> = {
-  mild: { turf: ["#3f9a4b", "#48a655"], infield: "#8ea03c", sign: 0.92, props: [{ k: "b", x: 0.8, y: 0.5, h: 0.95 }, { k: "c", x: 0.6, y: 0.42, h: 0.42 }, { k: "a", x: 0.47, y: 0.55, h: 0.66 }] },
-  wild: { turf: ["#5c3a86", "#664392"], infield: "#7f4aa0", sign: 0.92, props: [{ k: "b", x: 0.8, y: 0.5, h: 0.98 }, { k: "c", x: 0.6, y: 0.6, h: 0.4 }, { k: "a", x: 0.47, y: 0.42, h: 0.8 }] },
-  "twisty-twirl": { turf: ["#1f9fae", "#2aabb9"], infield: "#f70b79", sign: 0.96, props: [{ k: "b", x: 0.79, y: 0.5, h: 0.98 }, { k: "a", x: 0.48, y: 0.5, h: 0.8 }] },
-  "whirly-world": { turf: ["#e08a1e", "#e8952c"], infield: "#d6187a", sign: 0.98, props: [{ k: "b", x: 0.79, y: 0.5, h: 0.95 }, { k: "a", x: 0.48, y: 0.5, h: 0.8 }] },
+/**
+ * 每条赛道一套布景：地面两色、场内底色、场内左边从哪开始（占长边的比例）、立牌位置（x, y, 高度）、远处招牌高度。
+ * 立牌只在竖着看时摆进场内：t1/t2 是标题大字，a–d 是从原版棋盘剪下来的小布景（见 scripts/ma-stage）。
+ */
+type Prop = { k: string; x: number; y: number; h: number };
+const title = (h = 0.46): Prop[] => [{ k: "t2", x: 0.255, y: 0.5, h }, { k: "t1", x: 0.36, y: 0.5, h }];
+export const SCENE: Record<TrackId, { turf: [string, string]; infield: string; inner: number; props: Prop[]; sign: number }> = {
+  mild: { turf: ["#3f9a4b", "#48a655"], infield: "#8ea03c", inner: 0.098, props: [{ k: "b", x: 0.8, y: 0.5, h: 0.95 }, { k: "c", x: 0.68, y: 0.44, h: 0.42 }, { k: "d", x: 0.59, y: 0.58, h: 0.42 }, { k: "a", x: 0.485, y: 0.5, h: 0.72 }, ...title(), { k: "c", x: 0.155, y: 0.56, h: 0.4 }], sign: 0.92 },
+  wild: { turf: ["#5c3a86", "#664392"], infield: "#7f4aa0", inner: 0.093, props: [{ k: "b", x: 0.8, y: 0.5, h: 0.98 }, { k: "d", x: 0.68, y: 0.58, h: 0.38 }, { k: "c", x: 0.595, y: 0.43, h: 0.36 }, { k: "a", x: 0.485, y: 0.5, h: 0.8 }, ...title(), { k: "d", x: 0.155, y: 0.56, h: 0.36 }], sign: 0.92 },
+  "twisty-twirl": { turf: ["#1f9fae", "#2aabb9"], infield: "#f0197c", inner: 0.113, props: [{ k: "b", x: 0.79, y: 0.5, h: 0.98 }, { k: "d", x: 0.63, y: 0.55, h: 0.36 }, { k: "a", x: 0.49, y: 0.5, h: 0.8 }, ...title(), { k: "d", x: 0.165, y: 0.55, h: 0.34 }], sign: 0.96 },
+  "whirly-world": { turf: ["#e08a1e", "#e8952c"], infield: "#d6187a", inner: 0.113, props: [{ k: "b", x: 0.79, y: 0.5, h: 0.95 }, { k: "d", x: 0.63, y: 0.44, h: 0.52 }, { k: "a", x: 0.49, y: 0.5, h: 0.8 }, ...title()], sign: 0.98 },
 };
 const props = import.meta.glob<string>("./props/*.webp", { eager: true, query: "?url", import: "default" });
 export const propUrl = (track: TrackId, k: string) => props[`./props/${track.split("-")[0]}-${k}.webp`];
 
-const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-/** 把棋盘画进画布。竖屏时棋盘是竖着看的：场内换成草地，数字和图案转正，箭头保持沿赛道方向。 */
+const once = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+/** 网络抖一下就整块黑掉太难看：失败了隔一会儿再试两次 */
+const load = async (src: string) => { for (const ms of [800, 2500]) { try { return await once(src); } catch { await new Promise((r) => setTimeout(r, ms)); } } return once(src); };
+const latest = new WeakMap<HTMLCanvasElement, object>();
+/** 把棋盘画进画布。竖屏时棋盘是竖着看的：场内换成铺满的地面，数字和图案转正，箭头保持沿赛道方向。 */
 export async function paintBoard(canvas: HTMLCanvasElement, id: TrackId, tall: boolean) {
-  const b = BOARD3.get(id)!, img = await load(b.src).catch(() => null);
+  const turn = {}; latest.set(canvas, turn);
+  const b = BOARD3.get(id)!, [img, ground] = await Promise.all([load(b.src), tall ? load(propUrl(id, "ground")) : null].map((p) => p?.catch(() => null) ?? null));
   const W = Math.min(2400, img?.naturalWidth || 2400), H = Math.round((W / b.long) * BOARD_W), u = W / b.long;
   await document.fonts?.load?.("40px MaTitle", "0123456789").catch(() => {});
+  if (latest.get(canvas) !== turn) return; // 等图的时候已经换了赛道或转了屏
   canvas.width = W; canvas.height = H;
   const g = canvas.getContext("2d");
   if (!g) return;
@@ -41,14 +51,10 @@ export async function paintBoard(canvas: HTMLCanvasElement, id: TrackId, tall: b
   if (img) g.drawImage(img, 0, 0, W, H);
   g.restore();
   if (tall) {
-    const l = (b.cells[27].x - b.cells[27].w * 0.25) * u, r = (b.cells[13].x - b.cells[13].w / 2 - 0.1) * u, t = (b.cells[5].y + b.cells[5].h / 2 + 0.1) * u, e = (b.cells[20].y - b.cells[20].h / 2 - 0.1) * u;
-    if (id !== "whirly-world") {
-      g.fillStyle = SCENE[id].infield; g.strokeStyle = "#fff8e8"; g.lineWidth = u * 0.03;
-      g.beginPath(); g.roundRect(l, t, r - l, e - t, u * 0.12); g.fill(); g.stroke();
-    } else {
-      // 螺旋世界的管道伸进场内：只盖住中间的标题，留下管道
-      g.fillStyle = SCENE[id].infield; g.beginPath(); g.roundRect(l, t + u * 0.24, r - l, e - t - u * 0.44, u * 0.12); g.fill();
-    }
+    // 原版场内的画是横着看的：换成铺满场内的手绘地面（右边、上下边四条赛道都一样）
+    const x = SCENE[id].inner * W, y = 0.303 * H, w = 0.904 * W - x, h = 0.396 * H;
+    g.fillStyle = SCENE[id].infield; g.fillRect(x, y, w, h);
+    if (ground) g.drawImage(ground, x, y, w, h);
   }
   const specials = TRACKS[id].specials;
   b.cells.forEach((c, i) => {

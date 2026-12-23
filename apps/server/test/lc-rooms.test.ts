@@ -135,9 +135,9 @@ describe("买单房间", () => {
   });
   it("派对房：设置能带进去，人数不够用人机补，并列同分", () => {
     const store = new LCRoomStore(dir()), party = laCuentaParty(store);
-    const g = party.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 2, settings: { short: true, blind: "x" } } as never);
+    const g = party.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 2, settings: { short: true, blind: "x", ownTurn: true } } as never);
     const r = store.rooms.get(g.code)!;
-    expect(r.state!.rules).toEqual({ short: true, blind: false });
+    expect(r.state!.rules).toEqual({ short: true, blind: false, ownTurn: true });
     expect(r.state!.players).toHaveLength(4);
     expect(party.result(g.code)).toBeNull();
     Object.assign(r.state!, { phase: "FINISHED", ranking: [1, 2, 0, 3], winners: [1, 2] });
