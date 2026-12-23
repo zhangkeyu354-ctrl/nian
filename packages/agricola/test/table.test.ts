@@ -27,6 +27,15 @@ describe("农场主整局", () => {
     console.log(_name, end.scores!.map(s => s.total).join(" "));
   }, 60_000);
   it("电脑先试走再挑，成绩要像个会玩的人", () => { const end = run(12, { playerCount: 2 }, false); expect(Math.min(...end.scores!.map(s => s.total))).toBeGreaterThan(5); }, 60_000);
+  it.each(["打出", "跳过"])("长者在别人手里：开局先问持牌人，%s以后还是先手先走", how => {
+    const t = AgTable.start(15, { playerCount: 3, playerNames: ["甲", "乙", "丙"], deckIds: ["A", "B", "C", "D", "E"] }), s = t.core.state;
+    expect(s.players[1].occupationHand).toContain("E096_Elder"); expect(s.currentPlayerIndex).toBe(0); expect(t.waiting()).toEqual([1]);
+    expect(() => t.act(0, { t: "space", id: "forest" })).toThrow("还没轮到你");
+    const { options } = t.core.getState().interaction.request!, pick = options!.find(o => /skip/.test(o.value) === (how === "跳过"))!;
+    t.act(1, { t: "choice", value: pick.value }); expect(t.waiting()).toEqual([0]);
+    expect(t.core.state.players[1].occupationPlayed.includes("E096_Elder" as never)).toBe(how === "打出");
+    t.act(0, { t: "space", id: "forest" }); expect(t.core.state.players[0].resources.wood).toBeGreaterThan(0);
+  });
   it("没翻开的回合牌不发给网页", () => {
     const t = AgTable.start(7, { playerCount: 2 }), order = t.core.state.roundActionOrder as string[], v = t.view(0);
     expect(v.spaces.filter(s => s.opened).map(s => s.id)).toEqual([order[0]]); for (const id of order.slice(1)) expect(v.spaces.some(s => s.id === id)).toBe(false);

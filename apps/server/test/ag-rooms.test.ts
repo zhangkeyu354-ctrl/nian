@@ -15,18 +15,20 @@ const cleanup: (() => void | Promise<void>)[] = [];
 beforeAll(async () => { await loadAg(); });
 afterEach(async () => { while (cleanup.length) await cleanup.pop()!(); });
 const folder = () => { const dir = mkdtempSync(join(tmpdir(), "ag-")); cleanup.push(() => rmSync(dir, { recursive: true, force: true })); return dir; };
+/** E 副的「长者」能在第一轮开始时先问持牌人要不要打，会抢在先手前面。测先手、代走的局不带这副。 */
+const NO_ELDER: AgSettings["decks"] = ["A", "B", "C", "D"];
 /** 不经网络、手动拨钟的房间。 */
 function offline(names: string[], bots = 0, settings: Partial<AgSettings> = {}) {
   let now = 1_000_000; const dir = folder(), clock = () => now, store = new AgRooms(dir, clock), made = store.createParty(names, 0, bots), room = store.get(made.code)!;
   room.partyHostId = made.seats[0].playerId; for (const s of made.seats) room.connections.set(s.playerId, 1);
-  room.command(made.seats[0].playerId, { t: "SETTINGS", settings }, true); room.command(made.seats[0].playerId, { t: "START" }, true);
+  room.command(made.seats[0].playerId, { t: "SETTINGS", settings: { decks: NO_ELDER, ...settings } }, true); room.command(made.seats[0].playerId, { t: "START" }, true);
   return { store, dir, room, clock, ids: made.seats.map(s => s.playerId), pass: (ms: number) => { now += ms; } };
 }
 
 describe("农场主房间", () => {
   it("选中的人先手；别人的手牌看不到；没轮到不能走", () => {
     const dir = folder(), store = new AgRooms(dir, () => 1), made = store.createParty(["甲", "乙", "丙"], 0), room = store.get(made.code)!; for (const s of made.seats) room.connections.set(s.playerId, 1);
-    const ids = made.seats.map(s => s.playerId); room.command(ids[0], { t: "SETTINGS", settings: { starterId: ids[1] } }, false); room.command(ids[0], { t: "START" }, false);
+    const ids = made.seats.map(s => s.playerId); room.command(ids[0], { t: "SETTINGS", settings: { starterId: ids[1], decks: NO_ELDER } }, false); room.command(ids[0], { t: "START" }, false);
     const snap = room.snapshot(room.file.players[0]); expect(snap.players.map(p => p.name)).toEqual(["乙", "丙", "甲"]); expect(snap.view!.players.map(p => p.name)).toEqual(["乙", "丙", "甲"]);
     expect(snap.view!.players[2].minorHand).toHaveLength(7); expect(snap.view!.players[2].minorHand).not.toContain("?"); expect(snap.view!.players[0].minorHand.every(c => c === "?")).toBe(true);
     expect(() => room.command(ids[0], { t: "space", id: "forest" }, false)).toThrow("轮到"); room.command(ids[1], { t: "space", id: "forest" }, false);
@@ -65,7 +67,7 @@ describe("农场主房间", () => {
     const port = (http.address() as { port: number }).port, open = async () => { const s = client("http://127.0.0.1:" + port, { forceNew: true, transports: ["websocket"] }); cleanup.push(() => { s.disconnect(); }); await new Promise<void>((res, rej) => { s.once("connect", res); s.once("connect_error", rej); }); return s; };
     const api = (s: Socket, e: string, p: object) => s.timeout(4000).emitWithAck("ag:" + e, p), a = await open(), b = await open(), { code } = await api(a, "create", {});
     const A = await api(a, "claim", { code, name: "甲" }), B = await api(b, "claim", { code, name: "乙" }), room = store.get(code)!, act = (s: Socket, token: string, action: object, version = room.file.version) => api(s, "act", { code, token, version, action });
-    expect((await act(b, B.token, { t: "START" })).ok).toBe(false); expect((await act(a, A.token, { t: "START" })).ok).toBe(true);
+    expect((await act(b, B.token, { t: "START" })).ok).toBe(false); expect((await act(a, A.token, { t: "SETTINGS", settings: { decks: NO_ELDER } })).ok).toBe(true); expect((await act(a, A.token, { t: "START" })).ok).toBe(true);
     const snap = (await api(b, "join", { code, token: B.token })).snapshot as AgSnapshot, mine = snap.players[0].id === snap.mySeat, [s, t, o] = mine ? [b, B.token, a] : [a, A.token, b];
     expect((await act(o, t, { t: "space", id: "forest" })).ok).toBe(false); expect((await act(s, t, { t: "space", id: "forest" }, room.file.version - 1)).ok).toBe(false); expect((await act(s, t, { t: "space", id: "forest" })).ok).toBe(true);
     const made = agricolaParty(store).start([{ name: "甲" }] as never, { addBots: 0 } as never); registerPartyOwnership(io, (g, c) => g === "ag" && c === made.code);
