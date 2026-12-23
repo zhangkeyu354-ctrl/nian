@@ -97,6 +97,8 @@ export function useNDRoom(credentials?: { code?: string; token?: string }) {
     };
   }, []);
   const lock = async (fn: () => Promise<boolean>) => {
+    // 上一个操作还没回来就等一等，不吞掉这次点击
+    for (let i = 0; busy.current && i < 60; i++) await new Promise((r) => setTimeout(r, 50));
     if (busy.current) return false;
     busy.current = true;
     setPending(true);
@@ -169,14 +171,21 @@ export function useNDRoom(credentials?: { code?: string; token?: string }) {
       lock(async () => {
         const s = latest.current;
         if (!s || !token.current) return false;
-        const a = await request(E.action, {
-          code: s.code,
+        const once = (now: NDSnapshot) => request(E.action, {
+          code: now.code,
           token: token.current,
-          version: s.version,
-          seq: s.nextSeq,
-          round: s.view?.round,
+          version: now.version,
+          seq: now.nextSeq,
+          round: now.view?.round,
           action,
         });
+        let a = await once(s);
+        // 别人刚好同时操作，局面版本变了：同一轮同一阶段就按最新的再发一次
+        if (!a.ok && /状态已更新/.test(a.error ?? "")) {
+          if (!a.snapshot) await sync();
+          const n = latest.current;
+          if (n && n.view?.round === s.view?.round && n.view?.phase === s.view?.phase && n.version !== s.version) a = await once(n);
+        }
         if (!a.ok) {
           setError(a.error ?? "操作失败");
           if (!a.snapshot) await sync();
