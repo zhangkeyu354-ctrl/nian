@@ -136,3 +136,8 @@ describe("开局", () => {
   it("每人一样的六件小道具，没有别的；魔术师也一样", () => { const s = create(4, 9, { mode: { roles: true }, roles: ["magic", "land", "bank", "thief"] }); for (const P of s.players) expect(P.cards).toEqual(RULES.start); });
   it("小游戏第一名够买一件普通道具，垫底不够", () => { const mid = SALE.map((c) => c.cost).sort((a, b) => a - b)[Math.floor(SALE.length / 2)], low = Math.min(...CARDS.map((c) => c.cost).filter((c) => c > 15)); expect(RULES.miniAll[1][0]).toBeGreaterThanOrEqual(mid); for (const l of [...RULES.miniAll, ...RULES.miniDuel]) expect(l.at(-1)!).toBeLessThan(low); });
 });
+it("股票买入价：分几次买取平均，卖出不变，卖光清掉", async () => {
+  const { apply, create, paidPrice } = await import("../src/index.ts"); const s = create(3, 2, {}), P = s.players[0]; P.cash = 50000;
+  s.price[1] = 100; expect(apply(s, 0, { a: "stock", co: 1, n: 10 })).toBeNull(); s.price[1] = 130; expect(apply(s, 0, { a: "stock", co: 1, n: 20 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120);
+  s.price[1] = 90; expect(apply(s, 0, { a: "stock", co: 1, n: -12 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120); expect(apply(s, 0, { a: "stock", co: 1, n: -18 })).toBeNull(); expect(paidPrice(P, 1)).toBeNull(); expect(P.paid![1]).toBe(0);
+});

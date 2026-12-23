@@ -13,7 +13,7 @@ const MAX=8;
 type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null;bot?:true}
 type Saved={schema:1;code:string;version:number;gameEpoch:number;rev:number;party:boolean;hostId?:string;players:Seat[];settings:RichSettings;state:State|null;table:Table|null;seq:Record<string,number>;updatedAt:number}
 /** 各种等待，毫秒。站长要改节奏只改这里。 */
-export const RICH_PACE={bot:450,...RICH_LIMIT,offline:12_000,lag:20_000,show:2_300,intro:5_000};
+export const RICH_PACE={bot:450,...RICH_LIMIT,offline:12_000,lag:20_000,show:2_300,intro:5_000,/** 被代走过的人，小游戏自动开始后还留几秒给他碰一下屏幕 */nap:15_000};
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern=/^[A-HJ-NP-Z2-9]{4}$/;
 function ensure(v:unknown,why:string):asserts v{if(!v)throw Error(why)}
@@ -27,7 +27,7 @@ export class RichRoom{
  onStep:(before:State,after:State,ev:Ev[],quiet:boolean)=>void=()=>{};onTable=()=>{};onSeats=()=>{};
  /** 每台设备播到第几步了；都播完才开始计时、才轮到电脑走 */
  private acks=new Map<string,number>();
- private stepAt=Date.now();private readyAt=0;private openAt=0;private dirty=false;private saved=0;
+ private stepAt=Date.now();/** 现在这件事是什么时候发给大家的；重启后不知道就是 0。核对小游戏成绩用它，不能用 openAt：那要等最慢的人画面跟上，先打完的人会被当成作弊。 */private bornAt=0;private readyAt=0;private openAt=0;private dirty=false;private saved=0;
  /** 太久没动的人：下一次只等几秒，自己一动就恢复 */
  private sleepy=new Set<string>();private left=new Map<string,number>();private tableAt=0;
  constructor(public file:Saved,public dir:string){for(const p of file.players)if(!p.bot)this.left.set(p.id,Date.now())}
@@ -139,7 +139,7 @@ export class RichRoom{
      ensure(f.players.every(x=>x===p||x.ready||x.bot),"请等所有玩家准备");ensure(f.players.every(x=>this.live(x)),"请等玩家回到牌桌");
      const g=f.settings;ensure(!g.team||n>=4&&n%2===0,"两人一队要 4、6 或 8 个人");
      f.state=create(n,randomInt(1,0x7fffffff),{map:g.map,mode:{len:g.len,goal:g.end==="goal",knock:g.end==="knock",team:g.team,roles:g.roles}});f.state.ev=[];
-     f.table=null;f.gameEpoch++;f.rev=1;this.acks.clear();this.sleepy.clear();this.stepAt=Date.now();this.readyAt=0;break
+     f.table=null;f.gameEpoch++;f.rev=1;this.acks.clear();this.sleepy.clear();this.stepAt=this.bornAt=Date.now();this.readyAt=0;break
     }
     case "REMATCH":ensure(host&&f.state?.over&&!f.party,"普通房房主可以在整局后重开");this.closeGame();break
    }
@@ -156,7 +156,7 @@ export class RichRoom{
   const s=f.state!,turned=pendKey(before)!==pendKey(s)||(s.ev.length>0&&!SIDE.has(x.a));
   if(s.pend?.k!=="mini")f.table=null;
   f.rev++;f.version++;f.updatedAt=Date.now();this.dirty=true;this.onStep(before,s,s.ev,!turned&&(!s.ev.length||SIDE.has(x.a)));
-  if(turned){this.stepAt=Date.now();this.readyAt=0;this.openAt=0;this.shown=0;this.picks={};this.pendRev=f.rev}
+  if(turned){this.stepAt=this.bornAt=Date.now();this.readyAt=0;this.openAt=0;this.shown=0;this.picks={};this.pendRev=f.rev}
   if(s.over){this.save();this.onSeats()}else if(Date.now()-this.saved>2000)this.save();
   return null
  }
@@ -182,9 +182,9 @@ export class RichRoom{
  }
  private limit(){const d=this.file.state?.pend;return !d?0:d.k==="act"||d.k==="shop"?RICH_PACE.act:d.k==="mini"?this.file.table?RICH_PACE.table:RICH_PACE.mini:RICH_PACE.choose}
  /** 这个人该由电脑代走了吗 */
- private auto(p:Seat,since:number,limit:number,now:number){
+ private auto(p:Seat,since:number,limit:number,now:number,idle:number=RICH_PACE.idle){
   if(p.bot||this.away(p,now))return true;if(!this.live(p))return false;
-  return now-since>=(this.sleepy.has(p.id)?Math.min(limit,RICH_PACE.idle):limit)
+  return now-since>=(this.sleepy.has(p.id)?Math.min(limit,idle):limit)
  }
  private doze(p:Seat){if(!p.bot&&this.live(p)&&!this.sleepy.has(p.id)){this.sleepy.add(p.id);this.onSeats()}}
  tick(now=Date.now()){
@@ -218,7 +218,7 @@ export class RichRoom{
   const t=f.table;
   if(!t){
    if(isTable(d.game))return;
-   for(const seat of waiting(f.state!))if(d.who.includes(seat)&&this.auto(f.players[seat]!,this.openAt,RICH_PACE.mini,now)){
+   for(const seat of waiting(f.state!))if(d.who.includes(seat)&&this.auto(f.players[seat]!,this.openAt,RICH_PACE.mini,now,RICH_PACE.nap)){
     const p=f.players[seat]!,played=now-this.openAt;if(p.bot&&played<Math.min(9000,1500+seat*900))continue;
     if(!p.bot)this.doze(p);
     this.score(d,seat,p.bot||!this.live(p)?this.raw(d,seat):this.floor(d));if(f.state!.pend?.k!=="mini")return
@@ -260,7 +260,7 @@ export class RichRoom{
   if(isTable(d.game)){ensure(f.table,"马上开始");ensure(now>=this.tableAt||f.table.g==="pass"||f.table.g==="tug"||f.table.notes.length>0,"马上开始");const e=playTable(f.table,seat,value,now);ensure(!e,e??"");this.woke(p);this.tableMoved(f.table,now);return}
   ensure(!(seat in d.got)&&!(seat in this.picks),"已经交过成绩了");ensure(typeof value==="number"&&Number.isFinite(value),"成绩无效");
   const int=(a:number,b:number)=>{ensure(Number.isInteger(value)&&value>=a&&value<=b,"这个选择无效");return value};
-  const v=d.game==="unique"?int(1,8):d.game==="boxes"?int(0,3):d.game==="tomb"?int(1,99):d.game==="sealed"?int(0,s.players[seat]!.pt):checkMini(d.game,value,now-(this.openAt||now));
+  const v=d.game==="unique"?int(1,8):d.game==="boxes"?int(0,3):d.game==="tomb"?int(1,99):d.game==="sealed"?int(0,s.players[seat]!.pt):checkMini(d.game,value,now-this.bornAt);
   this.woke(p);const e=this.score(d,seat,v);ensure(!e,e??"")
  }
 }

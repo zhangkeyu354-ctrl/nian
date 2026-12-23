@@ -49,6 +49,12 @@ describe("大富翁联机房间", () => {
     const t = table(2, 0), f = t.room.file; f.state!.pend = { k: "mini", p: -1, game: "coins", who: [0, 1], seed: 1, got: {}, bets: {}, all: true }; t.P.forEach((p) => t.room.caught(p, f.rev)); t.room.tick(); go(500); t.room.mini(t.P[0]!, 9999);
     expect((f.state!.pend as any).got[0]).toBe(0); expect(() => t.room.mini(t.P[0]!, 5)).toThrow("已经交过"); go(20_000); t.room.mini(t.P[1]!, 12); expect(f.state!.pend?.k).not.toBe("mini");
   });
+  it("有人画面慢、或者之前被代走过，先打完的人成绩照样算数", () => {
+    const set = () => { const t = table(3, 0), f = t.room.file; f.state!.pend = { k: "mini", p: -1, game: "mole", who: [0, 1, 2], seed: 1, got: {}, bets: {}, all: true }; (t.room as any).stepAt = (t.room as any).bornAt = Date.now(); (t.room as any).readyAt = 0; (t.room as any).acks.clear(); return { ...t, f }; };
+    const pass = (t: ReturnType<typeof set>, ms: number) => { for (let i = 0; i < ms; i += 250) { go(250); t.room.tick(); } };
+    const a = set(); a.room.caught(a.P[0]!, a.f.rev); a.room.caught(a.P[1]!, a.f.rev); pass(a, 5000); a.room.caught(a.P[2]!, a.f.rev); pass(a, 9750); a.room.mini(a.P[0]!, 20); expect((a.f.state!.pend as any).got[0]).toBe(20);
+    const b = set(); b.P.forEach((p) => b.room.caught(p, b.f.rev)); (b.room as any).sleepy.add(b.P[0]!.id); pass(b, 9500); b.room.caught(b.P[0]!, b.f.rev, true); pass(b, 14_500); b.room.mini(b.P[0]!, 20); expect((b.f.state!.pend as any).got[0]).toBe(20);
+  });
   it("每款小游戏在联机房间里都能比完", () => {
     for (const m of MINIS) { const t = table(2, m.all ? 1 : 0), f = t.room.file, who = m.all ? [0, 1, 2] : [0, 1]; f.state!.pend = { k: "mini", p: -1, game: m.id, who, seed: 7, got: {}, bets: {}, all: m.all, ...(m.id === "sealed" ? { prize: "car" as const } : {}) }; const play = human(t);
       let n = 0; while (f.state!.pend?.k === "mini" && n++ < 1500) { t.P.forEach((p, i) => { t.room.caught(p, f.rev); play(i); }); go(250); t.room.tick(); } expect(n, m.name).toBeLessThan(1500); }

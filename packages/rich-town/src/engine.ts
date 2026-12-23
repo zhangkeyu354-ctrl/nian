@@ -23,7 +23,7 @@ export const SHORT = 16;
 export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队，坐对面的是队友（人数要是 4、6、8） */ team?: boolean; /** 先到目标资产就赢 */ goal?: boolean; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean }
 export interface Regret { text: string; cash?: number; tile?: TileId }
 export interface Player {
-  cash: number; dep: number; loan: number; pt: number; pos: TileId; cards: CardId[]; stocks: number[];
+  cash: number; dep: number; loan: number; pt: number; pos: TileId; cards: CardId[]; stocks: number[]; /** 手里每家股票一共花了多少钱买的，算买入价用；送的按当时股价算。老存档没有 */ paid?: number[];
   god: { id: GodId; left: number } | null; pet: { id: PetId; n: number } | null; bomb: number; /** 车：0 走路，2 机车，3 汽车，也就是最多掷几颗 */ car: number; truck: number; /** 乌龟卡还剩几回合 */ turtle: number; stuck: number; where: "hosp" | "jail" | "trip" | "hotel" | null; back: boolean; stay: boolean; sleep: boolean;
   trap: boolean; coupon: boolean; via: "big" | "mid" | "small"; since: number; lotto: number[]; broke: number; out: number; task: { id: string; base: number; left: number } | null; goal: string; role: RoleId | null; last: boolean; regret: Regret | null; stat: Record<string, number>;
 }
@@ -76,6 +76,10 @@ export const worth = (s: State, p: number) => { const P = s.players[p]; if (P.ou
 /** 排名用的分数：组队时算全队。 */
 export const standing = (s: State, p: number) => (s.mode.team ? s.players.reduce((a, _, i) => a + (teamOf(s, i) === teamOf(s, p) ? worth(s, i) : 0), 0) : worth(s, p));
 export const hasSet = (s: State, street: number, p: number) => STREETS[street].tiles.every((t) => s.props[t]?.owner === p);
+/** 股份进出：买进把花的钱记上，卖出按比例减，买入价不变。 */
+function shares(P: Player, c: number, n: number, cost: number) { const was = P.stocks[c]; P.stocks[c] += n; if (P.paid) P.paid[c] = n > 0 ? P.paid[c] + cost : was ? P.paid[c] * P.stocks[c] / was : 0; }
+/** 平均买入价；没有股份或者是老存档就没有。 */
+export const paidPrice = (P: Player, c: number) => (P.paid && P.stocks[c] ? P.paid[c] / P.stocks[c] : null);
 /** 老板：股份比谁都多的人，并列就没有。 */
 export const chairman = (s: State, c: number) => { let b = -1, m = 0; s.players.forEach((P, i) => { if (P.stocks[c] > m) { m = P.stocks[c]; b = i; } else if (P.stocks[c] === m) b = -1; }); return b; };
 export const upCost = (s: State, t: TileId, p: number) => { const P = s.players[p]; return round10(TILES[t].price * RULES.upCost * (P.role === "eng" ? 0.85 : 1) * (P.coupon ? 0.7 : 1) * (s.cheap ? 0.7 : 1)); };
@@ -145,7 +149,7 @@ function mortgage(s: State, p: number, t: TileId) { const v = lotValue(s, t), go
 function pay(s: State, p: number, n: number, to: number | "pool" | null, why: string): number {
   const P = s.players[p]; if (P.out) return 0; n = Math.round(n);
   if (P.cash < n && P.dep > 0) { const need = n - P.cash, take = Math.min(P.dep, Math.ceil(need * (1 + RULES.feeFromDeposit))); P.dep -= take; P.cash += Math.floor(take / (1 + RULES.feeFromDeposit)); }
-  for (let c = 0; c < 5 && P.cash < n; c++) if (P.stocks[c]) { const k = Math.min(P.stocks[c], Math.ceil((n - P.cash) / s.price[c])); P.stocks[c] -= k; P.cash += Math.round(k * s.price[c]); ev(s, "note", { p, text: `现金不够，卖出${COMPANIES[c]} ${k} 股` }); }
+  for (let c = 0; c < 5 && P.cash < n; c++) if (P.stocks[c]) { const k = Math.min(P.stocks[c], Math.ceil((n - P.cash) / s.price[c])); shares(P, c, -k, 0); P.cash += Math.round(k * s.price[c]); ev(s, "note", { p, text: `现金不够，卖出${COMPANIES[c]} ${k} 股` }); }
   const cheap = (f: (t: TileId) => boolean) => owned(s, p).filter(f).sort((a, b) => lotValue(s, a) - lotValue(s, b))[0];
   while (P.cash < n) { const t = cheap((t) => !s.props[t].mort); if (!t) break; mortgage(s, p, t); stat(P, "forced"); }
   while (P.cash < n) { const t = cheap(() => true); if (!t) break; sellLot(s, p, t); }
@@ -158,7 +162,7 @@ function pay(s: State, p: number, n: number, to: number | "pool" | null, why: st
   return paid;
 }
 function goOut(s: State, p: number) {
-  const P = s.players[p]; for (const t of owned(s, p)) delete s.props[t]; P.out = s.n - alive(s).length + 1; P.cash = P.dep = P.loan = P.pt = P.bomb = 0; P.cards = []; P.stocks = [0, 0, 0, 0, 0]; P.god = P.pet = null; P.lotto = [];
+  const P = s.players[p]; for (const t of owned(s, p)) delete s.props[t]; P.out = s.n - alive(s).length + 1; P.cash = P.dep = P.loan = P.pt = P.bomb = 0; P.cards = []; P.stocks = [0, 0, 0, 0, 0]; P.paid = [0, 0, 0, 0, 0]; P.god = P.pet = null; P.lotto = [];
   s.debts = s.debts.filter((d) => d.from !== p && d.to !== p); s.allies = s.allies.filter((a) => a.a !== p && a.b !== p); s.crooks = s.crooks.filter((c) => c.by !== p); s.bounty = s.bounty.filter((b) => b.on !== p && b.by !== p); for (const q of Object.values(s.props)) if (q.guest?.p === p) delete q.guest;
   ev(s, "out", { p, text: "付不起，破产出局，地都变回无主" });
 }
@@ -218,7 +222,7 @@ function fx(s: State, p: number, f: Fx, fate = false) {
   if (f.fromEach) alive(s).forEach((i) => i !== p && pay(s, i, f.fromEach!, p, "event"));
   if (f.toEach) alive(s).forEach((i) => i !== p && pay(s, p, f.toEach!, i, "event"));
   if (f.loseCard && P.cards.length) { const c = P.cards.splice(Math.floor(rnd(s) * P.cards.length), 1)[0]; ev(s, "note", { p, text: `丢了${CARD[c].name}` }); }
-  if (f.stock) { const c = Math.floor(rnd(s) * 5); P.stocks[c] += Math.min(f.stock, freeShares(s, c)); ev(s, "note", { p, text: `拿到${COMPANIES[c]} ${f.stock} 股` }); }
+  if (f.stock) { const c = Math.floor(rnd(s) * 5); const k = Math.min(f.stock, freeShares(s, c)); shares(P, c, k, k * s.price[c]); ev(s, "note", { p, text: `拿到${COMPANIES[c]} ${f.stock} 股` }); }
   if (f.toBank && !P.out) { P.pos = mapOf(s).start; ev(s, "jump", { p, tile: P.pos, text: "直接到银行" }); s.todo.push({ t: "pend", pend: { k: "bank", p, wage: wage(s, p) } }); }
 }
 export const freeShares = (s: State, c: number) => RULES.stock.float - s.players.reduce((a, P) => a + P.stocks[c], 0);
@@ -231,7 +235,7 @@ export function create(n: number, seed: number, opt: { rounds?: number; map?: nu
     n, map: M.id, mode, rounds: mode.len === "short" && !opt.rounds ? SHORT : rounds, round: 0, /* 随机定谁先走：先走后走本来就有差别，写死第一个人不公平 */ first: opt.first ?? ((Math.imul(seed ^ (seed >>> 16), 0x45d9f3b) >>> 8) % n), idx: 0, cur: 0, seed, over: false, props: {}, blocks: {}, gods: {}, pets: {}, npcs: {}, coins: {}, chests: [], gifts: [], crooks: [], dest: M.start, closed: null, cut: null,
     allies: [], debts: [], bounty: [], streak: { p: -1, n: 0 }, mayor: -1, cheap: 0, price: Array(5).fill(RULES.stock.start), hist: [Array(5).fill(RULES.stock.start)], profit: Array(5).fill(0), tu: -99,
     raise: {}, seal: {}, city: { mul: 1, left: 0 }, sale: 0, pool: RULES.lotto.seed, got: 0, offered: false, asked: false, quota: 0, steps: 0, lastDice: [], todo: [], pend: null, ev: [], minis: 0, played: [], awards: [], goals: [],
-    players: Array.from({ length: n }, () => ({ cash: RULES.cash, dep: 0, loan: 0, pt: RULES.pt, pos: M.start, cards: [], stocks: [0, 0, 0, 0, 0], god: null, pet: null, bomb: 0, car: 0, truck: 0, turtle: 0, stuck: 0, where: null, back: false, stay: false, sleep: false, trap: false, coupon: false, via: "big" as const, since: 0, lotto: [], broke: 0, out: 0, task: null, goal: "", role: null, last: false, regret: null, stat: {} })),
+    players: Array.from({ length: n }, () => ({ cash: RULES.cash, dep: 0, loan: 0, pt: RULES.pt, pos: M.start, cards: [], stocks: [0, 0, 0, 0, 0], paid: [0, 0, 0, 0, 0], god: null, pet: null, bomb: 0, car: 0, truck: 0, turtle: 0, stuck: 0, where: null, back: false, stay: false, sleep: false, trap: false, coupon: false, via: "big" as const, since: 0, lotto: [], broke: 0, out: 0, task: null, goal: "", role: null, last: false, regret: null, stat: {} })),
   };
   const goals = some(s, GOALS, n), roles = some(s, ROLES, n);
   for (let p = 0; p < n; p++) {
@@ -502,8 +506,8 @@ function side(s: State, by: number, x: Action): string | null {
     case "say": ev(s, "say", { p: by, text: String(x.text ?? "").slice(0, 20) }); return null;
     case "stock": {
       const c = x.co, n = x.n; if (!(c >= 0 && c < 5) || !Number.isInteger(n) || !n) return "数量不对";
-      if (n > 0) { const cost = Math.round(n * s.price[c]); if (n > freeShares(s, c)) return "没有这么多股"; if (P.stocks[c] + n > RULES.stock.maxEach) return `每家最多 ${RULES.stock.maxEach} 股`; if (cost > P.cash) return "现金不够"; P.cash -= cost; P.stocks[c] += n; stat(P, "stockIn", cost); }
-      else { if (P.stocks[c] < -n) return "没有这么多股"; const g = Math.round(-n * s.price[c] * (P.role === "bank" ? 1 : 0.98)); P.cash += g; P.stocks[c] += n; stat(P, "stockOut", g); }
+      if (n > 0) { const cost = Math.round(n * s.price[c]); if (n > freeShares(s, c)) return "没有这么多股"; if (P.stocks[c] + n > RULES.stock.maxEach) return `每家最多 ${RULES.stock.maxEach} 股`; if (cost > P.cash) return "现金不够"; P.cash -= cost; shares(P, c, n, cost); stat(P, "stockIn", cost); }
+      else { if (P.stocks[c] < -n) return "没有这么多股"; const g = Math.round(-n * s.price[c] * (P.role === "bank" ? 1 : 0.98)); P.cash += g; shares(P, c, n, 0); stat(P, "stockOut", g); }
       ev(s, "stock", { p: by, co: c, n, text: `${n > 0 ? "买进" : "卖出"}${COMPANIES[c]} ${Math.abs(n)} 股` }); return null;
     }
     case "sell": if (q?.owner !== by) return "不是你的地"; if (inPlay(s, x.tile)) return "这块地正在谈"; sellLot(s, by, x.tile); return null;
