@@ -1,7 +1,8 @@
 /** 赛场上的演出：亮相、倒数、骰子、技能、冲线、领奖台、数据榜、总冠军。所有人同时看到，点一下跳过当前这段。 */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef } from "react";
 import { RACER_BY_ID, racerName, TRACKS, type MAView, type TrackId } from "../../../../packages/magical-athlete/src/index.ts";
 import { racerArtId } from "../../../../packages/magical-athlete/src/second-wind-preview.ts";
+import { Die } from "./Die.tsx";
 import { PLAYER_COLORS } from "./Track.tsx";
 import { useWindowFade } from "./LiteMotion.tsx";
 import { TWIST_CARDS, type TwistCardInfo } from "./twist-cards.ts";
@@ -31,13 +32,6 @@ function Confetti({ n }: { n: number }) {
   return <div className="mg-paper" aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 11) % 100}%`, background: colors[i % colors.length], animationDelay: `${((i * 53) % 100) / 60}s`, animationDuration: `${2.2 + ((i * 29) % 100) / 70}s`, width: i % 3 ? 8 : 12, height: i % 3 ? 14 : 8 }} />)}</div>;
 }
 
-/** 平面骰子：转动时每 90ms 换一面，落定后显示服务器给的真实点数 */
-export function Die({ seat, value, rolling, i = 0 }: { seat: number; value: number; rolling: boolean; i?: number }) {
-  const [face, setFace] = useState(1);
-  useEffect(() => { if (!rolling) return; const id = setInterval(() => setFace((f) => (f % 6) + 1), 90); return () => clearInterval(id); }, [rolling]);
-  return <span className={"mg-die" + (rolling ? " rolling" : " landed") + (!rolling && value === 6 ? " six" : "")} style={{ "--i": i } as React.CSSProperties}><i /><img src={`${ART}/dice/player-${seat}-${rolling ? face : value}.svg`} alt={rolling ? "骰子转动中" : `${value} 点`} /></span>;
-}
-
 export function TwistCardFace({ c }: { c: TwistCardInfo }) {
   return <div className="mg-twist"><small>TWIST 事件卡 {String(c.id).padStart(2, "0")}</small><b>{c.zh}</b><i>{c.en}</i><p>{c.text}</p>{c.lasting && <em>持续到本场结束</em>}</div>;
 }
@@ -63,17 +57,17 @@ export function Overlay({ show, view, name, colorOf, me, onSkip, team }: { show:
   if (show.kind === "roll") {
     body = <div className={"mg-throw" + (show.player === me ? "" : " theirs")} style={pc(show.player)}>
       <p className="mg-tag">{who(show.player)} · {racerName(show.racer)}{show.reroll ? " 重掷" : ""}</p>
-      <Die seat={seat(show.player)} value={show.value} rolling={show.rolling} />
+      <Die seat={seat(show.player)} value={show.value} rolling={show.rolling} ms={show.duration} />
       <strong className={show.rolling ? "wait" : ""}>{show.rolling ? "" : `掷出 ${show.value}`}</strong>
     </div>;
   } else if (show.kind === "monster_roll") {
     body = <div className="mg-throw" data-testid="ma-monster-roll" style={{ "--pc": "#e8443a" } as React.CSSProperties}>
-      <p className="mg-tag">巨口怪物掷骰</p><Die seat={1} value={show.value} rolling={show.rolling} />
+      <p className="mg-tag">巨口怪物掷骰</p><Die seat={1} value={show.value} rolling={show.rolling} ms={show.duration} />
       <strong className={show.rolling ? "wait" : ""}>{show.rolling ? "" : `掷出 ${show.value}，追上来了！`}</strong>
     </div>;
   } else if (show.kind === "duel") {
     body = <div className="mg-duel">
-      {[show.a, show.b].map((d, i) => <div key={i} className={!show.rolling && d.value < (i ? show.a : show.b).value ? "lose" : ""} style={pc(owner(d.racer))}><img src={token(art(d.racer))} alt="" /><Die seat={seat(owner(d.racer))} value={d.value} rolling={show.rolling} i={i} /><small>{racerName(d.racer)}</small></div>)}
+      {[show.a, show.b].map((d, i) => <div key={i} className={!show.rolling && d.value < (i ? show.a : show.b).value ? "lose" : ""} style={pc(owner(d.racer))}><img src={token(art(d.racer))} alt="" /><Die seat={seat(owner(d.racer))} value={d.value} rolling={show.rolling} ms={show.duration} i={i} /><small>{racerName(d.racer)}</small></div>)}
       <b>{show.rolling ? "决斗！" : `${show.a.value} : ${show.b.value}`}</b>
     </div>;
   } else if (show.kind === "power") {
@@ -87,7 +81,7 @@ export function Overlay({ show, view, name, colorOf, me, onSkip, team }: { show:
     body = <div className="mg-twist-pop" data-testid="ma-twist-card-overlay"><p>{racerName(show.racer)} 首次跨过 TWIST</p><div className="mg-twist"><small>事件卡 {String(show.card).padStart(2, "0")}</small><b>{card?.zh}</b><p>{card?.text}</p></div></div>;
   } else if (show.kind === "curse_wand") {
     body = <div className="mg-curse" data-testid="ma-curse-wand-overlay">
-      <h2>人人诅咒魔杖</h2><p>{who(show.player)} 的回合结束</p><Die seat={seat(show.player)} value={show.value} rolling={show.rolling} />
+      <h2>人人诅咒魔杖</h2><p>{who(show.player)} 的回合结束</p><Die seat={seat(show.player)} value={show.value} rolling={show.rolling} ms={show.duration} />
       {!show.rolling && <><strong>掷出 {show.value} · 跳过 {show.skipped.length} 个行动顺位</strong>
         <ol aria-label="被跳过的行动顺位">{show.skipped.map((t, i) => <li key={`${i}-${t.racer}`} style={pc(t.owner)}><span>{name(t.owner)} · {racerName(t.racer)}</span>{t.status && <small>{t.status === "out" ? "已淘汰" : "已冲线"}</small>}</li>)}</ol>
         <p>{show.next ? `接下来：${name(show.next.owner)} · ${racerName(show.next.racer)}` : "接下来：本场没有可行动的选手"}</p></>}

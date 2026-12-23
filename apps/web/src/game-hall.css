@@ -257,7 +257,7 @@ body:has(.hall2)::before { content: ""; position: fixed; inset: 0; pointer-event
 @media (prefers-reduced-motion: reduce) { .cart-art::before, .hall-primary::after { animation: none; display: none; } }
 
 /* ===== 品牌：再来一局 ===== */
-@font-face { font-family: "Hall Title"; src: url("/assets/brand/title-v3.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Hall Title"; src: url("/assets/brand/title-v4.woff2") format("woff2"); font-display: swap; }
 .hall2-brand { gap: 8px; font-family: "Hall Title", "PingFang SC", sans-serif; font-weight: 400; font-size: 25px; letter-spacing: 2px; color: #f6e7c9; }
 .hall2-logo { width: 34px; height: 34px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); animation: logo-in .6s cubic-bezier(.2,1.4,.4,1) both; }
 @keyframes logo-in { from { transform: rotate(-30deg) scale(.6); opacity: 0; } }
@@ -622,3 +622,19 @@ html:has(.hall-with-nav dialog[open]) { overflow: hidden; }
 .hall-with-nav .cart, .hall-with-nav .cart:hover, .hall-with-nav .me-row:hover:not(:active) { background: none; }
 @media (hover: none) { .hall-with-nav .hall-fav:not(.on):hover { background: linear-gradient(180deg, #3a322b, #26201b); } }
 html:has(.hall-with-nav) { background: #120e0b; }
+
+/* 首页收藏：一排横滑，右边还有时渐隐；电脑上没有触屏，给左右箭头 */
+.hall-favs-wrap { position: relative; margin: 0 -16px; }
+.hall-favs-wrap .hall2-recent { margin: 0; scroll-padding: 0 16px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
+.hall-favs-wrap.more-left .hall2-recent { --fl: 28px; }
+.hall-favs-wrap.more-right .hall2-recent { --fr: 44px; }
+.hall-favs-wrap .cart { scroll-snap-align: start; }
+.hall-favs-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 11px 14px; border: 1px dashed #ffe6c42e; border-radius: 12px; font-size: 13px; line-height: 1.45; color: #b5a793; }
+.hall-favs-empty i { flex: none; font-style: normal; font-size: 18px; line-height: 1; color: #f6c35a; }
+.hall-favs-go { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .hall-favs-go { position: absolute; top: 39px; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0 0 3px; border: 1px solid #ffffff24; border-radius: 50%; background: #2b231d; color: #f8e9cb; font-size: 22px; line-height: 1; box-shadow: 0 4px 12px #0009; cursor: pointer; }
+  .hall-favs-go:hover { background: #3d3229; }
+  .hall-favs-go.left { left: 6px; } .hall-favs-go.right { right: 6px; }
+}
+@media (min-width: 960px) { .hall-favs-wrap { margin: 0; } }
