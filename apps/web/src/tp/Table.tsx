@@ -72,7 +72,7 @@ export function Game({ room, s, v, party }: GameProps) {
     </main>
   );
 }
-const Steps = ({ v }: { v: GameView }) => <span className="tp-steps" role="img" aria-label={`第 ${v.step} 步，一共 ${v.steps} 步`}>{Array.from({ length: v.steps }, (_, i) => <i key={i} className={i + 1 < v.step ? "done" : i + 1 === v.step ? "now" : ""}>{i % 2 ? "猜" : "画"}</i>)}</span>;
+const Steps = ({ v }: { v: GameView }) => <span className={"tp-steps" + (v.steps > 4 ? " many" : "")} role="img" aria-label={`第 ${v.step} 步，一共 ${v.steps} 步`}>{Array.from({ length: v.steps }, (_, i) => <i key={i} className={i + 1 < v.step ? "done" : i + 1 === v.step ? "now" : ""}>{i % 2 ? "猜" : "画"}</i>)}</span>;
 const themeIcon = (t?: string) => (({ 网络: 0, 影视: 0, 成语: 1, 童话与神话: 2, 童话故事: 2, 动漫: 3, 歌名: 4, 歌词: 4, 随机: 5, 自定义: 6, 经典: 7 }) as Record<string, number>)[t ?? "自定义"] ?? 7;
 
 /** 键盘弹出来有多高；只在写字时算 */

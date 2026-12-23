@@ -35,8 +35,8 @@ describe("「更新」标签规则", () => {
     const g = { added: "2026-12-08", updated: "2026-12-10" };
     expect(isUpdatedGame(g, [g], t("2026-12-11"))).toBe(false);
   });
-  it("传情画意 12 月 10 日大更新后排到前面，有「更新」角标", () => {
+  it("传情画意 12 月 23 日大更新后排到前面，有「更新」角标", () => {
     const tp = GAMES.find((g) => g.id === "tp")!;
-    expect(isUpdatedGame(tp, GAMES, t("2026-12-11"))).toBe(true);
+    expect(isUpdatedGame(tp, GAMES, t("2026-12-24"))).toBe(true);
   });
 });

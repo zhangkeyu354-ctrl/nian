@@ -46,7 +46,7 @@ export function Reveal({ room, s, v, host, me, left, fresh, onMenu, children }: 
 type Part = { room: Room; s: TpSnapshot; v: GameView; a: Album; host: boolean; me: number; takeover: ReactNode };
 /** 顶上一排小本子：翻到第几本，前面几本结果如何 */
 const Books = ({ v, at }: { v: GameView; at: number }) => (
-  <ol className="tp-books" aria-label={`第 ${at + 1} 本，一共 ${v.players.length} 本`}>{v.players.map((p, i) => <li key={p.id} className={i === at ? "now" : v.verdictResults?.find((r) => r.chain === i)?.outcome ?? ""} style={seat(i)} />)}</ol>
+  <ol className={"tp-books" + (v.players.length > 6 ? " many" : "")} aria-label={`第 ${at + 1} 本，一共 ${v.players.length} 本`}>{v.players.map((p, i) => <li key={p.id} className={i === at ? "now" : v.verdictResults?.find((r) => r.chain === i)?.outcome ?? ""} style={seat(i)} />)}</ol>
 );
 
 /* ---------- 翻页 ---------- */
@@ -92,7 +92,7 @@ function Flying({ room, v }: { room: Room; v: GameView }) {
   useEffect(() => {
     const ts = new Set<ReturnType<typeof setTimeout>>();
     room.onThrow.current = ({ from, kind }) => {
-      const it = { id: ++id.current, from, kind, x: 14 + Math.random() * 72, y: 12 + Math.random() * 62, r: Math.random() * 50 - 25 };
+      const it = { id: ++id.current, from, kind, x: 12 + Math.random() * 76, y: 8 + Math.random() * 84, r: Math.random() * 50 - 25 };
       setList((l) => [...l.slice(-13), it]); ts.add(setTimeout(() => cue(kind === 4 ? "splat" : "tap"), 330)); ts.add(setTimeout(() => setList((l) => l.filter((x) => x.id !== it.id)), 2900));
     };
     return () => { room.onThrow.current = () => {}; ts.forEach(clearTimeout); };

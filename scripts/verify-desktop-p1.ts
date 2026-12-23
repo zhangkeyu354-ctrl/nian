@@ -250,7 +250,7 @@ async function verifyIMEProtection(browser: Browser) {
     s3.disconnect();
   }
 
-  // 2) 传情画意 Studio.tsx（3 人局进入写题阶段）
+  // 2) 传情画意 tp/Table.tsx（3 人局进入写题阶段）
   const d1 = await connectSocket();
   const d2 = await connectSocket();
   const d3 = await connectSocket();
@@ -309,12 +309,12 @@ async function verifyIMEProtection(browser: Browser) {
       el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
     });
     await dpage.waitForTimeout(500);
-    const submittedAfterEnd = (await dpage.locator('textarea[aria-label="给朋友写个题目"]').count()) === 0;
+    const submittedAfterEnd = (await dpage.locator('textarea[aria-label="给朋友写个题目"][readonly]').count()) > 0; // 交了以后纸还在，只是不能再改
 
     record({
       id: "ime-studio-dp-1024x600",
       batch: "B1",
-      game: "传情画意（Studio）",
+      game: "传情画意",
       size: "1024×600",
       players: 3,
       role: "房主",
