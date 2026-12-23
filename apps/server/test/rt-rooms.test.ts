@@ -55,6 +55,13 @@ describe("大富翁联机房间", () => {
     const a = set(); a.room.caught(a.P[0]!, a.f.rev); a.room.caught(a.P[1]!, a.f.rev); pass(a, 5000); a.room.caught(a.P[2]!, a.f.rev); pass(a, 9750); a.room.mini(a.P[0]!, 20); expect((a.f.state!.pend as any).got[0]).toBe(20);
     const b = set(); b.P.forEach((p) => b.room.caught(p, b.f.rev)); (b.room as any).sleepy.add(b.P[0]!.id); pass(b, 9500); b.room.caught(b.P[0]!, b.f.rev, true); pass(b, 14_500); b.room.mini(b.P[0]!, 20); expect((b.f.state!.pend as any).got[0]).toBe(20);
   });
+  it("六个人极限躲避：有人画面慢、有人中途说话，每个人撑了几秒就记几秒", () => {
+    for (const slow of [0, 5000, 12_000]) {
+      const t = table(6, 0), f = t.room.file, r = t.room as any; f.state!.pend = { k: "mini", p: -1, game: "dodge", who: [0, 1, 2, 3, 4, 5], seed: 1, got: {}, bets: {}, all: true }; r.stepAt = r.bornAt = Date.now(); r.readyAt = 0; r.acks.clear(); let end: any = null; t.room.onStep = (_a, _b, ev) => { end ??= ev.find((x) => x.k === "mini") ?? null; };
+      const v = [8.4, 12.3, 9.1, 10.6, 11.2, 13], sent = new Set<number>(); for (let at = 100; at < 60_000 && !end; at += 100) { go(100); t.P.forEach((p, i) => (i < 5 || at >= slow) && t.room.caught(p, f.rev)); t.room.tick(); if (at === 6000) t.room.play(t.P[2]!, f.rev, { a: "say", text: "快点快点" }); v.forEach((x, i) => { if (!sent.has(i) && at >= 1500 + x * 1000 + (i === 5 ? slow : 0)) { sent.add(i); t.room.mini(t.P[i]!, x); } }); }
+      expect(Object.values(end.scores)).toEqual(v); expect(end.rank[0]).toBe(5);
+    }
+  }, 60_000);
   it("每款自己比成绩的小游戏：真打出来的好成绩和差成绩都原样记下，名次也对", () => {
     // [成绩, 真人最快要花多少毫秒]；第三个人的画面慢 9 秒
     const real: Record<string, [number, number][]> = {

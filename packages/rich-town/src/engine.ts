@@ -540,7 +540,7 @@ const free = (s: State, t: TileId) => !!s.props[t] && !s.props[t].mort && !inPla
 /** 执行一个操作；不合法时返回错误文字，状态不变。 */
 export function apply(s: State, by: number, x: Action): string | null {
   const d = s.pend, P = s.players[by]; if (!d || s.over) return "现在不能操作"; if (!P) return "没有这个玩家"; if (P.out) return "你已经出局了";
-  if (SIDE.has(x.a) && !(d.k === "mini" || d.k === "shop" && x.a === "sell")) { s.ev = []; return side(s, by, x); }
+  if (x.a === "say" || SIDE.has(x.a) && !(d.k === "mini" || d.k === "shop" && x.a === "sell")) { s.ev = []; return side(s, by, x); }
   if (x.a === "offer") { if (d.k !== "act") return "等这一步做完再谈"; s.ev = []; return offerLot(s, by, x); }
   if (d.p >= 0 ? d.p !== by : !waiting(s).includes(by)) return "还没轮到你"; s.ev = [];
   const done = () => { s.pend = null; run(s); return null; };
@@ -639,7 +639,7 @@ export function apply(s: State, by: number, x: Action): string | null {
       w.forEach((p) => { coin(s, p, ok ? RULES.fund.out : RULES.fund.back, "fund"); }); ev(s, "fund", { who: w, ok, text: w.length ? (ok ? `集体投资成功，出钱的人各拿回 ${RULES.fund.out} 元` : `集体投资人数不够，出钱的人只退 ${RULES.fund.back} 元`) : "没人投资" }); return done();
     }
     case "mini": {
-      if (d.who.includes(by)) { let v = Number(x.score); if (!Number.isFinite(v)) v = 0; if (d.game === "sealed") v = Math.max(0, Math.min(P.pt, Math.floor(v))); d.got[by] = v; } else { if (!d.who.includes(x.bet)) return "选一个人"; d.bets[by] = x.bet; }
+      if (d.who.includes(by)) { if (x.a !== "score") return "先把小游戏比完"; let v = Number(x.score); if (!Number.isFinite(v)) v = 0; if (d.game === "sealed") v = Math.max(0, Math.min(P.pt, Math.floor(v))); d.got[by] = v; } else { if (!d.who.includes(x.bet)) return "选一个人"; d.bets[by] = x.bet; }
       if (waiting(s).length) return null; miniEnd(s, d); return done();
     }
     case "auction": {
