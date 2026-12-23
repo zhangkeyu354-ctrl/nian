@@ -16,7 +16,8 @@ export const EFFECT: Record<Exclude<Card["k"], "dish">, string> = {
 };
 const SPECIAL: [Exclude<Card["k"], "dish">, number][] = [["wine", 10], ["burnt", 8], ["upgrade", 4], ["reverse", 4], ["wc", 5], ["coffee", 10], ["cake", 1], ["half", 3], ["split", 1], ["tip", 6]];
 
-export function RulesSheet({ onClose }: { onClose: () => void }) {
+/** ownTurn：这桌选了哪种买单时机；还没进桌时不传，两种都写 */
+export function RulesSheet({ onClose, ownTurn }: { onClose: () => void; ownTurn?: boolean }) {
   return (
     <Sheet title="怎么玩" onClose={onClose} className="lc-rules">
       <ol className="lc-steps">
@@ -25,7 +26,7 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
         <li><div className="lc-demo"><span className="lc-demo-bill">€240</span></div>
           <p><b>接不上的人买单</b>轮到你，手里却一张都出不了，这桌的钱全归你付。</p></li>
         <li><div className="lc-demo"><CardFace card={{ k: "dish", c: 0, p: 10 }} /><span className="lc-demo-plus">手牌 +1</span></div>
-          <p><b>也可以抢着买单</b>桌上的牌数够玩家人数后，谁都能随时喊买单。趁便宜付掉，可以换掉不想要的牌，手牌上限还多 1 张，最多 10 张。</p></li>
+          <p><b>{ownTurn ? "也可以主动买单" : "也可以抢着买单"}</b>桌上的牌数够玩家人数后，{ownTurn ? "轮到你时可以不出牌，直接买单" : "谁都能随时喊买单"}{ownTurn === undefined ? "（房主也可以设成只能在自己回合买）" : ""}。趁便宜付掉，可以换掉不想要的牌，手牌上限还多 1 张，最多 10 张。</p></li>
         <li><div className="lc-demo"><CardFace card={{ k: "tip" }} /><CardFace card={{ k: "half" }} /></div>
           <p><b>喊完还没完</b>别人可以给你加小费，你也能拿出分账牌拉人一起付。付完由你先点下一顿。</p></li>
         <li><div className="lc-demo"><span className="lc-demo-bill zero">€0</span></div>
@@ -60,8 +61,8 @@ const GUIDE = [
   { title: "出不了牌，这顿你请", text: "最大的那个数字就是这桌的钱。轮到你却一张都出不了，就得全付。", cards: [{ k: "burnt", p: -30 }, { k: "wine" }] },
   { title: "便宜的时候抢着买", text: "桌上的牌够人数后，左下角「我买单」会亮。早点付小钱，能换手牌，还多 1 张手牌。", cards: [{ k: "half" }, { k: "tip" }] },
 ] as const;
-export function Guide({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
-  const g = GUIDE[step];
+export function Guide({ step, onNext, onSkip, ownTurn }: { step: number; ownTurn?: boolean; onNext: () => void; onSkip: () => void }) {
+  const g = step === 2 && ownTurn ? { ...GUIDE[2], title: "便宜的时候主动买", text: "桌上的牌够人数后，轮到你时左下角「我买单」会亮。早点付小钱，能换手牌，还多 1 张手牌。" } : GUIDE[step];
   return (
     <Sheet title="第一次来？" onClose={onSkip} className="lc-guide">
       <div className="lc-demo big" key={step}>{g.cards.map((c, i) => <CardFace key={i} card={c as Card} />)}</div>

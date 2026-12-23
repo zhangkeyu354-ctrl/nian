@@ -30,6 +30,7 @@ export const catalog: Catalog = {
     { section: "base", name: "菜名和价格", kind: "secondary", note: "从评测里的牌面照片读出。每种菜 2 张、第 8 张「烧焦了」是 −70，是按总张数推算的。", sources: [{ title: "Tabletopping 评测", url: "https://tabletopping.games/2025/09/14/la-cuenta/" }, { title: "El Club Dante 评测", url: "https://www.elclubdante.es/la-cuenta-resena-by-gixmo/" }] },
     { section: "base", name: "特殊牌答疑", kind: "secondary", note: "升级叠加、厕所里能做什么、小费怎么算等，参考第三方整理的设计师答复，没有核对原帖。", sources: [{ title: "RulesPal · La Cuenta 答疑", url: "https://www.rulespal.com/la-cuenta/faq" }] },
     { section: "house", name: "本站裁定", kind: "site", note: "平摊向上取整，一人一半多出的 1 归喊买单的人；钱不够扣到 0；几个人同时喊，以先收到的为准；先手随机。加小费最多等 10 秒。", sources: [] },
+    { section: "house", name: "只能自己回合买单", kind: "site", note: "房主可选，默认关闭。规则书是牌数够了谁都能随时买；选了这项，只有轮到的人能主动买单，牌数同样要够人数。没牌可出仍然必须买单。", sources: [] },
     { section: "house", name: "短局、盲账单", kind: "site", note: "本站自创的可选玩法，默认关闭。", sources: [] },
   ],
   az: [
