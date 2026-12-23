@@ -29,12 +29,19 @@ const big=setup(8,0,n=>n-1,undefined,"big");big.round=8;big.deck=[];
 big.seats.forEach((s,i)=>{s.hand=i===0?[4,8]:i===1?[9]:[];s.alive=i<2;s.favor=i===0?5:i===1?2:0;});
 seed("BGFX","big",big);
 const modern=setup(2,0,n=>n-1);modern.deck=[];modern.seats[0].hand=[4,7];modern.seats[1].hand=[2];seed("STDX","modern",modern);
+// 2–8 人，每位对手都出过好几张、桌上叠满牌：出过的牌要全部看得见
+for(let n=2;n<=8;n++){
+ const g=setup(n,0,k=>k-1,undefined,n>6?"big":"modern");
+ g.seats.forEach((s,i)=>{s.discard=Array.from({length:n===2?8:n<5?6:4},(_,k)=>([1,4,1,2,5,1,3,6] as const)[(k+i)%8]!);});
+ g.log=[1,4,2,1].map((card,k)=>({id:900+k,kind:"played",seat:k%n,card})) as typeof g.log;
+ seed("TRC"+"ABCDEFGHJ"[n],n>6?"big":"modern",g);
+}
 const pick=createServer();await new Promise<void>(r=>pick.listen(0,"127.0.0.1",r));
 const port=(pick.address() as {port:number}).port;await new Promise<void>(r=>pick.close(()=>r()));
 const base="http://127.0.0.1:"+port;
 const server=spawn(process.execPath,["--import","tsx","apps/server/src/main.ts"],{env:{...process.env,PORT:String(port),HOST:"127.0.0.1",ASSET_CDN_BASE:"off",LL_DATA_DIR:store,DBD_DATA_DIR:join(store,"data"),PARTY_DATA_DIR:join(store,"party")},stdio:["ignore","ignore","inherit"]});
 const browser=await chromium.launch({executablePath:process.env.PW_CHROME,args:["--no-sandbox"]});
-const errors:string[]=[];
+const errors:string[]=[],trails:string[]=[];
 try{
  let ready=false;for(let i=0;i<100;i++){
   try{if((await fetch(base+"/api/health")).ok){ready=true;break;}}catch{ /* starts asynchronously */ }
@@ -43,6 +50,7 @@ try{
  assert(ready,"local instance did not start");
  const page=async(code:string,seat:number|null,size:{width:number;height:number})=>{
   const p=await browser.newPage({viewport:size,reducedMotion:"reduce",hasTouch:size.width<600,isMobile:size.width<600});p.on("pageerror",e=>errors.push(e.message));
+  await p.addInitScript("globalThis.__name=f=>f"); // tsx 编译出来的函数在页面里要用到
   if(seat!==null)await p.addInitScript(({code,seat})=>localStorage.setItem("ll-seat-"+code,"local-test-only-seat-"+seat),{code,seat});
   await p.goto(base+"/?game=ll&room="+code);await p.getByTestId("ll-table").waitFor();return p;
  };
@@ -103,6 +111,24 @@ try{
  const baseGame=await page("STDX",0,mobile);await artwork(baseGame,/court-original/);await baseGame.screenshot({path:join(evidence,"现代_新肖像360.png")});await action(baseGame,4);await baseGame.getByTestId("ll-result").waitFor();
  assert.doesNotMatch(await baseGame.getByTestId("ll-result").innerText(),/实算|弃牌总点|基础牌序/);
  await baseGame.getByTestId("ll-result").scrollIntoViewIfNeeded();await baseGame.screenshot({path:join(evidence,"现代_简洁结算_360.png")});
+ for(const size of [{width:390,height:844},{width:384,height:670},mobile,{width:844,height:390},desktop])await Promise.all([2,3,4,5,6,7,8].map(async n=>{
+  const p=await page("TRC"+"ABCDEFGHJ"[n],0,size),where=n+"人_"+size.width+"x"+size.height;
+  await p.screenshot({path:join(evidence,"出过的牌_"+where+".png")});
+  const bad=await p.evaluate(()=>{
+   const box=(e:Element)=>e.getBoundingClientRect(),all=(q:string)=>[...document.querySelectorAll(q)],out:string[]=[];
+   const hit=(a:DOMRect,b:DOMRect)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+   const chips=all(".ll-rail .ll-seat-trail i");if(!chips.length)out.push("没有出过的牌");
+   for(const c of chips){
+    const r=box(c),seat=c.closest(".ll-seat");
+    if(r.width<10||r.left<0||r.right>innerWidth)out.push("太窄或出屏 "+r.width);
+    for(const o of all(".ll-played-slip,.ll-previous-slip,.ll-deck-prop,.ll-exposed i"))if(hit(r,box(o)))out.push("被挡 "+o.className);
+    for(const o of all(".ll-rail .ll-seat-trail i,.ll-rail .ll-seat-initial,.ll-rail .ll-seat-label"))if(o!==c&&hit(r,box(o)))out.push((o.closest(".ll-seat")===seat?"压到自己的名牌 ":"压到旁边的人 ")+o.className);
+   }
+   return [...new Set(out)];
+  });
+  await p.close();if(bad.length)console.log(where,bad.join("；"));trails.push(...bad.map(b=>where+" "+b));
+ }));
+ assert.deepEqual(trails,[],"对手出过的牌要全部露出来");
  assert.deepEqual(errors,[]);
  console.log("Verified real served modern/Premium art, Count math on mobile and desktop, discard tie, Princess priority, visible Bishop ruling, Sycophant consumed, Big standings distinct from round, compact modern result; no unhandled page errors.");
 }finally{await browser.close();server.kill();}
