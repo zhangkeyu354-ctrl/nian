@@ -1,6 +1,6 @@
 /** 音效全部现场合成，音量压低，跟随全站声音开关。 */
 import { soundOn } from "../drawing/feel.ts";
-type Cue = "night" | "dawn" | "yes" | "no" | "maybe" | "close" | "correct" | "far" | "ask" | "pick" | "vote" | "tick" | "howl" | "flip" | "village" | "wolves" | "knock";
+type Cue = "night" | "dawn" | "yes" | "no" | "maybe" | "close" | "correct" | "far" | "ask" | "pick" | "vote" | "tick" | "howl" | "flip" | "village" | "wolves" | "knock" | "bite" | "claw" | "miss" | "jester" | "pop" | "dusk";
 let ctx: AudioContext | null = null, out: GainNode | null = null;
 function ready() {
   if (!ctx) {
@@ -43,6 +43,12 @@ export function cue(name: Cue) {
     case "night": tone(196, t, 1.5, 0.13, "sine", 147); tone(294, t + 0.12, 1.3, 0.07, "sine", 220); break;
     case "dawn": [392, 494, 587, 784].forEach((f, i) => tone(f, t + i * 0.13, 0.6, 0.1, "triangle")); break;
     case "howl": tone(233, t, 0.45, 0.14, "sawtooth", 440); tone(440, t + 0.42, 0.9, 0.13, "triangle", 415); tone(415, t + 1.25, 0.6, 0.1, "triangle", 262); break;
+    case "dusk": tone(330, t, 0.7, 0.12, "triangle", 247); tone(247, t + 0.35, 1, 0.12, "triangle", 165); break;
+    case "bite": tone(95, t, 0.32, 0.6, "triangle", 42); hiss(t, 0.07, 0.7, 2600, 700); wood(190, t + 0.05); break;
+    case "claw": [0, 0.07, 0.14].forEach((d) => hiss(t + d, 0.16, 0.5, 4200, 900)); tone(120, t + 0.1, 0.25, 0.3, "triangle", 60); break;
+    case "miss": tone(392, t, 0.16, 0.14, "triangle", 330); tone(294, t + 0.17, 0.35, 0.14, "triangle", 196); break;
+    case "pop": tone(520, t, 0.07, 0.12, "sine", 860); break;
+    case "jester": [659, 523, 659, 784, 622, 932].forEach((f, i) => tone(f, t + i * 0.11, 0.16, 0.13, "square")); break;
     case "village": [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.1, 0.55, 0.13, "triangle")); break;
     case "wolves": [220, 208, 165].forEach((f, i) => tone(f, t + i * 0.24, 0.8, 0.17, "triangle")); break;
   }

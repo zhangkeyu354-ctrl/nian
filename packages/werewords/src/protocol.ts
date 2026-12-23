@@ -2,10 +2,11 @@
 export const WE_MIN = 2, WE_MAX = 20;
 /** 双人局里没发出去、扣在桌上的那张牌 */
 export const WE_TABLE = "@table";
-export const WE_ROLES = ["villager", "werewolf", "seer", "fortune", "minion", "beholder", "apprentice", "mason", "thing", "doppel"] as const;
+export const WE_ROLES = ["villager", "werewolf", "seer", "fortune", "minion", "beholder", "apprentice", "mason", "thing", "doppel", "jester", "elder", "mutant", "whisperer"] as const;
 export type WeRole = (typeof WE_ROLES)[number];
 export const WE_ROLE_NAMES: Record<WeRole, string> = {
   villager: "村民", werewolf: "狼人", seer: "先知", fortune: "算命师", minion: "爪牙", beholder: "魔眼", apprentice: "学徒", mason: "石匠", thing: "夜行怪", doppel: "分身怪",
+  jester: "小丑", elder: "长老", mutant: "变异者", whisperer: "低语者",
 };
 export const WE_ROLE_TEXT: Record<WeRole, string> = {
   villager: "不知道词。多提问，把词猜出来。",
@@ -18,8 +19,14 @@ export const WE_ROLE_TEXT: Record<WeRole, string> = {
   mason: "两名石匠互相认识，都是好人。",
   thing: "夜里拍一下左边或右边的人，让他知道你是好人。",
   doppel: "夜里偷看一个人的牌，变成和他一样的身份，跟着那边算输赢。",
+  jester: "不知道词，自己一边。没人猜中时被投出去，就你一个人赢。",
+  elder: "知道词，全村都知道你是长老。你说的话大家信得过。",
+  mutant: "不知道词。没猜中时你是好人；词一猜中，你就变成狼人。",
+  whisperer: "知道词，但只能问一次。多问、问到「很接近」或自己猜中，你个人就输。",
 };
-export type WeTeam = "village" | "wolves";
+/** 民间网站 Somewherewords 加的身份，不是官方的 */
+export const WE_FAN = ["jester", "elder", "mutant", "whisperer"] as const;
+export type WeTeam = "village" | "wolves" | "jester";
 export const WE_DAY_CHOICES = [120, 180, 240, 300, 420] as const;
 export const WE_LEVELS = ["入门", "普通", "困难", "挑战"] as const;
 export type WeSettings = {
@@ -28,12 +35,15 @@ export type WeSettings = {
   /** draw：村长跟身份牌一起抽；rotate：轮流当 */
   mayor: "draw" | "rotate";
   seer: boolean; fortune: boolean; minion: boolean; beholder: boolean; apprentice: boolean; mason: boolean; thing: boolean; doppel: boolean;
+  jester: boolean; elder: boolean; mutant: boolean; whisperer: boolean;
+  /** 双人局用哪套规则：en 三张牌互相找；de 一人出题、一人猜 */
+  duo: "en" | "de";
   /** 极速局：时间减半，狼人挑一个字公开 */
   speed: boolean;
   /** 只用房主自己写的词 */
   custom: boolean;
 };
-export const WE_DEFAULTS: WeSettings = { level: 1, day: 240, mayor: "draw", seer: true, fortune: false, minion: false, beholder: false, apprentice: false, mason: false, thing: false, doppel: false, speed: false, custom: false };
+export const WE_DEFAULTS: WeSettings = { level: 1, day: 240, mayor: "draw", seer: true, fortune: false, minion: false, beholder: false, apprentice: false, mason: false, thing: false, doppel: false, jester: false, elder: false, mutant: false, whisperer: false, duo: "en", speed: false, custom: false };
 export const WE_CUSTOM_MIN = 5, WE_CUSTOM_MAX = 300, WE_WORD_LEN = 12;
 /** 白天有多长（毫秒） */
 export const dayMs = (s: WeSettings) => s.day * (s.speed ? 500 : 1000);
@@ -94,10 +104,10 @@ export type WeOutcome = {
   winners: string[];
   /** 双人局桌上那张牌 */
   extra: WeRole | null;
-  reason: "found" | "hidden" | "caught" | "wrong" | "circle" | "novote" | "abort" | "free" | "duel";
+  reason: "found" | "hidden" | "caught" | "wrong" | "circle" | "novote" | "abort" | "free" | "duel" | "slip" | "judge" | "jester";
   word: string;
   /** role 是最后按哪个身份算；doppel 表示他原本是分身怪 */
-  roles: { id: string; role: WeRole; doppel?: true }[];
+  roles: { id: string; role: WeRole; doppel?: true; mutant?: true; broke?: true }[];
   targets: string[];
   picks: { by: string; target: string }[];
   counts: { id: string; votes: number }[];
@@ -119,6 +129,8 @@ export type WeSnapshot = {
   lines: WeLine[]; stock: WeStock; farUsed: boolean;
   /** 猜中或时间到以后才公开 */
   word: string | null; guesser: string | null; endedBy: "correct" | "tokens" | "time" | null;
+  /** 全村都认得的长老 */
+  elders: string[];
   wolves: string[]; huntDone: string[]; voted: string[]; myPick: string | null; lateUntil: number | null;
   outcome: WeOutcome | null;
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abortWe, applyWe, buildDeck, cleanSettings, drawMayor, inherits, maskOf, neighbours, parseCustom, secretFor, startWe, targets, tickWe, wolfCount, type WeState } from "../src/engine.ts";
+import { abortWe, applyWe, buildDeck, cleanSettings, drawMayor, elders, inherits, maskOf, neighbours, parseCustom, secretFor, startWe, targets, tickWe, wolfCount, type WeState } from "../src/engine.ts";
 import { dayMs, WE_DEFAULTS, WE_MAX, WE_TABLE, type WeAction, type WeRole, type WeSettings } from "../src/protocol.ts";
 import { chooseCustom, chooseWords, WE_ALL, WE_WORDS } from "../src/words.ts";
 import { initials } from "../src/pinyin.ts";
@@ -333,6 +333,56 @@ describe("双人局", () => {
   });
 });
 
+describe("德文版双人局", () => {
+  const german = (role: WeRole) => {
+    const s = startWe(["p0", "p1"], { ...WE_DEFAULTS, duo: "de" }, 1, "p0", () => ["冰箱"], 0, rngOf(3));
+    s.roles.p1 = role; s.extra = role === "werewolf" ? "villager" : "werewolf"; toDay(s); return s;
+  };
+  it("村长一定是好人，提问的人和桌上各一张", () => {
+    for (let i = 1; i < 30; i++) { const s = startWe(["a", "b"], { ...WE_DEFAULTS, duo: "de" }, 1, "b", () => ["冰箱"], 0, rngOf(i)); expect(s.roles.b).toBe("villager"); expect([s.roles.a, s.extra].sort()).toEqual(["villager", "werewolf"]); }
+    expect(secretFor(german("werewolf"), "p1")!.word).toBe("冰箱"); expect(secretFor(german("villager"), "p1")!.word).toBeNull();
+  });
+  it("猜中：村民两人都赢，狼人说出来就输", () => {
+    let s = german("villager"); guess(s, "p1"); expect(s.outcome).toMatchObject({ reason: "free", winners: ["p0", "p1"] });
+    s = german("werewolf"); guess(s, "p1"); expect(s.outcome).toMatchObject({ reason: "slip", winners: ["p0"] });
+  });
+  it("没猜中：村长判断对方身份，对了好人赢，错了狼人赢", () => {
+    const judge = (role: WeRole, target: string) => { const s = german(role); runOut(s); expect(() => go(s, "p1", { type: "VOTE", target: "p0" })).toThrow(/村长/); go(s, "p0", { type: "VOTE", target }); return s.outcome!.winners; };
+    expect(judge("werewolf", "p1")).toEqual(["p0"]); expect(judge("werewolf", WE_TABLE)).toEqual(["p1"]);
+    expect(judge("villager", WE_TABLE)).toEqual(["p0", "p1"]); expect(judge("villager", "p1")).toEqual([]);
+    const s = german("werewolf"); runOut(s); tickWe(s, s.deadline!, rngOf(1)); expect(s.outcome!.winners).toEqual(["p1"]);
+  });
+});
+
+describe("民间身份", () => {
+  const votes = (s: WeState, t: string) => { runOut(s); s.seats.forEach((id) => go(s, id, { type: "VOTE", target: id === t ? "p0" : t })); return s.outcome!; };
+  it("小丑：没猜中时被投出去，只有他赢；猜中或没被投就输", () => {
+    const roles: WeRole[] = ["villager", "werewolf", "seer", "jester"];
+    let s = table(roles); toDay(s); expect(votes(s, "p3")).toMatchObject({ winner: "jester", winners: ["p3"] });
+    s = table(roles); toDay(s); expect(votes(s, "p1").winners).toEqual(["p0", "p2"]);
+    s = table(roles); toDay(s); guess(s, "p2"); go(s, "p1", { type: "HUNT", target: "p3" }); expect(s.outcome!.winners).toEqual(["p0", "p2"]);
+  });
+  it("长老：知道词、全村认得，狼人找他没用", () => {
+    const s = table(["villager", "werewolf", "seer", "elder"]); toDay(s);
+    expect(secretFor(s, "p3")!.word).toBe("冰箱"); expect(elders(s)).toEqual(["p3"]); expect(targets(s)).toEqual(["p2"]);
+  });
+  it("变异者：没猜中算好人，猜中就变狼人，一起指认、一起赢", () => {
+    const roles: WeRole[] = ["villager", "werewolf", "seer", "mutant", "villager"];
+    let s = table(roles); toDay(s); expect(secretFor(s, "p3")!.word).toBeNull(); expect(secretFor(s, "p1")!.wolves).toEqual([]);
+    expect(votes(s, "p3")).toMatchObject({ winner: "wolves", winners: ["p1"] });
+    s = table(roles); toDay(s); guess(s, "p4"); go(s, "p1", { type: "HUNT", target: "p0" }); expect(s.phase).toBe("hunt"); go(s, "p3", { type: "HUNT", target: "p2" });
+    expect(s.outcome).toMatchObject({ winner: "wolves", winners: ["p1", "p3"] }); expect(s.outcome!.roles[3]).toEqual({ id: "p3", role: "werewolf", mutant: true });
+  });
+  it("低语者：只问一次没事；多问、很接近、自己猜中，个人输但好人照样赢", () => {
+    const play = (tokens: string[], last = "p4") => { const s = table(["villager", "werewolf", "seer", "whisperer", "villager"]); toDay(s); for (const token of tokens) go(s, "p0", { type: "ANSWER_VOICE", player: "p3", token }); guess(s, last); go(s, "p1", { type: "HUNT", target: "p0" }); return s.outcome!.winners; };
+    expect(play(["yes"])).toContain("p3"); for (const w of [play(["yes", "no"]), play(["close"]), play([], "p3")]) expect(w).toEqual(["p0", "p2", "p4"]);
+  });
+  it("分身怪也能变成这几种", () => {
+    const s = table(["villager", "werewolf", "seer", "doppel", "jester"], { doppel: true }); go(s, "p3", { type: "COPY", target: "p4" }); go(s, "p0", { type: "PICK_WORD", index: 0 }); s.seats.forEach((id) => go(s, id, { type: "READY" }));
+    expect(votes(s, "p3")).toMatchObject({ winner: "jester", winners: ["p3"] });
+  });
+});
+
 describe("13–20 人", () => {
   it("村民牌只有 8 张，人多要加身份；20 人正好用完全部 20 张暗身份", () => {
     expect(buildDeck(13, WE_DEFAULTS).problem).toMatch(/再加 1 张/);
@@ -347,7 +397,7 @@ describe("随机整局", () => {
     let done = 0; const ends = new Set<string>();
     for (let seed = 1; seed <= 260; seed++) {
       const rng = rngOf(seed * 7919), n = 2 + rng(WE_MAX - 1);
-      const st = { ...WE_DEFAULTS, day: 120, fortune: !!rng(2), minion: !!rng(2), beholder: !!rng(2), apprentice: !!rng(2), mason: !!rng(2), thing: !!rng(2), doppel: !!rng(2), speed: !!rng(2) };
+      const st = { ...WE_DEFAULTS, day: 120, fortune: !!rng(2), minion: !!rng(2), beholder: !!rng(2), apprentice: !!rng(2), mason: !!rng(2), thing: !!rng(2), doppel: !!rng(2), speed: !!rng(2), jester: !rng(4), elder: !rng(4), mutant: !rng(4), whisperer: !rng(4), duo: rng(2) ? "en" as const : "de" as const };
       if (buildDeck(n, st).problem) continue;
       const seats = ids(n), s = startWe(seats, st, seed, seats[rng(n)], (r) => chooseWords(rng(4), r, [], rng, st.speed ? 3 : 1), 0, rng);
       let now = 0;

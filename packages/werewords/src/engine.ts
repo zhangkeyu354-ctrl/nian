@@ -1,10 +1,10 @@
 import {
-  dayMs, WE_CUSTOM_MAX, WE_CUSTOM_MIN, WE_DAY_CHOICES, WE_DEFAULTS, WE_LEVELS, WE_MAX, WE_MIN, WE_TABLE, WE_WORD_LEN,
+  dayMs, WE_CUSTOM_MAX, WE_CUSTOM_MIN, WE_DAY_CHOICES, WE_DEFAULTS, WE_FAN, WE_LEVELS, WE_MAX, WE_MIN, WE_TABLE, WE_WORD_LEN,
   type WeAction, type WeLine, type WeOutcome, type WePhase, type WeRole, type WeSecret, type WeSettings, type WeStock, type WeToken,
 } from "./protocol.ts";
 import { initials } from "./pinyin.ts";
 
-export const WE_TIME = { word: 30_000, copy: 15_000, night: 25_000, hunt: 20_000, huntPack: 30_000, vote: 60_000, late: 20_000, lead: 3_000 };
+export const WE_TIME = { word: 30_000, copy: 15_000, night: 25_000, hunt: 20_000, huntPack: 30_000, vote: 60_000, scene: 4_000, late: 20_000, lead: 3_000 };
 const YESNO = 36, VILLAGERS = 8, MAX_LINES = 400;
 type Rng = (n: number) => number;
 export type WeState = {
@@ -24,11 +24,12 @@ const shuffle = <T>(list: T[], rng: Rng) => { const a = [...list]; for (let i = 
 export const wolfCount = (n: number) => n >= 12 ? 3 : n >= 7 ? 2 : 1;
 /** 这么多人时会用到的全部暗身份（不含公开的村长牌）；双人局固定三张。配不出来时说明原因 */
 export function buildDeck(n: number, s: WeSettings): { deck: WeRole[]; problem: string | null } {
+  if (n === 2 && s.duo === "de") return { deck: ["werewolf", "villager"], problem: null };
   if (n === 2) return { deck: ["werewolf", s.seer ? "seer" : "fortune", "villager"], problem: null };
   const deck: WeRole[] = Array.from({ length: wolfCount(n) }, () => "werewolf" as WeRole);
   if (s.minion) deck.push("minion");
   const evil = deck.length;
-  for (const r of ["seer", "fortune", "beholder", "apprentice", "thing", "doppel"] as const) if (s[r]) deck.push(r);
+  for (const r of ["seer", "fortune", "beholder", "apprentice", "thing", "doppel", ...WE_FAN] as const) if (s[r]) deck.push(r);
   if (s.mason) deck.push("mason", "mason");
   const lack = n - deck.length - VILLAGERS;
   const problem =
@@ -46,8 +47,9 @@ export function cleanSettings(raw: unknown): WeSettings {
   check(Number.isInteger(v.level) && v.level >= 0 && v.level < WE_LEVELS.length, "难度不正确");
   check((WE_DAY_CHOICES as readonly number[]).includes(v.day), "时间不正确");
   check(v.mayor === "draw" || v.mayor === "rotate", "村长设置不正确");
-  const out = { ...WE_DEFAULTS, level: v.level, day: v.day, mayor: v.mayor };
-  for (const k of ["seer", "fortune", "minion", "beholder", "apprentice", "mason", "thing", "doppel", "speed", "custom"] as const) {
+  check(v.duo === "en" || v.duo === "de", "双人规则不正确");
+  const out: WeSettings = { ...WE_DEFAULTS, duo: v.duo, level: v.level, day: v.day, mayor: v.mayor };
+  for (const k of ["seer", "fortune", "minion", "beholder", "apprentice", "mason", "thing", "doppel", ...WE_FAN, "speed", "custom"] as const) {
     check(typeof v[k] === "boolean", "设置不正确");
     out[k] = v[k];
   }
@@ -91,9 +93,12 @@ export function startWe(ids: string[], settings: WeSettings, match: number, mayo
   check(!problem, problem ?? "");
   const dealt = shuffle(deck, rng);
   const roles = Object.fromEntries(ids.map((id, i) => [id, dealt[i]]));
+  // 德文版双人局：村长一定是好人，只有提问的人抽身份
+  const german = ids.length === 2 && settings.duo === "de";
+  if (german) for (const id of ids) roles[id] = id === mayor ? "villager" : dealt[0];
   const s: WeState = {
     settings, match, phase: "word", deadline: now + WE_TIME.word + (dealt.includes("doppel") ? WE_TIME.copy : 0), seats: [...ids], roles, mayor,
-    candidates: words(roles[mayor]), word: "", taps: [], extra: dealt[ids.length] ?? null, copy: null, clue: null, ready: [], lines: [], next: 1,
+    candidates: words(roles[mayor]), word: "", taps: [], extra: (german ? dealt[1] : dealt[ids.length]) ?? null, copy: null, clue: null, ready: [], lines: [], next: 1,
     stock: { yesno: YESNO, maybe: ids.length > 10 ? 12 : 10, close: 1, far: 1 },
     guesser: null, endedBy: null, lateUntil: null, picks: {}, outcome: null,
   };
@@ -101,7 +106,18 @@ export function startWe(ids: string[], settings: WeSettings, match: number, mayo
   return s;
 }
 /** 现在按哪个身份算：分身怪偷看以后就是那个身份 */
-export const roleOf = (s: WeState, id: string): WeRole => s.roles[id] === "doppel" && s.copy ? s.copy.role : s.roles[id];
+export function roleOf(s: WeState, id: string): WeRole {
+  const r = s.roles[id] === "doppel" && s.copy ? s.copy.role : s.roles[id];
+  return r === "mutant" && s.endedBy === "correct" ? "werewolf" : r;
+}
+export const elders = (s: WeState) => s.seats.filter((id) => s.roles[id] === "elder");
+const german = (s: WeState) => s.extra !== null && s.settings.duo === "de";
+/** 低语者犯规：问了不止一次、问到很接近、自己猜中 */
+const broke = (s: WeState, id: string) => {
+  if (roleOf(s, id) !== "whisperer") return false;
+  const asks = s.lines.filter((l) => l.kind === "ask" && l.by === id && l.answer);
+  return asks.length > 1 || s.guesser === id || asks.some((l) => l.answer === "close" || l.answer === "correct");
+};
 const are = (s: WeState, role: WeRole) => s.seats.filter((id) => roleOf(s, id) === role);
 const doppel = (s: WeState) => s.seats.find((id) => s.roles[id] === "doppel") ?? null;
 /** seats 按顺时针排，左手边是下一位 */
@@ -129,7 +145,7 @@ export function secretFor(s: WeState, id: string): WeSecret | null {
   const role = roleOf(s, id), awake = s.phase !== "word", took = inherits(s), copied = s.roles[id] === "doppel" ? s.copy && { id: s.copy.target, role: s.copy.role } : null;
   // 分身怪可能变成同伴：有他在时，名单等天黑后一起给
   const settled = awake || !doppel(s), others = (r: WeRole) => are(s, r).filter((x) => x !== id);
-  const reads = role === "werewolf" || role === "seer" || id === s.mayor || (role === "apprentice" && took === "seer");
+  const reads = role === "werewolf" || ["seer", "elder", "whisperer"].includes(role) || id === s.mayor || (role === "apprentice" && took === "seer");
   const letters = !reads && (role === "fortune" || (role === "apprentice" && took === "fortune"));
   return {
     role: s.roles[id], copied,
@@ -162,16 +178,17 @@ function toDay(s: WeState, now: number, rng: Rng) {
 function toHunt(s: WeState, guesser: string, now: number) {
   s.guesser = guesser; s.endedBy = "correct"; s.picks = {}; s.lateUntil = null;
   if (s.extra === "werewolf") return finish(s, "village", "free", [WE_TABLE]);
-  enter(s, "hunt", now + (wolvesOf(s).length > 1 ? WE_TIME.huntPack : WE_TIME.hunt));
+  if (german(s)) return finish(s, "village", "slip", wolvesOf(s), [], [s.mayor]);
+  enter(s, "hunt", now + WE_TIME.scene + (wolvesOf(s).length > 1 ? WE_TIME.huntPack : WE_TIME.hunt));
 }
 function toVote(s: WeState, why: "tokens" | "time", now: number) {
-  s.endedBy = why; s.picks = {}; s.lateUntil = now + WE_TIME.late;
-  enter(s, "vote", now + WE_TIME.vote);
+  s.endedBy = why; s.picks = {}; s.lateUntil = now + WE_TIME.scene + WE_TIME.late;
+  enter(s, "vote", now + WE_TIME.scene + WE_TIME.vote);
 }
 function finish(s: WeState, winner: WeOutcome["winner"], reason: WeOutcome["reason"], shown: string[] = [], counts: WeOutcome["counts"] = [], winners?: string[]) {
   s.outcome = {
-    winner, extra: s.extra, winners: winners ?? (winner ? s.seats.filter((id) => teamOf(roleOf(s, id)) === winner) : []), reason, word: s.word, targets: targets(s), shown, counts,
-    roles: s.seats.map((id) => ({ id, role: roleOf(s, id), ...(s.roles[id] === "doppel" ? { doppel: true as const } : {}) })),
+    winner, extra: s.extra, winners: winners ?? (winner ? s.seats.filter((id) => teamOf(roleOf(s, id)) === winner && !broke(s, id)) : []), reason, word: s.word, targets: targets(s), shown, counts,
+    roles: s.seats.map((id) => ({ id, role: roleOf(s, id), ...(s.roles[id] === "doppel" ? { doppel: true as const } : {}), ...((s.copy && s.roles[id] === "doppel" ? s.copy.role : s.roles[id]) === "mutant" ? { mutant: true as const } : {}), ...(broke(s, id) ? { broke: true as const } : {}) })),
     picks: Object.entries(s.picks).map(([by, target]) => ({ by, target })),
   };
   s.lateUntil = null;
@@ -185,6 +202,11 @@ function resolveHunt(s: WeState) {
 }
 /** 双人局：好人指对狼人才赢，狼人没被指到就赢，各算各的 */
 function resolveDuel(s: WeState) {
+  if (german(s)) {
+    // 村长一个人判断：提问的人是狼人，还是真没猜出来
+    const other = s.seats.find((id) => id !== s.mayor)!, bad = roleOf(s, other) === "werewolf", said = s.picks[s.mayor], right = !!said && (said === other) === bad;
+    return finish(s, right ? "village" : "wolves", "judge", [other], [], right ? bad ? [s.mayor] : [...s.seats] : bad ? [other] : []);
+  }
   const wolf = wolvesOf(s)[0] ?? WE_TABLE, hit = Object.values(s.picks).includes(wolf);
   finish(s, hit ? "village" : "wolves", "duel", [WE_TABLE], [], s.seats.filter((id) => id === wolf ? !hit : s.picks[id] === wolf));
 }
@@ -195,6 +217,8 @@ function resolveVote(s: WeState) {
   if (max === 0) return finish(s, "wolves", "novote", [], counts);
   if (counts.every((c) => c.votes === 1)) return finish(s, "wolves", "circle", [], counts);
   const shown = counts.filter((c) => c.votes === max).map((c) => c.id);
+  const fool = shown.filter((id) => roleOf(s, id) === "jester");
+  if (fool.length) return finish(s, "jester", "jester", shown, counts, fool);
   const caught = shown.some((id) => teamOf(roleOf(s, id)) === "wolves");
   finish(s, caught ? "village" : "wolves", caught ? "caught" : "wrong", shown, counts);
 }
@@ -301,11 +325,12 @@ export function applyWe(s: WeState, id: string, a: WeAction, now: number, rng: R
       return;
     case "VOTE":
       check(s.phase === "vote", "现在不能投票");
+      check(!german(s) || mayor, "这局只由村长判断");
       check(!s.picks[id], "你已经投过票了");
       check((s.seats.includes(a.target) || (s.extra && a.target === WE_TABLE)) && a.target !== id, "不能投自己");
       s.picks[id] = a.target;
       s.lateUntil = null;
-      if (s.seats.every((x) => s.picks[x])) resolveVote(s);
+      if (german(s) || s.seats.every((x) => s.picks[x])) resolveVote(s);
       return;
     case "LATE_CORRECT":
       check(s.phase === "vote" && mayor, "只有村长能补判");
@@ -336,5 +361,5 @@ export function tickWe(s: WeState, now: number, rng: Rng) {
   else return false;
   return true;
 }
-export const teamOf = (role: WeRole) => role === "werewolf" || role === "minion" ? "wolves" : "village";
+export const teamOf = (role: WeRole) => role === "werewolf" || role === "minion" ? "wolves" : role === "jester" ? "jester" : "village";
 export { WE_CUSTOM_MIN };

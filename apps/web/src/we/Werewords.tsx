@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { HostKickList } from "../KickButton.tsx";
-import { toast, useRoomErrorToast } from "../feel/index.ts";
+import { haptic, toast, useRoomErrorToast } from "../feel/index.ts";
 import { getNickname } from "../nickname.ts";
 import { setSoundOn, soundOn } from "../drawing/feel.ts";
 import { buildDeck, wolfCount } from "../../../../packages/werewords/src/engine.ts";
-import { WE_CUSTOM_MIN, WE_DAY_CHOICES, WE_LEVELS, WE_MAX, WE_MIN, WE_ROLE_NAMES, WE_ROLE_TEXT, type WeRole, type WeSettings, type WeSnapshot } from "../../../../packages/werewords/src/protocol.ts";
+import { WE_CUSTOM_MIN, WE_FAN, WE_DAY_CHOICES, WE_LEVELS, WE_MAX, WE_MIN, WE_ROLE_NAMES, WE_ROLE_TEXT, type WeRole, type WeSettings, type WeSnapshot } from "../../../../packages/werewords/src/protocol.ts";
 import { Hills, House, RoleArt } from "./Art.tsx";
 import { createRoom, seatKey, useWe, type Net } from "./net.ts";
 import { Table } from "./Table.tsx";
@@ -44,7 +44,7 @@ function Room({ code, token }: { code: string; token?: string }) {
   const host = snap.players.some((p) => p.id === snap.mySeat && p.host);
   const playing = snap.phase !== "lobby" && !!snap.mySeat;
   return <TokenRoomLifecycle socket={net.socket} game="we" code={code} host={!token && host} party={!!token} buttonClass="we-btn small" tokenKey={seatKey(code)} actionTarget=".we-room-tools">
-    <div className={"we-app" + (playing ? " playing" : "")} ref={app} data-sky={playing ? undefined : "night"} data-testid="we-root">
+    <div className={"we-app" + (playing ? " playing" : "")} ref={app} onPointerDown={(e) => { if ((e.target as Element).closest("button:not(:disabled),a.we-btn")) haptic("tap"); }} data-sky={playing ? undefined : "night"} data-testid="we-root">
       {!net.connected && <div className="we-offline" role="status">网络断了，正在重连…</div>}
       {!snap.mySeat ? <Join net={net} snap={snap} /> : playing ? <Table key={snap.match} net={net} snap={snap} party={!!token} host={host} /> : <Lobby net={net} snap={snap} party={!!token} host={host} />}
     </div>
@@ -92,9 +92,11 @@ function Lobby({ net, snap, party, host }: { net: Net; snap: WeSnapshot; party: 
       <ul className="we-neighbours">{snap.players.map((p, i) => <li key={p.id} data-off={!p.online || undefined}><House i={i} mayor={false} /><b>{p.name}</b><small>{!p.online ? "离线" : p.host ? "房主" : p.id === snap.mySeat ? "我" : ""}</small></li>)}</ul>
       {isHost && !party && n > 1 && <HostKickList players={snap.players} me={snap.mySeat} onKick={(id) => void act({ type: "KICK", target: id })} />}
       <h2>这局的身份 <small>{deck.length} 张{two ? "，双人局固定" : isHost ? "，点一下加入或去掉" : "，由房主设置"}</small></h2>
-      <p className="we-deck">{wolfCount(size)} 只狼人{count("villager") > 0 && `、${count("villager")} 名村民`}{EXTRA.filter((r) => count(r)).map((r) => `、${WE_ROLE_NAMES[r]}${r === "mason" ? " ×2" : ""}`).join("")}</p>
-      {two && <p className="we-muted">两人各拿一张，剩下一张扣在桌上，谁也不看。再来一个人就换回普通玩法，能加更多身份。</p>}
-      {two ? <Choice label="谁知道词" value={st.seer ? 0 : 1} disabled={!isHost} options={[[0, "先知"], [1, "算命师"]]} onPick={(v) => set({ seer: !v, fortune: !!v })} /> : <div className="we-roles">{EXTRA.map((r) => <button key={r} type="button" data-role={r} aria-pressed={st[r]} disabled={!isHost} onClick={() => set({ [r]: !st[r] })}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}{r === "mason" && "（两名）"}</b><small>{WE_ROLE_TEXT[r]}</small></span></button>)}</div>}
+      <p className="we-deck">{wolfCount(size)} 只狼人{count("villager") > 0 && `、${count("villager")} 名村民`}{[...EXTRA, ...WE_FAN].filter((r) => count(r)).map((r) => `、${WE_ROLE_NAMES[r]}${r === "mason" ? " ×2" : ""}`).join("")}</p>
+      {two && <p className="we-muted">{st.duo === "de" ? "村长一定是好人。猜的人可能是村民，也可能是狼人：狼人要装作猜不出来，还不能被村长看穿。" : "两人各拿一张，剩下一张扣在桌上，谁也不看。"}再来一个人就换回普通玩法，能加更多身份。</p>}
+      {two && <Choice label="双人规则" value={st.duo === "de" ? 1 : 0} disabled={!isHost} options={[[0, "互相找狼"], [1, "一人出题一人猜"]]} onPick={(v) => set({ duo: v ? "de" : "en" })} />}
+      {two && st.duo === "de" ? null : two ? <Choice label="谁知道词" value={st.seer ? 0 : 1} disabled={!isHost} options={[[0, "先知"], [1, "算命师"]]} onPick={(v) => set({ seer: !v, fortune: !!v })} /> : <div className="we-roles">{EXTRA.map((r) => <button key={r} type="button" data-role={r} aria-pressed={st[r]} disabled={!isHost} onClick={() => set({ [r]: !st[r] })}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}{r === "mason" && "（两名）"}</b><small>{WE_ROLE_TEXT[r]}</small></span></button>)}</div>}
+      {!two && <details className="we-fan" open={WE_FAN.some((r) => st[r])}><summary>民间身份 <small>网友自己加的，不是官方规则</small></summary><div className="we-roles">{WE_FAN.map((r) => <button key={r} type="button" data-role={r} aria-pressed={st[r]} disabled={!isHost} onClick={() => set({ [r]: !st[r] })}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}</b><small>{WE_ROLE_TEXT[r]}</small></span></button>)}</div></details>}
       {problem && <p className="we-error">{problem}</p>}
       <Choice label="词的难度" value={st.custom ? -1 : st.level} disabled={!isHost} options={[...WE_LEVELS.map((x, i) => [i, x] as const), [-1, "自己写"] as const]} onPick={(v) => { if (v === -1) { set({ custom: true }); setWords(true); } else set({ custom: false, level: v as 0 }); }} />
       {st.custom && <p className="we-muted">自己写的词：{snap.customCount} 个{isHost && <button className="we-btn small" data-testid="we-custom" onClick={() => setWords(true)}>编辑</button>}</p>}
@@ -125,9 +127,10 @@ export function SoundButton() {
   const [on, setOn] = useState(soundOn());
   return <button className="we-btn small" aria-pressed={on} onClick={() => { setSoundOn(!on); setOn(!on); }}>{on ? "声音开" : "声音关"}</button>;
 }
-export function Sheet({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function Sheet({ title, children, onClose, open = true }: { open?: boolean; title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => { if (d.open) d.close(); }; }, []);
+  useEffect(() => { const d = ref.current!; if (open && !d.open) d.showModal(); else if (!open && d.open) d.close(); }, [open]);
+  useEffect(() => { const d = ref.current; return () => { if (d?.open) d.close(); }; }, []);
   return <dialog ref={ref} className="we-sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div><header><h2>{title}</h2><button type="button" className="we-btn small" onClick={onClose}>关闭</button></header>{children}</div>
   </dialog>;
@@ -154,13 +157,22 @@ export function Rules({ onClose }: { onClose: () => void }) {
     </ul>
     <h3>极速局</h3>
     <p>白天时间减半。狼人夜里从词里挑一个字，天亮后大家都能看到词有几个字，以及这个字在哪里。</p>
-    <h3>两个人玩</h3>
+    <h3>两个人玩：互相找狼</h3>
     <ul>
       <li>只用狼人、先知（或算命师）、村民三张牌，每人一张，剩一张扣在桌上。两人轮流当村长。</li>
       <li>猜中词：狼人要指出先知在对方手里还是在桌上，指中就赢，指错对方赢。狼人牌在桌上时，两人都赢。</li>
       <li>没猜中：两人同时指狼人在哪里。指对的人赢；狼人没被指到，就是狼人赢。商量时不能自称先知、算命师或村民。</li>
     </ul>
+    <h3>两个人玩：一人出题一人猜</h3>
+    <ul>
+      <li>村长一定是好人。猜的人抽一张：村民或狼人，狼人知道词。</li>
+      <li>村民猜中，两人都赢；狼人自己说出词，狼人输。</li>
+      <li>没猜中：村长盘问几句，再判断对方是不是狼人。看对了好人赢，看错了狼人赢。</li>
+    </ul>
     <h3>身份</h3>
-    <ul className="we-rule-roles">{(Object.keys(WE_ROLE_NAMES) as WeRole[]).map((r) => <li key={r}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}</b>{WE_ROLE_TEXT[r]}</span></li>)}</ul>
+    <ul className="we-rule-roles">{(Object.keys(WE_ROLE_NAMES) as WeRole[]).filter((r) => !(WE_FAN as readonly string[]).includes(r)).map((r) => <li key={r}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}</b>{WE_ROLE_TEXT[r]}</span></li>)}</ul>
+    <h3>民间身份</h3>
+    <p>网友自己加的，不是官方规则。狼人找先知时，找到长老或低语者不算。</p>
+    <ul className="we-rule-roles">{WE_FAN.map((r) => <li key={r}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}</b>{WE_ROLE_TEXT[r]}</span></li>)}</ul>
   </Sheet>;
 }

@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, rmSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { WE_CUSTOM_MIN, WE_DEFAULTS, WE_EVENTS, WE_MAX, WE_MIN, WE_SPEED_LEN, type WeAction, type WeSettings, type WeSnapshot } from "../../../packages/werewords/src/protocol.ts";
-import { abortWe, applyWe, buildDeck, cleanSettings, drawMayor, maskOf, parseCustom, secretFor, startWe, tickWe, wolvesOf, type WeState } from "../../../packages/werewords/src/engine.ts";
+import { abortWe, applyWe, buildDeck, cleanSettings, drawMayor, elders, maskOf, parseCustom, secretFor, startWe, tickWe, wolvesOf, type WeState } from "../../../packages/werewords/src/engine.ts";
 import { chooseCustom, chooseWords, wordLength } from "../../../packages/werewords/src/words.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { tokenRoomLifecycle, partyOwnsRoom } from "./token-room-lifecycle.ts";
@@ -16,13 +16,18 @@ const CODE=/^[A-HJ-NP-Z2-9]{4}$/;
 const channel=(code:string)=>"we:"+code;
 const fail=(message:string):never=>{throw Error(message);};
 const cleanName=(v:unknown)=>typeof v==="string"?Array.from(v.trim().replace(/[\p{Cc}\p{Cf}]/gu,"")).slice(0,12).join(""):"";
+const WE_SHOW=8_000;
 export class WeRoom{
   connections=new Map<string,number>();
   partyHostId:string|null=null;
+  /** 这一局打完的时刻；重启后为 0，直接算演完 */
+  private overAt=0;
   constructor(public file:WeFile,readonly directory:string,readonly now:()=>number){}
   get code(){return this.file.code;}
   get phase(){return this.file.state?.phase??"lobby";}
   get playerCount(){return this.file.players.length;}
+  /** 开票、爪痕和翻牌都演完了，派对房可以弹总结算 */
+  get settled(){return this.phase==="finished"&&(this.file.state?.outcome?.reason==="abort"||this.now()-this.overAt>=WE_SHOW);}
   winnerSeats(){
     const winners=this.file.state?.outcome?.winners??[];
     return this.file.players.flatMap((p,i)=>winners.includes(p.id)?[i]:[]);
@@ -35,8 +40,8 @@ export class WeRoom{
     catch{try{rmSync(target+".tmp",{force:true});}catch{}fail("保存房间失败，请重试");}
   }
   transact<T>(apply:()=>T):T{
-    const old=structuredClone(this.file);
-    try{const result=apply();this.file.version++;this.save();return result;}
+    const old=structuredClone(this.file), before=this.phase;
+    try{const result=apply();this.file.version++;this.save();if(before!=="finished"&&this.phase==="finished")this.overAt=this.now();return result;}
     catch(err){this.file=old;throw err;}
   }
   claim(raw:unknown){
@@ -122,6 +127,7 @@ export class WeRoom{
       mask:s&&s.phase==="day"?maskOf(s):null,
       lines:s?.lines??[],stock:s?.stock??{yesno:36,maybe:10,close:1,far:1},farUsed:s?.stock.far===0,
       word:open?s!.word:null,guesser:s?.guesser??null,endedBy:s?.endedBy??null,
+      elders:s&&s.phase!=="word"?elders(s):[],
       wolves:s?.phase==="hunt"?wolvesOf(s):[],huntDone:s?.phase==="hunt"?Object.keys(s.picks):[],voted:s?.phase==="vote"?Object.keys(s.picks):[],
       myPick:mine?s!.picks[me!]??null:null,lateUntil:s?.phase==="vote"&&s.mayor===me?s.lateUntil:null,
       outcome:s?.outcome??null,

@@ -47,7 +47,7 @@ describe("狼人真言房间", () => {
       expect(t.view(3).word).toBe(s.word); expect(t.view(3).outcome).toBeNull();
       t.act(3, { type: "VOTE", target: t.seats[4].playerId });
       expect(t.view(5).voted).toEqual([t.seats[3].playerId]); expect(JSON.stringify({ ...t.view(5), seats: 0, players: 0, secret: 0, mayor: 0, voted: 0 })).not.toContain(t.seats[4].playerId);
-      t.later(60_000); expect(t.view(1).outcome!.roles).toHaveLength(9);
+      t.later(64_000); expect(t.view(1).outcome!.roles).toHaveLength(9);
     }
   });
   it("分身怪、极速局：偷看的结果和公开的字不提前漏出去", () => {
@@ -69,7 +69,7 @@ describe("狼人真言房间", () => {
   it("双人局：桌上那张牌结算前不公开，赢家按个人算", () => {
     const t = open(2); t.act(0, { type: "START" });
     expect(t.view(0).deck).toEqual(["seer", "villager", "werewolf"]); expect(JSON.stringify(t.view(1))).not.toContain('"extra"');
-    t.later(30_000); t.later(25_000); t.later(243_000); t.later(60_000);
+    t.later(30_000); t.later(25_000); t.later(243_000); t.later(64_000);
     const o = t.view(0).outcome!; expect(o.extra).toBe(t.room.file.state!.extra); expect(t.room.winnerSeats()).toEqual(o.winners.map((id) => t.seats.findIndex((x) => x.playerId === id)));
   });
   it("自己写的词只给房主看，不够五个不能开局", () => {
@@ -108,7 +108,8 @@ describe("狼人真言房间", () => {
     const room = store.get(code)!; room.file.players.forEach((p) => room.connections.set(p.id, 1));
     expect(party.result(code)).toBeNull();
     room.command(seats[1].playerId, { type: "START" }, true); expect(party.join!(code, "太晚了")).toBeNull();
-    for (const ms of [30_000, 25_000, 243_000, 60_000]) { now += ms; room.tick(); }
+    for (const ms of [30_000, 25_000, 243_000, 64_000]) { now += ms; room.tick(); }
+    expect(party.result(code)).toBeNull(); now += 8_000; // 等揭晓演完
     const done = party.result(code)!, wolf = room.file.players.findIndex((p) => room.file.state!.roles[p.id] === "werewolf");
     expect(done.points).toEqual([0, 1, 2].map((i) => i === wolf ? 3 : 0)); expect(done.ranking[0]).toBe(wolf);
     expect(() => room.command(seats[1].playerId, { type: "RESTART" }, true)).toThrow();

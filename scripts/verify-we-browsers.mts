@@ -24,13 +24,15 @@ const shot = async (p: Page, name: string) => {
   const bad = await p.evaluate(() => {
     const out: string[] = [];
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push("横向溢出");
+    if ((document.querySelector(".we-app")?.nextElementSibling?.getBoundingClientRect().height ?? 0) > 1) out.push("牌桌下面多出一截");
     for (const b of document.querySelectorAll<HTMLElement>(".we-app button, .we-app a.we-btn")) {
       const r = b.getBoundingClientRect(); if (!r.width || b.closest(".we-feed,.we-paper,.we-flip")) continue;
       // 13 人以上在矮屏里，村子自己能上下滚
       if (b.closest("[data-crowd]") && innerHeight < 700) continue;
       if (r.left < -1 || r.right > innerWidth + 1 || (b.closest(".playing .we-dock,.playing .we-bar,.playing .we-village") && (r.bottom > innerHeight + 1 || r.top < -1))) out.push("出屏：" + b.textContent);
-      if (b.scrollWidth > b.clientWidth + 2) out.push("字溢出：" + b.textContent);
+      if (!b.querySelector(".we-bubble") && b.scrollWidth > b.clientWidth + 2) out.push("字溢出：" + b.textContent);
     }
+    for (const q of document.querySelectorAll(".we-bubble")) { const r = q.getBoundingClientRect(); if (r.left < -1 || r.right > innerWidth + 1) out.push("气泡出屏"); }
     return out;
   });
   await p.screenshot({ path: join(out, name + ".png") });
@@ -60,7 +62,7 @@ const seat = (p: Page, id: string) => p.locator(`.we-village [data-seat="${id}"]
 async function brief(p: Page) { const b = p.getByRole("button", { name: "我看懂了" }); await p.waitForTimeout(400); if (await b.isVisible()) await b.click(); }
 async function guessed(pp: Page[], label: string, hit: boolean) {
   const g = await night(pp, label), others = [0, 1, 2].filter((i) => i !== g.m);
-  await pp[others[0]].waitForTimeout(1700);
+  await pp[others[0]].waitForTimeout(2100);
   await tag(pp[others[0]], "input").fill("它是活的吗？"); await tag(pp[others[0]], "ask").click();
   await tag(pp[others[1]], "input").fill("平时放在厨房里用的那种东西吗？"); await tag(pp[others[1]], "ask").click();
   await g.mayor.getByText("后面还有 1 个").waitFor();
@@ -75,7 +77,7 @@ async function guessed(pp: Page[], label: string, hit: boolean) {
   await seat(g.mayor, id).click(); await g.mayor.locator('.we-tokens [data-token="correct"]').click(); await shot(g.mayor, label + "-5确认猜中-村长"); await tag(g.mayor, "sure").click();
   await phase(pp, "hunt");
   const w = g.by("werewolf"), seer = g.by("seer"), vill = g.by("villager");
-  await pp[w].waitForTimeout(1600);
+  await pp[w].waitForTimeout(4400);
   for (const i of [w, vill]) await shot(pp[i], `${label}-6指认-${i === w ? "狼人" : "其他人"}-${i}`);
   await seat(pp[w], g.snaps[hit ? seer : vill].mySeat!).click(); await tag(pp[w], "hunt-go").click();
   await phase(pp, "finished"); await pp[0].waitForTimeout(500); await pp[0].screenshot({ path: join(out, label + "-7揭晓.png") });
@@ -86,7 +88,7 @@ async function guessed(pp: Page[], label: string, hit: boolean) {
 async function missed(pp: Page[], label: string) {
   const g = await night(pp, label), other = g.snaps[(g.m + 1) % 3].mySeat!;
   for (let k = 0; k < 36; k++) { await seat(g.mayor, other).click(); await g.mayor.locator(`.we-tokens [data-token="${k % 3 ? "no" : "yes"}"]`).click(); await g.mayor.waitForFunction((n) => JSON.parse((window as any).render_game_to_text()).stock.yesno === n, 35 - k); if (k === 30) await shot(g.mayor, label + "-3快用完-村长"); }
-  await phase(pp, "vote"); await pp[0].waitForTimeout(1600);
+  await phase(pp, "vote"); await pp[0].waitForTimeout(3300);
   const w = g.by("werewolf");
   for (const [i, p] of pp.entries()) { await seat(p, g.snaps[i === w ? (w + 1) % 3 : w].mySeat!).click(); await shot(p, `${label}-6投票-${i}`); await tag(p, "vote-go").click(); }
   await Promise.all(pp.map((p) => tag(p, "winner").waitFor()));
@@ -153,7 +155,7 @@ async function sleep(t: Table, label: string) {
   if ((await t.me()).secret!.mustClue) await tag(h, "clues").locator("button").last().click();
   for (const x of t.bots) if ((await x.get()).secret!.mustClue) await x.act({ type: "CLUE", index: 0 });
   await tag(h, "ready").click(); for (const x of t.bots) await x.act({ type: "READY" });
-  await tag(h, "day").waitFor(); await h.waitForTimeout(1700);
+  await tag(h, "day").waitFor(); await h.waitForTimeout(2100);
 }
 const screens = async (h: Page, label: string) => {
   for (const [name, width, height] of [["小手机", 360, 640], ["键盘弹出", 390, 460], ["横屏", 844, 390], ["电脑", 1366, 768]] as const) { await h.setViewportSize({ width, height }); await h.waitForTimeout(700); await shot(h, `${label}-${name}`); }
@@ -172,8 +174,8 @@ for (const [n, label] of [[12, "大桌"], [20, "满桌"]] as const) await run(la
   const views = await Promise.all(t.bots.map((x) => x.get())), boss = views.findIndex((v) => v.mySeat === v.mayor), guesser = views.findIndex((v) => v.mySeat !== v.mayor);
   if (boss >= 0) await t.bots[boss].act({ type: "ANSWER_VOICE", player: views[guesser].mySeat, token: "correct" });
   else { await seat(h, views[guesser].mySeat!).click(); await h.locator('.we-tokens [data-token="correct"]').click(); await tag(h, "sure").click(); }
-  await tag(h, "hunt").waitFor(); await h.waitForTimeout(1700); await shot(h, label + "-6指认");
-  const s = await t.me(), goal = s.seats.find((x) => !s.wolves.includes(x));
+  await tag(h, "hunt").waitFor(); await h.waitForTimeout(4500); await shot(h, label + "-6指认");
+  const s = await t.me(), goal = s.secret?.role === "seer" ? s.mySeat : views.find((v) => v.secret?.role === "seer")?.mySeat;
   for (const [i, x] of t.bots.entries()) if (s.wolves.includes(views[i].mySeat!)) await x.act({ type: "HUNT", target: goal });
   if (s.wolves.includes(s.mySeat!)) { await h.locator(".we-village [data-can]").first().click(); await tag(h, "hunt-go").click(); }
   await tag(h, "winner").waitFor(); await shot(h, label + "-8结算"); t.end();
@@ -190,6 +192,45 @@ await run("分身怪", async () => {
   await mineNight(t, "分身怪"); await botsNight(t); await sleep(t, "分身怪"); await shot(h, "分身怪-3白天");
   await tag(h, "peek").click(); await shot(h, "分身怪-4看身份"); t.end();
 });
+/** 转场和揭晓是动的：按时间点连拍，只给人看 */
+const reel = async (p: Page, label: string, times: number[]) => { const t0 = Date.now(); for (const t of times) { await p.waitForTimeout(Math.max(0, t - (Date.now() - t0))); await p.screenshot({ path: join(out, `${label}-${String(t).padStart(4, "0")}.png`) }); } };
+await run("演出", async () => {
+  for (const mode of ["猜中", "投票"] as const) {
+    const t = await room(7), { h } = t; for (const r of ["jester", "elder", "whisperer"]) { if (!await h.locator(".we-fan[open]").count()) await h.locator(".we-fan summary").click(); await pickRole(h, r); }
+    await tag(h, "start").click(); await tag(h, "word").waitFor(); await reel(h, `演出-${mode}-a天黑`, [250, 700]); await h.waitForTimeout(700);
+    await mineNight(t, "演出-" + mode); await botsNight(t); await tag(h, "night").waitFor(); await tag(h, "card").click(); await tag(h, "ready").click(); for (const x of t.bots) await x.act({ type: "READY" });
+    await tag(h, "day").waitFor(); await reel(h, `演出-${mode}-b天亮`, [200, 700]); await h.waitForTimeout(1500);
+    const views = await Promise.all(t.bots.map((x) => x.get())), boss = views.findIndex((v) => v.mySeat === v.mayor), plain = views.findIndex((v) => v.mySeat !== v.mayor);
+    const answer = async (token: string, by: string) => { if (boss >= 0) await t.bots[boss].act({ type: "ANSWER_VOICE", player: by, token }); else { await seat(h, by).click(); await h.locator(`.we-tokens [data-token="${token}"]`).click(); if (token === "correct") await tag(h, "sure").click(); } };
+    await t.bots[plain].act({ type: "SAY", text: "这个方向不对吧，换一个大类问" }); if (boss >= 0) { await tag(h, "quick").click(); await shot(h, `演出-${mode}-c短语`); await h.locator(".we-quick button").first().click(); }
+    await answer("no", views[plain].mySeat!); await h.waitForTimeout(650); await h.screenshot({ path: join(out, `演出-${mode}-c回答.png`) });
+    if (mode === "猜中") {
+      await answer("correct", views[plain].mySeat!); await tag(h, "hunt").waitFor(); await reel(h, "演出-猜中-d", [300, 900, 1500, 2100, 2800, 3500, 4300]);
+      const s = await t.me(), goal = s.secret?.role === "seer" ? s.mySeat : views.find((v) => v.secret?.role === "seer")?.mySeat; for (const [i, x] of t.bots.entries()) if (s.wolves.includes(views[i].mySeat!)) await x.act({ type: "HUNT", target: goal });
+      if (s.wolves.includes(s.mySeat!)) { await h.locator(".we-village [data-can]").first().click(); await tag(h, "hunt-go").click(); }
+    } else {
+      for (let k = 1; k < 36; k++) await answer("no", views[plain].mySeat!);
+      await tag(h, "vote").waitFor(); await reel(h, "演出-投票-d", [300, 1200, 2100]); await h.waitForTimeout(1800);
+      const s = await t.me(), first = s.seats.find((x) => x !== s.mySeat)!, other = s.seats.find((x) => x !== first && x !== s.mySeat)!;
+      for (const [i, x] of t.bots.entries()) await x.act({ type: "VOTE", target: views[i].mySeat === first || i % 3 === 0 && views[i].mySeat !== other ? other : first });
+      await seat(h, first).click(); await shot(h, "演出-投票-e投票"); await tag(h, "vote-go").click();
+    }
+    await tag(h, "finished").waitFor(); await reel(h, `演出-${mode}-f揭晓`, mode === "猜中" ? [400, 900, 1300, 2400, 3900, 5200] : [900, 2200, 3600, 4700, 5900, 7600]); await tag(h, "winner").waitFor(); await shot(h, `演出-${mode}-g结果`); t.end();
+  }
+});
+await run("德文双人", async () => {
+  const [h, q] = pp; for (const p of [h, q]) { await p.goto(base); await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); }
+  await h.goto(base + "/?game=we"); await tag(h, "claim").click(); await tag(h, "lobby").waitFor(); await q.goto(h.url()); await tag(q, "claim").click(); await tag(q, "lobby").waitFor();
+  await h.getByRole("button", { name: "一人出题一人猜" }).click(); await h.waitForFunction(() => JSON.parse((window as any).render_game_to_text()).settings.duo === "de"); await shot(h, "德文-0候场");
+  for (let i = 0; i < 4; i++) {
+    await tag(h, "start").click(); await Promise.all([h, q].map((p) => tag(p, "word").waitFor())); const a = await read(h), boss = a.mayor === a.mySeat ? h : q, other = boss === h ? q : h, id = (await read(other)).mySeat!, wolf = (await read(other)).secret!.role === "werewolf";
+    await tag(boss, "candidate").first().click(); for (const p of [h, q]) { await tag(p, "night").waitFor(); await tag(p, "card").click(); await tag(p, "ready").click(); } await Promise.all([h, q].map((p) => tag(p, "day").waitFor())); await h.waitForTimeout(2200);
+    if (i % 2) { await seat(boss, id).click(); await boss.locator('.we-tokens [data-token="correct"]').click(); await tag(boss, "sure").click(); }
+    else { for (let k = 0; k < 36; k++) { await seat(boss, id).click(); await boss.locator('.we-tokens [data-token="no"]:not(:disabled)').click(); if (k < 35) await boss.waitForFunction((left) => JSON.parse((window as any).render_game_to_text()).stock.yesno === left, 35 - k); } await tag(boss, "trust").waitFor(); await boss.waitForTimeout(3200); if (!i) { await shot(boss, "德文-6判断-村长"); await shot(other, "德文-6判断-对方"); } await tag(boss, "trust").click(); }
+    await Promise.all([h, q].map((p) => tag(p, "winner").waitFor())); const o = (await read(h)).outcome!; assert.equal(o.winners.length, wolf ? 1 : 2); await shot(h, `德文-8结算-${o.reason}-${wolf ? "狼" : "民"}`);
+    await tag(h, "again").click(); await Promise.all([h, q].map((p) => tag(p, "lobby").waitFor()));
+  }
+});
 await run("双人局", async () => {
   const [h, q] = pp; const seen = new Set<string>();
   for (const p of [h, q]) { await p.goto(base); await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); }
@@ -202,14 +243,14 @@ await run("双人局", async () => {
     for (const p of [h, q]) { await tag(p, "night").waitFor(); await tag(p, "card").click(); } if (!i) await shot(h, "双人-2身份");
     for (const p of [h, q]) await tag(p, "ready").click(); await Promise.all([h, q].map((p) => tag(p, "day").waitFor()));
     const wolf = a.secret!.role === "werewolf" ? h : b.secret!.role === "werewolf" ? q : null, id = (boss === h ? b : a).mySeat!;
-    if (!i) { await h.waitForTimeout(1700); await shot(h, "双人-3白天-房主"); await shot(q, "双人-3白天-玩家"); }
+    if (!i) { await h.waitForTimeout(2100); await shot(h, "双人-3白天-房主"); await shot(q, "双人-3白天-玩家"); }
     const guess = i % 2 === 0; seen.add((guess ? "猜中" : "没猜中") + (wolf ? "有狼" : "无狼"));
     if (guess) {
       await seat(boss, id).click(); await boss.locator('.we-tokens [data-token="correct"]').click(); await tag(boss, "sure").click();
-      if (wolf) { await tag(wolf, "hunt").waitFor(); await wolf.waitForTimeout(1600); await shot(wolf, "双人-6指认"); await seat(wolf, "@table").click(); await tag(wolf, "hunt-go").click(); }
+      if (wolf) { await tag(wolf, "hunt").waitFor(); await wolf.waitForTimeout(4400); await shot(wolf, "双人-6指认"); await seat(wolf, "@table").click(); await tag(wolf, "hunt-go").click(); }
     } else {
       for (let k = 0; k < 36; k++) { await seat(boss, id).click(); await boss.locator('.we-tokens [data-token="no"]:not(:disabled)').click(); if (k < 35) await boss.waitForFunction((left) => JSON.parse((window as any).render_game_to_text()).stock.yesno === left, 35 - k); }
-      await Promise.all([h, q].map((p) => tag(p, "vote").waitFor())); await h.waitForTimeout(1600); await shot(h, "双人-6投票-房主"); await shot(q, "双人-6投票-玩家");
+      await Promise.all([h, q].map((p) => tag(p, "vote").waitFor())); await h.waitForTimeout(3400); await shot(h, "双人-6投票-房主"); await shot(q, "双人-6投票-玩家");
       for (const p of [h, q]) { await seat(p, "@table").click(); await tag(p, "vote-go").click(); }
     }
     await h.waitForTimeout(600); if (i < 2) await h.screenshot({ path: join(out, `双人-7揭晓-${i}.png`) });

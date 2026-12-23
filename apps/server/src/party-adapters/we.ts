@@ -15,7 +15,7 @@ export function werewordsParty(store: WeRooms): PartyAdapter {
     syncHostSeat:(code,id)=>store.setPartyHost(code,id),
     result(code) {
       const room = store.get(code);
-      if (!room || room.phase !== "finished") return null;
+      if (!room || !room.settled) return null;
       const winners = new Set(room.winnerSeats());
       const count = room.playerCount;
       const seats = Array.from({ length: count }, (_, i) => i);
