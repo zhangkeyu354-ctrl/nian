@@ -13,7 +13,7 @@ const Cat = () => <g>
   <polygon points={spikes(13, 286, .7, .3)} fill={YEL}/><polygon points={spikes(13, 214, .72, .16)} fill={CREAM}/>
   {/* 毛全炸起来的黑猫 */}
   <path d="M-108 190c-6-34-4-56 2-74l-44 8 30-38-50-14 44-22-36-40 52 6-14-62 44 34 14-46 36 32 30-44 26 46 40-34 6 50 52-24-20 52 48 4-34 34 44 26-48 12 28 38-44-4c8 22 10 42 4 160h-220c-8-30-6-70 0-100z" fill={INK}/>
-  <path d="M-116-24l4-92 66 50zM116-24l-4-92-66 50z" fill={INK}/><path d="M-104-30h208l-30 40H-74z" fill={INK}/><path d="M-102-54l2-38 28 22zM102-54l-2-38-28 22z" fill={PINK}/>
+  <path d="M-116-24l4-92 66 50zM116-24l-4-92-66 50z" fill={INK}/><path d="M-113-30L-62-40-34-12 0-60 34-12 62-40 113-30 80 30H-80z" fill={INK}/><path d="M-102-54l2-38 28 22zM102-54l-2-38-28 22z" fill={PINK}/>
   <circle cx="-48" cy="28" r="43" fill={CREAM}/><circle cx="50" cy="28" r="43" fill={CREAM}/><circle cx="-42" cy="32" r="11" fill={INK}/><circle cx="44" cy="32" r="11" fill={INK}/>
   <path d="M-13 74h28L1 90z" fill={PINK}/><path d="M-26 108c12-16 42-16 54 0 4 26-8 42-27 42s-31-16-27-42z" fill={CREAM}/><path d="M-17 112c10-9 26-9 36 0 1 16-6 28-18 28s-19-12-18-28z" fill={RED}/>
   {/* 一只爪子还举着断掉的魔杖 */}

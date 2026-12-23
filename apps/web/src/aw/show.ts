@@ -72,9 +72,9 @@ export class WhoShow extends Rig<Snap> {
   private spot() { const m = this.box(".ab-stage"); if (!m) return null; const w = Math.min(104, Math.max(74, m.h * .74)); return { x: m.x, y: m.y, w, h: w * 1.2 } as Box; }
 
   private guess = async (e: Extract<WhoEvent, { t: "guess" }>, a: WhoView, mine: number, name: (i: number) => string, set: Set) => {
-    const c = this.spot(); if (!c) return; this.dim(true); cue("chant"); if (e.seat === mine) haptic("tap"); this.pop(this.seat(e.seat)?.querySelector(".ab-wizard") ?? null, 1.2);
+    const c = this.spot(); if (!c) return; if (this.root()!.clientWidth < 600) c.x -= 20; this.dim(true); cue("chant"); if (e.seat === mine) haptic("tap"); this.pop(this.seat(e.seat)?.querySelector(".ab-wizard") ?? null, 1.2);
     // 1 喊出自己是谁，牌放到中间
-    const root = this.root()!, bub = this.put("", "aw-claim", { x: Math.min(c.x + c.w * .5 + 78, root.clientWidth - 86), y: c.y - c.h * .18 }); bub.innerHTML = `<small>${name(e.seat).replace(/[<&]/g, "")}说</small><b>我是${ROLE[e.n]!.name}！</b>`; void this.play(bub, [{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-50%)", opacity: 1 }], 300);
+    const root = this.root()!, bub = this.put("", "aw-claim", { x: Math.min(c.x + c.w * .5 + 82, root.clientWidth - 82), y: c.y - c.h * .18 }); bub.innerHTML = `<small>${name(e.seat).replace(/[<&]/g, "")}说</small><b>我是${ROLE[e.n]!.name}！</b>`; void this.play(bub, [{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-50%)", opacity: 1 }], 300);
     const p = await this.bring(e.seat, e.card, c, c.w, e.seat !== mine); if (e.seat === mine) await this.spin(p, e.card);
     else { cue("drum"); await this.play(p, [0, 1, -1, 1.6, -1.6, 2, 0].map(k => ({ transform: `translate(-50%,-50%) rotate(${k * 2}deg) scale(${1 + Math.abs(k) * .025})` })), 460, { easing: "linear" }); }
     if (!e.ok) {
@@ -116,6 +116,6 @@ export class WhoShow extends Rig<Snap> {
     const b = next.view, a = old?.view; if (!b || b.phase !== "play") return; const fresh = !a || a.round !== b.round || a.phase !== "play"; if (fresh && b.log.length) return;
     const last = fresh ? -1 : a.log.at(-1)?.id ?? -1, list = fresh ? b.seats.map((_, i) => i) : b.log.flatMap(e => e.t === "draw" && e.id > last ? [e.seat] : []), deck = this.box(".aw-deck"); if (list.length) cue("deal");
     await Promise.all(list.map((i, k) => { const el = this.seat(i)?.querySelector(".aw-hold .aw-card"), to = this.box(el); return el && to && deck ? this.play(el, [{ transform: `translate(${deck.x - to.x}px,${deck.y - to.y}px) scale(.6) rotate(-30deg)`, opacity: 0 }, { opacity: 1, offset: .15 }, { transform: "translateY(-6px) scale(1.05)", opacity: 1, offset: .82 }, { transform: "none", opacity: 1 }], 440, { delay: k * 90, fill: "backwards" }) : undefined; }));
-    const wait = (v: WhoView) => v.dare ? v.dare.to : v.turn, me = next.players.findIndex(p => p.id === next.mySeat); if (wait(b) === me && (fresh || wait(a) !== me || a.dare?.refused !== b.dare?.refused)) { cue("turn"); haptic("turn"); this.pop(this.q(".ab-status"), 1.06); }
+    const wait = (v: WhoView) => v.dare ? v.dare.to : v.turn, me = next.players.findIndex(p => p.id === next.mySeat); if (wait(b) === me && (fresh || wait(a) !== me || a.dare?.refused !== b.dare?.refused)) { cue("turn"); haptic("turn"); this.pop(this.q(".ab-status span"), 1.08); }
   };
 }

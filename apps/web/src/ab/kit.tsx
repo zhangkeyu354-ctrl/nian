@@ -141,7 +141,7 @@ function Room<V extends { phase: string }, O extends object, M>({ kit, code, tok
 }
 /** 喊的话冒在那个人的头像旁边 */
 function Shouts({ said, root }: { said: Record<number, { k: number; id: number }>; root: RefObject<HTMLElement | null> }) {
-  return <>{Object.entries(said).map(([seat, { k, id }]) => { const a = root.current?.querySelector(`[data-seat="${seat}"] .ab-wizard`)?.getBoundingClientRect(), b = root.current?.getBoundingClientRect(); return a && b ? <span key={id} className="ab-say" role="status" style={{ left: a.right - b.left + 4, top: a.top - b.top }}>{SAYINGS[k]}</span> : null; })}</>;
+  return <>{Object.entries(said).map(([seat, { k, id }]) => { const a = root.current?.querySelector(`[data-seat="${seat}"] .ab-wizard`)?.getBoundingClientRect(), b = root.current?.getBoundingClientRect(); return a && b ? <span key={id} className="ab-say" role="status" style={{ left: Math.min(a.right - b.left + 4, b.width - 104), top: a.top - b.top }}>{SAYINGS[k]}</span> : null; })}</>;
 }
 export function GameRoot<V extends { phase: string }, O extends object, M>({ kit, code: raw, token }: { kit: GameKit<V, O, M>; code?: string; token?: string }) {
   const q = new URLSearchParams(location.search), code = raw ?? q.get("room")?.toUpperCase();

@@ -120,6 +120,6 @@ export class WhatShow extends Rig<Snap> {
     const pool = this.box(".ab-pool"), had = new Set(fresh ? [] : a.seats.flatMap(s => s.stones.map(x => x.id))), moves: Promise<void>[] = []; let k = 0;
     b.seats.forEach(s => s.stones.forEach(x => { if (had.has(x.id)) return; const el = this.q(`.ab-rack [data-stone="${x.id}"]`), to = this.box(el); if (!el || !to || !pool) return; const d = k++ * (fresh ? 38 : 90); moves.push(this.play(el, [{ transform: `translate(${pool.x - to.x}px,${pool.y - to.y}px) scale(.6) rotate(-40deg)`, opacity: 0 }, { opacity: 1, offset: .15 }, { transform: "translateY(-6px) scale(1.06)", opacity: 1, offset: .82 }, { transform: "none", opacity: 1 }], 420, { delay: d, fill: "backwards" })); }));
     if (moves.length) cue("deal"); await Promise.all(moves);
-    if ((fresh || a.turn !== b.turn) && next.players[b.turn]?.id === next.mySeat) { cue("turn"); haptic("turn"); this.pop(this.q(".ab-status"), 1.06); }
+    if ((fresh || a.turn !== b.turn) && next.players[b.turn]?.id === next.mySeat) { cue("turn"); haptic("turn"); this.pop(this.q(".ab-status span"), 1.08); }
   };
 }
