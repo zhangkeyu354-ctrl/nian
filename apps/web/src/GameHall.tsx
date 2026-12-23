@@ -2,7 +2,7 @@ import { RuleSources } from "./rule-sources/RuleSources.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "./PublicLobby.tsx";
 import { ResumeRoom } from "./ResumeRoom.tsx";
-import { coverSrcAt, useCoverImage } from "./cover-loader.ts";
+import { coverSrcAt, savedCoverRoute, useCoverImage } from "./cover-loader.ts";
 import "./game-lobby.css";
 import "./game-hall.css";
 import { ObjectArt } from "./rr/Objects.tsx";
@@ -204,6 +204,12 @@ const recentIds = (): string[] => {
     return [];
   }
 };
+/** 告诉下一页的开屏（index.html 里的 #boot）要进哪款游戏，好显示它的封面和名字。 */
+const announceGame = (id: string) => {
+  const g = GAMES.find((x) => x.id === id);
+  if (!g) return;
+  try { sessionStorage.setItem("boot-game", JSON.stringify({ title: g.title, cover: coverSrcAt(coverUrl(id + "-card"), savedCoverRoute()), at: Date.now() })); } catch { /* 没有就用站标 */ }
+};
 const remember = (id: string) => store.set("hall:recent", JSON.stringify([id, ...recentIds().filter((x) => x !== id)].slice(0, 4)));
 
 const FAV_KEY = "hall:favs";
@@ -334,6 +340,7 @@ function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?
   // still opens the manual entry page and cannot silently spawn a second room.
   const openGame = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     remember(g.id);
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) announceGame(g.id);
     if ((g.id === "uc" || g.id === "ll") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
       const link = event.currentTarget;
       if (!new URL(link.href).searchParams.has("t")) {
@@ -583,7 +590,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       const result = await response.json();
       const found = result.matches ?? [];
       if (found.length === 1) {
-        if (found[0].game) remember(found[0].game);
+        if (found[0].game) { remember(found[0].game); announceGame(found[0].game); }
         location.assign(found[0].url);
       } else if (found.length > 1) setChoices(found);
       else {

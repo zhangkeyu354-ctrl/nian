@@ -29,6 +29,26 @@ const sheet = (p: Page) => p.locator(".hall-sheet").count();
 try {
   await Promise.all([
     (async () => {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p = await c.newPage();
+      let slow = 1500;
+      await p.route(/\/assets\/main-.*\.js/, async r => { await wait(slow); await r.continue(); });
+      await p.goto(base + "/", { waitUntil: "commit" });
+      await p.waitForSelector(".bt-name", { state: "visible" });
+      await p.waitForSelector(".cart"); await wait(1000);
+      ok("开屏收走了，左上角站标在", await p.locator("#boot").count() === 0 && await p.locator(".hall2-logo").isVisible());
+      slow = 0;
+      await p.reload(); await p.waitForSelector(".cart"); await wait(900);
+      ok("再次打开也收得走", await p.locator("#boot").count() === 0);
+      slow = 1500;
+      await p.locator('[data-testid="cart-nm"]').first().click(); await wait(400);
+      await p.click(".hall-primary");
+      await p.waitForSelector("#boot.game .bt-game img");
+      ok("进游戏时开屏显示游戏名", await p.locator(".bt-name").innerText() === "牛头王");
+      await p.locator("#boot").waitFor({ state: "detached", timeout: 15_000 });
+      ok("进了游戏后开屏收走", true);
+      await c.close();
+    })(),
+    (async () => {
       const p = await phone();
       await p.locator(".cart").nth(1).click(); await wait(400);
       const top = (await p.locator(".hall-sheet").boundingBox())!.y;
