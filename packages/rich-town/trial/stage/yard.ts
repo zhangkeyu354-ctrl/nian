@@ -1,7 +1,8 @@
 // 房子周围的街景：跟着层数一级一级变好，每栋按自己的主题布置。贴身的小东西和房子画在一张图里；大件站在房子后面和两边的空地上，位置由 world.ts 找。
 // 坐标同 house.ts：正面底边中点是 (0,0)，门在左、侧墙在右；侧墙在左的房子整个翻过来。线和颜色比房子淡，只当背景。
 import { E, L, O, PAPER, R, S, c, dot, fill, ink, shadow, type Pt } from "./pen.ts";
-import { BL, GD, GR, LF, RD, WD, blue, l, lamp, lantern, leaf, pink, red, s, st, steam, stone, umbrella, wood, yel } from "./decor.ts";
+import { CITY, ISLE } from "./scenery.ts";
+import { BL, DECOR, GD, GR, LF, RD, WD, blue, l, lamp, lantern, leaf, pink, red, s, st, steam, stone, umbrella, wood, yel } from "./decor.ts";
 const PK = "#c0698c", at = (x: number, y: number, k: number, f: () => void) => { c.save(); c.translate(x, y); c.scale(k, k); f(); c.restore(); };
 /** 贴着房子的小东西，和房子画在同一张图里；第 i 项从第 i+1 级开始有。 */
 type Porch = (() => void)[];
@@ -60,8 +61,100 @@ export const SCENERY: Record<string, () => void> = {
     const top = S([[-132, -120], [0, -196], [132, -120], [66, -110], [0, -108], [-66, -110]], true, 7); s(top, "#ffb7a9", RD, 4.6); for (const [a, b] of [[-92, -46], [0, 46], [92, 132]] as const) { const q = S([[0, -194], [a, -113], [(a + b) / 2, -109], [b, -114]], true, 6); fill(q, PAPER); l([[0, -194], [a, -113]], RD, 3); l([[0, -194], [b, -114]], RD, 3); } ink(top, 4.6, RD); for (let i = 0; i < 9; i++) dot(-112 + i * 28, -112, 6, yel); st([0, -196], [0, -222], GD, 4.6); s(L([0, -222], [32, -212], [0, -202]), red, RD, 3); },
   eiffel: () => { shadow(88, 4); at(0, 0, 1.75, () => tower(0, 0, 1)); for (const [x, q] of [[-92, "#ff8fae"], [92, "#ffd05e"]] as const) { s(E(x, -14, 24, 17), leaf, LF, 3.8, 2); for (const d of [-10, 2, 12]) dot(x + d, -20 + (d % 4) * 2, 5, q); } },
 };
-/** 每家店：地面的颜色和花样；每升一级在空地上添哪几样（名字、放大多少），越往后越大。 */
-export const SCENE: Record<string, { ground: [string, string, "petal" | "brick"]; add: [string, number][][] }> = {
-  汤屋: { ground: ["#fbe7ea", "#e6a9bb", "petal"], add: [[["sakura", 1.3], ["toros", 1.25]], [["hotspring", 1.15], ["pines", 1.1]], [["koi", 1.3], ["bridge", 1.1]], [["gate", 1.05], ["sakura", 1.2], ["tea", 1.1]], [["pagoda", 1.3], ["sakura", 1.1], ["toros", 1.2]]] },
-  咖啡馆: { ground: ["#f8ecd6", "#dcc39c", "brick"], add: [[["terrace", 1.1], ["plane", 1.3]], [["beds", 1.2], ["lamps", 1.2]], [["fountain", 1.2], ["kiosk", 1.2]], [["carousel", 1.35], ["plane", 1.4], ["beds", 1.1]], [["eiffel", 1.15], ["lamps", 1.2], ["terrace", 1.1]]] },
-};
+/** 全部大件：先找街景专用的，再找地图装饰里现成的 */
+export const PIECE = (k: string) => SCENERY[k] ?? CITY[k] ?? ISLE[k] ?? DECOR[k];
+export type Ground = "petal" | "brick" | "sand" | "lawn" | "plank" | "tile" | "ice" | "neon" | "gold";
+/** 地面：底色、线色 */
+export const GROUND: Record<Ground, [string, string]> = { petal: ["#fbe7ea", "#e6a9bb"], brick: ["#f8ecd6", "#dcc39c"], sand: ["#fbeec4", "#dfc78d"], lawn: ["#d9f0c0", "#a3cd8c"], plank: ["#f3dfc4", "#cfa87c"], tile: ["#e2f1f6", "#9cc6d6"], ice: ["#eaf7fd", "#a5cfe4"], neon: ["#ebe4fb", "#b3a1de"], gold: ["#fdf0c4", "#e0bd62"] };
+export interface Scene { ground: Ground; /** 每一级添哪几样：[名字, 放大多少]。第一样是这一级的主角，一定要摆出来；后面的有空地才摆 */ add: [string, number][][] }
+/* 店名 地面 一级|二级|三级|四级|五级；*后面是放大多少，不写就是 1.25 */
+const TABLE = `
+汤屋 petal sakura*1.3 toros|hotspring*1.15 pines*1.1|koi*1.3 bridge*1.1|gate*1.05 sakura*1.2 tea*1.1|pagoda*1.3 sakura*1.1 toros
+咖啡馆 brick terrace*1.1 plane*1.3|beds lamps|fountain kiosk|carousel*1.35 plane*1.4 beds*1.1|eiffel*1.15 lamps terrace*1.1
+豆浆铺 brick millstone|bigtree|well lanterns|moongate|pavilion*1.4
+包子铺 brick rickshaw|steamers|bigtree|arch|drumtower*1.3
+杂货铺 plank crates|gumball|veg|rickshaw|opera*1.3
+鱼档 tile fishrack|dinghy|fishstall|crane|bigfish*1.5
+肉铺 lawn smoker|cow|hay|veg|windmill*1.35
+花店 petal tulips|topiary|flowerarch|fountain|greenhouse*1.35
+码头 plank anchor|crates|crane|beacon*1.3|ferry*1.35
+冰室 ice snowman|icecubes|penguins|truck|igloo*1.45
+海鲜档 tile seatable|buoy|fishstall|lobster|pirate*1.25
+旅社 brick luggage|signpost|bus|globe|train*1.6
+网吧 neon monitors|pads|arcade|dish|robot*1.55
+快餐店 tile fries|seatable|slide|carousel*1.2|burger*1.55
+烧烤摊 brick campfire|skewers|smoker|tables|nightgate*1.35
+糖水铺 petal lanterns|seatable|candy|boba|ferris*1.8
+大排档 brick tables|lanterns|chili|hotpot|arch*1.7
+台球厅 lawn pool8|bench|flagrow|trophy|dome*1.3
+歌厅 neon spot|stars|piano|theater*1.15|disco*1.4
+电玩城 neon arcade|claw|pads|robot|rocketride*1.5
+书店 brick books|bench|bigtree|clocktower*1.15|bookgate*1.4
+文具店 tile pencils|globe|scissors|easels|rocketpencil*1.5
+琴行 petal topiary|lamps|fountain|swans|piano*1.45
+茶馆 lawn bamboo|teahill|jars|moongate|teapot*1.5
+当铺 gold vase|abacus|lion|ding|vault*1.45
+戏院 brick lanterns|lion|rickshaw|arch*1.4|opera*1.4
+民宿 lawn mailbox|campfire|pines|spring|cabin*1.35
+酒坊 plank jars|well|vines|mill*1.4|moongate*1.3
+服装店 petal dresses|scissors|lamps|fountain|runway*1.35
+甜品店 petal cone|candy|gumball|cake|ginger*1.45
+影楼 petal filmcam|tulips|flowerarch|carousel*1.2|heart*1.45
+火锅店 brick chili|tables|lanterns|arch*1.4|hotpot*1.55
+面馆 plank field|steamers|bamboo|pavilion|noodle*1.5
+烤鸭店 gold lanterns|ducks|smoker|lion|palace*1.3
+游艇会 plank buoy|helm|swans|yacht*1.3|marina*1.35
+画廊 lawn easels|topiary|fountain|sculpture|museum*1.3
+餐厅 brick dinner|vines|lamps|chef|eiffel
+写字楼 tile topiary|bus|fountain|heli|towers*1.2
+会展厅 tile flagrow|topiary|sculpture|globe|dome*1.4
+电视台 neon spot|filmcam|monitors|dish|tvtower*1.2
+银楼 gold gold|lamps|lion|vault|goldhill*1.5
+证券行 gold flagrow|gold|clocktower|screen|bull*1.9
+摩天楼 tile topiary|bench|sculpture|heli|towers*1.4
+冷饮摊 sand parasol|cone|snowman|palms|truck*1.4
+泳具店 sand swim|lounge|volley|resortpool|slidepool*1.4
+沙雕馆 sand castle|shells|crab|sphinx|bigsand*1.45
+椰子铺 sand coconuts|hammock|palms|tikibar|tiki*1.5
+草编店 plank weave|hay|strawman|torches|hut*1.7
+果园 lawn orchard|crates|picnic|windmill|juicer*1.5
+贝壳店 petal shells|crab|parasol|coral|pearl*1.45
+浮潜屋 tile swim|weeds|buoy|divers|reef*1.5
+玻璃船 tile buoy|shells|coral|whale|glassboat*1.4
+灯塔 plank anchor|dinghy|ropes|beacon*1.4|whale*1.8
+望海楼 lawn bench|topiary|lamps|pavilion|scope*1.5
+海图店 plank chest|globe|helm|compass|pirate*1.3
+海龟馆 sand turtle|weeds|coral|palms|bigturtle*1.5
+水母馆 neon tank|weeds|pearl|reef|jellies*1.55
+海豚湾 tile lounge|volley|buoy|whale|dolphins*1.4
+剧场 neon stars|spot|lamps|fountain|theater*1.35
+影城 neon spot|clapper|truck|filmcam|drivein*1.35
+蜡像馆 gold topiary|lamps|sculpture|carousel*1.2|wax*1.5
+海景楼 tile lounge|parasol|palms|resortpool|resort*1.3
+树屋 lawn hammock|campfire|shroom|torches|treehouse*1.4
+水上屋 plank torches|hibiscus|dinghy|bridge|overwater*1.35
+潜水店 tile gear|buoy|tank|divers|submarine*1.4
+沉船馆 sand chest|anchor|weeds|palms|wreck*1.4
+气瓶站 tile gear|crates|buoy|gastanks|gaugetower*1.45
+香水店 petal beds|lavender|flowerarch|greenhouse|perfume*1.55
+表行 gold lamps|topiary|hourglass|fountain|clocktower*1.35
+皮具店 brick luggage|gifts|cow|bigshoe|handbags*1.6
+游艇码头 plank buoy|anchor|palms|yacht*1.3|marina*1.4
+帆船会 tile ropes|flagrow|buoy|trophy|regatta*1.4
+海事楼 plank anchor|signpost|crane|compass|helm*1.6
+鱼摊 tile net|fishrack|dinghy|fishstall|bigfish*1.5
+冰厂 ice snowman|icecubes|pines|penguins|igloo*1.45
+晒场 sand net|hay|crab|fishrack|squids*1.5
+浪板店 sand boards|palms|volley|surfgate|bigwave*1.35
+沙滩吧 sand lounge|parasol|torches|disco|tikibar*1.45
+花衬衫 petal hammock|hibiscus|palms|tiki|shirts*1.55
+小卖部 lawn mailbox|crates|bigtree|slide|gumball*1.6
+茶摊 lawn bench|bamboo|jars|teahill|teapot*1.5
+渔家乐 plank fishrack|hut|dinghy|pavilion|fisherman*1.4
+面包房 brick hay|field|picnic|oven|windmill*1.4
+理发店 tile bench|pinwheel|beds|scissors|barber*1.55
+照相馆 petal easels|beds|flowerarch|heart|filmcam*1.65
+修车铺 brick tires|bike|signpost|bus|carlift*1.4
+船票亭 plank luggage|signpost|buoy|globe|ferry*1.35
+缆车站 lawn signpost|pines|tent2|cabin|cableway*1.4`;
+export const SCENE: Record<string, Scene> = Object.fromEntries(TABLE.trim().split("\n").map((r) => { const [name, ground, ...q] = r.split(" "), add = q.join(" ").split("|").map((v) => v.split(" ").map((k): [string, number] => { const [a, b] = k.split("*"); return [a, b ? +b : 1.25]; })); /* 没另外写的，最后两级把前两级的再添一份，越往后越热闹 */ if (add[3].length < 2) add[3].push([add[0][0][0], 1.1]); if (add[4].length < 2) add[4].push([add[1][0][0], 1.1]); return [name, { ground: ground as Ground, add }]; }));

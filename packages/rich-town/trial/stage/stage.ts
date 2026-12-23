@@ -9,7 +9,7 @@ import { GLOOM, JOY, type Look, type Move } from "./acting.ts";
 import { arrow, bit, die, gloom, light, shine } from "./fx.ts";
 import { big, board, chainShop, claim, shop, tallOf } from "./house.ts";
 import { E, INK, L, OWNER, PAPER, S, seed, use, wob, type Path, type Pt } from "./pen.ts";
-import { Card, Flat, K, KH, cut, drop, fade } from "./paper.ts";
+import { Card, Flat, K, KH, cut, drop, dropAll, fade } from "./paper.ts";
 import { pt, rect, view } from "../turn.ts";
 import { U, buildWorld, pad, type Bit, type World } from "./world.ts";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = (k: number) => k * k * (3 - 2 * k), out = (k: number) => 1 - (1 - k) ** 3, back = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
@@ -48,7 +48,7 @@ export class Stage {
 
   /* ---------- 开局 ---------- */
   private setWorld(map: number) { if (this.mapId === map) return false; if (this.world) this.scene.remove(this.world.group); this.world = buildWorld(map); this.scene.add(this.world.group); this.mapId = map; return true; }
-  private wipe() { for (const t in this.houses) this.clearLot(t); for (const c of [...this.dyn.children]) (c as Card).free ? (c as Card).free() : this.dyn.remove(c); this.houses = {}; this.marks = {}; this.crooks = {}; this.pawns = []; this.roadKey = ""; this.roadG.clear(); this.hint.clear(); this.hints = []; this.tags.innerHTML = ""; }
+  private wipe() { for (const t in this.houses) this.clearLot(t); for (const c of [...this.dyn.children]) (c as Card).free ? (c as Card).free() : this.dyn.remove(c); this.houses = {}; dropAll("yard:"); this.marks = {}; this.crooks = {}; this.pawns = []; this.roadKey = ""; this.roadG.clear(); this.hint.clear(); this.hints = []; this.tags.innerHTML = ""; }
   load(s: State) {
     this.setWorld(s.map); this.tw.forEach((x) => x.ok()); this.tw = []; this.wipe(); this.user = null; this.dice.forEach((d) => (d.visible = false));
     this.pawns = s.players.map((P, i) => { const card = new Card(this.body(i, "a"), KC), r = new Card(cut("ring" + i, () => ring(i)), KC); this.dyn.add(r, card); const tag = document.createElement("div"); tag.className = "tag3"; tag.style.setProperty("--c", OWNER[i]); this.tags.append(tag); return { p: V(), card, ring: r, who: i, tile: P.pos, pose: "", until: 0, sq: 1, size: 1, look: null, tag, petKey: "", moving: false, gone: !!P.out }; });

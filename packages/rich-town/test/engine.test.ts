@@ -3,6 +3,8 @@ import { MAPS, STREETS, TILES } from "../src/map.ts";
 import { CARD, CARDS, CHANCES, FATES, FREE, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
 import { chairman, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
 import { botAct } from "../src/bot.ts";
+import { PIECE, SCENE } from "../trial/stage/yard.ts";
+import { SPOTS } from "../trial/stage/spots.ts";
 
 /** 开局没有地，测试时先给每人四块便宜的。 */
 const create = (...a: Parameters<typeof begin>) => { const s = begin(...a), l = MAPS[s.map].props.filter((t) => TILES[t].kind === "lot" && TILES[t].price <= 1800); for (let i = 0; i < s.n * 4 && l[i * 1]; i++) s.props[l[i]] = { owner: i % s.n, lv: 0 }; return s; };
@@ -155,3 +157,9 @@ it("账单一分不差：每次现金变动都记下来，走势每轮一笔，�
     const v = viewFor(s, 1); expect(v.flow![1]).toEqual(s.flow![1]); expect(v.flow![0]?.n ?? 0).toBe(0); expect(viewFor(s, -1).flow!.every((f) => !f?.n)).toBe(true);
   }
 }, 60_000);
+
+describe("街景", () => {
+  it("每家店每一级都有新东西，位置表和配置对得上", () => {
+    MAPS.forEach((m, id) => { for (const t of m.props) { const q = SCENE[TILES[t].name]; if (TILES[t].kind === "big") continue; expect(q?.add.length, TILES[t].name).toBe(5); const names = new Set(q.add.flat().map((v) => v[0])); for (const k of names) expect(PIECE(k), `${TILES[t].name} ${k}`).toBeTypeOf("function"); const at = SPOTS[id][t] ?? []; for (const [k] of at) expect(names.has(k), `${TILES[t].name} ${k} 要重跑 spots.cjs`).toBe(true); expect(new Set(at.map((v) => v[4])).size, TILES[t].name).toBe(5); } });
+  });
+});
