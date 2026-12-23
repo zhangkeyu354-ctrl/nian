@@ -1,5 +1,5 @@
 // 农场主浏览器验收：先 npm run build 再运行。两部手机，只用界面点击，电脑不代打。
-//   AG_ONLY=normal / party / solo；AG_SET=family（不发手牌）/ water（灌溉）/ team（两人一队，另外两位是电脑）/ full / all（沼泽、父母、四季全开）/ draft；AG_SIZE=390x844；AG_OUT 截图目录；AG_LIMIT 秒数上限。
+//   AG_ONLY=normal / party / solo；AG_SET=family（不发手牌）/ water（灌溉）/ team（两人一队，另外两位是电脑）/ full / all（沼泽、父母、四季全开）/ draft / old（旧版牌）；AG_SIZE=390x844；AG_OUT 截图目录；AG_LIMIT 秒数上限。
 // 每一步检查：不横向溢出、面板按钮在屏幕里、字不小于 12px、控制台零报错。
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync } from "node:fs";
@@ -60,6 +60,7 @@ const wait = (p: Page, s: string) => p.locator(s).first().waitFor();
 async function settings(p: Page) {
   if (set !== "family" && set !== "team" && set !== "water") await p.click("[data-testid=ag-full]"); else await p.click("[data-testid=ag-family]");
   if (set === "team") { await p.click("[data-testid=ag-family]"); for (const n of [3, 4]) { await p.click("[data-testid=ag-add-bot]"); await p.locator(".ag-people-list li:not(.add)").nth(n - 1).waitFor(); } await p.locator(".ag-switch", { hasText: "两人一队" }).click(); await p.click("[data-testid=ag-swap]"); await p.click("[data-testid=ag-swap]"); }
+  if (set === "old") await p.click("[data-testid=ag-old]");
   if (set === "water") await p.locator(".ag-switch", { hasText: "灌溉" }).click();
   if (set === "all") for (const t of ["沼泽农夫", "父母", "四季"]) await p.locator(".ag-switch", { hasText: t }).first().click();
   if (set === "draft") await p.locator(".ag-first-pick select").first().selectOption("9"); await p.waitForTimeout(300);

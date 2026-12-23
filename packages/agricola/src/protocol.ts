@@ -5,10 +5,17 @@ export const AG_EVENTS = { create: "ag:create", join: "ag:join", claim: "ag:clai
 export const AG_MAX = 6;
 export const DECKS = ["A", "B", "C", "D", "E"] as const;
 export type Deck = typeof DECKS[number];
+/** 旧版（2007 年那一版）的牌组：世锦赛、法兰德斯 */
+export const OLD_DECKS = ["CWM", "CFL"] as const;
+export type OldDeck = typeof OLD_DECKS[number];
+/** 旧版里零散做好的几张，只要用旧版牌就混进去。 */
+export const OLD_EXTRA = ["CE", "CG", "CI", "CNL", "CPI", "CWA", "CZ"];
 export interface AgSettings {
   /** 不发手牌：官方入门玩法 */
   family: boolean;
   decks: Deck[];
+  /** 用旧版的牌，不能和沼泽、父母、四季、灌溉一起开 */
+  old: boolean; oldDecks: OldDeck[];
   /** 轮抽：每次传几张；0 就是直接发牌 */
   draft: 0 | 7 | 8 | 9 | 10;
   /** 单人局从更多牌里自己留 7 张 */
@@ -20,7 +27,7 @@ export interface AgSettings {
   /** 两人一队，正好 4 个人时能开；mate 是和第一个座位同队的是第几个座位 */
   team: boolean; mate: 1 | 2 | 3;
 }
-export const DEFAULTS: AgSettings = { family: false, decks: [...DECKS], draft: 0, choose7: false, parents: false, draftParents: false, seasons: false, moor: false, balance: false, snake: false, starterId: null, water: false, team: false, mate: 2 };
+export const DEFAULTS: AgSettings = { family: false, decks: [...DECKS], old: false, oldDecks: [...OLD_DECKS], draft: 0, choose7: false, parents: false, draftParents: false, seasons: false, moor: false, balance: false, snake: false, starterId: null, water: false, team: false, mate: 2 };
 
 export type AgAction =
   | Step | { t: "TAKEOVER" | "KICK_OFFLINE" | "TRANSFER_HOST" | "REMOVE_BOT"; target: string }

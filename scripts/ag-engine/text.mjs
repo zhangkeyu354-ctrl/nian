@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const from = process.argv[2], dir = join(from, "public/i18n"), pick = p => readdirSync(dir).find(f => p.test(f));
 const read = f => JSON.parse(readFileSync(f, "utf8")), core = read(join(dir, pick(/^zh\./))).messages, faces = read(join(dir, pick(/^zh-cards\./))).messages, manifest = read(join(from, "public/cards-manifest.json"));
-const want = id => /^([A-EM]\d{3}_|Major_)/.test(id), messages = {}, cards = {};
+const want = id => /^([A-EM]\d{3}_|C(?:WM|FL|E|G|I|NL|PI|WA|Z)\d{3}_|Major_)/.test(id), messages = {}, cards = {};
 for (const [k, v] of Object.entries(core)) if (!/^(platform|beta|feedback|llm|webPush|prerelease|test|team)\./.test(k) && !/^ui\.(outcomeRehearsal|copy\.(?!components_(board|interaction)))/.test(k)) messages[k] = v;
 for (const [k, v] of Object.entries(faces)) { const [group, id] = k.split("."); if (v && (group === "parentFaces" || (group === "cardFaces" || group === "cards") && want(id))) messages[k] = v; }
 const KEEP = ["id", "name", "deck", "number", "type", "playerActionCardType", "category", "cost", "altCosts", "players", "vp", "extraVp", "passing", "returnCards", "removesPaidCard", "isCookery", "isBaking", "alsoCountsAs", "exchanges"];

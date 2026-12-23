@@ -32,6 +32,13 @@ describe("农场主房间", () => {
     expect(JSON.stringify(room.snapshot()).length).toBeLessThan(60_000);
   });
   it("入门玩法不发手牌", () => { const { room } = offline(["甲", "乙"], 0, { family: true, draft: 7 }), v = room.snapshot(room.file.players[0]).view!; expect(v.phase).toBe("playing"); expect(v.players.every(p => !p.minorHand.length && !p.occupationHand.length)).toBe(true); });
+  it("旧版牌：只发旧版的，不和扩展一起开，一个人和牌不够时说清楚", () => {
+    const { room } = offline(["甲", "乙"], 0, { old: true }), hand = room.snapshot(room.file.players[0]).view!.players.find(p => String(p.minorHand[0]) !== "?")!; expect([...hand.minorHand, ...hand.occupationHand]).toHaveLength(14);
+    for (const c of [...hand.minorHand, ...hand.occupationHand]) expect(String(c)).toMatch(/^C[A-Z]{1,2}\d/);
+    expect(offline(["甲", "乙"], 0, { old: true, moor: true }).room.file.settings.moor).toBe(false);
+    expect(() => offline(["甲"], 0, { old: true })).toThrow("旧版牌至少要 2 个人");
+    expect(() => offline(["甲", "乙", "丙", "丁", "戊"], 0, { old: true, oldDecks: ["CFL"] })).toThrow("这几副牌不够这么多人发");
+  });
   it("断线 45 秒后代打，回来就停；重启后接着玩", () => {
     const f = offline(["甲", "乙"]), { room } = f, first = f.ids.indexOf(room.snapshot().players[0].id), id = f.ids[first];
     room.tick(AG_BOT_MS, true); room.connections.delete(id); room.tick(AG_BOT_MS, true); expect(room.snapshot().wait).toMatchObject({ seat: 0 }); f.pass(AG_OFFLINE_MS - 1000); expect(room.tick(AG_BOT_MS, true)).toBe(false); f.pass(2000); expect(room.tick(AG_BOT_MS, true)).toBe(true); expect(room.snapshot().players[0].auto).toBe(true);

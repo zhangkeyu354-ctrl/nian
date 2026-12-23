@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetupOptions } from "../engine/index.mjs";
+import { OLD_DECKS, OLD_EXTRA } from "../src/protocol.ts";
 import { AgTable } from "../src/table.ts";
 
 const run = (seed: number, options: SetupOptions, quick = true) => {
@@ -16,6 +17,7 @@ describe("农场主整局", () => {
   const all: [string, SetupOptions][] = [
     ["单人", { playerCount: 1 }], ["单人十选七", { playerCount: 1, soloHandMode: "choose-7" }], ["两人", { playerCount: 2 }], ["三人", { playerCount: 3 }], ["四人轮抽", { playerCount: 4, draftMode: "simultaneous", draftPoolSize: 7 }],
     ["五人", { playerCount: 5 }], ["六人", { playerCount: 6 }], ["沼泽", { playerCount: 3, enableFarmersOfTheMoor: true }], ["四季", { playerCount: 3, enableThroughTheSeasons: true }], ["父母牌", { playerCount: 2, enableParentCards: true }],
+    ...[2, 4, 6].map((n): [string, SetupOptions] => [`旧版牌 ${n} 人`, { playerCount: n, cardEdition: "classic", classicDeckIds: [...OLD_DECKS, ...OLD_EXTRA] }]),
     ["全开", { playerCount: 4, enableFarmersOfTheMoor: true, enableThroughTheSeasons: true, enableParentCards: true }],
   ];
   it.each(all)("%s能打完十四轮", (_name, options) => {

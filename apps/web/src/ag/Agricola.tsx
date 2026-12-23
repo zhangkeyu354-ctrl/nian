@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "../fonts/zcool-xiaowei.css";
 import "./ag.css";
-import { AG_MAX, DECKS, type AgSettings, type AgSnapshot, type Deck } from "../../../../packages/agricola/src/protocol.ts";
+import { AG_MAX, DECKS, OLD_DECKS, type AgSettings, type AgSnapshot, type Deck, type OldDeck } from "../../../../packages/agricola/src/protocol.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { rejectFeedback } from "../feel/index.ts";
@@ -50,6 +50,7 @@ function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   </section></Shell>;
 }
 
+const OLD_NAME = { CWM: "世锦赛", CFL: "法兰德斯" };
 type Toggle = "parents" | "seasons" | "moor" | "balance" | "draftParents" | "choose7" | "snake" | "team" | "water";
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: AgSnapshot; me: number; host: boolean; party: boolean; net: AgNet; go: Act; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), n = snap.players.length, set = snap.settings, alone = n === 1, away = snap.players.find(p => !p.online);
@@ -66,7 +67,8 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: AgSnapshot; me:
       <h2>玩哪一版</h2>
       <div className="ag-seg" role="group" aria-label="版本"><button type="button" data-testid="ag-family" aria-pressed={set.family} disabled={!host || busy} onClick={() => change({ family: true })}>不发手牌</button><button type="button" data-testid="ag-full" aria-pressed={!set.family} disabled={!host || busy} onClick={() => change({ family: false })}>发手牌</button></div>
       <p className="ag-tip">{set.family ? "第一次玩选这个，少读很多字" : "每人 7 张职业、7 张小改良"}。一局约 {alone ? 30 : 30 * n} 分钟</p>
-      {!set.family && <><h2>用哪些牌</h2><div className="ag-seg" role="group" aria-label="牌组">{DECKS.map(d => <button type="button" key={d} aria-pressed={set.decks.includes(d)} disabled={!host || busy || set.decks.length === 1 && set.decks[0] === d} onClick={() => change({ decks: set.decks.includes(d) ? set.decks.filter(x => x !== d) : [...set.decks, d].sort() as Deck[] })}>{d}</button>)}</div>
+      {!set.family && <><h2>用哪些牌</h2><div className="ag-seg" role="group" aria-label="新版还是旧版"><button type="button" aria-pressed={!set.old} disabled={!host || busy} onClick={() => change({ old: false })}>新版</button><button type="button" data-testid="ag-old" aria-pressed={set.old} disabled={!host || busy} onClick={() => change({ old: true })}>旧版</button></div>
+        {set.old ? <><div className="ag-seg" role="group" aria-label="旧版牌组">{OLD_DECKS.map(d => <button type="button" key={d} aria-pressed={set.oldDecks.includes(d)} disabled={!host || busy || set.oldDecks.length === 1 && set.oldDecks[0] === d} onClick={() => change({ oldDecks: set.oldDecks.includes(d) ? set.oldDecks.filter(x => x !== d) : [...set.oldDecks, d] as OldDeck[] })}>{OLD_NAME[d]}</button>)}</div><p className="ag-tip">旧版的牌按新版规则打，不能和沼泽、父母、四季一起用</p></> : <div className="ag-seg" role="group" aria-label="牌组">{DECKS.map(d => <button type="button" key={d} aria-pressed={set.decks.includes(d)} disabled={!host || busy || set.decks.length === 1 && set.decks[0] === d} onClick={() => change({ decks: set.decks.includes(d) ? set.decks.filter(x => x !== d) : [...set.decks, d].sort() as Deck[] })}>{d}</button>)}</div>}
         {alone ? line("choose7", "自己挑起手牌", "多发一些，留下 7 张职业和 7 张小改良") : <label className="ag-first-pick">起手牌<select value={set.draft} disabled={!host || busy} onChange={e => change({ draft: Number(e.target.value) as 0 })}><option value={0}>直接发 7 张</option>{[7, 8, 9, 10].map(x => <option key={x} value={x}>轮抽，每包 {x} 张</option>)}</select></label>}</>}
       <h2>加点变化</h2>
       {n > 1 && line("team", "两人一队", n === 4 ? "队友能替对方盖房围栏。每一项按两人里低的那个算分" : "正好 4 个人时才能开局")}{team && <button type="button" className="ag-btn" disabled={!host || busy} data-testid="ag-swap" onClick={() => change({ mate: (set.mate % 3 + 1) as 1 })}>换一种分队</button>}

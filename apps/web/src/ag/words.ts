@@ -20,7 +20,7 @@ export const spaceName = (id: string) => SPACE[id]?.[0] ?? (maybe(`actions.${id}
 type Look = Pick<AgView, "bare" | "water">;
 export const spaceBrief = (id: string, v?: Look) => (dressed(v, id) ?? SPACE[id])?.[1] ?? "";
 export const spaceText = (id: string, v?: Look) => (dressed(v, id) ?? SPACE[id])?.[2] ?? maybe(`actions.${id}.description`);
-const CARD = /(?:[A-EM]\d{3}_[A-Za-z0-9]+|Major_[A-Za-z0-9_]+?\d?)(?=$|[^A-Za-z0-9_])/;
+const CARD = /(?:(?:[A-EM]|C(?:WM|FL|E|G|I|NL|PI|WA|Z))\d{3}_[A-Za-z0-9]+|Major_[A-Za-z0-9_]+?\d?)(?=$|[^A-Za-z0-9_])/;
 /** 一段内部文字里提到的那张牌。 */
 export const cardIdIn = (text: string) => { const id = CARD.exec(text)?.[0]; return id && cards[id] ? id : undefined; };
 const isCard = (text: string) => !!cardIdIn(text);

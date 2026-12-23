@@ -61,7 +61,7 @@ def card(job):
     im = Image.open(job[0]).convert("RGBA"); im = im.crop(im.getbbox()); im.thumbnail((300, 300), Image.LANCZOS); im.save(f"{OUT}/card/{job[1]}.webp", quality=80, method=4)
 def cards():
     g = lambda p: sorted(glob.glob(os.path.join(SRC, p))); base = lambda f: os.path.basename(f)[:-4]
-    jobs = [(f, base(f)) for p in ["revised/deck[A-E]/*.png", "player56/[A-D]*.png", "moor/minor/M*.png", "parents/portrait/*.png"] for f in g(p)] + [(f, "mj-" + base(f)) for f in g("moor/major/M*.png")]
+    jobs = [(f, base(f)) for p in ["revised/deck[A-E]/*.png", "player56/[A-D]*.png", "moor/minor/M*.png", "parents/portrait/*.png", "classic/*/C*.png"] for f in g(p)] + [(f, "mj-" + base(f)) for f in g("moor/major/M*.png")]
     with cf.ProcessPoolExecutor(3) as pool: list(pool.map(card, jobs, chunksize=16))
     print(len(jobs), "张卡图")
 if what in ("all", "sprites"): sprites()
