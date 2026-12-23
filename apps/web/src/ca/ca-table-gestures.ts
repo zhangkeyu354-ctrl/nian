@@ -31,7 +31,7 @@ export function useTableGestures(root:RefObject<HTMLDivElement|null>,enabled:boo
     },
     rotate(){
       play(["[data-ca-market-tile] svg","[data-ca-ghost] [data-ca-piece-face]"],
-        [{transform:"rotate(-60deg)"},{transform:"rotate(0deg)"}],165);
+        [{transform:"rotate(-60deg) scale(1)"},{transform:"rotate(6deg) scale(1.07)",offset:.72},{transform:"rotate(0deg) scale(1)"}],240);
     },
     reject(){
       play(["[data-ca-submit]"],[{transform:"translateX(0)"},{transform:"translateX(-3px)",offset:.38},

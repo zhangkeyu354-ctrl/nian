@@ -48,7 +48,7 @@ export function LandmarkSetup({tiles,player,activeSeatId,firstSeatId,seats,mine,
     !own ? "回到自己的保护地即可试拼" : !tile ? "从下方选一块额外原生地" :
       !loc ? "点虚线空格试拼，可旋转" : describeSeams(joins));
   return <div className="ca-desk ca-landmark-setup" data-ca-stage={stage} data-ca-setup="true">
-    <CaMap motion={motion} feedback={own?feedback:null} board={board} candidates={choices} tokenSpots={[]} ghost={ghost}
+    <CaMap tabletop mineHead={own} onTwist={can&&ghost?()=>{rotate(n=>(n+1)%6);onCue()}:undefined} motion={motion} feedback={own?feedback:null} board={board} candidates={choices} tokenSpots={[]} ghost={ghost}
       stage={stage} showBoard={player.seatId} onPoint={tap} focusName={name(player.seatId)}
       label={board.length + " 块地"} seamSite={ghost && keyOf(ghost)} seams={joins}
       displaySeam="preview" note={ghost ? "确认后才算拼好" : firstTip ?? "这一步不占回合"}/>
