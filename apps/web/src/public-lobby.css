@@ -1,10 +1,10 @@
 .pl-page{min-height:100dvh;color:#f6ead8;font-family:system-ui,-apple-system,"PingFang SC",sans-serif;background:radial-gradient(120% 55% at 15% -10%,#4a35238c,transparent 60%),radial-gradient(90% 50% at 110% 20%,#3b2a3a55,transparent 65%),#16120f;background-attachment:fixed;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 .pl-bar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:#1a1512d9;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 1px 0 #ffffff12}
-.pl-back,.pl-refresh{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:13px;color:#f0dcc0;text-decoration:none;cursor:pointer;background:linear-gradient(180deg,#2c2520,#352c25);border:1px solid #5d4c3e;box-shadow:inset 0 2px 4px #0007,inset 0 -1px 0 #ffffff12;transition:transform .12s}
+.pl-back,.pl-refresh{display:grid;padding:0;place-items:center;width:40px;height:40px;flex:none;border-radius:13px;color:#f0dcc0;text-decoration:none;cursor:pointer;background:linear-gradient(180deg,#2c2520,#352c25);border:1px solid #5d4c3e;box-shadow:inset 0 2px 4px #0007,inset 0 -1px 0 #ffffff12;transition:transform .12s}
 .pl-back:active,.pl-refresh:active{transform:scale(.93)}.pl-refresh:disabled{opacity:.6}
 .pl-refresh .spin{animation:pl-spin .9s linear infinite}@keyframes pl-spin{to{transform:rotate(360deg)}}
 .hall-with-nav{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
-.hall-tabs{position:fixed;z-index:40;inset:auto 0 0;display:flex;justify-content:center;padding:0 0 env(safe-area-inset-bottom);background:#1a1512f0;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid #ffffff12;box-shadow:0 -8px 20px #0006}
+.hall-tabs{position:fixed;z-index:40;inset:auto 0 0;display:flex;justify-content:center;padding:0 0 env(safe-area-inset-bottom);background:#1a1512;border-top:1px solid #ffffff12;box-shadow:0 -8px 20px #0006}
 .hall-tabs button{flex:1;max-width:240px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:#b6a693;font:inherit;font-size:11px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .2s}
 .hall-tabs button.on{color:#f2c57a;font-weight:700}
 .hall-tab-ico{position:relative;display:grid;place-items:center;width:44px;height:26px;border-radius:13px;font-style:normal;transition:background .2s,transform .15s}

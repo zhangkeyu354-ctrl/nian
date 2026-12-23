@@ -1,0 +1,98 @@
+// 大厅操作检查（2026-12-23，Claude）：npm run verify:hall
+// 先 build 并启动服务器，HALL_URL 指向它（默认 http://127.0.0.1:3400）。
+// 手机竖屏逐项走：详情卡下拉关闭、返回键只关卡片、筛选和位置保留、公告分条、「我的」页开关和记录、反光不循环。
+import { chromium, type Page } from "playwright";
+import { mkdirSync } from "node:fs";
+
+const base = process.env.HALL_URL ?? "http://127.0.0.1:3400", out = "docs/lobby-check";
+mkdirSync(out, { recursive: true });
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+const fails: string[] = [];
+const ok = (name: string, pass: boolean, got?: unknown) => { console.log(`${pass ? "✓" : "✗"} ${name}${pass ? "" : "：" + JSON.stringify(got)}`); if (!pass) fails.push(name); };
+const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
+const phone = async () => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const page = await c.newPage();
+  page.on("pageerror", e => ok("页面没有报错", false, e.message));
+  await page.goto(base + "/"); await page.waitForSelector(".cart"); await wait(700);
+  return page;
+};
+const y = (p: Page) => p.evaluate(() => Math.round(window.scrollY));
+const swipe = async (p: Page, from: number, to: number) => {
+  const s = await p.context().newCDPSession(p), step = Math.sign(to - from) * 30;
+  await s.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 195, y: from }] });
+  for (let at = from + step; step > 0 ? at < to : at > to; at += step) { await s.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y: at }] }); await wait(16); }
+  await s.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+};
+const sheet = (p: Page) => p.locator(".hall-sheet").count();
+
+try {
+  await Promise.all([
+    (async () => {
+      const p = await phone();
+      await p.locator(".cart").nth(1).click(); await wait(400);
+      const top = (await p.locator(".hall-sheet").boundingBox())!.y;
+      await swipe(p, top + 80, top + 130); await wait(500);
+      ok("拉一点点会弹回去", await sheet(p) === 1);
+      await swipe(p, top + 80, top + 400); await wait(600);
+      ok("往下拉能关掉详情卡", await sheet(p) === 0);
+      ok("拉完底下的页面没跟着滚", await y(p) === 0, await y(p));
+      await p.locator(".cart").nth(2).click(); await wait(400);
+      await p.goBack(); await wait(500);
+      ok("返回键只关卡片", await sheet(p) === 0 && new URL(p.url()).pathname + new URL(p.url()).search === "/", p.url());
+      await p.locator(".cart").nth(2).click(); await wait(400);
+      await p.mouse.click(195, 20); await wait(600);
+      ok("点空白处也能关，不留多余的返回", await sheet(p) === 0 && await p.evaluate(() => !history.state?.hallSheet));
+    })(),
+    (async () => {
+      const p = await phone();
+      await p.click('[data-testid="hall-players-5"]');
+      await p.evaluate(() => window.scrollTo(0, 1500)); await wait(300);
+      await p.click(".hall-tabs button:nth-child(3)"); await wait(500);
+      ok("切到「我的」从顶上看起", await y(p) === 0, await y(p));
+      await p.click(".hall-tabs button:nth-child(1)"); await wait(500);
+      const kept = async (n: string) => ok(n, Math.abs(await y(p) - 1500) < 5 && await p.locator(".hall2-people .on").count() === 1, await y(p));
+      await kept("切页签回来，筛选和位置还在");
+      await p.locator('.hall2-grid [data-testid="cart-nm"]').count();
+      const inView = await p.locator(".hall2-grid .cart").evaluateAll(xs => xs.findIndex(x => { const r = x.getBoundingClientRect(); return r.top > 100 && r.bottom < 700; }));
+      await p.locator(".hall2-grid .cart").nth(inView).click(); await wait(400);
+      await p.click(".hall-primary"); await wait(2500);
+      ok("进了游戏", /game=|party=|online/.test(p.url()), p.url());
+      await p.goBack(); await wait(1500);
+      if (!await sheet(p)) await p.goBack().then(() => wait(800), () => {});
+      await kept("从游戏返回，筛选和位置还在");
+      if (await sheet(p)) { await p.goBack(); await wait(500); }
+      ok("返回后再按一次关掉卡片", await sheet(p) === 0 && await p.locator('[data-testid="hall2"]').count() === 1, p.url());
+      await kept("关掉卡片后位置不变");
+    })(),
+    (async () => {
+      const p = await phone();
+      await wait(3500);
+      const loops = await p.evaluate(() => document.getAnimations().filter(a => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity).length);
+      ok("首页没有一直循环的动画", loops === 0, loops);
+      await p.click('[data-testid="hall-notices"]'); await wait(300);
+      ok("公告分条换行", await p.evaluate(() => getComputedStyle(document.querySelector(".hall-updates-list article p:last-child")!).whiteSpace.includes("pre-line")));
+      await p.screenshot({ path: `${out}/hall-notices.png` });
+      await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => (d as HTMLDialogElement).close()));
+      await p.evaluate(() => { localStorage.setItem("hall:plays", JSON.stringify({ total: 23, games: { un: 12, fl: 6, avalon: 5 }, seen: [] })); localStorage.setItem("hall:favs", '["un","avalon"]'); localStorage.setItem("hall:recent", '["un","fl","avalon"]'); localStorage.setItem("party-name", "小年"); });
+      await p.goto(base + "/?view=me"); await wait(900);
+      await p.screenshot({ path: `${out}/me.png`, fullPage: true });
+      ok("我的页显示玩过的记录", /23/.test(await p.locator('[data-testid="me-stats"]').innerText()));
+      await p.click('[data-testid="me-sound"]');
+      ok("声音开关能关", await p.evaluate(() => localStorage.getItem("feel:sound")) === "off");
+      await p.reload(); await wait(700);
+      const level = () => p.evaluate(async () => {
+        const c = new AudioContext(), o = c.createOscillator(), g = c.createGain();
+        o.connect(g); const back = g.connect(c.destination); o.start(); o.stop(c.currentTime + .1);
+        return { off: document.querySelector('[data-testid="me-sound"]')!.getAttribute("aria-checked"), returned: back === c.destination, patched: !/native code/.test(AudioNode.prototype.connect.toString()) };
+      });
+      const off = await level();
+      ok("关着时游戏音效被接走，不报错", off.off === "false" && off.returned && off.patched, off);
+      await p.click('[data-testid="me-sound"]'); await p.reload(); await wait(700);
+      ok("重新打开后完全不介入", !(await level()).patched);
+      ok("没有横向溢出", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    })(),
+  ]);
+} finally { await browser.close(); }
+if (fails.length) { console.log(`\n${fails.length} 项没过`); process.exit(1); }
+console.log("\n大厅操作检查全部通过");

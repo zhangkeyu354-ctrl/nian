@@ -220,20 +220,18 @@ body:has(.hall2)::before { content: ""; position: fixed; inset: 0; pointer-event
     linear-gradient(170deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.06) 22%, transparent 40%),
     linear-gradient(0deg, rgba(0,0,0,.32), transparent 38%);
 }
-/* 淡淡的反光，隔一阵子扫过一次，各张错开 */
-.cart-art::before {
+/* 淡淡的反光：只有最前面几张，进页面时扫过一次。以前 56 张一直循环，费电 */
+.cart.shine .cart-art::before {
   content: ""; position: absolute; z-index: 2; top: -20%; bottom: -20%; left: -60%; width: 40%; pointer-events: none;
   background: linear-gradient(100deg, transparent, rgba(255,250,235,.20) 45%, rgba(255,250,235,.32) 50%, rgba(255,250,235,.20) 55%, transparent);
   transform: skewX(-18deg) translateX(0);
-  animation: cart-sheen 9s ease-in-out infinite;
-  animation-delay: calc(1.2s + var(--i, 0) * .55s);
+  animation: cart-sheen 1.3s ease-in-out calc(.5s + var(--i, 0) * .12s) 1 both;
   opacity: 0;
 }
 @keyframes cart-sheen {
   0% { transform: skewX(-18deg) translateX(0); opacity: 0; }
-  4% { opacity: 1; }
-  14% { transform: skewX(-18deg) translateX(420%); opacity: 1; }
-  15%, 100% { transform: skewX(-18deg) translateX(420%); opacity: 0; }
+  25%, 80% { opacity: 1; }
+  100% { transform: skewX(-18deg) translateX(420%); opacity: 0; }
 }
 .cart-new { z-index: 3; }
 .cart-label b { text-shadow: 0 1px 0 rgba(0,0,0,.6); }
@@ -259,7 +257,7 @@ body:has(.hall2)::before { content: ""; position: fixed; inset: 0; pointer-event
 @media (prefers-reduced-motion: reduce) { .cart-art::before, .hall-primary::after { animation: none; display: none; } }
 
 /* ===== 品牌：再来一局 ===== */
-@font-face { font-family: "Hall Title"; src: url("/assets/brand/title.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Hall Title"; src: url("/assets/brand/title-v2.woff2") format("woff2"); font-display: swap; }
 .hall2-brand { gap: 8px; font-family: "Hall Title", "PingFang SC", sans-serif; font-weight: 400; font-size: 25px; letter-spacing: 2px; color: #f6e7c9; }
 .hall2-logo { width: 34px; height: 34px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); animation: logo-in .6s cubic-bezier(.2,1.4,.4,1) both; }
 @keyframes logo-in { from { transform: rotate(-30deg) scale(.6); opacity: 0; } }
@@ -267,7 +265,7 @@ body:has(.hall2)::before { content: ""; position: fixed; inset: 0; pointer-event
 .cart-label b { font-size: 17px; letter-spacing: 1px; }
 .hall-sheet h2 { font-size: 30px; letter-spacing: 2px; }
 .hall-sheet h2 small { font-family: "PingFang SC", system-ui, sans-serif; }
-.hall2-sec h3 { font-size: 15px; letter-spacing: 3px; }
+.hall2-sec h3 { font-size: 18px; letter-spacing: 2px; color: #cdbfa8; }
 .hall-primary { font-family: "Hall Title", "PingFang SC", sans-serif; font-weight: 400; font-size: 21px; }
 .hall2-sec h3 span { font-family: "PingFang SC", system-ui, sans-serif; font-size: 13px; letter-spacing: 0; }
 .cart-art > img.hall-cover-img, .hall-sheet-art > img.hall-cover-img, .cart-art.fill > img.hall-cover-img, .hall-sheet-art.fill > img.hall-cover-img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; max-height: none; object-fit: cover; }
@@ -408,6 +406,26 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .me-name-form input:focus { outline: none; border-color: #f6c35a; }
 .me-name-form button { flex: none; height: 42px; padding: 0 16px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #f9cd6c, #e9a531); color: #2a1d05; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 #9c6a1a; }
 .me-name-form button:disabled { opacity: .5; }
+.me-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.me-stats > * { display: grid; align-content: center; justify-items: center; gap: 4px; min-width: 0; min-height: 76px; padding: 10px 6px; border: 0; border-radius: 16px; background: linear-gradient(180deg, #2b241e, #211b17); box-shadow: inset 0 0 0 1px #ffffff12, 0 3px 0 #0d0a08; color: inherit; font: inherit; }
+.me-stats button { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.me-stats button:active { transform: translateY(2px); box-shadow: inset 0 0 0 1px #ffffff12, 0 1px 0 #0d0a08; }
+.me-stats b { max-width: 100%; font-size: 22px; line-height: 1.2; color: #f2c57a; font-variant-numeric: tabular-nums; }
+.me-stats button b { font-size: 16px; }
+.me-stats small { font-size: 12px; color: #b6a693; }
+.me-list { overflow: hidden; border-radius: 18px; background: linear-gradient(180deg, #2b241e, #211b17); box-shadow: inset 0 0 0 1px #ffffff12, 0 4px 0 #0d0a08; }
+.me-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; border-top: 1px solid #ffffff10; border-radius: 0; background: none; color: #efe3cd; font: inherit; font-size: 15px; text-align: left; cursor: pointer; transition: background .15s; }
+.me-row:first-child { border-top: 0; }
+.me-row:active { background: #ffffff0d; }
+.me-row:focus-visible { outline: 2px solid #f4c678; outline-offset: -3px; }
+.me-row > span { flex: 1; min-width: 0; }
+.me-row small { display: block; margin-top: 2px; font-size: 12px; color: #a99f90; }
+.me-row em { font-style: normal; font-size: 20px; color: #a99f90; }
+.me-unread { padding: 2px 8px; border-radius: 99px; background: #d9492f; color: #fff; font-size: 11px; }
+.me-switch { flex: none; position: relative; width: 48px; height: 28px; border-radius: 99px; background: #463c33; box-shadow: inset 0 1px 3px #0009; transition: background .2s; }
+.me-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0008; transition: transform .22s cubic-bezier(.3,1.5,.5,1); }
+.me-row[aria-checked="true"] .me-switch { background: #5a9b6b; }
+.me-row[aria-checked="true"] .me-switch::after { transform: translateX(20px); }
 .me-empty { margin: 0; padding: 22px 18px; border-radius: 16px; border: 1px dashed #ffffff26; color: #b6a693; font-size: 14px; line-height: 1.7; text-align: center; }
 .cart-new ~ .cart-beta { left: auto; right: 8px; } /* 同时是「新」和 Beta 时分到两角，不叠在一起 */
 /* 「更新」角标：位置、字号和「新」一样，换成青绿色，一眼能分开（2026-12-11） */
@@ -547,3 +565,23 @@ body:has(.hall-room-help[open]) { overflow: hidden; }
   }
   .hall-room-help-head > h2 { font-size: 20px; }
 }
+
+/* ===== 操作手感（2026-12-23） ===== */
+/* 回到上次的位置时卡片直接在，不再逐张入场 */
+.hall2.restored .cart { animation: none; }
+/* 详情卡跟手下拉：打开时底下的页面不跟着滚；拖着关掉的不再重播收起动画 */
+@media (pointer: coarse) { html:has(.hall-sheet-bg) { overflow: hidden; overscroll-behavior: none; } }
+.hall-sheet { overscroll-behavior: contain; }
+.hall-grab { touch-action: none; }
+.hall-sheet-bg.out .hall-sheet[data-dragged] { animation: none; }
+/* 收藏：星星弹一下 */
+.hall-fav.on span { display: inline-block; animation: fav-pop .36s cubic-bezier(.3,1.7,.5,1); }
+@keyframes fav-pop { 0% { transform: scale(.4) rotate(-40deg); } }
+/* 切页签：内容从那一侧滑进来，图标弹一下 */
+.hall-view.from-right { animation: view-right .24s cubic-bezier(.2,.8,.3,1); }
+.hall-view.from-left { animation: view-left .24s cubic-bezier(.2,.8,.3,1); }
+@keyframes view-right { from { transform: translateX(26px); opacity: 0; } }
+@keyframes view-left { from { transform: translateX(-26px); opacity: 0; } }
+.hall-tabs button.on .hall-tab-ico { animation: tab-pop .34s cubic-bezier(.3,1.6,.5,1); }
+@keyframes tab-pop { 0% { transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .hall-view, .hall-tabs button.on .hall-tab-ico, .hall-fav.on span { animation: none !important; } .me-switch::after { transition: none; } }

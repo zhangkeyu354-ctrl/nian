@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-23-hall-feel", date: "2026-12-23", game: "大厅", title: "大厅更顺手，「我的」页更有用", text: "· 游戏详情卡可以往下拉关掉；按手机返回键只关卡片，不会离开大厅\n· 选好的人数、分类和翻到的位置会记住，切页或从游戏里回来都还在\n· 「我的」页能看到玩过几局、玩过几款、最常玩哪款（从这次更新开始记，只存在你自己的手机上）\n· 「我的」页新增游戏声音总开关，关掉后好友语音照常听得到；加群、反馈、公告也能从这里进\n· 切换页面有了滑动效果，封面不再一直闪光，手机更省电\n· 游戏名统一成一种字体，公告按条分行" },
+  { id: "2026-12-23-hall-feel-dev", dev: true, date: "2026-12-23", game: "大厅", title: "大厅操作、「我的」页和动效（Claude，站长要求）", text: "详情卡打开时 pushState 一格 hallSheet，返回键由 useGameSheet 处理；下拉手势抽成 feel/sheet-drag.ts 与派对房共用。筛选和位置存 sessionStorage 的 hall:view，2 小时有效。游玩记录在 play-log.ts，只存本机：房间按结算记，单独开的游戏房待满 2 分钟记一局、同一房号只记一次。声音总开关 feel/site-sound.ts 只在关着时改写 AudioNode.connect 和媒体播放，接了麦克风流的 AudioContext 不受影响。标题字体重取子集为 title-v2.woff2，上新游戏缺字时 hall-title-font 测试会报，重跑 scripts/hall-title/font.py。新增 npm run verify:hall。说明见 docs/hall/大厅操作与我的页.md。" },
   { id: "2026-12-23-entry-button", date: "2026-12-23", game: "开房间", title: "文字房的按钮看得见了", text: "修复开房间和点邀请链接进文字房时，「创建文字房」「加入文字房」按钮变成一块黑、看不见字的问题" },
   { id: "2026-12-23-entry-button-dev", dev: true, date: "2026-12-23", game: "开房间", title: "文字房入口按钮黑底黑字（Claude）", text: "party.css 的通用按钮样式和 party-entry.css 的入口按钮优先级相同、排在后面，把底色和字色都盖掉了。入口按钮改用 section.party-entry-gate 提高优先级。verify:lobby 新增创建、加入两处按钮的文字对比度检查。" },
   { id: "2026-12-23-ma-stage", date: "2026-12-23", game: "魔法运动员", title: "魔法运动员搬进立体赛场", text: "· 赛道立起来了：镜头跟着选手跑，摔倒、撞飞、冲线都看得清清楚楚\n· 骰子按住往上一甩就掷出去；选秀和派选手也能往上甩\n· 整局一屏看全，自己的技能一直在下面，不用上下滑\n· 颁奖、总冠军和最终成绩重新做了，能看到每场谁跑的、得几分\n· 想看原来的平面赛道，在「菜单」里切换" },
