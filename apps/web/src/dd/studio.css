@@ -341,8 +341,8 @@
 .dd-mate .dd-pen {
   position: absolute;
   right: 0;
-  top: 0;
-  height: 32px;
+  top: 5px;
+  height: 27px;
   transform-origin: 50% 0;
   animation: dd-write 0.7s calc(var(--i) * -0.23s) ease-in-out infinite alternate;
 }
@@ -763,7 +763,8 @@
 .dd-pens {
   display: flex;
   justify-content: space-between;
-  height: 62px;
+  flex: none;
+  height: 70px;
   padding: 0 8px;
   overflow: hidden;
   border-radius: 16px;
@@ -778,9 +779,9 @@
 .dd-penbtn .dd-pen {
   position: absolute;
   left: 50%;
-  top: 10px;
-  width: 30px;
-  margin-left: -15px;
+  top: 8px;
+  width: 34px;
+  margin-left: -17px;
   transition: transform 0.18s cubic-bezier(0.2, 1.5, 0.4, 1), filter 0.18s;
   transform: translateY(10px);
   filter: drop-shadow(0 3px 3px rgba(50, 25, 0, 0.45));
@@ -1162,6 +1163,7 @@
 }
 .dd-easel > span {
   display: inline-block;
+  white-space: nowrap;
   margin-top: 8px;
   padding: 3px 12px;
   border-radius: 10px;
@@ -1170,6 +1172,7 @@
   font-weight: 700;
 }
 .dd-easel small {
+  white-space: nowrap;
   margin-left: 6px;
   font-size: 12px;
   font-weight: 500;
@@ -1459,6 +1462,10 @@
   font-family: var(--hand);
   font-weight: normal;
   font-size: 25px;
+}
+.dd-vote .dd-twin .dd-btn {
+  padding-inline: 6px;
+  white-space: nowrap;
 }
 .dd-btn.yes {
   background: #1c8a5b;
@@ -2084,7 +2091,17 @@
     display: none;
   }
   .dd-pens {
-    height: 52px;
+    height: 56px;
+  }
+  .dd-watch {
+    min-height: 100px;
+    padding: 0 16px 12px;
+  }
+  .dd-watch .dd-bigdie {
+    --die: 72px;
+  }
+  .dd-easel {
+    width: min(100%, calc(20 * var(--app-vh, 1dvh)));
   }
   .dd-roll-btn {
     min-height: 124px;
@@ -2116,6 +2133,16 @@
   }
   .dd-word b {
     font-size: 36px;
+  }
+  .dd-easel {
+    width: min(100%, calc(27 * var(--app-vh, 1dvh)), 330px);
+  }
+  .dd-easels {
+    gap: 26px 20px;
+  }
+  .dd-all.n4 {
+    grid-template-columns: repeat(2, minmax(0, calc(27 * var(--app-vh, 1dvh))));
+    justify-content: center;
   }
   .dd-all.n3,
   .dd-all.n5,

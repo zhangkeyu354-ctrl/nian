@@ -449,7 +449,7 @@ function WaitStage({ v, room }: { v: DDView; room: Room }) {
           );
         })}
       </div>
-      {v.die !== null ? <DieWatch v={v} /> : <p className="dd-hint">你看不到题目，也看不到画。骰子停下就开始翻画</p>}
+      {v.die !== null ? <DieWatch v={v} /> : <p className="dd-hint">骰子掷出停止，就轮到你看画猜词</p>}
     </section>
   );
 }
@@ -986,6 +986,8 @@ function Menu({ room, open, onClose }: { room: Room; open: boolean; onClose: () 
   );
 }
 
+const LATE_VOTE = "没有需要判定的答案";
+
 export function Game({ room, v: raw }: { room: Room; v: DDView }) {
   const { view: v, beat } = useStaged(raw);
   const [menu, setMenu] = useState(false);
@@ -1003,6 +1005,8 @@ export function Game({ room, v: raw }: { room: Room; v: DDView }) {
   const kb = useKeyboard();
   useEffect(() => {
     if (!room.error) return;
+    // 自己点的同时别人已经判完了：不算出错，不提示
+    if (room.error === LATE_VOTE) return room.setError("");
     const t = setTimeout(() => room.setError(""), 3500);
     return () => clearTimeout(t);
   }, [room.error]);
@@ -1047,7 +1051,7 @@ export function Game({ room, v: raw }: { room: Room; v: DDView }) {
       )}
       <RoundWipe v={v} />
       {!room.online && <div className="dd-offline">连接断开，正在重连…</div>}
-      {room.error && (
+      {room.error && room.error !== LATE_VOTE && (
         <div className="dd-errbar" onClick={() => room.setError("")}>
           {room.error}
         </div>
