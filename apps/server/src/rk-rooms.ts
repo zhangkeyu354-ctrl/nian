@@ -376,7 +376,9 @@ export class RKRoom {
       return false;
     }
     if (this.botDue?.version !== this.file.version) {
-      this.botDue = { version: this.file.version, time: now + 1200 + randomInt(1101) };
+      // 上一手刚出了一堆牌时多等一会儿，让大家看完它们落桌
+      const last = s.lastAction?.type === "COMMIT" ? 500 + Math.min(12, s.lastAction.count) * 95 : 0;
+      this.botDue = { version: this.file.version, time: now + 1200 + last + randomInt(1101) };
       return false;
     }
     if (now < this.botDue.time) return false;

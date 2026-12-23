@@ -108,7 +108,7 @@ async function stop() {
     });
   }
 }
-const browser = await chromium.launch(),
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROME }),
   errors: string[] = [],
   checks: unknown[] = [],
   shots: unknown[] = [];
@@ -177,7 +177,7 @@ async function shot(p: Page, name: string) {
       );
     }).length,
   }));
-  if (audit.clippedSeats || audit.clippedDraw) {
+  if (audit.clippedSeats || audit.clippedDraw || audit.names.length) {
     writeFileSync(
       `${out}/failure-${name}.json`,
       JSON.stringify(audit, null, 2),
@@ -209,7 +209,8 @@ async function place(p: Page, ids: string[], meld?: string) {
   if (meld)
     await p
       .getByTestId("rk-meld-" + meld)
-      .locator(".rk-meld-number")
+      .locator(".rk-hit")
+      .first()
       .click();
   else await p.getByTestId("rk-quick-new").click();
   await p.waitForFunction(
@@ -303,6 +304,8 @@ try {
   for (const count of process.env.RK_XP_SHOTS_ONLY === "1" ? [] : [5, 6]) {
     const active = pages.slice(0, count);
     const host = active[0];
+    await host.goto(base + "/");
+    await host.evaluate(() => localStorage.removeItem("resume:last")); // 主动离开旧房间，不触发回房保护
     await host.goto(base + "/?game=rk");
     await host.getByLabel("你的昵称", { exact: true }).fill(names[0]);
     await host.getByTestId("rk-create").click();
