@@ -34,6 +34,7 @@ import {
   type Chunk,
   type Action,
 } from "../../../packages/drawing-party/src/index.ts";
+import { FINAL_MS } from "../../../packages/drawing-party/src/show.ts";
 interface Seat {
   id: string;
   name: string;
@@ -76,6 +77,8 @@ export class DrawingRoom {
   file: Saved;
   writers = new Map<string, string>();
   connections = new Map<string, Set<string>>();
+  /** 传情画意结算演到什么时候；派对房等它演完再弹总结算 */
+  showUntil = 0;
   constructor(
     public directory: string,
     file: Saved,
@@ -226,6 +229,7 @@ export class DrawingRoom {
         a as Action,
         now,
       );
+      if (this.file.mode === "tp" && this.file.game.phase === "RESULT") this.showUntil = now + FINAL_MS;
     } else if (a.type === "COUNT") {
       if (
         !Number.isInteger(a.count) ||
@@ -338,6 +342,9 @@ export class DrawingRoom {
       req.scope !== this.scope()
     )
       throw Error("不能修改当前画作");
+    // 网络不好时同一次撤销会重发，带了编号就只算一次
+    const key = typeof req.op === "string" && req.op.length <= 100 ? p.id + ":" + req.op : "";
+    if (key && this.file.receipts.includes(key)) return;
     const d = copyDrawing(g.drawings[t.id] ?? emptyDrawing(g.paperAspect)); // 写时复制（存档按对象缓存 JSON）
     if (req.revision !== d.revision) throw Error("画作正在保存，请稍后重试");
     if (req.kind === "undo") d.strokes.pop();
@@ -345,6 +352,7 @@ export class DrawingRoom {
     else throw Error("无效修改");
     d.revision++;
     g.drawings[t.id] = d;
+    if (key) this.file.receipts = [...this.file.receipts, key].slice(-1000);
     this.save();
   }
 }
@@ -530,6 +538,18 @@ export function attachDrawingParty(io: Server, directory: string) {
       const g = r.file.game;
       if (!g) return { drawings: {} };
       return { drawings: drawingsFor(g, r.player(socket.data.dpToken)?.id ?? "", req.ids) };
+    });
+    // 揭晓时往画上扔贴纸：只转给同房间的人看，不存档
+    let threwAt = 0;
+    handle("dp:throw", (req) => {
+      const { r, p } = authorized(req);
+      const g = r.file.game;
+      if (g?.mode !== "tp" || !["REVEAL", "VERDICT", "VERDICT_RESULT", "AWARD", "AWARD_RESULT", "RESULT"].includes(g.phase)) throw Error("揭晓时才能扔");
+      if (!Number.isInteger(req.kind) || req.kind < 0 || req.kind > 4) throw Error("没有这种贴纸");
+      if (Date.now() - threwAt < 150) return {};
+      threwAt = Date.now();
+      io.to(channel(r)).emit("dp:throw", { from: p.id, kind: req.kind });
+      return {};
     });
     handle("dp:stroke", (req) => {
       const { r, p } = authorized(req);

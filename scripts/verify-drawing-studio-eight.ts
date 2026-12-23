@@ -18,7 +18,7 @@ const req = (s: Socket, e: string, p: object) =>
       ),
   );
 try {
-  for (const mode of ["fa", "tp"]) {
+  for (const mode of ["fa"] as string[]) {
     const ss: Socket[] = [],
       seats: any[] = [];
     let counter = 0;

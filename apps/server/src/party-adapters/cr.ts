@@ -31,7 +31,7 @@ export function coffeeParty(store: CrRooms): PartyAdapter {
     },
     result(code) {
       const room = store.get(code);
-      if (!room || room.phase !== "finished") return null;
+      if (!room || room.phase !== "finished" || room.now() < room.showUntil) return null;
       const winners = new Set(room.winnerSeats());
       const count = room.playerCount;
       const seats = Array.from({ length: count }, (_, i) => i);
