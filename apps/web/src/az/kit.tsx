@@ -117,7 +117,15 @@ export function useDrag(drop: (target: string | null) => void) {
   };
   return { grab, over };
 }
-export function Hint({ children, tone }: { children: React.ReactNode; tone?: "warn" | "go" }) { return <div className={"az-hint" + (tone ? " " + tone : "")} role="status">{children}</div>; }
+/** 提示行的位置高度固定，字多按钮多也不推动牌桌；放不下时整条浮起来盖在旁边 */
+export function Hint({ children, tone }: { children: React.ReactNode; tone?: "warn" | "go" }) {
+  const slot = useRef<HTMLDivElement>(null), line = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = line.current!, fit = () => { el.classList.remove("over"); el.classList.toggle("over", el.offsetHeight > slot.current!.clientHeight + 1); };
+    fit(); const o = new ResizeObserver(fit); o.observe(slot.current!); return () => o.disconnect();
+  });
+  return <div className={"az-hint" + (tone ? " " + tone : "")} role="status" ref={slot}><div className="az-hint-in" ref={line}>{children}</div></div>;
+}
 export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   return <div className="az-sheet-bg" onClick={onClose}><section className={"az-sheet" + (wide ? " wide" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>

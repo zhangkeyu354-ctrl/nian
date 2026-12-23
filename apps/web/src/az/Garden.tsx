@@ -96,7 +96,7 @@ function Cards({ v, seat, names, can, trade }: { v: GardenView; seat: number; na
 
 type Hold = { h: number; exp: boolean };
 function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<GardenView>) {
-  const [ref, box] = useBox<HTMLDivElement>(), [area, field] = useBox<HTMLDivElement>(), p = v.players[seat];
+  const [ref, box] = useBox<HTMLDivElement>(), [area, field] = useBox<HTMLDivElement>(), [plot, land] = useBox<HTMLDivElement>(), p = v.players[seat];
   const [pick, setPick] = useState<{ h: number; at: Record<number, number> } | null>(null), [hold, setHold] = useState<Hold | null>(null), [cell, setCell] = useState<string | null>(null), [slot, setSlot] = useState<{ i: number; rot: number } | null>(null), [own, setOwn] = useState<{ tiles: number[]; exps: number[] } | null>(null), [mode, setMode] = useState<"" | "blank" | "pass">(""), [sheet, setSheet] = useState<"" | "info" | "cards">("");
   const clear = () => { setPick(null); setHold(null); setCell(null); setSlot(null); setOwn(null); setMode(""); }; useEffect(clear, [v.stage, can]);
   const act = (a: GardenAction) => { play(a); clear(); };
@@ -113,8 +113,8 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<Garde
     setPick(null); setMode(""); setCell(null); setSlot(null); if (hold?.h === h && hold.exp === exp) return setHold(null);
     setHold({ h, exp }); const free = payPlans(p, h, exp).length; if (!free) say(`放${NAME(h)}要交 ${gVal(h)} 块同色或同图案的砖，还不够`);
   };
-  const side = box.w > box.h * 1.12, big = Math.min(box.w, box.h) > 600, bw = side ? Math.min(box.w * .55, 900) : box.w, cnt = p.tiles.length + p.exps.length, ss = Math.min(big ? 56 : side ? 42 : 35, Math.max(27, (bw - 70) / Math.max(1, cnt) - 4)), rowsS = cnt * (ss + 4) > bw - 70 ? 2 : 1, full = !!slots || p.plates.filter(Boolean).length > 1;
-  const mh = side ? box.h - 160 - rowsS * ss * 1.25 : box.h * (full ? .47 : .40), n = v.display.length || 1;
+  const side = box.w > box.h * 1.12, big = Math.min(box.w, box.h) > 600, bw = side ? Math.min(box.w * .55, 900) : box.w, cnt = p.tiles.length + p.exps.length, ss = Math.min(big ? 56 : side ? 42 : 35, Math.max(27, (bw - 70) / Math.max(1, cnt) - 4)), full = p.plates.filter(Boolean).length > 1;
+  const yard = side ? box.h - 160 : box.h * (full ? .47 : .40) + 53, n = v.display.length || 1;
   let u = big ? 104 : side ? 74 : 60; for (; u > 20; u -= .5) { const cols = Math.min(n, Math.floor((field.w + 8) / (u * 2.8 + 8))); if (cols && Math.ceil(n / cols) * (u * 2.4 + 12) <= field.h) break; }
   const ownPay: GPay | null = own && hold ? { ...own, jokers: Math.max(0, gVal(hold.h) - 1 - own.tiles.length - own.exps.length) } : null, ownWhy = ownPay ? payBlock(hold!.h, ownPay) ?? (ownPay.jokers > p.jokers ? `还差 ${ownPay.jokers - p.jokers} 块` : null) : null;
   const small = (hs: number[], jk = 0) => <span className="az-pays">{hs.map((h, i) => <Tile key={i} t={garTile(h)} />)}{range(jk).map(i => <Joker key={"j" + i} />)}</span>;
@@ -132,8 +132,9 @@ function Main({ v, seat, names, can, play, idle, dealing, say }: MainProps<Garde
     <div className="az-field" ref={area}>{field.w > 0 && <div className={"az-trays" + (dealing ? " deal" : "")}>{!v.display.length && <p className="az-none">桌上的砖都拿完了，还能接着放砖</p>}{v.display.map((d, i) => <Tray key={i + "-" + (d.up ? d.id : v.round + "-" + v.stackLeft * (i ? 0 : 1))} d={d as Display} i={i} u={u} can={can} state={glow} onPick={(h, at) => { lift(); setHold(null); setCell(null); setSlot(null); setOwn(null); setMode(""); setPick({ h, at: { ...(pick?.at ?? {}), [h]: at } }); }} />)}</div>}</div>
     <div className="az-low"><Hint tone={tone}>{hint}</Hint><div className={"az-me az-gar-me" + (can ? " live" : "")} style={{ width: side ? bw : "100%" }}>
       <div className="az-pav-head"><div data-k="score"><b>{p.score}</b><small>分</small></div><Wheel v={v} /><span className="az-gbtn">{can && p.score >= 6 && v.supplyLeft > 0 && p.plates.some(x => !x) && <button type="button" className="az-info" aria-pressed={mode === "blank"} onClick={() => { const on = mode === "blank"; clear(); setMode(on ? "" : "blank"); }}>买空地</button>}{v.config.cards && <button type="button" className="az-info" onClick={() => setSheet("cards")}>奖励牌{p.cards.length ? ` ${p.cards.length}` : ""}</button>}<button type="button" className="az-info" onClick={() => setSheet("info")}>计分</button></span></div>
-      <div className="az-mapw" style={{ height: side ? undefined : mh }}><Map p={p} w={bw - 20} h={mh} max={big ? 112 : side ? 78 : 58} hot={hot} onCell={k => { setCell(k); setOwn(null); }} ghost={ghost} slots={slots} attempt={slot?.i} onSlot={i => mode === "blank" ? act({ t: "blank", slot: i }) : turnPlate(i)} /></div>
-      <Store p={p} size={ss} sel={hold} marks={own ?? undefined} onPick={store} off={!can} /></div></div>
+      {/* 花园和仓库合占一块固定高度：仓库多一排砖、选中扩张板时只有花园自己缩放，桌子和板都不动 */}
+      <div className="az-yard" style={{ height: box.h ? yard : undefined }}><div className="az-mapw" ref={plot}><Map p={p} w={bw - 20} h={land.h - 4} max={big ? 112 : side ? 78 : 58} hot={hot} onCell={k => { setCell(k); setOwn(null); }} ghost={ghost} slots={slots} attempt={slot?.i} onSlot={i => mode === "blank" ? act({ t: "blank", slot: i }) : turnPlate(i)} /></div>
+      <Store p={p} size={ss} sel={hold} marks={own ?? undefined} onPick={store} off={!can} /></div></div></div>
     {sheet === "info" && <Sheet title="计分" onClose={() => setSheet("")}><Info v={v} seat={seat} /></Sheet>}{sheet === "cards" && <Sheet title="奖励牌" onClose={() => setSheet("")}><Cards v={v} seat={seat} names={names} can={can} trade={c => { setSheet(""); act({ t: "trade", cards: c }); }} /></Sheet>}</div>;
 }
 function art(v: GardenView, seat: number): Art {
