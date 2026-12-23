@@ -85,3 +85,24 @@ export function unSound(s: UNSound) {
     void p.play().catch(() => synth(s));
   } catch { synth(s); }
 }
+
+/** 随局面变化的音：stack 罚牌越叠越高；finish 名次越前越亮；whoosh 翻转 */
+export function unPitch(kind: "stack" | "finish" | "whoosh", level: number) {
+  if (!soundOn()) return;
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.005, up = (n: number) => 2 ** (n / 12);
+  if (kind === "stack") {
+    swish(c, t, 0.12, 0.5, 700 + level * 120);
+    tone(c, 95, t, 0.3, 0.34, "sine", 48);
+    tone(c, 220 * up(level), t + 0.04, 0.2, 0.12, "sawtooth", 330 * up(level));
+    if (level >= 8) tone(c, 330 * up(level), t + 0.14, 0.26, 0.09, "square", 440 * up(level));
+  } else if (kind === "finish") {
+    [0, 4, 7, 12, 16].forEach((n, i) => tone(c, 392 * up(level + n), t + i * 0.08, 0.36, 0.11, "triangle"));
+    [0, 7, 12].forEach((n) => tone(c, 392 * up(level + n), t + 0.44, 0.7, 0.07, "sine"));
+  } else {
+    swish(c, t, 0.5, 0.45, 500);
+    tone(c, 520, t, 0.5, 0.12, "sine", 90);
+    tone(c, 110, t + 0.32, 0.5, 0.2, "triangle", 165);
+  }
+}

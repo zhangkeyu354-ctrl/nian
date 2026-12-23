@@ -57,6 +57,11 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
    await H.p.getByRole("button",{name:"开始送信",exact:true}).click();
    await Promise.all([H,G].map(x=>x.p.getByTestId("ll-table").waitFor()));
   }
+  if(g==='rt'){
+   await H.p.getByTestId('rt-lobby').waitFor();await G.p.getByTestId('rt-ready').click();
+   await H.p.locator('[data-testid="rt-start"]:enabled').click();
+   await Promise.all([H,G].map(x=>x.p.locator('.rt-app[data-playing]').waitFor()));
+  }
   if(g==='scout'){
    await H.p.locator('.mc-lobby').waitFor();await G.p.getByRole('button',{name:'我准备好了'}).click();
    await H.p.getByRole('button',{name:'开始演出'}).click();

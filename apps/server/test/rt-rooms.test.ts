@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { RichRoom } from "../src/rt-rooms.ts";
+import { MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
+
+const dirs: string[] = [];
+afterEach(() => { vi.useRealTimers(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+function table(humans: number, bots: number, settings = {}) {
+  vi.useFakeTimers(); vi.setSystemTime(1_000_000); const dir = mkdtempSync(join(tmpdir(), "rt-")); dirs.push(dir);
+  const room = RichRoom.create("QRST", dir), seats = Array.from({ length: humans }, (_, i) => room.claim("玩家" + i)), P = seats.map((s) => room.me(s.token)!); room.save = () => {};
+  P.forEach((p) => room.connections.set(p.id, 1)); room.addBots(bots); const seq = P.map(() => 0), act = (i: number, a: any) => room.action(P[i]!, ++seq[i]!, room.file.gameEpoch, a);
+  P.forEach((_, i) => i && act(i, { type: "READY_LOBBY" })); act(0, { type: "SET", settings: { len: "short", ...settings } });
+  // 每个人的网页只靠改动拼出自己的画面
+  const views: State[] = []; let bytes = 0; room.onStep = (a, b) => P.forEach((_, i) => { const d = diff(viewFor(a, i), viewFor(b, i)), wire = d && JSON.parse(JSON.stringify(d)); bytes += JSON.stringify(d ?? 0).length; views[i] = patch(views[i]!, wire); });
+  act(0, { type: "START" }); P.forEach((_, i) => (views[i] = room.full(i)!.view)); return { room, P, views, act, bytes: () => bytes };
+}
+const go = (ms: number) => vi.setSystemTime(Date.now() + ms);
+/** 把局面推到底。play 决定真人怎么玩。 */
+function run(t: ReturnType<typeof table>, play: (i: number) => void, max = 60_000) {
+  let same = 0, was = -1; for (let k = 0; k < max && !t.room.file.state!.over; k++) { t.P.forEach((p, i) => { if (t.room.connections.has(p.id)) { t.room.caught(p, t.room.file.rev); play(i); } }); go(250); t.room.tick(); if (t.room.file.rev === was) same++; else same = 0; was = t.room.file.rev; if (same > 1200) throw Error("卡住：" + JSON.stringify(t.room.file.state!.pend)); }
+  return t.room.file.state!;
+}
+function human(t: ReturnType<typeof table>) {
+  return (i: number) => {
+    const { room, P } = t, s = room.file.state!, d = s.pend; if (!d || s.over || !waiting(s).includes(i)) return; const tb = room.file.table;
+    try {
+      if (d.k === "mini" && d.who.includes(i)) { if (isTable(d.game)) { if (tb && (tb.g === "pass" || tb.g === "tug" ? Math.random() < 0.3 : tableWaits(tb).includes(i))) room.mini(P[i]!, autoTable(tb, i)); } else if (Math.random() < 0.03) room.mini(P[i]!, d.game === "sealed" ? 0 : botMini[d.game]()); }
+      else room.play(P[i]!, room.file.rev, d.k === "mini" ? { a: "bet", bet: d.who[0] } : cleanAction(botAct(s, i)));
+    } catch (e) { if (!/马上开始|太快|不在你手里|已经交过|等一下|比完/.test((e as Error).message)) throw e; }
+  };
+}
+describe("大富翁联机房间", () => {
+  it("两个真人两个电脑打完短局，每个人的画面和服务器一致", () => {
+    const t = table(2, 2), s = run(t, human(t)); expect(s.over).toBe(true); t.views.forEach((v, i) => expect(v).toEqual(viewFor(s, i)));
+    expect(t.bytes() / 2 / t.room.file.rev).toBeLessThan(1500);
+  }, 60_000);
+  it("八个人、第二张地图、角色技能、两人一队", () => { const t = table(3, 5, { map: 1, roles: true, team: true }), s = run(t, human(t)); expect(s.over).toBe(true); }, 90_000);
+  it("一个人掉线、一个人一直不动，也能打完", () => { const t = table(3, 0), play = human(t); t.room.connections.delete(t.P[1]!.id); t.room.offline(t.P[1]!.id); const s = run(t, (i) => i === 0 && play(i)); expect(s.over).toBe(true); expect(t.room.snap().players[2]!.away).toBe(true); }, 90_000);
+  it("没人在线就停住，回来接着玩", () => { const t = table(1, 1); t.room.connections.clear(); t.room.offline(t.P[0]!.id); const r = t.room.file.rev; for (let i = 0; i < 400; i++) { go(250); t.room.tick(); } expect(t.room.file.rev).toBe(r); }, 30_000);
+  it("看不到别人的道具、秘密任务和随机种子", () => { const t = table(2, 0), v = t.room.full(0)!.view; expect(v.seed).toBe(0); expect(v.players[1]!.goal).toBe(""); expect(new Set(v.players[1]!.cards)).toEqual(new Set(["remote"])); expect(v.players[0]!.goal).not.toBe(""); expect(t.room.full(-1)!.view.players[0]!.goal).toBe(""); });
+  it("坏数据进不来，不是自己的回合不能走", () => {
+    const t = table(2, 0), s = t.room.file.state!, me = s.cur, bad = (x: unknown, i = me) => expect(() => t.room.play(t.P[i]!, t.room.file.rev, x)).toThrow();
+    for (const x of [null, [], { a: "roll", dice: 7 }, { a: "roll", dice: "1" }, { a: "roll", dice: NaN }, { a: "stock", co: 0, n: 1.5 }, { a: "stock", co: "__proto__", n: 1 }, { a: "card", card: "constructor" }, { a: "sell", tile: "0" }]) bad(x); bad({ a: "roll", dice: 1 }, 1 - me);
+    const before = JSON.stringify(s.players); expect(JSON.stringify(t.room.file.state!.players)).toBe(before);
+  });
+  it("交不可能的小游戏成绩会按最差算", () => {
+    const t = table(2, 0), f = t.room.file; f.state!.pend = { k: "mini", p: -1, game: "coins", who: [0, 1], seed: 1, got: {}, bets: {}, all: true }; t.P.forEach((p) => t.room.caught(p, f.rev)); t.room.tick(); go(500); t.room.mini(t.P[0]!, 9999);
+    expect((f.state!.pend as any).got[0]).toBe(0); expect(() => t.room.mini(t.P[0]!, 5)).toThrow("已经交过"); go(20_000); t.room.mini(t.P[1]!, 12); expect(f.state!.pend?.k).not.toBe("mini");
+  });
+  it("每款小游戏在联机房间里都能比完", () => {
+    for (const m of MINIS) { const t = table(2, m.all ? 1 : 0), f = t.room.file, who = m.all ? [0, 1, 2] : [0, 1]; f.state!.pend = { k: "mini", p: -1, game: m.id, who, seed: 7, got: {}, bets: {}, all: m.all, ...(m.id === "sealed" ? { prize: "car" as const } : {}) }; const play = human(t);
+      let n = 0; while (f.state!.pend?.k === "mini" && n++ < 1500) { t.P.forEach((p, i) => { t.room.caught(p, f.rev); play(i); }); go(250); t.room.tick(); } expect(n, m.name).toBeLessThan(1500); }
+  }, 60_000);
+});
