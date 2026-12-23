@@ -62,7 +62,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["ag", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -73,10 +73,10 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "word", label: "文字猜词", games: ["we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "strategy", label: "策略烧脑", games: ["ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -113,6 +113,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "ag", added: "2026-12-23", title: "农场主", en: "Agricola", min: 1, max: 6, tag: "策略 · 经营", time: "每人约 30 分钟", blurb: "夫妻俩从两间木屋起家：开荒种地、围牧场养牲口、盖房添人口，还得让全家每次收获都吃得上饭。1000 多张职业和小改良，每局摸到的都不一样。可以加上沼泽、父母、四季扩展；一个人能玩单人局，人不够也能加电脑。", art: img("/assets/hall/ag-card.webp"), bg: "#f0e5c7", fill: true, online: "/?game=ag", join: (c) => "/?game=ag&room=" + c.toUpperCase() },
   { id: "gh", added: "2026-12-23", title: "奥地利大饭店", en: "Grand Austria Hotel", min: 1, max: 4, tag: "策略 · 经营", time: "50–100 分钟", blurb: "在维也纳开一家大饭店：拿骰子备餐、备房间、雇员工，把客人一位位送进房间，还得讨皇帝欢心。含「华尔兹」扩展的舞会、名人、各家酒店等五个模块，想开哪个开哪个。一个人可以挑战官方单人对手，人不够也能加电脑。", art: img("/assets/hall/gh-card.webp"), bg: "#c9d2b4", fill: true, online: "/?game=gh", join: (c) => "/?game=gh&room=" + c.toUpperCase() },
   { id: "we", added: "2026-12-23", title: "狼人真言", en: "Werewords", min: 2, max: 20, tag: "猜词 · 隐藏身份", time: "10 分钟", blurb: "村长心里有个词，只能回答「是」或「不是」。大家抢着提问，狼人知道答案却在带偏你。猜中了，狼人还能靠认出先知翻盘；没猜中，就投票抓狼。打字和语音都能玩。", art: img("/assets/hall/we-card.webp"), bg: "#27418a", fill: true, online: "/?game=we", join: (c) => "/?game=we&room=" + c.toUpperCase() },
   { id: "crime-scene", updated: "2026-12-23", added: "2026-11-21", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },

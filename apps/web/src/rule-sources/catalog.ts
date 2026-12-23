@@ -18,6 +18,12 @@ export const catalog: Catalog = {
     { section: "house", name: "为一局时长做的调整", kind: "site", note: "原作按天数算月，本站改成 10 轮算一个月；一次租金最多收 4,000 元；酒店随机住 1 到 3 晚；流氓造成的损失、怪兽卡和恶魔卡的效果都比原作轻。", sources: [] },
     { section: "house", name: "小游戏、任务和联机", kind: "site", note: "三十多款小游戏、接任务、秘密任务、两人一队和角色技能是本站加的。联机时掷骰和逛店限时 90 秒，其他决定多数限时 60 秒，超时由电脑代走。", sources: [] },
   ],
+  ag: [
+    { section: "base", name: "本体、5–6 人、单人", kind: "official", note: "照 2016 年修订版规则书和附录。", sources: [{ title: "Lookout Games · 农场主规则书下载", url: "https://www.lookout-spiele.de/", locator: "Agricola Revised Edition 规则书、附录、5–6 人扩展" }] },
+    { section: "variant", name: "沼泽农夫、父母、四季", kind: "official", note: "沼泽农夫和父母牌照官方扩展规则书，可以和本体任意搭配。", sources: [{ title: "Lookout Games · 扩展规则书下载", url: "https://www.lookout-spiele.de/", locator: "Farmers of the Moor、Consul Dirigens" }] },
+    { section: "base", name: "规则程序", kind: "community", note: "在开源项目 Open Agricola 上改成联机版，按 Apache-2.0 许可使用，作者 titanxxh 和各位贡献者。", sources: [{ title: "Open Agricola", url: "https://github.com/titanxxh/open-agricola" }] },
+    { section: "base", name: "中文卡文", kind: "community", note: "来自 Open Agricola 的中文翻译，少量词句由本站统一。", sources: [{ title: "Open Agricola 中文翻译", url: "https://github.com/titanxxh/open-agricola-i18n" }] },
+  ],
   gh: [
     { section: "base", name: "基础版 · 2–4 人", kind: "official", note: "56 位客人、48 名员工、骰子行动、皇帝和目标，照 2022 年修订的英文规则书。", sources: [{ title: "Lookout Games · 2022 英文规则书", url: "https://www.lookout-spiele.de/upload/en_grandaustriahotel.html_GAH_Retail21_Rules_152_EN_WEB.pdf", locator: "全文，员工附录" }] },
     { section: "variant", name: "华尔兹：舞会、名人、各家酒店、万能钥匙等五个模块", kind: "official", note: "五个模块可以任意搭配，照扩展规则书。", sources: [{ title: "Lookout Games · Let's Waltz 英文规则书", url: "https://www.lookout-spiele.de/upload/en_gah_letswaltz.html_GAH_Lets_Walz_Retail_Rules_163_EN_WEB.pdf", locator: "模块 1–5、员工附录" }] },

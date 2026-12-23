@@ -18,7 +18,7 @@ export const AG_OFFLINE_MS = 45_000;
 export const AG_SLOW_MS = 180_000;
 
 type Seat = { id: string; name: string; token: string; bot?: true };
-type AgFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; /** 牌局本体在另一个文件里，这里只记走到哪了。first = 先手坐第几位 */ state: { phase: "play" | "over"; first: number; totals?: number[] } | null; settings: AgSettings; match: number };
+type AgFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; /** 牌局本体在另一个文件里，这里只记走到哪了。first = 先手坐第几位 */ state: { phase: "play" | "over"; first: number; totals?: number[]; /** 剩的建材，同分时比 */ spare?: number[] } | null; settings: AgSettings; match: number };
 type Options = { clock?: () => number; maxRooms?: number; idleMs?: number };
 
 /** 规则程序有 3.5 MB，等到有人玩农场主才装进内存。 */
@@ -100,7 +100,7 @@ export class AgRoom {
   }
   private moved() {
     const t = this.table!, state = this.file.state!; this.file.version++; this.dirty ||= this.now();
-    if (t.over && state.phase !== "over") { const s = t.core.getState(); state.phase = "over"; state.totals = t.core.state.players.map(p => s.scores?.find(x => x.playerId === p.id)?.total ?? 0); this.flush(); }
+    if (t.over && state.phase !== "over") { const s = t.core.getState(); state.phase = "over"; state.totals = t.core.state.players.map(p => s.scores?.find(x => x.playerId === p.id)?.total ?? 0); state.spare = t.core.state.players.map(p => p.resources.wood + p.resources.clay + p.resources.reed + p.resources.stone); this.flush(); }
   }
   private play(i: number, step: Step) {
     const t = this.game() ?? fail("牌桌正在打开，请稍等"), before = t.core.state.currentPlayerIndex;
@@ -221,8 +221,8 @@ export class AgRoom {
   /** 一起赢的可以有几位。按座位（不是先后手）给出名次。 */
   ranking() {
     const s = this.file.state; if (s?.phase !== "over" || !s.totals) return null;
-    const total = (seat: number) => s.totals![this.at(seat)], order = this.file.players.map((_, i) => i).sort((a, b) => total(b) - total(a)), best = total(order[0]);
-    return { order, winners: order.filter(i => total(i) === best) };
+    const total = (seat: number) => s.totals![this.at(seat)], spare = (seat: number) => s.spare?.[this.at(seat)] ?? 0, order = this.file.players.map((_, i) => i).sort((a, b) => total(b) - total(a) || spare(b) - spare(a)), best = total(order[0]), most = spare(order[0]);
+    return { order, winners: order.filter(i => total(i) === best && spare(i) === most) };
   }
 }
 
