@@ -45,7 +45,7 @@ describe("农场主房间", () => {
   it("断线 45 秒后代打，回来就停；重启后接着玩", () => {
     const f = offline(["甲", "乙"]), { room } = f, first = f.ids.indexOf(room.snapshot().players[0].id), id = f.ids[first];
     room.tick(AG_BOT_MS, true); room.connections.delete(id); room.tick(AG_BOT_MS, true); expect(room.snapshot().wait).toMatchObject({ seat: 0 }); f.pass(AG_OFFLINE_MS - 1000); expect(room.tick(AG_BOT_MS, true)).toBe(false); f.pass(2000); expect(room.tick(AG_BOT_MS, true)).toBe(true); expect(room.snapshot().players[0].auto).toBe(true);
-    f.pass(5000); room.tick(AG_BOT_MS, true); room.flush(); const round = room.snapshot().view!.log[0].n, again = new AgRooms(f.dir, f.clock).get(room.code)!;
+    f.pass(5000); room.tick(AG_BOT_MS, true); room.flush(); const round = room.snapshot(room.file.players[0]).view!.log[0].n, again = new AgRooms(f.dir, f.clock).get(room.code)!;
     expect(again.file.version).toBeGreaterThan(room.file.version); expect(again.snapshot(again.file.players[0]).view!.log[0].n).toBe(round);
   });
   it("在线但三分钟没动，同桌可以请电脑代走", () => {
