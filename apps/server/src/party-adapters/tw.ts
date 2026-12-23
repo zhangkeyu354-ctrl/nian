@@ -3,7 +3,7 @@ import type { PartyAdapter } from "../party.ts";
 import { actionAdapter, rankScores } from "./action.ts";
 
 export function twinsParty(rooms: Map<string, TWRoom>, directory: string): PartyAdapter {
-  return actionAdapter({
+  const adapter = actionAdapter({
     game: "tw", min: 3, max: 8, bots: true, rooms, directory,
     create: code => TWRoom.create(code, directory),
     action: (room, token, command) => {
@@ -18,4 +18,5 @@ export function twinsParty(rooms: Map<string, TWRoom>, directory: string): Party
       return rankScores(totals);
     },
   });
+  return { ...adapter, result: (code: string) => (Date.now() < (rooms.get(code)?.showUntil ?? 0) ? null : adapter.result(code)) };
 }

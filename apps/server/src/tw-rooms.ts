@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { IMAGES, createTW, reduceTW, timeoutTW, viewForTW, assertInvariantsTW, type TWState, type TWCommand } from "../../../packages/twins/src/index.ts";
+import { FINAL_MS, holdMs } from "../../../packages/twins/src/show.ts";
 import { TW_EVENTS, type TWAction, type TWSettings, type TWSnapshot, type TWAck } from "../../../packages/shared/src/tw-protocol.ts";
 
 interface TWSeat { id: string; token: string; name: string; ready: boolean; bot?: boolean }
@@ -34,7 +35,7 @@ export interface TWRoomOptions { allowFixedSeed?: boolean; clock?: () => number 
 function ensure(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-export const TW_PAIR_MS = 90_000, TW_GRACE_MS = 1_500, TW_REVEAL_MS = 3_600, TW_NEXT_MS = 60_000, TW_IMAGE_WAIT_MS = 12_000;
+export const TW_PAIR_MS = 90_000, TW_GRACE_MS = 1_500, TW_NEXT_MS = 60_000, TW_IMAGE_WAIT_MS = 12_000;
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
 const gameFields: Record<string, string[]> = {
   PAIR: ["a", "b"],
@@ -56,6 +57,8 @@ function objectKeys(value: unknown, allowed: string[]) {
 export class TWRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 颁奖演出演到什么时候；派对房等演完再弹总结算 */
+  showUntil = 0;
   constructor(public file: TWFile, public directory: string, public options: TWRoomOptions = {}) {
     ensure(file.schema === 1 && file.game === "twins" && codePattern.test(file.code), "房间存档格式无效");
     if (file.state) assertInvariantsTW(file.state);
@@ -220,6 +223,7 @@ export class TWRoom {
     this.file.imageWaitUntil = null;
     this.file.imagesReady = undefined;
     if (!key) {
+      if (st) this.showUntil = now + FINAL_MS;
       this.file.deadline = null;
       return;
     }
@@ -234,8 +238,8 @@ export class TWRoom {
       }
       return;
     }
-    // 揭晓每条自动推进；结算页 60 秒后自动下一轮
-    this.file.deadline = now + (st!.phase === "REVEAL" ? TW_REVEAL_MS + (st!.revealIndex === 0 ? 1200 : 0) : TW_NEXT_MS);
+    // 揭晓每一步演完自动往下；结算页 60 秒后自动下一轮
+    this.file.deadline = now + (st!.phase === "REVEAL" ? holdMs(st!.entries, st!.revealIndex) : TW_NEXT_MS);
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
     return this.botTick(now) || this.timerTick(now);
@@ -249,35 +253,27 @@ export class TWRoom {
     const humans = this.file.players.map((_, i) => i).filter((i) => !bots.includes(i));
     if (st.phase === "PAIRING" && !this.file.deadline) return false;
     const phaseStart = st.phase === "PAIRING" && this.file.deadline ? this.file.deadline - TW_PAIR_MS - TW_GRACE_MS : this.file.updatedAt;
-    const since = now - phaseStart;
-    for (const b of bots) {
-      const h = ((st.seed ^ Math.imul(st.round + 7, 2654435761) ^ Math.imul(b + 3, 40503)) >>> 0) % 1000;
-      if (st.phase === "PAIRING" && !st.submitted[b]) {
-        const humansDone = humans.every((i) => st.submitted[i]);
-        if (since < 12_000 + h * 40 && !(humansDone && since > 2_500)) continue;
-        return this.transaction(now, () => {
-          let s2 = this.file.state!;
-          if (s2.drafts[b].length) {
-            for (const slot of s2.drafts[b].map((x) => x[0])) s2 = reduceTW(s2, { type: "UNPAIR", seat: b, seq: s2.seq[b] + 1, slot });
-          }
-          for (const [a, c] of botPairs(s2.slots, st.seed + st.round * 97 + b * 131)) s2 = reduceTW(s2, { type: "PAIR", seat: b, seq: s2.seq[b] + 1, a, b: c });
-          s2 = reduceTW(s2, { type: "SUBMIT", seat: b, seq: s2.seq[b] + 1 });
-          this.file.state = s2;
-          this.remember();
-          this.resetDeadline(now);
-          this.file.version++;
-          return true;
-        });
+    const since = now - phaseStart, st0 = st;
+    const h = (b: number) => ((st0.seed ^ Math.imul(st0.round + 7, 2654435761) ^ Math.imul(b + 3, 40503)) >>> 0) % 1000;
+    const humansDone = humans.every((i) => st.submitted[i]);
+    // 到时候的人机一起动，别一秒一个让真人干等
+    const due = st.phase === "PAIRING" ? bots.filter((b) => !st.submitted[b] && (since >= 12_000 + h(b) * 40 || (humansDone && since > 2_500)))
+      : st.phase === "ROUND_END" ? bots.filter((b) => !st.nextReady.includes(b) && now - (this.file.deadline ? this.file.deadline - TW_NEXT_MS : this.file.updatedAt) > 1_500 + (h(b) % 5) * 300) : [];
+    if (!due.length) return false;
+    return this.transaction(now, () => {
+      let s2 = this.file.state!;
+      for (const b of due) {
+        if (st0.phase === "ROUND_END") { s2 = reduceTW(s2, { type: "NEXT_ROUND", seat: b, seq: s2.seq[b] + 1 }); continue; }
+        for (const slot of s2.drafts[b].map((x) => x[0])) s2 = reduceTW(s2, { type: "UNPAIR", seat: b, seq: s2.seq[b] + 1, slot });
+        for (const [a, c] of botPairs(s2.slots, st0.seed + st0.round * 97 + b * 131)) s2 = reduceTW(s2, { type: "PAIR", seat: b, seq: s2.seq[b] + 1, a, b: c });
+        s2 = reduceTW(s2, { type: "SUBMIT", seat: b, seq: s2.seq[b] + 1 });
       }
-      if (st.phase === "ROUND_END" && !st.nextReady.includes(b) && now - this.file.updatedAt > 1_500 + (h % 5) * 300)
-        return this.transaction(now, () => {
-          this.file.state = reduceTW(this.file.state!, { type: "NEXT_ROUND", seat: b, seq: this.file.state!.seq[b] + 1 });
-          this.resetDeadline(now);
-          this.file.version++;
-          return true;
-        });
-    }
-    return false;
+      this.file.state = s2;
+      this.remember();
+      this.resetDeadline(now);
+      this.file.version++;
+      return true;
+    });
   }
   private timerTick(now: number) {
     if (this.file.state?.phase === "PAIRING" && !this.file.deadline && this.file.imageWaitUntil && now >= this.file.imageWaitUntil) {
