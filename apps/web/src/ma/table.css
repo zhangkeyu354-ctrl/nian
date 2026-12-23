@@ -190,6 +190,7 @@
 .mg-spin { transform: translateZ(calc(var(--d) * -.464)); }
 .mg-cube > span { backface-visibility: hidden; transform: var(--f) translateZ(calc(var(--d) * .464)); }
 .mg-cube .f1 { --f: rotateY(0deg); } .mg-cube .f2 { --f: rotateY(90deg); } .mg-cube .f3 { --f: rotateX(90deg); } .mg-cube .f4 { --f: rotateX(-90deg); } .mg-cube .f5 { --f: rotateY(-90deg); } .mg-cube .f6 { --f: rotateY(180deg); }
+.mg-cube > .mg-core { inset: 7.1%; background-image: linear-gradient(rgba(0,0,0,.2), rgba(0,0,0,.2)); transform: var(--f) translateZ(calc(var(--d) * .429)); }
 .mg-face { width: 100%; height: 100%; display: block; }
 .mg-die > i { position: absolute; left: 12%; right: 12%; bottom: -8px; height: 18px; border-radius: 50%; background: rgba(12,8,18,.38); }
 .mg-die.rolling .mg-fly { animation: mg-toss var(--ma-dice-ms, .75s) cubic-bezier(.2,.6,.5,1) both; animation-delay: calc(var(--i, 0) * 30ms); }
