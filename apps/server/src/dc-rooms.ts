@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { createDC, reduceDC, timeoutDC, viewForDC, assertInvariantsDC, type DCState, type DCCommand, type Team } from "../../../packages/decrypto/src/index.ts";
+import { FINAL_MS } from "../../../packages/decrypto/src/show.ts";
 import { DC_EVENTS, type DCAction, type DCSettings, type DCSnapshot, type DCAck } from "../../../packages/shared/src/dc-protocol.ts";
 
 interface DCSeat { id: string; token: string; name: string; ready: boolean; team: Team }
@@ -52,6 +53,8 @@ function objectKeys(value: unknown, allowed: string[]) {
 export class DCRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 终局演出到什么时候；派对房等演完再弹总结算 */
+  showUntil = 0;
   constructor(public file: DCFile, public directory: string, public options: DCRoomOptions = {}) {
     ensure(file.schema === 1 && file.game === "decrypto" && codePattern.test(file.code), "房间存档格式无效");
     if (file.state) assertInvariantsDC(file.state);
@@ -182,6 +185,8 @@ export class DCRoom {
   }
   private resetDeadline(now: number) {
     const st = this.file.state;
+    if (st?.phase !== "FINISHED") this.showUntil = 0;
+    else this.showUntil ||= now + FINAL_MS;
     // 结算页 3 分钟后自动进入下一轮；猜词决胜 180 秒；
     // 写线索与猜密码阶段：任一队先交完后，另一队有 3 分钟沙漏，超时强制推进（未交按空线索/空答案）。
     const halfClue = st && st.phase === "CLUE" && (!!st.clues[0] !== !!st.clues[1]);
