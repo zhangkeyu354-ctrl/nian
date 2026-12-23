@@ -9,12 +9,16 @@ export function onEngineClose(io: Server, close: () => void) {
   if (!group) {
     group = new Set();
     callbacks.set(engine, group);
-    const listeners = group;
-    engine.once("close", () => {
-      for (const callback of listeners) callback();
-      listeners.clear();
-      callbacks.delete(engine);
-    });
+    engine.once("close", () => runEngineClose(io));
   }
   group.add(close);
+}
+
+/** 停机前把各房间的计时停下、没写完的存盘；不断开玩家的连接，免得大家被记成离线。 */
+export function runEngineClose(io: Server) {
+  const group = callbacks.get(io.engine);
+  if (!group) return;
+  callbacks.delete(io.engine);
+  for (const callback of group)
+    try { callback(); } catch (error) { console.warn("停机收尾失败", String(error)); }
 }

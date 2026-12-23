@@ -1,5 +1,6 @@
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
+import { onEngineClose } from "./engine-close.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
@@ -303,6 +304,7 @@ export function attachDoodleDash(io: Server, directory: string, opts: { maxRooms
       }
   }, 60_000);
   timer.unref();
+  onEngineClose(io, () => { clearInterval(botTimer); clearInterval(timer); for (const r of rooms.values()) if (r.dirty) { r.dirty = false; r.save(); } });
   io.on("connection", (socket: Socket) => {
     const leave = () => {
       const r = socket.data.ddRoom as DDRoom | undefined;

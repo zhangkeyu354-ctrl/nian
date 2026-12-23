@@ -5,13 +5,15 @@ import React from "react";
  * 并把错误信息自动发到反馈（类型 Bug，每次打开页面最多 1 条）方便排查。
  * 版本更新后旧页面加载不到新文件（常见于微信内置浏览器缓存）时，自动刷新一次。
  */
+declare const __APP_VERSION__: string;
 let reported = false;
 export function reportCrash(err: unknown, where: string) {
   const msg = err instanceof Error ? `${err.name}: ${err.message}\n${(err.stack ?? "").slice(0, 700)}` : String(err);
   try {
     if (/dynamically imported module|Importing a module script failed|Failed to fetch|Loading chunk|error loading dynamically/i.test(msg)) {
-      if (!sessionStorage.getItem("crash-reloaded")) {
-        sessionStorage.setItem("crash-reloaded", "1");
+      // 按版本记：同一个页面开着时网站可能更新好几次，每次都能自动刷新一次
+      if (sessionStorage.getItem("crash-reloaded") !== __APP_VERSION__) {
+        sessionStorage.setItem("crash-reloaded", __APP_VERSION__);
         location.reload();
         return;
       }
@@ -60,6 +62,12 @@ export class CrashGuard extends React.Component<{ children: React.ReactNode }, {
   }
   componentDidCatch(err: unknown) {
     reportCrash(err, "render");
+    // 网站更新后，旧页面可能看不懂新服务器发来的牌局：确认是版本不同就自动刷新一次，座位还在
+    void fetch("/api/health?lite=1", { cache: "no-store" }).then(r => r.json()).then(h => {
+      if (!h?.version || h.version === "local" || h.version === __APP_VERSION__ || sessionStorage.getItem("crash-updated") === h.version) return;
+      sessionStorage.setItem("crash-updated", h.version);
+      location.reload();
+    }).catch(() => {});
   }
   render() {
     if (!this.state.err) return this.props.children;

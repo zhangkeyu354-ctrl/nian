@@ -1,3 +1,4 @@
+import { setPlaying } from "./update-gate.ts";
 import { RuleSources } from "./rule-sources/RuleSources.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createdPartyFor, forgetPartyToken, partyName, partyToken, rememberCreatedParty, savePartyName, savePartyToken } from "./party-credentials.ts";
@@ -258,6 +259,9 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     (snapshot.status.game === "avalon" || snapshot.status.game === "quest") ? snapshot.status : undefined;
   const openArthurEndCode = arthurInGame && !arthurInGame.awards ? arthurInGame.code : "";
   const drawingVoiceSheet = useRef<HTMLElement>(null);
+
+  const midGame = snapshot?.status.type === "IN_GAME" && !snapshot.status.awards;
+  useEffect(() => { setPlaying(midGame); return () => setPlaying(false); }, [midGame]);
 
   const voiceMode = snapshot?.mode;
   const dissolve = useRoomDissolve(socket, "party", code, "party:" + code);

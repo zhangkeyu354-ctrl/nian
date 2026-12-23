@@ -7,6 +7,8 @@ import { werewordsParty } from "./party-adapters/we.ts";
 import { attachWe } from "./we-rooms.ts";
 import { attachUc } from "./uc-rooms.ts";
 import { attachedRoomReclaim } from "./reclaim.ts";
+import { markAlive, resumeSaves } from "./resume.ts";
+import { runEngineClose } from "./engine-close.ts";
 import { createServer } from "node:http";
 import { attachParty } from "./party.ts";
 import {loadPkmPrivateFan} from "./pkm-fan-private.ts";
@@ -144,6 +146,12 @@ const PUBLIC_ASSETS = resolve(join(root, "apps/web/public/assets"));
 const WEB = resolve(process.env.DBD_WEB_DIR ?? join(root, "dist/web"));
 // Private art is mounted only by the explicit loopback owner launcher; it never ships with dist/web.
 const DATA = resolve(process.env.DBD_DATA_DIR ?? join(root, "data/rooms"));
+/** 设了 DBD_DATA_DIR（线上指向 Render 硬盘）= 重启后存档还在，更新网站时对局能接着打 */
+const KEEPS_ROOMS = !!process.env.DBD_DATA_DIR;
+if (KEEPS_ROOMS) {
+  const paused = resumeSaves(join(DATA, ".."));
+  if (paused) console.log(`接回存档：停了 ${Math.round(paused / 1000)} 秒，各房间的倒计时已补上`);
+}
 const allowFixedSeed = process.env.DBD_ALLOW_FIXED_SEED === "1";
 /** 外网链接（例如一键隧道生成的 https 地址）；设置后邀请二维码优先使用它 */
 const PUBLIC_URL = (
@@ -1268,16 +1276,27 @@ function liveCounts() {
   }
   return { people: all.size, active: active.size };
 }
-/** 每款游戏：服务器上存着几个房间（含没人、等待清理的）、其中几个现在有人连着 */
-function roomStats() {
-  const size = (s: any): number => (s ? (s.rooms?.size ?? s.size ?? 0) : 0);
-  const stores: Record<string, unknown> = {
+/** 全部游戏的房间，按代号（新游戏上线时在这里加一项） */
+function allStores() {
+  return {
     dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
     pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
     sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };
+}
+/** 每款游戏的房间号对照；有的模块直接就是房间表，有的放在 rooms 里 */
+function roomMaps() {
+  return Object.fromEntries(Object.entries(allStores()).map(([game, s]) => {
+    const store = s as { rooms?: { has(code: string): boolean }; has?(code: string): boolean } | undefined;
+    return [game, store?.rooms ?? (typeof store?.has === "function" ? store as { has(code: string): boolean } : undefined)];
+  }));
+}
+/** 每款游戏：服务器上存着几个房间（含没人、等待清理的）、其中几个现在有人连着 */
+function roomStats() {
+  const size = (s: any): number => (s ? (s.rooms?.size ?? s.size ?? 0) : 0);
+  const stores = allStores();
   const withPeople: Record<string, number> = {};
   for (const [name] of io.sockets.adapter.rooms) {
     const code = gameCodeOf(name);
@@ -1305,11 +1324,35 @@ setInterval(() => {
 }, 60_000).unref();
 setInterval(() => void stats.save(), 10 * 60_000).unref();
 
+// 没读回来的对局（存档坏了，或新版本不认旧存档）：把那个房间的人带回房间选游戏
+{
+  const stores: Record<string, { has(code: string): boolean } | undefined> = roomMaps();
+  const lost = partyStore.releaseLost((game, code) => stores[game]?.has(code) ?? Object.values(stores).some(rooms => rooms?.has(code)));
+  if (lost.length) console.warn("这些对局没能接回，已回到房间：", lost.join("、"));
+}
+if (KEEPS_ROOMS) {
+  markAlive(join(DATA, ".."));
+  setInterval(() => markAlive(join(DATA, "..")), 5_000).unref();
+}
+
 // 部署新版本时 Render 会给旧服务器发 SIGTERM，再等约 30 秒才强制关掉：
-// 先通过 /site 频道（每个页面都连着，不算进在线人数）推送「网站正在更新」，15 秒后再退出
+// 先通过 /site 频道（每个页面都连着，不算进在线人数）推送提示，再退出。
+// 存档留得住时只等 2 秒，越快换好玩家等得越短；留不住时多等一会儿，让大家看清提示。
+let stopping = false;
 process.on("SIGTERM", () => {
-  io.of("/site").emit("notice", "网站正在更新新版本，马上会断开，当前对局会中断；稍等 1 分钟后刷新页面即可");
-  console.log("收到 SIGTERM：已提示玩家，15 秒后退出");
+  if (stopping) return;
+  stopping = true;
+  io.of("/site").emit("notice", KEEPS_ROOMS
+    ? "网站正在更新，稍等一会儿会自动接回，这一局接着打"
+    : "网站正在更新新版本，马上会断开，当前对局会中断；稍等 1 分钟后刷新页面即可");
+  console.log("收到 SIGTERM：已提示玩家，准备退出");
   void stats.save();
-  setTimeout(() => process.exit(0), 15000);
+  setTimeout(() => {
+    runEngineClose(io);
+    if (KEEPS_ROOMS) {
+      try { partyStore.saveChats(); } catch (error) { console.warn("聊天没存下", String(error)); }
+      markAlive(join(DATA, ".."));
+    }
+    process.exit(0);
+  }, KEEPS_ROOMS ? 2_000 : 15_000);
 });
