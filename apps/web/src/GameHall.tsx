@@ -309,6 +309,46 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
   );
 }
 
+/** 首页「开房间」下面的收藏：一排横滑，放不下时右边渐隐；没收藏时留一条说明，让人知道有这个功能 */
+function FavoriteShelf({ games, onOpen }: { games: Game[]; onOpen: (g: Game, rect?: DOMRect) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  const count = games.length;
+  const before = useRef(count);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const measure = () => {
+      const left = el.scrollLeft > 4, right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+    };
+    // 刚收藏的排在最后，滑过去让人看到它进来了
+    if (count > before.current) el.scrollTo({ left: el.scrollWidth });
+    before.current = count;
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    addEventListener("resize", measure);
+    return () => { el.removeEventListener("scroll", measure); removeEventListener("resize", measure); };
+  }, [count]);
+  const page = (dir: number) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.8, behavior: "smooth" });
+  return (
+    <section className="hall2-sec hall-favs" data-testid="hall-favs">
+      <h3>我的收藏 {count > 0 && <span>{count}</span>}</h3>
+      {count === 0 ? (
+        <p className="hall-favs-empty"><i aria-hidden="true">☆</i>点开游戏，按「收藏」，常玩的就会排在这里</p>
+      ) : (
+        <div className={"hall-favs-wrap" + (more.left ? " more-left" : "") + (more.right ? " more-right" : "")}>
+          <div className="hall2-recent" ref={row}>
+            {games.map((g) => <Cart key={g.id} g={g} small onOpen={(rect) => onOpen(g, rect)} />)}
+          </div>
+          {more.left && <button type="button" className="hall-favs-go left" aria-label="往左看收藏" onClick={() => page(-1)}>‹</button>}
+          {more.right && <button type="button" className="hall-favs-go right" aria-label="往右看更多收藏" onClick={() => page(1)}>›</button>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; closing: boolean; onClose: () => void; publicRooms: Room[] }) {
   const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
   const fav = useFavorites().includes(g.id);
@@ -678,16 +718,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </div>
       )}
 
-      {favGames.length > 0 && (
-        <section className="hall2-sec">
-          <h3>我的收藏</h3>
-          <div className="hall2-recent">
-            {favGames.map((g) => (
-              <Cart key={g.id} g={g} small onOpen={(rect) => openCard(g, rect)} />
-            ))}
-          </div>
-        </section>
-      )}
+      <FavoriteShelf games={favGames} onOpen={openCard} />
 
       <section className="hall2-sec">
         <div className="hall-catalog">
@@ -885,7 +916,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
             {favGames.map((g, i) => <Cart key={g.id} g={g} i={i} eager onOpen={(rect) => openCard(g, rect)} />)}
           </div>
         ) : (
-          <p className="me-empty">还没有收藏。在游戏页点开一款游戏，按「☆ 收藏」，它就会出现在这里，也会排在游戏页最上面。</p>
+          <p className="me-empty">还没有收藏。在游戏页点开一款游戏，按「☆ 收藏」，它就会出现在这里，也会排在游戏页「开房间」下面。</p>
         )}
       </section>
 
