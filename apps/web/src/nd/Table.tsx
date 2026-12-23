@@ -32,9 +32,9 @@ export function Game({ room, s, v, party }: { room: Room; s: NDSnapshot; v: View
   useEffect(() => { setPeek(false); }, [phase]);
 
   // 打完先停在最后一轮的结果上，让大家看清楚；派对房里过几秒自己进结算
-  const live = useRef(v.phase !== "FINISHED"), [look, setLook] = useState(false), over = phase === "FINISHED" && !look && !st.busy;
+  const live = useRef(v.phase !== "FINISHED"), [held, setLook] = useState(false), look = held && !st.busy, over = phase === "FINISHED" && !held && !st.busy;
   useLayoutEffect(() => { if (v.phase !== "FINISHED") { live.current = true; setLook(false); } else if (live.current) { live.current = false; setLook(true); } }, [v.phase]);
-  useEffect(() => { if (!look || !party || st.busy) return; const t = setTimeout(() => setLook(false), LOOK_MS); return () => clearTimeout(t); }, [look, party, st.busy]);
+  useEffect(() => { if (!look || !party) return; const t = setTimeout(() => setLook(false), LOOK_MS); return () => clearTimeout(t); }, [look, party]);
 
   const mine = (phase === "CHOOSE_TOPIC" && captain) || (phase === "ANSWER" && !captain && !v.players[me].ready) || (phase === "ORDER" && captain) || (phase === "REVEAL" && captain && !auto && !st.busy) || (phase === "EXPERT" && captain && !st.busy) || (phase === "CAPTAIN_GUESS" && !captain && !st.busy) || (phase === "ROUND_END" && captain);
   useTurnAlert(mine, { sound: false });
@@ -131,7 +131,7 @@ export function Game({ room, s, v, party }: { room: Room; s: NDSnapshot; v: View
           : <Tray v={v} me={me} />)}
         {["ORDER", "REVEAL", "EXPERT", "CAPTAIN_GUESS", "ROUND_END", "FINISHED"].includes(phase) && (
           <Rack seats={seats} names={v.players.map((p) => p.name)} answers={v.answers} me={me} low={v.topic!.low} high={v.topic!.high}
-            onOrder={phase === "ORDER" && captain && room.online ? reorder : undefined} revealed={st.revealed} lifted={st.playing?.seat} late={look && !st.busy ? v.finalNumbers : null}
+            onOrder={phase === "ORDER" && captain && room.online ? reorder : undefined} revealed={st.revealed} lifted={st.playing?.seat} late={look ? v.finalNumbers : null}
             picked={target} onPick={phase === "EXPERT" && captain && !st.busy ? (x) => { cue("select"); setTarget(x === target ? null : x); } : undefined} />
         )}
         {st.playing && <Spot key={`${v.round}:${st.playing.seat}`} id={`${v.round}:${st.playing.seat}`} r={st.playing} name={name(st.playing.seat)} answer={v.answers[st.playing.seat]} mine={st.playing.seat === me} prev={st.prev} relit={st.relit} from={cardRect(st.playing.seat)} fast={fast} captain={st.playing.seat === v.captain} />}

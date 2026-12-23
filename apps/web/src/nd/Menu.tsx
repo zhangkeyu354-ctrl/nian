@@ -11,6 +11,13 @@ export type Page = "menu" | "rules" | "review" | "players";
 const TITLE: Record<Page, string> = { menu: "菜单", rules: "怎么玩", review: "每一轮的卡", players: "这桌的人" };
 export function Menu({ page, go, room, s }: { page: Page; go: (p: Page | null) => void; room: Room; s: NDSnapshot }) {
   const [sound, setSound] = useState(soundOn), v = s.view;
+  // 离座后服务器会先收走座位、不一定回话，最多等半秒就走；顺手清掉凭证和回房记录，不然入口页会把人拉回来
+  const leave = async () => {
+    await Promise.race([room.act({ type: "LEAVE" }), new Promise((r) => setTimeout(r, 500))]);
+    try { localStorage.removeItem("nd:" + s.code); localStorage.removeItem("resume:last"); } catch {}
+    history.replaceState(null, "", "/?game=nd");
+    location.reload();
+  };
   return (
     <Sheet title={TITLE[page]} onClose={() => go(null)}>
       {page === "menu" && <nav className="nd-menu">
@@ -19,7 +26,7 @@ export function Menu({ page, go, room, s }: { page: Page; go: (p: Page | null) =
         {v && <button type="button" className="nd-secondary" onClick={() => go("review")}>每一轮的卡</button>}
         <button type="button" className="nd-secondary" onClick={() => go("players")}>这桌的人</button>
         {v ? <p className="nd-note">对局中座位会留着，关掉网页后用原来的链接就能回来。</p>
-          : <button type="button" className="nd-danger" onClick={() => void room.act({ type: "LEAVE" }).then(() => { location.href = "/?game=nd"; })}>退出房间</button>}
+          : <button type="button" className="nd-danger" onClick={() => void leave()}>退出房间</button>}
       </nav>}
       {page === "rules" && <Rules />}
       {page === "review" && v && <Review v={v} />}
