@@ -1,4 +1,5 @@
 import { draftSeatProgress, type GameCore, type Goods, type Interaction, type Option, type PlayerState, type Response, type Tile } from "../engine/index.mjs";
+import { fill, worth } from "./feed.ts";
 
 /** 一步操作：玩家和电脑走同一个入口。 */
 export type Step =
@@ -26,16 +27,14 @@ export function play(core: GameCore, seat: number, step: Step): Response {
   }
 }
 
-const WORTH: Goods = { wood: 2, clay: 1.6, reed: 2.6, stone: 2.4, food: 1.5, grain: 2.2, vegetable: 4, sheep: 2.6, boar: 3.4, cattle: 4.4, horse: 4, fuel: 0.8, begging: -8 };
 const HARVESTS = [4, 7, 9, 11, 13, 14];
-const worth = (g: Goods | undefined) => Object.entries(g ?? {}).reduce((n, [k, v]) => n + (WORTH[k as keyof Goods] ?? 0) * (v ?? 0), 0);
 const people = (p: PlayerState) => p.workers.filter(w => w.isActive || w.isNewborn).length;
 
 /** 给每个能去的行动格打分。只看自己的农场和公开的货物，不偷看别人的手牌。 */
 function rate(core: GameCore, me: PlayerState, id: string): number {
   const s = core.state, r = me.resources, space = s.actionSpaces.find(x => x.id === id), left = HARVESTS.find(h => h >= s.round) ?? 14, soon = left - s.round;
   const need = Math.max(0, people(me) * 2 - r.food - r.grain * 0.5), hungry = need > 0 ? need * (soon === 0 ? 3 : soon === 1 ? 1.8 : 0.7) : 0;
-  const cook = me.improvements.some(i => /Fireplace|CookingHearth/.test(i)), goods = space?.resources ?? {}, empty = me.fields.filter(f => !f.stacks.some(x => (x.count ?? 1) > 0)).length;
+  const cook = me.improvements.some(i => /Fireplace|CookingHearth/.test(i)), goods = space?.resources ?? {}, empty = me.fields.filter(f => !f.stacks.some(x => x.remaining > 0)).length;
   const room = me.rooms > people(me), late = s.round / 14;
   let n = worth(goods) + (goods.food ?? 0) * Math.min(3, hungry);
   const beasts = (goods.sheep ?? 0) + (goods.boar ?? 0) + (goods.cattle ?? 0);
@@ -100,19 +99,7 @@ export function* ideas(core: GameCore, i: Interaction, seat: number): Generator<
   const options = (q.options ?? []).filter(o => !o.disabled);
   if (q.kind === "solo-hand-selection") { yield { t: "hand", submission: { groups: (q.groups ?? []).map(g => ({ kind: g.kind, cardIds: g.cardIds.slice(0, g.keepCount) })) } }; return; }
   if (q.kind === "feed" || q.kind === "heating") {
-    const have = { ...me.resources }, sold = new Map<string, number>(), selections: { sourceId: string; exchangeIndex: number; count: number }[] = [], key = q.kind === "feed" ? "food" as const : "fuel" as const;
-    let short = (q.kind === "feed" ? q.remaining ?? 0 : q.required ?? 0) - (have[key] ?? 0);
-    // 先换损失最小的；种子留一份，动物尽量留一对
-    const trades = (q.exchangeCatalog ?? []).filter(t => (t.to[key] ?? 0) > 0).map(t => ({ t, loss: (worth(t.from) + ((t.from.grain ?? 0) && have.grain <= 1 ? 3 : 0)) / (t.to[key] ?? 1) })).sort((a, b) => a.loss - b.loss);
-    for (const { t } of trades) {
-      const id = t.sourceId + "/" + t.exchangeIndex, most = Math.min(t.max ?? 99, q.maxTradeTimesBySourceId?.[t.sourceId] ?? 99); let n = 0;
-      while (short > 0 && n < most && Object.entries(t.from).every(([k, v]) => (have[k as keyof Goods] ?? 0) >= (v ?? 0))) {
-        for (const [k, v] of Object.entries(t.from)) have[k as "food"] -= v ?? 0;
-        short -= t.to[key] ?? 0; n++;
-      }
-      if (n) { sold.set(id, n); selections.push({ sourceId: t.sourceId, exchangeIndex: t.exchangeIndex, count: n }); }
-    }
-    const extra: { fuelUsed?: number } = q.kind === "heating" ? { fuelUsed: Math.min(q.required ?? 0, (me.resources.fuel ?? 0) + selections.reduce((n, x) => n + x.count, 0)) } : {};
+    const selections = fill(q, me.resources, q.kind === "feed" ? "food" : "fuel"), extra: { fuelUsed?: number } = q.kind === "heating" ? { fuelUsed: Math.min(q.required ?? 0, (me.resources.fuel ?? 0) + selections.reduce((n, x) => n + x.count, 0)) } : {};
     yield { t: "choice", value: "confirm", payload: { selections, ...extra } };
     for (let n = selections.length - 1; n >= 0; n--) yield { t: "choice", value: "confirm", payload: { selections: selections.slice(0, n), ...(q.kind === "heating" ? { fuelUsed: Math.min(q.required ?? 0, me.resources.fuel ?? 0) } : {}) } };
     if (q.kind === "heating") yield { t: "choice", value: "confirm", payload: { selections: [], fuelUsed: 0 } };
