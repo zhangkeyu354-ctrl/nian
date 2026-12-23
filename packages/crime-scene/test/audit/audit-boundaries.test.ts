@@ -1,3 +1,4 @@
+import { ACCUSE_MS } from "../../src/show.ts";
 import { describe, expect, it } from "vitest";
 import { createGame, gameView, reduceGame } from "../../src/game.ts";
 import { roleCounts } from "../../src/roles.ts";
@@ -24,10 +25,12 @@ describe("上线审核：人数、阶段与隐私边界", () => {
     state = reduceGame(state, { type: "solve", seat: solver, guess: state.answer! }, 180_001);
     expect(state.phase).toBe("witness_hunt");
     expect(() => reduceGame(state, { type: "mark", seat: 0, tile: "death", option: 0 }, 180_002)).toThrow();
-    state = reduceGame(state, { type: "tick" }, 240_001);
+    // 反杀的 60 秒从指认演出放完才开始算
+    expect(reduceGame(state, { type: "tick" }, 240_000 + ACCUSE_MS).phase).toBe("witness_hunt");
+    state = reduceGame(state, { type: "tick" }, 240_001 + ACCUSE_MS);
     expect(state.phase).toBe("result");
-    expect(() => reduceGame(state, { type: "solve", seat: solver, guess: state.answer! }, 240_002)).toThrow();
-    expect(() => reduceGame(state, { type: "suggest", seat: state.roles.indexOf("killer"), target: solver }, 240_002)).toThrow();
+    expect(() => reduceGame(state, { type: "solve", seat: solver, guess: state.answer! }, 240_002 + ACCUSE_MS)).toThrow();
+    expect(() => reduceGame(state, { type: "suggest", seat: state.roles.indexOf("killer"), target: solver }, 240_002 + ACCUSE_MS)).toThrow();
   });
 
   it("每个阶段的调查员和目击者均看不到答案或角色对应关系", () => {
@@ -54,7 +57,7 @@ describe("上线审核：人数、阶段与隐私边界", () => {
     check();
     state = reduceGame(state, { type: "solve", seat: investigator, guess: state.answer! }, 180_001);
     check();
-    state = reduceGame(state, { type: "tick" }, 240_002);
+    state = reduceGame(state, { type: "tick" }, 240_002 + ACCUSE_MS);
     expect(gameView(state, investigator).answer).toEqual(state.answer);
     expect(gameView(state, witness).roles).toEqual(state.roles);
   });
