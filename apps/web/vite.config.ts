@@ -44,6 +44,20 @@ const bootBeforeCss: Plugin = {
     },
   },
 };
+// 主样式在页面最后，按需加载的游戏样式也得接在它后面。
+// Vite 默认把后者加进 <head>，会排到主样式前面，同级选择器全被主样式盖掉（反馈 #3825：花砖飞砖看不见、Flip 7 的牌变小）。
+// 改预加载函数的源码而不是改产物，文件名里的内容指纹才会跟着变。
+const lazyCssAfterMain: Plugin = {
+  name: "lazy-css-after-main",
+  apply: "build",
+  enforce: "post",
+  transform(code, id) {
+    if (!id.includes("vite/preload-helper")) return;
+    const find = "document.head.appendChild(link)";
+    if (code.split(find).length !== 2) this.error("样式顺序：Vite 的预加载函数变了，请核对 lazy-css-after-main");
+    return { code: code.replace(find, '(link.rel === "stylesheet" ? document.body : document.head).appendChild(link)'), map: null };
+  },
+};
 // 针对最终浏览器产物（含延迟加载 chunk）：避免图鉴误导入服务端整副牌。
 const pkmBrowserPayload: Plugin = {
   name: "pkm-browser-payload-boundary",
@@ -64,7 +78,7 @@ const pkmBrowserPayload: Plugin = {
 };
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [tailwindcss(), preloadHallCovers, bootBeforeCss, pkmBrowserPayload],
+  plugins: [tailwindcss(), preloadHallCovers, bootBeforeCss, lazyCssAfterMain, pkmBrowserPayload],
   // 版本号：Render 构建时取提交号，本地为 local（设置页面底部显示）
   define: {
     __HALL_COVER_V__: JSON.stringify(hallCoverVersions),

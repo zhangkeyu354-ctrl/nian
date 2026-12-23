@@ -86,6 +86,8 @@ try {
       ok("开好房间再载入时还是这款游戏的封面", await p.locator(".bt-name").innerText() === "牛头王");
       await p.locator("#boot").waitFor({ state: "detached", timeout: 15_000 });
       ok("进了游戏后开屏收走", true);
+      const css = await p.evaluate(() => [...document.styleSheets].map(x => x.href?.split("/").pop() ?? "").filter(Boolean)), main = css.findIndex(x => x.startsWith("main-"));
+      ok("游戏自己的样式排在主样式后面", main >= 0 && css.length > main + 1 && css.every((x, i) => i === main || i > main), css);
       await c.close();
     })(),
     (async () => {
