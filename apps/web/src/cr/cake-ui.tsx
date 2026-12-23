@@ -3,16 +3,14 @@ import { createPortal } from "react-dom";
 import { grid, ingredients, count, type Count, type Ingredient, type CakeCard, type Upgrade } from "../../../../packages/coffee/src/engine.ts";
 import { cakeNames, cakeText, type CakeKind } from "../../../../packages/coffee/src/cake.ts";
 import type { CrAction, CrCakeSettings, CrSettings, CrView } from "../../../../packages/coffee/src/protocol.ts";
-import "./cake.css";
-import {MiniIngredient} from "./mini-counter-art.tsx";
+import {Ingr,names} from "./Art.tsx";
 
-const names:Record<Ingredient,string>={coffee:"咖啡豆",milk:"牛奶",steam:"蒸汽",ice:"冰块",chocolate:"巧克力",caramel:"焦糖",tea:"茶叶",water:"水"};
 const fxNames={corners:"四角×2",special:"特色料×2",coffee:"咖啡豆×2",occupied:"同格×2"} as const;
 type Seat=CrView["seats"][number];
 
 /** 平涂小蛋糕：奶油顶 + 两层蛋糕体，只用两三种颜色。 */
 export function CakeGlyph({size=18}:{size?:number}){
- return <svg className="cr-cake-glyph" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16v8H4z" fill="#e8b4a4" stroke="#2e2a24" strokeWidth="1.6"/><path d="M4 16h16" stroke="#2e2a24" strokeWidth="1.2"/><path d="M4 12c2-3 4 1 6-1s4 1 6-1 3 1 4 2" fill="#fbf4e6" stroke="#2e2a24" strokeWidth="1.6" strokeLinejoin="round"/><circle cx="12" cy="6.5" r="2.2" fill="#b5523b" stroke="#2e2a24" strokeWidth="1.4"/></svg>;
+ return <svg className="cr-cake-glyph" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16v8H4z" fill="#e8b4a4" stroke="#4b2c28" strokeWidth="1.6"/><path d="M4 16h16" stroke="#4b2c28" strokeWidth="1.2"/><path d="M4 12c2-3 4 1 6-1s4 1 6-1 3 1 4 2" fill="#fbf4e6" stroke="#4b2c28" strokeWidth="1.6" strokeLinejoin="round"/><circle cx="12" cy="6.5" r="2.2" fill="#e15b3c" stroke="#4b2c28" strokeWidth="1.4"/></svg>;
 }
 
 export function CakeSettings({settings,disabled,set}:{settings:CrSettings;disabled:boolean;set:(cake:CrCakeSettings|null)=>void}){
@@ -77,8 +75,8 @@ const doubleOf:Partial<Record<CakeKind,Ingredient>>={"x-coffee":"coffee","x-spec
 /** 卡面小图：原料卡画原料，加倍卡写 ×2，其余用简单符号。全部平涂。 */
 export function CakeArt({kind}:{kind:CakeKind}){
  const f=family(kind);
- const body=(gainKindsOnly as string[]).includes(kind)?<MiniIngredient kind={kind as Ingredient}/>
-  :kind.startsWith("x-")?<>{doubleOf[kind]?<MiniIngredient kind={doubleOf[kind]!}/>:null}<b>×2</b></>
+ const body=(gainKindsOnly as string[]).includes(kind)?<Ingr k={kind as Ingredient}/>
+  :kind.startsWith("x-")?<>{doubleOf[kind]?<Ingr k={doubleOf[kind]!}/>:null}<b>×2</b></>
   :kind==="any"?<b>任选</b>:kind==="help"?<b>借</b>:kind==="swap"?<b>3→2</b>
   :kind==="diagonal"?<b>斜</b>:kind==="teleport"?<b>瞬移</b>:kind==="bloom"?<b>插队</b>
   :kind==="review"?<b>+2</b>:kind==="rush"?<b>币</b>:<CakeGlyph size={24}/>;
@@ -155,7 +153,7 @@ export function CakeHand({game,me,live,busy,go,tray}:{game:CrView;me:number;live
  </>;
 }
 /** 面板挂到 main 下面，免得被回合横幅里的样式（比如矮屏隐藏 small）影响。 */
-function Sheet({children}:{children:ReactNode}){
+export function Sheet({children}:{children:ReactNode}){
  const host=typeof document!=="undefined"?document.querySelector("main.cr-app"):null;
  return host?createPortal(children,host):<>{children}</>;
 }
@@ -171,7 +169,7 @@ export function CakeDiscard({game,me,busy,go}:{game:CrView;me:number;busy:boolea
  </section></>;
 }
 
-const tileText:Record<Upgrade,string>={occupied:"走到有别人店员的格，这格原料翻倍",diagonal:"可以斜着走",corners:"四个角格的原料翻倍",special:"特色原料翻倍",break:"本回合只完成 0–1 单时，回合末抽 1 张蛋糕卡",storage:"分杯时最多存 2 份原料到下回合",destination:"停下的那一格原料翻倍"};
+export const tileText:Record<Upgrade,string>={occupied:"走到有店员站着的格，这格原料翻倍",diagonal:"可以斜着走",corners:"四个角格的原料翻倍",special:"焦糖、巧克力、水、茶叶翻倍",break:"本回合只完成 0–1 单时，回合末抽 1 张蛋糕卡",storage:"分杯时最多存 2 份原料到下回合",destination:"停下的那一格原料翻倍"};
 /** 变体「自选升级」：轮到自己时从 7 块里挑满升级格；别人在选时只显示等待。 */
 export function TilePicker({game,me,busy,go,names:who}:{game:CrView;me:number;busy:boolean;go:(a:CrAction)=>void;names:string[]}){
  const c=game.cake;const [sel,setSel]=useState<Upgrade[]>([]);

@@ -17,7 +17,18 @@ export type CakeOptions={long?:boolean;pairs?:boolean;slots?:4|5;choose?:boolean
 export type CakeState={deck:CakeCard[];discard:CakeCard[];tokens:number;tiles:Upgrade[];slots:number;pairs:boolean;long:boolean;fx:CakeFx;choose?:number[]};
 export type Order={uid:number;name:string;needs:Count;feature:boolean;easy?:boolean;exp?:boolean;cake?:boolean};
 export type Seat={pawns:number[];cups:Count[];orders:Order[][];done:Order[];lost:number;rush:number;upgrades:Upgrade[];tiles?:Upgrade[];cakes?:CakeCard[];cakeCount?:number;storage?:Count};
-export type CoffeeState={cake?:CakeState;phase:"place"|"route"|"pour"|"order"|"discard"|"finished";turn:number;startingSeat?:number;placeQueue:number[];seats:Seat[];deck:Order[];discard:Order[];supply:Count;bank:number;tray:Count;closed:null|"deck"|"penalty";round:number;locked:boolean;last:string;turnReport?:{source:number;round:number;served:number;dispatch:{seat:number;count:number}[];refill:number;expired:number;rescue?:number};outcomes:{score:number;done:number;rush:number}[]};
+/** 桌上刚发生的事，给界面演出和流水账用；都是本来就公开的信息，不参与规则。 */
+export type PlayBody=
+ |{kind:"place";pawn:number;cell:number;cup:number}
+ |{kind:"route";pawn:number;from:number;cells:number[];gains:Count[];extra:Count;cost:number}
+ |{kind:"pour";plan:Count[];empty:boolean[]}
+ |{kind:"serve";drinks:{cup:number;uid:number;name:string;needs:Count;feature:boolean;cake:boolean}[];dispatch:{seat:number;count:number}[];refill:number;rescue:number;angry:{uid:number;name:string}[];coins:number}
+ |{kind:"upgrade";pick:Upgrade}
+ |{kind:"cake";card:CakeKind}
+ |{kind:"trade"};
+export type Play={n:number;seat:number;round:number}&PlayBody;
+export const PLAY_KEEP=14;
+export type CoffeeState={plays?:Play[];cake?:CakeState;phase:"place"|"route"|"pour"|"order"|"discard"|"finished";turn:number;startingSeat?:number;placeQueue:number[];seats:Seat[];deck:Order[];discard:Order[];supply:Count;bank:number;tray:Count;closed:null|"deck"|"penalty";round:number;locked:boolean;last:string;turnReport?:{source:number;round:number;served:number;dispatch:{seat:number;count:number}[];refill:number;expired:number;rescue?:number};outcomes:{score:number;done:number;rush:number}[]};
 export type Move={type:"PLACE";cell:number;cup:number}|{type:"UPGRADE";pick:Upgrade;triples?:number[][];assorted?:number[]}|{type:"ROUTE";pawn:number;cells:number[]}|{type:"POUR";plan:Count[];empty:boolean[];store?:Count}|{type:"SERVE";orders:(number|null)[]}|{type:"END"}
  |{type:"CAKE";uid:number;ingredient?:Ingredient;give?:Count;get?:Count;cell?:number;pawn?:number;order?:number;with?:number[]}
  |{type:"CAKE_RUSH";uids:number[]}|{type:"DISCARD";uids:number[]}|{type:"TILES";picks:Upgrade[]};
@@ -25,6 +36,10 @@ export const count=(bag:Count,key:Ingredient)=>bag[key]??0;
 export const score=(s:Seat)=>s.done.length+2*s.upgrades.length-s.lost;
 export const equal=(a:Count,b:Count)=>ingredients.every(k=>count(a,k)===count(b,k));
 const sum=(target:Count,key:Ingredient,n:number)=>{target[key]=count(target,key)+n;};
+const note=(s:CoffeeState,seat:number,body:PlayBody)=>{
+ const n=(s.plays?.at(-1)?.n??0)+1;
+ s.plays=[...(s.plays??[]),{n,seat,round:s.round,...body} as Play].slice(-PLAY_KEEP);
+};
 const invariant=(ok:unknown,msg:string)=>{if(!ok)throw Error(msg);};
 const validCell=(v:number)=>Number.isInteger(v)&&v>=0&&v<16;
 const fresh=():Seat=>({pawns:[],cups:[{},{},{}],orders:[[],[],[],[]],done:[],lost:0,rush:0,upgrades:[]});
@@ -94,7 +109,7 @@ export function preview(s:Pick<CoffeeState,"seats"|"supply"|"turn">&{cake?:{fx:C
   const extra=(k:CakeFx["x"][number])=>2**(fx?.x.filter(x=>x===k).length??0);
   invariant(Number.isInteger(pawn)&&p.pawns[pawn]!==undefined,"请先选择一枚自己的棋子");
   invariant(Array.isArray(cells)&&cells.length<=3+p.rush,"步数超过可用冲刺");
-  const supply={...s.supply}, tray:Count={};
+  const supply={...s.supply}, tray:Count={}, gains:Count[]=[];
   let prev=p.pawns[pawn];
   for(const [step,c] of cells.entries()){
     invariant(validCell(c),"位置无效");
@@ -109,9 +124,9 @@ export function preview(s:Pick<CoffeeState,"seats"|"supply"|"turn">&{cake?:{fx:C
     if(key==="coffee")n*=extra("coffee");
     // 终点加倍只算最后停下的那一步（路线中途经过同一格不算）。
     if(step===cells.length-1&&p.upgrades.includes("destination"))n*=2;
-    const actual=Math.min(n,count(supply,key));sum(supply,key,-actual);sum(tray,key,actual);prev=c;
+    const actual=Math.min(n,count(supply,key));sum(supply,key,-actual);sum(tray,key,actual);gains.push(actual?{[key]:actual}:{});prev=c;
   }
-  return {supply,tray,cost:Math.max(0,cells.length-3),blocked:occupied(s,s.turn,pawn,prev)};
+  return {supply,tray,gains,cost:Math.max(0,cells.length-3),blocked:occupied(s,s.turn,pawn,prev)};
 }
 function draw(s:CoffeeState,n:number,seat:number){
   const before=s.deck.length;
@@ -119,13 +134,14 @@ function draw(s:CoffeeState,n:number,seat:number){
   if(!s.deck.length)s.closed??="deck";
   return before-s.deck.length;
 }
-function advance(s:CoffeeState,p:Seat,served:number,dispatch:{seat:number;count:number}[]){
+function advance(s:CoffeeState,p:Seat,served:number,dispatch:{seat:number;count:number}[],drinks:Extract<PlayBody,{kind:"serve"}>["drinks"]){
   const aged=p.orders.pop()!;
-  p.lost+=aged.length;receive(s,p,aged.length);p.orders.unshift([]);
+  p.lost+=aged.length;const before=p.rush;receive(s,p,aged.length);p.orders.unshift([]);
   if(s.cake)s.cake.tokens+=aged.filter(o=>o.cake).length;
   if(p.lost>=5)s.closed??="penalty";
   const refill=s.seats.length===2?draw(s,1,s.turn):0;
   s.turnReport={source:s.turn,round:s.round,served,dispatch,refill,expired:aged.length};
+  note(s,s.turn,{kind:"serve",drinks,dispatch,refill,rescue:0,angry:aged.map(o=>({uid:o.uid,name:o.name})),coins:p.rush-before});
   if(s.cake){
     if(p.upgrades.includes("break")&&served<=1)drawCake(s,p,1);
     // 回合结束最多留 3 张蛋糕卡，多的由自己挑着弃。
@@ -147,7 +163,7 @@ function finish(s:CoffeeState){
   // 只在这种情况下，轮到的人从牌堆摸 1 张到第 1 格；平时完全按官方规则。
   if(s.seats.length>2&&s.deck.length&&s.seats.every(x=>x.orders.every(t=>!t.length))){
     const rescue=draw(s,1,next);
-    s.turnReport={...s.turnReport!,rescue};s.last="大家都没有小票，轮到的人从牌堆补 1 单";
+    s.turnReport={...s.turnReport!,rescue};const told=s.plays?.at(-1);if(told?.kind==="serve")told.rescue=rescue;s.last="大家都没有小票，轮到的人从牌堆补 1 单";
   }
 }
 function validBag(v:unknown,max=18):v is Count {
@@ -173,19 +189,20 @@ export function apply(s:CoffeeState,seat:number,a:Move){
   invariant(!s.cake?.choose?.length,"请先选好升级板块");
   invariant(s.phase==="place"&&validCell(a.cell)&&!occupied(s,seat,-1,a.cell),"这里不能放棋");
   invariant(Number.isInteger(a.cup)&&a.cup>=0&&a.cup<3,"请选择一只杯子");
-p.pawns.push(a.cell);take(s,p.cups[a.cup],grid[a.cell],1);
+note(s,seat,{kind:"place",pawn:p.pawns.length,cell:a.cell,cup:a.cup});p.pawns.push(a.cell);take(s,p.cups[a.cup],grid[a.cell],1);
   s.placeQueue.shift();s.turn=s.placeQueue[0]??s.startingSeat??0;
   if(!s.placeQueue.length){s.phase="route";s.last="开始营业，规划第一段路线";}
   return;
  case "UPGRADE":
   if(s.cake){upgradeCake(s,p,a);return;}
   invariant(s.phase==="route"&&!s.locked&&upgrades.includes(a.pick as never)&&!p.upgrades.includes(a.pick)&&p.done.length>=3,"当前不能升级");
-  p.upgrades.push(a.pick);s.discard.push(...p.done.splice(0,3));s.locked=true;s.last="完成三单换取了新能力";return;
+  note(s,seat,{kind:"upgrade",pick:a.pick});p.upgrades.push(a.pick);s.discard.push(...p.done.splice(0,3));s.locked=true;s.last="完成三单换取了新能力";return;
  case "ROUTE":{
   invariant(s.phase==="route"&&Array.isArray(a.cells)&&a.cells.length>=1,"至少移动一步");
   invariant(!s.cake||s.cake.fx.held!==a.pawn,"这名店员本回合用来帮手，不能移动");
   const result=preview(s,a.pawn,a.cells);
   invariant(!result.blocked,"可以经过其他棋子，但不能停在上面");
+  note(s,seat,{kind:"route",pawn:a.pawn,from:p.pawns[a.pawn],cells:[...a.cells],gains:result.gains,extra:s.cake?tidy(s.cake.fx.bonus):{},cost:result.cost});
   p.pawns[a.pawn]=a.cells.at(-1)!;p.rush-=result.cost;s.bank+=result.cost;
   s.tray=result.tray;s.supply=result.supply;
   if(s.cake){s.cake.fx.moved=a.pawn;for(const k of ingredients)sum(s.tray,k,count(s.cake.fx.bonus,k));s.cake.fx.bonus={};s.tray=tidy(s.tray);}s.phase="pour";s.last="原料已放上托盘";return;
@@ -204,6 +221,7 @@ p.pawns.push(a.cell);take(s,p.cups[a.cup],grid[a.cell],1);
     sum(s.supply,k,count(s.tray,k)+count(stored,k)-total);
     p.cups.forEach((b,i)=>{if(a.empty[i]){sum(s.supply,k,count(b,k));b[k]=0;}sum(b,k,count(a.plan[i],k));});
   });if(p.storage)p.storage=Object.fromEntries(Object.entries(store).filter(([,n])=>n));
+  note(s,seat,{kind:"pour",plan:a.plan.map(tidy),empty:[...a.empty]});
   s.tray={};s.phase="order";s.last="可以出餐：杯中原料须与订单完全一致";return;
   }
  case "SERVE":{
@@ -215,19 +233,20 @@ p.pawns.push(a.cell);take(s,p.cups[a.cup],grid[a.cell],1);
     const matching=p.orders.flat().find(o=>o.uid===id);
     invariant(matching&&equal(p.cups[i],matching.needs),"订单不匹配：检查缺少或多放的原料");return matching!;
    });
+   const drinks=list.flatMap((o,i)=>o?[{cup:i,uid:o.uid,name:o.name,needs:o.needs,feature:o.feature,cake:!!o.cake}]:[]);
    list.forEach((o,i)=>{if(!o)return;for(const k of ingredients)sum(s.supply,k,count(p.cups[i],k));p.cups[i]={};p.orders=p.orders.map(b=>b.filter(x=>x.uid!==o.uid));p.done.push(o);if(o.feature)receive(s,p,1);
      if(o.cake&&s.cake){o.cake=false;s.cake.tokens++;drawCake(s,p,1);}});
    const dispatch:{seat:number;count:number}[]=[];
    if(ids.length)for(let d=1;d<=Math.min(2,s.seats.length-1);d++){const next=(seat+d)%s.seats.length;const added=draw(s,ids.length,next);if(added)dispatch.push({seat:next,count:added});}
    s.last=ids.length?"已出餐 "+ids.length+" 杯 · 新订单按座次送达":"本轮没有出餐";
-   advance(s,p,ids.length,dispatch);return;
+   advance(s,p,ids.length,dispatch,drinks);return;
  }
  case "CAKE": playCake(s,p,a);return;
  case "CAKE_RUSH":{
   invariant(s.cake&&["route","pour","order"].includes(s.phase),"现在不能用蛋糕卡");
   const cards=pickCakes(p,a.uids,2);
   invariant(s.bank>0,"银行没有冲刺币了");
-  s.cake!.discard.push(...cards);receive(s,p,1);s.last="弃 2 张蛋糕卡换了 1 个冲刺币";return;
+  s.cake!.discard.push(...cards);receive(s,p,1);note(s,seat,{kind:"trade"});s.last="弃 2 张蛋糕卡换了 1 个冲刺币";return;
  }
  case "DISCARD":{
   invariant(s.phase==="discard","现在不用弃牌");
@@ -235,7 +254,7 @@ p.pawns.push(a.cell);take(s,p.cups[a.cup],grid[a.cell],1);
   s.cake!.discard.push(...pickCakes(p,a.uids,a.uids.length));finish(s);return;
  }
  case "END":
-  invariant(s.phase==="order","请完成移动和分杯");s.last="本轮没有出餐";advance(s,p,0,[]);return;
+  invariant(s.phase==="order","请完成移动和分杯");s.last="本轮没有出餐";advance(s,p,0,[],[]);return;
  default: throw Error("操作无效");
  }
 }
@@ -305,6 +324,7 @@ function playCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"CAKE"}>){
   }
   default: throw Error("这张卡在升级时使用");
   }
+  note(s,s.turn,{kind:"cake",card:k});
   p.cakes=p.cakes!.filter(x=>x!==card);c!.discard.push(card!,...extraCards);
   if(k==="review")drawCake(s,p,2);
   if(k==="rush")receive(s,p,2);
@@ -324,6 +344,6 @@ function upgradeCake(s:CoffeeState,p:Seat,a:Extract<Move,{type:"UPGRADE"}>){
   invariant(need>=0&&p.done.length>=need,"需要 3 张已完成订单（蛋糕卡可顶替）");
   p.rush-=assorted.length;s.bank+=assorted.length;
   c.discard.push(...pickCakes(p,uids,uids.length));
-  p.upgrades.push(a.pick);s.discard.push(...p.done.splice(0,need));s.locked=true;s.last="完成三单换取了新能力";
+  note(s,s.turn,{kind:"upgrade",pick:a.pick});p.upgrades.push(a.pick);s.discard.push(...p.done.splice(0,need));s.locked=true;s.last="完成三单换取了新能力";
 }
 export function compare(a:{score:number;done:number;rush:number},b:{score:number;done:number;rush:number}){return b.score-a.score||b.done-a.done||b.rush-a.rush;}
