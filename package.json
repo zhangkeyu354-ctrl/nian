@@ -70,6 +70,7 @@
     "verify:itb-protocol": "vitest run packages/im-the-boss/test",
     "verify:itb-browsers": "tsx scripts/verify-itb-browsers.ts",
     "verify:refresh": "tsx scripts/verify-refresh-rejoin.mts",
+    "verify:rt-online": "tsx scripts/verify-rt-online.mts",
     "verify:lobby": "tsx scripts/verify-lobby-display.ts",
     "verify:ek-screens": "tsx scripts/verify-ek-screens.mts",
     "verify:ek-site": "tsx scripts/verify-ek-site.mts",

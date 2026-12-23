@@ -31,11 +31,29 @@ interface Options { allowFixedSeed?: boolean }
 function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw Error(msg);
 }
+/** 每种公开事件的演出时长（毫秒），和 apps/web/src/nn/director.ts 对应 */
+const SHOW: Record<string, number> = { round: 2300, nightfall: 700, play: 950, look: 1050, aim: 900, spare: 800, reveal: 1450, kill: 2050, steal: 850, trade: 850, dig: 600, fizzle: 700, result: 0 };
+/** 从 prev 到 next 客户端要演多久：人机等演完再动，真人的倒计时也从演完才开始算 */
+export function showTime(prev: NNState | null, next: NNState | null) {
+  if (!prev || !next || prev === next) return 0;
+  let ms = 0, last = "";
+  for (const l of next.log.slice(prev.log.length)) {
+    const t = l.ev?.t;
+    if (!t) continue;
+    ms += t === "play" && last === "play" ? 160 : SHOW[t] ?? 0; // 同时亮牌是一起飞的
+    last = t;
+  }
+  if (next.phase === "NIGHT" && next.night?.stage !== prev.night?.stage) ms += 1450;
+  if (prev.draft?.step === 1 && next.draft?.step === 2) ms += 650;
+  return Math.min(ms, 9000);
+}
 const GAME = new Set(["DRAFT_PICK", "DECIDE", "TARGET", "CHOOSE", "ACK"]);
 
 export class NNRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 客户端演到什么时候（只影响节奏，不存档） */
+  showUntil = 0;
   constructor(public file: NNFile, public directory: string, public options: Options = {}) {}
   static create(code: string, directory: string, options: Options = {}) {
     ensure(/^[A-Z2-9]{4}$/.test(code), "房间号无效");
@@ -118,6 +136,7 @@ export class NNRoom {
     const host = this.hostSeat();
     if (["SET_COUNT", "START", "REMATCH", "ADD_BOT", "REMOVE_BOT", "KICK", "TAKEOVER"].includes(c.type)) ensure(seat === host, "只有房主可以操作");
     return this.transaction(() => {
+      const before = this.file.state;
       if (this.file.vote && now >= this.file.vote.expiresAt) this.file.vote = null;
       if (c.type === "TAKEOVER") {
         ensure(this.file.state && this.file.state.phase !== "FINISHED", "当前不能托管");
@@ -195,6 +214,7 @@ export class NNRoom {
             throw Error("请先开始对局");
         }
       this.file.seq[me.id] = seq;
+      this.addShow(before, now);
       this.resetDeadline(now);
       this.file.version++;
       return { changed: true };
@@ -211,18 +231,24 @@ export class NNRoom {
     if (!pd) return [`${st.round}:${nt.stage}:decide`, NN_LIMITS.decide];
     return [`${st.round}:${nt.stage}:${pd.type}:${pd.seat}:${"card" in pd ? pd.card : ""}`, pd.type === "REACT" ? NN_LIMITS.react : NN_LIMITS.pending];
   }
+  private addShow(before: NNState | null, now: number) {
+    const ms = showTime(before, this.file.state);
+    if (ms) this.showUntil = Math.max(this.showUntil, now) + ms;
+  }
   resetDeadline(now = Date.now()) {
     const [key, ms] = this.waitKey();
     if (key !== this.file.deadlineKey) {
       this.file.deadlineKey = key;
-      this.file.deadline = key ? now + ms : null;
+      this.file.deadline = key ? Math.max(now, Math.min(this.showUntil, now + 9000)) + ms : null;
     }
   }
   /** 倒计时到了：替没操作的人做默认选择 */
   tick(now = Date.now()) {
     if (!this.file.state || !this.file.deadline || now < this.file.deadline) return false;
     return this.transaction(() => {
-      this.file.state = timeoutNN(this.file.state!);
+      const before = this.file.state!;
+      this.file.state = timeoutNN(before);
+      this.addShow(before, now);
       this.file.deadlineKey = "";
       this.file.deadline = null; // 清掉已用过的截止时间，否则下一阶段会被立刻判超时/每秒空转广播
       this.resetDeadline(now);
@@ -234,13 +260,16 @@ export class NNRoom {
   botTick(now = Date.now()) {
     const st = this.file.state;
     if (!st || st.phase === "FINISHED") return false;
-    if (now - this.file.updatedAt < (st.phase === "NIGHT" ? 1300 : 700)) return false;
+    // 选牌、决定亮不亮时不拖拉；轮到人机结算时，等大家看完上一段演出再动
+    const quick = st.phase !== "NIGHT" || !st.night?.pending;
+    if (now < this.showUntil + (quick ? 0 : 350) || now - this.file.updatedAt < (quick ? 450 : 900)) return false;
     for (let seat = 0; seat < this.file.players.length; seat++) {
       if (!this.file.players[seat]?.bot) continue;
       const cmd = botMove(st, seat);
       if (!cmd) continue;
       return this.transaction(() => {
         this.file.state = reduceNN(st, cmd);
+        this.addShow(st, now);
         this.resetDeadline(now);
         this.file.version++;
         return true;

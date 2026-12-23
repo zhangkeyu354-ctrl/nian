@@ -52,6 +52,24 @@ export interface UNRoomFile {
 
 const fail = (code: string): never => { throw new Error(code); };
 
+/** 上一步动作的演出要多占多少毫秒（对应前端 un/director.ts） */
+function showTime(s: UNState) {
+  let ms = 0;
+  for (const e of [...s.log].reverse()) {
+    if (e.t === "finish") ms += 1200;
+    else if (e.t === "out") ms += 900;
+    else if (e.t === "flip") ms += 800;
+    else if (e.t === "challenge") ms += 900;
+    else if (e.t === "swap" || e.t === "rotate") ms += 600;
+    else if (e.t === "skip" || e.t === "reverse" || e.t === "catch") ms += 350;
+    else if (e.t === "roulette" || e.t === "discardAll") ms += 500;
+    else if (e.t === "draw" && e.n > 1) ms += Math.min(700, e.n * 80);
+    else if (e.t === "play" && e.card.k !== "n") ms += 250;
+    if (e.t === "play" || e.t === "pass" || e.t === "challenge" || e.t === "catch" || e.t === "round" || (e.t === "draw" && e.why === "turn")) break;
+  }
+  return Math.min(ms, 2600);
+}
+
 export class UNRoom {
   state: UNState | null = null;
   connections = new Map<string, number>();
@@ -136,7 +154,7 @@ export class UNRoom {
     } else if (t === "SET_RULES") {
       const r = action.rules ?? {};
       if (r.mode !== undefined && r.mode !== "classic" && r.mode !== "mercy" && r.mode !== "flip") fail("BAD_ACTION");
-      for (const k of ["stack", "stackMix", "challenge", "sevenZero", "jumpIn", "drawUntil"] as const) if (r[k] !== undefined && typeof r[k] !== "boolean") fail("BAD_ACTION");
+      for (const k of ["stack", "stackMix", "challenge", "sevenZero", "jumpIn", "drawUntil", "playOut"] as const) if (r[k] !== undefined && typeof r[k] !== "boolean") fail("BAD_ACTION");
       if (r.target !== undefined && ![0, 500, 1000].includes(r.target)) fail("BAD_ACTION");
       this.file.rules = normalizeRules({ ...this.file.rules, ...r });
     } else if (t === "START") {
@@ -230,7 +248,13 @@ export class UNRoom {
     const s = this.state;
     if (!s || s.phase === "FINISHED" || !this.connections.size) return null;
     // 有人剩一张没喊 UNO：人机多等一会儿，给真人留出抡锤子的时间
-    if (this.autoMove(at)) return s.phase === "ROUND_END" ? 1500 : s.unoWindow !== null ? 2400 + randomInt(800) : 900 + randomInt(700);
+    if (this.autoMove(at)) {
+      if (s.phase === "ROUND_END") return 1500;
+      if (s.unoWindow !== null) return 2400 + randomInt(800);
+      // 等上一步的演出播完再动；真人都打完了只剩人机收尾时走快些
+      const human = s.players.some((p, i) => !p.out && p.place === null && !this.file.players.find((x) => x.playerId === this.file.lineup[i])?.bot);
+      return Math.round((950 + showTime(s) + randomInt(600)) * (human ? 1 : 0.45));
+    }
     let soonest: number | null = null;
     for (const [id, since] of this.awaySince) {
       if (!this.file.lineup.includes(id) || (this.connections.get(id) ?? 0) > 0) continue;
