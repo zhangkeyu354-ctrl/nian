@@ -21,5 +21,5 @@ it("shows the monster's actual die result before its move", () => {
     name={(id) => id} colorOf={() => "#ffcc22"} me="p1" onSkip={() => {}} />);
   expect(html).toContain("巨口怪物掷骰");
   expect(html).toContain("掷出 4");
-  expect(html).toContain("/dice/player-1-4.svg");
+  expect(html).toContain('data-value="4"');
 });

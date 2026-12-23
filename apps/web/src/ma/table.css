@@ -156,15 +156,15 @@
 .mg-throwpad b { display: block; font: 400 25px/1.15 var(--title); }
 .mg-throwpad small { color: #e0d6e8; font-size: 14px; }
 .mg-game .mg-throwdie { width: 72px; height: 72px; touch-action: none; cursor: grab; position: relative; z-index: 5; }
-.mg-throwdie img { width: 100%; height: 100%; display: block; animation: mg-nudge 1.8s ease-in-out infinite; }
-.mg-throwpad.hold img { animation: mg-shake .16s linear infinite; }
+.mg-throwdie .mg-face { width: 100%; height: 100%; display: block; animation: mg-nudge 1.8s ease-in-out infinite; }
+.mg-throwpad.hold .mg-face { animation: mg-shake .16s linear infinite; }
 .mg-throwdie.gone { transition: transform .28s ease-in, opacity .28s; transform: translate(60px, -260px) rotate(300deg) scale(.7) !important; opacity: 0; }
 @keyframes mg-nudge { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-9px) rotate(-9deg); } 88% { transform: translateY(0) rotate(5deg); } }
 @keyframes mg-shake { 0%, 100% { transform: rotate(-14deg) scale(1.08); } 50% { transform: rotate(14deg) scale(1.08) translateY(-4px); } }
 .mg-faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .mg-faces button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 60px; }
-.mg-faces img { width: 100%; max-width: 48px; } .mg-faces small { font-size: 13px; }
-.mg-faces button:active img { transform: scale(.88); }
+.mg-faces .mg-face { width: 100%; max-width: 48px; } .mg-faces small { font-size: 13px; }
+.mg-faces button:active .mg-face { transform: scale(.88); }
 .mg-targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }
 .mg-game .mg-targets button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 10px; background: rgba(255,248,232,.13); min-height: 78px; }
 .mg-game .mg-targets button:active, .mg-game .mg-targets .picked { background: var(--sun); color: var(--ink); }
@@ -182,15 +182,25 @@
 .mg-throw { display: grid; justify-items: center; gap: 6px; margin-top: -8%; }
 .mg-tag, .mg-throw strong { position: relative; z-index: 2; }
 .mg-tag { padding: 4px 14px 5px !important; border-radius: 14px; background: var(--pc); color: #fff; font: 400 18px/1.2 var(--title); text-shadow: 0 1px 2px rgba(0,0,0,.45); }
-.mg-die { position: relative; display: block; width: 108px; height: 108px; }
-.mg-die img { position: relative; width: 100%; height: 100%; display: block; }
+.mg-die { --d: 108px; position: relative; display: block; width: var(--d); height: var(--d); }
+.mg-fly, .mg-spin, .mg-cube, .mg-cube > span { position: absolute; inset: 0; display: block; }
+.mg-fly { perspective: calc(var(--d) * 5); }
+.mg-spin, .mg-cube { transform-style: preserve-3d; }
+/* 整个立方体往后退半格：停下时朝前那面正好是原来的大小 */
+.mg-spin { transform: translateZ(calc(var(--d) * -.464)); }
+.mg-cube > span { backface-visibility: hidden; transform: var(--f) translateZ(calc(var(--d) * .464)); }
+.mg-cube .f1 { --f: rotateY(0deg); } .mg-cube .f2 { --f: rotateY(90deg); } .mg-cube .f3 { --f: rotateX(90deg); } .mg-cube .f4 { --f: rotateX(-90deg); } .mg-cube .f5 { --f: rotateY(-90deg); } .mg-cube .f6 { --f: rotateY(180deg); }
+.mg-face { width: 100%; height: 100%; display: block; }
 .mg-die > i { position: absolute; left: 12%; right: 12%; bottom: -8px; height: 18px; border-radius: 50%; background: rgba(12,8,18,.38); }
-.mg-die.rolling img { animation: mg-toss var(--ma-dice-ms, .75s) cubic-bezier(.2,.6,.5,1) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.mg-die.rolling .mg-fly { animation: mg-toss var(--ma-dice-ms, .75s) cubic-bezier(.2,.6,.5,1) both; animation-delay: calc(var(--i, 0) * 30ms); }
+.mg-die.rolling .mg-spin { animation: mg-tumble var(--ma-dice-ms, .75s) linear both; animation-delay: calc(var(--i, 0) * 30ms); }
 .mg-die.rolling > i { animation: mg-shade var(--ma-dice-ms, .75s) both; }
-@keyframes mg-toss { 0% { transform: translate(var(--x, -40px), var(--y, 330px)) rotate(var(--r, -560deg)) scale(.7); } 45% { transform: translate(-16px, -120px) rotate(-250deg) scale(1.16); } 78% { transform: translate(-4px, 0) rotate(-40deg) scale(1.02,.92); } 89% { transform: translate(0, -20px) rotate(-14deg); } 100% { transform: none; } }
-.mg-throw.theirs .mg-die { --x: 60px; --y: -300px; --r: 420deg; }
+@keyframes mg-toss { 0% { transform: translate(var(--x, -40px), var(--y, 330px)) scale(.7); } 42% { transform: translate(-16px, -120px) scale(1.16); } 72% { transform: translate(-4px, 0) scale(1.02,.94); } 81% { transform: translate(0, -16px); } 90%, 100% { transform: none; } }
+/* 只有这一段转动：第一次落地时点数已经朝前，最后一小跳把它摆正，比换成「落定」早一点停稳 */
+@keyframes mg-tumble { 0% { transform: translateZ(calc(var(--d) * -.464)) rotateZ(var(--r, -220deg)) rotateX(-800deg) rotateY(330deg); } 42% { transform: translateZ(calc(var(--d) * -.464)) rotateZ(calc(var(--r, -220deg) * .35)) rotateX(-300deg) rotateY(120deg); } 72% { transform: translateZ(calc(var(--d) * -.464)) rotateZ(calc(var(--r, -220deg) * .05)) rotateX(-32deg) rotateY(16deg); } 82% { transform: translateZ(calc(var(--d) * -.464)) rotateZ(3deg) rotateX(9deg) rotateY(-5deg); } 90%, 100% { transform: translateZ(calc(var(--d) * -.464)); } }
+.mg-throw.theirs .mg-die { --x: 60px; --y: -300px; --r: 200deg; }
 @keyframes mg-shade { 0%, 45% { transform: scale(.4); opacity: .3; } 78% { transform: none; opacity: 1; } }
-.mg-die.landed img { animation: mg-land .3s var(--snap); }
+.mg-die.landed .mg-fly { animation: mg-land .3s var(--snap); }
 @keyframes mg-land { 0% { transform: scale(1.14,.82); } }
 .mg-die.six::before { content: ""; position: absolute; inset: -36px; background: var(--sun); clip-path: polygon(50% 0,58% 30%,79% 9%,72% 38%,100% 35%,77% 52%,97% 72%,68% 66%,68% 97%,52% 72%,33% 98%,33% 68%,4% 75%,24% 53%,0 36%,29% 38%,21% 9%,43% 30%); animation: mg-six .5s var(--snap) both; }
 @keyframes mg-six { from { transform: scale(.2) rotate(-40deg); } }
@@ -202,7 +212,7 @@
 .mg-duel > div:first-child { clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%); } .mg-duel > div:nth-child(2) { clip-path: polygon(10% 0, 100% 0, 100% 100%, 0 100%); --from: 120%; }
 @keyframes mg-slam { from { transform: translateX(var(--from, -120%)); } }
 .mg-duel > div > img { height: 120px; transition: transform .3s; } .mg-duel .lose > img { transform: rotate(-80deg) translateX(-20px); filter: grayscale(1); }
-.mg-duel .mg-die { width: 70px; height: 70px; } .mg-duel small { font: 400 17px/1.2 var(--title); color: #fff; }
+.mg-duel .mg-die { --d: 70px; } .mg-duel small { font: 400 17px/1.2 var(--title); color: #fff; }
 .mg-duel > b { position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); padding: 2px 18px 4px; border-radius: 12px; background: var(--ink); font: 400 28px/1.3 var(--title); white-space: nowrap; }
 .mg-cutin { position: absolute; left: 0; right: 0; top: 7%; height: 172px; display: flex; align-items: center; filter: drop-shadow(0 6px 0 rgba(12,8,18,.4)); animation: mg-cut .34s cubic-bezier(.2,.9,.3,1) both; }
 @keyframes mg-cut { from { transform: translateX(-105%); } }
@@ -233,7 +243,7 @@
 .mg-start li img { height: 92px; align-self: flex-start; margin: 5px 0 0 6px; } .mg-start li b { display: block; font: 400 21px/1.1 var(--title); } .mg-start li small { font-size: 13px; }
 .mg-start ul:is(.n7,.n8,.n5,.n6) li { height: 60px; }
 .mg-curse { display: grid; justify-items: center; gap: 8px; width: min(92%, 380px); padding: 18px; background: #4a2a78; border-radius: 16px; text-align: center; }
-.mg-curse h2 { font: 400 28px/1.1 var(--title); color: var(--sun); } .mg-curse .mg-die { width: 74px; height: 74px; margin-bottom: 6px; } .mg-curse strong { font: 400 20px/1.2 var(--title); }
+.mg-curse h2 { font: 400 28px/1.1 var(--title); color: var(--sun); } .mg-curse .mg-die { --d: 74px; margin-bottom: 6px; } .mg-curse strong { font: 400 20px/1.2 var(--title); }
 .mg-curse ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; } .mg-curse li { padding: 3px 10px; border-radius: 12px; background: var(--pc); font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.5); } .mg-curse li small { margin-left: 6px; }
 .mg-skip { position: absolute; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); text-align: center; color: var(--dim); font-size: 14px; } .ov-podium .mg-skip { width: max-content; margin: 0 auto; padding: 5px 14px; border-radius: 99px; color: #fff8e8; background: #15121c; z-index: 5; } .ov-champion .mg-skip { color: #fff8e8; }
 .mg-paper { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
