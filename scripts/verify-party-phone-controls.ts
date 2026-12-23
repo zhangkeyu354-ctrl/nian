@@ -48,14 +48,14 @@ try {
 
         let evidence = host;
         if (game === "tp") {
-          await host.getByRole("button", { name: /开始游戏/ }).click();
-          for (const [page, theme] of [[host, "影视"], [guest, "成语"]] as const) {
-            const vote = page.locator(".tp-theme-grid").getByRole("button", { name: theme, exact: true });
+          await host.locator(".tp-dock .tp-go").click();
+          for (const [page, theme] of [[host, "网络"], [guest, "成语"]] as const) {
+            const vote = page.locator(".tp-covers button", { hasText: theme });
             await hit(vote);
             await vote.tap();
-            await page.locator('.tp-theme-grid button[aria-pressed="true"]').waitFor();
-            assert.equal((await vote.textContent())?.trim(), theme);
-            const tally = page.locator(".tp-theme-ballot .st-pill");
+            await page.locator('.tp-covers button[aria-pressed="true"]').waitFor();
+            assert.equal(await vote.locator("strong").textContent(), theme);
+            const tally = page.locator(".tp-theme .tp-say p");
             await hit(tally);
           }
         } else if (game === "dc") {

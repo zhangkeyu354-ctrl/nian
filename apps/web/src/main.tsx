@@ -25,6 +25,7 @@ const Online = lazy(() => import("./Online.tsx").then(m => ({ default: m.Online 
 const DyingMessage = lazy(() =>
   import("./dm/DyingMessage.tsx").then((m) => ({ default: m.DyingMessage })),
 );
+const Tale = lazy(() => import("./tp/Tale.tsx").then(m => ({ default: m.Tale })));
 const DrawingParty = lazy(() => import("./drawing/DrawingParty.tsx").then(m => ({default:m.DrawingParty})));
 const WitchTown = lazy(() => import("./wt/WitchTown.tsx").then(m => ({ default: m.WitchTown })));
 const WitchTownMock = lazy(() => import("./wt/Mock.tsx").then(m => ({ default: m.WitchTownMock })));
@@ -119,7 +120,8 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "rk": return <Rummikub {...credentials} />;
     case "ss": return <SodaSmugglers {...credentials} />;
     case "xb": return <Xiabaiwang {...credentials} />;
-    case "tp": case "fa": return <DrawingParty mode={game} {...credentials} />;
+    case "tp": return <Tale {...credentials} />;
+    case "fa": return <DrawingParty mode="fa" {...credentials} />;
     case "nd": return <NaodongScale {...credentials} />;
     case "kb": return <Kariba {...credentials} />;
     case "nm": return <SixNimmt {...credentials} />;
@@ -202,8 +204,10 @@ if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getE
       <FeelDemo />
     ) : q.get("view") === "props" ? (
       <Gallery />
-    ) : q.get("game") === "tp" || q.get("game") === "fa" ? (
-      <Suspense fallback={null}><DrawingParty mode={q.get("game") as "tp"|"fa"} /></Suspense>
+    ) : q.get("game") === "tp" ? (
+      <Suspense fallback={null}><Tale /></Suspense>
+    ) : q.get("game") === "fa" ? (
+      <Suspense fallback={null}><DrawingParty mode="fa" /></Suspense>
     ) : q.get("game") === "wt" ? (
       <Suspense fallback={null}>{q.has("mock") ? <WitchTownMock /> : <WitchTown />}</Suspense>
     ) : q.get("game") === "xb" ? (

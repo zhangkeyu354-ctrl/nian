@@ -34,7 +34,7 @@ it("theme votes are private, locked, validated, and get a full 60s writing stage
   expect(() => act(s, "a", { type: "TEXT", text: "先写" }, 1400)).toThrow();
   s = tick(s, s.deadline);
   expect(s.phase).toBe("PROMPT");
-  expect(s.deadline).toBe(62800);
+  expect(s.deadline).toBe(63100);
   // Theme is a hint: unrelated content is valid, and no server words enter the chain.
   s = act(s, "a", { type: "TEXT", text: "不属于歌词也能写" }, 3000);
   expect(s.chains[0][0].text).toBe("不属于歌词也能写");

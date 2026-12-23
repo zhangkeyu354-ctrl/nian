@@ -1,3 +1,4 @@
+import { LAST_PAGE_MS, PASS_MS, THEME_MS, VERDICT_RESULT_MS } from "./show.ts";
 export type Mode = "tp" | "fa";
 export type Point = [number, number, number];
 export const COLORS = [
@@ -12,6 +13,12 @@ export const COLORS = [
   "#d6408f",
   "#6f9a2a",
 ];
+/** 传情画意能用的笔：前十支就是座位颜色，再加肤色和棕色；最后一个是橡皮（纸的颜色） */
+export const INKS = [...COLORS, "#f3c19a", "#7a4a2b", "#ffffff"];
+export const ERASER = INKS.length - 1;
+/** 画笔四种粗细，橡皮四种粗细 */
+export const PEN_WIDTHS = [4, 8, 16, 28];
+export const ERASER_WIDTHS = [16, 28, 48, 80];
 export interface Stroke {
   id: string;
   color: number;
@@ -175,6 +182,8 @@ export type Action =
   | { type: "CATEGORY_VOTE"; category: number }
   | { type: "TEXT"; text: string }
   | { type: "SUBMIT" }
+  /** 传情画意：交了之后、大家还没交齐，拿回来接着改 */
+  | { type: "REVISE" }
   | { type: "VOTE"; target: string }
   | { type: "BEGIN_GUESS" }
   | { type: "GUESS"; answer: string }
@@ -191,6 +200,8 @@ export interface GameView {
   turn: number;
   deadline: number;
   completed: number;
+  /** 传情画意出题、画、猜时，已经交了的人 */
+  doneIds?: string[];
   currentId?: string;
   theme?: string;
   themes?: string[];
@@ -416,8 +427,8 @@ export function validateStroke(s: {
     s.id.length > 100 ||
     !Number.isInteger(s.color) ||
     s.color < 0 ||
-    s.color >= COLORS.length ||
-    ![4, 8, 16, 28].includes(s.width)
+    s.color >= INKS.length ||
+    !(s.color === ERASER ? ERASER_WIDTHS : PEN_WIDTHS).includes(s.width)
   )
     fail("无效画笔");
   checkPoints(s.points);
@@ -556,7 +567,8 @@ export function taskFor(s: Game, id: string) {
     id: s.id + "-" + c + "-" + s.step,
     chain: String(c),
     kind: (s.step % 2 ? "drawing" : "text") as "drawing" | "text",
-    source: s.chains[c].at(-1)!,
+    // 交了以后最后一页是自己的，看的还是上家那页
+    source: s.chains[c][s.step - 1],
   };
 }
 function nextTask(s: Game, now: number) {
@@ -570,7 +582,7 @@ function nextTask(s: Game, now: number) {
     return;
   } else s.step++;
   s.done = [];
-  s.deadline = now + (s.step % 2 ? 90000 : 40000);
+  s.deadline = now + PASS_MS + (s.step % 2 ? 90000 : 40000);
 }
 function resolveCategory(s: Game, now: number) {
   const totals = new Map<number, number>();
@@ -639,7 +651,7 @@ function resolveTheme(s: Game, now: number) {
       ? undefined
       : TP_THEMES[choice === 5 ? (s.themeRandomIndex ?? 0) % 5 : choice];
   s.phase = "THEME_RESULT";
-  s.deadline = now + 1500;
+  s.deadline = now + THEME_MS;
 }
 const awardChain = (s: Game) => Math.floor(s.cursor / (s.steps + 1));
 function winners(t: Record<string, number>): string[] {
@@ -650,7 +662,7 @@ function winners(t: Record<string, number>): string[] {
         .sort()
     : [];
 }
-function resolveVerdict(s: Game) {
+function resolveVerdict(s: Game, now: number) {
   for (const p of s.players)
     if (!Object.hasOwn(s.verdictVotes!, p.id)) s.verdictVotes![p.id] = null;
   const values = Object.values(s.verdictVotes!),
@@ -670,7 +682,12 @@ function resolveVerdict(s: Game) {
     votes: structuredClone(s.verdictVotes!),
   });
   s.phase = "VERDICT_RESULT";
-  s.deadline = 0;
+  s.deadline = now + VERDICT_RESULT_MS;
+}
+function startAward(s: Game, now: number) {
+  s.phase = "AWARD";
+  s.awardVotes = {};
+  s.deadline = now + 30000;
 }
 function resolveAward(s: Game) {
   for (const p of s.players)
@@ -728,16 +745,14 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
         s.phase = s.verdictResults ? "VERDICT" : "AWARD";
         s.verdictVotes = {};
         s.awardVotes = {};
-        s.deadline = now + 30000;
+        s.deadline = now + LAST_PAGE_MS + 30000;
       }
     }
     return s;
   }
   if (s.mode === "tp" && a.type === "NEXT" && s.phase === "VERDICT_RESULT") {
     if (id !== s.players[0].id) fail("由房主继续");
-    s.phase = "AWARD";
-    s.awardVotes = {};
-    s.deadline = now + 30000;
+    startAward(s, now);
     return s;
   }
   if (s.mode === "tp" && a.type === "NEXT" && s.phase === "AWARD_RESULT") {
@@ -764,7 +779,7 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
     if (Object.hasOwn(s.verdictVotes!, id)) fail("已经提交成功判断票");
     s.verdictVotes![id] = a.choice;
     if (Object.keys(s.verdictVotes!).length === s.players.length)
-      resolveVerdict(s);
+      resolveVerdict(s, now);
   } else if (
     s.mode === "tp" &&
     s.phase === "THEME" &&
@@ -817,6 +832,11 @@ export function act(state: Game, id: string, a: Action, now: number): Game {
     if (!deck!.length) fail("词库里的词用完了，请自己写一个");
     s.wordOffers![id] = deck!.splice(0, WORD_OFFER_SIZE);
     s.wordRerolls![id] = used + 1;
+  } else if (s.mode === "tp" && a.type === "REVISE") {
+    if (!["PROMPT", "TASK"].includes(s.phase) || !s.done.includes(id)) fail("现在不能拿回来改");
+    // 交上去的一定是这条链的最后一页：大家交齐之前不会往后传
+    s.chains[s.phase === "PROMPT" ? s.players.findIndex((p) => p.id === id) : Number(taskFor(s, id)!.chain)].pop();
+    s.done = s.done.filter((x) => x !== id);
   } else if (s.mode === "tp") {
     if (s.done.includes(id)) fail("已经提交");
     if (s.phase === "PROMPT" && a.type === "TEXT") {
@@ -878,7 +898,8 @@ export function tick(state: Game, now: number): Game {
     s.phase = "PROMPT";
     s.deadline = now + 60000;
     dealWords(s);
-  } else if (s.mode === "tp" && s.phase === "VERDICT") resolveVerdict(s);
+  } else if (s.mode === "tp" && s.phase === "VERDICT") resolveVerdict(s, now);
+  else if (s.mode === "tp" && s.phase === "VERDICT_RESULT") startAward(s, now);
   else if (s.mode === "tp" && s.phase === "AWARD") resolveAward(s);
   else if (s.mode === "tp" && (s.phase === "PROMPT" || s.phase === "TASK")) {
     for (const p of s.players.filter((p) => !s.done.includes(p.id))) {
@@ -893,7 +914,7 @@ export function tick(state: Game, now: number): Game {
         const t = taskFor(s, p.id)!;
         s.chains[Number(t.chain)].push(
           t.kind === "drawing"
-            ? { kind: "drawing", author: p.id, drawingId: t.id, missing: true }
+            ? { kind: "drawing", author: p.id, drawingId: t.id, ...(s.drawings[t.id]?.strokes.length ? {} : { missing: true }) }
             : { kind: "text", author: p.id, text: "未猜出", missing: true },
         );
         closeDrawing(s, t.id);
@@ -985,6 +1006,7 @@ export function viewFor(s: Game, id: string): GameView {
       : {}),
   });
   if (s.mode === "tp") {
+    if (s.phase === "PROMPT" || s.phase === "TASK") v.doneIds = [...s.done];
     v.theme = s.theme;
     v.wordMode = s.wordDecks ? "cards" : "free";
     if (s.phase === "THEME") {

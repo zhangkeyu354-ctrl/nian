@@ -14,15 +14,12 @@ import {
   type Drawing,
 } from "../../../../packages/drawing-party/src/index.ts";
 import { Studio } from "./Studio.tsx";
-import { Board } from "./Board.tsx";
 import { drawingId } from "./id.ts";
-import { paint } from "./render.ts";
 import { feel } from "./feel.ts";
-import { useSeenSync } from "../seen.ts";
 import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { KickButton } from "../KickButton.tsx";
 import { Portrait } from "./StudioArt.tsx";
-import { FakeArtistCover, TelephoneCover } from "./Covers.tsx";
+import { FakeArtistCover } from "./Covers.tsx";
 import "./studio.css";
 import "./drawing-party.css";
 interface Snapshot {
@@ -41,17 +38,6 @@ interface Snapshot {
 const seatStatus = (seat: Snapshot["players"][number]) =>
   seat.connected ? (seat.ready ? "已准备" : "等待准备") : "离线";
 const op = drawingId;
-const phaseNames: Record<string, string> = {
-  PROMPT: "写下初始题目",
-  TASK: "传情画意",
-  DRAW: "共同创作",
-  DISCUSS: "讨论时间",
-  VOTE: "找出伪画家",
-  OBSERVE: "最后一次观察",
-  GUESS: "猜出这幅画",
-  REVEAL: "揭晓时刻",
-  RESULT: "本局结束",
-};
 export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mode: Mode; code?: string; token?: string }) {
   const socket = useMemo(() => io({ autoConnect: false }), []),
     [snap, setSnap] = useState<Snapshot | null>(null),
@@ -62,24 +48,19 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
     ),
     [name, setName] = useState(localStorage.getItem("dp-name") ?? ""),
     [count, setCount] = useState(3),
-    [input, setInput] = useState(""),
     [busy, setBusy] = useState(false),
     [inkBusy, setInkBusy] = useState(false),
     [now, setNow] = useState(Date.now()),
-    [secret, setSecret] = useState(false),
-    [rules, setRules] = useState(false),
-    [vote, setVote] = useState(""),
-    [hideWord, setHideWord] = useState(false);
+    [rules, setRules] = useState(false);
   const state = useRef({ snap, code });
   state.current = { snap, code };
   useRoomErrorToast(error);
   const dpv = snap?.view as any; // 只读身份/阶段，不用画作
   const dpMyTurn = !!dpv && !!snap?.me && (
-    (dpv.mode === "tp" && (dpv.phase === "PROMPT" || dpv.phase === "TASK") && !dpv.submitted) ||
     (dpv.mode === "fa" && ((dpv.phase === "DRAW" && dpv.turn === snap.me) || (dpv.phase === "VOTE" && !dpv.submitted) || (dpv.phase === "GUESS" && dpv.role === "fake")))
   );
   useTurnAlert(dpMyTurn);
-  const title = mode === "tp" ? "传情画意" : "纽约伪画家",
+  const title = "纽约伪画家",
     token = () => partyToken ?? localStorage.getItem("dp-token-" + state.current.code) ?? "";
   const request = (event: string, payload: object) =>
     new Promise<any>((resolve, reject) => {
@@ -209,9 +190,6 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
     my = snap?.players.find((p) => p.id === snap.me),
     canAct = connected && !busy;
   useEffect(() => {
-    setInput("");
-    setVote("");
-    setSecret(false);
     setInkBusy(false);
   }, [v?.id, v?.phase, v?.step, v?.turn]);
   useEffect(() => {
@@ -229,13 +207,6 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
       delete (window as any).render_game_to_text;
     };
   }, [snap, connected]);
-  // 词库避重：手机记下见过的候选词，回到房间大厅时报给服务器，下局开局避开
-  useSeenSync(
-    "tp",
-    { code: mode === "tp" ? snap?.code : undefined, seated: !!snap?.me, inGame: !!v },
-    mode === "tp" ? (v?.wordOffers ?? []).map((w) => w.id) : [],
-    (ids) => void request("dp:action", { code: state.current.code, token: token(), op: op(), scope: "lobby", action: { type: "SEEN", ids } }).catch(() => {}),
-  );
   const submit = async (action: object) => {
     if (!snap) return;
     setBusy(true);
@@ -297,89 +268,13 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
   const send = async (chunk: Chunk) => {
     await request("dp:stroke", { code, token: token(), scope, chunk });
   };
-  const edit = async (kind: string, revision: number) => {
-    const r = await request("dp:edit", {
-      code,
-      token: token(),
-      scope,
-      kind,
-      revision,
-    });
-    setSnap(r.snapshot);
-  };
-  const textForm = (label: string) => (
-    <form
-      className="dp-text-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (input.trim() && canAct) void submit({ type: "TEXT", text: input });
-      }}
-    >
-      <label>
-        {label}
-        <textarea
-          aria-label={label}
-          maxLength={80}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={
-            v?.phase === "PROMPT"
-              ? "例如：戴着墨镜吃西瓜的企鹅"
-              : "看起来像什么？大胆写下来"
-          }
-        />
-      </label>
-      <span>{Array.from(input).length}/40</span>
-      <button
-        className="dp-primary"
-        disabled={!canAct || !input.trim() || Array.from(input).length > 40}
-      >
-        写好了 →
-      </button>
-    </form>
-  );
-  const display = (d: Drawing | undefined, key: string) => (
-    <Board
-      drawing={d ?? emptyDrawing()}
-      docKey={key}
-      canDraw={false}
-      connected={connected}
-    />
-  );
-  const drawBoard = (single = false) => (
-    <Board
-      key={v!.id + ":" + (v!.task?.id ?? v!.turn)}
-      drawing={v!.drawing ?? emptyDrawing()}
-      docKey={v!.id + ":" + (v!.task?.id ?? v!.turn) + ":" + snap!.me}
-      canDraw={
-        !v!.submitted &&
-        (!single || v!.currentId === snap!.me) &&
-        (!single || connected)
-      }
-      connected={connected}
-      single={single}
-      color={
-        single ? v!.players.findIndex((p) => p.id === snap!.me) : undefined
-      }
-      strokeId={single ? v!.id + "-turn-" + v!.turn : undefined}
-      send={send}
-      edit={single ? undefined : edit}
-      onBusy={setInkBusy}
-    />
-  );
   const offset = useRef(0);
   useEffect(() => {
     if (snap) offset.current = snap.serverNow - Date.now();
   }, [snap?.serverNow]);
   const seconds = v?.deadline
     ? Math.min(
-        v.phase === "TASK"
-          ? v.step % 2
-            ? 90
-            : 40
-          : v.phase === "PROMPT"
-            ? 60
-            : v.phase === "DISCUSS"
+        v.phase === "DISCUSS"
               ? 90
               : v.phase === "OBSERVE"
                 ? 15
@@ -400,13 +295,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
         inkBusy={inkBusy}
         seconds={seconds}
         total={
-          v.phase === "TASK"
-            ? v.step % 2
-              ? 90
-              : 40
-            : v.phase === "PROMPT"
-              ? 60
-              : v.phase === "DISCUSS"
+          v.phase === "DISCUSS"
                 ? 90
                 : v.phase === "OBSERVE"
                   ? 15
@@ -414,14 +303,10 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
         }
         code={code}
         error={error}
-        input={input}
-        setInput={setInput}
         submit={submit}
         send={send}
-        edit={edit}
         onBusy={setInkBusy}
         invite={() => void invite()}
-        exportAlbum={(a: any) => exportAlbum(a, snap.players)}
         clearError={() => setError("")}
         takeHost={
           !snap.players.find((p) => p.id === snap.host)?.connected
@@ -461,15 +346,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
           <aside className="lb-rules" onClick={(e) => e.stopPropagation()}>
             <h2>{title} · 怎么玩</h2>
             <ol>
-              {(mode === "tp"
-                ? [
-                    "每人先写一句题目。",
-                    "拿到别人的题目，把它画出来。",
-                    "再拿到别人的画，猜它画的是什么。",
-                    "画、猜交替传下去，每人只看得到上一页。",
-                    "最后一起翻开所有传话本，看看跑偏了多远。",
-                  ]
-                : [
+              {([
                     "大家先投票选主题，系统出题。",
                     "只有一个人不知道题目——他是伪画家。",
                     "每人轮流在同一张纸上画一笔，共两圈。",
@@ -481,9 +358,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
               ))}
             </ol>
             <p>
-              {mode === "fa"
-                ? "抬起手指即结束这一笔，不能撤销。建议先和朋友开语音。3–10 人线上自动主持改编。"
-                : "提前提交后不能修改，等大家都好或到时一起传下一页。3 人是短链改编。"}
+              抬起手指即结束这一笔，不能撤销。建议先和朋友开语音。3–10 人线上自动主持改编。
             </p>
             <button
               className="st-btn st-primary"
@@ -509,7 +384,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
       )}
       <div className="lb-body">
         <div className="lb-cover">
-          {mode === "fa" ? <FakeArtistCover /> : <TelephoneCover />}
+          <FakeArtistCover />
         </div>
         <section
           className="lb-card"
@@ -518,7 +393,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
           {!snap ? (
             <>
               <p className="lb-eyebrow">
-                {mode === "tp" ? "画一句 · 猜一画" : "同一张画 · 一位伪画家"}
+                {"同一张画 · 一位伪画家"}
               </p>
               <h1>{title}</h1>
               <p className="lb-lead">3–10 位朋友，各拿一部手机，就能开始。</p>
@@ -654,20 +529,12 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
                         <span className="lb-face">
                           <Portrait index={i} />
                         </span>
-                        <b className={mode === "tp" ? "lb-seat-name" : undefined}>
+                        <b>
                           {p.name}
-                          {mode !== "tp" && p.id === snap.me ? "（我）" : ""}
-                          {mode !== "tp" && p.id === snap.host && <em>房主</em>}
+                          {p.id === snap.me ? "（我）" : ""}
+                          {p.id === snap.host && <em>房主</em>}
                         </b>
-                        {mode === "tp" ? (
-                          <span className="lb-seat-meta">
-                            {p.id === snap.me && <em className="lb-seat-self">我</em>}
-                            {p.id === snap.host && <em>房主</em>}
-                            <span className="lb-state">{seatStatus(p)}</span>
-                          </span>
-                        ) : (
-                          <span className="lb-state">{seatStatus(p)}</span>
-                        )}
+                        <span className="lb-state">{seatStatus(p)}</span>
                         {host && p.id !== snap.me && (
                           <KickButton
                             name={p.name}
@@ -708,33 +575,6 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
                       </button>
                     ))}
                   </div>
-                </div>
-              )}
-              {snap.mode === "tp" && (
-                <div className="lb-field is-inline">
-                  <span>出题</span>
-                  {host ? (
-                    <div className="lb-seg is-small" role="group" aria-label="出题方式">
-                      {([
-                        [true, "给词卡"],
-                        [false, "自由出题"],
-                      ] as const).map(([on, label]) => (
-                        <button
-                          key={label}
-                          aria-pressed={(snap.words !== false) === on}
-                          disabled={!canAct}
-                          onClick={() => {
-                            feel("tap");
-                            void submit({ type: "WORDS", on } as any);
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <b>{snap.words !== false ? "给词卡（也能自己写）" : "自由出题"}</b>
-                  )}
                 </div>
               )}
               <div className="lb-room-actions">
@@ -811,89 +651,4 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
       </div>
     </main>
   );
-}
-function exportAlbum(
-  a: { owner: { name: string }; entries: any[] },
-  players: { id: string; name: string }[] = [],
-) {
-  const name = (id: string) => players.find((p) => p.id === id)?.name ?? "未出题";
-  const color = (id: string) =>
-    COLORS[Math.max(0, players.findIndex((p) => p.id === id)) % COLORS.length];
-  const W = 1000,
-    drawH = (e: any) => Math.round(860 / (e.drawing?.aspect ?? 2));
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height =
-    150 +
-    a.entries.reduce(
-      (n, e) => n + (e.kind === "drawing" ? drawH(e) + 120 : 190),
-      0,
-    ) +
-    40;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#f6f1fb";
-  g.fillRect(0, 0, W, c.height);
-  g.fillStyle = "#3d2470";
-  g.fillRect(0, 0, W, 110);
-  g.fillStyle = "#ffffff";
-  g.font = "bold 40px sans-serif";
-  g.fillText(a.owner.name + "的传话本", 40, 68);
-  g.font = "20px sans-serif";
-  g.fillStyle = "#cdbdf0";
-  g.fillText("传情画意 · 绘画派对", 40, 96);
-  let y = 140;
-  for (const [i, e] of a.entries.entries()) {
-    const who = name(e.author),
-      label =
-        i === 0
-          ? "出题"
-          : e.kind === "drawing"
-            ? "第" + Math.ceil(i / 2) + "幅 · 画"
-            : "第" + i / 2 + "次 · 猜";
-    // author chip: colored dot + bold name + action
-    g.fillStyle = color(e.author);
-    g.beginPath();
-    g.arc(58, y + 22, 16, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#ffffff";
-    g.font = "bold 18px sans-serif";
-    g.textAlign = "center";
-    g.fillText(String(i + 1), 58, y + 29);
-    g.textAlign = "left";
-    g.fillStyle = "#2c1a52";
-    g.font = "bold 28px sans-serif";
-    g.fillText(who, 86, y + 32);
-    const w = g.measureText(who).width;
-    g.fillStyle = "#7d6aa0";
-    g.font = "22px sans-serif";
-    g.fillText(label, 86 + w + 14, y + 31);
-    if (e.kind === "drawing") {
-      const p = document.createElement("canvas");
-      p.width = 860;
-      p.height = drawH(e);
-      paint(p, e.drawing ?? emptyDrawing());
-      g.fillStyle = "#ffffff";
-      g.fillRect(64, y + 56, 872, p.height + 12);
-      g.drawImage(p, 70, y + 62);
-      y += p.height + 120;
-    } else {
-      g.fillStyle = "#ffffff";
-      g.fillRect(64, y + 56, 872, 110);
-      g.fillStyle = "#2c1a52";
-      g.font = "bold 32px sans-serif";
-      const text = String(e.text ?? "") || (e.missing ? "（到时封存）" : "");
-      for (let j = 0; j < text.length && j < 48; j += 24)
-        g.fillText(text.slice(j, j + 24), 90, y + 104 + (j / 24) * 42);
-      y += 190;
-    }
-  }
-  c.toBlob((blob) => {
-    if (!blob) return;
-    const u = URL.createObjectURL(blob),
-      link = document.createElement("a");
-    link.href = u;
-    link.download = "传话本.png";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(u), 10000);
-  });
 }
