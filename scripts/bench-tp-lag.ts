@@ -174,7 +174,7 @@ try {
           }
         }).observe({ type: "longtask", buffered: true });
         new MutationObserver(() => {
-          const t = document.querySelector(".st-album-caption span")?.textContent;
+          const t = document.querySelector(".tp-page > .tp-by")?.textContent;
           if (t && t !== w.__last) {
             w.__last = t;
             w.__flips.push([Date.now(), t]);
@@ -185,7 +185,7 @@ try {
       browserSeats.add(seat);
       await page.addInitScript(([c, t]: string[]) => localStorage.setItem("dp-token-" + c, t), [code, seats[seat].token]);
       await page.goto(URL + "/?game=tp&room=" + code);
-      await page.waitForSelector(".st-album-caption", { timeout: 60000 });
+      await page.waitForSelector(".tp-page > .tp-by", { timeout: 60000 });
       await page.evaluate(() => {
         (window as any).__lt = 0;
         (window as any).__ltn = 0;
