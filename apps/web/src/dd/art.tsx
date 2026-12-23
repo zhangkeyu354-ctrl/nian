@@ -88,13 +88,9 @@ function DieSvg({ face, size }: { face: number | null; size: number }) {
   );
 }
 
-/** 计分筹码（每分一枚） */
-export function Chip({ n, size = 22 }: { n?: number; size?: number }) {
-  return (
-    <span className="dd-chip" style={{ width: size, height: size, fontSize: size * 0.5 }}>
-      {n ?? 1}
-    </span>
-  );
+/** 计分筹码 */
+export function Chip({ size = 22 }: { size?: number }) {
+  return <Art name="chip" className="dd-chip" style={{ width: size, height: size, flex: "none" }} alt="分" fallback={null} />;
 }
 
 /** 马克笔（工具栏用的线宽图标） */

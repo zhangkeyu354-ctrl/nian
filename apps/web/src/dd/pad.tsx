@@ -44,22 +44,57 @@ export function paintDrawing(c: HTMLCanvasElement, d: Drawing | null | undefined
   g.setTransform(c.width / PAPER_W, 0, 0, c.height / PAPER_H, 0, 0);
   for (const s of d?.strokes ?? []) strokeOn(g, s);
 }
-/** 只读的画（揭画、结算、回顾用） */
-export function Sketch({ drawing, className, label }: { drawing: Drawing | null | undefined; className?: string; label?: string }) {
+/** 一幅画重现一遍要多久：画得多的久一点 */
+export const replayMs = (d: Drawing | null | undefined) => {
+  const n = d?.strokes.reduce((a, s) => a + s.p.length / 2, 0) ?? 0;
+  return n ? Math.min(1900, 650 + n * 5) : 0;
+};
+/** 只画出前 part（0..1）的笔迹 */
+function paintPart(c: HTMLCanvasElement, d: Drawing, part: number) {
+  let left = Math.ceil(d.strokes.reduce((a, s) => a + s.p.length / 2, 0) * part);
+  const strokes: Stroke[] = [];
+  for (const s of d.strokes) {
+    if (left <= 0) break;
+    const n = Math.min(left, s.p.length / 2);
+    strokes.push(n * 2 === s.p.length ? s : { ...s, p: s.p.slice(0, n * 2) });
+    left -= n;
+  }
+  paintDrawing(c, { rev: 0, strokes });
+}
+/** 只读的画（揭画、结算、回顾用）。replay 是开始重现前等的毫秒数：给了就按作画顺序一笔一笔画出来 */
+export function Sketch({ drawing, className, label, replay }: { drawing: Drawing | null | undefined; className?: string; label?: string; replay?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const c = ref.current;
     if (!c) return;
+    const ms = replay === undefined || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : replayMs(drawing);
+    let raf = 0,
+      part = ms ? 0 : 1;
     const draw = () => {
       const w = Math.max(64, Math.round(c.clientWidth * Math.min(2, window.devicePixelRatio || 1)));
       if (c.width !== w) c.width = c.height = w;
-      paintDrawing(c, drawing);
+      if (part >= 1 || !drawing) paintDrawing(c, drawing);
+      else paintPart(c, drawing, part);
     };
     draw();
+    if (ms) {
+      const from = performance.now() + replay!;
+      const step = (t: number) => {
+        const f = Math.max(0, Math.min(1, (t - from) / ms));
+        if (f > part) (part = f), draw();
+        if (f < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }
     const ro = new ResizeObserver(draw);
     ro.observe(c);
-    return () => ro.disconnect();
-  }, [drawing]);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+    // 画的内容不变就不重来（每次同步都会换一个新对象，靠 rev 认）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawing?.rev, drawing?.strokes.length, replay]);
   return <canvas ref={ref} className={"dd-sketch " + (className ?? "")} aria-label={label ?? "画作"} role="img" />;
 }
 export function downloadDrawing(d: Drawing, name: string) {
@@ -75,6 +110,15 @@ export function downloadDrawing(d: Drawing, name: string) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }, "image/png");
+}
+
+/** 电脑上的鼠标指针：和笔一样粗的圆点，橡皮是空心圈 */
+function penCursor(width: number, color: string | null, paper: number) {
+  const r = Math.max(2.5, Math.min(30, (width / PAPER_W) * paper) / 2),
+    s = Math.ceil(r * 2 + 6),
+    m = s / 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><circle cx="${m}" cy="${m}" r="${r}" fill="${color ?? "#ffffff99"}" stroke="${color ? "#fff" : "#333"}" stroke-width="1.2"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${m} ${m}, crosshair`;
 }
 
 export interface PadHandle {
@@ -312,6 +356,7 @@ export const Pad = forwardRef<PadHandle, PadProps>(function Pad(p, ref) {
     <canvas
       ref={canvas}
       className={"dd-pad" + (p.locked ? " locked" : "")}
+      style={p.locked ? undefined : { cursor: penCursor(p.tool.width, p.tool.eraser ? null : INK_COLORS[p.tool.color ?? 0], canvas.current?.clientWidth ?? 500) }}
       onPointerDown={(e) => {
         if (active.current && (active.current.id === e.pointerId || !canvas.current!.hasPointerCapture(active.current.id))) end();
         if (props.current.locked || active.current || (e.pointerType === "mouse" && e.button !== 0)) return;
