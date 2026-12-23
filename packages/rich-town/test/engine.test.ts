@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import { MAPS, STREETS, TILES } from "../src/map.ts";
+import { CARD, CARDS, CHANCES, FATES, FREE, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
+import { chairman, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import { botAct } from "../src/bot.ts";
+
+/** 开局没有地，测试时先给每人四块便宜的。 */
+const create = (...a: Parameters<typeof begin>) => { const s = begin(...a), l = MAPS[s.map].props.filter((t) => TILES[t].kind === "lot" && TILES[t].price <= 1800); for (let i = 0; i < s.n * 4 && l[i * 1]; i++) s.props[l[i]] = { owner: i % s.n, lv: 0 }; return s; };
+const next = (s: State) => waiting(s)[0];
+/** 清掉路上的东西，免得随机投放干扰。 */
+const clean = (s: State) => { s.gods = {}; s.blocks = {}; s.pets = {}; s.npcs = {}; s.chests = []; s.gifts = []; s.crooks = []; s.coins = {}; s.dest = "31"; s.closed = s.cut = null; for (const P of s.players) P.cards = []; };
+
+describe("地图", () => {
+  it("两张地图都走得通，至少 40 块地，特殊格不挨着，三种走法都路过百货", () => {
+    expect(MAPS.map((M) => [M.tiles.length, M.props.length])).toEqual([[78, 50], [79, 52]]);
+    for (const M of MAPS) {
+      for (const t of M.tiles) for (const n of TILES[t].next) expect(TILES[t].price > 0 || TILES[n].price > 0, `${t}→${n}`).toBe(true);
+      const len = ["", "small", "mid"].map((v) => { let t = M.start, shop = false, n = 0; do { const nx = TILES[t].next; t = nx.find((x) => v && M.via[x] === v) ?? nx[0]; shop ||= TILES[t].kind === "shop"; n++; } while (t !== M.start); expect(shop).toBe(true); return n; }); expect(len).toEqual(M.id ? [66, 28, 40] : [58, 34, 46]);
+    }
+  });
+  it("内容数量和站长挑的一致", () => { expect([CARDS.length, FATES.length, NEWS.length, CHANCES.length, MINIS.length]).toEqual([48, 24, 22, 12, 32]); });
+});
+
+describe("规则", () => {
+  it("同街租金加在一起收，单次不超过上限", () => {
+    const s = create(4, 1); s.props = {}; const S = STREETS[13]; s.props[S.tiles[0]] = { owner: 0, lv: 0 }; const one = rentOf(s, S.tiles[0]);
+    s.props[S.tiles[1]] = { owner: 0, lv: 0 }; expect(rentOf(s, S.tiles[0])).toBe(one * 2); s.props[S.tiles[2]] = { owner: 1, lv: 0 }; expect(rentOf(s, S.tiles[0])).toBe(one * 2);
+    for (const t of S.tiles) s.props[t] = { owner: 0, lv: 5 }; expect(rentOf(s, S.tiles[0])).toBe(RULES.rentCap);
+  });
+  const duo = (seed: number, mine: string[], his: string[]) => { const s = create(4, seed), p = s.cur, q = (p + 1) % 4; clean(s); s.players[p].cards = mine as never; s.players[q].cards = his as never; for (const P of s.players) P.pet = P.god = null; return { s, p, q, P: s.players[p], Q: s.players[q] }; };
+  it("只有走到自己的地才能盖，一次一层，衰神附身不能盖，福神多送一层", () => {
+    const g = duo(2, ["remote"], []), { s, p, P } = g; s.props = { "1": { owner: p, lv: 0 }, "4": { owner: p, lv: 0 } }; expect(apply(s, p, { a: "build", tile: "4" })).toBeTruthy(); expect(s.props["4"].lv).toBe(0);
+    expect(apply(s, p, { a: "card", card: "remote", n: 1 })).toBeNull(); expect(s.pend).toMatchObject({ k: "build", p, tile: "1" }); expect(apply(s, p, { a: "build", n: 2 })).toBeTruthy(); expect(apply(s, p, { a: "build", type: "chain" })).toBeNull(); expect(s.props["1"]).toEqual({ owner: p, lv: 1 }); expect(P.cash).toBeLessThan(RULES.cash);
+    for (const id of ["shuai", "shuai2"] as const) { const h = duo(2, ["remote"], []); h.s.props = { "1": { owner: h.p, lv: 0 } }; h.P.god = { id, left: 3 }; apply(h.s, h.p, { a: "card", card: "remote", n: 1 }); expect(h.s.pend?.k).not.toBe("build"); }
+    const f = duo(2, ["remote"], []); f.s.props = { "1": { owner: f.p, lv: 0 } }; f.P.god = { id: "fu", left: 3 }; apply(f.s, f.p, { a: "card", card: "remote", n: 1 }); apply(f.s, f.p, { a: "build" }); expect(f.s.props["1"].lv).toBe(2);
+  });
+  it("第一次到只能买地，下次走到才能盖", () => {
+    const { s, p, P } = duo(2, ["remote"], []); delete s.props["1"]; const c = P.cash; apply(s, p, { a: "card", card: "remote", n: 1 }); expect(s.pend).toMatchObject({ k: "buy", tile: "1" }); expect(apply(s, p, { a: "yes", build: true })).toBeTruthy(); expect(s.props["1"]).toBeUndefined(); expect(apply(s, p, { a: "yes" })).toBeNull(); expect(s.props["1"]).toMatchObject({ owner: p, lv: 0 }); expect(P.cash).toBe(c - TILES["1"].price); expect(s.pend?.k).not.toBe("build");
+  });
+  it("开局大家都没有地", () => { for (const n of [2, 4, 8]) expect(Object.keys(begin(n, 1).props)).toHaveLength(0); });
+  it("坏神仙碰到人就传过去", () => {
+    const s = create(4, 3), p = s.cur, q = (p + 1) % 4; clean(s); s.players[q].pos = "1"; s.players[p].god = { id: "qiong", left: 3 }; s.players[p].cards = ["remote"];
+    expect(apply(s, p, { a: "card", card: "remote", n: 2 })).toBeNull(); expect(s.players[q].god?.id).toBe("qiong"); expect(s.players[p].god).toBeNull();
+  });
+  it("被人用道具时可以挡、弹、转，不出牌就生效", () => {
+    let g = duo(4, ["turtle"], ["shield"]); apply(g.s, g.p, { a: "card", card: "turtle", to: g.q }); expect(g.s.pend).toMatchObject({ k: "react", p: g.q }); apply(g.s, g.q, { a: "use", use: "shield" }); expect(g.Q.turtle).toBe(0); expect(g.s.pend).toMatchObject({ k: "act", p: g.p });
+    g = duo(4, ["turtle"], ["mirror"]); apply(g.s, g.p, { a: "card", card: "turtle", to: g.q }); apply(g.s, g.q, { a: "use", use: "mirror" }); expect([g.P.turtle, g.Q.turtle]).toEqual([3, 0]);
+    g = duo(4, ["turtle"], ["blame"]); const c = (g.p + 2) % 4; apply(g.s, g.p, { a: "card", card: "turtle", to: g.q }); expect(apply(g.s, g.q, { a: "use", use: "blame", to: g.p })).toBeTruthy(); apply(g.s, g.q, { a: "use", use: "blame", to: c }); expect(g.s.players[c].turtle).toBe(3);
+    g = duo(4, ["turtle"], ["shield"]); apply(g.s, g.p, { a: "card", card: "turtle", to: g.q }); apply(g.s, g.q, { a: "take" }); expect(g.Q.turtle).toBe(3); expect(g.Q.cards).toEqual(["shield"]);
+  });
+  it("匿名道具不公布是谁，猜对了要赔钱；被弹进监狱回合就结束", () => {
+    let g = duo(5, ["frame"], []); apply(g.s, g.p, { a: "card", card: "frame", to: g.q }); expect(g.s.ev.find((e) => e.k === "use")!.p).toBeUndefined(); expect(g.Q.where).toBe("jail"); expect(g.s.pend).toMatchObject({ k: "guess", p: g.q }); const c = g.Q.cash; apply(g.s, g.q, { a: "guess", to: g.p }); expect(g.Q.cash).toBe(c + RULES.guess);
+    g = duo(5, ["frame"], ["mirror"]); apply(g.s, g.p, { a: "card", card: "frame", to: g.q }); apply(g.s, g.q, { a: "use", use: "mirror" }); expect(g.P.where).toBe("jail"); expect(g.s.cur).not.toBe(g.p);
+  });
+  it("免罪卡自动抵消一次进监狱", () => { const g = duo(6, ["frame"], ["pardon"]); apply(g.s, g.p, { a: "card", card: "frame", to: g.q }); expect(g.Q.stuck).toBe(0); expect(g.Q.cards).toEqual([]); });
+  it("改建卡只能用在脚下：楼变连锁店，连锁店变回一层，别人的商场变公园", () => {
+    let g = duo(7, ["remodel"], []); const [a, b] = [STREETS[0].tiles[0], STREETS[5].tiles[0]], big = MAPS[0].props.find((t) => TILES[t].kind === "big")!; g.s.props = { [a]: { owner: g.p, lv: 0 }, [b]: { owner: g.p, lv: 0, type: "chain" } }; g.P.pos = a; expect(rentOf(g.s, b)).toBe(chainRent(1)); expect(apply(g.s, g.p, { a: "card", card: "remodel" })).toBeTruthy();
+    g.s.props[a].lv = 3; expect(apply(g.s, g.p, { a: "card", card: "remodel" })).toBeNull(); expect(g.s.props[a]).toMatchObject({ lv: 0, type: "chain" }); expect(rentOf(g.s, b)).toBe(chainRent(2)); g.P.cards = ["remodel"]; g.s.pend = { k: "act", p: g.p }; expect(apply(g.s, g.p, { a: "card", card: "remodel" })).toBeNull(); expect(g.s.props[a]).toEqual({ owner: g.p, lv: 1 });
+    g = duo(7, ["remodel"], []); g.s.props = { [big]: { owner: g.q, lv: 3, type: "mall" } }; g.P.pos = big; expect(apply(g.s, g.p, { a: "card", card: "remodel" })).toBeNull(); expect(g.s.props[big].type).toBe("park"); expect(rentOf(g.s, big)).toBe(0);
+  });
+  it("走路一颗骰子，机车两颗，汽车三颗，进医院就没车了", () => { const g = duo(3, ["moto", "car"], ["remote"]); expect(maxDice(g.P)).toBe(1); expect(apply(g.s, g.p, { a: "roll", dice: 2 })).toBeTruthy(); apply(g.s, g.p, { a: "card", card: "moto" }); expect(maxDice(g.P)).toBe(2); apply(g.s, g.p, { a: "card", card: "car" }); expect(maxDice(g.P)).toBe(3); g.s.blocks = { "1": "mine" }; apply(g.s, g.p, { a: "roll", dice: 1 }); expect(g.P.where).toBe("hosp"); expect(g.P.stuck).toBe(RULES.days.hosp); expect(maxDice(g.P)).toBe(1); });
+  it("坐牢住院时收不了租，不能买卖，轮到自己自动跳过", () => { const { s, p, q, Q } = duo(13, ["frame"], []), t = owned(s, q)[0]; expect(rentFor(s, p, t)).toBeGreaterThan(0); apply(s, p, { a: "card", card: "frame", to: q }); expect(Q.stuck).toBe(RULES.days.frame); expect(rentFor(s, p, t)).toBe(0); expect(apply(s, q, { a: "stock", co: 0, n: 1 })).toBeTruthy(); });
+  it("股份最多的人是老板，并列就没有；别人停下付的钱留到分红", () => {
+    const g = duo(14, ["remote"], []), t = MAPS[0].tiles.find((t) => TILES[t].kind === "tech")!; g.P.stocks[4] = 5; g.Q.stocks[4] = 5; expect(chairman(g.s, 4)).toBe(-1); g.Q.stocks[4] = 6; expect(chairman(g.s, 4)).toBe(g.q); g.s.props = {}; g.P.pos = TILES[t].prev[0]; const c = g.P.cash; apply(g.s, g.p, { a: "card", card: "remote", n: 1 }); expect(g.P.pos).toBe(t); expect(c - g.P.cash).toBe(RULES.firm.tech); expect(g.s.profit[4]).toBe(RULES.firm.tech); expect(g.s.pend).toMatchObject({ k: "firm", co: 4 });
+    expect(apply(g.s, g.p, { a: "ok", n: 2 })).toBeNull(); expect(chairman(g.s, 4)).toBe(g.p);
+  });
+  it("财神免租，穷神加倍，土地公直接占地", () => { const { s, p, q, P } = duo(15, ["remote"], []), t = owned(s, q)[0], r = rentFor(s, p, t), at = (id: string) => { P.god = { id: id as never, left: 5 }; return rentFor(s, p, t); }; expect([at("cai"), at("cai2"), at("qiong2")]).toEqual([r / 2, 0, r * 2]); P.god = { id: "tu", left: 5 }; s.props = { "1": { owner: q, lv: 4 } }; const c = P.cash; apply(s, p, { a: "card", card: "remote", n: 1 }); expect(s.props["1"]).toMatchObject({ owner: p, lv: 4 }); expect(P.cash).toBe(c); });
+  it("拍卖卡的钱归用卡的人，自己不能出价；没人要就变无主地", () => {
+    for (const bid of [true, false]) { const { s, p, q, P, Q } = duo(16, ["hammer"], []); s.props = { "1": { owner: q, lv: 2 } }; P.pos = "1"; const c = P.cash, d = Q.cash; expect(apply(s, p, { a: "card", card: "hammer" })).toBeNull(); expect(waiting(s)).not.toContain(p); for (const w of waiting(s)) apply(s, w, { a: "bid", bid: bid && w !== q ? 3000 : 0 }); expect(Q.cash).toBe(d); if (bid) { expect(P.cash).toBe(c + 3000); expect(s.props["1"].owner).not.toBe(q); } else { expect(P.cash).toBe(c); expect(s.props["1"]).toBeUndefined(); } }
+  });
+  it("均富卡所有人平分现金", () => { const { s, p } = duo(17, ["even"], []); s.players.forEach((P, i) => (P.cash = i * 1000)); expect(apply(s, p, { a: "card", card: "even" })).toBeNull(); expect(s.players.map((P) => P.cash)).toEqual([1500, 1500, 1500, 1500]); });
+  it("月底存款多一成，有贷款的没有；乐透号码不能重复买", () => {
+    const { s, p, q, P, Q } = duo(18, [], []); s.pend = { k: "lotto", p }; expect(apply(s, p, { a: "num", n: 3 })).toBeNull(); expect(P.lotto).toEqual([3]); s.cur = q; s.pend = { k: "lotto", p: q }; expect(apply(s, q, { a: "num", n: 3 })).toBeTruthy();
+    const m = begin(2, 5); m.round = 9; m.idx = 1; m.cur = m.pend!.p; m.players.forEach((P, i) => { P.dep = 5000; P.loan = i ? 1000 : 0; }); let g = 0; while (m.round === 9 && ++g < 200) { const w = waiting(m)[0]; const a = botAct(m, w); expect(apply(m, w, m.pend!.k === "bank" ? { a: "ok", dep: 0, loan: 0 } : a)).toBeNull(); } expect(m.players[0].stat.interest).toBe(500); expect(m.players[1].stat.interest ?? 0).toBe(0); void Q;
+  });
+  it("抵押不收租，可以赎回，不会凭空变有钱", () => { const { s, p, P } = duo(8, [], []), t = owned(s, p)[0], w = worth(s, p); apply(s, p, { a: "mort", tile: t }); expect(rentOf(s, t)).toBe(0); expect(worth(s, p)).toBeLessThanOrEqual(w); expect(apply(s, p, { a: "redeem", tile: t })).toBeNull(); expect(s.props[t].mort).toBeUndefined(); expect(P.cash).toBeLessThan(RULES.cash); });
+  it("别人的回合也能买卖股票、抵押，但不能替人掷骰", () => { const { s, q } = duo(9, [], []); expect(apply(s, q, { a: "stock", co: 0, n: 5 })).toBeNull(); expect(apply(s, q, { a: "mort", tile: owned(s, q)[0] })).toBeNull(); expect(apply(s, q, { a: "roll", dice: 1 })).toBeTruthy(); });
+  it("玩家借钱：借完总资产不变多，到期自动还", () => { const { s, p, q, P } = duo(10, [], []), w = worth(s, p), v = worth(s, q); apply(s, p, { a: "borrow", to: q, n: 1000, rate: 0.2 }); apply(s, q, { a: "yes" }); expect([worth(s, p), worth(s, q)]).toEqual([w - 200, v + 200]); expect(apply(s, p, { a: "repay", to: q })).toBeNull(); expect(s.debts).toHaveLength(0); expect(P.cash).toBe(RULES.cash - 200); });
+  it("盟友和队友互不收租", () => { const { s, p, q } = duo(11, ["ally"], []), t = owned(s, q)[0]; expect(rentFor(s, p, t)).toBeGreaterThan(0); apply(s, p, { a: "card", card: "ally", to: q }); expect(rentFor(s, p, t)).toBe(0); const m = create(4, 11, { mode: { team: true } }); expect(rentFor(m, 0, owned(m, 2)[0])).toBe(0); expect(rentFor(m, 0, owned(m, 1)[0])).toBeGreaterThan(0); });
+  it("百货卖车但不会白送，研究所的东西不卖；最后一次开奖以后不卖彩票", () => { expect(SALE.find((c) => c.id === "car")!.cost).toBe(150); expect(FREE.some((c) => c.id === "car" || c.id === "moto")).toBe(false); expect(SALE.some((c) => ["build", "truck", "warp"].includes(c.id))).toBe(false); expect(TOOLS).toContain("car"); const s = begin(4, 1); for (const [r, ok] of [[0, true], [34, true], [35, false], [39, false]] as const) { s.round = r; expect(lottoOpen(s)).toBe(ok); } });
+  it("小福神买地半价，大福神不要钱；飞弹和炸弹停 5 回合，乌龟卡管 3 回合", () => {
+    const g = duo(21, ["missile"], []), t = MAPS[0].props[0]; g.s.props = {}; const c = TILES[t].price; g.P.god = { id: "fu", left: 3 }; expect(buyCost(g.s, t, g.p)).toBe(c / 2); g.P.god = { id: "fu2", left: 3 }; expect(buyCost(g.s, t, g.p)).toBe(0); g.P.god = null;
+    g.Q.pos = "3"; for (const P of g.s.players) if (P !== g.Q) P.pos = "0"; expect(apply(g.s, g.p, { a: "card", card: "missile", tile: "3" })).toBeNull(); expect([g.Q.where, g.Q.stuck]).toEqual(["hosp", RULES.days.blast]);
+    const h = duo(22, ["turtle"], []); h.s.props = {}; apply(h.s, h.p, { a: "card", card: "turtle", to: h.q }); const turns = []; let i = 0; while (turns.length < 3 && ++i < 400) { const w = waiting(h.s)[0], a = botAct(h.s, w, { cards: false }); if (h.s.pend!.k === "act" && w === h.q) { apply(h.s, w, { a: "roll", dice: 1 }); turns.push(h.s.lastDice[0]); if (h.Q.stuck) break; } else apply(h.s, w, a); } expect(turns).toEqual(turns.map(() => 1)); expect(h.Q.turtle).toBe(3 - turns.length);
+  });
+  it("酒店按晚付钱，住几晚停几回合，住店时自己的地照样收租", () => {
+    const seen = new Set<number>(); for (let k = 1; k <= 12; k++) { const { s, p, q, P } = duo(k, ["remote"], []), big = MAPS[0].props.find((t) => TILES[t].kind === "big")!, mine = MAPS[0].props[0]; s.props = { [big]: { owner: q, lv: 1, type: "hotel" }, [mine]: { owner: p, lv: 0 } }; P.pos = TILES[big].prev[0]; const one = rentOf(s, big), c = P.cash; expect(apply(s, p, { a: "card", card: "remote", n: 1 })).toBeNull(); const n = P.stuck; expect(P.where).toBe("hotel"); expect(c - P.cash).toBe(Math.min(RULES.rentCap, one * n)); expect(rentFor(s, q, mine)).toBeGreaterThan(0); seen.add(n); }
+    expect([...seen].sort()).toEqual([1, 2, 3]); const { s, p, q, P } = duo(3, ["remote", "free"], []), big = MAPS[0].props.find((t) => TILES[t].kind === "big")!; s.props = { [big]: { owner: q, lv: 1, type: "hotel" } }; P.pos = TILES[big].prev[0]; apply(s, p, { a: "card", card: "remote", n: 1 }); expect(s.pend).toMatchObject({ k: "rent" }); apply(s, p, { a: "free" }); expect(P.stuck).toBe(0);
+  });
+  it("请神卡请来最近的神仙，好坏都算；没有神仙就不能用；查税的钱归自己", () => {
+    const g = duo(61, ["invite", "invite", "tax"], []); g.s.props = {}; g.P.pos = "0"; expect(apply(g.s, g.p, { a: "card", card: "invite" })).toBeTruthy(); g.s.gods = { [TILES["0"].next[0]]: "qiong" as never, "30": "fu" as never }; const id = Object.values(g.s.gods)[0];
+    expect(apply(g.s, g.p, { a: "card", card: "invite" })).toBeNull(); expect(g.P.god?.id).toBe(id); expect(Object.values(g.s.gods)).not.toContain(id);
+    g.P.god = g.Q.god = null; g.Q.cash = 5000; const c = g.P.cash; expect(apply(g.s, g.p, { a: "card", card: "tax", to: g.q })).toBeNull(); expect([g.Q.cash, g.P.cash]).toEqual([4000, c + 1000]);
+  });
+  it("小游戏没轮完一遍不重复；拔河、合作还是背叛这种两个人的只在决斗里出现", () => {
+    const all = MINIS.filter((m) => m.all).map((m) => m.id); expect(all).not.toContain("tug"); expect(all).not.toContain("betray"); let most = 0;
+    for (let seed = 1; seed <= 6; seed++) { const s = begin(4, seed), seen: string[] = []; let was: unknown = null, g = 0; while (!s.over && ++g < 20000) { const d = s.pend!; if (d !== was && d.k === "mini" && d.hero === undefined) { if (seen.length < 20) expect(seen).not.toContain(d.game); expect(d.all ? all : MINIS.filter((m) => m.duel).map((m) => m.id)).toContain(d.game); seen.push(d.game); } was = d; const w = waiting(s)[0]; apply(s, w, botAct(s, w)); } most = Math.max(most, seen.length); }
+    expect(most).toBeGreaterThan(8);
+  });
+  it("合作还是背叛得几分拿几点券，不看名次", () => {
+    expect(mindScores("betray", { 0: 1, 1: 1 })).toEqual({ 0: 7, 1: 7 }); expect(mindScores("betray", { 0: 0, 1: 1 })).toEqual({ 0: 11, 1: 1 }); expect(mindScores("betray", { 0: 0, 1: 0 })).toEqual({ 0: 3, 1: 3 });
+    const s = create(4, 5); s.pend = { k: "mini", p: -1, game: "betray", who: [0, 1], seed: 1, got: {}, bets: {}, all: false } as never; s.todo = [{ t: "end" }]; const a = s.players[0].pt, b = s.players[1].pt; apply(s, 0, { a: "score", score: 28 }); apply(s, 1, { a: "score", score: 28 }); for (const p of [2, 3]) if (waiting(s).includes(p)) apply(s, p, { a: "bet", bet: 0 }); expect([s.players[0].pt - a, s.players[1].pt - b]).toEqual([28, 28]);
+  });
+  it("空的大地块用机器工人要先选建筑", () => { const { s, p } = duo(23, ["build"], []), big = MAPS[0].props.find((t) => TILES[t].kind === "big")!; s.props = { [big]: { owner: p, lv: 0 } }; expect(apply(s, p, { a: "card", card: "build", tile: big })).toBeTruthy(); expect(apply(s, p, { a: "card", card: "build", tile: big, type: "hotel" })).toBeNull(); expect(s.props[big]).toMatchObject({ lv: 1, type: "hotel" }); });
+  it("路过监狱能花点券保恶人，点券不够就不问；同一个恶人不能保两次", () => {
+    for (const pt of [RULES.crook.cost - 1, RULES.crook.cost]) { const { s, p, P } = duo(24, ["remote"], []); s.props = {}; P.pt = pt; P.pos = TILES[MAPS[0].jail].prev[0]; apply(s, p, { a: "card", card: "remote", n: 1 }); if (pt < RULES.crook.cost) { expect(s.crooks).toHaveLength(0); expect(s.pend?.k).not.toBe("free"); continue; } expect(s.pend).toMatchObject({ k: "free", crooks: ["sneak", "robber"] }); expect(apply(s, p, { a: "hire", id: "spy" })).toBeTruthy(); expect(apply(s, p, { a: "hire", id: "sneak" })).toBeNull(); expect(s.crooks).toMatchObject([{ id: "sneak", by: p }]); expect(P.pt).toBeLessThan(RULES.crook.cost); }
+  });
+  /** 让恶人走 k 回合，返回所有事件。 */
+  const walk = (g: ReturnType<typeof duo>, id: "sneak" | "robber" | "thug" | "spy", pos: string) => { g.s.props = {}; g.s.crooks = [{ id, by: g.p, pos, n: 1 }]; for (const P of g.s.players) P.pos = "0"; g.P.stuck = 0; apply(g.s, g.p, { a: "roll", dice: 1 }); let i = 0; while (g.s.cur === g.p && ++i < 20) { const w = waiting(g.s)[0]; apply(g.s, w, botAct(g.s, w, { cards: false, buy: false })); } };
+  it("小偷偷走对手一半点券还捡宝箱，强盗抢存款和道具，踩到地雷就没了", () => {
+    for (let k = 30; k < 34; k++) { let g = duo(k, [], []); g.s.chests = ["20", "21"]; g.s.blocks = { "19": "mine" }; for (const P of g.s.players) P.pt = 100; walk(g, "sneak", "18"); expect(g.s.chests.length).toBeLessThanOrEqual(2); expect(g.s.blocks["19"]).toBeUndefined(); expect(g.P.cards).toContain("mine"); expect(g.s.crooks).toHaveLength(1);
+      g = duo(k, [], []); for (const P of g.s.players) P.dep = 1000; walk(g, "robber", TILES[MAPS[0].start].prev[0]); expect(g.Q.dep).toBe(1000 - 1000 * RULES.crook.rob); expect(g.P.dep).toBe(1000); expect(g.P.stat.crook).toBe(3 * 1000 * RULES.crook.rob);
+      g = duo(k, [], []); g.s.blocks = { "19": "mine" }; walk(g, "robber", "18"); expect(g.s.crooks).toHaveLength(0); }
+  });
+  it("流氓让地主亏钱但保他的人拿不到，间谍拿走这块地收过的租和公司利润", () => {
+    let loss = 0, spy = 0; for (let k = 40; k < 60; k++) { for (const id of ["thug", "spy"] as const) { const g = duo(k, [], []); for (const P of g.s.players) P.pos = "0"; g.s.crooks = [{ id, by: g.p, pos: "19", n: 1 }]; g.s.props = Object.fromEntries(MAPS[0].props.filter((t) => +t > 15 && +t < 30).map((t) => [t, { owner: g.q, lv: 0, fee: 500 }])); g.s.round = 1; const c = g.P.cash, d = g.Q.cash; g.P.stuck = 1; g.P.where = "trip"; g.s.pend = null; g.s.todo = [{ t: "end" }]; g.s.cur = g.p; g.s.pend = { k: "firm", p: g.p, co: 0 }; apply(g.s, g.p, { a: "ok" }); const L = g.s.ev.filter((e) => e.k === "loot"); if (!L.length) { expect(g.P.cash).toBe(c); continue; } if (id === "thug") { expect(g.P.cash).toBe(c); expect(g.Q.cash).toBeLessThan(d); loss++; } else { expect(g.P.cash).toBe(c + 500); expect(g.Q.cash).toBe(d - 500); spy++; } } } expect(loss).toBeGreaterThan(3); expect(spy).toBeGreaterThan(3);
+  });
+  it("在银行门口来回走领不到两次工资", () => { const { s, p, P } = duo(12, ["remote"], []), c = P.cash; P.pos = "57"; P.since = 5; apply(s, p, { a: "card", card: "remote", n: 1 }); expect(P.cash).toBe(c); });
+  it("走近路营业额打折", () => { const s = create(4, 5); const a = income(s, 0); s.players[0].via = "small"; expect(income(s, 0)).toBeLessThan(a); });
+  it("别人不能替你操作，非法操作不改状态", () => { const s = create(4, 6), p = s.cur, b = JSON.stringify(s.players); expect(apply(s, (p + 1) % 4, { a: "roll", dice: 1 })).toBeTruthy(); expect(apply(s, p, { a: "roll", dice: 9 })).toBeTruthy(); expect(apply(s, p, { a: "stock", co: 0, n: 1000 })).toBeTruthy(); expect(JSON.stringify(s.players)).toBe(b); });
+});
+
+describe("整局", () => {
+  const play = (n: number, seed: number, opt: { map?: number; mode?: Mode }) => {
+    const s = create(n, seed, opt); let g = 0;
+    while (!s.over) { expect(++g).toBeLessThan(20000); const p = next(s), a = botAct(s, p), e = apply(s, p, a); if (e) throw new Error(`${s.pend?.k} ${JSON.stringify(a)} ${e}`); if (!s.mode.knock) for (const x of s.ev) if (x.k === "rent") expect(x.n as number).toBeLessThanOrEqual(RULES.rentCap); for (const P of s.players) if (P.cash < 0 || P.dep < 0 || P.pt < 0 || P.stocks.some((k) => k < 0)) throw new Error(JSON.stringify(P)); for (const q of Object.values(s.props)) if (s.players[q.owner].out || q.lv < 0 || q.lv > 5) throw new Error(JSON.stringify(q)); }
+    return s;
+  };
+  it("2 到 8 人、两张地图都能打完，不出现负数，单笔租金不超上限", () => { for (let n = 2; n <= 8; n++) for (let seed = 1; seed <= 12; seed++) { const s = play(n, seed, { map: seed % 2 }); expect(s.round).toBe(s.rounds); expect(worth(s, leader(s)[0])).toBeGreaterThan(0); } });
+  it("组队、抢先达标、破产出局、角色技能都能打完", () => { for (let n = 2; n <= 8; n++) for (let seed = 1; seed <= 5; seed++) { play(n, seed, { mode: { team: true, roles: true } }); play(n, seed, { map: 1, mode: { goal: true } }); const k = play(n, seed, { mode: { knock: true, roles: true } }); expect(alive(k).length === 1 || k.round === k.rounds).toBe(true); } });
+  it("谁先走是随机的，每轮往后轮一个", () => { const c = [0, 0, 0, 0]; for (let i = 0; i < 2000; i++) c[create(4, i).first]++; for (const k of c) expect(Math.abs(k - 500)).toBeLessThan(100); const s = create(4, 9, { first: 2 }); expect(s.cur).toBe(2); });
+  it("状态能存成文字再接着玩，结果一样", () => { const a = create(4, 9); const b: State = JSON.parse(JSON.stringify(a)); const x = { a: "roll", dice: 1 }; apply(a, a.cur, x); apply(b, b.cur, x); expect(JSON.stringify(a)).toBe(JSON.stringify(b)); });
+});
+
+describe("开局", () => {
+  it("每人一样的六件小道具，没有别的；魔术师也一样", () => { const s = create(4, 9, { mode: { roles: true }, roles: ["magic", "land", "bank", "thief"] }); for (const P of s.players) expect(P.cards).toEqual(RULES.start); });
+  it("小游戏第一名够买一件普通道具，垫底不够", () => { const mid = SALE.map((c) => c.cost).sort((a, b) => a - b)[Math.floor(SALE.length / 2)], low = Math.min(...CARDS.map((c) => c.cost).filter((c) => c > 15)); expect(RULES.miniAll[1][0]).toBeGreaterThanOrEqual(mid); for (const l of [...RULES.miniAll, ...RULES.miniDuel]) expect(l.at(-1)!).toBeLessThan(low); });
+});

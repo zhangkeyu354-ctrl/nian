@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARDS, TOKENS, housesFor, createNN, reduceNN, timeoutNN, viewForNN, assertInvariants, scoreOf, type NNState, type Command } from "../src/index.ts";
+import { CARDS, TOKENS, housesFor, createNN, reduceNN, timeoutNN, viewForNN, assertInvariants, scoreOf, cardName, houseName, type NNState, type Command } from "../src/index.ts";
 import { botMove } from "../src/bot.ts";
 
 const id = (kind: string, n = 0, trick?: string) => CARDS.find((c) => c.kind === kind && c.n === n && (!trick || c.trick === trick))!.id;
@@ -278,4 +278,31 @@ describe("随机乱打压力测试", () => {
     }
     expect(finished).toBe(200);
   }, 120_000);
+});
+
+describe("演出事件（公开记录附带的结构化内容）", () => {
+  it("跟文字说的一致，不把偷看到的内容带给别人", () => {
+    for (let g = 0; g < 40; g++) {
+      let s = createNN(NAMES(4 + (g % 8)), { seed: 500 + g });
+      for (let step = 0; step < 600 && s.phase !== "FINISHED"; step++) {
+        let moved = false;
+        for (let i = 0; i < s.players.length && !moved; i++) { const c = botMove(s, i); if (c) { s = reduceNN(s, c); moved = true; } }
+        if (!moved) s = timeoutNN(s);
+      }
+      for (const l of s.log) {
+        const e = l.ev;
+        if (!e) continue;
+        const said = (i: number) => l.text.includes(`${i + 1}号 `);
+        if ("seat" in e) expect(said(e.seat)).toBe(true);
+        if ("to" in e) for (const t of [e.to].flat()) expect(said(t)).toBe(true);
+        if (e.t === "reveal") expect(l.text).toContain(houseName(e.house));
+        if (e.t === "play") expect(l.text).toContain(cardName(e.card));
+        if (e.t === "look" || e.t === "dig") expect(JSON.stringify(e)).not.toMatch(/house"?:|got|value/);
+      }
+      const v = viewForNN(s, 0);
+      expect(v.logTotal).toBe(s.log.length);
+      expect(v.noteTotal).toBe(s.players[0].notes.length);
+      expect(v.log.at(-1)).toEqual(s.log.at(-1));
+    }
+  });
 });

@@ -296,11 +296,18 @@ export function attachEkPreview(
       const own = r.automationView(clock.seat);
       if (!own.privateZone) break;
       const info = own.info as TableInfo;
-      const move = ekDefaultMove(info, own.privateZone,
-        expiring && clock.kind === "response" ? "timeout" : bot ? "bot" : "timeout", n => randomInt(n));
+      const choose = (source: "bot" | "timeout") => ekDefaultMove(info, own.privateZone!, source, n => randomInt(n));
+      const move = choose(bot && !(expiring && clock.kind === "response") ? "bot" : "timeout");
       attempted.set(r.code, { key: clock.key, seat: clock.seat, version: r.version });
       if (!move) break;
-      r.automationAct(r.version, clock.seat, bot ? "bot" : "timeout", move);
+      try {
+        r.automationAct(r.version, clock.seat, bot ? "bot" : "timeout", move);
+      } catch (e) {
+        // 个别版本不收人机想出的牌：改走一定合法的默认动作，不让整桌等它。
+        const safe = bot ? choose("timeout") : null;
+        if (!safe) throw e;
+        r.automationAct(r.version, clock.seat, "bot", safe);
+      }
       changed = true;
     }
     return changed;
