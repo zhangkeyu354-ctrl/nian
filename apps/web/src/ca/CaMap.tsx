@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as PE, ReactNode } from "react";
 import type { Cell } from "../../../../packages/shared/src/ca/types.ts";
-import { HexFace, hex, vertices, fauna, lands, type Beast, type Point, type Site } from "./ca-art.tsx";
+import { Cone, HexFace, hex, vertices, fauna, lands, type Beast, type Point, type Site } from "./ca-art.tsx";
 
 import type { PlacementEcho } from "./ca-placement-echo.ts";
 import "./ca-placement-echo.css";
@@ -28,6 +28,7 @@ function traceSeams(board:readonly MapSite[],trace:LandTrace) {
  return lines;
 }
 type Landmark = NonNullable<Cell["landmark"]>;
+export type SpotGain = {points:number;cone:boolean};
 const focusPath = "M"+hex.split(" ").join("L")+"Z";
 
 function MapFocus(){
@@ -77,7 +78,7 @@ type Cam={zoom:number;x:number;y:number};
 const HOME={zoom:1,x:0,y:0};
 const len=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mid=(a:XY,b:XY)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,releaseCue=false,tabletop=false,trace,motion=false,drawerOpen=false,feedback}:{feedback?:PlacementEcho|null;tabletop?:boolean;trace?:LandTrace;motion?:boolean;drawerOpen?:boolean;seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;releaseCue?:boolean;board:readonly MapSite[];candidates:Point[];tokenSpots:Point[];ghost?:MapSite;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:ReactNode}){
+export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,onPoint,focusName,label,onReset,note="",seamSite,seams=[],displaySeam,highlight,releaseCue=false,tabletop=false,trace,motion=false,drawerOpen=false,feedback,gains,mineHead=false,quick,onQuick,onTwist,onGrab}:{gains?:ReadonlyMap<string,SpotGain>;mineHead?:boolean;quick?:readonly Point[];onQuick?:(p:Point)=>void;onTwist?:()=>void;onGrab?:(e:PE<SVGGElement>)=>void;feedback?:PlacementEcho|null;tabletop?:boolean;trace?:LandTrace;motion?:boolean;drawerOpen?:boolean;seamSite?:string;seams?:Join[];displaySeam?:"preview"|"accepted";highlight?:Set<string>;releaseCue?:boolean;board:readonly MapSite[];candidates:Point[];tokenSpots:Point[];ghost?:MapSite;target?:Point|null;stage:"choose"|"tile"|"animal"|"review"|"watch";showBoard:string;onPoint:(p:Point)=>void;focusName:string;label:string;onReset?:()=>void;note?:ReactNode}){
  const [expanded,setExpanded]=useState(false),[pickIndex,setPickIndex]=useState(0);
  const panel=useRef<HTMLDialogElement>(null),expander=useRef<HTMLButtonElement>(null);
  useLayoutEffect(()=>{if(!expanded||!panel.current)return;const el=panel.current;el.showModal();return()=>{el.close();requestAnimationFrame(()=>expander.current?.focus({preventScroll:true}))}},[expanded]);
@@ -136,8 +137,13 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  }
  const wantX=boxW*mix(.5+(wide?.12:.01)*near,.5+(wide?.055:.01)*near);
  const wantY=boxH*mix(.5+(portraitTable?.22:wide?.025:-.04)*near,.51+.045*near);
- const homeX=settledTable&&!needPan?anchor(boxW,left,right,sx,wantX):boxW/2-ax*baseScale;
- const homeY=settledTable&&!needPan?anchor(boxH,top,bottom,sy,wantY):boxH/2-ay*baseScale;
+ // 地图比画面大时对准可选的那格，但不越过地图边缘，别让一边空着、另一边被挡住。
+ function follow(size:number,low:number,high:number,at:number){
+  const a=6-(low-32)*baseScale,b=size-6-(high+32)*baseScale;
+  return clamp(size/2-at*baseScale,Math.min(a,b),Math.max(a,b));
+ }
+ const homeX=!settledTable?boxW/2-ax*baseScale:needPan?follow(boxW,minX,maxX,ax):anchor(boxW,left,right,sx,wantX);
+ const homeY=!settledTable?boxH/2-ay*baseScale:needPan?follow(boxH,minY,maxY,ay):anchor(boxH,top,bottom,sy,wantY);
  const tx=boxW/2+(homeX-boxW/2)*cam.zoom+cam.x,ty=boxH/2+(homeY-boxH/2)*cam.zoom+cam.y;
  useDrawerClearance(frame,svg,drawerShift,drawerOpen&&!expanded,motion,[ghost?.q,ghost?.r,tx,ty,scale,boxW,boxH].join("|"));
  useLayoutEffect(()=>{
@@ -163,26 +169,36 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  function end(e:PE<SVGSVGElement>){pointers.current.delete(e.pointerId);const next=[...pointers.current.values()][0];drag.current=next?{start:next,cam:current.current,pinch:0,anchor:next}:null}
  const hit=(p:Point,keyboard=false)=>{if(!suppress.current||keyboard){onPoint(p);if(expanded)setExpanded(false)}};
  const echo=motion&&!ghost&&!expanded&&!drawerOpen?feedback:null;
+ const quickSpots=new Set(quick?.map(keyOf));
+ const away=(p:Point)=>{const o=trace?.at??seamSite?.split(",").map(Number);const q=Array.isArray(o)?{q:o[0],r:o[1]}:o;return q?(Math.abs(p.q-q.q)+Math.abs(p.r-q.r)+Math.abs(p.q+p.r-q.q-q.r))/2:0};
  function cell(p:MapSite,preview=false){
+ const fast=!preview&&quickSpots.has(keyOf(p)),twist=preview&&stage==="tile"&&!!onTwist,gain=gains?.get(keyOf(p));
  const k=keyOf(p),c=center(p),landmark=p.landmark;
  const can=stage==="animal"&&pointChoices.has(k),chosen=!!sel&&sel===k;
  const habitat=[...new Set(p.tile.edges)].map(l=>lands[l]).join("和");
  const resident=p.animal?"住着"+fauna[p.animal]:landmark?"不能再安置动物":"可住"+p.tile.allows.map(a=>fauna[a]).join("、");
  const desc=[(preview?"新拼块预览，":"")+habitat,resident,...(landmark?[lands[landmark.habitat]+"地标"+(landmark.title?"："+landmark.title:"")]:[])].join("，");
  const face=landmark&&!p.animal?{...p.tile,allows:[]}:p.tile;
- return <g key={k} transform={`translate(${c.x} ${c.y})`} role={can?"button":"img"} aria-label={(can?"放置动物：":"")+desc+`，坐标 ${p.q}，${p.r}`} tabIndex={can?0:undefined} data-point={k} data-ca-ghost={preview||undefined} data-target={can||undefined} data-ca-map-action={can?"animal":undefined} onClick={can?()=>hit(p):undefined} onKeyDown={can?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hit(p,true)}}:undefined}>
+ return <g key={k} transform={`translate(${c.x} ${c.y})`} role={can?"button":"img"} aria-label={(can?"放置动物：":"")+desc+`，坐标 ${p.q}，${p.r}`} tabIndex={can?0:undefined} data-point={k} data-ca-ghost={preview||undefined} data-target={can||undefined} data-ca-map-action={can?"animal":undefined} data-ca-fast={fast||undefined} data-ca-twist={twist||undefined} onPointerDown={twist&&!expanded?e=>{if(onGrab){e.stopPropagation();onGrab(e)}}:undefined} onClick={can?()=>hit(p):twist?()=>{if(!suppress.current)onTwist!()}:fast?()=>{if(!suppress.current)onQuick?.(p)}:undefined} onKeyDown={can?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hit(p,true)}}:undefined}>
  <title>{desc}</title><g data-ca-piece-face=""><HexFace tile={face} rotation={p.rotation} animal={p.animal} emphasis={preview&&!tabletop} quietTokens={tabletop}/></g>
  {!preview&&echo?.corridors.map(({land,cells})=>cells.has(k)&&<g key={land} className="ca-placement-regions" aria-hidden="true">
   {vertices.map(([x,y],i)=>{if(p.tile.edges[(i-p.rotation+6)%6]!==land)return null;
    const [u,v]=vertices[(i+1)%6];
-   return <path key={i} data-ca-echo-region={land} data-land={land} className="ca-placement-region" d={`M ${x*.53} ${y*.53} L ${x*.94} ${y*.94} ${u*.94} ${v*.94} ${u*.53} ${v*.53} Z`}/>;
+   return <path key={i} data-ca-echo-region={land} data-land={land} className="ca-placement-region" style={{animationDelay:225+away(p)*95+"ms"}} d={`M ${x*.53} ${y*.53} L ${x*.94} ${y*.94} ${u*.94} ${v*.94} ${u*.53} ${v*.53} Z`}/>;
   })}
  </g>)}
  {tabletop&&preview&&<polygon className="ca-table-trial-edge" points={hex} fill="none" aria-hidden="true"/>}
  {landmark&&<MapLandmark card={landmark} besideAnimal={!!p.animal}/>}
  {highlight?.has(k)&&<polygon className="ca-corridor-outline" points={hex} fill="none" aria-hidden="true"/>}
  {seamSite===k&&seams.length>0&&<g className="ca-seams" data-kind={displaySeam} aria-hidden="true">{seams.map(j=><g key={j.side}><path d={seamPath(j.side)} className="ca-seam-ink"/><path d={seamPath(j.side)} className="ca-seam-light"/></g>)}</g>}
- {can&&<><polygon points={hex} className="ca-halo" data-cursor={expanded&&cursor&&k===keyOf(cursor)||undefined} fill="none"/><MapFocus/></>}{chosen&&<polygon points={hex} fill="none" stroke="#9f441f" strokeWidth="3"/>}</g>}
+ {can&&<><polygon points={hex} className="ca-halo" data-cursor={expanded&&cursor&&k===keyOf(cursor)||undefined} fill="none"/><MapFocus/></>}{chosen&&<polygon points={hex} className="ca-chosen-ring" fill="none" stroke="#9f441f" strokeWidth="3"/>}
+ {fast&&<polygon points={hex} className="ca-fast-ring" fill="none"/>}
+ {(can||chosen||fast)&&gain&&(gain.points!==0||gain.cone)&&<g className="ca-gain" data-down={gain.points<0||undefined} transform="translate(0 -21)" aria-hidden="true">
+  <rect x={gain.points&&gain.cone?-19:-13} y="-8" width={gain.points&&gain.cone?38:26} height="16" rx="8"/>
+  {gain.points!==0&&<text x={gain.cone?-7:0} y="4.2" textAnchor="middle">{(gain.points>0?"+":"−")+Math.abs(gain.points)}</text>}
+  {gain.cone&&<g className="ca-gain-cone" transform={`translate(${gain.points?3:-6} -6.6) scale(.5)`}><Cone/></g>}
+ </g>}
+ {twist&&<g className="ca-twist" transform="translate(19 -19)" aria-hidden="true"><circle r="8.4"/><path d="M-3.8 1.2A4 4 0 1 0-1-3.8M-1.4-6.6-.8-3.7-3.8-3"/></g>}</g>}
  const surface=ghost?[...board,ghost]:board;
  const outline=(()=>{
   if(!tabletop||!surface.length)return [];
@@ -217,12 +233,14 @@ export function CaMap({board,candidates,tokenSpots,ghost,target,stage,showBoard,
  const animalClearance=Math.max(28,18.5*scale+12);
  const animalLabelY=animalY-animalClearance-22>12+(echo?.corridors.length??0)*24?animalY-animalClearance-22:animalY+animalClearance;
  const map=<div className="ca-map">
- <div className="ca-map-head"><div><small>栖息地手记</small><strong>{focusName}的保护地</strong></div><span>{label}</span></div>
+ <div className="ca-map-head" data-mine={mineHead||undefined}><div><small>栖息地手记</small><strong>{focusName}的保护地</strong></div><span>{label}</span></div>
  <div className="ca-map-frame" ref={frame}>
- <svg role="group" aria-label={focusName+"的栖息地地图。"+(stage==="tile"?"点虚线格选择拼块位置。":stage==="animal"?"点高亮空格安置动物。":"")+"可双指缩放或用下方按钮。"} ref={svg} width="100%" height="100%" viewBox={`0 0 ${boxW} ${boxH}`} onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={e=>{if(!svg.current?.hasPointerCapture(e.pointerId))end(e)}} onWheel={e=>{if(e.ctrlKey||e.metaKey)magnify(e.deltaY>0?.88:1.12,local(e))}}>
+ <svg role="group" aria-label={focusName+"的栖息地地图。"+(stage==="tile"?"点虚线格选择拼块位置。":stage==="animal"?"点高亮空格安置动物。":"")+"可双指缩放或用下方按钮。"} ref={svg} width="100%" height="100%" viewBox={`0 0 ${boxW} ${boxH}`} onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={e=>{if(!svg.current?.hasPointerCapture(e.pointerId))end(e)}} onWheel={e=>{if(e.ctrlKey||e.metaKey||!onTwist&&tabletop)magnify(e.deltaY>0?.88:1.12,local(e))}}>
  <defs><pattern id={tid+"grid"} width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 1h2M1 0v2" stroke="#628578" strokeWidth=".8" opacity=".36"/></pattern></defs>
  <rect width="100%" height="100%" fill={tabletop?"transparent":`url(#${tid}grid)`}/>
  <g ref={drawerShift} className="ca-map-drawer-clearance"><g ref={boardPivot} transform={`translate(${tx} ${ty}) scale(${scale})`}>
+ {tabletop&&<g className="ca-sunfall" aria-hidden="true" pointerEvents="none">{surface.map(p=>{const v=center(p);return <polygon key={keyOf(p)} points={hex} transform={`translate(${v.x} ${v.y})`}/>})}</g>}
+ {tabletop&&<g className="ca-tile-side" aria-hidden="true" pointerEvents="none">{surface.map(p=>{const v=center(p);return <polygon key={keyOf(p)} points={hex} transform={`translate(${v.x} ${v.y+4})`}/>})}</g>}
  {outline.length>0&&<path className="ca-table-footprint" transform="translate(0 1.6)" d={outline.join(" ")} aria-hidden="true" pointerEvents="none"/>}
  {stage==="tile"&&candidates.map(p=>{const v=center(p);return <g key={keyOf(p)} transform={`translate(${v.x} ${v.y})`} tabIndex={0} role="button" data-open={keyOf(p)} data-ca-map-action="tile" aria-label={`拼块放到 ${p.q}，${p.r}`} onClick={()=>hit(p)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hit(p,true)}}}><polygon points={hex} className="ca-vacancy" data-cursor={expanded&&cursor&&keyOf(p)===keyOf(cursor)||undefined}/><path d="M-4 0h8m-4-4v8" stroke="#587966" strokeWidth="1.6" pointerEvents="none"/><MapFocus/></g>})}
  {board.map(s=>cell(s))}{ghost&&cell(ghost,true)}

@@ -2,7 +2,10 @@ import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {CaView} from "../../../../packages/shared/src/ca/engine.ts";
 import {placementEcho,type PlacementEcho} from "./ca-placement-echo.ts";
 import type {CaLastPlacement} from "../../../../packages/shared/src/ca-protocol.ts";
+import {fxAnimal,fxLand,fxSparkle} from "./ca-fx.ts";
+import {sfxAnimal,sfxAway,sfxCone,sfxLand,sfxLink,sfxOther} from "./ca-sfx.ts";
 import {confirmLandmarkFeedback,type LandmarkDraftPin,type LandmarkFeedback} from "./CaLandmarkTrail.tsx";
+import {corridorGroups} from "../../../../packages/shared/src/ca/landmark-scoring.ts";
 type Sprite={box:DOMRect;svg:SVGSVGElement};
 type Pair={tile?:Sprite;animal?:Sprite};
 type Stock={tiles:Map<string,Sprite>;animals:Map<string,Sprite>};
@@ -19,6 +22,8 @@ function rect(el:Element|null|undefined,ignoreHold=false){
  }return r;
 }
 let serial=0;
+/** 飞行时长：地块慢一点看得清，动物随后跟上 */
+const TILE_MS=440,ANIMAL_MS=400,AWAY_MS=520;
 function picture(el:SVGSVGElement|null|undefined):Sprite|undefined{
  const box=rect(el);if(!box||!el)return;
  const svg=el.cloneNode(true) as SVGSVGElement;const ids=new Map<string,string>(),prefix="cafly"+(++serial)+"-";
@@ -40,6 +45,11 @@ export function useMotionSetting(){
  useEffect(()=>{const mq=window.matchMedia("(prefers-reduced-motion: reduce)"),onChange=()=>setReduced(mq.matches);mq.addEventListener("change",onChange);return()=>mq.removeEventListener("change",onChange)},[]);
  const toggle=()=>setWanted(w=>{try{localStorage.setItem("ca:motion",w?"off":"on")}catch{}return !w});
  return {wanted,reduced,enabled:wanted&&!reduced,toggle};
+}
+/** 这块地接上后，它所在的每种连片有多少块 */
+function placementLinks(game:CaView,receipt:CaLastPlacement):number[]{
+ const board=game.players.find(p=>p.seatId===receipt.seatId)?.board,cell=board?.find(c=>c.q===receipt.position.q&&c.r===receipt.position.r);
+ return !board||!cell?[]:[...new Set(cell.tile.edges)].map(land=>corridorGroups(board,land).find(g=>g.includes(cell))?.length??0);
 }
 export function usePlacedPieces(game:CaView,seat:string,mine:string|null,matchKey:string,receipt:CaLastPlacement|undefined,enabled:boolean,online:boolean){
  const root=useRef<HTMLDivElement>(null),pool=useRef<Stock>(empty()),pinned=useRef<{tileId:string;turn:number;pieces:Pair}|null>(null);
@@ -88,13 +98,24 @@ export function usePlacedPieces(game:CaView,seat:string,mine:string|null,matchKe
  const right=dest.x+dest.width/2,bottom=dest.y+dest.height/2;node.dataset.from=Math.round(sx)+","+Math.round(sy);node.dataset.to=Math.round(right)+","+Math.round(bottom);
  node.setAttribute("aria-hidden","true");Object.assign(node.style,{left:f.left+"px",top:f.top+"px",width:f.width+"px",height:f.height+"px"});
  node.append(source.svg);document.body.append(node);
- const track=part==="tile"?235:released?200:193, bend=Math.min(released?17:12,Math.hypot(dx,dy)*.09);
+ const track=part==="tile"?TILE_MS:released?AWAY_MS:ANIMAL_MS, bend=Math.min(released?46:74,24+Math.hypot(dx,dy)*.2),tilt=(dx>0?1:-1)*(released?30:part==="tile"?9:16);
  const anim=node.animate([{transform:"translate(0,0) scale(1)",opacity:.97},
- {transform:"translate("+dx*.53+"px,"+(dy*.53-bend)+"px) scale("+((1+end)/2)+")",opacity:1,offset:.53},
- {transform:"translate("+dx+"px,"+dy+"px) scale("+end+")",opacity:released?0:.55}],
- {duration:track,easing:"cubic-bezier(.22,.69,.28,1)",fill:"both"});
+ {transform:"translate("+dx*.53+"px,"+(dy*.53-bend)+"px) scale("+Math.max(1,end)*1.2+") rotate("+tilt+"deg)",opacity:1,offset:.5},
+ {transform:"translate("+dx+"px,"+dy+"px) scale("+end+")",opacity:released?0:1}],
+ {duration:track,easing:"cubic-bezier(.42,.12,.4,1)",fill:"both"});
  const stop=()=>{anim.cancel();node.remove();jobs.current.delete(stop)};jobs.current.add(stop);anim.onfinish=stop;anim.oncancel=()=>{node.remove();jobs.current.delete(stop)};
  return true;
+ }
+ /** 松果从地块飞进名牌 */
+ function cone(x:number,y:number,actor:string){
+  const chip=root.current?.closest(".ca-world")?.querySelector('[data-ca-seat="'+CSS.escape(actor)+'"] .ca-cones'),to=rect(chip);
+  sfxCone();fxSparkle(x,y,12);if(!to)return;
+  const n=document.createElement("span");n.className="ca-flight-cone";n.innerHTML='<svg viewBox="0 0 24 26"><path stroke="currentColor" stroke-width="2.4" fill="none" d="m12 2-2 4m1 0q6 0 8 6c2 5-1 10-6 11-5-1-9-5-8-10q0-5 6-7zm-4 5 4 3 4-3m-9 5 6 3 6-4m-6 4v3M10 8l2 2 3-3"/></svg>';
+  Object.assign(n.style,{left:x-17+"px",top:y-17+"px"});document.body.append(n);
+  const dx=to.x+to.width/2-x,dy=to.y+to.height/2-y;
+  const a=n.animate([{transform:"scale(.3)",opacity:0},{transform:"translateY(-26px) scale(1.35)",opacity:1,offset:.28},{transform:`translate(${dx}px,${dy}px) scale(.5) rotate(200deg)`,opacity:1}],{duration:820,easing:"cubic-bezier(.5,.05,.35,1)",fill:"both"});
+  const stop=()=>{a.cancel();n.remove();jobs.current.delete(stop)};jobs.current.add(stop);
+  a.onfinish=()=>{stop();fxSparkle(to.x+to.width/2,to.y+to.height/2,9);pulse(chip,[{transform:"scale(1.5)"},{transform:"none"}],360)};
  }
  // Keep the last visible supply geometry. Do not "remember" an offscreen actor's board.
  useLayoutEffect(()=>{const el=root.current;const prev=last.current,stamp=receipt?.turn??0;
@@ -115,18 +136,38 @@ export function usePlacedPieces(game:CaView,seat:string,mine:string|null,matchKe
  if(seat===actor){const tile=pair?.tile??stock.tiles.get(receipt.tileId),animal=pair?.animal??stock.animals.get(receipt.tokenIndex+"|"+receipt.animal);
  next(()=>next(()=>{if(!allowed(actor))return;const desk=root.current!;
  const at=(p:{q:number;r:number})=>desk.querySelector('[data-point="'+p.q+','+p.r+'"]');
- const targetTile=at(receipt.position),tileLanded=fly(tile,targetTile,"tile",receipt,!!pair);
- if(tileLanded)hold(targetTile?.querySelector("[data-ca-piece-face]"),215);
+ const targetTile=at(receipt.position),own=!!pair;
+ // 自己放的：地块本来就摆在那儿，直接从手里按下去；别人放的才从供给区飞过来
+ const tileLanded=!own&&fly(tile,targetTile,"tile",receipt,false);
+ const face=targetTile?.querySelector("[data-ca-piece-face]"),sideOf=(el:Element|null|undefined)=>{const b=rect(el,true);return b?{x:b.x+b.width/2,y:b.y+b.height/2,size:b.width}:undefined};
+ const placed=game.players.find(p=>p.seatId===actor)?.board.find(c=>c.q===receipt.position.q&&c.r===receipt.position.r);
+ const kinds=placed?[...new Set(placed.tile.edges)]:[];
+ const thud=()=>{const b=sideOf(targetTile?.querySelector("polygon"));sfxLand(kinds);if(b)fxLand(b.x,b.y,b.size,kinds)};
+ if(own&&face)pulse(face,[{transform:"translateY(-13px) scale(1.17)"},{transform:"translateY(2px) scale(.965)",offset:.6},{transform:"none"}],330);
+ const settle=own?195:tileLanded?TILE_MS-10:0;
+ later(()=>{if(allowed(actor))thud()},settle);
+ const links=placed?Math.max(0,...placementLinks(game,receipt)):0;
+ if(links>1)later(()=>{if(allowed(actor))sfxLink(links)},settle+170);
+ if(tileLanded)hold(targetTile?.querySelector("[data-ca-piece-face]"),TILE_MS-15);
  const targetAnimal=receipt.wildlifeAt?at(receipt.wildlifeAt)?.querySelector("[data-ca-board-token]"):null;
  const animalVisible=animal&&targetAnimal&&rect(targetAnimal,true)?targetAnimal:null;
  const sendAnimal=()=>receipt.wildlifeAt?fly(animal,targetAnimal,"animal",receipt,!!pair):
   fly(animal,desk.querySelector("[data-release-anchor]"),"release",receipt,!!pair);
+ // 动物落定：压一下、溅出它自己的动静；住进有松果的地，松果飞到那个人的名牌上
+ const welcome=()=>{
+  if(!allowed(actor))return;
+  if(!receipt.wildlifeAt){sfxAway();return}
+  const b=sideOf(targetAnimal);sfxAnimal(receipt.animal);
+  if(b){fxAnimal(b.x,b.y,b.size,receipt.animal,receipt.position.q===receipt.wildlifeAt.q&&receipt.position.r===receipt.wildlifeAt.r?undefined:sideOf(targetTile?.querySelector("polygon")));
+   pulse(targetAnimal,[{transform:"scale(1.28)"},{transform:"scale(.93)",offset:.45},{transform:"none"}],380);
+   if(receipt.earnedNature)later(()=>cone(b.x,b.y,actor),330)}
+ };
  if(story){
   const wood=targetTile?.querySelector(".ca-map-landmark"),woodFace=wood?.querySelector(".ca-landmark-pulse");
   // If the important mark is offscreen, show the server result without a
   // detached animal animation. No sprite should pretend to land by itself.
   if(!wood||!woodFace||!rect(wood,true))return;
-  const beats=tileLanded?{stamp:218,wildlife:315}:{stamp:80,wildlife:155};
+  const beats={stamp:settle+40,wildlife:settle+260};
   const began=performance.now();
   setLandmarkFeedback(current=>current?.receipt===receipt?{...story,motion:beats}:current);
   const revealWood=hold(wood),revealAnimal=hold(animalVisible);
@@ -140,10 +181,10 @@ export function usePlacedPieces(game:CaView,seat:string,mine:string|null,matchKe
    setRecent(receipt);
    const launchAnimal=()=>{
     if(!allowed(actor)){revealAnimal();quietLandmark();return;}
-    if(sendAnimal())later(revealAnimal,175);else revealAnimal();
+    if(sendAnimal())later(()=>{revealAnimal();welcome()},ANIMAL_MS-15);else{revealAnimal();welcome()}
     cueText(desk,"wildlife");
-    later(quietLandmark,240);
-    later(()=>setRecent(null),300);
+    later(quietLandmark,ANIMAL_MS+120);
+    later(()=>setRecent(null),ANIMAL_MS+180);
    };
    // Use the stamp's render opportunity; keep the normal cadence only if
    // budget remains. Under load, co-display beats rather than stacking delays.
@@ -154,11 +195,23 @@ export function usePlacedPieces(game:CaView,seat:string,mine:string|null,matchKe
   },beats.stamp);
   return;
  }
- if(animalVisible)hold(animalVisible,tileLanded?385:175);
- later(()=>{if(!allowed(actor))return;setRecent(receipt);sendAnimal();later(()=>setRecent(null),375)},tileLanded?180:0);
+ const wait=settle+(own?70:60);
+ const revealAnimal=hold(animalVisible);
+ later(()=>{if(!allowed(actor)){revealAnimal();return}setRecent(receipt);
+  if(sendAnimal())later(()=>{revealAnimal();welcome()},ANIMAL_MS-15);else{revealAnimal();welcome()}
+  later(()=>setRecent(null),ANIMAL_MS+200)},wait);
  }))}
  else {const chip=el?.closest(".ca-world")?.querySelector<HTMLElement>('[data-ca-seat="'+CSS.escape(actor)+'"]');if(chip&&rect(chip)&&!document.querySelector("dialog[open]")){
- const a=chip.animate([{boxShadow:"inset 0 -3px #a55e2e",offset:0},{boxShadow:"inset 0 -1px transparent",offset:1}],{duration:370});const stop=()=>a.cancel();jobs.current.add(stop);a.onfinish=()=>jobs.current.delete(stop);
+ // 正看着自己的地图：对手拿走的地块和动物飞去他的小地图（没有就飞去名牌）
+ const tile=stock.tiles.get(receipt.tileId),animal=stock.animals.get(receipt.tokenIndex+"|"+receipt.animal);
+ const mini=el?.querySelector('[data-ca-opponent-map="'+CSS.escape(actor)+'"]'),goal=rect(mini)?mini!:chip,to=rect(goal)!;
+ const go=(s:Sprite|undefined,delay:number,part:string)=>{if(!s)return;const n=document.createElement("span");n.className="ca-flight-away";n.dataset.part=part;n.append(s.svg);
+  Object.assign(n.style,{left:s.box.left+"px",top:s.box.top+"px",width:s.box.width+"px",height:s.box.height+"px"});document.body.append(n);
+  const dx=to.x+to.width/2-s.box.x-s.box.width/2,dy=to.y+to.height/2-s.box.y-s.box.height/2,z=Math.min(.6,to.height*.7/s.box.height);
+  const a=n.animate([{transform:"none"},{transform:"translateY(-16px) scale(1.22)",offset:.26},{transform:`translate(${dx}px,${dy}px) scale(${z})`,opacity:1,offset:.94},{transform:`translate(${dx}px,${dy}px) scale(${z*.7})`,opacity:0}],{duration:760,delay,easing:"cubic-bezier(.45,.08,.3,1)",fill:"both"});
+  const stop=()=>{a.cancel();n.remove();jobs.current.delete(stop)};jobs.current.add(stop);a.onfinish=stop};
+ sfxOther();go(tile,0,"tile");go(animal,90,"animal");
+ later(()=>{pulse(goal,[{transform:"scale(1.07)",filter:"brightness(1.35)"},{transform:"none",filter:"none"}],420);if(receipt.earnedNature){const c=rect(chip.querySelector(".ca-cones"));sfxCone();if(c){fxSparkle(c.x+c.width/2,c.y+c.height/2,9);pulse(chip.querySelector(".ca-cones"),[{transform:"scale(1.6)"},{transform:"none"}],420)}}},740);
  }}
  }
  // A fresh confirmed action pinned by this screen can play even after
@@ -167,7 +220,7 @@ export function usePlacedPieces(game:CaView,seat:string,mine:string|null,matchKe
    ?game.players.find(p=>p.seatId===receipt.seatId):undefined;
  const nextEcho=current&&prev?.own?placementEcho(prev.own,current.board,receipt,game):null;
  setEcho(nextEcho);
- if(nextEcho)later(()=>setEcho(shown=>shown===nextEcho?null:shown),1100);
+ if(nextEcho)later(()=>setEcho(shown=>shown===nextEcho?null:shown),2300);
  }
  last.current={match:matchKey,turn:game.turn,stamp,online,own:online&&enabled&&mine===seat&&game.activeSeatId===mine?game.players.find(p=>p.seatId===mine)?.board:undefined};
  });
