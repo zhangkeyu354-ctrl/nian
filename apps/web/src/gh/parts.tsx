@@ -6,7 +6,7 @@ import {
 } from "../../../../packages/grand-hotel/src/engine.ts";
 import { fxLine, staffText, WHEN } from "../../../../packages/grand-hotel/src/text.ts";
 import type { GhSnapshot } from "../../../../packages/grand-hotel/src/protocol.ts";
-import { Chips, Face, Icon, ItemToken, orderText, Plaque, RoomArt, SEAT_COLOR } from "./art.tsx";
+import { Chips, EmptyTable, Face, Icon, ItemToken, orderText, Plaque, Roof, RoomArt, SEAT_COLOR } from "./art.tsx";
 import { Num } from "./num.tsx";
 
 export function Sheet({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
@@ -36,7 +36,7 @@ export function GuestCard({ id, price, picked, onClick, slot, disabled }: { id: 
 
 /** 咖啡厅的一桌。plan = 正准备端上去、还没确认的餐饮。 */
 export function CafeTable({ s, who, t, i, plan = [], picked, hot, onClick, onTake }: { s: State; who: number; t: Cafe | undefined; i: number; plan?: string[]; picked?: boolean; hot?: boolean; onClick?: () => void; onTake?: (item: "S" | "C" | "W" | "K" | "H") => void }) {
-  if (!t) return <div className="gh-table empty" data-table={i}><span>空桌</span></div>;
+  if (!t) return <div className="gh-table empty" data-table={i}><EmptyTable/><span>空桌</span></div>;
   const g = guest(t.id), left = { ...t.got }, extra = [...plan], done = complete(s, who, t), miss = total(missing(t));
   return <div className="gh-table" role="button" tabIndex={0} data-table={i} data-color={g.color} data-done={done || undefined} data-picked={picked || undefined} data-hot={hot || undefined} onClick={onClick} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick?.(); } }}
     aria-label={`${g.name}，${done ? "点单已上齐，可以送走" : "还差 " + miss + " 份"}，${g.vp} 分，${fxLine(g.fx)}`}>
@@ -57,7 +57,7 @@ export function CafeTable({ s, who, t, i, plan = [], picked, hot, onClick, onTak
 export function Hotel({ s, who, marks, onCell, small }: { s: State; who: number; marks?: Map<number, string>; onCell?: (cell: number) => void; small?: boolean }) {
   const p = s.players[who], home = new Map(p.sent.map(x => [x.cell, x.id])), groups = BOARDS[p.board].groups, at = (c: number) => groups.findIndex(g => g.includes(c));
   return <div className="gh-hotel" data-small={small || undefined} data-asking={marks?.size ? "" : undefined} data-hotel={who} style={seatStyle(who)}>
-    <svg className="gh-roof" viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 9 5h182l9 13z" fill="#a5533c" stroke="#3a2a1c" strokeWidth="1.2" vectorEffect="non-scaling-stroke"/><path d="M5 11.5h190" stroke="#7d3b29" vectorEffect="non-scaling-stroke"/></svg><i className="gh-flag" aria-hidden="true"/>
+    <Roof/><i className="gh-flag" aria-hidden="true"/>
     {[3, 2, 1, 0].map(f => <div className="gh-floor" key={f}>
       <span className="gh-floor-no" title={`${f + 1} 楼`}>{f + 1}楼</span>
       {[0, 1, 2, 3, 4].map(x => {
@@ -67,7 +67,7 @@ export function Hotel({ s, who, marks, onCell, small }: { s: State; who: number;
         return <button type="button" key={c} className="gh-room" data-cell={c} data-color={color} data-room={r} data-join={join} data-group-full={full || undefined} data-mark={mark !== undefined || undefined} disabled={mark === undefined} onClick={() => onCell?.(c)}
           aria-label={`${f + 1} 楼第 ${x + 1} 间，${COLOR_NAME[color]}色，${["还没准备", "空房", "已住客"][r]}${mark ? "，" + mark : ""}`}>
           <RoomArt state={r} guestId={home.get(c)}/>
-          {mark ? <b>{mark}</b> : !r && ROOM_VP[c] ? <small>{ROOM_VP[c]}分</small> : null}
+          {mark ? <b>{mark}</b> : !r && ROOM_VP[c] ? <small>{ROOM_VP[c]}</small> : null}
         </button>;
       })}
     </div>)}

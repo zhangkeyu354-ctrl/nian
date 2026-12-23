@@ -1,0 +1,76 @@
+/* 美术层：墙纸、木作、酒店立面、咖啡厅、皇帝的红毯。只管好不好看，排版在 gh.css。 */
+.gh-app { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='90' fill='none' stroke='%232d1a0e' stroke-opacity='.2'%3E%3Cpath d='M0 11c40-6 70 7 110 2s70-6 110-2M0 26c60 5 80-6 120-2s70 7 100 2M0 41c30-3 50 4 80 0 10-8 34-8 44 0 30 4 60-3 96 0M88 41c8-4 20-4 28 0-8 4-20 4-28 0zM0 57c50 5 90-5 130 0s60 3 90 0M0 73c40-5 80 6 120 1s70-4 100-1M0 85c60 3 120-4 220 0'/%3E%3C/svg%3E");
+  background: #d8ca9c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='84' fill='%23cebe8c'%3E%3Cpath id='a' d='M30 6c3 5 8 8 8 14 0 4-3 6-6 6 3 2 5 1 8-1 1 6-4 9-9 7l2 9h-6l2-9c-5 2-10-1-9-7 3 2 5 3 8 1-3 0-6-2-6-6 0-6 5-9 8-14z'/%3E%3Cpath d='M0 48c3 5 8 8 8 14 0 4-3 6-6 6 3 2 5 1 8-1 1 6-4 9-9 7l2 9h-3zM60 48c-3 5-8 8-8 14 0 4 3 6 6 6-3 2-5 1-8-1-1 6 4 9 9 7l-2 9h3z'/%3E%3C/svg%3E") 0 0 / 40px 56px; }
+.gh-top { background: var(--wood2) var(--grain); border-bottom: 2px solid #b98a50; height: 46px; } .gh-top h1 { color: #f3d795; font-size: 19px; }
+
+/* 名牌：信纸底，左边一条座位色 */
+.gh-app .gh-seats button { border: 1.5px solid var(--ink); border-left: 7px solid var(--seat); box-shadow: 0 2px 0 #3a2a1c55; } .gh-app .gh-seats button[data-on] { background: #fffaf0; box-shadow: 0 0 0 2px var(--wine), 0 4px 0 #3a2a1c55; transform: translateY(-1px); }
+
+/* 前台：木柜台，骰子躺在酒红绒布格里 */
+.gh-counter { background: var(--wood) var(--grain); border: 1.5px solid var(--ink); border-bottom: 5px solid #3a2415; box-shadow: inset 0 2px 0 #8a5f3d; padding: 5px 5px 4px; }
+.gh-app .gh-counter button { background: #6e2a2f; border: 1.5px solid #3a1518; border-top-width: 2.5px; box-shadow: 0 1px 0 #8a5f3d; } .gh-counter small { width: 100%; text-align: center; color: #f7dfae; }
+.gh-app .gh-counter button[data-none] { background: #573222; border-color: #3f2415; opacity: 1; color: #c9a87d; } .gh-counter button[data-none] small { color: #c9a87d; } .gh-counter button[data-none] :is(.gh-act, .gh-die) { opacity: .3; }
+.gh-app .gh-counter button[data-hot] { box-shadow: 0 0 0 1.5px var(--brass); } .gh-app .gh-counter button[data-picked] { background: #f6d98c; border-color: var(--ink); } .gh-counter button[data-picked] :is(small, b) { color: var(--ink); }
+.gh-counter button > b { right: 4px; }
+
+/* 排队的客人 */
+.gh-app .gh-guest { box-shadow: 0 2px 0 #3a2a1c66; } .gh-cloth { box-shadow: inset 0 2px 0 #ffffff40; } .gh-app .gh-guest[data-picked] { box-shadow: 0 5px 0 var(--wine); }
+.gh-app .gh-guest.none { background: #c9b985; box-shadow: none; }
+.gh-app .gh-tabs button { background: #f3e6c6; border: 1.5px solid #8d7146; box-shadow: 0 2px 0 #8d7146; } .gh-app .gh-tabs button:active { box-shadow: none; }
+
+/* 酒店立面 */
+.gh-hotel { grid-template-rows: 20px repeat(4, minmax(0, 1fr)) 5px; padding: 0 5px 0 0; background: #f1e5c6; border-width: 0 1.5px 1.5px; border-radius: 0; } .gh-hotel::after { content: ""; grid-row: 6; margin: 0 -6.5px 0 -1.5px; background: #8f8169; border: 1.5px solid var(--ink); border-bottom-width: 0; }
+.gh-roof { height: 20px; width: calc(100% + 17px); margin-left: -6px; } .gh-attic { position: absolute; left: 0; right: 0; top: 4px; height: 15px; display: flex; justify-content: space-around; padding: 0 9%; } .gh-attic svg { width: 17px; height: 15px; } .gh-attic .lit { fill: #8fa9ad; } .gh-play[data-night] .gh-attic .lit { fill: #f3c763; }
+.gh-floor { grid-template-columns: 23px repeat(5, minmax(0, 1fr)); position: relative; } .gh-floor + .gh-floor { border-top: 0; } .gh-floor::before { content: ""; position: absolute; z-index: 1; left: -1px; right: -6px; bottom: -1px; height: 3px; background: #cdb98a; border-block: 1px solid #8d7146; pointer-events: none; }
+.gh-floor-no { width: 19px; height: 17px; display: grid; place-items: center; background: #e2b044; border: 1px solid var(--ink); border-radius: 2px; color: var(--ink); font-weight: 700; font-size: 12px; letter-spacing: -1px; }
+.gh-room::before { inset: 2px 2px 3px; border-radius: 0; background-image: repeating-linear-gradient(90deg, #ffffff2e 0 2px, transparent 2px 7px); } .gh-room[data-join~="t"]::before { top: 0; } .gh-room[data-room="0"]::before { opacity: .46; }
+.gh-room[data-room="1"]::before, .gh-room[data-room="2"]::before { box-shadow: inset 0 0 0 1.3px var(--ink); } .gh-room[data-group-full]::before { box-shadow: inset 0 0 0 1.3px var(--ink), inset 0 0 0 3.5px #f6d98c; }
+.gh-app .gh-room-art { width: calc(100% - 7px); height: calc(100% - 7px); margin-top: -1px; } .gh-app .gh-room-art[data-shut] { height: calc(100% - 5px); align-self: end; margin: 0 0 3px; } .gh-room-art[data-open] { overflow: hidden; }
+.gh-room-in { padding: 3px 3px 4px; } .gh-room-in .gh-face { width: 100%; height: 100%; border: 1.3px solid var(--ink); border-radius: 2px; } .gh-room-in .gh-hanger { position: absolute; right: 2px; bottom: 3px; width: 10px; height: 14px; }
+.gh-app .gh-room > small { inset: auto; right: 3px; top: 3px; padding: 0; min-width: 15px; height: 15px; border-radius: 3px; background: var(--brass); border: 1px solid var(--ink); font: 700 12px/13px Georgia, serif; text-align: center; display: block; }
+.gh-app .gh-hotel .gh-room[data-mark]::before { opacity: 1; box-shadow: 0 0 0 2px var(--ink); } .gh-room > b { align-self: end; margin-bottom: 5px; }
+.gh-smoke { position: absolute; left: 14%; top: -3px; } .gh-smoke::before { content: ""; position: absolute; left: 0; top: 0; width: 8px; height: 9px; background: #9c4b37; border: 1.3px solid var(--ink); } .gh-smoke i { position: absolute; left: 0; top: -7px; width: 8px; height: 8px; border-radius: 50%; background: #fffaf0; border: 1px solid #9d8f76; opacity: 0; animation: gh-smoke 4.2s ease-out infinite; } .gh-smoke i:nth-child(2) { animation-delay: 1.4s; } .gh-smoke i:nth-child(3) { animation-delay: 2.8s; } @keyframes gh-smoke { 0% { transform: scale(.5); opacity: 0; } 20% { opacity: .9; } 100% { transform: translate(15px, -17px) scale(1.35); opacity: 0; } }
+.gh-watch .gh-hotel { grid-template-rows: 13px repeat(4, minmax(0, 1fr)) 3px; } .gh-watch .gh-roof { height: 13px; } .gh-watch .gh-attic { top: 2px; } .gh-watch .gh-attic svg { width: 12px; height: 11px; } .gh-watch :is(.gh-smoke, .gh-hanger) { display: none; }
+
+/* 咖啡厅：木墙裙、格子地 */
+.gh-table.empty { position: relative; border: 1.5px solid #8d7146; border-left: 1.5px solid #8d7146; background: linear-gradient(#e6d5a8 0 58%, #8d7146 58% 61%, transparent 61%), repeating-linear-gradient(90deg, #fbf3df 0 9px, #b9826a 9px 18px); } .gh-table.empty svg { width: 100%; height: 100%; min-height: 0; padding: 2px 0; } .gh-table.empty > span { position: absolute; left: 5px; top: 3px; font-size: 12px; line-height: 1.2; }
+.gh-app .gh-play[data-dragging="guest"] .gh-table.empty { background: #f6d98c; }
+.gh-table:not(.empty) { box-shadow: 0 2px 0 #3a2a1c55; } .gh-table-main { background: #fffaf0; } .gh-table .gh-face { border-right: 1px solid var(--line); }
+.gh-stock { background: #f7ecd0; box-shadow: 0 2px 0 #3a2a1c55, inset 0 0 0 2.5px #f7ecd0, inset 0 0 0 3.5px #cdb98a; }
+
+/* 操作台：旅馆信笺 */
+.gh-panel { background: #fbf3df; border-top: 0; box-shadow: 0 -2px 0 var(--ink), 0 -5px 0 #b98a50, 0 -6.5px 0 var(--ink); margin-top: 6px; position: relative; } .gh-play[data-mine] .gh-panel { box-shadow: 0 -2px 0 var(--ink), 0 -5px 0 var(--wine), 0 -6.5px 0 var(--ink); }
+.gh-panel h2 { font-size: 17px; }
+.gh-app :is(.gh-do, .gh-seg button, .gh-opts button) { box-shadow: 0 2px 0 var(--line); } .gh-app :is(.gh-do, .gh-seg button, .gh-opts button):active { box-shadow: none; }
+.gh-mini.none { background: linear-gradient(#e6d5a8 0 70%, #8d7146 70% 72%, #cbb27f 72%); border: 1.5px solid #a08c5c; }
+.gh-sheet { border-top: 0; box-shadow: 0 -2px 0 var(--ink), 0 -6px 0 #b98a50, 0 -7.5px 0 var(--ink); }
+@media (prefers-reduced-motion: reduce) { .gh-smoke i { display: none; } }
+
+/* 皇帝来访：红毯从街上铺到脚下，两边站着卫兵 */
+.gh-review { position: relative; } .gh-review::before { content: ""; position: absolute; z-index: 0; left: 50%; top: 150px; width: min(76%, 380px); height: max(100%, 640px); transform: translateX(-50%); background: repeating-linear-gradient(135deg, #ffffff0d 0 2px, transparent 2px 13px), repeating-linear-gradient(45deg, #ffffff0d 0 2px, transparent 2px 13px), #8c2f34; border-inline: 7px solid #d9a52f; box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 1.5px var(--ink); } .gh-review > * { position: relative; z-index: 1; } .gh-app .gh-review > footer { position: sticky; z-index: 2; }
+.gh-review li { box-shadow: 0 3px 0 #3a2a1c88; border: 1.5px solid var(--ink); border-left: 7px solid var(--seat); } .gh-app .gh-review > .gh-tip { padding: 7px 11px; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 5px; color: var(--ink); } .gh-decree > div { border-width: 6px 1.5px 1.5px !important; box-shadow: 0 3px 0 #3a2a1c88; }
+.gh-scene.tall { height: 150px; } .gh-guard { position: absolute; bottom: -4px; left: calc(50% - 128px); width: 45px; height: 102px; } .gh-guard.right { left: auto; right: calc(50% - 128px); transform: scaleX(-1); }
+.gh-eyes { animation: gh-look 5s ease-in-out infinite; } @keyframes gh-look { 0%, 40%, 100% { transform: none; } 48%, 60% { transform: translateX(-1.5px); } 68%, 84% { transform: translateX(1.5px); } }
+
+/* 总结算：打烊的夜里，各家酒店亮着灯 */
+.gh-app .gh-final::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #2b3350; } .gh-app:has(.gh-final) { background: #2b3350 radial-gradient(circle, #f7ecd055 1px, transparent 1.6px) 0 0 / 57px 73px; }
+.gh-houses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 18px; margin-top: 18px; padding: 0 6px; } .gh-houses figure { margin: 0; } .gh-houses .gh-hotel { height: 170px; } .gh-houses .gh-room[data-room="0"]::before { opacity: .3; } .gh-houses .gh-attic .lit { fill: #f3c763; } .gh-houses figcaption { width: fit-content; margin: 7px auto 0; padding: 2px 12px; background: var(--seat); color: #fff6e2; border: 1.5px solid var(--ink); border-radius: 4px; font-weight: 700; font-size: 13px; }
+.gh-app .gh-final ol button { border: 1.5px solid var(--ink); border-left: 7px solid var(--seat); box-shadow: 0 3px 0 #11162a; }
+.gh-floor-no { letter-spacing: -.5px; width: 21px; }
+
+/* 横幅：两头剪成燕尾的绶带 */
+.gh-banner { box-shadow: 0 0 0 1.5px var(--ink), 0 6px 0 #3a2a1c44; } .gh-banner::before, .gh-banner::after { content: ""; position: absolute; left: 0; right: 0; height: 1.5px; background: #b98a50; } .gh-banner::before { top: 5px; } .gh-banner::after { bottom: 5px; }
+
+.gh-app :is(.gh-final, .gh-review, .gh-lobby) > footer { z-index: 6; } .gh-houses:has(> :nth-child(3)) .gh-hotel { height: 122px; } .gh-houses:has(> :nth-child(3)) { gap: 14px 18px; } .gh-houses:has(> :nth-child(3)) .gh-hanger { display: none; }
+/* 皇帝站在阳台上，栏杆搭着酒红绒布 */
+.gh-scene.tall > .gh-carpet { z-index: 2; width: 216px; margin-left: -108px; height: 27px; clip-path: none; background: radial-gradient(circle at 9px 100%, transparent 0 5px, #e2b044 5.5px 7.5px, transparent 8px) 0 100% / 18px 9px repeat-x, linear-gradient(#e2b044 0 3px, #3a2a1c 3px 4.5px, #8c2f34 4.5px 18px, #e2b044 18px 19.5px, transparent 19.5px); background-color: #8c2f34; border: 1.5px solid var(--ink); }
+/* 每轮开头，一辆马车从街上驶过 */
+.gh-scene .cab { transform: translateX(-90px); animation: gh-cab 9s linear 1.2s both; } .gh-scene .cab .legs { animation: gh-trot .32s ease-in-out infinite alternate; transform-origin: 48px 88px; } .gh-scene.tall .cab { display: none; } @keyframes gh-cab { to { transform: translateX(840px); } } @keyframes gh-trot { from { transform: skewX(-13deg); } to { transform: skewX(13deg); } }
+@media (prefers-reduced-motion: reduce) { .gh-scene .cab { display: none; } }
+.gh-room-in { container-type: size; position: absolute; inset: 0; width: auto; height: auto; } .gh-app .gh-room-in .gh-face { width: min(100%, 92cqh); }
+/* 开局选酒店：门口的条纹雨棚 */
+.gh-app .gh-entrance { --a: #8c2f34; position: relative; padding-top: 27px; box-shadow: 0 3px 0 #3a2a1c66; } .gh-app .gh-entrance:nth-of-type(4n + 2) { --a: #2f63a5; } .gh-app .gh-entrance:nth-of-type(4n + 3) { --a: #2f6b4a; } .gh-app .gh-entrance:nth-of-type(4n) { --a: #b07f22; }
+.gh-entrance::before { content: ""; position: absolute; left: -5px; right: -5px; top: -2px; height: 20px; background: radial-gradient(circle at 10px 0, var(--a) 0 9px, var(--ink) 9.2px 10px, transparent 10.5px) 0 11px / 40px 9px, radial-gradient(circle at 30px 0, #fff6e2 0 9px, var(--ink) 9.2px 10px, transparent 10.5px) 0 11px / 40px 9px, repeating-linear-gradient(90deg, var(--a) 0 20px, #fff6e2 20px 40px) 0 0 / 100% 11px no-repeat; border-top: 1.5px solid var(--ink); }
+.gh-app .gh-staff { box-shadow: 0 2px 0 #3a2a1c55; }
+@container gh (width >= 760px) { .gh-slots i { flex-basis: 28px; } .gh-table .gh-chips { zoom: 1.2; } }
+.gh-marquee { border-bottom-color: #b98a50; } .gh-people li { border: 1.5px solid var(--ink); border-left: 7px solid var(--seat); box-shadow: 0 2px 0 #3a2a1c55; } .gh-app .gh-switch { border: 1.5px solid #8d7146; box-shadow: 0 2px 0 #8d7146; }

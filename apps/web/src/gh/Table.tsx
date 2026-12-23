@@ -107,7 +107,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     const what: Record<string, string> = { guest0: "选第一位客人", rooms0: "准备开局的房间", emperor: "处理皇帝的奖惩", draft: "选员工牌", auction: "出价", rehearsal: "选排练室", turn: "行动" }; return `等${list.join("、")}${what[s.phase] ?? ""}`;
   };
 
-  return <div className="gh-play" ref={root} data-phase={s.phase} data-mine={mine || undefined} style={seatStyle(who)}>
+  return <div className="gh-play" ref={root} data-phase={s.phase} data-mine={mine || undefined} data-night={s.round > 5 || undefined} style={seatStyle(who)}>
     <nav className="gh-seats" aria-label="玩家">{s.players.map((x, i) => {
       const next = turns.findIndex(t => t.p === i && !t.passed);
       return <button type="button" key={i} data-seat={i} data-on={wait.includes(i) || undefined} data-off={!snap.players[i].online || undefined} style={seatStyle(i)} onClick={() => { cue("card"); setOpen({ player: i }); }}

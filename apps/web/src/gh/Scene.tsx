@@ -32,22 +32,35 @@ export function Scene({ round, className = "", children }: { round: number; clas
       <House x={336} w={66} top={66} cols={6} rows={3} tone={1}/><House x={404} w={50} top={71} cols={4} rows={2} tone={2}/><House x={456} w={60} top={68} cols={5} rows={2} tone={3}/>
       <House x={518} w={48} top={61} cols={4} rows={3} tone={1}/><House x={568} w={64} top={69} cols={5} rows={2} tone={2}/><House x={634} w={54} top={58} cols={4} rows={3} tone={3}/><House x={690} w={96} top={64} cols={8} rows={3} tone={1}/>
       <g className="lamp">{[205, 275, 372, 440, 505, 590].map(a => <g key={a}><path d={`M${a} 96V80`}/><circle cx={a} cy="78" r="3"/></g>)}</g>
+      <g className="cab" key={t}><g stroke="#2d241c" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round"><path d="M0 90h13l3-9h13v10H2z" fill="#8c2f34"/><path d="M15 81l3-8h10l2 8z" fill="#3b3431"/><path d="M29 87l11-1" fill="none"/><path d="M38 84c3-3 10-3 13-1l3-7 4-1 3 4-4 2-2 7h-14z" fill="#6b4a30"/><path className="legs" d="M41 88l-2 7M44 88l1 7M52 88l-2 7M54 88l3 6" fill="none" strokeWidth="1.6"/><g fill="none"><circle cx="7" cy="92" r="3.6"/><circle cx="24" cy="91" r="4.6"/></g><path d="M8 82h5v6H8z" fill="#2d3a52"/><circle cx="10.5" cy="79.5" r="2.2" fill="#f1cfa6"/><path d="M8 78h5M9 78v-3h3v3" fill="#2d241c"/></g></g>
     </svg>{children}
   </div>;
 }
 
-/** 老皇帝：白鬓角、白军装、红绶带。 */
-export const Emperor = ({ className = "" }: { className?: string }) => <svg className={"gh-emperor " + className} viewBox="0 0 120 130" aria-hidden="true" stroke="#3a2a1c" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
-  <path d="M8 130c0-26 14-37 34-41l18 8 18-8c20 4 34 15 34 41z" fill="#f7f0de"/>
-  <path d="M10 118c2-9 7-15 14-18l5 6-8 24H8zM110 118c-2-9-7-15-14-18l-5 6 8 24h13z" fill="#e2b044"/><path d="M14 112h13M12 120h13M106 112H93M108 120H95" strokeWidth="1.2" fill="none"/>
-  <path d="M34 92l54 38H66L28 103z" fill="#b93d2a"/>
-  <path d="M46 84h28v13l-14 8-14-8z" fill="#b93d2a"/><path d="M47 90l13 7 13-7" fill="none" stroke="#e2b044"/>
-  <path d="M36 44c0-20 9-31 24-31s24 11 24 31c0 24-9 42-24 42S36 68 36 44z" fill="#f0cda2"/>
-  <path d="M35 47c-3-22 6-36 25-36s28 14 25 36c-2-9-4-14-6-17-10 0-28 0-38 0-2 3-4 8-6 17z" fill="#efe6d2" stroke="none"/><path d="M35 47c-3-22 6-36 25-36s28 14 25 36" fill="none"/><path d="M42 29c6-5 30-5 36 0" fill="#f0cda2" stroke="none"/>
-  <path d="M35 44c-7 14-4 31 9 38 3-6 5-10 14-13h4c9 3 11 7 14 13 13-7 16-24 9-38-2 9-6 14-13 17-3-3-8-3-12-1-4-2-9-2-12 1-7-3-11-8-13-17z" fill="#fbf6ea"/>
-  <path d="M46 43c3-2 7-2 9 0M65 43c2-2 6-2 9 0" fill="none"/><circle cx="51" cy="48" r="1.7" fill="#3a2a1c" stroke="none"/><circle cx="69" cy="48" r="1.7" fill="#3a2a1c" stroke="none"/><path d="M60 47l-3 10h5M54 71c4 2 8 2 12 0" fill="none"/>
-  <g fill="#e2b044"><path d="M92 108l3 5 5 1-4 4 1 6-5-3-5 3 1-6-4-4 5-1z"/><circle cx="77" cy="115" r="4"/></g>
+/** 老皇帝：秃顶、白鬓角连着胡子、白军装、红绶带。影子用排线画，和客人的画风靠近。 */
+export const Emperor = ({ className = "" }: { className?: string }) => <svg className={"gh-emperor " + className} viewBox="0 0 150 140" aria-hidden="true" stroke="#3a2a1c" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+  <path d="M10 142c-1-30 16-42 42-46l23 9 23-9c26 4 43 16 42 46z" fill="#fbf4e2"/>
+  <path d="M98 97c26 4 42 16 42 45h-34c4-16 2-31-8-45z" fill="#e6d9ba" stroke="none"/>
+  <path d="M49 98l62 44H82L39 103z" fill="#b93d2a"/><path d="M45 100l57 42M52 98l62 44" stroke="#f0c98a" strokeWidth="1.3"/>
+  <path d="M75 106v36" strokeWidth="1.2"/><g fill="#e2b044" strokeWidth="1">{[114, 124, 134].map(y => <circle key={y} cx="80" cy={y} r="2.2"/>)}</g>
+  <g fill="#e2b044"><path d="M8 124c-2-13 8-24 25-26 4 3 5 7 4 11-10 1-17 6-19 15z"/><path d="M142 124c2-13-8-24-25-26-4 3-5 7-4 11 10 1 17 6 19 15z"/></g><path d="M9 124v9M13 123v9M17 122v8M21 117v8M141 124v9M137 123v9M133 122v8M129 117v8" stroke="#b07f22" strokeWidth="2.2"/>
+  <path d="M56 86h38l3 13-22 11-22-11z" fill="#b93d2a"/><path d="M57 92l18 9 18-9" fill="none" stroke="#f0c53a" strokeWidth="2"/><path d="M75 101v9" strokeWidth="1.2"/>
+  <path d="M46 48c0-24 11-37 29-37s29 13 29 37c0 27-11 46-29 46S46 75 46 48z" fill="#f1cfa6"/><path d="M92 20c8 6 12 16 12 28 0 12-2 22-6 30 2-20 2-40-6-58z" fill="#dcae7f" stroke="none"/>
+  <path d="M46 50c-5 0-6 11 1 13M104 50c5 0 6 11-1 13" fill="#f1cfa6"/>
+  <path d="M46 52c-3-9-2-18 3-24 1 8 0 14 0 22zM104 52c3-9 2-18-3-24-1 8 0 14 0 22z" fill="#fbf6ea"/>
+  <path d="M63 21c7-3 17-3 24 0M65 27c6-2 14-2 20 0" fill="none" stroke="#b98558" strokeWidth="1.1"/>
+  <path d="M46 50c-9 14-8 34 9 46 3-10 7-14 12-15l8-2 8 2c5 1 9 5 12 15 17-12 18-32 9-46-1 9-5 16-12 19-4-4-11-5-17-2-6-3-13-2-17 2-7-3-11-10-12-19z" fill="#fbf6ea"/>
+  <path d="M49 60c0 9 3 18 8 25M52 66c2 7 5 12 9 16M46 66c1 9 5 17 10 23M101 60c0 9-3 18-8 25M98 66c-2 7-5 12-9 16M104 66c-1 9-5 17-10 23M61 70c3-1 7-1 10 1M89 70c-3-1-7-1-10 1" fill="none" stroke="#a89877" strokeWidth="1"/>
+  <path d="M57 45c3-3 9-3 13-1M80 44c4-2 10-2 13 1" fill="none" stroke="#fbf6ea" strokeWidth="4"/><path d="M57 43.500c3-3 9-3 13-1M80 42.500c4-2 10-2 13 1" fill="none" strokeWidth="1.1"/>
+  <path d="M59 52c2-2 7-2 9 0-2 2.5-7 2.5-9 0zM82 52c2-2 7-2 9 0-2 2.5-7 2.5-9 0z" fill="#fff" strokeWidth="1.2"/><g className="gh-eyes" fill="#3f5f74" strokeWidth=".8"><circle cx="63.5" cy="52" r="1.9"/><circle cx="86.5" cy="52" r="1.9"/></g><path d="M59 56.500c3 1.5 6 1.5 8 .5M83 57c2 1 5 1 8-.5" fill="none" stroke="#b98558" strokeWidth="1"/>
+  <path d="M75 49c-1 6-4 10-4 13 1 2.5 7 2.5 8 0" fill="none"/><path d="M78 50c1 5 3 8 2 11" fill="none" stroke="#b98558" strokeWidth="1"/><path d="M69 76c4 2.5 8 2.5 12 0" fill="none"/>
+  <g fill="#e2b044" strokeWidth="1.2"><path d="M112 113l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/><path d="M96 124h8l-1 6h-6z" fill="#3c74b8"/><circle cx="100" cy="133" r="3.5"/></g>
 </svg>;
+/** 站岗的卫兵。 */
+export const Guard = ({ className = "" }: { className?: string }) => <svg className={"gh-guard " + className} viewBox="0 0 44 100" aria-hidden="true" stroke="#3a2a1c" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
+  <path d="M38 8v92" stroke="#8a5630" strokeWidth="2.5"/><path d="M38 1l3 8h-6z" fill="#dfe3df"/><path d="M13 66h16v32H13z" fill="#3c4c66"/><path d="M21 68v30" strokeWidth="1"/><path d="M11 96h9v4h-9zM22 96h9v4h-9z" fill="#2b2521"/>
+  <path d="M10 40c0-4 4-6 11-6s11 2 11 6l1 28H9z" fill="#fbf4e2"/><path d="M12 38l17 28M29 38L12 66" stroke="#b93d2a" strokeWidth="3"/><path d="M9 64h24v5H9z" fill="#e2b044"/><path d="M31 41c4 3 6 7 7 13M10 41c-3 6-4 14-2 21" fill="none" strokeWidth="4.5"/><path d="M31 41c4 3 6 7 7 13M10 41c-3 6-4 14-2 21" fill="none" stroke="#fbf4e2" strokeWidth="2.4"/>
+  <path d="M15 22h12v8c0 4-2 6-6 6s-6-2-6-6z" fill="#f1cfa6"/><path d="M16 31c2-2 8-2 10 0" fill="none" strokeWidth="1.8"/><path d="M13 24V9c0-6 16-6 16 0v15z" fill="#3b3431"/><path d="M13 23h16" stroke="#e2b044" strokeWidth="2"/><circle cx="21" cy="14" r="3" fill="#e2b044"/></svg>;
 
 /** 一对跳华尔兹的人，裙子用座位颜色。 */
 export const Couple = ({ color, delay = 0 }: { color: string; delay?: number }) => <span className="gh-couple" style={{ animationDelay: -delay + "ms" }}><svg viewBox="0 0 48 60" stroke="#3a2a1c" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">

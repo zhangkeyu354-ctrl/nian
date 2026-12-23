@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "../fonts/zcool-xiaowei.css";
 import "./gh.css";
+import "./decor.css";
 import { GH_MAX, type GhAction, type GhSettings, type GhSnapshot } from "../../../../packages/grand-hotel/src/protocol.ts";
 import { guest } from "../../../../packages/grand-hotel/src/engine.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";

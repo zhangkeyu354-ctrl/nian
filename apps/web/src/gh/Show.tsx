@@ -5,7 +5,7 @@ import { Icon, SEAT_COLOR } from "./art.tsx";
 import { calm } from "./num.tsx";
 import { CONFETTI, Particles } from "./particles.ts";
 import { Hotel, minus, seatStyle } from "./parts.tsx";
-import { Couple, Emperor, Scene } from "./Scene.tsx";
+import { Couple, Emperor, Guard, Scene } from "./Scene.tsx";
 import { cue } from "./sfx.ts";
 import type { Banner } from "./stage.ts";
 import { Countdown } from "./Table.tsx";
@@ -44,7 +44,7 @@ export function Review({ snap, me, go, busy }: { snap: GhSnapshot; me: number; g
     if (n === 1) cue("royal"); else if (n === 2) cue("group"); else if (n === 3) for (let i = 0; i < r.round; i++) cue("step", i * 90, 6 - i); else if (n === 4) { cue("stamp"); if (r.rows[me]?.bad) cue("bad", 180); else if (r.rows[me]?.good) cue("fanfare", 180); } else cue("waltz");
   });
   return <section className="gh-review" data-step={step} onClick={done ? undefined : skip}>
-    <Scene round={r.round} className="tall"><div className="gh-carpet" aria-hidden="true"/><Emperor/><div className="gh-proclaim"><h2>皇帝来访</h2><p>第 {r.round} 轮结束</p></div></Scene>
+    <Scene round={r.round} className="tall"><div className="gh-carpet" aria-hidden="true"/><Guard/><Guard className="right"/><Emperor/><div className="gh-proclaim"><h2>皇帝来访</h2><p>第 {r.round} 轮结束</p></div></Scene>
     <dl className="gh-decree"><div data-good><dt>退完还剩 3 格以上</dt><dd>{t.goodText}</dd></div><div data-bad><dt>退到 0 格</dt><dd>{t.badText}</dd></div></dl>
     <ul>{r.rows.map((x, i) => {
       const after = Math.max(0, x.before - r.round), at = step >= 3 ? after : x.before, from = x.from ?? s.players[i].vp, score = done ? s.players[i].vp : step >= 2 ? from + x.track : from;
@@ -74,6 +74,7 @@ export function Final({ snap, me, host, party, go, busy }: { snap: GhSnapshot; m
     <ol>{shown.map(i => <li key={i} data-rank={i}><button type="button" aria-pressed={done && who === i} disabled={!done} style={seatStyle(i)} onClick={() => { cue("card"); setWho(i); }}><i>{done ? rank(i) : ""}</i><b>{name(i)}</b>
       <small>{done || !step ? `${s.players[i].sent.length} 位客人，${s.players[i].staff.length} 名员工${s.opts.m1 ? `，${danced(s, i)} 名舞者` : ""}` : final[i][step - 1] ? <span key={step} className="gh-line">{final[i][step - 1].label} {final[i][step - 1].vp > 0 ? "+" : ""}{minus(final[i][step - 1].vp)}</span> : "算完了"}</small>
       <strong><Count to={done ? s.players[i].vp : upto(i)}/></strong><u aria-hidden="true"><span style={{ transform: `scaleX(${Math.max(0, done ? s.players[i].vp : upto(i)) / top})` }}/></u></button></li>)}</ol>
+    {!done && <div className="gh-houses" aria-hidden="true">{s.players.map((_, i) => <figure key={i}><Hotel s={s} who={i} small/><figcaption style={seatStyle(i)}>{name(i)}</figcaption></figure>)}</div>}
     {done && <div className="gh-bill" key={who}><h3>{name(who)}的账单</h3><Hotel s={s} who={who} small/><table><tbody>{final[who].map((l, i) => <tr key={i}><td>{l.label}</td><td data-neg={l.vp < 0 || undefined}>{minus(l.vp)}</td></tr>)}<tr className="sum"><td>合计</td><td>{minus(p.vp)}</td></tr></tbody></table><p className="gh-tip">局中得分来自：{parts.map(([k, n]) => `${k} ${minus(n)}`).join("，") || "没有"}</p></div>}
     <footer>{host && !party && <button type="button" className="gh-btn main" data-testid="gh-again" disabled={busy || !done} onClick={() => void go({ type: "RESTART" })}>回到准备，再来一局</button>}{!host && !party && <p>等房主开下一局</p>}{party && <p>回到房间开下一局</p>}</footer></section>;
 }
