@@ -182,7 +182,7 @@
 .mg-throw { display: grid; justify-items: center; gap: 6px; margin-top: -8%; }
 .mg-tag, .mg-throw strong { position: relative; z-index: 2; }
 .mg-tag { padding: 4px 14px 5px !important; border-radius: 14px; background: var(--pc); color: #fff; font: 400 18px/1.2 var(--title); text-shadow: 0 1px 2px rgba(0,0,0,.45); }
-.mg-die { --d: 108px; position: relative; display: block; width: var(--d); height: var(--d); }
+.mg-die { --d: 108px; position: relative; z-index: 3; display: block; width: var(--d); height: var(--d); }
 .mg-fly, .mg-spin, .mg-cube, .mg-cube > span { position: absolute; inset: 0; display: block; }
 .mg-fly { perspective: calc(var(--d) * 5); }
 .mg-spin, .mg-cube { transform-style: preserve-3d; }
