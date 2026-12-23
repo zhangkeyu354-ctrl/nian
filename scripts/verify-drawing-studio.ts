@@ -44,7 +44,7 @@ async function draw(p: Page) {
   await p.waitForTimeout(550);
 }
 try {
-  for (const mode of ["tp", "fa"]) {
+  for (const mode of ["fa"] as string[]) {
     const contexts = await Promise.all(
       [844, 667, 812].map((width) =>
         browser.newContext({

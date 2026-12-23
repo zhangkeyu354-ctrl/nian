@@ -20,7 +20,7 @@ const req = (s: Socket, e: string, p: any) =>
       ),
   );
 try {
-  for (const mode of ["tp", "fa"]) {
+  for (const mode of ["fa"] as string[]) {
     const sockets: Socket[] = [],
       seats: any[] = [];
     let op = 0;

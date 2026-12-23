@@ -239,21 +239,3 @@ export function ThemeIcon({ index }: { index: number }) {
     </svg>
   );
 }
-export function AwardIcon({ kind }: { kind: "mvp" | "dud" }) {
-  return (
-    <svg
-      className={"tp-award-icon is-" + kind}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-    >
-      {kind === "mvp" ? (
-        <path d="M5 10l5 5 6-10 6 10 5-5-3 15H8L5 10ZM9 28h14" />
-      ) : (
-        <>
-          <ellipse cx="16" cy="23" rx="12" ry="5" />
-          <path d="M12 19V7h9v12M10 7h13M16 7V3" />
-        </>
-      )}
-    </svg>
-  );
-}
