@@ -33,6 +33,12 @@
 - 改派对房、座位、重连、昵称相关代码，或上线新游戏前，跑 `npm run verify:refresh`（脚本 `scripts/verify-refresh-rejoin.mts`，先 build 并在 3400 端口启动服务器）。它逐款模拟：普通刷新、微信「刷新回到最初链接」、微信清掉 localStorage，房主和客人都不能变成新玩家、不能出现「名字2」。
 - 派对房身份统一用 `apps/web/src/party-credentials.ts` 读写（localStorage + cookie 备份），不要直接写 `localStorage.setItem("party:" …)`。
 
+## 平滑更新与存档兼容（2026-12-23 起）
+
+- 改动任何游戏的房间存档或规则引擎状态结构时，必须让旧存档还能正常读回：新增字段必须提供向后兼容的默认值，不得因旧存档缺少新字段而报错或丢局。
+- 改了存档格式后，必须先把线上版本检出到另一个目录并 `npm ci`，再通过 `SMOOTH_FROM=<旧版本目录> SMOOTH_BATCH=3 npx tsx scripts/verify-smooth-update.mts <受影响游戏代号>` 实测跨版本重启接回。
+- 上线新游戏时，除注册进 `attachParty([...])` 外，还必须把它的房间表登记进 `apps/server/src/main.ts` 的 `allStores()`，否则平滑更新重启时会被 `party.releaseLost` 误判为未能接回并退回房间。
+
 ## 新游戏必须接入派对房（2026-12-04 起，用户裁定）
 
 - 大厅 `GAMES` 里的每一款游戏都必须能在派对房里玩。新游戏上线时同时完成：① `apps/server/src/party-adapters/<代号>.ts` 写接入层（参考 `lobby.ts`、`versioned.ts`、`wt.ts`）；② 在 `apps/server/src/main.ts` 的 `attachParty([...])` 列表里注册；③ 在 `apps/web/src/main.tsx` 的 `renderPartyGame` 里加 `case`，游戏组件要能接收 `{ code, token }` 直接入座。
