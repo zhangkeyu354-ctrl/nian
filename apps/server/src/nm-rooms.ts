@@ -8,6 +8,7 @@ import {
   type Command, type EndRule, type NMState, type Seconds, type Variant,
 } from "../../../packages/six-nimmt/src/index.ts";
 import { NM_EMOTES, NM_EVENTS, type NMClientCommand, type NMLobbyAction, type NMRoomSnapshot, type NMVoteState } from "../../../packages/shared/src/nm-protocol.ts";
+import { nmShowTime } from "../../../packages/shared/src/nm-show.ts";
 import type { Ack } from "../../../packages/shared/src/protocol.ts";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -45,6 +46,8 @@ export class NMRoom {
   connections = new Map<string, number>();
   awaySince = new Map<string, number>();
   timer: NodeJS.Timeout | null = null;
+  /** 客户端演到什么时候（只影响节奏，不存档） */
+  showUntil = 0;
   constructor(public file: NMRoomFile) {
     if (file.stage === "game") {
       let s = this.create();
@@ -197,6 +200,7 @@ export class NMRoom {
       this.file.vote = null;
       this.file.kicked = [];
       this.file.match += 1;
+      this.showUntil = 0;
       this.file.stage = "game";
       this.state = this.create();
     } else fail("BAD_ACTION");
@@ -244,7 +248,7 @@ export class NMRoom {
     const s = this.state;
     if (!s || s.phase === "FINISHED") return null;
     if (!this.connections.size && this.hostSeat() >= 0) return null;
-    if (this.autoMove(at)) return s.phase === "DRAFT" ? 450 + randomInt(350) : 700 + randomInt(700);
+    if (this.autoMove(at)) return Math.max(0, this.showUntil - at) + (s.phase === "DRAFT" ? 450 + randomInt(350) : 700 + randomInt(700));
     // 有人断线：到 AWAY_MS 时再看
     let soonest: number | null = null;
     for (const [id, since] of this.awaySince) {
@@ -274,7 +278,12 @@ export class NMRoom {
     return true;
   }
   private commit(cmd: Command) {
-    this.state = reduceNM(this.state!, cmd);
+    const before = this.state!, next = reduceNM(before, cmd);
+    const show = nmShowTime(next.events, next.players.length);
+    if (show) this.showUntil = Math.max(this.showUntil, cmd.now) + show;
+    // 倒计时从大家看完演出才开始算（存档重放时不加，最多少几秒）
+    if (next.deadline !== null && next.deadline !== before.deadline) next.deadline += Math.max(0, this.showUntil - cmd.now);
+    this.state = next;
     this.file.commands.push(cmd);
   }
   snapshot(who: string | null, now = Date.now(), rawToken?: string | null): NMRoomSnapshot {
