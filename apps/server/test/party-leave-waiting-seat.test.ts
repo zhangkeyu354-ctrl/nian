@@ -17,6 +17,10 @@ import { attachScout } from "../src/scout-rooms.ts";
 import { attachSplendor } from "../src/gm-rooms.ts";
 import { attachFlip7 } from "../src/fl-rooms.ts";
 import { attachWitsWagers } from "../src/ww-rooms.ts";
+import { attachAbraca } from "../src/abraca-rooms.ts";
+import { abracaWhatParty, abracaWhoParty } from "../src/party-adapters/abraca.ts";
+import { what } from "../../../packages/abraca/src/what.ts";
+import { who } from "../../../packages/abraca/src/who.ts";
 import { attachDoodleDash } from "../src/dd-rooms.ts";
 import { splendorParty } from "../src/party-adapters/gm.ts";
 import { flip7Party } from "../src/party-adapters/fl.ts";
@@ -25,7 +29,7 @@ import { doodleDashParty } from "../src/party-adapters/dd.ts";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.useRealTimers(); for (const fn of cleanups.splice(0)) await fn(); });
-const games = ["cr", "gh", "scout", "ll", "cz", "gm", "fl", "ww", "dd"] as const;
+const games = ["ab", "aw", "cr", "gh", "scout", "ll", "cz", "gm", "fl", "ww", "dd"] as const;
 type Game = (typeof games)[number];
 const emit = (s: Socket, event: string, data: object) => s.timeout(3000).emitWithAck(event, data);
 
@@ -56,6 +60,8 @@ async function table(game: Game) {
         return doodleDashParty(table.rooms, child, table.broadcast);
       }
       case "cr": return coffeeParty(attachCr(io, child, opts));
+      case "ab": return abracaWhatParty(attachAbraca(io, what, child, opts));
+      case "aw": return abracaWhoParty(attachAbraca(io, who, child, opts));
       case "gh": return grandHotelParty(attachGh(io, child, opts));
       case "ll": return attachLoveLetter(io, child, opts).adapter;
       case "scout": return attachScout(io, child, opts).adapter;
@@ -92,7 +98,7 @@ async function table(game: Game) {
     const view = async () => (await emit(socket, game + ":join", auth)).snapshot;
     const act = async (type: string) => {
       const s = await view();
-      const route = { cr: "act", gh: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", ww: "action", dd: "action" };
+      const route = { ab: "act", aw: "act", cr: "act", gh: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", ww: "action", dd: "action" };
       const scout = game === "scout" ? { epoch: s.gameEpoch, round: 0 } : {};
       return emit(socket, game + ":" + route[game], { ...auth, version: s.version, seq: s.nextSeq, ...scout, action: { type } });
     };
