@@ -1,5 +1,5 @@
 import {
-  dayMs, WE_CUSTOM_MAX, WE_CUSTOM_MIN, WE_DAY_CHOICES, WE_DEFAULTS, WE_FAN, WE_LEVELS, WE_MAX, WE_MIN, WE_TABLE, WE_WORD_LEN,
+  canNote, dayMs, WE_CUSTOM_MAX, WE_CUSTOM_MIN, WE_DAY_CHOICES, WE_DEFAULTS, WE_FAN, WE_LEVELS, WE_MAX, WE_MIN, WE_TABLE, WE_WORD_LEN,
   type WeAction, type WeLine, type WeOutcome, type WePhase, type WeRole, type WeSecret, type WeSettings, type WeStock, type WeToken,
 } from "./protocol.ts";
 import { initials } from "./pinyin.ts";
@@ -310,6 +310,17 @@ export function applyWe(s: WeState, id: string, a: WeAction, now: number, rng: R
       check(s.seats.includes(a.player) && a.player !== id, "请选一位提问的人");
       const before = s.lines.length, line = pushLine(s, { kind: "ask", by: a.player, text: "", answer: null });
       try { return answer(s, line, a.token, now); } catch (e) { s.lines.length = before; s.next--; throw e; }
+    }
+    case "NOTE": {
+      check(s.phase === "day", "白天才能补记");
+      check(!mayor, "村长不能补记，让大家来写");
+      const line = s.lines.find((l) => l.kind === "ask" && l.n === a.line);
+      check(line, "没有这个问题");
+      check(line.noted || !line.text, "这个问题是打字问的，不用补记");
+      check(canNote(line, id), "已经有人记好了");
+      line.text = tidy(a.text, 40, "请写下问了什么");
+      line.noted = id;
+      return;
     }
     case "FAR":
       check(s.phase === "day" && mayor, "只有村长能用");

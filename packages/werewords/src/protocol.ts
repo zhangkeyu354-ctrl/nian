@@ -52,8 +52,10 @@ export const WE_SPEED_LEN = 3;
 export type WePhase = "lobby" | "word" | "night" | "day" | "hunt" | "vote" | "finished";
 export type WeToken = "yes" | "no" | "maybe" | "close" | "correct";
 export const WE_TOKEN_NAMES: Record<WeToken, string> = { yes: "是", no: "不是", maybe: "可能", close: "很接近", correct: "猜中了" };
-/** 一条提问（text 为空表示口头提问）或一句闲聊 */
-export type WeLine = { n: number; kind: "ask" | "say"; by: string; text: string; answer: WeToken | null; changed?: boolean };
+/** 一条提问（text 为空表示口头提问，还没人补记）或一句闲聊。noted：口头提问的内容是谁补记的 */
+export type WeLine = { n: number; kind: "ask" | "say"; by: string; text: string; answer: WeToken | null; changed?: boolean; noted?: string };
+/** 口头提问的内容，这个人现在能不能补记：空着的谁都能记，记好的只有提问人和记的人能改 */
+export const canNote = (l: WeLine, id: string | null) => l.kind === "ask" && !!l.answer && (!l.text || (!!l.noted && (id === l.by || id === l.noted)));
 export type WeStock = { yesno: number; maybe: number; close: number; far: number };
 export type WeAction =
   | { type: "SETTINGS"; settings: WeSettings }
@@ -69,6 +71,7 @@ export type WeAction =
     | { type: "ASK"; text: string } | { type: "UNASK" } | { type: "SAY"; text: string }
     | { type: "ANSWER"; line: number; token: WeToken }
     | { type: "ANSWER_VOICE"; player: string; token: WeToken }
+    | { type: "NOTE"; line: number; text: string }
     | { type: "FAR" }
     | { type: "HUNT"; target: string }
     | { type: "VOTE"; target: string }
