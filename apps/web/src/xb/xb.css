@@ -1,4 +1,4 @@
-@font-face { font-family: "XB Title"; src: url("/assets/xiabaiwang-v4/radio-display.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "XB Title"; src: url("/assets/xiabaiwang-v4/radio-display.woff2?v=2026-12-23") format("woff2"); font-display: swap; }
 .xb-world {
   --ink: #17141c; --night: #0f1722; --panel: #16212ee8; --line: #d9b77a55; --text: #f6ead2; --soft: #c8bda6; --hot: #ff5a3c; --gold: #ffd45e; --mint: #3ddc97; --violet: #a583ff; --paper: #f7e7bd;
   --title: "XB Title", "PingFang SC", "Microsoft YaHei", sans-serif; --pop: cubic-bezier(.3, 1.5, .5, 1); --out: cubic-bezier(.2, .8, .3, 1);

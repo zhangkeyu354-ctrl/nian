@@ -1,6 +1,6 @@
 import { getNickname, setNickname } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
 import { ActionDock, CountdownRing } from "../dm/Polish.tsx";
 import { feel, soundOn, setSoundOn, type Cue } from "../drawing/feel.ts";
@@ -19,10 +19,19 @@ import {
   selectionAfterClick,
   newTableTiles,
   settingsForPlayerCount,
+  keepOrder,
+  reorder,
+  wholeMeld,
+  fitZoom,
+  fitRack,
   type SortMode,
 } from "./ui-model.ts";
 import { useRKRoom } from "./rk-net.ts";
+import { Stage, reduced } from "./fx.ts";
+import { rkSound, type RKSound } from "./sfx.ts";
 import "./rk.css";
+/** 打完最后一手，先让牌落桌、放完庆祝，再弹出结算。派对房的总结算也按这个时间往后让（party-adapters/rk.ts） */
+const RESULT_WAIT = 2300;
 const assets = "/assets/rummikub/";
 const tiles = new Map(createTiles("xp").map((t) => [t.id, t]));
 const symbols = { R: "●", B: "▲", O: "■", K: "◆" };
@@ -71,7 +80,27 @@ function TileFace({
     </span>
   );
 }
-type Drag = { ids: string[]; x: number; y: number; forbidden?: boolean };
+function Clock({ deadline, offset, total, mine }: { deadline: number; offset: React.RefObject<number>; total: number; mine: boolean }) {
+  const read = () => Math.max(0, Math.ceil((deadline - (Date.now() + offset.current)) / 1000));
+  const [left, setLeft] = useState(read);
+  useEffect(() => {
+    setLeft(read());
+    const t = setInterval(() => setLeft(read()), 250);
+    return () => clearInterval(t);
+  }, [deadline]);
+  useEffect(() => {
+    if (!mine) return;
+    if (left === 20) rkSound("warn");
+    else if (left <= 5 && left > 0) rkSound("tick");
+  }, [left, mine]);
+  return (
+    <span className={"rk-clock " + (left <= 10 ? "urgent" : left <= 30 ? "warn" : "")} aria-label={"剩余 " + left + " 秒"}>
+      <CountdownRing left={left} total={total} />
+      <b>{left}</b>
+    </span>
+  );
+}
+type Drag = { ids: string[]; forbidden?: string };
 export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   const net = useRKRoom(credentials);
   useRoomErrorToast(net.error);
@@ -88,13 +117,11 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       new URLSearchParams(location.search).get("room") ?? "",
     ),
     [selected, setSelected] = useState<string[]>([]),
-    [sort, setSort] = useState<SortMode>("color"),
-    [zoom, setZoom] = useState(() =>
-      typeof matchMedia !== "undefined" &&
-      matchMedia("(orientation: portrait) and (max-width: 899px)").matches
-        ? 1.2
-        : 1,
-    ),
+    [sort, setSort] = useState<SortMode | "free">("color"),
+    [order, setOrder] = useState<string[]>([]),
+    [manualZoom, setManualZoom] = useState<number | null>(null),
+    [autoZoom, setAutoZoom] = useState(1),
+    [roomy, setRoomy] = useState(false),
     [menu, setMenu] = useState(false),
     [rules, setRules] = useState(false),
     [copied, setCopied] = useState(false),
@@ -102,7 +129,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
     [sound, setSound] = useState(soundOn),
     [haptics, setHaptics] = useState(() => preference("rk-vibrate", true)),
     [drawVisible, setDrawVisible] = useState(false),
-    [now, setNow] = useState(Date.now()),
+    [resultOpen, setResultOpen] = useState(false),
     [newIds, setNewIds] = useState<string[]>([]),
     [merge, setMerge] = useState<string[]>([]),
     [mergeMode, setMergeMode] = useState(false),
@@ -113,8 +140,10 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
     [rackWidth, setRackWidth] = useState(0),
     [rackHeight, setRackHeight] = useState(0),
     [handOpen, setHandOpen] = useState(true);
+  const zoom = manualZoom ?? autoZoom;
+  const setZoom = (f: number | ((z: number) => number)) => setManualZoom((z) => (typeof f === "function" ? f(z ?? autoZoom) : f));
   const handSwipe = useRef<number | null>(null);
-  const setHandOpenRef = useRef(setHandOpen);
+  const beginRef = useRef<(d: NonNullable<typeof pendingDrag.current>) => void>(() => {}), rackRef = useRef<string[]>([]);
   const surface = useRef<HTMLDivElement>(null),
     rackArea = useRef<HTMLDivElement>(null),
     prior = useRef<
@@ -124,19 +153,28 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
           current: number;
           phase: string;
           action: string;
+          opened: boolean[];
         }
       | undefined
     >(undefined),
     selectRef = useRef(selected),
     snapRef = useRef(s),
+    dealReady = useRef(-1),
     actionRef = useRef(net.act),
     prefs = useRef({ sound, haptics });
   selectRef.current = selected;
   snapRef.current = s;
   actionRef.current = net.act;
   prefs.current = { sound, haptics };
+  // 普通点按不震动，只有落牌、确认这类时刻才震
   const buzz = (cue: Cue) =>
-    feel(cue, { sound: prefs.current.sound, vibration: prefs.current.haptics });
+    feel(cue, { sound: false, vibration: prefs.current.haptics });
+  const play = (kind: RKSound, cue?: Cue) => {
+    if (prefs.current.sound) rkSound(kind);
+    if (cue) buzz(cue);
+  };
+  const world = useRef<HTMLElement>(null), fxLayer = useRef<HTMLDivElement>(null), fxCanvas = useRef<HTMLCanvasElement>(null), ghost = useRef<HTMLDivElement>(null);
+  const stage = useRef<Stage | null>(null);
   const pendingDrag = useRef<{
       id: string;
       ids: string[];
@@ -148,8 +186,10 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       type: string;
       timer: ReturnType<typeof setTimeout> | null;
       inRack?: boolean;
+      sweep?: { on: boolean; seen: Set<string> };
     } | null>(null),
-    suppressClick = useRef(0);
+    suppressClick = useRef(0),
+    tapped = useRef({ id: "", at: 0 });
   const touch = useRef(new Map<number, { x: number; y: number }>()),
     pinch = useRef<{ distance: number; zoom: number } | null>(null),
     pan = useRef<{ x: number; y: number } | null>(null),
@@ -158,16 +198,11 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   const board = v?.draft?.board ?? v?.board ?? [],
     rack = v?.draft?.rack ?? v?.players[v.me]?.rack ?? [];
   const oldIds = new Set(v?.board.flatMap((m) => m.tiles) ?? []);
-  const left =
-    v?.deadline === null
-      ? 0
-      : Math.max(
-          0,
-          Math.ceil(((v?.deadline ?? 0) - (now + net.offset.current)) / 1000),
-        );
   const send = async (action: RKAction) => {
     const okay = await net.act(action);
-    buzz(okay ? (action.type === "COMMIT" ? "submit" : "stamp") : "lose");
+    if (!okay) play("deny", "lose");
+    else if (action.type === "COMMIT") play("commit", "submit");
+    else if (action.type !== "MOVE" && action.type !== "DRAW") play("slide");
     if (okay) {
       setSelected([]);
       setMerge([]);
@@ -188,46 +223,37 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   };
   useEffect(() => {
     document.title = "拉密 Rummikub";
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
   }, []);
   useEffect(() => {
     if (!v) return;
     const p = prior.current;
 
     if (!p || p.game !== v.game) {
-      setDrawVisible(true);
+      // 只有真正开局才抽先手、发牌；半路进来、刷新都不再打断
+      const opening = !v.lastAction && !v.board.length && v.phase === "PLAYING";
+      setDrawVisible(opening);
+      dealReady.current = opening ? v.game : -1;
     }
-    if (p) {
-      const added = newTableTiles(p.board, v.board);
-      if (added.length) {
-        setNewIds(added);
-      }
-    }
+    const added = p ? newTableTiles(p.board, v.board) : [];
+    if (added.length) setNewIds(added);
     if (p && p.current !== v.current) {
-      setSelected([]);
+      // 等别人时先选好的手牌留着，轮到自己直接能出
+      setSelected((x) => x.filter((id) => v.players[v.me].rack?.includes(id)));
       setMerge([]);
       if (mine) {
         buzz("turn");
         setHandOpen(true);
       }
     }
-    if (v.phase === "FINISHED" && p?.phase !== "FINISHED")
-      buzz(v.result?.winners.includes(v.me) ? "win" : "lose");
     const key = JSON.stringify(v.lastAction);
-    if (
-      p &&
-      p.action !== key &&
-      v.lastAction?.seat === v.me &&
-      ["TIMEOUT", "INVALID"].includes(v.lastAction.type)
-    )
-      buzz("lose");
+    if (p && p.game === v.game && (p.action !== key || p.current !== v.current)) perform(p, added);
     prior.current = {
       game: v.game,
       board: v.board,
       current: v.current,
       phase: v.phase,
       action: key,
+      opened: v.players.map((x) => x.opened),
     };
   }, [v?.game, v?.board, v?.current, v?.phase, v?.lastAction]);
   useEffect(() => {
@@ -237,10 +263,18 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   }, [drawVisible, v?.game]);
   useEffect(() => {
     if (!newIds.length) return;
-    const timer = setTimeout(() => setNewIds([]), 2000);
+    const timer = setTimeout(() => setNewIds([]), 6000);
     return () => clearTimeout(timer);
   }, [newIds]);
   const officialRack = v?.players[v.me]?.rack;
+  const finished = v?.phase === "FINISHED", sawPlay = useRef(false);
+  useEffect(() => {
+    if (!v) return;
+    if (!finished) { sawPlay.current = true; setResultOpen(false); return; }
+    // 打开时就已经结束的，直接看结算
+    const t = setTimeout(() => setResultOpen(true), sawPlay.current && !reduced() ? RESULT_WAIT : 0);
+    return () => clearTimeout(t);
+  }, [finished, v?.game, !!v]);
   const priorRack = useRef<{ game: number; ids: string[] } | null>(null);
   useEffect(() => {
     if (!v || !officialRack) return;
@@ -254,7 +288,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   }, [officialRack?.join(","), v?.game]);
   useEffect(() => {
     if (!drawnIds.length) return;
-    const timer = setTimeout(() => setDrawnIds([]), 1800);
+    const timer = setTimeout(() => setDrawnIds([]), 4000);
     return () => clearTimeout(timer);
   }, [drawnIds]);
   useEffect(() => {
@@ -281,45 +315,96 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
     return () => clearTimeout(t);
   }, [net.error]);
   useEffect(() => {
-    const dropAt = (x: number, y: number) =>
-      document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-rk-drop]");
+    /** 手指下是哪一组；落在绒布空处就近找一组，再远就算新建一组 */
+    const dropAt = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y), hit = el?.closest<HTMLElement>("[data-rk-drop]");
+      if (hit || !el?.closest(".rk-table-section")) return hit?.dataset.rkDrop;
+      let best = "new", near = 22;
+      for (const m of world.current?.querySelectorAll<HTMLElement>(".rk-meld") ?? []) {
+        const r = m.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+        if (d < near) { near = d; best = m.dataset.rkDrop!; }
+      }
+      return best;
+    };
+    let shown = "";
+    const place = (x: number, y: number) => {
+      const o = world.current?.getBoundingClientRect();
+      if (ghost.current && o) ghost.current.style.transform = `translate3d(${x - o.left}px, ${y - o.top}px, 0) translate(-50%, -110%)`;
+    };
+    const refuse = (d: { ids: string[] }, dest?: string) => {
+      const view = snapRef.current?.view;
+      if (!view || !dest) return "";
+      if (dest === "rack") return d.ids.some((id) => view.board.some((m) => m.tiles.includes(id))) ? "桌面上的牌不能拿回手牌" : "";
+      return view.current !== view.me ? "还没轮到你，先理好手牌" : "";
+    };
+    const begin = (d: NonNullable<typeof pendingDrag.current>) => {
+      d.active = true;
+      shown = "";
+      setSelected(d.ids);
+      setDrag({ ids: d.ids });
+      play("pick", "tap");
+      requestAnimationFrame(() => place(d.x, d.y));
+    };
+    beginRef.current = begin;
+    const leftHand = (d: { x: number; y: number }) => {
+      const hand = world.current?.querySelector(".rk-hand")?.getBoundingClientRect();
+      return !!hand && (d.x < hand.left - 6 || d.y < hand.top - 6);
+    };
     const onMove = (e: PointerEvent) => {
       const d = pendingDrag.current;
       if (!d) return;
       d.x = e.clientX;
       d.y = e.clientY;
-      const distance = Math.hypot(d.x - d.startX, d.y - d.startY);
-      if (!d.active && d.type === "mouse" && distance > 6) {
-        d.active = true;
-        setSelected(d.ids);
-        buzz("select");
-      }
-      if (!d.active && distance > 12 && d.type !== "mouse") {
-        if (d.timer) clearTimeout(d.timer);
-        if (
-          d.inRack &&
-          d.y - d.startY > 40 &&
-          Math.abs(d.y - d.startY) > Math.abs(d.x - d.startX)
-        ) {
-          pendingDrag.current = null;
-          suppressClick.current = Date.now() + 400;
-          setHandOpenRef.current(false);
+      const mx = d.x - d.startX, my = d.y - d.startY, distance = Math.hypot(mx, my);
+      if (d.sweep) {
+        // 一路滑出了手牌区（横屏时牌桌就在旁边）：选上的牌直接跟着手走
+        if (leftHand(d)) {
+          d.ids = d.sweep.on ? [...d.sweep.seen] : d.ids;
+          d.sweep = undefined;
+          begin(d);
+          place(d.x, d.y);
           return;
         }
-        if (d.inRack) rackArea.current?.scrollBy(d.startX - d.x, 0);
-        d.startX = d.x;
+        // 横着滑过去，一路把牌选上（从选中的牌开始滑就是一路取消）
+        const id = document.elementFromPoint(d.x, d.y)?.closest<HTMLElement>(".rk-rack [data-tile]")?.dataset.tile;
+        if (id && !d.sweep.seen.has(id)) {
+          d.sweep.seen.add(id);
+          const on = d.sweep.on;
+          setSelected((x) => (on ? (x.includes(id) ? x : [...x, id]) : x.filter((k) => k !== id)));
+          play("pick");
+        }
         return;
+      }
+      if (!d.active && d.type === "mouse" && distance > 6) begin(d);
+      if (!d.active && distance > 9 && d.type !== "mouse") {
+        if (d.timer) clearTimeout(d.timer);
+        const fits = (() => { const el = surface.current; return !!el && el.scrollHeight <= el.clientHeight + 4 && el.scrollWidth <= el.clientWidth + 4; })();
+        if (d.inRack && (-my > Math.abs(mx) * 0.8 || leftHand(d))) begin(d); // 往上一提就拿起来
+        else if (d.inRack && my > Math.abs(mx)) {
+          if (my > 40) {
+            pendingDrag.current = null;
+            suppressClick.current = Date.now() + 400;
+            setHandOpen(false);
+          }
+          return;
+        } else if (d.inRack) {
+          suppressClick.current = Date.now() + 60000;
+          const on = !selectRef.current.includes(d.id);
+          d.sweep = { on, seen: new Set([d.id]) };
+          setSelected((x) => (on ? [...x, d.id] : x.filter((k) => k !== d.id)));
+          play("pick");
+          return;
+        } else if (fits) begin(d); // 桌面没有要滑动的内容，直接拿牌
+        else return;
       }
       if (d.active) {
         e.preventDefault();
-        const el = dropAt(d.x, d.y);
-        const forbidden =
-          el?.dataset.rkDrop === "rack" &&
-          d.ids.some((id) =>
-            snapRef.current?.view?.board.some((m) => m.tiles.includes(id)),
-          );
-        setDrag({ ids: d.ids, x: d.x, y: d.y, forbidden });
-        setTarget(el?.dataset.rkDrop ?? "");
+        place(d.x, d.y);
+        const dest = dropAt(d.x, d.y) ?? "", bad = refuse(d, dest);
+        if (dest + bad === shown) return;
+        shown = dest + bad;
+        setDrag({ ids: d.ids, forbidden: bad });
+        setTarget(bad ? "" : dest);
       }
     };
     const end = (e: PointerEvent) => {
@@ -327,32 +412,32 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       if (!d) return;
       if (d.timer) clearTimeout(d.timer);
       pendingDrag.current = null;
+      if (d.sweep) suppressClick.current = Date.now() + 60;
       if (d.active) {
         suppressClick.current = Date.now() + 400;
-        const el = dropAt(e.clientX, e.clientY),
-          dest = el?.dataset.rkDrop;
-        const view = snapRef.current?.view;
-        if (
-          dest === "rack" &&
-          d.ids.some((id) => view?.board.some((m) => m.tiles.includes(id)))
-        ) {
-          net.setError("桌面上的牌不能拿回手牌");
-          buzz("lose");
+        const dest = dropAt(e.clientX, e.clientY), view = snapRef.current?.view, bad = refuse(d, dest);
+        const held = view?.draft?.rack ?? view?.players[view.me]?.rack ?? [];
+        if (bad) {
+          net.setError(bad);
+          play("deny", "lose");
+        } else if (dest === "rack" && d.ids.every((id) => held.includes(id))) {
+          // 手牌之间挪位置：只改自己看到的顺序
+          const over = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest<HTMLElement>(".rk-rack [data-tile]")).find((x) => x && !d.ids.includes(x.dataset.tile!));
+          if (over) {
+            const r = over.getBoundingClientRect();
+            setOrder(reorder(rackRef.current, d.ids, over.dataset.tile!, e.clientX > r.left + r.width / 2));
+            setSort("free");
+            play("drop");
+          }
+          setSelected([]);
         } else if (dest) {
-          const to =
-            dest === "rack"
-              ? { rack: true as const }
-              : {
-                  meld: dest === "new" ? null : dest,
-                  ...(el?.dataset.rkIndex
-                    ? { index: Number(el.dataset.rkIndex) }
-                    : {}),
-                };
+          const o = world.current!.getBoundingClientRect();
+          stage.current!.dropFrom = { x: e.clientX - o.left, y: e.clientY - o.top };
           void actionRef
-            .current({ type: "MOVE", tiles: d.ids, to })
+            .current({ type: "MOVE", tiles: d.ids, to: dest === "rack" ? { rack: true } : { meld: dest === "new" ? null : dest } })
             .then((ok) => {
-              buzz(ok ? "stamp" : "lose");
-              if (ok) setSelected([]);
+              stage.current!.dropFrom = null;
+              if (ok) { buzz("stamp"); setSelected([]); } else play("deny", "lose");
             });
         }
       }
@@ -366,18 +451,30 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       setDrag(null);
       setTarget("");
     };
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.("input, select, textarea")) return;
+      const view = snapRef.current?.view;
+      if (e.key === "Escape") setSelected([]);
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && view?.current === view?.me) {
+        if (e.shiftKey ? view?.canRedo : view?.canUndo) { e.preventDefault(); void actionRef.current({ type: e.shiftKey ? "REDO" : "UNDO" }); }
+      }
+    };
     window.addEventListener("pointermove", onMove, { passive: false });
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key);
     return () => {
       cancel();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key);
     };
   }, []);
   const startDrag = (e: React.PointerEvent, id: string) => {
-    if (!mine || net.pending || !net.online) return;
+    const inRack = !!(e.target as HTMLElement).closest(".rk-rack");
+    // 没轮到自己也能选牌、理牌
+    if (v!.phase !== "PLAYING" || (!inRack && (!mine || net.pending || !net.online))) return;
     if (!v!.players[v!.me].opened && oldIds.has(id)) return;
     const ids = selectRef.current.includes(id) ? selectRef.current : [id];
     const d = {
@@ -390,28 +487,21 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       active: false,
       type: e.pointerType,
       timer: null as ReturnType<typeof setTimeout> | null,
-      inRack: !!(e.target as HTMLElement).closest(".rk-rack"),
+      inRack,
     };
     pendingDrag.current = d;
     if (e.pointerType !== "mouse")
       d.timer = setTimeout(() => {
-        if (pendingDrag.current !== d) return;
-        d.active = true;
-        setSelected(ids);
-        setDrag({ ids, x: d.x, y: d.y });
-        buzz("select");
-      }, 150);
+        if (pendingDrag.current === d) beginRef.current(d);
+      }, inRack ? 240 : 170);
   };
   const tileButton = (
     id: string,
     interpretation?: Interpretation,
     onTable = false,
   ) => {
-    const disabled =
-      !mine ||
-      net.pending ||
-      !net.online ||
-      (!v?.players[v.me].opened && oldIds.has(id));
+    const disabled = v?.phase !== "PLAYING" || (onTable && (!mine || !net.online));
+    const locked = onTable && mine && !v?.players[v.me].opened && oldIds.has(id);
     const chosen = selected.includes(id);
     return (
       <button
@@ -421,7 +511,8 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
           (chosen ? "selected " : "") +
           (onTable && newIds.includes(id) ? "arrived " : "") +
           (onTable && !oldIds.has(id) ? "fresh " : "") +
-          (!onTable && drawnIds.includes(id) ? "drawn" : "")
+          (!onTable && drawnIds.includes(id) ? "drawn " : "") +
+          (drag?.ids.includes(id) ? "lifted" : "")
         }
         data-tile={id}
         data-testid={"rk-tile-" + id}
@@ -438,6 +529,11 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
         onPointerDown={(e) => startDrag(e, id)}
         onClick={(e) => {
           if (e.detail > 0 && Date.now() < suppressClick.current) return;
+          if (locked) {
+            e.stopPropagation();
+            if (!net.pending) net.setError("先用自己的手牌打满 30 分破冰，才能动桌上的牌");
+            return;
+          }
           const sel = selectRef.current;
           const home = onTable
             ? board.find((m) => m.tiles.includes(id))
@@ -452,7 +548,15 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
             move(sel, home.id);
             return;
           }
-          buzz("select");
+          const twice = tapped.current.id === id && e.timeStamp - tapped.current.at < 340;
+          tapped.current = { id: twice ? "" : id, at: e.timeStamp };
+          const whole = twice && !onTable ? wholeMeld(rack, id) : [];
+          if (whole.length) {
+            play("good");
+            setSelected(whole);
+            return;
+          }
+          play(sel.includes(id) ? "drop" : "pick");
           setSelected((x) => selectionAfterClick(x, id));
         }}
       >
@@ -460,7 +564,9 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
       </button>
     );
   };
-  // 横屏：牌架高度固定，按宽高同时排出能放下全部手牌的最大牌面；竖屏：牌架按行数长高。
+  const shownRack = sort === "free" ? keepOrder(order, rack) : sortRack(rack, sort);
+  rackRef.current = shownRack;
+  // 横屏：牌架高度固定，按宽高同时排出能放下全部手牌的最大牌面；竖屏：牌架按行数长高，平板再按屏高封顶。
   const landscapeRack =
     typeof matchMedia !== "undefined" &&
     matchMedia("(orientation: landscape) and (max-height: 760px), (orientation: landscape) and (min-width: 1100px)").matches;
@@ -475,20 +581,13 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
         ),
       )
     : 38;
+  const wideScreen = rackWidth >= 600;
   if (landscapeRack && rackWidth && rackHeight) {
-    let best = 0;
-    for (let r = 1; r <= 6; r++) {
-      const c = Math.max(1, Math.ceil(Math.max(rack.length, 1) / r));
-      const byW = (rackWidth - 44 - 4 * (c - 1)) / c;
-      const byH = (rackHeight - 40 - 5 * (r - 1)) / r / 1.37;
-      const size = Math.floor(Math.min(byW, byH, 62));
-      if (size > best) {
-        best = size;
-        rackRows = r;
-        rackCols = c;
-      }
-    }
-    handW = Math.max(24, best);
+    const f = fitRack(rack.length, rackWidth - 30, rackHeight - 18, 96);
+    [handW, rackRows, rackCols] = [f.w, f.rows, f.cols];
+  } else if (wideScreen) {
+    const f = fitRack(rack.length, rackWidth - 30, innerHeight * 0.27, 84);
+    [handW, rackRows, rackCols] = [f.w, f.rows, f.cols];
   }
   const officialBoard = v?.board ?? [];
   const dirty =
@@ -509,6 +608,95 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
     return at > 0 ? { meld: m.id, at } : null;
   })();
   const openDraw = drawVisible && v?.phase === "PLAYING";
+  const canPick = mine && !net.pending && selected.length > 0;
+  /** 选中的牌放进哪几组是合法的 */
+  const joinable = useMemo(
+    () => new Set(mine && selected.length ? board.filter((m) => !selected.some((x) => m.tiles.includes(x)) && validateMeld([...m.tiles, ...selected]).length).map((m) => m.id) : []),
+    [mine, selected.join(), board],
+  );
+  const fresh = selected.length >= 3 ? validateMeld(selected)[0] : undefined;
+  const tileBase = typeof innerWidth !== "undefined" && innerWidth >= 700 && innerHeight >= 600 ? 48 : 30;
+  const shape = board.map((m) => m.tiles.length).join();
+  useLayoutEffect(() => {
+    const el = surface.current;
+    if (!el || !v) return;
+    const fit = () => {
+      const phone = tileBase === 30 && innerHeight > innerWidth, low = tileBase === 48 ? 0.8 : phone ? 1.2 : 1;
+      const { zoom: z, height } = fitZoom([...board.map((m) => m.tiles.length), ...(mine ? [3] : [])], el.clientWidth, el.clientHeight - 12, tileBase, low, 1.6, phone ? 1 : low);
+      setRoomy(el.clientHeight - height > 250);
+      // 自己正在摆牌时只缩不放，免得牌在手底下忽大忽小
+      setAutoZoom((old) => (dirty ? Math.min(old, z) : z));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shape, mine, dirty, tileBase, !!v]);
+  // 日光跟着牌池走：满池是午后，摸掉一半多到傍晚，快见底时点灯
+  const poolFull = (s?.variant === "xp" ? 160 : 106) - 14 * (v?.players.length ?? 2);
+  const poolLeft = v ? v.poolCount / poolFull : 1;
+  const mood = poolLeft > 0.55 ? "day" : poolLeft > 0.22 ? "dusk" : "night";
+  const priorMood = useRef("");
+  useEffect(() => {
+    if (v && priorMood.current && priorMood.current !== mood && mood !== "day") {
+      play("dusk");
+      stage.current?.banner(mood === "dusk" ? "天色渐晚" : "点灯了", mood === "dusk" ? "牌池只剩一半" : `牌池只剩 ${v.poolCount} 张`, "soft", 900);
+    }
+    if (v) priorMood.current = mood;
+  }, [mood, !!v]);
+  useLayoutEffect(() => {
+    if (!world.current || !fxLayer.current || !fxCanvas.current) return;
+    const st = new Stage(world.current, fxLayer.current, fxCanvas.current);
+    stage.current = st;
+    return () => { st.dispose(); stage.current = null; };
+  }, [!!v]);
+  const dealt = useRef(-1);
+  const boardKey = board.map((m) => m.id + m.tiles.join()).join("|");
+  useLayoutEffect(() => {
+    if (!v || !stage.current) return;
+    const deal = dealReady.current === v.game;
+    const quiet = !deal && dealt.current !== v.game;
+    // 开局定完先手才发牌；中途进来或刷新直接显示
+    if (deal) dealReady.current = -1;
+    dealt.current = v.game;
+    stage.current.sync({ seat: v.lastAction?.seat === v.me ? undefined : v.lastAction?.seat, deal, quiet });
+  }, [boardKey, shownRack.join(), zoom, handW, rackCols, handOpen, drawVisible, v?.game, v?.phase]);
+  // 自己刚凑成一组时亮一圈
+  const legal = useRef(new Set<string>());
+  useEffect(() => {
+    const now = new Set(board.filter((m) => m.tiles.some((id) => !oldIds.has(id)) && validateMeld(m.tiles).length).map((m) => m.tiles.join()));
+    const added = mine ? [...now].find((k) => !legal.current.has(k)) : undefined;
+    if (added) stage.current?.after(stage.current.left + 40, () => { play("good"); stage.current?.ring(added.split(",")[0]); });
+    legal.current = now;
+  }, [boardKey, mine]);
+  /** 每一手的演出：破冰、大牌、摸牌、快出完、获胜 */
+  function perform(p: NonNullable<typeof prior.current>, added: string[]) {
+    const st = stage.current, a = v!.lastAction;
+    if (!st || !a) return;
+    const who = v!.players[a.seat], me = a.seat === v!.me, land = me ? 0 : st.left;
+    if (a.type === "COMMIT") {
+      if (!p.opened[a.seat] && who.opened) {
+        st.ice(me ? ".rk-table-section" : `[data-seat="${a.seat}"]`, me, land);
+        st.banner("破冰！", me ? "现在可以动桌上的牌了" : who.name + " 打出第一手", "ice", land + 260);
+        if (me) st.after(300, () => buzz("win"));
+      } else if (a.count >= 5) st.banner(`一口气 ${a.count} 张`, me ? "漂亮！" : who.name, "gold", land);
+      st.sweep(added, land + (me ? 60 : 0));
+      if (v!.phase === "PLAYING" && who.count <= 2 && who.count > 0) {
+        st.banner(me ? `你只剩 ${who.count} 张` : `${who.name} 只剩 ${who.count} 张`, me ? "再来一手就赢" : "小心！", "hot", land + 500);
+        st.after(land + 500, () => play("warn"));
+      }
+    } else if (!me && a.count) st.drawTo(a.seat, a.count);
+    if (a.type === "TIMEOUT" || a.type === "INVALID") {
+      if (me) play("deny", "lose");
+      st.banner(a.type === "TIMEOUT" ? "时间到" : "没摆成", `${me ? "你" : who.name}罚摸 ${a.count} 张`, "hot");
+    }
+    if (v!.phase === "FINISHED") {
+      const won = v!.result?.winners.includes(v!.me);
+      st.after(land + 500, () => { play(won ? "win" : "lose", won ? "win" : "lose"); st.rain(); });
+      st.banner(v!.result?.winners.map((i) => v!.players[i].name).join("、") + " 获胜", v!.result?.blocked ? "牌池摸空，手里点数最少" : "手牌全部出完", "gold", land + 500);
+    }
+  }
+
   const voteNeedFor = (targetSeat: number) => {
     const humans = (s?.players ?? []).filter((p, i) => i !== targetSeat && !p.bot).length;
     return Math.max(1, Math.floor(humans / 2) + 1);
@@ -530,17 +718,18 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
             key={i}
             className={"rk-player " + (v?.current === i ? "active " : "") + (tappable ? "tappable" : "")}
             data-testid={"rk-seat-" + i}
+            data-seat={i}
             onClick={tappable ? () => setAfkTarget(i) : undefined}
           >
-            <span className="rk-avatar">{p?.name.slice(0, 1) ?? "+"}</span>
+            <span className={"rk-avatar " + (vp && !vp.opened ? "iced" : "")}>{p?.name.slice(0, 1) ?? "+"}</span>
             <div>
               <strong>
-                {i + 1}号 {p?.name ?? "等待朋友"}
+                {lobby ? i + 1 + "号 " : ""}{p?.name ?? "等待朋友"}
                 {!lobby && isTakenOver && <em className="rk-tag-bot">托管</em>}
                 {!lobby && !isTakenOver && isOffline && <em className="rk-tag-off">离线</em>}
               </strong>
               <small>
-                {p?.bot && !isTakenOver ? `人机 · ${p.bot === "easy" ? "简单" : "普通"}` : lobby ? (
+                {lobby && p?.bot && !isTakenOver ? `人机 · ${p.bot === "easy" ? "简单" : "普通"}` : lobby ? (
                   p ? (
                     p.ready ? (
                       "已准备"
@@ -554,7 +743,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                   )
                 ) : (
                   <>
-                    {vp?.count} 张 {vp?.opened && <em>🧊已破冰</em>}
+                    <b className={"rk-count " + ((vp?.count ?? 9) <= 2 ? "hot" : "")} key={vp?.count}>{vp?.count}</b> 张{!vp?.opened && <em>未破冰</em>}
                   </>
                 )}
               </small>
@@ -609,12 +798,22 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   );
   return tokenRoomView(net, "rk", !!credentials.code, "rk-btn", (
     <main
+      ref={world}
+      data-mood={v ? mood : "day"}
       className={
         "rk-world " +
+        (mine ? "rk-mine " : "") +
+        (openDraw ? "rk-dealing " : "") +
         (!v ? "rk-lobby-world " : "") +
         (s?.variant === "xp" ? "rk-xp" : "")
       }
     >
+      <div className="rk-light" aria-hidden="true">
+        <i className="day" />
+        {v && poolLeft < 0.65 && <i className="dusk" />}
+        {v && poolLeft < 0.32 && <i className="night" />}
+        <i className="felt" />
+      </div>
       <div className="rk-shell">
         <header className="rk-top">
           <a href="/" aria-label="返回桌游合集">
@@ -622,17 +821,14 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
           </a>
           <span className="rk-room-code">{s ? "房间 " + s.code : "拉密"}</span>
           {s?.variant === "xp" && <b className="rk-variant-badge">XP</b>}
-          {v && <span className="rk-pool">池 {v.poolCount}</span>}
-          {v?.deadline !== null && v?.phase === "PLAYING" && (
-            <span
-              className={
-                "rk-clock " + (left <= 10 ? "urgent" : left <= 30 ? "warn" : "")
-              }
-              aria-label={"剩余 " + left + " 秒"}
-            >
-              <CountdownRing left={left} total={TURN_SECONDS[v?.minutes ?? 1] || 100} />
-              <b>{left}</b>
+          {v && (
+            <span className="rk-pool" title={"牌池还剩 " + v.poolCount + " 张"}>
+              <img src={assets + "table/pouch.webp"} alt="" />
+              <span>池 <b key={v.poolCount}>{v.poolCount}</b></span>
             </span>
+          )}
+          {v && v.deadline !== null && v.phase === "PLAYING" && (
+            <Clock deadline={v.deadline} offset={net.offset} total={TURN_SECONDS[v.minutes ?? 1] || 100} mine={mine} />
           )}
           <button
             className="rk-menu-toggle"
@@ -713,7 +909,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
             <div className="rk-lobby-brand">
               <img
                 className="rk-cover"
-                src={assets + "box-classic.webp"}
+                src={assets + "table/box.webp"}
                 alt="官方 Rummikub Classic 包装盒"
               />
               <span>经典原版</span>
@@ -929,14 +1125,27 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
           <>
             <div className="rk-game">
               <section className="rk-table-section" aria-label="公共桌面">
+                {roomy && manualZoom === null && <img className="rk-tea" src={assets + "table/tea.webp"} alt="" />}
                 <div className="rk-table-heading">
-                  <div>
-                    <b>公共桌面</b>
-                    <span>
-                      {board.length} 组{" "}
-                      {v.game > 1 ? "· 第 " + v.game + " 局" : ""}
-                    </span>
-                  </div>
+                  {mine && !v.players[v.me].opened ? (
+                    <div className="rk-progress">
+                      <span>破冰 <b>{v.validation?.points ?? 0}/30 分</b></span>
+                      <progress max="30" value={v.validation?.points ?? 0} />
+                    </div>
+                  ) : v.lastAction ? (
+                    <div className="rk-log" aria-live="polite" key={v.players[v.lastAction.seat].name + v.poolCount + v.lastAction.count}>
+                      {v.players[v.lastAction.seat].name}{" "}
+                      {v.lastAction.type === "COMMIT"
+                        ? "打出 " + v.lastAction.count + " 张"
+                        : v.lastAction.type === "DRAW"
+                          ? "摸了 " + v.lastAction.count + " 张"
+                          : v.lastAction.type === "TIMEOUT"
+                            ? "超时，已还原 · 罚摸 " + v.lastAction.count + " 张"
+                            : "操作未完成，已还原 · 罚摸 " + v.lastAction.count + " 张"}
+                    </div>
+                  ) : (
+                    <div className="rk-log">第 {v.game} 局 · 共 {s?.games} 局</div>
+                  )}
                   <div className="rk-tools">
                     <button
                       aria-label="缩小桌面"
@@ -948,7 +1157,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                     >
                       −
                     </button>
-                    <span>{Math.round(zoom * 100)}%</span>
+                    <button className="rk-zoom" aria-label="自动调整桌面大小" aria-pressed={manualZoom === null} onClick={() => setManualZoom(null)}><span>{Math.round(zoom * 100)}%</span></button>
                     <button
                       aria-label="放大桌面"
                       onClick={() =>
@@ -972,14 +1181,6 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                     )}
                   </div>
                 </div>
-                {mine && !v.players[v.me].opened && (
-                  <div className="rk-progress">
-                    <span>
-                      本回合已组 <b>{v.validation?.points ?? 0}/30 分</b>
-                    </span>
-                    <progress max="30" value={v.validation?.points ?? 0} />
-                  </div>
-                )}
                 {mergeMode && (
                   <div className="rk-merge-bar">
                     <span>点选要合并的组合</span>
@@ -1071,7 +1272,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                   <div
                     className={
                       "rk-table-content " +
-                      (mine && selected.length ? "picking" : "")
+                      (canPick ? "picking" : "")
                     }
                     onClick={(e) => {
                       if (
@@ -1083,13 +1284,12 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                       )
                         move(selected, null);
                     }}
-                    style={{ zoom, "--rk-zoom": zoom } as React.CSSProperties}
+                    style={{ "--tw": Math.round(tileBase * zoom * 10) / 10 + "px" } as React.CSSProperties}
                     data-testid="rk-table"
                   >
                     {!board.length && (
                       <div className="rk-empty">
-                        <span>R</span>
-                        <h2>好牌，从这一手开始</h2>
+                                                <h2>好牌，从这一手开始</h2>
                         <p>
                           {mine
                             ? "选中手牌，点下方「新建一组」"
@@ -1099,6 +1299,8 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                     )}
                     {board.map((m, i) => {
                       const interpretation = validateMeld(m.tiles)[0];
+                      // 才放了一两张不算错，只提示还差几张
+                      const short = !interpretation && m.tiles.length < 3;
                       const old = v.board.find((b) => b.id === m.id);
                       const changed =
                         !!old &&
@@ -1108,8 +1310,9 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                           key={m.id}
                           className={
                             "rk-meld " +
-                            (!interpretation ? "invalid " : "") +
-                            (changed ? "changed " : "") +
+                            (!interpretation ? (short ? "short " : "invalid ") : "") +
+                            (joinable.has(m.id) ? "joinable " : "") +
+                            (changed || (mine && !old) ? "changed " : "") +
                             (target === m.id ? "drop-target " : "") +
                             (merge.includes(m.id) ? "merge-selected" : "")
                           }
@@ -1159,7 +1362,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                           {!interpretation && (
                             <small className="rk-meld-error">
                               {m.tiles.length < 3
-                                ? "至少需要 3 张牌"
+                                ? "还差 " + (3 - m.tiles.length) + " 张"
                                 : "数字不连续或颜色不合法"}
                             </small>
                           )}
@@ -1178,25 +1381,12 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                         onClick={() => move(selected, null)}
                       >
                         <b>＋</b>
-                        <span>新建一组</span>
+                        <span>新建一组{fresh && <small>{fresh.kind === "run" ? "顺子" : "同数"} {fresh.score} 分</small>}</span>
                       </button>
                     )}
                   </div>
                 </div>
-                {v.lastAction && (
-                  <div className="rk-log" aria-live="polite">
-                    {v.players[v.lastAction.seat].name}{" "}
-                    {v.lastAction.type === "COMMIT"
-                      ? "打出 " + v.lastAction.count + " 张"
-                      : v.lastAction.type === "DRAW"
-                        ? "摸了 " + v.lastAction.count + " 张"
-                        : v.lastAction.type === "TIMEOUT"
-                          ? "超时，已还原 · 罚摸 " + v.lastAction.count + " 张"
-                          : "操作未完成，已还原 · 罚摸 " +
-                            v.lastAction.count +
-                            " 张"}
-                  </div>
-                )}
+                <div className="rk-quick">
                 {mine && splitTarget && !drag && (
                   <button
                     className="rk-quick-new rk-quick-split"
@@ -1223,19 +1413,10 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                     {selected.every((id) => board.some((m) => m.tiles.includes(id)))
                       ? "⇱ 把选中的 " + selected.length + " 张拿出来单独成组"
                       : "＋ 用选中的 " + selected.length + " 张新建一组"}
+                    {fresh && <small>{fresh.kind === "run" ? "顺子" : "同数"} {fresh.score} 分</small>}
                   </button>
                 )}
-                <p className="rk-table-foot">
-                  {drag
-                    ? "拖到组合末尾或新建一组"
-                    : selected.length
-                      ? "已选 " +
-                        selected.map((id) => tileName(id)).join(" ") +
-                        " · 共 " +
-                        selected.length +
-                        " 张 · 点桌上某一组放进去 · 点空白处新建一组"
-                      : "点任意牌选中 · 按住牌拖动 · 在桌面任意处滑动"}
-                </p>
+                </div>
               </section>
               <aside className="rk-sidebar">
                 {playerStrip()}
@@ -1264,7 +1445,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                       <i aria-hidden="true" />
                       <h2>
                         我的牌架 <span>{rack.length} 张</span>
-                        <em>{handOpen ? "下拉收起" : "上拉展开"}</em>
+                        <em>{selected.length ? "已选 " + selected.length + " 张" : handOpen ? "下拉收起" : "上拉展开"}</em>
                       </h2>
                     </button>
                     <div className="rk-sort">
@@ -1280,6 +1461,11 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                       >
                         按数字
                       </button>
+                      {(sort === "free" || order.length > 0) && (
+                        <button aria-pressed={sort === "free"} onClick={() => setSort("free")}>
+                          自己排
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div
@@ -1292,14 +1478,13 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                       className="rk-rack-tiles"
                       style={
                         {
-                          "--hw": handW + "px",
+                          "--tw": handW + "px",
                           "--cols": rackCols,
-                          "--rows": rackRows,
-                          "--hh": Math.round(handW * 1.37) + "px",
+                          "--row": Math.round(handW * 1.37) + Math.max(9, Math.round(handW * 0.2)) + "px",
                         } as React.CSSProperties
                       }
                     >
-                      {sortRack(rack, sort).map((id) => tileButton(id))}
+                      {shownRack.map((id) => tileButton(id))}
                     </div>
                   </div>
                 </section>
@@ -1308,19 +1493,19 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                     disabled={!mine || net.pending || !v.canUndo}
                     onClick={() => void send({ type: "UNDO" })}
                   >
-                    <i aria-hidden="true">↶</i>撤销
+                    <i aria-hidden="true">↶</i><span>撤销</span>
                   </button>
                   <button
                     disabled={!mine || net.pending || !v.canRedo}
                     onClick={() => void send({ type: "REDO" })}
                   >
-                    <i aria-hidden="true">↷</i>重做
+                    <i aria-hidden="true">↷</i><span>重做</span>
                   </button>
                   <button
                     disabled={!mine || net.pending || !dirty}
                     onClick={() => void send({ type: "RESET" })}
                   >
-                    <i aria-hidden="true">⟲</i>全部还原
+                    <i aria-hidden="true">⟲</i><span>全部还原</span>
                   </button>
                 </div>
                 <div
@@ -1331,20 +1516,18 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                       mine
                         ? drawMode
                           ? selected.length
-                            ? "先点上方「用选中的牌新建一组」放上桌面"
-                            : "没有要出的牌？摸 1 张结束回合"
+                            ? joinable.size
+                              ? "亮起的组能接，点一下放进去"
+                              : "点「新建一组」，或拖到桌上"
+                            : "点牌、横滑选牌，往上一拖就上桌"
                           : v.validation?.ok
-                            ? "组合合法，可以确认"
+                            ? "都摆对了，可以确认"
                             : v.validation?.reason
-                        : "等待 " +
-                          (v.current + 1) +
-                          "号 " +
-                          v.players[v.current].name +
-                          "…"
+                        : finished ? "这局打完了" : `等 ${v.players[v.current].name} 出牌，你可以先理牌`
                     }
                   >
                     <button
-                      className={"rk-primary " + (drawMode ? "draw" : "")}
+                      className={"rk-primary " + (drawMode ? "draw " : mine && v.validation?.ok ? "go " : "")}
                       data-testid="rk-commit"
                       disabled={
                         !mine ||
@@ -1366,7 +1549,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                       ) : mine ? (
                         "确认出牌"
                       ) : (
-                        "等待朋友出牌"
+                        finished ? "本局结束" : "等待朋友出牌"
                       )}
                     </button>
                   </ActionDock>
@@ -1385,7 +1568,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                   <p>每人抽一张，最大点数先手。</p>
                   <div className="rk-draw-tiles">
                     {v.startDraw.map((d, i) => (
-                      <div key={i} style={{ animationDelay: i * 160 + "ms" }}>
+                      <div key={i} className={d.seat === v.current ? "best" : ""} style={{ animationDelay: i * 160 + "ms" }}>
                         <TileFace id={d.tile} />
                         <strong>{v.players[d.seat].name}</strong>
                       </div>
@@ -1403,7 +1586,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                 </div>
               </div>
             )}
-            {v.phase === "FINISHED" && (
+            {v.phase === "FINISHED" && resultOpen && (
               <div
                 className="rk-overlay rk-results"
                 role="dialog"
@@ -1422,7 +1605,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                   </p>
                   <div className="rk-score-list">
                     {v.players.map((p, i) => (
-                      <div className="rk-score-row" key={i}>
+                      <div className={"rk-score-row " + (v.result!.winners.includes(i) ? "won" : "")} key={i} style={{ animationDelay: i * 110 + "ms" }}>
                         <div>
                           <strong>{p.name}</strong>
                           <b
@@ -1479,16 +1662,16 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
           )}
         {drag && (
           <div
+            ref={ghost}
             className={"rk-drag-ghost " + (drag.forbidden ? "forbidden" : "")}
-            style={{
-              left: 0,
-              top: 0,
-              transform: `translate3d(${drag.x}px, ${drag.y}px, 0) translate(-50%, -110%) scale(1.15)`,
-            }}
           >
-            <TileFace id={drag.ids[0]} />
-            {drag.ids.length > 1 && <b>+{drag.ids.length - 1}</b>}
-            {drag.forbidden && <span>⊘ 不能拿回手牌</span>}
+            <div>
+              {drag.ids.slice(0, 6).map((id, i, all) => (
+                <span key={id} style={{ transform: `rotate(${(i - (all.length - 1) / 2) * 3}deg)` }}><TileFace id={id} /></span>
+              ))}
+              {drag.ids.length > 6 && <b>+{drag.ids.length - 6}</b>}
+            </div>
+            {drag.forbidden && <p>⊘ {drag.forbidden}</p>}
           </div>
         )}
         {rules && (
@@ -1538,6 +1721,8 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
           </div>
         )}
       </div>
+      <div className="rk-fx" ref={fxLayer} aria-hidden="true" />
+      <canvas className="rk-bits" ref={fxCanvas} aria-hidden="true" />
     </main>
   ), v ? ".rk-menu-actions" : ".rk-room-actions");
 }
