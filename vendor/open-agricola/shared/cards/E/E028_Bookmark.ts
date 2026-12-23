@@ -1,0 +1,35 @@
+import { defineMinorCard } from '../card-source'
+import { writeCardExtraData, writeCardInfobox } from '../helpers/card-state'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'E028_Bookmark'
+
+const cardImpl = {
+  effect: {
+  id: CARD_ID,
+  onBuy: (state, player) => {
+    const triggerRound = state.round + 3
+    writeCardExtraData(player, CARD_ID, 'triggerRound', triggerRound)
+    writeCardInfobox(player, CARD_ID, `Round ${triggerRound}`)
+  },
+  timedRules: [{ key: 'free-occupation', at: { kind: 'card-round', fact: 'triggerRound', phase: 'onRoundStart' },
+    body: { kind: 'optional', body: { kind: 'action', actionId: 'occupation', params: { exactCost: {} } } },
+  }],
+},
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const E028_Bookmark = defineMinorCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Bookmark',
+    deck: 'E',
+    number: 28,
+    desc: ['Add 3 to the current round and mark the corresponding round space. At the start of that round, you can play 1 occupation without paying an occupation cost.'],
+    cost: { wood: 1 },
+    category: 'ACTIONS_BOOSTER',
+  },
+  impl: cardImpl,
+})
+
+export const E028_Bookmark_impl = E028_Bookmark.impl

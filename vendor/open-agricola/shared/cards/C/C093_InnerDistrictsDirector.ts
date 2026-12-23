@@ -1,0 +1,92 @@
+import { defineOccupationCard } from '../card-source'
+import type { CardListenerRegistration, CardListenerContext } from '../card-listeners'
+import type { ActionHookResult } from '../../actions/hooks'
+import type { ActionFlow } from '../../contract/types'
+import { peopleLeftToPlace } from '../../actions/guest-turns'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'C093_InnerDistrictsDirector'
+const PAIRED_SPACE: Record<string, string> = {
+  forest: 'clay-pit',
+  'clay-pit': 'forest',
+}
+
+const addStoneToSpaceFlow = (spaceId: string): ActionFlow => ({
+  type: 'leaf',
+  actionId: 'special-effect',
+  sourceCard: CARD_ID,
+  params: {
+    kind: 'add-resource-to-space',
+    spaceId,
+    resource: 'stone',
+    amount: 1,
+  },
+})
+
+const listener: CardListenerRegistration = {
+  id: 'C93-inner-districts-director-after-place-farmer',
+  cardIds: [CARD_ID],
+  phases: ['after'],
+  actionSpaces: 'all',
+  handler: (context: CardListenerContext): ActionHookResult | void => {
+    const spaceId = context.space?.id
+    if (!spaceId || !PAIRED_SPACE[spaceId]) return
+
+    const otherSpaceId = PAIRED_SPACE[spaceId]!
+    const otherSpace = context.state.actionSpaces.find((s) => s.id === otherSpaceId)
+    if (!otherSpace) return
+
+    const addResourceFlow = addStoneToSpaceFlow(otherSpaceId)
+
+    if (peopleLeftToPlace(context.state, context.player, context.actionHooks) <= 0) {
+      return {
+        flow: {
+          type: 'seq',
+          optional: true,
+          children: [addResourceFlow],
+        } as ActionFlow,
+        sourceCard: CARD_ID,
+      }
+    }
+
+    return {
+      flow: {
+        type: 'seq',
+        optional: true,
+        children: [
+          addResourceFlow,
+          {
+            type: 'leaf',
+            actionId: 'place-farmer',
+            optional: true,
+            sourceCard: CARD_ID,
+          },
+        ],
+      } as ActionFlow,
+      sourceCard: CARD_ID,
+    }
+  },
+}
+
+const cardImpl = {
+  listeners: [listener],
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const C093_InnerDistrictsDirector = defineOccupationCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Inner Districts Director',
+    deck: 'C',
+    number: 93,
+    category: 'ACTIONS_BOOSTER',
+    desc: [
+        'Each time you use the __Forest__ or __Clay Pit__ accumulation space, you can place 1 <STONE> from the general supply on the other space. If you do, you can immediately place another person.',
+      ],
+    cost: {},
+    players: '1+',
+  },
+  impl: cardImpl,
+})
+
+export const C093_InnerDistrictsDirector_impl = C093_InnerDistrictsDirector.impl

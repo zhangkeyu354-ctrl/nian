@@ -1,0 +1,22 @@
+import type { PlayerState } from '../../contract/types'
+import type { CardExchange } from '../../contract/cards'
+import { getRegisteredMinorImprovement } from '../registry-display'
+import { getMajorCard } from '../major'
+
+export type CookeryCardSummary = {
+  id: string
+  exchanges?: readonly CardExchange[]
+}
+
+export const getPlayerCookeryCards = (player: PlayerState): CookeryCardSummary[] => {
+  const out: CookeryCardSummary[] = []
+  for (const cardId of player.improvements ?? []) {
+    const major = getMajorCard(cardId)
+    if (major?.isCookery) out.push({ id: cardId, exchanges: major.exchanges })
+  }
+  for (const cardId of player.minorPlayed ?? []) {
+    const minor = getRegisteredMinorImprovement(cardId)
+    if (minor?.isCookery) out.push({ id: cardId, exchanges: minor.exchanges })
+  }
+  return out
+}

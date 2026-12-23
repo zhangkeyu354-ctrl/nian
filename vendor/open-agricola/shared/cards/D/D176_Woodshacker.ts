@@ -1,0 +1,45 @@
+import { defineOccupationCard } from '../card-source'
+import type { CardListenerContext, CardListenerRegistration } from '../card-listeners'
+import type { ActionHookResult } from '../../actions/hooks'
+import { getRoundActionSpaceUses } from '../../domain/action-space-use'
+import { gainLeaf } from '../helpers/pay-gain-node'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'D176_Woodshacker'
+
+const listener: CardListenerRegistration = {
+  id: 'D176-woodshacker-before-wood',
+  cardIds: [CARD_ID],
+  phases: ['before'],
+  actionSpaces: 'all',
+  mandatory: true,
+  handler: (context: CardListenerContext): ActionHookResult | void => {
+    const uses = getRoundActionSpaceUses(context.state, context.player.id, context.actionSpaceUse?.useId, context.transactionEvents)
+    const current = uses.at(-1)
+    if (!current?.workPhase || (current.accumulation.wood ?? 0) <= 0) return
+    const count = uses.filter(use => use.workPhase && (use.accumulation.wood ?? 0) > 0).length
+    if (count === 1) return { flow: gainLeaf(CARD_ID, { clay: 1 }), sourceCard: CARD_ID }
+    if (count === 2) return { flow: gainLeaf(CARD_ID, { clay: 2 }), sourceCard: CARD_ID }
+  },
+}
+
+const cardImpl = {
+  listeners: [listener],
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const D176_Woodshacker = defineOccupationCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Woodshacker',
+    deck: 'D',
+    number: 176,
+    category: 'BUILDING_RESOURCE_PROVIDER',
+    desc: ['In the work phase of each round, the first and the second time you use a <WOOD> accumulation space, you also get 1 and 2 <CLAY> respectively.'],
+    cost: {},
+    players: '5+',
+  },
+  impl: cardImpl,
+})
+
+export const D176_Woodshacker_impl = D176_Woodshacker.impl

@@ -46,7 +46,7 @@ export function humanFit(g: PartyPickerGame, n: number, hypothetical = false): F
 // Verified alternate names for titles without `en` in GameHall, from the site's
 // rule-sources/catalog.ts and splendor-pokemon package. Others use the existing catalogue.
 const names: Record<string, readonly string[]> = {
- ab:["Abraca What","Abracada What","阿布拉卡达布拉","魔法师","出包"], aw:["Abraca Who","出包魔法师2","出包魔法师续作","我是谁","幽灵宅邸"], gh:["Grand Austria Hotel","奧地利大飯店","大饭店","华尔兹"], we:["Werewords","狼人猜词","狼人真言"], rt:["大富翁","Monopoly","Rich","强手棋"], ca:["Cascadia"], hm:["Harmonies"], lc:["La Cuenta","结账","AA"], az:["Azul","花砖","瓷砖物语"], ek:["Exploding Kittens"], ll:["Love Letter","情書"],
+ ab:["Abraca What","Abracada What","阿布拉卡达布拉","魔法师","出包"], aw:["Abraca Who","出包魔法师2","出包魔法师续作","我是谁","幽灵宅邸"], ag:["Agricola","農家樂","农家乐","農場主","农庄"], gh:["Grand Austria Hotel","奧地利大飯店","大饭店","华尔兹"], we:["Werewords","狼人猜词","狼人真言"], rt:["大富翁","Monopoly","Rich","强手棋"], ca:["Cascadia"], hm:["Harmonies"], lc:["La Cuenta","结账","AA"], az:["Azul","花砖","瓷砖物语"], ek:["Exploding Kittens"], ll:["Love Letter","情書"],
  pkm:["Pokémon Splendor","Splendor Pokémon","宝可梦版璀璨宝石","寶可夢版璀璨寶石","璀璨宝石宝可梦版"],
  scout:["SCOUT"], tp:["Telestrations","傳情畫意"], fa:["A Fake Artist Goes to New York"],
  xb:["9upper","9upper 瞎掰王"], dbd:["Dead by Daylight"], cs:["Deception","犯罪現場"],

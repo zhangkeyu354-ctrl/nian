@@ -1,0 +1,129 @@
+import type { CardCategory } from '../contract/cards'
+
+export type ScanDeck = 'L' | 'X' | 'legendairy-forest'
+
+export type ScanGroup = 'L' | 'X' | 'legendairyForest' | 'LE' | 'changelings' | 'newdale'
+
+export type ScanCost = Partial<Record<
+  'wood' | 'clay' | 'reed' | 'stone' | 'food' | 'grain' | 'vegetable' | 'sheep' | 'boar' | 'cattle',
+  number
+>>
+
+export type ScanCategory = CardCategory
+
+export type ScanScoreBand = { readonly points: number; readonly count: string }
+
+type ScanBase = {
+  readonly id: string
+  readonly name: string
+  readonly art: string
+  readonly frame: string
+  readonly overlay?: string
+  readonly category?: ScanCategory
+  readonly text: string
+  readonly group: ScanGroup
+}
+
+export type ScanSkinCard = ScanBase & {
+  readonly layout: 'occupation' | 'minor' | 'major'
+  readonly deck: ScanDeck
+  readonly number: string
+  readonly players?: string
+  readonly vp?: number
+  readonly cost?: ScanCost
+  readonly prerequisite?: string
+  readonly isCookery?: boolean
+}
+
+export type ScanAlienArtifactCard = ScanBase & {
+  readonly layout: 'alien-artifact'
+  readonly deck: 'X'
+  readonly number: string
+  readonly vp?: number
+  readonly passing?: boolean
+  readonly bonusPoints?: true
+}
+
+export type ScanIllustratedActionCard = ScanBase & {
+  readonly layout: 'illustrated-action'
+  readonly deck: 'X' | 'legendairy-forest'
+  readonly number: string
+  readonly flavor?: string
+}
+
+type ScanBandFields = {
+  readonly deck: 'X'
+  readonly number: string
+  readonly bannerKind?: 'cost' | 'score'
+  readonly bannerValue?: number
+  readonly claim?: boolean
+}
+
+export type ScanSpaceMerchantCard = ScanBase & ScanBandFields & {
+  readonly layout: 'space-merchant'
+}
+
+export type ScanAlienEventCard = ScanBase & ScanBandFields & {
+  readonly layout: 'alien-event'
+  readonly bonusPoints?: true
+}
+
+export type ScanForestEventCard = ScanBase & {
+  readonly layout: 'event'
+  readonly deck: 'legendairy-forest'
+  readonly number: string
+  readonly timing: 'on-draw' | 'reshuffle'
+  readonly alert?: boolean
+  readonly scoringByPlayers?: readonly ScanScoreBand[]
+  readonly window?: 'hex'
+  readonly mark?: number
+}
+
+export type ScanEventCard = ScanBase & {
+  readonly layout: 'landscape-event'
+  readonly number: string
+  readonly scope: 'all-players'
+  readonly when: 'game-start'
+}
+
+export type ScanOffspringCard = ScanBase & {
+  readonly layout: 'offspring'
+  readonly deck: 'L'
+  readonly number: string
+  readonly assign: 'offspring'
+  readonly feeding?: string
+}
+
+export type ScanGuestCard = ScanBase & {
+  readonly layout: 'guest'
+  readonly uses: 1
+}
+
+export type ScanCropCirclesCard = ScanBase & {
+  readonly layout: 'crop-circles'
+  readonly deck: 'X'
+  readonly number: string
+  readonly covers: 2
+  readonly blocksBuilding: true
+}
+
+export type ScanExpansionRulesCard = ScanBase & {
+  readonly layout: 'expansion-rules'
+}
+
+export type ScanCard =
+  | ScanSkinCard
+  | ScanAlienArtifactCard
+  | ScanIllustratedActionCard
+  | ScanSpaceMerchantCard
+  | ScanAlienEventCard
+  | ScanForestEventCard
+  | ScanEventCard
+  | ScanOffspringCard
+  | ScanGuestCard
+  | ScanCropCirclesCard
+  | ScanExpansionRulesCard
+
+export type ScanBack = { readonly id: string; readonly art: string }
+
+export type ScanLayout = ScanCard['layout']
