@@ -10,7 +10,7 @@ export function packTable(n: number, k: number, W: number, H: number, floor = 28
   const gap = 7, head = 25, pad = 12; let best = { cols: 1, per: k, w: 40, h: floor, score: -1e9, scroll: true };
   for (let cols = 1; cols <= n; cols++) for (const lines of [1, 2]) {
     const rows = Math.ceil(n / cols), per = lines === 2 ? k : k * 2;
-    const w = ((W - (cols - 1) * gap) / cols - pad - (per - 1) * 4) / per, full = ((H - (rows - 1) * gap) / rows - head - pad + 4 - (lines - 1) * 4) / lines;
+    const w = ((W - (cols - 1) * gap) / cols - pad - (per - 1) * 4) / per, full = ((H - (rows - 1) * gap) / rows - head - pad - (lines - 1) * 4) / lines;
     if (w < 28 && cols > 1) continue;
     const h = Math.min(full, w * 1.48), scroll = full < floor, score = scroll ? -rows * (head + pad + lines * floor) : Math.min(w, h * 0.95) + w * 0.06;
     if (score > best.score) best = { cols, per, w, h: Math.max(floor, h), score, scroll };

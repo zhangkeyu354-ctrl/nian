@@ -33,7 +33,7 @@ export function Final({ s, v, live, children }: { s: Snapshot; v: View; live: bo
   return <section className={`cs-final ${good ? "good" : "evil"}${step < 99 ? " playing" : ""}`} onClick={skip}>
     <canvas ref={canvas} aria-hidden="true" />
     <div className="cs-final-in">
-      <header className={step >= 1 ? "in" : ""}><div><h2>{good ? "案件侦破" : "凶手逍遥法外"}</h2><p>{why}</p><p className="mine">{mine ? "你赢了" : "你输了"}</p></div><strong className="cs-stamp" aria-hidden="true">{good ? "已侦破" : "未侦破"}</strong></header>
+      <header className={step >= 1 ? "in" : ""}><div><h2>{good ? "案件侦破" : "凶手逍遥法外"}</h2><p>{why}</p><p className={mine ? "mine" : "mine lost"}>{mine ? "你赢了" : "你输了"}</p></div><strong className="cs-stamp" aria-hidden="true">{good ? "已侦破" : "未侦破"}</strong></header>
       {v.answer && <div className={"cs-truth" + (step >= 2 ? " in" : "")}><Card name={v.answer.means} kind="means" /><Card name={v.answer.clue} kind="clue" /><p><small>真相</small>{name(v.answer.owner)} 用<b>{v.answer.means}</b>作案，现场留下了<b>{v.answer.clue}</b></p></div>}
       <ul className="cs-roles">{order.map((seat, i) => <li key={seat} className={(isEvil(roles[seat]) ? "evil" : "good") + (step >= 3 + i ? " in" : "")} style={{ "--role-art": `url(/assets/crime-scene/roles/role-${roles[seat]}.webp)` } as CSSProperties}><RoleEmblem role={roles[seat]} /><span><b>{name(seat)}{seat === s.mySeat ? "（你）" : ""}</b><small>{ROLE[roles[seat]]}</small></span></li>)}</ul>
       <div className={"cs-final-more" + (step >= 99 ? " in" : "")}>
