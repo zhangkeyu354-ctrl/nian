@@ -1,0 +1,238 @@
+/* 牛头王牌桌：牧场谷仓场景、牛栏、手牌区和演出。场景图由 scripts/nm-stage 渲染，说明见 docs/6-nimmt/牌桌画面.md。 */
+
+/* ---------- 场景 ---------- */
+.nm-world { background: #14251a; isolation: isolate; }
+.nm-scene { position: sticky; top: 0; z-index: -1; height: var(--app-h, 100dvh); margin-bottom: calc(-1 * var(--app-h, 100dvh)); overflow: hidden; pointer-events: none; }
+.nm-center > .nm-scene { position: absolute; inset: 0; margin: 0; }
+.nm-scene-in { position: absolute; top: calc(-1 * var(--up, 0px)); left: 50%; translate: -50% 0; min-width: 100%; min-height: calc(100% + var(--up, 0px)); aspect-ratio: 1 / 2; }
+.k-w .nm-scene-in { aspect-ratio: 8 / 5; }
+.nm-scene img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nm-dark { transition: opacity 1.6s ease; }
+.nm-lamp { position: absolute; width: 56%; aspect-ratio: 1; translate: -50% -50%; top: 11%; background: radial-gradient(circle, #ffb04a77 0, #ff9a3a2e 28%, transparent 62%); mix-blend-mode: screen; transition: opacity 1.6s; animation: nm-lamp 3.4s ease-in-out infinite; }
+.nm-lamp.a { left: 6%; } .nm-lamp.b { left: 94%; animation-delay: -1.3s; }
+.k-w .nm-lamp { width: 34%; top: 5%; } .k-w .nm-lamp.a { left: 1%; } .k-w .nm-lamp.b { left: 99%; }
+@keyframes nm-lamp { 50% { transform: scale(1.1); } 72% { transform: scale(1.03); } }
+
+/* ---------- 牌桌骨架：整屏固定，手牌区吃掉剩下的高度 ---------- */
+.nm-game { position: relative; max-width: 860px; height: var(--app-h, 100dvh); min-height: 0; padding: 0 10px; gap: 6px; --wmax: 48px; --side: 92px; overflow: clip; }
+.nm-game:has(.mk) { --side: 130px; }
+.nm-game > .nm-scene { position: absolute; left: 50%; width: 100vw; margin: 0; translate: -50% 0; }
+.nm-world:has(> .nm-game), .nm-world:has(.nm-game) { overflow: clip; }
+.nm-game { overflow: visible; }
+.nm-top { padding-top: 6px; }
+.nm-title, .nm-seats li, .nm-status { text-shadow: 0 1px 2px #000a; }
+.nm-title { flex: 0 1 auto; margin-right: auto; padding: 4px 12px; border-radius: 12px; background: #0b1d12a8; }
+.nm-title small { color: #d6e4d6; }
+.nm-game .nm-tool, .nm-game .nm-host-btn { background: #0b1d12b8; border-color: #ffffff2e; }
+.nm-trick { margin: -1px 2px 0; }
+.nm-trick i { background: #0b1d1290; box-shadow: 0 0 0 .5px #ffffff22; }
+.nm-trick i.done { background: #fff0cc; }
+.nm-seats li { background: #0c1f14cc; border-color: #ffffff24; box-shadow: 0 3px 8px #0004; }
+.nm-seats li.me { background: #5a3a14d9; border-color: #ffbe6b; }
+.nm-status { min-height: 38px; background: #0c1f14d9; border-color: #ffffff1c; box-shadow: 0 3px 10px #0004; }
+.nm-status.risk { background: linear-gradient(180deg, #ff8a6b, #e2553a); color: #fff; font-weight: 800; border-color: #ffc2ae; overflow: visible; }
+.nm-status.turn, .nm-status.turn .nm-btn { text-shadow: none; }
+.nm-dock { position: relative; flex: 0 0 auto; background: none; padding: 4px 10px calc(10px + env(safe-area-inset-bottom)); min-height: 0; }
+.nm-dock .nm-primary { min-height: 52px; }
+.nm-game .nm-primary:disabled { background: linear-gradient(180deg, #24422f, #193022); color: #cfe0d0; }
+
+/* ---------- 牛栏 ---------- */
+.nm-rows { --pad: 24px; position: relative; display: grid; gap: 4px; width: 100%; max-width: calc(var(--wmax) * 6 + var(--side)); margin: 0 auto; flex: 0 0 auto; }
+.nm-rowline {
+  position: relative; display: flex; align-items: center; gap: 6px; padding: 0 2px; min-height: calc(var(--wmax) * 1.36 + 24px);
+  border: 12px solid transparent; border-image: url("/assets/six-nimmt/barn/pen.webp") 26 / 21px / 3px stretch;
+  background: linear-gradient(180deg, #123f22f0, #1a5230e6) padding-box; transition: filter .25s;
+}
+.nm-rowline::before { content: ""; position: absolute; inset: -6px; border-radius: 10px; box-shadow: 0 6px 12px -4px #0008; z-index: -1; }
+.nm-rowline::after { content: ""; position: absolute; inset: -5px; border-radius: 9px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.nm-rowline.clickable { cursor: pointer; }
+.nm-rowline.clickable::after { opacity: 1; box-shadow: 0 0 0 3px var(--nm-warn), 0 0 18px #ffcc4a88; animation: nm-pick 1.1s ease-in-out infinite; }
+@keyframes nm-pick { 50% { opacity: .45; } }
+.nm-rowline.clickable:active { filter: brightness(1.2); }
+.nm-rowline.aimed::after, .nm-rowline.preview::after { opacity: 1; box-shadow: 0 0 0 2.5px #fff2c9, 0 0 16px #ffe49a99; }
+.nm-rowline.aimed.bad::after, .nm-rowline.burst::after { opacity: 1; box-shadow: 0 0 0 3px var(--nm-bad), 0 0 22px #ff6a58cc; }
+.nm-rowline.burst { filter: brightness(1.12); }
+.nm-rowline.down { background: linear-gradient(180deg, #17456af0, #1a5230e6) padding-box; }
+.nm-rowline.stopped { background: repeating-linear-gradient(135deg, #5a2a22f0, #5a2a22f0 10px, #3c1c17f0 10px, #3c1c17f0 20px) padding-box; }
+.nm-rowline.empty::after { opacity: 1; box-shadow: 0 0 0 2px var(--nm-warn); }
+.nm-rowhead { display: grid; justify-items: center; gap: 3px; width: 26px; flex: 0 0 auto; }
+.nm-rowhead b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(#fff3d6, #e9cf9c); color: var(--nm-ink); font-family: var(--nm-num); font-size: 14px; font-weight: 400; box-shadow: 0 2px 3px #0007, inset 0 -1px 0 #0002; }
+.nm-rowhead small { display: inline-flex; align-items: center; gap: 1px; font-family: var(--nm-num); font-size: 13px; color: #f3ead2; text-shadow: 0 1px 2px #000; }
+.nm-rowhead small.hot { color: #ffb8a8; }
+.nm-rowcards { display: flex; gap: 4px; flex: 1; min-width: 0; align-items: center; container-type: inline-size; }
+.nm-rowcards > * { --cw: min(var(--wmax), calc((100cqw - (var(--n, 6) - 1) * 4px) / var(--n, 6))); }
+.nm-rowcards .nm-card.sm { --w: var(--cw); border-width: 1.5px; }
+.nm-rowcards .nm-slot, .nm-rowcards .nm-cow { flex: 0 0 auto; width: var(--cw); height: calc(var(--cw) * 1.36); }
+.nm-slot { position: relative; display: block; border-radius: calc(var(--cw) * .14); border: 1.5px dashed #ffffff2b; background: #0000001f; transition: background .2s, border-color .2s; }
+.nm-slot.here { border: 2px solid #fff2c9; background: #ffe9a53d; animation: nm-hop2 1s ease-in-out infinite; }
+@keyframes nm-hop2 { 50% { transform: translateY(-3px); } }
+.nm-slot.trigger { display: grid; place-items: center; border-color: #ff9a84aa; background: #7a1f1238; color: #ffb3a2; }
+.nm-slot.trigger > b { font-family: var(--nm-num); font-weight: 400; font-size: calc(var(--cw) * .45); }
+.aimed.bad .nm-slot.trigger { border: 2px solid #ffd2c4; background: #ff5a3f88; color: #fff; }
+.nm-sixth { position: absolute; inset: -2px; z-index: 3; }
+.nm-slot.more { display: grid; place-content: center; justify-items: center; width: calc(var(--cw) * 1.4) !important; color: #dbe8da; line-height: 1.1; }
+.nm-slot.more small { font-size: 10px; } .nm-slot.more b { font-family: var(--nm-num); font-weight: 400; font-size: 15px; }
+.nm-cow { display: grid; place-items: center; font-style: normal; }
+.nm-cow .nm-pic { width: 96%; height: auto; filter: drop-shadow(0 3px 3px #0008); animation: nm-hop 2.4s ease-in-out infinite; }
+.nm-marks { position: absolute; right: 2px; top: 50%; translate: 0 -50%; z-index: 4; }
+.nm-rowline:has(.mk) .nm-rowcards { margin-right: 34px; }
+.nm-marks:empty { display: none; }
+.nm-cost { position: absolute; right: 4px; bottom: -8px; z-index: 5; padding: 1px 9px; border-radius: 999px; background: linear-gradient(#ffd98a, #f7ac3f); color: #3a1904; font-weight: 800; font-size: 13px; line-height: 20px; box-shadow: 0 2px 5px #0008; }
+
+/* ---------- 手牌和翻开的牌 ---------- */
+.nm-tray { position: relative; flex: 1 1 0; min-height: 0; margin: 0 -4px; }
+.nm-hand { position: absolute; inset: 0; }
+.nm-handcard { appearance: none; position: absolute; left: 0; top: 0; width: var(--w); height: calc(var(--w) * 1.36); border: 0; padding: 0; background: none; cursor: grab; transform-origin: 50% 50%; transition: transform .42s cubic-bezier(.25, .85, .3, 1.04), filter .25s; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.nm-hc { position: relative; display: block; border-radius: calc(var(--w) * .14); transition: transform .2s var(--nm-spring); animation: nm-deal .5s cubic-bezier(.25, .85, .3, 1.05) backwards; animation-delay: calc(var(--i) * 45ms); }
+@keyframes nm-deal { from { transform: translateY(-46vh) rotate(-22deg) scale(.5); opacity: 0; } }
+.nm-hc .nm-card { --w: inherit; }
+.nm-handcard .nm-card { width: var(--w); }
+@media (hover: hover) { .nm-handcard:hover:not(:disabled):not(.sel):not(.drag) .nm-hc { transform: translateY(-5px); } }
+.nm-handcard:not(:disabled):active .nm-hc { transform: scale(.96); }
+.nm-handcard.sel { z-index: 2; }
+.nm-handcard.sel .nm-hc { transform: translateY(-11px) scale(1.06); }
+.nm-handcard.sel .nm-card { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--nm-accent), 0 14px 20px #0009; }
+.nm-handcard.sel .nm-card::after { animation: nm-sheen .7s ease-out 1; }
+.nm-handcard.drag { z-index: 60; cursor: grabbing; }
+.nm-handcard.drag .nm-hc { transition: none; }
+.nm-handcard.drag .nm-card { box-shadow: 0 22px 30px #000a; }
+.nm-game.aim .nm-handcard.drag .nm-card { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--nm-ok), 0 22px 30px #000a; }
+.nm-game.aim .nm-rows::after { content: "松手就出"; position: absolute; left: 50%; bottom: 8px; translate: -50% 0; z-index: 6; padding: 4px 16px; border-radius: 999px; background: var(--nm-ok); color: #06301a; font-weight: 800; box-shadow: 0 4px 12px #0008; }
+.nm-handcard.picked .nm-card { box-shadow: 0 0 0 3px var(--nm-ok), 0 6px 14px #0007; }
+.nm-handcard.passed .nm-card { box-shadow: 0 0 0 3px #8fd3ff, 0 6px 14px #0007; filter: brightness(.85); }
+.nm-hand.idle .nm-handcard { cursor: default; }
+.nm-tray.strip .nm-handcard { filter: brightness(.8); }
+.nm-tray.strip .nm-tag { display: none; }
+.nm-empty { position: absolute; inset: 0; display: grid; place-items: center; }
+.nm-queue { position: absolute; inset: 0; pointer-events: none; }
+.nm-qitem { appearance: none; position: absolute; translate: -50% -50%; border: 0; padding: 0; background: none; color: inherit; font: inherit; display: grid; justify-items: center; gap: 2px; pointer-events: auto; cursor: default; }
+.nm-qitem small { display: flex; align-items: center; justify-content: center; gap: 2px; height: 18px; width: max-content; max-width: calc(var(--w) + var(--g, 8px)); margin: 0 calc(var(--g, 8px) / -2); font-size: 12px; line-height: 18px; color: #f4f0e2; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+.nm-qitem small span { overflow: hidden; text-overflow: ellipsis; }
+.nm-qitem.mine small { color: #ffd08a; font-weight: 800; }
+.nm-flipcard { position: relative; display: block; width: var(--w); height: calc(var(--w) * 1.36); }
+.nm-flipcard .nm-card, .nm-fly .nm-card { --w: inherit; width: var(--w); }
+.nm-flipcard > * { transition: transform .19s ease-in; }
+.nm-flipcard .nm-card { transform: perspective(500px) rotateY(90deg); }
+.nm-flipback { position: absolute; inset: 0; width: var(--w); height: calc(var(--w) * 1.36); }
+.nm-flipcard.up .nm-flipback { transform: perspective(500px) rotateY(-90deg); visibility: hidden; transition: transform .13s ease-in, visibility 0s .13s; }
+.nm-flipcard.up .nm-card { transform: perspective(500px) rotateY(0); transition: transform .2s cubic-bezier(.2, .8, .3, 1.3) .13s; }
+.nm-qitem.mine .nm-card { box-shadow: 0 0 0 2.5px #ffd08a, 0 8px 14px #0007; }
+.nm-qitem.next .nm-card, .nm-qitem.pending .nm-card { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--nm-accent), 0 8px 14px #0008; }
+.nm-qitem.pickable { cursor: pointer; }
+.nm-qitem.pickable .nm-flipcard { animation: nm-wiggle 1s ease-in-out infinite; }
+.nm-qitem.pickable .nm-card { box-shadow: 0 0 0 3px var(--nm-warn), 0 8px 14px #0007; }
+@keyframes nm-wiggle { 50% { transform: translateY(-4px); } }
+.nm-qitem.ordered { opacity: .4; }
+
+/* ---------- 演出层 ---------- */
+.nm-fx { position: absolute; top: 0; left: 50%; width: 100vw; height: 100%; translate: -50% 0; z-index: 50; pointer-events: none; overflow: hidden; }
+.nm-bits { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; }
+.nm-fly { position: absolute; left: 0; top: 0; z-index: 4; will-change: transform; }
+.nm-fly > div { will-change: transform; }
+.nm-fly .nm-hc, .nm-fly .nm-card { animation: none; }
+.nm-fly > div { transform-style: preserve-3d; }
+.nm-fly-back { position: absolute; inset: 0; width: 100% !important; height: 100% !important; transform: rotateY(180deg) translateZ(1px); backface-visibility: hidden; }
+/* 光圈：中间透亮，四周压暗，跟着正在放的牌走 */
+.nm-dim { position: absolute; left: 50%; top: 0; margin-left: -50vw; width: 0; height: 0; z-index: 0; opacity: 0; pointer-events: none; transition: opacity .35s, transform .38s cubic-bezier(.35, .1, .25, 1); }
+.nm-dim::before { content: ""; position: absolute; left: -200vmax; top: -200vmax; width: 400vmax; height: 400vmax; background: radial-gradient(ellipse 62vmin 30vmin at center, #ffdf9a2b 0, #ffd68a14 45%, #0a06028c 100%); }
+.nm-dim.hot::before { background: radial-gradient(ellipse 66vmin 32vmin at center, #ff9a5a3a 0, #ff7a3a1a 45%, #120402a8 100%); }
+.nm-dim.on { opacity: 1; }
+.nm-game > :not(.nm-scene, .nm-dim, .nm-fx, .nm-top, .nm-modal) { position: relative; z-index: 1; }
+.nm-game > .nm-tray { z-index: 2; }
+.nm-bull { position: absolute; left: 0; z-index: 2; background: url("/assets/six-nimmt/barn/bull.webp") 0 0 / 800% 100% no-repeat; animation: nm-gallop .46s steps(8) infinite; filter: drop-shadow(0 12px 6px #0007); }
+@keyframes nm-gallop { to { background-position: calc(100% + 100% / 7) 0; } }
+.nm-stamp { position: absolute; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 18px; border-radius: 12px; white-space: nowrap; font-weight: 800; font-size: 17px; color: #4a2a10; background: linear-gradient(180deg, #fff3d6, #f0d59c); border: 3px solid #7a4520; box-shadow: 0 10px 24px #000a, inset 0 0 0 2px #fff8; }
+.nm-stamp b { font-family: var(--nm-num), system-ui; font-weight: 400; font-size: 24px; color: #c23a1f; }
+.nm-stamp.mine { background: linear-gradient(180deg, #ff8a66, #d9432a); border-color: #6b150a; color: #fff; box-shadow: 0 10px 24px #000a, inset 0 0 0 2px #ffd2c4; }
+.nm-stamp.mine b { color: #ffe9a0; text-shadow: 0 2px 0 #6b150a; }
+.nm-float { position: absolute; z-index: 6; translate: -50% -100%; display: inline-flex; align-items: center; gap: 3px; font-family: var(--nm-num); font-weight: 400; font-size: 26px; color: #fff; text-shadow: 0 2px 0 #7a1c0e, 0 0 8px #d9432a, 0 0 3px #7a1c0e; animation: nm-float 1.25s cubic-bezier(.2, .8, .3, 1) forwards; }
+.nm-float i { width: 22px; height: 22px; background: url("/assets/six-nimmt/head.webp") center / contain no-repeat; }
+@keyframes nm-float { 0% { transform: translateY(10px) scale(.4); opacity: 0; } 18% { transform: translateY(26px) scale(1.25); opacity: 1; } 30%, 80% { transform: translateY(24px) scale(1); opacity: 1; } 100% { transform: translateY(4px) scale(.95); opacity: 0; } }
+
+/* ---------- 房间、入口、结算压在场景上 ---------- */
+.nm-lobby .nm-card-sec { padding: 14px; border: 1px solid #ffffff1f; border-radius: 18px; background: #0c2015e0; box-shadow: 0 8px 20px #0004; }
+.nm-lobby > .nm-ghost { background: #0c2015c0; }
+.nm-lobby > .nm-dock, .nm-final > .nm-dock { position: sticky; bottom: 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); }
+.nm-logo small { color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+.nm-join .nm-sheet { background: #0c2015e0; }
+.nm-final .nm-result { text-shadow: 0 3px 0 #000a, 0 0 14px #000a; }
+.nm-encore { position: absolute; inset: 0; height: var(--app-h, 100dvh); overflow: hidden; pointer-events: none; }
+.nm-final { z-index: 1; }
+.nm-encore .nm-bull { width: min(44vw, 260px, 48vh); aspect-ratio: 1 / .72; top: 9%; animation: nm-gallop .46s steps(8) infinite, nm-encore 2.2s linear .3s both; }
+@keyframes nm-encore { from { transform: translateX(-110%); } to { transform: translateX(105vw); } }
+
+/* ---------- 挑牌（专家） ---------- */
+.nm-draft { flex: 0 1 auto; max-height: 58%; align-content: center; justify-content: center; padding: 8px; border-radius: 14px; background: #0a2413a6; }
+.nm-draftcard .nm-card.sm { --w: min(112px, calc((100cqw - (var(--dc, 8) - 1) * 6px) / var(--dc, 8)), calc((var(--app-h, 100dvh) * var(--dh, .56) - 16px) / var(--dr, 5) / 1.36 - 5px)); }
+
+/* ---------- 合作 ---------- */
+.nm-coop { flex: 0 0 auto; background: #0c1f14d9; }
+
+/* ---------- 宽屏、横屏：左边牛栏，右边玩家和手牌 ---------- */
+@media (min-width: 1000px), (min-aspect-ratio: 5 / 4) {
+  .nm-game {
+    display: grid; max-width: 1560px; padding: 0 16px; column-gap: 18px; row-gap: 6px;
+    grid-template-columns: minmax(0, min(57vw, calc(var(--wmax) * 6 + var(--side) + 8px))) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "top top" "vote vote" "trick trick" "rows seats" "rows status" "rows tray" "rows dock";
+  }
+  .nm-game:has(.nm-draft) { --dh: .8; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .nm-game.coop { grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "vote vote" "trick trick" "rows seats" "rows status" "rows coop" "rows tray" "rows dock"; }
+  .nm-game > .nm-top { grid-area: top; } .nm-game > .nm-afk-vote { grid-area: vote; } .nm-game > .nm-trick { grid-area: trick; } .nm-game > .nm-seats { grid-area: seats; } .nm-game > .nm-status { grid-area: status; }
+  .nm-game > .nm-rows, .nm-game > .nm-draft { grid-area: rows; align-self: center; max-height: none; }
+  .nm-game > .nm-coop { grid-area: coop; } .nm-game > .nm-tray { grid-area: tray; } .nm-game > .nm-dock { grid-area: dock; margin: 0; padding-left: 0; padding-right: 0; }
+  .nm-game > .nm-modal, .nm-game > .nm-fx, .nm-game > .nm-dim, .nm-game > .nm-scene { grid-area: auto; }
+}
+@media (min-width: 1000px) and (min-height: 640px) {
+  .nm-game { padding-top: 4px; row-gap: 9px; --side: 108px; }
+  .nm-game:has(.mk) { --side: 146px; }
+  .nm-seats { gap: 8px; }
+  .nm-seats li { padding: 8px 10px; border-radius: 14px; }
+  .nm-seats .nm-ava { --s: 38px !important; }
+  .nm-seat-info .nm-name { font-size: 14px; } .nm-score { font-size: 19px; } .nm-score small { font-size: 13px; }
+  .nm-status { min-height: 48px; font-size: 18px; }
+  .nm-title b { font-size: 18px; } .nm-title small { font-size: 13px; }
+  .nm-rowhead { width: 38px; } .nm-rowhead b { width: 30px; height: 30px; font-size: 19px; } .nm-rowhead small { font-size: 17px; }
+  .nm-stamp { font-size: 24px; } .nm-stamp b { font-size: 34px; } .nm-qitem small { font-size: 14px; } .nm-cost { font-size: 17px; line-height: 26px; }
+}
+@media (min-width: 700px) and (min-height: 900px) {
+  .nm-status { min-height: 46px; font-size: 18px; } .nm-seats .nm-ava { --s: 36px !important; } .nm-seat-info .nm-name { font-size: 14px; } .nm-score { font-size: 18px; }
+  .nm-rowhead { width: 36px; } .nm-rowhead b { width: 28px; height: 28px; font-size: 18px; } .nm-rowhead small { font-size: 16px; }
+}
+@media (max-height: 540px) {
+  .nm-game { row-gap: 3px; }
+  .nm-top { padding-top: 3px; }
+  .nm-tool, .nm-top .nm-host-btn { min-height: 32px; } .nm-timer { width: 32px; height: 32px; font-size: 13px; }
+  .nm-seats li { padding: 2px 6px; } .nm-ava { --s: 22px !important; }
+  .nm-status { min-height: 28px; font-size: 13.5px; padding: 2px 10px; } .nm-dock .nm-primary { min-height: 42px; font-size: 16px; } .nm-dock { padding-top: 2px; padding-bottom: calc(5px + env(safe-area-inset-bottom)); } .nm-flipbtn { min-height: 42px; }
+  .nm-rows { --pad: 16px; gap: 2px; } .nm-rowline { border-width: 8px; border-image-width: 15px; min-height: calc(var(--wmax) * 1.36 + 16px); }
+  .nm-coop { padding: 4px; } .nm-game.coop .nm-special { min-height: 34px; grid-template-columns: 28px 1fr; } .nm-sp-ico { width: 28px; height: 28px; } .nm-specials { gap: 4px; } .nm-game.coop .nm-trick { display: none; }
+}
+@media (max-height: 740px) and (max-aspect-ratio: 5 / 4) {
+  .nm-game { gap: 4px; } .nm-status { min-height: 32px; font-size: 14px; padding: 3px 10px; } .nm-dock .nm-primary { min-height: 46px; } .nm-dock { padding-top: 2px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .nm-rows { --pad: 18px; gap: 3px; } .nm-rowline { border-width: 9px; border-image-width: 17px; min-height: calc(var(--wmax) * 1.36 + 18px); }
+  .nm-game.coop .nm-trick { display: none; } .nm-game.coop .nm-special { min-height: 40px; } .nm-coop { padding: 5px; gap: 4px; }
+}
+@media (min-width: 1000px) {
+  .nm-lobby { max-width: 1040px; grid-template-columns: 1fr 1fr; align-items: start; }
+  .nm-lobby > .nm-lobby-head, .nm-lobby > .nm-dock, .nm-lobby > .nm-invite { grid-column: 1 / -1; }
+}
+/* 窄屏座位：头像和名字一行，牛头数自己占一行，五个人也看得全 */
+@media (max-width: 560px) {
+  .nm-seats li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 3px; padding: 4px 3px 3px 4px; }
+  .nm-seat-info .nm-name { font-size: 11.5px; letter-spacing: -.2px; }
+  .nm-seats .nm-ava { --s: 22px !important; }
+  .nm-seat-info { display: contents; }
+  .nm-score { grid-column: 1 / -1; justify-content: center; line-height: 1.1; }
+  .nm-score small { font-size: 12px; color: #cfe0d0; }
+}
+@media (prefers-reduced-motion: reduce) { .nm-bull, .nm-lamp { animation: none; } }
+/* 电脑和大平板的结算页放大，别缩在中间一小块 */
+@media (min-width: 1000px) and (min-height: 700px) {
+  .nm-final { zoom: 1.2; max-width: 900px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-auto-flow: row dense; align-content: center; column-gap: 24px; min-height: calc(var(--app-h, 100dvh) / 1.2); }
+  .nm-final > :is(.nm-result-art, .nm-result, .nm-final-links) { grid-column: 1; }
+  .nm-final > .nm-result-art { width: 340px; }
+  .nm-final > .nm-result { font-size: 30px; }
+  .nm-final > :is(.nm-podium, .nm-table, .nm-coop-final, .nm-dock) { grid-column: 2; }
+  .nm-final > .nm-podium { grid-row: 1; } .nm-final > .nm-table, .nm-final > .nm-coop-final { grid-row: 2 / span 2; align-self: start; }
+}

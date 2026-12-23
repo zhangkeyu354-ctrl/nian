@@ -37,7 +37,7 @@ async function run() {
     stdio: "ignore",
   });
   const errors: string[] = [];
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   try {
     await waitUp(`${BASE}/api/health`);
 
