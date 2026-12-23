@@ -218,7 +218,8 @@ export class RichRoom{
   const t=f.table;
   if(!t){
    if(isTable(d.game))return;
-   for(const seat of waiting(f.state!))if(d.who.includes(seat)&&this.auto(f.players[seat]!,this.openAt,RICH_PACE.mini,now,RICH_PACE.nap)){
+   // 已经选好、在等别人的不能替他重选
+   for(const seat of waiting(f.state!))if(d.who.includes(seat)&&!(seat in this.picks)&&this.auto(f.players[seat]!,this.openAt,RICH_PACE.mini,now,RICH_PACE.nap)){
     const p=f.players[seat]!,played=now-this.openAt;if(p.bot&&played<Math.min(9000,1500+seat*900))continue;
     if(!p.bot)this.doze(p);
     this.score(d,seat,p.bot||!this.live(p)?this.raw(d,seat):this.floor(d));if(f.state!.pend?.k!=="mini")return

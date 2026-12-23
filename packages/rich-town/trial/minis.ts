@@ -6,8 +6,8 @@ import { snd } from "./sound.ts";
 import { PLAY2, ground, show2, stage, type Ctx } from "./minis2.ts";
 const R = () => luck.f(), ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const show1: Partial<Record<MiniId, (v: number) => string>> = {
-  color: (v) => `${Math.round(-v)} 毫秒`, draw: (v) => (v <= -9000 ? "抢跑" : `${Math.round(-v)} 毫秒`), clock: (v) => `差 ${(-v / 1000).toFixed(2)} 秒`, odd: (v) => `${(-v / 1000).toFixed(1)} 秒`, order: (v) => `${(-v / 1000).toFixed(1)} 秒`,
-  count: (v) => (Math.round(-v) ? `共差 ${Math.round(-v)} 枚` : "全对"), lights: (v) => `记住 ${Math.floor(v)} 盏`, stack: (v) => `${Math.floor(v)} 层`, stopgo: (v) => `前进 ${Math.round(v)} 步`, unique: (v) => (v ? `选了 ${100 - v}` : "撞号了"), boxes: (v) => `分到 ${Math.round(v)}`, tomb: (v) => (v ? `带走 ${v} 袋` : "被埋了"),
+  color: (v) => `${Math.round(-v)} 毫秒`, draw: (v) => (v <= -9000 ? "抢跑" : `${Math.round(-v)} 毫秒`), clock: (v) => `差 ${(-v / 1000).toFixed(2)} 秒`, odd: (v) => `${(-v / 1000).toFixed(2)} 秒`, order: (v) => `${(-v / 1000).toFixed(2)} 秒`,
+  count: (v) => `${Math.round(-v) ? `共差 ${Math.round(-v)} 枚` : "全对"}，答题 ${((-v - Math.round(-v)) * 60).toFixed(1)} 秒`, lights: (v) => `记住 ${Math.floor(v)} 盏`, stack: (v) => `${Math.floor(v)} 层`, stopgo: (v) => `前进 ${Math.round(v)} 步`, unique: (v) => (v ? `选了 ${100 - v}` : "撞号了"), boxes: (v) => `分到 ${Math.round(v)}`, tomb: (v) => (v ? `带走 ${v} 袋` : "被埋了"),
 };
 type Fn = (a: HTMLElement) => Promise<number>;
 const tap = (a: HTMLElement, f: () => void) => { a.onpointerdown = (e) => { e.preventDefault(); f(); }; };

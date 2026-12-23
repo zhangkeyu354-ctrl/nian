@@ -141,3 +141,8 @@ it("股票买入价：分几次买取平均，卖出不变，卖光清掉", asyn
   s.price[1] = 100; expect(apply(s, 0, { a: "stock", co: 1, n: 10 })).toBeNull(); s.price[1] = 130; expect(apply(s, 0, { a: "stock", co: 1, n: 20 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120);
   s.price[1] = 90; expect(apply(s, 0, { a: "stock", co: 1, n: -12 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120); expect(apply(s, 0, { a: "stock", co: 1, n: -18 })).toBeNull(); expect(paidPrice(P, 1)).toBeNull(); expect(P.paid![1]).toBe(0);
 });
+it("大奖赛并列的人平分奖金，秘密竞价出一样多时给落后的人", async () => {
+  const { apply, create, ranks } = await import("../src/index.ts"); const set = (game: string, more = {}) => { const s = create(4, 3, {}); s.pend = { k: "mini", p: -1, game, who: [0, 1, 2, 3], seed: 1, got: {}, bets: {}, all: true, ...more } as never; return s; }, end = (s: ReturnType<typeof create>, l: number[]) => { let e: any; l.forEach((score, p) => { expect(apply(s, p, { a: "score", score })).toBeNull(); e ??= s.ev.find((x) => x.k === "mini"); }); return e; };
+  expect(end(set("mole", { grand: 1000 }), [20, 12, 20, 5]).cash).toEqual({ 0: 390, 2: 390, 1: 220 }); expect(end(set("mole", { grand: 1000 }), [9, 9, 9, 9]).cash).toEqual({ 0: 250, 1: 250, 2: 250, 3: 250 });
+  const s = set("sealed", { prize: "car" }); s.players[0].cash += 5000; expect(ranks(s).at(-1)).not.toBe(0); const last = ranks(s).at(-1)!, e = end(s, [20, 20, 20, 20]); expect(e.rank[0]).toBe(last);
+});

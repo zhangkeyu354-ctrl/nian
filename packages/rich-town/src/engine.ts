@@ -660,7 +660,7 @@ function act(s: State, by: number, x: Action, d: Pend): string | null {
 export const miniPay = (id: MiniId, all: boolean) => (all ? RULES.miniAll : RULES.miniDuel)[MINIS.find((m) => m.id === id)!.size - 1];
 function miniEnd(s: State, d: Extract<Pend, { k: "mini" }>) {
   const pay4 = miniPay(d.game, true), pay2 = miniPay(d.game, false);
-  const o = [...d.who].sort((a, b) => d.got[b] - d.got[a]), pr: Record<number, number> = {}, cash: Record<number, number> = {}, tie = d.got[o[0]] === d.got[o[1]]; let note = "";
+  const poor = ranks(s), o = [...d.who].sort((a, b) => d.got[b] - d.got[a] || (d.game === "sealed" ? poor.indexOf(b) - poor.indexOf(a) : 0)), pr: Record<number, number> = {}, cash: Record<number, number> = {}, tie = d.got[o[0]] === d.got[o[1]]; let note = "";
   if (d.game === "sealed") { const w = o[0]; o.forEach((q) => (pr[q] = 12)); if (d.got[w] > 0) { pr[w] = -d.got[w]; note = `P${w} 花 ${d.got[w]} 点券拿走${CARD[d.prize!].name}`; } }
   // 合作还是背叛：得几分就拿几点券，不看名次，不然背叛稳赢，没人会合作
   else if (d.game === "betray") o.forEach((q) => (pr[q] = Math.max(0, Math.min(RULES.betrayMax, Math.round(d.got[q])))));
@@ -668,7 +668,8 @@ function miniEnd(s: State, d: Extract<Pend, { k: "mini" }>) {
   else o.forEach((q, i) => (pr[q] = tie ? (pay2[0] + pay2[1]) / 2 : pay2[i]));
   for (const q of o) { s.players[q].pt += pr[q]; stat(s.players[q], "ptMini", pr[q]); } if (d.game === "sealed" && d.got[o[0]] > 0) addCard(s, o[0], d.prize);
   if (!tie) { stat(s.players[o[0]], "miniWin"); for (const [q, b] of Object.entries(d.bets)) if (b === o[0]) { pr[+q] = RULES.betPrize; s.players[+q].pt += RULES.betPrize; } }
-  if (d.grand) o.slice(0, 3).forEach((q, i) => { cash[q] = round10(d.grand! * RULES.grand.split[i]); gain(s, q, cash[q], "grand"); });
+  // 并列的人把占到的几个名次的奖金加起来平分，不看座位先后
+  if (d.grand) o.forEach((q) => { const up = o.filter((z) => d.got[z] > d.got[q]).length, same = o.filter((z) => d.got[z] === d.got[q]).length, n = round10(d.grand! * RULES.grand.split.slice(up, up + same).reduce((a, b) => a + b, 0) / same); if (n > 0) { cash[q] = n; gain(s, q, n, "grand"); } });
   if (d.hero !== undefined) { if (o[0] === d.hero && !tie) { gain(s, d.hero, RULES.last.cash, "last"); s.players[d.hero].pt += RULES.last.pt; note = `P${d.hero} 绝境挑战成功，多拿 ${RULES.last.cash} 元和 ${RULES.last.pt} 点券`; } else note = `P${d.hero} 绝境挑战没成功`; }
   const [w, l] = o, W = s.players[w], L = s.players[l], k = d.stake; if (k && k.kind !== "prize") {
     if (tie) note = "平手，赌注退回";

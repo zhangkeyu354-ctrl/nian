@@ -178,6 +178,6 @@ const tug: Fn = async (a, c) => {
 };
 export const PLAY2: Partial<Record<MiniId, Fn>> = { coins, mole, balloon, dodge, pairs, needle, gun, shade, wire, gone, code, betray, minor, pass, kick, rps, sealed, chest, liar, curl, tug };
 export const show2: Partial<Record<MiniId, (v: number) => string>> = {
-  coins: (v) => `接到 ${v} 枚`, mole: (v) => `${v} 分`, balloon: (v) => `${v} 分`, dodge: (v) => `撑了 ${v} 秒`, pairs: (v) => `${(-v / 1000).toFixed(1)} 秒`, needle: (v) => `${v} 分`, gun: (v) => `${v} 分`, shade: (v) => `找到 ${v} 块`, wire: (v) => `拆了 ${v} 个`, gone: (v) => `${v} 分`, code: (v) => `记住 ${v} 位`,
+  coins: (v) => `接到 ${v} 枚`, mole: (v) => `${v} 分`, balloon: (v) => `${v} 分`, dodge: (v) => `撑了 ${v} 秒`, pairs: (v) => `${(-v / 1000).toFixed(2)} 秒`, needle: (v) => `${v} 分`, gun: (v) => `${v} 分`, shade: (v) => `找到 ${v} 块`, wire: (v) => `拆了 ${v} 个`, gone: (v) => `${v} 分`, code: (v) => `记住 ${v} 位`,
   betray: (v) => `${v} 分`, minor: (v) => `${v} 分`, pass: (v) => (v ? `${v} 分` : "炸了"), kick: (v) => `进 ${v} 球`, rps: (v) => `赢 ${v} 局`, sealed: (v) => `出 ${v} 点券`, chest: (v) => (v ? `${v} 分` : "被炸"), liar: (v) => `剩 ${Math.floor(v)} 颗`, curl: (v) => `离中心 ${-v}`, tug: (v) => (v > 0 ? `拉过来 ${v}` : v ? `被拉走 ${-v}` : "没动"),
 };

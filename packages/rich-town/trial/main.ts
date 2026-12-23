@@ -67,10 +67,10 @@ function drawPlayers() {
   $("bar").innerHTML = `<span>第 ${Math.min(s.round + 1, s.rounds)} 轮，共 ${s.rounds} 轮</span><button data-v="dest">目的地 <b>${TILES[s.dest].name}</b></button><button data-v="pool">奖金池 <b>${fm(s.pool)}</b></button>${s.mayor >= 0 ? `<span>市长 <b>${NM[s.mayor]}</b></span>` : ""}`; viewBar();
 }
 /** 右下角的镜头按钮：看全图、回到棋子、看这个人的资料。 */
-function viewBar() { const u = st?.user, w = u?.p; /* 手机上看全图时先收起按钮，回到棋子再放出来 */ $("app").classList.toggle("peek", !!u?.map && view.small && !picking && !s.over); $("view").innerHTML = !st ? "" : `${w !== undefined ? `<button data-v="info" class="lit">${NM[w]}的资料</button>` : ""}${u ? `<button data-v="back" class="lit">回到棋子</button>` : ""}${u?.map ? "" : `<button data-v="map">全图</button>`}`; }
+function viewBar() { const u = st?.user, w = u?.p; /* 手机上看全图时先收起按钮，回到棋子再放出来 */ $("app").classList.toggle("peek", !!u?.map && view.small && !picking && !s.over); $("view").innerHTML = !st ? "" : `${w !== undefined ? `<button data-v="info" class="lit">${NM[w]}的资料</button>` : ""}${u ? `<button data-v="back" class="lit">回到棋子</button>` : ""}<div class="two">${u?.map ? "" : `<button data-v="map">全图</button>`}<button data-v="log" class="logbtn">日志</button></div>`; }
 $("ps").onclick = (e) => { const p = (e.target as Element).closest("[data-p]")?.getAttribute("data-p"); if (!p) return; if (!st || picking || st.user?.p === +p || s.players[+p].out) playerInfo(+p); else { st.watch(+p); drawPlayers(); } };
 const poolTile = () => mapOf(s).tiles.find((t) => TILES[t].kind === "pool") ?? mapOf(s).start;
-for (const id of ["bar", "view"]) $(id).onclick = (e) => { const v = (e.target as Element).closest("[data-v]")?.getAttribute("data-v"); if (!v) return; if (!st) { if (v === "dest") tileInfo(s.dest); else if (v === "pool") tileInfo(poolTile()); return; } if (v === "map") { insets(true); st.overview(); } else if (v === "back") st.release(); else if (v === "info") playerInfo(st.user!.p!); else st.visit(v === "dest" ? s.dest : poolTile()); drawPlayers(); };
+for (const id of ["bar", "view"]) $(id).onclick = (e) => { const v = (e.target as Element).closest("[data-v]")?.getAttribute("data-v"); if (!v) return; if (v === "log") { showLog(); return; } if (!st) { if (v === "dest") tileInfo(s.dest); else if (v === "pool") tileInfo(poolTile()); return; } if (v === "map") { insets(true); st.overview(); } else if (v === "back") st.release(); else if (v === "info") playerInfo(st.user!.p!); else st.visit(v === "dest" ? s.dest : poolTile()); drawPlayers(); };
 let toastT = 0; function toast(t: string, ms = 1300) { const b = $("toast"); b.innerHTML = t; b.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove("on"), fast ? ms * 0.5 : ms) as unknown as number; }
 type Btn = [string, () => void, string?, boolean?];
 let acts: (() => void)[] = []; const B = ([t, f, c, off]: Btn) => { acts.push(f); return `<button class="${c ?? ""}" data-f="${acts.length - 1}" ${off ? "disabled" : ""}>${t}</button>`; };
@@ -85,7 +85,10 @@ function close() { $("dlg").classList.remove("on"); }
 /** 名单里的小头像 */
 const fc = (p: number) => (face[p] ? `<img class="fc" src="${face[p]}" alt="">` : "");
 const item = (t: string, sub: string, b: Btn[], cur = false) => `<div class="it ${cur ? "cur" : ""}"><div><b>${t}</b><small>${sub}</small></div>${b.map(B).join("")}</div>`;
-function draw() { acts = $("dlg").classList.contains("on") ? acts : []; drawPlayers(); drawMap(); if (st && !busy) st.sync(s); $("log").innerHTML = log.slice(-60).reverse().map((l) => `<div>${l}</div>`).join(""); if (!busy) { decide(); aim(); } fit(); }
+const logRows = () => log.slice(-60).reverse().map((l) => `<div>${l}</div>`).join("");
+/** 矮屏幕上日志不常驻，点“日志”看；开着的时候也跟着更新。 */
+function showLog() { dialog("日志", `<div class="sub">最新的在最上面</div><div class="logs">${logRows()}</div>`); }
+function draw() { acts = $("dlg").classList.contains("on") ? acts : []; drawPlayers(); drawMap(); if (st && !busy) st.sync(s); for (const e of document.querySelectorAll("#log,.logs")) e.innerHTML = logRows(); if (!busy) { decide(); aim(); } fit(); }
 /** 等人做决定的时候，镜头该看哪儿。 */
 function aim() { const d = s.pend; if (!st || !d || s.over) return; if (d !== seen && !picking) { seen = d; if (d.p === I) st.release(); if (d.p >= 0) { if (d.k === "fork" && d.p === I) st.fork(I, d.options); else { st.unmark(); if ((d.k === "buy" || d.k === "rent" || d.k === "build") && TILES[d.tile].price) st.look(d.tile); else if (d.k === "act") st.follow(d.p, d.p !== I ? 13.5 : 14.5); else if (d.k !== "fork") st.face(d.p); } } } }
 function fit() { insets(!!st?.user?.map); }
@@ -362,10 +365,17 @@ async function pump() {
 }
 function onTable(q: RichTable) { if (q.epoch !== epoch) return; tb = { t: q.table, at: performance.now() }; due = Date.now() + (room?.players[I]?.away ? LIMIT.idle : LIMIT.table); const l = tbWake; tbWake = []; l.forEach((f) => f()); }
 function endMini() { miniNo++; tb = { t: null, at: 0 }; dice.f = Math.random; const l = tbWake; tbWake = []; l.forEach((f) => f()); if (miniOn) { miniOn = false; brisk(false); close(); } }
+/** 刚比完的成绩。网断了一下、画面重摆时直接补交，不用重比。 */
+let scored: { key: string; v: number } | null = null;
+/** 交成绩：网不好就一直补交，直到收下或者这场结束。 */
+async function hand(v: number, live: () => boolean) {
+  for (let k = 0; live(); k++) { const e = await net!.mini(v); if (!e || !live()) return; if (/已经交过|无效|已经结束/.test(e)) { if (!k) toast(e); return; } if (!k) toast("网不太好，正在补交成绩"); await wait(1500); if (s.pend?.k !== "mini" || !waiting(s).includes(I)) return; }
+}
 /** 联机的小游戏：自己比的几款各玩各的再交成绩，直接交手的看着服务器那张桌子出招；没参加的先猜输赢，再看热闹。 */
 async function runNet(d: Mini) {
-  if (miniOn) return; miniOn = true; const no = ++miniNo, live = () => no === miniNo, M = MINIS.find((m) => m.id === d.game)!, play = d.who.includes(I), versus = isTable(d.game), { stake, intro } = brief(d), left = () => (tb.t?.wait ?? 0) - (performance.now() - tb.at); brisk(true); panel(M.name, M.text);
+  if (miniOn) return; miniOn = true; const no = ++miniNo, live = () => no === miniNo, key = `${epoch}:${d.seed}:${d.game}`, M = MINIS.find((m) => m.id === d.game)!, play = d.who.includes(I), versus = isTable(d.game), { stake, intro } = brief(d), left = () => (tb.t?.wait ?? 0) - (performance.now() - tb.at); brisk(true); panel(M.name, M.text);
   const going = versus && tb.t && !tb.t.wait;
+  if (play && !versus && scored?.key === key && waiting(s).includes(I)) { dialog(M.name, '<div class="sub">你的成绩已经交了，等其他人比完</div>', false); await hand(scored.v, live); return; }
   if (play && !going && waiting(s).includes(I)) {
     await new Promise<void>((ok) => { const t0 = performance.now(), tick = setInterval(() => { if (!live() || (versus ? tb.t && left() <= 0 : performance.now() - t0 > 9000)) { clearInterval(tick); ok(); } }, 100); dialog(intro[0], `${intro[1]}<div class="row">${versus ? '<span class="sub">大家到齐就开始</span>' : B(["开始", () => { net!.ack(rev, true); clearInterval(tick); ok(); }, "go"])}</div>`, false); });
   } else if (!play && I >= 0 && !me().out && waiting(s).includes(I)) {
@@ -379,7 +389,7 @@ async function runNet(d: Mini) {
   if (!M.mind) { a.innerHTML = shout("预备", "#fff", 56); snd("ready"); await wait(750); if (!live()) return; a.innerHTML = ""; }
   const foes = d.who.filter((p) => p !== I), bar = $("box").querySelector(".live") as HTMLElement, tell = setInterval(() => { if (!live() || !bar.isConnected) { clearInterval(tell); return; } bar.innerHTML = foes.map((p) => `<span style="white-space:nowrap;margin-right:10px">${fc(p)}${p in got() ? "<b>比完了</b>" : M.mind ? "还在选" : "还在比"}</span>`).join(""); }, 300);
   dice.f = seeded(d.seed + 7); const ctx: Ctx = { card: d.prize ? cardFace(d.prize) : "", foes: foes.map((p) => ({ p, name: NM[p] })), pt: me().pt, prize: d.prize ? `${CARD[d.prize].name}，${CARD[d.prize].text}` : "", out: {} }, v = d.game === "tomb" ? await tomb(a, d.seed, []) : await PLAY[d.game]!(a, ctx);
-  if (!live()) return; dice.f = Math.random; a.onclick = a.onpointerdown = null; a.innerHTML = `<div>${shout(M.mind ? "选好了" : "比完了", "#fff", 46)}<div style="font-size:19px;margin-top:6px">${M.mind ? "" : `${show[d.game](v)}<br>`}等其他人</div></div>`; const e = await net!.mini(v); if (e && live()) toast(e);
+  if (!live()) return; dice.f = Math.random; a.onclick = a.onpointerdown = null; a.innerHTML = `<div>${shout(M.mind ? "选好了" : "比完了", "#fff", 46)}<div style="font-size:19px;margin-top:6px">${M.mind ? "" : `${show[d.game](v)}<br>`}等其他人</div></div>`; scored = { key, v }; await hand(v, live);
 }
 
 /* ---------- 查看 ---------- */
