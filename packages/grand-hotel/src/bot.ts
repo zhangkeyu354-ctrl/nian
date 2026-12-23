@@ -7,7 +7,7 @@ import {
   colorAt, missing, occupied, orderSize, roomCells, roomCost, staff, tables, tile, total, vacant, waiting, type Move, type Rng, type State, type Todo,
 } from "./engine.ts";
 import { BOARDS, type Item } from "./cards.ts";
-import { DOVE, REHEARSALS } from "./boards.ts";
+import { REHEARSALS } from "./boards.ts";
 
 const noRng: Rng = max => Math.floor(Math.random() * max);
 function shuffled<T>(a: T[], rng: Rng) { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rng(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; }
@@ -15,11 +15,13 @@ function shuffled<T>(a: T[], rng: Rng) { const b = [...a]; for (let i = b.length
 function staffWorth(s: State, who: number, id: number) {
   const left = 8 - s.round, c = staff(id);
   if (c.when === "end") return 0;
-  if (c.when === "round") return left * ([4, 129, 122].includes(id) ? 2.4 : 1.8);
+  if (c.when === "round") return left * W.staff * ([4, 129, 122].includes(id) ? 1.3 : 1);
   if (c.when === "bell") return s.players[who].spent.includes(id) ? 0 : Math.min(7, left * 1.5);
   if (c.when === "perm") return left * ([15, 17, 16, 19, 24, 25].includes(id) ? 1.7 : 1.2);
   return 0;
 }
+/** 估分权重：用自我对局调出来的。 */
+export const W = { money: 0.55, food: 0.5, emp: 0.55, group: 0.8, ready: 1.3, floor: 0.75, guest: 6, fx: 3, seat: 0.35, miss: 0.5, goal: 0.35, pass: 0.4, staff: 1.8, stock: 0.9, sent: 3 };
 /** 局面估分：已得的分、终局会得的分，加上还没兑现的东西。 */
 export function evaluate(s: State, who: number): number {
   const p = s.players[who], left = 7 - s.round + (s.phase === "turn" ? (2 - p.dice.length) / 2 : 0), far = left / 7;
@@ -28,30 +30,34 @@ export function evaluate(s: State, who: number): number {
   for (const id of p.staff) v += staffWorth(s, who, id);
   v += Math.min(p.hand.length, 6) * 0.25 * far;
   // 钱和餐饮在中前期更值钱
-  v += Math.min(p.money, 12) * 0.55 * far + (p.money < 2 ? -2 * far : 0);
-  v += ITEMS.reduce((n, k) => n + Math.min(3, p.kitchen[k]), 0) * 0.5 * far;
+  v += Math.min(p.money, 12) * W.money * far + (p.money < 2 ? -2 * far : 0);
+  v += ITEMS.reduce((n, k) => n + Math.min(3, p.kitchen[k]), 0) * W.food * far;
   // 皇帝：看下一次计分会落在哪
   const k = s.round <= 3 ? 0 : s.round <= 5 ? 1 : 2, need = [3, 5, 7][k], gap = [3, 5, 7][k] - s.round, at = p.emperor;
   if (!(s.phase === "emperor" || s.phase === "review")) {
     const land = at - need, chance = Math.max(0, 1 - gap * 0.28);
-    v += Math.min(at, 13) * (0.55 + 0.35 * chance) + (land >= 3 ? 5 * chance : land <= 0 ? -5 * chance + land * 0.35 * chance : 0);
+    v += Math.min(at, 13) * (W.emp + 0.35 * chance) + (land >= 3 ? 5 * chance : land <= 0 ? -5 * chance + land * 0.35 * chance : 0);
   } else v += at * 0.6;
   // 房间
   const boards = BOARDS[p.board];
   for (const g of boards.groups) {
     const occ = g.filter(c => p.rooms[c] === 2).length, ready = g.filter(c => p.rooms[c] === 1).length;
-    if (occ < g.length) v += (occ * occ * 0.8 + ready * 0.4) * (left > 0.4 ? 1 : 0);
+    if (occ < g.length) v += (occ * occ * W.group + ready * 0.4) * (left > 0.4 ? 1 : 0);
   }
-  p.rooms.forEach((r, c) => { if (r === 1) v += left > 0 ? 1.3 + floorOf(c) * 0.75 : 0; });
+  p.rooms.forEach((r, c) => { if (r === 1) v += left > 0 ? W.ready + floorOf(c) * W.floor : 0; });
+  // 送走的客人腾出了桌子，比上齐了还坐着的更好
+  v += p.sent.length * (W.guest + W.sent * Math.min(1, left)) + p.rooms.filter(r => r === 2).length * W.ready * (left > 0 ? 1 : 0);
   // 坐着的客人：越接近上齐越值钱，没有对应房间要打折
-  for (const t of p.cafe) {
-    const g = guest(t.id), miss = total(missing(t)), size = g.order.length, room = checkinCells(p, t.id).length > 0 || (s.opts.m1 && !g.roomOnly && danceSeats(s, who).length > 0);
-    const worth = g.vp + 3.2 + g.fx.length * 2.2, time = left * 2 + 0.5;
-    v += miss / 1.8 > time ? -5 : worth * (0.35 + 0.6 * (size - miss) / size) * (room ? 1 : 0.75) - miss * 0.5 - (left <= 0 ? 5 : 0);
+  // 厨房里正好对得上的，只差花 1 克朗端过去
+  const stock = { ...p.kitchen }, seats = p.cafe.map(t => ({ t, m: missing(t) })).sort((x, y) => total(x.m) - total(y.m));
+  for (const { t, m } of seats) {
+    let short = 0; for (const k of ITEMS) { const use = Math.min(m[k], stock[k]); stock[k] -= use; short += m[k] - use; }
+    const g = guest(t.id), miss = short + (total(m) - short) * W.stock, size = g.order.length, room = checkinCells(p, t.id).length > 0 || (s.opts.m1 && !g.roomOnly && danceSeats(s, who).length > 0);
+    const worth = g.vp + W.guest + g.fx.length * W.fx, time = left * 2 + 0.5;
+    v += miss / 1.8 > time ? -5 : worth * (W.seat + (0.95 - W.seat) * (size - miss) / size) * (room ? 1 : 0.75) - miss * W.miss - (left <= 0 ? 5 : 0);
   }
   if (p.cafe.length >= tables(p) && left > 0) v -= 1;
   if (s.opts.m1) {
-    const n = Math.max(2, s.n);
     v += p.kitchen.H * 0.9 * Math.min(1, left);
     s.halls.forEach((h, i) => {
       const at = [3, 5, 7][i]; if (s.round > at || s.round === at && s.phase === "review") return;
@@ -60,10 +66,9 @@ export function evaluate(s: State, who: number): number {
       v += mine ? est : -5 * Math.max(0.3, 1 - (at - s.round) * 0.2);
     });
     if (p.rehearsal >= 0) p.rest.forEach((r, i) => { v += (REHEARSALS[p.rehearsal][i].length * 1.6) * (1 - r / (i + 1)); });
-    void n;
   }
   // 目标：完成就拿，快到了给一点
-  s.objectives.forEach((o, i) => { if (!p.goals.includes(i) && o.marks.length < 3) { if (goalMet(s, who, o.id)) v += [15, 10, 5][o.marks.length] * 0.9; else v += near(s, who, o.id) * [15, 10, 5][o.marks.length] * 0.35 * far; } });
+  s.objectives.forEach((o, i) => { if (!p.goals.includes(i) && o.marks.length < 3) { if (goalMet(s, who, o.id)) v += [15, 10, 5][o.marks.length] * 0.9; else v += near(s, who, o.id) * [15, 10, 5][o.marks.length] * W.goal * far; } });
   p.own.forEach(o => { if (!o.done) v += (goalMet(s, who, o.id) ? 0.9 : near(s, who, o.id) * 0.35 * far) * (s.round <= 3 ? 15 : s.round <= 5 ? 10 : 5); });
   return v;
 }
@@ -101,7 +106,6 @@ function dancing(s: State, who: number, disc: number) {
   const p = s.players[who], sections = p.rest.flatMap((r, i) => r ? [i] : []).sort((a, b) => p.rest[a] - p.rest[b]).slice(0, 2);
   return danceSeats(s, who, disc).flatMap(x => sections.map(section => ({ hall: x.hall, row: x.row, section })));
 }
-const NONE: Item[] = [];
 function choices(s: State, who: number, t: Todo): Move[] {
   const p = s.players[who], d = (x: object): Move => ({ type: "DO", id: t.id, ...x }) as Move, out: Move[] = [];
   if (!t.must) out.push({ type: "SKIP", id: t.id });
@@ -164,14 +168,18 @@ function extras(s: State, who: number): Move[] {
   if (p.entrance === "wray" && !T.wray) for (const id of p.wray) if (p.emperor >= { A: 1, B: 2, C: 3 }[tile(id).group]) out.push({ type: "WRAY", tile: id });
   return out;
 }
-const attempt = (s: State, who: number, m: Move, rng: Rng) => { const c = structuredClone(s); c.log = []; try { apply(c, who, m, rng); return c; } catch { return null; } };
+/** 局面是纯 JSON，手写复制比 structuredClone 快好几倍，电脑思考时服务器不会卡。 */
+function copy<T>(v: T): T {
+  if (Array.isArray(v)) { const a = new Array(v.length); for (let i = 0; i < v.length; i++) { const x = v[i]; a[i] = x !== null && typeof x === "object" ? copy(x) : x; } return a as T; }
+  const o: Record<string, unknown> = {}; for (const k in v) { const x = v[k]; o[k] = x !== null && typeof x === "object" ? copy(x) : x; } return o as T;
+}
+const attempt = (s: State, who: number, m: Move, rng: Rng) => { const c = copy(s); c.log = []; try { apply(c, who, m, rng); return c; } catch { return null; } };
 const mine = (s: State, who: number) => s.phase === "turn" && s.actor === who;
-interface Trial { state: State; score: number }
 /** 把待办按估分最高的选法做完。 */
-function resolve(s: State, who: number, rng: Rng, depth = 0): State {
+function resolve(s: State, who: number, rng: Rng): State {
   let cur = s;
   for (let guard = 0; guard < 24 && cur.players[who].todo.length && waiting(cur).includes(who); guard++) {
-    const m = pickTodo(cur, who, rng, depth); if (!m) break;
+    const m = pickTodo(cur, who, rng); if (!m) break;
     const next = attempt(cur, who, m, rng); if (!next) break; cur = next;
   }
   return cur;
@@ -182,14 +190,14 @@ function best(s: State, who: number, moves: Move[], rng: Rng, score: (c: State) 
   return top;
 }
 const ORDER = ["place", "bell", "dove", "pay", "fill", "one", "any", "dishes", "drinks", "split", "guest", "occ", "act", "room", "dance", "draw3", "hire", "money"];
-function pickTodo(s: State, who: number, rng: Rng, depth: number): Move | null {
+function pickTodo(s: State, who: number, rng: Rng): Move | null {
   const p = s.players[who], list = [...p.todo].filter(t => s.phase !== "rooms0" || t.must || !p.todo.some(x => x.must)).sort((a, b) => rank(a) - rank(b));
   function rank(t: Todo) { return (doable(s, who, t) ? 0 : 100) + ORDER.indexOf(t.kind); }
   for (const t of list) {
     const b = best(s, who, choices(s, who, t), rng, c => potential(c, who));
     if (b) return b.move;
   }
-  void depth; return null;
+  return null;
 }
 /** 还有待办没做时，大致算上它们的价值，免得电脑把奖励跳过。 */
 function potential(s: State, who: number) {
@@ -207,15 +215,14 @@ function finishTurn(s: State, who: number, rng: Rng) {
   return evaluate(cur, who);
 }
 
-export type Level = "easy" | "normal";
 /** 电脑的下一步。真局面不会被改。 */
-export function botMove(real: State, who: number, rng: Rng = noRng, level: Level = "normal"): Move | null {
+export function botMove(real: State, who: number, rng: Rng = noRng): Move | null {
   if (!waiting(real).includes(who)) return null;
   if (real.phase === "review") return { type: "READY" };
-  const s = structuredClone(real); s.log = []; s.guestDeck = shuffled(s.guestDeck, rng); s.staffDeck = shuffled(s.staffDeck, rng);
+  const s = copy(real); s.log = []; s.guestDeck = shuffled(s.guestDeck, rng); s.staffDeck = shuffled(s.staffDeck, rng);
   const p = s.players[who];
   if (s.phase === "draft") return { type: "DRAFT", card: [...s.packs[who]].sort((a, b) => worth(b) - worth(a))[0] };
-  if (p.todo.length) return pickTodo(s, who, rng, 0);
+  if (p.todo.length) return pickTodo(s, who, rng);
   if (s.phase === "auction") {
     const limit = 2 + Math.floor((who * 7 + s.entrances.length * 3) % 3);
     if (!s.auction) return { type: "BID", hotel: s.entrances[rng(s.entrances.length)], bid: 0 };
@@ -235,16 +242,14 @@ export function botMove(real: State, who: number, rng: Rng = noRng, level: Level
   for (const v of [1, 2, 3, 4, 5, 6]) for (const color of [null, 0, 1, 2]) {
     if (!s.dice.some(d => d.v === v && (d.c ?? null) === color)) continue;
     const q = dieQuote(s, who, v, color); if (q.cost > p.money && canTakeAny(s, who)) continue;
-    if (level === "easy" && color != null) continue;
-    for (const as of v === 6 ? [1, 2, 3, 4, 5] : [v]) { add({ type: "DIE", v, color, as }); if (level !== "easy" && p.money > q.cost && as !== 3) add({ type: "DIE", v, color, as, boost: true }); }
+    for (const as of v === 6 ? [1, 2, 3, 4, 5] : [v]) { add({ type: "DIE", v, color, as }); if (p.money > q.cost && as !== 3) add({ type: "DIE", v, color, as, boost: true }); }
   }
   if (canKey(s, who)) for (const as of [1, 2, 4]) add({ type: "KEY", item: wish(s, who, 1, FOOD)[0], as }, s, 1);
   trials.sort((a, b) => b.score - a.score);
-  const top: Trial | null = null; void top; void NONE;
   if (!trials.length) return canPass(s, who) ? { type: "PASS" } : null;
   // 收益太低就过，等重掷（骰子还多时才值得）
-  if (canPass(s, who) && level !== "easy" && trials[0].score < now + 1.2 && s.dice.length > 3) return { type: "PASS" };
-  return trials[level === "easy" ? Math.min(trials.length - 1, rng(3)) : 0].move;
+  if (canPass(s, who) && trials[0].score < now + W.pass && s.dice.length > 3) return { type: "PASS" };
+  return trials[0].move;
 }
 const worth = (id: number) => { const c = staff(id); return (c.when === "round" ? 4 : c.when === "perm" ? 3 : c.when === "end" ? 2 : 1) - c.cost * 0.3; };
 
@@ -260,4 +265,3 @@ export function safeMove(s: State, who: number, rng: Rng = noRng): Move | null {
   else { list.push({ type: "END" }); for (const d of s.dice) for (const as of d.v === 6 ? [1, 2, 3, 4, 5] : [d.v]) list.push({ type: "DIE", v: d.v, color: d.c ?? null, as }); list.push({ type: "PASS" }); }
   return list.find(m => attempt(s, who, m, rng)) ?? null;
 }
-void DOVE;
