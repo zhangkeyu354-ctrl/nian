@@ -32,14 +32,23 @@ export class AgTable {
     if (!this.waiting().includes(seat)) throw Error("还没轮到你");
     const r = play(this.core, seat, step); this.last = r.ok ? r : this.core.getState();
     if (!r.ok) throw Error(r.error ?? "这一步走不了");
-    return r;
+    if (step.t !== "undo") this.breeze();
+    return this.last;
+  }
+  /** 只剩「跳过」可选的提问，替玩家点掉。 */
+  private breeze() {
+    for (let n = 0; n < 12; n++) {
+      const i = this.last.interaction, q = i.request, one = q?.options?.length === 1 ? q.options[0] : null;
+      if (i.stateId !== "wait" || q?.kind !== "choice" || q.water || q.team || !one || one.disabled || !/^(__skip__|skip)$/.test(one.value)) return;
+      const r = play(this.core, i.playerIndex ?? this.core.state.currentPlayerIndex, { t: "choice", value: one.value }); if (!r.ok) return; this.last = r;
+    }
   }
   /** 电脑先想一会儿；一次最多占 ms 毫秒，返回想好了没有。 */
   ponder(seat: number, ms: number) { return ponder(this.core, seat, ms); }
   /** quick：不想，凭经验走一步。 */
   auto(seat: number, quick = false) {
     const s = this.core.state, key = s.round + "/" + s.currentPlayerIndex; if (key !== this.turn) { this.turn = key; this.tried.clear(); }
-    const done = botStep(this.core, seat, this.tried, quick) ?? (this.tried.clear(), botStep(this.core, seat, this.tried, true)); if (done) this.last = done.response;
+    const done = botStep(this.core, seat, this.tried, quick) ?? (this.tried.clear(), botStep(this.core, seat, this.tried, true)); if (done) { this.last = done.response; if (done.step.t !== "undo") this.breeze(); }
     return done?.step ?? null;
   }
   /** 围栏还没定下来时先报价。 */
@@ -61,7 +70,7 @@ export class AgTable {
       capacities: r.pastureCapacities ?? {},
       draft: real.phase === "draft" && real.draft && me ? draftSeatProgress(real.draft, me.id) : null,
       parents: real.phase === "parent-selection" && me && mine ? real.parentSelection?.candidates[me.id] ?? null : null,
-      season: s.throughTheSeasons ?? null, moor: s.farmersOfTheMoor ?? null, team: real.enableTeamPlay === true, water: real.water ?? null,
+      season: s.throughTheSeasons ?? null, moor: s.farmersOfTheMoor ?? null, team: real.enableTeamPlay === true, bare: real.withoutHands === true, water: real.water ?? null,
       undo: mine && can.includes("undoStep"), undoAll: mine && can.includes("undoAction"),
     };
   }

@@ -50,7 +50,7 @@ function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   </section></Shell>;
 }
 
-type Toggle = "parents" | "seasons" | "moor" | "balance" | "draftParents" | "choose7" | "snake" | "team";
+type Toggle = "parents" | "seasons" | "moor" | "balance" | "draftParents" | "choose7" | "snake" | "team" | "water";
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: AgSnapshot; me: number; host: boolean; party: boolean; net: AgNet; go: Act; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), n = snap.players.length, set = snap.settings, alone = n === 1, away = snap.players.find(p => !p.online);
   const change = (settings: Partial<AgSettings>) => { cue("tap"); void go({ t: "SETTINGS", settings }); }, team = set.team && n === 4, why = !n ? "先坐下" : set.team && n !== 4 ? "组队要正好 4 个人" : away ? `等${away.name}回来` : "";
@@ -70,6 +70,7 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: AgSnapshot; me:
         {alone ? line("choose7", "自己挑起手牌", "多发一些，留下 7 张职业和 7 张小改良") : <label className="ag-first-pick">起手牌<select value={set.draft} disabled={!host || busy} onChange={e => change({ draft: Number(e.target.value) as 0 })}><option value={0}>直接发 7 张</option>{[7, 8, 9, 10].map(x => <option key={x} value={x}>轮抽，每包 {x} 张</option>)}</select></label>}</>}
       <h2>加点变化</h2>
       {n > 1 && line("team", "两人一队", n === 4 ? "队友能替对方盖房围栏。每一项按两人里低的那个算分" : "正好 4 个人时才能开局")}{team && <button type="button" className="ag-btn" disabled={!host || busy} data-testid="ag-swap" onClick={() => change({ mate: (set.mate % 3 + 1) as 1 })}>换一种分队</button>}
+      {line("water", "灌溉", "挖水渠、种果树、酿苹果酒、建磨坊。只能不发手牌玩，也不和别的扩展混用")}
       {line("moor", "沼泽农夫", "农场里有林地和沼泽，冬天要烧燃料取暖，还能养马")}{set.moor && line("balance", "沼泽平衡规则", "调整开局和强弱牌", true)}
       {line("parents", "父母", "每家有一位父亲和一位母亲，开局能力不同")}{set.parents && !alone && line("draftParents", "从几对父母里选", "不开就随机发", true)}
       {line("seasons", "四季", "每一轮换一个季节，多一格当季行动")}

@@ -1,5 +1,5 @@
 /** 现场合成的音效：木头、谷袋、泥土、牲口棚。没有音频文件。 */
-export type Cue = "tap" | "pick" | "place" | "wood" | "grain" | "food" | "animal" | "plow" | "fence" | "build" | "card" | "coin" | "turn" | "round" | "harvest" | "baby" | "bad" | "cheer" | "undo";
+export type Cue = "tap" | "pick" | "place" | "wood" | "grain" | "food" | "animal" | "plow" | "fence" | "build" | "card" | "coin" | "turn" | "round" | "harvest" | "baby" | "bad" | "cheer" | "undo" | "water";
 const KEY = "ag-muted";
 let ctx: AudioContext | null = null, out: GainNode | null = null, muted = (() => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } })();
 export const isMuted = () => muted;
@@ -37,6 +37,7 @@ export function cue(k: Cue, ms = 0, n = 0) {
     else if (k === "harvest") [523, 659, 784, 1047, 880, 1047].forEach((f, i) => tone(f, t + i * .11, .38, .028, "triangle"));
     else if (k === "baby") [784, 988, 1175].forEach((f, i) => tone(f, t + i * .08, .28, .026));
     else if (k === "cheer") { for (let i = 0; i < 24; i++) noise(t + Math.random() * 1.4, .04, .06, 1100 + Math.random() * 1500, 1.5); [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * .12, .8, .024, "triangle")); }
+    else if (k === "water") { noise(t, .3, .16, 900 * up, .7); for (let i = 0; i < 3; i++) tone(480 + i * 130, t + .05 + i * .07, .09, .03, "sine", 820 + i * 160); }
     else if (k === "undo") tone(620, t, .12, .025, "triangle", 440);
     else tone(230, t, .18, .045, "triangle", 160);
   } catch { /* 浏览器不让出声就算了 */ }

@@ -6,7 +6,7 @@ import { TEAM, tint } from "./parts.tsx";
 import { teamScore } from "../../../../packages/agricola/src/team.ts";
 import { cardName, metaOf } from "./words.ts";
 
-const ROWS: [string, string][] = [["fields", "田地"], ["pastures", "牧场"], ["grains", "谷物"], ["vegetables", "蔬菜"], ["sheeps", "羊"], ["boars", "野猪"], ["cattles", "牛"], ["horses", "马"], ["empty", "空地"], ["stables", "围起来的畜栏"], ["clayRooms", "砖屋"], ["stoneRooms", "石屋"], ["farmers", "家人"], ["cards", "牌面分"], ["parentCards", "父母"], ["cardBonusVp", "牌的加分"], ["beggings", "乞讨牌"]];
+const ROWS: [string, string][] = [["fields", "田地"], ["pastures", "牧场"], ["grains", "谷物"], ["vegetables", "蔬菜"], ["sheeps", "羊"], ["boars", "野猪"], ["cattles", "牛"], ["horses", "马"], ["empty", "空地"], ["stables", "围起来的畜栏"], ["clayRooms", "砖屋"], ["stoneRooms", "石屋"], ["farmers", "家人"], ["canals", "水渠"], ["trees", "果树"], ["fruits", "水果"], ["mills", "磨坊"], ["cards", "牌面分"], ["parentCards", "父母"], ["cardBonusVp", "牌的加分"], ["beggings", "乞讨牌"]];
 export function Final({ snap, me, host, party, act, busy }: { snap: AgSnapshot; me: number; host: boolean; party: boolean; act: Act; busy: boolean }) {
   const v = snap.view!, scores = v.scores ?? [], of = v.players.map(p => scores.find(s => s.playerId === p.id)), best = Math.max(...of.map(s => s?.total ?? -99)), [look, setLook] = useState(Math.max(0, me)), alone = v.players.length === 1;
   const spare = (i: number) => { const r = v.players[i].resources; return r.wood + r.clay + r.reed + r.stone; }, tied = v.players.map((_, i) => i).filter(i => of[i]?.total === best), most = Math.max(...tied.map(spare)), win = tied.filter(i => spare(i) === most);

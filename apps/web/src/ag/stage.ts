@@ -13,7 +13,7 @@ export interface Banner { id: number; kind: "round" | "harvest" | "card" | "baby
 type Spot = { left: number; top: number; width: number; height: number };
 const at = (n: Element | null | undefined): Spot | null => { const r = n?.getBoundingClientRect(); return r && r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null; };
 const mid = (r: Spot) => [r.left + r.width / 2, r.top + r.height / 2] as const;
-const SOUND: Record<string, Cue> = { wood: "wood", clay: "wood", reed: "grain", stone: "wood", grain: "grain", vegetable: "grain", food: "food", sheep: "animal", boar: "animal", cattle: "animal", horse: "animal", fuel: "wood" };
+const SOUND: Record<string, Cue> = { wood: "wood", clay: "wood", reed: "grain", stone: "wood", grain: "grain", vegetable: "grain", food: "food", sheep: "animal", boar: "animal", cattle: "animal", horse: "animal", fuel: "wood", fruit: "grain", cider: "food" };
 
 class Rig {
   readonly layer: HTMLElement; private off: Spot;
@@ -73,6 +73,13 @@ function perform(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number
     if (p.houseType !== was.houseType) p.roomTiles.forEach((t, n) => { S.pop(tile(t), clock + n * 90); dust(tile(t), ["#c9a36a", "#b5b0a4"], clock + n * 90); });
     fences.forEach((f, n) => { S.pop(farm?.querySelector(`[data-edge="${f.edge}"]`), clock + n * 45); if (n < 8) cue("fence", (clock + n * 45) * k, n); });
     for (const f of p.fields) { const o = was.fields.find(x => pos(x) === pos(f)), n = f.stacks.reduce((s, x) => s + x.remaining, 0), m = o?.stacks.reduce((s, x) => s + x.remaining, 0) ?? 0; if (n > m) { S.pop(tile(f)?.querySelector(".ag-crop"), clock); cue("grain", clock * k); } else if (n < m) S.squash(tile(f), clock); }
+    if (p.water && was.water) {
+      const old = was.water, now = p.water, spot = (k: string) => farm?.querySelector(`[data-tile="${k}"]`);
+      now.canals.filter(e => !old.canals.includes(e)).forEach((e, n) => { const at = clock + n * 110; S.pop(farm?.querySelector(`i[data-canal="${e}"]`), at, [{ opacity: 0, clipPath: "inset(0 50%)" }, { opacity: 1, clipPath: "inset(0)" }], 360); cue("water", at * k, n); });
+      for (const [x, n] of Object.entries(now.trees)) if (n > (old.trees[x] ?? 0)) { S.pop(spot(x)?.querySelector(".ag-tree"), clock, [{ transform: `scale(${old.trees[x] ? .72 : .1})` }, { transform: "scale(1.14)", offset: .6 }, { transform: "none" }], 420); cue("grain", clock * k); }
+      for (const x of Object.keys(old.trees)) if (!now.trees[x]) { dust(spot(x), ["#3f7d24", "#8a5a37"], clock); cue("wood", clock * k); }
+      for (const [x, m] of Object.entries(now.mills)) { const had = old.mills[x]; if (!had) { S.pop(spot(x)?.querySelector(".ag-mill"), clock); dust(spot(x), ["#c9a36a", "#7db7d8"], clock + 150); cue("build", clock * k); } else if (Object.keys(m.goods).length && !Object.keys(had.goods).length) { S.pop(spot(x)?.querySelector(".ag-mill > span"), clock + 200); if (mine) cue("coin", (clock + 200) * k); } }
+    }
     const kids = (x: typeof p) => x.workers.filter(w => w.isActive || w.isNewborn).length; if (kids(p) > kids(was)) { cue("baby", clock * k); const who = mine ? "你家" : p.name + "家"; say({ kind: "baby", title: who + "添了一口人", text: `现在 ${kids(p)} 口人`, color: COLORS[p.color] }, clock, 1300); }
   });
   let hold = placed.length ? clock + 260 : 200; if (gains.some(g => g.length)) hold += 240;
@@ -85,7 +92,7 @@ function perform(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number
   } else if (lines.some(l => l.key === "log.harvestPhaseReap" || l.key === "log.harvest")) { cue("harvest"); say({ kind: "harvest", title: "收获", text: "收庄稼，喂饱一家人，牲口生崽" }, 0, 1400); hold = Math.max(hold, 1400); const f = at(S.one(".ag-farm")); if (f) bits.burst("petal", ...mid(f), { count: 26, colors: ["#e3b23c", "#cf9a2a", "#f0d27a"], width: f.width, speed: 150, size: 7, life: 1200 }); }
   return hold;
 }
-const NAME: Record<string, string> = { wood: "木材", clay: "黏土", reed: "芦苇", stone: "石料", food: "食物", grain: "谷物", vegetable: "蔬菜", sheep: "羊", boar: "野猪", cattle: "牛", horse: "马", fuel: "燃料" };
+const NAME: Record<string, string> = { wood: "木材", clay: "黏土", reed: "芦苇", stone: "石料", food: "食物", grain: "谷物", vegetable: "蔬菜", sheep: "羊", boar: "野猪", cattle: "牛", horse: "马", fuel: "燃料", fruit: "水果", cider: "苹果酒" };
 
 /** 服务器一次可能推来好几步。这里排好队，一步演完再换下一步；落后多了自动加快。 */
 export function useStaged(live: AgSnapshot | null, root: RefObject<HTMLElement | null>) {

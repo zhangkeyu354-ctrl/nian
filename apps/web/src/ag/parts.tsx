@@ -12,7 +12,7 @@ export const tint = (color: string | undefined) => ({ "--seat": COLORS[color ?? 
 export const Bit = ({ k, size = 22 }: { k: string; size?: number }) => <i className="ag-bit" data-bit={k} style={{ width: size, height: size }} aria-hidden="true"/>;
 /** 染成玩家颜色的木人、畜栏、围栏。 */
 export const Piece = ({ k, color, size = 24, baby }: { k: "farmer" | "stable"; color?: string; size?: number; baby?: boolean }) => <i className="ag-piece" data-piece={k} data-baby={baby || undefined} style={{ ...tint(color), width: size, height: size * 1.16 }} aria-hidden="true"/>;
-export const GOODS = ["food", "wood", "clay", "reed", "stone", "grain", "vegetable", "sheep", "boar", "cattle", "horse", "fuel", "begging"] as const;
+export const GOODS = ["food", "wood", "clay", "reed", "stone", "grain", "vegetable", "sheep", "boar", "cattle", "horse", "fuel", "fruit", "cider", "begging"] as const;
 /** 一排货物。amount 大于 many 时写数字，不然一个个画。 */
 export function Pile({ of, size = 20, many = 0 }: { of: Amounts; size?: number; many?: number }) {
   const list = GOODS.filter(k => of[k]); if (!list.length) return null;
@@ -29,7 +29,9 @@ export function Sheet({ title, close, children, wide, note }: { title: string; c
 }
 
 const MAJOR: Record<string, number> = { Fireplace1: 0, Fireplace2: 1, Fireplace3: 1, CookingHearth1: 2, CookingHearth2: 3, CookingHearth3: 3, ClayOven: 4, ClayOven2: 4, StoneOven: 5, StoneOven2: 5, Joinery: 6, Joinery2: 6, Pottery: 7, Pottery2: 7, Basket: 8, Basket2: 8, Well: 9, Well2: 9 };
-export const art = (c: CardMeta) => c.deck === "major" ? c.number > 100 ? `mj-M${String(c.number - 100).padStart(3, "0")}` : "major-" + (MAJOR[c.id.slice(6)] ?? 0) : c.deck + String(c.number).padStart(3, "0");
+/** 两张灌溉大改良没有清楚的原图，借用旧牌里的蒸馏器和酒桶。 */
+const LEND: Record<string, string> = { Major_Water_FoodPress: "C059", Major_Water_FermentationVat: "A062" };
+export const art = (c: CardMeta) => LEND[c.id] ?? (c.id.startsWith("Major_Mill_") ? "water-" + c.id.slice(6) : c.deck === "major" ? c.number > 100 ? `mj-M${String(c.number - 100).padStart(3, "0")}` : "major-" + (MAJOR[c.id.slice(6)] ?? 0) : c.deck + String(c.number).padStart(3, "0"));
 const kindOf = (c: CardMeta) => c.type === "playerAction" ? c.playerActionCardType ?? "minor" : c.type ?? "minor";
 export const KIND = { occupation: "职业", minor: "小改良", major: "主要改良" } as const;
 /** 牌价可能是一份材料，也可能是「材料，或者交回一张旧牌」，还可能几种价任选。 */

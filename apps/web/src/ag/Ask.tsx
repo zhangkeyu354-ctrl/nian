@@ -3,7 +3,8 @@ import type { Animal, Goods as Amounts, Interaction, Option, PlayerState, Tile, 
 import type { AgAction, AgSnapshot } from "../../../../packages/agricola/src/protocol.ts";
 import { fill, room, tradeKey } from "../../../../packages/agricola/src/feed.ts";
 import { marketFee } from "../../../../packages/agricola/src/team.ts";
-import { key, ring, tileOf, type Mark } from "./Farm.tsx";
+import { keep, reach, roots, wet } from "../../../../packages/agricola/src/water.ts";
+import { key, ring, tileOf, type Dig, type Mark } from "./Farm.tsx";
 import type { AgNet, Price } from "./net.ts";
 import { Bit, Card, GOODS, ParentCard, Pile } from "./parts.tsx";
 import { cue } from "./sfx.ts";
@@ -35,7 +36,7 @@ const Row = ({ children }: { children: ReactNode }) => <div className="ag-row">{
 /** 选项背后有没有一张可以整张画出来的牌。 */
 const cardOf = (o: Option) => metaOf(o.value) ? o.value : (o.improvementPurchase as { cardId?: string } | undefined)?.cardId ?? (/^(occupations|minorImprovements|majorImprovements|cards)\.[^.]+\.name$/.test(o.labelKey) ? cardIdIn(o.labelKey) : undefined);
 
-export interface Asked { marks: Map<string, Mark>; onTile?: (k: string) => void; edges?: Set<string>; chosen?: Set<string>; onEdge?: (e: string) => void; zones?: Map<string, string>; panel: ReactNode; farm?: boolean; /** 要在谁家的农场上点；不写就是自己家 */ owner?: string }
+export interface Asked { marks: Map<string, Mark>; onTile?: (k: string) => void; edges?: Set<string>; chosen?: Set<string>; onEdge?: (e: string) => void; dig?: Dig; zones?: Map<string, string>; panel: ReactNode; farm?: boolean; /** 要在谁家的农场上点；不写就是自己家 */ owner?: string }
 type Props = { snap: AgSnapshot; me: PlayerState; seat: number; i: Interaction; act: Act; busy: boolean; net: AgNet; look: (id: string) => void };
 
 /** 一次提问要在农场上点什么、下面的面板画什么。换一个问题就从头来（外面用 requestKey 当 key 重置）。 */
@@ -92,6 +93,21 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
     const groups = sel.validPositionGroups?.map(g => g.map(key).sort().join()), fits = !groups || groups.includes([...d.tiles].sort().join());
     if (sel.selectableCards) return { marks: none, panel: wrap(<><Hand ids={sel.selectableCards} on={d.set} pick={c => put({ set: d.set.includes(c) ? d.set.filter(x => x !== c) : most === 1 ? [c] : d.set.length < most ? [...d.set, c] : d.set })} look={look}/><Row>{rest}<Go disabled={busy || !ok} onClick={() => commit({ cardIds: d.set })}>选好了 {n}/{most}</Go></Row></>) };
     return { farm: true, marks: new Map((sel.selectablePositions ?? []).map(t => [key(t), { on: d.tiles.includes(key(t)) }])), onTile: k => toggle(k, most), panel: wrap(<Row>{rest}<Go disabled={busy || !ok || !fits} onClick={() => commit({ positions: d.tiles.map(tileOf) })}>{n ? `选这 ${n} 格` : least ? "选好了" : "不选"}</Go></Row>, src ? <Rich text={maybe(`cardFaces.${src}.description`)}/> : null) };
+  }
+  if (q.water && me.water) {
+    const w = q.water, farm = me.water, skip = options.some(o => o.value === "skip") && <button type="button" className="ag-btn" disabled={busy} onClick={() => choose("skip")}>{w.kind === "cut" ? "算了" : "不挖"}</button>;
+    if (w.kind === "canal") {
+      const picks = d.tiles, n = picks.length, can = n < w.max ? reach([...farm.canals, ...picks], w.edges).filter(e => !picks.includes(e)) : [];
+      return { farm: true, marks: none, dig: { can, picks, on: e => put({ tiles: picks.includes(e) ? keep(farm.canals, picks.filter(x => x !== e)) : [...picks, e] }) },
+        panel: wrap(<Row>{skip}<Go disabled={busy || n < Math.max(1, w.min)} onClick={() => choose("confirm", { edges: picks })}>{n ? `挖 ${n} 段` : "挖水渠"}</Go></Row>, w.free ? "免费挖 1 段，要接着河或已有的水渠" : <>点格子之间的线，要接着河或已有的水渠。最多 {w.max} 段，{n ? `花 ${n} 木材` : "每段 1 木材"}</>, w.free ? "挖 1 段水渠" : "挖水渠") };
+    }
+    if (w.kind === "mill") return { farm: true, marks: new Map(w.tiles.map(t => [key(t), { on: d.tiles.includes(key(t)), label: Math.min(4, wet(farm.canals, [t])) + " 级" }])), onTile: k => put({ tiles: [k] }), panel: wrap(<Row><Go disabled={busy || !d.tiles.length} onClick={() => choose("confirm", { tile: tileOf(d.tiles[0]) })}>放在这里</Go></Row>, "挨着几条水就是几级，级数越高奖励越多。以后再挖水渠也能升级", `「${cardName(w.id)}」放在哪里`) };
+    if (w.kind === "cut") return { farm: true, marks: new Map(Object.keys(w.trees).map(k => [k, { on: d.tiles.includes(k) }])), onTile: k => put({ tiles: [k] }), panel: wrap(<Row>{skip}<Go disabled={busy || !d.tiles.length} onClick={() => choose("confirm", { tile: tileOf(d.tiles[0]) })}>{d.tiles.length ? `砍倒，拿 ${w.trees[d.tiles[0]]} 木材` : "砍倒"}</Go></Row>, "树是几级就得几木材，整棵一起砍", "砍哪棵果树") };
+    const brew = d.pick ? +d.pick : 0, n = d.tiles.length, spots = d.tiles.map(tileOf), left = w.fruit - n - brew;
+    // 拿掉一棵以后，接不上的跟着拿掉
+    const settle = (list: string[]) => { const out: string[] = []; for (let rest = list; ;) { const k = rest.find(x => roots(farm.trees, out.map(tileOf), tileOf(x))); if (!k) return out; out.push(k); rest = rest.filter(x => x !== k); } };
+    return { farm: true, marks: new Map(w.tiles.filter(t => d.tiles.includes(key(t)) || left > 0 && roots(farm.trees, spots, t)).map(t => [key(t), { on: d.tiles.includes(key(t)), ...(wet(farm.canals, [t]) ? { label: "水 " + wet(farm.canals, [t]) } : {}) }])), onTile: k => put({ tiles: d.tiles.includes(k) ? settle(d.tiles.filter(x => x !== k)) : [...d.tiles, k] }),
+      panel: wrap(<>{w.cider && <ul className="ag-trades"><li><span><Bit k="fruit"/><i aria-label="换">→</i><Bit k="cider"/>酿苹果酒</span><Stepper n={brew} max={brew + left} set={x => put({ pick: String(x) })} label="瓶"/></li></ul>}<Row><Go disabled={busy || !n && !brew} onClick={() => choose("confirm", { trees: spots, cider: brew })}>{[n ? `种 ${n} 棵` : "", brew ? `酿 ${brew} 瓶` : ""].filter(Boolean).join("，") || "种果树"}</Go></Row></>, <>点空地种树，新树要挨着旧树。挨着水才会长。还剩 {left} 水果</>, "用水果做什么") };
   }
   if (q.team) return { marks: none, panel: wrap(<Market key={id} mine={q.team.mine} theirs={q.team.theirs} name={snap.view!.players.find(p => p.id === q.team!.playerId)?.name ?? "队友"} busy={busy} send={x => choose("confirm", x)}/>) };
   switch (q.kind) {

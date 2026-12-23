@@ -15,6 +15,8 @@ const RESOURCE_TAGS: Readonly<Record<string, string>> = {
   PIG: 'boar',
   CATTLE: 'cattle',
   HORSE: 'horse',
+  FRUIT: 'fruit',
+  CIDER: 'cider',
   FUEL: 'fuel',
   STABLE: 'barn',
   BEGGING: 'begging',

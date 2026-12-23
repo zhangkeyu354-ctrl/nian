@@ -37,6 +37,8 @@ export interface AgView {
   capacities: Record<string, Record<string, number>>;
   draft: DraftProgress | null; parents: { mother: string[]; father: string[] } | null;
   season: unknown; moor: unknown;
+  /** 不发手牌 */
+  bare: boolean;
   /** 灌溉：抽到的 4 座磨坊 */
   water: NonNullable<GameState["water"]> | null;
   /** 两人一队：对坐的是队友 */

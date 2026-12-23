@@ -1,5 +1,5 @@
 // 农场主浏览器验收：先 npm run build 再运行。两部手机，只用界面点击，电脑不代打。
-//   AG_ONLY=normal / party / solo；AG_SET=family（不发手牌）/ team（两人一队，另外两位是电脑）/ full / all（沼泽、父母、四季全开）/ draft；AG_SIZE=390x844；AG_OUT 截图目录；AG_LIMIT 秒数上限。
+//   AG_ONLY=normal / party / solo；AG_SET=family（不发手牌）/ water（灌溉）/ team（两人一队，另外两位是电脑）/ full / all（沼泽、父母、四季全开）/ draft；AG_SIZE=390x844；AG_OUT 截图目录；AG_LIMIT 秒数上限。
 // 每一步检查：不横向溢出、面板按钮在屏幕里、字不小于 12px、控制台零报错。
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync } from "node:fs";
@@ -10,7 +10,7 @@ import { chromium, type Page } from "playwright";
 const PORT = Number(process.env.AG_PORT ?? 3900 + Math.floor(Math.random() * 500)), base = `http://127.0.0.1:${PORT}`, only = process.env.AG_ONLY ?? "normal", set = process.env.AG_SET ?? "family";
 const [width, height] = (process.env.AG_SIZE ?? "390x844").split("x").map(Number), out = process.env.AG_OUT ?? "/tmp/ag-shots", until = Date.now() + Number(process.env.AG_LIMIT ?? 540) * 1000;
 mkdirSync(out, { recursive: true });
-let seed = Number(process.env.AG_SEED ?? 7); const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+let seed = Number(process.env.AG_SEED ?? 7); const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const data = mkdtempSync(join(tmpdir(), "ag-verify-")), env: Record<string, string> = { ...(process.env as Record<string, string>), PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1" };
 for (const k of ["AG", "DBD", "PARTY"]) env[k + "_DATA_DIR"] = join(data, k.toLowerCase());
 const log = openSync(join(data, "server.log"), "w"), server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env, stdio: ["ignore", log, log] });
@@ -36,26 +36,31 @@ async function check(p: Page, where: string) {
   })) layout.add(where + "：" + b);
 }
 /** 挑一个能点的点下去。先处理面板，再派人。 */
+const stuck = new Map<Page, number>();
 async function step(p: Page): Promise<string> {
-  return p.evaluate(dice => {
+  // 乱点一直圈不出能付得起的牧场时，像真人那样点撤销重来
+  if ((stuck.get(p) ?? 0) > 60) { stuck.set(p, 0); const undo = p.locator("[data-testid=ag-undo]:enabled"); if (await undo.count()) { await undo.click(); return "撤销重来"; } }
+  const did = await p.evaluate(dice => {
     let k = 0; const rnd = () => dice[k++ % dice.length], q = (s: string) => [...document.querySelectorAll<HTMLButtonElement>(s)].filter(b => !b.disabled && b.offsetParent), pick = <T,>(x: T[]) => x[Math.floor(rnd() * x.length)];
     const go = document.querySelector<HTMLButtonElement>("[data-testid=ag-go]"), ask = document.querySelector<HTMLElement>("[data-testid=ag-ask],[data-testid=ag-draft],[data-testid=ag-parents]"), title = ask?.querySelector("h2")?.textContent ?? "";
     if (document.querySelector("[data-testid=ag-final]")) return "完";
     if (ask) {
       if (go && !go.disabled && rnd() < .8) { go.click(); return title + " → " + go.textContent; }
-      const tiles = q(".ag-tile[data-mark=ask]"), cards = q(".ag-hand .ag-card:not([data-off]):not([data-picked]),.ag-parent:not([data-picked])"), options = q(".ag-ask .ag-option,.ag-ask .ag-market .ag-step button,.ag-ask .ag-seg button[aria-pressed=false]"), rest = q(".ag-ask .ag-btn").filter(b => b !== go);
-      const all = [...tiles, ...cards, ...options]; if (all.length && (rnd() < .92 || !rest.length)) { const b = pick(all); b.click(); return title + " · " + (b.dataset.tile ?? b.dataset.card ?? b.textContent)!.slice(0, 24); }
+      const tiles = q(".ag-tile[data-mark=ask],button.ag-canal[data-state=can]"), cards = q(".ag-hand .ag-card:not([data-off]):not([data-picked]),.ag-parent:not([data-picked])"), options = q(".ag-ask .ag-option,.ag-ask .ag-market .ag-step button,.ag-ask .ag-seg button[aria-pressed=false]"), rest = q(".ag-ask .ag-btn").filter(b => b !== go);
+      const all = [...tiles, ...cards, ...options]; if (all.length && (rnd() < .92 || !rest.length)) { const b = pick(all); b.click(); return title + " · " + (b.dataset.tile ?? b.dataset.canal ?? b.dataset.card ?? b.textContent)!.slice(0, 24); }
       if (rest.length) { const b = pick(rest); b.click(); return title + " · " + b.textContent; }
       const undo = q("[data-testid=ag-undo]")[0]; if (undo) { undo.click(); return "撤销：" + title; } return "";
     }
     const send = q("[data-testid=ag-send]")[0]; if (send) { const name = send.closest("section")!.querySelector("h2")!.textContent; send.click(); return "派人去" + name; }
     const spaces = q(".ag-space[data-open]"); if (spaces.length) { pick(spaces).click(); return "看行动格"; } return "";
   }, Array.from({ length: 12 }, rnd));
+  stuck.set(p, /·/.test(did) ? (stuck.get(p) ?? 0) + 1 : 0); return did;
 }
 const wait = (p: Page, s: string) => p.locator(s).first().waitFor();
 async function settings(p: Page) {
-  if (set !== "family" && set !== "team") await p.click("[data-testid=ag-full]"); else await p.click("[data-testid=ag-family]");
+  if (set !== "family" && set !== "team" && set !== "water") await p.click("[data-testid=ag-full]"); else await p.click("[data-testid=ag-family]");
   if (set === "team") { await p.click("[data-testid=ag-family]"); for (const n of [3, 4]) { await p.click("[data-testid=ag-add-bot]"); await p.locator(".ag-people-list li:not(.add)").nth(n - 1).waitFor(); } await p.locator(".ag-switch", { hasText: "两人一队" }).click(); await p.click("[data-testid=ag-swap]"); await p.click("[data-testid=ag-swap]"); }
+  if (set === "water") await p.locator(".ag-switch", { hasText: "灌溉" }).click();
   if (set === "all") for (const t of ["沼泽农夫", "父母", "四季"]) await p.locator(".ag-switch", { hasText: t }).first().click();
   if (set === "draft") await p.locator(".ag-first-pick select").first().selectOption("9"); await p.waitForTimeout(300);
 }
