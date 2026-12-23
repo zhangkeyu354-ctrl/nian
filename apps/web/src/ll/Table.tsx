@@ -138,9 +138,9 @@ export function CourtTable({latest,busy:sending,send,error}:{latest:LLSnapshot;b
    <span className="ll-seat-initial" aria-hidden="true">{/^人机\d/.test(p.name)?p.name.slice(2):Array.from(p.name)[0]}{a.protected&&<i className="ll-aegis"/>}</span>
    <span className="ll-seat-label"><b title={p.name}>{whom(s,i)}</b><em className="ll-favor" aria-label={a.favor+" 枚好感"}><i data-filled={a.favor>0||undefined}/>{a.favor}{goal>0&&<small>/{goal}</small>}</em></span>
    <small className="ll-seat-state" data-kind={!a.alive?"out":a.protected?"shield":legal?"legal":undefined}>{state}</small></>;
-  return <div key={p.id} className="ll-seat" style={{"--ink":INK[i%8]} as CSSProperties} data-seat-index={i} data-me={self} data-turn={i===g.turn&&!ended} data-out={!a.alive} data-shield={a.protected} data-aim={aiming?legal?picked?"chosen":"possible":"blocked":undefined}>
+  return <div key={p.id} className="ll-seat" style={{"--ink":INK[i%8]} as CSSProperties} data-seat-index={i} data-me={self} data-turn={i===g.turn&&!ended} data-out={!a.alive} data-shield={a.protected} data-trail={!self&&discard.length>0||undefined} data-aim={aiming?legal?picked?"chosen":"possible":"blocked":undefined}>
    {legal?<button type="button" data-ll-seat-action={i} aria-pressed={!!opt&&chosen.includes(i)} aria-label={whom(s,i)+(chosen.includes(i)?" · 已选":" · 选择目标")} disabled={busy||i===must} onClick={()=>toggleTarget(i)}>{body}</button>:<div className="ll-seat-body">{body}</div>}
-   {!self&&discard.length>0&&<span className="ll-seat-trail" aria-label={"出过 "+discard.map(role).join("、")}>{discard.slice(-5).map((c,j)=><i key={j}>{value(c)}</i>)}</span>}
+   {!self&&discard.length>0&&<span className="ll-seat-trail" aria-label={"出过 "+discard.map(role).join("、")}>{discard.map((c,j)=><i key={j}>{value(c)}</i>)}</span>}
    {call&&<span className="ll-seat-call" data-hit={call.hit} role="img" aria-label={whom(s,call.seat)+"猜过"+called(call)+(call.hit?"，猜中":"，没猜中")}>{call.hit?"是":"非"}{call.byNumber?call.guess:value(call.guess)}</span>}
   </div>;
  };
