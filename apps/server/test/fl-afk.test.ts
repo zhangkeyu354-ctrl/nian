@@ -41,10 +41,12 @@ describe("Flip 7 挂机接替与投票", () => {
     expect(() => act(oldTok, { type: "HIT" })).toThrow("入座凭证无效");
     // 让 seat 1 行动（Flip 7 开局是轮流要牌/停牌，botTick 会替当前轮到的人机行动）
     r.file.updatedAt = Date.now() - 5000;
+    r.showUntil = 0; // 发牌演出已播完
     // 把 seat 0 也接替或者直接让当前等待的人是人机
     if (r.file.state!.turn !== 1) act(tokens[0], { type: "TAKEOVER", seat: r.file.state!.turn === 0 ? 2 : r.file.state!.turn });
     (r.file.state as { turn: number }).turn = 1;
     r.file.updatedAt = Date.now() - 5000;
+    r.showUntil = 0; // 发牌演出已播完
     expect(r.botTick(Date.now())).toBe(true);
   });
 

@@ -88,6 +88,17 @@ export interface RoundResult {
   lines: { line: Card[]; mods: Card[]; status: Status; second: boolean }[];
 }
 export interface LogEntry { round: number; text: string; seat?: number; kind?: "draw" | "bust" | "action" | "stay" | "end" | "flip7" }
+/** 一步一步发生了什么：只给界面逐张演出、给人机留等待时间用，不参与规则。每步附上那位玩家这一步之后的牌面。 */
+export interface BeatSeat { seat: number; line: Card[]; mods: Card[]; second: boolean; status: Status; bustCard?: Card }
+export type Beat = { n: number; deck: number; p?: BeatSeat } & (
+  | { t: "round"; round: number; dealer: number }
+  /** out：keep 留在面前；bust 爆牌；saved 第二次机会挡下；flip7 凑满；hold 行动牌等指定；defer 连抽中先放一边；drop 弃掉 */
+  | { t: "draw"; seat: number; card: Card; out: "keep" | "bust" | "saved" | "flip7" | "hold" | "defer" | "drop"; deal?: boolean; f3?: number }
+  | { t: "action"; seat: number; to: number; card: ActionCard }
+  | { t: "stay"; seat: number }
+  | { t: "shuffle" }
+  | { t: "end"; flip7: number | null }
+);
 export type Phase = "PLAY" | "ROUND_END" | "FINISHED";
 
 export interface FLState {
@@ -109,6 +120,9 @@ export interface FLState {
   winners: number[];
   log: LogEntry[];
   rng: number;
+  /** 最近的演出步骤和总步数；旧存档没有 */
+  trail?: Beat[];
+  beats?: number;
 }
 
 export type Command =
@@ -166,6 +180,16 @@ const active = (s: FLState, seat: number) => s.players[seat].status === "active"
 const nm = (s: FLState, seat: number) => s.players[seat].name;
 const log = (s: FLState, text: string, seat?: number, kind?: LogEntry["kind"]) => s.log.push({ round: s.round, text, seat, kind });
 
+type NewBeat = Beat extends infer B ? (B extends Beat ? Omit<B, "n" | "deck" | "p"> : never) : never;
+const TRAIL = 90;
+function beat(s: FLState, b: NewBeat, seat?: number) {
+  s.beats = (s.beats ?? 0) + 1;
+  const p = seat === undefined ? null : s.players[seat];
+  const e = { ...b, n: s.beats, deck: s.deck.length } as Beat;
+  if (p) e.p = { seat: seat!, line: [...p.line], mods: [...p.mods], second: p.second, status: p.status, ...(p.bustCard ? { bustCard: p.bustCard } : {}) };
+  s.trail = [...(s.trail ?? []), e].slice(-TRAIL);
+}
+
 function startRound(s: FLState, dealer: number) {
   s.round++;
   s.dealer = dealer;
@@ -178,6 +202,7 @@ function startRound(s: FLState, dealer: number) {
   s.turn = order[0];
   s.tasks = [{ t: "deal", order, i: 0 }];
   log(s, `第 ${s.round} 轮开始，${nm(s, dealer)} 当庄家`, undefined, "end");
+  beat(s, { t: "round", round: s.round, dealer });
   advance(s);
 }
 
@@ -188,12 +213,13 @@ function take(s: FLState): Card | null {
     s.deck = shuffle(s, s.discard);
     s.discard = [];
     log(s, "牌堆摸完了，弃牌堆洗成新牌堆");
+    beat(s, { t: "shuffle" });
   }
   return s.deck.pop()!;
 }
 
 /** seat 翻一张牌并立刻结算（行动牌在连抽三张中会延后） */
-function draw(s: FLState, seat: number, flip3?: Extract<Task, { t: "flip3" }>) {
+function draw(s: FLState, seat: number, flip3?: Extract<Task, { t: "flip3" }>, deal = false) {
   const card = take(s);
   if (card === null) {
     // 极端情况：一张牌都没了。所有在场玩家直接锁定分数。
@@ -204,17 +230,20 @@ function draw(s: FLState, seat: number, flip3?: Extract<Task, { t: "flip3" }>) {
   const p = s.players[seat];
   s.draws++;
   s.last = { seat, card, n: s.draws };
+  const show = (out: Extract<Beat, { t: "draw" }>["out"]) => beat(s, { t: "draw", seat, card, out, ...(deal ? { deal: true } : {}), ...(flip3 ? { f3: flip3.left } : {}) }, seat);
   if (isNumber(card)) {
     if (p.line.includes(card)) {
       if (p.second) {
         p.second = false;
         s.discard.push(card, "second");
         log(s, `${p.name} 翻到重复的 ${numValue(card)}——第二次机会救了一命`, seat, "action");
+        show("saved");
       } else {
         p.status = "bust";
         p.bustCard = card;
         s.discard.push(card);
         log(s, `${p.name} 翻到重复的 ${numValue(card)}，爆牌！`, seat, "bust");
+        show("bust");
       }
       return;
     }
@@ -224,18 +253,23 @@ function draw(s: FLState, seat: number, flip3?: Extract<Task, { t: "flip3" }>) {
       p.status = "flip7";
       log(s, `${p.name} 凑满 7 张不同数字——FLIP 7！`, seat, "flip7");
     }
+    show(p.status === "flip7" ? "flip7" : "keep");
     return;
   }
   if (isModifier(card)) {
     p.mods.push(card);
     log(s, `${p.name} 翻到 ${cardName(card)}`, seat, "draw");
+    show("keep");
     return;
   }
   if (card === "second") {
     log(s, `${p.name} 翻到第二次机会`, seat, "action");
-    if (!p.second) p.second = true;
-    else {
+    if (!p.second) {
+      p.second = true;
+      show("keep");
+    } else {
       const options = secondTargets(s, seat);
+      show(options.length ? "hold" : "drop");
       if (options.length) s.tasks.push({ t: "action", seat, card });
       else {
         s.discard.push(card);
@@ -245,6 +279,7 @@ function draw(s: FLState, seat: number, flip3?: Extract<Task, { t: "flip3" }>) {
     return;
   }
   log(s, `${p.name} 翻到${CARD_NAME[card]}`, seat, "action");
+  show(flip3 && flip3.seat === seat ? "defer" : "hold");
   if (flip3 && flip3.seat === seat) flip3.deferred.push(card);
   else s.tasks.push({ t: "action", seat, card });
 }
@@ -287,6 +322,7 @@ function applyAction(s: FLState, seat: number, card: ActionCard, target: number)
     p.second = true;
     log(s, `${nm(s, seat)} 把第二次机会送给了 ${p.name}`, target, "action");
   }
+  beat(s, { t: "action", seat, to: target, card }, target);
 }
 
 /** 一直推进，直到需要有人做选择（要牌/停牌、指定目标）或本轮结束 */
@@ -306,7 +342,7 @@ function advance(s: FLState) {
         continue;
       }
       const seat = top.order[top.i++];
-      if (active(s, seat)) draw(s, seat);
+      if (active(s, seat)) draw(s, seat, undefined, true);
       continue;
     }
     if (top.t === "next") {
@@ -356,6 +392,7 @@ function endRound(s: FLState) {
     flip7: flip7 < 0 ? null : flip7,
     lines: s.players.map((p) => ({ line: [...p.line], mods: [...p.mods], status: p.status === "active" ? "stayed" : p.status, second: p.second })),
   };
+  beat(s, { t: "end", flip7: s.result.flip7 });
   s.players.forEach((p, i) => {
     p.score += gains[i];
     if (p.status === "active") p.status = "stayed";
@@ -407,6 +444,7 @@ export function reduceFL(prev: FLState, cmd: Command): FLState {
       if (cmd.type === "STAY") {
         s.players[a].status = "stayed";
         log(s, `${nm(s, a)} 停牌，锁定 ${roundPoints(s.players[a])} 分`, a, "stay");
+        beat(s, { t: "stay", seat: a }, a);
         s.turn = nextActive(s, a);
       } else {
         s.tasks.push({ t: "next" });
@@ -490,6 +528,7 @@ export interface FLView {
   /** 我现在要牌会爆的概率（0–1） */
   risk: number;
   unseen: Partial<Record<Card, number>>;
+  trail: Beat[];
 }
 
 export function viewForFL(s: FLState, me: number): FLView {
@@ -514,8 +553,32 @@ export function viewForFL(s: FLState, me: number): FLView {
     log: s.log.slice(-60),
     risk: me >= 0 && s.players[me] ? bustChance(s, me) : 0,
     unseen: unseen(s),
+    trail: s.trail ?? [],
   };
 }
+
+/** 翻牌前面前已有几张数字牌；够 4 张就慢慢掀，不看结果，免得提前露馅 */
+export const hadBefore = (b: Extract<Beat, { t: "draw" }>) => (b.p?.line.length ?? 0) - (isNumber(b.card) && (b.out === "keep" || b.out === "flip7") ? 1 : 0);
+export const slowFlip = (b: Extract<Beat, { t: "draw" }>) => !b.deal && hadBefore(b) >= 4;
+/** 每一步在桌上演多久（毫秒）。界面按它播放，服务器按它让人机等，两边同一份。 */
+export function beatMs(b: Beat): number {
+  switch (b.t) {
+    case "round": return 1100;
+    case "shuffle": return 700;
+    case "stay": return 700;
+    case "end": return b.flip7 === null ? 1300 : 900;
+    case "action": return b.card === "freeze" ? 1500 : b.card === "flip3" ? 1100 : 950;
+    case "draw": {
+      if (b.out === "flip7") return 4200;
+      if (b.out === "bust") return 2500;
+      if (b.out === "saved") return 2100;
+      if (b.deal && b.out === "keep") return 330;
+      return (b.out === "keep" ? 950 : 1150) + (slowFlip(b) ? 500 : 0);
+    }
+  }
+}
+/** 从第 from 步之后一共要演多久 */
+export const trailMs = (trail: Beat[] | undefined, from: number) => (trail ?? []).reduce((a, b) => a + (b.n > from ? beatMs(b) : 0), 0);
 
 /** 存档校验：牌的总数必须守恒 */
 export function assertInvariants(s: FLState) {
