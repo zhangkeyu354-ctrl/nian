@@ -497,7 +497,8 @@ export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) 
             {requests.length > 0 && talking && !eyes && !view!.muted && <div className="xb-swap" role="status"><span>{requests.map(label).join("、")}认识这个词</span>{host ? <button type="button" className="xb-btn" data-testid="xb-swap-word" disabled={disabled} onClick={() => command({ type: "SWAP_TOPIC", round: view!.round })}>换一个词</button> : <span>等房主换词</span>}</div>}
             {(notice || status || slow) && <p className="xb-status" aria-live="polite" data-testid={talking ? "xb-explanation-order" : "xb-status"} data-notice={!!notice || slow} data-mine={talking && !eyes && (isGuesser || myTalk)}>{slow ? "网络有点慢……" : notice || status}</p>}
             {talking && !eyes && view!.muted && !mode && <p className="xb-muted-note" data-testid="xb-muted">{view!.muted === me ? "你这轮被禁言了，还能扔粑粑" : `${label(view!.muted)}被禁言，仍然可以指认`}</p>}
-            {actions && <div className="xb-actions">{actions}{now - mine < POOP_MS && <button type="button" className="xb-btn is-shake" data-testid="xb-shake-off" onClick={() => { sfx("shake"); burstAt(me!, { n: 14, colors: MUCK, kind: "blob", speed: 380, size: 7 }, 0.3); setStuck((o) => ({ ...o, [me!]: 0 })); }}>抖掉</button>}</div>}
+            {/* 换阶段时按钮整组重建：按住指认的手指松开时，不能点到新冒出来的「跳过」「下一轮」 */}
+            {actions && <div className="xb-actions" key={`${stage}:${live}`}>{actions}{now - mine < POOP_MS && <button type="button" className="xb-btn is-shake" data-testid="xb-shake-off" onClick={() => { sfx("shake"); burstAt(me!, { n: 14, colors: MUCK, kind: "blob", speed: 380, size: 7 }, 0.3); setStuck((o) => ({ ...o, [me!]: 0 })); }}>抖掉</button>}</div>}
           </footer>
         )}
         {panel && (

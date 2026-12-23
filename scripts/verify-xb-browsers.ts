@@ -119,7 +119,7 @@ async function game() {
     if (round === 1) { await g.getByTestId("xb-primary").click(); await g.getByTestId(seat(target)).click(); await g.getByTestId("xb-guess-confirm").click(); await g.getByTestId("xb-guess-confirm").click(); }
     else {
       await g.getByTestId(seat(target)).click(); await g.getByTestId("xb-act-guess").click();
-      if (round === 3) { const b = (await g.getByTestId("xb-guess-confirm").boundingBox())!; await g.mouse.move(b.x + 30, b.y + 20); await g.mouse.down(); await sleep(650); await g.mouse.up(); } else await g.getByTestId("xb-guess-confirm").click();
+      if (round === 3) { const b = (await g.getByTestId("xb-guess-confirm").boundingBox())!; await g.mouse.move(b.x + 30, b.y + 20); await g.mouse.down(); await stage(g, "reveal"); await g.mouse.up(); await sleep(300); assert.equal(st(g).view!.phase, "reveal", "松手不能点到下一轮"); if (!process.env.XB_REDUCED) assert(await g.getByTestId("xb-skip").isVisible(), "松手不能跳过揭晓"); } else await g.getByTestId("xb-guess-confirm").click();
     }
     await Promise.all(pages.map((p) => stage(p, "reveal"))); await until("揭晓", () => pages.every((p) => st(p).view!.phase === "reveal"));
     const h = st(host).view!.history.at(-1)!, id = (p: Page) => st(p).me!;
