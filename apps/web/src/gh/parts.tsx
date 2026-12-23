@@ -27,7 +27,7 @@ export function GuestCard({ id, price, picked, onClick, slot, disabled }: { id: 
     aria-label={`${g.name}，${COLOR_NAME[g.color]}色，点了${orderText(g.order)}，${g.vp} 分，${fxLine(g.fx)}${price === undefined ? "" : price ? `，接待要 ${price} 克朗` : "，免费接待"}`}>
     <Face kind="guest" id={id}/><Plaque n={g.vp}/>
     <span className="gh-order">{[...g.order].map((k, i) => <ItemToken key={i} k={k as "S"} size={18}/>)}</span>
-    <span className="gh-cloth"><Chips fx={g.fx}/></span>
+    <span className="gh-cloth">{g.fx.length ? <Chips fx={g.fx}/> : <small>没有奖励</small>}</span>
     {price !== undefined && <span className="gh-price" data-free={!price || undefined}>{price ? <><Icon k="coin" size={14}/>{price}</> : "免费"}</span>}
   </button>;
 }

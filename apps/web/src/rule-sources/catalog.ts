@@ -18,6 +18,13 @@ export const catalog: Catalog = {
     { section: "house", name: "为一局时长做的调整", kind: "site", note: "原作按天数算月，本站改成 10 轮算一个月；一次租金最多收 4,000 元；酒店随机住 1 到 3 晚；流氓造成的损失、怪兽卡和恶魔卡的效果都比原作轻。", sources: [] },
     { section: "house", name: "小游戏、任务和联机", kind: "site", note: "三十多款小游戏、接任务、秘密任务、两人一队和角色技能是本站加的。联机时掷骰和逛店限时 90 秒，其他决定多数限时 60 秒，超时由电脑代走。", sources: [] },
   ],
+  gh: [
+    { section: "base", name: "基础版 · 2–4 人", kind: "official", note: "56 位客人、48 名员工、骰子行动、皇帝和目标，照 2022 年修订的英文规则书。", sources: [{ title: "Lookout Games · 2022 英文规则书", url: "https://www.lookout-spiele.de/upload/en_grandaustriahotel.html_GAH_Retail21_Rules_152_EN_WEB.pdf", locator: "全文，员工附录" }] },
+    { section: "variant", name: "华尔兹：舞会、名人、各家酒店、万能钥匙等五个模块", kind: "official", note: "五个模块可以任意搭配，照扩展规则书。", sources: [{ title: "Lookout Games · Let's Waltz 英文规则书", url: "https://www.lookout-spiele.de/upload/en_gah_letswaltz.html_GAH_Lets_Walz_Retail_Rules_163_EN_WEB.pdf", locator: "模块 1–5、员工附录" }] },
+    { section: "base", name: "客人、员工、酒店版图的数字", kind: "community", note: "点单、分数、颜色、费用和版图逐张对过实物卡图；员工、目标、皇帝效果再和规则书对过。", sources: [{ title: "Grand Austria Hotel 卡牌目录", url: "https://www.ludex.dev/grand-austria-hotel/cards/" }, { title: "BoardGameGeek · 全卡列表", url: "https://boardgamegeek.com/filepage/253887/gha-complete-list-of-cards" }] },
+    { section: "house", name: "本站裁定", kind: "site", note: "多瑙河船长每轮只算一次（卡面印的是「永久」，和规则书矛盾，按规则书）；公共目标只有前三个完成的人得分；大家都付不起任何骰子时，可以拿走 1 颗当作废。", sources: [] },
+    { section: "house", name: "没有做的内容", kind: "site", note: "官方单人模式和众筹赠送的客人卡资料不全，没有放进来。一个人玩可以加电脑。", sources: [] },
+  ],
   lc: [
     { section: "base", name: "La Cuenta · 3–8 人", kind: "official", note: "100 张牌、开局的钱、红酒计价、买单和分账都照英文规则书。", sources: [{ title: "La Cuenta 英文规则书（RulesPal 存档）", url: "https://www.rulespal.com/rulebooks/la-cuenta.pdf", locator: "第 1–4 页" }] },
     { section: "base", name: "菜名和价格", kind: "secondary", note: "从评测里的牌面照片读出。每种菜 2 张、第 8 张「烧焦了」是 −70，是按总张数推算的。", sources: [{ title: "Tabletopping 评测", url: "https://tabletopping.games/2025/09/14/la-cuenta/" }, { title: "El Club Dante 评测", url: "https://www.elclubdante.es/la-cuenta-resena-by-gixmo/" }] },

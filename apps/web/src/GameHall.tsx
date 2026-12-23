@@ -58,7 +58,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -69,10 +69,10 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "strategy", label: "策略烧脑", games: ["gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["gh", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -109,6 +109,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "gh", added: "2026-12-23", title: "奥地利大饭店", en: "Grand Austria Hotel", min: 2, max: 4, tag: "策略 · 经营", time: "50–100 分钟", blurb: "在维也纳开一家大饭店：拿骰子备餐、备房间、雇员工，把客人一位位送进房间，还得讨皇帝欢心。含「华尔兹」扩展的舞会、名人、各家酒店等五个模块，想开哪个开哪个，人不够可以加电脑。", art: img("/assets/hall/gh-card.webp"), bg: "#c9d2b4", fill: true, online: "/?game=gh", join: (c) => "/?game=gh&room=" + c.toUpperCase() },
   { id: "ma", updated: "2026-12-23", title: "魔法运动员", en: "Magical Athlete", min: 2, max: 8, tag: "赛跑 · 选秀", blurb: "选秀怪咖选手，每场派上场比赛。香蕉让人滑倒、巨婴挡住整条跑道。", art: img("/assets/magical-athlete/lobby/cover.webp"), bg: "#2c6a3a", fill: true, online: "/?game=ma", join: (c) => `/?game=ma&room=${c}` },
   { id: "nm", added: "2026-12-10", updated: "2026-12-23", title: "牛头王", en: "6 nimmt!", min: 1, max: 10, tag: "卡牌 · 同时出牌", time: "20 分钟", blurb: "所有人同时暗出一张牌，翻开后从小到大接到桌上四排里——谁放成第 6 张，就得把前 5 张连牛头一起吞下。牛头最少的人赢。含传牌、可变排长、30 周年四张粉丝牌和合作模式「击败水牛」。", art: <SixNimmtCover />, bg: "#f3b13f", fill: true, online: "/?game=nm", join: (c) => "/?game=nm&room=" + c.toUpperCase() },
   { id: "rk", updated: "2026-12-23", title: "拉密", en: "Rummikub", min: 2, max: 6, tag: "数字组合", blurb: "同色连成顺子，同数凑成一组。拆开桌面的可能，把手中的牌全部打出去。", art: img("/assets/rummikub/box-classic.webp", "contain"), bg: "#1f4d3a", online: "/?game=rk", join: (c) => "/?game=rk&room=" + c.toUpperCase() },

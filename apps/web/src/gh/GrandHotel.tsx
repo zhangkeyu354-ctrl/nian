@@ -8,7 +8,7 @@ import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { rejectFeedback } from "../feel/index.ts";
 import { Face, Icon } from "./art.tsx";
 import { createRoom, seatKey, useGhRoom, type GhNet } from "./net.ts";
-import { Hotel, seatStyle, Sheet } from "./parts.tsx";
+import { EmperorTrack, Hotel, seatStyle, Sheet } from "./parts.tsx";
 import { Countdown, Table } from "./Table.tsx";
 import { cue, isMuted, setMuted } from "./sfx.ts";
 import { Rules } from "./Rules.tsx";
@@ -39,20 +39,24 @@ function Shell({ code, party, tools, children, stage }: { code?: string; party?:
   </main>;
 }
 
+/** 在入口填过昵称的人，进房后直接坐下，不用再填一次。 */
+const sitLater = (code: string) => { try { if (getNickname()) sessionStorage.setItem("gh-sit", code); } catch { /* 无痕模式 */ } };
+const sitNow = (code: string) => { try { if (sessionStorage.getItem("gh-sit") !== code) return false; sessionStorage.removeItem("gh-sit"); return true; } catch { return false; } };
+
 function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   const [name, setName] = useState(getNickname() || ""), [code, setCode] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const go = async () => { setBusy(true); setError(""); const r = await createRoom(nonce); setBusy(false); if (r.ok) location.replace("/?game=gh&room=" + r.code); else setError(r.error); };
+  const go = async () => { setBusy(true); setError(""); const r = await createRoom(nonce); setBusy(false); if (r.ok) { sitLater(r.code); location.replace("/?game=gh&room=" + r.code); } else setError(r.error); };
   useEffect(() => { if (direct) void go(); }, []);
   return <Shell stage="entry"><section className="gh-entry">
-    <Marquee/><p>开一家维也纳的大饭店：招待客人、备好房间、雇员工，还要讨皇帝欢心。2 到 4 人，人不够可以加电脑。</p>
+    <Marquee tall/><p>开一家维也纳的大饭店：招待客人、备好房间、雇员工，还要讨皇帝欢心。2 到 4 人，人不够可以加电脑。</p>
     <label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" placeholder="你叫什么" onChange={e => setName(e.target.value)}/></label>
     <button type="button" className="gh-btn main" disabled={busy} onClick={() => { if (name.trim()) setNickname(name.trim()); void go(); }}>{busy ? "正在开门…" : "开一桌"}</button>
-    <form className="gh-join" onSubmit={e => { e.preventDefault(); if (name.trim()) setNickname(name.trim()); location.href = "/?game=gh&room=" + code; }}><input value={code} maxLength={4} aria-label="朋友的房号" placeholder="房号" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}/><button className="gh-btn" disabled={code.length !== 4}>进朋友的桌</button></form>
+    <form className="gh-join" onSubmit={e => { e.preventDefault(); if (name.trim()) setNickname(name.trim()); sitLater(code); location.href = "/?game=gh&room=" + code; }}><input value={code} maxLength={4} aria-label="朋友的房号" placeholder="房号" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}/><button className="gh-btn" disabled={code.length !== 4}>进朋友的桌</button></form>
     {error && <p className="gh-error" role="alert">{error}</p>}
   </section></Shell>;
 }
-/** 门厅画：三位客人坐在招牌下面。 */
-const Marquee = () => <div className="gh-marquee" aria-hidden="true"><b>GRAND AUSTRIA HOTEL</b><div>{[69, 58, 74, 49, 72].map(id => <span key={id} data-color={guest(id).color}><Face kind="guest" id={id}/></span>)}</div></div>;
+/** 门厅画：客人站在招牌下面。 */
+const Marquee = ({ tall }: { tall?: boolean }) => <div className="gh-marquee" aria-hidden="true"><b>奥地利大饭店</b><div>{(tall ? [69, 58, 74, 49, 72, 81, 63, 91, 53, 96] : [69, 58, 74, 49, 72]).map(id => <span key={id} data-color={guest(id).color}><Face kind="guest" id={id}/></span>)}</div></div>;
 
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: GhSnapshot; me: number; host: boolean; party: boolean; net: GhNet; go: (a: GhAction) => Promise<boolean>; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), n = snap.players.length, set = snap.settings, all = MODULES.every(([k]) => set[k]), none = !MODULES.some(([k]) => set[k]);
@@ -83,6 +87,7 @@ function Review({ snap, me, go, busy }: { snap: GhSnapshot; me: number; go: (a: 
     <ul>{r.rows.map((x, i) => <li key={i} style={seatStyle(i)} data-good={x.good || undefined} data-bad={x.bad || undefined}><header><b>{i === me ? "你" : snap.players[i].name}</b><strong>{s.players[i].vp} 分</strong></header>
       <p><span><Icon k="emperor"/>{x.before} 格</span><span>得 {x.track} 分</span><span>剩 {Math.max(0, x.before - r.round)} 格</span></p><p>{x.good ? "奖励：" + t.goodText : x.bad ? "惩罚：" + t.badText : "没有奖励，也没有惩罚"}</p>
       {s.opts.m1 && <p><span><Icon k="dance"/>{["左", "中", "右"][k]}边舞厅 {x.hall > 0 ? "+" : ""}{x.hall} 分</span>{x.ren > 0 && <span>雷恩 +{x.ren}</span>}</p>}</li>)}</ul>
+    <h3>现在的皇帝轨道</h3><EmperorTrack s={s} names={snap.players.map(p => p.name)}/>
     <footer>{me >= 0 && <button type="button" className="gh-btn main" data-testid="gh-ready" disabled={busy || ready} onClick={() => void go({ type: "READY" })}>{ready ? `等${late.join("、")}` : r.round === 7 ? "看总结算" : `进入第 ${r.round + 1} 轮`}</button>}{snap.wait?.kind === "review" && <small role="status"><Countdown key={snap.version} seconds={snap.wait.seconds} text={n => `${n} 秒后自动继续`}/></small>}</footer></section>;
 }
 
@@ -98,6 +103,8 @@ function Final({ snap, me, host, party, go, busy }: { snap: GhSnapshot; me: numb
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useGhRoom(code, token), snap = net.snap, party = !!token, [busy, setBusy] = useState(false), lock = useRef(false), [back, setBack] = useState(getNickname() || ""), [menu, setMenu] = useState(false);
   const me = snap?.players.findIndex(p => p.id === snap.mySeat) ?? -1, host = !!snap?.players[me]?.host, phase = snap?.view?.phase;
+  const empty = !!snap && !snap.view && me < 0 && !party && net.online;
+  useEffect(() => { const name = getNickname(); if (empty && name && sitNow(code)) void net.claim(name).then(err => { if (err) rejectFeedback(err); }); }, [empty]);
   const go = async (a: GhAction) => {
     if (lock.current) return false; lock.current = true; setBusy(true);
     try { const err = await net.act(a); if (err) { cue("bad"); rejectFeedback(err); } return !err; } finally { lock.current = false; setBusy(false); }
