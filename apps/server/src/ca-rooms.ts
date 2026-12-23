@@ -34,7 +34,7 @@ const configuredMinimum = (config: CaConfig) => config.quick ? QUICK_MIN_PLAYERS
 type ExpansionSupport = Readonly<{ catalog: LandmarkExpansionCatalog | null; wildlife: boolean }>;
 const NO_EXPANSION: ExpansionSupport = { catalog: null, wildlife: false };
 const inKeystoneSetup = (view: CaView | null) => view?.landmarks?.setupTiles != null;
-export const CA_BOT_MS = 700, CA_HOST_MS = 45_000;
+export const CA_BOT_MS = 1_500, CA_HOST_MS = 45_000;
 const rng = () => randomInt(0x100000000) / 0x100000000;
 type Player = { id: string; name: string; token: string | null; bot?: true; managed?: true };
 type File = {

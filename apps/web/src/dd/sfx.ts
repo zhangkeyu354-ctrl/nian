@@ -1,5 +1,5 @@
 /** 秒懂的音效：WebAudio 现场合成，不下载音频文件（省流量）。音量小、可静音。 */
-export type Sfx = "tap" | "pick" | "go" | "token" | "die" | "roll" | "blank" | "stop" | "flip" | "right" | "wrong" | "point" | "win";
+export type Sfx = "tap" | "pick" | "go" | "token" | "die" | "roll" | "blank" | "flip" | "right" | "wrong" | "point" | "win" | "tick" | "slam" | "wipe" | "sketch";
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 const KEY = "dd:sound";
@@ -56,7 +56,7 @@ function noise(at: number, dur: number, vol = 0.1, hp = 1800) {
   s.connect(f).connect(g).connect(out!);
   s.start(at);
 }
-const buzz: Partial<Record<Sfx, number | number[]>> = { token: 25, die: 25, stop: [40, 40, 60], right: [20, 40, 30], wrong: 70, win: [30, 60, 30, 60, 80] };
+const buzz: Partial<Record<Sfx, number | number[]>> = { token: 25, die: 25, slam: [40, 40, 60], right: [20, 40, 30], wrong: 70, win: [30, 60, 30, 60, 80] };
 export function sfx(kind: Sfx, opts: { vibrate?: boolean } = {}) {
   if (opts.vibrate !== false && buzz[kind])
     try {
@@ -93,11 +93,6 @@ export function sfx(kind: Sfx, opts: { vibrate?: boolean } = {}) {
     case "blank":
       tone(300, t, 0.07, "triangle", 0.06);
       break;
-    case "stop":
-      tone(784, t, 0.12, "square", 0.06);
-      tone(523, t + 0.11, 0.24, "square", 0.06);
-      noise(t, 0.12, 0.05, 2400);
-      break;
     case "flip":
       noise(t, 0.12, 0.07, 2600);
       tone(600, t + 0.02, 0.08, "triangle", 0.04, 900);
@@ -111,6 +106,24 @@ export function sfx(kind: Sfx, opts: { vibrate?: boolean } = {}) {
     case "point":
       tone(1046, t, 0.09, "sine", 0.08);
       tone(1568, t + 0.07, 0.14, "sine", 0.07);
+      break;
+    case "tick":
+      tone(1250, t, 0.035, "square", 0.025);
+      break;
+    case "slam": // 停！：一记闷响压着哨声
+      tone(150, t, 0.34, "sine", 0.3, 46);
+      noise(t, 0.16, 0.16, 500);
+      tone(1760, t + 0.05, 0.16, "square", 0.045);
+      tone(1980, t + 0.22, 0.32, "square", 0.045);
+      break;
+    case "wipe": // 板擦来回三下
+      for (let i = 0; i < 3; i++) noise(t + i * 0.2, 0.17, 0.075, 1500 + (i % 2) * 900);
+      break;
+    case "sketch": // 马克笔在板上打叉、画圈
+      noise(t, 0.13, 0.07, 3600);
+      tone(1500, t, 0.1, "sawtooth", 0.012, 2300);
+      noise(t + 0.2, 0.15, 0.08, 3300);
+      tone(1700, t + 0.2, 0.12, "sawtooth", 0.012, 2600);
       break;
     case "win":
       [523, 659, 784, 1047, 1319].forEach((h, i) => tone(h, t + i * 0.1, 0.3, "triangle", 0.08));
