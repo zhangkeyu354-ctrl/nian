@@ -22,6 +22,7 @@ import { canFillWithBots } from "./party-picker-model.ts";
 import { PartyEntryGate, PartyVoiceChoices, type EntryGate } from "./PartyEntryGate.tsx";
 import { clearPartyCapture, canOfferPartyCapture } from "./voice/party-mic-recovery.ts";
 import { usePartyVoice } from "./voice/usePartyVoice.ts";
+import { publishVoiceLevels } from "./voice/levels.ts";
 import { haptic as feelHaptic, useRoomErrorToast } from "./feel/index.ts";
 import "./party.css";
 declare const __HALL_COVER_V__: Record<string, string>;
@@ -487,6 +488,11 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     if (voiceMode==="voice" && (voice.status==="connected" || voice.status==="connecting") && partyConnected)
       socket.emit("voice:presence",{modeVersion:snapshot?.modeVersion,state:voice.listenOnly ? "listening" : voice.muted ? "muted" : "speaking"});
   }, [voiceMode,voice.status,voice.listenOnly,voice.muted,partyConnected,snapshot?.modeVersion,socket]);
+  // 游戏里的角色跟着说话声动：音量按昵称交给游戏，闭麦或没开语音时清零
+  useEffect(() => {
+    publishVoiceLevels(voiceMode === "voice" && voice.status === "connected" ? Object.fromEntries((snapshot?.members ?? []).map(m => [m.name, m.id === memberId ? voice.muted ? 0 : voice.localLevel : voice.levels[m.id] ?? 0])) : {});
+  }, [voiceMode, voice.status, voice.levels, voice.localLevel, voice.muted, snapshot?.members, memberId]);
+  useEffect(() => () => publishVoiceLevels({}), []);
   useEffect(() => { if (isolatedDrawing) { setVoiceOpen(false); setChatOpen(false); } }, [isolatedDrawing]);
   useLayoutEffect(() => {
     if (!isolatedDrawing || !voiceOpen || !drawingVoiceSheet.current) return;

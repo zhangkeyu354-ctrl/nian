@@ -104,34 +104,6 @@ export function feedback(
 export const tap = (p: Parameters<typeof feedback>[1]) => feedback("tap", p);
 export const confirm = (p: Parameters<typeof feedback>[1]) =>
   feedback("confirm", p);
-export function reveal(
-  p: Parameters<typeof feedback>[1],
-  role?: string | null,
-  card?: Element | null,
-) {
-  const play = () => {
-    playCue("page", p.sound);
-    if (role === "truth" || role === "bluffer")
-      playCue(role === "truth" ? "stamp" : "lose", p.sound);
-  };
-  if (card && typeof requestAnimationFrame !== "undefined") {
-    let id = 0,
-      cancelled = false;
-    const check = () => {
-      if (cancelled) return;
-      const matrix = new DOMMatrixReadOnly(getComputedStyle(card!).transform);
-      if (matrix.m11 <= 0) play();
-      else id = requestAnimationFrame(check);
-    };
-    id = requestAnimationFrame(check);
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(id);
-    };
-  }
-  const timer = setTimeout(play, 400);
-  return () => clearTimeout(timer);
-}
 export const score = (p: Parameters<typeof feedback>[1]) =>
   feedback("score", p);
 export const hit = (p: Parameters<typeof feedback>[1], recipient: boolean) =>
