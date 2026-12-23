@@ -45,6 +45,7 @@ export function UpdateBanner() {
     });
     let dropped = false;
     site.on("disconnect", () => { dropped = true; });
+    site.on("connect_error", () => { dropped = true; });
     // 只有断开后重新连上才算更新完；连着的时候收到提示不能马上收起
     site.on("connect", () => {
       if (!dropped) return;

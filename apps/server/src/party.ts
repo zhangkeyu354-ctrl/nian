@@ -62,7 +62,9 @@ export class PartyStore {
   }
   /** 聊天平时只在内存里；更新网站停机前存一次，重启后读回 */
   saveChats() {
-    writeFileSync(join(this.directory, "chats.json"), JSON.stringify(Object.fromEntries(this.chats)), { mode: 0o600 });
+    const path = join(this.directory, "chats.json");
+    writeFileSync(path + ".tmp", JSON.stringify(Object.fromEntries(this.chats)), { mode: 0o600 });
+    renameSync(path + ".tmp", path);
   }
   /** 重启后，房间还在但里面那局没读回来：把大家带回房间，否则会一直停在打不开的牌桌上 */
   releaseLost(has: (game: string, code: string) => boolean) {

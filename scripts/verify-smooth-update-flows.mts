@@ -3,7 +3,7 @@
 // 2. 重启后房主不换人；
 // 3. 语音房开麦后重启，重连时出现「点一下恢复开麦」提示并可重新开麦。
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright";
@@ -137,8 +137,64 @@ const errors: string[] = [];
   await guest.context().close();
 }
 
+// —— 场景 4：子游戏存档丢失/损坏时，releaseLost 把大家自动带回房间，不卡死在牌桌 ——
+{
+  const host = await person("房主甲"), guest = await person("客人乙");
+  for (const p of [host, guest]) p.on("pageerror", e => errors.push(String(e)));
+  await host.goto(base + "/?party=new", { waitUntil: "domcontentloaded" });
+  await host.locator(".party-lobby").waitFor();
+  const code = new URL(host.url()).searchParams.get("party")!;
+  await guest.goto(base + "/?party=" + code, { waitUntil: "domcontentloaded" });
+  await guest.locator(".party-lobby").waitFor();
+  await host.locator('.party-games button[data-game="rr"]').click();
+  await host.locator(".party-detail .party-start-button").click();
+  await Promise.all([host, guest].map(p => p.locator(".party-game").waitFor({ state: "attached" })));
+  await wait(2000);
+
+  // 停机后删掉 rr-rooms 里的子游戏存档，模拟坏档/丢档
+  await down(server);
+  const rrDir = join(data, "rr-rooms");
+  for (const f of readdirSync(rrDir)) if (f.endsWith(".json")) rmSync(join(rrDir, f), { force: true });
+  server = await up("ddddddd");
+  await Promise.all([host, guest].map(p => p.locator(".party-lobby").waitFor({ timeout: 25_000 })));
+  await wait(1000);
+  assert(await host.locator(".party-game").count() === 0 && await guest.locator(".party-game").count() === 0, "丢档后不应停留在牌桌");
+  await guest.getByTestId("update-banner").waitFor({ timeout: 8000 });
+  console.log("✓ 场景4：子游戏丢档时自动带回房间，不卡死且弹出更新提示");
+
+  await host.context().close();
+  await guest.context().close();
+}
+
+// —— 场景 5：不经过派对房的直连老入口，重启后接回且提示「打完这局再更新也可以」 ——
+{
+  const host = await person("房主甲"), guest = await person("客人乙");
+  for (const p of [host, guest]) p.on("pageerror", e => errors.push(String(e)));
+  await host.goto(base + "/?game=rr", { waitUntil: "domcontentloaded" });
+  await host.getByRole("button", { name: /创建房间|开房间|开一桌/ }).first().click({ timeout: 8000 });
+  await host.waitForURL(/[?&]room=[A-Z0-9]+/i, { timeout: 10_000 });
+  const roomUrl = host.url();
+  await guest.goto(roomUrl, { waitUntil: "domcontentloaded" });
+  await quiet(guest.getByRole("button", { name: /加入|入座/ }).first().click({ timeout: 4000 }));
+  await wait(1500);
+  await quiet(host.getByRole("button", { name: /^\W*(开始|发牌)/ }).first().click({ timeout: 3000 }));
+  await wait(1500);
+
+  await down(server);
+  server = await up("eeeeeee");
+  await wait(6000);
+  assert(guest.url() === roomUrl, `直连老入口重启后地址变了：${guest.url()}`);
+  await guest.getByTestId("update-banner").waitFor({ timeout: 10_000 });
+  const directText = await guest.getByTestId("update-banner").innerText();
+  assert(directText.includes("打完这局再更新也可以"), `直连老入口更新文案不对：${directText}`);
+  console.log("✓ 场景5：直连老入口重启接回，并提示「打完这局再更新也可以」");
+
+  await host.context().close();
+  await guest.context().close();
+}
+
 assert(errors.length === 0, "出现页面报错：" + errors.join(" | "));
 await browser.close();
 await down(server);
 rmSync(data, { recursive: true, force: true });
-console.log("全部 3 项专项验收通过");
+console.log("全部 5 项专项验收通过");

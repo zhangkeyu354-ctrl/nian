@@ -35,4 +35,14 @@ describe("房间覆盖全部游戏", () => {
     const imported = [...mainTs.matchAll(/import \{ (\w+Party) \} from "\.\/party-adapters\//g)].map((m) => m[1]);
     for (const fn of imported) expect(block.includes(fn + "("), `${fn} 没有加进 attachParty 列表`).toBe(true);
   });
+  it("每款游戏都登记进了 allStores（平滑更新防丢局）", () => {
+    const start = mainTs.indexOf("function allStores()");
+    const end = mainTs.indexOf("}", start);
+    const block = mainTs.slice(start, end);
+    const registered = new Set([...block.matchAll(/\b([a-z]+)\s*:/g)].map((m) => m[1]));
+    for (const id of hallIds) {
+      const key = DRAWING_MODES.includes(id) ? "dp" : id;
+      expect(registered.has(key), `${id}（store 键 ${key}）未登记进 apps/server/src/main.ts 的 allStores()`).toBe(true);
+    }
+  });
 });
