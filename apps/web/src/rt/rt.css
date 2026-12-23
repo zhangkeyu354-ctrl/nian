@@ -44,3 +44,5 @@
 }
 @media(max-height:480px){.rt-panel h1{font-size:25px}.rt-panel{padding:6px 14px 10px}.rt-lobby footer{grid-template-columns:1fr minmax(150px,auto);align-items:center;bottom:-10px;margin-bottom:-10px;padding:5px 4px 9px}.rt-turn{display:none!important}}
 @media(prefers-reduced-motion:reduce){.rt-app *,.rt-sheet *{transition:none!important}}
+/* 电脑窗口拉窄了也不转画面，不用提醒横过来 */
+@media(pointer:fine){.rt-turn{display:none!important}}
