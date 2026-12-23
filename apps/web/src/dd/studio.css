@@ -768,7 +768,7 @@
   padding: 0 8px;
   overflow: hidden;
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(80, 42, 8, 0) 42%, #a8672b 42%, #8a5120 100%);
+  background: linear-gradient(180deg, rgba(80, 42, 8, 0) 58%, #a8672b 58%, #8a5120 100%);
 }
 .dd-penbtn {
   position: relative;
@@ -783,7 +783,7 @@
   width: 34px;
   margin-left: -17px;
   transition: transform 0.18s cubic-bezier(0.2, 1.5, 0.4, 1), filter 0.18s;
-  transform: translateY(10px);
+  transform: translateY(3px);
   filter: drop-shadow(0 3px 3px rgba(50, 25, 0, 0.45));
 }
 .dd-penbtn.on .dd-pen {
@@ -1361,6 +1361,7 @@
   stroke-linecap: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
+  opacity: 0;
   animation: dd-scrawl 0.2s ease-in forwards;
   filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.7));
 }
@@ -1372,8 +1373,16 @@
   stroke-width: 4.5;
   animation-duration: 0.45s;
 }
+/* 圆笔头在起笔前会先露一个点，所以轮到它才显出来 */
 @keyframes dd-scrawl {
+  0% {
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
   to {
+    opacity: 1;
     stroke-dashoffset: 0;
   }
 }
