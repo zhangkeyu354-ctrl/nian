@@ -21,6 +21,7 @@ import {
   shouldEnforceReorganizeOnLastHarvest,
 } from '../../cards/card-effects'
 import type { BreedAnimalType, BreedThresholdContext } from '../../cards/card-effects'
+import { waterLitters } from '../../water/breeding'
 import { hasUnsettledNonHarvestNewborns } from '../../domain/open-births'
 
 export type BreedOptions = {
@@ -63,6 +64,8 @@ const breedingAnimalCount = (
 type Litter = { type: BreedAnimalType; offspring: number; parents: number }
 
 const breedingLitters = (state: GameState, player: PlayerState, opts: BreedOptions): Litter[] => {
+  // 本站新增：灌溉时只有挨着水的牧场才生崽，每对生 1 只，最多和水的条数一样多
+  if (player.water) return waterLitters(state, player).filter(litter => !opts.animalTypes || opts.animalTypes.includes(litter.type))
   const litters: Litter[] = []
   for (const type of opts.animalTypes ?? animalKeysForState(state)) {
     const ctx = { sourceCard: opts.sourceCard }

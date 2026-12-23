@@ -29,5 +29,9 @@ const woodToFuelExchange: CardExchange = {
   from: { wood: 1 }, to: { fuel: 1 }, triggers: ['anytime'], sourceId: BASIC_CONVERSION_SOURCE_ID,
 }
 
-export const getBasicConversionExchanges = (state?: Pick<GameState, 'enableFarmersOfTheMoor'>): readonly CardExchange[] =>
+// 本站新增：灌溉的水果和谷物、蔬菜一样，随时 1 换 1 食物
+const fruitToFood: CardExchange = { from: { fruit: 1 }, to: { food: 1 }, triggers: ['anytime'], sourceId: BASIC_CONVERSION_SOURCE_ID }
+
+export const getBasicConversionExchanges = (state?: Pick<GameState, 'enableFarmersOfTheMoor' | 'water'>): readonly CardExchange[] =>
+  state?.water ? [...basicConversionExchanges, fruitToFood] :
   state?.enableFarmersOfTheMoor === true ? [...basicConversionExchanges, woodToFuelExchange] : basicConversionExchanges

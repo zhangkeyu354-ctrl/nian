@@ -4,6 +4,7 @@ import { restoreCardWorkerSpaces } from '../domain/card-worker-space'
 import { createMoorActionSpaces } from '../moor/action-spaces'
 import { createSeasonActionSpaces } from '../seasons/action-spaces'
 import { createTeamActionSpaces } from '../team/market'
+import { createExtraSpaces, dressSpaces } from '../water/spaces'
 import type { ActionDefinition, ActionSpace, GameState } from '../contract/types'
 import { captureStateWithHistory } from './history-streams'
 import { migrateLegacyDraft } from '../draft/legacy-draft'
@@ -38,6 +39,7 @@ export function restoreSessionState(
   const definitions = new Map([
     ...createActionSpaces(state.players.length),
     ...(state.enableFarmersOfTheMoor ? createMoorActionSpaces(state.players.length) : []),
+    ...createExtraSpaces(state),
     ...(state.enableTeamPlay ? createTeamActionSpaces() : []),
     ...(state.enableThroughTheSeasons ? createSeasonActionSpaces(state.players.length) : []),
     ...dynamicSpaces,
@@ -73,5 +75,5 @@ export function restoreSessionState(
   for (const definition of dynamicSpaces) {
     if (!state.actionSpaces.some(space => space.id === definition.id)) state.actionSpaces.push(definition)
   }
-  return state
+  return dressSpaces(state)
 }

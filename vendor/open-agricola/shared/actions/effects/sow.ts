@@ -15,6 +15,7 @@ import { handleSowExtraField } from '../../cards/card-effects'
 import { getOrdinaryFieldCrops } from '../../cards/card-rule-contributions'
 import { getLogicalFields, mutateLogicalFields } from '../../cards/helpers/card-field'
 import type { SowTarget } from '../../cards/card-effects'
+import { waterCount } from '../../water/rules'
 import { BASE_SOW_AMOUNT } from '../../domain/sow-amount'
 import { validateFarmPositionSelection, buildFarmPositionSelectionRequest } from '../../domain/farm-position-selection'
 import {
@@ -334,6 +335,8 @@ const commitSow = (
   previous?: SowPayload,
 ): ActionExecutionResult => {
   const player = ctx.player
+  // 本站新增：灌溉时，田边每条水放 1 食物在田上
+  if (preparedPlayer.water) for (const { row, col } of crops) { const food = waterCount(preparedPlayer, [{ row, col }]); if (food) preparedPlayer.water.food[positionKey({ row, col })] = food }
   const farmOperation = commitFarmOperation(player, { kind: 'crops', positions: crops, preparedPlayer, sourceCardId: ctx.sourceCard }, ctx.eventSink)
   ctx.eventSink?.emit<'farm.sown'>({
     type: 'farm.sown',

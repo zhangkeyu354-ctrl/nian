@@ -32,6 +32,9 @@ import { isOwnOrdinaryFenceSegment } from './fence-segments.ts'
 import { computeFencedRegions } from './farmyard-regions.ts'
 import { BASE_SOW_AMOUNT } from './sow-amount.ts'
 
+import type { WaterFarm } from '../water/types'
+import { canWaterField, roomsStayDry } from '../water/rules'
+
 export { computeFencedRegions } from './farmyard-regions.ts'
 export const defaultFenceWoodCosts = { fence: 1, palisade: 2 } as const
 
@@ -51,6 +54,7 @@ type PlayerFarmAnimalState = PlayerFarmState & {
 }
 
 export type PlayerFarmState = {
+  water?: WaterFarm
   id: string
   name: string
   resources: {
@@ -545,7 +549,7 @@ export const validateSowSelection = <T extends PlayerFarmState>(
       return { ok: false, error: { code: 'INVALID_POSITION' } }
     }
     const field = fieldMap.get(key)
-    if (!isExtraField && (!field || field.stacks.length !== 0)) {
+    if (!isExtraField && (!field || field.stacks.length !== 0 || !canWaterField(player, pos))) {
       return { ok: false, error: { code: 'NOT_EMPTY' } }
     }
     used.add(key)
@@ -671,7 +675,7 @@ export const validateRoomSelection = (
     })
   }
   const allConnected = Array.from(selectedSet).every((key) => visited.has(key))
-  if (!allConnected) {
+  if (!allConnected || !roomsStayDry({ ...normalized, water: player.water }, rooms)) {
     return { ok: false, code: 'NOT_CONNECTED' }
   }
   return { ok: true, selectedKeys: selectedSet }

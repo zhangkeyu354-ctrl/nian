@@ -12,6 +12,8 @@ import { hasLegalPlaceFarmerTargets } from '../actions/effects/place-farmer'
 import { reconcileOrdinaryHousePet } from '../domain/animal-zones'
 import { parsePlayerPreferences } from '../domain/player-preferences'
 import { createSyntheticActionSpace } from '../domain/space'
+import { dressedDefinition } from '../water/spaces'
+import { growAndCollect, takeFieldFood } from '../water/rules'
 import { createMoorSpecialActionSpace } from '../moor/special-action-space'
 import type { AnytimeActivationFlow } from '../contract/anytime-activation'
 import { commitRoomConstruction } from '../domain/room-construction'
@@ -791,6 +793,7 @@ export class GameCore {
     this.parentSelectionSeed = initialStateOptions?.parentSelectionSeed
     this.registerCustomCardImpl = registerCustomCardImpl ?? (() => {})
     this.registry = new ActionRegistry()
+    this.registry.dressed = id => dressedDefinition(this.state, id)
     actionDefinitions.forEach((a) => this.registry.register(a))
     seasonActionDefinitions.forEach((a) => this.registry.register(a))
     internalActionDefinitions.forEach((a) => this.registry.register(a))
@@ -2535,6 +2538,7 @@ export class GameCore {
     const player = this.getActiveInteractionContext()?.player
     return this.buildAnytimeEntries().filter(({ descriptor, flow }) => {
       if (descriptor.id === 'discard-goods') return false
+      if (descriptor.id === 'water-cut') return player?.improvements.includes('Major_Joinery') === true && player.resources.wood === 0
       if (descriptor.id !== 'exchange' || !player) return true
       const leaf = flow.children[0]
       const actionContext = leaf?.type === 'leaf' ? leaf.actionContext : undefined
@@ -3416,6 +3420,18 @@ export class GameCore {
           ...(entry.harvestCountApplications ?? []),
           ...result.reapSummary.harvestCountApplications,
         ]
+      }
+      // 本站新增：灌溉。田上的食物、果树长高、磨坊上的东西
+      if (player.water) {
+        const gained: Partial<Resource> = {}
+        for (const position of result.reapSummary.harvestedPositions ?? []) {
+          const food = takeFieldFood(player, position, !player.fields.some(field => field.row === position.row && field.col === position.col && field.stacks.length))
+          if (food) gained.food = (gained.food ?? 0) + food
+        }
+        const grown = growAndCollect(player)
+        for (const [good, amount] of Object.entries(grown.gained)) gained[good as keyof Resource] = (gained[good as keyof Resource] ?? 0) + amount
+        for (const [good, amount] of Object.entries(gained)) entry.resources[good as keyof Resource] = (entry.resources[good as keyof Resource] ?? 0) + amount
+        for (let n = 0; n < grown.canals; n += 1) appendReactionFlow({ type: 'leaf', actionId: 'water-canal', params: { max: 1, min: 1, free: true }, targetPlayerId: player.id })
       }
       incHarvestedGrain(player, result.reapSummary.resources.grain ?? 0)
       incHarvestedVegetable(player, result.reapSummary.resources.vegetable ?? 0)

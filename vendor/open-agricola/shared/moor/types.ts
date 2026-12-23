@@ -1,6 +1,6 @@
 import type { FarmTilePosition } from '../contract/types'
 
-export type FarmTerrainKind = 'forest' | 'moor'
+export type FarmTerrainKind = 'forest' | 'moor' | 'tree' | 'mill'
 
 export type FarmTerrainTile = FarmTilePosition & {
   kind: FarmTerrainKind

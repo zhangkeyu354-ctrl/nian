@@ -1,6 +1,6 @@
 import type { Goods, Request, Trade } from "../engine/index.mjs";
 
-const WORTH: Goods = { wood: 2, clay: 1.6, reed: 2.6, stone: 2.4, food: 1.5, grain: 2.2, vegetable: 4, sheep: 2.6, boar: 3.4, cattle: 4.4, horse: 4, fuel: 0.8, begging: -8 };
+const WORTH: Goods = { wood: 2, clay: 1.6, reed: 2.6, stone: 2.4, food: 1.5, grain: 2.2, vegetable: 4, sheep: 2.6, boar: 3.4, cattle: 4.4, horse: 4, fuel: 0.8, begging: -8, fruit: 3, cider: 2.4 };
 export const worth = (g: Goods | undefined) => Object.entries(g ?? {}).reduce((n, [k, v]) => n + (WORTH[k as keyof Goods] ?? 0) * (v ?? 0), 0);
 export type Sale = { sourceId: string; exchangeIndex: number; count: number };
 export const tradeKey = (t: { sourceId: string; exchangeIndex: number }) => t.sourceId + "/" + t.exchangeIndex;

@@ -113,7 +113,7 @@ export class AgRoom {
     if (team && s.mate !== 2) { ring.splice(ring.indexOf(s.mate), 1); ring.splice(2, 0, s.mate); }
     const order = ring.map((_, i) => ring[(i + ring.indexOf(first)) % n]);
     const table = (ready ?? fail("牌桌正在打开，请稍等")).AgTable.start(randomInt(2 ** 31), {
-      playerCount: n, playerNames: order.map(i => f.players[i].name), enableTeamPlay: team, deckIds: s.decks, enableParentCards: s.parents, draftParents: s.parents && s.draftParents && !solo, enableThroughTheSeasons: s.seasons, enableFarmersOfTheMoor: s.moor, enableMoorBalanceRules: s.moor && s.balance, enableSnakeOpening: s.snake && !solo,
+      playerCount: n, playerNames: order.map(i => f.players[i].name), enableTeamPlay: team, deckIds: s.decks, enableParentCards: s.parents, draftParents: s.parents && s.draftParents && !solo, enableThroughTheSeasons: s.seasons, enableFarmersOfTheMoor: s.moor, enableMoorBalanceRules: s.moor && s.balance, enableSnakeOpening: s.snake && !solo, enableIrrigation: s.water,
       ...(solo && s.choose7 && !s.family ? { soloHandMode: "choose-7" as const } : {}), ...(!solo && s.draft && !s.family ? { draftMode: "simultaneous" as const, draftPoolSize: s.draft } : {}),
     }, s.family);
     this.takeover.clear(); this.stuck = "";
@@ -154,11 +154,14 @@ export class AgRoom {
         if (!isHost || !lobby) fail("仅房主可以在开局前调整");
         const raw = action.settings; if (!raw || typeof raw !== "object") fail("开局选项无效");
         const next = { ...f.settings };
-        for (const k of ["family", "choose7", "parents", "draftParents", "seasons", "moor", "balance", "snake", "team"] as const) if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("开局选项无效"); next[k] = raw[k]!; }
+        for (const k of ["family", "choose7", "parents", "draftParents", "seasons", "moor", "balance", "snake", "team", "water"] as const) if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("开局选项无效"); next[k] = raw[k]!; }
         if (raw.draft !== undefined) { if (![0, 7, 8, 9, 10].includes(raw.draft)) fail("开局选项无效"); next.draft = raw.draft; }
         if (raw.mate !== undefined) { if (![1, 2, 3].includes(raw.mate)) fail("开局选项无效"); next.mate = raw.mate; }
         if (raw.decks !== undefined) { const want = raw.decks as unknown; if (!Array.isArray(want)) fail("开局选项无效"); const decks = DECKS.filter(d => (want as Deck[]).includes(d)); if (!decks.length) fail("至少留一副牌"); next.decks = decks; }
         if (raw.starterId !== undefined) { if (raw.starterId !== null && !f.players.some(p => p.id === raw.starterId)) fail("先手只能选在座的玩家"); next.starterId = raw.starterId; }
+        // 灌溉只能和不发手牌一起玩，也不和别的扩展混：后点的算数
+        if (raw.water) { next.family = true; next.moor = next.seasons = next.parents = next.team = false; }
+        else if (!next.family || next.moor || next.seasons || next.parents || next.team) next.water = false;
         this.transact(() => { f.settings = next; }); return;
       }
       case "TAKEOVER": {

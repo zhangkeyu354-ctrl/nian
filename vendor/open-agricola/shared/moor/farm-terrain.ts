@@ -7,7 +7,7 @@ import { isWithinFarmyard, positionKey } from '../domain/farm'
 import type { FarmTerrainKind, FarmTerrainTile } from './types'
 
 const isTerrainKind = (value: unknown): value is FarmTerrainKind =>
-  value === 'forest' || value === 'moor'
+  value === 'forest' || value === 'moor' || value === 'tree' || value === 'mill'
 
 export const normalizeFarmTerrain = (
   input: unknown,

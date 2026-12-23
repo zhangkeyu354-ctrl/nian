@@ -10,9 +10,7 @@ export class AgTable {
   private turn = "";
   private constructor(readonly core: GameCore) { this.last = core.getState(); }
   static start(seed: number, options: SetupOptions, family = false) {
-    const core = new GameCore({ stateOrSeed: seed, initialStateOptions: options });
-    if (family) for (const p of core.state.players) { p.minorHand = []; p.occupationHand = []; }
-    return new AgTable(core);
+    return new AgTable(new GameCore({ stateOrSeed: seed, initialStateOptions: { ...options, withoutHands: family, enableIrrigation: family && options.enableIrrigation === true } }));
   }
   static load(saved: unknown) { return new AgTable(new GameCore({ stateOrSeed: rehydrateState(saved) })); }
   save() { return this.core.withCtx(() => serializeSessionSnapshot(this.core.state, this.core)); }
@@ -63,7 +61,7 @@ export class AgTable {
       capacities: r.pastureCapacities ?? {},
       draft: real.phase === "draft" && real.draft && me ? draftSeatProgress(real.draft, me.id) : null,
       parents: real.phase === "parent-selection" && me && mine ? real.parentSelection?.candidates[me.id] ?? null : null,
-      season: s.throughTheSeasons ?? null, moor: s.farmersOfTheMoor ?? null, team: real.enableTeamPlay === true,
+      season: s.throughTheSeasons ?? null, moor: s.farmersOfTheMoor ?? null, team: real.enableTeamPlay === true, water: real.water ?? null,
       undo: mine && can.includes("undoStep"), undoAll: mine && can.includes("undoAction"),
     };
   }

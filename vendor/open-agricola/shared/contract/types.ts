@@ -9,6 +9,7 @@ import type { PromptKey } from './prompt-keys'
 import type { EventSink, GameEvent, PublicEventArchivePacket } from './events'
 import type { PrivateGameEvent } from './private-events'
 import type { FatherParentCardId, MotherParentCardId } from '../parents/types'
+import type { WaterFarm, WaterRequest, WaterState } from '../water/types'
 import type { ThroughTheSeasonsState } from '../seasons/types'
 import type { FarmersOfTheMoorState, FarmTerrainTile, MoorSoloChoice } from '../moor/types'
 import type { AnimalKey } from './animals'
@@ -30,6 +31,9 @@ export type Resource = {
   cattle: number
   horse?: number
   fuel?: number
+  /** 本站新增：灌溉的水果和苹果酒 */
+  fruit?: number
+  cider?: number
   begging: number
 }
 
@@ -357,6 +361,8 @@ export type PlayerState = {
   resources: Resource
   farmyardExtensions?: FarmyardExtension[]
   farmTerrain?: FarmTerrainTile[]
+  /** 本站新增：灌溉的水渠、果树、磨坊 */
+  water?: WaterFarm
   farmyardSpaceStates?: FarmyardSpaceState[]
   workers: Worker[]
   guests?: GuestRecord[]
@@ -659,6 +665,10 @@ export type GameState = {
   enableThroughTheSeasons: boolean
   /** 本站新增：两人一队 */
   enableTeamPlay?: boolean
+  /** 本站新增：不发手牌（官方附录的入门玩法） */
+  withoutHands?: boolean
+  /** 本站新增：灌溉扩展 */
+  water?: WaterState | null
   throughTheSeasons: ThroughTheSeasonsState | null
   enableFarmersOfTheMoor?: boolean
   enableMoorBalanceRules?: boolean
@@ -824,7 +834,7 @@ export type ChoiceEffectPreview =
   | { kind: 'resourceSale'; stage?: 'buyer-offer'; resourcesSold: Partial<Resource>; supplyReward: Partial<Resource>; buyerPays: Partial<Resource> }
   | { kind: 'resourceQuantitySchedule'; choices: { resource: keyof Resource; available: number; rounds: number[]; resourcesPerUnit: Partial<Resource> }[]; preset?: Partial<Resource> }
   | { kind: 'cardCounter'; cardId: string; counter: string; amount: number }
-  | { kind: 'terrainOperation'; operation: 'place' | 'remove' | 'replace-kind' | 'replace-with-field' | 'cover'; from?: 'forest' | 'moor'; to?: 'forest' | 'moor' | 'field'; minSelections: number; maxSelections: number; visibleLayerOnly?: true; requiresUncovered?: true; adjacentFieldRequiredWhenPresent?: true; gainPerSelection?: Partial<Resource>; bonusVpPerSelection?: number }
+  | { kind: 'terrainOperation'; operation: 'place' | 'remove' | 'replace-kind' | 'replace-with-field' | 'cover'; from?: FarmTerrainTile['kind']; to?: FarmTerrainTile['kind'] | 'field'; minSelections: number; maxSelections: number; visibleLayerOnly?: true; requiresUncovered?: true; adjacentFieldRequiredWhenPresent?: true; gainPerSelection?: Partial<Resource>; bonusVpPerSelection?: number }
   | { kind: 'fieldOperation'; operation:
       | { kind: 'replace'; from: 'grain' | 'vegetable'; fromAmount: number; to: 'grain' | 'vegetable'; toAmount: number }
       | { kind: 'remove-top'; amount: number; crop?: 'grain' | 'vegetable'; gain: Partial<Resource> }
@@ -1126,7 +1136,7 @@ export type ChoiceMultiSelect = {
 
 export type InteractionRequest = (
   | { kind: 'solo-hand-selection'; groups: SoloHandSelectionGroup[] }
-  | { kind: 'choice'; options: ActionChoiceOption[]; defaultValue?: string; confirmLabelKey?: string; multiSelect?: ChoiceMultiSelect; structuredChoicePrefixes?: string[]; requiresExplicitChoice?: boolean; /** 本站新增：和队友换东西 */ team?: { playerId: string; mine: Partial<Resource>; theirs: Partial<Resource> }; moorSolo?: MoorSoloChoice }
+  | { kind: 'choice'; options: ActionChoiceOption[]; defaultValue?: string; confirmLabelKey?: string; multiSelect?: ChoiceMultiSelect; structuredChoicePrefixes?: string[]; requiresExplicitChoice?: boolean; /** 本站新增：和队友换东西 */ team?: { playerId: string; mine: Partial<Resource>; theirs: Partial<Resource> }; /** 本站新增：灌溉的几步 */ water?: WaterRequest; moorSolo?: MoorSoloChoice }
   | { kind: 'animal-reorg'; zones: InteractionAnimalReorgZone[]; prefill?: boolean; reserveCooking?: ReserveCookingOffer }
   | { kind: 'confirm-next-player'; nextPlayerIndex: number }
   | { kind: 'confirm-player-switch'; fromPlayerIndex: number; toPlayerIndex: number }

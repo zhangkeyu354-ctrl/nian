@@ -5,6 +5,8 @@ import { MAX_DETAILED_CARD_CHOICES, readTrueAction } from '../helpers/card-choic
 import { getMinorImprovement } from '../../cards/registry-display'
 import { CardPurchasePayment } from '../payment'
 import type { CardPurchasePreview } from '../payment'
+import { millOf } from '../../water/mills'
+import { millTiles } from '../../water/rules'
 import { getMajorCard, majorCardDefinitions } from '../../cards/major'
 import { meetsCardPrerequisites } from '../../cards/helpers/prerequisites'
 import { collectComputeChoiceCandidates } from '../../cards/card-listeners'
@@ -379,7 +381,7 @@ const improvementOptions = (context: ActionAvailabilityContext): ImprovementCand
   const trueAction = readTrueAction(params, actionContext)
   const allowed = readAllowedPurchases(params)
   const majors = types.includes('major') ? majorCardDefinitions
-    .filter(card => canPlayMajor(state, card.id, allowed))
+    .filter(card => canPlayMajor(state, card.id, allowed) && (!millOf(card.id) || millTiles(player).length > 0))
     .map(card => offerMajorSupplyImprovement(card.id, 'major')) : []
   const minors = player.minorHand
     .filter(id => canPlayMinor(state, player, id, types, allowed, trueAction))

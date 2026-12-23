@@ -1,3 +1,4 @@
+import type { FarmTerrainKind } from './types'
 import type { FarmTilePosition, PlayerState } from '../contract/types'
 import { getAdjacentTilesForEdge, getFarmyardEdgeIds, getFarmyardTileKeySet, positionKey } from '../domain/farm'
 
@@ -6,7 +7,7 @@ export type TerrainAdjacencyCounts = {
   forestMoor: number
 }
 
-type VisibleTileKind = 'field' | 'forest' | 'moor'
+type VisibleTileKind = 'field' | FarmTerrainKind
 
 export const countTerrainAdjacencies = (
   player: Pick<PlayerState, 'fields' | 'farmTerrain' | 'fenceSegments' | 'farmyardExtensions'>,

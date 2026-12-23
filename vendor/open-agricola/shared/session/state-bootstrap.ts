@@ -62,6 +62,8 @@ import {
 import { normalizeFarmTerrain } from '../moor/farm-terrain'
 import { getMoorStartCardTerrain } from '../moor/start-cards'
 import { createMoorActionSpaces } from '../moor/action-spaces'
+import { createExtraSpaces, dressSpaces } from '../water/spaces'
+import { createWaterFarm, createWaterState } from '../water/rules'
 
 export * from './state-constants'
 
@@ -259,6 +261,14 @@ export const normalizeState = (raw: GameState, getActionDefinition?: ActionDefin
       actionSpaces.push(teamSpace)
     }
   }
+  for (const extra of createExtraSpaces(raw)) {
+    const stored = spaceMap.get(extra.id)
+    if (stored) {
+      extra.takenBy = normalizeTakenBy(stored.takenBy)
+      extra.blockedBy = normalizeBlockedBy(stored.blockedBy)
+    }
+    actionSpaces.push(extra)
+  }
   if (raw.enableThroughTheSeasons) {
     for (const seasonSpace of createSeasonActionSpaces(raw.players?.length)) {
       const stored = spaceMap.get(seasonSpace.id)
@@ -304,7 +314,7 @@ export const normalizeState = (raw: GameState, getActionDefinition?: ActionDefin
   }
   const inDraftPhase = raw.phase === 'draft' && raw.draft != null
   const needsHands =
-    !inDraftPhase &&
+    !inDraftPhase && !raw.withoutHands &&
     raw.players.some(
       (player) =>
         (player.minorHand?.length ?? 0) === 0 ||
@@ -392,7 +402,7 @@ export const normalizeState = (raw: GameState, getActionDefinition?: ActionDefin
         : []
     } else {
       delete normalized.farmyardExtensions
-      delete normalized.farmTerrain
+      if (!normalized.water) delete normalized.farmTerrain
       delete normalized.sickWorkerIds
       delete normalized.resources.fuel
       delete normalized.resources.horse
@@ -561,7 +571,7 @@ export const normalizeState = (raw: GameState, getActionDefinition?: ActionDefin
     completedFeedingPhases: raw.completedFeedingPhases ?? 0,
   }
   ensureParentMotherScheduleLogs(normalizedState)
-  return normalizedState
+  return dressSpaces(normalizedState)
 }
 
 export const cloneStateWithHistory = (state: GameState, getActionDefinition?: ActionDefinitionLookup): GameState =>
@@ -949,6 +959,23 @@ export const createInitialState = (
     nextOrdinaryCardDrawChoiceSeq: 1,
     workPhaseObtainedResources: {},
     completedFeedingPhases: 0,
+  }
+  if (options.withoutHands) {
+    initialState.withoutHands = true
+    for (const player of players) { player.minorHand = []; player.occupationHand = [] }
+    if (options.enableIrrigation) {
+      initialState.water = createWaterState(gameSeed)
+      for (const player of players) {
+        player.water = createWaterFarm()
+        player.farmTerrain = []
+        player.resources = { ...player.resources, fruit: 0, cider: 1 }
+      }
+      // 规则书：不论几个人都只用 10 张基本大改良，再加 2 张新的；磨坊另外抽 4 座
+      initialState.majorImprovementSupply = undefined
+      initialState.availableMajorImprovements = [...standardMajorImprovementIds, 'Major_Water_FoodPress', 'Major_Water_FermentationVat', ...initialState.water.mills.map(mill => mill.id)]
+    }
+    initialState.actionSpaces.push(...createExtraSpaces(initialState))
+    dressSpaces(initialState)
   }
   if (preparation === 'apply') {
     applyRoundGrowth(initialState)

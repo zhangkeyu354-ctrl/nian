@@ -23,6 +23,7 @@ import {
 } from './farmyard.ts'
 import { getOrdinaryStableCount } from './stables.ts'
 import { getPastureSize } from './pasture'
+import { canWaterField, roomsStayDry } from '../water/rules'
 import { buildFarmPositionSelectionRequest } from './farm-position-selection.ts'
 
 const STABLE_WOOD_COST = 2
@@ -79,7 +80,7 @@ export const buildRoomFarmInteraction = (
   const lockedKeys = collectLockedFarmTileKeys(player)
   const selectableTiles = getFarmyardTilePositions(normalized).filter((tile) => {
     const key = positionKey(tile)
-    return !occupied.has(key) && !lockedKeys.has(key)
+    return !occupied.has(key) && !lockedKeys.has(key) && roomsStayDry(player, [tile])
   })
   const maxSelections = Math.min(
     selectableTiles.length,
@@ -250,7 +251,7 @@ export const buildSowFarmInteraction = (
     sourceCard?: string
     groupKey?: string
   }[] = normalized.fields.flatMap((field) => {
-    if (field.stacks.length !== 0) return []
+    if (field.stacks.length !== 0 || !canWaterField(player, field)) return []
     const key = positionKey({ row: field.row, col: field.col })
     if (excludedKeys.has(key)) return []
     if (allowedKeys && !allowedKeys.has(key)) return []

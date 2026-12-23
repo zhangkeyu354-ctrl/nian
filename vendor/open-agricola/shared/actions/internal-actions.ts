@@ -3,6 +3,7 @@ import { createResolveTimedRuleAction } from './effects/internal/resolve-timed-r
 import { ruleConditionAction } from './effects/internal/rule-condition'
 import { ruleGainAction } from './effects/internal/rule-gain'
 import type { ActionDefinition } from '../contract/types'
+import { waterActionDefinitions } from '../water/actions'
 import { futureMeeplesAction } from './effects/internal/future-meeples'
 import { completePreparationAction } from './effects/internal/complete-preparation'
 import { collectAction } from './effects/collect'
@@ -69,6 +70,7 @@ import { moorSoloRetentionAction } from './effects/internal/moor-solo-retention'
 import type { FlowActionResolver } from './flow'
 
 export const createInternalActionDefinitions = (resolveAction: FlowActionResolver): ActionDefinition[] => [
+  ...waterActionDefinitions,
   futureMeeplesAction,
   completePreparationAction,
   collectAction,

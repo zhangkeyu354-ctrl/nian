@@ -1,6 +1,7 @@
 import { mateOf } from "./team.ts";
-import { draftSeatProgress, type GameCore, type Goods, type Interaction, type Option, type PlayerState, type Response, type Tile } from "../engine/index.mjs";
+import { draftSeatProgress, type GameCore, type Goods, type Interaction, type Option, type PlayerState, type Request, type Response, type Tile } from "../engine/index.mjs";
 import { fill, worth } from "./feed.ts";
+import { around, beside, keyTile, millLevel, reach, roots, wet } from "./water.ts";
 
 /** 一步操作：玩家和电脑走同一个入口。 */
 export type Step =
@@ -55,6 +56,10 @@ function rate(core: GameCore, me: PlayerState, id: string): number {
   else if (id === "day-laborer") n += 3 + hungry;
   else if (id === "meeting-place") n += 2.5;
   else if (id.startsWith("resource-market")) n += 5;
+  else if (id === "water-irrigation") n += (me.water?.canals.length ?? 0) < 9 ? 5 + Math.min(3, r.wood) : 1;
+  else if (id === "water-seeds") n += 5;
+  else if (id === "water-fruit") n += Math.min(3, r.fruit) * 5;
+  else if (id === "water-trench") n += 4 + hungry;
   return n;
 }
 
@@ -88,6 +93,28 @@ function swaps(me: PlayerState, mate: PlayerState): { give?: Goods; take?: Goods
   for (const k of goods) if (me.resources[k] >= 2) out.push({ give: { [k]: 1 } });
   for (const k of goods) if (mate.resources[k] >= 2) out.push({ take: { [k]: 2 } });
   return out;
+}
+
+/** 灌溉：一段一段地挑最有用的地方挖；能种果树就种，磨坊放在水最多的格子。 */
+function* flow(q: NonNullable<Request["water"]>, me: PlayerState): Generator<Step> {
+  const farm = me.water!, trees = Object.keys(farm.trees).map(keyTile);
+  if (q.kind === "canal") {
+    const picks: string[] = [], dry = me.fields.filter(t => !wet(farm.canals, [t]));
+    const good = (e: string) => me.fields.filter(t => around(t).includes(e)).length * 2 + dry.filter(t => around(t).includes(e)).length * 6 + trees.filter(t => around(t).includes(e)).length * 2.5
+      + Object.keys(farm.mills).filter(k => around(keyTile(k)).includes(e)).length * 3 + me.pastures.filter(p => p.tiles.some(t => around(t).includes(e))).length * 1.5
+      - Math.min(9, ...dry.map(t => Math.abs(t.col + 0.5 - (+e.split("-")[2] + (e[0] === "H" ? 0.5 : 0))) + Math.abs(t.row + 0.5 - (+e.split("-")[1] + (e[0] === "V" ? 0.5 : 0))))) * 0.6;
+    const most = q.free ? q.max : Math.min(q.max, Math.max(q.min, 9 - farm.canals.length, dry.length ? 2 : 0));
+    while (picks.length < most) { const e = reach([...farm.canals, ...picks], q.edges).sort((a, b) => good(b) - good(a))[0]; if (!e) break; picks.push(e); }
+    for (let n = picks.length; n >= Math.max(1, q.min); n--) yield { t: "choice", value: "confirm", payload: { edges: picks.slice(0, n) } };
+  } else if (q.kind === "mill") for (const tile of [...q.tiles].sort((a, b) => wet(farm.canals, [b]) - wet(farm.canals, [a]) || b.col - a.col)) yield { t: "choice", value: "confirm", payload: { tile } };
+  else if (q.kind === "fruit") {
+    const picks: Tile[] = [];
+    while (picks.length < Math.min(q.fruit, Math.max(0, 4 - trees.length))) { const tile = q.tiles.filter(t => !picks.some(p => p.row === t.row && p.col === t.col) && roots(farm.trees, picks, t)).sort((a, b) => wet(farm.canals, [b]) - wet(farm.canals, [a]) || b.col - a.col)[0]; if (!tile) break; picks.push(tile); }
+    for (let n = picks.length; n > 0; n--) yield { t: "choice", value: "confirm", payload: { trees: picks.slice(0, n) } };
+    if (q.cider) yield { t: "choice", value: "confirm", payload: { cider: Math.min(2, q.fruit) } };
+    for (const tile of q.tiles) if (roots(farm.trees, [], tile)) yield { t: "choice", value: "confirm", payload: { trees: [tile] } };
+  }
+  yield { t: "choice", value: "skip" };
 }
 
 /** 按好坏顺序给出当前这一步可以怎么走；前面的走不通就试后面的。 */
@@ -125,7 +152,7 @@ export function* ideas(core: GameCore, i: Interaction, seat: number): Generator<
   if (q.farm) {
     const f = q.farm;
     if (f.farmType === "plow") {
-      const near = (t: Tile) => me.fields.filter(x => Math.abs(x.row - t.row) + Math.abs(x.col - t.col) === 1).length;
+      const near = (t: Tile) => me.fields.filter(x => beside(x, t)).length + (me.water && wet(me.water.canals, [t]) ? 2 : 0);
       for (const tile of [...f.selectableTiles].sort((a, b) => near(b) - near(a) || a.col - b.col)) yield { t: "select", payload: { tile } };
     } else if (f.farmType === "room") for (const tile of [...f.selectableTiles].sort((a, b) => a.col - b.col)) yield { t: "select", payload: { rooms: [tile] } };
     else if (f.farmType === "stable") for (const tile of [...f.selectableTiles].sort((a, b) => b.col - a.col)) yield { t: "select", payload: { stables: [tile] } };
@@ -155,6 +182,7 @@ export function* ideas(core: GameCore, i: Interaction, seat: number): Generator<
       for (const edges of fencePlans(free, new Set(f.selectableEdges), new Set(mate.fenceSegments.map(x => x.edge)))) if (core.quoteFenceSelection(seat, i.requestKey, { edges, partner: true }).valid) yield { t: "select", payload: { partner: true, edges } };
     }
   }
+  if (q.water) { yield* flow(q.water, me); if (i.allowedCommands.includes("undoStep")) yield { t: "undo" }; if (i.allowedCommands.includes("undoAction")) yield { t: "undo", whole: true }; return; }
   if (q.team) { for (const payload of swaps(me, s.players[mateOf(seat)])) yield { t: "choice", value: "confirm", payload }; if (i.allowedCommands.includes("undoStep")) yield { t: "undo" }; if (i.allowedCommands.includes("undoAction")) yield { t: "undo", whole: true }; return; }
   if (q.selection) {
     const x = q.selection, least = x.minSelections ?? 0;
@@ -192,7 +220,7 @@ export function value(p: PlayerState, round: number): number {
   const cook = p.improvements.some(i => /CookingHearth/.test(i)) ? 2 : p.improvements.some(i => /Fireplace/.test(i)) ? 1 : 0, oven = p.improvements.some(i => /Oven/.test(i));
   let v = step(p.fields.length, [2, 3, 4, 5]) + step(p.pastures.length, [1, 2, 3, 4]) + step(grain, [1, 4, 6, 8]) + step(veg, [1, 2, 3, 4]) + step(r.sheep, [1, 4, 6, 8]) + step(r.boar, [1, 3, 5, 7]) + step(r.cattle, [1, 2, 4, 6]);
   const pens = new Set(p.pastures.flatMap(q => q.tiles.map(t => t.row * 5 + t.col))), used = new Set([...p.fields, ...p.roomTiles, ...p.stableTiles].map(t => t.row * 5 + t.col)); for (const k of pens) used.add(k);
-  v += used.size - 15 + p.stableTiles.filter(t => pens.has(t.row * 5 + t.col)).length + rooms * (p.houseType === "stone" ? 2 : p.houseType === "clay" ? 1 : 0) - r.begging * 3;
+  v += used.size + (p.water ? Object.keys(p.water.trees).length + Object.keys(p.water.mills).length : 0) - 15 + p.stableTiles.filter(t => pens.has(t.row * 5 + t.col)).length + rooms * (p.houseType === "stone" ? 2 : p.houseType === "clay" ? 1 : 0) - r.begging * 3;
   for (const c of [...p.improvements, ...p.minorPlayed]) v += cardVp(c);
   // 每口人本身 3 分，剩下每轮还能多干一份活
   v += heads * 3 + (heads - 2) * left * 1.5 + Math.min(Math.max(0, rooms - heads), 1 + (left > 6 ? 1 : 0)) * Math.min(5, left * 0.7);
@@ -206,7 +234,14 @@ export function value(p: PlayerState, round: number): number {
     for (const [k, each] of [["sheep", 0.35], ["boar", 0.45], ["cattle", 0.55]] as const) if (r[k] >= 2) v += each * Math.min(3, left * 0.4);
   }
   // 沼泽扩展：清掉的地更值钱，燃料要够下次取暖
-  const land = (p.farmTerrain as unknown[] | undefined)?.length; if (land !== undefined) { const heat = Math.max(0, rooms - (p.houseType === "stone" ? 2 : p.houseType === "clay" ? 1 : 0)), fuel = r.fuel ?? 0; v -= land * 0.5 * early + Math.max(0, heat - fuel - Math.min(2, r.wood)) * (next - round < 2 ? 2 : 0.8); v += Math.min(4, fuel) * 0.25 + step(r.horse ?? 0, [1, 2, 4, 6]); }
+  const land = (p.farmTerrain as unknown[] | undefined)?.length; if (land !== undefined && !p.water) { const heat = Math.max(0, rooms - (p.houseType === "stone" ? 2 : p.houseType === "clay" ? 1 : 0)), fuel = r.fuel ?? 0; v -= land * 0.5 * early + Math.max(0, heat - fuel - Math.min(2, r.wood)) * (next - round < 2 ? 2 : 0.8); v += Math.min(4, fuel) * 0.25 + step(r.horse ?? 0, [1, 2, 4, 6]); }
+  if (p.water) {
+    const w = p.water, trees = Object.keys(w.trees);
+    v += step(w.canals.length, [3, 5, 7, 9]) + step(trees.length, [1, 2, 3, 4]) + step(r.fruit, [1, 3, 5, 7]) + trees.length + Object.keys(w.mills).reduce((n, k) => n + 1 + [0, 0, 1, 1, 2][millLevel(w, k)] + millLevel(w, k) * 0.7 * early, 0);
+    v += Math.min(3, r.cider) * Math.min(1.6, left * 0.4) + Math.min(r.fruit, left) * 0.6 + trees.reduce((n, k) => n + Math.min(3, wet(w.canals, [keyTile(k)])) * 0.6 * early * 2, 0);
+    // 没水的田种不了，牧场没水生不了小牲口
+    v += p.fields.reduce((n, f) => n + (wet(w.canals, [f]) ? 1.6 : -0.6) * early, 0) + p.pastures.reduce((n, q) => n + (wet(w.canals, q.tiles) ? 1 : 0) * early, 0);
+  }
   // 粮食：到下次收获前还差多少。离得越近越要命
   const reap = p.fields.reduce((n, f) => n + (f.stacks.length ? 1 : 0), 0), meat = cook ? r.sheep * 2 + r.boar * (cook + 1) + r.cattle * (cook + 2) : 0, spare = r.grain * (oven || cook ? 1.6 : 1) + r.vegetable * (cook ? 2 : 1), need = heads * 2, have = r.food + Math.min(need, spare * 0.8 + meat * 0.8 + reap * 0.7), near = next - round;
   v -= Math.max(0, need - have) * (near === 0 ? 2.8 : near === 1 ? 1.5 : near === 2 ? 1 : 0.75); v += Math.min(Math.max(0, r.food - need), 8) * (left > 1 ? 0.35 : 0) + Math.min(r.food, need) * 0.3;

@@ -1,6 +1,7 @@
 import type { ActionExecutionContext, ActionChoiceOption, ActionSpace, GameState, PlayerState, Resource } from '../../contract/types'
 import type { CardListenerDispatchInput } from '../../cards/card-listeners'
 import { canSpaceAcceptWorker, filterActionSpacesByIds, findActionSpaceById, isSpaceBlocked } from '../../domain/space'
+import { canDrink } from '../../water/rules'
 import { canMoorWorkerEnterSpace } from '../../moor/heating'
 import { getMatchingListeners, executeCardListener, listenerOwnerOptions } from '../../cards/card-listeners'
 import { resetComputeReplaceGuards } from '../../engine/replace-guard'
@@ -208,6 +209,14 @@ export function computeAllowedPlacementSpaces(
       if (!space || !canPlaceWorkerOnSpace(state, player, space, { ...contextOverrides, allowOccupied: true })) continue
       extra.push({ spaceId, allowOccupied: true, option: opt })
     }
+  }
+
+  // 本站新增：花 1 苹果酒，去只有 1 个人的格子。累积格按印着的数量补货
+  for (const space of state.actionSpaces) {
+    if (!canDrink(state, player, space)) continue
+    const stocked = { ...space, resources: { ...space.resources } }
+    for (const [key, amount] of Object.entries(space.gainPerRound)) stocked.resources[key as keyof Resource] = (stocked.resources[key as keyof Resource] ?? 0) + (amount ?? 0)
+    if (canPlaceWorkerOnSpace(state, player, stocked, { ...contextOverrides, allowOccupied: true })) extra.push({ spaceId: space.id, allowOccupied: true })
   }
 
   const seen = new Set<string>()

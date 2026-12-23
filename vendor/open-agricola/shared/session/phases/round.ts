@@ -1,7 +1,9 @@
 import type { AnytimeTurnAffiliation } from '../../contract/anytime-activation'
 import type { ActionHookRegistry } from '../../actions/hooks'
 
-import type { ActionFlow, ExchangeBatchEntry, GameState, InteractionRequest, PlayerState } from '../../contract/types.ts'
+import { waterLog } from '../../water/actions'
+import { canDrink, rewardMill } from '../../water/rules'
+import type { ActionFlow, ExchangeBatchEntry, GameState, InteractionRequest, PlayerState, Resource } from '../../contract/types.ts'
 import { activeWorkSnakeOpening, roundWorkOrderStartIdx, workersAvailable, workersAtHome } from '../../domain/player.ts'
 import { getPlacedAnimalsByType } from '../../domain/animal-zones.ts'
 import { findActionSpaceById } from '../../domain/space.ts'
@@ -134,24 +136,33 @@ export const takeAction = (
   if (!player) return core.emitResponse(false, 'no workers available')
   const space = findActionSpaceById(state, spaceId)
   if (!space) return core.emitResponse(false, 'space unavailable')
+  // 本站新增：花苹果酒进有人的格子，先按印着的数量补货；进不去再还原
+  const drinks = canDrink(state, player, space), stock = { ...space.resources }
+  if (drinks) for (const [key, amount] of Object.entries(space.gainPerRound)) space.resources[key as keyof Resource] = (space.resources[key as keyof Resource] ?? 0) + (amount ?? 0)
   if (!canEnterActionSpace(state, player, space, {
     actionHooks: core.actionHooks,
     vetoesAction: (entry) => core.listenersVetoIsDoableCheck(player, entry),
     isActionDoable: (entry, baseDoable) =>
       core.applyIsDoableCheck(player, entry, baseDoable),
   })) {
+    space.resources = stock
     return core.emitResponse(false, 'space unavailable')
   }
   const worker = selectWorkerForMoorAction(state, player, spaceId)
-  if (!worker) return core.emitResponse(false, 'no workers available')
+  if (!worker) { space.resources = stock; return core.emitResponse(false, 'no workers available') }
 
+  const stocked = space.resources
+  space.resources = stock
   core.appendCommandEntryHistory(true)
+  space.resources = stocked
+  if (drinks) { player.resources.cider! -= 1; waterLog(state, player, 'drink', { space: space.id }) }
   core.setTurnOwner(playerIndex)
   player._activeActionBonusSources = []
   core.setActionStartPlayerSnapshot(core.cloneSessionPlayer(player))
   core.resetActionResultDetails()
   const personUse = applyActionPlacement(state, player, space, worker.id, core.allocActionToken())
   const use = recordActionSpaceUse({ state, player, space }, { newPlacement: true, personUse })
+  rewardMill(state, player, space.id)
 
   core.pushEngineFrame({
     engine: core.createEngineForSpace(spaceId, use),

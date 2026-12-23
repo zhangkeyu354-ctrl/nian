@@ -6,6 +6,7 @@ import {
   getWorkshopScoringMaterials,
 } from '../cards/card-rule-contributions'
 import { getFencedStableCount } from './pasture'
+import { scoreWater } from '../water/rules'
 import type { GameState, PlayerState, Resource } from '../contract/types.ts'
 import { getFarmyardTileCount } from '../domain/farm.ts'
 import { getLogicalFields } from '../cards/helpers/card-field.ts'
@@ -52,6 +53,10 @@ type ScoreCategoryKey =
   | 'parentCards'
   | 'cardBonusVp'
   | 'beggings'
+  | 'canals'
+  | 'trees'
+  | 'fruits'
+  | 'mills'
 
 export type ScoreEntry =
   | { type: 'quantity'; quantity: number; score: number }
@@ -128,6 +133,8 @@ const RESOURCE_KEYS: (keyof Resource)[] = [
   'cattle',
   'horse',
   'fuel',
+  'fruit',
+  'cider',
   'begging',
 ]
 
@@ -728,6 +735,8 @@ export const computeScores = (authoritativeState: GameState): PlayerScoreSummary
         { type: 'quantity', quantity: beggingCount, score: beggingScore },
       ],
     })
+
+    for (const { key, quantity, score } of scoreWater(player)) categories.push({ key, total: score, quantity, entries: [{ type: 'quantity', quantity, score }] })
 
     const total = categories.reduce((sum, category) => sum + category.total, 0)
     return {

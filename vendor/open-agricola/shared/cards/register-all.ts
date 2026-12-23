@@ -1281,6 +1281,7 @@ import { Major_Moor_PeatCharcoalKiln } from './major/moor-peat-charcoal-kiln'
 import { Major_Moor_ForestersLodge } from './major/moor-foresters-lodge'
 import { Major_Moor_RidingStables } from './major/moor-riding-stables'
 import { Major_Moor_MuseumOfTheMoors } from './major/moor-museum-of-the-moors'
+import { waterMajorImpls } from './major/water'
 import { Major_Moor_HeatingOven } from './major/moor-heating-oven'
 import { Major_Moor_VillageChurch } from './major/moor-village-church'
 
@@ -2564,6 +2565,7 @@ export const ALL_CARD_IMPLS: Readonly<Record<string, CardImpl>> = {
   'Major_Moor_ForestersLodge': Major_Moor_ForestersLodge.impl,
   'Major_Moor_RidingStables': Major_Moor_RidingStables.impl,
   'Major_Moor_MuseumOfTheMoors': Major_Moor_MuseumOfTheMoors.impl,
+  ...waterMajorImpls,
   'Major_Moor_HeatingOven': Major_Moor_HeatingOven.impl,
   'Major_Moor_VillageChurch': Major_Moor_VillageChurch.impl,
 }
