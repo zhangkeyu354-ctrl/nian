@@ -11,7 +11,7 @@ export const botMini: Record<MiniId, () => number> = {
 export const tombFall = (seed: number) => { let x = seed; for (let i = 1; i < 9; i++) { x = (x * 48271) % 2147483647; if (i > 1 && x / 2147483647 < 0.1 + i * 0.05) return i; } return 9; };
 /** 每款游戏能拿到的最好和最差成绩、按成绩算至少要花多少毫秒。只有自己玩自己的几款要核对。 */
 const LIMIT: Partial<Record<MiniId, { best: number; worst: number; ms?: (v: number) => number }>> = {
-  color: { best: -120, worst: -3000 }, draw: { best: -110, worst: -9999 }, clock: { best: 0, worst: -7000, ms: () => 1000 }, odd: { best: -900, worst: -60000, ms: (v) => Math.max(0, -v - 30000) }, order: { best: -2200, worst: -60000, ms: (v) => Math.max(0, -v - 30000) }, count: { best: 0, worst: -30, ms: () => 4500 },
+  color: { best: -120, worst: -3000 }, draw: { best: -110, worst: -9999 }, clock: { best: 0, worst: -7000, ms: () => 1000 }, /* 成绩里含点错的罚时，不能拿成绩当真花掉的时间 */ odd: { best: -900, worst: -60000, ms: () => 900 }, order: { best: -2200, worst: -60000, ms: () => 2200 }, count: { best: 0, worst: -30, ms: () => 4500 },
   lights: { best: 10, worst: 0, ms: (v) => v * 500 }, stack: { best: 80, worst: 0, ms: (v) => v * 150 }, stopgo: { best: 150, worst: 0, ms: () => 13500 }, coins: { best: 60, worst: 0, ms: () => 13500 }, mole: { best: 50, worst: 0, ms: () => 13500 }, balloon: { best: 60, worst: 0, ms: (v) => v * 40 },
   dodge: { best: 30.1, worst: 0, ms: (v) => v * 950 }, pairs: { best: -3000, worst: -90000, ms: (v) => -v * 0.9 }, needle: { best: 300, worst: 0, ms: () => 1500 }, gun: { best: 27, worst: 0, ms: () => 6000 }, shade: { best: 70, worst: 0, ms: () => 17000 }, wire: { best: 25, worst: 0, ms: (v) => v * 120 },
   gone: { best: 30, worst: 0, ms: () => 7000 }, curl: { best: 0, worst: -500, ms: () => 1200 }, code: { best: 10, worst: 0 },
