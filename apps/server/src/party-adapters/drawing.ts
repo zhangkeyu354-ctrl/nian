@@ -18,7 +18,8 @@ export function drawingParty(mode: "tp" | "fa", rooms: Map<string, DrawingRoom>,
     },
     join(code, name) { const room = rooms.get(code); if (!room) return null; const p = room.claim(name); room.apply(room.player(p.token)!, { op: randomUUID(), scope: "lobby", action: { type: "READY" } }); room.save(); return { token: p.token, playerId: p.id }; },
     result(code) {
-      const game = rooms.get(code)?.file.game;
+      const room = rooms.get(code), game = room?.file.game;
+      if (Date.now() < (room?.showUntil ?? 0)) return null; // 等传情画意的结算演完
       if (game?.phase !== "RESULT") return null;
       const order = game.players.map((_, i) => i);
       if (mode === "fa") order.sort((a, b) => Number((game.winner === "fake") === (game.players[b].id === game.fakeId)) - Number((game.winner === "fake") === (game.players[a].id === game.fakeId)));
