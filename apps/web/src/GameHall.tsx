@@ -68,15 +68,15 @@ export const SOLO_GAMES = ["rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr"
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
-  { key: "party", label: "派对聚会", games: ["rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
-  { key: "role", label: "身份推理", games: ["avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
-  { key: "word", label: "文字猜词", games: ["uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
+  { key: "party", label: "派对聚会", games: ["we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "role", label: "身份推理", games: ["we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
+  { key: "word", label: "文字猜词", games: ["we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -113,6 +113,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "we", added: "2026-12-23", title: "狼人真言", en: "Werewords", min: 2, max: 20, tag: "猜词 · 隐藏身份", time: "10 分钟", blurb: "村长心里有个词，只能回答「是」或「不是」。大家抢着提问，狼人知道答案却在带偏你。猜中了，狼人还能靠认出先知翻盘；没猜中，就投票抓狼。打字和语音都能玩。", art: img("/assets/hall/we-card.webp"), bg: "#27418a", fill: true, online: "/?game=we", join: (c) => "/?game=we&room=" + c.toUpperCase() },
   { id: "crime-scene", updated: "2026-12-23", added: "2026-11-21", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },
   { id: "hw", added: "2026-12-10", updated: "2026-12-23", title: "画物语", en: "Hua Wu Yu", min: 3, max: 12, tag: "派对 · 看图说故事", time: "30 分钟", blurb: "说书人看着手里的一张图说一句话，大家各挑一张最像的图混进去，再投票找出说书人那张。说得太直白、太玄都拿不到分——要有人懂、有人不懂。支持打字或语音。", art: img("/assets/hall/hw-card.webp"), bg: "#1a2144", fill: true, online: "/?game=hw", join: (c) => "/?game=hw&room=" + c.toUpperCase() },
   { id: "ma", updated: "2026-12-23", title: "魔法运动员", en: "Magical Athlete", min: 2, max: 8, tag: "赛跑 · 选秀", blurb: "选秀怪咖选手，每场派上场比赛。香蕉让人滑倒、巨婴挡住整条跑道。", art: img("/assets/magical-athlete/lobby/cover.webp"), bg: "#2c6a3a", fill: true, online: "/?game=ma", join: (c) => `/?game=ma&room=${c}` },
