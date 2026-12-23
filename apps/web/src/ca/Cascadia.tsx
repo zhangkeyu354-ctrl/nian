@@ -20,7 +20,11 @@ import {lands,type Land} from "./ca-art.tsx";
 import "./ca-motion.css";
 import { Rules,Sheet,beasts } from "./CaPanels.tsx";
 import { CA_DEFAULT_CONFIG, CaRoomSettings, caModeLabel, caSeatsFor } from "./CaRoomSettings.tsx";
+import { Clearing, hourAt, type Hour } from "./CaClearing.tsx";
+import { fxLeaves } from "./ca-fx.ts";
+import { sfxEnd, sfxTurn, sfxTurnTile } from "./ca-sfx.ts";
 import "./cascadia.css";
+import "./ca-wild.css";
 type Tab="menu"|"rules"|"settings"|"members"|"leave"|"close"|"notes"|"maps"|"achievements";
 function Brand(){return <span className="ca-brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#da9a52" d="M20 2 36 11v18l-16 9-16-9V11z"/><path fill="#2c5845" d="m4 25 9-12 5 8 5-12 13 16v4l-16 9-16-9z"/><path fill="#f5e9c9" d="m23 9 6 9-4-2-2 2-2-3-2 2z"/><path d="m6 27 8-5 5 3 10-4 6 4" fill="none" stroke="#9dbca3" strokeWidth="2"/></svg><b>卡斯卡迪亚之旅</b></span>}
 function hear(){try{return !document.hidden&&localStorage.getItem("dp-sound")!=="0"}catch{return !document.hidden}}
@@ -60,7 +64,7 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
   const wildlife=confirmed?(target?fauna[confirmed.animal]+"入住"+(places?[...new Set(places.tile.edges)].map(l=>lands[l]).join("与"):"保护地"):"放归了"+fauna[confirmed.animal]):(now.filled>old.filled?"安置了一只动物":"拼起地块，放归了动物");
   const line=(r.seats.find(s=>s.id===p.seatId)?.name??"伙伴")+"："+(landmark?"建成"+lands[landmark.habitat]+"地标，":"")+wildlife+(confirmed?.earnedNature?"，获得一枚松果":"");
   setBeat(line);addNote(line);
-  if(sound&&hear())playFxSound(confirmed&&!target?"card_slide":"card_place",true);
+  if(!motion.enabled&&sound&&hear())playFxSound(confirmed&&!target?"card_slide":"card_place",true);
  },[r?.code,r?.match,game,sound,net.online]);
  const previousPhase=useRef<string|undefined>(undefined),deal=useRef<Animation[]>([]);
  useLayoutEffect(()=>{const from=previousPhase.current;previousPhase.current=phase;
@@ -93,6 +97,7 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
    const a=slot(i,".ca-offer-animal");
    if(a)run.push(a.animate([{transform:"rotateY(90deg) scale(.85)",opacity:.3},{transform:"rotateY(-12deg) scale(1.1)",opacity:1,offset:.65},{transform:"none",opacity:1}],{duration:360,delay:fresh.length?560+k*80:k*80,easing:"ease-out",fill:"backwards"}));
   });
+  if(turned.length)sfxTurnTile();
   if(turned.length>=3)setHint(turned.length>=4?"四只动物相同，整批放回、重新抽":"三只同类放回，换了一批动物");
   else if(turned.length)setHint("换了 "+turned.length+" 只动物");
   swaps.current.push(...run);
@@ -104,6 +109,10 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
  useEffect(()=>{setConfig(r?.config??CA_DEFAULT_CONFIG);setSettingError("");setSeat("");setSummaryMap(undefined);setHint("");open(null)},[r?.code,r?.match,phase]);
  useEffect(()=>{if(!hint)return;const h=setTimeout(()=>setHint(""),2800);return()=>clearTimeout(h)},[hint]);
  const cue=()=>{if(sound&&hear())playFxSound("click",true)};
+ // 轮到自己：木琴两声；一局结束：满屏落叶
+ const myTurn=phase==="playing"&&!!me&&!me.managed&&game?.activeSeatId===me.id,wasMine=useRef(myTurn),wasEnd=useRef(phase);
+ useEffect(()=>{if(myTurn&&!wasMine.current&&net.online)sfxTurn();wasMine.current=myTurn},[myTurn]);
+ useEffect(()=>{if(phase==="finished"&&wasEnd.current==="playing"){sfxEnd();if(motion.enabled)fxLeaves(innerWidth,0)}wasEnd.current=phase},[phase]);
  async function copyCode(){if(!r)return;try{await navigator.clipboard.writeText(r.code);setHint("房号已复制")}catch{setHint("房间号："+r.code)}}
  const resolvedMap=game?.players.find(p=>p.seatId===summaryMap?.id),highlight=resolvedMap&&summaryMap?.land?corridor(resolvedMap.board,summaryMap.land):undefined,lobby=phase==="waiting",observer=!!r&&r.me<0;
  const settingUp=game?.landmarks?.setupTiles != null;
@@ -113,6 +122,7 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
  const achievementRound=phase==="finished"&&game&&me&&!me.bot&&r?caAchievementRound(game,me.id,new Set(r.seats.filter(s=>!s.bot).map(s=>s.id))):null;
  const achievementKey=achievementRound&&me&&r?me.id+":"+r.match:undefined;
  const marketLimit=game?.quick?.marketLimit??20;
+ const hour:Hour=phase==="finished"?"night":phase==="playing"&&game?hourAt(Math.min(marketLimit,Math.min(...game.players.map(p=>p.turns))+1),marketLimit):"day";
  const needsQuickPartner=!!(r?.config.quick&&r.seats.length<(r.startGate?.minimum??2));
  const waitWhy=!net.online?"正在重连，连好后才能开始。":absent>0?`有 ${absent} 位已入座的伙伴离线，等他们回到原座。`:"";
  const seatLimit=r?.seatLimit??4;
@@ -151,7 +161,8 @@ export function Cascadia({code,token}:{code?:string;token?:string}){
   else if(a.type!=="place"){cue();log("供应区的动物已更新")}
   return true;
  }
- return <div ref={viewport} data-own-click-sound="1" className="ca-world" data-motion={motion.enabled?"on":"off"} data-compact-group={compactGroup||undefined} data-party={r?.party||undefined} data-phase={phase??"entry"}>
+ return <div ref={viewport} data-own-click-sound="1" className="ca-world ca-wild" data-hour={hour} data-motion={motion.enabled?"on":"off"} data-compact-group={compactGroup||undefined} data-party={r?.party||undefined} data-phase={phase??"entry"}>
+ <Clearing hour={hour} busy={(r?.code??"")+(phase??"")}/>
  {(!r||phase!=="finished")&&<header className="ca-top"><Brand/>{compactGroup&&focusedPlayer&&<button type="button" className="ca-compact-switch" aria-haspopup="dialog" aria-label={"切换保护地，当前查看"+name(focus)} onClick={()=>open("maps")}><AnimalIcon animal={beasts[focusedIndex%5]}/><span><strong>{focus===me?.id?"我的保护地":"第"+(focusedIndex+1)+"席的保护地"} ▾</strong><small>{focusedPlayer.board.length} 块地 · {focusedPlayer.board.filter(s=>s.animal).length} 只动物</small></span></button>}<div className="ca-top-end">{game?.phase==="playing"&&<span className="ca-round">{settingUp?`选原生地 · ${setupDone}/${game.players.length}`:`第 ${Math.min(marketLimit,Math.min(...game.players.map(p=>p.turns))+1)} / ${marketLimit} ${game.quick?"市场轮":"轮"}`}</span>}{r&&!game&&<button type="button" className="ca-code" onClick={copyCode}>{r.code} · 复制</button>}<button type="button" className="ca-menu" onClick={openMenu}>更多</button></div></header>}
  {!r&&!net.code?<main className="ca-entry"><div className="ca-poster"><ParkArt/><div><small>西北山野 · 栖息地拼图</small><h1>卡斯卡迪亚<br/>之旅</h1><p>拼起山川森林，让野生动物各得其所。</p></div></div><form className="ca-journey" onSubmit={e=>{e.preventDefault();if(net.online&&!net.busy)void net.create(nickname)}}><small id="ca-entry-connection" role="status" aria-live="polite">{net.online?"准备出发":"正在连接，连上后即可开房或加入"}</small><h2>开启你的保护地</h2><label>怎么称呼你<input maxLength={16} value={nickname} placeholder="输入昵称" onChange={e=>nick(e.target.value)}/></label><button type="submit" aria-describedby={!net.online?"ca-entry-connection":undefined} disabled={!net.online||net.busy||!nickname.trim()} className="ca-primary">创建房间</button><div className="ca-join"><label>已有房间号<input maxLength={4} value={joinCode} autoCapitalize="characters" placeholder="四位房号" onChange={e=>setJoin(e.target.value.toUpperCase())}/></label><button type="button" aria-describedby={!net.online?"ca-entry-connection":undefined} disabled={!net.online||net.busy||joinCode.trim().length!==4||!nickname.trim()} onClick={()=>void net.go(joinCode,nickname)}>加入房间</button></div><button type="button" className="ca-link" onClick={()=>open("rules")}>第一次玩？看看怎么玩</button></form></main>
  :!r?<div className="ca-empty" role="status">{net.error||"正在进入保护地…"}</div>
