@@ -260,6 +260,35 @@ await run("补记", async () => {
   assert((await pal.act({ type: "NOTE", line: n, text: "家里有吗？" })).ok); await h.getByText("已经有人记好了").waitFor(); await tag(h, "note").waitFor({ state: "detached" });
   await shot(h, "补记-3记好了"); assert.equal((await t.me()).stock.yesno, 34); t.end();
 });
+/** 玩家反馈：派对房里手机只剩六百来高，提问后记录被挤成一条缝 */
+await run("记录框", async () => {
+  for (const [n, height] of [[5, 617], [8, 617], [8, 530]] as const) {
+    const t = await room(n), { h } = t; await h.setViewportSize({ width: 402, height });
+    const rows = async (what: string, least: number) => { await h.waitForTimeout(300); const got = await h.locator(".we-feed").evaluate((e) => e.clientHeight); assert(got >= least, `${n} 人 ${height} 高，${what}：记录框只有 ${got}`); };
+    for (const want of ["村长", "玩家"]) {
+      for (let i = 0; ; i++) {
+        assert(i < 60); await tag(h, "start").click(); await tag(h, "word").waitFor(); const s = await t.me(); if ((s.mayor === s.mySeat) === (want === "村长")) break;
+        await h.getByRole("button", { name: "菜单" }).click(); await h.getByText("这局作废").click(); await h.getByText(/再点一次/).click(); await tag(h, "again").click(); await tag(h, "lobby").waitFor();
+      }
+      await mineNight(t, "记录框"); await botsNight(t); await sleep(t, "记录框");
+      const views = await Promise.all(t.bots.map((x) => x.get())), others = t.bots.filter((_, i) => views[i].mySeat !== views[i].mayor);
+      for (const [i, x] of others.entries()) await x.act({ type: "ASK", text: `第${i + 1}个问题` });
+      const target = h.locator(".we-target"), yes = h.locator('.we-tokens [data-token="yes"]');
+      if (want === "村长") {
+        await rows("村长", 75); await yes.click(); await target.getByText("第2个问题").waitFor();
+        // 先点屋子再答：答完要回到排队的下一个，不能停在答过的那条
+        await seat(h, views[t.bots.indexOf(others[1])].mySeat!).click(); await yes.click(); await target.getByText("第3个问题").waitFor(); assert.equal(await tag(h, "unfix").count(), 0);
+        const seen = await h.locator(".we-feed [data-on]").evaluate((e) => { const a = e.getBoundingClientRect(), b = e.closest(".we-feed")!.getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }); assert(seen, "正在答的那条要看得见");
+        await h.locator(".we-feed button").first().click(); await tag(h, "unfix").waitFor(); await shot(h, `记录框-${n}人-${height}-改答案`); await tag(h, "unfix").click(); await target.getByText("第3个问题").waitFor();
+      } else {
+        await tag(h, "quick").click(); await rows("开短语", 75); await tag(h, "input").fill("它是活的吗？"); await tag(h, "ask").click(); await tag(h, "ahead").getByText(`前面还有 ${n - 2} 个`).waitFor();
+        await rows("提问后", 75); await shot(h, `记录框-${n}人-${height}-提问后`); await tag(h, "quick").click(); await rows("提问后开短语", 75);
+      }
+      if (want === "村长") { await h.getByRole("button", { name: "菜单" }).click(); await h.getByText("这局作废").click(); await h.getByText(/再点一次/).click(); await tag(h, "again").click(); await tag(h, "lobby").waitFor(); }
+    }
+    t.end(); await h.setViewportSize(sizes[0]);
+  }
+});
 await run("德文双人", async () => {
   const [h, q] = pp; for (const p of [h, q]) { await p.goto(base); await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); }
   await h.goto(base + "/?game=we"); await tag(h, "claim").click(); await tag(h, "lobby").waitFor(); await q.goto(h.url()); await tag(q, "claim").click(); await tag(q, "lobby").waitFor();

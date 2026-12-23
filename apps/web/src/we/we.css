@@ -167,7 +167,7 @@ span.we-me{padding:4px 12px}
 .we-feed li[data-mine] b{color:var(--red)}
 .we-feed li[data-on]>button{box-shadow:inset 0 0 0 2px var(--red)}
 .we-feed u{color:var(--teal);text-underline-offset:3px}.we-feed span small{margin-left:6px;color:var(--mute);font-size:12px;white-space:nowrap}
-.we-app .we-ask[hidden]{display:none}
+.we-app :is(.we-ask,.we-actions)[hidden]{display:none}
 .we-feed li:last-child{animation:we-rise .25s var(--out)}
 .we-feed .empty{margin:auto;padding:0 20px;text-align:center;color:var(--mute);font-size:15px}
 .we-dock{display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px 12px max(12px,env(safe-area-inset-bottom));background:#efdfb8}
@@ -330,7 +330,7 @@ span.we-me{padding:4px 12px}
 [data-size=tiny] .we-village{padding:50px 6px 2px}[data-size=tiny] .we-village ul{--w:28px!important}[data-size=tiny] .we-village li small{display:none}
 [data-size=tiny] .we-village ul{grid-template-columns:repeat(auto-fit,minmax(56px,1fr))}[data-size=tiny] .we-stock{display:none}
 /* 宽屏和横屏：村子在左，记录和操作在右 */
-@media(min-width:820px),(orientation:landscape) and (max-height:520px){
+@media(min-width:820px),(orientation:landscape) and (min-width:560px) and (max-height:520px){
   .we-table{grid-template-columns:minmax(0,1.25fr) minmax(330px,1fr);grid-template-rows:auto minmax(0,1fr) auto!important}
   .we-village{grid-column:1;grid-row:1/-1;display:grid;align-items:end!important;padding:70px 14px 5%}
   .we-bar{right:auto;width:calc(100%*1.25/2.25)}
@@ -342,11 +342,25 @@ span.we-me{padding:4px 12px}
   .we-orb{width:84px;height:84px;top:calc(300px - 220px*(1 - (2*var(--go) - 1)*(2*var(--go) - 1)))}
   .we-flip{flex:0 1 340px!important}
 }
-@media(orientation:landscape) and (max-height:520px){.we-village ul{--w:46px!important}.we-flip{min-height:150px!important}.we-app .we-words button{min-height:62px}
+@media(orientation:landscape) and (min-width:560px) and (max-height:520px){.we-village ul{--w:46px!important}.we-flip{min-height:150px!important}.we-app .we-words button{min-height:62px}
   .we-app .we-tokens button[data-token]{grid-column:span 2;min-height:42px;font-size:16px}.we-stock{display:none}}
 [data-size=short] .we-village ul[data-crowd]{--w:28px;max-height:calc(var(--we-h)*.5)}[data-size=short] .we-table:has([data-crowd]) .we-stock{display:none}[data-size=tiny] .we-mask b{width:28px;height:28px;font-size:18px}[data-size=tiny] .we-village ul[data-crowd]{max-height:calc(var(--we-h)*.3);grid-template-columns:repeat(7,1fr)}[data-size=short] .we-peeking .we-art{width:76px;height:76px}
-@media(orientation:landscape) and (max-height:520px){.we-village:has([data-crowd]){padding:56px 8px 0}.we-app .we-village ul[data-crowd]{--w:26px!important;max-height:calc(var(--we-h) - 58px);grid-template-columns:repeat(7,1fr)}}
+@media(orientation:landscape) and (min-width:560px) and (max-height:520px){.we-village:has([data-crowd]){padding:56px 8px 0}.we-app .we-village ul[data-crowd]{--w:26px!important;max-height:calc(var(--we-h) - 58px);grid-template-columns:repeat(7,1fr)}}
 @media(min-width:820px) and (min-height:560px){.we-app .we-village ul[data-crowd]{--w:clamp(46px,4.500vw,72px)!important;gap:4px;max-height:calc(var(--we-h) - 110px)}.we-village ul[data-crowd] li b{font-size:14px!important}}
 @media(max-width:360px){.we-village li b{font-size:13px}.we-stock{gap:9px}}
 @media(prefers-reduced-motion:reduce){.we-app *,.we-sheet,.we-sheet *{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .we-q{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--red);color:#fff8e8;font:400 24px/1 "ZCOOL KuaiLe",sans-serif}
+/* 白天和投票：手机上（尤其派对房）先保证记录看得见，村子排矮一点，村长的按钮收成两行 */
+.we-pending small{margin-left:8px;color:var(--mute);font-size:13px;white-space:nowrap}
+.we-target .we-btn.small{float:right;min-height:30px;padding-block:2px;margin:-3px -4px 0 10px}
+@media(max-width:819px) and (orientation:portrait),(max-width:559px){
+  [data-size=short] .we-table:is([data-phase=day],[data-phase=vote]) .we-village ul:not([data-crowd]){--w:34px;gap:0}
+  [data-size=short] .we-table:is([data-phase=day],[data-phase=vote]) .we-village ul:not([data-many]){grid-template-columns:repeat(auto-fit,minmax(56px,1fr));--w:46px}
+  .we-app[data-size=short] .we-table:is([data-phase=day],[data-phase=vote]) .we-village{padding-top:62px}
+  [data-size=short] .we-table:is([data-phase=day],[data-phase=vote]) .we-village li small{min-height:0}
+  [data-size=short] .we-table:is([data-phase=day],[data-phase=vote]) .we-village li b{font-size:13px}
+  .we-app[data-size=short] .we-tokens button[data-token]:is([data-token=maybe],[data-token=close],[data-token=far],[data-token=correct]){grid-column:span 3;font-size:16px}
+  [data-size=short] .we-tokens{grid-template-columns:repeat(12,1fr)}.we-app[data-size=short] .we-tokens button[data-token]:is([data-token=yes],[data-token=no]){grid-column:span 6}
+  [data-size=short] .we-dock:has(.we-quick) .we-stock{display:none}
+  .we-app[data-mini] .we-village ul{display:none}
+}
