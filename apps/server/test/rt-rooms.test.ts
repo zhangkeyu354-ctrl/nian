@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RichRoom } from "../src/rt-rooms.ts";
-import { MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
+import { MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, leader, seatAt, teamOf, teamSeats, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
 
 const dirs: string[] = [];
 afterEach(() => { vi.useRealTimers(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -49,6 +49,49 @@ describe("大富翁联机房间", () => {
     const t = table(2, 0), f = t.room.file; f.state!.pend = { k: "mini", p: -1, game: "coins", who: [0, 1], seed: 1, got: {}, bets: {}, all: true }; t.P.forEach((p) => t.room.caught(p, f.rev)); t.room.tick(); go(500); t.room.mini(t.P[0]!, 9999);
     expect((f.state!.pend as any).got[0]).toBe(0); expect(() => t.room.mini(t.P[0]!, 5)).toThrow("已经交过"); go(20_000); t.room.mini(t.P[1]!, 12); expect(f.state!.pend?.k).not.toBe("mini");
   });
+  it("有人画面慢、或者之前被代走过，先打完的人成绩照样算数", () => {
+    const set = () => { const t = table(3, 0), f = t.room.file; f.state!.pend = { k: "mini", p: -1, game: "mole", who: [0, 1, 2], seed: 1, got: {}, bets: {}, all: true }; (t.room as any).stepAt = (t.room as any).bornAt = Date.now(); (t.room as any).readyAt = 0; (t.room as any).acks.clear(); return { ...t, f }; };
+    const pass = (t: ReturnType<typeof set>, ms: number) => { for (let i = 0; i < ms; i += 250) { go(250); t.room.tick(); } };
+    const a = set(); a.room.caught(a.P[0]!, a.f.rev); a.room.caught(a.P[1]!, a.f.rev); pass(a, 5000); a.room.caught(a.P[2]!, a.f.rev); pass(a, 9750); a.room.mini(a.P[0]!, 20); expect((a.f.state!.pend as any).got[0]).toBe(20);
+    const b = set(); b.P.forEach((p) => b.room.caught(p, b.f.rev)); (b.room as any).sleepy.add(b.P[0]!.id); pass(b, 9500); b.room.caught(b.P[0]!, b.f.rev, true); pass(b, 14_500); b.room.mini(b.P[0]!, 20); expect((b.f.state!.pend as any).got[0]).toBe(20);
+  });
+  it("六个人极限躲避：有人画面慢、有人中途说话，每个人撑了几秒就记几秒", () => {
+    for (const slow of [0, 5000, 12_000]) {
+      const t = table(6, 0), f = t.room.file, r = t.room as any; f.state!.pend = { k: "mini", p: -1, game: "dodge", who: [0, 1, 2, 3, 4, 5], seed: 1, got: {}, bets: {}, all: true }; r.stepAt = r.bornAt = Date.now(); r.readyAt = 0; r.acks.clear(); let end: any = null; t.room.onStep = (_a, _b, ev) => { end ??= ev.find((x) => x.k === "mini") ?? null; };
+      const v = [8.4, 12.3, 9.1, 10.6, 11.2, 13], sent = new Set<number>(); for (let at = 100; at < 60_000 && !end; at += 100) { go(100); t.P.forEach((p, i) => (i < 5 || at >= slow) && t.room.caught(p, f.rev)); t.room.tick(); if (at === 6000) t.room.play(t.P[2]!, f.rev, { a: "say", text: "快点快点" }); v.forEach((x, i) => { if (!sent.has(i) && at >= 1500 + x * 1000 + (i === 5 ? slow : 0)) { sent.add(i); t.room.mini(t.P[i]!, x); } }); }
+      expect(Object.values(end.scores)).toEqual(v); expect(end.rank[0]).toBe(5);
+    }
+  }, 60_000);
+  it("每款自己比成绩的小游戏：真打出来的好成绩和差成绩都原样记下，名次也对", () => {
+    // [成绩, 真人最快要花多少毫秒]；第三个人的画面慢 9 秒
+    const real: Record<string, [number, number][]> = {
+      color: [[-230, 6000], [-900, 9000]], draw: [[-190, 1300], [-9999, 300]], clock: [[-30, 5000], [-4000, 1100]], odd: [[-2500, 2500], [-39000, 5000]], order: [[-5200, 5200], [-40540, 5500]], count: [[-0.05, 7000], [-7.2, 12000]],
+      lights: [[9, 30000], [3, 2600]], stack: [[30, 20000], [2, 1200]], stopgo: [[110, 14000], [0, 14000]], coins: [[38, 14000], [0, 14000]], mole: [[34, 14000], [20, 14000]], balloon: [[45, 9000], [0, 4000]], dodge: [[30, 30000], [1.2, 1200]],
+      pairs: [[-9000, 9000], [-70000, 70000]], needle: [[300, 3200], [0, 3000]], gun: [[27, 9000], [0, 9000]], shade: [[30, 18000], [0, 18000]], wire: [[25, 16000], [0, 900]], gone: [[30, 10000], [0, 11000]], curl: [[0, 6000], [-400, 5000]],
+    };
+    for (const m of MINIS) {
+      if (isTable(m.id) || m.mind) continue; expect(real[m.id], m.name).toBeTruthy();
+      const t = table(3, 0), f = t.room.file, r = t.room as any; f.state!.pend = { k: "mini", p: -1, game: m.id, who: [0, 1, 2], seed: 1, got: {}, bets: {}, all: true }; r.stepAt = r.bornAt = Date.now(); r.readyAt = 0; r.acks.clear();
+      let end: any = null; t.room.onStep = (_a, _b, ev) => { end ??= ev.find((x) => x.k === "mini") ?? null; };
+      const due = [[0, ...real[m.id]![0]!], [1, ...real[m.id]![1]!]].sort((a, b) => a[2]! - b[2]!); let at = 0; const to = (ms: number) => { while (at < ms) { go(250); at += 250; t.room.caught(t.P[0]!, f.rev); t.room.caught(t.P[1]!, f.rev); if (at >= 9000) t.room.caught(t.P[2]!, f.rev); t.room.tick(); } };
+      for (const [i, v, ms] of due) { to(ms! + 750); t.room.mini(t.P[i!]!, v); if (f.state!.pend?.k === "mini") expect((f.state!.pend as any).got[i!], m.name).toBe(v); }
+      to(at + 9500); if (f.state!.pend?.k === "mini") t.room.mini(t.P[2]!, real[m.id]![1]![0]); expect(end, m.name).toBeTruthy(); expect(end.scores[0], m.name).toBe(real[m.id]![0]![0]); expect(end.scores[1], m.name).toBe(real[m.id]![1]![0]); expect(end.rank[0], m.name).toBe(0); expect(end.prize[1], m.name).toBe(end.prize[2]); expect(end.prize[0]).toBeGreaterThan(end.prize[1]);
+    }
+  }, 60_000);
+  it("一起选的小游戏：选好以后掉线，不会被改掉", () => {
+    const t = table(3, 0), f = t.room.file; f.state!.pend = { k: "mini", p: -1, game: "unique", who: [0, 1, 2], seed: 1, got: {}, bets: {}, all: true }; let end: any = null; t.room.onStep = (_a, _b, ev) => { end ??= ev.find((x) => x.k === "mini") ?? null; };
+    t.P.forEach((p) => t.room.caught(p, f.rev)); t.room.tick(); t.room.mini(t.P[0]!, 7); t.room.connections.delete(t.P[0]!.id); t.room.offline(t.P[0]!.id); for (let i = 0; i < 80; i++) { go(250); t.room.tick(); } t.room.mini(t.P[1]!, 8); t.room.mini(t.P[2]!, 8); expect(end.scores).toEqual({ 0: 93, 1: 0, 2: 0 });
+  });
+  it("自己选队友：选了的在一起，没选的补位，满了进不去", () => {
+    const t = table(4, 2, { team: true }), f = t.room.file; f.state = null; t.act(0, { type: "TEAM", team: 1 }); t.act(1, { type: "TEAM", team: 1 }); const no = (i: number, a: object, why: string) => expect(() => t.room.action(t.room.file.players[i]!, t.room.file.seq[t.P[i]!.id]! + 1, t.room.file.gameEpoch, a as never)).toThrow(why);
+    const bots = f.players.filter((p) => p.bot).map((p) => p.id); t.act(0, { type: "TEAM", team: 2, target: bots[0] }); t.act(0, { type: "TEAM", team: 2, target: bots[1] }); t.act(3, { type: "TEAM", team: 2 }); expect(t.room.snap().players.map((p) => p.team)).toEqual([1, 1, undefined, 2, undefined, 2]);
+    no(2, { type: "TEAM", team: 1 }, "满了"); no(2, { type: "TEAM", team: 3 }, "没有这一队"); no(2, { type: "TEAM", team: 0, target: f.players[4]!.id }, "只能给自己"); no(0, { type: "TEAM", team: 0, target: f.players[2]!.id }, "只能给自己");
+    expect(teamSeats([1, 1, undefined, 2, undefined, 2])).toEqual([1, 1, 0, 2, 0, 2]); expect(teamSeats([undefined, undefined, undefined, undefined])).toEqual([0, 1, 0, 1]); expect(teamSeats([3, 0, 0, 0])).toEqual([1, 0, 0, 1]);
+  });
+  it("按选好的队开局：座位不变，两队轮着走，打得完，队友名次挨着", () => {
+    const t = table(4, 0), f = t.room.file; f.state = null; t.act(0, { type: "SET", settings: { team: true } }); t.act(0, { type: "TEAM", team: 1 }); t.act(1, { type: "TEAM", team: 1 }); const ids = f.players.map((p) => p.id); t.act(0, { type: "START" }); const s = f.state! as State; expect(f.players.map((p) => p.id)).toEqual(ids);
+    expect([0, 1, 2, 3].map((p) => teamOf(s, p))).toEqual([1, 1, 0, 0]); expect([0, 1, 2, 3].map((k) => teamOf(s, seatAt(s, k)))).toEqual([0, 1, 0, 1]); t.P.forEach((_, i) => (t.views[i] = t.room.full(i)!.view)); expect(run(t, human(t)).over).toBe(true); const r = leader(f.state! as State); expect(teamOf(s, r[0]!)).toBe(teamOf(s, r[1]!));
+  }, 60_000);
   it("每款小游戏在联机房间里都能比完", () => {
     for (const m of MINIS) { const t = table(2, m.all ? 1 : 0), f = t.room.file, who = m.all ? [0, 1, 2] : [0, 1]; f.state!.pend = { k: "mini", p: -1, game: m.id, who, seed: 7, got: {}, bets: {}, all: m.all, ...(m.id === "sealed" ? { prize: "car" as const } : {}) }; const play = human(t);
       let n = 0; while (f.state!.pend?.k === "mini" && n++ < 1500) { t.P.forEach((p, i) => { t.room.caught(p, f.rev); play(i); }); go(250); t.room.tick(); } expect(n, m.name).toBeLessThan(1500); }

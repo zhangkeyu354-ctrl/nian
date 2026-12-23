@@ -245,7 +245,7 @@ export class Stage {
       case "use": await this.card(x, s); return;
       case "mort": case "sell": case "auction": case "offer": snd("pay"); if (t) { this.look(t); await this.sleep(480); this.syncLot(s, t); await this.sleep(320); } return;
       case "over": { const w = (x.rank as number[])[0]; this.face(w); await this.sleep(400); for (let i = 0; i < 2; i++) { this.burst(V(this.pawns[w].p.x, 3, this.pawns[w].p.z), BRIGHT, 24, 8, 8, 1.4); await this.perform(w, true); } return; }
-      case "turn": this.follow(p!); if (!p) snd("turn"); await this.sleep(420); return;
+      case "turn": this.follow(p!); await this.sleep(420); return;
     }
   }
   private async card(x: Ev, s: State) {

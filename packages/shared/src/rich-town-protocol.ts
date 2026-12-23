@@ -4,8 +4,8 @@ export const RICH_EVENTS={create:"rt:create",join:"rt:join",claim:"rt:claim",act
 export const RICH_LIMIT={act:90_000,choose:60_000,mini:100_000,table:25_000,idle:6_000} as const;
 export type RichSettings={map:number;len:"short"|"normal"|"long";end:"round"|"goal"|"knock";team:boolean;roles:boolean};
 /** 候场和房间管理的操作；棋盘上的操作走 rt:play。 */
-export type RichAction={type:"READY_LOBBY"}|{type:"SET";settings:Partial<RichSettings>}|{type:"ADD_BOT"}|{type:"REMOVE_BOT";target:string}|{type:"START"}|{type:"REMATCH"}|{type:"LEAVE"}|{type:"TRANSFER";target:string}|{type:"REMOVE";target:string};
-export type RichPlayer={id:string;name:string;seat:number;ready:boolean;connected:boolean;bot?:boolean;/** 掉线或者太久没动，由电脑代走 */away?:boolean};
+export type RichAction={type:"READY_LOBBY"}|{type:"SET";settings:Partial<RichSettings>}|{type:"ADD_BOT"}|{type:"REMOVE_BOT";target:string}|{type:"START"}|{type:"REMATCH"}|{type:"LEAVE"}|{type:"TRANSFER";target:string}|{type:"REMOVE";target:string}|{/** 选队伍；null 是不选。房主可以带 target 给电脑选 */type:"TEAM";team:number|null;target?:string};
+export type RichPlayer={id:string;name:string;seat:number;ready:boolean;connected:boolean;bot?:boolean;/** 自己选的队，没选就没有 */team?:number;/** 掉线或者太久没动，由电脑代走 */away?:boolean};
 export type RichSnapshot={code:string;version:number;gameEpoch:number;mySeat:number|null;hostId:string|null;party:boolean;players:RichPlayer[];settings:RichSettings;playing:boolean;over:boolean;nextSeq?:number;serverNow:number};
 /** 棋盘的一步：rev 接在 base 后面；对不上就重新要整局。 */
 export type RichStep={code:string;epoch:number;base:number;rev:number;/** 走完这步以后房间的版本号；页面靠它知道自己没有漏消息 */version:number;ev:Ev[];/** 买卖股票、说话、别人先投了票这种小事：不用停下来演 */quiet?:boolean;patch?:Patch};

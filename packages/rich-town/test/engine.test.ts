@@ -136,3 +136,22 @@ describe("开局", () => {
   it("每人一样的六件小道具，没有别的；魔术师也一样", () => { const s = create(4, 9, { mode: { roles: true }, roles: ["magic", "land", "bank", "thief"] }); for (const P of s.players) expect(P.cards).toEqual(RULES.start); });
   it("小游戏第一名够买一件普通道具，垫底不够", () => { const mid = SALE.map((c) => c.cost).sort((a, b) => a - b)[Math.floor(SALE.length / 2)], low = Math.min(...CARDS.map((c) => c.cost).filter((c) => c > 15)); expect(RULES.miniAll[1][0]).toBeGreaterThanOrEqual(mid); for (const l of [...RULES.miniAll, ...RULES.miniDuel]) expect(l.at(-1)!).toBeLessThan(low); });
 });
+it("股票买入价：分几次买取平均，卖出不变，卖光清掉", async () => {
+  const { apply, create, paidPrice } = await import("../src/index.ts"); const s = create(3, 2, {}), P = s.players[0]; P.cash = 50000;
+  s.price[1] = 100; expect(apply(s, 0, { a: "stock", co: 1, n: 10 })).toBeNull(); s.price[1] = 130; expect(apply(s, 0, { a: "stock", co: 1, n: 20 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120);
+  s.price[1] = 90; expect(apply(s, 0, { a: "stock", co: 1, n: -12 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120); expect(apply(s, 0, { a: "stock", co: 1, n: -18 })).toBeNull(); expect(paidPrice(P, 1)).toBeNull(); expect(P.paid![1]).toBe(0);
+});
+it("大奖赛并列的人平分奖金，秘密竞价出一样多时给落后的人", async () => {
+  const { apply, create, ranks } = await import("../src/index.ts"); const set = (game: string, more = {}) => { const s = create(4, 3, {}); s.pend = { k: "mini", p: -1, game, who: [0, 1, 2, 3], seed: 1, got: {}, bets: {}, all: true, ...more } as never; return s; }, end = (s: ReturnType<typeof create>, l: number[]) => { let e: any; l.forEach((score, p) => { expect(apply(s, p, { a: "score", score })).toBeNull(); e ??= s.ev.find((x) => x.k === "mini"); }); return e; };
+  expect(end(set("mole", { grand: 1000 }), [20, 12, 20, 5]).cash).toEqual({ 0: 390, 2: 390, 1: 220 }); expect(end(set("mole", { grand: 1000 }), [9, 9, 9, 9]).cash).toEqual({ 0: 250, 1: 250, 2: 250, 3: 250 });
+  const s = set("sealed", { prize: "car" }); s.players[0].cash += 5000; expect(ranks(s).at(-1)).not.toBe(0); const last = ranks(s).at(-1)!, e = end(s, [20, 20, 20, 20]); expect(e.rank[0]).toBe(last);
+});
+it("账单一分不差：每次现金变动都记下来，走势每轮一笔，别人看不到我的账单", async () => {
+  const { apply, botAct, create, viewFor, waiting, worth, RULES } = await import("../src/index.ts"); const modes = [{}, { knock: true }, { team: true }, { goal: true }, { roles: true }];
+  for (let g = 0; g < 20; g++) {
+    const s = create(4, 100 + g, { map: g % 2, mode: modes[g % 5] }), kinds = new Set<string>(); let guard = 0;
+    while (!s.over && guard++ < 20000) { const p = waiting(s)[0]; expect(apply(s, p, botAct(s, p))).toBeNull(); s.players.forEach((P, i) => { const f = s.flow?.[i]; expect(P.cash).toBe(RULES.cash + Object.values(f?.in ?? {}).reduce((a, b) => a + b, 0) - Object.values(f?.out ?? {}).reduce((a, b) => a + b, 0)); }); }
+    expect(s.over).toBe(true); expect(s.wealth!.length - s.round).toBeGreaterThanOrEqual(1); expect(s.wealth!.length - s.round).toBeLessThanOrEqual(s.mode.knock ? 2 : 1); expect(s.wealth!.at(-1)).toEqual(s.players.map((_, i) => worth(s, i))); for (const f of s.flow!) if (f) { expect(Object.keys(f.log).length).toBeLessThanOrEqual(80); Object.values(f.log).forEach((r) => kinds.add(r[2])); } expect(kinds.size).toBeGreaterThan(5);
+    const v = viewFor(s, 1); expect(v.flow![1]).toEqual(s.flow![1]); expect(v.flow![0]?.n ?? 0).toBe(0); expect(viewFor(s, -1).flow!.every((f) => !f?.n)).toBe(true);
+  }
+}, 60_000);

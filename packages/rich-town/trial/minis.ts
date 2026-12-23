@@ -6,8 +6,8 @@ import { snd } from "./sound.ts";
 import { PLAY2, ground, show2, stage, type Ctx } from "./minis2.ts";
 const R = () => luck.f(), ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const show1: Partial<Record<MiniId, (v: number) => string>> = {
-  color: (v) => `${Math.round(-v)} 毫秒`, draw: (v) => (v <= -9000 ? "抢跑" : `${Math.round(-v)} 毫秒`), clock: (v) => `差 ${(-v / 1000).toFixed(2)} 秒`, odd: (v) => `${(-v / 1000).toFixed(1)} 秒`, order: (v) => `${(-v / 1000).toFixed(1)} 秒`,
-  count: (v) => (Math.round(-v) ? `共差 ${Math.round(-v)} 枚` : "全对"), lights: (v) => `记住 ${Math.floor(v)} 盏`, stack: (v) => `${Math.floor(v)} 层`, stopgo: (v) => `前进 ${Math.round(v)} 步`, unique: (v) => (v ? `选了 ${100 - v}` : "撞号了"), boxes: (v) => `分到 ${Math.round(v)}`, tomb: (v) => (v ? `带走 ${v} 袋` : "被埋了"),
+  color: (v) => `${Math.round(-v)} 毫秒`, draw: (v) => (v <= -9000 ? "抢跑" : `${Math.round(-v)} 毫秒`), clock: (v) => `差 ${(-v / 1000).toFixed(2)} 秒`, odd: (v) => `${(-v / 1000).toFixed(2)} 秒`, order: (v) => `${(-v / 1000).toFixed(2)} 秒`,
+  count: (v) => `${Math.round(-v) ? `共差 ${Math.round(-v)} 枚` : "全对"}，答题 ${((-v - Math.round(-v)) * 60).toFixed(1)} 秒`, lights: (v) => `记住 ${Math.floor(v)} 盏`, stack: (v) => `${Math.floor(v)} 层`, stopgo: (v) => `前进 ${Math.round(v)} 步`, unique: (v) => (v ? `选了 ${100 - v}` : "撞号了"), boxes: (v) => `分到 ${Math.round(v)}`, tomb: (v) => (v ? `带走 ${v} 袋` : "被埋了"),
 };
 type Fn = (a: HTMLElement) => Promise<number>;
 const tap = (a: HTMLElement, f: () => void) => { a.onpointerdown = (e) => { e.preventDefault(); f(); }; };
@@ -37,7 +37,7 @@ const stopgo: Fn = async (a) => {
     ground(x, 470); pen(x, 21, () => { for (let k = Math.floor(at / 5) - 1; k < at / 5 + 5; k++) { const X = 200 + (k * 5 - at) * 26; if (k >= 0 && X > -20 && X < 660) { ink(O([X, 478], [X - 12, 500]), 4); } } }); for (let k = Math.floor(at / 10); k < at / 10 + 3; k++) { const X = 200 + (k * 10 - at) * 26; if (k > 0 && X > -30 && X < 670) word(x, `${k * 10}`, X - 10, 526, 28); }
     pen(x, 22, () => { ink(O([500, 340], [500, 470]), 9); sh(BOX(460, 135, 80, 214, 16), "#5d6275", 6, { s: 0 }); [GRN, YEL, RED].forEach((c, i) => sh(E(500, 311 - i * 68, 26, 26), i === lamp ? c : "#8b90a3", 5, { s: 0 })); });
     spr(x, `char:${self.p}:${stun ? "a" : v > 0.4 ? (Math.floor(step * 1.6) % 2 ? "l" : "r") : "a"}`, 200, 470, 1.4, stun ? Math.sin(t / 30) * 0.09 : 0); word(x, `${Math.floor(at)} 步`, 200, 170, 46); word(x, stun ? "被抓到了，退 12 步" : lamp === 0 ? "按住跑" : lamp === 1 ? "快停" : "别动", 200, 218, 30, stun || lamp === 2 ? RED : "#26222c"); word(x, `${Math.ceil((END - t) / 1000)} 秒`, 595, 150, 26); return t > END;
-  }, { down: () => (hold = true), up: () => (hold = false) }, 125, 425); return Math.floor(at);
+  }, { down: () => (hold = true), up: () => (hold = false) }, 125, 425); return Math.max(0, Math.floor(at));
 };
 const choose = (a: HTMLElement, l: string[], v: number[]) => new Promise<number>((ok) => { a.innerHTML = `<div class="grid" style="grid-template-columns:repeat(${l.length > 4 ? 4 : 2},1fr)">${l.map((x, i) => `<button data-i="${v[i]}" style="font-size:${l.length > 4 ? 30 : 18}px;min-height:72px">${x}</button>`).join("")}</div>`; a.onclick = (e) => { const i = (e.target as HTMLElement).dataset.i; if (i !== undefined) { a.onclick = null; ok(+i); } }; });
 const unique: Fn = (a) => choose(a, ["1", "2", "3", "4", "5", "6", "7", "8"], [1, 2, 3, 4, 5, 6, 7, 8]);

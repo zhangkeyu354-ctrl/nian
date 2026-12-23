@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
-import {MAPS,RULES,ROUNDS,SHORT} from "../../../../packages/rich-town/src/index.ts";
-import type {RichFull,RichSettings,RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
+import {MAPS,RULES,ROUNDS,SHORT,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
+import type {RichAction,RichFull,RichSettings,RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
 import type {Board} from "../../../../packages/rich-town/trial/main.ts";
 import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
 import {getNickname,setNickname,NICKNAME_MAX} from "../nickname.ts";
@@ -111,6 +111,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
         <b>{p.name}</b><small>{p.bot?"电脑":p.id===s.hostId?"房主":!p.connected?"不在线":p.ready?"准备好了":"还没准备"}</small>
         {host&&p.bot&&<button type="button" aria-label={"移走"+p.name} disabled={busy} onClick={()=>void room.act({type:"REMOVE_BOT",target:p.id})}>×</button>}
        </li>)}{host&&n<8&&<li className="rt-add"><button type="button" data-testid="rt-add-bot" disabled={busy} onClick={()=>void room.act({type:"ADD_BOT"})}>＋ 加电脑</button></li>}</ul>
+      {g?.team&&(n<3?<p className="rt-dim">再来几个人就能选队，两人一队要 4、6 或 8 个人</p>:<Teams s={s} me={me?.id} host={host} busy={busy} act={room.act}/>)}
       {g&&!host&&<div className="rt-sum"><b>这一局</b>{[MAPS[g.map]?.name,END[g.end][0]+"，"+END[g.end][1],...(g.end==="round"?[`打 ${rounds(g,n)} 轮`]:[]),g.team?"两人一队":"各打各的",...(g.roles?["有角色技能"]:[])].map(x=><span key={x}>{x}</span>)}</div>}
       {g&&host&&<div className="rt-set">
        <Pick label="地图" value={g.map} disabled={busy} options={MAPS.map(m=>[m.id,m.name])} change={v=>set({map:v})}/>
@@ -148,4 +149,19 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
   {rules&&<Rules close={()=>setRules(false)}/>}
   </TokenRoomLifecycle>
  </div>
+}
+/** 候场选队伍：每队两个位子，没选的先按自动补位的样子摆出来。 */
+function Teams({s,me,host,busy,act}:{s:RichSnapshot;me?:string;host:boolean;busy:boolean;act:(a:RichAction)=>unknown}){
+ const h=teamCount(s.players.length),at=teamSeats(s.players.map(p=>p.team)),took=(t:number,but?:string,human=false)=>s.players.filter(p=>p.id!==but&&p.team===t&&!(human&&p.bot)).length;
+ const move=(id:string,t:number)=>{for(let d=1;d<h;d++){const to=(t+d)%h;if(took(to,id)<2){void act({type:"TEAM",team:to,target:id});return}}};
+ return <section className="rt-teams" aria-label="选队伍">
+  <p className="rt-dim">点一队加入，再点一次退出。没选的人自动补位{host&&s.players.some(p=>p.bot)?"。点电脑的名字给它换队":""}</p>
+  <div>{Array.from({length:h},(_,t)=>{
+   const l=s.players.map((p,i)=>({p,i})).filter(x=>at[x.i]===t),mine=!!me&&s.players.find(p=>p.id===me)?.team===t,full=!mine&&took(t,me,true)>1;
+   return <div key={t} className="rt-team" data-mine={mine||undefined}>
+    <button type="button" className="rt-in" data-testid={"rt-team-"+t} aria-pressed={mine} disabled={busy||!me||full} onClick={()=>void act({type:"TEAM",team:mine?null:t})}><b>{"甲乙丙丁"[t]}队</b><small>{!me?"":mine?"退出":full?"满了":"加入"}</small></button>
+    {[0,1].map(k=>{const x=l[k];if(!x)return <span key={k} className="rt-mate" data-empty="">空位</span>;const body=<><i style={{background:COLOR[x.i]}}/><span>{x.p.name}</span>{x.p.team!==t&&<small>自动</small>}</>;
+     return x.p.bot&&host?<button key={k} type="button" className="rt-mate" aria-label={`给${x.p.name}换队`} disabled={busy} onClick={()=>move(x.p.id,t)}>{body}</button>:<span key={k} className="rt-mate">{body}</span>})}
+   </div>})}</div>
+ </section>
 }
