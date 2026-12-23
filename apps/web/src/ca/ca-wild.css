@@ -1,0 +1,212 @@
+/* 林间牌桌：盖在旧的羊皮纸样式上。地图直接摆在空地上，供给、按钮、计分卡都收在一块胡桃木托盘里。
+   三端各自铺满：手机竖屏＝地图在上托盘在下；平板竖屏＝同样上下排，托盘更高；横屏＝托盘在右，撑满整列。 */
+.ca-wild.ca-world{position:relative;background:#4a5436;--wood:url(/assets/ca/clearing/tray.webp);--cream:#fbf0d6;--sunx:3px;--suny:6px}
+.ca-wild[data-hour=dawn]{--sunx:-6px;--suny:7px}.ca-wild[data-hour=dusk]{--sunx:9px;--suny:7px}.ca-wild[data-hour=night]{--sunx:5px;--suny:6px}
+/* —— 顶栏和名牌 —— */
+.ca-wild.ca-world>.ca-top{background:linear-gradient(180deg,#14251cf2,#14251cc4);border:0;box-shadow:0 1px 0 #ffffff1c inset,0 6px 16px -8px #000a}
+.ca-wild.ca-world .ca-top button{white-space:nowrap;flex:none;background:#ffffff17;border-color:#ffffff3a;color:var(--cream)}
+.ca-wild.ca-world .ca-top button:hover:not(:disabled){background:#ffffff2b}
+.ca-wild.ca-world>.ca-players{background:none;border:0;padding-block:7px 3px;gap:7px;overflow-x:auto;scrollbar-width:none}
+.ca-wild.ca-world .ca-players button{position:relative;background:#16241bc9;border:1.5px solid #ffffff24;border-radius:14px;color:var(--cream);box-shadow:0 3px 9px -3px #000a;max-width:290px;overflow:visible}
+.ca-wild.ca-world .ca-players button::before,.ca-wild.ca-world .ca-players button::after{content:none}
+.ca-wild.ca-world .ca-players button[aria-pressed=true]{background:#2c4a37;border-color:#cfe0b0}
+.ca-wild.ca-world .ca-players button[data-turn=true]{border-color:#ffd27a;box-shadow:0 0 0 2px #ffc65a55,0 0 20px 2px #ffbf4f75}
+.ca-wild.ca-world .ca-person-name small{color:#ffcf8c}
+.ca-wild.ca-world .ca-players .ca-cones{color:#ffe7b0;font-size:14px;gap:2px}.ca-wild.ca-world .ca-players .ca-cones svg{color:#e8b56a;width:17px;height:19px}
+.ca-wild.ca-world[data-phase=playing]:has(>.ca-natural-table)>.ca-players{background:none}
+.ca-wild.ca-world[data-phase=playing]:has(>.ca-natural-table)>.ca-players button{background:#16241bc9;border:1.5px solid #ffffff24;border-radius:14px}
+.ca-wild.ca-world[data-phase=playing]:has(>.ca-natural-table)>.ca-players button[aria-pressed=true]{background:#2f523c;border-color:#cfe0b0}
+.ca-wild.ca-world[data-phase=playing]:has(>.ca-natural-table)>.ca-players button[data-turn=true]{border-color:#ffd27a;box-shadow:0 0 0 2px #ffc65a55,0 0 20px 2px #ffbf4f75}
+.ca-wild.ca-world[data-phase=playing]:has(>.ca-natural-table)>.ca-players button[data-turn=true]::before{content:none}
+/* —— 地图 —— */
+.ca-wild .ca-desk.ca-mapfirst.ca-natural-table,.ca-wild .ca-desk.ca-landmark-setup{background:none}
+.ca-wild .ca-desk.ca-natural-table>.ca-map>.ca-map-frame,.ca-wild .ca-landmark-setup>.ca-map{background:none;box-shadow:none;border:0;border-radius:0;overflow:visible}
+.ca-wild .ca-desk.ca-natural-table>.ca-map>.ca-map-frame::before,.ca-wild .ca-desk.ca-natural-table>.ca-map>.ca-map-frame::after{content:none}
+.ca-wild .ca-desk>.ca-map{overflow:visible}
+.ca-wild .ca-desk>.ca-map svg{overflow:visible}
+.ca-wild .ca-desk .ca-map-head{position:absolute;z-index:2;top:4px;left:50%;translate:-50% 0;padding:6px 16px;border-radius:20px;background:#16241bdb;box-shadow:0 0 0 1.5px #ffd27a88,0 5px 14px -4px #000a;pointer-events:none;width:max-content;max-width:94%}
+.ca-wild .ca-desk .ca-map-head strong,.ca-wild .ca-desk .ca-map-head>span{color:var(--cream);white-space:nowrap}
+.ca-wild .ca-desk .ca-map-head[data-mine]{clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden}
+.ca-wild .ca-sunfall{opacity:.36;transform:translate(var(--sunx),var(--suny));transition:transform 3s}.ca-wild .ca-sunfall polygon{fill:#0a120a;stroke:#0a120a;stroke-width:3;stroke-linejoin:round}
+.ca-wild .ca-tile-side polygon{fill:#7a5531;stroke:#5a3b20;stroke-width:1.6;stroke-linejoin:round}
+.ca-wild .ca-natural-table .ca-table-footprint{stroke:#fff3cf;stroke-width:1.2;opacity:.35;transform:none}
+.ca-wild .ca-natural-table .ca-map-frame .ca-vacancy,.ca-wild .ca-landmark-setup .ca-vacancy{fill:#fff6d8;fill-opacity:.17;stroke:#fff1c4;stroke-opacity:.92;stroke-width:1.5;stroke-dasharray:4 4}
+.ca-wild .ca-map-frame .ca-vacancy+path{stroke:#fff4d0;stroke-width:2}
+.ca-wild .ca-natural-table .ca-map-frame g:hover>.ca-vacancy{fill:#ffd98a;fill-opacity:.5}
+.ca-wild .ca-natural-table .ca-table-trial-edge{stroke:#fff6d6;stroke-width:2.6;filter:drop-shadow(0 0 4px #ffe08a)}
+.ca-wild .ca-natural-table .ca-map-frame .ca-halo{stroke:#ffd257;stroke-width:3.2;stroke-dasharray:none;filter:drop-shadow(0 0 3px #ffb52e)}
+.ca-wild .ca-chosen-ring{stroke:#ffd257;stroke-width:3.6;stroke-linejoin:round;filter:drop-shadow(0 0 4px #ffb52e)}
+.ca-wild .ca-fast-ring{stroke:#ffe9a6;stroke-width:1.8;stroke-dasharray:3 3;pointer-events:none}
+.ca-wild [data-ca-fast],.ca-wild [data-ca-twist]{cursor:pointer}.ca-wild [data-ca-twist]{cursor:grab;touch-action:none}
+.ca-gain,.ca-twist{pointer-events:none}
+.ca-gain rect{fill:#24543a;stroke:#ffeeb5;stroke-width:1.2}.ca-gain[data-down] rect{fill:#8c3a24}
+.ca-gain text{fill:#fffbe6;font:800 11.5px/1 system-ui,sans-serif}.ca-gain-cone{color:#ffd68c}
+.ca-twist circle{fill:#24543a;stroke:#fff0c0;stroke-width:1.2}.ca-twist path{fill:none;stroke:#fff8dd;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ca-wild .ca-placement-chip rect{fill:#1f4a34;stroke:#ffe9ae;stroke-width:1.4}.ca-wild .ca-placement-chip text{fill:#fff9df;font-size:13px}
+.ca-wild .ca-placement-chip[data-negative] rect{fill:#8c3a24}.ca-wild .ca-placement-chip[data-negative] text{fill:#fff}
+.ca-wild .ca-placement-chip{animation-duration:1500ms}.ca-wild .ca-placement-chip[data-kind=points]{animation:ca-points 1650ms cubic-bezier(.2,.8,.3,1) 600ms both}
+@keyframes ca-points{0%{opacity:0;translate:0 16px}14%{opacity:1;translate:0 -5px}24%,74%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -20px}}
+.ca-wild .ca-placement-region{animation-duration:900ms}
+.ca-wild .ca-natural-table>.ca-map>.ca-map-foot{position:relative;z-index:3;pointer-events:none;padding:0 4px 4px;gap:6px;min-height:48px}
+.ca-wild .ca-natural-table>.ca-map>.ca-map-foot :is(button,.ca-tools){pointer-events:auto}
+.ca-wild .ca-natural-table .ca-north{display:none}
+.ca-wild .ca-natural-table .ca-observation{flex:0 1 auto;margin-right:auto;text-align:left;font-size:13px;line-height:1.3;color:var(--cream);background:#16241bcf;border-radius:14px;padding:7px 13px;box-shadow:0 3px 10px -4px #000a}
+.ca-wild .ca-natural-table .ca-observation:empty{visibility:hidden}
+.ca-wild.ca-world .ca-first-tip{background:none;box-shadow:none;color:var(--cream);font-size:13px}.ca-wild.ca-world .ca-first-tip b{color:#ffd28a;font-size:12px}.ca-wild.ca-world .ca-first-tip>button{color:#ffe9b8;font-size:12px;min-height:34px}
+.ca-wild.ca-world .ca-natural-table .ca-tools{background:#16241bcf;border-radius:22px;box-shadow:0 3px 10px -4px #000a}
+.ca-wild.ca-world .ca-natural-table .ca-tools button{color:var(--cream);background:none}.ca-wild.ca-world .ca-natural-table .ca-tools button:disabled{color:#9fae98}
+.ca-wild.ca-world .ca-natural-table .ca-tools button:hover:not(:disabled){background:#ffffff24}
+/* —— 胡桃木托盘 —— */
+.ca-wild .ca-natural-table>.ca-field.ca-mapfirst-field{position:relative;padding:12px 14px 14px;gap:10px;border-radius:20px;background:linear-gradient(180deg,#ffffff12,#0000 60px,#0002),var(--wood) center/cover #3b281b;
+ box-shadow:inset 0 1.5px 0 #d8ab78a6,inset 0 -5px 0 #22150c,0 12px 28px -8px #000b,0 2px 5px #0007;scrollbar-width:none;color:var(--cream)}
+.ca-wild .ca-natural-table .ca-ridge-heading,.ca-wild .ca-natural-table .ca-ridge-step .ca-instruction>span{display:none}
+.ca-wild .ca-natural-table .ca-ridge-step .ca-instruction>strong{color:var(--cream);font-size:15px;text-shadow:0 1px 2px #0009}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-reference button{color:#ffe3ab;text-decoration:none;background:#0000003d;border-radius:14px;padding-inline:13px!important}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-reference button:hover:not(:disabled){background:#0006}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-reference button[data-ready]{background:#f4c663;color:#472a10}
+.ca-wild .ca-natural-table .ca-ridge-market{background:none;box-shadow:none;padding:0;gap:8px}
+.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer,.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer:disabled:not([data-picked]){touch-action:none;
+ display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:2px 6px;padding:7px 6px 7px;border-radius:13px;overflow:visible;
+ background:linear-gradient(180deg,#1a0f0894,#4a2f1b73);box-shadow:inset 0 3px 7px #000c,inset 0 -1px 0 #d9ab7440;transition:transform .16s,box-shadow .2s,background-color .2s;cursor:grab}
+.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer:disabled{cursor:default}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-offer-tile{grid-row:1;grid-column:1/-1;justify-self:center;align-self:center;filter:drop-shadow(0 4px 2px #0009);width:auto;height:100%;aspect-ratio:68/73;max-width:100%;max-height:none}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-offer-tile>svg{width:100%;height:100%}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-market .ca-offer-animal{grid-row:2;grid-column:1;justify-self:end;filter:drop-shadow(0 2px 2px #0008);width:32px;height:32px}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption{grid-row:2;grid-column:2;display:grid;justify-items:start;justify-content:start;align-content:center;gap:1px;padding:0;text-align:left}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>b{font-size:13px;color:#fff6e0}.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>span{font-size:10px;color:#e8d1a8;white-space:nowrap}
+.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer[data-picked]{background:linear-gradient(180deg,#7b5726,#533615);box-shadow:inset 0 0 0 2px #ffd475,0 0 20px -2px #ffbe4ba3}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-offer[data-idle]{opacity:.62}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-offer[data-picked]::after{top:9px;right:10px;width:6px;height:11px}
+.ca-wild .ca-natural-table[data-my-turn][data-ca-stage=choose] .ca-ridge-market .ca-offer:enabled{box-shadow:inset 0 3px 7px #000a,inset 0 0 0 1.5px #ffd98a91,0 0 16px -4px #ffcf6b9c}
+@media(hover:hover){.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer:hover:not(:disabled):not([data-picked]){transform:translateY(-4px);background:linear-gradient(180deg,#4a3117,#3a2512)}}
+.ca-wild .ca-natural-table .ca-ridge-action{border:0;background:none;padding:0;min-height:48px;align-content:center;margin:0}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-action :is(.ca-actions,.ca-options) button{background:#f7ead0;border:0;color:#3b2a18;border-radius:14px;min-height:48px;font-size:15px;box-shadow:0 3px 0 #a98a5c,0 6px 12px -5px #000b}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-action button.ca-primary{background:linear-gradient(180deg,#5da14f,#39793f);color:#fffde9;box-shadow:0 3px 0 #1f4b2b,0 7px 14px -5px #000c,inset 0 1px 0 #ffffff66;font-size:16px;flex:1.6 1 auto;border:0;min-height:48px;border-radius:14px}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-action button:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #0000,0 2px 5px #000a}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-action button:disabled{background:#8b7a60;color:#e6d9bf;box-shadow:none}
+.ca-wild .ca-natural-table .ca-ridge-action small,.ca-wild .ca-natural-table .ca-ridge-action .ca-options span{color:#ecd9b4;font-size:13px}
+.ca-wild .ca-natural-table .ca-steward-alert{color:#4a2d14}
+.ca-wild.ca-world .ca-natural-table .ca-field>.ca-options>button{background:#f7ead0;color:#3b2a18}
+/* 伙伴地图和计分卡：别在托盘上的纸片 */
+.ca-wild.ca-world .ca-opponent-maps h2,.ca-wild.ca-world .ca-natural-table .ca-score-slip h2{color:#ffe9bd}
+.ca-wild.ca-world .ca-opponent-maps header small,.ca-wild.ca-world .ca-score-slip header span{color:#d9c199}
+.ca-wild.ca-world .ca-opponent-thumb{background:#5e6a42;border-color:#0000;color:var(--cream);box-shadow:inset 0 2px 8px #0009;transition:box-shadow .2s}
+.ca-wild.ca-world .ca-opponent-thumb:hover:not(:disabled),.ca-wild.ca-world .ca-opponent-thumb[aria-pressed=true]{background:#6f7c4e;box-shadow:inset 0 0 0 2px #ffd98a}
+.ca-wild.ca-world .ca-natural-table .ca-side-journal .ca-score-slip{border:0;background:none;padding:0;overflow:visible}
+.ca-wild .ca-tile-side,.ca-wild .ca-sunfall{pointer-events:none}
+/* 飞行件和手里的件 */
+.ca-flight-away,.ca-flight-cone{position:fixed;z-index:60;pointer-events:none;display:block;will-change:transform}
+.ca-flight-away>svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 9px 6px #0008)}
+.ca-flight-piece>svg{filter:drop-shadow(0 10px 7px #0007)}
+.ca-flight-cone{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 40% 32%,#58a06a,#24543a);color:#fff2c4;box-shadow:0 0 18px 5px #ffe08ab0;padding:5px}.ca-flight-cone svg{width:100%;height:100%}
+.ca-hand{position:fixed;left:0;top:0;z-index:70;pointer-events:none;will-change:transform}
+.ca-hand>span{position:absolute;translate:-50% -50%;filter:drop-shadow(0 14px 9px #0008);transition:opacity .12s,scale .12s}
+.ca-hand>span+span{left:36px;top:38px}
+.ca-hand>span svg{width:100%;height:100%;overflow:visible}
+.ca-hand[data-snap=on]>span:first-child:not(:last-child){opacity:0;scale:.8}
+.ca-dragging,.ca-dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+@media(prefers-reduced-motion:no-preference){
+.ca-wild[data-motion=on] .ca-halo{animation:ca-breathe 1.15s ease-in-out infinite alternate}
+.ca-wild[data-motion=on] .ca-gain{animation:ca-gain-in .32s cubic-bezier(.2,1.5,.4,1) both}
+.ca-wild[data-motion=on] .ca-natural-table[data-my-turn][data-ca-stage=choose] .ca-offer:enabled{animation:ca-invite .5s cubic-bezier(.3,1.4,.5,1) backwards}
+.ca-wild[data-motion=on] .ca-offer:nth-child(2){animation-delay:.07s!important}.ca-wild[data-motion=on] .ca-offer:nth-child(3){animation-delay:.14s!important}.ca-wild[data-motion=on] .ca-offer:nth-child(4){animation-delay:.21s!important}
+.ca-wild[data-motion=on] .ca-players button[data-turn=true]{animation:ca-turnglow 1.7s ease-in-out infinite alternate}
+}
+@keyframes ca-breathe{from{stroke-opacity:.55}to{stroke-opacity:1;stroke-width:4.2}}
+@keyframes ca-gain-in{from{opacity:0;scale:.4}to{opacity:1;scale:1}}
+@keyframes ca-invite{0%{translate:0 0}45%{translate:0 -9px}100%{translate:0 0}}
+@keyframes ca-turnglow{from{box-shadow:0 0 0 2px #ffc65a40,0 0 10px 0 #ffbf4f55}to{box-shadow:0 0 0 3px #ffc65a80,0 0 24px 4px #ffbf4f99}}
+/* —— 手机竖屏 —— */
+@media(max-width:690px) and (orientation:portrait){
+.ca-wild .ca-desk.ca-mapfirst.ca-natural-table{padding:0;gap:0}
+.ca-wild .ca-natural-table>.ca-field.ca-mapfirst-field{border-radius:22px 22px 0 0;padding:8px 9px max(11px,env(safe-area-inset-bottom));gap:7px}
+.ca-wild .ca-natural-table .ca-ridge-market{gap:6px}
+.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer{height:122px;padding:6px 3px;gap:2px 4px}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-market .ca-offer-animal{width:31px;height:31px}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>b{font-size:12.5px}.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>span{font-size:9.5px}
+.ca-wild .ca-natural-table .ca-ridge-step .ca-instruction>strong{font-size:14.5px}
+.ca-wild .ca-natural-table>.ca-map>.ca-map-foot{padding:0 6px 6px;min-height:50px}
+.ca-wild .ca-natural-table .ca-observation{font-size:12.5px;padding:6px 11px}
+.ca-wild.ca-world .ca-players button{padding:5px 9px;min-height:44px}
+}
+@media(max-width:690px) and (max-height:700px) and (orientation:portrait){
+.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer{height:98px;padding-block:4px}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-market .ca-offer-animal{width:25px;height:25px}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>b{font-size:11.5px}
+.ca-wild .ca-natural-table>.ca-field.ca-mapfirst-field{gap:4px;padding-top:5px}
+}
+/* —— 平板竖屏：地图铺满整个宽度，托盘横在下面 —— */
+@media(min-width:691px) and (orientation:portrait) and (min-height:860px){
+.ca-wild .ca-desk.ca-mapfirst.ca-natural-table{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:0;gap:0}
+.ca-wild .ca-natural-table>.ca-field.ca-mapfirst-field{border-radius:28px 28px 0 0;padding:16px 22px max(20px,env(safe-area-inset-bottom));gap:13px}
+.ca-wild .ca-natural-table .ca-ridge-market{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0;background:none}
+.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer{height:182px;padding:10px 8px;gap:4px 9px}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-market .ca-offer-animal{width:48px;height:48px}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>b{font-size:17px}.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>span{font-size:12.5px}
+.ca-wild .ca-natural-table .ca-ridge-step .ca-instruction>strong{font-size:18px}
+.ca-wild .ca-natural-table .ca-side-journal[data-has-peeks]{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
+.ca-wild .ca-opponent-thumbs,.ca-wild .ca-opponent-thumbs[data-dense]{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+.ca-wild .ca-opponent-thumbs .ca-opponent-thumb [data-ca-board-miniature],.ca-wild .ca-opponent-thumbs:not([data-dense]) .ca-opponent-thumb [data-ca-board-miniature]{height:104px}
+}
+/* —— 电脑和横放的平板：托盘撑满右边一整列 —— */
+@media(min-width:850px) and (min-height:541px) and (orientation:landscape){
+.ca-wild .ca-desk.ca-mapfirst.ca-natural-table{grid-template-columns:minmax(0,1fr) clamp(330px,31vw,560px);padding:8px 18px 18px 8px;gap:12px}
+.ca-wild .ca-natural-table>.ca-field.ca-mapfirst-field{padding:16px 18px 20px;gap:12px}
+.ca-wild .ca-natural-table .ca-ridge-market{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;flex:2.1 1 0;min-height:236px;max-height:520px;grid-template-rows:repeat(2,minmax(0,1fr));align-content:stretch}
+.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer{height:auto;min-height:0;padding:9px 10px;gap:4px 9px}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-offer-tile{min-height:0}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-market .ca-offer-animal{width:clamp(36px,5.6vh,56px);height:clamp(36px,5.6vh,56px)}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>b{font-size:clamp(14px,1.9vh,19px)}.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>span{font-size:clamp(11px,1.35vh,13.5px)}
+.ca-wild .ca-natural-table .ca-ridge-step .ca-instruction>strong{font-size:17px}
+.ca-wild .ca-natural-table .ca-side-journal{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
+.ca-wild .ca-natural-table .ca-side-journal[data-has-peeks]{grid-template-columns:minmax(110px,.6fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.ca-wild .ca-opponent-maps{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.ca-wild .ca-opponent-thumbs{grid-auto-rows:minmax(0,1fr);min-height:0}
+.ca-wild .ca-opponent-thumbs .ca-opponent-thumb,.ca-wild.ca-world .ca-opponent-thumb{grid-template-rows:minmax(0,1fr) auto;min-height:0;padding:7px 5px 5px;align-content:stretch}
+.ca-wild .ca-opponent-thumbs .ca-opponent-thumb [data-ca-board-miniature],.ca-wild .ca-opponent-thumbs:not([data-dense]) .ca-opponent-thumb [data-ca-board-miniature]{height:100%;min-height:0}
+.ca-wild.ca-world .ca-players{padding-left:18px}.ca-wild.ca-world .ca-players button{min-height:50px;padding:6px 14px;max-width:250px}.ca-wild.ca-world .ca-person-icon{width:36px;height:36px}.ca-wild.ca-world .ca-person-name{font-size:15px}
+.ca-wild.ca-world .ca-score-slip .ca-goal-deck-compact p{font-size:14px}.ca-wild .ca-goal-tabs button{height:clamp(46px,7vh,72px)}
+}
+/* —— 手机横屏 —— */
+@media(orientation:landscape) and (max-height:540px){
+.ca-wild.ca-world[data-phase=playing]>.ca-top{background:#14251ce0;box-shadow:none;gap:10px}
+.ca-wild.ca-world[data-phase=playing]>.ca-top .ca-brand b{display:none}
+.ca-wild.ca-world>.ca-players{padding-block:1px}.ca-wild.ca-world .ca-players button{min-height:44px;padding-block:2px}
+.ca-wild .ca-desk.ca-mapfirst.ca-natural-table{padding:0 8px 6px 4px;gap:6px;grid-template-columns:minmax(0,1fr) minmax(290px,40%)}
+.ca-wild .ca-natural-table>.ca-field.ca-mapfirst-field{padding:6px 9px 8px;gap:5px;border-radius:15px}
+.ca-wild .ca-natural-table .ca-ridge-market{flex:1 1 0;min-height:0;grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;padding:0;align-content:stretch}
+.ca-wild .ca-natural-table .ca-field .ca-ridge-market .ca-offer{height:auto;min-height:0;padding:4px 7px;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:5px;align-items:center}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-offer-tile{grid-column:1;grid-row:1;min-height:0;height:66px;max-height:100%}
+.ca-wild.ca-world .ca-natural-table .ca-ridge-market .ca-offer-animal{grid-row:1;grid-column:2;width:28px;height:28px;align-self:center}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption{grid-row:1;grid-column:3;align-self:center}
+.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>b{white-space:nowrap}.ca-wild .ca-natural-table .ca-ridge-market .ca-ridge-caption>span{white-space:normal;font-size:9.5px;line-height:1.15}
+.ca-wild .ca-natural-table>.ca-map>.ca-map-foot{padding:0 4px 2px;min-height:44px}
+}
+/* —— 进门、候场、结算 —— */
+.ca-wild :is(.ca-entry,.ca-camp){box-shadow:0 0 0 1px #ffe9b84d,0 26px 60px -18px #000c;border:0}
+.ca-wild.ca-world>.ca-finishbar{background:linear-gradient(180deg,#14251cf2,#14251cc4);border:0}
+.ca-wild .ca-landmark-setup .ca-map-head small,.ca-wild .ca-landmark-setup .ca-north{display:none}
+.ca-wild .ca-landmark-setup .ca-observation{flex:0 1 auto;margin-right:auto;text-align:left;font-size:13px;color:var(--cream);background:#16241bcf;border-radius:14px;padding:7px 13px}
+.ca-wild.ca-world .ca-landmark-setup .ca-tools{background:#16241bcf;border:0;border-radius:22px}.ca-wild.ca-world .ca-landmark-setup .ca-tools button{color:var(--cream)}
+.ca-wild .ca-landmark-setup .ca-setup-tile svg{width:74px;height:74px}
+.ca-wild .ca-landmark-setup .ca-field{box-shadow:0 16px 36px -12px #000b}
+/* 结算：围着营火数分，宽屏放大 */
+.ca-wild .ca-chronicle .ca-result-label h2{color:#fff2cf;text-shadow:0 1px 3px #000a}
+.ca-wild .ca-chronicle .ca-result-label small,.ca-wild .ca-chronicle .ca-result-label .ca-result-last,.ca-wild .ca-chronicle .ca-result-tie,.ca-wild .ca-chronicle .ca-result-footer p{color:#e6dcc0;text-shadow:0 1px 2px #000a}
+.ca-wild .ca-chronicle .ca-result-last>b{color:#ffcf8c}
+.ca-wild .ca-chronicle .ca-result-hero,.ca-wild .ca-chronicle .ca-score-list{box-shadow:0 18px 44px -16px #000d,0 0 0 1px #ffe9b833}
+.ca-wild .ca-chronicle [data-champion]>summary .ca-result-score{color:#a5551c}
+@media(min-width:800px) and (min-height:600px){
+.ca-wild .ca-result.ca-chronicle{max-width:min(1180px,92vw);margin-top:26px}
+.ca-wild .ca-chronicle .ca-result-hero{min-height:clamp(170px,27vh,270px)}
+.ca-wild .ca-chronicle .ca-result-hero h1{font-size:clamp(34px,4.4vw,58px)}
+.ca-wild .ca-chronicle .ca-result-recap{font-size:19px}.ca-wild .ca-chronicle .ca-result-opening{font-size:16px}
+.ca-wild .ca-chronicle .ca-score-list>details>summary{grid-template-columns:150px minmax(0,1fr) auto 18px;column-gap:18px;padding-block:12px}
+.ca-wild .ca-chronicle .ca-result-thumb{width:150px;height:118px}
+.ca-wild .ca-chronicle .ca-result-person b{font-size:19px}.ca-wild .ca-chronicle .ca-result-score{font-size:38px}
+.ca-wild .ca-chronicle .ca-result-book-cells{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){.ca-wild[data-motion=on] .ca-chronicle [data-champion]{animation:ca-crown 2.4s ease-in-out 3s 3 alternate}}
+@keyframes ca-crown{to{box-shadow:0 0 0 2px #ffd56a,0 0 34px 2px #ffc14c8c}}
+/* 小屏手机把轮数和「更多」并进名牌那一排 */
+@media(max-width:690px) and (max-height:700px) and (orientation:portrait){.ca-wild.ca-world[data-phase=playing]:has(>.ca-mapfirst):not([data-compact-group=true])>.ca-top{border:0;background:none;box-shadow:none}}
