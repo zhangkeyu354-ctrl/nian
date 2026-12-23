@@ -1,4 +1,5 @@
 import { buildSyncPayload, GameCore, rehydrateState, serializeSessionSnapshot, draftSeatProgress, type Response, type SetupOptions } from "../engine/index.mjs";
+import { mateOf, teamScore } from "./team.ts";
 import type { AgView, LogLine, Space } from "./protocol.ts";
 import { botStep, play, ponder, type Step } from "./bot.ts";
 
@@ -16,6 +17,11 @@ export class AgTable {
   static load(saved: unknown) { return new AgTable(new GameCore({ stateOrSeed: rehydrateState(saved) })); }
   save() { return this.core.withCtx(() => serializeSessionSnapshot(this.core.state, this.core)); }
   get over() { return this.core.state.gameOver; }
+  /** 终局每人（组队时每队）的总分和剩下的建材，按牌局里的顺序。 */
+  totals() {
+    const s = this.core.getState().scores, ps = this.core.state.players, of = ps.map(p => s?.find(x => x.playerId === p.id)), spare = ps.map(({ resources: r }) => r.wood + r.clay + r.reed + r.stone);
+    return this.core.state.enableTeamPlay ? { totals: of.map((x, i) => teamScore(x, of[mateOf(i)]).total), spare: spare.map((n, i) => n + spare[mateOf(i)]) } : { totals: of.map(x => x?.total ?? 0), spare };
+  }
   /** 现在在等哪些座位。 */
   waiting(): number[] {
     const s = this.core.state, i = this.last.interaction;
@@ -39,7 +45,7 @@ export class AgTable {
     return done?.step ?? null;
   }
   /** 围栏还没定下来时先报价。 */
-  quote(seat: number, key: string, edges: string[]) { return this.core.quoteFenceSelection(seat, key, { edges }); }
+  quote(seat: number, key: string, edges: string[], partner = false) { return this.core.quoteFenceSelection(seat, key, { edges, ...(partner ? { partner } : {}) }); }
   /** 只含这个座位能看的东西。整段流水和事件档案太大，只带最近的。 */
   view(seat: number): AgView {
     const real = this.core.state, me = real.players[seat], r = buildSyncPayload(this.core, this.last, me ? [me.id] : []), s = r.state as typeof r.state & Record<string, unknown>;
@@ -57,7 +63,7 @@ export class AgTable {
       capacities: r.pastureCapacities ?? {},
       draft: real.phase === "draft" && real.draft && me ? draftSeatProgress(real.draft, me.id) : null,
       parents: real.phase === "parent-selection" && me && mine ? real.parentSelection?.candidates[me.id] ?? null : null,
-      season: s.throughTheSeasons ?? null, moor: s.farmersOfTheMoor ?? null,
+      season: s.throughTheSeasons ?? null, moor: s.farmersOfTheMoor ?? null, team: real.enableTeamPlay === true,
       undo: mine && can.includes("undoStep"), undoAll: mine && can.includes("undoAction"),
     };
   }

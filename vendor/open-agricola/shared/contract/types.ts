@@ -657,6 +657,8 @@ export type GameState = {
   enableCommunityDeck: boolean
   enableParentCards: boolean
   enableThroughTheSeasons: boolean
+  /** 本站新增：两人一队 */
+  enableTeamPlay?: boolean
   throughTheSeasons: ThroughTheSeasonsState | null
   enableFarmersOfTheMoor?: boolean
   enableMoorBalanceRules?: boolean
@@ -1124,7 +1126,7 @@ export type ChoiceMultiSelect = {
 
 export type InteractionRequest = (
   | { kind: 'solo-hand-selection'; groups: SoloHandSelectionGroup[] }
-  | { kind: 'choice'; options: ActionChoiceOption[]; defaultValue?: string; confirmLabelKey?: string; multiSelect?: ChoiceMultiSelect; structuredChoicePrefixes?: string[]; requiresExplicitChoice?: boolean; moorSolo?: MoorSoloChoice }
+  | { kind: 'choice'; options: ActionChoiceOption[]; defaultValue?: string; confirmLabelKey?: string; multiSelect?: ChoiceMultiSelect; structuredChoicePrefixes?: string[]; requiresExplicitChoice?: boolean; /** 本站新增：和队友换东西 */ team?: { playerId: string; mine: Partial<Resource>; theirs: Partial<Resource> }; moorSolo?: MoorSoloChoice }
   | { kind: 'animal-reorg'; zones: InteractionAnimalReorgZone[]; prefill?: boolean; reserveCooking?: ReserveCookingOffer }
   | { kind: 'confirm-next-player'; nextPlayerIndex: number }
   | { kind: 'confirm-player-switch'; fromPlayerIndex: number; toPlayerIndex: number }
@@ -1150,6 +1152,8 @@ export type InteractionRequest = (
   | {
       kind: 'farm-select'
       farm: InteractionFarmSelection
+      /** 本站新增：也可以改在队友农场上弄；prices 是弄 1、2、3…个的价钱 */
+      partner?: { playerId: string; farm: InteractionFarmSelection; prices: Partial<Resource>[] }
       options?: ActionChoiceOption[]
     }
   | {

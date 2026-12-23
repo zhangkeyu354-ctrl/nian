@@ -9,7 +9,7 @@ import type { Act } from "./Ask.tsx";
 import { picture } from "./Board.tsx";
 import { Final } from "./Final.tsx";
 import { createRoom, seatKey, useAgRoom, type AgNet } from "./net.ts";
-import { Card, SEAT, Sheet } from "./parts.tsx";
+import { Card, SEAT, TEAM, Sheet } from "./parts.tsx";
 import { useStaged, type Banner } from "./stage.ts";
 import { Table } from "./Table.tsx";
 import { cue, isMuted, setMuted } from "./sfx.ts";
@@ -50,14 +50,14 @@ function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   </section></Shell>;
 }
 
-type Toggle = "parents" | "seasons" | "moor" | "balance" | "draftParents" | "choose7" | "snake";
+type Toggle = "parents" | "seasons" | "moor" | "balance" | "draftParents" | "choose7" | "snake" | "team";
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: AgSnapshot; me: number; host: boolean; party: boolean; net: AgNet; go: Act; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), n = snap.players.length, set = snap.settings, alone = n === 1, away = snap.players.find(p => !p.online);
-  const change = (settings: Partial<AgSettings>) => { cue("tap"); void go({ t: "SETTINGS", settings }); }, why = !n ? "先坐下" : away ? `等${away.name}回来` : "";
+  const change = (settings: Partial<AgSettings>) => { cue("tap"); void go({ t: "SETTINGS", settings }); }, team = set.team && n === 4, why = !n ? "先坐下" : set.team && n !== 4 ? "组队要正好 4 个人" : away ? `等${away.name}回来` : "";
   const line = (k: Toggle, title: string, text: string, sub?: boolean) => <button type="button" role="switch" aria-checked={set[k]} key={k} className="ag-switch" data-sub={sub || undefined} disabled={!host || busy} onClick={() => change({ [k]: !set[k] })}><i aria-hidden="true"/><span><b>{title}</b><small>{text}</small></span></button>;
   return <section className="ag-lobby"><Gate/>
     {!party && <div className="ag-invite"><span>房号</span><b data-testid="ag-code">{snap.code}</b><button type="button" className="ag-btn" onClick={() => { void navigator.clipboard?.writeText(location.href).then(() => setNote("复制好了，发给朋友"), () => setNote("复制不了，把房号告诉朋友")); }}>复制邀请链接</button>{note && <small role="status">{note}</small>}</div>}
-    <ul className="ag-people-list">{snap.players.map((p, i) => <li key={p.id} style={{ ["--seat" as string]: SEAT[i] }} data-off={!p.online || undefined}><b>{p.name}</b><small>{p.bot ? "电脑" : !p.online ? "不在线" : p.host ? "房主" : "已到"}</small>
+    <ul className="ag-people-list">{snap.players.map((p, i) => <li key={p.id} style={{ ["--seat" as string]: SEAT[i] }} data-off={!p.online || undefined}><b>{team && <i className="ag-team">{TEAM[i === 0 || i === set.mate ? 0 : 1]}</i>}{p.name}</b><small>{p.bot ? "电脑" : !p.online ? "不在线" : p.host ? "房主" : "已到"}</small>
       {host && p.bot && <button type="button" disabled={busy} onClick={() => void go({ t: "REMOVE_BOT", target: p.id })}>移走</button>}
       {host && !party && !p.bot && !p.online && !p.host && <button type="button" disabled={busy} onClick={() => void go({ t: "KICK_OFFLINE", target: p.id })}>移走</button>}
       {host && !party && !p.bot && p.online && !p.host && <button type="button" disabled={busy} onClick={() => void go({ t: "TRANSFER_HOST", target: p.id })}>给房主</button>}</li>)}
@@ -69,6 +69,7 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: AgSnapshot; me:
       {!set.family && <><h2>用哪些牌</h2><div className="ag-seg" role="group" aria-label="牌组">{DECKS.map(d => <button type="button" key={d} aria-pressed={set.decks.includes(d)} disabled={!host || busy || set.decks.length === 1 && set.decks[0] === d} onClick={() => change({ decks: set.decks.includes(d) ? set.decks.filter(x => x !== d) : [...set.decks, d].sort() as Deck[] })}>{d}</button>)}</div>
         {alone ? line("choose7", "自己挑起手牌", "多发一些，留下 7 张职业和 7 张小改良") : <label className="ag-first-pick">起手牌<select value={set.draft} disabled={!host || busy} onChange={e => change({ draft: Number(e.target.value) as 0 })}><option value={0}>直接发 7 张</option>{[7, 8, 9, 10].map(x => <option key={x} value={x}>轮抽，每包 {x} 张</option>)}</select></label>}</>}
       <h2>加点变化</h2>
+      {n > 1 && line("team", "两人一队", n === 4 ? "队友能替对方盖房围栏。每一项按两人里低的那个算分" : "正好 4 个人时才能开局")}{team && <button type="button" className="ag-btn" disabled={!host || busy} data-testid="ag-swap" onClick={() => change({ mate: (set.mate % 3 + 1) as 1 })}>换一种分队</button>}
       {line("moor", "沼泽农夫", "农场里有林地和沼泽，冬天要烧燃料取暖，还能养马")}{set.moor && line("balance", "沼泽平衡规则", "调整开局和强弱牌", true)}
       {line("parents", "父母", "每家有一位父亲和一位母亲，开局能力不同")}{set.parents && !alone && line("draftParents", "从几对父母里选", "不开就随机发", true)}
       {line("seasons", "四季", "每一轮换一个季节，多一格当季行动")}

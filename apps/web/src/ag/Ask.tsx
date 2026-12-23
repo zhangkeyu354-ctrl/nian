@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Animal, Goods as Amounts, Interaction, Option, PlayerState, Tile, Trade, Zone } from "../../../../packages/agricola/engine/index.mjs";
 import type { AgAction, AgSnapshot } from "../../../../packages/agricola/src/protocol.ts";
 import { fill, room, tradeKey } from "../../../../packages/agricola/src/feed.ts";
+import { marketFee } from "../../../../packages/agricola/src/team.ts";
 import { key, ring, tileOf, type Mark } from "./Farm.tsx";
 import type { AgNet, Price } from "./net.ts";
 import { Bit, Card, GOODS, ParentCard, Pile } from "./parts.tsx";
@@ -17,7 +18,7 @@ const TITLE: Record<string, string> = {
   "ui.interactionFarmExpansionSelect": "建房还是建畜栏", "ui.interactionPlowSelect": "点一格，犁成田", "ui.interactionSowSelect": "点田地，选种什么", "ui.interactionRoomSelect": "点一格，盖房间", "ui.interactionStableSelect": "点一格，建畜栏", "ui.interactionFenceSelect": "点格子圈牧场，也可以点边线加减围栏",
   "ui.interactionAnimalReorg": "牲口住哪儿", "ui.interactionSelection": "点农场上的格子", "ui.interactionChooseImprovement": "选一张改良", "ui.interactionChooseOccupation": "选一张职业", "ui.interactionFlowSelect": "接下来做什么", "ui.interactionCultivationSelect": "犁田还是播种", "ui.interactionGrainUtilizationChoice": "播种还是烤面包",
   "prompt.selectPayment": "怎么付", "ui.interactionBakeBreadChoice": "用哪个炉子烤面包", "ui.interactionBakeBreadCount": "烤多少谷物", "ui.interactionExchangeChoice": "要换什么", "ui.interactionSelectTrigger": "先结算哪张牌", "ui.confirmNextPlayer": "这一回合做完了", "ui.harvestFeed": "喂饱一家人", "ui.harvestHeating": "给屋子供暖", "ui.interactionRenovateChoice": "翻修房屋", "ui.interactionBeforeAnytime": "先用随时能用的牌，还是接着走",
-  "ui.interactionPlaceFarmerExtra": "再派一个人去哪里",
+  "ui.teamMarket": "和队友换东西", "ui.interactionPlaceFarmerExtra": "再派一个人去哪里",
 };
 export function titleOf(i: Interaction) {
   const p = i.promptParams as Record<string, string | number> | undefined, k = i.promptKey ?? "";
@@ -34,27 +35,30 @@ const Row = ({ children }: { children: ReactNode }) => <div className="ag-row">{
 /** 选项背后有没有一张可以整张画出来的牌。 */
 const cardOf = (o: Option) => metaOf(o.value) ? o.value : (o.improvementPurchase as { cardId?: string } | undefined)?.cardId ?? (/^(occupations|minorImprovements|majorImprovements|cards)\.[^.]+\.name$/.test(o.labelKey) ? cardIdIn(o.labelKey) : undefined);
 
-export interface Asked { marks: Map<string, Mark>; onTile?: (k: string) => void; edges?: Set<string>; chosen?: Set<string>; onEdge?: (e: string) => void; zones?: Map<string, string>; panel: ReactNode; farm?: boolean }
+export interface Asked { marks: Map<string, Mark>; onTile?: (k: string) => void; edges?: Set<string>; chosen?: Set<string>; onEdge?: (e: string) => void; zones?: Map<string, string>; panel: ReactNode; farm?: boolean; /** 要在谁家的农场上点；不写就是自己家 */ owner?: string }
 type Props = { snap: AgSnapshot; me: PlayerState; seat: number; i: Interaction; act: Act; busy: boolean; net: AgNet; look: (id: string) => void };
 
 /** 一次提问要在农场上点什么、下面的面板画什么。换一个问题就从头来（外面用 requestKey 当 key 重置）。 */
 export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | null {
-  const q = i.request, f = q?.farm, sel = q?.selection, id = snap.match + "/" + (i.requestKey ?? i.stateId);
-  const [state, setState] = useState<{ id: string; tiles: string[]; edges: Record<string, boolean>; crops: Record<string, string>; pick: string | null; set: string[] }>({ id, tiles: [], edges: {}, crops: {}, pick: null, set: [] });
+  const q = i.request, sel = q?.selection, id = snap.match + "/" + (i.requestKey ?? i.stateId);
+  const [state, setState] = useState<{ id: string; tiles: string[]; edges: Record<string, boolean>; crops: Record<string, string>; pick: string | null; set: string[]; mate?: boolean }>({ id, tiles: [], edges: {}, crops: {}, pick: null, set: [] });
   const d = state.id === id ? state : { id, tiles: [], edges: {}, crops: {}, pick: null, set: [] }, put = (x: Partial<typeof d>) => { cue("tap"); setState({ ...d, ...x }); };
-  const built = useMemo(() => new Set(me.fenceSegments.map(x => x.edge)), [me.fenceSegments]);
+  // 组队时可以改在队友农场上弄；自己这边没地方弄，就直接看队友那边
+  const own = q?.farm, stuck = !!own && (own.farmType === "plow" ? !own.selectableTiles.length : (own.farmType === "room" || own.farmType === "stable") && !own.maxSelections && !(own as { specialStablePositions?: Tile[] }).specialStablePositions?.length);
+  const other = q?.partner, mate = other ? d.mate ?? stuck : false, f = mate ? other!.farm : own, land = mate ? snap.view!.players.find(p => p.id === other!.playerId) ?? me : me, extra = mate ? { partner: true } : {}, owner = mate ? land.id : undefined;
+  const built = useMemo(() => new Set(land.fenceSegments.map(x => x.edge)), [land.fenceSegments]);
   const canEdge = useMemo(() => new Set(f?.farmType === "fence" ? f.selectableEdges : []), [f]);
   const fences = useMemo(() => {
     if (f?.farmType !== "fence") return []; const base = new Set(ring(d.tiles).filter(e => !built.has(e) && canEdge.has(e)));
     for (const [e, on] of Object.entries(d.edges)) if (on) base.add(e); else base.delete(e); return [...base].sort();
   }, [f, d.tiles, d.edges, built, canEdge]);
-  const [price, setPrice] = useState<{ of: string; is: Price | null } | null>(null), line = fences.join(" ");
-  useEffect(() => { if (!fences.length || !i.requestKey) return; let live = true; const t = setTimeout(() => void net.quote(i.requestKey!, fences).then(is => { if (live) setPrice({ of: line, is }); }), 90); return () => { live = false; clearTimeout(t); }; }, [line, i.requestKey]);
+  const [price, setPrice] = useState<{ of: string; is: Price | null } | null>(null), line = (mate ? "队友 " : "") + fences.join(" ");
+  useEffect(() => { if (!fences.length || !i.requestKey) return; let live = true; const t = setTimeout(() => void net.quote(i.requestKey!, fences, mate).then(is => { if (live) setPrice({ of: line, is }); }), 90); return () => { live = false; clearTimeout(t); }; }, [line, i.requestKey, mate]);
   if (!q || i.stateId !== "wait") return null;
-  const choose = (value: string, payload?: Record<string, unknown>) => void act({ t: "choice", value, ...(payload ? { payload } : {}) }), commit = (payload: Record<string, unknown>) => void act({ t: "select", payload });
+  const choose = (value: string, payload?: Record<string, unknown>) => void act({ t: "choice", value, ...(payload ? { payload } : {}) }), commit = (payload: Record<string, unknown>) => void act({ t: "select", payload: { ...payload, ...extra } });
   const none = new Map<string, Mark>(), options = q.options ?? [], others = options.filter(o => o.value !== "confirm");
   const src = i.sourceCard && metaOf(i.sourceCard) ? i.sourceCard : undefined;
-  const wrap = (body: ReactNode, note?: ReactNode, title = titleOf(i)) => <section className="ag-ask" data-kind={q.kind} data-testid="ag-ask"><header><h2><Rich text={title}/></h2>{src && <button type="button" className="ag-from" onClick={() => look(src)}>{cardName(src)}</button>}</header>{note && <p>{note}</p>}{body}</section>;
+  const wrap = (body: ReactNode, note?: ReactNode, title = titleOf(i)) => <section className="ag-ask" data-kind={q.kind} data-testid="ag-ask"><header><h2><Rich text={title}/></h2>{src && <button type="button" className="ag-from" onClick={() => look(src)}>{cardName(src)}</button>}</header>{other && <div className="ag-seg" role="group" aria-label="在谁的农场上">{[false, true].map(x => <button type="button" key={String(x)} aria-pressed={mate === x} disabled={!x && stuck} onClick={() => { cue("tap"); setState({ id, tiles: [], edges: {}, crops: {}, pick: null, set: [], mate: x }); }}>{x ? `替${snap.view!.players.find(p => p.id === other.playerId)?.name ?? "队友"}弄` : "自己的农场"}</button>)}</div>}{note && <p>{note}</p>}{body}</section>;
   const rest = others.map(o => <button type="button" key={o.value} className="ag-btn" disabled={busy || o.disabled} onClick={() => choose(o.value)}>{optionContent(o, i.sourceCard)}</button>);
   const toggle = (k: string, most: number) => put({ tiles: d.tiles.includes(k) ? d.tiles.filter(x => x !== k) : most === 1 ? [k] : d.tiles.length < most ? [...d.tiles, k] : d.tiles });
 
@@ -62,7 +66,8 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
     const most = f.farmType === "plow" ? 1 : f.maxSelections, special = new Set((f as { specialStablePositions?: Tile[] }).specialStablePositions?.map(key)), all = [...f.selectableTiles.map(key), ...special], marks = new Map(all.map(k => [k, { on: d.tiles.includes(k) }]));
     const what = { plow: "犁田", room: "盖房间", stable: "建畜栏" }[f.farmType], n = d.tiles.length;
     const send = () => { const tiles = d.tiles.map(tileOf); if (f.farmType === "plow") commit({ tile: tiles[0] }); else if (f.farmType === "room") commit({ rooms: tiles }); else { const x = d.tiles.find(k => special.has(k) && !f.selectableTiles.some(t => key(t) === k)); commit({ stables: d.tiles.filter(k => k !== x).map(tileOf), ...(x ? { specialStable: tileOf(x) } : {}) }); } };
-    return { farm: true, marks, onTile: k => toggle(k, most), panel: wrap(<Row>{rest}<Go disabled={busy || !n} onClick={send}>{n > 1 ? `${what}，${n} 处` : what}</Go></Row>, most > 1 ? `最多选 ${most} 格，已选 ${n} 格` : null) };
+    const price = mate ? other!.prices[Math.max(1, n) - 1] : undefined, fee = price && Object.keys(price).length > 0 && <>{n > 1 ? `${n} 处要 ` : "要 "}<Pile of={price} size={18}/></>;
+    return { farm: true, owner, marks, onTile: k => toggle(k, most), panel: wrap(<Row>{rest}<Go disabled={busy || !n} onClick={send}>{n > 1 ? `${what}，${n} 处` : what}</Go></Row>, fee || most > 1 ? <>{most > 1 ? `最多选 ${most} 格，已选 ${n} 格` : null}{fee && most > 1 ? "，" : null}{fee}</> : null) };
   }
   if (f?.farmType === "sow") {
     const used: Record<string, number> = {}; for (const c of Object.values(d.crops)) used[c] = (used[c] ?? 0) + 1;
@@ -75,10 +80,10 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
         <>再点一次换作物。谷种 {me.resources.grain - (used.grain ?? 0)}，菜种 {me.resources.vegetable - (used.vegetable ?? 0)}</>) };
   }
   if (f?.farmType === "fence") {
-    const taken = new Set([...me.fields, ...me.roomTiles].map(key)), marks = new Map<string, Mark>();
+    const taken = new Set([...land.fields, ...land.roomTiles].map(key)), marks = new Map<string, Mark>();
     for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) { const k = r + "-" + c; if (!taken.has(k) && ring([k]).some(e => canEdge.has(e))) marks.set(k, { on: d.tiles.includes(k) }); }
     const p = price?.of === line ? price.is : null, wood = (f as { fenceSource?: unknown }).fenceSource ? null : p?.woodCost;
-    return { farm: true, marks, onTile: k => put({ tiles: d.tiles.includes(k) ? d.tiles.filter(x => x !== k) : [...d.tiles, k], edges: {} }), edges: canEdge, chosen: new Set(fences), onEdge: e => put({ edges: { ...d.edges, [e]: !fences.includes(e) } }),
+    return { farm: true, owner, marks, onTile: k => put({ tiles: d.tiles.includes(k) ? d.tiles.filter(x => x !== k) : [...d.tiles, k], edges: {} }), edges: canEdge, chosen: new Set(fences), onEdge: e => put({ edges: { ...d.edges, [e]: !fences.includes(e) } }),
       panel: wrap(<Row>{rest}{fences.length > 0 && <button type="button" className="ag-btn quiet" onClick={() => put({ tiles: [], edges: {} })}>重画</button>}<Go disabled={busy || !p?.valid || !p.affordable} onClick={() => commit({ edges: fences })}>{fences.length ? `围 ${fences.length} 段` : "围起来"}</Go></Row>,
         !fences.length ? "相邻的格子会圈成一块牧场。想隔开，就点中间那条线" : !p ? "正在算木材…" : !p.valid ? "围栏要首尾相接，并且挨着已有的牧场" : !p.affordable ? `要 ${p.woodCost} 木材，你有 ${me.resources.wood}` : wood ? `花 ${wood} 木材，还剩 ${me.resources.wood - wood}` : "不用花木材") };
   }
@@ -88,6 +93,7 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
     if (sel.selectableCards) return { marks: none, panel: wrap(<><Hand ids={sel.selectableCards} on={d.set} pick={c => put({ set: d.set.includes(c) ? d.set.filter(x => x !== c) : most === 1 ? [c] : d.set.length < most ? [...d.set, c] : d.set })} look={look}/><Row>{rest}<Go disabled={busy || !ok} onClick={() => commit({ cardIds: d.set })}>选好了 {n}/{most}</Go></Row></>) };
     return { farm: true, marks: new Map((sel.selectablePositions ?? []).map(t => [key(t), { on: d.tiles.includes(key(t)) }])), onTile: k => toggle(k, most), panel: wrap(<Row>{rest}<Go disabled={busy || !ok || !fits} onClick={() => commit({ positions: d.tiles.map(tileOf) })}>{n ? `选这 ${n} 格` : least ? "选好了" : "不选"}</Go></Row>, src ? <Rich text={maybe(`cardFaces.${src}.description`)}/> : null) };
   }
+  if (q.team) return { marks: none, panel: wrap(<Market key={id} mine={q.team.mine} theirs={q.team.theirs} name={snap.view!.players.find(p => p.id === q.team!.playerId)?.name ?? "队友"} busy={busy} send={x => choose("confirm", x)}/>) };
   switch (q.kind) {
     case "feed": case "heating": return { marks: none, panel: wrap(<Feed key={id} i={i} me={me} busy={busy} choose={choose}/>) };
     case "animal-reorg": return animals({ i, me, busy, choose, wrap, id });
@@ -150,6 +156,15 @@ function Batch({ give, get, most, least, busy, send }: { give: Amounts; get: str
   return <><h3>交出</h3><ul className="ag-trades">{GOODS.filter(k => give[k]).map(k => <li key={k}><span><Bit k={k}/>{good(k)}<small>有 {give[k]}</small></span><Stepper n={a[k] ?? 0} max={out >= most ? a[k] ?? 0 : give[k]!} set={x => setA({ ...a, [k]: x })} label={good(k)}/></li>)}</ul>
     <h3>换回</h3><ul className="ag-trades">{get.map(k => <li key={k}><span><Bit k={k}/>{good(k)}</span><Stepper n={b[k as "wood"] ?? 0} max={back >= out ? b[k as "wood"] ?? 0 : most} set={x => setB({ ...b, [k]: x })} label={good(k)}/></li>)}</ul>
     <Row><Go disabled={busy || out !== back || out < least} onClick={() => send({ discard: a, receive: b })}>{!out ? "不换" : out === back ? `换 ${out} 个` : `还要选 ${out - back} 个换回`}</Go></Row></>;
+}
+
+/** 组队的集市：每种货物要么给，要么拿；动一种付 1 个给公家。 */
+function Market({ mine, theirs, name, busy, send }: { mine: Amounts; theirs: Amounts; name: string; busy: boolean; send: (x: { give: Amounts; take: Amounts }) => void }) {
+  const [n, setN] = useState<Amounts>({}), list = GOODS.filter(k => (mine[k] ?? 0) > 1 || theirs[k]), give: Amounts = {}, take: Amounts = {};
+  for (const k of list) { const x = n[k] ?? 0; if (x > 0) take[k] = x; else if (x < 0) give[k] = -x; } const fee = marketFee(give, take), any = Object.keys(fee).length > 0;
+  return <><ul className="ag-trades ag-market">{list.map(k => { const x = n[k] ?? 0; return <li key={k}><span><Bit k={k}/><span><b>{x > 0 ? `拿来 ${x}` : x < 0 ? `送出 ${-x}` : good(k)}</b><small>你 {mine[k] ?? 0}，{name} {theirs[k] ?? 0}</small></span></span>
+    <span className="ag-step" role="group" aria-label={good(k)}><button type="button" aria-label={"送出" + good(k)} disabled={x <= -Math.max(0, (mine[k] ?? 0) - 1)} onClick={() => { cue("tap"); setN({ ...n, [k]: x - 1 }); }}>送</button><button type="button" aria-label={"拿来" + good(k)} disabled={x >= (theirs[k] ?? 0)} onClick={() => { cue("tap"); setN({ ...n, [k]: x + 1 }); }}>拿</button></span></li>; })}</ul>
+    <Row>{any && <span className="ag-fee">付给公家 <Pile of={fee} size={18}/></span>}<Go disabled={busy || !any} onClick={() => send({ give, take })}>成交</Go></Row></>;
 }
 
 /** 单人局从更多的牌里留 7 张。 */

@@ -15,8 +15,10 @@ export interface AgSettings {
   choose7: boolean;
   parents: boolean; draftParents: boolean; seasons: boolean; moor: boolean; balance: boolean; snake: boolean;
   starterId: string | null;
+  /** 两人一队，正好 4 个人时能开；mate 是和第一个座位同队的是第几个座位 */
+  team: boolean; mate: 1 | 2 | 3;
 }
-export const DEFAULTS: AgSettings = { family: false, decks: [...DECKS], draft: 0, choose7: false, parents: false, draftParents: false, seasons: false, moor: false, balance: false, snake: false, starterId: null };
+export const DEFAULTS: AgSettings = { family: false, decks: [...DECKS], draft: 0, choose7: false, parents: false, draftParents: false, seasons: false, moor: false, balance: false, snake: false, starterId: null, team: false, mate: 2 };
 
 export type AgAction =
   | Step | { t: "TAKEOVER" | "KICK_OFFLINE" | "TRANSFER_HOST" | "REMOVE_BOT"; target: string }
@@ -33,6 +35,8 @@ export interface AgView {
   capacities: Record<string, Record<string, number>>;
   draft: DraftProgress | null; parents: { mother: string[]; father: string[] } | null;
   season: unknown; moor: unknown;
+  /** 两人一队：对坐的是队友 */
+  team: boolean;
   undo: boolean; undoAll: boolean;
 }
 export interface AgSnapshot {

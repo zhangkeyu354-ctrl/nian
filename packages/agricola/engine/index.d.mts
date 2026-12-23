@@ -12,7 +12,7 @@ export type Farm =
   | { farmType: "stable"; selectableTiles: Tile[]; maxSelections: number }
   | { farmType: "plow"; selectableTiles: Tile[] }
   | { farmType: "sow"; selectableFields: { tile: Tile; allowedCrops: string[]; sourceCard?: string; groupKey?: string }[]; minSelections?: number; maxSelections?: number; maxSeedSelections?: number };
-export interface Request { kind: string; options?: Option[]; farm?: Farm; selection?: { kind: string; selectablePositions?: Tile[]; selectableCards?: string[]; minSelections?: number; maxSelections: number; validPositionGroups?: Tile[][]; allowedSelectionCounts?: number[] }; zones?: Zone[]; exchangeCatalog?: Trade[]; maxTradeTimesBySourceId?: Record<string, number>; remaining?: number; required?: number; requiredWithWoodConversion?: number; groups?: { id: string; kind: string; cardIds: string[]; keepCount: number }[]; multiSelect?: Record<string, unknown>; [k: string]: unknown }
+export interface Request { kind: string; /** 组队：改在队友农场上弄；prices 是弄 1、2、3…处的价钱 */ partner?: { playerId: string; farm: Farm; prices: Goods[] }; /** 组队的集市 */ team?: { playerId: string; mine: Goods; theirs: Goods }; options?: Option[]; farm?: Farm; selection?: { kind: string; selectablePositions?: Tile[]; selectableCards?: string[]; minSelections?: number; maxSelections: number; validPositionGroups?: Tile[][]; allowedSelectionCounts?: number[] }; zones?: Zone[]; exchangeCatalog?: Trade[]; maxTradeTimesBySourceId?: Record<string, number>; remaining?: number; required?: number; requiredWithWoodConversion?: number; groups?: { id: string; kind: string; cardIds: string[]; keepCount: number }[]; multiSelect?: Record<string, unknown>; [k: string]: unknown }
 export interface Interaction { stateId: "idle" | "wait" | "gameover"; requestKey?: string; playerIndex?: number; spaceId?: string; promptKey?: string; promptParams?: Record<string, unknown>; sourceCard?: string; request?: Request; allowedCommands: string[]; anytimeActions: { id: string; labelKey: string }[]; winners?: string[] }
 export interface Farmer { id: string; isActive: boolean; isNewborn: boolean }
 export interface PlayerState { id: string; name: string; color: string; resources: Record<Good, number>; workers: Farmer[]; rooms: number; houseType: "wood" | "clay" | "stone"; fields: (Tile & { stacks: { kind: string; remaining: number }[] })[]; roomTiles: Tile[]; stableTiles: Tile[]; pastures: (Tile & { id: string; tiles: Tile[]; animalType: Animal | null; animalCount: number })[]; fenceSegments: { edge: string; type: string }[]; improvements: string[]; minorHand: string[]; minorPlayed: string[]; occupationHand: string[]; occupationPlayed: string[]; startPlayer: boolean; [k: string]: unknown }
@@ -21,7 +21,7 @@ export interface DraftPool { occ: string[]; minor: string[] }
 export interface Draft { seatOrder: string[]; stages: { kind: string; totalRounds: number; seats: Record<string, { kept: DraftPool; inbox: Record<number, DraftPool> }> }[] }
 export interface Score { playerId: string; playerName: string; total: number; categories: { key: string; total: number; quantity?: number }[] }
 export interface Response { ok: boolean; error?: string; state: GameState; interaction: Interaction; scores?: Score[] | null; actionAvailability?: Record<string, boolean>; pastureCapacities?: Record<string, Record<string, number>>; historyLength: number }
-export interface SetupOptions { playerCount: number; playerNames?: string[]; soloHandMode?: "random" | "choose-7"; draftMode?: "simultaneous"; draftPoolSize?: number; deckIds?: string[]; enableParentCards?: boolean; draftParents?: boolean; enableThroughTheSeasons?: boolean; enableFarmersOfTheMoor?: boolean; enableMoorBalanceRules?: boolean; enableSnakeOpening?: boolean }
+export interface SetupOptions { playerCount: number; playerNames?: string[]; soloHandMode?: "random" | "choose-7"; draftMode?: "simultaneous"; draftPoolSize?: number; deckIds?: string[]; enableParentCards?: boolean; draftParents?: boolean; enableThroughTheSeasons?: boolean; enableFarmersOfTheMoor?: boolean; enableMoorBalanceRules?: boolean; enableSnakeOpening?: boolean; enableTeamPlay?: boolean }
 export class GameCore {
   constructor(options: { stateOrSeed?: unknown; initialStateOptions?: SetupOptions });
   state: GameState;
@@ -37,7 +37,7 @@ export class GameCore {
   submitDraftPick(playerId: string, pick: { opportunityKey: string; occCardId?: string; minorCardId?: string }): Response;
   submitSoloHandSelection(player: number, submission: unknown): Response;
   submitParentSelection(player: number, submission: { mother: string; father: string }): Response;
-  quoteFenceSelection(player: number, requestKey: string, payload: { edges: string[] }): { woodCost: number; affordable: boolean; valid: boolean; error: string | null };
+  quoteFenceSelection(player: number, requestKey: string, payload: { edges: string[]; partner?: boolean }): { woodCost: number; affordable: boolean; valid: boolean; error: string | null };
   undoStep(): Response;
   undoAction(): Response;
   dispose(): void;

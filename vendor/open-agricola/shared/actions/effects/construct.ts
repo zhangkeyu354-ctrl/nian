@@ -1,3 +1,4 @@
+import { buildForPartner, partnerFarm, withPartner } from '../../team/build'
 import { commitRoomConstruction } from '../../domain/room-construction'
 import type {
   ActionAvailabilityContext,
@@ -206,7 +207,7 @@ export const constructAction: ActionDefinition = {
   roundAvailable: 1,
   gainPerRound: {},
   canBeExecutedByPlayer: (state, player, context) =>
-    canStartConstruct({ ...context, state, player, actionHooks: context?.actionHooks }),
+    canStartConstruct({ ...context, state, player, actionHooks: context?.actionHooks }) || partnerFarm({ ...context, state, player }, 'room') !== undefined,
   costPreview: constructCostPreview,
   projectInteractionRequest: (context, request) => {
     const { state, player, actionContext } = context
@@ -245,14 +246,16 @@ export const constructAction: ActionDefinition = {
   },
   execute: (context): ActionExecutionResult => {
     const farm = constructFarmSelection(context)
-    if (!farm.maxSelections) return { type: 'fail', errorKey: 'log.buildRoomFail', recoverable: true }
-    return {
+    if (!farm.maxSelections && !partnerFarm(context, 'room')) return { type: 'fail', errorKey: 'log.buildRoomFail', recoverable: true }
+    return withPartner(context, 'room', {
       type: 'request',
       request: { kind: 'farm-select', farm, options: [{ value: 'confirm', labelKey: 'ui.interactionRoomConfirm' }] },
       promptKey: 'ui.interactionRoomSelect',
-    }
+    })
   },
   resolveChoice: (ctx, choice, payload): ActionExecutionResult => {
+    const shared = choice === 'confirm' ? buildForPartner(ctx, 'room', payload) : undefined
+    if (shared) return shared
     if (choice === 'cancel') {
       return {
         type: 'fail',

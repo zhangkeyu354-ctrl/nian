@@ -5262,6 +5262,8 @@ export class GameCore {
         farmPayload = { crops: payload.crops ?? [] }
         break
     }
+    // 本站新增：组队时改在队友农场上弄
+    if (payload.partner === true && farmPayload) farmPayload.partner = true
 
     if (pushHistoryEntry) {
       this.appendCommandEntryHistory()

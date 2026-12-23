@@ -3,6 +3,8 @@ import type { Goods as Amounts } from "../../../../packages/agricola/engine/inde
 import { cardName, maybe, metaOf, Rich, say, type CardMeta } from "./words.ts";
 
 /** 五、六人局才用到后两种颜色。 */
+/** 两人一队时两队的名字 */
+export const TEAM = ["甲", "乙"];
 export const SEAT = ["#c8372d", "#2f7fbd", "#3d3a38", "#d6a11d", "#3f8f3a", "#7a4aa3"];
 export const COLORS: Record<string, string> = { red: SEAT[0], blue: SEAT[1], black: SEAT[2], yellow: SEAT[3], green: SEAT[4], purple: SEAT[5] };
 export const tint = (color: string | undefined) => ({ "--seat": COLORS[color ?? ""] ?? "#666" }) as CSSProperties;

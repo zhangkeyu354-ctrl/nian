@@ -17,7 +17,7 @@ export type PromptKey =
   | 'ui.interactionEngineBlocked'
   | 'ui.interactionBeforeAnytime'
   | 'ui.interactionIndividualFoodCost'
-  | 'ui.interactionPlow' | 'ui.interactionPlowSelect'
+  | 'ui.teamMarket' | 'ui.interactionPlow' | 'ui.interactionPlowSelect'
   | 'ui.interactionSow' | 'ui.interactionSowSelect'
   | 'ui.interactionFence' | 'ui.interactionFenceSelect'
   | 'ui.interactionRoom' | 'ui.interactionRoomSelect'

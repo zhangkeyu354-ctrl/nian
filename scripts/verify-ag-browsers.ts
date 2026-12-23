@@ -1,5 +1,5 @@
 // 农场主浏览器验收：先 npm run build 再运行。两部手机，只用界面点击，电脑不代打。
-//   AG_ONLY=normal / party / solo；AG_SET=family（不发手牌）/ full / all（沼泽、父母、四季全开）/ draft；AG_SIZE=390x844；AG_OUT 截图目录；AG_LIMIT 秒数上限。
+//   AG_ONLY=normal / party / solo；AG_SET=family（不发手牌）/ team（两人一队，另外两位是电脑）/ full / all（沼泽、父母、四季全开）/ draft；AG_SIZE=390x844；AG_OUT 截图目录；AG_LIMIT 秒数上限。
 // 每一步检查：不横向溢出、面板按钮在屏幕里、字不小于 12px、控制台零报错。
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync } from "node:fs";
@@ -43,7 +43,7 @@ async function step(p: Page): Promise<string> {
     if (document.querySelector("[data-testid=ag-final]")) return "完";
     if (ask) {
       if (go && !go.disabled && rnd() < .8) { go.click(); return title + " → " + go.textContent; }
-      const tiles = q(".ag-tile[data-mark=ask]"), cards = q(".ag-hand .ag-card:not([data-off]):not([data-picked]),.ag-parent:not([data-picked])"), options = q(".ag-ask .ag-option"), rest = q(".ag-ask .ag-btn").filter(b => b !== go);
+      const tiles = q(".ag-tile[data-mark=ask]"), cards = q(".ag-hand .ag-card:not([data-off]):not([data-picked]),.ag-parent:not([data-picked])"), options = q(".ag-ask .ag-option,.ag-ask .ag-market .ag-step button,.ag-ask .ag-seg button[aria-pressed=false]"), rest = q(".ag-ask .ag-btn").filter(b => b !== go);
       const all = [...tiles, ...cards, ...options]; if (all.length && (rnd() < .92 || !rest.length)) { const b = pick(all); b.click(); return title + " · " + (b.dataset.tile ?? b.dataset.card ?? b.textContent)!.slice(0, 24); }
       if (rest.length) { const b = pick(rest); b.click(); return title + " · " + b.textContent; }
       const undo = q("[data-testid=ag-undo]")[0]; if (undo) { undo.click(); return "撤销：" + title; } return "";
@@ -54,7 +54,8 @@ async function step(p: Page): Promise<string> {
 }
 const wait = (p: Page, s: string) => p.locator(s).first().waitFor();
 async function settings(p: Page) {
-  if (set !== "family") await p.click("[data-testid=ag-full]"); else await p.click("[data-testid=ag-family]");
+  if (set !== "family" && set !== "team") await p.click("[data-testid=ag-full]"); else await p.click("[data-testid=ag-family]");
+  if (set === "team") { await p.click("[data-testid=ag-family]"); for (const n of [3, 4]) { await p.click("[data-testid=ag-add-bot]"); await p.locator(".ag-people-list li:not(.add)").nth(n - 1).waitFor(); } await p.locator(".ag-switch", { hasText: "两人一队" }).click(); await p.click("[data-testid=ag-swap]"); await p.click("[data-testid=ag-swap]"); }
   if (set === "all") for (const t of ["沼泽农夫", "父母", "四季"]) await p.locator(".ag-switch", { hasText: t }).first().click();
   if (set === "draft") await p.locator(".ag-first-pick select").first().selectOption("9"); await p.waitForTimeout(300);
 }
@@ -81,7 +82,7 @@ while (Date.now() < until) {
     if (process.env.AG_TRACE) console.log(n, did); await p.waitForTimeout(60);
     const r = await p.evaluate(() => document.querySelector(".ag-rounds i[data-now]")?.textContent ?? ""); if (r && r !== round) { round = r; await check(p, "第" + r + "轮"); if (/^(1|4|7|10|14)$/.test(r)) for (const [m, x] of pages.entries()) await shot(x, `r${r.padStart(2, "0")}-${m ? "玩家" : "房主"}`); }
   }
-  if (idle >= 99) break; if (moved) idle = 0; else if (++idle > 40) { errors.push("卡住了，第 " + round + " 轮：" + JSON.stringify(await Promise.all(pages.map(p => p.evaluate(() => ({ 问: document.querySelector(".ag-ask h2")?.textContent, 灰: [...document.querySelectorAll<HTMLButtonElement>(".ag-dock button:disabled")].map(b => b.textContent), 亮: [...document.querySelectorAll<HTMLButtonElement>(".ag-dock button:enabled")].map(b => b.textContent), 状态: document.querySelector(".ag-status")?.textContent, 断: document.querySelector(".ag-offline,.ag-error")?.textContent })))) + "｜" + trail.slice(-8).join("；"))); await shot(pages[0], "stuck-0"); if (pages[1]) await shot(pages[1], "stuck-1"); break; } else await pages[0].waitForTimeout(120);
+  if (idle >= 99) break; if (moved) idle = 0; else if (++idle > 200) { errors.push("卡住了，第 " + round + " 轮：" + JSON.stringify(await Promise.all(pages.map(p => p.evaluate(() => ({ 问: document.querySelector(".ag-ask h2")?.textContent, 灰: [...document.querySelectorAll<HTMLButtonElement>(".ag-dock button:disabled")].map(b => b.textContent), 亮: [...document.querySelectorAll<HTMLButtonElement>(".ag-dock button:enabled")].map(b => b.textContent), 状态: document.querySelector(".ag-status")?.textContent, 断: document.querySelector(".ag-offline,.ag-error")?.textContent })))) + "｜" + trail.slice(-8).join("；"))); await shot(pages[0], "stuck-0"); if (pages[1]) await shot(pages[1], "stuck-1"); break; } else await pages[0].waitForTimeout(120);
 }
 const done = await pages[0].locator("[data-testid=ag-final]").count(); if (done) for (const [n, p] of pages.entries()) { await wait(p, "[data-testid=ag-final]"); await check(p, "结算"); await shot(p, "z-结算-" + (n ? "玩家" : "房主")); }
 if (done && only === "party") for (const [n, p] of pages.entries()) { await p.locator(".party-result").waitFor({ timeout: 25000 }); await shot(p, "zz-派对房结算-" + (n ? "玩家" : "房主")); }

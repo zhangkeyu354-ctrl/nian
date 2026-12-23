@@ -18,7 +18,7 @@ export const AG_OFFLINE_MS = 45_000;
 export const AG_SLOW_MS = 180_000;
 
 type Seat = { id: string; name: string; token: string; bot?: true };
-type AgFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; /** 牌局本体在另一个文件里，这里只记走到哪了。first = 先手坐第几位 */ state: { phase: "play" | "over"; first: number; totals?: number[]; /** 剩的建材，同分时比 */ spare?: number[] } | null; settings: AgSettings; match: number };
+type AgFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; /** 牌局本体在另一个文件里，这里只记走到哪了。order = 牌局里从先手起每一位坐在第几个座位 */ state: { phase: "play" | "over"; order: number[]; totals?: number[]; /** 剩的建材，同分时比 */ spare?: number[] } | null; settings: AgSettings; match: number };
 type Options = { clock?: () => number; maxRooms?: number; idleMs?: number };
 
 /** 规则程序有 3.5 MB，等到有人玩农场主才装进内存。 */
@@ -61,8 +61,8 @@ export class AgRoom {
     return this.table = ready.AgTable.load(JSON.parse(readFileSync(this.tableFile, "utf8")));
   }
   /** 第几位玩家在牌局里排第几。先手排第一。 */
-  at(seat: number) { const n = this.playerCount; return seat < 0 ? -1 : (seat - (this.file.state?.first ?? 0) + n) % n; }
-  seatAt(i: number) { return this.file.players[(i + (this.file.state?.first ?? 0)) % this.playerCount]; }
+  at(seat: number) { return this.file.state ? this.file.state.order.indexOf(seat) : seat; }
+  seatAt(i: number) { return this.file.players[this.file.state?.order[i] ?? i]; }
   flush() {
     if (!this.dirty || !this.table) return;
     writeFileSync(this.tableFile + ".tmp", JSON.stringify(this.table.save()), { mode: 0o600 }); renameSync(this.tableFile + ".tmp", this.tableFile);
@@ -100,7 +100,7 @@ export class AgRoom {
   }
   private moved() {
     const t = this.table!, state = this.file.state!; this.file.version++; this.dirty ||= this.now();
-    if (t.over && state.phase !== "over") { const s = t.core.getState(); state.phase = "over"; state.totals = t.core.state.players.map(p => s.scores?.find(x => x.playerId === p.id)?.total ?? 0); state.spare = t.core.state.players.map(p => p.resources.wood + p.resources.clay + p.resources.reed + p.resources.stone); this.flush(); }
+    if (t.over && state.phase !== "over") { state.phase = "over"; Object.assign(state, t.totals()); this.flush(); }
   }
   private play(i: number, step: Step) {
     const t = this.game() ?? fail("牌桌正在打开，请稍等"), before = t.core.state.currentPlayerIndex;
@@ -108,13 +108,16 @@ export class AgRoom {
     if (t.core.state.currentPlayerIndex !== before) this.takeover.delete(this.seatAt(i).id);
   }
   private begin(first: number) {
-    const f = this.file, n = f.players.length, s = f.settings, solo = n === 1, order = f.players.map((_, i) => f.players[(i + first) % n].name);
+    const f = this.file, n = f.players.length, s = f.settings, solo = n === 1, team = s.team && n === 4, ring = f.players.map((_, i) => i);
+    // 组队时队友要对坐：把第一个座位的队友换到第三位
+    if (team && s.mate !== 2) { ring.splice(ring.indexOf(s.mate), 1); ring.splice(2, 0, s.mate); }
+    const order = ring.map((_, i) => ring[(i + ring.indexOf(first)) % n]);
     const table = (ready ?? fail("牌桌正在打开，请稍等")).AgTable.start(randomInt(2 ** 31), {
-      playerCount: n, playerNames: order, deckIds: s.decks, enableParentCards: s.parents, draftParents: s.parents && s.draftParents && !solo, enableThroughTheSeasons: s.seasons, enableFarmersOfTheMoor: s.moor, enableMoorBalanceRules: s.moor && s.balance, enableSnakeOpening: s.snake && !solo,
+      playerCount: n, playerNames: order.map(i => f.players[i].name), enableTeamPlay: team, deckIds: s.decks, enableParentCards: s.parents, draftParents: s.parents && s.draftParents && !solo, enableThroughTheSeasons: s.seasons, enableFarmersOfTheMoor: s.moor, enableMoorBalanceRules: s.moor && s.balance, enableSnakeOpening: s.snake && !solo,
       ...(solo && s.choose7 && !s.family ? { soloHandMode: "choose-7" as const } : {}), ...(!solo && s.draft && !s.family ? { draftMode: "simultaneous" as const, draftPoolSize: s.draft } : {}),
     }, s.family);
     this.takeover.clear(); this.stuck = "";
-    this.transact(() => { f.state = { phase: "play", first }; f.match++; });
+    this.transact(() => { f.state = { phase: "play", order }; f.match++; });
     this.table = table; this.dirty = this.now(); this.flush();
   }
   command(id: string, action: AgAction, party: boolean) {
@@ -124,6 +127,7 @@ export class AgRoom {
     switch (action.t) {
       case "START":
         if (!isHost || !lobby) fail("仅房主可以开局");
+        if (f.settings.team && this.playerCount !== 4) fail("组队要正好 4 个人");
         if (f.players.some(p => !this.live(p))) fail("请等所有玩家进入房间再开局");
         { const at = f.players.findIndex(p => p.id === f.settings.starterId); this.begin(at >= 0 ? at : randomInt(f.players.length)); }
         return;
@@ -150,8 +154,9 @@ export class AgRoom {
         if (!isHost || !lobby) fail("仅房主可以在开局前调整");
         const raw = action.settings; if (!raw || typeof raw !== "object") fail("开局选项无效");
         const next = { ...f.settings };
-        for (const k of ["family", "choose7", "parents", "draftParents", "seasons", "moor", "balance", "snake"] as const) if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("开局选项无效"); next[k] = raw[k]!; }
+        for (const k of ["family", "choose7", "parents", "draftParents", "seasons", "moor", "balance", "snake", "team"] as const) if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("开局选项无效"); next[k] = raw[k]!; }
         if (raw.draft !== undefined) { if (![0, 7, 8, 9, 10].includes(raw.draft)) fail("开局选项无效"); next.draft = raw.draft; }
+        if (raw.mate !== undefined) { if (![1, 2, 3].includes(raw.mate)) fail("开局选项无效"); next.mate = raw.mate; }
         if (raw.decks !== undefined) { const want = raw.decks as unknown; if (!Array.isArray(want)) fail("开局选项无效"); const decks = DECKS.filter(d => (want as Deck[]).includes(d)); if (!decks.length) fail("至少留一副牌"); next.decks = decks; }
         if (raw.starterId !== undefined) { if (raw.starterId !== null && !f.players.some(p => p.id === raw.starterId)) fail("先手只能选在座的玩家"); next.starterId = raw.starterId; }
         this.transact(() => { f.settings = next; }); return;
@@ -213,10 +218,10 @@ export class AgRoom {
       view: t?.view(p ? order.findIndex(x => x.id === p.id) : -1) ?? null, wait: this.wait(), slow: this.slow(),
     };
   }
-  quote(id: string, key: unknown, edges: unknown) {
+  quote(id: string, key: unknown, edges: unknown, partner = false) {
     const i = this.at(this.file.players.findIndex(p => p.id === id)), t = this.game();
     if (!t || i < 0 || !t.waiting().includes(i) || typeof key !== "string" || !Array.isArray(edges) || edges.length > 60 || !edges.every(e => typeof e === "string")) return fail("现在不能修围栏");
-    return t.quote(i, key, edges as string[]);
+    return t.quote(i, key, edges as string[], partner);
   }
   /** 一起赢的可以有几位。按座位（不是先后手）给出名次。 */
   ranking() {
@@ -330,7 +335,7 @@ export function attachAg(io: Server, directory: string, options: Options = {}) {
       if (req.version !== r.file.version && !TOGETHER.includes(r.game()?.core.state.phase ?? "") && (req.action as AgAction | undefined)?.t !== "TAKEOVER") fail("桌面已更新，请再点一次");
       r.command(p.id, req.action as AgAction, partyOwnsRoom(io, "ag", r.code)); broadcast(r); return {};
     });
-    on(AG_EVENTS.quote, req => { const r = find(req.code), p = r.me(req.token) ?? fail("请先重新确认座位"); return { price: r.quote(p.id, req.key, req.edges) }; });
+    on(AG_EVENTS.quote, req => { const r = find(req.code), p = r.me(req.token) ?? fail("请先重新确认座位"); return { price: r.quote(p.id, req.key, req.edges, req.partner === true) }; });
     socket.on("disconnect", leave);
   });
   return store;

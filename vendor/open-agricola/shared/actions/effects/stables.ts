@@ -1,3 +1,4 @@
+import { buildForPartner, partnerFarm, withPartner } from '../../team/build'
 import { getStandingSpecialStableCount } from '../../domain/stables'
 import { commitFarmOperation } from '../../domain/farm-operations'
 import { requireActionHookRegistry } from '../hooks'
@@ -347,7 +348,7 @@ export const stablesAction: ActionDefinition = {
     canExecuteWithCostPreview(
       stablesCostPreview,
       { ...opts, actionHooks: opts?.actionHooks, state, player },
-  ),
+  ) || partnerFarm({ ...opts, state, player }, 'stable') !== undefined,
   costPreview: stablesCostPreview,
   previewEffect: (context) => {
     const { state, player, actionContext, previewMode } = context
@@ -366,7 +367,7 @@ export const stablesAction: ActionDefinition = {
   execute: (context): ActionExecutionResult => {
     const farm = buildStableFarmSelection(context)
     if (!farm) return { type: 'fail', errorKey: 'log.buildStableFail', recoverable: true }
-    return {
+    return withPartner(context, 'stable', {
       type: 'request',
       request: {
         kind: 'farm-select',
@@ -376,9 +377,11 @@ export const stablesAction: ActionDefinition = {
         ],
       },
       promptKey: 'ui.interactionStableSelect',
-    }
+    })
   },
   resolveChoice: (ctx, choice, payload): ActionExecutionResult => {
+    const shared = choice === 'confirm' ? buildForPartner(ctx, 'stable', payload) : undefined
+    if (shared) return shared
     if (choice === 'cancel') {
       return {
         type: 'fail',

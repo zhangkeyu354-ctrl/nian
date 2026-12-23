@@ -1,3 +1,4 @@
+import { partnerOf } from '../team/rules'
 import type { MoorActionContext } from '../moor/completion-types'
 import { timedRuleSources, timedEventFlow } from './timed-rule-obligations'
 import { getCardEffect } from './card-effects'
@@ -611,6 +612,7 @@ export const collectFarmChoiceCostAdjustments = (
   params: Record<string, unknown>,
   space?: ActionSpace,
   invocation?: Pick<ActionExecutionContext, 'sourceCard' | 'actionContext'>,
+  shared = false,
 ): FarmChoiceCostAdjustments => {
   const ctx: ActionHookContext & Pick<CardListenerDispatchInput, 'actionHooks'> = {
     ...invocation,
@@ -652,6 +654,13 @@ export const collectFarmChoiceCostAdjustments = (
   for (const entry of getMatchingListeners(ctx)) {
     const result = executeCardListener(entry.registration, ctx, listenerOwnerOptions(entry))
     if (result) mergeResult(result)
+  }
+  // 本站新增：组队时，队友打出的减费牌也算数（官方附录 Team Play）。只取减费，不带别的好处。
+  const partner = shared || !['construct', 'stables', 'fence'].includes(actionId) ? undefined : partnerOf(state, player)
+  if (partner) {
+    const theirs = collectFarmChoiceCostAdjustments(actionHooks, state, { ...partner, houseType: player.houseType }, actionId, params, space, invocation, true)
+    merge(Object.fromEntries(Object.entries(theirs.costs).filter(([, value]) => typeof value === 'number' && value < 0)))
+    aggregated.trades.push(...theirs.trades)
   }
   return aggregated
 }

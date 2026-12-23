@@ -1,3 +1,4 @@
+import { partnerOf } from '../../../team/rules'
 import type {
   ComplexCost,
   CostAttribution,
@@ -1156,8 +1157,13 @@ const solvePayments = (
 ): PaymentSolution[] => {
   const normalizedCost = normalizeTypedFlatUnitCost(cost, costType)
   validateComplexCost(normalizedCost)
+  const mate = state && ['construct', 'stables', 'fencing'].includes(costType ?? '') ? partnerOf(state, player) : undefined
   const effectiveCost = costType
-    ? applyCostModifiers(normalizedCost, getModifiersForCostType(player, costType, normalizedCost.roomMaterial))
+    ? applyCostModifiers(normalizedCost, [
+      ...getModifiersForCostType(player, costType, normalizedCost.roomMaterial),
+      // 本站新增：组队时，队友打出的减费牌对建房、畜栏、围栏也算数
+      ...(mate && costType ? getModifiersForCostType(mate, costType, normalizedCost.roomMaterial) : []),
+    ])
     : normalizedCost
   validateComplexCost(effectiveCost)
 

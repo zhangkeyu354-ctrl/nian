@@ -1,3 +1,4 @@
+import { buildForPartner, partnerFarm, withPartner } from '../../team/build'
 import { commitFarmOperation } from '../../domain/farm-operations'
 import type {
   ActionAvailabilityContext,
@@ -251,18 +252,19 @@ export const plowAction: ActionDefinition = {
     canExecuteWithCostPreview(
       plowCostPreview,
       { state, player, actionContext: context?.actionContext } as PlowAvailabilityContext,
-    ),
+    ) || partnerFarm({ ...context, state, player }, 'plow') !== undefined,
   isAlreadySatisfied: ({ player, transactionEvents }) =>
     transactionEvents.some((event) =>
       event.type === 'farm.fieldPlowed'
       && event.fields.some((field) => field.playerId === player.id),
     ),
   costPreview: plowCostPreview,
-  execute: ({ player, actionContext, costs }): ActionExecutionResult => {
+  execute: (context): ActionExecutionResult => {
+    const { player, actionContext, costs } = context
     const selectableTiles = canPayPlowCost(player, actionContext, costs)
       ? getAvailablePlowTiles(player, actionContext)
       : []
-    return {
+    return withPartner(context, 'plow', {
       type: 'request',
       request: {
         kind: 'farm-select',
@@ -272,9 +274,11 @@ export const plowAction: ActionDefinition = {
         ],
       },
       promptKey: 'ui.interactionPlowSelect',
-    }
+    })
   },
   resolveChoice: (ctx, choice, payload): ActionExecutionResult => {
+    const shared = choice === 'confirm' ? buildForPartner(ctx, 'plow', payload) : undefined
+    if (shared) return shared
     if (choice === 'cancel') {
       return { type: 'fail', errorKey: 'log.action', recoverable: true }
     }

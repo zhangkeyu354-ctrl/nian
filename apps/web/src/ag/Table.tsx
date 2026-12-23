@@ -8,6 +8,7 @@ import type { AgNet } from "./net.ts";
 import { Num } from "./num.tsx";
 import { Bit, Card, KIND, ParentCard, Piece, Pile, Sheet, tint } from "./parts.tsx";
 import { cue } from "./sfx.ts";
+import { TEAM } from "./parts.tsx";
 import { cardName, logParts, maybe, metaOf, moorEffect, optionContent, Rich, say, SEASON, spaceName, spaceText } from "./words.ts";
 
 const people = (p: PlayerState) => p.workers.filter(w => w.isActive || w.isNewborn).length;
@@ -18,7 +19,7 @@ function Seats({ snap, look, set }: { snap: AgSnapshot; look: string; set: (id: 
   const v = snap.view!;
   return <div className="ag-seats" data-n={v.players.length}>{v.players.map((p, i) => { const s = snap.players[i], away = v.spaces.flatMap(x => x.takenBy).filter(t => t.playerId === p.id).length, left = Math.max(0, p.workers.filter(w => w.isActive).length - away), hand = p.occupationHand.length + p.minorHand.length;
     return <button type="button" key={p.id} data-seat={p.id} data-on={v.waiting.includes(i) || undefined} data-off={s && !s.online || undefined} aria-pressed={look === p.id} style={tint(p.color)} onClick={() => { cue("tap"); set(p.id); }} aria-label={`看${p.name}的农场`}>
-      <strong>{p.name}{p.startPlayer && <i className="ag-first" title="起始玩家">先</i>}</strong><span><Piece k="farmer" color={p.color} size={14}/><b>{left}/{people(p)}</b><Bit k="food" size={15}/><b><Num v={p.resources.food} k={p.id + ":food"}/></b>{hand > 0 && <small>牌 {hand}</small>}{!!p.resources.begging && <small className="bad">乞讨 {p.resources.begging}</small>}</span>{s?.auto && <em>代打</em>}</button>; })}</div>;
+      <strong>{snap.view!.team && <i className="ag-team">{TEAM[i % 2]}</i>}{p.name}{p.startPlayer && <i className="ag-first" title="起始玩家">先</i>}</strong><span><Piece k="farmer" color={p.color} size={14}/><b>{left}/{people(p)}</b><Bit k="food" size={15}/><b><Num v={p.resources.food} k={p.id + ":food"}/></b>{hand > 0 && <small>牌 {hand}</small>}{!!p.resources.begging && <small className="bad">乞讨 {p.resources.begging}</small>}</span>{s?.auto && <em>代打</em>}</button>; })}</div>;
 }
 const LINE = ["wood", "clay", "reed", "stone", "food", "grain", "vegetable", "sheep", "boar", "cattle"] as const;
 function Stock({ p, moor }: { p: PlayerState; moor: boolean }) {
@@ -44,8 +45,8 @@ export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; m
   const [seen, setSeen] = useState<string | null>(null), [space, setSpace] = useState<string | null>(null), [page, setPage] = useState<Page>(null), [card, setCard] = useState<string | null>(null), [special, setSpecial] = useState<{ card: string; id: string; tile: string | null } | null>(null);
   const ask = useAskSafe({ snap, mine, me, act, busy, net, look: setCard, on: myTurn && i.stateId === "wait" }), idle = myTurn && i.stateId === "idle" && v.phase !== "draft" && v.phase !== "parent-selection";
   useEffect(() => { setSpace(null); setSpecial(null); }, [v.round, i.requestKey, i.stateId, v.actor, v.log[0]?.n]);
-  useEffect(() => { if (ask?.farm || special) setSeen(null); }, [ask?.farm, i.requestKey, !!special]);
-  const shown = v.players.find(p => p.id === seen) ?? mine ?? v.players[0], own = shown === mine, any = myTurn ? (i.anytimeActions ?? []) as unknown as (Option & { id: string })[] : [], hand = mine ? [...mine.occupationHand, ...mine.minorHand] : [];
+  useEffect(() => { if (ask?.farm || special) setSeen(null); }, [ask?.farm, ask?.owner, i.requestKey, !!special]);
+  const shown = v.players.find(p => p.id === (seen ?? ask?.owner)) ?? mine ?? v.players[0], own = shown === mine, host = shown.id === (ask?.owner ?? mine?.id), any = myTurn ? (i.anytimeActions ?? []) as unknown as (Option & { id: string })[] : [], hand = mine ? [...mine.occupationHand, ...mine.minorHand] : [];
   const terrain = special && mine ? new Map<string, Mark>(((mine as unknown as { farmTerrain?: { row: number; col: number; kind: string }[] }).farmTerrain ?? []).filter(t => t.kind === TERRAIN[special.id]).map(t => [key(t), { on: special.tile === key(t) }])) : null;
   const pickSpace = (id: string) => { cue("pick"); setSpace(space === id && !idle ? null : id); setSpecial(null); if (space === id && idle && v.open.includes(id)) void act({ t: "space", id }); };
   const open = (p: Page) => { cue("card"); setPage(p); };
@@ -54,7 +55,7 @@ export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; m
   const names = Object.fromEntries(v.players.map(p => [p.id, p.name])), colors = Object.fromEntries(v.players.map(p => [p.id, p.color])), place = space ? v.spaces.find(s => s.id === space) : null;
   return <div className="ag-play" data-asking={ask ? "" : undefined}>
     <div className="ag-side"><Rounds view={v}/><Seats snap={snap} look={shown.id} set={id => setSeen(id === seen ? null : id)}/>
-      <Farm p={shown} view={v} marks={own ? terrain ?? ask?.marks : undefined} onTile={own ? special ? k => setSpecial({ ...special, tile: k }) : ask?.onTile : undefined} edges={own ? ask?.edges : undefined} chosen={own ? ask?.chosen : undefined} onEdge={own ? ask?.onEdge : undefined} zones={own ? ask?.zones : undefined}/>
+      <Farm p={shown} view={v} marks={host ? terrain ?? ask?.marks : undefined} onTile={host ? special ? k => setSpecial({ ...special, tile: k }) : ask?.onTile : undefined} edges={host ? ask?.edges : undefined} chosen={host ? ask?.chosen : undefined} onEdge={host ? ask?.onEdge : undefined} zones={host ? ask?.zones : undefined}/>
       <Stock p={shown} moor={!!v.moor}/><Status snap={snap} me={me}/>{hand.length > 0 && own && <div className="ag-desk"><div className="ag-cards">{hand.map(c => <Card key={c} id={c} onClick={() => setCard(c)}/>)}</div></div>}</div>
     <div className="ag-main">
       <Board snap={snap} picked={space} onPick={pickSpace}/>

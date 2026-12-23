@@ -5,6 +5,8 @@ import { isFenceEdges, isFenceSources } from './farm-selection'
 
 export type CommitSelectionPayload = {
   cancel?: boolean
+  /** 本站新增：组队时改在队友农场上弄 */
+  partner?: true
   positions?: FarmTilePosition[]
   cardIds?: string[]
   resourceCounts?: Partial<Record<keyof Resource, number>>
@@ -29,6 +31,7 @@ const isCrop = (value: unknown): boolean => isPosition(value)
 
 const fieldValidators: Record<keyof CommitSelectionPayload, (value: unknown) => boolean> = {
   cancel: value => value === true,
+  partner: value => value === true,
   positions: isPositions,
   cardIds: value => Array.isArray(value) && value.every(id => typeof id === 'string'),
   resourceCounts: isRecord,

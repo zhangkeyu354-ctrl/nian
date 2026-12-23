@@ -1,3 +1,4 @@
+import { buildForPartner, partnerFarm, quotePartnerFence, withPartner } from '../../team/build'
 import { parseFenceSelectionPayload } from '../../contract/protocol/farm-selection'
 import type { FenceSelectionPayload, FenceSelectionQuote } from '../../contract/protocol/game'
 import { commitFarmOperation } from '../../domain/farm-operations'
@@ -549,6 +550,7 @@ export const quoteFenceSelection = (
   requestKey: string,
   payload: FenceSelectionPayload,
 ): FenceSelectionQuote => {
+  if ((payload as { partner?: unknown }).partner === true) return quotePartnerFence({ ...ctx, space: ctx.space }, requestKey, parseFenceSelectionPayload({ edges: payload.edges }).edges ?? [])
   payload = parseFenceSelectionPayload(payload)
   const policy = borrowedPolicyWithCurrentCaps(ctx.state, ctx.player, readFenceActionPolicy(ctx.actionContext))
   const player = normalizePlayerFarm(ctx.player)
@@ -929,7 +931,7 @@ export const fenceAction: ActionDefinition = {
   roundAvailable: 1,
   gainPerRound: {},
   canBeExecutedByPlayer: (state, player, context) =>
-    canStartFencing(context?.actionHooks, state, player, undefined, context?.actionContext, context),
+    canStartFencing(context?.actionHooks, state, player, undefined, context?.actionContext, context) || partnerFarm({ ...context, state, player }, 'fence') !== undefined,
   costPreview: {
     getBaseCost: () => ({ wood: minimumFenceSegments }),
     canExecute: (ctx, costOverride) => {
@@ -967,7 +969,7 @@ export const fenceAction: ActionDefinition = {
     const farm = playerBoard(state, idx).farmInteraction.selectableTiles('fence', {
       actionContext,
     })
-    return {
+    return withPartner(context, 'fence', {
       type: 'request',
       request: {
         kind: 'farm-select',
@@ -978,9 +980,11 @@ export const fenceAction: ActionDefinition = {
       },
       promptKey: 'ui.interactionFenceSelect',
       promptParams: policy.promptHintKey ? { hintKey: policy.promptHintKey } : undefined,
-    }
+    })
   },
   resolveChoice: (ctx, choice, payload): ActionExecutionResult => {
+    const shared = choice === 'confirm' ? buildForPartner(ctx, 'fence', payload) : undefined
+    if (shared) return shared
     const policy = readFenceActionPolicy(ctx.actionContext)
     if (choice === 'cancel') {
       return {

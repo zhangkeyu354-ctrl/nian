@@ -54,6 +54,7 @@ import {
   normalizeThroughTheSeasonsState,
 } from '../seasons/state'
 import { createSeasonActionSpaces, seasonActionIds } from '../seasons/action-spaces'
+import { createTeamActionSpaces } from '../team/market'
 import {
   createFarmersOfTheMoorState,
   normalizeFarmersOfTheMoorState,
@@ -245,6 +246,17 @@ export const normalizeState = (raw: GameState, getActionDefinition?: ActionDefin
         moorSpace.maxOccupancy = stored.maxOccupancy ?? moorSpace.maxOccupancy
       }
       actionSpaces.push(moorSpace)
+    }
+  }
+  if (raw.enableTeamPlay) {
+    for (const teamSpace of createTeamActionSpaces()) {
+      const stored = spaceMap.get(teamSpace.id)
+      if (stored) {
+        teamSpace.takenBy = normalizeTakenBy(stored.takenBy)
+        teamSpace.blockedBy = normalizeBlockedBy(stored.blockedBy)
+        teamSpace.maxOccupancy = stored.maxOccupancy ?? teamSpace.maxOccupancy
+      }
+      actionSpaces.push(teamSpace)
     }
   }
   if (raw.enableThroughTheSeasons) {
@@ -534,6 +546,7 @@ export const normalizeState = (raw: GameState, getActionDefinition?: ActionDefin
     enableCommunityDeck: raw.enableCommunityDeck ?? false,
     enableParentCards: raw.enableParentCards ?? false,
     enableThroughTheSeasons,
+    enableTeamPlay: raw.enableTeamPlay === true && players.length === 4,
     throughTheSeasons: enableThroughTheSeasons
       ? normalizeThroughTheSeasonsState(raw.throughTheSeasons, seed)
       : null,
@@ -893,6 +906,7 @@ export const createInitialState = (
     actionSpaces: [
       ...createActionSpaces(players.length),
       ...(enableFarmersOfTheMoor ? createMoorActionSpaces(players.length) : []),
+      ...(options.enableTeamPlay && players.length === 4 ? createTeamActionSpaces() : []),
       ...(options.enableThroughTheSeasons ? createSeasonActionSpaces(players.length) : []),
     ],
     log: eventsToLogEntries(initialEvents, { playerNames }),
@@ -918,6 +932,7 @@ export const createInitialState = (
     gameOver: false,
     enableCommunityDeck: options.enableCommunityDeck ?? false,
     enableParentCards: options.enableParentCards ?? false,
+    enableTeamPlay: options.enableTeamPlay === true && players.length === 4,
     enableThroughTheSeasons: options.enableThroughTheSeasons ?? false,
     throughTheSeasons: options.enableThroughTheSeasons
       ? createThroughTheSeasonsState(gameSeed)

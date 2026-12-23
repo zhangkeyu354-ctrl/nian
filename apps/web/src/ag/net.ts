@@ -80,9 +80,9 @@ export function useAgRoom(code: string, partyToken?: string) {
       return r.ok ? null : r.error;
     },
     /** 围栏还没定下来，先问要花多少木材。 */
-    async quote(key: string, edges: string[]): Promise<Price | null> {
+    async quote(key: string, edges: string[], partner = false): Promise<Price | null> {
       const s = socket.current; if (!s?.connected) return null;
-      const r = await call<{ price: Price }>(s, "ag:quote", { code, token: token.current, key, edges }); return r.ok ? r.price : null;
+      const r = await call<{ price: Price }>(s, "ag:quote", { code, token: token.current, key, edges, partner }); return r.ok ? r.price : null;
     },
   };
 }

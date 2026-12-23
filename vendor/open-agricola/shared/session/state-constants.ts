@@ -81,6 +81,7 @@ export type InitialStateOptions = {
   enableCommunityDeck?: boolean
   enableParentCards?: boolean
   enableThroughTheSeasons?: boolean
+  enableTeamPlay?: boolean
   enableFarmersOfTheMoor?: boolean
   enableMoorBalanceRules?: boolean
   allowIncompleteFarmersOfTheMoorMinorDeal?: boolean

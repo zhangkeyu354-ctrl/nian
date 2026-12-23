@@ -1,3 +1,4 @@
+import { mateOf } from "./team.ts";
 import { draftSeatProgress, type GameCore, type Goods, type Interaction, type Option, type PlayerState, type Response, type Tile } from "../engine/index.mjs";
 import { fill, worth } from "./feed.ts";
 
@@ -77,6 +78,18 @@ function fencePlans(tiles: Tile[], edges: Set<string>, built: Set<string>): stri
 const cost = (o: Option) => worth(o.effectPreview?.resourcesPaid) - worth(o.effectPreview?.resourcesGained);
 const SKIP = /^(__pass__|skip|cancel|decline|none|no|stop|done|finish)$/;
 
+/** 组队的集市：队友快揭不开锅就送粮，自己不够就去要；都不缺就把多的那种分一半过去。 */
+function swaps(me: PlayerState, mate: PlayerState): { give?: Goods; take?: Goods }[] {
+  const lack = (p: PlayerState) => Math.max(0, people(p) * 2 - p.resources.food), out: { give?: Goods; take?: Goods }[] = [], extra = (p: PlayerState) => Math.max(0, p.resources.food - people(p) * 2);
+  if (lack(mate) && extra(me) > 1) out.push({ give: { food: Math.min(lack(mate), extra(me) - 1) } });
+  if (lack(me) && extra(mate) > 1) out.push({ take: { food: Math.min(lack(me) + 1, extra(mate)) } });
+  const goods = ["wood", "clay", "grain", "vegetable", "stone", "reed", "food"] as const;
+  for (const k of goods) if (me.resources[k] - mate.resources[k] >= 4) out.push({ give: { [k]: Math.floor((me.resources[k] - mate.resources[k]) / 2) } });
+  for (const k of goods) if (me.resources[k] >= 2) out.push({ give: { [k]: 1 } });
+  for (const k of goods) if (mate.resources[k] >= 2) out.push({ take: { [k]: 2 } });
+  return out;
+}
+
 /** 按好坏顺序给出当前这一步可以怎么走；前面的走不通就试后面的。 */
 export function* ideas(core: GameCore, i: Interaction, seat: number): Generator<Step> {
   const s = core.state, me = s.players[seat];
@@ -132,6 +145,17 @@ export function* ideas(core: GameCore, i: Interaction, seat: number): Generator<
       }
     }
   }
+  if (q.partner) {
+    const f = q.partner.farm, mate = s.players[mateOf(seat)], tiles = "selectableTiles" in f ? f.selectableTiles : [];
+    if (f.farmType === "plow") for (const tile of tiles) yield { t: "select", payload: { partner: true, tile } };
+    else if (f.farmType === "room") for (const tile of tiles) yield { t: "select", payload: { partner: true, rooms: [tile] } };
+    else if (f.farmType === "stable") for (const tile of [...tiles].reverse()) yield { t: "select", payload: { partner: true, stables: [tile] } };
+    else if (f.farmType === "fence" && i.requestKey) {
+      const used = new Set([...mate.fields, ...mate.roomTiles, ...mate.pastures.flatMap(p => p.tiles)].map(t => t.row + "," + t.col)), free = Array.from({ length: 15 }, (_, n) => ({ row: Math.floor(n / 5), col: n % 5 })).filter(t => !used.has(t.row + "," + t.col));
+      for (const edges of fencePlans(free, new Set(f.selectableEdges), new Set(mate.fenceSegments.map(x => x.edge)))) if (core.quoteFenceSelection(seat, i.requestKey, { edges, partner: true }).valid) yield { t: "select", payload: { partner: true, edges } };
+    }
+  }
+  if (q.team) { for (const payload of swaps(me, s.players[mateOf(seat)])) yield { t: "choice", value: "confirm", payload }; if (i.allowedCommands.includes("undoStep")) yield { t: "undo" }; if (i.allowedCommands.includes("undoAction")) yield { t: "undo", whole: true }; return; }
   if (q.selection) {
     const x = q.selection, least = x.minSelections ?? 0;
     if (x.selectableCards) for (let n = Math.max(1, least); n >= least; n--) yield { t: "select", payload: { cardIds: x.selectableCards.slice(0, n) } };
@@ -223,7 +247,7 @@ function* think(core: GameCore, seat: number): Generator<undefined, Step[] | nul
         if (!done) break; steps.push(done);
       }
       // 换到别人或进了下一轮就退不回来了：只有停在「结束回合」的才算数
-      const v = value(me(), round) + (from.t === "special" ? 1.6 : 0) + (from.t === "space" && from.id === "meeting-place" && !s.players[seat].startPlayer ? 0.8 : 0);
+      const v = value(me(), round) + (core.state.enableTeamPlay ? value(core.state.players[mateOf(seat)], round) * 0.7 : 0) + (from.t === "special" ? 1.6 : 0) + (from.t === "space" && from.id === "meeting-place" && !s.players[seat].startPlayer ? 0.8 : 0);
       if (i.stateId === "wait" && i.request?.kind === "confirm-next-player" && (!best || v > best.v)) best = { steps, v };
       if (!back(i)) return null; yield;
     }
