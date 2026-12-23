@@ -71,6 +71,7 @@ const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.De
 const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.SoClover})));
 const CoffeeRush = lazy(() => import("./cr/CoffeeRush.tsx").then(m=>({default:m.CoffeeRush})));
 const Undercover = lazy(() => import("./undercover/Undercover.tsx").then(m => ({default:m.Undercover})));
+const Werewords = lazy(() => import("./we/Werewords.tsx").then(m => ({default:m.Werewords})));
 const JinxO = lazy(() => import("./jx/JinxO.tsx").then(m => ({default:m.JinxO})));
 const NaodongScale = lazy(() => import("./nd/NaodongScale.tsx").then(m => ({default:m.NaodongScale})));
 const ImTheBoss = lazy(() => import("./itb/ImTheBoss.tsx").then(m => ({default:m.ImTheBoss})));
@@ -137,6 +138,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "ba": return <BlackA {...credentials} />;
     case "cr": return <CoffeeRush {...credentials} />;
     case "uc": return <Undercover {...credentials} />;
+    case "we": return <Werewords {...credentials} />;
     case "jx": return <JinxO {...credentials} />;
     case "md": return <MiaoDian {...credentials} />;
     case "hw": return <HuaWuYu {...credentials} />;
@@ -250,6 +252,8 @@ if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getE
       <Suspense fallback={null}><Twins /></Suspense>
     ) : q.get("game") === "cr" ? (
       <Suspense fallback={null}><CoffeeRush /></Suspense>
+    ) : q.get("game") === "we" ? (
+      <Suspense fallback={null}><Werewords /></Suspense>
     ) : q.get("game") === "uc" ? (
       <Suspense fallback={null}><Undercover /></Suspense>
     ) : q.get("game") === "jx" ? (

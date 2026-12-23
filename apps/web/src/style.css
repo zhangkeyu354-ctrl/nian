@@ -21,7 +21,7 @@ input,
 select {
   font: inherit;
 }
-button:not(:where(.lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet *, .ll-app *, .st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .lt-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .hm-root *, .az-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .di-app *, .mc-app *, .cr-app *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .cb-world *, .xb-world *, .cz-world *, .gm-world *, .pkm-world *, .un-world *, .mg-game *, .mg-modal *)) {
+button:not(:where(.we-app *, .we-sheet *, .lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet *, .ll-app *, .st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .lt-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .hm-root *, .az-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .di-app *, .mc-app *, .cr-app *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .cb-world *, .xb-world *, .cz-world *, .gm-world *, .pkm-world *, .un-world *, .mg-game *, .mg-modal *)) {
   min-height: 44px;
   border: 1px solid #59635b;
   background: #293530;
@@ -34,11 +34,11 @@ button:not(:where(.lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet 
     border-color 0.15s,
     transform 0.15s;
 }
-button:not(:where(.lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet *, .ll-app *, .st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .lt-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .hm-root *, .az-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .di-app *, .mc-app *, .cr-app *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .cb-world *, .xb-world *, .cz-world *, .gm-world *, .pkm-world *, .wm-world *, .un-world *, .mg-game *, .mg-modal *)):hover {
+button:not(:where(.we-app *, .we-sheet *, .lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet *, .ll-app *, .st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .lt-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .hm-root *, .az-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .di-app *, .mc-app *, .cr-app *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .cb-world *, .xb-world *, .cz-world *, .gm-world *, .pkm-world *, .wm-world *, .un-world *, .mg-game *, .mg-modal *)):hover {
   background: #3b4840;
   border-color: #abb39b;
 }
-button:not(:where(.lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet *, .ll-app *, .st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .lt-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .hm-root *, .az-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .di-app *, .mc-app *, .cr-app *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .cb-world *, .xb-world *, .cz-world *, .gm-world *, .pkm-world *, .un-world *, .mg-game *, .mg-modal *)):active {
+button:not(:where(.we-app *, .we-sheet *, .lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet *, .ll-app *, .st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .lt-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .hm-root *, .az-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .di-app *, .mc-app *, .cr-app *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .cb-world *, .xb-world *, .cz-world *, .gm-world *, .pkm-world *, .un-world *, .mg-game *, .mg-modal *)):active {
   transform: translateY(1px);
 }
 button:focus-visible,
@@ -48,7 +48,7 @@ summary:focus-visible {
   outline: 3px solid #ead18b;
   outline-offset: 3px;
 }
-button:not(:where(.lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet *, .ll-app *, .st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .lt-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .hm-root *, .az-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .di-app *, .mc-app *, .cr-app *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .cb-world *, .xb-world *, .cz-world *, .gm-world *, .pkm-world *, .un-world *, .mg-game *, .mg-modal *)):disabled {
+button:not(:where(.we-app *, .we-sheet *, .lc-world *, .lc-sheet *, .lc-party *, .ca-world *, .ca-sheet *, .ll-app *, .st-world *, .lb-world *, .wt-world *, .rk-world *, .ss-world *, .nd-world *, .kb-world *, .nm-world *, .lt-world *, .ta-world *, .md-app *, .hw-app *, .ww-app *, .tc-root *, .hm-root *, .az-root *, .nn-app *, .hd-app *, .hd-cover *, .dd-root *, .di-app *, .mc-app *, .cr-app *, .tw-app *, .dc-app *, .sc-app *, .sp-app *, .fl-app *, .feel-demo *, .cb-world *, .xb-world *, .cz-world *, .gm-world *, .pkm-world *, .un-world *, .mg-game *, .mg-modal *)):disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
