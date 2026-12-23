@@ -9,7 +9,8 @@ import { onEngineClose } from "./engine-close.ts";
 import { tokenRoomLifecycle, partyOwnsRoom } from "./token-room-lifecycle.ts";
 import { CR_OFFLINE_MS, playCrOffline } from "./cr-offline.ts";
 import { coffeeBotMove } from "../../../packages/coffee/src/bot.ts";
-/** 人机每一步之间停一下，让真人看清它走了哪、配了什么。 */
+import { FINAL_MS, showMs } from "../../../packages/coffee/src/show.ts";
+/** 人机每一步之间停一下；上一步的演出更长就等它演完，让真人看清它走了哪、配了什么。 */
 export const CR_BOT_MS=1_000;
 
 type Seat={id:string;name:string;token:string;bot?:true};
@@ -25,6 +26,8 @@ const cleanName=(v:unknown)=>typeof v==="string"?Array.from(v.trim().replace(/[\
 export class CrRoom{
   connections=new Map<string,number>();
   partyHostId:string|null=null;
+  /** 打烊结账演完之前，派对房先不弹总结算 */
+  showUntil=0;
   private offlineWait:OfflineWait|null=null;
   private botClock:{key:string;at:number}|null=null;
   live(p:Seat|undefined){return !!p&&(!!p.bot||!!this.connections.get(p.id));}
@@ -40,7 +43,7 @@ export class CrRoom{
     const f=this.file,s=f.state,seat=s&&(s.cake?.choose?.length?f.players[s.cake.choose[0]]:f.players[s.turn]);
     if(!s||s.phase==="finished"||!seat?.bot||!this.humansHere()){this.botClock=null;return false;}
     const key=f.match+":"+f.version;
-    if(this.botClock?.key!==key)this.botClock={key,at:this.now()+delay};
+    if(this.botClock?.key!==key)this.botClock={key,at:this.now()+(delay?Math.max(delay,showMs(s.plays?.at(-1))+450):0)};
     if(this.now()<this.botClock.at)return false;
     const index=f.players.indexOf(seat),move=coffeeBotMove(s,index);
     this.botClock=null;
@@ -70,7 +73,10 @@ export class CrRoom{
   }
   transact<T>(apply:()=>T):T{
     const old=structuredClone(this.file);
-    try{const result=apply();this.file.version++;this.save();return result;}
+    try{const result=apply();this.file.version++;this.save();
+      if(this.phase!=="finished")this.showUntil=0;
+      else if(old.state?.phase!=="finished")this.showUntil=this.now()+showMs(this.file.state?.plays?.at(-1))+FINAL_MS;
+      return result;}
     catch(err){this.file=old;throw err;}
   }
   claim(raw:unknown){
