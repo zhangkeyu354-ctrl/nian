@@ -23,7 +23,8 @@ const firstCovers = [...gamesBlock.matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)]
   .map((k) => `/assets/hall/${k}.webp?v=${hallCoverVersions[k]}`);
 const preloadHallCovers = {
   name: "preload-hall-covers",
-  transformIndexHtml(html: string) {
+  transformIndexHtml(html: string, ctx: { path: string }) {
+    if (!ctx.path.endsWith("/index.html")) return html; // 大富翁的棋盘页不用大厅封面
     const js = `(function(){if(location.search&&location.search!=="?")return;try{var r=JSON.parse(localStorage.getItem("hall:coverRoute")||"null");if(r&&r.n>0&&Date.now()-r.t<2592e5)return}catch(e){}${JSON.stringify(firstCovers)}.forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.setAttribute("fetchpriority","high");document.head.appendChild(l)})})()`;
     return html.replace("</head>", `<script>${js}</script></head>`);
   },
@@ -73,5 +74,5 @@ export default defineConfig({
     },
   },
   // cssTarget 保持旧语法（min-height 而非 height>=），兼容 iPad 旧版 Safari
-  build: { outDir: "../../dist/web", emptyOutDir: true, cssTarget: ["safari12", "chrome80"] },
+  build: { rollupOptions: { input: { main: fileURLToPath(new URL("./index.html", import.meta.url)), "rich-town": fileURLToPath(new URL("./rich-town.html", import.meta.url)) } }, outDir: "../../dist/web", emptyOutDir: true, cssTarget: ["safari12", "chrome80"] },
 });

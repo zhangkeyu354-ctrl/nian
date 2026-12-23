@@ -39,7 +39,7 @@ const shot = new Set<string>();
 const snap = async (p: Page, name: string) => {
   if (shot.has(name)) return;
   shot.add(name);
-  await p.screenshot({ path: `${out}/${name}.png`, fullPage: /finished|round-end|entry|room/.test(name) });
+  await p.screenshot({ path: `${out}/${name}.png`, fullPage: /entry|room/.test(name) });
 };
 let done = false;
 try {
@@ -55,7 +55,7 @@ try {
   await b.fill('[data-testid="nn-name"]', "月");
   await b.click('[data-testid="nn-claim"]');
   const bots = Number(process.env.NN_BOTS ?? 4);
-  for (let i = 0; i < 6 - 2 && i < bots; i++) {}
+  for (let i = 6; i > bots + 2; i--) { await a.click('button[aria-label="减少人数"]', { timeout: 10000 }); await delay(500); }
   if (bots + 2 > 6) for (let i = 6; i < bots + 2; i++) { await a.click('button[aria-label="增加人数"]', { timeout: 10000 }); await delay(500); }
   for (let i = 0; i < bots; i++) { await a.click('[data-testid="nn-add-bot"]', { timeout: 10000 }); await delay(800); }
   await delay(400);
@@ -66,43 +66,56 @@ try {
   await snap(a, "nn-room");
   await a.click('[data-testid="nn-start"]', { timeout: 10000 });
   const step = async (p: Page, tag: string) => {
-    const act = p.locator('[data-testid="nn-action"]');
-    const txt = (await act.textContent()) ?? "";
-    if (await p.locator(".nn-podium").count()) { await snap(p, "nn-finished-" + tag); done = true; return true; }
-    const ack = p.locator('[data-testid="nn-ack"]:not(:disabled)');
-    if (await ack.count()) { await snap(p, "nn-round-end-" + tag); await ack.click(); return true; }
-    if (await p.locator('[data-testid="nn-draft-go"]').count()) {
-      await snap(p, "nn-draft-" + tag);
-      await act.locator(".nn-cards .nn-card").first().click();
+    if (await p.getByTestId("nn-final").count()) { await delay(900); await snap(p, "nn-finished-" + tag); done = true; return true; }
+    if (await p.getByTestId("nn-peek").count()) { await delay(900); await snap(p, "nn-peek-" + tag); await p.getByTestId("nn-peek").click(); return true; }
+    if (await p.locator('[data-testid="nn-round-result"].done').count()) {
+      await snap(p, "nn-round-end-" + tag);
+      const next = p.locator('[data-testid="nn-to-final"], [data-testid="nn-ack"]:not(:disabled)');
+      if (await next.count()) { await next.click(); return true; }
+      return false;
+    }
+    if (await p.getByTestId("nn-draft").count()) {
+      await p.locator(".nn-offer .nn-card").first().click();
+      await delay(300); await snap(p, "nn-draft-" + tag);
       await p.click('[data-testid="nn-draft-go"]');
       return true;
     }
-    if (await p.locator('[data-testid="nn-play"]').count()) {
-      await act.locator(".nn-cards .nn-card").first().click();
-      await snap(p, "nn-decide-" + tag);
-      await p.click('[data-testid="nn-play"]');
+    if (await p.getByTestId("nn-decide").count()) {
+      const holds = p.locator(".nn-hold");
+      await delay(400); await snap(p, "nn-decide-" + tag);
+      if (tag === "a") { // 甲用手势：往上一甩亮牌
+        const b = (await holds.first().boundingBox())!;
+        await p.mouse.move(b.x + b.width / 2, b.y + 40); await p.mouse.down();
+        await p.mouse.move(b.x + b.width / 2, b.y - 20, { steps: 4 }); await p.mouse.move(b.x + b.width / 2, b.y - 70, { steps: 4 }); await p.mouse.up();
+      } else {
+        if ((await holds.count()) > 1) await holds.first().locator(".nn-card").click();
+        await p.click('[data-testid="nn-play"]');
+      }
+      await delay(300);
       return true;
     }
-    const alert = act.locator(".nn-alert button:not(:disabled)");
-    if (await alert.count()) { await snap(p, "nn-react-" + tag); await alert.first().click(); return true; }
-    if (await p.locator('[data-testid="nn-confirm-target"]').count()) {
-      const tg = p.locator(".nn-player.target");
-      const need = txt.includes("两名") ? 2 : 1;
-      for (let i = 0; i < need; i++) await tg.nth(i).click();
-      await snap(p, "nn-target-" + tag);
-      await p.click('[data-testid="nn-confirm-target"]');
+    if (await p.getByTestId("nn-react").count()) { await snap(p, "nn-react-" + tag); await p.locator(".nn-prompt.attacked button").first().click(); return true; }
+    if (await p.getByTestId("nn-target").count()) {
+      const can = p.locator(".nn-seat.can"), two = await p.getByText("选两名玩家").count();
+      if (tag === "a" && !two) { // 甲用手势：把牌拖到座位上
+        const c = (await p.locator(".nn-tcard.active").boundingBox())!, t = (await can.first().boundingBox())!;
+        await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await p.mouse.down();
+        await p.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 8 });
+        await snap(p, "nn-target-" + tag); await p.mouse.up();
+      } else {
+        for (let i = 0; i < (two ? 2 : 1); i++) await can.nth(i).click();
+        await snap(p, "nn-target-" + tag);
+        await p.click('[data-testid="nn-confirm-target"]');
+      }
+      await delay(300);
       return true;
     }
-    const tok = act.locator(".nn-tokpick");
-    if (await tok.count()) {
-      await tok.nth(0).locator("button").first().click();
-      await tok.nth(1).locator("button").first().click();
-    }
-    const digCard = act.locator(".nn-cards button.nn-card");
-    if (await digCard.count()) { await digCard.first().click(); return true; }
-    const prim = act.locator(".nn-panel .nn-primary:not(:disabled)");
-    if (await prim.count()) { await snap(p, "nn-choice-" + tag + "-" + (await prim.first().textContent())); await prim.first().click(); return true; }
-    if (txt.includes("正在") || txt.includes("等待")) await snap(p, "nn-night-" + tag);
+    if (await p.locator(".nn-trade").count()) for (const i of [0, 1]) await p.locator(".nn-trade > div").nth(i).locator("button").first().click();
+    const yes = p.locator('.nn-prompt [data-testid="nn-yes"]:not(:disabled)');
+    if (await yes.count()) { await snap(p, "nn-choice-" + tag + "-" + (await yes.textContent())); await yes.click(); return true; }
+    const dig = p.locator(".nn-prompt:not(.idle) .nn-offer .nn-card");
+    if (await dig.count()) { await dig.first().click(); return true; }
+    if (await p.locator(".nn-prompt.idle").count()) await snap(p, "nn-night-" + tag);
     return false;
   };
   const t0 = Date.now();
@@ -111,9 +124,10 @@ try {
     for (const [p, tag] of [[a, "a"], [b, "b"]] as const) {
       try { if (await step(p, tag)) moved = true; } catch (e) { /* 页面刷新中，下一轮再试 */ }
     }
-    if (!moved) await delay(400);
+    if (!moved) await delay(200);
   }
   if (!done) throw Error("15 分钟内没有打完");
+  await a.waitForSelector('[data-testid="nn-final"]', { timeout: 20000 });
   await a.getByRole("button", { name: "再来一局", exact: true }).click();
   for (const page of [a, b]) await page.getByTestId("nn-room-code").waitFor();
   const h = await (await fetch(base + "/api/health")).json();

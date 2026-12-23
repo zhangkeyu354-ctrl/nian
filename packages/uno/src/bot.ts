@@ -19,6 +19,7 @@ export function botMove(s: UNState, seat: number, rand: () => number, level: Bot
   if (!me) return null;
   if (s.phase === "ROUND_END") return me.ready ? null : { type: "READY", actor: seat };
   if (s.phase === "FINISHED" || me.out) return null;
+  if (me.place !== null && s.roulette?.victim !== seat) return null;
 
   // 别人剩 1 张没喊：有机会就抓
   if (s.unoWindow !== null && s.unoWindow !== seat && rand() < (level === "easy" ? 0.25 : 0.6)) return { type: "CATCH", actor: seat, target: s.unoWindow };

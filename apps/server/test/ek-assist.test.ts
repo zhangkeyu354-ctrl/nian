@@ -36,7 +36,7 @@ test("every responder shares one deadline; a real counter restarts it, not passi
   expect(resumed.ends).toBe(50_000);
 });
 
-test("timeouts and bots only choose legal visible default actions; do not pass early for no Nope", () => {
+test("timeouts and bots only choose legal visible default actions; a bot passes at the same beat with or without Nope", () => {
   const move = (prompt: string | null, cards: string[], extra: Partial<TableInfo> = {}) =>
     ekDefaultMove({ ...publicInfo, prompt, ...extra }, own(cards), "timeout", limit);
   expect(move(null, [])).toEqual({ op: "draw" });
@@ -47,10 +47,10 @@ test("timeouts and bots only choose legal visible default actions; do not pass e
   expect(move("revive", [], { dead: [{ seat: 2 }] })).toEqual({ op: "revive", target: 2 });
   const response = { ...publicInfo, prompt: "response",
     reply: { actor: 1, lastActor: 1, target: 0, blocked: false, kind: "request" } };
-  expect(ekDefaultMove(response, own(["mix"]), "bot", limit)).toBeNull();
+  expect(ekDefaultMove(response, own(["mix"]), "bot", limit)).toEqual({ op: "pass" });
   expect(ekDefaultMove(response, own(["block"]), "bot", limit)).toEqual({ op: "block", index: 0 });
   expect(ekDefaultMove(response, own(["block"]), "timeout", limit)).toEqual({ op: "pass" });
-  expect(ekDefaultMove({ ...response, reply: {...response.reply, lastActor: 0} }, own(["block"]), "bot", limit)).toBeNull();
+  expect(ekDefaultMove({ ...response, reply: {...response.reply, lastActor: 0} }, own(["block"]), "bot", limit)).toEqual({ op: "pass" });
   expect(ekDefaultMove({ ...publicInfo, prompt: "arrange" }, own([], ["mix", "recover"]), "bot", limit))
     .toEqual({ op: "arrange", order: [0, 1] });
 });
