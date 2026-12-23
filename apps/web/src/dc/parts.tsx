@@ -57,10 +57,9 @@ export function Fit({ text, max = 20, min = 10, className = "" }: { text: string
 }
 
 /** 以前的线索排成一片小标签；字先缩小，再不够就只留最近几条，写明还有几条 */
-const PAD = 12, GAP = 4;
-function flow(list: string[], f: number, w: number) {
+function flow(list: string[], f: number, w: number, pad = 4, PAD = 12, GAP = 4) {
   let y = 0, x = 0;
-  const line = f * 1.25 + 4;
+  const line = f * 1.25 + pad;
   for (const t of list) {
     const full = units(t).reduce((a, b) => a + b, 0) * f + PAD, n = full > w ? linesOf(t, f, w - PAD) : 1, cw = Math.min(full, w);
     if (x && x + cw > w) { y += line + GAP; x = 0; }
@@ -71,12 +70,15 @@ function flow(list: string[], f: number, w: number) {
 }
 export function Past({ list, empty, max = 16 }: { list: string[]; empty?: string; max?: number }) {
   const [ref, box] = useBox<HTMLSpanElement>();
+  const slim = box.h < 42, fit = (l: string[], f: number) => (slim ? flow(l, f, box.w, 2, 8, 3) : flow(l, f, box.w)) <= box.h, tag = (n: number) => (box.w < 150 ? `+${n}` : `还有 ${n} 条`);
   let f = max, show = list, more = 0;
   if (box.w && list.length) {
-    while (f > 10 && flow(list, f, box.w) > box.h) f--;
-    while (show.length > 1 && flow(more ? [`还有 ${more} 条`, ...show] : show, f, box.w) > box.h) { show = show.slice(1); more++; }
+    while (f > 10 && !fit(list, f)) f--;
+    while (show.length > 1 && !fit(more ? [tag(more), ...show] : show, f)) { show = show.slice(1); more++; }
   }
-  return <span ref={ref} className="dc-past" style={{ fontSize: f }}>{more > 0 && box.h > 14 && <em>还有 {more} 条</em>}{box.w > 0 && box.h > 14 && show.map((t, i) => <i key={i}>{t}</i>)}{!list.length && empty && box.h > 14 && <small>{empty}</small>}</span>;
+  const cut = show.length === 1 && box.h > 0 && !fit(more ? [tag(more), ...show] : show, f); // 一条都折不下：排成一行，尾巴省略，点开情报记录看全
+  if (cut) f = Math.min(13, Math.max(10, Math.floor((box.h - 4) / 1.25)));
+  return <span ref={ref} className={"dc-past" + (cut ? " cut" : "") + (slim ? " slim" : "")} style={{ fontSize: f }}>{more > 0 && box.h > 14 && <em aria-label={`还有 ${more} 条`}>{tag(more)}</em>}{box.w > 0 && box.h > 14 && show.map((t, i) => <i key={i}>{t}</i>)}{!list.length && empty && box.h > 14 && <small>{empty}</small>}</span>;
 }
 
 /** m:ss 倒计时；urgent 时最后 10 秒出声 */
@@ -161,7 +163,7 @@ export function PlugBoard({ clues, writer, slots, guess, onChange, truth, locked
 }) {
   const [ref, { w, h }] = useBox<HTMLDivElement>();
   const [cur, setCur] = useState<number | null>(null), [drag, setDrag] = useState<{ i: number; x: number; y: number } | null>(null), [over, setOver] = useState<number | null>(null);
-  const live = !!onChange && !!clues, G = h < 300 ? 6 : 8, zone = Math.max(46, Math.min(150, w * 0.17)), L = (w - zone) * (w > 520 ? 0.42 : 0.45), R = w - zone - L;
+  const live = !!onChange && !!clues, G = h < 200 ? 4 : h < 300 ? 6 : 8, zone = Math.max(46, Math.min(150, w * 0.17)), L = (w - zone) * (w > 520 ? 0.42 : 0.45), R = w - zone - L;
   const th = (h - G * 2) / 3, sh = (h - G * 3) / 4, tapeY = (i: number) => th * (i + 0.5) + G * i, slotY = (j: number) => sh * (j + 0.5) + G * j;
   useEffect(() => { if (!live) { setCur(null); setDrag(null); setOver(null); } }, [live]);
   const free = guess.findIndex((x) => !x), sel = !live ? null : cur ?? (free < 0 ? null : free);
@@ -234,7 +236,7 @@ export function PlugBoard({ clues, writer, slots, guess, onChange, truth, locked
             <button type="button" key={j} data-slot={j + 1} className={"dc-slot" + (i >= 0 && clues ? " on" : "") + (over === j + 1 ? " over" : "") + (live && cur !== null && i < 0 ? " open" : "")} aria-label={`${j + 1} 号${s.ghost ? "" : `，${s.title}`}${live ? "" : `，${look}`}`}
               style={{ left: L + zone, top: slotY(j) - sh / 2, width: R, height: sh, "--wire": i >= 0 && clues ? WIRES[i][0] : undefined } as CSSProperties} onClick={(e) => tapSlot(j + 1, e.currentTarget)}>
               <span className="n dc-digits">{j + 1}</span>
-              <span className={"body" + (s.past.length ? "" : " solo")}><span className={"word" + (s.ghost ? " ghost" : "")} style={{ height: s.past.length ? Math.min(36, sh * 0.42) : Math.min(60, sh * 0.7) }}><Fit text={s.title} max={w > 520 ? 30 : 24} /></span>{s.past.length > 0 && <Past list={s.past} />}</span>
+              <span className={"body" + (s.past.length ? "" : " solo") + (sh < 58 && R > 200 ? " row" : sh < 76 ? " tight" : "")}><span className={"word" + (s.ghost ? " ghost" : "")} style={{ height: s.past.length ? (sh < 58 && R > 200 ? sh - 8 : sh < 76 ? Math.max(17, sh * 0.32) : Math.min(36, sh * 0.42)) : Math.min(60, sh * 0.7) }}><Fit text={s.title} max={w > 520 ? 30 : 24} /></span>{s.past.length > 0 && <Past list={s.past} />}</span>
             </button>
           );
         })}

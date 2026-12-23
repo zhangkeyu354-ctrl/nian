@@ -1218,7 +1218,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
               ‹
             </button>
             <div
-              className="itb-carousel"
+              className={`itb-carousel ${wide && state.phase === "placement" ? "is-placing" : ""}`}
               ref={carouselRef}
               onWheel={e => {
                 if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && carouselRef.current) {

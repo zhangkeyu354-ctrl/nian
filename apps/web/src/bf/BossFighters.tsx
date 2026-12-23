@@ -1,5 +1,5 @@
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   BOSSES,
@@ -923,6 +923,13 @@ function Battle({ net, snap }: { net: Net; snap: BFRoomSnapshot }) {
     }
   }, [over, v.phase]);
 
+  // 从选英雄页开战时沿用同一个滚动容器；不回到顶部，顶栏会停在屏幕外（房间里就是藏到提示条下面）
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    root.current?.closest(".party-game-frame")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }, []);
+
   const [showRules, setShowRules] = useState(false);
   const send = async (intent: Parameters<Net["send"]>[0]) => {
     if (busy.current) return;
@@ -957,7 +964,7 @@ function Battle({ net, snap }: { net: Net; snap: BFRoomSnapshot }) {
   };
 
   return (
-    <div className={"bf-battle" + (myTurn ? " my-turn" : "")}>
+    <div className={"bf-battle" + (myTurn ? " my-turn" : "")} ref={root}>
       <TopBar snap={snap} onLog={() => setShowLog(true)} onRules={() => setShowRules(true)} />
       {vote && (
         <div className="bf-afk-vote" role="status">
