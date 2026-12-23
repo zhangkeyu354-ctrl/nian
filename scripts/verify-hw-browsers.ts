@@ -1,194 +1,131 @@
-// 画物语浏览器整局实测：N 部手机竖屏（默认 4）建房、入座、打完一整局（打字模式，20 分结束），
-// 再来一局切语音模式打一轮。中途在 360×640、844×390、667×375、1440×900 各截中局图；检查横向溢出、文字溢出、控制台报错。
-// 用法：先 npm run build，再开服务器（HW_ALLOW_FIXED_SEED 不需要），然后
-//   HW_URL=http://127.0.0.1:3000 SHOTS=docs/hua-wu-yu/screens npx tsx scripts/verify-hw-browsers.ts
+// 画物语整局实测：一个真浏览器（房主）加几位用联机协议出牌的假玩家，从建房打到结算再来一局。
+// 真的去点、去拖：点图上台、拖图直接交、点大图投票、拖选票、收回重放、刷新后接着玩、跳过演出。
+// 每个阶段第一次出现时，在几种屏幕上查：横向出屏、文字溢出、牌盖住底栏或线索、按钮不在屏内；全程查控制台报错。
+// 用法：npm run build，开服务器，然后（四种玩法可以同时跑，各约一分半钟）
+//   HW_URL=http://127.0.0.1:3000 N=4 VARIANT=classic SHOTS=/tmp/shots npm run verify:hw-browsers
+// VARIANT：classic 经典 / double 双票 / party 派对 / teams 组队；VPS：要查的屏幕；SEED：假玩家的随机数；MS：最多打多久
 import { chromium, type Page } from "playwright";
 import { mkdirSync } from "node:fs";
-const URL = process.env.HW_URL ?? "http://127.0.0.1:3000";
-const OUT = process.env.SHOTS ?? "docs/hua-wu-yu/screens";
-const N = Number(process.env.N ?? 4);
-/** 玩法：经典 / 双票 / 派对 / 组队（中文名） */
-const VARIANT = process.env.VARIANT ?? "经典";
-const TWO = N === 3 && (VARIANT === "经典" || VARIANT === "双票");
+import { Bot, random } from "./hw-bots.ts";
+
+const URL = process.env.HW_URL ?? "http://127.0.0.1:3000", N = Number(process.env.N ?? 4), VARIANT = process.env.VARIANT ?? "classic";
+const OUT = process.env.SHOTS ?? "/tmp/hw-shots", MS = Number(process.env.MS ?? 150000);
+const VPS = (process.env.VPS ?? "390x844,360x640,844x390,667x375,820x1180,1440x900").split(",").map((x) => x.split("x").map(Number) as [number, number]);
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.PW_EXEC || undefined });
-const pages: Page[] = [];
-const errors: string[] = [];
-for (let i = 0; i < N; i++) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  const p = await ctx.newPage();
-  p.on("pageerror", (e) => errors.push(`页面${i} ${e.message}`));
-  p.on("console", (m) => { if (m.type() === "error" && !/favicon|ERR_|404|Failed to load resource/.test(m.text())) errors.push(`页面${i} ${m.text()}`); });
-  pages.push(p);
-}
-const problems: string[] = [];
-const audit = async (p: Page, name: string) => {
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROME ?? process.env.PW_EXEC ?? undefined });
+const p: Page = await (await browser.newContext({ viewport: { width: VPS[0][0], height: VPS[0][1] }, hasTouch: true })).newPage();
+p.setDefaultTimeout(6000);
+await p.addInitScript("window.__name = (f) => f");
+const problems = new Set<string>(), seen = new Set<string>(), did = new Set<string>(), t0 = Date.now();
+p.on("pageerror", (e) => problems.add("页面报错 " + e.message));
+p.on("console", (m) => { if (m.type() === "error" && !/favicon|ERR_|404|Failed to load/.test(m.text())) problems.add("控制台 " + m.text().slice(0, 200)); });
+
+const audit = async (name: string) => {
   const bad = await p.evaluate(() => {
-    const out: string[] = [];
-    const W = document.documentElement.clientWidth, H = innerHeight;
+    const out: string[] = [], W = document.documentElement.clientWidth, H = innerHeight, q = (s: string) => document.querySelector(s) as HTMLElement | null;
+    const deco = ".hw-scene,.hw-fx,.hw-rays,.hw-toss,.hw-story-row,.hw-stamp,[aria-hidden=true]";
     if (document.documentElement.scrollWidth > W + 1) out.push("页面横向溢出 " + document.documentElement.scrollWidth);
-    for (const el of Array.from(document.querySelectorAll(".hw-app *")) as HTMLElement[]) {
-      const r = el.getBoundingClientRect();
-      if (!r.width || el.closest(".hw-paper") || el.closest(".hw-players") || el.closest(".hw-preview") || el.closest(".hw-sheet") || el.closest(".hw-story-row")) continue;
-      if (r.right > W + 1 || r.left < -1) out.push("出屏 " + el.className + " " + (el.textContent ?? "").slice(0, 12));
-      const cs = getComputedStyle(el);
-      if (el.matches("button,b,span,td,small,p,q,em") && cs.overflow !== "hidden" && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0)
-        out.push("文字溢出 " + el.tagName + "." + el.className + " 「" + (el.textContent ?? "").slice(0, 14) + "」");
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(".hw-app *"))) {
+      if (el.closest(deco)) continue;
+      const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+      if (!r.width || cs.visibility === "hidden") continue;
+      if (r.right > W + 2 || r.left < -2) out.push("出屏 " + el.className + " " + (el.textContent ?? "").slice(0, 12));
+      if (el.matches("button,b,span,td,small,p,em,q") && cs.display !== "inline" && cs.overflow === "visible" && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && !el.matches(".hw-face, .hw-owner")) out.push("文字溢出 " + el.tagName + "." + el.className + "「" + (el.textContent ?? "").slice(0, 14) + "」");
     }
-    // 一屏：对局中主要操作按钮必须在屏幕内
-    const dock = document.querySelector(".hw-game .hw-dock button") as HTMLElement | null;
-    if (dock) { const r = dock.getBoundingClientRect(); if (r.bottom > H + 1 || r.top < 0) out.push("底栏按钮不在屏幕内 " + Math.round(r.top) + "/" + H); }
-    const grid = document.querySelector(".hw-game .hw-grid") as HTMLElement | null;
-    if (grid) { const r = grid.getBoundingClientRect(); if (r.bottom > H + 1) out.push("卡牌区超出屏幕 " + Math.round(r.bottom) + "/" + H); }
-    // 底栏不能盖住卡牌
-    const bar = document.querySelector(".hw-game .hw-dock") as HTMLElement | null;
-    if (grid && bar) { const g = grid.getBoundingClientRect(), d = bar.getBoundingClientRect(); const firstBtn = bar.querySelector("button, input") as HTMLElement | null; const top = firstBtn ? firstBtn.getBoundingClientRect().top : d.top; if (g.bottom > top + 2) out.push("底栏盖住卡牌 " + Math.round(g.bottom) + ">" + Math.round(top)); }
-    // 揭晓的得分条也不能被底栏盖住
-    const gains = document.querySelector(".hw-game .hw-gains") as HTMLElement | null;
-    if (gains && bar) { const btn = bar.querySelector("button") as HTMLElement | null; if (btn && gains.getBoundingClientRect().bottom > btn.getBoundingClientRect().top + 2) out.push("底栏盖住得分 " + Math.round(gains.getBoundingClientRect().bottom) + ">" + Math.round(btn.getBoundingClientRect().top)); }
-    // 顶栏状态文字不能被挤成竖排
-    const st = document.querySelector(".hw-status b") as HTMLElement | null;
-    if (st && st.getBoundingClientRect().height > 30) out.push("顶栏状态被挤压");
+    if (q(".hw-game") && !q(".hw-preview")) {
+      const rect = (s: string) => q(s)?.getBoundingClientRect(), dock = rect(".hw-dock"), clue = rect(".hw-clue"), last = rect(".hw-players");
+      const cards = Array.from(document.querySelectorAll<HTMLElement>(".hw-grid .hw-card, .hw-slot")).map((x) => x.getBoundingClientRect());
+      const low = Math.max(0, ...cards.map((r) => r.bottom)), high = Math.min(9999, ...cards.map((r) => r.top)), slim = Math.min(9999, ...cards.map((r) => r.width));
+      if (low > H + 1) out.push(`牌超出屏幕 ${Math.round(low)}/${H}`);
+      if (dock && (dock.bottom > H + 1 || dock.height < 40)) out.push(`底栏不在屏内 ${Math.round(dock.bottom)}/${H}`);
+      if (dock && low > dock.top + 3) out.push(`底栏盖住牌 ${Math.round(low)}>${Math.round(dock.top)}`);
+      if (clue && high < clue.bottom - 2) out.push(`线索盖住牌 ${Math.round(clue.bottom)}>${Math.round(high)}`);
+      if (clue && last && last.bottom > clue.top + 14 && last.right > clue.left && last.left < clue.right) out.push("名牌压住线索");
+      if (slim < 44) out.push("牌太小 " + Math.round(slim));
+    }
     return [...new Set(out)];
   });
-  if (bad.length) problems.push(name + " " + JSON.stringify(bad));
-  if (bad.length && process.env.DEBUG_FIT) { await p.waitForTimeout(1500); problems.push(name + " 1.5 秒后 " + JSON.stringify(await p.evaluate(() => { const g = document.querySelector(".hw-game .hw-grid") as HTMLElement | null; return g ? [g.className, g.style.cssText, Math.round(g.getBoundingClientRect().top), Math.round(g.getBoundingClientRect().bottom), document.querySelector(".hw-main")?.scrollTop] : null; }))); }
+  bad.forEach((x) => problems.add(`${name}：${x}`));
 };
-const shots = new Set<string>();
-const shot = async (i: number, name: string) => {
-  if (shots.has(name)) return;
-  shots.add(name);
-  await pages[i].waitForTimeout(350);
-  await audit(pages[i], name);
-  await pages[i].screenshot({ path: `${OUT}/${name}.png` });
+const bots: Bot[] = [];
+const hold = (x: boolean) => bots.forEach((b) => { b.hold = x; if (!x) void b.think(); });
+/** 这个画面第一次出现：停住别人，每种屏幕查一遍、截一张 */
+const once = async (name: string) => {
+  if (seen.has(name)) return;
+  seen.add(name); hold(true);
+  for (const [w, h] of VPS) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(350); await audit(`${name} ${w}×${h}`); await p.screenshot({ path: `${OUT}/${name}-${w}x${h}.jpg`, type: "jpeg", quality: 82 }); }
+  await p.setViewportSize({ width: VPS[0][0], height: VPS[0][1] }); await p.waitForTimeout(400);
 };
-const sizes = async (i: number, label: string) => {
-  const p = pages[i];
-  for (const [w, h] of [[360, 640], [844, 390], [667, 375], [1440, 900]] as const) {
-    await p.setViewportSize({ width: w, height: h });
-    await shot(i, `${label}-${w}x${h}`);
-  }
-  await p.setViewportSize({ width: 390, height: 844 });
+const has = (s: string) => p.locator(s).count();
+const press = (s: string) => p.locator(s).first().click({ timeout: 2500 }).then(() => true, () => false);
+const drag = async (from: string, i: number, to: string, j = 0) => {
+  const a = await p.locator(from).nth(i).boundingBox(), b = await p.locator(to).nth(j).boundingBox();
+  if (!a || !b) return;
+  await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 }); await p.mouse.up();
 };
+const MAIN = ".hw-dock .hw-primary:not([disabled])";
 
-const p0 = pages[0];
-const names = ["小红", "阿明", "大黄", "青青", "老周", "米粒", "阿豆", "七七", "毛毛", "小鱼", "阿杰", "糖糖"];
-await p0.goto(URL + "/?game=hw");
-await shot(0, "00-entry");
-await p0.fill(".hw-form input", names[0]);
-await p0.click("text=创建房间");
-await p0.waitForSelector(".hw-code");
-const code = (await p0.textContent(".hw-code b"))!.trim();
-if (VARIANT !== "经典") { await p0.click(`.hw-seg.two >> text=${VARIANT}`); await p0.waitForFunction((v) => document.querySelector(".hw-seg.two button.on b")?.textContent?.startsWith(v), VARIANT); }
-// 默认 4 座：调到 N
-while (Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, "")) !== N) {
-  const now = Number((await p0.textContent(".hw-stepper span"))!.replace(/\D/g, ""));
-  await p0.click(now < N ? '[aria-label^="增加"]' : '[aria-label^="减少"]');
-  await p0.waitForTimeout(150);
-}
-for (let i = 1; i < N; i++) {
-  await pages[i].goto(`${URL}/?game=hw&room=${code}`);
-  await pages[i].waitForSelector("text=坐进房间");
-  await pages[i].fill(".hw-form input", names[i]);
-  await pages[i].click("text=坐进房间");
-  await pages[i].waitForSelector(".hw-seats");
-}
-await p0.click(".hw-seg.three >> text=20 分");
+await p.goto(URL + "/?game=hw"); await p.waitForSelector(".hw-form"); await p.waitForTimeout(600); await once("00入口");
+await p.fill(".hw-form input", "小红"); await p.click("text=创建房间"); await p.waitForSelector(".hw-code");
+const code = (await p.textContent(".hw-code b"))!.trim(), r = random(Number(process.env.SEED ?? 5));
+if (VARIANT !== "classic") { await p.click(`.hw-seg.two >> text=${{ double: "双票", party: "派对", teams: "组队" }[VARIANT]}`); await p.waitForTimeout(300); }
+for (let i = 0; i < 12; i++) { const c = parseInt((await p.textContent(".hw-stepper span"))!); if (c === N) break; await p.click(c < N ? '[aria-label^="增加"]' : '[aria-label^="减少"]'); await p.waitForTimeout(200); }
+const names = ["阿明", "大黄先生", "青青", "老周", "米粒", "阿豆", "七七", "毛毛", "小鱼", "阿杰", "糖糖"];
+for (let i = 1; i < N; i++) bots.push(await Bot.join(URL, code, names[i - 1], r));
+await once("01候场"); hold(false);
+await p.click("text=20 分"); for (const b of bots) await b.act({ type: "READY" });
+await p.click("text=我准备好了"); await p.click("text=发牌开局"); await p.waitForSelector(".hw-game");
 
-async function playGame(label: string, maxRounds: number) {
-  for (const p of pages) await p.click(".hw-dock >> text=我准备好了");
-  await p0.waitForSelector(".hw-dock >> text=发牌开局");
-  await shot(0, label + "-01-lobby");
-  await p0.click(".hw-dock >> text=发牌开局");
-  let loops = 0, rounds = 0, sized = false;
-  while (loops++ < 2000) {
-    await p0.waitForTimeout(100);
-    if (await p0.locator(".hw-final").count()) return true;
-    for (let i = 0; i < N; i++) {
-      const p = pages[i];
-      try {
-        if (await p.locator(".phase-tell .hw-input input").count()) {
-          await shot(i, label + "-02-tell");
-          const hand = await p.locator(".hw-grid .hw-card").count();
-          if (hand) await p.locator(".hw-grid .hw-card").nth(rounds % hand).click();
-          await shot(i, label + "-03-tell-picked");
-          if (label === "text") await p.fill(".hw-input input", ["风停了", "回不去的夏天", "嘘", "一个人的派对", "远方的信"][rounds % 5]);
-          await p.click(".hw-game .hw-dock .hw-primary");
-        } else if (await p.locator(".phase-tell .hw-grid").count()) {
-          await shot(i, label + "-02b-tell-waiting");
-        } else if (await p.locator(".phase-submit .hw-dock .hw-primary").count()) {
-          await shot(i, label + "-04-submit");
-          const k = TWO ? 2 : 1;
-          const hand = await p.locator(".hw-grid .hw-card").count();
-          for (let c = 0; c < k; c++) await p.locator(".hw-grid .hw-card").nth((i + c + rounds) % hand).click();
-          await shot(i, label + "-05-submit-picked");
-          await p.click(".hw-game .hw-dock .hw-primary");
-        } else if (await p.locator(".phase-submit .hw-tellerwait").count()) {
-          await shot(i, label + "-06-submit-waiting");
-        } else if (await p.locator(".phase-vote .hw-dock .hw-primary").count()) {
-          await shot(i, label + "-07-vote");
-          const cards = p.locator(".hw-grid .hw-card:not(.dim)");
-          const n = await cards.count();
-          // 牌多或双票时点牌先开大图，在大图里投
-          const pickCard = async (k: number) => {
-            await cards.nth(k % n).click();
-            if (await p.locator(".hw-preview").count()) {
-              await shot(i, label + "-08z-vote-zoom");
-              await p.click(".hw-preview-actions .hw-primary");
-            }
-          };
-          await pickCard(i * 3 + rounds);
-          // 双票、派对说书人（陷阱）要点第二下
-          for (let t = 1; t < 3 && (await p.locator(".hw-game .hw-dock .hw-primary[disabled]").count()); t++) await pickCard(i * 3 + rounds + t);
-          await shot(i, label + "-08-vote-picked");
-          if (label === "text" && rounds === 1 && !sized) { sized = true; await sizes(i, "text-vote"); }
-          // 第一轮顺便打开大图看一次
-          if (rounds === 0 && i === 1 && !shots.has("text-09-preview") && !(await p.locator(".hw-lead", { hasText: "大图" }).count())) {
-            await p.locator(".hw-grid .hw-card.on").click();
-            await shot(i, "text-09-preview");
-            await p.click(".hw-preview-actions .hw-secondary");
-          }
-          await p.click(".hw-game .hw-dock .hw-primary");
-        } else if (await p.locator(".phase-vote .hw-grid").count()) {
-          await shot(i, label + "-07b-vote-waiting");
-        } else if (await p.locator(".phase-reveal .hw-dock .hw-primary:not([disabled])").count()) {
-          await shot(i, label + "-10-reveal");
-          if (rounds === 1 && !shots.has(label + "-10z-reveal-zoom")) {
-            await p.locator(".hw-grid .hw-card").first().click();
-            await shot(i, label + "-10z-reveal-zoom");
-            await p.click(".hw-preview-actions .hw-secondary");
-          }
-          if (label === "text" && rounds === 2) await sizes(i, "text-reveal");
-          for (const x of pages) if (await x.locator(".phase-reveal .hw-dock .hw-primary:not([disabled])").count()) await x.click(".phase-reveal .hw-dock .hw-primary");
-          rounds++;
-          if (rounds >= maxRounds) return false;
-        }
-      } catch (e) {
-        console.log("重试", (e as Error).message.split("\n")[0]);
-      }
+let rounds = 0, over = false;
+while (Date.now() - t0 < MS) {
+  await p.waitForTimeout(80);
+  if (await has(".hw-final")) { over = true; break; }
+  if (await has(".phase-tell .hw-input")) {
+    if (!seen.has("10说书")) await p.waitForTimeout(1500);
+    await once("10说书");
+    if (await has(".hw-hand .hw-card")) {
+      if (!did.has("拖图上台")) { await drag(".hw-hand .hw-card", 1, ".hw-slot"); await p.waitForTimeout(400); if (await has(".hw-slot.full")) did.add("拖图上台"); if (await press(".hw-undo")) { await p.waitForTimeout(300); if (!(await has(".hw-slot.full"))) did.add("放回手里"); } }
+      await press(".hw-hand .hw-card"); await p.waitForTimeout(300);
     }
+    await p.fill(".hw-input input", "回不去的夏天"); await once("11说书选好"); await press(MAIN); hold(false); await p.waitForTimeout(250);
+  } else if (await has(".phase-tell .hw-think")) {
+    if (!seen.has("12等说书")) { hold(true); await p.waitForTimeout(1500); if (await has(".phase-tell .hw-think")) await once("12等说书"); hold(false); }
+  } else if (await has(".phase-submit .hw-dock .hw-primary")) {
+    if (!seen.has("20交图")) { hold(true); await p.waitForTimeout(600); await once("20交图"); }
+    const k = await has(".hw-slot");
+    if (k === 1 && !did.has("拖图直接交")) { await drag(".hw-hand .hw-card", 2, ".hw-slot"); await p.waitForTimeout(700); if (!(await has(".phase-submit .hw-dock .hw-primary"))) did.add("拖图直接交"); }
+    else { for (let i = 0; i < k; i++) { await press(`.hw-hand .hw-card >> nth=${i}`); await p.waitForTimeout(250); } await once("21交图选好"); await press(MAIN); }
+    hold(false); await p.waitForTimeout(250);
+  } else if (await has(".phase-vote .hw-tray [data-token]")) {
+    if (!seen.has("30投票")) { hold(true); await p.waitForTimeout(3600); await once("30投票"); }
+    const free = ".hw-cell:not(.mine) .hw-card", n = await has(free);
+    if (!did.has("拖选票") && rounds < 3) { await drag(".hw-tray [data-token]", 0, free, 1); await p.waitForTimeout(400); if (await has(".hw-ballots")) did.add("拖选票"); if (await press(".hw-ballots .hw-ballot")) { await p.waitForTimeout(300); if (!(await has(".hw-ballots"))) did.add("收回选票"); } }
+    for (let g = 0; g < 3 && await has(".hw-tray [data-token]"); g++) {
+      await press(`${free} >> nth=${(rounds + g) % n}`); await p.waitForTimeout(250);
+      if (await has(".hw-preview")) { await once("31看大图"); if (await press(".hw-preview-actions .hw-primary")) did.add("大图投票"); } else did.add("点图投票");
+      await p.waitForTimeout(250);
+    }
+    await once("32放好票"); if (await press(MAIN)) await p.waitForTimeout(300);
+    if (!did.has("刷新接着玩")) { await p.reload(); await p.waitForSelector(".hw-game"); did.add("刷新接着玩"); }
+    hold(false);
+  } else if (await has(".phase-reveal")) {
+    if (rounds > 0) { if (await press("text=跳过演出")) did.add("跳过演出"); }
+    else await p.locator("text=跳过演出").waitFor({ state: "detached", timeout: 25000 });
+    if (!(await has(".phase-reveal"))) continue;
+    if (!seen.has("40揭晓")) { hold(true); await p.waitForTimeout(700); await once("40揭晓"); if (await press(".hw-mygain")) { await p.waitForTimeout(400); await once("41得分明细"); await press("text=关闭明细"); await p.waitForTimeout(250); } }
+    if (await press(MAIN)) rounds++;
+    hold(false); await p.waitForTimeout(250);
   }
-  throw Error("循环次数用完还没到终局");
 }
-
-const finished = await playGame("text", 99);
-if (!finished) throw Error("打字模式没有走到终局");
-await shot(0, "text-11-final");
-await pages[1].waitForSelector(".hw-final");
-await shot(1, "text-11b-final-guest");
-await sizes(1, "text-final");
-// 记录面板
-await p0.click("text=再来一局");
-await p0.waitForSelector(".hw-seg");
-await p0.click(".hw-seg >> text=语音");
-await p0.waitForFunction(() => [...document.querySelectorAll(".hw-seg button.on b")].some((b) => b.textContent === "语音"));
-await playGame("voice", 2);
-await pages[2].keyboard.press("Escape"); // 关掉可能还开着的大图
-await pages[2].click(".hw-top >> text=菜单", { timeout: 15000 }).catch(async (e) => { await pages[2].screenshot({ path: `${OUT}/zz-menu-fail.png` }); console.log("菜单打不开：", (e as Error).message.split("\n").slice(0, 8).join(" | ")); throw e; });
-await shot(2, "voice-12-log");
-await pages[2].click(".hw-sheet-body .hw-secondary");
-console.log(problems.length ? "布局问题：\n" + problems.join("\n") : "布局检查通过");
-console.log(errors.length ? "控制台报错：\n" + errors.join("\n") : "控制台零报错");
-console.log("截图（" + shots.size + " 张）：", [...shots].join(", "));
-await browser.close();
-if (problems.length || errors.length) process.exit(1);
+if (!over) problems.add(`${MS / 1000} 秒内没有打完（打了 ${rounds} 轮）`);
+else {
+  await p.waitForTimeout(3300); await once("50结算"); await p.screenshot({ path: `${OUT}/50结算-整页.jpg`, type: "jpeg", fullPage: true });
+  await press("text=再来一局"); await p.waitForSelector(".hw-lobby, .hw-game").then(() => did.add("再来一局"), () => problems.add("再来一局没有反应"));
+}
+const must = ["刷新接着玩", "跳过演出", "再来一局", "收回选票", "拖选票"];
+must.filter((x) => over && !did.has(x)).forEach((x) => problems.add("没做成：" + x));
+bots.forEach((b) => b.socket.close()); await browser.close();
+console.log(`${VARIANT} ${N} 人，${rounds} 轮，${Math.round((Date.now() - t0) / 1000)} 秒；操作：${[...did].join("、")}`);
+console.log(problems.size ? "问题：\n" + [...problems].join("\n") : "PASS");
+process.exit(problems.size ? 1 : 0);
