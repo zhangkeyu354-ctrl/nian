@@ -14,7 +14,7 @@ export function stage(a: HTMLElement, f: (x: CanvasRenderingContext2D, dt: numbe
     a.style.height = `${Math.min(view.h * (view.small ? 0.72 : 0.6), a.clientWidth * h / W)}px`; a.innerHTML = `<canvas width="${W * 2}" height="${h * 2}" style="height:100%;aspect-ratio:${W}/${h}"></canvas>`; const c = a.firstElementChild as HTMLCanvasElement, x = c.getContext("2d")!; x.scale(2, 2); x.translate(0, -top); let last = performance.now(); const t0 = last;
     const at = (e: PointerEvent) => { const r = rect(c), q = pt(e); return [(q.x - r.left) / r.width * W, top + (q.y - r.top) / r.height * h] as const; };
     a.onpointermove = (e) => on.move?.(...at(e)); a.onpointerdown = (e) => { e.preventDefault(); a.setPointerCapture?.(e.pointerId); on.move?.(...at(e)); on.down?.(...at(e)); }; a.onpointerup = a.onpointercancel = (e) => on.up?.(...at(e));
-    const loop = (t: number) => { if (!a.isConnected) return; const dt = Math.min(40, t - last); last = t; x.clearRect(0, top, W, h); if (f(x, dt, t - t0)) { a.onpointermove = a.onpointerdown = a.onpointerup = a.onpointercancel = null; ok(); } else requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    const loop = (t: number) => { if (!a.isConnected) return; /* 第一帧的时间可能比开始时间还早 */ const dt = Math.max(0, Math.min(40, t - last)); last = t; x.clearRect(0, top, W, h); if (f(x, dt, t - t0)) { a.onpointermove = a.onpointerdown = a.onpointerup = a.onpointercancel = null; ok(); } else requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   });
 }
 export const NOF = { s: 0 as const }, face = (p: number, h = 52) => pic(`head:${p}`, h, "margin:0 5px");
