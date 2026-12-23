@@ -1,2216 +1,535 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRoomDissolve } from "../RoomDissolve.tsx";
 import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import { useSeenSync } from "../seen.ts";
 import { HostKickList } from "../KickButton.tsx";
-import {
-  XB_EVENTS as E,
-  type XBCommand,
-} from "../../../../packages/shared/src/xb-protocol.ts";
-import {
-  feedback,
-  motionPolicy,
-  revealTimeline,
-  reveal as revealSound,
-  type Feedback,
-} from "./feel.ts";
-import { RollingScore, HoldRing, FeelLayer } from "./FeelV2.tsx";
+import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
+import { XB_EVENTS as E, type XBCommand } from "../../../../packages/shared/src/xb-protocol.ts";
 import { TOPIC_THEMES } from "../../../../packages/xiabaiwang/src/topic-themes.ts";
+import { XB_RULES, type Cycles } from "../../../../packages/xiabaiwang/src/rules.ts";
+import { feedback, motionPolicy } from "./feel.ts";
+import { setSound as configureSound, sfx } from "./sfx.ts";
+import { Sparks } from "./fx.ts";
 import { useXB } from "./xb-net.ts";
-import { Loudmouth, CutePoop, HostPortrait } from "./Art.tsx";
-import { ranking, titles, settlement } from "./ui-model.ts";
-import {
-  XB_RULES,
-  HOUSE_RULES,
-  topicPoints,
-  type Cycles,
-} from "../../../../packages/xiabaiwang/src/rules.ts";
+import { CutePoop, HostPortrait, Icon } from "./Art.tsx";
+import { StudioScene, airText, type Air } from "./StudioScene.tsx";
+import { Cast, speechOf, type SeatState } from "./Cast.tsx";
+import { WordCard, ROLES } from "./WordCard.tsx";
+import { ranking, titles, settlement, revealOrder, showTimeline } from "./ui-model.ts";
 import { coalesceEffects } from "./effect-queue.ts";
 import { safeGet, safeSet, claimOnce, revealAge } from "./storage.ts";
-import { FirstGame, EyesWindow } from "./FirstGame.tsx";
-import { VoiceAid, SpeechBar } from "./VoiceAid.tsx";
+import { FirstGame } from "./FirstGame.tsx";
 import { TruthRecap } from "./TruthRecap.tsx";
-import { setFeedbackVolume } from "./feel.ts";
-import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
+import { Rules } from "./Rules.tsx";
 import "./xb.css";
-import "./v3.css";
-import { StudioScene, OnAir } from "./StudioScene.tsx";
-import "./art-v4.css";
-import "./layout-phone.css";
-const ROLES: Record<string, string> = XB_RULES.roles;
-const JOBS: Record<string, string> = {
-  guesser: "耳朵借你，别把脑子也借出去。追问大家，找出真正的老实人。",
-  truth: "你知道真答案。讲得像真的就行——虽然本来就是真的。",
-  bluffer: `别慌，脸不红就算赢一半。现场编，让${XB_RULES.roles.guesser}相信你。`,
-};
+
 type Mode = "POOP" | "CHALLENGE" | "GUESS" | null;
-type Flight = {
-  id: number;
-  target: string;
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-};
-const pref = (name: string, d = true) =>
-  safeGet("local", "xb-" + name) === "off"
-    ? false
-    : safeGet("local", "xb-" + name) === "on"
-      ? true
-      : d;
+/** 打在画面中间的大字 */
+interface Moment { id: number; kind: "open" | "air" | "fart" | "found" | "fooled" | "call" | "over"; title: string; sub?: string; ms: number }
+const GOLD = ["#ffd45e", "#fff1b8", "#ff9d3c"], CONFETTI = ["#ffd45e", "#ff5a3c", "#3ddc97", "#9b6bff", "#fff4d6", "#4fb3ff"], MUCK = ["#8a5039", "#b87851", "#6d3b28", "#d79c70"], GAS = ["#b6c94a", "#8fae3f", "#d8dc7a"];
+const POOP_MS = 3650;
+const pref = (name: string, d = true) => { const v = safeGet("local", "xb-" + name); return v === null ? d : v === "on"; };
+const seatEl = (id: string) => document.getElementById("xb-avatar-" + id);
+const faceBox = (id: string) => seatEl(id)?.querySelector(".xb-bust")?.getBoundingClientRect();
+
 export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) {
-  const code =
-    credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "";
-  const net = useXB(code, credentials.token),
-    snap = net.snapshot,
-    view = snap?.view,
-    me = snap?.me;
+  const code = credentials.code ?? new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "";
+  const net = useXB(code, credentials.token), snap = net.snapshot, view = snap?.view, me = snap?.me ?? null;
   useRoomErrorToast(net.error);
-  const xbMyTurn = !!view && !!me && view.phase === "discussion" && view.guesser === me;
-  useTurnAlert(xbMyTurn);
   useSeenSync("xb", { code: snap?.code, seated: !!me, inGame: !!view && view.phase !== "over" }, [view?.question], (ids) => net.run(E.command, { command: { type: "SEEN", ids } }));
-  const [active, setActive] = useState(
-    () => document.visibilityState !== "hidden",
-  );
-  const [tutorialRequest, setTutorialRequest] = useState(0);
-  const [volume, setVolume] = useState(() =>
-    Math.max(
-      0,
-      Math.min(1, Number(safeGet("local", "xb-volume") ?? "0.7") || 0),
-    ),
-  );
-  const clockOffset = useRef(0);
-  useEffect(() => {
-    if (snap?.serverNow) clockOffset.current = snap.serverNow - Date.now();
-  }, [snap?.serverNow]);
-  useEffect(() => setFeedbackVolume(volume), [volume]);
-  const [name, setName] = useState(() => safeGet("local", "xb-name") ?? ""),
-    [roomInput, setRoomInput] = useState(
-      () => safeGet("session", "xb-room-input") ?? "",
-    );
-  const [panel, setPanel] = useState<
-      "menu" | "rules" | "recap" | "role" | null
-    >(null),
-    panelRef = useRef<HTMLElement | null>(null);
-  const [sound, setSound] = useState(() => pref("sound")),
-    [vibration, setVibration] = useState(() => pref("vibration")),
-    [animations, setAnimations] = useState(() => pref("animation"));
-  const [reduced, setReduced] = useState(
-    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  const [powerSave, setPowerSave] = useState(() => pref("power-save", false));
-  const policy = motionPolicy(powerSave, reduced);
-  const animate = animations && !policy.powerSave;
-  const [holding, setHolding] = useState(false),
-    [slow, setSlow] = useState(false);
-  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null),
-    holdFired = useRef(false);
-  const [drag, setDrag] = useState<{
-    x: number;
-    y: number;
-    tx: number;
-    ty: number;
-  } | null>(null);
-  const dragRef = useRef<typeof drag>(null),
-    dragFired = useRef(false);
-  const [combo, setCombo] = useState<
-    Record<string, { count: number; at: number }>
-  >({});
-  const [shaken, setShaken] = useState<Record<string, number>>({});
-  const [mode, setMode] = useState<Mode>(null),
-    [selected, setSelected] = useState(""),
-    [armed, setArmed] = useState(false);
-  const [intro, setIntro] = useState<"rotation" | "deal" | null>(null),
-    [elapsed, setElapsed] = useState(0),
-    [skipped, setSkipped] = useState(false),
-    [now, setNow] = useState(Date.now());
-  const [cooldown, setCooldown] = useState(0),
-    [notice, setNotice] = useState(""),
-    [flights, setFlights] = useState<Flight[]>([]),
-    [hit, setHit] = useState<Record<string, number>>({});
-  const [pointFlights, setPointFlights] = useState<
-    (Flight & { delta: number })[]
-  >([]);
-  const hitTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
-  const seq = useRef(0),
-    previousReadWindow = useRef<string | null>(null),
-    restore = useRef(true),
-    revealStart = useRef(0);
-  const feedbackPrefs = useRef({ sound, vibration });
-  feedbackPrefs.current = { sound, vibration };
-  const sfx = (cue: string) => {
-    const map: Record<string, Feedback> = {
-      tap: "tap",
-      select: "tap",
-      submit: "confirm",
-      stamp: "hit",
-      win: "score",
-      page: "reveal",
-      turn: "turn",
-      tick: "tick",
-    };
-    feedback(map[cue] ?? "tap", {
-      sound: feedbackPrefs.current.sound,
-      vibration: false,
-    });
-  };
-  const label = (id: string | null | undefined) =>
-    snap?.players.find((p) => p.id === id)?.name ?? "朋友";
-  const seat = (id: string | null | undefined) =>
-    (snap?.players.findIndex((p) => p.id === id) ?? -1) + 1;
-  const myRole = view?.players.find((p) => p.id === me)?.role ?? "",
-    isGuesser = !!me && me === view?.guesser,
-    host = !!me && me === snap?.host;
-  const frame = revealTimeline(
-      skipped || !animate ? 12000 : elapsed,
-      snap?.players.length ?? XB_RULES.minPlayers,
-    ),
-    last = view?.history.at(-1),
-    scoreSteps = view ? settlement(view) : [];
-  const serverNow = now + clockOffset.current;
-  const cueKey = `${code}:${snap?.gameId ?? "legacy"}:${view?.round ?? 0}`;
-  const currentRef = useRef({
-    phase: view?.phase,
-    cueKey,
-    readUntil: snap?.readUntil ?? 0,
-  });
-  currentRef.current = {
-    phase: view?.phase,
-    cueKey,
-    readUntil: snap?.readUntil ?? 0,
-  };
-  const [calloutText, setCalloutText] = useState("");
-  useEffect(() => {
-    const change = () => {
-      const visible = document.visibilityState !== "hidden";
-      setActive(visible);
-      setNow(Date.now());
-      setFlights([]);
-      setPointFlights([]);
-      setHit({});
-      setCombo({});
-      setCalloutText("");
-      hitTimers.current.forEach(clearTimeout);
-      hitTimers.current.clear();
-      if (!visible && currentRef.current.phase === "reveal") {
-        safeSet("session", "xb-reveal-done:" + currentRef.current.cueKey, "1");
-        setSkipped(true);
-      }
-      if (
-        visible &&
-        currentRef.current.readUntil <= Date.now() + clockOffset.current
-      )
-        setIntro(null);
-    };
-    document.addEventListener("visibilitychange", change);
-    return () => document.removeEventListener("visibilitychange", change);
-  }, []);
-  useEffect(() => {
-    const call = snap?.callout;
-    if (!call) {
-      setCalloutText("");
-      return;
-    }
-    if (!call || !claimOnce("xb-callout:" + call.id)) return;
-    if (!active || serverNow - call.at >= 4000) return;
-    setCalloutText("轮到你说 · 想想点到你了");
-    feedback("turn", feedbackPrefs.current);
-    const timer = setTimeout(
-      () => setCalloutText(""),
-      Math.max(0, 4000 - (serverNow - call.at)),
-    );
-    return () => clearTimeout(timer);
-  }, [snap?.callout?.id]);
-  const revealed = view?.phase === "reveal",
-    over = view?.phase === "over";
-  const stage = !code
-    ? "home"
-    : !snap
-      ? "join"
-      : !view
-        ? "lobby"
-        : (intro ??
-          (revealed
-            ? "reveal"
-            : over
-              ? "over"
-              : mode === "CHALLENGE"
-                ? "challenge"
-                : mode === "GUESS"
-                  ? "guess"
-                  : "discussion"));
-  const waiting =
-    view?.phase === "discussion"
-      ? isGuesser
-        ? "轮到你了，电台听你的"
-        : `等待 ${seat(view.guesser)}号 ${label(view.guesser)} 追问或指认…`
-      : revealed
-        ? host
-          ? "看完这一轮，你来开下一轮"
-          : `等待 ${seat(snap?.host)}号 ${label(snap?.host)} 开下一轮…`
-        : !view
-          ? host
-            ? "人到齐，咱就开麦"
-            : `等待房主 ${label(snap?.host)} 开场…`
-          : "本场收工，嘴还在硬。";
+
+  // —— 设置 ——
+  const [sound, setSoundOn] = useState(() => pref("sound")), [vibration, setVibration] = useState(() => pref("vibration")), [animations, setAnimations] = useState(() => pref("animation")), [powerSave, setPowerSave] = useState(() => pref("power-save", false));
+  const [volume, setVolume] = useState(() => Math.max(0, Math.min(1, Number(safeGet("local", "xb-volume") ?? "0.7") || 0)));
+  const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const still = !animations || motionPolicy(powerSave, reduced).powerSave;
+  useEffect(() => configureSound(sound, volume), [sound, volume]);
+  const buzz = useRef(vibration); buzz.current = vibration;
+  const buzzFor = (cue: "turn" | "hit" | "score" | "confirm", mine = true) => feedback(cue, { sound: false, vibration: buzz.current }, mine);
   useEffect(() => {
     document.title = "瞎掰王 · 深夜胡扯电台";
-    const m = matchMedia("(prefers-reduced-motion: reduce)");
-    const fn = () => setReduced(m.matches);
-    m.addEventListener("change", fn);
-    return () => m.removeEventListener("change", fn);
+    const m = matchMedia("(prefers-reduced-motion: reduce)"), fn = () => setReduced(m.matches);
+    m.addEventListener("change", fn); return () => m.removeEventListener("change", fn);
   }, []);
+
+  // —— 界面状态 ——
+  const [name, setName] = useState(() => safeGet("local", "xb-name") ?? ""), [roomInput, setRoomInput] = useState(() => safeGet("session", "xb-room-input") ?? "");
+  const [panel, setPanel] = useState<"menu" | "rules" | "recap" | null>(null), [tutorial, setTutorial] = useState(0), panelRef = useRef<HTMLElement | null>(null);
+  const [mode, setMode] = useState<Mode>(null), [selected, setSelected] = useState(""), [armed, setArmed] = useState(false), [holding, setHolding] = useState(false);
+  const [notice, setNotice] = useState(""), [slow, setSlow] = useState(false), [cooldown, setCooldown] = useState(0), [now, setNow] = useState(Date.now());
+  const [stuck, setStuck] = useState<Record<string, number>>({}), [combo, setCombo] = useState<{ id: string; count: number; at: number } | null>(null);
+  const [skipped, setSkipped] = useState(false), [moment, setMoment] = useState<Moment | null>(null);
+  const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), air = useRef<HTMLDivElement>(null), sparks = useRef<Sparks | null>(null), timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const stillRef = useRef(still); stillRef.current = still;
+  const later = (ms: number, fn: () => void) => { const t = setTimeout(() => { timers.current.delete(t); fn(); }, ms); timers.current.add(t); return t; };
+  const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current.clear(); };
+  useEffect(() => () => { clearTimers(); sparks.current?.stop(); }, []);
+  const burst = (x: number, y: number, o: Parameters<Sparks["burst"]>[2]) => {
+    if (!canvas.current || stillRef.current) return;
+    (sparks.current ??= new Sparks(canvas.current)).burst(x, y, o);
+  };
+  const burstAt = (id: string, o: Parameters<Sparks["burst"]>[2], fy = 0.5) => { const b = faceBox(id); if (b) burst(b.x + b.width / 2, b.y + b.height * fy, o); };
+  const say = (m: Omit<Moment, "id">) => { if (document.visibilityState !== "hidden") setMoment({ ...m, id: Date.now() + Math.random() }); };
+  useEffect(() => { if (!moment) return; const t = setTimeout(() => setMoment(null), moment.ms); return () => clearTimeout(t); }, [moment?.id]);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(""), 3200); return () => clearTimeout(t); }, [notice]);
+  useEffect(() => { if (!net.busy) { setSlow(false); return; } const t = setTimeout(() => setSlow(true), 3000); return () => clearTimeout(t); }, [net.busy]);
+
+  // —— 时间与阶段 ——
+  const clockOffset = useRef(0);
+  useEffect(() => { if (snap?.serverNow) clockOffset.current = snap.serverNow - Date.now(); }, [snap?.serverNow]);
+  const serverNow = now + clockOffset.current;
+  const revealed = view?.phase === "reveal", over = view?.phase === "over", talking = view?.phase === "discussion";
+  const eyes = talking && (snap?.readUntil ?? 0) > serverNow;
+  const last = view?.history.at(-1), order = view && revealed ? revealOrder(view) : [];
+  const show = showTimeline(!revealed || skipped || still ? 12000 : revealAge(snap?.revealAt ?? 0, serverNow), Math.max(3, snap?.players.length ?? 3), !!last?.challenged);
+  const live = revealed && !show.done;
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), live ? 70 : 250); return () => clearInterval(t); }, [live]);
+  const stage = !code ? "home" : !snap ? "join" : !view ? "lobby" : eyes ? "deal" : revealed ? "reveal" : over ? "over" : mode === "CHALLENGE" ? "challenge" : mode === "GUESS" ? "guess" : "discussion";
+  const airState: Air = eyes ? "quiet" : revealed ? "reveal" : talking ? "live" : "off";
+  const label = (id: string | null | undefined) => { const full = snap?.players.find((p) => p.id === id)?.name ?? "朋友", c = [...full]; return c.length > 8 ? c.slice(0, 7).join("") + "…" : full; };
+  const myRole = view?.players.find((p) => p.id === me)?.role ?? "", isGuesser = !!me && me === view?.guesser, host = !!me && me === snap?.host;
+  const explaining = talking && !eyes && !!view?.explainer, myTalk = explaining && view?.explainer === me;
+  const cueKey = `${code}:${snap?.gameId ?? "legacy"}:${view?.round ?? 0}`;
+  useTurnAlert(talking && !eyes && (isGuesser || myTalk));
+  const steps = view && revealed ? settlement(view) : [];
+  const secs = talking ? Math.max(0, Math.ceil((180000 - (serverNow - (snap?.discussionAt || serverNow))) / 1000)) : 180;
+  const cooling = Math.max(0, Math.ceil((cooldown - now) / 1000)), disabled = net.busy || !net.connected;
+
+  const command = (c: XBCommand) => net.run(E.command, { command: c });
+  const choose = (m: Mode, target = "") => { setMode(m); setSelected(target); setArmed(false); };
+
+  // —— 切后台、换轮、恢复草稿 ——
+  const cur = useRef({ phase: view?.phase, cueKey }); cur.current = { phase: view?.phase, cueKey };
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
+    const change = () => {
+      setNow(Date.now()); setStuck({}); setCombo(null); setMoment(null); clearTimers(); sparks.current?.stop(); air.current?.replaceChildren();
+      if (document.visibilityState === "hidden" && cur.current.phase === "reveal") { safeSet("session", "xb-reveal-done:" + cur.current.cueKey, "1"); setSkipped(true); }
+    };
+    document.addEventListener("visibilitychange", change); return () => document.removeEventListener("visibilitychange", change);
   }, []);
+  const restore = useRef(true);
   useEffect(() => {
     if (!view) return;
-    const readKey = `${view.round}:${snap?.readUntil ?? 0}`;
-    if (previousReadWindow.current === readKey) return;
-    previousReadWindow.current = readKey;
-    setPanel(null);
-    setSkipped(false);
-    setElapsed(0);
-    let draft: any = null;
-    try {
-      draft = JSON.parse(safeGet("session", "xb-draft:" + code) ?? "null");
-    } catch {}
-    if (
-      restore.current &&
-      draft?.round === view.round &&
-      view.phase === "discussion"
-    ) {
-      setMode(draft.mode);
-      setSelected(draft.selected ?? "");
-      setArmed(false);
-    } else {
-      setMode(null);
-      setSelected("");
-      setArmed(false);
-    }
-    restore.current = false;
-    if (view.phase !== "discussion") return;
-    if (isGuesser && claimOnce("xb-round-turn:" + cueKey)) {
-      feedback("turn", feedbackPrefs.current);
-    }
-    const remaining =
-      (snap?.readUntil ?? 0) - (Date.now() + clockOffset.current);
-    setIntro(remaining > 0 ? "deal" : null);
-    const timer = setTimeout(() => setIntro(null), Math.max(0, remaining));
-    return () => clearTimeout(timer);
-  }, [view?.round, snap?.readUntil]);
+    let draft: { round?: number; mode?: Mode; selected?: string } | null = null;
+    try { draft = JSON.parse(safeGet("session", "xb-draft:" + code) ?? "null"); } catch { /* 草稿坏了就当没有 */ }
+    if (restore.current && draft?.round === view.round && talking) choose(draft.mode ?? null, draft.selected ?? ""); else choose(null);
+    restore.current = false; setPanel(null);
+    setSkipped(revealed && !!safeGet("session", "xb-reveal-done:" + cueKey));
+  }, [view?.round, view?.phase, snap?.readUntil]);
+  useEffect(() => { if (view && !restore.current) safeSet("session", "xb-draft:" + code, JSON.stringify({ round: view.round, mode, selected })); }, [mode, selected, view?.round, code]);
+
+  // —— 演出：开播、开麦、点名、放屁、揭晓、收工 ——
   useEffect(() => {
-    if (view && !restore.current)
-      safeSet(
-        "session",
-        "xb-draft:" + code,
-        JSON.stringify({ round: view.round, mode, selected }),
-      );
-  }, [mode, selected, view?.round, code]);
+    if (!eyes || !claimOnce(`xb-open:${cueKey}:${snap?.readUntil}`)) return;
+    sfx(view!.round === 1 ? "jingle" : "dark");
+    say({ kind: "open", title: view!.round === 1 ? "今晚开播" : `第 ${view!.round} 轮`, sub: `这轮的${ROLES.guesser}：${label(view!.guesser)}`, ms: 1700 });
+  }, [eyes, snap?.readUntil]);
   useEffect(() => {
-    setArmed(false);
-    if (view?.phase !== "discussion") {
-      setMode(null);
-      setSelected("");
-      setIntro(null);
-      setPanel(null);
-    }
-    if (view?.phase === "reveal") {
-      const age = revealAge(
-        snap?.revealAt ?? 0,
-        Date.now() + clockOffset.current,
-      );
-      setElapsed(age);
-      setSkipped(
-        !!safeGet("session", "xb-reveal-done:" + cueKey) || age >= 12000,
-      );
-      revealStart.current = snap?.revealAt ?? 0;
-      if (animate && age < 1200 && claimOnce("xb-warmup:" + cueKey)) {
-        [0, 420, 730, 950, 1100]
-          .filter((ms) => ms >= age)
-          .forEach((ms) => {
-            const t = setTimeout(() => {
-              sfx("stamp");
-              hitTimers.current.delete(t);
-            }, ms - age);
-            hitTimers.current.add(t);
-          });
-      }
-      const t = setInterval(
-        () =>
-          setElapsed(
-            revealAge(revealStart.current, Date.now() + clockOffset.current),
-          ),
-        80,
-      );
-      return () => clearInterval(t);
-    }
-  }, [view?.phase, view?.round]);
-  useEffect(() => () => hitTimers.current.forEach(clearTimeout), []);
+    if (!talking || eyes || !claimOnce(`xb-air:${cueKey}:${snap?.readUntil}`)) return;
+    if (serverNow - (snap?.readUntil ?? 0) > 3000) return;
+    sfx("mic"); say({ kind: "air", title: "开麦！", sub: myTalk ? "你先讲" : `${label(view!.explainer)}先讲`, ms: 1300 });
+    if (isGuesser || myTalk) buzzFor("turn");
+  }, [talking, eyes, snap?.readUntil]);
+  const firstTalk = useRef<string | null>(null);
   useEffect(() => {
-    if (
-      revealed &&
-      frame.scores &&
-      view &&
-      claimOnce("xb-score-cue:" + cueKey)
-    ) {
-      sfx("win");
-      if ((last?.delta[me ?? ""] ?? 0) !== 0)
-        feedback("score", {
-          sound: false,
-          vibration: feedbackPrefs.current.vibration,
-        });
-    }
-  }, [revealed, frame.scores]);
+    if (!talking || eyes || !view?.speaker) return;
+    if (firstTalk.current && firstTalk.current !== view.speaker) { sfx("beam"); if (view.speaker === me) { sfx("mic"); buzzFor("turn"); } burstAt(view.speaker, { n: 6, colors: GOLD, kind: "note", speed: 120, spread: 1.5, g: -60, size: 10, life: 1300 }, 0.3); }
+    firstTalk.current = view.speaker;
+  }, [view?.speaker, eyes, talking]);
+  useEffect(() => {
+    const call = snap?.callout;
+    if (!call || !claimOnce("xb-callout:" + call.id) || serverNow - call.at >= 4000) return;
+    say({ kind: "call", title: "点到你了", sub: `${ROLES.guesser}想听你再说说`, ms: 2200 }); buzzFor("turn");
+  }, [snap?.callout?.id]);
+  const prevMute = useRef<{ key: string; muted: string | null } | null>(null);
+  useEffect(() => {
+    if (!view) return;
+    const before = prevMute.current; prevMute.current = { key: cueKey, muted: view.muted };
+    if (!view.muted || before?.key !== cueKey || before.muted || !talking) return;
+    const target = view.muted;
+    sfx("fart"); say({ kind: "fart", title: "你在放屁！", sub: target === me ? "你这轮不能再说话了" : `${label(target)}这轮不能再说话`, ms: 2100 });
+    buzzFor("hit", target === me);
+    burstAt(target, { n: 26, colors: GAS, kind: "puff", speed: 190, size: 26, g: -50, life: 1500, drag: 2.4 }, 0.8);
+    if (!stillRef.current) seatEl(target)?.querySelector(".xb-body")?.animate([{ transform: "none" }, { transform: "translateX(-9%) rotate(-7deg)" }, { transform: "translateX(8%) rotate(6deg)" }, { transform: "translateX(-5%) rotate(-3deg)" }, { transform: "none" }], { duration: 620, easing: "ease-out" });
+  }, [view?.muted, cueKey]);
+  // 揭晓：时间表每走一格，补上那一格的灯光、声音和碎屑
+  const warm = live && show.warmup, sweep = warm ? Math.floor(revealAge(snap?.revealAt ?? 0, serverNow) / 210) : -1;
+  useEffect(() => { if (warm && claimOnce("xb-drum:" + cueKey)) { sfx("dark"); later(250, () => sfx("drum")); } }, [warm]);
+  useEffect(() => { if (warm) sfx("beam"); }, [sweep]);
+  const opened = useRef(0);
+  useEffect(() => {
+    if (!revealed) { opened.current = 0; return; }
+    const from = opened.current; opened.current = show.visible;
+    if (!live || show.visible <= from) return;
+    const id = order[show.visible - 1], truth = id === last?.truth;
+    sfx("flip"); later(170, () => {
+      sfx(truth ? "truth" : "bluff");
+      burstAt(id, truth ? { n: 34, colors: ["#3ddc97", "#d6ffe9", "#ffd45e"], speed: 330, size: 9, life: 1100 } : { n: 12, colors: ["#9b6bff", "#d9c6ff"], speed: 190, size: 7 }, 0.75);
+      if (truth && !stillRef.current) root.current?.animate([{ transform: "none" }, { transform: "translateY(5px)" }, { transform: "translateY(-3px)" }, { transform: "none" }], { duration: 260 });
+    });
+  }, [show.visible, revealed]);
+  useEffect(() => {
+    if (!live || !show.verdict || !last || !claimOnce("xb-verdict:" + cueKey)) return;
+    const found = last.selected === last.truth;
+    sfx(found ? "found" : "fooled");
+    say({ kind: found ? "found" : "fooled", title: found ? "找对了！" : "上当了！", sub: found ? `${label(last.truth)}就是${ROLES.truth}` : `${label(last.selected)}在瞎掰，${label(last.truth)}才是${ROLES.truth}`, ms: 1900 });
+    burstAt(found ? last.guesser : last.selected, { n: 46, colors: found ? GOLD : CONFETTI, kind: "strip", speed: 460, spread: 2, size: 7, life: 1700 }, 0.3);
+  }, [show.verdict, live]);
+  useEffect(() => {
+    if (!live || show.settlementIndex < 0) return;
+    const d = steps[show.settlementIndex]?.delta ?? {}, plus = Object.keys(d).filter((id) => d[id] > 0), minus = Object.keys(d).filter((id) => d[id] < 0);
+    if (!claimOnce(`xb-coins:${cueKey}:${show.settlementIndex}`)) return;
+    plus.forEach((id, i) => later(i * 110, () => { sfx("coin", i); burstAt(id, { n: 10, colors: GOLD, speed: 240, spread: 1.6, size: 7 }, 0.9); }));
+    if (minus.length) later(plus.length * 110, () => sfx("loss"));
+    if (me && d[me]) buzzFor("score");
+  }, [show.settlementIndex, live]);
+  useEffect(() => {
+    if (!over || !claimOnce("xb-finale:" + cueKey)) return;
+    later(500, () => sfx("finale"));
+    for (const [ms, x] of [[600, 0.2], [900, 0.8], [1500, 0.5], [2300, 0.3], [2700, 0.7]]) later(ms, () => { const b = root.current!.getBoundingClientRect(); burst(b.x + b.width * x, b.y + b.height * 0.32, { n: 44, colors: CONFETTI, kind: "strip", speed: 480, size: 8, life: 2600, g: 330 }); });
+  }, [over]);
+  useEffect(() => { if (skipped) { clearTimers(); setMoment(null); } }, [skipped]);
+  useEffect(() => { if (talking && !eyes && secs <= 3 && secs > 0 && claimOnce(`xb-tick:${cueKey}:${secs}`)) sfx("tick"); }, [secs]);
+  const eyesLeft = eyes ? ((snap?.readUntil ?? 0) - serverNow) / 1000 : 0, eyesTick = Math.ceil(eyesLeft);
+  useEffect(() => { if (eyes && eyesTick <= 3 && eyesTick > 0) sfx("tick"); }, [eyesTick]);
+
+  // —— 扔粑粑 ——
+  const poopSource = useRef<HTMLSpanElement>(null), poopArt = () => poopSource.current!.firstElementChild!.cloneNode(true);
+  const throwPoop = (from: DOMRect, target: string, count: number) => {
+    const to = faceBox(target);
+    const land = () => {
+      sfx("splat"); buzzFor("hit", target === me);
+      setStuck((o) => ({ ...o, [target]: Date.now() }));
+      setCombo((o) => ({ id: target, count: (o?.id === target && Date.now() - o.at < 6000 ? o.count : 0) + count, at: Date.now() }));
+      burstAt(target, { n: 22, colors: MUCK, kind: "blob", speed: 330, size: 9, life: 800, g: 900 }, 0.4);
+      if (!stillRef.current) seatEl(target)?.querySelector(".xb-body")?.animate([{ transform: "none" }, { transform: "scale(1.16,.74)" }, { transform: "scale(.95,1.07)" }, { transform: "none" }], { duration: 420, easing: "ease-out" });
+    };
+    if (stillRef.current || !to || !air.current) { land(); return; }
+    const el = document.createElement("div"), r = root.current!.getBoundingClientRect(), x0 = from.x + from.width / 2 - r.x, y0 = from.y + from.height / 2 - r.y, x1 = to.x + to.width / 2 - r.x, y1 = to.y + to.height * 0.38 - r.y;
+    el.className = "xb-flight"; el.append(poopArt()); air.current.append(el); sfx("throw");
+    const top = Math.min(y0, y1) - 90, k = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return { transform: `translate(${(1 - t) ** 2 * x0 + 2 * t * (1 - t) * (x0 + x1) / 2 + t * t * x1}px,${(1 - t) ** 2 * y0 + 2 * t * (1 - t) * top + t * t * y1}px) rotate(${t * 560}deg) scale(${0.75 + t * 0.65})` }; });
+    const a = el.animate(k, { duration: 560, easing: "cubic-bezier(.4,.1,.7,.9)" });
+    a.onfinish = () => { el.remove(); if (document.visibilityState !== "hidden") land(); }; a.oncancel = () => el.remove();
+  };
   useEffect(() => {
     if (!net.batches.length || !snap) return;
-    const batch = coalesceEffects(net.batches);
-    net.consumeEffects(net.batches.at(-1)!.id);
-    setNotice(
-      batch
-        .map((e) => `${label(e.from)}给${label(e.target)}送来一坨💩`)
-        .join("；"),
-    );
-    setHit((old) => ({
-      ...old,
-      ...Object.fromEntries(batch.map((e) => [e.target, Date.now()])),
-    }));
-    const timer = setTimeout(
-      () => {
-        sfx("stamp");
-        feedback(
-          "hit",
-          { sound: false, vibration: feedbackPrefs.current.vibration },
-          batch.some((e) => e.target === me),
-        );
-        setCombo((old) => {
-          const next = { ...old };
-          for (const e of batch) {
-            const prev = next[e.target];
-            next[e.target] = {
-              count:
-                prev && Date.now() - prev.at < 6000
-                  ? prev.count + e.count
-                  : e.count,
-              at: Date.now(),
-            };
-          }
-          return next;
-        });
-        hitTimers.current.delete(timer);
-      },
-      animate ? 650 : 0,
-    );
-    hitTimers.current.add(timer);
-    if (animate) {
-      const next = batch.slice(0, 10).flatMap((e) => {
-        const a = document
-            .getElementById("xb-avatar-" + e.from)
-            ?.getBoundingClientRect(),
-          b = document
-            .getElementById("xb-avatar-" + e.target)
-            ?.getBoundingClientRect();
-        if (!a || !b) return [];
-        return [
-          {
-            id: ++seq.current,
-            target: e.target,
-            x: a.x + a.width / 2,
-            y: a.y + a.height / 2,
-            dx: b.x - a.x + (b.width - a.width) / 2,
-            dy: b.y - a.y + (b.height - a.height) / 2,
-          },
-        ];
-      });
-      setFlights((old) => [...old, ...next].slice(-20));
-    }
+    const batch = coalesceEffects(net.batches); net.consumeEffects(net.batches.at(-1)!.id);
+    setNotice(batch.map((e) => `${label(e.from)}扔中了${e.target === me ? "你" : label(e.target)}`).join("；"));
+    for (const e of batch.slice(0, 10)) { const b = faceBox(e.from); throwPoop(b ?? new DOMRect(innerWidth / 2, innerHeight, 0, 0), e.target, e.count); }
   }, [net.batches]);
+  async function toss(target: string) {
+    if (disabled) return;
+    if (target === me) return refuse("不能扔自己，留点面子");
+    if (cooling) return refuse(`歇一下，再等 ${cooling} 秒`);
+    setCooldown(Date.now() + 2000);
+    if (mode === "POOP") choose(null);
+    if (!(await net.run(E.poop, { target }))) setCooldown(0);
+  }
+  const refuse = (text: string) => { setNotice(text); sfx("no"); };
+  // 从按钮上把粑粑拖到人身上松手
+  const drag = useRef<{ x: number; y: number; moved: boolean; el: HTMLElement | null } | null>(null), dragged = useRef(false);
+  const under = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>("[id^='xb-avatar-']") ?? null;
+  const dragMove = (e: React.PointerEvent) => {
+    const d = drag.current; if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) return;
+    if (!d.moved) { d.moved = true; d.el = document.createElement("div"); d.el.className = "xb-flight is-held"; d.el.append(poopArt()); air.current?.append(d.el); sfx("pick"); }
+    const r = root.current!.getBoundingClientRect(); d.el!.style.transform = `translate(${e.clientX - r.x}px,${e.clientY - r.y - 26}px)`;
+    const hit = under(e.clientX, e.clientY - 26); root.current!.querySelectorAll(".is-aimed").forEach((x) => x !== hit && x.classList.remove("is-aimed")); hit?.classList.add("is-aimed");
+  };
+  const dragEnd = (e: React.PointerEvent, cancel = false) => {
+    const d = drag.current; drag.current = null; if (!d) return;
+    d.el?.remove(); root.current!.querySelectorAll(".is-aimed").forEach((x) => x.classList.remove("is-aimed"));
+    if (!d.moved) return;
+    dragged.current = true; setTimeout(() => (dragged.current = false), 0);
+    const id = cancel ? undefined : under(e.clientX, e.clientY - 26)?.id.replace("xb-avatar-", "");
+    if (id) void toss(id); else if (!cancel) refuse("拖到别人身上再松手");
+  };
+  const poopButton = (testid: string, big = false) => (
+    <button type="button" className={"xb-btn is-poop " + (big ? "is-big" : "")} data-testid={testid} disabled={disabled || cooling > 0}
+      onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false, el: null }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={(e) => dragEnd(e, true)}
+      onClick={() => { if (dragged.current) return; choose("POOP"); sfx("pick"); }}>
+      <CutePoop />{cooling ? `${cooling} 秒` : "扔粑粑"}
+    </button>
+  );
+
+  // —— 指认、质疑：点两下或按住半秒 ——
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null), holdFired = useRef(false);
+  const endHold = () => { if (hold.current) clearTimeout(hold.current); hold.current = null; setHolding(false); };
+  useEffect(() => endHold, []);
+  async function commit() {
+    if (!view || !selected || (mode !== "GUESS" && mode !== "CHALLENGE")) return;
+    buzzFor("confirm"); if (await command({ type: mode, target: selected, round: view.round })) choose(null);
+  }
+
+  // —— 追光：照着正在说的人、选中的人、正在翻牌的人 ——
+  const focus = !view || eyes || over ? null
+    : live ? (show.warmup ? view.players[(sweep * 3 + 1) % view.players.length].id : show.verdict ? last!.truth : order[show.focus])
+    : revealed ? last!.truth : selected || view.speaker || view.guesser;
+
+  // —— 点座位 ——
+  const canCrown = revealed && show.done && !snap?.myCrownVote && !!me;
+  function onSeat(id: string, index: number) {
+    if (!view) { sfx("pick"); void command({ type: "SWAP_SEAT", target: index }); return; }
+    if (canCrown) { sfx("crown"); void command({ type: "CROWN", round: view.round, target: id }); burstAt(id, { n: 24, colors: GOLD, speed: 300, size: 9 }, 0.2); return; }
+    if (!talking || eyes) return;
+    if (mode === "POOP" || !isGuesser) { void toss(id); return; }
+    sfx("pick"); setSelected(id); setArmed(false);
+  }
+  const seats: SeatState[] = (snap?.players ?? []).map((p) => {
+    const vp = view?.players.find((v) => v.id === p.id), at = order.indexOf(p.id), open = at >= 0 && at < show.visible, isG = p.id === view?.guesser;
+    const total = last?.delta[p.id] ?? 0, played = show.scores ? total : steps.slice(0, show.settlementIndex + 1).reduce((s, x) => s + (x.delta[p.id] ?? 0), 0);
+    const told = explaining ? view!.explanationOrder.indexOf(p.id) < view!.explanationOrder.indexOf(view!.explainer!) && !isG : false;
+    const speaking = talking && !eyes && view?.speaker === p.id, muted = !!view && !over && view.muted === p.id;
+    const tapThrow = mode === "POOP" || !isGuesser;
+    return {
+      id: p.id, name: p.name, me: p.id === me, offline: !p.connected, guesser: isG, muted, speaking, told, asleep: eyes, selected: selected === p.id, accused: revealed && last?.selected === p.id,
+      score: view ? (revealed ? vp!.score - total + played : vp!.score) : null,
+      delta: revealed && show.settlementIndex >= 0 ? played : null, crowns: revealed ? snap?.crownCounts?.[p.id] : 0,
+      card: revealed && !isG ? (open ? (vp!.role as "truth" | "bluffer") : null) : undefined,
+      focus: live && focus === p.id, poop: now - (stuck[p.id] ?? 0) < POOP_MS ? stuck[p.id] : 0,
+      speech: talking && !eyes ? speechOf(snap!, p.id, serverNow) : undefined,
+      note: !p.connected ? "掉线" : revealed && last?.selected === p.id ? "被指认" : isG ? ROLES.guesser : muted ? (revealed ? "" : "禁言") : speaking ? (view?.explainer === p.id ? "正在讲" : "在说") : told ? "讲过了" : !view && p.id === snap!.host ? "房主" : p.id === me && !revealed ? "你" : "",
+      disabled: disabled || (!view ? !me || p.id === me : revealed ? !canCrown : eyes || over || (tapThrow ? p.id === me : isG)),
+      label: `${!view ? (p.id === me ? "你的座位" : "和他换座位") : canCrown ? "送皇冠给" : tapThrow ? "扔向" : "选择"} ${p.name}${tapThrow && view && p.id === me ? "，不能扔自己" : ""}`,
+    };
+  });
+
+  // —— 追光落点变了就挪灯 ——
+  const placeLight = () => {
+    const el = root.current, b = focus ? faceBox(focus) : null; if (!el) return;
+    el.dataset.lit = String(!!b); if (!b) return;
+    const r = el.getBoundingClientRect(), rad = Math.max(b.width, b.height) * 0.62;
+    el.style.setProperty("--bx", b.x + b.width / 2 - r.x + "px"); el.style.setProperty("--by", b.y + b.height * 0.55 - r.y + "px"); el.style.setProperty("--br", String(rad / 6));
+    el.style.setProperty("--bh", String((b.y + b.height * 0.9 - r.y) / 400)); el.style.setProperty("--bw", String(rad / 100));
+  };
+  useLayoutEffect(placeLight, [focus, stage, snap?.players.length]);
+
+  // —— 弹层焦点 ——
   useEffect(() => {
     if (!panel) return;
-    const prev = document.activeElement as HTMLElement | null,
-      root = panelRef.current;
-    root?.querySelector<HTMLButtonElement>("button")?.focus();
+    const prev = document.activeElement as HTMLElement | null, box = panelRef.current;
+    box?.querySelector<HTMLButtonElement>("button")?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setPanel(null);
-      if (e.key === "Tab" && root) {
-        const items = root.querySelectorAll<HTMLElement>(
-          "button:not(:disabled),input,a,summary",
-        );
-        if (!items.length) return;
-        const a = items[0],
-          b = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === a) {
-          e.preventDefault();
-          b.focus();
-        } else if (!e.shiftKey && document.activeElement === b) {
-          e.preventDefault();
-          a.focus();
-        }
-      }
+      if (e.key !== "Tab" || !box) return;
+      const items = box.querySelectorAll<HTMLElement>("button:not(:disabled),input,a,summary"), a = items[0], b = items[items.length - 1]; if (!a) return;
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); } else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); }
     };
-    addEventListener("keydown", onKey);
-    return () => {
-      removeEventListener("keydown", onKey);
-      prev?.focus();
-    };
+    addEventListener("keydown", onKey); return () => { removeEventListener("keydown", onKey); prev?.focus(); };
   }, [panel]);
-  const seatStrip = useRef<HTMLElement | null>(null);
-  const seatViewer = useRef<string | null>(null);
   useEffect(() => {
-    if (
-      !me ||
-      !matchMedia("(max-width: 649px) and (orientation: portrait)").matches
-    )
-      return;
-    const target = seatViewer.current !== me ? me : (view?.speaker ?? me);
-    seatViewer.current = me;
-    const frame = requestAnimationFrame(() => {
-      const strip = seatStrip.current,
-        avatar = document.getElementById("xb-avatar-" + target);
-      if (!strip || !avatar) return;
-      const seat = avatar.getBoundingClientRect(),
-        bounds = strip.getBoundingClientRect();
-      if (seat.left < bounds.left || seat.right > bounds.right)
-        strip.scrollTo({
-          left:
-            strip.scrollLeft +
-            seat.left -
-            bounds.left -
-            (bounds.width - seat.width) / 2,
-          behavior: "instant",
-        });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [me, view?.speaker]);
-  const command = (c: XBCommand) => net.run(E.command, { command: c });
-  const choose = (m: Mode) => {
-    setMode(m);
-    setSelected("");
-    setArmed(false);
-    sfx("select");
-  };
-  async function commit() {
-    if (!selected || !view || !mode) return;
-    if (mode !== "POOP" && !armed) {
-      setArmed(true);
-      sfx("select");
-      return;
-    }
-    const r =
-      mode === "POOP"
-        ? await net.run(E.poop, { target: selected })
-        : await command({ type: mode, target: selected, round: view.round });
-    if (r) {
-      sfx("submit");
-      if (mode === "POOP") setCooldown(Date.now() + 2000);
-      choose(null);
-    }
-  }
-  const disabled = net.busy || !net.connected,
-    secs = Math.max(
-      0,
-      Math.ceil((180000 - (now - (snap?.discussionAt || now))) / 1000),
-    ),
-    cooldownSecs = Math.max(0, Math.ceil((cooldown - now) / 1000));
-  const timerColor = secs <= 10 ? "red" : secs <= 60 ? "yellow" : "green",
-    tickText = secs
-      ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
-      : "自由聊";
-  const primary = mode
-    ? selected
-      ? armed
-        ? `再点确认 · ${mode === "GUESS" ? "指认" : mode === "CHALLENGE" ? "质疑" : "扔向"}${label(selected)}`
-        : `${mode === "GUESS" ? "指认" : mode === "CHALLENGE" ? "质疑" : "扔向"} ${label(selected)}`
-      : "先选一个头像"
-    : revealed
-      ? frame.done
-        ? view!.round === view!.totalRounds
-          ? "查看最终排名"
-          : "下一轮，接着掰"
-        : "揭晓中… 随时可跳过"
-      : over
-        ? host
-          ? "再来一局"
-          : "等房主再开一局"
-        : !view
-          ? "开始游戏"
-          : isGuesser
-            ? "🎯 指认真正的老实人"
-            : `💩 扔粑粑 · ${cooldownSecs ? cooldownSecs + "s" : "∞"}`;
-  async function primaryAction() {
-    if (mode) return commit();
-    if (revealed) {
-      if (host && frame.done)
-        await command({ type: "NEXT", round: view!.round });
-      return;
-    }
-    if (over) {
-      if (host) await command({ type: "REMATCH" });
-      return;
-    }
-    if (!view) {
-      await command({ type: "START" });
-      return;
-    }
-    choose(isGuesser ? "GUESS" : "POOP");
-  }
-  const setting = (
-    key: string,
-    value: boolean,
-    setter: (v: boolean) => void,
-  ) => {
-    setter(value);
-    safeSet("local", "xb-" + key, value ? "on" : "off");
-  };
-  useEffect(() => {
-    document.querySelector(".xb-world .xb-stage")?.scrollTo({ top: 0 });
-  }, [stage]);
-  useEffect(() => {
-    if (!net.busy) {
-      setSlow(false);
-      return;
-    }
-    const t = setTimeout(() => setSlow(true), 3000);
-    return () => clearTimeout(t);
-  }, [net.busy]);
-  useEffect(() => {
-    if (
-      view?.phase === "discussion" &&
-      secs <= 3 &&
-      secs > 0 &&
-      claimOnce(`xb-tick:${cueKey}:${secs}`)
-    )
-      sfx("tick");
-    if (
-      view?.phase === "discussion" &&
-      secs === 0 &&
-      claimOnce("xb-clock-end:" + cueKey)
-    ) {
-      document.querySelector(".xb-world")?.classList.add("xb-time-up");
-      const t = setTimeout(
-        () =>
-          document.querySelector(".xb-world")?.classList.remove("xb-time-up"),
-        600,
-      );
-      return () => clearTimeout(t);
-    }
-  }, [secs, view?.phase]);
-  const priorVisible = useRef(0);
-  useEffect(() => {
-    if (!revealed) {
-      priorVisible.current = 0;
-      return;
-    }
-    let cancel: undefined | (() => void);
-    if (
-      frame.visible > priorVisible.current &&
-      !skipped &&
-      animate &&
-      active &&
-      claimOnce(`xb-flip:${cueKey}:${frame.visible}`)
-    )
-      cancel = revealSound(
-        feedbackPrefs.current,
-        view?.players[frame.visible - 1]?.role,
-        document.querySelector(
-          `[data-testid="xb-reveal-card-${frame.visible - 1}"] .xb-idcard-inner`,
-        ),
-      );
-    priorVisible.current = frame.visible;
-    return cancel;
-  }, [frame.visible, revealed, skipped, animate]);
-  const lastCoin = useRef(-1);
-  useEffect(() => {
-    if (!revealed) {
-      lastCoin.current = -1;
-      return;
-    }
-    if (
-      !animate ||
-      !active ||
-      skipped ||
-      frame.settlementIndex < 0 ||
-      frame.settlementIndex <= lastCoin.current
-    )
-      return;
-    lastCoin.current = frame.settlementIndex;
-    const step = scoreSteps[frame.settlementIndex];
-    if (!claimOnce(`xb-coins:${cueKey}:${frame.settlementIndex}`)) return;
-    if (!step) return;
-    const timers = view!.players.map((p, i) => {
-      const delta = step.delta[p.id] ?? 0;
-      const t = setTimeout(() => {
-        const a = document
-            .querySelector(`[data-testid="xb-reveal-card-${i}"]`)
-            ?.getBoundingClientRect(),
-          b = document
-            .getElementById("xb-avatar-" + p.id)
-            ?.getBoundingClientRect();
-        if (a && b && delta)
-          setPointFlights((old) =>
-            [
-              ...old,
-              {
-                id: ++seq.current,
-                target: p.id,
-                delta,
-                x: a.x + a.width / 2,
-                y: a.y + a.height / 2,
-                dx: b.x - a.x + (b.width - a.width) / 2,
-                dy: b.y - a.y + (b.height - a.height) / 2,
-              },
-            ].slice(-10),
-          );
-        hitTimers.current.delete(t);
-      }, 0);
-      hitTimers.current.add(t);
-      return t;
-    });
-    return () =>
-      timers.forEach((t) => {
-        clearTimeout(t);
-        hitTimers.current.delete(t);
-      });
-  }, [revealed, frame.settlementIndex, animate, skipped]);
-  useEffect(() => {
-    if (skipped) {
-      setPointFlights([]);
-      hitTimers.current.forEach(clearTimeout);
-      hitTimers.current.clear();
-    }
-  }, [skipped]);
-  const endHold = () => {
-    if (holdTimer.current) clearTimeout(holdTimer.current);
-    holdTimer.current = null;
-    setHolding(false);
-  };
-  useEffect(
-    () => () => {
-      if (holdTimer.current) clearTimeout(holdTimer.current);
-    },
-    [],
-  );
-  useEffect(() => {
-    const w = window as any;
-    w.render_game_to_text = () =>
-      JSON.stringify({
-        game: "xb",
-        stage,
-        round: view?.round,
-        question: view?.question,
-        myRole,
-        explainer: view?.explainer,
-        speaker: view?.speaker,
-        answer: view?.answer,
-        players: snap?.players.map((p) => ({ id: p.id, name: p.name })),
-        selected,
-        waiting,
-        coordinates: "viewport origin top-left; x right, y down",
-      });
-    return () => {
-      delete w.render_game_to_text;
-    };
-  }, [stage, view, snap, selected, waiting, myRole]);
+    const w = window as unknown as { render_game_to_text?: () => string };
+    w.render_game_to_text = () => JSON.stringify({ game: "xb", stage, round: view?.round, question: view?.question, myRole, explainer: view?.explainer, speaker: view?.speaker, players: snap?.players.map((p) => ({ id: p.id, name: p.name })), selected });
+    return () => { delete w.render_game_to_text; };
+  }, [stage, view, snap, selected, myRole]);
+
   const dissolve = useRoomDissolve(net.socket, "xb", code, "xb-token:" + code);
-  if (dissolve.closed) return <main className="xb-world"><p role="status">房间已解散</p><a href="/">返回大厅</a></main>;
-  return (
-    <>{net.socket && <SeatReclaimDialog socket={net.socket} game="xb" code={code} />}
-    <main
-      className={`xb-world ${!active ? "xb-suspended" : ""} ${animate ? "" : "xb-power-save"} ${net.error ? "xb-rejected" : ""} ${revealed && animate && !skipped && view?.players[frame.visible - 1]?.role === "truth" ? "xb-truth-impact" : ""}`}
-      data-stage={stage}
-      data-hide-seats={
-        !!intro ||
-        over ||
-        (revealed && frame.done) ||
-        panel === "role" ||
-        panel === "recap"
-      }
-      onPointerDownCapture={(e) => {
-        const b = (e.target as HTMLElement).closest<HTMLButtonElement>(
-          "button,input,select,summary,a",
-        );
-        if (!b) return;
-        sfx("tap");
-        if (b.disabled) {
-          if (animate)
-            b.animate(
-              [
-                { transform: "translateX(0)" },
-                { transform: "translateX(-6px)" },
-                { transform: "translateX(6px)" },
-                { transform: "translateX(-6px)" },
-                { transform: "translateX(6px)" },
-                { transform: "translateX(0)" },
-              ],
-              { duration: 360, easing: "ease-out" },
-            );
-          const id = b.dataset.testid ?? "";
-          setNotice(
-            !net.connected
-              ? "正在重连，请稍等"
-              : net.busy
-                ? "操作已发送，正在等服务器确认"
-                : id === "xb-challenge"
-                  ? "本轮质疑已经使用，不能再来一次"
-                  : id.startsWith("xb-seat")
-                    ? mode === "POOP"
-                      ? "不能扔自己，请选其他朋友"
-                      : !mode
-                        ? "先在底部选择指认、质疑或扔粑粑"
-                        : `${ROLES.guesser}不能指认自己`
-                    : id === "xb-speak"
-                      ? "本轮已被禁止发言，仍然可以扔粑粑"
-                      : !view
-                        ? "仅房主可以开局，且需要至少3人"
-                        : !host && revealed
-                          ? "正在等待房主继续"
-                          : cooldownSecs
-                            ? `再等${cooldownSecs}秒就能扔了`
-                            : "当前阶段暂时不能操作",
-          );
-        }
-      }}
-      onPointerUpCapture={(e) => {
-        const b = (e.target as HTMLElement).closest("button:not(:disabled)");
-        if (b && animate)
-          b.animate(
-            [
-              { transform: "scale(.94)" },
-              { transform: "scale(1.02)" },
-              { transform: "scale(1)" },
-            ],
-            { duration: 180, easing: "ease-out" },
-          );
-      }}
-      onPointerMove={(e) => {
-        if (dragRef.current) {
-          const next = { ...dragRef.current, tx: e.clientX, ty: e.clientY };
-          dragRef.current = next;
-          setDrag(next);
-        }
-      }}
-      onPointerUp={async (e) => {
-        const d = dragRef.current;
-        if (!d) return;
-        dragRef.current = null;
-        setDrag(null);
-        if (Math.hypot(d.tx - d.x, d.ty - d.y) < 12) return;
-        dragFired.current = true;
-        setTimeout(() => {
-          dragFired.current = false;
-        }, 0);
-        const b = document
-          .elementFromPoint(e.clientX, e.clientY)
-          ?.closest<HTMLElement>("[id^='xb-avatar-']");
-        const target = b?.id.replace("xb-avatar-", "");
-        if (target && target !== me && cooldownSecs === 0) {
-          if (await net.run(E.poop, { target })) setCooldown(Date.now() + 2000);
-        } else setNotice("拖到其他朋友头像上再松手，不能扔自己。");
-      }}
-      onPointerCancel={() => {
-        dragRef.current = null;
-        setDrag(null);
-        endHold();
-      }}
-    >
-      <StudioScene powerSave={!animate} />
-      <header className="xb-topbar">
-        <a href="/" aria-label="返回桌游合集">
-          <Loudmouth small />
-        </a>
-        <div>
-          <strong>{code ? "FM · " + code : "瞎掰王"}</strong>
-          <span>
-            <OnAir phase={stage} />{" "}
-            {view ? `第 ${view.round}/${view.totalRounds} 轮` : "深夜胡扯电台"}
-          </span>
+  if (dissolve.closed) return <main className="xb-world"><div className="xb-landing"><h1>房间已解散</h1><a className="xb-btn is-hot" href="/">返回大厅</a></div></main>;
+  const save = (key: string, value: boolean, set: (v: boolean) => void) => { set(value); safeSet("local", "xb-" + key, value ? "on" : "off"); };
+  const toggle = (key: string, text: string, value: boolean, set: (v: boolean) => void, lock = false, testid?: string) => (
+    <label className="xb-toggle"><span>{text}{lock && <small>跟随系统的「减少动态效果」</small>}</span><input type="checkbox" role="switch" data-testid={testid} checked={value} disabled={lock} onChange={(e) => save(key, e.target.checked, set)} /></label>
+  );
+  const btn = (testid: string, icon: string, text: React.ReactNode, onClick: () => void, cls = "", off = false) => <button type="button" className={"xb-btn " + cls} data-testid={testid} disabled={disabled || off} onClick={onClick}><Icon name={icon} />{text}</button>;
+
+  /** 现在是什么情况、我该做什么 */
+  const status = !view ? (host ? (snap && snap.players.length < XB_RULES.minPlayers ? `还差 ${XB_RULES.minPlayers - snap.players.length} 人就能开始` : "人齐了，可以开始") : `等房主 ${label(snap?.host)} 开始`)
+    : eyes ? "大家同时翻词卡，看完身份等开麦"
+    : live ? (show.verdict ? "算分中" : show.warmup ? `${label(view.guesser)}指认了${label(last!.selected)}` : `${label(order[show.focus])}是……`)
+    : revealed ? (canCrown ? "点一个人，把「最离谱瞎掰」的皇冠送给他" : host ? "都看完了就开下一轮" : `等 ${label(snap?.host)} 开下一轮`)
+    : over ? "" 
+    : mode === "GUESS" ? (selected ? `指认${label(selected)}是${ROLES.truth}？定了不能改` : `谁是${ROLES.truth}？点他的头像`)
+    : mode === "CHALLENGE" ? (selected ? `对${label(selected)}喊？喊错${ROLES.truth}扣 ${XB_RULES.challengeTruthPenalty} 分` : "觉得谁在瞎掰？点他的头像")
+    : mode === "POOP" ? "扔谁？点他的头像"
+    : isGuesser && selected ? `想对${label(selected)}做什么？`
+    : view.explainer ? (myTalk ? "轮到你讲，说完点「我讲完了」" : `轮到${label(view.explainer)}讲${isGuesser ? "，听完点「下一位」" : ""}`)
+    : isGuesser ? "都讲完了。点头像追问，或者直接指认" : `都讲完了，等${label(view.guesser)}追问和指认`;
+  const requests = snap?.wordRequests ?? [];
+
+  const board = !snap ? null : !view ? (
+    <div className="xb-lobby">
+      <div className="xb-lobby-main">
+        <h1>{snap.players.length < XB_RULES.minPlayers ? "等朋友进来" : "人齐了，准备开播"}</h1>
+        <p>{snap.players.length} / {XB_RULES.maxPlayers} 人。点别人的头像可以换座位，按座位顺序轮流讲。</p>
+        {!credentials.code && <button type="button" className="xb-btn" data-testid="xb-invite" onClick={async () => { try { await navigator.clipboard.writeText(location.href); setNotice("邀请链接复制好了"); } catch { net.setError("暂时无法复制，请复制浏览器中的房间链接"); } }}><Icon name="link" />复制邀请链接</button>}
+        {host && <HostKickList players={snap.players} me={me} onKick={(id) => void command({ type: "KICK", playerId: id })} />}
+      </div>
+      <div className="xb-options">
+        <div className="xb-seg" role="radiogroup" aria-label="本局圈数" data-testid="xb-cycles" data-value={snap.cycles ?? XB_RULES.defaultCycles}><b>想想</b>
+          {XB_RULES.cycleOptions.map((c) => <button type="button" key={c} role="radio" data-testid={"xb-cycles-" + c} aria-checked={(snap.cycles ?? XB_RULES.defaultCycles) === c} disabled={!host || disabled} onClick={() => command({ type: "SET_CYCLES", cycles: c as Cycles })}>每人当 {c} 次</button>)}
         </div>
-        {view?.phase === "discussion" && (
-          <div
-            className={
-              "xb-clock " +
-              timerColor +
-              (secs > 0 && secs <= 3 ? " xb-clock-final" : "") +
-              (secs > 0 && secs <= 10 ? " xb-clock-urgent" : "")
-            }
-            role="timer"
-            aria-label={`讨论参考计时 ${tickText}，不会自动结束`}
-            style={
-              { "--progress": `${(secs / 180) * 100}%` } as React.CSSProperties
-            }
-          >
-            <span>{tickText}</span>
+        <div className="xb-seg" role="radiogroup" aria-label="每人发言计时" data-testid="xb-speech-setting"><b>发言</b>
+          {([0, 30, 60] as const).map((s) => <button type="button" key={s} role="radio" aria-checked={(snap.speechSeconds ?? 0) === s} disabled={!host || disabled} onClick={() => command({ type: "SET_SPEECH", seconds: s })}>{s ? `${s} 秒` : "不限时"}</button>)}
+        </div>
+        <details className="xb-topics" data-testid="xb-topic-picker">
+          <summary><b>题目</b><span>{snap.topicThemes?.length ? snap.topicThemes.join("、") : "全部随机"}</span><small>剩 {snap.topicRemaining ?? 0} 题</small></summary>
+          <div>
+            <button type="button" aria-pressed={!snap.topicThemes?.length} disabled={!host || disabled} onClick={() => command({ type: "SET_TOPICS", themes: [] })}>全部随机</button>
+            {TOPIC_THEMES.map((t) => { const on = snap.topicThemes?.includes(t) ?? false; return <button type="button" key={t} aria-pressed={on} disabled={!host || disabled} onClick={() => command({ type: "SET_TOPICS", themes: on ? snap.topicThemes!.filter((x) => x !== t) : [...(snap.topicThemes ?? []), t] })}>{t}</button>; })}
           </div>
-        )}
-        <button
-          className="xb-menu-button"
-          aria-label="菜单"
-          data-testid="xb-menu"
-          onClick={() => setPanel("menu")}
-        >
-          ☰
+        </details>
+        {!host && <small>只有房主能改设置</small>}
+      </div>
+    </div>
+  ) : revealed ? (
+    <div className="xb-result" data-testid="xb-reveal" data-visible={show.visible} data-scores={show.scores} data-done={show.done} data-settlement={show.settlementIndex}>
+      {show.verdict ? <>
+        <p className="xb-word-meta"><span>{last!.selected === last!.truth ? "找对了" : "上当了"}</span><span>第 {view.round} 轮</span></p>
+        <h1>{view.question}</h1>
+        <p className="xb-answer">{view.answer}<a href={view.source} target="_blank" rel="noreferrer">查出处</a></p>
+        <ol className="xb-settlement" data-testid="xb-settlement">
+          {show.settlementIndex >= 0 && steps.slice(0, last!.challenged ? 2 : 1).slice(0, show.settlementIndex + 1).map((s) => <li key={s.kind} data-testid={"xb-settlement-" + s.kind}><b>{s.kind === "guess" ? "指认" : "放屁"}</b>{view.players.filter((p) => s.delta[p.id]).map((p) => <span key={p.id} className={s.delta[p.id] < 0 ? "xb-negative" : ""}>{p.name} {s.delta[p.id] > 0 ? "+" : "−"}{Math.abs(s.delta[p.id])}</span>)}</li>)}
+        </ol>
+      </> : <>
+        <p className="xb-word-meta"><span>{view.question}</span></p>
+        <h1 key={show.focus} className={"xb-suspense " + (show.warmup ? "" : "is-name")}>{show.warmup ? "谁在说真话？" : label(order[show.focus])}</h1>
+        <p>{show.warmup ? `${label(view.guesser)}指认了${label(last!.selected)}` : show.visible > show.focus ? (order[show.focus] === last!.truth ? "说的是真的！" : "一直在瞎掰！") : show.focus === order.length - 1 ? "最后一张……" : "是真话，还是瞎掰？"}</p>
+      </>}
+    </div>
+  ) : (
+    <WordCard view={view} role={myRole} eyes={eyes} left={eyesLeft} onFlip={() => sfx("flip")}>
+      {!eyes && !view.muted && !requests.includes(me!) && <button type="button" className="xb-link" data-testid="xb-request-word" disabled={disabled} onClick={() => command({ type: "REQUEST_WORD", round: view.round })}>我认识这个词</button>}
+      {!eyes && requests.includes(me!) && <span className="xb-link">已申请换词</span>}
+    </WordCard>
+  );
+
+  const confirmId = mode === "GUESS" ? "xb-guess-confirm" : "xb-challenge-confirm";
+  const actions = !view ? <button type="button" className="xb-btn is-hot is-big" data-testid="xb-start" disabled={disabled || !host || snap!.players.length < XB_RULES.minPlayers} onClick={() => command({ type: "START" })}><Icon name="mic" />{host ? "开始游戏" : "等房主开始"}</button>
+    : eyes ? null
+    : live ? btn("xb-skip", "next", "跳过，直接看结果", () => { safeSet("session", "xb-reveal-done:" + cueKey, "1"); setSkipped(true); sfx("flip"); }, "is-big")
+    : revealed ? <><button type="button" className="xb-btn is-hot is-big" data-testid="xb-next" disabled={disabled || !host} onClick={() => command({ type: "NEXT", round: view.round })}>{host ? (view.round === view.totalRounds ? "看最终排名" : "下一轮") : "等房主继续"}</button>{btn("xb-recap", "swap", "回放", () => setPanel("recap"))}</>
+    : over ? <><button type="button" className="xb-btn is-hot is-big" data-testid="xb-rematch" disabled={disabled || !host} onClick={() => command({ type: "REMATCH" })}>{host ? "再来一局" : "等房主再开一局"}</button>{btn("xb-recap", "swap", "回放", () => setPanel("recap"))}</>
+    : mode === "GUESS" || mode === "CHALLENGE" ? <>
+        <button type="button" className={`xb-btn is-hot is-big is-hold ${holding ? "is-holding" : ""}`} data-testid={confirmId} disabled={disabled || !selected}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); holdFired.current = false; setHolding(true); hold.current = setTimeout(() => { holdFired.current = true; setHolding(false); void commit(); }, 500); }}
+          onPointerUp={endHold} onPointerCancel={endHold}
+          onClick={() => { if (holdFired.current) { holdFired.current = false; return; } if (armed) void commit(); else { setArmed(true); sfx("pick"); } }}>
+          <Icon name={mode === "GUESS" ? "aim" : "horn"} />{!selected ? "先点一个头像" : armed ? `再点确认${mode === "GUESS" ? "指认" : "开喊"}` : mode === "GUESS" ? `指认 ${label(selected)}` : `对 ${label(selected)} 喊`}
         </button>
-      </header>
-      {!net.connected && (
-        <div className="xb-offline" role="status" data-testid="xb-offline">
-          重连中… 你的输入留着呢。
-        </div>
-      )}
-      <section className="xb-stage" aria-label="当前游戏舞台">
-        {net.error && (
-          <p className="xb-error" role="alert">
-            {net.error}
-          </p>
-        )}
+        {btn("xb-cancel", "swap", "取消", () => choose(null))}
+      </>
+    : mode === "POOP" ? <><p className="xb-hint">点谁扔谁</p>{btn("xb-cancel", "swap", "取消", () => choose(null))}</>
+    : isGuesser && selected ? <>
+        {btn("xb-act-call", "ask", "请他再说说", () => { void command({ type: "CALL", target: selected, round: view.round }); setSelected(""); }, "", view.muted === selected)}
+        {btn("xb-act-guess", "aim", "指认他", () => { setMode("GUESS"); setArmed(true); sfx("pick"); }, "is-hot")}
+        {!view.muted && btn("xb-act-challenge", "horn", "你在放屁！", () => { setMode("CHALLENGE"); setArmed(true); sfx("pick"); })}
+        {btn("xb-act-poop", "next", "扔粑粑", () => { void toss(selected); setSelected(""); }, "", cooling > 0)}
+      </>
+    : isGuesser ? <>
+        {view.explainer && btn("xb-explain-next", "next", "下一位", () => command({ type: "EXPLAIN_NEXT", round: view.round }), "is-hot is-big")}
+        {btn("xb-primary", "aim", view.explainer ? "指认" : `指认${ROLES.truth}`, () => { choose("GUESS"); sfx("pick"); }, view.explainer ? "" : "is-hot is-big")}
+        {btn("xb-challenge", "horn", view.muted ? "喊过了" : "你在放屁！", () => { choose("CHALLENGE"); sfx("pick"); }, "", !!view.muted)}
+        {poopButton("xb-poop")}
+      </>
+    : <>
+        {myTalk && btn("xb-explain-next", "next", "我讲完了", () => command({ type: "EXPLAIN_NEXT", round: view.round }), "is-hot is-big")}
+        {!view.explainer && view.muted !== me && btn("xb-speak", "mic", view.speaker === me ? "说完了" : "我要说话", () => command({ type: "SPEAK", target: view.speaker === me ? null : me!, round: view.round }), view.speaker === me ? "is-hot" : "")}
+        {poopButton("xb-primary", !myTalk)}
+      </>;
+  const mine = me ? stuck[me] ?? 0 : 0;
+
+  return (
+    <>
+      {net.socket && <SeatReclaimDialog socket={net.socket} game="xb" code={code} />}
+      <main ref={root} className={"xb-world " + (still ? "xb-power-save" : "")} data-stage={stage} data-party={!!credentials.code} data-fast={warm} data-tall-gap={!!snap && snap.players.length <= 7}
+        onPointerDownCapture={(e) => {
+          const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button"); if (!b) return;
+          if (!b.disabled) { if (!b.classList.contains("xb-seat")) sfx("tap"); return; }
+          sfx("no");
+          setNotice(!net.connected ? "正在重连，稍等" : net.busy ? "正在等服务器确认" : b.dataset.testid === "xb-challenge" ? "这轮已经喊过了" : b.classList.contains("xb-seat") ? (!view ? "这就是你的座位" : eyes ? "还在闭眼" : revealed ? "现在点不了" : mode === "POOP" || !isGuesser ? "不能扔自己，留点面子" : `不能选${ROLES.guesser}自己`) : cooling ? `歇一下，再等 ${cooling} 秒` : !host && (!view || revealed || over) ? "等房主操作" : "现在点不了");
+        }}>
+        <StudioScene air={airState} />
+        <header className="xb-topbar">
+          <a href="/" aria-label="返回桌游合集" className="xb-home"><Icon name="mic" /></a>
+          <strong>{code || "瞎掰王"}</strong>
+          <span className="xb-on-air" data-air={airState} data-testid="xb-on-air">{airText[airState]}</span>
+          {view && !over && <span className="xb-round">{view.round}/{view.totalRounds}<span className="xb-wide"> 轮</span></span>}
+          <i className="xb-gap" />
+          {talking && !eyes && <span className="xb-clock" role="timer" data-late={secs <= 30} aria-label={`参考计时 ${secs} 秒，不会自动结束`} style={{ "--p": secs / 180 } as React.CSSProperties}>{secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "自由聊"}</span>}
+          <button type="button" className="xb-btn is-menu" data-testid="xb-menu" onClick={() => setPanel("menu")}><Icon name="menu" />菜单</button>
+        </header>
+        {!net.connected && <div className="xb-offline" role="status" data-testid="xb-offline">正在重连，已填的内容不会丢</div>}
         {!code ? (
           <div className="xb-landing">
-            <span className="xb-kicker">ON AIR · 朋友局专属频道</span>
-            <Loudmouth />
-            <h1>
-              瞎掰王<span>深夜胡扯电台</span>
-            </h1>
-            <button
-              className="xb-primary"
-              data-testid="xb-create"
-              disabled={disabled}
-              onClick={async () => {
-                const r = await net.run(E.create, {});
-                if (r?.code) location.href = "/?game=xb&room=" + r.code;
-              }}
-            >
-              开个频道，叫朋友来
-            </button>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (/^[A-Z0-9]{6}$/.test(roomInput))
-                  location.href = "/?game=xb&room=" + roomInput;
-              }}
-            >
-              <label htmlFor="xb-room-input">已有频道？输入房间号</label>
-              <div>
-                <input
-                  id="xb-room-input"
-                  maxLength={6}
-                  placeholder="6 位房间号"
-                  value={roomInput}
-                  onChange={(e) => {
-                    setRoomInput(e.target.value.toUpperCase());
-                    safeSet(
-                      "session",
-                      "xb-room-input",
-                      e.target.value.toUpperCase(),
-                    );
-                  }}
-                />
-                <button disabled={!/^[A-Z0-9]{6}$/.test(roomInput)}>
-                  进去听听
-                </button>
-              </div>
+            <div className="xb-landing-hosts" aria-hidden="true">{[6, 0, 1, 7, 8].map((i) => <HostPortrait key={i} seat={i} />)}</div>
+            <h1>瞎掰王</h1>
+            <p>一个冷门词，只有一个人知道真解释，其他人全靠编。</p>
+            {net.error && <p className="xb-error" role="alert">{net.error}</p>}
+            <button type="button" className="xb-btn is-hot is-big" data-testid="xb-create" disabled={disabled} onClick={async () => { const r = await net.run(E.create, {}); if (r?.code) location.href = "/?game=xb&room=" + r.code; }}>开个房间</button>
+            <form onSubmit={(e) => { e.preventDefault(); if (/^[A-Z0-9]{6}$/.test(roomInput)) location.href = "/?game=xb&room=" + roomInput; }}>
+              <input id="xb-room-input" aria-label="房间号" maxLength={6} placeholder="6 位房间号" value={roomInput} onChange={(e) => { const v = e.target.value.toUpperCase(); setRoomInput(v); safeSet("session", "xb-room-input", v); }} />
+              <button className="xb-btn" disabled={!/^[A-Z0-9]{6}$/.test(roomInput)}>加入</button>
             </form>
-            <small>
-              {XB_RULES.minPlayers}～{XB_RULES.maxPlayers}人 ·
-              语音自己开，胡扯我们管
-            </small>
+            <small>{XB_RULES.minPlayers}–{XB_RULES.maxPlayers} 人，边开语音边玩</small>
           </div>
         ) : !snap ? (
-          <div className="xb-entry">
-            <Loudmouth />
-            <span className="xb-kicker">频道 {code}</span>
-            <h1>
-              报个名字，
-              <br />
-              今晚就叫这个。
-            </h1>
-            <label htmlFor="xb-name">你的昵称</label>
-            <input
-              id="xb-name"
-              autoComplete="nickname"
-              maxLength={16}
-              value={name}
-              placeholder="最多16字，嘴硬不限量"
-              onChange={(e) => {
-                setName(e.target.value);
-                safeSet("local", "xb-name", e.target.value);
-              }}
-            />
-            <button
-              className="xb-primary"
-              data-testid="xb-join"
-              disabled={disabled || !name.trim()}
-              onClick={() => net.run(E.join, { code, name })}
-            >
-              就位，准备开麦
-            </button>
-            <p>刷新不换人。用本设备回来就能接着聊。</p>
-          </div>
-        ) : !view ? (
-          <div className="xb-lobby">
-            <Loudmouth />
-            <span className="xb-kicker">朋友正在调频</span>
-            <h1>
-              {snap.players.length < XB_RULES.minPlayers
-                ? `还差 ${XB_RULES.minPlayers - snap.players.length} 人`
-                : "人齐了，嘴准备好没？"}
-            </h1>
-            <p>
-              已到 {snap.players.length} / {XB_RULES.maxPlayers} 人。
-              {snap.players.length < XB_RULES.minPlayers
-                ? "至少3人才能开场。"
-                : "更多朋友也可以加入。"}
-            </p>
-            <button
-              data-testid="xb-invite"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(location.href);
-                  setNotice("邀请链接复制好了，快去摇人。");
-                } catch {
-                  net.setError("暂时无法复制，请复制浏览器中的房间链接");
-                }
-              }}
-            >
-              ↗ 一键复制邀请链接
-            </button>
-            <p className="xb-seat-hint" data-testid="xb-seat-hint">
-              🪑 想换座位？点下面别人的头像，就和他互换。发言按座位顺序轮流，第一个
-              {ROLES.guesser}开局时随机抽。
-            </p>
-            {host && (
-              <HostKickList
-                players={snap.players}
-                me={me}
-                onKick={(id) => void command({ type: "KICK", playerId: id })}
-              />
-            )}
-            <label className="xb-round-setting">
-              本局轮数
-              <select
-                disabled={!host || disabled}
-                aria-label="本局圈数"
-                data-testid="xb-cycles"
-                value={snap.cycles ?? XB_RULES.defaultCycles}
-                onChange={(e) =>
-                  command({
-                    type: "SET_CYCLES",
-                    cycles: Number(e.target.value) as Cycles,
-                  })
-                }
-              >
-                {XB_RULES.cycleOptions.map((cycles) => (
-                  <option key={cycles} value={cycles}>
-                    {cycles}圈 · {snap.players.length * cycles}轮 · 每人任
-                    {cycles}次{ROLES.guesser}
-                  </option>
-                ))}
-              </select>
-              <small>按座位向左依次轮换；仅房主可改。</small>
-            </label>
-            <fieldset
-              className="xb-topic-picker"
-              disabled={!host || disabled}
-              data-testid="xb-topic-picker"
-            >
-              <legend>今晚掰什么 · 可多选</legend>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!snap.topicThemes?.length}
-                  onChange={() => command({ type: "SET_TOPICS", themes: [] })}
-                />
-                全部随机（含原题库）
-              </label>
-              {TOPIC_THEMES.map((t) => (
-                <label key={t}>
-                  <input
-                    type="checkbox"
-                    checked={snap.topicThemes?.includes(t) ?? false}
-                    onChange={(e) =>
-                      command({
-                        type: "SET_TOPICS",
-                        themes: e.target.checked
-                          ? [...(snap.topicThemes ?? []), t]
-                          : (snap.topicThemes ?? []).filter((x) => x !== t),
-                      })
-                    }
-                  />
-                  {t}
-                </label>
-              ))}
-              <small>
-                剩余 {snap.topicRemaining ?? 64} 题 ·
-                本房已出题不重抽；题不足时请增加主题。
-              </small>
-            </fieldset>
-            <label className="xb-speech-setting">
-              每人发言计时
-              <select
-                data-testid="xb-speech-setting"
-                aria-label="每人发言计时"
-                value={snap.speechSeconds ?? 0}
-                disabled={!host || disabled}
-                onChange={(e) =>
-                  command({
-                    type: "SET_SPEECH",
-                    seconds: Number(e.target.value) as 0 | 30 | 60,
-                  })
-                }
-              >
-                <option value={0}>不限 · 自由聊</option>
-                <option value={30}>30秒 · 只提醒</option>
-                <option value={60}>60秒 · 只提醒</option>
-              </select>
-              <small>本轮累计每人发言时间，到时不禁言、不扣分。</small>
-            </label>
-            <p className="xb-wait">{waiting}</p>
-          </div>
-        ) : stage === "rotation" ? (
-          <div className="xb-rotation" data-testid="xb-rotation">
-            <span className="xb-kicker">话筒换人啦</span>
-            <Loudmouth />
-            <h1>下一位：{label(view.guesser)}</h1>
-            <p>轮到你了，接住这场胡扯。</p>
-          </div>
-        ) : stage === "deal" ? (
-          <div className={"xb-role-deal " + myRole} data-testid="xb-role-deal">
-            <span className="xb-kicker">仅你可见 · 看完收好</span>
-            <div className="xb-role-emblem">
-              {myRole === "guesser" ? "🎙" : myRole === "truth" ? "✓" : "〰"}
-            </div>
-            <h1>{ROLES[myRole]}</h1>
-            <p>{JOBS[myRole]}</p>
-            {myRole === "truth" && (
-              <div className="xb-private">
-                <h2>你的真实答案</h2>
-                <p>{view.answer}</p>
-              </div>
-            )}
-            <button onClick={() => setIntro(null)}>记住了，收好身份</button>
-          </div>
-        ) : revealed ? (
-          <div
-            className={
-              "xb-reveal " +
-              (frame.scores ? "xb-scoring" : "") +
-              (skipped ? " xb-reveal-skipped" : "")
-            }
-            data-testid="xb-reveal"
-            data-visible={frame.visible}
-            data-scores={frame.scores}
-            data-done={frame.done}
-            data-settlement={frame.settlementIndex}
-          >
-            <span className="xb-kicker">真相时间 · 谁的嘴最硬</span>
-            <h1>
-              {frame.scores ? "分数到账，脸红了吗？" : "麦关一下，身份翻出来。"}
-            </h1>
-            <div className="xb-reveal-grid">
-              {view.players.map((p, i) => {
-                const open = i < frame.visible,
-                  delta = last?.delta[p.id] ?? 0;
-                return (
-                  <article
-                    className={`xb-idcard ${open ? "is-open" : ""} ${open ? p.role : ""} ${skipped ? "xb-skip-final" : ""}`}
-                    key={p.id}
-                    data-testid={"xb-reveal-card-" + i}
-                  >
-                    {open && animate && !skipped && p.role !== "guesser" && (
-                      <span
-                        className={"xb-role-burst " + p.role}
-                        aria-hidden="true"
-                      >
-                        {Array.from({ length: 6 }, (_, k) => (
-                          <i
-                            key={k}
-                            style={{ "--n": k } as React.CSSProperties}
-                          >
-                            ✦
-                          </i>
-                        ))}
-                      </span>
-                    )}
-                    <div className="xb-idcard-inner">
-                      <div className="xb-id-back">
-                        <Loudmouth small />
-                        <span>嘴还挺硬</span>
-                      </div>
-                      <div className="xb-id-front">
-                        <span>
-                          <HostPortrait seat={i} />
-                        </span>
-                        <b>
-                          {p.name.replace(/^[一二三四五六七八九十\d]+号/, "") ||
-                            p.name}
-                        </b>
-                        <strong>{ROLES[p.role ?? ""]}</strong>
-                        {open && (
-                          <em>
-                            {p.role === "truth"
-                              ? "✓ 真的！"
-                              : p.role === "bluffer"
-                                ? "〰 瞎掰！"
-                                : `🎙 ${ROLES.guesser}`}
-                          </em>
-                        )}
-                        {last?.selected === p.id && <small>✅ 已投</small>}
-                      </div>
-                    </div>
-                    {frame.scores && (
-                      <span
-                        className={
-                          "xb-score-pop " + (delta < 0 ? "negative" : "")
-                        }
-                      >
-                        {delta > 0 ? "+" : ""}
-                        {delta}
-                      </span>
-                    )}
-                    {frame.scores &&
-                      p.id === view.guesser &&
-                      last?.selected !== last?.truth && (
-                        <span className="xb-fooled">❔</span>
-                      )}
-                  </article>
-                );
-              })}
-            </div>
-            {frame.settlementIndex >= 0 && (
-              <ol className="xb-settlement" data-testid="xb-settlement">
-                {scoreSteps
-                  .slice(0, frame.settlementIndex + 1)
-                  .map((step, index) => (
-                    <li
-                      key={step.kind}
-                      data-testid={`xb-settlement-${step.kind}`}
-                      className={
-                        index === frame.settlementIndex ? "is-current" : ""
-                      }
-                    >
-                      <b>{step.label}</b>
-                      <div>
-                        {view.players
-                          .filter((p) => step.delta[p.id] !== 0)
-                          .map((p) => (
-                            <span
-                              key={p.id}
-                              className={
-                                (step.delta[p.id] ?? 0) < 0 ? "xb-negative" : ""
-                              }
-                            >
-                              {p.name} {(step.delta[p.id] ?? 0) > 0 ? "+" : ""}
-                              {step.delta[p.id]}
-                            </span>
-                          ))}
-                        {Object.values(step.delta).every((d) => d === 0) && (
-                          <span>无人加减分</span>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-              </ol>
-            )}
-            {frame.scores && (
-              <>
-                <div className="xb-answer">
-                  <b>真解释在这儿</b>
-                  <p>{view.answer}</p>
-                  <a href={view.source} target="_blank" rel="noreferrer">
-                    核对事实来源 ↗
-                  </a>
-                </div>
-                <div
-                  className="xb-rank-shuffle"
-                  style={{ height: view.players.length * 46 }}
-                  aria-label="本轮名次变化"
-                >
-                  {view.players.map((p, i) => {
-                    const before = ranking(view, true).findIndex(
-                        (x) => x.id === p.id,
-                      ),
-                      after = ranking(view).findIndex((x) => x.id === p.id);
-                    return (
-                      <div
-                        key={p.id}
-                        style={
-                          {
-                            "--before": `${before * 46}px`,
-                            "--after": `${after * 46}px`,
-                          } as React.CSSProperties
-                        }
-                      >
-                        <span>
-                          <HostPortrait seat={i} /> {p.name}
-                        </span>
-                        <strong className={p.score < 0 ? "xb-negative" : ""}>
-                          {p.score < 0 ? "💸 " : ""}
-                          {p.score}分
-                        </strong>
-                        <i
-                          style={{
-                            width: `${Math.max(4, ((p.score - Math.min(...view.players.map((x) => x.score))) / (Math.max(...view.players.map((x) => x.score)) - Math.min(...view.players.map((x) => x.score)) + 1)) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-                {frame.done && (
-                  <TruthRecap snap={snap} command={command} busy={disabled} />
-                )}
-              </>
-            )}
+          <div className="xb-landing">
+            <div className="xb-landing-hosts" aria-hidden="true">{[3, 5, 9].map((i) => <HostPortrait key={i} seat={i} />)}</div>
+            <h1>你叫什么？</h1>
+            {net.error && <p className="xb-error" role="alert">{net.error}</p>}
+            <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) void net.run(E.join, { code, name }); }}>
+              <input id="xb-name" aria-label="你的昵称" autoComplete="nickname" maxLength={16} value={name} placeholder="最多 16 个字" onChange={(e) => { setName(e.target.value); safeSet("local", "xb-name", e.target.value); }} />
+              <button className="xb-btn is-hot" data-testid="xb-join" disabled={disabled || !name.trim()}>进房间</button>
+            </form>
+            <small>刷新或掉线后，用这台设备回来还是你</small>
           </div>
         ) : over ? (
           <div className="xb-finale" data-testid="xb-finale">
-            <span className="xb-kicker">今晚收工 · 明天继续嘴硬</span>
-            <h1>
-              本场瞎掰王，
-              <br />
-              请上台。
-            </h1>
-            <p data-testid="xb-winners">
-              {view.winners.map((id) => label(id)).join("、")}
-              {view.winners.length > 1 ? " · 共同获胜！" : " · 获胜！"}
-            </p>
+            <p className="xb-finale-kicker">今晚的瞎掰王</p>
+            <h1 data-testid="xb-winners">{view!.winners.length > 1 ? `${view!.winners.length} 人并列第一` : label(view!.winners[0])}</h1>
             <div className="xb-podium">
-              {[1, 0, 2].map((rank) => {
-                const group = view.standings.filter((p) => p.rank === rank + 1);
-                return group.length ? (
-                  <div
-                    key={rank}
-                    className={"place-" + rank}
-                    data-testid={`xb-podium-level-${rank + 1}`}
-                  >
-                    <div className="xb-podium-occupants">
-                      {group.map((person) => {
-                        const p = ranking(view).find(
-                          (p) => p.id === person.id,
-                        )!;
-                        return (
-                          <div
-                            className="xb-podium-player"
-                            key={p.id}
-                            data-rank={person.rank}
-                          >
-                            <span>
-                              <HostPortrait seat={p.seat} />
-                            </span>
-                            <b title={p.name}>{p.name}</b>
-                            <strong
-                              className={p.score < 0 ? "xb-negative" : ""}
-                            >
-                              {p.score < 0 ? "💸 " : ""}
-                              {p.score}分
-                            </strong>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <i>{rank === 0 ? "👑" : rank + 1}</i>
-                  </div>
-                ) : null;
-              })}
+              {[2, 1, 3].map((rank) => { const group = view!.standings.filter((p) => p.rank === rank); return group.length ? (
+                <div key={rank} className={"place-" + rank} data-n={group.length} data-testid={"xb-podium-level-" + rank}>
+                  <div className="xb-podium-hosts">{group.map((g) => { const p = ranking(view!).find((x) => x.id === g.id)!; return <span key={g.id} data-rank={g.rank}><HostPortrait seat={p.seat} /><b>{p.name}</b><strong className={p.score < 0 ? "xb-negative" : ""}>{p.score} 分</strong></span>; })}</div>
+                  <i>{rank}</i>
+                </div>) : null; })}
             </div>
-            <ol className="xb-final-ranks" aria-label="其他玩家排名">
-              {view.standings
-                .filter((p) => p.rank > 3)
-                .map((person) => (
-                  <li key={person.id}>
-                    <span>第{person.rank}名</span>
-                    <b title={label(person.id)}>{label(person.id)}</b>
-                    <strong className={person.score < 0 ? "xb-negative" : ""}>
-                      {person.score}分
-                    </strong>
-                  </li>
-                ))}
-            </ol>
-            <div className="xb-titles">
-              {titles(view, snap.funHits ?? {}, snap.crownTotals ?? {}).map(
-                (t) => (
-                  <div key={t.title}>
-                    <span>{t.icon}</span>
-                    <p>
-                      <strong>{t.title}</strong>
-                      <b>{t.names}</b>
-                    </p>
-                  </div>
-                ),
-              )}
-            </div>
-            <button
-              className="xb-finale-recap"
-              onClick={() => setPanel("recap")}
-            >
-              每轮回顾
-            </button>
-            <p>称号仅供乐，不另加分。并列玩家共享称号。</p>
-            <TruthRecap snap={snap} command={command} busy={disabled} />
+            {view!.standings.some((p) => p.rank > 3) && <ol className="xb-final-ranks" aria-label="其他玩家排名">{view!.standings.filter((p) => p.rank > 3).map((p) => <li key={p.id}><i>{p.rank}</i><b>{label(p.id)}</b><strong className={p.score < 0 ? "xb-negative" : ""}>{p.score} 分</strong></li>)}</ol>}
+            <ul className="xb-titles">{titles(view!, snap.funHits ?? {}, snap.crownTotals ?? {}).map((t) => <li key={t.title}><small>{t.title}</small><b>{t.names}</b></li>)}</ul>
           </div>
-        ) : (
-          <div className="xb-discussion">
-            <div
-              className={"xb-turn-banner " + (isGuesser ? "your-turn" : "")}
-              role="status"
-              data-testid="xb-turn"
-            >
-              {waiting}
-            </div>
-            <button
-              className={"xb-role-tag " + myRole}
-              data-testid="xb-role"
-              onClick={() => setPanel("role")}
-            >
-              你的身份：{ROLES[myRole]} ↗
-            </button>
-            <article className="xb-paper">
-              <span className="xb-kicker">
-                这是什么？ · {"★".repeat(view.difficulty)} · 本题{" "}
-                {topicPoints(view.difficulty)} 分
-              </span>
-              <h1>{view.question}</h1>
-              <span
-                className="xb-topic-category"
-                data-testid="xb-topic-category"
-              >
-                {(
-                  {
-                    冷门汉字或词语: "词语",
-                    奇怪的动植物: "自然",
-                    世界各地的怪习俗: "习俗",
-                    历史冷知识: "历史",
-                    奇葩发明或专利: "科技",
-                    方言和俗语: "方言",
-                    体育或游戏规则的冷知识: "体育游戏",
-                    身体与心理学小现象: "身心",
-                    职业黑话: "职业",
-                    自然现象与地貌: "自然",
-                    食物的由来: "饮食",
-                  } as Record<string, string>
-                )[view.theme ?? ""] ??
-                  view.theme ??
-                  "冷知识"}
-              </span>
-
-              <p>
-                {mode === "CHALLENGE"
-                  ? "谁的话听着最离谱？点头像质疑。"
-                  : mode === "GUESS"
-                    ? "谁真的知道答案？点头像指认。"
-                    : mode === "POOP"
-                      ? "挑个朋友，送他一份“厚礼”。"
-                      : "开麦说吧。一本正经，也可以胡说八道。"}
-              </p>
-            </article>
-            {view.answer && (
-              <details className="xb-private">
-                <summary>✓ 老实人的答案 · 点击查看</summary>
-                <p>{view.answer}</p>
-              </details>
-            )}
-            <div className="xb-word-tools">
-              <button
-                data-testid="xb-request-word"
-                disabled={
-                  disabled || !!view.muted || snap.wordRequests?.includes(me!)
-                }
-                onClick={() =>
-                  command({ type: "REQUEST_WORD", round: view.round })
-                }
-              >
-                {snap.wordRequests?.includes(me!)
-                  ? "已申请换词 · 等待房主"
-                  : "这个词我认识，申请换词"}
-              </button>
-              {!!snap.wordRequests?.length && (
-                <p role="status">
-                  {snap.wordRequests.map(label).join("、")} 申请换词
-                  {me === snap.host ? "" : " · 等待房主确认"}
-                </p>
-              )}
-              {me === snap.host && !!snap.wordRequests?.length && (
-                <button
-                  data-testid="xb-swap-word"
-                  disabled={disabled || !!view.muted}
-                  onClick={() =>
-                    command({ type: "SWAP_TOPIC", round: view.round })
-                  }
-                >
-                  同意换词 · 重新闭眼9秒
-                </button>
-              )}
-            </div>
-            <div
-              className="xb-explanation-order"
-              data-testid="xb-explanation-order"
-              role="status"
-            >
-              {view.explainer
-                ? `轮到 ${label(view.explainer)} 解释 · 按座位顺序`
-                : "解释完毕 · 自由追问"}
-              {view.explainer && (isGuesser || me === view.explainer) && (
-                <button
-                  data-testid="xb-explain-next"
-                  disabled={disabled}
-                  onClick={() =>
-                    command({ type: "EXPLAIN_NEXT", round: view.round })
-                  }
-                >
-                  解释完了，下一位
-                </button>
-              )}
-            </div>
-            <div className="xb-speaking">
-              {!isGuesser && (
-                <span className="xb-idle-mascot">
-                  <Loudmouth small />
-                </span>
-              )}
-              <span>
-                🎙{" "}
-                {view.speaker
-                  ? `${label(view.speaker)} 正在发言`
-                  : "自由追问 · 大家都解释过了"}
-              </span>
-              <button
-                data-testid="xb-speak"
-                disabled={disabled || view.muted === me}
-                onClick={() =>
-                  command({
-                    type: "SPEAK",
-                    target: view.speaker === me ? null : me!,
-                    round: view.round,
-                  })
-                }
-              >
-                {view.speaker === me ? "收麦标记" : "我在发言"}
-              </button>
-            </div>
-            {view.muted && (
-              <p className="xb-kicker">语音约定 · 本轮禁言仍然有效</p>
-            )}
-            <VoiceAid snap={snap} command={command} busy={disabled} />
-            {isGuesser && <p className="xb-kicker">点玩家头像，邀请他开麦。</p>}
-            {view.muted && (
-              <p className="xb-mute" role="status" data-testid="xb-muted">
-                📢 {label(view.muted)} 本轮禁止发言。仍可被指认、扔粑粑。
-              </p>
-            )}
-            {mode && (
-              <p className="xb-selection-note">
-                {selected
-                  ? `已选 ${label(selected)}${armed ? " · 再点主按钮确认，不能撤销。" : " · 检查目标后再确认。"}`
-                  : "请点下面的头像选择目标。"}
-                {mode === "POOP" ? " 不能扔自己，给自己留点面子。" : ""}
-              </p>
-            )}
+        ) : <>
+          <section className="xb-board" aria-label="当前游戏舞台" role={eyes ? "dialog" : undefined} data-testid={eyes ? "xb-eyes" : undefined}>{board}</section>
+          <Cast seats={seats} empty={!view ? Math.max(0, XB_RULES.minPlayers - snap.players.length) : 0} still={still} onSeat={onSeat} onLayout={placeLight} />
+          <div className="xb-hole" aria-hidden="true" /><div className="xb-cone" aria-hidden="true" />
+        </>}
+        {snap && (
+          <footer className="xb-dock" data-testid="xb-dock">
+            {requests.length > 0 && talking && !eyes && !view!.muted && <div className="xb-swap" role="status"><span>{requests.map(label).join("、")}认识这个词</span>{host ? <button type="button" className="xb-btn" data-testid="xb-swap-word" disabled={disabled} onClick={() => command({ type: "SWAP_TOPIC", round: view!.round })}>换一个词</button> : <span>等房主换词</span>}</div>}
+            {(notice || status || slow) && <p className="xb-status" aria-live="polite" data-testid={talking ? "xb-explanation-order" : "xb-status"} data-notice={!!notice || slow} data-mine={talking && !eyes && (isGuesser || myTalk)}>{slow ? "网络有点慢……" : notice || status}</p>}
+            {talking && !eyes && view!.muted && !mode && <p className="xb-muted-note" data-testid="xb-muted">{view!.muted === me ? "你这轮被禁言了，还能扔粑粑" : `${label(view!.muted)}被禁言，仍然可以指认`}</p>}
+            {actions && <div className="xb-actions">{actions}{now - mine < POOP_MS && <button type="button" className="xb-btn is-shake" data-testid="xb-shake-off" onClick={() => { sfx("shake"); burstAt(me!, { n: 14, colors: MUCK, kind: "blob", speed: 380, size: 7 }, 0.3); setStuck((o) => ({ ...o, [me!]: 0 })); }}>抖掉</button>}</div>}
+          </footer>
+        )}
+        {panel && (
+          <div className="xb-overlay" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
+            <section className="xb-panel" ref={panelRef} role="dialog" aria-modal="true" aria-label={panel === "rules" ? "玩法规则" : panel === "recap" ? "节目回放" : "菜单"}>
+              <button type="button" className="xb-btn xb-close" aria-label="关闭面板" onClick={() => setPanel(null)}>关闭</button>
+              {panel === "rules" ? <Rules /> : panel === "recap" ? <><h2>节目回放</h2><TruthRecap snap={snap!} /></> : <>
+                <h2>菜单</h2>
+                {toggle("sound", "音效", sound, setSoundOn)}
+                <label className="xb-toggle"><span>音量</span><input data-testid="xb-volume" aria-label="音量" type="range" min="0" max="1" step="0.05" value={volume} onChange={(e) => { const v = Number(e.target.value); setVolume(v); safeSet("local", "xb-volume", String(v)); }} onPointerUp={() => sfx("coin")} /></label>
+                {toggle("vibration", "震动", vibration, setVibration)}
+                {toggle("animation", "动画", animations, setAnimations, reduced)}
+                {toggle("power-save", "省电模式", powerSave || reduced, setPowerSave, reduced, "xb-power-save")}
+                <div className="xb-menu-links">
+                  <button type="button" className="xb-btn" onClick={() => setPanel("rules")}>玩法规则</button>
+                  <button type="button" className="xb-btn" data-testid="xb-reopen-tutorial" onClick={() => { setPanel(null); setTutorial((v) => v + 1); }}>新手教学</button>
+                  {!!view?.history.length && <button type="button" className="xb-btn" onClick={() => setPanel("recap")}>节目回放</button>}
+                  {!credentials.code && host && <button type="button" className="xb-btn is-danger" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>}
+                  <a className="xb-btn" href="/">回大厅</a>
+                </div>
+                {dissolve.error && <p role="alert">{dissolve.error}</p>}
+              </>}
+            </section>
           </div>
         )}
-      </section>
-      {snap && (
-        <section
-          ref={seatStrip}
-          className="xb-seats"
-          aria-label="全体玩家"
-          data-testid="xb-seats"
-        >
-          {snap.players.map((p, i) => {
-            const vp = view?.players.find((v) => v.id === p.id),
-              showRole = !revealed || i < frame.visible,
-              pendingDelta =
-                revealed && !frame.scores ? (last?.delta[p.id] ?? 0) : 0,
-              playedDelta =
-                !revealed || frame.scores || frame.settlementIndex < 0
-                  ? 0
-                  : scoreSteps
-                      .slice(0, frame.settlementIndex + 1)
-                      .reduce((sum, step) => sum + (step.delta[p.id] ?? 0), 0),
-              displayScore = (vp?.score ?? 0) - pendingDelta + playedDelta,
-              hitNow =
-                now - (hit[p.id] ?? 0) < 3650 &&
-                (hit[p.id] ?? 0) > (shaken[p.id] ?? 0);
-            return (
-              <button
-                type="button"
-                id={"xb-avatar-" + p.id}
-                key={p.id}
-                data-testid={"xb-seat-" + i}
-                aria-label={`${!view ? (p.id === me ? "你的座位" : "和他换座位") : !mode && isGuesser ? "点名" : "选择"} ${p.name}${mode === "POOP" && p.id === me ? "，不能扔自己" : ""}`}
-                title={p.name}
-                className={`xb-seat ${selected === p.id ? "is-selected" : ""} ${view?.speaker === p.id ? "is-speaking" : ""} ${hitNow ? "is-hit" : ""} ${p.id === view?.guesser ? "is-guesser" : ""} ${!p.connected ? "is-offline" : ""}`}
-                disabled={
-                  disabled ||
-                  (!view ? p.id === me || !me : false) ||
-                  (!!view &&
-                    !mode &&
-                    !(isGuesser && view?.phase === "discussion" && !intro)) ||
-                  (!!view && !mode && view?.muted === p.id) ||
-                  (!!view &&
-                    (mode === "POOP" ? p.id === me : p.id === view?.guesser))
-                }
-                onClick={() => {
-                  if (!view) {
-                    void command({ type: "SWAP_SEAT", target: i });
-                    sfx("select");
-                    return;
-                  }
-                  if (!mode && isGuesser && view?.phase === "discussion") {
-                    void command({
-                      type: "CALL",
-                      target: p.id,
-                      round: view.round,
-                    });
-                    return;
-                  }
-                  setSelected(p.id);
-                  setArmed(false);
-                  sfx("select");
-                }}
-              >
-                <span className="xb-seat-face" key={hit[p.id] ?? 0}>
-                  <HostPortrait seat={i} />
-                  {view?.phase === "discussion" && (
-                    <SpeechBar snap={snap} id={p.id} now={serverNow} ring />
-                  )}
-                  <span className="xb-seat-number">{i + 1}号</span>
-                  <i className="xb-badge-state" aria-hidden="true">
-                    {!p.connected
-                      ? "离"
-                      : view?.muted === p.id
-                        ? "禁"
-                        : selected === p.id
-                          ? "选"
-                          : revealed && last?.selected === p.id
-                            ? "投"
-                            : view?.speaker === p.id
-                              ? "麦"
-                              : p.id === view?.guesser
-                                ? "想"
-                                : !p.connected
-                                  ? "离"
-                                  : ""}
-                  </i>
-                  {hitNow && animate && (
-                    <span className="xb-hit-splashes" aria-hidden="true">
-                      {Array.from({ length: 6 }, (_, k) => (
-                        <i key={k} style={{ "--n": k } as React.CSSProperties}>
-                          ✦
-                        </i>
-                      ))}
-                    </span>
-                  )}
-                  {hitNow && (
-                    <i className="xb-hit-poop">
-                      <CutePoop />
-                    </i>
-                  )}
-                </span>
-                <b>
-                  {p.name.replace(/^[一二三四五六七八九十\d]+号/, "") || p.name}
-                </b>
-                {vp && displayScore < 0 && (
-                  <span className="xb-debt" aria-label="负分">
-                    💸
-                  </span>
-                )}
-                <strong className={vp && displayScore < 0 ? "xb-negative" : ""}>
-                  {vp ? (
-                    <RollingScore value={displayScore} powerSave={!animate} />
-                  ) : p.connected ? (
-                    "在线"
-                  ) : (
-                    "离线"
-                  )}
-                </strong>
-                <small className="xb-seat-accessible-status">
-                  {selected === p.id
-                    ? "✅ 已选"
-                    : revealed && last?.selected === p.id
-                      ? "✅ 已投"
-                      : view?.muted === p.id
-                        ? "🤔 被质疑"
-                        : view?.speaker === p.id
-                          ? "🎙 发言中"
-                          : revealed && showRole
-                            ? ROLES[vp?.role ?? ""]
-                            : p.id === view?.guesser
-                              ? ROLES.guesser
-                              : p.id === me
-                                ? "你"
-                                : p.connected
-                                  ? "在听"
-                                  : "离线"}
-                </small>
-                {view?.phase === "discussion" && (
-                  <>
-                    {view.explainer === p.id && (
-                      <span className="xb-explainer-label">轮到解释</span>
-                    )}
-                    <SpeechBar snap={snap} id={p.id} now={serverNow} />
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </section>
-      )}
-      {snap && (
-        <footer
-          className={
-            "xb-dock " +
-            (isGuesser && view?.phase === "discussion"
-              ? "xb-dock-your-turn"
-              : "")
-          }
-          data-testid="xb-dock"
-        >
-          <p
-            aria-live="polite"
-            data-hint={
-              !!slow ||
-              !!notice ||
-              (isGuesser && view?.phase === "discussion" && !intro)
-            }
-          >
-            {slow
-              ? "网络有点慢…"
-              : notice || (
-                  <>
-                    <span className="xb-desktop-hint">{waiting}</span>
-                    <span className="xb-phone-hint">轮到你：选择操作</span>
-                  </>
-                )}
-          </p>
-          {me &&
-            now - (hit[me] ?? 0) < 3650 &&
-            (hit[me] ?? 0) > (shaken[me] ?? 0) && (
-              <button
-                className="xb-shake-off"
-                data-testid="xb-shake-off"
-                onClick={() => {
-                  const b = document.getElementById("xb-avatar-" + me);
-                  if (animate)
-                    b?.animate(
-                      [
-                        { transform: "rotate(-8deg)" },
-                        { transform: "rotate(8deg)" },
-                        { transform: "rotate(-8deg)" },
-                        { transform: "rotate(0)" },
-                      ],
-                      { duration: 400, easing: "ease-out" },
-                    );
-                  setShaken((old) => ({ ...old, [me]: Date.now() }));
-                  setNotice("抖掉啦，嘴还能继续硬。");
-                }}
-              >
-                抖掉 💩
-              </button>
-            )}
-          <button
-            className="xb-primary"
-            data-testid={
-              mode === "GUESS"
-                ? "xb-guess-confirm"
-                : mode === "CHALLENGE"
-                  ? "xb-challenge-confirm"
-                  : mode === "POOP"
-                    ? "xb-poop-confirm"
-                    : !view
-                      ? "xb-start"
-                      : revealed
-                        ? "xb-next"
-                        : over
-                          ? "xb-rematch"
-                          : "xb-primary"
-            }
-            disabled={
-              disabled ||
-              !!intro ||
-              (!view && (!host || snap.players.length < XB_RULES.minPlayers)) ||
-              (!!mode && !selected) ||
-              (revealed && (!host || !frame.done)) ||
-              (over && !host) ||
-              (!mode &&
-                !isGuesser &&
-                !!view &&
-                !revealed &&
-                !over &&
-                cooldownSecs > 0)
-            }
-            aria-busy={net.busy}
-            onPointerDown={(e) => {
-              if (
-                !mode &&
-                !isGuesser &&
-                view?.phase === "discussion" &&
-                !disabled &&
-                !cooldownSecs &&
-                !intro
-              ) {
-                const d = {
-                  x: e.clientX,
-                  y: e.clientY,
-                  tx: e.clientX,
-                  ty: e.clientY,
-                };
-                dragRef.current = d;
-                setDrag(d);
-                e.currentTarget.setPointerCapture(e.pointerId);
-                return;
-              }
-              if (!selected || !mode || mode === "POOP" || disabled) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              holdFired.current = false;
-              setHolding(true);
-              holdTimer.current = setTimeout(() => {
-                holdFired.current = true;
-                setHolding(false);
-                feedback("confirm", feedbackPrefs.current);
-                void command({
-                  type: mode,
-                  target: selected,
-                  round: view!.round,
-                }).then((ok) => {
-                  if (ok) choose(null);
-                });
-              }, 500);
-            }}
-            onPointerUp={() => {
-              endHold();
-              setTimeout(() => {
-                holdFired.current = false;
-              }, 0);
-            }}
-            onPointerLeave={endHold}
-            onPointerCancel={endHold}
-            onClick={() => {
-              if (dragFired.current) {
-                dragFired.current = false;
-                return;
-              }
-              if (holdFired.current) {
-                holdFired.current = false;
-                return;
-              }
-              void primaryAction();
-            }}
-          >
-            <HoldRing holding={holding} />
-            {net.busy ? (
-              <>
-                <span className="xb-wait-dots" aria-label="等待服务器">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              </>
-            ) : (
-              primary
-            )}
-          </button>
-          <div className="xb-secondary-actions">
-            {revealed && !frame.done ? (
-              <button
-                data-testid="xb-skip"
-                onClick={() => {
-                  safeSet("session", "xb-reveal-done:" + cueKey, "1");
-                  setSkipped(true);
-                  sfx("page");
-                }}
-              >
-                跳过揭晓 →
-              </button>
-            ) : mode ? (
-              <button data-testid="xb-cancel" onClick={() => choose(null)}>
-                取消选择
-              </button>
-            ) : view?.phase === "discussion" && isGuesser ? (
-              <>
-                <button
-                  data-testid="xb-challenge"
-                  disabled={disabled || !!view.muted || !!intro}
-                  onClick={() => choose("CHALLENGE")}
-                >
-                  📢 {view.muted ? "质疑已用" : "你在放屁！"}
-                </button>
-                <button
-                  data-testid="xb-poop"
-                  onPointerDown={(e) => {
-                    if (disabled || cooldownSecs > 0 || intro) return;
-                    const d = {
-                      x: e.clientX,
-                      y: e.clientY,
-                      tx: e.clientX,
-                      ty: e.clientY,
-                    };
-                    dragRef.current = d;
-                    setDrag(d);
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  }}
-                  onClickCapture={(e) => {
-                    if (dragFired.current) {
-                      dragFired.current = false;
-                      e.stopPropagation();
-                    }
-                  }}
-                  disabled={disabled || cooldownSecs > 0 || !!intro}
-                  onClick={() => choose("POOP")}
-                >
-                  <CutePoop />
-                  {cooldownSecs ? cooldownSecs + "s" : "扔粑粑 · ∞"}
-                </button>
-              </>
-            ) : revealed || over ? (
-              <button
-                className="xb-dock-recap"
-                onClick={() => setPanel("recap")}
-              >
-                每轮回顾
-              </button>
-            ) : (
-              <span>粑粑不限次数 · 每次歇2秒</span>
-            )}
-          </div>
-        </footer>
-      )}
-      {!snap && (
-        <div className="xb-entrance-footer">记得开语音通话一起玩。</div>
-      )}
-      {panel && (
-        <div className="xb-overlay">
-          <section
-            className="xb-panel"
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              panel === "rules"
-                ? "规则与所选版本"
-                : panel === "recap"
-                  ? "每轮回顾"
-                  : panel === "role"
-                    ? "查看我的身份"
-                    : "电台菜单"
-            }
-          >
-            <button
-              className="xb-close"
-              aria-label="关闭面板"
-              onClick={() => setPanel(null)}
-            >
-              ✕
-            </button>
-            {panel === "role" ? (
-              <>
-                <span className="xb-kicker">仅你可见</span>
-                <h2>{ROLES[myRole]}</h2>
-                <p>{JOBS[myRole]}</p>
-                {myRole === "truth" && (
-                  <div className="xb-answer">
-                    <p>{view?.answer}</p>
-                  </div>
-                )}
-              </>
-            ) : panel === "recap" ? (
-              <>
-                <h2>本场回顾</h2>
-                {view?.history.map((h) => (
-                  <article key={h.round}>
-                    <h3>
-                      第{h.round}轮 · {h.question}
-                    </h3>
-                    <p>
-                      {label(h.guesser)}指认{label(h.selected)}，老实人是
-                      {label(h.truth)}。
-                    </p>
-                    <p>
-                      {snap?.players
-                        .map(
-                          (p) =>
-                            `${p.name} ${(h.delta[p.id] ?? 0) >= 0 ? "+" : ""}${h.delta[p.id] ?? 0}`,
-                        )
-                        .join(" / ")}
-                    </p>
-                    <p>{h.answer}</p>
-                  </article>
-                ))}
-              </>
-            ) : panel === "rules" ? (
-              <>
-                <h2>规则与所选版本</h2>
-                <p>
-                  词条带分类提示。已认识词条可申请换词，由房主确认；身份、轮次和分数不变，重新闭眼9秒。旧词不再抽到；已使用「你在放屁！」后不能换词。
-                </p>
-                <p>
-                  每轮一位{ROLES.guesser}公开主持，一位{ROLES.truth}
-                  秘密看答案，其余为{ROLES.bluffer}
-                  。题卡只有一个冷门词。同步闭眼9秒，只有老实人看到真实解释；之后按座位轮流解释，跳过想想。老实人照实说，瞎掰人现编，想想可点头像追问，不用交文字稿。指认后按座位揭晓身份。
-                </p>
-                <article
-                  className="xb-score-reference"
-                  data-testid="xb-scoring-reference"
-                >
-                  <h3>计分速查 · 台湾繁体版，用户已裁定</h3>
-                  <p>
-                    每人初始 {XB_RULES.initialScore} 分。本题分值 D ={" "}
-                    {Object.entries(XB_RULES.difficultyPoints)
-                      .map(
-                        ([level, points]) =>
-                          `${XB_RULES.difficultyNames[Number(level) as 1 | 2 | 3]} ${points} 分`,
-                      )
-                      .join("／")}
-                    。
-                  </p>
-                  <p>
-                    指中老实人：{ROLES.guesser} +D、老实人
-                    +D。指中瞎掰人：只有被指中的瞎掰人 +D。
-                  </p>
-                  <p>
-                    「你在放屁！」：每轮最多 {XB_RULES.challengesPerRound}{" "}
-                    次。命中瞎掰人，
-                    {ROLES.guesser} +{XB_RULES.challengeBlufferReward}、目标 −
-                    {XB_RULES.challengeBlufferPenalty}；误中老实人，
-                    {ROLES.guesser} −{XB_RULES.challengeTruthPenalty}
-                    。质疑与指认分叠加。
-                  </p>
-                  <p>
-                    质疑在讨论阶段使用，不揭身份；被禁言者仍可被指认、仍可扔粑粑。使用后不可撤销。
-                  </p>
-                  <p>
-                    默认 {XB_RULES.defaultCycles} 圈，房主可选{" "}
-                    {XB_RULES.cycleOptions.join("／")}{" "}
-                    圈；按座位向左依次传给下一位{ROLES.guesser}
-                    。最高分获胜，同分共同获胜、共享同一级领奖台。
-                  </p>
-                  <ul>
-                    {HOUSE_RULES.map((rule) => (
-                      <li key={rule.id}>
-                        <b>{rule.id}</b>：{rule.text}
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-                <p>
-                  参考计时180秒，时间到仍能继续讨论，不自动结束或扣分。粑粑不限次数、2秒冷却、不能扔自己，只做娱乐。禁言依赖外部语音约定，网站不碰麦克风。
-                </p>
-                <p>
-                  题目与释义原创编写，难度为编辑分级；事实来源在揭晓后可核对。
-                </p>
-              </>
-            ) : (
-              <>
-                <span className="xb-kicker">频道设置 · 各管各的耳朵</span>
-                <h2>小点声？都听你的。</h2>
-                <label>
-                  总音量 <output>{Math.round(volume * 100)}%</output>
-                  <input
-                    data-testid="xb-volume"
-                    aria-label="总音量"
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.05"
-                    value={volume}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      setVolume(v);
-                      safeSet("local", "xb-volume", String(v));
-                    }}
-                  />
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={sound}
-                    onChange={(e) =>
-                      setting("sound", e.target.checked, setSound)
-                    }
-                  />
-                  音效
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={vibration}
-                    onChange={(e) =>
-                      setting("vibration", e.target.checked, setVibration)
-                    }
-                  />
-                  震动 <small>设备支持时生效</small>
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={animations}
-                    disabled={reduced}
-                    onChange={(e) =>
-                      setting("animation", e.target.checked, setAnimations)
-                    }
-                  />
-                  互动动画 {reduced && <small>跟随系统减少动态</small>}
-                </label>
-                <label>
-                  <input
-                    data-testid="xb-power-save"
-                    type="checkbox"
-                    checked={policy.powerSave}
-                    disabled={reduced}
-                    onChange={(e) =>
-                      setting("power-save", e.target.checked, setPowerSave)
-                    }
-                  />
-                  省电模式 {reduced && <small>跟随系统减少动态</small>}
-                </label>
-                {!credentials.code && host && <><button type="button" disabled={dissolve.busy} onClick={dissolve.dissolve}>解散房间</button>{dissolve.error && <p role="alert">{dissolve.error}</p>}</>}
-                <button onClick={() => setPanel("rules")}>
-                  规则与所选版本
-                </button>
-                <button
-                  data-testid="xb-reopen-tutorial"
-                  onClick={() => {
-                    setPanel(null);
-                    setTutorialRequest((v) => v + 1);
-                  }}
-                >
-                  再看一次新手教学
-                </button>
-                {!!view?.history.length && (
-                  <button
-                    className="xb-dock-recap"
-                    onClick={() => setPanel("recap")}
-                  >
-                    每轮回顾
-                  </button>
-                )}
-                <a href="/">退出到桌游合集</a>
-                <p>退出不删除身份，用原房间链接可回来。</p>
-              </>
-            )}
-          </section>
-        </div>
-      )}
-      {Object.entries(combo)
-        .filter(([, v]) => v.count > 1 && now - v.at < 3500)
-        .slice(-1)
-        .map(([id, v]) => (
-          <aside className="xb-combo" key={id} role="status">
-            连击 ×{v.count} · {label(id)}
-          </aside>
-        ))}
-      {calloutText && active && (
-        <aside className="xb-callout" data-testid="xb-callout" role="status">
-          🎙 {calloutText}
-        </aside>
-      )}
-      {view?.phase === "discussion" && (
-        <EyesWindow
-          key={cueKey + ":" + snap?.readUntil}
-          until={snap?.readUntil ?? 0}
-          now={serverNow}
-          role={myRole}
-          answer={view.answer}
-          round={view.round}
-        />
-      )}
-      <FirstGame
-        joined={!!snap?.me}
-        role={myRole}
-        job={JOBS[myRole] ?? ""}
-        ready={view?.phase === "discussion" && !intro}
-        request={tutorialRequest}
-        active={active}
-      />
-      <FeelLayer
-        selected={selected}
-        speaker={view?.speaker}
-        stage={stage}
-        powerSave={!animate}
-        sound={sound}
-        warmup={revealed && frame.warmup}
-        spotlight={revealed && frame.spotlight && !frame.done}
-        winner={
-          view
-            ? label(
-                [...view.players].sort(
-                  (a, b) => (last?.delta[b.id] ?? 0) - (last?.delta[a.id] ?? 0),
-                )[0]?.id,
-              )
-            : ""
-        }
-        skipped={skipped}
-        cueKey={cueKey}
-        active={active}
-      />
-      {drag && (
-        <svg className="xb-drag-preview" aria-hidden="true">
-          <path
-            d={`M ${drag.x} ${drag.y} Q ${(drag.x + drag.tx) / 2} ${Math.min(drag.y, drag.ty) - 100} ${drag.tx} ${drag.ty}`}
-            fill="none"
-            stroke="#FFC83D"
-            strokeWidth="3"
-            strokeDasharray="6 8"
-          />
-        </svg>
-      )}
-      {flights.map((f) => (
-        <span
-          className="xb-poop-flight"
-          key={f.id}
-          aria-hidden="true"
-          style={
-            {
-              left: f.x,
-              top: f.y,
-              "--dx": f.dx + "px",
-              "--dy": f.dy + "px",
-            } as React.CSSProperties
-          }
-          onAnimationEnd={() =>
-            setFlights((old) => old.filter((x) => x.id !== f.id))
-          }
-        >
-          <CutePoop />
-          <i className="xb-flight-stars">✦ · ✦</i>
-        </span>
-      ))}
-      {pointFlights.map((f) => (
-        <span
-          className={"xb-point-flight " + (f.delta < 0 ? "negative" : "")}
-          key={f.id}
-          aria-hidden="true"
-          style={
-            {
-              left: f.x,
-              top: f.y,
-              "--dx": f.dx + "px",
-              "--dy": f.dy + "px",
-            } as React.CSSProperties
-          }
-          onAnimationEnd={() => {
-            if (animate && !skipped)
-              document
-                .getElementById("xb-avatar-" + f.target)
-                ?.querySelector(".xb-seat-face")
-                ?.animate(
-                  [
-                    { transform: "scale(1)" },
-                    { transform: "scale(1.12)" },
-                    { transform: "scale(1)" },
-                  ],
-                  { duration: 600, easing: "cubic-bezier(.34,1.56,.64,1)" },
-                );
-            setPointFlights((old) => old.filter((x) => x.id !== f.id));
-          }}
-        >
-          <b className="xb-coin" aria-hidden="true" /> {f.delta > 0 ? "+" : ""}
-          {f.delta}
-          <i className="xb-coin-tail">
-            <b className="xb-coin" />
-            <b className="xb-coin" />
-          </i>
-        </span>
-      ))}
-    </main>
+        {combo && combo.count > 1 && now - combo.at < 2600 && <aside className="xb-combo" key={combo.count} role="status">{label(combo.id)} 连中 {combo.count} 发</aside>}
+        {moment && <div className="xb-moment" data-kind={moment.kind} key={moment.id} role="status" style={{ "--ms": moment.ms + "ms" } as React.CSSProperties}><b>{moment.title}</b>{moment.sub && <span>{moment.sub}</span>}</div>}
+        <div className="xb-air" ref={air} aria-hidden="true" />
+        <span hidden ref={poopSource}><CutePoop /></span>
+        <canvas className="xb-canvas" ref={canvas} aria-hidden="true" />
+        <FirstGame joined={!!me} request={tutorial} />
+      </main>
     </>
   );
 }
