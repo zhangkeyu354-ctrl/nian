@@ -237,7 +237,7 @@ export function usePlayback(view: MAView) {
       let popped = false;
       const showIt = (v: Show) => {
         popped = true;
-        const duration=v.kind==="roll"?(v.rolling?750:1500):v.kind==="duel"?(v.rolling?750:1300):v.kind==="finish"?2500:v.kind==="podium"?4800:v.kind==="stats"?6500:v.kind==="champion"?9000:null;
+        const duration=v.kind==="roll"?(v.rolling?750:1500):v.kind==="duel"?(v.rolling?750:1300):v.kind==="monster_roll"&&v.rolling?750:v.kind==="curse_wand"&&v.rolling?650:v.kind==="finish"?2500:v.kind==="podium"?4800:v.kind==="stats"?6500:v.kind==="champion"?9000:null;
         setShow(duration===null?v:{...v,duration:motionMs(duration,k)});
       };
       // 用户反馈（2026-10-22）：连锁触发太快、眼花缭乱 → 不再因为排队多而加速（只有特别长的连锁才稍快一点）
