@@ -21,8 +21,8 @@ export function decryptoParty(rooms: Map<string, DCRoom>, directory: string): Pa
     },
     join(code, name) { const room = rooms.get(code); if (!room) return null; const seat = room.claim(name); room.save(); return seat; },
     result(code) {
-      const s = rooms.get(code)?.file.state;
-      return s?.phase === "FINISHED" ? { finished: true, ranking: s.players.map((_, i) => i).sort((a, b) => Number(s.players[b].team === s.winner) - Number(s.players[a].team === s.winner)) } : null;
+      const room = rooms.get(code), s = room?.file.state;
+      return s?.phase === "FINISHED" && Date.now() >= room!.showUntil ? { finished: true, ranking: s.players.map((_, i) => i).sort((a, b) => Number(s.players[b].team === s.winner) - Number(s.players[a].team === s.winner)) } : null;
     },
   }, code => {
     const state = rooms.get(code)?.file.state;
