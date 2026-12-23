@@ -70,7 +70,11 @@
 .gh-room-in { container-type: size; position: absolute; inset: 0; width: auto; height: auto; } .gh-app .gh-room-in .gh-face { width: min(100%, 92cqh); }
 /* 开局选酒店：门口的条纹雨棚 */
 .gh-app .gh-entrance { --a: #8c2f34; position: relative; padding-top: 27px; box-shadow: 0 3px 0 #3a2a1c66; } .gh-app .gh-entrance:nth-of-type(4n + 2) { --a: #2f63a5; } .gh-app .gh-entrance:nth-of-type(4n + 3) { --a: #2f6b4a; } .gh-app .gh-entrance:nth-of-type(4n) { --a: #b07f22; }
-.gh-entrance::before { content: ""; position: absolute; left: -5px; right: -5px; top: -2px; height: 20px; background: radial-gradient(circle at 10px 0, var(--a) 0 9px, var(--ink) 9.2px 10px, transparent 10.5px) 0 11px / 40px 9px, radial-gradient(circle at 30px 0, #fff6e2 0 9px, var(--ink) 9.2px 10px, transparent 10.5px) 0 11px / 40px 9px, repeating-linear-gradient(90deg, var(--a) 0 20px, #fff6e2 20px 40px) 0 0 / 100% 11px no-repeat; border-top: 1.5px solid var(--ink); }
+.gh-entrance::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 20px; background: linear-gradient(#0000 0 10px, #3a2a1c2b 10px 11.5px, #0000 11.5px), repeating-linear-gradient(90deg, var(--a) 0 20px, #fff6e2 20px 40px); --m: radial-gradient(circle at 10px 10px, #000 9.6px, #0000 10px) 0 0 / 20px 20px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 11px no-repeat; -webkit-mask: var(--m); mask: var(--m); }
 .gh-app .gh-staff { box-shadow: 0 2px 0 #3a2a1c55; }
 @container gh (width >= 760px) { .gh-slots i { flex-basis: 28px; } .gh-table .gh-chips { zoom: 1.2; } }
 .gh-marquee { border-bottom-color: #b98a50; } .gh-people li { border: 1.5px solid var(--ink); border-left: 7px solid var(--seat); box-shadow: 0 2px 0 #3a2a1c55; } .gh-app .gh-switch { border: 1.5px solid #8d7146; box-shadow: 0 2px 0 #8d7146; }
+
+/* 矮屏：屋顶压低，把高度让给房间 */
+@container gh (height < 760px) and (width < 760px) { .gh-top { height: 42px; } .gh-app .gh-play > .gh-home .gh-hotel { grid-template-rows: 10px repeat(4, minmax(0, 1fr)) 2px; } .gh-home .gh-roof { height: 10px; } .gh-home :is(.gh-attic, .gh-smoke) { display: none; } .gh-floor-no { height: 14px; font-size: 12px; line-height: 1; } .gh-app .gh-home .gh-room > small { height: 13px; line-height: 11px; top: 1px; } .gh-panel { margin-top: 4px; } }
+@container gh (width >= 560px) and (height < 520px) { .gh-play { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, .8fr); } .gh-home { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }

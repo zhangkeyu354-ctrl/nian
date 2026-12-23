@@ -11,7 +11,7 @@ import { CONFETTI, Particles } from "./particles.ts";
 import { TIME } from "./Scene.tsx";
 import { cue } from "./sfx.ts";
 
-export interface Banner { id: number; kind: "group" | "goal" | "celeb" | "key" | "ball" | "hotel"; title: string; text: string; seat: number; who?: number; color?: string }
+export interface Banner { id: number; kind: "group" | "goal" | "celeb" | "key" | "ball" | "hotel" | "order"; card?: number; level?: number; dances?: boolean; title: string; text: string; seat: number; who?: number; color?: string }
 type Spot = { left: number; top: number; width: number; height: number };
 const mid = (r: Spot) => [r.left + r.width / 2, r.top + r.height / 2] as const;
 const at = (n: Element | null | undefined): Spot | null => { const r = n?.getBoundingClientRect(); return r && r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null; };
@@ -41,7 +41,12 @@ class Rig {
   /** 分数、克朗这些字飘一下。 */
   float(r: Spot | null, text: string, tone: string, delay: number, below = false) {
     if (!r) return; const n = document.createElement("span"); n.className = "gh-float"; n.dataset.tone = tone; n.textContent = text; this.layer.append(n);
-    const w = n.offsetWidth, x = Math.max(4, Math.min(this.off.width - w - 4, r.left - this.off.left + r.width / 2 - w / 2)), y = below ? r.top + r.height - this.off.top + 2 : r.top - this.off.top - 24; Object.assign(n.style, { left: x + "px", top: y + "px" });
+    const w = n.offsetWidth, x = Math.max(4, Math.min(this.off.width - w - 4, r.left - this.off.left + r.width / 2 - w / 2)), from = performance.now() + delay * this.k, till = from + 1150;
+    let y = below ? r.top + r.height - this.off.top + 2 : r.top - this.off.top - 24;
+    // 前一条还没散、又压在同一处，就往外挪一行，别叠在一起
+    const near = [...this.layer.querySelectorAll<HTMLElement>(".gh-float")].filter(o => o !== n && Number(o.dataset.from) < till && Number(o.dataset.till) > from && o.offsetLeft < x + w && o.offsetLeft + o.offsetWidth > x);
+    for (let hit = true, i = 0; hit && i < 4; i++) { hit = near.some(o => Math.abs(o.offsetTop - y) < 24); if (hit) y += below ? 26 : -26; }
+    n.dataset.from = String(from); n.dataset.till = String(till); Object.assign(n.style, { left: x + "px", top: y + "px" });
     const a = n.animate([{ transform: "translateY(10px) scale(.7)", opacity: 0 }, { transform: "translateY(-3px) scale(1.08)", opacity: 1, offset: .16 }, { transform: "none", opacity: 1, offset: .75 }, { transform: "translateY(-12px)", opacity: 0 }], { duration: 1150, delay: delay * this.k, fill: "both", easing: "ease-out" }); a.onfinish = a.oncancel = () => n.remove();
   }
   later(delay: number, f: () => void) { setTimeout(() => { if (this.root.isConnected) f(); }, delay * this.k); }
@@ -78,6 +83,8 @@ function perform(root: HTMLElement, next: GhSnapshot, me: number, k: number, bit
   let clock = 0; const plan = list.map(e => {
     const t = clock; clock += beat(e); let from: Spot | null = null;
     if (e.t === "die") from = at(last(root.querySelectorAll(`[data-col="${e.v}"] .gh-stack > span`)));
+    else if (e.t === "stay") from = at(root.querySelector(`[data-slot="${e.slot}"] .gh-face`));
+    else if (e.t === "gift") from = at(root.querySelector(".gh-panel"));
     else if (e.t === "guest") from = e.p === me ? dropped(1800) ?? at(root.querySelector(`[data-slot="${e.slot}"] .gh-face`)) : at(root.querySelector(`[data-slot="${e.slot}"] .gh-face`));
     else if (e.t === "checkin" || e.t === "ball") from = e.p === me && dropped(1800) || at(S.find(e.p, `[data-table="${e.table}"] .gh-face`));
     else if (e.t === "hire") from = at(root.querySelector(`.gh-staff[data-staff="${e.id}"] .gh-face`)) ?? at(S.find(e.p, "[data-res=hand]"));
@@ -114,12 +121,12 @@ function perform(root: HTMLElement, next: GhSnapshot, me: number, k: number, bit
         }); break;
       }
       case "money": case "vp": case "emperor": {
-        const sel = `[data-res="${e.t}"]`, to = (e.t === "vp" ? null : S.find(p, sel)) ?? chip?.querySelector<HTMLElement>(sel) ?? chip, r = at(to); if (!r) break; const icon = e.t === "money" ? "coin" : e.t, unit = e.t === "money" ? "克朗" : e.t === "vp" ? "分" : "格", dot = { left: mid(r)[0] - 9, top: mid(r)[1] - 9, width: 18, height: 18 };
+        const sel = `[data-res="${e.t}"]`, to = (e.t === "vp" ? null : S.find(p, sel)) ?? chip?.querySelector<HTMLElement>(sel) ?? chip, r = at(to); if (!r) break; const icon = e.t === "money" ? "coin" : e.t, unit = e.t === "money" ? "克朗" : "分", dot = { left: mid(r)[0] - 9, top: mid(r)[1] - 9, width: 18, height: 18 };
         if (n > 0) {
           const c = Math.min(5, e.t === "money" ? n : Math.ceil(n / 2)), src = origin(spot);
           for (let j = 0; j < c; j++) S.fly(S.sprite(icon), { ...src, left: src.left + (Math.random() - .5) * 26, top: src.top + (Math.random() - .5) * 18 }, dot, { delay: t + j * 60, ms: 390, spin: e.t === "money" ? 220 : 40, land: () => cue(e.t === "money" ? "coin" : e.t === "vp" ? "point" : "step", 0, j) });
-          S.float(r, `+${n} ${unit}`, icon, t + 390, r.top < 130);
-        } else if (n < 0) { S.fly(S.sprite(icon), dot, { ...dot, left: dot.left + (Math.random() - .5) * 40, top: dot.top + (r.top < 130 ? 46 : -46) }, { delay: t, ms: 360, fit: .5 }); S.float(r, `−${-n} ${unit}`, "loss", t + 60, r.top < 130); cue("pay", t * k); }
+          S.float(r, e.t === "emperor" ? `皇帝 +${n}` : `+${n} ${unit}`, icon, t + 390, r.top < 130);
+        } else if (n < 0) { S.fly(S.sprite(icon), dot, { ...dot, left: dot.left + (Math.random() - .5) * 40, top: dot.top + (r.top < 130 ? 46 : -46) }, { delay: t, ms: 360, fit: .5 }); S.float(r, e.t === "emperor" ? `皇帝 −${-n}` : `−${-n} ${unit}`, "loss", t + 60, r.top < 130); cue("pay", t * k); }
         break;
       }
       case "draw": { const to = at(S.find(p, "[data-res=hand]")) ?? at(chip); if (to) for (let j = 0; j < Math.min(4, n); j++) S.fly(S.sprite("card"), origin(spot), { left: mid(to)[0] - 11, top: mid(to)[1] - 11, width: 22, height: 22 }, { delay: t + j * 70, ms: 380, spin: -30, land: () => cue("card") }); S.float(to, `抽 ${n} 张`, "item", t + 380, !!to && to.top < 130); break; }
@@ -154,7 +161,18 @@ function perform(root: HTMLElement, next: GhSnapshot, me: number, k: number, bit
       case "celeb": say({ kind: "celeb", title: "请来" + celebrity(String(e.id)).name, text: `${name(p)}本轮：${celebrity(String(e.id)).text}`, seat: p }, t, 1500); cue("bell", t * k); break;
       case "key": say({ kind: "key", title: "拿走万能钥匙", text: `${name(p)}下一轮先手`, seat: p }, t, 1200); cue("lock", t * k); break;
       case "entrance": say({ kind: "hotel", title: `${name(p)}接手${entrance(String(e.id)).name}`, text: entrance(String(e.id)).text, seat: p }, t, 1500); cue("stamp", t * k); break;
-      case "bid": S.float(at(chip), `出 ${n} 克朗`, "coin", t, true); cue("coin", t * k); break;
+      case "bid": { const r = at(chip); S.float(r && { ...r, top: r.top + 26 }, `出 ${n} 克朗`, "coin", t); } cue("coin", t * k); break;
+      case "order": say({ kind: "order", title: "", text: "", seat: p, card: Number(e.id), level: s.solo!.level, dances: s.opts.m1 }, t, 1250); cue("card", t * k); S.later(t + 330, () => cue("stamp")); break;
+      case "stay": {
+        const cell = e.cell === undefined ? null : S.find(p, `[data-cell="${e.cell}"]`), to = at(cell) ?? at(e.cell === undefined ? root.querySelector("[data-tab=halls]") : null) ?? at(chip); if (!from || !to) break; cue("card", t * k); spot = to;
+        S.pop(cell?.querySelector(".gh-room-in"), t + 500, [{ opacity: 0 }, { opacity: 1 }], 60);
+        S.fly(S.face("guest", Number(e.id)), from, to, { delay: t, ms: 520, spin: -6, fit: Math.max(.3, to.height / from.height), land: () => { cue(cell ? "lock" : "bell"); S.squash(cell ?? chip); bits.burst("dust", mid(to)[0], to.top + to.height, { count: 7, colors: ["#cbbd97", "#b99b6a"], speed: 70, width: to.width, size: 5, life: 420 }); } }); break;
+      }
+      case "mark": S.float(at(chip), `目标推进到第 ${e.step} 步`, "item", t, true); cue("step", t * k); break;
+      case "star": S.float(at(chip), n > 0 ? "得 1 颗星" : `摘掉 ${-n} 颗星`, n > 0 ? "vp" : "loss", t, true); cue(n > 0 ? "point" : "stamp", t * k); break;
+      case "toll": { const b = root.querySelector(`[data-col="${e.v}"] .gh-toll`); S.pop(b, t, [{ opacity: 0, transform: "translateY(-26px) rotate(-90deg)" }, { opacity: 1, transform: "translateY(3px) rotate(12deg)", offset: .7 }, { opacity: 1, transform: "none" }], 320); cue("clack", (t + 220) * k); break; }
+      case "gear": { const b = root.querySelector('[data-slot="0"] .gh-geared'); S.pop(b, t, [{ opacity: 0, transform: "scale(2) rotate(-160deg)" }, { opacity: 1, transform: "none" }], 420); cue("clack", (t + 340) * k); break; }
+      case "gift": { const to = at(chip); if (from && to) S.fly(S.sprite(String(e.item)), origin(from), origin(to), { delay: t, ms: 460, spin: 60, land: () => { cue("plate"); S.squash(chip); } }); S.float(to, "端给了贵客", "item", t + 420, true); break; }
       case "bidpass": S.float(at(chip), "退出", "item", t, true); break;
       case "pass": S.float(at(chip), "先过", "item", t, true); cue("card", t * k); break;
       case "use": S.float(at(chip), "用" + staff(Number(e.id)).name, "item", t, true); cue("bell", t * k); break;

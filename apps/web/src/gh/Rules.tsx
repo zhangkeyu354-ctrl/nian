@@ -2,10 +2,12 @@ import { useState } from "react";
 import { STAFF } from "../../../../packages/grand-hotel/src/cards.ts";
 import { CELEBRITIES, ENTRANCES, HALLS } from "../../../../packages/grand-hotel/src/boards.ts";
 import { staffText, WHEN } from "../../../../packages/grand-hotel/src/text.ts";
+import { SOLO_HOTELS } from "../../../../packages/grand-hotel/src/solo-cards.ts";
 import { Icon, ItemToken } from "./art.tsx";
+import { OrderCard, soloNote } from "./Solo.tsx";
 import { Sheet } from "./parts.tsx";
 
-const TABS = ["怎么玩", "六种骰子", "皇帝和计分", "华尔兹", "查卡牌"] as const;
+const TABS = ["怎么玩", "六种骰子", "皇帝和计分", "华尔兹", "一个人玩", "查卡牌"] as const;
 export function Rules({ close }: { close: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("怎么玩");
   return <Sheet title="规则" close={close}><div className="gh-seg wrap" role="tablist">{TABS.map(t => <button type="button" role="tab" key={t} aria-pressed={t === tab} aria-selected={t === tab} onClick={() => setTab(t)}>{t}</button>)}</div>
@@ -30,6 +32,19 @@ export function Rules({ close }: { close: () => void }) {
       <h3>舞会</h3><p>点单上齐的客人也可以不住店，改派 1 名舞者去舞厅：下排付 1 瓶香槟，中排 2 瓶，上排 3 瓶。三座舞厅从左到右在第 3、5、7 轮后计分。</p>{HALLS.map(h => <p key={h.id}><b>{h.name}</b>{h.text}</p>)}<p>没有舞者的舞厅扣 5 分。只有右边舞厅的上排，满了还能站阳台。</p>
       <h3>名人</h3><p>3 颗骰子是彩色的。拿彩色骰子要多付“这堆骰子数减 1”克朗，请来同色的名人，本轮你的回合里有效。没被请走的名人，分数会从 1 涨到 2、再到 4。</p>
       <h3>各家酒店</h3><p>开局轮流竞价，出价最高的人付钱拿走那家酒店，每人一家。</p>
-      <h3>万能钥匙</h3><p>每轮有 1 把。拿钥匙代替 1 颗骰子：下一轮先手，得 1 份餐饮，做一个强度 1 的行动。这轮先过的人不能拿。回合顺序改成 1、2、3、1、2、3。</p></> : <>
+      <h3>万能钥匙</h3><p>每轮有 1 把。拿钥匙代替 1 颗骰子：下一轮先手，得 1 份餐饮，做一个强度 1 的行动。这轮先过的人不能拿。回合顺序改成 1、2、3、1、2、3。</p></> : tab === "一个人玩" ? <>
+      <p>房间里只有你一个人时开局，就是官方单人模式。对手是利奥波德，开了舞会或名人时换成伊丽莎白。</p>
+      <p><b>开局</b>对手先手，没有钱、厨房和手牌，另有 5 名没翻开的终局员工。你抽 10 名员工留 6 名，其他照常。</p>
+      <p><b>对手的回合</b>翻一张指令卡，从上到下做完，从不先过。</p><OrderCard id={207} level={3} dances={false}/>
+      <p><b>上面：客人</b>拿这种颜色里分最高的，没有就拿全队分最高的。不付钱、不拿奖励，马上得分入住。蓝红黄住最低一层最左的同色房，绿色住最右一列最低的空房。</p>
+      <p><b>中间：骰子</b>两种点数拿颗数多的，问号或没有这种点数就拿最多的。只拿走，不做行动。</p>
+      <p><b>下面：额外的事</b>皇帝前进、翻开一名员工、推进一个目标。同一个目标推进到第 3 步，就拿走还剩的最高分。</p>
+      <p><b>手指</b>平手时，手指向右就从左边开始挑，向左就从右边开始挑。</p>
+      <p><b>难度</b>容易不做带边框的符号，普通不做金色双边框的，困难全都做。</p>
+      <p><b>输赢</b>对手照样有皇帝得分，但没有赏罚。终局只算住客房间和翻开的员工。你要比对手高分才算赢，同分算对手赢。</p>
+      <h3>配上华尔兹</h3><p><b>舞会</b>你的排练室随机给。带舞伴的客人不住店，改派舞者去下一座要计分的舞厅；两个箭头是再下一座。</p>
+      <p><b>名人</b>对手拿骰子时，有彩色的就拿分高的那颗。得名人的分，再按颜色拿奖励：红色推进一个目标，黄色皇帝前进 2 格，蓝色 2 分。</p>
+      <p><b>各家酒店</b>你从 3 家里选 1 家，开局 7 克朗。对手从下面 4 家里随机一家：</p>{SOLO_HOTELS.map(h => <p key={h.id}><b>{h.name}</b>{h.text}</p>)}
+      <p><b>万能钥匙</b>不能和单人模式一起用。</p><p className="gh-tip">{soloNote}</p></> : <>
       <h3>员工</h3>{STAFF.map(c => <p key={c.id}><b>{c.name}</b><small>{c.cost} 克朗，{WHEN[c.when]}{c.mod === 1 ? "，舞会" : c.mod === 5 ? "，华尔兹" : ""}</small>{staffText(c.id)}</p>)}<h3>名人</h3>{CELEBRITIES.map(c => <p key={c.id}><b>{c.name}</b>{c.text}</p>)}<h3>各家酒店</h3>{ENTRANCES.map(c => <p key={c.id}><b>{c.name}</b>{c.text}</p>)}</>}</div></Sheet>;
 }

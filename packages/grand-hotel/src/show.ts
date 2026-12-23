@@ -4,6 +4,7 @@ import type { Fxe } from "./engine.ts";
 const BEAT: Record<string, number> = {
   roll: 1900, guest: 560, die: 440, items: 440, money: 240, vp: 240, emperor: 240, draw: 200, room: 320, occupy: 220, checkin: 640, ball: 520, dance: 1500,
   hire: 620, group: 1150, goal: 1300, celeb: 1300, key: 950, serve: 420, fill: 320, pass: 420, use: 420, punish: 300, bid: 520, bidpass: 420, entrance: 950, demolish: 320, recall: 320, fire: 320,
+  order: 1300, stay: 760, mark: 620, star: 420, toll: 380, gear: 460, gift: 520,
 };
 export const beat = (e: Fxe) => BEAT[e.t] ?? 0;
 /** 一次操作的全部演出加起来要多久。 */

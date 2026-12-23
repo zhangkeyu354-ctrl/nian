@@ -2,7 +2,7 @@ import type { Move, Options, State } from "./engine.ts";
 
 export const GH_EVENTS = { create: "gh:create", join: "gh:join", claim: "gh:claim", act: "gh:act", update: "gh:update" } as const;
 export const GH_MAX = 4;
-export interface GhSettings extends Options { starterId: string | null }
+export interface GhSettings extends Options { starterId: string | null; /** 一个人玩时，官方单人对手的难度 */ solo?: 1 | 2 | 3 }
 export type GhAction =
   | Move
   | { type: "UNDO" } | { type: "TAKEOVER"; seat: number }

@@ -33,6 +33,20 @@ async function network() {
   return { store, io, open, api };
 }
 
+describe("奥地利大饭店：官方单人房间", () => {
+  it("一个人开局就是单人模式：对手坐下、照指令卡走完全局，回到准备就离开", () => {
+    const t = offline(["甲"], 0, { solo: 3, m1: true, m4: true }), { room, state } = t; expect(room.file.players.map(p => p.name)).toEqual(["甲", "伊丽莎白"]); expect(state().solo!.level).toBe(3); expect(state().opts.m4).toBe(false);
+    expect(room.snapshot(room.file.players[0]).view!.solo!.deck.every(n => n === 0)).toBe(true);
+    for (let i = 0; i < 4000 && state().phase !== "over"; i++) { const w = waiting(state()); if (w.includes(0)) t.auto(0); else { room.tick(0); t.pass(9000); room.tick(0); } }
+    expect(state().phase).toBe("over"); expect(state().solo!.seen).toHaveLength(14);
+    room.partyHostId = null; room.command(t.ids[0], { type: "RESTART" }, false); expect(room.file.players).toHaveLength(1); expect(room.phase).toBe("lobby");
+  });
+  it("难度只能选三档；加了电脑就是普通局", () => {
+    const store = new GhRooms(folder(), () => 1), room = store.create(), me = room.claim("甲"); room.connections.set(me.playerId, 1);
+    expect(() => room.command(me.playerId, { type: "SETTINGS", settings: { solo: 4 as 3 } }, false)).toThrow("无效"); room.command(me.playerId, { type: "ADD_BOT" }, false); room.command(me.playerId, { type: "START" }, false); expect(room.file.state!.solo).toBeUndefined();
+  });
+});
+
 describe("奥地利大饭店房间", () => {
   it("真实连接：入座、开局、别人的手牌看不到、冒用座位和旧版本被拒", async () => {
     const f = await network(), a = await f.open(), b = await f.open(), { code } = await f.api(a, "create", {});
@@ -89,6 +103,6 @@ describe("奥地利大饭店房间", () => {
     registerPartyOwnership(f.io, (game, code) => game === "gh" && code === made.code);
     expect((await f.api(await f.open(), "claim", { code: made.code, name: "路人" })).ok).toBe(false);
     for (const n of ["乙", "丙", "丁"]) expect(party.join!(made.code, n)).toBeTruthy(); expect(party.join!(made.code, "戊")).toBeNull();
-    expect(() => party.start([{ name: "甲" }] as never, { addBots: 4 } as never)).toThrow("2–4");
+    expect(() => party.start([{ name: "甲" }] as never, { addBots: 4 } as never)).toThrow("1–4");
   });
 });

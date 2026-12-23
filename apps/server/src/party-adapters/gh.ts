@@ -3,10 +3,10 @@ import { ghRanking, type GhRooms } from "../gh-rooms.ts";
 
 export function grandHotelParty(store: GhRooms): PartyAdapter {
   return {
-    game: "gh", min: 2, max: 4, bots: true,
+    game: "gh", min: 1, max: 4, bots: true,
     start(members, opts) {
       const count = members.length + opts.addBots;
-      if (!members.length || !opts.short && count < 2 || count > 4) throw Error("奥地利大饭店需要 2–4 名玩家");
+      if (!members.length || count > 4) throw Error("奥地利大饭店需要 1–4 名玩家");
       return store.createParty(members.map(m => m.name), opts.hostIndex ?? 0, opts.addBots);
     },
     join: (code, name) => store.joinParty(code, name),

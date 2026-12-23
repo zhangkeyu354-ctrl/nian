@@ -2,7 +2,8 @@
 //   普通房：建房、加入、开局、打满 7 轮（含第 3、5、7 轮结算）、中途刷新、总结算、再来一局。
 //   派对房：建派对房、选游戏、开局、打完、回派对房结算。
 // 每一步检查：没有横向溢出，牌桌一屏放下，操作台按钮在屏幕里，控制台零报错。
-// GH_ONLY=normal / party 只跑一半；GH_MODULES=1 打开华尔兹五个模块；GH_OUT、GH_SEED、GH_SIZE=360x640 可改。
+//   官方单人：一个人开局，对手照指令卡走，打满 7 轮。GH_LEVEL=1/2/3 选难度。
+// GH_ONLY=normal / party / solo 只跑一段；GH_MODULES=1 打开华尔兹五个模块；GH_OUT、GH_SEED、GH_SIZE=360x640 可改。
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,12 +62,13 @@ async function step(p: Page): Promise<string> {
     const word = (s: string, w: string) => { const b = q(s).find(x => x.textContent!.includes(w)); if (!b) return ""; b.dataset.auto = ""; return w; };
     if (q('[data-testid="gh-ready"]').length) return one('[data-testid="gh-ready"]', "继续");
     if (document.querySelector(".gh-mask")) return "弹层" + (one(".gh-sheet .gh-staff:not([data-off])", "选员工") || one(".gh-sheet .gh-row[data-can]", "选舞厅") || one(".gh-sheet .gh-tray button", "选餐饮") || word(".gh-sheet .gh-btn", "这次不要") || word(".gh-sheet .gh-btn", "关闭"));
-    if (document.querySelector(".gh-open")) return one(".gh-open .gh-staff:not([data-used]):not([data-off])", "选员工") || one(".gh-option .gh-btn", "选排练室") || (rnd() < .5 ? word(".gh-bid .gh-btn", "退出") : "") || one(".gh-bid .gh-btn.main", "出价") || one(".gh-entrance:not([data-picked])", "选酒店") || word(".gh-bid .gh-btn", "退出") || one(".gh-open > .gh-row-btns .gh-btn", "继续");
+    if (document.querySelector(".gh-open")) return one('[data-testid="gh-keep"]', "留下 6 张") || (document.querySelector('[data-testid="gh-keep"]') ? one(".gh-open .gh-staff:not([data-picked])", "留员工") : "") || one(".gh-open .gh-staff:not([data-used]):not([data-off])", "选员工") || one(".gh-option .gh-btn", "选排练室") || (rnd() < .5 ? word(".gh-bid .gh-btn", "退出") : "") || one(".gh-bid .gh-btn.main", "出价") || one(".gh-entrance:not([data-picked])", "选酒店") || word(".gh-bid .gh-btn", "退出") || one(".gh-open > .gh-row-btns .gh-btn", "继续");
     if (!document.querySelector(".gh-play[data-mine]")) return "";
     if (q(".gh-room[data-mark]").length) return one(".gh-room[data-mark]", "点房间");
     for (const id of ["gh-take", "gh-host", "gh-place", "gh-ok"]) { const r = one(`[data-testid="${id}"]`, id); if (r) return r; }
     const gold = (rnd() < .6 ? one(".gh-panel .gh-do[data-gold]", "拿目标或送客") : "") || one(".gh-panel .gh-tray button", "选餐饮") || (rnd() < .5 ? one(".gh-panel .gh-do", "随时行动") : ""); if (gold) return gold;
     if (q(".gh-guest[data-picked]").length > 1) return one(".gh-guest[data-picked]", "点客人");
+    if (q(".gh-vip[data-hot]").length) return one(".gh-vip[data-hot]", "端给贵客");
     if (q("[data-hot][data-col]").length) return one("[data-hot][data-col]", "选行动");
     if (document.querySelector(".gh-table[data-hot]")) { document.querySelector<HTMLElement>(".gh-table[data-hot]")!.dataset.auto = ""; return "上齐"; }
     const main = one(".gh-panel .gh-btn.main", "主按钮") || one('[data-testid="gh-skip"]', "跳过"); if (main) return main;
@@ -88,7 +90,7 @@ async function drive(pages: [Page, string][], until: () => Promise<boolean>, tag
       try { const did = await step(p); if (did) { if (who + head + did !== last) { last = who + head + did; acted = true; } if (process.env.GH_DEBUG) console.log(Math.round(performance.now()), who, head, "→", did); } } catch (e) { if (process.env.GH_DEBUG) console.log(who, String(e).slice(0, 160)); /* 画面正在变，下一圈再试 */ }
     }
     if (acted) idle = Date.now(); else await pages[0][0].waitForTimeout(100);
-    if (Date.now() - idle > 15_000) { for (const [p, who] of pages) await p.screenshot({ path: `${out}/卡住-${who}.png` }); throw new Error(tag + "15 秒没有进展"); }
+    if (Date.now() - idle > 30_000) { for (const [p, who] of pages) await p.screenshot({ path: `${out}/卡住-${who}.png` }); throw new Error(tag + "30 秒没有进展"); }
     await each?.();
   }
 }
@@ -134,9 +136,21 @@ async function party() {
   results.push(`派对房${modules ? "（华尔兹全开）" : ""}：选游戏、开局、打满 7 轮、回派对房结算`);
   await a.context().close(); await b.context().close();
 }
+async function solo() {
+  const a = await phone("单人"); await a.goto(base + "/?game=gh"); await a.locator(".gh-entry input").first().fill("一个人"); await a.getByRole("button", { name: "开一桌" }).click(); await a.locator(".gh-alone").waitFor({ timeout: 20000 });
+  await a.getByTestId("gh-level-" + (process.env.GH_LEVEL ?? 2)).click(); if (modules) await a.getByRole("button", { name: "华尔兹全开" }).click();
+  await a.waitForTimeout(400); await check(a, "单人准备"); await shot(a, "30-单人-准备"); await a.getByTestId("gh-start").click(); await a.locator(".gh-play").waitFor(); await shot(a, "31-单人-留员工");
+  let card = false, back = false;
+  await drive([[a, "单人"]], async () => await a.locator(".gh-final").count() > 0, "单人", async () => {
+    if (!card && await a.locator(".gh-watch.solo .gh-order-card").count()) { card = true; await shot(a, "32-单人-对手翻卡"); }
+    if (!back && await round(a, 3)) { back = true; await a.waitForTimeout(5200); await check(a, "单人第 3 轮结算"); await shot(a, "33-单人-皇帝来访"); await a.reload(); await a.locator(".gh-review, .gh-play").first().waitFor({ timeout: 15000 }); }
+  });
+  assert(card && back); await a.getByTestId("gh-again").waitFor(); await a.waitForTimeout(9000); await check(a, "单人总结算"); await shot(a, "34-单人-总结算"); await a.getByTestId("gh-again").click(); await a.locator(".gh-alone").waitFor();
+  results.push(`官方单人${modules ? "（华尔兹全开）" : ""}：选难度、留 6 名员工、对手照指令卡走完 7 轮、中途刷新、结算、再来一局`); await a.context().close();
+}
 process.on("SIGTERM", () => { server.kill("SIGKILL"); process.exit(1); });
 let fail: unknown;
-try { if (only !== "party") await normal(); if (only !== "normal") await party(); } catch (e) { fail = e; }
+try { if (!only || only === "normal") await normal(); if (!only || only === "party") await party(); if (!only || only === "solo") await solo(); } catch (e) { fail = e; }
 await browser.close(); server.kill("SIGKILL");
 for (const r of results) console.log("✓", r);
 for (const l of layout) console.log("版式：", l);

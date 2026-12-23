@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import "../fonts/zcool-xiaowei.css";
 import "./gh.css";
 import "./decor.css";
+import "./solo.css";
 import { GH_MAX, type GhAction, type GhSettings, type GhSnapshot } from "../../../../packages/grand-hotel/src/protocol.ts";
-import { guest } from "../../../../packages/grand-hotel/src/engine.ts";
+import { guest, RIVAL_NAME } from "../../../../packages/grand-hotel/src/engine.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { rejectFeedback } from "../feel/index.ts";
 import { Face, Sprites } from "./art.tsx";
+import { Portrait } from "./Solo.tsx";
 import { createRoom, seatKey, useGhRoom, type GhNet } from "./net.ts";
 import { seatStyle, Sheet } from "./parts.tsx";
 import { Scene } from "./Scene.tsx";
@@ -25,6 +27,8 @@ const MODULES: [Toggle, string, string][] = [
   ["m4", "万能钥匙", "可以拿钥匙抢下一轮先手"],
   ["m5", "更多员工和目标", "加入新员工、新目标和新的皇帝奖惩"],
 ];
+const NOT_SOLO: Toggle[] = ["m4", "draft"];
+const LEVELS: [1 | 2 | 3, string, string][] = [[1, "容易", "跳过带边框的符号"], [2, "普通", "多做银框的事"], [3, "困难", "指令卡上全都做"]];
 const VARIANTS: [Toggle, string, string][] = [["day", "白天版图", "每人的酒店颜色布局不同"], ["draft", "轮抽员工牌", "开局每次留 1 张，其余传给下一位"]];
 
 function Shell({ code, party, tools, children, stage, root, banner }: { code?: string; party?: boolean; tools?: ReactNode; children: ReactNode; stage: string; root?: RefObject<HTMLElement | null>; banner?: Banner | null }) {
@@ -52,7 +56,7 @@ function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   const go = async () => { setBusy(true); setError(""); const r = await createRoom(nonce); setBusy(false); if (r.ok) { sitLater(r.code); location.replace("/?game=gh&room=" + r.code); } else setError(r.error); };
   useEffect(() => { if (direct) void go(); }, []);
   return <Shell stage="entry"><section className="gh-entry">
-    <Marquee tall/><p>开一家维也纳的大饭店：招待客人、备好房间、雇员工，还要讨皇帝欢心。2 到 4 人，人不够可以加电脑。</p>
+    <Marquee tall/><p>开一家维也纳的大饭店：招待客人、备好房间、雇员工，还要讨皇帝欢心。1 到 4 人，一个人可以挑战官方单人对手，人不够也能加电脑。</p>
     <label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" placeholder="你叫什么" onChange={e => setName(e.target.value)}/></label>
     <button type="button" className="gh-btn main" disabled={busy} onClick={() => { if (name.trim()) setNickname(name.trim()); void go(); }}>{busy ? "正在开门…" : "开一桌"}</button>
     <form className="gh-join" onSubmit={e => { e.preventDefault(); if (name.trim()) setNickname(name.trim()); sitLater(code); location.href = "/?game=gh&room=" + code; }}><input value={code} maxLength={4} aria-label="朋友的房号" placeholder="房号" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}/><button className="gh-btn" disabled={code.length !== 4}>进朋友的桌</button></form>
@@ -65,8 +69,8 @@ const Marquee = ({ tall }: { tall?: boolean }) => <div className="gh-marquee" ar
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: GhSnapshot; me: number; host: boolean; party: boolean; net: GhNet; go: (a: GhAction) => Promise<boolean>; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), n = snap.players.length, set = snap.settings, all = MODULES.every(([k]) => set[k]), none = !MODULES.some(([k]) => set[k]);
   const change = (settings: Partial<GhSettings>) => void go({ type: "SETTINGS", settings }), away = snap.players.find(p => !p.online);
-  const why = n < 2 ? "至少要 2 位，可以加电脑" : away ? `等${away.name}回来` : "";
-  const line = (list: [Toggle, string, string][]) => list.map(([k, title, text]) => <button type="button" role="switch" aria-checked={set[k]} key={k} className="gh-switch" disabled={!host || busy} onClick={() => change({ [k]: !set[k] })}><i aria-hidden="true"/><span><b>{title}</b><small>{text}</small></span></button>);
+  const alone = n === 1, level = set.solo ?? 1, foe = RIVAL_NAME(set), why = !n ? "先坐下" : away ? `等${away.name}回来` : "";
+  const line = (list: [Toggle, string, string][]) => list.map(([k, title, text]) => <button type="button" role="switch" aria-checked={set[k] && !(alone && NOT_SOLO.includes(k))} key={k} className="gh-switch" disabled={!host || busy || alone && NOT_SOLO.includes(k)} onClick={() => change({ [k]: !set[k] })}><i aria-hidden="true"/><span><b>{title}</b><small>{alone && NOT_SOLO.includes(k) ? "一个人玩时用不上" : text}</small></span></button>);
   return <section className="gh-lobby"><Marquee/>
     {!party && <div className="gh-invite"><span>房号</span><b data-testid="gh-code">{snap.code}</b><button type="button" className="gh-btn" onClick={() => { void navigator.clipboard?.writeText(location.href).then(() => setNote("复制好了，发给朋友"), () => setNote("复制不了，把房号告诉朋友")); }}>复制邀请链接</button>{note && <small role="status">{note}</small>}</div>}
     <ul className="gh-people">{snap.players.map((p, i) => <li key={p.id} style={seatStyle(i)} data-off={!p.online || undefined}><b>{p.name}</b><small>{p.bot ? "电脑" : !p.online ? "不在线" : p.host ? "房主" : "已到"}</small>
@@ -75,12 +79,14 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: GhSnapshot; me:
       {host && !party && !p.bot && p.online && !p.host && <button type="button" disabled={busy} onClick={() => void go({ type: "TRANSFER_HOST", target: p.id })}>给房主</button>}</li>)}
       {host && n < GH_MAX && <li className="add"><button type="button" data-testid="gh-add-bot" disabled={busy} onClick={() => void go({ type: "ADD_BOT" })}>＋ 加电脑</button></li>}</ul>
     {me < 0 && !party ? <form className="gh-sit" onSubmit={e => { e.preventDefault(); if (name.trim()) void net.claim(name.trim()).then(err => { if (err) rejectFeedback(err); }); }}><label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" onChange={e => setName(e.target.value)}/></label><button className="gh-btn main" disabled={!net.online || !name.trim() || n >= GH_MAX}>{n >= GH_MAX ? "坐满了" : "坐下"}</button></form> : <>
+      {alone && <div className="gh-alone"><Portrait foe={foe} size={64}/><div><h2>一个人玩：对手是{foe}</h2><p>这是官方单人玩法，对手每回合翻一张指令卡照着做。分数比对手高才算赢</p>
+        <div className="gh-seg" role="group" aria-label="对手难度">{LEVELS.map(([v, title]) => <button type="button" key={v} data-testid={"gh-level-" + v} aria-pressed={level === v} disabled={!host || busy} onClick={() => change({ solo: v })}>{title}</button>)}</div><small>{LEVELS[level - 1][2]}。想和人玩，就等朋友进来，或者点上面加电脑</small></div></div>}
       <h2>玩哪一版</h2>
       <div className="gh-seg" role="group" aria-label="版本"><button type="button" aria-pressed={none} disabled={!host || busy} onClick={() => change(Object.fromEntries(MODULES.map(([k]) => [k, false])))}>基础版</button><button type="button" aria-pressed={all} disabled={!host || busy} onClick={() => change(Object.fromEntries(MODULES.map(([k]) => [k, true])))}>华尔兹全开</button><button type="button" aria-pressed={!all && !none} disabled>自己搭配</button></div>
-      <p className="gh-tip">第一次玩建议选基础版，一局约 {25 * Math.max(2, n)} 分钟</p>
+      <p className="gh-tip">第一次玩建议选基础版，一局约 {alone ? 40 : 25 * n} 分钟</p>
       {line(MODULES)}<h2>开局变化</h2>{line(VARIANTS)}
-      <label className="gh-first">谁先手<select value={set.starterId ?? ""} disabled={!host || busy} onChange={e => change({ starterId: e.target.value || null })}><option value="">随机</option>{snap.players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      <footer>{host ? <button type="button" className="gh-btn main" data-testid="gh-start" disabled={busy || !!why} onClick={() => void go({ type: "START" })}>{why || "开门营业"}</button> : <p role="status">等房主开始</p>}</footer></>}
+      {!alone && <label className="gh-first">谁先手<select value={set.starterId ?? ""} disabled={!host || busy} onChange={e => change({ starterId: e.target.value || null })}><option value="">随机</option>{snap.players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+      <footer>{host ? <button type="button" className="gh-btn main" data-testid="gh-start" disabled={busy || !!why} onClick={() => void go({ type: "START" })}>{why || (alone ? `一个人玩，挑战${foe}` : "开门营业")}</button> : <p role="status">等房主开始</p>}</footer></>}
   </section>;
 }
 

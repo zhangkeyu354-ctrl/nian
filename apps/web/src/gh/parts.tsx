@@ -2,12 +2,13 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { BOARDS } from "../../../../packages/grand-hotel/src/cards.ts";
 import { EMPEROR_VP, REHEARSALS, ROOM_VP } from "../../../../packages/grand-hotel/src/boards.ts";
 import {
-  colorAt, COLOR_NAME, danced, danceSeats, guest, hall, hireCost, ITEM_NAME, ITEMS, missing, objective, staff, tables, tile, total, complete, turnNumbers, type Seat, type State, type Table as Cafe,
+  colorAt, COLOR_NAME, danced, danceSeats, guest, hall, isRival, hireCost, ITEM_NAME, ITEMS, missing, objective, staff, tables, tile, total, complete, turnNumbers, type Seat, type State, type Table as Cafe,
 } from "../../../../packages/grand-hotel/src/engine.ts";
 import { fxLine, staffText, WHEN } from "../../../../packages/grand-hotel/src/text.ts";
 import type { GhSnapshot } from "../../../../packages/grand-hotel/src/protocol.ts";
 import { Chips, EmptyTable, Face, Icon, ItemToken, orderText, Plaque, Roof, RoomArt, SEAT_COLOR } from "./art.tsx";
 import { Num } from "./num.tsx";
+import { Gear } from "./Solo.tsx";
 
 export function Sheet({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -23,11 +24,11 @@ export const minus = (n: number) => String(n).replace("-", "−");
 export const seatStyle = (i: number) => ({ "--seat": SEAT_COLOR[i] }) as CSSProperties;
 
 /** 排队的客人。 */
-export function GuestCard({ id, price, picked, onClick, slot, disabled }: { id: number; price?: number; picked?: boolean; onClick?: () => void; slot?: number; disabled?: boolean }) {
+export function GuestCard({ id, price, picked, onClick, slot, disabled, geared }: { id: number; geared?: boolean; price?: number; picked?: boolean; onClick?: () => void; slot?: number; disabled?: boolean }) {
   const g = guest(id);
   return <button type="button" className="gh-guest" data-color={g.color} data-picked={picked || undefined} data-slot={slot} data-guest={id} data-off={disabled || undefined} onClick={onClick}
     aria-label={`${g.name}，${COLOR_NAME[g.color]}色，点了${orderText(g.order)}，${g.vp} 分，${fxLine(g.fx)}${price === undefined ? "" : price ? `，接待要 ${price} 克朗` : "，免费接待"}`}>
-    <Face kind="guest" id={id}/><Plaque n={g.vp}/>
+    <Face kind="guest" id={id}/><Plaque n={g.vp}/>{geared && <span className="gh-geared" title="多付 1 克朗"><Gear size={24}/></span>}
     <span className="gh-order">{[...g.order].map((k, i) => <ItemToken key={i} k={k as "S"} size={18}/>)}</span>
     <span className="gh-cloth">{g.fx.length ? <Chips fx={g.fx}/> : <small>没有奖励</small>}</span>
     {price !== undefined && <span className="gh-price" data-free={!price || undefined}>{price ? <><Icon k="coin" size={14}/>{price}</> : "免费"}</span>}
@@ -67,6 +68,7 @@ export function Hotel({ s, who, marks, onCell, small }: { s: State; who: number;
         return <button type="button" key={c} className="gh-room" data-cell={c} data-color={color} data-room={r} data-join={join} data-group-full={full || undefined} data-mark={mark !== undefined || undefined} disabled={mark === undefined} onClick={() => onCell?.(c)}
           aria-label={`${f + 1} 楼第 ${x + 1} 间，${COLOR_NAME[color]}色，${["还没准备", "空房", "已住客"][r]}${mark ? "，" + mark : ""}`}>
           <RoomArt state={r} guestId={home.get(c)}/>
+          {isRival(s, who) && s.solo!.cells.includes(c) && <span className="gh-geared"><Gear size={18}/></span>}
           {mark ? <b>{mark}</b> : !r && ROOM_VP[c] ? <small>{ROOM_VP[c]}</small> : null}
         </button>;
       })}
@@ -74,9 +76,9 @@ export function Hotel({ s, who, marks, onCell, small }: { s: State; who: number;
   </div>;
 }
 
-export function StaffCard({ id, disc, note, onClick, off, used, flipped }: { id: number; disc?: number; note?: string; onClick?: () => void; off?: string; used?: boolean; flipped?: boolean }) {
+export function StaffCard({ id, disc, note, onClick, off, used, flipped, picked }: { id: number; picked?: boolean; disc?: number; note?: string; onClick?: () => void; off?: string; used?: boolean; flipped?: boolean }) {
   const c = staff(id), cost = disc === undefined ? c.cost : hireCost(id, disc);
-  return <button type="button" className="gh-staff" data-staff={id} data-when={c.when} data-off={!!off || undefined} data-used={used || flipped || undefined} disabled={!onClick} onClick={onClick}>
+  return <button type="button" className="gh-staff" data-staff={id} data-when={c.when} data-off={!!off || undefined} data-used={used || flipped || undefined} data-picked={picked || undefined} aria-pressed={picked} disabled={!onClick} onClick={onClick}>
     <Face kind="staff" id={id}/>
     <span className="gh-staff-main"><strong>{c.name}</strong><i>{WHEN[c.when]}</i><span>{staffText(id)}</span>{(off || note) && <em>{off || note}</em>}</span>
     <span className="gh-cost"><Icon k="coin" size={18}/>{cost !== c.cost && <s>{c.cost}</s>}<b>{cost || "免费"}</b></span>

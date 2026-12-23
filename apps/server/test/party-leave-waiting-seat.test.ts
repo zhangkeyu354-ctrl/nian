@@ -74,7 +74,8 @@ async function table(game: Game) {
   };
   const people = [];
   let code = "";
-  for (const name of ["甲", "乙", "丙", "丁"].slice(0, adapter.min + 1)) {
+  // 能一个人玩的游戏也要留下至少两人，才验得到剩余座位的对应关系。
+  for (const name of ["甲", "乙", "丙", "丁"].slice(0, Math.max(2, adapter.min) + 1)) {
     const parent = await open();
     const a = await emit(parent, code ? "party:join" : "party:create", { code, name });
     expect(a.ok).toBe(true);

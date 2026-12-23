@@ -3,7 +3,7 @@
  * 副本里的牌堆会先打乱，电脑不会偷看还没翻开的牌。
  */
 import {
-  apply, canGoal, canKey, canPass, canTakeAny, checkinCells, complete, count, danceSeats, danced, dieQuote, doable, finalLines, floorOf, FOOD, goalMet, guest, guestCost, hireCost, ITEMS,
+  actCost, apply, canGoal, isRival, canKey, canPass, canTakeAny, checkinCells, complete, count, danceSeats, danced, dieQuote, doable, finalLines, floorOf, FOOD, goalMet, guest, guestCost, hireCost, ITEMS,
   colorAt, missing, occupied, orderSize, roomCells, roomCost, staff, tables, tile, total, vacant, waiting, type Move, type Rng, type State, type Todo,
 } from "./engine.ts";
 import { BOARDS, type Item } from "./cards.ts";
@@ -131,7 +131,7 @@ function choices(s: State, who: number, t: Todo): Move[] {
     case "draw3": out.push(...t.cards!.filter(c => hireCost(c, t.disc) <= p.money).map(card => d({ card }))); break;
     case "guest": s.queue.forEach((x, slot) => { if (x != null) out.push(d({ slot })); }); break;
     case "dance": out.push(...dancing(s, who, t.disc ?? 0).map(d)); break;
-    case "act": for (const v of [1, 2, 3, 4, 5, 6]) if (count(s, v)) for (const as of v === 6 ? (p.money ? [1, 2, 3, 4, 5] : []) : [v]) out.push(d({ v, as })); break;
+    case "act": for (const v of [1, 2, 3, 4, 5, 6]) if (count(s, v)) for (const as of actCost(s, v) > p.money ? [] : v === 6 ? [1, 2, 3, 4, 5] : [v]) out.push(d({ v, as })); break;
     case "fill": p.cafe.forEach((c, table) => { if (total(missing(c))) out.push(d({ table })); }); break;
     case "dove": out.push(...p.doves.map(pick => d({ pick }))); break;
     case "pay": out.push(d({ pay: true }), d({ pay: false })); break;
@@ -140,6 +140,7 @@ function choices(s: State, who: number, t: Todo): Move[] {
     case "fire": out.push(...t.from!.map(card => d({ card }))); break;
     case "recall": for (const row of [0, 1, 2]) if (s.halls[t.hall!].rows[row].includes(who) || t.hall === 2 && row === 2 && s.balcony.includes(who)) out.push(d({ row })); break;
     case "payItem": out.push(d({ items: [[...FOOD].filter(k => p.kitchen[k]).sort((a, b) => p.kitchen[b] - p.kitchen[a])[0]] })); break;
+    case "gift": out.push(...t.from!.map(table => d({ table }))); break;
     case "bin": out.push(...s.dice.map(x => d({ v: x.c }))); break;
     default: out.push(d({}));
   }
@@ -189,7 +190,7 @@ function best(s: State, who: number, moves: Move[], rng: Rng, score: (c: State) 
   for (const move of moves) { const c = attempt(s, who, move, rng); if (!c) continue; const v = score(c); if (!top || v > top.score) top = { move, score: v }; }
   return top;
 }
-const ORDER = ["place", "bell", "dove", "pay", "fill", "one", "any", "dishes", "drinks", "split", "guest", "occ", "act", "room", "dance", "draw3", "hire", "money"];
+const ORDER = ["place", "bell", "dove", "pay", "fill", "one", "any", "dishes", "drinks", "split", "guest", "occ", "act", "room", "dance", "draw3", "hire", "money", "gift"];
 function pickTodo(s: State, who: number, rng: Rng): Move | null {
   const p = s.players[who], list = [...p.todo].filter(t => s.phase !== "rooms0" || t.must || !p.todo.some(x => x.must)).sort((a, b) => rank(a) - rank(b));
   function rank(t: Todo) { return (doable(s, who, t) ? 0 : 100) + ORDER.indexOf(t.kind); }
@@ -219,10 +220,13 @@ function finishTurn(s: State, who: number, rng: Rng) {
 export function botMove(real: State, who: number, rng: Rng = noRng): Move | null {
   if (!waiting(real).includes(who)) return null;
   if (real.phase === "review") return { type: "READY" };
+  if (isRival(real, who)) return { type: "SOLO" };
   const s = copy(real); s.log = []; s.guestDeck = shuffled(s.guestDeck, rng); s.staffDeck = shuffled(s.staffDeck, rng);
   const p = s.players[who];
+  if (s.phase === "draft" && s.solo) return { type: "KEEP", cards: [...s.packs[who]].sort((a, b) => worth(b) - worth(a)).slice(0, 6) };
   if (s.phase === "draft") return { type: "DRAFT", card: [...s.packs[who]].sort((a, b) => worth(b) - worth(a))[0] };
   if (p.todo.length) return pickTodo(s, who, rng);
+  if (s.phase === "auction" && s.solo) return { type: "HOTEL", hotel: s.entrances[rng(s.entrances.length)] };
   if (s.phase === "auction") {
     const limit = 2 + Math.floor((who * 7 + s.entrances.length * 3) % 3);
     if (!s.auction) return { type: "BID", hotel: s.entrances[rng(s.entrances.length)], bid: 0 };
@@ -258,9 +262,11 @@ export function safeMove(s: State, who: number, rng: Rng = noRng): Move | null {
   if (!waiting(s).includes(who)) return null;
   const p = s.players[who], list: Move[] = [];
   if (s.phase === "review") return { type: "READY" };
+  if (isRival(s, who)) return { type: "SOLO" };
+  if (s.phase === "draft" && s.solo) return { type: "KEEP", cards: s.packs[who].slice(0, 6) };
   if (s.phase === "draft") return { type: "DRAFT", card: s.packs[who][0] };
   if (p.todo.length) for (const t of p.todo) list.push(...choices(s, who, t));
-  else if (s.phase === "auction") list.push(s.auction ? { type: "BID_PASS" } : { type: "BID", hotel: s.entrances[0], bid: 0 });
+  else if (s.phase === "auction") list.push(s.solo ? { type: "HOTEL", hotel: s.entrances[0] } : s.auction ? { type: "BID_PASS" } : { type: "BID", hotel: s.entrances[0], bid: 0 });
   else if (s.phase === "rehearsal") list.push({ type: "REHEARSAL", board: s.rehearsals[0] });
   else { list.push({ type: "END" }); for (const d of s.dice) for (const as of d.v === 6 ? [1, 2, 3, 4, 5] : [d.v]) list.push({ type: "DIE", v: d.v, color: d.c ?? null, as }); list.push({ type: "PASS" }); }
   return list.find(m => attempt(s, who, m, rng)) ?? null;

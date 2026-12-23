@@ -7,10 +7,11 @@
  */
 import { BOARDS, GUESTS, STAFF, type Color, type Fx, type Guest, type Item, type Staff } from "./cards.ts";
 import { CELEBRITIES, DOVE, EMPEROR_VP, ENTRANCES, GROUP_BONUS, GROUP_BONUS_PAULWEI, HALLS, OBJECTIVES, OBJECTIVE_VP, REHEARSALS, ROOM_VP, TILES } from "./boards.ts";
+import { ELISABETH, LEOPOLD, soloCard, SOLO_HOTELS, type SoloHotelId } from "./solo-cards.ts";
 
 export type Rng = (max: number) => number;
 export type Items = Record<Item, number>;
-export type Kind = "place" | "any" | "one" | "dishes" | "drinks" | "split" | "room" | "occ" | "hire" | "draw3" | "guest" | "dance" | "act" | "fill" | "bell" | "money" | "dove" | "pay" | "return" | "demolish" | "fire" | "recall" | "payItem" | "bin";
+export type Kind = "place" | "any" | "one" | "dishes" | "drinks" | "split" | "room" | "occ" | "hire" | "draw3" | "guest" | "dance" | "act" | "fill" | "bell" | "money" | "dove" | "pay" | "return" | "demolish" | "fire" | "recall" | "payItem" | "bin" | "gift";
 export interface Todo {
   id: number; kind: Kind; n: number;
   /** 减价；99 = 免费 */
@@ -38,6 +39,14 @@ export interface Player {
 }
 export interface Die { v: number; c?: number }
 export interface Options { m1: boolean; m2: boolean; m3: boolean; m4: boolean; m5: boolean; promo: boolean; day: boolean; draft: boolean }
+/** 官方单人模式：0 号座是玩家，1 号座是照指令卡走的对手。 */
+export interface Solo {
+  level: 1 | 2 | 3; deck: number[]; /** 翻过的指令卡，最后一张是最近一次 */ seen: number[]; /** 这张指令卡还剩哪几步 */ left: string[]; /** 还没翻开的 5 名终局员工 */ pile: number[];
+  /** 三个公共目标的进度：0 没开始，1 = III，2 = II，3 已完成 */ goals: number[]; hotel: SoloHotelId | null;
+  /** 九星客栈的星 */ stars: number; /** 收费桥：每个点数上的收费牌，下标 1–6 */ tolls: number[];
+  /** 寿司度假村：带齿轮的房间、带齿轮的客人 */ cells: number[]; gears: number[];
+  /** 高定酒店：每个点数上的餐饮（下标 1–6）、剩下的餐饮、给贵客留的房间 */ items: (Item | null)[]; pool: Item[]; kept: { id: number; cell: number }[];
+}
 export interface Fxe { t: string; p: number; [k: string]: unknown }
 export interface Line { label: string; vp: number }
 export interface State {
@@ -51,7 +60,8 @@ export interface State {
   auction: { hotel: string; bid: number; high: number; active: number[]; turn: number } | null;
   packs: number[][]; picked: (number | null)[]; drafted: number[][];
   turn: { guest: number; die: boolean; act: number | null; boosted: boolean; wray: boolean; touched: boolean; acc: { e: number; dish: number; drink: number }; offered: number[] };
-  order: number[]; report: { round: number; rows: { /** 结算前的分数，只给演出用 */ from: number; before: number; track: number; good: boolean; bad: boolean; hall: number; ren: number }[] } | null;
+  order: number[]; report: { round: number; rows: { /** 结算前的分数，只给演出用 */ from: number; before: number; track: number; good: boolean; bad: boolean; hall: number; ren: number; star?: number }[] } | null;
+  solo?: Solo;
   final: Line[][] | null; winners: number[]; nextId: number;
   /** 会露出新信息（抽牌、翻客人、掷骰）就加一，之前的操作不能再撤回 */
   reveal: number;
@@ -61,6 +71,7 @@ export interface State {
 
 export type Move =
   | { type: "DRAFT"; card: number }
+  | { type: "KEEP"; cards: number[] } | { type: "HOTEL"; hotel: string } | { type: "SOLO" }
   | { type: "BID"; hotel?: string; bid: number } | { type: "BID_PASS" }
   | { type: "REHEARSAL"; board: number }
   | { type: "PASS" } | { type: "GUEST"; slot: number }
@@ -109,7 +120,7 @@ export function missing(t: Table): Items {
 }
 export const orderSize = (id: number) => guest(id).order.length;
 const active = (s: State, who: number) => s.phase === "turn" && s.actor === who;
-export const celeb = (s: State, who: number, id: string) => active(s, who) && s.players[who].celebs.includes(id);
+export const celeb = (s: State, who: number, id: string) => active(s, who) && !isRival(s, who) && s.players[who].celebs.includes(id);
 export function complete(s: State, who: number, t: Table) {
   const left = total(missing(t));
   return left === 0 || left === 1 && orderSize(t.id) > 1 && celeb(s, who, "freud");
@@ -143,15 +154,18 @@ export function danceSeats(s: State, who: number, disc = 0, rich = false): Seat[
 }
 
 export const hireCost = (id: number, disc = 0) => disc >= 99 ? 0 : Math.max(0, staff(id).cost - disc);
-export const guestCost = (s: State, who: number, slot: number) => has(s.players[who], 25) ? 0 : [3, 2, 1, 0, 0][slot];
+/** 接第几位客人要多少钱；寿司度假村的齿轮客人就算免费接也要多付 1 克朗。 */
+export const guestCost = (s: State, who: number, slot: number, free = false) => (free || has(s.players[who], 25) ? 0 : [3, 2, 1, 0, 0][slot]) + geared(s, s.queue[slot]);
+const geared = (s: State, id: number | null) => s.solo?.gears.filter(g => g === id).length ?? 0;
 
 // ───────── 开局 ─────────
 export const DEFAULTS: Options = { m1: false, m2: false, m3: false, m4: false, m5: false, promo: false, day: false, draft: false };
 function shuffle<T>(list: T[], rng: Rng) { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = rng(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-export function setup(n: number, opts: Partial<Options>, rng: Rng, start = rng(n)): State {
+export function setup(n: number, opts: Partial<Options>, rng: Rng, start = rng(n), level: 0 | 1 | 2 | 3 = 0, rival?: SoloHotelId): State {
   if (n < 2 || n > 4) bad("需要 2 到 4 名玩家");
-  const o = { ...DEFAULTS, ...opts };
+  if (level) { n = 2; start = RIVAL; }
+  const o = { ...DEFAULTS, ...opts, ...(level ? { m4: false, draft: false } : {}) };
   const mod = (m: number) => m === 0 || m === 1 && o.m1 || m === 5 && o.m5 || m === 9 && o.promo;
   const guests = shuffle(GUESTS.filter(g => mod(g.mod)).map(g => g.id), rng), deck = shuffle(STAFF.filter(x => mod(x.mod)).map(x => x.id), rng);
   const groups = ["A", "B", "C"] as const;
@@ -159,7 +173,10 @@ export function setup(n: number, opts: Partial<Options>, rng: Rng, start = rng(n
   const tiles = groups.map(g => shuffle(TILES.filter(x => x.group === g && mod(x.mod)).map(x => x.id), rng));
   const boards = o.day ? shuffle(["dayA", "dayB", "dayC", "dayD"], rng) : Array(4).fill("night");
   const celebs = o.m2 ? shuffle(CELEBRITIES.filter(c => !c.m1 || o.m1).map(c => c.id), rng) : [];
-  const entrances = o.m3 ? shuffle(ENTRANCES.filter(c => !c.m1 || o.m1).map(c => c.id), rng).slice(0, n) : [];
+  const entrances = o.m3 ? shuffle(ENTRANCES.filter(c => !c.m1 || o.m1).map(c => c.id), rng).slice(0, level ? 3 : n) : [];
+  // 单人：先从终局员工里抽 5 张给对手，其余洗回去
+  const pile = level ? shuffle(deck.filter(x => staff(x).when === "end"), rng).slice(0, 5) : [];
+  if (level) deck.splice(0, deck.length, ...shuffle(deck.filter(x => !pile.includes(x)), rng));
   const s: State = {
     v: 1, opts: o, n, round: 1, phase: "guest0", start, actor: start, players: [], dice: [], queue: [], guestDeck: guests, guestDiscard: [], staffDeck: deck,
     objectives: objectives.map(x => ({ id: x[0], marks: [] })), tiles: tiles.map(x => x[0]),
@@ -170,38 +187,48 @@ export function setup(n: number, opts: Partial<Options>, rng: Rng, start = rng(n
     auction: null, packs: [], picked: [], drafted: [], turn: freshTurn(), order: [], report: null, final: null, winners: [], nextId: 1, reveal: 0, events: [], log: [],
   };
   for (let i = 0; i < n; i++) {
-    const seat = (i - start + n) % n, kitchen = noItems();
+    const seat = (i - start + n) % n, kitchen = noItems(), rival = level > 0 && i === RIVAL;
+    if (rival) {
+      s.players.push({ ...blank(), board: "night", tile: 1, rest: o.m1 ? [1, 2, 3, 4] : [0, 0, 0, 0] }); continue;
+    }
     if (!o.m3) for (const k of FOOD) kitchen[k] = 1;
     if (o.m1) kitchen.H = 1;
     s.players.push({
-      money: o.m4 ? 9 + seat : 10, vp: 0, emperor: 0, kitchen, hand: deck.splice(0, 6), staff: [], used: [], spent: [], rooms: Array(20).fill(0), groups: [], opened: [],
-      cafe: [], board: boards[i], tile: seat + 1, dice: [], passed: false, everPassed: false, goals: [], celebs: [], einstein: false, entrance: null, doves: [], own: [], ownDone: 0, wray: [],
-      rehearsal: -1, rest: [0, 0, 0, 0], pile: [], keep: [], sent: [], todo: [], ready: false, stats: {},
+      ...blank(), money: level && o.m3 ? 7 : o.m4 ? 9 + seat : 10, kitchen, hand: deck.splice(0, level ? 10 : 6), board: boards[i], tile: seat + 1,
     });
   }
+  if (level) openSolo(s, level, pile, rng, rival);
   while (s.queue.length < 5) s.queue.unshift(drawGuest(s, rng));
-  if (o.draft) { s.phase = "draft"; s.packs = s.players.map(p => p.hand); s.players.forEach(p => { p.hand = []; }); s.picked = Array(n).fill(null); s.drafted = s.players.map(() => []); }
+  if (level) { s.phase = "draft"; s.packs = [s.players[0].hand, []]; s.players[0].hand = []; s.picked = [null, 0]; s.drafted = [[], []]; }
+  else if (o.draft) { s.phase = "draft"; s.packs = s.players.map(p => p.hand); s.players.forEach(p => { p.hand = []; }); s.picked = Array(n).fill(null); s.drafted = s.players.map(() => []); }
   else afterDraft(s, rng);
   return s;
 }
+const blank = (): Player => ({
+  money: 0, vp: 0, emperor: 0, kitchen: noItems(), hand: [], staff: [], used: [], spent: [], rooms: Array(20).fill(0), groups: [], opened: [],
+  cafe: [], board: "night", tile: 1, dice: [], passed: false, everPassed: false, goals: [], celebs: [], einstein: false, entrance: null, doves: [], own: [], ownDone: 0, wray: [],
+  rehearsal: -1, rest: [0, 0, 0, 0], pile: [], keep: [], sent: [], todo: [], ready: false, stats: {},
+});
 const freshTurn = (): State["turn"] => ({ guest: 0, die: false, act: null, boosted: false, wray: false, touched: false, acc: { e: 0, dish: 0, drink: 0 }, offered: [] });
 function drawGuest(s: State, rng: Rng): number | null {
   if (!s.guestDeck.length) { s.guestDeck = shuffle(s.guestDiscard, rng); s.guestDiscard = []; }
   return s.guestDeck.shift() ?? null;
 }
 function afterDraft(s: State, _rng: Rng) {
-  if (s.opts.m3) { s.phase = "auction"; s.actor = s.start; s.auction = null; } else beginRehearsal(s);
+  if (s.opts.m3) { s.phase = "auction"; s.actor = s.solo ? 0 : s.start; s.auction = null; } else beginRehearsal(s);
 }
 /** 从首位玩家右手边起逆时针。 */
-const backwards = (s: State) => Array.from({ length: s.n }, (_, i) => (s.start - 1 - i + 2 * s.n) % s.n);
+const backwards = (s: State) => Array.from({ length: s.n }, (_, i) => (s.start - 1 - i + 2 * s.n) % s.n).filter(i => !isRival(s, i));
 function beginRehearsal(s: State) {
   if (!s.opts.m1) return beginGuests(s);
+  if (s.solo) { s.players[0].rehearsal = s.rehearsals[0]; s.players[0].rest = [1, 2, 3, 4]; s.rehearsals = []; return beginGuests(s); }
   s.phase = "rehearsal"; s.order = backwards(s); s.actor = s.order[0];
 }
 function beginGuests(s: State) { s.phase = "guest0"; s.order = backwards(s); s.actor = s.order[0]; for (const i of s.order) push(s, i, { kind: "guest", n: 1, free: true, must: true, setup: true, src: "第一位客人" }); }
 function beginRooms(s: State) {
   s.phase = "rooms0"; s.actor = -1;
   s.players.forEach((p, i) => {
+    if (isRival(s, i)) return;
     push(s, i, { kind: "room", n: 3, must: true, setup: true, src: "开局准备 3 间房" });
     if (p.entrance === "paulwei") push(s, i, { kind: "room", n: 2, src: "保尔威城堡：可再准备 2 间" });
     if (p.entrance === "dove") push(s, i, { kind: "room", n: 1, disc: 99, src: "白鸽：免费再准备 1 间" });
@@ -310,9 +337,9 @@ export function doable(s: State, who: number, t: Todo): boolean {
     case "room": return roomCells(s, who, t.disc, t.maxFloor).length > 0;
     case "occ": return vacant(p, t.maxFloor).length > 0;
     case "hire": return p.hand.some(c => hireCost(c, t.disc) <= p.money);
-    case "guest": return p.cafe.length < tables(p) && s.queue.some(x => x != null);
+    case "guest": return p.cafe.length < tables(p) && s.queue.some((x, i) => x != null && guestCost(s, who, i, true) <= p.money);
     case "dance": return danceSeats(s, who, t.disc).length > 0;
-    case "act": return s.dice.some(d => d.v !== 6) || s.dice.length > 0 && p.money > 0;
+    case "act": return s.dice.some(d => actCost(s, d.v) <= p.money);
     case "fill": return p.cafe.some(c => total(missing(c)) > 0);
     default: return true;
   }
@@ -355,6 +382,10 @@ function occupy(s: State, who: number, cell: number) {
   const groups = BOARDS[p.board].groups, gi = groups.findIndex(g => g.includes(cell)), g = groups[gi];
   if (p.entrance === "stroup" && !p.opened.includes(gi) && g.filter(c => p.rooms[c] === 2).length === 1) {
     p.opened.push(gi); grant(s, who, [color === "B" ? "v:3" : color === "R" ? "m:2" : "e:2"], "斯特鲁普");
+  }
+  if (s.solo?.stars) {
+    const n = Math.min(s.solo.stars, Number([0, 1, 2, 3].every(f => p.rooms[f * 5 + cell % 5] === 2)) + Number([0, 1, 2, 3, 4].every(c => p.rooms[floorOf(cell) * 5 + c] === 2)));
+    if (n) { s.solo.stars -= n; s.events.push({ t: "star", p: RIVAL, n: -n }); note(s, who, `摘掉九星客栈 ${n} 颗星`); }
   }
   if (g.every(c => p.rooms[c] === 2) && !p.groups.includes(gi)) {
     p.groups.push(gi);
@@ -410,9 +441,16 @@ function takeGuest(s: State, who: number, slot: number, free: boolean, rng: Rng)
   const p = s.players[who], id = Number.isInteger(slot) ? s.queue[slot] : null;
   if (id == null) return bad("请选一位排队的客人");
   if (p.cafe.length >= tables(p)) bad("咖啡厅满座了，先送走一位客人");
-  spend(s, who, free ? 0 : guestCost(s, who, slot));
-  s.queue.splice(slot, 1); s.queue.unshift(drawGuest(s, rng)); s.reveal++;
+  spend(s, who, guestCost(s, who, slot, free));
+  if (s.solo) s.solo.gears = s.solo.gears.filter(g => g !== id);
   p.cafe.push({ id, got: noItems() }); s.events.push({ t: "guest", p: who, id, slot }); note(s, who, `接待${guest(id).name}`);
+  refill(s, slot, rng);
+}
+/** 队伍右移补人。带齿轮的客人排到最右边时，寿司度假村得 8 分。 */
+function refill(s: State, slot: number, rng: Rng) {
+  s.queue.splice(slot, 1); s.queue.unshift(drawGuest(s, rng)); s.reveal++;
+  const last = s.queue[4], n = geared(s, last); if (!n) return;
+  s.solo!.gears = s.solo!.gears.filter(g => g !== last); gainVp(s, RIVAL, 8 * n, "寿司度假村");
 }
 
 // ───────── 雇员工 ─────────
@@ -444,7 +482,17 @@ export const kozi = (s: State, who: number, v: number) => s.players[who].entranc
 export function dieQuote(s: State, who: number, v: number, color: number | null = null, from?: number) {
   const p = s.players[who], n = count(s, v) + (from ? 1 : 0);
   const extra = (v <= 2 && has(p, 13) ? 1 : 0) + (v === 6 && has(p, 17) ? 1 : 0) + (v === 5 && has(p, 18) ? 2 : 0);
-  return { strength: n + extra, cost: (v === 6 && !has(p, 17) ? 1 : 0) + (color != null ? n - 1 : 0), dice: n };
+  return { strength: n + extra, cost: (v === 6 && !has(p, 17) ? 1 : 0) + (color != null ? n - 1 : 0) + (tollFree(s, who) ? 0 : toll(s, v)), dice: n };
+}
+/** 收费桥：这个点数要不要多付 1 克朗。 */
+export const toll = (s: State, v: number) => s.solo?.tolls[v] ? 1 : 0;
+/** 身无分文、到处都要收费：扣 5 分，这回合免费。 */
+export const tollFree = (s: State, who: number) => s.solo?.hotel === "toll" && !isRival(s, who) && s.players[who].money === 0 && s.dice.length > 0 && s.dice.every(d => toll(s, d.v));
+/** 不拿骰子、只用一次行动的花费。 */
+export const actCost = (s: State, v: number) => (v === 6 ? 1 : 0) + toll(s, v);
+function payToll(s: State, v: number) {
+  const n = s.solo?.tolls[v] ?? 0; if (!n) return;
+  s.solo!.tolls[v]--; note(s, RIVAL, `收过桥费，得 ${n} 分`); gainVp(s, RIVAL, n, "收费桥");
 }
 function moveDie(s: State, who: number, v: number, from?: number) {
   if (from == null) return;
@@ -458,15 +506,17 @@ function takeDie(s: State, who: number, m: Extract<Move, { type: "DIE" }>) {
   const color = m.color ?? null, i = s.dice.findIndex(d => d.v === v && (color == null ? d.c == null : d.c === color));
   if (i < 0) bad(color == null && count(s, v) ? "这里只剩彩色骰子" : "这个点数没有骰子了");
   const q = dieQuote(s, who, v, color), as = v === 6 ? m.as ?? 0 : v;
-  const stuck = !m.boost && q.cost > p.money && !canTakeAny(s, who);
+  const stuck = !m.boost && q.cost > p.money && !canTakeAny(s, who), fined = !stuck && tollFree(s, who);
   if (!stuck) spend(s, who, q.cost + (m.boost ? 1 : 0));
   s.dice.splice(i, 1); s.turn.die = true; s.turn.act = v; s.turn.boosted = !!m.boost; p.dice.push(v);
   s.events.push({ t: "die", p: who, v, color, as }); note(s, who, `拿走 ${v} 点骰子`);
   if (color != null && !stuck) {
     const c = s.lounge[color]; if (c) { s.lounge[color] = null; p.celebs.push(c.id); s.events.push({ t: "celeb", p: who, id: c.id }); note(s, who, `请来${celebrity(c.id).name}`); gainVp(s, who, c.vp, "名人"); }
   }
-  corogari(s, who);
+  if (fined) gainVp(s, who, -5, "付不起过桥费");
+  corogari(s, who); gift(s, who, v);
   if (stuck) { note(s, who, "付不起这颗骰子的费用，行动作废"); return; }
+  payToll(s, v);
   const n = q.strength + (m.boost ? 1 : 0);
   mainAction(s, who, as, n, v);
   if ((v === 3 || v === 4) && has(p, 12)) gainVp(s, who, 2, "客房总管");
@@ -563,7 +613,14 @@ export function apply(s: State, who: number, m: Move, rng: Rng) {
   s.events = [];
   const p = s.players[who];
   if (m.type === "READY") { if (s.phase !== "review") bad("现在不需要确认"); p.ready = true; if (s.players.every(x => x.ready)) nextRound(s, rng); return; }
-  if (m.type === "DRAFT") { if (s.phase !== "draft") bad("现在不能选牌"); return draft(s, who, m.card, rng); }
+  if (m.type === "KEEP") {
+    const pack = s.packs[who]; if (s.phase !== "draft" || !s.solo) bad("现在不能选牌");
+    if (!Array.isArray(m.cards) || new Set(m.cards).size !== 6 || m.cards.length !== 6 || m.cards.some(c => !pack.includes(c))) bad("请留下 6 张员工牌");
+    p.hand = [...m.cards]; s.staffDeck.push(...pack.filter(c => !m.cards.includes(c))); s.packs = []; s.drafted = []; s.picked = []; s.reveal++; return afterDraft(s, rng);
+  }
+  if (m.type === "SOLO") { if (!isRival(s, who) || s.phase !== "turn") bad("现在不能这样做"); return rivalStep(s, rng); }
+  if (isRival(s, who)) bad("对手只照指令卡行动");
+  if (m.type === "DRAFT") { if (s.solo) bad("请一次选好 6 张"); if (s.phase !== "draft") bad("现在不能选牌"); return draft(s, who, m.card, rng); }
   if (m.type === "DO" || m.type === "SKIP") {
     const t = p.todo.find(x => x.id === m.id) ?? bad("这一步已经完成了");
     if (s.phase === "rooms0" && !t.must && p.todo.some(x => x.must)) bad("先准备好开局的 3 间房");
@@ -572,7 +629,11 @@ export function apply(s: State, who: number, m: Move, rng: Rng) {
     settle(s, who); return advance(s, who, rng);
   }
   if (p.todo.length) bad("先处理完手上的奖励");
-  if (m.type === "BID" || m.type === "BID_PASS") { if (s.phase !== "auction") bad("现在不是竞价"); return bid(s, who, m, rng); }
+  if (m.type === "HOTEL") {
+    if (!s.solo || s.phase !== "auction" || !s.entrances.includes(m.hotel)) return bad("请选一家酒店");
+    gainEntrance(s, who, m.hotel); s.entrances = []; settle(s, who); return auctionNext(s);
+  }
+  if (m.type === "BID" || m.type === "BID_PASS") { if (s.solo) bad("单人模式直接选酒店，不用出价"); if (s.phase !== "auction") bad("现在不是竞价"); return bid(s, who, m, rng); }
   if (m.type === "REHEARSAL") {
     if (s.phase !== "rehearsal" || !s.rehearsals.includes(m.board)) bad("请选一块排练室");
     s.rehearsals = s.rehearsals.filter(b => b !== m.board); p.rehearsal = m.board; p.rest = [1, 2, 3, 4];
@@ -712,7 +773,7 @@ function perform(s: State, who: number, t: Todo, m: Extract<Move, { type: "DO" }
     case "act": {
       const v = m.v!, as = v === 6 ? m.as ?? 0 : v; moveDie(s, who, v, m.from);
       const n = count(s, v); if (!n) bad("要选有骰子的行动");
-      if (as < 1 || as > 5) bad("请选 1 到 5 号行动"); if (v === 6) spend(s, who, 1); gone(); mainAction(s, who, as, n, null); break;
+      if (as < 1 || as > 5) bad("请选 1 到 5 号行动"); spend(s, who, actCost(s, v)); payToll(s, v); gone(); mainAction(s, who, as, n, null); break;
     }
     case "fill": {
       const g = p.cafe[m.table!]; if (!g || !total(missing(g))) return bad("请选一位还没上齐的客人");
@@ -727,6 +788,7 @@ function perform(s: State, who: number, t: Todo, m: Extract<Move, { type: "DO" }
     case "fire": { if (!t.from!.includes(m.card!)) bad("请选一名终局员工"); gone(); p.staff = p.staff.filter(x => x !== m.card); s.events.push({ t: "fire", p: who, id: m.card }); break; }
     case "recall": { const row = m.row!; if (!(inHall(s, t.hall!, who)[row] > 0)) bad("请选有你舞者的一排"); tick(s, who, t); recall(s, who, t.hall!, row); break; }
     case "payItem": { const got = list(1, FOOD); if (ITEMS.some(k => got[k] > p.kitchen[k])) bad("厨房里没有这份"); minus(p.kitchen, got); gone(); break; }
+    case "gift": if (!t.from!.includes(m.table!)) bad("请选对手的一位客人"); gone(); give(s, m.table!, t.opts as Item); break;
     case "bin": { const i = s.dice.findIndex(d => d.c === m.v); if (i < 0) bad("请选要扔掉的骰子"); s.dice.splice(i, 1); gone(); reroll(s, rng); break; }
   }
 }
@@ -808,9 +870,127 @@ function bid(s: State, who: number, m: Extract<Move, { type: "BID" | "BID_PASS" 
 }
 function auctionNext(s: State) {
   if (s.players.some(p => p.todo.length)) return;
-  const left = Array.from({ length: s.n }, (_, i) => (s.start + i) % s.n).filter(i => !s.players[i].entrance);
+  const left = Array.from({ length: s.n }, (_, i) => (s.start + i) % s.n).filter(i => !s.players[i].entrance && !isRival(s, i));
   if (left.length) { s.actor = left[0]; return; }
   beginRehearsal(s);
+}
+
+// ───────── 官方单人对手（Dinner for One） ─────────
+export const RIVAL = 1;
+export const isRival = (s: State, who: number) => !!s.solo && who === RIVAL;
+export const RIVAL_NAME = (o: Options) => o.m1 || o.m2 ? "伊丽莎白" : "利奥波德";
+function openSolo(s: State, level: 1 | 2 | 3, pile: number[], rng: Rng, rival?: SoloHotelId) {
+  const o = s.opts, foe = s.players[RIVAL];
+  const x: Solo = s.solo = { level, deck: shuffle(o.m1 || o.m2 ? ELISABETH : LEOPOLD, rng), seen: [], left: [], pile, goals: [0, 0, 0], hotel: o.m3 ? rival ?? SOLO_HOTELS[rng(4)].id : null, stars: 0, tolls: Array(7).fill(0), cells: [], gears: [], items: Array(7).fill(null), pool: [], kept: [] };
+  if (x.hotel === "sushi") x.cells = [3, 4, 5, 6, 7, 10];
+  if (x.hotel !== "couture") return;
+  // 三位 5–7 分、不要香槟的贵客，房间从顶楼左边开始留
+  const vip = s.guestDeck.filter(id => [5, 6, 7].includes(guest(id).vp) && !guest(id).order.includes("H")).slice(0, 3);
+  s.guestDeck = shuffle(s.guestDeck.filter(id => !vip.includes(id)), rng);
+  for (const id of vip) {
+    const cell = [3, 2, 1, 0].flatMap(f => [0, 1, 2, 3, 4].map(c => f * 5 + c)).find(c => !foe.rooms[c] && (guest(id).color === "G" || colorAt(foe, c) === guest(id).color))!;
+    foe.rooms[cell] = 1; foe.cafe.push({ id, got: noItems() }); x.kept.push({ id, cell }); x.pool.push(...guest(id).order as unknown as Item[]); gainVp(s, RIVAL, ROOM_VP[cell], "高层房间");
+  }
+  for (let i = 0; x.pool.length < 18; i++) x.pool.push(FOOD[i % 4]);
+}
+/** 高定酒店：玩家拿骰子时，把那格上的餐饮端给对手的贵客。 */
+function gift(s: State, who: number, v: number) {
+  const x = s.solo, item = x?.items[v]; if (!x || !item) return;
+  x.items[v] = null; const from = s.players[RIVAL].cafe.flatMap((t, i) => missing(t)[item] ? [i] : []);
+  if (from.length === 1) give(s, from[0], item); else if (from.length) push(s, who, { kind: "gift", n: 1, opts: item, from, must: true, src: "高定酒店" });
+}
+function give(s: State, ti: number, item: Item) {
+  const foe = s.players[RIVAL], t = foe.cafe[ti], x = s.solo!; t.got[item]++;
+  s.events.push({ t: "gift", p: RIVAL, item, table: ti });
+  if (total(missing(t))) return;
+  const { cell } = x.kept.find(k => k.id === t.id)!; foe.cafe.splice(ti, 1); foe.rooms[cell] = 2; foe.sent.push({ id: t.id, round: s.round, cell }); s.guestDiscard.push(t.id);
+  s.events.push({ t: "checkin", p: RIVAL, id: t.id, cell, table: ti }); note(s, RIVAL, `${guest(t.id).name}入住`); gainVp(s, RIVAL, guest(t.id).vp, "客人");
+}
+/** 对手给这种颜色的客人安排哪一间：蓝红黄从底层最左找起，绿色从最右一列的底层找起。 */
+export function rivalCell(s: State, color: Color) {
+  const p = s.players[RIVAL], cells = color === "G" ? [4, 3, 2, 1, 0].flatMap(c => [0, 1, 2, 3].map(f => f * 5 + c)) : Array.from({ length: 20 }, (_, i) => i).filter(c => colorAt(p, c) === color);
+  return cells.find(c => !p.rooms[c]) ?? -1;
+}
+/** 从左到右或从右到左，挑数值最大的第一个。 */
+function topmost<T>(list: T[], value: (x: T) => number, hand: "L" | "R"): T | undefined { let out: T | undefined; for (const x of hand === "R" ? list : [...list].reverse()) if (out === undefined || value(x) > value(out)) out = x; return out; }
+/** 指令卡让对手拿哪位客人；都住不下时返回 -1。 */
+export function rivalGuest(s: State, color: string, hand: "L" | "R") {
+  const fit = s.queue.flatMap((id, i) => id != null && rivalCell(s, guest(id).color) >= 0 ? [i] : []), same = fit.filter(i => guest(s.queue[i]!).color === color);
+  return topmost(same.length ? same : fit, i => guest(s.queue[i]!).vp, hand) ?? -1;
+}
+/** 指令卡让对手拿几点的骰子，以及哪颗彩色骰子。 */
+export function rivalDie(s: State, want: number[] | "color", hand: "L" | "R") {
+  const fame = (c: number) => s.lounge[c]?.vp ?? 0, colors = [0, 1, 2].filter(c => s.dice.some(d => d.c === c));
+  if (want === "color" && colors.length) { const c = topmost(colors, fame, hand)!; return { v: s.dice.find(d => d.c === c)!.v, c }; }
+  const there = (list: number[]) => list.filter(v => count(s, v) > 0), named = want === "color" ? [] : there([...want].sort((a, b) => a - b));
+  const v = topmost(named.length ? named : there([1, 2, 3, 4, 5, 6]), x => count(s, x), hand)!;
+  return { v, c: topmost(colors.filter(c => s.dice.some(d => d.v === v && d.c === c)), fame, hand) ?? null };
+}
+/** 推进一个目标；不指定或已经完成就推进进度最少的。 */
+function rivalGoal(s: State, slot: number, hand: "L" | "R") {
+  const x = s.solo!, at = slot >= 0 && x.goals[slot] < 3 ? slot : topmost([0, 1, 2].filter(i => x.goals[i] < 3), i => -x.goals[i], hand);
+  if (at === undefined) return; const o = s.objectives[at], step = ++x.goals[at];
+  if (step < 3) { s.events.push({ t: "mark", p: RIVAL, slot: at, step }); return note(s, RIVAL, `推进目标：${objective(o.id).text}，还差 ${3 - step} 步`); }
+  const vp = OBJECTIVE_VP[o.marks.length] ?? 0; o.marks.push(RIVAL); s.players[RIVAL].goals.push(at);
+  s.events.push({ t: "goal", p: RIVAL, id: o.id, n: vp }); note(s, RIVAL, `完成目标：${objective(o.id).text}`); gainVp(s, RIVAL, vp, "目标");
+}
+/** 送舞者去下排：1 = 下一座要计分的舞厅，2 = 再下一座；满了按规则往右找。 */
+function rivalDance(s: State, far: boolean) {
+  const p = s.players[RIVAL], section = p.rest.findIndex(Boolean); if (section < 0) return;
+  const next = s.round <= 3 ? 0 : s.round <= 5 ? 1 : 2, room = (h: number) => s.halls[h].rows[0].length < hall(s.halls[h].id).slots[2][0];
+  let h = Math.min(2, next + (far ? 1 : 0)); if (!room(h)) h = far ? 2 : [0, 1, 2].find(i => i > h && room(i)) ?? 2;
+  const row = room(h) ? 0 : 2, balcony = !room(h); p.rest[section]--; if (balcony) s.balcony.push(RIVAL); else s.halls[h].rows[row].push(RIVAL);
+  s.events.push({ t: "dance", p: RIVAL, hall: h, row, section, balcony }); note(s, RIVAL, `送舞者去${hall(s.halls[h].id).name}`);
+}
+/** 对手的回合分几步走，每步单独播：翻卡、一位位客人、骰子、下段、收尾。 */
+function rivalStep(s: State, rng: Rng) {
+  const x = s.solo!, step = x.left[0], who = RIVAL;
+  if (step === undefined) {
+    if (!x.deck.length) x.deck = shuffle(x.seen.splice(0), rng);
+    const card = soloCard(x.deck.shift()!); x.seen.push(card.id); s.reveal++;
+    x.left = [...(card.guests.match(/[BRYG?][12]?/g) ?? []), "die", "acts", "end"];
+    s.events.push({ t: "order", p: who, id: card.id }); return note(s, who, "翻开一张指令卡");
+  }
+  const card = soloCard(x.seen[x.seen.length - 1]); x.left.shift();
+  if (step === "die") rivalTakesDie(s, card.die, card.hand);
+  else if (step === "acts") rivalActs(s, card.acts, card.hand);
+  else if (step === "end") nextTurn(s, rng);
+  else rivalTakesGuest(s, step[0], step[1] ?? "", card.hand, rng);
+}
+/** 上段：客人。立刻得分并入住；开了舞会、符号上有舞者的去舞厅。 */
+function rivalTakesGuest(s: State, color: string, ball: string, hand: "L" | "R", rng: Rng) {
+  const x = s.solo!, p = s.players[RIVAL], slot = rivalGuest(s, color, hand); if (slot < 0) return note(s, RIVAL, "没有住得下的客人");
+  const id = s.queue[slot]!, g = guest(id), tokens = geared(s, id), dance = !!ball && s.opts.m1 && !g.roomOnly && p.rest.some(Boolean), cell = dance ? undefined : rivalCell(s, g.color);
+  x.gears = x.gears.filter(k => k !== id); s.guestDiscard.push(id); p.sent.push({ id, round: s.round, ...(dance ? {} : { cell }) });
+  s.events.push({ t: "stay", p: RIVAL, id, slot, ...(dance ? {} : { cell }) }); note(s, RIVAL, dance ? `带${g.name}去舞厅` : `${g.name}入住`);
+  gainVp(s, RIVAL, g.vp, "客人"); if (tokens) gainVp(s, RIVAL, 8 * tokens, "寿司度假村");
+  refill(s, slot, rng);
+  if (cell === undefined) return rivalDance(s, ball === "2");
+  p.rooms[cell] = 2; gainVp(s, RIVAL, ROOM_VP[cell], "高层房间");
+  if (!x.cells.includes(cell)) return;
+  x.cells = x.cells.filter(c => c !== cell);
+  if (s.queue[0] != null) { x.gears.push(s.queue[0]); s.events.push({ t: "gear", p: RIVAL, slot: 0, cell }); note(s, RIVAL, `${guest(s.queue[0]).name}带上了齿轮`); }
+}
+/** 中段：骰子。只拿走，不做行动；彩色骰子另有奖励。 */
+function rivalTakesDie(s: State, want: number[] | "color", hand: "L" | "R") {
+  if (!s.dice.length) return;
+  const x = s.solo!, p = s.players[RIVAL], { v, c } = rivalDie(s, want, hand); s.dice.splice(s.dice.findIndex(d => d.v === v && (d.c ?? null) === c), 1); p.dice.push(v);
+  s.events.push({ t: "die", p: RIVAL, v, color: c, as: v }); note(s, RIVAL, `拿走 ${v} 点骰子`);
+  if (x.hotel === "toll") { x.tolls[v]++; s.events.push({ t: "toll", p: RIVAL, v }); }
+  const star = c == null ? null : s.lounge[c]; if (c == null || !star) return;
+  s.lounge[c] = null; p.celebs.push(star.id); s.events.push({ t: "celeb", p: RIVAL, id: star.id }); note(s, RIVAL, `请来${celebrity(star.id).name}`); gainVp(s, RIVAL, star.vp, "名人");
+  if (c === 0) rivalGoal(s, -1, hand); else if (c === 1) gainEmperor(s, RIVAL, 2, "名人"); else gainVp(s, RIVAL, 2, "名人");
+}
+/** 下段：按难度做。 */
+function rivalActs(s: State, acts: string, hand: "L" | "R") {
+  const x = s.solo!, p = s.players[RIVAL];
+  for (const raw of acts.split(" ")) {
+    const [act, min] = raw.split("@"), k = act[0], a = act.slice(1); if (x.level < Number(min ?? 1)) continue;
+    if (k === "e") { gainEmperor(s, RIVAL, Number(a), "指令卡"); note(s, RIVAL, `皇帝前进 ${a} 格`); }
+    else if (k === "s") { const id = x.pile.shift(); if (id !== undefined) { p.staff.push(id); s.events.push({ t: "hire", p: RIVAL, id }); note(s, RIVAL, `翻出${staff(id).name}`); } }
+    else if (k === "g") { rivalGoal(s, "ABC".indexOf(a), hand); if (x.hotel === "stars" && x.stars < 9) { x.stars++; s.events.push({ t: "star", p: RIVAL, n: 1 }); } }
+    else if (k === "d" && s.opts.m1) rivalDance(s, a === "2");
+  }
 }
 
 // ───────── 推进 ─────────
@@ -831,6 +1011,7 @@ function beginRound(s: State, rng: Rng) {
   s.phase = "turn"; s.key = null;
   s.players.forEach((p, i) => { p.tile = (i - s.start + s.n) % s.n + 1; p.dice = []; p.passed = p.everPassed = false; p.used = []; p.einstein = false; p.ready = false; });
   s.dice = Array.from({ length: { 2: 10, 3: 12, 4: 14 }[s.n]! }, (_, i) => s.opts.m2 && i < 3 ? { v: 1, c: i } : { v: 1 });
+  if (s.solo?.hotel === "couture") for (let v = 1; v <= 6; v++) if (!s.solo.items[v] && s.solo.pool.length) s.solo.items[v] = s.solo.pool.splice(rng(s.solo.pool.length), 1)[0];
   s.events.push({ t: "round", p: -1, n: s.round }); roll(s, rng); nextTurn(s, rng);
 }
 /** 顺位牌上第一、第二个数字。 */
@@ -876,6 +1057,7 @@ function emperorScoring(s: State) {
   s.events.push({ t: "scoring", p: -1, n: s.round, tile: t.id });
   for (const i of s.order) {
     const p = s.players[i], r = s.report.rows[i]; gainVp(s, i, r.track, "皇帝轨道"); p.emperor = Math.max(0, p.emperor - [3, 5, 7][k]);
+    if (isRival(s, i)) continue; // 单人对手没有赏罚
     if (p.emperor >= 3) { r.good = true; grant(s, i, t.good, "皇帝奖励"); if (has(p, 42)) gainVp(s, i, 5, "园丁"); }
     else if (p.emperor === 0) { r.bad = true; if (has(p, 26) && p.money >= 1) push(s, i, { kind: "pay", n: 1, tile: t.id, must: true, src: "会议经理" }); else punish(s, i, t.id); }
     settle(s, i);
@@ -897,6 +1079,7 @@ export function hallScores(s: State, h: number) {
   return sum.map((n, i) => ({ dancers: n, vp: n ? vp[i] : -5, ren: s.players[i].entrance === "ren" && n > 0 && sum.every((x, j) => j === i || x < n) ? 4 : 0 }));
 }
 function ballScoring(s: State) {
+  if (s.solo?.stars) { const n = 5 * Math.ceil(s.solo.stars / 3); s.report!.rows[RIVAL].star = n; gainVp(s, RIVAL, n, "九星客栈"); }
   if (s.opts.m1) hallScores(s, emperorIndex(s)).forEach((r, i) => { gainVp(s, i, r.vp, "舞厅"); gainVp(s, i, r.ren, "雷恩"); s.report!.rows[i].hall = r.vp; s.report!.rows[i].ren = r.ren; });
   s.phase = "review"; s.players.forEach(p => { p.ready = false; });
 }
@@ -924,6 +1107,7 @@ export function finalLines(s: State, who: number): Line[] {
   const p = s.players[who], lines: Line[] = p.staff.filter(id => staff(id).when === "end").map(id => ({ label: staff(id).name, vp: endStaffVp(s, who, id) }));
   if (p.entrance === "ninas") lines.push({ label: "妮娜之梦", vp: [0, 0, 0, 0, 3, 6, 10][Math.min(6, p.goals.length + p.own.filter(o => o.done).length)] });
   lines.push({ label: "住客房间", vp: p.rooms.reduce((n, r, c) => n + (r === 2 ? floorOf(c) + 1 : 0), 0) });
+  if (isRival(s, who)) return lines;
   lines.push({ label: "剩余餐饮和克朗", vp: leftover(p) });
   if (p.cafe.length) lines.push({ label: "没送走的客人", vp: -5 * p.cafe.length });
   return lines;
@@ -934,15 +1118,17 @@ function finish(s: State) {
   s.players.forEach((p, i) => { p.vp += s.final![i].slice(1).reduce((n, l) => n + l.vp, 0); });
   s.phase = "over"; s.actor = -1; s.report = null;
   const order = ranking(s), best = s.players[order[0]];
-  s.winners = s.players.flatMap((p, i) => p.vp === best.vp && leftover(p) === leftover(best) ? [i] : []);
+  s.winners = s.solo ? [order[0]] : s.players.flatMap((p, i) => p.vp === best.vp && leftover(p) === leftover(best) ? [i] : []);
   s.events.push({ t: "over", p: -1 });
 }
-export const ranking = (s: State) => s.players.map((_, i) => i).sort((a, b) => s.players[b].vp - s.players[a].vp || leftover(s.players[b]) - leftover(s.players[a]) || a - b);
+/** 单人模式同分算对手赢。 */
+export const ranking = (s: State) => s.players.map((_, i) => i).sort((a, b) => s.players[b].vp - s.players[a].vp || (s.solo ? b - a : 0) || leftover(s.players[b]) - leftover(s.players[a]) || a - b);
 
 /** 发给某位玩家的画面：手牌、抽到的牌、牌堆只给本人。 */
 export function viewFor(s: State, who: number): State {
   const v = structuredClone(s);
   v.guestDeck = v.guestDeck.map(() => 0); v.staffDeck = v.staffDeck.map(() => 0); v.celebDeck = v.celebDeck.map(() => "");
+  if (v.solo) { v.solo.deck = v.solo.deck.map(() => 0); v.solo.pile = v.solo.pile.map(() => 0); v.solo.pool.sort(); }
   v.packs = v.packs.map((c, i) => i === who ? c : c.map(() => 0)); v.drafted = v.drafted.map((c, i) => i === who ? c : c.map(() => 0));
   v.picked = v.picked.map((c, i) => i === who || c == null ? c : 0);
   v.players.forEach((p, i) => { if (i === who || v.phase === "over") return; p.hand = p.hand.map(() => 0); for (const t of p.todo) if (t.cards) t.cards = t.cards.map(() => 0); });

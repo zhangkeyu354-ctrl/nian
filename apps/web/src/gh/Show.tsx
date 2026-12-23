@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { hall, ranking, danced, tile } from "../../../../packages/grand-hotel/src/engine.ts";
+import { hall, isRival, ranking, RIVAL, danced, tile } from "../../../../packages/grand-hotel/src/engine.ts";
+import { SOLO_LEVEL } from "../../../../packages/grand-hotel/src/solo-cards.ts";
 import type { GhAction, GhSnapshot } from "../../../../packages/grand-hotel/src/protocol.ts";
 import { Icon, SEAT_COLOR } from "./art.tsx";
 import { calm } from "./num.tsx";
@@ -8,12 +9,14 @@ import { Hotel, minus, seatStyle } from "./parts.tsx";
 import { Couple, Emperor, Guard, Scene } from "./Scene.tsx";
 import { cue } from "./sfx.ts";
 import type { Banner } from "./stage.ts";
+import { OrderCard, Portrait, Star } from "./Solo.tsx";
 import { Countdown } from "./Table.tsx";
 
 type Go = (a: GhAction) => Promise<boolean>;
 
 /** 大事件的横幅：住满一组、完成目标、请来名人、钥匙、舞会、接手酒店。 */
 export function BannerView({ b }: { b: Banner }) {
+  if (b.kind === "order") return <div className="gh-flip" aria-hidden="true"><div><div className="gh-order-back"/><OrderCard id={b.card!} level={b.level!} dances={!!b.dances}/></div></div>;
   return <div className="gh-banner" data-kind={b.kind} role="status" style={seatStyle(b.seat)}>
     {b.kind === "ball" ? <div className="gh-floorshow" aria-hidden="true"><Couple color="#f0e2c4" delay={300}/><Couple color={SEAT_COLOR[b.seat]}/><Couple color="#d9a520" delay={700}/></div>
       : b.kind === "goal" ? <svg className="gh-medal" viewBox="0 0 60 70" stroke="#3a2a1c" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M16 2h11l8 26-10 5zM44 2H33l-8 26 10 5z" fill="#8c2f34"/><circle cx="30" cy="47" r="20" fill="#e2b044"/><circle cx="30" cy="47" r="14" fill="#f3d58c"/><path d="M30 37l3 7 7 .6-5.4 4.8 1.7 7-6.3-3.7-6.3 3.7 1.7-7-5.4-4.8 7-.6z" fill="#8c2f34"/></svg>
@@ -50,7 +53,7 @@ export function Review({ snap, me, go, busy }: { snap: GhSnapshot; me: number; g
       const after = Math.max(0, x.before - r.round), at = step >= 3 ? after : x.before, from = x.from ?? s.players[i].vp, score = done ? s.players[i].vp : step >= 2 ? from + x.track : from;
       return <li key={i} style={seatStyle(i)} data-me={i === me || undefined}><header><b>{i === me ? "你" : snap.players[i].name}</b>{step >= 2 && <em className="gh-gain" key="track">皇帝轨道 +{x.track}</em>}<strong><Count to={score}/> 分</strong></header>
         <div className="gh-rail" role="img" aria-label={`皇帝轨道从第 ${x.before} 格退到第 ${after} 格`}>{Array.from({ length: 14 }, (_, c) => <i key={c} data-zero={!c || undefined} data-safe={c >= 3 || undefined}>{c === 0 || c === 3 || c === 13 ? c : ""}</i>)}<span style={{ transform: `translateX(${at * 100}%)` }}><Icon k="emperor" size={26}/></span></div>
-        <p className="gh-verdict">{step >= 4 && (x.good ? <span className="gh-stamp" data-good>赏</span> : x.bad ? <span className="gh-stamp" data-bad>罚</span> : <span className="gh-stamp">免</span>)}<span>{step < 4 ? `退 ${r.round} 格` : x.good ? t.goodText : x.bad ? t.badText : "剩 1–2 格，没有赏罚"}</span>
+        <p className="gh-verdict">{step >= 4 && (x.good ? <span className="gh-stamp" data-good>赏</span> : x.bad ? <span className="gh-stamp" data-bad>罚</span> : <span className="gh-stamp">免</span>)}<span>{step < 4 ? `退 ${r.round} 格` : x.good ? t.goodText : x.bad ? t.badText : isRival(s, i) ? "对手只算分，没有赏罚" : "剩 1–2 格，没有赏罚"}</span>{step >= 4 && !!x.star && <em className="gh-gain"><Star size={16}/>+{x.star}</em>}
           {ball && step >= 5 && <em className="gh-gain" data-neg={x.hall < 0 || undefined}><Icon k="dance" size={16}/>{x.hall > 0 ? "+" : ""}{minus(x.hall)}{x.ren > 0 ? `，雷恩 +${x.ren}` : ""}</em>}</p></li>;
     })}</ul>
     {ball && <p className="gh-tip">{["左", "中", "右"][k]}边舞厅「{hall(s.halls[k].id).name}」：{hall(s.halls[k].id).text}</p>}
@@ -62,7 +65,7 @@ export function Final({ snap, me, host, party, go, busy }: { snap: GhSnapshot; m
   const s = snap.view!, order = ranking(s), final = s.final!, rows = Math.max(...final.map(l => l.length)), top = Math.max(1, ...s.players.map(p => p.vp), ...final.map(l => l[0].vp)), canvas = useRef<HTMLCanvasElement>(null), ref = useRef<HTMLElement>(null);
   const { step, done, skip } = useSteps([600, ...Array<number>(rows - 1).fill(780), 1000], n => { if (n > rows) cue("cheer"); else for (let i = 0; i < 4; i++) cue("point", i * 70, i); });
   const [who, setWho] = useState(order[0]), list = useRef(new Map<number, number>()), name = (i: number) => i === me ? "你" : snap.players[i].name, rank = (i: number) => 1 + order.filter(j => s.players[j].vp > s.players[i].vp).length, p = s.players[who];
-  const upto = (i: number) => final[i].slice(0, step).reduce((n, l) => n + l.vp, 0), shown = done ? order : s.players.map((_, i) => i);
+  const gap = s.solo ? s.players[1].vp - s.players[0].vp : 0, upto = (i: number) => final[i].slice(0, step).reduce((n, l) => n + l.vp, 0), shown = done ? order : s.players.map((_, i) => i);
   // 揭晓时按名次换位置：先记住原来的高度，再滑过去
   useEffect(() => { ref.current?.querySelectorAll<HTMLElement>("[data-rank]").forEach(n => { const i = Number(n.dataset.rank), y = n.offsetTop, old = list.current.get(i); list.current.set(i, y); if (done && old !== undefined && old !== y && !calm()) n.animate([{ transform: `translateY(${old - y}px)` }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(.3,1.3,.4,1)" }); }); }, [done]);
   useEffect(() => {
@@ -70,7 +73,7 @@ export function Final({ snap, me, host, party, go, busy }: { snap: GhSnapshot; m
   }, [done]);
   const parts = Object.entries(p.stats).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   return <section className="gh-final" ref={ref} data-done={done || undefined} onClick={done ? undefined : skip}><canvas className="gh-bits" ref={canvas} aria-hidden="true"/>
-    <Scene round={7} className="tall"><div className="gh-winner" style={seatStyle(s.winners[0])}>{done ? <><small>最好的大饭店</small><h2>{s.winners.map(name).join("、")}</h2><b>{s.players[s.winners[0]].vp} 分</b></> : <><small>打烊了</small><h2>结算账单</h2><b>点一下直接看结果</b></>}</div></Scene>
+    <Scene round={7} className="tall"><div className="gh-winner" style={seatStyle(s.winners[0])}>{done ? <><small>{s.solo ? s.winners[0] === me ? `赢了${SOLO_LEVEL[s.solo.level]}难度的${snap.players[RIVAL].name}` : gap ? `差 ${gap} 分` : "同分算对手赢" : "最好的大饭店"}</small><h2>{s.solo && s.winners[0] === me ? "你的酒店更好" : s.winners.map(name).join("、") + (s.solo ? "赢了" : "")}</h2><b>{s.solo ? `${s.players[0].vp} 比 ${s.players[1].vp}` : `${s.players[s.winners[0]].vp} 分`}</b>{s.solo && s.winners[0] === RIVAL && <Portrait foe={snap.players[RIVAL].name} size={44}/>}</> : <><small>打烊了</small><h2>结算账单</h2><b>点一下直接看结果</b></>}</div></Scene>
     <ol>{shown.map(i => <li key={i} data-rank={i}><button type="button" aria-pressed={done && who === i} disabled={!done} style={seatStyle(i)} onClick={() => { cue("card"); setWho(i); }}><i>{done ? rank(i) : ""}</i><b>{name(i)}</b>
       <small>{done || !step ? `${s.players[i].sent.length} 位客人，${s.players[i].staff.length} 名员工${s.opts.m1 ? `，${danced(s, i)} 名舞者` : ""}` : final[i][step - 1] ? <span key={step} className="gh-line">{final[i][step - 1].label} {final[i][step - 1].vp > 0 ? "+" : ""}{minus(final[i][step - 1].vp)}</span> : "算完了"}</small>
       <strong><Count to={done ? s.players[i].vp : upto(i)}/></strong><u aria-hidden="true"><span style={{ transform: `scaleX(${Math.max(0, done ? s.players[i].vp : upto(i)) / top})` }}/></u></button></li>)}</ol>

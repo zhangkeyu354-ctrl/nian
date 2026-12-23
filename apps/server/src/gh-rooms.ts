@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { apply, DEFAULTS, ranking, setup, viewFor, waiting, type Move, type Player, type State } from "../../../packages/grand-hotel/src/engine.ts";
+import { apply, DEFAULTS, ranking, RIVAL_NAME, setup, viewFor, waiting, type Move, type Player, type State } from "../../../packages/grand-hotel/src/engine.ts";
 import { botMove, safeMove } from "../../../packages/grand-hotel/src/bot.ts";
 import { beatMs } from "../../../packages/grand-hotel/src/show.ts";
 import { GH_EVENTS, GH_MAX, type GhAction, type GhSettings, type GhSnapshot } from "../../../packages/grand-hotel/src/protocol.ts";
@@ -18,7 +18,8 @@ export const GH_REVIEW_MS = 90_000;
 /** 在线但很久没动，同桌可以请电脑代走这一回合。 */
 export const GH_SLOW_MS = 180_000;
 
-type Seat = { id: string; name: string; token: string; bot?: true };
+/** rival = 官方单人模式里照指令卡走的对手，回到准备就离开。 */
+type Seat = { id: string; name: string; token: string; bot?: true; rival?: true };
 type GhFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; state: State | null; settings: GhSettings; match: number };
 type Options = { clock?: () => number; maxRooms?: number; idleMs?: number };
 type Undo = { seat: number; state: State } | { seat: number; player: Player };
@@ -100,7 +101,15 @@ export class GhRoom {
     switch (action.type) {
       case "START":
         if (!isHost || !lobby) fail("仅房主可以开局");
-        if (f.players.length < 2) fail("至少要 2 位，可以加电脑");
+        if (f.players.length === 1) {
+          // 一个人开局就是官方单人模式：对手坐 1 号位，照指令卡走
+          this.undo = []; this.takeover.clear();
+          this.transact(() => {
+            f.state = setup(2, f.settings, randomInt, 0, f.settings.solo ?? 1); f.match++;
+            f.players.push({ id: "bot-" + randomBytes(10).toString("hex"), token: randomBytes(24).toString("hex"), name: RIVAL_NAME(f.state.opts), bot: true, rival: true });
+          });
+          return;
+        }
         if (f.players.some(p => !this.live(p))) fail("请等所有玩家进入房间再开局");
         this.undo = []; this.takeover.clear();
         this.transact(() => { const at = f.players.findIndex(p => p.id === f.settings.starterId); f.state = setup(f.players.length, f.settings, randomInt, at >= 0 ? at : randomInt(f.players.length)); f.match++; });
@@ -108,7 +117,7 @@ export class GhRoom {
       case "RESTART":
         if (party) fail("请回到房间开始下一局");
         if (!isHost || this.phase !== "over") fail("仅房主可以重开");
-        this.transact(() => { f.state = null; }); return;
+        this.transact(() => { f.state = null; f.players = f.players.filter(p => !p.rival); }); return;
       case "ADD_BOT":
         if (!isHost || !lobby) fail("只有房主可以在开局前加电脑");
         if (this.playerCount >= GH_MAX) fail("房间座位已满");
@@ -129,6 +138,7 @@ export class GhRoom {
         const raw = action.settings; if (!raw || typeof raw !== "object") fail("开局选项无效");
         const next = { ...f.settings };
         for (const k of Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]) if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("开局选项无效"); next[k] = raw[k]!; }
+        if (raw.solo !== undefined) { if (![1, 2, 3].includes(raw.solo)) fail("开局选项无效"); next.solo = raw.solo; }
         if (raw.starterId !== undefined) { if (raw.starterId !== null && !f.players.some(p => p.id === raw.starterId)) fail("先手只能选在座的玩家"); next.starterId = raw.starterId; }
         this.transact(() => { f.settings = next; }); return;
       }
@@ -160,7 +170,8 @@ export class GhRoom {
   private auto(i: number) { const p = this.file.players[i]; return !!p.bot || this.takeover.has(p.id) || !this.live(p) && this.now() - (this.away.get(p.id) ?? this.now()) >= GH_OFFLINE_MS; }
   /** 定时推进：电脑、断线代打、结算页到点继续。返回画面有没有变。 */
   tick(think = GH_BOT_MS) {
-    const s = this.file.state, delay = think + (s ? beatMs(s.events) : 0); this.trackAway();
+    // 单人对手一回合分几步走，步与步之间不用再想
+    const s = this.file.state, delay = (s?.solo?.left.length ? Math.min(think, 120) : think) + (s ? beatMs(s.events) : 0); this.trackAway();
     if (!s || s.phase === "over" || !this.humansHere()) { this.since = { key: "", at: 0 }; return false; }
     const idle = this.now() - this.idleSince(), list = waiting(s);
     if (s.phase === "review") {
