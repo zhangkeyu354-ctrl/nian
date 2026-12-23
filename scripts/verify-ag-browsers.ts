@@ -54,13 +54,17 @@ async function step(p: Page): Promise<string> {
 }
 const wait = (p: Page, s: string) => p.locator(s).first().waitFor();
 async function settings(p: Page) {
-  if (set !== "family") { if (only !== "party") await p.click("[data-testid=ag-full]"); } else await p.click("[data-testid=ag-family]");
+  if (set !== "family") await p.click("[data-testid=ag-full]"); else await p.click("[data-testid=ag-family]");
   if (set === "all") for (const t of ["沼泽农夫", "父母", "四季"]) await p.locator(".ag-switch", { hasText: t }).first().click();
   if (set === "draft") await p.locator(".ag-first-pick select").first().selectOption("9"); await p.waitForTimeout(300);
 }
 const pages: Page[] = [];
 if (only === "party") {
-  const a = await phone("房主"), b = await phone("玩家"); pages.push(a, b); throw Error("派对房走 verify-ag-party");
+  const a = await phone("房主"), b = await phone("玩家"); pages.push(a, b);
+  for (const p of pages) await p.addInitScript(n => localStorage.setItem("party:name", n), p === a ? "阿禾" : "小麦");
+  await a.goto(base + "/?party=new"); await wait(a, ".party-lobby"); await b.goto(base + "/?party=" + new URL(a.url()).searchParams.get("party")); await wait(b, ".party-lobby");
+  await a.locator('.party-games button[data-game="ag"]').click(); await a.waitForTimeout(300); await shot(a, "00-派对房-房主选游戏"); await a.locator(".party-detail .party-start-button").click();
+  await wait(a, "[data-testid=ag-start]"); await wait(b, ".ag-app"); await settings(a); await check(a, "派对房房间"); await shot(a, "02-派对房-房主"); await shot(b, "03-派对房-玩家"); await a.click("[data-testid=ag-start]");
 } else {
   const a = await phone("房主"); pages.push(a); await a.goto(base + "/?game=ag"); await shot(a, "01-入口"); await a.fill("input[autocomplete=nickname]", "阿禾"); await a.click("text=开一桌"); await wait(a, "[data-testid=ag-code]"); const code = await a.locator("[data-testid=ag-code]").textContent(); await wait(a, "[data-testid=ag-start]");
   if (only !== "solo") { const b = await phone("玩家"); pages.push(b); await b.goto(base + "/?game=ag"); await b.fill("input[autocomplete=nickname]", "小麦"); await b.fill("input[placeholder=房号]", code!); await b.click("text=进朋友的桌"); await wait(b, "text=等房主开始"); await shot(b, "02-房间-玩家"); }
@@ -80,5 +84,6 @@ while (Date.now() < until) {
   if (idle >= 99) break; if (moved) idle = 0; else if (++idle > 40) { errors.push("卡住了，第 " + round + " 轮：" + JSON.stringify(await Promise.all(pages.map(p => p.evaluate(() => ({ 问: document.querySelector(".ag-ask h2")?.textContent, 灰: [...document.querySelectorAll<HTMLButtonElement>(".ag-dock button:disabled")].map(b => b.textContent), 亮: [...document.querySelectorAll<HTMLButtonElement>(".ag-dock button:enabled")].map(b => b.textContent), 状态: document.querySelector(".ag-status")?.textContent, 断: document.querySelector(".ag-offline,.ag-error")?.textContent })))) + "｜" + trail.slice(-8).join("；"))); await shot(pages[0], "stuck-0"); if (pages[1]) await shot(pages[1], "stuck-1"); break; } else await pages[0].waitForTimeout(120);
 }
 const done = await pages[0].locator("[data-testid=ag-final]").count(); if (done) for (const [n, p] of pages.entries()) { await wait(p, "[data-testid=ag-final]"); await check(p, "结算"); await shot(p, "z-结算-" + (n ? "玩家" : "房主")); }
+if (done && only === "party") for (const [n, p] of pages.entries()) { await p.locator(".party-result").waitFor({ timeout: 25000 }); await shot(p, "zz-派对房结算-" + (n ? "玩家" : "房主")); }
 console.log(JSON.stringify({ set, only, done: !!done, round, steps, asked: [...asked.keys()], errors: [...new Set(errors)].slice(0, 12), layout: [...layout].slice(0, 30) }, null, 1));
 await browser.close(); server.kill(); process.exit(errors.length || !done ? 1 : 0);
