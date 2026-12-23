@@ -1,0 +1,52 @@
+import { defineMinorCard } from '../card-source'
+import type { CardListenerRegistration, CardListenerContext } from '../card-listeners'
+import type { ActionHookResult } from '../../actions/hooks'
+import { getCardStack, pushToCardStack } from '../helpers/card-state'
+import { pairedPlows, spendPlowUse } from '../helpers/paired-plow'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'D020_TurnwrestPlow'
+const TRIGGER_SPACES = new Set(['farmland', 'cultivation'])
+
+const listener: CardListenerRegistration = {
+  id: 'D20-turnwrest-plow-before-place-farmer',
+  cardIds: [CARD_ID],
+  phases: ['before'],
+  mandatory: true,
+  actionSpaces: 'all',
+  handler: (context: CardListenerContext): ActionHookResult | void => {
+    if (!context.space || !TRIGGER_SPACES.has(context.space.id)) return
+    const stack = getCardStack(context.player, CARD_ID)
+    if (stack.length === 0) return
+    return { flow: pairedPlows(CARD_ID, stack.length, context.actionSpaceUse?.useId), sourceCard: CARD_ID }
+  },
+}
+
+const cardImpl = {
+  listeners: [listener, spendPlowUse(CARD_ID, 'field')],
+  effect: {
+    id: CARD_ID,
+    onBuy: (_state, player) => {
+      pushToCardStack(player, CARD_ID, ['field', 'field'])
+    },
+  },
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const D020_TurnwrestPlow = defineMinorCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Turnwrest Plow',
+    deck: 'D',
+    number: 20,
+    category: 'FARM_PLANNER',
+    desc: ['Place 2 <FIELD> tiles on this card. Each time you use the __Farmland__ or __Cultivation__ action space, you can also plow up to 2 <FIELD> from this card.'],
+    cost: { wood: 3 },
+    prerequisite: '2 Occupations',
+    occupationPrerequisites: { min: 2 },
+  },
+  presentation: { stack: true },
+  impl: cardImpl,
+})
+
+export const D020_TurnwrestPlow_impl = D020_TurnwrestPlow.impl

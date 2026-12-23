@@ -1,0 +1,56 @@
+import type { CardInfoboxPart, CardStatePresentation } from '../contract/card-state'
+import type { GameEvent } from '../contract/events'
+
+export type PlayerNames = Readonly<Record<string, string>>
+
+export const readCardInfoboxParts = (value: unknown): CardInfoboxPart[] | undefined => {
+  if (!Array.isArray(value)) return undefined
+  const parts: CardInfoboxPart[] = []
+  for (const part of value as unknown[]) {
+    if (!part || typeof part !== 'object' || Object.keys(part).length !== 1) return undefined
+    if ('text' in part && typeof part.text === 'string') parts.push({ text: part.text })
+    else if ('playerId' in part && typeof part.playerId === 'string') parts.push({ playerId: part.playerId })
+    else return undefined
+  }
+  return parts
+}
+
+export const renderCardInfoboxParts = (parts: readonly CardInfoboxPart[], names: PlayerNames): string =>
+  parts.map((part) => 'text' in part ? part.text : names[part.playerId] ?? '?').join('')
+
+export const cardInfoboxText = (
+  facts: { infobox?: string; infoboxParts?: readonly CardInfoboxPart[] } | undefined,
+  names: PlayerNames,
+): string | undefined =>
+  facts?.infobox ?? (facts?.infoboxParts && renderCardInfoboxParts(facts.infoboxParts, names))
+
+export const eventInfoboxParts = (event: Extract<GameEvent, { type: 'card.infoboxChanged' }>): CardInfoboxPart[] | undefined =>
+  readCardInfoboxParts(event.trigger?.infoboxParts)
+
+export const eventInfoboxText = (event: Extract<GameEvent, { type: 'card.infoboxChanged' }>, names: PlayerNames): string => {
+  const parts = eventInfoboxParts(event)
+  return parts ? renderCardInfoboxParts(parts, names) : event.text
+}
+
+export const fillLogInfoboxText = (params: Record<string, unknown>, names: PlayerNames): Record<string, unknown> => {
+  const parts = readCardInfoboxParts(params.textParts)
+  if (!parts) return params
+  const { textParts: _parts, ...rest } = params
+  return { ...rest, text: renderCardInfoboxParts(parts, names) }
+}
+
+export const fillEventInfoboxText = (event: GameEvent, names: PlayerNames): GameEvent => {
+  if (event.type !== 'card.infoboxChanged' || !eventInfoboxParts(event)) return event
+  const { trigger: { infoboxParts: _parts, ...trigger } = {}, ...rest } = event
+  return { ...rest, text: eventInfoboxText(event, names), ...(Object.keys(trigger).length > 0 ? { trigger } : {}) }
+}
+
+export const fillCardInfoboxTexts = (
+  presentation: Record<string, CardStatePresentation>,
+  names: PlayerNames,
+): Record<string, CardStatePresentation> =>
+  Object.fromEntries(Object.entries(presentation).map(([cardId, facts]) => {
+    if (!facts.infoboxParts) return [cardId, facts]
+    const { infoboxParts: _parts, ...rest } = facts
+    return [cardId, { ...rest, infobox: cardInfoboxText(facts, names) }]
+  }))

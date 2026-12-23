@@ -1,0 +1,66 @@
+import { countCardsInPlay } from '../helpers/cards-in-play'
+import { defineMinorCard } from '../card-source'
+import { queueFutureMeeples, futureMeeplesNode } from '../../actions/effects/internal/future-meeples'
+import type { ActionFlow } from '../../contract/types'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'E041_MuddyWaters'
+
+const cardImpl = {
+  prerequisiteCheck: (player) => countCardsInPlay(player) >= 5,
+  effect: {
+  id: CARD_ID,
+  onBuy: (state, player) => {
+    const currentRound = state.round
+    let foodRounds: number[]
+    let clayRounds: number[]
+
+    if (currentRound % 2 === 0) {
+      foodRounds = [currentRound + 2, currentRound + 6, currentRound + 10].filter((r) => r <= 14 && r > currentRound)
+      clayRounds = [currentRound + 4, currentRound + 8, currentRound + 12].filter((r) => r <= 14 && r > currentRound)
+    } else {
+      foodRounds = [currentRound + 1, currentRound + 5, currentRound + 9, currentRound + 13].filter((r) => r <= 14 && r > currentRound)
+      clayRounds = [currentRound + 3, currentRound + 7, currentRound + 11].filter((r) => r <= 14 && r > currentRound)
+    }
+
+    const children: ActionFlow[] = []
+    if (foodRounds.length > 0) {
+      queueFutureMeeples(state, {
+        cardId: CARD_ID,
+        playerId: player.id,
+        entries: foodRounds.map((round) => ({ round, resources: { food: 1 } })),
+      })
+      children.push(futureMeeplesNode())
+    }
+    if (clayRounds.length > 0) {
+      queueFutureMeeples(state, {
+        cardId: CARD_ID,
+        playerId: player.id,
+        entries: clayRounds.map((round) => ({ round, resources: { clay: 1 } })),
+      })
+      children.push(futureMeeplesNode())
+    }
+
+    if (children.length === 0) return
+    if (children.length === 1) return children[0]
+    return { type: 'seq' as const, children }
+  },
+},
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const E041_MuddyWaters = defineMinorCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Muddy Waters',
+    deck: 'E',
+    number: 41,
+    category: 'GOODS_PROVIDER',
+    desc: ['Alternate placing 1 <FOOD> and 1 <CLAY> on each remaining even-numbered round space, starting with <FOOD>. At the start of these rounds, you get the respective good.'],
+    vp: 1,
+    prerequisite: '5 Cards in Play',
+  },
+  impl: cardImpl,
+})
+
+export const E041_MuddyWaters_impl = E041_MuddyWaters.impl

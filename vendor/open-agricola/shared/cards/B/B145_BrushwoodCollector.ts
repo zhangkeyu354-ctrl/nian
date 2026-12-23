@@ -1,0 +1,45 @@
+import { defineOccupationCard } from '../card-source'
+import type { BonusModifier, TradeModifier } from '../../contract/types'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'B145_BrushwoodCollector'
+
+export const B145_BrushwoodCollector = defineOccupationCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Brushwood Collector',
+    deck: 'B',
+    number: 145,
+    category: 'BUILDING_RESOURCE_PROVIDER',
+    desc: ['Each time you renovate or build a room, you can replace the required 1 or 2 <REED> with a total of 1 <WOOD>.'],
+    cost: {},
+    players: '3+',
+  },
+  impl: {
+  modifiers: [
+    ...([
+        {
+          type: 'trade',
+          cardId: CARD_ID,
+          appliesTo: ['construct'],
+          scope: 'unit',
+          replaceUpTo: true,
+          from: { wood: 1 },
+          to: { reed: 2 },
+        },
+        {
+          type: 'bonus',
+          cardId: CARD_ID,
+          appliesTo: ['renovation'],
+          optional: true,
+          choices: [
+            { discount: { reed: 1, wood: -1 }, sources: [CARD_ID], minCost: { reed: 1 }, maxCost: { reed: 1 } },
+            { discount: { reed: 2, wood: -1 }, sources: [CARD_ID], minCost: { reed: 2 }, maxCost: { reed: 2 } },
+          ],
+        },
+      ] as (TradeModifier | BonusModifier)[]),
+  ],
+} satisfies CardImpl,
+})
+
+export const B145_BrushwoodCollector_impl = B145_BrushwoodCollector.impl

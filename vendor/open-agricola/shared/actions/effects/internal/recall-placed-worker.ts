@@ -1,0 +1,100 @@
+import type { ActionDefinition, ActionSpace } from '../../../contract/types'
+import { findActionSpaceById, findActionSpaceByWorker } from '../../../domain/space'
+import { recallWorkerById, recallWorkerFromSpace } from '../../../cards/helpers/recall-worker'
+import { setCardFlag } from '../../../cards/helpers/card-state'
+
+type RecallPlacedWorkerParams = {
+  workerId?: string
+  noOpIfMissing?: boolean
+
+  excludeSpaceId?: string
+  excludeMeetingPlace?: boolean
+
+  targetCardHold?: string
+  flagSourceCard?: boolean
+  logCardTrigger?: boolean
+}
+
+const MEETING_PLACE_PREFIXES = ['meeting-place']
+
+const isMeetingPlace = (spaceId: string) =>
+  MEETING_PLACE_PREFIXES.some((prefix) => spaceId.startsWith(prefix))
+
+const finishOk = (
+  player: import('../../../contract/types').PlayerState,
+  sourceCard: string | undefined,
+  p: RecallPlacedWorkerParams,
+) => {
+  if (sourceCard && p.flagSourceCard) setCardFlag(player, sourceCard, true)
+  void p.logCardTrigger
+  return { type: 'ok' as const }
+}
+
+const recallParams = (raw: Record<string, unknown> | undefined): RecallPlacedWorkerParams => ({
+  workerId: typeof raw?.workerId === 'string' ? raw.workerId : undefined,
+  noOpIfMissing: raw?.noOpIfMissing === true,
+  excludeSpaceId: typeof raw?.excludeSpaceId === 'string' ? raw.excludeSpaceId : undefined,
+  excludeMeetingPlace: typeof raw?.excludeMeetingPlace === 'boolean' ? raw.excludeMeetingPlace : undefined,
+  targetCardHold: typeof raw?.targetCardHold === 'string' ? raw.targetCardHold : undefined,
+  flagSourceCard: raw?.flagSourceCard === true,
+  logCardTrigger: raw?.logCardTrigger === true,
+})
+const recallCandidates = (state: import('../../../contract/types').GameState, player: import('../../../contract/types').PlayerState, params: RecallPlacedWorkerParams): ActionSpace[] => state.actionSpaces.filter(space =>
+  space.takenBy.some(ref => !ref.synthetic && ref.playerId === player.id) && space.id !== params.excludeSpaceId && (!(params.excludeMeetingPlace ?? true) || !isMeetingPlace(space.id)),
+)
+
+export const recallPlacedWorkerAction: ActionDefinition = {
+  id: 'recall-placed-worker',
+  nameKey: 'actions.recall-placed-worker.name',
+  descriptionKey: 'actions.recall-placed-worker.description',
+  roundAvailable: 1,
+  gainPerRound: {},
+  canBeExecutedByPlayer: () => true,
+  previewEffect: ({ state, player, params }) => {
+    const p = recallParams(params)
+    const directSource = p.workerId !== undefined ? findActionSpaceByWorker(state, player.id, p.workerId) : undefined
+    const spaces = p.workerId !== undefined
+      ? directSource ? [directSource] : []
+      : recallCandidates(state, player, p)
+    return { kind: 'workerRecall', destination: p.targetCardHold ? { kind: 'card', cardId: p.targetCardHold } : { kind: 'home' }, workers: spaces.map(space => ({ spaceId: space.id, spaceNameKey: space.nameKey, workerId: p.workerId ?? space.takenBy.find(ref => !ref.synthetic && ref.playerId === player.id)?.workerId })), select: p.workerId === undefined && spaces.length > 1, noOp: p.workerId !== undefined && spaces.length === 0 && p.noOpIfMissing === true }
+  },
+  execute: ({ state, player, params, sourceCard, eventSink }) => {
+    const p = recallParams(params)
+    const options = { targetCardHold: p.targetCardHold, eventSink }
+
+    if (p.workerId !== undefined) {
+      const ok = recallWorkerById(state, player, p.workerId, options)
+      if (!ok && !p.noOpIfMissing) return { type: 'fail', errorKey: 'log.actionFail' }
+      return finishOk(player, sourceCard, p)
+    }
+
+    const candidates = recallCandidates(state, player, p)
+
+    if (candidates.length === 0) return { type: 'fail', errorKey: 'log.actionFail' }
+
+    if (candidates.length === 1) {
+      const only = candidates[0]!
+      recallWorkerFromSpace(state, player, only, options)
+      return finishOk(player, sourceCard, p)
+    }
+
+    return {
+      type: 'request',
+      request: {
+        kind: 'choice',
+        options: candidates.map((space) => ({
+          value: space.id,
+          labelKey: space.nameKey,
+        })),
+      },
+      promptKey: 'ui.interactionRecallPlacedWorker',
+    }
+  },
+  resolveChoice: ({ state, player, params, sourceCard, eventSink }, choice) => {
+    const p = recallParams(params)
+    const target = findActionSpaceById(state, choice)
+    if (!target || !recallCandidates(state, player, p).includes(target)) return { type: 'fail', errorKey: 'log.actionFail' }
+    recallWorkerFromSpace(state, player, target, { targetCardHold: p.targetCardHold, eventSink })
+    return finishOk(player, sourceCard, p)
+  },
+}

@@ -1,0 +1,38 @@
+import { defineMinorCard } from '../card-source'
+import type { CardListenerRegistration, CardListenerContext } from '../card-listeners'
+import type { ActionHookResult } from '../../actions/hooks'
+import { hasActionSpaceAcquisition } from '../helpers/event-provenance'
+import { gainLeaf } from '../helpers/pay-gain-node'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'E077_Mattock'
+const listener: CardListenerRegistration = {
+  id: 'E77-mattock-after-collect',
+  cardIds: [CARD_ID],
+  phases: ['after'],
+  actions: ['collect', 'gain'],
+  handler: (context: CardListenerContext): ActionHookResult | void => {
+    if (!hasActionSpaceAcquisition(context, ['reed', 'stone'])) return
+    return { flow: gainLeaf(CARD_ID, { clay: 1 }), sourceCard: CARD_ID }
+  },
+}
+
+const cardImpl = {
+  listeners: [listener],
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const E077_Mattock = defineMinorCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Mattock',
+    deck: 'E',
+    number: 77,
+    category: 'BUILDING_RESOURCE_PROVIDER',
+    desc: ['Each time you get <REED> and/or <STONE> from an action space, you get 1 additional <CLAY>.'],
+    cost: { wood: 1 },
+  },
+  impl: cardImpl,
+})
+
+export const E077_Mattock_impl = E077_Mattock.impl
