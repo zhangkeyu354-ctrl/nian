@@ -5,7 +5,7 @@ import { PASS_MS } from "../../../../packages/drawing-party/src/show.ts";
 import { ThemeIcon } from "../drawing/StudioArt.tsx";
 import { useTurnAlert } from "../feel/index.ts";
 import { Menu, type MenuPage } from "./Menu.tsx";
-import { Art, calm, Clock, Face, Leaf, len, Scene, seat, stage, useLeft, who, Words, type Mood } from "./parts.tsx";
+import { Art, calm, Clock, Face, Leaf, len, Scene, stage, useLeft, who, type Mood } from "./parts.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Final } from "./Final.tsx";
 import { buzz, cue } from "./sfx.ts";
