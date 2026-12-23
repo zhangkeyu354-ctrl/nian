@@ -7,7 +7,7 @@ const base = process.env.PARTY_TEST_URL ?? "http://localhost:3280";
 const only = process.env.ONLY?.split(",");
 const out = process.env.OUT ?? "output/party-phone-controls";
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const browser = await chromium.launch({ ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}), args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 
 async function hit(target: Locator) {
   await target.scrollIntoViewIfNeeded();
@@ -75,18 +75,17 @@ try {
         } else if (game === "ma") {
           await host.getByTestId("ma-start").tap();
           evidence = await Promise.any([host, guest].map(async page => {
-            await page.locator(".ma-turn-toast").waitFor({ timeout: 5000 });
+            await page.locator(".mg-pick.yours").waitFor({ timeout: 5000 });
             return page;
           }));
-          const reminder = evidence.locator(".ma-turn-toast");
-          await hit(reminder);
-          await evidence.screenshot({ path: `${out}/${game}-reminder-${width}.png` });
-          await reminder.tap();
-          await reminder.waitFor({ state: "hidden" });
-          const pick = evidence.getByTestId(/^pick-/).first();
+          const pick = evidence.getByTestId(/^pick-/).first(), id = await pick.getAttribute("data-testid");
           await hit(pick);
           await pick.tap();
-          await pick.waitFor({ state: "hidden" });
+          const confirm = evidence.getByTestId("ma-confirm");
+          await hit(confirm);
+          await evidence.screenshot({ path: `${out}/${game}-draft-${width}.png` });
+          await confirm.tap();
+          await evidence.locator(`[data-testid="${id}"]`).waitFor({ state: "detached" });
         } else if (game === "ps") {
           await host.getByTestId("ps-start").tap();
           for (const page of [host, guest]) {

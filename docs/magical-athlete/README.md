@@ -37,7 +37,7 @@
 - `packages/magical-athlete/test/racers.test.ts`：36 人的能力逐个测试（固定骰子点数）。
 - `packages/magical-athlete/test/simulation.test.ts`：3–6 人各 25 局随机整局打完；隐私检查；可重放。
 - `apps/server/test/ma-rooms.test.ts`：房间流程、防重复提交、重启恢复。
-- `npm run verify:ma-browsers`：4 部手机浏览器从首页点进去打完整整四场。
+- `npm run verify:ma-browsers`：两部手机浏览器从首页点进去打完整整四场并再开一局；`MA_PARTY=1` 走派对房，其他选项见脚本开头。
 
 ## 待办
 见 `RULE_QUESTIONS.md`：奖牌分值、狂野赛道格子、第二弯道（飞艇）、2/3 人双选手变体，以及几条需要裁定的边界情况。
@@ -66,3 +66,13 @@
 - 引擎新增展示事件：每场结束 `fx.kind = "podium"`（1、2 名拿分；第 3 名 = 场上最靠前的未冲线选手，不计分；军师猜中自己时同一选手占 1、2 名），全部结束 `fx.kind = "champion"`。界面播放领奖台与总冠军（彩带 + 号角 + 欢呼）。
 - 音效与震动：`apps/web/src/ma/sfx.ts`，Web Audio 现场合成（无音频文件），顶栏 🔊/🔇 开关；点按钮有声音/震动；按钮点下后转圈防重复点；轮到你时响铃、震动、顶部提示条；点屏幕只跳过当前一段动画（领奖台不会被连带跳过）。
 
+
+## 立体赛场（2026-12-23）
+规则和联机协议没改，只换画面和操作。
+- 镜头：`camera3.ts` 是几何，`arena.ts` 每帧摆放（棋盘、草地各一层 `matrix3d`，纸板人按透视缩放，都是普通 DOM，不用 WebGL），`Arena.tsx` 决定看哪里。竖屏站在起点往远处看，横屏正对棋盘。
+- 竖屏时操作区长高会盖住赛道下沿，赛道不重排，由镜头让位（`setCover`）。
+- `Table.tsx` 比赛桌面，`Pick.tsx` 选秀和派选手，`Show.tsx` 全部演出，样式在 `table.css`；首页、候场和平面赛道的样式在 `ma.css`。
+- `playback.ts` 仍是唯一的演出排程。分数、玩家条要等演完才变，不提前剧透。
+- 平面赛道（`Track.tsx`）保留，菜单里可切换。骰子按站长决定用平面图。
+- 立牌：`scripts/ma-stage/props.py`；标题字：`scripts/ma-stage/font.py`（得意黑，许可见 `title-font-OFL.txt`）。**界面加了新汉字要重跑字体脚本**，不然那个字会变成系统字体。
+- 旧画面的一次性检查和截图脚本（`verify-ma-polish`、`verify-ma-motion-*`、`verify-ma-playback-release`、`verify-ma-first-three-art`、`capture-ma-*` 等）按旧页面元素写的，新画面不适用；现行的是 `verify-ma-browsers` 和 `verify-ma-afk`。

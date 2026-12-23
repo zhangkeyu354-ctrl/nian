@@ -14,7 +14,7 @@
   font-size: 15px;
   line-height: 1.55;
 }
-.ma-app button {
+.ma-home button {
   min-height: 44px;
   border: 2px solid var(--ink);
   background: var(--chalk);
@@ -24,18 +24,18 @@
   box-shadow: 0 3px 0 var(--ink);
   padding: 8px 14px;
 }
-.ma-app button:hover {
+.ma-home button:hover {
   background: #f1f3ee;
   border-color: var(--ink);
 }
-.ma-app button:active {
+.ma-home button:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 var(--ink);
 }
-.ma-app button:disabled {
+.ma-home button:disabled {
   box-shadow: none;
 }
-.ma-app .ma-go {
+.ma-home .ma-go {
   background: var(--sun);
   color: var(--ink);
   display: inline-flex;
@@ -50,14 +50,14 @@
   font-weight: 800;
   padding: 8px 18px;
 }
-.ma-app .ma-go:hover {
+.ma-home .ma-go:hover {
   background: #ffd84f;
 }
-.ma-app .ma-go.small {
+.ma-home .ma-go.small {
   min-height: 40px;
   font-size: 15px;
 }
-.ma-app input {
+.ma-home input {
   min-height: 46px;
   border: 2px solid var(--ink);
   border-radius: 10px;
@@ -132,8 +132,7 @@
   padding: 16px;
   box-shadow: 0 4px 0 rgba(28, 35, 64, 0.55);
 }
-.ma-panel h2,
-.ma-stage h2 {
+.ma-panel h2 {
   margin: 0 0 6px;
   font-size: 19px;
   font-weight: 900;
@@ -203,35 +202,6 @@
   flex: none;
   display: inline-block;
 }
-.ma-points {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 8px 0;
-}
-.ma-points th,
-.ma-points td {
-  border-bottom: 1px solid var(--line);
-  padding: 4px 6px;
-  text-align: left;
-}
-.ma-points input {
-  width: 72px;
-  min-height: 38px;
-}
-.ma-schedule-maps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ma-schedule-maps button {
-  min-height: 38px;
-  padding: 6px 10px;
-  font-size: 14px;
-}
-.ma-schedule-races { display: grid; gap: 10px; }
-.ma-schedule-race strong { display: block; margin-bottom: 4px; }
-.ma-schedule-maps button[aria-pressed="true"] { background: var(--sun); border-color: var(--ink); }
-.ma-schedule-maps button small { display: block; font-size: 10px; }
 .ma-wait {
   color: var(--chalk);
   text-align: center;
@@ -239,110 +209,6 @@
 }
 
 /* ---------- 对局 ---------- */
-.ma-game {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 10px 12px 40px;
-  display: grid;
-  gap: 12px;
-}
-.ma-topbar {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  color: var(--chalk);
-}
-.ma-topbar strong {
-  font-size: 18px;
-  font-weight: 900;
-}
-.ma-topbar .ma-muted {
-  color: #d6e6d8;
-  margin-left: auto;
-  font-size: 13px;
-}
-.ma-scores {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-}
-.ma-scores li {
-  background: var(--chalk);
-  border: 2px solid;
-  border-radius: 12px;
-  padding: 6px 10px;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  column-gap: 8px;
-  align-items: center;
-}
-.ma-scores li.me {
-  box-shadow: 0 0 0 3px var(--sun);
-}
-.ma-pname {
-  font-weight: 800;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ma-total {
-  font-size: 22px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-.ma-scores small {
-  grid-column: 2 / 4;
-  color: #5b6178;
-}
-.ma-stage {
-  background: var(--chalk);
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  padding: 14px;
-}
-.ma-stage h3 {
-  margin: 14px 0 6px;
-}
-.ma-banner {
-  border-radius: 10px;
-  padding: 8px 12px;
-  background: #eef1ea;
-  font-weight: 700;
-}
-.ma-banner.you {
-  background: var(--sun);
-  border: 2px solid var(--ink);
-}
-.ma-order {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  list-style: none;
-  padding: 0;
-  margin: 8px 0;
-  font-size: 13px;
-}
-.ma-order li {
-  border: 1.5px solid var(--line);
-  border-radius: 99px;
-  padding: 0 8px;
-}
-.ma-order li.done {
-  opacity: 0.4;
-}
-.ma-order li.now {
-  border-color: var(--ink);
-  background: var(--sun);
-  font-weight: 800;
-}
-.ma-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-}
 .ma-card {
   border: 0;
   border-radius: 12px;
@@ -355,58 +221,7 @@
 .ma-card.dim {
   opacity: 0.4;
 }
-.ma-card-art {
-  all: unset;
-  cursor: zoom-in;
-  display: block;
-  border-radius: 10px;
-  overflow: hidden;
-}
-.ma-app .ma-card-art {
-  min-height: 0;
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-  background: none;
-}
-.ma-card-art img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 512 / 734;
-}
 .ma-app.ma-lightbox-root { display: contents; }
-.ma-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 1600;
-  background: rgba(10, 14, 30, 0.86);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  overflow: auto;
-}
-.ma-lightbox > img {
-  max-height: calc(72 * var(--app-vh, 1vh));
-  max-width: min(92vw, 420px);
-  border-radius: 14px;
-}
-.ma-lightbox-text {
-  background: var(--chalk);
-  border-radius: 14px;
-  padding: 12px 16px;
-  max-width: 420px;
-}
-.ma-lightbox-text h3 {
-  margin: 0 0 4px;
-}
-.ma-card-head {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
 .ma-card h3 {
   margin: 0;
   font-size: 17px;
@@ -415,58 +230,8 @@
 .ma-card small {
   color: #5b6178;
 }
-.ma-glyph {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--tartan);
-  color: #fff;
-  font-weight: 900;
-  font-size: 20px;
-  border: 2px solid var(--ink);
-}
-.ma-power {
-  margin: 0;
-}
-.ma-power b {
-  color: var(--tartan);
-}
-.ma-notes {
-  margin: 0;
-  font-size: 13px;
-  color: #5b6178;
-}
 .ma-card .ma-go {
   margin-top: auto;
-}
-.ma-card.compact .ma-power {
-  font-size: 13px;
-}
-
-/* 比赛 */
-.ma-race {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-.ma-race .ma-board {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-.ma-race > * {
-  min-width: 0;
-}
-.ma-race .ma-side {
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-}
-.ma-board {
-  position: relative;
 }
 /* 原版棋盘：横长，手机上可以左右滑动 */
 .ma-board-scroll {
@@ -497,9 +262,6 @@
   height: 100%;
   object-fit: contain;
 }
-.ma-overlay.ov-monster_roll { background: rgba(17, 12, 27, .72); }
-.ma-ov-monster-roll { color: #fff6e5; text-align: center; }
-.ma-ov-monster-roll > p:first-child { font-size: clamp(23px, 7vw, 34px); font-weight: 900; }
 .ma-board-scroll.vertical .ma-twist-monster img {
   transform: rotate(-90deg);
 }
@@ -590,16 +352,6 @@
     box-shadow: 0 0 0 5px var(--sun);
   }
 }
-.ma-die {
-  position: absolute;
-  right: 2%;
-  top: -14px;
-  width: 52px;
-  height: 52px;
-  z-index: 40;
-  filter: drop-shadow(0 3px 0 var(--ink));
-  animation: ma-roll 0.5s ease-out;
-}
 @keyframes ma-roll {
   0% {
     transform: rotate(-200deg) scale(0.4);
@@ -607,96 +359,6 @@
   80% {
     transform: rotate(10deg) scale(1.08);
   }
-}
-.ma-side {
-  display: grid;
-  gap: 10px;
-}
-.ma-decide {
-  background: var(--chalk);
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  padding: 12px;
-}
-.ma-decide.you {
-  background: var(--sun);
-  box-shadow: 0 4px 0 var(--ink);
-}
-.ma-who {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 800;
-}
-.ma-prompt {
-  font-size: 17px;
-  font-weight: 800;
-  margin: 6px 0 10px;
-}
-.ma-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ma-decide.you .ma-go {
-  background: var(--chalk);
-  font-size: 20px;
-  min-width: 140px;
-}
-.ma-runners {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-.ma-runners li {
-  background: var(--chalk);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  padding: 8px 10px;
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-.ma-runners li {
-  border-left-width: 8px;
-}
-.ma-portrait {
-  width: 56px;
-  height: 42px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 2px solid var(--ink);
-  flex: none;
-}
-.ma-runners li.out {
-  opacity: 0.45;
-}
-.ma-runners p {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: #3b4160;
-}
-.ma-state {
-  display: block;
-  font-weight: 800;
-  color: var(--tartan) !important;
-}
-.ma-final ol {
-  padding-left: 22px;
-}
-.ma-final li {
-  margin: 4px 0;
-}
-.ma-final li.win {
-  font-size: 19px;
-  font-weight: 900;
-}
-.ma-final small {
-  display: block;
-  color: #5b6178;
 }
 .ma-log {
   background: rgba(255, 255, 255, 0.92);
@@ -722,29 +384,14 @@
 }
 
 @media (max-width: 760px) {
-  .ma-race {
-    grid-template-columns: 1fr;
-  }
   /* 手机：先看要做的决定，再看跑道，最后是选手列表 */
-  .ma-race .ma-side {
-    grid-template-columns: 1fr;
-  }
-  .ma-decide {
-    position: sticky;
-    bottom: 6px;
-    z-index: 50;
-  }
   .ma-board-art {
     min-width: 900px;
-  }
-  .ma-runners p {
-    display: none;
   }
 
 }
 @media (prefers-reduced-motion: reduce) {
   .ma-pawn,
-  .ma-die,
   .ma-pawn.turn circle:first-child {
     animation: none;
     transition: none;
@@ -759,61 +406,7 @@
   background: var(--sun);
 }
 .ma-variant + .ma-muted { margin-top: 16px; }
-
-/* ---------- 比赛动画：大骰子、技能弹出、开场、冲线 ---------- */
-.ma-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(16, 22, 44, 0.55);
-  cursor: pointer;
-  animation: ma-fade 0.3s ease-out;
-}
 /* 技能、摔倒等提示：顶部横幅，不挡住棋盘 */
-.ma-overlay.ov-power,
-.ma-overlay.ov-note {
-  background: transparent;
-  place-items: start center;
-  padding-top: 72px;
-  pointer-events: none;
-}
-.ma-overlay.ov-power .ma-ov-skip,
-.ma-overlay.ov-note .ma-ov-skip {
-  display: none;
-}
-@keyframes ma-fade {
-  from {
-    opacity: 0;
-  }
-}
-.ma-ov-skip {
-  position: absolute;
-  bottom: 18px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  color: #fff;
-  opacity: 0.7;
-  font-size: 13px;
-}
-.ma-ov-roll {
-  text-align: center;
-  color: #fff;
-}
-.ma-ov-roll > p:first-child {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.45);
-  padding: 6px 14px;
-  border-radius: 99px;
-  font-weight: 800;
-  font-size: 17px;
-  margin: 0 0 12px;
-}
 .ma-bigdie {
   width: min(46vw, 200px);
   aspect-ratio: 1;
@@ -849,104 +442,6 @@
     transform: scale(1) rotate(0);
   }
 }
-.ma-ov-big {
-  margin: 12px 0 0;
-  font-size: clamp(44px, 14vw, 84px);
-  font-weight: 900;
-  line-height: 1;
-  color: var(--sun);
-  text-shadow:
-    0 4px 0 var(--ink),
-    0 0 18px rgba(0, 0, 0, 0.5);
-  animation: ma-land 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-.ma-duel {
-  display: flex;
-  gap: 18px;
-  justify-content: center;
-}
-.ma-duel .ma-bigdie {
-  width: min(34vw, 150px);
-}
-.ma-duel small {
-  display: block;
-  margin-top: 6px;
-  font-weight: 800;
-}
-.ma-ov-power {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  width: min(92vw, 520px);
-  background: var(--chalk);
-  border: 3px solid var(--ink);
-  border-left: 12px solid var(--pc);
-  border-radius: 16px;
-  padding: 10px 14px;
-  box-shadow: 0 6px 0 var(--ink);
-  animation: ma-pop 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
-  color: var(--ink);
-}
-.ma-ov-power img {
-  width: 76px;
-  height: 58px;
-  object-fit: cover;
-  border-radius: 10px;
-  border: 2px solid var(--ink);
-  flex: none;
-}
-.ma-ov-power small {
-  display: block;
-  color: #5b6178;
-  font-weight: 700;
-}
-.ma-ov-power b {
-  display: block;
-  font-size: 22px;
-  font-weight: 900;
-  color: var(--tartan);
-  line-height: 1.2;
-}
-.ma-ov-power p {
-  margin: 2px 0 0;
-  font-weight: 700;
-}
-.ma-ov-power.finish b {
-  color: var(--ink);
-}
-.ma-ov-power.note b {
-  color: var(--ink);
-  font-size: 18px;
-}
-@keyframes ma-pop {
-  0% {
-    transform: translateY(-24px) scale(0.85);
-    opacity: 0;
-  }
-}
-.ma-ov-start {
-  text-align: center;
-  background: var(--chalk);
-  border: 3px solid var(--ink);
-  border-radius: 20px;
-  padding: 20px 26px;
-  box-shadow: 0 6px 0 var(--ink);
-  max-width: 440px;
-  animation: ma-pop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
-}
-.ma-ov-start small {
-  font-weight: 800;
-  color: #5b6178;
-}
-.ma-ov-start b {
-  display: block;
-  font-size: 40px;
-  font-weight: 900;
-  color: var(--tartan);
-}
-.ma-ov-start p {
-  margin: 6px 0 0;
-}
 
 /* 我的选手：比赛中一直看得到自己的技能 */
 .ma-mine {
@@ -954,88 +449,6 @@
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-}
-.ma-app .ma-mine-card {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  text-align: left;
-  background: var(--sun);
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  padding: 8px 10px;
-  box-shadow: 0 3px 0 var(--ink);
-  font-weight: 400;
-}
-.ma-mine-card img {
-  width: 64px;
-  height: 48px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 2px solid var(--ink);
-  flex: none;
-}
-.ma-mine-card small {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  color: #4a4320;
-}
-.ma-mine-card b {
-  display: block;
-  font-size: 17px;
-  font-weight: 900;
-}
-.ma-mine-card em {
-  display: block;
-  font-style: normal;
-  font-size: 13px;
-  line-height: 1.4;
-}
-.ma-board-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-  color: var(--chalk);
-  margin-bottom: 6px;
-}
-.ma-board-head b {
-  font-size: 17px;
-  font-weight: 900;
-}
-.ma-direction-reversed {
-  display: inline-flex;
-  align-items: center;
-  border: 2px solid #fff5b7;
-  border-radius: 999px;
-  padding: 3px 9px;
-  background: #4b2478;
-  color: #fffbe9;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-.ma-legend {
-  font-size: 13px;
-  opacity: 0.95;
-}
-.ma-legend i {
-  font-style: normal;
-  display: inline-block;
-  margin: 0 2px 0 6px;
-}
-.ma-legend .star {
-  color: var(--sun);
-}
-.ma-legend .rock {
-  color: #ffb199;
-}
-.ma-runners li {
-  cursor: pointer;
-}
-.ma-runners li.me {
-  box-shadow: 0 0 0 3px var(--sun);
 }
 
 /* 自己棋子脚下的光环 */
@@ -1075,9 +488,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ma-bigdie.rolling,
   .ma-halo,
-  .ma-pawn.walking > img:not(.ma-pawn-trip),
-  .ma-ov-power,
-  .ma-ov-start {
+  .ma-pawn.walking > img:not(.ma-pawn-trip) {
     animation: none;
   }
 }
@@ -1101,15 +512,6 @@
 }
 
 /* ---------- 整屏赛道、折叠区块、放大按钮 ---------- */
-.ma-game {
-  /* 赛道可用高度：屏幕高度减去顶栏、比分、操作区 */
-  --ma-board-h: calc(var(--app-h, 100dvh) - 250px);
-}
-@media (min-width: 761px) {
-  .ma-game {
-    --ma-board-h: calc(var(--app-h, 100vh) - 220px);
-  }
-}
 .ma-board-scroll.fit {
   overflow: hidden;
   max-height: none;
@@ -1131,401 +533,21 @@
 .ma-board-scroll.vertical.zoomed {
   max-height: calc(72 * var(--app-vh, 1dvh));
 }
-.ma-app .ma-zoom {
-  min-height: 34px;
-  padding: 2px 10px;
-  font-size: 13px;
-  border-radius: 99px;
-  box-shadow: 0 2px 0 var(--ink);
-  margin-left: auto;
-}
 .ma-board-scroll.vertical.fit .ma-pawn {
   width: 4.2%;
 }
-.ma-fold {
-  grid-column: 1 / -1;
-}
-.ma-app .ma-fold-head {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 40px;
-  padding: 6px 12px;
-  border-radius: 12px;
-  text-align: left;
-  box-shadow: 0 2px 0 var(--ink);
-}
-.ma-fold-head > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ma-fold-head i {
-  font-style: normal;
-  font-size: 12px;
-  flex: none;
-  color: #5b6178;
-}
-.ma-fold.open .ma-fold-head {
-  border-bottom-left-radius: 4px;
-  border-bottom-right-radius: 4px;
-}
-.ma-fold-body {
-  margin-top: 6px;
-}
-.ma-app .ma-mine-fold .ma-fold-head {
-  background: var(--sun);
-}
-.ma-mine-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-}
-.ma-mine-title img {
-  width: 30px;
-  height: 24px;
-  object-fit: cover;
-  border-radius: 6px;
-  border: 2px solid var(--ink);
-}
-.ma-log.ma-fold {
-  background: none;
-  border: 0;
-  padding: 0;
-}
-.ma-log.ma-fold ol {
-  background: rgba(255, 255, 255, 0.92);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  padding: 6px 12px;
-}
-/* 比赛中比分条压成一行，可左右滑 */
-.ma-scores.compact {
-  display: flex;
-  overflow-x: auto;
-  gap: 6px;
-  padding-bottom: 2px;
-}
-.ma-scores.compact li {
-  flex: none;
-  padding: 2px 10px;
-  border-radius: 99px;
-  grid-template-columns: auto auto auto;
-  min-width: 0;
-}
-.ma-scores.compact small {
-  display: none;
-}
-.ma-scores.compact .ma-total {
-  font-size: 17px;
-}
-@media (max-width: 760px) {
-  .ma-game {
-    gap: 8px;
-    padding-top: 6px;
-  }
-  .ma-board-head {
-    margin-bottom: 4px;
-  }
-  .ma-board-head .ma-legend {
-    width: 100%;
-    font-size: 12px;
-  }
-}
-
-/* ---------- 领奖台（每场结束） ---------- */
-.ma-overlay.ov-podium,
-.ma-overlay.ov-champion {
-  background:
-    radial-gradient(circle at 50% 38%, rgba(255, 205, 46, 0.4), transparent 60%),
-    rgba(16, 22, 44, 0.94);
-  overflow: hidden;
-}
-.ma-ov-podium {
-  position: relative;
-  width: min(94vw, 520px);
-  text-align: center;
-  color: #fff;
-}
-.ma-ov-podium > small {
-  display: inline-block;
-  font-size: 18px;
-  font-weight: 900;
-  background: var(--tartan);
-  border: 3px solid var(--ink);
-  border-radius: 99px;
-  padding: 4px 18px;
-  box-shadow: 0 4px 0 var(--ink);
-  animation: ma-pop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
-}
-.ma-podium {
-  display: grid;
-  grid-template-columns: 1fr 1.1fr 1fr;
-  align-items: end;
-  gap: 6px;
-  margin-top: 18px;
-}
-.ma-step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.ma-step-block {
-  width: 100%;
-  border: 3px solid var(--ink);
-  border-bottom: 0;
-  border-radius: 12px 12px 0 0;
-  background: linear-gradient(#fff, #dfe3ea);
-  color: var(--ink);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: 6px;
-  transform-origin: bottom;
-  animation: ma-rise 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
-}
-.ma-step-block span {
-  font-size: 40px;
-  font-weight: 900;
-  line-height: 1;
-}
-.ma-step-block em {
-  font-style: normal;
-  font-weight: 900;
-  font-size: 14px;
-  margin-top: 4px;
-  background: var(--pc);
-  color: #fff;
-  border: 2px solid var(--ink);
-  border-radius: 99px;
-  padding: 1px 8px;
-}
-.ma-step.p1 .ma-step-block {
-  height: 150px;
-  background: linear-gradient(#ffe27a, var(--sun));
-  animation-delay: 0.1s;
-}
-.ma-step.p2 .ma-step-block {
-  height: 110px;
-  background: linear-gradient(#f4f6fa, #bfc6d4);
-  animation-delay: 0.05s;
-}
-.ma-step.p3 .ma-step-block {
-  height: 80px;
-  background: linear-gradient(#f3c9a0, #d58a4e);
-}
-.ma-step.empty .ma-step-block {
-  opacity: 0.4;
-}
-@keyframes ma-rise {
-  from {
-    transform: scaleY(0);
-  }
-}
-/* 选手依次跳上台：先第 3 名、再第 2 名、最后冠军 */
-.ma-step-who {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: 4px;
-  animation: ma-jump-on 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-.ma-step-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 100%;
-}
-.ma-step-team.multi {
-  max-height: min(calc(52 * var(--app-vh, 1vh)), 420px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-top: 6px;
-}
-.ma-step-team.multi .ma-step-who img {
-  height: 64px;
-}
-.ma-step.p3 .ma-step-who {
-  animation-delay: 0.6s;
-}
-.ma-step.p2 .ma-step-who {
-  animation-delay: 1.2s;
-}
-.ma-step.p1 .ma-step-who {
-  animation-delay: 1.9s;
-}
-@keyframes ma-jump-on {
-  0% {
-    transform: translateY(-140px) scale(0.6);
-    opacity: 0;
-  }
-  60% {
-    opacity: 1;
-  }
-}
-.ma-step-who img {
-  height: 92px;
-  width: auto;
-  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.6));
-}
-.ma-step.p1 .ma-step-who img {
-  height: 120px;
-  animation: ma-bounce 0.8s ease-in-out 2.6s infinite;
-}
-@keyframes ma-bounce {
-  50% {
-    transform: translateY(-10px);
-  }
-}
-.ma-step-who b {
-  font-size: 15px;
-  font-weight: 900;
-  background: var(--pc);
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  padding: 0 8px;
-  margin-top: 2px;
-  white-space: nowrap;
-}
-.ma-step-who small {
-  font-weight: 800;
-  font-size: 13px;
-  text-shadow: 0 1px 2px #000;
-}
-.ma-crown {
-  font-size: 34px;
-  line-height: 1;
-  margin-bottom: -6px;
-  animation: ma-bounce 0.8s ease-in-out 2.6s infinite;
-}
-
-/* ---------- 总冠军 ---------- */
-.ma-ov-champion {
-  position: relative;
-  width: min(94vw, 480px);
-  text-align: center;
-  color: #fff;
-  animation: ma-pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
-}
-.ma-trophy {
-  font-size: 96px;
-  line-height: 1.05;
-  animation: ma-trophy 1.6s ease-in-out infinite;
-  filter: drop-shadow(0 0 24px rgba(255, 205, 46, 0.9));
-}
-@keyframes ma-trophy {
-  50% {
-    transform: scale(1.12) rotate(-6deg);
-  }
-}
-.ma-ov-champion > small {
-  font-weight: 800;
-  font-size: 15px;
-  opacity: 0.9;
-}
-.ma-champ-name {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-  margin: 8px 0 4px;
-}
-.ma-champ-name span {
-  font-size: clamp(36px, 11vw, 56px);
-  font-weight: 900;
-  line-height: 1.1;
-  color: var(--sun);
-  text-shadow:
-    0 4px 0 var(--ink),
-    0 0 20px var(--pc);
-  animation: ma-land 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) 0.3s both;
-}
-.ma-champ-sub {
-  margin: 0 0 12px;
-  font-weight: 800;
-  font-size: 18px;
-}
-.ma-champ-rank {
-  list-style: none;
-  margin: 0 auto;
-  padding: 10px;
-  background: var(--chalk);
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  border-radius: 14px;
-  box-shadow: 0 5px 0 var(--ink);
-  text-align: left;
-}
-.ma-champ-rank li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 5px 4px;
-  font-weight: 700;
-  animation: ma-pop 0.4s ease-out both;
-}
-.ma-champ-rank li:nth-child(2) {
-  animation-delay: 0.1s;
-}
-.ma-champ-rank li:nth-child(3) {
-  animation-delay: 0.2s;
-}
-.ma-champ-rank li + li {
-  border-top: 1px dashed var(--line);
-}
-.ma-champ-rank li i {
-  font-style: normal;
-  font-weight: 900;
-  width: 1.4em;
-  text-align: center;
-}
-.ma-champ-rank li b {
-  margin-left: auto;
-}
-.ma-champ-rank li.win {
-  background: #fff4c7;
-  border-radius: 8px;
-}
 
 /* 彩带 */
-.ma-confetti {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: -1;
-}
-.ma-confetti i {
-  position: absolute;
-  top: -20px;
-  border-radius: 2px;
-  animation-name: ma-fall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
 @keyframes ma-fall {
   to {
     top: 105%;
     transform: rotate(720deg) translateX(40px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ma-confetti,
-  .ma-trophy,
-  .ma-step-who,
-  .ma-step-block {
-    animation: none !important;
-  }
-}
 
 /* ---------- 操作手感 ---------- */
-.ma-app button,
-.ma-app .ma-go,
+.ma-home button,
+.ma-home .ma-go,
 .ma-app [role="button"] {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -1537,28 +559,28 @@
     background-color 0.15s,
     opacity 0.15s;
 }
-.ma-app .ma-go:active {
+.ma-home .ma-go:active {
   transform: translateY(3px) scale(0.98);
   box-shadow: 0 0 0 var(--ink);
 }
-.ma-app button:focus-visible,
-.ma-app .ma-go:focus-visible {
+.ma-home button:focus-visible,
+.ma-home .ma-go:focus-visible {
   outline: 3px solid var(--sun);
   outline-offset: 2px;
 }
-.ma-app button:disabled,
-.ma-app .ma-go[aria-disabled="true"] {
+.ma-home button:disabled,
+.ma-home .ma-go[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
   transform: none;
 }
 /* 已经点了、等服务器回应：按钮上转个小圈，防止重复点 */
-.ma-app button.sending {
+.ma-home button.sending {
   position: relative;
   color: transparent !important;
   pointer-events: none;
 }
-.ma-app button.sending::after {
+.ma-home button.sending::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -1576,29 +598,7 @@
     transform: rotate(360deg);
   }
 }
-/* 轮到你：操作区发光、轻轻跳动，一眼看到 */
-.ma-decide.you:not(.waiting) {
-  animation: ma-your-turn 1.4s ease-in-out infinite;
-}
-@keyframes ma-your-turn {
-  50% {
-    box-shadow:
-      0 0 0 4px var(--sun),
-      0 0 22px 6px rgba(255, 205, 46, 0.8);
-  }
-}
-.ma-decide.you:not(.waiting) .ma-go {
-  animation: ma-nudge 1.4s ease-in-out infinite;
-}
 /* 只让光晕跳动，不改变按钮大小（手指好点，按钮不会「躲」） */
-@keyframes ma-nudge {
-  50% {
-    box-shadow:
-      0 3px 0 var(--ink),
-      0 0 0 5px rgba(255, 255, 255, 0.95),
-      0 0 18px 8px rgba(255, 205, 46, 0.9);
-  }
-}
 .ma-error {
   animation: ma-shake 0.35s;
 }
@@ -1609,9 +609,6 @@
   75% {
     transform: translateX(6px);
   }
-}
-.ma-topbar {
-  align-items: center;
 }
 .ma-sound.ma-music.off {
   opacity: 0.45;
@@ -1624,28 +621,7 @@
   font-size: 16px;
 }
 /* 手机底部的「轮到你」提醒条 */
-.ma-app .ma-turn-toast {
-  display: block;
-  margin: 6px auto;
-  background: var(--sun);
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  border-radius: 99px;
-  box-shadow: 0 4px 0 var(--ink);
-  padding: 8px 18px;
-  font-weight: 900;
-  white-space: nowrap;
-  animation: ma-toast 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
-}
-@keyframes ma-toast {
-  from {
-    transform: scale(0.85);
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .ma-decide.you,
-  .ma-decide.you .ma-go,
   .ma-error {
     animation: none;
   }
@@ -1796,50 +772,6 @@
   font-size: 10px;
   padding: 2px 5px;
 }
-/* 已经发出操作、等服务器：其他操作按钮暂时不能点 */
-.ma-game.is-sending .ma-decide button:not(.sending),
-.ma-game.is-sending [data-testid^="pick-"]:not(.sending) {
-  pointer-events: none;
-  opacity: 0.55;
-}
-
-/* 清晰棋盘每格自带特殊格标签，上面的图例就不占地方了 */
-.ma-board.grid-mode .ma-legend {
-  display: none;
-}
-/* 轮到你、但操作区在屏幕外：底部浮动操作栏 */
-.ma-actbar {
-  position: fixed;
-  left: 8px;
-  right: 8px;
-  bottom: calc(8px + env(safe-area-inset-bottom));
-  z-index: 70;
-  background: var(--sun);
-  border: 3px solid var(--ink);
-  border-radius: 16px;
-  box-shadow: 0 5px 0 var(--ink), 0 0 24px rgba(0, 0, 0, 0.35);
-  padding: 8px 10px 10px;
-  max-height: calc(42 * var(--app-vh, 1vh));
-  overflow: auto;
-  animation: ma-bar-in 0.25s ease-out;
-}
-.ma-actbar p {
-  margin: 0 0 6px;
-  font-weight: 800;
-  font-size: 15px;
-  line-height: 1.35;
-}
-.ma-actbar .ma-options button {
-  flex: 1 1 auto;
-}
-.ma-app .ma-actbar .ma-go {
-  background: var(--chalk);
-}
-@keyframes ma-bar-in {
-  from {
-    transform: translateY(120%);
-  }
-}
 
 /* ---------- 竖版原版棋盘：不再有自己的滚动框（整页滚动，棋盘更大），操作卡放赛道中间 ---------- */
 .ma-board-scroll.vertical.zoomed {
@@ -1863,172 +795,10 @@
   margin-top: 40px;
   pointer-events: auto;
 }
-.ma-cc {
-  background: rgba(255, 255, 255, 0.96);
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  border-radius: 14px;
-  box-shadow: 0 4px 0 var(--ink);
-  padding: 8px;
-  font-size: 13px;
-  line-height: 1.35;
-  max-height: calc(60 * var(--app-vh, 1dvh));
-  overflow: auto;
-}
-.ma-cc.you:not(.waiting) {
-  background: var(--sun);
-  animation: ma-your-turn 1.4s ease-in-out infinite;
-}
-.ma-cc .ma-who {
-  margin: 0 0 4px;
-  font-weight: 800;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.ma-cc-prompt {
-  margin: 0 0 6px;
-  font-weight: 700;
-}
-.ma-cc .ma-muted {
-  margin: 0;
-}
-.ma-cc .ma-options {
-  flex-direction: column;
-  gap: 6px;
-}
-.ma-app .ma-cc .ma-options button {
-  width: 100%;
-  min-height: 40px;
-  padding: 4px 6px;
-  font-size: 13px;
-}
-.ma-app .ma-cc .ma-go {
-  background: var(--chalk);
-  font-size: 16px;
-}
-.ma-cc.you:not(.waiting) .ma-go {
-  animation: ma-nudge 1.4s ease-in-out infinite;
-}
-/* 操作已经在赛道中间了，下面的操作区就不重复显示 */
-.ma-side.center-mode .ma-decide {
-  display: none;
-}
-/* 选项是选手时：头像 + 名字 + 技能介绍，一眼能比较 */
-.ma-app button.ma-opt-racer {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  text-align: left;
-  width: 100%;
-  padding: 6px 8px;
-  font-weight: 600;
-}
-.ma-opt-racer img {
-  width: 54px;
-  height: 54px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 2px solid var(--ink);
-  flex: none;
-}
-.ma-opt-racer span {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.3;
-}
-.ma-opt-racer b {
-  font-size: 15px;
-  font-weight: 900;
-}
-.ma-opt-racer em {
-  font-style: normal;
-  font-weight: 800;
-  color: var(--tartan);
-  font-size: 13px;
-}
-.ma-opt-racer small {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: #3b4260;
-}
-.ma-options:has(.ma-opt-racer) {
-  flex-direction: column;
-}
-/* 赛道中间的窄卡：头像小一点，介绍照常显示 */
-.ma-cc .ma-opt-racer img {
-  width: 36px;
-  height: 36px;
-}
-.ma-cc .ma-opt-racer small {
-  font-size: 11.5px;
-}
 /* 赛道中间的操作卡：更小，普通掷骰只有一行「谁在动」+ 骰子按钮 */
-.ma-cc {
-  padding: 5px 6px;
-  border-width: 2px;
-  border-radius: 12px;
-  box-shadow: 0 3px 0 var(--ink);
-  font-size: 12px;
-}
-.ma-cc .ma-who {
-  margin: 0 0 3px;
-  font-size: 12px;
-  justify-content: center;
-}
-.ma-cc .ma-who .ma-dot {
-  width: 10px;
-  height: 10px;
-}
-.ma-cc-prompt {
-  font-size: 12px;
-  margin: 0 0 4px;
-}
-.ma-app .ma-cc .ma-go {
-  min-height: 34px;
-  font-size: 14px;
-  padding: 2px 6px;
-}
-.ma-app .ma-cc .ma-options button {
-  min-height: 32px;
-}
-.ma-cc .ma-muted {
-  font-size: 11px;
-  text-align: center;
-}
 .ma-center-card {
   margin-left: 10%;
   margin-right: 10%;
-}
-.ma-cc.roll-only .ma-options {
-  gap: 0;
-}
-/* 底部浮动操作栏：普通掷骰时也只有一行 */
-.ma-actbar {
-  padding: 6px 10px 8px;
-}
-.ma-actbar p {
-  font-size: 14px;
-  margin-bottom: 4px;
-}
-.ma-app .ma-actbar .ma-go {
-  min-height: 42px;
-}
-/* 选手选择（神秘蛋、军师、催眠师…）太长，中间那条放不下：临时铺满整个棋盘宽度 */
-.ma-center-lane:has(.ma-opt-racer) {
-  left: 3%;
-  width: 94%;
-}
-.ma-center-lane:has(.ma-opt-racer) .ma-center-card {
-  margin-left: 0;
-  margin-right: 0;
-  top: 90px;
-}
-.ma-center-lane:has(.ma-opt-racer) .ma-cc {
-  max-height: calc(70 * var(--app-vh, 1dvh));
-  font-size: 13px;
 }
 /* 重进房间：点自己的名字接回位置 */
 .ma-rejoin {
@@ -2052,22 +822,6 @@
   border: 1px solid currentColor;
   border-radius: 99px;
   padding: 0 6px;
-}
-.ma-taken {
-  background: #fff4c7;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  padding: 10px;
-  margin-bottom: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-.ma-taken p {
-  margin: 0;
-  width: 100%;
-  font-weight: 700;
 }
 .ma-app .ma-kick {
   min-height: 28px;
@@ -2316,107 +1070,6 @@
 .ma-pawn.spot .ma-pawn-base {
   box-shadow: 0 0 0 4px #b77cff, 0 0 18px 6px #8a4fd6;
 }
-
-/* ---------- 技能触发：屏幕中央大卡片（用户 2026-10-22：先大屏显示谁触发，再慢慢播放效果） ---------- */
-.ma-overlay.ov-power {
-  background: rgba(16, 22, 44, 0.62);
-  place-items: center;
-  padding-top: 16px;
-  pointer-events: auto;
-}
-.ma-overlay.ov-power .ma-ov-skip {
-  display: block;
-}
-.ma-overlay.ov-twist_card { background: rgba(16, 22, 44, .72); pointer-events: auto; }
-.ma-overlay.ov-curse_wand { background: rgba(16, 22, 44, .78); pointer-events: auto; }
-.ma-ov-curse { box-sizing: border-box; width: min(92vw, 460px); max-height: min(calc(82 * var(--app-vh, 1dvh)), 760px); overflow: auto; padding: clamp(16px, 4vw, 24px); text-align: center; color: var(--ink); background: var(--chalk); border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 8px 0 var(--ink), 0 0 42px rgba(190, 130, 255, .45); }
-.ma-ov-curse > small { display: block; font-weight: 900; letter-spacing: .08em; }
-.ma-ov-curse h2 { margin: 8px 0; font-size: clamp(23px, 6vw, 30px); }
-.ma-ov-curse > p { margin: 8px 0; font-weight: 800; }
-.ma-ov-curse .ma-die { margin: 8px auto; }
-.ma-ov-curse-result { display: block; margin: 14px 0 10px; font-size: clamp(18px, 5vw, 23px); }
-.ma-ov-curse ol { max-height: calc(34 * var(--app-vh, 1dvh)); margin: 0; padding: 0; overflow: auto; list-style: none; text-align: left; }
-.ma-ov-curse li { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 5px 10px; margin: 5px 0; border: 2px solid var(--ink); border-radius: 10px; background: #fff; font-weight: 800; }
-.ma-ov-curse li .ma-dot { flex: none; }
-.ma-ov-curse li small { margin-left: auto; white-space: nowrap; opacity: .7; }
-.ma-ov-curse .ma-ov-curse-next { margin: 12px 0 0; padding: 10px; border-radius: 10px; background: #e5f7df; font-size: 17px; }
-@media (prefers-reduced-motion: reduce) { .ma-overlay.ov-curse_wand { animation: none; } }
-.ma-overlay.ov-twist_card .ma-ov-skip { display: block; }
-.ma-ov-twist { width: min(88vw, 420px); padding: 18px; text-align: center; color: var(--ink); background: var(--chalk); border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 8px 0 var(--ink), 0 0 42px rgba(255, 211, 56, .5); animation: ma-twist-card-in .5s ease-out both; }
-.ma-ov-twist > small { display: block; font-weight: 900; letter-spacing: .08em; }
-.ma-ov-twist-face { min-height: 170px; margin: 12px 0; padding: 20px; display: grid; place-items: center; gap: 4px; border: 3px solid var(--ink); border-radius: 14px; background: linear-gradient(145deg, #ffdc66, #fff4c7); }
-.ma-ov-twist-face span { font-size: 40px; line-height: 1; }
-.ma-ov-twist-face b { font-size: clamp(24px, 7vw, 32px); line-height: 1.2; }
-.ma-ov-twist p { margin: 12px 0; font-size: 17px; line-height: 1.5; font-weight: 800; }
-.ma-ov-twist em { display: block; font-size: 13px; font-style: normal; opacity: .72; }
-@keyframes ma-twist-card-in { from { opacity: 0; transform: translateY(18px) scale(.84) rotate(-3deg); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .ma-ov-twist { animation: none; } }
-.ma-ov-skill {
-  width: min(88vw, 400px);
-  text-align: center;
-  background: var(--chalk);
-  color: var(--ink);
-  border: 4px solid var(--ink);
-  border-top: 14px solid var(--pc);
-  border-radius: 20px;
-  padding: 14px 16px 16px;
-  box-shadow: 0 8px 0 var(--ink), 0 0 40px rgba(138, 79, 214, 0.6);
-  animation: ma-skill-in 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-@keyframes ma-skill-in {
-  0% {
-    transform: scale(0.3) rotate(-8deg);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.08) rotate(2deg);
-    opacity: 1;
-  }
-}
-.ma-skill-who {
-  margin: 0 0 10px;
-  font-size: clamp(20px, 6vw, 26px);
-  font-weight: 900;
-  color: var(--pc);
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
-}
-.ma-ov-skill img {
-  width: 128px;
-  height: 98px;
-  object-fit: cover;
-  border-radius: 14px;
-  border: 3px solid var(--ink);
-  box-shadow: 0 4px 0 var(--ink);
-  animation: ma-skill-pic 1.2s ease-in-out infinite;
-}
-@keyframes ma-skill-pic {
-  50% {
-    transform: scale(1.06) rotate(-2deg);
-  }
-}
-.ma-skill-name {
-  display: block;
-  margin-top: 10px;
-  font-size: clamp(20px, 6vw, 26px);
-  font-weight: 900;
-  color: var(--tartan);
-}
-.ma-skill-text {
-  margin: 6px 0 0;
-  font-size: 15px;
-  font-weight: 700;
-}
-/* 自己的技能：金色、更醒目 */
-.ma-ov-skill.mine {
-  background: linear-gradient(#fff6c9, var(--sun));
-  box-shadow: 0 8px 0 var(--ink), 0 0 50px 10px rgba(255, 205, 46, 0.85);
-}
-.ma-ov-skill.mine .ma-skill-who {
-  color: var(--ink);
-  font-size: clamp(24px, 7.5vw, 32px);
-}
-
-/* ---------- 命中特效 ---------- */
 /* 摔倒：先被绊一下弹起，再重重摔在地上，头上冒星星 */
 .ma-pawn.fx-trip > img:not(.ma-pawn-trip) {
   animation: ma-fall 1s cubic-bezier(0.3, 1.4, 0.5, 1) forwards !important;
@@ -2514,29 +1167,9 @@
   }
 }
 /* 棋盘震一下 */
-.ma-board.shake .ma-board-scroll {
-  animation: ma-shake-board 0.45s ease-in-out;
-}
-@keyframes ma-shake-board {
-  15% {
-    transform: translate(-6px, 2px);
-  }
-  35% {
-    transform: translate(6px, -2px);
-  }
-  55% {
-    transform: translate(-4px, 1px);
-  }
-  75% {
-    transform: translate(3px, 0);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .ma-ov-skill,
-  .ma-ov-skill img,
   .ma-dizzy,
   .ma-impact,
-  .ma-board.shake .ma-board-scroll,
   .ma-pawn.fx-trip > img,
   .ma-pawn.fx-knock > img,
   .ma-pawn.fx-out > img {
@@ -2554,37 +1187,11 @@
 .ma-board-scroll {
   isolation: isolate;
 }
-/* 摔倒 / 淘汰的文字提示放到屏幕下方，不挡住正在摔倒的小人 */
-.ma-overlay.ov-note {
-  place-items: end center;
-  padding-top: 0;
-  padding-bottom: calc(24px + env(safe-area-inset-bottom));
-}
-
-/* ---------- 手感升级（用户 2026-10-22） ---------- */
 /* 按钮按下：涟漪 */
-.ma-app button,
-.ma-app .ma-go {
+.ma-home button,
+.ma-home .ma-go {
   position: relative;
   overflow: hidden;
-}
-.ma-ripple {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
-  transform: scale(0);
-  animation: ma-ripple 0.55s ease-out forwards;
-  pointer-events: none;
-}
-.ma-app .ma-go .ma-ripple,
-.ma-app .ma-cc .ma-ripple {
-  background: rgba(28, 35, 64, 0.18);
-}
-@keyframes ma-ripple {
-  to {
-    transform: scale(1);
-    opacity: 0;
-  }
 }
 /* 掷骰按钮：骰子图标 + 「按住摇一摇」；按住时骰子在手里晃 */
 .ma-app .ma-roll {
@@ -2599,97 +1206,9 @@
   line-height: 1;
   margin-top: -2px;
 }
-.ma-cc .ma-roll small {
-  display: none;
-}
-.ma-roll-die {
-  display: inline-block;
-  font-size: 1.25em;
-  transition: transform 0.2s;
-}
-.ma-roll.holding .ma-roll-die {
-  animation: ma-hand-shake 0.11s linear infinite;
-}
 .ma-app .ma-roll.holding {
   transform: translateY(3px) scale(0.97);
   box-shadow: 0 0 0 var(--ink), 0 0 0 4px rgba(255, 255, 255, 0.9), 0 0 22px 8px rgba(255, 205, 46, 0.9);
-}
-@keyframes ma-hand-shake {
-  25% {
-    transform: rotate(-25deg) translate(-3px, -2px);
-  }
-  75% {
-    transform: rotate(25deg) translate(3px, 1px);
-  }
-}
-/* 开跑倒计时 */
-.ma-overlay.ov-count {
-  background: rgba(16, 22, 44, 0.5);
-}
-.ma-overlay.ov-count .ma-ov-skip {
-  display: none;
-}
-.ma-ov-count {
-  font-size: clamp(110px, 38vw, 200px);
-  font-weight: 900;
-  line-height: 1;
-  color: var(--sun);
-  -webkit-text-stroke: 5px var(--ink);
-  text-shadow: 0 10px 0 var(--ink);
-  animation: ma-count 0.6s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-.ma-ov-count.go {
-  font-size: clamp(64px, 22vw, 130px);
-  color: #fff;
-  background: var(--tartan);
-  border: 5px solid var(--ink);
-  border-radius: 24px;
-  padding: 6px 26px;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-  box-shadow: 0 10px 0 var(--ink);
-}
-@keyframes ma-count {
-  0% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(0.92);
-    opacity: 1;
-  }
-}
-/* 比分变化：跳一下，旁边弹出 +N */
-.ma-scores li {
-  position: relative;
-}
-.ma-total.bump {
-  display: inline-block;
-  animation: ma-bump 0.6s cubic-bezier(0.2, 1.8, 0.4, 1);
-  color: var(--tartan);
-}
-@keyframes ma-bump {
-  0% {
-    transform: scale(1);
-  }
-  40% {
-    transform: scale(1.8);
-  }
-}
-.ma-score-pop {
-  position: absolute;
-  right: 4px;
-  top: -10px;
-  font-style: normal;
-  font-weight: 900;
-  font-size: 15px;
-  color: #fff;
-  background: #1fa37a;
-  border: 2px solid var(--ink);
-  border-radius: 99px;
-  padding: 0 7px;
-  animation: ma-float-up 1.6s ease-out forwards;
-  pointer-events: none;
 }
 /* 要停的格子提前亮起 */
 .ma-cell.target .ma-cell-art {
@@ -2718,18 +1237,6 @@
     opacity: 0.4;
   }
 }
-/* 换阶段（选秀 → 选人 → 比赛 → 结束）时内容淡入，不是「啪」地切换 */
-.ma-stage,
-.ma-race,
-.ma-final {
-  animation: ma-phase-in 0.4s ease-out;
-}
-@keyframes ma-phase-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
 /* 选手卡：按下时压一下 */
 .ma-card {
   transition: transform 0.12s;
@@ -2738,15 +1245,8 @@
   transform: scale(0.97);
 }
 @media (prefers-reduced-motion: reduce) {
-  .ma-ripple,
-  .ma-roll.holding .ma-roll-die,
-  .ma-ov-count,
-  .ma-total.bump,
   .ma-cell.target .ma-cell-art,
-  .ma-target-ring,
-  .ma-stage,
-  .ma-race,
-  .ma-final {
+  .ma-target-ring {
     animation: none !important;
   }
 }
@@ -2757,91 +1257,6 @@
 }
 
 /* ---------- 本场数据榜（颁奖台之后） ---------- */
-.ma-overlay.ov-stats {
-  background: rgba(16, 22, 44, 0.9);
-}
-.ma-ov-stats {
-  width: min(94vw, 460px);
-  display: grid;
-  gap: 10px;
-  color: var(--ink);
-}
-.ma-ov-stats > small {
-  justify-self: center;
-  font-size: 18px;
-  font-weight: 900;
-  color: #fff;
-  background: var(--tartan);
-  border: 3px solid var(--ink);
-  border-radius: 99px;
-  padding: 4px 18px;
-  box-shadow: 0 4px 0 var(--ink);
-  animation: ma-pop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
-}
-.ma-stat-row {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  align-items: center;
-  gap: 8px;
-  background: var(--chalk);
-  border: 3px solid var(--ink);
-  border-radius: 14px;
-  padding: 8px 10px;
-  box-shadow: 0 4px 0 var(--ink);
-  animation: ma-stat-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-@keyframes ma-stat-in {
-  from {
-    opacity: 0;
-    transform: translateX(-30px) scale(0.9);
-  }
-}
-.ma-stat-icon {
-  font-size: 26px;
-}
-.ma-stat-title {
-  font-weight: 900;
-  font-size: 16px;
-  white-space: nowrap;
-}
-.ma-stat-who {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.ma-stat-who b {
-  font-size: 18px;
-  font-weight: 900;
-  color: var(--tartan);
-  white-space: nowrap;
-}
-.ma-stat-racer {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 800;
-  font-size: 14px;
-  border: 2px solid var(--pc);
-  border-radius: 99px;
-  padding: 1px 8px 1px 2px;
-}
-.ma-stat-racer img {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.ma-stat-racer small {
-  font-size: 11px;
-  color: #5b6178;
-}
-.ma-stat-none {
-  justify-self: end;
-  color: #8a8fa3;
-  font-weight: 700;
-}
 .ma-racer-pools { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .ma-racer-pools button { min-height:44px; padding:8px 14px; border:2px solid var(--ink); border-radius:12px; font-weight:800; }
 .ma-racer-pools button[aria-checked="true"] { background:var(--sun); box-shadow:0 3px 0 var(--ink); }
@@ -2853,7 +1268,6 @@
 .ma-float { animation-duration:var(--ma-float-ms,2600ms); }
 .ma-link path { animation-duration:var(--ma-flow-ms,500ms),var(--ma-link-ms,2800ms); }
 .ma-link-ring { animation-duration:var(--ma-ring-ms,900ms); }
-.ma-board.shake .ma-board-scroll { animation-duration:var(--ma-shake-ms,450ms); }
 .ma-pawn.spot > img:not(.ma-pawn-trip) { animation-duration:var(--ma-spot-ms,900ms)!important; }
 .ma-pawn.fx-trip > img,.ma-pawn.fx-out > img { animation-duration:var(--ma-hit-ms,1000ms)!important; }
 .ma-pawn.fx-knock > img { animation-duration:var(--ma-knock-ms,700ms)!important; }
@@ -2917,9 +1331,7 @@
 .ma-dice3d canvas { position:absolute; inset:0; width:100%; height:100%; display:block; transition:opacity .15s; }
 .ma-dice3d-wait { position:absolute; inset:0; display:grid; place-items:center; }
 .ma-dice3d-wait .ma-cube-scene { margin:0; }
-.ma-duel .ma-dice3d { width:min(34vw,150px); }
 .ma-skill-flight { width:min(88vw,400px); }
-.ma-skill-flight .ma-ov-skill { animation:none; }
 .ma-score-roll { display:inline-grid;position:relative;height:1.12em;line-height:1.12;min-width:1ch;overflow:hidden;vertical-align:middle;font-variant-numeric:tabular-nums; }
 .ma-score-before { position:absolute;inset:0;opacity:0; }
 .ma-travel .ma-pawn.fx-trip > img:not(.ma-pawn-trip) { animation-name:ma-trip-lite!important; }
@@ -2928,11 +1340,11 @@
 @keyframes ma-trip-lite { 0%{transform:rotate(0);}20%{transform:translateY(-16px) rotate(-20deg);}65%{transform:rotate(110deg) translate(20%,18%);}100%{transform:rotate(80deg) translate(28%,10%);} }
 @keyframes ma-knock-lite { 0%,100%{transform:translate3d(0,0,0) rotate(0);}35%{transform:translate3d(30px,-28px,0) rotate(28deg);}70%{transform:translate3d(12px,-12px,0) rotate(-12deg);} }
 @keyframes ma-out-lite { 0%{transform:translate3d(0,0,0) rotate(0);opacity:1;}35%{transform:translate3d(15px,-85px,0) rotate(140deg);opacity:1;}70%{transform:translate3d(80px,-55px,0) rotate(280deg) scale(.7);opacity:1;}100%{transform:translate3d(125px,65px,0) rotate(450deg) scale(.15);opacity:0;} }
-.ma-app,.ma-stage,.ma-race,.ma-final { animation:ma-soft-phase var(--ma-stage-ms,200ms) var(--ma-ease-out); }
+.ma-app { animation:ma-soft-phase var(--ma-stage-ms,200ms) var(--ma-ease-out); }
 @keyframes ma-soft-phase { from{opacity:0;transform:scale(.985);}to{opacity:1;transform:scale(1);} }
-.ma-app button { transition:transform var(--ma-press-ms,120ms) var(--ma-ease-spring); }
-.ma-app button:active:not(:disabled) { transform:scale(.96); }
-@media(prefers-reduced-motion:reduce){ .ma-cube,.rolling .ma-cube,.rolling .ma-die-hop,.landed .ma-die-hop,.rolling .ma-die-floor,.ma-app,.ma-stage,.ma-race,.ma-final {animation:none!important;transition:none!important;} .ma-app button {transition:none;} }
+.ma-home button { transition:transform var(--ma-press-ms,120ms) var(--ma-ease-spring); }
+.ma-home button:active:not(:disabled) { transform:scale(.96); }
+@media(prefers-reduced-motion:reduce){ .ma-cube,.rolling .ma-cube,.rolling .ma-die-hop,.landed .ma-die-hop,.rolling .ma-die-floor,.ma-app {animation:none!important;transition:none!important;} .ma-app button {transition:none;} }
 
 /* Polish: one presentation frame for both renderers, including duels. */
 .ma-dice3d { --ma-die-frame:min(72vw,280px); width:var(--ma-die-frame); height:var(--ma-die-frame); }
@@ -2947,10 +1359,6 @@
 .rolling .ma-die-hop { animation-duration:var(--ma-dice-ms,750ms); }
 .landed .ma-die-hop { animation-duration:var(--ma-dice-settle-ms,620ms); }
 .ma-cube { transition-duration:var(--ma-dice-settle-ms,620ms); }
-.ma-duel { width:min(92vw,360px);max-width:100%;align-items:start;gap:14px;margin:auto; }
-.ma-duel>div { flex:1;min-width:0; }
-.ma-duel .ma-dice3d { --ma-die-frame:min(43vw,166px,calc((100vw - 46px)/2));width:var(--ma-die-frame);height:var(--ma-die-frame); }
-.ma-duel small { max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .ma-dice3d.is-six::after { content:"";position:absolute;inset:7%;border:1px solid rgba(255,222,128,.5);border-radius:50%;pointer-events:none;background:radial-gradient(circle at 10% 30%,#ffe9af 0 2px,transparent 3px),radial-gradient(circle at 90% 60%,#ffe9af 0 2px,transparent 3px);animation:ma-six-glow var(--ma-six-ms,520ms) ease-out both; }
 @keyframes ma-six-glow { 0%{opacity:0;transform:scale(.75);}35%{opacity:.7;}100%{opacity:0;transform:scale(1.15);} }
 .ma-float-layer { position:absolute;inset:0;z-index:600;pointer-events:none; }
@@ -2962,34 +1370,19 @@
 .ma-race-fx-layer { position:absolute; inset:0; z-index:450; pointer-events:none; overflow:hidden; }
 .ma-race-fx { position:absolute; display:block; transform:translate(-50%,-70%); pointer-events:none; }
 .ma-race-fx::before { content:""; position:absolute; inset:25%; border-radius:50%; background:currentColor; opacity:.4; filter:blur(10px); }
-.ma-race-fx-portal::after, .ma-race-fx-teleport::after, .ma-race-fx-reveal::after { content:""; position:absolute; inset:12%; border:3px solid currentColor; border-radius:50%; box-shadow:0 0 8px currentColor; animation:ma-race-ring var(--ma-fx-duration) ease-out forwards; }
-.ma-race-fx-reveal { color:#e5b8ff; }
-.ma-race-fx-monster::before { background:#ff3434; opacity:.6; }
 .ma-race-fx-clip { position:relative; display:block; overflow:hidden; }
 .ma-race-fx-clip > img { display:block; max-width:none; image-rendering:pixelated; animation:ma-race-vfx var(--ma-fx-steps) forwards; }
 .ma-race-fx-particle { position:absolute; left:50%; top:50%; width:75%; height:75%; background:currentColor; transform:translate(-50%,-50%); mix-blend-mode:screen; mask-size:contain; mask-repeat:no-repeat; mask-position:center; -webkit-mask-size:contain; -webkit-mask-repeat:no-repeat; -webkit-mask-position:center; animation:ma-race-particle ease-out forwards; }
 .ma-grid .ma-cell-no { z-index:500; }
-.ma-race-fx-power, .ma-race-fx-coins, .ma-race-fx-trip { opacity:.75; }
 @keyframes ma-race-vfx { to { transform:translateX(var(--ma-fx-distance)); } }
 @keyframes ma-race-particle { from { opacity:.8; scale:.4; } to { opacity:0; scale:1.4; } }
-@keyframes ma-race-ring { from { opacity:.85; scale:.5; } to { opacity:0; scale:1.3; } }
 @media (prefers-reduced-motion: reduce) { .ma-race-fx-layer { display:none; } }
-.ma-panel,.ma-fold,.ma-decide,.ma-cc,.ma-ov-skill,.ma-lightbox-text { border-radius:16px; }
-.ma-app button { border-radius:12px;box-shadow:0 3px 0 var(--ink); }
-.ma-app button:disabled { opacity:.5;box-shadow:none;cursor:not-allowed; }
-.ma-app button.sending { opacity:.72;pointer-events:none; }
-.ma-banner.you,.ma-decide.you { background:#f6d983; }
-.ma-skill-name,.ma-skill-text,.ma-prompt,.ma-cc-prompt,.ma-lightbox-text { min-width:0;overflow-wrap:anywhere;line-break:strict; }
-.ma-skill-name { font-size:clamp(18px,5.6vw,24px);line-height:1.35; }
-.ma-fold-head>span,.ma-mine-title { min-width:0; }
-.ma-mine-title { max-width:100%;overflow:hidden;text-overflow:ellipsis; }
-.ma-race,.ma-board,.ma-side,.ma-decide,.ma-cc { min-width:0;max-width:100%; }
-.ma-scores { scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.4) transparent; }
-.ma-actbar { padding-bottom:calc(10px + env(safe-area-inset-bottom,0px)); }
-@media(max-width:420px){.ma-topbar{gap:7px;}.ma-topbar strong{font-size:19px;}.ma-topbar .ma-muted{font-size:11px;}.ma-game{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px));}.ma-actbar{left:10px;right:10px;}.ma-actbar p{font-size:13px;line-height:1.35;}}
+.ma-panel { border-radius:16px; }
+.ma-home button { border-radius:12px;box-shadow:0 3px 0 var(--ink); }
+.ma-home button:disabled { opacity:.5;box-shadow:none;cursor:not-allowed; }
+.ma-home button.sending { opacity:.72;pointer-events:none; }
 @media(prefers-reduced-motion:reduce){.ma-dice3d.is-six::after{animation:none!important;}.ma-float-anchor,.ma-dice3d canvas,.ma-dice3d-wait{transition:none;}}
-.ma-panel,.ma-fold,.ma-decide,.ma-cc { border-width:2px;box-shadow:0 3px 0 var(--ink); }
-.ma-app .ma-turn-toast { background:#f6d983;border-width:2px;padding:4px 12px;font-size:13px;box-shadow:0 2px 0 var(--ink); }
+.ma-panel { border-width:2px;box-shadow:0 3px 0 var(--ink); }
 
 /* Mobile header: return/room first, title and controls below. */
 .ma-back {
@@ -3000,32 +1393,6 @@
   width: max-content;
   white-space: nowrap;
 }
-@media (max-width: 420px) {
-  .ma-topbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
-    align-items: center;
-    gap: 4px;
-  }
-  .ma-topbar .ma-back { grid-column: 1; grid-row: 1; }
-  .ma-topbar .ma-muted {
-    grid-column: 2 / -1;
-    grid-row: 1;
-    justify-self: end;
-    margin-left: 0;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .ma-topbar strong {
-    grid-column: 1;
-    grid-row: 2;
-    font-size: 18px;
-    white-space: nowrap;
-  }
-  .ma-topbar button { min-width: 44px; min-height: 44px !important; }
-}
-.ma-mine-title>span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-.ma-skill-flight .ma-ov-skill { max-height:calc(var(--app-h, 100dvh) - 48px);overflow:auto;scrollbar-width:thin; }
 .ma-dice3d.is-six::after { animation-delay:var(--ma-dice-settle-ms,620ms); }
 
 /* Light hand-ink finish, also used while WebGL loads or is unavailable. */
@@ -3033,64 +1400,23 @@
 .ma-dice3d-wait .ma-die-face::after { content:none; }
 .ma-dice3d-wait .ma-die-face { background:radial-gradient(ellipse 35% 29% at 5% 8%,var(--paint-a) 0 90%,transparent 96%),radial-gradient(ellipse 22% 37% at 93% 67%,var(--paint-a) 0 90%,transparent 96%),radial-gradient(ellipse 32% 21% at 18% 96%,var(--paint-b) 0 90%,transparent 96%),radial-gradient(ellipse 24% 28% at 86% 4%,var(--paint-c) 0 90%,transparent 96%),var(--die-color); }
 .ma-dice3d-wait .ma-die-face b { outline:1px solid rgba(37,43,59,.55);outline-offset:-1px; }
-@keyframes ma-dice-result-show { from{opacity:0;}to{opacity:1;} }
-.ma-step-who { animation-duration:var(--ma-podium-jump-ms,600ms); }
-.ma-step.p3 .ma-step-who { animation-delay:var(--ma-podium-third-ms,600ms); }
-.ma-step.p2 .ma-step-who { animation-delay:var(--ma-podium-second-ms,1200ms); }
-.ma-step.p1 .ma-step-who { animation-delay:var(--ma-podium-first-ms,1900ms); }
-
-/* Dice are visible in a settled pickup pose before the throw; no portal fade. */
-
-.ma-dice-standby { position:fixed;left:-10000px;top:0;width:360px;visibility:hidden;pointer-events:none; }
-.ma-single-die { position:relative; }
-.ma-single-die .ma-dice-spare { position:absolute;left:-10000px;top:0;width:166px;visibility:hidden;pointer-events:none; }
 
 /* A quiet tabletop makes the real contact shadow readable during the toss. */
 .ma-dice3d { background:#e9e3d6;border-radius:20px;box-shadow:0 4px 0 rgba(0,0,0,.16); }
 
-.ma-dice-loading { position:absolute;top:46%;left:0;right:0;text-align:center;color:#fff;font-weight:700; }
-
 /* 抛入式掷骰：单颗骰子的画布横跨整个屏幕宽度，骰子从屏幕边外飞进来，而不是从一个小框的边上冒出来 */
-.ma-single-die .ma-dice3d { width:100vw; margin-left:calc(50% - 50vw); }
-.ma-single-die { overflow:visible; }
 .ma-dice3d.rolling canvas { animation:ma-dice-in calc(140ms * var(--ma-dice-weight,1)) ease-out both; }
 @keyframes ma-dice-in { from { opacity:0; } to { opacity:1; } }
 /* 结果数字等骰子差不多停稳再出现 */
-@keyframes ma-result-in { from { opacity:0; transform:translateY(6px) scale(.92); } to { opacity:1; transform:none; } }
-@media (prefers-reduced-motion:reduce) { .ma-dice3d.rolling canvas, .ov-roll .ma-ov-big, .ov-duel .ma-ov-big { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .ma-dice3d.rolling canvas { animation:none; } }
 
 /* ── 扭扭赛道：事件卡 ── */
 .ma-twist-reveal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,8,24,.62);backdrop-filter:blur(2px)}
-.ma-twist-pop{width:min(360px,100%);max-height:calc(var(--app-h, 100dvh) - 32px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px 16px 16px;border-radius:18px;background:#1f1840;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:ma-twist-in .35s ease-out}
-.ma-twist-title{margin:0;text-align:center;font-weight:800;font-size:15px;letter-spacing:.06em;color:#ffd75e}
-.ma-twist-card{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:14px;background:linear-gradient(160deg,#fff7e0,#ffe2a8);color:#2a1d0a;border:3px solid #ffb400}
-.ma-twist-card small{font-size:11px;font-weight:700;color:#a06a00;letter-spacing:.08em}
-.ma-twist-card b{font-size:22px;line-height:1.2}
-.ma-twist-card i{font-size:11px;color:#7a5a20}
-.ma-twist-card p{margin:6px 0 0;font-size:15px;line-height:1.55}
-.ma-twist-card em{align-self:flex-start;margin-top:4px;font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#2a1d0a;color:#ffd75e}
 .ma-twist-ok{min-height:44px;border:0;border-radius:12px;background:#ffb400;color:#2a1d0a;font-weight:800;font-size:16px;cursor:pointer}
-.ma-twist-order{display:block;margin:0 0 4px;font-size:12px;color:#c9bdf5}
-.ma-twist-empty{margin:0;font-size:14px;line-height:1.6;color:#e5defc}
 .ma-twist-deck{min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid #ffb400;background:#2a1d0a;color:#ffd75e;font-weight:700;font-size:13px;cursor:pointer}
 .ma-twist-deck.has{background:#ffb400;color:#2a1d0a}
-@keyframes ma-twist-in{from{transform:scale(.8) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.ma-twist-pop{animation:none}}
 
 /* ── 挂机处理 ── */
-.ma-scores li.tappable { cursor: pointer; }
-.ma-scores li.tappable:active { transform: scale(0.97); }
-.ma-tag-bot, .ma-tag-off {
-  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 6px;
-  line-height: 1.3;
-  flex-shrink: 0;
-}
-.ma-tag-bot { background: #fde68a; color: #78350f; }
-.ma-tag-off { background: #e2e8f0; color: #475569; }
 
 .ma-afk-vote {
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -3107,7 +1433,6 @@
   font-size: 13px;
   font-weight: 600;
 }
-.ma-afk-vote-acts { display: flex; gap: 6px; flex-shrink: 0; }
 .ma-afk-vote button {
   font-family: inherit;
   padding: 5px 10px;
@@ -3118,22 +1443,6 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-}
-.ma-afk-vote .ma-afk-btn-primary {
-  background: #ea580c;
-  border-color: #ea580c;
-  color: #fff;
-}
-
-.ma-afk-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: rgba(15, 23, 42, 0.55);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 12px;
 }
 .ma-afk-sheet {
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -3147,25 +1456,6 @@
   border: 2px solid #f59e0b;
 }
 .ma-afk-sheet h3 { margin: 0 0 6px; font-size: 17px; }
-.ma-afk-desc { margin: 0 0 14px; font-size: 13px; color: #64748b; }
-.ma-afk-actions { display: flex; flex-direction: column; gap: 8px; }
-.ma-afk-actions button {
-  font-family: inherit;
-  width: 100%;
-  padding: 11px 14px;
-  border-radius: 12px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #334155;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.ma-afk-actions .ma-afk-btn-danger {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #fff;
-}
 .ma-kicked-page {
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 }

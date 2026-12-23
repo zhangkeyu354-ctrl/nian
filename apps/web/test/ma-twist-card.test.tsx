@@ -12,7 +12,7 @@ it("shows the drawn Twist card and its effect to every player", () => {
     name={(id) => id} colorOf={() => "#ffcc22"} me="p1" onSkip={() => {}}
   />);
   expect(html).toContain("镜像世界生效");
-  expect(html).toContain("赛道方向反转");
+  expect(html).toContain("比赛方向反过来");
   expect(html).toContain("事件卡 02");
 });
 

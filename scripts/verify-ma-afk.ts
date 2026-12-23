@@ -45,7 +45,7 @@ async function joinRoom(page: Page, code: string, name: string) {
 async function main() {
   const afk = createChecker();
   await waitServer();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PW_EXEC ? { executablePath: process.env.PW_EXEC } : {});
   const allErrs: string[] = [];
   try {
     const p1 = await phone(browser);
@@ -64,11 +64,11 @@ async function main() {
     await joinRoom(p3.page, code, "玩家丙");
     await joinRoom(p4.page, code, "玩家丁");
     await p1.page.getByTestId("ma-start").click();
-    await p1.page.locator(".ma-scores").waitFor({ timeout: 10000 });
-    await p2.page.locator(".ma-scores").waitFor({ timeout: 10000 });
+    await p1.page.locator(".mg-players").waitFor({ timeout: 10000 });
+    await p2.page.locator(".mg-players").waitFor({ timeout: 10000 });
 
     // 2. 非房主点房主甲 -> 底部面板 + 发起投票
-    await p2.page.locator(".ma-scores li", { hasText: "房主甲" }).click();
+    await p2.page.locator(".mg-players li", { hasText: "房主甲" }).click();
     await p2.page.locator(".ma-afk-sheet").waitFor({ timeout: 5000 });
     await p2.page.screenshot({ path: join(OUT, "01-sheet-nonhost.png") });
     await p2.page.getByRole("button", { name: /发起投票/ }).click();
@@ -83,7 +83,7 @@ async function main() {
     afk.check("点我还在后投票取消", Boolean(true));
 
     // 4. 投票接替房主甲（p2 发起，p3 同意）-> 房主交给玩家乙
-    await p2.page.locator(".ma-scores li", { hasText: "房主甲" }).click();
+    await p2.page.locator(".mg-players li", { hasText: "房主甲" }).click();
     await p2.page.getByRole("button", { name: /发起投票/ }).click();
     await p3.page.locator(".ma-afk-vote").waitFor({ timeout: 5000 });
     await p3.page.screenshot({ path: join(OUT, "03-vote-bar.png") });
@@ -95,11 +95,12 @@ async function main() {
     const kickedText = await p1.page.locator(".ma-kicked-page").innerText();
     afk.check("被移出页显示正确", Boolean(kickedText.includes("你已被移出本局") && kickedText.includes("回到魔法运动员大厅")));
 
-    const hasBotTag = await p2.page.locator(".ma-scores li", { hasText: "房主甲" }).locator(".ma-tag-bot").isVisible();
+    const hasBotTag = (await p2.page.locator(".mg-players li", { hasText: "房主甲" }).innerText()).includes("托管中");
     afk.check("托管标签显示", Boolean(hasBotTag));
     await p2.page.screenshot({ path: join(OUT, "05-host-transferred.png") });
-    const newHostHasDissolve = await p2.page.getByRole("button", { name: "解散房间" }).isVisible();
-    const p3HasDissolve = await p3.page.getByRole("button", { name: "解散房间" }).isVisible();
+    const dissolves = async (page: Page) => { await page.getByTestId("ma-menu").click(); const n = await page.getByTestId("ma-menu-sheet").getByRole("button", { name: "解散房间" }).count(); await page.getByTestId("ma-menu-sheet").getByRole("button", { name: "关闭" }).click(); return n > 0; };
+    const newHostHasDissolve = await dissolves(p2.page);
+    const p3HasDissolve = await dissolves(p3.page);
     afk.check("新房主有解散按钮且他人无", Boolean(newHostHasDissolve && !p3HasDissolve));
 
     // 6. 被移出的人刷新页面
@@ -125,10 +126,10 @@ async function main() {
     afk.check("换设备同名认领被拒", Boolean(reclaimMsg.includes("人机在打")));
 
     // 9. 卡住测试：人机在 10 秒内替房主甲选秀（如果轮到他）或直接房主接替玩家丙看日志增长
-    await p2.page.locator(".ma-scores li", { hasText: "玩家丙" }).click();
+    await p2.page.locator(".mg-players li", { hasText: "玩家丙" }).click();
     await p2.page.getByRole("button", { name: "让人机接替他" }).click();
     await new Promise((r) => setTimeout(r, 2000));
-    const logCount = await p2.page.locator(".ma-scores").innerText();
+    const logCount = await p2.page.locator(".mg-players").innerText();
     afk.check("房主直接接替生效且不卡死", Boolean(logCount.includes("托管")));
 
     // 10. 派对房测试
@@ -143,9 +144,9 @@ async function main() {
     await pp1.page.locator(".party-detail .party-start-button").click();
     await pp1.page.getByTestId("ma-start").waitFor({ timeout: 15000 });
     await pp1.page.getByTestId("ma-start").click();
-    await pp1.page.locator(".ma-scores").waitFor({ timeout: 15000 });
-    await pp2.page.locator(".ma-scores").waitFor({ timeout: 15000 });
-    await pp1.page.locator(".ma-scores li.tappable").first().click();
+    await pp1.page.locator(".mg-players").waitFor({ timeout: 15000 });
+    await pp2.page.locator(".mg-players").waitFor({ timeout: 15000 });
+    await pp1.page.locator(".mg-players li:not(.me) button").first().click();
     await pp1.page.getByRole("button", { name: "让人机接替他" }).click();
     await pp2.page.locator(".ma-kicked-page").waitFor({ timeout: 8000 });
     await pp2.page.screenshot({ path: join(OUT, "06-kicked-party.png") });

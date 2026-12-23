@@ -106,6 +106,17 @@ export function usePlayback(view: MAView) {
   const queue = useRef<LogEntry[]>([]);
   const running = useRef(false);
   const skip = useRef(false);
+  /** 快进：把积压的动画一口气过完，只停在事件卡、领奖台和总冠军 */
+  const rush = useRef(false);
+  const [backlog, setBacklog] = useState(0);
+  /** 正在演的是哪一场：别人已经开始下一场时，我这边先把这一场的颁奖看完 */
+  const scene = useRef(view.race);
+  if (!running.current) scene.current = view.race;
+  else if (view.race && scene.current && view.race.index === scene.current.index && !!view.race.finale === !!scene.current.finale) scene.current = view.race;
+  /** 比分跟着演出走，不提前剧透 */
+  const sum = (v: MAView) => new Map(v.players.map((p) => [p.id, p.chips.reduce((n, c) => n + c.value, 0)] as const));
+  const settled = useRef(sum(view));
+  const [scores, setScores] = useState<Map<string, number> | null>(null);
   const wakers = useRef(new Set<() => void>());
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState<Show | null>(null);
@@ -163,6 +174,9 @@ export function usePlayback(view: MAView) {
   async function run() {
     running.current = true;
     setBusy(true);
+    let tally = settled.current;
+    setScores(tally);
+    const award = (player: string, value: number) => { tally = new Map(tally).set(player, (tally.get(player) ?? 0) + value); setScores(tally); };
     // 先把棋盘「冻结」在动画开始前的位置：骰子转完、真正走的时候才动
     if (shownRef.current) setShown(shownRef.current);
     // 播放起点：上一次播放结束时的位置（或当前比赛开始时）
@@ -207,6 +221,7 @@ export function usePlayback(view: MAView) {
     };
     while (queue.current.length) {
       const e = queue.current.shift()!;
+      setBacklog(queue.current.reduce((n, x) => n + (x.fx ? 1 : 0), 0));
       const fx = e.fx;
       if (!fx) {
         if (/巨口怪物超越|大嘴狼人.*超越/.test(e.text)) monsterCause = true;
@@ -215,7 +230,9 @@ export function usePlayback(view: MAView) {
       }
       if (fx.kind !== "out" && fx.kind !== "power") monsterCause = false;
       // 点屏幕只跳过「当前这一段」动画；领奖台、总冠军不会被之前的点击连带跳过
-      skip.current = false;
+      const headline = fx.kind === "podium" || fx.kind === "champion";
+      if (headline) rush.current = false;
+      skip.current = rush.current;
       /** 这一段有没有弹窗：有的话结束后留一点空档，免得弹窗一个接一个闪 */
       let popped = false;
       const showIt = (v: Show) => {
@@ -264,7 +281,7 @@ export function usePlayback(view: MAView) {
           currentTrack = fx.track;
           setRaceFx([]);
           setMonsterShown(null);
-          const r = latest.current.race;
+          const r = (scene.current = latest.current.race);
           cur = r
             ? new Map(
                 r.tokens.map((t) => [t.racer, { racer: t.racer, owner: fx.owners?.[t.racer] ?? t.owner, pos: fx.positions?.[t.racer] ?? 0, tripped: false, out: false, place: null, secondWind: undefined }]),
@@ -274,7 +291,9 @@ export function usePlayback(view: MAView) {
           setShown(cur);
           showIt({ kind: "start", race: fx.race, track: fx.track, text: e.text, finale: fx.finale });
           if (fx.finale) emitRaceFx("finale");
-          await wait(2200);
+          play(sfxFanfare);
+          await wait(2600 + 240 * (r?.tokens.length ?? 0));
+          skip.current = rush.current;
           // 3、2、1、开跑！
           for (const n of [3, 2, 1, 0]) {
             showIt({ kind: "count", n });
@@ -440,6 +459,7 @@ export function usePlayback(view: MAView) {
           await wait(2500);
           break;
         case "chip": {
+          award(fx.player, fx.value);
           const tok = [...(cur?.values() ?? [])].find((x) => x.owner === fx.player && !x.out);
           if (tok) float(tok.racer, `★ ${fx.value < 0 ? "" : "+"}${fx.value} 分`, fx.value < 0 ? "bad" : "good");
           if (tok && fx.value > 0) emitRaceFx("coins", tok.racer, undefined, undefined, k);
@@ -450,6 +470,7 @@ export function usePlayback(view: MAView) {
           for (const place of fx.places) if (place.place === 3) emitRaceFx("bronze", place.racer, undefined, undefined, k);
           // 领奖台：3、2、1 依次登台（CSS 里按名次延迟），号角 + 一小段欢呼
           showIt({ kind: "podium", race: fx.race, places: fx.places });
+          for (const place of fx.places) if (place.points) award(place.owner, place.points);
           play(() => {
             sfxFanfare();
             setTimeout(() => sfxCheer(2.2), 900);
@@ -457,7 +478,7 @@ export function usePlayback(view: MAView) {
           await wait(4800);
           {
             // 本场数据榜：跑最远、技能王、倒退王、摔跤王
-            const r = latest.current.race;
+            const r = scene.current;
             const owners = raceOwners(latest.current.log, fx.race, r && r.index === fx.race ? r.tokens : [], fx.places);
             const rows = raceStats(latest.current.log, fx.race, owners);
             if (rows.length) {
@@ -483,12 +504,17 @@ export function usePlayback(view: MAView) {
       if (popped && queue.current.length && !skip.current && !reduced()) await sleep(motionMs(600));
     }
     // 播放完：对齐服务器的真实状态
+    rush.current = false;
+    settled.current = sum(latest.current);
+    setScores(null);
+    setBacklog(0);
     const r = latest.current.race;
     shownRef.current = r ? fromRace(r.tokens) : null;
     setMonsterShown(r?.twist?.monster && !r.twist.monster.finished ? r.twist.monster : null);
     setShown(null);
     setTravel(new Map());
     running.current = false;
+    scene.current = latest.current.race;
     setBusy(false);
   }
 
@@ -497,6 +523,13 @@ export function usePlayback(view: MAView) {
   const frozen = shown ?? (running.current || unplayed ? shownRef.current : null);
   return {
     busy: busy || unplayed,
+    race: scene.current,
+    scores: scores ?? (unplayed ? settled.current : null),
+    backlog,
+    rush: () => {
+      rush.current = skip.current = true;
+      [...wakers.current].forEach((f) => f());
+    },
     show,
     moving,
     travel,
