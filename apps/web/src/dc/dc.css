@@ -179,7 +179,7 @@
 .dc-encrypt .dc-bad { background: var(--paper); padding: 2px 7px; border-radius: 5px; width: fit-content; }
 .typing .dc-encrypt li.slim { flex: 0 0 auto; } .dc-game.typing .dc-encrypt li .flap { font-size: 32px; padding-top: 0; } .tight .dc-top { display: none; } .typing .slim > div { padding: 3px 8px; gap: 0; flex-direction: row; align-items: center; } .typing .slim .about { flex: none; width: 82px; } .typing .slim .about span { display: none; } .typing .slim .about b { font-size: 15px; } .typing .slim input { flex: 1 1 0; width: 0; min-height: 38px; } .typing .slim .dc-bad { display: none; }
 .tiny.dc-game .dc-encrypt li.slim .flap { font-size: 20px; } .tiny .dc-encrypt li.slim > div { padding: 1px 6px; } .tiny .dc-encrypt li.slim input { min-height: 24px; height: 24px; padding-block: 0; } .tiny .dc-encrypt .dc-past { display: none; }
-.typing .dc-sides { display: none; } .typing .dc-frame .dc-panel { margin-top: 0; padding: 8px 8px 12px; } .typing.dc-game .dc-dock { padding: 6px 0 8px; gap: 0; } .typing.dc-game .dc-dock > p:first-child { display: none; } .typing .dc-dock .dc-primary { min-height: 44px; } .typing .dc-tie-why, .typing.dc-game .dc-dock.tie { display: none; }
+.typing .dc-sides { display: none; } .typing .dc-frame .dc-panel { margin-top: 0; padding: 8px 8px 12px; } .typing.dc-game .dc-dock { padding: 6px 0 8px; gap: 0; } .typing.dc-game .dc-dock > p:first-child { display: none; } .typing .dc-dock .dc-primary { min-height: 44px; } .typing .dc-tie-why, .typing.dc-game:has(.dc-tie input:focus) .dc-dock.tie { display: none; } .typing.dc-game .dc-dock.tie > p { display: none; }
 .dc-tie { height: 100%; display: flex; flex-direction: column; gap: 8px; } .dc-tie .dc-encrypt { flex: 1; min-height: 0; } .dc-tie-why { font-size: 14px; font-weight: 700; line-height: 1.4; }
 
 /* 揭晓 */
@@ -264,6 +264,36 @@
   .dc-verdict .grid { grid-template-columns: 74px repeat(3, minmax(0, 1fr)) 74px; gap: 8px; margin-top: 12px; } .dc-verdict .lab { font-size: 15px; } .seal b { font-size: 19px; }
   .dc-verdict .flap b { font-size: 66px; } .dc-verdict .flap small { font-size: 18px; margin-top: 0; } .dc-verdict .try { font-size: 38px; }
 }
+.dc-past.slim { gap: 3px; } .dc-past.slim i { padding: 1px 4px; border-radius: 4px; } .dc-past.slim em { padding: 1px 0; }
+.dc-past.cut { flex-wrap: nowrap; align-items: flex-start; } .dc-past.cut i { min-width: 0; padding-block: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dc-past.cut em { flex: none; }
+.dc-slot .body.row { flex-direction: row; align-items: center; gap: 8px; } .dc-slot .body.row:not(.solo) .word { flex: 0 0 40%; } .dc-slot .body.row .dc-past { align-self: stretch; align-content: center; align-items: center; }
+.dc-slot .body.tight { padding: 2px 6px 3px; gap: 1px; }
+.dc-verdicts.one { grid-template-rows: minmax(0, 1fr); }
+
+/* 竖屏被占掉一截（派对房小屏）：提示和按钮并成一排，结果卡收紧 */
+.short.phase-result .dc-dock { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 10px; } .short.phase-result .dc-dock > p:first-child:empty { display: none; } .short.phase-result .dc-dock > p:first-child:empty + * { grid-column: 1 / -1; }
+.short .dc-verdicts { gap: 7px; padding-top: 7px; } .short .dc-verdict { padding: 5px 9px 9px; } .short .dc-verdict h3 { font-size: 19px !important; } .short .dc-verdict h3 span { font-size: 13px; }
+.dc-game.short .dc-verdict .grid { grid-template-rows: minmax(24px, 1.5fr) minmax(32px, 1.2fr) minmax(17px, 0.6fr) minmax(17px, 0.6fr); gap: 3px 5px; margin-top: 2px; } .dc-game.short .dc-verdict .grid.three { grid-template-rows: minmax(24px, 1.5fr) minmax(32px, 1.2fr) minmax(17px, 0.6fr); }
+.short .dc-verdict .clip { padding: 1px 4px; } .dc-game.short .dc-verdict .try { font-size: 17px; padding-top: 2px; } .dc-game.short .dc-verdict .flap b { font-size: 23px; } .dc-game.short .seal b { font-size: 12px; line-height: 1.2; padding: 1px 5px; transform: rotate(-3deg); }
+
+/* 横屏又被占掉一截：左栏是轮次、两队、按钮，右边从上到下全给牌桌 */
+.dc-game.flat { display: grid; grid-template-columns: 236px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 5px 12px; padding: 5px 12px 6px; }
+.dc-game.flat .dc-frame { display: contents; } .dc-game.flat .dc-top { grid-area: 1 / 1; min-height: 34px; } .flat .dc-top .dc-chip { min-height: 34px; } .flat .dc-timer { height: 30px; font-size: 20px; }
+.dc-game.flat .dc-sides { grid-area: 2 / 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .dc-game.flat .dc-side { padding: 4px 6px 7px; gap: 2px; border-radius: 9px; } .flat .dc-side .who b { font-size: 14px; } .flat .dc-side .who em { font-size: 11px; } .flat .dc-side:not(.todo) .who em { display: none; } .flat .dc-side.todo .who em { padding: 1px 4px; }
+.flat .dc-side.on { outline: 2px solid var(--scr); outline-offset: -2px; } .flat .dc-lampbox { gap: 2px; } .flat .dc-lamps { gap: 2px; font-size: 11px; } .flat .dc-lamps i { width: 10px; height: 10px; }
+.dc-game.flat .dc-mid { grid-area: 1 / 2 / 4 / 3; } .dc-game.flat .dc-panel { margin: 0; padding: 7px 8px 10px; }
+.dc-game.flat .dc-frame > .dc-dock { grid-area: 3 / 1; align-self: end; padding: 0 0 4px; gap: 4px; } .flat .dc-dock .dc-primary, .flat .dc-dock .dc-second, .flat .dc-wait { min-height: 46px; font-size: 16px; } .flat .dc-wait { padding: 3px 8px; font-size: 13px; line-height: 1.25; } .flat .dc-dock > p:first-child { font-size: 12px; line-height: 1.2; min-height: 0; } .flat .dc-hint .dc-chip { flex: none; min-height: 34px; } .flat .dc-hint > span { max-height: 29px; overflow: hidden; }
+.dc-game.flat .dc-slot .n { font-size: 27px; } .flat .dc-tape { padding-block: 3px; }
+.dc-game.flat.flat.flat .dc-encrypt { gap: 7px; } .dc-game.flat.flat.flat .dc-encrypt li { grid-template-columns: 46px minmax(0, 1fr); } .dc-game.flat.flat.flat .dc-encrypt .flap { font-size: 32px; padding-top: 3px; }
+.dc-game.flat.flat.flat .dc-encrypt li > div { flex-flow: row nowrap; align-items: center; gap: 8px; padding: 3px 8px; position: relative; } .dc-game.flat.flat.flat .dc-encrypt .about { flex: 0 0 74px; min-width: 0; } .dc-game.flat.flat.flat .dc-encrypt .about { min-width: 0; } .dc-game.flat.flat.flat .dc-encrypt .about b { font-size: 18px; overflow-wrap: anywhere; } .dc-game.flat.flat.flat .dc-encrypt .dc-past { flex: 0 1 38%; height: 100%; align-content: center; } .dc-game.flat.flat.flat .dc-encrypt input { flex: 1 1 0; width: 0; min-height: 40px; height: 40px; }
+.dc-game.flat.flat.flat .dc-encrypt .dc-bad { position: absolute; right: 12px; bottom: 1px; font-size: 11px; padding: 0 6px; pointer-events: none; }
+.flat .dc-doors .plate { padding: 10px 22px 12px; gap: 4px; }
+
+/* 竖屏弹着键盘又只剩一条：只排正在写的，另外两条收成号码 */
+.mini.dc-game .dc-encrypt { flex-flow: row wrap; gap: 5px; align-content: stretch; } .mini.dc-game .dc-encrypt li.slim { order: 1; flex: 1 1 0; height: 24px; grid-template-columns: 1fr; box-shadow: none; } .mini .dc-encrypt li.slim > div { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.mini.dc-game .dc-encrypt li:not(.slim) { order: 2; flex: 1 0 100%; min-height: 50px; } .mini .dc-encrypt li:not(.slim) > div { flex-flow: row nowrap; align-items: center; gap: 6px; padding: 2px 6px; } .mini .dc-encrypt li:not(.slim) .about span, .mini .dc-encrypt .dc-bad { display: none; } .mini .dc-encrypt li:not(.slim) .about { flex: none; } .mini .dc-encrypt li:not(.slim) .about b { font-size: 17px; } .mini .dc-encrypt li:not(.slim) input { flex: 1 1 0; width: 0; min-height: 40px; }
+.dc-game.mini { padding-top: 3px; } .dc-game.mini .dc-frame { margin-top: 0; } .dc-game.mini .dc-dock { padding: 4px 0 6px; } .dc-game.mini .dc-panel { padding: 6px 6px 9px !important; }
+
 /* 全站的「轮到你」会给顶栏描一圈光，这里换成该做的事那块小牌弹一下 */
 .dc-app .dc-top.feel-turn-flash { animation: none; box-shadow: none; outline: 0; } .dc-side.todo .who em { display: inline-block; animation: dc-todo 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); } @keyframes dc-todo { from { transform: scale(1.45); } }
 @media (prefers-reduced-motion: reduce) { .dc-app * { animation: none !important; transition: none !important; } }
