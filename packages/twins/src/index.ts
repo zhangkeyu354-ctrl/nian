@@ -3,6 +3,8 @@
 // 普通配对：同一对有 k≥2 人选，每人 +k（全员一致也照算 N 分）；只有自己选 0 分。
 // 烂苹果：同一张有 b≥2 人选，每人 +2b；只有自己 0 分。
 // 网页裁定：90 秒限时由房间计时；到时冻结草稿，未配满 5 对的没有烂苹果，未配完的单张不算。
+// 揭晓：没人撞上的一起亮，撞上的一组一组亮（stepEnd）；第 4 轮也先停在本轮结算，再进终局。
+import { stepCount, stepEnd } from "./show.ts";
 import bank from "../data/images.zh.json" with { type: "json" };
 
 export interface TWImage { id: string; name: string; emoji: string; cat: string }
@@ -126,7 +128,17 @@ function freeze(s: TWState) {
 
 function finishReveal(s: TWState) {
   s.revealIndex = s.entries.length;
-  s.phase = s.round >= ROUNDS ? "FINISHED" : "ROUND_END";
+  s.phase = "ROUND_END";
+  s.nextReady = [];
+}
+/** 往下亮一步；全亮过了才进结算，最后一组也看得到 */
+function revealStep(s: TWState) {
+  if (s.revealIndex >= s.entries.length) finishReveal(s);
+  else s.revealIndex = stepEnd(s.entries, s.revealIndex);
+}
+function afterRound(s: TWState) {
+  if (s.round < ROUNDS) return startNext(s);
+  s.phase = "FINISHED";
   s.nextReady = [];
 }
 
@@ -163,8 +175,7 @@ export function reduceTW(prev: TWState, c: TWCommand): TWState {
     }
     case "REVEAL_NEXT": {
       ensure(s.phase === "REVEAL", "不在揭晓阶段");
-      s.revealIndex++;
-      if (s.revealIndex >= s.entries.length) finishReveal(s);
+      revealStep(s);
       break;
     }
     case "REVEAL_ALL": {
@@ -175,7 +186,7 @@ export function reduceTW(prev: TWState, c: TWCommand): TWState {
     case "NEXT_ROUND": {
       ensure(s.phase === "ROUND_END", "现在不能进入下一轮");
       if (!s.nextReady.includes(c.seat)) s.nextReady.push(c.seat);
-      if (s.nextReady.length === s.players.length) startNext(s);
+      if (s.nextReady.length === s.players.length) afterRound(s);
       break;
     }
     default: throw Error("未知操作");
@@ -195,12 +206,12 @@ function startNext(s: TWState) {
   draw(s);
 }
 
-/** 计时到：配对阶段冻结；揭晓阶段推进一条；结算阶段直接进入下一轮。 */
+/** 计时到：配对阶段冻结；揭晓阶段往下亮一步；结算阶段直接进入下一轮或终局。 */
 export function timeoutTW(prev: TWState): TWState {
   const s = structuredClone(prev);
   if (s.phase === "PAIRING") freeze(s);
-  else if (s.phase === "REVEAL") { s.revealIndex++; if (s.revealIndex >= s.entries.length) finishReveal(s); }
-  else if (s.phase === "ROUND_END") startNext(s);
+  else if (s.phase === "REVEAL") revealStep(s);
+  else if (s.phase === "ROUND_END") afterRound(s);
   assertInvariantsTW(s);
   return s;
 }
@@ -224,6 +235,7 @@ export function viewForTW(s: TWState, seat: number) {
     submitted: s.submitted,
     entries: shown,
     entryCount: revealing ? s.entries.length : 0,
+    stepCount: revealing ? stepCount(s.entries) : 0,
     revealIndex: s.revealIndex,
     totals: live,
     scores: s.phase === "REVEAL" ? s.scores.slice(0, -1) : s.scores,

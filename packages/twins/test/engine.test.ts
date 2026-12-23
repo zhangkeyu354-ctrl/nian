@@ -32,13 +32,31 @@ describe("流程", () => {
       s = timeoutTW(s);
       expect(s.phase).toBe("REVEAL");
       act(0, { type: "REVEAL_ALL" });
-      if (r < 3) { for (let p = 0; p < 3; p++) act(p, { type: "NEXT_ROUND" }); }
+      expect(s.phase).toBe("ROUND_END");
+      for (let p = 0; p < 3; p++) act(p, { type: "NEXT_ROUND" });
     }
     expect(s.phase).toBe("FINISHED");
     expect(new Set(s.used).size).toBe(44);
     // 甲乙每轮：5 对各 2 + 烂苹果 10 各 4 = 14
     expect(viewForTW(s, 0).totals).toEqual([56, 56, 0]);
     expect(IMAGES.length).toBeGreaterThanOrEqual(150);
+  });
+  it("揭晓：没人撞上的一起亮，撞上的逐组亮，最后一组也停得住", () => {
+    let s = createTW(["甲", "乙", "丙"], { seed: 3 });
+    const seq = [0, 0, 0], act = (seat: number, c: any) => (s = reduceTW(s, { ...c, seat, seq: ++seq[seat] }));
+    const plans: Pair[][] = [[[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]], [[0, 1], [2, 3], [4, 6], [5, 7], [8, 9]], [[0, 1], [2, 4], [3, 5], [6, 8], [7, 10]]];
+    plans.forEach((ps, p) => { ps.forEach(([a, b]) => act(p, { type: "PAIR", a, b })); act(p, { type: "SUBMIT" }); });
+    const seen: number[][] = [];
+    while (s.phase === "REVEAL") {
+      const from = s.revealIndex;
+      s = timeoutTW(s);
+      if (s.phase === "REVEAL") seen.push(s.entries.slice(from, s.revealIndex).map((e) => e.points));
+    }
+    // 8 组独一份一起亮；(2,3)(8,9) 各 2 人、(0,1) 3 人逐组亮；丙的烂苹果没人撞上；甲乙的烂苹果最后亮
+    expect(seen).toEqual([Array(8).fill(0), [2], [2], [3], [0], [4]]);
+    expect(viewForTW(s, 0).stepCount).toBe(6);
+    expect(s.phase).toBe("ROUND_END");
+    expect(viewForTW(s, 0).totals).toEqual([11, 11, 3]);
   });
   it("拒绝重复用图", () => {
     let s = createTW(["a", "b", "c"], { seed: 1 });

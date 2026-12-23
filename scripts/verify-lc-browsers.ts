@@ -5,10 +5,11 @@ import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const CASES: Record<string, { bots: number; rules?: string[]; sizes: [number, number][] }> = {
+const CASES: Record<string, { bots: number; rules?: string[]; own?: boolean; sizes: [number, number][] }> = {
   three: { bots: 1, sizes: [[390, 844], [360, 640]] },
   eight: { bots: 6, rules: ["short"], sizes: [[360, 640], [390, 844]] },
   blind: { bots: 3, rules: ["short", "blind"], sizes: [[844, 390], [667, 375]] },
+  own: { bots: 2, own: true, sizes: [[390, 844], [360, 640]] },
   desk: { bots: 3, rules: ["short"], sizes: [[1366, 768], [820, 1180]] },
 };
 const only = process.argv[2]?.split(",") ?? Object.keys(CASES), port = Number(process.env.LC_PORT ?? 3471), base = `http://127.0.0.1:${port}`, out = process.env.LC_SHOTS ?? "output/lc-browsers", limit = Number(process.env.LC_LIMIT_MS ?? 240_000);
@@ -84,7 +85,10 @@ async function play(id: string) {
   await tid(b, "lc-lobby").waitFor();
   for (let i = 0; i < c.bots; i++) { await tid(a, "lc-add-bot").click(); await wait(80); }
   for (const r of c.rules ?? []) await tid(a, "lc-rule-" + r).click();
+  if (c.own) await tid(a, "lc-when-own").click();
   await wait(200);
+  if (c.own && (await tid(b, "lc-when-own").getAttribute("aria-checked")) !== "true") errors.push("买单时机没有同步给别人");
+  await b.screenshot({ path: `${out}/${id}-lobby-guest.png`, fullPage: true });
   await a.screenshot({ path: `${out}/${id}-lobby.png`, fullPage: true });
   await tid(a, "lc-start").click();
   for (const p of pages) { await tid(p, "lc-guide-next").waitFor(); if (p === a) await p.screenshot({ path: `${out}/${id}-guide.png` }); for (let i = 0; i < 3; i++) await tid(p, "lc-guide-next").click(); }
@@ -95,15 +99,18 @@ async function play(id: string) {
     while (!(await over(p))) {
       if (Date.now() - t0 > limit) throw Error(`${id} 超时没打完`);
       for (const x of await audit(p)) { const k = `${id}/${i} ${x}`; if (!problems.has(k)) await p.screenshot({ path: `${out}/${id}-${i}-problem${problems.size}.png` }); problems.set(k, (problems.get(k) ?? 0) + 1); }
-      const act = await p.evaluate(() => {
+      const act = await p.evaluate((own) => {
         const q = (s: string) => document.querySelector<HTMLButtonElement>(s), on = (t: string) => { const e = q(`[data-testid="${t}"]`); return !!e && !e.disabled; };
         if (q(".lc-scene")) for (const t of ["lc-see-result", "lc-tip", "lc-pay-split", "lc-pay-half", "lc-sort", "lc-next", "lc-pay-all"]) if (on(t)) return t;
         if (q(".lc-scene")) return q(".lc-choices .pal") ? "pal" : q(".lc-stamp") ? "stamp" : "scene";
         if (on("lc-cleanup")) return "cleanup";
+        if (!q(".my-turn") && own && on("lc-call")) return "bad-call";
+        if (q(".my-turn") && own && on("lc-call") && Math.random() < 0.3) return "call";
         if (!q(".my-turn")) return q(".lc-moment") ? "moment" : "";
         const cards = [...document.querySelectorAll<HTMLElement>(".lc-hand .lc-card:not(.no)")];
         return cards.length ? "card:" + cards[Math.floor(Math.random() * cards.length)].dataset.card : "call";
-      });
+      }, !!c.own);
+      if (act === "bad-call") { problems.set(id + " 不是自己回合却能买单", 1); await wait(60); continue; }
       if (act === "" ) { if (Math.random() < 0.05) await shot(p, i, "wait"); await wait(60); continue; }
       if (act === "scene" || act === "moment" || act === "stamp") { if (Math.random() < 0.3) await shot(p, i, act, 3); await wait(70); continue; }
       steps++;

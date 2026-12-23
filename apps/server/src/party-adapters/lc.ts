@@ -13,8 +13,8 @@ export const laCuentaParty = (store: LCRoomStore) => ({
   syncWaitingHost: (code, seat) => store.syncWaitingHost(code, seat),
   addBot: (room, token) => room.lobby(token, { type: "ADD_BOT" }),
   configure: (room, token, settings) => {
-    const raw = settings && typeof settings === "object" ? settings as { short?: unknown; blind?: unknown } : {};
-    room.lobby(token, { type: "SET_RULES", rules: { short: raw.short === true, blind: raw.blind === true } });
+    const raw = settings && typeof settings === "object" ? settings as { short?: unknown; blind?: unknown; ownTurn?: unknown } : {};
+    room.lobby(token, { type: "SET_RULES", rules: { short: raw.short === true, blind: raw.blind === true, ownTurn: raw.ownTurn === true } });
   },
   ranking: (room) => (room.state?.phase === "FINISHED" ? room.state.ranking : null),
   points: (room) => room.state!.players.map((p) => {

@@ -35,10 +35,10 @@ npm run server
 | packages/naodong-scale/src/index.ts | createND / reduceND / viewForND，纯规则与秘密投影 |
 | packages/shared/src/nd-protocol.ts | nd: 事件、设置、动作与快照类型 |
 | apps/server/src/nd-rooms.ts | 房间权限、服务器 deadline、原子快照、token 重连、版本与 seq 校验 |
-| apps/web/src/nd/NaodongScale.tsx | 大厅、语音回答、触摸/点选排序、逐张翻牌、合作终局与回顾 |
+| apps/web/src/nd/NaodongScale.tsx | 入口、候场；牌桌等其余文件见 [画面.md](画面.md) |
 | apps/web/src/nd/nd-net.ts | 连接与凭证恢复，提交等待与中文错误 |
 | apps/web/src/nd/ui-model.ts | 排序、公开回顾、真实统计娱乐称号 |
-| apps/web/src/nd/nd.css | .nd-world 作用域；68px 紧凑座位条与完整名单浮层 |
+| apps/web/src/nd/nd.css | 全部样式，.nd-world 作用域 |
 
 服务器只下发本人数字和已公开的翻牌；不下发随机种子、未来题对、其他人的未揭晓数字或凭证。排序锁定后不可修改；跳过动画仍逐个等待服务器公开，不预取秘密。
 
@@ -48,12 +48,13 @@ npm run server
 npm run verify:nd-protocol
 npm run verify:nd-browsers
 npm run build
-npm run verify:nd-ui
 # 正式服务运行时，默认地址为 http://127.0.0.1:3000
 npm run verify:nd-lobby
 ```
 
-`verify:nd-protocol` 是真实 Socket.IO 与新进程恢复验收；`verify:nd-browsers` 是 4/6/9 人浏览器协议客户端，覆盖完整五轮与隐私，但不冒充正式 UI。`verify:nd-ui` 直接操作构建后的正式界面，覆盖 4/6/9 人基础、专家、全队失败、触摸排序、断线与截图布局。`verify:nd-lobby` 从首页游戏盒进入正式入口、真实建房入座并离座返回。
+`verify:nd-protocol` 是真实 Socket.IO 与新进程恢复验收；`verify:nd-browsers` 自己开服务器，两个真浏览器加几位协议假玩家打完整局，查操作、布局、隐私，用法见脚本开头和 [画面.md](画面.md)。`verify:nd-lobby` 从首页游戏盒进入正式入口、真实建房入座并离座返回。
+
+以下两段是 2026-12-23 重做界面之前的记录。
 
 UI v2 已由用户审核通过。前后截图在 [ui-v2/index.html](ui-v2/index.html)，素材来源见 [ASSETS.md](ASSETS.md)。全仓阶段 5 的真实命令、通过/失败数字与无法执行项以 [交接报告](../handoff/ND_阶段5.md) 为准；没有部署或推送 main，合并上线由 Claude 复验后执行。
 
