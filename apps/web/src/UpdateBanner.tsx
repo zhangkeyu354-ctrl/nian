@@ -1,17 +1,19 @@
 import "./update-banner.css";
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
+import { inDirectRoom, usePlaying } from "./update-gate.ts";
 declare const __APP_VERSION__: string;
 
 /**
- * 网站更新提示（2026-11-23）：服务器要重启（部署新版本）时通过 /site 频道推送提示；
- * 页面每分钟问一次版本号，重启后版本号变了，
- * 和自己打开时的版本不一样，就在顶部提示「网站已更新，刷新一下」。
- * 联机房间和座位都存在服务器上，刷新后会回到原来的房间。
+ * 网站更新提示。2026-12-23 改成平滑更新（站长要求）：
+ * - 服务器要重启时通过 /site 频道推送「正在更新」，连回来就自动收起，对局接着打，不用刷新；
+ * - 页面每分钟、以及每次连回来时问一次版本号，和自己打开时的不一样就提示「点击更新」；
+ *   一局没打完不提示，等出了总结算或回到房间。
  */
 export function UpdateBanner() {
   const [newer, setNewer] = useState<string | null>(null);
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState<string | null>(null);
+  const playing = usePlaying();
   const [notice, setNotice] = useState<string | null>(null);
   // 站长发的维护广播：带倒计时，可以先收起
   const [cast, setCast] = useState<{ text: string; until: number } | null>(null);
@@ -35,12 +37,29 @@ export function UpdateBanner() {
     const t = setInterval(check, 60000);
     // /site 频道：服务器要重启时会推送提示（这条连接不算进在线人数）
     const site = io("/site", { transports: ["websocket"] });
-    site.on("notice", (text: string) => setNotice(text));
+    let slow: ReturnType<typeof setTimeout> | undefined;
+    site.on("notice", (text: string) => {
+      setNotice(text);
+      clearTimeout(slow);
+      slow = setTimeout(() => setNotice("网站还没连上，可以刷新页面试试"), 90_000);
+    });
+    let dropped = false;
+    site.on("disconnect", () => { dropped = true; });
+    site.on("connect_error", () => { dropped = true; });
+    // 只有断开后重新连上才算更新完；连着的时候收到提示不能马上收起
+    site.on("connect", () => {
+      if (!dropped) return;
+      dropped = false;
+      clearTimeout(slow);
+      setNotice(null);
+      check();
+    });
     site.on("broadcast", (b: { text: string; until: number } | null) => setCast(b && b.until > Date.now() ? b : null));
     const onVis = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVis);
     return () => {
       clearInterval(t);
+      clearTimeout(slow);
       document.removeEventListener("visibilitychange", onVis);
       site.close();
     };
@@ -61,12 +80,12 @@ export function UpdateBanner() {
       </div>
     );
   }
-  if (!newer || hidden) return null;
+  if (!newer || hidden === newer || playing) return null;
   return (
     <div className="update-banner" role="status" data-testid="update-banner">
-      <span>网站刚更新了新版本，刷新一下就能用上</span>
-      <button onClick={() => location.reload()}>刷新</button>
-      <button className="update-banner-x" aria-label="稍后再说" onClick={() => setHidden(true)}>
+      <span>{inDirectRoom(location.search) ? "网站有新版本，打完这局再更新也可以" : "网站有新版本了"}</span>
+      <button onClick={() => location.reload()}>点击更新</button>
+      <button className="update-banner-x" aria-label="稍后再说" onClick={() => setHidden(newer)}>
         ×
       </button>
     </div>

@@ -54,6 +54,29 @@ export class PartyStore {
         }
       } catch { /* damaged save cannot grant membership */ }
     }
+    try {
+      const saved = JSON.parse(readFileSync(join(directory, "chats.json"), "utf8")) as Record<string, Chat[]>;
+      for (const [code, chat] of Object.entries(saved)) if (this.rooms.has(code) && Array.isArray(chat)) this.chats.set(code, chat);
+    } catch { /* 没有存过聊天 */ }
+    rmSync(join(directory, "chats.json"), { force: true });
+  }
+  /** 聊天平时只在内存里；更新网站停机前存一次，重启后读回 */
+  saveChats() {
+    const path = join(this.directory, "chats.json");
+    writeFileSync(path + ".tmp", JSON.stringify(Object.fromEntries(this.chats)), { mode: 0o600 });
+    renameSync(path + ".tmp", path);
+  }
+  /** 重启后，房间还在但里面那局没读回来：把大家带回房间，否则会一直停在打不开的牌桌上 */
+  releaseLost(has: (game: string, code: string) => boolean) {
+    const lost: string[] = [];
+    for (const room of this.rooms.values()) {
+      if (room.status.type !== "IN_GAME" || has(room.status.game, room.status.code)) continue;
+      lost.push(room.status.game);
+      room.members.forEach(m => { delete m.activeSeat; delete m.away; });
+      room.status = { type: "LOBBY" };
+      this.save(room);
+    }
+    return lost;
   }
   save(room: PartyFile) {
     room.version = (room.version ?? 0) + 1;
