@@ -15,6 +15,7 @@ import {
   type Command,
 } from "../../../packages/skull-king/src/index.ts";
 import { botMove } from "../../../packages/skull-king/src/bot.ts";
+import { botPause } from "../../../packages/skull-king/src/show.ts";
 import { SK_EVENTS as E, SK_EMOTES, type SKAction, type SKSnapshot } from "../../../packages/shared/src/sk-protocol.ts";
 
 interface Seat { id: string; name: string; token: string; ready: boolean; bot?: boolean }
@@ -216,9 +217,8 @@ export class SKRoom {
     else if (st.phase === "PLAY") seat = this.file.players[st.order[st.trick.length]]?.bot ? st.order[st.trick.length] : -1;
     else if (st.phase === "ROUND_END") seat = this.hostSeat() < 0 ? 0 : -1;
     if (seat < 0) return false;
-    // 一墩刚结束时多等一会，让大家看清结果
-    const wait = st.phase === "PLAY" && st.trick.length === 0 && st.tricks.length ? 2700 : st.phase === "BID" ? 900 : 1100;
-    if (now - this.file.updatedAt < wait) return false;
+    // 等大家看完上一步的演出再动（时长和网页共用 show.ts）
+    if (now - this.file.updatedAt < botPause(st)) return false;
     return this.transaction(() => {
       this.file.state = reduceSK(st, st.phase === "ROUND_END" ? { type: "NEXT_ROUND", actor: 0 } : botMove(st, seat));
       this.file.version++;
