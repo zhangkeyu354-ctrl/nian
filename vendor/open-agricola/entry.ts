@@ -3,6 +3,7 @@ import { ALL_CARD_IMPLS } from './shared/cards/register-all'
 
 export const REGISTERED_CARDS = Object.keys(ALL_CARD_IMPLS).length
 export { GameCore } from './shared/session/session-core'
-export { serializeState, rehydrateState } from './shared/session/serialization'
+export { serializeSessionSnapshot, rehydrateState } from './shared/session/serialization'
 export { buildSyncPayload } from './shared/session/sync-payload'
 export { createInitialState } from './shared/session/state-bootstrap'
+export { draftSeatProgress } from './shared/projections/draft-progress'
