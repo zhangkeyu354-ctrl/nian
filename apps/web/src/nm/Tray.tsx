@@ -53,7 +53,10 @@ export function Tray({ v, tucked, cells, left, open, active, busy, sel, onTap, o
   const size = strip ? small : now.size;
   const pos = strip ? spots(n, 1, small, W / 2, H - (small * R) / 2 - 2, 4) : spots(n, now.lines, now.size, W / 2, top + (H - top) / 2, gap);
   const stripH = n ? H - small * R - 12 : H, st = pack(Math.max(cells.length, 3), W - 8, stripH - 4, { gap: 8, label: 20, cap: 104, max: 3 });
-  const stripPos = spots(cells.length, Math.min(st.lines, Math.max(1, cells.length)), st.size, W / 2, stripH / 2, 8, 20);
+  // 牌很小时拉开距离，让名字写得下
+  const stripLines = Math.min(st.lines, Math.max(1, cells.length)), stripCols = Math.max(1, Math.ceil(cells.length / stripLines));
+  const stripGap = Math.max(8, Math.min(54 - st.size, (W - 8 - stripCols * st.size) / stripCols));
+  const stripPos = spots(cells.length, stripLines, st.size, W / 2, stripH / 2, stripGap, 20);
 
   const drag = useRef<{ c: number; x: number; y: number; on: boolean; el: HTMLElement; t: number } | null>(null);
   const moved = useRef(false);
@@ -108,7 +111,7 @@ export function Tray({ v, tucked, cells, left, open, active, busy, sel, onTap, o
         <div className="nm-queue" data-testid="nm-queue" aria-label={label}>
           {cells.map((p, i) => left.has(p.card) && (
             <button key={p.who + ":" + p.card} data-q={p.card} data-testid={"nm-q-" + p.who} disabled={!pickable && !sp} onClick={() => { feel("tap", { vibration: false }); onQueue(p); }}
-              style={{ ["--w" as string]: st.size + "px", left: stripPos[i]!.x, top: stripPos[i]!.y }}
+              style={{ ["--w" as string]: st.size + "px", ["--g" as string]: stripGap + "px", left: stripPos[i]!.x, top: stripPos[i]!.y }}
               className={"nm-qitem" + (p.who === me ? " mine" : "") + (p.card === pendingCard ? " pending" : "") + (nextWho === p.who ? " next" : "") + (sp?.includes(p.who) ? " ordered" : "") + (pickable ? " pickable" : "")}>
               <small>{p.who === BUFFALO && <Pic name="buffalo" size={14} />}<span>{p.who === me ? "我" : names(p.who)}</span>{sp?.includes(p.who) ? ` #${sp.indexOf(p.who) + 1}` : ""}</small>
               <span className={"nm-flipcard" + (i < open ? " up" : "")}>

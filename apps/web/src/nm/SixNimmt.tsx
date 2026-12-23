@@ -381,7 +381,7 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
       const full = wide ? innerWidth / 1.6 : innerWidth * 2, tall = Math.max(0, (edge * box.height - top) / (1 - edge));
       g.style.setProperty("--up", (full >= box.height + tall ? Math.min(Math.max(0, full * edge - top), full - box.height) : tall).toFixed(1) + "px");
       const end = side ? box.bottom - 10 : tray.getBoundingClientRect().bottom, room = end - rows.getBoundingClientRect().top;
-      const each = (room * (side ? 1 : coop ? 0.56 : 0.62) - 12) / 4 - parseFloat(getComputedStyle(rows).getPropertyValue("--pad") || "26");
+      const each = (room * (side ? 1 : coop ? 0.52 : 0.62) - 12) / 4 - parseFloat(getComputedStyle(rows).getPropertyValue("--pad") || "26");
       g.style.setProperty("--wmax", Math.max(24, Math.min(132, each / 1.36)).toFixed(1) + "px");
     };
     fit();
@@ -547,6 +547,8 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
   const [afkBusy, setAfkBusy] = useState(false);
   if (v.phase === "FINISHED" && showFinal) return <Final net={net} snap={snap} log={log} party={party} />;
 
+  // 挑牌区的列数按这局总共多少张定，挑走几张也不会忽大忽小
+  const draftCols = n > 3 ? 10 : innerHeight < 540 ? 9 : 7;
   const rows = disp?.rows ?? v.rows;
   const marks = disp?.marks ?? v.marks;
   const queue = disp ? disp.queue : v.queue;
@@ -643,7 +645,7 @@ function Game({ net, snap, party }: { net: Net; snap: NMRoomSnapshot; party: boo
       </div>
 
       {v.phase === "DRAFT" && v.draft ? (
-        <div className="nm-draft" data-testid="nm-draft" aria-label="桌上可以挑的牌" style={{ ["--dc" as string]: v.draft.pool.length > 40 ? 10 : v.draft.pool.length > 24 ? 8 : 6 }}>
+        <div className="nm-draft" data-testid="nm-draft" aria-label="桌上可以挑的牌" style={{ ["--dc" as string]: draftCols, ["--dr" as string]: Math.ceil((v.options.variant === "expert" ? n * 10 + 4 : 40) / draftCols) }}>
           {v.draft.pool.map((c) => (
             <button key={c} className={"nm-draftcard" + (dsel === c ? " sel" : "")} data-testid={"nm-draft-" + c}
               disabled={!mustDraft || busy} aria-pressed={dsel === c}

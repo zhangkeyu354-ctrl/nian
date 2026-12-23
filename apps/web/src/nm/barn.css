@@ -106,7 +106,7 @@
 .nm-empty { position: absolute; inset: 0; display: grid; place-items: center; }
 .nm-queue { position: absolute; inset: 0; pointer-events: none; }
 .nm-qitem { appearance: none; position: absolute; translate: -50% -50%; border: 0; padding: 0; background: none; color: inherit; font: inherit; display: grid; justify-items: center; gap: 2px; pointer-events: auto; cursor: default; }
-.nm-qitem small { display: flex; align-items: center; justify-content: center; gap: 2px; height: 18px; max-width: calc(var(--w) + 8px); font-size: 12px; line-height: 18px; color: #f4f0e2; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+.nm-qitem small { display: flex; align-items: center; justify-content: center; gap: 2px; height: 18px; width: max-content; max-width: calc(var(--w) + var(--g, 8px)); margin: 0 calc(var(--g, 8px) / -2); font-size: 12px; line-height: 18px; color: #f4f0e2; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
 .nm-qitem small span { overflow: hidden; text-overflow: ellipsis; }
 .nm-qitem.mine small { color: #ffd08a; font-weight: 800; }
 .nm-flipcard { position: relative; display: block; width: var(--w); height: calc(var(--w) * 1.36); }
@@ -156,13 +156,14 @@
 .nm-logo small { color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
 .nm-join .nm-sheet { background: #0c2015e0; }
 .nm-final .nm-result { text-shadow: 0 3px 0 #000a, 0 0 14px #000a; }
-.nm-encore { position: absolute; inset: 0; height: var(--app-h, 100dvh); overflow: hidden; pointer-events: none; z-index: 2; }
-.nm-encore .nm-bull { width: min(44vw, 260px); aspect-ratio: 1 / .72; top: 9%; animation: nm-gallop .46s steps(8) infinite, nm-encore 2.2s linear .3s both; }
+.nm-encore { position: absolute; inset: 0; height: var(--app-h, 100dvh); overflow: hidden; pointer-events: none; }
+.nm-final { z-index: 1; }
+.nm-encore .nm-bull { width: min(44vw, 260px, 48vh); aspect-ratio: 1 / .72; top: 9%; animation: nm-gallop .46s steps(8) infinite, nm-encore 2.2s linear .3s both; }
 @keyframes nm-encore { from { transform: translateX(-110%); } to { transform: translateX(105vw); } }
 
 /* ---------- 挑牌（专家） ---------- */
 .nm-draft { flex: 0 1 auto; max-height: 58%; align-content: center; justify-content: center; padding: 8px; border-radius: 14px; background: #0a2413a6; }
-.nm-draftcard .nm-card.sm { --w: min(56px, calc((100cqw - (var(--dc, 8) - 1) * 6px) / var(--dc, 8))); }
+.nm-draftcard .nm-card.sm { --w: min(112px, calc((100cqw - (var(--dc, 8) - 1) * 6px) / var(--dc, 8)), calc((var(--app-h, 100dvh) * var(--dh, .56) - 16px) / var(--dr, 5) / 1.36 - 5px)); }
 
 /* ---------- 合作 ---------- */
 .nm-coop { flex: 0 0 auto; background: #0c1f14d9; }
@@ -175,6 +176,7 @@
     grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
     grid-template-areas: "top top" "vote vote" "trick trick" "rows seats" "rows status" "rows tray" "rows dock";
   }
+  .nm-game:has(.nm-draft) { --dh: .8; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
   .nm-game.coop { grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "vote vote" "trick trick" "rows seats" "rows status" "rows coop" "rows tray" "rows dock"; }
   .nm-game > .nm-top { grid-area: top; } .nm-game > .nm-afk-vote { grid-area: vote; } .nm-game > .nm-trick { grid-area: trick; } .nm-game > .nm-seats { grid-area: seats; } .nm-game > .nm-status { grid-area: status; }
   .nm-game > .nm-rows, .nm-game > .nm-draft { grid-area: rows; align-self: center; max-height: none; }
@@ -225,3 +227,12 @@
   .nm-score small { font-size: 12px; color: #cfe0d0; }
 }
 @media (prefers-reduced-motion: reduce) { .nm-bull, .nm-lamp { animation: none; } }
+/* 电脑和大平板的结算页放大，别缩在中间一小块 */
+@media (min-width: 1000px) and (min-height: 700px) {
+  .nm-final { zoom: 1.2; max-width: 900px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-auto-flow: row dense; align-content: center; column-gap: 24px; min-height: calc(var(--app-h, 100dvh) / 1.2); }
+  .nm-final > :is(.nm-result-art, .nm-result, .nm-final-links) { grid-column: 1; }
+  .nm-final > .nm-result-art { width: 340px; }
+  .nm-final > .nm-result { font-size: 30px; }
+  .nm-final > :is(.nm-podium, .nm-table, .nm-coop-final, .nm-dock) { grid-column: 2; }
+  .nm-final > .nm-podium { grid-row: 1; } .nm-final > .nm-table, .nm-final > .nm-coop-final { grid-row: 2 / span 2; align-self: start; }
+}

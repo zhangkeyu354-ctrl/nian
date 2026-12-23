@@ -15,7 +15,7 @@ const VP = (process.env.NM_VP ?? "portrait") as "portrait" | "landscape" | "desk
 // small = 小屏手机（375×667，如 iPhone SE）
 const SIZE = { portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 }, desktop: { width: 1280, height: 800 }, small: { width: 375, height: 667 } }[VP];
 const ONLY = process.env.NM_ONLY?.split(",");
-const PORT = 3361 + ["portrait", "landscape", "desktop", "small"].indexOf(VP);
+const PORT = Number(process.env.NM_PORT ?? 0) || 3361 + ["portrait", "landscape", "desktop", "small"].indexOf(VP);
 const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "nm-verify-"));
 const shots = process.env.NM_SHOTS === "1";
@@ -332,6 +332,34 @@ const scenarios: Record<string, () => Promise<void>> = {
     await close(a, b);
   },
 };
+// 出牌手势：往上拖一小段松手会放回去，拖过线松手直接打出；选中后再点一次也打出
+scenarios.drag = async () => {
+  const { a, b } = await room("classic", setEnd("rounds", "1"), 1);
+  await start(a, b);
+  const drag = async (card: number, dy: number) => {
+    const r = (await a.getByTestId("nm-hand-" + card).boundingBox())!;
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    await a.mouse.move(x, y);
+    await a.mouse.down();
+    for (let i = 1; i <= 8; i++) { await a.mouse.move(x, y - (dy * i) / 8); await a.waitForTimeout(30); }
+    await a.waitForTimeout(150);
+    await a.mouse.up();
+  };
+  await settle(a);
+  let v = (await snap(a)).view;
+  await drag(v.hand[0], 14);
+  await a.waitForTimeout(400);
+  assert.equal((await snap(a)).view.myPick, null, "只拖一点点不该出牌");
+  await drag(v.hand[1], SIZE.height * 0.4);
+  await a.waitForFunction((c) => JSON.parse((window as any).render_game_to_text()).view.myPick === c, v.hand[1], { timeout: 5000 });
+  await settle(a);
+  await a.getByTestId("nm-hand-" + v.hand[2]).click();
+  await a.waitForTimeout(300);
+  await a.getByTestId("nm-hand-" + v.hand[2]).click();
+  await a.waitForFunction((c) => JSON.parse((window as any).render_game_to_text()).view.myPick === c, v.hand[2], { timeout: 5000 });
+  results.push("手势：短拖放回、拖过线打出、选中再点一次改出");
+  await close(a, b);
+};
 // 派对房：房主建派对房、客人用房号进，选牛头王开局，打完回到派对房结算，再「换一款」回派对房大厅
 scenarios.party = async () => {
   const a = await phone();
@@ -396,7 +424,7 @@ for (const variant of ["mountain", "cow", "oddeven", "pass", "varlen", "flip", "
 }
 
 try {
-  const names = ONLY ?? (VP === "portrait" ? Object.keys(scenarios) : VP === "small" ? ["rounds2", "coop3", "varlen", "party"] : ["rounds2", "coop3", "cow", "flip"]);
+  const names = ONLY ?? (VP === "portrait" ? Object.keys(scenarios) : VP === "small" ? ["rounds2", "coop3", "varlen", "party", "drag"] : ["rounds2", "coop3", "cow", "flip", "drag"]);
   for (const n of names) await scenarios[n]();
   console.log(`尺寸 ${VP} ${SIZE.width}×${SIZE.height}`);
   console.log(results.map((x) => "✓ " + x).join("\n"));
