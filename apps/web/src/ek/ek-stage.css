@@ -183,7 +183,8 @@ img.ek-flyer { height: auto; }
 
 @media (min-width: 780px) and (min-height: 520px) {
   .ek-opponents .ek-seat { padding: 6px 12px 7px; }
-  .ek-piles { transform: scale(1.06); }
+  /* 牌堆行只占内容宽：整行放大会比屏幕宽，页面能横着滑 */
+  .ek-piles { justify-self: center; transform: scale(1.06); }
   .ek-odds { font-size: 12.5px; max-width: 220px; }
 }
 .ek-table[data-prompt="danger"] .ek-public-note { visibility: hidden; }
@@ -237,3 +238,12 @@ img.ek-flyer { height: auto; }
 /* 拖牌时别把桌上的字和图选蓝，长按也不弹菜单 */
 .ek-play-layout { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .ek-play-layout img { -webkit-user-drag: none; }
+/* 短屏手机：开局 8 张手牌排两行时，把牌和行距收紧一点，「摸牌并结束」整颗留在第一屏 */
+@media (max-width: 560px) and (min-height: 620px) and (max-height: 699px) and (orientation: portrait) {
+  .ek-table { --table-card: 56px; }
+  .ek-pile figcaption { margin-top: 6px; }
+  .ek-dock { gap: 4px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .ek-site .ek-hand-rail { padding-block: 14px 2px; }
+  .ek-hand-rail[data-large="false"] .ek-hand[data-layout="spread"] { --hand-width: 46px; row-gap: 6px; }
+  .ek-feedback { padding-block: 4px; }
+}

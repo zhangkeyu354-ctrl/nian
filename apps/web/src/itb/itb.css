@@ -1048,3 +1048,14 @@
 .itb-kicked-card { text-align: center; padding: 28px 18px; width: 100%; max-width: 360px; }
 .itb-kicked-card h2 { margin: 0 0 10px; font-size: 20px; }
 .itb-kicked-card a.itb-primary { display: inline-block; margin-top: 14px; text-decoration: none; }
+
+/* 电脑上选起点：16 格一次铺开，不横滑。横滑时排在后面的格子会伸到右侧玩家栏底下，点它会点到别的玩家。 */
+.is-wide .itb-carousel.is-placing { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); overflow: visible; cursor: default; }
+.is-wide .itb-carousel.is-placing .itb-deal-card { max-width: none; min-width: 0; opacity: 1; padding: 12px; gap: 8px; }
+.is-placing .itb-card-groups { padding: 6px; }
+.is-placing .itb-card-group-row > div { gap: 4px; }
+.is-placing .itb-card-fam-tag { gap: 3px; padding: 2px 5px 2px 2px; font-size: 11px; }
+.is-placing .itb-card-fam-tag img { width: 18px; height: 18px; }
+.is-wide .itb-carousel.is-placing .itb-deal-card h3 { font-size: 24px; }
+.is-wide .itb-carousel.is-placing .itb-deal-card > button { margin-top: auto; }
+.is-wide .itb-carousel-wrap:has(.is-placing) .itb-nav-arrow { display: none; }

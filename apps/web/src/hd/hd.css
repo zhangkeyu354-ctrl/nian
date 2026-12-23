@@ -351,3 +351,37 @@
 .hd-kicked-card { text-align: center; padding: 28px 18px; width: 100%; max-width: 360px; }
 .hd-kicked-card h2 { margin: 0 0 10px; font-size: 20px; }
 .hd-kicked-card a.hd-primary { display: inline-block; margin-top: 14px; text-decoration: none; padding: 10px 18px; border-radius: 10px; }
+
+/* 手牌和出牌键一起吸底：矮屏往下放不下时，手牌不会躲到出牌键后面 */
+.hd-bottom { position: sticky; bottom: 0; z-index: 15; display: grid; }
+.hd-bottom .hd-actbar { position: static; }
+.hd-bottom .hd-hand { padding-bottom: 14px; }
+/* 矮屏竖屏：头像、舞池、说明收紧，一屏放得下 */
+@media (max-height: 720px) and (orientation: portrait) {
+  .hd-game { gap: 7px; }
+  .hd-av-face { width: 40px; height: 40px; font-size: 17px; }
+  .hd-floor { min-height: 132px; border-radius: 20px; }
+  .hd-pile { height: 128px; }
+  .hd-app .hd-last .hd-card.s-lg { --w: 80px; }
+  .hd-app .hd-pile-card .hd-card { --w: 70px; }
+  .hd-status { padding: 7px 12px; }
+  .hd-status p { margin-top: 2px; font-size: 13px; line-height: 1.4; }
+  .hd-hand { min-height: 122px; }
+  .hd-app .hd-hand .hd-card { --w: min(76px, calc((100vw - 48px) / 4.2)); }
+  .hd-actbar { padding-block: 7px calc(9px + env(safe-area-inset-bottom)); }
+}
+/* 手机横屏：左边看局面，右边是手牌和按钮 */
+@media (max-height: 500px) and (min-width: 600px) and (orientation: landscape) {
+  .hd-game { max-width: 940px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; column-gap: 26px; row-gap: 0; align-items: start; }
+  .hd-game > * { grid-column: 1; margin-bottom: 7px; }
+  .hd-game > .hd-topbar { grid-column: 1 / -1; }
+  .hd-game > .hd-bottom { grid-column: 2; grid-row: 2 / -1; position: static; }
+  .hd-av-face { width: 40px; height: 40px; font-size: 17px; }
+  .hd-floor { min-height: 132px; border-radius: 20px; }
+  .hd-pile { height: 128px; }
+  .hd-app .hd-last .hd-card.s-lg { --w: 80px; }
+  .hd-app .hd-pile-card .hd-card { --w: 70px; }
+  .hd-tray { border-radius: 20px 20px 0 0; }
+  /* 出牌提示只盖左半边的舞池，不盖手牌 */
+  .hd-fx { left: 25%; width: min(46vw, 420px); }
+}

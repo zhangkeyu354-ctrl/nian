@@ -471,6 +471,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
         {hint && <p>{hint}</p>}
       </section>
 
+      <div className="hd-bottom">
       <section className={"hd-tray" + (acting ? " acting" : "")} data-seat={me}>
         <div className="hd-tray-head">
           <span className="hd-av-face sm" style={{ "--c": AV_COLORS[me % AV_COLORS.length] } as React.CSSProperties}>{short(v.players[me].name).slice(0, 1)}</span>
@@ -504,6 +505,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
         {emo && !btn && <div className="hd-emotes">{HD_EMOTES.map((e) => <button key={e} onClick={() => { room.emote(e); setEmo(false); }}>{e}</button>)}</div>}
         {room.error && <p className="hd-error">{room.error}</p>}
       </footer>
+      </div>
 
       {fx && (
         <div className={"hd-fx k-" + fx.kind} key={fx.id} aria-hidden="true">

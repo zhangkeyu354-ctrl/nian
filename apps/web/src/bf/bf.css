@@ -559,3 +559,13 @@
 .bf-kicked-card { text-align: center; padding: 28px 18px; width: 100%; max-width: 360px; }
 .bf-kicked-card h2 { margin: 0 0 10px; font-size: 20px; }
 .bf-kicked-card a.bf-btn { display: inline-block; margin-top: 14px; text-decoration: none; }
+
+/* ———— 顶栏常驻：往下滑、或房间里多出语音提示条时，声音 / 规则 / 记录都还点得到 ———— */
+.bf-battle > .bf-top { position: sticky; top: 0; z-index: 6; margin: -8px -10px 0; padding: 6px 10px; background: linear-gradient(180deg, #17111ff2 70%, #17111fcc); }
+/* 手机横屏：左边看局面，右边出牌。原来出牌区吸底，会把魔王和顶栏整个盖住 */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
+  .bf-battle { max-width: 940px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(8, auto) 1fr; column-gap: 12px; row-gap: 0; align-items: start; }
+  .bf-battle > * { grid-column: 1; margin-bottom: 6px; }
+  .bf-battle > .bf-top { grid-column: 1 / -1; }
+  .bf-battle > .bf-dock { grid-column: 2; grid-row: 2 / -1; position: sticky; top: 46px; bottom: auto; margin: 0; border: 1px solid var(--bf-gold2); border-radius: 12px; }
+}
