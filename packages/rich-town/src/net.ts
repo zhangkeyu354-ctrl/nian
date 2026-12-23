@@ -3,6 +3,8 @@ import { type Action, type State } from "./engine.ts";
 /** 给第 p 个人看的整局；-1 是旁观。随机种子、别人手里的道具和秘密任务、还没揭晓的选择都不给。 */
 export function viewFor(s: State, p: number): State {
   const v = structuredClone(s); v.seed = 0; v.todo = []; v.ev = []; if (!s.over) v.players.forEach((P, i) => { if (i !== p) { P.goal = ""; P.cards = P.cards.map(() => "remote" as const); P.trap = false; } });
+  // 账单只给本人
+  if (v.flow) v.flow = v.flow.map((f, i) => (i === p ? f : { n: 0, log: {}, in: {}, out: {} }));
   const d = v.pend as any; if (d) { if (d.k === "guess") d.by = -1; if (d.p < 0) { const open = d.k === "mini" && !["unique", "boxes", "sealed", "tomb"].includes(d.game); for (const key of ["got", "bets"]) if (d[key] && !(key === "got" && open)) for (const q in d[key]) if (+q !== p) d[key][q] = 0; } }
   return v;
 }
