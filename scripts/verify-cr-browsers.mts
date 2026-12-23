@@ -42,10 +42,10 @@ for(;;){
  if(await p.locator(".cr-desk.mine").count()&&s==="route"&&await p.locator(".cr-cell[data-open]").count()){
   await check("取料");await shot("05-轮到我");
   const up=p.locator(".cr-up[data-can]");
-  if(await up.count()&&turns%2){await up.click();await p.waitForTimeout(250);await shot("06-升级");const buy=p.getByRole("dialog").locator("li .primary:enabled").first();if(await buy.count()){await buy.click();await p.waitForTimeout(200);const pay=p.getByRole("button",{name:"这样付"}).first();if(await pay.count())await pay.click();await p.waitForTimeout(1200);}else await p.getByRole("button",{name:"收起"}).click();idle=Date.now();continue;}
+  if(await up.count()&&turns%2){await up.click({force:true});await p.waitForTimeout(250);await shot("06-升级");const buy=p.getByRole("dialog").locator("li .primary:enabled").first();if(await buy.count()){await buy.click();await p.waitForTimeout(200);const pay=p.getByRole("button",{name:"这样付"}).first();if(await pay.count())await pay.click();await p.waitForTimeout(1200);}else await p.getByRole("button",{name:"收起"}).click();idle=Date.now();continue;}
   const t=p.locator(".cr-ticket").first();if(await t.count()){await t.click();await p.waitForTimeout(120);}
   for(let i=0;i<3;i++){const want=p.locator(".cr-cell[data-open][data-want]:not([data-step])"),any=p.locator(".cr-cell[data-open]:not([data-step])");const x=await want.count()?want.first():any.first();if(await x.count())await x.click();}
-  for(let i=0;i<3&&!await act.count();i++)await p.getByRole("button",{name:"退一步"}).click();
+  const undo=p.locator(".cr-act .cr-btn:not(.primary):enabled");for(let i=0;i<3&&!await act.count()&&await undo.count();i++)await undo.first().click();
   await p.waitForTimeout(80);await shot("07-路线");await check("路线");
   if(!await act.count()){await p.locator(".cr-cell[data-open]").last().click();}
   await act.click();if(turns<1){await p.waitForTimeout(450);await shot("08-走路");}
@@ -58,6 +58,7 @@ for(;;){
   turns++;idle=Date.now();
   if(turns===2){await p.locator(".cr-people button").nth(1).click();await p.waitForTimeout(300);await shot("14-看别家");await p.getByRole("button",{name:"收起"}).click();await p.getByRole("button",{name:"菜单",exact:true}).click();await p.waitForTimeout(300);await shot("15-菜单");await p.getByRole("button",{name:"关闭菜单"}).click();}
   if(env.CAKE&&turns===3&&await p.locator(".cr-cake-dock").count()){await p.locator(".cr-cake-dock").click();await p.waitForTimeout(300);await shot("16-蛋糕卡");await p.getByRole("button",{name:"收起"}).click();}
+  if(await p.locator(".cr-rail[data-n=many]").count())await shot("单子多");
   if(turns%6===0){await shot("回合"+turns);await p.reload();await p.locator(".cr-desk,.cr-final").waitFor();}
   continue;
  }

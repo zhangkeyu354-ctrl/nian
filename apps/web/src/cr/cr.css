@@ -234,7 +234,7 @@ html:has(.cr-app), body:has(.cr-app) { background: #17604d; }
 .cr-menu-acts, .cr-menu-acts .cr-room-tools { display: flex; flex-wrap: wrap; gap: 8px; } .cr-log { display: grid; gap: 6px; } .cr-log li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; } .cr-log .cr-cat { flex: none; width: 26px; height: 26px; }
 
 /* ---------- 打烊 ---------- */
-.cr-final { position: relative; height: 100%; display: flex; flex-direction: column; background: linear-gradient(transparent 0 190px, var(--deep) 190px); } .cr-final > .cr-sky { z-index: -1; bottom: auto; height: 194px; } .cr-final .cr-top { padding: 8px; }
+.cr-final { position: relative; height: 100%; display: flex; flex-direction: column; background: linear-gradient(transparent 0 190px, var(--deep) 190px); } .cr-final > .cr-sky { z-index: -1; bottom: auto; height: 194px; } .cr-final .cr-town { top: 52%; height: 48%; } .cr-final .cr-stars { height: 40%; } .cr-bills div > small { display: flex; flex-wrap: wrap; column-gap: 7px; } .cr-bills div > small span { white-space: nowrap; } .cr-final .cr-top { padding: 8px; }
 .cr-closed { flex: none; text-align: center; color: var(--cream); padding: 6px 0 16px; } .cr-closed h2 { font-size: 34px; } .cr-closed p { font-size: 13.5px; }
 .cr-bills { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 9px; width: 100%; max-width: 560px; margin: 0 auto !important; padding: 4px 10px !important; }
 .cr-bills li { position: relative; display: grid; grid-template-columns: 24px 46px 1fr auto; align-items: center; gap: 8px; min-height: 82px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--cream); opacity: 0; transform: translateY(36px) rotate(1.5deg); transition: opacity .3s, transform .45s cubic-bezier(.3, 1.4, .5, 1), box-shadow .3s; } .cr-bills li[data-on] { opacity: 1; transform: none; } .cr-bills li[data-win] { box-shadow: 0 0 0 4px var(--gold), 0 8px 18px rgba(0, 0, 0, .35); }
@@ -243,10 +243,19 @@ html:has(.cr-app), body:has(.cr-app) { background: #17604d; }
 .cr-champion { flex: 1; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--cream); font-size: 20px; text-align: center; } .cr-champion > span { width: 104px; height: 104px; } .cr-champion .cr-cup-art { overflow: visible; } .cr-champion .cr-pop { animation-duration: .7s; }
 .cr-final .cr-act { justify-content: center; background: none; } .cr-final .cr-act .cr-btn { max-width: 420px; } .cr-final .cr-idle { color: var(--cream); } .cr-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
 
+@media (max-width: 899px) and (max-aspect-ratio: 1/1) { .cr-desk[data-players="4"] .cr-lost { right: 5px; top: 5px; bottom: auto; gap: 1px; } .cr-desk[data-players="4"] .cr-who { padding-top: 7px; } .cr-desk[data-players="4"] .cr-lost i { width: 6px; height: 6px; } }
+@media (max-width: 380px) { .cr-app .cr-desk[data-players="4"] .cr-people button { grid-template-columns: 30px 1fr; column-gap: 3px; padding-right: 2px; } .cr-desk[data-players="4"] .cr-people button > .cr-cat { width: 30px; height: 30px; } .cr-desk[data-players="4"] .cr-who strong { font-size: 12px; } }
+
 /* ---------- 矮手机 ---------- */
 @media (max-height: 740px) and (max-width: 899px) and (min-aspect-ratio: 1/100) {
   .cr-app .cr-cup-hit { height: 60px; } .cr-cup-hit .cr-cup-art { width: 66px; height: 66px; } .cr-counter { margin-top: 12px; padding-top: 8px; background: linear-gradient(transparent 0 36px, var(--wood) 36px); } .cr-app .cr-store { height: 74px; }
   .cr-act { min-height: 64px; padding-top: 4px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); } .cr-say { margin-top: 7px !important; min-height: 26px; font-size: 13px; }
+  .cr-board { width: min(100cqw, 190cqh); } .cr-show { inset: min(0px, (100cqh - 210px) / 2) 0; }
+  .cr-served::before { height: 200px; } .cr-ribbon { top: calc(50% - 100px); } .cr-served .cr-cup-art { width: min(27cqw, 84px); height: min(27cqw, 84px); }
+}
+/* 很矮的手机单子多时排一行左右滑，把高度让给货架 */
+@media (max-height: 690px) and (max-width: 899px) and (max-aspect-ratio: 1/1) {
+  .cr-rail[data-n=many], .cr-rail[data-n=lots] { display: flex; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } .cr-app .cr-rail:is([data-n=many], [data-n=lots]) .cr-ticket { flex: 0 0 80px; }
 }
 
 /* ---------- 横着的手机：货架在左 ---------- */
@@ -267,7 +276,6 @@ html:has(.cr-app), body:has(.cr-app) { background: #17604d; }
   .cr-people { position: absolute; z-index: 3; left: 14px; top: 92px; width: calc(clamp(210px, 20vw, 290px) - 18px); height: calc(var(--app-h, 100dvh) - 162px); grid-template-columns: 1fr; grid-auto-rows: minmax(0, 1fr); gap: 11px; } .cr-people li { max-height: 210px; }
   .cr-app .cr-people button { height: 100%; grid-template-columns: 50px 1fr auto; grid-template-rows: auto minmax(0, 1fr); padding: 8px 10px; align-items: start; overflow: hidden; } .cr-people button > .cr-cat { grid-row: 1; width: 50px; height: 50px; } .cr-who strong { font-size: 16px; } .cr-lost { position: static; margin-top: 5px; gap: 3px; } .cr-lost i { width: 8px; height: 8px; } .cr-score { grid-column: 3; font-size: 29px; } .cr-score small { font-size: 12px; }
   .cr-mini { grid-column: 1 / -1; display: grid; align-content: center; gap: 5px; height: 100%; min-height: 0; overflow: hidden; } .cr-mini-cups, .cr-mini-list { display: flex; gap: 3px; } .cr-mini-cups { padding: 4px 6px; border-radius: 10px; background: var(--green); } .cr-mini-cups .cr-cup-art { width: 30px; height: 30px; } .cr-mini-list i { width: 27px; height: 27px; padding: 2px; border-radius: 7px; background: var(--green); } .cr-mini-list i[data-tab="2"] { background: var(--wood-2); } .cr-mini-list i[data-tab="3"] { background: var(--red); } .cr-mini-list u { align-self: center; font-size: 12px; text-decoration: none; } .cr-mini-ups { display: flex; flex-wrap: wrap; gap: 3px; } .cr-mini-ups i { padding: 0 6px; border-radius: 6px; background: var(--gold); font-size: 11.5px; font-weight: 600; }
-  .cr-desk[data-players="4"] .cr-mini { display: flex; flex-wrap: wrap; align-items: center; align-content: end; padding-bottom: 2px; } .cr-desk[data-players="4"] .cr-mini-cups { padding: 2px 4px; } .cr-desk[data-players="4"] .cr-mini-cups .cr-cup-art { width: 26px; height: 26px; }
   .cr-sync { grid-area: sync; } .cr-say { grid-area: say; margin: 16px 18px 0 !important; justify-content: center; font-size: 17px; min-height: 34px; } .cr-say b { font-size: 16px; }
   .cr-purse { position: absolute; left: 14px; bottom: 14px; width: calc(clamp(210px, 20vw, 290px) - 18px); margin: 0; flex-wrap: nowrap; } .cr-app .cr-up, .cr-app .cr-cake-dock { min-height: 40px; padding: 0 10px; }
   .cr-shelf { grid-area: shelf; margin: 12px 18px 22px; } .cr-board { width: min(100cqw, 118cqh); height: min(100cqh, 96cqw); } .cr-app .cr-cell { margin: 5px; border-radius: 14px; } .cr-cell > .cr-ing { width: min(58cqw, 58cqh); height: min(58cqw, 58cqh); } .cr-cell > b { min-width: 30px; height: 30px; line-height: 30px; font-size: 18px; border-radius: 15px; } .cr-cell > em { font-size: 17px; }
@@ -278,8 +286,9 @@ html:has(.cr-app), body:has(.cr-app) { background: #17604d; }
   .cr-act { grid-area: act; margin-right: 14px; margin-bottom: 14px; padding: 8px 10px 14px; border-radius: 0 0 16px 16px; min-height: 84px; } .cr-app .cr-token { width: 54px; height: 54px; }
   .cr-cake-sheet { bottom: auto; top: 50%; max-height: 84%; border-radius: 22px; transform: translate(-50%, -50%); animation-name: cr-sheet-mid; } @keyframes cr-sheet-mid { from { transform: translate(-50%, -44%); opacity: 0; } }
   .cr-ribbon { font-size: 24px; } .cr-served figcaption { font-size: 17px; } .cr-served::before { width: min(96cqw, 520px); height: min(60cqh, 320px); } .cr-ribbon { top: calc(50% - min(30cqh, 160px)); } .cr-served figure { width: min(28cqw, 160px); } .cr-served .cr-cup-art { width: min(27cqw, 36cqh, 150px); height: min(27cqw, 36cqh, 150px); }
-  .cr-closed h2 { font-size: 48px; } .cr-bills { max-width: 720px; } .cr-champion { font-size: 26px; } .cr-page { padding-bottom: 40px; }
+  .cr-final { background: linear-gradient(transparent 0 250px, var(--deep) 250px); } .cr-final > .cr-sky { height: 254px; } .cr-closed { margin-top: -26px; padding-bottom: 24px; } .cr-closed h2 { font-size: 48px; } .cr-bills li { min-height: 92px; } .cr-bills strong { font-size: 19px; } .cr-bills small { font-size: 14px; } .cr-bills { max-width: 720px; } .cr-champion { font-size: 26px; } .cr-page { padding-bottom: 40px; }
 }
+@media (min-width: 900px) and (min-height: 561px) and (max-height: 859px) { .cr-desk[data-players="4"] .cr-mini { display: flex; flex-wrap: wrap; align-items: center; align-content: end; padding-bottom: 2px; } .cr-desk[data-players="4"] .cr-mini-cups { padding: 2px 4px; } .cr-desk[data-players="4"] .cr-mini-cups .cr-cup-art { width: 26px; height: 26px; } }
 /* 竖放的平板 */
 @media (min-width: 700px) and (min-height: 900px) and (max-width: 899px) { .cr-rail { grid-template-columns: repeat(var(--t), 150px); } .cr-app .cr-cup-hit { height: 96px; } .cr-cup-hit .cr-cup-art { width: 104px; height: 104px; } .cr-counter { background: linear-gradient(transparent 0 60px, var(--wood) 60px); } }
 @media (prefers-reduced-motion: reduce) { .cr-app *, .cr-app *::before, .cr-app *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

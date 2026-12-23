@@ -192,7 +192,7 @@ function Desk({s,g,me,act,play,fresh,netBusy,progress,open,booted,party,sync}:{s
  /* 电脑键盘 */
  const keys=useRef<(e:KeyboardEvent)=>void>(()=>{});
  keys.current=e=>{
-  if(!live||e.target instanceof HTMLInputElement||e.repeat||document.querySelector(".cr-sheet-backdrop"))return;
+  if(!live||e.target instanceof HTMLInputElement||e.repeat||[...document.querySelectorAll(".cr-sheet-backdrop")].some(b=>b.getClientRects().length))return;
   const onButton=e.target instanceof HTMLElement&&!!e.target.closest("button,a");
   if(e.key==="Enter"&&!onButton){if(routing&&trip&&!trip.blocked)go();else if(pouring)void finishPour(cakeHeld);else if(ordering)void finishOrder();}
   if(e.key==="Backspace"&&routing&&path.length)back();

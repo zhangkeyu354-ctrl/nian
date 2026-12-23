@@ -108,7 +108,7 @@ export function Sky({p,cover}:{p:number;cover?:boolean}){
  const night=p>.8,sun={left:10+p*78+"%",top:64-Math.sin(Math.min(1,p*1.150)*Math.PI)*50+"%"};
  return <div className="cr-sky" data-night={night||undefined} style={{background:`linear-gradient(${mix(0)},${mix(1)})`}} aria-hidden="true">
   {night?<><svg className="cr-stars" viewBox="0 0 400 60" preserveAspectRatio="xMidYMin slice" fill="#fdf1d6">{[30,85,140,190,245,300,362].map((sx,k)=><circle key={sx} className="cr-star" cx={sx} cy={8+(k*17)%38} r={k%2?1.300:1.900}/>)}</svg><svg className="cr-moon" viewBox="0 0 34 34"><path d="M16 2a15 15 0 1 0 16 20A13 13 0 0 1 16 2" fill="#fbe3a6"/></svg></>:<i className="cr-sun" style={{...sun,background:p>.5?"#e9603a":"#f3b545"}}/>}
-  <svg className="cr-town" viewBox="0 0 400 120" preserveAspectRatio={cover?"xMidYMax slice":"xMinYMax meet"}>{(cover?[0]:[0,1,2,3,4,5]).map(n=><g key={n} transform={`translate(${n*400} 0)`}>
+  <svg className="cr-town" viewBox="0 0 400 120" preserveAspectRatio={cover?"xMidYMax slice":"xMinYMax meet"}>{(cover?[0]:[0,1,2,3,4,5]).map(n=><g key={n} transform={`translate(${n*399} 0)`}>
    <path d="M0 78h34V58h30v20h22V46l18-14 18 14v32h26V60h42v18h20V50h34v28h24V62l20-12 20 12v16h30V54h38v24h24v44H0Z" fill={night?"#0f2a3d":"#7fb28a"} opacity={night?1:.8}/>
    <g fill={night?"#f7c65c":"#fdf1d6"} opacity={night?1:.7}>{LIGHTS.map(([a,b])=><rect key={a+"-"+b} x={a} y={b} width="6" height="7"/>)}</g></g>)}</svg></div>;
 }

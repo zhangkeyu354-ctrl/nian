@@ -27,9 +27,9 @@ export function Final({s,g,me,live,host,party,busy,again,menu}:{s:CrSnapshot;g:C
   <div className="cr-closed"><h2>打烊啦</h2><p>{g.closed==="penalty"?"有一家气走了 5 位客人":"今天的小票都发完了"}</p></div>
   <ol className="cr-bills">{list.map((i,k)=>{const p=g.seats[i],on=shown>n-1-k,rank=1+list.filter(j=>compare(g.outcomes[j],g.outcomes[i])<0).length;
    return <li key={i} data-on={on||undefined} data-win={shown>n&&win(i)||undefined} data-me={i===me||undefined} style={css({"--c":SEAT[i]})}><i className="cr-rank">{rank}</i><CatFace seat={i} happy={shown>n&&win(i)}/>
-    <div><strong>{s.players[i].name}</strong><small>完成 {p.done.length}　升级 {p.upgrades.length}×2　气走 −{p.lost}　冲刺币 {p.rush}</small><span className="cr-cups-row">{p.done.slice(0,14).map((o,q)=><span key={o.uid} style={css({"--d":q*45+"ms"})}><Drink needs={o.needs}/></span>)}{p.done.length>14&&<u>+{p.done.length-14}</u>}</span></div>
+    <div><strong>{s.players[i].name}</strong><small><span>完成 {p.done.length}</span><span>升级 {p.upgrades.length}×2</span><span>气走 {p.lost?"−"+p.lost:0}</span><span>冲刺币 {p.rush}</span></small><span className="cr-cups-row">{p.done.slice(0,14).map((o,q)=><span key={o.uid} style={css({"--d":q*45+"ms"})}><Drink needs={o.needs}/></span>)}{p.done.length>14&&<u>+{p.done.length-14}</u>}</span></div>
     <b className="cr-total">{on?<RollingNumber value={g.outcomes[i].score}/>:"?"}<small>分</small></b></li>;})}</ol>
-  <div className="cr-champion" aria-live="polite">{shown>n&&<><span><Cup bag={{coffee:1,caramel:1,milk:1}} cat seat={winners[0]}/></span><b>{winners.map(i=>i===me?"你":s.players[i].name).join("、")} {winners.length>1?"一起赢了":"今天生意最好"}</b></>}</div>
+  <div className="cr-champion" aria-live="polite">{shown>n&&<><span><Cup bag={{coffee:1,caramel:1,milk:1}} cat seat={winners[0]}/></span><b>{winners.map(i=>i===me?"你":s.players[i].name).join("、")}{winners.length===1&&winners[0]===me?"":" "}{winners.length>1?"一起赢了":"今天生意最好"}</b></>}</div>
   <footer className="cr-act">{party?null:host?<button type="button" className="cr-btn primary" disabled={busy} onClick={again}><b>再开一天</b><small>回到候场，还是这桌人</small></button>:<p className="cr-idle">等房主再开一局</p>}</footer>
   <canvas ref={canvas} className="cr-fx" aria-hidden="true"/></div>;
 }
