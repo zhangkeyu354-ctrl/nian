@@ -10,8 +10,11 @@ import {
   type EkView,
 } from "./ek-net.ts";
 import "./ek-preview.css";
+import "./ek-stage.css";
 import { EkTable } from "./EkTable.tsx";
-import { EkFx } from "./ek-fx.tsx";
+import { EkFx, eventLine } from "./ek-fx.tsx";
+import { BombCat, EkRoom } from "./EkRoom.tsx";
+import { cue, setSound, soundOn } from "./ek-sound.ts";
 import {
   EkCard,
   EkDialog,
@@ -59,10 +62,11 @@ function EkGuide({ onDone }: { onDone: () => void }) {
   return (
     <div className="ek-guide" role="dialog" aria-label="新手三步">
       <div className="ek-guide-card">
+        <BombCat />
         <h2>三步学会炸弹猫</h2>
         <ol>
-          <li><b>出牌（可不出）</b>点手牌看效果，点「打出」。</li>
-          <li><b>摸一张牌</b>点「摸牌并结束」，回合结束。</li>
+          <li><b>出牌（可不出）</b>点一张牌看效果再打出，或直接往上拖出去。</li>
+          <li><b>摸一张牌</b>点桌上的牌堆，回合结束。</li>
           <li><b>摸到炸弹猫</b>用「拆除」保命，再偷偷塞回牌堆；没拆除就出局。</li>
         </ol>
         <p>活到最后的人赢。随时点右上「怎么玩」看每张牌的作用。</p>
@@ -147,7 +151,8 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
     }
   }
   return (
-    <main className="ek-site" data-testid="ek-entry">
+    <main className="ek-site ek-entry" data-testid="ek-entry">
+      <EkRoom />
       <div className="ek-entry-head">
         <a href="/">‹ 桌游大厅</a>
         <button
@@ -171,7 +176,7 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
       <section className="ek-entry-card ek-panel">
         <div className="ek-entry-caption">
           <b>2–10 人 · {releaseEditions.length} 种规则档</b>
-          <small>本机联调</small>
+          <small>人不够可以加人机</small>
         </div>
         <label>
           昵称{" "}
@@ -433,6 +438,7 @@ function Room({
   const [sheet, setSheet] = useState<"rules" | "room" | "notes" | null>(null);
   const [guide, setGuide] = useState(() => !seenGuide());
   const [manage, setManage] = useState("");
+  const [sound, setSoundState] = useState(soundOn);
   const [news, setNews] = useState<string[]>([]);
   const dissolve = useRoomDissolve(net.socket, "ek", code, keyForEk(code));
   const allowed = !!v && net.connected && !net.pending;
@@ -444,12 +450,12 @@ function Room({
   useEffect(() => {
     setNews([]);
   }, [v?.match]);
+  // 同一版牌桌只算一次，重画时不变
+  const told = useRef<{ v: EkView; line: string } | null>(null);
+  if (v?.info && told.current?.v !== v)
+    told.current = { v, line: told.current?.v.version === v.version ? told.current.line : eventLine(told.current?.v ?? null, v) };
+  const line = v?.info ? told.current?.line ?? "" : "";
   useEffect(() => {
-    if (!v?.info) return;
-    const { event, reply } = v.info;
-    const line = reply
-      ? `${v.seats[reply.actor]?.name ?? "玩家"}打出「${title(reply.kind)}」${reply.blocked ? "，已被否决" : ""}`
-      : event;
     if (line)
       setNews((old) => (old[0] === line ? old : [line, ...old].slice(0, 24)));
   }, [v?.version]);
@@ -460,6 +466,7 @@ function Room({
       data-testid="ek-room"
       data-version={v?.version}
     >
+      <EkRoom v={v} />
       <header className="ek-mast">
         <div className="ek-brand">
           <h1>
@@ -529,12 +536,7 @@ function Room({
           {v.phase === "waiting" && (
             <div className="ek-wait-table">
               <section className="ek-wait-illustration" aria-label="等待开局">
-                <img
-                  src="/assets/ek/yarn.svg"
-                  alt=""
-                  width="100"
-                  height="100"
-                />
+                <BombCat mood={v.seats.length > 1 ? "alert" : "sleep"} />
                 <h2>等待开局</h2>
                 <p>
                   {v.startGate?.absent
@@ -584,6 +586,7 @@ function Room({
             <EkTable
               key={v.match}
               v={v}
+              line={line}
               connected={net.connected}
               pending={net.pending}
               send={net.actWithReceipt}
@@ -593,9 +596,12 @@ function Room({
           {v.phase === "finished" && v.ranking && (
             <section className="ek-result" data-testid="ek-result">
               <div className="ek-result-hero">
-                <EkCard card="back" />
+                <div className="ek-winner">
+                  <img src={`/assets/ek/avatar-${(v.ranking[0]! % 4) + 1}.svg`} alt="" width="240" height="240" />
+                  <BombCat mood="sleep" />
+                </div>
                 <div>
-                  <small>本局结束</small>
+                  <small>{v.ranking[0] === v.me ? "你赢了！" : "本局结束"}</small>
                   <h2>胜者：{v.seats[v.ranking[0]]?.name}</h2>
                   <p>最后一个没被炸到的人</p>
                   {v.ranking.length > 1 && (
@@ -609,6 +615,7 @@ function Room({
                 {v.ranking.map((i, place) => (
                   <li key={i} style={{ "--ek-rank-delay": `${0.5 + (v.ranking!.length - 1 - place) * 0.18}s` } as React.CSSProperties}>
                     <span>{place + 1}</span>
+                    <img src={`/assets/ek/avatar-${(i % 4) + 1}.svg`} alt="" width="30" height="30" data-out={place > 0 || undefined} />
                     <b>{v.seats[i]?.name}</b>
                     {i === v.me && <small>你</small>}
                     {v.seats[i]?.bot && <small>人机</small>}
@@ -647,6 +654,10 @@ function Room({
       {playing && guide && <EkGuide onDone={() => setGuide(false)} />}
       {sheet === "rules" && (
         <EkDialog label="怎么玩" onClose={() => setSheet(null)}>
+          <button type="button" className="ek-action ek-sound-toggle" aria-pressed={sound}
+            onClick={() => { setSound(!sound); setSoundState(!sound); if (!sound) cue("turn"); }}>
+            <EkIcon of="sound" />音效：{sound ? "开" : "关"}
+          </button>
           <EkRules />
         </EkDialog>
       )}

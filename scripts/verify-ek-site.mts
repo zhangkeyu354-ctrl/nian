@@ -59,6 +59,9 @@ const browser = await chromium.launch({
 const errors: string[] = [];
 const pages = new Set<Page>();
 const assetMisses = new Set<string>();
+/** 选人、选牌名：直接点那一项。 */
+const choose = (p: Page, label: string, value: string) =>
+  p.getByRole("radiogroup", { name: label, exact: true }).locator(`[data-value="${value}"]`).click();
 async function photo(p: Page, label: string) {
   if (out)
     await p.screenshot({ path: join(out, label + ".png"), fullPage: true });
@@ -569,7 +572,7 @@ try {
     );
     await Promise.all([h, g].map((x) => ti(x, "ek-hand").waitFor()));
     await ti(h, "ek-draw").click();
-    await h.getByLabel("放回位置").selectOption("0");
+    await h.getByLabel("放回位置").fill("0");
     assert.equal(await g.getByLabel("放回位置").count(), 0);
     assert.equal(
       await g.getByRole("img", { name: "翻明内爆在牌顶" }).count(),
@@ -695,10 +698,10 @@ try {
     await photo(za, zi + "-dead-retains-hand-360");
 
     await exact(za, "送牌给退场者").first().click();
-    await za.getByLabel("退场者", { exact: true }).selectOption("0");
+    await choose(za, "退场者", "0");
     await ti(za, "ek-now-play").click();
-    await exact(zb, "不响应").click();
-    await exact(zc, "不响应").click();
+    await exact(zb, "不否决").click();
+    await exact(zc, "不否决").click();
     for (const p of [zb, zc]) {
       await exact(p, "暗交给退场者").waitFor();
       await hand(p).nth(2).click();
@@ -716,11 +719,11 @@ try {
     await exact(zb, "使用复归牌").click();
     await zb.getByLabel("复归目标").waitFor();
     assert.equal(await exact(zb, "复归所选玩家").isEnabled(), false);
-    await zb.getByLabel("复归目标").selectOption("0");
+    await choose(zb, "复归目标", "0");
     await exact(zb, "复归所选玩家").click();
     await exact(zc, "用窥察牌观察").click();
     const place = zb.getByLabel("放回位置");
-    await place.selectOption({ label: "牌底" });
+    await zb.getByRole("button", { name: "牌底", exact: true }).click();
     await exact(zb, "秘密放回").click();
     await zc.getByLabel("仅你可见的窥察位置").waitFor();
     assert.equal(await za.getByLabel("仅你可见的窥察位置").count(), 0);
@@ -756,7 +759,7 @@ try {
     await photo(zb, zi + "-two-secret-placement");
     await zc.reload({ waitUntil: "domcontentloaded" });
     await zc.getByLabel("仅你可见的窥察位置").waitFor();
-    await place.selectOption({ label: "牌底" });
+    await zb.getByRole("button", { name: "牌底", exact: true }).click();
     await exact(zb, "秘密放回").click();
     await zc.getByText(/当时从顶数第.*、/).waitFor();
     await ti(zc, "ek-draw").waitFor();
@@ -770,8 +773,8 @@ try {
     await ti(za, "ek-draw").click();
     await exact(zb, "深挖").first().click();
     await ti(zb, "ek-play").click();
-    await exact(zc, "不响应").click();
-    await exact(za, "不响应").click();
+    await exact(zc, "不否决").click();
+    await exact(za, "不否决").click();
     await zb.getByLabel("仅你可见的深挖").waitFor();
     assert.equal(await zw.getByLabel("仅你可见的深挖").count(), 0);
     assert.equal(await za.getByLabel("仅你可见的深挖").count(), 0);
@@ -855,9 +858,9 @@ try {
       p.locator(".ek-pile").first().locator("figcaption b").textContent();
     const beforeArms = await pileText(h);
     await button(h, "末日对决").first().click();
-    await h.getByLabel("目标", { exact: true }).selectOption("1");
+    await choose(h, "目标", "1");
     await ti(h, "ek-play").click();
-    await button(g, "不响应").click();
+    await button(g, "不否决").click();
     await h.getByLabel("只有发起人知道").waitFor();
     assert.equal(await g.getByLabel("只有发起人知道").count(), 0);
     assert.equal(await watcher.getByLabel("只有发起人知道").count(), 0);
@@ -912,13 +915,13 @@ try {
     const opts = g.getByLabel("神猫模拟牌名");
     assert.equal(
       await opts
-        .locator('option[value="block"],option[value="armageddon"]')
+        .locator('[data-value="block"],[data-value="armageddon"]')
         .count(),
       0,
     );
-    await opts.selectOption("reveal3");
+    await choose(g, "神猫模拟牌名", "reveal3");
     await ti(g, "ek-play").click();
-    await button(h, "不响应").click();
+    await button(h, "不否决").click();
     await Promise.all(
       [h, g, watcher].map((p) => p.getByLabel("所有人可见的顶牌").waitFor()),
     );
@@ -938,7 +941,7 @@ try {
     await ti(h, "ek-draw").waitFor();
     await button(h, "底牌抉择").first().click();
     await ti(h, "ek-play").click();
-    await button(g, "不响应").click();
+    await button(g, "不否决").click();
     await h.getByLabel("仅你可见的底牌").waitFor();
     assert.equal(await g.getByLabel("仅你可见的底牌").count(), 0);
     assert.equal(await watcher.getByLabel("仅你可见的底牌").count(), 0);
@@ -1018,7 +1021,7 @@ try {
     );
     await Promise.all([h, g].map((p) => ti(p, "ek-hand").waitFor()));
     await ti(h, "ek-draw").click();
-    await h.getByLabel("放回位置").selectOption("0");
+    await h.getByLabel("放回位置").fill("0");
     assert.equal(await g.getByLabel("放回位置").count(), 0);
     assert.equal(await ti(watcher, "ek-hand").count(), 0);
     await h.getByRole("button", { name: "翻明暗放", exact: true }).click();
@@ -1149,7 +1152,7 @@ try {
       await Promise.all(tabs.map((t) => waitVersion(t, v)));
     }
     async function waitForCounterFrom(order: Page[]) {
-      for (const p of order) await clickMove(p, action(p, "不响应"));
+      for (const p of order) await clickMove(p, action(p, "不否决"));
     }
     async function single(p: Page, name: string, target?: number) {
       await ti(p, "ek-hand")
@@ -1157,9 +1160,7 @@ try {
         .first()
         .click();
       if (target !== undefined)
-        await p
-          .getByLabel("目标", { exact: true })
-          .selectOption(String(target));
+        await choose(p, "目标", String(target));
       await clickMove(p, ti(p, "ek-play"));
     }
 
@@ -1197,7 +1198,7 @@ try {
     await discard.waitFor();
     for (const p of [lb, lc, ld])
       assert.equal(await p.getByLabel("弃牌选择").count(), 0);
-    await discard.selectOption("targeted3");
+    await choose(la, "弃牌选择", "targeted3");
     await photo(la, "old-five-select-discard");
     await clickMove(la, action(la, "取回所选牌"));
     await ti(la, "ek-hand")
@@ -1292,7 +1293,7 @@ try {
       Number(await ti(p, "ek-room").getAttribute("data-version"));
     await btn(oa, "预见未来").first().click();
     await ti(oa, "ek-play").click();
-    await btn(ob, "不响应").waitFor();
+    await btn(ob, "不否决").waitFor();
     await oa.goto(on.base, { waitUntil: "domcontentloaded" });
     await ob
       .locator(".ek-seat")
@@ -1303,7 +1304,7 @@ try {
       await ob.getByText("等待原座回房", { exact: true }).count(),
       0,
     );
-    assert.equal(await btn(ob, "不响应").isEnabled(), true);
+    assert.equal(await btn(ob, "不否决").isEnabled(), true);
     await photo(ob, "qa-ordinary-initiator-absent-responder-can-act");
     await ob.goto(on.base, { waitUntil: "domcontentloaded" });
     await oc.getByText("等待原座回房", { exact: true }).waitFor();
@@ -1314,13 +1315,13 @@ try {
     await btn(oc, "使用否决").click();
     await waitVersion(oc, beforeCounter);
     await oa.goto(url, { waitUntil: "domcontentloaded" });
-    await btn(oa, "不响应").click();
+    await btn(oa, "不否决").click();
     await ob.goto(url, { waitUntil: "domcontentloaded" });
-    await btn(ob, "不响应").waitFor();
+    await btn(ob, "不否决").waitFor();
     const beforeReply = await version(ob);
     await Promise.all([
-      btn(ob, "不响应").dispatchEvent("click"),
-      btn(ob, "不响应").dispatchEvent("click"),
+      btn(ob, "不否决").dispatchEvent("click"),
+      btn(ob, "不否决").dispatchEvent("click"),
     ]);
     await waitVersion(oa, beforeReply);
     await ti(oa, "ek-draw").waitFor();
@@ -1432,20 +1433,20 @@ try {
     assert.equal(await deadline(observer), startUntil);
     async function favor() {
       await button(bh, "索要").first().click();
-      await bh.getByLabel("目标", { exact: true }).selectOption("2");
+      await choose(bh, "目标", "2");
       await ti(bh, "ek-play").click();
-      await button(bg, "不响应").waitFor();
+      await button(bg, "不否决").waitFor();
     }
     await favor();
     const firstUntil = await deadline(bh);
     assert.equal(await deadline(bg), firstUntil);
     assert.equal(await deadline(observer), firstUntil);
-    await button(bg, "不响应").click();
-    await button(bh, "不响应").waitFor();
+    await button(bg, "不否决").click();
+    await button(bh, "不否决").waitFor();
     assert((await deadline(bh)) > firstUntil);
     await photo(bh, "first-release-bot-counter-390");
-    await button(bh, "不响应").click();
-    await button(bg, "不响应").click();
+    await button(bh, "不否决").click();
+    await button(bg, "不否决").click();
     await ti(bh, "ek-draw").waitFor();
 
     await favor();
@@ -1455,7 +1456,7 @@ try {
     await photo(bg, "first-release-responsive-countdown-390");
     await bg.waitForFunction(until => Date.now() >= until - 1_100, nextUntil, { timeout: 19_000 });
     delayNextMs = 2_100;
-    await button(bg, "不响应").click();
+    await button(bg, "不否决").click();
     await bg.getByText("牌桌已更新", { exact: true }).waitFor({ timeout: 8_000 });
     assert.equal(delayed, 1);
     await ti(bh, "ek-draw").waitFor();
