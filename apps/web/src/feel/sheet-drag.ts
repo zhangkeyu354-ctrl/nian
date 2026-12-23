@@ -10,3 +10,14 @@ export function sheetDrag(close: () => void) {
     onTouchCancel: (e: React.TouchEvent<HTMLElement>) => { const el = e.currentTarget; settle(el); el.style.transform = ""; },
   };
 }
+
+/** 手机上贴着底边的 <dialog>：下拉关闭，关完把位置还原，下次照常打开。 */
+export function dialogDrag() {
+  let panel: HTMLDialogElement | null = null;
+  const drag = sheetDrag(() => { if (!panel) return; panel.close(); panel.style.transform = panel.style.transition = ""; delete panel.dataset.dragged; });
+  const phone = () => matchMedia("(max-width: 600px)").matches;
+  return {
+    onTouchStart: (e: React.TouchEvent<HTMLDialogElement>) => { panel = e.currentTarget; if (phone()) drag.onTouchStart(e); else panel.dataset.noDrag = "1"; },
+    onTouchMove: drag.onTouchMove, onTouchEnd: drag.onTouchEnd, onTouchCancel: drag.onTouchCancel,
+  };
+}

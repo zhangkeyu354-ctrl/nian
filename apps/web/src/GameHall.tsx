@@ -17,8 +17,9 @@ import { Flip7Cover } from "./fl/cards.tsx";
 import { SixNimmtCover } from "./nm/art.tsx";
 import { LiarsTavernCover } from "./lt/art.tsx";
 import { haptic, rejectFeedback, useHapticSetting } from "./feel/index.ts";
-import { sheetDrag } from "./feel/sheet-drag.ts";
+import { dialogDrag, sheetDrag } from "./feel/sheet-drag.ts";
 import { getSiteSound, setSiteSound } from "./feel/site-sound.ts";
+import { HomeScreenRow } from "./HomeScreen.tsx";
 import { favoriteGame, readPlays } from "./play-log.ts";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
@@ -485,7 +486,7 @@ type DialogRef = React.RefObject<HTMLDialogElement | null>;
 /** 加群和更新公告：游戏页顶栏和「我的」页共用。 */
 function GroupDialog({ dialog }: { dialog: DialogRef }) {
   return (
-    <dialog className="hall-updates hall-group" ref={dialog} aria-labelledby="hall2-group-title" onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}>
+    <dialog className="hall-updates hall-group" ref={dialog} aria-labelledby="hall2-group-title" onClick={(e) => e.target === e.currentTarget && dialog.current?.close()} {...dialogDrag()}>
       <header className="hall-updates-head">
         <h2 id="hall2-group-title">加入玩家群</h2>
         <button onClick={() => dialog.current?.close()} aria-label="关闭">
@@ -511,7 +512,7 @@ function GroupDialog({ dialog }: { dialog: DialogRef }) {
 }
 function NoticesDialog({ dialog }: { dialog: DialogRef }) {
   return (
-    <dialog className="hall-updates" ref={dialog} aria-labelledby="hall2-updates-title">
+    <dialog className="hall-updates" ref={dialog} aria-labelledby="hall2-updates-title" onClick={(e) => e.target === e.currentTarget && dialog.current?.close()} {...dialogDrag()}>
       <header className="hall-updates-head">
         <h2 id="hall2-updates-title">更新公告</h2>
         <button onClick={() => dialog.current?.close()} aria-label="关闭">
@@ -904,6 +905,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
       <section className="hall2-sec">
         <h3>更多</h3>
         <div className="me-list">
+          <HomeScreenRow />
           <button type="button" className="me-row" onClick={() => { haptic("tap"); group.current?.showModal(); }}><span>加玩家群</span><em aria-hidden="true">›</em></button>
           <button type="button" className="me-row" onClick={() => { haptic("tap"); setFb(true); }}><span>提建议、报问题</span><em aria-hidden="true">›</em></button>
           <button type="button" className="me-row" data-testid="me-notices" onClick={() => { haptic("tap"); notices.current?.showModal(); store.set("hall:seen", latest); setUnread(false); }}><span>更新公告</span>{unread && <b className="me-unread">有新的</b>}<em aria-hidden="true">›</em></button>

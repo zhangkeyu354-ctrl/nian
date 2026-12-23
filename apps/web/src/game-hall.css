@@ -585,3 +585,40 @@ body:has(.hall-room-help[open]) { overflow: hidden; }
 .hall-tabs button.on .hall-tab-ico { animation: tab-pop .34s cubic-bezier(.3,1.6,.5,1); }
 @keyframes tab-pop { 0% { transform: scale(.8); } }
 @media (prefers-reduced-motion: reduce) { .hall-view, .hall-tabs button.on .hall-tab-ico, .hall-fav.on span { animation: none !important; } .me-switch::after { transition: none; } }
+
+/* ===== 更像手机 app（2026-12-23，站长要求） ===== */
+.hall-with-nav { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.hall-with-nav :is(button, a, h1, h3) { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.hall-with-nav .hall-group-body img { -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+/* 顶栏贴住屏幕上沿，往下滚时变成磨砂 */
+@media (max-width: 959px) {
+  .hall-with-nav .hall2 { padding-top: 0; }
+  .hall-with-nav :is(.hall2-top, .me-head) { position: sticky; top: 0; z-index: 20; box-sizing: border-box; height: auto; min-height: 56px; margin: 0 -16px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; transition: background .2s, box-shadow .2s; }
+  [data-hall-scrolled] .hall-with-nav :is(.hall2-top, .me-head) { background: #1a1512f2; backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 1px 0 #ffffff14, 0 8px 20px #0005; }
+  .hall-with-nav .hall2-party-entry { margin-top: 6px; }
+}
+/* 弹窗统一成大厅的木色；手机上从底边升起，可以往下拉关掉 */
+.hall-with-nav .hall-updates { border-color: #63503d; background: #281f19; color: #f3e8d8; }
+.hall-with-nav .hall-updates-head { border-color: #ffffff14; }
+.hall-with-nav .hall-updates-head button { display: grid; place-items: center; width: 44px; padding: 0; border: 0; border-radius: 50%; background: #403126; color: #f3e8d8; }
+.hall-with-nav .hall-room-help-head > button { width: auto; padding: 0 16px; border-radius: 22px; }
+.hall-with-nav .hall-updates-list article + article { border-color: #ffffff14; }
+.hall-with-nav .hall-updates-list .hall-updates-meta { color: #b6a693; }
+html:has(.hall-with-nav dialog[open]) { overflow: hidden; }
+.me-install { padding: 4px 20px 22px; font-size: 15px; line-height: 1.7; color: #decdb5; }
+.me-install ol { margin: 8px 0; padding-left: 22px; color: #f3e8d8; }
+.me-install li { padding: 5px 0; }
+@media (max-width: 600px) {
+  .hall-with-nav .hall-updates { box-sizing: border-box; width: 100%; max-width: 100%; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); margin: auto 0 0; padding-bottom: env(safe-area-inset-bottom); overflow: hidden; border-width: 1px 0 0; border-radius: 24px 24px 0 0; }
+  .hall-with-nav .hall-updates[open] { animation: dialog-up .3s cubic-bezier(.2,.9,.3,1); }
+  .hall-with-nav .hall-updates[open]::backdrop { animation: hall-fade .2s; }
+  .hall-with-nav .hall-updates-head { position: relative; padding-top: 20px; }
+  .hall-with-nav .hall-updates-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 99px; background: #ffffff2e; }
+  .hall-with-nav .hall-updates-list { max-height: calc(100dvh - 150px - env(safe-area-inset-top)); }
+}
+@keyframes dialog-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .hall-with-nav .hall-updates[open], .hall-with-nav .hall-updates[open]::backdrop { animation: none; } }
+/* 手机上手指离开后不留「悬停」底色；拉过头时露出的底也是同一个颜色 */
+.hall-with-nav .cart, .hall-with-nav .cart:hover { background: none; }
+@media (hover: none) { .hall-with-nav .hall-fav:not(.on):hover { background: linear-gradient(180deg, #3a322b, #26201b); } }
+html:has(.hall-with-nav) { background: #120e0b; }
