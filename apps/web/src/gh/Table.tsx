@@ -10,9 +10,10 @@ import { assign } from "../../../../packages/grand-hotel/src/bot.ts";
 import { fxLine, fxText, staffText } from "../../../../packages/grand-hotel/src/text.ts";
 import { rejectFeedback, haptic } from "../feel/index.ts";
 import { CELEB_COLOR, CELEB_COLOR_NAME, Die, Icon, ItemToken, orderText, SEAT_COLOR } from "./art.tsx";
-import { CafeTable, DancePicker, EmperorTiles, EmperorTrack, Goals, GuestCard, HallView, Hotel, minus, PlayerView, Rehearsal, seatStyle, Sheet, StaffCard } from "./parts.tsx";
+import { CafeTable, DancePicker, EmperorTiles, EmperorTrack, Goals, GuestCard, HallView, Hotel, minus, PlayerView, Rehearsal, seatStyle, Sheet, StaffCard, Watch } from "./parts.tsx";
 import { useTableDrag } from "./drag.ts";
-import { useStage } from "./fx.ts";
+import { Num } from "./num.tsx";
+import { Scene, TIME } from "./Scene.tsx";
 import { cue } from "./sfx.ts";
 
 type Move = { table: number; item: Item };
@@ -27,7 +28,7 @@ export const actionText = (v: number, n: number, m1: boolean) => v === 1 ? `拿 
 const PHASE: Partial<Record<Kind, string>> = { place: "放餐饮", any: "任选餐饮", one: "选餐饮", dishes: "拿甜点", drinks: "拿饮品", split: "皇帝克朗", room: "备房间", occ: "住进空房", hire: "雇员工", draw3: "三选一", guest: "接客人", dance: "送舞者", act: "骰子行动", fill: "点单上齐", bell: "用员工", money: "领克朗", dove: "奖励牌", pay: "挡惩罚", return: "退手牌", demolish: "拆房间", fire: "辞退", recall: "撤舞者", payItem: "交餐饮", bin: "扔骰子" };
 
 export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; act: (a: GhAction) => Promise<boolean>; busy: boolean }) {
-  const s = snap.view!, names = snap.players.map((p, i) => i === me ? "你" : p.name), root = useRef<HTMLDivElement>(null), stage = useStage(root, snap, me);
+  const s = snap.view!, names = snap.players.map((p, i) => i === me ? "你" : p.name), root = useRef<HTMLDivElement>(null);
   const wait = waiting(s), mine = me >= 0 && wait.includes(me), who = me >= 0 ? me : Math.max(0, s.actor), p = s.players[who];
   const myTurn = mine && s.phase === "turn", todos = mine ? p.todo : [];
   const [sel, setSel] = useState<Sel>(null), [open, setOpen] = useState<Open>(null), [pick, setPick] = useState(0), [moves, setMoves] = useState<Move[]>([]), [hush, setHush] = useState(false), [section, setSection] = useState(0);
@@ -95,7 +96,10 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     }
     else if (a === "die" && b === "panel") openDie(Number(x));
   };
-  useTableDrag(root, drop);
+  // 拿起上齐了的那桌，马上亮出能住的房间
+  const lift = useRef<(from: string | null) => void>(() => {});
+  lift.current = from => { const [a, x] = (from ?? "").split(":"); if (a === "table" && myTurn && !todo) setSel({ k: "table", i: Number(x) }); };
+  useTableDrag(root, drop, lift);
 
   const others = s.phase === "auction" || s.phase === "draft" || s.phase === "rehearsal", turns = s.phase === "turn" ? upcoming(s) : [];
   const waitingText = () => {
@@ -109,13 +113,16 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
       return <button type="button" key={i} data-seat={i} data-on={wait.includes(i) || undefined} data-off={!snap.players[i].online || undefined} style={seatStyle(i)} onClick={() => { cue("card"); setOpen({ player: i }); }}
         aria-label={`${snap.players[i].name}，${x.vp} 分，${x.money} 克朗，皇帝 ${x.emperor} 格，点开看酒店`}>
         <strong>{names[i]}{x.passed && <small>已过</small>}{snap.players[i].auto ? <small>代打</small> : !snap.players[i].online && <small>离线</small>}</strong>
-        <span><b>{minus(x.vp)}</b>分<Icon k="coin" size={14}/>{x.money}<Icon k="emperor" size={14}/>{x.emperor}</span>
+        <span><span data-res="vp"><Num v={x.vp} k={i + ":vp"}/>分</span><span data-res="money"><Icon k="coin" size={14}/><Num v={x.money} k={i + ":money"}/></span><span data-res="emperor"><Icon k="emperor" size={14}/><Num v={x.emperor} k={i + ":emperor"}/></span></span>
         <i aria-hidden="true">{[0, 1].map(k => x.dice[k] === undefined ? <u key={k} data-next={next === 0 && k === x.dice.length || undefined}/> : x.dice[k] ? <Die key={k} v={x.dice[k]} size={15}/> : <em key={k}>钥</em>)}</i>
       </button>;
     })}</nav>
 
     {others ? <Opening snap={snap} me={me} mine={mine} names={names} send={send} busy={busy} todo={todo}/> : <>
-      <section className="gh-counter" aria-label="骰子" data-roll={stage.rolling % 2 ? "a" : "b"}>
+      <Scene round={s.round}><b className="gh-round">第 {s.round} 轮<small>{TIME[s.round]}</small></b><span className="gh-visit" data-now={[3, 5, 7].includes(s.round) || undefined}><Icon k="emperor" size={17}/>{[3, 5, 7].includes(s.round) ? "这轮结束皇帝来访" : `第 ${s.round < 3 ? 3 : s.round < 5 ? 5 : 7} 轮后皇帝来访`}</span></Scene>
+      <section className="gh-queue" aria-label="排队的客人">{s.queue.map((id, slot) => id == null ? <div key={slot} className="gh-guest none" data-slot={slot}/> :
+        <div key={slot + ":" + id} className="gh-queue-in" data-drag={"guest:" + slot}><GuestCard id={id} slot={slot} price={askedGuest ? 0 : guestCost(s, who, slot)} picked={sel?.k === "guest" && sel.slot === slot || askedGuest} onClick={() => tapGuest(slot)}/></div>)}</section>
+      <section className="gh-counter" aria-label="骰子">
         {[1, 2, 3, 4, 5, 6].map(v => {
           const dice = s.dice.filter(d => d.v === v).sort((a, b) => (a.c ?? -1) - (b.c ?? -1)), n = dice.length;
           return <button type="button" key={v} data-col={v} data-drag={n ? "die:" + v : undefined} data-picked={sel?.k === "die" && sel.v === v || undefined} data-none={!n || undefined} data-hot={acting && n > 0 || undefined} onClick={() => openDie(v)} aria-label={`${v} 点，${n} 颗，${ACTION[v]}`}>
@@ -125,30 +132,27 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
           </button>;
         })}
       </section>
-      <section className="gh-queue" aria-label="排队的客人">{s.queue.map((id, slot) => id == null ? <div key={slot} className="gh-guest none" data-slot={slot}/> :
-        <div key={slot + ":" + id} className="gh-queue-in" data-drag={"guest:" + slot}><GuestCard id={id} slot={slot} price={askedGuest ? 0 : guestCost(s, who, slot)} picked={sel?.k === "guest" && sel.slot === slot || askedGuest} onClick={() => tapGuest(slot)}/></div>)}</section>
       <nav className="gh-tabs" aria-label="桌面信息">
         <button type="button" onClick={() => setOpen("goals")} data-hot={myTurn && s.objectives.some((_, i) => canGoal(s, me, i)) || undefined}><Icon k="emperor" size={16}/>皇帝和目标</button>
-        {s.opts.m1 && <button type="button" onClick={() => setOpen("halls")}><Icon k="dance" size={16}/>舞厅</button>}
+        {s.opts.m1 && <button type="button" data-tab="halls" onClick={() => setOpen("halls")}><Icon k="dance" size={16}/>舞厅</button>}
         {s.opts.m2 && <button type="button" onClick={() => setOpen("celebs")}><span className="gh-dots">{s.lounge.map((c, i) => <i key={i} style={{ background: c ? CELEB_COLOR[i] : undefined }}/>)}</span>名人</button>}
-        <button type="button" onClick={() => setOpen("staff")}><Icon k="card" size={16}/>员工 {p.staff.length}</button>
+        <button type="button" data-tab="staff" onClick={() => setOpen("staff")}><Icon k="card" size={16}/>员工 {p.staff.length}</button>
         <button type="button" onClick={() => setOpen("log")}>记录</button>
       </nav>
-      <section className="gh-home" aria-label={me >= 0 ? "我的酒店" : names[who] + "的酒店"}>
+      <section className="gh-home" data-who={who} aria-label={me >= 0 ? "我的酒店" : names[who] + "的酒店"}>
         <div className="gh-hotel-wrap" data-cells>{<HotelDrop><Hotel s={s} who={who} marks={marks} onCell={tapCell}/></HotelDrop>}</div>
         <div className="gh-cafe" data-drop="cafe" data-four={tables(p) > 3 || undefined}>{Array.from({ length: tables(p) }, (_, i) => <div key={i} className="gh-table-in" data-drop={"table:" + i} data-drag={p.cafe[i] && complete(s, who, p.cafe[i]) ? "table:" + i : undefined}>
           <CafeTable s={s} who={who} t={p.cafe[i]} i={i} plan={plan(i)} picked={sel?.k === "table" && sel.i === i} hot={todo?.kind === "fill" && !!p.cafe[i] && total(missing(p.cafe[i])) > 0} onClick={() => tapTable(i)} onTake={placing || serving ? k => takeBack(i, k) : undefined}/></div>)}</div>
       </section>
-      <section className="gh-stock" aria-label="厨房和钱">
-        <span data-res="money"><Icon k="coin"/><b>{p.money}</b></span>
-        {ITEMS.filter(k => k !== "H" || s.opts.m1).map(k => <button type="button" key={k} data-res={k} data-drag={p.kitchen[k] && k ? "kitchen:" + k : undefined} data-zero={!(serving ? left[k] : p.kitchen[k]) || undefined} onClick={() => serving ? put(k) : myTurn && !todo ? startServe(k) : reject(todo ? "先处理完手上的奖励" : "轮到你时才能端餐")} aria-label={`厨房里 ${p.kitchen[k]} 份${ITEM_NAME[k]}`}><ItemToken k={k} size={24}/><b key={p.kitchen[k]}>{serving ? left[k] : p.kitchen[k]}</b></button>)}
-        <span data-res="emperor"><Icon k="emperor"/><b>{p.emperor}</b></span>
-        {me >= 0 && <button type="button" data-res="hand" onClick={() => setOpen("staff")} aria-label={`手牌 ${p.hand.length} 张`}><Icon k="hire" size={22}/><b>{p.hand.length}</b></button>}
+      <section className="gh-stock" data-who={who} aria-label="厨房和钱">
+        <span data-res="money"><Icon k="coin"/><Num v={p.money} k={who + ":money"}/></span>
+        {ITEMS.filter(k => k !== "H" || s.opts.m1).map(k => <button type="button" key={k} data-res={k} data-drag={p.kitchen[k] && k ? "kitchen:" + k : undefined} data-zero={!(serving ? left[k] : p.kitchen[k]) || undefined} onClick={() => serving ? put(k) : myTurn && !todo ? startServe(k) : reject(todo ? "先处理完手上的奖励" : "轮到你时才能端餐")} aria-label={`厨房里 ${p.kitchen[k]} 份${ITEM_NAME[k]}`}><ItemToken k={k} size={24}/>{serving ? <b>{left[k]}</b> : <Num v={p.kitchen[k]} k={who + ":" + k}/>}</button>)}
+        <span data-res="emperor"><Icon k="emperor"/><Num v={p.emperor} k={who + ":emperor"}/></span>
+        {me >= 0 && <button type="button" data-res="hand" onClick={() => setOpen("staff")} aria-label={`手牌 ${p.hand.length} 张`}><Icon k="hire" size={22}/><Num v={p.hand.length} k={who + ":hand"}/></button>}
       </section>
     </>}
-    {!others && <section className="gh-panel" data-drop="panel" aria-live="polite">{panel()}</section>}
+    {!others && <section className="gh-panel" data-drop="panel" aria-live="polite"><div className="gh-panel-in" key={mine ? `${todo?.id ?? 0}:${todo ? "" : sel?.k ?? ""}:${s.turn.die}` : "watch" + s.actor}>{panel()}</div></section>}
 
-    {stage.banner && <div className="gh-banner" key={stage.banner.id} role="status" style={stage.banner.seat >= 0 ? seatStyle(stage.banner.seat) : undefined}><strong>{stage.banner.title}</strong><span>{stage.banner.text}</span></div>}
     {sheets()}
   </div>;
 
@@ -158,9 +162,9 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
   function panel(): ReactNode {
     if (!mine) {
       if (sel?.k === "guest") return guestPanel(sel.slot); if (sel?.k === "die") return diePanel(sel); if (sel?.k === "table" && p.cafe[sel.i]) return tablePanel(sel.i);
-      const last = s.log.slice(-3).reverse();
+      const seen = s.phase === "turn" && s.actor >= 0 && s.actor !== me ? s.actor : wait.find(i => i !== me) ?? -1, note = s.log.at(-1);
       return <>{head(waitingText(), snap.wait?.kind === "offline" ? <Countdown key={snap.version} seconds={snap.wait.seconds} text={n => `${names[(snap.wait as { seat: number }).seat]}断线了，${n} 秒后由电脑代打`}/> : undefined)}
-        <ul className="gh-recent">{last.map((l, i) => <li key={s.log.length - i} style={seatStyle(l.p)}><b>{names[l.p]}</b>{l.text}</li>)}</ul>
+        {me >= 0 && seen >= 0 ? <>{note && <p className="gh-lately" style={seatStyle(note.p)}><b>{names[note.p]}</b>{note.text}</p>}<Watch s={s} who={seen}/></> : <ul className="gh-recent">{s.log.slice(-3).reverse().map((l, i) => <li key={s.log.length - i} style={seatStyle(l.p)}><b>{names[l.p]}</b>{l.text}</li>)}</ul>}
         <div className="gh-row-btns">{me >= 0 && snap.slow.filter(i => i !== me).map(i => <button type="button" key={i} className="gh-btn" disabled={busy} onClick={() => void send({ type: "TAKEOVER", seat: i })}>{names[i]}很久没动，请电脑代走</button>)}{undo()}</div></>;
     }
     if (todo) return todoPanel(todo);

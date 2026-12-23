@@ -34,7 +34,7 @@ export function Icon({ k, size = 18 }: { k: Chip["icon"]; size?: number }) {
     die: <><rect x="3" y="3" width="18" height="18" rx="3.5" fill="#fffdf6" stroke={INK} strokeWidth="1.3"/><circle cx="8" cy="8" r="1.7" fill={INK}/><circle cx="12" cy="12" r="1.7" fill={INK}/><circle cx="16" cy="16" r="1.7" fill={INK}/></>,
     fill: <><path d="M3 13h18l-2 8.5H5z" fill="#fffaf0" stroke={INK} strokeWidth="1.2"/><path d="m7.5 6.5 3.3 3.5L17 3" fill="none" stroke="#2f7d4f" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/></>,
   };
-  return <svg className="gh-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{body[k]}</svg>;
+  return <svg className="gh-icon" data-icon={k} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{body[k]}</svg>;
 }
 export function Chips({ fx, size = 16 }: { fx: Fx[]; size?: number }) {
   return <span className="gh-chips" aria-hidden="true">{fxChips(fx).map((c, i) => <span key={i}><Icon k={c.icon} size={size}/>{c.n && <b>{c.n}</b>}</span>)}</span>;
@@ -49,11 +49,30 @@ export function Die({ v, c, size = 24 }: { v: number; c?: number | null; size?: 
 }
 
 const GUEST_AT = new Map(GUESTS.map((g, i) => [g.id, i])), STAFF_AT = new Map(STAFF.map((g, i) => [g.id, i]));
+/** 画像在大图里的位置。 */
+export function faceAt(kind: "guest" | "staff", id: number) {
+  const i = (kind === "guest" ? GUEST_AT : STAFF_AT).get(id) ?? 0, rows = Math.ceil((kind === "guest" ? GUESTS.length : STAFF.length) / 10);
+  return { backgroundPosition: `${(i % 10) / 9 * 100}% ${Math.floor(i / 10) / (rows - 1) * 100}%`, backgroundSize: `1000% ${rows * 100}%` } satisfies CSSProperties;
+}
 /** 人物画像，合在两张大图里，只下载一次。 */
 export function Face({ kind, id, className = "" }: { kind: "guest" | "staff"; id: number; className?: string }) {
-  const i = (kind === "guest" ? GUEST_AT : STAFF_AT).get(id) ?? 0, rows = Math.ceil((kind === "guest" ? GUESTS.length : STAFF.length) / 10);
-  const style: CSSProperties = { backgroundPosition: `${(i % 10) / 9 * 100}% ${Math.floor(i / 10) / (rows - 1) * 100}%`, backgroundSize: `1000% ${rows * 100}%` };
-  return <span className={`gh-face ${className}`} data-kind={kind} aria-hidden="true"><i style={style}/></span>;
+  return <span className={`gh-face ${className}`} data-kind={kind} aria-hidden="true"><i style={faceAt(kind, id)}/></span>;
 }
 export const SEAT_COLOR = ["#7b4a86", "#1d807c", "#c9692a", "#46515f"];
 export const orderText = (order: string) => { const n: Record<string, number> = {}; for (const c of order) n[c] = (n[c] ?? 0) + 1; return Object.entries(n).map(([k, x]) => `${ITEM_NAME[k as K]}${x > 1 ? "×" + x : ""}`).join("、"); };
+
+/** 骰子的图，给掷骰演出直接拼成文字用；和 Die 画的一样。 */
+export function dieMarkup(v: number, c?: number | null) {
+  const tone = c == null ? "#fffdf6" : CELEB_COLOR[c], dot = c == null || c === 1 ? INK : "#fffdf6";
+  return `<svg viewBox="0 0 24 24"><rect x="1.5" y="2.5" width="21" height="20.5" rx="4" fill="#00000026"/><rect x="1.5" y="1" width="21" height="20.5" rx="4" fill="${tone}" stroke="${INK}" stroke-width="1.3"/>${PIPS[v].map(([x, y]) => `<circle cx="${x}" cy="${y - .7}" r="2" fill="${dot}"/>`).join("")}</svg>`;
+}
+/** 一间房：没准备的是搭着脚手架的空框，准备好的开着门铺好床，住了人的关着门、窗里看得见客人。 */
+export function RoomArt({ state, guestId }: { state: number; guestId?: number }) {
+  if (!state) return <svg className="gh-room-art" viewBox="0 0 40 44" aria-hidden="true"><path d="M8 41V17c0-8 5-12 12-12s12 4 12 12v24z" fill="none" stroke="#3a2a1c" strokeOpacity=".5" strokeWidth="1.5" strokeDasharray="3 2.5"/></svg>;
+  if (state === 1) return <svg className="gh-room-art" data-open viewBox="0 0 40 44" aria-hidden="true" stroke={INK} strokeWidth="1.5" strokeLinejoin="round"><path d="M7 42V16C7 8 12 4 20 4s13 4 13 12v26z" fill="#fff1c4"/><path d="M13 35V25h3v5h14v5z" fill="#fffdf6"/><path d="M16 30c0-3 2-4 5-4h9v4z" fill="#b93d2a"/><path d="M14 35v4M30 35v4" fill="none"/><path className="leaf" d="M7 42V16C7 10 9 7 13 5.5V46z" fill="#a97b45"/><circle cx="11" cy="28" r="1" fill="#f0c53a" stroke="none"/></svg>;
+  return <span className="gh-room-in">{guestId ? <><Face kind="guest" id={guestId}/><svg viewBox="0 0 40 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h40v44H0z" fill="none" stroke={INK} strokeWidth="3"/></svg></>
+    : <svg className="gh-room-art" viewBox="0 0 40 44" aria-hidden="true" stroke={INK} strokeWidth="1.5" strokeLinejoin="round"><path d="M7 42V16C7 8 12 4 20 4s13 4 13 12v26z" fill="#7a4d2b"/><path d="M12 38V27h16v11zM12 23v-7c0-4 3-7 8-7s8 3 8 7v7z" fill="#8f5f38"/><circle cx="29.5" cy="25" r="1.5" fill="#f0c53a"/><path d="M15 14h10v13H15z" fill="#b93d2a"/><path d="M17.5 20.5l2 2 3.5-4" fill="none" stroke="#fff6e2" strokeWidth="2"/></svg>}</span>;
+}
+
+/** 藏在页面里的一套图标，演出要飞什么就从这里复制。 */
+export const Sprites = () => <div className="gh-sprites" hidden>{(["coin", "vp", "emperor", "card", "hire", "S", "C", "W", "K", "H"] as const).map(k => <span key={k} data-sprite={k}><Icon k={k} size={26}/></span>)}</div>;

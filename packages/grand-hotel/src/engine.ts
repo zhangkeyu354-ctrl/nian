@@ -31,7 +31,8 @@ export interface Player {
   cafe: Table[]; board: string; tile: number; dice: number[]; passed: boolean; everPassed: boolean;
   goals: number[]; celebs: string[]; einstein: boolean;
   entrance: string | null; doves: string[]; own: { id: string; done: boolean }[]; ownDone: number; wray: string[];
-  rehearsal: number; rest: number[]; pile: number[]; keep: number[]; sent: { id: number; round: number }[];
+  rehearsal: number; rest: number[]; pile: number[]; keep: number[]; /** cell = 住进了哪一间，去舞厅的没有 */
+  sent: { id: number; round: number; cell?: number }[];
   todo: Todo[]; ready: boolean;
   stats: Record<string, number>;
 }
@@ -50,7 +51,7 @@ export interface State {
   auction: { hotel: string; bid: number; high: number; active: number[]; turn: number } | null;
   packs: number[][]; picked: (number | null)[]; drafted: number[][];
   turn: { guest: number; die: boolean; act: number | null; boosted: boolean; wray: boolean; touched: boolean; acc: { e: number; dish: number; drink: number }; offered: number[] };
-  order: number[]; report: { round: number; rows: { before: number; track: number; good: boolean; bad: boolean; hall: number; ren: number }[] } | null;
+  order: number[]; report: { round: number; rows: { /** 结算前的分数，只给演出用 */ from: number; before: number; track: number; good: boolean; bad: boolean; hall: number; ren: number }[] } | null;
   final: Line[][] | null; winners: number[]; nextId: number;
   /** 会露出新信息（抽牌、翻客人、掷骰）就加一，之前的操作不能再撤回 */
   reveal: number;
@@ -609,7 +610,7 @@ export function apply(s: State, who: number, m: Move, rng: Rng) {
     case "CHECKIN": {
       const t = p.cafe[m.table]; if (!t || !complete(s, who, t)) bad("这位客人的单还没上齐");
       if (!checkinCells(p, t.id).includes(m.cell)) bad("要住同色的空房，绿色客人可以住任何空房");
-      const reward = leave(s, who, m.table); s.events.push({ t: "checkin", p: who, id: t.id, cell: m.cell, table: m.table });
+      const reward = leave(s, who, m.table); p.sent[p.sent.length - 1].cell = m.cell; s.events.push({ t: "checkin", p: who, id: t.id, cell: m.cell, table: m.table });
       note(s, who, `${guest(t.id).name}入住`); reward(); occupy(s, who, m.cell); break;
     }
     case "BALL": {
@@ -736,7 +737,7 @@ function recall(s: State, who: number, h: number, row: number) {
 /** 最高一层里可拆的房间；below 限定更低的楼层。 */
 function topRooms(p: Player, kind: 1 | 2, below = 4) { for (let f = Math.min(3, below - 1); f >= 0; f--) { const c = [0, 1, 2, 3, 4].map(x => f * 5 + x).filter(x => p.rooms[x] === kind); if (c.length) return c; } return []; }
 function demolish(s: State, who: number, cell: number, occ: boolean, more: number) {
-  const p = s.players[who]; p.rooms[cell] = 0; s.events.push({ t: "demolish", p: who, cell });
+  const p = s.players[who]; p.rooms[cell] = 0; for (const x of p.sent) if (x.cell === cell) delete x.cell; s.events.push({ t: "demolish", p: who, cell });
   if (more > 0) askDemolish(s, who, occ, more, occ ? floorOf(cell) : 4);
 }
 function askDemolish(s: State, who: number, occ: boolean, n: number, below = 4) {
@@ -871,7 +872,7 @@ function endRound(s: State, rng: Rng) {
 function emperorScoring(s: State) {
   const k = emperorIndex(s), t = tile(s.tiles[k]);
   s.phase = "emperor"; s.order = Array.from({ length: s.n }, (_, i) => (s.start + i) % s.n);
-  s.report = { round: s.round, rows: s.players.map(p => ({ before: p.emperor, track: EMPEROR_VP[p.emperor], good: false, bad: false, hall: 0, ren: 0 })) };
+  s.report = { round: s.round, rows: s.players.map(p => ({ from: p.vp, before: p.emperor, track: EMPEROR_VP[p.emperor], good: false, bad: false, hall: 0, ren: 0 })) };
   s.events.push({ t: "scoring", p: -1, n: s.round, tile: t.id });
   for (const i of s.order) {
     const p = s.players[i], r = s.report.rows[i]; gainVp(s, i, r.track, "皇帝轨道"); p.emperor = Math.max(0, p.emperor - [3, 5, 7][k]);

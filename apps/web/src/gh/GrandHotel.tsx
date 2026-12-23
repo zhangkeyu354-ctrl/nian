@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "../fonts/zcool-xiaowei.css";
 import "./gh.css";
 import { GH_MAX, type GhAction, type GhSettings, type GhSnapshot } from "../../../../packages/grand-hotel/src/protocol.ts";
-import { danced, guest, ranking, tile } from "../../../../packages/grand-hotel/src/engine.ts";
+import { guest } from "../../../../packages/grand-hotel/src/engine.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { rejectFeedback } from "../feel/index.ts";
-import { Face, Icon } from "./art.tsx";
+import { Face, Sprites } from "./art.tsx";
 import { createRoom, seatKey, useGhRoom, type GhNet } from "./net.ts";
-import { EmperorTrack, minus, Hotel, seatStyle, Sheet } from "./parts.tsx";
-import { Countdown, Table } from "./Table.tsx";
+import { seatStyle, Sheet } from "./parts.tsx";
+import { Scene } from "./Scene.tsx";
+import { BannerView, Final, Review } from "./Show.tsx";
+import { useStaged, type Banner } from "./stage.ts";
+import { Table } from "./Table.tsx";
 import { cue, isMuted, setMuted } from "./sfx.ts";
 import { Rules } from "./Rules.tsx";
 
@@ -23,9 +26,9 @@ const MODULES: [Toggle, string, string][] = [
 ];
 const VARIANTS: [Toggle, string, string][] = [["day", "白天版图", "每人的酒店颜色布局不同"], ["draft", "轮抽员工牌", "开局每次留 1 张，其余传给下一位"]];
 
-function Shell({ code, party, tools, children, stage }: { code?: string; party?: boolean; tools?: ReactNode; children: ReactNode; stage: string }) {
+function Shell({ code, party, tools, children, stage, root, banner }: { code?: string; party?: boolean; tools?: ReactNode; children: ReactNode; stage: string; root?: RefObject<HTMLElement | null>; banner?: Banner | null }) {
   const [mute, setMute] = useState(isMuted()), [rules, setRules] = useState(false);
-  const ref = useRef<HTMLElement>(null);
+  const own = useRef<HTMLElement>(null), ref = root ?? own;
   // 微信内置浏览器的 100dvh 会比看得见的高，用实际高度；派对房由外壳给 --app-h。
   useEffect(() => {
     if (party) return; const set = () => { const h = Math.round(window.innerHeight); if (h) ref.current?.style.setProperty("--app-h", h + "px"); };
@@ -35,7 +38,7 @@ function Shell({ code, party, tools, children, stage }: { code?: string; party?:
   return <main className="gh-app" ref={ref} data-party={party || undefined} data-gh-stage={stage} data-testid="gh-room">
     <header className="gh-top">{!party && <a className="gh-tool" href="/">‹ 大厅</a>}<h1>奥地利大饭店{code && !party && <small>{code}</small>}</h1>
       <div className="gh-tools">{tools}<button type="button" className="gh-tool" onClick={() => { cue("card"); setRules(true); }}>规则</button><button type="button" className="gh-tool" aria-pressed={!mute} onClick={() => { setMuted(!mute); setMute(!mute); if (mute) cue("bell"); }}>{mute ? "音效关" : "音效开"}</button></div></header>
-    {children}{rules && <Rules close={() => setRules(false)}/>}
+    {children}<div className="gh-layer" aria-hidden="true"><canvas className="gh-bits"/></div>{banner && <BannerView key={banner.id} b={banner}/>}<Sprites/>{rules && <Rules close={() => setRules(false)}/>}
   </main>;
 }
 
@@ -56,7 +59,7 @@ function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   </section></Shell>;
 }
 /** 门厅画：客人站在招牌下面。 */
-const Marquee = ({ tall }: { tall?: boolean }) => <div className="gh-marquee" aria-hidden="true"><b>奥地利大饭店</b><div>{(tall ? [69, 58, 74, 49, 72, 81, 63, 91, 53, 96] : [69, 58, 74, 49, 72]).map(id => <span key={id} data-color={guest(id).color}><Face kind="guest" id={id}/></span>)}</div></div>;
+const Marquee = ({ tall }: { tall?: boolean }) => <div className="gh-marquee" aria-hidden="true"><Scene round={5}/><b>奥地利大饭店</b><div>{(tall ? [69, 58, 74, 49, 72, 81, 63, 91, 53, 96] : [69, 58, 74, 49, 72]).map(id => <span key={id} data-color={guest(id).color}><Face kind="guest" id={id}/></span>)}</div></div>;
 
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: GhSnapshot; me: number; host: boolean; party: boolean; net: GhNet; go: (a: GhAction) => Promise<boolean>; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), n = snap.players.length, set = snap.settings, all = MODULES.every(([k]) => set[k]), none = !MODULES.some(([k]) => set[k]);
@@ -80,28 +83,8 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: GhSnapshot; me:
   </section>;
 }
 
-/** 第 3、5、7 轮后的结算：看完点继续，到点也会自动继续。 */
-function Review({ snap, me, go, busy }: { snap: GhSnapshot; me: number; go: (a: GhAction) => Promise<boolean>; busy: boolean }) {
-  const s = snap.view!, r = s.report!, k = [3, 5, 7].indexOf(r.round), t = tile(s.tiles[k]), ready = me >= 0 && s.players[me].ready, late = snap.players.filter((_, i) => !s.players[i].ready).map(p => p.name);
-  return <section className="gh-review"><h2>第 {r.round} 轮：皇帝来访</h2><p className="gh-tip">先按皇帝格子得分，再退 {r.round} 格。剩 3 格以上有奖，退到 0 格受罚</p>
-    <ul>{r.rows.map((x, i) => <li key={i} style={seatStyle(i)} data-good={x.good || undefined} data-bad={x.bad || undefined}><header><b>{i === me ? "你" : snap.players[i].name}</b><strong>{minus(s.players[i].vp)} 分</strong></header>
-      <p><span><Icon k="emperor"/>{x.before} 格</span><span>得 {x.track} 分</span><span>剩 {Math.max(0, x.before - r.round)} 格</span></p><p>{x.good ? "奖励：" + t.goodText : x.bad ? "惩罚：" + t.badText : "没有奖励，也没有惩罚"}</p>
-      {s.opts.m1 && <p><span><Icon k="dance"/>{["左", "中", "右"][k]}边舞厅 {x.hall > 0 ? "+" : ""}{minus(x.hall)} 分</span>{x.ren > 0 && <span>雷恩 +{x.ren}</span>}</p>}</li>)}</ul>
-    <h3>现在的皇帝轨道</h3><EmperorTrack s={s} names={snap.players.map(p => p.name)}/>
-    <footer>{me >= 0 && <button type="button" className="gh-btn main" data-testid="gh-ready" disabled={busy || ready} onClick={() => void go({ type: "READY" })}>{ready ? `等${late.join("、")}` : r.round === 7 ? "看总结算" : `进入第 ${r.round + 1} 轮`}</button>}{snap.wait?.kind === "review" && <small role="status"><Countdown key={snap.version} seconds={snap.wait.seconds} text={n => `${n} 秒后自动继续`}/></small>}</footer></section>;
-}
-
-function Final({ snap, me, host, party, go, busy }: { snap: GhSnapshot; me: number; host: boolean; party: boolean; go: (a: GhAction) => Promise<boolean>; busy: boolean }) {
-  const s = snap.view!, order = ranking(s), [who, setWho] = useState(order[0]), rank = (i: number) => 1 + order.filter(j => s.players[j].vp > s.players[i].vp).length, p = s.players[who];
-  const parts = Object.entries(p.stats).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
-  return <section className="gh-final"><div className="gh-winner" style={seatStyle(s.winners[0])}><small>最好的大饭店</small><h2>{s.winners.map(i => i === me ? "你" : snap.players[i].name).join("、")}</h2><b>{s.players[s.winners[0]].vp} 分</b></div>
-    <ol>{order.map(i => <li key={i}><button type="button" aria-pressed={who === i} style={seatStyle(i)} onClick={() => { cue("card"); setWho(i); }}><i>{rank(i)}</i><b>{i === me ? "你" : snap.players[i].name}</b><small>{s.players[i].sent.length} 位客人，{s.players[i].staff.length} 名员工{s.opts.m1 ? `，${danced(s, i)} 名舞者` : ""}</small><strong>{minus(s.players[i].vp)}</strong></button></li>)}</ol>
-    <div className="gh-bill"><h3>{who === me ? "你" : snap.players[who].name}的账单</h3><Hotel s={s} who={who} small/><table><tbody>{s.final![who].map((l, i) => <tr key={i}><td>{l.label}</td><td data-neg={l.vp < 0 || undefined}>{minus(l.vp)}</td></tr>)}</tbody></table><p className="gh-tip">局中得分来自：{parts.map(([k, n]) => `${k} ${minus(n)}`).join("，") || "没有"}</p></div>
-    <footer>{host && !party && <button type="button" className="gh-btn main" data-testid="gh-again" disabled={busy} onClick={() => void go({ type: "RESTART" })}>回到准备，再来一局</button>}{!host && !party && <p>等房主开下一局</p>}{party && <p>回到房间开下一局</p>}</footer></section>;
-}
-
 function Room({ code, token }: { code: string; token?: string }) {
-  const net = useGhRoom(code, token), snap = net.snap, party = !!token, [busy, setBusy] = useState(false), lock = useRef(false), [back, setBack] = useState(getNickname() || ""), [menu, setMenu] = useState(false);
+  const net = useGhRoom(code, token), root = useRef<HTMLElement>(null), { snap, banner, behind } = useStaged(net.snap, root), party = !!token, [busy, setBusy] = useState(false), lock = useRef(false), [back, setBack] = useState(getNickname() || ""), [menu, setMenu] = useState(false);
   const me = snap?.players.findIndex(p => p.id === snap.mySeat) ?? -1, host = !!snap?.players[me]?.host, phase = snap?.view?.phase;
   const empty = !!snap && !snap.view && me < 0 && !party && net.online;
   useEffect(() => { const name = getNickname(); if (empty && name && sitNow(code)) void net.claim(name).then(err => { if (err) rejectFeedback(err); }); }, [empty]);
@@ -109,9 +92,9 @@ function Room({ code, token }: { code: string; token?: string }) {
     if (lock.current) return false; lock.current = true; setBusy(true);
     try { const err = await net.act(a); if (err) { cue("bad"); rejectFeedback(err); } return !err; } finally { lock.current = false; setBusy(false); }
   };
-  const wait = busy || !net.online;
+  const wait = busy || !net.online || behind;
   return <TokenRoomLifecycle socket={net.socket} game="gh" code={code} host={!party && host} party={party} tokenKey={seatKey(code)} buttonClass="gh-btn" actionTarget="#gh-room-actions" mySeatId={snap?.mySeat ?? null} players={snap?.players} inGame={!!snap?.view}>
-    <Shell code={code} party={party} stage={phase ?? "lobby"} tools={!party && snap ? <button type="button" className="gh-tool" onClick={() => setMenu(true)}>房间</button> : null}>
+    <Shell code={code} party={party} root={root} banner={banner} stage={phase ?? "lobby"} tools={!party && snap ? <button type="button" className="gh-tool" onClick={() => setMenu(true)}>房间</button> : null}>
       {snap && !net.online && <p className="gh-offline" role="status">网络断了，正在重连<button type="button" onClick={() => void net.retry()}>重试</button></p>}
       {net.error && <p className="gh-error" role="alert">{net.error}{!snap && <a href="/?game=gh">去开新的一桌</a>}</p>}
       {!snap ? !net.error && <p className="gh-loading" role="status">正在进店…</p> : !snap.view ? <Lobby snap={snap} me={me} host={host} party={party} net={net} go={go} busy={wait}/>

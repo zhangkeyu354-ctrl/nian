@@ -4,12 +4,13 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { apply, DEFAULTS, ranking, setup, viewFor, waiting, type Move, type Player, type State } from "../../../packages/grand-hotel/src/engine.ts";
 import { botMove, safeMove } from "../../../packages/grand-hotel/src/bot.ts";
+import { beatMs } from "../../../packages/grand-hotel/src/show.ts";
 import { GH_EVENTS, GH_MAX, type GhAction, type GhSettings, type GhSnapshot } from "../../../packages/grand-hotel/src/protocol.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 
 /** 电脑每一步之间停一下，让真人看清它做了什么。 */
-export const GH_BOT_MS = 950;
+export const GH_BOT_MS = 520;
 /** 断线满这么久、且还有真人在桌上，才由电脑代打；回来就停。 */
 export const GH_OFFLINE_MS = 45_000;
 /** 皇帝结算页没人点继续时，到点自动继续。 */
@@ -158,8 +159,8 @@ export class GhRoom {
   }
   private auto(i: number) { const p = this.file.players[i]; return !!p.bot || this.takeover.has(p.id) || !this.live(p) && this.now() - (this.away.get(p.id) ?? this.now()) >= GH_OFFLINE_MS; }
   /** 定时推进：电脑、断线代打、结算页到点继续。返回画面有没有变。 */
-  tick(delay = GH_BOT_MS) {
-    const s = this.file.state; this.trackAway();
+  tick(think = GH_BOT_MS) {
+    const s = this.file.state, delay = think + (s ? beatMs(s.events) : 0); this.trackAway();
     if (!s || s.phase === "over" || !this.humansHere()) { this.since = { key: "", at: 0 }; return false; }
     const idle = this.now() - this.idleSince(), list = waiting(s);
     if (s.phase === "review") {
@@ -168,7 +169,7 @@ export class GhRoom {
       return true;
     }
     const seat = list.find(i => this.auto(i));
-    if (seat === undefined || idle < (this.file.state!.players[seat].todo.length ? delay * 0.75 : delay)) return false;
+    if (seat === undefined || idle < delay) return false;
     const move = botMove(s, seat) ?? safeMove(s, seat);
     if (!move) return false;
     try { this.play(seat, move); } catch { const other = safeMove(s, seat); if (!other) return false; this.play(seat, other); }

@@ -2,11 +2,12 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { BOARDS } from "../../../../packages/grand-hotel/src/cards.ts";
 import { EMPEROR_VP, REHEARSALS, ROOM_VP } from "../../../../packages/grand-hotel/src/boards.ts";
 import {
-  colorAt, COLOR_NAME, danced, danceSeats, guest, hall, hireCost, ITEM_NAME, ITEMS, missing, objective, staff, tile, total, complete, turnNumbers, type Seat, type State, type Table as Cafe,
+  colorAt, COLOR_NAME, danced, danceSeats, guest, hall, hireCost, ITEM_NAME, ITEMS, missing, objective, staff, tables, tile, total, complete, turnNumbers, type Seat, type State, type Table as Cafe,
 } from "../../../../packages/grand-hotel/src/engine.ts";
 import { fxLine, staffText, WHEN } from "../../../../packages/grand-hotel/src/text.ts";
 import type { GhSnapshot } from "../../../../packages/grand-hotel/src/protocol.ts";
-import { Chips, Face, Icon, ItemToken, orderText, Plaque, SEAT_COLOR } from "./art.tsx";
+import { Chips, Face, Icon, ItemToken, orderText, Plaque, RoomArt, SEAT_COLOR } from "./art.tsx";
+import { Num } from "./num.tsx";
 
 export function Sheet({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -54,8 +55,9 @@ export function CafeTable({ s, who, t, i, plan = [], picked, hot, onClick, onTak
 
 /** 酒店四层二十间。marks 里有的格子可以点，值是格子上的小字。 */
 export function Hotel({ s, who, marks, onCell, small }: { s: State; who: number; marks?: Map<number, string>; onCell?: (cell: number) => void; small?: boolean }) {
-  const p = s.players[who], groups = BOARDS[p.board].groups, at = (c: number) => groups.findIndex(g => g.includes(c));
-  return <div className="gh-hotel" data-small={small || undefined} data-asking={marks?.size ? "" : undefined} data-hotel={who}>
+  const p = s.players[who], home = new Map(p.sent.map(x => [x.cell, x.id])), groups = BOARDS[p.board].groups, at = (c: number) => groups.findIndex(g => g.includes(c));
+  return <div className="gh-hotel" data-small={small || undefined} data-asking={marks?.size ? "" : undefined} data-hotel={who} style={seatStyle(who)}>
+    <svg className="gh-roof" viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 9 5h182l9 13z" fill="#a5533c" stroke="#3a2a1c" strokeWidth="1.2" vectorEffect="non-scaling-stroke"/><path d="M5 11.5h190" stroke="#7d3b29" vectorEffect="non-scaling-stroke"/></svg><i className="gh-flag" aria-hidden="true"/>
     {[3, 2, 1, 0].map(f => <div className="gh-floor" key={f}>
       <span className="gh-floor-no" title={`${f + 1} 楼`}>{f + 1}楼</span>
       {[0, 1, 2, 3, 4].map(x => {
@@ -64,7 +66,7 @@ export function Hotel({ s, who, marks, onCell, small }: { s: State; who: number;
         const full = groups[g].every(k => p.rooms[k] === 2);
         return <button type="button" key={c} className="gh-room" data-cell={c} data-color={color} data-room={r} data-join={join} data-group-full={full || undefined} data-mark={mark !== undefined || undefined} disabled={mark === undefined} onClick={() => onCell?.(c)}
           aria-label={`${f + 1} 楼第 ${x + 1} 间，${COLOR_NAME[color]}色，${["还没准备", "空房", "已住客"][r]}${mark ? "，" + mark : ""}`}>
-          <span className="gh-door" key={r}/>
+          <RoomArt state={r} guestId={home.get(c)}/>
           {mark ? <b>{mark}</b> : !r && ROOM_VP[c] ? <small>{ROOM_VP[c]}分</small> : null}
         </button>;
       })}
@@ -79,6 +81,15 @@ export function StaffCard({ id, disc, note, onClick, off, used, flipped }: { id:
     <span className="gh-staff-main"><strong>{c.name}</strong><i>{WHEN[c.when]}</i><span>{staffText(id)}</span>{(off || note) && <em>{off || note}</em>}</span>
     <span className="gh-cost"><Icon k="coin" size={18}/>{cost !== c.cost && <s>{c.cost}</s>}<b>{cost || "免费"}</b></span>
   </button>;
+}
+
+/** 别人行动时，看着他的酒店：客人、厨房、房间都是活的。 */
+export function Watch({ s, who }: { s: State; who: number }) {
+  const p = s.players[who];
+  return <div className="gh-watch" data-who={who} style={seatStyle(who)}><Hotel s={s} who={who} small/>
+    <div className="gh-watch-side"><div className="gh-minis">{Array.from({ length: tables(p) }, (_, i) => { const t = p.cafe[i]; if (!t) return <span key={i} className="gh-mini none" data-table={i}/>; const g = guest(t.id), left = { ...t.got };
+      return <span key={i} className="gh-mini" data-table={i} data-color={g.color}><Face kind="guest" id={t.id}/><i>{[...g.order].map((k, n) => { const item = k as "S", full = left[item] > 0; if (full) left[item]--; return <ItemToken key={n} k={item} size={13} dim={!full}/>; })}</i></span>; })}</div>
+      <p>{ITEMS.filter(k => k !== "H" || s.opts.m1).map(k => <span key={k} data-res={k}><ItemToken k={k} size={17}/><Num v={p.kitchen[k]} k={who + ":" + k}/></span>)}</p></div></div>;
 }
 
 /** 皇帝轨道 0–13。 */

@@ -40,7 +40,7 @@ async function check(p: Page, where: string) {
     const app = root.getBoundingClientRect(); if (app.bottom > innerHeight + 1) out.push(`底边超出屏幕 ${Math.round(app.bottom - innerHeight)}px`);
     const play = document.querySelector<HTMLElement>(".gh-play"); if (play && play.scrollHeight > play.clientHeight + 2) out.push(`牌桌放不下，多 ${play.scrollHeight - play.clientHeight}px`);
     const panel = document.querySelector<HTMLElement>(".gh-panel"); if (panel && panel.scrollHeight > panel.clientHeight + 2) out.push(`操作台要滚动 ${panel.scrollHeight - panel.clientHeight}px（${panel.querySelector("h2")?.textContent}）`);
-    const home = document.querySelector(".gh-home")?.getBoundingClientRect(); if (home && home.height < (innerHeight < 700 ? 95 : 130)) out.push(`酒店只剩 ${Math.round(home.height)}px`);
+    const home = document.querySelector(".gh-home")?.getBoundingClientRect(); if (home && home.height < (innerHeight < 700 ? 88 : 112)) out.push(`酒店只剩 ${Math.round(home.height)}px`);
     for (const b of document.querySelectorAll<HTMLElement>(".gh-app button")) {
       const r = b.getBoundingClientRect(); if (!r.width) continue; const side = b.closest(".gh-dos,.gh-todos,.gh-opts,.gh-tabs");
       if (!side && (r.left < -1 || r.right > innerWidth + 1)) out.push(`按钮出屏：${b.textContent}`);
@@ -93,7 +93,7 @@ async function drive(pages: [Page, string][], until: () => Promise<boolean>, tag
   }
 }
 const title = (p: Page) => p.evaluate(() => document.querySelector(".gh-panel h2, .gh-open h2, .gh-review h2")?.textContent ?? "");
-const round = async (p: Page, r: number) => (await title(p)).includes(`第 ${r} 轮：`);
+const round = async (p: Page, r: number) => p.evaluate(n => document.querySelector(".gh-review")?.textContent?.includes(`第 ${n} 轮结束`) ?? false, r);
 
 async function normal() {
   const a = await phone("房主"), b = await phone("玩家");
@@ -108,7 +108,7 @@ async function normal() {
   await a.getByTestId("gh-start").click(); await a.locator(".gh-play").waitFor(); await b.locator(".gh-play").waitFor();
   let reloaded = false, table = false; const seen = new Set<number>();
   await drive([[a, "房主"], [b, "玩家"]], async () => await a.locator(".gh-final").count() > 0, "普通房", async () => {
-    for (const r of [3, 5, 7]) if (!seen.has(r) && await round(a, r)) { seen.add(r); await check(a, `第 ${r} 轮结算`); await shot(a, `0${3 + r}-普通房-房主第${r}轮结算`); if (r === 3) await shot(b, "06b-普通房-玩家第3轮结算"); }
+    for (const r of [3, 5, 7]) if (!seen.has(r) && await round(a, r)) { seen.add(r); await a.waitForTimeout(5200); await check(a, `第 ${r} 轮结算`); await shot(a, `0${3 + r}-普通房-房主第${r}轮结算`); if (r === 3) await shot(b, "06b-普通房-玩家第3轮结算"); }
     if (!table && await a.locator('.gh-play[data-phase="turn"]').count()) { table = true; await shot(a, "04-普通房-房主牌桌"); await shot(b, "05-普通房-玩家牌桌"); }
     if (seen.has(3) && !reloaded && await b.locator('.gh-play[data-phase="turn"]').count()) { reloaded = true; await b.reload(); await b.locator(".gh-play, .gh-review").first().waitFor({ timeout: 15000 }); assert.equal(await b.locator(".gh-back").count(), 0, "刷新后应该还在自己座位"); }
   });
