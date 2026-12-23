@@ -38,6 +38,7 @@ const LoveLetter=lazy(()=>import("./ll/LoveLetter.tsx").then(m=>({default:m.Love
 const Cascadia = lazy(() => import("./ca/Cascadia.tsx").then(m => ({ default: m.Cascadia })));
 const PokemonSplendor = lazy(() => import("./pkm/PokemonSplendor.tsx").then(m => ({ default: m.PokemonSplendor })));
 const EkPreview = lazy(() => import("./ek/EkPreview.tsx").then(m => ({ default: m.EkPreview })));
+const RichTown=lazy(()=>import("./rt/RichTown.tsx").then(m=>({default:m.RichTown})));
 const ScoutCircus=lazy(()=>import("./scout/ScoutCircus.tsx").then(m=>({default:m.ScoutCircus})));
 const DrawingImpostor = lazy(() => import("./di/DrawingImpostor.tsx").then(m => ({default:m.DrawingImpostor})));
 const Tucano = lazy(() => import("./tc/Tucano.tsx").then(m => ({default:m.Tucano})));
@@ -150,6 +151,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "ca": return <Suspense fallback={null}><Cascadia {...credentials} /></Suspense>;
     case "pkm": return <Suspense fallback={null}><PokemonSplendor {...credentials} partyHost={partyHost} partyLobby={pkmLobby} /></Suspense>;
     case "ek": return <Suspense fallback={null}><EkPreview {...credentials} /></Suspense>;
+    case "rt": return <Suspense fallback={null}><RichTown {...credentials} /></Suspense>;
     case "scout": return <ScoutCircus {...credentials} />;
     case "di": return <DrawingImpostor {...credentials} />;
     case "avalon": return <ArthurGame mode="avalon" {...credentials} />;
@@ -271,6 +273,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
       <Suspense fallback={null}><EkPreview /></Suspense>
     ) : q.get("game") === "ll" ? (
       <Suspense fallback={null}><LoveLetter /></Suspense>
+    ) : q.get("game") === "rt" ? (
+      <Suspense fallback={null}><RichTown /></Suspense>
     ) : q.get("game") === "scout" ? (
       <Suspense fallback={null}><ScoutCircus /></Suspense>
     ) : q.get("game") === "di" ? (

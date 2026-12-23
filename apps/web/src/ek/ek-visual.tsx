@@ -277,9 +277,18 @@ export function EkDialog({
 export function EkRoster({
   view,
   table = false,
+  targets,
+  picked,
+  hovered,
+  onPick,
 }: {
   view: EkView;
   table?: boolean;
+  /** 正在选目标时，哪些座位可以点 */
+  targets?: number[];
+  picked?: number;
+  hovered?: number;
+  onPick?: (seat: number) => void;
 }) {
   const { seats, info, me, hostId } = view;
   const roster = seats.map((s, i) => ({ ...s, i }));
@@ -299,6 +308,9 @@ export function EkRoster({
         return (
           <li
             key={s.id}
+            data-seat={s.i}
+            data-target={targets?.includes(s.i) || undefined}
+            data-picked={(!!targets && picked === s.i) || hovered === s.i || undefined}
             className={`ek-seat ${current ? "is-current" : ""} ${out ? "is-out" : ""}`}
             aria-current={current || undefined}
           >
@@ -327,6 +339,10 @@ export function EkRoster({
                 {dead ? "待复归" : out ? "已出局" : !s.online ? "暂离" : s.bot ? "人机" : "房主"}
               </small>
             )}
+            {targets?.includes(s.i) && onPick && (
+              <button type="button" className="ek-seat-hit" aria-label={"选" + s.name} onClick={() => onPick(s.i)} />
+            )}
+            {current && !targets && (info?.credits ?? 1) > 1 && <small className="ek-seat-credits">走 {info!.credits} 回合</small>}
             {table && info?.godOwner === s.i && (
               <small className="ek-mark-summary">持异背神猫</small>
             )}
@@ -379,8 +395,8 @@ export function EkRules() {
       <section>
         <h3>轮到你时</h3>
         <ol>
-          <li><b>想出牌就出</b>：点一张牌，再点「打出」。可以连出好几张，也可以一张不出。</li>
-          <li><b>最后摸一张牌</b>：点「摸牌并结束」，这一回合就结束了。</li>
+          <li><b>想出牌就出</b>：点一张牌再点「打出」，或把牌往上拖到桌上；要选人的牌直接拖到那个人头上。可以连出好几张，也可以一张不出。</li>
+          <li><b>最后摸一张牌</b>：点桌上的牌堆，或点「摸牌并结束」，这一回合就结束了。</li>
           <li>不想摸牌？打出「跳过」或「攻击」可以不摸就结束回合。</li>
         </ol>
       </section>

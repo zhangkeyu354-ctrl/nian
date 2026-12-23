@@ -1,0 +1,151 @@
+import {useEffect,useRef,useState,type ReactNode} from "react";
+import {MAPS,RULES,ROUNDS,SHORT} from "../../../../packages/rich-town/src/index.ts";
+import type {RichFull,RichSettings,RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
+import type {Board} from "../../../../packages/rich-town/trial/main.ts";
+import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
+import {getNickname,setNickname,NICKNAME_MAX} from "../nickname.ts";
+import {useRichRoom,type RichFeed} from "./net.ts";
+import "./rt.css";
+
+const END:Record<RichSettings["end"],[string,string]>={round:["比总资产","打满轮数，总资产最多的赢"],goal:["抢先达标",`谁的总资产先到 ${RULES.target.toLocaleString("en-US")} 元谁赢`],knock:["破产出局","没钱付账就出局，剩最后一个赢"]};
+const rounds=(g:RichSettings,n:number,len=g.len)=>len==="short"?SHORT:len==="long"?Math.round((ROUNDS[n]??ROUNDS[4])*1.5):ROUNDS[n]??ROUNDS[4];
+declare const __HALL_COVER_V__:Record<string,string>;
+const WIDE="/assets/hall/rt-wide.webp"+(typeof __HALL_COVER_V__!=="undefined"&&__HALL_COVER_V__["rt-wide"]?"?v="+__HALL_COVER_V__["rt-wide"]:"");
+const COLOR=["#e8503a","#8a55c8","#e39a1e","#2f8fd8","#e56fa0","#3aa35c","#1fa3a0","#9a6a3c"];
+
+function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}){
+ const ref=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const d=ref.current;d?.showModal();return()=>d?.close()},[]);
+ return <dialog ref={ref} className="rt-sheet" aria-label={title} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+  <article><header><h2>{title}</h2><button type="button" onClick={close}>关闭</button></header>{children}</article>
+ </dialog>
+}
+function Rules({close}:{close:()=>void}){
+ return <Sheet title="怎么玩" close={close}>
+  <p><b>目标</b> 轮流掷骰子绕着小镇走，买地、盖楼、收租、炒股。打满轮数后，现金、存款、地产、股票加起来减去欠款，最多的人赢。</p>
+  <p><b>买地盖楼</b> 停在没人的地上可以买。盖楼要自己走到那块地，一次盖一层；同一条街的地越多，租金越高，一次最多收 {RULES.rentCap.toLocaleString("en-US")} 元。</p>
+  <p><b>道具</b> 掷骰子之前可以用道具。开局每人有 {RULES.start.length} 件，其他的用点券在百货买，点券在路上捡，玩小游戏也能挣。</p>
+  <p><b>小游戏</b> 走到比赛格就开赛，名次越靠前点券越多。全员赛大家同时玩，决斗两个人比，其他人猜输赢。</p>
+  <p><b>公司和股票</b> 五家公司都在地图上，股份最多的人当老板，别人停在那里要给公司付钱，赚的钱每月按股份分。</p>
+  <p><b>月中月底</b> {RULES.month} 轮算一个月。月中开乐透、分红，月底发存款利息，有贷款的人没有。</p>
+  <p><b>没钱了</b> 自动先卖股票，再抵押、再卖地。还不够就领救济金接着玩；选了“破产出局”才会出局。</p>
+  <p><b>掉线和发呆</b> 掉线 12 秒后由电脑代走，回来就能接着自己玩。轮到你时太久没动，电脑也会替你走，点一下就能接回来。全桌都不在时牌局停住等你们。</p>
+  <p className="rt-dim">神仙、怪人、每张道具的说明，进游戏后点“更多”里的“玩法说明”都能看到。</p>
+ </Sheet>
+}
+function invite(code:string,party:boolean){
+ const page=new URL(location.href),link=new URL("/",page.origin),p=page.searchParams.get("party");
+ if(party&&p)link.searchParams.set("party",p);else{link.searchParams.set("game","rt");link.searchParams.set("room",code)}
+ return link.href
+}
+function Invite({code,party}:{code:string;party:boolean}){
+ const [note,setNote]=useState(""),link=invite(code,party);
+ return <div className="rt-invite"><span>房号</span><b data-testid="rt-code">{code}</b>
+  <button type="button" onClick={()=>{void (async()=>{try{await navigator.clipboard.writeText(link);setNote("复制好了，发给朋友")}catch{setNote("复制不了，长按下面的地址")}})()}}>复制邀请链接</button>
+  {note&&<small role="status">{note}{note.startsWith("复制不了")&&<><br/><span className="rt-link">{link}</span></>}</small>}
+ </div>
+}
+function Pick<T extends string|number|boolean>({label,value,options,disabled,change}:{label:string;value:T;options:[T,string][];disabled:boolean;change:(v:T)=>void}){
+ return <div className="rt-pick" role="group" aria-label={label}><span>{label}</span><div>{options.map(([v,t])=><button key={String(v)} type="button" aria-pressed={v===value} disabled={disabled&&v!==value} onClick={()=>{if(!disabled&&v!==value)change(v)}}>{t}</button>)}</div></div>
+}
+
+export function RichTown(credentials:{code?:string;token?:string}={}){
+ const feed=useRef<RichFeed|null>(null),room=useRichRoom(credentials,feed),s=room.snapshot;
+ const frame=useRef<HTMLIFrameElement>(null),[board,setBoard]=useState<Board|null>(null),opened=useRef(0);
+ const snap=useRef<RichSnapshot|null>(null);snap.current=s;const api=useRef(room);api.current=room;
+ const [name,changeName]=useState(getNickname()||""),[code,setCode]=useState(""),[rules,setRules]=useState(false),[menu,setMenu]=useState(false),[picked,setPicked]=useState<string|null>(null);
+ const me=s&&s.mySeat!==null?s.players[s.mySeat]:undefined,host=!!me&&me.id===s?.hostId,n=s?.players.length??0;
+ const named=()=>{setNickname(name);return name};
+ // 棋盘在内嵌页里，画面搭好会说一声
+ useEffect(()=>{
+  const ready=()=>{const b=(frame.current?.contentWindow as unknown as {RT?:Board}|null)?.RT;if(b)setBoard(b)};
+  const on=(e:MessageEvent)=>{if(e.origin===location.origin&&e.source===frame.current?.contentWindow&&e.data==="rt-ready")ready()};
+  addEventListener("message",on);ready();return()=>removeEventListener("message",on)
+ },[]);
+ // 刘海屏的安全边距，内嵌页自己量不到
+ useEffect(()=>{
+  const put=()=>{const d=frame.current?.contentDocument?.documentElement;if(!d)return;const p=document.createElement("div");p.style.cssText="position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";document.body.append(p);const c=getComputedStyle(p);
+   d.style.setProperty("--it",c.paddingTop);d.style.setProperty("--ir",c.paddingRight);d.style.setProperty("--ib",c.paddingBottom);d.style.setProperty("--il",c.paddingLeft);p.remove()};
+  put();addEventListener("resize",put);return()=>removeEventListener("resize",put)
+ },[board]);
+ useEffect(()=>{
+  if(!board)return;opened.current=0;
+  feed.current={
+   full(f:RichFull,now){
+    if(opened.current===f.epoch){board.full(f);return}
+    opened.current=f.epoch;
+    board.open({play:(rev,a)=>api.current.play(rev,a),mini:v=>api.current.mini(v),ack:(rev,wake)=>api.current.ack(rev,wake),resync:()=>void api.current.sync(),menu:()=>setMenu(true),again:()=>void api.current.act({type:"REMATCH"}),canAgain:()=>{const x=snap.current;return !!x&&!x.party&&x.mySeat!==null&&x.players[x.mySeat]?.id===x.hostId}},now,f)
+   },
+   step(q){if(opened.current===q.epoch)board.step(q);else void api.current.sync()},table(q){if(opened.current===q.epoch)board.table(q)}
+  };
+  if(snap.current?.playing)void api.current.sync();
+  return()=>{feed.current=null}
+ },[board]);
+ useEffect(()=>{if(board&&s?.playing&&opened.current===s.gameEpoch)board.room(s)},[board,s]);
+ const map=s?.settings.map??0;
+ useEffect(()=>{if(board&&!s?.playing){opened.current=0;board.idle(map)}},[board,s?.playing,map]);
+ const set=(settings:Partial<RichSettings>)=>void room.act({type:"SET",settings});
+ const target=s?.players.find(p=>p.id===picked&&!p.bot&&p.id!==me?.id),busy=room.pending||!room.online,canTeam=n>=4&&n%2===0,g=s?.settings;
+ const waits=!s?"":n<2?"至少两个人，可以加电脑":s.players.some(p=>!p.connected&&!p.bot)?"等大家回来":s.players.some(p=>p.id!==s.hostId&&!p.ready)?"等其他人准备":g?.team&&!canTeam?"两人一队要 4、6 或 8 个人":"";
+ return <div className="rt-app" data-playing={s?.playing?"":undefined}>
+  {/* 内嵌页放在最外层：房间外壳换来换去的时候不能让棋盘重新加载 */}
+  <iframe ref={frame} className="rt-board" src="/rich-town.html?v=1" title="大富翁棋盘" allow="autoplay"/>
+  <TokenRoomLifecycle socket={room.socketRef.current} game="rt" code={s?.code??""} host={host&&!s?.party} party={s?.party} tokenKey={"rt-seat-"+(s?.code??"")} buttonClass="rt-btn" actionTarget="#rt-room-actions" mySeatId={me?.id??null} players={s?.players} inGame={!!s?.playing}>
+  {s?.playing&&!board&&<p className="rt-loading" role="status">正在铺开地图…</p>}
+  {s?.playing&&!room.online&&<p className="rt-off" role="status">连接断了，正在重新连…</p>}
+  {!s?.playing&&<div className="rt-front">
+   <picture className="rt-cover"><img src={WIDE} alt=""/></picture>
+   <main className="rt-panel">
+    <header><h1>大富翁</h1><nav><button type="button" onClick={()=>setRules(true)}>规则</button>{!s?.party&&(me?<button type="button" onClick={()=>setMenu(true)}>房间</button>:<a href="/">大厅</a>)}</nav></header>
+    {room.error&&<p className="rt-error" role="alert">{room.error}<button type="button" aria-label="关闭提示" onClick={()=>room.setError("")}>×</button></p>}
+    {!s?<section className="rt-home">
+      <p>买地、盖楼、收租、坑朋友，路上还有三十多款小游戏。2 到 8 人，人不够可以加电脑。</p>
+      {!!room.notice&&<p className="rt-dim" role="status">{room.notice}</p>}
+      <label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" placeholder="你叫什么" onChange={e=>changeName(e.target.value)}/></label>
+      <button type="button" className="rt-go" disabled={busy||!name.trim()} onClick={()=>void room.create(named())}>开一桌</button>
+      <div className="rt-join"><input value={code} maxLength={4} aria-label="已有房号" placeholder="房号" onChange={e=>setCode(e.target.value.toUpperCase())}/><button type="button" disabled={busy||!name.trim()||code.length!==4} onClick={()=>void room.join(code,named())}>进朋友的桌</button></div>
+     </section>:
+     <section className="rt-lobby" data-testid="rt-lobby">
+      <Invite code={s.code} party={s.party}/>
+      <ul className="rt-seats" aria-label={`已到 ${n} 人，最多 8 人`}>{s.players.map((p,i)=><li key={p.id} style={{"--c":COLOR[i]} as React.CSSProperties} data-off={p.connected||p.bot?undefined:""}>
+        <b>{p.name}</b><small>{p.bot?"电脑":p.id===s.hostId?"房主":!p.connected?"不在线":p.ready?"准备好了":"还没准备"}</small>
+        {host&&p.bot&&<button type="button" aria-label={"移走"+p.name} disabled={busy} onClick={()=>void room.act({type:"REMOVE_BOT",target:p.id})}>×</button>}
+       </li>)}{host&&n<8&&<li className="rt-add"><button type="button" data-testid="rt-add-bot" disabled={busy} onClick={()=>void room.act({type:"ADD_BOT"})}>＋ 加电脑</button></li>}</ul>
+      {g&&!host&&<div className="rt-sum"><b>这一局</b>{[MAPS[g.map]?.name,END[g.end][0]+"，"+END[g.end][1],...(g.end==="round"?[`打 ${rounds(g,n)} 轮`]:[]),g.team?"两人一队":"各打各的",...(g.roles?["有角色技能"]:[])].map(x=><span key={x}>{x}</span>)}</div>}
+      {g&&host&&<div className="rt-set">
+       <Pick label="地图" value={g.map} disabled={busy} options={MAPS.map(m=>[m.id,m.name])} change={v=>set({map:v})}/>
+       <p className="rt-dim">{MAPS[g.map]?.text}</p>
+       <Pick label="怎么算赢" value={g.end} disabled={busy} options={(Object.keys(END) as RichSettings["end"][]).map(k=>[k,END[k][0]])} change={v=>set({end:v})}/>
+       <p className="rt-dim">{END[g.end][1]}</p>
+       {g.end==="round"&&<Pick label="多长" value={g.len} disabled={busy} options={(["short","normal","long"] as const).map(k=>[k,`${{short:"短局",normal:"标准",long:"长局"}[k]} ${rounds(g,n,k)} 轮`])} change={v=>set({len:v})}/>}
+       <Pick label="两人一队" value={g.team} disabled={busy} options={[[false,"不分队"],[true,"分队"]]} change={v=>set({team:v})}/>
+       <Pick label="角色技能" value={g.roles} disabled={busy} options={[[false,"不要"],[true,"要"]]} change={v=>set({roles:v})}/>
+      </div>}
+      <footer>{!me?<><label>昵称<input value={name} maxLength={NICKNAME_MAX} onChange={e=>changeName(e.target.value)}/></label><button type="button" className="rt-go" disabled={busy||s.party||!name.trim()||n>=8} onClick={()=>void room.claim(named())}>坐下</button></>
+       :host?<><small role="status">{waits||"人齐了，随时可以开始"}</small><button type="button" className="rt-go" data-testid="rt-start" disabled={busy||!!waits} onClick={()=>void room.act({type:"START"})}>开始</button></>
+       :<><small role="status">{me.ready?"等房主开始":"看好设置就点准备"}</small><button type="button" className={me.ready?"":"rt-go"} data-testid="rt-ready" disabled={busy} onClick={()=>void room.act({type:"READY_LOBBY"})}>{me.ready?"取消准备":"准备"}</button></>}
+       <small className="rt-turn">开始后画面是横着的，手机横过来玩</small>
+      </footer>
+     </section>}
+   </main>
+  </div>}
+  {s?.playing&&!me&&!s.party&&<form className="rt-back" onSubmit={e=>{e.preventDefault();void room.claim(named())}}><input value={name} maxLength={NICKNAME_MAX} aria-label="接回座位的昵称" onChange={e=>changeName(e.target.value)}/><button disabled={busy||!name.trim()}>接回座位</button><a href="/">大厅</a></form>}
+  {menu&&s&&<Sheet title="房间" close={()=>{setMenu(false);setPicked(null)}}>
+   <Invite code={s.code} party={s.party}/>
+   {room.error&&<p className="rt-error" role="alert">{room.error}</p>}
+   <ul className="rt-seats">{s.players.map((p,i)=><li key={p.id} style={{"--c":COLOR[i]} as React.CSSProperties} data-off={p.connected||p.bot?undefined:""}><b>{p.name}</b><small>{p.bot?"电脑":!p.connected?"不在线":p.away?"电脑代走":p.id===s.hostId?"房主":"在线"}</small></li>)}</ul>
+   {host&&!s.party&&s.players.some(p=>!p.bot&&p.id!==me?.id)&&<div className="rt-admin"><span>管理</span>{s.players.filter(p=>!p.bot&&p.id!==me?.id).map(p=><button key={p.id} type="button" aria-pressed={p.id===picked} onClick={()=>setPicked(p.id===picked?null:p.id)}>{p.name}</button>)}
+    {target&&<div><button type="button" disabled={busy||!target.connected} onClick={()=>{void room.act({type:"TRANSFER",target:target.id}).then(ok=>{if(ok)setPicked(null)})}}>把房主给{target.name}</button>
+     <button type="button" className="rt-red" disabled={busy||s.playing&&!s.over} onClick={()=>{if(confirm(`移出「${target.name}」？`))void room.act({type:"REMOVE",target:target.id}).then(ok=>{if(ok)setPicked(null)})}}>移出{target.name}</button>{s.playing&&!s.over&&<small>这一局打完才能移出玩家</small>}</div>}
+   </div>}
+   <div className="rt-row"><button type="button" onClick={()=>{setMenu(false);setRules(true)}}>规则</button>
+    {!s.party&&<a className="rt-btn" href="/">回大厅，座位留着</a>}
+    {me&&!s.playing&&!s.party&&<button type="button" className="rt-red" disabled={busy} onClick={()=>{if(confirm("让出座位离开这桌？"))void room.act({type:"LEAVE"}).then(ok=>{if(ok)setMenu(false)})}}>让出座位</button>}
+    {host&&s.over&&!s.party&&<button type="button" className="rt-go" disabled={busy} onClick={()=>void room.act({type:"REMATCH"}).then(ok=>{if(ok)setMenu(false)})}>再来一局</button>}
+   </div>
+   <div id="rt-room-actions"/>
+  </Sheet>}
+  {rules&&<Rules close={()=>setRules(false)}/>}
+  </TokenRoomLifecycle>
+ </div>
+}
