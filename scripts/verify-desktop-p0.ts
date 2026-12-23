@@ -119,7 +119,7 @@ async function verifyFlip7(browser: Browser) {
     await pageG.waitForTimeout(800);
 
     // 确认选人目标按钮出现（共 10 个）
-    const targets = pageH.locator(".fl-targets .fl-target");
+    const targets = pageH.locator(".fl-target");
     const count = await targets.count();
     const targetBtn = targets.nth(scenario.targetIdx);
     const targetText = count > scenario.targetIdx ? ((await targetBtn.innerText().catch(() => "")) || "").replace(/\s+/g, " ").trim() : "";
@@ -135,7 +135,7 @@ async function verifyFlip7(browser: Browser) {
       clicked = true;
       await pageH.waitForTimeout(900);
       // 验证：目标选择面板消失，说明服务端收到选择并继续推进
-      const afterCount = await pageH.locator(".fl-targets .fl-target").count();
+      const afterCount = await pageH.locator(".fl-target").count();
       const guestBody = await pageG.locator("body").innerText().catch(() => "");
       effectApplied = afterCount === 0 || (scenario.card === "freeze" && /冻结/.test(guestBody));
     }
@@ -184,7 +184,7 @@ async function verifyFlip7(browser: Browser) {
           const game = document.querySelector(".fl-game") as HTMLElement | null;
           const act = document.querySelector(".fl-actbar") as HTMLElement | null;
           const me = document.querySelector(".fl-me") as HTMLElement | null;
-          const targets = document.querySelectorAll(".fl-targets .fl-target").length;
+          const targets = document.querySelectorAll(".fl-target").length;
           const gcs = game ? getComputedStyle(game) : null;
           const acs = act ? getComputedStyle(act) : null;
           const mr = me?.getBoundingClientRect();
@@ -204,8 +204,8 @@ async function verifyFlip7(browser: Browser) {
         await pageH.screenshot({ path: resolve(lShot) });
         // 手机横屏（h < 500，如 859x390 / 860x390 / 932x430）保持原手机 sticky 行为，targets 在屏内且可滚；不因 860px 宽屏媒体查询跳变
         const isMobileLandscape = lh < 500;
-        const targetsInView = await pageH.locator(".fl-targets .fl-target").first().isVisible().catch(() => false);
-        const targetBox = await pageH.locator(".fl-targets .fl-target").first().boundingBox().catch(() => null);
+        const targetsInView = await pageH.locator(".fl-target").first().isVisible().catch(() => false);
+        const targetBox = await pageH.locator(".fl-target").first().boundingBox().catch(() => null);
         const firstTargetVisible = Boolean(targetsInView && targetBox && targetBox.y < lh);
         const passed = isMobileLandscape
           ? metrics.hOverflow <= 2 && metrics.targets === 10 && firstTargetVisible && metrics.actPos === "sticky"
@@ -285,7 +285,7 @@ async function verifyFlip7(browser: Browser) {
             const sz = kind === "freeze" ? { w: 960, h: 560 } : { w: 1024, h: 600 };
             await p.setViewportSize({ width: sz.w, height: sz.h });
             await p.waitForTimeout(250);
-            const targets = p.locator(".fl-targets .fl-target");
+            const targets = p.locator(".fl-target");
             const count = await targets.count();
             const pickIdx = Math.min(count - 1, Math.max(6, count - 1));
             const targetBtn = targets.nth(pickIdx);
@@ -299,7 +299,7 @@ async function verifyFlip7(browser: Browser) {
               await targetBtn.click({ timeout: 5000 });
               clicked = true;
               await p.waitForTimeout(800);
-              effectApplied = (await p.locator(".fl-targets .fl-target").count()) === 0;
+              effectApplied = (await p.locator(".fl-target").count()) === 0;
             }
             await p.screenshot({ path: resolve(`docs/desktop-pass/evidence/p0-fl-party-${kind}-${sz.w}x${sz.h}-after.png`) });
             results.push({
@@ -318,7 +318,7 @@ async function verifyFlip7(browser: Browser) {
             if (kind === "freeze") freezeDone = true;
             else flip3Done = true;
           } else if (isFreeze || isFlip3 || isSecond) {
-            const t0 = p.locator(".fl-targets .fl-target").first();
+            const t0 = p.locator(".fl-target").first();
             if (await t0.isVisible().catch(() => false)) await t0.click().catch(() => {});
           } else {
             const nextBtn = p.getByRole("button", { name: /^(下一轮|再来一场|看最终排名 ›|开始|准备)$/ }).first();
