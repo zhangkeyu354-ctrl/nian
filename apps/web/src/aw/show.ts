@@ -2,6 +2,7 @@
 import { type WhoEvent, type WhoOptions, type WhoView } from "../../../../packages/abraca/src/who.ts";
 import type { RoomSnapshot } from "../../../../packages/abraca/src/protocol.ts";
 import { haptic } from "../feel/index.ts";
+import { spikes } from "../ab/art.tsx";
 import { Rig, type Box } from "../ab/rig.ts";
 import { cue } from "../ab/sfx.ts";
 import { HUE } from "./art.tsx";
@@ -10,7 +11,10 @@ import { ROLE } from "./text.ts";
 type Snap = RoomSnapshot<WhoView, WhoOptions>;
 type Hurt = [number, number][];
 type Set = (f: (v: WhoView) => void) => void;
-const SMOKE = ["#8b8494", "#b4adb8", "#cfc3ea"], WAX = ["#f5a52e", "#fbf0d6"], GEM = ["#3fa3cf", "#9adcf0", "#d6f3fb"], STARS = ["#f0c04c", "#fff3cf", "#cfc3ea"];
+const SMOKE = ["#1d2149", "#fff0d2", "#6d4db3"], WAX = ["#f9bd31", "#fff0d2"], GEM = ["#e5432f", "#f48da0", "#fff0d2"], STARS = ["#f9bd31", "#fff0d2", "#e5432f"];
+const BOOM = `<svg viewBox="-100 -100 200 200"><polygon points="${spikes(13, 86, .7, .3)}" fill="#f9bd31"/><polygon points="${spikes(13, 62, .72, .16)}" fill="#fff0d2"/></svg>`;
+/** 三条脸从上到下的分界，和封面切在同一处 */
+const CUT = [0, 41, 71, 100];
 
 export class WhoShow extends Rig<Snap> {
   private seat(i: number) { return this.q(`[data-seat="${i}"]`); }
@@ -21,6 +25,14 @@ export class WhoShow extends Rig<Snap> {
     const box = document.createElement("div"), back = document.createElement("div"); box.className = "aw-flip"; box.style.setProperty("--w", w + "px"); back.className = "aw-flip-back"; const b = this.copy(".aw-deck .aw-card"); if (b) back.append(b); box.append(back);
     if (n) { const c = HUE[n]!, f = document.createElement("div"); f.className = "aw-flip-front"; f.innerHTML = `<span class="aw-card" style="--c:${c[0]};--d:${c[1]};--l:${c[2]}"><span class="aw-card-in">${this.art(n)}<b>${n}</b><strong>${ROLE[n]!.name}</strong></span></span>`; box.append(f); } return box;
   }
+  /** 翻过来先是三条乱拼的脸，一条一条停住，停完才知道自己是谁 */
+  private async spin(prop: HTMLElement, n: number) {
+    const card = prop.querySelector(".aw-flip-front .aw-card-in"); if (!card) return; const box = document.createElement("div"); box.className = "aw-slices"; const other = [1, 2, 3, 4, 5, 6].filter(x => x !== n);
+    for (let k = 0; k < 3; k++) { const top = CUT[k]!, h = CUT[k + 1]! - top, list = [other[k], other[(k + 2) % 5], other[(k + 3) % 5], other[(k + 1) % 5], n] as number[]; box.insertAdjacentHTML("beforeend", `<div style="top:${top}%;height:${h + .4}%"><div>${list.map(x => `<span style="--c:${HUE[x]![0]}">${this.art(x).replace("<svg ", `<svg data-top="${top}" `)}</span>`).join("")}</div></div>`); }
+    box.querySelectorAll<SVGElement>("svg").forEach(s => { s.style.top = `calc(var(--w) * ${-1.2 * Number(s.dataset.top) / 100})`; }); card.append(box); await this.turn(prop); cue("drum");
+    await Promise.all([...box.children].map((row, k) => this.play(row.firstElementChild, [{ transform: "translateX(0)" }, { transform: "translateX(-400%)" }], 420 + k * 190, { easing: "cubic-bezier(.2,.7,.3,1)" }).then(() => cue("tap")))); box.remove();
+  }
+  private boom(at: Box, w: number, under: HTMLElement, seat: number) { const b = this.put(BOOM, "ab-boom", at, w); this.layer?.insertBefore(b, under); const s = this.seat(seat); if (s) s.dataset.soot = ""; void this.play(b, [{ transform: "translate(-50%,-50%) scale(.15) rotate(-30deg)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1.12) rotate(4deg)", opacity: 1, offset: .22 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: .72 }, { transform: "translate(-50%,-50%) scale(1.25)", opacity: 0 }], 950); }
   private turn(prop: HTMLElement) { cue("flip"); return this.play(prop.firstElementChild, [{ transform: "rotateY(0) scale(1)" }, { transform: "rotateY(90deg) scale(1.14)", offset: .5 }, { transform: "rotateY(180deg) scale(1)" }], 460, { easing: "ease-in-out" }); }
   /** 把某人的牌拿到桌上：别人的本来就看得见，自己的是牌背 */
   private async bring(i: number, n: number, to: Box, w: number, open: boolean) {
@@ -38,8 +50,8 @@ export class WhoShow extends Rig<Snap> {
     }
     if (b.phase !== "play") await this.wait(500); this.clear();
   };
-  private get swords() { return `<svg viewBox="0 0 60 60"><g stroke-linecap="round"><path d="M12 12l34 34M48 12L14 46" stroke="#5b6f86" stroke-width="8"/><path d="M12 12l34 34M48 12L14 46" stroke="#e6edf3" stroke-width="4"/><path d="M38 50l12-12M22 50L10 38" stroke="#f0c04c" stroke-width="6"/></g></svg>`; }
-  private clear() { this.dim(false); this.layer?.replaceChildren(); this.root()?.querySelectorAll<HTMLElement>(".aw-hold .aw-card").forEach(c => { c.style.visibility = ""; }); }
+  private get swords() { return `<svg viewBox="0 0 60 60"><g stroke-linecap="round"><path d="M12 12l34 34M48 12L14 46" stroke="#1d2149" stroke-width="10"/><path d="M12 12l34 34M48 12L14 46" stroke="#fff0d2" stroke-width="5"/><path d="M38 50l12-12M22 50L10 38" stroke="#e5432f" stroke-width="6"/></g></svg>`; }
+  private clear() { this.dim(false); this.layer?.replaceChildren(); this.root()?.querySelectorAll<HTMLElement>(".aw-hold .aw-card").forEach(c => { c.style.visibility = ""; }); this.root()?.querySelectorAll<HTMLElement>("[data-soot]").forEach(x => { delete x.dataset.soot; }); }
   private hurt(list: Hurt, mine: number, set: Set, more?: (v: WhoView) => void) {
     set(v => { for (const [i, d] of list) v.seats[i]!.hp -= d; more?.(v); }); if (list.length) cue("hurt");
     for (const [i, d] of list) { const b = this.at(i, ".ab-hearts"); this.float(b, "−" + d, "bad"); this.shake(this.seat(i), 6); if (b) this.bits?.burst("puff", b.x, b.y - 8, { count: 3 + d * 2, colors: SMOKE, speed: 70, size: 8, life: 620, width: b.w * .7 }); if (i === mine) haptic("error"); }
@@ -54,7 +66,7 @@ export class WhoShow extends Rig<Snap> {
     await this.fly(p, from, spot, { ms: 420, arc: 30, k1: .3, fade: true }); p.remove(); if (n === 6) { cue("deal"); this.shake(this.q(".aw-deck"), 5); }
   }
   private async fallen(out: number[], cards: WhoView, set: Set) {
-    for (const i of out) { const s = this.seat(i), b = this.at(i, ".ab-wizard"); if (!s || !b) continue; cue("out"); s.dataset.fall = ""; this.bits?.burst("puff", b.x, b.y, { count: 9, colors: SMOKE, speed: 110, size: 13, life: 800 }); this.float(this.box(s), "倒下了", "bad", true); await this.wait(out.length > 2 ? 330 : 600); }
+    for (const i of out) { const s = this.seat(i), b = this.at(i, ".ab-wizard"); if (!s || !b) continue; cue("out"); s.dataset.fall = ""; this.bits?.burst("puff", b.x, b.y, { count: 6, colors: SMOKE, speed: 130, size: 9, life: 700 }); this.float(this.box(s), "倒下了", "bad", true); await this.wait(out.length > 2 ? 330 : 600); }
     if (out.length) set(v => { for (const i of out) { v.seats[i]!.card = null; } });
   }
   private spot() { const m = this.box(".ab-stage"); if (!m) return null; const w = Math.min(104, Math.max(74, m.h * .74)); return { x: m.x, y: m.y, w, h: w * 1.2 } as Box; }
@@ -62,11 +74,11 @@ export class WhoShow extends Rig<Snap> {
   private guess = async (e: Extract<WhoEvent, { t: "guess" }>, a: WhoView, mine: number, name: (i: number) => string, set: Set) => {
     const c = this.spot(); if (!c) return; this.dim(true); cue("chant"); if (e.seat === mine) haptic("tap"); this.pop(this.seat(e.seat)?.querySelector(".ab-wizard") ?? null, 1.2);
     // 1 喊出自己是谁，牌放到中间
-    const root = this.root()!, bub = this.put("", "aw-claim", { x: Math.min(c.x + c.w * .5 + 78, root.clientWidth - 74), y: c.y - c.h * .18 }); bub.style.setProperty("--c", HUE[e.n]![0]); bub.innerHTML = `<small>${name(e.seat).replace(/[<&]/g, "")}说</small><b>我是${ROLE[e.n]!.name}！</b>`; void this.play(bub, [{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-50%)", opacity: 1 }], 300);
-    const p = await this.bring(e.seat, e.card, c, c.w, e.seat !== mine); cue("drum"); await this.play(p, [0, 1, -1, 1.6, -1.6, 2, 0].map(k => ({ transform: `translate(-50%,-50%) rotate(${k * 2}deg) scale(${1 + Math.abs(k) * .025})` })), 460, { easing: "linear" });
-    if (e.seat === mine) await this.turn(p);
+    const root = this.root()!, bub = this.put("", "aw-claim", { x: Math.min(c.x + c.w * .5 + 78, root.clientWidth - 86), y: c.y - c.h * .18 }); bub.innerHTML = `<small>${name(e.seat).replace(/[<&]/g, "")}说</small><b>我是${ROLE[e.n]!.name}！</b>`; void this.play(bub, [{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-50%)", opacity: 1 }], 300);
+    const p = await this.bring(e.seat, e.card, c, c.w, e.seat !== mine); if (e.seat === mine) await this.spin(p, e.card);
+    else { cue("drum"); await this.play(p, [0, 1, -1, 1.6, -1.6, 2, 0].map(k => ({ transform: `translate(-50%,-50%) rotate(${k * 2}deg) scale(${1 + Math.abs(k) * .025})` })), 460, { easing: "linear" }); }
     if (!e.ok) {
-      cue("miss"); haptic("error"); this.shake(p, 9, 380); this.bits?.burst("puff", c.x, c.y, { count: 14, colors: SMOKE, speed: 150, size: 16, life: 800 }); this.float({ ...c, y: c.y + c.h * .34 }, `出包啦，是${ROLE[e.card]!.name}`, "bad", true); await this.wait(750);
+      cue("miss"); haptic("error"); this.boom(c, c.w * 3.1, p, e.seat); this.shake(p, 9, 380); this.bits?.burst("chip", c.x, c.y, { count: 26, colors: ["#1d2149", "#e5432f", "#fff0d2"], speed: 520, size: 12, life: 800 }); this.float({ ...c, y: c.y + c.h * .34 }, `出包啦，是${ROLE[e.card]!.name}`, "bad", true); await this.wait(750);
       this.hurt(e.hurt, mine, set, v => { v.seats[e.seat]!.card = null; if (e.card !== 6) v.shown.push(e.card); }); await this.wait(420); await this.fallen(e.out, a, set); await this.away(p, e.card, c); this.clear(); return;
     }
     cue("hit"); haptic(e.seat === mine ? "success" : "tap"); this.bits?.burst("star", c.x, c.y, { count: 18, colors: STARS, speed: 300, size: 8, life: 640 }); this.pop(p.firstElementChild?.lastElementChild ?? null, 1.15); this.float({ ...c, y: c.y + c.h * .36 }, "猜中了！", "gold", true); await this.wait(420);
@@ -79,14 +91,14 @@ export class WhoShow extends Rig<Snap> {
       if (e.peek) { await this.turn(p); this.float({ ...to, y: to.y - c.h * .62 }, "只有你看得到", "plain"); await this.wait(1100); await this.play(p.firstElementChild, [{ transform: "rotateY(180deg)" }, { transform: "rotateY(0)" }], 300); } else { await this.fly(p, to, { ...face, y: face.y + 10 }, { ms: 380, k1: .5 }); this.float(face, "偷看了一张", "plain"); await this.wait(650); }
       const cur = this.box(p) ?? to; p.style.transform = "translate(-50%,-50%)"; await this.fly(p, cur, deck, { ms: 380, k0: cur.w / c.w, k1: deck.w / c.w }); p.remove();
     } else if (e.n === 2 || e.n === 5) {
-      cue(e.n === 2 ? "potion" : "ghost"); if (e.n === 5) d?.burst("chip", c.x, c.y, { count: 22, colors: ["#2c2940", "#6b1a29"], speed: 280, size: 11, gravity: -60, life: 700 }); else d?.burst("bubble", c.x, c.y - 30, { count: 14, colors: ["#fff3d3", "#d9843b"], speed: 120, size: 9 }); await this.gems(e.seat, e.gem, c, set);
+      cue(e.n === 2 ? "potion" : "ghost"); if (e.n === 5) d?.burst("chip", c.x, c.y, { count: 22, colors: ["#1d2149", "#e5432f"], speed: 280, size: 11, gravity: -60, life: 700 }); else d?.burst("bubble", c.x, c.y - 30, { count: 14, colors: ["#fff0d2", "#f2762a"], speed: 120, size: 9 }); await this.gems(e.seat, e.gem, c, set);
     } else if (e.n === 3) {
       cue("heal"); const b = this.at(e.seat, ".ab-hearts"); if (b && e.heal) { d?.burst("flame", b.x, b.y - 6, { count: 9, colors: WAX, speed: 60, size: 8, width: b.w }); this.float(b, "+1", "good"); } set(v => { v.seats[e.seat]!.hp += e.heal; }); await this.wait(260); cue("turn");
-      await Promise.all(targets.map(async (i, k) => { await this.wait(k * 70); const t = this.at(i, ".ab-hearts"); if (!t) return; const bell = this.put(`<svg viewBox="0 0 60 40"><path d="M4 32h52l-4 6H8z" fill="#c9a24a"/><path d="M10 32c0-28 40-28 40 0z" fill="#fbf0d6"/><circle cx="30" cy="9" r="4" fill="#c9a24a"/></svg>`, "", c, 50); await this.fly(bell, c, t, { ms: 400, arc: 30 }); bell.remove(); })); this.hurt(e.hurt, mine, set); await this.wait(450);
+      await Promise.all(targets.map(async (i, k) => { await this.wait(k * 70); const t = this.at(i, ".ab-hearts"); if (!t) return; const bell = this.put(`<svg viewBox="0 0 60 40"><path d="M4 32h52l-4 6H8z" fill="#1d2149"/><path d="M10 32c0-28 40-28 40 0z" fill="#f9bd31"/><circle cx="30" cy="9" r="4" fill="#1d2149"/></svg>`, "", c, 50); await this.fly(bell, c, t, { ms: 400, arc: 30 }); bell.remove(); })); this.hurt(e.hurt, mine, set); await this.wait(450);
     } else if (e.n === 4) {
-      cue("clash"); this.shake(this.q(".ab-table"), 7, 420); await Promise.all(targets.map(async (i, k) => { await this.wait(k * 80); const t = this.box(this.seat(i)); if (!t) return; const s = this.put(`<svg viewBox="0 0 120 40"><path d="M2 34C40 8 80 2 118 6 84 12 44 22 2 34z" fill="#fff"/></svg>`, "", t, t.w * 1.05); await this.play(s, [{ transform: "translate(-50%,-50%) translate(40%,-40%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: .5 }, { transform: "translate(-50%,-50%) translate(-20%,20%) scale(1)", opacity: 0 }], 340); s.remove(); })); this.hurt(e.hurt, mine, set); await this.wait(450);
+      cue("clash"); this.shake(this.q(".ab-table"), 7, 420); await Promise.all(targets.map(async (i, k) => { await this.wait(k * 80); const t = this.box(this.seat(i)); if (!t) return; const s = this.put(`<svg viewBox="0 0 120 40"><path d="M2 34C40 8 80 2 118 6 84 12 44 22 2 34z" fill="#fff0d2"/></svg>`, "", t, t.w * 1.05); await this.play(s, [{ transform: "translate(-50%,-50%) translate(40%,-40%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: .5 }, { transform: "translate(-50%,-50%) translate(-20%,20%) scale(1)", opacity: 0 }], 340); s.remove(); })); this.hurt(e.hurt, mine, set); await this.wait(450);
     } else {
-      cue("ghost"); cue("dragon"); const big = this.put(this.art(6), "", c, 190); void this.play(big, [{ transform: "translate(-50%,-50%) scale(.3)", opacity: .4 }, { transform: "translate(-50%,-60%) scale(1.5)", opacity: 1, offset: .4 }, { transform: "translate(-50%,-75%) scale(1.9)", opacity: 0 }], 1100); this.shake(this.q(".ab-table"), 8, 900); await this.wait(420); for (const i of targets) { const t = this.at(i, ".ab-wizard"); if (t) d?.burst("puff", t.x, t.y, { count: 10, colors: ["#fbf0d6", "#cfc3ea", "#7a68a6"], speed: 130, size: 14 }); } this.hurt(e.hurt, mine, set); await this.wait(550);
+      cue("ghost"); cue("dragon"); const big = this.put(this.art(6), "", c, 190); void this.play(big, [{ transform: "translate(-50%,-50%) scale(.3)", opacity: .4 }, { transform: "translate(-50%,-60%) scale(1.5)", opacity: 1, offset: .4 }, { transform: "translate(-50%,-75%) scale(1.9)", opacity: 0 }], 1100); this.shake(this.q(".ab-table"), 8, 900); await this.wait(420); for (const i of targets) { const t = this.at(i, ".ab-wizard"); if (t) d?.burst("puff", t.x, t.y, { count: 6, colors: ["#fff0d2", "#c3b1ea", "#6d4db3"], speed: 140, size: 9 }); } this.hurt(e.hurt, mine, set); await this.wait(550);
     }
   };
   private duel = async (e: Extract<WhoEvent, { t: "duel" }>, a: WhoView, mine: number, name: (i: number) => string, set: Set) => {

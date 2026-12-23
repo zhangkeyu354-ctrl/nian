@@ -2,7 +2,7 @@
 import { targets, type WhatEvent, type WhatView } from "../../../../packages/abraca/src/what.ts";
 import type { RoomSnapshot } from "../../../../packages/abraca/src/protocol.ts";
 import { haptic } from "../feel/index.ts";
-import { DIE, TINT } from "./art.tsx";
+import { DIE, spikes, TINT } from "./art.tsx";
 import { SPELL } from "./text.ts";
 import { Rig, type Box } from "./rig.ts";
 import { cue, type Cue } from "./sfx.ts";
@@ -10,8 +10,10 @@ import { cue, type Cue } from "./sfx.ts";
 type Snap = RoomSnapshot<WhatView, { easy: boolean; last: boolean }>;
 type Cast = Extract<WhatEvent, { t: "cast" }>;
 const VOICE: Record<number, Cue> = { 1: "dragon", 2: "ghost", 3: "dream", 4: "owl", 5: "bolt", 6: "snow", 7: "fire", 8: "potion" };
-const FIRE = ["#e0702a", "#ffcf3f", "#b93b2b"], ICE = ["#ffffff", "#dff3f7", "#8cc7dc"], SMOKE = ["#8b8494", "#b4adb8", "#6b6477"], STARS = ["#e2a52e", "#fff3cf", "#b93b2b"], LOVE = ["#d8453a", "#ff8f77"];
-const dieHtml = (n: number) => `<svg viewBox="0 0 100 100">${DIE[n]!.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="#b93b2b"/>`).join("")}</svg>`;
+const FIRE = ["#e5432f", "#f9bd31", "#f2762a"], ICE = ["#ffffff", "#9dd5df", "#3a57b7"], SMOKE = ["#1d2149", "#434a86", "#fff0d2"], STARS = ["#f9bd31", "#fff0d2", "#e5432f"], LOVE = ["#e5432f", "#f48da0"];
+/** 念错了炸开的那一下，和封面同一个形状 */
+const BOOM = `<svg viewBox="-100 -100 200 200"><polygon points="${spikes(13, 86, .7, .3)}" fill="#f9bd31"/><polygon points="${spikes(13, 62, .72, .16)}" fill="#fff0d2"/></svg>`;
+const dieHtml = (n: number) => `<svg viewBox="0 0 100 100">${DIE[n]!.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="#e5432f"/>`).join("")}</svg>`;
 
 export class WhatShow extends Rig<Snap> {
   private art(n: number) { return this.copy(`[data-spell="${n}"] .ab-spell-art`)?.outerHTML ?? ""; }
@@ -42,7 +44,7 @@ export class WhatShow extends Rig<Snap> {
     await this.play(plate, [0, 1, -1, 1.6, -1.6, 2, 0].map(k => ({ transform: `translate(-50%,-50%) rotate(${k * 2}deg) scale(${1 + Math.abs(k) * .025})` })), 460, { easing: "linear" });
     const roll = async () => { if (e.roll) await this.roll(spot, e.roll); };
     if (!e.ok) {
-      cue("miss"); haptic("error"); plate.dataset.miss = ""; this.shake(rack, 8, 360); this.bits?.burst("puff", spot.x, spot.y, { count: 14, colors: SMOKE, speed: 150, size: 17, life: 800 });
+      cue("miss"); haptic("error"); plate.dataset.miss = ""; this.boom(spot, size * 2.5, plate); this.soot(e.seat); this.shake(this.q(".ab-table"), 8, 380); this.bits?.burst("chip", spot.x, spot.y, { count: 26, colors: ["#1d2149", "#e5432f", "#fff0d2"], speed: 520, size: 12, life: 800 });
       this.float({ ...spot, y: spot.y - 6 }, "出包啦！", "bad", true);
       void this.play(plate, [{ transform: "translate(-50%,-50%)", opacity: 1 }, { transform: "translate(-50%,-50%) rotate(-10deg) scale(1.06)", opacity: 1, offset: .2 }, { transform: "translate(-50%,40%) rotate(24deg) scale(.6)", opacity: 0 }], 820, { easing: "ease-in" });
       await this.wait(560); await roll(); this.hurt(e, set, v => { for (const s of v.seats[e.seat]!.stones) if (!e.foul && !s.not.includes(e.n)) s.not.push(e.n); }); await this.wait(620); await this.fallen(e); this.clear(); return;
@@ -65,14 +67,17 @@ export class WhatShow extends Rig<Snap> {
     if (e.n === 4 && !e.owl) this.float(spot, "秘密石拿完了", "plain"); if ((e.n === 3 || e.n === 8) && !e.heal) this.float(this.life(e.seat), "已经满血", "plain");
     await this.wait(e.hurt.length || e.heal ? 560 : 300); await this.fallen(e); this.clear();
   };
-  private clear() { this.dim(false); this.layer?.replaceChildren(); }
+  private clear() { this.dim(false); this.layer?.replaceChildren(); this.root()?.querySelectorAll<HTMLElement>("[data-soot]").forEach(x => { delete x.dataset.soot; }); }
+  private boom(at: Box, w: number, under: HTMLElement) { const b = this.put(BOOM, "ab-boom", at, w); this.layer?.insertBefore(b, under); void this.play(b, [{ transform: "translate(-50%,-50%) scale(.15) rotate(-30deg)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1.12) rotate(4deg)", opacity: 1, offset: .22 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: .72 }, { transform: "translate(-50%,-50%) scale(1.25)", opacity: 0 }], 900); }
+  /** 炸完脸上一层灰，演完再擦掉 */
+  private soot(i: number) { const s = this.seat(i); if (s) s.dataset.soot = ""; }
   private hurt(e: Cast, set: (f: (v: WhatView) => void) => void, more: (v: WhatView) => void) {
     set(v => { for (const [i, d] of e.hurt) v.seats[i]!.hp -= d; v.seats[e.seat]!.hp += e.heal; more(v); });
     if (e.hurt.length) cue("hurt"); if (e.heal) cue("heal");
     for (const [i, d] of e.hurt) { const b = this.life(i); this.float(b, "−" + d, "bad"); this.shake(this.seat(i), 6); if (b) this.bits?.burst("chip", b.x, b.y, { count: 5 + d * 3, colors: LOVE, speed: 170, size: 6, life: 560 }); if (i === e.seat || this.seat(i)?.dataset.me !== undefined) haptic("error"); }
     if (e.heal) { const b = this.life(e.seat); this.float(b, "+" + e.heal, "good"); if (b) this.bits?.burst("heart", b.x, b.y, { count: 5 + e.heal * 2, colors: LOVE, speed: 90, size: 6, life: 800, width: b.w }); }
   }
-  private fallen = async (e: Cast) => { for (const i of e.out) { const s = this.seat(i), b = this.face(i); if (!s || !b) continue; cue("out"); s.dataset.fall = ""; this.bits?.burst("puff", b.x, b.y, { count: 10, colors: SMOKE, speed: 110, size: 13, life: 800 }); this.float(this.box(s), "倒下了", "bad", true); await this.wait(700); } };
+  private fallen = async (e: Cast) => { for (const i of e.out) { const s = this.seat(i), b = this.face(i); if (!s || !b) continue; cue("out"); s.dataset.fall = ""; this.bits?.burst("puff", b.x, b.y, { count: 6, colors: SMOKE, speed: 130, size: 9, life: 700 }); this.float(this.box(s), "倒下了", "bad", true); await this.wait(700); } };
   private roll = async (spot: Box, n: number) => {
     const die = this.put(dieHtml(1 + Math.floor(Math.random() * 3)), "ab-die", { x: spot.x, y: spot.y }), to = { ...spot, y: spot.y + 2 }; cue("dice"); let i = 0;
     const flip = () => { i++; if (!die.isConnected) return; die.innerHTML = dieHtml(i >= 7 ? n : 1 + (n + i) % 3); if (i < 7) void this.wait(55 + i * 12).then(flip); }; flip();
@@ -87,17 +92,17 @@ export class WhatShow extends Rig<Snap> {
       const go = this.play(big, [{ transform: "translate(-50%,-50%) scale(.9)" }, { transform: `translate(-50%,-50%) translateX(${-W * .55}px) translateY(-14px) scale(1.12)`, offset: .45 }, { transform: `translate(-50%,-50%) translateX(${-W - 260}px) scale(1)` }], 1000, { easing: "ease-in-out" });
       for (let k = 0; k < 7; k++) { await this.wait(110); for (const b of aim) d?.burst("flame", W - k * W / 6, b.y, { count: 4, colors: FIRE, speed: 130, size: 14, life: 600, height: 34 }); } await go; big.remove();
     } else if (e.n === 2) {
-      await Promise.all(aim.map(async (b, k) => { const g = this.put(art, "", c, 62); await this.wait(k * 90); await this.play(g, Array.from({ length: 13 }, (_, i) => { const t = i / 12; return { transform: `translate(-50%,-50%) translate(${(b.x - c.x) * t + Math.sin(t * 9) * 16}px,${(b.y - c.y) * t}px) scale(${.6 + t * .5})`, opacity: t > .85 ? .75 : 1 }; }), 640, { easing: "ease-in-out" }); d?.burst("puff", b.x, b.y, { count: 5, colors: ["#6a5590", "#cdbfe6"], speed: 90, size: 11 }); void this.play(g, [{ opacity: .8 }, { opacity: 0 }], 200); }));
+      await Promise.all(aim.map(async (b, k) => { const g = this.put(art, "", c, 62); await this.wait(k * 90); await this.play(g, Array.from({ length: 13 }, (_, i) => { const t = i / 12; return { transform: `translate(-50%,-50%) translate(${(b.x - c.x) * t + Math.sin(t * 9) * 16}px,${(b.y - c.y) * t}px) scale(${.6 + t * .5})`, opacity: t > .85 ? .75 : 1 }; }), 640, { easing: "ease-in-out" }); d?.burst("puff", b.x, b.y, { count: 5, colors: ["#6d4db3", "#c3b1ea"], speed: 90, size: 11 }); void this.play(g, [{ opacity: .8 }, { opacity: 0 }], 200); }));
     } else if (e.n === 3) {
-      const m = this.put(art, "", c, 96); await this.fly(m, c, { ...me, y: me.y - 46 }, { ms: 460, k1: .85, arc: 20 }); d?.burst("star", me.x + 20, me.y - 30, { count: 14, colors: ["#ffe3b0", "#d07a90", "#e2a52e"], speed: 80, size: 7, life: 1000, gravity: 40, width: 120 });
+      const m = this.put(art, "", c, 96); await this.fly(m, c, { ...me, y: me.y - 46 }, { ms: 460, k1: .85, arc: 20 }); d?.burst("star", me.x + 20, me.y - 30, { count: 14, colors: ["#fff0d2", "#9dd5df", "#f9bd31"], speed: 80, size: 7, life: 1000, gravity: 40, width: 120 });
       await this.play(m, [{ transform: "translate(-50%,-50%) scale(.85)" }, { transform: "translate(-50%,-50%) scale(.9) rotate(-14deg)", offset: .5 }, { transform: "translate(-50%,-40%) scale(.7)", opacity: 0 }], 620);
     } else if (e.n === 4) {
       const v = this.box(".ab-vault") ?? c, bird = this.put(art, "", c, 84); await this.fly(bird, { ...c }, { ...v, y: v.y - 26 }, { ms: 380, arc: 40, k1: .8 });
       if (e.owl) { const box = document.createElement("span"); box.className = "ab-loot"; const s = this.copy(".ab-vault .ab-stone"); if (s) { s.removeAttribute("data-stone"); box.append(s); } bird.append(box); cue("flip"); }
       const to = { ...me, x: me.x + 6, y: me.y - 10 }; await this.play(bird, Array.from({ length: 13 }, (_, i) => { const t = i / 12; return { transform: `translate(-50%,-50%) translate(${(to.x - v.x) * t}px,${(to.y - v.y + 26) * t - Math.sin(Math.PI * t) * 50}px) scale(${.8 - t * .15}) rotate(${Math.sin(t * 12) * 7}deg)`, opacity: t > .95 ? 0 : 1 }; }), 720, { easing: "ease-in-out" });
     } else if (e.n === 5) {
-      const svg = `<svg width="${W}" height="${root.clientHeight}">${aim.map(b => { const n = 6, pt = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, w = i && i < n ? (i % 2 ? 1 : -1) * (14 + Math.random() * 12) : 0; return `${c.x + (b.x - c.x) * t + w},${c.y + (b.y - c.y) * t}`; }).join(" "); return `<polyline points="${pt}" fill="none" stroke="#394a5e" stroke-width="13" stroke-linejoin="round"/><polyline points="${pt}" fill="none" stroke="#ffcf3f" stroke-width="7" stroke-linejoin="round"/>`; }).join("")}</svg>`;
-      const cloud = this.put(art, "", c, 110), bolt = this.put(svg, "ab-full", { x: 0, y: 0 }); this.shake(this.q(".ab-table"), 7, 420); for (const b of aim) d?.burst("star", b.x, b.y, { count: 9, colors: ["#ffcf3f", "#fff3cf"], speed: 210, size: 8 });
+      const svg = `<svg width="${W}" height="${root.clientHeight}">${aim.map(b => { const n = 6, pt = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, w = i && i < n ? (i % 2 ? 1 : -1) * (14 + Math.random() * 12) : 0; return `${c.x + (b.x - c.x) * t + w},${c.y + (b.y - c.y) * t}`; }).join(" "); return `<polyline points="${pt}" fill="none" stroke="#1d2149" stroke-width="15" stroke-linejoin="round"/><polyline points="${pt}" fill="none" stroke="#f9bd31" stroke-width="8" stroke-linejoin="round"/>`; }).join("")}</svg>`;
+      const cloud = this.put(art, "", c, 110), bolt = this.put(svg, "ab-full", { x: 0, y: 0 }); this.shake(this.q(".ab-table"), 7, 420); for (const b of aim) d?.burst("star", b.x, b.y, { count: 9, colors: ["#f9bd31", "#fff0d2"], speed: 210, size: 8 });
       await this.play(bolt, [{ opacity: 0 }, { opacity: 1, offset: .08 }, { opacity: .15, offset: .3 }, { opacity: 1, offset: .42 }, { opacity: 1, offset: .74 }, { opacity: 0 }], 620, { easing: "linear" }); void this.play(cloud, [{ opacity: 1 }, { opacity: 0 }], 200);
     } else if (e.n === 6) {
       for (const b of aim) { const row = this.box(this.root()!.querySelector(`[data-seat="${targets(a, e.seat, 6)[0]}"]`)) ?? b, dx = row.x - c.x, dy = row.y - c.y, ang = Math.atan2(dy, dx), far = Math.hypot(dx, dy);
@@ -107,7 +112,7 @@ export class WhatShow extends Rig<Snap> {
       for (const b of aim) { const ang = Math.atan2(b.y - c.y, b.x - c.x) * 180 / Math.PI, inner = `<div style="transform:rotate(${ang}deg)">${art}</div>`, f = this.put(inner, "", c, 92); void (async () => { for (let k = 0; k < 6; k++) { await this.wait(60); const p = this.box(f); if (p) d?.burst("flame", p.x, p.y, { count: 4, colors: FIRE, speed: 60, size: 11, life: 460 }); } })(); await this.fly(f, c, b, { ms: 440, arc: 34, k1: .8 }); f.remove(); d?.burst("flame", b.x, b.y, { count: 22, colors: FIRE, speed: 260, size: 15, life: 620, gravity: 40 }); this.shake(this.q(".ab-table"), 5); await this.wait(120); }
     } else {
       const b = this.life(e.seat) ?? me, p = this.put(art, "", c, 86); await this.fly(p, c, { ...b, y: Math.max(76, b.y - 58) }, { ms: 420, arc: 20, k1: .8 }); void this.play(p, [{ transform: "translate(-50%,-50%) scale(.8)" }, { transform: "translate(-50%,-50%) scale(.8) rotate(125deg)", offset: .35 }, { transform: "translate(-50%,-50%) scale(.8) rotate(125deg)", offset: .85 }, { transform: "translate(-50%,-50%) scale(.6) rotate(125deg)", opacity: 0 }], 640);
-      for (let k = 0; k < 6; k++) { await this.wait(80); d?.burst("bubble", b.x + 14, b.y - 34, { count: 4, colors: ["#ff8f77", "#5c8a4b"], speed: 70, angle: Math.PI / 2, spread: 1, size: 8, gravity: 130, life: 520 }); } await this.wait(120);
+      for (let k = 0; k < 6; k++) { await this.wait(80); d?.burst("bubble", b.x + 14, b.y - 34, { count: 4, colors: ["#f48da0", "#3f9a5f"], speed: 70, angle: Math.PI / 2, spread: 1, size: 8, gravity: 130, life: 520 }); } await this.wait(120);
     }
   };
   after = async (old: Snap | null, next: Snap) => {

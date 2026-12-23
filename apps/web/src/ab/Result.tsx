@@ -11,7 +11,7 @@ export function Result({ snap, me, host, party, go, busy }: { snap: Snap; me: nu
   const v = snap.view!, r = v.result!, over = v.phase === "over", [final, setFinal] = useState(false), left = useLeft(snap), name = (i: number) => i === me ? "你" : snap.players[i]!.name;
   useEffect(() => { cue("round"); if (!over) return; const t = setTimeout(() => setFinal(true), 6200); return () => clearTimeout(t); }, []);
   if (final) return <Final snap={snap} me={me} host={host} party={party} go={go} busy={busy}/>;
-  const last = v.log.findLast(e => e.t === "cast"), fallen = last?.t === "cast" ? last.out : [], title = r.reason === "empty" ? `${name(r.winner!)}念光了所有石头！` : r.reason === "kill" ? `${name(r.winner!)}放倒了${fallen.map(name).join("和")}！` : r.reason === "backfire" ? `${name(fallen[0]!)}把自己炸倒了！` : `${name(r.winner!)}撑到了最后！`;
+  const last = v.log.findLast(e => e.t === "cast"), fallen = last?.t === "cast" ? last.out : [], title = r.reason === "empty" ? `${name(r.winner!)}念光了所有石头！` : r.reason === "kill" ? `${name(r.winner!)}放倒了${fallen.map(name).join("、")}！` : r.reason === "backfire" ? `${name(fallen[0]!)}把自己炸倒了！` : `${name(r.winner!)}撑到了最后！`;
   const total = r.gains.map((g, i) => g + r.bonus[i]!), order = v.seats.map((_, i) => i).sort((a, b) => total[b]! - total[a]! || v.seats[b]!.score - v.seats[a]!.score);
   const ready = v.ready.includes(me), wait = v.seats.flatMap((_, i) => v.ready.includes(i) ? [] : [i]);
   return <section className="ab-result"><h2>第 {v.round} 轮<span>{title}</span></h2>

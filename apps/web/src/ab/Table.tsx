@@ -4,7 +4,7 @@ import { GOAL, LIFE, neighbour, type WhatEvent, type WhatMove, type WhatOptions,
 import { unseen } from "../../../../packages/abraca/src/what-bot.ts";
 import type { RoomSnapshot } from "../../../../packages/abraca/src/protocol.ts";
 import { haptic, toast } from "../feel/index.ts";
-import { Hearts, SpellArt, StoneFace, TINT, Wizard } from "./art.tsx";
+import { Burst, Hearts, SpellArt, StoneFace, TINT, Wizard } from "./art.tsx";
 import { SayBar, Sheet, useFit, useLeft, type Go } from "./kit.tsx";
 import { cue } from "./sfx.ts";
 import { SPELL } from "./text.ts";
@@ -40,8 +40,8 @@ export function Table({ snap, me, go, busy, playing, root, say: shout }: { snap:
       <span className="ab-who"><strong>{snap.players[i]!.name}</strong><Hearts hp={p.hp} max={LIFE}/><small>{side && <i data-side={side}>{side}</i>}{!snap.players[i]!.online && <em>掉线</em>}{p.secrets > 0 && <em className="ab-sec" aria-label={`有 ${p.secrets} 颗秘密石`}><StoneFace n={null}/>{p.secrets}</em>}</small></span>
       <span className="ab-rack">{p.stones.map(x => <StoneFace key={x.id} id={x.id} n={x.n}/>)}</span></li>; })}</ol>
     <div className="ab-stage" data-drop="cast">
-      <Circle/><div className="ab-pool" aria-label={`石头堆还有 ${v.pool} 颗`}><Pile n={v.pool}/><small>石头堆 {v.pool}</small></div>
-      <div className="ab-run" data-many={run.length > 4 || undefined}>{run.length ? run.map((k, i) => <StoneFace key={i} n={k}/>) : before && <p>{say(before, name)}</p>}</div>
+      <Burst className="ab-circle" a="#f9a9b6"/><div className="ab-pool" aria-label={`石头堆还有 ${v.pool} 颗`}><Pile n={v.pool}/><small>石头堆 {v.pool}</small></div>
+      <div className="ab-run" data-many={run.length > 4 || undefined}>{run.length ? run.map((k, i) => <StoneFace key={i} n={k}/>) : <p>{before ? say(before, name) : <><b>第 {v.round} 轮</b>{mine ? "法术拖到这里也能念" : `先爬到第 ${GOAL} 层赢`}</>}</p>}</div>
       <div className="ab-vault" aria-label={`秘密石还有 ${v.vault} 颗`}><Pile n={v.vault}/><small>秘密石 {v.vault}</small></div>
     </div>
     <div className="ab-status" data-mine={mine || undefined}><button type="button" className="ab-logbtn" onClick={() => { cue("tap"); setLog(true); }}>记录</button><span role="status">{status}</span><b data-hurry={left !== null && left <= 10 || undefined}>{left !== null && !playing ? left + " 秒" : ""}</b></div>
@@ -67,7 +67,6 @@ function Mine({ v, seat, name, turn, down }: { v: WhatView; seat: number; name: 
   </div>;
 }
 const Pile = ({ n }: { n: number }) => <span className="ab-pile" data-empty={!n || undefined}>{Array.from({ length: Math.min(4, Math.ceil(n / 3)) || (n ? 1 : 0) }, (_, i) => <StoneFace key={i} n={null} style={{ "--k": i } as React.CSSProperties}/>)}</span>;
-const Circle = () => <svg className="ab-circle" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="100" cy="100" r="95" strokeWidth="3"/><circle cx="100" cy="100" r="84" strokeWidth="1.5"/><path d="M100 16l72.7 126H27.300zM100 184L27.3 58h145.400z" strokeWidth="2.5"/><circle cx="100" cy="100" r="42" strokeWidth="2.5"/></g></svg>;
 
 /** 把法术钮拖到桌子中间也能念 */
 function useSpellDrag(root: RefObject<HTMLElement | null>, on: boolean, drop: (n: number) => void) {

@@ -128,7 +128,7 @@ export const who: Rules<WhoState, WhoMove, WhoOptions, WhoView> = {
   beat(s) {
     if (s.phase === "review") return 0; if (!s.log.length) return 2600;
     const at = s.log.findLastIndex(e => e.t !== "draw"), e = s.log[at]!;
-    return e.t === "duel" ? 4300 + (e.gem === null ? 0 : 500) + e.out.length * 500 : e.t === "guess" ? (!e.ok ? 3100 : e.n === 1 ? 5300 : e.n === 3 ? 3900 : 3300) + e.out.length * 400 : 1300;
+    return e.t === "duel" ? 4300 + (e.gem === null ? 0 : 500) + e.out.length * 500 : e.t === "guess" ? (!e.ok ? 3450 : e.n === 1 ? 5650 : e.n === 3 ? 4250 : 3650) + e.out.length * 400 : 1300;
   },
   ranking(s) {
     if (s.phase !== "over") return null; const r = s.result!, won = (i: number) => Number(r.champions.includes(i));

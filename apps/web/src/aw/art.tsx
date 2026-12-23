@@ -1,48 +1,58 @@
-/** 幽灵宅邸里的六个人，原创矢量画。 */
+/** 幽灵宅邸里的六个人，原创矢量画。画法和 ab/art.tsx 一样；六张脸的眼睛、嘴在同一条线上，封面把它们横着切开重新拼。 */
 import { memo, type CSSProperties, type ReactNode } from "react";
 import { CREAM, INK } from "../ab/art.tsx";
-
+const RED = "#e5432f", YEL = "#f9bd31", ORG = "#f2762a", PINK = "#f48da0", TEAL = "#14817d", MOSS = "#3f9a5f", SKY = "#9dd5df", BLUE = "#3a57b7", VIO = "#6d4db3", LILAC = "#c3b1ea", SKIN = "#f6b98a", TAN = "#d98a5b";
 /** 牌面、暗边、点缀 */
-export const HUE: Record<number, [string, string, string]> = { 1: ["#4f8f8b", "#2c5b59", "#f0c04c"], 2: ["#d9843b", "#94500f", "#fff3d3"], 3: ["#6c7a48", "#424d27", "#e9d6a8"], 4: ["#6f8096", "#435266", "#c94a38"], 5: ["#a83a4a", "#6b1a29", "#f0c04c"], 6: ["#7a68a6", "#493a70", "#cfc3ea"] };
-const SKIN = "#f1c9a0", HAIR = "#5b3a29", eyes = (y: number, dx = 11, c = INK) => <><circle cx={50 - dx} cy={y} r="3.2" fill={c}/><circle cx={50 + dx} cy={y} r="3.2" fill={c}/></>;
-const face: Record<number, (c: [string, string, string]) => ReactNode> = {
-  1: ([, d, l]) => <>
-    <path d="M78 4l5 96" stroke="#8a5a30" strokeWidth="5" strokeLinecap="round"/><path d="M68 2h20l6 24H62z" fill={l}/><path d="M66 14h24" stroke="#a8702e" strokeWidth="3"/>
-    <path d="M14 100c0-22 12-32 34-32s34 10 34 32z" fill={CREAM}/><path d="M36 70l12 14 12-14v30H36z" fill={d}/><path d="M22 52c-6-26 8-42 26-42s32 16 26 42c-4-10-12-16-26-16s-22 6-26 16z" fill={HAIR}/>
-    <ellipse cx="48" cy="48" rx="22" ry="24" fill={SKIN}/><path d="M22 40C24 18 34 8 48 8s24 10 26 32c-14-10-38-10-52 0z" fill="#c94a38"/><path d="M70 30l16-6-4 14 6 10-16-4z" fill="#c94a38"/><circle cx="38" cy="24" r="3" fill={CREAM}/><circle cx="54" cy="20" r="3" fill={CREAM}/><circle cx="62" cy="30" r="2.6" fill={CREAM}/>
-    <g transform="translate(-2 0)">{eyes(50, 10)}</g><path d="M38 60c5 7 15 7 20 0-4 2-16 2-20 0z" fill={INK}/><circle cx="32" cy="57" r="4" fill="#e59a7f"/><circle cx="64" cy="57" r="4" fill="#e59a7f"/>
+export const HUE: Record<number, [string, string, string]> = { 1: [YEL, "#c07f0f", TEAL], 2: [ORG, "#b0470f", CREAM], 3: [MOSS, "#23623a", CREAM], 4: [SKY, "#4f97ab", RED], 5: [RED, "#971d1b", INK], 6: [VIO, "#43307a", LILAC] };
+const Neck = ({ c }: { c: string }) => <path d="M38 84h24v22H38z" fill={c}/>;
+export const face: Record<number, ReactNode> = {
+  // 清洁工：波点头巾，抱着扫帚
+  1: <>
+    <path d="M84 132L78-4" stroke={INK} strokeWidth="6"/><path d="M64-8h30l8 36c-14 6-32 6-46 0z" fill={ORG}/><path d="M63 2h32v7H63z" fill={RED}/>
+    <Neck c={TAN}/><path d="M4 124c0-20 16-28 34-30l12 12 12-12c18 2 34 10 34 30z" fill={TEAL}/><path d="M30 96l20 14 20-14 4 28H26z" fill={CREAM}/>
+    <path d="M22 44h56v26c0 18-13 28-28 28S22 88 22 70z" fill={SKIN}/><path d="M16 50C10 22 26 8 50 8s40 14 34 42c-18-12-50-12-68 0z" fill={RED}/><path d="M80 38l20-8-6 14 8 12-22-6z" fill={RED}/>
+    <g fill={CREAM}><circle cx="34" cy="24" r="5"/><circle cx="53" cy="17" r="5"/><circle cx="70" cy="28" r="5"/><circle cx="26" cy="38" r="3.5"/><circle cx="50" cy="34" r="4"/></g>
+    <circle cx="37" cy="56" r="5" fill={INK}/><circle cx="63" cy="56" r="5" fill={INK}/><circle cx="29" cy="68" r="6.5" fill={PINK}/><circle cx="71" cy="68" r="6.5" fill={PINK}/><path d="M50 58l5 11h-9z" fill={TAN}/><path d="M36 74h28c0 9-6 14-14 14s-14-5-14-14z" fill={INK}/><path d="M39 74h22v4H39z" fill={CREAM}/>
   </>,
-  2: ([, d]) => <>
-    <path d="M12 100c0-20 14-30 38-30s38 10 38 30z" fill="#fff"/><path d="M34 72l16 12 16-12 2 8-18 10-18-10z" fill="#c94a38"/><circle cx="44" cy="95" r="2" fill={INK}/><circle cx="56" cy="95" r="2" fill={INK}/>
-    <ellipse cx="50" cy="52" rx="26" ry="25" fill={SKIN}/><path d="M24 36C8 30 14 6 32 10 38-2 62-2 68 10c18-4 24 20 8 26l-2 8H26z" fill="#fff"/><path d="M26 38h48v8H26z" fill="#e4dac2"/><path d="M38 14v18M50 12v20M62 14v18" stroke="#e4dac2" strokeWidth="3" strokeLinecap="round"/>
-    {eyes(54)}<ellipse cx="50" cy="61" rx="5" ry="4" fill="#e59a7f"/><path d="M50 65c-8-4-20 0-24 8 10 2 20 0 24-4 4 4 14 6 24 4-4-8-16-12-24-8z" fill={HAIR}/><path d="M34 47l8 1M66 47l-8 1" stroke={HAIR} strokeWidth="3" strokeLinecap="round"/><path d="M18 86l-10-34" stroke={d} strokeWidth="4" strokeLinecap="round"/><ellipse cx="7" cy="46" rx="7" ry="10" fill={d}/>
+  // 厨师：高帽子压到眉毛，两撇大胡子
+  2: <>
+    <path d="M2 124c0-22 18-30 48-30s48 8 48 30z" fill={CREAM}/><path d="M28 92l22 16 22-16 4 12-26 14-26-14z" fill={RED}/>
+    <path d="M23 42h54v30c0 17-12 27-27 27S23 89 23 72z" fill={SKIN}/><path d="M24 46C2 44-2 14 20 10 26-8 74-8 80 10c22 4 18 34-4 36z" fill={CREAM}/><path d="M22 36h56v13H22z" fill={INK}/><path d="M36 10v20M50 6v24M64 10v20" stroke="#ecd3a4" strokeWidth="4" strokeLinecap="round"/>
+    <circle cx="37" cy="58" r="4.5" fill={INK}/><circle cx="63" cy="58" r="4.5" fill={INK}/><path d="M50 73C40 64 18 68 8 86c16 6 34 4 42-5 8 9 26 11 42 5-10-18-32-22-42-13z" fill={INK}/><ellipse cx="50" cy="66" rx="10" ry="8" fill={RED}/><path d="M43 86h14c0 6-3 9-7 9s-7-3-7-9z" fill={RED}/>
   </>,
-  3: ([, d, l]) => <>
-    <path d="M14 100c0-22 12-32 36-32s36 10 36 32z" fill={INK}/><path d="M36 70h28l-14 30z" fill="#fff"/><path d="M38 74l12 6 12-6v13l-12-5-12 5z" fill="#c94a38"/>
-    <ellipse cx="50" cy="46" rx="22" ry="28" fill="#f3d3b0"/><path d="M27 44c-4-26 8-38 24-38s28 12 22 38c-2-10-4-14-8-18-10 2-22 0-28-6-4 8-8 14-10 24z" fill="#b9b4ae"/><path d="M27 44c-1 8 0 14 3 18l3-16zM73 44c1 8 0 14-3 18l-3-16z" fill="#b9b4ae"/>
-    <path d="M34 42c3-3 8-3 11 0M56 40c3-3 8-3 11 0" stroke="#8d8880" strokeWidth="3" fill="none" strokeLinecap="round"/><path d="M36 48h8M57 48h8" stroke={INK} strokeWidth="3.2" strokeLinecap="round"/><circle cx="61" cy="48" r="9" fill="none" stroke={l} strokeWidth="2.6"/><path d="M68 54l4 22" stroke={l} strokeWidth="1.8"/><path d="M50 50l-3 9h6z" fill="#dba987"/><path d="M43 66h14" stroke={INK} strokeWidth="2.6" strokeLinecap="round"/><path d="M2 84h26l-3 6H5z" fill={l}/><path d="M6 84c0-12 18-12 18 0z" fill={CREAM}/><circle cx="15" cy="73" r="2.4" fill={d}/>
+  // 管家：长脸，单片眼镜，眼皮都懒得抬
+  3: <>
+    <Neck c={TAN}/><path d="M4 124c0-20 16-28 46-28s46 8 46 28z" fill={INK}/><path d="M34 94h32l-16 34z" fill={CREAM}/><path d="M50 104l-18-9v18zM50 104l18-9v18z" fill={RED}/><circle cx="50" cy="104" r="4.5" fill={RED}/>
+    <path d="M26 30h48v44c0 16-10 25-24 25S26 90 26 74z" fill={SKIN}/><path d="M20 64C14 26 26 8 50 8s36 18 30 56l-7-2c0-14 1-26-5-33-12 4-26 2-36 0-6 7-5 19-5 33z" fill={CREAM}/><path d="M50 8c24 0 36 18 30 56l-7-2c0-14 1-26-5-33C60 24 56 16 50 8z" fill="#e0c594"/>
+    <path d="M29 49c4-5 11-5 15 0M56 47c4-5 11-5 15 0" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round"/><path d="M29 55h16c0 5-3 8-8 8s-8-3-8-8z" fill={CREAM}/><path d="M35 55h9c0 4-2 6-4.5 6S35 59 35 55z" fill={INK}/><circle cx="63" cy="58" r="12" fill={CREAM}/><circle cx="63" cy="58" r="12" fill="none" stroke={YEL} strokeWidth="4.5"/><path d="M52 57h22c0 7-22 7-22 0z" fill={INK}/><path d="M74 64c6 14 4 26 0 38" fill="none" stroke={YEL} strokeWidth="2.6"/>
+    <path d="M50 54l7 18H45z" fill={TAN}/><path d="M38 84c6-5 18-5 24 0" fill="none" stroke={INK} strokeWidth="4.5" strokeLinecap="round"/>
   </>,
-  4: ([, d, l]) => <>
-    <path d="M8 100c0-18 10-28 26-30h32c16 2 26 12 26 30z" fill="#aab6c4"/><path d="M50 70v30" stroke={d} strokeWidth="3"/><circle cx="22" cy="86" r="8" fill={d}/><circle cx="78" cy="86" r="8" fill={d}/>
-    <path d="M46 14C40-2 62-6 82 6c-8 0-10 4-6 12-10-6-20-6-30-4z" fill={l}/><path d="M24 40c0-20 10-30 26-30s26 10 26 30v18c0 12-10 22-26 26-16-4-26-14-26-26z" fill="#cbd5df"/><path d="M50 10c16 0 26 10 26 30v18c0 12-10 22-26 26z" fill="#9aa8b8"/>
-    <path d="M26 38h48v14H26z" fill={INK}/><ellipse cx="39" cy="45" rx="5" ry="3.6" fill="#ffe08a"/><ellipse cx="61" cy="45" rx="5" ry="3.6" fill="#ffe08a"/><path d="M50 34v48" stroke={d} strokeWidth="3"/><path d="M36 62v10M42 64v11M58 64v11M64 62v10" stroke={d} strokeWidth="3" strokeLinecap="round"/><circle cx="25" cy="45" r="4" fill={d}/><circle cx="75" cy="45" r="4" fill={d}/>
+  // 活铠甲：头盔里没有人，只有两只眼睛
+  4: <>
+    <path d="M-2 124c0-24 20-32 52-32s52 8 52 32z" fill={BLUE}/><circle cx="14" cy="112" r="15" fill={INK}/><circle cx="86" cy="112" r="15" fill={INK}/><circle cx="14" cy="112" r="5" fill={YEL}/><circle cx="86" cy="112" r="5" fill={YEL}/>
+    <path d="M46 14C34-8 66-20 104 2c-12 0-18 6-14 20-14-10-28-10-40-6z" fill={RED}/><path d="M18 46c0-24 12-36 32-36s32 12 32 36v28c0 14-14 24-32 32-18-8-32-18-32-32z" fill={CREAM}/><path d="M50 10c20 0 32 12 32 36v28c0 14-14 24-32 32z" fill={LILAC}/>
+    <path d="M14 44h72v24H14z" fill={INK}/><circle cx="35" cy="56" r="9" fill={YEL}/><circle cx="65" cy="56" r="9" fill={YEL}/><circle cx="38" cy="57" r="4" fill={INK}/><circle cx="68" cy="57" r="4" fill={INK}/><path d="M47 10h6v96l-3 2-3-2z" fill={BLUE}/><path d="M30 77v12M39 78v16M61 78v16M70 77v12" stroke={INK} strokeWidth="5" strokeLinecap="round"/>
   </>,
-  5: ([, d, l]) => <>
-    <path d="M4 100C2 70 12 54 24 46l10 34h32l10-34c12 8 22 24 20 54z" fill={INK}/><path d="M24 46c-2 14 2 28 12 40l14 14 14-14c10-12 14-26 12-40l-14 28H38z" fill={d}/><path d="M42 80h16l-8 20z" fill="#fff"/><circle cx="50" cy="86" r="4.5" fill={l}/>
-    <path d="M28 40c0-22 10-30 22-30s22 8 22 30c0 16-10 32-22 36-12-4-22-20-22-36z" fill="#e8e2ea"/><path d="M26 44c-6-28 8-40 24-40s30 12 24 40c-2-10-5-15-10-19L50 36 36 25c-5 4-8 9-10 19z" fill={INK}/><path d="M28 44l-8-6 2 14 7 4zM72 44l8-6-2 14-7 4z" fill="#e8e2ea"/>
-    <path d="M34 42l12 4M66 42l-12 4" stroke={INK} strokeWidth="3" strokeLinecap="round"/><circle cx="41" cy="50" r="3.6" fill="#c9283a"/><circle cx="59" cy="50" r="3.6" fill="#c9283a"/><path d="M40 62c6 4 14 4 20 0-2 5-6 7-10 7s-8-2-10-7z" fill={INK}/><path d="M43 63l2 6 3-5zM57 63l-2 6-3-5z" fill="#fff"/>
+  // 吸血鬼：尖尖的发际线，领子竖到耳朵
+  5: <>
+    <path d="M-4 124C-6 84 2 56 14 42l24 56h24l24-56c12 14 20 42 18 82z" fill={INK}/><path d="M14 42c-2 24 6 42 24 58l12 24 12-24c18-16 26-34 24-58L62 98H38z" fill={VIO}/><path d="M40 98h20l-10 20z" fill={CREAM}/><circle cx="50" cy="104" r="6" fill={YEL}/>
+    <path d="M14 46l12 6v16c-8-2-13-10-12-22zM86 46l-12 6v16c8-2 13-10 12-22z" fill={CREAM}/><path d="M23 38h54v30c0 16-14 28-27 34-13-6-27-18-27-34z" fill={CREAM}/><path d="M20 52C12 18 26 4 50 4s38 14 30 48c-4-10-8-16-14-20L50 44 34 32c-6 4-10 10-14 20z" fill={INK}/>
+    <path d="M27 49l18 7c-1 8-16 8-18-7zM73 49l-18 7c1 8 16 8 18-7z" fill={RED}/><circle cx="38" cy="56" r="2.8" fill={INK}/><circle cx="62" cy="56" r="2.8" fill={INK}/><path d="M50 58l4 12h-8z" fill={LILAC}/><path d="M35 77c10 4 20 4 30 0-2 10-8 14-15 14s-13-4-15-14z" fill={INK}/><path d="M39 78l4 10 4-9zM61 78l-4 10-4-9z" fill="#fff"/>
   </>,
-  6: ([, d, l]) => <>
-    <path d="M50 4C30 4 22 20 22 40c0 20-4 38-14 52 8 2 14 0 18-4 2 6 6 10 12 10 4-2 6-6 12-6s8 4 12 6c6 0 10-4 12-10 4 4 10 6 18 4-10-14-14-32-14-52C78 20 70 4 50 4z" fill={CREAM}/><path d="M50 4c20 0 28 16 28 36 0 20 4 38 14 52-8 2-14 0-18-4-2 6-6 10-12 10-3-1-5-4-9-5 14-24 12-62-3-89z" fill={l}/>
-    <path d="M34 32c5-7 13-2 11 8-2 8-11 7-13 0-1-3 0-6 2-8zM66 32c-5-7-13-2-11 8 2 8 11 7 13 0 1-3 0-6-2-8z" fill={INK}/><path d="M41 56c4-6 14-6 18 0 2 10-3 18-9 18s-11-8-9-18z" fill={d}/><path d="M22 62l-12-8M78 62l12-8" stroke={CREAM} strokeWidth="9" strokeLinecap="round"/><path d="M84 36h9v16h-9z" fill="#fff"/><path d="M88 34c-6-6-1-9 0-16 4 5 6 11 0 16z" fill="#f0a63c"/>
+  // 幽灵：披着床单，举着蜡烛
+  6: <>
+    <path d="M12 128c4-20 2-36 3-60C16 32 28 8 52 8s36 24 36 58c0 24-2 40 6 62l-16-8-12 8-14-8-14 8-12-8z" fill={CREAM}/><path d="M52 8c24 0 36 24 36 58 0 24-2 40 6 62l-16-8-8 5C82 90 80 30 52 8z" fill={LILAC}/>
+    <path d="M27 54c0-10 5-15 11-14s8 7 7 15-5 13-10 13-8-5-8-14zM56 55c-1-10 4-15 10-14s9 7 8 15-5 12-10 12-7-5-8-13z" fill={INK}/><path d="M38 80c4-6 20-6 24 0 1 12-4 22-12 22s-13-10-12-22z" fill={INK}/><path d="M43 95c3-5 11-5 14 0-2 5-4 7-7 7s-5-2-7-7z" fill={RED}/>
+    <path d="M18 84C6 84-2 76-4 66c10 2 18 4 24 8z" fill={CREAM}/><path d="M80 78c8 2 14 0 18-6l8 10c-6 8-16 10-26 6z" fill={LILAC}/><path d="M88 48h13v30H88z" fill={RED}/><path d="M94 44c-9-7-3-14 0-22 5 7 10 15 0 22z" fill={YEL}/>
   </>,
 };
-export const RoleArt = memo(({ n, size }: { n: number; size?: number | string }) => <svg className="aw-art" viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">{face[n]!(HUE[n]!)}</svg>);
+export const RoleArt = memo(({ n, size }: { n: number; size?: number | string }) => <svg className="aw-art" viewBox="0 0 100 120" preserveAspectRatio="xMidYMid slice" width={size} style={{ "--c": HUE[n]![0] } as CSSProperties} aria-hidden="true">{face[n]}</svg>);
 export const tint = (n: number) => ({ "--c": HUE[n]![0], "--d": HUE[n]![1], "--l": HUE[n]![2] }) as CSSProperties;
-const Back = memo(() => <svg className="aw-back" viewBox="0 0 100 120" aria-hidden="true"><path d="M18 104V52l32-34 32 34v52z" fill="none" stroke="#c9b6e2" strokeWidth="4" strokeLinejoin="round"/><path d="M40 104V78c0-14 20-14 20 0v26z" fill="#c9b6e2"/><path d="M29 60h10v13H29zM61 60h10v13H61z" fill="#f0c04c"/><path d="M50 34c-9 0-11 7-11 13 0 5-2 9-4 12 4 1 6 0 8-2 2 4 12 4 14 0 2 2 4 3 8 2-2-3-4-7-4-12 0-6-2-13-11-13z" fill="#c9b6e2"/></svg>);
+/** 牌背：宅邸的大门，门缝里有人往外看 */
+const Back = memo(() => <svg className="aw-back" viewBox="0 0 100 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="100" height="120" fill={TEAL}/><path d="M14 126V54a36 36 0 0 1 72 0v72z" fill={CREAM}/><path d="M22 126V55a28 28 0 0 1 56 0v71z" fill={INK}/><path d="M22 126V55c0-14 9-24 20-27v98zM78 126V55c0-14-9-24-20-27v98z" fill={RED}/><circle cx="37" cy="84" r="3.4" fill={YEL}/><circle cx="63" cy="84" r="3.4" fill={YEL}/><circle cx="50" cy="60" r="7" fill={CREAM}/><circle cx="51" cy="61" r="3.6" fill={INK}/><circle cx="50" cy="78" r="7" fill={CREAM}/><circle cx="49" cy="79" r="3.6" fill={INK}/></svg>);
 /** 一张身份牌；n 是 0 或 null 就是牌背 */
 export function Card({ n, name, className = "", children }: { n: number | null; name?: string; className?: string; children?: ReactNode }) {
   return <span className={"aw-card " + className} data-n={n || "?"} style={n ? tint(n) : undefined}><span className="aw-card-in">{n ? <><RoleArt n={n}/><b>{n}</b>{name && <strong>{name}</strong>}</> : <Back/>}</span>{children}</span>;
 }
-export const Candles = ({ hp, max }: { hp: number; max: number }) => <span className="ab-hearts aw-candles" role="img" aria-label={`${hp} 点生命`}>{Array.from({ length: max }, (_, i) => <svg key={i} className="aw-candle" data-on={i < hp || undefined} viewBox="0 0 16 26" aria-hidden="true"><path className="f" d="M8 11c-6-3-3-7 0-11 3 4 6 8 0 11z" fill="#f5a52e"/><rect x="4" y="11" width="8" height="14" rx="1.5" fill={i < hp ? "#fbf0d6" : "#6f638a"}/><path d="M4 13h4v4c-2 1-4 0-4-2z" fill="#d9c79c" opacity={i < hp ? 1 : 0}/></svg>)}</span>;
-export const Gem = ({ on = true }: { on?: boolean }) => <svg className="aw-gem" data-on={on || undefined} viewBox="0 0 24 22" aria-hidden="true"><path d="M6 1h12l5 7-11 13L1 8z" fill={on ? "#3fa3cf" : "rgba(255,255,255,.18)"}/>{on && <><path d="M6 1l3 7H1zM18 1l-3 7h8z" fill="#9adcf0"/><path d="M9 8h6l-3 13z" fill="#d6f3fb"/></>}</svg>;
+export const Candles = ({ hp, max }: { hp: number; max: number }) => <span className="ab-hearts aw-candles" role="img" aria-label={`${hp} 点生命`}>{Array.from({ length: max }, (_, i) => <svg key={i} className="aw-candle" data-on={i < hp || undefined} viewBox="0 0 16 26" aria-hidden="true"><path className="f" d="M8 11c-6-3-3-7 0-11 3 4 6 8 0 11z" fill={YEL}/><rect x="4" y="11" width="8" height="14" rx="1.5" className="w" fill={CREAM}/></svg>)}</span>;
+export const Gem = ({ on = true }: { on?: boolean }) => <svg className="aw-gem" data-on={on || undefined} viewBox="0 0 24 22" aria-hidden="true"><path className="g" d="M6 1h12l5 7-11 13L1 8z" fill={RED}/>{on && <path d="M6 1h6L9 8H1z" fill={PINK}/>}</svg>;

@@ -1,19 +1,18 @@
 /** 两款出包魔法师共用的外壳：顶栏、入口、准备页、弹窗、倒计时、爬塔。 */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import "../fonts/zcool-kuaile.css";
 import "./ab.css";
 import { CLOCKS, SAYINGS, type Base, type RoomAction, type RoomSnapshot } from "../../../../packages/abraca/src/protocol.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { haptic, rejectFeedback } from "../feel/index.ts";
-import { Wizard } from "./art.tsx";
+import { Burst, Wizard } from "./art.tsx";
 import { createRoom, seatKey, useRoom, type Game, type Net } from "./net.ts";
 import { cue, isMuted, setMuted } from "./sfx.ts";
 
 export type Go<M, O> = (a: RoomAction<M, O>) => Promise<boolean>;
 export interface PlayProps<V, O, M> { snap: RoomSnapshot<V, O>; me: number; host: boolean; party: boolean; go: Go<M, O>; busy: boolean; root: RefObject<HTMLElement | null>; say: (k: number) => void }
 export interface GameKit<V, O extends object, M> {
-  game: Game; title: string; min: number; max: number; pitch: string; Hero: () => ReactNode; Rules: () => ReactNode;
+  game: Game; title: string; min: number; max: number; pitch: string; /** 准备页顶上一排人像 */ Strip: () => ReactNode; Rules: () => ReactNode;
   options: { key: keyof O & string; title: string; text: string }[];
   /** 开局以后整个中间部分都归它 */
   Play: (p: PlayProps<V, O, M>) => ReactNode;
@@ -60,9 +59,9 @@ export function SayBar({ say }: { say: (k: number) => void }) {
 export function Climb({ goal, from, to, names, me, win }: { goal: number; from: number[]; to: number[]; names: string[]; me: number; win: number[] }) {
   const [pos, setPos] = useState(from), most = Math.max(0, ...to.map((x, i) => x - from[i]!));
   useEffect(() => { const ts: ReturnType<typeof setTimeout>[] = []; for (let k = 1; k <= most; k++) ts.push(setTimeout(() => { cue("step"); setPos(to.map((x, i) => Math.min(x, from[i]! + k))); }, 1300 + k * 380)); if (win.length) ts.push(setTimeout(() => { cue("win"); haptic("success"); }, 1500 + most * 380)); return () => ts.forEach(clearTimeout); }, []);
-  const w = 100 / (goal + 1.35), H = 200, up = (s: number) => 18 + s * (112 / goal);
+  const w = 100 / (goal + 1.35), H = 200, up = (s: number) => 32 + s * (100 / goal);
   return <div className="ab-climb" role="img" aria-label={names.map((n, i) => `${n}在第 ${to[i]} 层`).join("，")}>
-    <svg viewBox={`0 0 ${(goal + 1.35) * 40} ${H}`} preserveAspectRatio="none" aria-hidden="true">{Array.from({ length: goal + 1 }, (_, s) => { const h = up(s), last = s === goal, x = s * 40, wd = last ? 54 : 40; return <g key={s}><rect x={x} y={H - h} width={wd + .5} height={h} fill={last ? "#b93b2b" : s % 2 ? "#c08a4e" : "#b37c42"}/><rect x={x} y={H - h} width={wd + .5} height="7" fill={last ? "#e2a52e" : "#e6c07e"}/></g>; })}</svg>
+    <svg viewBox={`0 0 ${(goal + 1.35) * 40} ${H}`} preserveAspectRatio="none" aria-hidden="true">{Array.from({ length: goal + 1 }, (_, s) => { const h = up(s), last = s === goal, x = s * 40, wd = last ? 54 : 40; return <g key={s}><rect x={x} y={H - h} width={wd + .5} height={h} fill={last ? "#e5432f" : s % 2 ? "#2c3163" : "#1d2149"}/><rect x={x} y={H - h} width={wd + .5} height="7" fill={last ? "#f9bd31" : "#fff0d2"}/></g>; })}</svg>
     {Array.from({ length: goal + 1 }, (_, s) => <b key={s} style={{ left: `${(s + (s === goal ? .67 : .5)) * w}%` }}>{s === goal ? "塔顶" : s || "地面"}</b>)}
     {to.map((_, i) => { const s = pos[i]!, mates = pos.flatMap((p, k) => p === s ? [k] : []), k = mates.indexOf(i); return <span key={i} className="ab-climber" data-me={i === me || undefined} data-top={s === goal || undefined} style={{ left: `${(s + (s === goal ? .67 : .5)) * w}%`, bottom: `calc(${up(s) / H * 100}% + ${k * 25}px)`, zIndex: 9 - k }}><Wizard i={i}/></span>; })}
   </div>;
@@ -74,7 +73,7 @@ export function Podium({ names, me, host, party, busy, again, champs, did, unit,
   // 并列就不发称号
   const top = (f: (i: number) => number) => { const best = Math.max(...rows.map((_, i) => f(i))), who = order.filter(i => f(i) === best); return best > 0 && who.length === 1 ? who[0] : -1; }, worst = top(i => rows[i]!.tally[1]), sharp = top(rate);
   useEffect(() => { cue("win"); }, []);
-  return <section className="ab-final"><div className="ab-crown"><i aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <span key={i} style={seatVar(i)}/>)}</i>{champs.map(i => <Wizard key={i} i={i} mood="win"/>)}</div>
+  return <section className="ab-final"><div className="ab-crown"><Burst className="burst" a="#f9bd31" b="#fff0d2"/><i aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <span key={i} style={seatVar(i)}/>)}</i>{champs.map(i => <Wizard key={i} i={i} mood="win"/>)}</div>
     <h2>{champs.length === 1 && champs[0] === me ? "你" : champs.map(i => names[i]).join("和")}{did}</h2><p>{note}</p>
     <ol>{order.map((i, k) => <li key={i} data-me={i === me || undefined} style={{ "--k": k } as CSSProperties}><b>{champs.includes(i) ? 1 : k + 1}</b><Wizard i={i}/><span><strong>{names[i]}</strong><small>{words[0]} {rows[i]!.tally[0]} 次，{words[1]} {rows[i]!.tally[1]} 次</small></span>{i === worst ? <em data-t="bad">出包王</em> : i === sharp ? <em>最准</em> : null}<strong>{rows[i]!.score}<small>{unit}</small></strong></li>)}</ol>
     <footer>{party ? <p role="status">马上回到房间</p> : host ? <button type="button" className="ab-btn main" data-testid="ab-again" disabled={busy} onClick={again}>再来一局</button> : <p role="status">等房主再开一局</p>}{!party && <a className="ab-btn" href="/">回大厅</a>}</footer></section>;
@@ -88,7 +87,7 @@ function Shell({ kit, code, party, tools, children, stage, root }: { kit: { titl
     set(); const late = setTimeout(set, 400); addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); return () => { clearTimeout(late); removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); };
   }, [party]);
   return <main className="ab-app" ref={root} data-game={kit.game} data-party={party || undefined} data-stage={stage} data-testid={kit.game + "-room"}>
-    <header className="ab-top">{!party && <a className="ab-tool" href="/">‹ 大厅</a>}<h1>{kit.title}{code && !party && stage === "lobby" && <small>{code}</small>}</h1>
+    <header className="ab-top">{!party && <a className="ab-tool" href="/">‹ 大厅</a>}<h1>{kit.title}</h1>
       <div>{tools}<button type="button" className="ab-tool" onClick={() => { cue("tap"); setRules(true); }}>规则</button><button type="button" className="ab-tool" aria-pressed={!mute} onClick={() => { setMuted(!mute); setMute(!mute); if (mute) cue("turn"); }}>{mute ? "音效关" : "音效开"}</button></div></header>
     {children}<canvas className="ab-bits" aria-hidden="true"/><div className="ab-layer" aria-hidden="true"/>{rules && <Sheet title="怎么玩" close={() => setRules(false)}><kit.Rules/></Sheet>}
   </main>;
@@ -101,7 +100,7 @@ function Entry<V, O extends object, M>({ kit, direct, nonce }: { kit: GameKit<V,
   const [name, setName] = useState(getNickname() || ""), [code, setCode] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false), root = useRef<HTMLElement>(null);
   const go = async () => { setBusy(true); setError(""); const r = await createRoom(kit.game, nonce); setBusy(false); if (r.ok) { sitLater(kit.game, r.code); location.replace(`/?game=${kit.game}&room=${r.code}`); } else setError(r.error); };
   useEffect(() => { if (direct) void go(); }, []);
-  return <Shell kit={kit} stage="entry" root={root}><section className="ab-entry"><kit.Hero/><p>{kit.pitch}</p>
+  return <Shell kit={kit} stage="entry" root={root}><section className="ab-entry"><img className="ab-cover" src={`/assets/hall/${kit.game}-wide.webp`} width="1120" height="630" alt=""/><p>{kit.pitch}</p>
     <label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" placeholder="你叫什么" onChange={e => setName(e.target.value)}/></label>
     <button type="button" className="ab-btn main" disabled={busy} onClick={() => { cue("tap"); if (name.trim()) setNickname(name.trim()); void go(); }}>{busy ? "正在开门…" : "开一桌"}</button>
     <form onSubmit={e => { e.preventDefault(); if (name.trim()) setNickname(name.trim()); sitLater(kit.game, code); location.href = `/?game=${kit.game}&room=${code}`; }}><input value={code} maxLength={4} aria-label="朋友的房号" placeholder="房号" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}/><button className="ab-btn" disabled={code.length !== 4}>进朋友的桌</button></form>
@@ -110,7 +109,7 @@ function Entry<V, O extends object, M>({ kit, direct, nonce }: { kit: GameKit<V,
 function Lobby<V, O extends object, M>({ kit, snap, me, host, party, net, go, busy }: { kit: GameKit<V, O, M>; snap: RoomSnapshot<V, O>; me: number; host: boolean; party: boolean; net: Net<V, O, M>; go: Go<M, O>; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), n = snap.players.length, set = snap.settings, away = snap.players.find(p => !p.online), no = !host || busy;
   const change = (settings: object) => { cue("tap"); void go({ type: "SETTINGS", settings: settings as Partial<O & Base> }); }, why = n < kit.min ? `还差 ${kit.min - n} 人，可以加电脑` : away ? `等${away.name}回来` : "";
-  return <section className="ab-lobby"><kit.Hero/>
+  return <section className="ab-lobby"><div className="ab-strip" aria-hidden="true"><kit.Strip/></div>
     {!party && <div className="ab-invite"><span>房号</span><b data-testid="ab-code">{snap.code}</b><button type="button" className="ab-btn small" onClick={() => { void navigator.clipboard?.writeText(location.href).then(() => setNote("复制好了，发给朋友"), () => setNote("复制不了，把房号告诉朋友")); }}>复制邀请链接</button>{note && <small role="status">{note}</small>}</div>}
     <ul className="ab-people">{snap.players.map((p, i) => <li key={p.id} data-off={!p.online || undefined}><Wizard i={i}/><b>{p.name}</b><small>{p.bot ? "电脑" : !p.online ? "不在线" : p.host ? "房主" : "已到"}</small>
       {host && p.bot && <button type="button" disabled={busy} onClick={() => void go({ type: "REMOVE_BOT", target: p.id })}>移走</button>}
