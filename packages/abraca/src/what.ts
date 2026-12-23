@@ -11,11 +11,11 @@ export const LIFE = 6, HAND = 5, VAULT = 4, GOAL = 8;
 export const REMOVED: Record<number, number> = { 2: 12, 3: 6, 4: 0, 5: 0 };
 export interface WhatOptions { /** 官方简易玩法：接着念不用从小到大 */ easy: boolean; /** 官方「最后幸存」玩法 */ last: boolean }
 export interface Stone { id: number; n: number; /** 已经证明不是这些数字（念错过） */ not: number[] }
-export interface Seat { hp: number; score: number; stones: Stone[]; secrets: number[] }
+export interface Seat { hp: number; score: number; stones: Stone[]; secrets: number[]; /** 整局念中、念错的次数 */ tally: [number, number] }
 export type WhatEvent =
   | { id: number; t: "cast"; seat: number; n: number; ok: boolean; foul?: true; roll?: number; stone?: number; hurt: [number, number][]; heal: number; owl?: boolean; out: number[] }
   | { id: number; t: "end"; seat: number; drew: number; why: "stop" | "miss" | "foul" };
-export interface RoundResult { reason: "empty" | "kill" | "backfire" | "last"; winner: number | null; gains: number[]; bonus: number[]; hp: number[]; champions: number[] }
+export interface RoundResult { reason: "empty" | "kill" | "backfire" | "last"; winner: number | null; gains: number[]; bonus: number[]; /** 这一轮开始时在第几层 */ from: number[]; hp: number[]; champions: number[] }
 export interface WhatState {
   opts: WhatOptions; phase: "play" | "review" | "over"; round: number; turn: number;
   /** 这一回合上一个念对的数字 */
@@ -23,7 +23,7 @@ export interface WhatState {
   log: WhatEvent[]; nextId: number; ready: number[]; result: RoundResult | null;
 }
 export type WhatMove = { type: "CAST"; n: number } | { type: "STOP" } | { type: "READY" };
-export type SeatView = { hp: number; score: number; stones: { id: number; n: number | null; not: number[] }[]; secrets: number; known: number[] | null };
+export type SeatView = { hp: number; score: number; stones: { id: number; n: number | null; not: number[] }[]; secrets: number; known: number[] | null; tally: [number, number] };
 export type WhatView = Omit<WhatState, "seats" | "pool" | "vault" | "nextId"> & { seats: SeatView[]; pool: number; vault: number };
 
 export const alive = (s: { seats: { hp: number }[] }) => s.seats.flatMap((p, i) => p.hp > 0 ? [i] : []);
@@ -65,11 +65,12 @@ function settle(s: WhatState, seat: number, reason: RoundResult["reason"], winne
   else for (const i of up) { gains[i] = i === winner ? 3 : 1; bonus[i] = s.seats[i]!.secrets.length; }
   // 石头念光时，其他人的生命都算 0
   const hp = s.seats.map((p, i) => reason === "empty" && i !== seat ? 0 : p.hp);
+  const from = s.seats.map(p => p.score);
   s.seats.forEach((p, i) => { p.score = Math.min(GOAL, p.score + gains[i]! + bonus[i]!); });
   // 先到塔顶的人里，先比这一轮拿的分，再比剩下的生命，还一样就一起赢
   let top = s.seats.flatMap((p, i) => p.score >= GOAL ? [i] : []);
   for (const f of [(i: number) => gains[i]! + bonus[i]!, (i: number) => hp[i]!]) { const best = Math.max(...top.map(f)); top = top.filter(i => f(i) === best); }
-  s.result = { reason, winner, gains, bonus, hp, champions: top };
+  s.result = { reason, winner, gains, bonus, from, hp, champions: top };
   s.phase = top.length ? "over" : "review"; s.chain = null; s.ready = []; s.turn = seat;
 }
 function cast(s: WhatState, seat: number, n: number, rng: Rng) {
@@ -81,6 +82,7 @@ function cast(s: WhatState, seat: number, n: number, rng: Rng) {
   };
   const foul = !s.opts.easy && s.chain !== null && n < s.chain, own = foul ? [] : me.stones.filter(x => x.n === n);
   if (!own.length) {
+    me.tally[1]++;
     const roll = !foul && n === 1 ? D3(rng) : undefined, { hurt, out } = lose([seat], roll ?? 1);
     if (!foul) for (const x of me.stones) if (!x.not.includes(n)) x.not.push(n);
     push(s, { t: "cast", seat, n, ok: false, ...(foul ? { foul: true as const } : {}), ...(roll ? { roll } : {}), hurt, heal: 0, out });
@@ -92,7 +94,7 @@ function cast(s: WhatState, seat: number, n: number, rng: Rng) {
     return;
   }
   // 有几颗一样的就随机拿走一颗，免得从拿走的位置猜出别的石头
-  const gone = own[rng(own.length)]!; me.stones.splice(me.stones.indexOf(gone), 1); s.cast.push(n); s.chain = n;
+  const gone = own[rng(own.length)]!; me.stones.splice(me.stones.indexOf(gone), 1); s.cast.push(n); s.chain = n; me.tally[0]++;
   const roll = n === 1 || n === 3 ? D3(rng) : undefined;
   const { hurt, out } = lose(targets(s, seat, n), n === 1 ? roll! : 1);
   const cure = n === 2 || n === 8 ? 1 : n === 3 ? roll! : 0, heal = Math.min(LIFE - me.hp, cure); me.hp += heal;
@@ -114,7 +116,7 @@ export const what: Rules<WhatState, WhatMove, WhatOptions, WhatView> = {
   },
   setup(n, opts, starter, rng) {
     need(n >= 2 && n <= 5, "出包魔法师需要 2–5 人");
-    const s: WhatState = { opts: { easy: opts.easy, last: opts.last }, phase: "play", round: 1, turn: starter, chain: null, seats: Array.from({ length: n }, () => ({ hp: LIFE, score: 0, stones: [], secrets: [] })), pool: [], vault: [], removed: [], cast: [], log: [], nextId: 1, ready: [], result: null };
+    const s: WhatState = { opts: { easy: opts.easy, last: opts.last }, phase: "play", round: 1, turn: starter, chain: null, seats: Array.from({ length: n }, () => ({ hp: LIFE, score: 0, stones: [], secrets: [], tally: [0, 0] })), pool: [], vault: [], removed: [], cast: [], log: [], nextId: 1, ready: [], result: null };
     deal(s, rng); return s;
   },
   apply(s, seat, move, rng) {
@@ -133,7 +135,7 @@ export const what: Rules<WhatState, WhatMove, WhatOptions, WhatView> = {
     return {
       ...rest, pool: pool.length, vault: vault.length,
       // 自己的石头只给编号；旁观的人谁的都看不到，免得拿另一台手机偷看自己的
-      seats: rest.seats.map((p, i) => ({ hp: p.hp, score: p.score, secrets: p.secrets.length, known: open || i === seat ? p.secrets : null,
+      seats: rest.seats.map((p, i) => ({ hp: p.hp, score: p.score, tally: p.tally, secrets: p.secrets.length, known: open || i === seat ? p.secrets : null,
         stones: p.stones.map(x => ({ id: x.id, n: open || player && (i !== seat || out) ? x.n : null, not: x.not })) })),
     };
   },
@@ -144,7 +146,7 @@ export const what: Rules<WhatState, WhatMove, WhatOptions, WhatView> = {
   beat(s) {
     if (s.phase === "review") return 0; if (!s.log.length) return 2600;
     const at = s.log.findLastIndex(e => e.t === "cast"), e = s.log[at]!, tail = s.log.length - 1 - at;
-    return e.t !== "cast" ? 900 : (e.roll ? 3300 : e.ok ? 2100 : 1700) + tail * 700 + e.out.length * 500;
+    return e.t !== "cast" ? 900 : (e.ok ? e.roll ? 4700 : 3000 : e.roll ? 3100 : 2100) + tail * 600 + e.out.length * 500;
   },
   ranking(s) {
     if (s.phase !== "over") return null; const r = s.result!, all = s.seats.map((_, i) => i), won = (i: number) => Number(r.champions.includes(i));

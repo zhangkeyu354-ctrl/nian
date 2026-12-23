@@ -62,21 +62,21 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["ab", "aw", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
-  { key: "party", label: "派对聚会", games: ["we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
-  { key: "role", label: "身份推理", games: ["we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
+  { key: "party", label: "派对聚会", games: ["ab", "aw", "we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "role", label: "身份推理", games: ["ab", "aw", "we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
-  { key: "luck", label: "运气手速", games: ["rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
+  { key: "luck", label: "运气手速", games: ["ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["ab", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -116,6 +116,8 @@ export const GAMES: Game[] = [
   { id: "jx", added: "2026-11-30", updated: "2026-12-23", title: "JinxO", en: "JinxO", min: 4, max: 8, tag: "派对 · 文字联想", time: "30 分钟", blurb: "同一个话题，每人写三个答案填进 3×3 答题板。和别人想到一块就得分，正好只和一个人撞上就是 JinxO！", art: img("/assets/jinxo/cover.webp"), bg: "#e8407a", fill: true, online: "/?game=jx", join: (c) => "/?game=jx&room=" + c.toUpperCase() },
   { id: "tw", added: "2026-12-01", updated: "2026-12-23", title: "双胞胎", en: "Twins", min: 3, max: 8, tag: "派对 · 图片联想", time: "20 分钟", blurb: "11 张图，90 秒，每人偷偷配成 5 对、剩 1 张烂苹果。和越多人想到一块分越高——没有标准答案，揭晓时一起吐槽脑洞。", art: <TwinsCover />, bg: "#f1ebe0", fill: true, online: "/?game=tw", join: (c) => "/?game=tw&room=" + c.toUpperCase() },
   { id: "nd", updated: "2026-12-23", title: "脑洞量表", en: "Top Ten", min: 4, max: 9, tag: "合作 · 派对", blurb: "一个数字，一张答题卡。队长看卡把大家从小到大排好，一起闯过五轮。", art: img("/assets/naodong-scale/box.webp", "contain"), bg: "#1d6a73", online: "/?game=nd", join: (c) => "/?game=nd&room=" + c.toUpperCase() },
+  { id: "ab", added: "2026-12-23", title: "出包魔法师", en: "Abraca…What?", min: 2, max: 5, tag: "推理 · 赌运气", time: "约 20 分钟", blurb: "自己的法术石自己看不见，别人全看得见。大声念一个法术：手里有就放出去，还能接着念；没有就炸到自己。扔火球、召巨龙、偷看秘密石，先爬到塔顶的人赢。人不够可以加电脑。", art: img("/assets/hall/ab-card.webp"), bg: "#e9c783", fill: true, online: "/?game=ab", join: (c) => "/?game=ab&room=" + c.toUpperCase() },
+  { id: "aw", added: "2026-12-23", title: "出包魔法师：我是谁", en: "Abraca Who?", min: 3, max: 6, tag: "推理 · 决斗", time: "约 15 分钟", blurb: "《出包魔法师》的续作。闯进幽灵宅邸，你头上多了一个只有别人看得见的身份。猜出自己是谁就能用他的本事，猜错就掉血；也可以直接找人决斗，翻开比大小。先集齐 7 颗宝石的人赢。人不够可以加电脑。", art: img("/assets/hall/aw-card.webp"), bg: "#5a4a80", fill: true, online: "/?game=aw", join: (c) => "/?game=aw&room=" + c.toUpperCase() },
   { id: "gh", added: "2026-12-23", title: "奥地利大饭店", en: "Grand Austria Hotel", min: 1, max: 4, tag: "策略 · 经营", time: "50–100 分钟", blurb: "在维也纳开一家大饭店：拿骰子备餐、备房间、雇员工，把客人一位位送进房间，还得讨皇帝欢心。含「华尔兹」扩展的舞会、名人、各家酒店等五个模块，想开哪个开哪个。一个人可以挑战官方单人对手，人不够也能加电脑。", art: img("/assets/hall/gh-card.webp"), bg: "#c9d2b4", fill: true, online: "/?game=gh", join: (c) => "/?game=gh&room=" + c.toUpperCase() },
   { id: "we", added: "2026-12-23", title: "狼人真言", en: "Werewords", min: 2, max: 20, tag: "猜词 · 隐藏身份", time: "10 分钟", blurb: "村长心里有个词，只能回答「是」或「不是」。大家抢着提问，狼人知道答案却在带偏你。猜中了，狼人还能靠认出先知翻盘；没猜中，就投票抓狼。打字和语音都能玩。", art: img("/assets/hall/we-card.webp"), bg: "#27418a", fill: true, online: "/?game=we", join: (c) => "/?game=we&room=" + c.toUpperCase() },
   { id: "crime-scene", updated: "2026-12-23", added: "2026-11-21", title: "犯罪现场", en: "Deception: Murder in Hong Kong", min: 4, max: 12, tag: "推理 · 隐藏身份", time: "20 分钟", blurb: "鉴证专家只能用场景板给出提示。调查员要在公开的证物和行凶手法中找出真正的组合，凶手与帮凶会混在讨论中误导大家。", art: <CrimeSceneCover kind="card" />, bg: "#30201c", fill: true, online: "/?game=crime-scene", join: (c) => `/?game=crime-scene&room=${c.toUpperCase()}` },

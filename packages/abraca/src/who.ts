@@ -10,7 +10,7 @@ export const ROLES = [1, 2, 3, 4, 5, 6] as const;
 export const COPIES: Record<number, number> = { 1: 6, 2: 5, 3: 4, 4: 3, 5: 2, 6: 1 };
 export const WHO_LIFE = 5, WHO_GOAL = 7;
 export type WhoOptions = Record<string, never>;
-export interface WhoSeat { hp: number; gems: number; card: number | null }
+export interface WhoSeat { hp: number; gems: number; card: number | null; /** 整局猜中、猜错的次数 */ tally: [number, number] }
 export type WhoEvent =
   | { id: number; t: "guess"; seat: number; n: number; card: number; ok: boolean; forced?: true; hurt: [number, number][]; heal: number; gem: number; out: number[]; /** 清洁工偷看到的牌，只发给本人 */ peek?: number }
   | { id: number; t: "dare"; seat: number; to: number }
@@ -67,7 +67,7 @@ function after(s: WhoState, drawers: number[], both: number[] | null) {
 function guess(s: WhoState, seat: number, n: number, rng: Rng) {
   need(ROLES.includes(n as 1), "没有这个身份");
   const me = s.seats[seat]!, others = alive(s).filter(i => i !== seat), ok = me.card === n; let heal = 0, gem = 0, peek: number | undefined, hit: ReturnType<typeof hurtAll> = { hurt: [], out: [] };
-  const card = reveal(s, seat, rng);
+  const card = reveal(s, seat, rng); me.tally[ok ? 0 : 1]++;
   if (!ok) hit = hurtAll(s, [seat], 1);
   else if (n === 1) { peek = s.deck.shift()!; s.deck.push(peek); }
   else if (n === 2) gem = 1;
@@ -96,7 +96,7 @@ export const who: Rules<WhoState, WhoMove, WhoOptions, WhoView> = {
   options: () => ({}),
   setup(n, _opts, starter, rng) {
     need(n >= 3 && n <= 6, "这款需要 3–6 人");
-    const s: WhoState = { opts: {}, phase: "play", round: 1, turn: starter, dare: null, seats: Array.from({ length: n }, () => ({ hp: WHO_LIFE, gems: 0, card: null })), deck: [], shown: [], log: [], nextId: 1, ready: [], result: null };
+    const s: WhoState = { opts: {}, phase: "play", round: 1, turn: starter, dare: null, seats: Array.from({ length: n }, () => ({ hp: WHO_LIFE, gems: 0, card: null, tally: [0, 0] })), deck: [], shown: [], log: [], nextId: 1, ready: [], result: null };
     deal(s, rng); return s;
   },
   apply(s, seat, move, rng) {
@@ -128,7 +128,7 @@ export const who: Rules<WhoState, WhoMove, WhoOptions, WhoView> = {
   beat(s) {
     if (s.phase === "review") return 0; if (!s.log.length) return 2600;
     const at = s.log.findLastIndex(e => e.t !== "draw"), e = s.log[at]!;
-    return e.t === "duel" ? 4300 + e.out.length * 500 : e.t === "guess" ? 3300 + e.out.length * 400 : 1300;
+    return e.t === "duel" ? 4300 + (e.gem === null ? 0 : 500) + e.out.length * 500 : e.t === "guess" ? (!e.ok ? 3100 : e.n === 1 ? 5300 : e.n === 3 ? 3900 : 3300) + e.out.length * 400 : 1300;
   },
   ranking(s) {
     if (s.phase !== "over") return null; const r = s.result!, won = (i: number) => Number(r.champions.includes(i));

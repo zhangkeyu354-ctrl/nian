@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import type { Rules } from "../../../packages/abraca/src/rules.ts";
-import { CLOCKS, type Base, type RoomAction, type RoomSnapshot, type RoomWait } from "../../../packages/abraca/src/protocol.ts";
+import { CLOCKS, SAYINGS, type Base, type RoomAction, type RoomSnapshot, type RoomWait } from "../../../packages/abraca/src/protocol.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 
@@ -210,7 +210,7 @@ export function attachAbraca(io: Server, rules: AnyRules, directory: string, opt
   const game = rules.game, channel = (code: string) => game + ":" + code, R = game + "Room", T = game + "Token", P = game + "PlayerId";
   const store = new AbracaRooms(rules, directory, options.clock, options.maxRooms, options.idleMs, code => !!io.sockets.adapter.rooms.get(channel(code))?.size || partyOwnsRoom(io, game, code));
   const life = tokenRoomLifecycle(io, game, store.rooms, directory, channel, { socketPrefix: game, remove: r => store.drop(r.code) });
-  const seen = new Map<string, string>();
+  const seen = new Map<string, string>(), said = new Map<string, number>();
   const broadcast = (r: AbracaRoom) => {
     for (const id of io.sockets.adapter.rooms.get(channel(r.code)) ?? []) { const socket = io.sockets.sockets.get(id); if (socket?.data[R] === r) socket.emit(game + ":update", r.snapshot(r.me(socket.data[T]))); }
     seen.set(r.code, r.waitKey());
@@ -222,7 +222,7 @@ export function attachAbraca(io: Server, rules: AnyRules, directory: string, opt
       try { if (r.tick() || r.file.state && r.humansHere() && seen.get(r.code) !== r.waitKey()) broadcast(r); }
       catch (error) { console.error(game + " tick", error instanceof Error ? error.message : "tick failed"); }
     }
-    if (Date.now() >= nextPrune) { nextPrune = Date.now() + 60_000; try { store.prune(); for (const code of seen.keys()) if (!store.rooms.has(code)) seen.delete(code); } catch (error) { console.error(game + " cleanup", error instanceof Error ? error.message : "failed"); } }
+    if (Date.now() >= nextPrune) { nextPrune = Date.now() + 60_000; said.clear(); try { store.prune(); for (const code of seen.keys()) if (!store.rooms.has(code)) seen.delete(code); } catch (error) { console.error(game + " cleanup", error instanceof Error ? error.message : "failed"); } }
   }, 250);
   loop.unref(); onEngineClose(io, () => clearInterval(loop));
   io.on("connection", (socket: Socket) => {
@@ -259,6 +259,13 @@ export function attachAbraca(io: Server, rules: AnyRules, directory: string, opt
       // 几个人同时点「继续」时版本会变，不能算过期
       if (req.version !== r.file.version && action?.type !== "READY") fail("桌面已更新，请再点一次");
       r.command(p.id, action, partyOwnsRoom(io, game, r.code)); broadcast(r); return {};
+    });
+    // 桌上起哄的短句：只转发编号，不进存档
+    on("say", req => {
+      const r = find(req.code), p = r.me(req.token) ?? fail("请先重新确认座位"), now = Date.now();
+      if (socket.data[R] !== r || !Number.isInteger(req.k) || (req.k as number) < 0 || (req.k as number) >= SAYINGS.length) fail("请求格式错误");
+      if (now - (said.get(p.id) ?? 0) < 1200) fail("说得太快了"); said.set(p.id, now);
+      io.to(channel(r.code)).emit(game + ":say", { seat: r.file.players.indexOf(p), k: req.k }); return {};
     });
     socket.on("disconnect", leave);
   });
