@@ -15,6 +15,7 @@ import {
   type DDState,
   type Command,
 } from "../../../packages/doodle-dash/src/index.ts";
+import { doodleFor, partOf } from "../../../packages/doodle-dash/src/doodles.ts";
 import { DD_EVENTS as E, DD_EMOTES, type DDAction, type DDSnapshot } from "../../../packages/shared/src/dd-protocol.ts";
 
 interface Seat { id: string; name: string; token: string; ready: boolean; bot?: boolean }
@@ -37,6 +38,11 @@ interface Options { allowFixedSeed?: boolean }
 function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw Error(msg);
 }
+/** 人机一幅画要画多久（h 为 0..999）、中途分几次存档 */
+const botDrawMs = (h: number) => 7000 + h * 18;
+const BOT_STEPS = 8;
+/** 人机猜之前等多久：要够大家看完翻画和笔画重现（网页 dd/staged.ts、dd/Replay） */
+const BOT_GUESS_MS = 6000;
 const GAME = new Set(["PICK", "FINISH", "ROLL", "GUESS", "JUDGE", "REPORT", "REPORT_VOTE", "NEXT", "SWAP"]);
 const BOT_NAMES = ["人机阿涂", "人机小鸦", "人机墨墨", "人机点点", "人机线线", "人机圈圈"];
 
@@ -187,6 +193,9 @@ export class DDRoom {
     this.save();
     return true;
   }
+  private doodle(st: DDState, bot: number, h: number) {
+    return doodleFor(CARDS[st.card].words[st.pick! - 1].forms, h + bot * 1000 + st.card * 7);
+  }
   private botStep(st: DDState, now: number): DDState | null {
     const bots = this.file.players.map((p, i) => (p.bot ? i : -1)).filter((i) => i >= 0);
     if (!bots.length) return null;
@@ -206,13 +215,21 @@ export class DDRoom {
     if (st.phase === "DRAW" && !st.stopped) {
       if (st.die !== null && bots.includes(st.die) && now - st.lastRollAt > 650) return act({ type: "ROLL", actor: st.die });
       for (const b of bots)
-        if (b !== st.guesser && !st.finished.includes(b) && now - st.drawStart > 7000 + hash(b) * 18)
-          return act({ type: "FINISH", actor: b, drawing: botDoodle(hash(b + 50)) });
+        if (b !== st.guesser && !st.finished.includes(b) && now - st.drawStart > botDrawMs(hash(b)))
+          return act({ type: "FINISH", actor: b, drawing: partOf(this.doodle(st, b, hash(b + 50)), 1, BOT_STEPS + 1) });
+      // 人机边画边存，被骰子叫停时留下画到一半的画（和真人一样，不广播）
+      for (const b of bots) {
+        if (b === st.guesser || st.finished.includes(b)) continue;
+        const step = Math.min(BOT_STEPS, Math.floor(((now - st.drawStart) / botDrawMs(hash(b))) * BOT_STEPS));
+        if (step <= st.drawings[b].rev) continue;
+        this.file.state = reduceDD(this.file.state!, { type: "SAVE", actor: b, drawing: partOf(this.doodle(st, b, hash(b + 50)), step / BOT_STEPS, step) }, now);
+        this.dirty = true;
+      }
     }
     if (st.phase === "REVEAL") {
       if (st.vote && since > 1800) for (const b of bots) if (b !== st.guesser && !(b in st.vote.votes)) return act({ type: "JUDGE", actor: b, accept: false });
       if (st.violation && since > 1800) for (const b of bots) if (!(b in st.violation.votes) && b !== st.violation.artist) return act({ type: "REPORT_VOTE", actor: b, accept: false });
-      if (!st.vote && !st.violation && bots.includes(st.guesser) && since > 3500) {
+      if (!st.vote && !st.violation && bots.includes(st.guesser) && since > BOT_GUESS_MS) {
         const pool = CARDS[st.card].words;
         const guess = hash(st.groupIndex + 77) % 3 === 0 ? pool[st.pick! - 1].forms[0] : pool[(st.pick! + st.groupIndex) % 7].forms[0];
         return act({ type: "GUESS", actor: st.guesser, text: guess });
@@ -387,22 +404,4 @@ export function attachDoodleDash(io: Server, directory: string, opts: { maxRooms
     socket.on("disconnect", leave);
   });
   return { rooms, broadcast, close: () => (clearInterval(timer), clearInterval(botTimer)) };
-}
-
-/** 人机的涂鸦：几笔随机曲线 */
-function botDoodle(h: number) {
-  let x = h + 1;
-  const rnd = () => ((x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff), x / 0x7fffffff);
-  const strokes = Array.from({ length: 3 + (h % 4) }, () => {
-    const p: number[] = [];
-    let cx = 200 + rnd() * 600,
-      cy = 150 + rnd() * 700;
-    for (let i = 0; i < 14; i++) {
-      cx = Math.min(990, Math.max(10, cx + (rnd() - 0.5) * 120));
-      cy = Math.min(990, Math.max(10, cy + (rnd() - 0.5) * 120));
-      p.push(Math.round(cx), Math.round(cy));
-    }
-    return { w: 10, p };
-  });
-  return { rev: 1, strokes };
 }
