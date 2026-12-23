@@ -9,6 +9,8 @@ import { getCardDisplayName, translateCardText } from './components/common/cardT
 import { getGuestDispatchLabel } from './components/common/guestText'
 import { getParentFatherOptionText } from './components/common/parentCardText'
 import { prepareLogEntry } from './components/board/log-rendering'
+import { moorSpecialActionEffectParams } from '../shared/projections/moor-special-actions'
+import type { MoorSpecialActionId } from '../shared/moor/types'
 import { setCardMeta, type CardMeta } from './services/card-meta'
 
 type ResourceExchangeLabelParams = {
@@ -162,3 +164,4 @@ export const Goods = ({ of, pay, vp }: { of: PaymentResourceMap; pay?: boolean; 
 export const optionContent = (option: ActionChoiceOption, sourceCard?: string) => renderOptionContent(zh, option, sourceCard)
 export const effect = (preview: NonNullable<ActionChoiceOption['descriptionPreview']>) => renderDescriptionPreview(zh, preview)
 export const logParts = (entry: GameState['log'][number], names: Record<string, string>, colors: Record<string, PlayerState['color']>) => prepareLogEntry(entry, zh, names, colors).parts
+export const moorEffect = (id: MoorSpecialActionId, players: number) => t(zh, `moor.specialActions.effects.${id}`, moorSpecialActionEffectParams(id, players) as Record<string, number>)

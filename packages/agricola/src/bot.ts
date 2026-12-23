@@ -181,6 +181,8 @@ export function value(p: PlayerState, round: number): number {
     if (rooms <= 4 && rooms <= heads) v += late * 1.6 * Math.min(1, (Math.min(5, r[p.houseType]) / 5 + Math.min(2, r.reed) / 2) / 2);
     for (const [k, each] of [["sheep", 0.35], ["boar", 0.45], ["cattle", 0.55]] as const) if (r[k] >= 2) v += each * Math.min(3, left * 0.4);
   }
+  // 沼泽扩展：清掉的地更值钱，燃料要够下次取暖
+  const land = (p.farmTerrain as unknown[] | undefined)?.length; if (land !== undefined) { const heat = Math.max(0, rooms - (p.houseType === "stone" ? 2 : p.houseType === "clay" ? 1 : 0)), fuel = r.fuel ?? 0; v -= land * 0.5 * early + Math.max(0, heat - fuel - Math.min(2, r.wood)) * (next - round < 2 ? 2 : 0.8); v += Math.min(4, fuel) * 0.25 + step(r.horse ?? 0, [1, 2, 4, 6]); }
   // 粮食：到下次收获前还差多少。离得越近越要命
   const reap = p.fields.reduce((n, f) => n + (f.stacks.length ? 1 : 0), 0), meat = cook ? r.sheep * 2 + r.boar * (cook + 1) + r.cattle * (cook + 2) : 0, spare = r.grain * (oven || cook ? 1.6 : 1) + r.vegetable * (cook ? 2 : 1), need = heads * 2, have = r.food + Math.min(need, spare * 0.8 + meat * 0.8 + reap * 0.7), near = next - round;
   v -= Math.max(0, need - have) * (near === 0 ? 2.8 : near === 1 ? 1.5 : near === 2 ? 1 : 0.75); v += Math.min(Math.max(0, r.food - need), 8) * (left > 1 ? 0.35 : 0) + Math.min(r.food, need) * 0.3;
@@ -189,19 +191,31 @@ export function value(p: PlayerState, round: number): number {
 const VP: Record<string, number> = { Well: 4, ClayOven: 2, StoneOven: 3, Joinery: 2, Pottery: 2, Basket: 2, Fireplace: 1, CookingHearth: 1 };
 const cardVp = (id: string) => VP[id.replace(/^Major_/, "").replace(/\d+$/, "")] ?? (id.startsWith("Major_") ? 2 : 0.6);
 
+const TERRAIN: Record<string, string> = { "cut-peat": "moor", "fell-trees": "forest", "slash-and-burn": "forest" };
+/** 沼泽扩展：能试的特别行动。清地时挑靠近房子和旧田的那块。 */
+function specials(core: GameCore, seat: number): Step[] {
+  const s = core.state, me = s.players[seat], cards = (s.farmersOfTheMoor as { specialActionCards?: { id: string; actions: string[]; location: { kind: string; playerId?: string } }[] } | null)?.specialActionCards ?? [], out: Step[] = [];
+  const near = (t: Tile) => [...me.fields, ...me.roomTiles].filter(x => Math.abs(x.row - t.row) + Math.abs(x.col - t.col) === 1).length, land = [...(me.farmTerrain as (Tile & { kind: string })[] | undefined) ?? []].sort((a, b) => near(b) - near(a));
+  for (const c of cards) if (c.location.kind === "market" || c.location.kind === "solo-current" || c.location.kind === "playerFaceUp" && c.location.playerId !== me.id) for (const id of c.actions) {
+    const kind = TERRAIN[id]; if (!kind) { if (id !== "horse-market" || me.pastures.length || me.improvements.some(i => /Fireplace|Hearth/.test(i))) out.push({ t: "special", card: c.id, id }); continue; }
+    const at = land.filter(t => t.kind === kind).find(t => id !== "slash-and-burn" || !me.fields.length || me.fields.some(x => Math.abs(x.row - t.row) + Math.abs(x.col - t.col) === 1)); if (at) out.push({ t: "special", card: c.id, id, payload: { tile: { row: at.row, col: at.col } } });
+  }
+  return out;
+}
 /** 最多试走这么多遍。 */
 const TRIES = 14;
 /** 把几种去处各走一遍，看走完农场值多少，再退回来挑最好的。每走完一遍停一下，让服务器先做别的事；停的时候局面已经退回原样。 */
 function* think(core: GameCore, seat: number): Generator<undefined, Step[] | null> {
   const s = core.state, me = () => core.state.players[seat], round = s.round;
-  const list = core.getAvailableActions(seat).map(a => ({ id: a.spaceId, n: rate(core, me(), a.spaceId) })).sort((a, b) => b.n - a.n); if (list.length < 2) return null;
+  const list = core.getAvailableActions(seat).map(a => ({ id: a.spaceId, n: rate(core, me(), a.spaceId) })).sort((a, b) => b.n - a.n), moor = specials(core, seat); if (list.length + moor.length < 2) return null;
+  const starts: Step[] = list.map(x => ({ t: "space", id: x.id })); starts.splice(Math.min(3, starts.length), 0, ...moor);
   let best: { steps: Step[]; v: number } | null = null, tries = 0;
   const back = (i: Interaction) => { for (let n = 0; n < 40; n++) { if (i.stateId === "idle") return true; const whole = i.allowedCommands.includes("undoAction"); if (!whole && !i.allowedCommands.includes("undoStep")) return false; const r = whole ? core.undoAction() : core.undoStep(); if (!r.ok) return false; i = r.interaction; } return false; };
-  for (const { id } of list) {
+  for (const from of starts) {
     let width = 1;
     for (let turn = 0; turn < width && turn < 5; turn++) {
-      if (tries++ >= TRIES && best) return best.steps;
-      const steps: Step[] = [{ t: "space", id }], first = core.takeAction(seat, id); if (!first.ok) break;
+      if (tries++ >= TRIES + moor.length && best) return best.steps;
+      const steps: Step[] = [from]; let first: Response; try { first = play(core, seat, from); } catch { break; } if (!first.ok) break;
       let forked = false, n = 0, i = first.interaction;
       while (i.stateId === "wait" && i.playerIndex === seat && i.request?.kind !== "confirm-next-player" && i.request?.kind !== "confirm-player-switch" && n++ < 24) {
         let skip = 0; if (i.request?.kind === "choice" && !forked) { const m = (i.request.options ?? []).filter(o => !o.disabled).length; if (m > 1) { forked = true; width = Math.max(width, m); skip = turn; } }
@@ -209,7 +223,7 @@ function* think(core: GameCore, seat: number): Generator<undefined, Step[] | nul
         if (!done) break; steps.push(done);
       }
       // 换到别人或进了下一轮就退不回来了：只有停在「结束回合」的才算数
-      const v = value(me(), round) + (id === "meeting-place" && !s.players[seat].startPlayer ? 0.8 : 0);
+      const v = value(me(), round) + (from.t === "special" ? 1.6 : 0) + (from.t === "space" && from.id === "meeting-place" && !s.players[seat].startPlayer ? 0.8 : 0);
       if (i.stateId === "wait" && i.request?.kind === "confirm-next-player" && (!best || v > best.v)) best = { steps, v };
       if (!back(i)) return null; yield;
     }

@@ -1,11 +1,13 @@
 import textUrl from "../../../../packages/agricola/data/text.zh.json?url";
 import { registerText, say, type CardMeta } from "./words.mjs";
-export { cardName, effect, Goods, logParts, optionContent, Rich, say, type CardMeta } from "./words.mjs";
+export { cardName, effect, Goods, logParts, moorEffect, optionContent, Rich, say, type CardMeta } from "./words.mjs";
 
 let cards: Record<string, CardMeta> = {}, loading: Promise<void> | null = null;
 /** 一千多张牌的中文有点大，进房间才取；失败了下次再试。 */
 export function loadWords() {
-  return loading ??= fetch(textUrl).then(r => { if (!r.ok) throw Error("卡牌文字没取到"); return r.json(); }).then((t: { messages: Record<string, string>; cards: Record<string, CardMeta> }) => { cards = t.cards; registerText(t.messages, t.cards); }).catch(e => { loading = null; throw e; });
+  return loading ??= fetch(textUrl).then(r => { if (!r.ok) throw Error("卡牌文字没取到"); return r.json(); }).then((t: { messages: Record<string, string>; cards: Record<string, CardMeta> }) => { cards = t.cards; 
+    // 行动格的名字全站用同一套
+    for (const [id, [name]] of Object.entries(SPACE)) t.messages[`actions.${id}.name`] = name; registerText(t.messages, t.cards); }).catch(e => { loading = null; throw e; });
 }
 export const wordsReady = () => !!Object.keys(cards).length;
 export const allCards = () => Object.values(cards);
@@ -34,9 +36,13 @@ const SPACE: Record<string, [string, string, string]> = {
   "major-improvement": ["主要改良", "大小改良", "建 1 个主要改良，或者打出 1 张小改良"], "western-quarry": ["西采石场", "", "拿走这里所有石料。每轮补 1 石料"], "eastern-quarry": ["东采石场", "", "拿走这里所有石料。每轮补 1 石料"],
   "wish-children": ["想要孩子", "添人", "家里有空房才能用。添 1 口人，还可以打出 1 张小改良"], "urgent-wish-children": ["急着要孩子", "添人", "没有空房也能添 1 口人"], "house-redevelopment": ["翻修房屋", "翻修 改良", "把整座房子翻修一级，之后可以建 1 个主要改良或打出 1 张小改良"],
   "cultivation": ["耕作", "犁田 播种", "犁 1 块田，也可以播种"], "farm-redevelopment": ["翻修农场", "翻修 围栏", "把整座房子翻修一级，之后可以建围栏"],
+  "moor-infirmary": ["医务室", "人数不限", "拿 1 食物。来几个人都行。生病的人只能派到这里"], "moor-resource-market-12": ["资源市场", "", "拿 1 食物和 1 石料"],
+  "season-spring-animal-and-fruit": ["动物与果实", "生崽 播种", "只有自己的牲口生崽，也可以播种，先后随意"], "season-summer-farmers-market": ["农夫市场", "犁田 烤面包", "犁 1 块田，也可以再烤面包或卖谷物"], "season-autumn-thanksgiving": ["感恩节", "收田 蔬菜", "只收自己的田，也可以拿 1 蔬菜"], "season-winter-romantic-evening": ["浪漫夜晚", "添人", "没有空房也能添 1 口人。付 2 木材，另外剩几次收获就付几食物"],
   "copse-56": ["小树林", "", "拿走这里所有木材。每轮补 1 木材"], "grove-56": ["树林", "", "拿走这里所有木材。每轮补 2 木材"], "hollow-56": ["洼地", "", "拿走这里所有黏土。每轮补 3 黏土"], "riverbank-forest-56": ["河岸森林", "＋1 芦苇", "拿走这里所有木材，再拿 1 芦苇。每轮补 1 木材"], "resource-market-56": ["资源市场", "", "拿 1 芦苇、1 木材和 1 石料"],
   "animal-market-56": ["动物市场", "选动物", "选一种：1 羊加 1 食物，1 野猪，或者付 1 食物换 1 牛"], "house-building-56": ["建造房屋", "建房", "只能建房间"], "modest-wish-children-56": ["想要孩子", "添人", "第 5 轮起可用。家里有空房才能添 1 口人"],
   "farm-supplies-6": ["农场补给", "买谷 犁田", "付 1 食物买 1 谷物，付 1 食物犁 1 块田，可以都做"], "corral-6": ["小畜栏", "补动物", "按羊、野猪、牛的顺序，拿 1 只你还没有的动物"], "side-job-6": ["副业", "畜栏 烤面包", "付 1 木材建 1 个畜栏，也可以再烤面包"], "improvement-6": ["改良", "改良", "打出 1 张小改良。第 5 轮起也可以建主要改良"], "resource-trade-6": ["资源交易", "选材料", "拿 1 食物，再选芦苇或石料，再选木材或黏土"],
 };
 /** 固定拿的货，格子上直接画出来。 */
 export const FIXED: Record<string, Record<string, number>> = { "grain-seeds": { grain: 1 }, "vegetable-seeds": { vegetable: 1 }, "day-laborer": { food: 2 }, "resource-market-4": { reed: 1, stone: 1, food: 1 }, "resource-market": { food: 1 }, "resource-market-56": { reed: 1, wood: 1, stone: 1 }, "moor-resource-market-12": { food: 1, stone: 1 }, "moor-infirmary": { food: 1 } };
+/** 每个季节的规矩。 */
+export const SEASON: Record<string, [string, string]> = { spring: ["春", "建围栏时白送 2 段，至少要自己付 1 段"], summer: ["夏", "捕鱼多拿 1 食物，打零工多拿 1 谷物，每建 1 间房可以白建 1 个畜栏，不用取暖"], autumn: ["秋", "主要改良少付 1 份建材"], winter: ["冬", "每犁 1 块田付 1 食物，第 11 轮前不能捕鱼"] };

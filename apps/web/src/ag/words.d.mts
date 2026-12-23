@@ -9,3 +9,4 @@ export const Goods: FC<{ of: Amounts; pay?: boolean; vp?: number }>;
 export function optionContent(option: Option, sourceCard?: string): ReactNode;
 export function effect(preview: unknown): ReactNode;
 export function logParts(entry: unknown, names: Record<string, string>, colors: Record<string, string>): ReactNode[];
+export function moorEffect(id: string, players: number): string;

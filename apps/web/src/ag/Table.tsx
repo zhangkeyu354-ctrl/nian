@@ -8,7 +8,7 @@ import type { AgNet } from "./net.ts";
 import { Num } from "./num.tsx";
 import { Bit, Card, KIND, ParentCard, Piece, Pile, Sheet, tint } from "./parts.tsx";
 import { cue } from "./sfx.ts";
-import { cardName, logParts, maybe, metaOf, optionContent, Rich, say, spaceName, spaceText } from "./words.ts";
+import { cardName, logParts, maybe, metaOf, moorEffect, optionContent, Rich, say, SEASON, spaceName, spaceText } from "./words.ts";
 
 const people = (p: PlayerState) => p.workers.filter(w => w.isActive || w.isNewborn).length;
 const cardsOf = (p: PlayerState) => ({ occupation: p.occupationPlayed, major: p.improvements.filter(c => metaOf(c)?.type === "major"), minor: [...new Set([...p.minorPlayed, ...p.improvements.filter(c => metaOf(c)?.type !== "major")])] });
@@ -28,14 +28,15 @@ function Stock({ p, moor }: { p: PlayerState; moor: boolean }) {
 /** 轮到谁、收获还有多远。 */
 function Status({ snap, me }: { snap: AgSnapshot; me: number }) {
   const v = snap.view!, next = HARVESTS.find(h => h >= v.round) ?? 14, p = v.players[me], need = p?.harvestRequirements as { food?: number; fuel?: number } | undefined, soon = next - v.round, who = v.waiting.filter(i => i !== me).map(i => v.players[i]?.name).join("、");
-  return <div className="ag-status"><p role="status">{v.waiting.includes(me) ? <b>轮到你</b> : who ? <>等{who}</> : null}</p><p data-soon={!soon || undefined}>{soon ? `再过 ${soon} 轮收获` : "本轮结束收获"}{need?.food ? <>，要 {need.food}<Bit k="food" size={16}/></> : null}{need?.fuel ? <> {need.fuel}<Bit k="fuel" size={16}/></> : null}</p></div>;
+  const season = (v.season as { currentSeason?: string } | null)?.currentSeason, now = season ? SEASON[season] : null;
+  return <><div className="ag-status"><p role="status">{v.waiting.includes(me) ? <b>轮到你</b> : who ? <>等{who}</> : null}</p><p data-soon={!soon || undefined}>{soon ? `再过 ${soon} 轮收获` : "本轮结束收获"}{need?.food ? <>，要 {need.food}<Bit k="food" size={16}/></> : null}{need?.fuel ? <> {need.fuel}<Bit k="fuel" size={16}/></> : null}</p></div>{now && <p className="ag-season" data-season={season}><b>{now[0]}</b>{now[1]}</p>}</>;
 }
 
 type MoorCard = { id: string; actions: string[]; location: { kind: string; playerId?: string; inUse?: boolean } };
 const TERRAIN: Record<string, string> = { "cut-peat": "moor", "fell-trees": "forest", "slash-and-burn": "forest" };
 function Moor({ v, me, busy, pick }: { v: AgView; me: PlayerState | undefined; busy: boolean; pick: (card: string, id: string) => void }) {
   const list = (v.moor as { specialActionCards?: MoorCard[] } | null)?.specialActionCards ?? [], can = me?.moorSpecialActionAvailability as Record<string, Record<string, boolean>> | undefined;
-  return <div className="ag-moor"><p className="ag-tip">轮到你时，可以先做一个特别行动，不用派人。拿走的牌翻面前，别人再用要付你 2 食物</p>{list.filter(c => !/^solo-(draw|discard)$/.test(c.location.kind)).map(c => { const owner = v.players.find(p => p.id === c.location.playerId), down = c.location.kind === "playerFaceDown", mine = owner?.id === me?.id; return <section key={c.id} data-off={down || undefined}><h3>{!owner ? "公共牌" : mine ? "在你这里" : `在${owner.name}那里`}{down ? "，这一轮用完了" : owner && !mine ? "，借用付 2 食物" : ""}</h3><div className="ag-options">{c.actions.map(a => <button type="button" key={a} className="ag-option" disabled={busy || !can?.[c.id]?.cardUsable || !can[c.id][a]} onClick={() => pick(c.id, a)}><b>{maybe("moor.specialActions." + a)}</b><small><Rich text={maybe("moor.specialActions.effects." + a).replace(/\{\w+\}/g, a === "black-market" ? "1" : "")}/></small></button>)}</div></section>; })}</div>;
+  return <div className="ag-moor"><p className="ag-tip">这一回合可以不派人，改做一个特别行动。同一张牌别人也能再用一次，要付 2 食物</p>{list.filter(c => !/^solo-(draw|discard)$/.test(c.location.kind)).map(c => { const owner = v.players.find(p => p.id === c.location.playerId), down = c.location.kind === "playerFaceDown", mine = owner?.id === me?.id; return <section key={c.id} data-off={down || undefined}><h3>{!owner ? "公共牌" : mine ? "在你这里" : `在${owner.name}那里`}{down ? "，这一轮用完了" : owner && !mine ? "，借用付 2 食物" : ""}</h3><div className="ag-options">{c.actions.map(a => <button type="button" key={a} className="ag-option" disabled={busy || !can?.[c.id]?.cardUsable || !can[c.id][a]} onClick={() => pick(c.id, a)}><b>{maybe("moor.specialActions." + a)}</b><small>{moorEffect(a, v.players.length)}</small></button>)}</div></section>; })}</div>;
 }
 
 export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; me: number; act: Act; busy: boolean; net: AgNet; onRef?: ReactNode }) {
@@ -54,11 +55,11 @@ export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; m
   return <div className="ag-play" data-asking={ask ? "" : undefined}>
     <div className="ag-side"><Rounds view={v}/><Seats snap={snap} look={shown.id} set={id => setSeen(id === seen ? null : id)}/>
       <Farm p={shown} view={v} marks={own ? terrain ?? ask?.marks : undefined} onTile={own ? special ? k => setSpecial({ ...special, tile: k }) : ask?.onTile : undefined} edges={own ? ask?.edges : undefined} chosen={own ? ask?.chosen : undefined} onEdge={own ? ask?.onEdge : undefined} zones={own ? ask?.zones : undefined}/>
-      <Stock p={shown} moor={!!v.moor}/><Status snap={snap} me={me}/></div>
+      <Stock p={shown} moor={!!v.moor}/><Status snap={snap} me={me}/>{hand.length > 0 && own && <div className="ag-desk"><div className="ag-cards">{hand.map(c => <Card key={c} id={c} onClick={() => setCard(c)}/>)}</div></div>}</div>
     <div className="ag-main">
       <Board snap={snap} picked={space} onPick={pickSpace}/>
       <div className="ag-dock">
-        {ask && !special ? ask.panel : special ? <section className="ag-ask"><header><h2>{maybe("moor.specialActions." + special.id)}</h2></header><p>{maybe("moor.specialActions.effects." + special.id)}。点一格{TERRAIN[special.id] === "moor" ? "沼泽" : "林地"}</p><div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpecial(null)}>算了</button><button type="button" className="ag-btn main" disabled={busy || !special.tile} onClick={() => void act({ t: "special", card: special.card, id: special.id, payload: { tile: tileOf(special.tile!) } })}>就这格</button></div></section>
+        {ask && !special ? ask.panel : special ? <section className="ag-ask"><header><h2>{maybe("moor.specialActions." + special.id)}</h2></header><p>{moorEffect(special.id, v.players.length)}。点一格{TERRAIN[special.id] === "moor" ? "沼泽" : "林地"}</p><div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpecial(null)}>算了</button><button type="button" className="ag-btn main" disabled={busy || !special.tile} onClick={() => void act({ t: "special", card: special.card, id: special.id, payload: { tile: tileOf(special.tile!) } })}>就这格</button></div></section>
           : place ? <section className="ag-ask" data-kind="space"><header><h2>{spaceName(place.id)}</h2>{Object.keys(place.resources).length > 0 && <Pile of={place.resources}/>}</header><p><Rich text={spaceText(place.id)}/></p><div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpace(null)}>算了</button>{idle && <button type="button" className="ag-btn main" data-testid="ag-send" disabled={busy || !v.open.includes(place.id)} onClick={() => void act({ t: "space", id: place.id })}>{v.open.includes(place.id) ? "派人去" : place.takenBy.length ? "已经有人了" : "现在去不了"}</button>}</div></section>
           : idle ? <p className="ag-hint">点一格行动，派人去</p> : null}
         <nav className="ag-nav">{mine && <button type="button" onClick={() => open("hand")}>手牌<b>{hand.length}</b></button>}<button type="button" onClick={() => open("played")}>{own ? "已打出" : shown.name + "的牌"}</button><button type="button" onClick={() => open("major")}>主要改良</button>{!!v.moor && <button type="button" onClick={() => open("moor")}>特别行动</button>}<button type="button" onClick={() => open("log")}>记录</button>
@@ -68,12 +69,14 @@ export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; m
     {page === "hand" && mine && <Sheet title={`手牌 ${hand.length}`} wide close={() => setPage(null)}><Pack title="职业" ids={mine.occupationHand} look={setCard}/><Pack title="小改良" ids={mine.minorHand} look={setCard}/>{!hand.length && <p className="ag-tip">没有手牌</p>}</Sheet>}
     {page === "played" && <Sheet title={own ? "你打出的牌" : shown.name + "打出的牌"} wide close={() => setPage(null)}>{Object.entries(cardsOf(shown)).map(([t, ids]) => <Pack key={t} title={KIND[t as "minor"]} ids={ids} look={setCard} p={shown}/>)}{!!shown.parentCards && <><h3>父母</h3><div className="ag-cards wide">{Object.values(shown.parentCards as Record<string, string>).map(c => <ParentCard key={c} id={c}/>)}</div></>}{!Object.values(cardsOf(shown)).flat().length && !shown.parentCards && <p className="ag-tip">还没打出牌</p>}</Sheet>}
     {page === "major" && <Sheet title="还能建的主要改良" wide close={() => setPage(null)}><div className="ag-cards">{v.majors.map(c => <Card key={c} id={c} onClick={() => setCard(c)}/>)}</div></Sheet>}
-    {page === "log" && <Sheet title="记录" close={() => setPage(null)}><ol className="ag-log">{v.log.map(l => <li key={l.n}>{logParts(l, names, colors)}</li>)}</ol></Sheet>}
+    {page === "log" && <Sheet title="记录" close={() => setPage(null)}><ol className="ag-log">{v.log.filter(l => !QUIET.has(l.key)).map(l => <li key={l.n} data-round={l.key === "log.enterRound" || undefined}>{logParts(l, names, colors)}</li>)}</ol></Sheet>}
     {page === "any" && <Sheet title="随时能用" close={() => setPage(null)}><div className="ag-options">{any.map(a => <button type="button" key={a.id} className="ag-option" data-value={a.id} disabled={busy} onClick={() => { setPage(null); void act({ t: "anytime", id: a.id }); }}>{ANY[a.id] ? <><b>{ANY[a.id][0]}</b><small>{ANY[a.id][1]}</small></> : <><b>{a.sourceCard ? cardName(a.sourceCard!) : maybe(a.labelKey)}</b><small>{optionContent({ ...a, value: a.id })}</small></>}</button>)}</div></Sheet>}
     {page === "moor" && <Sheet title="特别行动" close={() => setPage(null)}><Moor v={v} me={mine} busy={busy || !idle} pick={(c, id) => { setPage(null); if (TERRAIN[id]) setSpecial({ card: c, id, tile: null }); else void act({ t: "special", card: c, id }); }}/></Sheet>}
     {card && <CardSheet id={card} close={() => setCard(null)}/>}
   </div>;
 }
+/** 每轮补货和「某牌触发」这类流水太碎，不写进记录。 */
+const QUIET = new Set(["log.actionAccumulated", "log.resourceAccumulated", "log.workStarted", "log.cardTriggered", "log.cardEffectTrigger"]);
 const ANY: Record<string, [string, string]> = { exchange: ["换东西", "把粮食、牲口换成食物，或者用手上的炉子和作坊"], "discard-goods": ["扔掉物资", "把不要的东西退回去"], "reorg-animals": ["挪牲口", "重新安排牲口住哪儿"] };
 const Early = ({ children }: { children: ReactNode }) => <div className="ag-early">{children}</div>;
 /** 观众和没轮到的人没有提问，但钩子每次都要按同样的顺序跑。 */
