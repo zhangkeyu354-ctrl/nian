@@ -1,10 +1,11 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createServer } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Server } from "socket.io";
 import { io as client, type Socket } from "socket.io-client";
+import { PARTY_FINAL_MS } from "../../../packages/agricola/src/show.ts";
 import type { AgSettings, AgSnapshot } from "../../../packages/agricola/src/protocol.ts";
 import { AG_BOT_MS, AG_OFFLINE_MS, AG_SLOW_MS, AgRooms, attachAg, loadAg } from "../src/ag-rooms.ts";
 import { agricolaParty } from "../src/party-adapters/ag.ts";
@@ -54,7 +55,8 @@ describe("农场主房间", () => {
   it("打完整局后给出按座位的名次", () => {
     const f = offline(["甲"], 1), { room } = f; room.file.players[0].bot = true; room.humansHere = () => true;
     for (let i = 0; i < 3000 && room.phase !== "over"; i++) { f.pass(AG_BOT_MS + 1); room.tick(AG_BOT_MS, true); }
-    const end = agricolaParty(f.store).result(room.code)!; expect(end.finished).toBe(true); expect([...end.ranking].sort()).toEqual([0, 1]);
+    const party = agricolaParty(f.store); expect(party.result(room.code)).toBeNull();
+    const now = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(now + PARTY_FINAL_MS + 50), end = party.result(room.code)!; clock.mockRestore(); expect(end.finished).toBe(true); expect([...end.ranking].sort()).toEqual([0, 1]);
     const v = room.snapshot().view!, best = v.scores!.reduce((a, b) => b.total > a.total ? b : a); expect(room.file.players[end.ranking[0]].name).toBe(best.playerName);
     expect(new AgRooms(f.dir, f.clock).get(room.code)!.phase).toBe("over");
   }, 40_000);

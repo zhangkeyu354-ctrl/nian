@@ -12,6 +12,13 @@ export const moorSpecialActionBorrowCost = (state: GameState, cardId?: string): 
   state.farmersOfTheMoor?.specialActionCards.find(card => card.id === cardId)?.location.kind === 'playerFaceUp'
     ? { food: MOOR_SPECIAL_ACTION_BORROW_FOOD } : {}
 
+/** 本站改：单人局每张特别行动牌也印着多人局的人数，买马付不付钱、打工拿几份食物照那个人数算（规则书第 5 页）。 */
+export const moorSpecialActionPriceCount = (state: GameState): number => {
+  if (state.players.length !== 1) return state.players.length
+  const card = state.farmersOfTheMoor?.specialActionCards.find(candidate => candidate.location.kind === 'solo-current')
+  return card?.players.find(count => count > 1) ?? 1
+}
+
 export const moorSpecialActionBaseResources = (
   actionId: MoorSpecialActionId,
   playerCount: number,

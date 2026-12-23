@@ -1,7 +1,7 @@
 import type { FarmTilePosition, GameState, PlayerState, Resource } from '../contract/types'
 import { getMajorCard } from '../cards/major'
 import { getRegisteredMinorImprovement, getRegisteredOccupation } from '../cards/registry-display'
-import { moorSpecialActionBaseResources } from '../domain/moor-special-action-values'
+import { moorSpecialActionBaseResources, moorSpecialActionPriceCount } from '../domain/moor-special-action-values'
 import type { MoorSpecialActionId } from './types'
 
 export { MOOR_SPECIAL_ACTION_BORROW_FOOD, moorSpecialActionBorrowCost } from '../domain/moor-special-action-values'
@@ -26,7 +26,7 @@ export const getMoorSpecialActionEffectPlan = (
   actionId: MoorSpecialActionId,
   payload: { tile?: FarmTilePosition } = {},
 ): MoorSpecialActionEffectPlan => {
-  const base = moorSpecialActionBaseResources(actionId, state.players.length)
+  const base = moorSpecialActionBaseResources(actionId, moorSpecialActionPriceCount(state))
   const gain = { ...base.gain }
   if (actionId === 'cut-peat' || actionId === 'fell-trees') {
     const cards = [

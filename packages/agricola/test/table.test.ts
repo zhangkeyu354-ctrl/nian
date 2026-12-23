@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SetupOptions } from "../engine/index.mjs";
 import { OLD_DECKS, OLD_EXTRA } from "../src/protocol.ts";
+import { play } from "../src/bot.ts";
 import { AgTable } from "../src/table.ts";
 
 const run = (seed: number, options: SetupOptions, quick = true) => {
@@ -34,5 +35,16 @@ describe("农场主整局", () => {
     const t = AgTable.start(7, { playerCount: 3 }), text = JSON.stringify(t.view(0));
     for (const p of t.core.state.players.slice(1)) for (const c of [...p.minorHand, ...p.occupationHand]) expect(text).not.toContain(c);
     for (const c of t.core.state.players[0].minorHand) expect(text).toContain(c);
+  });
+  it("一个人玩沼泽，买马和打工按牌面上的人数算", () => {
+    const t = AgTable.start(7, { playerCount: 1, enableFarmersOfTheMoor: true }), moor = t.core.state.farmersOfTheMoor as { specialActionCards: { id: string; players: number[]; actions: string[]; location: unknown }[] }, got: Record<string, unknown> = {};
+    for (const card of moor.specialActionCards) {
+      for (const c of moor.specialActionCards) c.location = c === card ? { kind: "solo-current" } : { kind: "solo-discard", order: moor.specialActionCards.indexOf(c) };
+      for (const a of ["horse-market", "hiring-fair"] as const) if (card.actions.includes(a)) {
+        const u = AgTable.load(structuredClone(t.save())); u.core.state.players[0].resources.food = 5; const done = play(u.core, 0, { t: "special", card: card.id, id: a });
+        got[card.players.join("") + a] = [done.ok, u.core.state.players[0].resources.food];
+      }
+    }
+    expect(got).toEqual({ "13hiring-fair": [true, 7], "156horse-market": [true, 4], "156hiring-fair": [true, 6], "12horse-market": [true, 4], "12hiring-fair": [true, 6], "13horse-market": [true, 5], "14hiring-fair": [true, 6], "14horse-market": [true, 5] });
   });
 });

@@ -1,7 +1,7 @@
 import type { GameState, PlayerState } from '../contract/types'
 import type { MoorSpecialActionCardState, MoorSpecialActionId } from './types'
 import { hasHealthyWorkerAtHome } from './heating'
-import { moorSpecialActionBaseResources, moorSpecialActionBorrowCost } from '../domain/moor-special-action-values'
+import { moorSpecialActionBaseResources, moorSpecialActionBorrowCost, moorSpecialActionPriceCount } from '../domain/moor-special-action-values'
 export const isMoorSpecialActionCardUsableByPlayer = (
   card: MoorSpecialActionCardState,
   playerId: string,
@@ -20,7 +20,7 @@ export const canTakeVisibleMoorSpecialAction = (
   if (!isMoorSpecialActionCardUsableByPlayer(card, currentPlayer.id)) return false
   if (!hasHealthyWorkerAtHome(state, currentPlayer)) return false
   const borrowFood = moorSpecialActionBorrowCost(state, card.id).food ?? 0
-  const { cost } = moorSpecialActionBaseResources(actionId, state.players.length)
+  const { cost } = moorSpecialActionBaseResources(actionId, moorSpecialActionPriceCount(state))
   return (
     currentPlayer.resources.food >= borrowFood + (cost.food ?? 0) &&
     (currentPlayer.resources.fuel ?? 0) >= (cost.fuel ?? 0)
