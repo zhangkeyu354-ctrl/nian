@@ -1,0 +1,163 @@
+import type { CommandIdentity, CommandInput, CommandScope, CommandReceipt, CommandErrorCode } from './commands'
+import type { OutcomeRehearsalCommand, OutcomeRehearsalUpdate } from './outcome-rehearsal'
+import type { RoomHistoryPage } from './history'
+import type { CommitSelectionPayload } from './commit-selection'
+import type { FenceSelectionPayload, FenceSelectionQuote, StateUpdateEnvelope } from './game'
+import type { GameContextErrorCode, GameContextLifecycle } from './game-context'
+import type { DraftMode, DraftPickPayload } from '../../draft/types'
+import type { ParentSelectionSubmission, PlayerPreferences, PlayerState } from '../types'
+import type { MoorSpecialActionId } from '../../moor/types'
+import type { RoomAccess, RoomAccessErrorCode } from '../room-access'
+import type { SoloHandMode } from '../game-creation'
+import type { SoloHandSelectionSubmission } from '../solo-hand-selection'
+import type { CardEdition, CardEditionAdmissionErrorCode, CardPoolShortfall } from '../card-edition'
+
+import type { GameEndProposal } from './game-termination'
+
+type MoorSpecialActionPayload = {
+  tile?: { row: number; col: number }
+}
+
+type ClientCommandBody =
+  | { type: 'auth'; token: string }
+  | { type: 'getCommandScope'; scopeId?: string; clientCapabilities?: readonly import('../client-capabilities').ClientCapability[] }
+  | { type: 'getCommandReceipt'; identity: CommandIdentity }
+  | { type: 'action'; spaceId: string }
+  | { type: 'specialAction'; cardId: string; actionId: MoorSpecialActionId; payload?: MoorSpecialActionPayload }
+  | { type: 'choice'; value: string; payload?: Record<string, unknown> }
+  | { type: 'anytime'; actionId: string }
+  | { type: 'ordinaryDrawKeep'; playerIndex: number; choiceId: string; keepCardId: string }
+  | {
+      type: 'commitSelection'
+      playerIndex: number
+      payload: CommitSelectionPayload
+    }
+  | { type: 'roundEnd' }
+  | { type: 'parentSubmit'; playerIndex: number; selection: ParentSelectionSubmission }
+  | { type: 'soloHandSubmit'; playerIndex: number; selection: SoloHandSelectionSubmission }
+  | { type: 'undoStep' }
+  | { type: 'undoAction' }
+  | { type: 'newGame'; seed?: number }
+  | { type: 'loadGame'; state: unknown }
+  | { type: 'devSetResources'; playerIndex: number; resources: Record<string, number> }
+  | { type: 'devSetRound'; round: number }
+  | { type: 'devDrawCard'; playerIndex: number; cardId: string }
+  | { type: 'devPlayCard'; playerIndex: number; cardId: string }
+  | { type: 'devCreatePasture'; playerIndex: number }
+  | { type: 'getState'; unredacted?: boolean }
+  | { type: 'getHistory'; cursor?: string }
+  | { type: 'spectateRoom'; roomId: string }
+  | { type: 'startOutcomeRehearsal'; playerIndex: number; offerId: string; expectedVersion: number }
+  | (OutcomeRehearsalCommand & { playerIndex: number; expectedVersion: number })
+  | { type: 'quoteFenceSelection'; playerIndex: number; requestKey: string; payload: FenceSelectionPayload; expectedVersion: number }
+  | {
+      type: 'createRoom'
+      access?: RoomAccess
+      maxPlayers?: number
+      soloHandMode?: SoloHandMode
+      sourceGameContextId?: string
+      name?: string
+      customCardIds?: string[]
+      enableCommunityDeck?: boolean
+      enableParentCards?: boolean
+      draftParents?: boolean
+      enableThroughTheSeasons?: boolean
+      enableFarmersOfTheMoor?: boolean
+      enableMoorBalanceRules?: boolean
+      allowIncompleteFarmersOfTheMoorMinorDeal?: boolean
+      enableSnakeOpening?: boolean
+      cardEdition?: CardEdition
+      classicDeckIds?: string[]
+      deckIds?: string[]
+      draftMode?: DraftMode
+      draftPoolSize?: number
+      hotseat?: boolean
+    }
+  | {
+      type: 'joinRoom'
+      roomId: string
+      intent?: 'join' | 'resume'
+      name?: string
+      requestedPlayerIndex?: number
+    }
+  | { type: 'setPlayerColor'; color: PlayerState['color'] }
+  | { type: 'confirmPlayerColor' }
+  | { type: 'dissolveRoom' }
+  | { type: 'proposeGameEnd'; intent: 'end' | 'rematch' }
+  | { type: 'respondGameEnd'; proposalId: string; agree: boolean }
+  | { type: 'withdrawGameEnd'; proposalId: string }
+  | { type: 'getGameEndProposal' }
+  | { type: 'draftSubmit'; playerId: string; pick: DraftPickPayload }
+  | { type: 'setPlayerPreferences'; playerIndex: number; preferences: PlayerPreferences }
+
+export type ClientCommand = ClientCommandBody & { requestId?: string; commandContext?: CommandIdentity & Partial<CommandInput> & { roomId?: string; allocationId?: string } }
+
+export type RoomColorErrorCode = 'color_unavailable' | 'color_locked' | 'invalid_color' | 'color_save_failed' | 'color_confirmation_unavailable' | 'color_confirmation_failed'
+
+export type SpectatingEndReason = 'offline' | 'completed' | 'terminated' | 'removed'
+
+export type RoomViewer = { kind: 'participant'; playerIndex: number; controlledPlayerIndexes?: number[]; visiblePlayerIds?: string[] }
+  | { kind: 'spectator' }
+
+export type ServerEvent =
+  | { type: 'roomSpectated'; roomId: string }
+  | { type: 'spectatingEnded'; roomId: string; reason: SpectatingEndReason }
+  | { type: 'gameEndProposal'; roomId: string; proposal: GameEndProposal | null }
+  | { type: 'gameTerminated'; roomId: string }
+  | { type: 'commandScope'; scope: CommandScope; requestId?: string }
+  | { type: 'commandReceipt'; status: 'completed'; receipt: CommandReceipt; requestId?: string }
+  | { type: 'commandReceipt'; status: 'pending' | 'unknown'; identity: CommandIdentity; requestId?: string }
+  | { type: 'outcomeRehearsalUpdate'; roomId: string; version: number; playerIndex: number; update: OutcomeRehearsalUpdate; requestId?: string }
+  | { type: 'fenceSelectionQuote'; roomId: string; version: number; quote: FenceSelectionQuote; requestId?: string }
+  | { type: 'historyPage'; roomId: string; page: RoomHistoryPage; requestId?: string }
+  | StateUpdateEnvelope
+  | {
+      type: 'error'
+      error: string
+      code?: RoomColorErrorCode | RoomAccessErrorCode | GameContextErrorCode | CommandErrorCode | CardEditionAdmissionErrorCode | 'seat_replaced' | 'history_branch_changed' | 'history_projection_changed' | 'player_slot_required' | 'room_capacity_reached'
+      lifecycle?: GameContextLifecycle
+      shortfall?: CardPoolShortfall
+      requestId?: string
+    }
+  | { type: 'authOk'; userId: string; username: string }
+  | { type: 'roomCreated'; roomId: string; playerIndex: number; maxPlayers: number; playerColors: PlayerState['color'][]; hotseat?: boolean;
+      controlledPlayerIndexes?: number[]; visiblePlayerIds?: string[] }
+  | {
+      type: 'roomJoined'
+      roomId: string
+      playerIndex: number
+      controlledPlayerIndexes?: number[]
+      visiblePlayerIds?: string[]
+      status: 'waiting' | 'playing'
+      players: Array<{ playerIndex: number; name: string; connected: boolean }>
+      maxPlayers: number
+      playerColors: PlayerState['color'][]
+      colorConfirmationPlayerIndex?: number
+      hotseat?: boolean
+    }
+  | {
+      type: 'roomWaiting'
+      roomId: string
+      players: Array<{ playerIndex: number; name: string; connected: boolean }>
+      maxPlayers: number
+      playerColors: PlayerState['color'][]
+      colorConfirmationPlayerIndex?: number
+    }
+  | { type: 'gameStarted' }
+  | { type: 'playerJoined'; playerIndex: number; name: string; playerCount: number; maxPlayers: number }
+  | { type: 'playerDisconnected'; playerIndex: number }
+  | { type: 'roomDissolved'; roomId: string; reason?: 'card_takedown' }
+  | { type: 'roomPersistencePaused'; roomId: string }
+  | { type: 'roomPersistenceResumed'; roomId: string }
+  | { type: 'seat_replaced'; roomId: string; playerIndex: number }
+
+export type RoomSummary = {
+  id: string
+  playerCount: number
+  maxPlayers: number
+  createdBy?: string
+  status?: 'waiting' | 'playing'
+  canSpectate?: boolean
+  access?: RoomAccess['kind']
+  cardEdition?: 'classic'
+}

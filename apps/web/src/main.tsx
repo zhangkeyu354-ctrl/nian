@@ -70,6 +70,7 @@ const Twins = lazy(() => import("./tw/Twins.tsx").then(m => ({default:m.Twins}))
 const ArthurGame = lazy(() => import("./arthur/ArthurGame.tsx"));
 const Decrypto = lazy(() => import("./dc/Decrypto.tsx").then(m => ({default:m.Decrypto})));
 const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.SoClover})));
+const Agricola = lazy(() => import("./ag/Agricola.tsx").then(m => ({ default: m.Agricola })));
 const GrandHotel = lazy(() => import("./gh/GrandHotel.tsx").then(m => ({ default: m.GrandHotel })));
 const CoffeeRush = lazy(() => import("./cr/CoffeeRush.tsx").then(m=>({default:m.CoffeeRush})));
 const Undercover = lazy(() => import("./undercover/Undercover.tsx").then(m => ({default:m.Undercover})));
@@ -140,6 +141,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "cs": return <CrimeScene {...credentials} />;
     case "ba": return <BlackA {...credentials} />;
     case "cr": return <CoffeeRush {...credentials} />;
+    case "ag": return <Agricola {...credentials} />;
     case "gh": return <GrandHotel {...credentials} />;
     case "uc": return <Undercover {...credentials} />;
     case "we": return <Werewords {...credentials} />;
@@ -256,6 +258,8 @@ if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getE
       <Suspense fallback={null}><Spots /></Suspense>
     ) : q.get("game") === "tw" ? (
       <Suspense fallback={null}><Twins /></Suspense>
+    ) : q.get("game") === "ag" ? (
+      <Suspense fallback={null}><Agricola /></Suspense>
     ) : q.get("game") === "gh" ? (
       <Suspense fallback={null}><GrandHotel /></Suspense>
     ) : q.get("game") === "cr" ? (

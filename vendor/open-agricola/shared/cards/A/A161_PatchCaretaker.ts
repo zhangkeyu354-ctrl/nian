@@ -1,0 +1,59 @@
+import { defineOccupationCard } from '../card-source'
+import type { ActionSpace } from '../../contract/types'
+import type { CardListenerRegistration, CardListenerContext } from '../card-listeners'
+import type { ActionHookResult } from '../../actions/hooks'
+import { gainLeaf } from '../helpers/pay-gain-node'
+import { getRoundPlacementOrder } from '../helpers/round-placement'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'A161_PatchCaretaker'
+type ResourceType = 'wood' | 'clay' | 'stone' | 'food' | 'sheep' | 'boar' | 'cattle'
+
+const RESOURCE_TYPES: ResourceType[] = ['wood', 'clay', 'stone', 'food', 'sheep', 'boar', 'cattle']
+
+const getAccumulatedTypes = (space: ActionSpace): ResourceType[] =>
+  RESOURCE_TYPES.filter((r) => (space.gainPerRound?.[r] ?? 0) > 0)
+
+const listener: CardListenerRegistration = {
+  id: 'A161-patch-caretaker-before-accumulation-space',
+  cardIds: [CARD_ID],
+  phases: ['before'],
+  actionSpaces: 'all',
+  handler: (context: CardListenerContext): ActionHookResult | void => {
+    if (!context.space) return
+    const currentTypes = getAccumulatedTypes(context.space)
+    if (currentTypes.length === 0) return
+    const placementHistory = getRoundPlacementOrder(context.player)
+    const previousSpaceIds = placementHistory.slice(0, -1)
+    if (previousSpaceIds.length === 0) return
+    for (const prevSpaceId of previousSpaceIds) {
+      const prevSpace = context.state.actionSpaces.find((s) => s.id === prevSpaceId)
+      if (!prevSpace) continue
+      const prevTypes = getAccumulatedTypes(prevSpace)
+      if (currentTypes.some((t) => prevTypes.includes(t))) {
+        return { flow: gainLeaf(CARD_ID, { vegetable: 1 }), sourceCard: CARD_ID }
+      }
+    }
+  },
+}
+
+const cardImpl = {
+  listeners: [listener],
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const A161_PatchCaretaker = defineOccupationCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Patch Caretaker',
+    deck: 'A',
+    number: 161,
+    category: 'CROP_PROVIDER',
+    desc: ['Each time you use an accumulation space while already having used another accumulation space for the same type of good that work phase, you also get 1 <VEGETABLE>.'],
+    cost: {},
+    players: '4+',
+  },
+  impl: cardImpl,
+})
+
+export const A161_PatchCaretaker_impl = A161_PatchCaretaker.impl

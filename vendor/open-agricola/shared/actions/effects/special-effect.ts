@@ -1,0 +1,667 @@
+import type { FieldCrop } from '../../contract/field-crops'
+import { getStandingSpecialStableCount } from '../../domain/stables'
+import { addFarmyardSpaceState, commitFarmOperation } from '../../domain/farm-operations'
+import { resolveActionTargetPlayer } from '../helpers/target-player'
+import { applyCardStorageOperation, previewCardStorageOperation, readCardStorageOperation } from '../card-storage'
+import type {
+  ActionDefinition,
+  ActionFlow,
+  FenceSegment,
+  FenceSegmentType,
+  FarmyardSpaceState,
+  PlayerState,
+  Resource,
+  SupplyTokenKey,
+} from '../../contract/types'
+import type { EventSink } from '../../contract/events'
+import type { CardInfoboxPart } from '../../contract/card-state'
+import { publishCardInfobox } from '../../cards/helpers/card-infobox'
+import { setCardFlag, readCardExtraData, writeCardExtraData, writePrivateCardData, popFromCardStack, initCardState } from '../../cards/helpers/card-state'
+import {
+  fieldFindStackOfKind,
+  fieldHasCrop,
+  fieldPopIfDepleted,
+} from '../../domain/field'
+import { removeFutureMeeples } from './internal/future-meeples'
+import { clearImprovementTypeOverride, findFirstNewborn, findPlayerById } from '../../domain/player'
+import { findActionSpaceById, releaseWorkerFromBoard } from '../../domain/space'
+import { getNextEmptyTileForPlayer } from '../../domain/farm'
+import { returnCardToBoard } from '../../cards/helpers/return-card'
+import { assertImprovementCanLeave, isImprovementPledged } from '../../domain/pledged-improvement'
+import { getCardDefinitionById, getPrintedImprovementVp } from '../../cards/helpers/card-type'
+import {
+  isMajorImprovementAvailable,
+  moveMajorImprovementToSupplyTop,
+  swapMajorImprovementWithSupply,
+} from '../../cards/major/supply'
+import { isOwnOrdinaryFenceSegment } from '../../domain/fence-segments'
+import { getAvailableStableSupplyCount } from '../../domain/supply-tokens'
+import { consumePendingExtraTurns } from '../../cards/card-effects'
+import {
+  SCORING_RESERVE_BONUS_KEY,
+  canAddScoringReserve,
+  normalizeScoringReserveResources,
+} from '../../domain/scoring-reserve'
+import { getFarmyardSpaceStates } from '../../domain/farmyard-space-states'
+import {
+  addConsumedSupplyTokenCount,
+  getOwnOrdinaryFenceReserveCount,
+} from '../../domain/supply-tokens'
+import { farmyardFieldAt, getLogicalFields, mutateLogicalFields } from '../../cards/helpers/card-field'
+
+export type PlantAdditionalGoodLocation =
+  | { kind: 'field'; row: number; col: number }
+  | { kind: 'card-field'; cardId: string }
+
+type ResourceAccumulationTarget =
+  | { kind: 'actionSpace'; spaceId: string }
+  | { kind: 'card'; cardId: string; playerId?: string }
+  | { kind: 'roundCard'; round: number }
+
+export type SpecialEffectParams =
+  | { kind: 'increment-extra-data'; key: string; amount: number }
+  | { kind: 'set-extra-data'; key: string; value: unknown }
+  | { kind: 'set-private-data'; key: string; value: unknown }
+  | {
+      kind: 'record-scoring-reserve-bonus'
+      reserved: Partial<Resource>
+      score: number
+      cardType?: 'major' | 'minor' | 'occupation'
+    }
+  | { kind: 'emit-card-triggered'; accepted?: boolean; optional?: boolean; triggerActionId?: string }
+  | { kind: 'increment-counter'; key: string; amount: number }
+  | { kind: 'set-counter'; key: string; value: number }
+  | { kind: 'pop-card-stack-top' }
+  | { kind: 'move-major-improvement-to-top'; cardId: string }
+  | { kind: 'swap-improvement-with-board'; from: string; to: string }
+  | { kind: 'return-card-to-board'; cardId: string }
+  | { kind: 'pledge-improvement'; cardId: string }
+  | { kind: 'set-flag'; flag: boolean }
+  | { kind: 'set-infobox'; text: string | CardInfoboxPart[] }
+  | { kind: 'add-farmyard-space-state'; state: FarmyardSpaceState }
+  | { kind: 'grow-field-and-non-field-crops' }
+  | { kind: 'consume-supply-token'; key: SupplyTokenKey; amount?: number }
+  | { kind: 'consume-pending-extra-turns' }
+  | { kind: 'remove-future-meeples'; rounds?: number[] }
+  | { kind: 'promote-first-newborn' }
+  | { kind: 'remove-field-crop'; crop: 'grain' | 'vegetable'; minRemaining?: number }
+  | {
+      kind: 'remove-field-crops'
+      crop: 'grain' | 'vegetable'
+      minRemaining?: number
+      positions: Array<{ row: number; col: number }>
+    }
+  | {
+      kind: 'consume-fence'
+      count?: number
+      segmentType?: FenceSegmentType
+      sourcePolicy?: 'ownOnly'
+    }
+  | { kind: 'add-resource-to-space'; spaceId: string; resource: keyof Resource; amount: number }
+  | { kind: 'add-resource-to-space'; target: ResourceAccumulationTarget; resource: keyof Resource; amount: number }
+  | { kind: 'build-stable-on-first-empty-tile' }
+  | {
+      kind: 'move-resource-between-spaces'
+      fromSpaceId: string
+      toSpaceId: string
+      resource: keyof Resource
+      amount: number
+    }
+  | {
+      kind: 'plant-additional-good'
+      locations: PlantAdditionalGoodLocation[]
+    }
+
+type CardFieldStack = {
+  crop: FieldCrop
+  remaining: number
+}
+
+const readGrowableStack = <S extends { remaining: number }>(
+  stacks: readonly (S | null)[],
+  errCtx: string,
+): S => {
+  const stack = stacks.find((entry): entry is S => entry !== null && entry.remaining >= 1)
+  if (!stack) {
+    throw new Error(`plant-additional-good: no stack with remaining>=1 on ${errCtx}`)
+  }
+  return stack
+}
+
+const RESOURCE_KEYS = new Set<keyof Resource>([
+  'wood',
+  'clay',
+  'reed',
+  'stone',
+  'food',
+  'grain',
+  'vegetable',
+  'sheep',
+  'boar',
+  'cattle',
+  'begging',
+])
+
+const resourceAmount = (resource: keyof Resource, amount: number): Partial<Resource> =>
+  ({ [resource]: amount } as Partial<Resource>)
+
+const readAccumulationTarget = (
+  params: Extract<SpecialEffectParams, { kind: 'add-resource-to-space' }>,
+): ResourceAccumulationTarget => {
+  if ('target' in params) return params.target
+  return { kind: 'actionSpace', spaceId: params.spaceId }
+}
+
+const stackResource = (item: string | undefined): Partial<Resource> | undefined => {
+  if (!item || !RESOURCE_KEYS.has(item as keyof Resource)) return undefined
+  return resourceAmount(item as keyof Resource, 1)
+}
+
+const emitCardStateChanged = (
+  eventSink: EventSink | undefined,
+  sourceCard: string,
+  target: PlayerState,
+  key: string,
+): void => {
+  eventSink?.emit<'card.stateChanged'>({
+    type: 'card.stateChanged',
+    sourceCardId: sourceCard,
+    cardId: sourceCard,
+    key,
+    targetPlayerId: target.id,
+  })
+}
+
+export const specialEffectAction: ActionDefinition = {
+  id: 'special-effect',
+  nameKey: 'actions.special-effect.name',
+  descriptionKey: 'actions.special-effect.description',
+  roundAvailable: 1,
+  gainPerRound: {},
+  canBeExecutedByPlayer: () => true,
+  previewEffect: ({ state, player, sourceCard, params, actionContext }) => {
+    const operation = readCardStorageOperation(params)
+    return sourceCard && operation ? previewCardStorageOperation(state, resolveActionTargetPlayer(state, player, actionContext), sourceCard, operation) : undefined
+  },
+  execute: ({ state, player, sourceCard, params, actionContext, eventSink, actionHooks }) => {
+    if (!sourceCard) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+    const p = params as SpecialEffectParams | undefined
+    if (!p || typeof p !== 'object' || !('kind' in p)) {
+      return { type: 'fail', errorKey: 'log.specialEffectFail' }
+    }
+    const target = resolveActionTargetPlayer(state, player, actionContext)
+    switch (p.kind) {
+      case 'increment-extra-data':
+      case 'set-extra-data':
+      case 'increment-counter':
+      case 'set-counter':
+        applyCardStorageOperation(target, sourceCard, p)
+        emitCardStateChanged(eventSink, sourceCard, target, p.key)
+        return { type: 'ok' }
+      case 'set-private-data':
+        writePrivateCardData(target, sourceCard, p.key, p.value)
+        emitCardStateChanged(eventSink, sourceCard, target, p.key)
+        return { type: 'ok' }
+      case 'record-scoring-reserve-bonus':
+        if (typeof p.score !== 'number' || !Number.isFinite(p.score)) {
+          return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        }
+        if (
+          p.cardType !== undefined &&
+          p.cardType !== 'major' &&
+          p.cardType !== 'minor' &&
+          p.cardType !== 'occupation'
+        ) {
+          return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        }
+        {
+          const reserved = normalizeScoringReserveResources(p.reserved)
+          if (!reserved) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+          if (!canAddScoringReserve(target, reserved, { excludeCardId: sourceCard })) {
+            return { type: 'fail', errorKey: 'log.specialEffectFail' }
+          }
+          if (p.score === 0 && Object.keys(reserved).length === 0) return { type: 'ok' }
+          writeCardExtraData(target, sourceCard, SCORING_RESERVE_BONUS_KEY, {
+            reserved,
+            score: p.score,
+            ...(p.cardType ? { cardType: p.cardType } : {}),
+          })
+        }
+        return { type: 'ok' }
+      case 'emit-card-triggered':
+        eventSink?.emit<'card.triggered'>({
+          type: 'card.triggered',
+          cardId: sourceCard,
+          sourceCardId: sourceCard,
+          ...(p.triggerActionId ? { triggerActionId: p.triggerActionId } : {}),
+          ...(typeof p.accepted === 'boolean' ? { accepted: p.accepted } : {}),
+          ...(typeof p.optional === 'boolean' ? { optional: p.optional } : {}),
+        })
+        return { type: 'ok' }
+      case 'pop-card-stack-top': {
+        const popped = popFromCardStack(target, sourceCard)
+        const resources = stackResource(popped)
+        eventSink?.emit<'card.stackChanged'>({
+          type: 'card.stackChanged',
+          sourceCardId: sourceCard,
+          cardId: sourceCard,
+          targetPlayerId: target.id,
+          ...(resources ? { resources } : {}),
+          delta: -1,
+          reason: 'take',
+        })
+        return { type: 'ok' }
+      }
+      case 'move-major-improvement-to-top':
+        if (!state) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        moveMajorImprovementToSupplyTop(state, p.cardId)
+        return { type: 'ok' }
+      case 'swap-improvement-with-board': {
+        if (!state) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        const playerIndex = target.improvements.indexOf(p.from)
+        if (playerIndex < 0 || !isMajorImprovementAvailable(state, p.to)) return { type: 'ok' }
+        if (target.improvements.includes(p.to)) return { type: 'ok' }
+        assertImprovementCanLeave(target, p.from)
+        target.improvements[playerIndex] = p.to
+        clearImprovementTypeOverride(target, p.from)
+        swapMajorImprovementWithSupply(state, p.from, p.to)
+        eventSink?.emit<'card.swappedWithBoard'>({
+          type: 'card.swappedWithBoard',
+          sourceCardId: sourceCard,
+          playerId: target.id,
+          fromPlayerCardId: p.from,
+          toPlayerCardId: p.to,
+        })
+        return { type: 'ok' }
+      }
+      case 'return-card-to-board':
+        if (!state) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        returnCardToBoard(target, p.cardId, state)
+        eventSink?.emit<'card.returnedToBoard'>({
+          type: 'card.returnedToBoard',
+          sourceCardId: sourceCard,
+          playerId: target.id,
+          cardId: p.cardId,
+        })
+        return { type: 'ok' }
+      case 'pledge-improvement': {
+        const inFront = target.improvements.includes(p.cardId) || target.minorPlayed.includes(p.cardId)
+        if (!inFront || getPrintedImprovementVp(p.cardId) <= 0 || isImprovementPledged(target, p.cardId)
+          || getCardDefinitionById(p.cardId)?.passesOnFromPlay === true) {
+          return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        }
+        target.cardStates ??= {}
+        target.cardStates[p.cardId] = { ...(target.cardStates[p.cardId] ?? {}), pledge: { sourceCardId: sourceCard } }
+        eventSink?.emit<'card.pledged'>({
+          type: 'card.pledged',
+          sourceCardId: sourceCard,
+          playerId: target.id,
+          cardId: p.cardId,
+        })
+        return { type: 'ok' }
+      }
+      case 'set-flag':
+        setCardFlag(target, sourceCard, p.flag)
+        emitCardStateChanged(eventSink, sourceCard, target, 'flagged')
+        return { type: 'ok' }
+      case 'set-infobox':
+        publishCardInfobox(eventSink, target, sourceCard, p.text)
+        return { type: 'ok' }
+      case 'add-farmyard-space-state': {
+        const farmOperation = addFarmyardSpaceState(target, p.state, eventSink)
+        return { type: 'ok', farmOperations: [farmOperation] }
+      }
+      case 'grow-field-and-non-field-crops': {
+        const mutations = mutateLogicalFields(state, target, { sourceCard, eventSink })
+        for (const field of getLogicalFields(target)) {
+          const slot = field.slots.find((entry) =>
+            (entry.stack?.kind === 'grain' || entry.stack?.kind === 'vegetable') &&
+            entry.stack.remaining > 0,
+          )
+          if (slot) mutations.grow({ fieldId: field.id, slot: slot.index })
+        }
+        const farmOperation = commitFarmOperation(target, { kind: 'space-states', positions: [], sourceCardId: sourceCard, states: getFarmyardSpaceStates(target).map((entry) => {
+          if (
+            entry.kind !== 'non-field-crop-space' ||
+            !entry.crop ||
+            (entry.crop.kind !== 'grain' && entry.crop.kind !== 'vegetable') ||
+            entry.crop.remaining <= 0
+          ) {
+            return entry
+          }
+          return {
+            ...entry,
+            crop: { ...entry.crop, remaining: entry.crop.remaining + 1 },
+          }
+        }) }, eventSink)
+        return { type: 'ok', farmOperations: [farmOperation] }
+      }
+      case 'consume-supply-token': {
+        const amount = p.amount ?? 1
+        if (amount <= 0) return { type: 'ok' }
+        if (p.key !== 'fence') return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        const available = getOwnOrdinaryFenceReserveCount(target)
+        if (available < amount) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        addConsumedSupplyTokenCount(target, p.key, amount)
+        eventSink?.emit<'farm.fenceConsumed'>({
+          type: 'farm.fenceConsumed',
+          sourceCardId: sourceCard,
+          count: amount,
+          reason: 'cardEffect',
+        })
+        return { type: 'ok' }
+      }
+      case 'consume-pending-extra-turns': {
+        if (!state) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        const consumed = consumePendingExtraTurns(state, target, actionHooks)
+        if (consumed > 0) {
+          eventSink?.emit<'card.triggered'>({
+            type: 'card.triggered',
+            cardId: sourceCard,
+            sourceCardId: sourceCard,
+          })
+        }
+        return { type: 'ok' }
+      }
+      case 'remove-future-meeples': {
+        if (!state) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        const futureBefore = state.futureMeeples.length
+        removeFutureMeeples(state, {
+          playerId: target.id,
+          cardId: sourceCard,
+          rounds: p.rounds,
+        })
+        if (state.futureMeeples.length < futureBefore) {
+          eventSink?.emit<'futureMeeple.removed'>({
+            type: 'futureMeeple.removed',
+            sourceCardId: sourceCard,
+            playerId: target.id,
+            cardId: sourceCard,
+            ...(p.rounds ? { rounds: p.rounds } : {}),
+          })
+        }
+        return { type: 'ok' }
+      }
+      case 'promote-first-newborn': {
+        if (!state) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        const newborn = findFirstNewborn(target)
+        if (!newborn) return { type: 'ok' }
+        newborn.isNewborn = false
+        releaseWorkerFromBoard(state, target.id, newborn.id)
+        eventSink?.emit<'worker.promoted'>({
+          type: 'worker.promoted',
+          sourceCardId: sourceCard,
+          playerId: target.id,
+          workerId: newborn.id,
+          from: 'newborn',
+          to: 'adult',
+        })
+        return { type: 'ok' }
+      }
+      case 'remove-field-crop': {
+        const minRem = p.minRemaining ?? 2
+        const field = target.fields.find(
+          (f) =>
+            fieldHasCrop(f, p.crop) &&
+            (fieldFindStackOfKind(f, p.crop)?.remaining ?? 0) >= minRem,
+        )
+        if (!field) return { type: 'ok' }
+        const stack = fieldFindStackOfKind(field, p.crop)
+        if (!stack) return { type: 'ok' }
+        stack.remaining -= 1
+        fieldPopIfDepleted(field)
+        eventSink?.emit<'farm.cropRemoved'>({
+          type: 'farm.cropRemoved',
+          sourceCardId: sourceCard,
+          crops: [
+            {
+              location: { kind: 'field', playerId: target.id, row: field.row, col: field.col },
+              crop: p.crop,
+              amount: 1,
+            },
+          ],
+          reason: 'cardEffect',
+        })
+        return { type: 'ok' }
+      }
+      case 'remove-field-crops': {
+        if (!Array.isArray(p.positions) || p.positions.length === 0) {
+          return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        }
+        const minRem = p.minRemaining ?? 1
+        const seen = new Set<string>()
+        const targets: Array<{
+          logical: ReturnType<typeof getLogicalFields>[number]
+          slot?: number
+        }> = []
+        const logicalFields = getLogicalFields(target)
+        for (const pos of p.positions) {
+          if (!pos || typeof pos !== 'object') {
+            return { type: 'fail', errorKey: 'log.specialEffectFail' }
+          }
+          const { row, col } = pos
+          if (!Number.isFinite(row) || !Number.isFinite(col)) {
+            return { type: 'fail', errorKey: 'log.specialEffectFail' }
+          }
+          const key = `${row}:${col}`
+          if (seen.has(key)) {
+            return { type: 'fail', errorKey: 'log.specialEffectFail' }
+          }
+          seen.add(key)
+          const logical = logicalFields.find((field) =>
+            field.kind === 'farmyard'
+              ? field.row === row && field.col === col
+              : field.slots.some((slot) => slot.tile.row === row && slot.tile.col === col),
+          )
+          const slot = logical?.kind === 'card'
+            ? logical.slots.find((candidate) => candidate.tile.row === row && candidate.tile.col === col)
+            : undefined
+          const stack = logical?.kind === 'card' ? slot?.stack : logical?.stacks.at(-1)
+          if (!logical || !stack || stack.kind !== p.crop || stack.remaining < minRem) {
+            return { type: 'fail', errorKey: 'log.specialEffectFail' }
+          }
+          targets.push({ logical, ...(slot ? { slot: slot.index } : {}) })
+        }
+        const mutations = mutateLogicalFields(state, target, {
+          sourceCard, reason: 'cardEffect', emitEvents: false, deferOwnerCallbacks: true,
+        })
+        const ownerFlows: ActionFlow[] = []
+        for (const entry of targets) {
+          const result = mutations.remove(
+            entry.logical.kind === 'card'
+              ? { fieldId: entry.logical.id, slot: entry.slot }
+              : { fieldId: entry.logical.id },
+            1,
+          )
+          if (!result.ok) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+          const ownerFlow = result.ownerCallback?.()
+          if (ownerFlow) ownerFlows.push(ownerFlow)
+        }
+        eventSink?.emit<'farm.cropRemoved'>({
+          type: 'farm.cropRemoved',
+          sourceCardId: sourceCard,
+          crops: targets.map(({ logical }) => ({
+            location: logical.kind === 'card'
+              ? { kind: 'card' as const, playerId: target.id, cardId: logical.sourceCard! }
+              : { kind: 'field' as const, playerId: target.id, row: logical.row, col: logical.col },
+            crop: p.crop,
+            amount: 1,
+          })),
+          reason: 'cardEffect',
+        })
+        if (ownerFlows.length === 0) return { type: 'ok' }
+        return { type: 'flow', flow: ownerFlows.length === 1 ? ownerFlows[0]! : { type: 'parallel', children: ownerFlows } }
+      }
+      case 'consume-fence': {
+        const count = p.count ?? 1
+        const segmentType = p.segmentType ?? 'fence'
+        const sourcePolicy = p.sourcePolicy
+        const matches = (segment: FenceSegment) => {
+          if (segment.type !== segmentType) return false
+          if (sourcePolicy === 'ownOnly') return isOwnOrdinaryFenceSegment(segment, target.id)
+          return true
+        }
+        const matchingIndexes: number[] = []
+        for (let i = target.fenceSegments.length - 1; i >= 0; i -= 1) {
+          if (matches(target.fenceSegments[i]!)) {
+            matchingIndexes.push(i)
+          }
+        }
+        if (matchingIndexes.length < count) {
+          return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        }
+        const indexesToRemove = matchingIndexes.slice(0, count)
+        const farmOperation = commitFarmOperation(target, { kind: 'remove-fences', positions: [], indexes: indexesToRemove, sourceCardId: sourceCard }, eventSink)
+        eventSink?.emit<'farm.fenceConsumed'>({
+          type: 'farm.fenceConsumed',
+          sourceCardId: sourceCard,
+          count: indexesToRemove.length,
+          reason: 'cardEffect',
+        })
+        return { type: 'ok', farmOperations: [farmOperation] }
+      }
+      case 'add-resource-to-space': {
+        if (!state) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        const accumulationTarget = readAccumulationTarget(p)
+        const resources = resourceAmount(p.resource, p.amount)
+        if (accumulationTarget.kind === 'actionSpace') {
+          const targetSpace = findActionSpaceById(state, accumulationTarget.spaceId)
+          if (!targetSpace?.resources) {
+            return { type: 'fail', errorKey: 'log.specialEffectFail' }
+          }
+          const current =
+            (targetSpace.resources as Partial<Record<keyof Resource, number>>)[p.resource] ?? 0
+          ;(targetSpace.resources as Record<keyof Resource, number>)[p.resource] =
+            current + p.amount
+          if (p.amount > 0) {
+            eventSink?.emit<'action.accumulated'>({
+              type: 'action.accumulated',
+              sourceCardId: sourceCard,
+              spaceId: accumulationTarget.spaceId,
+              resources,
+            })
+          }
+          return { type: 'ok' }
+        }
+        if (accumulationTarget.kind === 'card') {
+          const targetPlayer = accumulationTarget.playerId
+            ? findPlayerById(state, accumulationTarget.playerId) ?? target
+            : target
+          const counters = initCardState(targetPlayer, accumulationTarget.cardId)
+          counters[p.resource] = (counters[p.resource] ?? 0) + p.amount
+          if (p.amount > 0) {
+            eventSink?.emit<'resource.accumulated'>({
+              type: 'resource.accumulated',
+              sourceCardId: sourceCard,
+              resources,
+              to: {
+                kind: 'card',
+                playerId: targetPlayer.id,
+                cardId: accumulationTarget.cardId,
+              },
+            })
+          }
+          return { type: 'ok' }
+        }
+        if (p.amount > 0) {
+          eventSink?.emit<'resource.accumulated'>({
+            type: 'resource.accumulated',
+            sourceCardId: sourceCard,
+            resources,
+            to: { kind: 'roundCard', round: accumulationTarget.round },
+          })
+        }
+        return { type: 'ok' }
+      }
+      case 'build-stable-on-first-empty-tile': {
+        if (!state || getAvailableStableSupplyCount(state, target) <= 0) return { type: 'ok' }
+        const tile = getNextEmptyTileForPlayer(target)
+        if (!tile) return { type: 'ok' }
+        const farmOperation = commitFarmOperation(target, { kind: 'stables', positions: [tile], standingSpecialStableCount: getStandingSpecialStableCount(target), sourceCardId: sourceCard }, eventSink)
+        eventSink?.emit<'farm.stableBuilt'>({
+          type: 'farm.stableBuilt',
+          newlyUsedTiles: farmOperation.newlyUsedTiles,
+          sourceCardId: sourceCard,
+          stables: [{ playerId: target.id, row: tile.row, col: tile.col }],
+        })
+        return { type: 'ok', farmOperations: [farmOperation] }
+      }
+      case 'move-resource-between-spaces': {
+        if (!state) return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        const from = findActionSpaceById(state, p.fromSpaceId)
+        const to = findActionSpaceById(state, p.toSpaceId)
+        if (!from?.resources || !to?.resources) {
+          return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        }
+        const have = (from.resources as Partial<Record<keyof Resource, number>>)[p.resource] ?? 0
+        if (have < p.amount) {
+          return { type: 'fail', errorKey: 'log.specialEffectFail' }
+        }
+        ;(from.resources as Record<keyof Resource, number>)[p.resource] = have - p.amount
+        const dest = (to.resources as Partial<Record<keyof Resource, number>>)[p.resource] ?? 0
+        ;(to.resources as Record<keyof Resource, number>)[p.resource] = dest + p.amount
+        eventSink?.emit<'resource.moved'>({
+          type: 'resource.moved',
+          sourceCardId: sourceCard,
+          resources: resourceAmount(p.resource, p.amount),
+          from: { kind: 'actionSpace', spaceId: p.fromSpaceId },
+          to: { kind: 'actionSpace', spaceId: p.toSpaceId },
+          reason: 'cardEffect',
+        })
+        return { type: 'ok' }
+      }
+      case 'plant-additional-good': {
+        const mutations: Array<() => void> = []
+        const crops: Array<{
+          location:
+            | { kind: 'field'; playerId: string; row: number; col: number }
+            | { kind: 'card'; playerId: string; cardId: string }
+          crop: FieldCrop
+          amount: number
+        }> = []
+        for (const loc of p.locations) {
+          if (loc.kind === 'field') {
+            const field = farmyardFieldAt(target, loc)
+            if (!field) {
+              throw new Error(
+                `plant-additional-good: missing field at row=${loc.row} col=${loc.col}`,
+              )
+            }
+            const stack = readGrowableStack(field.stacks, `field row=${loc.row} col=${loc.col}`)
+            crops.push({
+              location: { kind: 'field', playerId: target.id, row: loc.row, col: loc.col },
+              crop: stack.kind,
+              amount: 1,
+            })
+            mutations.push(() => {
+              stack.remaining += 1
+            })
+          } else {
+            const stacks =
+              readCardExtraData<CardFieldStack[]>(target, loc.cardId, 'cardFieldStacks') ?? []
+            const stack = readGrowableStack(stacks, `card ${loc.cardId}`)
+            crops.push({
+              location: { kind: 'card', playerId: target.id, cardId: loc.cardId },
+              crop: stack.crop,
+              amount: 1,
+            })
+            mutations.push(() => {
+              stack.remaining += 1
+              writeCardExtraData(target, loc.cardId, 'cardFieldStacks', stacks)
+            })
+          }
+        }
+        for (const mutate of mutations) mutate()
+        if (crops.length > 0) {
+          eventSink?.emit<'farm.cropAdded'>({
+            type: 'farm.cropAdded',
+            sourceCardId: sourceCard,
+            crops,
+            reason: 'cardEffect',
+          })
+        }
+        return { type: 'ok' }
+      }
+    }
+  },
+}

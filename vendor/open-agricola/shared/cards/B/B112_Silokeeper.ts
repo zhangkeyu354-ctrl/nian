@@ -1,0 +1,53 @@
+import { defineOccupationCard } from '../card-source'
+import type { CardListenerRegistration, CardListenerContext } from '../card-listeners'
+import type { ActionHookResult } from '../../actions/hooks'
+import { gainLeaf } from '../helpers/pay-gain-node'
+import type { CardImpl } from '../registry'
+
+const CARD_ID = 'B112_Silokeeper'
+const TRIGGER_ROUND_MAP: Record<number, number> = {
+  1: -1, 2: -1, 3: -1, 4: -1,
+  5: 4, 6: 4, 7: 4,
+  8: 7, 9: 7,
+  10: 9, 11: 9,
+  12: 11, 13: 11,
+  14: 13,
+}
+
+const listener: CardListenerRegistration = {
+  id: 'B112-silokeeper-before-space-use',
+  cardIds: [CARD_ID],
+  phases: ['before'],
+  actionSpaces: 'all',
+  mandatory: true,
+  handler: (context: CardListenerContext): ActionHookResult | void => {
+    const currentRound = context.state.round
+    const triggerRevealRound = TRIGGER_ROUND_MAP[currentRound] ?? -1
+    if (triggerRevealRound < 0) return
+    const triggerSpaceId = context.state.roundActionOrder[triggerRevealRound - 1]
+    if (!triggerSpaceId) return
+    if (context.space?.id !== triggerSpaceId) return
+    return { flow: gainLeaf(CARD_ID, { grain: 1 }), sourceCard: CARD_ID }
+  },
+}
+
+const cardImpl = {
+  listeners: [listener],
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const B112_Silokeeper = defineOccupationCard({
+  meta: {
+    id: CARD_ID,
+    name: 'Silokeeper',
+    deck: 'B',
+    number: 112,
+    category: 'CROP_PROVIDER',
+    desc: ['Each time you use the action space card that has been revealed right before the most recent harvest, you also get 1 <GRAIN>.'],
+    cost: {},
+    players: '1+',
+  },
+  impl: cardImpl,
+})
+
+export const B112_Silokeeper_impl = B112_Silokeeper.impl

@@ -1,0 +1,41 @@
+import { defineOccupationCard } from '../card-source'
+import type { CardListenerContext, CardListenerRegistration } from '../card-listeners'
+import type { ActionHookResult } from '../../actions/hooks'
+import { gainLeaf } from '../helpers/pay-gain-node'
+import type { CardImpl } from '../registry'
+import { isWoodAccumulationSpace } from '../helpers/action-space-categories'
+
+const CARD_ID = 'A116_WoodCutter'
+const listener: CardListenerRegistration = {
+  id: 'A116-wood-cutter-before-wood',
+  cardIds: [CARD_ID],
+  actionSpaces: 'all',
+  phases: ['before'],
+  handler: (context: CardListenerContext): ActionHookResult | void => {
+    if (!isWoodAccumulationSpace(context.space)) return
+    return { flow: gainLeaf(CARD_ID, { wood: 1 }), sourceCard: CARD_ID }
+  },
+}
+
+const cardImpl = {
+  listeners: [listener],
+  reaches: [] as readonly string[],
+} satisfies CardImpl
+
+export const A116_WoodCutter = defineOccupationCard({
+  meta: {
+    id: CARD_ID,
+    name: "Wood Cutter",
+    deck: "A",
+    number: 116,
+    category: "BUILDING_RESOURCE_PROVIDER",
+    desc: [
+        "Each time you use a <WOOD> accumulation space, you get 1 additional <WOOD>.",
+      ],
+    cost: {},
+    players: "1+",
+  },
+  impl: cardImpl,
+})
+
+export const A116_WoodCutter_impl = A116_WoodCutter.impl

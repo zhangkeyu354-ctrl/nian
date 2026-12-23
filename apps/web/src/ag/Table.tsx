@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Goods, Option, PlayerState } from "../../../../packages/agricola/engine/index.mjs";
+import type { AgSnapshot, AgView } from "../../../../packages/agricola/src/protocol.ts";
+import { DraftPanel, ParentsPanel, useAsk, type Act, type Asked } from "./Ask.tsx";
+import { Board, HARVESTS, Rounds } from "./Board.tsx";
+import { useSend } from "./drag.ts";
+import { Farm, key, tileOf, type Mark } from "./Farm.tsx";
+import type { AgNet } from "./net.ts";
+import { Num } from "./num.tsx";
+import { Bit, Card, KIND, ParentCard, Piece, Pile, Sheet, tint } from "./parts.tsx";
+import { cue } from "./sfx.ts";
+import { TEAM } from "./parts.tsx";
+import { millName, millOn } from "./water.ts";
+import { cardName, logParts, maybe, metaOf, moorEffect, optionContent, Rich, say, SEASON, spaceName, spaceText } from "./words.ts";
+
+const people = (p: PlayerState) => p.workers.filter(w => w.isActive || w.isNewborn).length;
+const cardsOf = (p: PlayerState) => ({ occupation: p.occupationPlayed, major: p.improvements.filter(c => metaOf(c)?.type === "major"), minor: [...new Set([...p.minorPlayed, ...p.improvements.filter(c => metaOf(c)?.type !== "major")])] });
+type Page = "hand" | "major" | "log" | "played" | "any" | "moor" | null;
+
+function Seats({ snap, look, set }: { snap: AgSnapshot; look: string; set: (id: string) => void }) {
+  const v = snap.view!;
+  return <div className="ag-seats" data-n={v.players.length}>{v.players.map((p, i) => { const s = snap.players[i], away = v.spaces.flatMap(x => x.takenBy).filter(t => t.playerId === p.id).length, left = Math.max(0, p.workers.filter(w => w.isActive).length - away), hand = p.occupationHand.length + p.minorHand.length;
+    return <button type="button" key={p.id} data-seat={p.id} data-on={v.waiting.includes(i) || undefined} data-off={s && !s.online || undefined} aria-pressed={look === p.id} style={tint(p.color)} onClick={() => { cue("tap"); set(p.id); }} aria-label={`看${p.name}的农场`}>
+      <strong>{snap.view!.team && <i className="ag-team">{TEAM[i % 2]}</i>}{p.name}{p.startPlayer && <i className="ag-first" title="起始玩家">先</i>}</strong><span><Piece k="farmer" color={p.color} size={14}/><b>{left}/{people(p)}</b><Bit k="food" size={15}/><b><Num v={p.resources.food} k={p.id + ":food"}/></b>{hand > 0 && <small>牌 {hand}</small>}{!!p.resources.begging && <small className="bad">乞讨 {p.resources.begging}</small>}</span>{s?.auto && <em>代打</em>}</button>; })}</div>;
+}
+const LINE = ["wood", "clay", "reed", "stone", "food", "grain", "vegetable", "sheep", "boar", "cattle"] as const;
+function Stock({ p, moor }: { p: PlayerState; moor: boolean }) {
+  const more = moor ? ["horse", "fuel"] as const : p.water ? ["fruit", "cider"] as const : [];
+  return <div className="ag-stock" data-player={p.id}>{[...LINE, ...more].map(k => <span key={k} data-res={k} data-none={!p.resources[k] || undefined} aria-label={say("resources." + k) + " " + p.resources[k]}><Bit k={k} size={20}/><Num v={p.resources[k]} k={p.id + ":" + k}/></span>)}</div>;
+}
+
+/** 轮到谁、收获还有多远。 */
+function Status({ snap, me, send }: { snap: AgSnapshot; me: number; send: boolean }) {
+  const v = snap.view!, next = HARVESTS.find(h => h >= v.round) ?? 14, p = v.players[me], need = p?.harvestRequirements as { food?: number; fuel?: number } | undefined, soon = next - v.round, who = v.waiting.filter(i => i !== me).map(i => v.players[i]?.name).join("、");
+  const season = (v.season as { currentSeason?: string } | null)?.currentSeason, now = season ? SEASON[season] : null;
+  return <><div className="ag-status">{send && p && <span className="ag-token" data-grab=""><Piece k="farmer" color={p.color} size={34}/></span>}<p role="status">{v.waiting.includes(me) ? <><b>轮到你</b>{send && <small>把小人拖到行动格</small>}</> : who ? <>等{who}</> : null}</p><p data-soon={!soon || undefined}>{soon ? `再过 ${soon} 轮收获` : "本轮结束收获"}{need?.food ? <>，要 {need.food}<Bit k="food" size={16}/></> : null}{need?.fuel ? <> {need.fuel}<Bit k="fuel" size={16}/></> : null}</p></div>{now && <p className="ag-season" data-season={season}><b>{now[0]}</b>{now[1]}</p>}</>;
+}
+
+type MoorCard = { id: string; actions: string[]; players: number[]; location: { kind: string; playerId?: string; inUse?: boolean } };
+const TERRAIN: Record<string, string> = { "cut-peat": "moor", "fell-trees": "forest", "slash-and-burn": "forest" };
+function Moor({ v, me, busy, pick }: { v: AgView; me: PlayerState | undefined; busy: boolean; pick: (card: string, id: string) => void }) {
+  const list = (v.moor as { specialActionCards?: MoorCard[] } | null)?.specialActionCards ?? [], can = me?.moorSpecialActionAvailability as Record<string, Record<string, boolean>> | undefined;
+  return <div className="ag-moor"><p className="ag-tip">这一回合可以不派人，改做一个特别行动。同一张牌别人也能再用一次，要付 2 食物</p>{list.filter(c => !/^solo-(draw|discard)$/.test(c.location.kind)).map(c => { const owner = v.players.find(p => p.id === c.location.playerId), down = c.location.kind === "playerFaceDown", mine = owner?.id === me?.id; return <section key={c.id} data-off={down || undefined}><h3>{!owner ? "公共牌" : mine ? "在你这里" : `在${owner.name}那里`}{down ? "，这一轮用完了" : owner && !mine ? "，借用付 2 食物" : ""}</h3><div className="ag-options">{c.actions.map(a => <button type="button" key={a} className="ag-option" disabled={busy || !can?.[c.id]?.cardUsable || !can[c.id][a]} onClick={() => pick(c.id, a)}><b>{maybe("moor.specialActions." + a)}</b><small>{moorEffect(a, v.players.length > 1 ? v.players.length : c.players.find(n => n > 1) ?? 1)}</small></button>)}</div></section>; })}</div>;
+}
+
+export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; me: number; act: Act; busy: boolean; net: AgNet; onRef?: ReactNode }) {
+  const v = snap.view!, mine = v.players[me] as PlayerState | undefined, i = v.interaction, myTurn = me >= 0 && v.waiting.includes(me);
+  const [seen, setSeen] = useState<string | null>(null), [space, setSpace] = useState<string | null>(null), [page, setPage] = useState<Page>(null), [card, setCard] = useState<string | null>(null), [special, setSpecial] = useState<{ card: string; id: string; tile: string | null } | null>(null), [high, setHigh] = useState(false), root = useRef<HTMLDivElement>(null);
+  const ask = useAskSafe({ snap, mine, me, act, busy, net, look: setCard, on: myTurn && i.stateId === "wait" }), idle = myTurn && i.stateId === "idle" && v.phase !== "draft" && v.phase !== "parent-selection";
+  useEffect(() => { setSpace(null); setSpecial(null); }, [v.round, i.requestKey, i.stateId, v.actor, v.log[0]?.n]);
+  useEffect(() => { if (ask?.farm || special) setSeen(null); }, [ask?.farm, ask?.owner, i.requestKey, !!special]);
+  useSend(root, idle && !busy, mine?.id, id => act({ t: "space", id }));
+  const shown = v.players.find(p => p.id === (seen ?? ask?.owner)) ?? mine ?? v.players[0], own = shown === mine, host = shown.id === (ask?.owner ?? mine?.id), any = myTurn ? (i.anytimeActions ?? []) as unknown as (Option & { id: string })[] : [], hand = mine ? [...mine.occupationHand, ...mine.minorHand] : [];
+  const terrain = special && mine ? new Map<string, Mark>(((mine as unknown as { farmTerrain?: { row: number; col: number; kind: string }[] }).farmTerrain ?? []).filter(t => t.kind === TERRAIN[special.id]).map(t => [key(t), { on: special.tile === key(t) }])) : null;
+  const pickSpace = (id: string) => { cue("pick"); const r = root.current?.querySelector(`[data-space="${id}"]`)?.getBoundingClientRect(), b = root.current?.querySelector(".ag-board")?.getBoundingClientRect(); setHigh(!!r && !!b && r.bottom > b.bottom - 190); setSpace(space === id && !idle ? null : id); setSpecial(null); if (space === id && idle && v.open.includes(id)) void act({ t: "space", id }); };
+  const open = (p: Page) => { cue("card"); setPage(p); };
+  if (v.phase === "draft" && mine) return <Early>{<DraftPanel snap={snap} me={mine} act={act} busy={busy} look={setCard}/>}{card && <CardSheet id={card} close={() => setCard(null)}/>}</Early>;
+  if (v.phase === "parent-selection" && mine) return <Early><ParentsPanel snap={snap} act={act} busy={busy}/></Early>;
+  const names = Object.fromEntries(v.players.map(p => [p.id, p.name])), colors = Object.fromEntries(v.players.map(p => [p.id, p.color])), place = space ? v.spaces.find(s => s.id === space) : null, mill = place && millOn(v, place.id), cider = !!place && !!v.water && place.takenBy.length > 0 && v.open.includes(place.id);
+  return <div className="ag-play" ref={root} data-asking={ask ? "" : undefined} data-idle={idle || undefined}>
+    <div className="ag-side"><Rounds view={v}/><Seats snap={snap} look={shown.id} set={id => setSeen(id === seen ? null : id)}/>
+      <Farm p={shown} view={v} marks={host ? terrain ?? ask?.marks : undefined} onTile={host ? special ? k => setSpecial({ ...special, tile: k }) : ask?.onTile : undefined} edges={host ? ask?.edges : undefined} chosen={host ? ask?.chosen : undefined} onEdge={host ? ask?.onEdge : undefined} zones={host ? ask?.zones : undefined} dig={host ? ask?.dig : undefined}/>
+      <Stock p={shown} moor={!!v.moor}/><Status snap={snap} me={me} send={idle}/>{hand.length > 0 && own && <div className="ag-desk"><div className="ag-cards">{hand.map(c => <Card key={c} id={c} onClick={() => setCard(c)}/>)}</div></div>}</div>
+    <div className="ag-main">
+      <Board snap={snap} picked={space} onPick={pickSpace}/>
+      <div className="ag-dock">
+        {ask && !special ? ask.panel : special ? <section className="ag-ask"><header><h2>{maybe("moor.specialActions." + special.id)}</h2></header><p>{moorEffect(special.id, v.players.length)}。点一格{TERRAIN[special.id] === "moor" ? "沼泽" : "林地"}</p><div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpecial(null)}>算了</button><button type="button" className="ag-btn main" disabled={busy || !special.tile} onClick={() => void act({ t: "special", card: special.card, id: special.id, payload: { tile: tileOf(special.tile!) } })}>就这格</button></div></section>
+          : place ? <section className="ag-ask" data-kind="space" data-high={high || undefined}><header><h2>{spaceName(place.id)}</h2>{Object.keys(place.resources).length > 0 && <Pile of={place.resources}/>}</header><p><Rich text={spaceText(place.id, v)}/>{mill && `。这里有${mill.owner === mine?.id ? "你" : names[mill.owner!]}的${millName(mill.id)}`}{cider && "。已经有人了，花 1 苹果酒能一起用，货物先补一次"}</p><div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpace(null)}>算了</button>{idle && <button type="button" className="ag-btn main" data-testid="ag-send" disabled={busy || !v.open.includes(place.id)} onClick={() => void act({ t: "space", id: place.id })}>{cider ? "喝酒，挤进去" : v.open.includes(place.id) ? "派人去" : place.takenBy.length ? "已经有人了" : "现在去不了"}</button>}</div></section> : null}
+        <nav className="ag-nav">{mine && !v.bare && <button type="button" onClick={() => open("hand")}>手牌<b>{hand.length}</b></button>}<button type="button" onClick={() => open("played")}>{own ? "已打出" : shown.name + "的牌"}</button><button type="button" onClick={() => open("major")}>主要改良</button>{!!v.moor && <button type="button" onClick={() => open("moor")}>特别行动</button>}<button type="button" onClick={() => open("log")}>记录</button>
+          {any.length > 0 && <button type="button" data-hot="" onClick={() => open("any")}>随时能用</button>}{(v.undo || v.undoAll) && <button type="button" data-testid="ag-undo" disabled={busy} onClick={() => { cue("undo"); void act({ t: "undo", whole: !v.undo }); }}>撤销</button>}</nav>
+      </div>{onRef}
+    </div>
+    {page === "hand" && mine && <Sheet title={`手牌 ${hand.length}`} wide close={() => setPage(null)}><Pack title="职业" ids={mine.occupationHand} look={setCard}/><Pack title="小改良" ids={mine.minorHand} look={setCard}/>{!hand.length && <p className="ag-tip">没有手牌</p>}</Sheet>}
+    {page === "played" && <Sheet title={own ? "你打出的牌" : shown.name + "打出的牌"} wide close={() => setPage(null)}>{Object.entries(cardsOf(shown)).map(([t, ids]) => <Pack key={t} title={KIND[t as "minor"]} ids={ids} look={setCard} p={shown}/>)}{!!shown.parentCards && <><h3>父母</h3><div className="ag-cards wide">{Object.values(shown.parentCards as Record<string, string>).map(c => <ParentCard key={c} id={c}/>)}</div></>}{!Object.values(cardsOf(shown)).flat().length && !shown.parentCards && <p className="ag-tip">还没打出牌</p>}</Sheet>}
+    {page === "major" && <Sheet title="还能建的主要改良" wide close={() => setPage(null)}><div className="ag-cards">{v.majors.map(c => <Card key={c} id={c} onClick={() => setCard(c)}/>)}</div></Sheet>}
+    {page === "log" && <Sheet title="记录" close={() => setPage(null)}><ol className="ag-log">{v.log.filter(l => !QUIET.has(l.key)).map(l => <li key={l.n} data-round={l.key === "log.enterRound" || undefined}>{logParts(l.key === "log.water.drink" ? { ...l, params: { ...l.params, place: spaceName(String(l.params?.space)) } } : l, names, colors)}</li>)}</ol></Sheet>}
+    {page === "any" && <Sheet title="随时能用" close={() => setPage(null)}><div className="ag-options">{any.map(a => <button type="button" key={a.id} className="ag-option" data-value={a.id} disabled={busy} onClick={() => { setPage(null); void act({ t: "anytime", id: a.id }); }}>{ANY[a.id] ? <><b>{ANY[a.id][0]}</b><small>{ANY[a.id][1]}</small></> : <><b>{a.sourceCard ? cardName(a.sourceCard!) : maybe(a.labelKey)}</b><small>{optionContent({ ...a, value: a.id })}</small></>}</button>)}</div></Sheet>}
+    {page === "moor" && <Sheet title="特别行动" close={() => setPage(null)}><Moor v={v} me={mine} busy={busy || !idle} pick={(c, id) => { setPage(null); if (TERRAIN[id]) setSpecial({ card: c, id, tile: null }); else void act({ t: "special", card: c, id }); }}/></Sheet>}
+    {card && <CardSheet id={card} close={() => setCard(null)}/>}
+  </div>;
+}
+/** 每轮补货和「某牌触发」这类流水太碎，不写进记录。 */
+const QUIET = new Set(["log.actionAccumulated", "log.resourceAccumulated", "log.workStarted", "log.cardTriggered", "log.cardEffectTrigger"]);
+const ANY: Record<string, [string, string]> = { exchange: ["换东西", "把粮食、牲口换成食物，或者用手上的炉子和作坊"], "discard-goods": ["扔掉物资", "把不要的东西退回去"], "water-cut": ["砍果树", "整棵砍倒，树是几级就得几木材"], "reorg-animals": ["挪牲口", "重新安排牲口住哪儿"] };
+const Early = ({ children }: { children: ReactNode }) => <div className="ag-early">{children}</div>;
+/** 观众和没轮到的人没有提问，但钩子每次都要按同样的顺序跑。 */
+function useAskSafe({ snap, mine, me, act, busy, net, look, on }: { snap: AgSnapshot; mine: PlayerState | undefined; me: number; act: Act; busy: boolean; net: AgNet; look: (id: string) => void; on: boolean }): Asked | null {
+  const v = snap.view!, asked = useAsk({ snap, me: mine ?? v.players[0], seat: me, i: on ? v.interaction : { stateId: "idle", allowedCommands: [], anytimeActions: [] }, act, busy, net, look });
+  return on ? asked : null;
+}
+type CardState = { counters?: Record<string, number>; resourceGroups?: Goods[]; cropLayers?: { stack: { kind: string; remaining: number } }[]; animalMarkers?: { animal: string; count: number }[] };
+/** 牌上放着的东西：货物、庄稼、牲口，都没有就写计数。 */
+function held(x: CardState | undefined): ReactNode {
+  if (!x) return undefined; const sum: Record<string, number> = {}, add = (k: string, n: number | undefined) => { if (n) sum[k] = (sum[k] ?? 0) + n; };
+  for (const g of x.resourceGroups ?? []) for (const [k, n] of Object.entries(g)) add(k, n); for (const c of x.cropLayers ?? []) add(c.stack.kind, c.stack.remaining); for (const a of x.animalMarkers ?? []) add(a.animal, a.count);
+  const n = Object.values(x.counters ?? {}).reduce((a, b) => a + (typeof b === "number" ? b : 0), 0); return Object.keys(sum).length ? <Pile of={sum} size={16}/> : n ? n : undefined;
+}
+function Pack({ title, ids, look, p }: { title: string; ids: string[]; look: (id: string) => void; p?: PlayerState }) {
+  const on = p?.cardStatePresentation as Record<string, CardState> | undefined;
+  return ids.length ? <><h3>{title} {ids.length}</h3><div className="ag-cards">{ids.map(c => <Card key={c} id={c} onClick={() => look(c)} badge={held(on?.[c])}/>)}</div></> : null;
+}
+export const CardSheet = ({ id, close }: { id: string; close: () => void }) => <Sheet title={cardName(id)} close={close}><div className="ag-one"><Card id={id} big/></div></Sheet>;
