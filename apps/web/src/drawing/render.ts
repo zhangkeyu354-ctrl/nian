@@ -1,5 +1,5 @@
 import {
-  COLORS,
+  INKS,
   type Drawing,
   type Stroke,
 } from "../../../../packages/drawing-party/src/index.ts";
@@ -15,7 +15,7 @@ export function paint(canvas: HTMLCanvasElement, d: Drawing, limit = Infinity) {
       .map((p) => [p[0], (p[1] * canvas.height) / canvas.width, p[2]]);
     used += s.points.length;
     if (!pts.length) continue;
-    g.strokeStyle = COLORS[s.color] ?? COLORS[0];
+    g.strokeStyle = INKS[s.color] ?? INKS[0];
     g.fillStyle = g.strokeStyle;
     g.lineWidth = s.width;
     g.lineCap = "round";
@@ -47,7 +47,7 @@ export function paintTail(canvas: HTMLCanvasElement, s: Stroke, n = s.points.len
   const k = canvas.height / canvas.width,
     p = (i: number) => [s.points[i][0], s.points[i][1] * k];
   const mid = (i: number) => [(p(i)[0] + p(i + 1)[0]) / 2, (p(i)[1] + p(i + 1)[1]) / 2];
-  g.strokeStyle = COLORS[s.color] ?? COLORS[0];
+  g.strokeStyle = INKS[s.color] ?? INKS[0];
   g.lineWidth = s.width;
   g.lineCap = "round";
   g.lineJoin = "round";
